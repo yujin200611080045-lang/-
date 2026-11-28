@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="be 底部测试">
+  <meta name="theme-color" content="#000000">
+  <title>be 底部测试</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; }
+    body { font: 16px/1.5 system-ui; }
+    main { position: fixed; inset: 0; padding: max(20px, env(safe-area-inset-top)) 20px 20px; }
+    h1 { font-size: 20px; margin: 0 0 12px; }
+    p { margin: 0 0 12px; }
+    output { display: block; white-space: pre-line; }
+    #safe-area { position: absolute; visibility: hidden; padding-bottom: env(safe-area-inset-bottom, 0px); }
+    #dock {
+      position: absolute;
+      inset: auto 12px max(0px, calc(env(safe-area-inset-bottom, 0px) - 8px)) 12px;
+      height: 82px;
+      display: grid;
+      place-items: center;
+      border-radius: 20px;
+      background: #fff;
+      color: #000;
+    }
+    #edge { position: absolute; inset: auto 0 0; border-bottom: 1px solid #52e8f1; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>be 底部测试</h1>
+    <p id="instructions"></p>
+    <output id="measurements"></output>
+    <div id="safe-area"></div>
+    <div id="dock">导航栏底板</div>
+    <div id="edge" aria-hidden="true"></div>
+  </main>
+  <script>
+    const instructions = document.getElementById('instructions');
+    const measurements = document.getElementById('measurements');
+    const dock = document.getElementById('dock');
+    const safeArea = document.getElementById('safe-area');
+    function measure() {
+      const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+      const viewport = window.visualViewport;
+      instructions.textContent = standalone
+        ? '请截图整页，保留最下方的手势条。'
+        : '请在 Safari 中将本页添加到主屏幕，再从新图标打开。';
+      measurements.textContent = [
+        '主屏幕模式 ' + (standalone ? '是' : '否'),
+        '屏幕 ' + screen.width + ' × ' + screen.height,
+        '网页 ' + innerWidth + ' × ' + innerHeight,
+        '可见底边 ' + (viewport ? Math.round(viewport.height + viewport.offsetTop) : '未知'),
+        '白底下沿 ' + Math.round(dock.getBoundingClientRect().bottom),
+        '底部安全区 ' + getComputedStyle(safeArea).paddingBottom
+      ].join('\n');
+    }
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('pageshow', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+  </script>
+</body>
+</html>
