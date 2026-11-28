@@ -12,14 +12,14 @@
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; }
     body { font: 16px/1.5 system-ui; }
-    main { position: fixed; inset: 0; padding: max(20px, env(safe-area-inset-top)) 20px 20px; }
+    main { --dock-inset: max(0px, calc(env(safe-area-inset-bottom, 0px) - 8px)); position: fixed; inset: 0; padding: max(20px, env(safe-area-inset-top)) 20px 20px; }
     h1 { font-size: 20px; margin: 0 0 12px; }
     p { margin: 0 0 12px; }
     output { display: block; white-space: pre-line; }
     #safe-area { position: absolute; visibility: hidden; padding-bottom: env(safe-area-inset-bottom, 0px); }
     #dock {
       position: absolute;
-      inset: auto 12px max(0px, calc(env(safe-area-inset-bottom, 0px) - 8px)) 12px;
+      inset: auto 12px var(--dock-inset) 12px;
       height: 82px;
       display: grid;
       place-items: center;
@@ -27,6 +27,8 @@
       background: #fff;
       color: #000;
     }
+    #dock[hidden], #be-frame[hidden] { display: none; }
+    #be-frame { position: absolute; inset: 0 auto auto 0; width: 100%; height: calc(100% - var(--dock-inset)); border: 0; background: #000; z-index: 1; }
     #edge { position: absolute; inset: auto 0 0; border-bottom: 1px solid #52e8f1; pointer-events: none; }
   </style>
 </head>
@@ -35,19 +37,28 @@
     <h1>be 底部测试</h1>
     <p id="instructions"></p>
     <output id="measurements"></output>
-    <p style="margin-top: 16px"><a id="open-be" href="./lab.html?v=09928&amp;dock=solid" style="color: #fff" hidden>从此图标打开小手机</a></p>
+    <p style="margin-top: 16px"><button id="open-be" type="button" hidden>从此图标打开小手机</button></p>
     <div id="safe-area"></div>
     <div id="dock">导航栏底板</div>
     <div id="edge" aria-hidden="true"></div>
+    <iframe id="be-frame" title="小手机" hidden></iframe>
   </main>
   <script>
     const instructions = document.getElementById('instructions');
     const measurements = document.getElementById('measurements');
     const dock = document.getElementById('dock');
     const safeArea = document.getElementById('safe-area');
+    const openBe = document.getElementById('open-be');
+    const beFrame = document.getElementById('be-frame');
+    openBe.addEventListener('click', () => {
+      beFrame.src = './lab.html?v=09929&dock=solid';
+      beFrame.hidden = false;
+      document.getElementById('edge').hidden = true;
+      dock.hidden = true;
+    });
     function measure() {
       const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-      document.getElementById('open-be').hidden = !standalone;
+      openBe.hidden = !standalone;
       const viewport = window.visualViewport;
       instructions.textContent = standalone
         ? '请截图整页，保留最下方的手势条。'
