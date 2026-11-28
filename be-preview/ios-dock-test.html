@@ -35,6 +35,7 @@
     <h1>be 底部测试</h1>
     <p id="instructions"></p>
     <output id="measurements"></output>
+    <p style="margin-top: 16px"><a id="open-be" href="./lab.html?v=09928&amp;dock=solid" style="color: #fff" hidden>从此图标打开小手机</a></p>
     <div id="safe-area"></div>
     <div id="dock">导航栏底板</div>
     <div id="edge" aria-hidden="true"></div>
@@ -46,6 +47,7 @@
     const safeArea = document.getElementById('safe-area');
     function measure() {
       const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+      document.getElementById('open-be').hidden = !standalone;
       const viewport = window.visualViewport;
       instructions.textContent = standalone
         ? '请截图整页，保留最下方的手势条。'
