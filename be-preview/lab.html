@@ -493,15 +493,15 @@ function mindTrialPrivateParse(raw){
  for(const [k,x] of Object.entries(v))if(!allowed.includes(k)||!(typeof x==='string'&&x.length<=4000)&&!(x===null&&nullable.includes(k)))throw Error('内部活动字段无效：'+k);
  return v;
 }
-function mindTrialInput(c,m,msg,now,number,mode,enabled,a,dia,branch,round,gap){
+function mindTrialInput(c,m,msg,now,number,mode,enabled,a,dia,seed,branch,round,gap){
  const input=buildChatInput(c,m,msg,now,number,mode,enabled,a,dia,interactionEnabled(c),continuityEnabled(c),agencyEnabled(c),formalSubjectMode(c));
  const sys={...input.messages[0]};
  if(round>0&&c.timeEnabled!==false){const old=timeContext(c,m,now);sys.content=sys.content.replace(old,old.replace(/距上次已记录消息：[^。]*。/,'距上次已记录消息：'+gap+'分钟。'))}
- return [sys,...input.prior,...branch,{role:'user',content:msg}];
+ return [sys,...seed,...branch,{role:'user',content:msg}];
 }
 function mindTrialPage(){
  const r=mindTrialRun,disabled=mindTrialBusy?' disabled':'';
- const rows=r?r.order.map((g,i)=>{const b=r.branches[g];return '<div class="idsection"><strong>序列 '+(i+1)+(mindTrialReveal?' · '+g+' '+esc(mindTrialNames[g]):'')+'</strong><p class="idmuted">'+b.rows.filter(x=>!x.error).length+' / '+r.inputs.length+' 轮</p>'+b.rows.map(x=>'<div class="idrecord"><p class="idmuted">第 '+x.round+' 轮 · '+esc(x.input)+'</p>'+(x.error?'<p class="error">'+esc(x.error)+'</p>':(x.action==='silent'?'<p class="meta">未发送消息</p>':splitBubbles(x.reply).map(v=>'<div class="msg">'+esc(v)+'</div>').join('')))+(mindTrialReveal?'<details><summary>内部活动与原始输出</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(JSON.stringify({before:x.before,privateState:x.privateState,after:x.after,privateRaw:x.privateRaw,raw:x.raw},null,2))+'</pre></details>':'')+'</div>').join('')+'</div>'}).join(''):'';
+ const rows=r?r.order.map((g,i)=>{const b=r.branches[g];return '<div class="idsection"><strong>序列 '+(i+1)+(mindTrialReveal?' · '+g+' '+esc(mindTrialNames[g]):'')+'</strong><p class="idmuted">'+b.rows.filter(x=>!x.error).length+' / '+r.inputs.length+' 轮</p>'+b.rows.map(x=>'<div class="idrecord"><p class="idmuted">第 '+x.round+' 轮 · '+esc(x.input)+'</p>'+(x.error?'<p class="error">'+esc(x.error)+'</p>':(typeof x.reply!=='string'?'<p class="meta">生成中…</p>':x.action==='silent'?'<p class="meta">未发送消息</p>':splitBubbles(x.reply).map(v=>'<div class="msg">'+esc(v)+'</div>').join('')))+(mindTrialReveal?'<details><summary>内部活动与原始输出</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(JSON.stringify({before:x.before,privateState:x.privateState,after:x.after,privateRaw:x.privateRaw,raw:x.raw},null,2))+'</pre></details>':'')+'</div>').join('')+'</div>'}).join(''):'';
  shell.innerHTML=header('意识连续性实验')+'<div class="individual"><div class="idtag">CONTINUOUS INNER ACTIVITY / 01</div><h1>意识连续性实验</h1><p class="idmuted">'+esc(card().name)+' / '+esc(mask().name)+' · '+esc(preset().model||'未配置模型')+'</p><p>三组从同一完整历史出发，依次接收相同测试消息，各自保留新回复和即时状态。冻结长期认知、关系档案与语言样本检索基底，不写入正式聊天。A/B/C 每轮分别 1/1/2 次请求。序列随机排列，先盲评回复再看内部状态。</p><label>连续消息（每行一轮，2–8 轮）</label><textarea rows="5" oninput="mindTrialDraft=this.value"'+disabled+'>'+esc(mindTrialDraft)+'</textarea><label>模拟轮间隔（分钟）</label><input type="number" min="0" max="1440" value="'+mindTrialGap+'" onchange="mindTrialGap=Math.max(0,Math.min(1440,Math.floor(Number(this.value)||0)));this.value=mindTrialGap"'+disabled+'><div class="actions"><button onclick="mindTrialStart()"'+disabled+'>运行三组</button><button onclick="mindTrialReveal=!mindTrialReveal;mindTrialPage()">'+(mindTrialReveal?'隐藏组别与状态':'揭晓组别与状态')+'</button><button onclick="mindTrialExport()"'+(!r||mindTrialBusy?' disabled':'')+'>导出 JSON</button></div><p class="idmuted">'+esc(mindTrialStatus)+'</p>'+rows+'</div>';
 }
 function mindTrialExport(){if(!mindTrialRun)return;const u=URL.createObjectURL(new Blob([JSON.stringify(mindTrialRun,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='意识连续性实验01.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
@@ -528,7 +528,7 @@ async function mindTrialStart(){
    const local=clone(states[g]),row={round:i+1,input:inputs[i],time:stamp,before:mindTrialSnapshot(local,m),metrics:{}};
    b.rows.push(row);mindTrialStatus='第 '+(i+1)+' / '+inputs.length+' 轮 · 序列 '+(order.indexOf(g)+1);if(view==='mindtrial')mindTrialPage();
    try{
-    let messages=mindTrialInput(local,m,inputs[i],at,number,mode,enabled,a,dia,b.history,i,gap);
+    let messages=mindTrialInput(local,m,inputs[i],at,number,mode,enabled,a,dia,seed,b.history,i,gap);
     if(g==='C'){
      row.privateMessages=styleLabAppend(messages,mindTrialPrivate);row.privateMetrics={};
      row.privateRaw=await request(p,row.privateMessages,'mindtrial-C-private',number,null,{metrics:row.privateMetrics});
