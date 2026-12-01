@@ -23,7 +23,7 @@ export function sit(person,seat,amount=1){
 
 export function stand(person){
   person.g.scale.setScalar(person.look.height/100);
-  for(const joint of [...person.legs,...person.knees,...person.arms])joint.rotation.set(0,0,0);
+  for(const joint of [...person.legs,...person.knees,...person.arms,...person.elbows])joint.rotation.set(0,0,0);
   person.head.rotation.set(0,0,0);
   person.g.rotation.set(0,person.g.rotation.y,0);
 }

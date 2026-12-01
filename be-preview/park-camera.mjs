@@ -9,7 +9,7 @@ export function createParkCamera(camera){
     walk:{yaw:0,pitch:.26,distance:5.8},
     outside:{yaw:.40,pitch:.31,distance:4.3},
     first:{yaw:0,pitch:0,distance:1},
-    selfie:{yaw:.05,pitch:.10,distance:2.15},
+    selfie:{yaw:0,pitch:0,distance:1},
   };
   const offsets={yaw:0,pitch:.26,distance:5.8};
   const primary=new T.Vector3();
@@ -21,11 +21,14 @@ export function createParkCamera(camera){
   const side=new T.Vector3();
   const frame=new T.Quaternion();
   const direction=new T.Vector3();
+  const selfieStart=new T.Vector3();
   let mode='walk';
   let fresh=true;
   let lookAtMate=true;
 
   function select(next){
+    if(next===mode)return;
+    if(next==='selfie')selfieStart.copy(camera.position);
     mode=next;
     const value=orbit[next];
     Object.assign(offsets,value);
@@ -34,6 +37,11 @@ export function createParkCamera(camera){
 
   function drag(x,y,span){
     const o=orbit[mode];
+    if(mode==='selfie'){
+      o.yaw=range(o.yaw-x*1.25/span,-.06,.06);
+      o.pitch=range(o.pitch-y*1.25/span,-.09,.09);
+      return;
+    }
     // Drag toward the direction the lens should look.
     o.yaw=wrap(o.yaw-x*2.7/span);
     const sign=mode==='first'?-1:1;
@@ -42,7 +50,7 @@ export function createParkCamera(camera){
 
   function zoom(amount){
     const o=orbit[mode];
-    if(mode!=='first')o.distance=range(o.distance*Math.exp(amount),mode==='selfie'?1.55:2.55,mode==='selfie'?3.6:10);
+    if(mode==='walk'||mode==='outside')o.distance=range(o.distance*Math.exp(amount),2.55,10);
   }
 
   function pointWalk(x,z){
@@ -55,7 +63,7 @@ export function createParkCamera(camera){
     offsets.yaw=offsets.pitch=0;
   }
 
-  function update(dt,you,friend,{isBoarding=false,onRide=false}={}){
+  function update(dt,you,friend,{isBoarding=false,onRide=false,selfieLens,selfieAmount=1}={}){
     const wanted=orbit[mode];
     const blend=1-Math.exp(-dt*17);
     offsets.yaw=wrap(offsets.yaw+wrap(wanted.yaw-offsets.yaw)*blend);
@@ -91,20 +99,23 @@ export function createParkCamera(camera){
         side.crossVectors(face,camera.up).normalize();
         if(side.lengthSq()>.01)face.applyAxisAngle(side,offsets.pitch);
         camera.lookAt(target.copy(camera.position).add(face));
+      }else if(mode==='selfie'&&selfieLens){
+        camera.position.copy(selfieStart).lerp(selfieLens,selfieAmount);
+        camera.up.copy(tilted);
+        target.copy(primary).lerp(companion,.5).addScaledVector(tilted,-.21);
+        face.copy(target).sub(camera.position).applyAxisAngle(tilted,offsets.yaw);
+        side.crossVectors(face,tilted).normalize();
+        if(side.lengthSq()>.01)face.applyAxisAngle(side,offsets.pitch);
+        camera.lookAt(target.copy(camera.position).add(face));
       }else{
         target.copy(primary).lerp(companion,.5).addScaledVector(tilted,-.21);
         face.set(Math.sin(offsets.yaw)*Math.cos(offsets.pitch),Math.sin(offsets.pitch),Math.cos(offsets.yaw)*Math.cos(offsets.pitch));
-        if(mode==='selfie')face.applyQuaternion(frame);
-        else{
-          // An outside view stays upright through a coaster loop.
-          side.set(1,0,0).applyQuaternion(frame);
-          face.applyAxisAngle(UP,Math.atan2(-side.z,side.x));
-        }
-        const width=Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect;
-        const minFit=mode==='selfie'?(primary.distanceTo(companion)*.54+.27)/Math.max(.18,width):0;
-        pose.copy(target).addScaledVector(face,Math.max(minFit,offsets.distance));
+        // An outside view stays upright through a coaster loop.
+        side.set(1,0,0).applyQuaternion(frame);
+        face.applyAxisAngle(UP,Math.atan2(-side.z,side.x));
+        pose.copy(target).addScaledVector(face,offsets.distance);
         pose.y=Math.max(.40,pose.y);
-        camera.up.copy(mode==='selfie'?tilted:UP);
+        camera.up.copy(UP);
         camera.position.copy(pose);
         camera.lookAt(target);
       }
