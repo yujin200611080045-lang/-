@@ -8,6 +8,8 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#14162e;col
 #parkStage.rotated{--top:env(safe-area-inset-right);--right:env(safe-area-inset-bottom);--bottom:env(safe-area-inset-left);--left:env(safe-area-inset-top);inset:auto;left:50%;top:50%;transform:translate(-50%,-50%) rotate(90deg)}
 canvas,#hud,#seatPins{position:absolute;inset:0;width:100%;height:100%}
 canvas{display:block;touch-action:none}
+#parkStage[data-camera="selfie"] canvas{border-radius:8px;box-shadow:0 0 0 1px #eedfc74d}
+#parkStage[data-camera="selfie"] #stats,#parkStage[data-camera="selfie"] #title{visibility:hidden}
 #hud,#seatPins{pointer-events:none}
 #hud button,#movePad,#photoBox,#seatList{pointer-events:auto}
 [hidden]{display:none!important}
@@ -82,7 +84,7 @@ const loading=$('loading');
 try{
 const [T,{loadRides},{lightPark},{createParkCamera},{poseSeat,sit,stand,movePerson},{furnishPark}]=await Promise.all([
  import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=05'),import('./park-night.mjs'),
- import('./park-camera.mjs?v=03'),import('./park-walk.mjs?v=03'),import('./park-scenery.mjs?v=02'),
+ import('./park-camera.mjs?v=04'),import('./park-walk.mjs?v=03'),import('./park-scenery.mjs?v=02'),
 ]);
 const stage=$('parkStage');
 const scene=new T.Scene();scene.background=new T.Color(0x241f40);scene.fog=new T.FogExp2(0x40324f,.0125);
@@ -124,7 +126,7 @@ const {buildPerson}=await import('./avatar3d.mjs?v=03');
 let looks={};try{looks=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch{}
 const you=buildPerson(T,scene,looks.you,'mask',{seatJoints:true}),friend=buildPerson(T,scene,looks.friend,'card',{seatJoints:true});you.g.position.set(0,0,14);friend.g.position.set(1.1,0,13.6);const ys=shadow(scene,0,14,.48,.36),fs=shadow(scene,1.1,13.6,.48,.36);
 const controls=createParkCamera(camera);
-const selfieLens=new T.Vector3(),selfieAim=new T.Vector3();
+const selfieLens=new T.Vector3(),selfieAim=new T.Vector3(),selfieLean=new T.Vector3();
 let selfieTime=0,selfieArm=1;
 const keys=new Set();
 const walkKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
@@ -267,11 +269,16 @@ function resize(){
  stage.dataset.wide=String(ww>hh);
  $('layout').textContent=wide?'退出横屏':'横屏';
  $('layout').setAttribute('aria-pressed',String(wide));
- camera.aspect=ww/hh;
- if(controls.mode==='selfie')camera.fov=ww>hh?90:124;
- else camera.fov=controls.mode==='first'?(ww>hh?62:75):(ww>hh?56:67);
+ const selfie=controls.mode==='selfie';
+ const frameWidth=selfie?Math.max(1,Math.round(Math.min(ww-16,(hh-132)*1.5))):ww;
+ const frameHeight=selfie?Math.max(1,Math.round(frameWidth/1.5)):hh;
+ stage.dataset.camera=controls.mode;
+ canvas.style.inset=selfie?'50% auto auto 50%':'0';
+ canvas.style.transform=selfie?'translate(-50%, -50%)':'';
+ camera.aspect=frameWidth/frameHeight;
+ camera.fov=controls.mode==='first'?(ww>hh?62:75):(ww>hh?56:67);
  camera.updateProjectionMatrix();
- renderer.setSize(ww,hh);
+ renderer.setSize(frameWidth,frameHeight);
 }
 $('layout').onclick=()=>{wide=!wide;clearInput();resize()};
 window.addEventListener('resize',resize);
@@ -448,11 +455,12 @@ function chooseView(mode){
  if(mode!==controls.mode){
   if(controls.mode==='selfie'){
    you.elbows[selfieArm].rotation.x=0;
-   for(const {person,seat} of riders){sit(person,seat);person.head.rotation.set(0,0,0)}
+   for(const {person,seat} of riders){sit(person,seat);person.head.rotation.set(0,0,0);person.head.position.set(0,.83,0)}
   }
   if(mode==='selfie'){
    friend.head.getWorldPosition(selfieAim);
-   selfieArm=you.g.worldToLocal(selfieAim).x<-.16?0:1;
+   const mateSide=you.g.worldToLocal(selfieAim).x;
+   selfieArm=rideId==='carousel'?(mateSide<-.16?0:1):(mateSide<-.08?1:0);
    selfieTime=0;
   }
  }
@@ -463,7 +471,7 @@ function resetWalkAtGate(){
  rides.releaseStation();
  const [x,z]=rides.board[rideId];
  you.g.position.set(x,0,z);friend.g.position.set(x+.48,0,z+.55);
- for(const p of [you,friend])stand(p);
+ for(const p of [you,friend]){stand(p);p.head.position.set(0,.83,0)}
  riders=[];rideId=null;phase='walk';
  controls.select('walk');resize();rideUI();
 }
@@ -517,15 +525,23 @@ function raiseSelfieArm(dt){
  selfieTime=Math.min(1,selfieTime+dt/.46);
  const amount=selfieTime*selfieTime*(3-2*selfieTime);
  const side=selfieArm?1:-1;
+ for(const [person,other] of [[you,friend],[friend,you]]){
+  other.hips.getWorldPosition(selfieLean);
+  person.hips.worldToLocal(selfieLean);
+  selfieLean.y=0;
+  selfieLean.normalize().multiplyScalar((person===you?.10:.16)*amount);
+  person.head.position.copy(selfieLean);
+  person.head.position.y=.83;
+ }
  const arm=you.arms[selfieArm],elbow=you.elbows[selfieArm];
- arm.rotation.x=T.MathUtils.lerp(-.44-selfieArm*.04,-1.56,amount);
- arm.rotation.z=side*T.MathUtils.lerp(.10,.59,amount);
- elbow.rotation.x=-.56*amount;
+ arm.rotation.x=T.MathUtils.lerp(-.44-selfieArm*.04,-1.67,amount);
+ arm.rotation.z=side*T.MathUtils.lerp(.10,.49,amount);
+ elbow.rotation.x=-.38*amount;
  you.hands[selfieArm].getWorldPosition(selfieLens);
  you.g.worldToLocal(selfieLens);
- selfieLens.x+=side*.06;
- selfieLens.y+=.36;
- selfieLens.z+=rideId==='carousel'?.97:.72;
+ selfieLens.x+=side*.18;
+ selfieLens.y+=.21;
+ selfieLens.z+=rideId==='carousel'?.67:.41;
  you.g.localToWorld(selfieLens);
  for(const person of [you,friend]){
   person.g.worldToLocal(selfieAim.copy(selfieLens)).sub(person.head.position).sub(person.hips.position);
@@ -554,7 +570,7 @@ function updateRiders(dt){
  const selfieAmount=isSelfie?raiseSelfieArm(dt):0;
  controls.update(dt,you,friend,{
   isBoarding:phase==='choose'||phase==='waiting'||phase==='boarding',
-  onRide,selfieLens:isSelfie?selfieLens:undefined,selfieAmount,
+  onRide,selfieLens:isSelfie?selfieLens:undefined,selfieAmount,selfieHand:you.hands[selfieArm],
  });
 }
 let last=performance.now(),frames=0,statsTime=last,raf=0;
