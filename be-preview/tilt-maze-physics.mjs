@@ -5,9 +5,9 @@ const STEP = 1 / 120;
 const MAX_SPEED = 5.2;
 
 export const boards = [
-  {name:'曲径',cols:11,rows:13,seed:3568,goalCell:105,loops:[[120,131],[20,21],[23,24]]},
-  {name:'岔路',cols:12,rows:15,seed:2860,goalCell:79,loops:[[22,34],[4,16]]},
-  {name:'回环',cols:14,rows:17,seed:2655,goalCell:214,loops:[[203,204],[182,183],[3,4],[103,104]]},
+  {name:'曲径',cols:11,rows:13,seed:3568,sight:3,goalCell:105,loops:[[120,131],[20,21],[23,24]]},
+  {name:'岔路',cols:12,rows:15,seed:2860,sight:3,goalCell:79,loops:[[22,34],[4,16]]},
+  {name:'回环',cols:14,rows:17,seed:2655,sight:2,goalCell:214,loops:[[203,204],[182,183],[3,4],[103,104]]},
 ];
 
 export function makeMaze({cols,rows,seed,goalCell=cols*rows-1,loops=[]}) {
@@ -64,6 +64,22 @@ export function makeMaze({cols,rows,seed,goalCell=cols*rows-1,loops=[]}) {
     cols,rows,passages,walls,start:{x:1,y:1},
     goal:{x:goalCell%cols+.5,y:Math.floor(goalCell/cols)+.5},
   };
+}
+
+export function nearbyCells({cols,rows,passages},x,y,range) {
+  const row=clamp(Math.floor(y),0,rows-1),col=clamp(Math.floor(x),0,cols-1);
+  const queue=[row*cols+col],seen=new Set(queue);
+  let frontier=0;
+  for(let distance=0;distance<range&&frontier<queue.length;distance++){
+    const end=queue.length;
+    for(;frontier<end;frontier++){
+      for(const cell of passages[queue[frontier]]){
+        if(seen.has(cell))continue;
+        seen.add(cell);queue.push(cell);
+      }
+    }
+  }
+  return queue;
 }
 
 const clamp = (x,min,max) => Math.min(max,Math.max(min,x));

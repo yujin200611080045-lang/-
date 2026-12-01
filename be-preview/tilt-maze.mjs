@@ -1,4 +1,4 @@
-import {BALL_RADIUS,boards,makeMaze,newGame,advance,tiltGravity,motionGravity,filterTilt} from './tilt-maze-physics.mjs?v=04';
+import {BALL_RADIUS,boards,makeMaze,newGame,advance,tiltGravity,motionGravity,filterTilt,nearbyCells} from './tilt-maze-physics.mjs?v=05';
 import {createMotionSource} from './tilt-maze-motion.mjs?v=04';
 
 const get = id => document.getElementById(id);
@@ -11,7 +11,7 @@ const keys = new Set();
 const directions = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 let level = 0, maze, ball, frame, previous, fallStart;
 let mode = 'touch', pointer, tilt = center, sample, neutral, waiting=false;
-let background;
+let background,cover;
 
 get('level').replaceChildren(...boards.map(({name},i) => new Option(name,String(i))));
 function say(text) { get('hint').textContent=text; }
@@ -90,11 +90,33 @@ function resize() {
   background=document.createElement('canvas');
   background.width=board.width;background.height=board.height;
   background.getContext('2d').drawImage(board,0,0);
+  cover=ctx.createLinearGradient(-inset,-inset,maze.cols,maze.rows);
+  cover.addColorStop(0,'#30343e');
+  cover.addColorStop(.58,'#252933');
+  cover.addColorStop(1,'#171a22');
   draw();
 }
 function draw(progress=ball.won?1:0) {
   if (!background) return;
+  // The full board stays offscreen, even after winning or restarting.
+  ctx.fillStyle=cover;
+  ctx.fillRect(-inset,-inset,maze.cols+inset*2,maze.rows+inset*2);
+  ctx.save();
+  ctx.beginPath();
+  const near=nearbyCells(maze,ball.x,ball.y,boards[level].sight);
+  for(const cell of near){
+    // A small overlap keeps both sides of the visible wall legible.
+    ctx.rect(cell%maze.cols-.05,Math.floor(cell/maze.cols)-.05,1.1,1.1);
+  }
+  ctx.clip();
   ctx.save();ctx.resetTransform();ctx.drawImage(background,0,0);ctx.restore();
+  const light=ctx.createRadialGradient(ball.x,ball.y,.3,ball.x,ball.y,boards[level].sight+1);
+  light.addColorStop(0,'#1c223200');
+  light.addColorStop(.52,'#1c22322e');
+  light.addColorStop(1,'#1c22328c');
+  ctx.fillStyle=light;
+  ctx.fillRect(-inset,-inset,maze.cols+inset*2,maze.rows+inset*2);
+  ctx.restore();
   if (progress>=1) return;
   const {x,y}=ball;
   const r=BALL_RADIUS*(1-progress*.62);
