@@ -20,7 +20,9 @@ button:disabled{opacity:.45;cursor:default}button:focus-visible,canvas:focus-vis
 canvas{display:block;width:100%;height:auto;aspect-ratio:var(--ratio,.75);border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .controls{margin-top:12px;justify-content:center;flex-wrap:wrap}.controls button{font-size:14px}.controls [aria-pressed=true]{background:#e7e7ec;color:#16171b;border-color:#e7e7ec}
 #hint{min-height:1.5em;text-align:center;font-size:13px;color:#ccced9;margin:9px 0 0}#next{background:#e7e7ec;color:#16171b}
-#next[hidden],#calibrate[hidden]{display:none}
+#next[hidden],#calibrate[hidden],#tilt-meter[hidden]{display:none}
+#tilt-meter{position:relative;width:28px;height:28px;border:1px solid #777984;border-radius:50%;background:#17181d}
+#tilt-dot{position:absolute;width:6px;height:6px;top:10px;left:10px;border-radius:50%;background:#dddfea}
 @media (orientation:landscape) and (max-height:540px){
  main{max-width:740px;display:grid;grid-template-columns:minmax(240px,1fr) minmax(190px,1fr);column-gap:20px}
  header{grid-column:1/-1}.board-heading{grid-column:2;align-self:end}.case{grid-column:1;grid-row:2/5;--board-height:min(74svh,541px)}.controls{grid-column:2;align-self:center}
@@ -36,10 +38,11 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:var(--ratio,.75);border
 <button type="button" id="touch" aria-pressed="true">触屏</button>
 <button type="button" id="tilt" aria-pressed="false">倾斜手机</button>
 <button type="button" id="calibrate" hidden>校准</button>
+<span id="tilt-meter" role="img" aria-label="当前倾斜方向" hidden><i id="tilt-dot"></i></span>
 <button type="button" id="next" hidden>下一关</button>
 </div>
 <p id="hint" role="status">按住迷宫面板，往想让钢珠滚动的方向拖。</p>
 </main>
-<script type="module" src="./tilt-maze.mjs?v=02"></script>
+<script type="module" src="./tilt-maze.mjs?v=03"></script>
 </body>
 </html>

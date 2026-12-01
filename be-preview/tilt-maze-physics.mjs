@@ -5,13 +5,17 @@ const STEP = 1 / 120;
 const MAX_SPEED = 5.2;
 
 export const boards = [
-  {name:'曲径',cols:8,rows:10,seed:2288},
-  {name:'岔路',cols:9,rows:11,seed:637},
-  {name:'回环',cols:10,rows:12,seed:162},
+  {name:'曲径',cols:11,rows:13,seed:3568,goalCell:105,loops:[[120,131],[20,21],[23,24]]},
+  {name:'岔路',cols:12,rows:15,seed:2860,goalCell:79,loops:[[22,34],[4,16]]},
+  {name:'回环',cols:14,rows:17,seed:2655,goalCell:214,loops:[[203,204],[182,183],[3,4],[103,104]]},
 ];
 
-export function makeMaze({cols,rows,seed}) {
+export function makeMaze({cols,rows,seed,goalCell=cols*rows-1,loops=[]}) {
   const passages = Array.from({length:cols*rows}, () => new Set());
+  function open(a,b) {
+    passages[a].add(b);
+    passages[b].add(a);
+  }
   const seen = new Set([0]);
   const trail = [0];
   const next = () => {
@@ -25,11 +29,16 @@ export function makeMaze({cols,rows,seed}) {
       .filter(n => n >= 0 && !seen.has(n));
     if (!candidates.length) { trail.pop(); continue; }
     const chosen = candidates[Math.floor(next()*candidates.length)];
-    passages[index].add(chosen);
-    passages[chosen].add(index);
+    open(index,chosen);
     seen.add(chosen);
     trail.push(chosen);
   }
+  // The first two-by-two space lets the player feel both axes before entering a corridor.
+  open(0,1);
+  open(0,cols);
+  open(1,cols+1);
+  open(cols,cols+1);
+  for(const [a,b] of loops)open(a,b);
   const walls = [];
   function addWall(x,y,vertical) {
     const w = WALL / 2;
@@ -42,11 +51,16 @@ export function makeMaze({cols,rows,seed}) {
     if (y === rows-1) addWall(x,y+1,false);
     if (x === cols-1) addWall(x+1,y,true);
   }
-  return {cols,rows,passages,walls,start:{x:.5,y:.5},goal:{x:cols-.5,y:rows-.5}};
+  return {
+    cols,rows,passages,walls,start:{x:1,y:1},
+    goal:{x:goalCell%cols+.5,y:Math.floor(goalCell/cols)+.5},
+  };
 }
 
 const clamp = (x,min,max) => Math.min(max,Math.max(min,x));
 function collide(ball,wall) {
+  if(ball.x<wall.left-BALL_RADIUS||ball.x>wall.right+BALL_RADIUS||
+     ball.y<wall.top-BALL_RADIUS||ball.y>wall.bottom+BALL_RADIUS)return;
   const x = clamp(ball.x,wall.left,wall.right);
   const y = clamp(ball.y,wall.top,wall.bottom);
   let nx = ball.x-x, ny = ball.y-y;
@@ -94,7 +108,7 @@ function rotateGravity(x,y,screenAngle) {
   const angle=screenAngle*Math.PI/180;
   return {
     x:clamp((x*Math.cos(angle)+y*Math.sin(angle))*2.3,-1,1),
-    y:clamp((y*Math.cos(angle)-x*Math.sin(angle))*2.3,-1,1),
+    y:clamp((y*Math.cos(angle)-x*Math.sin(angle))*4.6,-1,1),
   };
 }
 export function tiltGravity(beta,gamma,neutral,screenAngle=0) {
@@ -106,4 +120,15 @@ export function tiltGravity(beta,gamma,neutral,screenAngle=0) {
 }
 export function motionGravity(x,y,neutral,screenAngle=0) {
   return rotateGravity((neutral.x-x)/9.81,(y-neutral.y)/9.81,screenAngle);
+}
+
+export function filterTilt(prior,next) {
+  function axis(previous,value,deadZone,mix) {
+    const filtered=previous*(1-mix)+(Math.abs(value)<deadZone?0:value)*mix;
+    return Math.abs(filtered)<.018?0:filtered;
+  }
+  return {
+    x:axis(prior.x,next.x,.055,.45),
+    y:axis(prior.y,next.y,.024,.72),
+  };
 }

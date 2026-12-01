@@ -1,4 +1,4 @@
-import {BALL_RADIUS,boards,makeMaze,newGame,advance,tiltGravity,motionGravity} from './tilt-maze-physics.mjs?v=02';
+import {BALL_RADIUS,boards,makeMaze,newGame,advance,tiltGravity,motionGravity,filterTilt} from './tilt-maze-physics.mjs?v=03';
 import {createMotionSource} from './tilt-maze-motion.mjs?v=02';
 
 const get = id => document.getElementById(id);
@@ -166,7 +166,11 @@ function modeTo(next) {
   get('touch').setAttribute('aria-pressed',String(next==='touch'));
   get('tilt').setAttribute('aria-pressed',String(next==='tilt'));
   get('calibrate').hidden=next!=='tilt';
+  get('tilt-meter').hidden=next!=='tilt';
   if (!ball.won) speakForMode();
+}
+function showTilt(){
+  get('tilt-dot').style.transform='translate('+tilt.x*8+'px,'+tilt.y*8+'px)';
 }
 function status(message,pending=false) {
   waiting=pending;
@@ -184,13 +188,8 @@ function receiveSample(next) {
   const projected=next.kind==='orientation'
     ? tiltGravity(next.beta,next.gamma,neutral,next.angle)
     : motionGravity(next.x,next.y,neutral,next.angle);
-  // A little damping and a dead zone keep a resting ball still.
-  function blend(previous,value){
-    const filtered=previous*.55+(Math.abs(value)<.055?0:value)*.45;
-    return Math.abs(filtered)<.018?0:filtered;
-  }
-  const prior=changed?center:tilt;
-  tilt={x:blend(prior.x,projected.x),y:blend(prior.y,projected.y)};
+  tilt=filterTilt(changed?center:tilt,projected);
+  showTilt();
   if(!ball.won)schedule();
 }
 const embedded=parent!==window;
@@ -218,7 +217,7 @@ get('tilt').onclick=()=>{
 };
 get('calibrate').onclick=()=>{
   if (!sample) return;
-  neutral=sample;tilt=center;
+  neutral=sample;tilt=center;showTilt();
   say('已校准。轻轻倾斜手机，让滚珠进洞。');
 };
 get('level').onchange=event=>launch(Number(event.target.value));
