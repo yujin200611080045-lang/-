@@ -4,7 +4,7 @@ import { GLTFLoader } from './park-vendor/GLTFLoader.js';
 const loader = new GLTFLoader();
 const turn = Math.PI * 2;
 const assets = new URL('./park-assets/', import.meta.url);
-const paths = ['ferris-wheel', 'carousel', 'roller-coaster', 'theme-park-entrance', 'carnival-booth'];
+const paths = ['ferris-wheel', 'carousel', 'roller-coaster', 'theme-park-entrance', 'carnival-booth', 'teacups', 'ring-toss', 'cotton-candy-machine'];
 
 const vector = xyz => new T.Vector3(...xyz);
 const standard = (color, extra = {}) => new T.MeshStandardMaterial({color, roughness: .82, ...extra});
@@ -91,9 +91,19 @@ export async function loadRides(scene) {
   carousel.position.set(-9, 0, -4);
   carousel.rotation.y = .12;
   coaster.position.set(0, 0, -20);
+  const cups = model(5);
+  cups.position.set(15.4,0,16.4);
+  cups.rotation.y=Math.PI;
+  cups.scale.setScalar(.59);
+  const cupsDeck=cups.getObjectByName('Cup_Ride_Turntable');
+  const ring=model(6), candy=model(7);
+  ring.position.set(-3.7,.033,7.3);
+  ring.rotation.y=Math.PI/2;
+  candy.position.set(3.55,.033,12.8);
+  candy.rotation.y=-Math.PI/2;
   const entrance = model(3);
   entrance.position.set(0, 0, 20);
-  scene.add(wheel, carousel, coaster, entrance);
+  scene.add(wheel, carousel, coaster, entrance, cups, ring, candy);
   const booth = model(4);
   for (const [x,z,yaw] of [[-6,10,.4],[6,10,-.4],[-7.6,5,.47],[7.6,5,-.47],[-13,8,.78],[13,8,-.78]]) {
     const stall = booth.clone(true);
@@ -126,6 +136,7 @@ export async function loadRides(scene) {
   let distance = stationDistance;
   let wheelPhase = 0;
   let carouselPhase = 0;
+  let cupsPhase = 0;
   let activeCabin = cabins[0];
   let coasterStopping = false;
   let coasterParked = false;
@@ -165,6 +176,7 @@ export async function loadRides(scene) {
     wheel: [10.7, -3.15],
     carousel: [-4.48, -3.44],
     coaster: [-5.3, -16.9],
+    cups: [15.4, 11.96],
   };
 
   function addSeat(node, id, index, x, y, z, yaw, scale, pair) {
@@ -179,6 +191,17 @@ export async function loadRides(scene) {
     addSeat(cabin, 'wheel', i+1, x, -1.52, -.08, 0, .72, n)));
   const coasterSeats = cars.flatMap((car, n) => [.245,-.245].map((z,i)=>
     addSeat(car, 'coaster', n*2+i+1, -.04, .53, z, Math.PI/2, .66, n)));
+  const cupSeats=[];
+  for(let i=0;i<6;i++){
+    const angle=i*turn/6;
+    const radial=vector([Math.cos(angle),0,Math.sin(angle)]);
+    const tangent=vector([-Math.sin(angle),0,Math.cos(angle)]);
+    for(const shift of [-.44,.44]){
+      const cushion=radial.clone().multiplyScalar(3.54).addScaledVector(tangent,shift);
+      cupSeats.push(addSeat(cupsDeck,'cups',cupSeats.length+1,cushion.x,.83,cushion.z,
+        Math.atan2(-radial.x,-radial.z),.64,i));
+    }
+  }
   const carouselSeats = [];
   // Each group of three repeats around the roundabout. The facing vector
   // points from the molded backrest toward the middle of its seat cushion.
@@ -231,6 +254,10 @@ export async function loadRides(scene) {
       carouselPhase = (carouselPhase + dt * turn / 13) % turn;
       platform.rotation.y = carouselPhase;
     }
+    if(stopped!=='cups'){
+      cupsPhase=(cupsPhase+dt*turn/18)%turn;
+      cupsDeck.rotation.y=cupsPhase;
+    }
     if (stopped === 'coaster' || coasterParked) return;
     locate(distance, point);
     const speed = T.MathUtils.clamp(6.8 - .5 * (point.y - 2), 3, 7.2);
@@ -276,6 +303,7 @@ export async function loadRides(scene) {
 
   function seats(id) {
     if(id==='wheel')return wheelSeats[cabins.indexOf(activeCabin)];
+    if(id==='cups')return cupSeats;
     return id==='carousel'?carouselSeats:coasterSeats;
   }
 
@@ -297,6 +325,19 @@ export async function loadRides(scene) {
       return [[-5.22+side*.35,0,3.23],[-5.22+side*.35,1.12,1.45],
         [pos.x-coaster.position.x,1.12,1.46]].map(v=>coaster.localToWorld(vector(v)));
     }
+    if(id==='cups'){
+      const goal=cups.worldToLocal(seat.anchor.getWorldPosition(new T.Vector3()));
+      const start=Math.PI/2, end=Math.atan2(goal.z,goal.x);
+      const sweep=Math.atan2(Math.sin(end-start),Math.cos(end-start));
+      const segments=Math.max(1,Math.ceil(Math.abs(sweep)/.40));
+      const path=[cups.localToWorld(vector([0,0,7.45])),cups.localToWorld(vector([0,.35,6]))];
+      for(let i=0;i<=segments;i++){
+        const angle=start+sweep*i/segments;
+        path.push(cups.localToWorld(vector([5.57*Math.cos(angle),.35,5.57*Math.sin(angle)])));
+      }
+      path.push(cups.localToWorld(vector([goal.x*.75,.41,goal.z*.75])));
+      return path;
+    }
     const local=carousel.worldToLocal(seat.anchor.getWorldPosition(new T.Vector3()));
     const from=.15;
     const to=Math.atan2(local.z,local.x);
@@ -311,5 +352,5 @@ export async function loadRides(scene) {
     return path;
   }
 
-  return {advance, prepare, requestStation, releaseStation, isReady, seats, companion, approach, board, wheel, platform, coaster};
+  return {advance, prepare, requestStation, releaseStation, isReady, seats, companion, approach, board, wheel, platform, coaster, cups, ring, candy};
 }
