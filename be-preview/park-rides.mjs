@@ -122,11 +122,13 @@ export async function loadRides(scene) {
   const up = new T.Vector3();
   const base = new T.Matrix4();
   const ahead = new T.Vector3();
-  let distance = 3.1;
+  const stationDistance = 3.1;
+  let distance = stationDistance;
   let wheelPhase = 0;
   let carouselPhase = 0;
   let activeCabin = cabins[0];
-  let remainingTrack = 0;
+  let coasterStopping = false;
+  let coasterParked = false;
 
   function locate(target, pos) {
     const d = ((target % total) + total) % total;
@@ -159,7 +161,6 @@ export async function loadRides(scene) {
   positionCars();
 
   const wheelDuration = 52;
-  const carouselDuration = 26;
   const board = {
     wheel: [10.7, -3.15],
     carousel: [-4.48, -3.44],
@@ -179,14 +180,24 @@ export async function loadRides(scene) {
   const coasterSeats = cars.flatMap((car, n) => [.245,-.245].map((z,i)=>
     addSeat(car, 'coaster', n*2+i+1, -.04, .53, z, Math.PI/2, .66, n)));
   const carouselSeats = [];
-  const carouselBench = [
-    [2.46,.88,-.74],[1.20,1.09,-2.27],[-.74,1.11,-2.46],[-2.27,1.32,-1.18],
-    [-2.46,.88,.74],[-1.20,1.09,2.27],[.74,1.11,2.46],[2.27,1.32,1.18],
-    [.25,.61,-1.65],[-1.65,.61,-.25],[-.25,.61,1.65],[1.65,.61,.25],
+  // Each group of three repeats around the roundabout. The facing vector
+  // points from the molded backrest toward the middle of its seat cushion.
+  const carouselSeatsInQuarter = [
+    {x:2.46,y:.88,z:-.74,front:[-.08,-.21],scale:.67},
+    {x:1.20,y:1.09,z:-2.27,front:[-.265,-.105],scale:.67},
+    {x:.68,y:.47,z:-1.475,front:[-.27,-.115],scale:.63},
   ];
-  carouselBench.forEach(([x,y,z],i)=>carouselSeats.push(
-    addSeat(platform, 'carousel', i+1, x,y,z, Math.atan2(-z,x), i<8?.67:.63, i)
-  ));
+  for(let kind=0;kind<carouselSeatsInQuarter.length;kind++){
+    const {x,y,z,front,scale}=carouselSeatsInQuarter[kind];
+    for(let quarter=0;quarter<4;quarter++){
+      const a=quarter*Math.PI/2;
+      const c=Math.cos(a),s=Math.sin(a);
+      const index=kind===2?9+quarter:quarter*2+kind+1;
+      carouselSeats.push(addSeat(platform,'carousel',index,x*c+z*s,y,-x*s+z*c,
+        Math.atan2(front[0],front[1])+a,scale,index));
+    }
+  }
+  carouselSeats.sort((a,b)=>a.index-b.index);
 
   // The train platform and the wheel ramp carry the riders from the path to the seat.
   const deckMaterial=standard(0xa88479);
@@ -214,24 +225,41 @@ export async function loadRides(scene) {
     for (const cabin of cabins) cabin.rotation.z = -wheelPhase;
   }
 
-  function advance(dt, ride, elapsed, stopped) {
+  function advance(dt, stopped) {
     if (stopped !== 'wheel') setWheel(wheelPhase - dt * turn / wheelDuration);
     if (stopped !== 'carousel') {
       carouselPhase = (carouselPhase + dt * turn / 13) % turn;
       platform.rotation.y = carouselPhase;
     }
-    if (ride === 'coaster' || remainingTrack > 0) {
-      locate(distance, point);
-      const speed = T.MathUtils.clamp(6.8 - .5 * (point.y - 2.0), 3.0, 7.2);
-      const section = Math.min(dt * speed, remainingTrack);
-      remainingTrack = Math.max(0, remainingTrack - section);
-      distance += section;
-      positionCars();
+    if (stopped === 'coaster' || coasterParked) return;
+    locate(distance, point);
+    const speed = T.MathUtils.clamp(6.8 - .5 * (point.y - 2), 3, 7.2);
+    if (coasterStopping) {
+      const approach = (stationDistance - distance + total) % total;
+      const step = Math.min(speed, Math.max(.7, Math.sqrt(7 * approach))) * dt;
+      if (approach <= step) {
+        distance = stationDistance;
+        coasterParked = true;
+      } else {
+        distance = (distance + step) % total;
+      }
+    } else {
+      distance = (distance + speed * dt) % total;
     }
-    if (ride === 'wheel') return Math.min(1, elapsed / wheelDuration);
-    if (ride === 'carousel') return Math.min(1, elapsed / carouselDuration);
-    if (ride === 'coaster') return 1 - remainingTrack / total;
-    return 0;
+    positionCars();
+  }
+
+  function requestStation(id) {
+    if(id==='coaster')coasterStopping=true;
+  }
+
+  function releaseStation() {
+    coasterStopping=false;
+    coasterParked=false;
+  }
+
+  function isReady(id) {
+    return id!=='coaster'||coasterParked;
   }
 
   const pointA=new T.Vector3();
@@ -243,11 +271,7 @@ export async function loadRides(scene) {
       const angle = Math.atan2(activeCabin.position.y, activeCabin.position.x);
       setWheel(-Math.PI/2-angle);
     }
-    if (id === 'coaster') {
-      remainingTrack=0;
-      distance=3.1;
-      positionCars();
-    }
+    return isReady(id);
   }
 
   function seats(id) {
@@ -261,10 +285,6 @@ export async function loadRides(scene) {
     selected.anchor.getWorldPosition(pointA);
     return others.reduce((best,s)=>s.anchor.getWorldPosition(pointB).distanceToSquared(pointA)<
       best.anchor.getWorldPosition(pointB).distanceToSquared(pointA)?s:best);
-  }
-
-  function begin(id) {
-    if(id==='coaster')remainingTrack=total;
   }
 
   function approach(id, seat, side) {
@@ -291,5 +311,5 @@ export async function loadRides(scene) {
     return path;
   }
 
-  return {advance, prepare, seats, companion, begin, approach, board, wheel, platform, coaster};
+  return {advance, prepare, requestStation, releaseStation, isReady, seats, companion, approach, board, wheel, platform, coaster};
 }

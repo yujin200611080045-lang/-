@@ -35,7 +35,6 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
 #seatPins button{position:absolute;min-height:34px;min-width:34px;padding:2px 5px;border-color:#ffcf9e;background:#221932e8;transform:translate(-50%,-50%);box-shadow:0 2px 12px #1b102cb9}
 #rideInfo{width:min(100%,500px);display:flex;align-items:center;gap:10px;padding:4px 9px;background:#15152bc9;border-radius:9px;color:#ffeedb}
 #rideInfo strong{font-size:13px;font-weight:600;white-space:nowrap}
-#rideProgress{display:block;width:100%;height:5px;accent-color:#f9bf89}
 #loading,#photoBox{position:absolute;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:18px;background:#14162e}
 #photoBox{background:#151124ed}
 #photoBox img{max-height:63%;max-height:62cqh;max-width:100%;object-fit:contain;-webkit-user-select:auto;user-select:auto}
@@ -63,7 +62,7 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
       <nav id="rides" aria-label="选择游乐设施"><button data-ride="wheel">摩天轮</button><button data-ride="carousel">旋转木马</button><button data-ride="coaster">过山车</button></nav>
       <div id="seatList" aria-label="全部座位" hidden></div>
       <nav id="views" aria-label="乘坐视角" hidden><button data-view="outside" aria-pressed="true">第三人称</button><button data-view="first" aria-pressed="false">第一人称</button><button data-view="selfie" aria-pressed="false">自拍</button></nav>
-      <div id="rideInfo" hidden><strong id="rideName"></strong><progress id="rideProgress" max="1" value="0" aria-label="乘坐进度"></progress></div>
+      <div id="rideInfo" hidden><strong id="rideName"></strong></div>
     </div>
     <div id="photoBox" hidden><img id="shot" alt="游乐场照片"><p>iPhone 也可长按照片保存。</p><a id="download" download="be-park.png">保存照片</a><button id="closePhoto">继续游玩</button></div>
   </div>
@@ -77,9 +76,9 @@ document.getElementById('back').onclick=leave;document.getElementById('loadBack'
 const $=id=>document.getElementById(id);
 const loading=$('loading');
 try{
-const [T,{loadRides},{lightPark},{createParkCamera},{parkWalk,poseSeat,sit,stand,movePerson}]=await Promise.all([
- import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=04'),import('./park-night.mjs'),
- import('./park-camera.mjs?v=02'),import('./park-walk.mjs'),
+const [T,{loadRides},{lightPark},{createParkCamera},{parkWalk,poseSeat,sit,stand,movePerson},{furnishPark}]=await Promise.all([
+ import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=05'),import('./park-night.mjs'),
+ import('./park-camera.mjs?v=02'),import('./park-walk.mjs'),import('./park-scenery.mjs'),
 ]);
 const stage=$('parkStage');
 const scene=new T.Scene();scene.background=new T.Color(0x241f40);scene.fog=new T.FogExp2(0x40324f,.0125);
@@ -105,6 +104,8 @@ const obstacles=[];
 function block(x,z,r){obstacles.push({x,z,r})}
 box(scene,M.grass,0,-.17,-8,100,.3,100);box(scene,M.path,0,.005,0,8,.04,50);box(scene,M.path,0,.008,-4,36,.04,5);box(scene,M.path,0,.01,11,30,.04,4);
 cyl(scene,M.path,0,.025,-4,8,.04);
+const scenery=furnishPark(scene);
+for(const [x,z,r] of scenery.blocks)block(x,z,r);
 const shadowMat=new T.MeshBasicMaterial({color:0x180e2c,transparent:true,opacity:.19,depthWrite:false});
 const shadowGeo=new T.CircleGeometry(1,20);
 function shadow(p,x,z,sx,sz){let q=new T.Mesh(shadowGeo,shadowMat);q.rotation.x=-Math.PI/2;q.position.set(x,.065,z);q.scale.set(sx,sz,1);p.add(q);return q}
@@ -126,13 +127,13 @@ window.addEventListener('keydown',e=>{
  if(walkKeys.has(key)){e.preventDefault();keys.add(key)}
  if(key==='escape'){
   if(photoOpen)$('closePhoto').click();
-  else if(phase==='riding'||phase==='starting')exitRide(false);
+  else if(phase==='riding'||phase==='starting')exitRide();
   else if(phase!=='walk')cancelBoarding();
  }
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 let wide=false,rotated=false,high=false,holding=false,disposed=false,photoURL='',photoOpen=false;
-let phase='walk',rideId=null,walking=[],riders=[],previews=[],rideElapsed=0,starting=0,lookAtMate=true;
+let phase='walk',rideId=null,walking=[],riders=[],previews=[],starting=0,lookAtMate=true;
 const names={wheel:'摩天轮',carousel:'旋转木马',coaster:'过山车'};
 const screenPoint=new T.Vector3();
 const pos=new T.Vector3();
@@ -270,7 +271,7 @@ function rideUI(message){
  $('rides').hidden=!walk;
  $('stick').hidden=!walk&&phase!=='approach';
  $('hold').hidden=!walk;
- $('cancelRide').hidden=!['approach','choose','boarding'].includes(phase);
+ $('cancelRide').hidden=!['approach','waiting','choose','boarding'].includes(phase);
  $('leaveRide').hidden=!inSeat;
  $('views').hidden=!inSeat;
  $('rideInfo').hidden=!inSeat;
@@ -281,11 +282,11 @@ function rideUI(message){
  $('hint').textContent=message??({
    walk:'左手移动 · 右手拖动镜头',
    approach:'正在前往'+(names[rideId]??''),
+   waiting:'等过山车进站，可以先转动镜头看看',
    choose:'点座位号入座，同伴会坐在附近',
    boarding:'正在登乘',
    starting:'已入座，即将出发',
    riding:'拖动看四周 · 双指捏合缩放',
-   leaving:'正在下车',
  })[phase];
  $('rideName').textContent=names[rideId]??'';
  for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===controls.mode));
@@ -297,13 +298,13 @@ function go(id){
  const goal=new T.Vector3(x,0,z);
  walking=parkWalk(you.g.position,goal,allowed);
  if(!walking.length){rideUI('请往主路走几步再试');return}
- rideId=id;phase='approach';clearInput();
+ rideId=id;phase='approach';clearInput();rides.requestStation(id);
  controls.pointWalk(walking[0].x-you.g.position.x,walking[0].z-you.g.position.z);
  rideUI();
 }
 
 function showSeats(){
- rides.prepare(rideId);
+ if(!rides.prepare(rideId)){phase='waiting';rideUI();return}
  phase='choose';
  const pins=$('seatPins'),list=$('seatList');
  pins.replaceChildren();list.replaceChildren();
@@ -368,8 +369,7 @@ function pinRiders(){
  }
 }
 function enterRide(){
- phase='starting';starting=.72;rideElapsed=0;
- $('rideProgress').value=0;
+ phase='starting';starting=.72;
  controls.setMate(true);lookAtMate=true;
  for(const rider of riders)sit(rider.person,rider.seat,1);
  chooseView('outside');
@@ -380,6 +380,7 @@ function chooseView(mode){
  resize();rideUI();
 }
 function resetWalkAtGate(){
+ rides.releaseStation();
  const [x,z]=rides.board[rideId];
  you.g.position.set(x,0,z);friend.g.position.set(x+.48,0,z+.55);
  for(const p of [you,friend])stand(p);
@@ -388,24 +389,15 @@ function resetWalkAtGate(){
 }
 function cancelBoarding(){
  if(phase==='boarding')resetWalkAtGate();
- else{walking=[];riders=[];rideId=null;phase='walk';controls.select('walk');resize();rideUI()}
+ else{rides.releaseStation();walking=[];riders=[];rideId=null;phase='walk';controls.select('walk');resize();rideUI()}
 }
-function exitRide(normal){
- if(!rideId)return;
- if(!normal){resetWalkAtGate();return}
- phase='leaving';
- const [x,z]=rides.board[rideId];
- for(let i=0;i<riders.length;i++){
-  const o=riders[i];o.from=o.person.g.position.clone();o.rotation=o.person.g.quaternion.clone();o.time=0;
-  o.path=rides.approach(rideId,o.seat,i).reverse();
-  o.path.push(new T.Vector3(x+i*.48,0,z+i*.55));
- }
- controls.select('walk');resize();rideUI();
+function exitRide(){
+ if(rideId)resetWalkAtGate();
 }
 for(const button of document.querySelectorAll('[data-ride]'))button.onclick=()=>go(button.dataset.ride);
 for(const button of document.querySelectorAll('[data-view]'))button.onclick=()=>chooseView(button.dataset.view);
 $('cancelRide').onclick=cancelBoarding;
-$('leaveRide').onclick=()=>exitRide(false);
+$('leaveRide').onclick=exitRide;
 $('lookMate').onclick=()=>{lookAtMate=!lookAtMate;controls.setMate(lookAtMate);rideUI()};
 
 function updateWalk(dt){
@@ -446,33 +438,15 @@ function updateBoarding(dt){
  }
  if(finished)enterRide();
 }
-function updateLeaving(dt){
- let finished=true;
- for(const o of riders){
-  if(o.time<.54){
-   o.time+=dt;
-   const t=T.MathUtils.smoothstep(o.time,0,.54);
-   o.person.g.position.copy(o.from).lerp(o.path[0],t);
-   sit(o.person,o.seat,1-t);
-   if(t>=1)stand(o.person);
-   finished=false;continue;
-  }
-  const moving=movePerson(o.person,o.path,dt*2.75,dt);
-  walkPose(o.person,moving,dt);
-  if(moving)finished=false;
- }
- if(finished)resetWalkAtGate();
-}
-
 function updateRiders(dt){
- if(phase==='walk'||phase==='approach'||phase==='choose')updateWalk(dt);
+ if(phase==='waiting'&&rides.isReady(rideId))showSeats();
+ if(['walk','approach','waiting','choose'].includes(phase))updateWalk(dt);
  if(phase==='boarding')updateBoarding(dt);
- if(phase==='leaving')updateLeaving(dt);
  if(isSeated()){
   pinRiders();
   if(phase==='starting'){
    starting-=dt;
-   if(starting<=0){rides.begin(rideId);phase='riding';rideUI()}
+   if(starting<=0){rides.releaseStation();phase='riding';rideUI()}
   }
  }
  const onRide=isSeated();
@@ -480,21 +454,20 @@ function updateRiders(dt){
  friend.g.visible=true;
  ys.visible=fs.visible=!onRide;
  ys.position.set(you.g.position.x,.065,you.g.position.z);fs.position.set(friend.g.position.x,.065,friend.g.position.z);
- controls.update(dt,you,friend,{isBoarding:phase==='choose'||phase==='boarding'||phase==='leaving',onRide});
+ controls.update(dt,you,friend,{isBoarding:phase==='choose'||phase==='waiting'||phase==='boarding',onRide});
 }
 let last=performance.now(),frames=0,statsTime=last,raf=0;
 function loop(now){
  if(disposed)return;
  raf=requestAnimationFrame(loop);
- if(document.hidden||photoOpen){last=now;return}
+ if(document.hidden){last=now;return}
  const dt=Math.min(.05,(now-last)/1000);last=now;
- const active=phase==='riding'&&rideId;
- if(active)rideElapsed+=dt;
- const stopped=['choose','boarding','starting','leaving'].includes(phase)?rideId:null;
- const progress=rides.advance(dt,active,rideElapsed,stopped);
- if(active){$('rideProgress').value=progress;if(progress>=1)exitRide(true)}
+ const stopped=['choose','boarding','starting'].includes(phase)?rideId:null;
+ rides.advance(dt,stopped);
+ scenery.update(now/1000);
  updateRiders(dt);
  updatePins();
+ if(photoOpen)return;
  renderer.render(scene,camera);frames++;
  if(now-statsTime>950){
   $('stats').textContent=Math.round(frames*1000/(now-statsTime))+' FPS\n'+Math.round(renderer.info.render.triangles/1000)+'k 面';
