@@ -82,7 +82,7 @@ const loading=$('loading');
 try{
 const [T,{loadRides},{lightPark},{createParkCamera},{poseSeat,sit,stand,movePerson},{furnishPark}]=await Promise.all([
  import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=05'),import('./park-night.mjs'),
- import('./park-camera.mjs?v=02'),import('./park-walk.mjs?v=02'),import('./park-scenery.mjs?v=02'),
+ import('./park-camera.mjs?v=03'),import('./park-walk.mjs?v=03'),import('./park-scenery.mjs?v=02'),
 ]);
 const stage=$('parkStage');
 const scene=new T.Scene();scene.background=new T.Color(0x241f40);scene.fog=new T.FogExp2(0x40324f,.0125);
@@ -120,10 +120,12 @@ for(const [x,z,r] of [[12,-8,4.2],[-9,-4,3.72],[-6,10,1.65],[6,10,1.65],[-7.6,5,
 shadow(scene,12,-8,5.6,2.9);shadow(scene,-9,-4,3.9,3.9);
 for(const x of [-5,5]){const z=15;const g=group(scene,x,0,z);box(g,M.wood,0,.55,0,2,.15,.65);box(g,M.wood,0,.95,-.31,2,.65,.12);for(let k of [-.77,.77])box(g,M.dark,k,.28,0,.11,.56,.55);block(x,z,.9)}
 // Two articulated, original placeholder characters.
-const {buildPerson}=await import('./avatar3d.mjs?v=02');
+const {buildPerson}=await import('./avatar3d.mjs?v=03');
 let looks={};try{looks=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch{}
 const you=buildPerson(T,scene,looks.you,'mask',{seatJoints:true}),friend=buildPerson(T,scene,looks.friend,'card',{seatJoints:true});you.g.position.set(0,0,14);friend.g.position.set(1.1,0,13.6);const ys=shadow(scene,0,14,.48,.36),fs=shadow(scene,1.1,13.6,.48,.36);
 const controls=createParkCamera(camera);
+const selfieLens=new T.Vector3(),selfieAim=new T.Vector3();
+let selfieTime=0,selfieArm=1;
 const keys=new Set();
 const walkKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
 window.addEventListener('keydown',e=>{
@@ -266,7 +268,8 @@ function resize(){
  $('layout').textContent=wide?'退出横屏':'横屏';
  $('layout').setAttribute('aria-pressed',String(wide));
  camera.aspect=ww/hh;
- camera.fov=controls.mode==='first'?(ww>hh?62:75):(ww>hh?56:67);
+ if(controls.mode==='selfie')camera.fov=ww>hh?90:124;
+ else camera.fov=controls.mode==='first'?(ww>hh?62:75):(ww>hh?56:67);
  camera.updateProjectionMatrix();
  renderer.setSize(ww,hh);
 }
@@ -336,7 +339,7 @@ function rideUI(message){
    choose:'点座位号入座，同伴会坐在附近',
    boarding:'正在登乘',
    starting:'已入座，即将出发',
-   riding:'拖动看四周 · 双指捏合缩放',
+   riding:controls.mode==='selfie'?'拖动微调构图':'拖动看四周 · 双指捏合缩放',
  })[phase];
  $('rideName').textContent=names[rideId]??'';
  for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===controls.mode));
@@ -442,6 +445,17 @@ function enterRide(){
  rideUI();
 }
 function chooseView(mode){
+ if(mode!==controls.mode){
+  if(controls.mode==='selfie'){
+   you.elbows[selfieArm].rotation.x=0;
+   for(const {person,seat} of riders){sit(person,seat);person.head.rotation.set(0,0,0)}
+  }
+  if(mode==='selfie'){
+   friend.head.getWorldPosition(selfieAim);
+   selfieArm=you.g.worldToLocal(selfieAim).x<-.16?0:1;
+   selfieTime=0;
+  }
+ }
  controls.select(mode);
  resize();rideUI();
 }
@@ -499,6 +513,27 @@ function updateBoarding(dt){
  }
  if(finished)enterRide();
 }
+function raiseSelfieArm(dt){
+ selfieTime=Math.min(1,selfieTime+dt/.46);
+ const amount=selfieTime*selfieTime*(3-2*selfieTime);
+ const side=selfieArm?1:-1;
+ const arm=you.arms[selfieArm],elbow=you.elbows[selfieArm];
+ arm.rotation.x=T.MathUtils.lerp(-.44-selfieArm*.04,-1.56,amount);
+ arm.rotation.z=side*T.MathUtils.lerp(.10,.59,amount);
+ elbow.rotation.x=-.56*amount;
+ you.hands[selfieArm].getWorldPosition(selfieLens);
+ you.g.worldToLocal(selfieLens);
+ selfieLens.x+=side*.06;
+ selfieLens.y+=.36;
+ selfieLens.z+=rideId==='carousel'?.97:.72;
+ you.g.localToWorld(selfieLens);
+ for(const person of [you,friend]){
+  person.g.worldToLocal(selfieAim.copy(selfieLens)).sub(person.head.position).sub(person.hips.position);
+  person.head.rotation.y=T.MathUtils.clamp(Math.atan2(selfieAim.x,selfieAim.z),-1,1)*amount;
+  person.head.rotation.x=T.MathUtils.clamp(-Math.atan2(selfieAim.y,Math.hypot(selfieAim.x,selfieAim.z)),-.43,.27)*amount;
+ }
+ return amount;
+}
 function updateRiders(dt){
  if(phase==='waiting'&&rides.isReady(rideId))showSeats();
  if(['walk','waiting','choose'].includes(phase))updateWalk(dt);
@@ -515,7 +550,12 @@ function updateRiders(dt){
  friend.g.visible=true;
  ys.visible=fs.visible=!onRide;
  ys.position.set(you.g.position.x,.065,you.g.position.z);fs.position.set(friend.g.position.x,.065,friend.g.position.z);
- controls.update(dt,you,friend,{isBoarding:phase==='choose'||phase==='waiting'||phase==='boarding',onRide});
+ const isSelfie=onRide&&controls.mode==='selfie';
+ const selfieAmount=isSelfie?raiseSelfieArm(dt):0;
+ controls.update(dt,you,friend,{
+  isBoarding:phase==='choose'||phase==='waiting'||phase==='boarding',
+  onRide,selfieLens:isSelfie?selfieLens:undefined,selfieAmount,
+ });
 }
 let last=performance.now(),frames=0,statsTime=last,raf=0;
 function loop(now){
@@ -538,6 +578,10 @@ function loop(now){
 }
 $('photo').onclick=()=>{
  if(photoOpen)return;
+ if(isSeated()&&controls.mode==='selfie'&&selfieTime<1){
+  selfieTime=1;
+  updateRiders(0);
+ }
  renderer.render(scene,camera);
  canvas.toBlob(blob=>{
   if(!blob||disposed)return;

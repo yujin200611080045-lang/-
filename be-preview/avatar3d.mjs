@@ -33,7 +33,7 @@ export function buildPerson(T,parent,value,kind='mask',{seatJoints=false}={}){
  if(d.top==='sweater'){cyl(hips,top,0,.55,0,.16,.09,.13);box(hips,top,0,.025,0,.45,.08,.29)}
  if(d.top==='shirt'){box(hips,'#f0eee8',0,.51,.13,.22,.10,.065);for(const y of [.14,.27,.38])ball(hips,'#f0eee8',0,y,.164,.018)}
  if(d.bottom==='skirt')mesh(g,'skirt',bottom,0,.39,0,.33,.44,.25);
- const arms=[],legs=[],knees=[];
+ const arms=[],elbows=[],hands=[],legs=[],knees=[];
  for(const x of [-.14,.14]){
   const l=new T.Group();l.position.set(x,.62,0);g.add(l);
   const shorts=d.bottom==='shorts',skirt=d.bottom==='skirt',legColor=shorts||skirt?skin:bottom;
@@ -45,10 +45,22 @@ export function buildPerson(T,parent,value,kind='mask',{seatJoints=false}={}){
   }else{cyl(l,legColor,0,-.25,0,.074,.5,.085);ball(l,d.shoes,0,-.55,.038,.103,.077,.152)}
   if(shorts)cyl(l,bottom,0,-.095,0,.092,.23,.1);
   legs.push(l);
-  const a=new T.Group();a.position.set(x*2,.46,0);hips.add(a);cyl(a,d.top==='shirt'?skin:top,0,-.20,0,.077,.40,.083);if(d.top==='shirt')cyl(a,top,0,-.07,0,.093,.18,.097);ball(a,skin,0,-.425,0,.075,.09,.07);arms.push(a);
+  const a=new T.Group();a.position.set(x*2,.46,0);hips.add(a);arms.push(a);
+  const sleeve=d.top==='shirt'?skin:top;
+  if(seatJoints){
+   cyl(a,sleeve,0,-.10,0,.077,.21,.083);
+   const elbow=new T.Group();elbow.position.y=-.20;a.add(elbow);elbows.push(elbow);
+   ball(elbow,sleeve,0,0,0,.077,.075,.083);
+   cyl(elbow,sleeve,0,-.10,0,.071,.21,.075);
+   hands.push(ball(elbow,skin,0,-.225,0,.075,.09,.07));
+  }else{
+   cyl(a,sleeve,0,-.20,0,.077,.40,.083);
+   ball(a,skin,0,-.425,0,.075,.09,.07);
+  }
+  if(d.top==='shirt')cyl(a,top,0,-.07,0,.093,.18,.097);
  }
  if(d.accessory==='glasses'){for(const x of [-.084,.084])mesh(head,'torus','#3c3439',x,.016,.225,.067,.052,.035);box(head,'#3c3439',0,.018,.239,.044,.011,.011)}
  if(d.accessory==='earring')mesh(head,'torus','#c6a56a',-.24,-.084,.036,.036,.043,.04);
  if(d.accessory==='scarf'){cyl(hips,'#b76d74',0,.60,0,.15,.11,.13);box(hips,'#b76d74',-.08,.35,.176,.11,.38,.035)}
- return{g,head,hips,legs,arms,knees,phase:0,look:d,dispose(){g.removeFromParent();Object.values(geo).forEach(x=>x.dispose());Object.values(mats).forEach(x=>x.dispose())}};
+ return{g,head,hips,legs,arms,elbows,hands,knees,phase:0,look:d,dispose(){g.removeFromParent();Object.values(geo).forEach(x=>x.dispose());Object.values(mats).forEach(x=>x.dispose())}};
 }
