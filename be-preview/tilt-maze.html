@@ -34,7 +34,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:var(--ratio,1.2);border
 </head>
 <body>
 <main>
-<div class="case"><canvas id="board" width="700" height="540" tabindex="0" aria-label="滚珠迷宫。拖动或用方向键让钢珠滚到圆洞。"></canvas></div>
+<div class="case"><canvas id="board" width="700" height="540" tabindex="0" aria-label="滚珠迷宫。拖动或用方向键让钢珠滚到蓝圈终点。"></canvas></div>
 <section class="tools" aria-label="游戏操作">
 <header><button type="button" id="back">‹ 返回</button><h1>滚珠迷宫</h1></header>
 <div class="board-heading"><label for="level">迷宫</label><select id="level"></select></div>
@@ -46,10 +46,10 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:var(--ratio,1.2);border
 <span id="tilt-meter" role="img" aria-label="当前倾斜方向" hidden><i id="tilt-dot"></i></span>
 <button type="button" id="next" hidden>下一关</button>
 </div>
-<p id="rule">钢珠只照亮附近的路。</p>
+<p id="rule">滚进蓝圈就过关。</p>
 <p id="hint" role="status">按住迷宫面板，往想让钢珠滚动的方向拖。</p>
 </section>
 </main>
-<script type="module" src="./tilt-maze.mjs?v=05"></script>
+<script type="module" src="./tilt-maze.mjs?v=06"></script>
 </body>
 </html>

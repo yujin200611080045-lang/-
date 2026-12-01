@@ -4,13 +4,28 @@ const FRICTION = 2.25;
 const STEP = 1 / 120;
 const MAX_SPEED = 5.2;
 
+// Seeded passages plus deliberately placed cross-connections between routes.
 export const boards = [
-  {name:'曲径',cols:11,rows:13,seed:3568,sight:3,goalCell:105,loops:[[120,131],[20,21],[23,24]]},
-  {name:'岔路',cols:12,rows:15,seed:2860,sight:3,goalCell:79,loops:[[22,34],[4,16]]},
-  {name:'回环',cols:14,rows:17,seed:2655,sight:2,goalCell:214,loops:[[203,204],[182,183],[3,4],[103,104]]},
+  {
+    name:'交汇',cols:10,rows:13,seed:468,goalCell:62,
+    loops:[[3,13],[57,58],[95,105],[53,54],[73,83],[31,32],[105,106],
+      [98,108],[88,98],[120,121],[27,28],[100,101],[113,123]],
+  },
+  {
+    name:'回廊',cols:11,rows:15,seed:468,goalCell:112,
+    loops:[[124,125],[67,78],[94,105],[97,98],[34,45],[95,96],[119,130],
+      [77,78],[4,15],[148,159],[146,157],[88,89],[47,48],[28,39],
+      [155,156],[111,122],[26,27]],
+  },
+  {
+    name:'险路',cols:12,rows:17,seed:444,goalCell:146,holes:[56,114],
+    loops:[[131,143],[176,177],[124,136],[153,165],[186,187],[150,151],
+      [116,128],[77,89],[174,175],[27,39],[170,182],[157,158],[145,157],
+      [169,170],[105,117],[32,33],[45,46],[110,111],[164,165],[64,76]],
+  },
 ];
 
-export function makeMaze({cols,rows,seed,goalCell=cols*rows-1,loops=[]}) {
+export function makeMaze({cols,rows,seed,goalCell=cols*rows-1,loops=[],holes=[]}) {
   let passages = Array.from({length:cols*rows}, () => new Set());
   function open(a,b) {
     passages[a].add(b);
@@ -46,6 +61,7 @@ export function makeMaze({cols,rows,seed,goalCell=cols*rows-1,loops=[]}) {
     for(const cell of passages[i])turned[across(i)].add(across(cell));
   }
   goalCell=across(goalCell);
+  const holeCells=holes.map(across);
   passages=turned;
   [cols,rows]=[rows,cols];
   const walls = [];
@@ -60,26 +76,9 @@ export function makeMaze({cols,rows,seed,goalCell=cols*rows-1,loops=[]}) {
     if (y === rows-1) addWall(x,y+1,false);
     if (x === cols-1) addWall(x+1,y,true);
   }
-  return {
-    cols,rows,passages,walls,start:{x:1,y:1},
-    goal:{x:goalCell%cols+.5,y:Math.floor(goalCell/cols)+.5},
-  };
-}
+  const center=cell=>({x:cell%cols+.5,y:Math.floor(cell/cols)+.5});
+  return {cols,rows,passages,walls,start:{x:1,y:1},goal:center(goalCell),holes:holeCells.map(center)};
 
-export function nearbyCells({cols,rows,passages},x,y,range) {
-  const row=clamp(Math.floor(y),0,rows-1),col=clamp(Math.floor(x),0,cols-1);
-  const queue=[row*cols+col],seen=new Set(queue);
-  let frontier=0;
-  for(let distance=0;distance<range&&frontier<queue.length;distance++){
-    const end=queue.length;
-    for(;frontier<end;frontier++){
-      for(const cell of passages[queue[frontier]]){
-        if(seen.has(cell))continue;
-        seen.add(cell);queue.push(cell);
-      }
-    }
-  }
-  return queue;
 }
 
 const clamp = (x,min,max) => Math.min(max,Math.max(min,x));
@@ -108,7 +107,7 @@ export function newGame(maze) {
 }
 export function advance(ball,maze,gravity,dt) {
   ball.bank += clamp(dt,0,.05);
-  while (ball.bank >= STEP && !ball.won) {
+  while (ball.bank >= STEP && !ball.won && !ball.fell) {
     ball.bank -= STEP;
     const drag = Math.exp(-FRICTION*STEP);
     ball.vx = (ball.vx+gravity.x*15*STEP)*drag;
@@ -121,11 +120,15 @@ export function advance(ball,maze,gravity,dt) {
     ball.x += ball.vx*STEP;
     ball.y += ball.vy*STEP;
     for (const wall of maze.walls) collide(ball,wall);
-    if (Math.hypot(ball.x-maze.goal.x,ball.y-maze.goal.y)<.205) {
-      ball.x=maze.goal.x;
-      ball.y=maze.goal.y;
+    const inHole=p=>Math.hypot(ball.x-p.x,ball.y-p.y)<.205;
+    const pit=maze.holes.find(inHole);
+    if(pit||inHole(maze.goal)){
+      const target=pit??maze.goal;
+      ball.x=target.x;
+      ball.y=target.y;
       ball.vx=ball.vy=0;
-      ball.won=true;
+      ball.fell=!!pit;
+      ball.won=!pit;
     }
   }
 }

@@ -1,4 +1,4 @@
-import {BALL_RADIUS,boards,makeMaze,newGame,advance,tiltGravity,motionGravity,filterTilt,nearbyCells} from './tilt-maze-physics.mjs?v=05';
+import {BALL_RADIUS,boards,makeMaze,newGame,advance,tiltGravity,motionGravity,filterTilt} from './tilt-maze-physics.mjs?v=06';
 import {createMotionSource} from './tilt-maze-motion.mjs?v=04';
 
 const get = id => document.getElementById(id);
@@ -11,7 +11,7 @@ const keys = new Set();
 const directions = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 let level = 0, maze, ball, frame, previous, fallStart;
 let mode = 'touch', pointer, tilt = center, sample, neutral, waiting=false;
-let background,cover;
+let background;
 
 get('level').replaceChildren(...boards.map(({name},i) => new Option(name,String(i))));
 function say(text) { get('hint').textContent=text; }
@@ -55,14 +55,22 @@ function paintCase() {
     pill(left,top,w,h,.043);ctx.fillStyle=edge;ctx.fill();
   }
 
-  const {x,y}=maze.goal;
-  disk(x,y+.038,.281,'#f6f6f8');
-  disk(x,y,.275,'#747784');
-  const hole=ctx.createRadialGradient(x-.065,y-.085,.01,x,y,.243);
-  hole.addColorStop(0,'#080a0f');
-  hole.addColorStop(.73,'#161920');
-  hole.addColorStop(1,'#444855');
-  disk(x,y,.235,hole);
+  function paintHole({x,y},rim,inner) {
+    disk(x,y+.038,.281,'#f6f6f8');
+    disk(x,y,.275,rim);
+    const hole=ctx.createRadialGradient(x-.065,y-.085,.01,x,y,.243);
+    hole.addColorStop(0,'#080a0f');
+    hole.addColorStop(.73,'#161920');
+    hole.addColorStop(1,inner);
+    disk(x,y,.235,hole);
+  }
+  paintHole(maze.goal,'#445b8b','#394663');
+  for(const pit of maze.holes){
+    paintHole(pit,'#ab6648','#623d2d');
+    ctx.beginPath();ctx.arc(pit.x,pit.y,.344,0,Math.PI*2);
+    ctx.strokeStyle='#8b4934';ctx.lineWidth=.049;ctx.setLineDash([.11,.085]);ctx.stroke();
+    ctx.setLineDash([]);
+  }
   ctx.strokeStyle='#6c6e7b';
   ctx.lineWidth=.018;
   ctx.setLineDash([.039,.049]);
@@ -90,33 +98,11 @@ function resize() {
   background=document.createElement('canvas');
   background.width=board.width;background.height=board.height;
   background.getContext('2d').drawImage(board,0,0);
-  cover=ctx.createLinearGradient(-inset,-inset,maze.cols,maze.rows);
-  cover.addColorStop(0,'#30343e');
-  cover.addColorStop(.58,'#252933');
-  cover.addColorStop(1,'#171a22');
   draw();
 }
-function draw(progress=ball.won?1:0) {
+function draw(progress=ball.won||ball.fell?1:0) {
   if (!background) return;
-  // The full board stays offscreen, even after winning or restarting.
-  ctx.fillStyle=cover;
-  ctx.fillRect(-inset,-inset,maze.cols+inset*2,maze.rows+inset*2);
-  ctx.save();
-  ctx.beginPath();
-  const near=nearbyCells(maze,ball.x,ball.y,boards[level].sight);
-  for(const cell of near){
-    // A small overlap keeps both sides of the visible wall legible.
-    ctx.rect(cell%maze.cols-.05,Math.floor(cell/maze.cols)-.05,1.1,1.1);
-  }
-  ctx.clip();
   ctx.save();ctx.resetTransform();ctx.drawImage(background,0,0);ctx.restore();
-  const light=ctx.createRadialGradient(ball.x,ball.y,.3,ball.x,ball.y,boards[level].sight+1);
-  light.addColorStop(0,'#1c223200');
-  light.addColorStop(.52,'#1c22322e');
-  light.addColorStop(1,'#1c22328c');
-  ctx.fillStyle=light;
-  ctx.fillRect(-inset,-inset,maze.cols+inset*2,maze.rows+inset*2);
-  ctx.restore();
   if (progress>=1) return;
   const {x,y}=ball;
   const r=BALL_RADIUS*(1-progress*.62);
@@ -140,6 +126,7 @@ function launch(index) {
   previous=fallStart=undefined;
   get('level').value=String(level);
   get('next').hidden=true;
+  get('rule').textContent=maze.holes.length?'蓝色实线圈是终点，棕色虚线圈是陷阱。':'滚进蓝圈就过关。';
   resize();
   speakForMode();
   schedule();
@@ -168,13 +155,18 @@ function tick(now) {
   const before=previous??now;
   previous=now;
   const input=activeInput();
-  if (!ball.won) advance(ball,maze,input,(now-before)/1000);
-  if (ball.won) {
+  if (!ball.won&&!ball.fell) advance(ball,maze,input,(now-before)/1000);
+  if (ball.won||ball.fell) {
     fallStart??=now;
     const fraction=Math.min(1,(now-fallStart)/240);
     draw(fraction);
     if (fraction<1) schedule();
-    else {
+    else if (ball.fell) {
+      pointer=undefined;
+      keys.clear();
+      launch(level);
+      say('掉进陷阱，已回到起点。');
+    } else {
       get('next').hidden=level===boards.length-1;
       say(level===boards.length-1?'全部迷宫已通过。':'钢珠进洞了！');
     }
