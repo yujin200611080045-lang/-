@@ -1,29 +1,74 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#14162e"><title>be · 夜间游乐场</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#20282d;font:14px system-ui,-apple-system,sans-serif;color:white;touch-action:none;-webkit-user-select:none;user-select:none}canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}button,a{font:inherit;color:inherit}button{border:1px solid #ffffff55;background:#182128a6;backdrop-filter:blur(8px);border-radius:24px;padding:10px 15px;min-height:44px;cursor:pointer;touch-action:none}button:active{background:#eff1ea;color:#20282d}button[disabled]{opacity:.45}#hud{position:absolute;inset:0;pointer-events:none}#hud button,#stick,#photoBox{pointer-events:auto}#top{position:absolute;left:12px;right:12px;top:max(12px,env(safe-area-inset-top));display:flex;align-items:flex-start;justify-content:space-between;gap:8px}#stats{font:11px/1.5 ui-monospace,monospace;text-align:right;text-shadow:0 1px 4px #000;background:#1119;padding:6px 9px;border-radius:7px;white-space:pre}#title{position:absolute;left:18px;top:calc(max(12px,env(safe-area-inset-top)) + 55px);font:italic 19px Georgia,serif;text-shadow:0 1px 5px #000}#stick{position:absolute;left:20px;bottom:calc(22px + env(safe-area-inset-bottom));width:108px;height:108px;border:1px solid #ffffff80;background:#ffffff12;border-radius:50%;touch-action:none}#knob{position:absolute;width:42px;height:42px;left:32px;top:32px;border:1px solid #ffffffae;border-radius:50%;background:#ffffff42;pointer-events:none}#actions{position:absolute;right:14px;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:9px}#hint{position:absolute;left:12px;right:12px;bottom:calc(145px + env(safe-area-inset-bottom));text-align:center;text-shadow:0 1px 5px #000;font-size:12px;line-height:1.5}#loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:28px;background:#20282d;z-index:4;pointer-events:none;line-height:1.7}#loading button{pointer-events:auto;justify-self:center}#loading[hidden],#photoBox[hidden],button[hidden]{display:none}#photoBox{position:absolute;inset:0;z-index:5;background:#111e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom))}#photoBox img{max-height:70dvh;max-width:100%;object-fit:contain;-webkit-user-select:auto;user-select:auto}#photoBox a{padding:10px 16px;border:1px solid #aaa;border-radius:20px;text-decoration:none}#photoBox p{font-size:12px;color:#ddd;margin:0;text-align:center}
-
 :root{color-scheme:dark}
-html,body,#loading{background:#14162e}
-#top{align-items:center;left:16px;right:16px}
-button{background:#15152bc9;border-color:#e9d2ff5e;color:#fff4eb}
-button:focus-visible{outline:2px solid #ffc589;outline-offset:3px}
-#stats{margin-left:auto;color:#e7d7f2}
-#title{left:18px;top:calc(max(12px,env(safe-area-inset-top)) + 56px);font-style:normal;font-size:18px;letter-spacing:.1em;color:#ffead1}
-#stick{bottom:calc(87px + env(safe-area-inset-bottom))}
-#actions{bottom:calc(88px + env(safe-area-inset-bottom))}
-#hint{bottom:calc(63px + env(safe-area-inset-bottom));font-size:13px;color:#ffeedb}
-#rides{position:absolute;left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:8px}
-#rides button{flex:1 1 0;max-width:168px;padding:8px 5px;white-space:nowrap;min-width:0;font-size:14px;background:#1c1936e8;border-color:#f5d5fb7a}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#14162e;color:#fff4eb;font:14px system-ui,-apple-system,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+#parkStage{--top:env(safe-area-inset-top);--right:env(safe-area-inset-right);--bottom:env(safe-area-inset-bottom);--left:env(safe-area-inset-left);position:absolute;inset:0;overflow:hidden;background:#14162e;touch-action:none}
+#parkStage.rotated{--top:env(safe-area-inset-right);--right:env(safe-area-inset-bottom);--bottom:env(safe-area-inset-left);--left:env(safe-area-inset-top);inset:auto;left:50%;top:50%;transform:translate(-50%,-50%) rotate(90deg)}
+canvas,#hud,#seatPins{position:absolute;inset:0;width:100%;height:100%}
+canvas{display:block;touch-action:none}
+#hud,#seatPins{pointer-events:none}
+#hud button,#stick,#photoBox,#seatList{pointer-events:auto}
+[hidden]{display:none!important}
+button,a{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 14px;border:1px solid #e9d2ff66;border-radius:22px;background:#17172edb;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+button:focus-visible{outline:2px solid #ffc58c;outline-offset:3px}
+button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;border-color:#ffd8ad}
+#top{position:absolute;top:max(10px,var(--top));left:calc(12px + var(--left));right:calc(12px + var(--right));display:flex;align-items:center;gap:7px}
+#stats{margin-left:auto;padding:5px 8px;background:#1a152cb9;color:#ecd5ed;border-radius:7px;text-align:right;font:11px/1.42 ui-monospace,monospace;white-space:pre}
+#title{position:absolute;left:calc(16px + var(--left));top:calc(max(10px,var(--top)) + 53px);font-size:17px;letter-spacing:.13em;color:#ffead1;text-shadow:0 2px 7px #170b21}
+#stick{position:absolute;left:calc(18px + var(--left));bottom:calc(105px + var(--bottom));width:101px;height:101px;border:1px solid #ffffff7a;background:#ffffff12;border-radius:50%;touch-action:none}
+#knob{position:absolute;width:40px;height:40px;left:30px;top:30px;border:1px solid #ffffffa0;border-radius:50%;background:#ffffff42;pointer-events:none}
+#actions{position:absolute;right:calc(12px + var(--right));bottom:calc(99px + var(--bottom));display:flex;flex-direction:column;align-items:flex-end;gap:7px}
+#hint{position:absolute;left:calc(14px + var(--left));right:calc(14px + var(--right));bottom:calc(76px + var(--bottom));text-align:center;text-shadow:0 1px 6px #000;color:#ffefdc;font-size:13px}
+#dock{position:absolute;left:calc(10px + var(--left));right:calc(10px + var(--right));bottom:calc(9px + var(--bottom));display:grid;justify-items:center;gap:5px}
+#rides,#views{display:flex;justify-content:center;width:min(100%,500px);gap:7px}
+#rides button,#views button{flex:1;min-width:0;padding-inline:5px}
 #rides button:nth-child(2){color:#ffdbc1}#rides button:nth-child(3){color:#d0e3ff}
-#rides[hidden],#stick[hidden],#rideInfo[hidden]{display:none}
-#rideInfo{position:absolute;left:18px;right:18px;bottom:calc(22px + env(safe-area-inset-bottom));padding:10px;border-radius:14px;background:#15152bc9}
-#rideInfo strong{font-size:15px;font-weight:600}
-#rideProgress{display:block;width:100%;height:5px;margin-top:8px;accent-color:#f9bf89}
-@media(max-width:370px){#top button{padding:8px 9px}#stats{font-size:10px}#rides{gap:4px}#rides button{font-size:13px}}
+#seatList{max-width:580px;width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:3px}
+#parkStage[data-phase="choose"] #hint{bottom:calc(110px + var(--bottom))}
+#parkStage[data-wide="true"][data-phase="choose"] #hint{bottom:calc(102px + var(--bottom))}
+#parkStage[data-phase="choose"] #actions{bottom:calc(130px + var(--bottom))}
+#parkStage[data-wide="true"][data-phase="choose"] #actions{bottom:calc(17px + var(--bottom))}
+#seatList button,#seatPins button{min-width:44px;padding-inline:7px}
+#seatPins button{position:absolute;min-height:34px;min-width:34px;padding:2px 5px;border-color:#ffcf9e;background:#221932e8;transform:translate(-50%,-50%);box-shadow:0 2px 12px #1b102cb9}
+#rideInfo{width:min(100%,500px);display:flex;align-items:center;gap:10px;padding:4px 9px;background:#15152bc9;border-radius:9px;color:#ffeedb}
+#rideInfo strong{font-size:13px;font-weight:600;white-space:nowrap}
+#rideProgress{display:block;width:100%;height:5px;accent-color:#f9bf89}
+#loading,#photoBox{position:absolute;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:18px;background:#14162e}
+#photoBox{background:#151124ed}
+#photoBox img{max-height:63%;max-height:62cqh;max-width:100%;object-fit:contain;-webkit-user-select:auto;user-select:auto}
+#photoBox a{padding:8px 14px;border:1px solid #f3d7ce9e;border-radius:18px;text-decoration:none}
+#photoBox p{margin:0;font-size:13px}
+#parkStage{container-type:size}
+#parkStage[data-wide="true"] #title{top:calc(max(7px,var(--top)) + 44px);font-size:15px}
+#parkStage[data-wide="true"] #stick{bottom:calc(16px + var(--bottom));width:88px;height:88px}
+#parkStage[data-wide="true"] #knob{left:24px;top:24px}
+#parkStage[data-wide="true"] #actions{bottom:calc(17px + var(--bottom))}
+#parkStage[data-wide="true"] #dock{left:calc(112px + var(--left));right:calc(137px + var(--right));bottom:calc(9px + var(--bottom))}
+#parkStage[data-wide="true"] #hint{bottom:calc(74px + var(--bottom));left:124px;right:132px}
+#parkStage[data-wide="true"] #top button{min-height:39px}
+@media(max-width:370px){#top{gap:4px}#top button{padding:7px 8px}#stats{font-size:9px}}
 </style></head><body>
-<div id="hud"><div id="top"><button id="back">‹ 桌面</button><button id="quality">画质：省电</button><div id="stats">加载中</div></div><div id="title">夜间游乐场</div><div id="stick" aria-label="移动摇杆"><div id="knob"></div></div><div id="actions"><button id="hold">牵手</button><button id="leaveRide" hidden>结束乘坐</button><button id="photo">拍照</button></div><div id="hint">左侧摇杆移动 · 拖动画面旋转视角</div><nav id="rides" aria-label="选择游乐设施"><button data-ride="wheel">摩天轮</button><button data-ride="carousel">旋转木马</button><button data-ride="coaster">过山车</button></nav><div id="rideInfo" hidden><strong id="rideName"></strong><progress id="rideProgress" max="1" value="0" aria-label="乘坐进度"></progress></div><div id="photoBox" hidden><img id="shot" alt="游乐场照片"><p>可保存图片，iPhone 也可尝试长按照片。</p><a id="download" download="be-park.png">保存照片</a><button id="closePhoto">继续游玩</button></div></div>
-<div id="loading">正在搭建小小的游乐场…<button id="loadBack">返回桌面</button></div>
+<main id="parkStage">
+  <div id="hud">
+    <div id="top"><button id="back">桌面</button><button id="quality">省电</button><button id="layout" aria-pressed="false">横屏</button><div id="stats">加载中</div></div>
+    <div id="title">夜间游乐场</div>
+    <div id="seatPins" hidden></div>
+    <div id="stick" aria-label="移动摇杆"><div id="knob"></div></div>
+    <div id="actions"><button id="hold">牵手</button><button id="cancelRide" hidden>取消</button><button id="leaveRide" hidden>结束乘坐</button><button id="lookMate" hidden>看前方</button><button id="photo">拍照</button></div>
+    <div id="hint" role="status">左手移动 · 右手拖动镜头</div>
+    <div id="dock">
+      <nav id="rides" aria-label="选择游乐设施"><button data-ride="wheel">摩天轮</button><button data-ride="carousel">旋转木马</button><button data-ride="coaster">过山车</button></nav>
+      <div id="seatList" aria-label="全部座位" hidden></div>
+      <nav id="views" aria-label="乘坐视角" hidden><button data-view="outside" aria-pressed="true">第三人称</button><button data-view="first" aria-pressed="false">第一人称</button><button data-view="selfie" aria-pressed="false">自拍</button></nav>
+      <div id="rideInfo" hidden><strong id="rideName"></strong><progress id="rideProgress" max="1" value="0" aria-label="乘坐进度"></progress></div>
+    </div>
+    <div id="photoBox" hidden><img id="shot" alt="游乐场照片"><p>iPhone 也可长按照片保存。</p><a id="download" download="be-park.png">保存照片</a><button id="closePhoto">继续游玩</button></div>
+  </div>
+  <div id="loading">正在打开夜间游乐场…<button id="loadBack">返回桌面</button></div>
+</main>
 <script>
 const leave=()=>{if(window.parent!==window)window.parent.postMessage({type:'be-park-close'},location.origin);else location.href='./lab.html'};
 document.getElementById('back').onclick=leave;document.getElementById('loadBack').onclick=leave;
@@ -32,12 +77,16 @@ document.getElementById('back').onclick=leave;document.getElementById('loadBack'
 const $=id=>document.getElementById(id);
 const loading=$('loading');
 try{
-const [T,{loadRides},{lightPark}]=await Promise.all([import('./park-vendor/three.module.js'),import('./park-rides.mjs'),import('./park-night.mjs')]);
+const [T,{loadRides},{lightPark},{createParkCamera},{parkWalk,poseSeat,sit,stand,movePerson}]=await Promise.all([
+ import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=04'),import('./park-night.mjs'),
+ import('./park-camera.mjs'),import('./park-walk.mjs'),
+]);
+const stage=$('parkStage');
 const scene=new T.Scene();scene.background=new T.Color(0x241f40);scene.fog=new T.FogExp2(0x40324f,.0125);
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
-document.body.prepend(renderer.domElement);const canvas=renderer.domElement;
-const camera=new T.PerspectiveCamera(innerWidth<600?67:55,innerWidth/innerHeight,.12,210);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));renderer.setSize(stage.clientWidth,stage.clientHeight);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
+stage.prepend(renderer.domElement);const canvas=renderer.domElement;
+const camera=new T.PerspectiveCamera(67,stage.clientWidth/stage.clientHeight,.08,210);
 scene.add(new T.HemisphereLight(0xd4c9ff,0x52344a,1.65));
 const sun=new T.DirectionalLight(0xffd1ae,1.34);sun.position.set(-18,26,13);scene.add(sun);
 const fill=new T.DirectionalLight(0x9faeff,.84);fill.position.set(14,18,-21);scene.add(fill);
@@ -66,87 +115,412 @@ for(const [x,z,r] of [[12,-8,4.2],[-9,-4,3.72],[-6,10,1.65],[6,10,1.65],[-7.6,5,
 shadow(scene,12,-8,5.6,2.9);shadow(scene,-9,-4,3.9,3.9);
 for(const x of [-5,5]){const z=15;const g=group(scene,x,0,z);box(g,M.wood,0,.55,0,2,.15,.65);box(g,M.wood,0,.95,-.31,2,.65,.12);for(let k of [-.77,.77])box(g,M.dark,k,.28,0,.11,.56,.55);block(x,z,.9)}
 // Two articulated, original placeholder characters.
-const {buildPerson}=await import('./avatar3d.mjs?v=01');
+const {buildPerson}=await import('./avatar3d.mjs?v=02');
 let looks={};try{looks=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch{}
-const you=buildPerson(T,scene,looks.you,'mask'),friend=buildPerson(T,scene,looks.friend,'card');you.g.position.set(0,0,14);friend.g.position.set(1.1,0,13.6);const ys=shadow(scene,0,14,.48,.36),fs=shadow(scene,1.1,13.6,.48,.36);
-const keys=new Set();window.addEventListener('keydown',e=>{if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();keys.add(e.key.toLowerCase())});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-let joy={x:0,y:0},stickId=null;const stick=$('stick'),knob=$('knob');function moveStick(e){const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,d=Math.hypot(x,y),k=Math.min(1,36/(d||1));joy.x=x*k/36;joy.y=y*k/36;knob.style.transform='translate('+x*k+'px,'+y*k+'px)'}
-stick.onpointerdown=e=>{if(stickId!==null)return;stickId=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e)};stick.onpointermove=e=>{if(stickId===e.pointerId)moveStick(e)};function resetStick(e){if(stickId!==e.pointerId)return;stickId=null;joy.x=joy.y=0;knob.style.transform=''}stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=resetStick;
-let yaw=0,pitch=.24,dist=6.0,drag=null,high=false,holding=false,riding=null,photoURL='',photoOpen=false,disposed=false;
-let rideYaw=0,ridePitch=0,rideElapsed=0;
-canvas.onpointerdown=e=>{if(drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)};
-canvas.onpointermove=e=>{
- if(!drag||drag.id!==e.pointerId)return;
- const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
- if(riding){rideYaw-=dx*.006;ridePitch=T.MathUtils.clamp(ridePitch+dy*.005,-1.18,1.18)}
- else{yaw-=dx*.006;pitch=T.MathUtils.clamp(pitch+dy*.004,.06,1.07)}
- drag.x=e.clientX;drag.y=e.clientY;
-};
-canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
-canvas.addEventListener('wheel',e=>{e.preventDefault();if(!riding)dist=T.MathUtils.clamp(dist+e.deltaY*.008,3,10)},{passive:false});
-function quality(){high=!high;renderer.setPixelRatio(Math.min(devicePixelRatio,high?1.8:1.15));night.resolution(renderer.getPixelRatio());renderer.setSize(innerWidth,innerHeight);$('quality').textContent=high?'画质：清晰':'画质：省电'}$('quality').onclick=quality;
-$('hold').onclick=()=>{holding=!holding;$('hold').textContent=holding?'松手':'牵手'};
-const rideNames={wheel:'摩天轮',carousel:'旋转木马',coaster:'过山车'};
-function rideUI(){
- const active=Boolean(riding);
- $('rides').hidden=active;$('rideInfo').hidden=!active;$('leaveRide').hidden=!active;
- $('stick').hidden=active;$('hold').hidden=active;
- $('hint').textContent=active?'拖动画面看四周':'摇杆或方向键移动 · 拖动画面转视角';
- you.g.visible=friend.g.visible=ys.visible=fs.visible=!active;
- if(active){$('rideName').textContent=rideNames[riding];$('rideProgress').value=0}
+const you=buildPerson(T,scene,looks.you,'mask',{seatJoints:true}),friend=buildPerson(T,scene,looks.friend,'card',{seatJoints:true});you.g.position.set(0,0,14);friend.g.position.set(1.1,0,13.6);const ys=shadow(scene,0,14,.48,.36),fs=shadow(scene,1.1,13.6,.48,.36);
+const controls=createParkCamera(camera);
+const keys=new Set();
+const walkKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
+window.addEventListener('keydown',e=>{
+ const key=e.key.toLowerCase();
+ if(walkKeys.has(key)){e.preventDefault();keys.add(key)}
+ if(key==='escape'){
+  if(photoOpen)$('closePhoto').click();
+  else if(phase==='riding'||phase==='starting')exitRide(false);
+  else if(phase!=='walk')cancelBoarding();
+ }
+});
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+let wide=false,rotated=false,high=false,holding=false,disposed=false,photoURL='',photoOpen=false;
+let phase='walk',rideId=null,walking=[],riders=[],previews=[],rideElapsed=0,starting=0,lookAtMate=true;
+const names={wheel:'摩天轮',carousel:'旋转木马',coaster:'过山车'};
+const screenPoint=new T.Vector3();
+const pos=new T.Vector3();
+const rot=new T.Quaternion();
+const move=new T.Vector3();
+const forward=new T.Vector3();
+const right=new T.Vector3();
+const joy={x:0,y:0};
+const stick=$('stick'),knob=$('knob');
+let stickId=null;
+const touches=new Map();
+let pinch=0;
+
+function localPoint(x,y){
+ const rect=stage.getBoundingClientRect();
+ return rotated?{x:y-rect.top,y:rect.right-x}:{x:x-rect.left,y:y-rect.top};
 }
-function board(id){
- if(riding)return;
- riding=id;
- rideYaw=ridePitch=rideElapsed=0;
+function stickMove(e){
+ const rect=stick.getBoundingClientRect();
+ const center=localPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+ const finger=localPoint(e.clientX,e.clientY);
+ const x=finger.x-center.x,y=finger.y-center.y;
+ const max=(stick.clientWidth-39)/2;
+ const k=Math.min(1,max/(Math.hypot(x,y)||1));
+ joy.x=x*k/max;joy.y=y*k/max;
+ knob.style.transform='translate('+x*k+'px,'+y*k+'px)';
+}
+function clearInput(){
  joy.x=joy.y=0;
+ keys.clear();
  knob.style.transform='';
- rides.begin(id);
- rideUI();
+ touches.clear();
+ pinch=0;
 }
-function disembark(){
- if(!riding)return;
- const [x,z]=rides.board[riding];
- you.g.position.set(x,0,z);
- friend.g.position.set(x+.62,0,z+.65);
- riding=null;camReady=false;camera.up.set(0,1,0);
- rideUI();
+stick.onpointerdown=e=>{
+ if(stickId!==null)return;
+ stickId=e.pointerId;stick.setPointerCapture(e.pointerId);stickMove(e);
+};
+stick.onpointermove=e=>{if(stickId===e.pointerId)stickMove(e)};
+stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
+ if(stickId!==e.pointerId)return;
+ stickId=null;joy.x=joy.y=0;knob.style.transform='';
+};
+
+canvas.onpointerdown=e=>{
+ const cursor=localPoint(e.clientX,e.clientY);
+ if(e.pointerType==='touch'&&phase==='walk'&&cursor.x<stage.clientWidth*.43&&!touches.size)return;
+ if(touches.size>=2)return;
+ touches.set(e.pointerId,cursor);
+ canvas.setPointerCapture(e.pointerId);
+ if(touches.size===2){
+  const [a,b]=touches.values();
+  pinch=Math.hypot(a.x-b.x,a.y-b.y);
+ }
+};
+canvas.onpointermove=e=>{
+ const prior=touches.get(e.pointerId);
+ if(!prior)return;
+ const current=localPoint(e.clientX,e.clientY);
+ touches.set(e.pointerId,current);
+ if(touches.size===2){
+  const [a,b]=touches.values();
+  const d=Math.hypot(a.x-b.x,a.y-b.y);
+  if(pinch>8&&d>8)controls.zoom(Math.log(pinch/d));
+  pinch=d;
+ }else controls.drag(current.x-prior.x,current.y-prior.y,Math.max(300,Math.min(stage.clientWidth,stage.clientHeight)));
+};
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{touches.delete(e.pointerId);pinch=0};
+canvas.addEventListener('wheel',e=>{e.preventDefault();controls.zoom(Math.max(-.6,Math.min(.6,e.deltaY*.0025)))},{passive:false});
+function resize(){
+ const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;
+ const old=rotated;
+ rotated=wide&&h>w;
+ if(old!==rotated)clearInput();
+ stage.classList.toggle('rotated',rotated);
+ stage.style.width=rotated?h+'px':'';
+ stage.style.height=rotated?w+'px':'';
+ const ww=stage.clientWidth,hh=stage.clientHeight;
+ stage.dataset.wide=String(ww>hh);
+ $('layout').textContent=wide?'退出横屏':'横屏';
+ $('layout').setAttribute('aria-pressed',String(wide));
+ camera.aspect=ww/hh;
+ camera.fov=controls.mode==='first'?(ww>hh?62:75):(ww>hh?56:67);
+ camera.updateProjectionMatrix();
+ renderer.setSize(ww,hh);
 }
-for(const button of document.querySelectorAll('[data-ride]'))button.onclick=()=>board(button.dataset.ride);
-$('leaveRide').onclick=disembark;
+$('layout').onclick=()=>{wide=!wide;clearInput();resize()};
+window.addEventListener('resize',resize);
+window.visualViewport?.addEventListener('resize',resize);
+$('quality').onclick=()=>{
+ high=!high;
+ renderer.setPixelRatio(Math.min(devicePixelRatio,high?1.8:1.15));
+ night.resolution(renderer.getPixelRatio());
+ resize();$('quality').textContent=high?'清晰':'省电';
+};
+$('hold').onclick=()=>{holding=!holding;$('hold').textContent=holding?'松手':'牵手'};
+
 function allowed(x,z){return Math.abs(x)<27&&z<25&&z>-19&&!obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.25)}
-function step(p,dx,dz){let x=p.x+dx,z=p.z+dz;if(allowed(x,z)){p.x=x;p.z=z}else{if(allowed(x,p.z))p.x=x;if(allowed(p.x,z))p.z=z}}
-function wrap(a){return Math.atan2(Math.sin(a),Math.cos(a))}
-function animatePerson(p,moving,dt,hand=0){p.phase+=dt*(moving?9:2);const swing=moving?Math.sin(p.phase)*.45:0;p.legs[0].rotation.x=swing;p.legs[1].rotation.x=-swing;p.arms[0].rotation.x=-swing*.65;p.arms[1].rotation.x=swing*.65;p.arms[0].rotation.z=hand===-1?-.45:0;p.arms[1].rotation.z=hand===1?.45:0;p.hips.position.y=.63+(moving?Math.abs(Math.sin(p.phase))*.04:Math.sin(p.phase)*.013)}
-function face(p,x,z,dt){p.g.rotation.y+=wrap(Math.atan2(x,z)-p.g.rotation.y)*Math.min(1,dt*12)}
-const forward=new T.Vector3(),right=new T.Vector3(),look=new T.Vector3(),desired=new T.Vector3(),move=new T.Vector3();let last=performance.now(),frames=0,statsTime=last,raf=0;let camReady=false;
-function loop(now){if(disposed)return;raf=requestAnimationFrame(loop);if(document.hidden||photoOpen){last=now;return}const dt=Math.min(.05,(now-last)/1000);last=now;
-if(riding)rideElapsed+=dt;
-const progress=rides.advance(dt,riding,rideElapsed);
-if(riding){
- $('rideProgress').value=progress;
- if(progress>=1)disembark();
+function step(p,dx,dz){
+ const x=p.x+dx,z=p.z+dz;
+ if(allowed(x,z)){p.x=x;p.z=z}
+ else{if(allowed(x,p.z))p.x=x;if(allowed(p.x,z))p.z=z}
 }
-let jx=joy.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),jy=joy.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
-forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));move.copy(right).multiplyScalar(jx).addScaledVector(forward,-jy);if(move.length()>1)move.normalize();let moving=move.length()>.08;
-if(riding){
- rides.view(riding,camera,rideYaw,ridePitch);
-}else{
-if(moving){step(you.g.position,move.x*dt*3.5,move.z*dt*3.5);face(you,move.x,move.z,dt)}
-let a=you.g.rotation.y,side=holding?-.94*(you.g.scale.x+friend.g.scale.x)/2:.92,back=holding?-.02:-.65;
-let tx=you.g.position.x+Math.cos(a)*side+Math.sin(a)*back,tz=you.g.position.z-Math.sin(a)*side+Math.cos(a)*back;
-let dx=tx-friend.g.position.x,dz=tz-friend.g.position.z,l=Math.hypot(dx,dz),fm=l>.12;
-if(fm){let speed=Math.min(holding?4.5:3.7,l*5);step(friend.g.position,dx/l*dt*speed,dz/l*dt*speed);if(!holding)face(friend,dx,dz,dt)}
-if(holding)friend.g.rotation.y+=wrap(a-friend.g.rotation.y)*Math.min(1,dt*10);animatePerson(friend,fm,dt,holding&&l<.28?1:0);
-animatePerson(you,moving,dt,holding&&friend.g.position.distanceTo(you.g.position)<1.05?-1:0);ys.position.set(you.g.position.x,.065,you.g.position.z);fs.position.set(friend.g.position.x,.065,friend.g.position.z);ys.visible=fs.visible=!riding;
-look.copy(you.g.position);look.y+=1.05;desired.set(look.x+Math.sin(yaw)*dist*Math.cos(pitch),look.y+Math.sin(pitch)*dist,look.z+Math.cos(yaw)*dist*Math.cos(pitch));if(!camReady){camera.position.copy(desired);camReady=true}else camera.position.lerp(desired,1-Math.exp(-dt*9));camera.lookAt(look);
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function face(p,x,z,dt){
+ p.g.rotation.y+=wrap(Math.atan2(x,z)-p.g.rotation.y)*Math.min(1,dt*12);
 }
-renderer.render(scene,camera);frames++;
-if(now-statsTime>900){let fps=Math.round(frames*1000/(now-statsTime));$('stats').textContent=fps+' FPS\n'+Math.round(renderer.info.render.triangles/1000)+'k 面 · '+renderer.info.render.calls+' draws';frames=0;statsTime=now}}
-function resize(){camera.fov=innerWidth<600?67:55;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}window.addEventListener('resize',resize);
-$('photo').onclick=()=>{if(photoOpen)return;renderer.render(scene,camera);canvas.toBlob(blob=>{if(!blob||disposed)return;if(photoURL)URL.revokeObjectURL(photoURL);photoURL=URL.createObjectURL(blob);$('shot').src=photoURL;$('download').href=photoURL;$('photoBox').hidden=false;photoOpen=true;joy.x=joy.y=0;knob.style.transform='';keys.clear()},'image/png')};$('closePhoto').onclick=()=>{$('photoBox').hidden=true;photoOpen=false;last=performance.now()};
-window.addEventListener('blur',()=>{keys.clear();joy.x=joy.y=0;knob.style.transform=''});window.addEventListener('pagehide',e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(raf);you.dispose();friend.dispose();renderer.dispose();renderer.forceContextLoss();if(photoURL)URL.revokeObjectURL(photoURL)});
+function walkPose(p,moving,dt,hand=0){
+ p.phase+=dt*(moving?9:2);
+ const swing=moving?Math.sin(p.phase)*.45:0;
+ p.legs[0].rotation.set(swing,0,0);p.legs[1].rotation.set(-swing,0,0);
+ p.knees.forEach(k=>{k.rotation.x=0});
+ p.arms[0].rotation.set(-swing*.65,0,hand===-1?-.45:0);
+ p.arms[1].rotation.set(swing*.65,0,hand===1?.45:0);
+ p.hips.position.y=.63+(moving?Math.abs(Math.sin(p.phase))*.04:Math.sin(p.phase)*.013);
+}
+function follow(dt){
+ const a=you.g.rotation.y,side=holding?-.91:.91,back=holding?-.02:-.70;
+ const x=you.g.position.x+Math.cos(a)*side+Math.sin(a)*back;
+ const z=you.g.position.z-Math.sin(a)*side+Math.cos(a)*back;
+ const dx=x-friend.g.position.x,dz=z-friend.g.position.z,d=Math.hypot(dx,dz),moving=d>.13;
+ if(moving){
+  const speed=Math.min(d*5,holding?4.5:4.15);
+  step(friend.g.position,dx*dt*speed/d,dz*dt*speed/d);
+  if(!holding)face(friend,dx,dz,dt);
+ }
+ if(holding)friend.g.rotation.y+=wrap(a-friend.g.rotation.y)*Math.min(1,dt*10);
+ walkPose(friend,moving,dt,holding&&d<.29?1:0);
+}
+
+function isSeated(){return phase==='starting'||phase==='riding'}
+function rideUI(message){
+ const inSeat=isSeated(),choose=phase==='choose',walk=phase==='walk';
+ stage.dataset.phase=phase;
+ $('rides').hidden=!walk;
+ $('stick').hidden=!walk&&phase!=='approach';
+ $('hold').hidden=!walk;
+ $('cancelRide').hidden=!['approach','choose','boarding'].includes(phase);
+ $('leaveRide').hidden=!inSeat;
+ $('views').hidden=!inSeat;
+ $('rideInfo').hidden=!inSeat;
+ $('seatList').hidden=!choose;
+ $('seatPins').hidden=!choose;
+ $('lookMate').hidden=!inSeat||controls.mode!=='first';
+ $('lookMate').textContent=lookAtMate?'看前方':'看同伴';
+ $('hint').textContent=message??({
+   walk:'左手移动 · 右手拖动镜头',
+   approach:'正在前往'+(names[rideId]??''),
+   choose:'点座位号入座，同伴会坐在附近',
+   boarding:'正在登乘',
+   starting:'已入座，即将出发',
+   riding:'拖动看四周 · 双指捏合缩放',
+   leaving:'正在下车',
+ })[phase];
+ $('rideName').textContent=names[rideId]??'';
+ for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===controls.mode));
+}
+
+function go(id){
+ if(phase!=='walk')return;
+ const [x,z]=rides.board[id];
+ const goal=new T.Vector3(x,0,z);
+ walking=parkWalk(you.g.position,goal,allowed);
+ if(!walking.length){rideUI('请往主路走几步再试');return}
+ rideId=id;phase='approach';clearInput();
+ controls.pointWalk(walking[0].x-you.g.position.x,walking[0].z-you.g.position.z);
+ rideUI();
+}
+
+function showSeats(){
+ rides.prepare(rideId);
+ phase='choose';
+ const pins=$('seatPins'),list=$('seatList');
+ pins.replaceChildren();list.replaceChildren();
+ previews=rides.seats(rideId).map(seat=>{
+  const pin=document.createElement('button');
+  const row=document.createElement('button');
+  for(const [button,host] of [[pin,pins],[row,list]]){
+   button.type='button';button.textContent=String(seat.index);
+   button.setAttribute('aria-label','座位 '+seat.index);
+   button.onclick=()=>boardSeat(seat);
+   host.append(button);
+  }
+  return {seat,pin};
+ });
+ if(rideId==='coaster')controls.pointWalk(0,-1);
+ if(rideId==='carousel')controls.pointWalk(-1,0);
+ if(rideId==='wheel')controls.pointWalk(.22,-1);
+ rideUI();
+}
+
+function updatePins(){
+ if(phase!=='choose')return;
+ camera.updateMatrixWorld();
+ const w=stage.clientWidth,h=stage.clientHeight;
+ const locations=[];
+ for(const {seat,pin} of previews){
+  seat.anchor.getWorldPosition(screenPoint);
+  screenPoint.y+=.42;
+  screenPoint.project(camera);
+  const x=(screenPoint.x+1)*w/2,y=(1-screenPoint.y)*h/2,z=screenPoint.z;
+  locations.push({x,y,z,pin});
+ }
+ locations.sort((a,b)=>a.z-b.z);
+ const shown=[];
+ for(const {x,y,z,pin} of locations){
+  const visible=z>-1&&z<1&&x>19&&x<w-19&&y>66&&y<h-64&&!shown.some(o=>Math.hypot(o.x-x,o.y-y)<36);
+  pin.hidden=!visible;
+  if(visible){pin.style.left=x+'px';pin.style.top=y+'px';shown.push({x,y})}
+ }
+}
+
+function boardSeat(selected){
+ if(phase!=='choose')return;
+ const nearby=rides.companion(rideId,selected);
+ const mounts=[selected,nearby];
+ riders=[you,friend].map((person,i)=>{
+  const seat=mounts[i];
+  const path=rides.approach(rideId,seat,i);
+  seat.anchor.getWorldQuaternion(rot);
+  const foot=seat.anchor.getWorldPosition(new T.Vector3());
+  foot.add(new T.Vector3(0,0,.32).applyQuaternion(rot));
+  foot.y=path.at(-1).y;
+  path.push(foot);
+  return {person,seat,path,from:null,rotation:null,time:-i*.16};
+ });
+ phase='boarding';holding=false;$('hold').textContent='牵手';clearInput();rideUI();
+}
+function pinRiders(){
+ for(const rider of riders){
+  poseSeat(rider.person,rider.seat,pos,rot);
+  rider.person.g.position.copy(pos);rider.person.g.quaternion.copy(rot);
+ }
+}
+function enterRide(){
+ phase='starting';starting=.72;rideElapsed=0;
+ $('rideProgress').value=0;
+ controls.setMate(true);lookAtMate=true;
+ for(const rider of riders)sit(rider.person,rider.seat,1);
+ chooseView('outside');
+ rideUI();
+}
+function chooseView(mode){
+ controls.select(mode);
+ resize();rideUI();
+}
+function resetWalkAtGate(){
+ const [x,z]=rides.board[rideId];
+ you.g.position.set(x,0,z);friend.g.position.set(x+.48,0,z+.55);
+ for(const p of [you,friend])stand(p);
+ riders=[];rideId=null;phase='walk';
+ controls.select('walk');resize();rideUI();
+}
+function cancelBoarding(){
+ if(phase==='boarding')resetWalkAtGate();
+ else{walking=[];riders=[];rideId=null;phase='walk';controls.select('walk');resize();rideUI()}
+}
+function exitRide(normal){
+ if(!rideId)return;
+ if(!normal){resetWalkAtGate();return}
+ phase='leaving';
+ const [x,z]=rides.board[rideId];
+ for(let i=0;i<riders.length;i++){
+  const o=riders[i];o.from=o.person.g.position.clone();o.rotation=o.person.g.quaternion.clone();o.time=0;
+  o.path=rides.approach(rideId,o.seat,i).reverse();
+  o.path.push(new T.Vector3(x+i*.48,0,z+i*.55));
+ }
+ controls.select('walk');resize();rideUI();
+}
+for(const button of document.querySelectorAll('[data-ride]'))button.onclick=()=>go(button.dataset.ride);
+for(const button of document.querySelectorAll('[data-view]'))button.onclick=()=>chooseView(button.dataset.view);
+$('cancelRide').onclick=cancelBoarding;
+$('leaveRide').onclick=()=>exitRide(false);
+$('lookMate').onclick=()=>{lookAtMate=!lookAtMate;controls.setMate(lookAtMate);rideUI()};
+
+function updateWalk(dt){
+ const x=joy.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
+ const z=joy.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
+ const yaw=controls.walkingYaw;
+ forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));
+ move.copy(right).multiplyScalar(x).addScaledVector(forward,-z);
+ if(move.length()>1)move.normalize();
+ let moving=move.lengthSq()>.008;
+ if(phase==='approach'&&moving){cancelBoarding()}
+ if(phase==='approach'){
+  moving=movePerson(you,walking,dt*3.55,dt);
+  if(!walking.length)showSeats();
+ }else if(moving&&phase==='walk'){
+  step(you.g.position,move.x*dt*3.5,move.z*dt*3.5);face(you,move.x,move.z,dt);
+ }else moving=false;
+ follow(dt);
+ walkPose(you,moving,dt,holding&&friend.g.position.distanceTo(you.g.position)<1.04?-1:0);
+}
+function updateBoarding(dt){
+ let finished=true;
+ for(const o of riders){
+  if(o.path.length){
+   movePerson(o.person,o.path,dt*2.65,dt);
+   walkPose(o.person,true,dt);
+   finished=false;continue;
+  }
+  if(!o.from){o.from=o.person.g.position.clone();o.rotation=o.person.g.quaternion.clone()}
+  o.time+=dt;
+  const t=T.MathUtils.smoothstep(o.time,0,.64);
+  poseSeat(o.person,o.seat,pos,rot);
+  o.person.g.position.copy(o.from).lerp(pos,t);
+  o.person.g.position.y+=Math.sin(t*Math.PI)*.16;
+  o.person.g.quaternion.copy(o.rotation).slerp(rot,t);
+  sit(o.person,o.seat,t);
+  if(t<1)finished=false;
+ }
+ if(finished)enterRide();
+}
+function updateLeaving(dt){
+ let finished=true;
+ for(const o of riders){
+  if(o.time<.54){
+   o.time+=dt;
+   const t=T.MathUtils.smoothstep(o.time,0,.54);
+   o.person.g.position.copy(o.from).lerp(o.path[0],t);
+   sit(o.person,o.seat,1-t);
+   if(t>=1)stand(o.person);
+   finished=false;continue;
+  }
+  const moving=movePerson(o.person,o.path,dt*2.75,dt);
+  walkPose(o.person,moving,dt);
+  if(moving)finished=false;
+ }
+ if(finished)resetWalkAtGate();
+}
+
+function updateRiders(dt){
+ if(phase==='walk'||phase==='approach'||phase==='choose')updateWalk(dt);
+ if(phase==='boarding')updateBoarding(dt);
+ if(phase==='leaving')updateLeaving(dt);
+ if(isSeated()){
+  pinRiders();
+  if(phase==='starting'){
+   starting-=dt;
+   if(starting<=0){rides.begin(rideId);phase='riding';rideUI()}
+  }
+ }
+ const onRide=isSeated();
+ you.g.visible=!(onRide&&controls.mode==='first');
+ friend.g.visible=true;
+ ys.visible=fs.visible=!onRide;
+ ys.position.set(you.g.position.x,.065,you.g.position.z);fs.position.set(friend.g.position.x,.065,friend.g.position.z);
+ controls.update(dt,you,friend,{isBoarding:phase==='choose'||phase==='boarding'||phase==='leaving',onRide});
+}
+let last=performance.now(),frames=0,statsTime=last,raf=0;
+function loop(now){
+ if(disposed)return;
+ raf=requestAnimationFrame(loop);
+ if(document.hidden||photoOpen){last=now;return}
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ const active=phase==='riding'&&rideId;
+ if(active)rideElapsed+=dt;
+ const stopped=['choose','boarding','starting','leaving'].includes(phase)?rideId:null;
+ const progress=rides.advance(dt,active,rideElapsed,stopped);
+ if(active){$('rideProgress').value=progress;if(progress>=1)exitRide(true)}
+ updateRiders(dt);
+ updatePins();
+ renderer.render(scene,camera);frames++;
+ if(now-statsTime>950){
+  $('stats').textContent=Math.round(frames*1000/(now-statsTime))+' FPS\n'+Math.round(renderer.info.render.triangles/1000)+'k 面';
+  frames=0;statsTime=now;
+ }
+}
+$('photo').onclick=()=>{
+ if(photoOpen)return;
+ renderer.render(scene,camera);
+ canvas.toBlob(blob=>{
+  if(!blob||disposed)return;
+  if(photoURL)URL.revokeObjectURL(photoURL);
+  photoURL=URL.createObjectURL(blob);
+  $('shot').src=photoURL;$('download').href=photoURL;$('photoBox').hidden=false;
+  photoOpen=true;clearInput();
+ },'image/png');
+};
+$('closePhoto').onclick=()=>{$('photoBox').hidden=true;photoOpen=false;last=performance.now()};
+window.addEventListener('blur',clearInput);
+window.addEventListener('pagehide',e=>{
+ if(e.persisted)return;
+ disposed=true;cancelAnimationFrame(raf);
+ you.dispose();friend.dispose();renderer.dispose();renderer.forceContextLoss();
+ if(photoURL)URL.revokeObjectURL(photoURL);
+});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;cancelAnimationFrame(raf);loading.hidden=false;loading.innerHTML='图形内存不足或渲染中断。<br>请返回桌面再打开。<button id="retryBack">返回桌面</button>';$('retryBack').onclick=leave});
-rideUI();loading.hidden=true;raf=requestAnimationFrame(loop);
+resize();rideUI();loading.hidden=true;raf=requestAnimationFrame(loop);
 }catch(e){console.error(e);loading.innerHTML='游乐场加载失败。<br>可能是网络或 WebGL 不可用。<button id="errorBack">返回桌面</button>';$('errorBack').onclick=leave}
 </script></body></html>

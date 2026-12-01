@@ -6,7 +6,7 @@ export function normalizeLook(value,kind='mask'){
  for(const [k,opts] of Object.entries({hair:['short','bob','long','ponytail','bun'],top:['coat','sweater','shirt'],bottom:['pants','skirt','shorts'],accessory:['none','glasses','earring','scarf']}))if(opts.includes(v[k]))d[k]=v[k];
  if(Number.isFinite(Number(v.height))&&v.height!=null)d.height=Math.min(112,Math.max(88,Math.round(Number(v.height))));return d;
 }
-export function buildPerson(T,parent,value,kind='mask'){
+export function buildPerson(T,parent,value,kind='mask',{seatJoints=false}={}){
  const d=normalizeLook(value,kind),g=new T.Group();parent.add(g);g.scale.setScalar(d.height/100);
  const hips=new T.Group();hips.position.y=.63;g.add(hips);
  const geo={box:new T.BoxGeometry(1,1,1),ball:new T.SphereGeometry(1,16,12),cyl:new T.CylinderGeometry(1,1,1,12),skirt:new T.CylinderGeometry(.69,1,1,18),torus:new T.TorusGeometry(1,.075,6,16)};
@@ -33,15 +33,22 @@ export function buildPerson(T,parent,value,kind='mask'){
  if(d.top==='sweater'){cyl(hips,top,0,.55,0,.16,.09,.13);box(hips,top,0,.025,0,.45,.08,.29)}
  if(d.top==='shirt'){box(hips,'#f0eee8',0,.51,.13,.22,.10,.065);for(const y of [.14,.27,.38])ball(hips,'#f0eee8',0,y,.164,.018)}
  if(d.bottom==='skirt')mesh(g,'skirt',bottom,0,.39,0,.33,.44,.25);
- const arms=[],legs=[];
+ const arms=[],legs=[],knees=[];
  for(const x of [-.14,.14]){
   const l=new T.Group();l.position.set(x,.62,0);g.add(l);
-  const shorts=d.bottom==='shorts',skirt=d.bottom==='skirt';cyl(l,shorts||skirt?skin:bottom,0,-.25,0,.074,.5,.085);if(shorts)cyl(l,bottom,0,-.095,0,.092,.23,.1);
-  ball(l,d.shoes,0,-.55,.038,.103,.077,.152);legs.push(l);
+  const shorts=d.bottom==='shorts',skirt=d.bottom==='skirt',legColor=shorts||skirt?skin:bottom;
+  if(seatJoints){
+   cyl(l,legColor,0,-.123,0,.074,.255,.085);
+   const knee=new T.Group();knee.position.y=-.25;l.add(knee);
+   ball(knee,legColor,0,0,0,.073,.072,.083);cyl(knee,legColor,0,-.125,0,.072,.25,.082);
+   ball(knee,d.shoes,0,-.30,.038,.103,.077,.152);knees.push(knee);
+  }else{cyl(l,legColor,0,-.25,0,.074,.5,.085);ball(l,d.shoes,0,-.55,.038,.103,.077,.152)}
+  if(shorts)cyl(l,bottom,0,-.095,0,.092,.23,.1);
+  legs.push(l);
   const a=new T.Group();a.position.set(x*2,.46,0);hips.add(a);cyl(a,d.top==='shirt'?skin:top,0,-.20,0,.077,.40,.083);if(d.top==='shirt')cyl(a,top,0,-.07,0,.093,.18,.097);ball(a,skin,0,-.425,0,.075,.09,.07);arms.push(a);
  }
  if(d.accessory==='glasses'){for(const x of [-.084,.084])mesh(head,'torus','#3c3439',x,.016,.225,.067,.052,.035);box(head,'#3c3439',0,.018,.239,.044,.011,.011)}
  if(d.accessory==='earring')mesh(head,'torus','#c6a56a',-.24,-.084,.036,.036,.043,.04);
  if(d.accessory==='scarf'){cyl(hips,'#b76d74',0,.60,0,.15,.11,.13);box(hips,'#b76d74',-.08,.35,.176,.11,.38,.035)}
- return{g,hips,legs,arms,phase:0,look:d,dispose(){g.removeFromParent();Object.values(geo).forEach(x=>x.dispose());Object.values(mats).forEach(x=>x.dispose())}};
+ return{g,head,hips,legs,arms,knees,phase:0,look:d,dispose(){g.removeFromParent();Object.values(geo).forEach(x=>x.dispose());Object.values(mats).forEach(x=>x.dispose())}};
 }
