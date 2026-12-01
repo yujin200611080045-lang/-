@@ -1,9 +1,28 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#20282d"><title>be · 游乐场实验 V0.1</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#14162e"><title>be · 夜间游乐场</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#20282d;font:14px system-ui,-apple-system,sans-serif;color:white;touch-action:none;-webkit-user-select:none;user-select:none}canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}button,a{font:inherit;color:inherit}button{border:1px solid #ffffff55;background:#182128a6;backdrop-filter:blur(8px);border-radius:24px;padding:10px 15px;min-height:44px;cursor:pointer;touch-action:none}button:active{background:#eff1ea;color:#20282d}button[disabled]{opacity:.45}#hud{position:absolute;inset:0;pointer-events:none}#hud button,#stick,#photoBox{pointer-events:auto}#top{position:absolute;left:12px;right:12px;top:max(12px,env(safe-area-inset-top));display:flex;align-items:flex-start;justify-content:space-between;gap:8px}#stats{font:11px/1.5 ui-monospace,monospace;text-align:right;text-shadow:0 1px 4px #000;background:#1119;padding:6px 9px;border-radius:7px;white-space:pre}#title{position:absolute;left:18px;top:calc(max(12px,env(safe-area-inset-top)) + 55px);font:italic 19px Georgia,serif;text-shadow:0 1px 5px #000}#stick{position:absolute;left:20px;bottom:calc(22px + env(safe-area-inset-bottom));width:108px;height:108px;border:1px solid #ffffff80;background:#ffffff12;border-radius:50%;touch-action:none}#knob{position:absolute;width:42px;height:42px;left:32px;top:32px;border:1px solid #ffffffae;border-radius:50%;background:#ffffff42;pointer-events:none}#actions{position:absolute;right:14px;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:9px}#hint{position:absolute;left:12px;right:12px;bottom:calc(145px + env(safe-area-inset-bottom));text-align:center;text-shadow:0 1px 5px #000;font-size:12px;line-height:1.5}#loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:28px;background:#20282d;z-index:4;pointer-events:none;line-height:1.7}#loading button{pointer-events:auto;justify-self:center}#loading[hidden],#photoBox[hidden],button[hidden]{display:none}#photoBox{position:absolute;inset:0;z-index:5;background:#111e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom))}#photoBox img{max-height:70dvh;max-width:100%;object-fit:contain;-webkit-user-select:auto;user-select:auto}#photoBox a{padding:10px 16px;border:1px solid #aaa;border-radius:20px;text-decoration:none}#photoBox p{font-size:12px;color:#ddd;margin:0;text-align:center}
+
+:root{color-scheme:dark}
+html,body,#loading{background:#14162e}
+#top{align-items:center;left:16px;right:16px}
+button{background:#15152bc9;border-color:#e9d2ff5e;color:#fff4eb}
+button:focus-visible{outline:2px solid #ffc589;outline-offset:3px}
+#stats{margin-left:auto;color:#e7d7f2}
+#title{left:18px;top:calc(max(12px,env(safe-area-inset-top)) + 56px);font-style:normal;font-size:18px;letter-spacing:.1em;color:#ffead1}
+#stick{bottom:calc(87px + env(safe-area-inset-bottom))}
+#actions{bottom:calc(88px + env(safe-area-inset-bottom))}
+#hint{bottom:calc(63px + env(safe-area-inset-bottom));font-size:13px;color:#ffeedb}
+#rides{position:absolute;left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:8px}
+#rides button{flex:1 1 0;max-width:168px;padding:8px 5px;white-space:nowrap;min-width:0;font-size:14px;background:#1c1936e8;border-color:#f5d5fb7a}
+#rides button:nth-child(2){color:#ffdbc1}#rides button:nth-child(3){color:#d0e3ff}
+#rides[hidden],#stick[hidden],#rideInfo[hidden]{display:none}
+#rideInfo{position:absolute;left:18px;right:18px;bottom:calc(22px + env(safe-area-inset-bottom));padding:10px;border-radius:14px;background:#15152bc9}
+#rideInfo strong{font-size:15px;font-weight:600}
+#rideProgress{display:block;width:100%;height:5px;margin-top:8px;accent-color:#f9bf89}
+@media(max-width:370px){#top button{padding:8px 9px}#stats{font-size:10px}#rides{gap:4px}#rides button{font-size:13px}}
 </style></head><body>
-<div id="hud"><div id="top"><button id="back">‹ 桌面</button><button id="quality">画质：省电</button><div id="stats">加载中</div></div><div id="title">be / a little park</div><div id="stick" aria-label="移动摇杆"><div id="knob"></div></div><div id="actions"><button id="hold">牵手</button><button id="ride" hidden>坐摩天轮</button><button id="photo">拍照</button></div><div id="hint">左侧摇杆移动 · 拖动画面旋转视角</div><div id="photoBox" hidden><img id="shot" alt="游乐场照片"><p>可保存图片，iPhone 也可尝试长按照片。</p><a id="download" download="be-park.png">保存照片</a><button id="closePhoto">继续游玩</button></div></div>
+<div id="hud"><div id="top"><button id="back">‹ 桌面</button><button id="quality">画质：省电</button><div id="stats">加载中</div></div><div id="title">夜间游乐场</div><div id="stick" aria-label="移动摇杆"><div id="knob"></div></div><div id="actions"><button id="hold">牵手</button><button id="leaveRide" hidden>结束乘坐</button><button id="photo">拍照</button></div><div id="hint">左侧摇杆移动 · 拖动画面旋转视角</div><nav id="rides" aria-label="选择游乐设施"><button data-ride="wheel">摩天轮</button><button data-ride="carousel">旋转木马</button><button data-ride="coaster">过山车</button></nav><div id="rideInfo" hidden><strong id="rideName"></strong><progress id="rideProgress" max="1" value="0" aria-label="乘坐进度"></progress></div><div id="photoBox" hidden><img id="shot" alt="游乐场照片"><p>可保存图片，iPhone 也可尝试长按照片。</p><a id="download" download="be-park.png">保存照片</a><button id="closePhoto">继续游玩</button></div></div>
 <div id="loading">正在搭建小小的游乐场…<button id="loadBack">返回桌面</button></div>
 <script>
 const leave=()=>{if(window.parent!==window)window.parent.postMessage({type:'be-park-close'},location.origin);else location.href='./lab.html'};
@@ -13,16 +32,18 @@ document.getElementById('back').onclick=leave;document.getElementById('loadBack'
 const $=id=>document.getElementById(id);
 const loading=$('loading');
 try{
-const T=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js');
-const scene=new T.Scene();scene.background=new T.Color(0xa8b7c8);scene.fog=new T.Fog(0xb2b9c5,35,88);
+const [T,{loadRides},{lightPark}]=await Promise.all([import('./park-vendor/three.module.js'),import('./park-rides.mjs'),import('./park-night.mjs')]);
+const scene=new T.Scene();scene.background=new T.Color(0x241f40);scene.fog=new T.FogExp2(0x40324f,.0125);
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
 document.body.prepend(renderer.domElement);const canvas=renderer.domElement;
-const camera=new T.PerspectiveCamera(52,innerWidth/innerHeight,.1,110);
-scene.add(new T.HemisphereLight(0xe8edff,0x9b7b6d,2.1));
-const sun=new T.DirectionalLight(0xffd0a0,2.1);sun.position.set(-18,26,13);scene.add(sun);
+const camera=new T.PerspectiveCamera(innerWidth<600?67:55,innerWidth/innerHeight,.12,210);
+scene.add(new T.HemisphereLight(0xd4c9ff,0x52344a,1.65));
+const sun=new T.DirectionalLight(0xffd1ae,1.34);sun.position.set(-18,26,13);scene.add(sun);
+const fill=new T.DirectionalLight(0x9faeff,.84);fill.position.set(14,18,-21);scene.add(fill);
+const night=lightPark(scene);night.resolution(renderer.getPixelRatio());
 const mat=(c,extra={})=>new T.MeshStandardMaterial({color:c,roughness:.88,...extra});
-const M={grass:mat(0x72998a),path:mat(0xd9bfa2),white:mat(0xf5e5ce),pink:mat(0xc98183),blue:mat(0x7693aa),dark:mat(0x494a56),leaf:mat(0x537e75),leaf2:mat(0x9bac8c),wood:mat(0x82635a),gold:mat(0xe9b474),skin:mat(0xe8ba9c),hair:mat(0x4f3c41),silver:mat(0xe6e2db),glow:mat(0xffe0a1,{emissive:0xf8c56d,emissiveIntensity:.65})};
+const M={grass:mat(0x2a4156),path:mat(0x8b7187),white:mat(0xf5e5ce),pink:mat(0xc98183),blue:mat(0x7693aa),dark:mat(0x494a56),leaf:mat(0x294f56),leaf2:mat(0x526d77),wood:mat(0x82635a),gold:mat(0xe9b474),skin:mat(0xe8ba9c),hair:mat(0x4f3c41),silver:mat(0xe6e2db),glow:mat(0xffe0a1,{emissive:0xf8c56d,emissiveIntensity:.65})};
 const boxG=new T.BoxGeometry(1,1,1),sphereG=new T.SphereGeometry(1,12,9),cylG=new T.CylinderGeometry(1,1,1,12),coneG=new T.ConeGeometry(1,1,12);
 function obj(g,m,p,x,y,z,sx=1,sy=sx,sz=sx){const q=new T.Mesh(g,m);q.position.set(x,y,z);q.scale.set(sx,sy,sz);p.add(q);return q}
 const box=(p,m,x,y,z,a,b,c)=>obj(boxG,m,p,x,y,z,a,b,c);
@@ -33,32 +54,17 @@ const group=(p,x=0,y=0,z=0)=>{let g=new T.Group();p.add(g);g.position.set(x,y,z)
 function beam(p,m,a,b,r=.07){const v=new T.Vector3(...a),w=new T.Vector3(...b),dir=w.clone().sub(v),q=cyl(p,m,0,0,0,r,dir.length());q.position.copy(v.add(w).multiplyScalar(.5));q.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize());return q}
 const obstacles=[];
 function block(x,z,r){obstacles.push({x,z,r})}
-box(scene,M.grass,0,-.17,0,70,.3,70);box(scene,M.path,0,.005,0,6,.04,49);box(scene,M.path,0,.008,-6,39,.04,5);box(scene,M.path,0,.01,12,28,.04,4);
-const plaza=cyl(scene,M.path,0,.035,-5,9,.055);
-const shadowMat=new T.MeshBasicMaterial({color:0x374b43,transparent:true,opacity:.19,depthWrite:false});
+box(scene,M.grass,0,-.17,-8,100,.3,100);box(scene,M.path,0,.005,0,8,.04,50);box(scene,M.path,0,.008,-4,36,.04,5);box(scene,M.path,0,.01,11,30,.04,4);
+cyl(scene,M.path,0,.025,-4,8,.04);
+const shadowMat=new T.MeshBasicMaterial({color:0x180e2c,transparent:true,opacity:.19,depthWrite:false});
 const shadowGeo=new T.CircleGeometry(1,20);
 function shadow(p,x,z,sx,sz){let q=new T.Mesh(shadowGeo,shadowMat);q.rotation.x=-Math.PI/2;q.position.set(x,.065,z);q.scale.set(sx,sz,1);p.add(q);return q}
 let seed=29;function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
 for(let i=0;i<32;i++){let side=i%2===0?1:-1;let x=side*(13+rand()*15),z=-24+rand()*47;if(Math.abs(z+7)<5&&Math.abs(x)<20)continue;let h=1.7+rand()*2;const g=group(scene,x,0,z);cyl(g,M.wood,0,h*.36,0,.16,h*.72);cone(g,i%2?M.leaf:M.leaf2,0,h*.83,0,h*.45,h*1.25);cone(g,M.leaf,0,h*1.15,0,h*.33,h*.9);shadow(scene,x,z,.8,.65);block(x,z,.52)}
-function lamp(x,z){const g=group(scene,x,0,z);cyl(g,M.dark,0,1.25,0,.06,2.5);cyl(g,M.dark,0,.1,0,.19,.2);sphere(g,M.glow,0,2.55,0,.19);cone(g,M.dark,0,2.82,0,.28,.18)}
-for(const z of [-18,-10,0,8,18]){lamp(-3.8,z);lamp(3.8,z)}
-function stall(x,z,m){const g=group(scene,x,0,z);box(g,M.white,0,.9,0,2.7,1.8,1.8);box(g,M.wood,0,1.02,.98,2.9,.16,.55);box(g,M.dark,0,1.6,.93,1.95,.75,.05);for(let i=0;i<6;i++){let a=box(g,i%2?M.white:m,-1.25+i*.5,2.04,.22,.5,.13,2.35);a.rotation.x=.12}box(g,m,0,2.35,-.2,2.8,.28,.15);block(x,z,1.65);shadow(scene,x,z,1.6,1.2)}
-stall(-8,6,M.pink);stall(8,7,M.blue);stall(-10,-13,M.gold);
+const rides=await loadRides(scene);
+for(const [x,z,r] of [[12,-8,4.2],[-9,-4,3.72],[-6,10,1.65],[6,10,1.65],[-7.6,5,1.65],[7.6,5,1.65],[-13,8,1.65],[13,8,1.65]])block(x,z,r);
+shadow(scene,12,-8,5.6,2.9);shadow(scene,-9,-4,3.9,3.9);
 for(const x of [-5,5]){const z=15;const g=group(scene,x,0,z);box(g,M.wood,0,.55,0,2,.15,.65);box(g,M.wood,0,.95,-.31,2,.65,.12);for(let k of [-.77,.77])box(g,M.dark,k,.28,0,.11,.56,.55);block(x,z,.9)}
-// Ferris wheel, rotating ring and upright gondolas.
-const wheelBase=group(scene,10,0,-12);block(10,-12,4.9);shadow(scene,10,-12,5,2.1);
-const wheelY=6.4,R=4.8,wheel=group(wheelBase,0,wheelY,0);
-for(let z of [-.45,.45]){const q=new T.Mesh(new T.TorusGeometry(R,.085,6,56),M.white);q.position.z=z;wheel.add(q);for(let i=0;i<10;i++){let a=i*Math.PI*2/10;beam(wheel,M.white,[0,0,z],[R*Math.cos(a),R*Math.sin(a),z],.047)}}
-for(let z of [-.85,.85]){beam(wheelBase,M.blue,[-2.5,0,z],[0,wheelY,z],.19);beam(wheelBase,M.blue,[2.5,0,z],[0,wheelY,z],.19)}
-sphere(wheelBase,M.gold,0,wheelY,0,.35);const cabins=[];
-for(let i=0;i<10;i++){const a=i*Math.PI*2/10,p=group(wheel,R*Math.cos(a),R*Math.sin(a),0);cabins.push(p);beam(p,M.dark,[0,.1,0],[0,-.35,0],.055);box(p,i%2?M.pink:M.blue,0,-.72,0,1,.66,.83);box(p,M.white,0,-.26,0,1.16,.13,.96);for(let x of [-.44,.44])for(let z of [-.35,.35])box(p,M.white,x,-.5,z,.06,.49,.06)}
-// Carousel.
-const carouselBase=group(scene,-9,0,-5);block(-9,-5,3.8);shadow(scene,-9,-5,3.6,3.5);
-cyl(carouselBase,M.white,0,.18,0,3.5,.35);cyl(carouselBase,M.pink,0,.39,0,3.35,.14);cyl(carouselBase,M.gold,0,2.1,0,.16,3.5);
-const carousel=group(carouselBase,0,.47,0);
-const canopy=new T.Mesh(new T.ConeGeometry(3.65,1.3,16),M.pink);canopy.position.y=3.4;carousel.add(canopy);cyl(carousel,M.white,0,2.8,0,3.63,.18);sphere(carousel,M.gold,0,4.15,0,.19);
-const horses=[];
-for(let i=0;i<7;i++){let a=i*Math.PI*2/7,g=group(carousel,2.45*Math.cos(a),0,2.45*Math.sin(a));g.rotation.y=-a; cyl(g,M.gold,0,1.5,0,.045,2.9);let h=group(g,0,.95,0);horses.push(h);sphere(h,i%2?M.white:M.blue,0,0,0,.36,.22,.2);sphere(h,M.white,.32,.19,0,.18,.22,.14);for(const x of [-.18,.19])for(const z of [-.12,.12])beam(h,M.white,[x,-.08,z],[x+.06,-.35,z],.055)}
 // Two articulated, original placeholder characters.
 const {buildPerson}=await import('./avatar3d.mjs?v=01');
 let looks={};try{looks=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch{}
@@ -66,38 +72,81 @@ const you=buildPerson(T,scene,looks.you,'mask'),friend=buildPerson(T,scene,looks
 const keys=new Set();window.addEventListener('keydown',e=>{if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();keys.add(e.key.toLowerCase())});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 let joy={x:0,y:0},stickId=null;const stick=$('stick'),knob=$('knob');function moveStick(e){const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,d=Math.hypot(x,y),k=Math.min(1,36/(d||1));joy.x=x*k/36;joy.y=y*k/36;knob.style.transform='translate('+x*k+'px,'+y*k+'px)'}
 stick.onpointerdown=e=>{if(stickId!==null)return;stickId=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e)};stick.onpointermove=e=>{if(stickId===e.pointerId)moveStick(e)};function resetStick(e){if(stickId!==e.pointerId)return;stickId=null;joy.x=joy.y=0;knob.style.transform=''}stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=resetStick;
-let yaw=0,pitch=.31,dist=5.6,drag=null,high=false,holding=false,riding=false,photoURL='',photoOpen=false,disposed=false;
-canvas.onpointerdown=e=>{if(drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;yaw-=(e.clientX-drag.x)*.006;pitch=T.MathUtils.clamp(pitch+(e.clientY-drag.y)*.004,.06,1.07);drag.x=e.clientX;drag.y=e.clientY};canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};canvas.addEventListener('wheel',e=>{e.preventDefault();dist=T.MathUtils.clamp(dist+e.deltaY*.008,3,10)},{passive:false});
-function quality(){high=!high;renderer.setPixelRatio(Math.min(devicePixelRatio,high?1.8:1.15));renderer.setSize(innerWidth,innerHeight);$('quality').textContent=high?'画质：清晰':'画质：省电'}$('quality').onclick=quality;
-$('hold').onclick=()=>{if(riding)return;holding=!holding;$('hold').textContent=holding?'松手':'牵手';if(holding)$('hint').textContent='已邀请同行 · 当前为本地动作测试'};
-$('ride').onclick=()=>{riding=!riding;$('ride').textContent=riding?'下来':'坐摩天轮';$('hold').disabled=riding;if(riding){holding=false;$('hold').textContent='牵手'}else{you.g.position.set(4.3,0,-12);friend.g.position.set(4.3,0,-11)}};
-function allowed(x,z){return Math.abs(x)<28&&Math.abs(z)<27&&!obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.25)}
+let yaw=0,pitch=.24,dist=6.0,drag=null,high=false,holding=false,riding=null,photoURL='',photoOpen=false,disposed=false;
+let rideYaw=0,ridePitch=0,rideElapsed=0;
+canvas.onpointerdown=e=>{if(drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(riding){rideYaw-=dx*.006;ridePitch=T.MathUtils.clamp(ridePitch+dy*.005,-1.18,1.18)}
+ else{yaw-=dx*.006;pitch=T.MathUtils.clamp(pitch+dy*.004,.06,1.07)}
+ drag.x=e.clientX;drag.y=e.clientY;
+};
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(!riding)dist=T.MathUtils.clamp(dist+e.deltaY*.008,3,10)},{passive:false});
+function quality(){high=!high;renderer.setPixelRatio(Math.min(devicePixelRatio,high?1.8:1.15));night.resolution(renderer.getPixelRatio());renderer.setSize(innerWidth,innerHeight);$('quality').textContent=high?'画质：清晰':'画质：省电'}$('quality').onclick=quality;
+$('hold').onclick=()=>{holding=!holding;$('hold').textContent=holding?'松手':'牵手'};
+const rideNames={wheel:'摩天轮',carousel:'旋转木马',coaster:'过山车'};
+function rideUI(){
+ const active=Boolean(riding);
+ $('rides').hidden=active;$('rideInfo').hidden=!active;$('leaveRide').hidden=!active;
+ $('stick').hidden=active;$('hold').hidden=active;
+ $('hint').textContent=active?'拖动画面看四周':'摇杆或方向键移动 · 拖动画面转视角';
+ you.g.visible=friend.g.visible=ys.visible=fs.visible=!active;
+ if(active){$('rideName').textContent=rideNames[riding];$('rideProgress').value=0}
+}
+function board(id){
+ if(riding)return;
+ riding=id;
+ rideYaw=ridePitch=rideElapsed=0;
+ joy.x=joy.y=0;
+ knob.style.transform='';
+ rides.begin(id);
+ rideUI();
+}
+function disembark(){
+ if(!riding)return;
+ const [x,z]=rides.board[riding];
+ you.g.position.set(x,0,z);
+ friend.g.position.set(x+.62,0,z+.65);
+ riding=null;camReady=false;camera.up.set(0,1,0);
+ rideUI();
+}
+for(const button of document.querySelectorAll('[data-ride]'))button.onclick=()=>board(button.dataset.ride);
+$('leaveRide').onclick=disembark;
+function allowed(x,z){return Math.abs(x)<27&&z<25&&z>-19&&!obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.25)}
 function step(p,dx,dz){let x=p.x+dx,z=p.z+dz;if(allowed(x,z)){p.x=x;p.z=z}else{if(allowed(x,p.z))p.x=x;if(allowed(p.x,z))p.z=z}}
 function wrap(a){return Math.atan2(Math.sin(a),Math.cos(a))}
 function animatePerson(p,moving,dt,hand=0){p.phase+=dt*(moving?9:2);const swing=moving?Math.sin(p.phase)*.45:0;p.legs[0].rotation.x=swing;p.legs[1].rotation.x=-swing;p.arms[0].rotation.x=-swing*.65;p.arms[1].rotation.x=swing*.65;p.arms[0].rotation.z=hand===-1?-.45:0;p.arms[1].rotation.z=hand===1?.45:0;p.hips.position.y=.63+(moving?Math.abs(Math.sin(p.phase))*.04:Math.sin(p.phase)*.013)}
 function face(p,x,z,dt){p.g.rotation.y+=wrap(Math.atan2(x,z)-p.g.rotation.y)*Math.min(1,dt*12)}
-const forward=new T.Vector3(),right=new T.Vector3(),look=new T.Vector3(),desired=new T.Vector3(),ridePos=new T.Vector3(),move=new T.Vector3();let last=performance.now(),frames=0,statsTime=last,raf=0;let camReady=false;
+const forward=new T.Vector3(),right=new T.Vector3(),look=new T.Vector3(),desired=new T.Vector3(),move=new T.Vector3();let last=performance.now(),frames=0,statsTime=last,raf=0;let camReady=false;
 function loop(now){if(disposed)return;raf=requestAnimationFrame(loop);if(document.hidden||photoOpen){last=now;return}const dt=Math.min(.05,(now-last)/1000);last=now;
-wheel.rotation.z+=dt*.13;for(const p of cabins)p.rotation.z=-wheel.rotation.z;carousel.rotation.y+=dt*.35;horses.forEach((h,i)=>h.position.y=.95+Math.sin(now*.002+i)*.17);
+if(riding)rideElapsed+=dt;
+const progress=rides.advance(dt,riding,rideElapsed);
+if(riding){
+ $('rideProgress').value=progress;
+ if(progress>=1)disembark();
+}
 let jx=joy.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),jy=joy.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
 forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));move.copy(right).multiplyScalar(jx).addScaledVector(forward,-jy);if(move.length()>1)move.normalize();let moving=move.length()>.08;
-if(riding){scene.updateMatrixWorld(true);cabins[0].getWorldPosition(ridePos);you.g.position.copy(ridePos).add(new T.Vector3(-.23,-.97,0));friend.g.position.copy(ridePos).add(new T.Vector3(.23,-.97,0));you.g.rotation.y=friend.g.rotation.y=0;moving=false;animatePerson(friend,false,dt)}
-else{
+if(riding){
+ rides.view(riding,camera,rideYaw,ridePitch);
+}else{
 if(moving){step(you.g.position,move.x*dt*3.5,move.z*dt*3.5);face(you,move.x,move.z,dt)}
 let a=you.g.rotation.y,side=holding?-.94*(you.g.scale.x+friend.g.scale.x)/2:.92,back=holding?-.02:-.65;
 let tx=you.g.position.x+Math.cos(a)*side+Math.sin(a)*back,tz=you.g.position.z-Math.sin(a)*side+Math.cos(a)*back;
 let dx=tx-friend.g.position.x,dz=tz-friend.g.position.z,l=Math.hypot(dx,dz),fm=l>.12;
 if(fm){let speed=Math.min(holding?4.5:3.7,l*5);step(friend.g.position,dx/l*dt*speed,dz/l*dt*speed);if(!holding)face(friend,dx,dz,dt)}
 if(holding)friend.g.rotation.y+=wrap(a-friend.g.rotation.y)*Math.min(1,dt*10);animatePerson(friend,fm,dt,holding&&l<.28?1:0);
-}
 animatePerson(you,moving,dt,holding&&friend.g.position.distanceTo(you.g.position)<1.05?-1:0);ys.position.set(you.g.position.x,.065,you.g.position.z);fs.position.set(friend.g.position.x,.065,friend.g.position.z);ys.visible=fs.visible=!riding;
-$('ride').hidden=!riding&&Math.hypot(you.g.position.x-10,you.g.position.z+12)>7.2;
-look.copy(you.g.position);look.y+=1.05;desired.set(look.x+Math.sin(yaw)*dist*Math.cos(pitch),look.y+Math.sin(pitch)*dist,look.z+Math.cos(yaw)*dist*Math.cos(pitch));if(!camReady){camera.position.copy(desired);camReady=true}else camera.position.lerp(desired,1-Math.exp(-dt*9));camera.lookAt(look);renderer.render(scene,camera);frames++;
+look.copy(you.g.position);look.y+=1.05;desired.set(look.x+Math.sin(yaw)*dist*Math.cos(pitch),look.y+Math.sin(pitch)*dist,look.z+Math.cos(yaw)*dist*Math.cos(pitch));if(!camReady){camera.position.copy(desired);camReady=true}else camera.position.lerp(desired,1-Math.exp(-dt*9));camera.lookAt(look);
+}
+renderer.render(scene,camera);frames++;
 if(now-statsTime>900){let fps=Math.round(frames*1000/(now-statsTime));$('stats').textContent=fps+' FPS\n'+Math.round(renderer.info.render.triangles/1000)+'k 面 · '+renderer.info.render.calls+' draws';frames=0;statsTime=now}}
-function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}window.addEventListener('resize',resize);
+function resize(){camera.fov=innerWidth<600?67:55;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}window.addEventListener('resize',resize);
 $('photo').onclick=()=>{if(photoOpen)return;renderer.render(scene,camera);canvas.toBlob(blob=>{if(!blob||disposed)return;if(photoURL)URL.revokeObjectURL(photoURL);photoURL=URL.createObjectURL(blob);$('shot').src=photoURL;$('download').href=photoURL;$('photoBox').hidden=false;photoOpen=true;joy.x=joy.y=0;knob.style.transform='';keys.clear()},'image/png')};$('closePhoto').onclick=()=>{$('photoBox').hidden=true;photoOpen=false;last=performance.now()};
 window.addEventListener('blur',()=>{keys.clear();joy.x=joy.y=0;knob.style.transform=''});window.addEventListener('pagehide',e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(raf);you.dispose();friend.dispose();renderer.dispose();renderer.forceContextLoss();if(photoURL)URL.revokeObjectURL(photoURL)});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;cancelAnimationFrame(raf);loading.hidden=false;loading.innerHTML='图形内存不足或渲染中断。<br>请返回桌面再打开。<button id="retryBack">返回桌面</button>';$('retryBack').onclick=leave});
-loading.hidden=true;raf=requestAnimationFrame(loop);
+rideUI();loading.hidden=true;raf=requestAnimationFrame(loop);
 }catch(e){console.error(e);loading.innerHTML='游乐场加载失败。<br>可能是网络或 WebGL 不可用。<button id="errorBack">返回桌面</button>';$('errorBack').onclick=leave}
 </script></body></html>
