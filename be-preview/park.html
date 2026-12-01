@@ -37,7 +37,16 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
 #nearbyRide span{color:#ffe8c8;font-weight:600;white-space:nowrap}
 #nearbyRide button{background:#f5d0a2;color:#21162e;border-color:#fae1be}
 #gameControls{display:flex;gap:8px;align-items:center;padding:4px;border-radius:25px;background:#17172edf;pointer-events:auto}
-#gameControls output{padding-inline:8px;color:#ffe8c8;white-space:nowrap}
+#gameControls output,#extraGame output{padding-inline:8px;color:#ffe8c8;white-space:nowrap}
+#extraGame{max-width:min(100%,580px);padding:6px 10px;border-radius:15px;background:#17172ee8;pointer-events:auto;display:grid;gap:4px}
+#gameStatus{display:block;text-align:center;font-size:12px;color:#ffe8c8}
+#activityButtons,#golfInputs{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 10px}
+#activityButtons button{min-height:38px;padding:5px 10px}
+#golfInputs label{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px}
+#golfInputs input{width:clamp(55px,18vw,110px);accent-color:#ffc98d}
+#parkStage[data-phase="golf"] #actions,#parkStage[data-phase="bumper"] #actions{top:calc(63px + var(--top));bottom:auto}
+#parkStage[data-phase="golf"] #hint,#parkStage[data-phase="bumper"] #hint{bottom:calc(134px + var(--bottom))}
+#parkStage[data-phase="golf"][data-wide="true"] #hint,#parkStage[data-phase="bumper"][data-wide="true"] #hint{bottom:calc(113px + var(--bottom))}
 #seatList{max-width:580px;width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:3px}
 #parkStage[data-phase="choose"] #hint{bottom:calc(110px + var(--bottom))}
 #parkStage[data-wide="true"][data-phase="choose"] #hint{bottom:calc(102px + var(--bottom))}
@@ -68,7 +77,7 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
     <div id="title">夜间游乐场</div>
     <details id="credits"><summary>素材署名</summary>
       茶杯模型 <a href="https://vinish.dev/free-3d-models/theme-park" target="_blank" rel="noopener">vinish.dev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>
-      园内调整了大小和摆放，并添加旋转与登乘。
+      园内调整了大小和摆放，并添加旋转与登乘。<br>碰碰车与迷你高尔夫 <a href="https://grab3d.com/kits/cozy-amusement-park/" target="_blank" rel="noopener">Grab3D</a> · CC0
     </details>
     <div id="seatPins" hidden></div>
     <div id="movePad" aria-label="移动区"><div id="stick" aria-hidden="true"><div id="knob"></div></div></div>
@@ -77,6 +86,14 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
     <div id="dock">
       <div id="nearbyRide" hidden><span id="nearbyName"></span><button id="boardRide">乘坐</button></div>
       <div id="gameControls" hidden><output id="ringScore" aria-live="polite"></output><button id="throwRing">投圈</button><button id="exitGame">离开</button></div>
+      <div id="extraGame" hidden>
+        <output id="gameStatus" aria-live="polite"></output>
+        <div id="golfInputs" hidden>
+          <label>方向 <input id="golfAngle" type="range" min="-180" max="180" step="1" value="0"></label>
+          <label>力度 <input id="golfPower" type="range" min="5" max="100" step="1" value="66"></label>
+        </div>
+        <div id="activityButtons"><button id="putt" hidden>击球</button><button id="leaveActivity">离开</button></div>
+      </div>
       <div id="seatList" aria-label="全部座位" hidden></div>
       <nav id="views" aria-label="乘坐视角" hidden><button data-view="outside" aria-pressed="true">第三人称</button><button data-view="first" aria-pressed="false">第一人称</button><button data-view="selfie" aria-pressed="false">自拍</button></nav>
       <div id="rideInfo" hidden><strong id="rideName"></strong></div>
@@ -93,9 +110,9 @@ document.getElementById('back').onclick=leave;document.getElementById('loadBack'
 const $=id=>document.getElementById(id);
 const loading=$('loading');
 try{
-const [T,{loadRides},{lightPark},{createParkCamera},{poseSeat,sit,stand,movePerson},{furnishPark}]=await Promise.all([
+const [T,{loadRides},{lightPark},{createParkCamera},{poseSeat,sit,stand,movePerson},{furnishPark},{loadParkGames,extraFootprint}]=await Promise.all([
  import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=06'),import('./park-night.mjs'),
- import('./park-camera.mjs?v=05'),import('./park-walk.mjs?v=03'),import('./park-scenery.mjs?v=02'),
+ import('./park-camera.mjs?v=05'),import('./park-walk.mjs?v=03'),import('./park-scenery.mjs?v=02'),import('./park-extras.mjs?v=01'),
 ]);
 const stage=$('parkStage');
 const scene=new T.Scene();scene.background=new T.Color(0x241f40);scene.fog=new T.FogExp2(0x40324f,.0125);
@@ -127,7 +144,8 @@ const shadowMat=new T.MeshBasicMaterial({color:0x180e2c,transparent:true,opacity
 const shadowGeo=new T.CircleGeometry(1,20);
 function shadow(p,x,z,sx,sz){let q=new T.Mesh(shadowGeo,shadowMat);q.rotation.x=-Math.PI/2;q.position.set(x,.065,z);q.scale.set(sx,sz,1);p.add(q);return q}
 let seed=29;function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
-for(let i=0;i<32;i++){let side=i%2===0?1:-1;let x=side*(13+rand()*15),z=-24+rand()*47;if(Math.abs(z+7)<5&&Math.abs(x)<20||Math.hypot(x-15.4,z-16.4)<5)continue;let h=1.7+rand()*2;const g=group(scene,x,0,z);cyl(g,M.wood,0,h*.36,0,.16,h*.72);cone(g,i%2?M.leaf:M.leaf2,0,h*.83,0,h*.45,h*1.25);cone(g,M.leaf,0,h*1.15,0,h*.33,h*.9);shadow(scene,x,z,.8,.65);block(x,z,.52)}
+const extraLoading=loadParkGames(scene);
+for(let i=0;i<32;i++){let side=i%2===0?1:-1;let x=side*(13+rand()*15),z=-24+rand()*47;if(Math.abs(z+7)<5&&Math.abs(x)<20||Math.hypot(x-15.4,z-16.4)<5)continue;let h=1.7+rand()*2;if(extraFootprint(x,z))continue;const g=group(scene,x,0,z);cyl(g,M.wood,0,h*.36,0,.16,h*.72);cone(g,i%2?M.leaf:M.leaf2,0,h*.83,0,h*.45,h*1.25);cone(g,M.leaf,0,h*1.15,0,h*.33,h*.9);shadow(scene,x,z,.8,.65);block(x,z,.52)}
 const rides=await loadRides(scene);
 for(const [x,z,r] of [[12,-8,4.2],[-9,-4,3.72],[-6,10,1.65],[6,10,1.65],[-7.6,5,1.65],[7.6,5,1.65],[-13,8,1.65],[13,8,1.65]])block(x,z,r);
 for(const [x,z,r] of [[15.4,16.4,3.84],[-3.7,7.3,.67],[3.55,12.8,.76]])block(x,z,r);
@@ -146,10 +164,11 @@ const keys=new Set();
 const walkKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
 window.addEventListener('keydown',e=>{
  const key=e.key.toLowerCase();
- if(walkKeys.has(key)){e.preventDefault();keys.add(key)}
+ if(walkKeys.has(key)&&!(e.target instanceof HTMLInputElement)){e.preventDefault();keys.add(key)}
  if(key==='escape'){
   if(photoOpen)$('closePhoto').click();
   else if(phase==='ring')closeRingGame();
+  else if(activeGame)closeActivity();
   else if(phase==='riding'||phase==='starting')exitRide();
   else if(phase!=='walk')cancelBoarding();
  }
@@ -157,7 +176,8 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 let wide=false,rotated=false,high=false,holding=false,disposed=false,photoURL='',photoOpen=false;
 let phase='walk',rideId=null,nearbyRideId=null,riders=[],previews=[],starting=0,lookAtMate=true;
-const names={wheel:'摩天轮',carousel:'旋转木马',coaster:'过山车',cups:'旋转茶杯',ring:'套圈摊',candy:'棉花糖车'};
+let games={},activeGame=null,activityLabel='';
+const names={wheel:'摩天轮',carousel:'旋转木马',coaster:'过山车',cups:'旋转茶杯',ring:'套圈摊',candy:'棉花糖车',bumper:'碰碰车',golf:'迷你高尔夫'};
 const entrances=Object.entries({...rides.board,ring:[-2.39,7.3],candy:[2.25,12.8]}).map(([id,[x,z]])=>({id,x,z}));
 const ringGeometry=new T.TorusGeometry(.063,.009,6,20).rotateX(-Math.PI/2);
 const ringMaterial=new T.MeshStandardMaterial({color:0xffc885,emissive:0xf69b55,emissiveIntensity:.7});
@@ -182,11 +202,11 @@ const sweets=[you,friend].map(person=>{
 const gateSignGeometry=new T.PlaneGeometry(1.45,.54);
 const gatePostMaterial=mat(0x786078);
 const gateRimGeometry=new T.RingGeometry(.70,.76,26);
-for(const {id,x,z} of entrances){
+function addEntranceSign({id,x,z}){
  const boardCanvas=document.createElement('canvas');
  boardCanvas.width=320;boardCanvas.height=120;
  const ink=boardCanvas.getContext('2d');
- const colors={wheel:'#936caa',carousel:'#b37592',coaster:'#667da8',cups:'#b98bcd',ring:'#df9a80',candy:'#efaaca'};
+ const colors={wheel:'#936caa',carousel:'#b37592',coaster:'#667da8',cups:'#b98bcd',ring:'#df9a80',candy:'#efaaca',bumper:'#ed928d',golf:'#99e2c0'};
  if(ink){
   ink.beginPath();
   if(ink.roundRect)ink.roundRect(8,8,304,104,18);
@@ -210,6 +230,18 @@ for(const {id,x,z} of entrances){
  rim.position.set(x,.076,z);
  scene.add(rim);
 }
+for(const entrance of entrances)addEntranceSign(entrance);
+extraLoading.then(result=>{
+ if(disposed)return;
+ games=result;
+ for(const game of Object.values(games)){
+  const [x,z]=game.entry,entrance={id:game.id,x,z};
+  entrances.push(entrance);addEntranceSign(entrance);
+ }
+ if(games.bumper)box(scene,M.path,-6.45,.045,17,4.72,.044,1.61);
+ if(games.golf)box(scene,M.path,15,.037,10.12,4.84,.052,1.72);
+ syncEntrance();
+});
 const screenPoint=new T.Vector3();
 const pos=new T.Vector3();
 const rot=new T.Quaternion();
@@ -326,7 +358,7 @@ $('quality').onclick=()=>{
 };
 $('hold').onclick=()=>{holding=!holding;$('hold').textContent=holding?'松手':'牵手'};
 
-function allowed(x,z){return Math.abs(x)<27&&z<25&&z>-19&&!obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.25)}
+function allowed(x,z){return Math.abs(x)<27&&z<25&&z>-19&&!Object.values(games).some(game=>game.blocks(x,z))&&!obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.25)}
 function step(p,dx,dz){
  const x=p.x+dx,z=p.z+dz;
  if(allowed(x,z)){p.x=x;p.z=z}
@@ -363,9 +395,12 @@ function isSeated(){return phase==='starting'||phase==='riding'}
 function rideUI(message){
  const inSeat=isSeated(),choose=phase==='choose',walk=phase==='walk';
  $('gameControls').hidden=phase!=='ring';
+ $('extraGame').hidden=!activeGame;
+ $('golfInputs').hidden=phase!=='golf';
+ $('putt').hidden=phase!=='golf';
  stage.dataset.phase=phase;
  syncEntrance();
- movePad.hidden=!walk;
+ movePad.hidden=!walk&&phase!=='bumper';
  if(movePad.hidden&&stickTouch)stopStick();
  $('hold').hidden=!walk;
  $('cancelRide').hidden=!['waiting','choose','boarding'].includes(phase);
@@ -382,6 +417,8 @@ function rideUI(message){
    choose:'点座位号入座，同伴会坐在附近',
    boarding:'正在登乘',
    ring:'光圈经过瓶口时，点「投圈」',
+   bumper:'拖动左下方方向杆开车',
+   golf:'调方向和力度，穿过风车，把球打进旗杆下的洞',
    starting:'已入座，即将出发',
    riding:controls.mode==='selfie'?'拖动微调构图':'拖动看四周 · 双指捏合缩放',
  })[phase];
@@ -394,7 +431,7 @@ function nearestEntrance(){
  let closest=null,minimum=Infinity;
  for(const {id,x,z} of entrances){
   const stall=id==='ring'||id==='candy';
-  const radius=stall?(id===nearbyRideId?1.90:1.66):(id===nearbyRideId?2.62:2.25);
+  const radius=stall||games[id]?(id===nearbyRideId?1.90:1.66):(id===nearbyRideId?2.62:2.25);
   const distance=Math.hypot(you.g.position.x-x,you.g.position.z-z);
   if(distance<=radius&&distance<minimum){minimum=distance;closest=id}
  }
@@ -407,7 +444,8 @@ function syncEntrance(){
  $('nearbyRide').hidden=!next;
  if(next){
   $('nearbyName').textContent=names[next];
-  const action=next==='ring'?'玩套圈':next==='candy'?(hasCandy?'吃棉花糖':'领棉花糖'):'乘坐';
+  const play={ring:'玩套圈',candy:hasCandy?'吃棉花糖':'领棉花糖',bumper:'上车',golf:'开始打球'};
+  const action=play[next]??'乘坐';
   $('boardRide').textContent=action;
   $('boardRide').setAttribute('aria-label',action==='乘坐'?action+names[next]:action);
  }
@@ -416,6 +454,7 @@ $('boardRide').onclick=()=>{
  const id=nearestEntrance();
  if(!id)return;
  if(id==='ring'){openRingGame();return}
+ if(games[id]){openActivity(id);return}
  if(id==='candy'){
   hasCandy=!hasCandy;
   for(const sweet of sweets)sweet.visible=hasCandy;
@@ -426,6 +465,60 @@ $('boardRide').onclick=()=>{
  rideId=id;clearInput();rides.requestStation(id);
  showSeats();
 };
+
+function openActivity(id){
+ activeGame=games[id];phase=id;
+ holding=false;$('hold').textContent='牵手';clearInput();
+ for(const person of [you,friend])stand(person);
+ activeGame.enter([you,friend]);
+ $('golfAngle').value=0;$('golfPower').value=66;
+ updateGolfAim();
+ activityLabel='';rideUI();updateActivityPanel();
+}
+function closeActivity(){
+ if(!activeGame)return;
+ const [x,z]=activeGame.entry;
+ activeGame.exit();activeGame=null;phase='walk';clearInput();
+ you.g.position.set(x,0,z);friend.g.position.set(x+.45,0,z+.51);
+ for(const person of [you,friend])stand(person);
+ controls.select('walk');rideUI();
+}
+function updateActivityPanel(){
+ const game=activeGame;
+ if(!game)return;
+ let label;
+ if(phase==='bumper'){
+  label=game.running?'碰撞次数 '+game.count:'两人正在上车…';
+ }else{
+  label='第 '+(game.hole+1)+'／3 洞 · 本洞 '+game.strokes+' 杆 · 共 '+game.total+' 杆';
+  $('putt').disabled=game.moving;
+  const action=game.sunk?(game.hole===2?'再打一轮':'下一洞'):'击球';
+  if($('putt').textContent!==action)$('putt').textContent=action;
+  if(game.sunk)label='进洞！ '+label;
+ }
+ if(label!==activityLabel){activityLabel=label;$('gameStatus').textContent=label}
+}
+$('leaveActivity').onclick=closeActivity;
+function updateGolfAim(){
+ if(phase==='golf')activeGame.aim(Number($('golfAngle').value),Number($('golfPower').value));
+}
+$('golfAngle').oninput=$('golfPower').oninput=updateGolfAim;
+$('putt').onclick=()=>{
+ if(phase!=='golf')return;
+ if(activeGame.sunk){activeGame.next();$('golfAngle').value=0;updateGolfAim()}
+ else activeGame.hit(Number($('golfPower').value));
+ updateActivityPanel();
+};
+function updateActivity(dt){
+ if(phase==='bumper'){
+  const x=joy.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
+  const z=joy.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
+  const input=Math.max(1,Math.hypot(x,z));
+  activeGame.step(dt,{x:x/input,z:z/input},walkPose);
+ }else activeGame.step(dt);
+ activeGame.camera(camera);
+ updateActivityPanel();
+}
 
 function refreshRingScore(){
  $('ringScore').textContent='命中 '+score+' ／ 剩余 '+(5-tossed);
@@ -665,11 +758,12 @@ function updateRiders(dt){
  const onRide=isSeated();
  you.g.visible=phase!=='ring'&&!(onRide&&controls.mode==='first');
  friend.g.visible=phase!=='ring';
- ys.visible=fs.visible=!onRide;
+ ys.visible=fs.visible=!onRide&&!(phase==='bumper'&&activeGame.running);
  ys.position.set(you.g.position.x,.065,you.g.position.z);fs.position.set(friend.g.position.x,.065,friend.g.position.z);
  const isSelfie=onRide&&controls.mode==='selfie';
  const selfieAmount=isSelfie?raiseSelfieArm(dt):0;
  if(phase==='ring')updateRingGame(dt);
+ if(activeGame){updateActivity(dt);return}
  controls.update(dt,you,friend,{
   isBoarding:phase==='choose'||phase==='waiting'||phase==='boarding',
   ringStall:phase==='ring'?rides.ring:undefined,
@@ -684,6 +778,7 @@ function loop(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;
  const stopped=['choose','boarding','starting'].includes(phase)?rideId:null;
  rides.advance(dt,stopped);
+ games.golf?.advance(dt);
  scenery.update(now/1000);
  updateRiders(dt);
  syncEntrance();

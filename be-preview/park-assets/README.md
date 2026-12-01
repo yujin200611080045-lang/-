@@ -11,3 +11,5 @@ Grab3D 的 [Cozy Amusement Park Kit](https://grab3d.com/kits/cozy-amusement-park
 
 - [Spinning Cup Ride](https://vinish.dev/free-3d-models/theme-park) by vinish.dev, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 原始 GLB 未改动。游戏内调整了摆放和尺寸，并给转盘添加旋转、选座与登乘。
 - Grab3D 的 [Ring Toss](https://grab3d.com/models/toys/ring-toss/) 与 [Cotton Candy Machine](https://grab3d.com/models/props/cotton-candy-machine/)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。缩小贴图以减少手机端下载量。
+
+- [Bumper Car](https://grab3d.com/models/vehicles/bumper-car/) 与 [Mini Golf Course](https://grab3d.com/models/sports/mini-golf-course/) 来自同一套 Cozy Amusement Park Kit，CC0 1.0。贴图缩至 768 像素。迷你高尔夫去掉原模型上的静态球，换成可击打的球，保留独立风车叶片。
