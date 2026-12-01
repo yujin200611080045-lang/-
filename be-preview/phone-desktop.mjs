@@ -28,12 +28,6 @@ export function normalizeDesktop(input){
   note:typeof input?.note==='string'?input.note.slice(0,240):'',
  };
 }
-export function reposition(order,id,target,after){
- if(id===target||!order.includes(id)||!order.includes(target))return order;
- const next=order.filter(key=>key!==id);
- next.splice(next.indexOf(target)+(after?1:0),0,id);
- return next.every((key,i)=>key===order[i])?order:next;
-}
 export function calendarMarkup(now=new Date()){
  const month=now.getMonth(),year=now.getFullYear(),today=now.getDate();
  const offset=(new Date(year,month,1).getDay()+6)%7;
@@ -64,49 +58,93 @@ export function openDesktopNote(text,onSave){
 }
 
 export function attachDesktopDrag(grid,shell,onMove){
- let press, suppressUntil=0;
+ let press,settling=false,suppressUntil=0;
+ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+ const slides=new WeakMap();
  const getTile=target=>target?.closest?.('[data-desktop-item]');
- const point=(x,y)=>({x,y});
- function pickTile(cursor){
-  const direct=getTile(document.elementFromPoint(cursor.x,cursor.y));
-  if(direct?.parentElement===grid)return direct;
-  let chosen=null,min=Infinity;
-  for(const tile of grid.children){
-   if(!tile.dataset.desktopItem)continue;
-   const box=tile.getBoundingClientRect();
-   const dx=Math.max(box.left-cursor.x,0,cursor.x-box.right);
-   const dy=Math.max(box.top-cursor.y,0,cursor.y-box.bottom);
-   const distance=Math.hypot(dx,dy);
-   if(distance<min){min=distance;chosen=tile}
+ const layout=Array.from(grid.children).filter(tile=>tile.dataset.desktopItem);
+ const nextTile=tile=>layout[layout.indexOf(tile)+1]??null;
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+ function animate(tile,frames,ms){
+  if(reducedMotion.matches||!tile.animate)return null;
+  return tile.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.8,.2,1)'});
+ }
+ function shift(tile,before){
+  if(tile===before||nextTile(tile)===before)return;
+  const others=layout.filter(other=>other!==tile);
+  const positions=others.map(other=>other.getBoundingClientRect());
+  others.forEach(other=>slides.get(other)?.cancel());
+  layout.splice(layout.indexOf(tile),1);
+  layout.splice(before?layout.indexOf(before):layout.length,0,tile);
+  layout.forEach((item,i)=>{item.style.order=i});
+  const destinations=others.map(other=>other.getBoundingClientRect());
+  for(let i=0;i<others.length;i++){
+   const dx=positions[i].left-destinations[i].left;
+   const dy=positions[i].top-destinations[i].top;
+   if(Math.hypot(dx,dy)<1)continue;
+   const animation=animate(others[i],[{transform:'translate3d('+dx+'px,'+dy+'px,0)'},{transform:'none'}],195);
+   if(animation)slides.set(others[i],animation);
   }
-  return chosen;
  }
- function updateDrop(){
-  if(!press?.ghost)return;
-  const {cursor,ghost,origin,box}=press;
-  ghost.style.transform='translate('+ (box.left+cursor.x-origin.x)+'px,'+(box.top+cursor.y-origin.y)+'px)';
-  const target=pickTile(cursor);
-  let side='';
-  if(target&&target!==press.tile){
-   const bounds=target.getBoundingClientRect();
-   if(target.matches('.beWidget'))side=cursor.y<(bounds.top+bounds.bottom)/2?'before':'after';
-   else side=cursor.x<(bounds.left+bounds.right)/2?'before':'after';
+
+ function commitLayout(){
+  let at=grid.firstElementChild;
+  for(const tile of layout){
+   if(tile!==at)grid.insertBefore(tile,at);
+   tile.style.order='';
+   at=tile.nextElementSibling;
   }
-  if(press.target)delete press.target.dataset.dropSide;
-  press.target=side?target:null;press.side=side;
-  if(side)target.dataset.dropSide=side;
  }
- function scrollNearEdge(){
+
+ function findSlot(cursor){
+  const gridBox=grid.getBoundingClientRect();
+  const x=cursor.x-gridBox.left,y=cursor.y-gridBox.top;
+  // Use layout positions so moving tiles never change their own drop targets.
+  for(const tile of layout){
+   const left=tile.offsetLeft,top=tile.offsetTop,width=tile.offsetWidth,height=tile.offsetHeight;
+   const insetX=Math.min(14,width*.14),insetY=Math.min(10,height*.12);
+   if(x>=left+insetX&&x<=left+width-insetX&&y>=top+insetY&&y<=top+height-insetY)return tile;
+  }
+ }
+
+ function placeGhost(state){
+  const {cursor,origin,box}=state;
+  const x=box.left+cursor.x-origin.x,y=box.top+cursor.y-origin.y;
+  state.ghostTransform='translate3d('+x+'px,'+y+'px,0) scale(1.045)';
+  state.ghost.style.transform=state.ghostTransform;
+ }
+ function updateLayout(state){
+  const slot=state.lastSlot;
+  if(slot&&distance(state.cursor,slot)<9&&Math.abs(shell.scrollTop-slot.scroll)<8)return;
+  const target=findSlot(state.cursor);
+  if(!target||target===state.tile)return;
+  const below=layout.indexOf(target)>layout.indexOf(state.tile);
+  shift(state.tile,below?nextTile(target):target);
+  state.lastSlot={...state.cursor,scroll:shell.scrollTop};
+ }
+ function frame(){
   if(!press?.ghost)return;
-  const box=shell.getBoundingClientRect(),margin=52,y=press.cursor.y;
-  const delta=y<box.top+margin?-Math.min(12,(box.top+margin-y)/4):
-   y>box.bottom-margin?Math.min(12,(y-box.bottom+margin)/4):0;
-  if(delta&&shell.scrollHeight>shell.clientHeight){shell.scrollTop+=delta;updateDrop()}
-  press.frame=requestAnimationFrame(scrollNearEdge);
+  if(!grid.isConnected){finish();return}
+  const {cursor}=press;
+  const box=shell.getBoundingClientRect(),margin=46;
+  const delta=cursor.y<box.top+margin?-Math.min(11,(box.top+margin-cursor.y)/5):
+   cursor.y>box.bottom-margin?Math.min(11,(cursor.y-box.bottom+margin)/5):0;
+  const before=shell.scrollTop;
+  if(delta&&shell.scrollHeight>shell.clientHeight)shell.scrollTop+=delta;
+  if(press.moved||before!==shell.scrollTop){
+   updateLayout(press);
+   placeGhost(press);
+   press.moved=false;
+  }
+  press.frame=requestAnimationFrame(frame);
  }
+
  function activate(){
   if(!press||!grid.isConnected)return;
   const {tile}=press;
+  const selection=window.getSelection();
+  if(selection?.anchorNode&&grid.contains(selection.anchorNode))selection.removeAllRanges();
   press.box=tile.getBoundingClientRect();
   const ghost=tile.cloneNode(true);
   ghost.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
@@ -116,82 +154,105 @@ export function attachDesktopDrag(grid,shell,onMove){
   ghost.inert=true;
   ghost.classList.add('beDragGhost');
   ghost.style.width=press.box.width+'px';
-  Object.assign(ghost.style,{'--paper':'#eeece7','--ink':'#141414'});
   grid.append(ghost);
   press.ghost=ghost;
   tile.dataset.beDragging='true';
   grid.dataset.dragging='true';
-  if(press.mouse&&grid.setPointerCapture){
+  if(press.mouse){
    try{grid.setPointerCapture(press.id)}catch{}
   }
-  updateDrop();
-  press.frame=requestAnimationFrame(scrollNearEdge);
+  placeGhost(press);
+  press.frame=requestAnimationFrame(frame);
  }
+
  function begin(tile,cursor,id,mouse){
-  if(!tile||tile.parentElement!==grid||press)return;
-  press={tile,cursor,origin:cursor,id,mouse};
-  press.timer=setTimeout(activate,400);
+  if(!tile||tile.parentElement!==grid||press||settling)return;
+  suppressUntil=0;
+  press={tile,cursor,origin:cursor,id,mouse,next:nextTile(tile),original:layout.map(el=>el.dataset.desktopItem)};
+  press.timer=setTimeout(activate,365);
  }
  function finish(drop=false){
   if(!press)return false;
-  const current=press;
+  const state=press;
   press=null;
-  clearTimeout(current.timer);
-  if(!current.ghost)return false;
-  cancelAnimationFrame(current.frame);
-  if(current.mouse&&grid.hasPointerCapture?.(current.id))grid.releasePointerCapture(current.id);
+  clearTimeout(state.timer);
+  if(!state.ghost)return false;
+  cancelAnimationFrame(state.frame);
+  if(state.mouse&&grid.hasPointerCapture?.(state.id))grid.releasePointerCapture(state.id);
+  if(drop&&state.moved){updateLayout(state);placeGhost(state)}
+  if(!drop&&grid.isConnected)shift(state.tile,state.next);
+  const next=layout.map(tile=>tile.dataset.desktopItem);
+  const changed=drop&&next.some((id,i)=>id!==state.original[i]);
   delete grid.dataset.dragging;
-  delete current.tile.dataset.beDragging;
-  if(current.target)delete current.target.dataset.dropSide;
-  current.ghost.remove();
-  suppressUntil=Date.now()+650;
-  if(drop&&current.target)onMove(current.tile.dataset.desktopItem,current.target.dataset.desktopItem,current.side==='after');
+  suppressUntil=Date.now()+450;
+  settling=true;
+  const box=state.tile.getBoundingClientRect();
+  const landing=animate(state.ghost,[
+   {transform:state.ghostTransform},
+   {transform:'translate3d('+box.left+'px,'+box.top+'px,0) scale(1)'},
+  ],165);
+  const clear=()=>{
+   state.ghost.remove();
+   delete state.tile.dataset.beDragging;
+   commitLayout();
+  };
+  const animationDone=landing?landing.finished.then(clear,clear):Promise.resolve(clear());
+  const saved=changed?onMove(next,state.tile.dataset.desktopItem):undefined;
+  Promise.allSettled([animationDone,saved]).then(()=>{settling=false});
   return true;
  }
  function move(cursor){
   if(!press)return false;
-  if(!press.ghost&&Math.hypot(cursor.x-press.origin.x,cursor.y-press.origin.y)>9){finish();return false}
+  if(!press.ghost&&distance(cursor,press.origin)>9){finish();return false}
   press.cursor=cursor;
-  updateDrop();
+  press.moved=true;
   return Boolean(press.ghost);
  }
+
  grid.addEventListener('touchstart',e=>{
   if(e.touches.length!==1){finish();return}
   const p=e.changedTouches[0];
-  begin(getTile(e.target),point(p.clientX,p.clientY),p.identifier,false);
+  begin(getTile(e.target),{x:p.clientX,y:p.clientY},p.identifier,false);
  },{passive:true});
  grid.addEventListener('touchmove',e=>{
   if(!press||press.mouse)return;
-  const p=[...e.touches].find(t=>t.identifier===press.id);
-  if(p&&move(point(p.clientX,p.clientY))&&e.cancelable)e.preventDefault();
+  const p=Array.from(e.touches).find(t=>t.identifier===press.id);
+  if(p&&move({x:p.clientX,y:p.clientY})&&e.cancelable)e.preventDefault();
  },{passive:false});
  grid.addEventListener('touchend',e=>{
-  if(press&&!press.mouse&&[...e.changedTouches].some(t=>t.identifier===press.id)&&finish(true)&&e.cancelable)e.preventDefault();
+  if(press&&!press.mouse&&Array.from(e.changedTouches).some(t=>t.identifier===press.id)&&finish(true)&&e.cancelable)e.preventDefault();
  },{passive:false});
  grid.addEventListener('touchcancel',()=>finish());
  grid.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='touch'&&e.button===0)begin(getTile(e.target),point(e.clientX,e.clientY),e.pointerId,true);
+  if(e.pointerType!=='touch'&&e.button===0)begin(getTile(e.target),{x:e.clientX,y:e.clientY},e.pointerId,true);
  });
  grid.addEventListener('pointermove',e=>{
-  if(press?.mouse&&press.id===e.pointerId&&move(point(e.clientX,e.clientY)))e.preventDefault();
+  if(press?.mouse&&press.id===e.pointerId&&move({x:e.clientX,y:e.clientY}))e.preventDefault();
  });
  grid.addEventListener('pointerup',e=>{if(press?.mouse&&press.id===e.pointerId)finish(true)});
  grid.addEventListener('pointerleave',()=>{if(press?.mouse&&!press.ghost)finish()});
- grid.addEventListener('pointercancel',()=>finish());
+ grid.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch')finish()});
  grid.addEventListener('lostpointercapture',()=>{if(press?.mouse)finish()});
- grid.addEventListener('contextmenu',e=>{if(getTile(e.target))e.preventDefault()});
+ for(const type of ['contextmenu','selectstart','dragstart']){
+  grid.addEventListener(type,e=>{if(getTile(e.target))e.preventDefault()});
+ }
  grid.addEventListener('click',e=>{
-  if(Date.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();suppressUntil=0}
+  if(Date.now()<suppressUntil&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressUntil=0}
  },true);
  grid.addEventListener('keydown',e=>{
-  if(!e.altKey||!/^Arrow/.test(e.key))return;
+  if(e.key==='Escape'&&press?.ghost){e.preventDefault();finish();return}
+  if(!e.altKey||!/^Arrow/.test(e.key)||press||settling)return;
   const source=getTile(e.target);
   if(!source)return;
   const reverse=e.key==='ArrowLeft'||e.key==='ArrowUp';
-  const target=reverse?source.previousElementSibling:source.nextElementSibling;
+  const target=layout[layout.indexOf(source)+(reverse?-1:1)];
   if(!target?.dataset.desktopItem)return;
   e.preventDefault();
-  onMove(source.dataset.desktopItem,target.dataset.desktopItem,!reverse,true);
+  shift(source,reverse?target:nextTile(target));
+  commitLayout();
+  e.target.focus({preventScroll:true});
+  settling=true;
+  Promise.resolve(onMove(layout.map(tile=>tile.dataset.desktopItem),source.dataset.desktopItem)).finally(()=>{settling=false});
  });
 }
 
