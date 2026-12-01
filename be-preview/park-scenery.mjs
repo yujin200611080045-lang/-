@@ -23,7 +23,7 @@ export function furnishPark(scene){
  const globe=new T.IcosahedronGeometry(1,0);
  const foliage=new T.IcosahedronGeometry(1,1);
  const pavers=[],trim=[],rails=[],fences=[],beds=[],hedges=[],leaves=[],flowers=[],lanterns=[],ledges=[],glows=[];
- const buildings=[],windows=[],towers=[];
+ const buildings=[],foundations=[],windows=[],towers=[];
  const masonry=['#82718c','#987e91','#8c768b','#a08094'];
  let seed=5107;
  const unit=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
@@ -100,6 +100,16 @@ export function furnishPark(scene){
   }
  }
 
+ // The distant streets sit on the same ground as the park.
+ const cityBand=(inner,outer,y,color)=>{
+  const ring=new T.Mesh(new T.RingGeometry(inner,outer,68),standard(color));
+  ring.rotation.x=-Math.PI/2;
+  ring.position.set(0,y,-6);
+  scene.add(ring);
+ };
+ cityBand(59,95,.003,0x3e3d56);
+ cityBand(61,63.5,.024,0x55516c);
+
  // A lit skyline fills the horizon when the wheel rises above the paths.
  for(let i=0;i<49;i++){
   const a=i*Math.PI*2/49+(unit()-.5)*.085;
@@ -108,6 +118,9 @@ export function furnishPark(scene){
   const h=3.0+unit()*10.8,w=2.2+unit()*3.0,d=2.4+unit()*3.6;
   const pal=['#332d4b','#3a3053','#43405e','#473753','#34365a'];
   buildings.push([x,h*.5-.5,z,w,h,d,0,color(pal)]);
+  foundations.push([x,.037,z,w+.76,.10,d+.78,0,pal[i%pal.length]]);
+  const toward=Math.sign(z+6);
+  windows.push([x,.13,z-toward*(d*.5+.41),Math.min(w*.46,1.4),.06,.075,0,'#a08188']);
   if(i%5===0)towers.push([x,h-.20,z,w*.65,.55,d*.62,0,'#504166']);
   const columns=Math.max(2,Math.floor(w/.9));
   for(let y=1.4;y<h-.65;y+=1.12){
@@ -126,7 +139,7 @@ export function furnishPark(scene){
  instances(scene,foliage,standard(0xffffff,{flatShading:true}),hedges.concat(leaves,flowers));
  instances(scene,tile,new T.MeshBasicMaterial({color:0xffffff}),glows.concat(windows));
  instances(scene,globe,new T.MeshBasicMaterial({color:0xffffff}),lanterns);
- instances(scene,tile,standard(0xffffff),buildings.concat(towers));
+ instances(scene,tile,standard(0xffffff),buildings.concat(towers,foundations));
 
  const rim=(y,outer,inner,height,m)=>{
   const outerMesh=new T.Mesh(new T.CylinderGeometry(outer,outer,height,42,1,true),m);

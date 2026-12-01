@@ -9,7 +9,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#14162e;col
 canvas,#hud,#seatPins{position:absolute;inset:0;width:100%;height:100%}
 canvas{display:block;touch-action:none}
 #hud,#seatPins{pointer-events:none}
-#hud button,#stick,#photoBox,#seatList{pointer-events:auto}
+#hud button,#movePad,#photoBox,#seatList{pointer-events:auto}
 [hidden]{display:none!important}
 button,a{font:inherit;color:inherit}
 button{min-height:44px;padding:8px 14px;border:1px solid #e9d2ff66;border-radius:22px;background:#17172edb;cursor:pointer;white-space:nowrap;touch-action:manipulation}
@@ -18,8 +18,10 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
 #top{position:absolute;top:max(10px,var(--top));left:calc(12px + var(--left));right:calc(12px + var(--right));display:flex;align-items:center;gap:7px}
 #stats{margin-left:auto;padding:5px 8px;background:#1a152cb9;color:#ecd5ed;border-radius:7px;text-align:right;font:11px/1.42 ui-monospace,monospace;white-space:pre}
 #title{position:absolute;left:calc(16px + var(--left));top:calc(max(10px,var(--top)) + 53px);font-size:17px;letter-spacing:.13em;color:#ffead1;text-shadow:0 2px 7px #170b21}
-#stick{position:absolute;left:calc(18px + var(--left));bottom:calc(105px + var(--bottom));width:101px;height:101px;border:1px solid #ffffff7a;background:#ffffff12;border-radius:50%;touch-action:none}
-#knob{position:absolute;width:40px;height:40px;left:30px;top:30px;border:1px solid #ffffffa0;border-radius:50%;background:#ffffff42;pointer-events:none}
+#movePad{position:absolute;left:calc(10px + var(--left));bottom:calc(130px + var(--bottom));width:min(43%,174px);height:144px;touch-action:none}
+#stick{position:absolute;width:101px;height:101px;border:1px solid #ffffff7a;background:#ffffff12;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:0;transition:opacity .12s ease}
+#movePad[data-active="true"] #stick{opacity:1}
+#knob{position:absolute;width:40px;height:40px;left:calc(50% - 20px);top:calc(50% - 20px);border:1px solid #ffffffa0;border-radius:50%;background:#ffffff42}
 #actions{position:absolute;right:calc(12px + var(--right));bottom:calc(99px + var(--bottom));display:flex;flex-direction:column;align-items:flex-end;gap:7px}
 #hint{position:absolute;left:calc(14px + var(--left));right:calc(14px + var(--right));bottom:calc(76px + var(--bottom));text-align:center;text-shadow:0 1px 6px #000;color:#ffefdc;font-size:13px}
 #dock{position:absolute;left:calc(10px + var(--left));right:calc(10px + var(--right));bottom:calc(9px + var(--bottom));display:grid;justify-items:center;gap:5px}
@@ -42,8 +44,8 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
 #photoBox p{margin:0;font-size:13px}
 #parkStage{container-type:size}
 #parkStage[data-wide="true"] #title{top:calc(max(7px,var(--top)) + 44px);font-size:15px}
-#parkStage[data-wide="true"] #stick{bottom:calc(16px + var(--bottom));width:88px;height:88px}
-#parkStage[data-wide="true"] #knob{left:24px;top:24px}
+#parkStage[data-wide="true"] #movePad{bottom:calc(32px + var(--bottom));width:110px;height:119px}
+#parkStage[data-wide="true"] #stick{width:88px;height:88px}
 #parkStage[data-wide="true"] #actions{bottom:calc(17px + var(--bottom))}
 #parkStage[data-wide="true"] #dock{left:calc(112px + var(--left));right:calc(137px + var(--right));bottom:calc(9px + var(--bottom))}
 #parkStage[data-wide="true"] #hint{bottom:calc(74px + var(--bottom));left:124px;right:132px}
@@ -55,9 +57,9 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
     <div id="top"><button id="back">桌面</button><button id="quality">省电</button><button id="layout" aria-pressed="false">横屏</button><div id="stats">加载中</div></div>
     <div id="title">夜间游乐场</div>
     <div id="seatPins" hidden></div>
-    <div id="stick" aria-label="移动摇杆"><div id="knob"></div></div>
+    <div id="movePad" aria-label="移动区"><div id="stick" aria-hidden="true"><div id="knob"></div></div></div>
     <div id="actions"><button id="hold">牵手</button><button id="cancelRide" hidden>取消</button><button id="leaveRide" hidden>结束乘坐</button><button id="lookMate" hidden>看前方</button><button id="photo">拍照</button></div>
-    <div id="hint" role="status">左手移动 · 右手拖动镜头</div>
+    <div id="hint" role="status">按住左下方拖动 · 右手转镜头</div>
     <div id="dock">
       <nav id="rides" aria-label="选择游乐设施"><button data-ride="wheel">摩天轮</button><button data-ride="carousel">旋转木马</button><button data-ride="coaster">过山车</button></nav>
       <div id="seatList" aria-label="全部座位" hidden></div>
@@ -78,7 +80,7 @@ const loading=$('loading');
 try{
 const [T,{loadRides},{lightPark},{createParkCamera},{parkWalk,poseSeat,sit,stand,movePerson},{furnishPark}]=await Promise.all([
  import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=05'),import('./park-night.mjs'),
- import('./park-camera.mjs?v=02'),import('./park-walk.mjs'),import('./park-scenery.mjs'),
+ import('./park-camera.mjs?v=02'),import('./park-walk.mjs'),import('./park-scenery.mjs?v=02'),
 ]);
 const stage=$('parkStage');
 const scene=new T.Scene();scene.background=new T.Color(0x241f40);scene.fog=new T.FogExp2(0x40324f,.0125);
@@ -102,7 +104,7 @@ const group=(p,x=0,y=0,z=0)=>{let g=new T.Group();p.add(g);g.position.set(x,y,z)
 function beam(p,m,a,b,r=.07){const v=new T.Vector3(...a),w=new T.Vector3(...b),dir=w.clone().sub(v),q=cyl(p,m,0,0,0,r,dir.length());q.position.copy(v.add(w).multiplyScalar(.5));q.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize());return q}
 const obstacles=[];
 function block(x,z,r){obstacles.push({x,z,r})}
-box(scene,M.grass,0,-.17,-8,100,.3,100);box(scene,M.path,0,.005,0,8,.04,50);box(scene,M.path,0,.008,-4,36,.04,5);box(scene,M.path,0,.01,11,30,.04,4);
+box(scene,M.grass,0,-.17,-8,222,.3,222);box(scene,M.path,0,.005,0,8,.04,50);box(scene,M.path,0,.008,-4,36,.04,5);box(scene,M.path,0,.01,11,30,.04,4);
 cyl(scene,M.path,0,.025,-4,8,.04);
 const scenery=furnishPark(scene);
 for(const [x,z,r] of scenery.blocks)block(x,z,r);
@@ -142,8 +144,8 @@ const move=new T.Vector3();
 const forward=new T.Vector3();
 const right=new T.Vector3();
 const joy={x:0,y:0};
-const stick=$('stick'),knob=$('knob');
-let stickId=null;
+const movePad=$('movePad'),stick=$('stick'),knob=$('knob');
+let stickTouch=null;
 const touches=new Map();
 let pinch=0;
 
@@ -151,31 +153,45 @@ function localPoint(x,y){
  const rect=stage.getBoundingClientRect();
  return rotated?{x:y-rect.top,y:rect.right-x}:{x:x-rect.left,y:y-rect.top};
 }
-function stickMove(e){
- const rect=stick.getBoundingClientRect();
- const center=localPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+function moveStick(e){
+ if(e.pointerId!==stickTouch?.id)return;
  const finger=localPoint(e.clientX,e.clientY);
- const x=finger.x-center.x,y=finger.y-center.y;
+ const x=finger.x-stickTouch.x,y=finger.y-stickTouch.y;
  const max=(stick.clientWidth-39)/2;
  const k=Math.min(1,max/(Math.hypot(x,y)||1));
  joy.x=x*k/max;joy.y=y*k/max;
  knob.style.transform='translate('+x*k+'px,'+y*k+'px)';
 }
-function clearInput(){
+function stopStick(){
+ const id=stickTouch?.id;
+ stickTouch=null;
  joy.x=joy.y=0;
- keys.clear();
+ movePad.dataset.active='false';
  knob.style.transform='';
+ if(id!=null&&movePad.hasPointerCapture(id))movePad.releasePointerCapture(id);
+}
+function clearInput(){
+ stopStick();
+ keys.clear();
  touches.clear();
  pinch=0;
 }
-stick.onpointerdown=e=>{
- if(stickId!==null)return;
- stickId=e.pointerId;stick.setPointerCapture(e.pointerId);stickMove(e);
+movePad.onpointerdown=e=>{
+ if(stickTouch||e.button!==0)return;
+ const finger=localPoint(e.clientX,e.clientY);
+ const rect=movePad.getBoundingClientRect();
+ const origin=localPoint(rotated?rect.right:rect.left,rect.top);
+ const radius=stick.clientWidth/2;
+ const clamp=(n,max)=>Math.min(Math.max(n,radius),max-radius);
+ stick.style.left=clamp(finger.x-origin.x,movePad.clientWidth)+'px';
+ stick.style.top=clamp(finger.y-origin.y,movePad.clientHeight)+'px';
+ stickTouch={id:e.pointerId,x:finger.x,y:finger.y};
+ movePad.setPointerCapture(e.pointerId);
+ movePad.dataset.active='true';
 };
-stick.onpointermove=e=>{if(stickId===e.pointerId)stickMove(e)};
-stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
- if(stickId!==e.pointerId)return;
- stickId=null;joy.x=joy.y=0;knob.style.transform='';
+movePad.onpointermove=moveStick;
+movePad.onpointerup=movePad.onpointercancel=movePad.onlostpointercapture=e=>{
+ if(e.pointerId===stickTouch?.id)stopStick();
 };
 
 canvas.onpointerdown=e=>{
@@ -269,7 +285,8 @@ function rideUI(message){
  const inSeat=isSeated(),choose=phase==='choose',walk=phase==='walk';
  stage.dataset.phase=phase;
  $('rides').hidden=!walk;
- $('stick').hidden=!walk&&phase!=='approach';
+ movePad.hidden=!walk&&phase!=='approach';
+ if(movePad.hidden&&stickTouch)stopStick();
  $('hold').hidden=!walk;
  $('cancelRide').hidden=!['approach','waiting','choose','boarding'].includes(phase);
  $('leaveRide').hidden=!inSeat;
@@ -280,7 +297,7 @@ function rideUI(message){
  $('lookMate').hidden=!inSeat||controls.mode!=='first';
  $('lookMate').textContent=lookAtMate?'看前方':'看同伴';
  $('hint').textContent=message??({
-   walk:'左手移动 · 右手拖动镜头',
+   walk:'按住左下方拖动 · 右手转镜头',
    approach:'正在前往'+(names[rideId]??''),
    waiting:'等过山车进站，可以先转动镜头看看',
    choose:'点座位号入座，同伴会坐在附近',
