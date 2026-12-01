@@ -7,34 +7,39 @@
 <title>滚珠迷宫</title>
 <style>
 :root{color-scheme:dark;background:#111216;color:#eeedf0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
-*{box-sizing:border-box}body{margin:0}
-main{max-width:490px;margin:auto;padding:max(12px,env(safe-area-inset-top)) clamp(16px,5vw,28px) max(12px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box}body{margin:0;overflow:hidden}
+main{--screen-h:100dvh;--top:max(9px,env(safe-area-inset-top));--right:max(12px,env(safe-area-inset-right));--bottom:max(9px,env(safe-area-inset-bottom));--left:max(12px,env(safe-area-inset-left));
+ position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(135px,22%,205px);grid-template-rows:minmax(0,1fr);align-items:center;gap:clamp(10px,2.4vw,24px);
+ padding:var(--top) var(--right) var(--bottom) var(--left)}
+.tools{min-width:0;max-height:100%;overflow:auto;padding:3px;scrollbar-width:thin}
 header,.controls,.board-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
-header{min-height:44px}h1{font-weight:540;font-size:20px;letter-spacing:.06em;margin:0}button,a{color:inherit;font:inherit}
+header{min-height:44px}h1{font-weight:540;font-size:18px;letter-spacing:.06em;margin:0;white-space:nowrap}button,a{color:inherit;font:inherit}
 button{border:1px solid #4b4d54;border-radius:9px;background:#202127;min-height:42px;padding:7px 13px;cursor:pointer}
 button:disabled{opacity:.45;cursor:default}button:focus-visible,canvas:focus-visible,select:focus-visible{outline:2px solid #d6daee;outline-offset:3px}
 #back{background:transparent;border-color:transparent;padding-inline:3px 9px}#restart{font-size:14px}
 .board-heading{margin:13px 0 7px;font-size:13px;color:#bfc0c8}
 #level{min-height:34px;font:inherit;color:inherit;background:#202127;border:1px solid #4b4d54;border-radius:6px;padding:4px 6px}
-.case{position:relative;margin:0 auto;border:1px solid #ededf2;border-radius:17px;padding:4px;background:linear-gradient(140deg,#e8e9ed,#a3a6ae 75%,#6f727b);box-shadow:0 10px 20px #0007,0 2px 0 1px #656871;--board-height:min(59svh,541px);width:min(100%,calc(var(--board-height) * var(--ratio,.75) + 10px))}
-canvas{display:block;width:100%;height:auto;aspect-ratio:var(--ratio,.75);border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.case{position:relative;margin:0 auto;border:1px solid #ededf2;border-radius:17px;padding:4px;background:linear-gradient(140deg,#e8e9ed,#a3a6ae 75%,#6f727b);box-shadow:0 10px 20px #0007,0 2px 0 1px #656871;--board-height:min(740px,calc(var(--screen-h) - var(--top) - var(--bottom) - 10px));width:min(100%,calc(var(--board-height) * var(--ratio,1.2) + 10px))}
+canvas{display:block;width:100%;height:auto;aspect-ratio:var(--ratio,1.2);border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .controls{margin-top:12px;justify-content:center;flex-wrap:wrap}.controls button{font-size:14px}.controls [aria-pressed=true]{background:#e7e7ec;color:#16171b;border-color:#e7e7ec}
 #hint{min-height:1.5em;text-align:center;font-size:13px;color:#ccced9;margin:9px 0 0}#next{background:#e7e7ec;color:#16171b}
 #next[hidden],#calibrate[hidden],#tilt-meter[hidden]{display:none}
 #tilt-meter{position:relative;width:28px;height:28px;border:1px solid #777984;border-radius:50%;background:#17181d}
 #tilt-dot{position:absolute;width:6px;height:6px;top:10px;left:10px;border-radius:50%;background:#dddfea}
-@media (orientation:landscape) and (max-height:540px){
- main{max-width:740px;display:grid;grid-template-columns:minmax(240px,1fr) minmax(190px,1fr);column-gap:20px}
- header{grid-column:1/-1}.board-heading{grid-column:2;align-self:end}.case{grid-column:1;grid-row:2/5;--board-height:min(74svh,541px)}.controls{grid-column:2;align-self:center}
+@media (orientation:portrait){
+ main{--screen-h:100dvw;--top:max(9px,env(safe-area-inset-right));--right:max(12px,env(safe-area-inset-bottom));--bottom:max(9px,env(safe-area-inset-left));--left:max(12px,env(safe-area-inset-top));
+  inset:auto;left:50%;top:50%;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg)}
 }
 </style>
 </head>
 <body>
 <main>
-<header><button type="button" id="back">‹ 返回</button><h1>滚珠迷宫</h1><button type="button" id="restart">重来</button></header>
+<div class="case"><canvas id="board" width="700" height="540" tabindex="0" aria-label="滚珠迷宫。拖动或用方向键让钢珠滚到圆洞。"></canvas></div>
+<section class="tools" aria-label="游戏操作">
+<header><button type="button" id="back">‹ 返回</button><h1>滚珠迷宫</h1></header>
 <div class="board-heading"><label for="level">迷宫</label><select id="level"></select></div>
-<div class="case"><canvas id="board" width="540" height="700" tabindex="0" aria-label="滚珠迷宫。拖动或用方向键让钢珠滚到圆洞。"></canvas></div>
 <div class="controls" aria-label="操作方式">
+<button type="button" id="restart">重来</button>
 <button type="button" id="touch" aria-pressed="true">触屏</button>
 <button type="button" id="tilt" aria-pressed="false">倾斜手机</button>
 <button type="button" id="calibrate" hidden>校准</button>
@@ -42,7 +47,8 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:var(--ratio,.75);border
 <button type="button" id="next" hidden>下一关</button>
 </div>
 <p id="hint" role="status">按住迷宫面板，往想让钢珠滚动的方向拖。</p>
+</section>
 </main>
-<script type="module" src="./tilt-maze.mjs?v=03"></script>
+<script type="module" src="./tilt-maze.mjs?v=04"></script>
 </body>
 </html>

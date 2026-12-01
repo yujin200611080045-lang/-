@@ -24,8 +24,10 @@ export function createMotionSource(target, onSample, onStatus) {
     const movement=event.acceleration;
     const x=raw.x-(Number.isFinite(movement?.x)?movement.x:0);
     const y=raw.y-(Number.isFinite(movement?.y)?movement.y:0);
-    if(kind==='motion')emit('motion',{x,y});
-    else if(!fallback)fallback=setTimeout(()=>emit('motion',{x,y}),200);
+    const z=Number.isFinite(raw.z)?raw.z-(Number.isFinite(movement?.z)?movement.z:0):undefined;
+    const values={x,y,z};
+    if(kind==='motion')emit('motion',values);
+    else if(!fallback)fallback=setTimeout(()=>emit('motion',values),200);
   }
   function stop() {
     token++;

@@ -11,7 +11,7 @@ export const boards = [
 ];
 
 export function makeMaze({cols,rows,seed,goalCell=cols*rows-1,loops=[]}) {
-  const passages = Array.from({length:cols*rows}, () => new Set());
+  let passages = Array.from({length:cols*rows}, () => new Set());
   function open(a,b) {
     passages[a].add(b);
     passages[b].add(a);
@@ -39,6 +39,15 @@ export function makeMaze({cols,rows,seed,goalCell=cols*rows-1,loops=[]}) {
   open(1,cols+1);
   open(cols,cols+1);
   for(const [a,b] of loops)open(a,b);
+  // Transpose the board into a wide playfield, keeping every junction and loop.
+  const across=cell=>cell%cols*rows+Math.floor(cell/cols);
+  const turned=Array.from({length:cols*rows},()=>new Set());
+  for(let i=0;i<passages.length;i++){
+    for(const cell of passages[i])turned[across(i)].add(across(cell));
+  }
+  goalCell=across(goalCell);
+  passages=turned;
+  [cols,rows]=[rows,cols];
   const walls = [];
   function addWall(x,y,vertical) {
     const w = WALL / 2;
@@ -104,22 +113,42 @@ export function advance(ball,maze,gravity,dt) {
     }
   }
 }
-function rotateGravity(x,y,screenAngle) {
-  const angle=screenAngle*Math.PI/180;
+const RAD = Math.PI/180;
+function screenVector(x,y,angle) {
+  const cos=Math.cos(angle*RAD),sin=Math.sin(angle*RAD);
+  return {x:x*cos+y*sin,y:y*cos-x*sin};
+}
+function screenSlopes({x,y,z},angle) {
+  const projected=screenVector(x,y,angle);
   return {
-    x:clamp((x*Math.cos(angle)+y*Math.sin(angle))*2.3,-1,1),
-    y:clamp((y*Math.cos(angle)-x*Math.sin(angle))*4.6,-1,1),
+    roll:Math.atan2(projected.x,Math.hypot(projected.y,z)),
+    pitch:Math.atan2(projected.y,z),
   };
 }
+function relativeTilt(sample,neutral,screenAngle) {
+  const a=screenSlopes(sample,screenAngle),b=screenSlopes(neutral,screenAngle);
+  return {
+    x:clamp(Math.sin(a.roll-b.roll)*2.3,-1,1),
+    y:clamp(Math.sin(a.pitch-b.pitch)*4.6,-1,1),
+  };
+}
+function orientationVector(beta,gamma) {
+  const pitch=beta*RAD,roll=gamma*RAD,cos=Math.cos(pitch);
+  return {x:cos*Math.sin(roll),y:Math.sin(pitch),z:cos*Math.cos(roll)};
+}
 export function tiltGravity(beta,gamma,neutral,screenAngle=0) {
-  return rotateGravity(
-    Math.sin((gamma-neutral.gamma)*Math.PI/180),
-    Math.sin((beta-neutral.beta)*Math.PI/180),
+  return relativeTilt(
+    orientationVector(beta,gamma),
+    orientationVector(neutral.beta,neutral.gamma),
     screenAngle,
   );
 }
-export function motionGravity(x,y,neutral,screenAngle=0) {
-  return rotateGravity((neutral.x-x)/9.81,(y-neutral.y)/9.81,screenAngle);
+export function motionGravity(x,y,neutral,screenAngle=0,z) {
+  if(Number.isFinite(z)&&Number.isFinite(neutral.z)){
+    return relativeTilt({x:-x,y,z},{x:-neutral.x,y:neutral.y,z:neutral.z},screenAngle);
+  }
+  const projected=screenVector((neutral.x-x)/9.81,(y-neutral.y)/9.81,screenAngle);
+  return {x:clamp(projected.x*2.3,-1,1),y:clamp(projected.y*4.6,-1,1)};
 }
 
 export function filterTilt(prior,next) {

@@ -1,10 +1,11 @@
-import {BALL_RADIUS,boards,makeMaze,newGame,advance,tiltGravity,motionGravity,filterTilt} from './tilt-maze-physics.mjs?v=03';
-import {createMotionSource} from './tilt-maze-motion.mjs?v=02';
+import {BALL_RADIUS,boards,makeMaze,newGame,advance,tiltGravity,motionGravity,filterTilt} from './tilt-maze-physics.mjs?v=04';
+import {createMotionSource} from './tilt-maze-motion.mjs?v=04';
 
 const get = id => document.getElementById(id);
 const board = get('board');
 const ctx = board.getContext('2d');
 const center = {x:0,y:0};
+const turned = matchMedia('(orientation: portrait)');
 const inset = .19;
 const keys = new Set();
 const directions = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
@@ -78,11 +79,11 @@ function resize() {
   if (!maze) return;
   const width=maze.cols+2*inset,height=maze.rows+2*inset;
   board.parentElement.style.setProperty('--ratio',String(width/height));
-  const visible=board.getBoundingClientRect();
-  if (!visible.width || !visible.height) return;
+  const cssWidth=board.clientWidth,cssHeight=board.clientHeight;
+  if (!cssWidth || !cssHeight) return;
   const dpr=Math.min(devicePixelRatio||1,2);
-  board.width=Math.round(visible.width*dpr);
-  board.height=Math.round(visible.height*dpr);
+  board.width=Math.round(cssWidth*dpr);
+  board.height=Math.round(cssHeight*dpr);
   const scale=Math.min(board.width/width,board.height/height);
   ctx.setTransform(scale,0,0,scale,(board.width-maze.cols*scale)/2,(board.height-maze.rows*scale)/2);
   paintCase();
@@ -122,7 +123,7 @@ function launch(index) {
   schedule();
 }
 function speakForMode() {
-  say(mode==='tilt'?'轻轻倾斜手机，让滚珠进洞。':'按住迷宫面板，往想让钢珠滚动的方向拖。');
+  say(mode==='tilt'?'往后倾向上滚，往前倾向下滚。':'按住迷宫面板，往想让钢珠滚动的方向拖。');
 }
 function activeInput() {
   if (keys.size) {
@@ -178,7 +179,8 @@ function status(message,pending=false) {
   if(!pending)modeTo('touch');
   say(message);
 }
-function receiveSample(next) {
+function receiveSample(input) {
+  const next={...input,angle:(input.angle+(turned.matches?90:0)+360)%360};
   const changed = !sample || sample.kind!==next.kind || sample.angle!==next.angle;
   sample=next;
   if(changed||!neutral)neutral=sample;
@@ -187,7 +189,7 @@ function receiveSample(next) {
   if(mode!=='tilt')modeTo('tilt');
   const projected=next.kind==='orientation'
     ? tiltGravity(next.beta,next.gamma,neutral,next.angle)
-    : motionGravity(next.x,next.y,neutral,next.angle);
+    : motionGravity(next.x,next.y,neutral,next.angle,next.z);
   tilt=filterTilt(changed?center:tilt,projected);
   showTilt();
   if(!ball.won)schedule();
@@ -234,7 +236,8 @@ board.onpointerdown=event=>{
 };
 board.onpointermove=event=>{
   if(pointer?.id!==event.pointerId)return;
-  const x=event.clientX-pointer.x,y=event.clientY-pointer.y;
+  const dx=event.clientX-pointer.x,dy=event.clientY-pointer.y;
+  const x=turned.matches?dy:dx,y=turned.matches?-dx:dy;
   const scale=Math.max(34,Math.hypot(x,y));
   pointer.gravity={x:x/scale,y:y/scale};
   schedule();
@@ -248,7 +251,7 @@ window.addEventListener('keydown',event=>{
 });
 window.addEventListener('keyup',event=>keys.delete(event.key));
 window.addEventListener('blur',()=>{keys.clear();pointer=undefined;});
-screen.orientation?.addEventListener('change',()=>{neutral=sample;tilt=center;});
+turned.addEventListener('change',()=>{pointer=undefined;tilt=center;showTilt();resize();});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){cancelAnimationFrame(frame);frame=previous=undefined;keys.clear();pointer=undefined;}
   else schedule();
