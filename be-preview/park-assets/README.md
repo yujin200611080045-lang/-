@@ -13,3 +13,5 @@ Grab3D 的 [Cozy Amusement Park Kit](https://grab3d.com/kits/cozy-amusement-park
 - Grab3D 的 [Ring Toss](https://grab3d.com/models/toys/ring-toss/) 与 [Cotton Candy Machine](https://grab3d.com/models/props/cotton-candy-machine/)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。缩小贴图以减少手机端下载量。
 
 - [Bumper Car](https://grab3d.com/models/vehicles/bumper-car/) 与 [Mini Golf Course](https://grab3d.com/models/sports/mini-golf-course/) 来自同一套 Cozy Amusement Park Kit，CC0 1.0。贴图缩至 768 像素。迷你高尔夫去掉原模型上的静态球，换成可击打的球，保留独立风车叶片。
+
+- [Drop Tower](https://grab3d.com/models/city/drop-tower/)、[Swing Ride](https://grab3d.com/models/city/swing-ride/) 和 [High Striker](https://grab3d.com/models/props/high-striker/) 同样来自 Cozy Amusement Park Kit，CC0 1.0。贴图缩至 768 像素。飞椅的十二座吊椅从转盘网格中拆出并分别设置摆轴，大力锤的静态计分滑块换成可动部件。

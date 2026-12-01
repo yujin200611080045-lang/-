@@ -1,5 +1,6 @@
 import * as T from './park-vendor/three.module.js';
 import { GLTFLoader } from './park-vendor/GLTFLoader.js';
+import {addTowerAndSwings,extraRideApproach} from './park-tower-swings.mjs';
 
 const loader = new GLTFLoader();
 const turn = Math.PI * 2;
@@ -80,7 +81,9 @@ function addCoasterReturn(model, entry, across) {
 }
 
 export async function loadRides(scene) {
-  const models = await Promise.all(paths.map(name => loader.loadAsync(new URL(name + '.glb', assets).href)));
+  const load = name => loader.loadAsync(new URL(name + '.glb', assets).href);
+  const extraLoading = Promise.allSettled(['drop-tower','swing-ride'].map(load));
+  const models = await Promise.all(paths.map(load));
   const model = i => models[i].scene.children[0];
   const wheel = model(0);
   const carousel = model(1);
@@ -187,6 +190,17 @@ export async function loadRides(scene) {
     return {anchor, id, index, scale, pair};
   }
 
+  const [tower,swings] = await extraLoading;
+  for (const result of [tower,swings]) {
+    if (result.status === 'rejected') console.error('Park ride unavailable',result.reason);
+  }
+  const extraRides = addTowerAndSwings(scene,{tower:tower.value?.scene,swings:swings.value?.scene},addSeat);
+  const extraBlocks = [];
+  for (const [id,ride] of Object.entries(extraRides)) {
+    board[id] = ride.gate;
+    extraBlocks.push([ride.x,ride.z,ride.radius]);
+  }
+
   const wheelSeats = cabins.map((cabin, n) => [-.36,.36].map((x,i)=>
     addSeat(cabin, 'wheel', i+1, x, -1.52, -.08, 0, .72, n)));
   const coasterSeats = cars.flatMap((car, n) => [.245,-.245].map((z,i)=>
@@ -248,7 +262,8 @@ export async function loadRides(scene) {
     for (const cabin of cabins) cabin.rotation.z = -wheelPhase;
   }
 
-  function advance(dt, stopped) {
+  function advance(dt, stopped, seated) {
+    extraRides[seated]?.advance(dt);
     if (stopped !== 'wheel') setWheel(wheelPhase - dt * turn / wheelDuration);
     if (stopped !== 'carousel') {
       carouselPhase = (carouselPhase + dt * turn / 13) % turn;
@@ -292,6 +307,7 @@ export async function loadRides(scene) {
   const pointA=new T.Vector3();
   const pointB=new T.Vector3();
   function prepare(id) {
+    extraRides[id]?.reset();
     if (id === 'wheel') {
       activeCabin = cabins.reduce((best, cabin) =>
         cabin.getWorldPosition(pointA).y < best.getWorldPosition(pointB).y ? cabin : best);
@@ -302,6 +318,7 @@ export async function loadRides(scene) {
   }
 
   function seats(id) {
+    if(extraRides[id])return extraRides[id].seats;
     if(id==='wheel')return wheelSeats[cabins.indexOf(activeCabin)];
     if(id==='cups')return cupSeats;
     return id==='carousel'?carouselSeats:coasterSeats;
@@ -309,6 +326,7 @@ export async function loadRides(scene) {
 
   function companion(id, selected) {
     const others=seats(id).filter(s=>s!==selected);
+    if(id==='swings')return others.find(s=>s.index===selected.index%12+1);
     if(id!=='carousel')return others.find(s=>s.pair===selected.pair);
     selected.anchor.getWorldPosition(pointA);
     return others.reduce((best,s)=>s.anchor.getWorldPosition(pointB).distanceToSquared(pointA)<
@@ -316,6 +334,7 @@ export async function loadRides(scene) {
   }
 
   function approach(id, seat, side) {
+    if(extraRides[id])return extraRideApproach(extraRides[id],seat,side);
     if (id==='wheel') {
       const x=side?.31:-.31;
       return [[x,0,2.9],[x,.44,1.76],[x,.46,.92],[x,.70,.26]].map(v=>wheel.localToWorld(vector(v)));
@@ -352,5 +371,5 @@ export async function loadRides(scene) {
     return path;
   }
 
-  return {advance, prepare, requestStation, releaseStation, isReady, seats, companion, approach, board, wheel, platform, coaster, cups, ring, candy};
+  return {advance, prepare, requestStation, releaseStation, isReady, seats, companion, approach, board, extraBlocks, resetExtra:id=>extraRides[id]?.reset(), wheel, platform, coaster, cups, ring, candy};
 }
