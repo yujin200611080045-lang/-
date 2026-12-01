@@ -3,8 +3,9 @@ import {GLTFLoader} from './park-vendor/GLTFLoader.js';
 import {poseSeat,sit,stand,movePerson} from './park-walk.mjs?v=03';
 import {arena,course,makeCars,driveCars,tees,cup,golfObstacles,makeGolfBall,golfMoving,putt,rollGolf} from './park-games-physics.mjs?v=01';
 import {loadStriker,strikerFootprint} from './park-striker.mjs';
+import {loadBounceHouse,bounceFootprint} from './park-bounce-house.mjs';
 import {extraFootprint as gamesFootprint} from './park-games-physics.mjs?v=01';
-export const extraFootprint=(x,z)=>gamesFootprint(x,z)||strikerFootprint(x,z);
+export const extraFootprint=(x,z)=>gamesFootprint(x,z)||strikerFootprint(x,z)||bounceFootprint(x,z);
 
 const loader=new GLTFLoader();
 const getModel=name=>loader.loadAsync(new URL('./park-assets/'+name+'.glb',import.meta.url).href);
@@ -201,7 +202,7 @@ async function golfGame(scene){
 }
 
 export async function loadParkGames(scene){
-  const results=await Promise.allSettled([bumperGame(scene),golfGame(scene),loadStriker(scene,getModel)]);
+  const results=await Promise.allSettled([bumperGame(scene),golfGame(scene),loadStriker(scene,getModel),loadBounceHouse(scene,getModel)]);
   const games={};
   for(const result of results){
     if(result.status==='fulfilled')games[result.value.id]=result.value;

@@ -15,3 +15,6 @@ Grab3D 的 [Cozy Amusement Park Kit](https://grab3d.com/kits/cozy-amusement-park
 - [Bumper Car](https://grab3d.com/models/vehicles/bumper-car/) 与 [Mini Golf Course](https://grab3d.com/models/sports/mini-golf-course/) 来自同一套 Cozy Amusement Park Kit，CC0 1.0。贴图缩至 768 像素。迷你高尔夫去掉原模型上的静态球，换成可击打的球，保留独立风车叶片。
 
 - [Drop Tower](https://grab3d.com/models/city/drop-tower/)、[Swing Ride](https://grab3d.com/models/city/swing-ride/) 和 [High Striker](https://grab3d.com/models/props/high-striker/) 同样来自 Cozy Amusement Park Kit，CC0 1.0。贴图缩至 768 像素。飞椅的十二座吊椅从转盘网格中拆出并分别设置摆轴，大力锤的静态计分滑块换成可动部件。
+
+- [Swinging Ship Ride](https://vinish.dev/free-3d-models/theme-park#swinging-ship-ride) by vinish.dev, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。原始 GLB 未改动，园内加入了阶梯、摆动与选座。
+- [Bounce House](https://grab3d.com/models/toys/bounce-house/) 来自 Grab3D Cozy Amusement Park Kit，CC0 1.0。贴图缩至 768 像素，园内加了三道接星星的小游戏。

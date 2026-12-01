@@ -1,5 +1,6 @@
 import * as T from './park-vendor/three.module.js';
 import { GLTFLoader } from './park-vendor/GLTFLoader.js';
+import {addPirateShip} from './park-pirate-ship.mjs';
 import {addTowerAndSwings,extraRideApproach} from './park-tower-swings.mjs';
 
 const loader = new GLTFLoader();
@@ -82,7 +83,7 @@ function addCoasterReturn(model, entry, across) {
 
 export async function loadRides(scene) {
   const load = name => loader.loadAsync(new URL(name + '.glb', assets).href);
-  const extraLoading = Promise.allSettled(['drop-tower','swing-ride'].map(load));
+  const extraLoading = Promise.allSettled(['drop-tower','swing-ride','swinging-ship-ride'].map(load));
   const models = await Promise.all(paths.map(load));
   const model = i => models[i].scene.children[0];
   const wheel = model(0);
@@ -190,15 +191,16 @@ export async function loadRides(scene) {
     return {anchor, id, index, scale, pair};
   }
 
-  const [tower,swings] = await extraLoading;
-  for (const result of [tower,swings]) {
+  const [tower,swings,ship] = await extraLoading;
+  for (const result of [tower,swings,ship]) {
     if (result.status === 'rejected') console.error('Park ride unavailable',result.reason);
   }
   const extraRides = addTowerAndSwings(scene,{tower:tower.value?.scene,swings:swings.value?.scene},addSeat);
+  if(ship.value)extraRides.ship=addPirateShip(scene,ship.value.scene,addSeat);
   const extraBlocks = [];
   for (const [id,ride] of Object.entries(extraRides)) {
     board[id] = ride.gate;
-    extraBlocks.push([ride.x,ride.z,ride.radius]);
+    extraBlocks.push([ride.x,ride.z,ride.radius,ride.depth]);
   }
 
   const wheelSeats = cabins.map((cabin, n) => [-.36,.36].map((x,i)=>
@@ -334,6 +336,7 @@ export async function loadRides(scene) {
   }
 
   function approach(id, seat, side) {
+    if(id==='ship')return extraRides.ship.approach(seat,side);
     if(extraRides[id])return extraRideApproach(extraRides[id],seat,side);
     if (id==='wheel') {
       const x=side?.31:-.31;
