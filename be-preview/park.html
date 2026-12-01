@@ -60,9 +60,9 @@ const canopy=new T.Mesh(new T.ConeGeometry(3.65,1.3,16),M.pink);canopy.position.
 const horses=[];
 for(let i=0;i<7;i++){let a=i*Math.PI*2/7,g=group(carousel,2.45*Math.cos(a),0,2.45*Math.sin(a));g.rotation.y=-a; cyl(g,M.gold,0,1.5,0,.045,2.9);let h=group(g,0,.95,0);horses.push(h);sphere(h,i%2?M.white:M.blue,0,0,0,.36,.22,.2);sphere(h,M.white,.32,.19,0,.18,.22,.14);for(const x of [-.18,.19])for(const z of [-.12,.12])beam(h,M.white,[x,-.08,z],[x+.06,-.35,z],.055)}
 // Two articulated, original placeholder characters.
-function person(coat,hair){const g=group(scene);const hips=group(g,0,.63,0);box(hips,coat,0,.29,0,.52,.6,.3);sphere(hips,M.skin,0,.84,0,.235,.255,.225);sphere(hips,hair,0,.93,-.035,.25,.23,.24);sphere(hips,hair,0,.76,-.16,.22,.24,.12);for(const x of [-.078,.078])sphere(hips,M.dark,x,.85,.211,.021,.026,.014);
-const legs=[],arms=[];for(const x of [-.14,.14]){let l=group(g,x,.62,0);box(l,M.dark,0,-.27,0,.15,.51,.17);box(l,M.white,0,-.54,.045,.19,.14,.28);legs.push(l);let a=group(hips,x*2,.46,0);box(a,coat,0,-.2,0,.15,.4,.16);sphere(a,M.skin,0,-.43,0,.09);arms.push(a)}return{g,hips,legs,arms,phase:0}}
-const you=person(M.blue,M.hair),friend=person(M.white,M.silver);you.g.position.set(0,0,14);friend.g.position.set(1.1,0,13.6);const ys=shadow(scene,0,14,.48,.36),fs=shadow(scene,1.1,13.6,.48,.36);
+const {buildPerson}=await import('./avatar3d.mjs?v=01');
+let looks={};try{looks=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch{}
+const you=buildPerson(T,scene,looks.you,'mask'),friend=buildPerson(T,scene,looks.friend,'card');you.g.position.set(0,0,14);friend.g.position.set(1.1,0,13.6);const ys=shadow(scene,0,14,.48,.36),fs=shadow(scene,1.1,13.6,.48,.36);
 const keys=new Set();window.addEventListener('keydown',e=>{if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();keys.add(e.key.toLowerCase())});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 let joy={x:0,y:0},stickId=null;const stick=$('stick'),knob=$('knob');function moveStick(e){const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,d=Math.hypot(x,y),k=Math.min(1,36/(d||1));joy.x=x*k/36;joy.y=y*k/36;knob.style.transform='translate('+x*k+'px,'+y*k+'px)'}
 stick.onpointerdown=e=>{if(stickId!==null)return;stickId=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e)};stick.onpointermove=e=>{if(stickId===e.pointerId)moveStick(e)};function resetStick(e){if(stickId!==e.pointerId)return;stickId=null;joy.x=joy.y=0;knob.style.transform=''}stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=resetStick;
@@ -84,7 +84,7 @@ forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin
 if(riding){scene.updateMatrixWorld(true);cabins[0].getWorldPosition(ridePos);you.g.position.copy(ridePos).add(new T.Vector3(-.23,-.97,0));friend.g.position.copy(ridePos).add(new T.Vector3(.23,-.97,0));you.g.rotation.y=friend.g.rotation.y=0;moving=false;animatePerson(friend,false,dt)}
 else{
 if(moving){step(you.g.position,move.x*dt*3.5,move.z*dt*3.5);face(you,move.x,move.z,dt)}
-let a=you.g.rotation.y,side=holding?-.94:.92,back=holding?-.02:-.65;
+let a=you.g.rotation.y,side=holding?-.94*(you.g.scale.x+friend.g.scale.x)/2:.92,back=holding?-.02:-.65;
 let tx=you.g.position.x+Math.cos(a)*side+Math.sin(a)*back,tz=you.g.position.z-Math.sin(a)*side+Math.cos(a)*back;
 let dx=tx-friend.g.position.x,dz=tz-friend.g.position.z,l=Math.hypot(dx,dz),fm=l>.12;
 if(fm){let speed=Math.min(holding?4.5:3.7,l*5);step(friend.g.position,dx/l*dt*speed,dz/l*dt*speed);if(!holding)face(friend,dx,dz,dt)}
@@ -96,7 +96,7 @@ look.copy(you.g.position);look.y+=1.05;desired.set(look.x+Math.sin(yaw)*dist*Mat
 if(now-statsTime>900){let fps=Math.round(frames*1000/(now-statsTime));$('stats').textContent=fps+' FPS\n'+Math.round(renderer.info.render.triangles/1000)+'k 面 · '+renderer.info.render.calls+' draws';frames=0;statsTime=now}}
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}window.addEventListener('resize',resize);
 $('photo').onclick=()=>{if(photoOpen)return;renderer.render(scene,camera);canvas.toBlob(blob=>{if(!blob||disposed)return;if(photoURL)URL.revokeObjectURL(photoURL);photoURL=URL.createObjectURL(blob);$('shot').src=photoURL;$('download').href=photoURL;$('photoBox').hidden=false;photoOpen=true;joy.x=joy.y=0;knob.style.transform='';keys.clear()},'image/png')};$('closePhoto').onclick=()=>{$('photoBox').hidden=true;photoOpen=false;last=performance.now()};
-window.addEventListener('blur',()=>{keys.clear();joy.x=joy.y=0;knob.style.transform=''});window.addEventListener('pagehide',e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(raf);renderer.dispose();renderer.forceContextLoss();if(photoURL)URL.revokeObjectURL(photoURL)});
+window.addEventListener('blur',()=>{keys.clear();joy.x=joy.y=0;knob.style.transform=''});window.addEventListener('pagehide',e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(raf);you.dispose();friend.dispose();renderer.dispose();renderer.forceContextLoss();if(photoURL)URL.revokeObjectURL(photoURL)});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;cancelAnimationFrame(raf);loading.hidden=false;loading.innerHTML='图形内存不足或渲染中断。<br>请返回桌面再打开。<button id="retryBack">返回桌面</button>';$('retryBack').onclick=leave});
 loading.hidden=true;raf=requestAnimationFrame(loop);
 }catch(e){console.error(e);loading.innerHTML='游乐场加载失败。<br>可能是网络或 WebGL 不可用。<button id="errorBack">返回桌面</button>';$('errorBack').onclick=leave}
