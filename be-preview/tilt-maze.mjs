@@ -1,14 +1,15 @@
-import {BALL_RADIUS,boards,makeMaze,newGame,advance,tiltGravity} from './tilt-maze-physics.mjs';
+import {BALL_RADIUS,boards,makeMaze,newGame,advance,tiltGravity,motionGravity} from './tilt-maze-physics.mjs?v=02';
+import {createMotionSource} from './tilt-maze-motion.mjs?v=02';
 
 const get = id => document.getElementById(id);
 const board = get('board');
 const ctx = board.getContext('2d');
 const center = {x:0,y:0};
-const inset = .43;
+const inset = .19;
 const keys = new Set();
 const directions = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 let level = 0, maze, ball, frame, previous, fallStart;
-let mode = 'touch', pointer, tilt = center, sample, neutral, waiting, permissionAttempt = 0;
+let mode = 'touch', pointer, tilt = center, sample, neutral, waiting=false;
 let background;
 
 get('level').replaceChildren(...boards.map(({name},i) => new Option(name,String(i))));
@@ -40,21 +41,6 @@ function paintCase() {
   bed.addColorStop(1,'#c3c5ce');
   ctx.fillStyle=bed;
   ctx.fill();
-
-  ctx.strokeStyle='#4e515c';
-  ctx.lineWidth=.012;
-  for(let i=0;i<=cols*5;i++){
-    const l=i%5===0?.15:i%5===2?.107:.07;
-    ctx.beginPath();ctx.moveTo(i/5,-inset+.055);ctx.lineTo(i/5,-inset+.055+l);ctx.stroke();
-  }
-  for(let i=0;i<=rows*5;i++){
-    const l=i%5===0?.15:i%5===2?.107:.07;
-    ctx.beginPath();ctx.moveTo(-inset+.055,i/5);ctx.lineTo(-inset+.055+l,i/5);ctx.stroke();
-  }
-  ctx.font='.126px -apple-system,sans-serif';
-  ctx.textAlign='center';
-  ctx.fillStyle='#393b45';
-  for(let i=0;i<=cols;i++) ctx.fillText(i,i,-.107);
 
   for (const {left,top,right,bottom,vertical} of maze.walls) {
     const w=right-left,h=bottom-top;
@@ -182,44 +168,53 @@ function modeTo(next) {
   get('calibrate').hidden=next!=='tilt';
   if (!ball.won) speakForMode();
 }
-function orientation(event) {
-  if (!Number.isFinite(event.beta)||!Number.isFinite(event.gamma)) return;
-  sample={beta:event.beta,gamma:event.gamma};
-  neutral??=sample;
-  if (waiting) { clearTimeout(waiting);waiting=undefined;modeTo('tilt'); }
-  if(mode==='tilt') {
-    tilt=tiltGravity(sample.beta,sample.gamma,neutral,screen.orientation?.angle??window.orientation??0);
-    if (!ball.won) schedule();
-  }
+function status(message,pending=false) {
+  waiting=pending;
+  get('tilt').disabled=waiting;
+  if(!pending)modeTo('touch');
+  say(message);
 }
+function receiveSample(next) {
+  const changed = !sample || sample.kind!==next.kind || sample.angle!==next.angle;
+  sample=next;
+  if(changed||!neutral)neutral=sample;
+  waiting=false;
+  get('tilt').disabled=false;
+  if(mode!=='tilt')modeTo('tilt');
+  const projected=next.kind==='orientation'
+    ? tiltGravity(next.beta,next.gamma,neutral,next.angle)
+    : motionGravity(next.x,next.y,neutral,next.angle);
+  // A little damping and a dead zone keep a resting ball still.
+  function blend(previous,value){
+    const filtered=previous*.55+(Math.abs(value)<.055?0:value)*.45;
+    return Math.abs(filtered)<.018?0:filtered;
+  }
+  const prior=changed?center:tilt;
+  tilt={x:blend(prior.x,projected.x),y:blend(prior.y,projected.y)};
+  if(!ball.won)schedule();
+}
+const embedded=parent!==window;
+const localSensor=embedded?null:createMotionSource(window,receiveSample,status);
+function post(type) { parent.postMessage({type},location.origin); }
+if(embedded)window.addEventListener('message',event=>{
+  if(event.origin!==location.origin||event.source!==parent)return;
+  const data=event.data;
+  if(data?.type==='be-maze-motion'&&(waiting||mode==='tilt'))receiveSample(data.sample);
+  else if(data?.type==='be-maze-motion-status'&&(waiting||mode==='tilt'))status(data.message,data.pending);
+});
 get('touch').onclick=()=>{
-  permissionAttempt++;
-  clearTimeout(waiting);waiting=undefined;
-  window.removeEventListener('deviceorientation',orientation);
+  if(embedded)post('be-maze-motion-stop');
+  else localSensor.stop();
+  waiting=false;
+  get('tilt').disabled=false;
   tilt=center;neutral=sample=undefined;
   modeTo('touch');
 };
-get('tilt').onclick=async()=>{
-  if (mode==='tilt'||waiting) return;
-  const attempt=++permissionAttempt;
-  try {
-    const api=window.DeviceOrientationEvent;
-    if(!api) throw Error('此设备没有倾斜控制。可以继续触屏。');
-    if(typeof api.requestPermission==='function'&&await api.requestPermission()!=='granted') {
-      throw Error('倾斜权限未开启。可以继续触屏。');
-    }
-    if(attempt!==permissionAttempt)return;
-    neutral=undefined;
-    window.addEventListener('deviceorientation',orientation);
-    say('把手机拿在舒服的角度，正在识别倾斜感应…');
-    waiting=setTimeout(()=>{
-      window.removeEventListener('deviceorientation',orientation);
-      waiting=undefined;
-      say('没有收到倾斜数据。可以继续触屏。');
-    },2000);
-  } catch(error) {
-    if (attempt===permissionAttempt) say(error.message||'无法开启倾斜控制。可以继续触屏。');
-  }
+get('tilt').onclick=()=>{
+  if(mode==='tilt'||waiting)return;
+  status('正在开启倾斜控制…',true);
+  if(embedded)post('be-maze-motion-start');
+  else localSensor.start();
 };
 get('calibrate').onclick=()=>{
   if (!sample) return;
@@ -261,8 +256,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',()=>{
   cancelAnimationFrame(frame);
-  clearTimeout(waiting);
-  window.removeEventListener('deviceorientation',orientation);
+  localSensor?.stop();
 });
 new ResizeObserver(resize).observe(board);
 launch(0);

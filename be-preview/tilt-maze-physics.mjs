@@ -5,9 +5,9 @@ const STEP = 1 / 120;
 const MAX_SPEED = 5.2;
 
 export const boards = [
-  {name:'口袋尺',cols:5,rows:7,seed:108},
-  {name:'折角尺',cols:6,rows:8,seed:111},
-  {name:'回环尺',cols:7,rows:9,seed:100},
+  {name:'曲径',cols:8,rows:10,seed:2288},
+  {name:'岔路',cols:9,rows:11,seed:637},
+  {name:'回环',cols:10,rows:12,seed:162},
 ];
 
 export function makeMaze({cols,rows,seed}) {
@@ -90,12 +90,20 @@ export function advance(ball,maze,gravity,dt) {
     }
   }
 }
-export function tiltGravity(beta,gamma,neutral,screenAngle=0) {
-  const x = Math.sin((gamma-neutral.gamma)*Math.PI/180);
-  const y = Math.sin((beta-neutral.beta)*Math.PI/180);
-  const angle = screenAngle*Math.PI/180;
+function rotateGravity(x,y,screenAngle) {
+  const angle=screenAngle*Math.PI/180;
   return {
-    x:clamp((x*Math.cos(angle)+y*Math.sin(angle))*2,-1,1),
-    y:clamp((y*Math.cos(angle)-x*Math.sin(angle))*2,-1,1),
+    x:clamp((x*Math.cos(angle)+y*Math.sin(angle))*2.3,-1,1),
+    y:clamp((y*Math.cos(angle)-x*Math.sin(angle))*2.3,-1,1),
   };
+}
+export function tiltGravity(beta,gamma,neutral,screenAngle=0) {
+  return rotateGravity(
+    Math.sin((gamma-neutral.gamma)*Math.PI/180),
+    Math.sin((beta-neutral.beta)*Math.PI/180),
+    screenAngle,
+  );
+}
+export function motionGravity(x,y,neutral,screenAngle=0) {
+  return rotateGravity((neutral.x-x)/9.81,(y-neutral.y)/9.81,screenAngle);
 }
