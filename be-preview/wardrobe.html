@@ -1,23 +1,45 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#000000"><title>be · 人物自定义</title><style>
-*{box-sizing:border-box}html,body{margin:0;background:#000;color:#fff;height:100%;overflow:hidden;font-family:"Be Song","Songti SC",serif}button,input,select{font:inherit}button,select{background:#000;color:#fff;border:1px solid #fff;border-radius:5px;min-height:42px;padding:8px 12px}button:disabled{opacity:.4}#page{height:100dvh;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));gap:10px;max-width:640px;margin:auto}header{display:flex;align-items:center;justify-content:space-between;gap:10px}header strong{font-weight:400;font-size:17px}#preview{height:34dvh;min-height:155px;max-height:320px;position:relative;background:#151515;overflow:hidden;touch-action:none;border-radius:6px}#preview canvas{width:100%;height:100%;display:block;touch-action:none}#previewHint{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:10px;color:#ddd;pointer-events:none}#loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-size:12px;pointer-events:none}#loading[hidden],#scope[hidden]{display:none}#controls{overflow:auto;flex:1;min-height:0;touch-action:pan-y;overscroll-behavior:contain}#scope{display:grid;grid-template-columns:1fr 1fr;gap:8px}#scope button[aria-pressed=true],#save{background:#fff;color:#000}#scopeHint,#message{font-size:12px;line-height:1.6;color:#ddd;margin:6px 0 12px}h2{font-weight:400;font-size:14px;margin:18px 0 6px;border-bottom:1px solid #555;padding-bottom:8px}.row{min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:12px}.row select{min-width:120px}.row input[type=color]{border:1px solid white;background:transparent;width:44px;height:36px;padding:2px}.row input[type=range]{accent-color:#fff;width:55%}.footer{display:flex;gap:8px}.footer button{flex:1}#message:empty{display:none}
-</style></head><body><main id="page"><header><button id="back">‹ 返回</button><strong>人物自定义</strong><button id="reset">恢复默认</button></header><div id="preview"><div id="loading">正在加载三维人物…</div><div id="previewHint">拖动人物旋转查看</div></div><div id="scope" hidden><button data-mode="shared">通用形象</button><button data-mode="individual">此面具专属</button></div><div id="scopeHint"></div><section id="controls"></section><p id="message" role="status"></p><div class="footer"><button id="save" disabled>保存形象</button></div></main><script type="module">
-import {defaultLook,normalizeLook,buildPerson} from './avatar3d.mjs?v=01';
-const $=id=>document.getElementById(id);let data={};try{data=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch{}
-const kind=data.kind==='card'?'card':'mask';let mode=kind==='card'?'individual':data.mode==='individual'?'individual':'shared';
-const drafts={individual:normalizeLook(data.individual,kind),shared:normalizeLook(data.shared,'mask')};let renderer,scene,camera,person,rotation=.12,drag=null,saving=false;
-const post=(type,extra={})=>{if(parent!==window)parent.postMessage({type,...extra},location.origin)};
-$('back').onclick=()=>{if(saving)return;post('be-look-close')};$('scope').hidden=kind==='card';
-const fields=[['外貌',[['hair','发型',[['short','短发'],['bob','齐肩短发'],['long','长发'],['ponytail','低马尾'],['bun','丸子头']]],['hairColor','发色','color'],['skin','肤色','color'],['eyes','瞳色','color'],['height','身高比例','range']]],['装扮',[['top','上衣',[['coat','外套'],['sweater','毛衣'],['shirt','短袖']]],['topColor','上衣颜色','color'],['bottom','下装',[['pants','长裤'],['skirt','裙子'],['shorts','短裤']]],['bottomColor','下装颜色','color'],['shoes','鞋子颜色','color'],['accessory','配饰',[['none','无'],['glasses','眼镜'],['earring','耳饰'],['scarf','围巾']]]]]];
-function draw(){if(renderer&&person){person.g.rotation.y=rotation;renderer.render(scene,camera)}}
-let queued=false;function refresh(){if(!renderer||queued)return;queued=true;requestAnimationFrame(()=>{queued=false;if(person)person.dispose();person=buildPerson(T,scene,drafts[mode],kind);draw()})}
-function controls(){const root=$('controls');root.replaceChildren();const d=drafts[mode];for(const [title,items] of fields){let h=document.createElement('h2');h.textContent=title;root.append(h);for(const [key,label,type] of items){const row=document.createElement('label');row.className='row';let name=document.createElement('span');name.textContent=label;row.append(name);let input;if(Array.isArray(type)){input=document.createElement('select');for(const [v,t] of type){let o=document.createElement('option');o.value=v;o.textContent=t;input.append(o)}}else{input=document.createElement('input');input.type=type;if(type==='range'){input.min=88;input.max=112;input.step=1;name.textContent=label+' '+d[key]+'%'}}input.value=d[key];input.addEventListener('input',()=>{d[key]=type==='range'?Number(input.value):input.value;if(type==='range')name.textContent=label+' '+d[key]+'%';refresh()});row.append(input);root.append(row)}}for(const b of $('scope').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));$('scopeHint').textContent=kind==='card'?'此形象仅用于当前角色。':mode==='shared'?'通用形象：所有选用通用形象的面具都会使用这套装扮。':'专属形象：仅影响当前面具，切回通用时会保留。';refresh()}
-for(const b of $('scope').querySelectorAll('button'))b.onclick=()=>{if(saving)return;mode=b.dataset.mode;controls()};
-$('reset').onclick=()=>{if(saving)return;drafts[mode]=defaultLook(kind);controls()};
-$('save').onclick=()=>{if(saving)return;saving=true;$('save').disabled=true;$('message').textContent='正在保存…';post('be-look-save',{mode,individual:drafts.individual,shared:drafts.shared})};
-window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent||e.data?.type!=='be-look-error')return;saving=false;$('save').disabled=false;$('message').textContent=String(e.data.message||'保存失败')});
-let T;controls();$('save').disabled=parent===window;if(parent===window)$('message').textContent='请从小手机的面具或角色卡打开以保存。';
-try{T=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js');renderer=new T.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;scene=new T.Scene();scene.background=new T.Color(0x191919);scene.add(new T.HemisphereLight(0xffffff,0x888888,2.2));const sun=new T.DirectionalLight(0xfff0e0,2.4);sun.position.set(3,6,4);scene.add(sun);camera=new T.PerspectiveCamera(35,1,.1,30);camera.position.set(0,1.04,3.65);camera.lookAt(0,.86,0);const floor=new T.Mesh(new T.CircleGeometry(.85,32),new T.MeshStandardMaterial({color:0x373737}));floor.rotation.x=-Math.PI/2;floor.position.y=-.02;scene.add(floor);$('preview').prepend(renderer.domElement);
-function resize(){let r=$('preview').getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();draw()}new ResizeObserver(resize).observe($('preview'));resize();const c=renderer.domElement;c.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX};c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(drag?.id!==e.pointerId)return;rotation+=(e.clientX-drag.x)*.012;drag.x=e.clientX;draw()};c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};$('loading').hidden=true;refresh()
-}catch(e){$('loading').textContent='三维预览暂不可用，仍可修改并保存参数。';console.error(e)}
-window.addEventListener('pagehide',()=>{person?.dispose();renderer?.dispose()});
-</script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>人物自定义</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font:16px/1.5 "Songti SC",serif}
+main{width:min(100%,620px);margin:auto;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom))}
+header,.actions{display:flex;align-items:center;justify-content:space-between;gap:8px}h1,h2{margin:0;font-size:18px;font-weight:400}h2{font-size:16px}
+button,a{font:inherit;color:inherit;background:transparent;border:1px solid #666;border-radius:6px;text-decoration:none;padding:8px 12px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}button:disabled{opacity:.45}
+#owner,#status,#hint{margin:8px 0;color:#bcbcbc;font-size:13px}#preview{position:relative;display:grid;place-items:center;height:clamp(225px,43dvh,440px);margin:14px 0 0;background:#eeeaf4;border-radius:10px;overflow:hidden}
+#preview canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}#preview img{height:100%;max-width:100%;object-fit:contain}#preview [hidden],#draft[hidden]{display:none}
+.views{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:8px 0 14px}.views button{font-size:13px;padding-inline:9px}.views button[aria-pressed=true]{background:white;color:black}
+section{border-top:1px solid #444;padding-top:15px;margin-top:18px}#draft{display:block;width:100%;max-height:290px;object-fit:contain;margin:12px 0;border-radius:6px;background:#191919}.actions{justify-content:flex-start;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+<header><button id="back" type="button">‹ 返回</button><h1>人物自定义</h1></header>
+<p id="owner"></p>
+<div id="preview"><img id="still" src="./avatar-assets/front.webp" alt="三头身空白素体正面"></div>
+<div class="views" aria-label="素体视角">
+<button type="button" data-view="front" aria-pressed="true">正面</button>
+<button type="button" data-view="angle" aria-pressed="false">斜侧</button>
+<button type="button" data-view="side" aria-pressed="false">侧面</button>
+<button type="button" data-view="back" aria-pressed="false">背面</button>
+</div>
+<p id="hint">三头身空白素体</p>
+<a href="./avatar-assets/drawing-sheet.png" download="三头身空白素体四视图.png">下载四视图画稿底图</a>
+<section aria-labelledby="draftTitle">
+<h2 id="draftTitle">我的设计草稿</h2>
+<img id="draft" alt="当前形象的设计草稿" hidden>
+<div class="actions">
+<button id="add" type="button" disabled>从相册添加草稿</button>
+<button id="remove" type="button" disabled>移除草稿</button>
+<input id="file" type="file" accept="image/*" hidden>
+</div>
+<p id="status" role="status"></p>
+</section>
+</main>
+<script type="module" src="./wardrobe.mjs?v=02"></script>
+</body>
+</html>
