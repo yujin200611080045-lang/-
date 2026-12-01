@@ -1,3 +1,4 @@
+import { createPhoneWeather } from './phone-weather.mjs?v=01';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=02';
 
 const main=document.querySelector('main'),shell=document.getElementById('shell');
@@ -147,6 +148,7 @@ try {
   cloudCopy(legacy);
   await enqueue(current=>({...current,raw:legacy,dirty:true}));
  }
+ window.__beWeather=createPhoneWeather(user.id);
  window.__beAuxName=name=>user.owner?name:name+'-'+user.id;
  window.__beLoadedRaw=row.raw||'null';
  window.__beStoredSize=()=>row.raw?.length||0;
