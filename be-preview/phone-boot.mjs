@@ -1,4 +1,4 @@
-import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=01';
+import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=02';
 
 const main=document.querySelector('main'),shell=document.getElementById('shell');
 main.hidden=true;
