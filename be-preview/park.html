@@ -25,9 +25,11 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
 #actions{position:absolute;right:calc(12px + var(--right));bottom:calc(99px + var(--bottom));display:flex;flex-direction:column;align-items:flex-end;gap:7px}
 #hint{position:absolute;left:calc(14px + var(--left));right:calc(14px + var(--right));bottom:calc(76px + var(--bottom));text-align:center;text-shadow:0 1px 6px #000;color:#ffefdc;font-size:13px}
 #dock{position:absolute;left:calc(10px + var(--left));right:calc(10px + var(--right));bottom:calc(9px + var(--bottom));display:grid;justify-items:center;gap:5px}
-#rides,#views{display:flex;justify-content:center;width:min(100%,500px);gap:7px}
-#rides button,#views button{flex:1;min-width:0;padding-inline:5px}
-#rides button:nth-child(2){color:#ffdbc1}#rides button:nth-child(3){color:#d0e3ff}
+#views{display:flex;justify-content:center;width:min(100%,500px);gap:7px}
+#views button{flex:1;min-width:0;padding-inline:5px}
+#nearbyRide{display:flex;align-items:center;gap:15px;padding:5px 5px 5px 13px;border-radius:26px;background:#17172edf;border:1px solid #f3cfa066}
+#nearbyRide span{color:#ffe8c8;font-weight:600;white-space:nowrap}
+#nearbyRide button{background:#f5d0a2;color:#21162e;border-color:#fae1be}
 #seatList{max-width:580px;width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:3px}
 #parkStage[data-phase="choose"] #hint{bottom:calc(110px + var(--bottom))}
 #parkStage[data-wide="true"][data-phase="choose"] #hint{bottom:calc(102px + var(--bottom))}
@@ -61,7 +63,7 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
     <div id="actions"><button id="hold">牵手</button><button id="cancelRide" hidden>取消</button><button id="leaveRide" hidden>结束乘坐</button><button id="lookMate" hidden>看前方</button><button id="photo">拍照</button></div>
     <div id="hint" role="status">按住左下方拖动 · 右手转镜头</div>
     <div id="dock">
-      <nav id="rides" aria-label="选择游乐设施"><button data-ride="wheel">摩天轮</button><button data-ride="carousel">旋转木马</button><button data-ride="coaster">过山车</button></nav>
+      <div id="nearbyRide" hidden><span id="nearbyName"></span><button id="boardRide">乘坐</button></div>
       <div id="seatList" aria-label="全部座位" hidden></div>
       <nav id="views" aria-label="乘坐视角" hidden><button data-view="outside" aria-pressed="true">第三人称</button><button data-view="first" aria-pressed="false">第一人称</button><button data-view="selfie" aria-pressed="false">自拍</button></nav>
       <div id="rideInfo" hidden><strong id="rideName"></strong></div>
@@ -78,9 +80,9 @@ document.getElementById('back').onclick=leave;document.getElementById('loadBack'
 const $=id=>document.getElementById(id);
 const loading=$('loading');
 try{
-const [T,{loadRides},{lightPark},{createParkCamera},{parkWalk,poseSeat,sit,stand,movePerson},{furnishPark}]=await Promise.all([
+const [T,{loadRides},{lightPark},{createParkCamera},{poseSeat,sit,stand,movePerson},{furnishPark}]=await Promise.all([
  import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=05'),import('./park-night.mjs'),
- import('./park-camera.mjs?v=02'),import('./park-walk.mjs'),import('./park-scenery.mjs?v=02'),
+ import('./park-camera.mjs?v=02'),import('./park-walk.mjs?v=02'),import('./park-scenery.mjs?v=02'),
 ]);
 const stage=$('parkStage');
 const scene=new T.Scene();scene.background=new T.Color(0x241f40);scene.fog=new T.FogExp2(0x40324f,.0125);
@@ -135,8 +137,40 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 let wide=false,rotated=false,high=false,holding=false,disposed=false,photoURL='',photoOpen=false;
-let phase='walk',rideId=null,walking=[],riders=[],previews=[],starting=0,lookAtMate=true;
+let phase='walk',rideId=null,nearbyRideId=null,riders=[],previews=[],starting=0,lookAtMate=true;
 const names={wheel:'摩天轮',carousel:'旋转木马',coaster:'过山车'};
+const entrances=Object.entries(rides.board).map(([id,[x,z]])=>({id,x,z}));
+const gateSignGeometry=new T.PlaneGeometry(1.45,.54);
+const gatePostMaterial=mat(0x786078);
+const gateRimGeometry=new T.RingGeometry(.70,.76,26);
+for(const {id,x,z} of entrances){
+ const boardCanvas=document.createElement('canvas');
+ boardCanvas.width=320;boardCanvas.height=120;
+ const ink=boardCanvas.getContext('2d');
+ const colors={wheel:'#936caa',carousel:'#b37592',coaster:'#667da8'};
+ if(ink){
+  ink.beginPath();
+  if(ink.roundRect)ink.roundRect(8,8,304,104,18);
+  else ink.rect(8,8,304,104);
+  ink.fillStyle='#2b2341';ink.fill();
+  ink.lineWidth=4;ink.strokeStyle=colors[id];ink.stroke();
+  ink.textAlign='center';ink.textBaseline='middle';
+  ink.font='600 33px system-ui';ink.fillStyle='#ffe6bf';ink.fillText(names[id],160,47);
+  ink.font='22px system-ui';ink.fillStyle='#e0c7df';ink.fillText('入口',160,86);
+  const texture=new T.CanvasTexture(boardCanvas);
+  texture.colorSpace=T.SRGBColorSpace;
+  const sign=new T.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.3});
+  const stand=group(scene,x+(id==='wheel'?.95:-.95),0,z-.25);
+  stand.rotation.y=id==='wheel'?-.48:id==='carousel'?.58:0;
+  for(const offset of [-.50,.50])box(stand,gatePostMaterial,offset,.60,0,.074,1.20,.074);
+  obj(gateSignGeometry,sign,stand,0,1.17,.043);
+  obj(gateSignGeometry,sign,stand,0,1.17,-.043).rotation.y=Math.PI;
+ }
+ const rim=new T.Mesh(gateRimGeometry,new T.MeshBasicMaterial({color:colors[id],transparent:true,opacity:.92}));
+ rim.rotation.x=-Math.PI/2;
+ rim.position.set(x,.076,z);
+ scene.add(rim);
+}
 const screenPoint=new T.Vector3();
 const pos=new T.Vector3();
 const rot=new T.Quaternion();
@@ -284,11 +318,11 @@ function isSeated(){return phase==='starting'||phase==='riding'}
 function rideUI(message){
  const inSeat=isSeated(),choose=phase==='choose',walk=phase==='walk';
  stage.dataset.phase=phase;
- $('rides').hidden=!walk;
- movePad.hidden=!walk&&phase!=='approach';
+ syncEntrance();
+ movePad.hidden=!walk;
  if(movePad.hidden&&stickTouch)stopStick();
  $('hold').hidden=!walk;
- $('cancelRide').hidden=!['approach','waiting','choose','boarding'].includes(phase);
+ $('cancelRide').hidden=!['waiting','choose','boarding'].includes(phase);
  $('leaveRide').hidden=!inSeat;
  $('views').hidden=!inSeat;
  $('rideInfo').hidden=!inSeat;
@@ -298,7 +332,6 @@ function rideUI(message){
  $('lookMate').textContent=lookAtMate?'看前方':'看同伴';
  $('hint').textContent=message??({
    walk:'按住左下方拖动 · 右手转镜头',
-   approach:'正在前往'+(names[rideId]??''),
    waiting:'等过山车进站，可以先转动镜头看看',
    choose:'点座位号入座，同伴会坐在附近',
    boarding:'正在登乘',
@@ -309,16 +342,32 @@ function rideUI(message){
  for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===controls.mode));
 }
 
-function go(id){
- if(phase!=='walk')return;
- const [x,z]=rides.board[id];
- const goal=new T.Vector3(x,0,z);
- walking=parkWalk(you.g.position,goal,allowed);
- if(!walking.length){rideUI('请往主路走几步再试');return}
- rideId=id;phase='approach';clearInput();rides.requestStation(id);
- controls.pointWalk(walking[0].x-you.g.position.x,walking[0].z-you.g.position.z);
- rideUI();
+function nearestEntrance(){
+ if(phase!=='walk')return null;
+ let closest=null,minimum=Infinity;
+ for(const {id,x,z} of entrances){
+  const radius=id===nearbyRideId?2.62:2.25;
+  const distance=Math.hypot(you.g.position.x-x,you.g.position.z-z);
+  if(distance<=radius&&distance<minimum){minimum=distance;closest=id}
+ }
+ return closest;
 }
+function syncEntrance(){
+ const next=nearestEntrance();
+ if(next===nearbyRideId)return;
+ nearbyRideId=next;
+ $('nearbyRide').hidden=!next;
+ if(next){
+  $('nearbyName').textContent=names[next];
+  $('boardRide').setAttribute('aria-label','乘坐'+names[next]);
+ }
+}
+$('boardRide').onclick=()=>{
+ const id=nearestEntrance();
+ if(!id)return;
+ rideId=id;clearInput();rides.requestStation(id);
+ showSeats();
+};
 
 function showSeats(){
  if(!rides.prepare(rideId)){phase='waiting';rideUI();return}
@@ -406,12 +455,11 @@ function resetWalkAtGate(){
 }
 function cancelBoarding(){
  if(phase==='boarding')resetWalkAtGate();
- else{rides.releaseStation();walking=[];riders=[];rideId=null;phase='walk';controls.select('walk');resize();rideUI()}
+ else{rides.releaseStation();riders=[];rideId=null;phase='walk';controls.select('walk');resize();rideUI()}
 }
 function exitRide(){
  if(rideId)resetWalkAtGate();
 }
-for(const button of document.querySelectorAll('[data-ride]'))button.onclick=()=>go(button.dataset.ride);
 for(const button of document.querySelectorAll('[data-view]'))button.onclick=()=>chooseView(button.dataset.view);
 $('cancelRide').onclick=cancelBoarding;
 $('leaveRide').onclick=exitRide;
@@ -425,11 +473,7 @@ function updateWalk(dt){
  move.copy(right).multiplyScalar(x).addScaledVector(forward,-z);
  if(move.length()>1)move.normalize();
  let moving=move.lengthSq()>.008;
- if(phase==='approach'&&moving){cancelBoarding()}
- if(phase==='approach'){
-  moving=movePerson(you,walking,dt*3.55,dt);
-  if(!walking.length)showSeats();
- }else if(moving&&phase==='walk'){
+ if(moving&&phase==='walk'){
   step(you.g.position,move.x*dt*3.5,move.z*dt*3.5);face(you,move.x,move.z,dt);
  }else moving=false;
  follow(dt);
@@ -457,7 +501,7 @@ function updateBoarding(dt){
 }
 function updateRiders(dt){
  if(phase==='waiting'&&rides.isReady(rideId))showSeats();
- if(['walk','approach','waiting','choose'].includes(phase))updateWalk(dt);
+ if(['walk','waiting','choose'].includes(phase))updateWalk(dt);
  if(phase==='boarding')updateBoarding(dt);
  if(isSeated()){
   pinRiders();
@@ -483,6 +527,7 @@ function loop(now){
  rides.advance(dt,stopped);
  scenery.update(now/1000);
  updateRiders(dt);
+ syncEntrance();
  updatePins();
  if(photoOpen)return;
  renderer.render(scene,camera);frames++;
