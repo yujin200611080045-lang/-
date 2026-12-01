@@ -38,8 +38,8 @@ export async function startPhoneAccount(shell) {
   shell.innerHTML=`<section class="phone-login" aria-labelledby="phone-title">
    <h1 id="phone-title">小手机</h1>
    <form>
-    <label>用户名<input name="username" autocomplete="username" autocapitalize="none" required minlength="3" maxlength="32"></label>
-    <label>密码<input name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
+    <label>用户名<input name="username" autocomplete="username" autocapitalize="none" required maxlength="32"></label>
+    <label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
     <label class="phone-invite" hidden>邀请码<input name="invite" autocomplete="off" autocapitalize="none" spellcheck="false" disabled></label>
     <p role="status"></p>
     <button type="submit">登录</button>
