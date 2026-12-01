@@ -174,11 +174,13 @@ try {
   }
  }finally{window.removeEventListener('error',onError)}
  await cleanupPersonalMasks();
+ main.hidden=false;
+ window.__beInitOpening();
  shell.textContent='';
  shell.style.display='none';
- main.hidden=false;
  if(!bothEdited)sync();
 }catch(e){
+ main.hidden=true;
  shell.textContent='';
  const message=document.createElement('p');
  message.textContent=e.message||'暂时无法打开小手机';
