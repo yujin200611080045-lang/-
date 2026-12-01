@@ -8,3 +8,6 @@ Grab3D 的 [Cozy Amusement Park Kit](https://grab3d.com/kits/cozy-amusement-park
 - [Theme Park Entrance](https://grab3d.com/models/city/theme-park-entrance/) 与 [Carnival Booth](https://grab3d.com/models/city/carnival-booth/)：入口与摊位。
 
 运行时模型贴图缩至 768 或 1024 像素，减少移动设备载入时的内存用量。
+
+- [Spinning Cup Ride](https://vinish.dev/free-3d-models/theme-park) by vinish.dev, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 原始 GLB 未改动。游戏内调整了摆放和尺寸，并给转盘添加旋转、选座与登乘。
+- Grab3D 的 [Ring Toss](https://grab3d.com/models/toys/ring-toss/) 与 [Cotton Candy Machine](https://grab3d.com/models/props/cotton-candy-machine/)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。缩小贴图以减少手机端下载量。

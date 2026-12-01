@@ -7,6 +7,7 @@ const range=T.MathUtils.clamp;
 export function createParkCamera(camera){
   const orbit={
     walk:{yaw:0,pitch:.26,distance:5.8},
+    ring:{yaw:0,pitch:0,distance:1},
     outside:{yaw:.40,pitch:.31,distance:4.3},
     first:{yaw:0,pitch:0,distance:1},
     selfie:{yaw:0,pitch:0,distance:1},
@@ -38,6 +39,7 @@ export function createParkCamera(camera){
 
   function drag(x,y,span){
     const o=orbit[mode];
+    if(mode==='ring')return;
     if(mode==='selfie'){
       o.yaw=range(o.yaw-x*1.25/span,-.04,.04);
       o.pitch=range(o.pitch-y*1.25/span,-.04,.04);
@@ -64,7 +66,7 @@ export function createParkCamera(camera){
     offsets.yaw=offsets.pitch=0;
   }
 
-  function update(dt,you,friend,{isBoarding=false,onRide=false,selfieLens,selfieAmount=1,selfieHand}={}){
+  function update(dt,you,friend,{isBoarding=false,onRide=false,selfieLens,selfieAmount=1,selfieHand,ringStall}={}){
     const wanted=orbit[mode];
     const blend=1-Math.exp(-dt*17);
     offsets.yaw=wrap(offsets.yaw+wrap(wanted.yaw-offsets.yaw)*blend);
@@ -72,7 +74,13 @@ export function createParkCamera(camera){
     offsets.distance+=(wanted.distance-offsets.distance)*blend;
     you.head.getWorldPosition(primary);
     friend.head.getWorldPosition(companion);
-    if(!onRide){
+    if(ringStall){
+      pose.set(0,1.72,1.43);
+      target.set(0,1.12,-.05);
+      camera.position.copy(ringStall.localToWorld(pose));
+      camera.up.copy(UP);
+      camera.lookAt(ringStall.localToWorld(target));
+    }else if(!onRide){
       target.copy(primary);
       target.y-=.30;
       if(isBoarding){target.lerp(companion,.28);target.y-=.10}
