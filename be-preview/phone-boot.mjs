@@ -1,0 +1,189 @@
+import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=01';
+
+const main=document.querySelector('main'),shell=document.getElementById('shell');
+main.hidden=true;
+shell.style.display='block';
+shell.textContent='正在检查登录…';
+
+try {
+ const {user,api,setToken}=await startPhoneAccount(shell);
+ shell.textContent='正在读取存档…';
+ const id='account:'+user.id;
+ const conn=await new Promise((resolve,reject)=>{
+  const req=indexedDB.open('be-main-state',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('state',{keyPath:'id'});
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error);
+  req.onblocked=()=>reject(Error('请关闭其他小手机窗口后重试'));
+ });
+ function read(key=id){
+  return new Promise((resolve,reject)=>{
+   const req=conn.transaction('state','readonly').objectStore('state').get(key);
+   req.onsuccess=()=>resolve(req.result);
+   req.onerror=()=>reject(req.error);
+  });
+ }
+ function saveRow(next,{backup=false,extraBackup}={}){
+  return new Promise((resolve,reject)=>{
+   const tx=conn.transaction('state','readwrite'), table=tx.objectStore('state');
+   const req=table.get(id);
+   let reason;
+   req.onsuccess=()=>{
+    if((req.result?.localRevision||0)!==next.localRevision){
+     reason=Error('另一个窗口已保存更新，请重新打开小手机');
+     tx.abort();
+     return;
+    }
+    if(backup&&req.result?.raw)table.put({...req.result,id:'backup:'+id+':'+Date.now()});
+    if(extraBackup)table.put({id:'backup:'+id+':'+Date.now(),raw:extraBackup});
+    table.put({...next,id,localRevision:next.localRevision+1});
+   };
+   tx.oncomplete=()=>resolve({...next,localRevision:next.localRevision+1});
+   tx.onabort=()=>reject(reason||tx.error||Error('存档写入中止'));
+  });
+ }
+ conn.onversionchange=()=>{conn.close();location.reload()};
+
+ let row=await read()||{localRevision:0,cloudRev:0,dirty:false,raw:null};
+ const legacy=user.owner?((await read('main'))?.raw||localStorage.getItem('be-lab-v050')):null;
+ let tail=Promise.resolve(), pending=0, syncJob, syncTimer;
+ let bothEdited=false;
+ let status='尚未同步';
+ const report=(message,conflict=false)=>{
+  status=message;
+  bothEdited=conflict;
+  panel.update(status,bothEdited);
+ };
+ const panel=mountAccountPanel({user,api,signOut,sync:()=>sync(true),resolveConflict,importLegacy:legacy?importOldPhone:undefined});
+ window.openPhoneAccount=()=>panel.open();
+
+ async function enqueue(edit,options){
+  pending++;
+  const job=tail.then(async()=>{row=await saveRow(edit(row),options)});
+  tail=job.catch(()=>{});
+  try{await job}
+  finally{pending--}
+ }
+ function busy(){
+  return pending>0||window.__beAppBusy?.();
+ }
+ function schedule(){
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(()=>sync(),700);
+ }
+ async function sync(manual=false){
+  if(syncJob)return syncJob;
+  if(busy()){
+   if(!manual&&row.dirty)schedule();
+   if(manual)throw Error('当前操作还没保存，请稍后再同步');
+   return;
+  }
+  syncJob=(async()=>{
+   try{
+    if(row.dirty){
+     const uploaded=row.raw, basedOn=row.cloudRev;
+     const next=await api('/snapshot',{method:'PUT',raw:cloudCopy(uploaded),revision:basedOn});
+     await enqueue(current=>({...current,cloudRev:next.revision,dirty:current.raw!==uploaded}));
+     bothEdited=false;
+     if(row.dirty)schedule();
+    }else{
+     const remote=await api('/session');
+     if(remote.revision>row.cloudRev){
+      if(!manual){report('另一台设备有更新。重新打开或点「立即同步」即可读取');return}
+      if(busy())throw Error('当前操作还没保存，请稍后再同步');
+      location.reload();
+      return;
+     }
+    }
+    report('已同步');
+   }catch(e){
+    if(e.status===401){setToken(null);location.reload();return}
+    const conflict=e.status===409;
+    report(conflict?'两台设备都有更新。请先选择保留哪份存档':e.message,conflict||bothEdited);
+   }
+  })().finally(()=>{syncJob=null});
+  return syncJob;
+ }
+ async function resolveConflict(){
+  if(busy()||syncJob)throw Error('当前操作还没完成，请稍后再试');
+  const remote=await api('/snapshot');
+  if(busy()||syncJob)throw Error('当前操作还没完成，请稍后再试');
+  const choice=prompt('两台设备都修改了存档。输入 1 保留这台设备，输入 2 使用云端。另一份会先下载为备份。');
+  if(choice!=='1'&&choice!=='2')return;
+  const backup=choice==='1'?remote.raw:cloudCopy(row.raw);
+  if(backup){
+   const url=URL.createObjectURL(new Blob([backup],{type:'application/json'}));
+   const anchor=document.createElement('a');
+   anchor.href=url;anchor.download='小手机-同步冲突备份.json';anchor.click();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+  await enqueue(current=>({...current,cloudRev:remote.revision,
+   raw:choice==='1'?current.raw:copyDeviceKeys(remote.raw,current.raw),dirty:choice==='1'}),{backup:choice==='2',extraBackup:choice==='1'?remote.raw:null});
+  if(choice==='1')await sync(true);
+  else location.reload();
+ }
+ async function importOldPhone(){
+  if(busy()||syncJob)throw Error('当前操作还没完成，请稍后再试');
+  if(!confirm('把本机旧存档载入当前账号？当前设备的账号存档会保留一份本地备份。'))return;
+  cloudCopy(legacy);
+  await enqueue(current=>({...current,raw:legacy,dirty:true}),{backup:true});
+  location.reload();
+ }
+ async function signOut(){
+  if(busy())throw Error('请等当前操作保存后再退出');
+  if(row.dirty)await sync(true);
+  if(row.dirty&&!confirm('这台设备还有未同步的修改，退出后仍会保留在本机。现在退出？'))return;
+  try{await api('/logout',{method:'POST'})}
+  catch(e){if(e.status!==401)throw e}
+  setToken(null);location.reload();
+ }
+
+ const remote=await api('/snapshot');
+ if(row.dirty&&remote.revision!==row.cloudRev){
+  report('两台设备都有更新。请先选择保留哪份存档',true);
+ }else if(remote.raw&&(!row.raw||remote.revision>row.cloudRev)){
+  await enqueue(current=>({...current,raw:copyDeviceKeys(remote.raw,current.raw),cloudRev:remote.revision,dirty:false}));
+ }else if(!row.raw&&!remote.raw&&legacy&&confirm('发现这台设备原有的聊天和设置。要导入到当前账号并同步吗？')){
+  cloudCopy(legacy);
+  await enqueue(current=>({...current,raw:legacy,dirty:true}));
+ }
+ window.__beAuxName=name=>user.owner?name:name+'-'+user.id;
+ window.__beLoadedRaw=row.raw||'null';
+ window.__beStoredSize=()=>row.raw?.length||0;
+ window.__beSavePending=()=>pending>0;
+ window.__bePersist=async raw=>{
+  await enqueue(current=>({...current,raw,dirty:true}));
+  if(!bothEdited)schedule();
+ };
+ window.addEventListener('storage',event=>{if(event.key==='be-phone-session-v1')location.reload()});
+ window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
+ window.addEventListener('online',()=>sync());
+ window.addEventListener('focus',()=>sync());
+ window.setInterval(()=>{if(!document.hidden&&!bothEdited)sync()},15000);
+ window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=''}});
+
+ let scriptError;
+ const onError=e=>{scriptError=e.error||Error(e.message)};
+ window.addEventListener('error',onError);
+ try{
+  for(const id of ['beCoreScript','beVersionScript']){
+   const node=document.createElement('script');
+   node.textContent=document.getElementById(id).textContent;
+   document.body.appendChild(node);
+   if(scriptError)throw scriptError;
+  }
+ }finally{window.removeEventListener('error',onError)}
+ await cleanupPersonalMasks();
+ shell.textContent='';
+ shell.style.display='none';
+ main.hidden=false;
+ if(!bothEdited)sync();
+}catch(e){
+ shell.textContent='';
+ const message=document.createElement('p');
+ message.textContent=e.message||'暂时无法打开小手机';
+ const retry=document.createElement('button');
+ retry.textContent='重试';
+ retry.onclick=()=>location.reload();
+ shell.append(message,retry);
+}
