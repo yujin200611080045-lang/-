@@ -11,9 +11,11 @@ canvas{display:block;touch-action:none}
 #parkStage[data-camera="selfie"] canvas{border-radius:8px;box-shadow:0 0 0 1px #eedfc74d}
 #parkStage[data-camera="selfie"] #stats,#parkStage[data-camera="selfie"] #title{visibility:hidden}
 #hud,#seatPins{pointer-events:none}
-#hud button,#movePad,#photoBox,#seatList{pointer-events:auto}
+#hud button,#follower,#movePad,#photoBox,#seatList{pointer-events:auto}
 [hidden]{display:none!important}
-button,a{font:inherit;color:inherit}
+button,a,select{font:inherit;color:inherit}
+#follower{max-width:min(47vw,158px);min-height:44px;padding:8px 9px;border:1px solid #e9d2ff66;border-radius:20px;background:#17172df2;text-overflow:ellipsis;touch-action:manipulation}
+#follower:focus-visible{outline:2px solid #ffc58c;outline-offset:3px}
 button{min-height:44px;padding:8px 14px;border:1px solid #e9d2ff66;border-radius:22px;background:#17172edb;cursor:pointer;white-space:nowrap;touch-action:manipulation}
 button:focus-visible{outline:2px solid #ffc58c;outline-offset:3px}
 button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;border-color:#ffd8ad}
@@ -88,7 +90,7 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
     </details>
     <div id="seatPins" hidden></div>
     <div id="movePad" aria-label="移动区"><div id="stick" aria-hidden="true"><div id="knob"></div></div></div>
-    <div id="actions"><button id="hold">牵手</button><button id="cancelRide" hidden>取消</button><button id="leaveRide" hidden>结束乘坐</button><button id="lookMate" hidden>看前方</button><button id="photo">拍照</button></div>
+    <div id="actions"><select id="follower" aria-label="选一个跟随角色" hidden></select><button id="hold">牵手</button><button id="cancelRide" hidden>取消</button><button id="leaveRide" hidden>结束乘坐</button><button id="lookMate" hidden>看前方</button><button id="photo">拍照</button></div>
     <div id="hint" role="status">按住左下方拖动 · 右手转镜头</div>
     <div id="dock">
       <div id="nearbyRide" hidden><span id="nearbyName"></span><button id="boardRide">乘坐</button></div>
@@ -171,10 +173,44 @@ box(scene,M.path,10,.016,11.95,13,.048,1.65);
 shadow(scene,15.4,16.4,4,4);
 shadow(scene,12,-8,5.6,2.9);shadow(scene,-9,-4,3.9,3.9);
 for(const x of [-5,5]){const z=15;const g=group(scene,x,0,z);box(g,M.wood,0,.55,0,2,.15,.65);box(g,M.wood,0,.95,-.31,2,.65,.12);for(let k of [-.77,.77])box(g,M.dark,k,.28,0,.11,.56,.55);block(x,z,.9)}
-// Two articulated, original placeholder characters.
-const {buildPerson}=await import('./avatar3d.mjs?v=03');
-let looks={};try{looks=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch{}
-const you=buildPerson(T,scene,looks.you,'mask',{seatJoints:true}),friend=buildPerson(T,scene,looks.friend,'card',{seatJoints:true});you.g.position.set(0,0,14);friend.g.position.set(1.1,0,13.6);const ys=shadow(scene,0,14,.48,.36),fs=shadow(scene,1.1,13.6,.48,.36);
+const {buildPerson,normalizeLook}=await import('./avatar3d.mjs?v=03');
+let looks={};
+try{looks=JSON.parse(decodeURIComponent(location.hash.slice(1)))||{}}catch{}
+const roster=new Map((Array.isArray(looks.followers)?looks.followers:[])
+ .filter(role=>role&&typeof role.id==='string'&&typeof role.name==='string')
+ .map(role=>[role.id,role]));
+const selectedRole=roster.get(looks.followerId)||roster.values().next().value;
+const you=buildPerson(T,scene,looks.you,'mask',{seatJoints:true});
+const friend=buildPerson(T,scene,selectedRole?.look||looks.friend,'card',{seatJoints:true});
+you.g.position.set(0,0,14);friend.g.position.set(1.1,0,13.6);
+const ys=shadow(scene,0,14,.48,.36),fs=shadow(scene,1.1,13.6,.48,.36);
+let chibiSource=null,leadAvatar=null,followingAvatar=null;
+try{
+ const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=01');
+ chibiSource=await loadChibiAsset();
+ leadAvatar=attachChibi(you,chibiSource);
+ followingAvatar=attachChibi(friend,chibiSource,{companion:true});
+}catch(error){
+ console.warn('Park character model could not be loaded',error);
+ leadAvatar?.dispose();leadAvatar=followingAvatar=null;
+}
+const picker=$('follower');
+for(const role of roster.values()){
+ const option=document.createElement('option');
+ option.value=role.id;
+ option.textContent='跟随 · '+(role.name.trim()||'未命名角色');
+ picker.append(option);
+}
+if(selectedRole)picker.value=selectedRole.id;
+picker.onfocus=()=>clearInput();
+picker.onchange=()=>{
+ const role=roster.get(picker.value);
+ if(!role||!followingAvatar)return;
+ friend.look=normalizeLook(role.look,'card');
+ friend.g.scale.setScalar(friend.look.height/100);
+ followingAvatar.setLook(friend.look);
+ rideUI(role.name+' 会跟着你走');
+};
 const controls=createParkCamera(camera);
 const selfieLens=new T.Vector3(),selfieAim=new T.Vector3(),selfieLean=new T.Vector3();
 let selfieTime=0,selfieArm=1;
@@ -183,7 +219,7 @@ const walkKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrow
 window.addEventListener('keydown',e=>{
  const key=e.key.toLowerCase();
  if(phase==='bounce'&&!photoOpen&&!e.repeat&&['1','2','3'].includes(key))activeGame.jump(Number(key)-1);
- if(walkKeys.has(key)&&!(e.target instanceof HTMLInputElement)){e.preventDefault();keys.add(key)}
+ if(walkKeys.has(key)&&!(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)){e.preventDefault();keys.add(key)}
  if(key==='escape'){
   if(photoOpen)$('closePhoto').click();
   else if(phase==='ring')closeRingGame();
@@ -428,6 +464,7 @@ function rideUI(message){
  movePad.hidden=!walk&&phase!=='bumper';
  if(movePad.hidden&&stickTouch)stopStick();
  $('hold').hidden=!walk;
+ picker.hidden=!walk||!followingAvatar||!roster.size;
  $('cancelRide').hidden=!['waiting','choose','boarding'].includes(phase);
  $('leaveRide').hidden=!inSeat;
  $('views').hidden=!inSeat;
@@ -833,6 +870,7 @@ function loop(now){
  games.golf?.advance(dt);
  scenery.update(now/1000);
  updateRiders(dt);
+ leadAvatar?.update();followingAvatar?.update();
  syncEntrance();
  updatePins();
  if(photoOpen)return;
@@ -847,6 +885,7 @@ $('photo').onclick=()=>{
  if(isSeated()&&controls.mode==='selfie'&&selfieTime<1){
   selfieTime=1;
   updateRiders(0);
+  leadAvatar?.update();followingAvatar?.update();
  }
  renderer.render(scene,camera);
  canvas.toBlob(blob=>{
@@ -862,6 +901,17 @@ window.addEventListener('blur',clearInput);
 window.addEventListener('pagehide',e=>{
  if(e.persisted)return;
  disposed=true;cancelAnimationFrame(raf);
+ leadAvatar?.dispose();followingAvatar?.dispose();
+ const meshes=new Set(),mats=new Set(),skeletons=new Set();
+ chibiSource?.traverse(node=>{
+  if(!node.isMesh)return;
+  meshes.add(node.geometry);
+  for(const material of [].concat(node.material))mats.add(material);
+  if(node.isSkinnedMesh)skeletons.add(node.skeleton);
+ });
+ for(const geometry of meshes)geometry.dispose();
+ for(const material of mats)material.dispose();
+ for(const skeleton of skeletons)skeleton.dispose();
  you.dispose();friend.dispose();renderer.dispose();renderer.forceContextLoss();
  if(photoURL)URL.revokeObjectURL(photoURL);
 });
