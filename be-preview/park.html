@@ -79,6 +79,22 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
 #parkStage[data-wide="true"] #hint{bottom:calc(74px + var(--bottom));left:124px;right:132px}
 #parkStage[data-wide="true"] #top button{min-height:39px}
 @media(max-width:370px){#top{gap:4px}#top button{padding:7px 8px}#stats{font-size:9px}}
+#selfieTools{position:absolute;left:calc(10px + var(--left));top:calc(59px + var(--top));pointer-events:auto;width:min(290px,78%);color:#ffe9da}
+#selfieTools summary{cursor:pointer;width:max-content;padding:8px 12px;background:#20172ded;border:1px solid #eed7ac8c;border-radius:18px;min-height:39px}
+#selfieTools[open] summary{border-radius:13px 13px 0 0}
+#selfieOptions{max-height:min(64dvh,395px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:9px;background:#20172df5;border:1px solid #eed7ac75;border-radius:0 12px 12px}
+#selfieOptions fieldset{display:grid;gap:6px;min-width:0;margin:0 0 7px;padding:6px 7px;border:1px solid #e4c6df48;border-radius:7px}
+#selfieOptions legend{font-size:13px;color:#f8cdac}
+#selfieOptions label{display:grid;align-items:center;grid-template-columns:5.1em 1fr;gap:6px;font-size:13px;min-height:31px}
+#selfieOptions select,#selfieOptions input{width:100%;min-width:0;accent-color:#edcbb5}
+#selfieOptions select{background:#352840;border:1px solid #e4c6df48;border-radius:6px;padding:5px}
+#selfieOptions button{width:100%;min-height:35px;font-size:13px}
+#selfieBar{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+#selfieBar button{padding-inline:11px}
+#selfieGrip{align-self:center;font-size:12px;color:#ffe5cf;text-shadow:0 1px 5px #120c1f}
+#parkStage[data-selfie="true"] #title,#parkStage[data-selfie="true"] #credits{visibility:hidden}
+#parkStage[data-wide="true"] #selfieTools{width:min(260px,34%);top:calc(54px + max(4px,var(--top)))}
+#parkStage[data-wide="true"] #selfieOptions{max-height:min(69cqh,395px)}
 </style></head><body>
 <main id="parkStage">
   <div id="hud">
@@ -90,9 +106,29 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
     </details>
     <div id="seatPins" hidden></div>
     <div id="movePad" aria-label="移动区"><div id="stick" aria-hidden="true"><div id="knob"></div></div></div>
-    <div id="actions"><select id="follower" aria-label="选一个跟随角色" hidden></select><button id="hold">牵手</button><button id="wave">挥手</button><button id="hug">抱抱</button><button id="cancelRide" hidden>取消</button><button id="leaveRide" hidden>结束乘坐</button><button id="lookMate" hidden>看前方</button><button id="photo">拍照</button></div>
+    <div id="actions"><select id="follower" aria-label="选一个跟随角色" hidden></select><button id="hold">牵手</button><button id="wave">挥手</button><button id="hug">抱抱</button><button id="cancelRide" hidden>取消</button><button id="leaveRide" hidden>结束乘坐</button><button id="lookMate" hidden>看前方</button><button id="openSelfie" hidden>自拍</button><button id="photo">拍照</button></div>
+    <details id="selfieTools" hidden>
+      <summary>构图和动作</summary>
+      <div id="selfieOptions">
+        <fieldset><legend>手机和站位</legend>
+          <label>入镜<select id="selfieMode"><option value="pair">双人</option><option value="solo">单人</option></select></label>
+          <label id="selfieHandLabel" hidden>持握手<select id="selfieHand"><option value="right">右手</option><option value="left">左手</option></select></label>
+          <label>机身方向<select id="selfieFormat"><option value="landscape">横握</option><option value="portrait">竖握</option></select></label>
+          <label id="selfieSideLabel">同伴在<select id="selfieSide"><option value="left">左侧</option><option value="right">右侧</option></select></label>
+          <label id="selfieArrangeLabel">站位<select id="selfieArrange"><option value="angle">侧身靠近</option><option value="parallel">并排</option><option value="stagger">前后错开</option></select></label>
+          <label id="selfieSpacingLabel">两人间距<input id="selfieSpacing" aria-label="两人间距" type="range" min=".68" max="1.34" step=".01" value=".86"></label>
+          <label>手机远近<input id="selfieDistance" aria-label="手机远近" type="range" min="-1" max="1" step=".025" value="0"></label>
+          <label>手机高度<input id="selfieHeight" aria-label="手机高度" type="range" min="-1" max="1" step=".025" value="0"></label>
+          <label>转身<input id="selfieTurn" aria-label="转身" type="range" min="-3.14" max="3.14" step=".025" value="0"></label>
+        </fieldset>
+        <fieldset id="selfiePerson0"><legend>我</legend></fieldset>
+        <fieldset id="selfiePerson1"><legend>同伴</legend></fieldset>
+        <button id="selfieHeart">一起比心</button>
+      </div>
+    </details>
     <div id="hint" role="status">按住左下方拖动 · 右手转镜头</div>
     <div id="dock">
+      <div id="selfieBar" hidden><output id="selfieGrip" aria-live="polite"></output><button id="selfieView">第三人称观察</button><button id="selfieOrbit" aria-pressed="false" hidden>绕转观察</button><button id="selfieDone">退出自拍</button></div>
       <div id="nearbyRide" hidden><span id="nearbyName"></span><button id="boardRide">乘坐</button></div>
       <div id="gameControls" hidden><output id="ringScore" aria-live="polite"></output><button id="throwRing">投圈</button><button id="exitGame">离开</button></div>
       <div id="extraGame" hidden>
@@ -122,10 +158,10 @@ const $=id=>document.getElementById(id);
 const loading=$('loading');
 try{
 const [T,{loadRides},{lightPark},{createParkCamera},{poseSeat,sit,stand,movePerson},{furnishPark},{loadParkGames},
- {parkBounds,parkSpawn,archLocation,rideLocations,rideGates,rideFootprints,boothLocations,directions,pathLamps,onWalkway,inRideFootprint},{addLanternGarden}]=await Promise.all([
+ {parkBounds,parkSpawn,archLocation,rideLocations,rideGates,rideFootprints,boothLocations,directions,pathLamps,onWalkway,inRideFootprint},{addLanternGarden},{createParkSelfie,gazeOptions,poseOptions}]=await Promise.all([
  import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=09'),import('./park-night.mjs?v=02'),
- import('./park-camera.mjs?v=06'),import('./park-walk.mjs?v=03'),import('./park-scenery.mjs?v=03'),import('./park-extras.mjs?v=04'),
- import('./park-layout.mjs'),import('./park-attractions.mjs'),
+ import('./park-camera.mjs?v=07'),import('./park-walk.mjs?v=03'),import('./park-scenery.mjs?v=03'),import('./park-extras.mjs?v=04'),
+ import('./park-layout.mjs'),import('./park-attractions.mjs'),import('./park-selfie.mjs'),
 ]);
 const stage=$('parkStage');
 const scene=new T.Scene();scene.background=new T.Color(0x241f40);scene.fog=new T.FogExp2(0x40324f,.0125);
@@ -193,7 +229,7 @@ you.g.position.set(spawnX,0,spawnZ);friend.g.position.set(spawnX+1.1,0,spawnZ-.4
 const ys=shadow(scene,spawnX,spawnZ,.48,.36),fs=shadow(scene,spawnX+1.1,spawnZ-.4,.48,.36);
 let chibiSource=null,leadAvatar=null,followingAvatar=null;
 try{
- const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=05');
+ const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=06');
  const clip=fetch('./park-assets/qq-original-walk.json').then(response=>{
   if(!response.ok)throw new Error('Could not load walk cycle');
   return response.json();
@@ -225,9 +261,9 @@ picker.onchange=()=>{
  rideUI(role.name+' 会跟着你走');
 };
 const controls=createParkCamera(camera);
-const selfieLens=new T.Vector3(),selfieAim=new T.Vector3(),selfieTarget=new T.Vector3();
-const phoneOffset=new T.Vector3(),cameraFrame=new T.Quaternion();
-let selfieTime=0,selfieArm=1,selfieBodyTurn=0,emote=null;
+const phoneCamera=new T.PerspectiveCamera();
+const selfie=leadAvatar&&followingAvatar?createParkSelfie(you,friend,leadAvatar,followingAvatar):null;
+let emote=null;
 const keys=new Set();
 const walkKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
 window.addEventListener('keydown',e=>{
@@ -236,6 +272,7 @@ window.addEventListener('keydown',e=>{
  if(walkKeys.has(key)&&!(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)){e.preventDefault();keys.add(key)}
  if(key==='escape'){
   if(photoOpen)$('closePhoto').click();
+  else if(selfie?.active)endSelfie();
   else if(phase==='ring')closeRingGame();
   else if(activeGame)closeActivity();
   else if(phase==='riding'||phase==='starting')exitRide();
@@ -341,6 +378,8 @@ const joy={x:0,y:0};
 const movePad=$('movePad'),stick=$('stick'),knob=$('knob');
 let stickTouch=null;
 const touches=new Map();
+const turnView=(x,y,span)=>selfie?.active?selfie.move(x,y,span):controls.drag(x,y,span);
+const zoomView=delta=>selfie?.active?selfie.zoom(delta):controls.zoom(delta);
 let pinch=0;
 
 function localPoint(x,y){
@@ -390,7 +429,7 @@ movePad.onpointerup=movePad.onpointercancel=movePad.onlostpointercapture=e=>{
 
 canvas.onpointerdown=e=>{
  const cursor=localPoint(e.clientX,e.clientY);
- if(e.pointerType==='touch'&&phase==='walk'&&cursor.x<stage.clientWidth*.43&&!touches.size)return;
+ if(e.pointerType==='touch'&&phase==='walk'&&!selfie?.active&&cursor.x<stage.clientWidth*.43&&!touches.size)return;
  if(touches.size>=2)return;
  touches.set(e.pointerId,cursor);
  canvas.setPointerCapture(e.pointerId);
@@ -407,12 +446,12 @@ canvas.onpointermove=e=>{
  if(touches.size===2){
   const [a,b]=touches.values();
   const d=Math.hypot(a.x-b.x,a.y-b.y);
-  if(pinch>8&&d>8)controls.zoom(Math.log(pinch/d));
+  if(pinch>8&&d>8)zoomView(Math.log(pinch/d));
   pinch=d;
- }else controls.drag(current.x-prior.x,current.y-prior.y,Math.max(300,Math.min(stage.clientWidth,stage.clientHeight)));
+ }else turnView(current.x-prior.x,current.y-prior.y,Math.max(300,Math.min(stage.clientWidth,stage.clientHeight)));
 };
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{touches.delete(e.pointerId);pinch=0};
-canvas.addEventListener('wheel',e=>{e.preventDefault();controls.zoom(Math.max(-.6,Math.min(.6,e.deltaY*.0025)))},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoomView(Math.max(-.6,Math.min(.6,e.deltaY*.0025)))},{passive:false});
 function resize(){
  const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;
  const old=rotated;
@@ -425,13 +464,16 @@ function resize(){
  stage.dataset.wide=String(ww>hh);
  $('layout').textContent=wide?'退出横屏':'横屏';
  $('layout').setAttribute('aria-pressed',String(wide));
- const selfie=controls.mode==='selfie';
- const frameWidth=selfie?Math.max(1,Math.round(Math.min(ww-16,(hh-132)*1.5))):ww;
- const frameHeight=selfie?Math.max(1,Math.round(frameWidth/1.5)):hh;
- stage.dataset.camera=controls.mode;
- canvas.style.inset=selfie?'50% auto auto 50%':'0';
- canvas.style.transform=selfie?'translate(-50%, -50%)':'';
+ const framing=selfie?.active&&selfie.scope==='lens';
+ const ratio=selfie?.aspect??1.5;
+ const margin=ww>hh?102:127;
+ const frameWidth=framing?Math.max(1,Math.round(Math.min(ww-16,(hh-margin)*ratio))):ww;
+ const frameHeight=framing?Math.max(1,Math.round(frameWidth/ratio)):hh;
+ stage.dataset.camera=framing?'selfie':controls.mode;
+ canvas.style.inset=framing?'50% auto auto 50%':'0';
+ canvas.style.transform=framing?'translate(-50%, -50%)':'';
  camera.aspect=frameWidth/frameHeight;
+ camera.near=.08;
  camera.fov=phase==='bounce'?Math.max(55,2*Math.atan(.57/camera.aspect)*180/Math.PI):controls.mode==='first'?(ww>hh?62:75):(ww>hh?56:67);
  camera.updateProjectionMatrix();
  renderer.setSize(frameWidth,frameHeight);
@@ -646,9 +688,97 @@ function placeHugArms(person,other,avatar){
  }
 }
 
+const actorFields=[];
+function selfieSelect(fieldset,title,options,change){
+ const label=document.createElement('label'),select=document.createElement('select');
+ label.textContent=title;select.setAttribute('aria-label',fieldset.querySelector('legend')?.textContent+' '+title);
+ for(const [value,text] of options){
+  const option=document.createElement('option');option.value=value;option.textContent=text;select.append(option);
+ }
+ select.onchange=()=>change(select.value);label.append(select);fieldset.append(label);return select;
+}
+function selfieSlider(fieldset,title,limit,change){
+ const label=document.createElement('label'),input=document.createElement('input');
+ label.textContent=title;input.type='range';input.min=-limit;input.max=limit;input.step=.02;input.value=0;
+ input.setAttribute('aria-label',fieldset.querySelector('legend')?.textContent+' '+title);
+ input.oninput=()=>change(Number(input.value));label.append(input);fieldset.append(label);return input;
+}
+if(selfie){
+ const cfg=selfie.settings;
+ for(const [i,person] of cfg.people.entries()){
+  const fieldset=$('selfiePerson'+i);
+  actorFields.push({
+   gaze:selfieSelect(fieldset,'视线',gazeOptions,v=>{person.gaze=v}),
+   pose:selfieSelect(fieldset,'动作',poseOptions,v=>{person.pose=v}),
+   body:selfieSlider(fieldset,'身体朝向',.76,v=>{person.body=v}),
+   head:selfieSlider(fieldset,'头部朝向',.56,v=>{person.head=v}),
+  });
+ }
+ const selects={selfieMode:'mode',selfieHand:'hand',selfieFormat:'portrait',selfieSide:'side',selfieArrange:'arrangement'};
+ for(const [id,key] of Object.entries(selects))$(id).onchange=()=>{
+  cfg[key]=key==='portrait'?$(id).value==='portrait':$(id).value;
+  if(key==='mode'||key==='portrait'){resize();selfieUI()}
+ };
+ for(const [id,key] of Object.entries({selfieSpacing:'spacing',selfieDistance:'distance',selfieHeight:'pitch',selfieTurn:'turn'}))
+  $(id).oninput=()=>{cfg[key]=Number($(id).value)};
+ $('selfieHeart').onclick=()=>{
+  for(const person of cfg.people)person.pose='pairHeart';
+  selfieUI();
+ };
+}
+function selfieUI(){
+ if(!selfie)return;
+ const cfg=selfie.settings,pair=cfg.mode==='pair',seated=selfie.seated,inspect=selfie.scope==='inspect';
+ $('selfieMode').value=cfg.mode;$('selfieHand').value=cfg.hand;
+ $('selfieFormat').value=cfg.portrait?'portrait':'landscape';
+ $('selfieSide').value=cfg.side;$('selfieArrange').value=cfg.arrangement;
+ $('selfieHandLabel').hidden=pair;
+ for(const id of ['selfieSideLabel','selfieArrangeLabel','selfieSpacingLabel'])$(id).hidden=!pair||seated;
+ $('selfiePerson1').hidden=!pair;$('selfieHeart').hidden=!pair||seated;
+ $('selfieTurn').max=seated?.66:3.14;$('selfieTurn').min=-Number($('selfieTurn').max);
+ for(const [i,fields] of actorFields.entries()){
+  const person=cfg.people[i];
+  for(const [key,field] of Object.entries(fields))field.value=person[key];
+  for(const option of fields.pose.options)
+   option.disabled=(!pair&&['lean','shoulder','waist','pairHeart'].includes(option.value))||
+    (seated&&['shoulder','waist','pairHeart'].includes(option.value));
+  fields.gaze.options[2].disabled=!pair;
+ }
+ $('selfieDistance').value=cfg.distance;$('selfieHeight').value=cfg.pitch;
+ $('selfieSpacing').value=cfg.spacing;$('selfieTurn').value=cfg.turn;
+ $('selfieOrbit').hidden=!inspect;
+ $('selfieOrbit').setAttribute('aria-pressed',String(selfie.orbiting));
+ $('selfieView').textContent=inspect?'手机取景':'第三人称观察';
+}
+function startSelfie(){
+ if(!selfie||selfie.active||!(phase==='walk'||phase==='riding'))return;
+ clearInput();endEmote();holding=false;$('hold').textContent='牵手';
+ selfie.begin(isSeated());
+ $('selfieTools').open=false;
+ selfieUI();resize();rideUI();
+}
+function endSelfie(){
+ if(!selfie?.active)return;
+ selfie.close();$('selfieTools').open=false;
+}
+$('openSelfie').onclick=startSelfie;
+$('selfieDone').onclick=endSelfie;
+$('selfieView').onclick=()=>{
+ if(!selfie?.active)return;
+ selfie.switchView(selfie.scope==='lens'?'inspect':'lens');
+ selfieUI();resize();rideUI();
+};
+$('selfieOrbit').onclick=()=>{
+ selfie.orbiting=!selfie.orbiting;
+ selfieUI();rideUI();
+};
+
 function isSeated(){return phase==='starting'||phase==='riding'}
 function rideUI(message){
- const inSeat=isSeated(),choose=phase==='choose',walk=phase==='walk';
+ const inSeat=isSeated(),choose=phase==='choose',active=!!selfie?.active,walk=phase==='walk'&&!active;
+ stage.dataset.selfie=String(active);
+ $('selfieBar').hidden=$('selfieTools').hidden=!active;
+ $('openSelfie').hidden=!selfie||!walk;
  $('gameControls').hidden=phase!=='ring';
  $('extraGame').hidden=!activeGame;
  $('golfInputs').hidden=phase!=='golf';
@@ -668,13 +798,14 @@ function rideUI(message){
  picker.hidden=!walk||!followingAvatar||!roster.size;
  $('cancelRide').hidden=!['waiting','choose','boarding'].includes(phase);
  $('leaveRide').hidden=!inSeat;
- $('views').hidden=!inSeat;
- $('rideInfo').hidden=!inSeat;
+ $('views').hidden=!inSeat||active;
+ document.querySelector('[data-view=selfie]').hidden=!selfie;
+ $('rideInfo').hidden=!inSeat||active;
  $('seatList').hidden=!choose;
  $('seatPins').hidden=!choose;
- $('lookMate').hidden=!inSeat||controls.mode!=='first';
+ $('lookMate').hidden=active||!inSeat||controls.mode!=='first';
  $('lookMate').textContent=lookAtMate?'看前方':'看同伴';
- $('hint').textContent=message??({
+ $('hint').textContent=message??(active?(selfie.orbiting&&selfie.scope==='inspect'?'拖动绕着人物观察':'拖动调手机方向和高度 · 双指调远近'):({
    walk:'按住左下方拖动 · 右手转镜头',
    waiting:'等过山车进站，可以先转动镜头看看',
    choose:'点座位号入座，同伴会坐在附近',
@@ -685,14 +816,14 @@ function rideUI(message){
    striker:'白针经过金色区域中央时敲锤，和同伴比三轮',
    bounce:'看星星落在哪一道，点左、中、右跳起来接住它',
    starting:'已入座，即将出发',
-   riding:controls.mode==='selfie'?'拖动转身 · 手机跟随举起的手':'拖动看四周 · 双指捏合缩放',
- })[phase];
+   riding:'拖动看四周 · 双指捏合缩放',
+ })[phase]);
  $('rideName').textContent=names[rideId]??'';
  for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===controls.mode));
 }
 
 function nearestEntrance(){
- if(phase!=='walk')return null;
+ if(phase!=='walk'||selfie?.active)return null;
  let closest=null,minimum=Infinity;
  for(const {id,x,z} of entrances){
   const stall=id==='ring'||id==='candy';
@@ -931,20 +1062,8 @@ function enterRide(){
  rideUI();
 }
 function chooseView(mode){
- if(mode!==controls.mode){
-  if(controls.mode==='selfie'){
-   you.elbows[selfieArm].rotation.set(0,0,0);
-   for(const {person,seat} of riders){sit(person,seat);person.hips.rotation.set(0,0,0);person.head.rotation.set(0,0,0);person.head.position.set(0,.83,0)}
-  }
-  if(mode==='selfie'){
-   friend.head.getWorldPosition(selfieAim);
-   const mateSide=you.g.worldToLocal(selfieAim).x;
-   selfieArm=rideId==='carousel'?(mateSide<-.16?0:1):(mateSide<-.08?1:0);
-   selfieTime=0;selfieBodyTurn=0;
-  }
- }
- controls.select(mode);
- resize();rideUI();
+ if(mode==='selfie'){startSelfie();return}
+ controls.select(mode);resize();rideUI();
 }
 function returnToGate(id,[x,z]){
  you.g.position.set(x,0,z);
@@ -958,6 +1077,7 @@ function returnToGate(id,[x,z]){
 }
 
 function resetWalkAtGate(){
+ selfie?.reset();
  rides.releaseStation();rides.resetExtra(rideId);
  returnToGate(rideId,rides.board[rideId]);
  for(const p of [you,friend]){stand(p);p.head.position.set(0,.83,0)}
@@ -1020,27 +1140,9 @@ function updateBoarding(dt){
  }
  if(finished)enterRide();
 }
-function raiseSelfieArm(dt){
- selfieTime=Math.min(1,selfieTime+dt/.42);
- const amount=selfieTime*selfieTime*(3-2*selfieTime),side=selfieArm?1:-1;
- selfieBodyTurn=T.MathUtils.damp(selfieBodyTurn,controls.selfieTurn,12,dt);
- you.hips.rotation.y=selfieBodyTurn*.82;
- you.head.rotation.set(-.12-controls.selfieTilt*.33,selfieBodyTurn*.26,.026*side);
- const arm=you.arms[selfieArm],elbow=you.elbows[selfieArm];
- arm.rotation.set(T.MathUtils.lerp(-.46,-1.91+controls.selfieTilt*.45,amount),0,side*.32*amount);
- elbow.rotation.set(-.28*amount,0,0);
- friend.head.rotation.y=T.MathUtils.damp(friend.head.rotation.y,-.28*side,8,dt);
- leadAvatar?.update();followingAvatar?.update();
- you.hands[selfieArm].getWorldPosition(selfieLens);
- you.g.getWorldQuaternion(cameraFrame);
- phoneOffset.set(side*.045,.077,.104).applyAxisAngle(new T.Vector3(0,1,0),selfieBodyTurn*.82).applyQuaternion(cameraFrame);
- selfieLens.add(phoneOffset.multiplyScalar(you.g.scale.x));
- (leadAvatar?.eye||you.head).getWorldPosition(selfieTarget);
- return amount;
-}
 function updateRiders(dt){
  if(phase==='waiting'&&rides.isReady(rideId))showSeats();
- if(['walk','waiting','choose'].includes(phase))updateWalk(dt);
+ if(['walk','waiting','choose'].includes(phase)&&!selfie?.active)updateWalk(dt);
  if(phase==='boarding')updateBoarding(dt);
  if(isSeated()){
   pinRiders();
@@ -1049,20 +1151,33 @@ function updateRiders(dt){
    if(starting<=0){rides.releaseStation();phase='riding';rideUI()}
   }
  }
- const onRide=isSeated();
- you.g.visible=phase!=='ring'&&!(onRide&&controls.mode==='first');
+ const onRide=isSeated(),hadSelfie=!!selfie?.active;
+ if(hadSelfie){
+  selfie.update(dt,onRide,allowed);
+  if(!selfie.active){
+   if(onRide)for(const {person,seat} of riders)sit(person,seat);
+   resize();rideUI();
+  }
+ }
+ you.g.visible=phase!=='ring'&&!(onRide&&controls.mode==='first'&&!selfie?.active);
  friend.g.visible=phase!=='ring';
  ys.visible=fs.visible=!onRide&&phase!=='bounce'&&!(phase==='bumper'&&activeGame.running);
  ys.position.set(you.g.position.x,.065,you.g.position.z);fs.position.set(friend.g.position.x,.065,friend.g.position.z);
- const isSelfie=onRide&&controls.mode==='selfie';
- const selfieAmount=isSelfie?raiseSelfieArm(dt):0;
  if(phase==='ring')updateRingGame(dt);
  if(activeGame){updateActivity(dt);return}
+ if(selfie?.active)return;
  controls.update(dt,you,friend,{
   isBoarding:phase==='choose'||phase==='waiting'||phase==='boarding',
   ringStall:phase==='ring'?rides.ring:undefined,
-  onRide,selfieLens:isSelfie?selfieLens:undefined,selfieAmount,selfieTarget,
+  onRide,
  });
+}
+function renderPark(view,throughPhone=false){
+ const alone=throughPhone&&selfie.settings.mode==='solo';
+ const friendVisible=friend.g.visible,shadowVisible=fs.visible;
+ if(alone)friend.g.visible=fs.visible=false;
+ renderer.render(scene,view);
+ if(alone){friend.g.visible=friendVisible;fs.visible=shadowVisible}
 }
 let last=performance.now(),frames=0,statsTime=last,raf=0;
 function loop(now){
@@ -1080,25 +1195,35 @@ function loop(now){
  updateRiders(dt);
  if(!you.gaitActive)you.gaitWeight=0;
  if(!friend.gaitActive)friend.gaitWeight=0;
- leadAvatar?.update();followingAvatar?.update();
+ const throughPhone=selfie?.active&&selfie.scope==='lens'&&selfie.ready;
+ if(selfie?.active){
+  const grip=selfie.hand===0?'右手持机':'左手持机';
+  if($('selfieGrip').textContent!==grip)$('selfieGrip').textContent=grip;
+  selfie.apply(dt);
+  if(throughPhone)selfie.useLens(camera);
+  else selfie.inspect(camera);
+ }else{leadAvatar?.update();followingAvatar?.update()}
+ $('photo').disabled=!!selfie?.active&&!selfie.ready;
  placeHugArms(you,friend,leadAvatar);placeHugArms(friend,you,followingAvatar);
  syncEntrance();
  updatePins();
  if(photoOpen)return;
- renderer.render(scene,camera);frames++;
+ renderPark(camera,throughPhone);frames++;
  if(now-statsTime>950){
   $('stats').textContent=Math.round(frames*1000/(now-statsTime))+' FPS\n'+Math.round(renderer.info.render.triangles/1000)+'k 面';
   frames=0;statsTime=now;
  }
 }
 $('photo').onclick=()=>{
- if(photoOpen)return;
- if(isSeated()&&controls.mode==='selfie'&&selfieTime<1){
-  selfieTime=1;
-  updateRiders(0);
-  leadAvatar?.update();followingAvatar?.update();
- }
- renderer.render(scene,camera);
+ if(photoOpen||selfie?.active&&!selfie.ready)return;
+ const fromPhone=!!selfie?.active;
+ if(fromPhone){
+  const ratio=selfie.aspect,width=selfie.settings.portrait?768:1152;
+  renderer.setSize(width,Math.round(width/ratio),false);
+  phoneCamera.aspect=ratio;
+  selfie.useLens(phoneCamera);
+  renderPark(phoneCamera,true);
+ }else renderPark(camera);
  canvas.toBlob(blob=>{
   if(!blob||disposed)return;
   if(photoURL)URL.revokeObjectURL(photoURL);
@@ -1106,13 +1231,14 @@ $('photo').onclick=()=>{
   $('shot').src=photoURL;$('download').href=photoURL;$('photoBox').hidden=false;
   photoOpen=true;clearInput();
  },'image/png');
+ if(fromPhone)resize();
 };
 $('closePhoto').onclick=()=>{$('photoBox').hidden=true;photoOpen=false;last=performance.now()};
 window.addEventListener('blur',clearInput);
 window.addEventListener('pagehide',e=>{
  if(e.persisted)return;
  disposed=true;cancelAnimationFrame(raf);
- leadAvatar?.dispose();followingAvatar?.dispose();
+ selfie?.dispose();leadAvatar?.dispose();followingAvatar?.dispose();
  const meshes=new Set(),mats=new Set(),skeletons=new Set();
  chibiSource?.traverse(node=>{
   if(!node.isMesh)return;

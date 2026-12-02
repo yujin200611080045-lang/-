@@ -10,7 +10,6 @@ export function createParkCamera(camera){
     ring:{yaw:0,pitch:0,distance:1},
     outside:{yaw:.40,pitch:.31,distance:4.3},
     first:{yaw:0,pitch:0,distance:1},
-    selfie:{yaw:0,pitch:0,distance:1},
   };
   const offsets={yaw:0,pitch:.26,distance:5.8};
   const primary=new T.Vector3();
@@ -22,14 +21,12 @@ export function createParkCamera(camera){
   const side=new T.Vector3();
   const frame=new T.Quaternion();
   const direction=new T.Vector3();
-  const selfieStart=new T.Vector3();
   let mode='walk';
   let fresh=true;
   let lookAtMate=true;
 
   function select(next){
     if(next===mode)return;
-    if(next==='selfie')selfieStart.copy(camera.position);
     mode=next;
     const value=orbit[next];
     Object.assign(offsets,value);
@@ -39,11 +36,6 @@ export function createParkCamera(camera){
   function drag(x,y,span){
     const o=orbit[mode];
     if(mode==='ring')return;
-    if(mode==='selfie'){
-      o.yaw=range(o.yaw-x*2.7/span,-.70,.70);
-      o.pitch=range(o.pitch-y*1.6/span,-.32,.32);
-      return;
-    }
     // Drag toward the direction the lens should look.
     o.yaw=wrap(o.yaw-x*2.7/span);
     const sign=mode==='first'?-1:1;
@@ -65,7 +57,7 @@ export function createParkCamera(camera){
     offsets.yaw=offsets.pitch=0;
   }
 
-  function update(dt,you,friend,{isBoarding=false,onRide=false,selfieLens,selfieAmount=1,selfieTarget,ringStall}={}){
+  function update(dt,you,friend,{isBoarding=false,onRide=false,ringStall}={}){
     const wanted=orbit[mode];
     const blend=1-Math.exp(-dt*17);
     offsets.yaw=wrap(offsets.yaw+wrap(wanted.yaw-offsets.yaw)*blend);
@@ -79,13 +71,6 @@ export function createParkCamera(camera){
       camera.position.copy(ringStall.localToWorld(pose));
       camera.up.copy(UP);
       camera.lookAt(ringStall.localToWorld(target));
-    }else if(mode==='selfie'&&selfieLens){
-      you.g.getWorldQuaternion(frame);
-      camera.up.copy(UP).applyQuaternion(frame);
-      camera.position.copy(selfieStart).lerp(selfieLens,selfieAmount);
-      camera.lookAt(selfieTarget||primary);
-      camera.fov=59;
-      camera.updateProjectionMatrix();
     }else if(!onRide){
       target.copy(primary);
       target.y-=.30;
@@ -131,5 +116,5 @@ export function createParkCamera(camera){
     return offsets.yaw;
   }
 
-  return {select, drag, zoom, pointWalk, setMate, update, get mode(){return mode},get walkingYaw(){return offsets.yaw},get selfieTurn(){return orbit.selfie.yaw},get selfieTilt(){return orbit.selfie.pitch}};
+  return {select, drag, zoom, pointWalk, setMate, update, get mode(){return mode},get walkingYaw(){return offsets.yaw}};
 }

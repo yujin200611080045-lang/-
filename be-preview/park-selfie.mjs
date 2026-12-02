@@ -1,0 +1,343 @@
+import * as T from './park-vendor/three.module.js';
+
+const up=new T.Vector3(0,1,0), turn=Math.PI*2;
+const clamp=T.MathUtils.clamp, damp=T.MathUtils.damp;
+const fingerRest=Array.from({length:5},()=>[0,0,0,0]);
+const grip=[
+ [.12,.14,.10,.12],[.17,.31,.28,0],[.22,.37,.29,0],[.26,.39,.31,0],[.30,.41,.33,0],
+];
+const curled=[.93,1.13,.71,0];
+const gestures={
+ peace:[[.30,.42,.28,.16],[-.15,-.08,-.07,.29],[-.13,-.11,-.07,-.21],curled,curled],
+ heart:[[.15,.39,.14,.57],[.39,.77,.48,-.53],curled,curled,curled],
+ pairHeart:[[.30,.20,.14,.37],[.30,.50,.41],[.23,.44,.32],[.24,.44,.35],[.35,.45,.37]],
+};
+export const gazeOptions=[['lens','镜头'],['screen','手机屏幕'],['mate','对方'],['away','别处'],['natural','自然']];
+export const poseOptions=[['relaxed','自然'],['peace','比耶'],['heart','单手比心'],['cheek','托腮'],['tilt','歪头'],
+ ['wave','挥手'],['lean','靠肩'],['shoulder','搂肩'],['waist','搂腰'],['pairHeart','合比心']];
+const pairPoses=new Set(['lean','shoulder','waist','pairHeart']);
+
+export function selfieHand(localMateX){
+ // These assets face +Z, so the character's right hand is on -X.
+ return localMateX>=0?0:1;
+}
+
+export function createParkSelfie(you,friend,lead,mate){
+ const people=[you,friend], avatars=[lead,mate];
+ const phone=new T.Group(), handset=new T.Group();
+ phone.add(handset);
+ const materials=[
+  new T.MeshStandardMaterial({color:0x222537,metalness:.45,roughness:.32}),
+  new T.MeshBasicMaterial({color:0x6b83aa}),
+  new T.MeshBasicMaterial({color:0x100e1e}),
+  new T.MeshStandardMaterial({color:0xc7b1c9,metalness:.65,roughness:.26}),
+ ];
+ const geometries=[];
+ function part(g,index,x,y,z){
+  geometries.push(g);
+  const mesh=new T.Mesh(g,materials[index]);mesh.position.set(x,y,z);handset.add(mesh);return mesh;
+ }
+ part(new T.BoxGeometry(.123,.218,.014),0,0,0,0);
+ part(new T.BoxGeometry(.111,.190,.0016),1,0,-.004,.0076);
+ part(new T.BoxGeometry(.028,.011,.001),2,0,.088,.0087);
+ part(new T.SphereGeometry(.0055,12,6),3,.030,.090,.0087);
+ part(new T.SphereGeometry(.016,12,6),3,-.031,.074,-.008);
+ part(new T.SphereGeometry(.010,12,6),2,-.032,.075,-.019);
+ const lens=new T.Object3D();lens.position.set(.030,.090,.015);handset.add(lens);
+ const lensFacing=new T.Quaternion().setFromAxisAngle(up,Math.PI);
+ const upright=new T.Quaternion(),phoneWorld=new T.Quaternion(),wristRotation=new T.Quaternion();
+ const poses=avatars.map(()=>({strength:0,point:new T.Vector3(),pitch:0,yaw:0,roll:0,fingers:fingerRest.map(f=>f.slice())}));
+ const rootQ=new T.Quaternion(),v=new T.Vector3(),scratch=new T.Vector3(),other=new T.Vector3();
+ const xAxis=new T.Vector3(),yAxis=new T.Vector3(),zAxis=new T.Vector3(),basis=new T.Matrix4();
+ const wristGoal=new T.Vector3(),pole=new T.Vector3(),look=new T.Vector3(),aim=new T.Vector3();
+ const ray=new T.Vector3(),rayMate=new T.Vector3();
+ const leadHead=lead.model.getObjectByName('head'),mateHead=mate.model.getObjectByName('head');
+ const hatCenter=new T.Vector3(),mateCenter=new T.Vector3();
+ const cameraPoint=new T.Vector3(),silhouette=new T.Vector3(),startArm=new T.Vector3();
+ const localEye=new T.Vector3(),theirEye=new T.Vector3(),shared=new T.Vector3();
+ const mountInverse=new T.Quaternion();
+ let active=false,exiting=false,amount=0,grasp=0,hand=0,seated=false,elapsed=0;
+ let baseYaw=0,scope='lens',orbiting=false,orbitYaw=-.90,orbitPitch=.30;
+ let aimYaw=0,aimPitch=0,height=0,reach=0,phoneRoll=0,desiredHand=0;
+ const settings={
+  mode:'pair',hand:'right',side:'left',arrangement:'angle',spacing:.76,portrait:false,
+  yaw:0,pitch:0,distance:0,turn:0,
+  people:[{gaze:'lens',pose:'relaxed',body:0,head:0},{gaze:'lens',pose:'relaxed',body:0,head:0}],
+ };
+ const current=()=>settings.mode==='pair';
+ const sideSign=()=>settings.side==='left'?1:-1;
+
+ function attach(index){
+  const sign=index===0?1:-1;
+  const y=yAxis.set(0,0,-1),z=zAxis.set(sign,0,0);
+  xAxis.crossVectors(y,z);
+  phone.quaternion.setFromRotationMatrix(basis.makeBasis(xAxis,y,z))
+   .premultiply(upright.setFromAxisAngle(zAxis.set(0,0,1),-sign*.60));
+  phone.position.set(sign*.074,.105,-.019);
+  lead.armBones[index].wrist.add(phone);
+  mountInverse.copy(phone.quaternion).invert();
+ }
+ function reset(){
+  phone.visible=false;phone.removeFromParent();
+  for(const avatar of avatars)for(const index of [0,1])avatar.poseFingers(index,null,0);
+  for(const person of people){person.hips.rotation.set(0,0,0);person.head.rotation.set(0,0,0)}
+  active=exiting=false;amount=grasp=0;
+ }
+ function begin(onRide){
+  if(active&&!exiting)return;
+  active=true;exiting=false;seated=onRide;elapsed=0;scope='lens';orbiting=false;
+  baseYaw=you.g.rotation.y;settings.turn=settings.yaw=settings.pitch=0;
+  if(!amount){
+   you.g.worldToLocal(friend.g.getWorldPosition(v));
+   settings.side=v.x<-.06?'right':'left';
+   aimYaw=aimPitch=height=reach=0;
+   phoneRoll=settings.portrait?0:Math.PI/2;
+   poses.forEach(p=>{p.strength=p.pitch=p.yaw=p.roll=0;p.fingers=fingerRest.map(f=>f.slice())});
+   hand=current()?selfieHand(v.x):settings.hand==='left'?1:0;
+   orbitYaw=hand===0?-.82:.82;
+   attach(hand);
+  }
+ }
+ function close(){exiting=true}
+ function switchView(next){scope=next}
+ function move(dx,dy,span){
+  if(scope==='inspect'&&orbiting){
+   orbitYaw=(orbitYaw-dx*3.1/span)%turn;orbitPitch=clamp(orbitPitch+dy*2/span,-.12,.94);
+   return;
+  }
+  settings.yaw=clamp(settings.yaw-dx*1.9/span,-1.85,1.85);
+  settings.pitch=clamp(settings.pitch-dy*1.65/span,-1,1);
+ }
+ function zoom(delta){settings.distance=clamp(settings.distance+delta*1.65,-1,1)}
+ function arrange(dt,allowed){
+  const leadPrefs=settings.people[0],matePrefs=settings.people[1];
+  const bodyTurn=settings.turn+clamp(settings.yaw,-1.4,1.4)*.62+leadPrefs.body;
+  if(seated){
+   you.hips.rotation.y=damp(you.hips.rotation.y,clamp(bodyTurn,-.60,.60)*amount,9,dt);
+   friend.hips.rotation.y=damp(friend.hips.rotation.y,matePrefs.body*.66*amount,9,dt);
+   return;
+  }
+  you.g.rotation.y=damp(you.g.rotation.y,baseYaw+bodyTurn,8,dt);
+  for(const person of people){
+   person.hips.rotation.x=damp(person.hips.rotation.x,0,10,dt);
+   person.hips.rotation.y=damp(person.hips.rotation.y,0,10,dt);
+   for(const joint of [...person.legs,...person.knees,...person.arms,...person.elbows]){
+    const r=joint.rotation;
+    r.set(damp(r.x,0,12,dt),damp(r.y,0,12,dt),damp(r.z,0,12,dt));
+   }
+  }
+  if(!current()||exiting)return;
+  const posePair=settings.people.some(p=>pairPoses.has(p.pose));
+  const headClearance=.328*(you.g.scale.x+friend.g.scale.x);
+  const space=clamp(settings.spacing,Math.max(.69,headClearance+.04),1.35);
+  const distance=posePair?Math.min(space,Math.max(.75,headClearance+.065)):space;
+  const z=settings.arrangement==='stagger'?-.29:settings.arrangement==='angle'?.19:.10;
+  const theta=Math.atan2(sideSign()*distance,z);
+  const p=friend.g.position;
+  you.g.worldToLocal(v.copy(p));
+  const currentAngle=Math.atan2(v.x,v.z),startRadius=Math.hypot(v.x,v.z);
+  const diff=Math.atan2(Math.sin(theta-currentAngle),Math.cos(theta-currentAngle));
+  const orbitAngle=currentAngle+clamp(diff,-dt*3,dt*3);
+  const radius=damp(startRadius,Math.hypot(distance,z)+.105*Math.sin(Math.abs(diff)/2),7,dt);
+  you.g.localToWorld(v.set(Math.sin(orbitAngle)*radius,0,Math.cos(orbitAngle)*radius));
+  const x=v.x,k=v.z;
+  const dx=x-p.x,dz=k-p.z;
+  leadHead.localToWorld(hatCenter.set(0,.45,0));
+  mateHead.localToWorld(mateCenter.set(0,.45,0));
+  const vertical=hatCenter.y-mateCenter.y;
+  const currentGap=hatCenter.distanceToSquared(mateCenter);
+  const clear=(px,pz)=>{
+   if(!allowed(px,pz)||Math.hypot(px-you.g.position.x,pz-you.g.position.z)<.57)return false;
+   const hx=px-p.x+mateCenter.x-hatCenter.x,hz=pz-p.z+mateCenter.z-hatCenter.z;
+   const separation=hx*hx+hz*hz+vertical*vertical;
+   return separation>=headClearance*headClearance||separation>currentGap;
+  };
+  if(clear(x,k))p.set(x,p.y,k);
+  else if(clear(p.x,k))p.z=k;
+  else if(clear(x,p.z))p.x=x;
+  for(const [i,person] of people.entries()){
+   const into=i===0?sideSign():-sideSign();
+   const lean=settings.people[i].pose==='lean'&&current()&&Math.hypot(dx,dz)<.07;
+   person.hips.rotation.z=damp(person.hips.rotation.z,lean?-into*.17*amount:0,9,dt);
+  }
+  const target=you.g.rotation.y+matePrefs.body+
+   (settings.arrangement==='angle'?-sideSign()*.52:settings.arrangement==='stagger'?sideSign()*.10:0);
+  friend.g.rotation.y+=Math.atan2(Math.sin(target-friend.g.rotation.y),Math.cos(target-friend.g.rotation.y))*(1-Math.exp(-dt*8));
+ }
+
+ function update(dt,onRide,allowed){
+  if(!active)return;
+  seated=onRide;elapsed+=dt;
+  amount=clamp(amount+dt*(exiting?-2.8:2.6),0,1);
+  if(exiting&&amount===0){reset();return}
+  arrange(dt,allowed);
+  aimYaw=damp(aimYaw,clamp(settings.yaw,-1.15,1.15),8,dt);
+  aimPitch=damp(aimPitch,settings.pitch,8,dt);
+  height=damp(height,.224+settings.pitch*.17,9,dt);
+  reach=damp(reach,settings.distance,8,dt);
+  phoneRoll=damp(phoneRoll,settings.portrait?0:(hand===0?1:-1)*Math.PI/2,10,dt);
+  desiredHand=settings.hand==='left'?1:0;
+  if(current()){
+   you.g.worldToLocal(friend.g.getWorldPosition(v));
+   desiredHand=Math.abs(v.x)>.13?selfieHand(v.x):hand;
+  }
+  grasp=clamp(grasp+dt*(desiredHand===hand?3:-5),0,1);
+  if(grasp===0&&hand!==desiredHand){hand=desiredHand;attach(hand)}
+ }
+
+ // The front lens is a child of the physical phone, which in turn belongs to the wrist.
+ function useLens(camera){
+  lens.getWorldPosition(camera.position);
+  lens.getWorldQuaternion(phoneWorld);
+  camera.quaternion.copy(phoneWorld).multiply(
+   upright.setFromAxisAngle(zAxis.set(0,0,1),-phoneRoll)).multiply(lensFacing);
+  camera.fov=settings.portrait?(current()?124:100):(current()?107:91);
+  camera.near=.012;camera.updateProjectionMatrix();
+ }
+ function inspect(camera){
+  lead.eye.getWorldPosition(look);
+  if(current())look.lerp(mate.eye.getWorldPosition(v),.50);
+  look.y-=.24;
+  you.g.getWorldQuaternion(rootQ);
+  v.set(Math.sin(orbitYaw)*Math.cos(orbitPitch),Math.sin(orbitPitch),Math.cos(orbitYaw)*Math.cos(orbitPitch));
+  v.applyQuaternion(rootQ).multiplyScalar(current()?2.65:2.34);
+  camera.position.copy(look).add(v);
+  camera.up.copy(up).applyQuaternion(rootQ);
+  camera.lookAt(look);camera.fov=51;camera.near=.065;camera.updateProjectionMatrix();
+ }
+
+ function holdPhone(blend){
+  const sign=hand===0?-1:1,scale=you.g.scale.x;
+  lead.armBones[hand].upper.getWorldPosition(startArm);
+  you.g.getWorldQuaternion(rootQ);
+  wristGoal.copy(startArm).add(v.set(sign*(.225+.055*Math.abs(aimYaw))+aimYaw*.048,
+   height,.335+reach*.081).multiplyScalar(scale).applyQuaternion(rootQ));
+  pole.copy(startArm).add(v.set(sign*.29,-.13,.06).multiplyScalar(scale).applyQuaternion(rootQ));
+  lead.reachArm(hand,wristGoal,pole,null,blend,.94);
+  handset.rotation.z=phoneRoll;
+  // The longer landscape edge sits a little farther out on the same palm.
+  const landscape=Math.abs(Math.sin(phoneRoll));
+  phone.position.x=-sign*(.074+.011*landscape);
+  phone.position.y=.105+.003*landscape;
+  lead.armBones[hand].wrist.getWorldPosition(cameraPoint);
+  lead.eye.getWorldPosition(aim);
+  mate.eye.getWorldPosition(other);
+  v.set(aimYaw*.039,.071-aimPitch*.041,0).multiplyScalar(scale).applyQuaternion(rootQ);
+  aim.add(v);other.add(v);
+  function aimWrist(){
+   ray.subVectors(aim,cameraPoint).normalize();
+   if(current()&&aim.distanceTo(other)<2.3*scale){
+    rayMate.subVectors(other,cameraPoint).normalize();
+    ray.lerp(rayMate,.29).normalize();
+   }
+   zAxis.copy(ray);
+   yAxis.copy(up).applyQuaternion(rootQ);
+   xAxis.crossVectors(yAxis,zAxis).normalize();
+   yAxis.crossVectors(zAxis,xAxis).normalize();
+   wristRotation.setFromRotationMatrix(basis.makeBasis(xAxis,yAxis,zAxis)).multiply(mountInverse);
+   lead.orientWrist(hand,wristRotation,blend);
+  }
+  aimWrist();
+  if(blend>.98){lens.getWorldPosition(cameraPoint);aimWrist()}
+  lead.poseFingers(hand,grip,blend);
+  phone.visible=blend>.025;
+ }
+
+ function aimHead(i,dt,weight){
+  const person=people[i],avatar=avatars[i],prefs=settings.people[i],state=poses[i];
+  let pitch=0,yaw=0,roll=0;
+  if(prefs.gaze==='lens')lens.getWorldPosition(look);
+  else if(prefs.gaze==='screen')handset.getWorldPosition(look);
+  else if(prefs.gaze==='mate')avatars[1-i].eye.getWorldPosition(look);
+  else if(prefs.gaze==='away')person.g.localToWorld(look.set(.79,1.42,1.1));
+  if(prefs.gaze!=='natural'&&(current()||prefs.gaze!=='mate')){
+   avatar.eye.getWorldPosition(v);
+   person.g.getWorldQuaternion(rootQ).invert();
+   v.subVectors(look,v).applyQuaternion(rootQ);
+   yaw=clamp(Math.atan2(v.x,v.z)-person.hips.rotation.y,-1.12,1.12);
+   pitch=clamp(-Math.atan2(v.y,Math.hypot(v.x,v.z)),-.60,.54);
+  }
+  if(prefs.pose==='tilt')roll=i===0?-.20:.20;
+  if(prefs.pose==='lean'&&current()){
+   person.g.worldToLocal(people[1-i].g.getWorldPosition(silhouette));
+   if(Math.abs(silhouette.x)>.59&&Math.abs(silhouette.x)<1.35){
+    roll=-Math.sign(silhouette.x)*.21;pitch+=.10;
+   }
+  }
+  state.pitch=damp(state.pitch,pitch*weight,11,dt);
+  state.yaw=damp(state.yaw,clamp(yaw+prefs.head,-1.19,1.19)*weight,11,dt);
+  state.roll=damp(state.roll,roll*weight,10,dt);
+  person.head.rotation.set(state.pitch*.76,state.yaw*.76,state.roll);
+ }
+
+ function freeArm(i,dt,weight){
+  const avatar=avatars[i],person=people[i],state=poses[i];
+  let pose=settings.people[i].pose;
+  if(!current()&&pairPoses.has(pose))pose='relaxed';
+  if(seated&&['shoulder','waist','pairHeart'].includes(pose))pose='relaxed';
+  person.g.worldToLocal(people[1-i].g.getWorldPosition(scratch));
+  const index=i===0?1-hand:(pose==='pairHeart'||pose==='shoulder'||pose==='waist'?(scratch.x<0?0:1):1);
+  const sign=index===0?-1:1;
+  const lift={peace:1.31,heart:1.14,cheek:1.24,wave:1.29};
+  let strength=0;
+  if(pose in lift){
+   const cheek=pose==='cheek';
+   v.set(sign*(cheek?.284:pose==='heart'?.283:.37),lift[pose],cheek?.227:.223);
+   if(pose==='wave')v.x+=Math.sin(elapsed*7)*.041;
+   strength=weight;
+  }else if(pose==='pairHeart'){
+   lead.eye.getWorldPosition(localEye);
+   mate.eye.getWorldPosition(theirEye);
+   shared.copy(localEye).lerp(theirEye,.5);
+   you.g.getWorldQuaternion(rootQ);
+   shared.add(v.set(0,-.20,.22).applyQuaternion(rootQ));
+   person.g.worldToLocal(shared);
+   v.copy(shared);v.x-=Math.sign(scratch.x)*.068;
+   strength=weight;
+  }else if(pose==='shoulder'||pose==='waist'){
+   const theirSign=scratch.x<0?1:-1;
+   people[1-i].g.localToWorld(v.set(theirSign*.17,pose==='shoulder'?1.02:.80,-.066));
+   person.g.worldToLocal(v);
+   if(v.lengthSq()>0&&Math.abs(scratch.x)<1)strength=weight;
+  }
+  state.strength=damp(state.strength,strength,13,dt);
+  if(strength){
+   if(state.strength<.25||state.point.lengthSq()===0)state.point.copy(v);
+   else state.point.lerp(v,1-Math.exp(-dt*12));
+  }
+  if(state.strength>.003){
+   person.g.localToWorld(wristGoal.copy(state.point));
+   person.g.localToWorld(pole.set(sign*.40,.93,.04));
+   person.g.localToWorld(look.copy(state.point).add(v.set(pose==='cheek'?sign*.045:pose==='peace'?sign*.063:0,pose==='waist'?.035:.10,
+    pose==='shoulder'?-.055:pose==='cheek'?-.006:.022)));
+   avatar.reachArm(index,wristGoal,pole,look,state.strength,.95);
+  }
+  const fingers=gestures[pose]??fingerRest;
+  for(let j=0;j<5;j++)for(let k=0;k<4;k++){
+   const angle=(fingers[j][k]??0)*(k===3&&index===1?-1:1);
+   state.fingers[j][k]=damp(state.fingers[j][k],angle,15,dt);
+  }
+  avatar.poseFingers(index,state.fingers,state.strength);
+ }
+
+ function apply(dt){
+  if(!active)return;
+  const weight=T.MathUtils.smoothstep(amount,0,1);
+  const blend=weight*T.MathUtils.smoothstep(grasp,0,1);
+  for(let i=0;i<2;i++)aimHead(i,dt,i===1&&!current()?0:weight);
+  for(let i=0;i<2;i++){
+   avatars[i].update();
+   avatars[i].lookNeck(poses[i].pitch*.24,poses[i].yaw*.24);
+   for(const index of [0,1])avatars[i].poseFingers(index,null,0);
+  }
+  holdPhone(blend);
+  for(let i=0;i<2;i++)freeArm(i,dt,i===1&&!current()?0:weight);
+ }
+ function dispose(){reset();for(const g of geometries)g.dispose();for(const m of materials)m.dispose()}
+ return {settings,begin,close,reset,update,apply,move,zoom,switchView,useLens,inspect,dispose,
+  get active(){return active},get scope(){return scope},get seated(){return seated},
+  get hand(){return hand},get ready(){return amount>.93&&grasp>.93&&!exiting},
+  get orbiting(){return orbiting},set orbiting(value){orbiting=value},
+  get aspect(){return settings.portrait?2/3:3/2},phone,lens,
+ };
+}
