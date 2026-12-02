@@ -186,7 +186,7 @@ you.g.position.set(0,0,14);friend.g.position.set(1.1,0,13.6);
 const ys=shadow(scene,0,14,.48,.36),fs=shadow(scene,1.1,13.6,.48,.36);
 let chibiSource=null,leadAvatar=null,followingAvatar=null;
 try{
- const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=02');
+ const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=03');
  const clip=fetch('./park-assets/qq-original-walk.json').then(response=>{
   if(!response.ok)throw new Error('Could not load walk cycle');
   return response.json();
@@ -211,6 +211,7 @@ picker.onfocus=()=>clearInput();
 picker.onchange=()=>{
  const role=roster.get(picker.value);
  if(!role||!followingAvatar)return;
+ if(emote?.type==='hug')endEmote();
  friend.look=normalizeLook(role.look,'card');
  friend.g.scale.setScalar(friend.look.height/100);
  followingAvatar.setLook(friend.look);
@@ -419,7 +420,7 @@ $('quality').onclick=()=>{
  night.resolution(renderer.getPixelRatio());
  resize();$('quality').textContent=high?'清晰':'省电';
 };
-$('hold').onclick=()=>{holding=!holding;$('hold').textContent=holding?'松手':'牵手'};
+$('hold').onclick=()=>{if(emote?.type==='hug')return;holding=!holding;$('hold').textContent=holding?'松手':'牵手'};
 
 function allowed(x,z){return Math.abs(x)<27&&z<25&&z>-19&&!rectangles.some(o=>Math.abs(x-o.x)<o.r+.18&&Math.abs(z-o.z)<o.d+.18)&&!Object.values(games).some(game=>game.blocks(x,z))&&!obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.25)}
 function step(p,dx,dz){
@@ -468,15 +469,30 @@ function follow(dt){
 }
 
 $('wave').onclick=()=>{
- if(phase!=='walk')return;
+ if(phase!=='walk'||emote?.type==='hug')return;
  holding=false;$('hold').textContent='牵手';
  emote={type:'wave',time:0};
 };
 $('hug').onclick=()=>{
- if(phase!=='walk'||emote?.type==='hug')return;
+ if(phase!=='walk')return;
+ if(emote?.type==='hug'){
+  releaseHug();
+  return;
+ }
  holding=false;$('hold').textContent='牵手';clearInput();
  emote={type:'hug',time:0,contact:0};
+ $('hug').textContent='松开';
 };
+
+function endEmote(){
+ if(emote?.type==='hug')$('hug').textContent='抱抱';
+ emote=null;
+}
+
+function releaseHug(){
+ if(emote.contact>0)emote.release??=0;
+ else endEmote();
+}
 
 function glance(person,other,dt,amount=1){
  const dx=other.g.position.x-person.g.position.x,dz=other.g.position.z-person.g.position.z;
@@ -500,28 +516,95 @@ function updateEmote(dt){
  }
  const dx=friend.g.position.x-you.g.position.x,dz=friend.g.position.z-you.g.position.z;
  const distance=Math.hypot(dx,dz);
- if(emote.time>2.8&&emote.contact===0){emote=null;rideUI('靠近同伴再抱抱');return false}
- if(distance>.72&&emote.contact===0){
-  const amount=Math.min((distance-.70)*.5,dt*1.85);
-  step(you.g.position,dx/distance*amount,dz/distance*amount);
-  step(friend.g.position,-dx/distance*amount,-dz/distance*amount);
-  walkPose(you,amount>.001,dt);walkPose(friend,amount>.001,dt);
- }else{
-  emote.contact+=dt;
-  if(emote.contact>1.45){emote=null;return false}
-  const blend=Math.max(0,Math.min(1,(emote.contact-.15)/.28,(1.45-emote.contact)/.27));
-  for(const person of [you,friend]){
-   walkPose(person,false,dt);person.gaitActive=false;
-   for(const [i,sign] of [-1,1].entries()){
-    person.arms[i].rotation.set(-1.14*blend,0,sign*.31*blend);
-    person.elbows[i].rotation.set(-.25*blend,-sign*.46*blend,0);
-   }
-   person.head.rotation.x=-.065*blend;
+ if(!emote.arrangement){
+  if(emote.time>2.8){endEmote();rideUI('靠近同伴再抱抱');return false}
+  if(distance>.92){
+   const amount=Math.min((distance-.90)*.5,dt*1.78);
+   step(you.g.position,dx/distance*amount,dz/distance*amount);
+   step(friend.g.position,-dx/distance*amount,-dz/distance*amount);
+   walkPose(you,amount>.001,dt);walkPose(friend,amount>.001,dt);
+   face(you,dx,dz,dt);face(friend,-dx,-dz,dt);
+   return true;
+  }
+  const forward=distance>.04?new T.Vector3(dx,0,dz).normalize():
+   new T.Vector3(Math.sin(you.g.rotation.y),0,Math.cos(you.g.rotation.y));
+  const right=new T.Vector3(forward.z,0,-forward.x);
+  const approach=[you.g.position.clone(),friend.g.position.clone()];
+  const center=approach[0].clone().lerp(approach[1],.5);
+  const scale=(you.g.scale.x+friend.g.scale.x)*.5;
+  const positions=depth=>[1,-1].map(side=>center.clone()
+   .addScaledVector(forward,-side*depth*scale).addScaledVector(right,side*.23*scale));
+  const start=positions(.32),end=positions(.15);
+  const clear=(from,to)=>[.25,.5,.75,1].every(t=>{
+   const point=from.clone().lerp(to,t);
+   return allowed(point.x,point.z);
+  });
+  if(!start.every((p,i)=>clear(approach[i],p)&&clear(p,end[i]))){
+   endEmote();rideUI('换到开阔一点的位置再抱抱');return false
+  }
+  emote.arrangement={forward,start,end,alignment:0,settled:false};
+ }
+ const {forward,start,end}=emote.arrangement;
+ const people=[you,friend];
+ if(!emote.arrangement.settled){
+  emote.arrangement.alignment+=dt;
+  if(emote.arrangement.alignment>1.6){endEmote();return false}
+  const yaw=Math.atan2(forward.x,forward.z);
+  for(const [i,person] of people.entries()){
+   const dx=start[i].x-person.g.position.x,dz=start[i].z-person.g.position.z;
+   const gap=Math.hypot(dx,dz);
+   const stride=gap>0?Math.min(1,dt*1.46/gap):0;
+   step(person.g.position,dx*stride,dz*stride);
+   const direction=i===0?1:-1;
+   face(person,forward.x*direction,forward.z*direction,dt);
+   walkPose(person,gap>.015,dt);
+   glance(person,people[1-i],dt);
+  }
+  emote.arrangement.settled=people.every((p,i)=>
+   p.g.position.distanceTo(start[i])<.015&&Math.abs(wrap(yaw+i*Math.PI-p.g.rotation.y))<.055);
+  return true;
+ }
+ const smooth=(value,min,max)=>T.MathUtils.smoothstep(value,min,max);
+ if(emote.release===undefined)emote.contact+=dt;
+ else emote.release+=dt;
+ const t=emote.contact;
+ const keep=1-smooth(emote.release??0,0,.52);
+ const close=smooth(t,.20,.76)*keep;
+ const breathTime=Math.max(0,t-1);
+ const breath=Math.sin(breathTime*2.15)*smooth(t,1,1.6)*keep;
+ const anticipation=T.MathUtils.clamp(t/.20,0,1)**2*(1-smooth(t,.20,.53))*keep;
+ for(const [i,person] of people.entries()){
+  const target=start[i].clone().lerp(end[i],close);
+  step(person.g.position,target.x-person.g.position.x,target.z-person.g.position.z);
+  const embrace=smooth(t,.20+i*.065,.88+i*.10)*keep;
+  const duration=smooth(t,.20,.76);
+  const direction=i===0?1:-1;
+  face(person,forward.x*direction,forward.z*direction,dt);
+  walkPose(person,false,dt);person.gaitActive=false;
+  person.hugWeight=embrace;
+  person.hugBreath=breath*.004;
+  person.hips.position.y=.63;
+  person.hips.rotation.set(.29*embrace+.008*breath,0,.065*embrace);
+  person.head.rotation.set(.34*embrace-.005*breath,.38*duration*keep,-.12*embrace);
+  for(const [j,sign] of [-1,1].entries()){
+   person.arms[j].rotation.set(.12*anticipation-1.06*embrace,0,sign*(.25*anticipation+.35*embrace));
+   person.elbows[j].rotation.set(-.21*anticipation-.26*embrace,-sign*.30*embrace,0);
   }
  }
- if(distance>.1){face(you,dx,dz,dt);face(friend,-dx,-dz,dt)}
- glance(you,friend,dt,.4);glance(friend,you,dt,.4);
+ if(keep===0)endEmote();
  return true;
+}
+
+const hugHandGoal=new T.Vector3(),hugElbowGoal=new T.Vector3();
+function placeHugArms(person,other,avatar){
+ if(!person.hugWeight||!avatar)return;
+ for(const [i,sign] of [-1,1].entries()){
+  hugHandGoal.set(-sign*.148,i===0?1.05:.835,-.102);
+  other.g.localToWorld(hugHandGoal);
+  hugElbowGoal.set(sign*.57,.84,.10);
+  person.g.localToWorld(hugElbowGoal);
+  avatar.reachArm(i,hugHandGoal,hugElbowGoal,person.hugWeight);
+ }
 }
 
 function isSeated(){return phase==='starting'||phase==='riding'}
@@ -541,6 +624,7 @@ function rideUI(message){
  if(movePad.hidden&&stickTouch)stopStick();
  $('hold').hidden=!walk;
  $('wave').hidden=!walk;
+ if(!walk&&emote?.type==='hug')endEmote();
  $('hug').hidden=!walk;
  picker.hidden=!walk||!followingAvatar||!roster.size;
  $('cancelRide').hidden=!['waiting','choose','boarding'].includes(phase);
@@ -856,9 +940,14 @@ function updateWalk(dt){
  move.copy(right).multiplyScalar(x).addScaledVector(forward,-z);
  if(move.length()>1)move.normalize();
  let moving=move.lengthSq()>.008;
- if(phase!=='walk'||moving)emote=null;
+ if(phase!=='walk')endEmote();
+ else if(moving&&emote?.type==='hug')releaseHug();
+ else if(moving)endEmote();
  if(emote&&updateEmote(dt))return;
- for(const person of [you,friend])for(const elbow of person.elbows)elbow.rotation.set(0,0,0);
+ for(const person of [you,friend]){
+  person.hips.rotation.set(0,0,0);person.head.rotation.z=0;
+  for(const elbow of person.elbows)elbow.rotation.set(0,0,0);
+ }
  if(moving&&phase==='walk'){
   stepNearPerson(you.g.position,friend.g.position,move.x*dt*3.5,move.z*dt*3.5);face(you,move.x,move.z,dt);
  }else moving=false;
@@ -942,10 +1031,13 @@ function loop(now){
  games.golf?.advance(dt);
  scenery.update(now/1000);
  you.gaitActive=friend.gaitActive=false;
+ you.hugWeight=friend.hugWeight=0;
+ you.hugBreath=friend.hugBreath=0;
  updateRiders(dt);
  if(!you.gaitActive)you.gaitWeight=0;
  if(!friend.gaitActive)friend.gaitWeight=0;
  leadAvatar?.update();followingAvatar?.update();
+ placeHugArms(you,friend,leadAvatar);placeHugArms(friend,you,followingAvatar);
  syncEntrance();
  updatePins();
  if(photoOpen)return;

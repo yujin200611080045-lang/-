@@ -59,6 +59,8 @@ export function attachChibi(person,source,{companion=false,walkClip}={}){
   };
   const head=requireBone('head');
   const chest=requireBone('chest');
+  const chestRest=chest.position.clone();
+  const chestUp=new T.Vector3(0,1,0).applyQuaternion(chest.parent.getWorldQuaternion(new T.Quaternion()).invert());
   const restHead=head.getWorldPosition(new T.Vector3());
   const eye=new T.Group();
   eye.position.copy(head.worldToLocal(restHead.add(new T.Vector3(0,.39,.31))));
@@ -68,16 +70,18 @@ export function attachChibi(person,source,{companion=false,walkClip}={}){
     const bone=requireBone(name);
     return {name,bone,rest:bone.quaternion.clone(),keys};
   });
-  const handAnchors=[];
+  const handAnchors=[],armBones=[];
   for(const [i,side] of ['R','L'].entries()){
     for(const [name,joint] of [
       ['thigh',person.legs[i]],['shin',person.knees[i]],
       ['upper_arm',person.arms[i]],['forearm',person.elbows[i]],
     ])bindings.push(bind(requireBone(name+'.'+side),joint));
+    const upper=requireBone('upper_arm.'+side),lower=requireBone('forearm.'+side),wrist=requireBone('hand.'+side);
     const hand=new T.Group();
     hand.position.y=.085;
-    requireBone('hand.'+side).add(hand);
+    wrist.add(hand);
     handAnchors.push(hand);
+    armBones.push({upper,lower,wrist});
   }
   const bounds=new T.Box3().setFromObject(model,true);
   const scale=HEIGHT/(bounds.max.y-bounds.min.y);
@@ -141,6 +145,7 @@ export function attachChibi(person,source,{companion=false,walkClip}={}){
   const q=new T.Quaternion(),next=new T.Quaternion();
   function update(){
     model.position.y=floor+(person.hips.position.y-.63)*.68;
+    chest.position.copy(chestRest).addScaledVector(chestUp,(person.hugBreath??0)/scale);
     for(const {bone,rest} of tracks)bone.quaternion.copy(rest);
     for(const {bone,joint,rest,boneSpace,inverse} of bindings){
       q.copy(inverse).multiply(joint.quaternion).multiply(boneSpace);
@@ -159,8 +164,50 @@ export function attachChibi(person,source,{companion=false,walkClip}={}){
       bone.quaternion.slerp(next,walking);
     }
   }
+  const shoulder=new T.Vector3(),elbow=new T.Vector3(),wristPoint=new T.Vector3();
+  const line=new T.Vector3(),pole=new T.Vector3(),elbowAim=new T.Vector3(),wristAim=new T.Vector3();
+  const currentDirection=new T.Vector3(),wantedDirection=new T.Vector3();
+  const world=new T.Quaternion(),delta=new T.Quaternion(),parentInverse=new T.Quaternion();
+  const startRotation=new T.Quaternion();
+  function aimBone(bone,from,to,goal,amount){
+    currentDirection.subVectors(to,from).normalize();
+    wantedDirection.subVectors(goal,from).normalize();
+    delta.setFromUnitVectors(currentDirection,wantedDirection);
+    bone.getWorldQuaternion(world);
+    bone.parent.getWorldQuaternion(parentInverse).invert();
+    startRotation.copy(bone.quaternion);
+    world.premultiply(delta).premultiply(parentInverse);
+    bone.quaternion.slerpQuaternions(startRotation,world,amount);
+    bone.updateWorldMatrix(false,true);
+  }
+  function reachArm(index,target,elbowHint,amount){
+    const {upper,lower,wrist}=armBones[index];
+    upper.getWorldPosition(shoulder);
+    lower.getWorldPosition(elbow);
+    wrist.getWorldPosition(wristPoint);
+    const a=elbow.distanceTo(shoulder),b=wristPoint.distanceTo(elbow);
+    line.subVectors(target,shoulder);
+    if(line.lengthSq()<1e-6)return;
+    const distance=T.MathUtils.clamp(line.length(),Math.abs(a-b)+.012,(a+b)*.984);
+    line.normalize();
+    wristAim.copy(shoulder).addScaledVector(line,distance);
+    pole.subVectors(elbowHint,shoulder);
+    pole.addScaledVector(line,-pole.dot(line));
+    if(pole.lengthSq()<1e-6){
+      pole.set(0,1,0).addScaledVector(line,-line.y);
+      if(pole.lengthSq()<1e-6)pole.set(1,0,0).addScaledVector(line,-line.x);
+    }
+    pole.normalize();
+    const along=(a*a+distance*distance-b*b)/(2*distance);
+    const height=Math.sqrt(Math.max(0,a*a-along*along));
+    elbowAim.copy(shoulder).addScaledVector(line,along).addScaledVector(pole,height);
+    aimBone(upper,shoulder,elbow,elbowAim,amount);
+    lower.getWorldPosition(elbow);
+    wrist.getWorldPosition(wristPoint);
+    aimBone(lower,elbow,wristPoint,wristAim,amount);
+  }
   update();
-  return {model,eye,update,setLook,dispose(){
+  return {model,eye,update,setLook,reachArm,dispose(){
     model.removeFromParent();
     person.hands=originalHands;
     for(const [material,visible] of originalMaterials)material.visible=visible;
