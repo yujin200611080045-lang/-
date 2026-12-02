@@ -2,11 +2,13 @@ const get = id => document.getElementById(id);
 const files = './avatar-assets/';
 const views = {front:0, angle:-Math.atan2(3,6), side:-Math.PI/2, back:Math.PI};
 const viewButtons = [...document.querySelectorAll('[data-view]')];
+const outfitButtons = [...document.querySelectorAll('[data-outfit]')];
+let selectedOutfit = 'base';
 let selected = 'front', ready = false, saving = false, draft = null;
 const initialSkin = '#e4bca3';
 const skin = get('skin');
 let savedSkin = initialSkin, viewerReady = false, savingKind;
-let orient = () => {}, applySkin = () => {};
+let orient = () => {}, applySkin = () => {}, showOutfit = async () => {};
 const isSkin = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 
 function showSkin(value) {
@@ -114,13 +116,49 @@ get('file').onchange = async event => {
 };
 post('be-look-ready');
 
+function showStill() {
+  const still = get('still');
+  const dressed = selectedOutfit === 'teal';
+  still.src = files + (dressed ? 'cartoon-teal-' : '') + selected + '.webp' + (dressed ? '' : '?v=10');
+  still.alt = (dressed ? '青色挑染装扮' : '三头身空白素体') + viewButtons.find(button => button.dataset.view === selected).textContent;
+}
+
+function useStill(visible) {
+  get('still').hidden = !visible;
+  get('preview').classList.toggle('still-active', visible);
+}
+
+for (const button of outfitButtons) {
+  button.onclick = async () => {
+    if (selectedOutfit === button.dataset.outfit) return;
+    selectedOutfit = button.dataset.outfit;
+    const requested = selectedOutfit;
+    const status = get('outfitStatus');
+    for (const choice of outfitButtons) choice.setAttribute('aria-pressed', String(choice === button));
+    showStill();
+    status.hidden = !viewerReady || requested === 'base';
+    status.textContent = status.hidden ? '' : '正在加载装扮…';
+    try {
+      await showOutfit(requested);
+      if (selectedOutfit === requested) {
+        status.hidden = true;
+        if (viewerReady) useStill(false);
+      }
+    } catch (error) {
+      if (selectedOutfit !== requested) return;
+      console.error(error);
+      useStill(true);
+      status.hidden = false;
+      status.textContent = '3D 装扮暂未加载，请用视角按钮看预览。';
+    }
+  };
+}
+
 for (const button of viewButtons) {
   button.onclick = () => {
     selected = button.dataset.view;
     for (const view of viewButtons) view.setAttribute('aria-pressed', String(view === button));
-    const still = get('still');
-    still.src = files + selected + '.webp?v=10';
-    still.alt = '三头身空白素体' + button.textContent;
+    showStill();
     orient(views[selected]);
   };
 }
@@ -136,7 +174,7 @@ async function startViewer() {
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
-  let person, observer, disposed = false;
+  let person, outfit, outfitLoad, observer, disposed = false;
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-1.65, 1.65, 1.65, -1.65, .1, 20);
   const material = new T.MeshStandardMaterial({color:skin.value, roughness:.83});
@@ -189,7 +227,8 @@ async function startViewer() {
   try {
     camera.position.set(0, 2.17, 6);
     camera.lookAt(0, 1.43, 0);
-    ({scene:person} = await new GLTFLoader().loadAsync(files + 'base.glb?v=10'));
+    const loader = new GLTFLoader();
+    ({scene:person} = await loader.loadAsync(files + 'base.glb?v=10'));
     const skinMesh = person.getObjectByName('QQ_Skin');
     if (!skinMesh?.isMesh) throw new Error('Missing skin mesh');
     skinMesh.material.dispose();
@@ -200,11 +239,31 @@ async function startViewer() {
     const draw = () => renderer.render(scene, camera);
     orient = rotation => { person.rotation.y = rotation; draw(); };
     applySkin = value => { material.color.set(value); draw(); };
+    showOutfit = async requested => {
+      if (requested === 'teal' && !outfit) {
+        outfitLoad ??= loader.loadAsync(files + 'cartoon-teal.glb').then(({scene:loaded}) => {
+          if (disposed) {
+            loaded.traverse(object => {
+              object.geometry?.dispose();
+              object.material?.dispose();
+            });
+            return;
+          }
+          outfit = loaded;
+          person.add(outfit);
+        }).finally(() => { outfitLoad = undefined; });
+        await outfitLoad;
+      }
+      if (disposed) return;
+      if (outfit) outfit.visible = selectedOutfit === 'teal';
+      resize();
+    };
     material.color.set(skin.value);
     function resize() {
       const {width, height} = preview.getBoundingClientRect();
       if (!width || !height) return;
-      const halfHeight = Math.max(1.68, .76 / (width / height));
+      const halfWidth = selectedOutfit === 'teal' ? .94 : .76;
+      const halfHeight = Math.max(1.68, halfWidth / (width / height));
       camera.top = halfHeight;
       camera.bottom = -halfHeight;
       camera.right = halfHeight * width / height;
@@ -245,10 +304,11 @@ async function startViewer() {
     };
     canvas.addEventListener('webglcontextlost', () => {
       orient = applySkin = () => {};
+      showOutfit = async () => {};
       viewerReady = false;
       syncSkinButtons();
       canvas.remove();
-      get('still').hidden = false;
+      useStill(true);
       get('hint').textContent = '用视角按钮查看预览';
       dispose();
     }, {once:true});
@@ -257,7 +317,17 @@ async function startViewer() {
     observer = new ResizeObserver(resize);
     observer.observe(preview);
     preview.append(canvas);
-    get('still').hidden = true;
+    if (selectedOutfit === 'teal') {
+      useStill(true);
+      showOutfit('teal').then(() => {
+        if (!disposed) useStill(false);
+      }).catch(error => {
+        console.error(error);
+        if (selectedOutfit !== 'teal' || disposed) return;
+        get('outfitStatus').hidden = false;
+        get('outfitStatus').textContent = '3D 装扮暂未加载，请用视角按钮看预览。';
+      });
+    } else useStill(false);
     get('hint').textContent = '左右拖动，可旋转 360°';
     viewerReady = true;
     syncSkinButtons();
