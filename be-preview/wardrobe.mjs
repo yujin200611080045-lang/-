@@ -119,7 +119,7 @@ post('be-look-ready');
 function showStill() {
   const still = get('still');
   const dressed = selectedOutfit === 'teal';
-  still.src = files + (dressed ? 'cartoon-teal-v8-' : '') + selected + '.webp' + (dressed ? '' : '?v=10');
+  still.src = files + (dressed ? 'cartoon-teal-v9-' : '') + selected + '.webp' + (dressed ? '' : '?v=10');
   still.alt = (dressed ? '青色挑染装扮' : '三头身空白素体') + viewButtons.find(button => button.dataset.view === selected).textContent;
 }
 
@@ -241,7 +241,7 @@ async function startViewer() {
     applySkin = value => { material.color.set(value); draw(); };
     showOutfit = async requested => {
       if (requested === 'teal' && !outfit) {
-        outfitLoad ??= loader.loadAsync(files + 'cartoon-teal-v8.glb').then(({scene:loaded}) => {
+        outfitLoad ??= loader.loadAsync(files + 'cartoon-teal-v9.glb').then(({scene:loaded}) => {
           if (disposed) {
             loaded.traverse(object => {
               object.geometry?.dispose();
