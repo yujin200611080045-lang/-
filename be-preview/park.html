@@ -532,9 +532,9 @@ function updateEmote(dt){
   const approach=[you.g.position.clone(),friend.g.position.clone()];
   const center=approach[0].clone().lerp(approach[1],.5);
   const scale=(you.g.scale.x+friend.g.scale.x)*.5;
-  const positions=depth=>[1,-1].map(side=>center.clone()
-   .addScaledVector(forward,-side*depth*scale).addScaledVector(right,side*.089*scale));
-  const start=positions(.32),end=positions(.093);
+  const positions=(depth,offset)=>[1,-1].map(side=>center.clone()
+   .addScaledVector(forward,-side*depth*scale).addScaledVector(right,side*offset*scale));
+  const start=positions(.32,.165),end=positions(.09,.130);
   const clear=(from,to)=>[.25,.5,.75,1].every(t=>{
    const point=from.clone().lerp(to,t);
    return allowed(point.x,point.z);
@@ -563,6 +563,7 @@ function updateEmote(dt){
   }
   emote.arrangement.settled=people.every((p,i)=>
    p.g.position.distanceTo(start[i])<.015&&Math.abs(wrap(yaw+i*Math.PI-p.g.rotation.y))<.055);
+  if(emote.arrangement.settled)emote.arrangement.glances=people.map(person=>person.head.rotation.y);
   return true;
  }
  const smooth=(value,min,max)=>T.MathUtils.smoothstep(value,min,max);
@@ -570,8 +571,8 @@ function updateEmote(dt){
  else emote.release+=dt;
  const t=emote.contact;
  const keep=1-smooth(emote.release??0,0,.52);
- const close=smooth(t,.20,.76)*keep;
- const headAside=smooth(t,.14,.64)*(1-smooth(emote.release??0,.12,.52));
+ const close=smooth(t,.26,.82)*keep;
+ const headAside=smooth(t,.09,.49)*(1-smooth(emote.release??0,.12,.52));
  const breathTime=Math.max(0,t-1);
  const breath=Math.sin(breathTime*2.15)*smooth(t,1,1.6)*keep;
  const anticipation=T.MathUtils.clamp(t/.20,0,1)**2*(1-smooth(t,.20,.53))*keep;
@@ -585,8 +586,9 @@ function updateEmote(dt){
   person.hugWeight=embrace;
   person.hugBreath=breath*.004;
   person.hips.position.y=.63;
-  person.hips.rotation.set(.20*embrace+.008*breath,0,-.18*embrace);
-  person.head.rotation.set(-.49*headAside-.005*breath,.76*headAside,-.56*headAside);
+  person.hips.rotation.set(.15*close+.008*breath,0,-.18*close);
+  const glanceYaw=emote.arrangement.glances[i]*(1-smooth(t,0,.28));
+  person.head.rotation.set(-.20*headAside-.005*breath,glanceYaw,-.35*headAside);
   for(const [j,sign] of [-1,1].entries()){
    person.arms[j].rotation.set(.12*anticipation-1.06*embrace,0,sign*(.25*anticipation+.35*embrace));
    person.elbows[j].rotation.set(-.21*anticipation-.26*embrace,-sign*.30*embrace,0);
