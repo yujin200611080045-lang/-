@@ -94,6 +94,7 @@ export function createParkSelfie(you,friend,lead,mate){
    phoneRoll=settings.portrait?0:Math.PI/2;
    poses.forEach(p=>{p.strength=p.pitch=p.yaw=p.roll=0;p.fingers=fingerRest.map(f=>f.slice())});
    hand=current()?selfieHand(v.x):settings.hand==='left'?1:0;
+   grasp=1;
    orbitYaw=hand===0?-.82:.82;
    attach(hand);
   }
@@ -168,7 +169,7 @@ export function createParkSelfie(you,friend,lead,mate){
  function update(dt,onRide,allowed){
   if(!active)return;
   seated=onRide;elapsed+=dt;
-  amount=clamp(amount+dt*(exiting?-2.8:2.6),0,1);
+  amount=clamp(amount+dt*(exiting?-2.1:1.58),0,1);
   if(exiting&&amount===0){reset();return}
   arrange(dt,allowed);
   aimYaw=damp(aimYaw,clamp(settings.yaw,-1.15,1.15),8,dt);
@@ -181,7 +182,7 @@ export function createParkSelfie(you,friend,lead,mate){
    you.g.worldToLocal(friend.g.getWorldPosition(v));
    desiredHand=Math.abs(v.x)>.13?selfieHand(v.x):hand;
   }
-  grasp=clamp(grasp+dt*(desiredHand===hand?3:-5),0,1);
+  grasp=clamp(grasp+dt*(desiredHand===hand?2.6:-4),0,1);
   if(grasp===0&&hand!==desiredHand){hand=desiredHand;attach(hand)}
  }
 
@@ -224,7 +225,7 @@ export function createParkSelfie(you,friend,lead,mate){
   mate.eye.getWorldPosition(other);
   v.set(aimYaw*.039,.071-aimPitch*.041,0).multiplyScalar(scale).applyQuaternion(rootQ);
   aim.add(v);other.add(v);
-  function aimWrist(){
+  function aimWrist(weight){
    ray.subVectors(aim,cameraPoint).normalize();
    if(current()&&aim.distanceTo(other)<2.3*scale){
     rayMate.subVectors(other,cameraPoint).normalize();
@@ -235,10 +236,14 @@ export function createParkSelfie(you,friend,lead,mate){
    xAxis.crossVectors(yAxis,zAxis).normalize();
    yAxis.crossVectors(zAxis,xAxis).normalize();
    wristRotation.setFromRotationMatrix(basis.makeBasis(xAxis,yAxis,zAxis)).multiply(mountInverse);
-   lead.orientWrist(hand,wristRotation,blend);
+   lead.orientWrist(hand,wristRotation,weight);
   }
-  aimWrist();
-  if(blend>.98){lens.getWorldPosition(cameraPoint);aimWrist()}
+  aimWrist(blend);
+  const refine=T.MathUtils.smoothstep(blend,.45,.98);
+  if(refine>0){
+   cameraPoint.lerp(lens.getWorldPosition(v),refine);
+   aimWrist(blend*refine);
+  }
   lead.poseFingers(hand,grip,blend);
   phone.visible=blend>.025;
  }
