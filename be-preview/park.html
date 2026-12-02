@@ -186,7 +186,7 @@ you.g.position.set(0,0,14);friend.g.position.set(1.1,0,13.6);
 const ys=shadow(scene,0,14,.48,.36),fs=shadow(scene,1.1,13.6,.48,.36);
 let chibiSource=null,leadAvatar=null,followingAvatar=null;
 try{
- const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=04');
+ const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=05');
  const clip=fetch('./park-assets/qq-original-walk.json').then(response=>{
   if(!response.ok)throw new Error('Could not load walk cycle');
   return response.json();

@@ -2,6 +2,7 @@ import * as T from './park-vendor/three.module.js';
 import {GLTFLoader} from './park-vendor/GLTFLoader.js';
 
 const HEIGHT=1.70;
+const HEAD_SCALE=.74;
 const PALETTE={
   'Park_Hair':['hairColor','#276d73'],
   'Park_Shirt':['topColor','#61b2c0'],
@@ -86,6 +87,8 @@ export function attachChibi(person,source,{companion=false,walkClip}={}){
   const bounds=new T.Box3().setFromObject(model,true);
   const scale=HEIGHT/(bounds.max.y-bounds.min.y);
   const floor=-bounds.min.y*scale;
+  // Keep the original model scale and ground level when resizing the head.
+  head.scale.multiplyScalar(HEAD_SCALE);
   const recolorable=[];
   if(companion){
     for(const [name,[key,base]] of Object.entries(PALETTE)){
