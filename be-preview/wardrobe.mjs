@@ -1,6 +1,9 @@
 const get = id => document.getElementById(id);
 const files = './avatar-assets/';
 const views = {front:0, angle:-Math.atan2(3,6), side:-Math.PI/2, back:Math.PI};
+const headScale = .66;
+const headPivotY = 2.02;
+const headPivotZ = -.017;
 const viewButtons = [...document.querySelectorAll('[data-view]')];
 const outfitButtons = [...document.querySelectorAll('[data-outfit]')];
 let selectedOutfit = 'base';
@@ -119,8 +122,8 @@ post('be-look-ready');
 function showStill() {
   const still = get('still');
   const dressed = selectedOutfit === 'teal';
-  still.src = files + (dressed ? 'cartoon-teal-v10-' : '') + selected + '.webp' + (dressed ? '' : '?v=10');
-  still.alt = (dressed ? '青色挑染装扮' : '三头身空白素体') + viewButtons.find(button => button.dataset.view === selected).textContent;
+  still.src = files + (dressed ? 'cartoon-teal-stand-' : 'stand-') + selected + '.webp';
+  still.alt = (dressed ? '青色挑染装扮' : '空白素体') + viewButtons.find(button => button.dataset.view === selected).textContent;
 }
 
 function useStill(visible) {
@@ -161,6 +164,47 @@ for (const button of viewButtons) {
     showStill();
     orient(views[selected]);
   };
+}
+
+function resizePreviewHead(T, model, outfit = false) {
+  model.updateMatrixWorld(true);
+  const size = new T.Vector3();
+  model.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    const geometry = mesh.geometry;
+    const unit = size.setFromMatrixScale(mesh.matrixWorld).y;
+    geometry.computeBoundingBox();
+    // The exported clothing ends below the neck. Leave its vertices and normals intact.
+    if (outfit && geometry.boundingBox.max.y * unit < headPivotY) return;
+    const position = geometry.getAttribute('position');
+    const normal = geometry.getAttribute('normal');
+    const points = new T.Float32BufferAttribute(position.count * 3, 3);
+    const normals = new T.Float32BufferAttribute(position.count * 3, 3);
+    const transitionStart = outfit ? 1.44 : 1.975;
+    const transitionEnd = outfit ? 2.02 : 2.03;
+    const transition = transitionEnd - transitionStart;
+    const pivotY = headPivotY / unit, pivotZ = headPivotZ / unit;
+    const direction = new T.Vector3();
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+      const t = T.MathUtils.clamp((y * unit - transitionStart) / transition, 0, 1);
+      const scale = 1 + (headScale - 1) * t * t * (3 - 2 * t);
+      const slope = (headScale - 1) * 6 * t * (1 - t) * unit / transition;
+      points.setXYZ(i, x * scale, pivotY + (y - pivotY) * scale, pivotZ + (z - pivotZ) * scale);
+      direction.fromBufferAttribute(normal, i);
+      // Transform the normal through the blend at the neck and hanging hair.
+      if (slope) {
+        direction.y = (scale * direction.y - slope * (x * direction.x + (z - pivotZ) * direction.z))
+          / (scale + (y - pivotY) * slope);
+        direction.normalize();
+      }
+      normals.setXYZ(i, direction.x, direction.y, direction.z);
+    }
+    geometry.setAttribute('position', points);
+    geometry.setAttribute('normal', normals);
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+  });
 }
 
 async function startViewer() {
@@ -231,6 +275,7 @@ async function startViewer() {
     ({scene:person} = await loader.loadAsync(files + 'base.glb?v=10'));
     const skinMesh = person.getObjectByName('QQ_Skin');
     if (!skinMesh?.isMesh) throw new Error('Missing skin mesh');
+    resizePreviewHead(T, person);
     skinMesh.material.dispose();
     skinMesh.material = material;
     scene.add(person);
@@ -249,6 +294,7 @@ async function startViewer() {
             });
             return;
           }
+          resizePreviewHead(T, loaded, true);
           outfit = loaded;
           person.add(outfit);
         }).finally(() => { outfitLoad = undefined; });
@@ -276,7 +322,7 @@ async function startViewer() {
 
     const canvas = renderer.domElement;
     canvas.tabIndex = 0;
-    canvas.setAttribute('aria-label', '三头身 3D 预览，左右方向键可旋转');
+    canvas.setAttribute('aria-label', '人物 3D 预览，左右方向键可旋转');
     function turn(amount) {
       for (const view of viewButtons) view.setAttribute('aria-pressed', 'false');
       orient((person.rotation.y + amount) % (2 * Math.PI));
