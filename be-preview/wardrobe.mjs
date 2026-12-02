@@ -119,7 +119,7 @@ for (const button of viewButtons) {
     selected = button.dataset.view;
     for (const view of viewButtons) view.setAttribute('aria-pressed', String(view === button));
     const still = get('still');
-    still.src = files + selected + '.webp?v=03';
+    still.src = files + selected + '.webp?v=04';
     still.alt = '三头身空白素体' + button.textContent;
     orient(views[selected]);
   };
@@ -189,7 +189,7 @@ async function startViewer() {
   try {
     camera.position.set(0, 2.17, 6);
     camera.lookAt(0, 1.43, 0);
-    ({scene:person} = await new GLTFLoader().loadAsync(files + 'base.glb?v=03'));
+    ({scene:person} = await new GLTFLoader().loadAsync(files + 'base.glb?v=04'));
     const skinMesh = person.getObjectByName('QQ_Skin');
     if (!skinMesh?.isMesh) throw new Error('Missing skin mesh');
     skinMesh.material.dispose();
