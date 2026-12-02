@@ -81,7 +81,7 @@ export function attachChibi(person,source,{companion=false,walkClip}={}){
     hand.position.y=.085;
     wrist.add(hand);
     handAnchors.push(hand);
-    armBones.push({upper,lower,wrist});
+    armBones.push({upper,lower,wrist,rest:wrist.quaternion.clone(),hand});
   }
   const bounds=new T.Box3().setFromObject(model,true);
   const scale=HEIGHT/(bounds.max.y-bounds.min.y);
@@ -146,6 +146,7 @@ export function attachChibi(person,source,{companion=false,walkClip}={}){
   function update(){
     model.position.y=floor+(person.hips.position.y-.63)*.68;
     chest.position.copy(chestRest).addScaledVector(chestUp,(person.hugBreath??0)/scale);
+    for(const {wrist,rest} of armBones)wrist.quaternion.copy(rest);
     for(const {bone,rest} of tracks)bone.quaternion.copy(rest);
     for(const {bone,joint,rest,boneSpace,inverse} of bindings){
       q.copy(inverse).multiply(joint.quaternion).multiply(boneSpace);
@@ -178,10 +179,10 @@ export function attachChibi(person,source,{companion=false,walkClip}={}){
     startRotation.copy(bone.quaternion);
     world.premultiply(delta).premultiply(parentInverse);
     bone.quaternion.slerpQuaternions(startRotation,world,amount);
-    bone.updateWorldMatrix(false,true);
   }
-  function reachArm(index,target,elbowHint,amount){
-    const {upper,lower,wrist}=armBones[index];
+  const fingertip=new T.Vector3(),fingertipAim=new T.Vector3();
+  function reachArm(index,target,elbowHint,fingers,amount){
+    const {upper,lower,wrist,hand}=armBones[index];
     upper.getWorldPosition(shoulder);
     lower.getWorldPosition(elbow);
     wrist.getWorldPosition(wristPoint);
@@ -205,6 +206,10 @@ export function attachChibi(person,source,{companion=false,walkClip}={}){
     lower.getWorldPosition(elbow);
     wrist.getWorldPosition(wristPoint);
     aimBone(lower,elbow,wristPoint,wristAim,amount);
+    wrist.getWorldPosition(wristPoint);
+    hand.getWorldPosition(fingertip);
+    fingertipAim.subVectors(fingers,target).add(wristPoint);
+    aimBone(wrist,wristPoint,fingertip,fingertipAim,amount*.75);
   }
   update();
   return {model,eye,update,setLook,reachArm,dispose(){
