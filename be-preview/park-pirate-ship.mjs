@@ -1,7 +1,10 @@
 import * as T from './park-vendor/three.module.js';
 
-const x=-18.45, z=-6.8, scale=.56;
-const gate=[x,z+5.32];
+import {rideLocations,rideGates} from './park-layout.mjs';
+
+const [x,z]=rideLocations.ship;
+const scale=.56;
+const gate=rideGates.ship;
 const plank=new T.BoxGeometry(1,1,1);
 const wood=new T.MeshStandardMaterial({color:0xaf8277,roughness:.84});
 const gold=new T.MeshStandardMaterial({color:0xecb993,roughness:.75});

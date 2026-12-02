@@ -1,12 +1,13 @@
 import * as T from './park-vendor/three.module.js';
 import {stand} from './park-walk.mjs?v=03';
 
-const x=8, z=13.3, scale=.79;
-const entry=[x,z-1.48];
+import {rideLocations,rideGates} from './park-layout.mjs';
+
+const [x,z]=rideLocations.striker;
+const scale=.79;
+const entry=rideGates.striker;
 const targets=[.78,.49,.66];
 const clamp=T.MathUtils.clamp;
-
-export const strikerFootprint=(px,pz)=>Math.abs(px-x)<1.3&&Math.abs(pz-z)<1.22;
 
 export async function loadStriker(scene, getModel) {
   const asset=(await getModel('high-striker')).scene;
@@ -72,7 +73,7 @@ export async function loadStriker(scene, getModel) {
     clock=0;arrange();
   }
   return {
-    id:'striker',entry,blocks:(px,pz)=>Math.abs(px-x)<.76&&Math.abs(pz-z)<.61,
+    id:'striker',entry,
     enter(group){people=group;reset()},
     exit(){people=[];reset()},
     step,

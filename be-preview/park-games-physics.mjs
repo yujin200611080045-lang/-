@@ -1,10 +1,8 @@
+import {rideLocations,rideGates} from './park-layout.mjs';
+
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
-export const arena={x:-12,z:17,halfX:4.55,halfZ:3.45,gate:[-6.62,17]};
-export const course={x:18.2,z:6.4,gate:[17.0,9.55]};
-export function extraFootprint(x,z){
-  return (Math.abs(x-arena.x)<5.4&&Math.abs(z-arena.z)<4.3)||
-    (Math.abs(x-course.x)<1.75&&Math.abs(z-course.z)<3.7);
-}
+export const arena={x:rideLocations.bumper[0],z:rideLocations.bumper[1],halfX:4.55,halfZ:3.45,gate:rideGates.bumper};
+export const course={x:rideLocations.golf[0],z:rideLocations.golf[1],gate:rideGates.golf};
 export function makeCars(){
   return [{x:2.0,z:0,yaw:Math.PI/2,vx:0,vz:0},{x:-1.8,z:-.8,yaw:Math.PI/2,vx:0,vz:0}];
 }

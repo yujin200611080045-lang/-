@@ -1,13 +1,15 @@
 import * as T from './park-vendor/three.module.js';
 
+import {rideLocations,rideGates} from './park-layout.mjs';
+
 const towerBase = .70;
 const swingScale = .74;
 const turn = Math.PI * 2;
 const swingRadius = 2.57;
 const deckAngle = Math.PI / 12;
 const features = {
-  tower: {x:-9.1,z:-11.1,radius:2.76,gate:[-5.76,-11.1]},
-  swings: {x:7.2,z:.6,radius:2.87,gate:[3.77,.6]},
+  tower: {x:rideLocations.tower[0],z:rideLocations.tower[1],radius:2.76,gate:rideGates.tower},
+  swings: {x:rideLocations.swings[0],z:rideLocations.swings[1],radius:2.87,gate:rideGates.swings},
 };
 
 const ease = (time,start,end) => T.MathUtils.smoothstep(time,start,end);

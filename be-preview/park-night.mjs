@@ -1,4 +1,5 @@
 import * as T from './park-vendor/three.module.js';
+import {lanternRows,pathLamps,boothLocations} from './park-layout.mjs';
 
 export function lightPark(scene) {
   const world = new T.Mesh(new T.SphereGeometry(175,40,24), new T.ShaderMaterial({
@@ -40,12 +41,12 @@ export function lightPark(scene) {
   };
   const bulbs=colors.map(()=>[]);
   const strings=[];
-  for(const z of [15,11,7,3,-1]){
+  for(const z of lanternRows){
     for(let i=0;i<23;i++){
-      const t=i/22,x=(t-.5)*13.2,y=4.25-1.15*4*t*(1-t);
-      if(i<22) strings.push(x,y,z,(t+1/22-.5)*13.2,4.25-1.15*4*(t+1/22)*(1-t-1/22),z);
+      const t=i/22,x=(t-.5)*10.1,y=4.25-1.15*4*t*(1-t);
+      if(i<22) strings.push(x,y,z,(t+1/22-.5)*10.1,4.25-1.15*4*(t+1/22)*(1-t-1/22),z);
       if(i%2===0){
-        const color=(i/2+Math.round(z/4)+4)%4;
+        const color=(i/2+Math.round(z/4)+12)%4;
         bulbs[color].push([x,y,z]);addGlow(x,y,z,color,.80);
       }
     }
@@ -63,9 +64,7 @@ export function lightPark(scene) {
 
   const poleMat=new T.MeshStandardMaterial({color:0x45445f,roughness:.84});
   const metalGeom=new T.CylinderGeometry(.038,.075,4.29,8);
-  const posts=[];
-  for(const z of [15,11,7,3,-1]){posts.push([-6.6,z],[6.6,z])}
-  for(const z of [-4,-9,-14,-17]){posts.push([-3.7,z],[3.7,z])}
+  const posts=pathLamps;
   const poleLights=new T.InstancedMesh(new T.SphereGeometry(.14,8,6),new T.MeshBasicMaterial({color:0xffd392}),posts.length);
   const poles=new T.InstancedMesh(metalGeom,poleMat,posts.length);
   const pools=new T.InstancedMesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0xffbb67,transparent:true,opacity:.12,depthWrite:false}),posts.length);
@@ -77,7 +76,7 @@ export function lightPark(scene) {
     addGlow(x,4.31,z,0,2.1);
   });
   scene.add(poles,poleLights,pools);
-  for(const [x,z] of [[-5.5,11],[5.5,11],[-7,6],[7,6],[-12,9],[12,9]]){
+  for(const [x,z] of boothLocations){
     addGlow(x,2.55,z,0,1.9);
   }
   const geometry=new T.BufferGeometry();

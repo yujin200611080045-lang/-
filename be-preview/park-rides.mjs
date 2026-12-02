@@ -1,7 +1,10 @@
 import * as T from './park-vendor/three.module.js';
 import { GLTFLoader } from './park-vendor/GLTFLoader.js';
-import {addPirateShip} from './park-pirate-ship.mjs';
-import {addTowerAndSwings,extraRideApproach} from './park-tower-swings.mjs';
+import {addPirateShip} from './park-pirate-ship.mjs?v=02';
+import {addTowerAndSwings,extraRideApproach} from './park-tower-swings.mjs?v=02';
+
+import {rideLocations,rideGates,archLocation,boothLocations} from './park-layout.mjs';
+import {addMoonRide} from './park-attractions.mjs';
 
 const loader = new GLTFLoader();
 const turn = Math.PI * 2;
@@ -89,27 +92,28 @@ export async function loadRides(scene) {
   const wheel = model(0);
   const carousel = model(1);
   const coaster = model(2);
-  wheel.position.set(12, 0, -8);
+  const place = (node,[x,z],y=0) => node.position.set(x,y,z);
+  place(wheel,rideLocations.wheel);
   wheel.rotation.y = -.28;
   wheel.scale.setScalar(1.43);
-  carousel.position.set(-9, 0, -4);
+  place(carousel,rideLocations.carousel);
   carousel.rotation.y = .12;
-  coaster.position.set(0, 0, -20);
+  place(coaster,rideLocations.coaster);
   const cups = model(5);
-  cups.position.set(15.4,0,16.4);
+  place(cups,rideLocations.cups);
   cups.rotation.y=Math.PI;
   cups.scale.setScalar(.59);
   const cupsDeck=cups.getObjectByName('Cup_Ride_Turntable');
   const ring=model(6), candy=model(7);
-  ring.position.set(-3.7,.033,7.3);
+  place(ring,rideLocations.ring,.033);
   ring.rotation.y=Math.PI/2;
-  candy.position.set(3.55,.033,12.8);
+  place(candy,rideLocations.candy,.033);
   candy.rotation.y=-Math.PI/2;
   const entrance = model(3);
-  entrance.position.set(0, 0, 20);
+  place(entrance,archLocation);
   scene.add(wheel, carousel, coaster, entrance, cups, ring, candy);
   const booth = model(4);
-  for (const [x,z,yaw] of [[-6,10,.4],[6,10,-.4],[-7.6,5,.47],[7.6,5,-.47],[-13,8,.78],[13,8,-.78]]) {
+  for (const [x,z,yaw] of boothLocations) {
     const stall = booth.clone(true);
     stall.position.set(x,0,z);
     stall.rotation.y=yaw;
@@ -176,12 +180,8 @@ export async function loadRides(scene) {
   positionCars();
 
   const wheelDuration = 52;
-  const board = {
-    wheel: [10.7, -3.15],
-    carousel: [-4.48, -3.44],
-    coaster: [-5.3, -16.9],
-    cups: [15.4, 11.96],
-  };
+  const {wheel:wheelGate,carousel:carouselGate,coaster:coasterGate,cups:cupsGate}=rideGates;
+  const board={wheel:wheelGate,carousel:carouselGate,coaster:coasterGate,cups:cupsGate};
 
   function addSeat(node, id, index, x, y, z, yaw, scale, pair) {
     const anchor = new T.Object3D();
@@ -197,10 +197,9 @@ export async function loadRides(scene) {
   }
   const extraRides = addTowerAndSwings(scene,{tower:tower.value?.scene,swings:swings.value?.scene},addSeat);
   if(ship.value)extraRides.ship=addPirateShip(scene,ship.value.scene,addSeat);
-  const extraBlocks = [];
+  extraRides.moon=addMoonRide(scene,addSeat);
   for (const [id,ride] of Object.entries(extraRides)) {
     board[id] = ride.gate;
-    extraBlocks.push([ride.x,ride.z,ride.radius,ride.depth]);
   }
 
   const wheelSeats = cabins.map((cabin, n) => [-.36,.36].map((x,i)=>
@@ -374,5 +373,5 @@ export async function loadRides(scene) {
     return path;
   }
 
-  return {advance, prepare, requestStation, releaseStation, isReady, seats, companion, approach, board, extraBlocks, resetExtra:id=>extraRides[id]?.reset(), wheel, platform, coaster, cups, ring, candy};
+  return {advance, prepare, requestStation, releaseStation, isReady, seats, companion, approach, board, resetExtra:id=>extraRides[id]?.reset(), wheel, platform, coaster, cups, ring, candy};
 }

@@ -1,16 +1,17 @@
 import * as T from './park-vendor/three.module.js';
 import {stand} from './park-walk.mjs?v=03';
 
-const x=12.9,z=3.1,scale=.88;
+import {rideLocations,rideGates} from './park-layout.mjs';
+
+const [x,z]=rideLocations.bounce;
+const scale=.88;
 const center=-.409;
-const entry=[x+center*scale,z+2.74];
+const entry=rideGates.bounce;
 const lanes=[-.69,0,.69];
 const laneName=['左','中','右'];
 const totalStars=12;
 const floor=.51;
 const arc=time=>time<.58?Math.sin(Math.PI*time/.58)*.64:0;
-
-export const bounceFootprint=(px,pz)=>Math.abs(px-x)<2.65&&Math.abs(pz-z)<2.55;
 
 export async function loadBounceHouse(scene,getModel){
   const asset=(await getModel('bounce-house')).scene;
@@ -107,7 +108,6 @@ export async function loadBounceHouse(scene,getModel){
   }
   return {
     id:'bounce',entry,
-    blocks:(px,pz)=>Math.abs(px-x)<2.16&&Math.abs(pz-z)<2.22,
     enter(group){people=group;for(const person of people)stand(person);reset()},
     exit(){people=[];star.visible=false;for(const dot of dots)dot.visible=false},
     replay:reset,step,

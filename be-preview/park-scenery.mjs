@@ -1,4 +1,5 @@
 import * as T from './park-vendor/three.module.js';
+import {parkBounds,walkways,flowerBeds,fountain} from './park-layout.mjs';
 
 function instances(scene,geometry,material,items){
  const mesh=new T.InstancedMesh(geometry,material,items.length);
@@ -22,42 +23,30 @@ export function furnishPark(scene){
  const posts=new T.CylinderGeometry(1,1,1,8);
  const globe=new T.IcosahedronGeometry(1,0);
  const foliage=new T.IcosahedronGeometry(1,1);
- const pavers=[],trim=[],rails=[],fences=[],beds=[],hedges=[],leaves=[],flowers=[],lanterns=[],ledges=[],glows=[];
+ const pavers=[],rails=[],fences=[],beds=[],hedges=[],leaves=[],flowers=[],lanterns=[];
  const buildings=[],foundations=[],windows=[],towers=[];
  const masonry=['#82718c','#987e91','#8c768b','#a08094'];
  let seed=5107;
  const unit=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
  const color=(pal)=>pal[Math.floor(unit()*pal.length)];
 
- // A continuous promenade, with smaller paths branching out to the rides.
- for(let row=0;row<53;row++){
-  for(let col=0;col<7;col++){
-   const x=(col-3)*1.04+(row%2?.20:-.20),z=19.4-row*.78;
-   if(Math.abs(z+5)<1.55||Math.abs(z+7.1)<2.6&&Math.abs(x)<2.4)continue;
-   pavers.push([x,.051,z,1.00,.016,.744,0,color(masonry)]);
+ // Lay a single layer of paving through junctions and around the fountain.
+ const cell=.78,paved=new Set();
+ for(const [x1,z1,x2,z2,width] of walkways){
+  const half=width/2;
+  const left=Math.ceil((Math.min(x1,x2)-half)/cell),right=Math.floor((Math.max(x1,x2)+half)/cell);
+  const back=Math.ceil((Math.min(z1,z2)-half)/cell),front=Math.floor((Math.max(z1,z2)+half)/cell);
+  for(let iz=back;iz<=front;iz++)for(let ix=left;ix<=right;ix++){
+   const key=ix+','+iz;
+   if(paved.has(key))continue;
+   paved.add(key);
+   const x=ix*cell,z=iz*cell;
+   if(Math.hypot(x-fountain.x,z-fountain.z)<2.2)continue;
+   pavers.push([x,.027,z,cell-.027,.046,cell-.027,0,color(masonry)]);
   }
- }
- for(let x=-17.5;x<=17.5;x+=.94){
-  for(const z of [-5.02,-4.36,-3.70,10.20,10.86,11.52]){
-   if(Math.abs(x)<4||Math.hypot(x,z+7.1)<2.5)continue;
-   pavers.push([x,.042,z,.899,.02,.62,0,color(masonry)]);
-  }
- }
- for(const side of [-1,1]){
-  for(let i=0;i<20;i++){
-   const z=19-i*1.78;
-   trim.push([side*3.93,.071,z,.105,.10,1.62,0,'#d4ab9d']);
-   if(i%2===0)glows.push([side*3.96,.135,z,.090,.05,.27,0,color(['#ffd099','#ffa7bc','#b9caff'])]);
-  }
- }
- for(let i=0;i<32;i++){
-  const a=i*Math.PI/16;
-  pavers.push([2.76*Math.cos(a),.058,-7.1+2.76*Math.sin(a),.48,.017,.43,-a,masonry[i%4]]);
  }
 
- // Flower beds, lanterns and railings frame the walks without crowding the ride gates.
- const planting=[[-4.8,17],[4.8,17],[-4.9,3.4],[4.9,3.4],[-6.5,-8.2],[6.8,-3.2],[-10.3,1.6],[10.3,1.6]];
- for(const [x,z] of planting){
+ for(const [x,z] of flowerBeds){
   beds.push([x,.18,z,.94,.36,.58,0,'#684d67']);
   for(let i=0;i<9;i++){
    const px=x+(unit()-.5)*.75,pz=z+(unit()-.5)*.43;
@@ -65,40 +54,24 @@ export function furnishPark(scene){
    if(i%2===0)flowers.push([px,.57+unit()*.10,pz,.082,.095,.082,0,color(['#ffa2ba','#ffcbb3','#bfb0ff','#ffe4a8'])]);
   }
  }
- for(const x of [-22.8,22.8]){
-  for(let i=0;i<25;i++){
-   const z=22.5-i*1.81;
-   fences.push([x,.48,z,.08,.92,.08,0,'#967f96']);
-   if(i<24){
-    rails.push([x,.67,z-.9,.083,.095,1.80,0,'#85728e']);
-    rails.push([x,.35,z-.9,.069,.069,1.80,0,'#645271']);
-   }
+ // Fence the outer edge so the visible border matches the walking limit.
+ function fenceLine(x1,z1,x2,z2){
+  const count=Math.ceil(Math.hypot(x2-x1,z2-z1)/1.83);
+  const dx=(x2-x1)/count,dz=(z2-z1)/count,angle=Math.atan2(dx,dz);
+  for(let i=0;i<count;i++){
+   const x=x1+dx*i,z=z1+dz*i;
+   fences.push([x,.48,z,.082,.92,.082,0,'#967f96']);
+   for(const y of [.35,.67])rails.push([x+dx*.5,y,z+dz*.5,.083,.083,Math.hypot(dx,dz),angle,'#85728e']);
+   if(i%3===0)lanterns.push([x,.99,z,.134,.182,.134,0,'#ffd498']);
    if(i%2===0){
-    const h=.64+unit()*.34;
-    hedges.push([x+(x<0?-.5:.5),h*.64,z,.83,h,.99,unit(),color(['#31545e','#385a67','#4a686f'])]);
+    const h=.70+unit()*.32;
+    hedges.push([x-dz*.29,h*.44,z+dx*.29,.83,h,.99,unit(),color(['#31545e','#385a67','#4a686f'])]);
    }
-   if(i%4===0)lanterns.push([x,.99,z,.134,.182,.134,0,'#ffd498']);
   }
  }
-
- // Small, distinct stalls give the route more depth when viewed from the cabins.
- const stalls=[[-14.4,-1.1,.76,'#d77999'],[15.8,1.2,-.72,'#8794dc'],[-15.7,-10.8,1.10,'#d4a077'],[16.2,-15.6,-.27,'#78aaa4']];
- for(const [x,z,a,tint] of stalls){
-  const transform=(localX,y,localZ,w,h,d,c)=>[x+localX*Math.cos(a)+localZ*Math.sin(a),y,z-localX*Math.sin(a)+localZ*Math.cos(a),w,h,d,a,c];
-  ledges.push(transform(0,1.0,0,2.16,2.0,1.40,'#826979'));
-  ledges.push(transform(0,1.34,.72,1.70,.80,.065,'#413047'));
-  ledges.push(transform(0,.96,.84,2.21,.11,.58,'#dfbfa4'));
-  ledges.push(transform(0,2.20,.23,2.33,.21,1.93,tint));
-  for(let i=0;i<8;i++){
-   const sx=(i-3.5)*.287;
-   ledges.push(transform(sx,2.31,.27,.283,.06,1.89,i%2?'#f0d6ba':tint));
-   if(i%2===0)lanterns.push(transform(sx,2.12,1.23,.078,.083,.078,'#ffcb98'));
-  }
-  for(let i=0;i<3;i++){
-   const c=color(['#ffc1a3','#d3acfa','#b5f0db']);
-   glows.push(transform((i-1)*.38,1.42,.77,.28,.45,.029,c));
-  }
- }
+ const l=parkBounds.left-.35,r=parkBounds.right+.35,n=parkBounds.back-.37,s=parkBounds.front+.32;
+ fenceLine(l,n,r,n);fenceLine(r,n,r,s);fenceLine(r,s,4.82,s);
+ fenceLine(-4.82,s,l,s);fenceLine(l,s,l,n);
 
  // The distant streets sit on the same ground as the park.
  const cityBand=(inner,outer,y,color)=>{
@@ -135,9 +108,9 @@ export function furnishPark(scene){
  }
 
  instances(scene,tile,standard(0xffffff),pavers);
- instances(scene,tile,standard(0xffffff),trim.concat(fences,rails,beds,ledges));
+ instances(scene,tile,standard(0xffffff),fences.concat(rails,beds));
  instances(scene,foliage,standard(0xffffff,{flatShading:true}),hedges.concat(leaves,flowers));
- instances(scene,tile,new T.MeshBasicMaterial({color:0xffffff}),glows.concat(windows));
+ instances(scene,tile,new T.MeshBasicMaterial({color:0xffffff}),windows);
  instances(scene,globe,new T.MeshBasicMaterial({color:0xffffff}),lanterns);
  instances(scene,tile,standard(0xffffff),buildings.concat(towers,foundations));
 
@@ -146,17 +119,17 @@ export function furnishPark(scene){
   const innerMesh=new T.Mesh(new T.CylinderGeometry(inner,inner,height,42,1,true),m);
   const cap=new T.Mesh(new T.RingGeometry(inner,outer,42),m);
   cap.rotation.x=-Math.PI/2;
-  outerMesh.position.set(0,y,-7.1);innerMesh.position.copy(outerMesh.position);
-  cap.position.set(0,y+height/2,-7.1);scene.add(outerMesh,innerMesh,cap);
+  outerMesh.position.set(fountain.x,y,fountain.z);innerMesh.position.copy(outerMesh.position);
+  cap.position.set(fountain.x,y+height/2,fountain.z);scene.add(outerMesh,innerMesh,cap);
  };
  const coping=standard(0xba9bb3,{side:T.DoubleSide});
  rim(.24,2.24,1.95,.47,coping);
  rim(.48,2.29,1.89,.09,standard(0xead0bc,{side:T.DoubleSide}));
  const surface=new T.Mesh(new T.CircleGeometry(1.99,42),standard(0x2a637d,{roughness:.23,metalness:.2,emissive:0x367aad,emissiveIntensity:.22}));
  surface.rotation.x=-Math.PI/2;
- surface.position.set(0,.412,-7.1);scene.add(surface);
+ surface.position.set(fountain.x,.412,fountain.z);scene.add(surface);
  const plinth=new T.Mesh(posts,standard(0xbca5c4));
- plinth.position.set(0,.54,-7.1);plinth.scale.set(.31,.53,.31);scene.add(plinth);
+ plinth.position.set(fountain.x,.54,fountain.z);plinth.scale.set(.31,.53,.31);scene.add(plinth);
  const waterColors=['#8baeff','#ade6ff','#f1c2ff'];
  const jets=[];
  for(let i=0;i<63;i++){
@@ -176,12 +149,12 @@ export function furnishPark(scene){
  const update=(time)=>{
   for(let i=0;i<jets.length;i++){
    const {t,a}=jets[i],u=(t+time*.60)%1,r=.10+u*1.50;
-   coords[i*3]=Math.cos(a)*r;
+   coords[i*3]=fountain.x+Math.cos(a)*r;
    coords[i*3+1]=.43+(.37*(1-u))+1.0*4*u*(1-u);
-   coords[i*3+2]=-7.1+Math.sin(a)*r;
+   coords[i*3+2]=fountain.z+Math.sin(a)*r;
   }
   beads.attributes.position.needsUpdate=true;
  };
  update(0);
- return {update,blocks:[[0,-7.1,2.30],...stalls.map(([x,z])=>[x,z,1.35])]};
+ return {update,blocks:[[fountain.x,fountain.z,fountain.radius],...flowerBeds.map(([x,z])=>[x,z,.52])]};
 }

@@ -1,11 +1,9 @@
 import * as T from './park-vendor/three.module.js';
 import {GLTFLoader} from './park-vendor/GLTFLoader.js';
 import {poseSeat,sit,stand,movePerson} from './park-walk.mjs?v=03';
-import {arena,course,makeCars,driveCars,tees,cup,golfObstacles,makeGolfBall,golfMoving,putt,rollGolf} from './park-games-physics.mjs?v=01';
-import {loadStriker,strikerFootprint} from './park-striker.mjs';
-import {loadBounceHouse,bounceFootprint} from './park-bounce-house.mjs';
-import {extraFootprint as gamesFootprint} from './park-games-physics.mjs?v=01';
-export const extraFootprint=(x,z)=>gamesFootprint(x,z)||strikerFootprint(x,z)||bounceFootprint(x,z);
+import {arena,course,makeCars,driveCars,tees,cup,golfObstacles,makeGolfBall,golfMoving,putt,rollGolf} from './park-games-physics.mjs?v=02';
+import {loadStriker} from './park-striker.mjs?v=02';
+import {loadBounceHouse} from './park-bounce-house.mjs?v=02';
 
 const loader=new GLTFLoader();
 const getModel=name=>loader.loadAsync(new URL('./park-assets/'+name+'.glb',import.meta.url).href);
@@ -106,7 +104,6 @@ async function bumperGame(scene){
   }
   return {
     id:'bumper',entry:arena.gate,
-    blocks:(x,z)=>Math.abs(x-arena.x)<arena.halfX+.16&&Math.abs(z-arena.z)<arena.halfZ+.16,
     enter,step,get running(){return running},get count(){return count},
     camera(camera){
       const y=Math.max(7.8,6.3/camera.aspect);
@@ -186,7 +183,6 @@ async function golfGame(scene){
   }
   return {
     id:'golf',entry:course.gate,
-    blocks:(x,z)=>Math.abs(x-course.x)<.80&&Math.abs(z-course.z)<2.8,
     enter,step,hit,
     aim(value,power){angle=value;aim.scale.z=.55+power*.009},
     get moving(){return golfMoving(state)},get sunk(){return state.sunk},

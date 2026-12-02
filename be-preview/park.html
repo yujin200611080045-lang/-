@@ -121,9 +121,11 @@ document.getElementById('back').onclick=leave;document.getElementById('loadBack'
 const $=id=>document.getElementById(id);
 const loading=$('loading');
 try{
-const [T,{loadRides},{lightPark},{createParkCamera},{poseSeat,sit,stand,movePerson},{furnishPark},{loadParkGames,extraFootprint}]=await Promise.all([
- import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=08'),import('./park-night.mjs'),
- import('./park-camera.mjs?v=06'),import('./park-walk.mjs?v=03'),import('./park-scenery.mjs?v=02'),import('./park-extras.mjs?v=03'),
+const [T,{loadRides},{lightPark},{createParkCamera},{poseSeat,sit,stand,movePerson},{furnishPark},{loadParkGames},
+ {parkBounds,parkSpawn,archLocation,rideLocations,rideGates,rideFootprints,boothLocations,directions,pathLamps,onWalkway,inRideFootprint},{addLanternGarden}]=await Promise.all([
+ import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=09'),import('./park-night.mjs?v=02'),
+ import('./park-camera.mjs?v=06'),import('./park-walk.mjs?v=03'),import('./park-scenery.mjs?v=03'),import('./park-extras.mjs?v=04'),
+ import('./park-layout.mjs'),import('./park-attractions.mjs'),
 ]);
 const stage=$('parkStage');
 const scene=new T.Scene();scene.background=new T.Color(0x241f40);scene.fog=new T.FogExp2(0x40324f,.0125);
@@ -136,7 +138,7 @@ const sun=new T.DirectionalLight(0xffd1ae,1.34);sun.position.set(-18,26,13);scen
 const fill=new T.DirectionalLight(0x9faeff,.84);fill.position.set(14,18,-21);scene.add(fill);
 const night=lightPark(scene);night.resolution(renderer.getPixelRatio());
 const mat=(c,extra={})=>new T.MeshStandardMaterial({color:c,roughness:.88,...extra});
-const M={grass:mat(0x2a4156),path:mat(0x8b7187),white:mat(0xf5e5ce),pink:mat(0xc98183),blue:mat(0x7693aa),dark:mat(0x494a56),leaf:mat(0x294f56),leaf2:mat(0x526d77),wood:mat(0x82635a),gold:mat(0xe9b474),skin:mat(0xe8ba9c),hair:mat(0x4f3c41),silver:mat(0xe6e2db),glow:mat(0xffe0a1,{emissive:0xf8c56d,emissiveIntensity:.65})};
+const M={grass:mat(0x2a4156),white:mat(0xf5e5ce),pink:mat(0xc98183),blue:mat(0x7693aa),dark:mat(0x494a56),leaf:mat(0x294f56),leaf2:mat(0x526d77),wood:mat(0x82635a),gold:mat(0xe9b474),skin:mat(0xe8ba9c),hair:mat(0x4f3c41),silver:mat(0xe6e2db),glow:mat(0xffe0a1,{emissive:0xf8c56d,emissiveIntensity:.65})};
 const boxG=new T.BoxGeometry(1,1,1),sphereG=new T.SphereGeometry(1,12,9),cylG=new T.CylinderGeometry(1,1,1,12),coneG=new T.ConeGeometry(1,1,12);
 function obj(g,m,p,x,y,z,sx=1,sy=sx,sz=sx){const q=new T.Mesh(g,m);q.position.set(x,y,z);q.scale.set(sx,sy,sz);p.add(q);return q}
 const box=(p,m,x,y,z,a,b,c)=>obj(boxG,m,p,x,y,z,a,b,c);
@@ -145,34 +147,38 @@ const cyl=(p,m,x,y,z,r,h)=>obj(cylG,m,p,x,y,z,r,h,r);
 const cone=(p,m,x,y,z,r,h)=>obj(coneG,m,p,x,y,z,r,h,r);
 const group=(p,x=0,y=0,z=0)=>{let g=new T.Group();p.add(g);g.position.set(x,y,z);return g};
 function beam(p,m,a,b,r=.07){const v=new T.Vector3(...a),w=new T.Vector3(...b),dir=w.clone().sub(v),q=cyl(p,m,0,0,0,r,dir.length());q.position.copy(v.add(w).multiplyScalar(.5));q.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize());return q}
-const obstacles=[],rectangles=[];
+const obstacles=[];
 function block(x,z,r){obstacles.push({x,z,r})}
-box(scene,M.grass,0,-.17,-8,222,.3,222);box(scene,M.path,0,.005,0,8,.04,50);box(scene,M.path,0,.008,-4,36,.04,5);box(scene,M.path,0,.01,11,30,.04,4);
-cyl(scene,M.path,0,.025,-4,8,.04);
+box(scene,M.grass,0,-.17,-8,222,.3,222);
 const scenery=furnishPark(scene);
-for(const [x,z,r] of scenery.blocks)block(x,z,r);
+for(const [x,z,r] of scenery.blocks.concat(addLanternGarden(scene)))block(x,z,r);
+for(const [x,z] of boothLocations)block(x,z,1.54);
+for(const [x,z] of pathLamps)block(x,z,.16);
+for(const [x,z] of directions)block(x,z,.12);
+for(const x of [-4.15,4.15])block(x+archLocation[0],archLocation[1],.54);
 const shadowMat=new T.MeshBasicMaterial({color:0x180e2c,transparent:true,opacity:.19,depthWrite:false});
 const shadowGeo=new T.CircleGeometry(1,20);
 function shadow(p,x,z,sx,sz){let q=new T.Mesh(shadowGeo,shadowMat);q.rotation.x=-Math.PI/2;q.position.set(x,.065,z);q.scale.set(sx,sz,1);p.add(q);return q}
 let seed=29;function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
 const extraLoading=loadParkGames(scene);
 const rides=await loadRides(scene);
-for(let i=0;i<32;i++){let side=i%2===0?1:-1;let x=side*(13+rand()*15),z=-24+rand()*47;if(Math.abs(z+7)<5&&Math.abs(x)<20||Math.hypot(x-15.4,z-16.4)<5)continue;let h=1.7+rand()*2;if(extraFootprint(x,z)||rides.extraBlocks.some(([px,pz,r,d])=>d?Math.abs(x-px)<r+1.6&&Math.abs(z-pz)<d+1.6:Math.hypot(x-px,z-pz)<r+1.6))continue;const g=group(scene,x,0,z);cyl(g,M.wood,0,h*.36,0,.16,h*.72);cone(g,i%2?M.leaf:M.leaf2,0,h*.83,0,h*.45,h*1.25);cone(g,M.leaf,0,h*1.15,0,h*.33,h*.9);shadow(scene,x,z,.8,.65);block(x,z,.52)}
-for(const [x,z,r,d] of rides.extraBlocks){
- if(d)rectangles.push({x,z,r,d});else block(x,z,r);
+const blockedRides=new Set([...Object.keys(rides.board),'ring','candy']);
+const reserved=Object.keys(rideFootprints);
+const trees=[];
+for(let i=0;i<160&&trees.length<38;i++){
+ const x=parkBounds.left+2+rand()*(parkBounds.right-parkBounds.left-4);
+ const z=parkBounds.back+2+rand()*(parkBounds.front-parkBounds.back-4);
+ const h=1.7+rand()*1.75,canopy=h*.46;
+ if(onWalkway(x,z,canopy+.65)||reserved.some(id=>inRideFootprint(id,x,z,canopy+.85))||
+    obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<canopy+o.r+.38)||
+    trees.some(([tx,tz,r])=>Math.hypot(x-tx,z-tz)<canopy+r+.55))continue;
+ trees.push([x,z,canopy]);
+ const g=group(scene,x,0,z);
+ cyl(g,M.wood,0,h*.36,0,.16,h*.72);
+ cone(g,i%2?M.leaf:M.leaf2,0,h*.83,0,canopy,h*1.25);
+ cone(g,M.leaf,0,h*1.15,0,h*.33,h*.9);
+ shadow(scene,x,z,.78,.65);block(x,z,.48);
 }
-if(rides.board.ship){
- box(scene,M.path,-16.65,.025,-1.5,5.1,.049,1.26);
- box(scene,M.path,-18.45,.026,-2.7,1.44,.047,2.52);
-}
-if(rides.board.tower)box(scene,M.path,-4.85,.028,-11.1,2.9,.045,1.38);
-if(rides.board.swings)box(scene,M.path,4.74,.028,.6,2.55,.045,1.43);
-for(const [x,z,r] of [[12,-8,4.2],[-9,-4,3.72],[-6,10,1.65],[6,10,1.65],[-7.6,5,1.65],[7.6,5,1.65],[-13,8,1.65],[13,8,1.65]])block(x,z,r);
-for(const [x,z,r] of [[15.4,16.4,3.84],[-3.7,7.3,.67],[3.55,12.8,.76]])block(x,z,r);
-box(scene,M.path,10,.016,11.95,13,.048,1.65);
-shadow(scene,15.4,16.4,4,4);
-shadow(scene,12,-8,5.6,2.9);shadow(scene,-9,-4,3.9,3.9);
-for(const x of [-5,5]){const z=15;const g=group(scene,x,0,z);box(g,M.wood,0,.55,0,2,.15,.65);box(g,M.wood,0,.95,-.31,2,.65,.12);for(let k of [-.77,.77])box(g,M.dark,k,.28,0,.11,.56,.55);block(x,z,.9)}
 const {buildPerson,normalizeLook}=await import('./avatar3d.mjs?v=03');
 let looks={};
 try{looks=JSON.parse(decodeURIComponent(location.hash.slice(1)))||{}}catch{}
@@ -182,8 +188,9 @@ const roster=new Map((Array.isArray(looks.followers)?looks.followers:[])
 const selectedRole=roster.get(looks.followerId)||roster.values().next().value;
 const you=buildPerson(T,scene,looks.you,'mask',{seatJoints:true});
 const friend=buildPerson(T,scene,selectedRole?.look||looks.friend,'card',{seatJoints:true});
-you.g.position.set(0,0,14);friend.g.position.set(1.1,0,13.6);
-const ys=shadow(scene,0,14,.48,.36),fs=shadow(scene,1.1,13.6,.48,.36);
+const [spawnX,spawnZ]=parkSpawn;
+you.g.position.set(spawnX,0,spawnZ);friend.g.position.set(spawnX+1.1,0,spawnZ-.4);
+const ys=shadow(scene,spawnX,spawnZ,.48,.36),fs=shadow(scene,spawnX+1.1,spawnZ-.4,.48,.36);
 let chibiSource=null,leadAvatar=null,followingAvatar=null;
 try{
  const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=05');
@@ -239,8 +246,8 @@ window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 let wide=false,rotated=false,high=false,holding=false,disposed=false,photoURL='',photoOpen=false;
 let phase='walk',rideId=null,nearbyRideId=null,riders=[],previews=[],starting=0,lookAtMate=true;
 let games={},activeGame=null,activityLabel='';
-const names={wheel:'摩天轮',carousel:'旋转木马',coaster:'过山车',cups:'旋转茶杯',ring:'套圈摊',candy:'棉花糖车',bumper:'碰碰车',golf:'迷你高尔夫',tower:'跳楼机',swings:'旋转飞椅',striker:'大力锤',ship:'海盗船',bounce:'充气城堡'};
-const entrances=Object.entries({...rides.board,ring:[-2.39,7.3],candy:[2.25,12.8]}).map(([id,[x,z]])=>({id,x,z}));
+const names={wheel:'摩天轮',carousel:'旋转木马',coaster:'过山车',cups:'旋转茶杯',ring:'套圈摊',candy:'棉花糖车',bumper:'碰碰车',golf:'迷你高尔夫',tower:'跳楼机',swings:'旋转飞椅',striker:'大力锤',ship:'海盗船',bounce:'充气城堡',moon:'月兔飞碟',garden:'星灯花园'};
+const entrances=Object.entries({...rides.board,ring:rideGates.ring,candy:rideGates.candy}).map(([id,[x,z]])=>({id,x,z}));
 const ringGeometry=new T.TorusGeometry(.063,.009,6,20).rotateX(-Math.PI/2);
 const ringMaterial=new T.MeshStandardMaterial({color:0xffc885,emissive:0xf69b55,emissiveIntensity:.7});
 const aimMaterial=new T.MeshBasicMaterial({color:0xffeaba,depthTest:false});
@@ -268,7 +275,7 @@ function addEntranceSign({id,x,z}){
  const boardCanvas=document.createElement('canvas');
  boardCanvas.width=320;boardCanvas.height=120;
  const ink=boardCanvas.getContext('2d');
- const colors={wheel:'#936caa',carousel:'#b37592',coaster:'#667da8',cups:'#b98bcd',ring:'#df9a80',candy:'#efaaca',bumper:'#ed928d',golf:'#99e2c0',tower:'#f7be86',swings:'#a5b9ff',striker:'#ffd68e',ship:'#f7a389',bounce:'#bdc4ff'};
+ const colors={wheel:'#936caa',carousel:'#b37592',coaster:'#667da8',cups:'#b98bcd',ring:'#df9a80',candy:'#efaaca',bumper:'#ed928d',golf:'#99e2c0',tower:'#f7be86',swings:'#a5b9ff',striker:'#ffd68e',ship:'#f7a389',bounce:'#bdc4ff',moon:'#a4dce0',garden:'#ffe0a1'};
  if(ink){
   ink.beginPath();
   if(ink.roundRect)ink.roundRect(8,8,304,104,18);
@@ -277,13 +284,17 @@ function addEntranceSign({id,x,z}){
   ink.lineWidth=4;ink.strokeStyle=colors[id];ink.stroke();
   ink.textAlign='center';ink.textBaseline='middle';
   ink.font='600 33px system-ui';ink.fillStyle='#ffe6bf';ink.fillText(names[id],160,47);
-  ink.font='22px system-ui';ink.fillStyle='#e0c7df';ink.fillText(['ring','candy','striker'].includes(id)?'摊位':'入口',160,86);
+  ink.font='22px system-ui';ink.fillStyle='#e0c7df';ink.fillText(id==='garden'?'合影点':['ring','candy','striker'].includes(id)?'摊位':'入口',160,86);
   const texture=new T.CanvasTexture(boardCanvas);
   texture.colorSpace=T.SRGBColorSpace;
   const sign=new T.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.3});
-  const stand=group(scene,x+(id==='wheel'?.95:-.95),0,z-.25);
-  stand.rotation.y=id==='wheel'?-.48:id==='carousel'?.58:0;
-  for(const offset of [-.50,.50])box(stand,gatePostMaterial,offset,.60,0,.074,1.20,.074);
+  const [cx,cz]=rideLocations[id];
+  const heading=Math.atan2(x-cx,z-cz);
+  const sx=x+Math.cos(heading)*1.15+Math.sin(heading)*.34;
+  const sz=z-Math.sin(heading)*1.15+Math.cos(heading)*.34;
+  const stand=group(scene,sx,0,sz);stand.rotation.y=heading;
+  box(stand,gatePostMaterial,0,.60,0,.09,1.2,.09);
+  block(sx,sz,.09);
   obj(gateSignGeometry,sign,stand,0,1.17,.043);
   obj(gateSignGeometry,sign,stand,0,1.17,-.043).rotation.y=Math.PI;
  }
@@ -292,18 +303,32 @@ function addEntranceSign({id,x,z}){
  rim.position.set(x,.076,z);
  scene.add(rim);
 }
+function addWayfinding([x,z,label]){
+ const board=document.createElement('canvas');
+ board.width=512;board.height=112;
+ const ink=board.getContext('2d');
+ if(!ink)return;
+ ink.fillStyle='#352840';ink.fillRect(0,0,512,112);
+ ink.strokeStyle='#d3ad87';ink.lineWidth=4;ink.strokeRect(8,8,496,96);
+ ink.fillStyle='#ffe5bf';ink.font='600 40px system-ui';
+ ink.textAlign='center';ink.textBaseline='middle';ink.fillText(label,256,56,460);
+ const texture=new T.CanvasTexture(board);texture.colorSpace=T.SRGBColorSpace;
+ const sign=new T.MeshBasicMaterial({map:texture});
+ const post=group(scene,x,0,z);
+ box(post,gatePostMaterial,0,.82,0,.11,1.64,.11);
+ obj(new T.PlaneGeometry(2.28,.50),sign,post,0,1.61,.068);
+}
+for(const direction of directions)addWayfinding(direction);
 for(const entrance of entrances)addEntranceSign(entrance);
+const [gardenX,gardenZ]=rideGates.garden;
+addEntranceSign({id:'garden',x:gardenX,z:gardenZ});
 extraLoading.then(result=>{
  if(disposed)return;
  games=result;
  for(const game of Object.values(games)){
   const [x,z]=game.entry,entrance={id:game.id,x,z};
-  entrances.push(entrance);addEntranceSign(entrance);
+  blockedRides.add(game.id);entrances.push(entrance);addEntranceSign(entrance);
  }
- if(games.bumper)box(scene,M.path,-6.45,.045,17,4.72,.044,1.61);
- if(games.bounce)box(scene,M.path,12.54,.031,6.3,1.43,.052,2.46);
- if(games.striker)box(scene,M.path,8,.033,12.38,1.8,.042,1.66);
- if(games.golf)box(scene,M.path,15,.037,10.12,4.84,.052,1.72);
  syncEntrance();
 });
 const screenPoint=new T.Vector3();
@@ -422,7 +447,14 @@ $('quality').onclick=()=>{
 };
 $('hold').onclick=()=>{if(emote?.type==='hug')return;holding=!holding;$('hold').textContent=holding?'松手':'牵手'};
 
-function allowed(x,z){return Math.abs(x)<27&&z<25&&z>-19&&!rectangles.some(o=>Math.abs(x-o.x)<o.r+.18&&Math.abs(z-o.z)<o.d+.18)&&!Object.values(games).some(game=>game.blocks(x,z))&&!obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.25)}
+function allowed(x,z){
+ return x>parkBounds.left&&x<parkBounds.right&&z>parkBounds.back&&z<parkBounds.front&&
+  !visitBlockedRide(x,z)&&!obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.25);
+}
+function visitBlockedRide(x,z){
+ for(const id of blockedRides)if(inRideFootprint(id,x,z,.18))return true;
+ return false;
+}
 function step(p,dx,dz){
  const x=p.x+dx,z=p.z+dz;
  if(allowed(x,z)){p.x=x;p.z=z}
@@ -710,9 +742,9 @@ function openActivity(id){
 }
 function closeActivity(){
  if(!activeGame)return;
- const [x,z]=activeGame.entry;
+ const {id,entry}=activeGame;
  activeGame.exit();activeGame=null;phase='walk';clearInput();
- you.g.position.set(x,0,z);friend.g.position.set(x+.45,0,z+.51);
+ returnToGate(id,entry);
  for(const person of [you,friend])stand(person);
  controls.select('walk');resize();rideUI();
 }
@@ -843,13 +875,8 @@ function showSeats(){
   }
   return {seat,pin};
  });
- if(rideId==='coaster')controls.pointWalk(0,-1);
- if(rideId==='carousel')controls.pointWalk(-1,0);
- if(rideId==='wheel')controls.pointWalk(.22,-1);
- if(rideId==='cups')controls.pointWalk(0,1);
- if(rideId==='tower')controls.pointWalk(-1,0);
- if(rideId==='ship')controls.pointWalk(0,-1);
- if(rideId==='swings')controls.pointWalk(1,0);
+ const [x,z]=rides.board[rideId],[cx,cz]=rideLocations[rideId];
+ controls.pointWalk(cx-x,cz-z);
  rideUI();
 }
 
@@ -919,10 +946,20 @@ function chooseView(mode){
  controls.select(mode);
  resize();rideUI();
 }
+function returnToGate(id,[x,z]){
+ you.g.position.set(x,0,z);
+ const [cx,cz]=rideLocations[id],heading=Math.atan2(x-cx,z-cz);
+ const forwardX=Math.sin(heading),forwardZ=Math.cos(heading);
+ for(const side of [-.82,.82,0]){
+  const fx=x+forwardX*.6+forwardZ*side,fz=z+forwardZ*.6-forwardX*side;
+  if(allowed(fx,fz)){friend.g.position.set(fx,0,fz);return}
+ }
+ friend.g.position.copy(you.g.position);
+}
+
 function resetWalkAtGate(){
  rides.releaseStation();rides.resetExtra(rideId);
- const [x,z]=rides.board[rideId];
- you.g.position.set(x,0,z);friend.g.position.set(x+.48,0,z+.55);
+ returnToGate(rideId,rides.board[rideId]);
  for(const p of [you,friend]){stand(p);p.head.position.set(0,.83,0)}
  riders=[];rideId=null;phase='walk';
  controls.select('walk');resize();rideUI();
