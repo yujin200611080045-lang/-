@@ -19,11 +19,17 @@ const widgetIds=widgets.map(({id})=>id);
 const original=['clock','weather',...appIds];
 
 export function normalizeDesktop(input){
- const keys=[...appIds,...widgetIds];
- const order=Array.isArray(input?.order)?[...new Set(input.order.filter(id=>keys.includes(id)))]:[...original];
- for(const id of appIds)if(!order.includes(id))order.push(id);
+ const keys=new Set([...appIds,...widgetIds]);
+ const assigned=new Set();
+ const stored=Array.isArray(input?.pages)?input.pages:[Array.isArray(input?.order)?input.order:original];
+ const pages=[0,1].map(index=>(Array.isArray(stored[index])?stored[index]:[]).filter(id=>{
+  if(!keys.has(id)||assigned.has(id))return false;
+  assigned.add(id);
+  return true;
+ }));
+ for(const id of appIds)if(!assigned.has(id))pages[0].push(id);
  return {
-  order,
+  pages,
   style:styles.some(s=>s.id===input?.style)?input.style:'paper',
   note:typeof input?.note==='string'?input.note.slice(0,240):'',
  };
@@ -57,21 +63,52 @@ export function openDesktopNote(text,onSave){
  dialog.showModal();
 }
 
-export function attachDesktopDrag(grid,shell,onMove){
- let press,settling=false,suppressUntil=0;
+export function attachDesktopDrag(root,initialPage,onPage,onMove){
+ const viewport=root.querySelector('.beDesktopPages');
+ const pages=Array.from(viewport.children);
+ const grids=pages.map(page=>page.querySelector('.beApps'));
+ const indicators=Array.from(root.querySelectorAll('.bePageDot'));
+ let press,settling=false,suppressUntil=0,activePage=initialPage;
  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
  const slides=new WeakMap();
  const getTile=target=>target?.closest?.('[data-desktop-item]');
- const layout=Array.from(grid.children).filter(tile=>tile.dataset.desktopItem);
- const nextTile=tile=>layout[layout.indexOf(tile)+1]??null;
+ const layouts=grids.map(grid=>Array.from(grid.children));
+ const order=()=>layouts.map(layout=>layout.map(tile=>tile.dataset.desktopItem));
+ const nextTile=(layout,tile)=>layout[layout.indexOf(tile)+1]??null;
+
+ function showPage(index){
+  activePage=index;
+  pages.forEach((page,i)=>{page.inert=i!==index});
+  indicators.forEach((dot,i)=>{
+   if(i===index)dot.setAttribute('aria-current','page');
+   else dot.removeAttribute('aria-current');
+  });
+  onPage(index);
+ }
+ function turnPage(index,smooth=false){
+  viewport.scrollTo({left:index*viewport.clientWidth,behavior:smooth&&!reducedMotion.matches?'smooth':'instant'});
+  if(!smooth||reducedMotion.matches)showPage(index);
+ }
+ showPage(initialPage);
+ turnPage(initialPage);
+ viewport.addEventListener('scroll',()=>{
+  if(!press?.ghost&&viewport.clientWidth)showPage(viewport.scrollLeft>=viewport.clientWidth/2?1:0);
+ },{passive:true});
+ const observer=new ResizeObserver(()=>{
+  if(!root.isConnected){observer.disconnect();return}
+  if(Math.abs(viewport.scrollLeft-activePage*viewport.clientWidth)>1)turnPage(activePage);
+ });
+ observer.observe(viewport);
+ indicators.forEach((dot,i)=>{dot.onclick=()=>{if(!press?.ghost)turnPage(i,true)}});
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
  function animate(tile,frames,ms){
   if(reducedMotion.matches||!tile.animate)return null;
   return tile.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.8,.2,1)'});
  }
- function shift(tile,before){
-  if(tile===before||nextTile(tile)===before)return;
+ function shift(index,tile,before){
+  const layout=layouts[index];
+  if(tile===before||nextTile(layout,tile)===before)return;
   const others=layout.filter(other=>other!==tile);
   const positions=others.map(other=>other.getBoundingClientRect());
   others.forEach(other=>slides.get(other)?.cancel());
@@ -88,7 +125,8 @@ export function attachDesktopDrag(grid,shell,onMove){
   }
  }
 
- function commitLayout(){
+ function commitLayout(index){
+  const grid=grids[index],layout=layouts[index];
   let at=grid.firstElementChild;
   for(const tile of layout){
    if(tile!==at)grid.insertBefore(tile,at);
@@ -97,11 +135,11 @@ export function attachDesktopDrag(grid,shell,onMove){
   }
  }
 
- function findSlot(cursor){
-  const gridBox=grid.getBoundingClientRect();
+ function findSlot(index,cursor){
+  const gridBox=grids[index].getBoundingClientRect();
   const x=cursor.x-gridBox.left,y=cursor.y-gridBox.top;
   // Use layout positions so moving tiles never change their own drop targets.
-  for(const tile of layout){
+  for(const tile of layouts[index]){
    const left=tile.offsetLeft,top=tile.offsetTop,width=tile.offsetWidth,height=tile.offsetHeight;
    const insetX=Math.min(14,width*.14),insetY=Math.min(10,height*.12);
    if(x>=left+insetX&&x<=left+width-insetX&&y>=top+insetY&&y<=top+height-insetY)return tile;
@@ -114,37 +152,57 @@ export function attachDesktopDrag(grid,shell,onMove){
   state.ghostTransform='translate3d('+x+'px,'+y+'px,0) scale(1.045)';
   state.ghost.style.transform=state.ghostTransform;
  }
- function updateLayout(state){
-  const slot=state.lastSlot;
-  if(slot&&distance(state.cursor,slot)<9&&Math.abs(shell.scrollTop-slot.scroll)<8)return;
-  const target=findSlot(state.cursor);
-  if(!target||target===state.tile)return;
-  const below=layout.indexOf(target)>layout.indexOf(state.tile);
-  shift(state.tile,below?nextTile(target):target);
-  state.lastSlot={...state.cursor,scroll:shell.scrollTop};
+ function transfer(state,to){
+  const from=state.page,tile=state.tile;
+  layouts[from].splice(layouts[from].indexOf(tile),1);
+  layouts[to].push(tile);
+  grids[to].append(tile);
+  commitLayout(from);
+  commitLayout(to);
+  delete grids[from].dataset.dragging;
+  grids[to].dataset.dragging='true';
+  state.page=to;
+  state.lastSlot=null;
+  turnPage(to);
  }
- function frame(){
+ function updateLayout(state){
+  const {page,cursor}=state,scroll=pages[page].scrollTop;
+  const slot=state.lastSlot;
+  if(slot&&distance(cursor,slot)<9&&Math.abs(scroll-slot.scroll)<8)return;
+  const target=findSlot(page,cursor);
+  if(!target||target===state.tile)return;
+  const layout=layouts[page];
+  const below=layout.indexOf(target)>layout.indexOf(state.tile);
+  shift(page,state.tile,below?nextTile(layout,target):target);
+  state.lastSlot={...cursor,scroll};
+ }
+ function frame(now){
   if(!press?.ghost)return;
-  if(!grid.isConnected){finish();return}
-  const {cursor}=press;
-  const box=shell.getBoundingClientRect(),margin=46;
+  if(!root.isConnected){finish();return}
+  const state=press,{cursor}=state;
+  const width=document.documentElement.clientWidth;
+  const next=state.page===0&&cursor.x>=width-28?1:
+   state.page===1&&cursor.x<=28?0:null;
+  if(next!==state.edge){state.edge=next;state.edgeStart=now}
+  if(next!==null&&now-state.edgeStart>=400)transfer(state,next);
+  const page=pages[state.page],box=page.getBoundingClientRect(),margin=46;
   const delta=cursor.y<box.top+margin?-Math.min(11,(box.top+margin-cursor.y)/5):
    cursor.y>box.bottom-margin?Math.min(11,(cursor.y-box.bottom+margin)/5):0;
-  const before=shell.scrollTop;
-  if(delta&&shell.scrollHeight>shell.clientHeight)shell.scrollTop+=delta;
-  if(press.moved||before!==shell.scrollTop){
-   updateLayout(press);
-   placeGhost(press);
-   press.moved=false;
+  const before=page.scrollTop;
+  if(delta&&page.scrollHeight>page.clientHeight)page.scrollTop+=delta;
+  if(state.moved||before!==page.scrollTop){
+   updateLayout(state);
+   placeGhost(state);
+   state.moved=false;
   }
-  press.frame=requestAnimationFrame(frame);
+  state.frame=requestAnimationFrame(frame);
  }
 
  function activate(){
-  if(!press||!grid.isConnected)return;
+  if(!press||!root.isConnected)return;
   const {tile}=press;
   const selection=window.getSelection();
-  if(selection?.anchorNode&&grid.contains(selection.anchorNode))selection.removeAllRanges();
+  if(selection?.anchorNode&&root.contains(selection.anchorNode))selection.removeAllRanges();
   press.box=tile.getBoundingClientRect();
   const ghost=tile.cloneNode(true);
   ghost.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
@@ -154,21 +212,22 @@ export function attachDesktopDrag(grid,shell,onMove){
   ghost.inert=true;
   ghost.classList.add('beDragGhost');
   ghost.style.width=press.box.width+'px';
-  grid.append(ghost);
+  root.append(ghost);
   press.ghost=ghost;
   tile.dataset.beDragging='true';
-  grid.dataset.dragging='true';
+  grids[press.page].dataset.dragging='true';
   if(press.mouse){
-   try{grid.setPointerCapture(press.id)}catch{}
+   try{viewport.setPointerCapture(press.id)}catch{}
   }
   placeGhost(press);
   press.frame=requestAnimationFrame(frame);
  }
 
  function begin(tile,cursor,id,mouse){
-  if(!tile||tile.parentElement!==grid||press||settling)return;
+  const page=grids.indexOf(tile?.parentElement);
+  if(page<0||page!==activePage||press||settling)return;
   suppressUntil=0;
-  press={tile,cursor,origin:cursor,id,mouse,next:nextTile(tile),original:layout.map(el=>el.dataset.desktopItem)};
+  press={tile,cursor,origin:cursor,id,mouse,page,from:page,next:nextTile(layouts[page],tile),original:order(),edge:null};
   press.timer=setTimeout(activate,365);
  }
  function finish(drop=false){
@@ -178,12 +237,15 @@ export function attachDesktopDrag(grid,shell,onMove){
   clearTimeout(state.timer);
   if(!state.ghost)return false;
   cancelAnimationFrame(state.frame);
-  if(state.mouse&&grid.hasPointerCapture?.(state.id))grid.releasePointerCapture(state.id);
+  if(state.mouse&&viewport.hasPointerCapture?.(state.id))viewport.releasePointerCapture(state.id);
   if(drop&&state.moved){updateLayout(state);placeGhost(state)}
-  if(!drop&&grid.isConnected)shift(state.tile,state.next);
-  const next=layout.map(tile=>tile.dataset.desktopItem);
-  const changed=drop&&next.some((id,i)=>id!==state.original[i]);
-  delete grid.dataset.dragging;
+  if(!drop&&root.isConnected){
+   if(state.page!==state.from)transfer(state,state.from);
+   shift(state.page,state.tile,state.next);
+  }
+  const next=order();
+  const changed=drop&&next.some((page,i)=>page.length!==state.original[i].length||page.some((id,j)=>id!==state.original[i][j]));
+  delete grids[state.page].dataset.dragging;
   suppressUntil=Date.now()+450;
   settling=true;
   const box=state.tile.getBoundingClientRect();
@@ -194,7 +256,7 @@ export function attachDesktopDrag(grid,shell,onMove){
   const clear=()=>{
    state.ghost.remove();
    delete state.tile.dataset.beDragging;
-   commitLayout();
+   commitLayout(state.page);
   };
   const animationDone=landing?landing.finished.then(clear,clear):Promise.resolve(clear());
   const saved=changed?onMove(next,state.tile.dataset.desktopItem):undefined;
@@ -209,50 +271,58 @@ export function attachDesktopDrag(grid,shell,onMove){
   return Boolean(press.ghost);
  }
 
- grid.addEventListener('touchstart',e=>{
+ viewport.addEventListener('touchstart',e=>{
   if(e.touches.length!==1){finish();return}
   const p=e.changedTouches[0];
   begin(getTile(e.target),{x:p.clientX,y:p.clientY},p.identifier,false);
  },{passive:true});
- grid.addEventListener('touchmove',e=>{
+ viewport.addEventListener('touchmove',e=>{
   if(!press||press.mouse)return;
   const p=Array.from(e.touches).find(t=>t.identifier===press.id);
   if(p&&move({x:p.clientX,y:p.clientY})&&e.cancelable)e.preventDefault();
  },{passive:false});
- grid.addEventListener('touchend',e=>{
+ viewport.addEventListener('touchend',e=>{
   if(press&&!press.mouse&&Array.from(e.changedTouches).some(t=>t.identifier===press.id)&&finish(true)&&e.cancelable)e.preventDefault();
  },{passive:false});
- grid.addEventListener('touchcancel',()=>finish());
- grid.addEventListener('pointerdown',e=>{
+ viewport.addEventListener('touchcancel',()=>finish());
+ viewport.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch'&&e.button===0)begin(getTile(e.target),{x:e.clientX,y:e.clientY},e.pointerId,true);
  });
- grid.addEventListener('pointermove',e=>{
+ viewport.addEventListener('pointermove',e=>{
   if(press?.mouse&&press.id===e.pointerId&&move({x:e.clientX,y:e.clientY}))e.preventDefault();
  });
- grid.addEventListener('pointerup',e=>{if(press?.mouse&&press.id===e.pointerId)finish(true)});
- grid.addEventListener('pointerleave',()=>{if(press?.mouse&&!press.ghost)finish()});
- grid.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch')finish()});
- grid.addEventListener('lostpointercapture',()=>{if(press?.mouse)finish()});
+ viewport.addEventListener('pointerup',e=>{if(press?.mouse&&press.id===e.pointerId)finish(true)});
+ viewport.addEventListener('pointerleave',()=>{if(press?.mouse&&!press.ghost)finish()});
+ viewport.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch')finish()});
+ viewport.addEventListener('lostpointercapture',()=>{if(press?.mouse)finish()});
  for(const type of ['contextmenu','selectstart','dragstart']){
-  grid.addEventListener(type,e=>{if(getTile(e.target))e.preventDefault()});
+  viewport.addEventListener(type,e=>{if(getTile(e.target))e.preventDefault()});
  }
- grid.addEventListener('click',e=>{
+ viewport.addEventListener('click',e=>{
   if(Date.now()<suppressUntil&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressUntil=0}
  },true);
- grid.addEventListener('keydown',e=>{
+ viewport.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&press?.ghost){e.preventDefault();finish();return}
   if(!e.altKey||!/^Arrow/.test(e.key)||press||settling)return;
   const source=getTile(e.target);
   if(!source)return;
+  const index=grids.indexOf(source.parentElement),layout=layouts[index];
   const reverse=e.key==='ArrowLeft'||e.key==='ArrowUp';
   const target=layout[layout.indexOf(source)+(reverse?-1:1)];
-  if(!target?.dataset.desktopItem)return;
+  if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+   const to=reverse?0:1;
+   if(to===index)return;
+   transfer({tile:source,page:index},to);
+   delete grids[to].dataset.dragging;
+  }else{
+   if(!target)return;
+   shift(index,source,reverse?target:nextTile(layout,target));
+   commitLayout(index);
+  }
   e.preventDefault();
-  shift(source,reverse?target:nextTile(target));
-  commitLayout();
   e.target.focus({preventScroll:true});
   settling=true;
-  Promise.resolve(onMove(layout.map(tile=>tile.dataset.desktopItem),source.dataset.desktopItem)).finally(()=>{settling=false});
+  Promise.resolve(onMove(order(),source.dataset.desktopItem)).then(()=>{settling=false},()=>{settling=false});
  });
 }
 
