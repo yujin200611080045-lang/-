@@ -23,7 +23,6 @@ export function createParkCamera(camera){
   const frame=new T.Quaternion();
   const direction=new T.Vector3();
   const selfieStart=new T.Vector3();
-  const selfiePoint=new T.Vector3();
   let mode='walk';
   let fresh=true;
   let lookAtMate=true;
@@ -41,8 +40,8 @@ export function createParkCamera(camera){
     const o=orbit[mode];
     if(mode==='ring')return;
     if(mode==='selfie'){
-      o.yaw=range(o.yaw-x*1.25/span,-.04,.04);
-      o.pitch=range(o.pitch-y*1.25/span,-.04,.04);
+      o.yaw=range(o.yaw-x*2.7/span,-.70,.70);
+      o.pitch=range(o.pitch-y*1.6/span,-.32,.32);
       return;
     }
     // Drag toward the direction the lens should look.
@@ -66,7 +65,7 @@ export function createParkCamera(camera){
     offsets.yaw=offsets.pitch=0;
   }
 
-  function update(dt,you,friend,{isBoarding=false,onRide=false,selfieLens,selfieAmount=1,selfieHand,ringStall}={}){
+  function update(dt,you,friend,{isBoarding=false,onRide=false,selfieLens,selfieAmount=1,selfieTarget,ringStall}={}){
     const wanted=orbit[mode];
     const blend=1-Math.exp(-dt*17);
     offsets.yaw=wrap(offsets.yaw+wrap(wanted.yaw-offsets.yaw)*blend);
@@ -80,6 +79,13 @@ export function createParkCamera(camera){
       camera.position.copy(ringStall.localToWorld(pose));
       camera.up.copy(UP);
       camera.lookAt(ringStall.localToWorld(target));
+    }else if(mode==='selfie'&&selfieLens){
+      you.g.getWorldQuaternion(frame);
+      camera.up.copy(UP).applyQuaternion(frame);
+      camera.position.copy(selfieStart).lerp(selfieLens,selfieAmount);
+      camera.lookAt(selfieTarget||primary);
+      camera.fov=59;
+      camera.updateProjectionMatrix();
     }else if(!onRide){
       target.copy(primary);
       target.y-=.30;
@@ -108,30 +114,6 @@ export function createParkCamera(camera){
         side.crossVectors(face,camera.up).normalize();
         if(side.lengthSq()>.01)face.applyAxisAngle(side,offsets.pitch);
         camera.lookAt(target.copy(camera.position).add(face));
-      }else if(mode==='selfie'&&selfieLens){
-        camera.position.copy(selfieStart).lerp(selfieLens,.90+.10*selfieAmount);
-        camera.up.copy(tilted);
-        target.copy(primary).lerp(companion,.45).addScaledVector(tilted,-.073);
-        face.copy(target).sub(camera.position).applyAxisAngle(tilted,offsets.yaw);
-        side.crossVectors(face,tilted).normalize();
-        if(side.lengthSq()>.01)face.applyAxisAngle(side,offsets.pitch);
-        camera.lookAt(target.copy(camera.position).add(face));
-        camera.updateMatrixWorld();
-        let framing=.37;
-        for(const [center,person] of [[primary,you],[companion,friend]]){
-          selfiePoint.copy(center).applyMatrix4(camera.matrixWorldInverse);
-          const radius=person.g.scale.x*.265;
-          const depth=Math.max(.14,-selfiePoint.z-radius*.46);
-          const x=(Math.abs(selfiePoint.x)+radius)/(depth*camera.aspect*.95);
-          const y=(Math.abs(selfiePoint.y+radius*.18)+radius)/(depth*.93);
-          framing=Math.max(framing,x,y);
-        }
-        // Keep the raised hand at the edge of the same composition as both faces.
-        selfieHand.getWorldPosition(selfiePoint).applyMatrix4(camera.matrixWorldInverse);
-        const handDepth=Math.max(.14,-selfiePoint.z);
-        framing=Math.max(framing,Math.abs(selfiePoint.y)/(handDepth*.79));
-        camera.fov=T.MathUtils.radToDeg(2*Math.atan(framing));
-        camera.updateProjectionMatrix();
       }else{
         target.copy(primary).lerp(companion,.5).addScaledVector(tilted,-.21);
         face.set(Math.sin(offsets.yaw)*Math.cos(offsets.pitch),Math.sin(offsets.pitch),Math.cos(offsets.yaw)*Math.cos(offsets.pitch));
@@ -149,5 +131,5 @@ export function createParkCamera(camera){
     return offsets.yaw;
   }
 
-  return {select, drag, zoom, pointWalk, setMate, update, get mode(){return mode},get walkingYaw(){return offsets.yaw}};
+  return {select, drag, zoom, pointWalk, setMate, update, get mode(){return mode},get walkingYaw(){return offsets.yaw},get selfieTurn(){return orbit.selfie.yaw},get selfieTilt(){return orbit.selfie.pitch}};
 }

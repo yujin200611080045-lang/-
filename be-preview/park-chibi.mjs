@@ -40,7 +40,7 @@ function cloneRig(source){
 
 function partName(node){return node.name.replaceAll(' ','_')}
 
-export function attachChibi(person,source,{companion=false}={}){
+export function attachChibi(person,source,{companion=false,walkClip}={}){
   const model=cloneRig(source);
   model.updateMatrixWorld(true);
   const bones=new Map(),parts=new Map();
@@ -58,7 +58,16 @@ export function attachChibi(person,source,{companion=false}={}){
     return {bone,joint,rest:bone.quaternion.clone(),boneSpace,inverse:boneSpace.clone().invert()};
   };
   const head=requireBone('head');
-  const bindings=[bind(head,person.head)];
+  const chest=requireBone('chest');
+  const restHead=head.getWorldPosition(new T.Vector3());
+  const eye=new T.Group();
+  eye.position.copy(head.worldToLocal(restHead.add(new T.Vector3(0,.39,.31))));
+  head.add(eye);
+  const bindings=[bind(head,person.head),bind(chest,person.hips)];
+  const tracks=Object.entries(walkClip?.tracks??{}).map(([name,keys])=>{
+    const bone=requireBone(name);
+    return {name,bone,rest:bone.quaternion.clone(),keys};
+  });
   const handAnchors=[];
   for(const [i,side] of ['R','L'].entries()){
     for(const [name,joint] of [
@@ -129,22 +138,29 @@ export function attachChibi(person,source,{companion=false}={}){
   model.scale.setScalar(scale);
   setLook(person.look);
 
-  const q=new T.Quaternion();
-  const headStart=head.position.clone();
-  const headParentInverse=bindings[0].boneSpace.clone().multiply(bindings[0].rest.clone().invert()).invert();
-  const tilt=new T.Vector3();
+  const q=new T.Quaternion(),next=new T.Quaternion();
   function update(){
     model.position.y=floor+(person.hips.position.y-.63)*.68;
+    for(const {bone,rest} of tracks)bone.quaternion.copy(rest);
     for(const {bone,joint,rest,boneSpace,inverse} of bindings){
       q.copy(inverse).multiply(joint.quaternion).multiply(boneSpace);
       bone.quaternion.copy(rest).multiply(q);
     }
-    tilt.set(person.head.position.x/scale,0,person.head.position.z/scale);
-    tilt.applyQuaternion(headParentInverse);
-    head.position.copy(headStart).addScaledVector(tilt,.58);
+    const walking=person.gaitActive?person.gaitWeight??0:0;
+    if(!walking||!tracks.length)return;
+    const normalized=(person.gaitTime%walkClip.duration)/walkClip.duration;
+    for(const {name,bone,rest,keys} of tracks){
+      if((person.gaitHand===-1&&name.endsWith('.R')||person.gaitHand===1&&name.endsWith('.L'))&&
+         (name.startsWith('upper_arm')||name.startsWith('forearm')||name.startsWith('hand')))continue;
+      const frame=normalized*(keys.length-1);
+      const i=Math.floor(frame);
+      q.fromArray(keys[i]).slerp(next.fromArray(keys[i+1]??keys[0]),frame-i);
+      next.copy(rest).multiply(q);
+      bone.quaternion.slerp(next,walking);
+    }
   }
   update();
-  return {model,update,setLook,dispose(){
+  return {model,eye,update,setLook,dispose(){
     model.removeFromParent();
     person.hands=originalHands;
     for(const [material,visible] of originalMaterials)material.visible=visible;
