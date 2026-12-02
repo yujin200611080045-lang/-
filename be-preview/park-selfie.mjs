@@ -278,11 +278,15 @@ export function createParkSelfie(you,friend,lead,mate){
   person.g.worldToLocal(people[1-i].g.getWorldPosition(scratch));
   const index=i===0?1-hand:(pose==='pairHeart'||pose==='shoulder'||pose==='waist'?(scratch.x<0?0:1):1);
   const sign=index===0?-1:1;
-  const lift={peace:1.31,heart:1.14,cheek:1.24,wave:1.29};
+  const lift={peace:1.31,heart:1.14,wave:1.29};
   let strength=0;
-  if(pose in lift){
+  if(pose==='cheek'||Object.hasOwn(lift,pose)){
    const cheek=pose==='cheek';
-   v.set(sign*(cheek?.284:pose==='heart'?.283:.37),lift[pose],cheek?.227:.223);
+   if(cheek){
+    const head=i===0?leadHead:mateHead;
+    head.localToWorld(v.set(sign*.37,.045,.50));
+    person.g.worldToLocal(v);
+   }else v.set(sign*(pose==='heart'?.283:.37),lift[pose],.223);
    if(pose==='wave')v.x+=Math.sin(elapsed*7)*.041;
    strength=weight;
   }else if(pose==='pairHeart'){
@@ -296,7 +300,7 @@ export function createParkSelfie(you,friend,lead,mate){
    strength=weight;
   }else if(pose==='shoulder'||pose==='waist'){
    const theirSign=scratch.x<0?1:-1;
-   people[1-i].g.localToWorld(v.set(theirSign*.17,pose==='shoulder'?1.02:.80,-.066));
+   people[1-i].g.localToWorld(v.set(theirSign*(pose==='shoulder'?.212:.19),pose==='shoulder'?.935:.805,pose==='shoulder'?.23:.15));
    person.g.worldToLocal(v);
    if(v.lengthSq()>0&&Math.abs(scratch.x)<1)strength=weight;
   }
@@ -308,8 +312,13 @@ export function createParkSelfie(you,friend,lead,mate){
   if(state.strength>.003){
    person.g.localToWorld(wristGoal.copy(state.point));
    person.g.localToWorld(pole.set(sign*.40,.93,.04));
-   person.g.localToWorld(look.copy(state.point).add(v.set(pose==='cheek'?sign*.045:pose==='peace'?sign*.063:0,pose==='waist'?.035:.10,
-    pose==='shoulder'?-.055:pose==='cheek'?-.006:.022)));
+   if(pose==='cheek'){
+    const head=i===0?leadHead:mateHead;
+    head.localToWorld(look.set(sign*.31,.23,.49));
+   }else{
+    person.g.localToWorld(look.copy(state.point).add(v.set(pose==='peace'?sign*.063:0,
+     pose==='waist'?.035:.10,pose==='shoulder'?-.035:.022)));
+   }
    avatar.reachArm(index,wristGoal,pole,look,state.strength,.95);
   }
   const fingers=gestures[pose]??fingerRest;
