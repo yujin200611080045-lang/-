@@ -3,6 +3,10 @@ export const apps=[
  ['cards','角色卡'],['masks','面具'],['individual','个体档案'],['research','实验室'],
  ['settings','设置'],['beautify','美化'],
 ];
+export const dockApps=apps.filter(([id])=>id!=='album');
+export const dockLimit=4;
+const defaultDock=['social','outing','settings'];
+
 export const widgets=[
  {id:'clock',name:'时钟与头像',description:'本机时间和当前面具。'},
  {id:'weather',name:'倒悬山脉',description:'显示本地天气与高低温。'},
@@ -30,6 +34,9 @@ export function normalizeDesktop(input){
  for(const id of appIds)if(!assigned.has(id))pages[0].push(id);
  return {
   pages,
+  dock: Array.isArray(input?.dock)
+   ? [...new Set(input.dock.filter(id=>dockApps.some(([key])=>key===id)))].slice(0,dockLimit)
+   : [...defaultDock],
   style:styles.some(s=>s.id===input?.style)?input.style:'paper',
   note:typeof input?.note==='string'?input.note.slice(0,240):'',
  };
