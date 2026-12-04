@@ -24,17 +24,8 @@ export function loadAvatarModel() {
 function avatarMaterial(source, geometry) {
   const name = source.name;
   if (name === 'AvatarSkin' || name.startsWith('Outfit')) {
-    // Use one hard shadow band. A shared light direction keeps wardrobe and park consistent.
     const material = new T.MeshToonMaterial({ name, toneMapped: false });
-    material.onBeforeCompile = shader => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-        vec3 avatarKey = normalize(mat3(viewMatrix) * vec3(-0.35, 0.71, 0.60));
-        float avatarShade = mix(0.65, 1.0, step(0.21, dot(normal, avatarKey)));
-        outgoingLight = diffuseColor.rgb * avatarShade;
-        #include <opaque_fragment>
-      `);
-    };
-    material.customProgramCacheKey = () => 'avatar-one-shadow';
+    useCelLighting(material, false);
     return material;
   }
 
@@ -57,7 +48,22 @@ function avatarMaterial(source, geometry) {
   return material;
 }
 
-export function instantiateAvatar(source) {
+// Keep one hard shadow band. The wardrobe's pedestal fills the shadow from below.
+function useCelLighting(material, wardrobeLight) {
+  const direction = wardrobeLight ? '-0.22, 0.24, 0.95' : '-0.35, 0.71, 0.60';
+  const shade = wardrobeLight && material.name === 'AvatarSkin' ? '0.84' : '0.65';
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 avatarKey = normalize(mat3(viewMatrix) * vec3(${direction}));
+      float avatarShade = mix(${shade}, 1.0, step(0.21, dot(normal, avatarKey)));
+      outgoingLight = diffuseColor.rgb * avatarShade;
+      #include <opaque_fragment>
+    `);
+  };
+  material.customProgramCacheKey = () => `avatar-one-shadow:${direction}:${shade}`;
+}
+
+export function instantiateAvatar(source, { wardrobeLight = false } = {}) {
   const model = source.clone(true);
   const originals = [], copies = [];
   source.traverse(node => originals.push(node));
@@ -72,6 +78,7 @@ export function instantiateAvatar(source) {
       const material = original.material.clone();
       material.onBeforeCompile = original.material.onBeforeCompile;
       material.customProgramCacheKey = original.material.customProgramCacheKey;
+      if (wardrobeLight && material.isMeshToonMaterial) useCelLighting(material, true);
       materials.set(original.material, material);
     }
     copy.material = materials.get(original.material);

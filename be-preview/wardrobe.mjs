@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import { loadAvatarModel, instantiateAvatar, applyAvatarLook, disposeAvatar } from './avatar-model.mjs';
+import { loadAvatarModel, instantiateAvatar, applyAvatarLook, disposeAvatar } from './avatar-model.mjs?v=02';
 import { normalizeLook } from './avatar-look.mjs';
 
 const get = id => document.getElementById(id);
@@ -131,24 +131,59 @@ get('file').onchange = async event => {
   }
 };
 
+function createPedestal(scene) {
+  const pad = new T.Group();
+  scene.add(pad);
+  function addDisk(radius, depth, y, color, emissive = 0, intensity = 0) {
+    const disk = new T.Mesh(new T.CylinderGeometry(radius, radius, depth, 96),
+      new T.MeshStandardMaterial({ color, roughness: .46, metalness: .21, emissive, emissiveIntensity: intensity }));
+    disk.position.y = y;
+    pad.add(disk);
+  }
+  addDisk(.655, .135, -.102, 0x25232e);
+  addDisk(.635, .029, -.032, 0xb5aaff, 0x9887f0, 1);
+  addDisk(.608, .020, -.011, 0x39354d);
+  const rim = new T.Mesh(new T.TorusGeometry(.54, .010, 8, 96),
+    new T.MeshBasicMaterial({ color: 0xe2d9ff }));
+  rim.rotation.x = -Math.PI / 2;
+  rim.position.y = .001;
+  pad.add(rim);
+  const spill = new T.Mesh(new T.ConeGeometry(.59, .61, 64, 1, true),
+    new T.ShaderMaterial({
+      transparent: true, depthWrite: false, side: T.BackSide, blending: T.AdditiveBlending,
+      vertexShader: `varying vec2 tex;
+        void main() { tex = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+      fragmentShader: `varying vec2 tex;
+        void main() { gl_FragColor = vec4(.60, .46, 1., .12 * pow(1. - tex.y, 2.6)); }`,
+    }));
+  spill.position.y = .303;
+  pad.add(spill);
+  const light = new T.PointLight(0xd5c9ff, 1.55, 3.2, 2);
+  light.position.set(0, .10, .31);
+  scene.add(light, new T.HemisphereLight(0xfff5ef, 0xa7a2c9, 2.15));
+  return pad;
+}
+
 async function showAvatar() {
   const source = await loadAvatarModel();
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   preview.append(renderer.domElement);
   const scene = new T.Scene();
-  model = instantiateAvatar(source);
+  const pad = createPedestal(scene);
+  model = instantiateAvatar(source, { wardrobeLight: true });
   scene.add(model);
   const bounds = new T.Box3().setFromObject(model, true);
-  const center = bounds.getCenter(new T.Vector3());
+  model.position.y = -bounds.min.y;
   const height = bounds.max.y - bounds.min.y;
+  const centerY = (height - .17) / 2;
   const camera = new T.PerspectiveCamera(32, 1, .01, 40);
   function resize() {
     const width = preview.clientWidth, viewHeight = preview.clientHeight;
     camera.aspect = width / viewHeight;
     const fit = Math.min(1, camera.aspect * 1.6);
-    camera.position.set(0, center.y + height * .03, height * 2.03 / fit);
-    camera.lookAt(0, center.y, 0);
+    camera.position.set(0, centerY + height * .23, height * 2.12 / fit);
+    camera.lookAt(0, centerY, 0);
     camera.updateProjectionMatrix();
     renderer.setSize(width, viewHeight, false);
   }
@@ -178,6 +213,11 @@ async function showAvatar() {
     renderer.setAnimationLoop(null);
     observer.disconnect();
     disposeAvatar(model);
+    pad.traverse(node => {
+      if (!node.isMesh) return;
+      node.geometry.dispose();
+      node.material.dispose();
+    });
     renderer.dispose();
   }, { once: true });
   get('hint').textContent = '拖动小人旋转';
