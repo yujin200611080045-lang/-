@@ -1,0 +1,26 @@
+export const avatarOutfits = {
+  casual: { label: '短袖短裤', top: 'OutfitTopTee', bottom: 'OutfitBottomShorts' },
+  long: { label: '长袖长裤', top: 'OutfitTopLong', bottom: 'OutfitBottomPants' },
+};
+
+export const isAvatarColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+
+export function normalizeLook(value, kind = 'mask') {
+  const input = value ?? {};
+  const look = {
+    outfit: 'casual',
+    skin: '#e4bca3',
+    topColor: kind === 'card' ? '#e9e2d5' : '#7693aa',
+    bottomColor: '#474650',
+    shoes: '#e9e2d5',
+    height: 100,
+  };
+  for (const key of ['skin', 'topColor', 'bottomColor', 'shoes']) {
+    if (isAvatarColor(input[key])) look[key] = input[key].toLowerCase();
+  }
+  if (Object.hasOwn(avatarOutfits, input.outfit)) look.outfit = input.outfit;
+  if (input.height != null && Number.isFinite(Number(input.height))) {
+    look.height = Math.min(112, Math.max(88, Math.round(Number(input.height))));
+  }
+  return look;
+}

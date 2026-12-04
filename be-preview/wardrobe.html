@@ -16,8 +16,8 @@ button,a{font:inherit;color:inherit;background:transparent;border:1px solid #666
 #preview.still-active canvas{visibility:hidden}
 #skinSettings{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 18px}
 #skinSettings label{display:flex;align-items:center;gap:11px}
-#skin{width:49px;height:44px;padding:5px;border:1px solid #666;border-radius:9px;color-scheme:dark;background:#1a1820}
-#skin::-webkit-color-swatch{border:0;border-radius:4px}#skin::-moz-color-swatch{border:0;border-radius:4px}
+#skinSettings input[type=color]{width:49px;height:44px;padding:5px;border:1px solid #666;border-radius:9px;color-scheme:dark;background:#1a1820}
+#skinSettings input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}#skinSettings input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
 #skinStatus{margin:0;flex-basis:100%;color:#bcbcbc;font-size:13px}#skinStatus:empty{display:none}#preview [hidden],#draft[hidden]{display:none}
 .views{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:8px 0 14px}.views button{font-size:13px;padding-inline:9px}.views button[aria-pressed=true]{background:white;color:black}
 section{border-top:1px solid #444;padding-top:15px;margin-top:18px}#draft{display:block;width:100%;max-height:290px;object-fit:contain;margin:12px 0;border-radius:6px;background:#191919}.actions{justify-content:flex-start;flex-wrap:wrap}
@@ -27,26 +27,26 @@ section{border-top:1px solid #444;padding-top:15px;margin-top:18px}#draft{displa
 <main>
 <header><button id="back" type="button">‹ 返回</button><h1>人物自定义</h1></header>
 <p id="owner"></p>
-<a href="./hair-studio.html?v=2">封存素体与三层发片</a>
-<div id="preview"><img id="still" src="./avatar-assets/stand-front.webp" alt="空白素体正面"></div>
-<div class="views" aria-label="素体视角">
+<div id="preview" aria-label="人物预览"></div>
+<div class="views" aria-label="人物视角">
 <button type="button" data-view="front" aria-pressed="true">正面</button>
 <button type="button" data-view="angle" aria-pressed="false">斜侧</button>
 <button type="button" data-view="side" aria-pressed="false">侧面</button>
 <button type="button" data-view="back" aria-pressed="false">背面</button>
 </div>
 <div class="views" aria-label="装扮试穿">
-<button type="button" data-outfit="base" aria-pressed="true">空白素体</button>
-<button type="button" data-outfit="teal" aria-pressed="false">青色挑染</button>
+<button type="button" data-outfit="casual" aria-pressed="true">短袖短裤</button>
+<button type="button" data-outfit="long" aria-pressed="false">长袖长裤</button>
 </div>
 <p id="hint">正在加载 3D 预览…</p>
-<p id="outfitStatus" role="status" hidden></p>
+
 <div id="skinSettings">
 <label>肤色 <input id="skin" type="color" value="#e4bca3" disabled></label>
-<button id="saveSkin" type="button" disabled>保存肤色</button>
+<label>上衣 <input id="topColor" type="color" value="#7693aa" disabled></label>
+<label>下装 <input id="bottomColor" type="color" value="#474650" disabled></label>
+<button id="saveLook" type="button" disabled>保存装扮</button>
 <p id="skinStatus" role="status"></p>
 </div>
-<a href="./avatar-assets/drawing-sheet.png" download="三头身空白素体四视图.png">下载四视图画稿底图</a>
 <section aria-labelledby="draftTitle">
 <h2 id="draftTitle">我的设计草稿</h2>
 <img id="draft" alt="当前形象的设计草稿" hidden>
@@ -58,6 +58,6 @@ section{border-top:1px solid #444;padding-top:15px;margin-top:18px}#draft{displa
 <p id="status" role="status"></p>
 </section>
 </main>
-<script type="module" src="./wardrobe.mjs?v=21"></script>
+<script type="module" src="./wardrobe.mjs?v=22"></script>
 </body>
 </html>

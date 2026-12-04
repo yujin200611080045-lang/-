@@ -215,21 +215,21 @@ for(let i=0;i<160&&trees.length<38;i++){
  cone(g,M.leaf,0,h*1.15,0,h*.33,h*.9);
  shadow(scene,x,z,.78,.65);block(x,z,.48);
 }
-const {buildPerson,normalizeLook}=await import('./avatar3d.mjs?v=03');
+const {buildPerson,normalizeLook}=await import('./avatar3d.mjs?v=04');
 let looks={};
 try{looks=JSON.parse(decodeURIComponent(location.hash.slice(1)))||{}}catch{}
 const roster=new Map((Array.isArray(looks.followers)?looks.followers:[])
  .filter(role=>role&&typeof role.id==='string'&&typeof role.name==='string')
  .map(role=>[role.id,role]));
 const selectedRole=roster.get(looks.followerId)||roster.values().next().value;
-const you=buildPerson(T,scene,looks.you,'mask',{seatJoints:true});
-const friend=buildPerson(T,scene,selectedRole?.look||looks.friend,'card',{seatJoints:true});
+const you=buildPerson(T,scene,looks.you,'mask');
+const friend=buildPerson(T,scene,selectedRole?.look||looks.friend,'card');
 const [spawnX,spawnZ]=parkSpawn;
 you.g.position.set(spawnX,0,spawnZ);friend.g.position.set(spawnX+1.1,0,spawnZ-.4);
 const ys=shadow(scene,spawnX,spawnZ,.48,.36),fs=shadow(scene,spawnX+1.1,spawnZ-.4,.48,.36);
 let chibiSource=null,leadAvatar=null,followingAvatar=null;
 try{
- const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=06');
+ const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=07');
  const clip=fetch('./park-assets/qq-original-walk.json').then(response=>{
   if(!response.ok)throw new Error('Could not load walk cycle');
   return response.json();
@@ -237,10 +237,11 @@ try{
  const [source,walkClip]=await Promise.all([loadChibiAsset(),clip]);
  chibiSource=source;
  leadAvatar=attachChibi(you,chibiSource,{walkClip});
- followingAvatar=attachChibi(friend,chibiSource,{companion:true,walkClip});
+ followingAvatar=attachChibi(friend,chibiSource,{walkClip});
 }catch(error){
- console.warn('Park character model could not be loaded',error);
- leadAvatar?.dispose();leadAvatar=followingAvatar=null;
+ leadAvatar?.dispose();
+ followingAvatar?.dispose();
+ throw error;
 }
 const picker=$('follower');
 for(const role of roster.values()){
@@ -1184,7 +1185,7 @@ function loop(now){
  if(disposed)return;
  raf=requestAnimationFrame(loop);
  if(document.hidden){last=now;return}
- const dt=Math.min(.05,(now-last)/1000);last=now;
+ const dt=T.MathUtils.clamp((now-last)/1000,0,.05);last=now;
  const stopped=['choose','boarding','starting'].includes(phase)?rideId:null;
  rides.advance(dt,stopped,phase==='riding'?rideId:null);
  games.golf?.advance(dt);

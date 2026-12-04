@@ -1,53 +1,17 @@
 import * as T from './park-vendor/three.module.js';
-import {GLTFLoader} from './park-vendor/GLTFLoader.js';
+import { applyAvatarLook, disposeAvatar, instantiateAvatar, loadAvatarModel } from './avatar-model.mjs';
 
-const HEIGHT=1.70;
-const HEAD_SCALE=.74;
-const PALETTE={
-  'Park_Hair':['hairColor','#276d73'],
-  'Park_Shirt':['topColor','#61b2c0'],
-  'Park_Shorts':['bottomColor','#315655'],
-};
-
-export async function loadChibiAsset(url=new URL('./park-assets/qq-cartoon-park.glb.gz',import.meta.url)){
-  const response=await fetch(url);
-  if(!response.ok||!response.body)throw new Error('Could not load park character');
-  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  const {scene}=await new GLTFLoader().parseAsync(bytes,'');
-  return scene;
-}
-
-function cloneRig(source){
-  const model=source.clone(true);
-  const originals=[],copies=[];
-  source.traverse(node=>originals.push(node));
-  model.traverse(node=>copies.push(node));
-  const nodes=new Map(originals.map((node,i)=>[node,copies[i]]));
-  const skeletons=new Map();
-  for(const original of originals){
-    if(!original.isSkinnedMesh)continue;
-    const clone=nodes.get(original);
-    if(!skeletons.has(original.skeleton)){
-      const skeleton=original.skeleton.clone();
-      skeleton.bones=original.skeleton.bones.map(bone=>nodes.get(bone));
-      skeletons.set(original.skeleton,skeleton);
-    }
-    clone.bind(skeletons.get(original.skeleton),original.bindMatrix);
-    clone.frustumCulled=false;
-    clone.material=original.material.clone();
-  }
-  return model;
-}
+const HEIGHT = 1.70;
+export const loadChibiAsset = loadAvatarModel;
 
 function partName(node){return node.name.replaceAll(' ','_')}
 
-export function attachChibi(person,source,{companion=false,walkClip}={}){
-  const model=cloneRig(source);
+export function attachChibi(person,source,{walkClip}={}){
+  const model=instantiateAvatar(source);
   model.updateMatrixWorld(true);
-  const bones=new Map(),parts=new Map();
+  const bones=new Map();
   model.traverse(node=>{
     if(node.isBone)bones.set(partName(node),node);
-    if(node.isSkinnedMesh)parts.set(partName(node),node);
   });
   const requireBone=name=>{
     const bone=bones.get(name)||bones.get(name.replaceAll('.',''));
@@ -91,59 +55,8 @@ export function attachChibi(person,source,{companion=false,walkClip}={}){
   const bounds=new T.Box3().setFromObject(model,true);
   const scale=HEIGHT/(bounds.max.y-bounds.min.y);
   const floor=-bounds.min.y*scale;
-  // Keep the original model scale and ground level when resizing the head.
-  head.scale.multiplyScalar(HEAD_SCALE);
-  const recolorable=[];
-  if(companion){
-    for(const [name,[key,base]] of Object.entries(PALETTE)){
-      const mesh=parts.get(name);
-      const sourceColor=mesh?.geometry.getAttribute('color');
-      if(!sourceColor)continue;
-      const original=mesh.geometry;
-      const geometry=new T.BufferGeometry();
-      geometry.setIndex(original.index);
-      for(const [attr,value] of Object.entries(original.attributes))geometry.setAttribute(attr,value);
-      geometry.groups=original.groups;
-      geometry.boundingBox=original.boundingBox;
-      geometry.boundingSphere=original.boundingSphere;
-      const color=new T.BufferAttribute(new Uint8Array(sourceColor.count*4),4,true);
-      geometry.setAttribute('color',color);
-      mesh.geometry=geometry;
-      const reference=new T.Color(base);
-      const luma=rgb=>rgb.r*.2126+rgb.g*.7152+rgb.b*.0722;
-      const referenceLuma=luma(reference);
-      const shade=new Float32Array(sourceColor.count);
-      for(let i=0;i<shade.length;i++)shade[i]=sourceColor.getX(i)*.2126+sourceColor.getY(i)*.7152+sourceColor.getZ(i)*.0722;
-      recolorable.push({key,color,geometry,shade,referenceLuma});
-    }
-  }
-  const desired=new T.Color();
-  function setLook(look){
-    const skin=parts.get('Park_Skin');
-    if(skin)skin.material.color.set(look.skin);
-    for(const {key,color,shade,referenceLuma} of recolorable){
-      desired.set(look[key]);
-      for(let i=0;i<shade.length;i++){
-        const light=shade[i];
-        const intensity=Math.min(1.48,light/referenceLuma);
-        const sheen=T.MathUtils.smoothstep(light,referenceLuma*1.25,.74)*.62;
-        color.setXYZW(i,
-          Math.min(1,desired.r*intensity*(1-sheen)+sheen),
-          Math.min(1,desired.g*intensity*(1-sheen)+sheen),
-          Math.min(1,desired.b*intensity*(1-sheen)+sheen),1);
-      }
-      color.needsUpdate=true;
-    }
-  }
+  const setLook = look => applyAvatarLook(model, look);
   const originalHands=person.hands;
-  const originalMaterials=new Map();
-  person.g.traverse(node=>{
-    if(!node.isMesh)return;
-    for(const material of [].concat(node.material)){
-      if(!originalMaterials.has(material))originalMaterials.set(material,material.visible);
-      material.visible=false;
-    }
-  });
   person.hands=handAnchors;
   person.g.add(model);
   model.scale.setScalar(scale);
@@ -162,7 +75,7 @@ export function attachChibi(person,source,{companion=false,walkClip}={}){
     }
     const walking=person.gaitActive?person.gaitWeight??0:0;
     if(!walking||!tracks.length)return;
-    const normalized=(person.gaitTime%walkClip.duration)/walkClip.duration;
+    const normalized=T.MathUtils.euclideanModulo(person.gaitTime??0,walkClip.duration)/walkClip.duration;
     for(const {name,bone,rest,keys} of tracks){
       if((person.gaitHand===-1&&name.endsWith('.R')||person.gaitHand===1&&name.endsWith('.L'))&&
          (name.startsWith('upper_arm')||name.startsWith('forearm')||name.startsWith('hand')))continue;
@@ -254,13 +167,7 @@ export function attachChibi(person,source,{companion=false,walkClip}={}){
 
   update();
   return {model,eye,update,setLook,reachArm,armBones,orientWrist,poseFingers,lookNeck,dispose(){
-    model.removeFromParent();
+    disposeAvatar(model);
     person.hands=originalHands;
-    for(const [material,visible] of originalMaterials)material.visible=visible;
-    for(const mesh of parts.values())mesh.material.dispose();
-    for(const {geometry} of recolorable)geometry.dispose();
-    const skeletons=new Set();
-    model.traverse(node=>{if(node.isSkinnedMesh)skeletons.add(node.skeleton)});
-    for(const skeleton of skeletons)skeleton.dispose();
   }};
 }

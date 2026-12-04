@@ -1,6 +1,9 @@
+import { normalizeLook } from './avatar-look.mjs';
 import * as desktop from './phone-desktop.mjs?v=05';
 import { createPhoneWeather } from './phone-weather.mjs?v=01';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=02';
+
+window.__beNormalizeAvatarLook=normalizeLook;
 
 const main=document.querySelector('main'),shell=document.getElementById('shell');
 main.hidden=true;
