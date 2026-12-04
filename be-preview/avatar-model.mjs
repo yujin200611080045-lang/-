@@ -4,7 +4,7 @@ import { avatarOutfits, normalizeLook } from './avatar-look.mjs';
 
 let pending;
 export function loadAvatarModel() {
-  pending ??= new GLTFLoader().loadAsync(new URL('./avatar-assets/hand-painted.glb', import.meta.url).href)
+  pending ??= new GLTFLoader().loadAsync(new URL('./avatar-assets/hand-painted.glb?v=02', import.meta.url).href)
     .then(({ scene }) => {
       const materials = new Map();
       scene.traverse(node => {
@@ -32,7 +32,8 @@ function avatarMaterial(source, geometry) {
   const material = new T.MeshBasicMaterial({
     name, map: source.map, toneMapped: false, side: T.DoubleSide,
     color: name === 'AvatarFaceInk' ? 0x000000 : 0xffffff,
-    alphaTest: source.map ? 0.16 : 0,
+    alphaTest: source.map ? 0.48 : 0,
+    alphaToCoverage: Boolean(source.map),
     vertexColors: geometry.hasAttribute('color'),
   });
   if (name.startsWith('AvatarMiddleInk')) {
@@ -55,7 +56,9 @@ function useCelLighting(material, wardrobeLight) {
   material.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 avatarKey = normalize(mat3(viewMatrix) * vec3(${direction}));
-      float avatarShade = mix(${shade}, 1.0, step(0.21, dot(normal, avatarKey)));
+      float avatarLight = dot(normal, avatarKey);
+      float edgeWidth = max(.001, .55 * fwidth(avatarLight));
+      float avatarShade = mix(${shade}, 1.0, smoothstep(.21 - edgeWidth, .21 + edgeWidth, avatarLight));
       outgoingLight = diffuseColor.rgb * avatarShade;
       #include <opaque_fragment>
     `);

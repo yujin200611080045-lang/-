@@ -229,7 +229,7 @@ you.g.position.set(spawnX,0,spawnZ);friend.g.position.set(spawnX+1.1,0,spawnZ-.4
 const ys=shadow(scene,spawnX,spawnZ,.48,.36),fs=shadow(scene,spawnX+1.1,spawnZ-.4,.48,.36);
 let chibiSource=null,leadAvatar=null,followingAvatar=null;
 try{
- const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=07');
+ const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=08');
  const clip=fetch('./park-assets/qq-original-walk.json').then(response=>{
   if(!response.ok)throw new Error('Could not load walk cycle');
   return response.json();

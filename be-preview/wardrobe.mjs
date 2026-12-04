@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import { loadAvatarModel, instantiateAvatar, applyAvatarLook, disposeAvatar } from './avatar-model.mjs?v=02';
+import { loadAvatarModel, instantiateAvatar, applyAvatarLook, disposeAvatar } from './avatar-model.mjs?v=03';
 import { normalizeLook } from './avatar-look.mjs';
 
 const get = id => document.getElementById(id);
@@ -167,7 +167,7 @@ function createPedestal(scene) {
 async function showAvatar() {
   const source = await loadAvatarModel();
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
   preview.append(renderer.domElement);
   const scene = new T.Scene();
   const pad = createPedestal(scene);
