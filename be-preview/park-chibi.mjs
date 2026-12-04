@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import { applyAvatarLook, disposeAvatar, instantiateAvatar, loadAvatarModel } from './avatar-model.mjs?v=03';
+import { applyAvatarLook, disposeAvatar, instantiateAvatar, loadAvatarModel } from './avatar-model.mjs?v=04';
 
 const HEIGHT = 1.70;
 export const loadChibiAsset = loadAvatarModel;

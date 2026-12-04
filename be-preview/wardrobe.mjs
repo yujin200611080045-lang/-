@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import { loadAvatarModel, instantiateAvatar, applyAvatarLook, disposeAvatar } from './avatar-model.mjs?v=03';
+import { loadAvatarModel, instantiateAvatar, applyAvatarLook, disposeAvatar } from './avatar-model.mjs?v=04';
 import { normalizeLook } from './avatar-look.mjs';
 
 const get = id => document.getElementById(id);

@@ -36,17 +36,30 @@ function avatarMaterial(source, geometry) {
     alphaToCoverage: Boolean(source.map),
     vertexColors: geometry.hasAttribute('color'),
   });
-  if (name.startsWith('AvatarMiddleInk')) {
-    // The approved Blender paint transition is exported as RGB target and alpha blend weight.
-    material.onBeforeCompile = shader => {
+  if (name !== 'AvatarFaceInk') useHairInk(material, name.startsWith('AvatarMiddleInk'));
+  return material;
+}
+
+function useHairInk(material, middle) {
+  material.onBeforeCompile = shader => {
+    if (middle) {
+      // The Blender transition is exported as RGB target and alpha blend weight.
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <color_fragment>',
         'diffuseColor.rgb = mix(diffuseColor.rgb, vColor.rgb, vColor.a);'
       );
-    };
-    material.customProgramCacheKey = () => 'avatar-handpainted-middle';
-  }
-  return material;
+    }
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 ink = outgoingLight;
+      float value = dot(ink, vec3(.2126, .7152, .0722));
+      float chroma = max(max(ink.r, ink.g), ink.b) - min(min(ink.r, ink.g), ink.b);
+      // Match the dark base across cards while retaining the white art and red tie.
+      float baseInk = (1.0 - smoothstep(.019, .050, value)) * (1.0 - smoothstep(.013, .051, chroma));
+      outgoingLight = mix(ink, vec3(.0088) + (ink - vec3(.0088)) * .12, baseInk);
+      #include <opaque_fragment>
+    `);
+  };
+  material.customProgramCacheKey = () => middle ? 'avatar-middle-matched-ink' : 'avatar-matched-ink';
 }
 
 // Keep one hard shadow band. The wardrobe's pedestal fills the shadow from below.
