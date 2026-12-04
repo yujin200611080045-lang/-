@@ -13,7 +13,7 @@ const fields=[
 const sheets=new Map(), states=new Map(), inputs=new Map();
 let settingsKey='standalone', identityReady=parent===window, selected, region='all', view='three';
 let renderer, observer, model, continuous, rotating=false, disposed=false, storageOK=true, loadGeneration=0;
-let skin, scene, camera, angle=.59, elevation=.10;
+let skin, scene, camera, angle=.59, elevation=.10, live3d=false;
 let dbPromise;
 const defaults=()=>({visible:true,x:0,y:0,z:0,rx:0,ry:0,rz:0,length:0,curvature:0,png:null});
 const defaultSkin='#f9e1d7';
@@ -66,6 +66,7 @@ function mark(selector,attribute,value){
 }
 function staticView(key){
  el('still').src=media+key+'.webp';
+ el('still').alt='青羽发片'+({front:'正面',side:'侧面',back:'背面',top:'俯视',three:'斜前'}[key]);
  mark('[data-view]','view',key);
 }
 for(const item of document.querySelectorAll('[data-view]')){
@@ -90,12 +91,21 @@ function stopOrbit(){
  rotating=false;
  cancelAnimationFrame(continuous);
  el('orbit').setAttribute('aria-pressed','false');
+ const video=el('turntable');
+ if(!video.hidden){video.pause();video.hidden=true;el('still').hidden=live3d;}
 }
-el('orbit').onclick=()=>{
+el('orbit').onclick=async()=>{
  if(rotating){stopOrbit();return;}
  rotating=true;
  mark('[data-view]','view','');
  el('orbit').setAttribute('aria-pressed','true');
+ if(!live3d){
+   const video=el('turntable');
+   if(!video.hasAttribute('src'))video.src=media+'turntable.mp4';
+   video.hidden=false;el('still').hidden=true;
+   try{await video.play();}catch{stopOrbit();status('旋转视频暂时无法播放，可切换固定视角。');}
+   return;
+ }
  let last;
  function turn(now){
    if(!rotating||disposed)return;
@@ -249,7 +259,6 @@ async function loadLook(){
  }catch{storageOK=false;status('当前浏览器无法读取已保存发片。');}
 }
 async function init(){
- if(!document.createElement('canvas').getContext('webgl2'))throw Error('此设备暂不支持发片编辑，可继续查看固定视角。');
  renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
  renderer.outputColorSpace=T.SRGBColorSpace;
  renderer.toneMapping=T.NoToneMapping;
@@ -277,7 +286,7 @@ async function init(){
  const st=el('stage'), canvas=renderer.domElement;
  canvas.setAttribute('aria-label','拖动旋转模型');
  canvas.tabIndex=0;st.append(canvas);
- el('still').hidden=true;
+ live3d=true;stopOrbit();el('still').hidden=true;
  let drag;
  canvas.onpointerdown=e=>{
    if(!e.isPrimary)return;
@@ -309,8 +318,8 @@ async function init(){
  }
  observer=new ResizeObserver(resize);observer.observe(st);resize();
  canvas.addEventListener('webglcontextlost',e=>{
-   e.preventDefault();stopOrbit();canvas.hidden=true;el('still').hidden=false;
-   el('editor').hidden=true;el('orbit').disabled=true;
+   e.preventDefault();live3d=false;stopOrbit();canvas.hidden=true;el('still').hidden=false;
+   el('editor').hidden=true;el('orbit').disabled=false;
    status('3D 预览已暂停，可切换固定视角。');
  },{once:true});
  el('editor').hidden=false;el('orbit').disabled=false;
@@ -330,4 +339,8 @@ window.addEventListener('pagehide',()=>{
  renderer?.dispose();
 },{once:true});
 staticView('three');
-init().catch(error=>{console.error(error);status(error.message||'3D 预览暂时无法加载。');});
+init().catch(error=>{
+ console.warn(error);
+ el('orbit').disabled=false;
+ status('实时 3D 编辑当前不可用，可查看固定视角和 360° 旋转。');
+});
