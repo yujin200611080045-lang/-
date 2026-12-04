@@ -1,7 +1,8 @@
 export const apps=[
  ['social','聊天'],['outing','外出'],['game','游戏'],['album','相册'],
  ['cards','角色卡'],['masks','面具'],['individual','个体档案'],['research','实验室'],
- ['settings','设置'],['beautify','美化'],
+ ['settings','设置'],['beautify','美化'],['worldbook','世界书'],['presets','预设'],
+ ['inspectphone','查手机'],['diary','日记'],['memorybucket','记忆桶'],['homestead','家园'],
 ];
 export const dockApps=apps.filter(([id])=>id!=='album');
 export const dockLimit=4;
@@ -20,7 +21,8 @@ export const styles=[
 ];
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
-const original=['clock','weather',...appIds];
+const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead']);
+const original=['clock','weather',...appIds.filter(id=>!secondPageApps.has(id))];
 
 export function normalizeDesktop(input){
  const keys=new Set([...appIds,...widgetIds]);
@@ -31,7 +33,7 @@ export function normalizeDesktop(input){
   assigned.add(id);
   return true;
  }));
- for(const id of appIds)if(!assigned.has(id))pages[0].push(id);
+ for(const id of appIds)if(!assigned.has(id))pages[Number(secondPageApps.has(id))].push(id);
  return {
   pages,
   dock: Array.isArray(input?.dock)
@@ -41,6 +43,25 @@ export function normalizeDesktop(input){
   note:typeof input?.note==='string'?input.note.slice(0,240):'',
  };
 }
+export function keepDockPositions(previous,visible,dock){
+ return visible.map((items,page)=>{
+  const next=[...items];
+  previous[page].forEach((id,i)=>{
+   if(dock.includes(id))next.splice(i,0,id);
+  });
+  return next;
+ });
+}
+
+export function worldBookContext(entries,message){
+ if(!Array.isArray(entries))return '';
+ const text=message.toLowerCase();
+ const matched=entries.filter(entry=>entry?.enabled&&typeof entry.keywords==='string'&&
+  entry.keywords.split(/[,，、]+/).some(key=>key.trim()&&text.includes(key.trim().toLowerCase())));
+ const references=matched.slice(0,8).map(({title,body})=>({title,content:body}));
+ return references.length?'\n\n【世界书参考资料】\n'+JSON.stringify(references):'';
+}
+
 export function calendarMarkup(now=new Date()){
  const month=now.getMonth(),year=now.getFullYear(),today=now.getDate();
  const offset=(new Date(year,month,1).getDay()+6)%7;
@@ -345,6 +366,12 @@ const tabler={
  research:"<path d=\"M9 3l6 0\" /><path d=\"M10 9l4 0\" /><path d=\"M10 3v6l-4 11a.7 .7 0 0 0 .5 1h11a.7 .7 0 0 0 .5 -1l-4 -11v-6\" />",
  settings:"<path d=\"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065\" /><path d=\"M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0\" />",
  beautify:"<path d=\"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25\" /><path d=\"M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /><path d=\"M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /><path d=\"M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" />",
+ worldbook:'<path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14"/><path d="M6 9h3m6 0h3"/>',
+ presets:'<path d="M4 6h16M4 12h16M4 18h16"/><path fill="var(--paper,#eeece7)" d="M7 4v4m9 2v4m-6 2v4"/>',
+ inspectphone:'<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M12 18h.01M9 6h6m-6 4h6m-6 3h4"/>',
+ diary:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18m3-13h4m-4 4h4m-4 4h2"/>',
+ memorybucket:'<path d="M5 8h14l-2 12H7L5 8Zm3 0a4 4 0 0 1 8 0m-5 5h2m-1-1v2"/>',
+ homestead:'<path d="m3 11 9-8 9 8M5 10v10h14V10m-9 10v-6h4v6"/>',
  calendar:"<path d=\"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12\" /><path d=\"M16 3v4\" /><path d=\"M8 3v4\" /><path d=\"M4 11h16\" />",
  note:"<path d=\"M13 20l7 -7\" /><path d=\"M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7\" />",
 };
