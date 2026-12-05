@@ -57,6 +57,57 @@ export function worldBookPosition(entry){
  return entry?.position==='before'?'before':'after';
 }
 
+export function worldBookAlwaysOn(entry){
+ return !String(entry.keywords??'').trim();
+}
+
+export function splitWorldBookEntries(entries){
+ const shared=[],personal=[];
+ const counts={before:0,after:0};
+ for(const {sharedBefore,...entry} of entries){
+  const position=worldBookPosition(entry);
+  if(worldBookAlwaysOn(entry)){
+   shared.push(entry);
+   counts[position]++;
+  }else{
+   personal.push({...entry,sharedBefore:counts[position]});
+  }
+ }
+ return {shared,personal};
+}
+
+// Older saves stored all entries on the role. Keep its existing relative order
+// while moving the permanent entries to the account.
+export function migrateSharedWorldBook(data){
+ if(!Array.isArray(data.sharedWorldBook))data.sharedWorldBook=[];
+ for(const role of data.cards){
+  if(!Array.isArray(role.worldBook))continue;
+  const entries=role.worldBook.filter(Boolean);
+  if(entries.every(entry=>!worldBookAlwaysOn(entry)&&Number.isInteger(entry.sharedBefore)))continue;
+  const {shared,personal}=splitWorldBookEntries([...data.sharedWorldBook,...entries]);
+  data.sharedWorldBook=shared;
+  role.worldBook=personal;
+ }
+}
+
+export function orderedWorldBookEntries(shared,personal){
+ const entries=[];
+ for(const position of ['before','after']){
+  const common=shared.filter(entry=>worldBookPosition(entry)===position);
+  const slots=Array.from({length:common.length+1},()=>[]);
+  for(const entry of Array.isArray(personal)?personal:[]){
+   if(!entry||worldBookPosition(entry)!==position)continue;
+   const slot=Number.isInteger(entry.sharedBefore)?Math.max(0,Math.min(common.length,entry.sharedBefore)):common.length;
+   slots[slot].push(entry);
+  }
+  for(const [i,slot] of slots.entries()){
+   entries.push(...slot);
+   if(i<common.length)entries.push(common[i]);
+  }
+ }
+ return entries;
+}
+
 export function worldBookContext(entries,message){
  const context={before:'',after:''};
  if(!Array.isArray(entries))return context;
