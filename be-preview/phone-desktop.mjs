@@ -53,13 +53,21 @@ export function keepDockPositions(previous,visible,dock){
  });
 }
 
+export function worldBookPosition(entry){
+ return entry?.position==='before'?'before':'after';
+}
+
 export function worldBookContext(entries,message){
- if(!Array.isArray(entries))return '';
  const text=message.toLowerCase();
- const matched=entries.filter(entry=>entry?.enabled&&typeof entry.keywords==='string'&&
-  entry.keywords.split(/[,，、]+/).some(key=>key.trim()&&text.includes(key.trim().toLowerCase())));
- const references=matched.slice(0,8).map(({title,body})=>({title,content:body}));
- return references.length?'\n\n【世界书参考资料】\n'+JSON.stringify(references):'';
+ const matched={before:[],after:[]};
+ for(const entry of Array.isArray(entries)?entries:[]){
+  if(!entry?.enabled||typeof entry.keywords!=='string')continue;
+  const matches=entry.keywords.split(/[,，、]+/).some(key=>key.trim()&&text.includes(key.trim().toLowerCase()));
+  if(matches)matched[worldBookPosition(entry)].push({title:entry.title,content:entry.body});
+ }
+ const before=matched.before.slice(0,8);
+ const after=matched.after.slice(0,8-before.length);
+ return {before:before.length?JSON.stringify(before):'',after:after.length?JSON.stringify(after):''};
 }
 
 export function calendarMarkup(now=new Date()){
