@@ -58,16 +58,24 @@ export function worldBookPosition(entry){
 }
 
 export function worldBookContext(entries,message){
+ const context={before:'',after:''};
+ if(!Array.isArray(entries))return context;
  const text=message.toLowerCase();
- const matched={before:[],after:[]};
- for(const entry of Array.isArray(entries)?entries:[]){
-  if(!entry?.enabled||typeof entry.keywords!=='string')continue;
-  const matches=entry.keywords.split(/[,，、]+/).some(key=>key.trim()&&text.includes(key.trim().toLowerCase()));
-  if(matches)matched[worldBookPosition(entry)].push({title:entry.title,content:entry.body});
+ let remainingMatches=8;
+ for(const position of Object.keys(context)){
+  const references=[];
+  for(const entry of entries){
+   if(!entry?.enabled||worldBookPosition(entry)!==position)continue;
+   const keywords=String(entry.keywords??'').trim();
+   if(keywords){
+    if(!remainingMatches||!keywords.split(/[,，、]+/).some(key=>key.trim()&&text.includes(key.trim().toLowerCase())))continue;
+    remainingMatches--;
+   }
+   references.push({title:entry.title,content:entry.body});
+  }
+  if(references.length)context[position]=JSON.stringify(references);
  }
- const before=matched.before.slice(0,8);
- const after=matched.after.slice(0,8-before.length);
- return {before:before.length?JSON.stringify(before):'',after:after.length?JSON.stringify(after):''};
+ return context;
 }
 
 export function calendarMarkup(now=new Date()){
