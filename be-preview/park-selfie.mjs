@@ -62,6 +62,12 @@ export function createParkSelfie(you,friend,lead,mate){
  const lensOffset=new T.Vector3(), elbow=new T.Vector3(), wrist=new T.Vector3();
  const shotPosition=new T.Vector3(), shotOrientation=new T.Quaternion(), extraDistance=new T.Vector3();
  const aspect=()=>settings.portrait?4/5:3/2;
+ // The current asset exports each hand as a separate skinned mesh.
+ const handMeshes=['AvatarSkin10','AvatarSkin09'].map(name=>lead.model.getObjectByName(name));
+ const savedArm=[new T.Quaternion(),new T.Quaternion()];
+ const viewShoulder=new T.Vector3(),viewWrist=new T.Vector3(),edgeNormal=new T.Vector3();
+ const edgeTarget=new T.Vector3(),edgeCenter=new T.Vector3(),edgeRadius=new T.Vector3();
+ const imageElbow=new T.Vector3();
  const observePoints=Array.from({length:5},()=>new T.Vector3());
  function localHeadWidth(i){
   return heads[i].modelWidth*avatars[i].model.scale.x*people[i].g.scale.x;
@@ -144,10 +150,11 @@ export function createParkSelfie(you,friend,lead,mate){
    }
   }
   if(!current()||exiting)return;
-  const headClearance=(localHeadWidth(0)+localHeadWidth(1))*.5+.012;
+  const closePose=selfiePresets[settings.preset].close;
+  const headClearance=(localHeadWidth(0)+localHeadWidth(1))*.5+(closePose?-.023:.012);
   const minSpace=headClearance/you.g.scale.x;
   const distance=clamp(settings.spacing,minSpace,Math.max(settings.portrait?.82:1.04,minSpace));
-  const offset=settings.arrangement==='stagger'?-.28:settings.arrangement==='angle'?-.09:-.04;
+  const offset=closePose?-.16:settings.arrangement==='stagger'?-.28:settings.arrangement==='angle'?-.09:-.04;
   const lateral=sideSign()*Math.sqrt(Math.max(.25,distance*distance-offset*offset));
   const xGoal=lateral*Math.cos(aimYaw)+offset*Math.sin(aimYaw);
   const zGoal=-lateral*Math.sin(aimYaw)+offset*Math.cos(aimYaw);
@@ -177,10 +184,11 @@ export function createParkSelfie(you,friend,lead,mate){
   for(const [i,person] of people.entries()){
    const into=i===0?sideSign():-sideSign();
    const lean=settings.people[i].pose==='lean'&&current()&&Math.hypot(dx,dz)<.07;
-   person.hips.rotation.z=damp(person.hips.rotation.z,lean?-into*.17*amount:0,9,dt);
+   const tilt=lean?.16:closePose?(i===0?.065:.10):0;
+   person.hips.rotation.z=damp(person.hips.rotation.z,-into*tilt*amount,9,dt);
   }
   const target=you.g.rotation.y+matePrefs.body+
-   (settings.arrangement==='angle'?-sideSign()*.19:0);
+   (settings.arrangement==='angle'?-sideSign()*(closePose?.30:.19):settings.arrangement==='stagger'?-sideSign()*.15:0);
   friend.g.rotation.y+=Math.atan2(Math.sin(target-friend.g.rotation.y),Math.cos(target-friend.g.rotation.y))*(1-Math.exp(-dt*8));
  }
 
@@ -238,6 +246,56 @@ export function createParkSelfie(you,friend,lead,mate){
   }
   camera.position.copy(look).addScaledVector(zAxis,distance);
   camera.up.copy(up);camera.lookAt(look);camera.fov=49;camera.near=.065;camera.far=96;camera.updateProjectionMatrix();
+ }
+
+ // The virtual framing setback can put the real grip in front of the image camera.
+ // Reproject only the photographed arm to a frame edge; keep the physical grip for observation.
+ function withPhoneView(camera,render){
+  const arm=lead.armBones[hand], mesh=handMeshes[hand];
+  if(!phone.visible||!mesh){render();return}
+  const phoneVisible=phone.visible,handVisible=mesh.visible;
+  savedArm[0].copy(arm.upper.quaternion);savedArm[1].copy(arm.lower.quaternion);
+  camera.updateMatrixWorld();
+  arm.upper.getWorldPosition(viewShoulder).applyMatrix4(camera.matrixWorldInverse);
+  arm.lower.getWorldPosition(imageElbow);
+  const length=viewShoulder.distanceTo(v.copy(imageElbow).applyMatrix4(camera.matrixWorldInverse))
+   +imageElbow.distanceTo(arm.wrist.getWorldPosition(viewWrist));
+  viewWrist.applyMatrix4(camera.matrixWorldInverse);
+  const halfHeight=Math.tan(T.MathUtils.degToRad(camera.fov*.5));
+  const halfWidth=camera.aspect*halfHeight;
+  const sign=hand===0?-1:1;
+  edgeNormal.set(sign,0,halfWidth*1.065).normalize();
+  const sideDeficit=-viewWrist.dot(edgeNormal);
+  // A high grip sometimes exits through the top of a vertical frame.
+  const topDeficit=-(viewWrist.y+halfHeight*1.065*viewWrist.z)/Math.hypot(1,halfHeight*1.065);
+  if(viewWrist.y>0&&topDeficit<sideDeficit*.8)
+   edgeNormal.set(0,1,halfHeight*1.065).normalize();
+
+  edgeTarget.copy(viewWrist);
+  const deficit=-edgeTarget.dot(edgeNormal);
+  if(deficit>0){
+   edgeTarget.addScaledVector(edgeNormal,deficit);
+   if(edgeNormal.y===0){
+    const pitchBias=settings.preset==='full'?.30:settings.preset==='level'?-.20:0;
+    edgeTarget.y+=pitchBias*halfHeight*Math.max(.14,-edgeTarget.z);
+   }
+   // The reachable cross section on the edge plane is a disk centered under the shoulder.
+   const radius=length*.974;
+   const shoulderFromEdge=viewShoulder.dot(edgeNormal);
+   edgeCenter.copy(viewShoulder).addScaledVector(edgeNormal,-shoulderFromEdge);
+   const diskRadius=Math.sqrt(Math.max(0,radius*radius-shoulderFromEdge*shoulderFromEdge));
+   edgeRadius.subVectors(edgeTarget,edgeCenter).clampLength(0,diskRadius);
+   edgeTarget.copy(edgeCenter).add(edgeRadius);
+   if(diskRadius===0)edgeTarget.copy(viewShoulder).addScaledVector(edgeNormal,radius);
+   lead.reachArm(hand,edgeTarget.applyMatrix4(camera.matrixWorld),imageElbow,null,1,.974);
+  }
+  phone.visible=false;mesh.visible=false;
+  try{render()}
+  finally{
+   mesh.visible=handVisible;phone.visible=phoneVisible;
+   arm.upper.quaternion.copy(savedArm[0]);arm.lower.quaternion.copy(savedArm[1]);
+   arm.upper.updateWorldMatrix(true,true);
+  }
  }
 
  function holdPhone(blend){
@@ -310,7 +368,9 @@ export function createParkSelfie(you,friend,lead,mate){
    yaw=clamp(Math.atan2(v.x,v.z)-person.hips.rotation.y,-1.12,1.12);
    pitch=clamp(-Math.atan2(v.y,Math.hypot(v.x,v.z)),-.60,.54);
   }
-  if(prefs.pose==='tilt')roll=i===0?-.20:.20;
+  if(prefs.pose==='tilt')roll=(i===0?-1:1)*sideSign()*.20;
+  else if(current()&&selfiePresets[settings.preset].close&&i===1&&prefs.pose==='peace')
+   roll=sideSign()*.09;
   if(prefs.pose==='lean'&&current()){
    person.g.worldToLocal(people[1-i].g.getWorldPosition(silhouette));
    if(Math.abs(silhouette.x)>.59&&Math.abs(silhouette.x)<1.35){
@@ -396,7 +456,7 @@ export function createParkSelfie(you,friend,lead,mate){
   for(let i=0;i<2;i++)freeArm(i,dt,i===1&&!current()?0:weight);
  }
  function dispose(){reset();for(const g of geometries)g.dispose();for(const m of materials)m.dispose()}
- return {settings,selectPreset,begin,close,reset,update,apply,move,zoom,switchView,useLens,inspect,dispose,
+ return {settings,selectPreset,begin,close,reset,update,apply,move,zoom,switchView,useLens,inspect,withPhoneView,dispose,
   get active(){return active},get scope(){return scope},get seated(){return seated},
   get hand(){return hand},get ready(){return amount>.93&&grasp>.93&&!exiting},
   get orbiting(){return orbiting},set orbiting(value){orbiting=value},

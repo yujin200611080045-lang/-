@@ -163,7 +163,7 @@ const [T,{loadRides},{lightPark},{createParkCamera},{poseSeat,sit,stand,movePers
  {parkBounds,parkSpawn,archLocation,rideLocations,rideGates,rideFootprints,boothLocations,directions,pathLamps,onWalkway,inRideFootprint},{addLanternGarden},{createParkSelfie,gazeOptions,poseOptions}]=await Promise.all([
  import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=09'),import('./park-night.mjs?v=02'),
  import('./park-camera.mjs?v=07'),import('./park-walk.mjs?v=03'),import('./park-scenery.mjs?v=03'),import('./park-extras.mjs?v=04'),
- import('./park-layout.mjs'),import('./park-attractions.mjs'),import('./park-selfie.mjs?v=06'),
+ import('./park-layout.mjs'),import('./park-attractions.mjs'),import('./park-selfie.mjs?v=07'),
 ]);
 const stage=$('parkStage');
 const scene=new T.Scene();scene.background=new T.Color(0x241f40);scene.fog=new T.FogExp2(0x40324f,.0125);
@@ -1180,13 +1180,14 @@ function updateRiders(dt){
 }
 function renderPark(view,throughPhone=false){
  const alone=selfie?.active&&selfie.settings.mode==='solo';
- const friendVisible=friend.g.visible,shadowVisible=fs.visible,phoneVisible=selfie?.phone.visible;
+ const friendVisible=friend.g.visible,shadowVisible=fs.visible;
  if(alone)friend.g.visible=fs.visible=false;
- if(throughPhone&&selfie)selfie.phone.visible=false;
- try{renderer.render(scene,view)}
+ try{
+  if(throughPhone&&selfie)selfie.withPhoneView(view,()=>renderer.render(scene,view));
+  else renderer.render(scene,view);
+ }
  finally{
   if(alone){friend.g.visible=friendVisible;fs.visible=shadowVisible}
-  if(throughPhone&&selfie)selfie.phone.visible=phoneVisible;
  }
 }
 let last=performance.now(),frames=0,statsTime=last,raf=0;
