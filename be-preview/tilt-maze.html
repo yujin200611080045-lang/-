@@ -4,12 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111216">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="./phone-safe-area.css?v=1">
+<script src="./phone-safe-area.js?v=1" defer></script>
 <title>滚珠迷宫</title>
 <style>
 :root{color-scheme:dark;background:#111216;color:#eeedf0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
-*{box-sizing:border-box}body{margin:0;overflow:hidden}
-main{--screen-h:100dvh;--top:max(9px,env(safe-area-inset-top));--right:max(12px,env(safe-area-inset-right));--bottom:max(9px,env(safe-area-inset-bottom));--left:max(12px,env(safe-area-inset-left));
- position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(135px,22%,205px);grid-template-rows:minmax(0,1fr);align-items:center;gap:clamp(10px,2.4vw,24px);
+*{box-sizing:border-box}body{margin:0;height:100%;overflow:hidden}
+main{--screen-h:calc(100dvh + var(--be-bottom-extension));--top:max(9px,var(--be-safe-top));--right:max(12px,var(--be-safe-right));--bottom:max(9px,var(--be-safe-bottom));--left:max(12px,var(--be-safe-left));
+ position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(135px,22%,205px);grid-template-rows:minmax(0,1fr);align-items:center;gap:clamp(10px,2.4vw,24px);
  padding:var(--top) var(--right) var(--bottom) var(--left)}
 .tools{min-width:0;max-height:100%;overflow:auto;padding:3px;scrollbar-width:thin}
 header,.controls,.board-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -27,8 +31,8 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:var(--ratio,1.2);border
 #tilt-meter{position:relative;width:28px;height:28px;border:1px solid #777984;border-radius:50%;background:#17181d}
 #tilt-dot{position:absolute;width:6px;height:6px;top:10px;left:10px;border-radius:50%;background:#dddfea}
 @media (orientation:portrait){
- main{--screen-h:100dvw;--top:max(9px,env(safe-area-inset-right));--right:max(12px,env(safe-area-inset-bottom));--bottom:max(9px,env(safe-area-inset-left));--left:max(12px,env(safe-area-inset-top));
-  inset:auto;left:50%;top:50%;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg)}
+ main{--screen-h:100dvw;--top:max(9px,var(--be-safe-right));--right:max(12px,var(--be-safe-bottom));--bottom:max(9px,var(--be-safe-left));--left:max(12px,var(--be-safe-top));
+  inset:auto;left:50%;top:50%;width:calc(100dvh + var(--be-bottom-extension));height:100dvw;transform:translate(-50%,-50%) rotate(90deg)}
 }
 </style>
 </head>

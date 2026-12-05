@@ -1,11 +1,15 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#14162e"><title>be · 夜间游乐场</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#14162e"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="./phone-safe-area.css?v=1">
+<script src="./phone-safe-area.js?v=1" defer></script>
+<title>be · 夜间游乐场</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#14162e;color:#fff4eb;font:14px system-ui,-apple-system,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
-#parkStage{--top:env(safe-area-inset-top);--right:env(safe-area-inset-right);--bottom:env(safe-area-inset-bottom);--left:env(safe-area-inset-left);position:absolute;inset:0;overflow:hidden;background:#14162e;touch-action:none}
-#parkStage.rotated{--top:env(safe-area-inset-right);--right:env(safe-area-inset-bottom);--bottom:env(safe-area-inset-left);--left:env(safe-area-inset-top);inset:auto;left:50%;top:50%;transform:translate(-50%,-50%) rotate(90deg)}
+#parkStage{--top:var(--be-safe-top);--right:var(--be-safe-right);--bottom:var(--be-safe-bottom);--left:var(--be-safe-left);position:absolute;inset:0;overflow:hidden;background:#14162e;touch-action:none}
+#parkStage.rotated{--top:var(--be-safe-right);--right:var(--be-safe-bottom);--bottom:var(--be-safe-left);--left:var(--be-safe-top);inset:auto;left:50%;top:50%;transform:translate(-50%,-50%) rotate(90deg)}
 canvas,#hud,#seatPins{position:absolute;inset:0;width:100%;height:100%}
 canvas{display:block;touch-action:none}
 #parkStage[data-camera="selfie"] canvas{border-radius:8px;box-shadow:0 0 0 1px #eedfc74d}
@@ -456,7 +460,7 @@ canvas.onpointermove=e=>{
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{touches.delete(e.pointerId);pinch=0};
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoomView(Math.max(-.6,Math.min(.6,e.deltaY*.0025)))},{passive:false});
 function resize(){
- const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;
+ const w=document.body.clientWidth,h=document.body.clientHeight;
  const old=rotated;
  rotated=wide&&h>w;
  if(old!==rotated)clearInput();

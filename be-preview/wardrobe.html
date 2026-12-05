@@ -4,10 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="./phone-safe-area.css?v=1">
+<script src="./phone-safe-area.js?v=1" defer></script>
 <title>人物自定义</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font:16px/1.5 "Songti SC",serif}
-main{width:min(100%,620px);margin:auto;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom))}
+html{background:#000}*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font:16px/1.5 "Songti SC",serif}
+main{width:min(100%,620px);margin:auto;padding:max(16px,var(--be-safe-top)) 16px max(20px,var(--be-safe-bottom))}
 header,.actions{display:flex;align-items:center;justify-content:space-between;gap:8px}h1,h2{margin:0;font-size:18px;font-weight:400}h2{font-size:16px}
 button,a{font:inherit;color:inherit;background:transparent;border:1px solid #666;border-radius:6px;text-decoration:none;padding:8px 12px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}button:disabled{opacity:.45}
 #owner,#status,#hint{margin:8px 0;color:#bcbcbc;font-size:13px}#preview{position:relative;display:grid;place-items:center;height:clamp(250px,47dvh,490px);margin:14px 0 0;background:radial-gradient(ellipse at 50% 82%,#363249 0,#191822 42%,#101016 77%);border:1px solid #2a2633;border-radius:16px;overflow:hidden}
