@@ -5,7 +5,7 @@ const up=new T.Vector3(0,1,0), turn=Math.PI*2;
 const clamp=T.MathUtils.clamp, damp=T.MathUtils.damp;
 const fingerRest=Array.from({length:5},()=>[0,0,0,0]);
 const grip=[
- [.12,.14,.10,.12],[.17,.31,.28,0],[.22,.37,.29,0],[.26,.39,.31,0],[.30,.41,.33,0],
+ [.18,.25,.14,.12],[.30,.53,.35,0],[.34,.56,.37,0],[.38,.60,.39,0],[.42,.63,.42,0],
 ];
 const curled=[.93,1.13,.71,0];
 const gestures={
@@ -32,7 +32,7 @@ export function createParkSelfie(you,friend,lead,mate){
  const framing=createSelfieFraming(people,avatars,heads);
 
  const materials=[
-  new T.MeshStandardMaterial({color:0x222537,metalness:.45,roughness:.32}),
+  new T.MeshStandardMaterial({color:0x565d79,metalness:.24,roughness:.32}),
   new T.MeshBasicMaterial({color:0x6b83aa}),
   new T.MeshBasicMaterial({color:0x100e1e}),
   new T.MeshStandardMaterial({color:0xc7b1c9,metalness:.65,roughness:.26}),
@@ -49,21 +49,18 @@ export function createParkSelfie(you,friend,lead,mate){
  part(new T.SphereGeometry(.016,12,6),3,-.031,.074,-.008);
  part(new T.SphereGeometry(.010,12,6),2,-.032,.075,-.019);
  const lens=new T.Object3D();lens.name='SelfieFrontLens';lens.position.set(.030,.090,.013);handset.add(lens);
- const rod=new T.Mesh(new T.CylinderGeometry(.012,.009,1,12),materials[0]);
- rod.name='SelfieExtension';geometries.push(rod.geometry);phone.add(rod);
- const gripBody=new T.Mesh(new T.CylinderGeometry(.021,.021,.13,12),materials[0]);
- gripBody.name='SelfieGrip';geometries.push(gripBody.geometry);phone.add(gripBody);
  const lensFacing=new T.Quaternion().setFromAxisAngle(up,Math.PI);
  const upright=new T.Quaternion(),phoneWorld=new T.Quaternion(),wristRotation=new T.Quaternion();
  const poses=avatars.map(()=>({strength:0,point:new T.Vector3(),pitch:0,yaw:0,roll:0,fingers:fingerRest.map(f=>f.slice())}));
  const rootQ=new T.Quaternion(),v=new T.Vector3(),scratch=new T.Vector3();
  const xAxis=new T.Vector3(),yAxis=new T.Vector3(),zAxis=new T.Vector3(),basis=new T.Matrix4();
+ const gripPitch=.51,axisX=new T.Vector3(1,0,0),gripTilt=new T.Quaternion().setFromAxisAngle(axisX,-gripPitch);
  const wristGoal=new T.Vector3(),pole=new T.Vector3(),look=new T.Vector3(),aim=new T.Vector3();
  const leadHead=heads[0].head,mateHead=heads[1].head;
  const hatCenter=new T.Vector3(),mateCenter=new T.Vector3();
  const cameraPoint=new T.Vector3(),silhouette=new T.Vector3(),startArm=new T.Vector3();
  const localEye=new T.Vector3(),theirEye=new T.Vector3(),shared=new T.Vector3();
- const frameScale=new T.Vector3(),rodEnd=new T.Vector3();
+ const aimOffset=new T.Vector3();
  const aspect=()=>settings.portrait?4/5:3/2;
  const observePoints=Array.from({length:5},()=>new T.Vector3());
  function localHeadWidth(i){
@@ -72,22 +69,24 @@ export function createParkSelfie(you,friend,lead,mate){
  let opticalFov=47;
  let active=false,exiting=false,amount=0,grasp=0,hand=0,seated=false,elapsed=0;
  let baseYaw=0,scope='lens',orbiting=false,orbitYaw=-.90,orbitPitch=.30;
- let aimYaw=0,aimPitch=0,height=0,reach=0,phoneRoll=0,desiredHand=0;
+ let aimYaw=0,aimPitch=0,reach=0,phoneRoll=0,desiredHand=0;
  const settings={
-  mode:'pair',hand:'right',side:'left',arrangement:'parallel',spacing:.69,portrait:false,
+  mode:'pair',hand:'right',side:'left',arrangement:'stagger',spacing:.63,portrait:false,
   yaw:0,pitch:0,distance:0,turn:0,
-  people:[{gaze:'lens',pose:'relaxed',body:0,head:0},{gaze:'lens',pose:'relaxed',body:0,head:0}],
+  people:[{gaze:'lens',pose:'relaxed',body:0,head:0},{gaze:'lens',pose:'tilt',body:0,head:0}],
  };
  const current=()=>settings.mode==='pair';
  const sideSign=()=>settings.side==='left'?1:-1;
 
  function attach(index){
-  phone.position.set(index===0?.019:-.019,.106,0);
+  phone.position.set(index===0?.018:-.018,.119,.002);
+  phone.rotation.set(gripPitch,0,0);
   lead.armBones[index].wrist.add(phone);
-  if(!orbiting)orbitYaw=index===0?-.82:.82;
+  if(!orbiting)orbitYaw=index===0?-1.02:1.02;
  }
  function reset(){
   phone.visible=false;phone.removeFromParent();
+  for(const index of [0,1])lead.setSelfieReach(index);
   for(const avatar of avatars)for(const index of [0,1])avatar.poseFingers(index,null,0);
   for(const person of people){person.hips.rotation.set(0,0,0);person.head.rotation.set(0,0,0)}
   active=exiting=false;amount=grasp=0;
@@ -99,7 +98,7 @@ export function createParkSelfie(you,friend,lead,mate){
   if(!amount){
    you.g.worldToLocal(friend.g.getWorldPosition(v));
    settings.side=v.x<-.06?'right':'left';
-   aimYaw=aimPitch=height=reach=0;
+   aimYaw=aimPitch=reach=0;
    phoneRoll=settings.portrait?0:Math.PI/2;
    poses.forEach(p=>{p.strength=p.pitch=p.yaw=p.roll=0;p.fingers=fingerRest.map(f=>f.slice())});
    hand=current()?selfieHand(v.x):settings.hand==='left'?1:0;
@@ -136,11 +135,11 @@ export function createParkSelfie(you,friend,lead,mate){
    }
   }
   if(!current()||exiting)return;
-  const headClearance=(localHeadWidth(0)+localHeadWidth(1))*.5+.04;
+  const headClearance=(localHeadWidth(0)+localHeadWidth(1))*.5+.012;
   const minSpace=headClearance/you.g.scale.x;
   const distance=clamp(settings.spacing,minSpace,Math.max(settings.portrait?.82:1.04,minSpace));
-  const offset=settings.arrangement==='stagger'?-.10:settings.arrangement==='angle'?.055:0;
-  const lateral=sideSign()*distance;
+  const offset=settings.arrangement==='stagger'?(settings.portrait?-.43:-.15):settings.arrangement==='angle'?-.09:-.05;
+  const lateral=sideSign()*Math.sqrt(Math.max(.25,distance*distance-offset*offset));
   const xGoal=lateral*Math.cos(aimYaw)+offset*Math.sin(aimYaw);
   const zGoal=-lateral*Math.sin(aimYaw)+offset*Math.cos(aimYaw);
   const theta=Math.atan2(xGoal,zGoal);
@@ -184,7 +183,6 @@ export function createParkSelfie(you,friend,lead,mate){
   arrange(dt,allowed);
   aimYaw=damp(aimYaw,clamp(settings.yaw,-.78,.78),8,dt);
   aimPitch=damp(aimPitch,settings.pitch,8,dt);
-  height=damp(height,.224+settings.pitch*.17,9,dt);
   reach=damp(reach,settings.distance,8,dt);
   phoneRoll=damp(phoneRoll,settings.portrait?0:(hand===0?1:-1)*Math.PI/2,10,dt);
   desiredHand=settings.hand==='left'?1:0;
@@ -202,7 +200,7 @@ export function createParkSelfie(you,friend,lead,mate){
   lens.getWorldQuaternion(phoneWorld);
   camera.quaternion.copy(phoneWorld).multiply(
    upright.setFromAxisAngle(zAxis.set(0,0,1),-phoneRoll)).multiply(lensFacing);
-  camera.fov=opticalFov;camera.near=.045;camera.far=96;camera.updateProjectionMatrix();
+  camera.fov=opticalFov;camera.near=.14;camera.far=96;camera.updateProjectionMatrix();
  }
  function inspect(camera){
   const count=current()?2:1;
@@ -222,7 +220,7 @@ export function createParkSelfie(you,friend,lead,mate){
   xAxis.crossVectors(up,zAxis).normalize();
   yAxis.crossVectors(zAxis,xAxis).normalize();
   const tangent=Math.tan(T.MathUtils.degToRad(49/2));
-  let distance=2.10;
+  let distance=1.85;
   for(let i=0;i<2*count+1;i++){
    v.subVectors(observePoints[i],look);
    distance=Math.max(distance,v.dot(zAxis)+Math.max(
@@ -237,38 +235,37 @@ export function createParkSelfie(you,friend,lead,mate){
  function holdPhone(blend){
   const sign=hand===0?-1:1,scale=you.g.scale.x;
   const arm=lead.armBones[hand];
-  const fit=framing.fit({pair:current(),aspect:aspect(),yaw:aimYaw,pitch:aimPitch,distance:reach});
-  opticalFov=fit.fov;
+  lead.setSelfieReach(1-hand);
+  lead.setSelfieReach(hand,1+blend*((current()?.43:.37)+reach*.03));
   arm.upper.getWorldPosition(startArm);
   you.g.getWorldQuaternion(rootQ);
-  wristGoal.copy(startArm).add(v.set(sign*(.12+.030*Math.abs(aimYaw)),.105+height*.28,.44+reach*.035)
-   .multiplyScalar(scale).applyQuaternion(rootQ));
-  pole.copy(startArm).add(v.set(sign*.26,-.22,.17).multiplyScalar(scale).applyQuaternion(rootQ));
-  lead.reachArm(hand,wristGoal,pole,null,blend,.93);
-  arm.wrist.getWorldPosition(cameraPoint);
-  yAxis.subVectors(fit.lensGoal,cameraPoint).normalize();
-  xAxis.crossVectors(yAxis,scratch.copy(up).applyQuaternion(rootQ)).normalize().multiplyScalar(-sign);
-  zAxis.crossVectors(xAxis,yAxis).normalize();
-  wristRotation.setFromRotationMatrix(basis.makeBasis(xAxis,yAxis,zAxis));
-  lead.orientWrist(hand,wristRotation,blend,.88);
+  const yaw=aimYaw*.40;
+  const raise=.470+aimPitch*.128;
+  const depth=.63+reach*.120;
+  wristGoal.copy(startArm).add(v.set(-sign*(current()?.19:.065)+Math.sin(yaw)*.19,
+   raise, depth*Math.cos(yaw)).multiplyScalar(scale).applyQuaternion(rootQ));
+  pole.copy(startArm).add(v.set(sign*.46,-.22,.20).multiplyScalar(scale).applyQuaternion(rootQ));
+  lead.reachArm(hand,wristGoal,pole,null,blend,.972);
+  handset.position.set(0,settings.portrait?.058:.033,-.010);
+  const diagonal= settings.portrait&&current()? (hand===0?.32:-.32):0;
+  handset.rotation.z=phoneRoll+diagonal;
 
-  // The lens is fixed to the handset. A physical extension joins it to the palm,
-  // allowing the crop to fit without asking the arm to reach beyond its bones.
-  const handOrientation=phone.getWorldQuaternion(upright).invert();
-  phoneWorld.setFromRotationMatrix(basis.makeBasis(xAxis.copy(fit.right).negate(),
-   yAxis.copy(fit.vertical),zAxis.copy(fit.outward).negate()));
-  phoneWorld.multiply(wristRotation.setFromAxisAngle(zAxis.set(0,0,1),phoneRoll));
-  handset.quaternion.copy(handOrientation).multiply(phoneWorld);
-  phone.getWorldScale(frameScale);
-  const lensOffset=v.copy(lens.position).multiply(frameScale).applyQuaternion(phoneWorld);
-  handset.position.copy(phone.worldToLocal(aim.copy(fit.lensGoal).sub(lensOffset)));
-  rodEnd.set(0,settings.portrait?-.095:-.060,-.012)
-   .applyAxisAngle(zAxis.set(0,0,1),-phoneRoll)
-   .applyQuaternion(handset.quaternion).add(handset.position);
-  rod.position.copy(rodEnd).multiplyScalar(.5);
-  rod.scale.y=Math.max(.001,rodEnd.length());
-  rod.quaternion.setFromUnitVectors(up,v.copy(rodEnd).normalize());
-  gripBody.quaternion.copy(rod.quaternion);
+  // Rotate the wrist toward the composition. The handset stays on the same palm anchor.
+  for(let i=0;i<2;i++){
+   lens.getWorldPosition(cameraPoint);
+   framing.target(current(),settings.portrait,cameraPoint,aim);
+   aimOffset.set(0,(-.048-aimPitch*.035),0).multiplyScalar(scale);
+   aim.add(aimOffset);
+   zAxis.subVectors(aim,cameraPoint).normalize();
+   xAxis.crossVectors(up,zAxis).normalize();
+   yAxis.crossVectors(zAxis,xAxis).normalize();
+   wristRotation.setFromRotationMatrix(basis.makeBasis(xAxis,yAxis,zAxis)).multiply(gripTilt);
+   lead.orientWrist(hand,wristRotation,blend,1.01);
+  }
+  lens.getWorldPosition(cameraPoint);
+  lens.getWorldQuaternion(phoneWorld);
+  phoneWorld.multiply(upright.setFromAxisAngle(zAxis.set(0,0,1),-phoneRoll)).multiply(lensFacing);
+  opticalFov=framing.fieldOfView(current(),aspect(),cameraPoint,phoneWorld,reach);
   lead.poseFingers(hand,grip,blend);
   phone.visible=blend>.025;
  }

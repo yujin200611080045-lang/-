@@ -161,7 +161,7 @@ const [T,{loadRides},{lightPark},{createParkCamera},{poseSeat,sit,stand,movePers
  {parkBounds,parkSpawn,archLocation,rideLocations,rideGates,rideFootprints,boothLocations,directions,pathLamps,onWalkway,inRideFootprint},{addLanternGarden},{createParkSelfie,gazeOptions,poseOptions}]=await Promise.all([
  import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=09'),import('./park-night.mjs?v=02'),
  import('./park-camera.mjs?v=07'),import('./park-walk.mjs?v=03'),import('./park-scenery.mjs?v=03'),import('./park-extras.mjs?v=04'),
- import('./park-layout.mjs'),import('./park-attractions.mjs'),import('./park-selfie.mjs?v=04'),
+ import('./park-layout.mjs'),import('./park-attractions.mjs'),import('./park-selfie.mjs?v=05'),
 ]);
 const stage=$('parkStage');
 const scene=new T.Scene();scene.background=new T.Color(0x241f40);scene.fog=new T.FogExp2(0x40324f,.0125);
@@ -229,7 +229,7 @@ you.g.position.set(spawnX,0,spawnZ);friend.g.position.set(spawnX+1.1,0,spawnZ-.4
 const ys=shadow(scene,spawnX,spawnZ,.48,.36),fs=shadow(scene,spawnX+1.1,spawnZ-.4,.48,.36);
 let chibiSource=null,leadAvatar=null,followingAvatar=null;
 try{
- const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=09');
+ const {attachChibi,loadChibiAsset}=await import('./park-chibi.mjs?v=10');
  const clip=fetch('./park-assets/qq-original-walk.json').then(response=>{
   if(!response.ok)throw new Error('Could not load walk cycle');
   return response.json();

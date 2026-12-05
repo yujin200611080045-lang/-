@@ -50,7 +50,7 @@ export function attachChibi(person,source,{walkClip}={}){
     const fingers=['thumb','index','middle','ring','pinky'].map(name=>
       ['01','02','03'].map(segment=>requireBone(name+'.'+segment+'.'+side)));
     const fingerRest=fingers.map(chain=>chain.map(bone=>bone.quaternion.clone()));
-    armBones.push({upper,lower,wrist,rest:wrist.quaternion.clone(),hand,fingers,fingerRest});
+    armBones.push({upper,lower,wrist,rest:wrist.quaternion.clone(),armScale:upper.scale.clone(),palmScale:wrist.scale.clone(),hand,fingers,fingerRest});
   }
   const bounds=new T.Box3().setFromObject(model,true);
   const scale=HEIGHT/(bounds.max.y-bounds.min.y);
@@ -63,6 +63,11 @@ export function attachChibi(person,source,{walkClip}={}){
   setLook(person.look);
 
   const q=new T.Quaternion(),next=new T.Quaternion();
+  function setSelfieReach(index,factor=1){
+    const {upper,wrist,armScale,palmScale}=armBones[index];
+    upper.scale.copy(armScale).multiplyScalar(factor);
+    wrist.scale.copy(palmScale).multiplyScalar(1/factor);
+  }
   function update(){
     model.position.y=floor+(person.hips.position.y-.63)*.68;
     chest.position.copy(chestRest).addScaledVector(chestUp,(person.hugBreath??0)/scale);
@@ -166,7 +171,7 @@ export function attachChibi(person,source,{walkClip}={}){
   }
 
   update();
-  return {model,eye,update,setLook,reachArm,armBones,orientWrist,poseFingers,lookNeck,dispose(){
+  return {model,eye,update,setLook,reachArm,setSelfieReach,armBones,orientWrist,poseFingers,lookNeck,dispose(){
     disposeAvatar(model);
     person.hands=originalHands;
   }};
