@@ -1,0 +1,10 @@
+:root {
+  --be-safe-top: var(--be-frame-safe-top, env(safe-area-inset-top, 0px));
+  --be-safe-right: var(--be-frame-safe-right, env(safe-area-inset-right, 0px));
+  --be-safe-bottom: var(--be-frame-safe-bottom, env(safe-area-inset-bottom, 0px));
+  --be-safe-left: var(--be-frame-safe-left, env(safe-area-inset-left, 0px));
+  --be-bottom-extension: min(var(--be-safe-top), var(--be-screen-gap, 0px));
+  height: 100%;
+  min-height: calc(100% + var(--be-bottom-extension));
+}
+body { position: relative; min-height: 100%; }
