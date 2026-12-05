@@ -111,14 +111,16 @@ button:active,button[aria-pressed="true"]{background:#f6d3a8;color:#20162e;borde
       <summary>构图和动作</summary>
       <div id="selfieOptions">
         <fieldset><legend>手机和站位</legend>
+          <label>构图预设<select id="selfiePreset"><option value="level">自然平视半身</option><option value="gentle">轻度俯拍双人</option><option value="full">高举全身俯拍</option><option value="close">亲密近景</option><option value="stagger">斜后错位</option></select></label>
           <label>入镜<select id="selfieMode"><option value="pair">双人</option><option value="solo">单人</option></select></label>
           <label id="selfieHandLabel" hidden>持握手<select id="selfieHand"><option value="right">右手</option><option value="left">左手</option></select></label>
           <label>机身方向<select id="selfieFormat"><option value="landscape">横握</option><option value="portrait">竖握</option></select></label>
           <label id="selfieSideLabel">同伴在<select id="selfieSide"><option value="left">左侧</option><option value="right">右侧</option></select></label>
           <label id="selfieArrangeLabel">站位<select id="selfieArrange"><option value="parallel">并排</option><option value="angle">侧身靠近</option><option value="stagger">前后错开</option></select></label>
-          <label id="selfieSpacingLabel">两人间距<input id="selfieSpacing" aria-label="两人间距" type="range" min=".68" max="1.04" step=".01" value=".69"></label>
+          <label id="selfieSpacingLabel">两人间距<input id="selfieSpacing" aria-label="两人间距" type="range" min=".64" max="1.04" step=".01" value=".69"></label>
           <label>手机远近<input id="selfieDistance" aria-label="手机远近" type="range" min="-1" max="1" step=".025" value="0"></label>
           <label>手机高度<input id="selfieHeight" aria-label="手机高度" type="range" min="-1" max="1" step=".025" value="0"></label>
+          <label>镜头俯仰<input id="selfiePitch" aria-label="镜头俯仰" type="range" min="-1" max="1" step=".025" value="0"></label>
           <label>转身<input id="selfieTurn" aria-label="转身" type="range" min="-3.14" max="3.14" step=".025" value="0"></label>
         </fieldset>
         <fieldset id="selfiePerson0"><legend>我</legend></fieldset>
@@ -161,7 +163,7 @@ const [T,{loadRides},{lightPark},{createParkCamera},{poseSeat,sit,stand,movePers
  {parkBounds,parkSpawn,archLocation,rideLocations,rideGates,rideFootprints,boothLocations,directions,pathLamps,onWalkway,inRideFootprint},{addLanternGarden},{createParkSelfie,gazeOptions,poseOptions}]=await Promise.all([
  import('./park-vendor/three.module.js'),import('./park-rides.mjs?v=09'),import('./park-night.mjs?v=02'),
  import('./park-camera.mjs?v=07'),import('./park-walk.mjs?v=03'),import('./park-scenery.mjs?v=03'),import('./park-extras.mjs?v=04'),
- import('./park-layout.mjs'),import('./park-attractions.mjs'),import('./park-selfie.mjs?v=05'),
+ import('./park-layout.mjs'),import('./park-attractions.mjs'),import('./park-selfie.mjs?v=06'),
 ]);
 const stage=$('parkStage');
 const scene=new T.Scene();scene.background=new T.Color(0x241f40);scene.fog=new T.FogExp2(0x40324f,.0125);
@@ -707,6 +709,7 @@ function selfieSlider(fieldset,title,limit,change){
 }
 if(selfie){
  const cfg=selfie.settings;
+ $('selfiePreset').onchange=()=>{selfie.selectPreset($('selfiePreset').value);selfieUI();resize();};
  for(const [i,person] of cfg.people.entries()){
   const fieldset=$('selfiePerson'+i);
   actorFields.push({
@@ -721,7 +724,7 @@ if(selfie){
   cfg[key]=key==='portrait'?$(id).value==='portrait':$(id).value;
   if(key==='mode'||key==='portrait'){resize();selfieUI()}
  };
- for(const [id,key] of Object.entries({selfieSpacing:'spacing',selfieDistance:'distance',selfieHeight:'pitch',selfieTurn:'turn'}))
+ for(const [id,key] of Object.entries({selfieSpacing:'spacing',selfieDistance:'distance',selfieHeight:'height',selfiePitch:'pitch',selfieTurn:'turn'}))
   $(id).oninput=()=>{cfg[key]=Number($(id).value)};
  $('selfieHeart').onclick=()=>{
   for(const person of cfg.people)person.pose='pairHeart';
@@ -731,6 +734,7 @@ if(selfie){
 function selfieUI(){
  if(!selfie)return;
  const cfg=selfie.settings,pair=cfg.mode==='pair',seated=selfie.seated,inspect=selfie.scope==='inspect';
+ $('selfiePreset').value=cfg.preset;
  $('selfieMode').value=cfg.mode;$('selfieHand').value=cfg.hand;
  $('selfieFormat').value=cfg.portrait?'portrait':'landscape';
  $('selfieSide').value=cfg.side;$('selfieArrange').value=cfg.arrangement;
@@ -746,7 +750,7 @@ function selfieUI(){
     (seated&&['shoulder','waist','pairHeart'].includes(option.value));
   fields.gaze.options[2].disabled=!pair;
  }
- $('selfieDistance').value=cfg.distance;$('selfieHeight').value=cfg.pitch;
+ $('selfieDistance').value=cfg.distance;$('selfieHeight').value=cfg.height;$('selfiePitch').value=cfg.pitch;
  $('selfieSpacing').max=cfg.portrait?.82:1.04;$('selfieSpacing').value=cfg.spacing;$('selfieTurn').value=cfg.turn;
  $('selfieOrbit').hidden=!inspect;
  $('selfieOrbit').setAttribute('aria-pressed',String(selfie.orbiting));
@@ -1176,10 +1180,14 @@ function updateRiders(dt){
 }
 function renderPark(view,throughPhone=false){
  const alone=selfie?.active&&selfie.settings.mode==='solo';
- const friendVisible=friend.g.visible,shadowVisible=fs.visible;
+ const friendVisible=friend.g.visible,shadowVisible=fs.visible,phoneVisible=selfie?.phone.visible;
  if(alone)friend.g.visible=fs.visible=false;
- renderer.render(scene,view);
- if(alone){friend.g.visible=friendVisible;fs.visible=shadowVisible}
+ if(throughPhone&&selfie)selfie.phone.visible=false;
+ try{renderer.render(scene,view)}
+ finally{
+  if(alone){friend.g.visible=friendVisible;fs.visible=shadowVisible}
+  if(throughPhone&&selfie)selfie.phone.visible=phoneVisible;
+ }
 }
 let last=performance.now(),frames=0,statsTime=last,raf=0;
 function loop(now){
