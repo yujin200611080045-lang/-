@@ -74,6 +74,7 @@ export function createParkSelfie(you,friend,lead,mate){
  }
  let opticalFov=47;
  let active=false,exiting=false,amount=0,grasp=0,hand=0,seated=false,elapsed=0;
+ let stanceKey="",stanceTime=0;
  let baseYaw=0,scope='lens',orbiting=false,orbitYaw=-.90,orbitPitch=.30;
  let aimYaw=0,aimPitch=0,aimHeight=0,reach=0,phoneRoll=0,desiredHand=0;
  const settings={
@@ -109,6 +110,7 @@ export function createParkSelfie(you,friend,lead,mate){
   if(active&&!exiting)return;
   active=true;exiting=false;seated=onRide;elapsed=0;scope='lens';orbiting=false;
   baseYaw=you.g.rotation.y;settings.turn=settings.yaw=settings.pitch=settings.height=0;
+  stanceKey='';
   if(!amount){
    lead.eye.getWorldPosition(shotPosition);
    you.g.worldToLocal(friend.g.getWorldPosition(v));
@@ -149,25 +151,41 @@ export function createParkSelfie(you,friend,lead,mate){
     r.set(damp(r.x,0,12,dt),damp(r.y,0,12,dt),damp(r.z,0,12,dt));
    }
   }
-  if(!current()||exiting)return;
+  if(!current()||exiting){stanceKey='';return}
   const closePose=selfiePresets[settings.preset].close;
+  // Camera drag changes the lens and gaze, not the companion's world position.
+  const key=[settings.preset,settings.side,settings.arrangement,settings.spacing,settings.portrait,bodyTurn].join('|');
+  if(key!==stanceKey){stanceKey=key;stanceTime=2.4}
+  if(stanceTime>0){
+   stanceTime=Math.max(0,stanceTime-dt);
+   placeCompanion(dt,allowed,closePose);
+  }
+  for(const [i,person] of people.entries()){
+   const into=i===0?sideSign():-sideSign();
+   const lean=settings.people[i].pose==='lean'&&stanceTime<.45;
+   const tilt=lean?.16:closePose?(i===0?.065:.10):0;
+   person.hips.rotation.z=damp(person.hips.rotation.z,-into*tilt*amount,9,dt);
+  }
+  const target=you.g.rotation.y+matePrefs.body+
+   (settings.arrangement==='angle'?-sideSign()*(closePose?.30:.19):settings.arrangement==='stagger'?-sideSign()*.15:0);
+  friend.g.rotation.y+=Math.atan2(Math.sin(target-friend.g.rotation.y),Math.cos(target-friend.g.rotation.y))*(1-Math.exp(-dt*8));
+ }
+ function placeCompanion(dt,allowed,closePose){
   const headClearance=(localHeadWidth(0)+localHeadWidth(1))*.5+(closePose?-.023:.012);
   const minSpace=headClearance/you.g.scale.x;
   const distance=clamp(settings.spacing,minSpace,Math.max(settings.portrait?.82:1.04,minSpace));
   const offset=closePose?-.16:settings.arrangement==='stagger'?-.28:settings.arrangement==='angle'?-.09:-.04;
   const lateral=sideSign()*Math.sqrt(Math.max(.25,distance*distance-offset*offset));
-  const xGoal=lateral*Math.cos(aimYaw)+offset*Math.sin(aimYaw);
-  const zGoal=-lateral*Math.sin(aimYaw)+offset*Math.cos(aimYaw);
-  const theta=Math.atan2(xGoal,zGoal);
+  const theta=Math.atan2(lateral,offset);
   const p=friend.g.position;
   you.g.worldToLocal(v.copy(p));
+  if(Math.hypot(lateral-v.x,offset-v.z)<.001){stanceTime=0;return}
   const currentAngle=Math.atan2(v.x,v.z),startRadius=Math.hypot(v.x,v.z);
   const diff=Math.atan2(Math.sin(theta-currentAngle),Math.cos(theta-currentAngle));
   const orbitAngle=currentAngle+clamp(diff,-dt*3,dt*3);
-  const radius=damp(startRadius,Math.hypot(xGoal,zGoal)+.105*Math.sin(Math.abs(diff)/2),7,dt);
+  const radius=damp(startRadius,Math.hypot(lateral,offset)+.105*Math.sin(Math.abs(diff)/2),7,dt);
   you.g.localToWorld(v.set(Math.sin(orbitAngle)*radius,0,Math.cos(orbitAngle)*radius));
   const x=v.x,k=v.z;
-  const dx=x-p.x,dz=k-p.z;
   leadHead.localToWorld(hatCenter.set(0,.45,0));
   mateHead.localToWorld(mateCenter.set(0,.45,0));
   const vertical=hatCenter.y-mateCenter.y;
@@ -181,15 +199,6 @@ export function createParkSelfie(you,friend,lead,mate){
   if(clear(x,k))p.set(x,p.y,k);
   else if(clear(p.x,k))p.z=k;
   else if(clear(x,p.z))p.x=x;
-  for(const [i,person] of people.entries()){
-   const into=i===0?sideSign():-sideSign();
-   const lean=settings.people[i].pose==='lean'&&current()&&Math.hypot(dx,dz)<.07;
-   const tilt=lean?.16:closePose?(i===0?.065:.10):0;
-   person.hips.rotation.z=damp(person.hips.rotation.z,-into*tilt*amount,9,dt);
-  }
-  const target=you.g.rotation.y+matePrefs.body+
-   (settings.arrangement==='angle'?-sideSign()*(closePose?.30:.19):settings.arrangement==='stagger'?-sideSign()*.15:0);
-  friend.g.rotation.y+=Math.atan2(Math.sin(target-friend.g.rotation.y),Math.cos(target-friend.g.rotation.y))*(1-Math.exp(-dt*8));
  }
 
  function update(dt,onRide,allowed){
