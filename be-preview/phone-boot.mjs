@@ -1,5 +1,5 @@
 import { normalizeLook } from './avatar-look.mjs';
-import * as desktop from './phone-desktop.mjs?v=07';
+import * as desktop from './phone-desktop.mjs?v=08';
 import { createPhoneWeather } from './phone-weather.mjs?v=01';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=02';
 
