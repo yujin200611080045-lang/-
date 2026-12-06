@@ -55,7 +55,7 @@ html:has(#shell > .beIsland){background:#aecfd1}
  box-shadow:0 5px 19px #183c3328;box-sizing:border-box;
 }
 #shell .beHarvestHUD :is(.beHarvestPanel,.beHarvestBar){pointer-events:auto}
-#shell .beHarvestBar,#shell .beHarvestBar > div{display:flex;gap:3px;align-items:center}
+#shell .beHarvestBar{display:flex;gap:3px;align-items:center}
 #shell .beHarvestBar{padding:3px}
 #shell .beHarvestHUD button{
  color:#234036;background:#fbfdf490;border:1px solid #6e92794a;border-radius:10px;
@@ -75,7 +75,6 @@ html:has(#shell > .beIsland){background:#aecfd1}
 #shell .beHarvestPanel header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px}
 #shell .beHarvestPanel header button{font-size:19px;min-height:32px}
 #shell .beHarvestPanel p{margin:0 0 7px;font-size:13px;line-height:1.45}
-#shell .beHarvestTools,#shell .beHarvestButtons{display:flex;flex-wrap:wrap;gap:6px}
 #shell .beHarvestStock{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(103px,1fr));gap:4px}
 #shell .beHarvestStock li{display:flex;align-items:center;gap:4px;background:#fff7;border-radius:8px;padding:5px;color:#234036;font-size:12px}
 #shell .beHarvestStock svg{flex:none;width:17px;height:17px}
@@ -90,3 +89,40 @@ html:has(#shell > .beIsland){background:#aecfd1}
 @media(min-width:420px){
  #shell .beHarvestHUD{bottom:max(25px,calc(var(--be-safe-bottom,0px) + 16px))}
 }
+#shell .beIsland canvas,#shell .beHarvestHUD button{
+ -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+#shell .beIslandHarvesting canvas{cursor:crosshair}
+#shell .beHarvestBar{padding:3px;background:#f3f7e5bd;border-color:#f5f8ee99}
+#shell .beHarvestBar > button{
+ display:grid;place-items:center;box-sizing:border-box;width:40px;min-height:39px;
+ padding:6px;border:0;background:transparent;border-radius:10px;
+}
+#shell .beHarvestBar > button svg{width:21px;height:21px;display:block}
+#shell .beHarvestOverlay{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+#shell .beHarvestOverlay [hidden]{display:none!important}
+#shell .beHarvestProgress{
+ position:absolute;transform:translate(-50%,-120%);width:49px;height:6px;
+ appearance:none;-webkit-appearance:none;border:1px solid #fff9;border-radius:9px;
+ background:#203c32a8;color:#e6f1af;overflow:hidden;
+}
+#shell .beHarvestProgress::-webkit-progress-bar{background:#203c32a8}
+#shell .beHarvestProgress::-webkit-progress-value{background:#e6f1af;border-radius:9px}
+#shell .beHarvestProgress::-moz-progress-bar{background:#e6f1af;border-radius:9px}
+#shell .beHarvestGain{
+ position:absolute;width:max-content;max-width:min(250px,75vw);transform:translate(-50%,-65%);
+ background:#eef4dbeb;color:#294638;border:1px solid #fbfcef9c;
+ border-radius:10px;padding:4px 8px;font-size:12px;line-height:1.25;
+ box-shadow:0 2px 6px #25342f32;animation:beHarvestRise 1.4s ease-out both;
+}
+@keyframes beHarvestRise{
+ 0%{opacity:0;transform:translate(-50%,-50%)}
+ 12%{opacity:1}
+ 70%{opacity:1}
+ 100%{opacity:0;transform:translate(-50%,calc(-50% - 22px))}
+}
+@media(prefers-reduced-motion:reduce){
+ #shell .beHarvestGain{animation:none}
+}
+#shell .beIsland .beIslandHaptics{display:flex;align-items:center;gap:8px;width:fit-content;margin:2px 0 12px}
+#shell .beIsland .beIslandHaptics input{width:17px;height:17px;margin:0;accent-color:#5c8a73}

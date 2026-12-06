@@ -1,4 +1,4 @@
-import {readInventory} from './harvest.mjs?v=4';
+import {readInventory,readTools} from './harvest.mjs?v=5';
 
 export const defaultSeed=2751832;
 export const qualityProfiles={
@@ -8,12 +8,14 @@ export const qualityProfiles={
 };
 export function readIsland(home,defaultQuality='medium'){
  const save=home?.island;
- if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,objects:{},inventory:{}};
+ if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,objects:{},inventory:{},tools:readTools(),haptics:true};
  return {
   ...save,
   seed:Number.isSafeInteger(save.seed)&&save.seed>0?save.seed:defaultSeed,
   quality:Object.hasOwn(qualityProfiles,save.quality)?save.quality:defaultQuality,
   inventory:readInventory(save.inventory),
+  tools:readTools(save.tools),
+  haptics:save.haptics!==false,
   objects:save.objects&&typeof save.objects==='object'&&!Array.isArray(save.objects)?save.objects:{},
  };
 }

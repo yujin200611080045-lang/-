@@ -10,11 +10,11 @@ export const items={
  rope:{name:'绳索',icon:'rope'},
 };
 export const tools={
- sickle:{name:'镰刀',for:'清理野草'},
- axe:{name:'石斧',for:'砍伐树木'},
- pick:{name:'石镐',for:'敲取石料'},
- shovel:{name:'铲子',for:'清除灌木和树桩'},
- hands:{name:'双手',for:'拾取原木、枯枝、野花和蘑菇'},
+ sickle:{name:'镰刀'},
+ axe:{name:'石斧'},
+ pick:{name:'石镐'},
+ shovel:{name:'铲子'},
+ hands:{name:'双手'},
 };
 export const recipes={
  plank:{material:'log',cost:1,yield:4},
@@ -22,15 +22,15 @@ export const recipes={
  rope:{material:'fiber',cost:3,yield:1},
 };
 const rules={
- grass:{title:'野草',verb:'除草',tool:'sickle'},
- tree:{title:'树木',verb:'砍一下',tool:'axe'},
- stone:{title:'岩石',verb:'敲一下',tool:'pick'},
- shrub:{title:'小灌木',verb:'挖除',tool:'shovel'},
- stump:{title:'树桩',verb:'挖除',tool:'shovel'},
- fallen:{title:'倒下的树',verb:'拾取原木',tool:'hands'},
- log:{title:'枯枝与倒木',verb:'拾取',tool:'hands'},
- flower:{title:'野花',verb:'采摘',tool:'hands'},
- mushroom:{title:'蘑菇',verb:'采集',tool:'hands'},
+ grass:{tool:'sickle'},
+ tree:{tool:'axe'},
+ stone:{tool:'pick'},
+ shrub:{tool:'shovel'},
+ stump:{tool:'shovel'},
+ fallen:{tool:'hands'},
+ log:{tool:'hands'},
+ flower:{tool:'hands'},
+ mushroom:{tool:'hands'},
 };
 const limit=1_000_000_000;
 export const isHarvestable=kind=>Object.hasOwn(rules,kind);
@@ -91,20 +91,46 @@ export function planCraft(state,id,quantity){
  credit(inventory,gain);
  return {state:{...state,inventory},gain};
 }
-export function planHarvest(state,world,{id,tool,batch=false}){
- const target=world.objects.get(id),info=harvestInfo(target,state);
- if(!info||!world.isActive(target))throw new Error('这里已经采集过了');
- if(tool!==info.tool)throw new Error('这里需要'+tools[info.tool].name);
- if(batch&&target.kind!=='grass')throw new Error('只有野草可以成片清理');
- const group=batch?world.nearby(target.x,target.z,1.65,'grass'):[target];
+export function readTools(value){
+ return Array.isArray(value)?Object.keys(tools).filter(id=>value.includes(id)):Object.keys(tools);
+}
+export function toolAvailable(state,id){return state.tools.includes(id)}
+function applyHarvest(state,world,group,{collectFallen=false}={}){
  const objects={...state.objects},inventory={...state.inventory},gain={},events=[];
+ function addReward(object){
+  for(const [id,count] of Object.entries(reward(object)))gain[id]=(gain[id]??0)+count;
+ }
  for(const object of group){
   const {hits,total}=harvestInfo(object,state);
   const finished=hits+1>=total;
   objects[object.id]={...objects[object.id],hits:hits+1,...(finished?{removed:true}:{})};
-  if(finished)for(const [key,count] of Object.entries(reward(object)))gain[key]=(gain[key]??0)+count;
+  if(finished){
+   addReward(object);
+   if(collectFallen&&object.kind==='tree'){
+    const fallen=world.objects.get('fallen:'+object.id);
+    if(fallen&&objects[fallen.id]?.removed!==true){
+     objects[fallen.id]={...objects[fallen.id],hits:1,removed:true};
+     addReward(fallen);
+    }
+   }
+  }
   events.push({object,finished});
  }
  credit(inventory,gain);
  return {state:{...state,objects,inventory},events,gain};
+}
+export function planHarvest(state,world,{id,tool,collectFallen=false}){
+ const target=world.objects.get(id),info=harvestInfo(target,state);
+ if(!info||!world.isActive(target))throw new Error('这里已经采集过了');
+ if(tool!==info.tool||!toolAvailable(state,tool))throw new Error('需要'+tools[info.tool].name);
+ return applyHarvest(state,world,[target],{collectFallen});
+}
+export function planGrassSweep(state,world,ids){
+ if(!toolAvailable(state,'sickle'))throw new Error('需要镰刀');
+ const group=[];
+ for(const id of new Set(ids)){
+  const target=world.objects.get(id);
+  if(target?.kind==='grass'&&world.isActive(target))group.push(target);
+ }
+ return group.length?applyHarvest(state,world,group):null;
 }

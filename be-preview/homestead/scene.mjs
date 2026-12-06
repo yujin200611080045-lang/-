@@ -1,14 +1,14 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {createCamera} from './camera.mjs?v=4';
-import {createEnvironment} from './environment.mjs?v=4';
-import {terrainGeometry} from './terrain.mjs?v=4';
-import {createVegetation} from './vegetation.mjs?v=4';
-import {createWater} from './water.mjs?v=4';
-import {createWorld} from './world.mjs?v=4';
-import {qualityProfiles} from './state.mjs?v=4';
-import {addPaint} from './paint.mjs?v=4';
-import {createWalkingCamera} from './walk.mjs?v=4';
-import {createHarvestEffects} from './harvest-fx.mjs?v=4';
+import {createCamera} from './camera.mjs?v=5';
+import {createEnvironment} from './environment.mjs?v=5';
+import {terrainGeometry} from './terrain.mjs?v=5';
+import {createVegetation} from './vegetation.mjs?v=5';
+import {createWater} from './water.mjs?v=5';
+import {createWorld} from './world.mjs?v=5';
+import {qualityProfiles} from './state.mjs?v=5';
+import {addPaint} from './paint.mjs?v=5';
+import {createWalkingCamera} from './walk.mjs?v=5';
+import {createHarvestEffects} from './harvest-fx.mjs?v=5';
 
 export function mountIsland(stage,state,signal,onStatus){
  const canvas=stage.querySelector('canvas');
@@ -49,9 +49,10 @@ export function mountIsland(stage,state,signal,onStatus){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const effects=createHarvestEffects(plants,reduced,()=>{renderer.shadowMap.needsUpdate=true});resources.push(effects.dispose);
   scene.add(effects.points);
-  const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
-  const orbit=createCamera(canvas,world.terrain,reduced,signal);
-  const walk=createWalkingCamera(stage,world,signal);
+  const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),anchor=new THREE.Vector3();
+  let harvesting=false,overlay;
+  const orbit=createCamera(canvas,world.terrain,reduced,signal,()=>!harvesting);
+  const walk=createWalkingCamera(stage,world,signal,()=>!harvesting);
   let camera=orbit,shadowX=Infinity,shadowZ=Infinity;
   let profile=qualityProfiles[state.quality],firstSize=true,dirty=true,lost=false,paused=false,last=0;
   let currentWidth=0,currentHeight=0;
@@ -90,6 +91,7 @@ export function mountIsland(stage,state,signal,onStatus){
     }
     environment.update(time.value,world.terrain,profile,reduced);
     renderer.render(scene,camera.camera);
+    overlay?.(project);
     dirty=false;
    }
    frame=requestAnimationFrame(render);
@@ -116,7 +118,7 @@ export function mountIsland(stage,state,signal,onStatus){
   setQuality(state.quality);
   camera.update(1);
   render(performance.now());
-  function pick(clientX,clientY){
+  function terrainRay(clientX,clientY){
    if(disposed||lost||paused)return null;
    const bounds=canvas.getBoundingClientRect();
    if(!bounds.width||!bounds.height)return null;
@@ -124,6 +126,12 @@ export function mountIsland(stage,state,signal,onStatus){
    raycaster.setFromCamera(pointer,camera.camera);
    raycaster.far=camera.camera.far;
    const surface=raycaster.intersectObject(land,false)[0];
+   return {surface,bounds};
+  }
+  function pick(clientX,clientY){
+   const hit=terrainRay(clientX,clientY);
+   if(!hit)return null;
+   const {surface,bounds}=hit;
    if(surface)raycaster.far=Math.min(raycaster.far,surface.distance+.06);
    const object=plants.pick(raycaster,effects.canPick);
    if(object||!surface)return object;
@@ -131,8 +139,23 @@ export function mountIsland(stage,state,signal,onStatus){
    const range=Math.min(.72,surface.distance/bounds.height*9);
    return world.nearby(x,z,range).filter(o=>plants.canPick(o)&&effects.canPick(o)).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0]??null;
   }
+  function ground(clientX,clientY){
+   const hit=terrainRay(clientX,clientY);
+   if(!hit?.surface)return null;
+   const {surface,bounds}=hit;
+   const {x,z}=surface.point;
+   if(world.terrain.sample(x,z).y<=0)return null;
+   return {x,z,radius:THREE.MathUtils.clamp(surface.distance/bounds.height*9,.78,1.43)};
+  }
+  function project(object,height){
+   anchor.set(object.x,object.y+height,object.z).project(camera.camera);
+   if(anchor.z<-1||anchor.z>1||Math.abs(anchor.x)>1.04||Math.abs(anchor.y)>1.04)return null;
+   return {left:(anchor.x+1)*50,top:(1-anchor.y)*50};
+  }
   return {
-   world,pick,setQuality,
+   world,pick,ground,setQuality,
+   setHarvestMode(enabled){harvesting=enabled},
+   setOverlay(callback){overlay=callback;dirty=true},
    select(id){plants.select(id);dirty=true},
    apply(state,events){
     world.setEdits(state.objects);

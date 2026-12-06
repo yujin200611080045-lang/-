@@ -1,4 +1,4 @@
-import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=4';
+import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=5';
 
 const cellSize=15;
 export function createWorld(state){

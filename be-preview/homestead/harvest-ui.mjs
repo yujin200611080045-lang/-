@@ -1,7 +1,11 @@
-import {items,tools,recipes,harvestInfo,planHarvest,planCraft} from './harvest.mjs?v=4';
-import {attachHarvestTap} from './harvest-input.mjs?v=4';
+import {items,tools,recipes,harvestInfo,toolAvailable,planHarvest,planGrassSweep,planCraft} from './harvest.mjs?v=5';
+import {attachHarvestInput} from './harvest-input.mjs?v=5';
 
 const icons={
+ browse:'<path d="M2.5 12s3.5-5.5 9.5-5.5 9.5 5.5 9.5 5.5-3.5 5.5-9.5 5.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/>',
+ harvest:'<path d="M4 5c6-1 12 0 15 4-4-2-7-1-9 1m3-4L6 17c-.9 1.3.9 2.6 1.8 1.2L15 7"/>',
+ inventory:'<path d="M5 9V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v1m-13 0h12l2 9H4l2-9Zm4 4h4"/>',
+ craft:'<path d="m8 20 7-9m-8-7 2 3 3 .5 2-1.5 2 1-.5 2.5 2 2L21 8l-4-4-3 1-3-1-4 1Zm-3 8 4.5 5"/>',
  log:'<path d="m6 8 10-4c4-1 6 5 2 7l-9 5m-4-7c-4 1-2 9 2 8s3-9-2-8Zm0 3c-1 2 1 4 2 2"/>',
  plank:'<path d="m3 10 12-6 6 3v6L9 19l-6-3Zm0 0 6 3 12-6M9 13v6m3-7 6-3"/>',
  stone:'<path d="m3 13 4-7 9-2 5 6-2 7-10 3-6-3Zm0 0 6 2 7-11m-7 11 10 2"/>',
@@ -13,139 +17,223 @@ const icons={
  rope:'<path d="M8 7c-5 0-5 10 0 10h8c5 0 6-10 0-10H8Zm-1 4h10c2 0 2 3 0 3H7m10 3 3 3"/>',
 };
 const svg=id=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[id]+'</svg>';
-const tabs={tools:'工具',inventory:'背包',craft:'制作'};
+const heights={tree:8.4,stone:1.6,stump:.78,shrub:1.35,grass:.86,fallen:.8,log:.65,flower:.65,mushroom:.72};
+const gainText=gain=>Object.entries(gain).map(([id,quantity])=>items[id].name+' +'+quantity).join(' · ');
 
 export function startHarvestUI(stage,{scene,state,commit,signal}){
- const canvas=stage.querySelector('canvas');
  const hud=document.createElement('div');
  hud.className='beHarvestHUD';
+ const modes={browse:'浏览',harvest:'开拓',inventory:'背包',craft:'制作'};
  hud.innerHTML='<div class="beHarvestToast" role="status" hidden></div>'+
-  '<section class="beHarvestPanel" aria-label="家园操作面板" hidden></section>'+
-  '<div class="beHarvestBar" aria-label="开拓工具栏"><div data-harvest-tabs>'+
-   Object.entries(tabs).map(([id,label])=>'<button type="button" data-tab="'+id+'" aria-expanded="false">'+label+'</button>').join('')+
-  '</div><button type="button" data-collapse aria-label="收起开拓工具栏" aria-expanded="true">⌄</button></div>';
+  '<section class="beHarvestPanel" aria-label="家园物资" hidden></section>'+
+  '<div class="beHarvestBar" aria-label="家园工具栏">'+Object.entries(modes).map(([id,label])=>
+   '<button type="button" data-tab="'+id+'" aria-label="'+label+'" title="'+label+'" '+(id==='browse'||id==='harvest'?'aria-pressed="false"':'aria-expanded="false"')+'>'+svg(id)+'</button>'
+  ).join('')+'</div>';
  stage.append(hud);
- const panel=hud.querySelector('.beHarvestPanel'),toast=hud.querySelector('[role="status"]');
- const bar=hud.querySelector('[data-harvest-tabs]'),collapse=hud.querySelector('[data-collapse]');
- let selection=null,open='',tool='',pending=false,toastTimer=0,recipeId='plank';
+ const overlay=document.createElement('div');
+ overlay.className='beHarvestOverlay';
+ overlay.innerHTML='<progress class="beHarvestProgress" aria-label="采集进度" hidden></progress>';
+ stage.append(overlay);
+ const progress=overlay.querySelector('progress'),panel=hud.querySelector('.beHarvestPanel'),toast=hud.querySelector('[role="status"]');
+ const floaters=new Map();
+ let progressTarget=null,highlightTimer=0,noticeTimer=0;
+ let mode='browse',open='',recipeId='plank',crafting=false,collecting=false,ready=true;
+ function clearFeedback(){
+  clearTimeout(highlightTimer);
+  if(!signal.aborted)scene.select(null);
+  progressTarget=null;progress.hidden=true;
+ }
+ function position(project){
+  function anchor(node,object,height){
+   const point=project(object,height);
+   node.style.visibility=point?'visible':'hidden';
+   if(point){node.style.left=point.left+'%';node.style.top=point.top+'%'}
+  }
+  if(progressTarget)anchor(progress,progressTarget,heights[progressTarget.kind]*progressTarget.scale);
+  for(const [node,record] of floaters)anchor(node,record.object,Math.min(3,heights[record.object.kind]*record.object.scale));
+ }
+ scene.setOverlay(position);
  function notice(message){
-  clearTimeout(toastTimer);
-  toast.hidden=false;toast.textContent=message;
-  toastTimer=setTimeout(()=>{toast.hidden=true},2450);
+  clearTimeout(noticeTimer);
+  toast.textContent=message;toast.hidden=false;
+  noticeTimer=setTimeout(()=>{toast.hidden=true},1650);
  }
- signal.addEventListener('abort',()=>clearTimeout(toastTimer),{once:true});
- function reportGain(gain){
-  const line=Object.entries(gain).map(([id,quantity])=>items[id].name+' +'+quantity).join(' · ');
-  if(line)notice(line);
-  return Boolean(line);
+ function showGain(object,gain){
+  const text=gainText(gain);
+  if(!text)return;
+  if(floaters.size>=4){
+   const [node,record]=floaters.entries().next().value;
+   clearTimeout(record.timer);node.remove();floaters.delete(node);
+  }
+  const node=document.createElement('div');
+  node.className='beHarvestGain';
+  node.textContent=text;node.style.visibility='hidden';
+  const timer=setTimeout(()=>{floaters.delete(node);node.remove()},1420);
+  floaters.set(node,{object,timer});
+  overlay.append(node);
+  scene.setOverlay(position);
  }
+ function haptic(duration){
+  if(state().haptics)navigator.vibrate?.(duration);
+ }
+ function updateProgress(object,info){
+  clearTimeout(highlightTimer);
+  scene.select(object.id);
+  progressTarget=object;
+  progress.max=info.total;
+  progress.value=info.hits;
+  progress.style.visibility='hidden';
+  progress.hidden=false;
+ }
+ function flash(object){
+  clearTimeout(highlightTimer);
+  scene.select(object.id);
+  highlightTimer=setTimeout(()=>scene.select(null),165);
+ }
+ async function hold(object,valid){
+  if(!valid()||!scene.world.isActive(object))return false;
+  const info=harvestInfo(object,state());
+  if(!info)return false;
+  if(!toolAvailable(state(),info.tool)){notice('需要'+tools[info.tool].name);return false}
+  if(collecting)return true;
+  collecting=true;
+  updateProgress(object,info);
+  try{
+   const plan=planHarvest(state(),scene.world,{id:object.id,tool:info.tool,collectFallen:true});
+   if(!valid())return false;
+   await commit(plan.state,plan.events);
+   if(signal.aborted)return false;
+   const finished=plan.events[0].finished;
+   showGain(object,plan.gain);
+   if(open)render();
+   if(valid()){
+    haptic(finished?25:13);
+    if(finished)clearFeedback();
+    else updateProgress(object,{...info,hits:info.hits+1});
+   }
+   return !finished;
+  }catch(error){if(valid()){notice(error.message);clearFeedback()}return false}
+  finally{collecting=false}
+ }
+ async function pickup(object){
+  if(collecting||mode!=='harvest'||open||!ready||!scene.world.isActive(object))return;
+  const info=harvestInfo(object,state());
+  if(info?.tool!=='hands')return;
+  if(!toolAvailable(state(),'hands')){notice('需要双手');return}
+  collecting=true;
+  flash(object);
+  try{
+   const plan=planHarvest(state(),scene.world,{id:object.id,tool:'hands'});
+   await commit(plan.state,plan.events);
+   if(!signal.aborted){showGain(object,plan.gain);if(open)render();haptic(12)}
+  }catch(error){if(!signal.aborted)notice(error.message)}
+  finally{collecting=false}
+ }
+ async function sweep(points,valid){
+  if(!valid()||collecting)return;
+  if(!toolAvailable(state(),'sickle')){notice('需要镰刀');return}
+  const ids=new Set();
+  for(const point of points){
+   for(const o of scene.world.nearby(point.x,point.z,point.radius,'grass'))ids.add(o.id);
+  }
+  collecting=true;
+  try{
+   const plan=planGrassSweep(state(),scene.world,ids);
+   if(!plan||!valid())return;
+   const object=plan.events.at(-1).object;
+   flash(object);
+   await commit(plan.state,plan.events);
+   if(!signal.aborted){
+    showGain(object,plan.gain);
+    if(open)render();
+    if(valid())haptic(9);
+   }
+  }catch(error){if(valid())notice(error.message)}
+  finally{collecting=false}
+ }
+ const input=attachHarvestInput(stage,signal,{
+  enabled:()=>ready&&mode==='harvest'&&!open&&!crafting,
+  pick:scene.pick,ground:scene.ground,hold,pickup,sweep,clearFeedback,
+ });
+ signal.addEventListener('abort',()=>{
+  for(const {timer} of floaters.values())clearTimeout(timer);
+  clearTimeout(highlightTimer);clearTimeout(noticeTimer);
+ },{once:true});
  function title(label){
   return '<header><strong>'+label+'</strong><button type="button" data-close aria-label="关闭面板">×</button></header>';
  }
- function setSelection(object){
-  selection=object;scene.select(object?.id);
- }
- function close(){
-  if(pending)return;
-  setSelection(null);open='';render();
- }
  function craftDetails(){
-  const variant=recipes[recipeId],input=panel.querySelector('[data-quantity]');
+  const variant=recipes[recipeId],quantityField=panel.querySelector('[data-quantity]');
   const owned=state().inventory[variant.material]??0;
-  const max=Math.floor(owned/variant.cost);
-  const quantity=input.valueAsNumber;
-  const valid=Number.isSafeInteger(quantity)&&quantity>=1&&quantity<=max;
-  input.max=String(Math.max(1,max));
-  panel.querySelector('[data-required]').textContent=items[variant.material].name+' '+(Number.isSafeInteger(quantity)&&quantity>0?variant.cost*quantity:'—')+' / 持有 '+owned;
-  panel.querySelector('[data-output]').textContent=Number.isSafeInteger(quantity)&&quantity>=1?'产出 '+variant.yield*quantity+' '+items[recipeId].name:'请输入制作数量';
-  panel.querySelector('[data-craft]').disabled=!valid||pending;
+  const max=Math.floor(owned/variant.cost),quantity=quantityField.valueAsNumber;
+  const positive=Number.isSafeInteger(quantity)&&quantity>=1;
+  quantityField.max=String(Math.max(1,max));
+  panel.querySelector('[data-required]').textContent=items[variant.material].name+' '+(positive?variant.cost*quantity:'—')+' / 持有 '+owned;
+  panel.querySelector('[data-output]').textContent=positive?'产出 '+variant.yield*quantity+' '+items[recipeId].name:'请输入制作数量';
+  panel.querySelector('[data-craft]').disabled=!positive||quantity>max||crafting;
  }
  function render(){
   panel.hidden=!open;
-  panel.setAttribute('aria-busy',String(pending));
-  for(const button of bar.querySelectorAll('button'))button.setAttribute('aria-expanded',String(open===button.dataset.tab));
+  panel.setAttribute('aria-busy',String(crafting));
+  for(const button of hud.querySelectorAll('[data-tab]')){
+   const tab=button.dataset.tab;
+   if(tab==='browse'||tab==='harvest')button.setAttribute('aria-pressed',String(mode===tab));
+   else button.setAttribute('aria-expanded',String(open===tab));
+  }
   if(!open){panel.replaceChildren();return}
-  if(open==='tools'){
-   panel.innerHTML=title('工具')+'<div class="beHarvestTools">'+
-    '<button type="button" data-tool="" aria-pressed="'+(!tool)+'">自动选工具</button>'+
-    Object.entries(tools).map(([id,entry])=>'<button type="button" data-tool="'+id+'" aria-pressed="'+(tool===id)+'" title="'+entry.for+'">'+entry.name+'</button>').join('')+'</div>';
-  }else if(open==='inventory'){
+  if(open==='inventory'){
    const stock=state().inventory;
    panel.innerHTML=title('背包')+'<ul class="beHarvestStock">'+Object.entries(items)
     .map(([id,item])=>'<li>'+svg(item.icon)+'<span>'+item.name+'</span><strong>'+String(stock[id]??0)+'</strong></li>').join('')+'</ul>';
-  }else if(open==='craft'){
+  }else{
    panel.innerHTML=title('制作')+'<div class="beHarvestCraft">'+
     '<label>配方<select data-recipe>'+Object.keys(recipes).map(id=>'<option value="'+id+'">'+items[id].name+'</option>').join('')+'</select></label>'+
     '<label>数量<input data-quantity type="number" inputmode="numeric" min="1" step="1" value="1"></label>'+
     '<p data-required></p><p data-output></p><button type="button" data-craft>制作</button></div>';
    panel.querySelector('[data-recipe]').value=recipeId;
    craftDetails();
-  }else{
-   const target=selection,info=harvestInfo(target,state());
-   if(!info||!scene.world.isActive(target)){open='';render();return}
-   const needsSwitch=tool&&tool!==info.tool;
-   panel.innerHTML=title(info.title)+'<p>'+tools[info.tool].name+(info.total>1?' · '+info.hits+'/'+info.total:'')+'</p>'+
-    '<div class="beHarvestButtons">'+(needsSwitch
-      ?'<button type="button" data-tool="'+info.tool+'">换用'+tools[info.tool].name+'</button>'
-      :'<button type="button" data-action="single">'+(target.kind==='grass'?'清理这片':info.verb)+'</button>'+
-       (target.kind==='grass'?'<button type="button" data-action="batch">清理附近野草</button>':''))+'</div>';
   }
-  if(pending)panel.querySelectorAll('button,input,select').forEach(node=>{node.disabled=true});
+  if(crafting)panel.querySelectorAll('button,input,select').forEach(node=>{node.disabled=true});
  }
- function toggleBar(){
-  const hidden=!bar.hidden;
-  bar.hidden=hidden;
-  collapse.textContent=hidden?'开拓':'⌄';
-  collapse.setAttribute('aria-expanded',String(!hidden));
-  collapse.setAttribute('aria-label',hidden?'展开开拓工具栏':'收起开拓工具栏');
-  if(hidden)close();
+ function close(){
+  input.cancel();
+  if(!crafting){open='';render()}
  }
- async function run(operation){
-  if(pending)return;
-  const quantity=panel.querySelector('[data-quantity]')?.value;
+ async function craft(){
+  if(crafting||collecting)return;
+  const quantity=panel.querySelector('[data-quantity]').valueAsNumber;
   try{
-   const result=operation();
-   pending=true;render();
-   await commit(result.state,result.events??[]);
-   if(signal.aborted)return;
-   const gained=reportGain(result.gain);
-   if(result.events?.some(event=>event.finished&&event.object.id===selection?.id)){
-    if(!gained&&selection.kind==='tree')notice('树已砍倒，可拾取原木');
-    setSelection(null);open='';
-   }
+   const result=planCraft(state(),recipeId,quantity);
+   crafting=true;input.cancel();render();
+   await commit(result.state,[]);
+   if(!signal.aborted)notice(gainText(result.gain));
   }catch(error){if(!signal.aborted)notice(error.message)}
   finally{
-   pending=false;
-   if(!signal.aborted){
+   crafting=false;
+   if(!signal.aborted&&open==='craft'){
     render();
-    if(open==='craft'&&quantity){
-     panel.querySelector('[data-quantity]').value=quantity;craftDetails();
-    }
+    panel.querySelector('[data-quantity]').value=String(quantity);
+    craftDetails();
    }
   }
  }
- const tap=attachHarvestTap(canvas,signal,(x,y)=>{
-  if(pending)return;
-  const target=scene.pick(x,y);
-  if(target){setSelection(target);open='selected';render()}
-  else if(open)close();
- });
  hud.addEventListener('click',event=>{
   const button=event.target.closest('button');
-  if(!button||pending)return;
-  if(button.hasAttribute('data-collapse')){toggleBar();return}
+  if(!button||crafting)return;
   if(button.hasAttribute('data-close')){close();return}
-  if(button.dataset.tab){setSelection(null);open=open===button.dataset.tab?'':button.dataset.tab;render();return}
-  if(button.hasAttribute('data-tool')){tool=button.dataset.tool;render();return}
-  if(button.hasAttribute('data-craft')){
-   const quantity=panel.querySelector('[data-quantity]').valueAsNumber;
-   void run(()=>planCraft(state(),recipeId,quantity));return;
+  const tab=button.dataset.tab;
+  if(tab==='browse'||tab==='harvest'){
+   close();
+   mode=tab;
+   scene.setHarvestMode(mode==='harvest');
+   stage.classList.toggle('beIslandHarvesting',mode==='harvest');
+   render();return;
   }
-  const action=button.dataset.action;
-  if(action&&selection){
-   const info=harvestInfo(selection,state());
-   void run(()=>planHarvest(state(),scene.world,{id:selection.id,tool:tool||info.tool,batch:action==='batch'}));
+  if(tab){
+   input.cancel();
+   open=open===tab?'':tab;render();return;
   }
+  if(button.hasAttribute('data-craft'))void craft();
  },{signal});
  hud.addEventListener('change',event=>{
   if(event.target.hasAttribute('data-recipe')){recipeId=event.target.value;render()}
@@ -153,5 +241,6 @@ export function startHarvestUI(stage,{scene,state,commit,signal}){
  hud.addEventListener('input',event=>{
   if(event.target.hasAttribute('data-quantity'))craftDetails();
  },{signal});
- return {clear(){tap.clear();close()}};
+ render();
+ return {clear:close,setReady(value){ready=value;if(!ready)input.cancel()}};
 }

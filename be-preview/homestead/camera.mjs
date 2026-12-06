@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {clamp,exploreRadius,overviewSpan} from './terrain.mjs?v=4';
+import {clamp,exploreRadius,overviewSpan} from './terrain.mjs?v=5';
 
 const elevation=.98;
 const fov=39;
@@ -9,7 +9,7 @@ const minRadius=16;
 const damp=(current,target,t)=>current+(target-current)*t;
 const shortAngle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 
-export function createCamera(canvas,terrain,reduced,signal){
+export function createCamera(canvas,terrain,reduced,signal,allowSingle){
  const camera=new THREE.PerspectiveCamera(fov,1,.32,1100);
  const pose={x:0,z:0,radius:165,angle:startAngle};
  const goal={...pose};
@@ -73,7 +73,7 @@ export function createCamera(canvas,terrain,reduced,signal){
   const next=point(event);
   pointers.set(event.pointerId,next);
   if(pointers.size===1){
-   pan(next[0]-old[0],next[1]-old[1]);
+   if(allowSingle())pan(next[0]-old[0],next[1]-old[1]);
    return;
   }
   const other=[...pointers.entries()].find(([id])=>id!==event.pointerId)[1];
