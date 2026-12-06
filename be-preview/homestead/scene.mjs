@@ -1,12 +1,12 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {createCamera} from './camera.mjs';
-import {createEnvironment} from './environment.mjs';
-import {terrainGeometry} from './terrain.mjs';
-import {createVegetation} from './vegetation.mjs';
-import {createWater} from './water.mjs';
-import {createWorld} from './world.mjs';
-import {qualityProfiles} from './state.mjs';
-import {addPaint} from './paint.mjs';
+import {createCamera} from './camera.mjs?v=2';
+import {createEnvironment} from './environment.mjs?v=2';
+import {terrainGeometry} from './terrain.mjs?v=2';
+import {createVegetation} from './vegetation.mjs?v=2';
+import {createWater} from './water.mjs?v=2';
+import {createWorld} from './world.mjs?v=2';
+import {qualityProfiles} from './state.mjs?v=2';
+import {addPaint} from './paint.mjs?v=2';
 
 export function mountIsland(stage,state,signal,onStatus){
  const canvas=stage.querySelector('canvas');

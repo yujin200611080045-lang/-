@@ -1,4 +1,4 @@
-import {clamp,createTerrain,hash,noise,smooth} from './terrain.mjs';
+import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=2';
 
 const cellSize=15;
 export function createWorld(state){
@@ -21,17 +21,19 @@ export function createWorld(state){
  );
  // Plot size fixes IDs independently of quality, visibility, and save edits.
  function scatter(kind,spacing,salt,visit){
-  const size=Math.ceil(60/spacing);
+  const size=Math.ceil((extent-8)/spacing);
   for(let i=-size;i<=size;i++)for(let j=-size;j<=size;j++){
    const random=offset=>hash(i,j,seed+salt+offset);
    const x=(i+.13+.74*random(0))*spacing,z=(j+.13+.74*random(1))*spacing;
-   const tile=terrain.sample(x,z),density=grove(x,z);
+   const tile=terrain.sample(x,z);
+   if(tile.shore<-2)continue;
+   const density=grove(x,z);
    const placement=visit(tile,density,random,x,z);
    if(placement)put(kind,i,j,x,z,tile.y,placement[0],placement[1],random(13)*Math.PI*2);
   }
  }
  scatter('tree',4.8,200,(s,d,r,x,z)=>{
-  if(s.shore<7||s.wet<2||terrain.clearing(x,z)||r(2)>.38+.63*smooth(.22,.74,d))return;
+  if(s.shore<7||s.wet<2||terrain.clearing(x,z)||terrain.meadow(x,z)||r(2)>.38+.63*smooth(.22,.74,d))return;
   const kind=s.wet<5&&r(7)<.65?3:Math.floor(r(7)*3);
   return [kind,.72+r(3)*.72];
  });
@@ -61,7 +63,7 @@ export function createWorld(state){
   return [Math.floor(r(4)*3),.68+r(5)*.86];
  });
  scatter('shrub',3.6,500,(s,d,r,x,z)=>{
-  if(s.shore<5.5||s.wet<.75||r(2)>.15+.49*shade(x,z))return;
+  if(s.shore<5.5||s.wet<.75||terrain.meadow(x,z)||r(2)>.15+.49*shade(x,z))return;
   return [Math.floor(r(4)*4),.58+r(5)*.98];
  });
  scatter('flower',1.23,600,(s,d,r,x,z)=>{
@@ -69,8 +71,8 @@ export function createWorld(state){
   if(s.shore<6||s.wet<.55||shade(x,z)>.55||patch<.59||r(2)>.86)return;
   return [Math.floor(noise(x*.10,z*.10,seed+116)*4),.58+r(5)*.72];
  });
- scatter('stone',3.45,700,(s,d,r)=>{
-  if(s.shore<-2||s.wet<-.45||r(2)>(s.shore<6?.48:.16))return;
+ scatter('stone',3.45,700,(s,d,r,x,z)=>{
+  if(s.shore<-2||s.wet<-.45||terrain.meadow(x,z)||r(2)>(s.shore<6?.48:.16))return;
   return [Math.floor(r(3)*4),.55+r(5)*(s.shore<6?2.3:1.38)];
  });
  scatter('moss',2.65,800,(s,d,r,x,z)=>{
@@ -78,7 +80,7 @@ export function createWorld(state){
   return [Math.floor(r(3)*3),.45+r(5)*.74];
  });
  scatter('log',6.4,900,(s,d,r,x,z)=>{
-  if(s.shore<8||s.wet<2.6||r(2)>.045+.15*shade(x,z))return;
+  if(s.shore<8||s.wet<2.6||terrain.meadow(x,z)||r(2)>.045+.15*shade(x,z))return;
   return [Math.floor(r(3)*2),.70+r(5)*.78];
  });
  scatter('mushroom',1.75,1000,(s,d,r,x,z)=>{
