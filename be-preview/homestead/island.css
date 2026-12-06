@@ -27,3 +27,20 @@ html:has(#shell > .beIsland){background:#aecfd1}
 #shell .beIsland dialog textarea{resize:vertical}
 #shell .beIsland dialog [role=status]:empty{display:none}
 #shell .beIsland .beIslandActions{display:flex;gap:8px}
+#shell .beIsland [data-island-walk]:not([hidden]){
+ position:absolute;z-index:1;
+ left:max(19px,calc(env(safe-area-inset-left) + 12px));
+ bottom:max(25px,calc(var(--be-safe-bottom,0px) + 16px));
+ width:102px;height:102px;box-sizing:border-box;display:grid;place-items:center;
+ border-radius:50%;border:1px solid #f5f9e7b0;background:#203f3440;
+ box-shadow:inset 0 0 24px #1a362d3b,0 3px 14px #20352d35;
+ touch-action:none;user-select:none;cursor:grab;
+}
+#shell .beIsland [data-island-walk] span{
+ width:41px;height:41px;border-radius:50%;border:1px solid #ffffefb3;background:#eef3d9b5;
+ pointer-events:none;box-shadow:0 2px 7px #183b3255;
+}
+#shell .beIsland [data-island-walk]:active{cursor:grabbing}
+@media(max-height:420px){
+ #shell .beIsland [data-island-walk]:not([hidden]){width:86px;height:86px}
+}

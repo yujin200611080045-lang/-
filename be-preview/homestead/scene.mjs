@@ -1,12 +1,13 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {createCamera} from './camera.mjs?v=2';
-import {createEnvironment} from './environment.mjs?v=2';
-import {terrainGeometry} from './terrain.mjs?v=2';
-import {createVegetation} from './vegetation.mjs?v=2';
-import {createWater} from './water.mjs?v=2';
-import {createWorld} from './world.mjs?v=2';
-import {qualityProfiles} from './state.mjs?v=2';
-import {addPaint} from './paint.mjs?v=2';
+import {createCamera} from './camera.mjs?v=3';
+import {createEnvironment} from './environment.mjs?v=3';
+import {terrainGeometry} from './terrain.mjs?v=3';
+import {createVegetation} from './vegetation.mjs?v=3';
+import {createWater} from './water.mjs?v=3';
+import {createWorld} from './world.mjs?v=3';
+import {qualityProfiles} from './state.mjs?v=3';
+import {addPaint} from './paint.mjs?v=3';
+import {createWalkingCamera} from './walk.mjs?v=3';
 
 export function mountIsland(stage,state,signal,onStatus){
  const canvas=stage.querySelector('canvas');
@@ -45,7 +46,9 @@ export function mountIsland(stage,state,signal,onStatus){
   const environment=createEnvironment(scene,state.seed);resources.push(environment.dispose);
   scene.add(land,water.root,plants.root);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const camera=createCamera(canvas,world.terrain,reduced,signal);
+  const orbit=createCamera(canvas,world.terrain,reduced,signal);
+  const walk=createWalkingCamera(stage,world,signal);
+  let camera=orbit,shadowX=Infinity,shadowZ=Infinity;
   let profile=qualityProfiles[state.quality],firstSize=true,dirty=true,lost=false,paused=false,last=0;
   let currentWidth=0,currentHeight=0;
   function resize(){
@@ -55,7 +58,8 @@ export function mountIsland(stage,state,signal,onStatus){
    renderer.setPixelRatio(ratio);
    renderer.setSize(width,height,false);
    if(width!==currentWidth||height!==currentHeight){
-    camera.resize(width,height,firstSize);
+    orbit.resize(width,height,firstSize);
+    walk.resize(width,height);
     currentWidth=width;currentHeight=height;firstSize=false;
    }
    dirty=true;
@@ -73,7 +77,12 @@ export function mountIsland(stage,state,signal,onStatus){
    if(!reduced)time.value+=dt;
    const moved=camera.update(dt);
    if(dirty||moved||!reduced){
-    plants.update(camera.placement(),profile);
+    const position=camera.placement();
+    plants.update(position,profile);
+    if(camera===walk&&profile.shadow&&Math.hypot(shadowX-position.x,shadowZ-position.z)>10){
+     shadowX=position.x;shadowZ=position.z;
+     renderer.shadowMap.needsUpdate=true;
+    }
     environment.update(time.value,world.terrain,profile,reduced);
     renderer.render(scene,camera.camera);
     dirty=false;
@@ -91,7 +100,7 @@ export function mountIsland(stage,state,signal,onStatus){
   canvas.addEventListener('webglcontextrestored',()=>{
    lost=false;dirty=true;renderer.shadowMap.needsUpdate=true;onStatus('');resume();
   },{signal});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else resume()},{signal});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){walk.stop();stop()}else resume()},{signal});
   window.addEventListener('pagehide',event=>{
    if(event.persisted)stop();
    else dispose();
@@ -104,8 +113,18 @@ export function mountIsland(stage,state,signal,onStatus){
   render(performance.now());
   return {
    setQuality,
+   setFirstPerson(value){
+    camera=value?walk:orbit;
+    orbit.setActive(!value);
+    walk.setActive(value);
+    environment.setFirstPerson(value);
+    water.setFirstPerson(value);
+    renderer.shadowMap.needsUpdate=true;
+    shadowX=Infinity;shadowZ=Infinity;dirty=true;
+   },
    reset(){camera.reset();dirty=true},
-   setPaused(value){paused=value;if(value)stop();else resume()},
+   setPaused(value){paused=value;if(value){walk.stop();stop()}else resume()},
+
   };
  }catch(error){
   dispose();

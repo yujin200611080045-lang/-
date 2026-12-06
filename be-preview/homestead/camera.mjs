@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {clamp,exploreRadius,overviewSpan} from './terrain.mjs?v=2';
+import {clamp,exploreRadius,overviewSpan} from './terrain.mjs?v=3';
 
 const elevation=.98;
 const fov=39;
@@ -14,7 +14,7 @@ export function createCamera(canvas,terrain,reduced,signal){
  const pose={x:0,z:0,radius:165,angle:startAngle};
  const goal={...pose};
  const pointers=new Map();
- let maxRadius=165,width=1,height=1;
+ let maxRadius=165,width=1,height=1,active=true;
  function radius(value){
   goal.radius=clamp(value,minRadius,maxRadius*1.12);
  }
@@ -63,7 +63,7 @@ export function createCamera(canvas,terrain,reduced,signal){
  function listen(type,fn,options={}){canvas.addEventListener(type,fn,{...options,signal})}
  const point=event=>[event.clientX,event.clientY];
  listen('pointerdown',event=>{
-  if(pointers.size===2||event.button!==0)return;
+  if(!active||pointers.size===2||event.button!==0)return;
   canvas.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId,point(event));
  });
@@ -87,6 +87,7 @@ export function createCamera(canvas,terrain,reduced,signal){
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(type,event=>pointers.delete(event.pointerId));
  listen('wheel',event=>{
+  if(!active)return;
   event.preventDefault();
   const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?height:1);
   if(event.shiftKey)goal.angle-=clamp(delta,-130,130)*.006;
@@ -94,6 +95,7 @@ export function createCamera(canvas,terrain,reduced,signal){
   constrain();
  },{passive:false});
  listen('keydown',event=>{
+  if(!active)return;
   const step=Math.min(width,height)*.085;
   switch(event.key.toLowerCase()){
    case 'arrowleft':pan(step,0);break;
@@ -110,5 +112,6 @@ export function createCamera(canvas,terrain,reduced,signal){
   constrain();
   event.preventDefault();
  });
- return {camera,resize,update,placement,reset};
+ function setActive(value){active=value;pointers.clear()}
+ return {camera,resize,update,placement,reset,setActive};
 }

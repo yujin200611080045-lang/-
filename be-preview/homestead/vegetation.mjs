@@ -1,6 +1,6 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {hash} from './terrain.mjs?v=2';
-import {addPaint} from './paint.mjs?v=2';
+import {hash} from './terrain.mjs?v=3';
+import {addPaint} from './paint.mjs?v=3';
 
 const pigments={
  grass:['#8fa752','#a1ae58','#788e43','#a8b766','#839f51','#b1b967'],
@@ -83,8 +83,8 @@ function fernGeometry(){
  geo.computeVertexNormals();
  return geo;
 }
-function organic(detail,seed){
- const geo=new THREE.IcosahedronGeometry(1,detail);
+function organic(detail,seed,sphere=false){
+ const geo=sphere?new THREE.SphereGeometry(1,8,4):new THREE.IcosahedronGeometry(1,detail);
  const p=geo.attributes.position;
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
@@ -129,8 +129,11 @@ function blossoms(detail=true){
 }
 
 export function createVegetation(world,time){
- const root=new THREE.Group(),batches=new Map(),grassChunks=[],scenery=[];
- const foliage=organic(3,7),foliageFar=organic(1,7),stone=organic(2,3),shrub=organic(1,4);
+ const root=new THREE.Group(),overheadGroup=new THREE.Group(),walkGroup=new THREE.Group();
+ const allBatches=new Map(),regions=new Map(),grassChunks=[],scenery=[];
+ let batches;
+ root.add(overheadGroup,walkGroup);
+ const foliage=organic(3,7),foliageFar=organic(1,7,true),stone=organic(2,3),shrub=organic(1,4);
  const compactRock=organic(0,3),compactLeaves=organic(0,4);
  const barkFar=new THREE.CylinderGeometry(.65,1,1,4,1);
  const cone=new THREE.CylinderGeometry(.62,1,1,7,1);
@@ -226,6 +229,9 @@ export function createVegetation(world,time){
  }
  const color=new THREE.Color();
  for(const chunk of world.chunks.values()){
+  const ix=Math.floor(chunk.x/30),iz=Math.floor(chunk.z/30),regionKey=ix+':'+iz;
+  if(!regions.has(regionKey))regions.set(regionKey,{x:(ix+.5)*30,z:(iz+.5)*30,batches:new Map(),meshes:[]});
+  batches=regions.get(regionKey).batches;
   const grass=[];
   for(const object of chunk.objects){
    if(object.kind==='grass')grass.push(object);
@@ -247,7 +253,7 @@ export function createVegetation(world,time){
   grassChunks.push({mesh,x:chunk.x,z:chunk.z,size:grass.length});
   root.add(mesh);
  }
- for(const [key,items] of batches){
+ function instance(key,items,group){
   const [geometry,surface,far,shadows]=meshByName[key];
   const mesh=new THREE.InstancedMesh(geometry,surface,items.length);
   items.forEach(([matrix,pigment],i)=>{
@@ -257,25 +263,61 @@ export function createVegetation(world,time){
   mesh.castShadow=Boolean(shadows);
   mesh.receiveShadow=key!=='smallWood';
   mesh.computeBoundingSphere();
-  scenery.push({key,mesh,geometry,far});
-  root.add(mesh);
+  group.add(mesh);
+  return {key,mesh,geometry,far};
  }
+ for(const region of regions.values()){
+  for(const [key,items] of region.batches){
+   if(!allBatches.has(key))allBatches.set(key,[]);
+   allBatches.get(key).push(...items);
+  }
+ }
+ for(const [key,items] of allBatches)scenery.push(instance(key,items,overheadGroup));
+ allBatches.clear();
+ let walkBuilt=false;
+ function buildWalk(){
+  for(const region of regions.values()){
+   region.group=new THREE.Group();
+   for(const [key,items] of region.batches)region.meshes.push(instance(key,items,region.group));
+   region.batches.clear();
+   walkGroup.add(region.group);
+  }
+  walkBuilt=true;
+ }
+ const small=new Set(['fern','mushroom','smallWood','bloom','ground']);
  function update(camera,profile){
-  const overhead=camera.zoom>105;
-  for(const {mesh,key,geometry,far} of scenery){
-   if(far)mesh.geometry=camera.zoom<50&&profile.density>.5?geometry:far;
-   if(key==='fern'||key==='mushroom'||key==='smallWood')mesh.visible=!overhead;
+  const walking=Boolean(camera.firstPerson);
+  overheadGroup.visible=!walking;
+  walkGroup.visible=walking;
+  if(walking){
+   if(!walkBuilt)buildWalk();
+   for(const region of regions.values()){
+    const distance=Math.hypot(region.x-camera.x,region.z-camera.z);
+    region.group.visible=distance<profile.far+46;
+    if(!region.group.visible)continue;
+    for(const {key,mesh,geometry,far} of region.meshes){
+     if(far)mesh.geometry=distance<34?geometry:far;
+     mesh.visible=!small.has(key)||distance<profile.far;
+    }
+   }
+  }else{
+   const overhead=camera.zoom>105;
+   for(const {mesh,key,geometry,far} of scenery){
+    if(far)mesh.geometry=camera.zoom<50&&profile.density>.5?geometry:far;
+    if(key==='fern'||key==='mushroom'||key==='smallWood')mesh.visible=!overhead;
+   }
   }
   for(const {mesh,x,z,size} of grassChunks){
    const distance=Math.hypot(x-camera.x,z-camera.z,camera.zoom*.45);
    const close=distance<27&&camera.zoom<57;
+   mesh.visible=!walking||distance<profile.far+9;
    mesh.geometry=close?grassNear:grassFar;
    mesh.count=Math.max(1,Math.round(size*profile.density*(close?1:distance<profile.far?.69:.39)));
   }
  }
  function dispose(){
   // One shared geometry per variant, including the currently inactive grass tier.
-  for(const mesh of root.children)mesh.dispose();
+  root.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()});
   new Set([grassNear,grassFar,...Object.values(meshByName).flatMap(([geo,,far])=>far?[geo,far]:[geo])]).forEach(geo=>geo.dispose());
   new Set([grassMaterial,...Object.values(meshByName).map(([,surface])=>surface)]).forEach(surface=>surface.dispose());
  }
