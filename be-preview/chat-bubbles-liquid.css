@@ -2,8 +2,6 @@
 
 /* Keep the conversation geometry. The tint and reflections live behind the glyphs. */
 #shell .normalchat .chatcluster .bubble:not(.chatStickerBubble){
-  --be-bubble-light-edge:bottom;
-  --be-bubble-gradient-direction:to top;
   --be-bubble-surface:var(--be-bubble-surface-rgb,var(--be-bubble-rgb,255 255 255));
   --be-bubble-strength:var(--be-bubble-opacity,.22);
   --be-bubble-counter-rim:255 255 255;
@@ -12,8 +10,6 @@
   backdrop-filter:blur(calc(var(--be-bubble-strength) * 10px));
 }
 #shell .normalchat .chatcluster.self .bubble:not(.chatStickerBubble){
-  --be-bubble-light-edge:top;
-  --be-bubble-gradient-direction:to bottom;
   border-radius:14px 14px 6px 14px;
 }
 #shell .normalchat .chatcluster .bubble:not(.chatStickerBubble)[data-bubble-tone="tint"]{
@@ -26,11 +22,10 @@
   inset:0;
   border-radius:inherit;
   pointer-events:none;
-  background:
-    radial-gradient(ellipse 80% 70% at 30% var(--be-bubble-light-edge),rgb(255 255 255 / calc(var(--be-bubble-strength) * .46)),transparent 65%),
-    linear-gradient(var(--be-bubble-gradient-direction),rgb(var(--be-bubble-surface) / calc(var(--be-bubble-strength) * .52)),rgb(var(--be-bubble-surface) / calc(var(--be-bubble-strength) * .18)));
+  background:rgb(var(--be-bubble-rgb,255 255 255) / calc(var(--be-bubble-strength) * .38));
   box-shadow:
     inset 0 0 0 1px rgb(var(--be-bubble-surface) / calc(var(--be-bubble-strength) * 1.26)),
     inset 0 1px 1px rgb(var(--be-bubble-counter-rim) / calc(var(--be-bubble-strength) * .56)),
     inset 0 -1px 1px rgb(255 255 255 / calc(var(--be-bubble-strength) * .42));
 }
+#shell .normalchat .chatBubbleInk{background:none}

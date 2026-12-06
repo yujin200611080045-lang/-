@@ -9,12 +9,13 @@ const linear = Array.from({length: 256}, (_, value) => {
   return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
 });
 
-export const defaultChatBubble = Object.freeze({color: '#ffffff', opacity: .22});
+export const defaultChatBubble = Object.freeze({color: '#ffffff', opacity: .22, adaptive: true});
 
 export function chatBubbleAppearance(value) {
   return {
     color: /^#[\da-f]{6}$/i.test(value?.color) ? value.color : defaultChatBubble.color,
     opacity: Number.isFinite(value?.opacity) ? Math.min(1, Math.max(0, value.opacity)) : defaultChatBubble.opacity,
+    adaptive: value?.adaptive !== false,
   };
 }
 
@@ -165,15 +166,6 @@ function bubbleAlpha(bubble, x, y, opacity) {
   return opacity * .62 * Math.max(0, 1 - (distance - .52) / .36);
 }
 
-function liquidBubbleColor(background, bubble, x, y, opacity) {
-  const {rect, self, color} = bubble;
-  const depth = Math.min(1, Math.max(0, (self ? y - rect.top : rect.bottom - y) / rect.height));
-  const tinted = mix(background, color, opacity * (.52 - .34 * depth));
-  // Approximate the neutral glint above the clear tint for text contrast.
-  const glint = Math.hypot(((x - rect.left) / rect.width - .30) / .8, depth / .7);
-  return mix(tinted, lightInk, opacity * .46 * Math.max(0, 1 - glint / .65));
-}
-
 export function attachChatContrast(page, wallpaper, appearance) {
   const scroller = page.querySelector('#messages');
   const root = document.documentElement;
@@ -184,21 +176,31 @@ export function attachChatContrast(page, wallpaper, appearance) {
   let raster = null, samplingReady = !wallpaper, timer = 0, frame = 0, lastUpdate = -Infinity, disposed = false;
   const visible = new Set();
   const controls = [...page.querySelectorAll('.chathead button, .chathead strong, .chathead #status, #memoryWarningArea, .composer textarea, .composer button')];
-  let transcript = [];
+  let transcript = [], fixedBubbleInk;
 
   function update() {
     frame = 0;
     if (disposed || !page.isConnected || !samplingReady) return;
     lastUpdate = performance.now();
     const area = scroller.getBoundingClientRect();
-    const sampleWallpaper = wallpaperSampler(raster, root.getBoundingClientRect());
+    const viewport = root.getBoundingClientRect();
+    const sampleWallpaper = wallpaperSampler(raster, viewport);
+    if (!appearance.adaptive && !fixedBubbleInk) {
+      const colors = samplesAcross.flatMap(across => samplesDown.map(down =>
+        sampleWallpaper(viewport.left + viewport.width * across, viewport.top + viewport.height * down)));
+      const background = colors.reduce((average, color) =>
+        average.map((channel, index) => channel + color[index] / colors.length), [0, 0, 0]);
+      fixedBubbleInk = chooseInk([mix(background, bubbleColor, appearance.opacity * .38)], null, false);
+    }
     const bubbles = new Map();
     const items = [...visible].filter(element => element.isConnected);
     for (const element of items) {
       if (!element.matches('.chatBubbleInk')) continue;
       const box = element.parentElement;
       const bubble = {box, rect: box.getBoundingClientRect(), self: !!box.closest('.self')};
-      const surface = bubbleSurface(sampleWallpaper, bubble, bubbleColor, appearance.opacity, box.dataset.bubbleTone);
+      const surface = appearance.adaptive
+        ? bubbleSurface(sampleWallpaper, bubble, bubbleColor, appearance.opacity, box.dataset.bubbleTone)
+        : {color: bubbleColor, tone: 'tint', mixed: false};
       bubbles.set(element, {...bubble, ...surface});
     }
     const paintedBubbles = [...bubbles.values()];
@@ -206,6 +208,7 @@ export function attachChatContrast(page, wallpaper, appearance) {
       const rect = element.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const bubble = bubbles.get(element);
+      if (bubble && fixedBubbleInk) return {element, result: fixedBubbleInk};
       const isTranscript = visible.has(element);
       const top = isTranscript ? Math.max(rect.top, area.top) : rect.top;
       const bottom = isTranscript ? Math.min(rect.bottom, area.bottom) : rect.bottom;
@@ -216,14 +219,15 @@ export function attachChatContrast(page, wallpaper, appearance) {
           x >= box.left && x <= box.right && y >= box.top && y <= box.bottom));
         if (!behind) return color;
         return liquid
-          ? liquidBubbleColor(color, behind, x, y, appearance.opacity)
+          ? mix(color, bubbleColor, appearance.opacity * .38)
           : mix(color, behind.color, bubbleAlpha(behind, x, y, appearance.opacity));
       };
       const colors = samplesAcross.flatMap(across => samplesDown.map(down =>
         sample(rect.left + rect.width * across, top + (bottom - top) * down)));
       const canSplit = top === rect.top && bottom === rect.bottom && element.matches('.chathead strong, .chatTimeInk');
       const split = canSplit && splitInk(rect, sample);
-      const result = chooseInk(colors, element.dataset.chatInk, element.matches('.chatBubbleInk, .chatTimeInk, .chathead strong, .chathead #status'));
+      const allowVeil = bubble ? !liquid : element.matches('.chatTimeInk, .chathead strong, .chathead #status');
+      const result = chooseInk(colors, element.dataset.chatInk, allowVeil);
       return {element, result, split};
     });
     for (const {box, color, tone, mixed} of paintedBubbles) {
