@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {clamp,pond,pondDistance} from './terrain.mjs?v=3';
+import {clamp,pond,pondDistance} from './terrain.mjs?v=4';
 
 const eyeHeight=1.72;
 const speed=4.9;

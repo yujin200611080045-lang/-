@@ -1,18 +1,23 @@
-import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=3';
+import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=4';
 
 const cellSize=15;
 export function createWorld(state){
  const {seed}=state;
  const terrain=createTerrain(seed);
  const objects=new Map(),chunks=new Map();
- const put=(kind,i,j,x,z,y,variant,scale,angle)=>{
-  const id=kind+':'+i+':'+j;
-  const placement={id,kind,x,y,z,variant,scale,angle};
-  objects.set(id,placement);
-  if(state.objects[id]?.removed===true)return;
-  const cx=Math.floor(x/cellSize),cz=Math.floor(z/cellSize),key=cx+':'+cz;
+ let edits=state.objects;
+ function isActive(object){
+  return !!object&&edits[object.id]?.removed!==true&&(!object.parent||edits[object.parent]?.removed===true);
+ }
+ function place(placement){
+  objects.set(placement.id,placement);
+  const cx=Math.floor(placement.x/cellSize),cz=Math.floor(placement.z/cellSize),key=cx+':'+cz;
   if(!chunks.has(key))chunks.set(key,{x:(cx+.5)*cellSize,z:(cz+.5)*cellSize,objects:[]});
   chunks.get(key).objects.push(placement);
+ }
+ const put=(kind,i,j,x,z,y,variant,scale,angle)=>{
+  const id=kind+':'+i+':'+j;
+  place({id,kind,x,y,z,variant,scale,angle});
  };
  const grove=(x,z)=>(
   noise(x*.051,z*.051,seed+3)*.66+noise(x*.15,z*.15,seed+19)*.34+
@@ -91,7 +96,7 @@ export function createWorld(state){
   const i=Math.floor(x/cellSize),j=Math.floor(z/cellSize);
   for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
    for(const tree of treeBins.get(a+':'+b)??[]){
-    if((x-tree.x)**2+(z-tree.z)**2<(.38*tree.scale+.30)**2)return true;
+    if(isActive(tree)&&(x-tree.x)**2+(z-tree.z)**2<(.38*tree.scale+.30)**2)return true;
    }
   }
   return false;
@@ -102,10 +107,60 @@ export function createWorld(state){
   for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
    for(const object of chunks.get(a+':'+b)?.objects??[]){
     const radius=footprints[object.kind];
-    if(radius&&(x-object.x)**2+(z-object.z)**2<(object.scale*radius+.37)**2)return true;
+    if(radius&&isActive(object)&&(x-object.x)**2+(z-object.z)**2<(object.scale*radius+.37)**2)return true;
    }
   }
   return false;
  }
- return {seed,terrain,objects,chunks,shade,blocksWalking,obstructsView};
+ function nearby(x,z,radius,kind){
+  const results=[];
+  for(let i=Math.floor((x-radius)/cellSize);i<=Math.floor((x+radius)/cellSize);i++){
+   for(let j=Math.floor((z-radius)/cellSize);j<=Math.floor((z+radius)/cellSize);j++){
+    for(const object of chunks.get(i+':'+j)?.objects??[]){
+     if((!kind||kind===object.kind)&&isActive(object)&&Math.hypot(x-object.x,z-object.z)<=radius)results.push(object);
+    }
+   }
+  }
+  return results;
+ }
+ // Deterministic drops use stable IDs and reserve an unobstructed direction when possible.
+ for(const trees of treeBins.values())for(const tree of trees){
+  const length=4.35*tree.scale;
+  let angle=tree.angle,best=Infinity;
+  const i=Math.floor(tree.x/cellSize),j=Math.floor(tree.z/cellSize);
+  const neighbors=[];
+  for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+   neighbors.push(...(treeBins.get(a+':'+b)??[]).filter(other=>other!==tree));
+  }
+  for(let step=0;step<12;step++){
+   const tryAngle=tree.angle+step*Math.PI/6;
+   const dx=Math.cos(tryAngle),dz=Math.sin(tryAngle);
+   const end=terrain.sample(tree.x+length*dx,tree.z+length*dz);
+   let score=Math.abs(end.y-tree.y)*.7+(end.shore<2||end.wet<0?30:0)+step*.007;
+   for(const other of neighbors){
+    const ox=other.x-tree.x,oz=other.z-tree.z;
+    const along=ox*dx+oz*dz,cross=Math.abs(oz*dx-ox*dz);
+    if(along>.5&&along<length+1&&cross<.80+other.scale*.35)score+=8;
+   }
+   if(score<best){angle=tryAngle;best=score}
+  }
+  const dx=Math.cos(angle),dz=Math.sin(angle);
+  const x=tree.x+.62*tree.scale*dx,z=tree.z+.62*tree.scale*dz;
+  place({...tree,id:'stump:'+tree.id,kind:'stump',parent:tree.id});
+  place({...tree,id:'fallen:'+tree.id,kind:'fallen',parent:tree.id,x,z,y:terrain.sample(x,z).y,angle,length});
+ }
+ function surveyFootprint(x,z,width,depth){
+  if(![x,z,width,depth].every(Number.isFinite)||width<=0||depth<=0||width>2*extent||depth>2*extent)throw new Error('无效的用地范围');
+  let dry=true,minHeight=Infinity,maxHeight=-Infinity;
+  const nx=Math.ceil(width),nz=Math.ceil(depth);
+  for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
+   const s=terrain.sample(x+(i/nx-.5)*width,z+(j/nz-.5)*depth);
+   minHeight=Math.min(minHeight,s.y);maxHeight=Math.max(maxHeight,s.y);
+   dry&&=s.shore>1&&s.wet>.3;
+  }
+  const occupied=nearby(x,z,Math.hypot(width,depth)/2+.8).filter(o=>Math.abs(o.x-x)<=width/2+.5&&Math.abs(o.z-z)<=depth/2+.5);
+  return {dry,minHeight,maxHeight,occupied:occupied.map(o=>o.id)};
+ }
+ return {seed,terrain,objects,chunks,shade,blocksWalking,obstructsView,nearby,surveyFootprint,isActive,setEdits(value){edits=value}};
+
 }

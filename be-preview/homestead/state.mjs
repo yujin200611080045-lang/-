@@ -1,3 +1,5 @@
+import {readInventory} from './harvest.mjs?v=4';
+
 export const defaultSeed=2751832;
 export const qualityProfiles={
  low:{density:.48,pixelRatio:1,dprPixels:660000,shadow:0,far:44},
@@ -6,11 +8,12 @@ export const qualityProfiles={
 };
 export function readIsland(home,defaultQuality='medium'){
  const save=home?.island;
- if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,objects:{}};
+ if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,objects:{},inventory:{}};
  return {
   ...save,
   seed:Number.isSafeInteger(save.seed)&&save.seed>0?save.seed:defaultSeed,
   quality:Object.hasOwn(qualityProfiles,save.quality)?save.quality:defaultQuality,
+  inventory:readInventory(save.inventory),
   objects:save.objects&&typeof save.objects==='object'&&!Array.isArray(save.objects)?save.objects:{},
  };
 }

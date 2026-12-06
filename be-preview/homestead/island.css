@@ -44,3 +44,49 @@ html:has(#shell > .beIsland){background:#aecfd1}
 @media(max-height:420px){
  #shell .beIsland [data-island-walk]:not([hidden]){width:86px;height:86px}
 }
+#shell .beHarvestHUD{
+ position:absolute;z-index:2;right:max(14px,env(safe-area-inset-right));bottom:max(22px,calc(var(--be-safe-bottom,0px) + 13px));
+ display:grid;justify-items:end;gap:7px;max-width:calc(100% - 28px);pointer-events:none;
+}
+#shell .beHarvFirstPerson .beHarvestHUD{max-width:calc(100% - 132px)}
+#shell .beHarvestHUD [hidden]{display:none!important}
+#shell .beHarvestHUD :is(.beHarvestPanel,.beHarvestBar,.beHarvestToast){
+ color:#203b32;background:#f3f7e5e8;border:1px solid #f5f8eea6;border-radius:15px;
+ box-shadow:0 5px 19px #183c3328;box-sizing:border-box;
+}
+#shell .beHarvestHUD :is(.beHarvestPanel,.beHarvestBar){pointer-events:auto}
+#shell .beHarvestBar,#shell .beHarvestBar > div{display:flex;gap:3px;align-items:center}
+#shell .beHarvestBar{padding:3px}
+#shell .beHarvestHUD button{
+ color:#234036;background:#fbfdf490;border:1px solid #6e92794a;border-radius:10px;
+ margin:0;padding:5px 9px;font:inherit;font-size:13px;min-height:38px;min-width:31px;
+}
+#shell .beHarvestHUD button[aria-pressed=true],#shell .beHarvestHUD button[aria-expanded=true][data-tab]{
+ background:#2e5748;color:#fff;
+}
+#shell .beHarvestHUD button:focus-visible{outline:2px solid #396650;outline-offset:1px}
+#shell .beHarvestHUD button:disabled{opacity:.52}
+#shell .beHarvestToast{justify-self:end;padding:7px 11px;font-size:13px}
+#shell .beHarvestPanel{
+ width:min(306px,100vw - 28px);max-height:min(52dvh,380px);overflow:auto;
+ padding:10px;overscroll-behavior:contain;touch-action:pan-y;
+}
+#shell .beHarvFirstPerson .beHarvestPanel{width:min(306px,100vw - 132px)}
+#shell .beHarvestPanel header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px}
+#shell .beHarvestPanel header button{font-size:19px;min-height:32px}
+#shell .beHarvestPanel p{margin:0 0 7px;font-size:13px;line-height:1.45}
+#shell .beHarvestTools,#shell .beHarvestButtons{display:flex;flex-wrap:wrap;gap:6px}
+#shell .beHarvestStock{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(103px,1fr));gap:4px}
+#shell .beHarvestStock li{display:flex;align-items:center;gap:4px;background:#fff7;border-radius:8px;padding:5px;color:#234036;font-size:12px}
+#shell .beHarvestStock svg{flex:none;width:17px;height:17px}
+#shell .beHarvestStock strong{margin-left:auto;overflow-wrap:anywhere}
+#shell .beHarvestCraft label{display:flex;align-items:center;gap:6px;font-size:13px;margin:0 0 5px}
+#shell .beHarvestCraft :is(select,input){
+ color:#203b32;background:#fbfdf6;border:1px solid #648b7466;border-radius:7px;
+ box-sizing:border-box;padding:4px 6px;width:72%;margin:0;font:inherit;font-size:16px;
+}
+#shell .beHarvestCraft input{width:58%}
+#shell .beHarvestCraft button{width:100%}
+@media(min-width:420px){
+ #shell .beHarvestHUD{bottom:max(25px,calc(var(--be-safe-bottom,0px) + 16px))}
+}

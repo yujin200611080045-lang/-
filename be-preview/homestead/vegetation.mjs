@@ -1,6 +1,7 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {hash} from './terrain.mjs?v=3';
-import {addPaint} from './paint.mjs?v=3';
+import {hash} from './terrain.mjs?v=4';
+import {addPaint} from './paint.mjs?v=4';
+import {isHarvestable} from './harvest.mjs?v=4';
 
 const pigments={
  grass:['#8fa752','#a1ae58','#788e43','#a8b766','#839f51','#b1b967'],
@@ -131,7 +132,61 @@ function blossoms(detail=true){
 export function createVegetation(world,time){
  const root=new THREE.Group(),overheadGroup=new THREE.Group(),walkGroup=new THREE.Group();
  const allBatches=new Map(),regions=new Map(),grassChunks=[],scenery=[];
- let batches;
+ const handles=new Map(),dropBatches=new Map(),dropMeshes=[];
+ let batches,plantId,selected;
+ const hidden=new THREE.Matrix4().makeTranslation(0,-800,0);
+ const transformed=new THREE.Matrix4();
+ const originalColor=new THREE.Color(),highlightColor=new THREE.Color('#ffe8a0');
+ function register(id,mesh,index){
+  mesh.userData.ids[index]=id;
+  const handle={mesh,index};
+  if(!handles.has(id))handles.set(id,[]);
+  handles.get(id).push(handle);
+  if(!world.isActive(world.objects.get(id)))poseHandle(handle,hidden);
+  if(id===selected)tint(handle,true);
+ }
+ function poseHandle(handle,matrix){
+  const {mesh,index}=handle;
+  if(!handle.base){handle.base=new THREE.Matrix4();mesh.getMatrixAt(index,handle.base)}
+  mesh.setMatrixAt(index,matrix?transformed.multiplyMatrices(matrix,handle.base):handle.base);
+  mesh.instanceMatrix.needsUpdate=true;
+ }
+ function tint(handle,on){
+  const {mesh,index}=handle;
+  if(!handle.color){handle.color=new THREE.Color();mesh.getColorAt(index,handle.color)}
+  originalColor.copy(handle.color);
+  if(on)originalColor.lerp(highlightColor,.30);
+  mesh.setColorAt(index,originalColor);
+  mesh.instanceColor.needsUpdate=true;
+ }
+ function select(id){
+  for(const h of handles.get(selected)??[])tint(h,false);
+  selected=id;
+  for(const h of handles.get(selected)??[])tint(h,true);
+ }
+ function pose(id,matrix=null){
+  for(const h of handles.get(id)??[])poseHandle(h,matrix);
+ }
+ function restore(id){
+  pose(id,world.isActive(world.objects.get(id))?null:hidden);
+ }
+ function canPick(object){
+  if(!isHarvestable(object.kind))return false;
+  return (handles.get(object.id)??[]).some(({mesh,index})=>{
+   if(index>=mesh.count)return false;
+   for(let node=mesh;node;node=node.parent)if(!node.visible)return false;
+   return true;
+  });
+ }
+ function pick(raycaster,canSelect){
+  const targets=[];
+  root.traverseVisible(mesh=>{if(mesh.count&&mesh.userData.ids?.length)targets.push(mesh)});
+  for(const hit of raycaster.intersectObjects(targets,false)){
+   const target=world.objects.get(hit.object.userData.ids[hit.instanceId]);
+   if(world.isActive(target)&&isHarvestable(target.kind)&&canSelect(target))return target;
+  }
+  return null;
+ }
  root.add(overheadGroup,walkGroup);
  const foliage=organic(3,7),foliageFar=organic(1,7,true),stone=organic(2,3),shrub=organic(1,4);
  const compactRock=organic(0,3),compactLeaves=organic(0,4);
@@ -147,7 +202,7 @@ export function createVegetation(world,time){
   crown:[foliage,leaves,foliageFar,true],branches:[cone,bark,barkFar,true],smallWood:[twig,bark,null],
   rock:[stone,ground,compactRock],bush:[shrub,leaves,compactLeaves],ground:[shrub,ground,compactLeaves],
   fern:[fernGeometry(),grassMaterial,null],bloom:[blossoms(),flowerMaterial,blossoms(false)],
-  mushroom:[cap,ground,null],
+  mushroom:[cap,ground,null],dropWood:[cone,bark],dropCut:[twig,bark],
  };
  function stamp(key,x,y,z,sx,sy,sz,color,az=0,tilt=0){
   if(!batches.has(key))batches.set(key,[]);
@@ -155,7 +210,7 @@ export function createVegetation(world,time){
   dummy.quaternion.setFromEuler(euler.set(0,az,tilt,'YXZ'));
   dummy.scale.set(sx,sy,sz);
   dummy.updateMatrix();
-  batches.get(key).push([dummy.matrix.clone(),color]);
+  batches.get(key).push([dummy.matrix.clone(),color,plantId]);
  }
  function limb(key,x,y,z,dx,dy,dz,width,pigment){
   dummy.position.set(x+dx/2,y+dy/2,z+dz/2);
@@ -164,9 +219,10 @@ export function createVegetation(world,time){
   dummy.quaternion.setFromUnitVectors(circle,vector.normalize());
   dummy.updateMatrix();
   if(!batches.has(key))batches.set(key,[]);
-  batches.get(key).push([dummy.matrix.clone(),pigment]);
+  batches.get(key).push([dummy.matrix.clone(),pigment,plantId]);
  }
  function plant(o){
+  plantId=o.id;
   const {kind,x,y,z,variant,scale:s,angle:a}=o;
   const rand=n=>hash(Math.round(x*225),Math.round(z*225),world.seed+n);
   switch(kind){
@@ -218,6 +274,22 @@ export function createVegetation(world,time){
     stamp('ground',x+dx*.72,y+(end-y)*.72+.50*s,z+dz*.72,.82*s,.15*s,.40*s,'#7c9561',a);
     break;
    }
+   case 'stump':
+    limb('dropWood',x,y-.055,z,0,.52*s,0,.43*s,'#80644b');
+    limb('dropCut',x,y+.42*s,z,0,.062*s,0,.29*s,'#dfb984');
+    for(let i=0;i<3;i++){
+     const b=a+i*2.09;
+     limb('dropWood',x,y+.17*s,z,Math.cos(b)*.64*s,-.26*s,Math.sin(b)*.64*s,.20*s,'#80644b');
+    }
+    break;
+   case 'fallen':{
+    const dx=Math.cos(a)*o.length,dz=Math.sin(a)*o.length;
+    const dy=world.terrain.sample(x+dx,z+dz).y-y;
+    limb('dropWood',x,y+.32*s,z,dx,dy,dz,.45*s,'#927052');
+    limb('dropCut',x-dx*.018,y+.32*s-dy*.018,z-dz*.018,dx*.025,dy*.025,dz*.025,.41*s,'#e2be8b');
+    limb('dropWood',x+dx*.63,y+.37*s+dy*.63,z+dz*.63,dz*.15,.46*s,-dx*.15,.14*s,'#88674c');
+    break;
+   }
    case 'mushroom':
     for(let i=0;i<3;i++){
      const b=a+i*2.3,dx=Math.cos(b)*.3*s,dz=Math.sin(b)*.3*s,h=(.26+i*.105)*s;
@@ -235,7 +307,7 @@ export function createVegetation(world,time){
   const grass=[];
   for(const object of chunk.objects){
    if(object.kind==='grass')grass.push(object);
-   else plant(object);
+   else if(!object.parent)plant(object);
   }
   if(!grass.length)continue;
   const priority=o=>hash(Math.floor(o.x*90),Math.floor(o.z*90),17);
@@ -250,6 +322,8 @@ export function createVegetation(world,time){
    mesh.setColorAt(i,color.set(pigments.grass[o.variant]));
   });
   mesh.computeBoundingSphere();
+  mesh.userData.ids=[];
+  grass.forEach((o,i)=>register(o.id,mesh,i));
   grassChunks.push({mesh,x:chunk.x,z:chunk.z,size:grass.length});
   root.add(mesh);
  }
@@ -263,6 +337,8 @@ export function createVegetation(world,time){
   mesh.castShadow=Boolean(shadows);
   mesh.receiveShadow=key!=='smallWood';
   mesh.computeBoundingSphere();
+  mesh.userData.ids=[];
+  items.forEach(([, ,id],i)=>register(id,mesh,i));
   group.add(mesh);
   return {key,mesh,geometry,far};
  }
@@ -274,6 +350,34 @@ export function createVegetation(world,time){
  }
  for(const [key,items] of allBatches)scenery.push(instance(key,items,overheadGroup));
  allBatches.clear();
+ batches=dropBatches;
+ for(const object of world.objects.values())if(object.parent)plant(object);
+ for(const [key,items] of dropBatches){
+  const [geometry,surface]=meshByName[key];
+  const mesh=new THREE.InstancedMesh(geometry,surface,items.length);
+  mesh.receiveShadow=true;
+  dropMeshes.push({mesh,items});
+  root.add(mesh);
+ }
+ function updateDrops(){
+  for(const object of world.objects.values())if(object.parent)handles.delete(object.id);
+  for(const {mesh,items} of dropMeshes){
+   mesh.count=0;
+   mesh.userData.ids=[];
+   for(const [matrix,pigment,id] of items){
+    if(!world.isActive(world.objects.get(id)))continue;
+    const index=mesh.count++;
+    mesh.setMatrixAt(index,matrix);
+    mesh.setColorAt(index,color.set(pigment));
+    register(id,mesh,index);
+   }
+   mesh.visible=mesh.count>0;
+   mesh.instanceMatrix.needsUpdate=true;
+   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+   if(mesh.visible)mesh.computeBoundingSphere();
+  }
+ }
+ updateDrops();
  let walkBuilt=false;
  function buildWalk(){
   for(const region of regions.values()){
@@ -321,5 +425,5 @@ export function createVegetation(world,time){
   new Set([grassNear,grassFar,...Object.values(meshByName).flatMap(([geo,,far])=>far?[geo,far]:[geo])]).forEach(geo=>geo.dispose());
   new Set([grassMaterial,...Object.values(meshByName).map(([,surface])=>surface)]).forEach(surface=>surface.dispose());
  }
- return {root,update,dispose};
+ return {root,update,dispose,pick,canPick,select,pose,restore,updateDrops};
 }

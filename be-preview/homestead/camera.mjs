@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {clamp,exploreRadius,overviewSpan} from './terrain.mjs?v=3';
+import {clamp,exploreRadius,overviewSpan} from './terrain.mjs?v=4';
 
 const elevation=.98;
 const fov=39;
