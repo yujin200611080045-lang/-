@@ -1,0 +1,275 @@
+import * as THREE from '../park-vendor/three.module.js';
+import {hash} from './terrain.mjs';
+import {addPaint} from './paint.mjs';
+
+const pigments={
+ grass:['#8fa752','#a1ae58','#788e43','#a8b766','#839f51','#b1b967'],
+ shrub:['#5b8b48','#759748','#638c5d','#90a45c'],
+ fern:['#6d9c49','#76a053','#9db45f'],
+ flower:['#fcdf9c','#fff4d3','#c6b3dc','#e9abb0'],
+ moss:['#7d9652','#829451','#a4a965'],
+ mushroom:['#cb815f','#d9a168','#c9a781'],
+ stone:['#a69d8c','#98988e','#b2a89a','#888d87'],
+ tree:[
+  ['#54874f','#6e9b54','#89a963'],
+  ['#658d4d','#86a555','#a1b96a'],
+  ['#446d56','#5b8360','#71986a'],
+  ['#719640','#94ae52','#b0bf68'],
+ ],
+};
+const circle=new THREE.Vector3(0,1,0);
+const dummy=new THREE.Object3D();
+const euler=new THREE.Euler();
+function material(time,wind=0,options={},paint=0){
+ const surface=new THREE.MeshStandardMaterial({roughness:.94,...options});
+ if(wind||paint){
+  surface.onBeforeCompile=shader=>{
+   if(paint)addPaint(shader,paint);
+   if(!wind)return;
+   shader.uniforms.islandTime=time;
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float islandTime;')
+    .replace('#include <begin_vertex>',`#include <begin_vertex>
+      vec3 anchor=instanceMatrix[3].xyz;
+      float gust=sin(islandTime*1.65+anchor.x*.19+anchor.z*.13)+.42*sin(islandTime*2.7-anchor.z*.34);
+      transformed.x+=gust*${wind.toFixed(3)}*${options.vertexColors?'max(position.y,0.0)':'smoothstep(-.6,1.,position.y)'};
+      transformed.z+=gust*${(wind*.35).toFixed(3)};`);
+  };
+  surface.customProgramCacheKey=()=>[wind,options.vertexColors,paint].join(':');
+ }
+ return surface;
+}
+function tuft(detail){
+ const positions=[],colors=[];
+ for(let i=0;i<(detail?5:2);i++){
+  const angle=i*2.399,dx=Math.cos(angle),dz=Math.sin(angle);
+  const y=.41+.38*hash(i,1,49),width=.041+.045*hash(i,1,50);
+  const base=[.10*dx,0,.10*dz],bend=[.20*dx,y*.50,.20*dz],tip=[.39*dx,y,.39*dz];
+  const side=(p,k)=>[p[0]+dz*width*k,p[1],p[2]-dx*width*k];
+  const push=(v,l)=>{positions.push(...v);colors.push(l,l,l*.92)};
+  if(detail){
+   const a=side(base,-1),b=side(base,1),c=side(bend,-.65),d=side(bend,.65);
+   push(a,.43);push(b,.50);push(c,.70);push(c,.70);push(b,.50);push(d,.78);
+   push(c,.70);push(d,.78);push(tip,1);
+  }else{
+   push(side(base,-1.34),.49);push(side(base,1.34),.56);push(tip,1);
+  }
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ geo.computeVertexNormals();
+ return geo;
+}
+function fernGeometry(){
+ const positions=[],colors=[];
+ const vertex=(x,y,z,t)=>{positions.push(x,y,z);colors.push(.55+t*.45,.64+t*.36,.48+t*.47)};
+ for(let frond=0;frond<6;frond++){
+  const angle=frond*2.399,dx=Math.cos(angle),dz=Math.sin(angle);
+  for(let leaf=0;leaf<5;leaf++){
+   const t=(leaf+.65)/5;
+   const length=.78+hash(frond,1,4)*.42;
+   const center=[dx*length*t,Math.sin(t*1.9)*(.41+frond%3*.11),dz*length*t];
+   const reach=.23*Math.sin(t*Math.PI*.97)+.045;
+   for(const side of [-1,1]){
+    vertex(center[0]-dx*.085,center[1]-.03,center[2]-dz*.085,t);
+    vertex(center[0]+dz*reach*side+dx*.18,center[1]+.045,center[2]-dx*reach*side+dz*.18,t);
+    vertex(center[0]+dx*.15,center[1]+.013,center[2]+dz*.15,t);
+   }
+  }
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ geo.computeVertexNormals();
+ return geo;
+}
+function organic(detail,seed){
+ const geo=new THREE.IcosahedronGeometry(1,detail);
+ const p=geo.attributes.position;
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+  const r=1+.092*Math.sin(7*x+seed)*Math.cos(5*y+z*4)+.045*Math.sin(12*z+seed+y*8);
+  p.setXYZ(i,x*r,y*r,z*r);
+  geo.attributes.normal.setXYZ(i,x,y,z);
+ }
+ return geo;
+}
+function blossoms(){
+ const positions=[],colors=[],color=new THREE.Color();
+ function point(x,y,z){
+  positions.push(x,y,z);colors.push(color.r,color.g,color.b);
+ }
+ color.set('#ffffff');
+ for(let i=0;i<5;i++){
+  const angle=i*2*Math.PI/5,c=Math.cos(angle),s=Math.sin(angle);
+  const petal=(x,y,z)=>point(x*c-z*s,y,x*s+z*c);
+  const rim=[[.018,.026,0],[.095,.043,.065],[.167,.075,.039],[.176,.074,-.031],[.100,.043,-.061]];
+  for(let j=0;j<rim.length;j++){
+   petal(.097,.070,0);petal(...rim[(j+1)%rim.length]);petal(...rim[j]);
+  }
+ }
+ color.set('#f6cf77');
+ for(let i=0;i<6;i++){
+  const a=i*Math.PI/3,b=(i-1)*Math.PI/3;
+  point(0,.090,0);point(Math.cos(b)*.055,.066,Math.sin(b)*.055);point(Math.cos(a)*.055,.066,Math.sin(a)*.055);
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ geo.computeVertexNormals();
+ return geo;
+}
+
+export function createVegetation(world,time){
+ const root=new THREE.Group(),batches=new Map(),grassChunks=[],scenery=[];
+ const foliage=organic(3,7),foliageFar=organic(1,7),stone=organic(2,3),shrub=organic(1,4);
+ const compactRock=organic(0,3),compactLeaves=organic(0,4);
+ const barkFar=new THREE.CylinderGeometry(.65,1,1,4,1);
+ const cone=new THREE.CylinderGeometry(.62,1,1,7,1);
+ const twig=new THREE.CylinderGeometry(.68,1,1,5,1);
+ const cap=new THREE.SphereGeometry(1,8,5,0,Math.PI*2,0,Math.PI*.56);
+ const leaves=material(time,.115,{},.26),ground=material(time,0,{},.15),bark=material(time,0,{},.20);
+ const grassMaterial=material(time,.26,{vertexColors:true,side:THREE.DoubleSide});
+ const flowerMaterial=material(time,.18,{vertexColors:true,side:THREE.DoubleSide});
+ const grassNear=tuft(true),grassFar=tuft(false);
+ const meshByName={
+  crown:[foliage,leaves,foliageFar,true],branches:[cone,bark,barkFar,true],smallWood:[twig,bark,null],
+  rock:[stone,ground,compactRock],bush:[shrub,leaves,compactLeaves],ground:[shrub,ground,compactLeaves],
+  fern:[fernGeometry(),grassMaterial,null],bloom:[blossoms(),flowerMaterial,null],
+  mushroom:[cap,ground,null],
+ };
+ function stamp(key,x,y,z,sx,sy,sz,color,az=0,tilt=0){
+  if(!batches.has(key))batches.set(key,[]);
+  dummy.position.set(x,y,z);
+  dummy.quaternion.setFromEuler(euler.set(0,az,tilt,'YXZ'));
+  dummy.scale.set(sx,sy,sz);
+  dummy.updateMatrix();
+  batches.get(key).push([dummy.matrix.clone(),color]);
+ }
+ function limb(key,x,y,z,dx,dy,dz,width,pigment){
+  dummy.position.set(x+dx/2,y+dy/2,z+dz/2);
+  const vector=new THREE.Vector3(dx,dy,dz);
+  dummy.scale.set(width,vector.length(),width);
+  dummy.quaternion.setFromUnitVectors(circle,vector.normalize());
+  dummy.updateMatrix();
+  if(!batches.has(key))batches.set(key,[]);
+  batches.get(key).push([dummy.matrix.clone(),pigment]);
+ }
+ function plant(o){
+  const {kind,x,y,z,variant,scale:s,angle:a}=o;
+  const rand=n=>hash(Math.round(x*225),Math.round(z*225),world.seed+n);
+  switch(kind){
+   case 'tree':{
+    const palette=pigments.tree[variant],narrow=variant===2?.65:1;
+    const height=(variant===2?7.3:variant===1?4.9:5.6)*s;
+    const lean=Math.cos(a)*.55*s,drift=Math.sin(a)*.55*s;
+    limb('branches',x,y-.14,z,lean,height*.86,drift,.38*s,'#827056');
+    for(let i=0;i<3;i++){
+     const b=a+i*2.10,ux=Math.cos(b),uz=Math.sin(b);
+     limb('smallWood',x+lean*.4,y+height*.42,z+drift*.4,ux*1.70*s,height*.36,uz*1.70*s,.20*s,'#867254');
+     limb('smallWood',x,y+.37*s,z,ux*.85*s,-.38*s,uz*.85*s,.25*s,'#827056');
+    }
+    const crown=2.23*s*narrow;
+    stamp('crown',x+lean,y+height*.87,z+drift,crown,2.05*s,crown*.91,palette[1],a,.10);
+    for(let i=0;i<4;i++){
+     const b=a+i*2.29,rad=(1.2+.45*rand(i))*s*narrow;
+     const cx=x+lean+Math.cos(b)*rad,cz=z+drift+Math.sin(b)*rad;
+     const lobe=1.62*s*narrow*(.83+.27*rand(10+i));
+     stamp('crown',cx,y+height*(i===3?1.075:.72+i*.087),cz,lobe,lobe*(variant===2?1.56:.86),lobe*.84,palette[i===3?2:i%2],b,.13);
+    }
+    break;
+   }
+   case 'grass':break;
+   case 'stone':
+    stamp('rock',x,y+.30*s,z,1.05*s,.63*s,.80*s,pigments.stone[variant],a,.22);
+    if(s>1.45)stamp('rock',x+.69*s,y+.18*s,z-.52*s,.49*s,.43*s,.52*s,pigments.stone[(variant+1)%4],-a,.17);
+    break;
+   case 'fern':stamp('fern',x,y-.03,z,s,s,s,pigments.fern[variant],a);break;
+   case 'moss':stamp('ground',x,y+.018,z,.87*s,.18*s,.71*s,pigments.moss[variant],a);break;
+   case 'shrub':
+    for(let i=0;i<3;i++){
+     const b=a+i*2.09,dx=Math.cos(b)*.55*s,dz=Math.sin(b)*.55*s;
+     stamp('bush',x+dx,y+.31*s+i*.10*s,z+dz,.68*s,(.53+i*.14)*s,.61*s,pigments.shrub[(variant+i)%4],b);
+    }
+    break;
+   case 'flower':
+    for(let i=0;i<3;i++){
+     const b=a+i*2.4,dx=Math.cos(b)*(.14+i*.09),dz=Math.sin(b)*(.14+i*.09),height=(.27+i*.095)*s;
+     limb('smallWood',x,y-.035,z,dx,height,dz,.019*s,'#75934d');
+     stamp('bloom',x+dx,y+height-.04,z+dz,s,s,s,pigments.flower[variant],b,.12*i);
+    }
+    break;
+   case 'log':{
+    const dx=Math.cos(a)*3.45*s,dz=Math.sin(a)*3.45*s;
+    const end=world.terrain.sample(x+dx,z+dz).y;
+    limb('branches',x,y+.31*s,z,dx,end-y,dz,.38*s,'#8f7052');
+    limb('smallWood',x+dx*.4,y+.37*s,z+dz*.4,dz*.26,.42*s,-dx*.26,.13*s,'#8f7052');
+    stamp('ground',x+dx*.72,y+(end-y)*.72+.50*s,z+dz*.72,.82*s,.15*s,.40*s,'#7c9561',a);
+    break;
+   }
+   case 'mushroom':
+    for(let i=0;i<3;i++){
+     const b=a+i*2.3,dx=Math.cos(b)*.3*s,dz=Math.sin(b)*.3*s,h=(.26+i*.105)*s;
+     limb('smallWood',x+dx,y,z+dz,0,h,0,.052*s,'#e5d2a9');
+     stamp('mushroom',x+dx,y+h,z+dz,.23*s,.14*s,.21*s,pigments.mushroom[variant],b,.12);
+    }
+    break;
+  }
+ }
+ const color=new THREE.Color();
+ for(const chunk of world.chunks.values()){
+  const grass=[];
+  for(const object of chunk.objects){
+   if(object.kind==='grass')grass.push(object);
+   else plant(object);
+  }
+  if(!grass.length)continue;
+  const priority=o=>hash(Math.floor(o.x*90),Math.floor(o.z*90),17);
+  grass.sort((a,b)=>priority(a)-priority(b));
+  const mesh=new THREE.InstancedMesh(grassNear,grassMaterial,grass.length);
+  grass.forEach((o,i)=>{
+   dummy.position.set(o.x,o.y-.025,o.z);
+   dummy.rotation.set(0,o.angle,0);
+   dummy.scale.set(o.scale*1.16,o.scale*1.05,o.scale*1.16);
+   dummy.updateMatrix();
+   mesh.setMatrixAt(i,dummy.matrix);
+   mesh.setColorAt(i,color.set(pigments.grass[o.variant]));
+  });
+  mesh.computeBoundingSphere();
+  grassChunks.push({mesh,x:chunk.x,z:chunk.z,size:grass.length});
+  root.add(mesh);
+ }
+ for(const [key,items] of batches){
+  const [geometry,surface,far,shadows]=meshByName[key];
+  const mesh=new THREE.InstancedMesh(geometry,surface,items.length);
+  items.forEach(([matrix,pigment],i)=>{
+   mesh.setMatrixAt(i,matrix);
+   mesh.setColorAt(i,color.set(pigment));
+  });
+  mesh.castShadow=Boolean(shadows);
+  mesh.receiveShadow=key!=='smallWood';
+  mesh.computeBoundingSphere();
+  scenery.push({key,mesh,geometry,far});
+  root.add(mesh);
+ }
+ function update(camera,profile){
+  const overhead=camera.zoom>105;
+  for(const {mesh,key,geometry,far} of scenery){
+   if(far)mesh.geometry=camera.zoom<50&&profile.density>.5?geometry:far;
+   if(key==='fern'||key==='mushroom'||key==='smallWood')mesh.visible=!overhead;
+  }
+  for(const {mesh,x,z,size} of grassChunks){
+   const distance=Math.hypot(x-camera.x,z-camera.z,camera.zoom*.45);
+   const close=distance<27&&camera.zoom<57;
+   mesh.geometry=close?grassNear:grassFar;
+   mesh.count=Math.max(1,Math.round(size*profile.density*(close?1:distance<profile.far?.69:.39)));
+  }
+ }
+ function dispose(){
+  // One shared geometry per variant, including the currently inactive grass tier.
+  for(const mesh of root.children)mesh.dispose();
+  new Set([grassNear,grassFar,...Object.values(meshByName).flatMap(([geo,,far])=>far?[geo,far]:[geo])]).forEach(geo=>geo.dispose());
+  new Set([grassMaterial,...Object.values(meshByName).map(([,surface])=>surface)]).forEach(surface=>surface.dispose());
+ }
+ return {root,update,dispose};
+}
