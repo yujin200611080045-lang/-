@@ -1,6 +1,6 @@
-import {mountIsland} from './scene.mjs?v=4';
-import {readIsland} from './state.mjs?v=4';
-import {startHarvestUI} from './harvest-ui.mjs?v=4';
+import {mountIsland} from './scene.mjs?v=5';
+import {readIsland} from './state.mjs?v=5';
+import {startHarvestUI} from './harvest-ui.mjs?v=5';
 
 export function startHomestead(stage,{home,save,signal}){
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');
@@ -17,11 +17,13 @@ export function startHomestead(stage,{home,save,signal}){
   status.textContent=message;
   status.hidden=!message;
   reset.disabled=view.disabled=!!message;
+  harvest?.setReady(!message);
   if(!busy)stage.removeAttribute('aria-busy');
  }
  fields.roomName.value=home?.name??'';
  fields.note.value=home?.note??'';
  fields.quality.value=island.quality;
+ fields.haptics.checked=island.haptics;
  settings.disabled=false;
  settings.onclick=()=>{
   if(saving)return;
@@ -30,7 +32,8 @@ export function startHomestead(stage,{home,save,signal}){
   dialog.showModal();
   world?.setPaused(true);
  };
- reset.onclick=()=>world?.reset();
+ reset.onclick=()=>{harvest?.clear();world?.reset()};
+ for(const type of ['contextmenu','selectstart','dragstart'])canvas.addEventListener(type,event=>event.preventDefault(),{signal});
  view.onclick=()=>{
   if(!world)return;
   firstPerson=!firstPerson;
@@ -48,6 +51,7 @@ export function startHomestead(stage,{home,save,signal}){
  dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()},{signal});
  dialog.addEventListener('close',()=>{
   fields.quality.value=island.quality;
+  fields.haptics.checked=island.haptics;
   fields.roomName.value=home?.name??'';
   fields.note.value=home?.note??'';
   if(!signal.aborted)world?.setPaused(false);
@@ -60,7 +64,7 @@ export function startHomestead(stage,{home,save,signal}){
   const next={
    name:fields.roomName.value.trim(),
    note:fields.note.value.trim(),
-   island:{...island,quality:fields.quality.value},
+   island:{...island,quality:fields.quality.value,haptics:fields.haptics.checked},
   };
   controls.forEach(control=>{control.disabled=true});
   try{

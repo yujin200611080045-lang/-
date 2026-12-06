@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {clamp,pond,pondDistance} from './terrain.mjs?v=4';
+import {clamp,pond,pondDistance} from './terrain.mjs?v=5';
 
 const eyeHeight=1.72;
 const speed=4.9;
@@ -7,13 +7,13 @@ const keyActions=new Map([
  ['w','forward'],['arrowup','forward'],['s','back'],['arrowdown','back'],
  ['a','left'],['d','right'],['arrowleft','turnLeft'],['arrowright','turnRight'],
 ]);
-export function createWalkingCamera(stage,world,signal){
+export function createWalkingCamera(stage,world,signal,allowSingle){
  const canvas=stage.querySelector('canvas');
  const joystick=stage.querySelector('[data-island-walk]');
  const knob=joystick.querySelector('span');
  const camera=new THREE.PerspectiveCamera(59,1,.075,154);
- const keys=new Set(),look=new THREE.Vector3();
- let active=false,lookPointer,movePointer,axisX=0,axisY=0,dirty=true;
+ const keys=new Set(),look=new THREE.Vector3(),lookPointers=new Map();
+ let active=false,movePointer,axisX=0,axisY=0,dirty=true;
  let x,y,z,yaw=.12,pitch=-.065;
  function walkable(px,pz){
   const tile=world.terrain.sample(px,pz);
@@ -42,7 +42,7 @@ export function createWalkingCamera(stage,world,signal){
  function reset(){
   ({x,z,yaw}=spawn);
   y=world.terrain.sample(x,z).y+eyeHeight;
-  pitch=-.125;dirty=true;
+  pitch=-.125;camera.fov=59;camera.updateProjectionMatrix();dirty=true;
   stop();
  }
  function resize(width,height){
@@ -92,21 +92,37 @@ export function createWalkingCamera(stage,world,signal){
   axisX=0;axisY=0;movePointer=undefined;
   knob.style.transform='';
  }
- function stop(){keys.clear();lookPointer=undefined;centerStick()}
+ function stop(){keys.clear();lookPointers.clear();centerStick()}
  function setActive(value){active=value;stop();dirty=true}
  function listen(element,type,handler){element.addEventListener(type,handler,{signal})}
  listen(canvas,'pointerdown',event=>{
-  if(!active||lookPointer||event.button!==0)return;
+  if(!active||lookPointers.size===2||event.button!==0)return;
   canvas.setPointerCapture(event.pointerId);
-  lookPointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+  lookPointers.set(event.pointerId,[event.clientX,event.clientY]);
  });
  listen(canvas,'pointermove',event=>{
-  if(event.pointerId!==lookPointer?.id)return;
-  rotate(event.clientX-lookPointer.x,event.clientY-lookPointer.y);
-  lookPointer.x=event.clientX;lookPointer.y=event.clientY;
+  const before=lookPointers.get(event.pointerId);
+  if(!before)return;
+  const after=[event.clientX,event.clientY];
+  lookPointers.set(event.pointerId,after);
+  const dx=after[0]-before[0],dy=after[1]-before[1];
+  if(lookPointers.size===1){
+   if(allowSingle())rotate(dx,dy);
+   return;
+  }
+  const other=[...lookPointers.entries()].find(([id])=>id!==event.pointerId)[1];
+  const ax=before[0]-other[0],ay=before[1]-other[1],bx=after[0]-other[0],by=after[1]-other[1];
+  const d1=Math.hypot(ax,ay),d2=Math.hypot(bx,by);
+  let twist=0;
+  if(Math.min(d1,d2)>12){
+   camera.fov=clamp(camera.fov*d1/d2,31,77);
+   camera.updateProjectionMatrix();
+   twist=Math.atan2(ax*by-ay*bx,ax*bx+ay*by);
+  }
+  rotate(dx*.5-twist*112,dy*.5);
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture']){
-  listen(canvas,type,event=>{if(event.pointerId===lookPointer?.id)lookPointer=undefined});
+  listen(canvas,type,event=>lookPointers.delete(event.pointerId));
   listen(joystick,type,event=>{if(event.pointerId===movePointer)centerStick()});
  }
  function moveStick(event){

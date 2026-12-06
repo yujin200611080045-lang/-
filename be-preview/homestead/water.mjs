@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {extent,segments,pond,pondDistance,stream} from './terrain.mjs?v=4';
+import {extent,segments,pond,pondDistance,stream} from './terrain.mjs?v=5';
 
 const vertex=`
  attribute float floorHeight;
