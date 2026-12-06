@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {extent,segments,pond,pondDistance,stream} from './terrain.mjs';
+import {extent,segments,pond,pondDistance,stream} from './terrain.mjs?v=2';
 
 const vertex=`
  attribute float floorHeight;
@@ -52,7 +52,7 @@ const fragment=`
   float foam=sea?(stripe*.65+second*.16)*breakUp:stripe*.17*breakUp;
   color=mix(color,foamColor,foam);
   float alpha=sea?mix(.35,.995,smoothstep(0.,7.9,depth)):mix(.56,.88,reach)*smoothstep(-.02,.55,vPoint.y);
-  float air=smoothstep(435.,1040.,distance(cameraPosition,vPoint));
+  float air=smoothstep(605.,1040.,distance(cameraPosition,vPoint));
   color=mix(color,vec3(.468,.698,.731),air*.68);
   gl_FragColor=vec4(color,max(alpha,foam*.92*(sea?1.:smoothstep(-.02,.55,vPoint.y))));
   #include <tonemapping_fragment>

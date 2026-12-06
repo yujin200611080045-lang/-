@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {clamp} from './terrain.mjs';
+import {clamp,exploreRadius,overviewSpan} from './terrain.mjs?v=2';
 
 const elevation=.98;
 const fov=39;
@@ -19,7 +19,7 @@ export function createCamera(canvas,terrain,reduced,signal){
   goal.radius=clamp(value,minRadius,maxRadius*1.12);
  }
  function constrain(){
-  const bound=45*Math.min(1,180/goal.radius);
+  const bound=exploreRadius*Math.min(1,2.1*overviewSpan/goal.radius);
   const scale=Math.max(1,Math.hypot(goal.x,goal.z)/bound);
   goal.x/=scale;goal.z/=scale;
  }
@@ -40,7 +40,7 @@ export function createCamera(canvas,terrain,reduced,signal){
   width=w;height=h;
   camera.aspect=w/h;
   camera.updateProjectionMatrix();
-  maxRadius=66/(tanFov*Math.min(1,camera.aspect));
+  maxRadius=overviewSpan/(tanFov*Math.min(1,camera.aspect));
   if(initial)reset(true);
   else{radius(maxRadius*relative);constrain()}
  }

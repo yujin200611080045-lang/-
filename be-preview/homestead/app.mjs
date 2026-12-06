@@ -1,5 +1,5 @@
-import {mountIsland} from './scene.mjs';
-import {readIsland} from './state.mjs';
+import {mountIsland} from './scene.mjs?v=2';
+import {readIsland} from './state.mjs?v=2';
 
 export function startHomestead(stage,{home,save,signal}){
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');

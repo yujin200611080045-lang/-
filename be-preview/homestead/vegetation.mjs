@@ -1,6 +1,6 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {hash} from './terrain.mjs';
-import {addPaint} from './paint.mjs';
+import {hash} from './terrain.mjs?v=2';
+import {addPaint} from './paint.mjs?v=2';
 
 const pigments={
  grass:['#8fa752','#a1ae58','#788e43','#a8b766','#839f51','#b1b967'],
@@ -94,24 +94,32 @@ function organic(detail,seed){
  }
  return geo;
 }
-function blossoms(){
+function blossoms(detail=true){
  const positions=[],colors=[],color=new THREE.Color();
  function point(x,y,z){
   positions.push(x,y,z);colors.push(color.r,color.g,color.b);
  }
  color.set('#ffffff');
- for(let i=0;i<5;i++){
-  const angle=i*2*Math.PI/5,c=Math.cos(angle),s=Math.sin(angle);
-  const petal=(x,y,z)=>point(x*c-z*s,y,x*s+z*c);
-  const rim=[[.018,.026,0],[.095,.043,.065],[.167,.075,.039],[.176,.074,-.031],[.100,.043,-.061]];
-  for(let j=0;j<rim.length;j++){
-   petal(.097,.070,0);petal(...rim[(j+1)%rim.length]);petal(...rim[j]);
+ if(detail){
+  for(let i=0;i<5;i++){
+   const angle=i*2*Math.PI/5,c=Math.cos(angle),s=Math.sin(angle);
+   const petal=(x,y,z)=>point(x*c-z*s,y,x*s+z*c);
+   const rim=[[.018,.026,0],[.095,.043,.065],[.167,.075,.039],[.176,.074,-.031],[.100,.043,-.061]];
+   for(let j=0;j<rim.length;j++){
+    petal(.097,.070,0);petal(...rim[(j+1)%rim.length]);petal(...rim[j]);
+   }
+  }
+ }else{
+  for(let i=0;i<6;i++){
+   const a=i*Math.PI/3,b=(i-1)*Math.PI/3;
+   point(0,.09,0);point(Math.cos(b)*.16,.045,Math.sin(b)*.16);point(Math.cos(a)*.16,.045,Math.sin(a)*.16);
   }
  }
  color.set('#f6cf77');
- for(let i=0;i<6;i++){
-  const a=i*Math.PI/3,b=(i-1)*Math.PI/3;
-  point(0,.090,0);point(Math.cos(b)*.055,.066,Math.sin(b)*.055);point(Math.cos(a)*.055,.066,Math.sin(a)*.055);
+ const sides=detail?6:3;
+ for(let i=0;i<sides;i++){
+  const a=i*2*Math.PI/sides,b=(i-1)*2*Math.PI/sides;
+  point(0,.095,0);point(Math.cos(b)*.055,.068,Math.sin(b)*.055);point(Math.cos(a)*.055,.068,Math.sin(a)*.055);
  }
  const geo=new THREE.BufferGeometry();
  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
@@ -135,7 +143,7 @@ export function createVegetation(world,time){
  const meshByName={
   crown:[foliage,leaves,foliageFar,true],branches:[cone,bark,barkFar,true],smallWood:[twig,bark,null],
   rock:[stone,ground,compactRock],bush:[shrub,leaves,compactLeaves],ground:[shrub,ground,compactLeaves],
-  fern:[fernGeometry(),grassMaterial,null],bloom:[blossoms(),flowerMaterial,null],
+  fern:[fernGeometry(),grassMaterial,null],bloom:[blossoms(),flowerMaterial,blossoms(false)],
   mushroom:[cap,ground,null],
  };
  function stamp(key,x,y,z,sx,sy,sz,color,az=0,tilt=0){

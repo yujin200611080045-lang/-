@@ -1,12 +1,22 @@
-export const extent=78;
-export const segments=132;
+export const extent=105;
+export const segments=152;
+export const overviewSpan=91;
+export const exploreRadius=66;
 export const pond={x:-14,z:-8,rx:8.6,rz:6.2,level:3.85};
 const channel=[
  [-9,-3.9,3.85],[-6,1,3.76],[1,4.8,3.55],[6.2,9.7,3.24],
  [4.5,14.6,2.91],[-1,19.4,2.58],[.5,24.9,2.21],[8.2,28.5,1.68],
  [12.7,33,1.08],[11.3,38.5,.55],[13.8,45,.035],[17.5,53,-.7]
 ];
-export const clearings=[[-22,14,10,8],[22,13,8,10],[-10,-29,8,6]];
+const clearings=[[-22,14,10,8],[22,13,8,10],[-10,-29,8,6]];
+export const meadows=[
+ {x:-47,z:8,rx:18,rz:15,height:5.1,tiltX:.025,tiltZ:-.037},
+ {x:48,z:9,rx:17,rz:12,height:5.3,tiltX:-.035,tiltZ:.027},
+ {x:-7,z:-47,rx:17,rz:12,height:5.8,tiltX:.019,tiltZ:.046},
+];
+function meadowDistance(x,z,area){
+ return Math.hypot((x-area.x)/area.rx,(z-area.z)/area.rz);
+}
 export const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
 const mix=(a,b,t)=>a+(b-a)*t;
 export function smooth(a,b,v){
@@ -59,7 +69,8 @@ export function createTerrain(seed){
  const phase=hash(7,8,seed)*1.3;
  function coast(x,z){
   const a=Math.atan2(z/.87,x);
-  const radius=51+6.6*Math.sin(3*a+.5+phase)+4.3*Math.cos(5*a-.8)+3.1*Math.sin(7*a+phase)+2*Math.cos(11*a);
+  const cape=(25.5+3.5*Math.sin(2*a-.4)+2.5*Math.cos(4*a+.7))*(1-smooth(.31,.88,Math.sin(a)));
+  const radius=51+cape+6.6*Math.sin(3*a+.5+phase)+4.3*Math.cos(5*a-.8)+3.1*Math.sin(7*a+phase)+2*Math.cos(11*a);
   return radius-Math.hypot(x,z/.87)+3.2*(noise(x*.11,z*.11,seed+20)-.5);
  }
  function sample(x,z){
@@ -70,6 +81,15 @@ export function createTerrain(seed){
   const rise=smooth(0,22,shore);
   let y=shore<0?Math.max(-13,shore*(.29+.08*ridge)):(.19+.085*ridge)*shore*(1-.65*rise);
   y+=rise*(2.4+broad*2.05+patch*.88+hill(x,z,-30,-21,17,8.2)+hill(x,z,23,-21,17,9.1)+hill(x,z,33,6,12,3.2)+hill(x,z,-28,16,18,2.1));
+  // Gently grade the inner meadows and feather their edges into the existing hills.
+  if(shore>4){
+   for(const area of meadows){
+    const d=meadowDistance(x,z,area);
+    if(d>1.28)continue;
+    const target=area.height+(x-area.x)*area.tiltX+(z-area.z)*area.tiltZ+(patch-.5)*.35;
+    y=mix(y,target,(1-smooth(.75,1.28,d))*smooth(4,9,shore));
+   }
+  }
   const pool=pondDistance(x,z);
   if(pool<3.6){
    const bed=pond.level+clamp(pool*.36,-1.43,1.25);
@@ -88,7 +108,10 @@ export function createTerrain(seed){
  function clearing(x,z){
   return clearings.some(([cx,cz,rx,rz])=>((x-cx)/rx)**2+((z-cz)/rz)**2<1+.45*(noise(x*.22,z*.22,seed+8)-.5));
  }
- return {sample,clearing};
+ function meadow(x,z){
+  return meadows.some(area=>meadowDistance(x,z,area)<1+.18*(noise(x*.19,z*.19,seed+41)-.5));
+ }
+ return {sample,clearing,meadow};
 }
 
 export function terrainGeometry(THREE,terrain,shade){
