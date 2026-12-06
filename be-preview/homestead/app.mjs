@@ -1,5 +1,6 @@
-import {mountIsland} from './scene.mjs?v=3';
-import {readIsland} from './state.mjs?v=3';
+import {mountIsland} from './scene.mjs?v=4';
+import {readIsland} from './state.mjs?v=4';
+import {startHarvestUI} from './harvest-ui.mjs?v=4';
 
 export function startHomestead(stage,{home,save,signal}){
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');
@@ -11,7 +12,7 @@ export function startHomestead(stage,{home,save,signal}){
  const canvas=stage.querySelector('canvas');
  const fields=form.elements,formStatus=form.querySelector('[role="status"]');
  const defaultQuality=matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4?'low':'medium';
- let island=readIsland(home,defaultQuality),world,saving=false,firstPerson=false;
+ let island=readIsland(home,defaultQuality),world,harvest,saving=false,firstPerson=false;
  function showStatus(message,busy=false){
   status.textContent=message;
   status.hidden=!message;
@@ -23,6 +24,8 @@ export function startHomestead(stage,{home,save,signal}){
  fields.quality.value=island.quality;
  settings.disabled=false;
  settings.onclick=()=>{
+  if(saving)return;
+  harvest?.clear();
   formStatus.textContent='';
   dialog.showModal();
   world?.setPaused(true);
@@ -31,6 +34,8 @@ export function startHomestead(stage,{home,save,signal}){
  view.onclick=()=>{
   if(!world)return;
   firstPerson=!firstPerson;
+  harvest?.clear();
+  stage.classList.toggle('beHarvFirstPerson',firstPerson);
   world.setFirstPerson(firstPerson);
   view.textContent=firstPerson?'俯视':'第一人称';
   joystick.hidden=!firstPerson;
@@ -72,8 +77,19 @@ export function startHomestead(stage,{home,save,signal}){
    controls.forEach(control=>{control.disabled=false});
   }
  };
+ async function commitIsland(next,events){
+  if(saving)throw new Error('正在保存，请稍候');
+  saving=true;
+  try{
+   const updated={...home,island:next};
+   await save(updated);
+   home=updated;island=next;
+   if(!signal.aborted)world.apply(next,events);
+  }finally{saving=false}
+ }
  try{
   world=mountIsland(stage,island,signal,showStatus);
+  harvest=startHarvestUI(stage,{scene:world,state:()=>island,commit:commitIsland,signal});
   canvas.style.visibility='visible';
   showStatus('');
  }catch(error){

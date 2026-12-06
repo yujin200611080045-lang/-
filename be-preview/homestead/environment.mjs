@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {hash} from './terrain.mjs?v=3';
+import {hash} from './terrain.mjs?v=4';
 
 export function createEnvironment(scene,seed){
  scene.background=new THREE.Color('#b5dbe0');

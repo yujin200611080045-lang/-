@@ -1,13 +1,14 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {createCamera} from './camera.mjs?v=3';
-import {createEnvironment} from './environment.mjs?v=3';
-import {terrainGeometry} from './terrain.mjs?v=3';
-import {createVegetation} from './vegetation.mjs?v=3';
-import {createWater} from './water.mjs?v=3';
-import {createWorld} from './world.mjs?v=3';
-import {qualityProfiles} from './state.mjs?v=3';
-import {addPaint} from './paint.mjs?v=3';
-import {createWalkingCamera} from './walk.mjs?v=3';
+import {createCamera} from './camera.mjs?v=4';
+import {createEnvironment} from './environment.mjs?v=4';
+import {terrainGeometry} from './terrain.mjs?v=4';
+import {createVegetation} from './vegetation.mjs?v=4';
+import {createWater} from './water.mjs?v=4';
+import {createWorld} from './world.mjs?v=4';
+import {qualityProfiles} from './state.mjs?v=4';
+import {addPaint} from './paint.mjs?v=4';
+import {createWalkingCamera} from './walk.mjs?v=4';
+import {createHarvestEffects} from './harvest-fx.mjs?v=4';
 
 export function mountIsland(stage,state,signal,onStatus){
  const canvas=stage.querySelector('canvas');
@@ -46,6 +47,9 @@ export function mountIsland(stage,state,signal,onStatus){
   const environment=createEnvironment(scene,state.seed);resources.push(environment.dispose);
   scene.add(land,water.root,plants.root);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const effects=createHarvestEffects(plants,reduced,()=>{renderer.shadowMap.needsUpdate=true});resources.push(effects.dispose);
+  scene.add(effects.points);
+  const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
   const orbit=createCamera(canvas,world.terrain,reduced,signal);
   const walk=createWalkingCamera(stage,world,signal);
   let camera=orbit,shadowX=Infinity,shadowZ=Infinity;
@@ -76,7 +80,8 @@ export function mountIsland(stage,state,signal,onStatus){
    last=now;
    if(!reduced)time.value+=dt;
    const moved=camera.update(dt);
-   if(dirty||moved||!reduced){
+   const effectsMoved=effects.update(dt);
+   if(dirty||moved||effectsMoved||!reduced){
     const position=camera.placement();
     plants.update(position,profile);
     if(camera===walk&&profile.shadow&&Math.hypot(shadowX-position.x,shadowZ-position.z)>10){
@@ -111,8 +116,31 @@ export function mountIsland(stage,state,signal,onStatus){
   setQuality(state.quality);
   camera.update(1);
   render(performance.now());
+  function pick(clientX,clientY){
+   if(disposed||lost||paused)return null;
+   const bounds=canvas.getBoundingClientRect();
+   if(!bounds.width||!bounds.height)return null;
+   pointer.set((clientX-bounds.left)/bounds.width*2-1,1-(clientY-bounds.top)/bounds.height*2);
+   raycaster.setFromCamera(pointer,camera.camera);
+   raycaster.far=camera.camera.far;
+   const surface=raycaster.intersectObject(land,false)[0];
+   if(surface)raycaster.far=Math.min(raycaster.far,surface.distance+.06);
+   const object=plants.pick(raycaster,effects.canPick);
+   if(object||!surface)return object;
+   const {x,z}=surface.point;
+   const range=Math.min(.72,surface.distance/bounds.height*9);
+   return world.nearby(x,z,range).filter(o=>plants.canPick(o)&&effects.canPick(o)).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0]??null;
+  }
   return {
-   setQuality,
+   world,pick,setQuality,
+   select(id){plants.select(id);dirty=true},
+   apply(state,events){
+    world.setEdits(state.objects);
+    for(const {object} of events)plants.restore(object.id);
+    if(events.some(({object,finished})=>object.parent||finished&&object.kind==='tree'))plants.updateDrops();
+    effects.play(events,world);
+    dirty=true;
+   },
    setFirstPerson(value){
     camera=value?walk:orbit;
     orbit.setActive(!value);
