@@ -266,7 +266,7 @@ export function attachChatContrast(page, wallpaper, appearance) {
   function refresh() {
     for (const element of transcript) intersection.unobserve(element);
     visible.clear();
-    transcript = [...page.querySelectorAll('.chatBubbleInk, .chatTimeInk')];
+    transcript = [...page.querySelectorAll('.chatBubbleInk, .chatTimeInk, .chatGiftCard')];
     for (const element of transcript) intersection.observe(element);
     schedule();
   }
