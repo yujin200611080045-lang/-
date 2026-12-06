@@ -1,7 +1,7 @@
 import * as chatContrast from './chat-contrast.mjs?v=12';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs';
-import * as desktop from './phone-desktop.mjs?v=09';
+import * as desktop from './phone-desktop.mjs?v=10';
 import { createPhoneWeather } from './phone-weather.mjs?v=01';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=02';
 

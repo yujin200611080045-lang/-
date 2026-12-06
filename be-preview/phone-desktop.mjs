@@ -24,6 +24,20 @@ const widgetIds=widgets.map(({id})=>id);
 const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead']);
 const original=['clock','weather',...appIds.filter(id=>!secondPageApps.has(id))];
 
+export const mountainLayers=[
+ {key:'far',label:'远山',color:'#a9cf83'},
+ {key:'middle',label:'中景山脉',color:'#649b52'},
+ {key:'near',label:'近山',color:'#285c3c'},
+ {key:'tips',label:'山尖高光',color:'#d3e9a7'},
+];
+
+function normalizeMountainColors(input){
+ return Object.fromEntries(mountainLayers.map(({key,color})=>{
+  const value=input?.[key];
+  return [key,typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value.toLowerCase():color];
+ }));
+}
+
 export function normalizeDesktop(input){
  const keys=new Set([...appIds,...widgetIds]);
  const assigned=new Set();
@@ -41,6 +55,7 @@ export function normalizeDesktop(input){
    : [...defaultDock],
   style:styles.some(s=>s.id===input?.style)?input.style:'paper',
   note:typeof input?.note==='string'?input.note.slice(0,240):'',
+  mountainColors:normalizeMountainColors(input?.mountainColors),
  };
 }
 export function keepDockPositions(previous,visible,dock){
