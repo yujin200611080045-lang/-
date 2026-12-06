@@ -208,7 +208,7 @@ export function attachChatContrast(page, wallpaper, appearance) {
       const rect = element.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const bubble = bubbles.get(element);
-      if (bubble && fixedBubbleInk) return {element, result: fixedBubbleInk};
+      if (fixedBubbleInk && (bubble || element.matches('.chatGiftCard'))) return {element, result: fixedBubbleInk};
       const isTranscript = visible.has(element);
       const top = isTranscript ? Math.max(rect.top, area.top) : rect.top;
       const bottom = isTranscript ? Math.min(rect.bottom, area.bottom) : rect.bottom;
