@@ -150,8 +150,16 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
   const root = document.documentElement;
   const liquid = getComputedStyle(page).getPropertyValue('--be-bubble-optics').trim() === 'liquid';
   const bubbleColor = appearance.color.slice(1).match(/../g).map(value => parseInt(value, 16));
+  const glassContrast = 1 - appearance.opacity * .36;
+  const glassTint = bubbleColor.every(channel => channel === 255) ? 0 : appearance.opacity * .18;
+  const glassBackdrop = color => mix(color.map(channel => 127.5 + (channel - 127.5) * glassContrast), bubbleColor, glassTint);
   page.style.setProperty('--be-bubble-rgb', bubbleColor.join(' '));
   page.style.setProperty('--be-bubble-opacity', appearance.opacity);
+  if (liquid) {
+    page.style.setProperty('--be-bubble-glass-contrast', glassContrast);
+    if (glassTint) page.style.setProperty('--be-bubble-glass-color', 'rgb(' + bubbleColor.join(' ') + ' / ' + glassTint + ')');
+    else page.style.removeProperty('--be-bubble-glass-color');
+  }
   let raster = null, samplingReady = !wallpaper, timer = 0, frame = 0, lastUpdate = -Infinity, disposed = false;
   const visible = new Set();
   const controls = [...page.querySelectorAll('.chathead button, .chathead strong, .chathead #status, #memoryWarningArea, .composer textarea, .composer button')];
@@ -169,7 +177,7 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
         sampleWallpaper(viewport.left + viewport.width * across, viewport.top + viewport.height * down)));
       const background = colors.reduce((average, color) =>
         average.map((channel, index) => channel + color[index] / colors.length), [0, 0, 0]);
-      fixedBubbleInk = chooseInk([mix(background, bubbleColor, appearance.opacity * .38)], null, false, true);
+      fixedBubbleInk = chooseInk([liquid ? glassBackdrop(background) : mix(background, bubbleColor, appearance.opacity * .38)], null, false, true);
       fixedCardEdge = chooseInk([background], null, false).name;
     }
     const bubbles = new Map();
@@ -178,10 +186,14 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
       if (!element.matches('.chatBubbleInk')) continue;
       const box = element.parentElement;
       const bubble = {box, rect: box.getBoundingClientRect(), self: !!box.closest('.self')};
-      const surface = appearance.adaptive
-        ? bubbleSurface(sampleWallpaper, bubble, bubbleColor, appearance.opacity, box.dataset.bubbleTone)
-        : {color: bubbleColor, tone: 'tint', mixed: false};
-      bubbles.set(element, {...bubble, ...surface});
+      if (liquid) {
+        bubbles.set(element, bubble);
+      } else {
+        const surface = appearance.adaptive
+          ? bubbleSurface(sampleWallpaper, bubble, bubbleColor, appearance.opacity, box.dataset.bubbleTone)
+          : {color: bubbleColor, tone: 'tint', mixed: false};
+        bubbles.set(element, {...bubble, ...surface});
+      }
     }
     const paintedBubbles = [...bubbles.values()];
     const results = [...controls, ...items].map(element => {
@@ -204,7 +216,7 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
           x >= box.left && x <= box.right && y >= box.top && y <= box.bottom));
         if (!behind) return color;
         return liquid
-          ? mix(color, bubbleColor, appearance.opacity * .38)
+          ? glassBackdrop(color)
           : mix(color, behind.color, bubbleAlpha(behind, x, y, appearance.opacity));
       };
       const colors = samplesAcross.flatMap(across => samplesDown.map(down =>
@@ -215,13 +227,15 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
       const cardEdge = gift ? chooseInk(colors, element.dataset.chatCardEdge, false).name : undefined;
       return {element, result, cardEdge};
     });
-    for (const {box, color, tone, mixed} of paintedBubbles) {
-      const value = color.join(' ');
-      if (box.style.getPropertyValue('--be-bubble-surface-rgb') !== value) {
-        box.style.setProperty('--be-bubble-surface-rgb', value);
+    if (!liquid) {
+      for (const {box, color, tone, mixed} of paintedBubbles) {
+        const value = color.join(' ');
+        if (box.style.getPropertyValue('--be-bubble-surface-rgb') !== value) {
+          box.style.setProperty('--be-bubble-surface-rgb', value);
+        }
+        if (box.dataset.bubbleTone !== tone) box.dataset.bubbleTone = tone;
+        box.toggleAttribute('data-bubble-mixed', mixed);
       }
-      if (box.dataset.bubbleTone !== tone) box.dataset.bubbleTone = tone;
-      box.toggleAttribute('data-bubble-mixed', mixed);
     }
     for (const entry of results) {
       if (!entry) continue;
