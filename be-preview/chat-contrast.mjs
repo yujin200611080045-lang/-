@@ -166,7 +166,7 @@ function bubbleAlpha(bubble, x, y, opacity) {
   return opacity * .62 * Math.max(0, 1 - (distance - .52) / .36);
 }
 
-export function attachChatContrast(page, wallpaper, appearance) {
+export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
   const scroller = page.querySelector('#messages');
   const root = document.documentElement;
   const liquid = getComputedStyle(page).getPropertyValue('--be-bubble-optics').trim() === 'liquid';
@@ -213,8 +213,10 @@ export function attachChatContrast(page, wallpaper, appearance) {
       const top = isTranscript ? Math.max(rect.top, area.top) : rect.top;
       const bottom = isTranscript ? Math.min(rect.bottom, area.bottom) : rect.bottom;
       if (bottom <= top) return;
+      const headerEffect = cloudAlpha && element.closest('.chathead');
       const sample = (x, y) => {
-        const color = sampleWallpaper(x, y);
+        const wallpaperColor = sampleWallpaper(x, y);
+        const color = headerEffect ? mix(wallpaperColor, lightInk, cloudAlpha(x, y)) : wallpaperColor;
         const behind = bubble || (!isTranscript && paintedBubbles.find(({rect: box}) =>
           x >= box.left && x <= box.right && y >= box.top && y <= box.bottom));
         if (!behind) return color;

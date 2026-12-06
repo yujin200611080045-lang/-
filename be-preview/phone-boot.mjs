@@ -1,4 +1,5 @@
-import * as chatContrast from './chat-contrast.mjs?v=07';
+import * as chatContrast from './chat-contrast.mjs?v=08';
+import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs';
 import * as desktop from './phone-desktop.mjs?v=09';
 import { createPhoneWeather } from './phone-weather.mjs?v=01';
@@ -155,6 +156,7 @@ try {
  }
  window.__beDesktop=desktop;
  window.__beChatContrast=chatContrast;
+ window.__beAttachChatWeather=attachChatHeaderWeather;
  window.__beWeather=createPhoneWeather(user.id);
  window.__beAuxName=name=>user.owner?name:name+'-'+user.id;
  window.__beLoadedRaw=row.raw||'null';
