@@ -145,10 +145,21 @@ function bubbleAlpha(bubble, x, y, opacity) {
   return opacity * .62 * Math.max(0, 1 - (distance - .52) / .36);
 }
 
+function glassFade({rect}, x, y) {
+  const distance = Math.hypot(2 * (x - rect.left) / rect.width - 1, 2 * (y - rect.top) / rect.height - 1);
+  // Match the background mask without sampling or blurring glyphs.
+  if (distance <= .3) return 1;
+  if (distance <= .64) return 1 - (distance - .3) / .34 * .32;
+  if (distance <= .88) return .68 - (distance - .64) / .24 * .5;
+  return .18 * Math.max(0, (1 - distance) / .12);
+}
+
 export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
   const scroller = page.querySelector('#messages');
   const root = document.documentElement;
-  const liquid = getComputedStyle(page).getPropertyValue('--be-bubble-optics').trim() === 'liquid';
+  const optics = getComputedStyle(page).getPropertyValue('--be-bubble-optics').trim();
+  const feathered = optics === 'feathered-liquid';
+  const liquid = feathered || optics === 'liquid';
   const bubbleColor = appearance.color.slice(1).match(/../g).map(value => parseInt(value, 16));
   const glassContrast = 1 - appearance.opacity * .36;
   const glassTint = bubbleColor.every(channel => channel === 255) ? 0 : appearance.opacity * .18;
@@ -216,7 +227,7 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
           x >= box.left && x <= box.right && y >= box.top && y <= box.bottom));
         if (!behind) return color;
         return liquid
-          ? glassBackdrop(color)
+          ? mix(color, glassBackdrop(color), feathered ? glassFade(behind, x, y) : 1)
           : mix(color, behind.color, bubbleAlpha(behind, x, y, appearance.opacity));
       };
       const colors = samplesAcross.flatMap(across => samplesDown.map(down =>

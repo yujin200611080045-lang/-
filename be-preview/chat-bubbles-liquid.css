@@ -1,16 +1,29 @@
-#shell .normalchat{--be-bubble-optics:liquid}
+#shell .normalchat{--be-bubble-optics:feathered-liquid}
 
-/* Only the underlying wallpaper is filtered. A stored custom tint is optional. */
 #shell .normalchat .chatcluster .bubble:not(.chatStickerBubble){
+  position:relative;
+  z-index:0;
   --be-bubble-strength:var(--be-bubble-opacity,.22);
   --be-glass-optics:blur(min(7px,calc(var(--be-bubble-strength) * 16px))) contrast(var(--be-bubble-glass-contrast,1));
   padding-block:4px;
   border:0;
   border-radius:14px 14px 14px 6px;
-  background:var(--be-bubble-glass-color,transparent);
+  background:transparent;
   box-shadow:none;
+}
+/* Blend the filtered wallpaper and optional tint back into the bare wallpaper. */
+#shell .normalchat .chatcluster .bubble:not(.chatStickerBubble)::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:var(--be-bubble-glass-color,transparent);
   -webkit-backdrop-filter:var(--be-glass-optics);
   backdrop-filter:var(--be-glass-optics);
+  --be-glass-fade:radial-gradient(ellipse closest-side,black 30%,rgb(0 0 0 / .68) 64%,rgb(0 0 0 / .18) 88%,transparent 100%);
+  -webkit-mask-image:var(--be-glass-fade);
+  mask-image:var(--be-glass-fade);
 }
 #shell .normalchat .chatcluster.self .bubble:not(.chatStickerBubble){
   border-radius:14px 14px 6px 14px;
