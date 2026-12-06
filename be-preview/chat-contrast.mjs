@@ -165,9 +165,19 @@ function bubbleAlpha(bubble, x, y, opacity) {
   return opacity * .62 * Math.max(0, 1 - (distance - .52) / .36);
 }
 
+function liquidBubbleColor(background, bubble, x, y, opacity) {
+  const {rect, self, color} = bubble;
+  const depth = Math.min(1, Math.max(0, (self ? y - rect.top : rect.bottom - y) / rect.height));
+  const tinted = mix(background, color, opacity * (.52 - .34 * depth));
+  // Approximate the neutral glint above the clear tint for text contrast.
+  const glint = Math.hypot(((x - rect.left) / rect.width - .30) / .8, depth / .7);
+  return mix(tinted, lightInk, opacity * .46 * Math.max(0, 1 - glint / .65));
+}
+
 export function attachChatContrast(page, wallpaper, appearance) {
   const scroller = page.querySelector('#messages');
   const root = document.documentElement;
+  const liquid = getComputedStyle(page).getPropertyValue('--be-bubble-optics').trim() === 'liquid';
   const bubbleColor = appearance.color.slice(1).match(/../g).map(value => parseInt(value, 16));
   page.style.setProperty('--be-bubble-rgb', bubbleColor.join(' '));
   page.style.setProperty('--be-bubble-opacity', appearance.opacity);
@@ -204,7 +214,10 @@ export function attachChatContrast(page, wallpaper, appearance) {
         const color = sampleWallpaper(x, y);
         const behind = bubble || (!isTranscript && paintedBubbles.find(({rect: box}) =>
           x >= box.left && x <= box.right && y >= box.top && y <= box.bottom));
-        return behind ? mix(color, behind.color, bubbleAlpha(behind, x, y, appearance.opacity)) : color;
+        if (!behind) return color;
+        return liquid
+          ? liquidBubbleColor(color, behind, x, y, appearance.opacity)
+          : mix(color, behind.color, bubbleAlpha(behind, x, y, appearance.opacity));
       };
       const colors = samplesAcross.flatMap(across => samplesDown.map(down =>
         sample(rect.left + rect.width * across, top + (bottom - top) * down)));

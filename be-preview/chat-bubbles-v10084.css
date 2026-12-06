@@ -1,0 +1,44 @@
+/*
+ * be V0.10.0.84 — archived ordinary chat bubbles.
+ * To restore on lab.html, replace the chat-bubbles-liquid.css link with
+ * ./chat-bubbles-v10084.css. The existing layout and adaptive text styles
+ * are shared by both files.
+ */
+#shell .normalchat{--be-bubble-optics:directional}
+#shell .normalchat .bubble{max-width:100%;padding:6px 13px;border-radius:5px 15px 15px 15px;font-size:15px}
+#shell .normalchat .self .bubble{border-radius:15px 5px 15px 15px}
+#shell .normalchat .chatcluster .bubble{
+  --bubble-light-edge:bottom;
+  --bubble-inner-edge:calc(100% - 1px);
+  --be-bubble-surface:var(--be-bubble-surface-rgb,var(--be-bubble-rgb,255 255 255));
+  --be-bubble-counter-line:transparent;
+  position:relative;
+  isolation:isolate;
+  background:transparent;
+  border:0;
+  border-radius:0;
+  -webkit-touch-callout:none;
+}
+#shell .normalchat .chatcluster.self .bubble{
+  --bubble-light-edge:top;
+  --bubble-inner-edge:1px;
+  background:transparent;
+  border-radius:0;
+}
+#shell .normalchat .chatcluster .bubble[data-bubble-mixed]{
+  --be-bubble-counter-line:rgb(13 15 18 / calc(var(--be-bubble-opacity,.22) * 1.6));
+}
+#shell .normalchat .chatcluster .bubble[data-bubble-mixed][data-bubble-tone="dark"]{
+  --be-bubble-counter-line:rgb(255 255 255 / calc(var(--be-bubble-opacity,.22) * 1.6));
+}
+#shell .normalchat .chatcluster .bubble::before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:0 3px;
+  pointer-events:none;
+  background:
+    linear-gradient(90deg,transparent,rgb(var(--be-bubble-surface) / calc(var(--be-bubble-opacity,.22) * 2.2)) 24% 76%,transparent) center var(--bubble-light-edge)/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,var(--be-bubble-counter-line) 24% 76%,transparent) center var(--bubble-inner-edge)/100% 1px no-repeat,
+    radial-gradient(ellipse 69% 102% at 50% var(--bubble-light-edge),rgb(var(--be-bubble-surface) / var(--be-bubble-opacity,.22)) 16%,rgb(var(--be-bubble-surface) / calc(var(--be-bubble-opacity,.22) * .62)) 52%,transparent 88%);
+}
