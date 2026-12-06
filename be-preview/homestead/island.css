@@ -1,0 +1,29 @@
+html:has(#shell > .beIsland){background:#aecfd1}
+#shell:has(> .beIsland){padding:0!important;overflow:hidden!important;background:#aecfd1;touch-action:auto}
+#shell .beIsland{position:relative;width:100%;height:100%;overflow:hidden;isolation:isolate;background:#b3d2d4;color:#183c33;text-align:left}
+#shell .beIsland canvas{display:block;width:100%;height:100%;touch-action:none;visibility:hidden}
+#shell .beIsland canvas:focus-visible{outline:2px solid #f7f9ed;outline-offset:-3px}
+#shell .beIsland nav{
+ position:absolute;z-index:1;
+ inset:max(14px,calc(var(--be-safe-top,0px) + 9px)) max(14px,env(safe-area-inset-right)) auto max(14px,env(safe-area-inset-left));
+ display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none;
+}
+#shell .beIsland nav > div{display:flex;gap:8px}
+#shell .beIsland nav button{
+ min-width:44px;min-height:44px;margin:0;padding:9px 12px;
+ color:#173c33;background:#f5f8e5d9;border:1px solid #f8f9f0a8;border-radius:14px;
+ box-shadow:0 3px 12px #24494320;pointer-events:auto;white-space:nowrap;font:inherit;
+}
+#shell .beIsland nav button:disabled{opacity:.54}
+#shell .beIsland nav button:focus-visible{outline:2px solid #214e41;outline-offset:2px}
+#shell .beIsland nav button svg{display:block;width:21px;height:21px}
+#shell .beIsland > p:not([hidden]){
+ position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:max-content;max-width:82%;margin:0;
+ background:#f5f8eae8;color:#183b32;padding:12px 18px;border-radius:12px;text-align:center;font-size:14px;
+}
+#shell .beIsland dialog{box-sizing:border-box;max-height:min(90dvh,650px);overflow:auto;overscroll-behavior:contain}
+#shell .beIsland dialog h2{margin:0 0 16px;font-size:20px}
+#shell .beIsland dialog :is(input,textarea,select){box-sizing:border-box;width:100%;margin:6px 0 13px}
+#shell .beIsland dialog textarea{resize:vertical}
+#shell .beIsland dialog [role=status]:empty{display:none}
+#shell .beIsland .beIslandActions{display:flex;gap:8px}
