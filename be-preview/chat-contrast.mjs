@@ -75,11 +75,10 @@ function ratio(ink, background) {
   return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
 }
 
-function chooseInk(colors, previous, allowVeil) {
-  const options = [
-    {name: 'dark', fill: darkInk, veil: lightInk},
-    {name: 'light', fill: lightInk, veil: darkInk},
-  ].map(ink => {
+function chooseInk(colors, previous, allowVeil, whiteOnly = false) {
+  const light = {name: 'light', fill: lightInk, veil: darkInk};
+  const candidates = whiteOnly ? [light] : [{name: 'dark', fill: darkInk, veil: lightInk}, light];
+  const options = candidates.map(ink => {
     // One stray sample should not drive the entire label on patterned wallpaper.
     const scores = alpha => colors.map(color => ratio(ink.fill, mix(color, ink.veil, alpha))).sort((a, b) => a - b);
     const initial = scores(0);
@@ -100,28 +99,8 @@ function chooseInk(colors, previous, allowVeil) {
   }).sort((a, b) => b.merit - a.merit);
   const [best, alternate] = options;
   // Keep an already legible color until there is a meaningful advantage.
-  return alternate.name === previous && best.merit - alternate.merit < .65 &&
+  return alternate && alternate.name === previous && best.merit - alternate.merit < .65 &&
     (alternate.score >= 4.5 || best.score < 4.5) ? alternate : best;
-}
-
-// A clean light/dark boundary can run straight through a single-line title or timestamp.
-function splitInk(rect, sample) {
-  const point = (fraction, row) => luminance(sample(rect.left + rect.width * fraction, rect.top + rect.height * row));
-  const columns = Array.from({length: 9}, (_, index) => {
-    const values = samplesDown.map(row => point(index / 8, row));
-    return values.every(value => value >= .32) ? 'dark' : values.every(value => value <= .10) ? 'light' : '';
-  });
-  const first = columns[0], last = columns[8];
-  if (!first || !last || first === last) return null;
-  const left = columns.lastIndexOf(first), right = columns.indexOf(last);
-  if (left < 1 || right > 7 || left >= right || right - left > 2 || columns.filter(value => !value).length > 1) return null;
-  let low = left / 8, high = right / 8;
-  for (let i = 0; i < 5; i++) {
-    const middle = (low + high) / 2;
-    if ((point(middle, .5) >= .18 ? 'dark' : 'light') === first) low = middle;
-    else high = middle;
-  }
-  return {first, position: Math.round(50 * (low + high))};
 }
 
 function bubbleSurface(wallpaper, {rect, self}, tint, opacity, previous) {
@@ -176,7 +155,7 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
   let raster = null, samplingReady = !wallpaper, timer = 0, frame = 0, lastUpdate = -Infinity, disposed = false;
   const visible = new Set();
   const controls = [...page.querySelectorAll('.chathead button, .chathead strong, .chathead #status, #memoryWarningArea, .composer textarea, .composer button')];
-  let transcript = [], fixedBubbleInk;
+  let transcript = [], fixedBubbleInk, fixedCardEdge;
 
   function update() {
     frame = 0;
@@ -190,7 +169,8 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
         sampleWallpaper(viewport.left + viewport.width * across, viewport.top + viewport.height * down)));
       const background = colors.reduce((average, color) =>
         average.map((channel, index) => channel + color[index] / colors.length), [0, 0, 0]);
-      fixedBubbleInk = chooseInk([mix(background, bubbleColor, appearance.opacity * .38)], null, false);
+      fixedBubbleInk = chooseInk([mix(background, bubbleColor, appearance.opacity * .38)], null, false, true);
+      fixedCardEdge = chooseInk([background], null, false).name;
     }
     const bubbles = new Map();
     const items = [...visible].filter(element => element.isConnected);
@@ -208,7 +188,10 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
       const rect = element.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const bubble = bubbles.get(element);
-      if (fixedBubbleInk && (bubble || element.matches('.chatGiftCard, .chatTimeInk'))) return {element, result: fixedBubbleInk};
+      const gift = element.matches('.chatGiftCard');
+      if (fixedBubbleInk && (bubble || gift || element.matches('.chatTimeInk'))) {
+        return {element, result: fixedBubbleInk, cardEdge: gift ? fixedCardEdge : undefined};
+      }
       const isTranscript = visible.has(element);
       const top = isTranscript ? Math.max(rect.top, area.top) : rect.top;
       const bottom = isTranscript ? Math.min(rect.bottom, area.bottom) : rect.bottom;
@@ -226,11 +209,11 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
       };
       const colors = samplesAcross.flatMap(across => samplesDown.map(down =>
         sample(rect.left + rect.width * across, top + (bottom - top) * down)));
-      const canSplit = top === rect.top && bottom === rect.bottom && element.matches('.chathead strong, .chatTimeInk');
-      const split = canSplit && splitInk(rect, sample);
-      const allowVeil = bubble ? !liquid : element.matches('.chatTimeInk, .chathead strong, .chathead #status');
-      const result = chooseInk(colors, element.dataset.chatInk, allowVeil);
-      return {element, result, split};
+      const allowVeil = !!bubble && !liquid;
+      const whiteOnly = !element.matches('.composer button');
+      const result = chooseInk(colors, element.dataset.chatInk, allowVeil, whiteOnly);
+      const cardEdge = gift ? chooseInk(colors, element.dataset.chatCardEdge, false).name : undefined;
+      return {element, result, cardEdge};
     });
     for (const {box, color, tone, mixed} of paintedBubbles) {
       const value = color.join(' ');
@@ -242,16 +225,10 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
     }
     for (const entry of results) {
       if (!entry) continue;
-      const {element, result, split} = entry;
+      const {element, result, cardEdge} = entry;
       if (element.dataset.chatInk !== result.name) element.dataset.chatInk = result.name;
-      element.toggleAttribute('data-chat-soft-edge', result.softEdge && !split);
-      if (split) {
-        element.dataset.chatSplit = split.first;
-        element.style.setProperty('--be-chat-split-at', split.position + '%');
-      } else if (element.hasAttribute('data-chat-split')) {
-        delete element.dataset.chatSplit;
-        element.style.removeProperty('--be-chat-split-at');
-      }
+      if (cardEdge && element.dataset.chatCardEdge !== cardEdge) element.dataset.chatCardEdge = cardEdge;
+      element.toggleAttribute('data-chat-soft-edge', result.softEdge);
       const opacity = result.opacity.toFixed(2);
       if (element.style.getPropertyValue('--be-chat-veil') !== opacity) element.style.setProperty('--be-chat-veil', opacity);
     }
