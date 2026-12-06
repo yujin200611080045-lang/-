@@ -208,7 +208,7 @@ export function attachChatContrast(page, wallpaper, appearance) {
       const rect = element.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const bubble = bubbles.get(element);
-      if (fixedBubbleInk && (bubble || element.matches('.chatGiftCard'))) return {element, result: fixedBubbleInk};
+      if (fixedBubbleInk && (bubble || element.matches('.chatGiftCard, .chatTimeInk'))) return {element, result: fixedBubbleInk};
       const isTranscript = visible.has(element);
       const top = isTranscript ? Math.max(rect.top, area.top) : rect.top;
       const bottom = isTranscript ? Math.min(rect.bottom, area.bottom) : rect.bottom;
@@ -271,8 +271,23 @@ export function attachChatContrast(page, wallpaper, appearance) {
     schedule();
   }, {root: scroller, rootMargin: '56px 0px'});
 
-  const resize = new ResizeObserver(schedule);
-  for (const element of [root, page, page.querySelector('.chatTop'), page.querySelector('.composer')]) resize.observe(element);
+  const header = page.querySelector('.chatTop');
+  // The header remains outside the scroller so a pull at the top cannot move it.
+  let headerHeight = 0;
+  function reserveHeaderSpace() {
+    const height = Math.ceil(header.getBoundingClientRect().height);
+    if (height === headerHeight) return;
+    const atEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 3;
+    headerHeight = height;
+    page.style.setProperty('--be-chat-top-height', height + 'px');
+    if (atEnd) scroller.scrollTop = scroller.scrollHeight;
+  }
+  reserveHeaderSpace();
+  const resize = new ResizeObserver(() => {
+    reserveHeaderSpace();
+    schedule();
+  });
+  for (const element of [root, page, header, page.querySelector('.composer')]) resize.observe(element);
   scroller.addEventListener('scroll', schedule, {passive: true});
   if (wallpaper) loadWallpaper(wallpaper).then(map => {
     raster = map;
