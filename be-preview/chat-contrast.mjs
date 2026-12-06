@@ -123,13 +123,46 @@ function splitInk(rect, sample) {
   return {first, position: Math.round(50 * (low + high))};
 }
 
+function bubbleSurface(wallpaper, {rect, self}, tint, opacity, previous) {
+  const colors = samplesAcross.flatMap(across => [.04, .22].map(depth =>
+    wallpaper(rect.left + rect.width * across, rect.top + rect.height * (self ? depth : 1 - depth))));
+  const luminances = colors.map(luminance).sort((a, b) => a - b);
+  const mixed = luminances[2] < .18 && luminances[7] > .47;
+  const edgeOpacity = Math.min(1, opacity * 2.2);
+  const contrast = color => colors.map(background =>
+    ratio(mix(background, color, edgeOpacity), background)).sort((a, b) => a - b)[2];
+  const target = 1.52;
+  if (contrast(tint) >= target || !opacity) return {color: tint, tone: 'tint', mixed};
+
+  // Adapt a tint only as far as needed. Mixing toward its lighter or darker
+  // shade preserves its hue without rewriting the saved appearance.
+  const alternatives = [
+    {tone: 'dark', shade: mix(darkInk, tint, .12)},
+    {tone: 'light', shade: mix(lightInk, tint, .12)},
+  ].map(option => ({
+    ...option,
+    score: contrast(option.shade) + (option.tone === previous ? .07 : 0),
+  })).sort((a, b) => b.score - a.score);
+  const {tone, shade} = alternatives[0];
+  if (contrast(shade) <= contrast(tint)) return {color: tint, tone: 'tint', mixed};
+  let low = 0, high = 1;
+  for (let i = 0; i < 5; i++) {
+    const amount = (low + high) / 2;
+    if (contrast(mix(tint, shade, amount)) < target) low = amount;
+    else high = amount;
+  }
+  return {color: mix(tint, shade, high).map(Math.round), tone, mixed};
+}
+
 function bubbleAlpha(bubble, x, y, opacity) {
   const {rect, self} = bubble;
   const dx = (x - rect.left - rect.width / 2) / (Math.max(1, rect.width - 6) * .69);
   const dy = (self ? y - rect.top : rect.bottom - y) / (rect.height * 1.02);
   const distance = Math.hypot(dx, dy);
-  // Match the subtle bloom in .bubble::before.
-  return opacity * Math.max(0, 1 - distance / .6);
+  // Match the three stops of the original directional glow.
+  if (distance <= .16) return opacity;
+  if (distance <= .52) return opacity * (1 - (distance - .16) / .36 * .38);
+  return opacity * .62 * Math.max(0, 1 - (distance - .52) / .36);
 }
 
 export function attachChatContrast(page, wallpaper, appearance) {
@@ -154,7 +187,9 @@ export function attachChatContrast(page, wallpaper, appearance) {
     for (const element of items) {
       if (!element.matches('.chatBubbleInk')) continue;
       const box = element.parentElement;
-      bubbles.set(element, {rect: box.getBoundingClientRect(), self: !!box.closest('.self')});
+      const bubble = {box, rect: box.getBoundingClientRect(), self: !!box.closest('.self')};
+      const surface = bubbleSurface(sampleWallpaper, bubble, bubbleColor, appearance.opacity, box.dataset.bubbleTone);
+      bubbles.set(element, {...bubble, ...surface});
     }
     const paintedBubbles = [...bubbles.values()];
     const results = [...controls, ...items].map(element => {
@@ -169,7 +204,7 @@ export function attachChatContrast(page, wallpaper, appearance) {
         const color = sampleWallpaper(x, y);
         const behind = bubble || (!isTranscript && paintedBubbles.find(({rect: box}) =>
           x >= box.left && x <= box.right && y >= box.top && y <= box.bottom));
-        return behind ? mix(color, bubbleColor, bubbleAlpha(behind, x, y, appearance.opacity)) : color;
+        return behind ? mix(color, behind.color, bubbleAlpha(behind, x, y, appearance.opacity)) : color;
       };
       const colors = samplesAcross.flatMap(across => samplesDown.map(down =>
         sample(rect.left + rect.width * across, top + (bottom - top) * down)));
@@ -178,6 +213,14 @@ export function attachChatContrast(page, wallpaper, appearance) {
       const result = chooseInk(colors, element.dataset.chatInk, element.matches('.chatBubbleInk, .chatTimeInk, .chathead strong, .chathead #status'));
       return {element, result, split};
     });
+    for (const {box, color, tone, mixed} of paintedBubbles) {
+      const value = color.join(' ');
+      if (box.style.getPropertyValue('--be-bubble-surface-rgb') !== value) {
+        box.style.setProperty('--be-bubble-surface-rgb', value);
+      }
+      if (box.dataset.bubbleTone !== tone) box.dataset.bubbleTone = tone;
+      box.toggleAttribute('data-bubble-mixed', mixed);
+    }
     for (const entry of results) {
       if (!entry) continue;
       const {element, result, split} = entry;
