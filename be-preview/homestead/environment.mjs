@@ -1,14 +1,14 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {hash} from './terrain.mjs?v=2';
+import {hash} from './terrain.mjs?v=3';
 
 export function createEnvironment(scene,seed){
  scene.background=new THREE.Color('#b5dbe0');
- scene.fog=new THREE.Fog('#b6d9de',605,1040);
+ scene.fog=new THREE.Fog('#b6d9de',685,1040);
  const ambient=new THREE.HemisphereLight('#eef5e3','#a8a284',1.92);
  const sun=new THREE.DirectionalLight('#fff3dc',2.03);
  sun.position.set(-52,86,-22);
- sun.shadow.camera.left=-68;sun.shadow.camera.right=68;
- sun.shadow.camera.top=68;sun.shadow.camera.bottom=-68;
+ sun.shadow.camera.left=-79;sun.shadow.camera.right=79;
+ sun.shadow.camera.top=79;sun.shadow.camera.bottom=-79;
  sun.shadow.camera.far=188;sun.shadow.bias=-.00018;sun.shadow.normalBias=.22;
  sun.shadow.blurSamples=5;
  scene.add(ambient,sun,sun.target);
@@ -46,5 +46,9 @@ export function createEnvironment(scene,seed){
   scene.traverse(object=>{if(object.material)object.material.needsUpdate=true});
  }
  function dispose(){geometry.dispose();material.dispose();sun.shadow.dispose()}
- return {update,setProfile,dispose};
+ function setFirstPerson(active){
+  scene.fog.near=active?30:685;
+  scene.fog.far=active?101:1040;
+ }
+ return {update,setProfile,setFirstPerson,dispose};
 }

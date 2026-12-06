@@ -1,19 +1,21 @@
-import {mountIsland} from './scene.mjs?v=2';
-import {readIsland} from './state.mjs?v=2';
+import {mountIsland} from './scene.mjs?v=3';
+import {readIsland} from './state.mjs?v=3';
 
 export function startHomestead(stage,{home,save,signal}){
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');
  const settings=stage.querySelector('[data-island-settings]');
  const reset=stage.querySelector('[data-island-reset]');
+ const view=stage.querySelector('[data-island-view-switch]');
+ const joystick=stage.querySelector('[data-island-walk]');
  const status=stage.querySelector('[data-island-status]');
  const canvas=stage.querySelector('canvas');
  const fields=form.elements,formStatus=form.querySelector('[role="status"]');
  const defaultQuality=matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4?'low':'medium';
- let island=readIsland(home,defaultQuality),world,saving=false;
+ let island=readIsland(home,defaultQuality),world,saving=false,firstPerson=false;
  function showStatus(message,busy=false){
   status.textContent=message;
   status.hidden=!message;
-  reset.disabled=!!message;
+  reset.disabled=view.disabled=!!message;
   if(!busy)stage.removeAttribute('aria-busy');
  }
  fields.roomName.value=home?.name??'';
@@ -26,6 +28,17 @@ export function startHomestead(stage,{home,save,signal}){
   world?.setPaused(true);
  };
  reset.onclick=()=>world?.reset();
+ view.onclick=()=>{
+  if(!world)return;
+  firstPerson=!firstPerson;
+  world.setFirstPerson(firstPerson);
+  view.textContent=firstPerson?'俯视':'第一人称';
+  joystick.hidden=!firstPerson;
+  reset.title=firstPerson?'回到探索起点':'恢复默认视角';
+  reset.setAttribute('aria-label',reset.title);
+  canvas.setAttribute('aria-label',firstPerson?'第一人称。左下摇杆移动，拖动画面转头。键盘可用 WASD 和方向键。':'小岛俯视。拖动平移，双指缩放与旋转。也可用方向键、加减键和 Q、E 键。');
+  canvas.focus({preventScroll:true});
+ };
  form.querySelector('[data-island-cancel]').onclick=()=>dialog.close();
  dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()},{signal});
  dialog.addEventListener('close',()=>{

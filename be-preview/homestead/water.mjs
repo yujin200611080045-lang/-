@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {extent,segments,pond,pondDistance,stream} from './terrain.mjs?v=2';
+import {extent,segments,pond,pondDistance,stream} from './terrain.mjs?v=3';
 
 const vertex=`
  attribute float floorHeight;
@@ -18,6 +18,7 @@ const vertex=`
 const fragment=`
  uniform float time;
  uniform bool sea;
+ uniform bool firstPerson;
  uniform vec3 shallowColor;
  uniform vec3 deepColor;
  uniform vec3 foamColor;
@@ -52,18 +53,19 @@ const fragment=`
   float foam=sea?(stripe*.65+second*.16)*breakUp:stripe*.17*breakUp;
   color=mix(color,foamColor,foam);
   float alpha=sea?mix(.35,.995,smoothstep(0.,7.9,depth)):mix(.56,.88,reach)*smoothstep(-.02,.55,vPoint.y);
-  float air=smoothstep(605.,1040.,distance(cameraPosition,vPoint));
-  color=mix(color,vec3(.468,.698,.731),air*.68);
+  float distanceToCamera=distance(cameraPosition,vPoint);
+  float air=firstPerson?smoothstep(36.,139.,distanceToCamera):smoothstep(685.,1040.,distanceToCamera)*.68;
+  color=mix(color,vec3(.468,.698,.731),air);
   gl_FragColor=vec4(color,max(alpha,foam*.92*(sea?1.:smoothstep(-.02,.55,vPoint.y))));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
  }
 `;
-function surface(mesh,time,sea){
+function surface(mesh,time,sea,firstPerson){
  const material=new THREE.ShaderMaterial({
   vertexShader:vertex,fragmentShader:fragment,transparent:true,depthWrite:false,
   uniforms:{
-   time,sea:{value:sea},
+   time,sea:{value:sea},firstPerson,
    shallowColor:{value:new THREE.Color(sea?'#8ddbd0':'#92cabb')},
    deepColor:{value:new THREE.Color(sea?'#559fb5':'#498e88')},
    foamColor:{value:new THREE.Color(sea?'#f4f5dc':'#e2eee1')},
@@ -79,7 +81,7 @@ function addDepth(geometry,terrain,level){
  geometry.setAttribute('floorHeight',new THREE.BufferAttribute(depth,1));
 }
 export function createWater(world,elevations,time){
- const root=new THREE.Group();
+ const root=new THREE.Group(),firstPerson={value:false};
  const ocean=new THREE.PlaneGeometry(extent*2,extent*2,segments,segments).rotateX(-Math.PI/2);
  const oceanPosition=ocean.attributes.position;
  const oceanDepth=Float32Array.from(elevations,y=>-y);
@@ -100,7 +102,7 @@ export function createWater(world,elevations,time){
  ocean.setIndex(seaFaces);
  ocean.setAttribute('floorHeight',new THREE.BufferAttribute(oceanDepth,1));
  ocean.setAttribute('current',new THREE.BufferAttribute(new Float32Array(elevations.length),1));
- root.add(surface(ocean,time,true));
+ root.add(surface(ocean,time,true,firstPerson));
 
  const pool=new THREE.PlaneGeometry(pond.rx*2.35,pond.rz*2.5,34,32).rotateX(-Math.PI/2).translate(pond.x,pond.level,pond.z);
  addDepth(pool,world.terrain,()=>pond.level);
@@ -113,7 +115,7 @@ export function createWater(world,elevations,time){
  }
  pool.setIndex(filtered);
  pool.setAttribute('current',new THREE.BufferAttribute(new Float32Array(poolPos.count),1));
- root.add(surface(pool,time,false));
+ root.add(surface(pool,time,false,firstPerson));
 
  const points=[],flow=[],triangles=[];
  const columns=6;
@@ -138,9 +140,9 @@ export function createWater(world,elevations,time){
  creek.setAttribute('current',new THREE.Float32BufferAttribute(flow,1));
  creek.setIndex(triangles);
  addDepth(creek,world.terrain,i=>points[i*3+1]);
- root.add(surface(creek,time,false));
+ root.add(surface(creek,time,false,firstPerson));
  function dispose(){
   for(const mesh of root.children){mesh.geometry.dispose();mesh.material.dispose()}
  }
- return {root,dispose};
+ return {root,dispose,setFirstPerson(value){firstPerson.value=value}};
 }

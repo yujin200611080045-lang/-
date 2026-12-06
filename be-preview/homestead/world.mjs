@@ -1,4 +1,4 @@
-import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=2';
+import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=3';
 
 const cellSize=15;
 export function createWorld(state){
@@ -33,7 +33,7 @@ export function createWorld(state){
   }
  }
  scatter('tree',4.8,200,(s,d,r,x,z)=>{
-  if(s.shore<7||s.wet<2||terrain.clearing(x,z)||terrain.meadow(x,z)||r(2)>.38+.63*smooth(.22,.74,d))return;
+  if(s.shore<7||s.wet<2||r(2)>.58+.42*smooth(.18,.72,d))return;
   const kind=s.wet<5&&r(7)<.65?3:Math.floor(r(7)*3);
   return [kind,.72+r(3)*.72];
  });
@@ -63,7 +63,7 @@ export function createWorld(state){
   return [Math.floor(r(4)*3),.68+r(5)*.86];
  });
  scatter('shrub',3.6,500,(s,d,r,x,z)=>{
-  if(s.shore<5.5||s.wet<.75||terrain.meadow(x,z)||r(2)>.15+.49*shade(x,z))return;
+  if(s.shore<5.5||s.wet<.75||r(2)>.15+.49*shade(x,z))return;
   return [Math.floor(r(4)*4),.58+r(5)*.98];
  });
  scatter('flower',1.23,600,(s,d,r,x,z)=>{
@@ -71,8 +71,8 @@ export function createWorld(state){
   if(s.shore<6||s.wet<.55||shade(x,z)>.55||patch<.59||r(2)>.86)return;
   return [Math.floor(noise(x*.10,z*.10,seed+116)*4),.58+r(5)*.72];
  });
- scatter('stone',3.45,700,(s,d,r,x,z)=>{
-  if(s.shore<-2||s.wet<-.45||terrain.meadow(x,z)||r(2)>(s.shore<6?.48:.16))return;
+ scatter('stone',3.45,700,(s,d,r)=>{
+  if(s.shore<-2||s.wet<-.45||r(2)>(s.shore<6?.48:.16))return;
   return [Math.floor(r(3)*4),.55+r(5)*(s.shore<6?2.3:1.38)];
  });
  scatter('moss',2.65,800,(s,d,r,x,z)=>{
@@ -80,12 +80,32 @@ export function createWorld(state){
   return [Math.floor(r(3)*3),.45+r(5)*.74];
  });
  scatter('log',6.4,900,(s,d,r,x,z)=>{
-  if(s.shore<8||s.wet<2.6||terrain.meadow(x,z)||r(2)>.045+.15*shade(x,z))return;
+  if(s.shore<8||s.wet<2.6||r(2)>.045+.15*shade(x,z))return;
   return [Math.floor(r(3)*2),.70+r(5)*.78];
  });
  scatter('mushroom',1.75,1000,(s,d,r,x,z)=>{
   if(s.shore<8||s.wet<.4||shade(x,z)<.42||noise(x*.29,z*.29,seed+604)<.64||r(2)>.55)return;
   return [Math.floor(r(3)*3),.55+r(5)*.78];
  });
- return {seed,terrain,objects,chunks,shade};
+ function blocksWalking(x,z){
+  const i=Math.floor(x/cellSize),j=Math.floor(z/cellSize);
+  for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+   for(const tree of treeBins.get(a+':'+b)??[]){
+    if((x-tree.x)**2+(z-tree.z)**2<(.38*tree.scale+.30)**2)return true;
+   }
+  }
+  return false;
+ }
+ function obstructsView(x,z){
+  const i=Math.floor(x/cellSize),j=Math.floor(z/cellSize);
+  const footprints={tree:1,shrub:1.05,stone:.92,log:1.15};
+  for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+   for(const object of chunks.get(a+':'+b)?.objects??[]){
+    const radius=footprints[object.kind];
+    if(radius&&(x-object.x)**2+(z-object.z)**2<(object.scale*radius+.37)**2)return true;
+   }
+  }
+  return false;
+ }
+ return {seed,terrain,objects,chunks,shade,blocksWalking,obstructsView};
 }

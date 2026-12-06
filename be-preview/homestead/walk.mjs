@@ -1,0 +1,141 @@
+import * as THREE from '../park-vendor/three.module.js';
+import {clamp,pond,pondDistance} from './terrain.mjs?v=3';
+
+const eyeHeight=1.72;
+const speed=4.9;
+const keyActions=new Map([
+ ['w','forward'],['arrowup','forward'],['s','back'],['arrowdown','back'],
+ ['a','left'],['d','right'],['arrowleft','turnLeft'],['arrowright','turnRight'],
+]);
+export function createWalkingCamera(stage,world,signal){
+ const canvas=stage.querySelector('canvas');
+ const joystick=stage.querySelector('[data-island-walk]');
+ const knob=joystick.querySelector('span');
+ const camera=new THREE.PerspectiveCamera(59,1,.075,154);
+ const keys=new Set(),look=new THREE.Vector3();
+ let active=false,lookPointer,movePointer,axisX=0,axisY=0,dirty=true;
+ let x,y,z,yaw=.12,pitch=-.065;
+ function walkable(px,pz){
+  const tile=world.terrain.sample(px,pz);
+  return tile.shore>.25&&tile.y>.14&&pondDistance(px,pz)>-1.75&&!world.blocksWalking(px,pz);
+ }
+ function initialPosition(){
+  // Find a natural stretch of bank with a view across the pond, leaving all vegetation intact.
+  for(let r=0;r<14;r+=.61){
+   for(let i=0;i<12;i++){
+    const a=i*2.399,px=pond.x+Math.cos(a)*r,pz=pond.z+9.55+Math.sin(a)*r;
+    const site=world.terrain.sample(px,pz);
+    if(site.wet<.75||!walkable(px,pz)||world.obstructsView(px,pz))continue;
+    const heading=Math.atan2(pond.x-px,pz-pond.z);
+    const dx=Math.sin(heading),dz=-Math.cos(heading);
+    let view=true;
+    for(let distance=.8;distance<5.5;distance+=.8){
+     const tx=px+dx*distance,tz=pz+dz*distance;
+     if(world.obstructsView(tx,tz)||world.terrain.sample(tx,tz).y>site.y+.71){view=false;break}
+    }
+    if(view)return {x:px,z:pz,yaw:heading};
+   }
+  }
+  return {x:-8,z:9,yaw:.12};
+ }
+ const spawn=initialPosition();
+ function reset(){
+  ({x,z,yaw}=spawn);
+  y=world.terrain.sample(x,z).y+eyeHeight;
+  pitch=-.125;dirty=true;
+  stop();
+ }
+ function resize(width,height){
+  camera.aspect=width/height;
+  camera.updateProjectionMatrix();
+  dirty=true;
+ }
+ function rotate(dx,dy){
+  yaw+=dx*.0061;pitch=clamp(pitch-dy*.0055,-1.21,1.15);
+  dirty=true;
+ }
+ function step(px,pz){
+  if(!walkable(px,pz))return false;
+  const old=world.terrain.sample(x,z).y,next=world.terrain.sample(px,pz).y;
+  if(Math.abs(next-old)>.19+Math.hypot(px-x,pz-z)*1.48)return false;
+  x=px;z=pz;
+  return true;
+ }
+ function update(dt){
+  const turn=Number(keys.has('turnRight'))-Number(keys.has('turnLeft'));
+  if(turn){yaw+=turn*1.65*dt;dirty=true}
+  const right=axisX+Number(keys.has('right'))-Number(keys.has('left'));
+  const forward=axisY+Number(keys.has('forward'))-Number(keys.has('back'));
+  let moving=false;
+  if(dt&&(right||forward)){
+   const unit=speed*dt/Math.max(1,Math.hypot(right,forward));
+   const dx=(Math.cos(yaw)*right+Math.sin(yaw)*forward)*unit;
+   const dz=(Math.sin(yaw)*right-Math.cos(yaw)*forward)*unit;
+   moving=(dx!==0&&step(x+dx,z));
+   if(dz!==0&&step(x,z+dz))moving=true;
+  }
+  const targetHeight=world.terrain.sample(x,z).y+eyeHeight;
+  const rise=targetHeight-y;
+  y+=rise*(1-Math.exp(-dt*17));
+  camera.position.set(x,y,z);
+  const c=Math.cos(pitch);
+  look.set(x+Math.sin(yaw)*c,y+Math.sin(pitch),z-Math.cos(yaw)*c);
+  camera.lookAt(look);
+  const changed=dirty||moving||Math.abs(rise)>.001;
+  dirty=false;
+  return changed;
+ }
+ function placement(){
+  return {x,z,zoom:0,firstPerson:true,facing:Math.round(yaw/(Math.PI/4)+8)%8};
+ }
+ function centerStick(){
+  axisX=0;axisY=0;movePointer=undefined;
+  knob.style.transform='';
+ }
+ function stop(){keys.clear();lookPointer=undefined;centerStick()}
+ function setActive(value){active=value;stop();dirty=true}
+ function listen(element,type,handler){element.addEventListener(type,handler,{signal})}
+ listen(canvas,'pointerdown',event=>{
+  if(!active||lookPointer||event.button!==0)return;
+  canvas.setPointerCapture(event.pointerId);
+  lookPointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+ });
+ listen(canvas,'pointermove',event=>{
+  if(event.pointerId!==lookPointer?.id)return;
+  rotate(event.clientX-lookPointer.x,event.clientY-lookPointer.y);
+  lookPointer.x=event.clientX;lookPointer.y=event.clientY;
+ });
+ for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  listen(canvas,type,event=>{if(event.pointerId===lookPointer?.id)lookPointer=undefined});
+  listen(joystick,type,event=>{if(event.pointerId===movePointer)centerStick()});
+ }
+ function moveStick(event){
+  const box=joystick.getBoundingClientRect(),radius=box.width*.35;
+  const dx=(event.clientX-box.left-box.width/2)/radius;
+  const dy=(event.clientY-box.top-box.height/2)/radius;
+  const length=Math.hypot(dx,dy),divisor=Math.max(1,length);
+  const gain=length<.12?0:1;
+  axisX=dx/divisor*gain;axisY=-dy/divisor*gain;
+  knob.style.transform='translate('+axisX*radius+'px,'+(-axisY*radius)+'px)';
+ }
+ listen(joystick,'pointerdown',event=>{
+  if(!active||movePointer!==undefined||event.button!==0)return;
+  event.preventDefault();
+  joystick.setPointerCapture(event.pointerId);
+  movePointer=event.pointerId;moveStick(event);
+ });
+ listen(joystick,'pointermove',event=>{if(event.pointerId===movePointer)moveStick(event)});
+ listen(canvas,'keydown',event=>{
+  if(!active)return;
+  const key=event.key.toLowerCase();
+  if(key==='home'){reset();event.preventDefault();return}
+  const action=keyActions.get(key);
+  if(!action)return;
+  keys.add(action);event.preventDefault();
+ });
+ listen(canvas,'keyup',event=>keys.delete(keyActions.get(event.key.toLowerCase())));
+ listen(canvas,'blur',()=>keys.clear());
+ listen(window,'blur',stop);
+ reset();
+ return {camera,resize,update,placement,reset,setActive,stop};
+}
