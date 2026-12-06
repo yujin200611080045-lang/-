@@ -284,12 +284,18 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
     page.style.setProperty('--be-chat-top-height', height + 'px');
     if (atEnd) scroller.scrollTop = scroller.scrollHeight;
   }
+  function syncScrollability() {
+    scroller.toggleAttribute('data-chat-fits', scroller.scrollHeight <= scroller.clientHeight + 1);
+  }
   reserveHeaderSpace();
   const resize = new ResizeObserver(() => {
     reserveHeaderSpace();
+    syncScrollability();
     schedule();
   });
-  for (const element of [root, page, header, page.querySelector('.composer')]) resize.observe(element);
+  for (const element of [root, page, header, scroller, page.querySelector('#chatRows'), page.querySelector('.composer')]) {
+    resize.observe(element);
+  }
   scroller.addEventListener('scroll', schedule, {passive: true});
   if (wallpaper) loadWallpaper(wallpaper).then(map => {
     raster = map;
@@ -302,6 +308,7 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
     visible.clear();
     transcript = [...page.querySelectorAll('.chatBubbleInk, .chatTimeInk, .chatGiftCard')];
     for (const element of transcript) intersection.observe(element);
+    syncScrollability();
     schedule();
   }
 

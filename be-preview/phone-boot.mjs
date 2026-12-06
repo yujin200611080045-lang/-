@@ -1,4 +1,4 @@
-import * as chatContrast from './chat-contrast.mjs?v=08';
+import * as chatContrast from './chat-contrast.mjs?v=09';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs';
 import * as desktop from './phone-desktop.mjs?v=09';
