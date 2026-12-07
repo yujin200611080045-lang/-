@@ -131,3 +131,13 @@
 #shell .beIsland:has(.beHouseActions:not([hidden])) .beHouseCamera{top:max(152px,calc(var(--be-safe-top,0px) + 144px))}
 #shell .beIsland > .beHouseNotice:not([hidden]){top:auto;bottom:77px;transform:translateX(-50%);z-index:10;padding:7px 12px;pointer-events:none}
 #shell .beIsland .beHouseActions label{color:#49664e}
+
+#shell .beIsland[data-build-mode] .beOutdoorPanel[hidden],#shell .beIsland .beOutdoorPanel[hidden]{display:none}
+#shell .beIsland .beOutdoorCategories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 8px}
+#shell .beIsland .beOutdoorPanel{touch-action:manipulation;max-height:42dvh}
+#shell .beIsland .beOutdoorPanel p{margin:5px 0}
+#shell .beIsland .beOutdoorActions,#shell .beIsland .beOutdoorInputs{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:5px 0}
+#shell .beIsland .beOutdoorInputs input{width:59px;font-size:16px}
+#shell .beIsland .beOutdoorPanel select{max-width:100%}
+#shell .beIsland .beOutdoorPanel label{font-size:12px}
+#shell .beIsland .beOutdoorPanel [data-outdoor-extra] label{display:block;margin:4px 0}

@@ -1,9 +1,10 @@
-import {mountIsland} from './scene.mjs?v=8';
-import {readIsland} from './state.mjs?v=8';
+import {mountIsland} from './scene.mjs?v=9';
+import {attachOutdoor} from './outdoor-ui.mjs?v=1';
+import {readIsland} from './state.mjs?v=9';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=1';
-import {startHarvestUI} from './harvest-ui.mjs?v=7';
-import {createBuildingApp} from './build-app.mjs?v=4';
-import {attachBuildingInteractions} from './build-interactions.mjs?v=2';
+import {startHarvestUI} from './harvest-ui.mjs?v=8';
+import {createBuildingApp} from './build-app.mjs?v=5';
+import {attachBuildingInteractions} from './build-interactions.mjs?v=3';
 
 export function startHomestead(stage,{home,save,signal}){
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');
@@ -15,7 +16,7 @@ export function startHomestead(stage,{home,save,signal}){
  const canvas=stage.querySelector('canvas');
  const fields=form.elements,formStatus=form.querySelector('[role="status"]');
  const defaultQuality=matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4?'low':'medium';
- let island=readIsland(home,defaultQuality),world,harvest,building,interactions,saving=false,firstPerson=false;
+ let island=readIsland(home,defaultQuality),world,harvest,building,interactions,outdoor,saving=false,firstPerson=false;
  const walkPanel=document.createElement('details');
  walkPanel.className='beWalkSettings';
  walkPanel.innerHTML='<summary>第一人称</summary><fieldset>'+
@@ -101,6 +102,7 @@ export function startHomestead(stage,{home,save,signal}){
   };
   controls.forEach(control=>{control.disabled=true});
   try{
+   next.island=world?.snapshotAnimals(next.island)??next.island;
    await save(next);
    home=next;
    island=next.island;
@@ -118,6 +120,7 @@ export function startHomestead(stage,{home,save,signal}){
   if(saving)throw new Error('正在保存，请稍候');
   saving=true;
   try{
+   next=world.snapshotAnimals(next);
    const updated={...home,island:next};
    await save(updated);
    home=updated;island=next;
@@ -126,15 +129,34 @@ export function startHomestead(stage,{home,save,signal}){
  }
  try{
   world=mountIsland(stage,island,signal,showStatus);
-  building=createBuildingApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview:()=>{
+  const enterOverview=()=>{
    const location=world.cameraLocation();
    if(firstPerson)view.onclick();
    return location;
-  }});
+  };
+  outdoor=attachOutdoor(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,returnToBuild:()=>building.open()});
+  building=createBuildingApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,openOutdoor:category=>outdoor.open(category)});
   interactions=attachBuildingInteractions(stage,{scene:world,building,state:()=>island,commit:commitIsland,signal,firstPerson:()=>firstPerson,
    approach:target=>{if(!firstPerson)view.onclick();world.walkTo(target)},
   });
-  harvest=startHarvestUI(stage,{scene:world,state:()=>island,commit:commitIsland,signal,openBuild:()=>building.open()});
+  harvest=startHarvestUI(stage,{scene:world,state:()=>island,commit:commitIsland,signal,openBuild:()=>{outdoor.close();building.open()}});
+  function saveAnimalPositions(){
+   if(saving||!island.outdoor.animals.length)return null;
+   const old=island.outdoor.animals,next=world.snapshotAnimals(island);
+   if(next.outdoor.animals.some((a,i)=>Math.hypot(a.x-old[i].x,a.z-old[i].z)>.18))return commitIsland(next,[]);
+   return null;
+  }
+  const rememberAnimals=setInterval(()=>{
+   if(document.hidden||stage.dataset.buildMode||stage.querySelector('.beOutdoorPanel:not([hidden])'))return;
+   saveAnimalPositions()?.catch(()=>{});
+  },30000);
+  const back=stage.querySelector('[data-island-back]'),exit=back.onclick;
+  back.onclick=async()=>{
+   back.disabled=true;
+   try{await saveAnimalPositions()}catch{}
+   if(!signal.aborted)exit();
+  };
+  signal.addEventListener('abort',()=>clearInterval(rememberAnimals),{once:true});
   canvas.style.visibility='visible';
   showStatus('');
  }catch(error){

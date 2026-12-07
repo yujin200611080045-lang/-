@@ -1,4 +1,4 @@
-import {items,tools,recipes,harvestInfo,toolAvailable,planHarvest,isBrushPlant,planGrassSweep,planCraft} from './harvest.mjs?v=7';
+import {items,tools,recipes,harvestInfo,toolAvailable,planHarvest,isBrushPlant,planGrassSweep,planCraft} from './harvest.mjs?v=8';
 import {attachHarvestInput} from './harvest-input.mjs?v=7';
 
 const icons={

@@ -1,5 +1,5 @@
 import {constructionCost,describePlan,makeId} from './build-plan.mjs?v=3';
-import {planSiteClear,spendMaterials} from './harvest.mjs?v=7';
+import {planSiteClear,spendMaterials} from './harvest.mjs?v=8';
 import {canClearPlant,intersectVolumes,localVolumes,objectsInVolumes,siteVolumes} from './build-space.mjs?v=2';
 import {poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
@@ -35,6 +35,7 @@ export function placementReport(world,description,pose,buildings,ignoreId){
  if(water)errors.push('占地接触水域');
  if(high-low>.88)errors.push('地面高差超过 0.88 米');
  if(busy)errors.push('和已有建筑重叠');
+ if(world.outdoorObstacles?.(cells))errors.push('和户外设施重叠');
  if(blockers.has('tree'))errors.push('有树木未砍伐');
  if(blockers.has('stump'))errors.push('有树桩未清除');
  if(blockers.has('stone'))errors.push('有岩石未采集');
