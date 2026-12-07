@@ -78,7 +78,7 @@ export function normalizePortraitAppearance(input){
  const n=(v,def,min,max)=>typeof v==='number'&&Number.isFinite(v)?Math.min(max,Math.max(min,v)):def;
  const string=(v,max)=>typeof v==='string'?v.slice(0,max):'';
  return {photo:typeof input?.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(input.photo)?input.photo:'',
-  title:string(input?.title,40),subtitle:string(input?.subtitle,100),opacity:n(input?.opacity,.12,0,.5),blur:n(input?.blur,5,0,24),position:n(input?.position,50,0,100),shape:input?.shape==='rounded'?'rounded':'circle'};
+  title:string(input?.title,40),subtitle:string(input?.subtitle,100),opacity:n(input?.opacity,.12,0,.5),blur:n(input?.blur,5,0,24),position:n(input?.position,50,0,100),positionY:n(input?.positionY,50,0,100),zoom:n(input?.zoom,1,.75,3),photoWidth:n(input?.photoWidth,66,40,90),textWidth:n(input?.textWidth,39,28,54),fit:input?.fit==='contain'?'contain':'cover',shape:input?.shape==='rounded'?'rounded':'circle'};
 }
 export function normalizeDesktop(input){
  const candyIds=Object.keys(input?.candies||{}).filter(id=>/^candy-[a-z0-9]+$/.test(id));
