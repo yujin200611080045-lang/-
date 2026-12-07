@@ -5,7 +5,7 @@ export const apps=[
  ['social','聊天'],['outing','外出'],['game','游戏'],['album','相册'],
  ['cards','角色卡'],['masks','面具'],['individual','个体档案'],['research','实验室'],
  ['settings','设置'],['beautify','美化'],['worldbook','世界书'],['presets','预设'],
- ['inspectphone','查手机'],['diary','日记'],['memorybucket','记忆桶'],['homestead','家园'],['schedule','日程'],
+ ['inspectphone','查手机'],['diary','日记'],['memorybucket','记忆桶'],['homestead','家园'],['schedule','日程'],['offline','线下'],['health','健康'],
 ];
 export const dockApps=apps.filter(([id])=>id!=='album');
 export const dockLimit=4;
@@ -29,7 +29,7 @@ export const styles=[
 ];
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
-const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead','schedule']);
+const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead','schedule','offline','health']);
 const original=['weather',...appIds.filter(id=>!secondPageApps.has(id))];
 
 export const mountainLayers=[
@@ -369,6 +369,8 @@ const tabler={
  diary:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18m3-13h4m-4 4h4m-4 4h2"/>',
  memorybucket:'<path d="M5 8h14l-2 12H7L5 8Zm3 0a4 4 0 0 1 8 0m-5 5h2m-1-1v2"/>',
  homestead:'<path d="m3 11 9-8 9 8M5 10v10h14V10m-9 10v-6h4v6"/>',
+ offline:'<path d="M3 6h18v11H9l-6 4V6Z"/><path d="M7 10h10m-10 3h6"/>',
+ health:'<path d="M20.8 5.2a5.5 5.5 0 0 0-7.8 0L12 6.3l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.9-9a5.5 5.5 0 0 0-.1-7.8Z"/><path d="M5 12h4l2-4 3 7 2-3h3"/>',
  schedule:'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-12 4h3m-3 3h6"/>',
  calendar:"<path d=\"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12\" /><path d=\"M16 3v4\" /><path d=\"M8 3v4\" /><path d=\"M4 11h16\" />",
  note:"<path d=\"M13 20l7 -7\" /><path d=\"M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7\" />",
