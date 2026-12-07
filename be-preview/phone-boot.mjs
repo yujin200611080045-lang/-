@@ -1,5 +1,6 @@
-import {CognitiveCore,splitCognitiveReply} from './cognitive-core.mjs?v=2';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=2';
+import {initializationMessages} from './cognitive-initialization.mjs?v=1';
+import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages} from './cognitive-core.mjs?v=3';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=3';
 import * as chatContrast from './chat-contrast.mjs?v=13';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs';
@@ -161,7 +162,7 @@ try {
   await enqueue(current=>({...current,raw:legacy,dirty:true}));
  }
  window.__beDesktop=desktop;
- window.__beCognitive={CognitiveCore,splitCognitiveReply,mountCognitiveHub};
+ window.__beCognitive={CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,initializationMessages,mountCognitiveHub};
  window.__beTodo={mountTodoWidget,todoTileMarkup,openTodoAppearance};
  window.__beCourses={mountCourseWidget,courseTileMarkup,openCourseEditor,mountSchedule,mountScheduleTodos};
  window.__beChatContrast=chatContrast;
