@@ -1,9 +1,12 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {materials} from './build-materials.mjs?v=1';
-import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,rotatePoint} from './build-plan.mjs?v=1';
+import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan} from './build-plan.mjs?v=2';
+
+import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
+import {blocksHouse,doorHinge,doorKey,doorOpenAngle,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=1';
 
 const trim='#876344',cutWood='#e2b989';
-const width=.132;
+const width=wallDepth;
 const half=cellSize/2;
 const makeKey=(id,color)=>id+'|'+(color??'');
 function createTexture(kind){
@@ -42,6 +45,7 @@ export function createBuildAssets(){
   -.5,0,.5,.5,1,.5,.5,0,.5,
  ],3));wedge.computeVertexNormals();
  const oppositeWedge=wedge.clone().scale(-1,1,1);
+ const sashHit=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
  const good=new THREE.MeshStandardMaterial({color:'#8ecaa3',transparent:true,opacity:.56,depthWrite:false});
  const bad=new THREE.MeshStandardMaterial({color:'#df957f',transparent:true,opacity:.54,depthWrite:false});
  function surface(id,color){
@@ -54,11 +58,11 @@ export function createBuildAssets(){
   return surfaces.get(key);
  }
  function dispose(){
-  box.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();
+  box.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();
   for(const item of surfaces.values())item.dispose();
   for(const item of textures.values())item.dispose();
  }
- return {box,wedge,oppositeWedge,good,bad,surface,dispose};
+ return {box,wedge,oppositeWedge,good,bad,sashHit,surface,dispose};
 }
 function roofRectangles(entries){
  const remaining=new Map(entries),rects=[];
@@ -79,14 +83,54 @@ function roofRectangles(entries){
  return rects;
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
- const root=new THREE.Group(),sections=[],meshes=[],batches=new Map();
+ const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
+ const center=houseCenter(description);
+ function wallSide(edge){
+  const [x,z]=edgeCenter(edge);
+  return edge.startsWith('h:')?(z<center[1]?'north':'south'):(x<center[0]?'west':'east');
+ }
+ function makeOpening(edge,level,y,low,high,isDoor){
+  const hinge=doorHinge(edge,level.height),span=isDoor?hinge.span:.83;
+  const [cx,cz]=edgeCenter(edge),h=edge.startsWith('h:');
+  const anchor=new THREE.Group(),pivot=new THREE.Group();
+  const bottom=y+low+.019,openingHeight=isDoor?hinge.height:high-low-.045;
+  anchor.position.set(isDoor?hinge.x:cx-(h?span/2:0),bottom,isDoor?hinge.z:cz-(h?0:span/2));
+  anchor.rotation.y=hinge.base;
+  anchor.add(pivot);root.add(anchor);
+  function piece(cx,cy,cz,w,height,d,color=trim){
+   const mesh=new THREE.Mesh(assets.box,assets.surface('pine',color));
+   mesh.position.set(cx,cy,cz);mesh.scale.set(w,height,d);
+   mesh.castShadow=true;mesh.receiveShadow=true;
+   mesh.userData.opening=key;
+   pivot.add(mesh);
+  }
+  const key=doorKey(level,edge);
+  if(isDoor){
+   piece(span/2,openingHeight/2,0,span,openingHeight,.055,'#af8052');
+   for(const x of [span*.25,span*.5,span*.75])piece(x,openingHeight/2,.028,.018,openingHeight-.025,.012,'#c59764');
+   for(const y of [.23,openingHeight*.72])piece(span*.5,y,.034,span-.045,.092,.035);
+   for(const z of [-.054,.054])piece(span-.105,Math.min(1.03,openingHeight*.55),z,.076,.051,.07,'#d4ac57');
+  }else{
+   for(const x of [.029,span-.029])piece(x,openingHeight/2,0,.058,openingHeight,.068);
+   for(const y of [.035,openingHeight-.035])piece(span/2,y,0,span,.07,.066);
+   piece(span/2,openingHeight/2,0,.041,openingHeight,.07);
+   piece(span/2,openingHeight/2,0,span,.045,.068);
+   const hit=new THREE.Mesh(assets.box,assets.sashHit);
+   hit.position.set(span/2,openingHeight/2,0);hit.scale.set(span,openingHeight,.015);
+   hit.userData.opening=key;pivot.add(hit);
+  }
+  const state=isDoor?pose?.doors:pose?.windows,target=state?.[key]?doorOpenAngle:0;
+  pivot.rotation.y=target;
+  openings.set(key,{anchor,pivot,target,kind:isDoor?'door':'window',edge,levelIndex,side:wallSide(edge),floor:y,base:bottom});
+ }
+
  const dummy=new THREE.Object3D();
  let levelIndex=0;
- function block(stage,material,cx,y,cz,w,h,d,{color,rz=0,ry=0,shape='box',occluding=false}={}){
+ function block(stage,material,cx,y,cz,w,h,d,{color,rz=0,ry=0,shape='box',occluding=false,side=''}={}){
   if(![cx,y,cz,w,h,d].every(Number.isFinite)||w===0||h===0||d===0)return;
   const surface=ghost??assets.surface(material,color);
-  const tag=[levelIndex,stage,shape,surface.id,occluding].join(':');
-  if(!batches.has(tag))batches.set(tag,{levelIndex,stage,shape,surface,occluding,items:[]});
+  const tag=[levelIndex,stage,shape,surface.id,occluding,side].join(':');
+  if(!batches.has(tag))batches.set(tag,{levelIndex,stage,shape,surface,occluding,side,items:[]});
   dummy.position.set(cx,y,cz);dummy.rotation.set(0,ry,rz,'YXZ');dummy.scale.set(w,h,d);
   dummy.updateMatrix();
   batches.get(tag).items.push(dummy.matrix.clone());
@@ -94,7 +138,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  function across(stage,mat,edge,y,w,h,d,shift=0,color,occluding=true){
   const [axis,x,z]=edgePoint(edge),isX=axis==='h';
   block(stage,mat,x*cellSize+(isX?half+shift:0),y,z*cellSize+(isX?0:half+shift),
-   isX?w:d,h,isX?d:w,{color,occluding});
+   isX?w:d,h,isX?d:w,{color,occluding,side:occluding?wallSide(edge):''});
  }
  function rail(edge,y){
   across(2,'pine',edge,y+.75,cellSize,.09,.09,0,trim,false);
@@ -109,8 +153,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    if(index===0){
     let height=.38;
     if(terrain&&pose){
-     const [wx,wz]=rotatePoint(cx,cz,pose.turn);
-     height=Math.max(.16,pose.y-terrain.sample(pose.x+wx,pose.z+wz).y+.12);
+     const [wx,wz]=worldPoint(pose,cx,cz);
+     height=Math.max(.16,pose.y-terrain.sample(wx,wz).y+.12);
     }
     block(0,'fieldstone',cx,floorY-height/2-.09,cz,cellSize+.008,height,cellSize+.008);
    }
@@ -119,8 +163,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   for(const [key,material] of Object.entries(level.columns)){
    const [x,z]=cellPoint(key),cx=(x+.5)*cellSize,cz=(z+.5)*cellSize;
    if(!index&&!Object.hasOwn(level.cells,key)){
-    const [wx,wz]=rotatePoint(cx,cz,pose?.turn??0);
-    const h=terrain&&pose?Math.max(.21,pose.y-terrain.sample(pose.x+wx,pose.z+wz).y+.1):.30;
+    const [wx,wz]=worldPoint(pose??{x:0,z:0},cx,cz);
+    const h=terrain&&pose?Math.max(.21,pose.y-terrain.sample(wx,wz).y+.1):.30;
     block(0,'fieldstone',cx,y-h/2,cz,.51,h,.51);
    }
    block(2,material,cx,y+level.height/2,cz,.25,level.height,.25);
@@ -132,9 +176,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    if(wall.type==='wall')across(2,mat,edge,y+wallHeight/2,cellSize+.016,wallHeight,width);
    else{
     const door=wall.type==='door';
-    const span=door?.89:.93;
+    const span=door?doorSpan:.93;
     const openingLow=door?0:Math.min(.76,wallHeight*.38);
-    const openingHigh=Math.min(door?2.03:openingLow+.86,wallHeight-.18);
+    const openingHigh=door?doorTop(wallHeight):Math.min(openingLow+.86,wallHeight-.18);
+    if(!ghost)makeOpening(edge,level,y,openingLow,openingHigh,door);
     const remainder=(cellSize-span)/2;
     for(const side of [-1,1]){
      across(2,mat,edge,y+wallHeight/2,remainder+.014,wallHeight,width,side*(span/2+remainder/2));
@@ -149,13 +194,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      if(outward){
       const [axis,gx,gz]=edgePoint(edge),isX=axis==='h';
       const sx=gx*cellSize+(isX?half:0),sz=gz*cellSize+(isX?0:half);
-      for(let step=1;step<=3;step++){
-       const offset=step*.23;
+      const [ex,ez]=worldPoint(pose??{x:0,z:0},sx+outward[0]*entryDepth,sz+outward[1]*entryDepth);
+      const diff=terrain&&pose?Math.max(.08,pose.y-terrain.sample(ex,ez).y):.33;
+      for(let step=0;step<entrySteps;step++){
+       const offset=(step+.5)*entryTread;
        const bx=sx+outward[0]*offset,bz=sz+outward[1]*offset;
-       const [wx,wz]=rotatePoint(bx,bz,pose?.turn??0);
-       const diff=terrain&&pose?Math.max(.08,pose.y-terrain.sample(pose.x+wx,pose.z+wz).y):.33;
-       const height=diff*(1-offset/.90);
-       block(0,'fieldstone',bx,-diff+height*.5,bz,isX?1.04:.24,height,isX?.24:1.04);
+       const height=Math.max(.046,diff*(1-(step+1)/entrySteps));
+       block(0,'fieldstone',bx,-diff+height*.5,bz,isX?entryWidth:entryTread+.012,height,isX?entryTread+.012:entryWidth);
       }
      }
     }
@@ -178,7 +223,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const distance=(n+.5)*run/steps-.5*cellSize;
     const cx=(stair.x+.5)*cellSize+stair.dx*distance,cz=(stair.z+.5)*cellSize+stair.dz*distance;
     const top=y+rise*(n+1);
-    block(2,'pine',cx,top-.064,cz,stair.dx?run/steps+.016:1.02,.126,stair.dz?run/steps+.016:1.02);
+    block(2,'pine',cx,top-.064,cz,stair.dx?run/steps+.016:treadWidth,.126,stair.dz?run/steps+.016:treadWidth);
     // Thin risers and side posts keep the stair readable in the cutaway.
     block(2,'pine',cx,top-.16,cz,stair.dx?.084:.98,.17,stair.dz?.084:.98,{color:trim});
     if(n%4===0)block(2,'pine',cx+stair.dz*.50,top+.30,cz-stair.dx*.50,.075,.62,.075,{color:trim});
@@ -233,44 +278,65 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
  }
  for(const batch of batches.values()){
-  const {stage,levelIndex,shape,surface,occluding,items}=batch;
+  const {stage,levelIndex,shape,surface,occluding,side,items}=batch;
   const mesh=new THREE.InstancedMesh(assets[shape],surface,items.length);
   for(let i=0;i<items.length;i++)mesh.setMatrixAt(i,items[i]);
   mesh.castShadow=!ghost;mesh.receiveShadow=!ghost;
   mesh.computeBoundingSphere();
-  root.add(mesh);sections.push({stage,levelIndex,occluding,mesh});meshes.push(mesh);
+  root.add(mesh);sections.push({stage,levelIndex,occluding,mesh,side});meshes.push(mesh);
  }
- let maxStage=4,view={floor:-1,roof:true,walls:true};
+ let maxStage=4,view={floor:-1,roof:true,walls:true,cut:'full',near:null};
+ function nearSide(side){
+  return Boolean(view.near&&view.near.has(side));
+ }
  function visibility(){
-  for(const {mesh,stage,levelIndex,occluding} of sections){
+  for(const {mesh,stage,levelIndex,occluding,side} of sections){
    const levelVisible=view.floor<0||levelIndex<=view.floor;
    const roofVisible=stage!==4||view.roof&&(view.floor<0||levelIndex<view.floor);
-   const wallVisible=!occluding||view.walls;
+   const cut=occluding&&levelIndex===view.floor&&nearSide(side);
+   const wallVisible=!occluding||view.walls&&(!cut||view.cut!=='cut');
+   const scale=cut&&view.cut==='half'?.5:1;
    mesh.visible=stage<=maxStage&&levelVisible&&roofVisible&&wallVisible;
+   mesh.scale.y=scale;mesh.position.y=description.levels[levelIndex].y*(1-scale);
+  }
+  for(const {anchor,levelIndex,side,floor,base} of openings.values()){
+   const cut=levelIndex===view.floor&&nearSide(side);
+   const scale=cut&&view.cut==='half'?.5:1;
+   anchor.visible=maxStage>=3&&(view.floor<0||levelIndex<=view.floor)&&view.walls&&(!cut||view.cut!=='cut');
+   anchor.scale.y=scale;anchor.position.y=floor+(base-floor)*scale;
   }
  }
  function setPose(value){
-  root.position.set(value.x,value.y,value.z);root.rotation.y=value.turn*Math.PI/2;
+  root.position.set(value.x,value.y,value.z);root.rotation.y=poseAngle(value);
+ }
+ function setOpeningStates(building){
+  for(const [key,opening] of openings){
+   const state=opening.kind==='door'?building.doors:building.windows;
+   opening.target=state?.[key]?doorOpenAngle:0;
+  }
+ }
+ function animateOpenings(dt){
+  let changed=false;
+  for(const {pivot,target} of openings.values()){
+   const error=target-pivot.rotation.y;
+   if(!error)continue;
+   pivot.rotation.y=Math.abs(error)<.004?target:pivot.rotation.y+error*(1-Math.exp(-dt*15));
+   changed=true;
+  }
+  return changed;
  }
  function dispose(){for(const mesh of meshes)mesh.dispose();root.removeFromParent()}
  if(pose)setPose(pose);
  return {
-  root,description,setPose,dispose,
+  root,description,openings,setPose,dispose,setOpeningStates,animateOpenings,
   setStage(value){maxStage=value;visibility()},
   setView(value){view={...view,...value};visibility()},
   setGhost(valid){for(const mesh of meshes)mesh.material=valid?assets.good:assets.bad},
  };
 }
-function doorOutward(level,key){
- const [axis]=edgePoint(key),neighbors=edgeCells(key);
- const present=neighbors.map(cell=>Object.hasOwn(level.cells,cell));
- if(present[0]===present[1])return null;
- const sign=present[0]?1:-1;
- return axis==='h'?[0,sign]:[sign,0];
-}
 export function createSiteBuildings(scene,world){
  const assets=createBuildAssets(),models=new Map();
- let ghost,clock=0,needsShadow=false;
+ let ghost,clock=0,needsShadow=false,movingId;
  function sync(buildings,animateId){
   const ids=new Set(buildings.map(item=>item.id));
   for(const [id,old] of models){
@@ -279,10 +345,14 @@ export function createSiteBuildings(scene,world){
   for(const building of buildings){
    const old=models.get(building.id);
    if(old?.building===building)continue;
+   if(old?.building.plan===building.plan&&old.building.x===building.x&&old.building.z===building.z&&old.building.y===building.y&&poseAngle(old.building)===poseAngle(building)){
+    old.building=building;old.house.setOpeningStates(building);needsShadow=true;continue;
+   }
    old?.house.dispose();
    const pose=building;
    const house=createHouse(assets,building.plan,{terrain:world.terrain,pose});
    scene.add(house.root);
+   house.root.visible=building.id!==movingId;
    const animating=building.id===animateId;
    if(animating)house.setStage(0);
    models.set(building.id,{house,building,animating,started:clock,stage:animating?0:4});
@@ -301,6 +371,7 @@ export function createSiteBuildings(scene,world){
  function advance(dt){
   clock+=dt;
   for(const value of models.values()){
+   if(value.house.animateOpenings(dt))needsShadow=true;
    if(!value.animating)continue;
    const stage=Math.min(4,Math.floor((clock-value.started)/.25));
    if(stage!==value.stage){value.stage=stage;value.house.setStage(stage);needsShadow=true}
@@ -309,48 +380,77 @@ export function createSiteBuildings(scene,world){
   const changed=needsShadow;needsShadow=false;
   return changed;
  }
- function at(x,z){
-  const result=[];
+ function floors(x,z){
+  return [...models.values()].flatMap(({building,house})=>surfaceCandidates(house.description,building,world.terrain,x,z));
+ }
+ function collision(x,z,feet,head){
+  return [...models.values()].some(({building,house})=>blocksHouse(house.description,building,x,z,feet,head,
+   key=>house.openings.get(key)?.pivot.rotation.y??0));
+ }
+ function pick(raycaster){
+  const targets=[];
+  for(const model of models.values()){
+   if(!model.house.root.visible)continue;
+   model.house.root.updateMatrixWorld(true);
+   model.house.root.traverseVisible(mesh=>{if(mesh.isMesh)targets.push(mesh)});
+  }
+  const hit=raycaster.intersectObjects(targets,false)[0];
+  if(!hit)return null;
+  let node=hit.object;
+  while(node&&node.parent!==scene)node=node.parent;
   for(const {building,house} of models.values()){
-   const [px,pz]=rotatePoint(x-building.x,z-building.z,(4-building.turn)%4);
-   result.push({building,slot:house.description.levels[0],x:px,z:pz});
+   if(house.root!==node)continue;
+   const key=hit.object.userData.opening;
+   return {building,key,point:hit.point,distance:hit.distance};
   }
-  return result;
+  return null;
  }
- function floorAt(x,z,natural){
-  for(const value of at(x,z)){
-   const key=cellKey(Math.floor(value.x/cellSize),Math.floor(value.z/cellSize));
-   if(Object.hasOwn(value.slot.level.cells,key))return Math.max(natural,value.building.y);
-   for(const [edge,wall] of value.slot.walls){
-    if(wall.type!=='door')continue;
-    const vector=doorOutward(value.slot.level,edge);
-    if(!vector)continue;
-    const [axis,x,z]=edgePoint(edge),isX=axis==='h';
-    const dx=value.x-x*cellSize-(isX?half:0),dz=value.z-z*cellSize-(isX?0:half);
-    const along=dx*vector[0]+dz*vector[1],cross=Math.abs(isX?dx:dz);
-    if(along>=0&&along<.9&&cross<.52)return Math.max(natural,value.building.y+(natural-value.building.y)*along/.9);
-   }
+ let inside=null,lastView='';
+ function cutaway(id,floor,cut,position){
+  if(inside!==id){
+   models.get(inside)?.house.setView({floor:-1,roof:true,walls:true,cut:'full',near:null});
+   inside=id;lastView='';
   }
-  return natural;
+  const model=models.get(id);
+  if(!model)return false;
+  const {house,building}=model,[cx,cz]=houseCenter(house.description);
+  const [x,z]=localPoint(building,position.x,position.z);
+  const near=new Set();
+  if(Math.abs(x-cx)>.12)near.add(x<cx?'west':'east');
+  if(Math.abs(z-cz)>.12)near.add(z<cz?'north':'south');
+  const state=[floor,cut,...near].join(':');
+  if(state===lastView)return false;
+  lastView=state;
+  house.setView({floor,roof:false,walls:true,cut,near});
+  return true;
  }
- function collision(x,z){
-  for(const value of at(x,z)){
-   for(const [key,wall] of value.slot.walls){
-    const [axis,ex,ez]=edgePoint(key),horizontal=axis==='h';
-    const along=horizontal?value.x-ex*cellSize:value.z-ez*cellSize;
-    const across=horizontal?value.z-ez*cellSize:value.x-ex*cellSize;
-    if(Math.abs(across)>.205||along<-.11||along>cellSize+.11)continue;
-    if(wall.type==='door'&&Math.abs(along-half)<.29)continue;
-    return true;
-   }
-   const cell=cellKey(Math.floor(value.x/cellSize),Math.floor(value.z/cellSize));
-   if(value.slot.level.columns[cell]&&Math.abs(value.x/cellSize-Math.floor(value.x/cellSize)-.5)<.15&&Math.abs(value.z/cellSize-Math.floor(value.z/cellSize)-.5)<.15)return true;
+ function entry(id){
+  const model=models.get(id);
+  if(!model)return null;
+  const {building,house}=model,slot=house.description.levels[0];
+  for(const [edge,wall] of slot.walls){
+   if(wall.type!=='door')continue;
+   const out=doorOutward(slot.level,edge);
+   if(!out)continue;
+   const [x,z]=edgeCenter(edge),[px,pz]=worldPoint(building,x+out[0]*1.25,z+out[1]*1.25);
+   const [tx,tz]=worldPoint(building,x,z);
+   return {x:px,z:pz,yaw:Math.atan2(tx-px,pz-tz)};
   }
-  return false;
+  return null;
  }
+ function setMoving(id){
+  if(movingId===id)return;
+  const prior=models.get(movingId);
+  if(prior)prior.house.root.visible=true;
+  movingId=id;
+  const current=models.get(id);
+  if(current)current.house.root.visible=false;
+  needsShadow=true;
+ }
+ function opening(id,key){return models.get(id)?.house.openings.get(key)}
  function dispose(){
   ghost?.house.dispose();for(const value of models.values())value.house.dispose();
   assets.dispose();
  }
- return {sync,preview,advance,floorAt,collision,dispose};
+ return {sync,preview,advance,floors,collision,pick,cutaway,entry,opening,setMoving,dispose};
 }

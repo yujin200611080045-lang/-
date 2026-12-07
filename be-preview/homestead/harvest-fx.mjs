@@ -1,6 +1,6 @@
 import * as THREE from '../park-vendor/three.module.js';
 
-const tones={grass:'#a7ba72',tree:'#e1b984',stone:'#c9c1a8',shrub:'#92a96c',stump:'#937452',fallen:'#dfbd89',log:'#b89368',flower:'#f5dca8',mushroom:'#e7c892'};
+const tones={grass:'#a7ba72',fern:'#82a052',moss:'#899853',tree:'#e1b984',stone:'#c9c1a8',shrub:'#92a96c',stump:'#937452',fallen:'#dfbd89',log:'#b89368',flower:'#f5dca8',mushroom:'#e7c892'};
 export function createHarvestEffects(plants,reduced,onTreeSettled){
  const geometry=new THREE.BufferGeometry();
  const size=128,positions=new Float32Array(size*3),colors=new Float32Array(size*3);
@@ -64,7 +64,7 @@ export function createHarvestEffects(plants,reduced,onTreeSettled){
     matrix.makeRotationAxis(axis,Math.sin(t*13)*.15+t*.21);
     matrix.scale(axis.setScalar(1-.90*pull*pull));
     matrix.premultiply(pivot.makeTranslation(0,.69*pull*pull,0));
-   }else if(kind==='tree'||kind==='grass' ||kind==='shrub'||kind==='stone'){
+   }else if(kind==='tree'||kind==='grass'||kind==='fern'||kind==='moss'||kind==='shrub'||kind==='stone'){
     axis.set(Math.sin(angle),0,-Math.cos(angle));
     matrix.makeRotationAxis(axis,Math.sin(t*17)*(1-t)*(kind==='tree'?.038:.16));
     if(finished)matrix.scale(axis.setScalar(1-.96*t*t));

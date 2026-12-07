@@ -5,9 +5,9 @@ export function createWorld(state){
  const {seed}=state;
  const terrain=createTerrain(seed);
  const objects=new Map(),chunks=new Map();
- let edits=state.objects;
- function isActive(object){
-  return !!object&&edits[object.id]?.removed!==true&&(!object.parent||edits[object.parent]?.removed===true);
+ let edits=state.objects,cover=new Set();
+ function isActive(object,includeCovered=false){
+  return !!object&&(includeCovered||!cover.has(object.id))&&edits[object.id]?.removed!==true&&(!object.parent||edits[object.parent]?.removed===true);
  }
  function place(placement){
   objects.set(placement.id,placement);
@@ -112,12 +112,12 @@ export function createWorld(state){
   }
   return false;
  }
- function nearby(x,z,radius,kind){
+ function nearby(x,z,radius,kind,includeCovered=false){
   const results=[];
   for(let i=Math.floor((x-radius)/cellSize);i<=Math.floor((x+radius)/cellSize);i++){
    for(let j=Math.floor((z-radius)/cellSize);j<=Math.floor((z+radius)/cellSize);j++){
     for(const object of chunks.get(i+':'+j)?.objects??[]){
-     if((!kind||kind===object.kind)&&isActive(object)&&Math.hypot(x-object.x,z-object.z)<=radius)results.push(object);
+     if((!kind||kind===object.kind)&&isActive(object,includeCovered)&&Math.hypot(x-object.x,z-object.z)<=radius)results.push(object);
     }
    }
   }
@@ -161,6 +161,11 @@ export function createWorld(state){
   const occupied=nearby(x,z,Math.hypot(width,depth)/2+.8).filter(o=>Math.abs(o.x-x)<=width/2+.5&&Math.abs(o.z-z)<=depth/2+.5);
   return {dry,minHeight,maxHeight,occupied:occupied.map(o=>o.id)};
  }
- return {seed,terrain,objects,chunks,shade,blocksWalking,obstructsView,nearby,surveyFootprint,isActive,setEdits(value){edits=value}};
+ return {seed,terrain,objects,chunks,shade,blocksWalking,obstructsView,nearby,surveyFootprint,isActive,setEdits(value){edits=value},
+  setCover(next){
+   const changed=new Set([...cover].filter(id=>!next.has(id)));
+   for(const id of next)if(!cover.has(id))changed.add(id);
+   cover=next;return changed;
+  }};
 
 }

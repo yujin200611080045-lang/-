@@ -53,7 +53,7 @@ export function attachHarvestInput(stage,signal,{enabled,pick,ground,hold,pickup
   const job={id:event.pointerId,x,y,object,brush:false,held:false,lastGround:null,samples:[]};
   lease=job;
   canvas.setPointerCapture(event.pointerId);
-  if(object&&['tree','stone','stump','shrub'].includes(object.kind)){
+  if(object&&['tree','stone','stump','shrub','fern','moss','grass'].includes(object.kind)){
    timer=setTimeout(()=>{job.held=true;void repeat(job)},330);
   }
  },{capture:true});

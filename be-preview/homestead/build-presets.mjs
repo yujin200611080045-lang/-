@@ -1,4 +1,4 @@
-import {cellKey,cellPoint,edgeCells,floorStair,floorSlab,newLevel,makeId,describePlan,constructionCost} from './build-plan.mjs?v=1';
+import {cellKey,cellPoint,edgeCells,floorStair,floorSlab,newLevel,makeId,describePlan,constructionCost} from './build-plan.mjs?v=2';
 
 const area=(name,x,z,w,d)=>({name,x,z,w,d});
 const cottage=['pine','pine','#916149',32];

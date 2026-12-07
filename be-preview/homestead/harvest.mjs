@@ -26,6 +26,8 @@ export const recipes={
 };
 const rules={
  grass:{tool:'sickle'},
+ fern:{tool:'sickle'},
+ moss:{tool:'sickle'},
  tree:{tool:'axe'},
  stone:{tool:'pick'},
  shrub:{tool:'shovel'},
@@ -59,7 +61,7 @@ export function harvestInfo(object,state){
 }
 function reward(object){
  switch(object.kind){
-  case 'grass':return {fiber:1};
+  case 'grass':case 'fern':case 'moss':return {fiber:1};
   case 'stone':return {stone:Math.max(1,Math.round(object.scale*2))};
   case 'shrub':return {branch:2,fiber:1};
   case 'stump':return {root:1};
@@ -128,12 +130,14 @@ export function planHarvest(state,world,{id,tool,collectFallen=false}){
  if(tool!==info.tool||!toolAvailable(state,tool))throw new Error('需要'+tools[info.tool].name);
  return applyHarvest(state,world,[target],{collectFallen});
 }
+export const isBrushPlant=kind=>kind==='grass'||kind==='fern'||kind==='moss';
+export function planSiteClear(state,world,objects){return applyHarvest(state,world,objects)}
 export function planGrassSweep(state,world,ids){
  if(!toolAvailable(state,'sickle'))throw new Error('需要镰刀');
  const group=[];
  for(const id of new Set(ids)){
   const target=world.objects.get(id);
-  if(target?.kind==='grass'&&world.isActive(target))group.push(target);
+  if(isBrushPlant(target?.kind)&&world.isActive(target))group.push(target);
  }
  return group.length?applyHarvest(state,world,group):null;
 }
