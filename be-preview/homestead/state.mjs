@@ -5,9 +5,9 @@ import {readWalkSettings} from './walk-settings.mjs?v=1';
 
 export const defaultSeed=2751832;
 export const qualityProfiles={
- low:{density:.48,pixelRatio:1,dprPixels:660000,shadow:0,far:44},
- medium:{density:.72,pixelRatio:1.45,dprPixels:1150000,shadow:0,far:58},
- high:{density:1,pixelRatio:1.8,dprPixels:1650000,shadow:1024,far:72},
+ low:{density:.48,pixelRatio:1,mobileRatio:.95,dprPixels:480000,idleFps:18,activeFps:30,shadow:0,far:44},
+ medium:{density:.72,pixelRatio:1.45,mobileRatio:1.15,dprPixels:900000,idleFps:24,activeFps:40,shadow:0,far:58},
+ high:{density:1,pixelRatio:1.8,mobileRatio:1.4,dprPixels:1650000,idleFps:30,activeFps:60,shadow:1024,far:72},
 };
 export function readIsland(home,defaultQuality='medium'){
  const save=home?.island;

@@ -1,5 +1,5 @@
 import {petBreeds} from './pet-breeds.mjs?v=2';
-import {openPetPreview} from './pet-preview.mjs?v=2';
+import {openPetPreview} from './pet-preview.mjs?v=3';
 import {outdoorOffers} from './outdoor-market.mjs?v=3';
 import {animalMood,giveAnimal,species,supplyTrough,useAnimal} from './animals-state.mjs?v=3';
 import {walkingContact} from './walk-contact.mjs?v=2';
@@ -22,6 +22,7 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,ent
  let category,mode='',draft=null,menuRow=null,segment=-1,moving=false,pan=false,busy=false,stroke=null,pinched=false,raf=0,history=[];
  const pointers=new Set();
  let farmPoint=null,animalId=null,adoptionLook=null;
+ const previewAnimal=options=>openPetPreview(stage,{...options,signal,setWorldPaused:scene.setPaused});
  const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal});
  const q=key=>panel.querySelector('[data-'+key+']');
  const rows=()=>outdoorOf(state()).objects;
@@ -233,17 +234,17 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,ent
   if(button.hasAttribute('data-appearance')){
    const row=state().outdoor.animals.find(animal=>animal.id===animalId);
    if(!row)return;
-   if(!species[row.kind].pet)return openPetPreview(stage,{row,signal});
-   return openPetPreview(stage,{row,signal,apply:async look=>{
+   if(!species[row.kind].pet)return previewAnimal({row});
+   return previewAnimal({row,apply:async look=>{
     await commit(useAnimal(state(),row.id,'appearance',look),[]);
     animalPanel(row.id);
    }});
   }
   if(button.hasAttribute('data-preview-adoption')){
    const kind=q('species').value;
-   if(!species[kind].pet)return openPetPreview(stage,{row:{kind},signal});
+   if(!species[kind].pet)return previewAnimal({row:{kind}});
    const appearance=adoptionLook?.kind===kind?adoptionLook.look:null;
-   return openPetPreview(stage,{row:{kind,appearance},signal,confirmLabel:'选用此外观',apply:look=>{
+   return previewAnimal({row:{kind,appearance},confirmLabel:'选用此外观',apply:look=>{
     adoptionLook={kind,look};
     q('message').textContent='已选择 '+petBreeds[kind][look.breed].name;
    }});
