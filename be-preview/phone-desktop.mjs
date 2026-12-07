@@ -18,6 +18,8 @@ export const widgets=[
  {id:'note',name:'桌面便签',description:'点便签就能写，随账号同步。'},
  {id:'courses',name:'课程卡片',description:'滑动查看课表，自动定位当前课程。'},
  {id:'todo',name:'待办事项',description:'显示日程 App 的待办，可在桌面勾选。'},
+ {id:'portraitfade',name:'渐隐写真',description:'照片渐隐融入水晶玻璃。'},
+ {id:'floatingtime',name:'浮空时光',description:'悬浮玻璃胶囊与实时钟表。'},
 ];
 export const styles=[
  {id:'paper',name:'撕纸',description:'原来的纸片和手绘图标'},
@@ -72,6 +74,12 @@ export function gridDrop(items,id,row,col,rows){
  return result;
 }
 
+export function normalizePortraitAppearance(input){
+ const n=(v,def,min,max)=>typeof v==='number'&&Number.isFinite(v)?Math.min(max,Math.max(min,v)):def;
+ const string=(v,max)=>typeof v==='string'?v.slice(0,max):'';
+ return {photo:typeof input?.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(input.photo)?input.photo:'',
+  title:string(input?.title,40),subtitle:string(input?.subtitle,100),opacity:n(input?.opacity,.12,0,.5),blur:n(input?.blur,5,0,24),position:n(input?.position,50,0,100),shape:input?.shape==='rounded'?'rounded':'circle'};
+}
 export function normalizeDesktop(input){
  const candyIds=Object.keys(input?.candies||{}).filter(id=>/^candy-[a-z0-9]+$/.test(id));
  const keys=new Set([...appIds,...widgetIds,...candyIds]);
@@ -96,6 +104,7 @@ export function normalizeDesktop(input){
   mountainColors:normalizeMountainColors(input?.mountainColors),
   courseAppearance:courseAppearance(input?.courseAppearance),
   todoAppearance:todoAppearance(input?.todoAppearance),
+  portraitAppearance:Object.fromEntries(['portraitfade','floatingtime'].map(id=>[id,normalizePortraitAppearance(input?.portraitAppearance?.[id])])),
   todoSide:input?.todoSide==='right'?'right':'left',
  };
 }
