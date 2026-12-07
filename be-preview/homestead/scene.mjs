@@ -1,14 +1,15 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {createCamera} from './camera.mjs?v=5';
-import {createEnvironment} from './environment.mjs?v=5';
-import {terrainGeometry} from './terrain.mjs?v=5';
-import {createVegetation} from './vegetation.mjs?v=5';
-import {createWater} from './water.mjs?v=5';
-import {createWorld} from './world.mjs?v=5';
-import {qualityProfiles} from './state.mjs?v=5';
-import {addPaint} from './paint.mjs?v=5';
-import {createWalkingCamera} from './walk.mjs?v=5';
-import {createHarvestEffects} from './harvest-fx.mjs?v=5';
+import {createCamera} from './camera.mjs?v=6';
+import {createEnvironment} from './environment.mjs?v=6';
+import {terrainGeometry} from './terrain.mjs?v=6';
+import {createVegetation} from './vegetation.mjs?v=6';
+import {createWater} from './water.mjs?v=6';
+import {createWorld} from './world.mjs?v=6';
+import {qualityProfiles} from './state.mjs?v=6';
+import {addPaint} from './paint.mjs?v=6';
+import {createWalkingCamera} from './walk.mjs?v=6';
+import {createHarvestEffects} from './harvest-fx.mjs?v=6';
+import {createSiteBuildings} from './build-geometry.mjs?v=1';
 
 export function mountIsland(stage,state,signal,onStatus){
  const canvas=stage.querySelector('canvas');
@@ -46,6 +47,9 @@ export function mountIsland(stage,state,signal,onStatus){
   const plants=createVegetation(world,time);resources.push(plants.dispose);
   const environment=createEnvironment(scene,state.seed);resources.push(environment.dispose);
   scene.add(land,water.root,plants.root);
+  const built=createSiteBuildings(scene,world);resources.push(built.dispose);
+  built.sync(state.buildings);
+  world.floorAt=built.floorAt;world.blocksStructure=built.collision;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const effects=createHarvestEffects(plants,reduced,()=>{renderer.shadowMap.needsUpdate=true});resources.push(effects.dispose);
   scene.add(effects.points);
@@ -82,7 +86,9 @@ export function mountIsland(stage,state,signal,onStatus){
    if(!reduced)time.value+=dt;
    const moved=camera.update(dt);
    const effectsMoved=effects.update(dt);
-   if(dirty||moved||effectsMoved||!reduced){
+   const builtMoved=built.advance(reduced?1:dt);
+   if(builtMoved)renderer.shadowMap.needsUpdate=true;
+   if(dirty||moved||effectsMoved||builtMoved||!reduced){
     const position=camera.placement();
     plants.update(position,profile);
     if(camera===walk&&profile.shadow&&Math.hypot(shadowX-position.x,shadowZ-position.z)>10){
@@ -157,8 +163,17 @@ export function mountIsland(stage,state,signal,onStatus){
    setHarvestMode(enabled){harvesting=enabled},
    setOverlay(callback){overlay=callback;dirty=true},
    select(id){plants.select(id);dirty=true},
-   apply(state,events){
+   previewHouse(plan,layout,pose,valid){
+    if(disposed)return;
+    built.preview(plan,layout,pose,valid);dirty=true;
+   },
+   cameraLocation(){return camera.placement()},
+   focusConstruction(x,z,distance){orbit.focusPoint(x,z,distance);dirty=true},
+   constructionGround(x,y){return terrainRay(x,y)?.surface?.point??null},
+   constructionReady(){return !disposed&&!lost},
+   apply(state,events,options={}){
     world.setEdits(state.objects);
+    built.sync(state.buildings,options.builtId);
     for(const {object} of events)plants.restore(object.id);
     if(events.some(({object,finished})=>object.parent||finished&&object.kind==='tree'))plants.updateDrops();
     effects.play(events,world);

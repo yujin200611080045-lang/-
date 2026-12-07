@@ -1,6 +1,6 @@
 import * as THREE from '../park-vendor/three.module.js';
 
-const tones={grass:'#a7ba72',tree:'#e1b984',stone:'#c9c1a8',shrub:'#92a96c',stump:'#c2a06b',fallen:'#dfbd89',log:'#b89368',flower:'#f5dca8',mushroom:'#e7c892'};
+const tones={grass:'#a7ba72',tree:'#e1b984',stone:'#c9c1a8',shrub:'#92a96c',stump:'#937452',fallen:'#dfbd89',log:'#b89368',flower:'#f5dca8',mushroom:'#e7c892'};
 export function createHarvestEffects(plants,reduced,onTreeSettled){
  const geometry=new THREE.BufferGeometry();
  const size=128,positions=new Float32Array(size*3),colors=new Float32Array(size*3);
@@ -31,10 +31,10 @@ export function createHarvestEffects(plants,reduced,onTreeSettled){
     continue;
    }
    const fallen=finished&&object.kind==='tree'?world.objects.get('fallen:'+object.id):null;
-   const duration=fallen?.88:finished?.34:.25;
+   const duration=fallen?.88:object.kind==='stump'?.63:finished?.34:.25;
    effects.set(object.id,{object,fallen,finished,duration,elapsed:0});
    if(fallen)plants.pose(fallen.id,hidden);
-   const count=object.kind==='tree'?11:object.kind==='stone'?9:4;
+   const count=object.kind==='tree'?11:object.kind==='stone'||object.kind==='stump'?9:4;
    const isLow=object.kind!=='tree';
    for(let i=0;i<count&&debris.length<size;i++){
     const angle=Math.random()*Math.PI*2;
@@ -58,7 +58,13 @@ export function createHarvestEffects(plants,reduced,onTreeSettled){
    if(fallen){
     axis.set(Math.sin(fallen.angle),0,-Math.cos(fallen.angle));
     matrix.makeRotationAxis(axis,t*t*1.48);
-   }else if(kind==='tree'||kind==='grass'||kind==='shrub'||kind==='stone'){
+   }else if(kind==='stump'){
+    const pull=Math.max(0,(t-.24)/.76);
+    axis.set(Math.sin(angle),0,-Math.cos(angle));
+    matrix.makeRotationAxis(axis,Math.sin(t*13)*.15+t*.21);
+    matrix.scale(axis.setScalar(1-.90*pull*pull));
+    matrix.premultiply(pivot.makeTranslation(0,.69*pull*pull,0));
+   }else if(kind==='tree'||kind==='grass' ||kind==='shrub'||kind==='stone'){
     axis.set(Math.sin(angle),0,-Math.cos(angle));
     matrix.makeRotationAxis(axis,Math.sin(t*17)*(1-t)*(kind==='tree'?.038:.16));
     if(finished)matrix.scale(axis.setScalar(1-.96*t*t));

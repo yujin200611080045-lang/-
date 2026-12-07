@@ -1,7 +1,7 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {hash} from './terrain.mjs?v=5';
-import {addPaint} from './paint.mjs?v=5';
-import {isHarvestable} from './harvest.mjs?v=5';
+import {hash} from './terrain.mjs?v=6';
+import {addPaint} from './paint.mjs?v=6';
+import {isHarvestable} from './harvest.mjs?v=6';
 
 const pigments={
  grass:['#8fa752','#a1ae58','#788e43','#a8b766','#839f51','#b1b967'],

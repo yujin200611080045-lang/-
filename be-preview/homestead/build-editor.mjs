@@ -1,0 +1,349 @@
+import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=1';
+import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit} from './build-plan.mjs?v=1';
+import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls} from './build-edit-model.mjs?v=1';
+import {mountBuildingPreview} from './build-preview.mjs?v=1';
+
+const toolLabels={
+ room:'画房间',wall:'画墙',door:'门',window:'窗',stairs:'楼梯',moveStairs:'移动楼梯',eraseStairs:'移除楼梯',
+ moveWall:'拖墙改尺寸',moveOpening:'移动门窗',floorPaint:'换地板材质',paintWall:'换墙面材质',
+ balcony:'阳台',terrace:'露台',hole:'挑空',column:'立柱',roofZone:'分区屋顶',roomName:'房间命名',
+ eraseCell:'擦除地板格',eraseWall:'擦除墙或门窗',restore:'恢复楼板及默认屋顶',
+};
+const rectangleTools=new Set(['room','floorPaint','roofZone','balcony','terrace','hole','restore','eraseCell']);
+const materialsFor=part=>Object.fromEntries(Object.entries(materials).filter(([,item])=>item.parts.includes(part)&&!item.locked).map(([id,item])=>[id,item.label]));
+const options=entries=>Object.entries(entries).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('');
+const limited=(v,min,max)=>Math.min(max,Math.max(min,v));
+
+export function openBuildingEditor(root,{source,save,chooseSite,close,signal,observe=false}){
+ const abort=new AbortController(),controller=abort.signal;
+ let plan=structuredClone(source),levelIndex=0,tool='room',preview,points=new Map(),stroke=null,pinch=false;
+ let back=[],forward=[],description=describePlan(plan),mode=observe?'3d':'2d',busy=false,deleteLevel=false;
+ let scale=33,pan={x:0,y:0},width=0,height=0;
+ root.innerHTML='<header class="beBuildHead"><button type="button" data-edit-back>返回</button>'+
+  '<input data-plan-name aria-label="图纸名称" maxlength="60"><div>'+
+  (observe?'':'<button type="button" data-edit-save>保存</button><button type="button" data-edit-place>选址</button>')+
+  '</div></header><div class="beBuildControl" data-plan-tools>'+
+  '<div class="beBuildRow"><select data-level aria-label="编辑楼层"></select>'+
+  '<button type="button" data-level-add>加楼层</button><button type="button" data-level-copy>复制楼层</button>'+
+  '<button type="button" data-level-remove>删楼层</button></div>'+
+  '<div class="beBuildRow"><select data-tool aria-label="绘图工具">'+options(toolLabels)+'</select>'+
+  '<button type="button" data-undo>撤销</button><button type="button" data-redo>重做</button>'+
+  '<button type="button" data-layout-view>3D 预览</button></div>'+
+  '<div class="beBuildRow beBuildToolInputs">'+
+  '<label data-label-opt>房间名称<input maxlength="30" data-room-label placeholder="可选"></label>'+
+  '<label data-direction-opt hidden>楼梯方向<select data-direction>'+options({0:'向右',1:'向下',2:'向左',3:'向上'})+'</select></label>'+
+  '<label data-paint-opt hidden>材质<select data-paint></select></label>'+
+  '<label data-zone-opt hidden>区块屋顶<select data-zone>'+options(roofTypes)+'</select></label>'+
+  '<label data-frame-opt hidden>门窗样式<select data-local-frame>'+options(frameStyles)+'</select></label></div>'+
+  '</div><div class="beBuildControl" data-preview-tools hidden><div class="beBuildRow">'+
+  (observe?'':'<button type="button" data-layout-view>返回平面</button>')+
+  '<select data-view-floor aria-label="观察楼层"></select>'+
+  '<label><input type="checkbox" data-view-roof checked>屋顶</label><label><input type="checkbox" data-view-walls checked>墙体</label></div></div>'+
+  '<div class="beBuildCanvasWrap"><canvas data-plan-canvas aria-label="二维建筑图纸"></canvas><canvas data-house-canvas aria-label="可旋转缩放的三维建筑" hidden></canvas></div>'+
+  '<footer class="beBuildFooter"><span data-plan-area></span><span data-plan-message role="status"></span></footer>'+
+  '<details class="beBuildFinish" data-floor-details><summary>楼层与外观</summary><div class="beBuildRow">'+
+  '<label>层高（米）<input type="number" min="1.5" max="4.2" step="0.1" data-height></label>'+
+  '<label><input type="checkbox" data-attic>阁楼</label>'+
+  '<label>墙面<select data-wall>'+options(materialsFor('wall'))+'</select></label>'+
+  '<label>地板<select data-floor>'+options(materialsFor('floor'))+'</select></label>'+
+  '<label>门窗<select data-frame>'+options(frameStyles)+'</select></label>'+
+  '<label>屋顶<select data-roof>'+options(roofTypes)+'</select></label>'+
+  '<label>屋面材质<select data-roof-mat>'+options(materialsFor('roof'))+'</select></label>'+
+  '<label>坡度（°）<input type="number" min="10" max="48" step="1" data-pitch></label>'+
+  '<label>屋顶颜色<input type="color" data-roof-color></label>'+
+  '</div></details>';
+ const q=name=>root.querySelector('[data-'+name+']');
+ const field=q('plan-name'),canvas=q('plan-canvas'),houseCanvas=q('house-canvas');
+ const ctx=canvas.getContext('2d');
+ const observer=new ResizeObserver(resize);observer.observe(canvas);
+ function setMessage(value){q('plan-message').textContent=value}
+ function readName(){return field.value.trim().slice(0,60)||'未命名图纸'}
+ function remember(next){
+  back.push(plan);if(back.length>48)back.shift();
+  forward=[];plan=next;refresh();
+ }
+ function changed(next){
+  if(JSON.stringify(next)===JSON.stringify(plan))return;
+  remember(next);
+ }
+ function worldPoint(x,y){return [(x*scale)+width/2+pan.x,(y*scale)+height/2+pan.y]}
+ function segment(x,z,u,v){
+  const [a,b]=worldPoint(x,z),[c,d]=worldPoint(u,v);
+  ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke();
+ }
+ function lineAt(edge){
+  const [axis,x,z]=edgePoint(edge);
+  segment(x,z,x+(axis==='h'?1:0),z+(axis==='v'?1:0));
+ }
+ function cellBox(key){
+  const [x,z]=cellPoint(key);
+  return [...worldPoint(x,z),scale,scale];
+ }
+ function drawFloor(slot,under=false){
+  if(!slot)return;
+  const {level,walls,holes,walks}=slot;
+  ctx.save();
+  if(under){
+   ctx.lineWidth=1.2;ctx.strokeStyle='#637b6680';ctx.setLineDash([4,4]);
+   for(const key of walls.keys())lineAt(key);
+   for(const key of Object.keys(level.cells))ctx.strokeRect(...cellBox(key));
+   ctx.restore();return;
+  }
+  for(const [key,material] of Object.entries(level.cells)){
+   const box=cellBox(key);
+   ctx.fillStyle=level.decks[key]?'#c7d5bc':holes.has(key)?'#ebe4d1':(material?materials[material]?.color??'#d9e1c9':'#dce3cc');
+   ctx.globalAlpha=material?.length ? .72 : 1;
+   ctx.fillRect(...box);ctx.globalAlpha=1;
+   ctx.strokeStyle='#84997732';ctx.lineWidth=1;ctx.strokeRect(...box);
+   if(holes.has(key)){
+    const [x,z]=cellPoint(key);
+    ctx.strokeStyle='#8e8e7c88';ctx.setLineDash([2,4]);
+    segment(x+.08,z+.10,x+.90,z+.92);
+    segment(x+.90,z+.10,x+.08,z+.92);ctx.setLineDash([]);
+   }
+   if(level.zones[key]){
+    ctx.fillStyle='#9d7e4138';ctx.fillRect(box[0]+2,box[1]+2,box[2]-4,box[3]-4);
+   }
+  }
+  ctx.strokeStyle='#3a5948';ctx.lineWidth=3.1;ctx.lineCap='round';
+  for(const [edge,item] of walls){
+   if(item.type==='wall'){lineAt(edge);continue}
+   const [axis,x,z]=edgePoint(edge),dx=axis==='h'?1:0,dz=axis==='v'?1:0;
+   const point=t=>[x+dx*t,z+dz*t];
+   const part=(a,b)=>segment(...point(a),...point(b));
+   part(0,.21);part(.79,1);
+   if(item.type==='window'){
+    ctx.lineWidth=1.2;ctx.strokeStyle='#5d8e8b';
+    for(const s of [-.063,.063])segment(x+dx*.2+dz*s,z+dz*.2+dx*s,x+dx*.8+dz*s,z+dz*.8+dx*s);
+   }else{
+    ctx.lineWidth=1.25;ctx.strokeStyle='#5d735d';
+    const [a,b]=point(.22),[px,py]=worldPoint(a,b),open=axis==='h'?0:Math.PI/2;
+    segment(a,b,a-dz*.55,b+dx*.55);
+    ctx.beginPath();ctx.arc(px,py,scale*.55,open,open+Math.PI/2);ctx.stroke();
+   }
+   ctx.lineWidth=3.1;ctx.strokeStyle='#3a5948';
+  }
+  for(const key of Object.keys(level.columns)){
+   const [a,b]=cellBox(key);
+   ctx.fillStyle='#61755b';ctx.fillRect(a+scale*.35,b+scale*.35,scale*.3,scale*.3);
+  }
+  ctx.strokeStyle='#58755f';ctx.fillStyle='#a9bf9f80';ctx.lineWidth=1.1;
+  for(const stair of walks){
+   for(const key of stair.cells)ctx.fillRect(...cellBox(key));
+   const ux=stair.dx,uz=stair.dz,x=stair.x+.5-ux*.5,z=stair.z+.5-uz*.5;
+   for(let i=0;i<=stair.steps;i++){
+    const t=i*stair.length/stair.steps;
+    segment(x+ux*t+uz*.35,z+uz*t-ux*.35,x+ux*t-uz*.35,z+uz*t+ux*.35);
+   }
+   ctx.strokeStyle='#365643';ctx.lineWidth=2.1;
+   const endX=x+ux*(stair.length-.23),endZ=z+uz*(stair.length-.23);
+   segment(x+ux*.18,z+uz*.18,endX,endZ);
+   segment(endX,endZ,endX-ux*.29+uz*.17,endZ-uz*.29-ux*.17);
+   segment(endX,endZ,endX-ux*.29-uz*.17,endZ-uz*.29+ux*.17);
+   ctx.strokeStyle='#58755f';ctx.lineWidth=1.1;
+  }
+  ctx.font=Math.max(8,Math.min(13,scale*.30))+'px system-ui';ctx.fillStyle='#325043';ctx.textBaseline='middle';ctx.textAlign='center';
+  for(const [key,name] of Object.entries(level.rooms)){
+   const [x,z]=cellPoint(key);
+   const [a,b]=worldPoint(x+.5,z+.5);ctx.fillText(name,a,b,Math.max(12,scale*2.5));
+  }
+  ctx.restore();
+ }
+ function draw(){
+  if(!width||!height||mode!=='2d')return;
+  ctx.fillStyle='#f5f2e6';ctx.fillRect(0,0,width,height);
+  if(scale>=11){
+   ctx.strokeStyle='#a1a68c42';ctx.lineWidth=.7;
+   for(let i=-gridLimit;i<=gridLimit+1;i++){
+    segment(i,-gridLimit,i,gridLimit+1);segment(-gridLimit,i,gridLimit+1,i);
+   }
+  }
+  drawFloor(description.levels[levelIndex-1],true);
+  drawFloor(description.levels[levelIndex]);
+  if(stroke){
+   ctx.strokeStyle='#688a75';ctx.fillStyle='#78a28564';ctx.lineWidth=2;
+   if(rectangleTools.has(tool)){
+    const point=coord=>({x:Math.floor(coord.x),z:Math.floor(coord.z)});
+    for(const key of rectangle(point(stroke.a),point(stroke.b)))ctx.fillRect(...cellBox(key));
+   }else if(tool==='wall')for(const key of strokeWalls(stroke.a,stroke.b))lineAt(key);
+   else if(['door','window','paintWall','eraseWall','moveWall','moveOpening'].includes(tool))lineAt(nearestEdge(stroke.b));
+   else{
+    const point=stroke.b,key=cellKey(Math.floor(point.x),Math.floor(point.z));
+    ctx.strokeRect(...cellBox(key));
+   }
+  }
+ }
+ function resize(){
+  width=canvas.clientWidth;height=canvas.clientHeight;
+  if(!width||!height)return;
+  const ratio=Math.min(devicePixelRatio||1,2);
+  canvas.width=Math.floor(width*ratio);canvas.height=Math.floor(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);draw();
+ }
+ function syncTool(){
+  const paint=['floorPaint','paintWall','column','wall'].includes(tool);
+  q('label-opt').hidden=!['room','roomName'].includes(tool);
+  q('direction-opt').hidden=tool!=='stairs';
+  q('zone-opt').hidden=tool!=='roofZone';
+  q('frame-opt').hidden=!['door','window'].includes(tool);
+  q('paint-opt').hidden=!paint;
+  if(paint){
+   const part=tool==='floorPaint'?'floor':tool==='column'?'column':'wall';
+   q('paint').innerHTML=options(materialsFor(part));
+  }
+ }
+ function refresh(){
+  description=describePlan(plan);
+  levelIndex=limited(levelIndex,0,plan.levels.length-1);
+  const level=plan.levels[levelIndex];
+  q('level').innerHTML=plan.levels.map((row,i)=>'<option value="'+i+'">'+(i+1)+(row.attic?' 楼 · 阁楼':' 楼')+'</option>').join('');
+  q('level').value=String(levelIndex);
+  q('level-remove').disabled=plan.levels.length===1;
+  q('level-remove').textContent=deleteLevel?'确认删除':'删楼层';
+  q('level-copy').disabled=q('level-add').disabled=plan.levels.length>=editorLevelLimit;
+  for(const key of ['height','wall','floor','frame'])q(key).value=level[key];
+  q('attic').checked=level.attic;
+  q('roof').value=level.roof.type;q('roof-mat').value=level.roof.material;
+  q('pitch').value=level.roof.pitch;q('roof-color').value=level.roof.color;
+  const area=Object.keys(level.cells).length-description.levels[levelIndex].holes.size;
+  q('plan-area').textContent='本层 '+(area*cellSize*cellSize).toFixed(1)+' m²';
+  setMessage(description.errors[0]??'');
+  q('undo').disabled=!back.length;q('redo').disabled=!forward.length;
+  q('edit-place')?.toggleAttribute('disabled',!!description.errors.length||busy);
+  draw();
+ }
+ function doView(next){
+  mode=next;
+  const show=mode==='3d';
+  q('plan-tools').hidden=show;
+  q('preview-tools').hidden=!show;
+  q('floor-details').hidden=show;
+  canvas.hidden=show;houseCanvas.hidden=!show;
+  preview?.dispose();preview=undefined;
+  if(show){
+   try{
+    preview=mountBuildingPreview(houseCanvas,plan);
+    q('view-floor').innerHTML='<option value="-1">完整外观</option>'+plan.levels.map((_,i)=>'<option value="'+i+'">观察 '+(i+1)+' 楼</option>').join('');
+    q('view-floor').value=observe?'0':'-1';renderView();
+   }catch(error){setMessage('3D 预览暂不可用，'+error.message)}
+  }else resize();
+ }
+ function renderView(){
+  preview?.setView({floor:Number(q('view-floor').value),roof:q('view-roof').checked,walls:q('view-walls').checked});
+ }
+ function settings(key){
+  const next=structuredClone(plan),level=next.levels[levelIndex];
+  switch(key){
+   case 'height':level.height=limited(q(key).valueAsNumber||level.height,1.5,4.2);break;
+   case 'attic':level.attic=q(key).checked;if(level.attic)level.height=Math.min(level.height,1.95);break;
+   case 'wall':case 'floor':case 'frame':level[key]=q(key).value;break;
+   case 'roof':level.roof.type=q(key).value;break;
+   case 'roof-mat':level.roof.material=q(key).value;break;
+   case 'pitch':level.roof.pitch=limited(q(key).valueAsNumber||level.roof.pitch,10,48);break;
+   case 'roof-color':level.roof.color=q(key).value;break;
+  }
+  changed(next);
+ }
+ function coordinate(event){
+  const box=canvas.getBoundingClientRect();
+  return {x:limited((event.clientX-box.left-width/2-pan.x)/scale,-gridLimit,gridLimit+.999),
+   z:limited((event.clientY-box.top-height/2-pan.y)/scale,-gridLimit,gridLimit+.999)};
+ }
+ function midpoint(){
+  const [a,b]=points.values();
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};
+ }
+ function listen(element,type,fn,extra){element.addEventListener(type,fn,{signal:controller,...extra})}
+ listen(canvas,'pointerdown',event=>{
+  if(event.button!==0||busy)return;
+  points.set(event.pointerId,{x:event.clientX,y:event.clientY});canvas.setPointerCapture(event.pointerId);
+  if(points.size>1){stroke=null;pinch=true;draw();return}
+  const a=coordinate(event);stroke={id:event.pointerId,a,b:a};
+ });
+ listen(canvas,'pointermove',event=>{
+  if(!points.has(event.pointerId))return;
+  if(points.size===2){
+   const before=midpoint(),box=canvas.getBoundingClientRect();
+   points.set(event.pointerId,{x:event.clientX,y:event.clientY});
+   const after=midpoint();
+   const relativeX=before.x-box.left-width/2-pan.x,relativeY=before.y-box.top-height/2-pan.y;
+   const next=limited(scale*after.d/Math.max(8,before.d),12,85),gain=next/scale;
+   pan.x+=after.x-before.x+relativeX*(1-gain);
+   pan.y+=after.y-before.y+relativeY*(1-gain);
+   scale=next;draw();return;
+  }
+  points.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if(stroke&&!pinch){stroke.b=coordinate(event);draw()}
+ });
+ function endStroke(event,commit){
+  points.delete(event.pointerId);
+  if(stroke?.id===event.pointerId){
+   const {a}=stroke;stroke=null;
+   if(commit&&!pinch){
+    const value={label:q('room-label').value.trim().slice(0,30),direction:Number(q('direction').value),material:q('paint').value,roofType:q('zone').value,frame:q('local-frame').value};
+    try{changed(changeGrid(plan,levelIndex,tool,a,coordinate(event),value))}
+    catch(err){setMessage(err.message)}
+   }
+   draw();
+  }
+  if(!points.size)pinch=false;
+ }
+ listen(canvas,'pointerup',event=>endStroke(event,true));
+ for(const type of ['pointercancel','lostpointercapture'])listen(canvas,type,event=>endStroke(event,false));
+ listen(canvas,'wheel',event=>{event.preventDefault();scale=limited(scale*Math.exp(-event.deltaY*.002),12,85);draw()},{passive:false});
+ listen(canvas,'contextmenu',event=>event.preventDefault());
+ function end(){
+  abort.abort();observer.disconnect();preview?.dispose();preview=undefined;
+ }
+ signal.addEventListener('abort',end,{once:true,signal:controller});
+ async function persist(pos){
+  if(busy)return;
+  const next={...plan,name:readName()};
+  busy=true;refresh();
+  try{
+   await save(next);plan=next;
+   if(controller.aborted)return;
+   if(pos){end();chooseSite(next);return}
+   setMessage('图纸已保存');
+  }catch(err){if(!controller.aborted)setMessage(err.message)}
+  finally{
+   busy=false;
+   if(!controller.aborted)q('edit-place')?.toggleAttribute('disabled',!!description.errors.length);
+  }
+ }
+ listen(root,'click',event=>{
+  const button=event.target.closest('button');
+  if(!button||busy)return;
+  const id=Object.keys(button.dataset)[0];
+  switch(id){
+   case 'editBack':end();close();return;
+   case 'editSave':void persist(false);return;
+   case 'editPlace':void persist(true);return;
+   case 'layoutView':doView(mode==='2d'?'3d':'2d');return;
+   case 'undo':
+    if(back.length){forward.push(plan);plan=back.pop();refresh()}return;
+   case 'redo':
+    if(forward.length){back.push(plan);plan=forward.pop();refresh()}return;
+   case 'levelRemove':
+    if(plan.levels.length<2)return;
+    if(!deleteLevel){deleteLevel=true;refresh();return}
+    deleteLevel=false;remember({...plan,levels:plan.levels.filter((_,index)=>index!==levelIndex)});return;
+   case 'levelAdd':case 'levelCopy':
+    if(plan.levels.length>=editorLevelLimit)return;
+    {const levels=insertLevel(plan,levelIndex,id==='levelCopy');levelIndex++;remember({...plan,levels});return}
+  }
+ });
+ listen(root,'change',event=>{
+  const key=Object.keys(event.target.dataset)[0];
+  switch(key){
+   case 'level':levelIndex=Number(q('level').value);deleteLevel=false;refresh();break;
+   case 'tool':tool=q('tool').value;syncTool();break;
+   case 'viewFloor':case 'viewRoof':case 'viewWalls':renderView();break;
+   case 'height':case 'attic':case 'wall':case 'floor':case 'frame':case 'roof':case 'pitch':settings(key);break;
+   case 'roofMat':settings('roof-mat');break;
+   case 'roofColor':settings('roof-color');break;
+  }
+ });
+ field.value=plan.name;field.readOnly=observe;
+ syncTool();refresh();doView(mode);
+ return {dispose:end};
+}

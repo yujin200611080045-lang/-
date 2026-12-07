@@ -1,5 +1,7 @@
 export const items={
  log:{name:'原木',icon:'log'},
+ root:{name:'根木',icon:'root'},
+ firewood:{name:'柴火',icon:'firewood'},
  plank:{name:'木板',icon:'plank'},
  stone:{name:'石料',icon:'stone'},
  fiber:{name:'植物纤维',icon:'fiber'},
@@ -20,6 +22,7 @@ export const recipes={
  plank:{material:'log',cost:1,yield:4},
  brick:{material:'stone',cost:2,yield:1},
  rope:{material:'fiber',cost:3,yield:1},
+ firewood:{material:'root',cost:1,yield:2},
 };
 const rules={
  grass:{tool:'sickle'},
@@ -59,7 +62,7 @@ function reward(object){
   case 'grass':return {fiber:1};
   case 'stone':return {stone:Math.max(1,Math.round(object.scale*2))};
   case 'shrub':return {branch:2,fiber:1};
-  case 'stump':return {branch:1};
+  case 'stump':return {root:1};
   case 'fallen':return {log:Math.max(2,Math.round(object.scale*3.4))};
   case 'log':return {branch:2,log:1};
   case 'flower':return {flower:1};

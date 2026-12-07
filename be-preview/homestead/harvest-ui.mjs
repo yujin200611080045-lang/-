@@ -1,7 +1,10 @@
-import {items,tools,recipes,harvestInfo,toolAvailable,planHarvest,planGrassSweep,planCraft} from './harvest.mjs?v=5';
-import {attachHarvestInput} from './harvest-input.mjs?v=5';
+import {items,tools,recipes,harvestInfo,toolAvailable,planHarvest,planGrassSweep,planCraft} from './harvest.mjs?v=6';
+import {attachHarvestInput} from './harvest-input.mjs?v=6';
 
 const icons={
+ build:'<path d="m3 11 9-7 9 7M5 10.5V20h14v-9.5M10 20v-6h4v6"/><path d="M16 5V3h3v5"/>',
+ root:'<path d="M10 3v7m4-7v7m-6 0h8m-4 1v5m0-2-6 6m6-5 6 5m-8-4-6 1m10-1 5-1"/>',
+ firewood:'<path d="m4 14 11-7c2-1 5 2 4 4l-11 7c-3 1-6-2-4-4Zm2-1c3 0 4 3 2 5m-3-3 2 2"/>',
  browse:'<path d="M2.5 12s3.5-5.5 9.5-5.5 9.5 5.5 9.5 5.5-3.5 5.5-9.5 5.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/>',
  harvest:'<path d="M4 5c6-1 12 0 15 4-4-2-7-1-9 1m3-4L6 17c-.9 1.3.9 2.6 1.8 1.2L15 7"/>',
  inventory:'<path d="M5 9V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v1m-13 0h12l2 9H4l2-9Zm4 4h4"/>',
@@ -20,10 +23,10 @@ const svg=id=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const heights={tree:8.4,stone:1.6,stump:.78,shrub:1.35,grass:.86,fallen:.8,log:.65,flower:.65,mushroom:.72};
 const gainText=gain=>Object.entries(gain).map(([id,quantity])=>items[id].name+' +'+quantity).join(' · ');
 
-export function startHarvestUI(stage,{scene,state,commit,signal}){
+export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
  const hud=document.createElement('div');
  hud.className='beHarvestHUD';
- const modes={browse:'浏览',harvest:'开拓',inventory:'背包',craft:'制作'};
+ const modes={browse:'浏览',harvest:'开拓',inventory:'背包',craft:'制作',build:'建造'};
  hud.innerHTML='<div class="beHarvestToast" role="status" hidden></div>'+
   '<section class="beHarvestPanel" aria-label="家园物资" hidden></section>'+
   '<div class="beHarvestBar" aria-label="家园工具栏">'+Object.entries(modes).map(([id,label])=>
@@ -222,6 +225,12 @@ export function startHarvestUI(stage,{scene,state,commit,signal}){
   if(!button||crafting)return;
   if(button.hasAttribute('data-close')){close();return}
   const tab=button.dataset.tab;
+  if(tab==='build'){
+   if(collecting)return;
+   close();mode='browse';
+   scene.setHarvestMode(false);stage.classList.remove('beIslandHarvesting');render();
+   openBuild();return;
+  }
   if(tab==='browse'||tab==='harvest'){
    close();
    mode=tab;
