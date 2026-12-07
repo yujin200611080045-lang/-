@@ -16,6 +16,7 @@ const canine={size:.73,width:.29,length:.57,shoulder:.54,skull:[.328,.277,.32],h
 
 export const petBreeds={
  cat:{
+  quaternius:{name:'短毛猫',coats:[coat('原始毛色','#9393a0','#f0ece3','#4c4a50','#92a178','#b48c89')]},
   orange:{...feline,name:'橘猫',pattern:'tabby',coats:orange},
   ragdoll:{...feline,name:'布偶猫',size:.77,width:.29,length:.48,skull:[.328,.27,.33],earHeight:.21,tail:'plume',fur:.72,pattern:'point',
    coats:[coat('海豹重点','#e4d3b9','#f3e2c4','#756052','#79a1bd','#755965'),coat('蓝重点','#e6e0d4','#f3e9d7','#898b9c','#789cbe','#8d7183')]},
@@ -30,6 +31,8 @@ export const petBreeds={
  dog:{
   corgi:{...canine,name:'柯基',pattern:'corgi',coats:creams},
   shiba:{...canine,name:'柴犬',size:.79,width:.256,length:.48,shoulder:.63,legs:.38,head:[.824,.43],skull:[.30,.257,.323],earHeight:.255,earWidth:.13,tail:'curl',fur:.36,pattern:'urajiro',coats:orange},
+  husky:{name:'哈士奇',coats:[coat('原始毛色','#b5b0a5','#eee7dc','#444345','#929aa0','#4c4546')]},
+  pug:{name:'巴哥犬',coats:[coat('原始毛色','#bf975f','#dfc7a0','#47352f','#796b55','#362c26')]},
   golden:{...canine,name:'金毛',size:.89,width:.30,length:.565,shoulder:.67,legs:.41,head:[.843,.49],skull:[.331,.282,.342],muzzle:[.232,.16,.258],ear:'drop',earHeight:.35,earWidth:.15,tail:'plume',fur:.48,pattern:'golden',coats:creams},
   samoyed:{...canine,name:'萨摩耶',size:.88,width:.335,length:.53,shoulder:.65,legs:.37,head:[.85,.47],skull:[.346,.289,.332],muzzle:[.20,.151,.218],earHeight:.245,earWidth:.142,tail:'curl',fur:.79,pattern:'white',coats:white},
   bichon:{...canine,name:'比熊',size:.65,width:.266,length:.382,shoulder:.55,legs:.28,head:[.804,.370],skull:[.323,.295,.319],muzzle:[.177,.15,.161],ear:'puff',earHeight:.22,earWidth:.148,tail:'curl',fur:.94,pattern:'white',eyes:.92,coats:white},

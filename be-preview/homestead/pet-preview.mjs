@@ -1,6 +1,7 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {petAppearance,petBreeds} from './pet-breeds.mjs?v=1';
-import {createPetResources} from './pet-resources.mjs?v=1';
+import {petAppearance,petBreeds} from './pet-breeds.mjs?v=2';
+import {dogModelIds,modelKey} from './animal-models.mjs?v=1';
+import {createPetResources} from './pet-resources.mjs?v=2';
 
 function previewCanvas(canvas,signal){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
@@ -15,7 +16,7 @@ function previewCanvas(canvas,signal){
  const plane=new THREE.PlaneGeometry(18,18),floorMaterial=new THREE.MeshStandardMaterial({color:'#decdb1',roughness:.94});
  const floor=new THREE.Mesh(plane,floorMaterial);floor.rotation.x=-Math.PI/2;floor.position.y=-.014;scene.add(floor);
  const pointers=new Map();
- let yaw=.70,tilt=.28,zoom=1,focus=true,pet=null,state='idle',frame=0,last=0,time=0,width=0,height=0;
+ let yaw=.70,tilt=.28,zoom=1,face=false,pet=null,state='idle',frame=0,last=0,width=0,height=0;
  const limit=(n,min,max)=>Math.max(min,Math.min(n,max));
  function resize(){
   const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -26,14 +27,17 @@ function previewCanvas(canvas,signal){
  }
  function draw(now){
   resize();
-  const dt=last?Math.min(.055,(now-last)/1000):.04;last=now;time+=dt;
-  if(width&&height&&pet){
-   const type=pet.profile,radius=(focus?2.57:1.31)*(type.size/.73)*zoom/Math.min(1,camera.aspect+.17);
-   const lookY=(focus?.54:type.head[0]-.010)*type.size;
-   const z=focus?-.034:type.head[1]*type.size;
-   camera.position.set(Math.sin(yaw)*Math.cos(tilt)*radius,lookY+Math.sin(tilt)*radius,z+Math.cos(yaw)*Math.cos(tilt)*radius);
-   camera.lookAt(0,lookY,z);
-   pet.animate({dt,time,phase:time*9.8,speed:state==='walk'?.56:0,state});
+  const dt=last?Math.min(.055,(now-last)/1000):.04;last=now;
+  if(width&&height){
+   if(pet){
+    const {x,y,z}=pet.extent;
+    const diameter=Math.max(x,y,z);
+    const radius=diameter*(face?1.21:2.16)*zoom/Math.min(1,camera.aspect+.14);
+    const lookY=y*(face?.78:.49),lookZ=face?z*.25:0;
+    camera.position.set(Math.sin(yaw)*Math.cos(tilt)*radius,lookY+Math.sin(tilt)*radius,lookZ+Math.cos(yaw)*Math.cos(tilt)*radius);
+    camera.lookAt(0,lookY,lookZ);
+    pet.animate({dt,speed:state==='walk'?.55:state==='run'?1.1:0,state,preview:true});
+   }
    renderer.render(scene,camera);
   }
   frame=requestAnimationFrame(draw);
@@ -71,38 +75,66 @@ function previewCanvas(canvas,signal){
  });
  frame=requestAnimationFrame(draw);
  return {
-  load(row){pet?.dispose();pet=null;pet=models.load(row);pet.setDistance(0);scene.add(pet.root);time=0},
+  load(row){pet?.dispose();pet=models.load(row);pet.setDistance(0);scene.add(pet.root);return pet},
   pose(next){state=next;canvas.dataset.pose=next},
-  face(close){focus=!close;zoom=1;if(close){yaw=.26;tilt=.10}else{yaw=.70;tilt=.28}},
+  face(close){face=close;zoom=1;if(close){yaw=.26;tilt=.10}else{yaw=.70;tilt=.28}},
   dispose(){
    cancelAnimationFrame(frame);pet?.dispose();models.dispose();plane.dispose();floorMaterial.dispose();
    renderer.dispose();renderer.forceContextLoss();
   },
  };
 }
-export function openPetPreview(stage,{row,signal,apply,confirmLabel='保存外观'}){
+export function openPetPreview(stage,{row,signal,apply,confirmLabel=apply?'保存外观':'关闭预览'}){
  const local=new AbortController();
  const dialog=document.createElement('dialog');
  dialog.className='phone-panel bePetPreview';
- dialog.setAttribute('aria-label',row.kind==='cat'?'猫咪外观':'狗狗外观');
- dialog.innerHTML='<header><h2>宠物外观</h2><button type="button" data-dismiss aria-label="关闭外观预览">×</button></header>'+
+ dialog.setAttribute('aria-label','动物模型预览');
+ dialog.innerHTML='<header><h2>动物外观</h2><button type="button" data-dismiss aria-label="关闭外观预览">×</button></header>'+
   '<div class="bePetPortrait"><canvas tabindex="0" aria-label="实时 3D 宠物，拖动旋转，双指或滚轮缩放"></canvas></div>'+
   '<div class="bePetTools"><div class="bePetPoses" aria-label="预览动作">'+
-  '<button type="button" data-pose="idle">待机</button><button type="button" data-pose="walk">行走</button><button type="button" data-pose="sit">坐下</button></div>'+
+  '<button type="button" data-pose="idle">待机</button><button type="button" data-pose="walk">行走</button><button type="button" data-pose="run">奔跑</button><button type="button" data-pose="rest">休息</button></div>'+
   '<button type="button" data-face aria-pressed="false">查看面部</button></div>'+
-  '<div class="bePetFields"><label>品种<select data-breed></select></label><label>毛色<select data-coat></select></label></div>'+
+  '<div class="bePetFields" data-look-fields><label>品种<select data-breed></select></label><label>毛色<select data-coat></select></label></div>'+
   '<p role="status" data-note></p><button type="button" data-apply class="bePetApply"></button>';
  const q=selector=>dialog.querySelector(selector);
  const stageCanvas=q('canvas');
  const configs=petBreeds[row.kind];
- let look=petAppearance(row.kind,row.appearance,row.color),preview,working=false,closeFace=false;
- const label=q('[data-apply]');label.textContent=confirmLabel;
- for(const [id,type] of Object.entries(configs))q('[data-breed]').add(new Option(type.name,id,false,id===look.breed));
- function redraw(variants=false){
-  const coats=q('[data-coat]');
-  if(variants)coats.replaceChildren(...configs[look.breed].coats.map((coat,i)=>new Option(coat.name,i,false,i===look.coat)));
-  try{preview?.load({...row,appearance:look});if(preview)q('[data-note]').textContent=''}
-  catch{q('[data-note]').textContent='暂时无法渲染此模型'}
+ let look=petAppearance(row.kind,row.appearance,row.color),preview,working=false,closeFace=false,request=0;
+ const label=q('[data-apply]'),note=q('[data-note]'),breed=q('[data-breed]'),coat=q('[data-coat]');
+ const motionButtons=[...dialog.querySelectorAll('[data-pose]')];
+ label.textContent=confirmLabel;
+ label.disabled=Boolean(apply);
+ q('[data-look-fields]').hidden=!configs;
+ coat.disabled=true;
+ if(configs){
+  const options=row.kind==='dog'?dogModelIds:['quaternius'];
+  if(!row.appearance&&look)look={breed:options[0],coat:0};
+  if(look&&!options.includes(look.breed))breed.add(new Option(configs[look.breed].name+'（存档）',look.breed,false,true));
+  for(const id of options)breed.add(new Option(row.kind==='cat'?'Quaternius 猫咪':configs[id].name,id,false,id===look.breed));
+  coat.add(new Option('资源原始毛色','0'));
+ }
+ async function redraw(){
+  if(!preview)return;
+  const ticket=++request;
+  for(const button of motionButtons)button.disabled=true;
+  label.disabled=Boolean(apply);
+  note.textContent='正在载入 3D 模型…';
+  stageCanvas.dataset.modelStatus='loading';
+  const rig=preview.load({...row,appearance:look});
+  const ready=await rig.ready;
+  if(local.signal.aborted||ticket!==request)return;
+  stageCanvas.dataset.modelStatus=ready?'ready':'error';
+  if(!ready){
+   note.textContent='无法载入本地 3D 模型。请关闭后重试。';
+   return;
+  }
+  stageCanvas.dataset.animalModel=rig.key;
+  const usesAlternate=row.kind==='dog'&&look?.breed!==modelKey({...row,appearance:look});
+  note.textContent=usesAlternate?'这个品种的专属模型待补齐。当前展示柴犬，存档品种依然保留。'
+   :row.kind==='cat'&&look?.breed!=='quaternius'?'当前展示通用猫咪模型，存档品种依然保留。':'';
+  for(const button of motionButtons)button.disabled=!rig.motions.includes(button.dataset.pose);
+  label.disabled=false;
+  pose('idle');
  }
  function pose(state){
   for(const button of dialog.querySelectorAll('[data-pose]'))button.setAttribute('aria-pressed',String(button.dataset.pose===state));
@@ -114,8 +146,8 @@ export function openPetPreview(stage,{row,signal,apply,confirmLabel='保存外�
  }
  stage.append(dialog);dialog.showModal();
  try{preview=previewCanvas(stageCanvas,local.signal)}
- catch{q('[data-note]').textContent='这台设备暂时无法打开实时 3D 预览，仍可选择外观。'}
- redraw(true);pose('idle');
+ catch{q('[data-note]').textContent='这台设备暂时无法打开实时 3D 预览。'}
+ void redraw();pose('idle');
  dialog.addEventListener('close',dispose,{signal:local.signal,once:true});
  signal.addEventListener('abort',dispose,{signal:local.signal,once:true});
  dialog.addEventListener('click',async event=>{
@@ -128,17 +160,17 @@ export function openPetPreview(stage,{row,signal,apply,confirmLabel='保存外�
    button.setAttribute('aria-pressed',String(closeFace));button.textContent=closeFace?'回到全身':'查看面部';
   }
   if(button.hasAttribute('data-apply')){
-   working=true;label.disabled=true;q('[data-breed]').disabled=q('[data-coat]').disabled=true;
+   if(!apply){dialog.close();return}
+   working=true;label.disabled=breed.disabled=true;
    try{await apply(look);if(!local.signal.aborted)dialog.close()}
    catch(error){if(!local.signal.aborted)q('[data-note]').textContent=error.message}
-   finally{working=false;label.disabled=false;q('[data-breed]').disabled=q('[data-coat]').disabled=false}
+   finally{working=false;label.disabled=breed.disabled=false}
   }
  },{signal:local.signal});
  dialog.addEventListener('change',event=>{
   if(event.target.matches('[data-breed]')){
-   look={breed:event.target.value,coat:0};redraw(true);
-  }else if(event.target.matches('[data-coat]')){
-   look={...look,coat:Number(event.target.value)};redraw();
+   if(look?.breed!==event.target.value)look={breed:event.target.value,coat:0};
+   void redraw();
   }
  },{signal:local.signal});
  dialog.addEventListener('cancel',event=>{if(working)event.preventDefault()},{signal:local.signal});

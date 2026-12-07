@@ -3,7 +3,7 @@ import {localPoint,worldPoint,normalizeAngle} from './build-transform.mjs?v=1';
 import {describePlan,makeId} from './build-plan.mjs?v=3';
 import {canClearPlant,intersectVolumes,objectsInVolumes,siteVolumes} from './build-space.mjs?v=2';
 import {planSiteClear,spendMaterials,toolAvailable} from './harvest.mjs?v=8';
-import {readAnimals} from './animals-state.mjs?v=2';
+import {readAnimals} from './animals-state.mjs?v=3';
 import {readFarm,rekeyFarm} from './farm-state.mjs?v=1';
 import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=1';
 
