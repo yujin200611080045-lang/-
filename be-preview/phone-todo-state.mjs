@@ -42,7 +42,6 @@ export function readTodo(input,day=todoDay()){
   const start=isDay(item.day)?item.day:day;
   const completed=isDay(item.completed)?item.completed:'';
   list.push({id,text,day:start,repeat:item.repeat===true,completed});
-  if(list.length===taskLimit)break;
  }
  return list;
 }
@@ -53,11 +52,10 @@ export function updateTodo(tasks,action,day=todoDay()){
  const {id,type}=action;
  const index=tasks.findIndex(task=>task.id===id);
  if(type==='add'){
-  const current=tasks.filter(task=>task.repeat||!task.completed||task.completed>=day);
-  if(current.length>=taskLimit)throw new Error('待办已满，请先删除一些任务。');
+  if(tasksForDay(tasks,day).length>=taskLimit)throw new Error('今日待办已满，请先移除一些任务。');
   const text=action.text.trim().slice(0,100);
   if(!text)throw new Error('请输入待办内容。');
-  return [...current,{id,text,day,repeat:action.repeat===true,completed:''}];
+  return [...tasks,{id,text,day,repeat:action.repeat===true,completed:''}];
  }
  if(index<0)throw new Error('找不到这条待办。');
  const task=tasks[index];
