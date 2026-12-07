@@ -1,4 +1,4 @@
-import {todoAppearance} from './phone-todo-state.mjs?v=1';
+import {todoAppearance} from './phone-todo-state.mjs?v=2';
 import {courseAppearance} from './phone-courses.mjs?v=1';
 
 export const apps=[

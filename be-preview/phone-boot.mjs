@@ -1,9 +1,9 @@
 import * as chatContrast from './chat-contrast.mjs?v=13';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs';
-import * as desktop from './phone-desktop.mjs?v=14';
+import * as desktop from './phone-desktop.mjs?v=15';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=2';
-import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=1';
+import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=2';
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
 import { mountSchedule } from './phone-schedule.mjs?v=1';
 import { createPhoneWeather } from './phone-weather.mjs?v=01';
