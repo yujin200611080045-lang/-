@@ -1,4 +1,5 @@
 .beTodoWidget.beWidget{
+ position:relative;
  width:50%;
  aspect-ratio:1;
  box-sizing:border-box;
@@ -21,6 +22,10 @@
 .beTodoWidget[data-todo-preview]{
  width:min(100%,190px);
  justify-self:center;
+ overflow:hidden;
+ isolation:isolate;
+ contain:paint;
+ touch-action:auto;
  background:linear-gradient(rgb(0 0 0 / .2),rgb(0 0 0 / .2)),var(--todo-preview-wallpaper,none) center/cover,#15151b;
  padding:12px;
 }
@@ -135,6 +140,9 @@
 }
 .beTodoCheck[aria-checked="true"] svg{visibility:visible}
 #shell .beTodoWidget .beTodoTaskText{
+ display:block;
+ align-self:center;
+ min-width:0;
  font-size:var(--todo-font);
  line-height:1.05;
  text-align:left;
@@ -148,11 +156,10 @@
  display:grid;
  align-content:center;
  justify-items:center;
- gap:4px;
+ text-align:center;
  opacity:.82;
  font-size:var(--todo-font);
 }
-#shell .beTodoEmpty button{min-width:32px;min-height:28px}
 .beTodoError{
  position:absolute;
  bottom:0;
@@ -191,3 +198,15 @@
 .beTodoActions{display:flex;gap:7px;justify-content:flex-end}
 #shell .beTodoActions button{width:auto;flex:1 1 0;margin:0}
 #shell .beTodoDialog output{float:right;opacity:.72}
+
+#shell .beScheduleSections{
+ display:flex;
+ gap:8px;
+ max-width:540px;
+ margin:0 auto 14px;
+}
+#shell .beScheduleSections button{min-height:42px;margin:0}
+#shell .beScheduleSections button[aria-pressed="true"]{background:#eeece7;color:#141414;border-color:#eeece7}
+#shell [data-schedule-panel][hidden]{display:none!important}
+#shell .beScheduleTodos [data-todo-add]{width:100%;min-height:42px;margin:10px 0}
+#shell .beScheduleTodos .beCourseList li{display:grid;gap:7px;padding:10px}
