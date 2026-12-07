@@ -24,6 +24,7 @@ export const styles=[
  {id:'outline',name:'磨砂玻璃',description:'圆角方框和线描图标'},
  {id:'stamp',name:'印章',description:'浅底圆形和 Tabler 图标'},
  {id:'smoked',name:'烟灰玻璃',description:'无底板、烟灰透明符号与银白折射'},
+ {id:'vellum',name:'半透硫酸纸',description:'轻薄半透明纸底与细墨线'},
 ];
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
