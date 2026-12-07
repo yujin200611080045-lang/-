@@ -1,0 +1,247 @@
+import {adjacentCourse,clamp,courseAppearance,courseStatus,courseTimes,currentCourse,readCourses} from './phone-courses.mjs?v=1';
+import {chooseInk,loadWallpaper,mix,wallpaperSampler} from './chat-contrast.mjs?v=13';
+
+const rgb=hex=>hex.slice(1).match(/../g).map(c=>parseInt(c,16));
+const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sampleX=[.15,.32,.5,.68,.85],sampleY=[.23,.5,.77];
+const colors={light:'#ffffff',dark:'#0d0f12'};
+export function courseTileMarkup(preview=false){
+ return '<div class="beCourseWidget beWidget"'+(preview?'':' data-desktop-item="courses" tabindex="0" role="group" aria-label="课程卡片，向上滑看下一节，向下滑看上一节"')+'></div>';
+}
+
+export function mountCourseWidget(root,{courses,appearance,wallpaper='',preview=false}={}){
+ const controller=new AbortController(),{signal}=controller;
+ const css=root.style;
+ const data=readCourses(courses);
+ let settings=courseAppearance(appearance),current;
+ let cards=[],offset=0,drag=null,manual=false,active=!preview,frame=0,timer=0,toneFrame=0;
+ let sources=[null,null],readToken=0,tone,accessText='',lastWheel=0;
+ const stage=document.createElement('div');
+ stage.className='beCourseStage';
+ const spoken=document.createElement('span');
+ spoken.className='beCourseSpoken';
+ if(!preview){spoken.role='status';spoken.setAttribute('aria-atomic','true')}
+ root.append(stage,spoken);
+ if(preview){
+  root.dataset.coursePreview='true';
+  css.setProperty('--be-course-preview-wallpaper',wallpaper?'url("'+wallpaper+'")':'none');
+ }
+ const placeText=(card,selector,text)=>{
+  const el=card.querySelector(selector);
+  el.textContent=text;
+  el.hidden=!text;
+ };
+ function markText(card,item,now){
+  const course=item.course;
+  placeText(card,'.beCourseName',course?.name??item.label);
+  placeText(card,'.beCourseTime',course?courseTimes(item,now):'');
+  placeText(card,'.beCourseStatus',course&&settings.status?courseStatus(item,now):'');
+  placeText(card,'.beCourseLocation',settings.location?course?.location??'':'');
+  placeText(card,'.beCourseTeacher',settings.teacher?course?.teacher??'':'');
+  card.querySelector('.beCourseMeta').hidden=!course||!((settings.location&&course.location)||(settings.teacher&&course.teacher));
+  card.classList.toggle('beCourseEmpty',!course);
+ }
+ function relativeEntries(){
+  const before=adjacentCourse(data,current,-1),after=adjacentCourse(data,current,1);
+  return [before?adjacentCourse(data,before,-1):null,before,current,after,after?adjacentCourse(data,after,1):null];
+ }
+ function build(now){
+  const existing=new Map(cards.map(card=>[card.item.key,card]));
+  cards=relativeEntries().flatMap((item,i)=>{
+   if(!item)return [];
+   const slot=i-2;
+   const card=existing.get(item.key)??{element:document.createElement('article')};
+   if(!card.element.parentNode){
+    card.element.className='beCourseCard';
+    card.element.innerHTML='<div class="beCourseText"><div class="beCourseName"></div><div class="beCourseSchedule"><span class="beCourseTime"></span><span class="beCourseStatus"></span></div><div class="beCourseMeta"><span class="beCourseLocation"></span><span class="beCourseTeacher"></span></div></div>';
+    stage.append(card.element);
+   }
+   card.item=item;card.slot=slot;
+   existing.delete(item.key);
+   markText(card.element,item,now);
+   return [card];
+  });
+  for(const card of existing.values())card.element.remove();
+  const text=current.course
+   ?[current.course.name,courseTimes(current,now),settings.status?courseStatus(current,now):'',settings.location?current.course.location:'',settings.teacher?current.course.teacher:''].filter(Boolean).join('，')
+   :current.label;
+  if(text!==accessText){spoken.textContent=text;accessText=text}
+  paint();
+ }
+ function paint(){
+  for(const {element,slot} of cards){
+   const position=slot-offset,distance=Math.abs(position);
+   const step=clamp(distance,0,1);
+   const width=1-(1-settings.stack/100)*step;
+   // Account for the back card shrinking in height so the exposed edge stays configurable.
+   const deltaY=position*(settings.peek+layoutHeight*(1-settings.stack/100)*.5);
+   const depth=(1-.29*step)*clamp((1.62-distance)*4,0,1);
+   element.style.transform='translate3d(0,'+deltaY.toFixed(2)+'px,0) scale('+width.toFixed(3)+')';
+   element.style.zIndex=String(Math.round(60-distance*25));
+   element.style.setProperty('--be-course-depth',depth.toFixed(3));
+   element.style.setProperty('--be-course-reveal',clamp((.81-distance)*2.8,0,1).toFixed(3));
+   element.dataset.front=distance<.5?'true':'false';
+   element.hidden=distance>=1.62;
+   element.setAttribute('aria-hidden','true');
+  }
+ }
+ let layoutHeight=0;
+ function applySettings(value){
+  settings=courseAppearance(value);
+  root.dataset.courseFont=settings.font;
+  css.setProperty('--be-course-tint',rgb(settings.tint).join(' '));
+  css.setProperty('--be-course-opacity',settings.opacity/100);
+  css.setProperty('--be-course-blur',settings.blur+'px');
+  css.setProperty('--be-course-radius',settings.radius+'px');
+  css.setProperty('--be-course-size',settings.fontSize+'px');
+  css.setProperty('--be-course-meta-size',clamp(Math.round(settings.fontSize*.48+1),10,15)+'px');
+  css.setProperty('--be-course-peek',settings.peek+'px');
+  css.setProperty('--be-course-picture',settings.image?'url("'+settings.image+'")':'none');
+  css.setProperty('--be-course-picture-opacity',settings.image?'.68':'0');
+  css.setProperty('--be-course-ink',settings.autoInk?colors[tone]??colors.light:settings.ink);
+  css.setProperty('--be-course-veil','transparent');
+  layoutHeight=stage.clientHeight;
+  const token=++readToken;
+  Promise.all([wallpaper?loadWallpaper(wallpaper):null,settings.image?loadWallpaper(settings.image):null])
+   .then(rasters=>{if(!signal.aborted&&token===readToken){sources=rasters;scheduleTone()}});
+ }
+ function sampleTone(){
+  toneFrame=0;
+  if(!settings.autoInk||!root.isConnected||!root.clientWidth)return;
+  const bounds=stage.getBoundingClientRect();
+  if(!bounds.width||!bounds.height)return;
+  const view=preview?root.getBoundingClientRect():{left:0,top:0,width:document.documentElement.clientWidth,height:document.documentElement.clientHeight};
+  const backdrop=wallpaperSampler(sources[0],view),image=wallpaperSampler(sources[1],bounds),tint=rgb(settings.tint);
+  const samples=sampleX.flatMap(x=>sampleY.map(y=>{
+   const px=bounds.left+bounds.width*x,py=bounds.top+bounds.height*y;
+   const wall=mix(backdrop(px,py),[0,0,0],.20);
+   const base=sources[1]?mix(wall,image(px,py),.68):wall;
+   return mix(base,tint,settings.opacity/100);
+  }));
+  const result=chooseInk(samples,tone,true);
+  tone=result.name;
+  css.setProperty('--be-course-ink',colors[tone]);
+  css.setProperty('--be-course-veil',tone==='light'
+   ?'rgb(13 15 18 / '+result.opacity+')':'rgb(255 255 255 / '+result.opacity+')');
+ }
+ function scheduleTone(){if(!toneFrame)toneFrame=requestAnimationFrame(sampleTone)}
+ function cancelMotion(){
+  if(drag&&root.hasPointerCapture?.(drag.id))root.releasePointerCapture(drag.id);
+  drag=null;offset=0;
+  cancelAnimationFrame(frame);frame=0;
+ }
+ function update(now=new Date()){
+  if(!manual&&!drag&&!frame){
+   const next=currentCourse(data,now);
+   if(next.key!==current?.key){current=next;build(now);return}
+  }
+  for(const {element,item} of cards)markText(element,item,now);
+ }
+ function tick(){
+  clearTimeout(timer);
+  if(signal.aborted||preview||!active||document.hidden)return;
+  update();
+  timer=setTimeout(tick,60020-Date.now()%60000);
+ }
+ function reset(){
+  cancelMotion();manual=false;
+  const now=new Date();
+  current=currentCourse(data,now);
+  build(now);scheduleTone();tick();
+ }
+ function setActive(value){
+  if(active===value)return;
+  active=value;reset();
+ }
+ function setAppearance(value){
+  applySettings(value);reset();
+ }
+ function advance(direction){
+  if(frame||drag)return;
+  const next=adjacentCourse(data,current,direction);
+  settle(next?direction:0,next);
+ }
+ function settle(target,next){
+  const start=offset;
+  if(next)manual=true;
+  const finish=()=>{
+   offset=0;frame=0;
+   if(next){current=next;build(new Date())}else paint();
+  };
+  if(reduced()||Math.abs(target-start)<.006){finish();return}
+  const started=performance.now(),duration=settings.speed;
+  function draw(now){
+   const t=clamp((now-started)/duration,0,1);
+   const ease=1-(1-t)**3*(1-1.11*t);
+   offset=start+(target-start)*ease;paint();
+   if(t<1)frame=requestAnimationFrame(draw);else finish();
+  }
+  frame=requestAnimationFrame(draw);
+ }
+ function listen(target,type,handler,options){target.addEventListener(type,handler,{...options,signal})}
+ const observer=new ResizeObserver(()=>{
+  layoutHeight=stage.clientHeight;paint();scheduleTone();
+ });
+ observer.observe(root);
+ if(!preview){
+  const viewport=root.closest('.beDesktopPages'),page=root.closest('.beDesktopPage');
+  if(page)listen(page,'scroll',scheduleTone,{passive:true});
+  if(viewport)listen(viewport,'scroll',scheduleTone,{passive:true});
+  listen(document,'visibilitychange',()=>{if(document.hidden){clearTimeout(timer);cancelMotion();paint()}else{tick();scheduleTone()}});
+  listen(window,'pageshow',()=>{tick();scheduleTone()});
+  listen(root,'pointerdown',event=>{
+   if(!active||!event.isPrimary||event.button!==0||frame||root.dataset.beDragging)return;
+   drag={id:event.pointerId,x:event.clientX,y:event.clientY,axis:'',time:performance.now(),previousY:event.clientY,velocity:0};
+  });
+  listen(root,'pointermove',event=>{
+   if(event.pointerId!==drag?.id)return;
+   if(root.dataset.beDragging){drag=null;offset=0;paint();return}
+   const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+   if(!drag.axis){
+    if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
+    if(Math.abs(dx)>=Math.abs(dy)){drag=null;return}
+    drag.axis='vertical';
+    root.dispatchEvent(new Event('be-widget-swipe',{bubbles:true}));
+    try{root.setPointerCapture(event.pointerId)}catch{}
+   }
+   if(event.cancelable)event.preventDefault();
+   const now=performance.now();
+   drag.velocity=.6*drag.velocity+.4*(drag.previousY-event.clientY)/Math.max(10,now-drag.time);
+   drag.time=now;drag.previousY=event.clientY;
+   const value=-dy/Math.max(62,layoutHeight*.61),dir=Math.sign(value);
+   const canAdvance=cards.some(({slot})=>slot===dir);
+   offset=canAdvance?clamp(value,-1.08,1.08):value*.27/(1+Math.abs(value));
+   paint();
+  });
+  function end(event,cancel=false){
+   if(event.pointerId!==drag?.id)return;
+   const state=drag;drag=null;
+   if(state.axis!=='vertical')return;
+   const velocity=performance.now()-state.time>90?0:state.velocity;
+   const direction=Math.sign(offset);
+   const travels=Math.abs(offset)>=.43||Math.abs(offset)>.18&&direction*velocity>.36;
+   const next=!cancel&&travels?adjacentCourse(data,current,direction):null;
+   settle(next?direction:0,next);
+  }
+  listen(root,'pointerup',event=>end(event));
+  listen(root,'pointercancel',event=>end(event,true));
+  listen(root,'lostpointercapture',event=>end(event,true));
+  for(const type of ['contextmenu','selectstart','dragstart'])listen(root,type,event=>event.preventDefault());
+  listen(root,'keydown',event=>{
+   if(event.altKey||event.ctrlKey||event.metaKey||!['ArrowUp','ArrowDown','Home'].includes(event.key))return;
+   event.preventDefault();
+   if(event.key==='Home')reset();else advance(event.key==='ArrowDown'?1:-1);
+  });
+  listen(root,'wheel',event=>{
+   if(!active||Math.abs(event.deltaY)<=Math.abs(event.deltaX)||event.altKey||event.ctrlKey)return;
+   event.preventDefault();
+   if(Date.now()-lastWheel<settings.speed+70)return;
+   lastWheel=Date.now();advance(event.deltaY>0?1:-1);
+  },{passive:false});
+ }
+ applySettings(settings);reset();
+ return {
+  setActive,setAppearance,
+  dispose(){controller.abort();observer.disconnect();cancelMotion();clearTimeout(timer);cancelAnimationFrame(toneFrame);root.replaceChildren()},
+ };
+}
