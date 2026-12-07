@@ -1,11 +1,12 @@
-import {items} from './harvest.mjs?v=7';
+import {outdoorCategories} from './outdoor-catalog.mjs?v=1';
+import {items} from './harvest.mjs?v=8';
 import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=3';
 import {openBuildingEditor} from './build-editor.mjs?v=4';
 import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=3';
 import {renderBuildingThumbnails} from './build-preview.mjs?v=4';
 import {areaText,floorArea} from './build-measure.mjs?v=3';
 
-import {placementReport,planConstruction} from './build-site.mjs?v=2';
+import {placementReport,planConstruction} from './build-site.mjs?v=3';
 import {houseCenter} from './build-space.mjs?v=2';
 import {normalizeAngle,poseAngle,rotateXZ} from './build-transform.mjs?v=1';
 
@@ -19,7 +20,7 @@ export function announce(stage,text){
  noticeTimer=setTimeout(()=>label.remove(),2400);
 }
 
-export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal}){
+export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOutdoor,signal}){
  let overlay,editor,placement,pointer,pendingFrame=0,paintFrame=0,savePending=false,stopThumbnails,activeTab='presets';
  let presets;
  const thumbnails=new Map();
@@ -58,7 +59,8 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal
   const root=makeRoot('beBuildBoard');
   root.setAttribute('aria-label','建造管理');
   root.innerHTML='<header class="beBuildHead"><button type="button" data-build-back>返回岛屿</button><strong>建造</strong><span></span></header>'+
-   '<div class="beBuildTabs" role="navigation" aria-label="建造分类"><button type="button" data-build-tab="presets">预设图纸</button><button type="button" data-build-tab="drafts">我的图纸</button><button type="button" data-new-plan>自由设计</button></div>'+
+   '<div class="beBuildTabs" role="navigation" aria-label="房屋图纸"><button type="button" data-build-tab="presets">预设图纸</button><button type="button" data-build-tab="drafts">我的图纸</button><button type="button" data-new-plan>自由设计</button></div>'+
+   '<div class="beOutdoorCategories" aria-label="户外建造">'+Object.entries(outdoorCategories).map(([key,label])=>'<button type="button" data-outdoor-category="'+key+'">'+label+'</button>').join('')+'</div>'+
    '<div class="beBuildLists"><div data-preset-grid aria-label="预设图纸"></div><div data-saved-plans hidden><h2>我的图纸</h2><div data-blueprints></div><h2>已有建筑</h2><div data-buildings></div></div><p role="status"></p></div>';
   const drafts=root.querySelector('[data-blueprints]'),existing=root.querySelector('[data-buildings]'),status=root.querySelector('[role=status]');
   const gallery=root.querySelector('[data-preset-grid]'),saved=root.querySelector('[data-saved-plans]');
@@ -126,6 +128,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal
    if(!dom||savePending)return;
    if(dom.hasAttribute('data-build-back')){release();scene.setPaused(false);return}
    if(dom.dataset.buildTab){activeTab=dom.dataset.buildTab;selectTab();return}
+   if(dom.dataset.outdoorCategory){release();openOutdoor(dom.dataset.outdoorCategory);return}
    if(dom.hasAttribute('data-new-plan')){activeTab='drafts';edit(newPlan());return}
    if(dom.dataset.preset){
     const preset=presets.find(item=>item.id===dom.dataset.preset);

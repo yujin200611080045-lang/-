@@ -1,4 +1,7 @@
+import {farmItems} from './farm-catalog.mjs?v=1';
+
 export const items={
+ ...farmItems,
  log:{name:'原木',icon:'log'},
  root:{name:'根木',icon:'root'},
  firewood:{name:'柴火',icon:'firewood'},
@@ -17,6 +20,7 @@ export const tools={
  pick:{name:'石镐'},
  shovel:{name:'铲子'},
  hands:{name:'双手'},
+ hoe:{name:'锄头'},
 };
 export const recipes={
  plank:{material:'log',cost:1,yield:4},
@@ -88,6 +92,11 @@ function credit(inventory,gain){
   inventory[id]=amount;
  }
 }
+export function receiveMaterials(inventory,gain){
+ const next={...inventory};
+ credit(next,gain);
+ return next;
+}
 export function planCraft(state,id,quantity){
  const recipe=Object.hasOwn(recipes,id)?recipes[id]:null;
  if(!recipe||!Number.isSafeInteger(quantity)||quantity<=0)throw new Error('请输入有效的制作数量');
@@ -97,7 +106,7 @@ export function planCraft(state,id,quantity){
  return {state:{...state,inventory},gain};
 }
 export function readTools(value){
- return Array.isArray(value)?Object.keys(tools).filter(id=>value.includes(id)):Object.keys(tools);
+ return Array.isArray(value)?Object.keys(tools).filter(id=>id==='hoe'||value.includes(id)):Object.keys(tools);
 }
 export function toolAvailable(state,id){return state.tools.includes(id)}
 function applyHarvest(state,world,group,{collectFallen=false}={}){

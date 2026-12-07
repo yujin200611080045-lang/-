@@ -1,4 +1,4 @@
-import {announce} from './build-app.mjs?v=4';
+import {announce} from './build-app.mjs?v=5';
 
 export function attachBuildingInteractions(stage,{scene,state,commit,building,signal,firstPerson,approach}){
  const canvas=stage.querySelector('canvas');
