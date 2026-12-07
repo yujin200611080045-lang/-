@@ -23,6 +23,7 @@ export const styles=[
  {id:'paper',name:'撕纸',description:'原来的纸片和手绘图标'},
  {id:'outline',name:'磨砂玻璃',description:'圆角方框和线描图标'},
  {id:'stamp',name:'印章',description:'浅底圆形和 Tabler 图标'},
+ {id:'smoked',name:'烟灰玻璃',description:'无底板、烟灰透明符号与银白折射'},
 ];
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
@@ -84,7 +85,7 @@ export function normalizeDesktop(input){
   dock: Array.isArray(input?.dock)
    ? [...new Set(input.dock.filter(id=>dockApps.some(([key])=>key===id)))].slice(0,dockLimit)
    : [...defaultDock],
-  style:styles.some(s=>s.id===input?.style)?input.style:'outline',
+  style:styles.some(s=>s.id===input?.style)?input.style:'smoked',
   note:typeof input?.note==='string'?input.note.slice(0,240):'',
   mountainColors:normalizeMountainColors(input?.mountainColors),
   courseAppearance:courseAppearance(input?.courseAppearance),
