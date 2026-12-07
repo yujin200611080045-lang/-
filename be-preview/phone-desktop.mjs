@@ -1,8 +1,10 @@
+import {courseAppearance} from './phone-courses.mjs?v=1';
+
 export const apps=[
  ['social','聊天'],['outing','外出'],['game','游戏'],['album','相册'],
  ['cards','角色卡'],['masks','面具'],['individual','个体档案'],['research','实验室'],
  ['settings','设置'],['beautify','美化'],['worldbook','世界书'],['presets','预设'],
- ['inspectphone','查手机'],['diary','日记'],['memorybucket','记忆桶'],['homestead','家园'],
+ ['inspectphone','查手机'],['diary','日记'],['memorybucket','记忆桶'],['homestead','家园'],['schedule','日程'],
 ];
 export const dockApps=apps.filter(([id])=>id!=='album');
 export const dockLimit=4;
@@ -13,6 +15,7 @@ export const widgets=[
  {id:'weather',name:'倒悬山脉',description:'显示本地天气与高低温。'},
  {id:'calendar',name:'迷你日历',description:'每月日历，标出今天。'},
  {id:'note',name:'桌面便签',description:'点便签就能写，随账号同步。'},
+ {id:'courses',name:'课程卡片',description:'滑动查看课表，自动定位当前课程。'},
 ];
 export const styles=[
  {id:'paper',name:'撕纸',description:'原来的纸片和手绘图标'},
@@ -21,7 +24,7 @@ export const styles=[
 ];
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
-const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead']);
+const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead','schedule']);
 const original=['clock','weather',...appIds.filter(id=>!secondPageApps.has(id))];
 
 export const mountainLayers=[
@@ -56,6 +59,7 @@ export function normalizeDesktop(input){
   style:styles.some(s=>s.id===input?.style)?input.style:'outline',
   note:typeof input?.note==='string'?input.note.slice(0,240):'',
   mountainColors:normalizeMountainColors(input?.mountainColors),
+  courseAppearance:courseAppearance(input?.courseAppearance),
  };
 }
 export function keepDockPositions(previous,visible,dock){
@@ -381,6 +385,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
   return Boolean(press.ghost);
  }
 
+ viewport.addEventListener('be-widget-swipe',e=>{if(press&&press.tile===getTile(e.target)&&!press.ghost)finish()});
  viewport.addEventListener('touchstart',e=>{
   if(e.touches.length!==1){finish();return}
   const p=e.changedTouches[0];
@@ -456,6 +461,7 @@ const tabler={
  diary:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18m3-13h4m-4 4h4m-4 4h2"/>',
  memorybucket:'<path d="M5 8h14l-2 12H7L5 8Zm3 0a4 4 0 0 1 8 0m-5 5h2m-1-1v2"/>',
  homestead:'<path d="m3 11 9-8 9 8M5 10v10h14V10m-9 10v-6h4v6"/>',
+ schedule:'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-12 4h3m-3 3h6"/>',
  calendar:"<path d=\"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12\" /><path d=\"M16 3v4\" /><path d=\"M8 3v4\" /><path d=\"M4 11h16\" />",
  note:"<path d=\"M13 20l7 -7\" /><path d=\"M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7\" />",
 };

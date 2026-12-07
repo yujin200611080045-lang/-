@@ -1,0 +1,106 @@
+#shell .beCourseWidget{
+ position:relative;min-width:0;width:100%;height:clamp(148px,20dvh,178px);
+ grid-column:1/-1;align-self:center;box-sizing:border-box;
+ color:var(--be-course-ink,#fff);touch-action:pan-x;user-select:none;-webkit-user-select:none;
+ -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+}
+#shell .beDesktop .beCourseWidget[data-desktop-item]{touch-action:pan-x}
+#shell .beCourseWidget[data-course-preview]::before{
+ content:"";position:absolute;inset:0;border-radius:12px;
+ background:linear-gradient(#0003,#0003),var(--be-course-preview-wallpaper,none) center/cover no-repeat,#0c1010;
+}
+#shell .beCourseWidget:focus-visible{outline:1px solid currentColor;outline-offset:4px;border-radius:var(--be-course-radius,22px)}
+#shell .beCourseStage{
+ position:absolute;inset:calc(var(--be-course-peek,15px) + 3px) 0;
+ pointer-events:none;
+}
+#shell .beCourseCard{
+ position:absolute;inset:0 2px;display:flex;align-items:center;
+ box-sizing:border-box;border-radius:var(--be-course-radius,22px);
+ color:inherit;transform-origin:center;pointer-events:none;
+}
+#shell .beCourseCard[hidden],#shell .beCourseCard [hidden],#shell :is(.beCourseEditor,.beScheduleApp) [hidden]{display:none!important}
+#shell .beCourseCard::before,#shell .beCourseCard::after{
+ content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+}
+#shell .beCourseCard::before{
+ background:var(--be-course-veil,transparent);
+ background-color:rgb(var(--be-course-tint,255 255 255) / var(--be-course-opacity,.14));
+ -webkit-backdrop-filter:blur(var(--be-course-blur,19px)) saturate(1.12);
+ backdrop-filter:blur(var(--be-course-blur,19px)) saturate(1.12);
+ box-shadow:0 2px 5px #00000010;
+ opacity:var(--be-course-depth,1);
+}
+#shell .beCourseCard::after{
+ background-image:var(--be-course-picture,none);background-size:cover;background-position:center;
+ opacity:calc(var(--be-course-picture-opacity,0)*var(--be-course-depth,1));
+}
+#shell .beCourseCard[data-front=false]::before{
+ -webkit-backdrop-filter:blur(calc(var(--be-course-blur,19px) * .63)) saturate(.96);
+ backdrop-filter:blur(calc(var(--be-course-blur,19px) * .63)) saturate(.96);
+}
+#shell .beCourseText{
+ z-index:1;position:relative;box-sizing:border-box;width:100%;min-width:0;
+ padding:9px clamp(13px,4vw,23px);display:grid;gap:5px;text-align:left;
+ border-radius:inherit;opacity:var(--be-course-reveal,1);
+ color:inherit;font-family:system-ui,"PingFang SC",sans-serif;
+}
+#shell .beCourseText::before{
+ content:"";position:absolute;inset:0;border-radius:inherit;background:var(--be-course-veil,transparent);
+ z-index:-1;mask-image:radial-gradient(ellipse at center,#000 15%,transparent 94%);
+}
+#shell .beCourseWidget[data-course-font=serif] .beCourseText{font-family:"Noto Serif SC","Songti SC",serif}
+#shell .beCourseWidget[data-course-font=rounded] .beCourseText{font-family:ui-rounded,"Hiragino Maru Gothic ProN","PingFang SC",sans-serif}
+#shell .beCourseWidget[data-course-font=mono] .beCourseText{font-family:ui-monospace,"SFMono-Regular","PingFang SC",monospace}
+#shell .beCourseText :is(.beCourseName,.beCourseTime,.beCourseStatus,.beCourseLocation,.beCourseTeacher){
+ min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#shell .beCourseName{font-weight:650;font-size:var(--be-course-size,22px);letter-spacing:-.035em;line-height:1.14}
+#shell .beCourseSchedule,#shell .beCourseMeta{
+ display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+ font-size:var(--be-course-meta-size,12px);line-height:1.25;
+}
+#shell .beCourseTime{font-variant-numeric:tabular-nums}
+#shell .beCourseStatus{flex:none;font-weight:550}
+#shell .beCourseLocation{flex:1 1 auto}
+#shell .beCourseTeacher{max-width:42%;text-align:right}
+#shell .beCourseEmpty .beCourseText{text-align:center}
+#shell .beCourseEmpty .beCourseName{font-size:min(21px,var(--be-course-size,22px));font-weight:520}
+#shell .beCourseSpoken{
+ position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+#shell .beWidgetPreview .beCourseWidget{height:120px}
+#shell .beWidgetPreview .beCourseText{padding:6px 8px;gap:3px}
+#shell .beWidgetPreview .beCourseName{font-size:clamp(13px,8cqi,18px)}
+#shell .beWidgetPreview :is(.beCourseSchedule,.beCourseMeta){font-size:9px;gap:4px}
+#shell .beCourseEntry{width:100%;margin:0}
+#shell .beCourseEditor{box-sizing:border-box;width:min(424px,calc(100% - 22px));max-width:none;max-height:88dvh;overflow:auto;padding:15px;overscroll-behavior:contain}
+#shell .beCourseEditorTop,#shell .beCourseEditorActions{
+ display:flex;align-items:center;gap:7px;
+}
+#shell .beCourseEditorTop{justify-content:space-between;margin-bottom:12px}
+#shell :is(.beCourseEditor,.beScheduleApp) :is(.beCourseEditorActions,.beCourseEditorTop) button{width:auto;flex:0 1 auto;margin:0;min-height:36px;padding:5px 9px;font:inherit;font-size:13px}
+#shell .beCourseEditor [aria-pressed=true]{color:#131717;background:#f4f5ee;border-color:#f4f5ee}
+#shell :is(.beCourseEditor,.beScheduleApp) input:focus-visible,#shell .beCourseEditor select:focus-visible{outline:2px solid #d8e4ee;outline-offset:2px}
+#shell :is(.beCourseEditor,.beScheduleApp) :is(input,select){
+ display:block;box-sizing:border-box;width:100%;margin:4px 0 0;min-width:0;font-size:16px;
+ color-scheme:dark;
+}
+#shell .beCourseEditor input[type=color]{height:34px;padding:3px}
+#shell .beCourseEditor input[type=range]{padding:0}
+#shell :is(.beCourseEditor,.beScheduleApp) input[type=checkbox]{width:17px;height:17px;margin:0}
+#shell :is(.beCourseEditor,.beScheduleApp) .beCourseCheck{display:flex;align-items:center;gap:7px}
+#shell :is(.beCourseEditor,.beScheduleApp) label{display:block;margin:8px 0;font-size:13px}
+#shell .beCourseEditorPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#shell :is(.beCourseEditor,.beScheduleApp) .beCourseEditorActions{flex-wrap:wrap}
+#shell .beCourseEditorPreview{padding:9px;background:#111313;border-radius:12px;margin-bottom:8px}
+#shell .beCourseEditorPreview .beCourseWidget{height:145px}
+#shell .beCourseRange output{float:right;color:#e3e8e1}
+#shell .beCourseList{list-style:none;padding:0;margin:0;display:grid;gap:5px}
+#shell .beCourseList li{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px;border-radius:8px;background:#ffffff0c;font-size:13px}
+#shell .beCourseList li strong{overflow-wrap:anywhere}
+#shell .beCourseList li small{display:block;font-size:11px;color:#bebdb7;margin-top:3px}
+#shell .beCourseEditorStatus:empty{display:none}
+#shell .beScheduleApp{max-width:540px;margin:0 auto;padding-bottom:24px;text-align:left}
+#shell .beScheduleApp [data-course-add]{width:100%;min-height:42px;margin:10px 0}
+#shell .beScheduleApp form{margin:12px 0;padding:12px;border-radius:12px;background:#ffffff0a}

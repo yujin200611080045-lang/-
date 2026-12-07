@@ -19,7 +19,7 @@ export function chatBubbleAppearance(value) {
   };
 }
 
-function loadWallpaper(source) {
+export function loadWallpaper(source) {
   if (wallpaperCache.has(source)) return wallpaperCache.get(source);
   const raster = new Promise(resolve => {
     const image = new Image();
@@ -45,7 +45,7 @@ function loadWallpaper(source) {
   return raster;
 }
 
-function wallpaperSampler(raster, frame) {
+export function wallpaperSampler(raster, frame) {
   if (!raster || !frame.width || !frame.height) return () => ambient;
   // Match the centered background-size: cover on the document canvas.
   const width = Math.max(frame.width, frame.height * raster.ratio);
@@ -62,7 +62,7 @@ function wallpaperSampler(raster, frame) {
   };
 }
 
-function mix(background, foreground, alpha) {
+export function mix(background, foreground, alpha) {
   return background.map((value, channel) => value + (foreground[channel] - value) * alpha);
 }
 
@@ -75,7 +75,7 @@ function ratio(ink, background) {
   return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
 }
 
-function chooseInk(colors, previous, allowVeil, whiteOnly = false) {
+export function chooseInk(colors, previous, allowVeil, whiteOnly = false) {
   const light = {name: 'light', fill: lightInk, veil: darkInk};
   const candidates = whiteOnly ? [light] : [{name: 'dark', fill: darkInk, veil: lightInk}, light];
   const options = candidates.map(ink => {
