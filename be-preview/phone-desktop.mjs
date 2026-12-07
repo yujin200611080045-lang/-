@@ -46,7 +46,7 @@ function normalizeMountainColors(input){
 
 
 export function desktopSpan(id){
- return appIds.includes(id)?[1,1]:id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
+ return appIds.includes(id)?[1,1]:id.startsWith('candy-')||id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
 }
 export function gridFits(items,p,rows){
  return p.row>=0&&p.col>=0&&p.col+p.cols<=4&&p.row+p.rows<=rows&&!items.some(q=>q.id!==p.id&&p.row<q.row+q.rows&&q.row<p.row+p.rows&&p.col<q.col+q.cols&&q.col<p.col+p.cols);
@@ -70,7 +70,8 @@ export function gridDrop(items,id,row,col,rows){
 }
 
 export function normalizeDesktop(input){
- const keys=new Set([...appIds,...widgetIds]);
+ const candyIds=Object.keys(input?.candies||{}).filter(id=>/^candy-[a-z0-9]+$/.test(id));
+ const keys=new Set([...appIds,...widgetIds,...candyIds]);
  const assigned=new Set();
  const stored=Array.isArray(input?.pages)?input.pages:[Array.isArray(input?.order)?input.order:original];
  const pages=Array.from({length:Math.max(2,stored.length)},(_,index)=>(Array.isArray(stored[index])?stored[index]:[]).filter(id=>{
@@ -81,6 +82,8 @@ export function normalizeDesktop(input){
  for(const id of appIds)if(!assigned.has(id))pages[Number(secondPageApps.has(id))].push(id);
  return {
   pages,
+  candies:Object.fromEntries(candyIds.map(id=>[id,input.candies[id]])),
+  candyPresets:Array.isArray(input?.candyPresets)?input.candyPresets:[],
   grid: Array.isArray(input?.grid)?input.grid.filter(p=>p&&keys.has(p.id)&&Number.isInteger(p.page)&&p.page>=0&&p.page<100&&Number.isInteger(p.row)&&Number.isInteger(p.col)):[],
   dock: Array.isArray(input?.dock)
    ? [...new Set(input.dock.filter(id=>dockApps.some(([key])=>key===id)))].slice(0,dockLimit)
