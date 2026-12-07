@@ -1,10 +1,11 @@
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=1';
 import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit} from './build-plan.mjs?v=1';
 import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls} from './build-edit-model.mjs?v=1';
-import {mountBuildingPreview} from './build-preview.mjs?v=1';
+import {mountBuildingPreview} from './build-preview.mjs?v=2';
+import {areaText,floorArea,roomAreas,wallMeasure} from './build-measure.mjs?v=1';
 
 const toolLabels={
- room:'画房间',wall:'画墙',door:'门',window:'窗',stairs:'楼梯',moveStairs:'移动楼梯',eraseStairs:'移除楼梯',
+ measure:'测量',room:'画房间',wall:'画墙',door:'门',window:'窗',stairs:'楼梯',moveStairs:'移动楼梯',eraseStairs:'移除楼梯',
  moveWall:'拖墙改尺寸',moveOpening:'移动门窗',floorPaint:'换地板材质',paintWall:'换墙面材质',
  balcony:'阳台',terrace:'露台',hole:'挑空',column:'立柱',roofZone:'分区屋顶',roomName:'房间命名',
  eraseCell:'擦除地板格',eraseWall:'擦除墙或门窗',restore:'恢复楼板及默认屋顶',
@@ -14,32 +15,56 @@ const materialsFor=part=>Object.fromEntries(Object.entries(materials).filter(([,
 const options=entries=>Object.entries(entries).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('');
 const limited=(v,min,max)=>Math.min(max,Math.max(min,v));
 
-export function openBuildingEditor(root,{source,save,chooseSite,close,signal,observe=false}){
+const icons={
+ room:'M3 3h18v18H3z M3 13h8V3',wall:'M3 5h18v14H3z M3 12h18 M8 5v7 M16 12v7',
+ door:'M5 21h15 M7 21V4h10v17 M13 13h.1',window:'M3 4h18v16H3z M12 4v16 M3 12h18',
+ stairs:'M3 20h5v-5h5v-5h5V5h3',measure:'M3 14 14 3l7 7-11 11z M7 10l3 3 M11 6l3 3 M13 14l3 3',
+};
+const guideKey='be-home-building-guide-v1';
+let guideSeen=false;
+function showGuide(){
+ if(guideSeen)return false;
+ guideSeen=true;
+ try{
+  if(localStorage.getItem(guideKey))return false;
+  localStorage.setItem(guideKey,'1');
+ }catch{}
+ return true;
+}
+function quickTools(){
+ return Object.entries(icons).map(([tool,path])=>'<button type="button" data-use-tool="'+tool+'" aria-label="'+toolLabels[tool]+'" title="'+toolLabels[tool]+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg></button>').join('');
+}
+
+export function openBuildingEditor(root,{source,save,chooseSite,close,signal,observe=false,readOnly=observe,direct,copy}){
  const abort=new AbortController(),controller=abort.signal;
- let plan=structuredClone(source),levelIndex=0,tool='room',preview,points=new Map(),stroke=null,pinch=false;
+ let plan=structuredClone(source),levelIndex=0,tool=readOnly?'measure':'room',preview,points=new Map(),stroke=null,pinch=false;
  let back=[],forward=[],description=describePlan(plan),mode=observe?'3d':'2d',busy=false,deleteLevel=false;
- let scale=33,pan={x:0,y:0},width=0,height=0;
+ let scale=33,pan={x:0,y:0},width=0,height=0,fitted=false,measured=null,areas=[];
+ const guide=!readOnly&&!Object.keys(plan.levels[0].cells).length&&showGuide();
  root.innerHTML='<header class="beBuildHead"><button type="button" data-edit-back>返回</button>'+
   '<input data-plan-name aria-label="图纸名称" maxlength="60"><div>'+
-  (observe?'':'<button type="button" data-edit-save>保存</button><button type="button" data-edit-place>选址</button>')+
+  (readOnly?'':'<button type="button" data-edit-save>保存草稿</button><button type="button" data-edit-place>选址</button>')+
   '</div></header><div class="beBuildControl" data-plan-tools>'+
   '<div class="beBuildRow"><select data-level aria-label="编辑楼层"></select>'+
-  '<button type="button" data-level-add>加楼层</button><button type="button" data-level-copy>复制楼层</button>'+
-  '<button type="button" data-level-remove>删楼层</button></div>'+
-  '<div class="beBuildRow"><select data-tool aria-label="绘图工具">'+options(toolLabels)+'</select>'+
-  '<button type="button" data-undo>撤销</button><button type="button" data-redo>重做</button>'+
+  (readOnly?'':'<button type="button" data-level-add>加楼层</button><button type="button" data-level-copy>复制楼层</button><button type="button" data-level-remove>删楼层</button>')+'</div>'+
+  '<div class="beBuildRow">'+
+  (readOnly?'':'<button type="button" data-undo>撤销</button><button type="button" data-redo>重做</button>')+
   '<button type="button" data-layout-view>3D 预览</button></div>'+
-  '<div class="beBuildRow beBuildToolInputs">'+
+  (readOnly?'':'<div class="beBuildRow beBuildToolInputs">'+
   '<label data-label-opt>房间名称<input maxlength="30" data-room-label placeholder="可选"></label>'+
   '<label data-direction-opt hidden>楼梯方向<select data-direction>'+options({0:'向右',1:'向下',2:'向左',3:'向上'})+'</select></label>'+
   '<label data-paint-opt hidden>材质<select data-paint></select></label>'+
   '<label data-zone-opt hidden>区块屋顶<select data-zone>'+options(roofTypes)+'</select></label>'+
-  '<label data-frame-opt hidden>门窗样式<select data-local-frame>'+options(frameStyles)+'</select></label></div>'+
+  '<label data-frame-opt hidden>门窗样式<select data-local-frame>'+options(frameStyles)+'</select></label></div>')+
   '</div><div class="beBuildControl" data-preview-tools hidden><div class="beBuildRow">'+
   (observe?'':'<button type="button" data-layout-view>返回平面</button>')+
   '<select data-view-floor aria-label="观察楼层"></select>'+
   '<label><input type="checkbox" data-view-roof checked>屋顶</label><label><input type="checkbox" data-view-walls checked>墙体</label></div></div>'+
+  (guide?'<div class="beBuildGuide" data-plan-guide>拖出房间，再沿墙放一扇入口门。双指可以移动或缩放图纸。<button type="button" data-hide-guide>知道了</button></div>':'')+
   '<div class="beBuildCanvasWrap"><canvas data-plan-canvas aria-label="二维建筑图纸"></canvas><canvas data-house-canvas aria-label="可旋转缩放的三维建筑" hidden></canvas></div>'+
+  (readOnly?'':'<div class="beBuildDrawBar" data-draw-bar aria-label="绘图工具">'+quickTools()+
+   '<select data-tool aria-label="更多绘图工具">'+options(toolLabels)+'</select></div>')+
+  (copy&&direct?'<div class="beBuildPresetActions"><button type="button" data-copy-preset>编辑此图纸</button><button type="button" data-build-preset>直接建造</button></div>':'')+
   '<footer class="beBuildFooter"><span data-plan-area></span><span data-plan-message role="status"></span></footer>'+
   '<details class="beBuildFinish" data-floor-details><summary>楼层与外观</summary><div class="beBuildRow">'+
   '<label>层高（米）<input type="number" min="1.5" max="4.2" step="0.1" data-height></label>'+
@@ -59,6 +84,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
  function setMessage(value){q('plan-message').textContent=value}
  function readName(){return field.value.trim().slice(0,60)||'未命名图纸'}
  function remember(next){
+  measured=null;
   back.push(plan);if(back.length>48)back.shift();
   forward=[];plan=next;refresh();
  }
@@ -145,7 +171,11 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   ctx.font=Math.max(8,Math.min(13,scale*.30))+'px system-ui';ctx.fillStyle='#325043';ctx.textBaseline='middle';ctx.textAlign='center';
   for(const [key,name] of Object.entries(level.rooms)){
    const [x,z]=cellPoint(key);
-   const [a,b]=worldPoint(x+.5,z+.5);ctx.fillText(name,a,b,Math.max(12,scale*2.5));
+   const [a,b]=worldPoint(x+.5,z+.5);
+   const count=areas[levelIndex]?.get(key);
+   ctx.fillText(name,a,b-(count?6:0),Math.max(12,scale*2.2));
+   if(count){ctx.font='9px system-ui';ctx.fillText(areaText(count),a,b+7);ctx.font=Math.max(8,Math.min(13,scale*.30))+'px system-ui'}
+
   }
   ctx.restore();
  }
@@ -160,7 +190,15 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   }
   drawFloor(description.levels[levelIndex-1],true);
   drawFloor(description.levels[levelIndex]);
-  if(stroke){
+  if(measured){
+   ctx.strokeStyle='#b37c42';ctx.lineWidth=4;segment(...measured.line);
+  }
+  const ruler=scale/cellSize*.5,x=13,y=height-13;
+  ctx.strokeStyle='#48634f';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y-3);ctx.lineTo(x,y);
+  ctx.lineTo(x+ruler,y);ctx.lineTo(x+ruler,y-3);ctx.stroke();
+  ctx.font='10px system-ui';ctx.textAlign='left';ctx.fillStyle='#48634f';ctx.fillText('0.5 m',x+ruler+5,y+3);
+
+  if(stroke&&tool!=='measure'){
    ctx.strokeStyle='#688a75';ctx.fillStyle='#78a28564';ctx.lineWidth=2;
    if(rectangleTools.has(tool)){
     const point=coord=>({x:Math.floor(coord.x),z:Math.floor(coord.z)});
@@ -176,10 +214,22 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
  function resize(){
   width=canvas.clientWidth;height=canvas.clientHeight;
   if(!width||!height)return;
+  if(!fitted){
+   fitted=true;
+   const cells=[...description.occupied].map(cellPoint);
+   if(cells.length){
+    const span=cells.reduce(([left,top,right,bottom],[x,z])=>[Math.min(left,x),Math.min(top,z),Math.max(right,x+1),Math.max(bottom,z+1)],[Infinity,Infinity,-Infinity,-Infinity]);
+    scale=limited(Math.min((width-32)/(span[2]-span[0]),(height-24)/(span[3]-span[1])),12,Math.min(62,width/5));
+    pan={x:-(span[0]+span[2])*scale/2,y:-(span[1]+span[3])*scale/2};
+   }
+  }
   const ratio=Math.min(devicePixelRatio||1,2);
   canvas.width=Math.floor(width*ratio);canvas.height=Math.floor(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);draw();
  }
  function syncTool(){
+  if(readOnly)return;
+  q('tool').value=tool;
+  for(const button of root.querySelectorAll('[data-use-tool]'))button.setAttribute('aria-pressed',String(button.dataset.useTool===tool));
   const paint=['floorPaint','paintWall','column','wall'].includes(tool);
   q('label-opt').hidden=!['room','roomName'].includes(tool);
   q('direction-opt').hidden=tool!=='stairs';
@@ -197,17 +247,19 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   const level=plan.levels[levelIndex];
   q('level').innerHTML=plan.levels.map((row,i)=>'<option value="'+i+'">'+(i+1)+(row.attic?' 楼 · 阁楼':' 楼')+'</option>').join('');
   q('level').value=String(levelIndex);
-  q('level-remove').disabled=plan.levels.length===1;
-  q('level-remove').textContent=deleteLevel?'确认删除':'删楼层';
-  q('level-copy').disabled=q('level-add').disabled=plan.levels.length>=editorLevelLimit;
+  if(!readOnly){
+   q('level-remove').disabled=plan.levels.length===1;
+   q('level-remove').textContent=deleteLevel?'确认删除':'删楼层';
+   q('level-copy').disabled=q('level-add').disabled=plan.levels.length>=editorLevelLimit;
+   q('undo').disabled=!back.length;q('redo').disabled=!forward.length;
+  }
   for(const key of ['height','wall','floor','frame'])q(key).value=level[key];
   q('attic').checked=level.attic;
   q('roof').value=level.roof.type;q('roof-mat').value=level.roof.material;
   q('pitch').value=level.roof.pitch;q('roof-color').value=level.roof.color;
-  const area=Object.keys(level.cells).length-description.levels[levelIndex].holes.size;
-  q('plan-area').textContent='本层 '+(area*cellSize*cellSize).toFixed(1)+' m²';
+  areas=description.levels.map(roomAreas);
+  q('plan-area').textContent='本层 '+areaText(floorArea(description.levels[levelIndex]));
   setMessage(description.errors[0]??'');
-  q('undo').disabled=!back.length;q('redo').disabled=!forward.length;
   q('edit-place')?.toggleAttribute('disabled',!!description.errors.length||busy);
   draw();
  }
@@ -216,7 +268,9 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   const show=mode==='3d';
   q('plan-tools').hidden=show;
   q('preview-tools').hidden=!show;
-  q('floor-details').hidden=show;
+  q('floor-details').hidden=show||readOnly;
+  q('draw-bar')?.toggleAttribute('hidden',show);
+  q('plan-guide')?.toggleAttribute('hidden',show);
   canvas.hidden=show;houseCanvas.hidden=!show;
   preview?.dispose();preview=undefined;
   if(show){
@@ -278,7 +332,14 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   points.delete(event.pointerId);
   if(stroke?.id===event.pointerId){
    const {a}=stroke;stroke=null;
-   if(commit&&!pinch){
+   if(commit&&!pinch&&tool==='measure'){
+    const at=coordinate(event),edge=nearestEdge(at),slot=description.levels[levelIndex],key=cellKey(Math.floor(at.x),Math.floor(at.z));
+    const [axis,x,z]=edgePoint(edge);
+    const near=Math.abs(axis==='h'?at.z-z:at.x-x)<.22;
+    measured=near?wallMeasure(slot.walls,edge):null;
+    const count=areas[levelIndex].get(key);
+    setMessage(measured?'墙长 '+measured.length.toFixed(2)+' m':count?'房间 '+areaText(count):'点墙面或室内测量');
+   }else if(commit&&!pinch&&!readOnly){
     const value={label:q('room-label').value.trim().slice(0,30),direction:Number(q('direction').value),material:q('paint').value,roofType:q('zone').value,frame:q('local-frame').value};
     try{changed(changeGrid(plan,levelIndex,tool,a,coordinate(event),value))}
     catch(err){setMessage(err.message)}
@@ -315,6 +376,14 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   if(!button||busy)return;
   const id=Object.keys(button.dataset)[0];
   switch(id){
+   case 'hideGuide':q('plan-guide').remove();return;
+   case 'useTool':tool=button.dataset.useTool;measured=null;syncTool();draw();return;
+   case 'buildPreset':direct();return;
+   case 'copyPreset':
+    busy=true;button.disabled=true;
+    Promise.resolve(copy()).catch(error=>{if(!controller.aborted)setMessage(error.message)})
+     .finally(()=>{busy=false;button.disabled=false});
+    return;
    case 'editBack':end();close();return;
    case 'editSave':void persist(false);return;
    case 'editPlace':void persist(true);return;
@@ -335,15 +404,15 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
  listen(root,'change',event=>{
   const key=Object.keys(event.target.dataset)[0];
   switch(key){
-   case 'level':levelIndex=Number(q('level').value);deleteLevel=false;refresh();break;
-   case 'tool':tool=q('tool').value;syncTool();break;
+   case 'level':levelIndex=Number(q('level').value);deleteLevel=false;measured=null;refresh();break;
+   case 'tool':tool=q('tool').value;measured=null;syncTool();draw();break;
    case 'viewFloor':case 'viewRoof':case 'viewWalls':renderView();break;
    case 'height':case 'attic':case 'wall':case 'floor':case 'frame':case 'roof':case 'pitch':settings(key);break;
    case 'roofMat':settings('roof-mat');break;
    case 'roofColor':settings('roof-color');break;
   }
  });
- field.value=plan.name;field.readOnly=observe;
+ field.value=plan.name;field.readOnly=readOnly;
  syncTool();refresh();doView(mode);
  return {dispose:end};
 }
