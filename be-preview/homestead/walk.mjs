@@ -1,7 +1,7 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {clamp,pond,pondDistance} from './terrain.mjs?v=6';
+import {clamp,pond} from './terrain.mjs?v=6';
 
-const eyeHeight=1.72;
+import {eyeHeight,walkingSurface} from './walk-contact.mjs?v=1';
 const speed=4.9;
 const keyActions=new Map([
  ['w','forward'],['arrowup','forward'],['s','back'],['arrowdown','back'],
@@ -14,11 +14,8 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
  const camera=new THREE.PerspectiveCamera(59,1,.075,154);
  const keys=new Set(),look=new THREE.Vector3(),lookPointers=new Map();
  let active=false,movePointer,axisX=0,axisY=0,dirty=true;
- let x,y,z,yaw=.12,pitch=-.065;
- function walkable(px,pz){
-  const tile=world.terrain.sample(px,pz);
-  return tile.shore>.25&&tile.y>.14&&pondDistance(px,pz)>-1.75&&!world.blocksWalking(px,pz)&&!world.blocksStructure?.(px,pz);
- }
+ let x,y,z,feet,yaw=.12,pitch=-.065;
+ const walkable=(x,z)=>walkingSurface(world,x,z)!==null;
  function initialPosition(){
   // Find a natural stretch of bank with a view across the pond, leaving all vegetation intact.
   for(let r=0;r<14;r+=.61){
@@ -39,9 +36,11 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
   return {x:-8,z:9,yaw:.12};
  }
  const spawn=initialPosition();
- function reset(){
-  ({x,z,yaw}=spawn);
-  y=world.terrain.sample(x,z).y+eyeHeight;
+ function reset(target=spawn){
+  ({x,z,yaw}=target);
+  const land=world.terrain.sample(x,z).y;
+  feet=walkingSurface(world,x,z,land)??land;
+  y=feet+eyeHeight;
   pitch=-.125;camera.fov=59;camera.updateProjectionMatrix();dirty=true;
   stop();
  }
@@ -54,15 +53,10 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
   yaw+=dx*.0061;pitch=clamp(pitch-dy*.0055,-1.21,1.15);
   dirty=true;
  }
- function footHeight(px,pz){
-  const y=world.terrain.sample(px,pz).y;
-  return world.floorAt?.(px,pz,y)??y;
- }
  function step(px,pz){
-  if(!walkable(px,pz))return false;
-  const old=footHeight(x,z),next=footHeight(px,pz);
-  if(Math.abs(next-old)>.19+Math.hypot(px-x,pz-z)*1.48)return false;
-  x=px;z=pz;
+  const next=walkingSurface(world,px,pz,feet);
+  if(next===null)return false;
+  x=px;z=pz;feet=next;
   return true;
  }
  function update(dt){
@@ -75,10 +69,15 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
    const unit=speed*dt/Math.max(1,Math.hypot(right,forward));
    const dx=(Math.cos(yaw)*right+Math.sin(yaw)*forward)*unit;
    const dz=(Math.sin(yaw)*right-Math.cos(yaw)*forward)*unit;
-   moving=(dx!==0&&step(x+dx,z));
-   if(dz!==0&&step(x,z+dz))moving=true;
+   const steps=Math.ceil(Math.hypot(dx,dz)/.071);
+   for(let i=0;i<steps;i++){
+    const a=dx/steps,b=dz/steps;
+    if(step(x+a,z+b)){moving=true;continue}
+    if(a&&step(x+a,z))moving=true;
+    if(b&&step(x,z+b))moving=true;
+   }
   }
-  const targetHeight=footHeight(x,z)+eyeHeight;
+  const targetHeight=feet+eyeHeight;
   const rise=targetHeight-y;
   y+=rise*(1-Math.exp(-dt*17));
   camera.position.set(x,y,z);
@@ -90,7 +89,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
   return changed;
  }
  function placement(){
-  return {x,z,zoom:0,firstPerson:true,facing:Math.round(yaw/(Math.PI/4)+8)%8};
+  return {x,z,feet,zoom:0,firstPerson:true,facing:Math.round(yaw/(Math.PI/4)+8)%8};
  }
  function centerStick(){
   axisX=0;axisY=0;movePointer=undefined;
@@ -98,6 +97,9 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
  }
  function stop(){keys.clear();lookPointers.clear();centerStick()}
  function setActive(value){active=value;stop();dirty=true}
+ function revalidate(){
+  if(walkingSurface(world,x,z,feet)===null)reset();
+ }
  function listen(element,type,handler){element.addEventListener(type,handler,{signal})}
  listen(canvas,'pointerdown',event=>{
   if(!active||lookPointers.size===2||event.button!==0)return;
@@ -157,5 +159,5 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
  listen(canvas,'blur',()=>keys.clear());
  listen(window,'blur',stop);
  reset();
- return {camera,resize,update,placement,reset,setActive,stop};
+ return {camera,resize,update,placement,reset,setActive,stop,revalidate};
 }

@@ -1,5 +1,5 @@
 import {materialFor,materials,roofTypes,frameStyles} from './build-materials.mjs?v=1';
-import {spendMaterials} from './harvest.mjs?v=6';
+import {poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
 export const cellSize=1.65;
 export const editorLevelLimit=5;
@@ -9,7 +9,6 @@ export const directions=[[1,0],[0,1],[-1,0],[0,-1]];
 const rounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,Math.round(value*10)/10)):fallback;
 const keyPattern=/^(-?\d+),(-?\d+)$/;
 const edgePattern=/^([hv]):(-?\d+),(-?\d+)$/;
-const solidKinds=['grass','tree','stone','stump','shrub','log','fallen'];
 export const cellKey=(x,z)=>x+','+z;
 export const edgeKey=(axis,x,z)=>axis+':'+x+','+z;
 export const cellPoint=key=>key.split(',').map(Number);
@@ -90,7 +89,14 @@ export function readPlan(raw){
 function placed(raw){
  const plan=readPlan(raw?.plan);
  if(!plan||!text(raw?.id,100)||![raw.x,raw.z,raw.y].every(Number.isFinite))return null;
- return {...raw,id:text(raw.id,100),plan,x:raw.x,y:raw.y,z:raw.z,turn:Number.isInteger(raw.turn)?(raw.turn%4+4)%4:0};
+ const result={...raw,id:text(raw.id,100),plan,angle:poseAngle({...raw,turn:Number.isInteger(raw.turn)?raw.turn:0}),doors:{},windows:{}};
+ delete result.turn;
+ for(const level of plan.levels)for(const [edge,wall] of Object.entries(level.walls)){
+  const field=wall?.type==='door'?'doors':wall?.type==='window'?'windows':null;
+  const key=level.id+'/'+edge;
+  if(field&&raw[field]?.[key]===true)result[field][key]=true;
+ }
+ return result;
 }
 export function readBuildingData(input){
  return {
@@ -245,63 +251,11 @@ export function constructionCost(plan,previous,description){
 export function rotatePoint(x,z,turn){
  switch(turn){case 1:return [z,-x];case 2:return [-x,-z];case 3:return [-z,x];default:return [x,z]}
 }
-export function footprint(description,{x,z,turn}){
+export function footprint(description,pose){
  const map=new Map();
  for(const key of description.occupied){
-  const [cx,cz]=cellPoint(key),[dx,dz]=rotatePoint((cx+.5)*cellSize,(cz+.5)*cellSize,turn);
-  const wx=x+dx,wz=z+dz;
-  map.set(key,{x:wx,z:wz,key:cellKey(Math.floor(wx/cellSize+1e-6),Math.floor(wz/cellSize+1e-6))});
+  const [cx,cz]=cellPoint(key),[x,z]=worldPoint(pose,(cx+.5)*cellSize,(cz+.5)*cellSize);
+  map.set(key,{x,z,key:cellKey(Math.floor(x/cellSize+1e-6),Math.floor(z/cellSize+1e-6))});
  }
  return map;
-}
-export function placementReport(world,description,pose,buildings,ignoreId){
- const errors=[...description.errors];
- if(!pose||![pose.x,pose.z].every(Number.isFinite)||![0,1,2,3].includes(pose.turn))return {errors:[...errors,'请选择施工位置'],y:0,cells:[]};
- const occupied=new Set();
- for(const building of buildings){
-  if(building.id===ignoreId)continue;
-  for(const point of footprint(describePlan(building.plan),building).values())occupied.add(point.key);
- }
- const cells=[...footprint(description,pose).values()];
- let high=-Infinity,low=Infinity,water=false,busy=false,trees=false,stumps=false,grass=false,stone=false,other=false;
- for(const point of cells){
-  const half=cellSize*.49;
-  for(const [dx,dz] of [[0,0],[half,half],[half,-half],[-half,half],[-half,-half]]){
-   const sample=world.terrain.sample(point.x+dx,point.z+dz);
-   high=Math.max(high,sample.y);low=Math.min(low,sample.y);
-   water||=sample.y<.18||sample.shore<.5||sample.wet<.27;
-  }
-  busy||=occupied.has(point.key);
-  for(const o of world.nearby(point.x,point.z,2.12)){
-   if(!solidKinds.includes(o.kind))continue;
-   const [dx,dz]=[Math.abs(o.x-point.x),Math.abs(o.z-point.z)];
-   const pad=o.kind==='tree'||o.kind==='stone'?.29:0;
-   if(dx>half+pad||dz>half+pad)continue;
-   trees||=o.kind==='tree';
-   stumps||=o.kind==='stump';
-   grass||=o.kind==='grass';
-   stone||=o.kind==='stone';
-   other||=['shrub','log','fallen'].includes(o.kind);
-  }
- }
- if(water)errors.push('占地接触水域');
- if(high-low>.88)errors.push('地面高差超过 0.88 米');
- if(busy)errors.push('和已有建筑重叠');
- if(trees)errors.push('有树木未砍伐');
- if(stumps)errors.push('有树桩未清除');
- if(grass)errors.push('有野草未清理');
- if(stone)errors.push('有岩石未采集');
- if(other)errors.push('先清除灌木或拾起倒木');
- return {errors,y:Number.isFinite(high)?high+.14:0,cells};
-}
-export function planConstruction(state,world,plan,pose,{buildingId,id=makeId()}={}){
- const existing=buildingId?state.buildings.find(item=>item.id===buildingId):null;
- if(buildingId&&!existing)throw new Error('找不到待扩建的房屋');
- if(existing&&(pose.x!==existing.x||pose.z!==existing.z||pose.turn!==existing.turn))throw new Error('扩建沿用原建筑位置与方向');
- const description=describePlan(plan),report=placementReport(world,description,pose,state.buildings,buildingId);
- if(existing&&report.y>existing.y+.07)report.errors.push('扩建地面高于原地基');
- if(report.errors.length)throw new Error(report.errors[0]);
- const inventory=spendMaterials(state.inventory,constructionCost(plan,existing?.plan,description));
- const building={...existing,id:existing?.id??id,plan,x:pose.x,z:pose.z,turn:pose.turn,y:existing?.y??report.y};
- return {state:{...state,inventory,buildings:[...state.buildings.filter(entry=>entry.id!==building.id),building]},building};
 }

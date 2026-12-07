@@ -1,15 +1,19 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {createCamera} from './camera.mjs?v=6';
+import {createCamera} from './camera.mjs?v=7';
 import {createEnvironment} from './environment.mjs?v=6';
 import {terrainGeometry} from './terrain.mjs?v=6';
-import {createVegetation} from './vegetation.mjs?v=6';
+import {createVegetation} from './vegetation.mjs?v=7';
 import {createWater} from './water.mjs?v=6';
-import {createWorld} from './world.mjs?v=6';
-import {qualityProfiles} from './state.mjs?v=6';
+import {createWorld} from './world.mjs?v=7';
+import {qualityProfiles} from './state.mjs?v=7';
 import {addPaint} from './paint.mjs?v=6';
-import {createWalkingCamera} from './walk.mjs?v=6';
-import {createHarvestEffects} from './harvest-fx.mjs?v=6';
-import {createSiteBuildings} from './build-geometry.mjs?v=1';
+import {createWalkingCamera} from './walk.mjs?v=7';
+import {createHarvestEffects} from './harvest-fx.mjs?v=7';
+import {createSiteBuildings} from './build-geometry.mjs?v=2';
+import {coveredPlants} from './build-site.mjs?v=1';
+import {blocksDoor,doorOpenAngle,houseBounds} from './build-space.mjs?v=1';
+import {describePlan} from './build-plan.mjs?v=2';
+import {localPoint,worldPoint} from './build-transform.mjs?v=1';
 
 export function mountIsland(stage,state,signal,onStatus){
  const canvas=stage.querySelector('canvas');
@@ -42,6 +46,8 @@ export function mountIsland(stage,state,signal,onStatus){
   const land=new THREE.Mesh(mesh,landMaterial);
   land.receiveShadow=true;
   resources.push(()=>{mesh.dispose();landMaterial.dispose()});
+  let buildings=state.buildings;
+  world.setCover(coveredPlants(world,buildings));
   const time={value:0};
   const water=createWater(world,elevations,time);resources.push(water.dispose);
   const plants=createVegetation(world,time);resources.push(plants.dispose);
@@ -49,13 +55,13 @@ export function mountIsland(stage,state,signal,onStatus){
   scene.add(land,water.root,plants.root);
   const built=createSiteBuildings(scene,world);resources.push(built.dispose);
   built.sync(state.buildings);
-  world.floorAt=built.floorAt;world.blocksStructure=built.collision;
+  world.structureFloors=built.floors;world.blocksStructure=built.collision;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const effects=createHarvestEffects(plants,reduced,()=>{renderer.shadowMap.needsUpdate=true});resources.push(effects.dispose);
   scene.add(effects.points);
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),anchor=new THREE.Vector3();
-  let harvesting=false,overlay;
-  const orbit=createCamera(canvas,world.terrain,reduced,signal,()=>!harvesting);
+  let harvesting=false,overlay,interior,siteTwist;
+  const orbit=createCamera(canvas,world.terrain,reduced,signal,()=>!harvesting,delta=>siteTwist?.(delta));
   const walk=createWalkingCamera(stage,world,signal,()=>!harvesting);
   let camera=orbit,shadowX=Infinity,shadowZ=Infinity;
   let profile=qualityProfiles[state.quality],firstSize=true,dirty=true,lost=false,paused=false,last=0;
@@ -86,9 +92,10 @@ export function mountIsland(stage,state,signal,onStatus){
    if(!reduced)time.value+=dt;
    const moved=camera.update(dt);
    const effectsMoved=effects.update(dt);
+   const viewChanged=interior&&built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position);
    const builtMoved=built.advance(reduced?1:dt);
    if(builtMoved)renderer.shadowMap.needsUpdate=true;
-   if(dirty||moved||effectsMoved||builtMoved||!reduced){
+   if(dirty||moved||viewChanged||effectsMoved||builtMoved||!reduced){
     const position=camera.placement();
     plants.update(position,profile);
     if(camera===walk&&profile.shadow&&Math.hypot(shadowX-position.x,shadowZ-position.z)>10){
@@ -139,7 +146,10 @@ export function mountIsland(stage,state,signal,onStatus){
    if(!hit)return null;
    const {surface,bounds}=hit;
    if(surface)raycaster.far=Math.min(raycaster.far,surface.distance+.06);
+   const house=built.pick(raycaster);
+   if(house)raycaster.far=Math.min(raycaster.far,house.distance);
    const object=plants.pick(raycaster,effects.canPick);
+   if(house&&!object)return null;
    if(object||!surface)return object;
    const {x,z}=surface.point;
    const range=Math.min(.72,surface.distance/bounds.height*9);
@@ -160,6 +170,42 @@ export function mountIsland(stage,state,signal,onStatus){
   }
   return {
    world,pick,ground,setQuality,
+   pickBuilding(x,y){
+    const hit=terrainRay(x,y);
+    if(!hit)return null;
+    if(hit.surface)raycaster.far=Math.min(raycaster.far,hit.surface.distance+.06);
+    if(camera===walk)raycaster.far=Math.min(raycaster.far,4.4);
+    return built.pick(raycaster);
+   },
+   setSiteTwist(callback){siteTwist=callback},
+   setMovingBuilding(id){built.setMoving(id);dirty=true},
+   get isHarvesting(){return harvesting},
+   setTilt(value){orbit.tilt(value);dirty=true},
+   enterInterior(building,floor,cut){
+    const layout=describePlan(building.plan),{center,radius}=houseBounds(layout),[x,z]=worldPoint(building,...center);
+    const keepZoom=interior?.id===building.id;
+    orbit.focusInterior(x,building.y+layout.levels[floor].y+.92,z,Math.max(5.5,radius*.86/(Math.tan(39*Math.PI/360)*Math.min(1,orbit.camera.aspect))),keepZoom);
+    interior={id:building.id,floor,cut};dirty=true;
+   },
+   exitInterior(){
+    if(!interior)return;
+    interior=null;built.cutaway(null,0,'full',orbit.camera.position);orbit.exitInterior();dirty=true;
+   },
+   entry(id){return built.entry(id)},
+   walkTo(target){walk.reset(target);walk.update(1);dirty=true},
+   interaction(building,key){
+    const opening=built.opening(building.id,key);
+    if(!opening)return null;
+    if(camera===walk&&opening.kind==='door'){
+     const player=walk.placement(),slot=building.plan.levels[opening.levelIndex];
+     const base=building.y+opening.floor;
+     const [x,z]=localPoint(building,player.x,player.z);
+     if(player.feet<base+slot.height&&player.feet+1.65>base){
+      for(let i=0;i<=9;i++)if(blocksDoor(opening.edge,slot.height,doorOpenAngle*i/9,x,z,.18))return {blocked:true};
+     }
+    }
+    return {field:opening.kind==='door'?'doors':'windows'};
+   },
    setHarvestMode(enabled){harvesting=enabled},
    setOverlay(callback){overlay=callback;dirty=true},
    select(id){plants.select(id);dirty=true},
@@ -174,9 +220,19 @@ export function mountIsland(stage,state,signal,onStatus){
    apply(state,events,options={}){
     world.setEdits(state.objects);
     built.sync(state.buildings,options.builtId);
-    for(const {object} of events)plants.restore(object.id);
-    if(events.some(({object,finished})=>object.parent||finished&&object.kind==='tree'))plants.updateDrops();
-    effects.play(events,world);
+    const changed=state.buildings!==buildings&&(
+     state.buildings.length!==buildings.length||state.buildings.some(next=>{
+      const old=buildings.find(item=>item.id===next.id);
+      return !old||old.plan!==next.plan||old.x!==next.x||old.z!==next.z||old.y!==next.y||old.angle!==next.angle;
+     })
+    );
+    buildings=state.buildings;
+    const updates=changed?world.setCover(coveredPlants(world,buildings)):new Set();
+    for(const {object} of events)updates.add(object.id);
+    for(const id of updates)plants.restore(id);
+    if([...updates].some(id=>world.objects.get(id)?.parent)||events.some(({object,finished})=>finished&&object.kind==='tree'))plants.updateDrops();
+    if(changed)walk.revalidate();
+    if(!options.landClear)effects.play(events,world);
     dirty=true;
    },
    setFirstPerson(value){

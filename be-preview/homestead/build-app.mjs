@@ -1,32 +1,38 @@
-import {items} from './harvest.mjs?v=6';
-import {cellSize,cellPoint,constructionCost,describePlan,makeId,newPlan,placementReport,planConstruction,rotatePoint} from './build-plan.mjs?v=1';
-import {openBuildingEditor} from './build-editor.mjs?v=2';
-import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=1';
-import {renderBuildingThumbnails} from './build-preview.mjs?v=2';
-import {areaText,floorArea} from './build-measure.mjs?v=1';
+import {items} from './harvest.mjs?v=7';
+import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=2';
+import {openBuildingEditor} from './build-editor.mjs?v=3';
+import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=2';
+import {renderBuildingThumbnails} from './build-preview.mjs?v=3';
+import {areaText,floorArea} from './build-measure.mjs?v=2';
 
-const snap=value=>Math.round(value/cellSize)*cellSize;
-function centerOf(description){
- const keys=[...description.occupied].map(cellPoint);
- if(!keys.length)return [0,0];
- return [0,1].map(axis=>{
-  const values=keys.map(point=>point[axis]);
-  return (Math.min(...values)+Math.max(...values)+1)*cellSize/2;
- });
+import {placementReport,planConstruction} from './build-site.mjs?v=1';
+import {houseCenter} from './build-space.mjs?v=1';
+import {normalizeAngle,poseAngle,rotateXZ} from './build-transform.mjs?v=1';
+
+const radians=Math.PI/180;
+let noticeTimer=0;
+export function announce(stage,text){
+ stage.querySelector('.beHouseNotice')?.remove();
+ clearTimeout(noticeTimer);
+ const label=document.createElement('p');label.className='beHouseNotice';label.role='status';label.textContent=text;
+ stage.append(label);
+ noticeTimer=setTimeout(()=>label.remove(),2400);
 }
+
 export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal}){
- let overlay,editor,placement,pointer,pendingFrame=0,savePending=false,stopThumbnails,activeTab='presets';
+ let overlay,editor,placement,pointer,pendingFrame=0,paintFrame=0,savePending=false,stopThumbnails,activeTab='presets';
  let presets;
  const thumbnails=new Map();
  const canvas=stage.querySelector('.beIslandCanvas')??stage.querySelector('canvas');
  function setMode(mode){stage.dataset.buildMode=mode}
  function release(){
   cancelAnimationFrame(pendingFrame);pendingFrame=0;
+  cancelAnimationFrame(paintFrame);paintFrame=0;
   pointer=undefined;contacts.clear();
   editor?.dispose();editor=undefined;
   stopThumbnails?.();stopThumbnails=undefined;
   overlay?.remove();overlay=undefined;
-  if(!signal.aborted){scene.previewHouse(null);scene.setHarvestMode(false)}
+  if(!signal.aborted){scene.setSiteTwist(null);scene.setMovingBuilding();scene.previewHouse(null);scene.setHarvestMode(false)}
   if(placement)placement=null;
   delete stage.dataset.buildMode;
  }
@@ -109,7 +115,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal
    }
    for(const building of current.buildings){
     existing.append(row(building.plan.name,building.plan.levels.length+' 层 · 已建成',[
-     ['查看图纸','inspect-plan'],['室内观察','look-house'],['修改或扩建','expand-house'],[confirm==='house:'+building.id?'确认拆除':'拆除','delete-house'],
+     ['查看图纸','inspect-plan'],['室内观察','look-house'],['修改或扩建','expand-house'],['移动','move-house'],[confirm==='house:'+building.id?'确认拆除':'拆除','delete-house'],
     ],building.id));
    }
    if(!current.blueprints.length)drafts.append(line('还没有图纸'));
@@ -126,13 +132,14 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal
     if(preset)detail(preset);
     return;
    }
-   const {openPlan,copyPlan,deletePlan,inspectPlan,lookHouse,expandHouse,deleteHouse}=dom.dataset;
+   const {openPlan,copyPlan,deletePlan,inspectPlan,lookHouse,expandHouse,deleteHouse,moveHouse}=dom.dataset;
    const current=state();
    const plan=current.blueprints.find(item=>item.id===(openPlan||copyPlan||deletePlan));
-   const building=current.buildings.find(item=>item.id===(lookHouse||expandHouse||deleteHouse||inspectPlan));
+   const building=current.buildings.find(item=>item.id===(lookHouse||expandHouse||deleteHouse||inspectPlan||moveHouse));
    if(plan&&openPlan){edit(plan);return}
    if(building&&inspectPlan){edit({...structuredClone(building.plan),id:makeId()});return}
    if(building&&lookHouse){edit(building.plan,building,true);return}
+   if(building&&moveHouse){move(building);return}
    if(building&&expandHouse){edit({...structuredClone(building.plan),id:makeId()},building);return}
    if(!(plan||building))return;
    if(deletePlan||deleteHouse){
@@ -188,59 +195,101 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal
   materials.append(materialList(preset.cost));
   root.querySelector('.beBuildFooter').before(materials);
  }
- function place(plan,existing,back=()=>edit(plan,existing)){
+ function move(building){place(building.plan,building,board,true)}
+ function place(plan,existing,back=()=>edit(plan,existing),moving=false){
   release();setMode('site');
   const start=enterOverview();
   scene.setPaused(false);scene.setHarvestMode(true);
-  const layout=describePlan(plan),center=centerOf(layout);
-  const [dx,dz]=rotatePoint(...center,existing?.turn??0);
+  const layout=describePlan(plan),center=houseCenter(layout),angle=poseAngle(existing);
+  const [dx,dz]=rotateXZ(...center,angle);
   const worldFocus=existing?{x:existing.x+dx,z:existing.z+dz}:start;
-  scene.focusConstruction(worldFocus.x,worldFocus.z,Math.max(37,Math.hypot(...center)*3.5));
-  const root=makeRoot('beBuildPlacement');root.setAttribute('aria-label','建筑施工选址');
-  root.innerHTML='<div class="beBuildSiteTop"><strong>施工位置</strong><button type="button" data-place-back>返回图纸</button></div>'+
-   '<div data-site-reasons role="status"></div><ul data-site-cost></ul><div class="beBuildRow">'+
-   (existing?'':'<button type="button" data-rotate-house>旋转 90°</button>')+
-   '<button type="button" data-start-build>开始施工</button></div>';
-  const cost=constructionCost(plan,existing?.plan,layout);
-  placement={plan,existing,layout,center,root,cost,pose:existing?{x:existing.x,z:existing.z,turn:existing.turn}:{x:snap(start.x-dx),z:snap(start.z-dz),turn:0}};
+  scene.focusConstruction(worldFocus.x,worldFocus.z,Math.max(25,Math.hypot(...center)*3.5));
+  if(moving)scene.setMovingBuilding(existing.id);
+  const adjustable=!existing||moving;
+  const root=makeRoot('beBuildPlacement');root.setAttribute('aria-label',moving?'移动建筑':'建筑施工选址');
+  root.innerHTML='<div class="beBuildSiteTop"><strong>'+(moving?'移动建筑':'施工位置')+'</strong><button type="button" data-place-back>返回</button></div>'+
+   '<div data-site-reasons role="status"></div><ul data-site-cost></ul>'+
+   (adjustable?'<div class="beBuildRotation"><label>朝向 <input data-angle-slider type="range" min="0" max="360" step="0.1" aria-label="建筑朝向"></label>'+
+    '<label><input data-angle-number type="number" min="0" max="360" step="any" aria-label="朝向度数">°</label></div>'+
+    '<div class="beBuildRotationOptions"><label><input data-angle-snap type="checkbox">吸附 15°</label>'+
+    '<label>双指扭转 <select data-twist-mode><option value="house">建筑</option><option value="camera">镜头</option></select></label></div>':'')+
+   '<button type="button" data-start-build></button>';
+  const cost=moving?{}:constructionCost(plan,existing?.plan,layout);
+  const position=existing?{x:existing.x,z:existing.z,angle}:{x:start.x-dx,z:start.z-dz,angle};
+  placement={plan,existing,layout,center,root,cost,pose:position,adjustable,rawAngle:angle};
+  const status=root.querySelector('[data-site-reasons]'),costs=root.querySelector('[data-site-cost]');
+  const submit=root.querySelector('[data-start-build]');
+  const slider=root.querySelector('[data-angle-slider]'),number=root.querySelector('[data-angle-number]');
+  let saveError='';
   function repaint(){
-   const current=placement;if(!current)return;
-   const {pose}=current;
+   if(placement?.root!==root)return;
+   const {pose}=placement;
    const inventory=state().inventory;
    const report=placementReport(scene.world,layout,pose,state().buildings,existing?.id);
-   if(existing&&report.y>existing.y+.07)report.errors.push('扩建地面高于原地基');
+   if(existing&&!moving&&report.y>existing.y+.07)report.errors.push('扩建地面高于原地基');
    const missing=!hasMaterials(cost);
-   scene.previewHouse(plan,layout,{...pose,y:existing?.y??report.y},!report.errors.length);
-   const status=root.querySelector('[data-site-reasons]');
+   scene.previewHouse(plan,layout,{...pose,y:existing&&!moving?existing.y:report.y},!report.errors.length);
    status.dataset.valid=String(!report.errors.length);
-   status.textContent=report.errors.length?report.errors.join(' · '):missing?'位置可建造，背包材料不足':'位置可建造';
-   const costs=root.querySelector('[data-site-cost]');costs.replaceChildren();
+   const notes=report.errors.length?report.errors:[missing?'位置可建造，背包材料不足':'位置可建造'];
+   if(report.clear.length)notes.push('确认时会清理 '+report.clear.length+' 株小型植被并回收材料');
+   status.textContent=saveError||notes.join(' · ');
+   costs.replaceChildren();
    for(const [id,qty] of Object.entries(cost)){
     const item=line(items[id].name+' '+qty+' / 持有 '+(inventory[id]??0),'li');
     if((inventory[id]??0)<qty)item.dataset.short='true';
     costs.append(item);
    }
-   if(!Object.keys(cost).length)costs.append(line('本次没有新增材料消耗','li'));
-   root.querySelector('[data-start-build]').disabled=savePending||!scene.constructionReady()||!!report.errors.length||missing;
+   if(!Object.keys(cost).length)costs.append(line(moving?'移动无需建筑材料':'本次没有新增材料消耗','li'));
+   submit.textContent=report.clear.length?(moving?'清理并移动':'清理并施工'):(moving?'确认移动':'开始施工');
+   submit.disabled=savePending||!scene.constructionReady()||!!report.errors.length||missing;
+   if(slider){
+    const degrees=Math.round(pose.angle/radians*100)/100;
+    slider.value=String(degrees);
+    if(document.activeElement!==number)number.value=String(degrees);
+   }
   }
-  placement.repaint=repaint;
+  placement.repaint=()=>{saveError='';repaint()};
+  function queuePaint(){
+   if(paintFrame)return;
+   paintFrame=requestAnimationFrame(()=>{paintFrame=0;placement?.repaint()});
+  }
+  function rotate(raw){
+   const pose=placement.pose;
+   placement.rawAngle=normalizeAngle(raw);
+   const snap=root.querySelector('[data-angle-snap]').checked;
+   const angle=normalizeAngle(snap?Math.round(placement.rawAngle/(15*radians))*15*radians:placement.rawAngle);
+   if(angle===pose.angle)return;
+   const [oldX,oldZ]=rotateXZ(...center,pose.angle),[nextX,nextZ]=rotateXZ(...center,angle);
+   placement.pose={x:pose.x+oldX-nextX,z:pose.z+oldZ-nextZ,angle};queuePaint();
+  }
+  if(adjustable){
+   scene.setSiteTwist(delta=>{
+    if(root.querySelector('[data-twist-mode]').value==='camera')return false;
+    if(!savePending)rotate(placement.rawAngle+delta);
+    return true;
+   });
+   slider.addEventListener('input',()=>{if(!savePending)rotate(slider.valueAsNumber*radians)});
+   number.addEventListener('change',()=>{
+    if(!savePending&&Number.isFinite(number.valueAsNumber))rotate(number.valueAsNumber*radians);
+    number.value=String(Math.round(placement.pose.angle/radians*100)/100);
+   });
+   root.querySelector('[data-angle-snap]').addEventListener('change',()=>{if(!savePending)rotate(placement.rawAngle)});
+  }
   root.addEventListener('click',async event=>{
    const target=event.target.closest('button');
    if(!target||savePending)return;
    if(target.hasAttribute('data-place-back')){back();return}
-   if(target.hasAttribute('data-rotate-house')&&!existing){
-    const pose=placement.pose,old=rotatePoint(...center,pose.turn),turn=(pose.turn+1)%4,change=rotatePoint(...center,turn);
-    placement.pose={x:snap(pose.x+old[0]-change[0]),z:snap(pose.z+old[1]-change[1]),turn};
-    repaint();return;
-   }
-   if(!target.hasAttribute('data-start-build'))return;
+   if(target!==submit)return;
    const pose=placement.pose;
-   savePending=true;repaint();
+   saveError='';savePending=true;repaint();
    try{
-    const next=planConstruction(state(),scene.world,plan,pose,{buildingId:existing?.id});
-    await commit(next.state,[],{builtId:next.building.id});
-    if(!signal.aborted){release();scene.setPaused(false)}
-   }catch(error){if(root.isConnected)root.querySelector('[data-site-reasons]').textContent=error.message}
+    const next=planConstruction(state(),scene.world,plan,pose,{buildingId:existing?.id,moving,clearPlants:true});
+    await commit(next.state,next.events,{builtId:moving?undefined:next.building.id,landClear:true});
+    if(!signal.aborted){
+     release();scene.setPaused(false);
+     if(Object.keys(next.gain).length)announce(stage,Object.entries(next.gain).map(([id,qty])=>items[id].name+' +'+qty).join(' · '));
+    }
+   }catch(error){saveError=error.message}
    finally{savePending=false;if(root.isConnected)repaint()}
   });
   repaint();
@@ -248,12 +297,12 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal
  const contacts=new Set();
  function aim(x,y){
   const current=placement;
-  if(!current||current.existing||savePending)return;
+  if(!current?.adjustable||savePending)return;
   const world=scene.constructionGround(x,y);
   if(!world)return;
-  const [dx,dz]=rotatePoint(...current.center,current.pose.turn);
-  const next={x:snap(world.x-dx),z:snap(world.z-dz),turn:current.pose.turn};
-  if(next.x===current.pose.x&&next.z===current.pose.z)return;
+  const [dx,dz]=rotateXZ(...current.center,current.pose.angle);
+  const next={x:world.x-dx,z:world.z-dz,angle:current.pose.angle};
+  if(Math.hypot(next.x-current.pose.x,next.z-current.pose.z)<.015)return;
   current.pose=next;current.repaint();
  }
  function listen(type,handler){canvas.addEventListener(type,handler,{signal})}
@@ -278,5 +327,5 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal
   pointer=undefined;cancelAnimationFrame(pendingFrame);pendingFrame=0;
   if(type==='pointerup')aim(event.clientX,event.clientY);
  });
- return {open:board};
+ return {open:board,move};
 }

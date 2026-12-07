@@ -98,3 +98,36 @@
  flex:none;display:flex;align-items:center;gap:5px;border-radius:8px;background:#e3e8d3;
  padding:5px 7px;margin:3px 0;color:#425c42;font-size:12px;
 }
+
+#shell .beIsland .beBuildRotation,#shell .beIsland .beBuildRotationOptions{
+ display:flex;align-items:center;gap:8px;margin:5px 0;
+}
+#shell .beIsland .beBuildRotation label,#shell .beIsland .beBuildRotationOptions label{
+ display:flex;align-items:center;gap:4px;white-space:nowrap;
+}
+#shell .beIsland .beBuildRotation label:first-child{flex:1}
+#shell .beIsland .beBuildRotation input[type=range]{flex:1;min-width:42px;width:100%}
+#shell .beIsland .beBuildRotation input[type=number]{width:62px}
+#shell .beIsland .beBuildPlacement :is(input,select),#shell .beIsland .beHouseActions select{
+ color:#234638;background:#edf0df;border:1px solid #8aa38966;border-radius:7px;margin:0;accent-color:#50735a;
+}
+#shell .beIsland .beHouseActions{
+ position:absolute;z-index:6;left:50%;transform:translateX(-50%);top:max(70px,calc(var(--be-safe-top,0px) + 60px));
+ width:max-content;max-width:calc(100% - 20px);display:flex;gap:6px;align-items:center;flex-wrap:wrap;
+ padding:7px;border:1px solid #e7f3dc;border-radius:13px;background:#f5f5e8f2;color:#233f34;font-size:12px;
+}
+#shell .beIsland .beHouseActions[hidden],#shell .beIsland[data-build-mode] :is(.beHouseActions,.beHouseCamera),
+#shell .beIsland.beHarvFirstPerson .beHouseCamera,#shell .beIsland[data-in-house] .beHarvestHUD{display:none!important}
+#shell .beIsland .beHouseActions > div{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#shell .beIsland .beHouseActions button{
+ min-height:32px;padding:3px 7px;border-radius:8px;border:1px solid #91a68a88;background:#e8eddc;color:#28483a;
+}
+#shell .beIsland .beHouseCamera{
+ position:absolute;z-index:5;right:10px;top:max(66px,calc(var(--be-safe-top,0px) + 56px));
+ background:#f4f7e6d9;color:#234638;border-radius:9px;padding:5px 8px;font-size:12px;
+}
+#shell .beIsland .beHouseCamera label{display:flex;align-items:center;gap:4px}
+#shell .beIsland .beHouseCamera input{accent-color:#50735a;margin:4px 0;width:110px}
+#shell .beIsland:has(.beHouseActions:not([hidden])) .beHouseCamera{top:max(152px,calc(var(--be-safe-top,0px) + 144px))}
+#shell .beIsland > .beHouseNotice:not([hidden]){top:auto;bottom:77px;transform:translateX(-50%);z-index:10;padding:7px 12px;pointer-events:none}
+#shell .beIsland .beHouseActions label{color:#49664e}

@@ -1,5 +1,5 @@
-import {items,tools,recipes,harvestInfo,toolAvailable,planHarvest,planGrassSweep,planCraft} from './harvest.mjs?v=6';
-import {attachHarvestInput} from './harvest-input.mjs?v=6';
+import {items,tools,recipes,harvestInfo,toolAvailable,planHarvest,isBrushPlant,planGrassSweep,planCraft} from './harvest.mjs?v=7';
+import {attachHarvestInput} from './harvest-input.mjs?v=7';
 
 const icons={
  build:'<path d="m3 11 9-7 9 7M5 10.5V20h14v-9.5M10 20v-6h4v6"/><path d="M16 5V3h3v5"/>',
@@ -137,7 +137,7 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
   if(!toolAvailable(state(),'sickle')){notice('需要镰刀');return}
   const ids=new Set();
   for(const point of points){
-   for(const o of scene.world.nearby(point.x,point.z,point.radius,'grass'))ids.add(o.id);
+   for(const o of scene.world.nearby(point.x,point.z,point.radius))if(isBrushPlant(o.kind))ids.add(o.id);
   }
   collecting=true;
   try{

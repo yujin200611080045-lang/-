@@ -1,7 +1,8 @@
-import {mountIsland} from './scene.mjs?v=6';
-import {readIsland} from './state.mjs?v=6';
-import {startHarvestUI} from './harvest-ui.mjs?v=6';
-import {createBuildingApp} from './build-app.mjs?v=2';
+import {mountIsland} from './scene.mjs?v=7';
+import {readIsland} from './state.mjs?v=7';
+import {startHarvestUI} from './harvest-ui.mjs?v=7';
+import {createBuildingApp} from './build-app.mjs?v=3';
+import {attachBuildingInteractions} from './build-interactions.mjs?v=1';
 
 export function startHomestead(stage,{home,save,signal}){
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');
@@ -13,7 +14,7 @@ export function startHomestead(stage,{home,save,signal}){
  const canvas=stage.querySelector('canvas');
  const fields=form.elements,formStatus=form.querySelector('[role="status"]');
  const defaultQuality=matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4?'low':'medium';
- let island=readIsland(home,defaultQuality),world,harvest,building,saving=false,firstPerson=false;
+ let island=readIsland(home,defaultQuality),world,harvest,building,interactions,saving=false,firstPerson=false;
  function showStatus(message,busy=false){
   status.textContent=message;
   status.hidden=!message;
@@ -28,16 +29,17 @@ export function startHomestead(stage,{home,save,signal}){
  settings.disabled=false;
  settings.onclick=()=>{
   if(saving)return;
-  harvest?.clear();
+  harvest?.clear();interactions?.close();
   formStatus.textContent='';
   dialog.showModal();
   world?.setPaused(true);
  };
- reset.onclick=()=>{harvest?.clear();world?.reset()};
+ reset.onclick=()=>{harvest?.clear();interactions?.close();world?.reset()};
  for(const type of ['contextmenu','selectstart','dragstart'])canvas.addEventListener(type,event=>event.preventDefault(),{signal});
  view.onclick=()=>{
   if(!world)return;
   firstPerson=!firstPerson;
+  interactions?.close();
   harvest?.clear();
   stage.classList.toggle('beHarvFirstPerson',firstPerson);
   world.setFirstPerson(firstPerson);
@@ -99,6 +101,9 @@ export function startHomestead(stage,{home,save,signal}){
    if(firstPerson)view.onclick();
    return location;
   }});
+  interactions=attachBuildingInteractions(stage,{scene:world,building,state:()=>island,commit:commitIsland,signal,firstPerson:()=>firstPerson,
+   approach:target=>{if(!firstPerson)view.onclick();world.walkTo(target)},
+  });
   harvest=startHarvestUI(stage,{scene:world,state:()=>island,commit:commitIsland,signal,openBuild:()=>building.open()});
   canvas.style.visibility='visible';
   showStatus('');
