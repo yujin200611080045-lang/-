@@ -43,6 +43,31 @@ function normalizeMountainColors(input){
  }));
 }
 
+
+export function desktopSpan(id){
+ return appIds.includes(id)?[1,1]:id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
+}
+export function gridFits(items,p,rows){
+ return p.row>=0&&p.col>=0&&p.col+p.cols<=4&&p.row+p.rows<=rows&&!items.some(q=>q.id!==p.id&&p.row<q.row+q.rows&&q.row<p.row+p.rows&&p.col<q.col+q.cols&&q.col<p.col+p.cols);
+}
+export function gridFirst(items,id,rows,preferred=0){
+ const [cols,height]=desktopSpan(id);
+ for(let row=0;row+height<=rows;row++)for(const col of [...new Set([preferred,0,1,2,3])]){
+  const p={id,row,col,cols,rows:height};if(gridFits(items,p,rows))return p;
+ }
+ return null;
+}
+export function gridDrop(items,id,row,col,rows){
+ const [cols,height]=desktopSpan(id),p={id,row,col,cols,rows:height};
+ if(!gridFits([],p,rows))return null;
+ const rest=items.filter(q=>q.id!==id),fixed=rest.filter(q=>gridFits([p],q,rows)), displaced=rest.filter(q=>!fixed.includes(q));
+ const result=[...fixed,p];
+ for(const q of displaced.sort((a,b)=>b.rows*b.cols-a.rows*a.cols)){
+  const slot=gridFirst(result,q.id,rows,q.col);if(!slot)return null;result.push(slot);
+ }
+ return result;
+}
+
 export function normalizeDesktop(input){
  const keys=new Set([...appIds,...widgetIds]);
  const assigned=new Set();
@@ -55,6 +80,7 @@ export function normalizeDesktop(input){
  for(const id of appIds)if(!assigned.has(id))pages[Number(secondPageApps.has(id))].push(id);
  return {
   pages,
+  grid: Array.isArray(input?.grid)?input.grid.filter(p=>p&&keys.has(p.id)&&Number.isInteger(p.page)&&p.page>=0&&p.page<100&&Number.isInteger(p.row)&&Number.isInteger(p.col)):[],
   dock: Array.isArray(input?.dock)
    ? [...new Set(input.dock.filter(id=>dockApps.some(([key])=>key===id)))].slice(0,dockLimit)
    : [...defaultDock],
@@ -183,342 +209,115 @@ export function openDesktopNote(text,onSave){
  dialog.showModal();
 }
 
-export function attachDesktopDrag(root,initialPage,onPage,onMove){
- const viewport=root.querySelector('.beDesktopPages');
- const pages=Array.from(viewport.children);
- const grids=pages.map(page=>page.querySelector('.beApps'));
- const foot=root.querySelector('.beFoot');
- const indicators=[];
- let measuredHeight=0,measuredWidth=0;
- let press,settling=false,suppressUntil=0,activePage=initialPage;
- const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
- const slides=new WeakMap();
- const getTile=target=>target?.closest?.('[data-desktop-item]');
- const layouts=grids.map(grid=>Array.from(grid.children));
- const order=()=>layouts.map(layout=>layout.map(tile=>tile.dataset.desktopItem));
- const nextTile=(layout,tile)=>layout[layout.indexOf(tile)+1]??null;
- const todo=viewport.querySelector('[data-desktop-item="todo"]');
- const todoSide=()=>todo?.dataset.todoSide||'left';
- function useTodoSide(side){if(todo)todo.dataset.todoSide=side}
- function appendPage(){
-  const page=document.createElement('section'),grid=document.createElement('div');
-  page.className='beDesktopPage';
-  page.setAttribute('aria-label','桌面第 '+(pages.length+1)+' 页');
-  grid.className='beApps';
-  page.append(grid);viewport.append(page);
-  pages.push(page);grids.push(grid);layouts.push([]);
+export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],legacySide='left'){
+ const viewport=root.querySelector('.beDesktopPages'),foot=root.querySelector('.beFoot');
+ const pages=[...viewport.children],grids=pages.map(p=>p.querySelector('.beApps'));
+ const tiles=new Map(grids.flatMap(g=>[...g.children]).map(t=>[t.dataset.desktopItem,t]));
+ const initial=grids.map(g=>[...g.children].map(t=>t.dataset.desktopItem));
+ let layout=[],rows=1,cell=1,gap=10,active=0,press=null,suppress=0,settling=false;
+ function addPage(){
+  const p=document.createElement('section'),g=document.createElement('div');
+  p.className='beDesktopPage';g.className='beApps';p.append(g);viewport.append(p);pages.push(p);grids.push(g);
  }
- function updatePageDots(){
-  if(indicators.length===pages.length)return;
-  indicators.length=0;
-  foot.replaceChildren();
-  for(let i=0;i<pages.length;i++){
-   const button=document.createElement('button');
-   button.className='bePageDot';
-   button.type='button';
-   button.setAttribute('aria-label',['第一页','第二页'][i]||'第 '+(i+1)+' 页');
-   button.onclick=()=>{if(!press?.ghost)turnPage(i,true)};
-   foot.append(button);indicators.push(button);
+ function show(i){
+  active=Math.max(0,Math.min(i,pages.length-1));
+  pages.forEach((p,j)=>p.inert=j!==active);
+  [...foot.children].forEach((b,j)=>j===active?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  onPage(active,layout.find(p=>p.page===active)?.id);
+ }
+ function turn(i){i=Math.max(0,Math.min(i,pages.length-1));viewport.scrollTo({left:i*viewport.clientWidth,behavior:'instant'});show(i)}
+ function render(){
+  while(pages.length<=Math.max(1,...layout.map(p=>p.page)))addPage();
+  for(const g of grids){g.style.setProperty('--be-grid-cell',cell+'px');g.style.setProperty('--be-grid-gap',gap+'px')}
+  for(const p of layout){
+   const t=tiles.get(p.id);if(!t)continue;
+   if(t.parentElement!==grids[p.page])grids[p.page].append(t);
+   t.style.gridColumn=(p.col+1)+' / span '+p.cols;t.style.gridRow=(p.row+1)+' / span '+p.rows;
+  }
+  if(foot.children.length!==pages.length){
+   foot.replaceChildren(...pages.map((_,i)=>{const b=document.createElement('button');b.type='button';b.className='bePageDot';b.setAttribute('aria-label','桌面第 '+(i+1)+' 页');b.onclick=()=>{if(!press)turn(i)};return b}));
   }
  }
- function fitPages(){
-  measuredHeight=viewport.clientHeight;
-  measuredWidth=viewport.clientWidth;
-  if(!measuredHeight)return;
-  root.style.setProperty('--desktop-page-height',measuredHeight+'px');
-  // Retain stored page breaks and put any overflow on extra horizontal pages.
-  for(let index=0;index<grids.length;index++){
-   const layout=layouts[index];
-   let split=layout.findIndex(tile=>tile.offsetTop+tile.offsetHeight>measuredHeight);
-   if(split<0||layout.length===1)continue;
-   if(split===0)split=1;
-   else if(layout[split].classList.contains('beApp')){
-    const top=layout[split].offsetTop;
-    while(split>1&&layout[split-1].offsetTop===top)split--;
-   }
-   const excess=layout.splice(split);
-   appendPage();
-   layouts[layouts.length-1].push(...excess);
-   grids[grids.length-1].append(...excess);
+ function fit(source){
+  const width=grids[0].clientWidth,height=viewport.clientHeight;if(!width||!height)return;
+  gap=10;cell=(width-gap*3)/4;
+  // Keep square cells; on short screens use horizontal overflow pages.
+  rows=Math.max(2,Math.floor((height+gap)/(cell+gap)));
+  const next=[],used=new Set();
+  for(const q of source){
+   if(!tiles.has(q.id)||used.has(q.id))continue;
+   const [cols,h]=desktopSpan(q.id),p={id:q.id,page:q.page,row:q.row,col:q.col,cols,rows:h};
+   if(gridFits(next.filter(x=>x.page===p.page),p,rows)){next.push(p);used.add(p.id)}
   }
-  while(pages.length>2&&!layouts.at(-1).length){pages.pop().remove();grids.pop();layouts.pop()}
-  updatePageDots();
+  for(const [page,ids] of initial.entries())for(const id of ids){
+   if(used.has(id))continue;
+   let n=source.find(q=>q.id===id)?.page??page,slot;
+   while(!(slot=gridFirst(next.filter(x=>x.page===n),id,rows,id==='todo'&&legacySide==='right'?2:0)))n++;
+   next.push({...slot,page:n});used.add(id);
+  }
+  layout=next;render();turn(active);
  }
-
-
- function showPage(index){
-  activePage=index;
-  pages.forEach((page,i)=>{page.inert=i!==index});
-  indicators.forEach((dot,i)=>{
-   if(i===index)dot.setAttribute('aria-current','page');
-   else dot.removeAttribute('aria-current');
-  });
-  onPage(index,layouts[index][0]?.dataset.desktopItem);
- }
- function turnPage(index,smooth=false){
-  index=Math.max(0,Math.min(index,pages.length-1));
-  viewport.scrollTo({left:index*viewport.clientWidth,behavior:smooth&&!reducedMotion.matches?'smooth':'instant'});
-  if(!smooth||reducedMotion.matches)showPage(index);
- }
- fitPages();
- turnPage(initialPage);
- viewport.addEventListener('scroll',()=>{
-  if(root.isConnected&&!press?.ghost&&viewport.clientWidth)showPage(Math.max(0,Math.min(pages.length-1,Math.round(viewport.scrollLeft/viewport.clientWidth))));
- },{passive:true});
- const observer=new ResizeObserver(()=>{
-  if(!root.isConnected){observer.disconnect();return}
-  if(press||settling)return;
-  if(viewport.clientWidth!==measuredWidth||viewport.clientHeight!==measuredHeight){fitPages();turnPage(activePage)}
- });
+ fit(savedGrid);turn(initialPage);
+ const observer=new ResizeObserver(()=>{if(!root.isConnected){observer.disconnect();return}if(!press&&!settling)fit(layout)});
  observer.observe(viewport);
- const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-
- function animate(tile,frames,ms){
-  if(reducedMotion.matches||!tile.animate)return null;
-  return tile.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.8,.2,1)'});
+ viewport.addEventListener('scroll',()=>{if(!press?.ghost&&viewport.clientWidth)show(Math.round(viewport.scrollLeft/viewport.clientWidth))},{passive:true});
+ const tileOf=t=>t?.closest?.('[data-desktop-item]');
+ function begin(t,x,y,id,mouse){
+  if(!t||press||settling)return;
+  const p=layout.find(q=>q.id===t.dataset.desktopItem);if(!p||p.page!==active)return;
+  press={t,p,x,y,sx:x,sy:y,id,mouse,page:p.page,original:layout.map(q=>({...q}))};
+  press.timer=setTimeout(()=>{
+   if(!press||!root.isConnected)return;
+   const a=press,b=t.getBoundingClientRect();a.dx=a.sx-b.left;a.dy=a.sy-b.top;
+   a.ghost=t.cloneNode(true);a.ghost.removeAttribute('data-desktop-item');a.ghost.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));a.ghost.removeAttribute('id');a.ghost.inert=true;a.ghost.classList.add('beDragGhost');a.ghost.style.width=b.width+'px';a.ghost.style.height=b.height+'px';root.append(a.ghost);
+   t.dataset.beDragging='true';window.getSelection()?.removeAllRanges();
+   if(mouse)try{viewport.setPointerCapture(id)}catch{}
+   a.frame=requestAnimationFrame(tick);
+  },365);
  }
- function shift(index,tile,before){
-  const layout=layouts[index];
-  if(tile===before||nextTile(layout,tile)===before)return;
-  const others=layout.filter(other=>other!==tile);
-  const positions=others.map(other=>other.getBoundingClientRect());
-  others.forEach(other=>slides.get(other)?.cancel());
-  layout.splice(layout.indexOf(tile),1);
-  layout.splice(before?layout.indexOf(before):layout.length,0,tile);
-  layout.forEach((item,i)=>{item.style.order=i});
-  const destinations=others.map(other=>other.getBoundingClientRect());
-  for(let i=0;i<others.length;i++){
-   const dx=positions[i].left-destinations[i].left;
-   const dy=positions[i].top-destinations[i].top;
-   if(Math.hypot(dx,dy)<1)continue;
-   const animation=animate(others[i],[{transform:'translate3d('+dx+'px,'+dy+'px,0)'},{transform:'none'}],195);
-   if(animation)slides.set(others[i],animation);
-  }
+ function tick(now){
+  const a=press;if(!a?.ghost)return;
+  if(!root.isConnected){finish(false);return}
+  const box=viewport.getBoundingClientRect(),edge=a.x>box.right-28?1:a.x<box.left+28?-1:0;
+  if(edge!==a.edge){a.edge=edge;a.edgeAt=now;a.edgeUsed=false}
+  if(edge&&!a.edgeUsed&&now-a.edgeAt>400&&pages[a.page+edge]){a.page+=edge;a.edgeUsed=true;turn(a.page)}
+  a.ghost.style.transform='translate3d('+(a.x-a.dx)+'px,'+(a.y-a.dy)+'px,0)';
+  const g=grids[a.page],b=g.getBoundingClientRect(),step=cell+gap;
+  const col=Math.max(0,Math.min(4-a.p.cols,Math.round((a.x-a.dx-b.left)/step))),row=Math.max(0,Math.min(rows-a.p.rows,Math.round((a.y-a.dy-b.top)/step)));
+  const inside=a.x>=box.left&&a.x<=box.right&&a.y>=box.top&&a.y<=box.bottom;
+  const result=inside?gridDrop(a.original.filter(q=>q.page===a.page),a.p.id,row,col,rows):null;
+  a.target=result?[...a.original.filter(q=>q.page!==a.page&&q.id!==a.p.id),...result.map(q=>({...q,page:a.page}))]:null;
+  if(!a.marker){a.marker=document.createElement('div');a.marker.className='beGridTarget';a.marker.setAttribute('aria-hidden','true')}
+  if(a.marker.parentElement!==g)g.append(a.marker);
+  a.marker.style.gridColumn=(col+1)+' / span '+a.p.cols;a.marker.style.gridRow=(row+1)+' / span '+a.p.rows;a.marker.dataset.invalid=String(!result);
+  a.frame=requestAnimationFrame(tick);
  }
-
- function commitLayout(index){
-  const grid=grids[index],layout=layouts[index];
-  let at=grid.firstElementChild;
-  for(const tile of layout){
-   if(tile!==at)grid.insertBefore(tile,at);
-   tile.style.order='';
-   at=tile.nextElementSibling;
-  }
- }
-
- function findSlot(index,cursor){
-  const gridBox=grids[index].getBoundingClientRect();
-  const x=cursor.x-gridBox.left,y=cursor.y-gridBox.top;
-  // Use layout positions so moving tiles never change their own drop targets.
-  for(const tile of layouts[index]){
-   const fullRow=tile===todo;
-   const left=fullRow?0:tile.offsetLeft,top=tile.offsetTop,width=fullRow?gridBox.width:tile.offsetWidth,height=tile.offsetHeight;
-   const insetX=Math.min(14,width*.14),insetY=Math.min(10,height*.12);
-   if(x>=left+insetX&&x<=left+width-insetX&&y>=top+insetY&&y<=top+height-insetY)return tile;
-  }
- }
-
- function placeGhost(state){
-  const {cursor,origin,box}=state;
-  const x=box.left+cursor.x-origin.x,y=box.top+cursor.y-origin.y;
-  state.ghostTransform='translate3d('+x+'px,'+y+'px,0) scale(1.045)';
-  state.ghost.style.transform=state.ghostTransform;
- }
- function transfer(state,to){
-  const from=state.page,tile=state.tile;
-  layouts[from].splice(layouts[from].indexOf(tile),1);
-  layouts[to].push(tile);
-  grids[to].append(tile);
-  commitLayout(from);
-  commitLayout(to);
-  if(tile.offsetTop+tile.offsetHeight>measuredHeight&&layouts[to].length>1)shift(to,tile,layouts[to][0]);
-  delete grids[from].dataset.dragging;
-  grids[to].dataset.dragging='true';
-  state.page=to;
-  state.lastSlot=null;
-  turnPage(to);
- }
- function updateLayout(state){
-  const {page,cursor}=state;
-  const box=grids[page].getBoundingClientRect();
-  if(state.tile===todo&&Math.abs(cursor.x-state.origin.x)>10&&cursor.x>box.left&&cursor.x<box.right){
-   const center=box.left+box.width/2;
-   if(cursor.x>center+10)useTodoSide('right');
-   else if(cursor.x<center-10)useTodoSide('left');
-  }
-  if(state.lastSlot&&distance(cursor,state.lastSlot)<9)return;
-  const target=findSlot(page,cursor);
-  if(!target||target===state.tile)return;
-  const layout=layouts[page];
-  const below=layout.indexOf(target)>layout.indexOf(state.tile);
-  shift(page,state.tile,below?nextTile(layout,target):target);
-  state.lastSlot=cursor;
- }
- function frame(now){
-  if(!press?.ghost)return;
-  if(!root.isConnected){finish();return}
-  const state=press,{cursor}=state;
-  const box=viewport.getBoundingClientRect();
-  const next=state.page<pages.length-1&&cursor.x>=box.right-28?state.page+1:
-   state.page>0&&cursor.x<=box.left+28?state.page-1:null;
-  if(cursor.x>box.left+36&&cursor.x<box.right-36)state.edgeHeld=false;
-  if(next!==state.edge){state.edge=next;state.edgeStart=now}
-  if(next!==null&&!state.edgeHeld&&now-state.edgeStart>=400){
-   state.edgeHeld=true;
-   transfer(state,next);
-  }
-  if(state.moved){
-   updateLayout(state);
-   placeGhost(state);
-   state.moved=false;
-  }
-  state.frame=requestAnimationFrame(frame);
- }
-
- function activate(){
-  if(!press||!root.isConnected)return;
-  const {tile}=press;
-  const selection=window.getSelection();
-  if(selection?.anchorNode&&root.contains(selection.anchorNode))selection.removeAllRanges();
-  press.box=tile.getBoundingClientRect();
-  const ghost=tile.cloneNode(true);
-  ghost.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
-  ghost.removeAttribute('id');
-  ghost.removeAttribute('data-desktop-item');
-  ghost.setAttribute('aria-hidden','true');
-  ghost.inert=true;
-  ghost.classList.add('beDragGhost');
-  ghost.style.width=press.box.width+'px';
-  root.append(ghost);
-  press.ghost=ghost;
-  tile.dataset.beDragging='true';
-  grids[press.page].dataset.dragging='true';
-  if(press.mouse){
-   try{viewport.setPointerCapture(press.id)}catch{}
-  }
-  placeGhost(press);
-  press.frame=requestAnimationFrame(frame);
- }
-
- function begin(tile,cursor,id,mouse){
-  const page=grids.indexOf(tile?.parentElement);
-  if(page<0||page!==activePage||press||settling)return;
-  suppressUntil=0;
-  press={tile,cursor,origin:cursor,id,mouse,page,from:page,next:nextTile(layouts[page],tile),original:order(),originalSide:todoSide(),edge:null};
-  press.timer=setTimeout(activate,365);
- }
- function finish(drop=false){
-  if(!press)return false;
-  const state=press;
-  press=null;
-  clearTimeout(state.timer);
-  if(!state.ghost)return false;
-  cancelAnimationFrame(state.frame);
-  if(state.mouse&&viewport.hasPointerCapture?.(state.id))viewport.releasePointerCapture(state.id);
-  if(drop&&state.moved){updateLayout(state);placeGhost(state)}
-  if(!drop&&root.isConnected){
-   useTodoSide(state.originalSide);
-   if(state.page!==state.from)transfer(state,state.from);
-   shift(state.page,state.tile,state.next);
-  }
-  const moved=order();
-  const changed=drop&&(todoSide()!==state.originalSide||moved.some((page,i)=>page.length!==state.original[i].length||page.some((id,j)=>id!==state.original[i][j])));
-  delete grids[state.page].dataset.dragging;
-  commitLayout(state.page);
-  if(changed){
-   fitPages();
-   const landed=grids.indexOf(state.tile.parentElement);
-   if(landed>=0){state.page=landed;turnPage(landed)}
-  }
-  const next=order();
-  suppressUntil=Date.now()+450;
-  settling=true;
-  const box=state.tile.getBoundingClientRect();
-  const landing=animate(state.ghost,[
-   {transform:state.ghostTransform},
-   {transform:'translate3d('+box.left+'px,'+box.top+'px,0) scale(1)'},
-  ],165);
-  const clear=()=>{
-   state.ghost.remove();
-   delete state.tile.dataset.beDragging;
-   commitLayout(state.page);
-  };
-  const animationDone=landing?landing.finished.then(clear,clear):Promise.resolve(clear());
-  const saved=changed?onMove(next,state.tile.dataset.desktopItem,todoSide()):undefined;
-  Promise.allSettled([animationDone,saved]).then(()=>{settling=false});
+ function finish(drop){
+  const a=press;if(!a)return false;press=null;clearTimeout(a.timer);if(!a.ghost)return false;
+  cancelAnimationFrame(a.frame);a.ghost.remove();a.marker?.remove();delete a.t.dataset.beDragging;
+  if(a.mouse&&viewport.hasPointerCapture?.(a.id))viewport.releasePointerCapture(a.id);
+  suppress=Date.now()+450;
+  if(drop&&a.target){layout=a.target;render();turn(a.page);settling=true;
+   const order=pages.map((_,i)=>layout.filter(q=>q.page===i).sort((a,b)=>a.row-b.row||a.col-b.col).map(q=>q.id));
+   Promise.resolve(onMove(order,a.p.id,a.p.id==='todo'?(layout.find(q=>q.id==='todo').col>=2?'right':'left'):legacySide,layout)).finally(()=>settling=false);
+  }else turn(a.p.page);
   return true;
  }
- function move(cursor){
-  if(!press)return false;
-  if(!press.ghost&&distance(cursor,press.origin)>9){finish();return false}
-  press.cursor=cursor;
-  press.moved=true;
-  return Boolean(press.ghost);
- }
-
- viewport.addEventListener('be-widget-page',e=>{
-  if(press?.ghost||settling||![-1,1].includes(e.detail))return;
-  const page=activePage+e.detail;
-  if(pages[page])turnPage(page,true);
- });
- viewport.addEventListener('be-widget-swipe',e=>{if(press&&press.tile===getTile(e.target)&&!press.ghost)finish()});
- viewport.addEventListener('touchstart',e=>{
-  if(e.touches.length!==1){finish();return}
-  const p=e.changedTouches[0];
-  begin(getTile(e.target),{x:p.clientX,y:p.clientY},p.identifier,false);
- },{passive:true});
- viewport.addEventListener('touchmove',e=>{
-  if(!press||press.mouse)return;
-  const p=Array.from(e.touches).find(t=>t.identifier===press.id);
-  if(p&&move({x:p.clientX,y:p.clientY})&&e.cancelable)e.preventDefault();
- },{passive:false});
- viewport.addEventListener('touchend',e=>{
-  if(press&&!press.mouse&&Array.from(e.changedTouches).some(t=>t.identifier===press.id)&&finish(true)&&e.cancelable)e.preventDefault();
- },{passive:false});
- viewport.addEventListener('touchcancel',()=>finish());
- viewport.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='touch'&&e.button===0)begin(getTile(e.target),{x:e.clientX,y:e.clientY},e.pointerId,true);
- });
- viewport.addEventListener('pointermove',e=>{
-  if(press?.mouse&&press.id===e.pointerId&&move({x:e.clientX,y:e.clientY}))e.preventDefault();
- });
+ function move(x,y){if(!press)return false;if(!press.ghost&&Math.hypot(x-press.sx,y-press.sy)>9){finish(false);return false}press.x=x;press.y=y;return !!press.ghost}
+ viewport.addEventListener('touchstart',e=>{if(e.touches.length!==1){finish(false);return}const t=e.changedTouches[0];begin(tileOf(e.target),t.clientX,t.clientY,t.identifier,false)},{passive:true});
+ viewport.addEventListener('touchmove',e=>{const t=[...e.touches].find(t=>t.identifier===press?.id);if(t&&!press.mouse&&move(t.clientX,t.clientY)&&e.cancelable)e.preventDefault()},{passive:false});
+ viewport.addEventListener('touchend',e=>{if(press&&!press.mouse&&[...e.changedTouches].some(t=>t.identifier===press.id)&&finish(true)&&e.cancelable)e.preventDefault()},{passive:false});
+ viewport.addEventListener('touchcancel',()=>finish(false));
+ viewport.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.button===0)begin(tileOf(e.target),e.clientX,e.clientY,e.pointerId,true)});
+ viewport.addEventListener('pointermove',e=>{if(press?.mouse&&press.id===e.pointerId&&move(e.clientX,e.clientY))e.preventDefault()});
  viewport.addEventListener('pointerup',e=>{if(press?.mouse&&press.id===e.pointerId)finish(true)});
- viewport.addEventListener('pointerleave',()=>{if(press?.mouse&&!press.ghost)finish()});
- viewport.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch')finish()});
- viewport.addEventListener('lostpointercapture',()=>{if(press?.mouse)finish()});
- for(const type of ['contextmenu','selectstart','dragstart']){
-  viewport.addEventListener(type,e=>{if(getTile(e.target))e.preventDefault()});
- }
- viewport.addEventListener('click',e=>{
-  if(Date.now()<suppressUntil&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressUntil=0}
- },true);
- viewport.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&press?.ghost){e.preventDefault();finish();return}
-  if(!e.altKey||!/^Arrow/.test(e.key)||press||settling)return;
-  const source=getTile(e.target);
-  if(!source)return;
-  const index=grids.indexOf(source.parentElement),layout=layouts[index];
-  const reverse=e.key==='ArrowLeft'||e.key==='ArrowUp';
-  const target=layout[layout.indexOf(source)+(reverse?-1:1)];
-  if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
-   const to=index+(reverse?-1:1);
-   if(!pages[to])return;
-   transfer({tile:source,page:index},to);
-   delete grids[to].dataset.dragging;
-  }else if(source===todo&&/Arrow(?:Left|Right)/.test(e.key)){
-   useTodoSide(reverse?'left':'right');
-  }else{
-   if(!target)return;
-   shift(index,source,reverse?target:nextTile(layout,target));
-  }
-  e.preventDefault();
-  commitLayout(grids.indexOf(source.parentElement));
-  fitPages();
-  turnPage(grids.indexOf(source.parentElement));
-  e.target.focus({preventScroll:true});
-  settling=true;
-  Promise.resolve(onMove(order(),source.dataset.desktopItem,todoSide())).then(()=>{settling=false},()=>{settling=false});
- });
+ for(const type of ['pointercancel','lostpointercapture'])viewport.addEventListener(type,()=>{if(press?.mouse)finish(false)});
+ viewport.addEventListener('pointerleave',()=>{if(press?.mouse&&!press.ghost)finish(false)});
+ for(const type of ['contextmenu','selectstart','dragstart'])viewport.addEventListener(type,e=>{if(tileOf(e.target))e.preventDefault()});
+ viewport.addEventListener('click',e=>{if(Date.now()<suppress&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation()}},true);
+ viewport.addEventListener('be-widget-page',e=>{if(!press?.ghost&&!settling&&[-1,1].includes(e.detail))turn(active+e.detail)});
+ viewport.addEventListener('be-widget-swipe',()=>{if(press&&!press.ghost)finish(false)});
+ viewport.addEventListener('keydown',e=>{if(e.key==='Escape'&&press){e.preventDefault();finish(false)}});
 }
 
 // Tabler Icons by Paweł Kuna, MIT. See tabler-icons-LICENSE.txt.
