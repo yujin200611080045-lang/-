@@ -17,7 +17,7 @@ export const widgets=[
  {id:'calendar',name:'迷你日历',description:'每月日历，标出今天。'},
  {id:'note',name:'桌面便签',description:'点便签就能写，随账号同步。'},
  {id:'courses',name:'课程卡片',description:'滑动查看课表，自动定位当前课程。'},
- {id:'todo',name:'待办事项',description:'在桌面勾选、编辑和新增每日待办。'},
+ {id:'todo',name:'待办事项',description:'显示日程 App 的待办，可在桌面勾选。'},
 ];
 export const styles=[
  {id:'paper',name:'撕纸',description:'原来的纸片和手绘图标'},
@@ -396,7 +396,6 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
  viewport.addEventListener('be-widget-swipe',e=>{if(press&&press.tile===getTile(e.target)&&!press.ghost)finish()});
  viewport.addEventListener('touchstart',e=>{
   if(e.touches.length!==1){finish();return}
-  if(e.target.closest('[data-todo-owned]')&&!e.target.closest('[data-todo-drag]'))return;
   const p=e.changedTouches[0];
   begin(getTile(e.target),{x:p.clientX,y:p.clientY},p.identifier,false);
  },{passive:true});
@@ -410,7 +409,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
  },{passive:false});
  viewport.addEventListener('touchcancel',()=>finish());
  viewport.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='touch'&&e.button===0&&(!e.target.closest('[data-todo-owned]')||e.target.closest('[data-todo-drag]')))begin(getTile(e.target),{x:e.clientX,y:e.clientY},e.pointerId,true);
+  if(e.pointerType!=='touch'&&e.button===0)begin(getTile(e.target),{x:e.clientX,y:e.clientY},e.pointerId,true);
  });
  viewport.addEventListener('pointermove',e=>{
   if(press?.mouse&&press.id===e.pointerId&&move({x:e.clientX,y:e.clientY}))e.preventDefault();

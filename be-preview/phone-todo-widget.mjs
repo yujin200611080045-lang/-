@@ -5,25 +5,24 @@ const dialogHost=()=>document.getElementById('shell')||document.body;
 const rgb=hex=>hex.slice(1).match(/../g).map(c=>parseInt(c,16));
 const picture=source=>source?'url('+JSON.stringify(source)+')':'none';
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-const interactive='button,input,textarea,select,a';
 const tickMark='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.4 8.2 3 3 6.3-6.3"/></svg>';
 
 export function todoTileMarkup(preview=false){
- return '<div class="beWidget beTodoWidget" '+(preview?'data-todo-preview="true"':'data-desktop-item="todo" data-todo-owned tabindex="0" role="group" aria-label="待办事项，按 Enter 新增"')+'></div>';
+ return '<div class="beWidget beTodoWidget" '+(preview?'data-todo-preview="true"':'data-desktop-item="todo" tabindex="0" role="group" aria-label="待办事项，内容在日程 App 管理"')+'></div>';
 }
 
 export function mountTodoWidget(root,{read=()=>[],save,appearance,wallpaper='',preview=false}={}){
  const lifetime=new AbortController(),{signal}=lifetime;
  root.innerHTML='<div class="beTodoGlass beTodoGlassOuter" aria-hidden="true"></div><div class="beTodoGlass beTodoGlassCenter" aria-hidden="true"></div>'+
-  '<div class="beTodoHead" data-todo-drag><span class="beTodoTitle"></span><span class="beTodoCount"></span></div>'+
-  '<div class="beTodoList" data-todo-owned><div class="beTodoRows"></div><div class="beTodoEmpty"><span></span><button type="button" aria-label="添加待办">＋</button></div></div>'+
-  '<div class="beTodoFoot" data-todo-owned><time></time><span></span></div><span class="beTodoError" role="status"></span>';
+  '<div class="beTodoHead"><span class="beTodoTitle"></span><span class="beTodoCount"></span></div>'+
+  '<div class="beTodoList"><div class="beTodoRows"></div><div class="beTodoEmpty"></div></div>'+
+  '<div class="beTodoFoot"><time></time><span></span></div><span class="beTodoError" role="status"></span>';
  const find=selector=>root.querySelector(selector);
  const list=find('.beTodoList'),rows=find('.beTodoRows'),empty=find('.beTodoEmpty'),footer=find('.beTodoFoot');
  const title=find('.beTodoTitle'),count=find('.beTodoCount'),dateLabel=footer.querySelector('time'),doneLabel=footer.querySelector('span');
  const error=find('.beTodoError');
  const css=root.style;
- let settings,day,dialog,busy=false,active=!preview,midnight=0,frame=0,token=0,wallRaster,imageRaster,tone,gesture,hold=0,suppressUntil=0;
+ let settings,day,busy=false,active=!preview,midnight=0,frame=0,token=0,wallRaster,imageRaster,tone,gesture,suppressUntil=0;
  const rowNodes=new Map();
  const previewTasks=['写下今天的计划','读一会儿书','散步','整理相册'];
  if(preview&&wallpaper)css.setProperty('--todo-preview-wallpaper',picture(wallpaper));
@@ -81,13 +80,10 @@ export function mountTodoWidget(root,{read=()=>[],save,appearance,wallpaper='',p
  function makeRow(id){
   const node=document.createElement('div');
   node.className='beTodoRow';
-  node.innerHTML='<button type="button" class="beTodoCheck" role="checkbox"><i>'+tickMark+'</i></button><button type="button" class="beTodoTaskText"></button>';
+  node.innerHTML='<button type="button" class="beTodoCheck" role="checkbox"><i>'+tickMark+'</i></button><span class="beTodoTaskText"></span>';
   const check=node.firstElementChild,label=node.lastElementChild;
-  if(preview){check.disabled=true;label.disabled=true}
-  else{
-   check.onclick=()=>commit({type:'toggle',id});
-   label.onclick=()=>openTask(id);
-  }
+  if(preview)check.disabled=true;
+  else check.onclick=()=>commit({type:'toggle',id});
   return {node,check,label};
  }
  function render(animate=false){
@@ -132,8 +128,7 @@ export function mountTodoWidget(root,{read=()=>[],save,appearance,wallpaper='',p
    if(Math.abs(delta)>1)row.node.animate([{transform:'translateY('+delta+'px)'},{transform:'none'}],{duration:250,easing:'cubic-bezier(.22,.74,.26,1)'});
   }
   empty.hidden=visible.length>0;
-  empty.querySelector('span').textContent=allDone?doneText:zh?'暂无待办':'No tasks yet';
-  empty.querySelector('button').hidden=preview;
+  empty.textContent=allDone?doneText:'在日程 App 添加待办';
   measure();
  }
  async function commit(action){
@@ -150,72 +145,17 @@ export function mountTodoWidget(root,{read=()=>[],save,appearance,wallpaper='',p
    return false;
   }finally{busy=false}
  }
- function openTask(id){
-  if(preview||dialog||signal.aborted)return;
-  const task=id?readTodo(read()).find(item=>item.id===id):null;
-  if(id&&!task)return;
-  const editor=document.createElement('dialog');
-  dialog=editor;
-  editor.className='beTodoDialog';
-  const heading=task?'编辑待办':'新增待办';
-  editor.setAttribute('aria-label',heading);
-  editor.innerHTML='<form><h2>'+heading+'</h2><label>事项<input name="text" type="text" maxlength="100" required autofocus></label>'+
-   '<label class="beTodoSwitch"><input name="repeat" type="checkbox">每日重复</label>'+
-   (task?'<div class="beTodoActions"><button type="button" data-shift="-1">上移</button><button type="button" data-shift="1">下移</button><button type="button" data-remove>删除</button></div>':'')+
-   '<p class="beTodoDialogStatus" role="status"></p><div class="beTodoActions"><button type="button" data-close>取消</button><button type="submit">保存</button></div></form>';
-  const form=editor.querySelector('form'),status=editor.querySelector('[role=status]');
-  form.elements.text.value=task?.text||'';
-  form.elements.repeat.checked=task?.repeat||false;
-  function updateArrows(){
-   if(!task)return;
-   const today=todoDay(),all=tasksForDay(readTodo(read(),today),today),index=all.findIndex(item=>item.id===id);
-   const group=settings.completedLast?all.filter(item=>(item.completed===today)===(all[index]?.completed===today)):all;
-   const position=group.findIndex(item=>item.id===id);
-   form.querySelector('[data-shift="-1"]').disabled=position<=0;
-   form.querySelector('[data-shift="1"]').disabled=position<0||position===group.length-1;
-   if(settings.completedLast&&group.length<all.length)status.textContent='在同一完成状态的任务中调整顺序。';
-  }
-  async function apply(action,close){
-   if(await commit(action)){
-    if(close)editor.close();else updateArrows();
-   }else status.textContent=error.textContent;
-  }
-  form.onsubmit=e=>{
-   e.preventDefault();
-   if(!form.elements.text.value.trim()){status.textContent='请输入待办内容。';return}
-   apply({type:task?'edit':'add',id:id||Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join(''),text:form.elements.text.value,repeat:form.elements.repeat.checked},true);
-  };
-  for(const button of form.querySelectorAll('[data-shift]'))button.onclick=()=>apply({type:'move',id,direction:Number(button.dataset.shift),sameStatus:settings.completedLast},false);
-  const remove=form.querySelector('[data-remove]');
-  if(remove)remove.onclick=()=>{
-   if(remove.dataset.confirm==='true')apply({type:'remove',id},true);
-   else{remove.dataset.confirm='true';remove.textContent='确认删除'}
-  };
-  form.querySelector('[data-close]').onclick=()=>editor.close();
-  editor.addEventListener('close',()=>{editor.remove();if(dialog===editor)dialog=null},{once:true});
-  dialogHost().append(editor);
-  updateArrows();
-  editor.showModal();
- }
- function cancelGesture(){clearTimeout(hold);gesture=null}
+ function cancelGesture(){gesture=null}
  function start(x,y,id,target){
   cancelGesture();
   if(!active)return;
-  gesture={x,y,id,top:list.scrollTop,axis:'',within:!target.closest('[data-todo-drag]')};
-  if(gesture.within&&!target.closest(interactive)){
-   hold=setTimeout(()=>{
-    if(!gesture)return;
-    gesture.axis='hold';
-    suppressUntil=performance.now()+500;
-    openTask();
-   },480);
-  }
+  gesture={x,y,id,top:list.scrollTop,axis:'',within:list.contains(target)};
  }
  function move(x,y){
   if(!gesture)return;
+  if(root.dataset.beDragging==='true'){cancelGesture();return}
   const dx=x-gesture.x,dy=y-gesture.y;
   if(!gesture.axis&&Math.max(Math.abs(dx),Math.abs(dy))>8){
-   clearTimeout(hold);
    gesture.axis=Math.abs(dx)>Math.abs(dy)*1.15?'x':'y';
    root.dispatchEvent(new CustomEvent('be-widget-swipe',{bubbles:true}));
   }
@@ -244,7 +184,6 @@ export function mountTodoWidget(root,{read=()=>[],save,appearance,wallpaper='',p
   if(active===value)return;
   active=value;
   cancelGesture();
-  if(!active&&dialog?.open)dialog.close();
   tick();
   scheduleInk();
  }
@@ -253,10 +192,6 @@ export function mountTodoWidget(root,{read=()=>[],save,appearance,wallpaper='',p
  observer.observe(root);
  observer.observe(list);
  if(!preview){
-  empty.querySelector('button').onclick=()=>openTask();
-  root.addEventListener('keydown',e=>{
-   if(e.target===root&&(e.key==='Enter'||e.key==='+')){e.preventDefault();openTask()}
-  },{signal});
   root.addEventListener('touchstart',e=>{
    if(e.touches.length!==1){cancelGesture();return}
    const touch=e.changedTouches[0];
@@ -267,7 +202,7 @@ export function mountTodoWidget(root,{read=()=>[],save,appearance,wallpaper='',p
    const touch=e.touches[0];
    if(touch.identifier!==gesture?.id)return;
    move(touch.clientX,touch.clientY);
-   if((gesture.axis==='x'||gesture.within&&gesture.axis)&&e.cancelable)e.preventDefault();
+   if(gesture&&(gesture.axis==='x'||gesture.within&&gesture.axis)&&e.cancelable)e.preventDefault();
   },{signal,passive:false});
   root.addEventListener('touchend',e=>{
    const touch=Array.from(e.changedTouches).find(t=>t.identifier===gesture?.id);
@@ -275,7 +210,7 @@ export function mountTodoWidget(root,{read=()=>[],save,appearance,wallpaper='',p
   },{signal,passive:false});
   root.addEventListener('touchcancel',cancelGesture,{signal});
   root.addEventListener('pointerdown',e=>{
-   if(e.pointerType!=='touch'&&e.button===0&&!e.target.closest('[data-todo-drag]'))start(e.clientX,e.clientY,e.pointerId,e.target);
+   if(e.pointerType!=='touch'&&e.button===0)start(e.clientX,e.clientY,e.pointerId,e.target);
   },{signal});
   root.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&e.pointerId===gesture?.id)move(e.clientX,e.clientY)},{signal});
   root.addEventListener('pointerup',e=>{if(e.pointerType!=='touch'&&e.pointerId===gesture?.id)end(e.clientX)},{signal});
@@ -292,7 +227,6 @@ export function mountTodoWidget(root,{read=()=>[],save,appearance,wallpaper='',p
  tick();
  return {setAppearance,setActive,dispose(){
   lifetime.abort();observer.disconnect();cancelGesture();clearTimeout(midnight);cancelAnimationFrame(frame);
-  if(dialog){dialog.close();dialog.remove();dialog=null}
  }};
 }
 
