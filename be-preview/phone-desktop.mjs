@@ -5,7 +5,7 @@ export const apps=[
  ['social','聊天'],['outing','外出'],['game','游戏'],['album','相册'],
  ['cards','角色卡'],['masks','面具'],['individual','个体档案'],['research','实验室'],
  ['settings','设置'],['beautify','美化'],['worldbook','世界书'],['presets','预设'],
- ['inspectphone','查手机'],['diary','日记'],['memorybucket','记忆桶'],['homestead','家园'],['schedule','日程'],['offline','线下'],['health','健康'],
+ ['inspectphone','查手机'],['diary','日记'],['memorybucket','记忆桶'],['homestead','家园'],['schedule','日程'],['offline','线下'],['health','健康'],['cognitivehub','认知中枢'],
 ];
 export const dockApps=apps.filter(([id])=>id!=='album');
 export const dockLimit=4;
@@ -29,7 +29,7 @@ export const styles=[
 ];
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
-const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead','schedule','offline','health']);
+const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead','schedule','offline','health','cognitivehub']);
 const original=['weather',...appIds.filter(id=>!secondPageApps.has(id))];
 
 export const mountainLayers=[
@@ -351,6 +351,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
 
 // Tabler Icons by Paweł Kuna, MIT. See tabler-icons-LICENSE.txt.
 const tabler={
+ cognitivehub:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2"/>',
  aperture:'<circle cx="12" cy="12" r="9"/><path d="m14.3 3.3 3.1 5.4m3.3 1h-6.2m3.8 8.6-3.1-5.4m-5.5 7.8-3.1-5.4m-3.3-1h6.2M5.7 5.7l3.1 5.4"/><path d="m10.1 8.7-1.9 3.3 1.9 3.3h3.8l1.9-3.3-1.9-3.3z"/>',
  user:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/>',
  social:"<path d=\"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1\" />",

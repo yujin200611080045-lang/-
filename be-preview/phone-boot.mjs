@@ -1,7 +1,9 @@
+import {CognitiveCore,splitCognitiveReply} from './cognitive-core.mjs?v=1';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=1';
 import * as chatContrast from './chat-contrast.mjs?v=13';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs';
-import * as desktop from './phone-desktop.mjs?v=27';
+import * as desktop from './phone-desktop.mjs?v=28';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=2';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=3';
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
@@ -159,6 +161,7 @@ try {
   await enqueue(current=>({...current,raw:legacy,dirty:true}));
  }
  window.__beDesktop=desktop;
+ window.__beCognitive={CognitiveCore,splitCognitiveReply,mountCognitiveHub};
  window.__beTodo={mountTodoWidget,todoTileMarkup,openTodoAppearance};
  window.__beCourses={mountCourseWidget,courseTileMarkup,openCourseEditor,mountSchedule,mountScheduleTodos};
  window.__beChatContrast=chatContrast;
