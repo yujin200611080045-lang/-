@@ -1,7 +1,7 @@
-import {petAppearance,petBreeds} from './pet-breeds.mjs?v=1';
+import {petAppearance,petBreeds} from './pet-breeds.mjs?v=2';
 import {makeId} from './build-plan.mjs?v=3';
 import {receiveMaterials,spendMaterials} from './harvest.mjs?v=8';
-import {fenceRegions,insideRegion} from './outdoor-regions.mjs?v=2';
+import {fenceRegions,insideRegion} from './outdoor-regions.mjs?v=3';
 
 export const species={
  cow:{name:'奶牛',shell:'barn',product:'milk',minutes:28,capacity:2,size:1.19,colors:['#ded2b7','#b6a08a','#ad896d'],muzzle:'#bf9988'},
@@ -10,6 +10,12 @@ export const species={
  chicken:{name:'鸡',shell:'coop',product:'egg',minutes:18,capacity:1,size:.43,colors:['#dac4a1','#b18a60','#91857a'],muzzle:'#c79f61'},
  duck:{name:'鸭子',shell:'duckhouse',product:'duckEgg',minutes:22,capacity:1,size:.47,colors:['#e3d5aa','#a4aa91','#bda78b'],muzzle:'#c59e58'},
  cat:{name:'猫咪',shell:'kennel',pet:true,size:.46,colors:['#c6976e','#9d9288','#e2d6bf','#766d65'],muzzle:'#c9a899'},
+ horse:{name:'棕马',shell:'barn',capacity:2,colors:['#8d644c']},
+ whiteHorse:{name:'白马',shell:'barn',capacity:2,colors:['#e9e2d4']},
+ alpaca:{name:'羊驼',shell:'sheepfold',capacity:2,colors:['#d4bca6']},
+ deer:{name:'鹿',shell:'barn',capacity:2,colors:['#b38767']},
+ fox:{name:'狐狸',shell:'kennel',capacity:1,colors:['#c67a4c']},
+ donkey:{name:'驴',shell:'barn',capacity:2,colors:['#827c77']},
  dog:{name:'狗狗',shell:'kennel',pet:true,size:.62,colors:['#bc916a','#e2c4a1','#9a816f','#786d62'],muzzle:'#d6b794'},
 };
 const breeds={cow:['奶油花斑','栗斑','焦糖花斑'],sheep:['奶油绵羊','烟灰绵羊','浅栗绵羊'],pig:['粉桃小猪','肉桂小猪','奶茶小猪'],
@@ -25,7 +31,7 @@ export function readAnimals(animals){
   const type=species[row.kind],birth=time(row.birth,0);
   const color=Number.isInteger(row.color)?Math.abs(row.color)%type.colors.length:0;
   const appearance=petAppearance(row.kind,row.appearance,color);
-  const breed=appearance?petBreeds[row.kind][appearance.breed].name:breeds[row.kind][color];
+  const breed=appearance?petBreeds[row.kind][appearance.breed].name:breeds[row.kind]?.[color]??type.name;
   result.push({id:row.id,kind:row.kind,name:nameOf(row.name,type.name),color,breed,...(appearance?{appearance}:{}),
    x:row.x,z:row.z,y:within(row.y)?row.y:null,originX:within(row.originX)?row.originX:row.x,originZ:within(row.originZ)?row.originZ:row.z,
    pen:typeof row.pen==='string'?row.pen:null,birth,fed:time(row.fed,birth),watered:time(row.watered,birth),pet:time(row.pet,birth),
@@ -53,7 +59,7 @@ export function giveAnimal(state,kind,pen,position,now=Date.now(),look=null){
   if(!pen||outdoor.regions[pen.id]!=='pasture'||used+type.capacity>pen.capacity)throw Error('请选择容量足够的封闭牧场');
  }
  const row=readAnimals([{id:makeId(),kind,x:position.x,z:position.z,y:position.y,pen:type.pet?null:pen.id,color:outdoor.animals.length,
-  birth:now,fed:now,watered:now,pet:now,gathered:now,appearance:look}])[0];
+  birth:now,fed:now,watered:now,pet:now,gathered:now,appearance:look??(type.pet?{breed:kind==='dog'?'shiba':'quaternius',coat:0}:null)}])[0];
  if(!row)throw Error('找不到可站立的领养位置');
  return {...state,outdoor:{...outdoor,animals:[...outdoor.animals,row]}};
 }

@@ -1,13 +1,13 @@
-import {petBreeds} from './pet-breeds.mjs?v=1';
-import {openPetPreview} from './pet-preview.mjs?v=1';
-import {outdoorOffers} from './outdoor-market.mjs?v=2';
-import {animalMood,giveAnimal,species,supplyTrough,useAnimal} from './animals-state.mjs?v=2';
+import {petBreeds} from './pet-breeds.mjs?v=2';
+import {openPetPreview} from './pet-preview.mjs?v=2';
+import {outdoorOffers} from './outdoor-market.mjs?v=3';
+import {animalMood,giveAnimal,species,supplyTrough,useAnimal} from './animals-state.mjs?v=3';
 import {walkingContact} from './walk-contact.mjs?v=2';
 import {crops} from './farm-catalog.mjs?v=1';
 import {cropStage,rekeyFarm,testSupplies,tileKey,workFarm} from './farm-state.mjs?v=1';
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=1';
-import {commitOutdoor,landUse,outdoorCost,outdoorCollision,outdoorOf,outdoorReport,sampleLine,separation,tilledSize,transformOutdoor} from './outdoor-site.mjs?v=2';
-import {fenceRegions,insideRegion} from './outdoor-regions.mjs?v=2';
+import {commitOutdoor,landUse,outdoorCost,outdoorCollision,outdoorOf,outdoorReport,sampleLine,separation,tilledSize,transformOutdoor} from './outdoor-site.mjs?v=3';
+import {fenceRegions,insideRegion} from './outdoor-regions.mjs?v=3';
 import {items,spendMaterials} from './harvest.mjs?v=8';
 import {makeId} from './build-plan.mjs?v=3';
 import {announce} from './build-app.mjs?v=5';
@@ -170,7 +170,8 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,ent
    '<div class="beOutdoorActions"><button type="button" data-animal="name">改名</button>'+
    '<button type="button" data-animal="pet">抚摸</button><button type="button" data-animal="feed">喂食</button>'+
    (type.product?'<button type="button" data-animal="collect">收集'+items[type.product].name+'</button>':'')+
-   (type.pet?'<button type="button" data-appearance>外观</button><button type="button" data-animal="call">呼唤</button><button type="button" data-animal="follow">'+(animal.follow?'停止跟随':'跟随')+'</button>':'')+'</div>';
+   '<button type="button" data-appearance>外观</button>'+
+   (type.pet?'<button type="button" data-animal="call">呼唤</button><button type="button" data-animal="follow">'+(animal.follow?'停止跟随':'跟随')+'</button>':'')+'</div>';
   panel.querySelector('strong').textContent=animal.name;
   q('animal-name').value=animal.name;
   q('message').textContent=animal.breed+' · '+(care.young?'幼年':'成年')+' · 心情 '+care.mood+' · 饱食 '+care.hunger+' · 水分 '+care.water;
@@ -181,7 +182,7 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,ent
   adoptionLook=null;
   const root=q('outdoor-extra');
   root.innerHTML='<p>开发测试领养</p><label>动物 <select data-species></select></label>'+
-   '<label>牧场 <select data-pen></select></label><button type="button" data-preview-adoption hidden>预览外观</button><button type="button" data-adopt>领养到岛上</button>';
+   '<label>牧场 <select data-pen></select></label><button type="button" data-preview-adoption>预览外观</button><button type="button" data-adopt>领养到岛上</button>';
   for(const {id} of outdoorOffers.filter(offer=>offer.kind==='animal'))q('species').add(new Option(species[id].name,id));
   const marked=outdoorOf(state()).regions;
   q('pen').add(new Option('请选择封闭牧场',''));
@@ -231,7 +232,8 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,ent
   if(button.hasAttribute('data-inspect-back'))return closeInspection();
   if(button.hasAttribute('data-appearance')){
    const row=state().outdoor.animals.find(animal=>animal.id===animalId);
-   if(!row||!species[row.kind].pet)return;
+   if(!row)return;
+   if(!species[row.kind].pet)return openPetPreview(stage,{row,signal});
    return openPetPreview(stage,{row,signal,apply:async look=>{
     await commit(useAnimal(state(),row.id,'appearance',look),[]);
     animalPanel(row.id);
@@ -239,7 +241,7 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,ent
   }
   if(button.hasAttribute('data-preview-adoption')){
    const kind=q('species').value;
-   if(!species[kind].pet)return;
+   if(!species[kind].pet)return openPetPreview(stage,{row:{kind},signal});
    const appearance=adoptionLook?.kind===kind?adoptionLook.look:null;
    return openPetPreview(stage,{row:{kind,appearance},signal,confirmLabel:'选用此外观',apply:look=>{
     adoptionLook={kind,look};
@@ -335,7 +337,6 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,ent
   if(field.matches('[data-species]')){
    adoptionLook=null;
    const pet=species[field.value].pet;
-   q('preview-adoption').hidden=!pet;
    q('pen').disabled=Boolean(pet);
    return;
   }
