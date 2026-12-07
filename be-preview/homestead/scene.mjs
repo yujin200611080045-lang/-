@@ -5,7 +5,7 @@ import {terrainGeometry,extent,segments} from './terrain.mjs?v=6';
 import {createVegetation} from './vegetation.mjs?v=8';
 import {createWater} from './water.mjs?v=6';
 import {createWorld} from './world.mjs?v=7';
-import {qualityProfiles} from './state.mjs?v=9';
+import {qualityProfiles} from './state.mjs?v=10';
 import {addPaint} from './paint.mjs?v=6';
 import {createWalkingCamera} from './walk.mjs?v=8';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
@@ -15,9 +15,9 @@ import {blocksDoor,doorOpenAngle,houseBounds} from './build-space.mjs?v=2';
 import {describePlan} from './build-plan.mjs?v=3';
 import {localPoint,worldPoint} from './build-transform.mjs?v=1';
 
-import {createAnimals} from './animals-view.mjs?v=1';
-import {createOutdoorView} from './outdoor-view.mjs?v=1';
-import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=1';
+import {createAnimals} from './animals-view.mjs?v=2';
+import {createOutdoorView} from './outdoor-view.mjs?v=2';
+import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=2';
 import {intersectVolumes} from './build-space.mjs?v=2';
 
 export function mountIsland(stage,state,signal,onStatus){
