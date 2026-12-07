@@ -1,21 +1,23 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {clamp,pond} from './terrain.mjs?v=6';
 
-import {eyeHeight,walkingSurface} from './walk-contact.mjs?v=1';
-const speed=4.9;
+import {walkingContact} from './walk-contact.mjs?v=2';
+import {paceFor,readWalkSettings,verticalFov,walkDefaults} from './walk-settings.mjs?v=1';
 const keyActions=new Map([
  ['w','forward'],['arrowup','forward'],['s','back'],['arrowdown','back'],
  ['a','left'],['d','right'],['arrowleft','turnLeft'],['arrowright','turnRight'],
 ]);
-export function createWalkingCamera(stage,world,signal,allowSingle){
+export function createWalkingCamera(stage,world,signal,allowSingle,initialSettings){
  const canvas=stage.querySelector('canvas');
  const joystick=stage.querySelector('[data-island-walk]');
  const knob=joystick.querySelector('span');
- const camera=new THREE.PerspectiveCamera(59,1,.075,154);
+ const camera=new THREE.PerspectiveCamera(walkDefaults.fov,1,.075,154);
  const keys=new Set(),look=new THREE.Vector3(),lookPointers=new Map();
  let active=false,movePointer,axisX=0,axisY=0,dirty=true;
- let x,y,z,feet,yaw=.12,pitch=-.065;
- const walkable=(x,z)=>walkingSurface(world,x,z)!==null;
+ let x,y,z,feet,yaw=.12,pitch=-.065,mode='outside';
+ let settings=readWalkSettings(initialSettings),requestedFov=settings.fov;
+ let vx=0,vz=0,pace=settings.speed,gait=0,bob=0;
+ const walkable=(x,z)=>walkingContact(world,x,z)!==null;
  function initialPosition(){
   // Find a natural stretch of bank with a view across the pond, leaving all vegetation intact.
   for(let r=0;r<14;r+=.61){
@@ -39,53 +41,79 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
  function reset(target=spawn){
   ({x,z,yaw}=target);
   const land=world.terrain.sample(x,z).y;
-  feet=walkingSurface(world,x,z,land)??land;
-  y=feet+eyeHeight;
-  pitch=-.125;camera.fov=59;camera.updateProjectionMatrix();dirty=true;
+  const contact=walkingContact(world,x,z,land);
+  feet=contact?.feet??land;mode=contact?.mode??'outside';
+  y=feet+settings.eyeHeight;
+  pace=paceFor(settings.speed,mode);gait=0;bob=0;
+  pitch=-.10;requestedFov=settings.fov;updateFov();
   stop();
  }
  function resize(width,height){
   camera.aspect=width/height;
-  camera.updateProjectionMatrix();
-  dirty=true;
+  updateFov();
+ }
+ function updateFov(){
+  camera.fov=verticalFov(requestedFov,camera.aspect);
+  camera.updateProjectionMatrix();dirty=true;
+ }
+ function setSettings(value,resetFov=false){
+  const next=readWalkSettings(value);
+  if(resetFov||next.fov!==settings.fov)requestedFov=next.fov;
+  settings=next;
+  updateFov();
  }
  function rotate(dx,dy){
-  yaw+=dx*.0061;pitch=clamp(pitch-dy*.0055,-1.21,1.15);
+  yaw+=dx*.00305*settings.sensitivity;pitch=clamp(pitch-dy*.00275*settings.sensitivity,-1.28,1.25);
   dirty=true;
  }
  function step(px,pz){
-  const next=walkingSurface(world,px,pz,feet);
-  if(next===null)return false;
-  x=px;z=pz;feet=next;
+  const next=walkingContact(world,px,pz,feet);
+  if(!next)return false;
+  x=px;z=pz;feet=next.feet;mode=next.mode;
   return true;
+ }
+ function advance(dt,right,forward){
+  const target=paceFor(settings.speed,mode);
+  pace+=(target-pace)*(1-Math.exp(-dt*10));
+  const length=Math.max(1,Math.hypot(right,forward));
+  const dx=(Math.cos(yaw)*right+Math.sin(yaw)*forward)*pace/length;
+  const dz=(Math.sin(yaw)*right-Math.cos(yaw)*forward)*pace/length;
+  const response=right||forward?13:40;
+  const factor=1-Math.exp(-dt*response);
+  const a=dx*dt+(vx-dx)*factor/response,b=dz*dt+(vz-dz)*factor/response;
+  vx+=(dx-vx)*factor;vz+=(dz-vz)*factor;
+  const beforeX=x,beforeZ=z;
+  if(Math.hypot(a,b)>.00001&&!step(x+a,z+b)){
+   if(!a||!step(x+a,z))vx=0;
+   if(!b||!step(x,z+b))vz=0;
+  }
+  if(Math.hypot(vx,vz)<.012&&!right&&!forward)vx=vz=0;
+  return Math.hypot(x-beforeX,z-beforeZ);
  }
  function update(dt){
   const turn=Number(keys.has('turnRight'))-Number(keys.has('turnLeft'));
-  if(turn){yaw+=turn*1.65*dt;dirty=true}
   const right=axisX+Number(keys.has('right'))-Number(keys.has('left'));
   const forward=axisY+Number(keys.has('forward'))-Number(keys.has('back'));
-  let moving=false;
-  if(dt&&(right||forward)){
-   const unit=speed*dt/Math.max(1,Math.hypot(right,forward));
-   const dx=(Math.cos(yaw)*right+Math.sin(yaw)*forward)*unit;
-   const dz=(Math.sin(yaw)*right-Math.cos(yaw)*forward)*unit;
-   const steps=Math.ceil(Math.hypot(dx,dz)/.071);
+  const steps=Math.max(1,Math.ceil(dt*60)),slice=dt/steps;
+  let travelled=0;
+  if(dt&&(turn||right||forward||vx||vz)){
    for(let i=0;i<steps;i++){
-    const a=dx/steps,b=dz/steps;
-    if(step(x+a,z+b)){moving=true;continue}
-    if(a&&step(x+a,z))moving=true;
-    if(b&&step(x,z+b))moving=true;
+    if(turn){yaw+=turn*.825*settings.sensitivity*slice;dirty=true}
+    if(right||forward||vx||vz)travelled+=advance(slice,right,forward);
    }
   }
-  const targetHeight=feet+eyeHeight;
-  const rise=targetHeight-y;
-  y+=rise*(1-Math.exp(-dt*17));
-  camera.position.set(x,y,z);
+  const rise=feet+settings.eyeHeight-y;
+  y+=rise*(1-Math.exp(-dt*13));
+  gait+=travelled*9;
+  const sway=settings.bob&&dt?Math.sin(gait)*Math.min(.016,travelled/dt*.014):0;
+  const nextBob=bob+(sway-bob)*(1-Math.exp(-dt*16));
+  const eye=y+nextBob;
+  camera.position.set(x,eye,z);
   const c=Math.cos(pitch);
-  look.set(x+Math.sin(yaw)*c,y+Math.sin(pitch),z-Math.cos(yaw)*c);
+  look.set(x+Math.sin(yaw)*c,eye+Math.sin(pitch),z-Math.cos(yaw)*c);
   camera.lookAt(look);
-  const changed=dirty||moving||Math.abs(rise)>.001;
-  dirty=false;
+  const changed=dirty||travelled>.00001||Math.abs(rise)>.001||Math.abs(nextBob-bob)>.0001;
+  bob=nextBob;dirty=false;
   return changed;
  }
  function placement(){
@@ -95,10 +123,10 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
   axisX=0;axisY=0;movePointer=undefined;
   knob.style.transform='';
  }
- function stop(){keys.clear();lookPointers.clear();centerStick()}
+ function stop(){keys.clear();lookPointers.clear();centerStick();vx=vz=0}
  function setActive(value){active=value;stop();dirty=true}
  function revalidate(){
-  if(walkingSurface(world,x,z,feet)===null)reset();
+  if(!walkingContact(world,x,z,feet))reset();
  }
  function listen(element,type,handler){element.addEventListener(type,handler,{signal})}
  listen(canvas,'pointerdown',event=>{
@@ -121,8 +149,8 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
   const d1=Math.hypot(ax,ay),d2=Math.hypot(bx,by);
   let twist=0;
   if(Math.min(d1,d2)>12){
-   camera.fov=clamp(camera.fov*d1/d2,31,77);
-   camera.updateProjectionMatrix();
+   requestedFov=clamp(requestedFov*d1/d2,44,64);
+   updateFov();
    twist=Math.atan2(ax*by-ay*bx,ax*bx+ay*by);
   }
   rotate(dx*.5-twist*112,dy*.5);
@@ -135,9 +163,8 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
   const box=joystick.getBoundingClientRect(),radius=box.width*.35;
   const dx=(event.clientX-box.left-box.width/2)/radius;
   const dy=(event.clientY-box.top-box.height/2)/radius;
-  const length=Math.hypot(dx,dy),divisor=Math.max(1,length);
-  const gain=length<.12?0:1;
-  axisX=dx/divisor*gain;axisY=-dy/divisor*gain;
+  const length=Math.hypot(dx,dy),gain=clamp((length-.12)/.88,0,1)**1.45;
+  axisX=length?dx/length*gain:0;axisY=length?-dy/length*gain:0;
   knob.style.transform='translate('+axisX*radius+'px,'+(-axisY*radius)+'px)';
  }
  listen(joystick,'pointerdown',event=>{
@@ -159,5 +186,5 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
  listen(canvas,'blur',()=>keys.clear());
  listen(window,'blur',stop);
  reset();
- return {camera,resize,update,placement,reset,setActive,stop,revalidate};
+ return {camera,resize,update,placement,reset,setActive,stop,revalidate,setSettings};
 }

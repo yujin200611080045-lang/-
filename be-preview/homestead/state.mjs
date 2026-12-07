@@ -1,5 +1,6 @@
 import {readInventory,readTools} from './harvest.mjs?v=7';
-import {readBuildingData} from './build-plan.mjs?v=2';
+import {readBuildingData} from './build-plan.mjs?v=3';
+import {readWalkSettings} from './walk-settings.mjs?v=1';
 
 export const defaultSeed=2751832;
 export const qualityProfiles={
@@ -9,7 +10,7 @@ export const qualityProfiles={
 };
 export function readIsland(home,defaultQuality='medium'){
  const save=home?.island;
- if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,objects:{},inventory:{},tools:readTools(),haptics:true,blueprints:[],buildings:[]};
+ if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,objects:{},inventory:{},tools:readTools(),walk:readWalkSettings(),haptics:true,blueprints:[],buildings:[]};
  return {
   ...save,
   ...readBuildingData(save),
@@ -18,6 +19,7 @@ export function readIsland(home,defaultQuality='medium'){
   inventory:readInventory(save.inventory),
   tools:readTools(save.tools),
   haptics:save.haptics!==false,
+  walk:readWalkSettings(save.walk),
   objects:save.objects&&typeof save.objects==='object'&&!Array.isArray(save.objects)?save.objects:{},
  };
 }

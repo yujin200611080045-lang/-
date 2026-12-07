@@ -1,9 +1,9 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {materials} from './build-materials.mjs?v=1';
-import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan} from './build-plan.mjs?v=2';
+import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan} from './build-plan.mjs?v=3';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {blocksHouse,doorHinge,doorKey,doorOpenAngle,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=1';
+import {blocksHouse,doorHinge,doorKey,doorOpenAngle,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=2';
 
 const trim='#876344',cutWood='#e2b989';
 const width=wallDepth;
@@ -381,7 +381,7 @@ export function createSiteBuildings(scene,world){
   return changed;
  }
  function floors(x,z){
-  return [...models.values()].flatMap(({building,house})=>surfaceCandidates(house.description,building,world.terrain,x,z));
+  return [...models.values()].flatMap(({building,house})=>surfaceCandidates(house.description,building,world.terrain,x,z,true));
  }
  function collision(x,z,feet,head){
   return [...models.values()].some(({building,house})=>blocksHouse(house.description,building,x,z,feet,head,
