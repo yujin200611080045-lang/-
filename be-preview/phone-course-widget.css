@@ -1,29 +1,31 @@
 #shell .beCourseWidget{
  position:relative;min-width:0;width:100%;height:clamp(148px,20dvh,178px);
  grid-column:1/-1;align-self:center;box-sizing:border-box;
- color:var(--be-course-ink,#fff);touch-action:pan-x;user-select:none;-webkit-user-select:none;
+ color:var(--be-course-ink,#fff);touch-action:none;user-select:none;-webkit-user-select:none;
  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
 }
-#shell .beDesktop .beCourseWidget[data-desktop-item]{touch-action:pan-x}
+#shell .beDesktop .beCourseWidget[data-desktop-item]{touch-action:none}
 #shell .beCourseWidget[data-course-preview]::before{
  content:"";position:absolute;inset:0;border-radius:12px;
  background:linear-gradient(#0003,#0003),var(--be-course-preview-wallpaper,none) center/cover no-repeat,#0c1010;
 }
 #shell .beCourseWidget:focus-visible{outline:1px solid currentColor;outline-offset:4px;border-radius:var(--be-course-radius,22px)}
-#shell .beCourseStage{
+#shell :is(.beCourseStage,.beCourseGlassLayer){
  position:absolute;inset:calc(var(--be-course-peek,15px) + 3px) 0;
  pointer-events:none;
 }
-#shell .beCourseCard{
+#shell .beCourseGlassLayer{z-index:0}
+#shell .beCourseStage{z-index:1}
+#shell :is(.beCourseCard,.beCourseGlass){
  position:absolute;inset:0 2px;display:flex;align-items:center;
  box-sizing:border-box;border-radius:var(--be-course-radius,22px);
  color:inherit;transform-origin:center;pointer-events:none;
 }
-#shell .beCourseCard[hidden],#shell .beCourseCard [hidden],#shell :is(.beCourseEditor,.beScheduleApp) [hidden]{display:none!important}
-#shell .beCourseCard::before,#shell .beCourseCard::after{
+#shell .beCourseGlass[hidden],#shell .beCourseCard[hidden],#shell .beCourseCard [hidden],#shell :is(.beCourseEditor,.beScheduleApp) [hidden]{display:none!important}
+#shell .beCourseGlass::before,#shell .beCourseGlass::after{
  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
 }
-#shell .beCourseCard::before{
+#shell .beCourseGlass::before{
  background:var(--be-course-veil,transparent);
  background-color:rgb(var(--be-course-tint,255 255 255) / var(--be-course-opacity,.14));
  -webkit-backdrop-filter:blur(var(--be-course-blur,19px)) saturate(1.12);
@@ -31,11 +33,11 @@
  box-shadow:0 2px 5px #00000010;
  opacity:var(--be-course-depth,1);
 }
-#shell .beCourseCard::after{
+#shell .beCourseGlass::after{
  background-image:var(--be-course-picture,none);background-size:cover;background-position:center;
  opacity:calc(var(--be-course-picture-opacity,0)*var(--be-course-depth,1));
 }
-#shell .beCourseCard[data-front=false]::before{
+#shell .beCourseGlass[data-front=false]::before{
  -webkit-backdrop-filter:blur(calc(var(--be-course-blur,19px) * .63)) saturate(.96);
  backdrop-filter:blur(calc(var(--be-course-blur,19px) * .63)) saturate(.96);
 }
@@ -44,10 +46,6 @@
  padding:9px clamp(13px,4vw,23px);display:grid;gap:5px;text-align:left;
  border-radius:inherit;opacity:var(--be-course-reveal,1);
  color:inherit;font-family:system-ui,"PingFang SC",sans-serif;
-}
-#shell .beCourseText::before{
- content:"";position:absolute;inset:0;border-radius:inherit;background:var(--be-course-veil,transparent);
- z-index:-1;mask-image:radial-gradient(ellipse at center,#000 15%,transparent 94%);
 }
 #shell .beCourseWidget[data-course-font=serif] .beCourseText{font-family:"Noto Serif SC","Songti SC",serif}
 #shell .beCourseWidget[data-course-font=rounded] .beCourseText{font-family:ui-rounded,"Hiragino Maru Gothic ProN","PingFang SC",sans-serif}
@@ -64,6 +62,7 @@
 #shell .beCourseStatus{flex:none;font-weight:550}
 #shell .beCourseLocation{flex:1 1 auto}
 #shell .beCourseTeacher{max-width:42%;text-align:right}
+#shell .beCourseHint{font-size:var(--be-course-meta-size,12px)}
 #shell .beCourseEmpty .beCourseText{text-align:center}
 #shell .beCourseEmpty .beCourseName{font-size:min(21px,var(--be-course-size,22px));font-weight:520}
 #shell .beCourseSpoken{

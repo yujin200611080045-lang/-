@@ -385,6 +385,11 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
   return Boolean(press.ghost);
  }
 
+ viewport.addEventListener('be-widget-page',e=>{
+  if(press?.ghost||settling||![-1,1].includes(e.detail))return;
+  const page=activePage+e.detail;
+  if(pages[page])turnPage(page,true);
+ });
  viewport.addEventListener('be-widget-swipe',e=>{if(press&&press.tile===getTile(e.target)&&!press.ghost)finish()});
  viewport.addEventListener('touchstart',e=>{
   if(e.touches.length!==1){finish();return}
