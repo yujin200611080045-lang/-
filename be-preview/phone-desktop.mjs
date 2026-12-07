@@ -12,10 +12,7 @@ export const dockLimit=4;
 const defaultDock=['social','outing','settings'];
 
 export const widgets=[
- {id:'clock',name:'时钟与头像',description:'本机时间和当前面具。'},
  {id:'weather',name:'倒悬山脉',description:'显示本地天气与高低温。'},
- {id:'calendar',name:'迷你日历',description:'每月日历，标出今天。'},
- {id:'note',name:'桌面便签',description:'点便签就能写，随账号同步。'},
  {id:'courses',name:'课程卡片',description:'滑动查看课表，自动定位当前课程。'},
  {id:'todo',name:'待办事项',description:'显示日程 App 的待办，可在桌面勾选。'},
  {id:'portraitfade',name:'渐隐写真',description:'照片渐隐融入水晶玻璃。'},
@@ -33,7 +30,7 @@ export const styles=[
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
 const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead','schedule']);
-const original=['clock','weather',...appIds.filter(id=>!secondPageApps.has(id))];
+const original=['weather',...appIds.filter(id=>!secondPageApps.has(id))];
 
 export const mountainLayers=[
  {key:'far',label:'远山',color:'#a9cf83'},
