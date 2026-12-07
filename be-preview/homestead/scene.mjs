@@ -1,3 +1,4 @@
+import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=7';
 import {createEnvironment} from './environment.mjs?v=6';
@@ -5,7 +6,7 @@ import {terrainGeometry,extent,segments} from './terrain.mjs?v=6';
 import {createVegetation} from './vegetation.mjs?v=8';
 import {createWater} from './water.mjs?v=6';
 import {createWorld} from './world.mjs?v=7';
-import {qualityProfiles} from './state.mjs?v=11';
+import {qualityProfiles} from './state.mjs?v=12';
 import {addPaint} from './paint.mjs?v=6';
 import {createWalkingCamera} from './walk.mjs?v=8';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
@@ -22,9 +23,10 @@ import {intersectVolumes} from './build-space.mjs?v=2';
 
 export function mountIsland(stage,state,signal,onStatus){
  const canvas=stage.querySelector('canvas');
+ const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
  let renderer;
  try{
-  renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'default',alpha:false});
+  renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'low-power',alpha:false});
  }catch{
   throw new Error('无法启用实时 3D，请确认浏览器支持 WebGL 后再试。');
  }
@@ -33,8 +35,8 @@ export function mountIsland(stage,state,signal,onStatus){
  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  renderer.shadowMap.autoUpdate=false;
  const resources=[];
- let observer,frame=0,disposed=false;
- function stop(){cancelAnimationFrame(frame);frame=0}
+ let observer,loop,disposed=false;
+ function stop(){loop?.stop()}
  function dispose(){
   if(disposed)return;
   disposed=true;stop();observer?.disconnect();
@@ -86,13 +88,14 @@ export function mountIsland(stage,state,signal,onStatus){
   const walk=createWalkingCamera(stage,world,signal,()=>!harvesting,state.walk);
   let camera=orbit,shadowX=Infinity,shadowZ=Infinity;
   let profile=qualityProfiles[state.quality],firstSize=true,dirty=true,lost=false,paused=false,last=0;
-  let currentWidth=0,currentHeight=0;
+  let currentWidth=0,currentHeight=0,currentRatio=0,active=false,lastPlants;
+  loop=createFrameLoop(render,()=>dirty||active?profile.activeFps:profile.idleFps);
   function resize(){
    const width=stage.clientWidth,height=stage.clientHeight;
    if(!width||!height)return;
-   const ratio=Math.min(devicePixelRatio||1,profile.pixelRatio,Math.sqrt(profile.dprPixels/(width*height)));
-   renderer.setPixelRatio(ratio);
-   renderer.setSize(width,height,false);
+   const ratio=Math.min(devicePixelRatio||1,profile.pixelRatio,mobile?profile.mobileRatio:Infinity,Math.sqrt(profile.dprPixels/(width*height)));
+   if(ratio!==currentRatio){renderer.setPixelRatio(ratio);currentRatio=ratio}
+   if(width!==currentWidth||height!==currentHeight)renderer.setSize(width,height,false);
    if(width!==currentWidth||height!==currentHeight){
     orbit.resize(width,height,firstSize);
     walk.resize(width,height);
@@ -103,13 +106,13 @@ export function mountIsland(stage,state,signal,onStatus){
   function setQuality(quality){
    profile=qualityProfiles[quality];
    environment.setProfile(profile,renderer);
+   lastPlants=undefined;
    resize();
   }
   function render(now){
-   frame=0;
-   if(disposed||lost||paused||document.hidden)return;
+   if(disposed||lost||paused||document.hidden){stop();return}
    const elapsed=last?Math.max(0,(now-last)/1000):0;
-   const dt=Math.min(.05,elapsed);
+   const dt=Math.min(.08,elapsed);
    last=now;
    if(!reduced)time.value+=dt;
    const moved=camera.update(camera===walk?Math.min(.25,elapsed):dt);
@@ -120,9 +123,13 @@ export function mountIsland(stage,state,signal,onStatus){
    const viewChanged=interior&&built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position);
    const builtMoved=built.advance(reduced?1:dt);
    if(builtMoved)renderer.shadowMap.needsUpdate=true;
+   active=Boolean(moved||effectsMoved||builtMoved);
    if(dirty||moved||growing||animalMoved||viewChanged||effectsMoved||builtMoved||!reduced){
     const position=camera.placement();
-    plants.update(position,profile);
+    if(!lastPlants||position.firstPerson!==lastPlants.firstPerson||
+     Math.hypot(position.x-lastPlants.x,position.z-lastPlants.z,position.zoom-lastPlants.zoom)>.35){
+     plants.update(position,profile);lastPlants=position;
+    }
     if(camera===walk&&profile.shadow&&Math.hypot(shadowX-position.x,shadowZ-position.z)>10){
      shadowX=position.x;shadowZ=position.z;
      renderer.shadowMap.needsUpdate=true;
@@ -132,12 +139,13 @@ export function mountIsland(stage,state,signal,onStatus){
     overlay?.(project);
     dirty=false;
    }
-   frame=requestAnimationFrame(render);
   }
   function resume(){
-   if(frame||disposed||lost||paused||document.hidden)return;
-   last=0;
-   frame=requestAnimationFrame(render);
+   if(disposed||lost||paused||document.hidden)return;
+   if(loop.start()){last=0;dirty=true}
+  }
+  for(const event of ['pointerdown','pointermove','wheel','keydown']){
+   stage.addEventListener(event,()=>{dirty=true},{signal,passive:true});
   }
   canvas.addEventListener('webglcontextlost',event=>{
    event.preventDefault();lost=true;stop();onStatus('3D 画面已暂停，正在等待浏览器恢复。',true);
@@ -155,7 +163,7 @@ export function mountIsland(stage,state,signal,onStatus){
   observer.observe(stage);
   setQuality(state.quality);
   camera.update(1);
-  render(performance.now());
+  resume();
   function terrainRay(clientX,clientY){
    if(disposed||lost||paused)return null;
    const bounds=canvas.getBoundingClientRect();

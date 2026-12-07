@@ -1,10 +1,12 @@
+import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {petAppearance,petBreeds} from './pet-breeds.mjs?v=2';
 import {dogModelIds,modelKey} from './animal-models.mjs?v=1';
 import {createPetResources} from './pet-resources.mjs?v=2';
 
 function previewCanvas(canvas,signal){
- const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+ const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'low-power'});
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.03;
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(32,1,.025,45),models=createPetResources();
@@ -16,13 +18,14 @@ function previewCanvas(canvas,signal){
  const plane=new THREE.PlaneGeometry(18,18),floorMaterial=new THREE.MeshStandardMaterial({color:'#decdb1',roughness:.94});
  const floor=new THREE.Mesh(plane,floorMaterial);floor.rotation.x=-Math.PI/2;floor.position.y=-.014;scene.add(floor);
  const pointers=new Map();
- let yaw=.70,tilt=.28,zoom=1,face=false,pet=null,state='idle',frame=0,last=0,width=0,height=0;
+ let yaw=.70,tilt=.28,zoom=1,face=false,pet=null,state='idle',last=0,width=0,height=0;
+ const loop=createFrameLoop(draw,()=>pointers.size?30:24);
  const limit=(n,min,max)=>Math.max(min,Math.min(n,max));
  function resize(){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h||w===width&&h===height)return;
   width=w;height=h;
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.55,Math.sqrt(510000/(w*h))));
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?1.15:1.55,Math.sqrt(510000/(w*h))));
   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
  }
  function draw(now){
@@ -40,7 +43,6 @@ function previewCanvas(canvas,signal){
    }
    renderer.render(scene,camera);
   }
-  frame=requestAnimationFrame(draw);
  }
  function listen(type,fn,options={}){canvas.addEventListener(type,fn,{...options,signal})}
  listen('pointerdown',event=>{
@@ -73,18 +75,23 @@ function previewCanvas(canvas,signal){
   if(event.key==='-')zoom=limit(zoom*1.15,.67,1.8);
   if(event.key==='Home'){yaw=.70;tilt=.28;zoom=1}
  });
- frame=requestAnimationFrame(draw);
+ function visibility(){
+  if(document.hidden)loop.stop();
+  else if(loop.start())last=0;
+ }
+ document.addEventListener('visibilitychange',visibility,{signal});
+ visibility();
  return {
   load(row){pet?.dispose();pet=models.load(row);pet.setDistance(0);scene.add(pet.root);return pet},
   pose(next){state=next;canvas.dataset.pose=next},
   face(close){face=close;zoom=1;if(close){yaw=.26;tilt=.10}else{yaw=.70;tilt=.28}},
   dispose(){
-   cancelAnimationFrame(frame);pet?.dispose();models.dispose();plane.dispose();floorMaterial.dispose();
+   loop.stop();pet?.dispose();models.dispose();plane.dispose();floorMaterial.dispose();
    renderer.dispose();renderer.forceContextLoss();
   },
  };
 }
-export function openPetPreview(stage,{row,signal,apply,confirmLabel=apply?'保存外观':'关闭预览'}){
+export function openPetPreview(stage,{row,signal,apply,setWorldPaused,confirmLabel=apply?'保存外观':'关闭预览'}){
  const local=new AbortController();
  const dialog=document.createElement('dialog');
  dialog.className='phone-panel bePetPreview';
@@ -143,8 +150,10 @@ export function openPetPreview(stage,{row,signal,apply,confirmLabel=apply?'保�
  function dispose(){
   if(local.signal.aborted)return;
   local.abort();preview?.dispose();dialog.remove();
+  if(!signal.aborted)setWorldPaused?.(false);
  }
  stage.append(dialog);dialog.showModal();
+ setWorldPaused?.(true);
  try{preview=previewCanvas(stageCanvas,local.signal)}
  catch{q('[data-note]').textContent='这台设备暂时无法打开实时 3D 预览。'}
  void redraw();pose('idle');
