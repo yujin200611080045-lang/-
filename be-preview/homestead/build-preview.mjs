@@ -2,9 +2,8 @@ import * as THREE from '../park-vendor/three.module.js';
 import {createBuildAssets,createHouse} from './build-geometry.mjs?v=1';
 import {describePlan} from './build-plan.mjs?v=1';
 
-export function mountBuildingPreview(canvas,plan){
- const controller=new AbortController(),{signal}=controller;
- const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+function createPreviewRenderer(canvas,preserveDrawingBuffer=false){
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer});
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.02;
  const scene=new THREE.Scene();
@@ -12,27 +11,27 @@ export function mountBuildingPreview(canvas,plan){
  const hemi=new THREE.HemisphereLight('#fff8e5','#a6a296',2.20);
  const sun=new THREE.DirectionalLight('#fff1dc',2.15);
  sun.position.set(-20,28,15);scene.add(hemi,sun);
- const description=describePlan(plan),assets=createBuildAssets(),house=createHouse(assets,plan,{description});
- scene.add(house.root);
  const camera=new THREE.PerspectiveCamera(43,1,.065,500);
- const bounds=new THREE.Box3().setFromObject(house.root);
- if(bounds.isEmpty())bounds.set(new THREE.Vector3(-1,0,-1),new THREE.Vector3(1,1,1));
- const focus=bounds.getCenter(new THREE.Vector3());
- const corners=[];
- for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
-  corners.push(new THREE.Vector3(x,y,z).sub(focus));
- }
+ const assets=createBuildAssets();
  const outward=new THREE.Vector3(),right=new THREE.Vector3(),up=new THREE.Vector3();
- const pointers=new Map();
- let yaw=-.70,pitch=.55,magnification=1,request=0;
- function draw(){
-  request=0;
-  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-  const ratio=Math.min(devicePixelRatio||1,1.45,Math.sqrt(650000/(w*h)));
+ let house,focus,corners;
+ function usePlan(plan,description=describePlan(plan)){
+  house?.dispose();
+  house=createHouse(assets,plan,{description});
+  scene.add(house.root);
+  const bounds=new THREE.Box3().setFromObject(house.root);
+  if(bounds.isEmpty())bounds.set(new THREE.Vector3(-1,0,-1),new THREE.Vector3(1,1,1));
+  focus=bounds.getCenter(new THREE.Vector3());
+  corners=[];
+  for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
+   corners.push(new THREE.Vector3(x,y,z).sub(focus));
+  }
+ }
+ function render(w,h,ratio,yaw,pitch,magnification=1){
   if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio)){
    renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
-   camera.aspect=w/h;camera.updateProjectionMatrix();
   }
+  camera.aspect=w/h;camera.updateProjectionMatrix();
   outward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
   right.set(Math.cos(yaw),0,-Math.sin(yaw));up.crossVectors(outward,right);
   const vertical=Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*.86;
@@ -40,6 +39,49 @@ export function mountBuildingPreview(canvas,plan){
   const fit=Math.max(3,...corners.map(point=>point.dot(outward)+Math.max(Math.abs(point.dot(right))/horizontal,Math.abs(point.dot(up))/vertical)));
   camera.position.copy(focus).addScaledVector(outward,fit*magnification);
   camera.lookAt(focus);renderer.render(scene,camera);
+ }
+ return {
+  usePlan,render,
+  setView(options){house.setView(options)},
+  dispose(){house?.dispose();assets.dispose();renderer.dispose();renderer.forceContextLoss()},
+ };
+}
+
+export function renderBuildingThumbnails(presets,cache,onRender){
+ const canvas=document.createElement('canvas');
+ const preview=createPreviewRenderer(canvas,true);
+ let index=0,frame=0;
+ const pending=presets.filter(entry=>!cache.has(entry.id));
+ function draw(){
+  const item=pending[index++];
+  try{
+   preview.usePlan(item.plan,item.layout);
+   preview.render(320,192,1,.62,.50,.86);
+   const image=document.createElement('canvas');
+   image.width=canvas.width;image.height=canvas.height;
+   image.getContext('2d').drawImage(canvas,0,0);
+   cache.set(item.id,image);
+   onRender(item.id,image);
+  }finally{
+   if(index<pending.length)frame=requestAnimationFrame(draw);
+   else preview.dispose();
+  }
+ }
+ if(pending.length)frame=requestAnimationFrame(draw);
+ else preview.dispose();
+ return ()=>{cancelAnimationFrame(frame);if(index<pending.length)preview.dispose()};
+}
+
+export function mountBuildingPreview(canvas,plan){
+ const controller=new AbortController(),{signal}=controller;
+ const preview=createPreviewRenderer(canvas);preview.usePlan(plan);
+ const pointers=new Map();
+ let yaw=-.70,pitch=.55,magnification=1,request=0;
+ function draw(){
+  request=0;
+  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+  const ratio=Math.min(devicePixelRatio||1,1.45,Math.sqrt(650000/(w*h)));
+  preview.render(w,h,ratio,yaw,pitch,magnification);
  }
  function queue(){if(!request)request=requestAnimationFrame(draw)}
  function listen(type,fn,options){canvas.addEventListener(type,fn,{...options,signal})}
@@ -61,7 +103,7 @@ export function mountBuildingPreview(canvas,plan){
  listen('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0015));queue()},{passive:false});
  const observer=new ResizeObserver(queue);observer.observe(canvas);queue();
  return {
-  setView(options){house.setView(options);queue()},
-  dispose(){controller.abort();observer.disconnect();cancelAnimationFrame(request);house.dispose();assets.dispose();renderer.dispose();renderer.forceContextLoss()},
+  setView(options){preview.setView(options);queue()},
+  dispose(){controller.abort();observer.disconnect();cancelAnimationFrame(request);preview.dispose()},
  };
 }

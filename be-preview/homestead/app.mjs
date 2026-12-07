@@ -1,7 +1,7 @@
 import {mountIsland} from './scene.mjs?v=6';
 import {readIsland} from './state.mjs?v=6';
 import {startHarvestUI} from './harvest-ui.mjs?v=6';
-import {createBuildingApp} from './build-app.mjs?v=1';
+import {createBuildingApp} from './build-app.mjs?v=2';
 
 export function startHomestead(stage,{home,save,signal}){
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');

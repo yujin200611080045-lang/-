@@ -1,6 +1,9 @@
 import {items} from './harvest.mjs?v=6';
 import {cellSize,cellPoint,constructionCost,describePlan,makeId,newPlan,placementReport,planConstruction,rotatePoint} from './build-plan.mjs?v=1';
-import {openBuildingEditor} from './build-editor.mjs?v=1';
+import {openBuildingEditor} from './build-editor.mjs?v=2';
+import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=1';
+import {renderBuildingThumbnails} from './build-preview.mjs?v=2';
+import {areaText,floorArea} from './build-measure.mjs?v=1';
 
 const snap=value=>Math.round(value/cellSize)*cellSize;
 function centerOf(description){
@@ -12,13 +15,16 @@ function centerOf(description){
  });
 }
 export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal}){
- let overlay,editor,placement,pointer,pendingFrame=0,savePending=false;
+ let overlay,editor,placement,pointer,pendingFrame=0,savePending=false,stopThumbnails,activeTab='presets';
+ let presets;
+ const thumbnails=new Map();
  const canvas=stage.querySelector('.beIslandCanvas')??stage.querySelector('canvas');
  function setMode(mode){stage.dataset.buildMode=mode}
  function release(){
   cancelAnimationFrame(pendingFrame);pendingFrame=0;
   pointer=undefined;contacts.clear();
   editor?.dispose();editor=undefined;
+  stopThumbnails?.();stopThumbnails=undefined;
   overlay?.remove();overlay=undefined;
   if(!signal.aborted){scene.previewHouse(null);scene.setHarvestMode(false)}
   if(placement)placement=null;
@@ -45,9 +51,46 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal
   scene.setPaused(true);setMode('editor');
   const root=makeRoot('beBuildBoard');
   root.setAttribute('aria-label','建造管理');
-  root.innerHTML='<header class="beBuildHead"><button type="button" data-build-back>返回岛屿</button><strong>建造</strong><button type="button" data-new-plan>新建图纸</button></header>'+
-   '<div class="beBuildLists"><h2>我的图纸</h2><div data-blueprints></div><h2>已有建筑</h2><div data-buildings></div><p role="status"></p></div>';
+  root.innerHTML='<header class="beBuildHead"><button type="button" data-build-back>返回岛屿</button><strong>建造</strong><span></span></header>'+
+   '<div class="beBuildTabs" role="navigation" aria-label="建造分类"><button type="button" data-build-tab="presets">预设图纸</button><button type="button" data-build-tab="drafts">我的图纸</button><button type="button" data-new-plan>自由设计</button></div>'+
+   '<div class="beBuildLists"><div data-preset-grid aria-label="预设图纸"></div><div data-saved-plans hidden><h2>我的图纸</h2><div data-blueprints></div><h2>已有建筑</h2><div data-buildings></div></div><p role="status"></p></div>';
   const drafts=root.querySelector('[data-blueprints]'),existing=root.querySelector('[data-buildings]'),status=root.querySelector('[role=status]');
+  const gallery=root.querySelector('[data-preset-grid]'),saved=root.querySelector('[data-saved-plans]');
+  const pictures=new Map();
+  function drawThumbnail(id,image){
+   const target=pictures.get(id);
+   if(!target)return;
+   target.getContext('2d').drawImage(image,0,0);
+   target.hidden=false;
+  }
+  function renderPresets(){
+   if(gallery.children.length)return;
+   presets??=listBuildingPresets();
+   for(const item of presets){
+    const card=button('','preset',item.id);
+    card.className='beBuildPresetCard';
+    const box=document.createElement('span');box.className='beBuildThumb';
+    const thumb=document.createElement('canvas');thumb.width=320;thumb.height=192;thumb.hidden=true;thumb.setAttribute('aria-hidden','true');
+    box.append(thumb);pictures.set(item.id,thumb);
+    const rooms=item.plan.levels.reduce((n,level)=>n+Object.keys(level.rooms).length,0);
+    const area=areaText(item.layout.levels.reduce((n,slot)=>n+floorArea(slot),0));
+    const enough=hasMaterials(item.cost);
+    const summary=line(enough?'材料齐全':'还缺材料','span');
+    summary.dataset.ready=String(enough);
+    card.append(box,line(item.plan.name,'strong'),line(item.plan.levels.length+' 层 · '+area+' · '+rooms+' 个房间','small'),materialList(item.cost),summary);
+    gallery.append(card);
+    if(thumbnails.has(item.id))drawThumbnail(item.id,thumbnails.get(item.id));
+   }
+   if(thumbnails.size<presets.length){
+    try{stopThumbnails=renderBuildingThumbnails(presets,thumbnails,drawThumbnail)}
+    catch{status.textContent='缩略预览暂不可用，仍可查看平面图'}
+   }
+  }
+  function selectTab(){
+   for(const tab of root.querySelectorAll('[data-build-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.buildTab===activeTab));
+   gallery.hidden=activeTab!=='presets';saved.hidden=!gallery.hidden;
+   if(!gallery.hidden)renderPresets();
+  }
   let confirm='';
   function row(title,name,actions,id){
    const card=document.createElement('article');
@@ -76,7 +119,13 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal
    const dom=event.target.closest('button');
    if(!dom||savePending)return;
    if(dom.hasAttribute('data-build-back')){release();scene.setPaused(false);return}
-   if(dom.hasAttribute('data-new-plan')){edit(newPlan());return}
+   if(dom.dataset.buildTab){activeTab=dom.dataset.buildTab;selectTab();return}
+   if(dom.hasAttribute('data-new-plan')){activeTab='drafts';edit(newPlan());return}
+   if(dom.dataset.preset){
+    const preset=presets.find(item=>item.id===dom.dataset.preset);
+    if(preset)detail(preset);
+    return;
+   }
    const {openPlan,copyPlan,deletePlan,inspectPlan,lookHouse,expandHouse,deleteHouse}=dom.dataset;
    const current=state();
    const plan=current.blueprints.find(item=>item.id===(openPlan||copyPlan||deletePlan));
@@ -99,7 +148,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal
    }catch(error){if(root.isConnected)status.textContent=error.message}
    finally{savePending=false}
   });
-  render();
+  render();selectTab();
  }
  function edit(plan,building,observe=false){
   release();setMode('editor');scene.setPaused(true);
@@ -109,7 +158,37 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal
    chooseSite:next=>place(next,building),
   });
  }
- function place(plan,existing){
+ function hasMaterials(cost){
+  return Object.entries(cost).every(([id,qty])=>(state().inventory[id]??0)>=qty);
+ }
+ function materialList(cost){
+  const list=document.createElement('span');list.className='beBuildPresetCosts';
+  const inventory=state().inventory;
+  for(const [id,qty] of Object.entries(cost)){
+   const chip=line(items[id].name+' '+(inventory[id]??0)+'/'+qty,'span');
+   chip.dataset.short=String((inventory[id]??0)<qty);
+   list.append(chip);
+  }
+  return list;
+ }
+ function detail(preset){
+  release();setMode('editor');scene.setPaused(true);
+  const root=makeRoot('beBuildEditor');
+  root.setAttribute('aria-label','预设图纸详情');
+  editor=openBuildingEditor(root,{source:preset.plan,readOnly:true,close:board,signal,
+   direct:()=>place(preset.plan,undefined,()=>detail(preset)),
+   copy:async()=>{
+    const plan=copyBuildingPreset(preset);
+    await saveBlueprint(plan);
+    if(!root.isConnected||signal.aborted)return;
+    activeTab='drafts';edit(plan);
+   },
+  });
+  const materials=line('库存 / 所需','span');materials.className='beBuildDetailStock';
+  materials.append(materialList(preset.cost));
+  root.querySelector('.beBuildFooter').before(materials);
+ }
+ function place(plan,existing,back=()=>edit(plan,existing)){
   release();setMode('site');
   const start=enterOverview();
   scene.setPaused(false);scene.setHarvestMode(true);
@@ -130,7 +209,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal
    const inventory=state().inventory;
    const report=placementReport(scene.world,layout,pose,state().buildings,existing?.id);
    if(existing&&report.y>existing.y+.07)report.errors.push('扩建地面高于原地基');
-   const missing=Object.entries(cost).some(([id,qty])=>(inventory[id]??0)<qty);
+   const missing=!hasMaterials(cost);
    scene.previewHouse(plan,layout,{...pose,y:existing?.y??report.y},!report.errors.length);
    const status=root.querySelector('[data-site-reasons]');
    status.dataset.valid=String(!report.errors.length);
@@ -148,7 +227,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,signal
   root.addEventListener('click',async event=>{
    const target=event.target.closest('button');
    if(!target||savePending)return;
-   if(target.hasAttribute('data-place-back')){edit(plan,existing);return}
+   if(target.hasAttribute('data-place-back')){back();return}
    if(target.hasAttribute('data-rotate-house')&&!existing){
     const pose=placement.pose,old=rotatePoint(...center,pose.turn),turn=(pose.turn+1)%4,change=rotatePoint(...center,turn);
     placement.pose={x:snap(pose.x+old[0]-change[0]),z:snap(pose.z+old[1]-change[1]),turn};
