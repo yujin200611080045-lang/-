@@ -1,17 +1,21 @@
 import {pondDistance} from './terrain.mjs?v=6';
 
-export const eyeHeight=1.72;
 const bodyHeight=1.65;
-export function walkingSurface(world,x,z,previous){
+export function walkingContact(world,x,z,previous){
  const tile=world.terrain.sample(x,z);
  const natural=tile.shore>.25&&tile.y>.14&&pondDistance(x,z)>-1.75;
  const surfaces=world.structureFloors?.(x,z)??[];
- if(natural)surfaces.push(tile.y);
- const accessible=Number.isFinite(previous)?surfaces.filter(y=>y<=previous+.205&&y>=previous-.245):surfaces;
- for(const feet of accessible.sort((a,b)=>b-a)){
+ const contacts=surfaces.map(surface=>typeof surface==='number'?{feet:surface,mode:'inside'}:surface);
+ if(natural)contacts.push({feet:tile.y,mode:'outside'});
+ const accessible=Number.isFinite(previous)?contacts.filter(({feet})=>feet<=previous+.205&&feet>=previous-.245):contacts;
+ for(const contact of accessible.sort((a,b)=>b.feet-a.feet||Number(b.mode==='stairs')-Number(a.mode==='stairs'))){
+  const {feet}=contact;
   if(feet<=tile.y+.10&&world.blocksWalking(x,z))continue;
   if(world.blocksStructure?.(x,z,feet,feet+bodyHeight))continue;
-  return feet;
+  return contact;
  }
  return null;
+}
+export function walkingSurface(world,x,z,previous){
+ return walkingContact(world,x,z,previous)?.feet??null;
 }

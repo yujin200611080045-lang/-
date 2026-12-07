@@ -1,12 +1,12 @@
 import {items} from './harvest.mjs?v=7';
-import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=2';
-import {openBuildingEditor} from './build-editor.mjs?v=3';
-import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=2';
-import {renderBuildingThumbnails} from './build-preview.mjs?v=3';
-import {areaText,floorArea} from './build-measure.mjs?v=2';
+import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=3';
+import {openBuildingEditor} from './build-editor.mjs?v=4';
+import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=3';
+import {renderBuildingThumbnails} from './build-preview.mjs?v=4';
+import {areaText,floorArea} from './build-measure.mjs?v=3';
 
-import {placementReport,planConstruction} from './build-site.mjs?v=1';
-import {houseCenter} from './build-space.mjs?v=1';
+import {placementReport,planConstruction} from './build-site.mjs?v=2';
+import {houseCenter} from './build-space.mjs?v=2';
 import {normalizeAngle,poseAngle,rotateXZ} from './build-transform.mjs?v=1';
 
 const radians=Math.PI/180;

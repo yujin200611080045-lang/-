@@ -1,4 +1,4 @@
-import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab} from './build-plan.mjs?v=2';
+import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab} from './build-plan.mjs?v=3';
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
 export const halfCell=cellSize/2;
@@ -149,16 +149,16 @@ export function stairSurface(slot,stair,x,z){
  if(along<0||along>=run||across>treadWidth/2)return null;
  return slot.y+(slot.level.height+floorSlab)*Math.min(1,(Math.floor(along/run*stair.steps)+1)/stair.steps);
 }
-export function surfaceCandidates(description,pose,terrain,px,pz){
+export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false){
  const natural=terrain.sample(px,pz).y;
  const [x,z]=localPoint(pose,px,pz);
  const key=cellKey(Math.floor(x/cellSize),Math.floor(z/cellSize));
  const candidates=[];
  for(const slot of description.levels){
-  if(Object.hasOwn(slot.level.cells,key)&&!slot.holes.has(key))candidates.push(pose.y+slot.y);
+  if(Object.hasOwn(slot.level.cells,key)&&!slot.holes.has(key))candidates.push({feet:pose.y+slot.y,mode:'inside'});
   for(const stair of slot.walks){
    const value=stairSurface(slot,stair,x,z);
-   if(value!==null)candidates.push(pose.y+value);
+   if(value!==null)candidates.push({feet:pose.y+value,mode:'stairs'});
   }
  }
  const first=description.levels[0];
@@ -168,9 +168,10 @@ export function surfaceCandidates(description,pose,terrain,px,pz){
   const [ex,ez]=worldPoint(pose,cx+dx*entryDepth,cz+dz*entryDepth);
   const height=terrain.sample(ex,ez).y;
   const index=Math.floor(along/entryTread);
-  candidates.push(pose.y+(height-pose.y)*(index+1)/entrySteps);
+  candidates.push({feet:pose.y+(height-pose.y)*(index+1)/entrySteps,mode:'stairs'});
  }
- return candidates.filter(value=>value>=natural-.015);
+ const available=candidates.filter(({feet})=>feet>=natural-.015);
+ return withModes?available:available.map(({feet})=>feet);
 }
 
 export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.17){

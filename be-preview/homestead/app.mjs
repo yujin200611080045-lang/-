@@ -1,8 +1,9 @@
-import {mountIsland} from './scene.mjs?v=7';
-import {readIsland} from './state.mjs?v=7';
+import {mountIsland} from './scene.mjs?v=8';
+import {readIsland} from './state.mjs?v=8';
+import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=1';
 import {startHarvestUI} from './harvest-ui.mjs?v=7';
-import {createBuildingApp} from './build-app.mjs?v=3';
-import {attachBuildingInteractions} from './build-interactions.mjs?v=1';
+import {createBuildingApp} from './build-app.mjs?v=4';
+import {attachBuildingInteractions} from './build-interactions.mjs?v=2';
 
 export function startHomestead(stage,{home,save,signal}){
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');
@@ -15,6 +16,29 @@ export function startHomestead(stage,{home,save,signal}){
  const fields=form.elements,formStatus=form.querySelector('[role="status"]');
  const defaultQuality=matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4?'low':'medium';
  let island=readIsland(home,defaultQuality),world,harvest,building,interactions,saving=false,firstPerson=false;
+ const walkPanel=document.createElement('details');
+ walkPanel.className='beWalkSettings';
+ walkPanel.innerHTML='<summary>第一人称</summary><fieldset>'+
+  walkSliders.map(([key,label,min,max,step])=>'<label><span>'+label+' <output data-walk-output="'+key+'"></output></span>'+
+   '<input type="range" name="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'"></label>').join('')+
+  '<label class="beIslandHaptics"><input type="checkbox" name="bob">轻微行走晃动</label>'+
+  '<button type="button" data-walk-defaults>恢复第一人称默认设置</button></fieldset>';
+ formStatus.before(walkPanel);
+ function walkValues(){
+  return readWalkSettings({...Object.fromEntries(walkSliders.map(([key])=>[key,fields[key].valueAsNumber])),bob:fields.bob.checked});
+ }
+ function previewWalk(value,resetFov=false){
+  for(const [key,,,,,digits,unit] of walkSliders)walkPanel.querySelector('[data-walk-output="'+key+'"]').value=value[key].toFixed(digits)+unit;
+  world?.setWalkSettings(value,resetFov);
+ }
+ function loadWalk(value,resetFov=false){
+  for(const [key] of walkSliders)fields[key].value=value[key];
+  fields.bob.checked=value.bob;
+  previewWalk(value,resetFov);
+ }
+ walkPanel.addEventListener('input',()=>previewWalk(walkValues()),{signal});
+ walkPanel.querySelector('[data-walk-defaults]').addEventListener('click',()=>loadWalk(walkDefaults,true),{signal});
+ loadWalk(island.walk);
  function showStatus(message,busy=false){
   status.textContent=message;
   status.hidden=!message;
@@ -32,7 +56,8 @@ export function startHomestead(stage,{home,save,signal}){
   harvest?.clear();interactions?.close();
   formStatus.textContent='';
   dialog.showModal();
-  world?.setPaused(true);
+  world?.stopWalking();
+  if(!firstPerson)world?.setPaused(true);
  };
  reset.onclick=()=>{harvest?.clear();interactions?.close();world?.reset()};
  for(const type of ['contextmenu','selectstart','dragstart'])canvas.addEventListener(type,event=>event.preventDefault(),{signal});
@@ -57,7 +82,11 @@ export function startHomestead(stage,{home,save,signal}){
   fields.haptics.checked=island.haptics;
   fields.roomName.value=home?.name??'';
   fields.note.value=home?.note??'';
-  if(!signal.aborted)world?.setPaused(false);
+  if(!signal.aborted){
+   loadWalk(island.walk);
+   world?.setPaused(false);
+   if(firstPerson)canvas.focus({preventScroll:true});
+  }
  },{signal});
  form.onsubmit=async event=>{
   event.preventDefault();
@@ -65,9 +94,10 @@ export function startHomestead(stage,{home,save,signal}){
   saving=true;
   const controls=[...form.querySelectorAll('button,input,textarea,select')];
   const next={
+   ...home,
    name:fields.roomName.value.trim(),
    note:fields.note.value.trim(),
-   island:{...island,quality:fields.quality.value,haptics:fields.haptics.checked},
+   island:{...island,quality:fields.quality.value,haptics:fields.haptics.checked,walk:walkValues()},
   };
   controls.forEach(control=>{control.disabled=true});
   try{

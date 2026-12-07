@@ -5,14 +5,14 @@ import {terrainGeometry} from './terrain.mjs?v=6';
 import {createVegetation} from './vegetation.mjs?v=7';
 import {createWater} from './water.mjs?v=6';
 import {createWorld} from './world.mjs?v=7';
-import {qualityProfiles} from './state.mjs?v=7';
+import {qualityProfiles} from './state.mjs?v=8';
 import {addPaint} from './paint.mjs?v=6';
-import {createWalkingCamera} from './walk.mjs?v=7';
+import {createWalkingCamera} from './walk.mjs?v=8';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=2';
-import {coveredPlants} from './build-site.mjs?v=1';
-import {blocksDoor,doorOpenAngle,houseBounds} from './build-space.mjs?v=1';
-import {describePlan} from './build-plan.mjs?v=2';
+import {createSiteBuildings} from './build-geometry.mjs?v=3';
+import {coveredPlants} from './build-site.mjs?v=2';
+import {blocksDoor,doorOpenAngle,houseBounds} from './build-space.mjs?v=2';
+import {describePlan} from './build-plan.mjs?v=3';
 import {localPoint,worldPoint} from './build-transform.mjs?v=1';
 
 export function mountIsland(stage,state,signal,onStatus){
@@ -62,7 +62,7 @@ export function mountIsland(stage,state,signal,onStatus){
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),anchor=new THREE.Vector3();
   let harvesting=false,overlay,interior,siteTwist;
   const orbit=createCamera(canvas,world.terrain,reduced,signal,()=>!harvesting,delta=>siteTwist?.(delta));
-  const walk=createWalkingCamera(stage,world,signal,()=>!harvesting);
+  const walk=createWalkingCamera(stage,world,signal,()=>!harvesting,state.walk);
   let camera=orbit,shadowX=Infinity,shadowZ=Infinity;
   let profile=qualityProfiles[state.quality],firstSize=true,dirty=true,lost=false,paused=false,last=0;
   let currentWidth=0,currentHeight=0;
@@ -87,10 +87,11 @@ export function mountIsland(stage,state,signal,onStatus){
   function render(now){
    frame=0;
    if(disposed||lost||paused||document.hidden)return;
-   const dt=last?Math.min(.05,(now-last)/1000):0;
+   const elapsed=last?Math.max(0,(now-last)/1000):0;
+   const dt=Math.min(.05,elapsed);
    last=now;
    if(!reduced)time.value+=dt;
-   const moved=camera.update(dt);
+   const moved=camera.update(camera===walk?Math.min(.25,elapsed):dt);
    const effectsMoved=effects.update(dt);
    const viewChanged=interior&&built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position);
    const builtMoved=built.advance(reduced?1:dt);
@@ -170,6 +171,8 @@ export function mountIsland(stage,state,signal,onStatus){
   }
   return {
    world,pick,ground,setQuality,
+   setWalkSettings(value,resetFov){walk.setSettings(value,resetFov);dirty=true},
+   stopWalking(){walk.stop()},
    pickBuilding(x,y){
     const hit=terrainRay(x,y);
     if(!hit)return null;
