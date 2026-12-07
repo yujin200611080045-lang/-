@@ -1,4 +1,4 @@
-import {readOutdoor} from './outdoor-site.mjs?v=1';
+import {readOutdoor} from './outdoor-site.mjs?v=2';
 import {readInventory,readTools} from './harvest.mjs?v=8';
 import {readBuildingData} from './build-plan.mjs?v=3';
 import {readWalkSettings} from './walk-settings.mjs?v=1';

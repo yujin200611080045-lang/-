@@ -141,3 +141,32 @@
 #shell .beIsland .beOutdoorPanel select{max-width:100%}
 #shell .beIsland .beOutdoorPanel label{font-size:12px}
 #shell .beIsland .beOutdoorPanel [data-outdoor-extra] label{display:block;margin:4px 0}
+
+#shell .beIsland .beOutdoorPanel [hidden]{display:none}
+#shell .beIsland .bePetPreview{
+ box-sizing:border-box;width:min(440px,calc(100% - 24px));max-width:none;
+ max-height:90dvh;padding:12px 13px;color:#354637;background:#f3edde;border:1px solid #dbcdb4;border-radius:17px;
+}
+#shell .beIsland .bePetPreview header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+#shell .beIsland .bePetPreview h2{margin:0;font-size:18px;color:#415440}
+#shell .beIsland .bePetPreview button{
+ color:#465b44;background:#e7e8d8;border:1px solid #9fa48a96;border-radius:8px;
+ min-height:36px;padding:3px 7px;margin:0;cursor:pointer;font:inherit;font-size:13px;
+}
+#shell .beIsland .bePetPreview header button{font-size:19px;min-width:36px}
+#shell .beIsland .bePetPortrait{border-radius:11px;overflow:hidden;background:#e7dfce}
+#shell .beIsland .bePetPreview canvas{visibility:visible;display:block;width:100%;height:clamp(148px,38dvh,320px);touch-action:none}
+#shell .beIsland .bePetTools,#shell .beIsland .bePetPoses{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#shell .beIsland .bePetTools{justify-content:space-between;margin-top:7px}
+#shell .beIsland .bePetPreview button[aria-pressed=true],#shell .beIsland .bePetPreview .bePetApply{background:#526850;color:#fff9ed;border-color:#526850}
+#shell .beIsland .bePetFields{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:7px}
+#shell .beIsland .bePetFields select{min-height:36px;margin:3px 0 6px}
+#shell .beIsland .bePetPreview .bePetApply{width:100%;min-height:38px}
+#shell .beIsland .bePetPreview [role=status]{margin:3px 0 6px;color:#825346}
+@media (max-height:520px){#shell .beIsland .bePetPreview canvas{height:150px}}
+#shell .beIsland .bePetPreview h2{white-space:nowrap}
+#shell .beIsland .bePetPreview header button,#shell .beIsland .bePetTools button{width:auto;flex:0 0 auto;white-space:nowrap}
+#shell .beIsland .bePetFields label{color:#556851;font-size:12px}
+#shell .beIsland .bePetFields select{
+ color:#344835;background:#f8f2e5;border:1px solid #ada88e;color-scheme:light;
+}
