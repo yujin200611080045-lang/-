@@ -168,6 +168,7 @@ try {
  window.__beLoadedRaw=row.raw||'null';
  window.__beStoredSize=()=>row.raw?.length||0;
  window.__beSavePending=()=>pending>0;
+ window.__beWaitForStore=()=>tail;
  window.__bePersist=async raw=>{
   await enqueue(current=>({...current,raw,dirty:true}));
   if(!bothEdited)schedule();
