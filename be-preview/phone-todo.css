@@ -1,0 +1,193 @@
+.beTodoWidget.beWidget{
+ width:50%;
+ aspect-ratio:1;
+ box-sizing:border-box;
+ justify-self:start;
+ display:grid;
+ grid-template-rows:auto minmax(0,1fr) auto;
+ gap:5px;
+ padding:clamp(10px,3.3vw,18px);
+ color:var(--todo-ink,#fff);
+ font-family:Georgia,"Songti SC",serif;
+ touch-action:pan-y;
+ -webkit-tap-highlight-color:transparent;
+ -webkit-user-select:none;
+ user-select:none;
+ -webkit-touch-callout:none;
+}
+.beTodoWidget[data-todo-font="system"]{font-family:system-ui,sans-serif}
+.beTodoWidget[data-todo-font="rounded"]{font-family:ui-rounded,"PingFang SC",system-ui,sans-serif}
+.beTodoWidget[data-todo-font="mono"]{font-family:ui-monospace,monospace}
+.beTodoWidget[data-todo-preview]{
+ width:min(100%,190px);
+ justify-self:center;
+ background:linear-gradient(rgb(0 0 0 / .2),rgb(0 0 0 / .2)),var(--todo-preview-wallpaper,none) center/cover,#15151b;
+ padding:12px;
+}
+.beTodoGlass{
+ position:absolute;
+ inset:0;
+ pointer-events:none;
+ -webkit-mask-image:var(--todo-mask);
+ mask-image:var(--todo-mask);
+}
+.beTodoGlassOuter{
+ background:rgb(var(--todo-tint) / var(--todo-opacity));
+ -webkit-backdrop-filter:blur(calc(var(--todo-blur) * .38));
+ backdrop-filter:blur(calc(var(--todo-blur) * .38));
+}
+.beTodoGlassOuter::before{
+ content:"";
+ position:absolute;
+ inset:0;
+ background:var(--todo-picture) center/cover no-repeat;
+ opacity:var(--todo-picture-alpha);
+}
+.beTodoGlassCenter{
+ -webkit-mask-image:var(--todo-center-mask);
+ mask-image:var(--todo-center-mask);
+ -webkit-backdrop-filter:blur(var(--todo-blur));
+ backdrop-filter:blur(var(--todo-blur));
+}
+.beTodoWidget[data-todo-clear="true"] .beTodoGlass{display:none}
+.beTodoHead,.beTodoFoot{
+ position:relative;
+ display:flex;
+ align-items:baseline;
+ justify-content:space-between;
+ gap:6px;
+ min-width:0;
+}
+.beTodoTitle{
+ font-size:clamp(16px,4.5vw,23px);
+ font-weight:400;
+ line-height:1.1;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+.beTodoCount,.beTodoFoot{
+ font-size:10px;
+ font-variant-numeric:lining-nums tabular-nums;
+ white-space:nowrap;
+ opacity:.78;
+}
+.beTodoFoot{opacity:.68}
+.beTodoList{
+ position:relative;
+ min-height:0;
+ overflow:hidden auto;
+ overscroll-behavior-y:contain;
+ scrollbar-width:none;
+ touch-action:none;
+ --todo-edge-top:#000;
+ --todo-edge-bottom:#000;
+ -webkit-mask-image:linear-gradient(to bottom,var(--todo-edge-top),#000 7px,#000 calc(100% - 7px),var(--todo-edge-bottom));
+ mask-image:linear-gradient(to bottom,var(--todo-edge-top),#000 7px,#000 calc(100% - 7px),var(--todo-edge-bottom));
+}
+.beTodoList::-webkit-scrollbar{display:none}
+.beTodoList[data-above="true"]{--todo-edge-top:transparent}
+.beTodoList[data-below="true"]{--todo-edge-bottom:transparent}
+.beTodoRows{display:grid;gap:var(--todo-gap)}
+.beTodoRow{
+ height:var(--todo-row);
+ display:grid;
+ grid-template-columns:minmax(22px,calc(var(--todo-check-size) + 9px)) minmax(0,1fr);
+ align-items:stretch;
+}
+.beTodoWidget[tabindex]:focus-visible,#shell .beTodoWidget button:focus-visible{outline:1px dashed currentColor;outline-offset:-2px}
+#shell .beTodoWidget button{
+ color:inherit;
+ background:transparent;
+ box-shadow:none;
+ border:0;
+ border-radius:0;
+ padding:0;
+ margin:0;
+ min-height:0;
+ width:auto;
+ font:inherit;
+ -webkit-tap-highlight-color:transparent;
+}
+#shell .beTodoWidget button:disabled{opacity:1}
+#shell .beTodoWidget .beTodoCheck{
+ color:var(--todo-check);
+ display:grid;
+ place-items:center;
+}
+.beTodoCheck i{
+ display:grid;
+ place-items:center;
+ width:var(--todo-check-size);
+ height:min(var(--todo-check-size),var(--todo-row));
+ box-sizing:border-box;
+ border:1px solid currentColor;
+ border-radius:50%;
+}
+.beTodoCheck svg{
+ width:82%;
+ fill:none;
+ stroke:currentColor;
+ stroke-width:1.2;
+ stroke-linecap:round;
+ stroke-linejoin:round;
+ visibility:hidden;
+}
+.beTodoCheck[aria-checked="true"] svg{visibility:visible}
+#shell .beTodoWidget .beTodoTaskText{
+ font-size:var(--todo-font);
+ line-height:1.05;
+ text-align:left;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+.beTodoRow[data-done="true"] .beTodoTaskText{opacity:.54;text-decoration:line-through;text-decoration-thickness:1px}
+.beTodoEmpty{
+ height:100%;
+ display:grid;
+ align-content:center;
+ justify-items:center;
+ gap:4px;
+ opacity:.82;
+ font-size:var(--todo-font);
+}
+#shell .beTodoEmpty button{min-width:32px;min-height:28px}
+.beTodoError{
+ position:absolute;
+ bottom:0;
+ inset-inline:0;
+ color:inherit;
+ font:11px/1.2 system-ui,sans-serif;
+ overflow-wrap:anywhere;
+}
+.beTodoWidget [hidden]{display:none!important}
+#shell .beTodoEntry{width:100%;margin:6px 0 0;font-size:12px}
+.beTodoDialog{
+ width:min(360px,calc(100% - 36px));
+ max-height:min(82dvh,660px);
+ border:1px solid rgb(127 127 127 / .25);
+ border-radius:18px;
+ color:#edeae4;
+ background:#1d1d23;
+ box-sizing:border-box;
+ padding:16px;
+ overscroll-behavior:contain;
+ font:14px/1.4 system-ui,sans-serif;
+}
+.beTodoDialog::backdrop{background:rgb(0 0 0 / .48)}
+.beTodoDialog h2{font-size:17px;margin:0 0 10px}
+.beTodoDialog form,.beTodoFields{display:grid;gap:9px}
+.beTodoDialog label{display:block}
+#shell .beTodoDialog input:not([type="checkbox"],[type="color"]),#shell .beTodoDialog select{width:100%;box-sizing:border-box;margin:4px 0 0}
+#shell .beTodoDialog input[type="text"],#shell .beTodoDialog select{font-size:16px;color:inherit;background:#15151a}
+#shell .beTodoDialog input[type="color"]{width:36px;height:25px;padding:0}
+#shell .beTodoDialog input[type="checkbox"]{width:auto;min-height:0;margin:0}
+.beTodoDialog .beTodoSwitch,.beTodoDialog .beTodoSettingLine{display:flex;align-items:center;gap:8px;min-height:30px}
+.beTodoSettingLine{justify-content:space-between}
+.beTodoSettingPreview{display:grid}
+.beTodoDialogStatus{margin:0;font-size:12px}
+.beTodoDialogStatus:empty{display:none}
+.beTodoActions{display:flex;gap:7px;justify-content:flex-end}
+#shell .beTodoActions button{width:auto;flex:1 1 0;margin:0}
+#shell .beTodoDialog output{float:right;opacity:.72}
