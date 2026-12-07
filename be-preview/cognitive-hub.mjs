@@ -59,7 +59,7 @@ function rawDetails(label,value){
 }
 const readable=value=>value==null?'未知':typeof value==='object'?JSON.stringify(value):String(value);
 
-export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute}){
+export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,exportExperiment}){
  let running=false;
  async function action(work,status){
   if(running)return;
@@ -97,6 +97,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   }
   hero.append(orb,node('h1','认知中枢'),node('p',view.state.updatedAt?'状态版本 '+view.version+' · '+date(view.state.updatedAt):'当前对话的认知状态尚未形成'));
   const status=statusLine();
+  const download=button('导出认知实验',()=>action(()=>exportExperiment(scope),status));
   const toggleButton=button(view.enabled?'关闭认知实验':'开启认知实验',()=>action(()=>toggle(scope,!view.enabled),status));
   toggleButton.setAttribute('aria-pressed',String(view.enabled));
   const init=view.initialization;
@@ -115,7 +116,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    const glyph=node('span',icon);glyph.setAttribute('aria-hidden','true');
    item.append(glyph,node('span',label));links.append(item);
   }
-  root.replaceChildren(head,hero,links,setting);
+  root.replaceChildren(head,hero,links,setting,download);
  }
  function sections(module,view,role,mask,scope){
   const {state}=view;

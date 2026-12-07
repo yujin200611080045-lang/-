@@ -1,6 +1,7 @@
+import {buildCognitiveExport,savedExperiment,stripExportCredentials} from './cognitive-export.mjs?v=1';
 import {initializationMessages} from './cognitive-initialization.mjs?v=1';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages} from './cognitive-core.mjs?v=3';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=3';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=4';
 import * as chatContrast from './chat-contrast.mjs?v=13';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs';
@@ -163,6 +164,7 @@ try {
  }
  window.__beDesktop=desktop;
  window.__beCognitive={CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,initializationMessages,mountCognitiveHub};
+ window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials};
  window.__beTodo={mountTodoWidget,todoTileMarkup,openTodoAppearance};
  window.__beCourses={mountCourseWidget,courseTileMarkup,openCourseEditor,mountSchedule,mountScheduleTodos};
  window.__beChatContrast=chatContrast;
@@ -173,6 +175,7 @@ try {
  window.__beStoredSize=()=>row.raw?.length||0;
  window.__beSavePending=()=>pending>0;
  window.__beWaitForStore=()=>tail;
+ window.__beReadStoredRaw=async()=>{await tail;return (await read())?.raw??null};
  window.__bePersist=async raw=>{
   await enqueue(current=>({...current,raw,dirty:true}));
   if(!bothEdited)schedule();

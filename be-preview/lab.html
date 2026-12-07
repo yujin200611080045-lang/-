@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.48</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.49</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -981,7 +981,19 @@ function diaSections(c,m,a,number,worldBook={}){const d=diaConfig(c),ev=eventsFo
 function diaPage(){const c=card(),d=diaConfig(c);const flags=[['enabled','启用 DIA 信息实验（关闭则沿用旧流程）'],['persona','基础人格资料（遵循人格输入模式）'],['belief','已有认知档案'],['fact','已有经历 · 事件'],['meaning','已有经历 · 主观意义'],['manualFact','手动事实记忆'],['manualBelief','手动主观认识'],['reaction','手动反应经验'],['trace','本地保存完整聊天请求及返回（含私密聊天，导出前请检查）']];shell.innerHTML=header('信息实验')+experimentList()+'<p class="meta">实验 '+experimentNumber()+' · 启用时须关闭认知评价；认知系统可独立控制自动回顾。旧档案不改写。手动材料不进入正式档案。</p>'+flags.map(([k,t])=>'<label><input style="width:auto" type="checkbox" id="dia_'+k+'" '+(d[k]?'checked':'')+'> '+t+'</label>').join('')+'<label>人格网络输入格式</label><select id="dia_format">'+[['json','原有 JSON'],['natural','结构化自然语言'],['compact','紧凑节点与关联']].map(([k,t])=>'<option value="'+k+'" '+(d.format===k?'selected':'')+'>'+t+'</option>').join('')+'</select>'+[['factText','事实记忆'],['beliefText','主观认识'],['reactionText','反应经验']].map(([k,t])=>'<label>'+t+'</label><textarea id="dia_'+k+'">'+esc(d[k])+'</textarea>').join('')+'<div class="actions"><button onclick="saveDia()">保存实验配置</button><button onclick="previewDia()">查看已保存信息区块</button><button onclick="readDiaTrace(false)">查看最近请求</button><button onclick="readDiaTrace(true)">导出完整请求</button></div><p id="status" class="error"></p><pre id="diaPreview" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>'}
 async function saveDia(){const busy=experimentBusy();if(busy)return alert('暂不能保存：'+busy);const c=card(),d=diaConfig(c);for(const k of Object.keys(diaDefaults))d[k]=typeof diaDefaults[k]==='boolean'?$('dia_'+k).checked:$('dia_'+k).value;if(!['json','natural','compact'].includes(d.format))return;if(d.enabled&&db.appraisalMode!=='off')return alert('请先在设置中关闭认知评价；认知系统开关独立。');const old=c.dia;if(historyFor().length&&JSON.stringify(d)!==JSON.stringify(diaConfig(c))&&!confirm('已有聊天保留；新配置仅影响后续消息，实验将包含不同条件。继续？'))return;c.dia=d;try{$('status').textContent='正在写入本地数据库…';await save();if(view==='dia'&&$('status'))$('status').textContent='已保存'}catch(e){c.dia=old;if(view==='dia'&&$('status'))$('status').textContent='保存失败：'+e.message}}
 function previewDia(){try{const d=diaConfig();$('diaPreview').textContent=d.enabled?diaSections(card(),mask(),archive(),experimentNumber()).map(x=>'【'+x.name+'】\n'+x.content).join('\n\n'):'DIA 关闭，沿用旧流程。';}catch(e){$('status').textContent=e.message}}
-function diaTraceDB(){return new Promise((resolve,reject)=>{const q=indexedDB.open(window.__beAuxName('be-dia-trace'),1);q.onupgradeneeded=()=>q.result.createObjectStore('requests',{keyPath:'id'});q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);q.onblocked=()=>reject(Error('请求档案被其他窗口占用'))})}
+function diaTraceDB(create=true){
+ return new Promise((resolve,reject)=>{
+  const q=indexedDB.open(window.__beAuxName('be-dia-trace'),1);
+  let missing=false;
+  q.onupgradeneeded=()=>{
+   if(create)q.result.createObjectStore('requests',{keyPath:'id'});
+   else{missing=true;q.transaction.abort()}
+  };
+  q.onsuccess=()=>resolve(q.result);
+  q.onerror=()=>missing?resolve(null):reject(q.error);
+  q.onblocked=()=>reject(Error('请求档案被其他窗口占用'));
+ });
+}
 async function diaTracePut(v){const conn=await diaTraceDB();try{await new Promise((resolve,reject)=>{const tx=conn.transaction('requests','readwrite');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('请求档案事务中止'));tx.objectStore('requests').put(v)})}finally{conn.close()}}
 async function readDiaTrace(download){const number=experimentNumber();try{const conn=await diaTraceDB();let rows;try{rows=await new Promise((resolve,reject)=>{const q=conn.transaction('requests','readonly').objectStore('requests').getAll();q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}finally{conn.close()}rows=rows.filter(x=>x.number===number).sort((a,b)=>a.time.localeCompare(b.time));if(download){const u=URL.createObjectURL(new Blob([JSON.stringify({experimentNumber:number,requests:rows},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='be-context-'+String(number).padStart(3,'0')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}else if(view==='dia')$('diaPreview').textContent=rows.length?JSON.stringify(rows.at(-1),null,2):'尚无请求记录';if(view==='dia')$('status').textContent=rows.length+' 条请求记录（仅本实验）'}catch(e){if(view==='dia')$('status').textContent='读取失败：'+e.message}}
 
@@ -1169,7 +1181,7 @@ function chatSettingsPage(){
  settingSwitch('云朵细雨效果',m.chatHeaderWeather?.[c.id]!==false,'beToggleChatHeaderWeather(this)')+
  settingRow('气泡颜色与透明度','','beOpenChatBubbleAppearance()')+
  settingSwitch('气泡自适应',m.chatBubbleStyles?.[c.id]?.adaptive!==false,'beToggleChatBubbleAdaptive(this)','同步调整气泡、时间和红包、转账卡片的对比度')+
- '<p class="settingsgroup">聊天记录</p>'+settingRow('导出当前聊天记录','','exportChat()','导出当前会话的完整聊天及已总结记忆')+'<p class="settingsgroup">记忆</p>'+settingRow('长期记忆',mem.summaries.length+' 段','openApp(\'memorysettings\')','最近 '+mem.recentRounds+' / 500 轮原文；'+mem.pendingRounds+' 轮旧记录待总结')+'</div></div>';
+ '<p class="settingsgroup">聊天记录</p>'+settingRow('导出当前聊天记录','','exportChat()','导出当前会话的聊天、已总结记忆及认知实验')+'<p class="settingsgroup">记忆</p>'+settingRow('长期记忆',mem.summaries.length+' 段','openApp(\'memorysettings\')','最近 '+mem.recentRounds+' / 500 轮原文；'+mem.pendingRounds+' 轮旧记录待总结')+'</div></div>';
 }
 function chatIdentityPanel(c=card(),m=mask()){const d=relationData(c),p=relationPerson(c,m);return '<div class="chatidentity"><label>我的身份</label><select onchange="chatSwitchIdentity(this.value)">'+options(db.masks,m.id)+'</select><label>对应人物</label><select onchange="chatBindIdentity(this.value)"><option value="">未绑定</option>'+d.people.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===p?.id?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><div class="actions"><button onclick="openApp(\'masks\')">编辑身份</button><button onclick="chatOpenRelationships()">人物关系</button></div></div>'}
 function chatOpenRelationships(){openApp('individual');individualChoose('tab','relationship')}
@@ -1406,7 +1418,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.48',
+      '导航栏位置检测 · V0.10.1.49',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -3366,6 +3378,7 @@ function beCognitivePage(){
  window.__beCognitive.mountCognitiveHub(root,{
   roles:db.cards,masks:db.masks,selected:beCognitiveSelection,scopeFor:beCognitiveScope,read:()=>db.cognitiveHub,
   legacy:beCognitiveMemory,pending:scope=>beCognitivePending(scope).length,initialize:beInitializeCognition,recompute:beRecomputeCognition,
+  exportExperiment:exportCognitiveExperiment,
   toggle:async(scope,on)=>{
    if(window.__beSavePending())await window.__beWaitForStore();
    const next=window.__beCognitive.CognitiveCore.enable(db.cognitiveHub,scope,on);
@@ -3420,7 +3433,7 @@ async function beReceiveCognitiveEvent(scope,event,delta={}){
  return true;
 }
 function renderApp(){beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='cognitivehub'){beCognitivePage();return}if(view==='offline'||view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorysettings'||view==='memorybucket'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='social'){socialPage();return}if(view==='researchdetail'){individualPage();return}if(view==='research'){researchPage();return}if(view==='corpus'){corpusPage();if(!corpusLoaded&&!corpusBusy)corpusRefresh();return}if(view==='individual'){individualPage();return}if(view==='dia'){diaPage();return}if(view==='persona'){personaPage();return}if(view==='home'){beHomePage();return}
-if(view==='settings'){shell.innerHTML=header('设置')+'<p id="updateInfo" class="meta">当前版本 V0.10.1.48</p><button onclick="checkBeUpdate(true)">检查更新</button><button onclick="openPhoneAccount()">账号与同步</button><button onclick="storageInfo()">本地储存用量</button><button onclick="showDockLayout()">检测导航栏位置</button><button onclick="openApp(\'presets\')">API 预设</button>';return}
+if(view==='settings'){shell.innerHTML=header('设置')+'<p id="updateInfo" class="meta">当前版本 V0.10.1.49</p><button onclick="checkBeUpdate(true)">检查更新</button><button onclick="openPhoneAccount()">账号与同步</button><button onclick="storageInfo()">本地储存用量</button><button onclick="showDockLayout()">检测导航栏位置</button><button onclick="openApp(\'presets\')">API 预设</button>';return}
 if(view==='presets'){const p=preset();shell.innerHTML=header('预设')+'<label>API 预设</label><select id="ps" onchange="db.pid=this.value;save();renderApp()">'+options(db.presets,p.id)+'</select><label>预设名称</label><input id="pn" value="'+esc(p.name)+'"><label>API Base URL（OpenAI 兼容）</label><input id="pu" placeholder="https://api.example.com/v1" value="'+esc(p.url)+'"><label>API Key</label><input id="pk" type="password" autocomplete="off" value="'+esc(keys[p.id]||'')+'"><label>模型名称</label><input id="pm" value="'+esc(p.model)+'"><button type="button" onclick="pullModels()">拉取模型列表</button><select id="modelList" hidden onchange="if(this.value)document.getElementById(\'pm\').value=this.value"></select><p id="modelStatus" class="meta"></p><label>Temperature <span id="tv">'+p.temperature+'</span></label><input id="pt" type="range" min="0" max="2" step=".05" value="'+p.temperature+'" oninput="$(\'tv\').textContent=this.value"><div class="actions"><button onclick="savePreset()">保存预设</button><button onclick="newPreset()">新建预设</button><button onclick="deletePreset()">删除</button></div><p class="meta">请求直接发送至填写的 API 服务；需支持浏览器跨域访问。</p><p id="status"></p>';return}
 if(view==='masks'){const m=maskEditor();shell.innerHTML=header('面具')+avatarEditor(m,'mask')+beLookEntry('mask',m)+'<label>编辑面具</label><select onchange="maskEditorId=this.value;renderApp()">'+options(db.masks,m.id)+'</select><label>面具名称</label><input id="mn" value="'+esc(m.name)+'"><label>个性签名</label><input id="msign" value="'+esc(m.signature||'')+'"><label>完整用户人设</label><textarea id="mp" placeholder="姓名、专业、兴趣、性格、关系等">'+esc(m.prompt)+'</textarea><label><input style="width:auto" id="mpub" type="checkbox" '+(m.public?'checked':'')+'> 向角色公开完整面具</label><p class="meta">关闭时由独立初始化请求筛选角色应知信息；修改仅影响新实验。</p><div class="actions"><button onclick="saveMask()">保存面具</button><button onclick="newMask()">新建面具</button><button onclick="deleteMask()">删除当前面具</button><button onclick="cleanupPersonalMasks(true)">仅保留觎烬</button></div><p id="status"></p>';return}
 
@@ -3731,7 +3744,65 @@ function exportPersona(){const n=card().network;if(!n){alert('尚无网络');ret
 async function importPersona(input){if(building||pending||reviewing||historyFor().length)return alert('请在空白实验中导入网络');const c=card();try{const n=JSON.parse(await input.files[0].text());if(n.source!==c.prompt)throw Error('导入网络的原文与当前角色卡不一致');n.graph=expandPersona(n.graph);validatePersona(n.graph,n.source);if(!confirm('替换当前人格网络？'))return;c.network=n;await save();archiveNetworks();renderApp();$('status').textContent='导入成功'}catch(e){$('status').textContent='导入失败：'+e.message}}
 
 function clearCognition(){if(pending||reviewing||!confirm('清空当前认知档案？聊天记录保留。'))return;delete db.cognition[pair()];save();renderApp()}
-function exportChat(){const p=preset();const number=experimentNumber();const data={experimentNumber:number,exportedAt:new Date().toISOString(),preset:Object.fromEntries(Object.entries(p).filter(([k])=>k!=='savedKey')),card:card(),mask:mask(),basicChatMode:false,promptExperiment:naturalExperimentId(card()),promptExperiments:{...(historyFor().some(h=>h.promptExperiment==='N1')?{N1:{name:'人格主体与自然交往',prompt:naturalPromptV1,format:'原版气泡格式',isolated:true}}:{}),...((naturalExperimentEnabled(card())||historyFor().some(h=>h.promptExperiment==='N2'))?{N2:{name:'人格主体与自然交往 · 正式提示词',prompt:naturalPromptV2,format:'角色卡后附原版气泡格式',isolated:true}}:{})},cognition:archive(),cogEnabled:false,cogInterval:db.cogInterval,appraisalMode:'off',appraisalEnabled:false,personalEvents:eventsFor(number),memorySummaries:memoryWindow().summaries,usage:usageFor(number),unitPrice:db.unitPrice??null,messages:historyFor()};const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='be-experiment-'+String(number).padStart(3,'0')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+async function readExperimentTraces(usage){
+ const ids=[...new Set((usage??[]).map(row=>row.traceId).filter(id=>typeof id==='string'&&id))];
+ if(!ids.length)return [];
+ const conn=await diaTraceDB(false);
+ if(!conn)return [];
+ try{
+  const table=conn.transaction('requests','readonly').objectStore('requests');
+  const rows=await Promise.all(ids.map(id=>new Promise((resolve,reject)=>{
+   const query=table.get(id);
+   query.onsuccess=()=>resolve(query.result);
+   query.onerror=()=>reject(query.error);
+  })));
+  return rows.filter(Boolean);
+ }finally{conn.close()}
+}
+async function loadExperimentExport(scope){
+ const api=window.__beExperimentExport;
+ const raw=await window.__beReadStoredRaw();
+ const data=raw?unpackDb(JSON.parse(raw)):null;
+ const saved=api.savedExperiment(data,scope);
+ let traces=[],traceError;
+ try{traces=await readExperimentTraces(saved.usage)}
+ catch(error){traceError=error.message||String(error)}
+ const cognitiveExperiment=api.buildCognitiveExport(data,scope,{traces,traceError});
+ return {data,saved,cognitiveExperiment};
+}
+function downloadExperimentJson(data,documentData,filename){
+ const secrets=[...Object.values(keys),localStorage.getItem('be-phone-session-v1'),
+  ...(data?.presets??[]).map(item=>item.savedKey)];
+ const safe=window.__beExperimentExport.stripExportCredentials(documentData,secrets);
+ const url=URL.createObjectURL(new Blob([JSON.stringify(safe,null,2)],{type:'application/json;charset=utf-8'}));
+ const link=document.createElement('a');
+ link.href=url;link.download=filename;document.body.append(link);
+ try{link.click()}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+}
+function experimentExportNumber(number){return Number.isSafeInteger(number)?String(number).padStart(3,'0'):'unrecorded'}
+async function exportCognitiveExperiment(scope){
+ const {data,saved,cognitiveExperiment}=await loadExperimentExport(scope);
+ downloadExperimentJson(data,cognitiveExperiment,'be-cognitive-experiment-'+experimentExportNumber(saved.number)+'.json');
+}
+async function exportChat(){
+ const scope=beCognitiveScope(card(),mask()),presetId=db.pid;
+ try{
+  const {data,saved,cognitiveExperiment}=await loadExperimentExport(scope);
+  const {role,mask,number,legacy,memories,usage,experiences,pairMessages}=saved;
+  const p=data?.presets?.find(item=>item.id===presetId);
+  const publicPreset=p?{id:p.id,name:p.name,url:p.url,model:p.model,temperature:p.temperature}:null;
+  const messages=pairMessages.filter(row=>!row.chatHidden);
+  const promptExperiments={
+   ...(messages.some(row=>row.promptExperiment==='N1')?{N1:{name:'人格主体与自然交往',prompt:naturalPromptV1,format:'原版气泡格式',isolated:true}}:{}),
+   ...((role&&naturalExperimentEnabled(role)||messages.some(row=>row.promptExperiment==='N2'))?{N2:{name:'人格主体与自然交往 · 正式提示词',prompt:naturalPromptV2,format:'角色卡后置原版气泡格式',isolated:true}}:{}),
+  };
+  const documentData={experimentNumber:number??null,exportedAt:cognitiveExperiment.exportedAt,preset:publicPreset,card:role??null,mask:mask??null,
+   basicChatMode:false,promptExperiment:role?naturalExperimentId(role):null,promptExperiments,cognition:legacy??null,cogEnabled:false,
+   cogInterval:data?.cogInterval??null,appraisalMode:'off',appraisalEnabled:false,personalEvents:experiences??[],
+   memorySummaries:memories??[],usage:usage??[],unitPrice:data?.unitPrice??null,messages,cognitiveExperiment};
+  downloadExperimentJson(data,documentData,'be-experiment-'+experimentExportNumber(number)+'.json');
+ }catch(error){alert('导出失败：'+error.message)}
+}
 
 let generationNotice=null;
 function showGeneration(label,state='running',detail=''){generationNotice={label,state,detail,start:Date.now()};paintGeneration()}
@@ -3755,6 +3826,6 @@ async function sendMessage(){const busy=experimentBusy();if(busy)return alert('�
  }catch(e){if(oldHub===undefined)delete db.cognitiveHub;else db.cognitiveHub=oldHub;db.history.length=oldLength;ev.length=oldEvLength;if(oldRel===undefined)delete live.relationships;else live.relationships=oldRel;if(oldStates===undefined)delete live.dynamicStates;else live.dynamicStates=oldStates;if(oldGlobal===undefined)delete live.globalDynamicState;else live.globalDynamicState=oldGlobal;if(oldPerson===undefined)delete live.personDynamics;else live.personDynamics=oldPerson;throw e}chatReplyActive=false;refreshChatTranscript();if(enabled&&historyFor(c,m).filter(x=>x.role==='assistant').length-a.cursor>=db.cogInterval){try{chatStatus='认知回顾中…';updateChatControls();await review(p,c,m,a);chatStatus=''}catch(e){finishGeneration('failed',e.message);chatStatus='认知回顾失败，聊天已保留';updateChatControls()}}}catch(e){if(cog?.context&&!committed)await beLogCognitiveFailure(cog.scope,'聊天',metrics,e,{context:cog.context,raw:result?.raw,messageIds:queued.map(row=>row.id)});chatStatus='回复失败，可再次点击回复';alert('回复失败，已发送的消息仍然保留：'+e.message)}finally{pending=false;chatReplyActive=false;updateChatControls()}}
 document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.target.closest?.('.beDesktop'))e.stopImmediatePropagation()},{capture:true,passive:true});
 </script><script type="text/plain" id="beVersionScript">
-(()=>{const version='10148';let checking=false,last='',latest='',deferred=false,offered='',busyBefore=false;function busy(){try{return !!(pending||reviewing||building||window.__beSavePending())}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');if(el)el.textContent='当前 V0.10.1.48 · 最新编号 '+(latest||'未知')+' · '+last}async function check(manual=false){if(checking||(!manual&&document.visibilityState==='hidden'))return;if(busy()){deferred=true;status('生成结束后检查');return}checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),15000);setInterval(()=>{const b=busy();if((busyBefore||deferred)&&!b)check();busyBefore=b;if(last)status(last)},1000)})();
+(()=>{const version='10149';let checking=false,last='',latest='',deferred=false,offered='',busyBefore=false;function busy(){try{return !!(pending||reviewing||building||window.__beSavePending())}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');if(el)el.textContent='当前 V0.10.1.49 · 最新编号 '+(latest||'未知')+' · '+last}async function check(manual=false){if(checking||(!manual&&document.visibilityState==='hidden'))return;if(busy()){deferred=true;status('生成结束后检查');return}checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),15000);setInterval(()=>{const b=busy();if((busyBefore||deferred)&&!b)check();busyBefore=b;if(last)status(last)},1000)})();
 </script>
-<script type="module" src="./phone-boot.mjs?v=49"></script></body></html>
+<script type="module" src="./phone-boot.mjs?v=50"></script></body></html>
