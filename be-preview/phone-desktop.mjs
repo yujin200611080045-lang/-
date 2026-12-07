@@ -47,7 +47,7 @@ export function normalizeDesktop(input){
  const keys=new Set([...appIds,...widgetIds]);
  const assigned=new Set();
  const stored=Array.isArray(input?.pages)?input.pages:[Array.isArray(input?.order)?input.order:original];
- const pages=[0,1].map(index=>(Array.isArray(stored[index])?stored[index]:[]).filter(id=>{
+ const pages=Array.from({length:Math.max(2,stored.length)},(_,index)=>(Array.isArray(stored[index])?stored[index]:[]).filter(id=>{
   if(!keys.has(id)||assigned.has(id))return false;
   assigned.add(id);
   return true;
@@ -63,16 +63,19 @@ export function normalizeDesktop(input){
   mountainColors:normalizeMountainColors(input?.mountainColors),
   courseAppearance:courseAppearance(input?.courseAppearance),
   todoAppearance:todoAppearance(input?.todoAppearance),
+  todoSide:input?.todoSide==='right'?'right':'left',
  };
 }
 export function keepDockPositions(previous,visible,dock){
- return visible.map((items,page)=>{
-  const next=[...items];
-  previous[page].forEach((id,i)=>{
-   if(dock.includes(id))next.splice(i,0,id);
+ const result=visible.map(items=>[...items]);
+ for(const [page,items] of previous.entries()){
+  items.forEach((id,i)=>{
+   if(!dock.includes(id))return;
+   const next=result[Math.min(page,result.length-1)];
+   next.splice(i,0,id);
   });
-  return next;
- });
+ }
+ return result;
 }
 
 export function worldBookPosition(entry){
@@ -184,7 +187,9 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
  const viewport=root.querySelector('.beDesktopPages');
  const pages=Array.from(viewport.children);
  const grids=pages.map(page=>page.querySelector('.beApps'));
- const indicators=Array.from(root.querySelectorAll('.bePageDot'));
+ const foot=root.querySelector('.beFoot');
+ const indicators=[];
+ let measuredHeight=0,measuredWidth=0;
  let press,settling=false,suppressUntil=0,activePage=initialPage;
  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
  const slides=new WeakMap();
@@ -192,6 +197,54 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
  const layouts=grids.map(grid=>Array.from(grid.children));
  const order=()=>layouts.map(layout=>layout.map(tile=>tile.dataset.desktopItem));
  const nextTile=(layout,tile)=>layout[layout.indexOf(tile)+1]??null;
+ const todo=viewport.querySelector('[data-desktop-item="todo"]');
+ const todoSide=()=>todo?.dataset.todoSide||'left';
+ function useTodoSide(side){if(todo)todo.dataset.todoSide=side}
+ function appendPage(){
+  const page=document.createElement('section'),grid=document.createElement('div');
+  page.className='beDesktopPage';
+  page.setAttribute('aria-label','桌面第 '+(pages.length+1)+' 页');
+  grid.className='beApps';
+  page.append(grid);viewport.append(page);
+  pages.push(page);grids.push(grid);layouts.push([]);
+ }
+ function updatePageDots(){
+  if(indicators.length===pages.length)return;
+  indicators.length=0;
+  foot.replaceChildren();
+  for(let i=0;i<pages.length;i++){
+   const button=document.createElement('button');
+   button.className='bePageDot';
+   button.type='button';
+   button.setAttribute('aria-label',['第一页','第二页'][i]||'第 '+(i+1)+' 页');
+   button.onclick=()=>{if(!press?.ghost)turnPage(i,true)};
+   foot.append(button);indicators.push(button);
+  }
+ }
+ function fitPages(){
+  measuredHeight=viewport.clientHeight;
+  measuredWidth=viewport.clientWidth;
+  if(!measuredHeight)return;
+  root.style.setProperty('--desktop-page-height',measuredHeight+'px');
+  // Retain stored page breaks and put any overflow on extra horizontal pages.
+  for(let index=0;index<grids.length;index++){
+   const layout=layouts[index];
+   let split=layout.findIndex(tile=>tile.offsetTop+tile.offsetHeight>measuredHeight);
+   if(split<0||layout.length===1)continue;
+   if(split===0)split=1;
+   else if(layout[split].classList.contains('beApp')){
+    const top=layout[split].offsetTop;
+    while(split>1&&layout[split-1].offsetTop===top)split--;
+   }
+   const excess=layout.splice(split);
+   appendPage();
+   layouts[layouts.length-1].push(...excess);
+   grids[grids.length-1].append(...excess);
+  }
+  while(pages.length>2&&!layouts.at(-1).length){pages.pop().remove();grids.pop();layouts.pop()}
+  updatePageDots();
+ }
+
 
  function showPage(index){
   activePage=index;
@@ -200,23 +253,24 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
    if(i===index)dot.setAttribute('aria-current','page');
    else dot.removeAttribute('aria-current');
   });
-  onPage(index);
+  onPage(index,layouts[index][0]?.dataset.desktopItem);
  }
  function turnPage(index,smooth=false){
+  index=Math.max(0,Math.min(index,pages.length-1));
   viewport.scrollTo({left:index*viewport.clientWidth,behavior:smooth&&!reducedMotion.matches?'smooth':'instant'});
   if(!smooth||reducedMotion.matches)showPage(index);
  }
- showPage(initialPage);
+ fitPages();
  turnPage(initialPage);
  viewport.addEventListener('scroll',()=>{
-  if(!press?.ghost&&viewport.clientWidth)showPage(viewport.scrollLeft>=viewport.clientWidth/2?1:0);
+  if(root.isConnected&&!press?.ghost&&viewport.clientWidth)showPage(Math.max(0,Math.min(pages.length-1,Math.round(viewport.scrollLeft/viewport.clientWidth))));
  },{passive:true});
  const observer=new ResizeObserver(()=>{
   if(!root.isConnected){observer.disconnect();return}
-  if(Math.abs(viewport.scrollLeft-activePage*viewport.clientWidth)>1)turnPage(activePage);
+  if(press||settling)return;
+  if(viewport.clientWidth!==measuredWidth||viewport.clientHeight!==measuredHeight){fitPages();turnPage(activePage)}
  });
  observer.observe(viewport);
- indicators.forEach((dot,i)=>{dot.onclick=()=>{if(!press?.ghost)turnPage(i,true)}});
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
  function animate(tile,frames,ms){
@@ -257,7 +311,8 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
   const x=cursor.x-gridBox.left,y=cursor.y-gridBox.top;
   // Use layout positions so moving tiles never change their own drop targets.
   for(const tile of layouts[index]){
-   const left=tile.offsetLeft,top=tile.offsetTop,width=tile.offsetWidth,height=tile.offsetHeight;
+   const fullRow=tile===todo;
+   const left=fullRow?0:tile.offsetLeft,top=tile.offsetTop,width=fullRow?gridBox.width:tile.offsetWidth,height=tile.offsetHeight;
    const insetX=Math.min(14,width*.14),insetY=Math.min(10,height*.12);
    if(x>=left+insetX&&x<=left+width-insetX&&y>=top+insetY&&y<=top+height-insetY)return tile;
   }
@@ -276,6 +331,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
   grids[to].append(tile);
   commitLayout(from);
   commitLayout(to);
+  if(tile.offsetTop+tile.offsetHeight>measuredHeight&&layouts[to].length>1)shift(to,tile,layouts[to][0]);
   delete grids[from].dataset.dragging;
   grids[to].dataset.dragging='true';
   state.page=to;
@@ -283,31 +339,35 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
   turnPage(to);
  }
  function updateLayout(state){
-  const {page,cursor}=state,scroll=pages[page].scrollTop;
-  const slot=state.lastSlot;
-  if(slot&&distance(cursor,slot)<9&&Math.abs(scroll-slot.scroll)<8)return;
+  const {page,cursor}=state;
+  const box=grids[page].getBoundingClientRect();
+  if(state.tile===todo&&Math.abs(cursor.x-state.origin.x)>10&&cursor.x>box.left&&cursor.x<box.right){
+   const center=box.left+box.width/2;
+   if(cursor.x>center+10)useTodoSide('right');
+   else if(cursor.x<center-10)useTodoSide('left');
+  }
+  if(state.lastSlot&&distance(cursor,state.lastSlot)<9)return;
   const target=findSlot(page,cursor);
   if(!target||target===state.tile)return;
   const layout=layouts[page];
   const below=layout.indexOf(target)>layout.indexOf(state.tile);
   shift(page,state.tile,below?nextTile(layout,target):target);
-  state.lastSlot={...cursor,scroll};
+  state.lastSlot=cursor;
  }
  function frame(now){
   if(!press?.ghost)return;
   if(!root.isConnected){finish();return}
   const state=press,{cursor}=state;
-  const width=document.documentElement.clientWidth;
-  const next=state.page===0&&cursor.x>=width-28?1:
-   state.page===1&&cursor.x<=28?0:null;
+  const box=viewport.getBoundingClientRect();
+  const next=state.page<pages.length-1&&cursor.x>=box.right-28?state.page+1:
+   state.page>0&&cursor.x<=box.left+28?state.page-1:null;
+  if(cursor.x>box.left+36&&cursor.x<box.right-36)state.edgeHeld=false;
   if(next!==state.edge){state.edge=next;state.edgeStart=now}
-  if(next!==null&&now-state.edgeStart>=400)transfer(state,next);
-  const page=pages[state.page],box=page.getBoundingClientRect(),margin=46;
-  const delta=cursor.y<box.top+margin?-Math.min(11,(box.top+margin-cursor.y)/5):
-   cursor.y>box.bottom-margin?Math.min(11,(cursor.y-box.bottom+margin)/5):0;
-  const before=page.scrollTop;
-  if(delta&&page.scrollHeight>page.clientHeight)page.scrollTop+=delta;
-  if(state.moved||before!==page.scrollTop){
+  if(next!==null&&!state.edgeHeld&&now-state.edgeStart>=400){
+   state.edgeHeld=true;
+   transfer(state,next);
+  }
+  if(state.moved){
    updateLayout(state);
    placeGhost(state);
    state.moved=false;
@@ -344,7 +404,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
   const page=grids.indexOf(tile?.parentElement);
   if(page<0||page!==activePage||press||settling)return;
   suppressUntil=0;
-  press={tile,cursor,origin:cursor,id,mouse,page,from:page,next:nextTile(layouts[page],tile),original:order(),edge:null};
+  press={tile,cursor,origin:cursor,id,mouse,page,from:page,next:nextTile(layouts[page],tile),original:order(),originalSide:todoSide(),edge:null};
   press.timer=setTimeout(activate,365);
  }
  function finish(drop=false){
@@ -357,12 +417,20 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
   if(state.mouse&&viewport.hasPointerCapture?.(state.id))viewport.releasePointerCapture(state.id);
   if(drop&&state.moved){updateLayout(state);placeGhost(state)}
   if(!drop&&root.isConnected){
+   useTodoSide(state.originalSide);
    if(state.page!==state.from)transfer(state,state.from);
    shift(state.page,state.tile,state.next);
   }
-  const next=order();
-  const changed=drop&&next.some((page,i)=>page.length!==state.original[i].length||page.some((id,j)=>id!==state.original[i][j]));
+  const moved=order();
+  const changed=drop&&(todoSide()!==state.originalSide||moved.some((page,i)=>page.length!==state.original[i].length||page.some((id,j)=>id!==state.original[i][j])));
   delete grids[state.page].dataset.dragging;
+  commitLayout(state.page);
+  if(changed){
+   fitPages();
+   const landed=grids.indexOf(state.tile.parentElement);
+   if(landed>=0){state.page=landed;turnPage(landed)}
+  }
+  const next=order();
   suppressUntil=Date.now()+450;
   settling=true;
   const box=state.tile.getBoundingClientRect();
@@ -376,7 +444,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
    commitLayout(state.page);
   };
   const animationDone=landing?landing.finished.then(clear,clear):Promise.resolve(clear());
-  const saved=changed?onMove(next,state.tile.dataset.desktopItem):undefined;
+  const saved=changed?onMove(next,state.tile.dataset.desktopItem,todoSide()):undefined;
   Promise.allSettled([animationDone,saved]).then(()=>{settling=false});
   return true;
  }
@@ -433,19 +501,23 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove){
   const reverse=e.key==='ArrowLeft'||e.key==='ArrowUp';
   const target=layout[layout.indexOf(source)+(reverse?-1:1)];
   if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
-   const to=reverse?0:1;
-   if(to===index)return;
+   const to=index+(reverse?-1:1);
+   if(!pages[to])return;
    transfer({tile:source,page:index},to);
    delete grids[to].dataset.dragging;
+  }else if(source===todo&&/Arrow(?:Left|Right)/.test(e.key)){
+   useTodoSide(reverse?'left':'right');
   }else{
    if(!target)return;
    shift(index,source,reverse?target:nextTile(layout,target));
-   commitLayout(index);
   }
   e.preventDefault();
+  commitLayout(grids.indexOf(source.parentElement));
+  fitPages();
+  turnPage(grids.indexOf(source.parentElement));
   e.target.focus({preventScroll:true});
   settling=true;
-  Promise.resolve(onMove(order(),source.dataset.desktopItem)).then(()=>{settling=false},()=>{settling=false});
+  Promise.resolve(onMove(order(),source.dataset.desktopItem,todoSide())).then(()=>{settling=false},()=>{settling=false});
  });
 }
 
