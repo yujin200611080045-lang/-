@@ -25,6 +25,8 @@ export const styles=[
  {id:'stamp',name:'印章',description:'浅底圆形和 Tabler 图标'},
  {id:'smoked',name:'烟灰玻璃',description:'无底板、烟灰透明符号与银白折射'},
  {id:'vellum',name:'半透硫酸纸',description:'轻薄半透明纸底与细墨线'},
+ {id:'whitefog',name:'白雾磨砂',description:'半透明白雾底板与白色细线'},
+ {id:'milkygel',name:'奶白软胶',description:'乳白半透明凝胶与柔和曲面高光'},
 ];
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
