@@ -1,0 +1,307 @@
+import {materialFor,materials,roofTypes,frameStyles} from './build-materials.mjs?v=1';
+import {spendMaterials} from './harvest.mjs?v=6';
+
+export const cellSize=1.65;
+export const editorLevelLimit=5;
+export const gridLimit=18;
+export const floorSlab=.16;
+export const directions=[[1,0],[0,1],[-1,0],[0,-1]];
+const rounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,Math.round(value*10)/10)):fallback;
+const keyPattern=/^(-?\d+),(-?\d+)$/;
+const edgePattern=/^([hv]):(-?\d+),(-?\d+)$/;
+const solidKinds=['grass','tree','stone','stump','shrub','log','fallen'];
+export const cellKey=(x,z)=>x+','+z;
+export const edgeKey=(axis,x,z)=>axis+':'+x+','+z;
+export const cellPoint=key=>key.split(',').map(Number);
+export function edgePoint(key){
+ const [axis,coords]=key.split(':');
+ return [axis,...cellPoint(coords)];
+}
+export function cellEdges(x,z){
+ return [edgeKey('h',x,z),edgeKey('v',x+1,z),edgeKey('h',x,z+1),edgeKey('v',x,z)];
+}
+export function edgeCells(key){
+ const [axis,x,z]=edgePoint(key);
+ return axis==='h'?[cellKey(x,z-1),cellKey(x,z)]:[cellKey(x-1,z),cellKey(x,z)];
+}
+const opposite=(a,b)=>{
+ const [x,z]=cellPoint(a),[u,v]=cellPoint(b);
+ return x===u?edgeKey('h',x,Math.max(z,v)):edgeKey('v',Math.max(x,u),z);
+};
+export const makeId=()=>globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+export function newLevel(){
+ return {id:makeId(),height:2.7,attic:false,floor:'pine',wall:'pine',frame:'plain',roof:{type:'gable',material:'pine',color:'#8a674f',pitch:29},cells:{},walls:{},holes:{},decks:{},columns:{},rooms:{},zones:{},stairs:[]};
+}
+export function newPlan(name='新图纸'){
+ return {id:makeId(),name,levels:[newLevel()]};
+}
+function validPosition(x,z){return Number.isInteger(x)&&Number.isInteger(z)&&Math.abs(x)<=gridLimit&&Math.abs(z)<=gridLimit}
+function cleanDictionary(input,fn,pattern=keyPattern){
+ const result={};
+ for(const [key,value] of Object.entries(input??{})){
+  const match=pattern.exec(key);
+  if(!match)continue;
+  const x=Number(match.at(-2)),z=Number(match.at(-1));
+  const maxX=gridLimit+(pattern===edgePattern&&match[1]==='v'?1:0);
+  const maxZ=gridLimit+(pattern===edgePattern&&match[1]==='h'?1:0);
+  if(x<-gridLimit||z<-gridLimit||x>maxX||z>maxZ)continue;
+  const item=fn(value,key);
+  if(item!==undefined)result[key]=item;
+ }
+ return result;
+}
+function text(value,max){return typeof value==='string'?value.trim().slice(0,max):''}
+function cleanRoof(input,fallback={}){
+ const type=Object.hasOwn(roofTypes,input?.type)?input.type:fallback.type??'gable';
+ const color=/^#[a-f0-9]{6}$/i.test(input?.color)?input.color:fallback.color??'#8a674f';
+ return {type,color,pitch:rounded(input?.pitch,10,48,fallback.pitch??29),material:materialFor(input?.material,'roof',fallback.material??'pine')};
+}
+function readLevel(raw,index){
+ const cells=cleanDictionary(raw?.cells,value=>value===true?'':value===''?'':materialFor(value,'floor'));
+ const roof=cleanRoof(raw?.roof);
+ return {
+  id:text(raw?.id,100)||'level-'+index, height:rounded(raw?.height,1.5,4.2,2.7),attic:raw?.attic===true,
+  floor:materialFor(raw?.floor,'floor'),wall:materialFor(raw?.wall,'wall'),roof,
+  frame:Object.hasOwn(frameStyles,raw?.frame)?raw.frame:'plain',
+  cells,
+  walls:cleanDictionary(raw?.walls,value=>{
+   if(value===null)return null;
+   if(!value||typeof value!=='object')return;
+   return {type:['wall','door','window'].includes(value.type)?value.type:'wall',material:value.material?materialFor(value.material,'wall'):'',frame:Object.hasOwn(frameStyles,value.frame)?value.frame:''};
+  },edgePattern),
+  holes:cleanDictionary(raw?.holes,(value,key)=>value&&Object.hasOwn(cells,key)?true:undefined),
+  decks:cleanDictionary(raw?.decks,(value,key)=>Object.hasOwn(cells,key)&&['balcony','terrace'].includes(value)?value:undefined),
+  columns:cleanDictionary(raw?.columns,value=>materialFor(value,'column')),
+  rooms:cleanDictionary(raw?.rooms,(value,key)=>Object.hasOwn(cells,key)?text(value,30)||undefined:undefined),
+  zones:cleanDictionary(raw?.zones,(value,key)=>value&&Object.hasOwn(cells,key)?cleanRoof(value,roof):undefined),
+  stairs:Array.isArray(raw?.stairs)?raw.stairs.filter(s=>validPosition(s?.x,s?.z)).map(s=>({x:s.x,z:s.z,dir:Number.isInteger(s.dir)?(s.dir%4+4)%4:0})):[],
+ };
+}
+export function readPlan(raw){
+ if(!raw||typeof raw!=='object'||!text(raw.id,100)||!Array.isArray(raw.levels)||!raw.levels.length)return null;
+ const ids=new Set(),levels=raw.levels.map((rawLevel,index)=>{
+  const level=readLevel(rawLevel,index);
+  if(ids.has(level.id))level.id='level-'+index+'-'+level.id;
+  ids.add(level.id);
+  return level;
+ });
+ return {id:text(raw.id,100),name:text(raw.name,60)||'未命名图纸',levels};
+}
+function placed(raw){
+ const plan=readPlan(raw?.plan);
+ if(!plan||!text(raw?.id,100)||![raw.x,raw.z,raw.y].every(Number.isFinite))return null;
+ return {...raw,id:text(raw.id,100),plan,x:raw.x,y:raw.y,z:raw.z,turn:Number.isInteger(raw.turn)?(raw.turn%4+4)%4:0};
+}
+export function readBuildingData(input){
+ return {
+  blueprints:Array.isArray(input?.blueprints)?input.blueprints.map(readPlan).filter(Boolean):[],
+  buildings:Array.isArray(input?.buildings)?input.buildings.map(placed).filter(Boolean):[],
+ };
+}
+export function floorWalls(level){
+ const walls=new Map();
+ for(const key of Object.keys(level.cells)){
+  if(level.decks[key])continue;
+  const [x,z]=cellPoint(key);
+  for(const edge of cellEdges(x,z)){
+   if(edgeCells(edge).some(other=>!Object.hasOwn(level.cells,other)||level.decks[other]))walls.set(edge,{type:'wall',material:'',frame:''});
+  }
+ }
+ for(const [edge,wall] of Object.entries(level.walls)){
+  if(wall)walls.set(edge,wall);else walls.delete(edge);
+ }
+ return walls;
+}
+export function floorStair(stair,height){
+ const steps=Math.ceil(height/.183);
+ const length=Math.ceil(steps*.24/cellSize);
+ const [dx,dz]=directions[stair.dir];
+ const cells=Array.from({length},(_,i)=>cellKey(stair.x+dx*i,stair.z+dz*i));
+ const enter=cellKey(stair.x-dx,stair.z-dz);
+ const exit=cellKey(stair.x+dx*length,stair.z+dz*length);
+ return {...stair,dx,dz,cells,enter,exit,length,steps};
+}
+export function describePlan(plan){
+ let y=0;
+ const levels=plan.levels.map(level=>{
+  const walks=level.stairs.map(stair=>floorStair(stair,level.height+floorSlab));
+  const entry={level,y,walls:floorWalls(level),holes:new Set(Object.keys(level.holes)),walks,roof:new Map(),rails:new Set()};
+  y+=level.height+floorSlab;
+  return entry;
+ });
+ const errors=new Set(),occupied=new Set();
+ const ensure=(condition,message)=>{if(!condition)errors.add(message)};
+ for(let i=0;i<levels.length;i++){
+  const slot=levels[i],{level,holes,walks,walls}=slot;
+  const upstairs=levels[i+1];
+  const support=levels[i-1];
+  const below=support?.level;
+  const name=String(i+1)+' 楼';
+  const occupiedStairs=new Set();
+  const openStairEdges=new Set();
+  const landingKeys=new Set(),upperLandings=new Set();
+  for(const key of [...Object.keys(level.cells),...Object.keys(level.columns)])occupied.add(key);
+  ensure(Object.keys(level.cells).length>0,name+'需要地板');
+  if(i===0)ensure(!holes.size,'一楼楼板不能挑空');
+  if(below){
+   for(const key of [...Object.keys(level.cells),...Object.keys(level.columns)]){
+    const [x,z]=cellPoint(key);
+    const carries=at=>Object.hasOwn(below.columns,at)||Object.hasOwn(below.cells,at)&&!support.holes.has(at);
+    // A framed edge can bridge one adjacent bay; wider overhangs need a column below.
+    const directly=carries(key)||support.holes.has(key)&&Object.hasOwn(support.level.cells,key)&&levels[i-2]?.walks.some(w=>w.cells.includes(key));
+    const onEdge=(level.decks[key]||holes.has(key)||support.holes.has(key))&&directions.some(([dx,dz])=>carries(cellKey(x+dx,z+dz)));
+    ensure(directly||onEdge,name+'有缺少下层支撑的区域');
+   }
+  }
+  if(upstairs&&Object.keys(upstairs.level.cells).length)ensure(walks.length>0,name+'需要连接上一层的楼梯');
+  for(const walk of walks){
+   if(!upstairs){errors.add(name+'楼梯需要上层');continue}
+   const path=[walk.enter,...walk.cells,walk.exit];
+   ensure(Object.hasOwn(level.cells,walk.enter)&&!holes.has(walk.enter),name+'楼梯下口需要地板');
+   ensure(Object.hasOwn(upstairs.level.cells,walk.exit)&&!upstairs.holes.has(walk.exit),name+'楼梯上口需要落脚地板');
+   ensure(!upperLandings.has(walk.exit),name+'楼梯上口冲突');
+   upperLandings.add(walk.exit);
+   for(const key of walk.cells){
+    ensure(Object.hasOwn(level.cells,key)&&Object.hasOwn(upstairs.level.cells,key),name+'楼梯范围需要上下两层轮廓');
+    ensure(!holes.has(key)&&!level.columns[key]&&!upstairs.level.columns[key]&&!occupiedStairs.has(key),name+'楼梯与楼板开口、立柱或其他楼梯冲突');
+    occupiedStairs.add(key);upstairs.holes.add(key);
+   }
+   for(let j=1;j<path.length;j++){
+    const edge=opposite(path[j-1],path[j]);
+    const throughLower=j<path.length-1&&walls.has(edge);
+    const throughUpper=j>1&&upstairs.walls.has(edge);
+    ensure(!throughLower&&!throughUpper,name+'楼梯与墙、门或窗冲突');
+    if(j===path.length-1)openStairEdges.add(edge);
+   }
+   ensure(!landingKeys.has(walk.enter)&&!occupiedStairs.has(walk.enter),name+'楼梯下口冲突');
+   landingKeys.add(walk.enter);
+   if(!upstairs.openings)upstairs.openings=new Set();
+   for(const edge of openStairEdges)upstairs.openings.add(edge);
+  }
+  for(const key of landingKeys)ensure(!occupiedStairs.has(key),name+'楼梯下口冲突');
+  for(const key of upperLandings)ensure(!occupiedStairs.has(key),name+'楼梯上口冲突');
+  for(const [edge,wall] of walls){
+   const links=edgeCells(edge);
+   ensure(links.some(key=>Object.hasOwn(level.cells,key)),name+'有脱离楼层的墙体');
+   if(wall.type!=='wall')ensure(links.some(key=>Object.hasOwn(level.cells,key)&&!holes.has(key)),name+'有脱离地板的门窗');
+  }
+  if(i===0)ensure([...walls].some(([edge,wall])=>wall.type==='door'&&edgeCells(edge).filter(key=>Object.hasOwn(level.cells,key)&&!level.decks[key]).length===1),'一楼需要至少一扇入口门');
+  for(const key of Object.keys(level.cells)){
+   const [x,z]=cellPoint(key);
+   if(!level.decks[key]&&!(upstairs&&Object.hasOwn(upstairs.level.cells,key)))slot.roof.set(key,level.zones[key]??level.roof);
+   if(level.decks[key]||holes.has(key)){
+    for(const edge of cellEdges(x,z)){
+     if(walls.has(edge)||slot.openings?.has(edge))continue;
+     const other=edgeCells(edge).find(k=>k!==key);
+     const exposed=level.decks[key]&&!Object.hasOwn(level.cells,other);
+     const atrium=holes.has(key)&&Object.hasOwn(level.cells,other)&&!holes.has(other);
+     if(exposed||atrium)slot.rails.add(edge);
+    }
+   }
+  }
+ }
+ return {levels,occupied,errors:[...errors]};
+}
+function roofArea(roof){
+ return roof.type==='flat'||roof.type==='terrace'?1:1/Math.cos(roof.pitch*Math.PI/180);
+}
+export function billParts(plan,description=describePlan(plan)){
+ const result=new Map();
+ const part=(key,signature,stock,amount)=>result.set(key,{signature,stock,amount});
+ const use=(key,signature,id,type,amount)=>part(key,signature+'|'+id,materials[id].stock,materials[id].rates[type]*amount);
+ for(const [index,slot] of description.levels.entries()){
+  const {level,holes,roof,rails,walls,walks}=slot;
+  const tag=level.id+':';
+  for(const [key,selected] of Object.entries(level.cells)){
+   if(holes.has(key))continue;
+   if(index===0){
+    part(tag+'base:'+key,'base','stone',.21);
+   }
+   const mat=selected||level.floor;
+   use(tag+'floor:'+key,'slab',mat,'floor',cellSize*cellSize*.52);
+  }
+  for(const [edge,wall] of walls){
+   const mat=wall.material||level.wall,height=level.height;
+   const coverage=wall.type==='door'?.62:wall.type==='window'?.78:1;
+   use(tag+'wall:'+edge,[height,wall.type].join('/'),mat,'wall',cellSize*height*coverage);
+   if(wall.type!=='wall')part(tag+'frame:'+edge,wall.type+'|'+(wall.frame||level.frame),'plank',wall.type==='door'?1.1:.72);
+  }
+  for(const [key,mat] of Object.entries(level.columns))use(tag+'column:'+key,String(level.height),mat,'column',level.height);
+  for(const [key,spec] of roof)use(tag+'roof:'+key,[spec.type,spec.pitch,spec.color].join('/'),spec.material,'roof',cellSize*cellSize*roofArea(spec)*.50);
+  for(const edge of rails)part(tag+'rail:'+edge,'guard','branch',.74);
+  for(const stair of walks)part(tag+'stair:'+cellKey(stair.x,stair.z),[stair.dir,stair.steps,level.height].join('/'),'plank',stair.steps*.44);
+ }
+ return result;
+}
+export function constructionCost(plan,previous,description){
+ const old=previous?billParts(previous):new Map();
+ const sums={};
+ for(const [key,part] of billParts(plan,description)){
+  if(old.get(key)?.signature===part.signature)continue;
+  sums[part.stock]=(sums[part.stock]??0)+part.amount;
+ }
+ return Object.fromEntries(Object.entries(sums).map(([id,value])=>[id,Math.ceil(value-1e-8)]));
+}
+export function rotatePoint(x,z,turn){
+ switch(turn){case 1:return [z,-x];case 2:return [-x,-z];case 3:return [-z,x];default:return [x,z]}
+}
+export function footprint(description,{x,z,turn}){
+ const map=new Map();
+ for(const key of description.occupied){
+  const [cx,cz]=cellPoint(key),[dx,dz]=rotatePoint((cx+.5)*cellSize,(cz+.5)*cellSize,turn);
+  const wx=x+dx,wz=z+dz;
+  map.set(key,{x:wx,z:wz,key:cellKey(Math.floor(wx/cellSize+1e-6),Math.floor(wz/cellSize+1e-6))});
+ }
+ return map;
+}
+export function placementReport(world,description,pose,buildings,ignoreId){
+ const errors=[...description.errors];
+ if(!pose||![pose.x,pose.z].every(Number.isFinite)||![0,1,2,3].includes(pose.turn))return {errors:[...errors,'请选择施工位置'],y:0,cells:[]};
+ const occupied=new Set();
+ for(const building of buildings){
+  if(building.id===ignoreId)continue;
+  for(const point of footprint(describePlan(building.plan),building).values())occupied.add(point.key);
+ }
+ const cells=[...footprint(description,pose).values()];
+ let high=-Infinity,low=Infinity,water=false,busy=false,trees=false,stumps=false,grass=false,stone=false,other=false;
+ for(const point of cells){
+  const half=cellSize*.49;
+  for(const [dx,dz] of [[0,0],[half,half],[half,-half],[-half,half],[-half,-half]]){
+   const sample=world.terrain.sample(point.x+dx,point.z+dz);
+   high=Math.max(high,sample.y);low=Math.min(low,sample.y);
+   water||=sample.y<.18||sample.shore<.5||sample.wet<.27;
+  }
+  busy||=occupied.has(point.key);
+  for(const o of world.nearby(point.x,point.z,2.12)){
+   if(!solidKinds.includes(o.kind))continue;
+   const [dx,dz]=[Math.abs(o.x-point.x),Math.abs(o.z-point.z)];
+   const pad=o.kind==='tree'||o.kind==='stone'?.29:0;
+   if(dx>half+pad||dz>half+pad)continue;
+   trees||=o.kind==='tree';
+   stumps||=o.kind==='stump';
+   grass||=o.kind==='grass';
+   stone||=o.kind==='stone';
+   other||=['shrub','log','fallen'].includes(o.kind);
+  }
+ }
+ if(water)errors.push('占地接触水域');
+ if(high-low>.88)errors.push('地面高差超过 0.88 米');
+ if(busy)errors.push('和已有建筑重叠');
+ if(trees)errors.push('有树木未砍伐');
+ if(stumps)errors.push('有树桩未清除');
+ if(grass)errors.push('有野草未清理');
+ if(stone)errors.push('有岩石未采集');
+ if(other)errors.push('先清除灌木或拾起倒木');
+ return {errors,y:Number.isFinite(high)?high+.14:0,cells};
+}
+export function planConstruction(state,world,plan,pose,{buildingId,id=makeId()}={}){
+ const existing=buildingId?state.buildings.find(item=>item.id===buildingId):null;
+ if(buildingId&&!existing)throw new Error('找不到待扩建的房屋');
+ if(existing&&(pose.x!==existing.x||pose.z!==existing.z||pose.turn!==existing.turn))throw new Error('扩建沿用原建筑位置与方向');
+ const description=describePlan(plan),report=placementReport(world,description,pose,state.buildings,buildingId);
+ if(existing&&report.y>existing.y+.07)report.errors.push('扩建地面高于原地基');
+ if(report.errors.length)throw new Error(report.errors[0]);
+ const inventory=spendMaterials(state.inventory,constructionCost(plan,existing?.plan,description));
+ const building={...existing,id:existing?.id??id,plan,x:pose.x,z:pose.z,turn:pose.turn,y:existing?.y??report.y};
+ return {state:{...state,inventory,buildings:[...state.buildings.filter(entry=>entry.id!==building.id),building]},building};
+}

@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {clamp,pond,pondDistance} from './terrain.mjs?v=5';
+import {clamp,pond,pondDistance} from './terrain.mjs?v=6';
 
 const eyeHeight=1.72;
 const speed=4.9;
@@ -17,7 +17,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
  let x,y,z,yaw=.12,pitch=-.065;
  function walkable(px,pz){
   const tile=world.terrain.sample(px,pz);
-  return tile.shore>.25&&tile.y>.14&&pondDistance(px,pz)>-1.75&&!world.blocksWalking(px,pz);
+  return tile.shore>.25&&tile.y>.14&&pondDistance(px,pz)>-1.75&&!world.blocksWalking(px,pz)&&!world.blocksStructure?.(px,pz);
  }
  function initialPosition(){
   // Find a natural stretch of bank with a view across the pond, leaving all vegetation intact.
@@ -54,9 +54,13 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
   yaw+=dx*.0061;pitch=clamp(pitch-dy*.0055,-1.21,1.15);
   dirty=true;
  }
+ function footHeight(px,pz){
+  const y=world.terrain.sample(px,pz).y;
+  return world.floorAt?.(px,pz,y)??y;
+ }
  function step(px,pz){
   if(!walkable(px,pz))return false;
-  const old=world.terrain.sample(x,z).y,next=world.terrain.sample(px,pz).y;
+  const old=footHeight(x,z),next=footHeight(px,pz);
   if(Math.abs(next-old)>.19+Math.hypot(px-x,pz-z)*1.48)return false;
   x=px;z=pz;
   return true;
@@ -74,7 +78,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle){
    moving=(dx!==0&&step(x+dx,z));
    if(dz!==0&&step(x,z+dz))moving=true;
   }
-  const targetHeight=world.terrain.sample(x,z).y+eyeHeight;
+  const targetHeight=footHeight(x,z)+eyeHeight;
   const rise=targetHeight-y;
   y+=rise*(1-Math.exp(-dt*17));
   camera.position.set(x,y,z);

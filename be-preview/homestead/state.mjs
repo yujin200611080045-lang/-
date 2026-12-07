@@ -1,4 +1,5 @@
-import {readInventory,readTools} from './harvest.mjs?v=5';
+import {readInventory,readTools} from './harvest.mjs?v=6';
+import {readBuildingData} from './build-plan.mjs?v=1';
 
 export const defaultSeed=2751832;
 export const qualityProfiles={
@@ -8,9 +9,10 @@ export const qualityProfiles={
 };
 export function readIsland(home,defaultQuality='medium'){
  const save=home?.island;
- if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,objects:{},inventory:{},tools:readTools(),haptics:true};
+ if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,objects:{},inventory:{},tools:readTools(),haptics:true,blueprints:[],buildings:[]};
  return {
   ...save,
+  ...readBuildingData(save),
   seed:Number.isSafeInteger(save.seed)&&save.seed>0?save.seed:defaultSeed,
   quality:Object.hasOwn(qualityProfiles,save.quality)?save.quality:defaultQuality,
   inventory:readInventory(save.inventory),

@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {clamp,exploreRadius,overviewSpan} from './terrain.mjs?v=5';
+import {clamp,exploreRadius,overviewSpan} from './terrain.mjs?v=6';
 
 const elevation=.98;
 const fov=39;
@@ -112,6 +112,9 @@ export function createCamera(canvas,terrain,reduced,signal,allowSingle){
   constrain();
   event.preventDefault();
  });
+ function focusPoint(x,z,distance){
+  goal.x=x;goal.z=z;radius(distance);constrain();Object.assign(pose,goal);update(1);
+ }
  function setActive(value){active=value;pointers.clear()}
- return {camera,resize,update,placement,reset,setActive};
+ return {camera,resize,update,placement,reset,setActive,focusPoint};
 }

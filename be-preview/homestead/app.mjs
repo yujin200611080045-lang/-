@@ -1,6 +1,7 @@
-import {mountIsland} from './scene.mjs?v=5';
-import {readIsland} from './state.mjs?v=5';
-import {startHarvestUI} from './harvest-ui.mjs?v=5';
+import {mountIsland} from './scene.mjs?v=6';
+import {readIsland} from './state.mjs?v=6';
+import {startHarvestUI} from './harvest-ui.mjs?v=6';
+import {createBuildingApp} from './build-app.mjs?v=1';
 
 export function startHomestead(stage,{home,save,signal}){
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');
@@ -12,7 +13,7 @@ export function startHomestead(stage,{home,save,signal}){
  const canvas=stage.querySelector('canvas');
  const fields=form.elements,formStatus=form.querySelector('[role="status"]');
  const defaultQuality=matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4?'low':'medium';
- let island=readIsland(home,defaultQuality),world,harvest,saving=false,firstPerson=false;
+ let island=readIsland(home,defaultQuality),world,harvest,building,saving=false,firstPerson=false;
  function showStatus(message,busy=false){
   status.textContent=message;
   status.hidden=!message;
@@ -81,19 +82,24 @@ export function startHomestead(stage,{home,save,signal}){
    controls.forEach(control=>{control.disabled=false});
   }
  };
- async function commitIsland(next,events){
+ async function commitIsland(next,events,options){
   if(saving)throw new Error('正在保存，请稍候');
   saving=true;
   try{
    const updated={...home,island:next};
    await save(updated);
    home=updated;island=next;
-   if(!signal.aborted)world.apply(next,events);
+   if(!signal.aborted)world.apply(next,events,options);
   }finally{saving=false}
  }
  try{
   world=mountIsland(stage,island,signal,showStatus);
-  harvest=startHarvestUI(stage,{scene:world,state:()=>island,commit:commitIsland,signal});
+  building=createBuildingApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview:()=>{
+   const location=world.cameraLocation();
+   if(firstPerson)view.onclick();
+   return location;
+  }});
+  harvest=startHarvestUI(stage,{scene:world,state:()=>island,commit:commitIsland,signal,openBuild:()=>building.open()});
   canvas.style.visibility='visible';
   showStatus('');
  }catch(error){
