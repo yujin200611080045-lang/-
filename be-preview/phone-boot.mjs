@@ -1,5 +1,5 @@
-import {CognitiveCore,splitCognitiveReply} from './cognitive-core.mjs?v=1';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=1';
+import {CognitiveCore,splitCognitiveReply} from './cognitive-core.mjs?v=2';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=2';
 import * as chatContrast from './chat-contrast.mjs?v=13';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs';

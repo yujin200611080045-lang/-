@@ -1,4 +1,4 @@
-import {CognitiveCore} from './cognitive-core.mjs?v=1';
+import {CognitiveCore} from './cognitive-core.mjs?v=2';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],
