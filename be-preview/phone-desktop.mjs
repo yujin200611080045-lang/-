@@ -217,9 +217,10 @@ export function openDesktopNote(text,onSave){
 }
 
 export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],legacySide='left'){
- const viewport=root.querySelector('.beDesktopPages'),foot=root.querySelector('.beFoot');
+ const viewport=root.querySelector('.beDesktopPages'),dock=root.querySelector('.beDock');
  const pages=[...viewport.children],grids=pages.map(p=>p.querySelector('.beApps'));
- const tiles=new Map(grids.flatMap(g=>[...g.children]).map(t=>[t.dataset.desktopItem,t]));
+ const tiles=new Map([...grids.flatMap(g=>[...g.children]),...dock.children].map(t=>[t.dataset.desktopItem,t]));
+ let dockIds=[...dock.children].map(t=>t.dataset.desktopItem);
  const initial=grids.map(g=>[...g.children].map(t=>t.dataset.desktopItem));
  let layout=[],rows=1,cell=1,gap=10,active=0,press=null,suppress=0,settling=false;
  function addPage(){
@@ -229,10 +230,9 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  function show(i){
   active=Math.max(0,Math.min(i,pages.length-1));
   pages.forEach((p,j)=>p.inert=j!==active);
-  [...foot.children].forEach((b,j)=>j===active?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   onPage(active,layout.find(p=>p.page===active)?.id);
  }
- function turn(i){i=Math.max(0,Math.min(i,pages.length-1));viewport.scrollTo({left:i*viewport.clientWidth,behavior:'instant'});show(i)}
+ function turn(i,smooth=false){i=Math.max(0,Math.min(i,pages.length-1));viewport.scrollTo({left:i*viewport.clientWidth,behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});show(i)}
  function render(){
   while(pages.length<=Math.max(1,...layout.map(p=>p.page)))addPage();
   for(const g of grids){g.style.setProperty('--be-grid-cell',cell+'px');g.style.setProperty('--be-grid-gap',gap+'px')}
@@ -241,9 +241,8 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
    if(t.parentElement!==grids[p.page])grids[p.page].append(t);
    t.style.gridColumn=(p.col+1)+' / span '+p.cols;t.style.gridRow=(p.row+1)+' / span '+p.rows;
   }
-  if(foot.children.length!==pages.length){
-   foot.replaceChildren(...pages.map((_,i)=>{const b=document.createElement('button');b.type='button';b.className='bePageDot';b.setAttribute('aria-label','桌面第 '+(i+1)+' 页');b.onclick=()=>{if(!press)turn(i)};return b}));
-  }
+  for(const id of dockIds){const t=tiles.get(id);t.style.gridColumn='';t.style.gridRow='';dock.append(t)}
+  dock.dataset.empty=String(!dockIds.length);
  }
  function fit(source){
   const width=grids[0].clientWidth,height=viewport.clientHeight;if(!width||!height)return;
@@ -252,12 +251,12 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   rows=Math.max(2,Math.floor((height+gap)/(cell+gap)));
   const next=[],used=new Set();
   for(const q of source){
-   if(!tiles.has(q.id)||used.has(q.id))continue;
+   if(!tiles.has(q.id)||dockIds.includes(q.id)||used.has(q.id))continue;
    const [cols,h]=desktopSpan(q.id),p={id:q.id,page:q.page,row:q.row,col:q.col,cols,rows:h};
    if(gridFits(next.filter(x=>x.page===p.page),p,rows)){next.push(p);used.add(p.id)}
   }
   for(const [page,ids] of initial.entries())for(const id of ids){
-   if(used.has(id))continue;
+   if(used.has(id)||dockIds.includes(id))continue;
    let n=source.find(q=>q.id===id)?.page??page,slot;
    while(!(slot=gridFirst(next.filter(x=>x.page===n),id,rows,id==='todo'&&legacySide==='right'?2:0)))n++;
    next.push({...slot,page:n});used.add(id);
@@ -271,60 +270,77 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  const tileOf=t=>t?.closest?.('[data-desktop-item]');
  function begin(t,x,y,id,mouse){
   if(!t||press||settling)return;
-  const p=layout.find(q=>q.id===t.dataset.desktopItem);if(!p||p.page!==active)return;
-  press={t,p,x,y,sx:x,sy:y,id,mouse,page:p.page,original:layout.map(q=>({...q}))};
+  const fromDock=t.parentElement===dock;
+  const p=fromDock?{id:t.dataset.desktopItem,page:active,cols:1,rows:1}:layout.find(q=>q.id===t.dataset.desktopItem);if(!p||p.page!==active)return;
+  press={t,p,x,y,sx:x,sy:y,id,mouse,page:p.page,fromDock,original:layout.map(q=>({...q})),originalDock:[...dockIds]};
   press.timer=setTimeout(()=>{
    if(!press||!root.isConnected)return;
    const a=press,b=t.getBoundingClientRect();a.dx=a.sx-b.left;a.dy=a.sy-b.top;
    a.ghost=t.cloneNode(true);a.ghost.removeAttribute('data-desktop-item');a.ghost.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));a.ghost.removeAttribute('id');a.ghost.inert=true;a.ghost.classList.add('beDragGhost');a.ghost.style.width=b.width+'px';a.ghost.style.height=b.height+'px';root.append(a.ghost);
-   t.dataset.beDragging='true';window.getSelection()?.removeAllRanges();
-   if(mouse)try{viewport.setPointerCapture(id)}catch{}
+   t.dataset.beDragging='true';root.dataset.dragging='true';window.getSelection()?.removeAllRanges();
+   if(mouse)try{root.setPointerCapture(id)}catch{}
    a.frame=requestAnimationFrame(tick);
   },365);
  }
  function tick(now){
   const a=press;if(!a?.ghost)return;
   if(!root.isConnected){finish(false);return}
-  const box=viewport.getBoundingClientRect(),edge=a.x>box.right-28?1:a.x<box.left+28?-1:0;
-  if(edge!==a.edge){a.edge=edge;a.edgeAt=now;a.edgeUsed=false}
-  if(edge&&!a.edgeUsed&&now-a.edgeAt>400&&pages[a.page+edge]){a.page+=edge;a.edgeUsed=true;turn(a.page)}
-  a.ghost.style.transform='translate3d('+(a.x-a.dx)+'px,'+(a.y-a.dy)+'px,0)';
+  const box=viewport.getBoundingClientRect(),db=dock.getBoundingClientRect();
+  const inDock=a.x>=db.left&&a.x<=db.right&&a.y>=db.top&&a.y<=db.bottom;
+  const edge=!inDock&&a.x>box.right-30?1:!inDock&&a.x<box.left+30?-1:0;
+  if(edge!==a.edge){a.edge=edge;a.edgeAt=now}
+  if(edge&&now-a.edgeAt>650&&pages[a.page+edge]){a.page+=edge;a.edgeAt=now;turn(a.page,true)}
+  a.ghost.style.transform='translate3d('+(a.x-a.dx)+'px,'+(a.y-a.dy)+'px,0) scale(1.07)';
   const g=grids[a.page],b=g.getBoundingClientRect(),step=cell+gap;
-  const col=Math.max(0,Math.min(4-a.p.cols,Math.round((a.x-a.dx-b.left)/step))),row=Math.max(0,Math.min(rows-a.p.rows,Math.round((a.y-a.dy-b.top)/step)));
+  const left=b.left+viewport.scrollLeft-a.page*viewport.clientWidth;
+  const col=Math.max(0,Math.min(4-a.p.cols,Math.round((a.x-a.dx-left)/step))),row=Math.max(0,Math.min(rows-a.p.rows,Math.round((a.y-a.dy-b.top)/step)));
   const inside=a.x>=box.left&&a.x<=box.right&&a.y>=box.top&&a.y<=box.bottom;
   const result=inside?gridDrop(a.original.filter(q=>q.page===a.page),a.p.id,row,col,rows):null;
   a.target=result?[...a.original.filter(q=>q.page!==a.page&&q.id!==a.p.id),...result.map(q=>({...q,page:a.page}))]:null;
-  if(!a.marker){a.marker=document.createElement('div');a.marker.className='beGridTarget';a.marker.setAttribute('aria-hidden','true')}
-  if(a.marker.parentElement!==g)g.append(a.marker);
-  a.marker.style.gridColumn=(col+1)+' / span '+a.p.cols;a.marker.style.gridRow=(row+1)+' / span '+a.p.rows;a.marker.dataset.invalid=String(!result);
+  a.targetDock=a.originalDock.filter(id=>id!==a.p.id);
+  if(inDock&&dockApps.some(([id])=>id===a.p.id)){
+   const peers=[...dock.children].filter(t=>t!==a.t);
+   let index=peers.findIndex(t=>{const r=t.getBoundingClientRect();return a.x<r.left+r.width/2});
+   if(index<0)index=peers.length;
+   if(a.targetDock.length<dockLimit){
+    a.targetDock.splice(index,0,a.p.id);a.target=a.original.filter(q=>q.id!==a.p.id);
+   }else if(!a.fromDock){
+    const swap=a.targetDock[Math.min(index,dockLimit-1)];
+    a.targetDock[Math.min(index,dockLimit-1)]=a.p.id;
+    a.target=a.original.map(q=>q.id===a.p.id?{...q,id:swap}:q);
+   }
+  }
+  dock.dataset.drop=String(inDock&&!!a.target);
   a.frame=requestAnimationFrame(tick);
  }
  function finish(drop){
-  const a=press;if(!a)return false;press=null;clearTimeout(a.timer);if(!a.ghost)return false;
-  cancelAnimationFrame(a.frame);a.ghost.remove();a.marker?.remove();delete a.t.dataset.beDragging;
-  if(a.mouse&&viewport.hasPointerCapture?.(a.id))viewport.releasePointerCapture(a.id);
+  const a=press;if(!a)return false;
+  if(drop&&a.ghost&&root.isConnected){cancelAnimationFrame(a.frame);tick(performance.now())}
+  press=null;clearTimeout(a.timer);if(!a.ghost)return false;
+  cancelAnimationFrame(a.frame);a.ghost.remove();delete a.t.dataset.beDragging;delete root.dataset.dragging;delete dock.dataset.drop;
+  if(a.mouse&&root.hasPointerCapture?.(a.id))root.releasePointerCapture(a.id);
   suppress=Date.now()+450;
-  if(drop&&a.target){layout=a.target;render();turn(a.page);settling=true;
+  if(drop&&a.target){layout=a.target;dockIds=a.targetDock;render();turn(a.page);settling=true;
    const order=pages.map((_,i)=>layout.filter(q=>q.page===i).sort((a,b)=>a.row-b.row||a.col-b.col).map(q=>q.id));
-   Promise.resolve(onMove(order,a.p.id,a.p.id==='todo'?(layout.find(q=>q.id==='todo').col>=2?'right':'left'):legacySide,layout)).finally(()=>settling=false);
+   Promise.resolve(onMove(order,a.p.id,a.p.id==='todo'?(layout.find(q=>q.id==='todo').col>=2?'right':'left'):legacySide,layout,dockIds)).finally(()=>settling=false);
   }else turn(a.p.page);
   return true;
  }
  function move(x,y){if(!press)return false;if(!press.ghost&&Math.hypot(x-press.sx,y-press.sy)>9){finish(false);return false}press.x=x;press.y=y;return !!press.ghost}
- viewport.addEventListener('touchstart',e=>{if(e.touches.length!==1){finish(false);return}const t=e.changedTouches[0];begin(tileOf(e.target),t.clientX,t.clientY,t.identifier,false)},{passive:true});
- viewport.addEventListener('touchmove',e=>{const t=[...e.touches].find(t=>t.identifier===press?.id);if(t&&!press.mouse&&move(t.clientX,t.clientY)&&e.cancelable)e.preventDefault()},{passive:false});
- viewport.addEventListener('touchend',e=>{if(press&&!press.mouse&&[...e.changedTouches].some(t=>t.identifier===press.id)&&finish(true)&&e.cancelable)e.preventDefault()},{passive:false});
- viewport.addEventListener('touchcancel',()=>finish(false));
- viewport.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.button===0)begin(tileOf(e.target),e.clientX,e.clientY,e.pointerId,true)});
- viewport.addEventListener('pointermove',e=>{if(press?.mouse&&press.id===e.pointerId&&move(e.clientX,e.clientY))e.preventDefault()});
- viewport.addEventListener('pointerup',e=>{if(press?.mouse&&press.id===e.pointerId)finish(true)});
- for(const type of ['pointercancel','lostpointercapture'])viewport.addEventListener(type,()=>{if(press?.mouse)finish(false)});
- viewport.addEventListener('pointerleave',()=>{if(press?.mouse&&!press.ghost)finish(false)});
- for(const type of ['contextmenu','selectstart','dragstart'])viewport.addEventListener(type,e=>{if(tileOf(e.target))e.preventDefault()});
- viewport.addEventListener('click',e=>{if(Date.now()<suppress&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation()}},true);
+ root.addEventListener('touchstart',e=>{if(e.touches.length!==1){finish(false);return}const t=e.changedTouches[0];begin(tileOf(e.target),t.clientX,t.clientY,t.identifier,false)},{passive:true});
+ root.addEventListener('touchmove',e=>{const t=[...e.touches].find(t=>t.identifier===press?.id);if(t&&!press.mouse&&move(t.clientX,t.clientY)&&e.cancelable)e.preventDefault()},{passive:false});
+ root.addEventListener('touchend',e=>{if(press&&!press.mouse&&[...e.changedTouches].some(t=>t.identifier===press.id)&&finish(true)&&e.cancelable)e.preventDefault()},{passive:false});
+ root.addEventListener('touchcancel',()=>finish(false));
+ root.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.button===0)begin(tileOf(e.target),e.clientX,e.clientY,e.pointerId,true)});
+ root.addEventListener('pointermove',e=>{if(press?.mouse&&press.id===e.pointerId&&move(e.clientX,e.clientY))e.preventDefault()});
+ root.addEventListener('pointerup',e=>{if(press?.mouse&&press.id===e.pointerId)finish(true)});
+ for(const type of ['pointercancel','lostpointercapture'])root.addEventListener(type,()=>{if(press?.mouse)finish(false)});
+ root.addEventListener('pointerleave',()=>{if(press?.mouse&&!press.ghost)finish(false)});
+ for(const type of ['contextmenu','selectstart','dragstart'])root.addEventListener(type,e=>{if(tileOf(e.target))e.preventDefault()});
+ root.addEventListener('click',e=>{if(Date.now()<suppress&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation()}},true);
  viewport.addEventListener('be-widget-page',e=>{if(!press?.ghost&&!settling&&[-1,1].includes(e.detail))turn(active+e.detail)});
  viewport.addEventListener('be-widget-swipe',()=>{if(press&&!press.ghost)finish(false)});
- viewport.addEventListener('keydown',e=>{if(e.key==='Escape'&&press){e.preventDefault();finish(false)}});
+ root.addEventListener('keydown',e=>{if(e.key==='Escape'&&press){e.preventDefault();finish(false)}});
 }
 
 // Tabler Icons by Paweł Kuna, MIT. See tabler-icons-LICENSE.txt.
