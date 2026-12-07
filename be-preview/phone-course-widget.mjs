@@ -14,14 +14,16 @@ export function mountCourseWidget(root,{courses,appearance,wallpaper='',preview=
  const css=root.style;
  const data=readCourses(courses);
  let settings=courseAppearance(appearance),current;
- let cards=[],offset=0,drag=null,manual=false,active=!preview,frame=0,timer=0,toneFrame=0;
+ let cards=[],offset=0,drag=null,manual=false,active=!preview,frame=0,finishMotion=null,timer=0,toneFrame=0;
  let sources=[null,null],readToken=0,tone,accessText='',lastWheel=0;
  const stage=document.createElement('div');
  stage.className='beCourseStage';
+ const glassLayer=document.createElement('div');
+ glassLayer.className='beCourseGlassLayer';
  const spoken=document.createElement('span');
  spoken.className='beCourseSpoken';
  if(!preview){spoken.role='status';spoken.setAttribute('aria-atomic','true')}
- root.append(stage,spoken);
+ root.append(glassLayer,stage,spoken);
  if(preview){
   root.dataset.coursePreview='true';
   css.setProperty('--be-course-preview-wallpaper',wallpaper?'url("'+wallpaper+'")':'none');
@@ -36,6 +38,7 @@ export function mountCourseWidget(root,{courses,appearance,wallpaper='',preview=
   placeText(card,'.beCourseName',course?.name??item.label);
   placeText(card,'.beCourseTime',course?courseTimes(item,now):'');
   placeText(card,'.beCourseStatus',course&&settings.status?courseStatus(item,now):'');
+  placeText(card,'.beCourseHint',!data.length?'在日程 App 添加课程':'');
   placeText(card,'.beCourseLocation',settings.location?course?.location??'':'');
   placeText(card,'.beCourseTeacher',settings.teacher?course?.teacher??'':'');
   card.querySelector('.beCourseMeta').hidden=!course||!((settings.location&&course.location)||(settings.teacher&&course.teacher));
@@ -50,10 +53,13 @@ export function mountCourseWidget(root,{courses,appearance,wallpaper='',preview=
   cards=relativeEntries().flatMap((item,i)=>{
    if(!item)return [];
    const slot=i-2;
-   const card=existing.get(item.key)??{element:document.createElement('article')};
+   const card=existing.get(item.key)??{element:document.createElement('article'),glass:document.createElement('div')};
    if(!card.element.parentNode){
     card.element.className='beCourseCard';
-    card.element.innerHTML='<div class="beCourseText"><div class="beCourseName"></div><div class="beCourseSchedule"><span class="beCourseTime"></span><span class="beCourseStatus"></span></div><div class="beCourseMeta"><span class="beCourseLocation"></span><span class="beCourseTeacher"></span></div></div>';
+    card.glass.className='beCourseGlass';
+    card.glass.setAttribute('aria-hidden','true');
+    glassLayer.append(card.glass);
+    card.element.innerHTML='<div class="beCourseText"><div class="beCourseName"></div><div class="beCourseSchedule"><span class="beCourseTime"></span><span class="beCourseStatus"></span></div><div class="beCourseMeta"><span class="beCourseLocation"></span><span class="beCourseTeacher"></span></div><div class="beCourseHint"></div></div>';
     stage.append(card.element);
    }
    card.item=item;card.slot=slot;
@@ -61,27 +67,30 @@ export function mountCourseWidget(root,{courses,appearance,wallpaper='',preview=
    markText(card.element,item,now);
    return [card];
   });
-  for(const card of existing.values())card.element.remove();
+  for(const {element,glass} of existing.values()){element.remove();glass.remove()}
   const text=current.course
    ?[current.course.name,courseTimes(current,now),settings.status?courseStatus(current,now):'',settings.location?current.course.location:'',settings.teacher?current.course.teacher:''].filter(Boolean).join('，')
-   :current.label;
+   :data.length?current.label:current.label+'，在日程 App 添加课程';
   if(text!==accessText){spoken.textContent=text;accessText=text}
   paint();
  }
  function paint(){
-  for(const {element,slot} of cards){
+  for(const {element,glass,slot} of cards){
    const position=slot-offset,distance=Math.abs(position);
    const step=clamp(distance,0,1);
    const width=1-(1-settings.stack/100)*step;
    // Account for the back card shrinking in height so the exposed edge stays configurable.
    const deltaY=position*(settings.peek+layoutHeight*(1-settings.stack/100)*.5);
    const depth=(1-.29*step)*clamp((1.62-distance)*4,0,1);
-   element.style.transform='translate3d(0,'+deltaY.toFixed(2)+'px,0) scale('+width.toFixed(3)+')';
-   element.style.zIndex=String(Math.round(60-distance*25));
-   element.style.setProperty('--be-course-depth',depth.toFixed(3));
+   const transform='translateY('+deltaY.toFixed(2)+'px) scale('+width.toFixed(3)+')';
+   for(const layer of [glass,element]){
+    layer.style.transform=transform;
+    layer.style.zIndex=String(Math.round(60-distance*25));
+    layer.dataset.front=String(distance<.5);
+    layer.hidden=distance>=1.62;
+   }
+   glass.style.setProperty('--be-course-depth',depth.toFixed(3));
    element.style.setProperty('--be-course-reveal',clamp((.81-distance)*2.8,0,1).toFixed(3));
-   element.dataset.front=distance<.5?'true':'false';
-   element.hidden=distance>=1.62;
    element.setAttribute('aria-hidden','true');
   }
  }
@@ -126,9 +135,10 @@ export function mountCourseWidget(root,{courses,appearance,wallpaper='',preview=
  }
  function scheduleTone(){if(!toneFrame)toneFrame=requestAnimationFrame(sampleTone)}
  function cancelMotion(){
-  if(drag&&root.hasPointerCapture?.(drag.id))root.releasePointerCapture(drag.id);
+  const id=drag?.type==='pointer'?drag.id:null;
   drag=null;offset=0;
-  cancelAnimationFrame(frame);frame=0;
+  if(id!==null&&root.hasPointerCapture?.(id))root.releasePointerCapture(id);
+  cancelAnimationFrame(frame);frame=0;finishMotion=null;
  }
  function update(now=new Date()){
   if(!manual&&!drag&&!frame){
@@ -165,10 +175,11 @@ export function mountCourseWidget(root,{courses,appearance,wallpaper='',preview=
   const start=offset;
   if(next)manual=true;
   const finish=()=>{
-   offset=0;frame=0;
+   cancelAnimationFrame(frame);offset=0;frame=0;finishMotion=null;
    if(next){current=next;build(new Date())}else paint();
   };
   if(reduced()||Math.abs(target-start)<.006){finish();return}
+  finishMotion=finish;
   const started=performance.now(),duration=settings.speed;
   function draw(now){
    const t=clamp((now-started)/duration,0,1);
@@ -189,33 +200,38 @@ export function mountCourseWidget(root,{courses,appearance,wallpaper='',preview=
   if(viewport)listen(viewport,'scroll',scheduleTone,{passive:true});
   listen(document,'visibilitychange',()=>{if(document.hidden){clearTimeout(timer);cancelMotion();paint()}else{tick();scheduleTone()}});
   listen(window,'pageshow',()=>{tick();scheduleTone()});
-  listen(root,'pointerdown',event=>{
-   if(!active||!event.isPrimary||event.button!==0||frame||root.dataset.beDragging)return;
-   drag={id:event.pointerId,x:event.clientX,y:event.clientY,axis:'',time:performance.now(),previousY:event.clientY,velocity:0};
-  });
-  listen(root,'pointermove',event=>{
-   if(event.pointerId!==drag?.id)return;
-   if(root.dataset.beDragging){drag=null;offset=0;paint();return}
-   const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+  function begin(type,id,x,y){
+   if(!active||drag||root.dataset.beDragging)return;
+   finishMotion?.();
+   drag={type,id,x,y,axis:'',time:performance.now(),previousY:y,velocity:0};
+  }
+  function move(event,x,y){
+   if(root.dataset.beDragging){cancelMotion();paint();return}
+   const dx=x-drag.x,dy=y-drag.y;
    if(!drag.axis){
     if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
-    if(Math.abs(dx)>=Math.abs(dy)){drag=null;return}
-    drag.axis='vertical';
+    if(Math.abs(dx)>=Math.abs(dy)&&drag.type==='pointer'){drag=null;return}
+    drag.axis=Math.abs(dx)>=Math.abs(dy)?'horizontal':'vertical';
     root.dispatchEvent(new Event('be-widget-swipe',{bubbles:true}));
-    try{root.setPointerCapture(event.pointerId)}catch{}
+    if(drag.type==='pointer')root.setPointerCapture(drag.id);
    }
    if(event.cancelable)event.preventDefault();
+   if(drag.axis==='horizontal')return;
    const now=performance.now();
-   drag.velocity=.6*drag.velocity+.4*(drag.previousY-event.clientY)/Math.max(10,now-drag.time);
-   drag.time=now;drag.previousY=event.clientY;
+   drag.velocity=.6*drag.velocity+.4*(drag.previousY-y)/Math.max(10,now-drag.time);
+   drag.time=now;drag.previousY=y;
    const value=-dy/Math.max(62,layoutHeight*.61),dir=Math.sign(value);
    const canAdvance=cards.some(({slot})=>slot===dir);
    offset=canAdvance?clamp(value,-1.08,1.08):value*.27/(1+Math.abs(value));
    paint();
-  });
-  function end(event,cancel=false){
-   if(event.pointerId!==drag?.id)return;
+  }
+  function end(x,cancel=false){
    const state=drag;drag=null;
+   if(state.axis==='horizontal'){
+    const dx=x-state.x;
+    if(!cancel&&Math.abs(dx)>=46)root.dispatchEvent(new CustomEvent('be-widget-page',{bubbles:true,detail:dx<0?1:-1}));
+    return;
+   }
    if(state.axis!=='vertical')return;
    const velocity=performance.now()-state.time>90?0:state.velocity;
    const direction=Math.sign(offset);
@@ -223,9 +239,31 @@ export function mountCourseWidget(root,{courses,appearance,wallpaper='',preview=
    const next=!cancel&&travels?adjacentCourse(data,current,direction):null;
    settle(next?direction:0,next);
   }
-  listen(root,'pointerup',event=>end(event));
-  listen(root,'pointercancel',event=>end(event,true));
-  listen(root,'lostpointercapture',event=>end(event,true));
+  // Handle touch directly so scrolling ancestors cannot cancel course drags on Safari.
+  listen(root,'touchstart',event=>{
+   if(event.touches.length!==1){cancelMotion();paint();return}
+   const touch=event.changedTouches[0];
+   begin('touch',touch.identifier,touch.clientX,touch.clientY);
+  },{passive:true});
+  listen(root,'touchmove',event=>{
+   if(drag?.type!=='touch')return;
+   const touch=Array.from(event.changedTouches).find(item=>item.identifier===drag.id);
+   if(touch)move(event,touch.clientX,touch.clientY);
+  },{passive:false});
+  for(const type of ['touchend','touchcancel'])listen(root,type,event=>{
+   if(drag?.type!=='touch')return;
+   const touch=Array.from(event.changedTouches).find(item=>item.identifier===drag.id);
+   if(touch)end(touch.clientX,type==='touchcancel');
+  });
+  listen(root,'pointerdown',event=>{
+   if(event.pointerType!=='touch'&&event.isPrimary&&event.button===0)begin('pointer',event.pointerId,event.clientX,event.clientY);
+  });
+  listen(root,'pointermove',event=>{
+   if(drag?.type==='pointer'&&event.pointerId===drag.id)move(event,event.clientX,event.clientY);
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(root,type,event=>{
+   if(drag?.type==='pointer'&&event.pointerId===drag.id)end(event.clientX,type!=='pointerup');
+  });
   for(const type of ['contextmenu','selectstart','dragstart'])listen(root,type,event=>event.preventDefault());
   listen(root,'keydown',event=>{
    if(event.altKey||event.ctrlKey||event.metaKey||!['ArrowUp','ArrowDown','Home'].includes(event.key))return;

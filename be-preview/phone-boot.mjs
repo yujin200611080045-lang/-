@@ -1,9 +1,9 @@
 import * as chatContrast from './chat-contrast.mjs?v=13';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs';
-import * as desktop from './phone-desktop.mjs?v=12';
-import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=1';
-import { openCourseEditor } from './phone-course-editor.mjs?v=1';
+import * as desktop from './phone-desktop.mjs?v=13';
+import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=2';
+import { openCourseEditor } from './phone-course-editor.mjs?v=2';
 import { mountSchedule } from './phone-schedule.mjs?v=1';
 import { createPhoneWeather } from './phone-weather.mjs?v=01';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=02';
