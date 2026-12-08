@@ -48,7 +48,7 @@ function normalizeMountainColors(input){
 
 
 export function desktopSpan(id){
- return appIds.includes(id)?[1,1]:id.startsWith('candy-')||id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
+ return id.startsWith('strip-')?[4,1]:appIds.includes(id)?[1,1]:id.startsWith('candy-')||id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
 }
 export function gridFits(items,p,rows){
  return p.row>=0&&p.col>=0&&p.col+p.cols<=4&&p.row+p.rows<=rows&&!items.some(q=>q.id!==p.id&&p.row<q.row+q.rows&&q.row<p.row+p.rows&&p.col<q.col+q.cols&&q.col<p.col+p.cols);
@@ -77,9 +77,17 @@ export function normalizePortraitAppearance(input){
  return {photo:typeof input?.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(input.photo)?input.photo:'',
   title:string(input?.title,40),subtitle:string(input?.subtitle,100),opacity:n(input?.opacity,.12,0,.5),blur:n(input?.blur,5,0,24),position:n(input?.position,50,0,100),positionY:n(input?.positionY,50,0,100),zoom:n(input?.zoom,1,.75,3),photoWidth:n(input?.photoWidth,66,40,90),textWidth:n(input?.textWidth,39,28,54),fit:input?.fit==='contain'?'contain':'cover',shape:input?.shape==='rounded'?'rounded':'circle'};
 }
+export function normalizeStrip(input={}){
+ const n=(k,d,min,max)=>typeof input?.[k]==='number'&&Number.isFinite(input[k])?Math.max(min,Math.min(max,input[k])):d;
+ const choice=(k,values,d)=>values.includes(input?.[k])?input[k]:d;
+ const color=(k,d)=>/^#[0-9a-f]{6}$/i.test(input?.[k])?input[k]:d;
+ return {photo:typeof input?.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(input.photo)?input.photo:'',
+ style:choice('style',['flat','soft','close'],'flat'),width:choice('width',['full','grid'],'grid'),height:n('height',85,30,100),radius:n('radius',0,0,22),x:n('x',50,0,100),y:n('y',50,0,100),zoom:n('zoom',1,1,3),fade:choice('fade',['none','left','right','both'],'none'),fadeSize:n('fadeSize',45,10,75),base:color('base','#ffffff'),transparent:input?.transparent===true,text:typeof input?.text==='string'?input.text.slice(0,100):'',textColor:color('textColor','#111111'),font:choice('font',['serif','sans-serif','monospace'],'serif'),size:n('size',20,10,36),align:choice('align',['left','center','right'],'left'),opacity:n('opacity',.65,0,1),blur:n('blur',8,0,32),offset:n('offset',6,0,24)};
+}
 export function normalizeDesktop(input){
  const candyIds=Object.keys(input?.candies||{}).filter(id=>/^candy-[a-z0-9]+$/.test(id));
- const keys=new Set([...appIds,...widgetIds,...candyIds]);
+ const stripIds=Object.keys(input?.strips||{}).filter(id=>/^strip-[a-z0-9]+$/.test(id));
+ const keys=new Set([...appIds,...widgetIds,...candyIds,...stripIds]);
  const assigned=new Set();
  const stored=Array.isArray(input?.pages)?input.pages:[Array.isArray(input?.order)?input.order:original];
  const pages=Array.from({length:Math.max(2,stored.length)},(_,index)=>(Array.isArray(stored[index])?stored[index]:[]).filter(id=>{
@@ -90,6 +98,7 @@ export function normalizeDesktop(input){
  for(const id of appIds)if(!assigned.has(id))pages[Number(secondPageApps.has(id))].push(id);
  return {
   pages,
+  strips:Object.fromEntries(stripIds.map(id=>[id,normalizeStrip(input.strips[id])])),
   candies:Object.fromEntries(candyIds.map(id=>[id,input.candies[id]])),
   candyPresets:Array.isArray(input?.candyPresets)?input.candyPresets:[],
   grid: Array.isArray(input?.grid)?input.grid.filter(p=>p&&keys.has(p.id)&&Number.isInteger(p.page)&&p.page>=0&&p.page<100&&Number.isInteger(p.row)&&Number.isInteger(p.col)):[],
