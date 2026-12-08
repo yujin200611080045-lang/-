@@ -1,0 +1,54 @@
+{
+  "source_sha256": "747c185779107dbc938f43e0f4f82a7011bd40c721beba339c350638ed5a1e76",
+  "vertices": 12894,
+  "uv_layers": 1,
+  "weighted_vertices": 12894,
+  "rest_intersections": {
+    "AvatarSkin04": 1407,
+    "AvatarSkin05": 500,
+    "AvatarSkin06": 132,
+    "AvatarSkin07": 521,
+    "AvatarSkin08": 141,
+    "AvatarSkin11": 688,
+    "AvatarSkin14": 688
+  },
+  "pose_intersections": {
+    "walk": {
+      "AvatarSkin04": 1407,
+      "AvatarSkin05": 500,
+      "AvatarSkin06": 132,
+      "AvatarSkin07": 521,
+      "AvatarSkin08": 141,
+      "AvatarSkin11": 791,
+      "AvatarSkin14": 690
+    },
+    "run": {
+      "AvatarSkin04": 1407,
+      "AvatarSkin05": 500,
+      "AvatarSkin06": 132,
+      "AvatarSkin07": 521,
+      "AvatarSkin08": 141,
+      "AvatarSkin11": 788,
+      "AvatarSkin14": 693
+    },
+    "sit": {
+      "AvatarSkin04": 1407,
+      "AvatarSkin05": 500,
+      "AvatarSkin06": 132,
+      "AvatarSkin07": 521,
+      "AvatarSkin08": 141,
+      "AvatarSkin11": 665,
+      "AvatarSkin14": 679
+    },
+    "crouch": {
+      "AvatarSkin04": 1407,
+      "AvatarSkin05": 500,
+      "AvatarSkin06": 132,
+      "AvatarSkin07": 521,
+      "AvatarSkin08": 141,
+      "AvatarSkin11": 776,
+      "AvatarSkin14": 777
+    }
+  },
+  "approved": false
+}
