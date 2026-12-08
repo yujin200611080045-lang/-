@@ -49,3 +49,13 @@
  content:"";position:absolute;right:0;top:-2px;width:5px;height:5px;
  background:#dce7ffd9;border-radius:50%;box-shadow:0 0 8px #dce7ffcc;
 }
+
+.beCogReflection{margin:0 0 12px;background:#2326327d}
+.beCogReflectionState{display:inline-flex;align-items:center;gap:7px;font-size:15px}
+.beCogReflectionState::before{content:"";width:7px;height:7px;border-radius:50%;background:#c7c3cf}
+.beCogReflectionState[data-state=running]::before{background:#dce6ff;animation:beCogBreathe .8s ease-in-out infinite alternate}
+.beCogReflectionState[data-state=done]::before{background:#a5e4c0}
+.beCogReflectionState[data-state=error]::before{background:#f3a4a8}
+.beCogReflectionStats{color:#dcdfed;font-variant-numeric:tabular-nums}
+.beCogReflectionLast{margin-top:9px;padding-top:8px;border-top:1px solid #ffffff26}
+.beCogReflectionLast small{color:#c6c9da;font-size:11px}

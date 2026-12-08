@@ -1,7 +1,7 @@
 import {buildCognitiveExport,savedExperiment,stripExportCredentials} from './cognitive-export.mjs?v=1';
 import {initializationMessages} from './cognitive-initialization.mjs?v=1';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=7';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=6';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=7';
 import * as chatContrast from './chat-contrast.mjs?v=14';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs';

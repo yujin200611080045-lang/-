@@ -59,8 +59,9 @@ function rawDetails(label,value){
 }
 const readable=value=>value==null?'未知':typeof value==='object'?JSON.stringify(value):String(value);
 
-export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,exportExperiment,reflect,reflectionPlan}){
- let running=false;
+export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,exportExperiment,reflect,reflectionPlan,reflectionStatus}){
+ let running=false,reflectionRefresh=null;
+ const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}reflectionRefresh?.()},1000);
  async function action(work,status){
   if(running)return;
   running=true;
@@ -72,6 +73,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
  }
  function statusLine(){const status=node('p',null,'beCogStatus');status.setAttribute('role','status');return status}
  function paint(){
+  reflectionRefresh=null;
   const role=roles.find(item=>item.id===selected.roleId)??roles[0];
   const mask=masks.find(item=>item.id===selected.maskId)??masks[0];
   if(!role||!mask){root.replaceChildren(block('认知中枢','尚无可查看的角色或面具。'));return}
@@ -110,14 +112,49 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   const saveTime=button('保存时间设置',()=>action(()=>configure(scope,halfLife.value===''?NaN:Number(halfLife.value)),status));
   const setting=block('N2 认知实验',[node('p','初始化会读取所选角色分支和面具的已有资料，调用一次 API。开启实验后的普通聊天沿用同一次回复请求。'),
    setup,toggleButton,timeLabel,saveTime,status]);
-  const plan=reflectionPlan?.(scope),reflection=block('经验整合',[node('p',plan?'待整合 '+plan.sourceEventIds.length+' 个有效事件；单次反思调用一次 API。累计约十轮或达到重大事件条件后，空闲三分钟自动检查。':'暂无可整合的有效事件'),...(plan?[button('立即反思',()=>action(()=>reflect(scope),status))]:[])]);
+  const reflection=block('经验反思',[]);
+  reflection.classList.add('beCogReflection');
+  const badge=node('strong',null,'beCogReflectionState'),desc=node('p'),stats=node('p',null,'beCogReflectionStats'),last=node('div',null,'beCogReflectionLast');
+  const feedback=node('p',null,'beCogStatus');
+  const run=button('立即反思',()=>action(async()=>{feedback.textContent='正在提交反思请求…';await reflect(scope)},feedback));
+  reflection.append(badge,desc,stats,last,run,feedback);
+  let rendered='';
+  reflectionRefresh=()=>{
+   const r=reflectionStatus?.(scope);
+   if(!r)return;
+   const remaining=Math.max(0,Math.ceil(((r.waitUntil??0)-Date.now())/1000));
+   let state='等待经历',message='暂无新的有效事件。',tone='idle';
+   if(r.runtime?.state==='running'){
+    state='正在反思';message='正在整合 '+r.runtime.count+' 个事件，等待模型返回…';tone='running';
+   }else if(r.runtime?.state==='failed'){
+    state='反思未完成';message=(r.runtime.error||'请求失败')+' · 可重试';tone='error';
+   }else if(!r.enabled){state='认知实验已关闭';message='开启后可继续反思。'}
+   else if(r.invalid){state='等待历史重算';message='聊天曾修改，请先完成受影响认知的重新计算。'}
+   else if(r.pending){
+    state=r.latest?'已完成一批 · 待整合':r.autoReady?'等待自动反思':'待整合';
+    message=r.autoReady?(remaining?'约 '+remaining+' 秒后满足空闲条件，随后自动检查。':'已满足触发条件，正在等待空闲检查。'):'已积累有效事件，可手动立即反思，或等待自动触发条件。';
+   }else if(r.latest){state='反思已完成';message='当前有效经历已全部整合。';tone='done'}
+   if(r.busy&&r.runtime?.state!=='running')message+=' 另有反思正在运行。';
+   const fingerprint=JSON.stringify([state,message,tone,r.pending,r.processed,r.completed,r.latest,r.busy,r.batch,running]);
+   if(fingerprint===rendered)return;rendered=fingerprint;
+   badge.textContent=state;badge.dataset.state=tone;desc.textContent=message;
+   stats.textContent='已完成 '+r.completed+' 次 · 已整合 '+r.processed+' 个事件 · 待处理 '+r.pending+' 个';
+   last.replaceChildren();
+   if(r.latest){
+    last.append(node('small','最近一次成功 · '+date(r.latest.time)),node('p','处理 '+r.latest.count+' 个事件 · 提交 '+r.latest.operations+' 项认知操作'));
+    if(r.latest.summary)last.append(node('p',r.latest.summary));
+    last.append(node('small',r.latest.memory?'已产生整合记忆':'本次没有新增整合记忆'));
+   }else last.append(node('small','尚无成功反思记录'));
+   run.disabled=r.busy||!r.batch||running;
+  };
+  reflectionRefresh();
   const links=node('nav',null,'beCogLinks');links.setAttribute('aria-label','认知模块');
   for(const [key,label,icon] of modules){
    const item=button('',()=>{selected.module=key;paint()});
    const glyph=node('span',icon);glyph.setAttribute('aria-hidden','true');
    item.append(glyph,node('span',label));links.append(item);
   }
-  root.replaceChildren(head,hero,links,setting,reflection,download);
+  root.replaceChildren(head,hero,reflection,links,setting,download);
  }
  function sections(module,view,role,mask,scope){
   const {state}=view;
