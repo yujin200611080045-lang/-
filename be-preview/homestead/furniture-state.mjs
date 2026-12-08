@@ -1,0 +1,320 @@
+import {cellKey,cellPoint,cellSize,describePlan,edgeCells,edgeKey,floorSlab,makeId} from './build-plan.mjs?v=3';
+import {doorSpan,edgeCenter,halfCell,intersectVolumes,roofRectangles,wallDepth} from './build-space.mjs?v=3';
+import {localPoint,normalizeAngle,worldPoint} from './build-transform.mjs?v=1';
+import {spendMaterials} from './harvest.mjs?v=8';
+import {furnitureCatalog,furnitureMaterials} from './furniture-catalog.mjs?v=1';
+
+const empty=()=>({version:1,items:[]});
+export const furnitureOf=state=>state.furniture??empty();
+const catalog=id=>furnitureCatalog[id];
+const scope=(a,b)=>a?.buildingId===b?.buildingId&&a?.levelId===b?.levelId;
+const inside=(slot,x,z)=>Object.hasOwn(slot.level.cells,cellKey(Math.floor(x/cellSize),Math.floor(z/cellSize)));
+const surface=(slot,x,z)=>inside(slot,x,z)&&!slot.holes.has(cellKey(Math.floor(x/cellSize),Math.floor(z/cellSize)));
+const round=value=>Math.round(value*10000)/10000;
+export const itemsFor=(furniture,id,levelId)=>furniture.items.filter(row=>row.placement?.buildingId===id&&(!levelId||row.placement.levelId===levelId));
+export const inWarehouse=(furniture,id)=>furniture.items.filter(row=>row.modelId===id&&!row.placement);
+export function readFurniture(raw){
+ if(raw?.version!==1||!Array.isArray(raw.items))return empty();
+ const seen=new Set();
+ const items=raw.items.flatMap(row=>{
+  if(!row||typeof row.id!=='string'||!row.id||seen.has(row.id)||typeof row.modelId!=='string')return [];
+  seen.add(row.id);
+  const spec=catalog(row.modelId);
+  const p=row.placement;
+  const placement=p&&typeof p.buildingId==='string'&&typeof p.levelId==='string'&&[p.x,p.y,p.z,p.angle].every(Number.isFinite)?
+   {buildingId:p.buildingId,levelId:p.levelId,x:p.x,y:p.y,z:p.z,angle:normalizeAngle(p.angle),
+    ...(typeof p.parentId==='string'&&p.parentId!==row.id?{parentId:p.parentId}:{}),
+    ...(typeof p.edge==='string'?{edge:p.edge,side:p.side===-1?-1:1}:{})}:null;
+  const materials=Object.fromEntries(Object.entries(row.materials??{}).flatMap(([name,value])=>{
+   const channel=furnitureMaterials[name];
+   if(!channel||spec&&!spec.channels.includes(name)||!value||typeof value!=='object')return [];
+   return [[name,{...(/^#[0-9a-f]{6}$/i.test(value.color)?{color:value.color}:{}),
+    ...(channel.textures.includes(value.texture)?{texture:value.texture}:{})}]];
+  }));
+  return [{id:row.id,modelId:row.modelId,placement,materials,interaction:{on:row.interaction?.on===true}}];
+ });
+ return {version:1,items};
+}
+export function canCraftFurniture(inventory,spec){
+ return Math.max(0,Math.min(99,...Object.entries(spec.cost).map(([id,need])=>Math.floor((inventory[id]??0)/need))));
+}
+export function craftFurniture(state,modelId,quantity){
+ const spec=catalog(modelId);
+ if(!spec||!Number.isInteger(quantity)||quantity<1||quantity>canCraftFurniture(state.inventory,spec))throw Error('制作数量无效或材料不足');
+ const inventory=spendMaterials(state.inventory,Object.fromEntries(Object.entries(spec.cost).map(([id,need])=>[id,quantity*need])));
+ const rows=Array.from({length:quantity},()=>({id:makeId(),modelId,placement:null,materials:{},interaction:{on:false}}));
+ return {...state,inventory,furniture:{version:1,items:[...furnitureOf(state).items,...rows]}};
+}
+export function resolvedPlacement(row,rows){
+ const p=row?.placement;
+ if(!p?.parentId)return p;
+ const host=rows.find(item=>item.id===p.parentId);
+ const h=host?.placement,spec=catalog(host?.modelId);
+ if(!h||h.parentId||!scope(h,p)||!spec?.surface)return null;
+ const [x,z]=worldPoint(h,p.x,p.z);
+ return {...p,x,z,angle:normalizeAngle(p.angle+h.angle),y:h.y+(spec.surfaceHeight??spec.height)+.004};
+}
+function volume(spec,p){
+ return {...p,hw:spec.width/2,hd:spec.depth/2,bottom:p.y,top:p.y+spec.height};
+}
+function box(x,z,hw,hd,bottom,top){return {x,z,hw,hd,bottom,top,angle:0}}
+const touching=(a,b)=>intersectVolumes({...a,angle:a.angle??0},{...b,angle:b.angle??0});
+const pointCloud=(spec,p)=>{
+ const w=spec.width/2-.003,d=spec.depth/2-.003;
+ const columns=Math.max(1,Math.ceil(w*2/.34)),rows=Math.max(1,Math.ceil(d*2/.34));
+ return Array.from({length:(columns+1)*(rows+1)},(_,i)=>worldPoint(p,((i%(columns+1))/columns*2-1)*w,(Math.floor(i/(columns+1))/rows*2-1)*d));
+};
+function collisionFeatures(slot,lower){
+ const walls=[],access=[],columns=[];
+ for(const [edge,wall] of slot.walls){
+  const [x,z]=edgeCenter(edge),h=edge.startsWith('h:');
+  walls.push({edge,...box(x,z,h?halfCell:wallDepth/2,h?wallDepth/2:halfCell,slot.y,slot.y+slot.level.height*2)});
+  if(wall.type==='door'){
+   const width=doorSpan/2+.15,clearance=.98;
+   access.push(box(x,z,h?width:clearance,h?clearance:width,slot.y+.045,slot.y+2.04));
+  }
+ }
+ for(const key of slot.rails){
+  const [x,z]=edgeCenter(key),h=key.startsWith('h:');
+  walls.push({edge:key,...box(x,z,h?halfCell:.055,h?.055:halfCell,slot.y,slot.y+.8)});
+ }
+ for(const key of Object.keys(slot.level.columns)){
+  const [x,z]=cellPoint(key);
+  columns.push(box((x+.5)*cellSize,(z+.5)*cellSize,.18,.18,slot.y,slot.y+slot.level.height));
+ }
+ const stairs=new Set([...slot.walks.flatMap(walk=>[walk.enter,...walk.cells]),...(lower?.walks??[]).map(walk=>walk.exit)]);
+ for(const key of stairs){
+  const [x,z]=cellPoint(key);
+  access.push(box((x+.5)*cellSize,(z+.5)*cellSize,halfCell-.03,halfCell-.03,slot.y+.045,slot.y+slot.level.height));
+ }
+ return {walls,access,columns};
+}
+const layoutCache=new WeakMap();
+export function furnitureLayout(building){
+ if(!building)return null;
+ if(!layoutCache.has(building.plan)){
+  const layout=describePlan(building.plan);
+  layout.levels.forEach((slot,i)=>{slot.furniture={...collisionFeatures(slot,layout.levels[i-1]),roofRects:roofRectangles(slot.roof)}});
+  layoutCache.set(building.plan,layout);
+ }
+ return layoutCache.get(building.plan);
+}
+export function wallFaces(slot,{windows=false}={}){
+ const choices=[];
+ for(const [edge,wall] of slot.walls){
+  if(windows?wall.type!=='window':wall.type==='door')continue;
+  const [x,z]=edgeCenter(edge),h=edge.startsWith('h:');
+  edgeCells(edge).forEach((key,i)=>{
+   if(!Object.hasOwn(slot.level.cells,key)||slot.holes.has(key))return;
+   const side=i?-1:1;
+   // The model's +Z faces into the room.
+   const dx=h?0:-side,dz=h?-side:0,angle=Math.atan2(dx,dz);
+   choices.push({edge,side,x,z,dx,dz,angle});
+  });
+ }
+ return choices;
+}
+export function wallPlacement(face,spec,slot,along,height){
+ const h=face.edge.startsWith('h:');
+ const margin=Math.max(0,halfCell-.035-spec.width/2);
+ const offset=Math.max(-margin,Math.min(margin,along));
+ const depth=spec.depth/2+wallDepth/2+.006;
+ const y=spec.placement==='window'?slot.y+.88:Math.max(slot.y+.24,Math.min(slot.y+slot.level.height-spec.height-.035,height));
+ return {x:round(face.x+(h?offset:0)+face.dx*depth),z:round(face.z+(h?0:offset)+face.dz*depth),
+  y:round(y),angle:normalizeAngle(face.angle),edge:face.edge,side:face.side};
+}
+export function snappedFloor(slot,spec,p){
+ const faces=wallFaces(slot).map(face=>{
+  const h=face.edge.startsWith('h:'),along=h?p.x-face.x:p.z-face.z;
+  const d=(p.x-face.x)*face.dx+(p.z-face.z)*face.dz;
+  const target=spec.depth/2+wallDepth/2+.02;
+  return {face,along,delta:Math.abs(d-target),d};
+ }).filter(item=>Math.abs(item.along)<halfCell+.02&&item.d>0&&item.delta<.32).sort((a,b)=>a.delta-b.delta)[0];
+ if(!faces)return p;
+ const {face}=faces,d=spec.depth/2+wallDepth/2+.012;
+ return {...p,x:round((face.dx?face.x+face.dx*d:p.x)),z:round((face.dz?face.z+face.dz*d:p.z)),angle:normalizeAngle(face.angle)};
+}
+export function ceilingHeight(layout,slot,spec,placement){
+ const upstairs=layout.levels[layout.levels.indexOf(slot)+1];
+ const heights=pointCloud(spec,placement).map(([x,z])=>{
+  const key=cellKey(Math.floor(x/cellSize),Math.floor(z/cellSize));
+  if(upstairs&&Object.hasOwn(upstairs.level.cells,key)&&!upstairs.holes.has(key))return upstairs.y-.12;
+  const rect=slot.furniture.roofRects.find(r=>x>=r.x*cellSize&&x<(r.x+r.w)*cellSize&&z>=r.z*cellSize&&z<(r.z+r.d)*cellSize);
+  if(!rect)return null;
+  const {type,pitch}=rect.spec,top=slot.y+slot.level.height+floorSlab*.35;
+  if(type==='terrace')return top-.0525;
+  if(type==='flat')return top-.1145;
+  const slope=pitch*Math.PI/180,run=x-rect.x*cellSize;
+  const rise=type==='gable'?Math.min(run,rect.w*cellSize-run):run;
+  return top+rise*Math.tan(slope)-.0535/Math.cos(slope);
+ });
+ return heights.every(Number.isFinite)?Math.min(...heights):null;
+}
+export function placementError(row,building,rows){
+ const spec=catalog(row.modelId),candidate=row.placement;
+ const layout=furnitureLayout(building);
+ const slot=layout?.levels.find(item=>item.level.id===candidate?.levelId);
+ if(!spec||!candidate||!slot||building.id!==candidate.buildingId)return '该模型或楼层不可用';
+ const local=resolvedPlacement(row,rows);
+ if(!local)return '需要桌面或柜面支撑';
+ const points=pointCloud(spec,local);
+ const bound=volume(spec,local);
+ const kind=spec.placement;
+ if(kind==='surface'){
+  const host=rows.find(item=>item.id===candidate.parentId);
+  const shape=catalog(host?.modelId);
+  const area=shape&&host.placement;
+  if(!area||!points.every(([x,z])=>{
+   const [u,v]=localPoint(area,x,z);
+   return Math.abs(u)<=shape.width/2-.018&&Math.abs(v)<=shape.depth/2-.018;
+  }))return '装饰超出支撑表面';
+ }else if(kind==='wall'||kind==='window'){
+  const available=wallFaces(slot,{windows:kind==='window'}).find(face=>face.edge===candidate.edge&&face.side===candidate.side);
+  if(!available||kind==='wall'&&slot.walls.get(candidate.edge)?.type==='window')return '请选择可用的墙面或窗户';
+  if(spec.width>cellSize-.064)return '该悬挂物超出墙面';
+  const horizontal=available.edge.startsWith('h:');
+  const anchored=wallPlacement(available,spec,slot,horizontal?local.x-available.x:local.z-available.z,local.y);
+  if(Math.hypot(anchored.x-local.x,anchored.z-local.z,anchored.y-local.y)>.025||
+   Math.abs(Math.sin((anchored.angle-local.angle)/2))>.015)return '悬挂位置已失去支撑';
+ }else if(kind==='ceiling'){
+  const height=ceilingHeight(layout,slot,spec,local);
+  if(height===null)return '这里没有可承重的天花板';
+  if(Math.abs(bound.top-height)>.024)return '悬挂高度已失去支撑';
+ }else{
+  if(Math.abs(local.y-slot.y)>.022||!points.every(([x,z])=>surface(slot,x,z)))return '家具需要完整的楼板支撑';
+ }
+ if(local.y<slot.y-.02||kind!=='ceiling'&&bound.top>slot.y+slot.level.height+.014)return '家具超出了这一层的高度';
+ if(slot.furniture.walls.some(obstacle=>obstacle.edge!==candidate.edge&&touching(bound,obstacle))||
+  slot.furniture.columns.some(obstacle=>touching(bound,obstacle)))return '家具与墙体或立柱相交';
+ if(kind!=='rug'&&slot.furniture.access.some(obstacle=>touching(bound,obstacle)))return '请留出门口与楼梯的通道';
+ for(const other of rows){
+  if(other.id===row.id||other.id===candidate.parentId||other.placement?.parentId===row.id||!scope(other.placement,candidate))continue;
+  const second=catalog(other.modelId),actual=resolvedPlacement(other,rows);
+  if(!second||!actual)continue;
+  if((kind==='rug'||second.placement==='rug')&&kind!==second.placement)continue;
+  if(touching(bound,volume(second,actual)))return '这里已有一件家具';
+ }
+ return '';
+}
+export function placementWithChildrenError(row,building,rows){
+ const next=rows.map(item=>item.id===row.id?row:item);
+ return placementError(row,building,next)||next.filter(item=>item.placement?.parentId===row.id).map(child=>placementError(child,building,next)).find(Boolean)||'';
+}
+export function returnFurniture(furniture,id){
+ return {...furniture,items:furniture.items.map(row=>row.id===id||row.placement?.parentId===id?
+  {...row,placement:null,interaction:{on:false}}:row)};
+}
+export function reconcileFurniture(next,previous){
+ let furniture=furnitureOf(next);
+ if(next.buildings===previous.buildings)return next;
+ const previousHouses=new Map(previous.buildings.map(row=>[row.id,row]));
+ const byId=new Map(next.buildings.map(row=>[row.id,row]));
+ for(const row of furniture.items.filter(item=>item.placement&&!item.placement.parentId)){
+  const house=byId.get(row.placement.buildingId);
+  if(!house)furniture=returnFurniture(furniture,row.id);
+  else if(previousHouses.get(house.id)?.plan!==house.plan&&catalog(row.modelId)){
+   const slot=furnitureLayout(house).levels.find(item=>item.level.id===row.placement.levelId);
+   const spec=catalog(row.modelId);
+   if(!slot){furniture=returnFurniture(furniture,row.id);continue}
+   const old=previousHouses.get(house.id);
+   const previousSlot=furnitureLayout(old)?.levels.find(item=>item.level.id===slot.level.id);
+   const offset=slot.y-(previousSlot?.y??slot.y);
+   const height=spec.placement==='ceiling'?ceilingHeight(furnitureLayout(house),slot,spec,row.placement):null;
+   const y=height===null?row.placement.y+offset:height-spec.height;
+   const edited={...row,placement:{...row.placement,y:round(y)}};
+   const rows=furniture.items.map(item=>item.id===row.id?edited:item);
+   if(placementError(edited,house,rows)){furniture=returnFurniture(furniture,row.id);continue}
+   if(y!==row.placement.y)furniture={...furniture,items:rows};
+   for(const child of furniture.items.filter(item=>item.placement?.parentId===row.id)){
+    if(placementError(child,house,furniture.items))furniture=returnFurniture(furniture,child.id);
+   }
+  }
+ }
+ return furniture===next.furniture?next:{...next,furniture};
+}
+export function furnitureCollider(furniture,buildings){
+ const poses=new Map(buildings.map(building=>[building.id,building]));
+ const boxes=furniture.items.flatMap(row=>{
+  const p=resolvedPlacement(row,furniture.items),spec=catalog(row.modelId);
+  const house=poses.get(p?.buildingId);
+  if(!house||!spec||spec.placement==='rug')return [];
+  const [x,z]=worldPoint(house,p.x,p.z);
+  return [{...volume(spec,{...p,y:p.y+house.y}),x,z,angle:p.angle+house.angle,id:row.id}];
+ });
+ return (x,z,feet,head,radius=.18,ignore)=>boxes.some(shape=>{
+  if(shape.id===ignore||head<=shape.bottom+.014||feet>=shape.top-.018)return false;
+  const [u,v]=localPoint(shape,x,z);
+  return Math.hypot(Math.max(0,Math.abs(u)-shape.hw),Math.max(0,Math.abs(v)-shape.hd))<radius;
+ });
+}
+function roomCells(slot){
+ const remaining=new Set(Object.keys(slot.level.cells).filter(key=>!slot.holes.has(key)&&!slot.level.decks[key]));
+ const rooms=[];
+ while(remaining.size){
+  const first=remaining.values().next().value;
+  const cells=[cellPoint(first)];remaining.delete(first);
+  for(let i=0;i<cells.length;i++){
+   const [x,z]=cells[i];
+   for(const [dx,dz,edge] of [[1,0,edgeKey('v',x+1,z)],[-1,0,edgeKey('v',x,z)],[0,1,edgeKey('h',x,z+1)],[0,-1,edgeKey('h',x,z)]]){
+    if(slot.walls.has(edge)||!remaining.delete(cellKey(x+dx,z+dz)))continue;
+    cells.push([x+dx,z+dz]);
+   }
+  }
+  rooms.push(cells);
+ }
+ return rooms.sort((a,b)=>b.length-a.length);
+}
+function fitRoom(furniture,house,slot,scheme,coordinates,available){
+ const [lx,lz]=[0,1].map(i=>Math.min(...coordinates.map(point=>point[i]))*cellSize);
+ const [hx,hz]=[0,1].map(i=>(Math.max(...coordinates.map(point=>point[i]))+1)*cellSize);
+ const selected=[],room=new Set(coordinates.map(([x,z])=>cellKey(x,z)));
+ const points=coordinates.flatMap(([x,z])=>[.19,.5,.81].flatMap(u=>[.19,.5,.81].map(v=>[(x+u)*cellSize,(z+v)*cellSize])));
+ let rows=furniture.items;
+ for(const [index,[modelId,u,v,angle,hostIndex]] of scheme.items.entries()){
+  const spec=catalog(modelId),row=available[index];
+  const basis={buildingId:house.id,levelId:slot.level.id,y:slot.y,angle};
+  const x=lx+(hx-lx)*u,z=lz+(hz-lz)*v;
+  const host=selected[hostIndex];
+  const options=host?[[0,0]]:[[x,z],...[...points].sort(([a,b],[c,d])=>Math.hypot(a-x,b-z)-Math.hypot(c-x,d-z))];
+  let match;
+  for(const [px,pz] of options){
+   const candidate={...row,placement:{...basis,x:round(px),z:round(pz),...(host?{parentId:host.id}:{})}};
+   if(!host&&!pointCloud(spec,candidate.placement).every(([x,z])=>room.has(cellKey(Math.floor(x/cellSize),Math.floor(z/cellSize)))))continue;
+   if(!placementError(candidate,house,rows)){match=candidate;break}
+  }
+  if(!match)return null;
+  selected.push(match);rows=rows.map(item=>item.id===match.id?match:item);
+ }
+ return {...furniture,items:rows};
+}
+export function planRoomFurnishing(furniture,house,levelId,scheme){
+ const slot=furnitureLayout(house)?.levels.find(item=>item.level.id===levelId);
+ if(!slot||!scheme)throw Error('请选择有效的楼层与预设');
+ const rooms=roomCells(slot);
+ if(!rooms.length)throw Error('该楼层没有可用的室内地板');
+ const used=new Set();
+ const available=scheme.items.map(([id])=>{
+  const item=furniture.items.find(row=>row.modelId===id&&!row.placement&&!used.has(row.id));
+  if(!item)throw Error('仓库缺少'+(catalog(id)?.name??id));
+  used.add(item.id);return item;
+ });
+ for(const room of rooms){
+  const arrangement=fitRoom(furniture,house,slot,scheme,room,available);
+  if(arrangement)return arrangement;
+ }
+ throw Error('当前楼层没有能容纳整套家具的房间');
+}
+export function furnitureSpots(furniture,buildings,id){
+ const row=furniture.items.find(item=>item.id===id),p=resolvedPlacement(row,furniture.items);
+ const spec=catalog(row?.modelId),house=buildings.find(building=>building.id===p?.buildingId);
+ if(!house||!spec?.profile)return null;
+ const root={...p,angle:p.angle+house.angle};
+ [root.x,root.z]=worldPoint(house,p.x,p.z);
+ const base=house.y+p.y;
+ const spots=spec.profile.spots.map(([u,v,w])=>{
+  const [x,z]=worldPoint(root,u*spec.width,w*spec.depth);
+  const [entryX,entryZ]=worldPoint(root,u*spec.width,spec.depth/2+.36);
+  return {x,y:base+v*spec.height,z,facing:root.angle,entry:{x:entryX,y:base,z:entryZ},exit:{x:entryX,y:base,z:entryZ}};
+ });
+ return {...spec.profile,spots,occupied:0,enabled:row.interaction.on,buildingId:house.id,levelId:p.levelId};
+}

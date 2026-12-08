@@ -1,0 +1,450 @@
+import {cellPoint,cellSize} from './build-plan.mjs?v=3';
+import {localPoint} from './build-transform.mjs?v=1';
+import {items as resourceItems} from './harvest.mjs?v=8';
+import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=1';
+import {canUseFurniture} from './furniture-view.mjs?v=1';
+import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
+ resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=1';
+
+const rad=Math.PI/180;
+const round=value=>Math.round(value*10000)/10000;
+function make(tag,text,attrs={}){
+ const node=document.createElement(tag);
+ if(text)node.textContent=text;
+ for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+ return node;
+}
+function button(text,action,attrs={}){return make('button',text,{type:'button','data-furnish-action':action,...attrs})}
+function select(name,values,selected){
+ const label=make('label',name),field=make('select',null,{'data-furnish-field':name,'aria-label':name});
+ for(const [id,title] of values)field.add(new Option(title,id,false,String(id)===String(selected)));
+ label.append(field);return label;
+}
+function checkbox(name,value){
+ const label=make('label'),input=make('input',null,{type:'checkbox','data-furnish-field':name});
+ input.checked=value;label.append(input,document.createTextNode(name));return label;
+}
+function plane(ray,height){
+ if(Math.abs(ray.dy)<.0001)return null;
+ const t=(height-ray.y)/ray.dy;
+ return t>0?{x:ray.x+ray.dx*t,z:ray.z+ray.dz*t,t}:null;
+}
+function defaultAnchor(house,slot){
+ const cells=Object.keys(slot.level.cells).filter(key=>!slot.holes.has(key)&&!slot.level.decks[key]).map(cellPoint);
+ if(!cells.length)return {x:0,z:0};
+ const [a,b]=[0,1].map(axis=>cells.reduce((sum,cell)=>sum+cell[axis]+.5,0)*cellSize/cells.length);
+ return {x:a,z:b};
+}
+
+export function createFurnitureApp(stage,{scene,state,commit,signal,approach,enterOverview,onNotice}){
+ const canvas=stage.querySelector('canvas');
+ const root=make('section',null,{class:'beFurnish',hidden:'','aria-label':'家具与装修'});
+ const toolbar=make('div',null,{class:'beFurnishTools'}),drawer=make('details',null,{class:'beFurnishDrawer'});
+ const summary=make('summary','家具目录'),catalogPanel=make('div',null,{class:'beFurnishCatalog'});
+ const tools=make('div',null,{class:'beFurnishDraft'}),notice=make('p',null,{role:'status',class:'beFurnishStatus'});
+ drawer.open=true;drawer.append(summary,catalogPanel);
+ root.append(toolbar,tools,notice,drawer);stage.append(root);
+ let houseId=null,floor=0,mode='',tab='warehouse',category='',query='',selection='',draft=null,lastScreen=null,busy=false,drag=null;
+ let grid=true,wall=false,undo=[],redo=[],pointer=null;
+ const contacts=new Set();
+ const house=()=>state().buildings.find(item=>item.id===houseId);
+ const currentSlot=()=>furnitureLayout(house())?.levels[floor];
+ const getFurniture=()=>furnitureOf(state());
+ const buttons=()=>[...root.querySelectorAll('button')];
+ function updateStatus(message=''){notice.textContent=message}
+ function clearDraft(){
+  drag=null;draft=null;lastScreen=null;root.classList.remove('beFurnishInvalid');scene.setFurnitureDrag(false);scene.previewFurniture(null);
+ }
+ function close(){
+  if(!mode)return;
+  if(scene.constructionReady()){
+   clearDraft();
+   if(mode==='decorate')scene.exitInterior();
+  }
+  pointer=null;contacts.clear();houseId=null;mode='';busy=false;root.hidden=true;
+  if(stage.dataset.buildMode==='furniture')delete stage.dataset.buildMode;
+  delete stage.dataset.inHouse;
+ }
+ function open(target,index=0){
+  close();enterOverview();
+  floor=index;houseId=target?.id??null;mode=target?'decorate':'craft';tab=target?'warehouse':'craft';selection='';query='';category='';
+  undo=[];redo=[];drawer.open=true;root.hidden=false;stage.dataset.buildMode='furniture';
+  if(target){stage.dataset.inHouse='true';scene.enterInterior(house(),floor,'cut')}
+  updateStatus();render();
+ }
+ function draftCandidate(placement){
+  if(!draft||!placement)return false;
+  draft={...draft,placement};
+  const current=house();
+  const rows=getFurniture().items.map(row=>row.id===draft.id?draft:row);
+  const local=resolvedPlacement(draft,rows);
+  const issue=placementWithChildrenError(draft,current,rows);
+  scene.previewFurniture(draft,current,local,!issue);
+  root.classList.toggle('beFurnishInvalid',!!issue);
+  updateStatus(issue||'预览中 · 确认后保存');
+  toolbar.querySelector('[data-furnish-action="confirm"]')?.toggleAttribute('disabled',!!issue||busy);
+  return !issue;
+ }
+ function atSurface(ray,spec,base){
+  const rows=itemsFor(getFurniture(),houseId,base.levelId);
+  const candidates=[];
+  for(const row of rows){
+   const model=furnitureCatalog[row.modelId],p=row.placement;
+   if(!model?.surface||row.id===draft.id)continue;
+   const hit=plane(ray,p.y+(model.surfaceHeight??model.height)+.004);
+   if(!hit)continue;
+   const [x,z]=localPoint(p,hit.x,hit.z);
+   if(Math.abs(x)>model.width/2||Math.abs(z)>model.depth/2)continue;
+   candidates.push({x,z,p,id:row.id,t:hit.t});
+  }
+  const nearest=candidates.sort((a,b)=>a.t-b.t)[0];
+  if(!nearest)return null;
+  const place=value=>grid?Math.round(value/.10)*.10:value;
+  return {...base,x:round(place(nearest.x)),z:round(place(nearest.z)),y:0,parentId:nearest.id};
+ }
+ function atWall(ray,spec,base,slot){
+  const faces=wallFaces(slot,{windows:spec.placement==='window'}),rays=[];
+  for(const face of faces){
+   const horizontal=face.edge.startsWith('h:'),normal=horizontal?ray.dz:ray.dx;
+   if(Math.abs(normal)<.001||(ray.dx*face.dx+ray.dz*face.dz)>=-.001)continue;
+   const t=((horizontal?face.z:face.x)-(horizontal?ray.z:ray.x))/normal;
+   if(t<=0)continue;
+   const y=ray.y+ray.dy*t;
+   const x=ray.x+ray.dx*t,z=ray.z+ray.dz*t;
+   const offset=horizontal?x-face.x:z-face.z;
+   if(Math.abs(offset)>cellSize/2+.05||y<slot.y-.10||y>slot.y+slot.level.height+.13)continue;
+   rays.push({face,t,offset,y});
+  }
+  const hit=rays.sort((a,b)=>a.t-b.t)[0];
+  return hit?{...base,...wallPlacement(hit.face,spec,slot,hit.offset,hit.y-spec.height/2)}:null;
+ }
+ function aim(screenX,screenY){
+  if(!draft||busy)return false;
+  const current=house(),slot=currentSlot(),ray=scene.furnitureRay(screenX,screenY,current);
+  if(!slot||!ray)return false;
+  lastScreen=[screenX,screenY];
+  const spec=furnitureCatalog[draft.modelId];
+  const base={buildingId:current.id,levelId:slot.level.id,angle:draft.placement?.angle??0,y:slot.y};
+  let place;
+  if(spec.placement==='surface')place=atSurface(ray,spec,base);
+  else if(spec.placement==='wall'||spec.placement==='window')place=atWall(ray,spec,base,slot);
+  else{
+   const ceiling=spec.placement==='ceiling';
+   const hit=plane(ray,ceiling?slot.y+slot.level.height*.88:slot.y);
+   if(!hit)return false;
+   const snap=value=>grid?Math.round(value/.15)*.15:value;
+   place={...base,x:round(snap(hit.x)),z:round(snap(hit.z))};
+   if(ceiling)place.y=round((ceilingHeight(furnitureLayout(current),slot,spec,place)??slot.y+slot.level.height)-spec.height);
+   if(wall&&spec.placement==='floor')place=snappedFloor(slot,spec,place);
+  }
+  if(!place){
+   placementReady(false,spec.placement==='surface'?'点选桌面或柜面':'点选需要安装的墙面或窗户');
+   return false;
+  }
+  return draftCandidate(place);
+ }
+ function placementReady(valid,message){
+  root.classList.toggle('beFurnishInvalid',!valid);
+  const confirm=toolbar.querySelector('[data-furnish-action="confirm"]');
+  if(confirm)confirm.disabled=!valid||busy;
+  updateStatus(message);
+ }
+ function start(row){
+  if(!row||!house())return;
+  clearDraft();
+  draft={...row,materials:{...row.materials}};
+  drawer.open=false;
+  renderControls();
+  if(row.placement){draftCandidate(row.placement);return}
+  const spec=furnitureCatalog[row.modelId],slot=currentSlot();
+  if(['surface','wall','window'].includes(spec.placement)){
+   placementReady(false,{surface:'点选桌面或柜面',wall:'点选墙面',window:'点选窗户'}[spec.placement]);return;
+  }
+  const anchor=defaultAnchor(house(),slot);
+  const place={...anchor,buildingId:houseId,levelId:slot.level.id,angle:0,y:slot.y};
+  if(spec.placement==='ceiling')place.y=round((ceilingHeight(furnitureLayout(house()),slot,spec,place)??slot.y+slot.level.height)-spec.height);
+  draftCandidate(place);
+ }
+ function renderControls(){
+  const row=make('div',null,{class:'beFurnishRow'});
+  row.append(make('strong',mode==='decorate'?'室内装修':'家具制作'),button('关闭','close'));
+  if(mode==='decorate'){
+   row.append(select('楼层',house().plan.levels.map((level,i)=>[i,(i+1)+' 楼'+(level.attic?' · 阁楼':'')]),floor),button('第一人称参观','walk'));
+  }
+  toolbar.replaceChildren(row);
+  tools.replaceChildren();tools.hidden=!draft;
+  if(mode==='decorate'){
+   const actions=make('div',null,{class:'beFurnishRow'});
+   const back=button('撤销','undo'),forward=button('重做','redo');
+   back.disabled=!undo.length||!!draft;forward.disabled=!redo.length||!!draft;
+   actions.append(back,forward);
+   if(draft){
+    const accept=button('确认','confirm');accept.disabled=!draft.placement||root.classList.contains('beFurnishInvalid');
+    actions.append(button('取消','cancel'),accept);
+   }
+   toolbar.append(actions);
+  }
+  if(!draft)return;
+  const spec=furnitureCatalog[draft.modelId];
+  tools.append(make('strong',spec.name));
+  if(!['wall','window'].includes(spec.placement)){
+   const label=make('label','旋转'),angle=make('input',null,{type:'range',min:0,max:360,step:.1,'data-furnish-field':'angle','aria-label':'家具旋转角度'});
+   const output=make('output',Math.round((draft.placement?.angle??0)/rad)+'°');
+   output.className='beFurnishAngle';
+   angle.value=(draft.placement?.angle??0)/rad;
+   label.append(angle,output);tools.append(label);
+  }
+  tools.append(checkbox('网格吸附',grid),checkbox('贴墙吸附',wall));
+  if(canUseFurniture(spec))tools.append(button(draft.interaction.on?'关闭':'开启','switch'));
+  if(getFurniture().items.find(item=>item.id===draft.id)?.placement)tools.append(button('收回仓库','return'));
+  if(spec.channels.length){
+   const group=make('details',null,{class:'beFurnishMaterials'});
+   group.append(make('summary','材质'));
+   for(const channel of spec.channels){
+    const material=furnitureMaterials[channel],saved=draft.materials[channel];
+    const name=make('label',material.name),input=make('input',null,{type:'color','data-furnish-color':channel,'aria-label':material.name+'颜色'});
+    input.value=saved?.color??({wood:'#b28b61',fabric:'#b58071',metal:'#b4aaa1',ceramic:'#e8dcca'})[channel];
+    name.append(input);group.append(name);
+    if(material.textures.length>1)group.append(select(channel,material.textures.map(texture=>[texture,texture]),saved?.texture??'原材质'));
+   }
+   group.append(button('还原原材质','reset-materials'));tools.append(group);
+  }
+ }
+ function renderCatalog(){
+  const tabs=make('div',null,{class:'beFurnishRow beFurnishTabs'});
+  const views=mode==='decorate'?[['warehouse','家具仓库'],['craft','制作'],['placed','已摆放'],['presets','预设布置']]:[['craft','制作'],['warehouse','家具仓库']];
+  for(const [id,label] of views)tabs.append(button(label,'tab:'+id,{'aria-pressed':String(tab===id)}));
+  const controls=make('div',null,{class:'beFurnishRow beFurnishFilter'});
+  if(tab!=='presets'){
+   controls.append(select('分类',[['','全部'],...furnitureCategories.map(label=>[label,label])],category));
+   const search=make('input',null,{type:'search',placeholder:'搜索家具','aria-label':'搜索家具','data-furnish-field':'search'});
+   search.value=query;controls.append(search);
+  }
+  const list=make('div',null,{class:'beFurnishCards'});
+  catalogPanel.replaceChildren(tabs,controls,list);
+  renderCards(list);
+ }
+ function renderCards(list=catalogPanel.querySelector('.beFurnishCards')){
+  if(!list)return;
+  const storage=getFurniture(),inventory=state().inventory;
+  list.replaceChildren();
+  if(tab==='presets'){
+   for(const scheme of furniturePresets){
+    const owned=scheme.items.every(([model],i)=>inWarehouse(storage,model).length>=scheme.items.slice(0,i+1).filter(entry=>entry[0]===model).length);
+    const card=make('article',null,{class:'beFurnishPreset'});
+    card.append(make('strong',scheme.name),make('small',scheme.items.map(([id])=>furnitureCatalog[id]?.name??id).join(' · ')));
+    const apply=button(owned?'应用布置':'仓库缺少家具','preset:'+scheme.id);apply.disabled=!owned;
+    card.append(apply);list.append(card);
+   }
+   return;
+  }
+  const placed=tab==='placed'?itemsFor(storage,houseId,currentSlot()?.level.id):null;
+  const catalog=placed?placed.flatMap(row=>furnitureCatalog[row.modelId]?[[row.id,furnitureCatalog[row.modelId]]]:[]):Object.entries(furnitureCatalog);
+  const visible=catalog.filter(([,spec])=>(!category||spec.category===category)&&(!query||spec.name.includes(query)||spec.id.includes(query.toLowerCase()))&&
+   (tab!=='warehouse'||inWarehouse(storage,spec.id).length));
+  if(!visible.length){list.append(make('p',tab==='warehouse'?'仓库暂无匹配家具。可以到「制作」里制作。':'没有匹配的家具'));return}
+  for(const [id,spec] of visible){
+   const image=make('img',null,{src:thumbUrl(spec.id),loading:'lazy',decoding:'async',alt:''});
+   const element=make('article',null,{class:'beFurnishCard'});
+   const action=button('','item:'+id);
+   action.append(image,make('strong',spec.name));
+   const stocked=inWarehouse(storage,spec.id).length;
+   const caption=tab==='craft'?'可制作 '+canCraftFurniture(inventory,spec)+' 件':tab==='warehouse'?'库存 '+stocked:'移动或改色';
+   action.append(make('span',caption));element.append(action);
+   if(tab==='warehouse'&&mode==='decorate'){
+    const variants=inWarehouse(storage,spec.id);
+    if(variants.length>1&&variants.some(row=>Object.keys(row.materials).length)){
+     const list=select('实例',variants.map((row,index)=>[row.id,'第 '+(index+1)+' 件'+(Object.keys(row.materials).length?' · 已改色':'')]),selection);
+     list.querySelector('select').dataset.variantModel=spec.id;element.append(list);
+    }
+   }
+   if(tab==='craft'&&selection===id){
+    const stock=make('dl');
+    for(const [key,count] of Object.entries(spec.cost))stock.append(make('dt',resourceItems[key].name),make('dd','需 '+count+' · 有 '+(inventory[key]??0)));
+    const maximum=canCraftFurniture(inventory,spec),input=make('input',null,{type:'number',min:1,max:maximum,value:1,'aria-label':'制作数量','data-furnish-count':''});
+    const craft=button('制作入库','craft:'+id);craft.disabled=!maximum;
+    element.append(stock,input,craft);
+   }
+   list.append(element);
+  }
+ }
+ function render(){
+  if(!mode||mode==='decorate'&&!house()){close();return}
+  renderControls();renderCatalog();
+ }
+ function patch(before,after){
+  const items=new Map(before.items.map(row=>[row.id,row]));
+  return after.items.filter(row=>items.get(row.id)!==row).map(row=>({id:row.id,before:items.get(row.id),after:row}));
+ }
+ async function persist(next,record=true){
+  const original=getFurniture(),edits=patch(original,next);
+  await commit({...state(),furniture:next},[]);
+  if(record&&edits.length){undo.push(edits);if(undo.length>30)undo.shift();redo=[]}
+ }
+ async function history(direction){
+  const from=direction==='undo'?undo:redo,to=direction==='undo'?redo:undo;
+  const edits=from.at(-1);
+  if(!edits)return;
+  const byId=new Map(edits.map(row=>[row.id,row[direction==='undo'?'before':'after']]));
+  const furniture=getFurniture();
+  const next={...furniture,items:furniture.items.map(row=>byId.get(row.id)??row)};
+  const check=next.items.filter(row=>byId.has(row.id)&&row.placement);
+  for(const row of check){
+   const target=state().buildings.find(item=>item.id===row.placement.buildingId);
+   const warning=placementWithChildrenError(row,target,next.items);
+   if(warning)throw Error(warning);
+  }
+  await persist(next,false);
+  from.pop();to.push(edits);
+ }
+ function settingsMaterial(channel,next){
+  const old=draft.materials[channel]??{};
+  draft={...draft,materials:{...draft.materials,[channel]:{...old,...next}}};
+  if(draft.placement)draftCandidate(draft.placement);
+ }
+ root.addEventListener('input',event=>{
+  if(!mode||busy)return;
+  const field=event.target;
+  if(field.dataset.furnishField==='search'){query=field.value.trim();renderCards();return}
+  if(!draft)return;
+  if(field.dataset.furnishColor)settingsMaterial(field.dataset.furnishColor,{color:field.value});
+  if(field.dataset.furnishField==='angle'){
+   const angle=Number(field.value)*rad;
+   tools.querySelector('output').value=Math.round(angle/rad)+'°';
+   if(draft.placement){
+    const next={...draft.placement,angle},spec=furnitureCatalog[draft.modelId];
+    if(spec.placement==='ceiling'){
+     const ceiling=ceilingHeight(furnitureLayout(house()),currentSlot(),spec,next);
+     if(ceiling!==null)next.y=round(ceiling-spec.height);
+    }
+    draftCandidate(next);
+   }
+  }
+ },{signal});
+ root.addEventListener('change',event=>{
+  if(!mode||busy)return;
+  const element=event.target,field=element.dataset.furnishField;
+  if(field==='分类'){category=element.value;renderCards();return}
+  if(field==='楼层'){
+   clearDraft();floor=Number(element.value);scene.enterInterior(house(),floor,'cut');updateStatus();render();return;
+  }
+  if(field==='网格吸附')grid=element.checked;
+  if(field==='贴墙吸附')wall=element.checked;
+  if(['网格吸附','贴墙吸附'].includes(field)&&lastScreen)aim(...lastScreen);
+  if(element.dataset.variantModel)selection=element.value;
+  if(draft&&Object.hasOwn(furnitureMaterials,field))settingsMaterial(field,{texture:element.value});
+ },{signal});
+ root.addEventListener('click',async event=>{
+  const trigger=event.target.closest('[data-furnish-action]');
+  if(!trigger||busy)return;
+  const [action,id]=trigger.dataset.furnishAction.split(':');
+  if(action==='close'){close();return}
+  if(action==='walk'){
+   const start=scene.indoorWalkPoint(house(),floor);
+   if(!start){updateStatus('这一层没有可进入的空地');return}
+   close();approach(start);return;
+  }
+  if(action==='cancel'){clearDraft();updateStatus();render();return}
+  if(action==='tab'){tab=id;selection='';renderCatalog();return}
+  if(action==='item'){
+   if(tab==='placed'){start(getFurniture().items.find(row=>row.id===id));return}
+   if(tab==='warehouse'){
+    if(mode==='decorate'){
+     const rows=inWarehouse(getFurniture(),id);
+     start(rows.find(row=>row.id===selection)??rows[0]);
+    }else updateStatus('请进入房屋的装修模式摆放家具');
+    return;
+   }
+   selection=id;renderCards();return;
+  }
+  if(action==='reset-materials'&&draft){
+   draft={...draft,materials:{}};renderControls();if(draft.placement)draftCandidate(draft.placement);return;
+  }
+  if(action==='switch'&&draft){
+   draft={...draft,interaction:{on:!draft.interaction.on}};renderControls();if(draft.placement)draftCandidate(draft.placement);return;
+  }
+  const controls=buttons().filter(item=>!item.disabled);controls.forEach(item=>{item.disabled=true});busy=true;
+  let failed=false;
+  try{
+   if(action==='craft'){
+    const input=trigger.parentElement.querySelector('[data-furnish-count]');
+    await commit(craftFurniture(state(),id,Number(input.value)),[]);
+    updateStatus('已制作并存入家具仓库');
+   }else if(action==='confirm'&&draft?.placement){
+    const current=house(),furniture=getFurniture();
+    const issue=placementWithChildrenError(draft,current,furniture.items);
+    if(issue)throw Error(issue);
+    if(!scene.furniturePreviewReady())throw Error('模型正在载入，请稍后确认');
+    await persist({...furniture,items:furniture.items.map(row=>row.id===draft.id?draft:row)});
+    clearDraft();updateStatus('装修已保存');
+   }else if(action==='return'&&draft){
+    await persist(returnFurniture(getFurniture(),draft.id));
+    clearDraft();updateStatus('已收回仓库，附属物也已收回');
+   }else if(action==='undo'||action==='redo'){
+    await history(action);updateStatus(action==='undo'?'已撤销':'已重做');
+   }else if(action==='preset'){
+    const next=planRoomFurnishing(getFurniture(),house(),currentSlot().level.id,furniturePresets.find(item=>item.id===id));
+    await persist(next);
+    clearDraft();updateStatus('已应用预设，可以继续调整家具');
+   }
+  }catch(error){failed=true;updateStatus(error.message)}
+  finally{
+   busy=false;
+   if(mode&&!signal.aborted){controls.forEach(item=>{item.disabled=false});render();if(!failed&&draft?.placement)draftCandidate(draft.placement)}
+  }
+ },{signal});
+ async function interact(hit){
+  if(busy)return;
+  const saved=getFurniture(),row=saved.items.find(item=>item.id===hit.row.id);
+  if(!row?.placement)return;
+  const spec=furnitureCatalog[row.modelId];
+  if(!canUseFurniture(spec)){
+   const details=scene.furnitureInteractionPoints(row.id);
+   if(details)onNotice(spec.name+' · '+details.actions.join(' / '));
+   return;
+  }
+  busy=true;
+  try{
+   const next={...row,interaction:{on:!row.interaction.on}};
+   await commit({...state(),furniture:{...saved,items:saved.items.map(item=>item.id===row.id?next:item)}},[]);
+   onNotice(spec.name+' · '+(next.interaction.on?'已开启':'已关闭'));
+  }catch(error){onNotice(error.message)}finally{busy=false}
+ }
+ canvas.addEventListener('pointerdown',event=>{
+  if(event.button!==0)return;
+  contacts.add(event.pointerId);
+  if(contacts.size>1){pointer=null;drag=null;scene.setFurnitureDrag(false);return}
+  if(scene.isHarvesting||stage.dataset.buildMode&&mode!=='decorate')return;
+  pointer={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
+  if(mode!=='decorate'||busy)return;
+  if(draft){
+   drag=event.pointerId;scene.setFurnitureDrag(!event.shiftKey);
+   if(!event.shiftKey)aim(event.clientX,event.clientY);
+   return;
+  }
+  const hit=scene.pickFurniture(event.clientX,event.clientY,{buildingId:houseId,levelId:currentSlot()?.level.id});
+  if(hit&&!event.shiftKey){start(hit.row);drag=event.pointerId;scene.setFurnitureDrag(true)}
+ },{signal});
+ canvas.addEventListener('pointermove',event=>{
+  if(pointer?.id!==event.pointerId)return;
+  if(Math.hypot(event.clientX-pointer.x,event.clientY-pointer.y)>7)pointer.moved=true;
+  if(drag===event.pointerId&&!event.shiftKey)aim(event.clientX,event.clientY);
+ },{signal});
+ canvas.addEventListener('pointerup',event=>{
+  contacts.delete(event.pointerId);
+  if(drag===event.pointerId){drag=null;scene.setFurnitureDrag(false)}
+  if(pointer?.id!==event.pointerId)return;
+  const moved=pointer.moved;pointer=null;
+  if(mode||moved||stage.dataset.buildMode||scene.isHarvesting)return;
+  const hit=scene.pickFurniture(event.clientX,event.clientY);
+  if(hit){event.stopImmediatePropagation();void interact(hit)}
+ },{signal});
+ for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,event=>{
+  contacts.delete(event.pointerId);
+  if(pointer?.id===event.pointerId)pointer=null;
+  if(drag===event.pointerId){drag=null;scene.setFurnitureDrag(false)}
+ },{signal});
+ canvas.addEventListener('keydown',event=>{if(mode&&draft&&event.key==='Escape'){event.preventDefault();clearDraft();updateStatus();render()}},{signal});
+ signal.addEventListener('abort',()=>{root.remove()},{once:true});
+ return {open,close,get active(){return !!mode}};
+}

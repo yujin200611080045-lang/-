@@ -1,10 +1,12 @@
-import {mountIsland} from './scene.mjs?v=12';
+import {mountIsland} from './scene.mjs?v=13';
 import {attachOutdoor} from './outdoor-ui.mjs?v=4';
-import {readIsland} from './state.mjs?v=12';
+import {readIsland} from './state.mjs?v=13';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=1';
 import {startHarvestUI} from './harvest-ui.mjs?v=8';
-import {createBuildingApp} from './build-app.mjs?v=5';
-import {attachBuildingInteractions} from './build-interactions.mjs?v=3';
+import {createFurnitureApp} from './furniture-app.mjs?v=1';
+import {reconcileFurniture} from './furniture-state.mjs?v=1';
+import {announce,createBuildingApp} from './build-app.mjs?v=6';
+import {attachBuildingInteractions} from './build-interactions.mjs?v=4';
 
 export function startHomestead(stage,{home,save,signal}){
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');
@@ -13,10 +15,11 @@ export function startHomestead(stage,{home,save,signal}){
  const view=stage.querySelector('[data-island-view-switch]');
  const joystick=stage.querySelector('[data-island-walk]');
  const status=stage.querySelector('[data-island-status]');
+ const decorate=stage.querySelector('[data-island-decorate]');
  const canvas=stage.querySelector('canvas');
  const fields=form.elements,formStatus=form.querySelector('[role="status"]');
  const defaultQuality=matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4?'low':'medium';
- let island=readIsland(home,defaultQuality),world,harvest,building,interactions,outdoor,saving=false,firstPerson=false;
+ let island=readIsland(home,defaultQuality),world,harvest,building,interactions,outdoor,furniture,saving=false,firstPerson=false;
  const walkPanel=document.createElement('details');
  walkPanel.className='beWalkSettings';
  walkPanel.innerHTML='<summary>第一人称</summary><fieldset>'+
@@ -54,23 +57,24 @@ export function startHomestead(stage,{home,save,signal}){
  settings.disabled=false;
  settings.onclick=()=>{
   if(saving)return;
-  harvest?.clear();interactions?.close();
+  harvest?.clear();furniture?.close();interactions?.close();
   formStatus.textContent='';
   dialog.showModal();
   world?.stopWalking();
   if(!firstPerson)world?.setPaused(true);
  };
- reset.onclick=()=>{harvest?.clear();interactions?.close();world?.reset()};
+ reset.onclick=()=>{harvest?.clear();furniture?.close();interactions?.close();world?.reset()};
  for(const type of ['contextmenu','selectstart','dragstart'])canvas.addEventListener(type,event=>event.preventDefault(),{signal});
  view.onclick=()=>{
   if(!world)return;
+  furniture?.close();
   firstPerson=!firstPerson;
   interactions?.close();
   harvest?.clear();
   stage.classList.toggle('beHarvFirstPerson',firstPerson);
   world.setFirstPerson(firstPerson);
   view.textContent=firstPerson?'俯视':'第一人称';
-  joystick.hidden=!firstPerson;
+  joystick.hidden=decorate.hidden=!firstPerson;
   reset.title=firstPerson?'回到探索起点':'恢复默认视角';
   reset.setAttribute('aria-label',reset.title);
   canvas.setAttribute('aria-label',firstPerson?'第一人称。左下摇杆移动，拖动画面转头。键盘可用 WASD 和方向键。':'小岛俯视。拖动平移，双指缩放与旋转。也可用方向键、加减键和 Q、E 键。');
@@ -120,7 +124,7 @@ export function startHomestead(stage,{home,save,signal}){
   if(saving)throw new Error('正在保存，请稍候');
   saving=true;
   try{
-   next=world.snapshotAnimals(next);
+   next=world.snapshotAnimals(reconcileFurniture(next,island));
    const updated={...home,island:next};
    await save(updated);
    home=updated;island=next;
@@ -135,9 +139,18 @@ export function startHomestead(stage,{home,save,signal}){
    return location;
   };
   outdoor=attachOutdoor(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,returnToBuild:()=>building.open()});
-  building=createBuildingApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,openOutdoor:category=>outdoor.open(category)});
+  const approach=target=>{if(!firstPerson)view.onclick();world.walkTo(target)};
+  furniture=createFurnitureApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,approach,
+   onNotice:message=>announce(stage,message)});
+  building=createBuildingApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,
+   openOutdoor:category=>outdoor.open(category),openFurniture:()=>furniture.open()});
+  decorate.onclick=()=>{
+   const target=world.indoorLocation();
+   if(target){interactions?.close();harvest?.clear();furniture.open(target.house,target.floor)}
+   else announce(stage,'请先进入房屋内部');
+  };
   interactions=attachBuildingInteractions(stage,{scene:world,building,state:()=>island,commit:commitIsland,signal,firstPerson:()=>firstPerson,
-   approach:target=>{if(!firstPerson)view.onclick();world.walkTo(target)},
+   approach,decorate:(house,floor)=>furniture.open(house,floor),
   });
   harvest=startHarvestUI(stage,{scene:world,state:()=>island,commit:commitIsland,signal,openBuild:()=>{outdoor.close();building.open()}});
   function saveAnimalPositions(){

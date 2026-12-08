@@ -1,6 +1,6 @@
-import {announce} from './build-app.mjs?v=5';
+import {announce} from './build-app.mjs?v=6';
 
-export function attachBuildingInteractions(stage,{scene,state,commit,building,signal,firstPerson,approach}){
+export function attachBuildingInteractions(stage,{scene,state,commit,building,signal,firstPerson,approach,decorate}){
  const canvas=stage.querySelector('canvas');
  let subject=null,mode='',busy=false,press=null,floor=0,cut='cut';
  const contacts=new Set();
@@ -18,7 +18,7 @@ export function attachBuildingInteractions(stage,{scene,state,commit,building,si
  }
  function showHouse(house){
   subject=house;mode='menu';panel.hidden=false;
-  panel.innerHTML='<strong></strong><div><button type="button" data-house-inside>室内观察</button><button type="button" data-house-entry>走到门口</button><button type="button" data-house-move>移动建筑</button></div><button type="button" aria-label="关闭房屋菜单" data-house-close>×</button>';
+  panel.innerHTML='<strong></strong><div><button type="button" data-house-inside>室内观察</button><button type="button" data-house-decorate>装修</button><button type="button" data-house-entry>走到门口</button><button type="button" data-house-move>移动建筑</button></div><button type="button" aria-label="关闭房屋菜单" data-house-close>×</button>';
   panel.querySelector('strong').textContent=house.plan.name;
   panel.querySelector('[data-house-entry]').disabled=!scene.entry(house.id);
  }
@@ -27,7 +27,7 @@ export function attachBuildingInteractions(stage,{scene,state,commit,building,si
   cameraControl.querySelector('input').value='50';
   panel.innerHTML='<div><label>楼层 <select data-house-floor></select></label>'+
    '<label>墙体 <select data-house-cut><option value="cut">隐藏遮挡墙</option><option value="half">半高墙</option><option value="full">完整墙</option></select></label></div>'+
-   '<button type="button" data-house-close>退出室内</button>';
+   '<button type="button" data-house-decorate>装修</button><button type="button" data-house-close>退出室内</button>';
   const levels=panel.querySelector('[data-house-floor]');
   subject.plan.levels.forEach((level,i)=>levels.add(new Option((i+1)+' 楼'+(level.attic?' · 阁楼':''),i)));
   scene.enterInterior(subject,floor,cut);
@@ -57,6 +57,7 @@ export function attachBuildingInteractions(stage,{scene,state,commit,building,si
   if(!target||!house)return;
   if(target.hasAttribute('data-house-close'))close();
   else if(target.hasAttribute('data-house-inside'))interior();
+  else if(target.hasAttribute('data-house-decorate')){const selected=mode==='inside'?floor:0;close();decorate(house,selected)}
   else if(target.hasAttribute('data-house-entry')){
    const entry=scene.entry(house.id);
    if(entry){close();approach(entry)}

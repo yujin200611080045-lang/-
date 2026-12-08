@@ -1,6 +1,24 @@
 import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab} from './build-plan.mjs?v=3';
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
+export function roofRectangles(entries){
+ const remaining=new Map(entries),rects=[];
+ const code=roof=>[roof.type,roof.material,roof.color,roof.pitch].join('|');
+ function matches(x,z,spec){
+  const point=remaining.get(cellKey(x,z));
+  return point&&code(point)===code(spec);
+ }
+ for(const [key,spec] of entries){
+  if(!remaining.has(key))continue;
+  const [x,z]=cellPoint(key);
+  let w=1,d=1;
+  while(matches(x+w,z,spec))w++;
+  while(Array.from({length:w},(_,i)=>matches(x+i,z+d,spec)).every(Boolean))d++;
+  for(let i=0;i<w;i++)for(let j=0;j<d;j++)remaining.delete(cellKey(x+i,z+j));
+  rects.push({x,z,w,d,spec});
+ }
+ return rects;
+}
 export const halfCell=cellSize/2;
 export const wallDepth=.132;
 export const doorSpan=.89;

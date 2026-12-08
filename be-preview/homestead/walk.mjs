@@ -1,7 +1,7 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {clamp,pond} from './terrain.mjs?v=6';
 
-import {walkingContact} from './walk-contact.mjs?v=2';
+import {walkingContact} from './walk-contact.mjs?v=3';
 import {paceFor,readWalkSettings,verticalFov,walkDefaults} from './walk-settings.mjs?v=1';
 const keyActions=new Map([
  ['w','forward'],['arrowup','forward'],['s','back'],['arrowdown','back'],
@@ -41,7 +41,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  function reset(target=spawn){
   ({x,z,yaw}=target);
   const land=world.terrain.sample(x,z).y;
-  const contact=walkingContact(world,x,z,land);
+  const contact=walkingContact(world,x,z,target.feet??land);
   feet=contact?.feet??land;mode=contact?.mode??'outside';
   y=feet+settings.eyeHeight;
   pace=paceFor(settings.speed,mode);gait=0;bob=0;

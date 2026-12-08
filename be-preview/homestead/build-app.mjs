@@ -20,7 +20,7 @@ export function announce(stage,text){
  noticeTimer=setTimeout(()=>label.remove(),2400);
 }
 
-export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOutdoor,signal}){
+export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOutdoor,openFurniture,signal}){
  let overlay,editor,placement,pointer,pendingFrame=0,paintFrame=0,savePending=false,stopThumbnails,activeTab='presets';
  let presets;
  const thumbnails=new Map();
@@ -58,7 +58,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   scene.setPaused(true);setMode('editor');
   const root=makeRoot('beBuildBoard');
   root.setAttribute('aria-label','建造管理');
-  root.innerHTML='<header class="beBuildHead"><button type="button" data-build-back>返回岛屿</button><strong>建造</strong><span></span></header>'+
+  root.innerHTML='<header class="beBuildHead"><button type="button" data-build-back>返回岛屿</button><button type="button" data-furniture-craft>家具制作</button><strong>建造</strong><span></span></header>'+
    '<div class="beBuildTabs" role="navigation" aria-label="房屋图纸"><button type="button" data-build-tab="presets">预设图纸</button><button type="button" data-build-tab="drafts">我的图纸</button><button type="button" data-new-plan>自由设计</button></div>'+
    '<div class="beOutdoorCategories" aria-label="户外建造">'+Object.entries(outdoorCategories).map(([key,label])=>'<button type="button" data-outdoor-category="'+key+'">'+label+'</button>').join('')+'</div>'+
    '<div class="beBuildLists"><div data-preset-grid aria-label="预设图纸"></div><div data-saved-plans hidden><h2>我的图纸</h2><div data-blueprints></div><h2>已有建筑</h2><div data-buildings></div></div><p role="status"></p></div>';
@@ -129,6 +129,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
    if(dom.hasAttribute('data-build-back')){release();scene.setPaused(false);return}
    if(dom.dataset.buildTab){activeTab=dom.dataset.buildTab;selectTab();return}
    if(dom.dataset.outdoorCategory){release();openOutdoor(dom.dataset.outdoorCategory);return}
+   if(dom.hasAttribute('data-furniture-craft')){release();scene.setPaused(false);openFurniture();return}
    if(dom.hasAttribute('data-new-plan')){activeTab='drafts';edit(newPlan());return}
    if(dom.dataset.preset){
     const preset=presets.find(item=>item.id===dom.dataset.preset);

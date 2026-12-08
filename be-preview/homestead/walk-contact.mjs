@@ -1,7 +1,7 @@
 import {pondDistance} from './terrain.mjs?v=6';
 
 const bodyHeight=1.65;
-export function walkingContact(world,x,z,previous){
+export function walkingContact(world,x,z,previous,options){
  const tile=world.terrain.sample(x,z);
  const natural=tile.shore>.25&&tile.y>.14&&pondDistance(x,z)>-1.75;
  const surfaces=world.structureFloors?.(x,z)??[];
@@ -11,7 +11,7 @@ export function walkingContact(world,x,z,previous){
  for(const contact of accessible.sort((a,b)=>b.feet-a.feet||Number(b.mode==='stairs')-Number(a.mode==='stairs'))){
   const {feet}=contact;
   if(feet<=tile.y+.10&&world.blocksWalking(x,z))continue;
-  if(world.blocksStructure?.(x,z,feet,feet+bodyHeight))continue;
+  if(world.blocksStructure?.(x,z,feet,feet+(options?.height??bodyHeight),options))continue;
   return contact;
  }
  return null;

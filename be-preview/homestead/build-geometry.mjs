@@ -3,7 +3,7 @@ import {materials} from './build-materials.mjs?v=1';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan} from './build-plan.mjs?v=3';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {blocksHouse,doorHinge,doorKey,doorOpenAngle,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=2';
+import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=3';
 
 const trim='#876344',cutWood='#e2b989';
 const width=wallDepth;
@@ -63,24 +63,6 @@ export function createBuildAssets(){
   for(const item of textures.values())item.dispose();
  }
  return {box,wedge,oppositeWedge,good,bad,sashHit,surface,dispose};
-}
-function roofRectangles(entries){
- const remaining=new Map(entries),rects=[];
- const code=roof=>[roof.type,roof.material,roof.color,roof.pitch].join('|');
- function matches(x,z,spec){
-  const point=remaining.get(cellKey(x,z));
-  return point&&code(point)===code(spec);
- }
- for(const [key,spec] of entries){
-  if(!remaining.has(key))continue;
-  const [x,z]=cellPoint(key);
-  let w=1,d=1;
-  while(matches(x+w,z,spec))w++;
-  while(Array.from({length:w},(_,i)=>matches(x+i,z+d,spec)).every(Boolean))d++;
-  for(let i=0;i<w;i++)for(let j=0;j<d;j++)remaining.delete(cellKey(x+i,z+j));
-  rects.push({x,z,w,d,spec});
- }
- return rects;
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
@@ -383,9 +365,9 @@ export function createSiteBuildings(scene,world){
  function floors(x,z){
   return [...models.values()].flatMap(({building,house})=>surfaceCandidates(house.description,building,world.terrain,x,z,true));
  }
- function collision(x,z,feet,head){
+ function collision(x,z,feet,head,radius){
   return [...models.values()].some(({building,house})=>blocksHouse(house.description,building,x,z,feet,head,
-   key=>house.openings.get(key)?.pivot.rotation.y??0));
+   key=>house.openings.get(key)?.pivot.rotation.y??0,radius));
  }
  function pick(raycaster){
   const targets=[];

@@ -2,7 +2,7 @@ import {createPetResources} from './pet-resources.mjs?v=2';
 import * as THREE from '../park-vendor/three.module.js';
 import {animalMood,species} from './animals-state.mjs?v=3';
 import {insideRegion,fenceRegions} from './outdoor-regions.mjs?v=3';
-import {walkingContact} from './walk-contact.mjs?v=2';
+import {walkingContact} from './walk-contact.mjs?v=3';
 import {channelAt,pond,pondDistance} from './terrain.mjs?v=6';
 import {worldPoint} from './build-transform.mjs?v=1';
 
@@ -50,7 +50,7 @@ export function createAnimals(scene,world,petAssets=createPetResources()){
    const y=pondDistance(x,z)<0?pond.level:channelAt(x,z).level;
    return {feet:y-.14,mode:'swim'};
   }
-  return walkingContact(world,x,z,feet);
+  return walkingContact(world,x,z,feet,type.pet?{height:animal.row.kind==='cat'?.45:.59,radius:.15,ignoreFurniture:animal.bedId}:undefined);
  }
  function routeContact(animal,p){
   const distance=radius(animal,p);
@@ -64,6 +64,27 @@ export function createAnimals(scene,world,petAssets=createPetResources()){
   }
   return !Number.isFinite(p.y)||Math.abs(feet-p.y)<.34;
  }
+ function bedStep(animal,destination){
+  if(routeContact(animal,destination))return destination;
+  const size=.39,stepKey=(x,z)=>x+','+z,start={i:0,j:0,x:animal.x,z:animal.z,y:animal.y,g:0};
+  const open=[start],visited=new Map([[stepKey(0,0),0]]);
+  for(let steps=0;steps<290&&open.length;steps++){
+   open.sort((a,b)=>(b.g+radius(b,destination))-(a.g+radius(a,destination)));
+   const node=open.pop();
+   if(radius(node,destination)<.57&&Math.abs(node.y-destination.y)<.33&&node.first)return node.first;
+   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const i=node.i+dx,j=node.j+dz,key=stepKey(i,j),g=node.g+size;
+    if(Math.abs(i)>17||Math.abs(j)>17||(visited.get(key)??Infinity)<=g)continue;
+    const x=animal.x+i*size,z=animal.z+j*size;
+    const link=contact(animal,(x+node.x)/2,(z+node.z)/2,node.y),hit=link&&contact(animal,x,z,link.feet);
+    if(!hit)continue;
+    visited.set(key,g);
+    const next={i,j,x,z,y:hit.feet,g,first:node.first??{x,z,y:hit.feet}};
+    open.push(next);
+   }
+  }
+  return null;
+ }
  function target(animal,player,now){
   const row=animal.row,type=species[row.kind],local=new Date(now*1000).getHours();
   const night=local>=21||local<6;
@@ -73,6 +94,7 @@ export function createAnimals(scene,world,petAssets=createPetResources()){
   const care=animalMood(row,now*1000);
   animal.next=now+3+Math.random()*5;
   if(type.pet&&(row.follow||called.has(row.id))&&player.firstPerson){
+   animal.bedId=null;
    const close=radius(animal,player);
    if(close<1&&Math.abs(animal.y-player.feet)<.35){called.delete(row.id);animal.state='sit';return null}
    animal.state='follow';animal.next=now+.55;
@@ -86,6 +108,18 @@ export function createAnimals(scene,world,petAssets=createPetResources()){
    }
    return animal.target&&radius(animal,animal.target)>.28?animal.target:null;
   }
+  if(type.pet&&(night||animal.bedId||Math.random()<.17)){
+   const bed=world.petBeds?.().filter(candidate=>radius(animal,candidate)<7&&Math.abs(animal.y-candidate.y)<1.1&&
+    ![...live.values()].some(other=>other!==animal&&other.bedId===candidate.id))
+    .sort((a,b)=>(b.id===animal.bedId)-(a.id===animal.bedId)||radius(animal,a)-radius(animal,b))[0];
+   if(bed){
+    animal.bedId=bed.id;
+    if(radius(animal,bed)<.23){animal.y=bed.restY;animal.state='sleep';animal.next=now+(night?24:9);return null}
+    const point=bedStep(animal,radius(animal,bed.entry)<.5||radius(animal,bed)<.52?bed:bed.entry);
+    if(point){animal.state='return';animal.next=now+(radius(animal,point)<.7?.85:2.1);return point}
+   }
+  }
+  animal.bedId=null;
   const shelter=nearby.filter(o=>o.kind===type.shell).sort((a,b)=>radius(animal,a.points[0])-radius(animal,b.points[0]))[0];
   if(night&&shelter){
    const p=shelter.points[0],frame={...p,angle:shelter.angle};

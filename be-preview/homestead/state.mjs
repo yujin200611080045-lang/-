@@ -3,6 +3,8 @@ import {readInventory,readTools} from './harvest.mjs?v=8';
 import {readBuildingData} from './build-plan.mjs?v=3';
 import {readWalkSettings} from './walk-settings.mjs?v=1';
 
+import {readFurniture} from './furniture-state.mjs?v=1';
+
 export const defaultSeed=2751832;
 export const qualityProfiles={
  low:{density:.48,pixelRatio:1,mobileRatio:.95,dprPixels:480000,idleFps:18,activeFps:30,shadow:0,far:44},
@@ -11,11 +13,12 @@ export const qualityProfiles={
 };
 export function readIsland(home,defaultQuality='medium'){
  const save=home?.island;
- if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,objects:{},inventory:{},tools:readTools(),walk:readWalkSettings(),haptics:true,blueprints:[],buildings:[],outdoor:readOutdoor()};
+ if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,objects:{},inventory:{},tools:readTools(),walk:readWalkSettings(),haptics:true,blueprints:[],buildings:[],outdoor:readOutdoor(),furniture:readFurniture()};
  return {
   ...save,
   ...readBuildingData(save),
   outdoor:readOutdoor(save.outdoor),
+  furniture:readFurniture(save.furniture),
   seed:Number.isSafeInteger(save.seed)&&save.seed>0?save.seed:defaultSeed,
   quality:Object.hasOwn(qualityProfiles,save.quality)?save.quality:defaultQuality,
   inventory:readInventory(save.inventory),
