@@ -1,7 +1,8 @@
-import {items,tools,recipes,harvestInfo,toolAvailable,planHarvest,isBrushPlant,planGrassSweep,planCraft} from './harvest.mjs?v=8';
+import {items,tools,recipes,harvestInfo,toolAvailable,planHarvest,isBrushPlant,planGrassSweep,planCraft,areaTargets,planAreaClear} from './harvest.mjs?v=9';
 import {attachHarvestInput} from './harvest-input.mjs?v=7';
 
 const icons={
+ area:'<path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4"/><path d="M8 12c0-4 8-4 8 0s-8 4-8 0Z"/>',
  build:'<path d="m3 11 9-7 9 7M5 10.5V20h14v-9.5M10 20v-6h4v6"/><path d="M16 5V3h3v5"/>',
  root:'<path d="M10 3v7m4-7v7m-6 0h8m-4 1v5m0-2-6 6m6-5 6 5m-8-4-6 1m10-1 5-1"/>',
  firewood:'<path d="m4 14 11-7c2-1 5 2 4 4l-11 7c-3 1-6-2-4-4Zm2-1c3 0 4 3 2 5m-3-3 2 2"/>',
@@ -26,11 +27,11 @@ const gainText=gain=>Object.entries(gain).map(([id,quantity])=>items[id].name+' 
 export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
  const hud=document.createElement('div');
  hud.className='beHarvestHUD';
- const modes={browse:'浏览',harvest:'开拓',inventory:'背包',craft:'制作',build:'建造'};
+ const modes={browse:'浏览',harvest:'开拓',area:'区域开荒',inventory:'背包',craft:'制作',build:'建造'};
  hud.innerHTML='<div class="beHarvestToast" role="status" hidden></div>'+
   '<section class="beHarvestPanel" aria-label="家园物资" hidden></section>'+
   '<div class="beHarvestBar" aria-label="家园工具栏">'+Object.entries(modes).map(([id,label])=>
-   '<button type="button" data-tab="'+id+'" aria-label="'+label+'" title="'+label+'" '+(id==='browse'||id==='harvest'?'aria-pressed="false"':'aria-expanded="false"')+'>'+svg(id)+'</button>'
+   '<button type="button" data-tab="'+id+'" aria-label="'+label+'" title="'+label+'" '+(id==='browse'||id==='harvest'||id==='area'?'aria-pressed="false"':'aria-expanded="false"')+'>'+svg(id)+'</button>'
   ).join('')+'</div>';
  stage.append(hud);
  const overlay=document.createElement('div');
@@ -41,6 +42,42 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
  const floaters=new Map();
  let progressTarget=null,highlightTimer=0,noticeTimer=0;
  let mode='browse',open='',recipeId='plank',crafting=false,collecting=false,ready=true;
+ const canvas=stage.querySelector('canvas');
+ const lasso=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ lasso.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4';
+ const outline=document.createElementNS(lasso.namespaceURI,'polygon');
+ outline.setAttribute('fill','rgba(140,205,136,.28)');outline.setAttribute('stroke','#e2ffe0');outline.setAttribute('stroke-width','2');outline.setAttribute('stroke-dasharray','6 4');lasso.append(outline);stage.append(lasso);
+ let areaPoints=[],screenPoints=[],areaPointer=null;
+ const areaBar=document.createElement('div');
+ areaBar.style.cssText='position:absolute;bottom:95px;left:50%;transform:translateX(-50%);z-index:12;background:#f3f4e7ee;padding:10px;border-radius:14px;display:none;white-space:nowrap;color:#285044';
+ areaBar.innerHTML='<span data-area-count></span> <button type="button" data-area-cancel>取消</button> <button type="button" data-area-confirm>清理</button>';
+ hud.append(areaBar);
+ function resetArea(){areaPointer=null;areaPoints=[];screenPoints=[];outline.removeAttribute('points');areaBar.style.display='none'}
+ function sampleArea(e){
+  const point=scene.ground(e.clientX,e.clientY);if(!point)return false;
+  const b=stage.getBoundingClientRect();const screen=[e.clientX-b.left,e.clientY-b.top];
+  const previous=screenPoints.at(-1);if(previous&&Math.hypot(screen[0]-previous[0],screen[1]-previous[1])<4)return true;
+  areaPoints.push(point);screenPoints.push(screen);outline.setAttribute('points',screenPoints.map(p=>p.join(',')).join(' '));return true;
+ }
+ canvas.addEventListener('pointerdown',e=>{
+  if(mode!=='area'||!ready||open||collecting||!e.isPrimary||e.button!==0)return;
+  resetArea();if(!sampleArea(e))return;areaPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);e.preventDefault();
+ },{signal});
+ canvas.addEventListener('pointermove',e=>{if(e.pointerId===areaPointer)sampleArea(e)},{signal});
+ canvas.addEventListener('pointerup',e=>{
+  if(e.pointerId!==areaPointer)return;sampleArea(e);areaPointer=null;
+  const count=areaTargets(scene.world,areaPoints).length;
+  if(areaPoints.length<3||!count){resetArea();notice('请圈出包含植被或石块的区域');return}
+  areaBar.querySelector('[data-area-count]').textContent='待清理 '+count+' 处';areaBar.style.display='block';
+ },{signal});
+ canvas.addEventListener('pointercancel',resetArea,{signal});
+ areaBar.querySelector('[data-area-cancel]').onclick=resetArea;
+ areaBar.querySelector('[data-area-confirm]').onclick=async()=>{
+  if(collecting||mode!=='area'||areaPoints.length<3)return;
+  collecting=true;const button=areaBar.querySelector('[data-area-confirm]');button.disabled=true;
+  try{const plan=planAreaClear(state(),scene.world,areaPoints);await commit(plan.state,plan.events);resetArea();notice('开荒完成 · '+gainText(plan.gain))}
+  catch(e){notice(e.message)}finally{collecting=false;button.disabled=false}
+ };
  function clearFeedback(){
   clearTimeout(highlightTimer);
   if(!signal.aborted)scene.select(null);
@@ -180,7 +217,7 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
   panel.setAttribute('aria-busy',String(crafting));
   for(const button of hud.querySelectorAll('[data-tab]')){
    const tab=button.dataset.tab;
-   if(tab==='browse'||tab==='harvest')button.setAttribute('aria-pressed',String(mode===tab));
+   if(tab==='browse'||tab==='harvest'||tab==='area')button.setAttribute('aria-pressed',String(mode===tab));
    else button.setAttribute('aria-expanded',String(open===tab));
   }
   if(!open){panel.replaceChildren();return}
@@ -199,7 +236,7 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
   if(crafting)panel.querySelectorAll('button,input,select').forEach(node=>{node.disabled=true});
  }
  function close(){
-  input.cancel();
+  resetArea();input.cancel();
   if(!crafting){open='';render()}
  }
  async function craft(){
@@ -231,11 +268,12 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
    scene.setHarvestMode(false);stage.classList.remove('beIslandHarvesting');render();
    openBuild();return;
   }
-  if(tab==='browse'||tab==='harvest'){
+  if(tab==='browse'||tab==='harvest'||tab==='area'){
    close();
    mode=tab;
-   scene.setHarvestMode(mode==='harvest');
-   stage.classList.toggle('beIslandHarvesting',mode==='harvest');
+   scene.setHarvestMode(mode==='harvest'||mode==='area');
+   stage.classList.toggle('beIslandHarvesting',mode==='harvest'||mode==='area');
+   if(mode==='area')notice('用手指在地面圈出开荒范围');
    render();return;
   }
   if(tab){
@@ -251,5 +289,6 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
   if(event.target.hasAttribute('data-quantity'))craftDetails();
  },{signal});
  render();
- return {clear:close,setReady(value){ready=value;if(!ready)input.cancel()}};
+ return {clear:close,setReady(value){ready=value;if(!ready){input.cancel();resetArea()}}};
 }
+

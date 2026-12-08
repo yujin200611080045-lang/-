@@ -150,3 +150,36 @@ export function planGrassSweep(state,world,ids){
  }
  return group.length?applyHarvest(state,world,group):null;
 }
+
+
+// A lasso is expressed in world metres, not screen pixels.
+export function areaTargets(world,polygon){
+ if(polygon.length<3||polygon.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.z)))return [];
+ function inside(x,z){
+  let hit=false;
+  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
+   const a=polygon[i],b=polygon[j];
+   if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)hit=!hit;
+  }
+  return hit;
+ }
+ return [...world.objects.values()].filter(o=>isHarvestable(o.kind)&&world.isActive(o)&&inside(o.x,o.z));
+}
+export function planAreaClear(state,world,polygon){
+ const targets=areaTargets(world,polygon),group=new Map(targets.map(o=>[o.id,o]));
+ for(const tree of targets.filter(o=>o.kind==='tree')){
+  for(const prefix of ['fallen:','stump:']){
+   const child=world.objects.get(prefix+tree.id);
+   if(child&&state.objects[child.id]?.removed!==true)group.set(child.id,child);
+  }
+ }
+ const objects={...state.objects},gain={},events=[];
+ for(const object of group.values()){
+  const info=harvestInfo(object,state);
+  if(!toolAvailable(state,info.tool))throw new Error('需要'+tools[info.tool].name);
+  objects[object.id]={...objects[object.id],hits:info.total,removed:true};
+  for(const [key,qty] of Object.entries(reward(object)))gain[key]=(gain[key]??0)+qty;
+  events.push({object,finished:true});
+ }
+ return {state:{...state,objects,inventory:receiveMaterials(state.inventory,gain)},events,gain,count:targets.length};
+}
