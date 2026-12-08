@@ -49,9 +49,10 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
  outline.setAttribute('fill','rgba(140,205,136,.28)');outline.setAttribute('stroke','#e2ffe0');outline.setAttribute('stroke-width','2');outline.setAttribute('stroke-dasharray','6 4');lasso.append(outline);stage.append(lasso);
  let areaPoints=[],screenPoints=[],areaPointer=null;
  const areaBar=document.createElement('div');
- areaBar.style.cssText='position:absolute;bottom:95px;left:50%;transform:translateX(-50%);z-index:12;background:#f3f4e7ee;padding:10px;border-radius:14px;display:none;white-space:nowrap;color:#285044';
+ areaBar.style.cssText='position:absolute;bottom:95px;left:50%;transform:translateX(-50%);z-index:12;pointer-events:auto;touch-action:manipulation;background:#f3f4e7ee;padding:10px;border-radius:14px;display:none;white-space:nowrap;color:#285044';
  areaBar.innerHTML='<span data-area-count></span> <button type="button" data-area-cancel>取消</button> <button type="button" data-area-confirm>清理</button>';
  hud.append(areaBar);
+ for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])areaBar.addEventListener(type,event=>event.stopPropagation(),{signal});
  function resetArea(){areaPointer=null;areaPoints=[];screenPoints=[];outline.removeAttribute('points');areaBar.style.display='none'}
  function sampleArea(e){
   const point=scene.ground(e.clientX,e.clientY);if(!point)return false;
@@ -70,12 +71,12 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
   if(areaPoints.length<3||!count){resetArea();notice('请圈出包含植被或石块的区域');return}
   areaBar.querySelector('[data-area-count]').textContent='待清理 '+count+' 处';areaBar.style.display='block';
  },{signal});
- canvas.addEventListener('pointercancel',resetArea,{signal});
+ canvas.addEventListener('pointercancel',e=>{if(e.pointerId===areaPointer)resetArea()},{signal});
  areaBar.querySelector('[data-area-cancel]').onclick=resetArea;
  areaBar.querySelector('[data-area-confirm]').onclick=async()=>{
   if(collecting||mode!=='area'||areaPoints.length<3)return;
   collecting=true;const button=areaBar.querySelector('[data-area-confirm]');button.disabled=true;
-  try{const plan=planAreaClear(state(),scene.world,areaPoints);await commit(plan.state,plan.events);resetArea();notice('开荒完成 · '+gainText(plan.gain))}
+  try{const plan=planAreaClear(state(),scene.world,areaPoints);await commit(plan.state,plan.events,{landClear:true});resetArea();notice('开荒完成 · '+gainText(plan.gain))}
   catch(e){notice(e.message)}finally{collecting=false;button.disabled=false}
  };
  function clearFeedback(){
