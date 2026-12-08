@@ -1,3 +1,4 @@
+import {createCharacterExperiment} from './character-experiment.mjs?v=1';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=7';
@@ -94,6 +95,7 @@ export function mountIsland(stage,state,signal,onStatus){
   let camera=orbit,shadowX=Infinity,shadowZ=Infinity;
   let profile=qualityProfiles[state.quality],firstSize=true,dirty=true,lost=false,paused=false,last=0;
   let currentWidth=0,currentHeight=0,currentRatio=0,active=false,lastPlants;
+ const character=createCharacterExperiment(scene,world,()=>{dirty=true});resources.push(character.dispose);
   furnishing.sync(furniture,buildings);
   loop=createFrameLoop(render,()=>dirty||active?profile.activeFps:profile.idleFps);
   function resize(){
@@ -128,10 +130,11 @@ export function mountIsland(stage,state,signal,onStatus){
    const animalMoved=animals.update(camera.placement());
    const viewChanged=interior&&built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position);
    const builtMoved=built.advance(reduced?1:dt);
+   const characterMoved=character.tick(dt,camera.camera);
    const furnitureMoved=furnishing.tick(reduced?1:dt,camera.placement(),time.value);
    if(builtMoved)renderer.shadowMap.needsUpdate=true;
-   active=Boolean(moved||effectsMoved||builtMoved||furnitureMoved);
-   if(dirty||moved||growing||animalMoved||viewChanged||effectsMoved||builtMoved||furnitureMoved||!reduced){
+   active=Boolean(moved||effectsMoved||builtMoved||furnitureMoved||characterMoved);
+   if(dirty||characterMoved||moved||growing||animalMoved||viewChanged||effectsMoved||builtMoved||furnitureMoved||!reduced){
     const position=camera.placement();
     if(!lastPlants||position.firstPerson!==lastPlants.firstPerson||
      Math.hypot(position.x-lastPlants.x,position.z-lastPlants.z,position.zoom-lastPlants.zoom)>.35){
@@ -212,6 +215,9 @@ export function mountIsland(stage,state,signal,onStatus){
   }
   return {
    world,pick,ground,setQuality,
+   characterEnable(value){character.enable(value,camera.placement());dirty=true},
+   characterGo(x,y){return character.go(ground(x,y))},
+   characterWave(){character.wave();dirty=true},
    snapshotAnimals(next){
     const outdoor=outdoorOf(next);
     if(!outdoor.animals.length)return next;
