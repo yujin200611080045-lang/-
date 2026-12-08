@@ -10,9 +10,9 @@ import {qualityProfiles} from './state.mjs?v=16';
 import {addPaint} from './paint.mjs?v=6';
 import {createWalkingCamera} from './walk.mjs?v=9';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=5';
-import {coveredPlants} from './build-site.mjs?v=4';
-import {blocksDoor,doorOpenAngle,doorTarget,houseBounds} from './build-space.mjs?v=4';
+import {createSiteBuildings} from './build-geometry.mjs?v=6';
+import {coveredPlants} from './build-site.mjs?v=5';
+import {blocksDoor,doorOpenAngle,doorTarget,houseBounds} from './build-space.mjs?v=5';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=4';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
@@ -21,7 +21,7 @@ import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './fu
 import {createAnimals} from './animals-view.mjs?v=4';
 import {createOutdoorView} from './outdoor-view.mjs?v=3';
 import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=4';
-import {intersectVolumes} from './build-space.mjs?v=4';
+import {intersectVolumes} from './build-space.mjs?v=5';
 
 export function mountIsland(stage,state,signal,onStatus){
  const canvas=stage.querySelector('canvas');

@@ -63,7 +63,7 @@ export function entryStepsOf(level,walls){
 function rectangle(x,z,hw,hd,bottom,top){
  return {x,z,hw,hd,bottom,top};
 }
-export function localVolumes(description){
+export function localVolumes(description,pose,terrain){
  const boxes=[];
  for(const [index,{level,y,walls,holes,rails}] of description.levels.entries()){
   for(const key of Object.keys(level.cells)){
@@ -79,7 +79,8 @@ export function localVolumes(description){
    boxes.push(rectangle(x,z,h?halfCell+.02:.105,h?.105:halfCell+.02,index?y:-Infinity,y+level.height));
   }
   if(index===0)for(const {center:[x,z],outward:[dx,dz]} of entryStepsOf(level,walls)){
-   boxes.push(rectangle(x+dx*entryDepth/2,z+dz*entryDepth/2,dx?entryDepth/2:entryWidth/2,dz?entryDepth/2:entryWidth/2,-Infinity,.01));
+   const depth=pose&&terrain?entryProfile(terrain,pose,x,z,dx,dz).depth:entryDepth;
+   boxes.push(rectangle(x+dx*depth/2,z+dz*depth/2,dx?depth/2:entryWidth/2,dz?depth/2:entryWidth/2,-Infinity,.01));
   }
  }
  return boxes;
@@ -172,6 +173,18 @@ export function stairSurface(slot,stair,x,z){
  if(along<0||along>=run||across>treadWidth/2)return null;
  return slot.y+(slot.level.height+floorSlab)*Math.min(1,(Math.floor(along/run*stair.steps)+1)/stair.steps);
 }
+export function entryProfile(terrain,pose,x,z,dx,dz){
+ let depth=entryDepth,height=pose.y??0;
+ for(let i=0;i<5;i++){
+  const [wx,wz]=worldPoint(pose,x+dx*depth,z+dz*depth);
+  height=terrain.sample(wx,wz).y;
+  const required=Math.max(entryDepth,Math.ceil(Math.max(0,pose.y-height)/.18)*.26);
+  if(required<=depth+.001)break;
+  if(i<4)depth=required;
+ }
+ const steps=Math.max(entrySteps,Math.ceil(Math.max(0,pose.y-height)/.18));
+ return {depth,height,steps,tread:depth/steps};
+}
 export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false){
  const natural=terrain.sample(px,pz).y;
  const [x,z]=localPoint(pose,px,pz);
@@ -187,11 +200,10 @@ export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false
  const first=description.levels[0];
  for(const {center:[cx,cz],outward:[dx,dz]} of entryStepsOf(first.level,first.walls)){
   const lx=x-cx,lz=z-cz,along=lx*dx+lz*dz;
-  if(along<0||along>=entryDepth||Math.abs(lx*dz-lz*dx)>=entryWidth/2)continue;
-  const [ex,ez]=worldPoint(pose,cx+dx*entryDepth,cz+dz*entryDepth);
-  const height=terrain.sample(ex,ez).y;
-  const index=Math.floor(along/entryTread);
-  candidates.push({feet:pose.y+(height-pose.y)*(index+1)/entrySteps,mode:'stairs'});
+  const {depth,height,steps,tread}=entryProfile(terrain,pose,cx,cz,dx,dz);
+  if(along<0||along>=depth||Math.abs(lx*dz-lz*dx)>=entryWidth/2)continue;
+  const index=Math.floor(along/tread);
+  candidates.push({feet:pose.y+(height-pose.y)*index/steps,mode:'stairs'});
  }
  const available=candidates.filter(({feet})=>feet>=natural-.015);
  return withModes?available:available.map(({feet})=>feet);

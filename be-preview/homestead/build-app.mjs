@@ -6,8 +6,8 @@ import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=5';
 import {renderBuildingThumbnails} from './build-preview.mjs?v=5';
 import {areaText,floorArea} from './build-measure.mjs?v=4';
 
-import {placementReport,planConstruction} from './build-site.mjs?v=4';
-import {houseCenter} from './build-space.mjs?v=4';
+import {placementReport,planConstruction} from './build-site.mjs?v=5';
+import {houseCenter} from './build-space.mjs?v=5';
 import {normalizeAngle,poseAngle,rotateXZ} from './build-transform.mjs?v=1';
 
 const radians=Math.PI/180;
@@ -235,6 +235,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
    scene.previewHouse(plan,layout,{...pose,y:existing&&!moving?existing.y:report.y},!report.errors.length);
    status.dataset.valid=String(!report.errors.length);
    const notes=report.errors.length?report.errors:[missing?'位置可建造，背包材料不足':'位置可建造'];
+   if(!report.errors.length&&report.foundationRise>.88)notes.push('自动适配坡地地基 · 高差 '+report.foundationRise.toFixed(2)+' 米');
    if(report.clear.length)notes.push('确认时会清理 '+report.clear.length+' 株小型植被并回收材料');
    status.textContent=saveError||notes.join(' · ');
    costs.replaceChildren();

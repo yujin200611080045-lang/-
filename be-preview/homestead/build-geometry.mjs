@@ -3,7 +3,7 @@ import {materials} from './build-materials.mjs?v=1';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan} from './build-plan.mjs?v=4';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=4';
+import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=5';
 
 const trim='#876344',cutWood='#e2b989';
 const width=wallDepth;
@@ -179,13 +179,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      if(outward){
       const [axis,gx,gz]=edgePoint(edge),isX=axis==='h';
       const sx=gx*cellSize+(isX?half:0),sz=gz*cellSize+(isX?0:half);
-      const [ex,ez]=worldPoint(pose??{x:0,z:0},sx+outward[0]*entryDepth,sz+outward[1]*entryDepth);
-      const diff=terrain&&pose?Math.max(.08,pose.y-terrain.sample(ex,ez).y):.33;
-      for(let step=0;step<entrySteps;step++){
-       const offset=(step+.5)*entryTread;
+      const profile=terrain&&pose?entryProfile(terrain,pose,sx,sz,...outward):{depth:entryDepth,steps:entrySteps,tread:entryTread,height:-.33};
+      const diff=terrain&&pose?Math.max(.08,pose.y-profile.height):.33;
+      for(let step=0;step<profile.steps;step++){
+       const offset=(step+.5)*profile.tread;
        const bx=sx+outward[0]*offset,bz=sz+outward[1]*offset;
-       const height=Math.max(.046,diff*(1-(step+1)/entrySteps));
-       block(0,'fieldstone',bx,-diff+height*.5,bz,isX?entryWidth:entryTread+.012,height,isX?entryTread+.012:entryWidth);
+       const height=Math.max(.046,diff*(1-step/profile.steps));
+       block(0,'fieldstone',bx,-diff+height*.5,bz,isX?entryWidth:profile.tread+.012,height,isX?profile.tread+.012:entryWidth);
       }
      }
     }
@@ -420,7 +420,7 @@ export function createSiteBuildings(scene,world){
    if(wall.type!=='door')continue;
    const out=doorOutward(slot.level,edge);
    if(!out)continue;
-   const [x,z]=edgeCenter(edge),[px,pz]=worldPoint(building,x+out[0]*1.25,z+out[1]*1.25);
+   const [x,z]=edgeCenter(edge),run=entryProfile(world.terrain,building,x,z,...out).depth+.35,[px,pz]=worldPoint(building,x+out[0]*run,z+out[1]*run);
    const [tx,tz]=worldPoint(building,x,z);
    return {x:px,z:pz,yaw:Math.atan2(tx-px,pz-tz)};
   }

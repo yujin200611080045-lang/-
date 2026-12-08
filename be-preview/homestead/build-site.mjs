@@ -1,15 +1,15 @@
 import {constructionCost,describePlan,makeId} from './build-plan.mjs?v=4';
 import {planSiteClear,spendMaterials} from './harvest.mjs?v=8';
-import {canClearPlant,intersectVolumes,localVolumes,objectsInVolumes,siteVolumes} from './build-space.mjs?v=4';
+import {canClearPlant,intersectVolumes,localVolumes,objectsInVolumes,siteVolumes} from './build-space.mjs?v=5';
 import {poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
 const priorGeometry=new WeakMap();
-function savedVolumes(building){
- if(!priorGeometry.has(building))priorGeometry.set(building,siteVolumes(describePlan(building.plan),building));
+function savedVolumes(building,world){
+ if(!priorGeometry.has(building))priorGeometry.set(building,siteVolumes(describePlan(building.plan),building,localVolumes(describePlan(building.plan),building,world.terrain)));
  return priorGeometry.get(building);
 }
 export function coveredPlants(world,buildings){
- return new Set(buildings.flatMap(building=>objectsInVolumes(world,savedVolumes(building),{covered:true})).map(object=>object.id));
+ return new Set(buildings.flatMap(building=>objectsInVolumes(world,savedVolumes(building,world),{covered:true})).map(object=>object.id));
 }
 export function placementReport(world,description,pose,buildings,ignoreId){
  const errors=[...description.errors];
@@ -27,20 +27,27 @@ export function placementReport(world,description,pose,buildings,ignoreId){
   }
  }
  const y=Number.isFinite(high)?high+.14:0;
- const cells=siteVolumes(description,{...pose,y},local);
- const busy=buildings.some(building=>building.id!==ignoreId&&savedVolumes(building).some(other=>cells.some(box=>intersectVolumes(box,other))));
+ const expanded=localVolumes(description,{...pose,y},world.terrain);
+ const cells=siteVolumes(description,{...pose,y},expanded);
+ for(const box of expanded.filter(box=>box.bottom===-Infinity&&box.top===.01)){
+  for(const i of [-1,0,1])for(const j of [-1,0,1]){
+   const [x,z]=worldPoint(pose,box.x+i*box.hw,box.z+j*box.hd);const sample=world.terrain.sample(x,z);
+   water||=sample.y<.18||sample.shore<.5||sample.wet<.27;
+  }
+ }
+ const busy=buildings.some(building=>building.id!==ignoreId&&savedVolumes(building,world).some(other=>cells.some(box=>intersectVolumes(box,other))));
  const occupants=objectsInVolumes(world,cells);
  const clear=occupants.filter(canClearPlant);
  const blockers=new Set(occupants.filter(object=>!canClearPlant(object)).map(object=>object.kind));
  if(water)errors.push('占地接触水域');
- if(high-low>.88)errors.push('地面高差超过 0.88 米');
+ if(high-low>3.5)errors.push('地面高差超过 3.5 米，请避开陡坡');
  if(busy)errors.push('和已有建筑重叠');
  if(world.outdoorObstacles?.(cells))errors.push('和户外设施重叠');
  if(blockers.has('tree'))errors.push('有树木未砍伐');
  if(blockers.has('stump'))errors.push('有树桩未清除');
  if(blockers.has('stone'))errors.push('有岩石未采集');
  if(['shrub','log','fallen'].some(kind=>blockers.has(kind)))errors.push('先清除大型灌木或拾起倒木');
- return {errors,y,cells,clear};
+ return {errors,y,cells,clear,foundationRise:Math.max(0,high-low)};
 }
 export function planConstruction(state,world,plan,pose,{buildingId,id=makeId(),moving=false,clearPlants=false}={}){
  const existing=buildingId?state.buildings.find(item=>item.id===buildingId):null;
