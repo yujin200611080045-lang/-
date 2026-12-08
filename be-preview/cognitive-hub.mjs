@@ -1,4 +1,4 @@
-import {CognitiveCore} from './cognitive-core.mjs?v=6';
+import {CognitiveCore} from './cognitive-core.mjs?v=7';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],
@@ -59,7 +59,7 @@ function rawDetails(label,value){
 }
 const readable=value=>value==null?'未知':typeof value==='object'?JSON.stringify(value):String(value);
 
-export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,exportExperiment}){
+export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,exportExperiment,reflect,reflectionPlan}){
  let running=false;
  async function action(work,status){
   if(running)return;
@@ -110,13 +110,14 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   const saveTime=button('保存时间设置',()=>action(()=>configure(scope,halfLife.value===''?NaN:Number(halfLife.value)),status));
   const setting=block('N2 认知实验',[node('p','初始化会读取所选角色分支和面具的已有资料，调用一次 API。开启实验后的普通聊天沿用同一次回复请求。'),
    setup,toggleButton,timeLabel,saveTime,status]);
+  const plan=reflectionPlan?.(scope),reflection=block('经验整合',[node('p',plan?'待整合 '+plan.sourceEventIds.length+' 个有效事件；单次反思调用一次 API。累计约十轮或达到重大事件条件后，空闲三分钟自动检查。':'暂无可整合的有效事件'),...(plan?[button('立即反思',()=>action(()=>reflect(scope),status))]:[])]);
   const links=node('nav',null,'beCogLinks');links.setAttribute('aria-label','认知模块');
   for(const [key,label,icon] of modules){
    const item=button('',()=>{selected.module=key;paint()});
    const glyph=node('span',icon);glyph.setAttribute('aria-hidden','true');
    item.append(glyph,node('span',label));links.append(item);
   }
-  root.replaceChildren(head,hero,links,setting,download);
+  root.replaceChildren(head,hero,links,setting,reflection,download);
  }
  function sections(module,view,role,mask,scope){
   const {state}=view;
@@ -149,7 +150,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
      .flatMap(([label,rows])=>rows.map(change=>node('p',label+' · '+change.label+' '+(change.delta>0?'+':'')+change.delta+' · '+change.reason)));
     const audit=e.audit;
     const status=row.needsRecompute?' · 待重新计算':row.replacedBy?' · 已重算':row.invalidated?' · 已撤销':audit?.commit==='skipped'?' · 状态未更新':'';
-    item.append(node('summary','V'+row.version+' · '+(e.source==='chat'?'聊天':e.source)+' · '+date(e.time)+status),
+    item.append(node('summary','V'+row.version+' · '+(e.source==='chat'?'聊天':e.source==='reflection'?'经验反思':e.source)+' · '+date(e.time)+status),
      node('p','事件 '+e.id+(e.closed?' · 已结束':' · 进行中')),
      ...e.observed.map(fact=>node('p',(fact.actor==='role'?role.name:fact.actor==='mask'?mask.name:'转述')+'：'+fact.text)),
      node('p','主观理解：'+(e.understanding||empty)),
