@@ -1,3 +1,4 @@
+import {normalizeLook} from '../avatar-look.mjs';
 import {readOutdoor} from './outdoor-site.mjs?v=4';
 import {readInventory,readTools} from './harvest.mjs?v=8';
 import {readBuildingData} from './build-plan.mjs?v=4';
@@ -18,6 +19,7 @@ export function readIsland(home,defaultQuality='medium'){
  return {
   ...preserved,
   characterEnabled:save.characterEnabled??(characterExperiment===true),
+  characterLook:normalizeLook(save.characterLook),
   ...readBuildingData(save),
   outdoor:readOutdoor(save.outdoor),
   furniture:readFurniture(save.furniture),

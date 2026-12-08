@@ -1,17 +1,9 @@
-# Original avatar garment fitting trial
+# Q-style wardrobe resource review (2026-12-08)
 
-Source: Mint, Red Summer Dress, CC0 1.0 Universal.
-Page: https://mint.gg/free-3d-models/red-summer-dress
-Download: https://mint.gg/free-3d-models/download/red-summer-dress
-SHA-256: 747c185779107dbc938f43e0f4f82a7011bd40c721beba339c350638ed5a1e76
-License: https://creativecommons.org/publicdomain/zero/1.0/
+Adult Mint dress experiments removed; original hand-painted.glb and built-in outfits remain. Unknown saved outfit IDs fall back to casual, preserving valid colors and other island data.
 
-Run from repo root with Blender 4.3.2:
-```sh
-curl -L https://mint.gg/free-3d-models/download/red-summer-dress -o dress.glb
-blender -b -t 2 --python tools/blender/avatar-clothing/fit_dress.py -- be-preview/avatar-assets/hand-painted.glb dress.glb candidate.glb report.json
-```
+- ななな屋: https://booth.pm/en/items/6385888 — 800 JPY; product page permits commercial app/game use and modification, prohibits distribution of original or modified data and transfer of rights. No purchase made. Package license and web delivery conditions not verified.
+- Virtual Quokka: https://booth.pm/en/items/8842015 — free B_v1.0.0.zip; official free download redirects to BOOTH sign-in. Product page permits commercial games and modification, prohibits asset redistribution/resale and AI training or NFT use; possible credit. No package obtained. Third-party rights and browser delivery not confirmed. Do not import until verified.
+- おしるこうどん屋: https://booth.pm/en/items/6464185 — candidate only; commercial modification permitted on listing, web redistribution terms not established. Not imported.
 
-The candidate is intentionally not added to the live wardrobe. The source is a static realistic mesh, not a fitted garment. The report counts overlapping surface triangle pairs, not physical penetration depth. All vertices received normalized bone weights, UVs remain, but standing and four synthetic leg poses have surface intersections. A production dress requires edited armholes, bodice and skirt clearance, pose-specific weighting and visual approval. The original body is not edited.
-
-Tool research: Avatar Cloth Fit (https://github.com/Peppxrr/avatar-cloth-fit) requires Blender 5.0+, GPL-3.0-or-later; OpenSew (https://github.com/MarcelloMorettoni/opensew-2) is built/tested on Blender 5.2. Both repositories were cloned and their docs inspected, not run: installed Blender is 4.3.2. This trial uses native Blender Python instead.
+Static browser GLB can be retrieved by technical means. No source archives or restricted GLBs may be published into this repository before rights and deployment conditions are confirmed. No paid purchase or bypass. No new wardrobe entry until real asset fitting and visual/motion tests pass.

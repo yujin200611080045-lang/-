@@ -2,7 +2,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=1';
 import {mountIsland} from './scene.mjs?v=20';
 import {attachOutdoor} from './outdoor-ui.mjs?v=5';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=18';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=19';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=10';
 import {createFurnitureApp} from './furniture-app.mjs?v=3';
