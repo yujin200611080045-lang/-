@@ -29,3 +29,9 @@ export function readIsland(home,defaultQuality='medium'){
  };
 }
 
+
+// Clear placed content only: terrain, harvested vegetation, inventory, and blueprints survive.
+export function clearPlacedIsland(state){
+ const outdoor=state.outdoor??readOutdoor();
+ return {...state,buildings:[],outdoor:{...outdoor,objects:[],animals:[],regions:{},troughs:{},farm:{...outdoor.farm,plants:{}}},furniture:{...state.furniture,items:(state.furniture?.items??[]).map(row=>({...row,placement:null,interaction:{...row.interaction,on:false}}))}};
+}

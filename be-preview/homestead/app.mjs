@@ -1,6 +1,6 @@
-import {mountIsland} from './scene.mjs?v=15';
+import {mountIsland} from './scene.mjs?v=16';
 import {attachOutdoor} from './outdoor-ui.mjs?v=5';
-import {readIsland} from './state.mjs?v=15';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=16';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=1';
 import {startHarvestUI} from './harvest-ui.mjs?v=8';
 import {createFurnitureApp} from './furniture-app.mjs?v=3';
@@ -28,6 +28,25 @@ export function startHomestead(stage,{home,save,signal}){
   '<label class="beIslandHaptics"><input type="checkbox" name="bob">轻微行走晃动</label>'+
   '<button type="button" data-walk-defaults>恢复第一人称默认设置</button></fieldset>';
  formStatus.before(walkPanel);
+ const clearPanel=document.createElement('details');
+ clearPanel.innerHTML='<summary>清空岛上建造</summary><p>删除所有房屋、围栏、桥梁、农场设施、作物、牲畜和宠物。家具退回仓库，保留图纸、材料和自然地形。此操作不可撤销。</p><label><input type="checkbox" data-clear-confirm> 我确认清空所有已放置内容</label><button type="button" data-clear-placed disabled style="color:#a33">一键清空</button>';
+ formStatus.before(clearPanel);
+ const confirmClear=clearPanel.querySelector('[data-clear-confirm]'),clearButton=clearPanel.querySelector('[data-clear-placed]');
+ const resetClear=()=>{confirmClear.checked=false;clearButton.disabled=true;clearPanel.open=false};
+ confirmClear.addEventListener('change',()=>{clearButton.disabled=!confirmClear.checked||saving},{signal});
+ clearButton.addEventListener('click',async()=>{
+  if(!confirmClear.checked||saving||!world)return;
+  if(!window.confirm('确定清空岛上所有建筑、设施、作物和动物？家具将退回仓库，图纸和材料保留。此操作不可撤销。'))return;
+  clearButton.disabled=true;confirmClear.disabled=true;
+  try{
+   harvest?.clear();furniture?.close();interactions?.close();outdoor?.close();
+   world.exitInterior();
+   if(firstPerson)view.onclick();
+   await commitIsland(clearPlacedIsland(island),[]);
+   world.reset();resetClear();dialog.close();announce(stage,'岛上建造与动物已清空，家具已退回仓库');
+  }catch(error){formStatus.textContent='清空失败：'+error.message}
+  finally{confirmClear.disabled=false;clearButton.disabled=!confirmClear.checked}
+ },{signal});
  function walkValues(){
   return readWalkSettings({...Object.fromEntries(walkSliders.map(([key])=>[key,fields[key].valueAsNumber])),bob:fields.bob.checked});
  }
@@ -83,6 +102,7 @@ export function startHomestead(stage,{home,save,signal}){
  form.querySelector('[data-island-cancel]').onclick=()=>dialog.close();
  dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()},{signal});
  dialog.addEventListener('close',()=>{
+  resetClear();
   fields.quality.value=island.quality;
   fields.haptics.checked=island.haptics;
   fields.roomName.value=home?.name??'';
@@ -118,6 +138,7 @@ export function startHomestead(stage,{home,save,signal}){
   finally{
    saving=false;
    controls.forEach(control=>{control.disabled=false});
+   clearButton.disabled=!confirmClear.checked;
   }
  };
  async function commitIsland(next,events,options){
