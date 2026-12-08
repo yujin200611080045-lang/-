@@ -1,0 +1,133 @@
+{
+  "vertices": 6992,
+  "triangles": 13980,
+  "uv_layers": 1,
+  "weighted_vertices": 6992,
+  "rest": {
+    "AvatarSkin00": 322,
+    "AvatarSkin01": 74,
+    "AvatarSkin04": 957,
+    "AvatarSkin05": 315,
+    "AvatarSkin06": 355,
+    "AvatarSkin07": 317,
+    "AvatarSkin08": 350,
+    "AvatarSkin11": 740,
+    "AvatarSkin12": 432,
+    "AvatarSkin13": 304,
+    "AvatarSkin14": 737,
+    "AvatarSkin15": 434,
+    "AvatarSkin16": 305
+  },
+  "poses": {
+    "walk": {
+      "AvatarSkin00": 322,
+      "AvatarSkin01": 74,
+      "AvatarSkin04": 922,
+      "AvatarSkin05": 348,
+      "AvatarSkin06": 343,
+      "AvatarSkin07": 301,
+      "AvatarSkin08": 305,
+      "AvatarSkin11": 386,
+      "AvatarSkin12": 441,
+      "AvatarSkin13": 304,
+      "AvatarSkin14": 851,
+      "AvatarSkin15": 480,
+      "AvatarSkin16": 305
+    },
+    "run": {
+      "AvatarSkin00": 322,
+      "AvatarSkin01": 74,
+      "AvatarSkin04": 885,
+      "AvatarSkin05": 349,
+      "AvatarSkin06": 288,
+      "AvatarSkin07": 330,
+      "AvatarSkin08": 400,
+      "AvatarSkin10": 17,
+      "AvatarSkin11": 472,
+      "AvatarSkin12": 635,
+      "AvatarSkin13": 304,
+      "AvatarSkin14": 837,
+      "AvatarSkin15": 613,
+      "AvatarSkin16": 305
+    },
+    "sit": {
+      "AvatarSkin00": 322,
+      "AvatarSkin01": 74,
+      "AvatarSkin04": 644,
+      "AvatarSkin05": 355,
+      "AvatarSkin06": 600,
+      "AvatarSkin07": 360,
+      "AvatarSkin08": 602,
+      "AvatarSkin09": 61,
+      "AvatarSkin10": 55,
+      "AvatarSkin11": 872,
+      "AvatarSkin12": 1155,
+      "AvatarSkin13": 508,
+      "AvatarSkin14": 864,
+      "AvatarSkin15": 1146,
+      "AvatarSkin16": 515
+    },
+    "crouch": {
+      "AvatarSkin00": 322,
+      "AvatarSkin01": 74,
+      "AvatarSkin04": 692,
+      "AvatarSkin05": 345,
+      "AvatarSkin06": 288,
+      "AvatarSkin07": 348,
+      "AvatarSkin08": 286,
+      "AvatarSkin11": 501,
+      "AvatarSkin12": 745,
+      "AvatarSkin13": 304,
+      "AvatarSkin14": 505,
+      "AvatarSkin15": 736,
+      "AvatarSkin16": 305
+    }
+  },
+  "visible_rest": {
+    "AvatarSkin00": 322,
+    "AvatarHair1": 63,
+    "AvatarHair2": 201,
+    "AvatarHair3": 197,
+    "AvatarHair4": 236
+  },
+  "visible_poses": {
+    "walk": {
+      "AvatarSkin00": 322,
+      "AvatarHair1": 66,
+      "AvatarHair2": 207,
+      "AvatarHair3": 187,
+      "AvatarHair4": 236
+    },
+    "run": {
+      "AvatarSkin00": 322,
+      "AvatarHair1": 69,
+      "AvatarHair2": 208,
+      "AvatarHair3": 181,
+      "AvatarHair4": 236
+    },
+    "sit": {
+      "AvatarSkin00": 322,
+      "AvatarHair1": 83,
+      "AvatarHair2": 212,
+      "AvatarHair3": 210,
+      "AvatarHair4": 236
+    },
+    "crouch": {
+      "AvatarSkin00": 322,
+      "AvatarHair1": 77,
+      "AvatarHair2": 212,
+      "AvatarHair3": 206,
+      "AvatarHair4": 236
+    }
+  },
+  "clearance_params": [
+    0.315,
+    0.0,
+    0.315,
+    0.135
+  ],
+  "approved": false,
+  "exported_triangles": 13980,
+  "exported_bytes": 708300,
+  "note": "Collision tests performed after decimation and weight pruning. Private draft only."
+}
