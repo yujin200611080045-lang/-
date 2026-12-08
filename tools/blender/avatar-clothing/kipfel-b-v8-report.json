@@ -1,0 +1,133 @@
+{
+  "vertices": 1512,
+  "triangles": 3002,
+  "uv_layers": 1,
+  "weighted_vertices": 1512,
+  "rest": {
+    "AvatarSkin00": 317,
+    "AvatarSkin01": 82,
+    "AvatarSkin04": 983,
+    "AvatarSkin05": 316,
+    "AvatarSkin06": 358,
+    "AvatarSkin07": 316,
+    "AvatarSkin08": 358,
+    "AvatarSkin11": 777,
+    "AvatarSkin12": 460,
+    "AvatarSkin13": 303,
+    "AvatarSkin14": 772,
+    "AvatarSkin15": 460,
+    "AvatarSkin16": 303
+  },
+  "poses": {
+    "walk": {
+      "AvatarSkin00": 317,
+      "AvatarSkin01": 82,
+      "AvatarSkin04": 949,
+      "AvatarSkin05": 348,
+      "AvatarSkin06": 338,
+      "AvatarSkin07": 301,
+      "AvatarSkin08": 318,
+      "AvatarSkin11": 439,
+      "AvatarSkin12": 488,
+      "AvatarSkin13": 303,
+      "AvatarSkin14": 883,
+      "AvatarSkin15": 510,
+      "AvatarSkin16": 303
+    },
+    "run": {
+      "AvatarSkin00": 317,
+      "AvatarSkin01": 81,
+      "AvatarSkin04": 909,
+      "AvatarSkin05": 354,
+      "AvatarSkin06": 290,
+      "AvatarSkin07": 334,
+      "AvatarSkin08": 396,
+      "AvatarSkin11": 583,
+      "AvatarSkin12": 660,
+      "AvatarSkin13": 303,
+      "AvatarSkin14": 843,
+      "AvatarSkin15": 628,
+      "AvatarSkin16": 303
+    },
+    "sit": {
+      "AvatarSkin00": 317,
+      "AvatarSkin01": 80,
+      "AvatarSkin04": 655,
+      "AvatarSkin05": 360,
+      "AvatarSkin06": 602,
+      "AvatarSkin07": 360,
+      "AvatarSkin08": 604,
+      "AvatarSkin09": 58,
+      "AvatarSkin10": 57,
+      "AvatarSkin11": 832,
+      "AvatarSkin12": 1187,
+      "AvatarSkin13": 511,
+      "AvatarSkin14": 832,
+      "AvatarSkin15": 1166,
+      "AvatarSkin16": 517
+    },
+    "crouch": {
+      "AvatarSkin00": 317,
+      "AvatarSkin01": 82,
+      "AvatarSkin04": 709,
+      "AvatarSkin05": 348,
+      "AvatarSkin06": 292,
+      "AvatarSkin07": 348,
+      "AvatarSkin08": 290,
+      "AvatarSkin11": 583,
+      "AvatarSkin12": 759,
+      "AvatarSkin13": 303,
+      "AvatarSkin14": 583,
+      "AvatarSkin15": 760,
+      "AvatarSkin16": 303
+    }
+  },
+  "visible_rest": {
+    "AvatarSkin00": 317,
+    "AvatarHair1": 63,
+    "AvatarHair2": 207,
+    "AvatarHair3": 207,
+    "AvatarHair4": 232
+  },
+  "visible_poses": {
+    "walk": {
+      "AvatarSkin00": 317,
+      "AvatarHair1": 67,
+      "AvatarHair2": 214,
+      "AvatarHair3": 195,
+      "AvatarHair4": 232
+    },
+    "run": {
+      "AvatarSkin00": 317,
+      "AvatarHair1": 69,
+      "AvatarHair2": 217,
+      "AvatarHair3": 190,
+      "AvatarHair4": 232
+    },
+    "sit": {
+      "AvatarSkin00": 317,
+      "AvatarHair1": 89,
+      "AvatarHair2": 224,
+      "AvatarHair3": 224,
+      "AvatarHair4": 232
+    },
+    "crouch": {
+      "AvatarSkin00": 317,
+      "AvatarHair1": 77,
+      "AvatarHair2": 221,
+      "AvatarHair3": 221,
+      "AvatarHair4": 232
+    }
+  },
+  "clearance_params": [
+    0.315,
+    0.0,
+    0.315,
+    0.135
+  ],
+  "approved": false,
+  "exported_triangles": 24104,
+  "exported_vertices": 13604,
+  "embedded_images": 1,
+  "note": "Collision counts measured on subdivided thickened geometry; not directly comparable to previous mesh topology. No release authorization or visual approval."
+}
