@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.53</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.54</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -896,6 +896,43 @@ html:has(#shell > .socialpage[data-tab="me"][data-wallpaper="me"]) body,#shell:h
 #shell .beDesktop .beStripStage[data-width="full"]{width:calc(100% + 30px);margin-left:-15px}
 .beStripEditorPreview{height:115px;padding:12px;background:linear-gradient(145deg,#606863,#242b28);background-size:cover;background-position:center;border-radius:10px;margin-bottom:16px}
 #shell .beWidgetPreview .beStripStage{height:60px}.beStripEditor input[type=checkbox]{width:auto}
+</style><style>
+#shell .mepage{padding-top:46px;align-content:start}
+#shell .mepage .meidentityviewport{overflow:hidden}
+#shell .mepage .meidentitycard{grid-template-rows:1fr}
+#shell .mepage .meavatar{grid-row:1}
+#shell .mepage .meidentitytext{align-self:center}
+#shell button.beMeSnow{position:absolute;z-index:4;right:clamp(14px,5vw,26px);top:0;width:48px;height:78px;padding:0;margin:0;border:0;background:transparent;color:#f5faff;filter:drop-shadow(0 2px 4px #0005);transform-origin:50% 0;animation:beMeSnowSway 5s ease-in-out infinite}
+#shell .beMeSnow svg{width:100%;height:100%;max-width:none;overflow:visible}
+#shell .beMeSnow:active{transform:scale(.94)}
+@keyframes beMeSnowSway{0%,100%{rotate:-3deg}50%{rotate:3deg}}
+#shell .beMeDrawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(83vw,330px);max-width:none;height:100dvh;max-height:none;padding:0;border:0;border-radius:26px 0 0 26px;background:rgb(25 27 30 / .60);color:#fff;box-shadow:-10px 0 40px #0003;backdrop-filter:blur(28px) saturate(1.25);-webkit-backdrop-filter:blur(28px) saturate(1.25);overflow:auto;overscroll-behavior:contain;animation:beMeDrawerIn .3s cubic-bezier(.2,.8,.2,1)}
+#shell .beMeDrawer::backdrop{background:#0002;animation:beMeDrawerFade .3s ease}
+@keyframes beMeDrawerIn{from{transform:translateX(100%);opacity:.55}to{transform:translateX(0);opacity:1}}
+@keyframes beMeDrawerFade{from{opacity:0}to{opacity:1}}
+#shell .beMeDrawerBody{padding:calc(env(safe-area-inset-top,0px) + 32px) 18px calc(env(safe-area-inset-bottom,0px) + 22px);display:grid;gap:24px}
+#shell .beMeDrawer header{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#shell .beMeDrawer h2{font-size:23px;font-weight:400;margin:4px 0 0}
+#shell .beMeDrawer small{display:block;font-size:10px;letter-spacing:.12em;color:#ffffffa8}
+#shell .beMeDrawer button{border:0;background:transparent;color:inherit;margin:0;font:inherit;box-shadow:none}
+#shell .beMeDrawer header button{font-size:24px;width:36px;height:36px;padding:0;border-radius:50%;background:#ffffff12}
+#shell .beMeDrawerIdentity{display:flex;align-items:center;gap:12px;padding:10px 0 15px;border-bottom:1px solid #ffffff20}
+#shell .beMeDrawerIdentity strong{font-size:17px;font-weight:400}
+#shell .beMeDrawerIdentity small{margin-top:4px}
+#shell .beMeDrawerAvatar,#shell .beMeMaskAvatar{flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#ffffff18}
+#shell .beMeMaskAvatar{width:30px;height:30px}
+#shell :is(.beMeDrawerAvatar,.beMeMaskAvatar) img{width:100%;height:100%;object-fit:cover}
+#shell .beMeDrawerGroup{display:grid;gap:3px}
+#shell .beMeDrawerGroup>small{margin:0 0 6px 6px}
+#shell .beMeDrawerGroup button{display:grid;grid-template-columns:24px minmax(0,1fr) 12px;align-items:center;gap:11px;text-align:left;padding:11px 7px;min-height:44px;width:100%;border-radius:9px}
+#shell .beMeDrawerGroup button:active{background:#ffffff20}
+#shell .beMeDrawerGroup svg{width:22px;height:22px}
+#shell .beMeDrawerGroup i{font-style:normal;opacity:.7;text-align:right}
+#shell .beMeMaskList{display:grid;gap:2px;margin:0 0 6px 6px;padding:4px;background:#ffffff0b;border-radius:10px}
+#shell .beMeMaskList[hidden]{display:none}
+#shell .beMeMaskList button{grid-template-columns:30px minmax(0,1fr) 12px;font-size:13px}
+#shell .beMeMaskList button[aria-pressed=true]{background:#ffffff16}
+@media(prefers-reduced-motion:reduce){#shell button.beMeSnow,#shell .beMeDrawer,#shell .beMeDrawer::backdrop{animation:none}}
 </style></head><body><main hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-label="be 原创手绘字形锁屏"><rect width="390" height="844" fill="#000"/><g id="mark" fill="#fff" transform="translate(0 35) translate(195 422) scale(1.08) translate(-195 -422) translate(0 -40)"><g transform="translate(-5 101)"><path d="M239 -4 C175 57 89 132 25 198 C-23 246 -63 290 -47 307 C-29 329 72 316 155 294 C261 265 370 218 400 174 C417 150 402 130 378 119 C304 84 112 139 -66 258 C112 143 303 88 377 122 C399 132 413 150 396 172 C363 211 255 257 151 285 C72 307 -22 326 -39 305 C-54 285 -14 244 32 198 C94 131 176 58 239 -4 Z"/></g><g transform="translate(-5 436)"><path d="M399 37 C309 -3 168 56 69 143 C15 190 -12 235 2 267 C21 312 120 325 246 309 C322 300 382 280 410 260 C420 251 395 243 367 246 C350 247 339 250 327 254 C355 249 383 253 400 259 C371 277 317 292 245 300 C120 316 28 309 15 268 C3 235 30 191 76 145 C172 55 309 1 399 39 Z"/><path d="M404 99 C344 145 254 171 191 178 C145 183 125 176 136 151 C119 177 145 186 191 181 C266 174 349 146 404 101 Z"/></g></g><g id="threads" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round"></g><text id="word" x="195" y="422" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="76" font-weight="700" fill="white" opacity="0">be</text></svg></main><script>document.querySelector("main").addEventListener("touchmove",e=>e.preventDefault(),{passive:false});document.querySelector("main").addEventListener("wheel",e=>e.preventDefault(),{passive:false});</script><script>
 window.__beInitOpening=()=>{
 const mark=document.getElementById('mark'),svg=mark.ownerSVGElement,threads=document.getElementById('threads'),word=document.getElementById('word'),ns=svg.namespaceURI;
@@ -1427,7 +1464,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.53',
+      '导航栏位置检测 · V0.10.1.54',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -1644,21 +1681,27 @@ function meIcon(name){
  const paths={wallpaper:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.4"/><path d="m3 17 5-4 3 3 4-5 6 6"/>',heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',favorite:'<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1Z"/>',wallet:'<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M4 5V4a2 2 0 0 1 2-2h12M15 11h6v5h-6a2.5 2.5 0 0 1 0-5Z"/><path d="M16 13.5h.01"/>',sticker:'<circle cx="12" cy="12" r="9"/><path d="M8 14c2 3 6 3 8 0M8.5 9h.01M15.5 9h.01"/>'};
  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||'')+'</svg>';
 }
+
 function mePageBody(){
- const m=mask(),preview=mePreviewId||m.id;
- const cards=db.masks.map(x=>{
-  const selected=x.id===m.id;
-  return '<div class="meidentitycard" data-mask="'+esc(x.id)+'"><canvas class="meWindCanvas" aria-hidden="true"></canvas>'+avatarMarkup(x,'meavatar')+
-   '<div class="meidentitytext"><strong>'+esc(x.name)+'</strong><small>'+esc(typeof x.windAvatarText==='string'?x.windAvatarText:x.signature||'')+'</small></div>'+
-   '<div class="meWindTools"><button type="button" class="meheart'+(selected?' selected':'')+'" aria-label="'+(selected?'当前身份':'使用此面具')+
-   '" aria-pressed="'+selected+'" data-mid="'+esc(x.id)+'" onclick="confirmMeIdentity(this.dataset.mid)">'+meIcon('heart')+'</button><button type="button" class="meWindEdit" aria-label="编辑头像展示文字" data-mid="'+esc(x.id)+'" onclick="beEditWindAvatar(this.dataset.mid)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 16 12-12 4 4-12 12H4Z"/><path d="m13 7 4 4"/></svg></button></div></div>';
- });
- const links=[['favorites','mefavorite','favorite','收藏'],['wallet','mewallet','wallet','钱包'],['stickers','mestickers','sticker','表情包'],['socialwallpapers','mewallpapers','wallpaper','页面背景'],['momentslayout','memomentslayout','wallpaper','朋友圈布局']];
- return '<div class="mepage"><div class="mebackdrop" aria-hidden="true"><img id="meBackdropPhoto" alt=""></div><div class="meidentityviewport" id="meIdentityTrack" aria-label="左右滑动浏览面具" onscroll="rememberMeCard(this)">'+cards.join('')+'</div>'+
-  '<div class="medots" id="meDots" aria-hidden="true">'+db.masks.map(x=>'<i class="'+(x.id===preview?'visible':'')+'"></i>').join('')+'</div>'+
-  '<div class="meglasslinks">'+links.map(([app,cls,icon,label])=>
-   '<button type="button" class="'+cls+'" onclick="openApp(\''+app+'\')">'+meIcon(icon)+'<span>'+label+'</span></button>'
-  ).join('')+'</div></div>';
+ const x=mask();
+ const snow='<svg viewBox="0 0 48 78" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 0v22" stroke-width=".8" stroke-dasharray="1 2"/><circle cx="24" cy="24" r="2.6" stroke-width="1"/><g stroke-width="1.6" transform="translate(24 49)">'+Array.from({length:6},(_,i)=>'<g transform="rotate('+i*60+')"><path d="M0 0V-21M0-15l-6 5M0-15l6 5M0-8l-5 4M0-8l5 4"/><circle cx="0" cy="-21" r="1.5" fill="currentColor" stroke="none"/></g>').join('')+'<circle r="3" fill="currentColor" stroke="none"/></g></svg>';
+ return '<div class="mepage"><div class="mebackdrop" aria-hidden="true"><img id="meBackdropPhoto" alt=""></div><button type="button" class="beMeSnow" aria-label="打开我的功能菜单" aria-haspopup="dialog" onclick="beOpenMeDrawer()">'+snow+'</button><div class="meidentityviewport" id="meIdentityTrack" aria-label="当前面具"><div class="meidentitycard" data-mask="'+esc(x.id)+'"><canvas class="meWindCanvas" aria-hidden="true"></canvas>'+avatarMarkup(x,'meavatar')+'<div class="meidentitytext"><strong>'+esc(x.name)+'</strong><small>'+esc(typeof x.windAvatarText==='string'?x.windAvatarText:x.signature||'')+'</small></div></div></div></div>';
+}
+function beOpenMeDrawer(){
+ if(document.querySelector('.beMeDrawer'))return;
+ const m=mask(),links=[['favorites','favorite','收藏'],['wallet','wallet','钱包'],['stickers','sticker','表情包'],['socialwallpapers','wallpaper','页面背景'],['momentslayout','wallpaper','朋友圈布局']];
+ const dialog=document.createElement('dialog');dialog.className='beMeDrawer';dialog.setAttribute('aria-label','我的功能菜单');
+ const icon=k=>window.__beDesktop.tablerSvg(k);
+ dialog.innerHTML='<div class="beMeDrawerBody"><header><div><small>PERSONAL / SPACE</small><h2>我的空间</h2></div><button type="button" data-close aria-label="关闭菜单">×</button></header><div class="beMeDrawerIdentity">'+avatarMarkup(m,'beMeDrawerAvatar')+'<div><strong>'+esc(m.name)+'</strong><small>当前面具</small></div></div><div class="beMeDrawerGroup"><small>IDENTITY / 身份</small><button type="button" data-switch aria-expanded="false">'+icon('masks')+'<span>更换面具</span><i>›</i></button><div class="beMeMaskList" hidden>'+db.masks.map(x=>'<button type="button" data-mask-id="'+esc(x.id)+'" aria-pressed="'+(x.id===m.id)+'">'+avatarMarkup(x,'beMeMaskAvatar')+'<span>'+esc(x.name)+'</span><i>'+(x.id===m.id?'✓':'')+'</i></button>').join('')+'</div><button type="button" data-edit>'+icon('user')+'<span>编辑展示文字</span><i>›</i></button></div><div class="beMeDrawerGroup"><small>COLLECTION / 功能</small>'+links.map(([app,k,label])=>'<button type="button" data-app="'+app+'">'+meIcon(k)+'<span>'+label+'</span><i>›</i></button>').join('')+'</div></div>';
+ shell.append(dialog);
+ const close=(action)=>{dialog.close();if(action)action()};
+ dialog.querySelector('[data-close]').onclick=()=>close();
+ dialog.querySelector('[data-switch]').onclick=e=>{const list=dialog.querySelector('.beMeMaskList');list.hidden=!list.hidden;e.currentTarget.setAttribute('aria-expanded',String(!list.hidden))};
+ dialog.querySelector('[data-edit]').onclick=()=>close(()=>beEditWindAvatar(m.id));
+ for(const btn of dialog.querySelectorAll('[data-app]'))btn.onclick=()=>close(()=>openApp(btn.dataset.app));
+ for(const btn of dialog.querySelectorAll('[data-mask-id]'))btn.onclick=()=>close(()=>confirmMeIdentity(btn.dataset.maskId));
+ dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }
 function rememberMeCard(track){
  const cards=[...track.children];if(!cards.length)return;
@@ -1738,8 +1781,7 @@ function beEditWindAvatar(id){
 }
 function positionMeCard(){
  const track=$('meIdentityTrack');if(!track)return;
- const id=db.masks.some(x=>x.id===mePreviewId)?mePreviewId:db.mid;
- const index=Math.max(0,db.masks.findIndex(x=>x.id===id));track.scrollLeft=index*track.clientWidth;rememberMeCard(track);beMountWindAvatars(track);
+ track.scrollLeft=0;rememberMeCard(track);beMountWindAvatars(track);
 }
 async function confirmMeIdentity(id){
  if(id===db.mid)return;
@@ -3475,7 +3517,7 @@ async function beReceiveCognitiveEvent(scope,event,delta={}){
  return true;
 }
 function renderApp(){beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='cognitivehub'){beCognitivePage();return}if(view==='offline'||view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorysettings'||view==='memorybucket'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='social'){socialPage();return}if(view==='researchdetail'){individualPage();return}if(view==='research'){researchPage();return}if(view==='corpus'){corpusPage();if(!corpusLoaded&&!corpusBusy)corpusRefresh();return}if(view==='individual'){individualPage();return}if(view==='dia'){diaPage();return}if(view==='persona'){personaPage();return}if(view==='home'){beHomePage();return}
-if(view==='settings'){shell.innerHTML=header('设置')+'<p id="updateInfo" class="meta">当前版本 V0.10.1.53</p><button onclick="checkBeUpdate(true)">检查更新</button><button onclick="openPhoneAccount()">账号与同步</button><button onclick="storageInfo()">本地储存用量</button><button onclick="showDockLayout()">检测导航栏位置</button><button onclick="openApp(\'presets\')">API 预设</button>';return}
+if(view==='settings'){shell.innerHTML=header('设置')+'<p id="updateInfo" class="meta">当前版本 V0.10.1.54</p><button onclick="checkBeUpdate(true)">检查更新</button><button onclick="openPhoneAccount()">账号与同步</button><button onclick="storageInfo()">本地储存用量</button><button onclick="showDockLayout()">检测导航栏位置</button><button onclick="openApp(\'presets\')">API 预设</button>';return}
 if(view==='presets'){const p=preset();shell.innerHTML=header('预设')+'<label>API 预设</label><select id="ps" onchange="db.pid=this.value;save();renderApp()">'+options(db.presets,p.id)+'</select><label>预设名称</label><input id="pn" value="'+esc(p.name)+'"><label>API Base URL（OpenAI 兼容）</label><input id="pu" placeholder="https://api.example.com/v1" value="'+esc(p.url)+'"><label>API Key</label><input id="pk" type="password" autocomplete="off" value="'+esc(keys[p.id]||'')+'"><label>模型名称</label><input id="pm" value="'+esc(p.model)+'"><button type="button" onclick="pullModels()">拉取模型列表</button><select id="modelList" hidden onchange="if(this.value)document.getElementById(\'pm\').value=this.value"></select><p id="modelStatus" class="meta"></p><label>Temperature <span id="tv">'+p.temperature+'</span></label><input id="pt" type="range" min="0" max="2" step=".05" value="'+p.temperature+'" oninput="$(\'tv\').textContent=this.value"><div class="actions"><button onclick="savePreset()">保存预设</button><button onclick="newPreset()">新建预设</button><button onclick="deletePreset()">删除</button></div><p class="meta">请求直接发送至填写的 API 服务；需支持浏览器跨域访问。</p><p id="status"></p>';return}
 if(view==='masks'){const m=maskEditor();shell.innerHTML=header('面具')+avatarEditor(m,'mask')+beLookEntry('mask',m)+'<label>编辑面具</label><select onchange="maskEditorId=this.value;renderApp()">'+options(db.masks,m.id)+'</select><label>面具名称</label><input id="mn" value="'+esc(m.name)+'"><label>个性签名</label><input id="msign" value="'+esc(m.signature||'')+'"><label>完整用户人设</label><textarea id="mp" placeholder="姓名、专业、兴趣、性格、关系等">'+esc(m.prompt)+'</textarea><label><input style="width:auto" id="mpub" type="checkbox" '+(m.public?'checked':'')+'> 向角色公开完整面具</label><p class="meta">关闭时由独立初始化请求筛选角色应知信息；修改仅影响新实验。</p><div class="actions"><button onclick="saveMask()">保存面具</button><button onclick="newMask()">新建面具</button><button onclick="deleteMask()">删除当前面具</button><button onclick="cleanupPersonalMasks(true)">仅保留觎烬</button></div><p id="status"></p>';return}
 
@@ -3868,6 +3910,6 @@ async function sendMessage(){const busy=experimentBusy();if(busy)return alert('�
  }catch(e){if(oldHub===undefined)delete db.cognitiveHub;else db.cognitiveHub=oldHub;db.history.length=oldLength;ev.length=oldEvLength;if(oldRel===undefined)delete live.relationships;else live.relationships=oldRel;if(oldStates===undefined)delete live.dynamicStates;else live.dynamicStates=oldStates;if(oldGlobal===undefined)delete live.globalDynamicState;else live.globalDynamicState=oldGlobal;if(oldPerson===undefined)delete live.personDynamics;else live.personDynamics=oldPerson;throw e}chatReplyActive=false;refreshChatTranscript();if(enabled&&historyFor(c,m).filter(x=>x.role==='assistant').length-a.cursor>=db.cogInterval){try{chatStatus='认知回顾中…';updateChatControls();await review(p,c,m,a);chatStatus=''}catch(e){finishGeneration('failed',e.message);chatStatus='认知回顾失败，聊天已保留';updateChatControls()}}}catch(e){if(cog?.context&&!committed)await beLogCognitiveFailure(cog.scope,'聊天',metrics,e,{context:cog.context,raw:result?.raw,messageIds:queued.map(row=>row.id)});chatStatus='回复失败，可再次点击回复';alert('回复失败，已发送的消息仍然保留：'+e.message)}finally{pending=false;chatReplyActive=false;updateChatControls()}}
 document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.target.closest?.('.beDesktop'))e.stopImmediatePropagation()},{capture:true,passive:true});
 </script><script type="text/plain" id="beVersionScript">
-(()=>{const version='10153';let checking=false,last='',latest='',deferred=false,offered='',busyBefore=false;function busy(){try{return !!(pending||reviewing||building||window.__beSavePending())}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');if(el)el.textContent='当前 V0.10.1.53 · 最新编号 '+(latest||'未知')+' · '+last}async function check(manual=false){if(checking||(!manual&&document.visibilityState==='hidden'))return;if(busy()){deferred=true;status('生成结束后检查');return}checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);target.searchParams.set('_update',String(Date.now()));if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),15000);setInterval(()=>{const b=busy();if((busyBefore||deferred)&&!b)check();busyBefore=b;if(last)status(last)},1000)})();
+(()=>{const version='10154';let checking=false,last='',latest='',deferred=false,offered='',busyBefore=false;function busy(){try{return !!(pending||reviewing||building||window.__beSavePending())}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');if(el)el.textContent='当前 V0.10.1.54 · 最新编号 '+(latest||'未知')+' · '+last}async function check(manual=false){if(checking||(!manual&&document.visibilityState==='hidden'))return;if(busy()){deferred=true;status('生成结束后检查');return}checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);target.searchParams.set('_update',String(Date.now()));if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),15000);setInterval(()=>{const b=busy();if((busyBefore||deferred)&&!b)check();busyBefore=b;if(last)status(last)},1000)})();
 </script>
 <script type="module" src="./phone-boot.mjs?v=53"></script></body></html>
