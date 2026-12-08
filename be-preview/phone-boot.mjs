@@ -5,7 +5,7 @@ import {mountCognitiveHub} from './cognitive-hub.mjs?v=4';
 import * as chatContrast from './chat-contrast.mjs?v=13';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs';
-import * as desktop from './phone-desktop.mjs?v=31';
+import * as desktop from './phone-desktop.mjs?v=32';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=3';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=3';
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
