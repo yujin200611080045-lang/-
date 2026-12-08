@@ -1,4 +1,4 @@
-import {CognitiveCore} from './cognitive-core.mjs?v=3';
+import {CognitiveCore} from './cognitive-core.mjs?v=6';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],
@@ -127,7 +127,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   if(module==='emotion')return [block('即时情绪',axes(state.emotion)),block('持续心境',axes(state.mood)),block('身体状态',state.body||empty)];
   if(module==='relationships')return [block('当前对象 · '+mask.name,entries(state.relationshipProfile,row=>detail(row))),block('关系状态',axes(state.relationships))];
   if(module==='motivation')return [block('需求与目标',axes(state.motivation))];
-  if(module==='self')return [block('自我认知与候选',entries(state.self,row=>detail(row)))];
+  if(module==='self')return [block('自我认知与候选',entries(state.self,row=>detail(row))),block('经验形成的认知',entries(state.beliefs??[],row=>rawDetails(row.text+' · '+row.scope+' · 置信 '+row.confidence,row)))];
   if(module==='subconscious')return [block('潜在认知候选',entries(state.subconscious,row=>detail(row,
    '强度 '+readable(row.strength)+' · 置信 '+readable(row.confidence)+' · 自我察觉 '+readable(row.awareness)+' · '+(row.converted?'已转化':'候选'))))];
   const index=new Map(view.events.map(event=>[event.id,event]));
