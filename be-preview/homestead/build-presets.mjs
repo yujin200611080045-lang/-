@@ -39,6 +39,8 @@ function makeLevel(spec,index,id,opened){
   roof:{type:'gable',material:roofMaterial,color,pitch},
  };
  const roomByCell=new Map(),rooms=new Map();
+ const stairRun=spec.stair?floorStair(spec.stair,level.height+floorSlab):null;
+ const blocked=new Set([...opened,...(stairRun?.cells??[])]);
  for(const {name,x,z,w,d} of spec.rooms){
   if(!rooms.has(name))rooms.set(name,[]);
   for(let j=z;j<z+d;j++)for(let i=x;i<x+w;i++){
@@ -49,8 +51,8 @@ function makeLevel(spec,index,id,opened){
  }
  for(const [x,z] of spec.voids??[])level.holes[cellKey(x,z)]=true;
  for(const [name,keys] of rooms){
-  const listed=keys.filter(key=>!opened.has(key)&&!level.holes[key]);
-  if(listed.length)level.rooms[listed[Math.floor((listed.length-1)/2)]]=name;
+  const listed=keys.filter(key=>!blocked.has(key)&&!level.holes[key]);
+  if(listed.length)level.rooms[stairRun&&listed.includes(stairRun.enter)?stairRun.enter:listed[Math.floor((listed.length-1)/2)]]=name;
  }
  const borders=new Map(),outside=new Map();
  for(const [key,room] of roomByCell){
@@ -59,17 +61,20 @@ function makeLevel(spec,index,id,opened){
    const other=edgeCells(edge).find(item=>item!==key),neighbor=roomByCell.get(other);
    if(!neighbor){
     if(!outside.has(room))outside.set(room,[]);
-    if(!opened.has(key)&&!level.holes[key])outside.get(room).push(edge);
+    if(!blocked.has(key)&&!level.holes[key])outside.get(room).push(edge);
    }else if(room!==neighbor&&!borders.has(edge)){
     level.walls[edge]=wall();
-    if(!opened.has(key)&&!opened.has(other)&&!level.holes[key]&&!level.holes[other])borders.set(edge,[room,neighbor]);
+    if(!opened.has(key)&&!blocked.has(other)&&!level.holes[key]&&!level.holes[other])borders.set(edge,[room,neighbor]);
    }
   }
  }
  for(const [first,second] of spec.doors){
   const options=[...borders].filter(([,names])=>names.includes(first)&&names.includes(second));
   if(!options.length)throw new Error(id+'：房间之间缺少可用门位 '+first+' / '+second);
-  level.walls[options[Math.floor(options.length/2)][0]]={...wall('door'),mode:'slide'};
+  const landing=stairRun&&options.find(([edge])=>edgeCells(edge).includes(stairRun.enter));
+  level.walls[(landing??options[Math.floor(options.length/2)])[0]]={...wall('door'),mode:'slide'};
+  const far=stairRun&&options.find(([edge])=>edgeCells(edge).includes(stairRun.exit));
+  if(landing&&far&&far!==landing)level.walls[far[0]]={...wall('door'),mode:'slide'};
  }
  if(spec.entry)level.walls[spec.entry]=wall('door');
  for(const [name,edges] of outside){

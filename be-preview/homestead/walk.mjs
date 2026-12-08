@@ -2,7 +2,7 @@ import * as THREE from '../park-vendor/three.module.js';
 import {clamp,pond} from './terrain.mjs?v=6';
 
 import {walkingContact} from './walk-contact.mjs?v=3';
-import {paceFor,readWalkSettings,verticalFov,walkDefaults} from './walk-settings.mjs?v=1';
+import {paceFor,readWalkSettings,verticalFov,walkDefaults} from './walk-settings.mjs?v=2';
 const keyActions=new Map([
  ['w','forward'],['arrowup','forward'],['s','back'],['arrowdown','back'],
  ['a','left'],['d','right'],['arrowleft','turnLeft'],['arrowright','turnRight'],
@@ -188,3 +188,4 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  reset();
  return {camera,resize,update,placement,reset,setActive,stop,revalidate,setSettings};
 }
+
