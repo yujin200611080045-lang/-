@@ -1,4 +1,4 @@
-import {createCharacterExperiment} from './character-experiment.mjs?v=1';
+import {createCharacter3D} from './character-3d.mjs?v=1';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=7';
@@ -95,7 +95,7 @@ export function mountIsland(stage,state,signal,onStatus){
   let camera=orbit,shadowX=Infinity,shadowZ=Infinity;
   let profile=qualityProfiles[state.quality],firstSize=true,dirty=true,lost=false,paused=false,last=0;
   let currentWidth=0,currentHeight=0,currentRatio=0,active=false,lastPlants;
- const character=createCharacterExperiment(scene,world,()=>{dirty=true});resources.push(character.dispose);
+ const character=createCharacter3D(scene,world,()=>{dirty=true});resources.push(character.dispose);
   furnishing.sync(furniture,buildings);
   loop=createFrameLoop(render,()=>dirty||active?profile.activeFps:profile.idleFps);
   function resize(){
@@ -217,7 +217,7 @@ export function mountIsland(stage,state,signal,onStatus){
    world,pick,ground,setQuality,
    characterEnable(value){character.enable(value,camera.placement());dirty=true},
    characterGo(x,y){return character.go(ground(x,y))},
-   characterWave(){character.wave();dirty=true},
+   characterLook(value){character.setLook(value);dirty=true},
    snapshotAnimals(next){
     const outdoor=outdoorOf(next);
     if(!outdoor.animals.length)return next;

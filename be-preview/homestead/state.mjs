@@ -14,8 +14,10 @@ export const qualityProfiles={
 export function readIsland(home,defaultQuality='medium'){
  const save=home?.island;
  if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,objects:{},inventory:{},tools:readTools(),walk:readWalkSettings(),haptics:true,blueprints:[],buildings:[],outdoor:readOutdoor(),furniture:readFurniture()};
+ const {characterExperiment,...preserved}=save;
  return {
-  ...save,
+  ...preserved,
+  characterEnabled:save.characterEnabled??(characterExperiment===true),
   ...readBuildingData(save),
   outdoor:readOutdoor(save.outdoor),
   furniture:readFurniture(save.furniture),

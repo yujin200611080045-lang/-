@@ -1,7 +1,8 @@
+import {normalizeLook} from '../avatar-look.mjs';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=1';
-import {mountIsland} from './scene.mjs?v=19';
+import {mountIsland} from './scene.mjs?v=20';
 import {attachOutdoor} from './outdoor-ui.mjs?v=5';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=17';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=18';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=10';
 import {createFurnitureApp} from './furniture-app.mjs?v=3';
@@ -30,12 +31,15 @@ export function startHomestead(stage,{home,save,signal}){
   '<button type="button" data-walk-defaults>恢复第一人称默认设置</button></fieldset>';
  formStatus.before(walkPanel);
  const characterPanel=document.createElement('details');
- characterPanel.innerHTML='<summary>人物实验（正面骨骼原型）</summary><label><input type="checkbox" data-character-enabled> 启用测试人物</label><p>当前为正面独立关节素材测试，方向素材与家具互动仍在制作。浏览模式点击地面移动。</p><button type="button" data-character-wave>挥手</button>';
+ characterPanel.innerHTML='<summary>3D人物与衣柜</summary><label><input type="checkbox" data-character-enabled> 显示人物</label><label>服装 <select data-look="outfit"><option value="casual">短袖短裤</option><option value="long">长袖长裤</option></select></label><label>上衣 <input type="color" data-look="topColor"></label><label>下装 <input type="color" data-look="bottomColor"></label><label>鞋子 <input type="color" data-look="shoes"></label><p>浏览模式点击地面移动。保存设置后保留穿搭。</p>';
  formStatus.before(characterPanel);
  const characterToggle=characterPanel.querySelector('[data-character-enabled]');
- characterToggle.checked=island.characterExperiment===true;
+ const lookControls=[...characterPanel.querySelectorAll('[data-look]')];
+ let characterLook=normalizeLook(island.characterLook);
+ function syncCharacter(){characterToggle.checked=island.characterEnabled===true;characterLook=normalizeLook(island.characterLook);for(const el of lookControls)el.value=characterLook[el.dataset.look];world?.characterLook(characterLook);world?.characterEnable(characterToggle.checked)}
+ syncCharacter();
  characterToggle.addEventListener('change',()=>world?.characterEnable(characterToggle.checked),{signal});
- characterPanel.querySelector('[data-character-wave]').onclick=()=>world?.characterWave();
+ for(const el of lookControls)el.addEventListener('input',()=>{characterLook=normalizeLook({...characterLook,[el.dataset.look]:el.value});world?.characterLook(characterLook)},{signal});
  let characterTap=null;
  canvas.addEventListener('pointerdown',e=>{if(characterToggle.checked&&!firstPerson&&!stage.dataset.buildMode&&!world?.isHarvesting)characterTap={id:e.pointerId,x:e.clientX,y:e.clientY};else characterTap=null},{signal});
  canvas.addEventListener('pointerup',e=>{const p=characterTap;characterTap=null;if(p&&p.id===e.pointerId&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<7){if(!world?.characterGo(e.clientX,e.clientY))announce(stage,'该位置暂时不可到达')}},{signal});
@@ -116,7 +120,7 @@ export function startHomestead(stage,{home,save,signal}){
  dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()},{signal});
  dialog.addEventListener('close',()=>{
   resetClear();
-  characterToggle.checked=island.characterExperiment===true;world?.characterEnable(characterToggle.checked);
+  syncCharacter();
   fields.quality.value=island.quality;
   fields.haptics.checked=island.haptics;
   fields.roomName.value=home?.name??'';
@@ -136,7 +140,7 @@ export function startHomestead(stage,{home,save,signal}){
    ...home,
    name:fields.roomName.value.trim(),
    note:fields.note.value.trim(),
-   island:{...island,quality:fields.quality.value,haptics:fields.haptics.checked,walk:walkValues(),characterExperiment:characterToggle.checked},
+   island:{...island,quality:fields.quality.value,haptics:fields.haptics.checked,walk:walkValues(),characterEnabled:characterToggle.checked,characterLook},
   };
   controls.forEach(control=>{control.disabled=true});
   try{
@@ -168,7 +172,7 @@ export function startHomestead(stage,{home,save,signal}){
  }
  try{
   world=mountIsland(stage,island,signal,showStatus);
-  world.characterEnable(characterToggle.checked);
+  syncCharacter();
   const enterOverview=()=>{
    const location=world.cameraLocation();
    if(firstPerson)view.onclick();
