@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.73</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.74</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -1090,6 +1090,14 @@ html:has(#shell > .socialpage[data-tab="me"][data-wallpaper="me"]) body,#shell:h
 #shell .beRoleFeed form button{background:#ffffff15;border:0;color:#fff;padding:10px 14px;border-radius:12px}
 #shell .beRoleFeed form>small{display:block;font-size:11px;color:#ffffffb0;margin-top:9px}
 #shell .beRoleFeed form label{color:#fff}
+</style><style>
+#shell .beMyMomentsEntry{margin-bottom:0}
+#shell .beMyMomentsEntry + .beAnonymousEntry{margin-top:18px}
+#shell .beMyMomentsPage>.socialbody{padding-bottom:max(24px,var(--be-safe-bottom))}
+#shell .beMyMomentsPage .beMyMomentsBack{position:absolute;z-index:5;top:max(44px,var(--be-safe-top));left:12px;border:0;background:transparent;color:#fff;font-size:30px;padding:5px 10px;text-shadow:0 1px 6px #0009}
+#shell .beMixedMoments .beMixedMoment{gap:10px}
+#shell .beMixedMoments .beMixedMoment>.socialavatar{width:44px;height:44px;border:0}
+#shell .beMixedMoments .momentauthor{font-weight:400}
 </style></head><body><main hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-label="be 原创手绘字形锁屏"><rect width="390" height="844" fill="#000"/><g id="mark" fill="#fff" transform="translate(0 35) translate(195 422) scale(1.08) translate(-195 -422) translate(0 -40)"><g transform="translate(-5 101)"><path d="M239 -4 C175 57 89 132 25 198 C-23 246 -63 290 -47 307 C-29 329 72 316 155 294 C261 265 370 218 400 174 C417 150 402 130 378 119 C304 84 112 139 -66 258 C112 143 303 88 377 122 C399 132 413 150 396 172 C363 211 255 257 151 285 C72 307 -22 326 -39 305 C-54 285 -14 244 32 198 C94 131 176 58 239 -4 Z"/></g><g transform="translate(-5 436)"><path d="M399 37 C309 -3 168 56 69 143 C15 190 -12 235 2 267 C21 312 120 325 246 309 C322 300 382 280 410 260 C420 251 395 243 367 246 C350 247 339 250 327 254 C355 249 383 253 400 259 C371 277 317 292 245 300 C120 316 28 309 15 268 C3 235 30 191 76 145 C172 55 309 1 399 39 Z"/><path d="M404 99 C344 145 254 171 191 178 C145 183 125 176 136 151 C119 177 145 186 191 181 C266 174 349 146 404 101 Z"/></g></g><g id="threads" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round"></g><text id="word" x="195" y="422" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="76" font-weight="700" fill="white" opacity="0">be</text></svg></main><script>document.querySelector("main").addEventListener("touchmove",e=>e.preventDefault(),{passive:false});document.querySelector("main").addEventListener("wheel",e=>e.preventDefault(),{passive:false});</script><script>
 window.__beInitOpening=()=>{
 const mark=document.getElementById('mark'),svg=mark.ownerSVGElement,threads=document.getElementById('threads'),word=document.getElementById('word'),ns=svg.namespaceURI;
@@ -1714,7 +1722,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.73',
+      '导航栏位置检测 · V0.10.1.74',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -1750,9 +1758,9 @@ window.visualViewport?.addEventListener('resize',positionSocialDock);
 window.visualViewport?.addEventListener('scroll',positionSocialDock);
 window.addEventListener('resize',positionSocialDock);
 function beMomentsLayout(m=mask()){return ['fade','immersive','original'].includes(m.momentsLayout)?m.momentsLayout:'fade'}
-function momentsCover(m){
+function momentsCover(m,showAdd=true){
  const src=typeof m.momentsCover==='string'&&/^data:image\/jpeg;base64,/.test(m.momentsCover)?m.momentsCover:'';
- return '<div class="socialcover momentscover"><div class="momentscoverphoto">'+(src?'<img class="momentscoverimage" src="'+esc(src)+'" alt="">':'')+'<button type="button" class="momentscoverpick" aria-label="更换朋友圈背景" onclick="document.getElementById(\'momentsCoverFile\').click()"></button></div><div class="momentscoverprofile"><div class="momentsavatarwrap">'+avatarMarkup(m)+'<button type="button" class="momentsadd" aria-label="发布朋友圈" onclick="openMomentEditor()"><span class="momentsplus" aria-hidden="true"></span></button></div><strong>'+esc(m.name)+'</strong><small class="momentsLayoutSignature">'+esc(m.signature||'')+'</small></div><input id="momentsCoverFile" type="file" accept="image/*" hidden onchange="changeMomentsCover(this.files[0])"></div>';
+ return '<div class="socialcover momentscover"><div class="momentscoverphoto">'+(src?'<img class="momentscoverimage" src="'+esc(src)+'" alt="">':'')+'<button type="button" class="momentscoverpick" aria-label="更换朋友圈背景" onclick="document.getElementById(\'momentsCoverFile\').click()"></button></div><div class="momentscoverprofile"><div class="momentsavatarwrap">'+avatarMarkup(m)+(showAdd?'<button type="button" class="momentsadd" aria-label="发布朋友圈" onclick="openMomentEditor()"><span class="momentsplus" aria-hidden="true"></span></button>':'')+'</div><strong>'+esc(m.name)+'</strong><small class="momentsLayoutSignature">'+esc(m.signature||'')+'</small></div><input id="momentsCoverFile" type="file" accept="image/*" hidden onchange="changeMomentsCover(this.files[0])"></div>';
 }
 let momentsCoverSaving=false;
 async function changeMomentsCover(file){
@@ -1777,7 +1785,7 @@ async function changeMomentsCover(file){
   if(!db.masks.includes(m))return;
   if(file)m.momentsCover=result;else delete m.momentsCover;
   try{await save()}catch(e){if(old===undefined)delete m.momentsCover;else m.momentsCover=old;throw e}
-  if(view==='social'&&socialTab==='moments'&&mask()===m)socialPage();
+  if(momentPageActive()&&mask()===m)beRefreshMoments(shell.querySelector('.socialbody')?.scrollTop||0);
  }catch(e){alert('朋友圈背景保存失败：'+e.message)}
  finally{momentsCoverSaving=false;const input=document.getElementById('momentsCoverFile');if(input)input.value=''}
 }
@@ -1823,21 +1831,54 @@ function momentsFeed(m){
  if(!pinned.length&&!regular.length)return '<div class="socialempty">暂无朋友圈动态</div>';
  return '<div class="momentsfeed">'+(pinned.length?'<section class="momentpinned"><div class="momentpinlabel">置顶</div><div class="momentpintrack" aria-label="左右滑动查看置顶动态">'+pinned.map(momentPinnedCard).join('')+'</div></section>':'')+(regular.length?'<section class="momentregular">'+momentTimeline(regular,m)+'</section>':'')+'</div>';
 }
+
+function momentPageActive(){return view==='mymoments'||(view==='social'&&socialTab==='moments')}
+function beRefreshMoments(scroll=0){
+ if(!momentPageActive())return;
+ if(view==='mymoments')beMyMomentsPage();else socialPage();
+ const body=shell.querySelector('.socialbody');if(body)body.scrollTop=scroll;
+}
+function beMixedMomentRows(m){
+ const rows=momentsFor(m).map(post=>({post,owner:m,self:true}));
+ const seen=new Set();
+ for(const {c} of socialContacts()){
+  if(seen.has(c.id))continue;seen.add(c.id);
+  for(const post of beRoleProfileMoments(c,m))rows.push({post,owner:c,self:false});
+ }
+ return rows.sort((a,b)=>String(b.post.createdAt).localeCompare(String(a.post.createdAt)));
+}
+function beMixedMomentsFeed(m){
+ const rows=beMixedMomentRows(m);
+ if(!rows.length)return '<div class="socialempty">暂无朋友圈动态</div>';
+ return '<div class="momentsfeed beMixedMoments"><section class="momentregular">'+rows.map(({post:p,owner,self})=>
+ '<article class="momentpost beMixedMoment">'+avatarMarkup(owner)+'<div class="momentpostbody"><div class="momentauthor">'+esc(owner.name)+'</div>'+(p.text?'<p class="momenttext">'+esc(p.text)+'</p>':'')+momentPhotoMarkup(p)+'<div class="momentmeta"><time datetime="'+esc(p.createdAt)+'">'+esc(momentDate(p.createdAt))+'</time>'+(self?'<button class="momentmore" data-post="'+esc(p.id)+'" aria-label="动态操作" onclick="openMomentMenu(this.dataset.post)">···</button>':'')+'</div></div></article>').join('')+'</section></div>';
+}
+function beMyMomentsEntry(){
+ return '<section class="beAnonymous beAnonymousEntry beMyMomentsEntry"><button type="button" class="beAnonymousTitle" onclick="openApp(\'mymoments\')" aria-label="进入我的朋友圈"><div><small>PERSONAL / MOMENTS</small><h2>朋友圈</h2></div><span>♡ ›</span></button></section>';
+}
+function beMyMomentsPage(){
+ const m=mask(),layout=beMomentsLayout(m),image=beWallpaperImage(beWallpaperTarget('moments'));
+ shell.innerHTML='<div class="socialpage beMyMomentsPage" data-tab="moments"><div class="socialbody">'+momentsCover(m,false)+'<div class="beMomentsContent">'+momentsFeed(m)+'</div></div><button class="beMyMomentsBack" type="button" aria-label="返回我的页面" onclick="socialTab=\'me\';openApp(\'social\')">‹</button></div>';
+ const page=shell.querySelector('.beMyMomentsPage');
+ if(layout==='original'){beApplyWallpaper(page.querySelector('.beMomentsContent'),image,'moments');if(image)beApplyWallpaper(document.documentElement,image,'moments')}
+ else{page.dataset.momentsLayout=layout;beApplyFullWallpaper(page,image||(layout==='immersive'&&momentImageValid(m.momentsCover)?m.momentsCover:''),'moments')}
+}
+
 function closeMomentOverlay(){document.getElementById('momentOverlay')?.remove()}
 function momentOverlay(body,kind){
  closeMomentOverlay();const el=document.createElement('div');el.id='momentOverlay';el.className='momentoverlay '+kind;el.innerHTML=body;
  el.addEventListener('click',e=>{if(e.target===el)closeMomentOverlay()});shell.appendChild(el);
 }
 function openMomentDetail(id){
- if(view!=='social'||socialTab!=='moments'||momentSaving)return;
+ if(!momentPageActive()||momentSaving)return;
  const m=mask(),p=momentsFor(m).find(x=>x.id===id);if(!p)return;
  momentOverlay('<div class="momentdetailpanel" role="dialog" aria-label="朋友圈详情"><div class="momentdetailhead"><span>朋友圈详情</span><button aria-label="关闭" onclick="closeMomentOverlay()">×</button></div><div class="momentdetailauthor">'+avatarMarkup(m)+'<strong>'+esc(m.name)+'</strong></div>'+(p.text?'<p class="momenttext">'+esc(p.text)+'</p>':'')+momentPhotoMarkup(p)+'<div class="momentmeta"><time datetime="'+esc(p.createdAt)+'">'+esc(momentDate(p.createdAt))+'</time><button class="momentmore" data-post="'+esc(p.id)+'" aria-label="动态操作" onclick="openMomentMenu(this.dataset.post,true)">···</button></div></div>','momentdetailoverlay');
 }
 function openMomentMenu(id,fromDetail=false){
- if(view!=='social'||socialTab!=='moments'||momentSaving)return;
+ if(!momentPageActive()||momentSaving)return;
  const p=momentsFor().find(x=>x.id===id);if(!p)return;
  const attr=' data-post="'+esc(p.id)+'"';
- momentOverlay('<div class="momentmenu" role="dialog" aria-label="动态操作"><button'+attr+' onclick="momentMenuAction(\'pin\',this.dataset.post)">'+(p.pinnedAt?'取消置顶':'置顶')+'</button><button'+attr+' onclick="momentMenuAction(\'edit\',this.dataset.post)">编辑</button><button'+attr+' onclick="momentMenuAction(\'delete\',this.dataset.post)">删除</button><button'+(fromDetail?attr+' onclick="openMomentDetail(this.dataset.post)"':' onclick="closeMomentOverlay()"')+'>取消</button></div>','momentmenuoverlay');
+ momentOverlay('<div class="momentmenu" role="dialog" aria-label="动态操作">'+(view==='mymoments'?'<button'+attr+' onclick="momentMenuAction(\'pin\',this.dataset.post)">'+(p.pinnedAt?'取消置顶':'置顶')+'</button>':'')+'<button'+attr+' onclick="momentMenuAction(\'edit\',this.dataset.post)">编辑</button><button'+attr+' onclick="momentMenuAction(\'delete\',this.dataset.post)">删除</button><button'+(fromDetail?attr+' onclick="openMomentDetail(this.dataset.post)"':' onclick="closeMomentOverlay()"')+'>取消</button></div>','momentmenuoverlay');
 }
 function momentMenuAction(action,id){
  closeMomentOverlay();if(action==='pin')return toggleMomentPin(id);if(action==='edit')return openMomentEditor(id);if(action==='delete')return deleteMoment(id);
@@ -1851,13 +1892,13 @@ async function toggleMomentPin(id){
  const m=mask(),old=m.moments;let next;
  try{next=momentPinnedList(momentsFor(m),id,new Date().toISOString())}catch(e){return alert(e.message)}
  const scroll=shell.querySelector('.socialbody')?.scrollTop||0;momentSaving=true;m.moments=next;
- try{await save();if(view==='social'&&socialTab==='moments'){socialPage();const body=shell.querySelector('.socialbody');if(body)body.scrollTop=scroll}}catch(e){m.moments=old;alert('置顶设置保存失败：'+e.message)}
+ try{await save();if(momentPageActive())beRefreshMoments(scroll)}catch(e){m.moments=old;alert('置顶设置保存失败：'+e.message)}
  finally{momentSaving=false}
 }
 function openMomentEditor(id=null){
  if(momentSaving||momentImageBusy||experimentBusy())return alert('请等待当前操作完成');
  const m=mask(),p=id?momentsFor(m).find(x=>x.id===id):null;if(id&&!p)return;
- momentDraft={mid:m.id,id:p?.id||null,text:p?.text||'',images:p?momentImages(p).slice():[],dirty:false};
+ momentDraft={mid:m.id,id:p?.id||null,text:p?.text||'',images:p?momentImages(p).slice():[],dirty:false,returnView:view==='mymoments'?'mymoments':'social'};
  openApp('momenteditor');
 }
 function momentEditorPage(){
@@ -1898,7 +1939,7 @@ async function addMomentPhotos(input){
  }finally{momentImageBusy=false;if(view==='momenteditor'&&momentDraft===d){renderMomentDraftPhotos();if($('momentEditorStatus'))$('momentEditorStatus').textContent=errors.join('；')}}
 }
 function removeMomentPhoto(index){if(!momentDraft||momentImageBusy||momentSaving)return;momentDraft.images.splice(index,1);momentDraft.dirty=true;renderMomentDraftPhotos()}
-function returnToMoments(){momentDraft=null;socialTab='moments';openApp('social')}
+function returnToMoments(){const target=momentDraft?.returnView||'social';momentDraft=null;if(target==='social')socialTab='moments';openApp(target)}
 function closeMomentEditor(){
  if(momentImageBusy||momentSaving)return alert('请等待当前操作完成');
  if(momentDraft?.dirty&&!confirm('放弃尚未保存的内容？'))return;returnToMoments();
@@ -1923,7 +1964,7 @@ async function deleteMoment(id){
  if(momentSaving||experimentBusy())return alert('请等待当前操作完成');
  const m=mask(),old=m.moments;if(!momentsFor(m).some(p=>p.id===id)||!confirm('删除这条朋友圈？此操作不可撤销。'))return;
  momentSaving=true;m.moments=momentsFor(m).filter(p=>p.id!==id);
- try{await save();if(view==='social'&&socialTab==='moments')socialPage()}catch(e){m.moments=old;alert('删除失败：'+e.message)}
+ try{await save();if(momentPageActive())beRefreshMoments(shell.querySelector('.socialbody')?.scrollTop||0)}catch(e){m.moments=old;alert('删除失败：'+e.message)}
  finally{momentSaving=false}
 }
 function maskEditor(){return db.masks.find(m=>m.id===maskEditorId)||mask()}
@@ -1989,7 +2030,7 @@ async function beAnonymousDelete(id){
 function mePageBody(){
  const x=mask();
  const snow='<svg viewBox="0 0 48 78" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 0v22" stroke-width=".8" stroke-dasharray="1 2"/><circle cx="24" cy="24" r="2.6" stroke-width="1"/><g stroke-width="1.6" transform="translate(24 49)">'+Array.from({length:6},(_,i)=>'<g transform="rotate('+i*60+')"><path d="M0 0V-21M0-15l-6 5M0-15l6 5M0-8l-5 4M0-8l5 4"/><circle cx="0" cy="-21" r="1.5" fill="currentColor" stroke="none"/></g>').join('')+'<circle r="3" fill="currentColor" stroke="none"/></g></svg>';
- return '<div class="mepage"><div class="mebackdrop" aria-hidden="true"><img id="meBackdropPhoto" alt=""></div><button type="button" class="beMeSnow" aria-label="打开我的功能菜单" aria-haspopup="dialog" onclick="beOpenMeDrawer()">'+snow+'</button><div class="meidentityviewport" id="meIdentityTrack" aria-label="当前面具"><div class="meidentitycard" data-mask="'+esc(x.id)+'"><canvas class="meWindCanvas" aria-hidden="true"></canvas>'+avatarMarkup(x,'meavatar')+'<div class="meidentitytext"><strong>'+esc(x.name)+'</strong><small>'+esc(typeof x.windAvatarText==='string'?x.windAvatarText:x.signature||'')+'</small></div></div></div>'+beAnonymousEntry(x)+'</div>';
+ return '<div class="mepage"><div class="mebackdrop" aria-hidden="true"><img id="meBackdropPhoto" alt=""></div><button type="button" class="beMeSnow" aria-label="打开我的功能菜单" aria-haspopup="dialog" onclick="beOpenMeDrawer()">'+snow+'</button><div class="meidentityviewport" id="meIdentityTrack" aria-label="当前面具"><div class="meidentitycard" data-mask="'+esc(x.id)+'"><canvas class="meWindCanvas" aria-hidden="true"></canvas>'+avatarMarkup(x,'meavatar')+'<div class="meidentitytext"><strong>'+esc(x.name)+'</strong><small>'+esc(typeof x.windAvatarText==='string'?x.windAvatarText:x.signature||'')+'</small></div></div></div>'+beMyMomentsEntry()+beAnonymousEntry(x)+'</div>';
 }
 function beOpenMeDrawer(){
  if(document.querySelector('.beMeDrawer'))return;
@@ -2549,7 +2590,7 @@ function walletPage(){
    '<span>'+chatGiftAmount(gift.cents)+'</span></article>';
  }).join(''):'<p class="meempty">暂无往来记录</p>'));
 }
-function socialPage(){const m=mask(),label=socialTabs.find(([k])=>k===socialTab)?.[1]||'消息';let body='';if(socialTab==='messages'||socialTab==='contacts')body='<div class="socialsearch"><input type="search" aria-label="搜索" placeholder="搜索" value="'+esc(socialQuery)+'" oninput="socialSearch(this.value)"></div><div id="socialRows"'+(socialTab==='messages'?' class="socialmessage-list"':'')+'>'+socialRows()+'</div>';else if(socialTab==='moments')body=momentsCover(m)+'<div class="beMomentsContent">'+momentsFeed(m)+'</div>';else body=mePageBody();shell.innerHTML='<div class="socialpage'+(socialTab==='messages'?'':' social-under-dock')+'" data-tab="'+esc(socialTab)+'">'+(['me','moments'].includes(socialTab)?'':'<header class="socialhead">'+(socialTab==='messages'?'<button onclick="openApp(\'home\')" aria-label="返回桌面">‹</button>':'<span aria-hidden="true"></span>')+'<strong>'+label+'</strong>'+(socialTab==='contacts'?'<button onclick="openApp(\'cards\')" aria-label="管理角色">＋</button>':'<span></span>')+'</header>')+'<div class="socialbody">'+body+'</div><nav class="socialnav" aria-label="聊天导航">'+socialTabs.map(([k,t,i])=>'<button aria-current="'+(socialTab===k?'page':'false')+'" onclick="socialChoose(\''+k+'\')">'+window.__beDesktop.tablerSvg(i)+'<span>'+t+'</span></button>').join('')+'</nav></div>';positionSocialDock();
+function socialPage(){const m=mask(),label=socialTabs.find(([k])=>k===socialTab)?.[1]||'消息';let body='';if(socialTab==='messages'||socialTab==='contacts')body='<div class="socialsearch"><input type="search" aria-label="搜索" placeholder="搜索" value="'+esc(socialQuery)+'" oninput="socialSearch(this.value)"></div><div id="socialRows"'+(socialTab==='messages'?' class="socialmessage-list"':'')+'>'+socialRows()+'</div>';else if(socialTab==='moments')body=momentsCover(m)+'<div class="beMomentsContent">'+beMixedMomentsFeed(m)+'</div>';else body=mePageBody();shell.innerHTML='<div class="socialpage'+(socialTab==='messages'?'':' social-under-dock')+'" data-tab="'+esc(socialTab)+'">'+(['me','moments'].includes(socialTab)?'':'<header class="socialhead">'+(socialTab==='messages'?'<button onclick="openApp(\'home\')" aria-label="返回桌面">‹</button>':'<span aria-hidden="true"></span>')+'<strong>'+label+'</strong>'+(socialTab==='contacts'?'<button onclick="openApp(\'cards\')" aria-label="管理角色">＋</button>':'<span></span>')+'</header>')+'<div class="socialbody">'+body+'</div><nav class="socialnav" aria-label="聊天导航">'+socialTabs.map(([k,t,i])=>'<button aria-current="'+(socialTab===k?'page':'false')+'" onclick="socialChoose(\''+k+'\')">'+window.__beDesktop.tablerSvg(i)+'<span>'+t+'</span></button>').join('')+'</nav></div>';positionSocialDock();
  if(socialTab==='me'){
   const image=beWallpaperImage(beWallpaperTarget('me'));
   beApplyFullWallpaper(shell.querySelector('.socialpage'),image,'me');positionMeCard();
@@ -3973,8 +4014,8 @@ function beCouplePage(){
  for(const btn of shell.querySelectorAll('[data-remove]'))btn.onclick=()=>coupleRemoveDate(btn.dataset.remove);
 }
 
-function renderApp(){beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offline'||view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorysettings'||view==='memorybucket'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='social'){socialPage();return}if(view==='researchdetail'){individualPage();return}if(view==='research'){researchPage();return}if(view==='corpus'){corpusPage();if(!corpusLoaded&&!corpusBusy)corpusRefresh();return}if(view==='individual'){individualPage();return}if(view==='dia'){diaPage();return}if(view==='persona'){personaPage();return}if(view==='home'){beHomePage();return}
-if(view==='settings'){shell.innerHTML=header('设置')+'<p id="updateInfo" class="meta">当前版本 V0.10.1.73</p><button onclick="checkBeUpdate(true)">检查更新</button><button onclick="openPhoneAccount()">账号与同步</button><button onclick="storageInfo()">本地储存用量</button><button onclick="showDockLayout()">检测导航栏位置</button><button onclick="openApp(\'presets\')">API 预设</button>';return}
+function renderApp(){beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offline'||view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorysettings'||view==='memorybucket'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='social'){socialPage();return}if(view==='researchdetail'){individualPage();return}if(view==='research'){researchPage();return}if(view==='corpus'){corpusPage();if(!corpusLoaded&&!corpusBusy)corpusRefresh();return}if(view==='individual'){individualPage();return}if(view==='dia'){diaPage();return}if(view==='persona'){personaPage();return}if(view==='home'){beHomePage();return}
+if(view==='settings'){shell.innerHTML=header('设置')+'<p id="updateInfo" class="meta">当前版本 V0.10.1.74</p><button onclick="checkBeUpdate(true)">检查更新</button><button onclick="openPhoneAccount()">账号与同步</button><button onclick="storageInfo()">本地储存用量</button><button onclick="showDockLayout()">检测导航栏位置</button><button onclick="openApp(\'presets\')">API 预设</button>';return}
 if(view==='presets'){const p=preset();shell.innerHTML=header('预设')+'<label>API 预设</label><select id="ps" onchange="db.pid=this.value;save();renderApp()">'+options(db.presets,p.id)+'</select><label>预设名称</label><input id="pn" value="'+esc(p.name)+'"><label>API Base URL（OpenAI 兼容）</label><input id="pu" placeholder="https://api.example.com/v1" value="'+esc(p.url)+'"><label>API Key</label><input id="pk" type="password" autocomplete="off" value="'+esc(keys[p.id]||'')+'"><label>模型名称</label><input id="pm" value="'+esc(p.model)+'"><button type="button" onclick="pullModels()">拉取模型列表</button><select id="modelList" hidden onchange="if(this.value)document.getElementById(\'pm\').value=this.value"></select><p id="modelStatus" class="meta"></p><label>Temperature <span id="tv">'+p.temperature+'</span></label><input id="pt" type="range" min="0" max="2" step=".05" value="'+p.temperature+'" oninput="$(\'tv\').textContent=this.value"><div class="actions"><button onclick="savePreset()">保存预设</button><button onclick="newPreset()">新建预设</button><button onclick="deletePreset()">删除</button></div><p class="meta">请求直接发送至填写的 API 服务；需支持浏览器跨域访问。</p><p id="status"></p>';return}
 if(view==='masks'){const m=maskEditor();shell.innerHTML=header('面具')+avatarEditor(m,'mask')+beLookEntry('mask',m)+'<label>编辑面具</label><select onchange="maskEditorId=this.value;renderApp()">'+options(db.masks,m.id)+'</select><label>面具名称</label><input id="mn" value="'+esc(m.name)+'"><label>个性签名</label><input id="msign" value="'+esc(m.signature||'')+'"><label>完整用户人设</label><textarea id="mp" placeholder="姓名、专业、兴趣、性格、关系等">'+esc(m.prompt)+'</textarea><label><input style="width:auto" id="mpub" type="checkbox" '+(m.public?'checked':'')+'> 向角色公开完整面具</label><p class="meta">关闭时由独立初始化请求筛选角色应知信息；修改仅影响新实验。</p><div class="actions"><button onclick="saveMask()">保存面具</button><button onclick="newMask()">新建面具</button><button onclick="deleteMask()">删除当前面具</button><button onclick="cleanupPersonalMasks(true)">仅保留觎烬</button></div><p id="status"></p>';return}
 
