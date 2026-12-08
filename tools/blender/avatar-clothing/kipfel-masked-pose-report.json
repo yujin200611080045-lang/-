@@ -1,0 +1,47 @@
+{
+  "standing": {
+    "AvatarSkin00": 338,
+    "AvatarFace": 0,
+    "AvatarHair0": 0,
+    "AvatarHair1": 0,
+    "AvatarHair2": 52,
+    "AvatarHair3": 52,
+    "AvatarHair4": 13
+  },
+  "walk": {
+    "AvatarSkin00": 338,
+    "AvatarFace": 0,
+    "AvatarHair0": 0,
+    "AvatarHair1": 0,
+    "AvatarHair2": 52,
+    "AvatarHair3": 52,
+    "AvatarHair4": 13
+  },
+  "run": {
+    "AvatarSkin00": 338,
+    "AvatarFace": 0,
+    "AvatarHair0": 0,
+    "AvatarHair1": 0,
+    "AvatarHair2": 52,
+    "AvatarHair3": 52,
+    "AvatarHair4": 13
+  },
+  "sit": {
+    "AvatarSkin00": 338,
+    "AvatarFace": 0,
+    "AvatarHair0": 0,
+    "AvatarHair1": 0,
+    "AvatarHair2": 52,
+    "AvatarHair3": 52,
+    "AvatarHair4": 13
+  },
+  "crouch": {
+    "AvatarSkin00": 338,
+    "AvatarFace": 0,
+    "AvatarHair0": 0,
+    "AvatarHair1": 0,
+    "AvatarHair2": 52,
+    "AvatarHair3": 52,
+    "AvatarHair4": 13
+  }
+}
