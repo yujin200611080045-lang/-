@@ -103,3 +103,27 @@
 #shell .beScheduleApp{max-width:540px;margin:0 auto;padding-bottom:24px;text-align:left}
 #shell .beScheduleApp [data-course-add]{width:100%;min-height:42px;margin:10px 0}
 #shell .beScheduleApp form{margin:12px 0;padding:12px;border-radius:12px;background:#ffffff0a}
+
+/* Editorial course layout, independent from the existing glass stack. */
+#shell .beCourseText{height:100%;display:flex;flex-direction:column;justify-content:center;gap:clamp(3px,.65dvh,10px);padding:clamp(7px,1.4dvh,16px) clamp(12px,4vw,24px);overflow:hidden}
+#shell .beCourseTop{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;font-size:var(--be-course-meta-size,12px);line-height:1.2}
+#shell .beCourseDate{opacity:.78;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.045em}
+#shell .beCourseStatus{font-size:clamp(9px,2.8vw,12px);font-weight:500;max-width:62%;padding:3px 7px;border-radius:5px;background:color-mix(in srgb,currentColor 11%,transparent);line-height:1.2}
+#shell .beCourseName{font-size:var(--be-course-size,22px);font-weight:550;letter-spacing:.015em;line-height:1.2;font-family:inherit}
+#shell .beCourseWidget[data-course-font=system] .beCourseName{font-family:"Songti SC","Noto Serif SC",serif;font-weight:600}
+#shell .beCourseSchedule{min-width:0;align-items:center;gap:8px}
+#shell .beCourseTime{flex:none;font-size:clamp(12px,4vw,19px);font-family:Georgia,"Times New Roman",serif;letter-spacing:.025em;opacity:.96}
+#shell .beCourseMeta{min-width:0;justify-content:flex-end;gap:5px;opacity:.75;font-size:clamp(9px,2.6vw,12px)}
+#shell .beCourseTeacher{max-width:50%}
+#shell .beCourseProgress{flex:none;height:2px;width:100%;border-radius:9px;background:color-mix(in srgb,currentColor 16%,transparent);overflow:hidden;margin-top:1px}
+#shell .beCourseProgress span{display:block;width:var(--be-course-progress,0%);height:100%;background:currentColor;opacity:.65;border-radius:inherit}
+#shell .beCourseCard[data-phase=live] .beCourseProgress span{opacity:1}
+#shell .beCourseEmpty .beCourseText{align-items:center;text-align:center}
+#shell .beCourseEmpty .beCourseTop{justify-content:center}
+#shell .beCourseEmpty .beCourseSchedule{display:none}
+#shell .beWidgetPreview .beCourseText{gap:3px;padding:5px 8px}
+#shell .beWidgetPreview .beCourseTop{font-size:8px}
+#shell .beWidgetPreview .beCourseStatus{font-size:8px;padding:2px 4px}
+#shell .beWidgetPreview .beCourseName{font-size:clamp(12px,8cqi,18px)}
+#shell .beWidgetPreview .beCourseTime{font-size:10px}
+#shell .beWidgetPreview .beCourseMeta{font-size:8px}
