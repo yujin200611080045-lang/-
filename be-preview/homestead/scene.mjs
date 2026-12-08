@@ -6,7 +6,7 @@ import {terrainGeometry,extent,segments} from './terrain.mjs?v=6';
 import {createVegetation} from './vegetation.mjs?v=8';
 import {createWater} from './water.mjs?v=6';
 import {createWorld} from './world.mjs?v=7';
-import {qualityProfiles} from './state.mjs?v=13';
+import {qualityProfiles} from './state.mjs?v=14';
 import {addPaint} from './paint.mjs?v=6';
 import {createWalkingCamera} from './walk.mjs?v=9';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
@@ -16,8 +16,8 @@ import {blocksDoor,doorOpenAngle,houseBounds} from './build-space.mjs?v=2';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=3';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {createFurnitureView} from './furniture-view.mjs?v=1';
-import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=1';
+import {createFurnitureView} from './furniture-view.mjs?v=2';
+import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=2';
 import {createAnimals} from './animals-view.mjs?v=4';
 import {createOutdoorView} from './outdoor-view.mjs?v=3';
 import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=3';
@@ -374,3 +374,4 @@ export function mountIsland(stage,state,signal,onStatus){
   throw error;
  }
 }
+

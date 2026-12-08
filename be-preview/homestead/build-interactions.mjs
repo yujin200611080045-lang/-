@@ -1,4 +1,4 @@
-import {announce} from './build-app.mjs?v=6';
+import {announce} from './build-app.mjs?v=7';
 
 export function attachBuildingInteractions(stage,{scene,state,commit,building,signal,firstPerson,approach,decorate}){
  const canvas=stage.querySelector('canvas');
@@ -101,3 +101,4 @@ export function attachBuildingInteractions(stage,{scene,state,commit,building,si
  signal.addEventListener('abort',()=>{panel.remove();cameraControl.remove()},{once:true});
  return {close};
 }
+

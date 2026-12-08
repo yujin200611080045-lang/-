@@ -2,7 +2,7 @@ import {outdoorCategories} from './outdoor-catalog.mjs?v=1';
 import {items} from './harvest.mjs?v=8';
 import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=3';
 import {openBuildingEditor} from './build-editor.mjs?v=4';
-import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=3';
+import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=4';
 import {renderBuildingThumbnails} from './build-preview.mjs?v=4';
 import {areaText,floorArea} from './build-measure.mjs?v=3';
 
@@ -333,3 +333,4 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
  });
  return {open:board,move};
 }
+

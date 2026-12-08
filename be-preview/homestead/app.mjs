@@ -1,11 +1,11 @@
-import {mountIsland} from './scene.mjs?v=13';
+import {mountIsland} from './scene.mjs?v=14';
 import {attachOutdoor} from './outdoor-ui.mjs?v=4';
-import {readIsland} from './state.mjs?v=13';
+import {readIsland} from './state.mjs?v=14';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=1';
 import {startHarvestUI} from './harvest-ui.mjs?v=8';
-import {createFurnitureApp} from './furniture-app.mjs?v=1';
-import {reconcileFurniture} from './furniture-state.mjs?v=1';
-import {announce,createBuildingApp} from './build-app.mjs?v=6';
+import {createFurnitureApp} from './furniture-app.mjs?v=2';
+import {reconcileFurniture} from './furniture-state.mjs?v=2';
+import {announce,createBuildingApp} from './build-app.mjs?v=7';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=4';
 
 export function startHomestead(stage,{home,save,signal}){
@@ -177,3 +177,4 @@ export function startHomestead(stage,{home,save,signal}){
   console.error(error);
  }
 }
+

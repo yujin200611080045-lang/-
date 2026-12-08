@@ -11,15 +11,15 @@ const bed=wide=>interact(['睡觉','躺下','休息'],wide?[[-.22,.72,0],[.22,.7
 const seats=count=>interact(['坐下','聊天',...(count>1?['双人互动']:[])],count>1?[[-.23,.46,.11],[.23,.46,.11]]:[[0,.46,.09]],60);
 const chair=interact(['坐下','用餐'],[[0,.49,.03]],60);
 const specs={
- 'single-bed':['单人床',0,'floor',1,[2.12,'depth'],basic(5,3),{profile:bed(false)}],
- 'double-bed':['双人床',0,'floor',1,[2.23,'depth'],basic(7,5),{profile:bed(true)}],
- nightstand:['床头柜',0,'floor',2,[.58,'height'],basic(2),{surface:'cabinet',doors:true}],
- wardrobe:['衣柜',0,'floor',2,[1.72,'height'],basic(7),{doors:true}],
+ 'single-bed':['单人床',0,'floor',1,[2,'depth'],basic(5,3),{profile:bed(false)}],
+ 'double-bed':['双人床',0,'floor',1,[2.1,'depth'],basic(7,5),{profile:bed(true)}],
+ nightstand:['床头柜',0,'floor',2,[.45,'depth'],basic(2),{surface:'cabinet',doors:true}],
+ wardrobe:['衣柜',0,'floor',2,[2.04,'height'],basic(7),{doors:true}],
  vanity:['梳妆台',0,'floor',2,[1.43,'height'],basic(5),{surface:'cabinet',surfaceHeight:.78}],
  'table-lamp':['台灯',0,'surface',0,[.41,'height'],basic(1,1,1),{switch:'lamp'}],
  rug:['椭圆地毯',0,'rug',0,[1.6,'width'],basic(0,4)],
  armchair:['单人沙发',1,'floor',1,[.82,'height'],basic(4,3),{profile:seats(1)}],
- sofa:['双人沙发',1,'floor',1,[1.69,'width'],basic(6,5),{profile:seats(2)}],
+ sofa:['双人沙发',1,'floor',1,[1.8,'width'],basic(6,5),{profile:seats(2)}],
  'coffee-table':['茶几',1,'floor',2,[1.05,'width'],basic(3),{surface:'table'}],
  bench:['木质长椅',1,'floor',2,[1.32,'width'],basic(3),{profile:seats(2)}],
  bookcase:['书架',1,'floor',2,[1.62,'height'],basic(5)],
@@ -28,7 +28,7 @@ const specs={
  stove:['炉灶',2,'floor',0,[.91,'height'],basic(2,0,6),{profile:interact(['烹饪'],[[0,0,.9]],90)}],
  'kitchen-cabinet':['橱柜',2,'floor',2,[.91,'height'],basic(4),{surface:'cabinet',doors:true}],
  sink:['水槽',2,'floor',2,[.94,'height'],basic(3,0,3),{doors:true}],
- 'dining-table':['餐桌',2,'floor',2,[1.36,'width'],basic(5),{surface:'table'}],
+ 'dining-table':['餐桌',2,'floor',2,[1.4,'width'],basic(5),{surface:'table'}],
  'dining-chair':['餐椅',2,'floor',1,[.89,'height'],basic(2,1),{profile:chair}],
  plate:['餐盘',2,'surface',0,[.26,'width'],basic(0,0,1)],
  bathtub:['浴缸',3,'floor',3,[1.64,'depth'],basic(1,0,7),{profile:interact(['洗澡'],[[0,.49,0]],120)}],
@@ -76,3 +76,4 @@ export const furniturePresets=[
 ];
 export const modelUrl=id=>new URL('./assets/furniture/'+id+'.glb',import.meta.url).href;
 export const thumbUrl=id=>new URL('./assets/furniture/'+id+'.webp',import.meta.url).href;
+

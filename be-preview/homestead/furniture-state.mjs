@@ -2,7 +2,7 @@ import {cellKey,cellPoint,cellSize,describePlan,edgeCells,edgeKey,floorSlab,make
 import {doorSpan,edgeCenter,halfCell,intersectVolumes,roofRectangles,wallDepth} from './build-space.mjs?v=3';
 import {localPoint,normalizeAngle,worldPoint} from './build-transform.mjs?v=1';
 import {spendMaterials} from './harvest.mjs?v=8';
-import {furnitureCatalog,furnitureMaterials} from './furniture-catalog.mjs?v=1';
+import {furnitureCatalog,furnitureMaterials} from './furniture-catalog.mjs?v=2';
 
 const empty=()=>({version:1,items:[]});
 export const furnitureOf=state=>state.furniture??empty();
@@ -70,7 +70,7 @@ function collisionFeatures(slot,lower){
   const [x,z]=edgeCenter(edge),h=edge.startsWith('h:');
   walls.push({edge,...box(x,z,h?halfCell:wallDepth/2,h?wallDepth/2:halfCell,slot.y,slot.y+slot.level.height*2)});
   if(wall.type==='door'){
-   const width=doorSpan/2+.15,clearance=.98;
+   const width=doorSpan/2+.02,clearance=.65;
    access.push(box(x,z,h?width:clearance,h?clearance:width,slot.y+.045,slot.y+2.04));
   }
  }
@@ -80,7 +80,8 @@ function collisionFeatures(slot,lower){
  }
  for(const key of Object.keys(slot.level.columns)){
   const [x,z]=cellPoint(key);
-  columns.push(box((x+.5)*cellSize,(z+.5)*cellSize,.18,.18,slot.y,slot.y+slot.level.height));
+  columns.push(box((x+.5)*cellSize,(z+.5)*cellSize,.125,.125,slot.y,slot.y+slot.level.height-.17));
+  columns.push(box((x+.5)*cellSize,(z+.5)*cellSize,.17,.17,slot.y+slot.level.height-.17,slot.y+slot.level.height));
  }
  const stairs=new Set([...slot.walks.flatMap(walk=>[walk.enter,...walk.cells]),...(lower?.walks??[]).map(walk=>walk.exit)]);
  for(const key of stairs){
@@ -184,8 +185,9 @@ export function placementError(row,building,rows){
   if(Math.abs(local.y-slot.y)>.022||!points.every(([x,z])=>surface(slot,x,z)))return '家具需要完整的楼板支撑';
  }
  if(local.y<slot.y-.02||kind!=='ceiling'&&bound.top>slot.y+slot.level.height+.014)return '家具超出了这一层的高度';
- if(slot.furniture.walls.some(obstacle=>obstacle.edge!==candidate.edge&&touching(bound,obstacle))||
-  slot.furniture.columns.some(obstacle=>touching(bound,obstacle)))return '家具与墙体或立柱相交';
+ const wallHit=slot.furniture.walls.find(obstacle=>obstacle.edge!==candidate.edge&&touching(bound,obstacle));
+ if(wallHit)return '家具与墙体相交 · '+wallHit.edge;
+ if(slot.furniture.columns.some(obstacle=>touching(bound,obstacle)))return '家具与立柱相交';
  if(kind!=='rug'&&slot.furniture.access.some(obstacle=>touching(bound,obstacle)))return '请留出门口与楼梯的通道';
  for(const other of rows){
   if(other.id===row.id||other.id===candidate.parentId||other.placement?.parentId===row.id||!scope(other.placement,candidate))continue;
@@ -318,3 +320,4 @@ export function furnitureSpots(furniture,buildings,id){
  });
  return {...spec.profile,spots,occupied:0,enabled:row.interaction.on,buildingId:house.id,levelId:p.levelId};
 }
+

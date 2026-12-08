@@ -1,10 +1,10 @@
 import {cellPoint,cellSize} from './build-plan.mjs?v=3';
 import {localPoint} from './build-transform.mjs?v=1';
 import {items as resourceItems} from './harvest.mjs?v=8';
-import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=1';
-import {canUseFurniture} from './furniture-view.mjs?v=1';
+import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=2';
+import {canUseFurniture} from './furniture-view.mjs?v=2';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
- resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=1';
+ resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=2';
 
 const rad=Math.PI/180;
 const round=value=>Math.round(value*10000)/10000;
@@ -45,7 +45,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  drawer.open=true;drawer.append(summary,catalogPanel);
  root.append(toolbar,tools,notice,drawer);stage.append(root);
  let houseId=null,floor=0,mode='',tab='warehouse',category='',query='',selection='',draft=null,lastScreen=null,busy=false,drag=null;
- let grid=true,wall=false,undo=[],redo=[],pointer=null;
+ let grid=false,wall=false,undo=[],redo=[],pointer=null;
  const contacts=new Set();
  const house=()=>state().buildings.find(item=>item.id===houseId);
  const currentSlot=()=>furnitureLayout(house())?.levels[floor];
@@ -99,7 +99,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   }
   const nearest=candidates.sort((a,b)=>a.t-b.t)[0];
   if(!nearest)return null;
-  const place=value=>grid?Math.round(value/.10)*.10:value;
+  const place=value=>grid?Math.round(value/.25)*.25:value;
   return {...base,x:round(place(nearest.x)),z:round(place(nearest.z)),y:0,parentId:nearest.id};
  }
  function atWall(ray,spec,base,slot){
@@ -132,7 +132,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    const ceiling=spec.placement==='ceiling';
    const hit=plane(ray,ceiling?slot.y+slot.level.height*.88:slot.y);
    if(!hit)return false;
-   const snap=value=>grid?Math.round(value/.15)*.15:value;
+   const snap=value=>grid?Math.round(value/.25)*.25:value;
    place={...base,x:round(snap(hit.x)),z:round(snap(hit.z))};
    if(ceiling)place.y=round((ceilingHeight(furnitureLayout(current),slot,spec,place)??slot.y+slot.level.height)-spec.height);
    if(wall&&spec.placement==='floor')place=snappedFloor(slot,spec,place);
@@ -448,3 +448,4 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  signal.addEventListener('abort',()=>{root.remove()},{once:true});
  return {open,close,get active(){return !!mode}};
 }
+

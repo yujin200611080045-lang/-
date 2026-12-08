@@ -10,7 +10,7 @@ import {commitOutdoor,landUse,outdoorCost,outdoorCollision,outdoorOf,outdoorRepo
 import {fenceRegions,insideRegion} from './outdoor-regions.mjs?v=3';
 import {items,spendMaterials} from './harvest.mjs?v=8';
 import {makeId} from './build-plan.mjs?v=3';
-import {announce} from './build-app.mjs?v=5';
+import {announce} from './build-app.mjs?v=7';
 
 const pathKinds=new Set(['road','fence','farm']);
 const at=(p,size)=>({x:Math.floor(p.x/size)*size+size/2,z:Math.floor(p.z/size)*size+size/2});
@@ -412,3 +412,4 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,ent
  signal.addEventListener('abort',()=>{release();panel.remove()},{once:true});
  return {open:show,close:release};
 }
+
