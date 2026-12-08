@@ -1,0 +1,68 @@
+{
+  "initial": {
+    "AvatarSkin00": 338,
+    "AvatarFace": 0,
+    "AvatarHair0": 0,
+    "AvatarHair1": 0,
+    "AvatarHair2": 52,
+    "AvatarHair3": 52,
+    "AvatarHair4": 13
+  },
+  "standing": {
+    "AvatarSkin00": 0,
+    "AvatarFace": 0,
+    "AvatarHair0": 0,
+    "AvatarHair1": 0,
+    "AvatarHair2": 0,
+    "AvatarHair3": 0,
+    "AvatarHair4": 0
+  },
+  "objective_history": [
+    455,
+    439,
+    361,
+    334,
+    53,
+    8,
+    0
+  ],
+  "poses": {
+    "walk": {
+      "AvatarSkin00": 0,
+      "AvatarFace": 0,
+      "AvatarHair0": 0,
+      "AvatarHair1": 0,
+      "AvatarHair2": 0,
+      "AvatarHair3": 0,
+      "AvatarHair4": 0
+    },
+    "run": {
+      "AvatarSkin00": 0,
+      "AvatarFace": 0,
+      "AvatarHair0": 0,
+      "AvatarHair1": 0,
+      "AvatarHair2": 0,
+      "AvatarHair3": 0,
+      "AvatarHair4": 0
+    },
+    "sit": {
+      "AvatarSkin00": 0,
+      "AvatarFace": 0,
+      "AvatarHair0": 0,
+      "AvatarHair1": 0,
+      "AvatarHair2": 0,
+      "AvatarHair3": 0,
+      "AvatarHair4": 0
+    },
+    "crouch": {
+      "AvatarSkin00": 0,
+      "AvatarFace": 0,
+      "AvatarHair0": 0,
+      "AvatarHair1": 0,
+      "AvatarHair2": 0,
+      "AvatarHair3": 0,
+      "AvatarHair4": 0
+    }
+  },
+  "approved": false
+}
