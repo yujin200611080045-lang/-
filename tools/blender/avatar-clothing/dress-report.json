@@ -1,0 +1,66 @@
+{
+  "source_sha256": "747c185779107dbc938f43e0f4f82a7011bd40c721beba339c350638ed5a1e76",
+  "vertices": 12894,
+  "uv_layers": 1,
+  "weighted_vertices": 12894,
+  "rest_intersections": {
+    "AvatarSkin04": 1020,
+    "AvatarSkin05": 423,
+    "AvatarSkin06": 387,
+    "AvatarSkin07": 460,
+    "AvatarSkin08": 384,
+    "AvatarSkin09": 674,
+    "AvatarSkin10": 675,
+    "AvatarSkin11": 256,
+    "AvatarSkin14": 253
+  },
+  "pose_intersections": {
+    "walk": {
+      "AvatarSkin04": 1081,
+      "AvatarSkin05": 423,
+      "AvatarSkin06": 507,
+      "AvatarSkin07": 460,
+      "AvatarSkin08": 242,
+      "AvatarSkin09": 185,
+      "AvatarSkin10": 212,
+      "AvatarSkin11": 305,
+      "AvatarSkin14": 253
+    },
+    "run": {
+      "AvatarSkin04": 1398,
+      "AvatarSkin05": 423,
+      "AvatarSkin06": 461,
+      "AvatarSkin07": 460,
+      "AvatarSkin08": 242,
+      "AvatarSkin09": 81,
+      "AvatarSkin11": 364,
+      "AvatarSkin12": 10,
+      "AvatarSkin14": 253
+    },
+    "sit": {
+      "AvatarSkin04": 1767,
+      "AvatarSkin05": 423,
+      "AvatarSkin06": 442,
+      "AvatarSkin07": 460,
+      "AvatarSkin08": 442,
+      "AvatarSkin11": 409,
+      "AvatarSkin12": 151,
+      "AvatarSkin14": 410,
+      "AvatarSkin15": 144
+    },
+    "crouch": {
+      "AvatarSkin04": 1512,
+      "AvatarSkin05": 423,
+      "AvatarSkin06": 456,
+      "AvatarSkin07": 460,
+      "AvatarSkin08": 465,
+      "AvatarSkin09": 53,
+      "AvatarSkin10": 79,
+      "AvatarSkin11": 369,
+      "AvatarSkin12": 26,
+      "AvatarSkin14": 374,
+      "AvatarSkin15": 32
+    }
+  },
+  "approved": false
+}
