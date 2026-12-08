@@ -88,12 +88,17 @@ export function createPhoneWeather(accountId){
  let selection=saved?.selection;
  if(selection?.mode!=='device'&&!(selection?.mode==='city'&&validCoords(selection)))selection=null;
  let forecast=selection?saved?.forecast:null;
- let widget,dialog,job,message='',generation=0,lastAttempt=0;
+ const widgets=new Set();
+ let dialog,job,message='',generation=0,lastAttempt=0;
  function persist(){
   try{localStorage.setItem(localKey,JSON.stringify({selection,forecast}))}catch{}
  }
  function update(){
-  if(!widget?.isConnected)return;
+  for(const widget of widgets){if(!widget.isConnected){widgets.delete(widget);continue}
+  const summary=forecast?.summary||'';
+  const effect=/雪/.test(summary)?'snow':/雷/.test(summary)?'storm':/雨/.test(summary)?'rain':/雾/.test(summary)?'fog':/云|阴/.test(summary)?'cloud':/晴/.test(summary)?(new Date().getHours()<6||new Date().getHours()>=18?'night':'sun'):'none';
+  widget.dataset.weatherEffect=effect;
+  const desktop=widget.closest('.beDesktop');if(desktop)desktop.dataset.weatherEffect=effect;
   const label=selection?.mode==='city'?selection.name:selection?'当前位置':'天气';
   widget.querySelector('[data-weather-city]').textContent=label;
   widget.querySelector('[data-weather-summary]').textContent=message||(forecast?.summary??'点这里设置');
@@ -103,6 +108,7 @@ export function createPhoneWeather(accountId){
   widget.querySelector('[data-weather-temp]').textContent=forecast?forecast.temp+'°':'';
   widget.querySelector('[data-weather-high]').textContent=forecast?'H '+forecast.high+'°':'';
   widget.querySelector('[data-weather-low]').textContent=forecast?'L '+forecast.low+'°':'';
+  }
  }
  function refresh(force=false){
   if(!selection)return;
@@ -184,16 +190,16 @@ export function createPhoneWeather(accountId){
   if(!dialog.open)dialog.showModal();
  }
  function onVisible(){
-  if(!document.hidden&&widget?.isConnected)refresh();
+  if(!document.hidden&&[...widgets].some(w=>w.isConnected))refresh();
  }
  window.addEventListener('focus',onVisible);
- window.addEventListener('online',()=>{if(widget?.isConnected)refresh(true)});
+ window.addEventListener('online',()=>{if([...widgets].some(w=>w.isConnected))refresh(true)});
  document.addEventListener('visibilitychange',onVisible);
  window.setInterval(onVisible,refreshInterval);
  return {
   mount(element){
-   widget=element;
-   widget.onclick=openOptions;
+   widgets.add(element);
+   element.onclick=openOptions;
    update();
    refresh();
   },
