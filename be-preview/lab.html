@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.60</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.61</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -395,7 +395,7 @@ html:has(#beGomokuDialog[open]){background:#f5f0e8}
 #shell .momentsadd{position:absolute;right:-6px;top:-6px;width:27px;height:27px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:#fff;color:#000;pointer-events:auto;animation:momentDrift 3.8s ease-in-out infinite;transform-origin:50% 70%;transition:background .16s ease}#shell .momentsplus{position:relative;display:block;width:12px;height:12px;transition:transform .24s cubic-bezier(.2,.8,.25,1.35)}#shell .momentsplus::before,#shell .momentsplus::after{content:'';position:absolute;left:50%;top:50%;width:12px;height:1.7px;border-radius:2px;background:#000;transform:translate(-50%,-50%)}#shell .momentsplus::after{transform:translate(-50%,-50%) rotate(90deg)}#shell .momentsadd:active{animation:momentPress .3s ease both}#shell .momentsadd:active .momentsplus{transform:rotate(90deg) scale(.84)}@keyframes momentDrift{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-3px) rotate(4deg)}}@keyframes momentPress{0%{transform:scale(1)}45%{transform:scale(.82)}100%{transform:scale(1.05)}}@media(prefers-reduced-motion:reduce){#shell .momentsadd,#shell .momentsadd:active{animation:none}#shell .momentsplus{transition:none}}
 #shell .momentsfeed{padding:24px 18px 0}
 #shell .momentpost{display:flex;align-items:flex-start;gap:11px;padding:18px 0 21px;border-bottom:1px solid #fff2}
-#shell .momentpinned .momentpost:last-child{border-bottom:0}#shell .momentpinseparator{display:flex;justify-content:center;align-items:center;padding:18px 0 12px}#shell .momentpinseparator svg{display:block;width:86px;max-width:28%;height:4px}#shell .momentpost>.socialavatar{width:40px;height:40px}
+#shell .momentpinned .momentpost:last-child{border-bottom:0}#shell .momentpost>.socialavatar{width:40px;height:40px}
 #shell .momentpostbody{flex:1;min-width:0}
 #shell .momentauthor{font-size:15px;font-weight:500}
 #shell .momenttext{font-size:15px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 12px}
@@ -420,6 +420,7 @@ html:has(#beGomokuDialog[open]){background:#f5f0e8}
 </style><style>
 #shell .momentsfeed{padding:30px 18px 0}
 #shell .momentpost{display:block;padding:0 0 25px;border:0}
+#shell .momentpinned + .momentregular{margin-top:32px}
 #shell .momentpinned{display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:10px}
 #shell .momentpinlabel{font-size:17px;font-weight:500}
 #shell .momentpintrack{display:flex;align-items:center;gap:9px;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:4px 4px 12px}
@@ -429,8 +430,8 @@ html:has(#beGomokuDialog[open]){background:#f5f0e8}
 #shell .momentpincard.textcard{border:0;padding:10px;background:#fff;color:#000;-webkit-backdrop-filter:none;backdrop-filter:none}#shell .momentpincard.textcard::after{display:none}#shell .momentpincard.textcard .momentpintext{color:#000}
 #shell .momentpintext{white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-height:1.45;font-size:12px;text-align:left;max-height:5.8em}
 #shell .momentpincount{position:absolute;bottom:4px;right:4px;font-size:10px;line-height:1.2;padding:2px 4px;background:#000b;color:#fff;border-radius:3px}
-#shell .momentpinseparator{display:flex;justify-content:center;align-items:center;padding:20px 0}
-#shell .momentpinseparator svg{display:block;width:150px;height:4px;max-width:80%}
+
+
 #shell .momentday{display:grid;grid-template-columns:54px minmax(0,1fr);gap:10px;align-items:start;margin:4px 0 12px}
 #shell .momentdaylabel{font-size:17px;font-weight:500;line-height:1.3;padding-top:3px;white-space:nowrap}
 #shell .momentdaynumber{font-size:23px}
@@ -1603,7 +1604,7 @@ function momentDate(value){
 }
 function momentGroups(posts){
  const pinned=posts.filter(p=>p.pinnedAt).slice().sort((a,b)=>String(b.pinnedAt).localeCompare(String(a.pinnedAt)));
- const regular=posts.slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+ const regular=posts.filter(p=>!p.pinnedAt).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
  return {pinned,regular};
 }
 function momentPhotoMarkup(p){
@@ -1632,7 +1633,7 @@ function momentTimeline(posts,m){
 function momentsFeed(m){
  const {pinned,regular}=momentGroups(momentsFor(m));
  if(!pinned.length&&!regular.length)return '<div class="socialempty">暂无朋友圈动态</div>';
- return '<div class="momentsfeed">'+(pinned.length?'<section class="momentpinned"><div class="momentpinlabel">置顶</div><div class="momentpintrack" aria-label="左右滑动查看置顶动态">'+pinned.map(momentPinnedCard).join('')+'</div></section>':'')+(pinned.length&&regular.length?'<div class="momentpinseparator" role="separator"><svg aria-hidden="true" viewBox="0 0 110 10" preserveAspectRatio="none"><path d="M0 5 C22 4.9 43 1.4 55 1.4 C67 1.4 88 4.9 110 5 C88 5.1 67 8.6 55 8.6 C43 8.6 22 5.1 0 5Z" fill="#fff"/></svg></div>':'')+(regular.length?'<section class="momentregular">'+momentTimeline(regular,m)+'</section>':'')+'</div>';
+ return '<div class="momentsfeed">'+(pinned.length?'<section class="momentpinned"><div class="momentpinlabel">置顶</div><div class="momentpintrack" aria-label="左右滑动查看置顶动态">'+pinned.map(momentPinnedCard).join('')+'</div></section>':'')+(regular.length?'<section class="momentregular">'+momentTimeline(regular,m)+'</section>':'')+'</div>';
 }
 function closeMomentOverlay(){document.getElementById('momentOverlay')?.remove()}
 function momentOverlay(body,kind){
