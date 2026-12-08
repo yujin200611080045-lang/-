@@ -6,6 +6,7 @@ export const apps=[
  ['cards','角色卡'],['masks','面具'],['individual','个体档案'],['research','实验室'],
  ['settings','设置'],['beautify','美化'],['worldbook','世界书'],['presets','预设'],
  ['inspectphone','查手机'],['diary','日记'],['memorybucket','记忆桶'],['homestead','家园'],['schedule','日程'],['offline','线下'],['health','健康'],['cognitivehub','认知中枢'],
+ ['reading','阅读'],['studyroom','自习室'],['pointshop','积分商店'],['shopping','购物'],['couplespace','情侣空间'],
 ];
 export const dockApps=apps.filter(([id])=>id!=='album');
 export const dockLimit=4;
@@ -31,7 +32,7 @@ export const styles=[
 ];
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
-const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead','schedule','offline','health','cognitivehub']);
+const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead','schedule','offline','health','cognitivehub','reading','studyroom','pointshop','shopping','couplespace']);
 const original=['weather',...appIds.filter(id=>!secondPageApps.has(id))];
 
 export const mountainLayers=[
@@ -373,6 +374,11 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
 
 // Tabler Icons by Paweł Kuna, MIT. See tabler-icons-LICENSE.txt.
 const tabler={
+ reading:'<path d="M12 6C8 3 4 4 3 5v14c3-2 6-2 9 0 3-2 6-2 9 0V5c-1-1-5-2-9 1Zv13"/>',
+ studyroom:'<path d="M4 15h16M6 15v6m12-6v6M9 15V5h8l3 6H6l3-6M12 11v4"/>',
+ pointshop:'<path d="M4 9h16v12H4zM3 6h18v3H3zM12 6v15M12 6C3 6 6-2 12 6Zm0 0c9 0 6-8 0 0Z"/>',
+ shopping:'<path d="M4 8h16l1 13H3L4 8Zm4 0V6a4 4 0 0 1 8 0v2"/>',
+ couplespace:'<path d="M12 20 4 12a5 5 0 0 1 8-6 5 5 0 0 1 8 6l-8 8Z"/><path d="m8 12 2 2 4-4"/>',
  cognitivehub:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2"/>',
  aperture:'<circle cx="12" cy="12" r="9"/><path d="m14.3 3.3 3.1 5.4m3.3 1h-6.2m3.8 8.6-3.1-5.4m-5.5 7.8-3.1-5.4m-3.3-1h6.2M5.7 5.7l3.1 5.4"/><path d="m10.1 8.7-1.9 3.3 1.9 3.3h3.8l1.9-3.3-1.9-3.3z"/>',
  user:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/>',
