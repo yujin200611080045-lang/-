@@ -13,6 +13,8 @@ const defaultDock=['social','outing','settings'];
 
 export const widgets=[
  {id:'weather',name:'倒悬山脉',description:'显示本地天气与高低温。'},
+ {id:'atmosphere',name:'悬浮气象',description:'无底板动态气象。'},
+ {id:'weatherorb',name:'水晶气象球',description:'透明气象球。'},
  {id:'courses',name:'课程卡片',description:'滑动查看课表，自动定位当前课程。'},
  {id:'todo',name:'待办事项',description:'显示日程 App 的待办，可在桌面勾选。'},
  {id:'portraitfade',name:'渐隐写真',description:'照片渐隐融入水晶玻璃。'},
@@ -48,7 +50,7 @@ function normalizeMountainColors(input){
 
 
 export function desktopSpan(id){
- return id.startsWith('photo-h-')?[2,1]:id.startsWith('photo-v-')?[1,2]:id.startsWith('strip-')?[4,1]:appIds.includes(id)?[1,1]:id.startsWith('candy-')||id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
+ return id.startsWith('photo-h-')?[2,1]:id.startsWith('photo-v-')?[1,2]:id.startsWith('strip-')?[4,1]:appIds.includes(id)?[1,1]:id.startsWith('candy-')||id==='weatherorb'||id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
 }
 export function gridFits(items,p,rows){
  return p.row>=0&&p.col>=0&&p.col+p.cols<=4&&p.row+p.rows<=rows&&!items.some(q=>q.id!==p.id&&p.row<q.row+q.rows&&q.row<p.row+p.rows&&p.col<q.col+q.cols&&q.col<p.col+p.cols);
@@ -88,6 +90,10 @@ export function normalizePhotoTile(input={}){
  const a=normalizeStrip(input);
  return {...a,radius:typeof input?.radius==='number'&&Number.isFinite(input.radius)?Math.max(0,Math.min(40,input.radius)):12,imageAlpha:typeof input?.imageAlpha==='number'&&Number.isFinite(input.imageAlpha)?Math.max(0,Math.min(1,input.imageAlpha)):1};
 }
+export function normalizeWeatherEffect(v){
+ const n=(k,def,min,max)=>Number.isFinite(v?.[k])?Math.min(max,Math.max(min,v[k])):def;
+ return {color:/^#[0-9a-f]{6}$/i.test(v?.color)?v.color:'#ffffff',opacity:n('opacity',.8,0,1),speed:n('speed',1,.4,2),density:n('density',.65,0,1),font:['serif','sans-serif','monospace'].includes(v?.font)?v.font:'serif',wallpaper:v?.wallpaper!==false};
+}
 export function normalizeDesktop(input){
  const candyIds=Object.keys(input?.candies||{}).filter(id=>/^candy-[a-z0-9]+$/.test(id));
  const stripIds=Object.keys(input?.strips||{}).filter(id=>/^strip-[a-z0-9]+$/.test(id));
@@ -114,6 +120,7 @@ export function normalizeDesktop(input){
   style:styles.some(s=>s.id===input?.style)?input.style:'smoked',
   note:typeof input?.note==='string'?input.note.slice(0,240):'',
   mountainColors:normalizeMountainColors(input?.mountainColors),
+  weatherEffects:Object.fromEntries(['atmosphere','weatherorb'].map(k=>[k,normalizeWeatherEffect(input?.weatherEffects?.[k])])),
   courseAppearance:courseAppearance(input?.courseAppearance),
   todoAppearance:todoAppearance(input?.todoAppearance),
   portraitAppearance:Object.fromEntries(['portraitfade','floatingtime'].map(id=>[id,normalizePortraitAppearance(input?.portraitAppearance?.[id])])),
