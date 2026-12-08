@@ -86,7 +86,7 @@ export function normalizeStrip(input={}){
 }
 export function normalizePhotoTile(input={}){
  const a=normalizeStrip(input);
- return {...a,radius:typeof input?.radius==='number'&&Number.isFinite(input.radius)?clamp(input.radius,0,40):12,imageAlpha:typeof input?.imageAlpha==='number'&&Number.isFinite(input.imageAlpha)?clamp(input.imageAlpha,0,1):1};
+ return {...a,radius:typeof input?.radius==='number'&&Number.isFinite(input.radius)?Math.max(0,Math.min(40,input.radius)):12,imageAlpha:typeof input?.imageAlpha==='number'&&Number.isFinite(input.imageAlpha)?Math.max(0,Math.min(1,input.imageAlpha)):1};
 }
 export function normalizeDesktop(input){
  const candyIds=Object.keys(input?.candies||{}).filter(id=>/^candy-[a-z0-9]+$/.test(id));
