@@ -296,7 +296,7 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
     schedule();
   });
   for (const element of [root, page, header, scroller, page.querySelector('#chatRows'), page.querySelector('.composer')]) {
-    resize.observe(element);
+    if (element instanceof Element) resize.observe(element);
   }
   scroller.addEventListener('scroll', schedule, {passive: true});
   if (wallpaper) loadWallpaper(wallpaper).then(map => {
