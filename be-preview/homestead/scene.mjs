@@ -6,22 +6,22 @@ import {terrainGeometry,extent,segments} from './terrain.mjs?v=6';
 import {createVegetation} from './vegetation.mjs?v=8';
 import {createWater} from './water.mjs?v=6';
 import {createWorld} from './world.mjs?v=7';
-import {qualityProfiles} from './state.mjs?v=14';
+import {qualityProfiles} from './state.mjs?v=15';
 import {addPaint} from './paint.mjs?v=6';
 import {createWalkingCamera} from './walk.mjs?v=9';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=4';
-import {coveredPlants} from './build-site.mjs?v=3';
-import {blocksDoor,doorOpenAngle,houseBounds} from './build-space.mjs?v=2';
-import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=3';
+import {createSiteBuildings} from './build-geometry.mjs?v=5';
+import {coveredPlants} from './build-site.mjs?v=4';
+import {blocksDoor,doorOpenAngle,doorTarget,houseBounds} from './build-space.mjs?v=4';
+import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=4';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {createFurnitureView} from './furniture-view.mjs?v=2';
-import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=2';
+import {createFurnitureView} from './furniture-view.mjs?v=3';
+import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=3';
 import {createAnimals} from './animals-view.mjs?v=4';
 import {createOutdoorView} from './outdoor-view.mjs?v=3';
-import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=3';
-import {intersectVolumes} from './build-space.mjs?v=2';
+import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=4';
+import {intersectVolumes} from './build-space.mjs?v=4';
 
 export function mountIsland(stage,state,signal,onStatus){
  const canvas=stage.querySelector('canvas');
@@ -315,7 +315,7 @@ export function mountIsland(stage,state,signal,onStatus){
      const base=building.y+opening.floor;
      const [x,z]=localPoint(building,player.x,player.z);
      if(player.feet<base+slot.height&&player.feet+1.65>base){
-      for(let i=0;i<=9;i++)if(blocksDoor(opening.edge,slot.height,doorOpenAngle*i/9,x,z,.18))return {blocked:true};
+      for(let i=0;i<=9;i++)if(blocksDoor(opening.edge,slot.height,doorTarget(opening.wall)*i/9,x,z,.18,opening.wall))return {blocked:true};
      }
     }
     return {field:opening.kind==='door'?'doors':'windows'};

@@ -1,4 +1,4 @@
-import {gridLimit,cellKey,cellPoint,edgeKey,edgePoint,edgeCells,floorWalls,newLevel,makeId} from './build-plan.mjs?v=3';
+import {gridLimit,cellKey,cellPoint,edgeKey,edgePoint,edgeCells,floorWalls,newLevel,makeId} from './build-plan.mjs?v=4';
 
 const within=(x,z)=>Math.abs(x)<=gridLimit&&Math.abs(z)<=gridLimit;
 const exists=(map,key)=>Object.hasOwn(map,key);
@@ -98,7 +98,7 @@ export function changeGrid(plan,index,tool,start,end,value){
    break;
   case 'door':case 'window':
    if(!wall)throw new Error('门窗须贴在现有墙线上');
-   level.walls[edge]={type:tool,material:wall.material,frame:value.frame};
+   level.walls[edge]={type:tool,material:wall.material,frame:value.frame,...(tool==='door'?{mode:value.mode,hinge:value.hinge,swing:value.swing,opening:value.opening}:{})};
    break;
   case 'paintWall':
    if(!wall)throw new Error('请点选要换材质的墙');
@@ -146,3 +146,4 @@ export function insertLevel(plan,index,copy=false){
  const level=copy?{...structuredClone(previous),id:makeId()}:newLevel();
  return [...plan.levels.slice(0,index+1),level,...plan.levels.slice(index+1)];
 }
+

@@ -1,5 +1,5 @@
 import {outdoorCatalog} from './outdoor-catalog.mjs?v=1';
-import {segments} from './outdoor-site.mjs?v=3';
+import {segments} from './outdoor-site.mjs?v=4';
 
 const key=p=>Math.round(p.x*20)+','+Math.round(p.z*20);
 export function insideRegion(points,x,z){
@@ -61,3 +61,4 @@ export function fenceRegions(rows,allowOpen=false){
  }
  return result;
 }
+

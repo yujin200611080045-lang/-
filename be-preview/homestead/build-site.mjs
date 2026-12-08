@@ -1,6 +1,6 @@
-import {constructionCost,describePlan,makeId} from './build-plan.mjs?v=3';
+import {constructionCost,describePlan,makeId} from './build-plan.mjs?v=4';
 import {planSiteClear,spendMaterials} from './harvest.mjs?v=8';
-import {canClearPlant,intersectVolumes,localVolumes,objectsInVolumes,siteVolumes} from './build-space.mjs?v=2';
+import {canClearPlant,intersectVolumes,localVolumes,objectsInVolumes,siteVolumes} from './build-space.mjs?v=4';
 import {poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
 const priorGeometry=new WeakMap();
@@ -65,3 +65,4 @@ export function planConstruction(state,world,plan,pose,{buildingId,id=makeId(),m
  delete building.turn;
  return {state:{...cleanup.state,buildings:[...state.buildings.filter(entry=>entry.id!==building.id),building]},building,events:cleanup.events,gain:cleanup.gain};
 }
+

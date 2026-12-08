@@ -1,4 +1,4 @@
-import {cellSize,cellEdges,edgeCells,edgeKey,edgePoint,cellPoint} from './build-plan.mjs?v=3';
+import {cellSize,cellEdges,edgeCells,edgeKey,edgePoint,cellPoint} from './build-plan.mjs?v=4';
 
 export const areaText=count=>(Math.round(count*Math.round(cellSize*100)**2/1000)/10).toFixed(1)+' m²';
 export function floorArea(slot){
@@ -31,3 +31,4 @@ export function wallMeasure(walls,key){
  while(walls.has(edgeKey(axis,x+dx*(end+1),z+dz*(end+1))))end++;
  return {line:[x+dx*start,z+dz*start,x+dx*(end+1),z+dz*(end+1)],length:(end-start+1)*cellSize};
 }
+

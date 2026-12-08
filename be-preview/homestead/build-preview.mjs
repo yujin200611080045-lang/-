@@ -1,6 +1,6 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {createBuildAssets,createHouse} from './build-geometry.mjs?v=3';
-import {describePlan} from './build-plan.mjs?v=3';
+import {createBuildAssets,createHouse} from './build-geometry.mjs?v=5';
+import {describePlan} from './build-plan.mjs?v=4';
 
 function createPreviewRenderer(canvas,preserveDrawingBuffer=false){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer});
@@ -107,3 +107,4 @@ export function mountBuildingPreview(canvas,plan){
   dispose(){controller.abort();observer.disconnect();cancelAnimationFrame(request);preview.dispose()},
  };
 }
+

@@ -1,8 +1,8 @@
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=1';
-import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit} from './build-plan.mjs?v=3';
-import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls} from './build-edit-model.mjs?v=3';
-import {mountBuildingPreview} from './build-preview.mjs?v=4';
-import {areaText,floorArea,roomAreas,wallMeasure} from './build-measure.mjs?v=3';
+import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit} from './build-plan.mjs?v=4';
+import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls} from './build-edit-model.mjs?v=5';
+import {mountBuildingPreview} from './build-preview.mjs?v=5';
+import {areaText,floorArea,roomAreas,wallMeasure} from './build-measure.mjs?v=4';
 
 const toolLabels={
  measure:'测量',room:'画房间',wall:'画墙',door:'门',window:'窗',stairs:'楼梯',moveStairs:'移动楼梯',eraseStairs:'移除楼梯',
@@ -55,6 +55,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   '<label data-direction-opt hidden>楼梯方向<select data-direction>'+options({0:'向右',1:'向下',2:'向左',3:'向上'})+'</select></label>'+
   '<label data-paint-opt hidden>材质<select data-paint></select></label>'+
   '<label data-zone-opt hidden>区块屋顶<select data-zone>'+options(roofTypes)+'</select></label>'+
+  '<label data-door-opt hidden>门扇<select data-door-mode><option value=swing>平开门</option><option value=slide>木质推拉门</option></select><select data-hinge><option value=left>左铰链</option><option value=right>右铰链</option></select><select data-swing><option value=normal>方向 A</option><option value=reverse>方向 B</option></select><select data-opening><option value=90>90°</option><option value=180>180°</option></select></label>'+
   '<label data-frame-opt hidden>门窗样式<select data-local-frame>'+options(frameStyles)+'</select></label></div>')+
   '</div><div class="beBuildControl" data-preview-tools hidden><div class="beBuildRow">'+
   (observe?'':'<button type="button" data-layout-view>返回平面</button>')+
@@ -234,6 +235,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   q('label-opt').hidden=!['room','roomName'].includes(tool);
   q('direction-opt').hidden=tool!=='stairs';
   q('zone-opt').hidden=tool!=='roofZone';
+  q('door-opt').hidden=tool!=='door';
   q('frame-opt').hidden=!['door','window'].includes(tool);
   q('paint-opt').hidden=!paint;
   if(paint){
@@ -340,7 +342,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
     const count=areas[levelIndex].get(key);
     setMessage(measured?'墙长 '+measured.length.toFixed(2)+' m':count?'房间 '+areaText(count):'点墙面或室内测量');
    }else if(commit&&!pinch&&!readOnly){
-    const value={label:q('room-label').value.trim().slice(0,30),direction:Number(q('direction').value),material:q('paint').value,roofType:q('zone').value,frame:q('local-frame').value};
+    const value={label:q('room-label').value.trim().slice(0,30),direction:Number(q('direction').value),material:q('paint').value,roofType:q('zone').value,frame:q('local-frame').value,mode:q('door-mode').value,hinge:q('hinge').value,swing:q('swing').value,opening:Number(q('opening').value)};
     try{changed(changeGrid(plan,levelIndex,tool,a,coordinate(event),value))}
     catch(err){setMessage(err.message)}
    }
@@ -416,3 +418,4 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
  syncTool();refresh();doView(mode);
  return {dispose:end};
 }
+

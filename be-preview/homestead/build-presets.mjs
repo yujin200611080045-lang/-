@@ -1,4 +1,4 @@
-import {cellKey,cellPoint,edgeCells,floorStair,floorSlab,newLevel,makeId,describePlan,constructionCost} from './build-plan.mjs?v=3';
+import {cellKey,cellPoint,edgeCells,floorStair,floorSlab,newLevel,makeId,describePlan,constructionCost} from './build-plan.mjs?v=4';
 
 const area=(name,x,z,w,d)=>({name,x,z,w,d});
 const cottage=['pine','pine','#916149',32];
@@ -6,35 +6,35 @@ const stone=['fieldstone','pine','#826654',31];
 const green=['pine','thatch','#788050',34];
 const slate=['pine','fieldstone','#647778',25];
 const specifications=[
- {id:'forest-cabin',name:'林间小屋',levels:[{style:cottage,entry:'h:1,4',rooms:[
-  area('卧室',0,0,3,2),area('卫浴',3,0,1,2),area('客餐厅',0,2,4,2)
- ],doors:[['客餐厅','卧室'],['客餐厅','卫浴']]}]},
- {id:'country-home',name:'田园住宅',levels:[{style:stone,entry:'h:3,5',rooms:[
-  area('卧室',0,0,3,3),area('卫浴',3,0,3,2),area('过道',3,2,3,1),area('客厅',0,3,3,2),area('厨房餐厅',3,3,3,2)
- ],doors:[['客厅','卧室'],['卧室','过道'],['过道','卫浴'],['过道','厨房餐厅'],['客厅','厨房餐厅']]}]},
- {id:'garden-cottage',name:'L形花园小屋',levels:[{style:green,entry:'h:1,5',rooms:[
-  area('卧室',0,0,3,3),area('卫浴',3,0,2,2),area('餐厨',3,2,4,1),area('餐厨',5,0,2,2),area('客厅',0,3,4,2)
- ],doors:[['卧室','客厅'],['卧室','餐厨'],['餐厨','卫浴'],['餐厨','客厅']]}]},
- {id:'storybook-house',name:'双层童话屋',levels:[{style:cottage,entry:'h:2,5',stair:{x:1,z:0,dir:0},rooms:[
-  area('楼梯厅',0,0,5,1),area('客厅',0,1,3,4),area('厨房餐厅',3,1,2,3),area('卫浴',3,4,2,1)
- ],doors:[['楼梯厅','客厅'],['客厅','厨房餐厅'],['客厅','卫浴']]},
- {style:green,rooms:[area('楼梯厅',0,0,5,2),area('主卧',0,2,3,3),area('卫浴',3,2,2,2),area('书房',3,4,2,1)],
- doors:[['楼梯厅','主卧'],['楼梯厅','卫浴'],['主卧','书房']]}]},
- {id:'woodland-loft',name:'森林阁楼',levels:[{style:green,entry:'h:1,5',stair:{x:1,z:0,dir:0},rooms:[
-  area('楼梯厅',0,0,5,1),area('挑高客厅',0,1,3,2),area('卧室',0,3,3,2),area('餐厨',3,1,2,3),area('卫浴',3,4,2,1)
- ],doors:[['楼梯厅','挑高客厅'],['挑高客厅','卧室'],['挑高客厅','餐厨'],['餐厨','卫浴']]},
- {style:cottage,attic:true,rooms:[area('楼梯厅',0,0,5,2),area('阅读阁楼',0,2,5,2)],voids:[[0,2],[1,2]],doors:[['阅读阁楼','楼梯厅']]}]},
- {id:'lakeside-villa',name:'湖畔别墅',levels:[{style:slate,entry:'h:3,6',stair:{x:2,z:0,dir:0},rooms:[
-  area('楼梯厅',0,0,8,1),area('客厅',0,1,4,3),area('餐厨',4,1,4,3),area('客房',0,4,3,2),area('门厅',3,4,3,2),area('卫浴',6,4,2,2)
- ],doors:[['楼梯厅','客厅'],['楼梯厅','餐厨'],['客厅','客房'],['客厅','门厅'],['餐厨','门厅'],['门厅','卫浴']]},
- {style:stone,rooms:[area('楼梯厅',0,0,8,2),area('主卧',0,2,3,4),area('次卧',3,2,3,4),area('卫浴',6,2,2,2),area('书房',6,4,2,2)],
- doors:[['楼梯厅','主卧'],['楼梯厅','次卧'],['楼梯厅','卫浴'],['次卧','书房']]}]}
+ {id:'forest-cabin',name:'林间小屋',levels:[{style:cottage,entry:'h:2,7',rooms:[
+  area('卧室',0,0,3,3),area('卫浴',3,0,2,3),area('开放客餐厨',0,3,5,4)
+ ],doors:[['开放客餐厨','卧室'],['开放客餐厨','卫浴']]}]},
+ {id:'country-home',name:'田园住宅',levels:[{style:stone,entry:'h:3,7',rooms:[
+  area('卧室',0,0,3,3),area('卫浴',3,0,2,3),area('书房',5,0,2,3),area('开放客餐厨',0,3,7,4)
+ ],doors:[['开放客餐厨','卧室'],['开放客餐厨','卫浴'],['开放客餐厨','书房']]}]},
+ {id:'garden-cottage',name:'L形花园小屋',levels:[{style:green,entry:'h:2,7',rooms:[
+  area('卧室',0,0,3,3),area('卫浴',3,0,2,3),area('餐厨',5,0,2,5),area('客厅',0,3,5,4)
+ ],doors:[['卧室','客厅'],['卫浴','客厅'],['餐厨','客厅']]}]},
+ {id:'storybook-house',name:'双层童话屋',levels:[{style:cottage,entry:'h:2,7',stair:{x:1,z:0,dir:0},rooms:[
+  area('楼梯厅',0,0,6,1),area('开放客餐厨',0,1,6,4),area('卫浴',0,5,2,2),area('门厅',2,5,4,2)
+ ],doors:[['楼梯厅','开放客餐厨'],['开放客餐厨','门厅'],['门厅','卫浴']]},
+ {style:green,rooms:[area('楼梯厅',0,0,6,2),area('主卧',0,2,3,3),area('次卧',3,2,3,3),area('卫浴',0,5,3,2),area('书房',3,5,3,2)],
+ doors:[['楼梯厅','主卧'],['楼梯厅','次卧'],['主卧','卫浴'],['次卧','书房']]}]},
+ {id:'woodland-loft',name:'森林阁楼',levels:[{style:green,entry:'h:2,8',stair:{x:1,z:0,dir:0},rooms:[
+  area('楼梯厅',0,0,6,1),area('开放客餐厨',0,1,6,4),area('卧室',0,5,3,3),area('卫浴',3,5,3,3)
+ ],doors:[['楼梯厅','开放客餐厨'],['开放客餐厨','卧室'],['开放客餐厨','卫浴']]},
+ {style:cottage,attic:true,rooms:[area('楼梯厅',0,0,6,2),area('阅读阁楼',0,2,6,2)],voids:[[0,2],[1,2]],doors:[['阅读阁楼','楼梯厅']]}]},
+ {id:'lakeside-villa',name:'湖畔别墅',levels:[{style:slate,entry:'h:3,8',stair:{x:2,z:0,dir:0},rooms:[
+  area('楼梯厅',0,0,9,1),area('客厅',0,1,5,4),area('餐厨',5,1,4,4),area('客房',0,5,3,3),area('门厅',3,5,3,3),area('卫浴',6,5,3,3)
+ ],doors:[['楼梯厅','客厅'],['楼梯厅','餐厨'],['客厅','客房'],['客厅','门厅'],['餐厨','门厅'],['门厅','卫浴'],['客厅','餐厨']]},
+ {style:stone,rooms:[area('楼梯厅',0,0,9,2),area('主卧',0,2,4,3),area('次卧',4,2,3,3),area('卫浴',7,2,2,3),area('书房',0,5,4,3),area('家庭厅',4,5,5,3)],
+ doors:[['楼梯厅','主卧'],['楼梯厅','次卧'],['楼梯厅','卫浴'],['主卧','书房'],['次卧','家庭厅']]}]}
 ];
 
 const wall=(type='wall')=>({type,material:'',frame:''});
 function makeLevel(spec,index,id,opened){
  const [material,roofMaterial,color,pitch]=spec.style;
- const level={...newLevel(),id:id+'-floor-'+index,height:spec.attic?1.9:2.7,attic:!!spec.attic,
+ const level={...newLevel(),id:id+'-floor-'+index,height:spec.attic?2.6:3.3,attic:!!spec.attic,
   wall:material,frame:material==='fieldstone'?'trim':'plain',
   roof:{type:'gable',material:roofMaterial,color,pitch},
  };
@@ -69,7 +69,7 @@ function makeLevel(spec,index,id,opened){
  for(const [first,second] of spec.doors){
   const options=[...borders].filter(([,names])=>names.includes(first)&&names.includes(second));
   if(!options.length)throw new Error(id+'：房间之间缺少可用门位 '+first+' / '+second);
-  level.walls[options[Math.floor(options.length/2)][0]]=wall('door');
+  level.walls[options[Math.floor(options.length/2)][0]]={...wall('door'),mode:'slide'};
  }
  if(spec.entry)level.walls[spec.entry]=wall('door');
  for(const [name,edges] of outside){

@@ -1,5 +1,5 @@
-import {cellKey,cellPoint,cellSize,describePlan,edgeCells,edgeKey,floorSlab,makeId} from './build-plan.mjs?v=3';
-import {doorSpan,edgeCenter,halfCell,intersectVolumes,roofRectangles,wallDepth} from './build-space.mjs?v=3';
+import {cellKey,cellPoint,cellSize,describePlan,edgeCells,edgeKey,floorSlab,makeId} from './build-plan.mjs?v=4';
+import {doorSpan,doorHinge,doorTarget,edgeCenter,halfCell,intersectVolumes,roofRectangles,wallDepth} from './build-space.mjs?v=4';
 import {localPoint,normalizeAngle,worldPoint} from './build-transform.mjs?v=1';
 import {spendMaterials} from './harvest.mjs?v=8';
 import {furnitureCatalog,furnitureMaterials} from './furniture-catalog.mjs?v=2';
@@ -71,7 +71,14 @@ function collisionFeatures(slot,lower){
   walls.push({edge,...box(x,z,h?halfCell:wallDepth/2,h?wallDepth/2:halfCell,slot.y,slot.y+slot.level.height*2)});
   if(wall.type==='door'){
    const width=doorSpan/2+.02,clearance=.65;
-   access.push(box(x,z,h?width:clearance,h?clearance:width,slot.y+.045,slot.y+2.04));
+   access.push(box(x,z,h?width:clearance,h?clearance:width,slot.y+.045,slot.y+2.25));
+   const hinge=doorHinge(edge,slot.level.height,wall);
+   for(let i=0;i<=12;i++){
+    const progress=doorTarget(wall)*i/12,slide=wall.mode==='slide';
+    const pose={...hinge,angle:hinge.base+(slide?0:progress)};
+    const [px,pz]=worldPoint(pose,hinge.span*(.5+(slide?i/12:0)),slide?.105:0);
+    access.push({...box(px,pz,hinge.span/2,.045,slot.y,slot.y+hinge.height),angle:pose.angle});
+   }
   }
  }
  for(const key of slot.rails){

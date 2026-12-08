@@ -66,7 +66,7 @@ function readLevel(raw,index){
   walls:cleanDictionary(raw?.walls,value=>{
    if(value===null)return null;
    if(!value||typeof value!=='object')return;
-   return {type:['wall','door','window'].includes(value.type)?value.type:'wall',material:value.material?materialFor(value.material,'wall'):'',frame:Object.hasOwn(frameStyles,value.frame)?value.frame:''};
+   return {type:['wall','door','window'].includes(value.type)?value.type:'wall',material:value.material?materialFor(value.material,'wall'):'',frame:Object.hasOwn(frameStyles,value.frame)?value.frame:'',...(value.type==='door'?{mode:value.mode==='slide'?'slide':'swing',hinge:value.hinge==='right'?'right':'left',swing:value.swing==='reverse'?'reverse':'normal',opening:value.opening===180?180:90}:{})};
   },edgePattern),
   holes:cleanDictionary(raw?.holes,(value,key)=>value&&Object.hasOwn(cells,key)?true:undefined),
   decks:cleanDictionary(raw?.decks,(value,key)=>Object.hasOwn(cells,key)&&['balcony','terrace'].includes(value)?value:undefined),
@@ -259,3 +259,4 @@ export function footprint(description,pose){
  }
  return map;
 }
+

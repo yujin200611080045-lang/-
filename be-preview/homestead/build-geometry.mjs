@@ -1,9 +1,9 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {materials} from './build-materials.mjs?v=1';
-import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan} from './build-plan.mjs?v=3';
+import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan} from './build-plan.mjs?v=4';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=3';
+import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=4';
 
 const trim='#876344',cutWood='#e2b989';
 const width=wallDepth;
@@ -72,12 +72,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   return edge.startsWith('h:')?(z<center[1]?'north':'south'):(x<center[0]?'west':'east');
  }
  function makeOpening(edge,level,y,low,high,isDoor){
-  const hinge=doorHinge(edge,level.height),span=isDoor?hinge.span:.83;
+  const hinge=doorHinge(edge,level.height,isDoor?level.walls[edge]:{}),span=isDoor?hinge.span:.83;
   const [cx,cz]=edgeCenter(edge),h=edge.startsWith('h:');
   const anchor=new THREE.Group(),pivot=new THREE.Group();
   const bottom=y+low+.019,openingHeight=isDoor?hinge.height:high-low-.045;
   anchor.position.set(isDoor?hinge.x:cx-(h?span/2:0),bottom,isDoor?hinge.z:cz-(h?0:span/2));
   anchor.rotation.y=hinge.base;
+  if(isDoor&&level.walls[edge]?.mode==='slide')anchor.translateZ(.105);
   anchor.add(pivot);root.add(anchor);
   function piece(cx,cy,cz,w,height,d,color=trim){
    const mesh=new THREE.Mesh(assets.box,assets.surface('pine',color));
@@ -101,9 +102,11 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    hit.position.set(span/2,openingHeight/2,0);hit.scale.set(span,openingHeight,.015);
    hit.userData.opening=key;pivot.add(hit);
   }
-  const state=isDoor?pose?.doors:pose?.windows,target=state?.[key]?doorOpenAngle:0;
-  pivot.rotation.y=target;
-  openings.set(key,{anchor,pivot,target,kind:isDoor?'door':'window',edge,levelIndex,side:wallSide(edge),floor:y,base:bottom});
+  const state=isDoor?pose?.doors:pose?.windows,target=state?.[key]?(isDoor?doorTarget(level.walls[edge]):doorOpenAngle):0;
+  pivot.userData.progress=target;
+  pivot.rotation.y=isDoor&&level.walls[edge]?.mode==='slide'?0:target;
+  if(isDoor&&level.walls[edge]?.mode==='slide')pivot.position.x=span*Math.min(1,Math.abs(target)*2/Math.PI);
+  openings.set(key,{anchor,pivot,target,kind:isDoor?'door':'window',wall:isDoor?level.walls[edge]:null,edge,levelIndex,side:wallSide(edge),floor:y,base:bottom});
  }
 
  const dummy=new THREE.Object3D();
@@ -207,8 +210,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const top=y+rise*(n+1);
     block(2,'pine',cx,top-.064,cz,stair.dx?run/steps+.016:treadWidth,.126,stair.dz?run/steps+.016:treadWidth);
     // Thin risers and side posts keep the stair readable in the cutaway.
-    block(2,'pine',cx,top-.16,cz,stair.dx?.084:.98,.17,stair.dz?.084:.98,{color:trim});
-    if(n%4===0)block(2,'pine',cx+stair.dz*.50,top+.30,cz-stair.dx*.50,.075,.62,.075,{color:trim});
+    block(2,'pine',cx,top-.16,cz,stair.dx?.084:treadWidth-.04,.17,stair.dz?.084:treadWidth-.04,{color:trim});
+    if(n%4===0)block(2,'pine',cx+stair.dz*(treadWidth/2-.04),top+.30,cz-stair.dx*(treadWidth/2-.04),.075,.62,.075,{color:trim});
    }
   }
   const top=y+wallHeight+floorSlab*.35;
@@ -294,15 +297,18 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  function setOpeningStates(building){
   for(const [key,opening] of openings){
    const state=opening.kind==='door'?building.doors:building.windows;
-   opening.target=state?.[key]?doorOpenAngle:0;
+   opening.target=state?.[key]?(opening.kind==='door'?doorTarget(opening.wall):doorOpenAngle):0;
   }
  }
  function animateOpenings(dt){
   let changed=false;
-  for(const {pivot,target} of openings.values()){
-   const error=target-pivot.rotation.y;
+  for(const {pivot,target,wall,edge,levelIndex} of openings.values()){
+   const current=pivot.userData.progress??pivot.rotation.y;
+   const error=target-current;
    if(!error)continue;
-   pivot.rotation.y=Math.abs(error)<.004?target:pivot.rotation.y+error*(1-Math.exp(-dt*15));
+   const progress=Math.abs(error)<.004?target:current+error*(1-Math.exp(-dt*15));
+   pivot.userData.progress=progress;
+   if(wall?.mode==='slide'){pivot.rotation.y=0;pivot.position.x=doorHinge(edge,plan.levels[levelIndex].height,wall).span*Math.min(1,Math.abs(progress)*2/Math.PI)}else pivot.rotation.y=progress;
    changed=true;
   }
   return changed;
@@ -367,7 +373,7 @@ export function createSiteBuildings(scene,world){
  }
  function collision(x,z,feet,head,radius){
   return [...models.values()].some(({building,house})=>blocksHouse(house.description,building,x,z,feet,head,
-   key=>house.openings.get(key)?.pivot.rotation.y??0,radius));
+   key=>house.openings.get(key)?.pivot.userData.progress??0,radius));
  }
  function pick(raycaster){
   const targets=[];
@@ -436,3 +442,4 @@ export function createSiteBuildings(scene,world){
  }
  return {sync,preview,advance,floors,collision,pick,cutaway,entry,opening,setMoving,dispose};
 }
+

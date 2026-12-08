@@ -6,11 +6,11 @@ import {walkingContact} from './walk-contact.mjs?v=2';
 import {crops} from './farm-catalog.mjs?v=1';
 import {cropStage,rekeyFarm,testSupplies,tileKey,workFarm} from './farm-state.mjs?v=1';
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=1';
-import {commitOutdoor,landUse,outdoorCost,outdoorCollision,outdoorOf,outdoorReport,sampleLine,separation,tilledSize,transformOutdoor} from './outdoor-site.mjs?v=3';
+import {commitOutdoor,landUse,outdoorCost,outdoorCollision,outdoorOf,outdoorReport,sampleLine,separation,tilledSize,transformOutdoor} from './outdoor-site.mjs?v=4';
 import {fenceRegions,insideRegion} from './outdoor-regions.mjs?v=3';
 import {items,spendMaterials} from './harvest.mjs?v=8';
-import {makeId} from './build-plan.mjs?v=3';
-import {announce} from './build-app.mjs?v=7';
+import {makeId} from './build-plan.mjs?v=4';
+import {announce} from './build-app.mjs?v=8';
 
 const pathKinds=new Set(['road','fence','farm']);
 const at=(p,size)=>({x:Math.floor(p.x/size)*size+size/2,z:Math.floor(p.z/size)*size+size/2});

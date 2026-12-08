@@ -3,7 +3,7 @@ import {worldPoint} from './build-transform.mjs?v=1';
 import {crops} from './farm-catalog.mjs?v=1';
 import {cropStage,tileKey} from './farm-state.mjs?v=1';
 import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=1';
-import {bridgeProfile,groundHeight,sampleLine,segments,shelterRamp,tilledSize} from './outdoor-site.mjs?v=3';
+import {bridgeProfile,groundHeight,sampleLine,segments,shelterRamp,tilledSize} from './outdoor-site.mjs?v=4';
 
 export function createOutdoorView(scene,world){
  const root=new THREE.Group();
@@ -271,3 +271,4 @@ export function createOutdoorView(scene,world){
  }
  return {sync,preview,pick,farm,grow,dispose};
 }
+

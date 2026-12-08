@@ -1,4 +1,4 @@
-import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab} from './build-plan.mjs?v=3';
+import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab} from './build-plan.mjs?v=4';
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
 export function roofRectangles(entries){
@@ -21,15 +21,15 @@ export function roofRectangles(entries){
 }
 export const halfCell=cellSize/2;
 export const wallDepth=.132;
-export const doorSpan=.89;
-export const frameInset=.092;
-export const treadWidth=1.02;
+export const doorSpan=1.28;
+export const frameInset=.065;
+export const treadWidth=1.4;
 export const entryDepth=.90;
-export const entryWidth=1.04;
+export const entryWidth=1.4;
 export const entrySteps=6;
 export const entryTread=entryDepth/entrySteps;
 export const doorKey=(level,edge)=>level.id+'/'+edge;
-export const doorTop=height=>Math.min(2.03,height-.18);
+export const doorTop=height=>Math.min(2.25,height-.18);
 export const canClearPlant=object=>['grass','fern','moss','flower','mushroom'].includes(object.kind)
  ||object.kind==='shrub'&&object.scale<.9;
 export const plantFootprint={
@@ -150,16 +150,21 @@ function hingePosition(edge){
  const along=edge.startsWith('h:');
  return [x-(along?doorSpan/2-.052:0),z-(along?0:doorSpan/2-.052)];
 }
-export function doorHinge(edge,height){
+export function doorHinge(edge,height,wall={}){
  const [x,z]=hingePosition(edge),horizontal=edge.startsWith('h:');
- return {x,z,base:horizontal?0:-Math.PI/2,span:doorSpan-.104,height:doorTop(height)-.066};
+ const reverse=wall.hinge==='right',span=doorSpan-.104;
+ return {x:x+(reverse&&horizontal?span:0),z:z+(reverse&&!horizontal?span:0),base:(horizontal?0:-Math.PI/2)+(reverse?Math.PI:0),span,height:doorTop(height)-.066};
 }
-export function blocksDoor(edge,height,angle,x,z,radius){
- const hinge=doorHinge(edge,height);
- const [along,across]=localPoint({...hinge,angle:hinge.base+angle},x,z);
+export function blocksDoor(edge,height,angle,x,z,radius,wall={}){
+ const hinge=doorHinge(edge,height,wall);
+ const sliding=wall.mode==='slide';
+ const [u,rawAcross]=localPoint({...hinge,angle:hinge.base+(sliding?0:angle)},x,z);
+ const across=rawAcross-(sliding?.105:0);
+ const along=u-hinge.span*(sliding?Math.min(1,Math.abs(angle)/Math.PI*2):0);
  return along>-radius&&along<hinge.span+radius&&Math.abs(across)<radius+.027;
 }
-export const doorOpenAngle=-Math.PI*.57;
+export const doorOpenAngle=-Math.PI/2;
+export const doorTarget=wall=>(wall?.swing==='reverse'?1:-1)*(wall?.mode!=='slide'&&wall?.opening===180?Math.PI:Math.PI/2);
 export function stairSurface(slot,stair,x,z){
  const sx=(stair.x+.5-stair.dx*.5)*cellSize,sz=(stair.z+.5-stair.dz*.5)*cellSize;
  const dx=x-sx,dz=z-sz,along=dx*stair.dx+dz*stair.dz,across=Math.abs(dx*stair.dz-dz*stair.dx);
@@ -217,7 +222,10 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
    const along=horizontal?dx:dz,across=horizontal?dz:dx;
    const inOpening=wall.type==='door'&&Math.abs(along)<doorSpan/2-frameInset-radius&&top<=base+doorTop(slot.level.height)+.025;
    if(Math.abs(along)<halfCell+radius&&Math.abs(across)<wallDepth/2+radius&&!inOpening)return true;
-   if(wall.type==='door'&&y<base+doorTop(slot.level.height)&&top>base&&blocksDoor(edge,slot.level.height,doorAngle(doorKey(slot.level,edge)),x,z,radius))return true;
+
+  }
+  if(y<base+doorTop(slot.level.height)&&top>base)for(const [edge,wall] of slot.walls){
+   if(wall.type==='door'&&blocksDoor(edge,slot.level.height,doorAngle(doorKey(slot.level,edge)),x,z,radius,wall))return true;
   }
   for(const edge of edges){
    if(!slot.rails.has(edge))continue;
@@ -231,3 +239,4 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
  }
  return false;
 }
+

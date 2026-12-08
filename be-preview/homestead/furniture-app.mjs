@@ -1,10 +1,10 @@
-import {cellPoint,cellSize} from './build-plan.mjs?v=3';
+import {cellPoint,cellSize} from './build-plan.mjs?v=4';
 import {localPoint} from './build-transform.mjs?v=1';
 import {items as resourceItems} from './harvest.mjs?v=8';
 import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=2';
-import {canUseFurniture} from './furniture-view.mjs?v=2';
+import {canUseFurniture} from './furniture-view.mjs?v=3';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
- resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=2';
+ resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=3';
 
 const rad=Math.PI/180;
 const round=value=>Math.round(value*10000)/10000;
