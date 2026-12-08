@@ -1,3 +1,4 @@
+import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=1';
 import {mountIsland} from './scene.mjs?v=18';
 import {attachOutdoor} from './outdoor-ui.mjs?v=5';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=17';
@@ -193,6 +194,9 @@ export function startHomestead(stage,{home,save,signal}){
   signal.addEventListener('abort',()=>clearInterval(rememberAnimals),{once:true});
   canvas.style.visibility='visible';
   showStatus('');
+  const migration=upgradeOfficialPresets(island,world.world);
+  if(migration.changed)void commitIsland(migration.state,[],{landClear:true}).then(()=>{if(!signal.aborted)announce(stage,'已自动升级 '+migration.upgraded+' 栋旧住宅及官方图纸'+(migration.skipped?'，'+migration.skipped+' 栋因选址冲突暂保留原样':''))}).catch(error=>{if(!signal.aborted)announce(stage,'住宅升级失败：'+error.message)});
+  else if(migration.skipped)announce(stage,migration.skipped+' 栋旧住宅因选址冲突暂保留原样');
  }catch(error){
   showStatus(error.message);
   console.error(error);
