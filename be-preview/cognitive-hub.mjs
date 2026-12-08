@@ -1,4 +1,4 @@
-import {CognitiveCore} from './cognitive-core.mjs?v=7';
+import {CognitiveCore} from './cognitive-core.mjs?v=8';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],
@@ -143,6 +143,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    if(r.latest){
     last.append(node('small','最近一次成功 · '+date(r.latest.time)),node('p','处理 '+r.latest.count+' 个事件 · 提交 '+r.latest.operations+' 项认知操作'));
     if(r.latest.summary)last.append(node('p',r.latest.summary));
+    if(r.latest.selfReview)last.append(node('small','自我反思 · '+r.latest.selfReview.insight));
     last.append(node('small',r.latest.memory?'已产生整合记忆':'本次没有新增整合记忆'));
    }else last.append(node('small','尚无成功反思记录'));
    run.disabled=r.busy||!r.batch||running;
@@ -163,9 +164,9 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   if(module==='memory')return [block('事件关联记忆',entries(state.memory,row=>detail(row))),
    block('既有长期记忆',entries(legacy(scope),row=>node('p',row.text)))];
   if(module==='emotion')return [block('即时情绪',axes(state.emotion)),block('持续心境',axes(state.mood)),block('身体状态',state.body||empty)];
-  if(module==='relationships')return [block('当前对象 · '+mask.name,entries(state.relationshipProfile,row=>detail(row))),block('关系状态',axes(state.relationships))];
+  if(module==='relationships')return [block('当前对象 · '+mask.name,entries(state.relationshipProfile,row=>detail(row))),block('关系状态',axes(state.relationships)),block('对方明确表达的事实与边界',entries(state.explicitSignals??[],row=>rawDetails(({relationship:'关系身份',boundary:'边界',uncertainty:'犹豫／待确认',preference:'偏好'})[row.kind]+' · '+row.quote,row)))];
   if(module==='motivation')return [block('需求与目标',axes(state.motivation))];
-  if(module==='self')return [block('自我认知与候选',entries(state.self,row=>detail(row))),block('经验形成的认知',entries(state.beliefs??[],row=>rawDetails(row.text+' · '+row.scope+' · 置信 '+row.confidence,row)))];
+  if(module==='self')return [block('自我认知与候选',entries(state.self,row=>detail(row))),block('经验形成的认知',entries(state.beliefs??[],row=>rawDetails(row.text+' · '+row.scope+' · 置信 '+row.confidence,row))),block('自我反思记录',entries(state.selfReviews??[],row=>rawDetails(({conflict:'价值观／行为冲突',learning:'新认识',consistent:'未发现明显冲突',insufficient:'证据不足'})[row.assessment]+' · '+row.insight,row)))];
   if(module==='subconscious')return [block('潜在认知候选',entries(state.subconscious,row=>detail(row,
    '强度 '+readable(row.strength)+' · 置信 '+readable(row.confidence)+' · 自我察觉 '+readable(row.awareness)+' · '+(row.converted?'已转化':'候选'))))];
   const index=new Map(view.events.map(event=>[event.id,event]));
