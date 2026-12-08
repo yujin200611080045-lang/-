@@ -36,7 +36,13 @@ export function mountCourseWidget(root,{courses,appearance,wallpaper='',preview=
  function markText(card,item,now){
   const course=item.course;
   placeText(card,'.beCourseName',course?.name??item.label);
-  placeText(card,'.beCourseTime',course?courseTimes(item,now):'');
+  const date=new Date(item.day*86400000);
+  placeText(card,'.beCourseDate',Number.isFinite(item.day)?(date.getUTCMonth()+1)+'月'+date.getUTCDate()+'日 · 周'+['日','一','二','三','四','五','六'][date.getUTCDay()]:'');
+  placeText(card,'.beCourseTime',course?course.start+' – '+course.end:'');
+  const progress=course?clamp((now.getTime()-item.start)/(item.end-item.start),0,1):0;
+  card.style.setProperty('--be-course-progress',progress*100+'%');
+  card.querySelector('.beCourseProgress').hidden=!course||!settings.status;
+  card.dataset.phase=!course?'empty':progress>=1?'done':progress>0?'live':'upcoming';
   placeText(card,'.beCourseStatus',course&&settings.status?courseStatus(item,now):'');
   placeText(card,'.beCourseHint',!data.length?'在日程 App 添加课程':'');
   placeText(card,'.beCourseLocation',settings.location?course?.location??'':'');
@@ -59,7 +65,7 @@ export function mountCourseWidget(root,{courses,appearance,wallpaper='',preview=
     card.glass.className='beCourseGlass';
     card.glass.setAttribute('aria-hidden','true');
     glassLayer.append(card.glass);
-    card.element.innerHTML='<div class="beCourseText"><div class="beCourseName"></div><div class="beCourseSchedule"><span class="beCourseTime"></span><span class="beCourseStatus"></span></div><div class="beCourseMeta"><span class="beCourseLocation"></span><span class="beCourseTeacher"></span></div><div class="beCourseHint"></div></div>';
+    card.element.innerHTML='<div class="beCourseText"><div class="beCourseTop"><span class="beCourseDate"></span><span class="beCourseStatus"></span></div><div class="beCourseName"></div><div class="beCourseSchedule"><span class="beCourseTime"></span><div class="beCourseMeta"><span class="beCourseLocation"></span><span class="beCourseTeacher"></span></div></div><div class="beCourseProgress" aria-hidden="true"><span></span></div><div class="beCourseHint"></div></div>';
     stage.append(card.element);
    }
    card.item=item;card.slot=slot;
