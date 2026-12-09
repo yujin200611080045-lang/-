@@ -1,5 +1,5 @@
 import {gaitAdvance} from './locomotion.mjs?v=2';
-import {createSharedAvatar} from './shared-avatar.mjs?v=3';
+import {createSharedAvatar} from './shared-avatar.mjs?v=4';
 import {seatedRig,activityArms,createActivityProp} from './activity-pose.mjs?v=2';
 import {createHandProp,propKind} from './hand-props.mjs';
 import {ease} from './motion-rig.mjs?v=2';
