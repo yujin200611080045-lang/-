@@ -1,4 +1,5 @@
-import {items,tools,recipes,harvestInfo,toolAvailable,planHarvest,isBrushPlant,planGrassSweep,planCraft,areaTargets,planAreaClear} from './harvest.mjs?v=11';
+import {localPoint} from './island-orientation.mjs?v=1';
+import {items,tools,recipes,harvestInfo,toolAvailable,planHarvest,isBrushPlant,planGrassSweep,planCraft,areaTargets,planAreaClear} from './harvest.mjs?v=12';
 import {attachHarvestInput} from './harvest-input.mjs?v=7';
 
 const icons={
@@ -56,7 +57,7 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
  function resetArea(){areaPointer=null;areaPoints=[];screenPoints=[];outline.removeAttribute('points');areaBar.style.display='none'}
  function sampleArea(e){
   const point=scene.ground(e.clientX,e.clientY);if(!point)return false;
-  const b=stage.getBoundingClientRect();const screen=[e.clientX-b.left,e.clientY-b.top];
+  const screen=localPoint(stage,e.clientX,e.clientY);
   const previous=screenPoints.at(-1);if(previous&&Math.hypot(screen[0]-previous[0],screen[1]-previous[1])<4)return true;
   areaPoints.push(point);screenPoints.push(screen);outline.setAttribute('points',screenPoints.map(p=>p.join(',')).join(' '));return true;
  }

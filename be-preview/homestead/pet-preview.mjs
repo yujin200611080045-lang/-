@@ -1,3 +1,4 @@
+import {localPoint} from './island-orientation.mjs?v=1';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {petAppearance,petBreeds} from './pet-breeds.mjs?v=2';
@@ -47,12 +48,12 @@ function previewCanvas(canvas,signal){
  function listen(type,fn,options={}){canvas.addEventListener(type,fn,{...options,signal})}
  listen('pointerdown',event=>{
   if(event.button!==0)return;
-  pointers.set(event.pointerId,[event.clientX,event.clientY]);canvas.setPointerCapture(event.pointerId);
+  pointers.set(event.pointerId,localPoint(canvas,event.clientX,event.clientY));canvas.setPointerCapture(event.pointerId);
  });
  listen('pointermove',event=>{
   const old=pointers.get(event.pointerId);
   if(!old)return;
-  const next=[event.clientX,event.clientY];pointers.set(event.pointerId,next);
+  const next=localPoint(canvas,event.clientX,event.clientY);pointers.set(event.pointerId,next);
   if(pointers.size===2){
    const other=[...pointers].find(([id])=>id!==event.pointerId)[1];
    const a=Math.hypot(other[0]-old[0],other[1]-old[1]),b=Math.hypot(other[0]-next[0],other[1]-next[1]);

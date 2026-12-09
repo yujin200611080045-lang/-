@@ -1,5 +1,5 @@
 import {constructionCost,describePlan,makeId} from './build-plan.mjs?v=5';
-import {planSiteClear,spendMaterials} from './harvest.mjs?v=11';
+import {planSiteClear,spendMaterials} from './harvest.mjs?v=12';
 import {canClearPlant,intersectVolumes,localVolumes,objectsInVolumes,siteVolumes,entryStepsOf,entryProfile} from './build-space.mjs?v=9';
 import {poseAngle,worldPoint} from './build-transform.mjs?v=1';
 

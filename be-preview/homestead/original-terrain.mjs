@@ -1,4 +1,4 @@
-import {applyTerrainEdits} from './terrain-edit.mjs?v=1';
+import {applyTerrainEdits} from './terrain-edit.mjs?v=3';
 // Experimental island v2. Deterministic authored watershed, no third-party island
 // mesh and no access to player saves. All distances/heights in metres.
 import {hash,noise,smooth,clamp} from './terrain.mjs?v=8';

@@ -1,5 +1,5 @@
 // Original water-edge decorative community. No external downloads, no save writes.
-import {hash,noise} from './terrain.mjs?v=10';
+import {hash,noise} from './terrain.mjs?v=11';
 export function watersidePlacements(terrain,seed){
  if(!terrain.experimental)return [];
  const placements=[],step=2.15;

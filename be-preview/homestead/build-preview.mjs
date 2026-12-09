@@ -1,3 +1,4 @@
+import {localPoint} from './island-orientation.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createBuildAssets,createHouse} from './build-geometry.mjs?v=8';
 import {describePlan} from './build-plan.mjs?v=5';
@@ -86,10 +87,10 @@ export function mountBuildingPreview(canvas,plan){
  function queue(){if(!request)request=requestAnimationFrame(draw)}
  function listen(type,fn,options){canvas.addEventListener(type,fn,{...options,signal})}
  function zoom(factor){magnification=THREE.MathUtils.clamp(magnification*factor,.45,2.5)}
- listen('pointerdown',e=>{if(e.button===0){pointers.set(e.pointerId,[e.clientX,e.clientY]);canvas.setPointerCapture(e.pointerId)}});
+ listen('pointerdown',e=>{if(e.button===0){pointers.set(e.pointerId,localPoint(canvas,e.clientX,e.clientY));canvas.setPointerCapture(e.pointerId)}});
  listen('pointermove',e=>{
   const old=pointers.get(e.pointerId);if(!old)return;
-  const point=[e.clientX,e.clientY];
+  const point=localPoint(canvas,e.clientX,e.clientY);
   if(pointers.size===2){
    const extra=[...pointers.entries()].find(([id])=>id!==e.pointerId)[1],a=Math.hypot(old[0]-extra[0],old[1]-extra[1]),b=Math.hypot(point[0]-extra[0],point[1]-extra[1]);
    if(Math.min(a,b)>10)zoom(a/b);

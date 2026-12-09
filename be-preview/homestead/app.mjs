@@ -1,25 +1,26 @@
+import {attachIslandOrientation} from './island-orientation.mjs?v=1';
 import {readActorPose} from './avatar-navigation.mjs';
 import {readHousehold,invite,leave,guestActions,planFromChat} from './household.mjs?v=2';
-import {createPartyRuntime} from './party-runtime.mjs?v=4';
-import {useAnimal,species} from './animals-state.mjs?v=25';
-import {prepareMeal,eatMeal} from './life-food.mjs';
+import {createPartyRuntime} from './party-runtime.mjs?v=5';
+import {useAnimal,species} from './animals-state.mjs?v=26';
+import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
 import {lifeContext,activityPlan} from '../role-life.mjs?v=2';
 import {scenarios,validateScenario} from './diagnostic-suite.mjs?v=1';
 import {normalizeLook} from '../avatar-look.mjs';
-import {readAmbience,soundChannels} from './ambience.mjs';
-import {planReforest} from './harvest.mjs?v=11';
+import {readAmbience,soundChannels} from './ambience.mjs?v=3';
+import {planReforest} from './harvest.mjs?v=12';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=3';
-import {mountIsland} from './scene.mjs?v=37';
+import {mountIsland} from './scene.mjs?v=39';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=6';
-import {attachOutdoor} from './outdoor-ui.mjs?v=8';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=25';
-import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=2';
+import {attachOutdoor} from './outdoor-ui.mjs?v=9';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=26';
+import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=3';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=2';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
-import {startHarvestUI} from './harvest-ui.mjs?v=11';
-import {createFurnitureApp} from './furniture-app.mjs?v=6';
-import {reconcileFurniture} from './furniture-state.mjs?v=25';
-import {announce,createBuildingApp} from './build-app.mjs?v=12';
+import {startHarvestUI} from './harvest-ui.mjs?v=13';
+import {createFurnitureApp} from './furniture-app.mjs?v=7';
+import {reconcileFurniture} from './furniture-state.mjs?v=26';
+import {announce,createBuildingApp} from './build-app.mjs?v=13';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=6';
 
 // Only retain the user-selected File reference in the current phone tab.
@@ -52,12 +53,15 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  // Older saves defaulted to disabled, even when a model was already imported.
  if(!island.playerControlVersion)island={...island,characterEnabled:true,characterIdentity:primaryKey,playerControlVersion:1};
  const displayPanel=document.createElement('details');
- displayPanel.innerHTML='<summary>显示与横屏</summary><label>屏幕布局 <select name="orientationPreference"><option value="auto">自动适配竖屏 / 横屏</option><option value="landscape">横屏优先（转动设备）</option></select></label><p>横屏随设备旋转扩大场景；不改变人物位置或世界。本机 Safari 不支持方向锁定时无需额外操作。</p>';
+ displayPanel.innerHTML='<summary>显示与横屏</summary><label>屏幕布局 <select name="orientationPreference"><option value="auto">自动适配竖屏 / 横屏</option><option value="landscape">强制横屏（支持竖屏锁定）</option></select></label><p>自动模式随浏览器旋转；如果手机或应用锁定竖屏，点顶部「横屏」即可手动旋转画面。再点「竖屏」或「自动」恢复。不改变人物位置或世界。</p>';
  formStatus.before(displayPanel);
- fields.orientationPreference.value=island.orientationPreference==='landscape'?'landscape':'auto';
- if(document.fullscreenEnabled&&typeof stage.requestFullscreen==='function'){
+ const orientationButton=document.createElement('button');orientationButton.type='button';orientationButton.className='beIslandOrientation';orientationButton.dataset.islandOrientation='';
+ stage.querySelector('nav > div').insertBefore(orientationButton,settings);
+ const orientation=attachIslandOrientation(stage,orientationButton,signal,{preference:island.orientationPreference,onChange:value=>{fields.orientationPreference.value=value}});
+ fields.orientationPreference.value=orientation.get();
+ if(document.fullscreenEnabled&&typeof stage.parentElement.requestFullscreen==='function'){
   const fullscreen=document.createElement('button');fullscreen.type='button';fullscreen.textContent='全屏显示';displayPanel.append(fullscreen);
-  fullscreen.onclick=async()=>{try{if(document.fullscreenElement){await document.exitFullscreen();fullscreen.textContent='全屏显示'}else{await stage.requestFullscreen();fullscreen.textContent='退出全屏';if(fields.orientationPreference.value==='landscape'&&typeof screen.orientation?.lock==='function')try{await screen.orientation.lock('landscape')}catch{}}}catch(e){formStatus.textContent='此浏览器不支持全屏，请直接旋转设备。'}};
+  fullscreen.onclick=async()=>{try{if(document.fullscreenElement){await document.exitFullscreen();fullscreen.textContent='全屏显示'}else{await stage.parentElement.requestFullscreen();fullscreen.textContent='退出全屏';if(fields.orientationPreference.value==='landscape')orientation.set('landscape');}}catch(e){formStatus.textContent='此浏览器不支持原生全屏，可以使用顶部横屏按钮。'}};
  }
  const locator=document.createElement('div');locator.className='beIslandLocate';locator.innerHTML='<button type="button" data-locate-self>定位自己</button><button type="button" data-locate-roles>定位角色</button><div data-locate-list hidden></div><p data-avatar-notice role="status" hidden></p>';stage.append(locator);
  const locateList=locator.querySelector('[data-locate-list]'),avatarNotice=locator.querySelector('[data-avatar-notice]');
@@ -385,7 +389,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   syncCharacter();
   fields.quality.value=island.quality;
   loadSound(island.ambience);world?.setAmbience(island.ambience);
-  fields.haptics.checked=island.haptics;fields.orientationPreference.value=island.orientationPreference==='landscape'?'landscape':'auto';
+  fields.haptics.checked=island.haptics;fields.orientationPreference.value=orientation.get();
   fields.roomName.value=home?.name??'';
   fields.note.value=home?.note??'';
   if(!signal.aborted){
@@ -414,7 +418,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    if(!signal.aborted){
     world?.setQuality(island.quality);world?.setAmbience(island.ambience);
     dialog.close();
-    if(island.orientationPreference==='landscape'&&innerWidth<innerHeight)announce(stage,'请横向旋转手机，画面将自动适配。');
+    orientation.set(island.orientationPreference);
    }
   }catch(error){formStatus.textContent='保存失败：'+error.message}
   finally{

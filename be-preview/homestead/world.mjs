@@ -1,4 +1,5 @@
-import {ecologyClimate,plantPhenology} from './ecology.mjs?v=2';
+import {habitatWeights,speciesFor} from './temperate.mjs?v=1';
+import {ecologyClimate,plantPhenology} from './ecology.mjs?v=3';
 import {createOriginalTerrain} from './original-terrain.mjs?v=3';
 import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=6';
 
@@ -8,11 +9,11 @@ export function createWorld(state,options={}){
  const terrain=options.experimental||state.map==='original-v137'?createOriginalTerrain(seed,state.terrainEdits??[]):createTerrain(seed);
  const experimental=terrain.experimental===true,mapExtent=terrain.extent??extent;
  const objects=new Map(),chunks=new Map();
- let edits=state.objects,cover=new Set(),ecologyNow=Date.now(),phenologyAt=ecologyNow,climate=experimental?ecologyClimate(seed,ecologyNow):null;
- const regrows=kind=>['grass','fern','moss','flower','mushroom'].includes(kind);
+ let edits=state.objects??{},cover=new Set(),supplementBlocked=new Set(),ecologyNow=Date.now(),phenologyAt=ecologyNow,climate=experimental?ecologyClimate(seed,ecologyNow):null;
+ const regrows=kind=>['grass','fern','moss','flower','mushroom','shrub'].includes(kind);
  function removed(object){const edit=edits[object.id];return edit?.removed===true&&!(regrows(object.kind)&&Number.isFinite(edit.regrowAt)&&edit.regrowAt<=ecologyNow)}
  function isActive(object,includeCovered=false){
-  return !!object&&(includeCovered||!cover.has(object.id))&&!removed(object)&&(!object.parent||edits[object.parent]?.removed===true);
+  return !!object&&(includeCovered||!cover.has(object.id)&&!supplementBlocked.has(object.id)&&!supplementBlocked.has(object.parent))&&!removed(object)&&(!object.parent||edits[object.parent]?.removed===true);
  }
  function place(placement){
   objects.set(placement.id,placement);
@@ -56,11 +57,12 @@ export function createWorld(state,options={}){
   const key=Math.round(chunk.x/cellSize-.5)+':'+Math.round(chunk.z/cellSize-.5);
   treeBins.set(key,chunk.objects.slice());
  }
- function shade(x,z){
+ function shade(x,z,live=false){
   const i=Math.floor(x/cellSize),j=Math.floor(z/cellSize);
   let result=0;
   for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
    for(const tree of treeBins.get(a+':'+b)??[]){
+    if(live&&!isActive(tree))continue;
     const reach=tree.scale*3.9;
     const d=((tree.x+.6-x)**2+(tree.z+.8-z)**2)/(reach*reach);
     result=Math.max(result,1-clamp(d));
@@ -166,6 +168,35 @@ export function createWorld(state,options={}){
   place({...tree,id:'stump:'+tree.id,kind:'stump',parent:tree.id});
   place({...tree,id:'fallen:'+tree.id,kind:'fallen',parent:tree.id,x,z,y:terrain.sample(x,z).y,angle,length});
  }
+ // Incremental patch: old object IDs, positions, drop locations and terrain are untouched.
+ // A cleared legacy plot protects new ecology even if it has no structure yet.
+ if(experimental){
+  const removedBins=new Map();
+  for(const [id,e] of Object.entries(edits)){const o=objects.get(id);if(!o||!e?.removed||Number.isFinite(e.regrowAt))continue;const k=Math.floor(o.x/5)+':'+Math.floor(o.z/5);if(!removedBins.has(k))removedBins.set(k,[]);removedBins.get(k).push(o)}
+  const protectedAt=(x,z,r)=>{for(let i=Math.floor((x-r)/5);i<=Math.floor((x+r)/5);i++)for(let j=Math.floor((z-r)/5);j<=Math.floor((z+r)/5);j++)if((removedBins.get(i+':'+j)??[]).some(o=>Math.hypot(o.x-x,o.z-z)<r))return true;return false};
+  for(const o of objects.values())if(!o.parent)o.species=speciesFor(o,hash(Math.round(o.x*17),Math.round(o.z*17),seed+771));
+  const supplement=(kind,spacing,salt,placeAt)=>{
+   const count=Math.ceil(mapExtent/spacing);
+   for(let i=-count;i<=count;i++)for(let j=-count;j<=count;j++){
+    const r=n=>hash(i,j,seed+salt+n),x=(i+.16+r(0)*.68)*spacing,z=(j+.16+r(1)*.68)*spacing,t=terrain.baseSample(x,z);
+    if(t.waterLevel!==null||t.shore<3||t.slope>(kind==='moss'?1.85:kind==='shrub'?1.38:1.25))continue;
+    const h=habitatWeights(t,shade(x,z)),data=placeAt(t,h,r,x,z);if(!data)continue;
+    const id=kind+':temperate:'+i+':'+j, o={id,kind,x,z,y:terrain.sample(x,z).y,variant:data[0],scale:data[1],angle:r(9)*Math.PI*2};
+    o.species=speciesFor(o,r(7));place(o);if(protectedAt(x,z,kind==='tree'?3.4:1.65))supplementBlocked.add(id);
+    if(kind==='tree'){
+     const bin=Math.floor(x/cellSize)+':'+Math.floor(z/cellSize);if(!treeBins.has(bin))treeBins.set(bin,[]);treeBins.get(bin).push(o);
+     const dx=Math.cos(o.angle),dz=Math.sin(o.angle),a=x+.62*o.scale*dx,b=z+.62*o.scale*dz;
+     place({...o,id:'stump:'+id,kind:'stump',parent:id});
+     place({...o,id:'fallen:'+id,kind:'fallen',parent:id,x:a,z:b,y:terrain.sample(a,b).y,length:4.35*o.scale});
+    }
+   }
+  };
+  // Only sparse sunny slopes and ridge gaps get new trees; no new canopy in already dense forests.
+  supplement('tree',3.65,2100,(t,h,r,x,z)=>h.mountain>.18&&t.slope<=1.05&&t.wet>2&&r(2)<.95*h.mountain&&nearby(x,z,2.5,'tree',true,true).length===0?[r(6)<.57?2:r(6)<.82?4:5,.56+r(3)*.48]:null);
+  supplement('fern',3.05,2200,(t,h,r)=>t.slope<1.05&&r(2)<.31*h.understory+.18*h.river+.18*h.mountain?[Math.floor(r(4)*3),.6+r(5)*.60]:null);
+  supplement('moss',3.4,2250,(t,h,r)=>r(2)<.42*h.mountain+.18*h.understory+.12*h.river?[Math.floor(r(4)*3),.72+r(5)*.64]:null);
+  supplement('shrub',5.8,2300,(t,h,r,x,z)=>t.slope<1.28&&r(2)<.48*h.mountain+.18*h.understory&&nearby(x,z,1.8,'shrub',true,true).length===0?[Math.floor(r(4)*4),.6+r(5)*.68]:null);
+ }
  function surveyFootprint(x,z,width,depth){
   if(![x,z,width,depth].every(Number.isFinite)||width<=0||depth<=0||width>2*mapExtent||depth>2*mapExtent)throw new Error('无效的用地范围');
   let dry=true,minHeight=Infinity,maxHeight=-Infinity;
@@ -178,10 +209,10 @@ export function createWorld(state,options={}){
   const occupied=nearby(x,z,Math.hypot(width,depth)/2+.8).filter(o=>Math.abs(o.x-x)<=width/2+.5&&Math.abs(o.z-z)<=depth/2+.5);
   return {dry,minHeight,maxHeight,occupied:occupied.map(o=>o.id)};
  }
- return {seed,terrain,objects,chunks,shade,isCovered:id=>cover.has(id),plantGrowth(id){const start=edits[id]?.plantedAt;return Number.isFinite(start)?clamp(.18+.82*(ecologyNow-start)/(21*86400000),.18,1):experimental?plantPhenology(seed,objects.get(id),phenologyAt,climate).scale:1},blocksWalking,obstructsView,nearby,surveyFootprint,isActive,setEdits(value){edits=value},
+ return {seed,terrain,objects,chunks,shade,liveShade:(x,z)=>shade(x,z,true),habitat:(x,z)=>habitatWeights(terrain.sample(x,z),shade(x,z)),climate:()=>climate??ecologyClimate(seed),isCovered:id=>cover.has(id)||supplementBlocked.has(id),plantGrowth(id){const start=edits[id]?.plantedAt;return Number.isFinite(start)?clamp(.18+.82*(ecologyNow-start)/(21*86400000),.18,1):experimental?plantPhenology(seed,objects.get(id),phenologyAt,climate).scale:1},blocksWalking,obstructsView,nearby,surveyFootprint,isActive,setEdits(value){edits=value},
   phenology(now=phenologyAt){if(!experimental)return null;const counts={},c=ecologyClimate(seed,now);for(const o of objects.values())if(!o.parent&&isActive(o)){const p=plantPhenology(seed,o,now,c);counts[p.stage]=(counts[p.stage]??0)+1}return counts},
   regrowth(now=Date.now()){const old=ecologyNow;ecologyNow=Math.max(old,now);const changed=Object.entries(edits).filter(([id,e])=>!cover.has(id)&&(regrows(objects.get(id)?.kind)&&e.removed&&Number.isFinite(e.regrowAt)&&e.regrowAt>old&&e.regrowAt<=ecologyNow||!e.removed&&Number.isFinite(e.plantedAt)&&ecologyNow-e.plantedAt<21*86400000)).map(([id])=>id);
-   if(experimental&&now-phenologyAt>=600000){const nextClimate=ecologyClimate(seed,now);for(const o of objects.values())if(!o.parent&&['tree','flower','mushroom'].includes(o.kind)&&isActive(o)&&plantPhenology(seed,o,phenologyAt,climate).scale!==plantPhenology(seed,o,now,nextClimate).scale)changed.push(o.id);phenologyAt=now;climate=nextClimate}
+   if(experimental&&now-phenologyAt>=600000){const nextClimate=ecologyClimate(seed,now);for(const o of objects.values())if(!o.parent&&['tree','flower','mushroom','shrub','fern'].includes(o.kind)&&isActive(o)&&plantPhenology(seed,o,phenologyAt,climate).scale!==plantPhenology(seed,o,now,nextClimate).scale)changed.push(o.id);phenologyAt=now;climate=nextClimate}
    return changed},
   setCover(next){
    const changed=new Set([...cover].filter(id=>!next.has(id)));

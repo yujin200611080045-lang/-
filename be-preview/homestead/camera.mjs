@@ -1,3 +1,4 @@
+import {localPoint} from './island-orientation.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {clamp,exploreRadius,overviewSpan} from './terrain.mjs?v=6';
 
@@ -68,7 +69,7 @@ export function createCamera(canvas,terrain,reduced,signal,allowSingle,onTwist){
   return {x:pose.x,z:pose.z,zoom:pose.radius,facing:Math.round(pose.angle/(Math.PI/4)+8)%8};
  }
  function listen(type,fn,options={}){canvas.addEventListener(type,fn,{...options,signal})}
- const point=event=>[event.clientX,event.clientY];
+ const point=event=>localPoint(canvas,event.clientX,event.clientY);
  listen('pointerdown',event=>{
   if(!active||pointers.size===2||event.button!==0)return;
   canvas.setPointerCapture(event.pointerId);

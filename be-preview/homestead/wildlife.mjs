@@ -15,7 +15,7 @@ function cloneRig(source){
 }
 export function createWildlife(scene,world,changed=()=>{}){
  const root=new THREE.Group(),pets=createPetResources(),assets=new Map(),actors=[],owned=new Set();
- scene.add(root);let closed=false;
+ scene.add(root);let closed=false,fireflyCount=0,flyAnchorAt=-Infinity,flyAnchors=[];
  const random=(a,b)=>hash(a,b,world.seed+171);
  const experimental=world.terrain.experimental===true;
  const treeRows=[...world.objects.values()].filter(o=>o.kind==='tree'&&world.isActive(o));
@@ -31,9 +31,9 @@ export function createWildlife(scene,world,changed=()=>{}){
   node.position.set(x,surface(x,z),z);node.visible=false;root.add(node);actors.push(actor);
  }
  // Deterministic habitats, independent of graphics quality. No player inventory or pet records are changed.
- for(const [kind,count] of [['deer',5],['fox',4],['bird',7]]){
+ for(const [kind,count] of [['deer',5],['fox',4],['bird',7],['rabbit',experimental?8:0]]){
   for(let i=0;i<count;i++){
-   const offset=kind==='deer'?0:kind==='fox'?31:62;
+   const offset=kind==='deer'?0:kind==='fox'?31:kind==='bird'?62:310;
    const tree=treeRows[Math.floor(random(i+offset,7)*treeRows.length)];if(!tree)continue;
    const x=tree.x+2.1,z=tree.z+1.7;
    if(kind==='bird'||land(x,z,1.4))add(kind,x,z,i+offset,tree);
@@ -103,14 +103,30 @@ export function createWildlife(scene,world,changed=()=>{}){
    const rig=cloneRig(asset.scene),offset=new THREE.Group();
    rig.scale.setScalar(asset.scale);offset.position.set(-asset.center.x*asset.scale,-asset.bottom*asset.scale,-asset.center.z*asset.scale);offset.add(rig);actor.node.add(offset);
    actor.body=rig;actor.mixer=new THREE.AnimationMixer(rig);
-   const actions=Object.fromEntries(asset.animations.map(clip=>[clip.name.split('_').at(-1).toLowerCase(),actor.mixer.clipAction(clip)]));
+   const actions=Object.fromEntries(asset.animations.map(clip=>[clip.name.split('|').at(-1).split('_').at(-1).toLowerCase(),actor.mixer.clipAction(clip)]));
    actor.actions=actions;(actions.idle??actions.normal)?.play();changed();
   });
  }
  function waterPoint(x,z){if(experimental){const w=world.terrain.waterAt(x,z);return w&&w.depth>.23?w.level-.20:null}const p=pondDistance(x,z),c=channelAt(x,z),tile=world.terrain.sample(x,z);const level=p<-.4?pond.level:c.edge<-.15?c.level:null;return level!==null&&level-tile.y>.23?level-.20:null}
  const duckPoint=(x,z)=>{const w=world.terrain.waterAt?.(x,z);return w&&w.depth>.08&&w.depth<2.1?w.level-.075:null};
  function choose(actor,player,time){
-  const flee=player.firstPerson&&distance(actor,player)<5&&(actor.kind==='deer'||actor.kind==='fox');
+  const climate=world.climate?.();
+  const mammal=actor.kind==='deer'||actor.kind==='fox'||actor.kind==='rabbit';
+  if(experimental&&mammal&&climate){
+   const nocturnal=actor.kind==='fox',resting=(nocturnal?!climate.night&&climate.localHour>10&&climate.localHour<16:climate.night)||climate.raining||climate.snowing;
+   if(resting&&distance(actor,player)>3){
+    if(world.liveShade(actor.x,actor.z)>.35){actor.target=null;actor.mode='rest';actor.next=time+6+Math.random()*7;return}
+    for(let i=0;i<12;i++){const a=i*2.399,r=2+Math.random()*5,x=actor.x+Math.cos(a)*r,z=actor.z+Math.sin(a)*r;
+     if(world.liveShade(x,z)>.40&&land(x,z,actor.kind==='deer'?1.4:.55)){actor.target={x,z};actor.mode='shelter';actor.next=time+6;return}}
+   }
+   // Habitat loss changes the home range, not the actor's current coordinates.
+   if(!world.nearby(actor.home.x,actor.home.z,12,'tree').length){
+    const trees=world.nearby(actor.x,actor.z,30,'tree');if(trees.length){const tree=trees[0],x=tree.x+1.8,z=tree.z+1.2;if(land(x,z,.75)){actor.home={x,z};actor.target={x,z};actor.mode='walk';actor.next=time+6;return}}
+   }
+   if(!resting&&Math.random()<.17&&world.nearby(actor.x,actor.z,3,'shrub').length){actor.target=null;actor.mode='eat';actor.next=time+4;return}
+  }
+
+  const flee=player.firstPerson&&distance(actor,player)<5&&(actor.kind==='deer'||actor.kind==='fox'||actor.kind==='rabbit');
   actor.next=time+(flee?1.1:3+Math.random()*5);
   if(experimental&&!flee&&(actor.kind==='deer'||actor.kind==='fox')){
    if(actor.mode==='drink'||actor.mode==='rest'){actor.mode='idle';actor.target=null}
@@ -166,7 +182,7 @@ export function createWildlife(scene,world,changed=()=>{}){
    if(actor.next<=time)choose(actor,player,time);
    let speed=0;
    if(actor.target){
-    const len=distance(actor,actor.target),v=actor.kind==='bird'?3.0:actor.kind==='frog'?.45:actor.kind==='koi'?.65:actor.kind==='duck'?.50:actor.mode==='run'?1.7:.48;
+    const len=distance(actor,actor.target),v=actor.kind==='bird'?3.0:actor.kind==='frog'?.45:actor.kind==='koi'?.65:actor.kind==='duck'?.50:actor.kind==='rabbit'?(actor.mode==='run'?1.25:.60):actor.mode==='run'?1.7:.48;
     if(len<.15){actor.target=null;if(actor.mode==='drink'){actor.next=time+4;actor.mode='rest'}else actor.mode='idle'}
     else{
      const step=Math.min(len,v*tick),x=actor.x+(actor.target.x-actor.x)*step/len,z=actor.z+(actor.target.z-actor.z)*step/len;
@@ -184,30 +200,35 @@ export function createWildlife(scene,world,changed=()=>{}){
    if(actor.kind==='frog'&&speed>.02)y+=Math.max(0,Math.sin(time*11))*.14;
    actor.node.position.set(actor.x,actor.node.position.y+(y-actor.node.position.y)*Math.min(1,tick*8),actor.z);
    actor.node.rotation.y=actor.yaw;
-   actor.rig?.animate({dt:tick,speed,state:swimming?'swim':actor.mode==='drink'||actor.mode==='rest'?(speed>0?'walk':'idle'):actor.mode});
+   actor.rig?.animate({dt:tick,speed,state:swimming?'swim':speed>0?(actor.mode==='run'?'run':'walk'):actor.mode});
    if(actor.mixer){
-    const action=actor.kind==='koi'?actor.actions.normal:actor.kind==='frog'&&speed>.02?actor.actions.jump:actor.actions.idle;
+    const action=actor.kind==='rabbit'?(speed>.02?(actor.actions.run??actor.actions.jump):actor.mode==='rest'?(actor.actions.rest??actor.actions.idle):actor.actions.idle):actor.kind==='koi'?actor.actions.normal:actor.kind==='frog'&&speed>.02?actor.actions.jump:actor.actions.idle;
     if(action&&actor.action!==action){actor.action?.fadeOut(.15);action.reset().fadeIn(.15).play();actor.action=action}
     actor.mixer.update(tick);
    }
   }
+  const climate=world.climate?.();
   const frame=Math.floor(time*20)%20;atlas.offset.set((frame%5)/5,1-(Math.floor(frame/5)+1)/4);
   for(const b of butterflies){
-   b.sprite.visible=world.isActive(b.anchor)&&distance(b,player)<38&&player.zoom<65;
+   b.sprite.visible=world.isActive(b.anchor)&&distance(b,player)<38&&player.zoom<65&&(!experimental||!climate.night&&!climate.raining&&!climate.snowing&&['spring','summer'].includes(climate.season));
    if(!b.sprite.visible)continue;
    if(time>=b.next){b.next=time+2.5+Math.random()*4;const choices=world.nearby(b.anchor.x,b.anchor.z,6,'flower');b.target=choices[Math.floor(Math.random()*choices.length)]??b.anchor}
    const len=distance(b,b.target);
    if(len>.1&&!reduced){const step=Math.min(len,dt*.55);b.x+=(b.target.x-b.x)*step/len;b.z+=(b.target.z-b.z)*step/len}
    b.sprite.position.set(b.x,surface(b.x,b.z)+.85+Math.sin(time*2+b.anchor.x)*.18,b.z);
   }
-  const hour=new Date().getHours();fireflies.visible=(hour>=20||hour<5)&&player.zoom<35&&!reduced;
+  const night=climate?.night??(new Date().getHours()>=20||new Date().getHours()<5);
+  const fireflyWeather=!experimental||climate.season==='summer'&&!climate.raining&&!climate.snowing;
+  if(time-flyAnchorAt>2){flyAnchorAt=time;flyAnchors=world.nearby(player.x,player.z,24,'fern').filter(o=>world.terrain.sample(o.x,o.z).moisture>.5).slice(0,9)}
+  fireflies.visible=night&&fireflyWeather&&player.zoom<35&&!reduced&&flyAnchors.length>0;
+  fireflyCount=0;
   if(fireflies.visible){
-   for(let i=0;i<36;i++){
-    const origin=butterflyAnchors[i%Math.max(1,butterflyAnchors.length)];if(!origin)continue;
-    const x=origin.x+2*Math.sin(time*.35+i*2.3),z=origin.z+2*Math.cos(time*.31+i*1.87);
+   fireflyCount=profile.density>.65?36:22;
+   for(let i=0;i<fireflyCount;i++){
+    const origin=flyAnchors[i%flyAnchors.length],x=origin.x+1.2*Math.sin(time*.35+i*2.3),z=origin.z+1.2*Math.cos(time*.31+i*1.87);
     fireflyPositions.set([x,surface(x,z)+.7+.4*Math.sin(time+i),z],i*3);
    }
-   fireflyGeo.attributes.position.needsUpdate=true;fireflyMat.opacity=.45+.2*Math.sin(time);
+   fireflyGeo.setDrawRange(0,fireflyCount);fireflyGeo.attributes.position.needsUpdate=true;fireflyMat.opacity=.68+.17*Math.sin(time);
   }
  }
  function dispose(){
@@ -216,5 +237,5 @@ export function createWildlife(scene,world,changed=()=>{}){
   for(const source of owned)source.traverse(n=>{if(n.isMesh){n.geometry.dispose();n.material.dispose();for(const v of Object.values(n.material))if(v?.isTexture)v.dispose()}});
   atlas.dispose();spriteMaterial.dispose();fireflyGeo.dispose();fireflyMat.dispose();root.removeFromParent();
  }
- return {root,update,dispose,stats:()=>({wildlife:actors.length,butterflies:butterflies.length,visibleWildlife:actors.filter(a=>a.node.visible).length,experimentalDucks:actors.filter(a=>a.kind==='duck').length})};
+ return {root,update,dispose,stats:()=>({wildlife:actors.length,butterflies:butterflies.length,visibleWildlife:actors.filter(a=>a.node.visible).length,experimentalDucks:actors.filter(a=>a.kind==='duck').length,fireflies:fireflyCount})};
 }

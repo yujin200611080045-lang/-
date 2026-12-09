@@ -1,12 +1,12 @@
 import {outdoorCategories} from './outdoor-catalog.mjs?v=1';
-import {items} from './harvest.mjs?v=11';
+import {items} from './harvest.mjs?v=12';
 import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=5';
-import {openBuildingEditor} from './build-editor.mjs?v=6';
+import {openBuildingEditor} from './build-editor.mjs?v=10';
 import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=7';
 import {renderBuildingThumbnails} from './build-preview.mjs?v=7';
 import {areaText,floorArea} from './build-measure.mjs?v=5';
 
-import {placementReport,planConstruction} from './build-site.mjs?v=7';
+import {placementReport,planConstruction} from './build-site.mjs?v=8';
 import {houseCenter} from './build-space.mjs?v=9';
 import {normalizeAngle,poseAngle,rotateXZ} from './build-transform.mjs?v=1';
 
