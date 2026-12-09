@@ -1,5 +1,5 @@
 import {outdoorCategories} from './outdoor-catalog.mjs?v=1';
-import {items} from './harvest.mjs?v=10';
+import {items} from './harvest.mjs?v=11';
 import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=4';
 import {openBuildingEditor} from './build-editor.mjs?v=5';
 import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=6';

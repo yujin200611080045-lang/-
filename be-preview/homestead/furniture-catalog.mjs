@@ -8,18 +8,18 @@ export const furnitureMaterials={
 const basic=(plank,fiber=0,stone=0)=>({...plank&&{plank},...fiber&&{fiber},...stone&&{stone}});
 const interact=(actions,spots,durationSeconds)=>({actions,spots,durationSeconds,capacity:spots.length});
 const bed=wide=>interact(['睡觉','躺下','休息'],wide?[[-.22,.72,0],[.22,.72,0]]:[[0,.72,0]],480);
-const seats=count=>interact(['坐下','聊天',...(count>1?['双人互动']:[])],count>1?[[-.23,.46,.11],[.23,.46,.11]]:[[0,.46,.09]],60);
+const seats=count=>interact(['坐下','休息','聊天',...(count>1?['双人互动']:[])],count>1?[[-.23,.46,.11],[.23,.46,.11]]:[[0,.46,.09]],60);
 const chair=interact(['坐下','用餐'],[[0,.49,.03]],60);
 const specs={
  'single-bed':['单人床',0,'floor',1,[2,'depth'],basic(5,3),{profile:bed(false)}],
  'double-bed':['双人床',0,'floor',1,[2.1,'depth'],basic(7,5),{profile:bed(true)}],
  nightstand:['床头柜',0,'floor',2,[.45,'depth'],basic(2),{surface:'cabinet',doors:true}],
- wardrobe:['衣柜',0,'floor',2,[2.04,'height'],basic(7),{doors:true}],
- vanity:['梳妆台',0,'floor',2,[1.43,'height'],basic(5),{surface:'cabinet',surfaceHeight:.78}],
+ wardrobe:['衣柜',0,'floor',2,[2.04,'height'],basic(7),{doors:true,profile:interact(['换装','保存穿搭'],[[0,0,.9]],30)}],
+ vanity:['梳妆台',0,'floor',2,[1.43,'height'],basic(5),{surface:'cabinet',surfaceHeight:.78,profile:interact(['整理发型与饰品'],[[0,0,.9]],30)}],
  'table-lamp':['台灯',0,'surface',0,[.41,'height'],basic(1,1,1),{switch:'lamp'}],
  rug:['椭圆地毯',0,'rug',0,[1.6,'width'],basic(0,4)],
  armchair:['单人沙发',1,'floor',1,[.82,'height'],basic(4,3),{profile:seats(1)}],
- sofa:['双人沙发',1,'floor',1,[1.8,'width'],basic(6,5),{profile:seats(2)}],
+ sofa:['双人沙发',1,'floor',1,[1.8,'width'],basic(6,5),{profile:{...seats(2),actions:[...seats(2).actions,'躺下']}}],
  'coffee-table':['茶几',1,'floor',2,[1.05,'width'],basic(3),{surface:'table'}],
  bench:['木质长椅',1,'floor',2,[1.32,'width'],basic(3),{profile:seats(2)}],
  bookcase:['书架',1,'floor',2,[1.62,'height'],basic(5)],
@@ -28,15 +28,15 @@ const specs={
  stove:['炉灶',2,'floor',0,[.91,'height'],basic(2,0,6),{profile:interact(['烹饪'],[[0,0,.9]],90)}],
  'kitchen-cabinet':['橱柜',2,'floor',2,[.91,'height'],basic(4),{surface:'cabinet',doors:true}],
  sink:['水槽',2,'floor',2,[.94,'height'],basic(3,0,3),{doors:true}],
- 'dining-table':['餐桌',2,'floor',2,[1.4,'width'],basic(5),{surface:'table'}],
+ 'dining-table':['餐桌',2,'floor',2,[1.4,'width'],basic(5),{surface:'table',profile:interact(['用餐'],[[0,0,.9]],90)}],
  'dining-chair':['餐椅',2,'floor',1,[.89,'height'],basic(2,1),{profile:chair}],
  plate:['餐盘',2,'surface',0,[.26,'width'],basic(0,0,1)],
  bathtub:['浴缸',3,'floor',3,[1.64,'depth'],basic(1,0,7),{profile:interact(['洗澡'],[[0,.49,0]],120)}],
  washbasin:['洗手台',3,'floor',3,[.88,'height'],basic(2,0,3)],
  toilet:['马桶',3,'floor',3,[.73,'height'],basic(0,0,5)],
- mirror:['镜子',3,'wall',2,[.59,'width'],basic(1,0,1)],
+ mirror:['镜子',3,'wall',2,[.59,'width'],basic(1,0,1),{profile:interact(['查看外观','调整姿势'],[[0,0,.9]],30)}],
  shelf:['低置物架',3,'floor',2,[.73,'height'],basic(3),{surface:'cabinet'}],
- desk:['书桌',4,'floor',2,[1.31,'width'],basic(5),{surface:'table',doors:true,profile:interact(['学习','工作'],[[0,0,.8]],120)}],
+ desk:['书桌',4,'floor',2,[1.31,'width'],basic(5),{surface:'table',doors:true,profile:interact(['阅读','学习','工作'],[[0,0,.8]],120)}],
  'desk-chair':['椅子',4,'floor',1,[.88,'height'],basic(2,1),{profile:chair}],
  'study-cabinet':['书柜',4,'floor',2,[1.39,'height'],basic(6),{doors:true}],
  books:['书籍',4,'surface',0,[.30,'width'],basic(1,1)],

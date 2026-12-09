@@ -1,18 +1,21 @@
+import {useAnimal,species} from './animals-state.mjs?v=5';
+import {prepareMeal,eatMeal} from './life-food.mjs';
+import {lifeContext,activityPlan} from '../role-life.mjs?v=1';
 import {scenarios,validateScenario} from './diagnostic-suite.mjs?v=1';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs';
-import {planReforest} from './harvest.mjs?v=10';
+import {planReforest} from './harvest.mjs?v=11';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=2';
-import {mountIsland} from './scene.mjs?v=32';
+import {mountIsland} from './scene.mjs?v=33';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=3';
 import {attachOutdoor} from './outdoor-ui.mjs?v=6';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=22';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=23';
 import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=1';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=1';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=10';
-import {createFurnitureApp} from './furniture-app.mjs?v=3';
-import {reconcileFurniture} from './furniture-state.mjs?v=3';
+import {createFurnitureApp} from './furniture-app.mjs?v=4';
+import {reconcileFurniture} from './furniture-state.mjs?v=4';
 import {announce,createBuildingApp} from './build-app.mjs?v=11';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=5';
 
@@ -21,7 +24,7 @@ import {attachBuildingInteractions} from './build-interactions.mjs?v=5';
 let sessionMochiFile=null,sessionMochiRemembered=true,sessionPigFile=null,sessionHairFile=null,sessionHairColor="#ffffff";
 let sessionAvatarMode='mochi';
 
-export async function startHomestead(stage,{home,save,signal,restart=()=>location.reload()}){
+export async function startHomestead(stage,{home,save,signal,restart=()=>location.reload(),identity=null}){
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');
  const settings=stage.querySelector('[data-island-settings]');
  const reset=stage.querySelector('[data-island-reset]');
@@ -56,10 +59,22 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  const characterPanel=document.createElement('details');
  characterPanel.innerHTML='<summary>3D人物与衣柜 · 麻薯</summary><label><input type="checkbox" data-character-enabled> 显示人物</label><label>服装 <select data-look="outfit"><option value="casual">短袖短裤</option><option value="long">长袖长裤</option></select></label><label>上衣 <input type="color" data-look="topColor"></label><label>下装 <input type="color" data-look="bottomColor"></label><label>鞋子 <input type="color" data-look="shoes"></label><p>浏览模式点击地面移动。保存设置后保留穿搭。</p><label>默认麻薯素体（本机 VRM） <input type="file" accept=".vrm" data-local-vrm></label><label><input type="checkbox" data-remember-mochi checked> 记住本机模型（无需重复导入）</label><button type="button" data-original-avatar>清除本地模型／启用旧素体备用</button><p data-local-status role="status">默认使用麻薯。首次选择已持有的 VRM 后，可加密保存在此设备浏览器的独立模型库，下次自动恢复。不会上传、同步或写入家园存档；清除浏览器数据后需重选。旧衣柜仅供备用素体使用。</p><fieldset data-mochi-clothes><legend>麻薯衣柜 · 小猪卫衣试穿</legend><p>真实适配款，尚待手机动作验收。</p><label>选择适配版 GLB <input type="file" accept=".glb" data-pig-file></label><button type="button" data-pig-remove>卸下并清除本机卫衣</button><p role="status" data-pig-status>先加载麻薯素体。</p></fieldset><fieldset><legend>麻薯发型 · 铂金短发</legend><label>导入适配版 GLB <input type="file" accept=".glb" data-hair-file></label><label>发色染色 <input type="color" value="#ffffff" data-hair-color></label><button type="button" data-hair-reset>恢复原发色</button><button type="button" data-hair-remove>卸下并清除本机短发</button><p role="status" data-hair-status>先加载麻薯素体。</p><p>小猪卫衣帽子穿戴时暂时隐藏短发，卸下卫衣后恢复。保留原发型骨骼，随行走轻微摆动。</p></fieldset>';
  formStatus.before(characterPanel);
+ // Keep the settings entry and device setup; appearance management lives in the existing identity wardrobe.
+ const identityField=document.createElement('label');identityField.textContent='显示身份 ';
+ const identitySelect=document.createElement('select');identityField.append(identitySelect);
+ if(identity){for(const item of identity.list())identitySelect.add(new Option(item.name,item.key));characterPanel.querySelector('summary').after(identityField);identitySelect.value=identity.resolve(island.characterIdentity).key;
+  for(const el of characterPanel.querySelectorAll('[data-look]'))el.closest('label').hidden=true;
+  for(const el of characterPanel.querySelectorAll('fieldset'))if(el.querySelector('[data-pig-file],[data-hair-file]'))el.hidden=true;
+  characterPanel.querySelector('summary').textContent='3D 人物 · 麻薯';
+ }
  const characterToggle=characterPanel.querySelector('[data-character-enabled]');
  const lookControls=[...characterPanel.querySelectorAll('[data-look]')];
  let characterLook=normalizeLook(island.characterLook);
- function syncCharacter(){characterToggle.checked=island.characterEnabled===true;characterLook=normalizeLook(island.characterLook);for(const el of lookControls)el.value=characterLook[el.dataset.look];world?.characterLook(characterLook);world?.characterEnable(characterToggle.checked)}
+ const currentIdentity=()=>identity?.resolve(identitySelect.value);
+ const refreshLook=()=>{characterLook=normalizeLook(currentIdentity()?.look??island.characterLook,currentIdentity()?.kind);world?.characterLook(characterLook)};
+ identitySelect.onchange=()=>{world?.characterStopActivity();refreshLook()};
+
+ function syncCharacter(){characterToggle.checked=island.characterEnabled===true;if(identity)identitySelect.value=identity.resolve(island.characterIdentity).key;characterLook=normalizeLook(currentIdentity()?.look??island.characterLook,currentIdentity()?.kind);for(const el of lookControls)el.value=characterLook[el.dataset.look];world?.characterLook(characterLook);world?.characterEnable(characterToggle.checked)}
  syncCharacter();
  characterToggle.addEventListener('change',()=>{world?.characterEnable(characterToggle.checked);if(characterToggle.checked&&sessionAvatarMode==='mochi'&&!localSelected)characterPanel.open=true},{signal});
  for(const el of lookControls)el.addEventListener('input',()=>{characterLook=normalizeLook({...characterLook,[el.dataset.look]:el.value});world?.characterLook(characterLook)},{signal});
@@ -108,7 +123,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   if(!file||!world)return;
   localLoading=true;
   const id=++localRequest;localStatus.textContent='正在读取并校验本地 VRM…';localFile.disabled=true;
-  try{const info=await world.characterLocal(file);if(signal.aborted||id!==localRequest||!info)return;sessionMochiFile=file;sessionAvatarMode='mochi';pigRequest++;pigWorn=false;pigLoading=false;hairRequest++;hairWorn=false;hairLoading=false;localOptions(true);hairStatus.textContent='可导入铂金短发试装版。';restoreHairStyle();pigStatus.textContent='可导入小猪卫衣试穿版。';restorePigOutfit();if(showAfterImport)characterToggle.checked=true;world.characterEnable(characterToggle.checked);localStatus.textContent='默认麻薯已加载 · '+info.boneCount+' 根人体映射骨骼。';
+  try{const info=await world.characterLocal(file);if(signal.aborted||id!==localRequest||!info)return;sessionMochiFile=file;sessionAvatarMode='mochi';pigRequest++;pigWorn=false;pigLoading=false;hairRequest++;hairWorn=false;hairLoading=false;localOptions(true);hairStatus.textContent='可导入铂金短发试装版。';if(!identity){restoreHairStyle();restorePigOutfit()}pigStatus.textContent='服装由当前身份的展柜统一管理。';refreshLook();if(showAfterImport)characterToggle.checked=true;world.characterEnable(characterToggle.checked);localStatus.textContent='默认麻薯已加载 · '+info.boneCount+' 根人体映射骨骼。';
    if(saveOnDevice){
     try{if(rememberBox.checked){await rememberMochi(file);sessionMochiRemembered=true;if(!signal.aborted&&id===localRequest)localStatus.textContent='麻薯已记住在本机，下次自动加载。'}else{await forgetMochi();sessionMochiRemembered=false;if(!signal.aborted&&id===localRequest)localStatus.textContent='麻薯已加载，仅本次页面使用。'}}
     catch(e){if(!signal.aborted&&id===localRequest)localStatus.textContent='麻薯已加载；本机保存失败，下次可能需要重选。'}
@@ -129,7 +144,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  },{signal});
  let characterTap=null;
  canvas.addEventListener('pointerdown',e=>{if(characterToggle.checked&&(localSelected||sessionAvatarMode==='original')&&!firstPerson&&!stage.dataset.buildMode&&!world?.isHarvesting)characterTap={id:e.pointerId,x:e.clientX,y:e.clientY};else characterTap=null},{signal});
- canvas.addEventListener('pointerup',e=>{const p=characterTap;characterTap=null;if(p&&p.id===e.pointerId&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<7){if(!world?.characterGo(e.clientX,e.clientY))announce(stage,'该位置暂时不可到达')}},{signal});
+ canvas.addEventListener('pointerup',e=>{const p=characterTap;characterTap=null;if(p&&p.id===e.pointerId&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<7){if(!world?.pickFurniture(e.clientX,e.clientY)&&!world?.characterGo(e.clientX,e.clientY))announce(stage,'该位置暂时不可到达')}},{signal});
  canvas.addEventListener('pointercancel',()=>{characterTap=null},{signal});
 
  const clearPanel=document.createElement('details');
@@ -337,7 +352,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    ...home,
    name:fields.roomName.value.trim(),
    note:fields.note.value.trim(),
-   island:{...island,quality:fields.quality.value,ambience:readSound(),haptics:fields.haptics.checked,walk:walkValues(),characterEnabled:characterToggle.checked,characterLook},
+   island:{...island,quality:fields.quality.value,ambience:readSound(),haptics:fields.haptics.checked,walk:walkValues(),characterEnabled:characterToggle.checked,characterLook:currentIdentity()?.kind==='card'?island.characterLook:characterLook,characterIdentity:identitySelect.value||island.characterIdentity},
   };
   controls.forEach(control=>{control.disabled=true});
   try{
@@ -392,8 +407,54 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   };
   outdoor=attachOutdoor(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,returnToBuild:()=>building.open()});
   const approach=target=>{if(!firstPerson)view.onclick();world.walkTo(target)};
-  furniture=createFurnitureApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,approach,
+  let pendingAction=null,petTarget=null,lifeBusy=false,lastPlan='',lastWalk=0;
+  async function lifeAction(id,name,details,automatic=false){
+   const snap=world.characterSnapshot(),person=currentIdentity();
+   if(!automatic&&name==='用餐'&&!island.inventory.homeMeal){announce(stage,'请先在炉灶制作料理');return false}
+   if(!snap.ready){announce(stage,'请先在设置中显示人物，并移动到家具附近');return false}
+   if(!world.characterActivity(id,name)){if(!automatic)announce(stage,'无法安全到达家具，请检查门、入口及家具周围空间');return false}
+   pendingAction={id,name,person,automatic};if(!automatic)announce(stage,'正在走向家具 · '+name);return true;
+  }
+  furniture=createFurnitureApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,approach,onLifeAction:lifeAction,
    onNotice:message=>announce(stage,message)});
+  async function tickLife(){
+   if(signal.aborted||document.hidden||dialog.open||saving||document.getElementById('beWardrobeOverlay')||stage.dataset.buildMode||sampleTimer||stage.classList.contains('beIslandPhotoMode')||lifeBusy)return;
+   lifeBusy=true;try{
+   const snap=world.characterSnapshot(),p=currentIdentity();
+   if(pendingAction&&snap.activity?.id===pendingAction.id){
+    if(snap.activity.phase==='active'){const a=pendingAction;pendingAction=null;
+     if(!a.automatic)announce(stage,a.name+' · 已到达');
+     if(a.person?.kind==='card')try{await identity.recordActivity(a.person.key,a.name,lifeContext(island.seed,Date.now(),a.person.state),snap.at)}catch(e){console.warn('生活记录',e.message)}
+
+     if(!a.automatic&&['烹饪','用餐'].includes(a.name))try{await commitIsland(a.name==='烹饪'?prepareMeal(island):eatMeal(island),[]);announce(stage,a.name==='烹饪'?'已制作一份家常料理':'已享用一份家常料理')}catch(e){announce(stage,e.message)}
+
+     if(['换装','保存穿搭','整理发型与饰品','查看外观','调整姿势'].includes(a.name)&&a.person&&!a.automatic){identity.open(a.person.key,refreshLook,a.name);}
+    }else if(snap.activity.phase==='ended')pendingAction=null;
+   }
+   if(petTarget&&p?.key!==petTarget.key)petTarget=null;
+   if(petTarget&&p?.key===petTarget.key&&!snap.moving&&snap.ready){
+    const target=world.snapshotAnimals(island).outdoor.animals.find(a=>a.id===petTarget.id);petTarget=null;
+    if(target&&Math.hypot(target.x-snap.at.x,target.z-snap.at.z)<1.3){try{await commitIsland(useAnimal(island,target.id,'pet'),[]);await identity.recordActivity(p.key,'与宠物互动',lifeContext(island.seed,Date.now(),p.state),snap.at)}catch(e){console.warn('宠物互动',e.message)}}
+   }
+   if(!p||p.kind!=='card'||!snap.ready||firstPerson||!identity||!characterToggle.checked)return;
+    const ctx=lifeContext(island.seed,Date.now(),p.state,p.special?'special':''),key=p.key+':'+ctx.day+':'+ctx.phase;
+    if(lastPlan!==key+':'+p.mode){if(p.mode==='auto'){const available=await world.characterAvailable();const changed=await identity.decide(p.key,ctx,available);if(changed)refreshLook()}lastPlan=key+':'+p.mode;}
+    if(p.mode!=='auto'||pendingAction||snap.moving||snap.activity?.phase==='active'||snap.activity?.phase==='approach'||snap.activity?.phase==='exit'||Date.now()-lastWalk<45000)return;
+    lastWalk=Date.now();
+    const acts=activityPlan(ctx),options=island.furniture.items.filter(r=>r.placement).flatMap(r=>{
+     const details=world.furnitureInteractionPoints(r.id);if(!details)return [];
+     const act=acts.find(a=>details.actions.includes(a)),dist=Math.hypot(details.spots[0].entry.x-snap.at.x,details.spots[0].entry.z-snap.at.z);
+     return act&&dist<16?[{r,act,details,dist}]:[];
+    }).sort((a,b)=>a.dist-b.dist);
+    for(const o of options.slice(0,3))if(await lifeAction(o.r.id,o.act,o.details,true))return;
+    if(ctx.phase==='outside'&&!ctx.raining){
+     const nearby=world.snapshotAnimals(island).outdoor.animals.filter(a=>species[a.kind]?.pet&&Math.hypot(a.x-snap.at.x,a.z-snap.at.z)<6).sort((a,b)=>Math.hypot(a.x-snap.at.x,a.z-snap.at.z)-Math.hypot(b.x-snap.at.x,b.z-snap.at.z))[0];
+     if(nearby&&!petTarget){const a=Math.atan2(snap.at.z-nearby.z,snap.at.x-nearby.x);if(world.characterGoPoint({x:nearby.x+Math.cos(a)*.8,z:nearby.z+Math.sin(a)*.8})){petTarget={id:nearby.id,key:p.key};return}}
+     for(let i=0;i<4;i++){const a=(Date.now()/1000+i*2.399),x=snap.at.x+Math.cos(a)*3,z=snap.at.z+Math.sin(a)*3;if(world.characterGoPoint({x,z})){await identity.recordActivity(p.key,'散步',ctx,snap.at);break}}
+    }
+   }catch(e){console.warn('生活调度',e.message)}finally{lifeBusy=false}
+  }
+  const lifeTimer=setInterval(tickLife,1000);signal.addEventListener('abort',()=>clearInterval(lifeTimer),{once:true});
   building=createBuildingApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,
    openOutdoor:category=>outdoor.open(category),openFurniture:()=>furniture.open()});
   decorate.onclick=()=>{

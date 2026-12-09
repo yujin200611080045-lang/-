@@ -2,11 +2,11 @@ import {readTerrainEdits} from './terrain-edit.mjs?v=1';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience} from './ambience.mjs';
 import {readOutdoor} from './outdoor-site.mjs?v=5';
-import {readInventory,readTools} from './harvest.mjs?v=10';
+import {readInventory,readTools} from './harvest.mjs?v=11';
 import {readBuildingData} from './build-plan.mjs?v=4';
 import {readWalkSettings} from './walk-settings.mjs?v=2';
 
-import {readFurniture} from './furniture-state.mjs?v=3';
+import {readFurniture} from './furniture-state.mjs?v=4';
 
 export const defaultSeed=2751832;
 export const qualityProfiles={

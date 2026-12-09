@@ -1,7 +1,7 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {hash} from './terrain.mjs?v=6';
 import {addPaint} from './paint.mjs?v=6';
-import {isHarvestable} from './harvest.mjs?v=10';
+import {isHarvestable} from './harvest.mjs?v=11';
 import {ecologyClimate} from './ecology.mjs?v=2';
 
 const pigments={

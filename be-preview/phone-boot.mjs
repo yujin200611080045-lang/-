@@ -1,8 +1,9 @@
+import * as roleLife from './role-life.mjs?v=1';
 import { createReadingApp } from './reading-app.mjs?v=1';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials} from './cognitive-export.mjs?v=1';
 import {initializationMessages} from './cognitive-initialization.mjs?v=1';
-import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=8';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=8';
+import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=9';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=9';
 import * as chatContrast from './chat-contrast.mjs?v=14';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs?v=6';
@@ -165,6 +166,7 @@ try {
   await enqueue(current=>({...current,raw:legacy,dirty:true}));
  }
  window.__beDesktop=desktop;
+ window.__beLife=roleLife;
  window.__beCognitive={CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
  window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials};
  window.__beTodo={mountTodoWidget,todoTileMarkup,openTodoAppearance};

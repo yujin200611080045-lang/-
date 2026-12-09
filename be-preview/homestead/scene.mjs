@@ -1,7 +1,7 @@
 import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=2';
-import {createCharacter3D} from './character-3d.mjs?v=8';
+import {createCharacter3D} from './character-3d.mjs?v=9';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=8';
@@ -16,7 +16,7 @@ import {createAmbience} from './ambience.mjs?v=2';
 import {createWater} from './water.mjs?v=11';
 import {createWaterside} from './waterside.mjs?v=2';
 import {createWorld} from './world.mjs?v=12';
-import {qualityProfiles} from './state.mjs?v=22';
+import {qualityProfiles} from './state.mjs?v=23';
 import {createWalkingCamera} from './walk.mjs?v=13';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=7';
@@ -25,8 +25,8 @@ import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=4';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {createFurnitureView} from './furniture-view.mjs?v=4';
-import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=3';
+import {createFurnitureView} from './furniture-view.mjs?v=5';
+import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=4';
 import {createAnimals} from './animals-view.mjs?v=5';
 import {createOutdoorView} from './outdoor-view.mjs?v=4';
 import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=5';
@@ -322,10 +322,28 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    startPerformanceSample(){if(sample)return false;if(profiler)profiler.dispose();profiler=createRenderProfiler(renderer,true);const start=sampleContext();sample={start,at:performance.now(),camera:0,avatar:0,rotation:0,lastRotation:camera.camera.quaternion.clone(),last:camera.placement(),avatarLast:character.snapshot().at};profiler.reset();return true},
    finishPerformanceSample(){if(!profiler||!sample)return null;const end=sampleContext(),p=profiler.stats();const result={...p,start:sample.start,end,motion:{camera:sample.camera,avatar:sample.avatar,rotationRadians:sample.rotation},interrupted:!!sample.interrupted,contextLost:!!sample.contextLost,resources:resourceSummary(sample.at,performance.now(),performance.getEntriesByType('resource')),...plants.renderStats(),buffer:[canvas.width,canvas.height],quality,ratio:currentRatio,nativeDpr:devicePixelRatio||1,renderScale,shadows:renderer.shadowMap.enabled,fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles};sample=null;if(!options.diagnostics){profiler.dispose();profiler=null}return result},
    diagnostics:profiler?{avatarTarget:point=>character.go(point),stats:()=>({...profiler.stats(),...plants.renderStats(),buffer:[canvas.width,canvas.height],quality,ratio:currentRatio,renderScale,shadows:renderer.shadowMap.enabled}),set(flags={}){profiler.reset(flags);renderScale=flags.resolutionScale??1;resize();plants.setDiagnostic(flags);environment.setProfile({...profile,shadow:flags.hideShadows?0:profile.shadow},renderer);lastPlants=undefined;dirty=true;frames=0;windowStart=0},}:undefined,setAmbience:ambience.apply,capturePhoto(){return new Promise((resolve,reject)=>{const old=currentRatio;try{renderer.setPixelRatio(Math.min(2.4,Math.sqrt(3200000/(currentWidth*currentHeight))));renderer.setSize(currentWidth,currentHeight,false);renderer.render(scene,camera.camera);canvas.toBlob(blob=>blob?resolve(blob):reject(Error('拍照失败')),'image/png')}catch(error){reject(error)}finally{renderer.setPixelRatio(old);renderer.setSize(currentWidth,currentHeight,false);dirty=true}})},renderStats(){return {...plants.stats(),...wildlife.stats(),fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}},
-   characterEnable(value){character.enable(value,camera.placement());dirty=true},
+   characterEnable(value){const p=camera.placement();character.enable(value,walkingContact(world,p.x,p.z)?p:spawnPoint);dirty=true},
    characterGo(x,y){return character.go(ground(x,y))},
-   characterLook(value){character.setLook(value);dirty=true},
-   characterLocal(file){return character.useLocal(file,camera.placement())},
+   characterGoPoint(point){return character.go(point)},
+   characterSnapshot(){return character.snapshot()},
+   characterActivity(id,name){
+    let details=furnitureSpots(furniture,buildings,id);if(!details)return false;
+    if(name==='躺下'&&details.modelId==='sofa'){
+     const [a,b]=details.spots;details={...details,spots:[{...a,x:(a.x+b.x)/2,z:(a.z+b.z)/2,facing:a.facing+Math.PI/2,mode:'lie',depth:a.width}]};
+    }
+    // A dining or reading action prefers a genuinely placed nearby chair on the same floor.
+    if(['dining-table','desk'].includes(details.modelId)){
+     const p=details.spots[0],chairId=details.modelId==='desk'?'desk-chair':'dining-chair';
+     const chairs=furniture.items.filter(r=>r.modelId===chairId&&r.placement?.buildingId===details.buildingId&&r.placement?.levelId===details.levelId)
+      .map(r=>({id:r.id,data:furnitureSpots(furniture,buildings,r.id)})).filter(r=>r.data&&Math.hypot(r.data.spots[0].x-p.x,r.data.spots[0].z-p.z)<1.5);
+     for(const c of chairs)if(character.activity(id,name,{...details,seatId:c.id,spots:c.data.spots}))return true;
+    }
+    return character.activity(id,name,details);
+   },
+   characterStopActivity(){character.stopActivity()},
+   characterAvailable(){return character.available()},
+   characterLook(value){dirty=true;return character.setLook(value)},
+   characterLocal(file){const p=camera.placement();return character.useLocal(file,walkingContact(world,p.x,p.z)?p:spawnPoint)},
    characterOriginal(){character.useOriginal(camera.placement())},
    characterWear(file){return character.wear(file)},
    characterUndress(){character.undress()},
@@ -463,7 +481,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
     );
     const nextFurniture=furnitureOf(state),furnitureChanged=nextFurniture!==furniture;
     buildings=state.buildings;furniture=nextFurniture;
-    if(changed||furnitureChanged)furnitureBlocks=furnitureCollider(furniture,buildings);
+    if(changed||furnitureChanged){character.stopActivity(true);furnitureBlocks=furnitureCollider(furniture,buildings);}
     furnishing.sync(furniture,buildings);
     const outsideChanged=outdoorOf(state).objects!==outside;
     outdoor.farm(outdoorOf(state).farm);

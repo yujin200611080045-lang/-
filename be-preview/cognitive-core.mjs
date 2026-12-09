@@ -372,16 +372,17 @@ export const CognitiveCore={
   const detail={...attempt,error:text(attempt.error,600),raw:text(attempt.raw,16000),commit:'skipped'};
   return StateStore.write(hub,scope,{...branch,attempts:append(branch.attempts,detail,80)});
  },
- view(hub,scope,persona){return {scope,personality:text(persona,30000),...StateStore.read(hub,scope)}},
+ view(hub,scope,persona){return {scope,personality:text(persona,30000),...StateStore.read(hub,scope),aesthetic:hub?.lifeProfiles?.[scope.roleId]??null}},
  prepare(hub,scope,query,when,index,materials){
   let branch=StateStore.read(hub,scope);
   if(!branch.enabled)return null;
   if(Number.isInteger(index))branch=StateHistory.rewind(branch,index,when);
   const context=CognitiveContextBuilder.build(branch,query,when,materials);
+  const aesthetic=hub?.lifeProfiles?.[scope.roleId];if(aesthetic)context.aesthetic={preferences:aesthetic.preferences,frequency:aesthetic.frequency,recent:aesthetic.history?.slice(-3),lifeState:aesthetic.lifeState,mode:aesthetic.mode};
   return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\n【本轮认知上下文】\n'+JSON.stringify(context)};
  },
  replayContext(hub,scope,query,when,materials){
-  return CognitiveContextBuilder.build(StateStore.read(hub,scope),query,when,materials);
+  const context=CognitiveContextBuilder.build(StateStore.read(hub,scope),query,when,materials);const aesthetic=hub?.lifeProfiles?.[scope.roleId];if(aesthetic)context.aesthetic={preferences:aesthetic.preferences,frequency:aesthetic.frequency,recent:aesthetic.history?.slice(-3),lifeState:aesthetic.lifeState,mode:aesthetic.mode};return context;
  },
  instruction(hub,scope,query,when,index){return this.prepare(hub,scope,query,when,index)?.instruction??''},
  rewind(hub,scope,index,time=new Date().toISOString(),options){
@@ -460,6 +461,6 @@ export const CognitiveCore={
    const [role,mask]=scope;
    return !((roleId==null||role===roleId)&&(maskId==null||mask===maskId));
   }));
-  return {version:1,branches};
+  const lifeProfiles={...hub?.lifeProfiles};if(!maskId){if(roleId)delete lifeProfiles[roleId];else for(const id of Object.keys(lifeProfiles))delete lifeProfiles[id]}return {...read(hub),version:1,branches,lifeProfiles};
  },
 };

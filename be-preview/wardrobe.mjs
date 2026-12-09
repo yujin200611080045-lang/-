@@ -2,7 +2,7 @@ import * as T from './park-vendor/three.module.js';
 import {fetchMufflerTestResource} from './homestead/muffler-test-resource.mjs?v=2';
 import {fetchUsagiTestResource} from './homestead/usagi-test-resource.mjs?v=1';
 import {normalizeLook} from './avatar-look.mjs?v=6';
-import {loadLocalMochi} from './homestead/local-vrm.mjs?v=16';
+import {loadLocalMochi} from './homestead/local-vrm.mjs?v=17';
 import {restoreMochi,restorePig,restoreSailor,rememberSailor,restoreUsagi,rememberUsagi} from './homestead/mochi-device.mjs?v=5';
 
 const get=id=>document.getElementById(id),preview=get('preview');
@@ -11,10 +11,20 @@ const viewButtons=[...document.querySelectorAll('[data-view]')],partButtons=[...
 const fields=['mochiSkin','mochiIris','mochiClothColor'];
 let savedLook=normalizeLook(),look={...savedLook},part='Front',activeTab='hair';
 let model,ready=false,pending='',draft=null,targetAngle=0,angle=0,zoom=false,pigFile=null,sailorFile=null,worn='base',pigLoading=false,hairReady=false,usagiReady=false,usagiLoading=false,closed=false,renderer=null;
+let roleProfile=null,combinations=[],ownerKind='mask',previewPose='stand';
 let refreshCamera=()=>{},baseFile=null,mufflerReady=false,mufflerLoading=false,mufflerError=false;
 function post(type,extra={}){if(parent!==window)parent.postMessage({type,...extra},location.origin)}
+const lifePanel=document.createElement('section');lifePanel.innerHTML='<h2>日常穿搭</h2><label id="roleModeLabel" hidden>角色控制方式 <select id="roleMode"><option value="manual">手动模式</option><option value="recommend">推荐模式</option><option value="auto">自主模式</option></select></label><p id="lifeInfo" role="status"></p><div class="actions"><button id="rememberLook" type="button">保存当前穿搭组合</button><select id="savedLooks" aria-label="已保存穿搭组合"><option value="">选择已保存组合</option></select></div>';
+document.querySelector('[data-panel="clothes"]').append(lifePanel);
+get('roleMode').onchange=()=>{pending='life';post('be-life-mode',{mode:get('roleMode').value});sync()};
+get('rememberLook').onclick=()=>{pending='life';post('be-life-combination');sync()};
+get('savedLooks').onchange=()=>{const i=Number(get('savedLooks').value);if(get('savedLooks').value!==''&&combinations[i]){look=normalizeLook(combinations[i],ownerKind);sync();applyOutfit()}};
 function sync(){
  const disabled=!ready||Boolean(pending),modelDisabled=disabled||!model;
+ get('roleModeLabel').hidden=ownerKind!=='card';get('roleMode').disabled=disabled;if(roleProfile)get('roleMode').value=roleProfile.mode;
+ get('lifeInfo').textContent=roleProfile?.history?.at(-1)?.reason??(ownerKind==='card'?'自主模式仅从已拥有并可用的资源选择，依据岛屿天气及角色认知。':'保存的外观会同步到家园。');
+ get('rememberLook').disabled=disabled||!model||JSON.stringify(look)!==JSON.stringify(savedLook);
+ const oldChoice=get('savedLooks').value;get('savedLooks').replaceChildren(new Option('选择已保存组合',''),...combinations.map((l,i)=>new Option((l.mochiOutfit==='sailor'?'水手服 '+l.mochiSailorColor:l.mochiOutfit==='pig'?'小猪卫衣':'基础服')+' '+(i+1),String(i))));get('savedLooks').value=oldChoice;get('savedLooks').disabled=disabled||!model;
  for(const key of fields){get(key).value=look[key];get(key).disabled=modelDisabled}
  for(const b of partButtons)b.setAttribute('aria-pressed',String(b.dataset.part===part));
  for(const b of hairButtons){b.disabled=modelDisabled||usagiLoading||(b.dataset.hair==='usagi'?!usagiReady:b.dataset.hair==='platinum'?!hairReady:false);b.setAttribute('aria-pressed',String(b.dataset.hair===look['mochiHair'+part]))}
@@ -39,7 +49,7 @@ function sync(){
  get('addSailor').disabled=modelDisabled||pigLoading;
  for(const b of document.querySelectorAll('[data-sailor]')){b.disabled=modelDisabled||pigLoading;b.setAttribute('aria-pressed',String(look.mochiSailorParts[b.dataset.sailor]!==false))}
  get('pigAvailability').textContent=pigFile?'本机已备妥 · 试穿版':'本机资源尚未同步';
- get('saveLook').disabled=modelDisabled||pigLoading||JSON.stringify(look)===JSON.stringify(savedLook);
+ get('saveLook').textContent=roleProfile?.mode==='recommend'?'提交建议':'保存';get('saveLook').disabled=modelDisabled||pigLoading||roleProfile?.mode==='auto'||JSON.stringify(look)===JSON.stringify(savedLook);
  get('back').disabled=Boolean(pending);
  get('add').disabled=disabled;get('remove').disabled=disabled||!draft;
  get('add').textContent=draft?'更换草稿':'从相册添加草稿';
@@ -62,12 +72,19 @@ window.addEventListener('message',event=>{
  if(event.origin!==location.origin||event.source!==parent)return;
  const data=event.data;
  if(data?.type==='be-look-init'){
+  ownerKind=data.kind;roleProfile=data.life;combinations=data.combinations??[];
+  if(['换装','保存穿搭'].includes(data.intent))document.querySelector('[data-tab="clothes"]').click();
+  else if(data.intent==='整理发型与饰品')document.querySelector('[data-tab="hair"]').click();
+  else if(['查看外观','调整姿势'].includes(data.intent)){
+   document.querySelector('[data-tab="clothes"]').click();
+   if(!get('mirrorPose')){const pose=document.createElement('button');pose.type='button';pose.id='mirrorPose';pose.textContent='切换站姿／坐姿预览';pose.onclick=()=>{previewPose=previewPose==='stand'?'sit':'stand';pose.setAttribute('aria-pressed',String(previewPose==='sit'))};lifePanel.append(pose)}
+  }
   get('owner').textContent=(data.kind==='card'?'角色':'面具')+' · '+data.name;
   savedLook=normalizeLook(data.look,data.kind);look={...savedLook};setDraft(data.draft);ready=true;
  }else if(data?.type==='be-look-saved'){
-  if(pending==='look'){savedLook=normalizeLook(data.look);look={...savedLook};get('skinStatus').textContent='已保存当前身份的装扮。'}
+  if(pending==='look'){savedLook=normalizeLook(data.look);look={...savedLook};roleProfile=data.life??roleProfile;get('skinStatus').textContent=data.message??'已保存当前身份的装扮。'}
   else{setDraft(data.draft);get('status').textContent='已保存'}
- }else if(data?.type==='be-look-error'){get(pending==='look'?'skinStatus':'status').textContent=data.message||'保存失败'}
+ }else if(data?.type==='be-life-saved'){roleProfile=data.life;combinations=data.combinations??[];get('skinStatus').textContent='已保存。'}else if(data?.type==='be-look-error'){get(pending==='look'?'skinStatus':'status').textContent=data.message||'保存失败'}
  else return;
  pending='';sync();applyOutfit();
 });
@@ -126,7 +143,7 @@ get('sailorFile').onchange=async e=>{const file=e.target.files[0];e.target.value
 
 for(const b of viewButtons)b.onclick=()=>{targetAngle=views[b.dataset.view];for(const other of viewButtons)other.setAttribute('aria-pressed',String(other===b))};
 get('zoom').onclick=()=>{zoom=!zoom;get('zoom').setAttribute('aria-pressed',String(zoom));refreshCamera()};
-get('saveLook').onclick=()=>{if(get('saveLook').disabled)return;pending='look';get('skinStatus').textContent='正在保存…';sync();post('be-look-save',{look})};
+get('saveLook').onclick=()=>{if(get('saveLook').disabled)return;pending='look';get('skinStatus').textContent='正在保存…';sync();post('be-look-save',{look,available:['base',...(pigFile?['pig']:[]),...(sailorFile?['sailor']:[])]})};
 get('back').onclick=()=>{if(parent===window)location.href='./lab.html';else if(!pending)post('be-look-close')};
 get('add').onclick = () => get('file').click();
 get('remove').onclick = () => {
@@ -185,7 +202,7 @@ async function showAvatar(){
  canvas.onpointerdown=e=>{pointer=e.pointerId;down=e.clientX;canvas.setPointerCapture(pointer)};
  canvas.onpointermove=e=>{if(pointer!==e.pointerId)return;targetAngle+=(e.clientX-down)*.012;down=e.clientX;for(const b of viewButtons)b.setAttribute('aria-pressed','false')};
  canvas.onlostpointercapture=()=>{pointer=undefined};
- let last=0;renderer.setAnimationLoop(now=>{const dt=last?Math.min(.05,(now-last)/1000):0;last=now;angle+=Math.atan2(Math.sin(targetAngle-angle),Math.cos(targetAngle-angle))*.2;model.group.rotation.y=angle;model.tick(dt,false);renderer.render(scene,camera)});
+ let last=0;renderer.setAnimationLoop(now=>{const dt=last?Math.min(.05,(now-last)/1000):0;last=now;angle+=Math.atan2(Math.sin(targetAngle-angle),Math.cos(targetAngle-angle))*.2;model.group.rotation.y=angle;model.tick(dt,false);if(previewPose==='sit'){const hip=model.seat();model.group.position.y=Number.isFinite(hip)?Math.max(-.20,.37-hip):0}else model.group.position.y=0;renderer.render(scene,camera)});
  window.addEventListener('pagehide',()=>{observer.disconnect();renderer.setAnimationLoop(null);model?.dispose();pad.geometry.dispose();pad.material.dispose();renderer.dispose()},{once:true});
  get('hint').textContent='麻薯 · 拖动旋转 / 近景查看';sync();
  try{

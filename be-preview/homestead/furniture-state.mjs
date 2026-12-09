@@ -1,8 +1,8 @@
 import {cellKey,cellPoint,cellSize,describePlan,edgeCells,edgeKey,floorSlab,makeId} from './build-plan.mjs?v=4';
 import {doorSpan,doorHinge,doorTarget,edgeCenter,halfCell,intersectVolumes,roofRectangles,wallDepth} from './build-space.mjs?v=7';
 import {localPoint,normalizeAngle,worldPoint} from './build-transform.mjs?v=1';
-import {spendMaterials} from './harvest.mjs?v=10';
-import {furnitureCatalog,furnitureMaterials} from './furniture-catalog.mjs?v=2';
+import {spendMaterials} from './harvest.mjs?v=11';
+import {furnitureCatalog,furnitureMaterials} from './furniture-catalog.mjs?v=3';
 
 const empty=()=>({version:1,items:[]});
 export const furnitureOf=state=>state.furniture??empty();
@@ -319,12 +319,14 @@ export function furnitureSpots(furniture,buildings,id){
  if(!house||!spec?.profile)return null;
  const root={...p,angle:p.angle+house.angle};
  [root.x,root.z]=worldPoint(house,p.x,p.z);
- const base=house.y+p.y;
+ const slot=furnitureLayout(house)?.levels.find(l=>l.level.id===p.levelId);
+ const base=house.y+(slot?.y??p.y);
+ const bed=spec.id.includes('-bed')&&!spec.petBed,seat=['armchair','sofa','bench','dining-chair','desk-chair','bathtub'].includes(spec.id);
+ const mode=bed?'lie':seat?'sit':'stand';
  const spots=spec.profile.spots.map(([u,v,w])=>{
-  const [x,z]=worldPoint(root,u*spec.width,w*spec.depth);
-  const [entryX,entryZ]=worldPoint(root,u*spec.width,spec.depth/2+.36);
-  return {x,y:base+v*spec.height,z,facing:root.angle,entry:{x:entryX,y:base,z:entryZ},exit:{x:entryX,y:base,z:entryZ}};
+  const [entryX,entryZ]=worldPoint(root,Math.max(-spec.width*.3,Math.min(spec.width*.3,u*spec.width)),spec.depth/2+.42);
+  const [x,z]=mode==='stand'?[entryX,entryZ]:worldPoint(root,u*spec.width,w*spec.depth);
+  return {x,y:base+(mode==='stand'?0:v*spec.height),z,facing:root.angle+(mode==='stand'?Math.PI:0),mode,entry:{x:entryX,feet:base,z:entryZ},exit:{x:entryX,feet:base,z:entryZ},width:spec.width,depth:spec.depth};
  });
- return {...spec.profile,spots,occupied:0,enabled:row.interaction.on,buildingId:house.id,levelId:p.levelId};
+ return {...spec.profile,spots,occupied:0,enabled:row.interaction.on,buildingId:house.id,levelId:p.levelId,modelId:row.modelId};
 }
-

@@ -3,6 +3,7 @@ import {farmItems} from './farm-catalog.mjs?v=1';
 
 export const items={
  ...farmItems,
+ homeMeal:{name:"家常料理",icon:"root"},
  log:{name:'原木',icon:'log'},
  root:{name:'根木',icon:'root'},
  firewood:{name:'柴火',icon:'firewood'},

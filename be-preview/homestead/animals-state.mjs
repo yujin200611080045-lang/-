@@ -1,6 +1,6 @@
 import {petAppearance,petBreeds} from './pet-breeds.mjs?v=2';
 import {makeId} from './build-plan.mjs?v=4';
-import {receiveMaterials,spendMaterials} from './harvest.mjs?v=10';
+import {receiveMaterials,spendMaterials} from './harvest.mjs?v=11';
 import {fenceRegions,insideRegion} from './outdoor-regions.mjs?v=3';
 
 export const species={
