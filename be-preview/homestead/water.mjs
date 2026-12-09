@@ -30,6 +30,9 @@ const fragment=`
  uniform float time;
  uniform bool sea;
  uniform bool firstPerson;
+ uniform float waterLight;
+ uniform float ice;
+ uniform float rain;
  uniform vec3 shallowColor;
  uniform vec3 deepColor;
  uniform vec3 foamColor;
@@ -43,7 +46,7 @@ const fragment=`
   vec2 p=vPoint.xz;
   float depth=max(vDepth,0.);
   if(vDepth<-.025)discard;
-  float reach=sea?smoothstep(.06,8.,depth):smoothstep(.04,1.55,depth);
+  float reach=sea?smoothstep(.06,8.,depth):smoothstep(.025,2.45,depth);
   float t=time*(sea?.46:.70);
   // Low-frequency, nonparallel ripples with varying wavelength; no tiled rows of glints.
   // Broad waves are interpolated from vertices; only near water gets a fine ripple.
@@ -67,12 +70,20 @@ const fragment=`
   float foam=crest*smoothstep(-.35,.65,crossWave+bend*.33)*(sea?.37:.105);
   foam=max(foam,vCascade*(.26+.58*smoothstep(-.15,.85,crossWave+wave*.3)));
   color=mix(color,foamColor,foam);
+  if(!sea){
+   float shallows=1.-smoothstep(.09,.68,depth);
+   color=mix(color,vec3(.52,.67,.48),shallows*.22);
+   float iceEdge=ice*shallows*(1.-vCascade)*smoothstep(-.65,.60,bend);
+   color=mix(color,vec3(.69,.80,.82),iceEdge*.73);
+   color=mix(color,foamColor,rain*clarity*max(0.,detail*.35+crossWave*.35-.38)*.17);
+  }
   if(!sea&&vCascade>.01)color=mix(color,vec3(.69,.87,.84),vCascade*smoothstep(.35,.85,crossWave)*.14);
   // Approximate sky reflection at grazing angles without an extra render pass.
   float grazing=1.-clamp(abs(cameraPosition.y-vPoint.y)/sqrt(max(d2,.01)),0.,1.);
   color=mix(color,vec3(.54,.77,.78),grazing*grazing*.12);
   float air=firstPerson?smoothstep(1296.,19321.,d2):smoothstep(469225.,1081600.,d2)*.68;
   color=mix(color,vec3(.468,.698,.731),air);
+  color *= waterLight;
   float alpha=sea?1.:mix(.57,.86,reach)*smoothstep(-.02,.55,vPoint.y);
   gl_FragColor=vec4(color,alpha);
   #include <tonemapping_fragment>
@@ -84,9 +95,9 @@ function surface(mesh,time,sea,firstPerson){
  const material=new THREE.ShaderMaterial({
   vertexShader:vertex,fragmentShader:fragment,transparent:!sea,depthWrite:sea,
   uniforms:{
-   time,sea:{value:sea},firstPerson,
-   shallowColor:{value:new THREE.Color(sea?'#a1dfd3':'#a3d7c7')},
-   deepColor:{value:new THREE.Color(sea?'#68aec0':'#589f9b')},
+   time,sea:{value:sea},firstPerson,waterLight:{value:1},ice:{value:0},rain:{value:0},
+   shallowColor:{value:new THREE.Color(sea?'#a1dfd3':'#b5ded0')},
+   deepColor:{value:new THREE.Color(sea?'#68aec0':'#397d86')},
    foamColor:{value:new THREE.Color(sea?'#f4f5dc':'#e2eee1')},
   }
  });
@@ -199,8 +210,12 @@ export function createWater(world,elevations,time){
  addDepth(creek,world.terrain,i=>points[i*3+1]);
  root.add(surface(creek,time,false,firstPerson));
  }
- const stamp=new THREE.Object3D();
+ const stamp=new THREE.Object3D();let climateKey=null;
  function update(position,profile,reduced){
+  const climate=world.climate?.();
+  if(climate&&world.terrain.experimental&&climate!==climateKey){climateKey=climate;for(const m of [oceanSurface,inlandSurface].filter(Boolean)){
+   const u=m.material.uniforms;u.waterLight.value=.38+.62*climate.daylight;u.ice.value=climate.snow*.88;u.rain.value=climate.raining?1:0;
+  }}
   if(!spray)return;
   const active=!reduced&&position.zoom<65;
   if(!active){spray.visible=foamRings.visible=false;lastFx=-Infinity;return}

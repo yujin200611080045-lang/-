@@ -1,4 +1,4 @@
-import {spendMaterials} from './harvest.mjs?v=11';
+import {spendMaterials} from './harvest.mjs?v=12';
 export function prepareMeal(state){
  const crops=['potato','carrot','tomato','pumpkin','wheat','egg','duckEgg'];
  const ingredient=crops.find(id=>(state.inventory[id]??0)>0);

@@ -2,9 +2,9 @@ import {channelAt,pondDistance,clamp} from './terrain.mjs?v=6';
 import {localPoint,worldPoint,normalizeAngle} from './build-transform.mjs?v=1';
 import {describePlan,makeId} from './build-plan.mjs?v=5';
 import {canClearPlant,intersectVolumes,objectsInVolumes,siteVolumes} from './build-space.mjs?v=9';
-import {planSiteClear,spendMaterials,toolAvailable} from './harvest.mjs?v=11';
-import {readAnimals} from './animals-state.mjs?v=25';
-import {readFarm,rekeyFarm} from './farm-state.mjs?v=25';
+import {planSiteClear,spendMaterials,toolAvailable} from './harvest.mjs?v=12';
+import {readAnimals} from './animals-state.mjs?v=26';
+import {readFarm,rekeyFarm} from './farm-state.mjs?v=26';
 import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=1';
 
 export const landUse={pasture:'牧场',farm:'农田',flower:'花园',yard:'庭院'};

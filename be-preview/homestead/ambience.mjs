@@ -9,9 +9,10 @@ export function createAmbience(world,initial,signal){
  function gains(){
   if(!context)return;
   const land=position?world.terrain.sample(position.x,position.z):null,hour=new Date().getHours(),night=hour>=20||hour<5;
+  const climate=world.climate?.();
   const wet=position?world.terrain.experimental?world.terrain.waterDistance(position.x,position.z):Math.min(Math.abs(pondDistance(position.x,position.z)),Math.abs(channelAt(position.x,position.z).edge)):10;
   for(const [key,track] of tracks){
-   const proximity=key==='stream'?clamp(1-wet/22,.08,1):key==='waves'?clamp(1-(land?.shore??25)/32,.06,1):key==='insects'?(night?1:.22):key==='birds'?(night?.10:1):1;
+   const proximity=key==='stream'?clamp(1-wet/22,.08,1):key==='waves'?clamp(1-(land?.shore??25)/32,.06,1):key==='insects'?(climate?.season==='winter'?.025:climate?.raining?.08:night?1:.22):key==='birds'?(climate?.raining?.18:night?.10:1):key==='wind'?(climate?.wind??.65):1;
    track.gain.gain.setTargetAtTime(settings.enabled&&!paused&&!document.hidden?settings.volumes[key]*proximity:0,context.currentTime,.4);
   }
  }

@@ -1,5 +1,6 @@
-import {ecologyClimate} from './ecology.mjs';
-import {farmItems} from './farm-catalog.mjs?v=1';
+import {wildYield} from './temperate.mjs?v=1';
+import {ecologyClimate} from './ecology.mjs?v=3';
+import {farmItems} from './farm-catalog.mjs?v=2';
 
 export const items={
  ...farmItems,
@@ -13,6 +14,7 @@ export const items={
  branch:{name:'树枝',icon:'branch'},
  flower:{name:'野花',icon:'flower'},
  mushroom:{name:'蘑菇',icon:'mushroom'},
+ pinecone:{name:'松果',icon:'root'},
  brick:{name:'石砖',icon:'brick'},
  rope:{name:'绳索',icon:'rope'},
 };
@@ -115,11 +117,12 @@ function applyHarvest(state,world,group,{collectFallen=false,naturalRegrow=false
  const objects={...state.objects},inventory={...state.inventory},gain={},events=[];
  function addReward(object){
   for(const [id,count] of Object.entries(reward(object)))gain[id]=(gain[id]??0)+count;
+  if(naturalRegrow&&world.terrain.experimental)for(const [id,count] of Object.entries(wildYield(object,ecologyClimate(world.seed,now).season)))gain[id]=(gain[id]??0)+count;
  }
  for(const object of group){
   const {hits,total}=harvestInfo(object,state);
   const finished=hits+1>=total;
-  const days={grass:4,fern:7,moss:8,flower:6,mushroom:ecologyClimate(world.seed,now).recentRain?2:5};
+  const days={grass:4,fern:7,moss:8,flower:6,shrub:14,mushroom:ecologyClimate(world.seed,now).recentRain?2:5};
   objects[object.id]={...objects[object.id],hits:hits+1,...(finished?{removed:true,regrowAt:naturalRegrow&&days[object.kind]?now+days[object.kind]*86400000:null}:{})};
   if(finished){
    addReward(object);

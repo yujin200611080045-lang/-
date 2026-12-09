@@ -1,9 +1,11 @@
+import {localPoint} from './island-orientation.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {clamp,pond} from './terrain.mjs?v=6';
 
 import {cameraArm} from './avatar-navigation.mjs?v=1';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {paceFor,readWalkSettings,verticalFov,walkDefaults} from './walk-settings.mjs?v=2';
+import {actorPace} from './locomotion.mjs?v=1';
+import {readWalkSettings,verticalFov,walkDefaults} from './walk-settings.mjs?v=2';
 const keyActions=new Map([
  ['w','forward'],['arrowup','forward'],['s','back'],['arrowdown','back'],
  ['a','left'],['d','right'],['arrowleft','turnLeft'],['arrowright','turnRight'],
@@ -54,7 +56,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   const contact=walkingContact(world,x,z,target.feet??land);
   feet=contact?.feet??land;mode=contact?.mode??'outside';
   y=feet+settings.eyeHeight;
-  pace=paceFor(settings.speed,mode);gait=0;bob=0;
+  pace=actorPace(settings.speed,mode,Boolean(actor?.snapshot().ready));gait=0;bob=0;
   pitch=third?.25:-.10;arm=distance;requestedFov=settings.fov;updateFov();
   stop();
  }
@@ -83,7 +85,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   return true;
  }
  function advance(dt,right,forward){
-  const target=paceFor(settings.speed,mode)*(running||keys.has('run')?1.8:1);
+  const target=actorPace(settings.speed,mode,Boolean(actor?.snapshot().ready))*(running||keys.has('run')?1.8:1);
   pace+=(target-pace)*(1-Math.exp(-dt*10));
   const length=Math.max(1,Math.hypot(right,forward));
   const dx=(Math.cos(yaw)*right+Math.sin(yaw)*forward)*pace/length;
@@ -171,12 +173,12 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  listen(canvas,'pointerdown',event=>{
   if(!active||lookPointers.size===2||event.button!==0)return;
   canvas.setPointerCapture(event.pointerId);
-  lookPointers.set(event.pointerId,[event.clientX,event.clientY]);
+  lookPointers.set(event.pointerId,localPoint(canvas,event.clientX,event.clientY));
  });
  listen(canvas,'pointermove',event=>{
   const before=lookPointers.get(event.pointerId);
   if(!before)return;
-  const after=[event.clientX,event.clientY];
+  const after=localPoint(canvas,event.clientX,event.clientY);
   lookPointers.set(event.pointerId,after);
   const dx=after[0]-before[0],dy=after[1]-before[1];
   if(lookPointers.size===1){
@@ -198,9 +200,9 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   listen(joystick,type,event=>{if(event.pointerId===movePointer)centerStick()});
  }
  function moveStick(event){
-  const box=joystick.getBoundingClientRect(),radius=box.width*.35;
-  const dx=(event.clientX-box.left-box.width/2)/radius;
-  const dy=(event.clientY-box.top-box.height/2)/radius;
+  const [x,y]=localPoint(joystick,event.clientX,event.clientY),radius=joystick.clientWidth*.35;
+  const dx=(x-joystick.clientWidth/2)/radius;
+  const dy=(y-joystick.clientHeight/2)/radius;
   const length=Math.hypot(dx,dy),gain=clamp((length-.12)/.88,0,1)**1.45;
   axisX=length?dx/length*gain:0;axisY=length?-dy/length*gain:0;
   knob.style.transform='translate('+axisX*radius+'px,'+(-axisY*radius)+'px)';

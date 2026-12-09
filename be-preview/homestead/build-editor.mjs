@@ -1,3 +1,4 @@
+import {localPoint} from './island-orientation.mjs?v=1';
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit} from './build-plan.mjs?v=5';
 import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls} from './build-edit-model.mjs?v=6';
@@ -300,9 +301,9 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   changed(next);
  }
  function coordinate(event){
-  const box=canvas.getBoundingClientRect();
-  return {x:limited((event.clientX-box.left-width/2-pan.x)/scale,-gridLimit,gridLimit+.999),
-   z:limited((event.clientY-box.top-height/2-pan.y)/scale,-gridLimit,gridLimit+.999)};
+  const [x,y]=localPoint(canvas,event.clientX,event.clientY);
+  return {x:limited((x-width/2-pan.x)/scale,-gridLimit,gridLimit+.999),
+   z:limited((y-height/2-pan.y)/scale,-gridLimit,gridLimit+.999)};
  }
  function midpoint(){
   const [a,b]=points.values();
@@ -311,23 +312,23 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
  function listen(element,type,fn,extra){element.addEventListener(type,fn,{signal:controller,...extra})}
  listen(canvas,'pointerdown',event=>{
   if(event.button!==0||busy)return;
-  points.set(event.pointerId,{x:event.clientX,y:event.clientY});canvas.setPointerCapture(event.pointerId);
+  {const [x,y]=localPoint(canvas,event.clientX,event.clientY);points.set(event.pointerId,{x,y})}canvas.setPointerCapture(event.pointerId);
   if(points.size>1){stroke=null;pinch=true;draw();return}
   const a=coordinate(event);stroke={id:event.pointerId,a,b:a};
  });
  listen(canvas,'pointermove',event=>{
   if(!points.has(event.pointerId))return;
   if(points.size===2){
-   const before=midpoint(),box=canvas.getBoundingClientRect();
-   points.set(event.pointerId,{x:event.clientX,y:event.clientY});
+   const before=midpoint();
+   {const [x,y]=localPoint(canvas,event.clientX,event.clientY);points.set(event.pointerId,{x,y})}
    const after=midpoint();
-   const relativeX=before.x-box.left-width/2-pan.x,relativeY=before.y-box.top-height/2-pan.y;
+   const relativeX=before.x-width/2-pan.x,relativeY=before.y-height/2-pan.y;
    const next=limited(scale*after.d/Math.max(8,before.d),12,85),gain=next/scale;
    pan.x+=after.x-before.x+relativeX*(1-gain);
    pan.y+=after.y-before.y+relativeY*(1-gain);
    scale=next;draw();return;
   }
-  points.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  {const [x,y]=localPoint(canvas,event.clientX,event.clientY);points.set(event.pointerId,{x,y})}
   if(stroke&&!pinch){stroke.b=coordinate(event);draw()}
  });
  function endStroke(event,commit){

@@ -1,37 +1,38 @@
+import {localPoint as screenPoint} from './island-orientation.mjs?v=1';
 import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=2';
 import {safeActorPose,readActorPose,cameraArm} from './avatar-navigation.mjs?v=1';
-import {createCharacter3D} from './character-3d.mjs?v=13';
+import {createCharacter3D} from './character-3d.mjs?v=14';
 import {createPairAnimator} from './pair-animation.mjs';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
-import {createCamera} from './camera.mjs?v=9';
-import {createEnvironment} from './environment.mjs?v=9';
-import {terrainGeometry,pondDistance,channelAt,overviewSpan} from './terrain.mjs?v=10';
+import {createCamera} from './camera.mjs?v=10';
+import {createEnvironment} from './environment.mjs?v=10';
+import {terrainGeometry,pondDistance,channelAt,overviewSpan} from './terrain.mjs?v=11';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {resourceSummary} from './diagnostic-suite.mjs?v=1';
 import {createNatureVegetation} from './nature.mjs?v=5';
-import {createVegetation} from './vegetation.mjs?v=14';
-import {createWildlife} from './wildlife.mjs?v=7';
-import {createAmbience} from './ambience.mjs?v=2';
-import {createWater} from './water.mjs?v=11';
+import {createVegetation} from './vegetation.mjs?v=15';
+import {createWildlife} from './wildlife.mjs?v=8';
+import {createAmbience} from './ambience.mjs?v=3';
+import {createWater} from './water.mjs?v=12';
 import {createWaterside} from './waterside.mjs?v=2';
-import {createWorld} from './world.mjs?v=12';
-import {qualityProfiles} from './state.mjs?v=25';
-import {createWalkingCamera} from './walk.mjs?v=14';
+import {createWorld} from './world.mjs?v=13';
+import {qualityProfiles} from './state.mjs?v=26';
+import {createWalkingCamera} from './walk.mjs?v=16';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=8';
-import {coveredPlants} from './build-site.mjs?v=7';
+import {coveredPlants} from './build-site.mjs?v=8';
 import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=9';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=5';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
 import {createFurnitureView} from './furniture-view.mjs?v=7';
-import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=25';
+import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=26';
 import {createAnimals} from './animals-view.mjs?v=6';
-import {createOutdoorView} from './outdoor-view.mjs?v=5';
-import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=6';
+import {createOutdoorView} from './outdoor-view.mjs?v=6';
+import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=7';
 import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=9';
 
 export function mountIsland(stage,state,signal,onStatus,options={}){
@@ -78,6 +79,13 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   const groundTexture=new THREE.TextureLoader().load(new URL('./assets/nature/ground-detail.png',import.meta.url).href,()=>{dirty=true});
   groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(45,45);groundTexture.colorSpace=THREE.SRGBColorSpace;
   const landMaterial=new THREE.MeshLambertMaterial({vertexColors:true,map:groundTexture});
+  const groundSnow={value:world.climate().snow},groundWet={value:world.climate().moisture};
+  if(world.terrain.experimental){landMaterial.onBeforeCompile=shader=>{
+   shader.uniforms.groundSnow=groundSnow;shader.uniforms.groundWet=groundWet;
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 ecologyMask; uniform float groundSnow; uniform float groundWet;')
+    .replace('#include <color_vertex>','#include <color_vertex>\nvColor.rgb *= 1.0-groundWet*ecologyMask.y*.16; vColor.rgb=mix(vColor.rgb,vec3(.78,.85,.84),smoothstep(.15,.85,groundSnow*ecologyMask.x)*.95);');
+  };landMaterial.customProgramCacheKey=()=> 'temperate-ground-v1'}
+
   const land=new THREE.Mesh(mesh,landMaterial);land.receiveShadow=true; // unchanged raycast surface
   let displayGeometry=mesh;
   if(world.terrain.experimental){
@@ -208,10 +216,10 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    const moved=flags.skipCamera?false:measure("camera/collision",()=>camera.update(camera===walk?Math.min(.25,elapsed):dt));
    const effectsMoved=measure("harvest",()=>effects.update(dt));
    const growing=flags.skipEcology?false:measure("farm",()=>outdoor.grow());
-   if(!flags.skipEcology&&now-lastEcology>10000){lastEcology=now;for(const id of world.regrowth()){plants.restore(id);dirty=true}}
+   if(!flags.skipEcology&&now-lastEcology>10000){lastEcology=now;for(const id of world.regrowth()){plants.restore(id);dirty=true}const climate=world.climate();if(plants.setClimate?.(climate))dirty=true;groundSnow.value=climate.snow;groundWet.value=climate.moisture}
    if(growing&&profile.shadow)renderer.shadowMap.needsUpdate=true;
    const animalMoved=flags.skipAnimals?false:measure("pets",()=>animals.update(camera.placement()));
-   if(!flags.skipWildlife)measure("wildlife",()=>wildlife.update(dt,time.value,camera.placement(),profile,reduced));
+   if(!flags.skipWildlife)measure("wildlife",()=>wildlife.update(dt,time.value,camera===walk?{...camera.placement(),firstPerson:true}:camera.placement(),profile,reduced));
    wildlife.root.visible=!flags.hideWildlife;
    ambience.update(camera.placement());
    const viewChanged=interior&&built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position);
@@ -231,9 +239,9 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
      shadowX=position.x;shadowZ=position.z;
      renderer.shadowMap.needsUpdate=true;
     }
-    measure("environment",()=>environment.update(time.value,world.terrain,profile,reduced,{...position,inside:camera===walk&&world.structureFloors(position.x,position.z).length>0}));
-    measure('water',()=>water.update?.(position,profile,reduced));
-    if(shores){measure('waterside',()=>shores.update(position,profile));shores.root.visible=!flags.hidePlants&&!flags.hideWaterside}
+    measure("environment",()=>environment.update(time.value,world.terrain,profile,reduced,{...ecologyPosition,inside:camera===walk&&world.structureFloors(position.x,position.z).length>0}));
+    measure('water',()=>water.update?.(ecologyPosition,profile,reduced));
+    if(shores){measure('waterside',()=>shores.update(ecologyPosition,profile));shores.root.visible=!flags.hidePlants&&!flags.hideWaterside}
     plants.root.visible=!flags.hidePlants;water.root.visible=!flags.hideWater;landDisplay.visible=!flags.hideLand&&camera!==walk;landChunks.root.visible=!flags.hideLand&&camera===walk;
     if(flags.refreshShadows)renderer.shadowMap.needsUpdate=true;
     profiler?.begin(now);
@@ -291,7 +299,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    if(disposed||lost||paused)return null;
    const bounds=canvas.getBoundingClientRect();
    if(!bounds.width||!bounds.height)return null;
-   pointer.set((clientX-bounds.left)/bounds.width*2-1,1-(clientY-bounds.top)/bounds.height*2);
+   const [px,py]=screenPoint(canvas,clientX,clientY);pointer.set(px/canvas.clientWidth*2-1,1-py/canvas.clientHeight*2);
    raycaster.setFromCamera(pointer,camera.camera);
    raycaster.far=camera.camera.far;
    const surface=raycaster.intersectObject(land,false)[0];
@@ -310,7 +318,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    if((house||facility)&&!object)return null;
    if(object||!surface)return object;
    const {x,z}=surface.point;
-   const range=Math.min(.72,surface.distance/bounds.height*9);
+   const range=Math.min(.72,surface.distance/canvas.clientHeight*9);
    return world.nearby(x,z,range).filter(o=>plants.canPick(o)&&effects.canPick(o)).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0]??null;
   }
   function ground(clientX,clientY){
@@ -319,7 +327,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    const {surface,bounds}=hit;
    const {x,z}=surface.point;
    if(world.terrain.sample(x,z).y<=0)return null;
-   return {x,z,radius:THREE.MathUtils.clamp(surface.distance/bounds.height*9,.78,1.43)};
+   return {x,z,radius:THREE.MathUtils.clamp(surface.distance/canvas.clientHeight*9,.78,1.43)};
   }
   function project(object,height){
    anchor.set(object.x,object.y+height,object.z).project(camera.camera);
@@ -394,7 +402,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    actorActivity(key,id,name){return actFor(key,id,name)},
    actorStop(key,immediate=false){if(pair.includes(key))pair.cancel();actorFor(key)?.stopActivity(immediate)},
    actorPoint(key,preferred){return usablePosition(key,preferred)},
-   pickActor(x,y){const ray=new THREE.Raycaster(),rect=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1),camera.camera);let best=null,dist=Infinity;for(const [key,a] of guests){if(!a.group.visible)continue;const sphere=new THREE.Sphere(a.group.position.clone().add(new THREE.Vector3(0,.55,0)),.64),point=ray.ray.intersectSphere(sphere,new THREE.Vector3());if(point){const d=point.distanceToSquared(ray.ray.origin);if(d<dist){dist=d;best=key}}}return best},
+   pickActor(x,y){const ray=new THREE.Raycaster(),[px,py]=screenPoint(canvas,x,y);ray.setFromCamera(new THREE.Vector2(px/canvas.clientWidth*2-1,1-py/canvas.clientHeight*2),camera.camera);let best=null,dist=Infinity;for(const [key,a] of guests){if(!a.group.visible)continue;const sphere=new THREE.Sphere(a.group.position.clone().add(new THREE.Vector3(0,.55,0)),.64),point=ray.ray.intersectSphere(sphere,new THREE.Vector3());if(point){const d=point.distanceToSquared(ray.ray.origin);if(d<dist){dist=d;best=key}}}return best},
    characterStopActivity(){character.stopActivity()},
    characterAvailable(){return character.available()},
    characterLook(value){dirty=true;return character.setLook(value)},

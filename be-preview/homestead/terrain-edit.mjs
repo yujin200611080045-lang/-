@@ -1,4 +1,4 @@
-import {smooth,clamp} from './terrain.mjs?v=10';
+import {smooth,clamp} from './terrain.mjs?v=11';
 export const maxTerrainEdits=128;
 export function readTerrainEdits(rows){
  return (Array.isArray(rows)?rows:[]).slice(0,maxTerrainEdits).filter(p=>p&&[p.x,p.z,p.radius,p.target].every(Number.isFinite)&&Math.abs(p.x)<=136&&Math.abs(p.z)<=136&&p.radius>=3&&p.radius<=9&&p.target>=.5&&p.target<=60).map(p=>({x:p.x,z:p.z,radius:p.radius,target:p.target}));

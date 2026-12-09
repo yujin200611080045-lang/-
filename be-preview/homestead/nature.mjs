@@ -1,9 +1,9 @@
 import {trimLeafCards} from './leaf-card-trim.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {createVegetation} from './vegetation.mjs?v=9';
+import {createVegetation} from './vegetation.mjs?v=15';
 import {hash} from './terrain.mjs?v=6';
-import {ecologyClimate} from './ecology.mjs';
+import {ecologyClimate} from './ecology.mjs?v=3';
 import {bounds as sourceBounds} from './assets/nature/bounds.mjs';
 
 const variants={

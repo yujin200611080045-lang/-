@@ -1,5 +1,5 @@
-import {crops} from './farm-catalog.mjs?v=1';
-import {spendMaterials,receiveMaterials} from './harvest.mjs?v=11';
+import {crops} from './farm-catalog.mjs?v=2';
+import {spendMaterials,receiveMaterials} from './harvest.mjs?v=12';
 
 export const tileKey=point=>Math.round(point.x*100)+','+Math.round(point.z*100);
 const maxTest=240;

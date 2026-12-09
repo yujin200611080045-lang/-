@@ -1,16 +1,16 @@
 import {petBreeds} from './pet-breeds.mjs?v=2';
-import {openPetPreview} from './pet-preview.mjs?v=3';
-import {outdoorOffers} from './outdoor-market.mjs?v=4';
-import {animalMood,giveAnimal,species,supplyTrough,useAnimal} from './animals-state.mjs?v=25';
+import {openPetPreview} from './pet-preview.mjs?v=4';
+import {outdoorOffers} from './outdoor-market.mjs?v=2';
+import {animalMood,giveAnimal,species,supplyTrough,useAnimal} from './animals-state.mjs?v=26';
 import {walkingContact} from './walk-contact.mjs?v=2';
-import {crops} from './farm-catalog.mjs?v=1';
-import {cropStage,rekeyFarm,testSupplies,tileKey,workFarm} from './farm-state.mjs?v=25';
+import {crops} from './farm-catalog.mjs?v=2';
+import {cropStage,rekeyFarm,testSupplies,tileKey,workFarm} from './farm-state.mjs?v=26';
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=1';
-import {commitOutdoor,landUse,outdoorCost,outdoorCollision,outdoorOf,outdoorReport,sampleLine,separation,tilledSize,transformOutdoor} from './outdoor-site.mjs?v=6';
+import {commitOutdoor,landUse,outdoorCost,outdoorCollision,outdoorOf,outdoorReport,sampleLine,separation,tilledSize,transformOutdoor} from './outdoor-site.mjs?v=7';
 import {fenceRegions,insideRegion} from './outdoor-regions.mjs?v=5';
-import {items,spendMaterials} from './harvest.mjs?v=11';
+import {items,spendMaterials} from './harvest.mjs?v=12';
 import {makeId} from './build-plan.mjs?v=5';
-import {announce} from './build-app.mjs?v=12';
+import {announce} from './build-app.mjs?v=13';
 
 const pathKinds=new Set(['road','fence','farm']);
 const at=(p,size)=>({x:Math.floor(p.x/size)*size+size/2,z:Math.floor(p.z/size)*size+size/2});

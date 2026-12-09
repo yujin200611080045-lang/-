@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {watersidePlacements} from './waterside-data.mjs?v=1';
+import {watersidePlacements} from './waterside-data.mjs?v=3';
 // Compact opaque hand-built meshes: no transparent leaf cards, no per-plant tick.
 function geometry(kind){
  const pos=[],cols=[],color=new THREE.Color();

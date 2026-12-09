@@ -95,7 +95,7 @@ export function terrainGeometry(THREE,terrain,shade){
  const mesh=new THREE.PlaneGeometry(2*e,2*e,n,n);
  mesh.rotateX(-Math.PI/2);
  const positions=mesh.attributes.position;
- const colors=new Float32Array(positions.count*3);
+ const colors=new Float32Array(positions.count*3),ecologyMask=new Float32Array(positions.count*2);
  const sand=new THREE.Color('#e6cd9e'),wet=new THREE.Color('#a3b18c');
  const moss=new THREE.Color('#829f65'),grass=new THREE.Color('#b2c988'),earth=new THREE.Color('#b3a078');
  const rock=new THREE.Color('#909286'),color=new THREE.Color();
@@ -121,19 +121,23 @@ export function terrainGeometry(THREE,terrain,shade){
   }
   if(terrain.experimental){
    // Weathered rock follows the smoothed gradient instead of individual face slopes.
-   const cliff=smooth(.45,1.4,s.normalSlope??s.slope);
+   const cliff=smooth(.53,1.65,s.normalSlope??s.slope);
    const strata=.5+.5*Math.sin(s.y*1.9+x*.08-z*.06+noise(x*.14,z*.14,129)*2.2);
    color.lerp(earth,cliff*.22*(1-strata));
-   color.lerp(rock,cliff*(.62+.25*strata)+smooth(33,52,s.y)*.12);
-   color.lerp(moss,cliff*.23*s.moisture*(1-strata));
+   color.lerp(rock,cliff*(.52+.35*strata)+smooth(38,52,s.y)*.06);
+   color.lerp(moss,(.16+cliff*.36)*s.moisture*(1-strata));
    if(s.shore<6)color.lerp(sand,(1-cliff)*.25*(1-smooth(1,6,s.shore)));
    if(s.biome==='riverbank'||s.biome==='wetland')color.lerp(moss,.28+s.moisture*.24);
-   if(s.waterLevel!==null)color.lerp(sand,.38).lerp(wet,.35);
+   if(s.waterLevel!==null)color.lerp(sand,.44).lerp(wet,.33);
+   else if(s.wet<4)color.lerp(earth,(1-smooth(.05,4,s.wet))*.25).lerp(moss,(1-smooth(.3,4,s.wet))*.28);
+   const snowMask=s.waterLevel===null&&s.shore>.8?(1-smooth(.45,1.65,s.normalSlope??s.slope))*(.55+.45*smooth(.24,.76,litter))*(1-grove*.38):0;
+   ecologyMask[2*i]=snowMask;ecologyMask[2*i+1]=s.waterLevel===null&&s.shore>.8?(.45+.55*s.moisture):0;
   }
   color.multiplyScalar(.94+.12*s.patch);
   color.toArray(colors,3*i);
  }
  mesh.computeVertexNormals();
  mesh.setAttribute('color',new THREE.BufferAttribute(colors,3));
+ mesh.setAttribute('ecologyMask',new THREE.BufferAttribute(ecologyMask,2));
  return {mesh,elevations};
 }

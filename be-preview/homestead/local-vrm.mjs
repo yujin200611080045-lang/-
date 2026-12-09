@@ -1,3 +1,4 @@
+import {actorWalkSpeed,gaitAdvance} from './locomotion.mjs?v=1';
 import {seatedRig,activityArms} from './activity-pose.mjs';
 import {createMotionRig,expressionFor,ease} from './motion-rig.mjs';
 import {propPose} from './hand-props.mjs';
@@ -156,7 +157,7 @@ export async function loadLocalMochi(file){
    const mode=moving?'walk':'idle';
    if(mode!==target){current=target;oldClock=clock;target=mode;clock=0;blend=0}
    const running=options.running&&moving;
-   clock+=moving?distance/motion.walkSpeedMetersPerSecond/(running?1.6:1):dt;
+   clock+=moving?gaitAdvance(dt,distance,motion.clips.walk.duration,running):dt;
    oldClock+=dt;blend=Math.min(1,blend+dt/.25);
    const A=frames(current,oldClock),B=frames(target,clock),mix=ease(blend);
    for(const [name,bone] of bones)bone.quaternion.copy(rest.get(name)).multiply(delta(A,name,a).slerp(delta(B,name,b),mix));
@@ -172,6 +173,6 @@ export async function loadLocalMochi(file){
    for(const [name,binds] of expr){const weight=T.MathUtils.clamp(T.MathUtils.lerp(expressionWeight(A,name),expressionWeight(B,name),mix)+(mood[name]??0)+(name==='aa'&&options.gesture==='聊天'?.08*(1+Math.sin(gestureClock*8)):0),0,1);for(const x of binds)x.mesh.morphTargetInfluences[x.index]+=weight*x.weight}
   }
   tick(0,false);
-  return {group,height,radius,speed:motion.walkSpeedMetersPerSecond,tick,rig:motionRig,prop(name,t,weight=1){return propPose(motionRig,group,name,t,weight)},gesture(name,t,weight=1){motionRig.gesture(name,t,weight)},arms(name,t){return activityArms(group,[['rightUpperArm','rightLowerArm','rightHand'],['leftUpperArm','leftLowerArm','leftHand']].map(row=>row.map(k=>bones.get(k))),name,t)},seat(weight=1){return seatedRig(group,seatRig,poseRest,weight)},wear,wearSailor,setSailorParts,setSailorColor,wearMuffler,setMufflerLook,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,dispose(){if(released)return;released=true;removeHair();removeMufflers();undress();release();group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
+  return {group,height,radius,speed:actorWalkSpeed,tick,rig:motionRig,prop(name,t,weight=1){return propPose(motionRig,group,name,t,weight)},gesture(name,t,weight=1){motionRig.gesture(name,t,weight)},arms(name,t){return activityArms(group,[['rightUpperArm','rightLowerArm','rightHand'],['leftUpperArm','leftLowerArm','leftHand']].map(row=>row.map(k=>bones.get(k))),name,t)},seat(weight=1){return seatedRig(group,seatRig,poseRest,weight)},wear,wearSailor,setSailorParts,setSailorColor,wearMuffler,setMufflerLook,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,dispose(){if(released)return;released=true;removeHair();removeMufflers();undress();release();group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
  }catch(e){release();throw e}
 }

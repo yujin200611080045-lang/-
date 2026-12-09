@@ -1,3 +1,4 @@
+import {gaitAdvance} from './locomotion.mjs?v=1';
 import {createSharedAvatar} from './shared-avatar.mjs?v=1';
 import {seatedRig,activityArms,createActivityProp} from './activity-pose.mjs?v=2';
 import {createHandProp,propKind} from './hand-props.mjs';
@@ -7,7 +8,7 @@ import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '.
 import {characterPath} from './character-path.mjs?v=3';
 import {safeActorPose} from './avatar-navigation.mjs?v=1';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {loadLocalMochi} from './local-vrm.mjs?v=19';
+import {loadLocalMochi} from './local-vrm.mjs?v=20';
 const originalDimensions={height:1.70,radius:.24};
 const seatedPoint=(spot,mochi)=>{const front=mochi?Math.min(.25,Math.max(0,(spot.depth??.5)*.31)):0;return {x:spot.x+Math.sin(spot.facing)*front,z:spot.z+Math.cos(spot.facing)*front}};
 export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false}={}){
@@ -89,14 +90,14 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false}={}
  const q=new T.Quaternion(),nextQ=new T.Quaternion();
  function tick(dt,camera){
   group.visible=Boolean(enabled&&at&&active());if(!group.visible)return false;
-  const before=route.length;const speed=(local?.speed??1.35)*(run?2.4:1);let budget=dt*speed,moving=Boolean(external?.distance>0),distance=external?.distance??0;if(external){yaw=external.yaw;external=null}
+  const before=route.length;const speed=(local?.speed??1.35)*(run?1.8:1);let budget=dt*speed,moving=Boolean(external?.distance>0),distance=external?.distance??0;if(external){yaw=external.yaw;external=null}
   while(route.length&&budget>0){
    const p=route[0],dx=p.x-at.x,dz=p.z-at.z,d=Math.hypot(dx,dz);
    if(d<.001){at=p;route.shift();continue}
    const advance=Math.min(d,budget),x=at.x+dx*advance/d,z=at.z+dz*advance/d,c=walkingContact(world,x,z,at.feet,dimensions());
    if(!c){route=[];break}
    if(peerBlocked(x,z,c.feet)){blockedTime+=dt;if(blockedTime>1.3){route=[];blockedTime=0}break}blockedTime=0;
-   yaw=Math.atan2(dx,dz);at={x,z,feet:c.feet};phase+=advance/speed;distance+=advance;moving=true;budget-=advance;if(advance>=d-.001)route.shift();
+   yaw=Math.atan2(dx,dz);at={x,z,feet:c.feet};distance+=advance;moving=true;budget-=advance;if(advance>=d-.001)route.shift();
   }
   group.rotation.y+=Math.atan2(Math.sin(yaw-group.rotation.y),Math.cos(yaw-group.rotation.y))*Math.min(1,dt*12);
   if(action&&action.phase==='approach'&&!route.length){
@@ -115,10 +116,12 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false}={}
   animationDebt+=dt;animationDistance+=distance;const animate=range<14||animationDebt>=(range<30?.12:.32);
 
   if(animate&&local)local.tick(animationDebt,moving,animationDistance,{running:run,activity:action?.phase==='active'?action.name:pairAction,gesture:gesture?.name,gaze,state:mental,ground:(x,z)=>walkingContact(world,x,z,at.feet,{height:.1,radius:.015})?.feet});
-  else if(animate&&!local)
+  else if(animate&&!local){
+   if(moving)phase+=gaitAdvance(animationDebt,animationDistance,clip?.duration??1.2,run);
   for(const {bone,rest,keys} of tracks){
    bone.quaternion.copy(rest);
    if(moving){const frame=(phase%clip.duration)/clip.duration*(keys.length-1),i=Math.floor(frame);q.fromArray(keys[i]).slerp(nextQ.fromArray(keys[i+1]??keys[0]),frame-i);bone.quaternion.multiply(q)}
+  }
   }
   if(animate){animationDebt=0;animationDistance=0}
   if(action?.phase==='active'){

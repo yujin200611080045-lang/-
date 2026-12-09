@@ -1,8 +1,9 @@
+import {fruitSeason} from './temperate.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {hash} from './terrain.mjs?v=6';
 import {addPaint} from './paint.mjs?v=6';
-import {isHarvestable} from './harvest.mjs?v=11';
-import {ecologyClimate} from './ecology.mjs?v=2';
+import {isHarvestable} from './harvest.mjs?v=12';
+import {ecologyClimate} from './ecology.mjs?v=3';
 
 const pigments={
  grass:['#8fa752','#a1ae58','#788e43','#a8b766','#839f51','#b1b967'],
@@ -17,6 +18,8 @@ const pigments={
   ['#658d4d','#86a555','#a1b96a'],
   ['#446d56','#5b8360','#71986a'],
   ['#719640','#94ae52','#b0bf68'],
+  ['#749a55','#99b76b','#b1ca82'],
+  ['#527f4d','#789b55','#9fbb70'],
  ],
 };
 const circle=new THREE.Vector3(0,1,0);
@@ -138,14 +141,44 @@ export function createVegetation(world,time,dropsOnly=false){
  const poses=new Map(),growthMatrix=new THREE.Matrix4(),scaleMatrix=new THREE.Matrix4();
  const hidden=new THREE.Matrix4().makeTranslation(0,-800,0);
  const transformed=new THREE.Matrix4();
+ const climateKey=c=>[c.season,Math.round(c.leafiness*20),Math.round(c.autumn*20),Math.round(c.snow*5)].join(':');
+ let climate=world.climate?.()??ecologyClimate(world.seed),seasonKey=climateKey(climate);
+ const seasonalMatrix=new THREE.Matrix4(),seasonScale=new THREE.Vector3(),seasonColor=new THREE.Color(),seasonTarget=new THREE.Color();
  const originalColor=new THREE.Color(),highlightColor=new THREE.Color('#ffe8a0');
  function register(id,mesh,index){
   mesh.userData.ids[index]=id;
-  const handle={mesh,index};
+  const handle={mesh,index,key:mesh.userData.seasonKey};
+  if(mesh.instanceColor&&['crown','bush','fern','bloom','grass','ground'].includes(handle.key)){handle.baseColor=new THREE.Color();mesh.getColorAt(index,handle.baseColor)}
+  if(handle.baseColor)seasonTint(handle);
   if(!handles.has(id))handles.set(id,[]);
   handles.get(id).push(handle);
   poseHandle(handle,poses.get(id)??(world.isActive(world.objects.get(id))?null:hidden));
   if(id===selected)tint(handle,true);
+ }
+ function seasonTint(handle){
+  const {mesh,index,baseColor,key}=handle;if(!baseColor||!world.terrain.experimental)return;
+  const o=world.objects.get(mesh.userData.ids[index]);if(!o||o.parent)return;
+  const c=seasonColor.copy(baseColor);
+  if(key==='crown'&&o.species!=='pine'){
+   if(climate.season==='autumn'){const tint=o.species==='maple'?'#ce784b':o.species==='birch'?'#dfb65c':o.species==='willow'?'#b7b26c':'#c4a052';c.lerp(seasonTarget.set(tint),.30+.58*climate.autumn)}
+   if(climate.season==='spring')c.lerp(seasonTarget.set('#abc477'),climate.greenup*.36);
+   if(climate.season==='winter')c.lerp(seasonTarget.set('#b1b5a0'),.45);
+  }
+  if(key==='crown'&&o.species==='pine'&&climate.snow>0)c.lerp(seasonTarget.set('#c8d8cf'),climate.snow*.45);
+  if(['bush','fern','bloom','grass','ground'].includes(key)){
+   if(climate.season==='autumn')c.lerp(seasonTarget.set('#b69e65'),.22*climate.autumn);
+   if(climate.season==='winter')c.lerp(seasonTarget.set('#c8d0bb'),.34+.20*climate.snow);
+   if(climate.season==='spring')c.lerp(seasonTarget.set('#a4c874'),.16);
+  }
+  handle.color=c.clone();
+  if(o.id===selected)c.lerp(highlightColor,.30);
+  mesh.setColorAt(index,c);mesh.instanceColor.needsUpdate=true;
+ }
+ function setClimate(next){
+  const key=climateKey(next);
+  climate=next;if(key===seasonKey)return false;seasonKey=key;
+  for(const [id,list] of handles){const o=world.objects.get(id);if(o?.parent)continue;for(const h of list){seasonTint(h);if(h.key==='crown'||h.key==='fruit')poseHandle(h,poses.get(id)??(world.isActive(o)?null:hidden))}}
+  return true;
  }
  function poseHandle(handle,matrix){
   const {mesh,index}=handle;
@@ -153,6 +186,10 @@ export function createVegetation(world,time,dropsOnly=false){
   const o=world.objects.get(mesh.userData.ids[index]),growth=o&&!o.parent?(world.plantGrowth?.(o.id)??1):1;
   let base=handle.base;
   if(growth<1&&o){growthMatrix.makeTranslation(o.x,o.y,o.z).multiply(scaleMatrix.makeScale(growth,growth,growth)).multiply(scaleMatrix.makeTranslation(-o.x,-o.y,-o.z)).multiply(base);base=growthMatrix}
+  if(world.terrain.experimental){
+   const factor=handle.key==='crown'&&o?.species!=='pine'?climate.leafiness:handle.key==='fruit'&&!fruitSeason(o?.species,climate.season)?.001:1;
+   if(factor<.999){seasonalMatrix.copy(base).scale(seasonScale.setScalar(factor));base=seasonalMatrix}
+  }
   mesh.setMatrixAt(index,matrix?transformed.multiplyMatrices(matrix,base):base);
   mesh.instanceMatrix.needsUpdate=true;
  }
@@ -212,7 +249,7 @@ export function createVegetation(world,time,dropsOnly=false){
   crown:[foliage,leaves,foliageFar,true],branches:[cone,bark,barkFar,true],smallWood:[twig,bark,null],
   rock:[stone,ground,compactRock],bush:[shrub,leaves,compactLeaves],ground:[shrub,ground,compactLeaves],
   fern:[fernGeometry(),grassMaterial,null],bloom:[blossoms(),flowerMaterial,blossoms(false)],
-  mushroom:[cap,ground,null],dropWood:[cone,bark],dropCut:[twig,bark],
+  mushroom:[cap,ground,null], fruit:[compactLeaves,ground,null],dropWood:[cone,bark],dropCut:[twig,bark],
  };
  function stamp(key,x,y,z,sx,sy,sz,color,az=0,tilt=0){
   if(!batches.has(key))batches.set(key,[]);
@@ -237,13 +274,13 @@ export function createVegetation(world,time,dropsOnly=false){
   const rand=n=>hash(Math.round(x*225),Math.round(z*225),world.seed+n);
   switch(kind){
    case 'tree':{
-    const palette=pigments.tree[variant],narrow=variant===2?.65:1;
-    const height=(variant===2?7.3:variant===1?4.9:5.6)*s;
+    const palette=pigments.tree[variant]??pigments.tree[0],narrow=variant===2?.65:variant===4?.72:variant===5?1.08:1;
+    const height=(variant===2?7.3:variant===1?4.9:variant===4?6.5:variant===5?5.9:5.6)*s*(world.terrain.experimental?1.45:1);
     const lean=Math.cos(a)*.55*s,drift=Math.sin(a)*.55*s;
-    limb('branches',x,y-.14,z,lean,height*.86,drift,.38*s,'#827056');
+    limb('branches',x,y-.14,z,lean,height*.86,drift,(variant===4?.23:.38)*s,variant===4?'#ded8c6':'#827056');
     for(let i=0;i<3;i++){
      const b=a+i*2.10,ux=Math.cos(b),uz=Math.sin(b);
-     limb('smallWood',x+lean*.4,y+height*.42,z+drift*.4,ux*1.70*s,height*.36,uz*1.70*s,.20*s,'#867254');
+     limb('smallWood',x+lean*.4,y+height*.42,z+drift*.4,ux*1.70*s,height*.36,uz*1.70*s,.20*s,variant===4?'#c6bcac':'#867254');
      limb('smallWood',x,y+.37*s,z,ux*.85*s,-.38*s,uz*.85*s,.25*s,'#827056');
     }
     const crown=2.23*s*narrow;
@@ -252,7 +289,7 @@ export function createVegetation(world,time,dropsOnly=false){
      const b=a+i*2.29,rad=(1.2+.45*rand(i))*s*narrow;
      const cx=x+lean+Math.cos(b)*rad,cz=z+drift+Math.sin(b)*rad;
      const lobe=1.62*s*narrow*(.83+.27*rand(10+i));
-     stamp('crown',cx,y+height*(i===3?1.075:.72+i*.087),cz,lobe,lobe*(variant===2?1.56:.86),lobe*.84,palette[i===3?2:i%2],b,.13);
+     stamp('crown',cx,y+height*(i===3?1.075:.72+i*.087),cz,lobe,lobe*(variant===2?1.56:variant===4?1.14:.86),lobe*.84,palette[i===3?2:i%2],b,.13);
     }
     break;
    }
@@ -267,13 +304,18 @@ export function createVegetation(world,time,dropsOnly=false){
     for(let i=0;i<3;i++){
      const b=a+i*2.09,dx=Math.cos(b)*.55*s,dz=Math.sin(b)*.55*s;
      stamp('bush',x+dx,y+.31*s+i*.10*s,z+dz,.68*s,(.53+i*.14)*s,.61*s,pigments.shrub[(variant+i)%4],b);
+     if(['blueberry','blackberry'].includes(o.species))for(let j=0;j<3;j++){const c=b+j*.65;stamp('fruit',x+dx+Math.cos(c)*.49*s,y+(.63+i*.08)*s,z+dz+Math.sin(c)*.49*s,.073*s,.065*s,.073*s,o.species==='blueberry'?'#667ca4':'#514553',c)}
+
     }
     break;
    case 'flower':
     for(let i=0;i<3;i++){
      const b=a+i*2.4,dx=Math.cos(b)*(.14+i*.09),dz=Math.sin(b)*(.14+i*.09),height=(.27+i*.095)*s;
      limb('smallWood',x,y-.035,z,dx,height,dz,.019*s,'#75934d');
-     stamp('bloom',x+dx,y+height-.04,z+dz,s,s,s,pigments.flower[variant],b,.12*i);
+     const pigment=o.species==='clover'?'#d8c0d4':o.species==='lily-valley'?'#fff4e6':o.species==='wild-strawberry'?'#fff3e6':pigments.flower[variant];
+     stamp('bloom',x+dx,y+height-.04,z+dz,s*(o.species==='clover'?.72:1),s,s,pigment,b,.12*i);
+     if(o.species==='wild-strawberry')stamp('fruit',x+dx,y+.16*s,z+dz,.095*s,.085*s,.095*s,'#be5149',b);
+
     }
     break;
    case 'log':{
@@ -300,13 +342,15 @@ export function createVegetation(world,time,dropsOnly=false){
     limb('dropWood',x+dx*.63,y+.37*s+dy*.63,z+dz*.63,dz*.15,.46*s,-dx*.15,.14*s,'#88674c');
     break;
    }
-   case 'mushroom':
+   case 'mushroom':{
+    const ms=s*(world.terrain.experimental?.32:1);
     for(let i=0;i<3;i++){
-     const b=a+i*2.3,dx=Math.cos(b)*.3*s,dz=Math.sin(b)*.3*s,h=(.26+i*.105)*s;
-     limb('smallWood',x+dx,y,z+dz,0,h,0,.052*s,'#e5d2a9');
-     stamp('mushroom',x+dx,y+h,z+dz,.23*s,.14*s,.21*s,pigments.mushroom[variant],b,.12);
+     const b=a+i*2.3,dx=Math.cos(b)*.3*ms,dz=Math.sin(b)*.3*ms,h=(.26+i*.105)*ms;
+     limb('smallWood',x+dx,y,z+dz,0,h,0,.052*ms,'#e5d2a9');
+     stamp('mushroom',x+dx,y+h,z+dz,.23*ms,.14*ms,.21*ms,pigments.mushroom[variant],b,.12);
     }
     break;
+   }
   }
  }
  const color=new THREE.Color(),season=ecologyClimate(world.seed).season,flowerTint=new THREE.Color(season==='winter'?'#d3e2ff':season==='spring'?'#ffe7ef':season==='autumn'?'#eace9f':'#ffffff');
@@ -332,7 +376,7 @@ export function createVegetation(world,time,dropsOnly=false){
    mesh.setColorAt(i,color.set(pigments.grass[o.variant]));
   });
   mesh.computeBoundingSphere();
-  mesh.userData.ids=[];
+  mesh.userData.ids=[];mesh.userData.seasonKey="grass";
   grass.forEach((o,i)=>register(o.id,mesh,i));
   grassChunks.push({mesh,x:chunk.x,z:chunk.z,size:grass.length});
   root.add(mesh);
@@ -342,7 +386,7 @@ export function createVegetation(world,time,dropsOnly=false){
  let grassOverview=null;
  if(overviewGrass.length){
   overviewGrass.sort((a,b)=>hash(Math.floor(a.x*90),Math.floor(a.z*90),17)-hash(Math.floor(b.x*90),Math.floor(b.z*90),17));
-  grassOverview=new THREE.InstancedMesh(grassFar,grassMaterial,overviewGrass.length);grassOverview.userData.ids=[];
+  grassOverview=new THREE.InstancedMesh(grassFar,grassMaterial,overviewGrass.length);grassOverview.userData.ids=[];grassOverview.userData.seasonKey="grass";
   for(let i=0;i<overviewGrass.length;i++){
    const o=overviewGrass[i];dummy.position.set(o.x,o.y-.025,o.z);dummy.rotation.set(0,o.angle,0);dummy.scale.set(o.scale*1.16,o.scale*1.05,o.scale*1.16);dummy.updateMatrix();grassOverview.setMatrixAt(i,dummy.matrix);grassOverview.setColorAt(i,color.set(pigments.grass[o.variant]));register(o.id,grassOverview,i);
   }
@@ -358,7 +402,7 @@ export function createVegetation(world,time,dropsOnly=false){
   mesh.castShadow=Boolean(shadows);
   mesh.receiveShadow=key!=='smallWood';
   mesh.computeBoundingSphere();
-  mesh.userData.ids=[];
+  mesh.userData.ids=[];mesh.userData.seasonKey=key;
   items.forEach(([, ,id],i)=>register(id,mesh,i));
   group.add(mesh);
   return {key,mesh,geometry,far,surface,farSurface:distantMaterial(surface)};
@@ -409,7 +453,7 @@ export function createVegetation(world,time,dropsOnly=false){
   }
   walkBuilt=true;
  }
- const small=new Set(['fern','mushroom','smallWood','bloom','ground']);
+ const small=new Set(['fern','mushroom','smallWood','bloom','ground','fruit']);
  function update(camera,profile){
   lastCamera=camera;lastProfile=profile;
   const walking=Boolean(camera.firstPerson);
@@ -439,7 +483,7 @@ export function createVegetation(world,time,dropsOnly=false){
     if(far)mesh.geometry=camera.zoom<50&&profile.density>.5?geometry:far;
     mesh.material=camera.zoom<50?surface:farSurface;
     mesh.castShadow=!!profile.shadow&&!overhead&&(key==='crown'||key==='branches');
-    mesh.visible=(!(key==='fern'||key==='mushroom'||key==='smallWood'||key==='bloom'||key==='ground')||!overhead)&&!(diagnostic.hideFoliage&&['crown','bush','fern','bloom'].includes(key));
+    mesh.visible=(!(key==='fern'||key==='mushroom'||key==='smallWood'||key==='bloom'||key==='ground'||key==='fruit')||!overhead)&&!(diagnostic.hideFoliage&&['crown','bush','fern','bloom'].includes(key));
    }
   }
   if(grassOverview){
@@ -467,5 +511,5 @@ export function createVegetation(world,time,dropsOnly=false){
    const tier=n.geometry===grassFar||Object.values(meshByName).some(([, ,far])=>far===n.geometry)?'far':'high';tiers[tier]=(tiers[tier]??0)+n.count});
   return {batches,instances,alphaBatches:0,tiers};
  }
- return {root,update,dispose,pick,canPick,select,pose,restore,updateDrops,renderStats,stats:()=>({loaded:0,failed:0,pending:0,source:'original',chunkSize:15}),setDiagnostic(flags){diagnostic=flags;if(lastCamera)update(lastCamera,lastProfile)}};
+ return {root,update,dispose,setClimate,pick,canPick,select,pose,restore,updateDrops,renderStats,stats:()=>({loaded:0,failed:0,pending:0,source:'original',chunkSize:15}),setDiagnostic(flags){diagnostic=flags;if(lastCamera)update(lastCamera,lastProfile)}};
 }
