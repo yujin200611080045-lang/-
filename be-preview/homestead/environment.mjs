@@ -45,6 +45,8 @@ export function createEnvironment(scene,seed,experimental=false){
    scene.fog.near+=(close-scene.fog.near)*k;scene.fog.far+=(far-scene.fog.far)*k;
   }
   first=false;
+  if(position.photoTarget){const p=position.photoTarget;sun.target.position.set(p.x,p.feet??0,p.z);sun.position.set(p.x-12,(p.feet??0)+18,p.z-7);sun.shadow.camera.left=-9;sun.shadow.camera.right=9;sun.shadow.camera.top=9;sun.shadow.camera.bottom=-9;sun.shadow.camera.far=55;sun.shadow.normalBias=.035;sun.shadow.camera.updateProjectionMatrix();sun.target.updateMatrixWorld()}
+  else if(sun.shadow.camera.right!==79){sun.target.position.set(0,0,0);sun.position.set(-52,86,-22);sun.shadow.camera.left=-79;sun.shadow.camera.right=79;sun.shadow.camera.top=79;sun.shadow.camera.bottom=-79;sun.shadow.camera.far=188;sun.shadow.normalBias=.22;sun.shadow.camera.updateProjectionMatrix();sun.target.updateMatrixWorld();first=true}
   const active=!reduced&&position?.firstPerson===true&&!position.inside;
   rain.visible=weather.raining&&active;flakes.visible=experimental&&weather.snowing&&active;
   if(rain.visible){

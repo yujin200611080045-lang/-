@@ -239,3 +239,8 @@ html:has(#shell[data-island-layout="landscape"]),body:has(#shell[data-island-lay
 #shell .beIsland.beIslandPhotoMode .bePhotoPanelBody input[type="range"]{accent-color:#dcece0;padding:0;background:transparent}
 #shell .beIsland.beIslandPhotoMode .bePhotoPanelBody > button{align-self:flex-start}
 #shell .beIsland.beIslandPhotoMode.bePhotoCapturing > .beIslandPhotoBar{visibility:hidden!important;pointer-events:none!important}
+/* Free framing retains the actual walking controls; the settings panel still reserves canvas space. */
+#shell .beIsland.beIslandPhotoMode.bePhotoTravel > :is([data-island-walk],.beIslandRun):not([hidden]){visibility:visible!important;pointer-events:auto!important;z-index:45}
+#shell .beIsland.beIslandPhotoMode.bePhotoTravel[data-home-drawer="photo"] > :is([data-island-walk],.beIslandRun){visibility:hidden!important;pointer-events:none!important}
+#shell .beIsland.beIslandPhotoMode > .beIslandPhotoBar button{padding:5px 8px;min-width:40px}
+#shell .beIsland.beIslandPhotoMode.bePhotoCapturing > :is([data-island-walk],.beIslandRun){visibility:hidden!important}

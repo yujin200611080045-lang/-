@@ -1,11 +1,11 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {readHousehold,invite,leave,activityChoices,completedEvent,willingness} from './household.mjs';
+import {readHousehold,invite,leave,activityChoices,completedEvent,willingness,enteredHousehold,residenceEvent} from './household.mjs';
 test('old saves do not invite automatically, visit expires, residency requires evidence',()=>{
  const t=1000;assert.deepEqual(readHousehold(null,t).members,{});
  assert.equal(invite(null,'card:a','resident',{},t).accept,false);
  const h=invite(null,'card:a','visit',{},t).household;
- assert.ok(h.members['card:a']);assert.deepEqual(readHousehold(h,t+14400001).members,{});
- assert.equal(invite(h,'card:b','resident',{together:true},t).accept,true);
+ assert.ok(h.members['card:a']);assert.ok(readHousehold(h,t+14400001).members['card:a']);assert.deepEqual(enteredHousehold(h,t+1).household.members,{});
+ assert.equal(invite(h,'card:b','resident',{together:true},t).accept,false);assert.equal(invite(h,'card:b','resident',{state:{personality:[{text:'愿意共同居住'}]}},t).accept,true);
  assert.deepEqual(leave(h,'card:a',t).members,{});
  assert.equal(willingness({state:{personality:[{text:'不喜欢拥抱'}]}},'visit','拥抱').accept,false);
 });
@@ -29,3 +29,5 @@ test('chat plan stays pending until an actual shared experience is committed',()
  assert.deepEqual(CognitiveCore.reflectionPlan(hub,scope,true).sourceEventIds,['real']);
  assert.equal(CognitiveCore.view(hub,scope).state.memory.length,0);
 });
+
+test('a timed stay survives new entry until the agreed deadline; regular visits do not',()=>{const t=1000;const v=invite(null,'card:a','visit',{},t).household;const h=invite(v,'card:b','stay',{},t,12).household;h.members['card:b'].position={x:1,z:2,feet:3,yaw:1.2};const early=enteredHousehold(h,t+100);assert.deepEqual(Object.keys(early.household.members),['card:b']);assert.equal(early.household.members['card:b'].position.yaw,1.2);assert.equal(early.departed[0].key,'card:a');assert.deepEqual(enteredHousehold(h,t+12*3600000).household.members,{});assert.equal(residenceEvent('card:b','mask:a','leave',t,h.members['card:b'].position).result,'completed')});

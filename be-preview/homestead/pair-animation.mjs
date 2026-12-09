@@ -1,7 +1,7 @@
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {ease} from './motion-rig.mjs?v=4';
 import {pairActions,pairSpec} from './pair-catalog.mjs';
-import {applyPairPose} from './pair-pose.mjs';
+import {applyPairPose} from './pair-pose.mjs?v=2';
 export {pairActions};
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function pairTracks(origin,yaw,spacing,length){const f={x:Math.sin(yaw),z:Math.cos(yaw)},s={x:Math.cos(yaw),z:-Math.sin(yaw)};return [0,1].map(i=>[0,length].map(d=>({x:origin.x+s.x*spacing*i+f.x*d,z:origin.z+s.z*spacing*i+f.z*d,feet:origin.feet})))}
@@ -45,7 +45,7 @@ export function createPairAnimator({actorFor,world,blocked,changed}){
  }
  function pose(camera){
   if(current?.status!=='active')return;const c=current,p=c.plan,aa=actors(p);if(aa.some(a=>!a.rig())){cancel('model');return}
-  const motionTime=p.hold&&!p.freeze&&['jump','laugh'].includes(p.spec.motion)?c.elapsed:c.motionTime,end=p.hold?1:1-ease((c.elapsed-p.spec.duration)/.45),w=ease(c.elapsed/.55)*end;
+  const motionTime=p.hold&&!p.freeze&&['jump','laugh','hug','side-hug','rear-hug','pat','ears','lean','sit'].includes(p.spec.motion)?c.elapsed:c.motionTime,end=p.hold?1:1-ease((c.elapsed-p.spec.duration)/.45),w=ease(c.elapsed/.55)*end;
   const error=applyPairPose(aa,p.spec,motionTime,w);c.gap=error;c.visibleFrames++;if(w>.95&&error<.09&&(p.spec.motion!=='invite-hug'||motionTime>=1.35))c.contactFrames++;if(w>.95)c.maxGap=Math.max(c.maxGap,error);
   if(!p.hold&&c.elapsed>=p.spec.duration+.45){if(c.contactFrames>=6){c.status='completed';aa.forEach(a=>a.finishFormation());changed()}else cancel('animation')}
   if(p.hold&&c.elapsed>3&&c.contactFrames<6)cancel('animation');

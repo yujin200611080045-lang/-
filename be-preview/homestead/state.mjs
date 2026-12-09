@@ -1,4 +1,4 @@
-import {readHousehold} from './household.mjs';
+import {readHousehold} from './household.mjs?v=5';
 import {readTerrainEdits} from './terrain-edit.mjs?v=3';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience} from './ambience.mjs?v=3';

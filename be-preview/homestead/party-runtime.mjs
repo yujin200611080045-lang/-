@@ -2,7 +2,7 @@ import {spontaneousIntent} from './interaction-intent.mjs';
 import {pairError} from './pair-errors.mjs';
 import {createCompanion} from './companion.mjs';
 import {pairActions} from './pair-animation.mjs';
-import {activityChoices,completedEvent,willingness} from './household.mjs?v=4';
+import {activityChoices,completedEvent,willingness} from './household.mjs?v=5';
 import {lifeContext} from '../role-life.mjs?v=3';
 import {tileKey,cropStage,workFarm} from './farm-state.mjs?v=26';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
@@ -11,9 +11,9 @@ const d=(a,b)=>a&&b?Math.hypot(a.x-b.x,a.z-b.z):Infinity;
 const busy=s=>s?.moving||['active','approach','exit'].includes(s?.activity?.phase);
 const distance=(a,b)=>Math.abs((a?.feet??0)-(b?.feet??0))<.4?d(a,b):Infinity;
 const now=()=>Date.now();
-export function createPartyRuntime({world,identity,state,commit,record,notice,primary,enabled,canRun,asset,mode,signal,offer}){
+export function createPartyRuntime({world,identity,state,commit,record,notice,primary,enabled,canRun,asset,mode,signal,offer,freePhoto=()=>false,onExpired=()=>{}}){
  const actors=new Map(),jobs=new Map();let meeting=null,working=false,nextTick=0,selectedKey=null,invitation=null,lastOffer=0;
- const roster=()=>Object.fromEntries(Object.entries(state().household?.members??{}).filter(([,m])=>m.kind==='resident'||m.until>now()));
+ const roster=()=>Object.fromEntries(Object.entries(state().household?.members??{}).filter(([,m])=>m.kind==='resident'||m.kind==='visit'&&(m.until==null||m.until>now())||m.kind==='stay'&&m.until>now()));
  const keys=()=>Object.keys(roster()).filter(k=>identity.list().some(p=>p.key===k));
  const usable=()=>enabled()&&canRun()&&!signal.aborted;
  const people=()=>[primary(),...keys().filter(k=>k!==primary())];
@@ -151,9 +151,9 @@ export function createPartyRuntime({world,identity,state,commit,record,notice,pr
  async function tick(){
   if(!usable()||working)return;working=true;
   try{
-   if(now()>nextTick){nextTick=now()+6000;await sync()}
+   if(now()>nextTick){nextTick=now()+6000;await onExpired();await sync()}
    if(meeting){await advanceMeeting();return}
-   companion.tick();
+   companion.tick();if(freePhoto())return;
    // One bounded decision/path search per tick, independent of wardrobe control mode.
    for(const key of keys()){
     if(key===primary()||companion.get()?.key===key)continue;
@@ -167,6 +167,6 @@ export function createPartyRuntime({world,identity,state,commit,record,notice,pr
    }
   }catch(e){console.warn('共同生活',e.message);if(meeting)cancelMeeting('共同活动未完成：'+e.message)}finally{working=false}
  }
- function snapshot(){const h=state().household;if(!h)return h;return {...h,members:Object.fromEntries(Object.entries(roster()).map(([k,m])=>{const s=world.actorSnapshot(k);return [k,s?.ready?{...m,position:s.at,activity:s.activity?.phase==='active'?s.activity.name:s.moving?'移动':null,updated:now()}:m]}))}}
+ function snapshot(){const h=state().household;if(!h)return h;return {...h,members:Object.fromEntries(Object.entries(roster()).map(([k,m])=>{const s=world.actorSnapshot(k);return [k,s?.ready?{...m,position:world.standingPose(k)??m.position,activity:s.activity?.phase==='active'?s.activity.name:s.moving?'移动':null,updated:now()}:m]}))}}
  return {sync,tick,request,accompany,companion:companion.get,endCompanion:companion.end,snapshot,cancelMeeting,hasMeeting:()=>!!meeting,interrupt:()=>cancelMeeting('共同活动已中断')};
 }
