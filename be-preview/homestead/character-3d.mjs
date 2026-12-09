@@ -6,7 +6,7 @@ import {createHandProp,propKind} from './hand-props.mjs';
 import {ease} from './motion-rig.mjs?v=5';
 import * as T from '../park-vendor/three.module.js';
 import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '../avatar-model.mjs?v=04';
-import {characterPath} from './character-path.mjs?v=4';
+import {characterPath} from './character-path.mjs?v=5';
 import {safeActorPose} from './avatar-navigation.mjs?v=3';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {loadLocalMochi} from './local-vrm.mjs?v=29';
@@ -58,7 +58,7 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
   if(action?.phase==='active'||action?.phase==='exit'){afterExit={point,options};stopActivity();return true}
   stopActivity(true);
   if(!at){const c=walkingContact(world,point.x,point.z,undefined,dimensions());if(!c)return false;at={...point,feet:c.feet};changed();return true}
-  const next=characterPath(world,at,point,dimensions());if(!next)return false;route=next;run=options.run===true;paceFactor=Math.max(.45,Math.min(1.4,options.pace??1));changed();return true;
+  const next=characterPath(world,at,point,{...dimensions(),blocked:options.avoidPeers?peerBlocked:undefined});if(!next)return false;route=next;run=options.run===true;paceFactor=Math.max(.45,Math.min(1.4,options.pace??1));changed();return true;
  }
  function stopActivity(immediate=false){clearProp();gesture=null;pairAction=null;external=null;run=false;if(!action){route=[];afterExit=null;return}if(action){
   if(!immediate&&action.phase==='active'){action.phase='exit';action.elapsed=0;action.fromPosition=group.position.clone();action.fromTilt=group.rotation.x;action.fromPose=local?.rig.capture();route=[];changed();return}

@@ -2,7 +2,7 @@
 const lines=(s,keys)=>keys.flatMap(k=>Array.isArray(s[k])?s[k]:[]);
 const describe=r=>[r.label,r.text,r.reason,r.quote,r.basis].filter(Boolean).join(' ');
 const avg=(rows,re)=>{const v=rows.filter(r=>re.test(r.label??'')&&Number.isFinite(Number(r.value))).map(r=>Number(r.value)/100);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
-const contacts=[[/十指|牵手/,'牵手',.25],[/背后拥抱/,'拥抱',.42],[/拥抱/,'拥抱',.32],[/摸头/,'摸头',.30],[/打闹/,'打闹',.12],[/脸颊|贴贴|靠着|依靠/,'靠近',.24],[/趴在床/,'同床',.38],[/拼心|比心/,'比心',.04],[/转圈/,'转圈',.21]];
+const contacts=[[/十指|牵手/,'牵手',.25],[/背后拥抱/,'拥抱',.42],[/拥抱/,'拥抱',.32],[/摸头/,'摸头',.30],[/打闹/,'打闹',.12],[/脸颊|贴贴|靠着|依靠/,'靠近',.24],[/趴在床|趴下/,'趴下',.04],[/拼心|比心/,'比心',.04],[/转圈/,'转圈',.21]];
 export function interactionIntent(role,kind='visit',action='',context={}){
  const s=role?.state??{}, traits=lines(s,['personality','habits','self']), relations=lines(s,['relationships','relationshipProfile','beliefs']), feelings=lines(s,['emotion','mood','motivation']), memory=lines(s,['memory','explicitSignals']).slice(-15), all=[...traits,...relations,...feelings,...memory];
  const fail=(code,reason)=>({accept:false,code,reason});

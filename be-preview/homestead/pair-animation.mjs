@@ -1,8 +1,8 @@
 import {pairSpacing} from './pair-spacing.mjs';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {ease} from './motion-rig.mjs?v=5';
-import {pairActions,pairSpec} from './pair-catalog.mjs?v=2';
-import {applyPairPose} from './pair-pose.mjs?v=4';
+import {pairActions,pairSpec} from './pair-catalog.mjs?v=3';
+import {applyPairPose} from './pair-pose.mjs?v=5';
 export {pairActions};
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function pairTracks(origin,yaw,spacing,length){const f={x:Math.sin(yaw),z:Math.cos(yaw)},s={x:Math.cos(yaw),z:-Math.sin(yaw)};return [0,1].map(i=>[0,length].map(d=>({x:origin.x+s.x*spacing*i+f.x*d,z:origin.z+s.z*spacing*i+f.z*d,feet:origin.feet})))}
@@ -15,24 +15,25 @@ export function createPairAnimator({actorFor,world,blocked,changed}){
   cancel();current=null;failure=null;const spec=pairSpec(name);if(!spec||keys.length!==2||keys[0]===keys[1]){failure='animation';return null}
   const aa=keys.map(actorFor),ss=aa.map(a=>a?.snapshot());if(ss.some(s=>!s?.ready)||aa.some(a=>!a.rig()?.head())){failure='model';return null}
   if(spec.layout==='bed'){failure='bed';return null}
-  const origin=ss[0].at,other=ss[1].at,angle=Math.atan2(other.x-origin.x,other.z-origin.z),side=spec.layout==='side',length=['walk','hand-walk'].includes(spec.motion)?1.25:0;
+  const initial=ss[0].at,other=ss[1].at,angle=Math.atan2(other.x-initial.x,other.z-initial.z),side=spec.layout==='side',length=['walk','hand-walk'].includes(spec.motion)?1.25:0;
   const spacing=pairSpacing(spec,aa.map(a=>({...a.dimensions(),...a.rig()?.measure?.()})));let safe=false;
-  for(let i=0;i<32;i++){
+  let attempted=0;const centers=[initial,...[.55,1.1,1.8].flatMap(r=>Array.from({length:8},(_,i)=>({...initial,x:initial.x+Math.sin(i*Math.PI/4)*r,z:initial.z+Math.cos(i*Math.PI/4)*r})))];
+  for(const anchor of centers){const origin=point(anchor,aa[0],keys);if(!origin)continue;for(let i=0;i<16;i++){
    const j=side?Math.floor(i/2):i,reverse=side&&i%2===1,bearing=angle+(j===0?0:Math.ceil(j/2)*(j%2?1:-1)*Math.PI/8),yaw=side?bearing-Math.PI/2+(reverse?Math.PI:0):spec.layout==='rear'?bearing+Math.PI:bearing;
    const tracks=side?pairTracks(origin,yaw,reverse?-spacing:spacing,length):[[origin,origin],[{x:origin.x+Math.sin(bearing)*spacing,z:origin.z+Math.cos(bearing)*spacing,feet:origin.feet},null]];
    const targets=tracks.map((t,j)=>point(t[0],aa[j],keys));if(targets.some(t=>!t))continue;
    const headings=side||spec.layout==='rear'?[yaw,yaw]:[yaw,yaw+Math.PI];
-   // The navigator protects walls and terrain; also ensure the approaching guest does not cross the stationary player's body.
-   let valid=true;for(let k=0;k<8;k++){const t=k/8,approach={x:other.x+(targets[1].x-other.x)*t,z:other.z+(targets[1].z-other.z)*t};if(gap(approach,origin)<Math.min(.26,spacing-.035))valid=false}for(let k=0;k<=12;k++)for(let j=0;j<2;j++){
+   // Validate the entire pose footprint; the peer-aware navigator handles approach detours.
+   let valid=true;for(let k=0;k<=(length||['spin','invite-hug'].includes(spec.motion)?12:0);k++)for(let j=0;j<2;j++){
     let p=targets[j];if(length)p={...p,x:p.x+Math.sin(yaw)*length*k/12,z:p.z+Math.cos(yaw)*length*k/12};
     if(spec.motion==='invite-hug'&&j===1){const d=(spacing-.405)*k/12;p={...p,x:p.x-Math.sin(yaw)*d,z:p.z-Math.cos(yaw)*d}}
     if(spec.motion==='spin'){const mid={x:(targets[0].x+targets[1].x)/2,z:(targets[0].z+targets[1].z)/2},a=k/12*Math.PI*2;p={...p,x:mid.x+(p.x-mid.x)*Math.cos(a)+(p.z-mid.z)*Math.sin(a),z:mid.z-(p.x-mid.x)*Math.sin(a)+(p.z-mid.z)*Math.cos(a)}}
-    if(!point(p,aa[j],keys))valid=false;
+    if(!point(p,aa[j],keys))valid=false;if(spec.motion==='prone'&&[-.35,.35,.75].some(d=>!point({...p,x:p.x+Math.sin(yaw)*d,z:p.z+Math.cos(yaw)*d},aa[j],keys)))valid=false;
    }
-   if(!valid)continue;safe=true;approach={keys,spacing};
-   if(!aa[0].go(targets[0])||!aa[1].go(targets[1])){aa.forEach(a=>a.stopActivity(true));continue}
+   if(!valid)continue;safe=true;if(++attempted>12){approach=null;failure='path';return null}approach={keys,spacing};
+   if(!aa[0].go(targets[0],{avoidPeers:true})||!aa[1].go(targets[1],{avoidPeers:true})){aa.forEach(a=>a.stopActivity(true));continue}
    return {keys,name,spec,targets,yaw,length,tracks,headings,hold:!!options.hold,freeze:!!options.freeze};
-  }approach=null;failure=safe?'path':'space';return null;
+  }}approach=null;failure=safe?'path':'space';return null;
  }
  function begin(plan){const aa=actors(plan);if(aa.some((a,i)=>!a?.snapshot().ready||a.snapshot().moving||gap(a.snapshot().at,plan.targets[i])>.12)){failure='path';return false}current={plan,status:'active',elapsed:0,motionTime:0,distance:0,contactFrames:0,visibleFrames:0,gap:null,maxGap:0};changed();return true}
  function step(dt){
@@ -51,5 +52,5 @@ export function createPairAnimator({actorFor,world,blocked,changed}){
   if(!p.hold&&c.elapsed>=p.spec.duration+.45){if(c.contactFrames>=6){c.status='completed';approach=null;aa.forEach(a=>a.finishFormation());changed()}else cancel('animation')}
   if(p.hold&&c.elapsed>3&&c.contactFrames<6)cancel('animation');
  }
- return {prepare,begin,step,pose,cancel,clearance:(a,b)=>approach?.keys.includes(a)&&approach.keys.includes(b)?Math.max(.24,approach.spacing-.045):.46,failure:()=>failure,freeze:value=>{if(current)current.plan.freeze=!!value},includes:key=>current?.status==='active'&&current.plan.keys.includes(key),progress:()=>current?{status:current.status,reason:current.reason,elapsed:current.elapsed,distance:current.distance,contactFrames:current.contactFrames,visibleFrames:current.visibleFrames,gap:current.gap,maxGap:current.maxGap}:null};
+ return {prepare,begin,step,pose,cancel,clearance:(a,b)=>approach?.keys.includes(a)&&approach.keys.includes(b)?.24:.46,failure:()=>failure,freeze:value=>{if(current)current.plan.freeze=!!value},includes:key=>current?.status==='active'&&current.plan.keys.includes(key),progress:()=>current?{status:current.status,reason:current.reason,elapsed:current.elapsed,distance:current.distance,contactFrames:current.contactFrames,visibleFrames:current.visibleFrames,gap:current.gap,maxGap:current.maxGap}:null};
 }

@@ -1,8 +1,9 @@
-import {spontaneousIntent} from './interaction-intent.mjs';
+import {spontaneousIntent} from './interaction-intent.mjs?v=4';
 import {pairError} from './pair-errors.mjs';
 import {createCompanion} from './companion.mjs';
-import {pairActions} from './pair-animation.mjs?v=5';
-import {activityChoices,completedEvent,willingness} from './household.mjs?v=6';
+import {actionLabel} from './pair-catalog.mjs?v=3';
+import {pairActions} from './pair-animation.mjs?v=6';
+import {activityChoices,completedEvent,willingness} from './household.mjs?v=7';
 import {lifeContext} from '../role-life.mjs?v=3';
 import {tileKey,cropStage,workFarm} from './farm-state.mjs?v=26';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
@@ -101,7 +102,7 @@ export function createPartyRuntime({world,identity,state,commit,record,notice,pr
   if(distance(one.at,two.at)>18){notice('请先靠近角色');return false}
   for(const k of [p,key]){world.actorStop(k,true);jobs.delete(k)}
   const m={id:'home-'+now()+'-'+Math.random().toString(36).slice(2,8),name,planId,participants:[p,key],started:now(),targets:{},arrived:0};
-  if(name==='两人一起趴在床上'){if(!world.photoBed(m.participants)){notice(pairError('bed'));return false}m.bed=true;}else if(pairActions.includes(name)){m.pair=world.preparePair(m.participants,name);if(!m.pair){notice(pairError(world.pairFailure()));return false}m.targets=Object.fromEntries(m.participants.map((k,i)=>[k,m.pair.targets[i]]))}
+  if(pairActions.includes(name)){m.pair=world.preparePair(m.participants,name);if(!m.pair){notice(pairError(world.pairFailure()));return false}m.targets=Object.fromEntries(m.participants.map((k,i)=>[k,m.pair.targets[i]]))}
   else if(name==='共同坐在沙发上'||name==='共同用餐'){
    const act=name==='共同用餐'?'共同用餐':'坐下',model=name==='共同用餐'?'dining-table':'sofa';
    if(name==='共同用餐'&&(state().inventory.homeMeal??0)<2){notice('请先准备两份家常料理');return false}
@@ -146,7 +147,7 @@ export function createPartyRuntime({world,identity,state,commit,record,notice,pr
   if(m.name==='共同用餐'){if((state().inventory.homeMeal??0)<2){cancelMeeting('料理不足');return}await commit(eatMeal(eatMeal(state())),[])}
   if(m.name==='一起拍照'){const blob=await world.capturePhoto();const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='家园合照-'+now()+'.png';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000)}
   if(meeting!==m)return;const event=completedEvent({id:m.id,action:m.name,participants:m.participants,location:snapshots[0].at,started:m.started,ended:now(),result:'completed'});
-  if(event)await record({...event,...(m.planId?{planId:m.planId}:{})});if(m.bed)for(const k of m.participants)world.actorStop(k);notice(m.name+' · 已完成');meeting=null;
+  if(event)await record({...event,...(m.planId?{planId:m.planId}:{})});if(m.bed)for(const k of m.participants)world.actorStop(k);notice(actionLabel(m.name)+' · 已完成');meeting=null;
  }
  async function tick(){
   if(!usable()||working)return;working=true;
