@@ -1,3 +1,4 @@
+import {seatedRig} from './activity-pose.mjs';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {fitLocalMuffler} from './local-muffler.mjs?v=2';
@@ -133,7 +134,8 @@ export async function loadLocalMochi(file){
    for(const [name,binds] of expr)for(const x of binds)x.mesh.morphTargetInfluences[x.index]=0;
    for(const [name,binds] of expr){const weight=T.MathUtils.lerp(expressionWeight(A,name),expressionWeight(B,name),blend);for(const x of binds)x.mesh.morphTargetInfluences[x.index]+=weight*x.weight}
   }
+  const poseRest=new Map([...bones].map(([n,b])=>[b,rest.get(n)])),seatRig={hip,legs:[['leftUpperLeg','leftLowerLeg','leftFoot'],['rightUpperLeg','rightLowerLeg','rightFoot']].map(names=>names.map(n=>bones.get(n)))};
   tick(0,false);
-  return {group,height,radius,speed:motion.walkSpeedMetersPerSecond,tick,wear,wearSailor,setSailorParts,setSailorColor,wearMuffler,setMufflerLook,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,dispose(){if(released)return;released=true;removeHair();removeMufflers();undress();disposeScene(scene);group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
+  return {group,height,radius,speed:motion.walkSpeedMetersPerSecond,tick,seat(){return seatedRig(group,seatRig,poseRest)},wear,wearSailor,setSailorParts,setSailorColor,wearMuffler,setMufflerLook,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,dispose(){if(released)return;released=true;removeHair();removeMufflers();undress();disposeScene(scene);group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
  }catch(e){disposeScene(scene);throw e}
 }

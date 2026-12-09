@@ -1,0 +1,39 @@
+// Use precisely the same private installed resources as the wardrobe; no upload.
+import {restorePig,restoreSailor,restoreUsagi,restoreHair} from './mochi-device.mjs?v=5';
+import {normalizeLook} from '../avatar-look.mjs?v=6';
+import {fetchMufflerTestResource} from './muffler-test-resource.mjs?v=2';
+import {fetchUsagiTestResource} from './usagi-test-resource.mjs?v=1';
+export async function installedOutfits(){
+ const [pig,sailor]=await Promise.all([restorePig().catch(()=>null),restoreSailor().catch(()=>null)]);
+ return {base:true,pig,sailor};
+}
+export function createSharedAvatar(local,baseFile,changed){
+ let files,loaded=new Set(),worn='base',closed=false,queue=Promise.resolve(),latest=0;
+ async function apply(value){
+  const id=++latest,look=normalizeLook(value);
+  queue=queue.catch(()=>{}).then(async()=>{
+   if(closed||id!==latest)return;
+   local.customizeAppearance(look);
+   local.setHairParts(Object.fromEntries(['Front','Middle','Back'].map(k=>[k.toLowerCase(),{enabled:look['mochiHair'+k]!=='none',style:look['mochiHair'+k],color:look['mochi'+k+'Color'],palette:look['mochi'+k+'Palette']}])));
+   if(!files||!files[look.mochiOutfit])files=await installedOutfits();
+   if(closed||id!==latest)return;
+   const choice=look.mochiOutfit;
+   if(choice!==worn){local.undress();worn='base';if(files[choice]&&choice!=='base'){if(await (choice==='pig'?local.wear(files.pig):local.wearSailor(files.sailor,look.mochiSailorParts,look.mochiSailorColor)))worn=choice}}
+   if(worn==='sailor'){local.setSailorParts(look.mochiSailorParts);local.setSailorColor(look.mochiSailorColor)}
+   for(const style of new Set(['Front','Middle','Back'].map(k=>look['mochiHair'+k]))){
+    if(style==='none'||loaded.has(style)||closed||id!==latest)continue;
+    try{
+     let file;
+     if(style==='platinum'){file=await restoreHair().catch(()=>null);if(!file){const r=await fetch(new URL('../wardrobe-assets/platinum-mochi-parts.glb?v=7',import.meta.url));if(!r.ok)throw Error('发型未安装');file=new File([await r.blob()],'platinum-mochi-parts.glb')}}
+     else file=await restoreUsagi().catch(()=>null)??await fetchUsagiTestResource(baseFile);
+     if(!closed&&await local.wearHair(file,style))loaded.add(style);
+    }catch(e){console.warn('共享发型:',e.message)}
+   }
+   if(closed||id!==latest)return;
+   if(look.mochiMuffler&&!loaded.has('muffler'))try{const m=await fetchMufflerTestResource(baseFile);for(const kind of ['base','sailor','pig']){if(closed)return;await local.wearMuffler(m[kind],kind)}loaded.add('muffler')}catch(e){console.warn('共享围巾:',e.message)}
+   if(!closed){local.setMufflerLook(look,worn);changed()}
+  });
+  return queue;
+ }
+ return {apply,snapshot:()=>({outfit:worn,hair:[...loaded].filter(x=>x!=='muffler'),mufflerReady:loaded.has('muffler')}),available:async()=>Object.keys(files=await installedOutfits()).filter(k=>files[k]),dispose(){closed=true;latest++}};
+}
