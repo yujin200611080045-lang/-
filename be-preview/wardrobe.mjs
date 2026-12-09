@@ -1,7 +1,8 @@
 import * as T from './park-vendor/three.module.js';
+import {fetchMufflerTestResource} from './homestead/muffler-test-resource.mjs?v=1';
 import {fetchUsagiTestResource} from './homestead/usagi-test-resource.mjs?v=1';
-import {normalizeLook} from './avatar-look.mjs?v=5';
-import {loadLocalMochi} from './homestead/local-vrm.mjs?v=14';
+import {normalizeLook} from './avatar-look.mjs?v=6';
+import {loadLocalMochi} from './homestead/local-vrm.mjs?v=15';
 import {restoreMochi,restorePig,restoreSailor,rememberSailor,restoreUsagi,rememberUsagi} from './homestead/mochi-device.mjs?v=5';
 
 const get=id=>document.getElementById(id),preview=get('preview');
@@ -10,7 +11,7 @@ const viewButtons=[...document.querySelectorAll('[data-view]')],partButtons=[...
 const fields=['mochiSkin','mochiIris','mochiClothColor'];
 let savedLook=normalizeLook(),look={...savedLook},part='Front',activeTab='hair';
 let model,ready=false,pending='',draft=null,targetAngle=0,angle=0,zoom=false,pigFile=null,sailorFile=null,worn='base',pigLoading=false,hairReady=false,usagiReady=false,usagiLoading=false,closed=false,renderer=null;
-let refreshCamera=()=>{},baseFile=null;
+let refreshCamera=()=>{},baseFile=null,mufflerReady=false,mufflerLoading=false,mufflerError=false;
 function post(type,extra={}){if(parent!==window)parent.postMessage({type,...extra},location.origin)}
 function sync(){
  const disabled=!ready||Boolean(pending),modelDisabled=disabled||!model;
@@ -23,6 +24,14 @@ function sync(){
  get('usagiPalette').hidden=look['mochiHair'+part]!=='usagi';for(const b of document.querySelectorAll('[data-hair-palette]')){b.disabled=modelDisabled||!usagiReady;b.setAttribute('aria-pressed',String(b.dataset.hairPalette===look['mochi'+part+'Palette']))}
  get('hairColor').value=look['mochi'+part+'Color'];get('hairColor').disabled=get('resetHair').disabled=modelDisabled||(look['mochiHair'+part]==='usagi'?!usagiReady:!hairReady);
  get('resetFace').disabled=modelDisabled;
+ get('wearMuffler').disabled=modelDisabled||!mufflerReady;get('removeMuffler').disabled=modelDisabled;
+ get('wearMuffler').setAttribute('aria-pressed',String(look.mochiMuffler));get('removeMuffler').setAttribute('aria-pressed',String(!look.mochiMuffler));
+ get('mufflerAvailability').textContent=mufflerReady?'真实网格 · 独立配饰':mufflerLoading?'正在自动加载':mufflerError?'加载失败':'等待自动加载';
+ get('mufflerRetry').hidden=!mufflerError;get('retryMuffler').disabled=modelDisabled||mufflerLoading;
+ get('mufflerOptions').hidden=!look.mochiMuffler;get('mufflerColor').value=look.mochiMufflerColor;
+ for(const id of ['mufflerColor','resetMuffler','mufflerPaw','mufflerFish'])get(id).disabled=modelDisabled||!mufflerReady;
+ get('mufflerPaw').setAttribute('aria-pressed',String(look.mochiMufflerPaw));get('mufflerFish').setAttribute('aria-pressed',String(look.mochiMufflerFish));
+ model?.setMufflerLook(look,worn);
  for(const b of outfitButtons){b.disabled=modelDisabled||pigLoading||(b.dataset.outfit==='pig'&&!pigFile)||(b.dataset.outfit==='sailor'&&!sailorFile);b.setAttribute('aria-pressed',String(b.dataset.outfit===look.mochiOutfit))}
  get('sailorAvailability').textContent=sailorFile?'白蓝 / 粉 / 黑 · 本机已备妥':'等待本机私有资源';
  get('sailorParts').hidden=look.mochiOutfit!=='sailor';get('sailorSyncRow').hidden=Boolean(sailorFile);
@@ -82,6 +91,20 @@ async function loadUsagi(cached){
  finally{usagiLoading=false;if(!closed)sync()}
 }
 get('addUsagi').onclick=()=>loadUsagi(null);
+async function loadMufflers(){
+ if(!baseFile||!model||closed||mufflerLoading||mufflerReady)return;
+ mufflerLoading=true;mufflerError=false;sync();
+ try{const files=await fetchMufflerTestResource(baseFile);for(const kind of ['base','sailor','pig']){if(closed)return;if(!await model.wearMuffler(files[kind],kind))return}mufflerReady=true}
+ catch(e){mufflerError=true;if(!closed)get('skinStatus').textContent='围巾加载失败：'+e.message}
+ finally{mufflerLoading=false;if(!closed)sync()}
+}
+get('retryMuffler').onclick=loadMufflers;
+get('wearMuffler').onclick=()=>{look.mochiMuffler=true;sync()};
+get('removeMuffler').onclick=()=>{look.mochiMuffler=false;sync()};
+get('mufflerColor').oninput=e=>{look.mochiMufflerColor=e.target.value;sync()};
+get('resetMuffler').onclick=()=>{look.mochiMufflerColor='#686363';sync()};
+get('mufflerPaw').onclick=()=>{look.mochiMufflerPaw=!look.mochiMufflerPaw;sync()};
+get('mufflerFish').onclick=()=>{look.mochiMufflerFish=!look.mochiMufflerFish;sync()};
 get('hairColor').oninput=e=>{look['mochi'+part+'Color']=e.target.value;sync()};
 get('resetHair').onclick=()=>{look['mochi'+part+'Color']='#ffffff';look['mochi'+part+'Palette']='white';sync()};
 for(const key of fields)get(key).oninput=e=>{look[key]=e.target.value;get('skinStatus').textContent='';sync()};
@@ -173,6 +196,7 @@ async function showAvatar(){
  }catch(e){if(!closed)get('skinStatus').textContent='发型试装失败：'+e.message}
  if(!closed)await loadUsagi(usagi);
  if(!closed)await applyOutfit();
+ if(!closed)await loadMufflers();
 }
 window.addEventListener('pagehide',()=>{closed=true},{once:true});
 sync();post('be-look-ready');

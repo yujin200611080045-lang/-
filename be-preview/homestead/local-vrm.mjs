@@ -1,5 +1,6 @@
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
+import {fitLocalMuffler} from './local-muffler.mjs?v=1';
 import {fitLocalHair} from './local-hair.mjs?v=9';
 import {fitLocalPig} from './local-outfit.mjs?v=1';
 import {fitLocalSailor} from './local-sailor.mjs?v=2';
@@ -89,6 +90,10 @@ export async function loadLocalMochi(file){
   function removeHair(){hairRequest++;for(const asset of hairs.values())asset.dispose();hairs.clear()}
   function tintHair(color){hairColor=color;for(const asset of hairs.values())asset.setColor(color)}
   function setHairParts(value){hairParts=value;for(const [style,asset] of hairs)updateHairParts(style,asset)}
+  const mufflers=new Map();let mufflerLook={},mufflerKind='base';
+  function setMufflerLook(value,kind='base'){mufflerLook=value;mufflerKind=kind;for(const [k,asset] of mufflers){asset.setLook(value);asset.setVisible(Boolean(value.mochiMuffler)&&k===kind)}}
+  async function wearMuffler(file,kind){if(released)return false;const asset=await fitLocalMuffler(file,group,bones.get('upperChest')||bones.get('chest'),kind);if(released){asset.dispose();return false}mufflers.get(kind)?.dispose();mufflers.set(kind,asset);setMufflerLook(mufflerLook,mufflerKind);return true}
+  function removeMufflers(){for(const asset of mufflers.values())asset.dispose();mufflers.clear()}
   function customizeAppearance(value){
    scene.traverse(n=>{if(!n.isMesh)return;for(const m of [].concat(n.material??[])){
     if(/_SKIN/.test(m.name))m.color.set(value.mochiSkin);
@@ -117,7 +122,7 @@ export async function loadLocalMochi(file){
   function undress(){outfitRequest++;outfit?.dispose();outfit=null;showHair(true)}
   function tick(dt,moving,distance=0){
    if(released)return;
-   for(const asset of hairs.values())asset.tick(dt,moving);
+   for(const asset of hairs.values())asset.tick(dt,moving);mufflers.get(mufflerKind)?.tick(dt,moving);
    const mode=moving?'walk':'idle';
    if(mode!==target){current=target;oldClock=clock;target=mode;clock=0;blend=0}
    clock+=moving?distance/motion.walkSpeedMetersPerSecond:dt;
@@ -129,6 +134,6 @@ export async function loadLocalMochi(file){
    for(const [name,binds] of expr){const weight=T.MathUtils.lerp(expressionWeight(A,name),expressionWeight(B,name),blend);for(const x of binds)x.mesh.morphTargetInfluences[x.index]+=weight*x.weight}
   }
   tick(0,false);
-  return {group,height,radius,speed:motion.walkSpeedMetersPerSecond,tick,wear,wearSailor,setSailorParts,setSailorColor,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,dispose(){if(released)return;released=true;removeHair();undress();disposeScene(scene);group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
+  return {group,height,radius,speed:motion.walkSpeedMetersPerSecond,tick,wear,wearSailor,setSailorParts,setSailorColor,wearMuffler,setMufflerLook,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,dispose(){if(released)return;released=true;removeHair();removeMufflers();undress();disposeScene(scene);group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
  }catch(e){disposeScene(scene);throw e}
 }

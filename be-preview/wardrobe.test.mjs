@@ -46,3 +46,7 @@ test('usagi can be mixed with platinum and independently save each original pale
  const look=normalizeLook({mochiHairFront:'platinum',mochiHairMiddle:'none',mochiHairBack:'usagi',mochiBackPalette:'pink',mochiMiddlePalette:'invalid'});
  assert.equal(look.mochiHairBack,'usagi');assert.equal(look.mochiHairFront,'platinum');assert.equal(look.mochiHairMiddle,'none');assert.equal(look.mochiBackPalette,'pink');assert.equal(look.mochiMiddlePalette,'white');assert.deepEqual(normalizeLook(look),look);
 });
+test('muffler remains an independent optional accessory when changing outfits',()=>{
+ const look=normalizeLook({mochiMuffler:true,mochiMufflerColor:'#f2c8da',mochiMufflerPaw:false,mochiOutfit:'sailor'});
+ assert.equal(look.mochiMuffler,true);assert.equal(look.mochiMufflerColor,'#f2c8da');assert.equal(look.mochiMufflerPaw,false);assert.equal(look.mochiMufflerFish,true);assert.equal(normalizeLook({...look,mochiOutfit:'pig'}).mochiMuffler,true);assert.equal(normalizeLook({}).mochiMuffler,false);assert.deepEqual(normalizeLook(look),look);
+});
