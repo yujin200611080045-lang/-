@@ -1,4 +1,5 @@
-import {createFaceEditor} from './face-editor.mjs?v=3';
+import {installPreparedResources} from './homestead/prepared-resources.mjs?v=1';
+import {createFaceEditor} from './face-editor.mjs?v=4';
 import {defaultFace} from './face-look.mjs?v=2';
 import * as T from './park-vendor/three.module.js';
 import {fetchMufflerTestResource} from './homestead/muffler-test-resource.mjs?v=2';
@@ -51,7 +52,7 @@ function sync(){
  for(const b of document.querySelectorAll('[data-sailor-color]')){b.disabled=modelDisabled||pigLoading||!sailorFile;b.setAttribute('aria-pressed',String(b.dataset.sailorColor===look.mochiSailorColor))}
  get('addSailor').disabled=modelDisabled||pigLoading;
  for(const b of document.querySelectorAll('[data-sailor]')){b.disabled=modelDisabled||pigLoading;b.setAttribute('aria-pressed',String(look.mochiSailorParts[b.dataset.sailor]!==false))}
- get('pigAvailability').textContent=pigFile?'本机已备妥 · 试穿版':'本机资源尚未同步';
+ get('pigAvailability').textContent=pigFile?'本机已备妥 · 试穿版':'资源尚未自动准备';
  get('saveLook').textContent=roleProfile?.mode==='recommend'?'提交建议':'保存';get('saveLook').disabled=modelDisabled||pigLoading||roleProfile?.mode==='auto'||JSON.stringify(look)===JSON.stringify(savedLook);
  get('back').disabled=Boolean(pending);
  get('add').disabled=disabled;get('remove').disabled=disabled||!draft;
@@ -63,7 +64,7 @@ async function applyOutfit(){
  const choice=look.mochiOutfit;
  if(choice==='base'){if(worn!=='base')model.undress();worn='base';sync();return}
  const file=choice==='sailor'?sailorFile:pigFile;
- if(!file){if(worn!=='base')model.undress();worn='base';get('skinStatus').textContent='该服装的本机资源尚未同步，暂显示基础装。';return}
+ if(!file){if(worn!=='base')model.undress();worn='base';get('skinStatus').textContent='该服装的资源尚未自动准备，暂显示基础装。';return}
  if(worn===choice){if(choice==='sailor'){try{model.setSailorColor(look.mochiSailorColor);model.setSailorParts(look.mochiSailorParts)}catch(e){get('skinStatus').textContent='配色加载失败：'+e.message}}return}
  pigLoading=true;sync();
  try{model.undress();worn='base';const ok=choice==='sailor'?await model.wearSailor(file,look.mochiSailorParts,look.mochiSailorColor):await model.wear(file);if(ok){worn=choice;get('skinStatus').textContent=choice==='sailor'?'原版水手服 · 已适配鞋袜和配饰':'帽子佩戴时暂时隐藏发型。'}}
@@ -188,7 +189,8 @@ get('file').onchange = async event => {
 
 async function showAvatar(){
  // Both identity editors use the same private, same-origin device vault as Homestead.
- const [file,clothing,sailor,usagi]=await Promise.all([restoreMochi(),restorePig().catch(()=>null),restoreSailor().catch(()=>null),restoreUsagi().catch(()=>null)]);
+ const file=await restoreMochi();if(file)await installPreparedResources(file);
+ const [clothing,sailor,usagi]=await Promise.all([restorePig().catch(()=>null),restoreSailor().catch(()=>null),restoreUsagi().catch(()=>null)]);
  pigFile=clothing;sailorFile=sailor;
  if(closed)return;
  if(!file){get('empty').textContent='本机麻薯素体尚未准备好。请首次导入已获授权的原版文件，面具、角色卡与家园均可自动复用。';get('hint').textContent='首次本机导入';get('baseImport').hidden=false;sync();return}

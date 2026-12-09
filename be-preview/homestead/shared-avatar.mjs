@@ -1,9 +1,11 @@
+import {installPreparedResources} from './prepared-resources.mjs?v=1';
 // Use precisely the same private installed resources as the wardrobe; no upload.
 import {restorePig,restoreSailor,restoreUsagi,restoreHair} from './mochi-device.mjs?v=7';
 import {normalizeLook} from '../avatar-look.mjs?v=8';
 import {fetchMufflerTestResource} from './muffler-test-resource.mjs?v=2';
 import {fetchUsagiTestResource} from './usagi-test-resource.mjs?v=1';
-export async function installedOutfits(){
+export async function installedOutfits(baseFile){
+ if(baseFile)await installPreparedResources(baseFile);
  const [pig,sailor]=await Promise.all([restorePig().catch(()=>null),restoreSailor().catch(()=>null)]);
  return {base:true,pig,sailor};
 }
@@ -13,9 +15,10 @@ export function createSharedAvatar(local,baseFile,changed){
   const id=++latest,look=normalizeLook(value);
   queue=queue.catch(()=>{}).then(async()=>{
    if(closed||id!==latest)return;
+   if(!files)files=await installedOutfits(baseFile);if(closed||id!==latest)return;
    local.customizeAppearance(look);
    local.setHairParts(Object.fromEntries(['Front','Middle','Back'].map(k=>[k.toLowerCase(),{enabled:look['mochiHair'+k]!=='none',style:look['mochiHair'+k],color:look['mochi'+k+'Color'],palette:look['mochi'+k+'Palette']}])));
-   if(!files||!files[look.mochiOutfit])files=await installedOutfits();
+   if(!files||!files[look.mochiOutfit])files=await installedOutfits(baseFile);
    if(closed||id!==latest)return;
    const choice=look.mochiOutfit;
    if(choice!==worn){local.undress();worn='base';if(files[choice]&&choice!=='base'){if(await (choice==='pig'?local.wear(files.pig):local.wearSailor(files.sailor,look.mochiSailorParts,look.mochiSailorColor)))worn=choice}}
@@ -35,5 +38,5 @@ export function createSharedAvatar(local,baseFile,changed){
   });
   return queue;
  }
- return {apply,snapshot:()=>({outfit:worn,hair:[...loaded].filter(x=>x!=='muffler'),mufflerReady:loaded.has('muffler')}),available:async()=>Object.keys(files=await installedOutfits()).filter(k=>files[k]),dispose(){closed=true;latest++}};
+ return {apply,snapshot:()=>({outfit:worn,hair:[...loaded].filter(x=>x!=='muffler'),mufflerReady:loaded.has('muffler')}),available:async()=>Object.keys(files=await installedOutfits(baseFile)).filter(k=>files[k]),dispose(){closed=true;latest++}};
 }
