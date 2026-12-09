@@ -5,9 +5,11 @@ export function createWorld(state){
  const {seed}=state;
  const terrain=createTerrain(seed);
  const objects=new Map(),chunks=new Map();
- let edits=state.objects,cover=new Set();
+ let edits=state.objects,cover=new Set(),ecologyNow=Date.now();
+ const regrows=kind=>['grass','fern','moss','flower','mushroom'].includes(kind);
+ function removed(object){const edit=edits[object.id];return edit?.removed===true&&!(regrows(object.kind)&&Number.isFinite(edit.regrowAt)&&edit.regrowAt<=ecologyNow)}
  function isActive(object,includeCovered=false){
-  return !!object&&(includeCovered||!cover.has(object.id))&&edits[object.id]?.removed!==true&&(!object.parent||edits[object.parent]?.removed===true);
+  return !!object&&(includeCovered||!cover.has(object.id))&&!removed(object)&&(!object.parent||edits[object.parent]?.removed===true);
  }
  function place(placement){
   objects.set(placement.id,placement);
@@ -112,12 +114,12 @@ export function createWorld(state){
   }
   return false;
  }
- function nearby(x,z,radius,kind,includeCovered=false){
+ function nearby(x,z,radius,kind,includeCovered=false,includeRemoved=false){
   const results=[];
   for(let i=Math.floor((x-radius)/cellSize);i<=Math.floor((x+radius)/cellSize);i++){
    for(let j=Math.floor((z-radius)/cellSize);j<=Math.floor((z+radius)/cellSize);j++){
     for(const object of chunks.get(i+':'+j)?.objects??[]){
-     if((!kind||kind===object.kind)&&isActive(object,includeCovered)&&Math.hypot(x-object.x,z-object.z)<=radius)results.push(object);
+     if((!kind||kind===object.kind)&&(includeRemoved||isActive(object,includeCovered))&&Math.hypot(x-object.x,z-object.z)<=radius)results.push(object);
     }
    }
   }
@@ -161,7 +163,8 @@ export function createWorld(state){
   const occupied=nearby(x,z,Math.hypot(width,depth)/2+.8).filter(o=>Math.abs(o.x-x)<=width/2+.5&&Math.abs(o.z-z)<=depth/2+.5);
   return {dry,minHeight,maxHeight,occupied:occupied.map(o=>o.id)};
  }
- return {seed,terrain,objects,chunks,shade,blocksWalking,obstructsView,nearby,surveyFootprint,isActive,setEdits(value){edits=value},
+ return {seed,terrain,objects,chunks,shade,isCovered:id=>cover.has(id),plantGrowth(id){const start=edits[id]?.plantedAt;return Number.isFinite(start)?clamp(.18+.82*(ecologyNow-start)/(21*86400000),.18,1):1},blocksWalking,obstructsView,nearby,surveyFootprint,isActive,setEdits(value){edits=value},
+  regrowth(now=Date.now()){const old=ecologyNow;ecologyNow=Math.max(old,now);return Object.entries(edits).filter(([id,e])=>!cover.has(id)&&(regrows(objects.get(id)?.kind)&&e.removed&&Number.isFinite(e.regrowAt)&&e.regrowAt>old&&e.regrowAt<=ecologyNow||!e.removed&&Number.isFinite(e.plantedAt)&&ecologyNow-e.plantedAt<21*86400000)).map(([id])=>id)},
   setCover(next){
    const changed=new Set([...cover].filter(id=>!next.has(id)));
    for(const id of next)if(!cover.has(id))changed.add(id);

@@ -128,7 +128,7 @@ export function objectsInVolumes(world,boxes,{covered=false}={}){
  const found=new Map();
  for(const box of boxes){
   // Tree crowns extend several metres past their trunk.
-  for(const object of world.nearby(box.x,box.z,Math.hypot(box.hw,box.hd)+10,undefined,covered)){
+  for(const object of world.nearby(box.x,box.z,Math.hypot(box.hw,box.hd)+10,undefined,covered,covered)){
    if(!found.has(object.id)&&objectIntersects(box,object))found.set(object.id,object);
   }
  }

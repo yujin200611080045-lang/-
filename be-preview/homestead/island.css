@@ -135,3 +135,7 @@ html:has(#shell > .beIsland){background:#aecfd1}
 #shell .beIsland .beWalkSettings output{font-variant-numeric:tabular-nums;white-space:nowrap}
 #shell .beIsland .beWalkSettings input[type=range]{display:block;margin:5px 0 12px;accent-color:#50735a}
 #shell .beIsland .beWalkSettings label.beIslandHaptics{display:flex;margin-bottom:6px}
+.beIsland.beIslandPhotoMode > :not(canvas):not(.beIslandPhotoBar) {visibility:hidden!important;pointer-events:none!important}
+.beIslandPhotoBar {position:absolute;z-index:50;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:0;right:0;display:flex;justify-content:center;gap:12px}
+.beIslandPhotoBar[hidden]{display:none}
+.beIslandPhotoBar button{color:#fff;background:#19342277;backdrop-filter:blur(8px);border:0;border-radius:999px;padding:12px 20px}

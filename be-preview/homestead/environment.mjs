@@ -1,5 +1,6 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {hash} from './terrain.mjs?v=6';
+import {ecologyClimate} from './ecology.mjs';
 
 export function createEnvironment(scene,seed){
  scene.background=new THREE.Color('#b5dbe0');
@@ -13,26 +14,23 @@ export function createEnvironment(scene,seed){
  sun.shadow.blurSamples=5;
  scene.add(ambient,sun,sun.target);
 
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute([
-  -.28,.025,0,-.11,.080,.17,0,0,0,
-  0,0,0,.11,.080,.17,.28,.025,0,
-  -.28,.025,0,0,0,0,-.12,-.013,-.13,
-  .28,.025,0,.12,-.013,-.13,0,0,0,
- ],3));
- const material=new THREE.MeshBasicMaterial({color:'#f4dc9f',side:THREE.DoubleSide});
- const insects=Array.from({length:7},()=>new THREE.Mesh(geometry,material));
- scene.add(...insects);
- function update(time,terrain,profile,reduced){
-  insects.forEach((body,i)=>{
-   body.visible=i<(profile.density>.7?7:3);
-   const a=(reduced?0:time)*(.44+.055*i)+i*2.6;
-   const x=(-23+44*hash(i,12,seed))+Math.cos(a)*(1.4+hash(i,8,seed)*4);
-   const z=6+24*hash(i,16,seed)+Math.sin(a)*3.9;
-   body.position.set(x,terrain.sample(x,z).y+1.45+.32*Math.sin(2.6*a),z);
-   body.rotation.y=-a;
-   body.scale.x=.51+.49*Math.abs(Math.sin((reduced?0:time)*23+i));
-  });
+ // Lightweight rain only during the deterministic island weather; no save changes.
+ const rainGeo=new THREE.BufferGeometry(),rainData=new Float32Array(96*6);
+ rainGeo.setAttribute('position',new THREE.BufferAttribute(rainData,3));
+ const rainMat=new THREE.LineBasicMaterial({color:'#d9e6e8',transparent:true,opacity:.22,depthWrite:false});
+ const rain=new THREE.LineSegments(rainGeo,rainMat);rain.visible=false;rain.frustumCulled=false;scene.add(rain);
+ let weather=ecologyClimate(seed),weatherAt=0;
+ function update(time,terrain,profile,reduced,position){
+  if(Date.now()-weatherAt>60000){weatherAt=Date.now();weather=ecologyClimate(seed,weatherAt)}
+  rain.visible=weather.raining&&!reduced&&position?.firstPerson===true&&!position.inside;
+  if(!rain.visible)return;
+  const count=Math.round(96*profile.density);
+  for(let i=0;i<count;i++){
+   const x=position.x+(hash(i,1,seed)-.5)*26,z=position.z+(hash(i,2,seed)-.5)*26;
+   const base=terrain.sample(x,z).y+((hash(i,3,seed)*11-time*8)%11+11)%11;
+   rainData.set([x,base,z,x+.06,base-.48,z+.02],i*6);
+  }
+  rainGeo.setDrawRange(0,count*2);rainGeo.attributes.position.needsUpdate=true;
  }
  function setProfile(profile,renderer){
   const active=profile.shadow>0;
@@ -45,7 +43,7 @@ export function createEnvironment(scene,seed){
   sun.shadow.map=null;
   scene.traverse(object=>{if(object.material)object.material.needsUpdate=true});
  }
- function dispose(){geometry.dispose();material.dispose();sun.shadow.dispose()}
+ function dispose(){rainGeo.dispose();rainMat.dispose();rain.removeFromParent();sun.shadow.dispose()}
  function setFirstPerson(active){
   scene.fog.near=active?30:685;
   scene.fog.far=active?101:1040;

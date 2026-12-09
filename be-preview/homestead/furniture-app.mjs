@@ -1,6 +1,6 @@
 import {cellPoint,cellSize} from './build-plan.mjs?v=4';
 import {localPoint} from './build-transform.mjs?v=1';
-import {items as resourceItems} from './harvest.mjs?v=8';
+import {items as resourceItems} from './harvest.mjs?v=10';
 import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=2';
 import {canUseFurniture} from './furniture-view.mjs?v=3';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,

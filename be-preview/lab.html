@@ -709,7 +709,7 @@ main[hidden]{display:none!important}
 #shell .beDesktop:is([data-icon-style="whitefog"],[data-icon-style="milkygel"]) .beApp .beTile::before,#shell .beDesktop:is([data-icon-style="whitefog"],[data-icon-style="milkygel"]) .beApp .beTile::after,#shell .beBeautify .beStyleSample:is([data-style="whitefog"],[data-style="milkygel"])::before,#shell .beBeautify .beStyleSample:is([data-style="whitefog"],[data-style="milkygel"])::after{content:none!important}
 #shell .beDesktop:is([data-icon-style="whitefog"],[data-icon-style="milkygel"]) .beApp .beTile svg,#shell .beBeautify .beStyleSample:is([data-style="whitefog"],[data-style="milkygel"]) svg{position:relative;z-index:1;width:52%;height:52%;stroke-width:1.55;filter:none}
 #shell .beDesktop[data-icon-style="milkygel"] .beApp .beTile svg,#shell .beBeautify .beStyleSample[data-style="milkygel"] svg{stroke-width:1.8;filter:drop-shadow(0 1px 1px rgba(80,80,90,.18))}
-</style><link rel="stylesheet" href="./chat-bubbles-liquid.css?v=4"><link rel="stylesheet" href="./homestead/island.css?v=6"><link rel="stylesheet" href="./phone-course-widget.css?v=3"><link rel="stylesheet" href="./phone-todo.css?v=2"><link rel="stylesheet" href="./homestead/build.css?v=5"><link rel="stylesheet" href="./homestead/furniture.css?v=1">
+</style><link rel="stylesheet" href="./chat-bubbles-liquid.css?v=4"><link rel="stylesheet" href="./homestead/island.css?v=7"><link rel="stylesheet" href="./phone-course-widget.css?v=3"><link rel="stylesheet" href="./phone-todo.css?v=2"><link rel="stylesheet" href="./homestead/build.css?v=5"><link rel="stylesheet" href="./homestead/furniture.css?v=1">
 <style>
 #shell:has(.beBeautify){padding-inline:clamp(16px,5vw,26px);scroll-padding-top:14px}
 #shell .beStudioNav{max-width:540px;margin:0 auto 22px;display:grid;grid-template-columns:48px 1fr 64px;align-items:center;text-align:center;gap:8px;font-size:17px}
@@ -3760,12 +3760,12 @@ function beHomesteadPage(){
   '<div data-island-walk aria-hidden="true" hidden><span></span></div>'+
   '<p role="status" data-island-status>正在加载小岛…</p>'+
   '<dialog class="phone-panel" aria-labelledby="beIslandSettingsTitle"><form><h2 id="beIslandSettingsTitle">家园设置</h2>'+
-  '<label>画质<select name="quality"><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select></label><label class="beIslandHaptics"><input type="checkbox" name="haptics">采集触感反馈</label>'+
+  '<label>画质<select name="quality"><option value="auto">自动适配</option><option value="low">流畅模式</option><option value="medium">精致模式</option><option value="high">高画质</option></select></label><label class="beIslandHaptics"><input type="checkbox" name="haptics">采集触感反馈</label>'+
   '<label>家园名称<input name="roomName" maxlength="40"></label><label>布置笔记<textarea name="note" rows="4" maxlength="2000"></textarea></label>'+
   '<p role="status"></p><div class="beIslandActions"><button type="submit">保存</button><button type="button" data-island-cancel>取消</button></div></form></dialog></section>';
  const stage=shell.querySelector('.beIsland');
  stage.querySelector('[data-island-back]').onclick=()=>openApp('home');
- import('./homestead/app.mjs?v=31').then(({startHomestead})=>{
+ import('./homestead/app.mjs?v=32').then(({startHomestead})=>{
   if(controller.signal.aborted)return;
   startHomestead(stage,{home,signal:controller.signal,save:next=>beSaveAppValue(owner,'homestead',{...owner.homestead,...next})});
  }).catch(error=>{
