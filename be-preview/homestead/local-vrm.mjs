@@ -1,4 +1,4 @@
-import {createFaceController} from './face-texture.mjs?v=2';
+import {createFaceController} from './face-texture.mjs?v=3';
 import {actorWalkSpeed,gaitAdvance,gaitStride} from './locomotion.mjs?v=2';
 import {seatedRig,activityArms} from './activity-pose.mjs';
 import {createMotionRig,expressionFor,ease} from './motion-rig.mjs?v=2';

@@ -1,10 +1,10 @@
-import {createFaceEditor} from './face-editor.mjs?v=2';
+import {createFaceEditor} from './face-editor.mjs?v=3';
 import {defaultFace} from './face-look.mjs?v=2';
 import * as T from './park-vendor/three.module.js';
 import {fetchMufflerTestResource} from './homestead/muffler-test-resource.mjs?v=2';
 import {fetchUsagiTestResource} from './homestead/usagi-test-resource.mjs?v=1';
 import {normalizeLook} from './avatar-look.mjs?v=8';
-import {loadLocalMochi} from './homestead/local-vrm.mjs?v=23';
+import {loadLocalMochi} from './homestead/local-vrm.mjs?v=24';
 import {rememberMochi,restoreMochi,restorePig,restoreSailor,rememberSailor,restoreUsagi,rememberUsagi} from './homestead/mochi-device.mjs?v=7';
 
 const get=id=>document.getElementById(id),preview=get('preview');

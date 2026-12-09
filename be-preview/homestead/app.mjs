@@ -10,7 +10,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=12';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=3';
-import {mountIsland} from './scene.mjs?v=42';
+import {mountIsland} from './scene.mjs?v=43';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=7';
 import {attachOutdoor} from './outdoor-ui.mjs?v=9';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=26';
