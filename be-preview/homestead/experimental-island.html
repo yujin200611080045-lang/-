@@ -3,12 +3,12 @@
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#bddbdc;font:14px system-ui,sans-serif;color:#254942}#stage,canvas{position:absolute;inset:0;width:100%;height:100%;display:block}canvas{touch-action:none;outline:none}.bar{position:absolute;z-index:2;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:grid;gap:7px;pointer-events:none}.glass{border-radius:16px;background:#f4f6e8d9;backdrop-filter:blur(10px);padding:10px;pointer-events:auto}.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}button,select,a{font:inherit;color:inherit;background:#fff9;border:0;border-radius:10px;padding:8px;text-decoration:none}button:active{background:#d7e8d5}select{max-width:100%}span.meta{font-size:11px;color:#56756c}#notice{font-size:12px;line-height:1.4}#controls{position:absolute;z-index:3;bottom:calc(14px + env(safe-area-inset-bottom));left:12px;right:12px;pointer-events:none;display:flex;justify-content:flex-end}#controls .glass{max-width:calc(100% - 98px)}[data-island-walk]{position:absolute;z-index:3;left:18px;bottom:calc(22px + env(safe-area-inset-bottom));width:88px;height:88px;border-radius:50%;background:#e3eee470;touch-action:none;display:grid;place-items:center}[data-island-walk] span{width:35px;height:35px;border-radius:50%;background:#f8fff0ba;pointer-events:none}[hidden]{display:none!important}#report{max-height:32vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px}body.photo .bar,body.photo #controls,body.photo [data-island-walk]{display:none!important}#restore{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));right:12px;z-index:4}
 </style></head><body>
 <div id="stage"><canvas tabindex="0" aria-label="原创测试岛，拖动移动视角，双指缩放或转头，第一人称使用摇杆"></canvas><div data-island-walk hidden><span></span></div></div>
-<header class="bar"><div class="glass"><div class="row"><strong>原创岛屿 · 实验场</strong><span class="meta">V0.10.1.136</span><a href="../lab.html?v=101136">返回小手机</a></div><div id="notice">独立只读测试，不读取或修改你的家园存档。</div><div class="row" style="margin-top:7px"><button id="view">第一人称</button><button id="reset">全岛</button><select id="landmark" aria-label="地点"><option value="">选择地点</option></select><select id="quality" aria-label="画质"><option value="auto">自动</option><option value="low" selected>流畅</option><option value="medium">精致</option><option value="high">高画质</option></select></div></div></header>
+<header class="bar"><div class="glass"><div class="row"><strong>原创岛屿 · 实验场</strong><span class="meta">V0.10.1.137</span><a href="../lab.html?v=101137">返回小手机</a></div><div id="notice">独立只读测试，不读取或修改你的家园存档。</div><div class="row" style="margin-top:7px"><button id="view">第一人称</button><button id="reset">全岛</button><select id="landmark" aria-label="地点"><option value="">选择地点</option></select><select id="quality" aria-label="画质"><option value="auto">自动</option><option value="low" selected>流畅</option><option value="medium">精致</option><option value="high">高画质</option></select></div></div></header>
 <div id="controls"><div class="glass"><div class="row"><button id="sample">诊断10秒</button><button id="photo">拍照</button></div><details id="details" hidden><summary>性能报告</summary><pre id="report"></pre><button id="copy">复制JSON</button><button id="export">导出</button></details></div></div><button id="restore" hidden>返回</button>
 <script type="module">
-import {mountIsland} from './scene.mjs?v=30';
+import {mountIsland} from './scene.mjs?v=31';
 import {readIsland} from './state.mjs?v=21';
-import {walkingContact} from './walk-contact.mjs?v=4';
+import {walkingContact} from './walk-contact.mjs?v=5';
 const state=readIsland(null,'low'),controller=new AbortController(),$=id=>document.getElementById(id),stage=$('stage');
 let island,walking=false,lastReport=null,sampling=false,photoState=null;
 try{
@@ -16,7 +16,7 @@ try{
  window.experimentalIsland=island;
  const terrain=island.world.terrain,survey=terrain.survey();
  $('notice').textContent='独立只读 · 岛内水域 '+(100*survey.waterRatio).toFixed(1)+'% · '+survey.lakes+' 个水域 / '+survey.streams+' 条水路';
- const locations=[...terrain.lakes.map(l=>({name:l.name,x:l.x,z:l.z,r:Math.max(l.rx,l.rz)+3})),...terrain.falls.map((f,i)=>({name:'瀑布 '+(i+1),x:f.x,z:f.z,r:13})),{name:'林间高地',x:-33,z:34,r:5},{name:'河口与海岸',x:36,z:80,r:6}];
+ const locations=[...terrain.lakes.map(l=>({name:l.name,x:l.x,z:l.z,r:Math.max(l.rx,l.rz)+3})),...terrain.falls.map((f,i)=>({name:'瀑布 '+(i+1),x:f.x,z:f.z,r:13})),...terrain.platforms.map(p=>({name:p.name,x:p.x,z:p.z,r:5})),{name:'河口与海岸',x:36,z:80,r:6}];
  for(const [i,l] of locations.entries()){const option=document.createElement('option');option.value=String(i);option.textContent=l.name;$('landmark').append(option)}
  function mode(value){walking=value;island.setFirstPerson(value);stage.querySelector('[data-island-walk]').hidden=!value;$('view').textContent=value?'俯视':'第一人称';stage.querySelector('canvas').focus({preventScroll:true})}
  function landNear(l){
@@ -35,11 +35,11 @@ try{
  $('sample').onclick=()=>{
   if(sampling)return;sampling=true;$('sample').disabled=true;
   if(!island.startPerformanceSample()){sampling=false;$('sample').disabled=false;return}
-  $('sample').textContent='采样中…';setTimeout(()=>{lastReport=island.finishPerformanceSample();sampling=false;$('sample').disabled=false;$('sample').textContent='诊断10秒';if(!lastReport)return;$('report').textContent=JSON.stringify({terrain:survey,...lastReport},null,2);$('details').hidden=false;$('details').open=true},10000)
+  $('sample').textContent='采样中…';setTimeout(()=>{lastReport=island.finishPerformanceSample();sampling=false;$('sample').disabled=false;$('sample').textContent='诊断10秒';if(!lastReport)return;$('report').textContent=JSON.stringify({terrain:survey,waterside:island.watersideStats(),...lastReport},null,2);$('details').hidden=false;$('details').open=true},10000)
  };
- $('copy').onclick=async()=>{if(lastReport)try{await navigator.clipboard.writeText(JSON.stringify({terrain:survey,...lastReport},null,2));$('copy').textContent='已复制'}catch{$('copy').textContent='请长按报告复制'}};
+ $('copy').onclick=async()=>{if(lastReport)try{await navigator.clipboard.writeText(JSON.stringify({terrain:survey,waterside:island.watersideStats(),...lastReport},null,2));$('copy').textContent='已复制'}catch{$('copy').textContent='请长按报告复制'}};
  function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)}
- $('export').onclick=()=>{if(lastReport)download(new Blob([JSON.stringify({terrain:survey,...lastReport},null,2)],{type:'application/json'}),'原创岛诊断.json')};
+ $('export').onclick=()=>{if(lastReport)download(new Blob([JSON.stringify({terrain:survey,waterside:island.watersideStats(),...lastReport},null,2)],{type:'application/json'}),'原创岛诊断.json')};
  $('photo').onclick=async()=>{if(sampling)return;photoState=island.qualityState();document.body.classList.add('photo');$('restore').hidden=false;island.setQuality('high');try{await new Promise(r=>setTimeout(r,300));download(await island.capturePhoto(),'原创岛.png')}catch(e){$('notice').textContent=e.message}finally{island.restoreQualityState(photoState);document.body.classList.remove('photo');$('restore').hidden=true}};
  $('restore').onclick=()=>{document.body.classList.remove('photo');$('restore').hidden=true;island.restoreQualityState(photoState)};
  window.addEventListener('pagehide',()=>controller.abort(),{once:true});

@@ -1,7 +1,7 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {clamp,pond} from './terrain.mjs?v=6';
 
-import {walkingContact} from './walk-contact.mjs?v=4';
+import {walkingContact} from './walk-contact.mjs?v=5';
 import {paceFor,readWalkSettings,verticalFov,walkDefaults} from './walk-settings.mjs?v=2';
 const keyActions=new Map([
  ['w','forward'],['arrowup','forward'],['s','back'],['arrowdown','back'],

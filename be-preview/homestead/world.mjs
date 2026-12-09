@@ -1,5 +1,5 @@
 import {ecologyClimate,plantPhenology} from './ecology.mjs?v=2';
-import {createOriginalTerrain} from './original-terrain.mjs?v=1';
+import {createOriginalTerrain} from './original-terrain.mjs?v=2';
 import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=6';
 
 const cellSize=15;

@@ -413,16 +413,20 @@ export function createVegetation(world,time,dropsOnly=false){
  function update(camera,profile){
   lastCamera=camera;lastProfile=profile;
   const walking=Boolean(camera.firstPerson);
-  overheadGroup.visible=!walking;
-  walkGroup.visible=walking;
-  if(walking){
+  // The experimental island is much larger than the legacy map: a zoomed-in
+  // orbit must not switch every tree on the entire island to full detail.
+  const chunked=walking||world.terrain.experimental&&camera.zoom<105;
+  const visibleRange=walking?profile.far+12:Math.max(profile.far+12,camera.zoom*.76+18);
+  overheadGroup.visible=!chunked;
+  walkGroup.visible=chunked;
+  if(chunked){
    if(!walkBuilt)buildWalk();
    for(const region of regions.values()){
     const distance=Math.hypot(region.x-camera.x,region.z-camera.z);
-    region.group.visible=distance<profile.far+12;
+    region.group.visible=distance<visibleRange;
     if(!region.group.visible)continue;
     for(const {key,mesh,geometry,far,surface,farSurface} of region.meshes){
-     const near=distance<(mesh.geometry===geometry?20:16);
+     const near=Math.hypot(distance,walking?0:camera.zoom*.42)<(mesh.geometry===geometry?20:16);
      if(far)mesh.geometry=near&&profile.density>.5?geometry:far;
      mesh.material=near?surface:farSurface;
      mesh.castShadow=!!profile.shadow&&near&&(key==='crown'||key==='branches');
@@ -440,13 +444,13 @@ export function createVegetation(world,time,dropsOnly=false){
   }
   if(grassOverview){
    grassOverview.geometry=camera.zoom<55?grassNear:grassFar;grassOverview.material=camera.zoom<55?grassMaterial:distantMaterial(grassMaterial);
-   grassOverview.visible=!walking&&!diagnostic.hideFoliage;
+   grassOverview.visible=!chunked&&!diagnostic.hideFoliage;
    grassOverview.count=Math.max(1,Math.round(overviewGrass.length*profile.density*(camera.zoom<55?1:.39)));
   }
   for(const {mesh,x,z,size} of grassChunks){
    const distance=Math.hypot(x-camera.x,z-camera.z,camera.zoom*.45);
    const close=distance<27&&camera.zoom<57;
-   mesh.visible=walking&&!diagnostic.hideFoliage&&distance<profile.far+9;
+   mesh.visible=chunked&&!diagnostic.hideFoliage&&distance<(walking?profile.far+9:visibleRange);
    mesh.geometry=close?grassNear:grassFar;mesh.material=close?grassMaterial:distantMaterial(grassMaterial);
    mesh.count=Math.max(1,Math.round(size*profile.density*(close?1:distance<profile.far?.69:.39)));
   }

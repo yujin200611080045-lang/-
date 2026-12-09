@@ -49,6 +49,13 @@ export function createWildlife(scene,world,changed=()=>{}){
     const a=random(i+j*4,63)*Math.PI*2,r=.18+random(i+j*4,64)*.46,x=lake.x+Math.cos(a)*lake.rx*r,z=lake.z+Math.sin(a)*lake.rz*r;
     if(world.terrain.waterAt(x,z)?.depth>.28)add('koi',x,z,180+j*4+i);
    }
+   // Reuse the already licensed farm duck GLB, never the player's farm animal.
+   // Each duck is restricted to a shallow-water/shore habitat of the same lake.
+   if(lake.level<20&&lake.rx>10)for(let i=0;i<2;i++){
+    const a=random(j*2+i,91)*Math.PI*2;
+    for(let r=.78;r<1.12;r+=.04){const x=lake.x+Math.cos(a)*lake.rx*r,z=lake.z+Math.sin(a)*lake.rz*r,w=world.terrain.waterAt(x,z);
+     if(w&&w.depth>.12&&w.depth<1.6){add('duck',x,z,240+j*2+i);break}}
+   }
   }
  }else{
  for(let i=0;i<7;i++){
@@ -88,7 +95,7 @@ export function createWildlife(scene,world,changed=()=>{}){
  }
  function bind(actor){
   if(actor.requested)return;actor.requested=true;
-  if(actor.kind==='deer'||actor.kind==='fox'){
+  if(actor.kind==='deer'||actor.kind==='fox'||actor.kind==='duck'){
    const rig=pets.load({id:'wild-'+actor.i,kind:actor.kind});actor.rig=rig;actor.node.add(rig.root);rig.ready.then(()=>changed());return;
   }
   meshAsset(actor.kind).then(asset=>{
@@ -101,6 +108,7 @@ export function createWildlife(scene,world,changed=()=>{}){
   });
  }
  function waterPoint(x,z){if(experimental){const w=world.terrain.waterAt(x,z);return w&&w.depth>.23?w.level-.20:null}const p=pondDistance(x,z),c=channelAt(x,z),tile=world.terrain.sample(x,z);const level=p<-.4?pond.level:c.edge<-.15?c.level:null;return level!==null&&level-tile.y>.23?level-.20:null}
+ const duckPoint=(x,z)=>{const w=world.terrain.waterAt?.(x,z);return w&&w.depth>.08&&w.depth<2.1?w.level-.075:null};
  function choose(actor,player,time){
   const flee=player.firstPerson&&distance(actor,player)<5&&(actor.kind==='deer'||actor.kind==='fox');
   actor.next=time+(flee?1.1:3+Math.random()*5);
@@ -113,7 +121,18 @@ export function createWildlife(scene,world,changed=()=>{}){
     actor.mode='rest';actor.target=null;actor.next=time+4+Math.random()*5;return;
    }
   }
+  if(actor.kind==='duck'){
+   if(Math.random()<.27){actor.target=null;actor.mode='rest';return}
+   for(let i=0;i<18;i++){const a=Math.random()*Math.PI*2,r=.8+Math.random()*2.5,x=actor.x+Math.cos(a)*r,z=actor.z+Math.sin(a)*r;
+    if(distance({x,z},actor.home)<10&&(duckPoint(x,z)!==null||land(x,z,.4)&&world.terrain.waterDistance(x,z)<2.5)){actor.target={x,z};actor.mode='walk';return}}
+   actor.target=null;return;
+  }
   if(actor.kind==='koi'){
+   // Local group attraction with a random offset: no forced looping paths.
+   if(experimental){const peers=actors.filter(a=>a!==actor&&a.kind==='koi'&&distance(a,actor)<6);if(peers.length&&Math.random()<.48){
+    const x=peers.reduce((n,a)=>n+a.x,0)/peers.length+(Math.random()-.5)*2,z=peers.reduce((n,a)=>n+a.z,0)/peers.length+(Math.random()-.5)*2;
+    if(waterPoint(x,z)!==null&&distance({x,z},actor.home)<7){actor.target={x,z};return}
+   }}
    for(let i=0;i<10;i++){const a=Math.random()*Math.PI*2,r=.8+Math.random()*1.8,x=actor.x+Math.cos(a)*r,z=actor.z+Math.sin(a)*r;if(waterPoint(x,z)!=null&&distance({x,z},actor.home)<7){actor.target={x,z};return}}
    return;
   }
@@ -144,11 +163,11 @@ export function createWildlife(scene,world,changed=()=>{}){
    if(actor.next<=time)choose(actor,player,time);
    let speed=0;
    if(actor.target){
-    const len=distance(actor,actor.target),v=actor.kind==='bird'?3.0:actor.kind==='frog'?.45:actor.kind==='koi'?.65:actor.mode==='run'?1.7:.48;
+    const len=distance(actor,actor.target),v=actor.kind==='bird'?3.0:actor.kind==='frog'?.45:actor.kind==='koi'?.65:actor.kind==='duck'?.50:actor.mode==='run'?1.7:.48;
     if(len<.15){actor.target=null;if(actor.mode==='drink'){actor.next=time+4;actor.mode='rest'}else actor.mode='idle'}
     else{
      const step=Math.min(len,v*tick),x=actor.x+(actor.target.x-actor.x)*step/len,z=actor.z+(actor.target.z-actor.z)*step/len;
-     if(actor.kind==='bird'||(actor.kind==='koi'?waterPoint(x,z)!==null:land(x,z,actor.kind==='deer'?1.4:.55))){
+     if(actor.kind==='bird'||(actor.kind==='koi'?waterPoint(x,z)!==null:actor.kind==='duck'?(duckPoint(x,z)!==null||land(x,z,.4)):land(x,z,actor.kind==='deer'?1.4:.55))){
       actor.yaw+=turn(actor.yaw,Math.atan2(x-actor.x,z-actor.z))*Math.min(1,tick*5);
       actor.x=x;actor.z=z;speed=step/Math.max(.001,tick);
      }else{actor.target=null;actor.next=time+.5;actor.mode='idle'}
@@ -156,11 +175,13 @@ export function createWildlife(scene,world,changed=()=>{}){
    }
    let y=surface(actor.x,actor.z);
    if(actor.kind==='koi')y=waterPoint(actor.x,actor.z)??actor.node.position.y;
+   const swimming=actor.kind==='duck'&&duckPoint(actor.x,actor.z)!==null;
+   if(swimming)y=duckPoint(actor.x,actor.z);
    if(actor.kind==='bird')y+=actor.target?6.5+Math.sin(time*.9+actor.i)*.6:Math.max(2.3,(actor.tree?.scale??1)*4.5);
    if(actor.kind==='frog'&&speed>.02)y+=Math.max(0,Math.sin(time*11))*.14;
    actor.node.position.set(actor.x,actor.node.position.y+(y-actor.node.position.y)*Math.min(1,tick*8),actor.z);
    actor.node.rotation.y=actor.yaw;
-   actor.rig?.animate({dt:tick,speed,state:actor.mode==='drink'||actor.mode==='rest'?(speed>0?'walk':'idle'):actor.mode});
+   actor.rig?.animate({dt:tick,speed,state:swimming?'swim':actor.mode==='drink'||actor.mode==='rest'?(speed>0?'walk':'idle'):actor.mode});
    if(actor.mixer){
     const action=actor.kind==='koi'?actor.actions.normal:actor.kind==='frog'&&speed>.02?actor.actions.jump:actor.actions.idle;
     if(action&&actor.action!==action){actor.action?.fadeOut(.15);action.reset().fadeIn(.15).play();actor.action=action}
@@ -192,5 +213,5 @@ export function createWildlife(scene,world,changed=()=>{}){
   for(const source of owned)source.traverse(n=>{if(n.isMesh){n.geometry.dispose();n.material.dispose();for(const v of Object.values(n.material))if(v?.isTexture)v.dispose()}});
   atlas.dispose();spriteMaterial.dispose();fireflyGeo.dispose();fireflyMat.dispose();root.removeFromParent();
  }
- return {root,update,dispose,stats:()=>({wildlife:actors.length,butterflies:butterflies.length,visibleWildlife:actors.filter(a=>a.node.visible).length})};
+ return {root,update,dispose,stats:()=>({wildlife:actors.length,butterflies:butterflies.length,visibleWildlife:actors.filter(a=>a.node.visible).length,experimentalDucks:actors.filter(a=>a.kind==='duck').length})};
 }

@@ -6,17 +6,18 @@ import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=8';
 import {createEnvironment} from './environment.mjs?v=9';
-import {terrainGeometry,pondDistance,channelAt,overviewSpan} from './terrain.mjs?v=9';
-import {walkingContact} from './walk-contact.mjs?v=4';
+import {terrainGeometry,pondDistance,channelAt,overviewSpan} from './terrain.mjs?v=10';
+import {walkingContact} from './walk-contact.mjs?v=5';
 import {resourceSummary} from './diagnostic-suite.mjs?v=1';
 import {createNatureVegetation} from './nature.mjs?v=5';
-import {createVegetation} from './vegetation.mjs?v=13';
-import {createWildlife} from './wildlife.mjs?v=5';
+import {createVegetation} from './vegetation.mjs?v=14';
+import {createWildlife} from './wildlife.mjs?v=6';
 import {createAmbience} from './ambience.mjs?v=2';
-import {createWater} from './water.mjs?v=9';
-import {createWorld} from './world.mjs?v=10';
+import {createWater} from './water.mjs?v=10';
+import {createWaterside} from './waterside.mjs?v=1';
+import {createWorld} from './world.mjs?v=11';
 import {qualityProfiles} from './state.mjs?v=21';
-import {createWalkingCamera} from './walk.mjs?v=11';
+import {createWalkingCamera} from './walk.mjs?v=12';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=6';
 import {coveredPlants} from './build-site.mjs?v=5';
@@ -76,7 +77,18 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(45,45);groundTexture.colorSpace=THREE.SRGBColorSpace;
   const landMaterial=new THREE.MeshLambertMaterial({vertexColors:true,map:groundTexture});
   const land=new THREE.Mesh(mesh,landMaterial);land.receiveShadow=true; // unchanged raycast surface
-  const landChunks=chunkSurface(mesh,landMaterial,24);
+  let displayGeometry=mesh;
+  if(world.terrain.experimental){
+   // Ocean is opaque. Never submit the offshore seabed which is wholly hidden
+   // by it; keep the full original geometry for terrain raycasts and collision.
+   displayGeometry=new THREE.BufferGeometry();for(const [key,value] of Object.entries(mesh.attributes))displayGeometry.setAttribute(key,value);
+   const index=mesh.index.array,visible=[];
+   for(let i=0;i<index.length;i+=3){const a=index[i],b=index[i+1],c=index[i+2];if(Math.max(elevations[a],elevations[b],elevations[c])>-.5)visible.push(a,b,c)}
+   displayGeometry.setIndex(visible);displayGeometry.computeBoundingSphere();
+   resources.push(()=>displayGeometry.dispose());
+  }
+  const landDisplay=world.terrain.experimental?new THREE.Mesh(displayGeometry,landMaterial):land;landDisplay.receiveShadow=true;
+  const landChunks=chunkSurface(displayGeometry,landMaterial,24);
   for(const part of landChunks.root.children)part.receiveShadow=true;
   resources.push(()=>{landChunks.dispose();mesh.dispose();landMaterial.dispose();groundTexture.dispose()});
   let buildings=state.buildings,furniture=furnitureOf(state),furnitureBlocks=furnitureCollider(furniture,buildings);
@@ -84,9 +96,10 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   world.setCover(coverFor(buildings,outdoorOf(state).objects));
   const time={value:0};
   const water=createWater(world,elevations,time);resources.push(water.dispose);
+  const shores=world.terrain.experimental?createWaterside(world):null;if(shores){scene.add(shores.root);resources.push(shores.dispose)}
   const plants=options.externalNature?createNatureVegetation(world,time,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},message=>onStatus(message,true),{chunkSize:options.chunkSize,disableTrim:options.disableTrim}):createVegetation(world,time);resources.push(plants.dispose);
   const environment=createEnvironment(scene,state.seed,world.terrain.experimental===true);resources.push(environment.dispose);
-  landChunks.root.visible=false;scene.add(land,landChunks.root,water.root,plants.root);
+  landChunks.root.visible=false;scene.add(landDisplay,landChunks.root,water.root,plants.root);
   const built=createSiteBuildings(scene,world);resources.push(built.dispose);
   built.sync(state.buildings);
   const furnishing=createFurnitureView(scene,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(furnishing.dispose);
@@ -175,8 +188,9 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
      renderer.shadowMap.needsUpdate=true;
     }
     measure("environment",()=>environment.update(time.value,world.terrain,profile,reduced,{...position,inside:camera===walk&&world.structureFloors(position.x,position.z).length>0}));
-    water.update?.(position,profile,reduced);
-    plants.root.visible=!flags.hidePlants;water.root.visible=!flags.hideWater;land.visible=!flags.hideLand&&camera!==walk;landChunks.root.visible=!flags.hideLand&&camera===walk;
+    measure('water',()=>water.update?.(position,profile,reduced));
+    if(shores){measure('waterside',()=>shores.update(position,profile));shores.root.visible=!flags.hidePlants&&!flags.hideWaterside}
+    plants.root.visible=!flags.hidePlants;water.root.visible=!flags.hideWater;landDisplay.visible=!flags.hideLand&&camera!==walk;landChunks.root.visible=!flags.hideLand&&camera===walk;
     if(flags.refreshShadows)renderer.shadowMap.needsUpdate=true;
     profiler?.begin(now);
     profiler?.record("cpuUpdate",performance.now()-cpuStart);
@@ -292,7 +306,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    if(!best)return false;walk.reset(best);walk.update(1);dirty=true;return true;
   }
   return {
-   world,pick,ground,setQuality,prepareScenario,sampleContext,
+   world,pick,ground,setQuality,prepareScenario,sampleContext,watersideStats:()=>shores?.stats()??{},
    qualityState:()=>({quality,autoIndex,renderScale,adaptation:{...adaptation}}),
    restoreQualityState(saved){if(!saved)return;({quality,autoIndex,renderScale,adaptation}=saved);adaptation={...adaptation,last:performance.now()};applyQuality(quality)},
    startPerformanceSample(){if(sample)return false;if(profiler)profiler.dispose();profiler=createRenderProfiler(renderer,true);const start=sampleContext();sample={start,at:performance.now(),camera:0,avatar:0,rotation:0,lastRotation:camera.camera.quaternion.clone(),last:camera.placement(),avatarLast:character.snapshot().at};profiler.reset();return true},
