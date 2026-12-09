@@ -1,5 +1,5 @@
-import {photoPoses} from './pair-catalog.mjs?v=2';
-import {interactionIntent} from './interaction-intent.mjs?v=3';
+import {photoPoses,actionLabel} from './pair-catalog.mjs?v=3';
+import {interactionIntent} from './interaction-intent.mjs?v=4';
 // Island-scoped roster, invitations and local behavior selection. No inference is written to chat relationships.
 export const MAX_GUESTS=3;
 export const guestActions=['面对面聊天','并肩散步','一起欣赏风景','挥手','一起拍照','共同坐在沙发上','共同用餐','牵手','拥抱','一起照顾宠物','一起照顾植物',...photoPoses.filter(n=>n!=='面对面拥抱')];
@@ -29,7 +29,7 @@ export function activityChoices(ctx,role,last='',random=Math.random){
 }
 export function completedEvent({id,action,participants,location,started,ended,result}){
  if(!id||!action||result!=='completed'||!Array.isArray(participants)||participants.length<2||new Set(participants).size!==participants.length||!cleanPoint(location)||!Number.isFinite(started)||!Number.isFinite(ended)||ended-started<500)return null;
- return {id,action,participants:[...participants],location:cleanPoint(location),started,ended,result,important:/共同用餐|拥抱|牵手|一起拍照|一起照顾/.test(action)};
+ return {id,action:actionLabel(action),participants:[...participants],location:cleanPoint(location),started,ended,result,important:/共同用餐|拥抱|牵手|一起拍照|一起照顾/.test(action)};
 }
 
 // Only explicit prospective messages become candidate plans. Confirmation and physical execution are separate.

@@ -7,14 +7,19 @@ class Element{
 test('photo opens unobstructed, tabs expose all settings separately, and closing restores the preview',async()=>{
  const previousDocument=globalThis.document,previousOption=globalThis.Option;globalThis.document={createElement:t=>new Element(t)};globalThis.Option=class{constructor(text,value){this.textContent=text;this.value=value}};
  try{
- const stage=new Element('section'),nav=new Element('div'),view=new Element('button'),bar=new Element('div'),capture=new Element('button'),exit=new Element('button');stage.queries.set('nav > div',nav);stage.queries.set('[data-island-view-switch]',view);bar.queries.set('[data-photo-capture]',capture);bar.queries.set('[data-photo-exit]',exit);let configured=null;
- const world={actorSnapshot:()=>({ready:true,yaw:0}),actorStop(){},photoConfigure:c=>{configured=c}};const empty=()=>{};
+ const stage=new Element('section'),nav=new Element('div'),view=new Element('button'),bar=new Element('div'),capture=new Element('button'),exit=new Element('button');stage.queries.set('nav > div',nav);stage.queries.set('[data-island-view-switch]',view);bar.queries.set('[data-photo-capture]',capture);bar.queries.set('[data-photo-exit]',exit);let configured=null,trialConfigured=null;
+ const world={actorSnapshot:()=>({ready:true,yaw:0}),actorStop(){},photoConfigure:c=>{configured=c},startRehearsal:async()=>true,configureRehearsal:c=>{trialConfigured=c},endRehearsal(){}};const empty=()=>{};
  const hud=installHomeHUD({stage,primary:()=> 'mask:a',world:()=>world,party:()=>null,roster:()=>({}),notice:empty,closePanels:empty,viewMode:()=> 'third',chooseView:empty,photoBar:bar,signal:new AbortController().signal});
  await hud.openPhoto();const drawer=stage.children[0];assert.equal(drawer.hidden,true);assert.equal(stage.classList.has('beIslandPhotoMode'),true);assert.equal(bar.children.length,5);assert.equal(bar.children[0],exit);assert.equal(bar.children[4],capture);
  await bar.children[2].onclick();assert.equal(drawer.hidden,false);assert.equal(stage.dataset.homeDrawer,'photo');assert.deepEqual(drawer.children[1].children.map(n=>n.textContent),['姿势','表情','镜头','拍摄']);assert.ok(drawer.children[2].children.some(n=>n.textContent==='姿势'));
  await drawer.children[1].children[1].onclick();assert.ok(drawer.children[2].children.some(n=>n.textContent==='玩家表情'));assert.ok(!drawer.children[2].children.some(n=>n.textContent==='摄影模式'));
  await drawer.children[1].children[2].onclick();assert.ok(drawer.children[2].children.some(n=>n.textContent==='焦距'));assert.ok(!drawer.children[2].children.some(n=>n.textContent==='玩家表情'));
  await drawer.children[1].children[3].onclick();assert.deepEqual(drawer.children[2].children.map(n=>n.textContent),['倒计时','连拍']);
+ await drawer.children[1].children[0].onclick();await drawer.children[2].children[0].onclick();
+ assert.deepEqual(drawer.children[1].children.map(n=>n.textContent),['动作','表情','镜头','播放']);
+ await drawer.children[1].children[2].onclick();const distance=drawer.children[2].children.find(n=>n.textContent==='镜头距离');assert.ok(distance);distance.children[0].value='1.2';distance.children[0].oninput();assert.equal(trialConfigured.distance,1.2);
+ await drawer.children[1].children[3].onclick();assert.ok(drawer.children[2].children.some(n=>n.textContent==='时间定位'));assert.ok(!drawer.children[2].children.some(n=>n.textContent==='镜头距离'));
+ await drawer.children[2].children[1].onclick();
  hud.close();assert.equal(drawer.hidden,true);assert.equal(stage.dataset.homeDrawer,undefined);assert.ok(configured);exit.onclick();assert.equal(stage.classList.has('beIslandPhotoMode'),false);assert.equal(bar.hidden,true);assert.equal(configured,null);
  }finally{globalThis.document=previousDocument;globalThis.Option=previousOption}
 });

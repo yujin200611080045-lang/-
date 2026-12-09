@@ -1,9 +1,10 @@
-import {installHomeHUD} from './home-hud.mjs?v=6';
+import {actionLabel} from './pair-catalog.mjs?v=3';
+import {installHomeHUD} from './home-hud.mjs?v=7';
 import {installPreparedResources} from './prepared-resources.mjs?v=1';
 import {attachIslandOrientation} from './island-orientation.mjs?v=1';
 import {readActorPose} from './avatar-navigation.mjs';
-import {readHousehold,invite,leave,guestActions,planFromChat,enteredHousehold,residenceEvent} from './household.mjs?v=6';
-import {createPartyRuntime} from './party-runtime.mjs?v=11';
+import {readHousehold,invite,leave,guestActions,planFromChat,enteredHousehold,residenceEvent} from './household.mjs?v=7';
+import {createPartyRuntime} from './party-runtime.mjs?v=12';
 import {useAnimal,species} from './animals-state.mjs?v=26';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
 import {lifeContext,activityPlan} from '../role-life.mjs?v=3';
@@ -12,10 +13,10 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=53';
+import {mountIsland} from './scene.mjs?v=54';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=7';
 import {attachOutdoor} from './outdoor-ui.mjs?v=10';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=29';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=30';
 import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=4';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=2';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
@@ -129,7 +130,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  householdPanel.querySelector('[data-visit]').onclick=()=>inviteRole('visit');householdPanel.querySelector('[data-stay]').onclick=()=>inviteRole('stay');householdPanel.querySelector('[data-live]').onclick=()=>inviteRole('resident');supplies.onchange=()=>{householdDraft.useSupplies=supplies.checked};
  householdPanel.querySelector('[data-import-plan]').onclick=()=>{const k=inviteSelect.value,candidates=planFromChat(k,identity.chatMessages(k));if(!candidates.length){householdStatus.textContent='近期聊天没有识别到明确的未来活动提议';return}const p=candidates[0];if(householdDraft.plans.some(x=>x.id===p.id)){householdStatus.textContent='该安排已经存在';return}householdDraft.plans=[...householdDraft.plans,p].slice(-20);householdStatus.textContent='待执行安排：'+p.action+'；保存后在角色互动中执行，尚未发生。';renderHousehold()};
  const roleActions=document.createElement('section');roleActions.className='beHouseActions';roleActions.hidden=true;roleActions.setAttribute('aria-label','角色生活互动');stage.append(roleActions);
- function showRoleActions(key){interactionKey=key;roleActions.replaceChildren();const title=document.createElement('p');title.textContent=identity.resolve(key).name;roleActions.append(title);const row=document.createElement('div');const accompany=document.createElement('button');accompany.type='button';accompany.textContent='陪伴／自拍';accompany.onclick=()=>{roleActions.hidden=true;hud?.openInvite(key)};row.append(accompany);for(const name of guestActions){const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>{roleActions.hidden=true;void party?.request(key,name)};row.append(b)}for(const p of island.household?.plans??[]){if(p.key!==key)continue;const b=document.createElement('button');b.type='button';b.textContent='执行安排：'+p.action;b.onclick=()=>{roleActions.hidden=true;void party?.request(key,p.action,p.id)};row.append(b)}const close=document.createElement('button');close.type='button';close.textContent='关闭';close.onclick=()=>{roleActions.hidden=true};row.append(close);roleActions.append(row);roleActions.hidden=false}
+ function showRoleActions(key){interactionKey=key;roleActions.replaceChildren();const title=document.createElement('p');title.textContent=identity.resolve(key).name;roleActions.append(title);const row=document.createElement('div');const accompany=document.createElement('button');accompany.type='button';accompany.textContent='陪伴／自拍';accompany.onclick=()=>{roleActions.hidden=true;hud?.openInvite(key)};row.append(accompany);for(const name of guestActions){const b=document.createElement('button');b.type='button';b.textContent=actionLabel(name);b.onclick=()=>{roleActions.hidden=true;void party?.request(key,name)};row.append(b)}for(const p of island.household?.plans??[]){if(p.key!==key)continue;const b=document.createElement('button');b.type='button';b.textContent='执行安排：'+actionLabel(p.action);b.onclick=()=>{roleActions.hidden=true;void party?.request(key,p.action,p.id)};row.append(b)}const close=document.createElement('button');close.type='button';close.textContent='关闭';close.onclick=()=>{roleActions.hidden=true};row.append(close);roleActions.append(row);roleActions.hidden=false}
  const characterToggle=characterPanel.querySelector('[data-character-enabled]');
  const lookControls=[...characterPanel.querySelectorAll('[data-look]')];
  let characterLook=normalizeLook(island.characterLook);
