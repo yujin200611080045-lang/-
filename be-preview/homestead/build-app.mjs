@@ -3,11 +3,11 @@ import {items} from './harvest.mjs?v=10';
 import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=4';
 import {openBuildingEditor} from './build-editor.mjs?v=5';
 import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=6';
-import {renderBuildingThumbnails} from './build-preview.mjs?v=5';
+import {renderBuildingThumbnails} from './build-preview.mjs?v=6';
 import {areaText,floorArea} from './build-measure.mjs?v=4';
 
-import {placementReport,planConstruction} from './build-site.mjs?v=5';
-import {houseCenter} from './build-space.mjs?v=7';
+import {placementReport,planConstruction} from './build-site.mjs?v=6';
+import {houseCenter} from './build-space.mjs?v=8';
 import {normalizeAngle,poseAngle,rotateXZ} from './build-transform.mjs?v=1';
 
 const radians=Math.PI/180;
@@ -213,17 +213,19 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   const root=makeRoot('beBuildPlacement');root.setAttribute('aria-label',moving?'移动建筑':'建筑施工选址');
   root.innerHTML='<div class="beBuildSiteTop"><strong>'+(moving?'移动建筑':'施工位置')+'</strong><button type="button" data-place-back>返回</button></div>'+
    '<div data-site-reasons role="status"></div><ul data-site-cost></ul>'+
+   (adjustable&&scene.world.terrain.experimental?'<label>地基 <select data-foundation><option value="solid">实体坡地地基</option><option value="stilts">木柱架空地基（浅水／坡地）</option></select></label>':'')+
    (adjustable?'<div class="beBuildRotation"><label>朝向 <input data-angle-slider type="range" min="0" max="360" step="0.1" aria-label="建筑朝向"></label>'+
     '<label><input data-angle-number type="number" min="0" max="360" step="any" aria-label="朝向度数">°</label></div>'+
     '<div class="beBuildRotationOptions"><label><input data-angle-snap type="checkbox">吸附 15°</label>'+
     '<label>双指扭转 <select data-twist-mode><option value="house">建筑</option><option value="camera">镜头</option></select></label></div>':'')+
    '<button type="button" data-start-build></button>';
   const cost=moving?{}:constructionCost(plan,existing?.plan,layout);
-  const position=existing?{x:existing.x,z:existing.z,angle}:{x:start.x-dx,z:start.z-dz,angle};
+  const position=existing?{x:existing.x,z:existing.z,angle,foundation:existing.foundation??'solid'}:{x:start.x-dx,z:start.z-dz,angle,foundation:'solid'};
   placement={plan,existing,layout,center,root,cost,pose:position,adjustable,rawAngle:angle};
   const status=root.querySelector('[data-site-reasons]'),costs=root.querySelector('[data-site-cost]');
   const submit=root.querySelector('[data-start-build]');
-  const slider=root.querySelector('[data-angle-slider]'),number=root.querySelector('[data-angle-number]');
+  const slider=root.querySelector('[data-angle-slider]'),number=root.querySelector('[data-angle-number]'),foundation=root.querySelector('[data-foundation]');
+  if(foundation){foundation.value=position.foundation;foundation.onchange=()=>{placement.pose.foundation=foundation.value;repaint()}}
   let saveError='';
   function repaint(){
    if(placement?.root!==root)return;
@@ -265,7 +267,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
    const angle=normalizeAngle(snap?Math.round(placement.rawAngle/(15*radians))*15*radians:placement.rawAngle);
    if(angle===pose.angle)return;
    const [oldX,oldZ]=rotateXZ(...center,pose.angle),[nextX,nextZ]=rotateXZ(...center,angle);
-   placement.pose={x:pose.x+oldX-nextX,z:pose.z+oldZ-nextZ,angle};queuePaint();
+   placement.pose={x:pose.x+oldX-nextX,z:pose.z+oldZ-nextZ,angle,foundation:pose.foundation};queuePaint();
   }
   if(adjustable){
    scene.setSiteTwist(delta=>{
@@ -306,7 +308,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   const world=scene.constructionGround(x,y);
   if(!world)return;
   const [dx,dz]=rotateXZ(...current.center,current.pose.angle);
-  const next={x:world.x-dx,z:world.z-dz,angle:current.pose.angle};
+  const next={x:world.x-dx,z:world.z-dz,angle:current.pose.angle,foundation:current.pose.foundation};
   if(Math.hypot(next.x-current.pose.x,next.z-current.pose.z)<.015)return;
   current.pose=next;current.repaint();
  }

@@ -21,7 +21,7 @@ export const species={
 const breeds={cow:['奶油花斑','栗斑','焦糖花斑'],sheep:['奶油绵羊','烟灰绵羊','浅栗绵羊'],pig:['粉桃小猪','肉桂小猪','奶茶小猪'],
  chicken:['奶油羽','栗羽','灰羽'],duck:['奶黄羽','苔绿羽','浅棕羽']};
 const DAY=86400000;
-const within=value=>Number.isFinite(value)&&Math.abs(value)<110;
+const within=value=>Number.isFinite(value)&&Math.abs(value)<140;
 const time=(value,fallback)=>Number.isFinite(value)&&value>=0?value:fallback;
 const nameOf=(value,fallback)=>typeof value==='string'&&value.trim()?value.trim().slice(0,18):fallback;
 export function readAnimals(animals){

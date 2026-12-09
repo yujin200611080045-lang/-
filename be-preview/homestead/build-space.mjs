@@ -175,6 +175,24 @@ export function stairSurface(slot,stair,x,z){
 }
 export function entryProfile(terrain,pose,x,z,dx,dz){
  let depth=entryDepth,height=pose.y??0;
+ if(terrain.experimental&&pose.foundation==='stilts'){
+  // An elevated cabin must have at least one real, dry stair landing,
+  // not a stair that ends below a lake. bounded search along the door axis.
+  for(let d=entryDepth;d<=12;d+=.30){
+   const [wx,wz]=worldPoint(pose,x+dx*d,z+dz*d),s=terrain.sample(wx,wz);
+   if(s.shore<.5||s.waterLevel!==null||s.slope>.75||s.y>pose.y+.04)continue;
+   const steps=Math.max(entrySteps,Math.ceil(Math.max(0,pose.y-s.y)/.18));
+   if(d/steps<.24)continue;
+   let clear=true;
+   for(let r=.22;r<d;r+=.22){
+    const [px,pz]=worldPoint(pose,x+dx*r,z+dz*r),a=terrain.sample(px,pz),w=terrain.waterAt(px,pz),level=pose.y+(s.y-pose.y)*r/d;
+    if(a.y>level+.10||w&&(w.depth>2.4||terrain.hydrology(px,pz)?.kind==='river'||level<w.level+.10)){clear=false;break}
+   }
+   if(!clear)continue;
+   return {depth:d,height:s.y,steps,tread:d/steps,valid:true};
+  }
+  return {depth:entryDepth,height:pose.y-.25,steps:entrySteps,tread:entryTread,valid:false};
+ }
  for(let i=0;i<5;i++){
   const [wx,wz]=worldPoint(pose,x+dx*depth,z+dz*depth);
   height=terrain.sample(wx,wz).y;
@@ -213,6 +231,9 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
  const [x,z]=localPoint(pose,px,pz);
  const y=feet-pose.y,top=head-pose.y;
  const a=Math.floor(x/cellSize),b=Math.floor(z/cellSize),key=cellKey(a,b);
+ if(pose.foundation==='stilts'&&y<-.13&&Object.hasOwn(description.levels[0].level.cells,key)){
+  if(Math.abs(x-(a+.5)*cellSize)<.16+radius&&Math.abs(z-(b+.5)*cellSize)<.16+radius)return true;
+ }
  const edges=new Set(cellEdges(a,b));
  const pad=radius+wallDepth/2+.02;
  for(const i of [-1,1])for(const j of [-1,1]){

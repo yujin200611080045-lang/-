@@ -1,6 +1,7 @@
+import {readTerrainEdits} from './terrain-edit.mjs?v=1';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience} from './ambience.mjs';
-import {readOutdoor} from './outdoor-site.mjs?v=4';
+import {readOutdoor} from './outdoor-site.mjs?v=5';
 import {readInventory,readTools} from './harvest.mjs?v=10';
 import {readBuildingData} from './build-plan.mjs?v=4';
 import {readWalkSettings} from './walk-settings.mjs?v=2';
@@ -32,6 +33,7 @@ export function readIsland(home,defaultQuality='medium'){
   tools:readTools(save.tools),
   haptics:save.haptics!==false,
   walk:readWalkSettings(save.walk),
+  terrainEdits:readTerrainEdits(save.terrainEdits),
   objects:save.objects&&typeof save.objects==='object'&&!Array.isArray(save.objects)?save.objects:{},
  };
 }

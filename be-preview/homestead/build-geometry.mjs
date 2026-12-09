@@ -3,7 +3,7 @@ import {materials} from './build-materials.mjs?v=1';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan} from './build-plan.mjs?v=4';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=7';
+import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=8';
 
 const trim='#876344',cutWood='#e2b989';
 const width=wallDepth;
@@ -141,7 +141,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      const [wx,wz]=worldPoint(pose,cx,cz);
      height=Math.max(.16,pose.y-terrain.sample(wx,wz).y+.12);
     }
-    block(0,'fieldstone',cx,floorY-height/2-.09,cz,cellSize+.008,height,cellSize+.008);
+    if(terrain?.experimental&&pose?.foundation==='stilts'){
+     block(0,'pine',cx,floorY-height/2-.09,cz,.31,height,.31);
+     block(0,'fieldstone',cx,floorY-height+.06,cz,.47,.26,.47);
+    }else block(0,'fieldstone',cx,floorY-height/2-.09,cz,cellSize+.008,height,cellSize+.008);
    }
    if(!holes.has(key))block(1,material||level.floor,cx,floorY-.055,cz,cellSize+.016,.13,cellSize+.016);
   }
@@ -185,7 +188,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
        const offset=(step+.5)*profile.tread;
        const bx=sx+outward[0]*offset,bz=sz+outward[1]*offset;
        const height=Math.max(.046,diff*(1-step/profile.steps));
-       block(0,'fieldstone',bx,-diff+height*.5,bz,isX?entryWidth:profile.tread+.012,height,isX?profile.tread+.012:entryWidth);
+       if(terrain?.experimental&&pose?.foundation==='stilts'){
+        block(0,'pine',bx,-diff+height-.065,bz,isX?entryWidth:profile.tread+.012,.13,isX?profile.tread+.012:entryWidth);
+        if(step%4===0){const [wx,wz]=worldPoint(pose,bx,bz),bottom=terrain.sample(wx,wz).y-pose.y,top=-diff+height-.13,h=Math.max(.08,top-bottom);block(0,'pine',bx,bottom+h/2,bz,.22,h,.22)}
+       }else block(0,'fieldstone',bx,-diff+height*.5,bz,isX?entryWidth:profile.tread+.012,height,isX?profile.tread+.012:entryWidth);
       }
      }
     }
@@ -333,7 +339,7 @@ export function createSiteBuildings(scene,world){
   for(const building of buildings){
    const old=models.get(building.id);
    if(old?.building===building)continue;
-   if(old?.building.plan===building.plan&&old.building.x===building.x&&old.building.z===building.z&&old.building.y===building.y&&poseAngle(old.building)===poseAngle(building)){
+   if(old?.building.plan===building.plan&&old.building.x===building.x&&old.building.z===building.z&&old.building.y===building.y&&poseAngle(old.building)===poseAngle(building)&&old.building.foundation===building.foundation){
     old.building=building;old.house.setOpeningStates(building);needsShadow=true;continue;
    }
    old?.house.dispose();

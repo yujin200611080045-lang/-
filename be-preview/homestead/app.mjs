@@ -2,16 +2,18 @@ import {scenarios,validateScenario} from './diagnostic-suite.mjs?v=1';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs';
 import {planReforest} from './harvest.mjs?v=10';
-import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=1';
-import {mountIsland} from './scene.mjs?v=31';
+import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=2';
+import {mountIsland} from './scene.mjs?v=32';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=3';
-import {attachOutdoor} from './outdoor-ui.mjs?v=5';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=21';
+import {attachOutdoor} from './outdoor-ui.mjs?v=6';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=22';
+import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=1';
+import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=1';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=10';
 import {createFurnitureApp} from './furniture-app.mjs?v=3';
 import {reconcileFurniture} from './furniture-state.mjs?v=3';
-import {announce,createBuildingApp} from './build-app.mjs?v=10';
+import {announce,createBuildingApp} from './build-app.mjs?v=11';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=5';
 
 // Only retain the user-selected File reference in the current phone tab.
@@ -19,7 +21,7 @@ import {attachBuildingInteractions} from './build-interactions.mjs?v=5';
 let sessionMochiFile=null,sessionMochiRemembered=true,sessionPigFile=null,sessionHairFile=null,sessionHairColor="#ffffff";
 let sessionAvatarMode='mochi';
 
-export function startHomestead(stage,{home,save,signal}){
+export async function startHomestead(stage,{home,save,signal,restart=()=>location.reload()}){
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');
  const settings=stage.querySelector('[data-island-settings]');
  const reset=stage.querySelector('[data-island-reset]');
@@ -30,6 +32,13 @@ export function startHomestead(stage,{home,save,signal}){
  const canvas=stage.querySelector('canvas');
  const fields=form.elements,formStatus=form.querySelector('[role="status"]');
  const defaultQuality=matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4?'low':'medium';
+ const migrationResult=prepareIslandHome(home,defaultQuality);
+ if(migrationResult.needsSave){
+  status.textContent='正在安全备份旧岛并启用原创地图…';
+  try{await save(migrationResult.home)}catch(error){status.textContent='旧岛备份未保存，未执行迁移：'+error.message;stage.removeAttribute('aria-busy');return}
+  if(signal.aborted)return;
+ }
+ home=migrationResult.home;
  let island=readIsland(home,defaultQuality),world,harvest,building,interactions,outdoor,furniture,saving=false,firstPerson=false;
  const soundPanel=document.createElement('details');soundPanel.innerHTML='<summary>环境音</summary><label><input type="checkbox" name="ambienceEnabled"> 开启自然声音</label>'+Object.entries(soundChannels).map(([key,label])=>'<label>'+label+'<input type="range" min="0" max="1" step=".01" name="sound_'+key+'"></label>').join('');
  formStatus.before(soundPanel);
@@ -172,17 +181,17 @@ export function startHomestead(stage,{home,save,signal}){
  settings.onclick=()=>{
   if(saving)return;
   if(sampleTimer)finish(true);
-  harvest?.clear();furniture?.close();interactions?.close();
+  closeTerrain();harvest?.clear();furniture?.close();interactions?.close();
   formStatus.textContent='';
   dialog.showModal();
   world?.stopWalking();
   if(!firstPerson)world?.setPaused(true);
  };
- reset.onclick=()=>{harvest?.clear();furniture?.close();interactions?.close();world?.reset()};
+ reset.onclick=()=>{closeTerrain();harvest?.clear();furniture?.close();interactions?.close();world?.reset()};
  for(const type of ['contextmenu','selectstart','dragstart'])canvas.addEventListener(type,event=>event.preventDefault(),{signal});
  view.onclick=()=>{
   if(!world)return;
-  furniture?.close();
+  closeTerrain();furniture?.close();
   firstPerson=!firstPerson;
   interactions?.close();
   harvest?.clear();
@@ -203,7 +212,7 @@ export function startHomestead(stage,{home,save,signal}){
  const perf=key=>performancePanel.querySelector('[data-render-'+key+']');
  const sampleButton=perf('sample'),reportCopy=perf('copy'),reportText=perf('report'),scenarioSelect=perf('scenario'),exportButton=perf('export');
  for(const [id,label] of scenarios){const option=document.createElement('option');option.value=id;option.textContent=label;scenarioSelect.append(option)}
- let sampleTimer=0,performanceReport={schema:2,version:'0.10.1.137',browser:navigator.userAgent,createdAt:new Date().toISOString(),scenes:{}},samplingId='';
+ let sampleTimer=0,performanceReport={schema:2,version:'0.10.1.138',browser:navigator.userAgent,createdAt:new Date().toISOString(),scenes:{}},samplingId='';
  const guide=()=>{perf('guide').textContent=scenarios.find(s=>s[0]===scenarioSelect.value)[2]};scenarioSelect.onchange=guide;guide();
  function report(){
   const rows=Object.entries(performanceReport.scenes);
@@ -242,8 +251,59 @@ export function startHomestead(stage,{home,save,signal}){
  exportButton.onclick=()=>{const url=URL.createObjectURL(new Blob([jsonReport()],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='家园性能诊断-'+Date.now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),10000)};
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&sampleTimer)finish(true)},{signal});
  signal.addEventListener('abort',()=>clearTimeout(sampleTimer),{once:true});
- const testIsland=document.createElement('button');testIsland.type='button';testIsland.textContent='探索原创测试岛（独立实验场）';formStatus.before(testIsland);
- testIsland.onclick=()=>window.open(new URL('./experimental-island.html?v=2',import.meta.url).href,'_blank','noopener');
+ const mapPanel=document.createElement('details');mapPanel.innerHTML='<summary>岛屿与存档</summary><p data-map-status></p><button type="button" data-map-swap></button><button type="button" data-map-backup>导出完整岛屿备份 JSON</button>';formStatus.before(mapPanel);
+ const swap=mapPanel.querySelector('[data-map-swap]'),targetMap=island.map===originalMap?legacyMap:originalMap;
+ mapPanel.querySelector('[data-map-status]').textContent=island.map===originalMap?(home.islandArchive?.[legacyMap]?'当前：原创正式岛屿（28.4%水域）。旧岛完整保留在备份中；可携带用品与能安全落地的宠物已迁移，旧建筑、牧场及坐标记录留在旧岛。':'当前：原创正式岛屿（28.4%水域），没有旧岛备份。'):'当前：已恢复旧岛。原创岛的建设进度独立保存。';
+ swap.textContent=targetMap===legacyMap?'恢复旧岛（保留新版进度）':'返回原创新版岛屿';swap.hidden=!home.islandArchive?.[targetMap];
+ async function saveAndRestart(nextHome){
+  if(saving||sampleTimer)return;
+  saving=true;
+  try{await save(nextHome);if(!signal.aborted)restart()}catch(error){formStatus.textContent='保存失败：'+error.message;announce(stage,error.message);throw error}finally{saving=false}
+ }
+ swap.onclick=async()=>{
+  if(saving||!world)return;
+  try{const current={...home,island:world.snapshotAnimals(island)};await saveAndRestart(swapIsland(current,targetMap))}catch(e){formStatus.textContent=e.message}
+ };
+ mapPanel.querySelector('[data-map-backup]').onclick=()=>{
+  const payload={...home,island:world?.snapshotAnimals(island)??island},url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='家园双岛备份-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+ };
+ const terrainPanel=document.createElement('button');terrainPanel.type='button';terrainPanel.textContent='地形建设';formStatus.before(terrainPanel);terrainPanel.hidden=island.map!==originalMap;
+ let terrainTool=null,terrainCenter=null,terrainTap=null;
+ function closeTerrain(){if(!terrainTool)return;terrainTool.remove();terrainTool=null;terrainCenter=null;delete stage.dataset.buildMode;world?.terrainBrush(null);harvest?.setReady(true)}
+ function paintTerrain(){
+  if(!terrainTool)return;const radius=Number(terrainTool.querySelector('[data-terrain-radius]').value);
+  terrainTool.querySelector('[data-terrain-label]').textContent=terrainCenter?'中心 '+terrainCenter.x.toFixed(1)+', '+terrainCenter.z.toFixed(1)+' · 半径 '+radius+' 米':'轻触地面选择改造中心（拖动仍可调整镜头）';
+  terrainTool.querySelector('[data-terrain-apply]').disabled=!terrainCenter||saving;
+  if(terrainCenter){terrainTool.querySelector('[data-terrain-x]').value=terrainCenter.x.toFixed(1);terrainTool.querySelector('[data-terrain-z]').value=terrainCenter.z.toFixed(1)}
+  world.terrainBrush(terrainCenter&&{...terrainCenter,radius});
+ }
+ terrainPanel.onclick=()=>{
+  if(!world||saving||terrainTool)return;dialog.close();harvest?.clear();furniture?.close();interactions?.close();outdoor?.close();if(firstPerson)view.onclick();
+  world.setPaused(false);stage.dataset.buildMode='terrain';harvest?.setReady(false);
+  terrainTool=document.createElement('section');terrainTool.className='beBuildPlacement';terrainTool.innerHTML='<div class="beBuildSiteTop"><strong>地形建设</strong><button type="button" data-terrain-close>关闭</button></div><p data-terrain-label></p><details><summary>精确定位</summary><label>X <input data-terrain-x type="number" min="-136" max="136" step="0.1"> Z <input data-terrain-z type="number" min="-136" max="136" step="0.1"></label><button type="button" data-terrain-locate>定位中心</button></details><label>改造 <select data-terrain-mode><option value="flatten">局部平整</option><option value="raise">抬高地面</option><option value="lower">降低地面</option><option value="slope">缓坡修整</option></select></label><label>半径 <input data-terrain-radius type="range" min="3" max="9" step="1" value="4"></label><label>单次最大高度 0.8 米；保护水岸、已有建筑及设施，需先清除大型植被。</label><p role="status" data-terrain-error></p><button type="button" data-terrain-apply>保存改造</button><button type="button" data-terrain-undo>撤销最近一次（仅未建设区域）</button>';stage.append(terrainTool);
+  terrainTool.querySelector('[data-terrain-close]').onclick=closeTerrain;
+  terrainTool.querySelector('[data-terrain-radius]').oninput=paintTerrain;
+  terrainTool.querySelector('[data-terrain-locate]').onclick=()=>{
+   const x=terrainTool.querySelector('[data-terrain-x]').valueAsNumber,z=terrainTool.querySelector('[data-terrain-z]').valueAsNumber;
+   if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>136||Math.abs(z)>136)return;
+   terrainCenter={x,z};world.focusConstruction(x,z,37);paintTerrain();
+  };
+  const apply=async undo=>{
+   if(saving||!terrainTool)return;
+   const message=terrainTool.querySelector('[data-terrain-error]');
+   try{
+    const current=world.snapshotAnimals(island);
+    const next=undo?undoTerrainEdit(current,world.world):planTerrainEdit(current,world.world,{...terrainCenter,radius:Number(terrainTool.querySelector('[data-terrain-radius]').value),mode:terrainTool.querySelector('[data-terrain-mode]').value,amount:.6});
+    await saveAndRestart({...home,island:next});
+   }catch(e){message.textContent=e.message}
+  };
+  terrainTool.querySelector('[data-terrain-apply]').onclick=()=>apply(false);
+  terrainTool.querySelector('[data-terrain-undo]').onclick=()=>apply(true);paintTerrain();
+ };
+ canvas.addEventListener('pointerdown',e=>{if(terrainTool)terrainTap={id:e.pointerId,x:e.clientX,y:e.clientY}},{signal});
+ canvas.addEventListener('pointerup',e=>{const p=terrainTap;terrainTap=null;if(!terrainTool||!p||p.id!==e.pointerId||Math.hypot(e.clientX-p.x,e.clientY-p.y)>7)return;const hit=world.constructionGround(e.clientX,e.clientY);if(hit){terrainCenter={x:hit.x,z:hit.z};paintTerrain()}},{signal});
+
  let photoQuality=null;
  const photoButton=document.createElement('button');photoButton.type='button';photoButton.textContent='进入摄影模式';formStatus.before(photoButton);
  const photoBar=document.createElement('div');photoBar.className='beIslandPhotoBar';photoBar.hidden=true;
@@ -344,7 +404,7 @@ export function startHomestead(stage,{home,save,signal}){
   interactions=attachBuildingInteractions(stage,{scene:world,building,state:()=>island,commit:commitIsland,signal,firstPerson:()=>firstPerson,
    approach,decorate:(house,floor)=>furniture.open(house,floor),
   });
-  harvest=startHarvestUI(stage,{scene:world,state:()=>island,commit:commitIsland,signal,openBuild:()=>{outdoor.close();building.open()}});
+  harvest=startHarvestUI(stage,{scene:world,state:()=>island,commit:commitIsland,signal,openBuild:()=>{closeTerrain();outdoor.close();building.open()}});
   function saveAnimalPositions(){
    if(saving||sampleTimer||!island.outdoor.animals.length)return null;
    const old=island.outdoor.animals,next=world.snapshotAnimals(island);
@@ -364,9 +424,10 @@ export function startHomestead(stage,{home,save,signal}){
   signal.addEventListener('abort',()=>clearInterval(rememberAnimals),{once:true});
   canvas.style.visibility='visible';
   showStatus('');
+  if(migrationResult.migrated)announce(stage,'新版原创岛已启用；旧岛完整备份可在设置 → 岛屿与存档恢复');
   const migration=upgradeOfficialPresets(island,world.world);
-  if(migration.changed)void commitIsland(migration.state,[],{landClear:true}).then(()=>{if(!signal.aborted)announce(stage,'已自动升级 '+migration.upgraded+' 栋旧住宅及官方图纸'+(migration.skipped?'，'+migration.skipped+' 栋因选址冲突暂保留原样':''))}).catch(error=>{if(!signal.aborted)announce(stage,'住宅升级失败：'+error.message)});
-  else if(migration.skipped)announce(stage,migration.skipped+' 栋旧住宅因选址冲突暂保留原样');
+  if(migration.changed&&island.map!==legacyMap)void commitIsland(migration.state,[],{landClear:true}).then(()=>{if(!signal.aborted)announce(stage,'已自动升级 '+migration.upgraded+' 栋旧住宅及官方图纸'+(migration.skipped?'，'+migration.skipped+' 栋因选址冲突暂保留原样':''))}).catch(error=>{if(!signal.aborted)announce(stage,'住宅升级失败：'+error.message)});
+  else if(migration.skipped&&island.map!==legacyMap)announce(stage,migration.skipped+' 栋旧住宅因选址冲突暂保留原样');
  }catch(error){
   showStatus(error.message);
   console.error(error);

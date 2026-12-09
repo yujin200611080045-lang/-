@@ -1,11 +1,11 @@
 import {ecologyClimate,plantPhenology} from './ecology.mjs?v=2';
-import {createOriginalTerrain} from './original-terrain.mjs?v=2';
+import {createOriginalTerrain} from './original-terrain.mjs?v=3';
 import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=6';
 
 const cellSize=15;
 export function createWorld(state,options={}){
  const {seed}=state;
- const terrain=options.experimental?createOriginalTerrain(seed):createTerrain(seed);
+ const terrain=options.experimental||state.map==='original-v137'?createOriginalTerrain(seed,state.terrainEdits??[]):createTerrain(seed);
  const experimental=terrain.experimental===true,mapExtent=terrain.extent??extent;
  const objects=new Map(),chunks=new Map();
  let edits=state.objects,cover=new Set(),ecologyNow=Date.now(),phenologyAt=ecologyNow,climate=experimental?ecologyClimate(seed,ecologyNow):null;
@@ -35,11 +35,11 @@ export function createWorld(state,options={}){
   for(let i=-size;i<=size;i++)for(let j=-size;j<=size;j++){
    const random=offset=>hash(i,j,seed+salt+offset);
    const x=(i+.13+.74*random(0))*spacing,z=(j+.13+.74*random(1))*spacing;
-   const tile=terrain.sample(x,z);
+   const tile=terrain.baseSample?.(x,z)??terrain.sample(x,z);
    if(tile.shore<-2)continue;
    const density=grove(x,z);
    const placement=visit(tile,density,random,x,z);
-   if(placement)put(kind,i,j,x,z,tile.y,placement[0],placement[1],random(13)*Math.PI*2);
+   if(placement)put(kind,i,j,x,z,terrain.sample(x,z).y,placement[0],placement[1],random(13)*Math.PI*2);
   }
  }
  scatter('tree',4.8,200,(s,d,r,x,z)=>{
