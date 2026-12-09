@@ -1,6 +1,6 @@
 // Meters / real seconds; a stride is a complete left/right gait cycle.
 export const actorWalkSpeed=1.35;
-export const paceMultipliers=Object.freeze({slow:.58,walk:1,brisk:1.36,run:1.85});
+export const paceMultipliers=Object.freeze({slow:.58,walk:1,brisk:1.36,run:1.86});
 export function actorPace(speed,place,bound){
  return speed*(bound?(place==='stairs'?.53:place==='inside'?.64:.75):(place==='stairs'?.65:place==='inside'?.85:1.18));
 }
