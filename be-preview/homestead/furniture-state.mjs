@@ -201,7 +201,8 @@ export function placementError(row,building,rows){
   const second=catalog(other.modelId),actual=resolvedPlacement(other,rows);
   if(!second||!actual)continue;
   if((kind==='rug'||second.placement==='rug')&&kind!==second.placement)continue;
-  if(touching(bound,volume(second,actual)))return '这里已有一件家具';
+  const inset=b=>({...b,hw:Math.max(.001,b.hw-.003),hd:Math.max(.001,b.hd-.003)});
+  if(touching(inset(bound),inset(volume(second,actual))))return '这里已有一件家具';
  }
  return '';
 }
