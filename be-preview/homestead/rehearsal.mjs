@@ -1,6 +1,6 @@
-import {ease} from './motion-rig.mjs?v=6';
+import {ease} from './motion-rig.mjs?v=7';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {pairSpacing} from './pair-spacing.mjs?v=2';
+import {pairSpacing} from './pair-spacing.mjs?v=3';
 import {pairSpec,photoPoses} from './pair-catalog.mjs?v=4';
 export {soloPhotoPoses as soloTrials} from './pair-catalog.mjs?v=4';
 export const pairTrials=photoPoses;

@@ -1,7 +1,8 @@
+import {normalizeSkinMaterials} from './skin-material.mjs';
 import {createFaceController} from './face-texture.mjs?v=3';
 import {actorWalkSpeed,gaitAdvance,gaitStride} from './locomotion.mjs?v=3';
 import {seatedRig,activityArms} from './activity-pose.mjs';
-import {createMotionRig,expressionFor,ease} from './motion-rig.mjs?v=6';
+import {createMotionRig,expressionFor,ease} from './motion-rig.mjs?v=7';
 import {propPose} from './hand-props.mjs';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
@@ -79,6 +80,7 @@ export async function loadLocalMochi(file){
  if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
  const {scene,parser,vrm,motion,release}=await acquireSource(file);
  try{
+  normalizeSkinMaterials(scene);
   const bones=new Map(),rest=new Map(),expr=new Map();
   for(const [name,{node}] of Object.entries(vrm.humanoid.humanBones)){
    const bone=await parser.getDependency('node',node);
@@ -127,7 +129,7 @@ export async function loadLocalMochi(file){
   function removeMufflers(){for(const asset of mufflers.values())asset.dispose();mufflers.clear()}
   function customizeAppearance(value){
    scene.traverse(n=>{if(!n.isMesh)return;for(const m of [].concat(n.material??[])){
-    if(/_SKIN/.test(m.name))m.color.set(value.mochiSkin);
+    if(/_SKIN/.test(m.name)||/Onepiece_00_CLOTH/.test(m.name)&&(!value.mochiClothColor||value.mochiClothColor.toLowerCase()==='#ffffff'))m.color.set(value.mochiSkin);
     else if(/EyeIris/.test(m.name))m.color.set(value.mochiFace?.left?.style!=='original'&&value.mochiFace?.left?.style||value.mochiFace?.right?.style!=='original'&&value.mochiFace?.right?.style?'#ffffff':value.mochiIris);
     else if(/_CLOTH/.test(m.name))m.color.set(value.mochiClothColor);
    }});faceController.apply(value.mochiFace);
