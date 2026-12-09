@@ -120,7 +120,13 @@ export function terrainGeometry(THREE,terrain,shade){
    color.lerp(shoreColor,1-smooth(2.1,6.5,s.shore+s.patch*1.4));
   }
   if(terrain.experimental){
-   color.lerp(rock,smooth(.65,1.45,s.slope)*.84+smooth(29,52,s.y)*.16);
+   // Weathered rock follows the smoothed gradient instead of individual face slopes.
+   const cliff=smooth(.45,1.4,s.normalSlope??s.slope);
+   const strata=.5+.5*Math.sin(s.y*1.9+x*.08-z*.06+noise(x*.14,z*.14,129)*2.2);
+   color.lerp(earth,cliff*.22*(1-strata));
+   color.lerp(rock,cliff*(.62+.25*strata)+smooth(33,52,s.y)*.12);
+   color.lerp(moss,cliff*.23*s.moisture*(1-strata));
+   if(s.shore<6)color.lerp(sand,(1-cliff)*.25*(1-smooth(1,6,s.shore)));
    if(s.biome==='riverbank'||s.biome==='wetland')color.lerp(moss,.28+s.moisture*.24);
    if(s.waterLevel!==null)color.lerp(sand,.38).lerp(wet,.35);
   }

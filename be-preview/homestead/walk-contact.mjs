@@ -3,7 +3,10 @@ import {pondDistance} from './terrain.mjs?v=6';
 const bodyHeight=1.65;
 export function walkingContact(world,x,z,previous,options){
  const tile=world.terrain.sample(x,z);
- const natural=tile.shore>.25&&tile.y>.14&&(world.terrain.experimental?tile.waterLevel===null&&tile.slope<1.05:pondDistance(x,z)>-1.75);
+ // Shallow, gentle streams may be waded on the isolated experimental ground;
+ // lakes, waterfalls and the original player's island keep their existing rules.
+ const shallow=world.terrain.experimental&&tile.waterLevel!==null&&tile.waterLevel-tile.y<=.24&&tile.slope<.50&&world.terrain.hydrology(x,z)?.kind==='river';
+ const natural=tile.shore>.25&&tile.y>.14&&(world.terrain.experimental?(tile.waterLevel===null||shallow)&&tile.slope<1.05:pondDistance(x,z)>-1.75);
  const surfaces=world.structureFloors?.(x,z)??[];
  const contacts=surfaces.map(surface=>typeof surface==='number'?{feet:surface,mode:'inside'}:surface);
  if(natural)contacts.push({feet:tile.y,mode:'outside'});
