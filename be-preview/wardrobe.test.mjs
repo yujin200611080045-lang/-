@@ -14,5 +14,5 @@ test('actual adapted hair has three distinct material primitives and full skelet
  const doc=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)));
  assert.equal(doc.skins[0].joints.length,25);
  assert.deepEqual(doc.meshes[0].primitives.map(p=>doc.materials[p.material].name),['Platinum_front','Platinum_middle','Platinum_back']);
- assert.deepEqual(doc.meshes[0].primitives.map(p=>doc.accessors[p.indices].count/3),[277,663,994]);
+ assert.deepEqual(doc.meshes[0].primitives.map(p=>doc.accessors[p.indices].count/3),[277,663,1166]);
 });

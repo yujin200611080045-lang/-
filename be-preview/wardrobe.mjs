@@ -1,6 +1,6 @@
 import * as T from './park-vendor/three.module.js';
 import {normalizeLook} from './avatar-look.mjs?v=2';
-import {loadLocalMochi} from './homestead/local-vrm.mjs?v=10';
+import {loadLocalMochi} from './homestead/local-vrm.mjs?v=11';
 import {restoreMochi,restorePig} from './homestead/mochi-device.mjs?v=3';
 
 const get=id=>document.getElementById(id),preview=get('preview');
@@ -124,7 +124,7 @@ async function showAvatar(){
  window.addEventListener('pagehide',()=>{observer.disconnect();renderer.setAnimationLoop(null);model?.dispose();pad.geometry.dispose();pad.material.dispose();renderer.dispose()},{once:true});
  get('hint').textContent='麻薯 · 拖动旋转 / 近景查看';sync();
  try{
-  const response=await fetch(new URL('./wardrobe-assets/platinum-mochi-parts.glb?v=6',import.meta.url),{credentials:'same-origin',redirect:'error'});
+  const response=await fetch(new URL('./wardrobe-assets/platinum-mochi-parts.glb?v=7',import.meta.url),{credentials:'same-origin',redirect:'error'});
   if(!response.ok)throw Error('发型资源尚未部署');
   const hair=new File([await response.blob()],'platinum-mochi-parts.glb',{type:'model/gltf-binary'});
   if(!closed){hairReady=await model.wearHair(hair);sync()}
