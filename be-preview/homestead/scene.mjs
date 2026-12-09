@@ -159,7 +159,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
  const blocked=(key,x,z,feet)=>allActors().some(([k,a])=>{if(k===key)return false;const p=a.snapshot();if(!p.ready)return false;const q=p.activity?.phase==='active'&&p.activity?.spot?.mode!=='stand'?p.activity.spot:p.at;return q&&Math.abs((q.feet??q.y)-feet)<1.1&&Math.hypot(q.x-x,q.z-z)<.46});
  const character=createCharacter3D(scene,world,()=>{dirty=true},{player:true,peerBlocked:(x,z,feet)=>blocked(primaryKey,x,z,feet)});
  resources.push(()=>{character.dispose();for(const actor of guests.values())actor.dispose();guests.clear();guestRequests.clear()});
- const playerBinding={snapshot:character.snapshot,dimensions:character.dimensions,drive:character.drive,endDrive:character.endDrive,begin:()=>{if(pair.includes(primaryKey))pair.cancel();options.onManualMove?.()}};if(options.playerControl)walk.bindActor(playerBinding);
+ const playerBinding={snapshot:character.snapshot,dimensions:character.dimensions,drive:character.drive,endDrive:character.endDrive,begin:()=>{character.stopActivity(true);if(pair.includes(primaryKey))pair.cancel();options.onManualMove?.()}};if(options.playerControl)walk.bindActor(playerBinding);
  const actorFor=key=>key===primaryKey?character:guests.get(key);
  const pair=createPairAnimator({actorFor,world,changed:()=>{dirty=true},blocked:(keys,x,z,feet)=>allActors().some(([k,a])=>{const p=a.snapshot();return !keys.includes(k)&&p.ready&&Math.abs(p.at.feet-feet)<1.1&&Math.hypot(p.at.x-x,p.at.z-z)<.46})});
  const usablePosition=(key,preferred)=>{const origins=[preferred,character.snapshot().at,spawnPoint].filter(Boolean);
@@ -386,6 +386,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    getViewMode(){return viewMode},
 
    characterGo(x,y,options){if(pair.includes(primaryKey))pair.cancel();return character.go(ground(x,y),options)},
+   travelPoint(point){if(!character.snapshot().ready)return false;const p=safeActorPose(world,[point],character.dimensions(),(x,z,feet)=>blocked(primaryKey,x,z,feet));if(!p||Math.hypot(p.x-point.x,p.z-point.z)>2)return false;if(pair.includes(primaryKey))pair.cancel();character.stopActivity(true);return character.place(p,true)},
    characterGoPoint(point){if(pair.includes(primaryKey))pair.cancel();return character.go(point)},
    characterSnapshot(){return character.snapshot()},
    characterActivity(id,name){return actFor(primaryKey,id,name)},
