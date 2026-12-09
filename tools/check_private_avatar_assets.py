@@ -12,13 +12,14 @@ from pathlib import PurePosixPath
 
 MOCHI = "47c1868bb9ed8e1dcea777433b601d78d084b03e8bd019a21d03ca018219753e"
 PIG = "b62373360ea9995cf57c71c3db06d65a569499051c531b4efe13c7dab39409c4"
+HAIR = "5da2c52f4f025f931b68ae5e58b2b389b97a9c3b17c5b080c99d6c7bcb859057"
 def git(*args):
     return subprocess.check_output(["git", *args])
 def violation(path, data):
     p = PurePosixPath(path.lower())
     if p.suffix in {".vrm", ".vroid"} or {"private-avatar-assets", "restricted-avatar-assets"} & set(p.parts):
         return "restricted source or private path"
-    if hashlib.sha256(data).hexdigest() in {MOCHI, PIG}:
+    if hashlib.sha256(data).hexdigest() in {MOCHI, PIG, HAIR}:
         return "exact protected model bytes, regardless of filename"
     if data[:4] == b"glTF" and len(data) >= 20:
         size, kind = struct.unpack_from("<II", data, 12)

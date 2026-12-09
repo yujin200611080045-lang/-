@@ -1,0 +1,48 @@
+import * as T from '../park-vendor/three.module.js';
+import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
+
+// Exact fitted local resource. No model data or external network paths.
+export const FITTED_HAIR_SHA256='5da2c52f4f025f931b68ae5e58b2b389b97a9c3b17c5b080c99d6c7bcb859057';
+function release(root){
+ root?.removeFromParent();
+ const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
+ root?.traverse(n=>{if(n.isMesh){geometries.add(n.geometry);for(const m of [].concat(n.material??[])){materials.add(m);for(const x of Object.values(m))if(x?.isTexture)textures.add(x)}}if(n.isSkinnedMesh)skeletons.add(n.skeleton)});
+ for(const s of skeletons)s.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures){t.dispose();t.source?.data?.close?.()}
+}
+export function attachHairAtHead(root,avatar,head){
+ let body;
+ avatar.getObjectByName('Body')?.traverse(n=>{if(!body&&n.isSkinnedMesh)body=n});
+ const i=body?.skeleton.bones.indexOf(head)??-1;
+ if(i<0)throw Error('找不到麻薯头部绑定骨骼');
+ // Model-space rest mesh attaches without snapping to head's origin while the avatar is animated.
+ const pivot=new T.Group();pivot.name='MochiHairAttachment';
+ body.skeleton.boneInverses[i].decompose(pivot.position,pivot.quaternion,pivot.scale);
+ head.add(pivot);pivot.add(root);
+ return pivot;
+}
+export async function fitLocalHair(file,avatar,head){
+ if(!file||file.size>8*1024*1024)throw Error('请选择麻薯专用短发 GLB');
+ const bytes=await file.arrayBuffer(),urls=new Set(),manager=new T.LoadingManager();
+ manager.setURLModifier(url=>{if(!url.startsWith('blob:'))throw Error('发型禁止请求外部资源');urls.add(url);return url});
+ let root,pivot;
+ try{
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(hash!==FITTED_HAIR_SHA256)throw Error('请选择已适配的铂金短发试装版');
+  ({scene:root}=await new GLTFLoader(manager).parseAsync(bytes,''));
+ }finally{new Uint8Array(bytes).fill(0);for(const u of urls)URL.revokeObjectURL(u)}
+ try{
+  const rigs=new Set(),materials=new Set();let meshes=0;
+  root.traverse(n=>{if(n.isSkinnedMesh){meshes++;n.frustumCulled=false;for(const b of n.skeleton.bones)rigs.add(b);for(const m of [].concat(n.material))materials.add(m)}});
+  if(meshes!==1||rigs.size!==25)throw Error('发型骨骼数量不匹配');
+  pivot=attachHairAtHead(root,avatar,head);
+  const swing=[...rigs].filter(b=>b.parent?.isBone&&/front|side|back/i.test(b.name)).map((b,i)=>({b,rest:b.quaternion.clone(),phase:i*.71}));
+  const axis=new T.Vector3(0,0,1),q=new T.Quaternion();
+  let time=0,energy=0,removed=false;
+  return {
+   setColor(color){if(/^#[0-9a-f]{6}$/i.test(color))for(const m of materials)m.color.set(color)},
+   setVisible(v){pivot.visible=Boolean(v)},
+   tick(dt,moving){dt=Math.max(0,Math.min(dt,.1));time+=dt;energy=T.MathUtils.lerp(energy,moving?1:0,1-Math.exp(-dt*6));for(const {b,rest,phase} of swing)b.quaternion.copy(rest).multiply(q.setFromAxisAngle(axis,Math.sin(time*4+phase)*(.004+energy*.014)))},
+   dispose(){if(removed)return;removed=true;release(root);pivot.removeFromParent()}
+  };
+ }catch(e){release(root);pivot?.removeFromParent();throw e}
+}

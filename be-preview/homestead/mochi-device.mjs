@@ -57,3 +57,7 @@ export const forgetMochi=()=>forget(KEY);
 export const rememberPig=file=>remember(file,'pig');
 export const restorePig=()=>restore('pig','麻薯小猪卫衣-试穿版.glb');
 export const forgetPig=()=>forget('pig');
+
+export const rememberHair=file=>remember(file,'platinum-hair');
+export const restoreHair=()=>restore('platinum-hair','麻薯铂金短发-试装版.glb');
+export const forgetHair=()=>forget('platinum-hair');
