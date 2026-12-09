@@ -1,6 +1,6 @@
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {fitLocalHair} from './local-hair.mjs?v=8';
+import {fitLocalHair} from './local-hair.mjs?v=9';
 import {fitLocalPig} from './local-outfit.mjs?v=1';
 import {fitLocalSailor} from './local-sailor.mjs?v=2';
 
@@ -77,16 +77,18 @@ export async function loadLocalMochi(file){
   const old=new T.Vector3(),next=new T.Vector3();
   const expressionWeight=(pair,name)=>T.MathUtils.lerp(pair[0].expressions[name]??0,pair[1].expressions[name]??0,pair[2]);
   let released=false,outfit=null,fitting=false,outfitRequest=0;
-  let hair=null,hairRequest=0,hairColor="#ffffff",hairParts={};
-  async function wearHair(file){
+  let hairRequest=0,hairColor="#ffffff",hairParts={};const hairs=new Map();
+  function updateHairParts(style,asset){asset.setParts(Object.fromEntries(Object.entries(hairParts).map(([part,choice])=>[part,{...choice,enabled:choice.enabled!==false&&(!choice.style||choice.style===style)}])))}
+  function showHair(visible){for(const asset of hairs.values())asset.setVisible(visible)}
+  async function wearHair(file,style='platinum'){
    if(released)throw Error("请先加载麻薯");
-   const id=++hairRequest;const candidate=await fitLocalHair(file,group,bones.get("head"));
+   const id=++hairRequest;const candidate=await fitLocalHair(file,group,bones.get("head"),style);
    if(released||id!==hairRequest){candidate.dispose();return false}
-   hair?.dispose();hair=candidate;hair.setColor(hairColor);hair.setParts(hairParts);hair.setVisible(!outfit?.hideHair);return true;
+   hairs.get(style)?.dispose();hairs.set(style,candidate);candidate.setColor(hairColor);updateHairParts(style,candidate);candidate.setVisible(!outfit?.hideHair);return true;
   }
-  function removeHair(){hairRequest++;hair?.dispose();hair=null}
-  function tintHair(color){hairColor=color;hair?.setColor(color)}
-  function setHairParts(value){hairParts=value;hair?.setParts(value)}
+  function removeHair(){hairRequest++;for(const asset of hairs.values())asset.dispose();hairs.clear()}
+  function tintHair(color){hairColor=color;for(const asset of hairs.values())asset.setColor(color)}
+  function setHairParts(value){hairParts=value;for(const [style,asset] of hairs)updateHairParts(style,asset)}
   function customizeAppearance(value){
    scene.traverse(n=>{if(!n.isMesh)return;for(const m of [].concat(n.material??[])){
     if(/_SKIN/.test(m.name))m.color.set(value.mochiSkin);
@@ -102,20 +104,20 @@ export async function loadLocalMochi(file){
    try{
     const candidate=await fitLocalPig(file,group);
     if(released||id!==outfitRequest){candidate.dispose();return false}
-    outfit=candidate;outfit.hideHair=true;hair?.setVisible(false);return true;
+    outfit=candidate;outfit.hideHair=true;showHair(false);return true;
    }finally{fitting=false}
   }
   async function wearSailor(file,parts={},color='white'){
    if(released||fitting)throw Error("服装正在加载或角色已卸载");
    undress();const id=++outfitRequest;fitting=true;
-   try{const candidate=await fitLocalSailor(file,group);if(released||id!==outfitRequest){candidate.dispose();return false}try{candidate.setParts(parts);candidate.setColor(color)}catch(e){candidate.dispose();throw e}outfit=candidate;hair?.setVisible(true);return true}finally{fitting=false}
+   try{const candidate=await fitLocalSailor(file,group);if(released||id!==outfitRequest){candidate.dispose();return false}try{candidate.setParts(parts);candidate.setColor(color)}catch(e){candidate.dispose();throw e}outfit=candidate;showHair(true);return true}finally{fitting=false}
   }
   function setSailorParts(parts){outfit?.setParts?.(parts)}
   function setSailorColor(color){outfit?.setColor?.(color)}
-  function undress(){outfitRequest++;outfit?.dispose();outfit=null;hair?.setVisible(true)}
+  function undress(){outfitRequest++;outfit?.dispose();outfit=null;showHair(true)}
   function tick(dt,moving,distance=0){
    if(released)return;
-   hair?.tick(dt,moving);
+   for(const asset of hairs.values())asset.tick(dt,moving);
    const mode=moving?'walk':'idle';
    if(mode!==target){current=target;oldClock=clock;target=mode;clock=0;blend=0}
    clock+=moving?distance/motion.walkSpeedMetersPerSecond:dt;

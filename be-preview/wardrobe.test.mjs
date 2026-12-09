@@ -42,3 +42,7 @@ test('local palette retains alpha, leaves unsupported materials unchanged, and g
  for(const a of [pink,black]){assert.equal(a[3],255);assert.equal(a[7],128);assert.deepEqual(a.slice(8),white.slice(8))}
  const original=white.slice();assert.equal(recolorPixels('pink','accessory',original,3,1),false);assert.deepEqual(original,white);
 });
+test('usagi can be mixed with platinum and independently save each original palette',()=>{
+ const look=normalizeLook({mochiHairFront:'platinum',mochiHairMiddle:'none',mochiHairBack:'usagi',mochiBackPalette:'pink',mochiMiddlePalette:'invalid'});
+ assert.equal(look.mochiHairBack,'usagi');assert.equal(look.mochiHairFront,'platinum');assert.equal(look.mochiHairMiddle,'none');assert.equal(look.mochiBackPalette,'pink');assert.equal(look.mochiMiddlePalette,'white');assert.deepEqual(normalizeLook(look),look);
+});
