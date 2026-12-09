@@ -1,2 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {trialTime,trialFormation,pairTrials,soloTrials} from './rehearsal.mjs';import {photoPoses} from './pair-catalog.mjs';
-test('rehearsal has all canonical pair actions, playback and pause do not mutate real position',()=>{assert.ok(photoPoses.every(x=>pairTrials.includes(x)));assert.ok(soloTrials.includes('挥手'));const origin={x:2,z:3,feet:4,yaw:1};const c={pose:'面对面拥抱',speed:.5,loop:false,spacing:1};const p=trialFormation(origin,[1.063,1.063],c,1.5);assert.equal(p[0].feet,4);assert.equal(p[1].yaw-p[0].yaw,Math.PI);assert.deepEqual(origin,{x:2,z:3,feet:4,yaw:1});assert.equal(trialTime(1,.5,c),1.25);assert.equal(trialTime(1,2,{...c,paused:true}),1);assert.equal(trialTime(3.9,.4,{...c,speed:1,loop:true}).toFixed(1),'0.3')});
+test('rehearsal has all canonical pair actions, playback and pause do not mutate real position',()=>{assert.ok(photoPoses.every(x=>pairTrials.includes(x)));assert.deepEqual(soloTrials,['肩并肩比耶','双人拼心','单手托脸','双手捧脸']);const origin={x:2,z:3,feet:4,yaw:1};const c={pose:'面对面拥抱',speed:.5,loop:false,spacing:1};const p=trialFormation(origin,[1.063,1.063],c,1.5);assert.equal(p[0].feet,4);assert.equal(p[1].yaw-p[0].yaw,Math.PI);assert.deepEqual(origin,{x:2,z:3,feet:4,yaw:1});assert.equal(trialTime(1,.5,c),1.25);assert.equal(trialTime(1,2,{...c,paused:true}),1);assert.equal(trialTime(3.9,.4,{...c,speed:1,loop:true}).toFixed(1),'0.3')});
+
+test('photo library has exactly seven short labels and solo subset; embrace approaches and releases',async()=>{
+ const {actionLabel,pairSpec}=await import('./pair-catalog.mjs');
+ assert.deepEqual(pairTrials.map(actionLabel),['比耶','比心','拥抱','背抱','单手托头','双手托头','摸头']);
+ assert.deepEqual(soloTrials.map(actionLabel),['比耶','比心','单手托头','双手托头']);
+ for(const pose of ['面对面拥抱','背后拥抱']){
+  const c={pose,heading:0,spacing:1},origin={x:0,z:0,feet:0,yaw:0};
+  const gap=t=>{const [a,b]=trialFormation(origin,[1.063,1.063],c,t);return Math.hypot(a.x-b.x,a.z-b.z)};
+  assert.ok(gap(0)>gap(1.5)+.10);assert.ok(gap(pairSpec(pose).duration+.8)>gap(1.5)+.10);
+ }
+});

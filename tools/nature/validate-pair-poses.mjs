@@ -1,13 +1,32 @@
+import {trialFormation,trialTime,soloTrials} from '../../be-preview/homestead/rehearsal.mjs';
+import {pairSpacing} from '../../be-preview/homestead/pair-spacing.mjs';
 import fs from 'node:fs';import * as T from '../../be-preview/park-vendor/three.module.js';import {createMotionRig} from '../../be-preview/homestead/motion-rig.mjs';import {applyPairPose} from '../../be-preview/homestead/pair-pose.mjs';import {photoPoses,pairSpec} from '../../be-preview/homestead/pair-catalog.mjs';
 const file=fs.readFileSync(process.argv[2]);const j=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)));const human=j.extensions.VRMC_vrm.humanoid.humanBones;const motion=JSON.parse(fs.readFileSync(new URL('../../be-preview/homestead/mochi-motion-v1.json',import.meta.url))).clips.idle.samples[0];
-function actor(x,z,yaw){const group=new T.Group(),nodes=j.nodes.map(n=>{const o=new T.Bone();if(n.translation)o.position.fromArray(n.translation);if(n.rotation)o.quaternion.fromArray(n.rotation);if(n.scale)o.scale.fromArray(n.scale);return o});j.nodes.forEach((n,i)=>n.children?.forEach(c=>nodes[i].add(nodes[c])));for(const n of j.scenes[j.scene??0].nodes)group.add(nodes[n]);group.position.set(x,0,z);group.rotation.y=yaw;group.updateMatrixWorld(true);const bones=new Map(Object.entries(human).map(([k,v])=>[k,nodes[v.node]]));const rest=new Map([...bones].map(([k,b])=>[k,b.quaternion.clone()]));for(const [k,b] of bones){const rot=motion.rotations[k];if(rot)b.quaternion.multiply(new T.Quaternion().fromArray(rot))}group.updateMatrixWorld(true);const rig=createMotionRig(group,bones,rest);return {group,rig:()=>rig,dimensions:()=>({height:1.063,radius:.24}),setGaze(){},bones,nodes}};
+function actor(x,z,yaw){const group=new T.Group(),nodes=j.nodes.map(n=>{const o=new T.Bone();if(n.translation)o.position.fromArray(n.translation);if(n.rotation)o.quaternion.fromArray(n.rotation);if(n.scale)o.scale.fromArray(n.scale);return o});j.nodes.forEach((n,i)=>n.children?.forEach(c=>nodes[i].add(nodes[c])));for(const n of j.scenes[j.scene??0].nodes)group.add(nodes[n]);group.position.set(x,0,z);group.rotation.y=yaw;group.updateMatrixWorld(true);const bones=new Map(Object.entries(human).map(([k,v])=>[k,nodes[v.node]]));const rest=new Map([...bones].map(([k,b])=>[k,b.quaternion.clone()]));const rig=createMotionRig(group,bones,rest);for(const [k,b] of bones){const rot=motion.rotations[k];if(rot)b.quaternion.multiply(new T.Quaternion().fromArray(rot))}group.updateMatrixWorld(true);return {group,rig:()=>rig,dimensions:()=>({height:1.063,radius:.24}),setGaze(){},bones,nodes}};
 let failures=0;
-for(const name of photoPoses){const spec=pairSpec(name),d=spec.spacing*1.063,side=['side','bed'].includes(spec.layout),a=actor(0,0,0),b=actor(side?d:0,side?0:spec.layout==='rear'?-d:d,spec.layout==='face'?Math.PI:0);if(spec.layout==='bed')for(const actor of [a,b]){actor.group.rotation.x=Math.PI/2;actor.group.position.y=.53;actor.group.updateMatrixWorld(true)}const e=applyPairPose([a,b],spec,spec.motion==='invite-hug'?1.8:1.25,1);if(!Number.isFinite(e)||e>=.09)failures++;console.log(`${name}: ${e.toFixed(3)} m`)}
+for(const name of photoPoses){const spec=pairSpec(name),p=trialFormation({x:0,z:0,feet:0,yaw:0},[{height:1.063,headWidth:.382,torsoDepth:.15},{height:1.063,headWidth:.382,torsoDepth:.15}],{pose:name,heading:0,spacing:1},1.5),aa=p.map(p=>actor(p.x,p.z,p.yaw));const e=applyPairPose(aa,spec,1.5,1);if(!Number.isFinite(e)||e>=.025)failures++;console.log(name+': '+e.toFixed(3)+' m')}
 if(failures)throw Error(`${failures} pair contacts failed`);
-console.log('25 actual VRM skeletal pose checks passed. Non-contact poses are finite checks, not collision guarantees.');
+console.log('7 actual VRM skeletal pose checks passed (25 mm contact limit). These checks are not a mesh-collision guarantee.');
 
-import {trialFormation,trialTime,soloTrials} from '../../be-preview/homestead/rehearsal.mjs';
+
 import {applyPhotoPose} from '../../be-preview/homestead/photo-poses.mjs';
 for(const name of photoPoses){const spec=pairSpec(name),t=spec.motion==='invite-hug'?1.8:1.25,c={pose:name,heading:0,spacing:1,paused:true};const ps=trialFormation({x:0,z:0,feet:0,yaw:0},[1.063,1.063],c,t);const aa=ps.map(p=>actor(p.x,p.z,p.yaw));if(spec.layout==='bed')for(const a of aa){a.group.rotation.x=Math.PI/2;a.group.position.y=.53;a.group.updateMatrixWorld(true)}const e=applyPairPose(aa,spec,t,1);if(!Number.isFinite(e)||e>=.09)throw Error('Rehearsal contact '+name+': '+e);if(trialTime(t,.4,c)!==t)throw Error('Pause drifts');}
+for(const name of ['单手托脸','双手捧脸']){
+ const a=actor(0,0,0);applyPhotoPose(a,null,name,0,1.5,1,{position:new T.Vector3(0,1,3)},'natural');
+ for(const side of name==='双手捧脸'?['left','right']:['right']){
+  const p=a.rig().palmFrame(side),jaw=a.rig().headSurface(side+'Jaw');
+  if(p.normal.y<.30||p.palm.distanceTo(jaw)>.03)throw Error('Jaw palm orientation/position '+name+' '+side);
+ }
+}
 for(const name of soloTrials){const a=actor(0,0,0);applyPhotoPose(a,null,name,0,1,1,{position:new T.Vector3(0,1,3)},'camera');a.rig().gesture(name,1,1);if([...a.bones.values()].some(b=>!b.quaternion.toArray().every(Number.isFinite)))throw Error('Solo pose invalid '+name)}
-console.log('25 rehearsal pair contacts and '+soloTrials.length+' actual-skeleton solo poses passed.');
+console.log('7 rehearsal pair contacts and '+soloTrials.length+' actual-skeleton solo poses passed.');
+const out=process.env.POSE_EXPORT;
+if(out){fs.mkdirSync(out,{recursive:true});const n=file.readUInt32LE(12),bin=file.subarray(20+n+8);
+ for(const [index,name] of photoPoses.entries()){
+  const spec=pairSpec(name),p=trialFormation({x:0,z:0,feet:0,yaw:0},[{height:1.063,headWidth:.382,torsoDepth:.15},{height:1.063,headWidth:.382,torsoDepth:.15}],{pose:name,heading:0,spacing:1},1.5);
+  const aa=p.map(p=>actor(p.x,p.z,p.yaw));applyPairPose(aa,spec,1.5,1);
+  const g=structuredClone(j);delete g.extensions;delete g.animations;delete g.extensionsRequired;g.extensionsUsed=(g.extensionsUsed??[]).filter(n=>!n.startsWith('VRMC'));g.nodes=[];g.skins=[];g.scenes=[{nodes:[]}];g.scene=0;
+  for(const a of aa){const offset=g.nodes.length,so=g.skins.length;for(const [i,nd] of j.nodes.entries()){const x=structuredClone(nd),b=a.nodes[i];delete x.extensions;x.translation=b.position.toArray();x.rotation=b.quaternion.toArray();x.scale=b.scale.toArray();if(x.children)x.children=x.children.map(c=>c+offset);if(x.skin!==undefined)x.skin+=so;g.nodes.push(x)}for(const sk of j.skins){const x=structuredClone(sk);x.joints=x.joints.map(i=>i+offset);if(x.skeleton!==undefined)x.skeleton+=offset;g.skins.push(x)}g.scenes[0].nodes.push(g.nodes.length);g.nodes.push({name:'actor',children:j.scenes[j.scene??0].nodes.map(i=>i+offset),translation:a.group.position.toArray(),rotation:a.group.quaternion.toArray()})}
+  const js=Buffer.from(JSON.stringify(g));const padded=Buffer.concat([js,Buffer.alloc((4-js.length%4)%4,32)]),h=Buffer.alloc(20),bh=Buffer.alloc(8);h.write('glTF');h.writeUInt32LE(2,4);h.writeUInt32LE(20+padded.length+8+bin.length,8);h.writeUInt32LE(padded.length,12);h.write('JSON',16);bh.writeUInt32LE(bin.length,0);bh.write('BIN\0',4);fs.writeFileSync(out+'/'+index+'.glb',Buffer.concat([h,padded,bh,bin]));
+ }
+}

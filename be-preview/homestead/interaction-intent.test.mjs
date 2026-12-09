@@ -19,6 +19,6 @@ test('one numerical axis or relationship status does not grant intimate consent'
 test('autonomous suggestions use actual state rather than random relationship rewards',()=>{
  assert.equal(spontaneousIntent(role()),null);assert.equal(spontaneousIntent(role({mood:rows(['疲惫',80])})),'并肩坐在草地上');assert.equal(spontaneousIntent(role({motivation:[{label:'陪伴',value:95},{text:'需要独处'}]})),null);
 });
-test('all 25 distinct actions map to a full-body motion spec, with old aliases retained',()=>{
- assert.equal(new Set(photoPoses).size,25);assert.equal(new Set(photoPoses.map(n=>pairSpec(n).motion)).size,25);assert.equal(pairSpec('拥抱').name,'面对面拥抱');assert.ok(pairActions.includes('并肩散步'));
+test('all seven distinct actions map to a full-body motion spec, with old aliases retained',()=>{
+ assert.equal(new Set(photoPoses).size,7);assert.equal(new Set(photoPoses.map(n=>pairSpec(n).motion)).size,7);assert.equal(pairSpec('拥抱').name,'面对面拥抱');assert.ok(pairActions.includes('并肩散步'));
 });

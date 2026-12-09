@@ -1,7 +1,8 @@
+import {ease} from './motion-rig.mjs?v=6';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {pairSpacing} from './pair-spacing.mjs';
-import {pairSpec,photoPoses} from './pair-catalog.mjs?v=3';
-export const soloTrials=['肩并肩比耶','双人拼心','单手托脸','双手捧脸','歪头贴贴','开心大笑','并肩坐在草地上','一起蹦跳','自然行走抓拍','挥手','点头','摇头','伸懒腰','打哈欠','揉眼睛','摊倒','聊天','拾取','蹲下','抚摸宠物','浇水','采摘','种植','锄地','除草','挖掘','站立'];
+import {pairSpacing} from './pair-spacing.mjs?v=2';
+import {pairSpec,photoPoses} from './pair-catalog.mjs?v=4';
+export {soloPhotoPoses as soloTrials} from './pair-catalog.mjs?v=4';
 export const pairTrials=photoPoses;
 export function flatTrialOrigin(world,origins,dimensions){
  const limit=world.terrain.exploreRadius??150;
@@ -23,7 +24,11 @@ export function trialFormation(origin,heights,config,t){
  const side=spec?.layout==='side'||spec?.layout==='bed',rear=spec?.layout==='rear',bearing=side?yaw+Math.PI/2:yaw;
  const turn=spec?.motion==='spin'?Math.max(0,t-.55)*1.45:0,travel=['walk','hand-walk'].includes(spec?.motion)?Math.sin(t*.85)*.7:0;
  return heights.map((_,i)=>{
-  const offset=heights.length===1?0:(i-.5)*spacing+(spec?.motion==='invite-hug'&&i===1?.42*Math.max(0,1-t/1.35):0);
-  return {...origin,x:origin.x+Math.sin(bearing+turn)*offset+Math.sin(yaw)*travel,z:origin.z+Math.cos(bearing+turn)*offset+Math.cos(yaw)*travel,yaw:yaw+turn+(i&&!side&&!rear?Math.PI:0)+(rear?Math.PI:0)};
+  const open=['hug','rear-hug'].includes(spec?.motion)? .12*(1-ease((t-.1)/.8)*(1-ease((t-(spec?.duration??3.2))/.55))):0;
+  const offset=heights.length===1?0:(i-.5)*(spacing+open)+(spec?.motion==='invite-hug'&&i===1?.42*Math.max(0,1-t/1.35):0);
+  const stagger=['hug','rear-hug'].includes(spec?.motion)?(i-.5)*(spec.motion==='hug'?-.068:.057):0;
+  return {...origin,x:origin.x+Math.cos(yaw)*stagger+Math.sin(bearing+turn)*offset+Math.sin(yaw)*travel,z:origin.z-Math.sin(yaw)*stagger+Math.cos(bearing+turn)*offset+Math.cos(yaw)*travel,yaw:yaw+turn+(i&&!side&&!rear?Math.PI:0)+(rear?Math.PI:0)};
  });
 }
+
+export function trialWeight(pose,time){return ease(time/.45)*(1-ease((time-(pairSpec(pose)?.duration??3.2))/.55))}

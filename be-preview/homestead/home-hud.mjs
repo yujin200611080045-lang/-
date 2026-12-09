@@ -1,11 +1,11 @@
-import {actionLabel} from './pair-catalog.mjs?v=3';
-import {soloTrials,pairTrials} from './rehearsal.mjs?v=4';
+import {actionLabel} from './pair-catalog.mjs?v=4';
+import {soloTrials,pairTrials} from './rehearsal.mjs?v=5';
 import {pairError} from './pair-errors.mjs';
-import {completedEvent} from './household.mjs?v=7';
+import {completedEvent} from './household.mjs?v=8';
 import {companionModes} from './companion.mjs';
-import {photoPoses,expressions} from './photo-poses.mjs?v=5';
+import {photoPoses,expressions} from './photo-poses.mjs?v=6';
 import {savePhoto,listPhotos,deletePhoto,downloadPhoto,chatPhoto} from './photo-album.mjs?v=2';
-import {willingness,guestActions} from './household.mjs?v=7';
+import {willingness,guestActions} from './household.mjs?v=8';
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export function installHomeHUD({stage,identity,primary,world,party,roster,invite,asset,look,notice,closePanels,viewMode,chooseView,settings,orientation,reset,decorate,locator,photoBar,signal}){
@@ -61,7 +61,7 @@ export function installHomeHUD({stage,identity,primary,world,party,roster,invite
 
   label('摄影模式',select([['self','单人自拍'],['pair','双人自拍'],['free','第三人称摄影']],async value=>{if(value==='pair'){const guests=cards().filter(p=>roster()[p.key]);if(!guests.length){notice('请先邀请角色');return}await startPhoto(guests[0].key)}else{world().cancelPair();for(const k of photo.keys)world().actorStop(k,true);photo.keys=[primary()];photo.free=value==='free';photo.pose=photoPoses[0];updatePhoto();kind='';photoSettings()}},photo.keys.length>1?'pair':photo.free?'free':'self'));
   if(photo.keys.length>1)label('合照角色',select(cards().filter(p=>roster()[p.key]).map(p=>[p.key,p.name]),key=>startPhoto(key),photo.keys[1]));
-  const poseSelect=label('姿势',select((photo.keys.length>1?photoPoses:photoPoses.filter(p=>['肩并肩比耶','单手托脸','双手捧脸','开心大笑','一起蹦跳'].includes(p))).map(p=>[p,actionLabel(p)]),async pose=>{if(!await changePose(pose)&&photo)poseSelect.value=photo.pose},photo.pose));
+  const poseSelect=label('姿势',select((photo.keys.length>1?photoPoses:soloTrials).map(p=>[p,actionLabel(p)]),async pose=>{if(!await changePose(pose)&&photo)poseSelect.value=photo.pose},photo.pose));
   photoControls.append(button('重新播放当前动作',()=>changePose(photo.pose)));
   label('动作模式',select([['dynamic','动态抓拍'],['freeze','静态定格']],v=>{photo.freeze=v==='freeze';updatePhoto()},photo.freeze?'freeze':'dynamic'));
   }else if(photoTab==='expression'){

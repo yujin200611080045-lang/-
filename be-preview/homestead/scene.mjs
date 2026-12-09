@@ -1,17 +1,17 @@
 import {photoBudget,captureFrame} from './photo-budget.mjs';
-import {trialTime,trialFormation,flatTrialOrigin} from './rehearsal.mjs?v=4';
+import {trialTime,trialFormation,flatTrialOrigin,trialWeight} from './rehearsal.mjs?v=5';
 import {seasonPreview} from './ecology.mjs?v=4';
 import {localPoint as screenPoint} from './island-orientation.mjs?v=1';
 import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=3';
 import {safeActorPose,readActorPose,cameraArm} from './avatar-navigation.mjs?v=3';
-import {createCharacter3D} from './character-3d.mjs?v=104';
-import {createPairAnimator} from './pair-animation.mjs?v=6';
-import {applyPairPose} from './pair-pose.mjs?v=5';
-import {pairSpec} from './pair-catalog.mjs?v=3';
+import {createCharacter3D} from './character-3d.mjs?v=105';
+import {createPairAnimator} from './pair-animation.mjs?v=7';
+import {applyPairPose} from './pair-pose.mjs?v=6';
+import {pairSpec} from './pair-catalog.mjs?v=4';
 import {renderPhotoDepth} from './photo-depth.mjs?v=2';
-import {applyPhotoPose} from './photo-poses.mjs?v=5';
+import {applyPhotoPose} from './photo-poses.mjs?v=6';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=10';
@@ -26,7 +26,7 @@ import {createAmbience} from './ambience.mjs?v=3';
 import {createWater} from './water.mjs?v=13';
 import {createWaterside} from './waterside.mjs?v=2';
 import {createWorld} from './world.mjs?v=14';
-import {qualityProfiles} from './state.mjs?v=30';
+import {qualityProfiles} from './state.mjs?v=31';
 import {createWalkingCamera} from './walk.mjs?v=100';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=9';
@@ -373,7 +373,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   function frameTrial(){if(!rehearsal)return;const {origin,config,actors}=rehearsal,h=Math.max(...actors.map(a=>a.dimensions().height));orbit.camera.fov=config.fov;orbit.camera.updateProjectionMatrix();orbit.focusActor(origin.x,origin.feet+h*(pairSpec(config.pose)?.motion==='prone'?config.height*.5:config.height),origin.z,Math.max(.8,config.distance),config.angle,config.elevation);dirty=true}
   function tickTrial(dt){const r=rehearsal;if(!r?.ready)return;const {actors,config,origin}=r;r.time=trialTime(r.time,dt,config);const points=trialFormation(origin,actors.map(a=>({ ...a.dimensions(),...a.rig()?.measure?.()})),config,r.time);
    for(const [i,a] of actors.entries()){const p=points[i];a.previewPose(p,p.yaw,config.paused?0:dt*config.speed,config.pose,config.expressions[i]??'auto');a.group.visible=true;if(config.gaze[i]==='camera')a.setGaze(camera.camera.position);else if(config.gaze[i]==='partner'&&actors[1-i])a.setGaze(actors[1-i].rig()?.head());else a.setGaze(null)}
-   const spec=pairSpec(config.pose);if(actors.length===2&&spec){applyPairPose(actors,spec,r.time,Math.min(1,r.time/.45))}else{const a=actors[0];applyPhotoPose(a,null,config.pose,0,r.time,Math.min(1,r.time/.45),camera.camera,config.gaze[0]);a.rig()?.gesture?.(config.pose,r.time,Math.min(1,r.time/.35))}
+   const spec=pairSpec(config.pose);if(actors.length===2&&spec){applyPairPose(actors,spec,r.time,trialWeight(config.pose,r.time))}else{const a=actors[0];applyPhotoPose(a,null,config.pose,0,r.time,trialWeight(config.pose,r.time),camera.camera,config.gaze[0])}
   }
   return {
    async startRehearsal(config,looks,file){endTrial();if(!character.rig())throw Error('请先在角色设置加载麻薯素体');const token=++trialRequest;const actual=character.snapshot().at;if(!actual)throw Error('人物尚未加载');let origin=flatTrialOrigin(world,[actual,spawnPoint],character.dimensions()),floor=null;
