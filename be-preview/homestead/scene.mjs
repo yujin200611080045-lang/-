@@ -1,4 +1,4 @@
-import {createCharacter3D} from './character-3d.mjs?v=1';
+import {createCharacter3D} from './character-3d.mjs?v=3';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=7';
@@ -218,6 +218,8 @@ export function mountIsland(stage,state,signal,onStatus){
    characterEnable(value){character.enable(value,camera.placement());dirty=true},
    characterGo(x,y){return character.go(ground(x,y))},
    characterLook(value){character.setLook(value);dirty=true},
+   characterLocal(file){return character.useLocal(file,camera.placement())},
+   characterOriginal(){character.useOriginal(camera.placement())},
    snapshotAnimals(next){
     const outdoor=outdoorOf(next);
     if(!outdoor.animals.length)return next;

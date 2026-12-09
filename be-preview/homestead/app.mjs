@@ -1,6 +1,6 @@
 import {normalizeLook} from '../avatar-look.mjs';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=1';
-import {mountIsland} from './scene.mjs?v=20';
+import {mountIsland} from './scene.mjs?v=22';
 import {attachOutdoor} from './outdoor-ui.mjs?v=5';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=19';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
@@ -31,7 +31,7 @@ export function startHomestead(stage,{home,save,signal}){
   '<button type="button" data-walk-defaults>恢复第一人称默认设置</button></fieldset>';
  formStatus.before(walkPanel);
  const characterPanel=document.createElement('details');
- characterPanel.innerHTML='<summary>3D人物与衣柜</summary><label><input type="checkbox" data-character-enabled> 显示人物</label><label>服装 <select data-look="outfit"><option value="casual">短袖短裤</option><option value="long">长袖长裤</option></select></label><label>上衣 <input type="color" data-look="topColor"></label><label>下装 <input type="color" data-look="bottomColor"></label><label>鞋子 <input type="color" data-look="shoes"></label><p>浏览模式点击地面移动。保存设置后保留穿搭。</p>';
+ characterPanel.innerHTML='<summary>3D人物与衣柜</summary><label><input type="checkbox" data-character-enabled> 显示人物</label><label>服装 <select data-look="outfit"><option value="casual">短袖短裤</option><option value="long">长袖长裤</option></select></label><label>上衣 <input type="color" data-look="topColor"></label><label>下装 <input type="color" data-look="bottomColor"></label><label>鞋子 <input type="color" data-look="shoes"></label><p>浏览模式点击地面移动。保存设置后保留穿搭。</p><label>本地麻薯素体（实验） <input type="file" accept=".vrm" data-local-vrm></label><button type="button" data-original-avatar>清除本地模型并切回原创素体</button><p data-local-status role="status">VRM 仅在当前页面内存中读取，不上传、不保存到存档或缓存，也没有模型导出功能。退出家园或切回原创素体后释放模型；重新打开需再次选择。原有衣柜不适用于此候选素体。</p>';
  formStatus.before(characterPanel);
  const characterToggle=characterPanel.querySelector('[data-character-enabled]');
  const lookControls=[...characterPanel.querySelectorAll('[data-look]')];
@@ -40,6 +40,17 @@ export function startHomestead(stage,{home,save,signal}){
  syncCharacter();
  characterToggle.addEventListener('change',()=>world?.characterEnable(characterToggle.checked),{signal});
  for(const el of lookControls)el.addEventListener('input',()=>{characterLook=normalizeLook({...characterLook,[el.dataset.look]:el.value});world?.characterLook(characterLook)},{signal});
+ const localFile=characterPanel.querySelector('[data-local-vrm]'),localStatus=characterPanel.querySelector('[data-local-status]'),originalButton=characterPanel.querySelector('[data-original-avatar]');
+ let localSelected=false,localRequest=0;
+ function localOptions(active){localSelected=active;for(const el of lookControls)el.disabled=active}
+ localFile.addEventListener('change',async()=>{
+  const file=localFile.files?.[0];localFile.value='';if(!file||!world)return;
+  const id=++localRequest;localStatus.textContent='正在读取并校验本地 VRM…';localFile.disabled=true;
+  try{const info=await world.characterLocal(file);if(signal.aborted||id!==localRequest||!info)return;localOptions(true);characterToggle.checked=true;world.characterEnable(true);localStatus.textContent='已加载 '+info.name+' · '+info.boneCount+' 根人体映射骨骼 · 本地实验；请保存显示人物设置。'}
+  catch(e){if(!signal.aborted&&id===localRequest)localStatus.textContent='导入失败：'+e.message+'（保留当前人物）'}
+  finally{if(!signal.aborted&&id===localRequest)localFile.disabled=false}
+ },{signal});
+ originalButton.addEventListener('click',()=>{localRequest++;localFile.disabled=false;world?.characterOriginal();localOptions(false);localStatus.textContent='已释放本地模型并切回原创人物。';},{signal});
  let characterTap=null;
  canvas.addEventListener('pointerdown',e=>{if(characterToggle.checked&&!firstPerson&&!stage.dataset.buildMode&&!world?.isHarvesting)characterTap={id:e.pointerId,x:e.clientX,y:e.clientY};else characterTap=null},{signal});
  canvas.addEventListener('pointerup',e=>{const p=characterTap;characterTap=null;if(p&&p.id===e.pointerId&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<7){if(!world?.characterGo(e.clientX,e.clientY))announce(stage,'该位置暂时不可到达')}},{signal});
@@ -157,6 +168,7 @@ export function startHomestead(stage,{home,save,signal}){
    saving=false;
    controls.forEach(control=>{control.disabled=false});
    clearButton.disabled=!confirmClear.checked;
+   if(localSelected)for(const el of lookControls)el.disabled=true;
   }
  };
  async function commitIsland(next,events,options){

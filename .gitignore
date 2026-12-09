@@ -1,0 +1,5 @@
+# Restricted VRoid source and model assets: keep out of the public project.
+*.[vV][rR][mM]
+*.[vV][rR][oO][iI][dD]
+**/private-avatar-assets/
+**/restricted-avatar-assets/

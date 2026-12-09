@@ -1,0 +1,92 @@
+import * as T from '../park-vendor/three.module.js';
+import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
+
+// Exact evaluated local model. Never fetch or bundle the author's model file.
+export const MOCHI_SHA256='47c1868bb9ed8e1dcea777433b601d78d084b03e8bd019a21d03ca018219753e';
+export function readLocalVrm(bytes){
+ const v=new DataView(bytes);
+ if(bytes.byteLength<20||v.getUint32(0,true)!==0x46546c67||v.getUint32(4,true)!==2||v.getUint32(8,true)!==bytes.byteLength||v.getUint32(16,true)!==0x4e4f534a)throw Error('需要完整的 VRM 1.0 文件');
+ const size=v.getUint32(12,true);if(size>bytes.byteLength-20)throw Error('VRM 文件损坏');
+ const json=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,size)));
+ const vrm=json.extensions?.VRMC_vrm;
+ if(vrm?.specVersion!=='1.0'||!vrm.humanoid?.humanBones)throw Error('需要 VRM 1.0 人形模型');
+ if([...json.buffers??[],...json.images??[]].some(x=>x.uri!==undefined))throw Error('仅支持内嵌贴图的本地 VRM，不加载外部资源');
+ return {json,vrm};
+}
+function disposeScene(scene){
+ if(!scene)return;
+ scene.removeFromParent();
+ const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
+ scene.traverse(n=>{if(n.isMesh){geometries.add(n.geometry);for(const m of [].concat(n.material??[])){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}}if(n.isSkinnedMesh)skeletons.add(n.skeleton)});
+ for(const s of skeletons)s.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures){t.dispose();t.source?.data?.close?.()}
+}
+let motionPromise;
+function getMotion(){return motionPromise??=fetch(new URL('./mochi-motion-v1.json?v=1',import.meta.url),{redirect:'error',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('动作文件加载失败');return r.json()}).catch(e=>{motionPromise=null;throw e})}
+export async function loadLocalMochi(file){
+ if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
+ // The file never enters FormData, save data, CacheStorage or a network request.
+ const bytes=await file.arrayBuffer();
+ const blobUrls=new Set(),manager=new T.LoadingManager();
+ manager.setURLModifier(url=>{
+  if(!url.startsWith('blob:'))throw Error('本地模型禁止请求外部资源');
+  blobUrls.add(url);return url;
+ });
+ let scene,parser,vrm,motion;
+ try{
+  ({vrm}=readLocalVrm(bytes));
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(hash!==MOCHI_SHA256)throw Error('文件与已验收的麻薯素体版本不一致；请使用原先的もちもち素体.vrm');
+  motion=await getMotion();
+  ({scene,parser}=await new GLTFLoader(manager).parseAsync(bytes,''));
+ }finally{
+  // Release the temporary input buffer and all observed decoder URLs. This is
+  // best-effort cleanup, not guaranteed secure deletion of browser memory.
+  new Uint8Array(bytes).fill(0);
+  for(const url of blobUrls)URL.revokeObjectURL(url);
+ }
+ try{
+  const bones=new Map(),rest=new Map(),expr=new Map();
+  for(const [name,{node}] of Object.entries(vrm.humanoid.humanBones)){
+   const bone=await parser.getDependency('node',node);
+   if(!bone?.isBone)throw Error('缺少骨骼 '+name);
+   bones.set(name,bone);rest.set(name,bone.quaternion.clone());
+  }
+  for(const [name,expression] of Object.entries(vrm.expressions?.preset??{})){
+   const binds=[];
+   for(const bind of expression.morphTargetBinds??[]){
+    const node=await parser.getDependency('node',bind.node);
+    node.traverse(n=>{if(n.isMesh&&n.morphTargetInfluences&&bind.index<n.morphTargetInfluences.length)binds.push({mesh:n,index:bind.index,weight:bind.weight})});
+   }
+   expr.set(name,binds);
+  }
+  // Pose bounds change during playback; keep this one small character visible.
+  scene.traverse(n=>{if(n.isSkinnedMesh)n.frustumCulled=false});
+  const hip=bones.get('hips'),hipRest=hip.position.clone();
+  const group=new T.Group();group.add(scene);
+  // Source model is already metre-scaled. Do not stretch the body to the original avatar height.
+  const height=1.063,radius=.24;
+  const r=new T.Quaternion(),a=new T.Quaternion(),b=new T.Quaternion();
+  const zero=[0,0,0,1],p2=new T.Vector3();
+  let current='idle',target='idle',clock=0,oldClock=0,blend=1;
+  function frames(name,t){const c=motion.clips[name],n=c.samples.length-1;const f=((t%c.duration+c.duration)%c.duration)/c.duration*n,i=Math.floor(f);return [c.samples[i],c.samples[i+1]??c.samples[n],f-i]}
+  function delta(pair,name,out){return out.fromArray(pair[0].rotations[name]??zero).slerp(r.fromArray(pair[1].rotations[name]??zero),pair[2])}
+  function translation(pair,out){return out.fromArray(pair[0].hipsLocalTranslationDelta).lerp(p2.fromArray(pair[1].hipsLocalTranslationDelta),pair[2])}
+  const old=new T.Vector3(),next=new T.Vector3();
+  const expressionWeight=(pair,name)=>T.MathUtils.lerp(pair[0].expressions[name]??0,pair[1].expressions[name]??0,pair[2]);
+  let released=false;
+  function tick(dt,moving,distance=0){
+   if(released)return;
+   const mode=moving?'walk':'idle';
+   if(mode!==target){current=target;oldClock=clock;target=mode;clock=0;blend=0}
+   clock+=moving?distance/motion.walkSpeedMetersPerSecond:dt;
+   oldClock+=dt;blend=Math.min(1,blend+dt/.18);
+   const A=frames(current,oldClock),B=frames(target,clock);
+   for(const [name,bone] of bones)bone.quaternion.copy(rest.get(name)).multiply(delta(A,name,a).slerp(delta(B,name,b),blend));
+   hip.position.copy(hipRest).add(translation(A,old).lerp(translation(B,next),blend));
+   for(const [name,binds] of expr)for(const x of binds)x.mesh.morphTargetInfluences[x.index]=0;
+   for(const [name,binds] of expr){const weight=T.MathUtils.lerp(expressionWeight(A,name),expressionWeight(B,name),blend);for(const x of binds)x.mesh.morphTargetInfluences[x.index]+=weight*x.weight}
+  }
+  tick(0,false);
+  return {group,height,radius,speed:motion.walkSpeedMetersPerSecond,tick,dispose(){if(released)return;released=true;disposeScene(scene);group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
+ }catch(e){disposeScene(scene);throw e}
+}
