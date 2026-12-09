@@ -1,3 +1,4 @@
+import {normalizeFace} from './face-look.mjs';
 export const avatarOutfits = {
   casual: { label: '短袖短裤', top: 'OutfitTopTee', bottom: 'OutfitBottomShorts' },
   long: { label: '长袖长裤', top: 'OutfitTopLong', bottom: 'OutfitBottomPants' },
@@ -33,5 +34,6 @@ export function normalizeLook(value, kind = 'mask') {
   if (input.height != null && Number.isFinite(Number(input.height))) {
     look.height = Math.min(112, Math.max(88, Math.round(Number(input.height))));
   }
+  look.mochiFace=normalizeFace(input.mochiFace);
   return look;
 }
