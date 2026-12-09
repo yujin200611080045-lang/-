@@ -12,7 +12,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=12';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=46';
+import {mountIsland} from './scene.mjs?v=47';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=7';
 import {attachOutdoor} from './outdoor-ui.mjs?v=10';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=27';
@@ -328,6 +328,22 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  exportButton.onclick=()=>{const url=URL.createObjectURL(new Blob([jsonReport()],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='家园性能诊断-'+Date.now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),10000)};
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&sampleTimer)finish(true)},{signal});
  signal.addEventListener('abort',()=>clearTimeout(sampleTimer),{once:true});
+ const travel=document.createElement('details');travel.innerHTML='<summary>岛屿地图与出行</summary><canvas width="240" height="240" aria-label="岛屿地图" style="width:100%;max-width:300px;touch-action:manipulation"></canvas><p data-travel-status></p><button type="button" data-home>返回住宅</button><button type="button" data-save>记录当前位置</button><select aria-label="传送点"></select><button type="button" data-jump>前往传送点</button><button type="button" data-delete>删除传送点</button>';formStatus.before(travel);
+ const mapCanvas=travel.querySelector('canvas'),mapCtx=mapCanvas.getContext('2d'),travelStatus=travel.querySelector('[data-travel-status]'),waypointSelect=travel.querySelector('select'),waypointKey=poseKey+':waypoints';
+ let waypoints=[];try{const saved=JSON.parse(localStorage.getItem(waypointKey)||'[]');if(Array.isArray(saved))waypoints=saved.filter(p=>typeof p.name==='string'&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Number.isFinite(p.feet)).slice(0,100)}catch{}
+ function updateWaypoints(){waypointSelect.replaceChildren(...waypoints.map((p,i)=>new Option(p.name,String(i))));try{localStorage.setItem(waypointKey,JSON.stringify(waypoints))}catch{travelStatus.textContent='传送点无法保存至本机'}}
+ updateWaypoints();
+ const mapSpan=()=>world?.world.terrain.overviewSpan??133;
+ function drawTravel(){if(!world||!mapCtx)return;const span=mapSpan(),n=80;
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){const p=world.world.terrain.sample((i+.5)/n*span*2-span,(j+.5)/n*span*2-span);mapCtx.fillStyle=p.wet<0?'#769ba6':p.slope>.65?'#a2a18b':'#819b71';mapCtx.fillRect(i*3,j*3,3,3)}
+ const mark=(p,color)=>{if(!p)return;mapCtx.fillStyle=color;mapCtx.beginPath();mapCtx.arc((p.x/span+1)*120,(p.z/span+1)*120,4,0,Math.PI*2);mapCtx.fill()};for(const p of waypoints)mark(p,'#fff0bc');for(const p of world.world.homeEntrances())mark(p,'#d6ad8b');mark(currentPose(),'#ffffff')}
+ travel.addEventListener('toggle',()=>{if(travel.open)drawTravel()},{signal});
+ mapCanvas.onclick=e=>{if(!world)return;const b=mapCanvas.getBoundingClientRect(),span=mapSpan(),p={x:((e.clientX-b.left)/b.width*2-1)*span,z:((e.clientY-b.top)/b.height*2-1)*span};travelStatus.textContent=world.characterGoPoint(p)?'正在寻路，手动移动可取消':'无法找到可通行路线'};
+ travel.querySelector('[data-save]').onclick=()=>{const p=currentPose();if(!p||waypoints.length>=100)return;const name=prompt('传送点名称');if(!name?.trim())return;waypoints.push({...p,name:name.trim().slice(0,40)});updateWaypoints();drawTravel()};
+ travel.querySelector('[data-delete]').onclick=()=>{if(waypointSelect.selectedIndex<0)return;waypoints.splice(waypointSelect.selectedIndex,1);updateWaypoints();drawTravel()};
+ function jumpTo(p){if(!p||!world)return;const ok=world.travelPoint(p);travelStatus.textContent=ok?'已到达':'目的地附近没有安全落点';if(ok){persistPose();drawTravel()}}
+ travel.querySelector('[data-jump]').onclick=()=>jumpTo(waypoints[waypointSelect.selectedIndex]);
+ travel.querySelector('[data-home]').onclick=()=>{const p=currentPose();if(!p||!world)return;const entries=world.world.homeEntrances().slice().sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));if(entries.length)jumpTo(entries[0]);else travelStatus.textContent='尚未建造住宅'};
  const mapPanel=document.createElement('details');mapPanel.innerHTML='<summary>岛屿与存档</summary><p data-map-status></p><button type="button" data-map-swap></button><button type="button" data-map-backup>导出完整岛屿备份 JSON</button>';formStatus.before(mapPanel);
  const swap=mapPanel.querySelector('[data-map-swap]'),targetMap=island.map===originalMap?legacyMap:originalMap;
  mapPanel.querySelector('[data-map-status]').textContent=island.map===originalMap?(home.islandArchive?.[legacyMap]?'当前：原创正式岛屿（28.4%水域）。旧岛完整保留在备份中；可携带用品与能安全落地的宠物已迁移，旧建筑、牧场及坐标记录留在旧岛。':'当前：原创正式岛屿（28.4%水域），没有旧岛备份。'):'当前：已恢复旧岛。原创岛的建设进度独立保存。';
