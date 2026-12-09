@@ -1,6 +1,6 @@
 import {normalizeLook} from '../avatar-look.mjs';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=1';
-import {mountIsland} from './scene.mjs?v=22';
+import {mountIsland} from './scene.mjs?v=23';
 import {attachOutdoor} from './outdoor-ui.mjs?v=5';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=19';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
@@ -9,6 +9,11 @@ import {createFurnitureApp} from './furniture-app.mjs?v=3';
 import {reconcileFurniture} from './furniture-state.mjs?v=3';
 import {announce,createBuildingApp} from './build-app.mjs?v=10';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=5';
+
+// Only retain the user-selected File reference in the current phone tab.
+ // Never serialize the file. The island releases parsed geometry on exit.
+let sessionMochiFile=null;
+let sessionAvatarMode='mochi';
 
 export function startHomestead(stage,{home,save,signal}){
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');
@@ -31,28 +36,32 @@ export function startHomestead(stage,{home,save,signal}){
   '<button type="button" data-walk-defaults>恢复第一人称默认设置</button></fieldset>';
  formStatus.before(walkPanel);
  const characterPanel=document.createElement('details');
- characterPanel.innerHTML='<summary>3D人物与衣柜</summary><label><input type="checkbox" data-character-enabled> 显示人物</label><label>服装 <select data-look="outfit"><option value="casual">短袖短裤</option><option value="long">长袖长裤</option></select></label><label>上衣 <input type="color" data-look="topColor"></label><label>下装 <input type="color" data-look="bottomColor"></label><label>鞋子 <input type="color" data-look="shoes"></label><p>浏览模式点击地面移动。保存设置后保留穿搭。</p><label>本地麻薯素体（实验） <input type="file" accept=".vrm" data-local-vrm></label><button type="button" data-original-avatar>清除本地模型并切回原创素体</button><p data-local-status role="status">VRM 仅在当前页面内存中读取，不上传、不保存到存档或缓存，也没有模型导出功能。退出家园或切回原创素体后释放模型；重新打开需再次选择。原有衣柜不适用于此候选素体。</p>';
+ characterPanel.innerHTML='<summary>3D人物与衣柜 · 麻薯</summary><label><input type="checkbox" data-character-enabled> 显示人物</label><label>服装 <select data-look="outfit"><option value="casual">短袖短裤</option><option value="long">长袖长裤</option></select></label><label>上衣 <input type="color" data-look="topColor"></label><label>下装 <input type="color" data-look="bottomColor"></label><label>鞋子 <input type="color" data-look="shoes"></label><p>浏览模式点击地面移动。保存设置后保留穿搭。</p><label>默认麻薯素体（本机 VRM） <input type="file" accept=".vrm" data-local-vrm></label><button type="button" data-original-avatar>清除本地模型／启用旧素体备用</button><p data-local-status role="status">默认使用麻薯。请导入已持有的 VRM，未导入时不显示旧素体。文件只在当前小手机页面内读取，不上传、不保存到存档或持久缓存；退出家园释放渲染资源，同一页面返回家园可自动恢复。刷新网页后需重新选择。旧衣柜仅供备用素体使用。</p>';
  formStatus.before(characterPanel);
  const characterToggle=characterPanel.querySelector('[data-character-enabled]');
  const lookControls=[...characterPanel.querySelectorAll('[data-look]')];
  let characterLook=normalizeLook(island.characterLook);
  function syncCharacter(){characterToggle.checked=island.characterEnabled===true;characterLook=normalizeLook(island.characterLook);for(const el of lookControls)el.value=characterLook[el.dataset.look];world?.characterLook(characterLook);world?.characterEnable(characterToggle.checked)}
  syncCharacter();
- characterToggle.addEventListener('change',()=>world?.characterEnable(characterToggle.checked),{signal});
+ characterToggle.addEventListener('change',()=>{world?.characterEnable(characterToggle.checked);if(characterToggle.checked&&sessionAvatarMode==='mochi'&&!localSelected)characterPanel.open=true},{signal});
  for(const el of lookControls)el.addEventListener('input',()=>{characterLook=normalizeLook({...characterLook,[el.dataset.look]:el.value});world?.characterLook(characterLook)},{signal});
  const localFile=characterPanel.querySelector('[data-local-vrm]'),localStatus=characterPanel.querySelector('[data-local-status]'),originalButton=characterPanel.querySelector('[data-original-avatar]');
- let localSelected=false,localRequest=0;
- function localOptions(active){localSelected=active;for(const el of lookControls)el.disabled=active}
- localFile.addEventListener('change',async()=>{
-  const file=localFile.files?.[0];localFile.value='';if(!file||!world)return;
+ let localSelected=false,localRequest=0,localLoading=false;
+ function localOptions(active){localSelected=active;for(const el of lookControls)el.disabled=sessionAvatarMode!=='original'}
+ // The old outfit controls are unavailable until the user deliberately chooses the backup.
+ localOptions(false);
+ async function importMochi(file,showAfterImport=false){
+  if(!file||!world)return;
+  localLoading=true;
   const id=++localRequest;localStatus.textContent='正在读取并校验本地 VRM…';localFile.disabled=true;
-  try{const info=await world.characterLocal(file);if(signal.aborted||id!==localRequest||!info)return;localOptions(true);characterToggle.checked=true;world.characterEnable(true);localStatus.textContent='已加载 '+info.name+' · '+info.boneCount+' 根人体映射骨骼 · 本地实验；请保存显示人物设置。'}
+  try{const info=await world.characterLocal(file);if(signal.aborted||id!==localRequest||!info)return;sessionMochiFile=file;sessionAvatarMode='mochi';localOptions(true);if(showAfterImport)characterToggle.checked=true;world.characterEnable(characterToggle.checked);localStatus.textContent='默认麻薯已加载 · '+info.boneCount+' 根人体映射骨骼。若需要长期显示人物，请保存设置。'}
   catch(e){if(!signal.aborted&&id===localRequest)localStatus.textContent='导入失败：'+e.message+'（保留当前人物）'}
-  finally{if(!signal.aborted&&id===localRequest)localFile.disabled=false}
- },{signal});
- originalButton.addEventListener('click',()=>{localRequest++;localFile.disabled=false;world?.characterOriginal();localOptions(false);localStatus.textContent='已释放本地模型并切回原创人物。';},{signal});
+  finally{if(!signal.aborted&&id===localRequest){localLoading=false;localFile.disabled=false}}
+ }
+ localFile.addEventListener('change',()=>{const file=localFile.files?.[0];localFile.value='';importMochi(file,true)},{signal});
+ originalButton.addEventListener('click',()=>{localRequest++;localLoading=false;sessionMochiFile=null;sessionAvatarMode='original';localFile.disabled=false;world?.characterOriginal();localOptions(false);localStatus.textContent='已释放本地模型，正在使用旧素体备用。重新导入麻薯即可恢复默认人物。';},{signal});
  let characterTap=null;
- canvas.addEventListener('pointerdown',e=>{if(characterToggle.checked&&!firstPerson&&!stage.dataset.buildMode&&!world?.isHarvesting)characterTap={id:e.pointerId,x:e.clientX,y:e.clientY};else characterTap=null},{signal});
+ canvas.addEventListener('pointerdown',e=>{if(characterToggle.checked&&(localSelected||sessionAvatarMode==='original')&&!firstPerson&&!stage.dataset.buildMode&&!world?.isHarvesting)characterTap={id:e.pointerId,x:e.clientX,y:e.clientY};else characterTap=null},{signal});
  canvas.addEventListener('pointerup',e=>{const p=characterTap;characterTap=null;if(p&&p.id===e.pointerId&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<7){if(!world?.characterGo(e.clientX,e.clientY))announce(stage,'该位置暂时不可到达')}},{signal});
  canvas.addEventListener('pointercancel',()=>{characterTap=null},{signal});
 
@@ -168,7 +177,8 @@ export function startHomestead(stage,{home,save,signal}){
    saving=false;
    controls.forEach(control=>{control.disabled=false});
    clearButton.disabled=!confirmClear.checked;
-   if(localSelected)for(const el of lookControls)el.disabled=true;
+   if(sessionAvatarMode!=='original')for(const el of lookControls)el.disabled=true;
+   localFile.disabled=localLoading;
   }
  };
  async function commitIsland(next,events,options){
@@ -185,6 +195,9 @@ export function startHomestead(stage,{home,save,signal}){
  try{
   world=mountIsland(stage,island,signal,showStatus);
   syncCharacter();
+  if(sessionAvatarMode==='original'){world.characterOriginal();localOptions(false);localStatus.textContent='当前为旧素体备用模式；可随时导入麻薯。'}
+  else if(sessionMochiFile)importMochi(sessionMochiFile);
+  else if(characterToggle.checked)announce(stage,'默认人物已切换为麻薯，请在设置 → 3D人物与衣柜导入本机 VRM');
   const enterOverview=()=>{
    const location=world.cameraLocation();
    if(firstPerson)view.onclick();

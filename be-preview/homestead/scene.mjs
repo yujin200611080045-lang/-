@@ -1,4 +1,4 @@
-import {createCharacter3D} from './character-3d.mjs?v=3';
+import {createCharacter3D} from './character-3d.mjs?v=4';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=7';
