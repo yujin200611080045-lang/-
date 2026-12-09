@@ -214,3 +214,28 @@ html:has(#shell[data-island-layout="landscape"]),body:has(#shell[data-island-lay
 #shell .beHarvestCraft .beBatchButtons button{flex:1 1 auto;width:auto;padding:4px 5px;min-width:30px}
 
 #shell .beIsland.bePhotoCapturing > .beIslandPhotoBar{visibility:hidden!important;pointer-events:none!important}
+
+/* Photography uses a dedicated layout. No controls overlap the preview: the canvas
+   occupies the remaining area, including forced landscape on a portrait iPhone. */
+#shell .beIsland.beIslandPhotoMode{--photo-top:calc(var(--hud-top) + 52px);--photo-side:clamp(196px,31%,272px);--photo-sheet:min(42%,292px);background:#152c27;color:#f4f8ee}
+#shell .beIsland.beIslandPhotoMode > canvas{position:absolute;top:var(--photo-top);left:0;width:100%;height:calc(100% - var(--photo-top));}
+#shell .beIsland.beIslandPhotoMode > .beIslandPhotoBar{inset:var(--hud-top) var(--hud-right) auto var(--hud-left);height:44px;display:flex;align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:6px;pointer-events:none}
+#shell .beIsland.beIslandPhotoMode > .beIslandPhotoBar button{height:42px;min-height:42px;min-width:44px;max-width:100%;padding:5px 12px;margin:0;color:#eff8ef;background:#47635a80;border:0;box-shadow:none;border-radius:12px;font:600 13px/1.2 system-ui,sans-serif;white-space:nowrap;pointer-events:auto}
+#shell .beIsland.beIslandPhotoMode > .beIslandPhotoBar [data-photo-capture]{margin-left:auto;background:#e1eee1;color:#203e32;padding:5px 15px}
+#shell .beIsland.beIslandPhotoMode > .beIslandPhotoBar [data-photo-capture]:disabled{opacity:.5}
+#shell .beIsland.beIslandPhotoMode[data-home-drawer="photo"] > .beHomeDrawer,#shell .beIsland.beIslandPhotoMode[data-home-drawer="album"] > .beHomeDrawer{inset:var(--photo-top) var(--hud-right) var(--hud-bottom) auto;width:var(--photo-side);max-width:none;max-height:none;height:auto;display:flex;flex-direction:column;gap:6px;overflow:auto;padding:8px;background:#29443cf5;color:#f4f8ee;border:0;border-radius:14px;box-shadow:none;overscroll-behavior:contain}
+#shell .beIsland.beIslandPhotoMode[data-island-landscape="true"]:is([data-home-drawer="photo"],[data-home-drawer="album"]) > canvas{width:calc(100% - var(--photo-side) - var(--hud-right) - 8px)}
+#shell .beIsland.beIslandPhotoMode:not([data-island-landscape="true"]):is([data-home-drawer="photo"],[data-home-drawer="album"]) > canvas{height:calc(100% - var(--photo-top) - var(--photo-sheet) - 8px)}
+#shell .beIsland.beIslandPhotoMode:not([data-island-landscape="true"]):is([data-home-drawer="photo"],[data-home-drawer="album"]) > .beHomeDrawer{inset:auto var(--hud-right) var(--hud-bottom) var(--hud-left);width:auto;height:calc(var(--photo-sheet) - var(--hud-bottom));box-sizing:border-box}
+#shell .beIsland.beIslandPhotoMode[data-home-drawer="photo"] > .beHomeDrawer{overflow:hidden}
+#shell .beIsland.beIslandPhotoMode .beHomeDrawer > .beHomeGrid:first-child{display:flex;align-items:center;justify-content:space-between;flex:none}
+#shell .beIsland.beIslandPhotoMode .beHomeDrawer > .beHomeGrid:first-child strong{font-size:13px;color:#fff}
+#shell .beIsland.beIslandPhotoMode .beHomeDrawer button{width:auto;min-width:0;min-height:36px;color:#ebf7ef;background:#416258;border:0;border-radius:9px;margin:0;font-size:12px;padding:6px 8px;box-shadow:none}
+#shell .beIsland .bePhotoTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;flex:none}
+#shell .beIsland .bePhotoTabs button[aria-selected="true"]{background:#dcece0;color:#183e32}
+#shell .beIsland .bePhotoPanelBody{min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:5px;flex:1;padding:1px 2px 5px;touch-action:pan-y}
+#shell .beIsland.beIslandPhotoMode .bePhotoPanelBody label{display:grid;grid-template-columns:minmax(56px,35%) minmax(0,1fr);align-items:center;gap:5px;min-height:36px;color:#f2f8ef;font-size:12px;line-height:1.25;flex:none;opacity:1}
+#shell .beIsland.beIslandPhotoMode .bePhotoPanelBody :is(select,input){box-sizing:border-box;min-width:0;width:100%;max-width:100%;margin:0;color:#eef8f0;background:#1b352f;border:0;border-radius:8px;font-size:12px;min-height:34px;padding:4px 6px;box-shadow:none}
+#shell .beIsland.beIslandPhotoMode .bePhotoPanelBody input[type="range"]{accent-color:#dcece0;padding:0;background:transparent}
+#shell .beIsland.beIslandPhotoMode .bePhotoPanelBody > button{align-self:flex-start}
+#shell .beIsland.beIslandPhotoMode.bePhotoCapturing > .beIslandPhotoBar{visibility:hidden!important;pointer-events:none!important}
