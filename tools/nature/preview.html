@@ -1,10 +1,20 @@
-<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body,html,#stage,canvas{margin:0;width:100%;height:100%;overflow:hidden;display:block}#stage{position:relative}</style></head><body><div id="stage"><canvas></canvas><div data-island-walk><span></span></div></div><script type="module">
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body,html,#stage,canvas{margin:0;width:100%;height:100%;overflow:hidden;display:block}#stage{position:relative}</style></head><body><div id="stage"><canvas tabindex="0"></canvas><div data-island-walk><span></span></div></div><script type="module">
 import {mountIsland} from '../../be-preview/homestead/scene.mjs';
 import {readIsland} from '../../be-preview/homestead/state.mjs';
 const state=readIsland(null,'low');
+if(new URLSearchParams(location.search).has('fixture')){
+ const {listBuildingPresets}=await import('../../be-preview/homestead/build-presets.mjs');
+ const {planRoomFurnishing}=await import('../../be-preview/homestead/furniture-state.mjs');
+ const {createTerrain}=await import('../../be-preview/homestead/terrain.mjs');
+ const preset=listBuildingPresets()[0],terrain=createTerrain(state.seed);
+ const house={id:'diagnostic-fixture',plan:preset.plan,x:18,z:10,y:terrain.sample(18,10).y+.25,angle:0,doors:{},windows:{}};
+ const items=[['double-bed',.5,.3,0],['nightstand',.18,.19,0],['nightstand',.82,.19,0],['wardrobe',.5,.88,0]];
+ for(const level of house.plan.levels){try{state.furniture=planRoomFurnishing({items:items.map(([modelId],i)=>({id:'fixture-'+i,modelId,placement:null,materials:{},interaction:{on:false}}))},house,level.id,{items});break}catch{}}
+ state.buildings=[house];
+}
 const ctrl=new AbortController();
 window.errors=[];
-window.island=mountIsland(document.querySelector('#stage'),state,ctrl.signal,(...args)=>{errors.push(args);console.log(args)},{diagnostics:true,fixedResolution:true});
+window.island=mountIsland(document.querySelector('#stage'),state,ctrl.signal,(...args)=>{errors.push(args);console.log(args)},{diagnostics:true,fixedResolution:true,chunkSize:Number(new URLSearchParams(location.search).get("chunk"))||15,disableTrim:new URLSearchParams(location.search).has("untrimmed")});
 window.island.setFirstPerson(true);
 window.state=state;
 </script></body></html>

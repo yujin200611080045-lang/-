@@ -1,15 +1,18 @@
+import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
-import {createRenderProfiler} from './render-profiler.mjs';
-import {createCharacter3D} from './character-3d.mjs?v=6';
+import {createRenderProfiler} from './render-profiler.mjs?v=2';
+import {createCharacter3D} from './character-3d.mjs?v=7';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=7';
 import {createEnvironment} from './environment.mjs?v=8';
-import {terrainGeometry,extent,segments} from './terrain.mjs?v=7';
-import {createNatureVegetation} from './nature.mjs?v=4';
+import {terrainGeometry,extent,segments,pondDistance,channelAt,overviewSpan} from './terrain.mjs?v=8';
+import {walkingContact} from './walk-contact.mjs?v=1';
+import {resourceSummary} from './diagnostic-suite.mjs?v=1';
+import {createNatureVegetation} from './nature.mjs?v=5';
 import {createWildlife} from './wildlife.mjs?v=4';
 import {createAmbience} from './ambience.mjs';
-import {createWater} from './water.mjs?v=7';
+import {createWater} from './water.mjs?v=8';
 import {createWorld} from './world.mjs?v=9';
 import {qualityProfiles} from './state.mjs?v=21';
 import {createWalkingCamera} from './walk.mjs?v=10';
@@ -41,6 +44,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  renderer.shadowMap.autoUpdate=false;
  const resources=[];
+ let sample=null;
  let profiler=createRenderProfiler(renderer,options.diagnostics===true);
  resources.push(()=>profiler?.dispose());
  const measure=(name,fn)=>profiler?profiler.measure(name,fn):fn();
@@ -77,7 +81,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   world.setCover(coverFor(buildings,outdoorOf(state).objects));
   const time={value:0};
   const water=createWater(world,elevations,time);resources.push(water.dispose);
-  const plants=createNatureVegetation(world,time,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},message=>onStatus(message,true));resources.push(plants.dispose);
+  const plants=createNatureVegetation(world,time,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},message=>onStatus(message,true),{chunkSize:options.chunkSize,disableTrim:options.disableTrim});resources.push(plants.dispose);
   const environment=createEnvironment(scene,state.seed);resources.push(environment.dispose);
   landChunks.root.visible=false;scene.add(land,landChunks.root,water.root,plants.root);
   const built=createSiteBuildings(scene,world);resources.push(built.dispose);
@@ -107,7 +111,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   let camera=orbit,shadowX=Infinity,shadowZ=Infinity;
   let profile=qualityProfiles[state.quality],quality=state.quality,firstSize=true,dirty=true,lost=false,paused=false,last=0;
   let lastEcology=-10000;
-  let frames=0,windowStart=0,measuredFps=0,adaptTime=0,autoIndex=1;const autoTiers=['low','medium','high'];
+  let frames=0,windowStart=0,measuredFps=0,adaptation=createAdaptation(),autoIndex=1;const autoTiers=['low','medium','high'];
   let currentWidth=0,currentHeight=0,currentRatio=0,renderScale=1,active=false,lastPlants;
  const character=createCharacter3D(scene,world,()=>{dirty=true});resources.push(character.dispose);
   furnishing.sync(furniture,buildings);
@@ -132,11 +136,11 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    lastPlants=undefined;
    resize();
   }
-  function setQuality(next){quality=next;autoIndex=mobile?0:1;renderScale=1;applyQuality(next)}
+  function setQuality(next){quality=next;autoIndex=mobile?0:1;renderScale=1;adaptation=createAdaptation();applyQuality(next)}
   function render(now){
    if(disposed||lost||paused||document.hidden){stop();return}
    const cpuStart=profiler?performance.now():0;
-   profiler?.begin(now);
+
    const flags=profiler?.flags??{};
    const elapsed=last?Math.max(0,(now-last)/1000):0;
    const dt=Math.min(.08,elapsed);
@@ -170,25 +174,27 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
     measure("environment",()=>environment.update(time.value,world.terrain,profile,reduced,{...position,inside:camera===walk&&world.structureFloors(position.x,position.z).length>0}));
     plants.root.visible=!flags.hidePlants;water.root.visible=!flags.hideWater;land.visible=!flags.hideLand&&camera!==walk;landChunks.root.visible=!flags.hideLand&&camera===walk;
     if(flags.refreshShadows)renderer.shadowMap.needsUpdate=true;
+    profiler?.begin(now);
     profiler?.record("cpuUpdate",performance.now()-cpuStart);
     profiler?.beginGPU();
     measure("renderSubmit",()=>renderer.render(scene,camera.camera));
     profiler?.record("cpuFrame",performance.now()-cpuStart);
     profiler?.endGPU();
+    if(profiler){for(const [k,v] of Object.entries({drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,width:canvas.width,height:canvas.height,dpr:currentRatio}))profiler.record(k,v)}
+    if(sample){
+     const pos=camera.placement(),avatar=character.snapshot();
+     sample.camera+=Math.hypot(pos.x-sample.last.x,pos.z-sample.last.z);
+     sample.rotation+=camera.camera.quaternion.angleTo(sample.lastRotation);sample.lastRotation.copy(camera.camera.quaternion);
+     if(avatar.at&&sample.avatarLast)sample.avatar+=Math.hypot(avatar.at.x-sample.avatarLast.x,avatar.at.z-sample.avatarLast.z);
+     sample.last=pos;sample.avatarLast=avatar.at;
+    }
     if(!windowStart)windowStart=now;frames++;
     if(now-windowStart>=2000){
      measuredFps=frames*1000/(now-windowStart);frames=0;windowStart=now;
-     if(quality==='auto'&&!plants.stats().pending&&now-adaptTime>6500){
-      const previous=autoIndex;
-      if(measuredFps<26)autoIndex=Math.max(0,autoIndex-1);
-      else if(measuredFps>34&&active)autoIndex=Math.min(mobile?1:2,autoIndex+1);
-      if(autoIndex!==previous){adaptTime=now;renderScale=1;applyQuality('auto')}
-      else if(!options.fixedResolution&&measuredFps<27&&renderScale>.68){renderScale=Math.max(.68,renderScale-.1);adaptTime=now;resize()}
-      else if(!options.fixedResolution&&measuredFps>Math.min(profile.activeFps,profile.idleFps)-1&&renderScale<1){renderScale=Math.min(1,renderScale+.05);adaptTime=now;resize()}
-     }
-     if(mobile&&!options.fixedResolution&&(quality==='low'||quality==='medium')&&now-adaptTime>6500&&!plants.stats().pending){
-      if(measuredFps<27&&renderScale>.68){renderScale=Math.max(.68,renderScale-.1);adaptTime=now;resize()}
-      else if(measuredFps>=29&&renderScale<1){renderScale=Math.min(1,renderScale+.05);adaptTime=now;resize()}
+     if(!options.fixedResolution&&(quality==='auto'||mobile&&(quality==='low'||quality==='medium'))&&!plants.stats().pending){
+      const next=adaptResolution(adaptation,now,measuredFps,renderScale,{allowTier:quality==='auto',tier:autoIndex,maxTier:mobile?1:2});
+      if(next.tier!==autoIndex){autoIndex=next.tier;renderScale=next.scale;applyQuality(quality)}
+      else if(next.scale!==renderScale){renderScale=next.scale;resize()}
      }
     }
     overlay?.(project);
@@ -203,12 +209,12 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    stage.addEventListener(event,()=>{dirty=true},{signal,passive:true});
   }
   canvas.addEventListener('webglcontextlost',event=>{
-   event.preventDefault();lost=true;stop();onStatus('3D 画面已暂停，正在等待浏览器恢复。',true);
+   event.preventDefault();if(sample)sample.contextLost=true;lost=true;stop();onStatus('3D 画面已暂停，正在等待浏览器恢复。',true);
   },{signal});
   canvas.addEventListener('webglcontextrestored',()=>{
    lost=false;dirty=true;renderer.shadowMap.needsUpdate=true;onStatus('');resume();
   },{signal});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){walk.stop();stop()}else resume()},{signal});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(sample)sample.interrupted=true;walk.stop();stop()}else resume()},{signal});
   window.addEventListener('pagehide',event=>{
    if(event.persisted)stop();
    else dispose();
@@ -258,11 +264,36 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    if(anchor.z<-1||anchor.z>1||Math.abs(anchor.x)>1.04||Math.abs(anchor.y)>1.04)return null;
    return {left:(anchor.x+1)*50,top:(1-anchor.y)*50};
   }
+  function waterDistance(x,z){return Math.min(Math.abs(pondDistance(x,z)),Math.abs(channelAt(x,z).edge),Math.abs(world.terrain.sample(x,z).shore))}
+  function sampleContext(){
+   const p=camera.placement(),avatar=character.snapshot(),near=buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<15);
+   const ids=new Set(near.map(b=>b.id));
+   return {...p,firstPerson:camera===walk,atSpawn:Math.hypot(p.x-spawnPoint.x,p.z-spawnPoint.z)<2,overview:camera===orbit&&Math.hypot(p.x,p.z)<2&&p.zoom>=overviewSpan/(Math.tan(39*Math.PI/360)*Math.min(1,orbit.camera.aspect))-2,
+    trees:world.nearby(p.x,p.z,12,'tree').length,waterDistance:waterDistance(p.x,p.z),
+    nearBuildings:near.length,nearFurniture:furniture.items.filter(f=>ids.has(f.placement?.buildingId)).length,avatarReady:avatar.ready,avatarAt:avatar.at,
+    quality,profile:{...profile},renderScale,ratio:currentRatio,nativeDpr:devicePixelRatio||1,buffer:[canvas.width,canvas.height],lod:plants.renderStats(),assets:plants.stats()};
+  }
+  const spawnPoint=walk.placement();
+  function prepareScenario(id){
+   if(id==='overview'){orbit.reset(true);orbit.update(1);dirty=true;return true}
+   if(id==='spawn'){walk.reset();walk.update(1);dirty=true;return true}
+   if(id!=='forest'&&id!=='water')return true;
+   let best=null,score=-Infinity;
+   for(let x=-65;x<=65;x+=3)for(let z=-65;z<=65;z+=3){
+    const tile=world.terrain.sample(x,z);if(tile.y<.5||tile.shore<.5||!walkingContact(world,x,z))continue;
+    const trees=world.nearby(x,z,12,'tree').length,water=waterDistance(x,z);
+    const value=id==='forest'?trees+Math.min(water,10)*.1:water<4?10-water+Math.min(trees,8)*.1:-Infinity;
+    if(value>score){score=value;best={x,z,yaw:.12}}
+   }
+   if(!best)return false;walk.reset(best);walk.update(1);dirty=true;return true;
+  }
   return {
-   world,pick,ground,setQuality,
-   startPerformanceSample(){if(profiler)profiler.dispose();profiler=createRenderProfiler(renderer,true);profiler.reset();return true},
-   finishPerformanceSample(){if(!profiler)return null;const result={...profiler.stats(),...plants.renderStats(),buffer:[canvas.width,canvas.height],quality,ratio:currentRatio,renderScale,shadows:renderer.shadowMap.enabled,fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles};if(!options.diagnostics){profiler.dispose();profiler=null}return result},
-   diagnostics:profiler?{stats:()=>({...profiler.stats(),...plants.renderStats(),buffer:[canvas.width,canvas.height],quality,ratio:currentRatio,renderScale,shadows:renderer.shadowMap.enabled}),set(flags={}){profiler.reset(flags);renderScale=flags.resolutionScale??1;resize();plants.setDiagnostic(flags);environment.setProfile({...profile,shadow:flags.hideShadows?0:profile.shadow},renderer);lastPlants=undefined;dirty=true;frames=0;windowStart=0},}:undefined,setAmbience:ambience.apply,capturePhoto(){return new Promise((resolve,reject)=>{try{const old=currentRatio;renderer.setPixelRatio(Math.min(2.4,Math.sqrt(3200000/(currentWidth*currentHeight))));renderer.setSize(currentWidth,currentHeight,false);renderer.render(scene,camera.camera);canvas.toBlob(blob=>blob?resolve(blob):reject(Error('拍照失败')),'image/png');renderer.setPixelRatio(old);renderer.setSize(currentWidth,currentHeight,false);dirty=true}catch(error){reject(error)}})},renderStats(){return {...plants.stats(),...wildlife.stats(),fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}},
+   world,pick,ground,setQuality,prepareScenario,sampleContext,
+   qualityState:()=>({quality,autoIndex,renderScale,adaptation:{...adaptation}}),
+   restoreQualityState(saved){if(!saved)return;({quality,autoIndex,renderScale,adaptation}=saved);adaptation={...adaptation,last:performance.now()};applyQuality(quality)},
+   startPerformanceSample(){if(sample)return false;if(profiler)profiler.dispose();profiler=createRenderProfiler(renderer,true);const start=sampleContext();sample={start,at:performance.now(),camera:0,avatar:0,rotation:0,lastRotation:camera.camera.quaternion.clone(),last:camera.placement(),avatarLast:character.snapshot().at};profiler.reset();return true},
+   finishPerformanceSample(){if(!profiler||!sample)return null;const end=sampleContext(),p=profiler.stats();const result={...p,start:sample.start,end,motion:{camera:sample.camera,avatar:sample.avatar,rotationRadians:sample.rotation},interrupted:!!sample.interrupted,contextLost:!!sample.contextLost,resources:resourceSummary(sample.at,performance.now(),performance.getEntriesByType('resource')),...plants.renderStats(),buffer:[canvas.width,canvas.height],quality,ratio:currentRatio,nativeDpr:devicePixelRatio||1,renderScale,shadows:renderer.shadowMap.enabled,fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles};sample=null;if(!options.diagnostics){profiler.dispose();profiler=null}return result},
+   diagnostics:profiler?{avatarTarget:point=>character.go(point),stats:()=>({...profiler.stats(),...plants.renderStats(),buffer:[canvas.width,canvas.height],quality,ratio:currentRatio,renderScale,shadows:renderer.shadowMap.enabled}),set(flags={}){profiler.reset(flags);renderScale=flags.resolutionScale??1;resize();plants.setDiagnostic(flags);environment.setProfile({...profile,shadow:flags.hideShadows?0:profile.shadow},renderer);lastPlants=undefined;dirty=true;frames=0;windowStart=0},}:undefined,setAmbience:ambience.apply,capturePhoto(){return new Promise((resolve,reject)=>{const old=currentRatio;try{renderer.setPixelRatio(Math.min(2.4,Math.sqrt(3200000/(currentWidth*currentHeight))));renderer.setSize(currentWidth,currentHeight,false);renderer.render(scene,camera.camera);canvas.toBlob(blob=>blob?resolve(blob):reject(Error('拍照失败')),'image/png')}catch(error){reject(error)}finally{renderer.setPixelRatio(old);renderer.setSize(currentWidth,currentHeight,false);dirty=true}})},renderStats(){return {...plants.stats(),...wildlife.stats(),fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}},
    characterEnable(value){character.enable(value,camera.placement());dirty=true},
    characterGo(x,y){return character.go(ground(x,y))},
    characterLook(value){character.setLook(value);dirty=true},

@@ -105,10 +105,13 @@ export function terrainGeometry(THREE,terrain,shade){
   const grove=shade(x,z);
   const leaf=smooth(.12,.88,s.patch);
   color.copy(moss).lerp(grass,leaf*.72+.20*(1-grove));
-  color.multiplyScalar(1-.19*grove);
+  color.multiplyScalar(1-.12*grove);
   const meadow=noise(x*.40,z*.40,73)*.62+noise(x*.16,z*.16,49)*.38;
   color.lerp(earth,smooth(.63,.91,meadow)*.24*(1-grove*.6));
-  color.lerp(moss,smooth(.1,.38,meadow)*.29);
+  color.lerp(moss,smooth(.1,.38,meadow)*.38);
+  const litter=noise(x*.64,z*.64,197)*.62+noise(x*.22,z*.22,39)*.38;
+  color.lerp(earth,smooth(.52,.86,litter)*(.12+.32*grove));
+  color.lerp(rock,smooth(.72,.94,s.ridge)*smooth(.66,.9,litter)*.22);
   if(s.wet<2.1)color.lerp(wet,(1-smooth(-.3,2.1,s.wet))*.78);
   if(s.shore<7){
    const bluff=smooth(.55,.94,s.ridge+.17*(s.patch-.5));

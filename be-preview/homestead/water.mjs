@@ -3,16 +3,24 @@ import * as THREE from '../park-vendor/three.module.js';
 import {extent,segments,pond,pondDistance,stream} from './terrain.mjs?v=6';
 
 const vertex=`
+ uniform float time;
+ uniform bool sea;
  attribute float floorHeight;
  attribute float current;
  varying vec3 vPoint;
  varying float vDepth;
  varying float vChannel;
+ varying vec3 vRipples;
  void main(){
   vec4 world=modelMatrix*vec4(position,1.);
   vPoint=world.xyz;
   vDepth=floorHeight;
   vChannel=current;
+  float t=time*(sea?.46:.70);
+  vec2 p=world.xz;
+  float bend=sin(p.x*.067+p.y*.102+t*.27);
+  float wave=sin(p.x*.22+p.y*.31+t*.61+bend*1.6);
+  vRipples=vec3(bend,wave,sin(p.x*.51-p.y*.17-t*.83+wave*.75));
   gl_Position=projectionMatrix*viewMatrix*world;
  }
 `;
@@ -26,6 +34,7 @@ const fragment=`
  varying vec3 vPoint;
  varying float vDepth;
  varying float vChannel;
+ varying vec3 vRipples;
 
  void main(){
   vec2 p=vPoint.xz;
@@ -33,10 +42,9 @@ const fragment=`
   float reach=sea?smoothstep(.06,8.,depth):smoothstep(.04,1.55,depth);
   float t=time*(sea?.46:.70);
   // Low-frequency, nonparallel ripples with varying wavelength; no tiled rows of glints.
-  float bend=sin(p.x*.067+p.y*.102+t*.27);
-  float wave=sin(p.x*.22+p.y*.31+t*.61+bend*1.6);
-  float crossWave=sin(p.x*.51-p.y*.17-t*.83+wave*.75);
-  float detail=sin(p.x*.93+p.y*.57+t*.36+bend*1.7);
+  // Broad waves are interpolated from vertices; only near water gets a fine ripple.
+  float bend=vRipples.x,wave=vRipples.y,crossWave=vRipples.z;
+  float detail=firstPerson?sin(p.x*.93+p.y*.57+t*.36+bend*1.7):0.;
   float d2=dot(cameraPosition-vPoint,cameraPosition-vPoint);
   float clarity=firstPerson?1.-smoothstep(500.,10000.,d2):.12;
   vec3 color=mix(shallowColor,deepColor,reach);
@@ -54,6 +62,9 @@ const fragment=`
   float crest=1.-smoothstep(.08,.28,abs(depth-.24-wave*.075));
   float foam=crest*smoothstep(-.35,.65,crossWave+bend*.33)*(sea?.37:.105);
   color=mix(color,foamColor,foam);
+  // Approximate sky reflection at grazing angles without an extra render pass.
+  float grazing=1.-clamp(abs(cameraPosition.y-vPoint.y)/sqrt(max(d2,.01)),0.,1.);
+  color=mix(color,vec3(.54,.77,.78),grazing*grazing*.12);
   float air=firstPerson?smoothstep(1296.,19321.,d2):smoothstep(469225.,1081600.,d2)*.68;
   color=mix(color,vec3(.468,.698,.731),air);
   float alpha=sea?1.:mix(.57,.86,reach)*smoothstep(-.02,.55,vPoint.y);
