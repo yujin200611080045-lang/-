@@ -93,7 +93,7 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
  function formation(point,heading,dist,name){if(!at||!active())return false;at={...point};route=[];external={distance:dist,yaw:heading};yaw=heading;pairAction=name;return true}
  function finishFormation(){external=null;pairAction=null;gaze=null}
  const q=new T.Quaternion(),nextQ=new T.Quaternion();
- function tick(dt,camera){
+ function tick(dt,camera,{economy=false,forcePose=false}={}){
   group.visible=Boolean(enabled&&at&&active());if(!group.visible)return false;
   tickFrames++;simSeconds+=dt;const before=route.length;const speed=(local?.speed??1.35)*(run?2.04:1)*(!manual&&route.length?paceFactor:1);let budget=dt*speed,moving=Boolean(external?.distance>0),distance=external?.distance??0;if(external){yaw=external.yaw;external=null}
   while(route.length&&budget>0){
@@ -104,7 +104,7 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
    if(peerBlocked(x,z,c.feet)){blockedTime+=dt;if(blockedTime>1.3){route=[];blockedTime=0}break}blockedTime=0;
    yaw=Math.atan2(dx,dz);at={x,z,feet:c.feet};distance+=advance;moving=true;budget-=advance;if(advance>=d-.001)route.shift();
   }
-  group.rotation.y+=Math.atan2(Math.sin(yaw-group.rotation.y),Math.cos(yaw-group.rotation.y))*(1-Math.exp(-dt*12));
+  const turnError=Math.atan2(Math.sin(yaw-group.rotation.y),Math.cos(yaw-group.rotation.y));group.rotation.y+=turnError*(1-Math.exp(-dt*12));
   if(action&&action.phase==='approach'&&!route.length){
    if(Math.hypot(at.x-action.spot.entry.x,at.z-action.spot.entry.z)>.34){stopActivity()}else {action.phase='active';action.elapsed=0;action.startYaw=group.rotation.y;actionResult={id:action.id,name:action.name,phase:'active'};changed()}
   }
@@ -118,7 +118,7 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
   const projection=camera?group.position.clone().add(new T.Vector3(0,.5,0)).project(camera):null;
   group.visible=range<78&&(!projection||Math.abs(projection.x)<1.3&&Math.abs(projection.y)<1.4&&projection.z>-1&&projection.z<1);
   if(!group.visible&&!player&&!pairAction){animationDebt=0;animationDistance=0;clearProp();if(action?.phase==='active'){action.elapsed+=dt;if(action.elapsed>=action.duration)stopActivity(true)}return moving||before>0}
-  animationDebt+=dt;animationDistance+=distance;const animate=player||Boolean(pairAction)||range<14||animationDebt>=(range<30?.12:.32);
+  animationDebt+=dt;animationDistance+=distance;const interactive=Boolean(moving||before||pairAction||gesture||forcePose||action?.phase==='active'&&action.elapsed<1.8);const animate=interactive&&(player||range<14||forcePose||pairAction)||(!economy&&(player||range<14))||animationDebt>=(range<14?.075:range<30?.12:.32);
 
   if(animate&&local)local.tick(animationDebt,moving,animationDistance,{running:run,activity:action?.phase==='active'?action.name:pairAction,gesture:gesture?.name,gaze,state:mental,ground:(x,z)=>walkingContact(world,x,z,at.feet,{height:.1,radius:.015})?.feet});
   else if(animate&&!local){
@@ -151,12 +151,12 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
    if(animate){if(!mountProp(name,action.elapsed,t)&&!local&&['阅读','学习','用餐','共同用餐','烹饪'].includes(name)){
     const hands=activityArms(model,rig?.arms,name,action.elapsed);if(hands.length){if(propName!==name){clearProp();propName=name;prop=createActivityProp(name);group.add(prop)}const p=hands[0].clone();if(hands.length>1&&['阅读','学习'].includes(name))p.lerp(hands[1],.5);group.updateMatrixWorld(true);prop.position.copy(group.worldToLocal(p));prop.position.z+=.05;prop.position.y+=.025}
    }}
-   return true;
+   return moving||before>0||action.elapsed<1.8||Math.abs(turnError)>.02;
   }
   if(!gesture&&!pairAction&&moving&&weatherRain&&!world.structureFloors(at.x,at.z).length){if(animate)mountProp('撑伞',phase,1);return true}
   if(propName==='撑伞'&&!gesture)clearProp();
   if(gesture){gesture.elapsed+=dt;if(gesture.elapsed>=gesture.duration){gesture=null;clearProp()}else if(animate&&(!moving||gesture.name==='撑伞')){const w=ease(Math.min(gesture.elapsed/.25,(gesture.duration-gesture.elapsed)/.28));if(local){local.gesture(gesture.name,gesture.elapsed,w);mountProp(gesture.name,gesture.elapsed,w)}else activityArms(model,rig?.arms,gesture.name,gesture.elapsed);return true}}
-  return Boolean(local||before||moving);
+  return Boolean(before||moving||pairAction||Math.abs(turnError)>.02);
  }
  async function useLocal(file,position,{deferLook=false}={}){
   const id=++request;

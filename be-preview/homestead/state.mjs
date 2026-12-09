@@ -18,7 +18,7 @@ export const qualityProfiles={
 };
 export function readIsland(home,defaultQuality='medium'){
  const save=home?.island;
- if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,ambience:readAmbience(),objects:{},inventory:{},tools:readTools(),walk:readWalkSettings(),haptics:true,blueprints:[],buildings:[],outdoor:readOutdoor(),furniture:readFurniture()};
+ if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,powerSaving:defaultQuality==='low',ambience:readAmbience(),objects:{},inventory:{},tools:readTools(),walk:readWalkSettings(),haptics:true,blueprints:[],buildings:[],outdoor:readOutdoor(),furniture:readFurniture()};
  const {characterExperiment,...preserved}=save;
  return {
   ...preserved,
@@ -31,6 +31,7 @@ export function readIsland(home,defaultQuality='medium'){
   furniture:readFurniture(save.furniture),
   seed:Number.isSafeInteger(save.seed)&&save.seed>0?save.seed:defaultSeed,
   quality:Object.hasOwn(qualityProfiles,save.quality)?save.quality:defaultQuality,
+  powerSaving:typeof save.powerSaving==='boolean'?save.powerSaving:defaultQuality==='low',
   inventory:readInventory(save.inventory),
   tools:readTools(save.tools),
   haptics:save.haptics!==false,

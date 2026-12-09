@@ -1,5 +1,5 @@
 import {petBreeds} from './pet-breeds.mjs?v=2';
-import {openPetPreview} from './pet-preview.mjs?v=4';
+import {openPetPreview} from './pet-preview.mjs?v=5';
 import {outdoorOffers} from './outdoor-market.mjs?v=2';
 import {animalMood,giveAnimal,species,supplyTrough,useAnimal} from './animals-state.mjs?v=26';
 import {walkingContact} from './walk-contact.mjs?v=2';

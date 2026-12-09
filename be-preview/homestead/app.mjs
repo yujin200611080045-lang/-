@@ -1,3 +1,4 @@
+import {poseChanged} from './power-policy.mjs?v=1';
 import {actionLabel} from './pair-catalog.mjs?v=4';
 import {installHomeHUD} from './home-hud.mjs?v=10';
 import {installPreparedResources} from './prepared-resources.mjs?v=1';
@@ -13,15 +14,15 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=57';
+import {mountIsland} from './scene.mjs?v=58';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=7';
-import {attachOutdoor} from './outdoor-ui.mjs?v=10';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=31';
-import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=4';
+import {attachOutdoor} from './outdoor-ui.mjs?v=11';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=32';
+import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=5';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=2';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=14';
-import {createFurnitureApp} from './furniture-app.mjs?v=13';
+import {createFurnitureApp} from './furniture-app.mjs?v=14';
 import {reconcileFurniture} from './furniture-state.mjs?v=29';
 import {announce,createBuildingApp} from './build-app.mjs?v=15';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=8';
@@ -258,7 +259,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  }
  fields.roomName.value=home?.name??'';
  fields.note.value=home?.note??'';
- fields.quality.value=island.quality;
+ fields.quality.value=island.quality;fields.powerSaving.checked=island.powerSaving;
  fields.haptics.checked=island.haptics;
  settings.disabled=false;
  settings.onclick=()=>{
@@ -268,7 +269,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   formStatus.textContent='';
   refreshSeason();dialog.showModal();
   world?.stopWalking();
-  if(!firstPerson)world?.setPaused(true);
+  world?.setPaused(true);
  };
  reset.onclick=()=>{closeTerrain();harvest?.clear();furniture?.close();interactions?.close();world?.reset()};
  for(const type of ['contextmenu','selectstart','dragstart'])canvas.addEventListener(type,event=>event.preventDefault(),{signal});
@@ -417,14 +418,14 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   resetClear();
   householdDraft=readHousehold(island.household);renderHousehold();
   syncCharacter();
-  fields.quality.value=island.quality;
+  fields.quality.value=island.quality;fields.powerSaving.checked=island.powerSaving;
   loadSound(island.ambience);world?.setAmbience(island.ambience);
   fields.haptics.checked=island.haptics;fields.orientationPreference.value=orientation.get();
   fields.roomName.value=home?.name??'';
   fields.note.value=home?.note??'';
   if(!signal.aborted){
    loadWalk(island.walk);
-   world?.setPaused(false);
+   world?.setPaused(Boolean(document.getElementById('beWardrobeOverlay')));
    if(firstPerson)canvas.focus({preventScroll:true});
   }
  },{signal});
@@ -437,7 +438,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    ...home,
    name:fields.roomName.value.trim(),
    note:fields.note.value.trim(),
-   island:{...island,quality:fields.quality.value,ambience:readSound(),haptics:fields.haptics.checked,walk:walkValues(),orientationPreference:fields.orientationPreference.value,playerControlVersion:1,characterEnabled:characterToggle.checked,characterPosition:currentPose()??island.characterPosition,characterPositionAt:Date.now(),characterPositions:positionMap(island),characterLook:currentIdentity()?.kind==='card'?island.characterLook:characterLook,characterIdentity:identitySelect.value||island.characterIdentity,household:{...householdDraft,members:Object.fromEntries(Object.entries(householdDraft.members).map(([k,m])=>[k,{...m,position:world?.standingPose(k)??m.position}]))}},
+   island:{...island,quality:fields.quality.value,powerSaving:fields.powerSaving.checked,ambience:readSound(),haptics:fields.haptics.checked,walk:walkValues(),orientationPreference:fields.orientationPreference.value,playerControlVersion:1,characterEnabled:characterToggle.checked,characterPosition:currentPose()??island.characterPosition,characterPositionAt:Date.now(),characterPositions:positionMap(island),characterLook:currentIdentity()?.kind==='card'?island.characterLook:characterLook,characterIdentity:identitySelect.value||island.characterIdentity,household:{...householdDraft,members:Object.fromEntries(Object.entries(householdDraft.members).map(([k,m])=>[k,{...m,position:world?.standingPose(k)??m.position}]))}},
   };
   controls.forEach(control=>{control.disabled=true});
   try{
@@ -446,7 +447,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    home=next;
    island=next.island;queueTransitions(oldRoster,island.household);void flushResidence();
    if(!signal.aborted){
-    world?.setQuality(island.quality);world?.setAmbience(island.ambience);
+    world?.setQuality(island.quality,island.powerSaving);world?.setAmbience(island.ambience);
     dialog.close();
     orientation.set(island.orientationPreference);
    }
@@ -481,7 +482,13 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  async function updateResidence(key,kind='visit',hours=12){const before=island.household;let h;if(kind==='leave')h=leave(before,key);else{const r=invite(before,key,kind,identity.resolve(key,primaryKey),Date.now(),hours);if(!r.accept){announce(stage,r.reason);return false}h=r.household}characterToggle.checked=true;world.characterEnable(true);await commitIsland({...island,household:h,characterEnabled:true},[]);await party?.sync();void flushResidence();announce(stage,kind==='leave'?'已结束访问':kind==='stay'?'双方已同意停留':kind==='resident'?'双方已同意共同居住':'已邀请角色临时来访');return true}
  async function expireVisits(){const h=readHousehold(island.household);if(Object.keys(h.members).length!==Object.keys(island.household?.members??{}).length){await commitIsland({...island,household:h},[])}void flushResidence()}
 
- function persistPose(){if(canvas.style.visibility!=='visible')return;const at=currentPose();if(!at)return;try{localStorage.setItem(poseKey,JSON.stringify({at,savedAt:Date.now()}));const h=party?.snapshot();if(h?.members)localStorage.setItem(poseKey+':residents',JSON.stringify(h.members))}catch{}}
+ let lastPersistedPose=null,lastResidentSave=0;
+ function persistPose(force=false){
+  if(canvas.style.visibility!=='visible'||!world)return;
+  const snap=world.characterSnapshot(),rough=snap?.at?{...snap.at,yaw:snap.yaw}:null,now=Date.now();
+  if(force||poseChanged(rough,lastPersistedPose)){const at=currentPose();if(at){try{localStorage.setItem(poseKey,JSON.stringify({at,savedAt:now}));lastPersistedPose=at}catch{}}}
+  if(force||now-lastResidentSave>=10000){try{const h=party?.snapshot();if(h?.members&&Object.keys(h.members).length)localStorage.setItem(poseKey+':residents',JSON.stringify(h.members));lastResidentSave=now}catch{}}
+ }
  function useBackup(message){
   sessionAvatarMode='original';localOptions(false);world.characterOriginal();world.characterEnable(characterToggle.checked);
   localStatus.textContent=message;avatarMessage(message);if(canvas.style.visibility==='visible')void party?.sync();
@@ -502,10 +509,12 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   hud=installHomeHUD({stage,identity,primary:()=>primaryKey,world:()=>world,party:()=>party,roster:()=>readHousehold(island.household).members,notice:m=>announce(stage,m),closePanels:()=>{closeTerrain();harvest?.clear();furniture?.close();interactions?.close();outdoor?.close();roleActions.hidden=true;locateList.hidden=true},viewMode:()=>viewMode,chooseView,settings,orientation:orientationButton,reset,decorate,locator,photoBar,signal,
    invite:updateResidence,asset:()=>sessionMochiFile,look:()=>characterLook});
   renderHousehold();syncCharacter();showStatus('正在恢复上次的位置与人物…',true);
-  const poseTimer=setInterval(()=>{if(canvas.style.visibility!=='visible')return;void flushResidence();decorate.hidden=!firstPerson||!world.indoorLocation();persistPose();const p=world?.characterSnapshot();if(p?.error)avatarMessage('人物加载失败：'+p.error+'；请在设置中重试。');},2000);
+  // An opaque wardrobe iframe should not run a second 3D engine behind it.
+  let wardrobeOpen=false;const overlayObserver=new MutationObserver(()=>{const open=Boolean(document.getElementById('beWardrobeOverlay'));if(open!==wardrobeOpen){wardrobeOpen=open;world.setPaused(open||dialog.open)}});overlayObserver.observe(document.body,{childList:true});signal.addEventListener('abort',()=>overlayObserver.disconnect(),{once:true});
+  const poseTimer=setInterval(()=>{if(canvas.style.visibility!=='visible'||document.hidden||wardrobeOpen)return;void flushResidence();decorate.hidden=!firstPerson||!world.indoorLocation();persistPose();const p=world?.characterSnapshot();if(p?.error)avatarMessage('人物加载失败：'+p.error+'；请在设置中重试。');},2000);
   for(const {key,member} of entry.departed)if(!pendingResidence.some(e=>e.action==='结束访问或居住'&&e.participants.includes(key)))queueResidence(key,'leave',member.until??Date.now(),member.position??island.characterPosition);
-  let closedEntry=false;function closeEntry(){if(closedEntry)return;closedEntry=true;persistPose();for(const [key,m] of Object.entries(island.household?.members??{}))if(m.kind==='visit')queueResidence(key,'leave',Date.now(),world?.standingPose(key)??m.position);try{localStorage.setItem(poseKey+':residents',JSON.stringify(party?.snapshot()?.members??{}))}catch{}}
-  window.addEventListener('pagehide',closeEntry,{signal});signal.addEventListener('abort',()=>{clearInterval(poseTimer);closeEntry()},{once:true});document.addEventListener('visibilitychange',()=>{if(document.hidden)persistPose()},{signal});
+  let closedEntry=false;function closeEntry(){if(closedEntry)return;closedEntry=true;persistPose(true);for(const [key,m] of Object.entries(island.household?.members??{}))if(m.kind==='visit')queueResidence(key,'leave',Date.now(),world?.standingPose(key)??m.position);try{localStorage.setItem(poseKey+':residents',JSON.stringify(party?.snapshot()?.members??{}))}catch{}}
+  window.addEventListener('pagehide',closeEntry,{signal});signal.addEventListener('abort',()=>{clearInterval(poseTimer);closeEntry()},{once:true});document.addEventListener('visibilitychange',()=>{if(document.hidden)persistPose(true)},{signal});
   if(entry.departed.length)void commitIsland(island,[]).catch(e=>console.warn('来访清理稍后保存',e.message));void flushResidence();
   const enterOverview=()=>{
    const location=world.cameraLocation();
@@ -581,23 +590,25 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    approach,decorate:(house,floor)=>furniture.open(house,floor),
   });
   harvest=startHarvestUI(stage,{scene:world,state:()=>island,commit:commitIsland,signal,openBuild:()=>{closeTerrain();outdoor.close();building.open()}});
-  function saveAnimalPositions(){
+  function saveAnimalPositions(force=false){
    if(saving||sampleTimer)return null;
-   persistPose();
-   if(party&&Object.keys(island.household?.members??{}).length){const h=party.snapshot();return commitIsland({...world.snapshotAnimals(island),household:h},[])}
-   if(!island.outdoor.animals.length){const p=currentPose(),q=island.characterPosition;if(p&&(!q||Math.hypot(p.x-q.x,p.z-q.z,p.feet-q.feet)>.15||Math.abs(p.yaw-q.yaw)>.15))return commitIsland({...island,characterPosition:p},[]);return null;}
+   persistPose(force);
+   const p=currentPose(),q=island.characterPosition;
    const old=island.outdoor.animals,next=world.snapshotAnimals(island);
-   if(currentPose()||next.outdoor.animals.some((a,i)=>Math.hypot(a.x-old[i].x,a.z-old[i].z)>.18))return commitIsland(next,[]);
+   const h=party?.snapshot(),previous=island.household?.members??{};
+   const residentChanged=h&&Object.entries(h.members??{}).some(([key,m])=>!previous[key]||poseChanged(m.position,previous[key].position,.15)||m.activity!==previous[key].activity);
+   const animalChanged=next.outdoor.animals.some((a,i)=>!old[i]||Math.hypot(a.x-old[i].x,a.z-old[i].z)>.18);
+   if(force||p&&poseChanged(p,q,.15)||animalChanged||residentChanged)return commitIsland({...next,...(h?{household:h}:{})},[]);
    return null;
   }
   const rememberAnimals=setInterval(()=>{
-   if(document.hidden||stage.dataset.buildMode||stage.querySelector('.beOutdoorPanel:not([hidden])'))return;
+   if(document.hidden||wardrobeOpen||dialog.open||stage.dataset.buildMode||stage.querySelector('.beOutdoorPanel:not([hidden])'))return;
    saveAnimalPositions()?.catch(()=>{});
   },30000);
   const back=stage.querySelector('[data-island-back]'),exit=back.onclick;
   back.onclick=async()=>{
    back.disabled=true;
-   try{await saveAnimalPositions()}catch{}
+   try{await saveAnimalPositions(true)}catch{}
    if(!signal.aborted)exit();
   };
   signal.addEventListener('abort',()=>clearInterval(rememberAnimals),{once:true});
