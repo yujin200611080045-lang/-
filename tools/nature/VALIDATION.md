@@ -1,6 +1,6 @@
 # Homestead ecology candidate — acceptance record (2026-12-09)
 Base: 38d6557956a08a5150376aabe58f5a2bbeb30319 (V0.10.1.132).
-**Not approved for production.** This is a staged candidate, not a completed release.
+**V0.10.1.133 partial release.** Owner explicitly requested merge after reviewing the candidate and outstanding acceptance items. This is not a completed ecology overhaul. Physical mobile performance remains unverified.
 
 ## Browser performance
 Chromium, 390 x 844 CSS px, device scale 1, touch/mobile emulation, headless SwiftShader software GPU. Same seed, low profile and three camera positions. Local HTTP server. Results are not physical phone measurements. Run-to-run timing and FPS depend on host load. Model-ready time is navigation to initial nature resource queue completion, not full app navigation.
@@ -25,4 +25,4 @@ For manual scene inspection: serve repository root with `python -m http.server 8
 - Smooth LOD transition beyond distance hysteresis; visual polishing including alpha edges, terrain and shadows near ground.
 - Actual waterfall/mist, complete bird wing/manifold feeding animation, optional depth of field/glow, full season species changes and interfaces.
 - Asset compression/decoder benchmarks (Meshopt/Draco/KTX2 not implemented in this candidate).
-- Production version bump, merge and rollout remain blocked until the required acceptance gates pass.
+- Full ecology acceptance remains pending; the owner requested merging this partial release prior to completing those gates.
