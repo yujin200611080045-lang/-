@@ -169,5 +169,5 @@ export function createWildlife(scene,world,changed=()=>{}){
   for(const source of owned)source.traverse(n=>{if(n.isMesh){n.geometry.dispose();n.material.dispose();for(const v of Object.values(n.material))if(v?.isTexture)v.dispose()}});
   atlas.dispose();spriteMaterial.dispose();fireflyGeo.dispose();fireflyMat.dispose();root.removeFromParent();
  }
- return {update,dispose,stats:()=>({wildlife:actors.length,butterflies:butterflies.length,visibleWildlife:actors.filter(a=>a.node.visible).length})};
+ return {root,update,dispose,stats:()=>({wildlife:actors.length,butterflies:butterflies.length,visibleWildlife:actors.filter(a=>a.node.visible).length})};
 }

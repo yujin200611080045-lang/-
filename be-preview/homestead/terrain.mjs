@@ -95,8 +95,8 @@ export function terrainGeometry(THREE,terrain,shade){
  mesh.rotateX(-Math.PI/2);
  const positions=mesh.attributes.position;
  const colors=new Float32Array(positions.count*3);
- const sand=new THREE.Color('#dfbf86'),wet=new THREE.Color('#a7ab79');
- const moss=new THREE.Color('#739359'),grass=new THREE.Color('#a2b776');
+ const sand=new THREE.Color('#e6cd9e'),wet=new THREE.Color('#a3b18c');
+ const moss=new THREE.Color('#829f65'),grass=new THREE.Color('#b2c988'),earth=new THREE.Color('#b3a078');
  const rock=new THREE.Color('#909286'),color=new THREE.Color();
  const elevations=new Float32Array(positions.count);
  for(let i=0;i<positions.count;i++){
@@ -105,8 +105,11 @@ export function terrainGeometry(THREE,terrain,shade){
   const grove=shade(x,z);
   const leaf=smooth(.12,.88,s.patch);
   color.copy(moss).lerp(grass,leaf*.72+.20*(1-grove));
-  color.multiplyScalar(1-.27*grove);
-  if(s.wet<1.5)color.lerp(wet,(1-smooth(-.3,1.5,s.wet))*.75);
+  color.multiplyScalar(1-.19*grove);
+  const meadow=noise(x*.40,z*.40,73)*.62+noise(x*.16,z*.16,49)*.38;
+  color.lerp(earth,smooth(.63,.91,meadow)*.24*(1-grove*.6));
+  color.lerp(moss,smooth(.1,.38,meadow)*.29);
+  if(s.wet<2.1)color.lerp(wet,(1-smooth(-.3,2.1,s.wet))*.78);
   if(s.shore<7){
    const bluff=smooth(.55,.94,s.ridge+.17*(s.patch-.5));
    const shoreColor=sand.clone().lerp(rock,bluff*.74);

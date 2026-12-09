@@ -1,3 +1,4 @@
+import {chunkSurface} from './surface-chunks.mjs';
 import * as THREE from '../park-vendor/three.module.js';
 import {extent,segments,pond,pondDistance,stream} from './terrain.mjs?v=6';
 
@@ -29,50 +30,50 @@ const fragment=`
  void main(){
   vec2 p=vPoint.xz;
   float depth=max(vDepth,0.);
-  float reach=sea?smoothstep(.13,10.,depth):smoothstep(.08,1.45,depth);
-  float t=time*(sea?1.:.68);
-  float warp=sin(p.x*.11-p.y*.08+t*.16)+.55*sin(p.x*.19+p.y*.13-t*.35);
-  float swell=sin(p.x*.47+p.y*.69+t*1.75+warp*1.26);
-  float light=sin(p.x*.83-p.y*.24+t*.76+swell*.64+warp*.86);
-  float lace=sin(p.x*.39-p.y*.54-t*1.1+sin(p.y*.62+t*.9)*.45+warp*.72);
+  float reach=sea?smoothstep(.06,8.,depth):smoothstep(.04,1.55,depth);
+  float t=time*(sea?.46:.70);
+  // Low-frequency, nonparallel ripples with varying wavelength; no tiled rows of glints.
+  float bend=sin(p.x*.067+p.y*.102+t*.27);
+  float wave=sin(p.x*.22+p.y*.31+t*.61+bend*1.6);
+  float crossWave=sin(p.x*.51-p.y*.17-t*.83+wave*.75);
+  float detail=sin(p.x*.93+p.y*.57+t*.36+bend*1.7);
+  float d2=dot(cameraPosition-vPoint,cameraPosition-vPoint);
+  float clarity=firstPerson?1.-smoothstep(500.,10000.,d2):.12;
   vec3 color=mix(shallowColor,deepColor,reach);
-  color=mix(color,foamColor,.025*light+.035);
-  float shimmer=smoothstep(.82,1.,swell)*smoothstep(-.16,.85,light+warp*.48);
-  color=mix(color,foamColor,shimmer*(sea?.081:.23));
-  if(!sea){
-   float currentWave=sin(vChannel*.70-t*7.+light*.6)*sin(p.x*1.81+p.y*.38);
-   color=mix(color,foamColor,smoothstep(.74,1.,currentWave)*.32);
-   float mirror=smoothstep(.24,.8,sin(p.x*.29+p.y*.23+lace*.22))*(1.-reach*.52);
-   color=mix(color,deepColor,mirror*.21);
+  if(sea){
+   // Pale sandy turquoise shallows are shaded directly rather than alpha blending the full ocean.
+   color=mix(vec3(.69,.66,.44),color,smoothstep(0.,1.38,depth));
+   if(vDepth<-.025)discard;
   }
-  float crest=(depth-.32-.17*swell)*5.8;
-  float trailing=(depth-.91-.17*lace)*6.5;
-  float stripe=exp(-crest*crest);
-  float second=exp(-trailing*trailing);
-  float breakUp=smoothstep(-.62,.62,light*.75+lace*.48);
-  float foam=sea?(stripe*.65+second*.16)*breakUp:stripe*.17*breakUp;
+  float glint=smoothstep(.59,.98,wave*.52+crossWave*.35+detail*.13)*clarity;
+  color=mix(color,foamColor,.035*glint+.018+(.010*wave+.010*crossWave)*clarity);
+  if(!sea){
+   float flow=sin(vChannel*.82-t*5.2+crossWave*.6);
+   color=mix(color,foamColor,smoothstep(.74,.99,flow)*.085*clarity);
+  }
+  float crest=1.-smoothstep(.08,.28,abs(depth-.24-wave*.075));
+  float foam=crest*smoothstep(-.35,.65,crossWave+bend*.33)*(sea?.37:.105);
   color=mix(color,foamColor,foam);
-  float alpha=sea?mix(.35,.995,smoothstep(0.,7.9,depth)):mix(.56,.88,reach)*smoothstep(-.02,.55,vPoint.y);
-  float distanceToCamera=distance(cameraPosition,vPoint);
-  float air=firstPerson?smoothstep(36.,139.,distanceToCamera):smoothstep(685.,1040.,distanceToCamera)*.68;
+  float air=firstPerson?smoothstep(1296.,19321.,d2):smoothstep(469225.,1081600.,d2)*.68;
   color=mix(color,vec3(.468,.698,.731),air);
-  gl_FragColor=vec4(color,max(alpha,foam*.92*(sea?1.:smoothstep(-.02,.55,vPoint.y))));
+  float alpha=sea?1.:mix(.57,.86,reach)*smoothstep(-.02,.55,vPoint.y);
+  gl_FragColor=vec4(color,alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
  }
 `;
 function surface(mesh,time,sea,firstPerson){
  const material=new THREE.ShaderMaterial({
-  vertexShader:vertex,fragmentShader:fragment,transparent:true,depthWrite:false,
+  vertexShader:vertex,fragmentShader:fragment,transparent:!sea,depthWrite:sea,
   uniforms:{
    time,sea:{value:sea},firstPerson,
-   shallowColor:{value:new THREE.Color(sea?'#8ddbd0':'#92cabb')},
-   deepColor:{value:new THREE.Color(sea?'#559fb5':'#498e88')},
+   shallowColor:{value:new THREE.Color(sea?'#a1dfd3':'#a3d7c7')},
+   deepColor:{value:new THREE.Color(sea?'#68aec0':'#589f9b')},
    foamColor:{value:new THREE.Color(sea?'#f4f5dc':'#e2eee1')},
   }
  });
  const water=new THREE.Mesh(mesh,material);
- water.renderOrder=sea?1:2;
+ water.renderOrder=sea?0:2;
  return water;
 }
 function addDepth(geometry,terrain,level){
@@ -102,7 +103,9 @@ export function createWater(world,elevations,time){
  ocean.setIndex(seaFaces);
  ocean.setAttribute('floorHeight',new THREE.BufferAttribute(oceanDepth,1));
  ocean.setAttribute('current',new THREE.BufferAttribute(new Float32Array(elevations.length),1));
- root.add(surface(ocean,time,true,firstPerson));
+ const oceanSurface=surface(ocean,time,true,firstPerson);
+ const oceanChunks=chunkSurface(ocean,oceanSurface.material,28);
+ oceanChunks.root.visible=false;root.add(oceanSurface,oceanChunks.root);
 
  const pool=new THREE.PlaneGeometry(pond.rx*2.35,pond.rz*2.5,34,32).rotateX(-Math.PI/2).translate(pond.x,pond.level,pond.z);
  addDepth(pool,world.terrain,()=>pond.level);
@@ -142,7 +145,8 @@ export function createWater(world,elevations,time){
  addDepth(creek,world.terrain,i=>points[i*3+1]);
  root.add(surface(creek,time,false,firstPerson));
  function dispose(){
-  for(const mesh of root.children){mesh.geometry.dispose();mesh.material.dispose()}
+  oceanChunks.dispose();ocean.dispose();oceanSurface.material.dispose();
+  for(const mesh of root.children){if(mesh.isMesh&&mesh!==oceanSurface){mesh.geometry.dispose();mesh.material.dispose()}}
  }
- return {root,dispose,setFirstPerson(value){firstPerson.value=value}};
+ return {root,dispose,setFirstPerson(value){firstPerson.value=value;oceanSurface.visible=!value;oceanChunks.root.visible=value}};
 }

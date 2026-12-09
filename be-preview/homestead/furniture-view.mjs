@@ -49,7 +49,7 @@ export function createFurnitureView(scene,changed){
  let frame=0,lastClock;
  let flameMap;
  for(let i=0;i<3;i++){
-  const light=new THREE.PointLight('#ffd89d',0,4,2);scene.add(light);lightPool.push(light);
+  const light=new THREE.PointLight('#ffd89d',0,4,2);light.visible=false;scene.add(light);lightPool.push(light);
  }
  const materialVariant=new THREE.Color();
  function cached(id){
@@ -238,7 +238,7 @@ export function createFurnitureView(scene,changed){
   candidates.sort((a,b)=>a.distance-b.distance||a.model.row.id.localeCompare(b.model.row.id));
   for(const [i,light] of lightPool.entries()){
    const item=candidates[i];
-   const prior=light.intensity;
+   const prior=light.intensity;light.visible=!!item;
    if(!item){light.intensity=0;dirty||=prior!==0;continue}
    const {model}=item,{height,depth,switch:kind}=model.spec;
    const glow=kind==='lamp';

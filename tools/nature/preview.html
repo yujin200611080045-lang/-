@@ -4,7 +4,7 @@ import {readIsland} from '../../be-preview/homestead/state.mjs';
 const state=readIsland(null,'low');
 const ctrl=new AbortController();
 window.errors=[];
-window.island=mountIsland(document.querySelector('#stage'),state,ctrl.signal,(...args)=>{errors.push(args);console.log(args)});
+window.island=mountIsland(document.querySelector('#stage'),state,ctrl.signal,(...args)=>{errors.push(args);console.log(args)},{diagnostics:true,fixedResolution:true});
 window.island.setFirstPerson(true);
 window.state=state;
 </script></body></html>
