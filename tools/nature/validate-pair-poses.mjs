@@ -5,3 +5,9 @@ let failures=0;
 for(const name of photoPoses){const spec=pairSpec(name),d=spec.spacing*1.063,side=['side','bed'].includes(spec.layout),a=actor(0,0,0),b=actor(side?d:0,side?0:spec.layout==='rear'?-d:d,spec.layout==='face'?Math.PI:0);if(spec.layout==='bed')for(const actor of [a,b]){actor.group.rotation.x=Math.PI/2;actor.group.position.y=.53;actor.group.updateMatrixWorld(true)}const e=applyPairPose([a,b],spec,spec.motion==='invite-hug'?1.8:1.25,1);if(!Number.isFinite(e)||e>=.09)failures++;console.log(`${name}: ${e.toFixed(3)} m`)}
 if(failures)throw Error(`${failures} pair contacts failed`);
 console.log('22 actual VRM skeletal pose checks passed. Non-contact poses are finite checks, not collision guarantees.');
+
+import {trialFormation,trialTime,soloTrials} from '../../be-preview/homestead/rehearsal.mjs';
+import {applyPhotoPose} from '../../be-preview/homestead/photo-poses.mjs';
+for(const name of photoPoses){const spec=pairSpec(name),t=spec.motion==='invite-hug'?1.8:1.25,c={pose:name,heading:0,spacing:1,paused:true};const ps=trialFormation({x:0,z:0,feet:0,yaw:0},[1.063,1.063],c,t);const aa=ps.map(p=>actor(p.x,p.z,p.yaw));if(spec.layout==='bed')for(const a of aa){a.group.rotation.x=Math.PI/2;a.group.position.y=.53;a.group.updateMatrixWorld(true)}const e=applyPairPose(aa,spec,t,1);if(!Number.isFinite(e)||e>=.09)throw Error('Rehearsal contact '+name+': '+e);if(trialTime(t,.4,c)!==t)throw Error('Pause drifts');}
+for(const name of soloTrials){const a=actor(0,0,0);applyPhotoPose(a,null,name,0,1,1,{position:new T.Vector3(0,1,3)},'camera');a.rig().gesture(name,1,1);if([...a.bones.values()].some(b=>!b.quaternion.toArray().every(Number.isFinite)))throw Error('Solo pose invalid '+name)}
+console.log('22 rehearsal pair contacts and '+soloTrials.length+' actual-skeleton solo poses passed.');

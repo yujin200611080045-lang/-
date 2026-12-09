@@ -13,8 +13,8 @@ export function safeActorPose(world,origins,dimensions,blocked=()=>false){
    const r=i===0?0:.38+Math.floor((i-1)/12)*.6,a=i*2.399963;
    const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;
    if(Math.hypot(x,z)>limit)continue;
-   const c=walkingContact(world,x,z,i===0?p.feet:undefined,dimensions);
-   if(c&&!blocked(x,z,c.feet))return {x,z,feet:c.feet,yaw:Number.isFinite(p.yaw)?p.yaw:0};
+   const c=walkingContact(world,x,z,p.feet,dimensions);
+   if(c&&(!Number.isFinite(p.feet)||Math.abs(c.feet-p.feet)<.65)&&!blocked(x,z,c.feet))return {x,z,feet:c.feet,yaw:Number.isFinite(p.yaw)?p.yaw:0};
   }
  }
  return null;

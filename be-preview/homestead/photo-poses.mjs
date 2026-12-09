@@ -15,6 +15,7 @@ export function applyPhotoPose(actor,other,pose,i,t,weight,camera,gaze){
  if(pose==='肩并肩比耶'){hand(side,sign*.23,localHead.y+.04,.16);tilt(.10)}
  if(pose==='双人拼心'){hand('left',.10,localHead.y-.24,.24);hand('right',-.10,localHead.y-.24,.24);r.rotate('leftHand',0,0,-.35,weight);r.rotate('rightHand',0,0,.35,weight)}
  if(pose==='单手托脸'){faceHand();tilt(.13)}
+ if(pose==='双手捧脸'){hand('left',.11,localHead.y-.12,.20);hand('right',-.11,localHead.y-.12,.20);tilt(.08)}
  if(pose==='歪头贴贴'||pose==='脸颊相靠'||pose==='靠着对方肩膀'){tilt(pose==='脸颊相靠'?.18:.22);r.rotate('spine',0,0,.06*sign,weight);if(pose==='靠着对方肩膀')faceHand()}
  if(['牵手看镜头','侧面拥抱','背后拥抱'].includes(pose)&&partner){
   const candidates=['left','right'].map(s=>[s,r.hand(s)]).filter(x=>x[1]).sort((a,b)=>a[1].shoulder.distanceTo(other.group.position)-b[1].shoulder.distanceTo(other.group.position));

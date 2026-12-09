@@ -7,7 +7,7 @@ import {ease} from './motion-rig.mjs?v=3';
 import * as T from '../park-vendor/three.module.js';
 import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '../avatar-model.mjs?v=04';
 import {characterPath} from './character-path.mjs?v=4';
-import {safeActorPose} from './avatar-navigation.mjs?v=1';
+import {safeActorPose} from './avatar-navigation.mjs?v=3';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {loadLocalMochi} from './local-vrm.mjs?v=28';
 const originalDimensions={height:1.70,radius:.24};

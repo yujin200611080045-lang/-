@@ -11,6 +11,7 @@ export function interactionIntent(role,kind='visit',action='',context={}){
  const denies=(r,term)=>new RegExp('(?:不喜欢|不愿意?|不想|拒绝|讨厌|不要|不能|避免|禁止|害怕)[^。！；，,]{0,12}(?:'+term+')').test(describe(r));
  const current=[...traits,...feelings,...relations,...memory.filter(r=>r.kind==='boundary')];
  if(current.some(r=>denies(r,'见面|来访|互动')||/需要独处|想一个人待着/.test(describe(r))))return fail('alone','现在需要独处，想晚一点再一起活动。');
+ if(kind==='stay'&&current.some(r=>denies(r,'留宿|暂住|过夜')))return fail('boundary','目前不希望在岛上留宿或暂住。');
  if(kind==='resident'&&current.some(r=>denies(r,'同居|共同居住')))return fail('boundary','目前不希望共同居住。');
  if(label&&current.some(r=>denies(r,label)||denies(r,'肢体接触|亲密接触')))return fail('boundary','对'+label+'有明确的个人边界，暂时不接受这个动作。');
  const fatigue=avg(feelings,/疲惫|疲劳|困倦|困意/),stress=avg(feelings,/焦虑|压力|生气|烦躁|紧张/),solitude=avg(feelings,/独处|安静|空间/);
@@ -24,7 +25,7 @@ export function interactionIntent(role,kind='visit',action='',context={}){
  const matching=all.some(r=>label&&new RegExp('(?:喜欢|愿意|想要|主动|享受)[^。！；，,]{0,12}'+label).test(describe(r))&&!denies(r,label))?.24:0;
  const badMemory=label&&memory.some(r=>denies(r,label)||new RegExp(label+'[^。！；，,]{0,12}(不舒服|越界|不安)').test(describe(r)))?.20:0;
  const score=trust*.29+familiar*.18+affection*.17+attachment*.17+desire*.19+matching+(role?.together?.13:0)-introverted-badMemory-Math.max(0,stress)*.17-Math.max(0,solitude)*.18-Math.max(0,fatigue)*.08;
- if(kind==='resident'&&!role?.together&&score<.31)return fail('residency','还需要建立更稳定的相互信任与共同生活意愿，可以先来访。');
+ if(kind==='resident'&&!current.some(r=>/(?:愿意|想要|希望|同意|打算)[^。！；，,]{0,12}(?:同居|共同居住|一起生活)/.test(describe(r))))return fail('residency','认知中枢尚未记录角色明确的共同居住意愿，可以先来访或留宿。');
  if(topic&&topic[2]>.05&&score<topic[2])return fail('readiness',badMemory?'之前的相关经历让角色还有些顾虑。':introverted?'角色比较慢热，想先从轻松的陪伴开始。':trust<.12&&familiar<.12?'还没有足够熟悉和信任，想先一起聊天或散步。':`现在对${label}的主动意愿还不够，想先保持舒适的距离。`);
  return {accept:true,code:'accepted',reason:'愿意'+(action||'接受邀请')+'。',score};
 }
