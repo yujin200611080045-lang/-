@@ -4,7 +4,7 @@ import {companionTarget,createCompanion,companionModes} from './companion.mjs';
 import {photoPoses,expressions} from './photo-poses.mjs';
 import {stairSurface} from './build-space.mjs';
 import {characterPath} from './character-path.mjs';
-test('all ten companionship actions and twenty-two distinct photo poses are available',()=>{assert.equal(new Set(companionModes).size,10);assert.equal(new Set(photoPoses).size,22);assert.ok(expressions.length>=6)});
+test('all ten companionship actions and twenty-five distinct photo poses are available',()=>{assert.equal(new Set(companionModes).size,10);assert.equal(new Set(photoPoses).size,25);assert.ok(expressions.length>=6)});
 test('side-by-side and follow positions preserve floors and respect direction',()=>{
  const p={at:{x:0,z:0,feet:3},yaw:Math.PI/2},g={at:{x:-1,z:-1,feet:3}};
  const a=companionTarget(p,g,'跟随玩家'),b=companionTarget(p,g,'并肩行走');

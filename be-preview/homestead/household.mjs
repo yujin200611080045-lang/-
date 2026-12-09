@@ -1,5 +1,5 @@
-import {photoPoses} from './pair-catalog.mjs';
-import {interactionIntent} from './interaction-intent.mjs?v=2';
+import {photoPoses} from './pair-catalog.mjs?v=2';
+import {interactionIntent} from './interaction-intent.mjs?v=3';
 // Island-scoped roster, invitations and local behavior selection. No inference is written to chat relationships.
 export const MAX_GUESTS=3;
 export const guestActions=['面对面聊天','并肩散步','一起欣赏风景','挥手','一起拍照','共同坐在沙发上','共同用餐','牵手','拥抱','一起照顾宠物','一起照顾植物',...photoPoses.filter(n=>n!=='面对面拥抱')];

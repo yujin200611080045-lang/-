@@ -1,9 +1,9 @@
-import {installHomeHUD} from './home-hud.mjs?v=4';
+import {installHomeHUD} from './home-hud.mjs?v=5';
 import {installPreparedResources} from './prepared-resources.mjs?v=1';
 import {attachIslandOrientation} from './island-orientation.mjs?v=1';
 import {readActorPose} from './avatar-navigation.mjs';
-import {readHousehold,invite,leave,guestActions,planFromChat,enteredHousehold,residenceEvent} from './household.mjs?v=5';
-import {createPartyRuntime} from './party-runtime.mjs?v=9';
+import {readHousehold,invite,leave,guestActions,planFromChat,enteredHousehold,residenceEvent} from './household.mjs?v=6';
+import {createPartyRuntime} from './party-runtime.mjs?v=10';
 import {useAnimal,species} from './animals-state.mjs?v=26';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
 import {lifeContext,activityPlan} from '../role-life.mjs?v=3';
@@ -12,16 +12,16 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=51';
+import {mountIsland} from './scene.mjs?v=52';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=7';
 import {attachOutdoor} from './outdoor-ui.mjs?v=10';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=28';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=29';
 import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=4';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=2';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=14';
 import {createFurnitureApp} from './furniture-app.mjs?v=13';
-import {reconcileFurniture} from './furniture-state.mjs?v=28';
+import {reconcileFurniture} from './furniture-state.mjs?v=29';
 import {announce,createBuildingApp} from './build-app.mjs?v=15';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=8';
 
@@ -480,7 +480,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  async function updateResidence(key,kind='visit',hours=12){const before=island.household;let h;if(kind==='leave')h=leave(before,key);else{const r=invite(before,key,kind,identity.resolve(key,primaryKey),Date.now(),hours);if(!r.accept){announce(stage,r.reason);return false}h=r.household}characterToggle.checked=true;world.characterEnable(true);await commitIsland({...island,household:h,characterEnabled:true},[]);await party?.sync();void flushResidence();announce(stage,kind==='leave'?'已结束访问':kind==='stay'?'双方已同意停留':kind==='resident'?'双方已同意共同居住':'已邀请角色临时来访');return true}
  async function expireVisits(){const h=readHousehold(island.household);if(Object.keys(h.members).length!==Object.keys(island.household?.members??{}).length){await commitIsland({...island,household:h},[])}void flushResidence()}
 
- function persistPose(){const at=currentPose();if(!at)return;try{localStorage.setItem(poseKey,JSON.stringify({at,savedAt:Date.now()}))}catch{}}
+ function persistPose(){const at=currentPose();if(!at)return;try{localStorage.setItem(poseKey,JSON.stringify({at,savedAt:Date.now()}));const h=party?.snapshot();if(h?.members)localStorage.setItem(poseKey+':residents',JSON.stringify(h.members))}catch{}}
  function useBackup(message){
   sessionAvatarMode='original';localOptions(false);world.characterOriginal();world.characterEnable(characterToggle.checked);
   localStatus.textContent=message;avatarMessage(message);void party?.sync();

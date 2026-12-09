@@ -14,9 +14,9 @@ export function applyPairPose(actors,spec,t,w=1,locomotion=false){
  const bend=(r,k,x,y,z)=>r.rotate(k,x,y,z,w);
  for(let i=0;i<2;i++){
   const a=actors[i],r=rigs[i],sg=signs[i],h=height[i];
-  const sway=motion==='walk'?0:Math.sin(t*1.7+i*.7)*.025;
+  const sway=['walk','hand-walk'].includes(motion)?0:Math.sin(t*1.7+i*.7)*.025;
   bend(r,'hips',.015,0,sg*.035);bend(r,'spine',.025,0,-sg*.035+sway);bend(r,'head',.015,0,-sg*.045);
-  if(!locomotion&&motion!=='walk'&&motion!=='prone'){bend(r,'leftUpperLeg',-.055,0,.025);bend(r,'rightUpperLeg',-.045,0,-.025);bend(r,'leftLowerLeg',.07,0,0);bend(r,'rightLowerLeg',.065,0,0)}
+  if(!locomotion&&!['walk','hand-walk','prone'].includes(motion)){bend(r,'leftUpperLeg',-.055,0,.025);bend(r,'rightUpperLeg',-.045,0,-.025);bend(r,'leftLowerLeg',.07,0,0);bend(r,'rightLowerLeg',.065,0,0)}
   if(motion==='peace'){bend(r,'spine',0,.08*sg,-sg*.065);local(i,outer[i],-sg*.22,.035,.10,'peace')}
   if(motion==='heart'){bend(r,'spine',.06,0,-sg*.10);bend(r,'head',.03,0,-sg*.10);bend(r,'head',.03,0,-sg*.06)}
   if(motion==='cheek-one'||motion==='cheek-two'){bend(r,'spine',.07,0,sg*.08);bend(r,'head',.12,0,sg*.14);local(i,outer[i],-sg*.11,-.09,.19,'open');if(motion==='cheek-two')local(i,inner[i],sg*.11,-.09,.19,'open')}
@@ -30,7 +30,7 @@ export function applyPairPose(actors,spec,t,w=1,locomotion=false){
  }
  const handMid=(i,s,j,u,offset)=>rigs[i].hand(s).shoulder.clone().lerp(rigs[j].hand(u).shoulder,.5).add(offset);
  const handPair=(style='clasp',dy=-.13,dz=.06)=>{const target=handMid(0,inner[0],1,inner[1],V(0,Math.min(...height)*dy,0));const f=actors[0].group.localToWorld(V(0,0,dz)).sub(actors[0].group.position);target.add(f);for(let i=0;i<2;i++)pull(i,inner[i],target,style,true);errors.push(rigs[0].hand(inner[0]).palm.distanceTo(rigs[1].hand(inner[1]).palm))};
- if(['hands','fingers','spin'].includes(motion))handPair(motion==='fingers'?'clasp':'relaxed',motion==='spin'?.03:-.14,.06);
+ if(['hands','fingers','spin','hand-walk'].includes(motion))handPair(motion==='fingers'?'clasp':'relaxed',motion==='spin'?.03:-.14,.06);
  if(motion==='heart'){const top=handMid(0,inner[0],1,inner[1],V(0,.095,.07)),bottom=top.clone().add(V(0,-.17,.01));for(let i=0;i<2;i++){pull(i,inner[i],top,'open',true,V(signs[i]*.8,-.22,.05));pull(i,outer[i],bottom,'open',true,V(signs[i],.38,.06))}errors.push(rigs[0].hand(inner[0]).palm.distanceTo(rigs[1].hand(inner[1]).palm))}
  if(['hug','side-hug','rear-hug','invite-hug'].includes(motion)&&(motion!=='invite-hug'||t>=1.35)){
   for(let i=0;i<2;i++){const r=rigs[i],partner=rigs[1-i],other=actors[1-i],h=height[i];bend(r,'spine',motion==='rear-hug'?(i===0?.1:.25):.12,0,signs[i]*.045+Math.sin(t*1.8-i*.18)*.035);bend(r,'head',.08,motion==='hug'||motion==='invite-hug'?(i?-.42:.42):0,motion==='rear-hug'?(i?-.18:.12):signs[i]*.11);
@@ -39,6 +39,8 @@ export function applyPairPose(actors,spec,t,w=1,locomotion=false){
    for(const s of arms){const own=r.hand(s).shoulder,near=closest(partner,own),base=partner.hand(near).shoulder.clone(),hip=partner.hips();const target=base.lerp(hip,.45);const lateral=own.clone().sub(actors[i].group.position);lateral.y=0;const toward=actors[i].group.position.clone().sub(other.group.position).normalize();target.addScaledVector(toward,.075);if(motion==='rear-hug'||motion==='hug'||motion==='invite-hug'){const localSide=actors[i].group.localToWorld(V(s==='left'?.13:-.13,0,0)).sub(actors[i].group.position);target.add(localSide)}else{const behind=other.group.localToWorld(V(0,0,-.075)).sub(other.group.position);target.add(behind)}pull(i,s,target,'open',true,target.clone().sub(own))}
   }
  }
+ if(motion==='mutual-pat'){const phase=t%4,i=phase<2?0:1,j=1-i,r=rigs[j],sg=signs[j],phaseWeight=Math.min(1,Math.min(phase%2/.30,(2-phase%2)/.30));const old=w;w*=phaseWeight;actors[j].group.position.y-=height[j]*.16*w;for(const side of sides){bend(r,side+'UpperLeg',-.65,0,0);bend(r,side+'LowerLeg',1.05,0,0)}bend(r,'spine',.07,0,-sg*.25);bend(r,'head',.12,0,-sg*.25);bend(rigs[i],'spine',0,0,-signs[i]*.17);actors[j].group.updateMatrixWorld(true);const target=r.head().clone().add(V(0,height[j]*.17+.018*Math.sin(t*7),0));const hand=closest(rigs[i],target);target.lerp(rigs[i].hand(hand).shoulder,.10);pull(i,hand,target,'open',phaseWeight>.9,V(1,0,.2));w=old}
+ if(motion==='playful'){const phase=t%2.4,i=phase<1.2?0:1,j=1-i,progress=Math.sin((phase%1.2)/1.2*Math.PI),r=rigs[i],partner=rigs[j],hand=closest(r,actors[j].group.position),other=closest(partner,actors[i].group.position);bend(r,'spine',.08*progress,0,signs[i]*.12*progress);bend(partner,'spine',-.13*progress,0,-signs[j]*.10*progress);local(i,hand,signs[i]*.06,-.16,.28,'open');local(j,other,signs[j]*.14,-.17,.21,'open');bend(partner,'head',-.08,0,signs[j]*.14*progress);bend(r,'head',.06,0,-signs[i]*.08);for(const k of [i,j])for(const side of sides){bend(rigs[k],side+'UpperLeg',-.12*progress,0,side==='left'?.035:-.035);bend(rigs[k],side+'LowerLeg',.20*progress,0,0)}}
  if(motion==='pat'||motion==='ears'){const i=0,j=1,r=rigs[j],sg=signs[j];actors[j].group.position.y-=height[j]*(motion==='pat'?.16:.20)*w;for(const side of sides){bend(r,side+'UpperLeg',-.65,0,0);bend(r,side+'LowerLeg',1.05,0,0)}bend(r,'spine',.07,0,-sg*.25);bend(r,'head',.12,0,-sg*.25);bend(rigs[i],'spine',0,0,-signs[i]*.17);actors[j].group.updateMatrixWorld(true);const target=r.head().clone().add(V(0,height[j]*(motion==='pat'?.17:.12),0));const s=closest(rigs[i],target);target.lerp(rigs[i].hand(s).shoulder,motion==='ears'?.18:.10);if(motion==='pat')target.y+=.023*Math.sin(t*6);pull(i,s,target,motion==='ears'?'peace':'open',true,motion==='ears'?V(0,1,.1):V(1,0,.2))}
  return errors.length?Math.max(...errors):0;
 }

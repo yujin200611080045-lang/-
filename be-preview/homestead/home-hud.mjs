@@ -1,10 +1,10 @@
-import {soloTrials,pairTrials} from './rehearsal.mjs';
+import {soloTrials,pairTrials} from './rehearsal.mjs?v=2';
 import {pairError} from './pair-errors.mjs';
-import {completedEvent} from './household.mjs?v=5';
+import {completedEvent} from './household.mjs?v=6';
 import {companionModes} from './companion.mjs';
-import {photoPoses,expressions} from './photo-poses.mjs?v=3';
+import {photoPoses,expressions} from './photo-poses.mjs?v=4';
 import {savePhoto,listPhotos,deletePhoto,downloadPhoto,chatPhoto,filteredPhoto} from './photo-album.mjs';
-import {willingness,guestActions} from './household.mjs?v=5';
+import {willingness,guestActions} from './household.mjs?v=6';
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export function installHomeHUD({stage,identity,primary,world,party,roster,invite,asset,look,notice,closePanels,viewMode,chooseView,settings,orientation,reset,decorate,locator,photoBar,signal}){
@@ -38,7 +38,7 @@ export function installHomeHUD({stage,identity,primary,world,party,roster,invite
   const role=label('选择角色',select(options.map(p=>[p.key,p.name]),key=>{selected=key;kind='';openInvite()},selected));
   const state=roster()[selected];drawer.append(el('p',state?'已在岛上 · '+(state.kind==='resident'?'共同居住':state.kind==='stay'?'获准停留':'临时来访'):'尚未到访'));
   const g=grid();if(!state){g.append(button('邀请来访',async()=>{await invite(selected);kind='';openInvite()}));return}
-  if(state.kind!=='resident'){g.append(button('邀请留宿（12 小时）',async()=>{await invite(selected,'stay',12);kind='';openInvite()}),button('暂住（3 天）',async()=>{await invite(selected,'stay',72);kind='';openInvite()}),button('申请共同居住',async()=>{if(confirm('确认邀请该角色正式共同居住？'))await invite(selected,'resident');kind='';openInvite()}))}
+  if(state.kind!=='resident'){g.append(button('邀请留宿（12 小时）',async()=>{await invite(selected,'stay',12);kind='';openInvite()}),button('约定暂住时间',async()=>{const value=prompt('约定停留多少小时？（1–720 小时）','72');if(value===null)return;const hours=Number(value);if(!Number.isFinite(hours)||hours<1||hours>720){notice('请输入 1–720 小时');return}await invite(selected,'stay',hours);kind='';openInvite()}),button('申请共同居住',async()=>{if(confirm('确认邀请该角色正式共同居住？'))await invite(selected,'resident');kind='';openInvite()}))}
   g.append(button('结束访问 / 居住',async()=>{if(confirm('确认结束当前居住安排？'))await invite(selected,'leave');kind='';openInvite()}));
   for(const mode of companionModes){g.append(button(mode,async()=>{if(mode==='邀请合照'){await startPhoto(selected);return}
     const r=await party()?.accompany(selected,mode);if(r!==false){notice(mode);close()}}))}
@@ -54,9 +54,9 @@ export function installHomeHUD({stage,identity,primary,world,party,roster,invite
   if(trial){trialSettings();return}
   if(photoTab==='pose'){
   photoControls.append(button('动作试演（独立模型）',enterTrial));
-  if(photo.travel){label('取景同伴',select([['','独自取景'],...cards().filter(p=>roster()[p.key]).map(p=>[p.key,p.name])],async k=>{party()?.endCompanion();photo.keys=k?[primary(),k]:[primary()];if(k)party()?.accompany(k,'跟随玩家');updatePhoto();kind='';photoSettings()},photo.keys[1]??''));
+  if(photo.travel){label('取景同伴',select([['','独自取景'],...cards().map(p=>[p.key,p.name+(roster()[p.key]?'':' · 邀请来访')])],async k=>{if(k&&!roster()[k]&&!await invite(k))return;party()?.endCompanion();photo.keys=k?[primary(),k]:[primary()];if(k)party()?.accompany(k,'跟随玩家');updatePhoto();kind='';photoSettings()},photo.keys[1]??''));
    if(photo.keys.length===2)label('同行方式',select([['跟随玩家','跟随'],['并肩行走','并肩'],['牵手散步','牵手']],v=>party()?.accompany(photo.keys[1],v),'跟随玩家'));
-   photoControls.append(button('邀请新角色取景',async()=>{const options=cards().filter(p=>!roster()[p.key]);if(!options.length){notice('没有其他可邀请角色');return}const k=options[0].key;await invite(k);if(roster()[k]){photo.keys=[primary(),k];party()?.accompany(k,'跟随玩家');updatePhoto()}kind='';photoSettings()}));return;}
+   return;}
 
   label('摄影模式',select([['self','单人自拍'],['pair','双人自拍'],['free','第三人称摄影']],async value=>{if(value==='pair'){const guests=cards().filter(p=>roster()[p.key]);if(!guests.length){notice('请先邀请角色');return}await startPhoto(guests[0].key)}else{world().cancelPair();for(const k of photo.keys)world().actorStop(k,true);photo.keys=[primary()];photo.free=value==='free';photo.pose=photoPoses[0];updatePhoto();kind='';photoSettings()}},photo.keys.length>1?'pair':photo.free?'free':'self'));
   if(photo.keys.length>1)label('合照角色',select(cards().filter(p=>roster()[p.key]).map(p=>[p.key,p.name]),key=>startPhoto(key),photo.keys[1]));

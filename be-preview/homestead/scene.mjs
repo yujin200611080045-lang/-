@@ -1,4 +1,4 @@
-import {trialTime,trialFormation} from './rehearsal.mjs';
+import {trialTime,trialFormation} from './rehearsal.mjs?v=2';
 import {seasonPreview} from './ecology.mjs?v=4';
 import {localPoint as screenPoint} from './island-orientation.mjs?v=1';
 import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
@@ -6,11 +6,11 @@ import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=3';
 import {safeActorPose,readActorPose,cameraArm} from './avatar-navigation.mjs?v=3';
 import {createCharacter3D} from './character-3d.mjs?v=102';
-import {createPairAnimator} from './pair-animation.mjs?v=3';
-import {applyPairPose} from './pair-pose.mjs?v=2';
-import {pairSpec} from './pair-catalog.mjs';
+import {createPairAnimator} from './pair-animation.mjs?v=4';
+import {applyPairPose} from './pair-pose.mjs?v=3';
+import {pairSpec} from './pair-catalog.mjs?v=2';
 import {renderPhotoDepth} from './photo-depth.mjs';
-import {applyPhotoPose} from './photo-poses.mjs?v=3';
+import {applyPhotoPose} from './photo-poses.mjs?v=4';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=10';
@@ -25,7 +25,7 @@ import {createAmbience} from './ambience.mjs?v=3';
 import {createWater} from './water.mjs?v=13';
 import {createWaterside} from './waterside.mjs?v=2';
 import {createWorld} from './world.mjs?v=14';
-import {qualityProfiles} from './state.mjs?v=28';
+import {qualityProfiles} from './state.mjs?v=29';
 import {createWalkingCamera} from './walk.mjs?v=100';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=9';
@@ -35,7 +35,7 @@ import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=5';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
 import {createFurnitureView} from './furniture-view.mjs?v=8';
-import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=28';
+import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=29';
 import {createAnimals} from './animals-view.mjs?v=6';
 import {createOutdoorView} from './outdoor-view.mjs?v=6';
 import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=7';
@@ -456,7 +456,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    characterStopActivity(){character.stopActivity()},
    characterAvailable(){return character.available()},
    characterLook(value){dirty=true;return character.setLook(value)},
-   characterLocal(file){return character.useLocal(file,character.snapshot().at??readActorPose(state.characterPosition)??spawnPoint)},
+   async characterLocal(file){const before=character.snapshot(),saved=readActorPose(state.characterPosition),info=await character.useLocal(file,before.ready?before.at:saved??spawnPoint);if(info&&!before.ready&&saved){const p=safeActorPose(world,[saved,spawnPoint],character.dimensions(),(x,z,feet)=>blocked(primaryKey,x,z,feet));if(p)character.place(p,true)}return info},
    characterOriginal(){character.useOriginal(character.snapshot().at??readActorPose(state.characterPosition)??spawnPoint)},
    characterWear(file){return character.wear(file)},
    characterUndress(){character.undress()},
