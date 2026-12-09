@@ -3,7 +3,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs';
 import {planReforest} from './harvest.mjs?v=10';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=1';
-import {mountIsland} from './scene.mjs?v=29';
+import {mountIsland} from './scene.mjs?v=30';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=3';
 import {attachOutdoor} from './outdoor-ui.mjs?v=5';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=21';
@@ -203,7 +203,7 @@ export function startHomestead(stage,{home,save,signal}){
  const perf=key=>performancePanel.querySelector('[data-render-'+key+']');
  const sampleButton=perf('sample'),reportCopy=perf('copy'),reportText=perf('report'),scenarioSelect=perf('scenario'),exportButton=perf('export');
  for(const [id,label] of scenarios){const option=document.createElement('option');option.value=id;option.textContent=label;scenarioSelect.append(option)}
- let sampleTimer=0,performanceReport={schema:2,version:'0.10.1.135',browser:navigator.userAgent,createdAt:new Date().toISOString(),scenes:{}},samplingId='';
+ let sampleTimer=0,performanceReport={schema:2,version:'0.10.1.136',browser:navigator.userAgent,createdAt:new Date().toISOString(),scenes:{}},samplingId='';
  const guide=()=>{perf('guide').textContent=scenarios.find(s=>s[0]===scenarioSelect.value)[2]};scenarioSelect.onchange=guide;guide();
  function report(){
   const rows=Object.entries(performanceReport.scenes);
@@ -242,6 +242,8 @@ export function startHomestead(stage,{home,save,signal}){
  exportButton.onclick=()=>{const url=URL.createObjectURL(new Blob([jsonReport()],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='家园性能诊断-'+Date.now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),10000)};
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&sampleTimer)finish(true)},{signal});
  signal.addEventListener('abort',()=>clearTimeout(sampleTimer),{once:true});
+ const testIsland=document.createElement('button');testIsland.type='button';testIsland.textContent='探索原创测试岛（独立实验场）';formStatus.before(testIsland);
+ testIsland.onclick=()=>window.open(new URL('./experimental-island.html?v=1',import.meta.url).href,'_blank','noopener');
  let photoQuality=null;
  const photoButton=document.createElement('button');photoButton.type='button';photoButton.textContent='进入摄影模式';formStatus.before(photoButton);
  const photoBar=document.createElement('div');photoBar.className='beIslandPhotoBar';photoBar.hidden=true;

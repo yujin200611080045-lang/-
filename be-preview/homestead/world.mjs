@@ -1,11 +1,14 @@
+import {ecologyClimate,plantPhenology} from './ecology.mjs?v=2';
+import {createOriginalTerrain} from './original-terrain.mjs?v=1';
 import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=6';
 
 const cellSize=15;
-export function createWorld(state){
+export function createWorld(state,options={}){
  const {seed}=state;
- const terrain=createTerrain(seed);
+ const terrain=options.experimental?createOriginalTerrain(seed):createTerrain(seed);
+ const experimental=terrain.experimental===true,mapExtent=terrain.extent??extent;
  const objects=new Map(),chunks=new Map();
- let edits=state.objects,cover=new Set(),ecologyNow=Date.now();
+ let edits=state.objects,cover=new Set(),ecologyNow=Date.now(),phenologyAt=ecologyNow,climate=experimental?ecologyClimate(seed,ecologyNow):null;
  const regrows=kind=>['grass','fern','moss','flower','mushroom'].includes(kind);
  function removed(object){const edit=edits[object.id];return edit?.removed===true&&!(regrows(object.kind)&&Number.isFinite(edit.regrowAt)&&edit.regrowAt<=ecologyNow)}
  function isActive(object,includeCovered=false){
@@ -28,7 +31,7 @@ export function createWorld(state){
  );
  // Plot size fixes IDs independently of quality, visibility, and save edits.
  function scatter(kind,spacing,salt,visit){
-  const size=Math.ceil((extent-8)/spacing);
+  const size=Math.ceil((mapExtent-8)/spacing);
   for(let i=-size;i<=size;i++)for(let j=-size;j<=size;j++){
    const random=offset=>hash(i,j,seed+salt+offset);
    const x=(i+.13+.74*random(0))*spacing,z=(j+.13+.74*random(1))*spacing;
@@ -40,6 +43,10 @@ export function createWorld(state){
   }
  }
  scatter('tree',4.8,200,(s,d,r,x,z)=>{
+  if(experimental){
+   if(s.shore<5||s.wet<1.8||s.waterLevel!==null||s.slope>1.05||r(2)>(s.biome==='mountain'?.66:s.biome==='riverbank'?.73:.92))return;
+   return [s.biome==='mountain'?2:s.wet<5?3:Math.floor(r(7)*3),.64+r(3)*.8];
+  }
   if(s.shore<7||s.wet<2||r(2)>.58+.42*smooth(.18,.72,d))return;
   const kind=s.wet<5&&r(7)<.65?3:Math.floor(r(7)*3);
   return [kind,.72+r(3)*.72];
@@ -61,36 +68,44 @@ export function createWorld(state){
   }
   return result;
  }
- scatter('grass',.58,300,(s,d,r,x,z)=>{
+ scatter('grass',experimental?.86:.58,300,(s,d,r,x,z)=>{
+  if(experimental){if(s.shore<2||s.slope>1.05)return;if(s.waterLevel!==null){if(s.biome!=='wetland'||s.waterLevel-s.y>.36||r(2)>.35)return;return [2,1.05+r(6)*.9]}if(r(2)<(s.biome==='mountain'?.43:.09)+.20*shade(x,z))return;return [Math.floor(r(5)*6),.62+r(6)*.96]}
   if(s.shore<4.9||s.wet<.33||r(2)<.08+.25*shade(x,z))return;
   return [Math.floor(r(5)*6),.62+r(6)*.91];
  });
  scatter('fern',2.2,400,(s,d,r,x,z)=>{
+  if(experimental){if(s.shore<4||s.waterLevel!==null||s.slope>.9||r(2)>.12+.38*shade(x,z)+.22*(s.wet<4))return;return [Math.floor(r(4)*3),.68+r(5)*.86]}
   if(s.shore<7||s.wet<.35||r(2)>.09+.39*shade(x,z)+.12*(s.wet<2.8))return;
   return [Math.floor(r(4)*3),.68+r(5)*.86];
  });
  scatter('shrub',3.6,500,(s,d,r,x,z)=>{
+  if(experimental){if(s.shore<4||s.waterLevel!==null||s.slope>1.05||r(2)>.18+.44*shade(x,z))return;return [Math.floor(r(4)*4),.58+r(5)*.98]}
   if(s.shore<5.5||s.wet<.75||r(2)>.15+.49*shade(x,z))return;
   return [Math.floor(r(4)*4),.58+r(5)*.98];
  });
  scatter('flower',1.23,600,(s,d,r,x,z)=>{
   const patch=noise(x*.195,z*.195,seed+115);
+  if(experimental){if(s.shore<3||s.waterLevel!==null||s.slope>1||shade(x,z)>.75||patch<(s.biome==='riverbank'?.40:.58)||r(2)>.86)return;return [Math.floor(r(4)*4),.58+r(5)*.72]}
   if(s.shore<6||s.wet<.55||shade(x,z)>.55||patch<.59||r(2)>.86)return;
   return [Math.floor(noise(x*.10,z*.10,seed+116)*4),.58+r(5)*.72];
  });
  scatter('stone',3.45,700,(s,d,r)=>{
+  if(experimental){if(s.shore<-1||s.waterLevel!==null||r(2)>(s.biome==='mountain'||s.biome==='coast'?.47:.13))return;return [Math.floor(r(3)*4),.55+r(5)*(s.biome==='mountain'?2.3:1.38)]}
   if(s.shore<-2||s.wet<-.45||r(2)>(s.shore<6?.48:.16))return;
   return [Math.floor(r(3)*4),.55+r(5)*(s.shore<6?2.3:1.38)];
  });
  scatter('moss',2.65,800,(s,d,r,x,z)=>{
+  if(experimental){if(s.shore<3||s.waterLevel!==null||r(2)>.10+.38*shade(x,z)+.23*(s.wet<5))return;return [Math.floor(r(3)*3),.45+r(5)*.74]}
   if(s.shore<5||s.wet<-.08||r(2)>.08+.45*shade(x,z))return;
   return [Math.floor(r(3)*3),.45+r(5)*.74];
  });
  scatter('log',6.4,900,(s,d,r,x,z)=>{
+  if(experimental){if(s.shore<2||s.waterLevel!==null||s.slope>.75||r(2)>(s.biome==='coast'?.36:.05+.18*shade(x,z)))return;return [Math.floor(r(3)*2),.70+r(5)*.78]}
   if(s.shore<8||s.wet<2.6||r(2)>.045+.15*shade(x,z))return;
   return [Math.floor(r(3)*2),.70+r(5)*.78];
  });
  scatter('mushroom',1.75,1000,(s,d,r,x,z)=>{
+  if(experimental){if(s.shore<4||s.waterLevel!==null||s.moisture<.55||shade(x,z)<.35||noise(x*.29,z*.29,seed+604)<.57||r(2)>.62)return;return [Math.floor(r(3)*3),.55+r(5)*.78]}
   if(s.shore<8||s.wet<.4||shade(x,z)<.42||noise(x*.29,z*.29,seed+604)<.64||r(2)>.55)return;
   return [Math.floor(r(3)*3),.55+r(5)*.78];
  });
@@ -152,7 +167,7 @@ export function createWorld(state){
   place({...tree,id:'fallen:'+tree.id,kind:'fallen',parent:tree.id,x,z,y:terrain.sample(x,z).y,angle,length});
  }
  function surveyFootprint(x,z,width,depth){
-  if(![x,z,width,depth].every(Number.isFinite)||width<=0||depth<=0||width>2*extent||depth>2*extent)throw new Error('无效的用地范围');
+  if(![x,z,width,depth].every(Number.isFinite)||width<=0||depth<=0||width>2*mapExtent||depth>2*mapExtent)throw new Error('无效的用地范围');
   let dry=true,minHeight=Infinity,maxHeight=-Infinity;
   const nx=Math.ceil(width),nz=Math.ceil(depth);
   for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
@@ -163,8 +178,11 @@ export function createWorld(state){
   const occupied=nearby(x,z,Math.hypot(width,depth)/2+.8).filter(o=>Math.abs(o.x-x)<=width/2+.5&&Math.abs(o.z-z)<=depth/2+.5);
   return {dry,minHeight,maxHeight,occupied:occupied.map(o=>o.id)};
  }
- return {seed,terrain,objects,chunks,shade,isCovered:id=>cover.has(id),plantGrowth(id){const start=edits[id]?.plantedAt;return Number.isFinite(start)?clamp(.18+.82*(ecologyNow-start)/(21*86400000),.18,1):1},blocksWalking,obstructsView,nearby,surveyFootprint,isActive,setEdits(value){edits=value},
-  regrowth(now=Date.now()){const old=ecologyNow;ecologyNow=Math.max(old,now);return Object.entries(edits).filter(([id,e])=>!cover.has(id)&&(regrows(objects.get(id)?.kind)&&e.removed&&Number.isFinite(e.regrowAt)&&e.regrowAt>old&&e.regrowAt<=ecologyNow||!e.removed&&Number.isFinite(e.plantedAt)&&ecologyNow-e.plantedAt<21*86400000)).map(([id])=>id)},
+ return {seed,terrain,objects,chunks,shade,isCovered:id=>cover.has(id),plantGrowth(id){const start=edits[id]?.plantedAt;return Number.isFinite(start)?clamp(.18+.82*(ecologyNow-start)/(21*86400000),.18,1):experimental?plantPhenology(seed,objects.get(id),phenologyAt,climate).scale:1},blocksWalking,obstructsView,nearby,surveyFootprint,isActive,setEdits(value){edits=value},
+  phenology(now=phenologyAt){if(!experimental)return null;const counts={},c=ecologyClimate(seed,now);for(const o of objects.values())if(!o.parent&&isActive(o)){const p=plantPhenology(seed,o,now,c);counts[p.stage]=(counts[p.stage]??0)+1}return counts},
+  regrowth(now=Date.now()){const old=ecologyNow;ecologyNow=Math.max(old,now);const changed=Object.entries(edits).filter(([id,e])=>!cover.has(id)&&(regrows(objects.get(id)?.kind)&&e.removed&&Number.isFinite(e.regrowAt)&&e.regrowAt>old&&e.regrowAt<=ecologyNow||!e.removed&&Number.isFinite(e.plantedAt)&&ecologyNow-e.plantedAt<21*86400000)).map(([id])=>id);
+   if(experimental&&now-phenologyAt>=600000){const nextClimate=ecologyClimate(seed,now);for(const o of objects.values())if(!o.parent&&['tree','flower','mushroom'].includes(o.kind)&&isActive(o)&&plantPhenology(seed,o,phenologyAt,climate).scale!==plantPhenology(seed,o,now,nextClimate).scale)changed.push(o.id);phenologyAt=now;climate=nextClimate}
+   return changed},
   setCover(next){
    const changed=new Set([...cover].filter(id=>!next.has(id)));
    for(const id of next)if(!cover.has(id))changed.add(id);

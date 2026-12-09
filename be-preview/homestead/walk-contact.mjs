@@ -3,7 +3,7 @@ import {pondDistance} from './terrain.mjs?v=6';
 const bodyHeight=1.65;
 export function walkingContact(world,x,z,previous,options){
  const tile=world.terrain.sample(x,z);
- const natural=tile.shore>.25&&tile.y>.14&&pondDistance(x,z)>-1.75;
+ const natural=tile.shore>.25&&tile.y>.14&&(world.terrain.experimental?tile.waterLevel===null&&tile.slope<1.05:pondDistance(x,z)>-1.75);
  const surfaces=world.structureFloors?.(x,z)??[];
  const contacts=surfaces.map(surface=>typeof surface==='number'?{feet:surface,mode:'inside'}:surface);
  if(natural)contacts.push({feet:tile.y,mode:'outside'});

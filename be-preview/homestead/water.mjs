@@ -1,21 +1,23 @@
 import {chunkSurface} from './surface-chunks.mjs';
 import * as THREE from '../park-vendor/three.module.js';
-import {extent,segments,pond,pondDistance,stream} from './terrain.mjs?v=6';
+import {pond,pondDistance,stream} from './terrain.mjs?v=6';
 
 const vertex=`
  uniform float time;
  uniform bool sea;
  attribute float floorHeight;
  attribute float current;
+ attribute float cascade;
  varying vec3 vPoint;
  varying float vDepth;
  varying float vChannel;
  varying vec3 vRipples;
+ varying float vCascade;
  void main(){
   vec4 world=modelMatrix*vec4(position,1.);
   vPoint=world.xyz;
   vDepth=floorHeight;
-  vChannel=current;
+  vChannel=current;vCascade=cascade;
   float t=time*(sea?.46:.70);
   vec2 p=world.xz;
   float bend=sin(p.x*.067+p.y*.102+t*.27);
@@ -35,10 +37,12 @@ const fragment=`
  varying float vDepth;
  varying float vChannel;
  varying vec3 vRipples;
+ varying float vCascade;
 
  void main(){
   vec2 p=vPoint.xz;
   float depth=max(vDepth,0.);
+  if(vDepth<-.025)discard;
   float reach=sea?smoothstep(.06,8.,depth):smoothstep(.04,1.55,depth);
   float t=time*(sea?.46:.70);
   // Low-frequency, nonparallel ripples with varying wavelength; no tiled rows of glints.
@@ -61,6 +65,7 @@ const fragment=`
   }
   float crest=1.-smoothstep(.08,.28,abs(depth-.24-wave*.075));
   float foam=crest*smoothstep(-.35,.65,crossWave+bend*.33)*(sea?.37:.105);
+  foam=max(foam,vCascade*(.28+.48*smoothstep(-.2,.85,crossWave+wave*.3)));
   color=mix(color,foamColor,foam);
   // Approximate sky reflection at grazing angles without an extra render pass.
   float grazing=1.-clamp(abs(cameraPosition.y-vPoint.y)/sqrt(max(d2,.01)),0.,1.);
@@ -74,6 +79,7 @@ const fragment=`
  }
 `;
 function surface(mesh,time,sea,firstPerson){
+ if(!mesh.attributes.cascade)mesh.setAttribute('cascade',new THREE.BufferAttribute(new Float32Array(mesh.attributes.position.count),1));
  const material=new THREE.ShaderMaterial({
   vertexShader:vertex,fragmentShader:fragment,transparent:!sea,depthWrite:sea,
   uniforms:{
@@ -94,6 +100,7 @@ function addDepth(geometry,terrain,level){
 }
 export function createWater(world,elevations,time){
  const root=new THREE.Group(),firstPerson={value:false};
+ const extent=world.terrain.extent??118,segments=world.terrain.segments??166;
  const ocean=new THREE.PlaneGeometry(extent*2,extent*2,segments,segments).rotateX(-Math.PI/2);
  const oceanPosition=ocean.attributes.position;
  const oceanDepth=Float32Array.from(elevations,y=>-y);
@@ -118,6 +125,30 @@ export function createWater(world,elevations,time){
  const oceanChunks=chunkSurface(ocean,oceanSurface.material,28);
  oceanChunks.root.visible=false;root.add(oceanSurface,oceanChunks.root);
 
+ let spray=null,sprayGeo=null,sprayMat=null,sprayData=null;
+ if(world.terrain.experimental){
+  const {ys,levels,edges,flows,shores,side,step}=world.terrain.grid;
+  const positions=new Float32Array(ys.length*3),depth=new Float32Array(ys.length),cascade=new Float32Array(ys.length),indices=[];
+  for(let j=0;j<side;j++)for(let i=0;i<side;i++){
+   const k=j*side+i,x=i*step-extent,z=j*step-extent;
+   const valid=Number.isFinite(levels[k])&&levels[k]>.03&&shores[k]>-.5;
+   const level=valid?levels[k]:ys[k]-.3;
+   positions.set([x,level+.025,z],k*3);depth[k]=valid?edges[k]>.12?Math.min(level-ys[k],.12-edges[k]):level-ys[k]:-.3;
+   if(valid){const info=world.terrain.hydrology(x,z);if(info?.kind==='river'){
+    const f=world.terrain.falls.find(f=>Math.hypot(f.x-x,f.z-z)<f.width+4);
+    if(f)cascade[k]=Math.max(0,1-Math.hypot(f.x-x,f.z-z)/(f.width+4));
+   }}
+  }
+  for(let j=0;j<side-1;j++)for(let i=0;i<side-1;i++){
+   const k=j*side+i;
+   for(const tri of [[k,k+side,k+1],[k+side,k+side+1,k+1]])if(tri.some(v=>depth[v]>.015))indices.push(...tri);
+  }
+  const inland=new THREE.BufferGeometry();
+  inland.setAttribute('position',new THREE.BufferAttribute(positions,3));inland.setAttribute('floorHeight',new THREE.BufferAttribute(depth,1));inland.setAttribute('current',new THREE.BufferAttribute(flows,1));inland.setAttribute('cascade',new THREE.BufferAttribute(cascade,1));inland.setIndex(indices);inland.computeBoundingSphere();
+  root.add(surface(inland,time,false,firstPerson));
+  sprayGeo=new THREE.BufferGeometry();sprayData=new Float32Array(world.terrain.falls.length*10*3);sprayGeo.setAttribute('position',new THREE.BufferAttribute(sprayData,3));
+  sprayMat=new THREE.PointsMaterial({color:'#f1ffff',size:.16,transparent:true,opacity:.54,depthWrite:false});spray=new THREE.Points(sprayGeo,sprayMat);spray.frustumCulled=false;spray.visible=false;root.add(spray);
+ }else{
  const pool=new THREE.PlaneGeometry(pond.rx*2.35,pond.rz*2.5,34,32).rotateX(-Math.PI/2).translate(pond.x,pond.level,pond.z);
  addDepth(pool,world.terrain,()=>pond.level);
  // The banks clip against the terrain depth. A coarse mask keeps the pool out of adjacent low ground.
@@ -155,9 +186,23 @@ export function createWater(world,elevations,time){
  creek.setIndex(triangles);
  addDepth(creek,world.terrain,i=>points[i*3+1]);
  root.add(surface(creek,time,false,firstPerson));
+ }
+ function update(position,profile,reduced){
+  if(!spray)return;
+  spray.visible=!reduced&&position.zoom<90;if(!spray.visible)return;
+  let n=0;const count=profile.density>.65?10:5;
+  for(const f of world.terrain.falls){
+   if(Math.hypot(f.b.x-position.x,f.b.z-position.z)>42)continue;
+   for(let i=0;i<count;i++){
+    const t=(time.value*.65+i/count)%1,a=i*2.399,r=.35+t*1.2;
+    sprayData.set([f.b.x+Math.cos(a)*r,f.bottom+.1+Math.sin(t*Math.PI)*1.6,f.b.z+Math.sin(a)*r],n*3);n++;
+   }
+  }
+  sprayGeo.setDrawRange(0,n);sprayGeo.attributes.position.needsUpdate=true;
+ }
  function dispose(){
-  oceanChunks.dispose();ocean.dispose();oceanSurface.material.dispose();
+  oceanChunks.dispose();ocean.dispose();oceanSurface.material.dispose();sprayGeo?.dispose();sprayMat?.dispose();
   for(const mesh of root.children){if(mesh.isMesh&&mesh!==oceanSurface){mesh.geometry.dispose();mesh.material.dispose()}}
  }
- return {root,dispose,setFirstPerson(value){firstPerson.value=value;oceanSurface.visible=!value;oceanChunks.root.visible=value}};
+ return {root,dispose,update,setFirstPerson(value){firstPerson.value=value;oceanSurface.visible=!value;oceanChunks.root.visible=value}};
 }

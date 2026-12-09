@@ -14,7 +14,7 @@ if(new URLSearchParams(location.search).has('fixture')){
 }
 const ctrl=new AbortController();
 window.errors=[];
-window.island=mountIsland(document.querySelector('#stage'),state,ctrl.signal,(...args)=>{errors.push(args);console.log(args)},{diagnostics:true,fixedResolution:true,chunkSize:Number(new URLSearchParams(location.search).get("chunk"))||15,disableTrim:new URLSearchParams(location.search).has("untrimmed")});
+window.island=mountIsland(document.querySelector('#stage'),state,ctrl.signal,(...args)=>{errors.push(args);console.log(args)},{diagnostics:true,fixedResolution:true,experimental:new URLSearchParams(location.search).has("experimental"),externalNature:new URLSearchParams(location.search).has("external"),chunkSize:Number(new URLSearchParams(location.search).get("chunk"))||15,disableTrim:new URLSearchParams(location.search).has("untrimmed")});
 window.island.setFirstPerson(true);
 window.state=state;
 </script></body></html>

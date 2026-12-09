@@ -4,18 +4,19 @@ import {createRenderProfiler} from './render-profiler.mjs?v=2';
 import {createCharacter3D} from './character-3d.mjs?v=7';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
-import {createCamera} from './camera.mjs?v=7';
-import {createEnvironment} from './environment.mjs?v=8';
-import {terrainGeometry,extent,segments,pondDistance,channelAt,overviewSpan} from './terrain.mjs?v=8';
-import {walkingContact} from './walk-contact.mjs?v=1';
+import {createCamera} from './camera.mjs?v=8';
+import {createEnvironment} from './environment.mjs?v=9';
+import {terrainGeometry,pondDistance,channelAt,overviewSpan} from './terrain.mjs?v=9';
+import {walkingContact} from './walk-contact.mjs?v=4';
 import {resourceSummary} from './diagnostic-suite.mjs?v=1';
 import {createNatureVegetation} from './nature.mjs?v=5';
-import {createWildlife} from './wildlife.mjs?v=4';
-import {createAmbience} from './ambience.mjs';
-import {createWater} from './water.mjs?v=8';
-import {createWorld} from './world.mjs?v=9';
+import {createVegetation} from './vegetation.mjs?v=13';
+import {createWildlife} from './wildlife.mjs?v=5';
+import {createAmbience} from './ambience.mjs?v=2';
+import {createWater} from './water.mjs?v=9';
+import {createWorld} from './world.mjs?v=10';
 import {qualityProfiles} from './state.mjs?v=21';
-import {createWalkingCamera} from './walk.mjs?v=10';
+import {createWalkingCamera} from './walk.mjs?v=11';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=6';
 import {coveredPlants} from './build-site.mjs?v=5';
@@ -59,7 +60,9 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
  }
  signal.addEventListener('abort',dispose,{once:true});
  try{
-  const world=createWorld(state),scene=new THREE.Scene();
+  if(options.experimental&&(state.buildings.length||Object.keys(state.objects??{}).length||outdoorOf(state).objects.length||outdoorOf(state).animals.length||Object.keys(outdoorOf(state).farm.plants??{}).length||furnitureOf(state).items.some(f=>f.placement)))throw Error('原创测试岛不可载入已有建设存档');
+  const world=createWorld(state,{experimental:options.experimental===true}),scene=new THREE.Scene();
+  const extent=world.terrain.extent??118,segments=world.terrain.segments??166;
   const {mesh,elevations}=terrainGeometry(THREE,world.terrain,world.shade);
   world.terrain.surfaceY=(x,z)=>{
    const ix=(x+extent)/(2*extent)*segments,iz=(z+extent)/(2*extent)*segments;
@@ -81,8 +84,8 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   world.setCover(coverFor(buildings,outdoorOf(state).objects));
   const time={value:0};
   const water=createWater(world,elevations,time);resources.push(water.dispose);
-  const plants=createNatureVegetation(world,time,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},message=>onStatus(message,true),{chunkSize:options.chunkSize,disableTrim:options.disableTrim});resources.push(plants.dispose);
-  const environment=createEnvironment(scene,state.seed);resources.push(environment.dispose);
+  const plants=options.externalNature?createNatureVegetation(world,time,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},message=>onStatus(message,true),{chunkSize:options.chunkSize,disableTrim:options.disableTrim}):createVegetation(world,time);resources.push(plants.dispose);
+  const environment=createEnvironment(scene,state.seed,world.terrain.experimental===true);resources.push(environment.dispose);
   landChunks.root.visible=false;scene.add(land,landChunks.root,water.root,plants.root);
   const built=createSiteBuildings(scene,world);resources.push(built.dispose);
   built.sync(state.buildings);
@@ -172,6 +175,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
      renderer.shadowMap.needsUpdate=true;
     }
     measure("environment",()=>environment.update(time.value,world.terrain,profile,reduced,{...position,inside:camera===walk&&world.structureFloors(position.x,position.z).length>0}));
+    water.update?.(position,profile,reduced);
     plants.root.visible=!flags.hidePlants;water.root.visible=!flags.hideWater;land.visible=!flags.hideLand&&camera!==walk;landChunks.root.visible=!flags.hideLand&&camera===walk;
     if(flags.refreshShadows)renderer.shadowMap.needsUpdate=true;
     profiler?.begin(now);
@@ -264,11 +268,11 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    if(anchor.z<-1||anchor.z>1||Math.abs(anchor.x)>1.04||Math.abs(anchor.y)>1.04)return null;
    return {left:(anchor.x+1)*50,top:(1-anchor.y)*50};
   }
-  function waterDistance(x,z){return Math.min(Math.abs(pondDistance(x,z)),Math.abs(channelAt(x,z).edge),Math.abs(world.terrain.sample(x,z).shore))}
+  function waterDistance(x,z){if(world.terrain.experimental)return world.terrain.waterDistance(x,z);return Math.min(Math.abs(pondDistance(x,z)),Math.abs(channelAt(x,z).edge),Math.abs(world.terrain.sample(x,z).shore))}
   function sampleContext(){
    const p=camera.placement(),avatar=character.snapshot(),near=buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<15);
    const ids=new Set(near.map(b=>b.id));
-   return {...p,firstPerson:camera===walk,atSpawn:Math.hypot(p.x-spawnPoint.x,p.z-spawnPoint.z)<2,overview:camera===orbit&&Math.hypot(p.x,p.z)<2&&p.zoom>=overviewSpan/(Math.tan(39*Math.PI/360)*Math.min(1,orbit.camera.aspect))-2,
+   return {...p,firstPerson:camera===walk,atSpawn:Math.hypot(p.x-spawnPoint.x,p.z-spawnPoint.z)<2,overview:camera===orbit&&Math.hypot(p.x,p.z)<2&&p.zoom>=(world.terrain.overviewSpan??overviewSpan)/(Math.tan(39*Math.PI/360)*Math.min(1,orbit.camera.aspect))-2,
     trees:world.nearby(p.x,p.z,12,'tree').length,waterDistance:waterDistance(p.x,p.z),
     nearBuildings:near.length,nearFurniture:furniture.items.filter(f=>ids.has(f.placement?.buildingId)).length,avatarReady:avatar.ready,avatarAt:avatar.at,
     quality,profile:{...profile},renderScale,ratio:currentRatio,nativeDpr:devicePixelRatio||1,buffer:[canvas.width,canvas.height],lod:plants.renderStats(),assets:plants.stats()};
@@ -279,7 +283,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    if(id==='spawn'){walk.reset();walk.update(1);dirty=true;return true}
    if(id!=='forest'&&id!=='water')return true;
    let best=null,score=-Infinity;
-   for(let x=-65;x<=65;x+=3)for(let z=-65;z<=65;z+=3){
+   for(let x=-(world.terrain.exploreRadius??65);x<=(world.terrain.exploreRadius??65);x+=3)for(let z=-(world.terrain.exploreRadius??65);z<=(world.terrain.exploreRadius??65);z+=3){
     const tile=world.terrain.sample(x,z);if(tile.y<.5||tile.shore<.5||!walkingContact(world,x,z))continue;
     const trees=world.nearby(x,z,12,'tree').length,water=waterDistance(x,z);
     const value=id==='forest'?trees+Math.min(water,10)*.1:water<4?10-water+Math.min(trees,8)*.1:-Infinity;
