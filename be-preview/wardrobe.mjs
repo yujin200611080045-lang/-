@@ -1,6 +1,6 @@
 import * as T from './park-vendor/three.module.js';
 import {normalizeLook} from './avatar-look.mjs?v=2';
-import {loadLocalMochi} from './homestead/local-vrm.mjs?v=5';
+import {loadLocalMochi} from './homestead/local-vrm.mjs?v=6';
 import {restoreMochi,restorePig} from './homestead/mochi-device.mjs?v=3';
 
 const get=id=>document.getElementById(id),preview=get('preview');
@@ -112,7 +112,7 @@ async function showAvatar(){
  const key=new T.DirectionalLight(0xfff5e7,1.6);key.position.set(-1,2,3);scene.add(key,new T.HemisphereLight(0xfffdf8,0xaabdb0,2));
  const pad=new T.Mesh(new T.CylinderGeometry(.36,.38,.035,64),new T.MeshStandardMaterial({color:0xc3d3c3,roughness:.86}));pad.position.y=-.022;scene.add(pad);
  const camera=new T.PerspectiveCamera(32,1,.01,20);
- function resize(){const width=preview.clientWidth,height=preview.clientHeight;if(!width||!height)return;camera.aspect=width/height;const center=zoom?.94:.55;const radius=zoom?.68:2.1;camera.position.set(0,center+(zoom?.015:.09),radius/Math.min(1,camera.aspect*1.4));camera.lookAt(0,center,0);camera.updateProjectionMatrix();renderer.setSize(width,height,false)}
+ function resize(){const width=preview.clientWidth,height=preview.clientHeight;if(!width||!height)return;camera.aspect=width/height;const center=zoom?.935:.55;const radius=zoom?.89:2.1;camera.position.set(0,center+(zoom?.005:.09),radius/Math.min(1,camera.aspect*1.4));camera.lookAt(0,center,0);camera.updateProjectionMatrix();renderer.setSize(width,height,false)}
  refreshCamera=resize;const observer=new ResizeObserver(resize);observer.observe(preview);resize();
  let pointer,down;const canvas=renderer.domElement;
  canvas.onpointerdown=e=>{pointer=e.pointerId;down=e.clientX;canvas.setPointerCapture(pointer)};
@@ -122,7 +122,7 @@ async function showAvatar(){
  window.addEventListener('pagehide',()=>{observer.disconnect();renderer.setAnimationLoop(null);model?.dispose();pad.geometry.dispose();pad.material.dispose();renderer.dispose()},{once:true});
  get('hint').textContent='麻薯 · 拖动旋转 / 近景查看';sync();
  try{
-  const response=await fetch(new URL('./wardrobe-assets/platinum-mochi-parts.glb',import.meta.url),{credentials:'same-origin',redirect:'error'});
+  const response=await fetch(new URL('./wardrobe-assets/platinum-mochi-parts.glb?v=2',import.meta.url),{credentials:'same-origin',redirect:'error'});
   if(!response.ok)throw Error('发型资源尚未部署');
   const hair=new File([await response.blob()],'platinum-mochi-parts.glb',{type:'model/gltf-binary'});
   if(!closed){hairReady=await model.wearHair(hair);sync()}

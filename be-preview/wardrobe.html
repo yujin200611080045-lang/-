@@ -31,7 +31,7 @@ button,select,input{font:inherit;color:inherit}button{background:var(--glass);bo
 <nav class="tabs" role="tablist" aria-label="换装分类"><button data-tab="hair" role="tab" aria-selected="true">发型</button><button data-tab="clothes" role="tab" aria-selected="false">服装</button><button data-tab="face" role="tab" aria-selected="false">外观</button><button data-tab="draft" role="tab" aria-selected="false">草稿</button></nav>
 <section class="panel" data-panel="hair" role="tabpanel">
 <div class="subtabs" aria-label="发片"><button data-part="Front" aria-pressed="true">前发</button><button data-part="Middle" aria-pressed="false">中发 / 侧发</button><button data-part="Back" aria-pressed="false">后发</button></div>
-<div class="choices"><button class="choice" data-hair="platinum"><span class="swatch">✦</span><span>铂金短发<small>真实骨骼发片</small></span></button><button class="choice" data-hair="none"><span class="swatch">—</span><span>不佩戴<small>独立隐藏本片</small></span></button></div>
+<div class="choices"><button class="choice" data-hair="platinum"><span class="swatch">✦</span><span>铂金短发<small>重新贴合的骨骼发片</small></span></button><button class="choice" data-hair="none"><span class="swatch">—</span><span>不佩戴<small>独立隐藏本片</small></span></button></div>
 <div class="row"><label>当前发片颜色 <input id="hairColor" type="color" value="#ffffff"></label><button id="resetHair">恢复原色</button></div>
 <p class="caption">各发片可独立开关、染色；目前只有已适配的铂金短发，其他款式待导入。</p>
 </section>
@@ -41,4 +41,4 @@ button,select,input{font:inherit;color:inherit}button{background:var(--glass);bo
 <section class="panel" data-panel="face" role="tabpanel" hidden><h2>肤色与瞳色</h2><div class="row"><label>肤色染色 <input id="mochiSkin" type="color" value="#ffffff"></label></div><div class="row"><label>瞳色染色 <input id="mochiIris" type="color" value="#ffffff"></label></div><button id="resetFace">恢复原色</button><p class="caption">保留原始纹理、表情参数与三头身比例。</p></section>
 <section class="panel" data-panel="draft" role="tabpanel" hidden><h2>我的设计草稿</h2><img id="draft" alt="当前身份设计草稿" hidden><div class="actions"><button id="add" disabled>从相册添加草稿</button><button id="remove" disabled>移除草稿</button><input id="file" type="file" accept="image/*" hidden></div><p id="status" role="status"></p></section>
 <p id="skinStatus" role="status"></p>
-</main><script type="module" src="./wardrobe.mjs?v=26"></script></body></html>
+</main><script type="module" src="./wardrobe.mjs?v=27"></script></body></html>
