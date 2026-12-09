@@ -1,5 +1,5 @@
 import {localPoint} from './island-orientation.mjs?v=1';
-import {items,tools,recipes,harvestInfo,toolAvailable,planHarvest,isBrushPlant,planGrassSweep,planCraft,areaTargets,planAreaClear} from './harvest.mjs?v=12';
+import {items,tools,recipes,harvestInfo,toolAvailable,planHarvest,isBrushPlant,planGrassSweep,planCraft,craftPreview,planCraftQueue,areaTargets,planAreaClear} from './harvest.mjs?v=13';
 import {attachHarvestInput} from './harvest-input.mjs?v=7';
 
 const icons={
@@ -43,6 +43,7 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
  const floaters=new Map();
  let progressTarget=null,highlightTimer=0,noticeTimer=0;
  let mode='browse',open='',recipeId='plank',crafting=false,collecting=false,ready=true;
+ let craftQuantity=1,lastCraft=null,queue=[];
  const canvas=stage.querySelector('canvas');
  const lasso=document.createElementNS('http://www.w3.org/2000/svg','svg');
  lasso.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4';
@@ -208,14 +209,21 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
   return '<header><strong>'+label+'</strong><button type="button" data-close aria-label="关闭面板">×</button></header>';
  }
  function craftDetails(){
-  const variant=recipes[recipeId],quantityField=panel.querySelector('[data-quantity]');
-  const owned=state().inventory[variant.material]??0;
-  const max=Math.floor(owned/variant.cost),quantity=quantityField.valueAsNumber;
-  const positive=Number.isSafeInteger(quantity)&&quantity>=1;
-  quantityField.max=String(Math.max(1,max));
-  panel.querySelector('[data-required]').textContent=items[variant.material].name+' '+(positive?variant.cost*quantity:'—')+' / 持有 '+owned;
-  panel.querySelector('[data-output]').textContent=positive?'产出 '+variant.yield*quantity+' '+items[recipeId].name:'请输入制作数量';
-  panel.querySelector('[data-craft]').disabled=!positive||quantity>max||crafting;
+  const field=panel.querySelector('[data-quantity]'),quantity=field.valueAsNumber;
+  craftQuantity=quantity;
+  const preview=craftPreview(state().inventory,recipeId,quantity);
+  field.max=String(Math.max(1,preview.max));
+  const range=panel.querySelector('[data-quantity-range]');
+  range.max=String(Math.max(1,preview.max));range.value=String(Math.min(preview.max||1,Math.max(1,quantity||1)));range.disabled=!preview.max||crafting;
+  panel.querySelector('[data-required]').textContent=preview.materials.map(row=>items[row.id].name+'：库存 '+row.owned+' · 消耗 '+(preview.valid?row.required:'—')+' · 剩余 '+(preview.valid?row.remaining:'—')+(row.missing?' · 缺 '+row.missing:'')).join(' / ');
+  panel.querySelector('[data-output]').textContent=preview.valid?'产出 '+preview.output+' '+items[recipeId].name+' · 最多 '+preview.max+' 批':'请输入制作数量';
+  panel.querySelector('[data-craft]').disabled=!preview.allowed||crafting;
+  panel.querySelector('[data-queue-add]').disabled=!preview.valid||queue.length>=100||crafting;
+  panel.querySelector('[data-repeat]').disabled=!lastCraft||crafting;
+  let queueError='';
+  if(queue.length)try{planCraftQueue(state(),queue)}catch(e){queueError=e.message}
+  panel.querySelector('[data-queue-run]').disabled=!queue.length||!!queueError||crafting;
+  panel.querySelector('[data-queue-status]').textContent=queue.length?'队列 '+queue.length+' 项：'+queue.map(q=>items[q.id].name+' ×'+q.quantity+'批').join('、')+(queueError?' · '+queueError:''):'队列为空';
  }
  function render(){
   panel.hidden=!open;
@@ -233,9 +241,15 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
   }else{
    panel.innerHTML=title('制作')+'<div class="beHarvestCraft">'+
     '<label>配方<select data-recipe>'+Object.keys(recipes).map(id=>'<option value="'+id+'">'+items[id].name+'</option>').join('')+'</select></label>'+
-    '<label>数量<input data-quantity type="number" inputmode="numeric" min="1" step="1" value="1"></label>'+
-    '<p data-required></p><p data-output></p><button type="button" data-craft>制作</button></div>';
+    '<label>制作批次<input data-quantity type="number" inputmode="numeric" min="1" step="1" value="1"></label>'+
+    '<label>数量滑杆<input data-quantity-range aria-label="数量滑杆" type="range" min="1" step="1"></label>'+
+    '<div class="beBatchButtons"><button type="button" data-qty="minus">−</button><button type="button" data-qty="plus">+</button>'+
+    [1,10,50,'all'].map(n=>'<button type="button" data-qty="'+n+'">'+(n==='all'?'全部':n)+'</button>').join('')+'</div>'+
+    '<p data-required></p><p data-output></p><button type="button" data-craft>制作</button>'+
+    '<div class="beBatchButtons"><button type="button" data-repeat>重复上次</button><button type="button" data-queue-add>加入队列</button></div>'+
+    '<p data-queue-status></p><div class="beBatchButtons"><button type="button" data-queue-clear>清空队列</button><button type="button" data-queue-run>批量制作</button></div></div>';
    panel.querySelector('[data-recipe]').value=recipeId;
+   panel.querySelector('[data-quantity]').value=Number.isSafeInteger(craftQuantity)?String(craftQuantity):'1';
    craftDetails();
   }
   if(crafting)panel.querySelectorAll('button,input,select').forEach(node=>{node.disabled=true});
@@ -244,23 +258,16 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
   resetArea();input.cancel();
   if(!crafting){open='';render()}
  }
- async function craft(){
+ async function craft(entries,fromQueue=false){
   if(crafting||collecting)return;
-  const quantity=panel.querySelector('[data-quantity]').valueAsNumber;
   try{
-   const result=planCraft(state(),recipeId,quantity);
+   const result=planCraftQueue(state(),entries);
    crafting=true;input.cancel();render();
    await commit(result.state,[]);
+   lastCraft=entries.map(q=>({...q}));if(fromQueue)queue=[];
    if(!signal.aborted)notice(gainText(result.gain));
   }catch(error){if(!signal.aborted)notice(error.message)}
-  finally{
-   crafting=false;
-   if(!signal.aborted&&open==='craft'){
-    render();
-    panel.querySelector('[data-quantity]').value=String(quantity);
-    craftDetails();
-   }
-  }
+  finally{crafting=false;if(!signal.aborted&&open==='craft')render()}
  }
  hud.addEventListener('click',event=>{
   const button=event.target.closest('button');
@@ -285,13 +292,23 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
    input.cancel();
    open=open===tab?'':tab;render();return;
   }
-  if(button.hasAttribute('data-craft'))void craft();
+  if(button.dataset.qty){
+   const choice=button.dataset.qty,field=panel.querySelector('[data-quantity]');
+   const current=field.valueAsNumber||1,max=craftPreview(state().inventory,recipeId).max;
+   field.value=String(choice==='all'?max:choice==='minus'?Math.max(1,current-1):choice==='plus'?current+1:Number(choice));craftDetails();return;
+  }
+  if(button.hasAttribute('data-queue-add')){queue.push({id:recipeId,quantity:craftQuantity});craftDetails();return}
+  if(button.hasAttribute('data-queue-clear')){queue=[];craftDetails();return}
+  if(button.hasAttribute('data-queue-run')){void craft([...queue],true);return}
+  if(button.hasAttribute('data-repeat')&&lastCraft){void craft(lastCraft);return}
+  if(button.hasAttribute('data-craft'))void craft([{id:recipeId,quantity:craftQuantity}]);
  },{signal});
  hud.addEventListener('change',event=>{
-  if(event.target.hasAttribute('data-recipe')){recipeId=event.target.value;render()}
+  if(event.target.hasAttribute('data-recipe')){recipeId=event.target.value;craftQuantity=1;render()}
  },{signal});
  hud.addEventListener('input',event=>{
-  if(event.target.hasAttribute('data-quantity'))craftDetails();
+  if(event.target.hasAttribute('data-quantity-range'))panel.querySelector('[data-quantity]').value=event.target.value;
+  if(event.target.matches('[data-quantity],[data-quantity-range]'))craftDetails();
  },{signal});
  render();
  return {clear:close,setReady(value){ready=value;if(!ready){input.cancel();resetArea()}}};
