@@ -20,7 +20,7 @@ import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migra
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=2';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=14';
-import {createFurnitureApp} from './furniture-app.mjs?v=10';
+import {createFurnitureApp} from './furniture-app.mjs?v=11';
 import {reconcileFurniture} from './furniture-state.mjs?v=27';
 import {announce,createBuildingApp} from './build-app.mjs?v=15';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=8';
