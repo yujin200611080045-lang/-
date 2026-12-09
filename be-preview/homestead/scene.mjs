@@ -1,17 +1,18 @@
+import {photoJournal} from './photo-diagnostics.mjs';
 import {photoBudget,captureFrame} from './photo-budget.mjs';
-import {trialTime,trialFormation,flatTrialOrigin,trialWeight} from './rehearsal.mjs?v=5';
+import {trialTime,trialFormation,flatTrialOrigin,trialWeight} from './rehearsal.mjs?v=6';
 import {seasonPreview} from './ecology.mjs?v=4';
 import {localPoint as screenPoint} from './island-orientation.mjs?v=1';
 import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=3';
 import {safeActorPose,readActorPose,cameraArm} from './avatar-navigation.mjs?v=3';
-import {createCharacter3D} from './character-3d.mjs?v=105';
-import {createPairAnimator} from './pair-animation.mjs?v=7';
-import {applyPairPose} from './pair-pose.mjs?v=6';
+import {createCharacter3D} from './character-3d.mjs?v=106';
+import {createPairAnimator} from './pair-animation.mjs?v=8';
+import {applyPairPose} from './pair-pose.mjs?v=7';
 import {pairSpec} from './pair-catalog.mjs?v=4';
 import {renderPhotoDepth} from './photo-depth.mjs?v=2';
-import {applyPhotoPose} from './photo-poses.mjs?v=6';
+import {applyPhotoPose} from './photo-poses.mjs?v=7';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=10';
@@ -151,7 +152,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   let harvesting=false,overlay,interior,siteTwist,furnitureDrag=false;
   const orbit=createCamera(canvas,world.terrain,reduced,signal,()=>!harvesting&&!furnitureDrag,delta=>siteTwist?.(delta));
   const walk=createWalkingCamera(stage,world,signal,()=>!harvesting,state.walk);
-  let captureInFlight=false,photoPressure=false,initialReady=false,rehearsal=null,trialRequest=0,photo=null,photoClock=0,bedPair=null,hands=null,handBlend=0;const photoFill=new THREE.HemisphereLight(0xfff5e7,0xcbdadd,0);scene.add(photoFill);const photoRim=new THREE.DirectionalLight(0xffe9cf,0);photoRim.position.set(-4,6,-3);scene.add(photoRim);
+  let captureInFlight=false,photoPressure=photoJournal.pressure(),initialReady=false,rehearsal=null,trialRequest=0,photo=null,photoClock=0,bedPair=null,hands=null,handBlend=0;const photoFill=new THREE.HemisphereLight(0xfff5e7,0xcbdadd,0);scene.add(photoFill);const photoRim=new THREE.DirectionalLight(0xffe9cf,0);photoRim.position.set(-4,6,-3);scene.add(photoRim);
   let camera=orbit,viewMode='overview',shadowX=Infinity,shadowZ=Infinity;
   let profile=qualityProfiles[state.quality],quality=state.quality,firstSize=true,dirty=true,lost=false,paused=false,last=0;
   let lastEcology=-10000,previewClimate=null;
@@ -206,7 +207,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   }
   function applyQuality(next){
    const quality=next;
-   const normal=qualityProfiles[quality==='auto'?autoTiers[autoIndex]:quality];profile=photo||rehearsal?{...normal,photography:true,pixelRatio:mobile?1.3:1.65,mobileRatio:1.25,dprPixels:mobile?850000:1600000,shadow:mobile||photoPressure?512:1024}:normal;
+   const normal=qualityProfiles[quality==='auto'?autoTiers[autoIndex]:quality];profile=photo||rehearsal?{...normal,photography:true,pixelRatio:mobile?1.3:1.65,mobileRatio:1.25,dprPixels:mobile?(photoPressure?480000:720000):1600000,shadow:mobile||photoPressure?512:1024}:normal;
    environment.setProfile(profile,renderer);
    lastPlants=undefined;
    resize();
@@ -291,14 +292,14 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    stage.addEventListener(event,()=>{dirty=true},{signal,passive:true});
   }
   canvas.addEventListener('webglcontextlost',event=>{
-   event.preventDefault();if(sample)sample.contextLost=true;lost=true;photoPressure=true;stop();onStatus('3D 画面已暂停，正在等待浏览器恢复。',true);
+   event.preventDefault();photoJournal.event('context-lost',{width:canvas.width,height:canvas.height});if(sample)sample.contextLost=true;lost=true;photoPressure=true;stop();onStatus('3D 画面已暂停，正在等待浏览器恢复。',true);
   },{signal});
   canvas.addEventListener('webglcontextrestored',()=>{
    lost=false;dirty=true;applyQuality(quality);renderer.shadowMap.needsUpdate=true;onStatus('');resume();
   },{signal});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){if(sample)sample.interrupted=true;walk.stop();stop()}else resume()},{signal});
   window.addEventListener('pagehide',event=>{
-   if(event.persisted)stop();
+   photoJournal.event('page-hide',{persisted:event.persisted});if(event.persisted)stop();
    else dispose();
   },{signal});
   window.addEventListener('pageshow',resume,{signal});
@@ -392,10 +393,15 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    startPerformanceSample(){if(sample)return false;if(profiler)profiler.dispose();profiler=createRenderProfiler(renderer,true);const start=sampleContext();sample={start,at:performance.now(),camera:0,avatar:0,rotation:0,lastRotation:camera.camera.quaternion.clone(),last:camera.placement(),avatarLast:character.snapshot().at};profiler.reset();return true},
    finishPerformanceSample(){if(!profiler||!sample)return null;const end=sampleContext(),p=profiler.stats();const result={...p,start:sample.start,end,motion:{camera:sample.camera,avatar:sample.avatar,rotationRadians:sample.rotation},interrupted:!!sample.interrupted,contextLost:!!sample.contextLost,resources:resourceSummary(sample.at,performance.now(),performance.getEntriesByType('resource')),...plants.renderStats(),buffer:[canvas.width,canvas.height],quality,ratio:currentRatio,nativeDpr:devicePixelRatio||1,renderScale,shadows:renderer.shadowMap.enabled,fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles};sample=null;if(options.playerControl)walk.bindActor(playerBinding);if(!options.diagnostics){profiler.dispose();profiler=null}return result},
    diagnostics:profiler?{avatarTarget:point=>character.go(point),stats:()=>({...profiler.stats(),...plants.renderStats(),buffer:[canvas.width,canvas.height],quality,ratio:currentRatio,renderScale,shadows:renderer.shadowMap.enabled}),set(flags={}){profiler.reset(flags);renderScale=flags.resolutionScale??1;resize();plants.setDiagnostic(flags);environment.setProfile({...profile,shadow:flags.hideShadows?0:profile.shadow},renderer);lastPlants=undefined;dirty=true;frames=0;windowStart=0},}:undefined,setAmbience:ambience.apply,async capturePhoto(){if(captureInFlight)throw Error('正在保存上一张照片');if(disposed||lost||rehearsal)throw Error('当前画面不可拍摄，请稍候');resize();if(photo)camera.update(.05);
-    const old=currentRatio,budget=photoBudget({width:currentWidth,height:currentHeight,mobile,memory:navigator.deviceMemory,depth:photo?.depth,maxTexture:renderer.capabilities.maxTextureSize,pressure:photoPressure});captureInFlight=true;stop();
-    try{renderer.setDrawingBufferSize(currentWidth,currentHeight,budget.ratio);if(budget.depth){const p=photo.keys.map(actorFor).filter(Boolean).map(a=>a.group.position.clone().add(new THREE.Vector3(0,a.dimensions().height*.6,0)).applyMatrix4(camera.camera.matrixWorldInverse));const focus=p.length?p.reduce((n,v)=>n-v.z,0)/p.length:3;try{renderPhotoDepth(renderer,scene,camera.camera,focus,photo.depth)}catch(e){console.warn('摄影景深不可用',e.message);renderer.render(scene,camera.camera)}}else renderer.render(scene,camera.camera);
-     const blob=await captureFrame(canvas,budget.format,budget.quality);if(lost)throw Error('浏览器已暂停3D画面，请等待恢复后重试');return blob;
-    }catch(e){photoPressure=true;throw e}finally{captureInFlight=false;if(!disposed){renderer.setDrawingBufferSize(currentWidth,currentHeight,old);dirty=true;resume()}}},renderStats(){return {playerAnimation:character.motionStats(),characters:allActors().filter(([,a])=>a.snapshot().ready).length,...plants.stats(),...wildlife.stats(),fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}},
+    const budget=photoBudget({width:currentWidth,height:currentHeight,mobile,memory:navigator.deviceMemory,depth:photo?.depth,maxTexture:renderer.capabilities.maxTextureSize,pressure:photoPressure});captureInFlight=true;stop();
+    // Reuse the already allocated drawing buffer. On mobile do not allocate a
+    // second full-size color/depth target or resize the WebGL drawing buffer.
+    try{const pixels=canvas.width*canvas.height,depth=budget.depth&&!mobile&&!photoPressure&&pixels<=1600000;
+     photoJournal.mark('render',{width:canvas.width,height:canvas.height,pixels,depth,requestedDepth:budget.depth,textureCount:renderer.info.memory.textures,geometryCount:renderer.info.memory.geometries});
+     if(depth){const p=photo.keys.map(actorFor).filter(Boolean).map(a=>a.group.position.clone().add(new THREE.Vector3(0,a.dimensions().height*.6,0)).applyMatrix4(camera.camera.matrixWorldInverse));const focus=p.length?p.reduce((n,v)=>n-v.z,0)/p.length:3;try{renderPhotoDepth(renderer,scene,camera.camera,focus,photo.depth)}catch(e){renderer.render(scene,camera.camera)}}else renderer.render(scene,camera.camera);
+     photoJournal.mark('readback',{api:'canvas.toBlob',format:budget.format});
+     const blob=await captureFrame(canvas,budget.format,budget.quality);photoJournal.mark('encoded',{bytes:blob.size});if(lost)throw Error('浏览器已暂停3D画面，请等待恢复后重试');return blob;
+    }catch(e){photoPressure=true;throw e}finally{photoJournal.mark('release',{resource:'render'});if(!disposed){captureInFlight=false;dirty=true;resume()}}},renderStats(){return {playerAnimation:character.motionStats(),characters:allActors().filter(([,a])=>a.snapshot().ready).length,...plants.stats(),...wildlife.stats(),fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}},
    characterEnable(value){const saved=readActorPose(state.characterPosition),p=character.snapshot().at??saved??spawnPoint;
     if(value){const pos=safeActorPose(world,[p,spawnPoint],character.dimensions(),(x,z,feet)=>blocked(primaryKey,x,z,feet));if(pos)character.enable(true,pos);else return false}else character.enable(false,p);dirty=true;return true},
    setCharacterPosition(pos){const p=safeActorPose(world,[pos,spawnPoint],character.dimensions(),(x,z,feet)=>blocked(primaryKey,x,z,feet));return p&&character.place(p,true)},

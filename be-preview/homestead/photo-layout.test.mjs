@@ -14,7 +14,7 @@ test('photo opens unobstructed, tabs expose all settings separately, and closing
  await bar.children[2].onclick();assert.equal(drawer.hidden,false);assert.equal(stage.dataset.homeDrawer,'photo');assert.deepEqual(drawer.children[1].children.map(n=>n.textContent),['姿势','表情','镜头','拍摄']);assert.ok(drawer.children[2].children.some(n=>n.textContent==='姿势'));
  await drawer.children[1].children[1].onclick();assert.ok(drawer.children[2].children.some(n=>n.textContent==='玩家表情'));assert.ok(!drawer.children[2].children.some(n=>n.textContent==='摄影模式'));
  await drawer.children[1].children[2].onclick();assert.ok(drawer.children[2].children.some(n=>n.textContent==='焦距'));assert.ok(!drawer.children[2].children.some(n=>n.textContent==='玩家表情'));
- await drawer.children[1].children[3].onclick();assert.deepEqual(drawer.children[2].children.map(n=>n.textContent),['倒计时','连拍']);
+ await drawer.children[1].children[3].onclick();assert.deepEqual(drawer.children[2].children.map(n=>n.textContent),['倒计时','连拍','拍照诊断']);
  await drawer.children[1].children[0].onclick();await drawer.children[2].children[0].onclick();
  assert.deepEqual(drawer.children[1].children.map(n=>n.textContent),['动作','表情','镜头','播放']);
  await drawer.children[1].children[2].onclick();const distance=drawer.children[2].children.find(n=>n.textContent==='镜头距离');assert.ok(distance);distance.children[0].value='1.2';distance.children[0].oninput();assert.equal(trialConfigured.distance,1.2);
