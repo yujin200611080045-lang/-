@@ -1,5 +1,6 @@
+import {createCompanion} from './companion.mjs';
 import {pairActions} from './pair-animation.mjs';
-import {activityChoices,completedEvent,willingness} from './household.mjs?v=2';
+import {activityChoices,completedEvent,willingness} from './household.mjs?v=3';
 import {lifeContext} from '../role-life.mjs?v=3';
 import {tileKey,cropStage,workFarm} from './farm-state.mjs?v=26';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
@@ -15,6 +16,14 @@ export function createPartyRuntime({world,identity,state,commit,record,notice,pr
  const usable=()=>enabled()&&canRun()&&!signal.aborted;
  const people=()=>[primary(),...keys().filter(k=>k!==primary())];
  const context=role=>lifeContext(state().seed,now(),role?.state??{},role?.special?'special':'');
+ const companion=createCompanion({world,primary,notice,allowed:(k,n)=>{const c=willingness(identity.resolve(k),'visit',n);if(!c.accept)notice(c.reason);return c.accept}});
+ function accompany(key,name){
+  if(!keys().includes(key)||!world.actorSnapshot(key)?.ready){notice('请等待角色加载完成');return false}
+  cancelMeeting();companion.end();jobs.delete(key);
+  if(name==='坐在一起休息')return request(key,'共同坐在沙发上');
+  if(name==='一起回家'){const nearest=state().buildings.map(b=>world.entry(b.id)).filter(Boolean).sort((a,b)=>d(a,world.actorSnapshot(primary()).at)-d(b,world.actorSnapshot(primary()).at))[0];if(!nearest){notice('岛上还没有可进入的住宅');return false}if(!world.actorGo(primary(),nearest)){notice('暂时无法到达住宅');return false}return companion.set(key,'跟随玩家')}
+  return companion.set(key,name);
+ }
  function stopJob(key){jobs.delete(key);world.actorStop(key)}
  async function sync(){
   if(signal.aborted)return;
@@ -142,9 +151,10 @@ export function createPartyRuntime({world,identity,state,commit,record,notice,pr
   try{
    if(now()>nextTick){nextTick=now()+6000;await sync()}
    if(meeting){await advanceMeeting();return}
+   companion.tick();
    // One bounded decision/path search per tick, independent of wardrobe control mode.
    for(const key of keys()){
-    if(key===primary())continue;
+    if(key===primary()||companion.get()?.key===key)continue;
     const snap=world.actorSnapshot(key),role=identity.resolve(key),meta=actors.get(key);if(!snap?.ready||!meta)continue;
     const ctx=context(role),job=jobs.get(key);
     if(job){await completeJob(key,job,snap,ctx);continue}
@@ -155,5 +165,5 @@ export function createPartyRuntime({world,identity,state,commit,record,notice,pr
   }catch(e){console.warn('共同生活',e.message);if(meeting)cancelMeeting('共同活动未完成：'+e.message)}finally{working=false}
  }
  function snapshot(){const h=state().household;if(!h)return h;return {...h,members:Object.fromEntries(Object.entries(roster()).map(([k,m])=>{const s=world.actorSnapshot(k);return [k,s?.ready?{...m,position:s.at,activity:s.activity?.phase==='active'?s.activity.name:s.moving?'移动':null,updated:now()}:m]}))}}
- return {sync,tick,request,snapshot,cancelMeeting,hasMeeting:()=>!!meeting,interrupt:()=>cancelMeeting('共同活动已中断')};
+ return {sync,tick,request,accompany,companion:companion.get,endCompanion:companion.end,snapshot,cancelMeeting,hasMeeting:()=>!!meeting,interrupt:()=>cancelMeeting('共同活动已中断')};
 }

@@ -171,7 +171,7 @@ export function stairSurface(slot,stair,x,z){
  const dx=x-sx,dz=z-sz,along=dx*stair.dx+dz*stair.dz,across=Math.abs(dx*stair.dz-dz*stair.dx);
  const run=stair.length*cellSize;
  if(along<0||along>=run||across>treadWidth/2)return null;
- return slot.y+(slot.level.height+floorSlab)*Math.min(1,(Math.floor(along/run*stair.steps)+1)/stair.steps);
+ return slot.y+(slot.level.height+floorSlab)*Math.min(1,along/run);
 }
 export function entryProfile(terrain,pose,x,z,dx,dz){
  let depth=entryDepth,height=pose.y??0;
@@ -220,8 +220,8 @@ export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false
   const lx=x-cx,lz=z-cz,along=lx*dx+lz*dz;
   const {depth,height,steps,tread}=entryProfile(terrain,pose,cx,cz,dx,dz);
   if(along<0||along>=depth||Math.abs(lx*dz-lz*dx)>=entryWidth/2)continue;
-  const index=Math.floor(along/tread);
-  candidates.push({feet:pose.y+(height-pose.y)*index/steps,mode:'stairs'});
+  const progress=along/depth;
+  candidates.push({feet:pose.y+(height-pose.y)*progress,mode:'stairs'});
  }
  const available=candidates.filter(({feet})=>feet>=natural-.015);
  return withModes?available:available.map(({feet})=>feet);

@@ -21,7 +21,7 @@ export function safeActorPose(world,origins,dimensions,blocked=()=>false){
 }
 // Camera sphere approximation along the target-to-camera arm. Small increments avoid
 // slipping through thin walls, and structure collision uses actual building/furniture data.
-export function cameraArm(world,target,direction,distance){
+export function cameraProbe(world,target,distance){
  const vegetation=(world.nearby?.(target.x,target.z,distance+5)??[]).filter(o=>['tree','stone','log','shrub'].includes(o.kind)).map(o=>{const s=o.scale*(world.plantGrowth?.(o.id)??1),a=Math.cos(o.angle),b=Math.sin(o.angle),length=3.45*s;return {o,s,a,b,length,end:o.kind==='log'?world.terrain.sample(o.x+a*length,o.z+b*length).y:o.y}});
  const solid=(x,y,z)=>vegetation.some(({o,s,a,b,length,end})=>{
   const dy=y-o.y,dx=x-o.x,dz=z-o.z;
@@ -31,6 +31,7 @@ export function cameraArm(world,target,direction,distance){
   if(o.kind==='stone')return dy>-.1&&dy<.96*s&&Math.hypot(dx,dz)<.86*s;
   return dy>0&&dy<.85*s&&Math.hypot(dx,dz)<.8*s;
  });
+ return (direction,distance)=>{
  // Ignore foliage already overlapping the shoulder target; shorten when entering another volume.
  const insideAtStart=solid(target.x,target.y,target.z);let inside=insideAtStart;
  let safe=0;
@@ -43,4 +44,6 @@ export function cameraArm(world,target,direction,distance){
   safe=s;
  }
  return Math.max(.035,Math.min(distance,safe-.10));
+ };
 }
+export function cameraArm(world,target,direction,distance){return cameraProbe(world,target,distance)(direction,distance)}

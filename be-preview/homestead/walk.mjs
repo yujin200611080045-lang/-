@@ -2,7 +2,7 @@ import {localPoint} from './island-orientation.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {clamp,pond} from './terrain.mjs?v=6';
 
-import {cameraArm} from './avatar-navigation.mjs?v=1';
+import {cameraProbe} from './avatar-navigation.mjs?v=2';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {actorPace,paceMultipliers} from './locomotion.mjs?v=2';
 import {readWalkSettings,verticalFov,walkDefaults} from './walk-settings.mjs?v=2';
@@ -20,6 +20,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  const target=new THREE.Vector3(),direction=new THREE.Vector3(),lifted=new THREE.Vector3();let boomCache=null;
  let x,y,z,feet,yaw=.12,pitch=-.065,mode='outside';
  let settings=readWalkSettings(initialSettings),requestedFov=settings.fov;
+ let pendingX=0,pendingY=0;
  let vx=0,vz=0,pace=settings.speed,gait=0,bob=0;
  const walkable=(x,z)=>walkingContact(world,x,z)!==null;
  function initialPosition(){
@@ -103,6 +104,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   return Math.hypot(x-beforeX,z-beforeZ);
  }
  function update(dt){
+  if(pendingX||pendingY){rotate(pendingX,pendingY);pendingX=pendingY=0}
   const snap=actor?.snapshot();
   if(snap?.ready&&snap.at){const p=snap.at;if(Math.hypot(p.x-x,p.z-z)>.00001||Math.abs(p.feet-feet)>.001){x=p.x;z=p.z;feet=p.feet;mode=walkingContact(world,x,z,feet,{height:.2,radius:.05})?.mode??mode;dirty=true}}
   const turn=Number(keys.has('turnRight'))-Number(keys.has('turnLeft'));
@@ -131,9 +133,9 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
    const preferred=mode==='outside'?distance:Math.min(distance,2.25);
    const cacheKey=[x,feet,z,yaw,pitch,preferred,height];let safe;
    if(boomCache&&cacheKey.every((v,i)=>Math.abs(v-boomCache.key[i])<.002)){safe=boomCache.safe;direction.copy(boomCache.direction)}
-   else{safe=cameraArm(world,target,direction,preferred);if(safe<Math.min(1.5,preferred*.58)){
+   else{const probe=cameraProbe(world,target,preferred);safe=probe(direction,preferred);if(safe<Math.min(1.5,preferred*.58)){
     for(const [offset,a] of [[0,Math.max(pitch,.68)],[.35,pitch],[-.35,pitch],[.7,Math.max(pitch,.40)],[-.7,Math.max(pitch,.40)]]){
-     lifted.set(-Math.sin(yaw+offset)*Math.cos(a),Math.sin(a),Math.cos(yaw+offset)*Math.cos(a));const candidate=cameraArm(world,target,lifted,preferred);
+     lifted.set(-Math.sin(yaw+offset)*Math.cos(a),Math.sin(a),Math.cos(yaw+offset)*Math.cos(a));const candidate=probe(lifted,preferred);
      if(candidate>safe+.15){safe=candidate;direction.copy(lifted)}if(safe>Math.min(preferred-.1,2.6))break;
     }}boomCache={key:cacheKey,safe,direction:direction.clone()}}
 
@@ -154,7 +156,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   axisX=0;axisY=0;movePointer=undefined;
   knob.style.transform='';
  }
- function stop(){keys.clear();lookPointers.clear();centerStick();vx=vz=0;manualMoving=false;actor?.endDrive()}
+ function stop(){pendingX=pendingY=0;keys.clear();lookPointers.clear();centerStick();vx=vz=0;manualMoving=false;actor?.endDrive()}
  function setActive(value){active=value;stop();dirty=true}
  function revalidate(){
   boomCache=null;
@@ -182,7 +184,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   lookPointers.set(event.pointerId,after);
   const dx=after[0]-before[0],dy=after[1]-before[1];
   if(lookPointers.size===1){
-   if(allowSingle())rotate(dx,dy);
+   if(allowSingle()){pendingX+=dx;pendingY+=dy;}
    return;
   }
   const other=[...lookPointers.entries()].find(([id])=>id!==event.pointerId)[1];
@@ -193,7 +195,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
    if(third){distance=clamp(distance*d1/d2,.8,6);dirty=true}else{requestedFov=clamp(requestedFov*d1/d2,44,64);updateFov()}
    twist=Math.atan2(ax*by-ay*bx,ax*bx+ay*by);
   }
-  rotate(dx*.5-twist*112,dy*.5);
+  pendingX+=dx*.5-twist*112;pendingY+=dy*.5;
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture']){
   listen(canvas,type,event=>lookPointers.delete(event.pointerId));

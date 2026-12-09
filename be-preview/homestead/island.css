@@ -181,3 +181,31 @@ html:has(#shell[data-island-layout="landscape"]),body:has(#shell[data-island-lay
 #shell[data-island-rotated="true"] .beIsland .beBuildFinish{max-height:min(152px,25vw)}
 #shell[data-island-rotated="true"] .beIsland .beOutdoorPanel{max-height:42vw}
 #shell[data-island-rotated="true"] .beIsland .beIslandPhotoBar{bottom:calc(16px + var(--be-island-safe-bottom))}
+
+/* Safe-area HUD: one compact navigation strip, scroll-contained drawers. */
+#shell .beIsland {--hud-top:max(8px,var(--be-island-safe-top,env(safe-area-inset-top)),var(--be-safe-top,0px));--hud-bottom:max(10px,var(--be-island-safe-bottom,env(safe-area-inset-bottom)),var(--be-safe-bottom,0px));--hud-left:max(10px,var(--be-island-safe-left,env(safe-area-inset-left)));--hud-right:max(10px,var(--be-island-safe-right,env(safe-area-inset-right)))}
+#shell .beIsland nav {inset:var(--hud-top) var(--hud-right) auto var(--hud-left);z-index:12;gap:4px;align-items:flex-start}
+#shell .beIsland nav > div {gap:4px;flex-wrap:nowrap;min-width:0}
+#shell .beIsland nav button,#shell .beIsland .beHomeDrawer button,#shell .beIsland .beHomeRestore {min-height:44px;min-width:44px;padding:8px 10px;border:0;box-shadow:none;background:#e9f1e2b8;color:#193b32;border-radius:13px;font-size:12px;backdrop-filter:blur(8px)}
+#shell .beIsland nav [data-island-back]{flex:none}
+#shell .beIsland .beHomeDrawer {position:absolute;z-index:15;top:calc(var(--hud-top) + 51px);right:var(--hud-right);width:min(310px,calc(100% - var(--hud-left) - var(--hud-right)));max-height:calc(100% - var(--hud-top) - var(--hud-bottom) - 65px);overflow:auto;overscroll-behavior:contain;display:grid;gap:8px;padding:10px;border-radius:16px;background:#e5eedbd9;backdrop-filter:blur(12px)}
+#shell .beIsland .beHomeDrawer[hidden],#shell .beIsland .beHomeRestore[hidden]{display:none!important}
+#shell .beIsland .beHomeDrawer :is(select,input){max-width:100%;min-height:36px}
+#shell .beIsland .beHomeDrawer button{white-space:normal;min-width:0}
+#shell .beIsland .beHomeDrawer .beHomeGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#shell .beIsland .beHomeRestore {position:absolute;top:var(--hud-top);right:var(--hud-right);z-index:22}
+#shell .beIsland.beHomeImmersive > :not(canvas):not([data-island-walk]):not(.beHomeRestore):not(dialog){visibility:hidden!important;pointer-events:none!important}
+#shell .beIsland[data-home-drawer] :is(.beHarvestHUD,.beHouseActions,.beIslandLocate,.beIslandRun){visibility:hidden!important;pointer-events:none!important}
+#shell .beIsland .beIslandLocate {top:calc(var(--hud-top) + 52px);left:var(--hud-left)}
+#shell .beIsland .beIslandLocate:not(:has([data-avatar-notice]:not([hidden]))){display:none}
+#shell .beIsland .beIslandLocate > button,#shell .beIsland .beIslandLocate [data-locate-list]{display:none}
+#shell .beIsland .beIslandRun {bottom:calc(var(--hud-bottom) + 58px);right:var(--hud-right)}
+#shell .beIsland .beIslandPhotoBar {inset:auto var(--hud-right) var(--hud-bottom) var(--hud-left);margin:0;justify-content:center;flex-wrap:wrap;gap:5px;pointer-events:none}
+#shell .beIsland .beIslandPhotoBar button{pointer-events:auto;min-height:44px;padding:9px 14px}
+#shell .beIsland.beIslandPhotoMode > .beHomeDrawer {visibility:visible!important;pointer-events:auto!important;z-index:51;max-height:calc(100% - var(--hud-top) - var(--hud-bottom) - 115px)}
+#shell .beIsland .beHomePhotoPreview{width:100%;max-height:150px;object-fit:contain;border-radius:8px}
+#shell .beIsland .beHomeDrawer label {display:grid;grid-template-columns:86px 1fr;gap:6px;align-items:center;font-size:12px}
+#shell .beIsland[data-build-mode] .beHomeDrawer{display:none!important}
+@media(max-width:350px){#shell .beIsland nav button{padding:6px;font-size:11px}}
+#shell .beIsland.beIslandPhotoMode > .beHouseNotice {visibility:visible!important;z-index:52;pointer-events:none!important}
+#shell .beIsland.beIslandPhotoMode > .beHomeDrawer[hidden]{display:none!important}
