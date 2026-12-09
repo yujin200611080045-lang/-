@@ -1,4 +1,5 @@
 import * as T from './park-vendor/three.module.js';
+import {fetchUsagiTestResource} from './homestead/usagi-test-resource.mjs?v=1';
 import {normalizeLook} from './avatar-look.mjs?v=5';
 import {loadLocalMochi} from './homestead/local-vrm.mjs?v=14';
 import {restoreMochi,restorePig,restoreSailor,rememberSailor,restoreUsagi,rememberUsagi} from './homestead/mochi-device.mjs?v=5';
@@ -9,7 +10,7 @@ const viewButtons=[...document.querySelectorAll('[data-view]')],partButtons=[...
 const fields=['mochiSkin','mochiIris','mochiClothColor'];
 let savedLook=normalizeLook(),look={...savedLook},part='Front',activeTab='hair';
 let model,ready=false,pending='',draft=null,targetAngle=0,angle=0,zoom=false,pigFile=null,sailorFile=null,worn='base',pigLoading=false,hairReady=false,usagiReady=false,usagiLoading=false,closed=false,renderer=null;
-let refreshCamera=()=>{};
+let refreshCamera=()=>{},baseFile=null;
 function post(type,extra={}){if(parent!==window)parent.postMessage({type,...extra},location.origin)}
 function sync(){
  const disabled=!ready||Boolean(pending),modelDisabled=disabled||!model;
@@ -18,7 +19,7 @@ function sync(){
  for(const b of hairButtons){b.disabled=modelDisabled||usagiLoading||(b.dataset.hair==='usagi'?!usagiReady:b.dataset.hair==='platinum'?!hairReady:false);b.setAttribute('aria-pressed',String(b.dataset.hair===look['mochiHair'+part]))}
  get('wearFullHair').disabled=modelDisabled||!hairReady;get('wearFullHair').setAttribute('aria-pressed',String(['Front','Middle','Back'].every(k=>look['mochiHair'+k]==='platinum')));
  get('wearUsagi').disabled=modelDisabled||!usagiReady||usagiLoading;get('wearUsagi').setAttribute('aria-pressed',String(['Front','Middle','Back'].every(k=>look['mochiHair'+k]==='usagi')));
- get('usagiAvailability').textContent=usagiReady?'真实骨骼 · 五种原色':'已适配 · 等待私有资源';get('usagiSyncRow').hidden=usagiReady;get('addUsagi').disabled=modelDisabled||usagiLoading;
+ get('usagiAvailability').textContent=usagiReady?'真实骨骼 · 五种原色':usagiLoading?'正在自动加载':'等待自动加载';get('usagiSyncRow').hidden=usagiReady;get('addUsagi').disabled=modelDisabled||usagiLoading;
  get('usagiPalette').hidden=look['mochiHair'+part]!=='usagi';for(const b of document.querySelectorAll('[data-hair-palette]')){b.disabled=modelDisabled||!usagiReady;b.setAttribute('aria-pressed',String(b.dataset.hairPalette===look['mochi'+part+'Palette']))}
  get('hairColor').value=look['mochi'+part+'Color'];get('hairColor').disabled=get('resetHair').disabled=modelDisabled||(look['mochiHair'+part]==='usagi'?!usagiReady:!hairReady);
  get('resetFace').disabled=modelDisabled;
@@ -67,9 +68,20 @@ for(const b of hairButtons)b.onclick=()=>{look['mochiHair'+part]=b.dataset.hair;
 get('wearFullHair').onclick=()=>{for(const k of ['Front','Middle','Back'])look['mochiHair'+k]='platinum';sync()};
 get('wearUsagi').onclick=()=>{for(const k of ['Front','Middle','Back'])look['mochiHair'+k]='usagi';sync()};
 for(const b of document.querySelectorAll('[data-hair-palette]'))b.onclick=()=>{look['mochi'+part+'Palette']=b.dataset.hairPalette;look['mochi'+part+'Color']='#ffffff';sync()};
-get('addUsagi').onclick=()=>get('usagiFile').click();
-get('usagiFile').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file||!model||usagiLoading)return;usagiLoading=true;sync();
- try{if(await model.wearHair(file,'usagi')){await rememberUsagi(file);usagiReady=true;for(const k of ['Front','Middle','Back'])look['mochiHair'+k]='usagi';get('skinStatus').textContent='兔耳双辫已保存，本机五色可直接切换。'}}catch(err){get('skinStatus').textContent='兔耳发型同步失败：'+err.message}finally{usagiLoading=false;sync()}};
+async function loadUsagi(cached){
+ if(!baseFile||!model||closed||usagiLoading||usagiReady)return;
+ usagiLoading=true;sync();
+ try{
+  if(cached){try{usagiReady=await model.wearHair(cached,'usagi')}catch{}}
+  if(!usagiReady&&!closed){
+   const file=await fetchUsagiTestResource(baseFile);if(closed)return;
+   usagiReady=await model.wearHair(file,'usagi');
+   if(usagiReady)await rememberUsagi(file).catch(()=>{});
+  }
+ }catch(err){if(!closed)get('skinStatus').textContent='兔耳发型自动加载失败，可点击重试。'+err.message}
+ finally{usagiLoading=false;if(!closed)sync()}
+}
+get('addUsagi').onclick=()=>loadUsagi(null);
 get('hairColor').oninput=e=>{look['mochi'+part+'Color']=e.target.value;sync()};
 get('resetHair').onclick=()=>{look['mochi'+part+'Color']='#ffffff';look['mochi'+part+'Palette']='white';sync()};
 for(const key of fields)get(key).oninput=e=>{look[key]=e.target.value;get('skinStatus').textContent='';sync()};
@@ -137,7 +149,7 @@ async function showAvatar(){
  pigFile=clothing;sailorFile=sailor;
  if(closed)return;
  if(!file){get('empty').textContent='本机麻薯素体尚未准备好。展柜已切换为新素体，不会自动加载旧模型。';get('hint').textContent='等待测试资源同步';sync();return}
- model=await loadLocalMochi(file);if(closed){model.dispose();return}
+ baseFile=file;model=await loadLocalMochi(file);if(closed){model.dispose();return}
  renderer=new T.WebGLRenderer({alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);
  preview.append(renderer.domElement);get('empty').hidden=true;
  const scene=new T.Scene();scene.add(model.group);
@@ -159,7 +171,7 @@ async function showAvatar(){
   const hair=new File([await response.blob()],'platinum-mochi-parts.glb',{type:'model/gltf-binary'});
   if(!closed){hairReady=await model.wearHair(hair);sync()}
  }catch(e){if(!closed)get('skinStatus').textContent='发型试装失败：'+e.message}
- if(!closed&&usagi){try{usagiReady=await model.wearHair(usagi,'usagi');sync()}catch(e){get('skinStatus').textContent='兔耳发型恢复失败：'+e.message}}
+ if(!closed)await loadUsagi(usagi);
  if(!closed)await applyOutfit();
 }
 window.addEventListener('pagehide',()=>{closed=true},{once:true});
