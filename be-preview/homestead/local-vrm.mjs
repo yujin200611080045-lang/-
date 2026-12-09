@@ -1,4 +1,6 @@
 import {seatedRig,activityArms} from './activity-pose.mjs';
+import {createMotionRig,expressionFor,ease} from './motion-rig.mjs';
+import {propPose} from './hand-props.mjs';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {fitLocalMuffler} from './local-muffler.mjs?v=2';
@@ -18,16 +20,16 @@ export function readLocalVrm(bytes){
  if([...json.buffers??[],...json.images??[]].some(x=>x.uri!==undefined))throw Error('仅支持内嵌贴图的本地 VRM，不加载外部资源');
  return {json,vrm};
 }
-function disposeScene(scene){
+function disposeScene(scene,sharedTextures=false){
  if(!scene)return;
  scene.removeFromParent();
  const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
  scene.traverse(n=>{if(n.isMesh){geometries.add(n.geometry);for(const m of [].concat(n.material??[])){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}}if(n.isSkinnedMesh)skeletons.add(n.skeleton)});
- for(const s of skeletons)s.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures){t.dispose();t.source?.data?.close?.()}
+ for(const s of skeletons)s.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();if(!sharedTextures)for(const t of textures){t.dispose();t.source?.data?.close?.()}
 }
 let motionPromise;
 function getMotion(){return motionPromise??=fetch(new URL('./mochi-motion-v1.json?v=1',import.meta.url),{redirect:'error',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('动作文件加载失败');return r.json()}).catch(e=>{motionPromise=null;throw e})}
-export async function loadLocalMochi(file){
+async function decodeSource(file){
  if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
  // The file never enters FormData, save data, CacheStorage or a network request.
  const bytes=await file.arrayBuffer();
@@ -49,6 +51,31 @@ export async function loadLocalMochi(file){
   new Uint8Array(bytes).fill(0);
   for(const url of blobUrls)URL.revokeObjectURL(url);
  }
+ return {scene,parser,vrm,motion};
+}
+const localSources=new WeakMap();
+async function acquireSource(file){
+ let entry=localSources.get(file);
+ if(!entry){entry={users:0,promise:decodeSource(file)};localSources.set(file,entry)}
+ entry.users++;
+ let source;
+ try{source=await entry.promise}catch(e){entry.users--;if(localSources.get(file)===entry)localSources.delete(file);throw e}
+ const clone=source.scene.clone(true),map=new Map(),materials=new Map(),geometry=new Map();
+ const from=[],to=[];source.scene.traverse(n=>from.push(n));clone.traverse(n=>to.push(n));
+ from.forEach((n,i)=>map.set(n,to[i]));
+ for(const n of from){const c=map.get(n);if(n.isMesh){
+   // Clothing masks mutate the body index. Each avatar therefore owns geometry
+   // and material state while immutable texture images and decoded source are shared.
+   if(!geometry.has(n.geometry))geometry.set(n.geometry,n.geometry.clone());c.geometry=geometry.get(n.geometry);
+   const own=m=>{if(!materials.has(m))materials.set(m,m.clone());return materials.get(m)};
+   c.material=Array.isArray(n.material)?n.material.map(own):own(n.material);
+   if(n.isSkinnedMesh){c.bind(new T.Skeleton(n.skeleton.bones.map(b=>map.get(b)),n.skeleton.boneInverses.map(m=>m.clone())),n.bindMatrix.clone())}
+  }}
+ let released=false;return {...source,scene:clone,parser:{getDependency:async(type,id)=>map.get(await source.parser.getDependency(type,id))},release(){if(released)return;released=true;disposeScene(clone,true);entry.users--;if(entry.users===0&&localSources.get(file)===entry){localSources.delete(file);disposeScene(source.scene)}}};
+}
+export async function loadLocalMochi(file){
+ if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
+ const {scene,parser,vrm,motion,release}=await acquireSource(file);
  try{
   const bones=new Map(),rest=new Map(),expr=new Map();
   for(const [name,{node}] of Object.entries(vrm.humanoid.humanBones)){
@@ -72,7 +99,7 @@ export async function loadLocalMochi(file){
   const height=1.063,radius=.24;
   const r=new T.Quaternion(),a=new T.Quaternion(),b=new T.Quaternion();
   const zero=[0,0,0,1],p2=new T.Vector3();
-  let current='idle',target='idle',clock=0,oldClock=0,blend=1;
+  let current='idle',target='idle',clock=0,oldClock=0,blend=1,mood={},moodTarget={},expressionTime=0,gestureClock=0;
   function frames(name,t){const c=motion.clips[name],n=c.samples.length-1;const f=((t%c.duration+c.duration)%c.duration)/c.duration*n,i=Math.floor(f);return [c.samples[i],c.samples[i+1]??c.samples[n],f-i]}
   function delta(pair,name,out){return out.fromArray(pair[0].rotations[name]??zero).slerp(r.fromArray(pair[1].rotations[name]??zero),pair[2])}
   function translation(pair,out){return out.fromArray(pair[0].hipsLocalTranslationDelta).lerp(p2.fromArray(pair[1].hipsLocalTranslationDelta),pair[2])}
@@ -121,21 +148,30 @@ export async function loadLocalMochi(file){
   function setSailorParts(parts){outfit?.setParts?.(parts)}
   function setSailorColor(color){outfit?.setColor?.(color)}
   function undress(){outfitRequest++;outfit?.dispose();outfit=null;showHair(true)}
-  function tick(dt,moving,distance=0){
+  const poseRest=new Map([...bones].map(([n,b])=>[b,rest.get(n)])),seatRig={hip,legs:[['leftUpperLeg','leftLowerLeg','leftFoot'],['rightUpperLeg','rightLowerLeg','rightFoot']].map(names=>names.map(n=>bones.get(n)))};
+  const motionRig=createMotionRig(group,bones,rest);
+  function tick(dt,moving,distance=0,options={}){
    if(released)return;
    for(const asset of hairs.values())asset.tick(dt,moving);mufflers.get(mufflerKind)?.tick(dt,moving);
    const mode=moving?'walk':'idle';
    if(mode!==target){current=target;oldClock=clock;target=mode;clock=0;blend=0}
-   clock+=moving?distance/motion.walkSpeedMetersPerSecond:dt;
-   oldClock+=dt;blend=Math.min(1,blend+dt/.18);
-   const A=frames(current,oldClock),B=frames(target,clock);
-   for(const [name,bone] of bones)bone.quaternion.copy(rest.get(name)).multiply(delta(A,name,a).slerp(delta(B,name,b),blend));
-   hip.position.copy(hipRest).add(translation(A,old).lerp(translation(B,next),blend));
+   const running=options.running&&moving;
+   clock+=moving?distance/motion.walkSpeedMetersPerSecond/(running?1.6:1):dt;
+   oldClock+=dt;blend=Math.min(1,blend+dt/.25);
+   const A=frames(current,oldClock),B=frames(target,clock),mix=ease(blend);
+   for(const [name,bone] of bones)bone.quaternion.copy(rest.get(name)).multiply(delta(A,name,a).slerp(delta(B,name,b),mix));
+   hip.position.copy(hipRest).add(translation(A,old).lerp(translation(B,next),mix));
+   if(running){motionRig.rotate('spine',.1,0,0);motionRig.rotate('leftUpperArm',-.12,0,0);motionRig.rotate('rightUpperArm',-.12,0,0)}
+   gestureClock+=dt;motionRig.idle(gestureClock,options.gaze,options.activity?0.18:1);
+   if(!moving&&!options.activity&&!options.gesture&&gestureClock%41>36){const t=gestureClock%41-36;motionRig.gesture(t<2.5?'伸懒腰':'揉眼睛',t,Math.min(1,t*2,(5-t)*2)*.65)}
+   if(options.ground&&!options.activity&&!options.gesture)motionRig.footContacts({moving,clock,ground:options.ground,weight:options.running?.35:1});else motionRig.resetFeet();
+   expressionTime+=dt;
+   if(expressionTime>.18){expressionTime=0;moodTarget=expressionFor(options.state,options.activity??options.gesture??'')}
+   for(const key of Object.keys({...mood,...moodTarget}))mood[key]=T.MathUtils.lerp(mood[key]??0,moodTarget[key]??0,Math.min(1,dt*2.7));
    for(const [name,binds] of expr)for(const x of binds)x.mesh.morphTargetInfluences[x.index]=0;
-   for(const [name,binds] of expr){const weight=T.MathUtils.lerp(expressionWeight(A,name),expressionWeight(B,name),blend);for(const x of binds)x.mesh.morphTargetInfluences[x.index]+=weight*x.weight}
+   for(const [name,binds] of expr){const weight=T.MathUtils.clamp(T.MathUtils.lerp(expressionWeight(A,name),expressionWeight(B,name),mix)+(mood[name]??0)+(name==='aa'&&options.gesture==='聊天'?.08*(1+Math.sin(gestureClock*8)):0),0,1);for(const x of binds)x.mesh.morphTargetInfluences[x.index]+=weight*x.weight}
   }
-  const poseRest=new Map([...bones].map(([n,b])=>[b,rest.get(n)])),seatRig={hip,legs:[['leftUpperLeg','leftLowerLeg','leftFoot'],['rightUpperLeg','rightLowerLeg','rightFoot']].map(names=>names.map(n=>bones.get(n)))};
   tick(0,false);
-  return {group,height,radius,speed:motion.walkSpeedMetersPerSecond,tick,arms(name,t){return activityArms(group,[['rightUpperArm','rightLowerArm','rightHand'],['leftUpperArm','leftLowerArm','leftHand']].map(row=>row.map(k=>bones.get(k))),name,t)},seat(){return seatedRig(group,seatRig,poseRest)},wear,wearSailor,setSailorParts,setSailorColor,wearMuffler,setMufflerLook,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,dispose(){if(released)return;released=true;removeHair();removeMufflers();undress();disposeScene(scene);group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
- }catch(e){disposeScene(scene);throw e}
+  return {group,height,radius,speed:motion.walkSpeedMetersPerSecond,tick,rig:motionRig,prop(name,t,weight=1){return propPose(motionRig,group,name,t,weight)},gesture(name,t,weight=1){motionRig.gesture(name,t,weight)},arms(name,t){return activityArms(group,[['rightUpperArm','rightLowerArm','rightHand'],['leftUpperArm','leftLowerArm','leftHand']].map(row=>row.map(k=>bones.get(k))),name,t)},seat(weight=1){return seatedRig(group,seatRig,poseRest,weight)},wear,wearSailor,setSailorParts,setSailorColor,wearMuffler,setMufflerLook,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,dispose(){if(released)return;released=true;removeHair();removeMufflers();undress();release();group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
+ }catch(e){release();throw e}
 }

@@ -279,6 +279,7 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,ent
     if(!selected)throw Error('找不到这只动物');
     if(action==='call'){scene.callAnimal(animalId);announce(stage,'它会在第一人称时向你靠近');return}
     await commit(useAnimal(state(),selected.id,action,action==='follow'?!selected.follow:q('animal-name').value),[]);
+    if(action==='pet')scene.characterWorkGesture?.('抚摸宠物',selected);
     animalPanel(selected.id);
     if(action==='collect')announce(stage,'已收入背包');
    }else if(button.hasAttribute('data-supply')){
@@ -291,6 +292,7 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,ent
     const all=q('all').checked,crop=q('seed').value;
     const result=workFarm(state(),{rowId:menuRow.id,point:all?null:farmPoint,action:button.dataset.crop,crop});
     await commit(result.state,[]);
+    scene.characterWorkGesture?.(({water:'浇水',sow:'种植',harvest:'拾取'})[button.dataset.crop]??'拾取',farmPoint??menuRow.points[0]);
     farmPanel(menuRow,farmPoint);
     q('all').checked=all;q('seed').value=crop;
     q('message').textContent=button.dataset.crop==='harvest'?'已收获 '+Object.entries(result.gain).map(([id,n])=>crops[id].name+' +'+n).join(' · '):'已处理 '+result.count+' 格';
