@@ -1,4 +1,4 @@
-import {normalizeFace} from './face-look.mjs';
+import {normalizeFace} from './face-look.mjs?v=2';
 export const avatarOutfits = {
   casual: { label: '短袖短裤', top: 'OutfitTopTee', bottom: 'OutfitBottomShorts' },
   long: { label: '长袖长裤', top: 'OutfitTopLong', bottom: 'OutfitBottomPants' },

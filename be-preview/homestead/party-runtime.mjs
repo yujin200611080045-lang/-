@@ -1,6 +1,6 @@
 import {pairActions} from './pair-animation.mjs';
 import {activityChoices,completedEvent,willingness} from './household.mjs?v=2';
-import {lifeContext} from '../role-life.mjs?v=2';
+import {lifeContext} from '../role-life.mjs?v=3';
 import {tileKey,cropStage,workFarm} from './farm-state.mjs?v=26';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
 import {useAnimal,species} from './animals-state.mjs?v=26';
