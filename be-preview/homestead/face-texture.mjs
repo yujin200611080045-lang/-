@@ -43,9 +43,10 @@ function pupil(ctx,e,images){
  ctx.restore();
 }
 function shine(ctx,e,images){
- if(e.highlight==='none'&&!e.highlightFile)return;
+ if(e.highlight==='none'&&!images[e.highlightFile])return;
  ctx.save();ctx.globalAlpha=e.highlightOpacity;ctx.translate(e.highlightX*140,e.highlightY*145);ctx.scale(e.highlightSize,e.highlightSize);
- if(!localCrop(ctx,images[e.highlightFile],e,-103,-120,206,240)){
+ const heartMask=e.style==='local'&&e.source==='heart'&&images[e.highlightFile];
+ if(!localCrop(ctx,images[e.highlightFile],e,...(heartMask?[-114,-143,228,286]:[-103,-120,206,240]))){
   if(e.highlight==='sparkle'){ctx.save();ctx.translate(-42,-57);ctx.scale(.55,.55);star(ctx);fill(ctx,'#fffdf9');ctx.restore()}
   else if(e.highlight==='oval'){oval(ctx,-43,-63,27,19,-.5);fill(ctx,'#fffdf9')}
   else {path(ctx,[['moveTo',-73,-59],['bezierCurveTo',-68,-83,-34,-98,-24,-79],['bezierCurveTo',-12,-56,-38,-39,-58,-43],['bezierCurveTo',-69,-44,-77,-48,-73,-59],['closePath']]);fill(ctx,'#fffdf9')}
@@ -58,7 +59,7 @@ function imageCopy(m){const im=original(m),c=canvas(im.width,im.height),ctx=c.ge
 function drawIris(m,face,images){
  const [c,ctx]=imageCopy(m);for(let i=0;i<2;i++){const e=face[sideNames[i]];if(e.style==='original')continue;const cx=i===0?257:765,cy=260;
   ctx.clearRect(i*512,0,512,512);ctx.save();ctx.translate(cx,cy);
-  if(e.style==='local'&&images[e.irisFile])localCrop(ctx,images[e.irisFile],e,-114,-130,228,260);else if(e.style==='local'){ctx.restore();ctx.drawImage(original(m),i*512,0,512,512,i*512,0,512,512);continue}else jelly(ctx,e,images);
+  if(e.style==='local'&&images[e.irisFile])localCrop(ctx,images[e.irisFile],e,...(e.source==='heart'?[-114,-143,228,286]:[-114,-130,228,260]));else if(e.style==='local'){ctx.restore();ctx.drawImage(original(m),i*512,0,512,512,i*512,0,512,512);continue}else jelly(ctx,e,images);
   if(e.style==='local'&&e.localTint==='on'){ctx.save();ctx.globalCompositeOperation='source-atop';ctx.globalAlpha=.40;ctx.fillStyle=e.iris;ctx.fillRect(-114,-130,228,260);ctx.restore()}
   if(images[e.nuanceFile]){ctx.save();ctx.globalAlpha=e.nuanceOpacity;ctx.globalCompositeOperation='source-atop';localCrop(ctx,images[e.nuanceFile],e,-114,-130,228,260);ctx.restore()}
   if(e.style==='jelly'||e.pupilFile||e.pupilShape!=='round')pupil(ctx,e,images);
@@ -103,7 +104,7 @@ function eyeGeometry(components,face,geo){
   const n=components[name]?.n;if(!n)continue;const g=n.geometry;if(!geo.has(g)){const base=g.attributes.position.clone(),morph=(g.morphAttributes.position??[]).map(a=>a.clone());geo.set(g,{base,morph,ids:getReferenced(g)})}
   const {base,morph,ids}=geo.get(g),positions=g.attributes.position;
   for(const i of ids){const x=base.getX(i),y=base.getY(i),z=base.getZ(i);const e=face[x<0?'right':'left'],dir=x<0?-1:1,cx=dir*.063,cy=.865;
-   const {x:sx,y:sy}=eyeShapeScale(e),a=e.style==='original'?0:e.tilt*Math.PI/180*dir,cs=Math.cos(a),sn=Math.sin(a),dx=(x-cx)*sx,dy=(y-cy)*sy;
+   const {x:baseX,y:sy}=eyeShapeScale(e),sx=baseX*(e.style==='local'&&e.source==='heart'&&['iris','highlight'].includes(name)?1.12:1),a=e.style==='original'?0:e.tilt*Math.PI/180*dir,cs=Math.cos(a),sn=Math.sin(a),dx=(x-cx)*sx,dy=(y-cy)*sy;
    const nx=cx+dx*cs-dy*sn+dir*(e.style==='original'?0:e.spacing*.1),ny=cy+dx*sn+dy*cs;
    positions.setXYZ(i,nx,ny,z);for(let j=0;j<morph.length;j++){const p=morph[j],v=g.morphAttributes.position[j],mx=p.getX(i)*sx,my=p.getY(i)*sy;v.setXYZ(i,mx*cs-my*sn,mx*sn+my*cs,p.getZ(i))}
   }
@@ -119,7 +120,7 @@ export function createFaceController(scene){
   for(const [k,fn] of [['iris',drawIris],['highlight',drawHighlight],['line',drawLine],['white',drawWhite]])if(components[k])active?update(k,fn(components[k].m,face,images)):resetMap(k);
   if(components.brow)face.brow.style==='original'?resetMap('brow'):update('brow',drawBrow(components.brow.m,face,images));
   if(components.skin){const changed=face.cheek.style!=='original'||face.cheek.decoration!=='none'||face.nose!=='original';changed?update('skin',drawSkin(components.skin.m,face)):resetMap('skin')}
-  const gsig=JSON.stringify(sideNames.map(k=>{const e=face[k];return [e.style!=='original',e.shape,e.size,e.width,e.height,e.spacing,e.tilt]}));if((active||geo.size)&&gsig!==geomSignature){eyeGeometry(components,face,geo);geomSignature=gsig}
+  const gsig=JSON.stringify(sideNames.map(k=>{const e=face[k];return [e.style,e.source,e.shape,e.size,e.width,e.height,e.spacing,e.tilt]}));if((active||geo.size)&&gsig!==geomSignature){eyeGeometry(components,face,geo);geomSignature=gsig}
  }
  // Always read immutable source maps, not a preceding paint pass.
  
