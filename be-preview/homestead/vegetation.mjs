@@ -1,9 +1,10 @@
+import {groundPlantHeight,crownLeafFactor} from './plant-scale.mjs';
 import {fruitSeason} from './temperate.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {hash} from './terrain.mjs?v=6';
 import {addPaint} from './paint.mjs?v=6';
 import {isHarvestable} from './harvest.mjs?v=12';
-import {ecologyClimate} from './ecology.mjs?v=3';
+import {ecologyClimate} from './ecology.mjs?v=4';
 
 const pigments={
  grass:['#8fa752','#a1ae58','#788e43','#a8b766','#839f51','#b1b967'],
@@ -47,8 +48,8 @@ function tuft(detail){
  const positions=[],colors=[];
  for(let i=0;i<(detail?5:2);i++){
   const angle=i*2.399,dx=Math.cos(angle),dz=Math.sin(angle);
-  const y=.41+.38*hash(i,1,49),width=.041+.045*hash(i,1,50);
-  const base=[.10*dx,0,.10*dz],bend=[.20*dx,y*.50,.20*dz],tip=[.39*dx,y,.39*dz];
+  const y=i===0?1:.56+.38*hash(i,1,49),width=.014+.012*hash(i,1,50);
+  const base=[.06*dx,0,.06*dz],bend=[.10*dx,y*.55,.10*dz],tip=[.21*dx,y,.21*dz];
   const side=(p,k)=>[p[0]+dz*width*k,p[1],p[2]-dx*width*k];
   const push=(v,l)=>{positions.push(...v);colors.push(l,l,l*.92)};
   if(detail){
@@ -141,7 +142,7 @@ export function createVegetation(world,time,dropsOnly=false){
  const poses=new Map(),growthMatrix=new THREE.Matrix4(),scaleMatrix=new THREE.Matrix4();
  const hidden=new THREE.Matrix4().makeTranslation(0,-800,0);
  const transformed=new THREE.Matrix4();
- const climateKey=c=>[c.season,Math.round(c.leafiness*20),Math.round(c.autumn*20),Math.round(c.snow*5)].join(':');
+ const climateKey=c=>[c.season,Boolean(c.preview),Math.round(c.leafiness*20),Math.round(c.autumn*20),Math.round(c.snow*5)].join(':');
  let climate=world.climate?.()??ecologyClimate(world.seed),seasonKey=climateKey(climate);
  const seasonalMatrix=new THREE.Matrix4(),seasonScale=new THREE.Vector3(),seasonColor=new THREE.Color(),seasonTarget=new THREE.Color();
  const originalColor=new THREE.Color(),highlightColor=new THREE.Color('#ffe8a0');
@@ -177,17 +178,17 @@ export function createVegetation(world,time,dropsOnly=false){
  function setClimate(next){
   const key=climateKey(next);
   climate=next;if(key===seasonKey)return false;seasonKey=key;
-  for(const [id,list] of handles){const o=world.objects.get(id);if(o?.parent)continue;for(const h of list){seasonTint(h);if(h.key==='crown'||h.key==='fruit')poseHandle(h,poses.get(id)??(world.isActive(o)?null:hidden))}}
+  for(const [id,list] of handles){const o=world.objects.get(id);if(o?.parent)continue;for(const h of list){seasonTint(h);if(['crown','fruit','fern','bloom','bush','smallWood'].includes(h.key))poseHandle(h,poses.get(id)??(world.isActive(o)?null:hidden))}}
   return true;
  }
  function poseHandle(handle,matrix){
   const {mesh,index}=handle;
   if(!handle.base){handle.base=new THREE.Matrix4();mesh.getMatrixAt(index,handle.base)}
-  const o=world.objects.get(mesh.userData.ids[index]),growth=o&&!o.parent?(world.plantGrowth?.(o.id)??1):1;
+  const o=world.objects.get(mesh.userData.ids[index]),growth=o&&!o.parent?(world.plantGrowth?.(o.id,climate.preview?climate:undefined)??1):1;
   let base=handle.base;
   if(growth<1&&o){growthMatrix.makeTranslation(o.x,o.y,o.z).multiply(scaleMatrix.makeScale(growth,growth,growth)).multiply(scaleMatrix.makeTranslation(-o.x,-o.y,-o.z)).multiply(base);base=growthMatrix}
   if(world.terrain.experimental){
-   const factor=handle.key==='crown'&&o?.species!=='pine'?climate.leafiness:handle.key==='fruit'&&!fruitSeason(o?.species,climate.season)?.001:1;
+   const e=handle.base.elements;const factor=handle.key==='crown'?crownLeafFactor(climate,o?.species,e[12],e[13],e[14]):handle.key==='fruit'&&!fruitSeason(o?.species,climate.season)?.001:1;
    if(factor<.999){seasonalMatrix.copy(base).scale(seasonScale.setScalar(factor));base=seasonalMatrix}
   }
   mesh.setMatrixAt(index,matrix?transformed.multiplyMatrices(matrix,base):base);
@@ -280,8 +281,12 @@ export function createVegetation(world,time,dropsOnly=false){
     limb('branches',x,y-.14,z,lean,height*.86,drift,(variant===4?.23:.38)*s,variant===4?'#ded8c6':'#827056');
     for(let i=0;i<3;i++){
      const b=a+i*2.10,ux=Math.cos(b),uz=Math.sin(b);
-     limb('smallWood',x+lean*.4,y+height*.42,z+drift*.4,ux*1.70*s,height*.36,uz*1.70*s,.20*s,variant===4?'#c6bcac':'#867254');
+     limb('branches',x+lean*.4,y+height*.42,z+drift*.4,ux*1.70*s,height*.36,uz*1.70*s,.20*s,variant===4?'#c6bcac':'#867254');
      limb('smallWood',x,y+.37*s,z,ux*.85*s,-.38*s,uz*.85*s,.25*s,'#827056');
+     if(o.species!=='pine'&&variant!==2){
+      const bx=x+lean*.4+ux*1.45*s,by=y+height*.74,bz=z+drift*.4+uz*1.45*s;
+      for(const sign of [-1,1]){const d=b+sign*.66;limb('smallWood',bx,by,bz,Math.cos(d)*1.05*s,height*.15,Math.sin(d)*1.05*s,.075*s,variant===4?'#c6bcac':'#867254')}
+     }
     }
     const crown=2.23*s*narrow;
     stamp('crown',x+lean,y+height*.87,z+drift,crown,2.05*s,crown*.91,palette[1],a,.10);
@@ -298,7 +303,7 @@ export function createVegetation(world,time,dropsOnly=false){
     stamp('rock',x,y+.30*s,z,1.05*s,.63*s,.80*s,pigments.stone[variant],a,.22);
     if(s>1.45)stamp('rock',x+.69*s,y+.18*s,z-.52*s,.49*s,.43*s,.52*s,pigments.stone[(variant+1)%4],-a,.17);
     break;
-   case 'fern':stamp('fern',x,y-.03,z,s,s,s,pigments.fern[variant],a);break;
+   case 'fern':{const g=meshByName.fern[0];if(!g.boundingBox)g.computeBoundingBox();const f=groundPlantHeight(kind,s,variant)/g.boundingBox.max.y;stamp('fern',x,y,z,f,f,f,pigments.fern[variant],a);break}
    case 'moss':stamp('ground',x,y+.018,z,.87*s,.18*s,.71*s,pigments.moss[variant],a);break;
    case 'shrub':
     for(let i=0;i<3;i++){
@@ -308,16 +313,16 @@ export function createVegetation(world,time,dropsOnly=false){
 
     }
     break;
-   case 'flower':
+   case 'flower':{const f=groundPlantHeight(kind,s,variant)/.59;
     for(let i=0;i<3;i++){
-     const b=a+i*2.4,dx=Math.cos(b)*(.14+i*.09),dz=Math.sin(b)*(.14+i*.09),height=(.27+i*.095)*s;
-     limb('smallWood',x,y-.035,z,dx,height,dz,.019*s,'#75934d');
+     const b=a+i*2.4,dx=Math.cos(b)*(.14+i*.09)*f,dz=Math.sin(b)*(.14+i*.09)*f,height=(.27+i*.095)*f;
+     limb('smallWood',x,y,z,dx,height,dz,.019*f,'#75934d');
      const pigment=o.species==='clover'?'#d8c0d4':o.species==='lily-valley'?'#fff4e6':o.species==='wild-strawberry'?'#fff3e6':pigments.flower[variant];
-     stamp('bloom',x+dx,y+height-.04,z+dz,s*(o.species==='clover'?.72:1),s,s,pigment,b,.12*i);
-     if(o.species==='wild-strawberry')stamp('fruit',x+dx,y+.16*s,z+dz,.095*s,.085*s,.095*s,'#be5149',b);
+     stamp('bloom',x+dx,y+height,z+dz,f*(o.species==='clover'?.72:1),f,f,pigment,b,.12*i);
+     if(o.species==='wild-strawberry')stamp('fruit',x+dx,y+.16*f,z+dz,.095*f,.085*f,.095*f,'#be5149',b);
 
     }
-    break;
+    break;}
    case 'log':{
     const dx=Math.cos(a)*3.45*s,dz=Math.sin(a)*3.45*s;
     const end=world.terrain.sample(x+dx,z+dz).y;
@@ -368,9 +373,9 @@ export function createVegetation(world,time,dropsOnly=false){
   grass.sort((a,b)=>priority(a)-priority(b));overviewGrass.push(...grass);
   const mesh=new THREE.InstancedMesh(grassNear,grassMaterial,grass.length);
   grass.forEach((o,i)=>{
-   dummy.position.set(o.x,o.y-.025,o.z);
+   dummy.position.set(o.x,o.y,o.z);
    dummy.rotation.set(0,o.angle,0);
-   dummy.scale.set(o.scale*1.16,o.scale*1.05,o.scale*1.16);
+   dummy.scale.set(.48*o.scale,groundPlantHeight('grass',o.scale,o.variant),.48*o.scale);
    dummy.updateMatrix();
    mesh.setMatrixAt(i,dummy.matrix);
    mesh.setColorAt(i,color.set(pigments.grass[o.variant]));
@@ -388,7 +393,7 @@ export function createVegetation(world,time,dropsOnly=false){
   overviewGrass.sort((a,b)=>hash(Math.floor(a.x*90),Math.floor(a.z*90),17)-hash(Math.floor(b.x*90),Math.floor(b.z*90),17));
   grassOverview=new THREE.InstancedMesh(grassFar,grassMaterial,overviewGrass.length);grassOverview.userData.ids=[];grassOverview.userData.seasonKey="grass";
   for(let i=0;i<overviewGrass.length;i++){
-   const o=overviewGrass[i];dummy.position.set(o.x,o.y-.025,o.z);dummy.rotation.set(0,o.angle,0);dummy.scale.set(o.scale*1.16,o.scale*1.05,o.scale*1.16);dummy.updateMatrix();grassOverview.setMatrixAt(i,dummy.matrix);grassOverview.setColorAt(i,color.set(pigments.grass[o.variant]));register(o.id,grassOverview,i);
+   const o=overviewGrass[i];dummy.position.set(o.x,o.y,o.z);dummy.rotation.set(0,o.angle,0);dummy.scale.set(.48*o.scale,groundPlantHeight('grass',o.scale,o.variant),.48*o.scale);dummy.updateMatrix();grassOverview.setMatrixAt(i,dummy.matrix);grassOverview.setColorAt(i,color.set(pigments.grass[o.variant]));register(o.id,grassOverview,i);
   }
   grassOverview.computeBoundingSphere();overheadGroup.add(grassOverview);
  }

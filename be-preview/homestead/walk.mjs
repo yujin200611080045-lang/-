@@ -4,7 +4,7 @@ import {clamp,pond} from './terrain.mjs?v=6';
 
 import {cameraArm} from './avatar-navigation.mjs?v=1';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {actorPace} from './locomotion.mjs?v=1';
+import {actorPace,paceMultipliers} from './locomotion.mjs?v=2';
 import {readWalkSettings,verticalFov,walkDefaults} from './walk-settings.mjs?v=2';
 const keyActions=new Map([
  ['w','forward'],['arrowup','forward'],['s','back'],['arrowdown','back'],
@@ -16,7 +16,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  const knob=joystick.querySelector('span');
  const camera=new THREE.PerspectiveCamera(walkDefaults.fov,1,.075,154);
  const keys=new Set(),look=new THREE.Vector3(),lookPointers=new Map();
- let active=false,movePointer,axisX=0,axisY=0,dirty=true,third=false,actor=null,running=false,distance=3.4,arm=3.4,manualMoving=false;
+ let active=false,movePointer,axisX=0,axisY=0,dirty=true,third=false,actor=null,running=false,paceMode='walk',distance=3.4,arm=3.4,manualMoving=false;
  const target=new THREE.Vector3(),direction=new THREE.Vector3(),lifted=new THREE.Vector3();let boomCache=null;
  let x,y,z,feet,yaw=.12,pitch=-.065,mode='outside';
  let settings=readWalkSettings(initialSettings),requestedFov=settings.fov;
@@ -85,12 +85,12 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   return true;
  }
  function advance(dt,right,forward){
-  const target=actorPace(settings.speed,mode,Boolean(actor?.snapshot().ready))*(running||keys.has('run')?1.8:1);
+  const target=actorPace(settings.speed,mode,Boolean(actor?.snapshot().ready))*paceMultipliers[running||keys.has('run')?'run':paceMode];
   pace+=(target-pace)*(1-Math.exp(-dt*10));
   const length=Math.max(1,Math.hypot(right,forward));
   const dx=(Math.cos(yaw)*right+Math.sin(yaw)*forward)*pace/length;
   const dz=(Math.sin(yaw)*right-Math.cos(yaw)*forward)*pace/length;
-  const response=right||forward?13:40;
+  const response=right||forward?9:14;
   const factor=1-Math.exp(-dt*response);
   const a=dx*dt+(vx-dx)*factor/response,b=dz*dt+(vz-dz)*factor/response;
   vx+=(dx-vx)*factor;vz+=(dz-vz)*factor;
@@ -126,7 +126,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   const c=Math.cos(pitch);
   if(third){
    const height=actor?.dimensions()?.height??1.15;
-   target.set(x,feet+Math.max(.55,height*.76),z);
+   target.set(x,y-settings.eyeHeight+Math.max(.55,height*.76),z);
    direction.set(-Math.sin(yaw)*c,Math.sin(pitch),Math.cos(yaw)*c).normalize();
    const preferred=mode==='outside'?distance:Math.min(distance,2.25);
    const cacheKey=[x,feet,z,yaw,pitch,preferred,height];let safe;
@@ -167,7 +167,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   else if(changed){pitch=third?.25:-.10;arm=distance;dirty=true}
  }
  function bindActor(value){actor=value}
- function setRunning(value){running=!!value}
+ function setRunning(value){paceMode=typeof value==='string'&&value in paceMultipliers?value:value?'run':'walk';running=paceMode==='run';dirty=true}
 
  function listen(element,type,handler){element.addEventListener(type,handler,{signal})}
  listen(canvas,'pointerdown',event=>{

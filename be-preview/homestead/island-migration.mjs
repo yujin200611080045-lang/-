@@ -1,7 +1,7 @@
 // Two independently restorable islands. Never reinterpret legacy world IDs,
 // buildings, pens or positions against the new height map.
 import {readIsland,defaultSeed} from './state.mjs?v=26';
-import {createWorld} from './world.mjs?v=13';
+import {createWorld} from './world.mjs?v=14';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {species} from './animals-state.mjs?v=26';
 import {readOutdoor} from './outdoor-site.mjs?v=7';

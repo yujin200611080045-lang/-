@@ -1,9 +1,10 @@
+import {groundPlantHeight} from './plant-scale.mjs';
 import {trimLeafCards} from './leaf-card-trim.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {createVegetation} from './vegetation.mjs?v=15';
+import {createVegetation} from './vegetation.mjs?v=16';
 import {hash} from './terrain.mjs?v=6';
-import {ecologyClimate} from './ecology.mjs?v=3';
+import {ecologyClimate} from './ecology.mjs?v=4';
 import {bounds as sourceBounds} from './assets/nature/bounds.mjs';
 
 const variants={
@@ -125,10 +126,10 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{},o
    mesh.userData.ids=list.map(o=>o.id);mesh.matrixAutoUpdate=false;
    for(let i=0;i<list.length;i++){
     const o=list[i],size=asset.size;
-    let scale=height[o.kind]*o.scale/size.y;
+    let scale=['grass','fern','flower'].includes(o.kind)?groundPlantHeight(o.kind,o.scale,o.variant)/size.y:height[o.kind]*o.scale/size.y;
     dummy.position.set(o.x,o.y-.04,o.z);dummy.rotation.set(0,o.angle,0);dummy.scale.setScalar(scale);
     if(o.kind==='tree')dummy.scale.x=dummy.scale.z=scale*1.43;
-    if(o.kind==='grass'){dummy.scale.y=scale*.82;dummy.scale.x=dummy.scale.z=scale*1.06}
+    if(o.kind==='grass'){dummy.position.y=o.y;dummy.scale.x=dummy.scale.z=scale*1.06}
     if(o.kind==='moss')dummy.scale.x=dummy.scale.z=Math.min(scale,1.1*o.scale/Math.max(size.x,size.z));
     if(o.kind==='log'){dummy.rotation.set(0,o.angle,Math.PI/2,'YXZ');dummy.position.y+=.36*o.scale;dummy.scale.setScalar(scale*.75)}
     dummy.updateMatrix();

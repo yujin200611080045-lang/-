@@ -6,7 +6,7 @@ import {createWorld} from './world.mjs';
 import {readIsland} from './state.mjs';
 import {ecologyClimate,plantPhenology} from './ecology.mjs';
 import {habitatWeights,wildYield} from './temperate.mjs';
-import {actorPace,gaitAdvance,actorWalkSpeed} from './locomotion.mjs';
+import {actorPace,gaitAdvance,actorWalkSpeed,gaitStride,paceMultipliers} from './locomotion.mjs';
 const state=()=>({...readIsland(null),map:'original-v137'});
 test('V143 baseline placement and drop geometry are byte-identical; supplements are stable and local',()=>{
  const s=state(),original=JSON.stringify(s),w=createWorld(s);
@@ -52,16 +52,16 @@ test('actual rabbit asset is an animated GLB with original mesh, rig and clips',
  assert.ok(j.meshes.length>0&&j.skins.length>0&&j.images.length>0);
  assert.ok(j.animations.some(x=>/run/i.test(x.name))&&j.animations.some(x=>/idle/i.test(x.name)));
 });
-test('manual and autonomous Q-avatar gait use metre-calibrated stride and real-time rate cap',()=>{
+test('manual and autonomous Q-avatar gait use metre-calibrated stride and distance-driven cycle',()=>{
  const dt=1/60,duration=1.2;
  const speed=actorPace(1.8,'outside',true);
- assert.ok(speed>.55&&speed<.75);
- assert.ok(actorWalkSpeed>.5&&actorWalkSpeed<.8);
+ assert.ok(speed>=1.2&&speed<=1.5);
+ assert.ok(actorWalkSpeed>=1.2&&actorWalkSpeed<=1.5);
  assert.ok(actorPace(1.8,'stairs',true)<speed);
  assert.ok(actorPace(1.8,'outside',false)>speed);
  let clip=0;for(let i=0;i<60;i++)clip+=gaitAdvance(dt,speed*dt,duration);
- assert.ok(clip/duration>0.8&&clip/duration<=1.08+1e-10);
- assert.ok(gaitAdvance(dt,20,duration)/duration<=1.08*dt+1e-10);
- assert.ok(gaitAdvance(dt,20,duration,true)/duration<=1.55*dt+1e-10);
+ assert.ok(Math.abs(clip/duration-speed/gaitStride(speed))<1e-9);
+ assert.ok(speed*paceMultipliers.brisk>=1.7&&speed*paceMultipliers.brisk<=2);
+ assert.ok(speed*paceMultipliers.run>=2.5&&speed*paceMultipliers.run<=3.2);
  assert.equal(gaitAdvance(dt,0,duration),0);
 });

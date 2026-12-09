@@ -1,6 +1,6 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {hash} from './terrain.mjs?v=6';
-import {ecologyClimate} from './ecology.mjs?v=3';
+import {ecologyClimate} from './ecology.mjs?v=4';
 export function createEnvironment(scene,seed,experimental=false){
  scene.background=new THREE.Color('#b5dbe0');
  scene.fog=new THREE.Fog('#b6d9de',experimental?950:685,experimental?1450:1040);
@@ -20,10 +20,10 @@ export function createEnvironment(scene,seed,experimental=false){
  const snowMat=new THREE.PointsMaterial({color:'#f0f6f8',size:.10,opacity:.80,transparent:true,depthWrite:false});
  const flakes=new THREE.Points(snowGeo,snowMat);flakes.frustumCulled=false;flakes.visible=false;scene.add(flakes);
  const sky=new THREE.Color(),sunColor=new THREE.Color(),ambientColor=new THREE.Color(),tmp=new THREE.Color(),fog=new THREE.Color();
- let weather=ecologyClimate(seed),weatherAt=0,walking=false,frameTime=0,first=true,amb=1.9,light=2;
+ let priorPreview=null;let weather=ecologyClimate(seed),weatherAt=0,walking=false,frameTime=0,first=true,amb=1.9,light=2;
  function update(time,terrain,profile,reduced,position){
   const dt=Math.max(.015,Math.min(.1,time-frameTime));frameTime=time;
-  if(Date.now()-weatherAt>60000||first){weatherAt=Date.now();weather=ecologyClimate(seed,weatherAt);
+  if(Date.now()-weatherAt>60000||first||priorPreview!==position.climate){weatherAt=Date.now();priorPreview=position.climate;weather=position.climate??ecologyClimate(seed,weatherAt);
    if(experimental){
     const d=weather.daylight,twilight=Math.max(weather.dawn,weather.dusk),overcast=weather.cloudy||weather.raining||weather.snowing;
     sky.set('#14273d').lerp(tmp.set(overcast?'#aabfc7':'#b5dbe0'),d).lerp(tmp.set('#dfb5a0'),twilight*.36);
