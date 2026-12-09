@@ -20,12 +20,12 @@ export function createEnvironment(scene,seed,experimental=false){
  const snowMat=new THREE.PointsMaterial({color:'#f0f6f8',size:.10,opacity:.80,transparent:true,depthWrite:false});
  const flakes=new THREE.Points(snowGeo,snowMat);flakes.frustumCulled=false;flakes.visible=false;scene.add(flakes);
  const sky=new THREE.Color(),sunColor=new THREE.Color(),ambientColor=new THREE.Color(),tmp=new THREE.Color(),fog=new THREE.Color();
- let priorPreview=null;let weather=ecologyClimate(seed),weatherAt=0,walking=false,frameTime=0,first=true,amb=1.9,light=2;
+ let priorPhotoTarget=null;let priorPreview=null;let weather=ecologyClimate(seed),weatherAt=0,walking=false,frameTime=0,first=true,amb=1.9,light=2;
  function update(time,terrain,profile,reduced,position){
   const dt=Math.max(.015,Math.min(.1,time-frameTime));frameTime=time;
   if(Date.now()-weatherAt>60000||first||priorPreview!==position.climate){weatherAt=Date.now();priorPreview=position.climate;weather=position.climate??ecologyClimate(seed,weatherAt);
    if(experimental){
-    const d=weather.daylight,twilight=Math.max(weather.dawn,weather.dusk),overcast=weather.cloudy||weather.raining||weather.snowing;
+    priorPhotoTarget=null;const d=weather.daylight,twilight=Math.max(weather.dawn,weather.dusk),overcast=weather.cloudy||weather.raining||weather.snowing;
     sky.set('#14273d').lerp(tmp.set(overcast?'#aabfc7':'#b5dbe0'),d).lerp(tmp.set('#dfb5a0'),twilight*.36);
     fog.copy(sky).lerp(tmp.set('#ccd8cb'),weather.mist?.45:0);
     ambientColor.set('#95afc6').lerp(tmp.set('#eef5e3'),d);
@@ -45,12 +45,12 @@ export function createEnvironment(scene,seed,experimental=false){
    scene.fog.near+=(close-scene.fog.near)*k;scene.fog.far+=(far-scene.fog.far)*k;
   }
   first=false;
-  if(position.photoTarget){const p=position.photoTarget;sun.target.position.set(p.x,p.feet??0,p.z);sun.position.set(p.x-12,(p.feet??0)+18,p.z-7);sun.shadow.camera.left=-9;sun.shadow.camera.right=9;sun.shadow.camera.top=9;sun.shadow.camera.bottom=-9;sun.shadow.camera.far=55;sun.shadow.normalBias=.035;sun.shadow.camera.updateProjectionMatrix();sun.target.updateMatrixWorld()}
-  else if(sun.shadow.camera.right!==79){sun.target.position.set(0,0,0);sun.position.set(-52,86,-22);sun.shadow.camera.left=-79;sun.shadow.camera.right=79;sun.shadow.camera.top=79;sun.shadow.camera.bottom=-79;sun.shadow.camera.far=188;sun.shadow.normalBias=.22;sun.shadow.camera.updateProjectionMatrix();sun.target.updateMatrixWorld();first=true}
+  if(position.photoTarget){const p=position.photoTarget;if(!priorPhotoTarget||Math.hypot(p.x-priorPhotoTarget.x,p.z-priorPhotoTarget.z,(p.feet??0)-(priorPhotoTarget.feet??0))>.08){priorPhotoTarget={...p};sun.target.position.set(p.x,p.feet??0,p.z);sun.position.set(p.x-12,(p.feet??0)+18,p.z-7);sun.shadow.camera.left=-9;sun.shadow.camera.right=9;sun.shadow.camera.top=9;sun.shadow.camera.bottom=-9;sun.shadow.camera.far=55;sun.shadow.normalBias=.035;sun.shadow.camera.updateProjectionMatrix();sun.target.updateMatrixWorld()}}
+  else if(sun.shadow.camera.right!==79){priorPhotoTarget=null;sun.target.position.set(0,0,0);sun.position.set(-52,86,-22);sun.shadow.camera.left=-79;sun.shadow.camera.right=79;sun.shadow.camera.top=79;sun.shadow.camera.bottom=-79;sun.shadow.camera.far=188;sun.shadow.normalBias=.22;sun.shadow.camera.updateProjectionMatrix();sun.target.updateMatrixWorld();first=true}
   const active=!reduced&&position?.firstPerson===true&&!position.inside;
   rain.visible=weather.raining&&active;flakes.visible=experimental&&weather.snowing&&active;
   if(rain.visible){
-   const count=Math.round(96*profile.density);
+   const count=Math.round(96*profile.density*(profile.idleFps<=12?.72:1));
    for(let i=0;i<count;i++){
     const x=position.x+(hash(i,1,seed)-.5)*24,z=position.z+(hash(i,2,seed)-.5)*24,base=terrain.sample(x,z).y+((hash(i,3,seed)*10-time*8)%10+10)%10;
     rainData.set([x,base,z,x+.06*weather.wind,base-.65,z+.025],i*6);
@@ -58,7 +58,7 @@ export function createEnvironment(scene,seed,experimental=false){
    rainGeo.setDrawRange(0,count*2);rainGeo.attributes.position.needsUpdate=true;
   }
   if(flakes.visible){
-   const count=Math.round(80*profile.density);
+   const count=Math.round(80*profile.density*(profile.idleFps<=12?.72:1));
    for(let i=0;i<count;i++){const x=position.x+(hash(i,4,seed)-.5)*23+Math.sin(time*.7+i)*.45,z=position.z+(hash(i,5,seed)-.5)*23;
     const y=terrain.sample(x,z).y+((hash(i,6,seed)*10-time*1.15)%10+10)%10;snowData.set([x,y,z],i*3)}
    snowGeo.setDrawRange(0,count);snowGeo.attributes.position.needsUpdate=true;

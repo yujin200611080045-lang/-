@@ -1,3 +1,4 @@
+import {powerProfile,createCadence} from './power-policy.mjs?v=1';
 import {photoJournal} from './photo-diagnostics.mjs?v=2';
 import {photoBudget,captureFrame,snapshotFrame} from './photo-budget.mjs?v=2';
 import {trialTime,trialFormation,flatTrialOrigin,trialWeight} from './rehearsal.mjs?v=7';
@@ -7,16 +8,16 @@ import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=3';
 import {safeActorPose,readActorPose,cameraArm} from './avatar-navigation.mjs?v=3';
-import {createCharacter3D} from './character-3d.mjs?v=107';
+import {createCharacter3D} from './character-3d.mjs?v=108';
 import {createPairAnimator} from './pair-animation.mjs?v=9';
 import {applyPairPose} from './pair-pose.mjs?v=8';
 import {pairSpec} from './pair-catalog.mjs?v=4';
 import {renderPhotoDepth} from './photo-depth.mjs?v=2';
 import {applyPhotoPose} from './photo-poses.mjs?v=8';
-import {createFrameLoop} from './frame-loop.mjs?v=1';
+import {createFrameLoop} from './frame-loop.mjs?v=2';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=10';
-import {createEnvironment} from './environment.mjs?v=12';
+import {createEnvironment} from './environment.mjs?v=13';
 import {terrainGeometry,pondDistance,channelAt,overviewSpan} from './terrain.mjs?v=11';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {resourceSummary} from './diagnostic-suite.mjs?v=1';
@@ -27,7 +28,7 @@ import {createAmbience} from './ambience.mjs?v=3';
 import {createWater} from './water.mjs?v=13';
 import {createWaterside} from './waterside.mjs?v=2';
 import {createWorld} from './world.mjs?v=14';
-import {qualityProfiles} from './state.mjs?v=31';
+import {qualityProfiles} from './state.mjs?v=32';
 import {createWalkingCamera} from './walk.mjs?v=100';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=9';
@@ -36,7 +37,7 @@ import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=5';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {createFurnitureView} from './furniture-view.mjs?v=8';
+import {createFurnitureView} from './furniture-view.mjs?v=9';
 import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=29';
 import {createAnimals} from './animals-view.mjs?v=6';
 import {createOutdoorView} from './outdoor-view.mjs?v=6';
@@ -154,10 +155,13 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   const walk=createWalkingCamera(stage,world,signal,()=>!harvesting,state.walk);
   let captureInFlight=false,photoEncoding=false,photoPressure=photoJournal.pressure(),initialReady=false,rehearsal=null,trialRequest=0,photo=null,photoClock=0,bedPair=null,hands=null,handBlend=0;const photoFill=new THREE.HemisphereLight(0xfff5e7,0xcbdadd,0);scene.add(photoFill);const photoRim=new THREE.DirectionalLight(0xffe9cf,0);photoRim.position.set(-4,6,-3);scene.add(photoRim);
   let camera=orbit,viewMode='overview',shadowX=Infinity,shadowZ=Infinity;
-  let profile=qualityProfiles[state.quality],quality=state.quality,firstSize=true,dirty=true,lost=false,paused=false,last=0;
+  let powerSaving=state.powerSaving??mobile,profile=qualityProfiles[state.quality],quality=state.quality,firstSize=true,dirty=true,lost=false,paused=false,last=0;
   let lastEcology=-10000,previewClimate=null;
-  let frames=0,windowStart=0,measuredFps=0,adaptation=createAdaptation(),autoIndex=1;const autoTiers=['low','medium','high'];
+  let frames=0,activeFrames=0,windowStart=0,measuredFps=0,adaptation=createAdaptation(),autoIndex=1;const autoTiers=['low','medium','high'];
   let currentWidth=0,currentHeight=0,currentRatio=0,renderScale=1,active=false,lastPlants;
+ const petCadence=createCadence(),wildCadence=createCadence(),environmentCadence=createCadence();let lastShadow=-Infinity;
+ const economy=()=>mobile&&powerSaving&&!sample;
+ const fixedPhoto=()=>Boolean(rehearsal||photo&&!photo.travel);
  const guests=new Map(),guestRequests=new Map();
  let primaryKey='primary';
  const allActors=()=>[[primaryKey,character],...guests.entries()];
@@ -195,7 +199,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   function resize(){
    const width=canvas.clientWidth,height=canvas.clientHeight;
    if(!width||!height||captureInFlight)return;
-   const ratio=Math.min(photo||rehearsal?Math.max(1.4,devicePixelRatio||1):devicePixelRatio||1,profile.pixelRatio,mobile?profile.mobileRatio:Infinity,Math.sqrt(profile.dprPixels/(width*height)))*(photo||rehearsal?1:renderScale);
+   const ratio=Math.min(fixedPhoto()?Math.max(1.4,devicePixelRatio||1):devicePixelRatio||1,profile.pixelRatio,mobile?profile.mobileRatio:Infinity,Math.sqrt(profile.dprPixels/(width*height)))*(fixedPhoto()?1:renderScale);
    if(ratio!==currentRatio){renderer.setPixelRatio(ratio);currentRatio=ratio}
    if(width!==currentWidth||height!==currentHeight)renderer.setSize(width,height,false);
    if(width!==currentWidth||height!==currentHeight){
@@ -207,12 +211,12 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   }
   function applyQuality(next){
    const quality=next;
-   const normal=qualityProfiles[quality==='auto'?autoTiers[autoIndex]:quality];profile=photo||rehearsal?{...normal,photography:true,pixelRatio:mobile?1.3:1.65,mobileRatio:1.25,dprPixels:mobile?(photoPressure?320000:480000):1600000,shadow:mobile||photoPressure?512:1024}:normal;
+   const normal=qualityProfiles[quality==='auto'?autoTiers[autoIndex]:quality];profile=powerProfile(normal,{mobile,saving:powerSaving,fixedPhoto:fixedPhoto(),pressure:photoPressure});
    environment.setProfile(profile,renderer);
    lastPlants=undefined;
    resize();
   }
-  function setQuality(next){quality=next;autoIndex=mobile?0:1;renderScale=1;adaptation=createAdaptation();applyQuality(next)}
+  function setQuality(next,saving=powerSaving){quality=next;powerSaving=!!saving;autoIndex=mobile?0:1;renderScale=1;adaptation=createAdaptation();applyQuality(next);loop?.wake()}
   function render(now){
    if(disposed||lost||paused||document.hidden||captureInFlight||options.deferFirstFrame&&!initialReady){stop();return}
    const cpuStart=profiler?performance.now():0;
@@ -227,20 +231,21 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    const growing=flags.skipEcology?false:measure("farm",()=>outdoor.grow());
    if(!flags.skipEcology&&now-lastEcology>10000){lastEcology=now;for(const id of world.regrowth()){plants.restore(id);dirty=true}const climate=previewClimate??world.climate();if(plants.setClimate?.(climate))dirty=true;groundSnow.value=climate.snow;groundWet.value=climate.moisture}
    if(growing&&profile.shadow)renderer.shadowMap.needsUpdate=true;
-   const animalMoved=flags.skipAnimals?false:measure("pets",()=>animals.update(camera.placement()));
-   if(!flags.skipWildlife)measure("wildlife",()=>wildlife.update(dt,time.value,camera===walk?{...camera.placement(),firstPerson:true}:camera.placement(),profile,reduced));
+   const petStep=petCadence(dt,economy()?.10:0,dirty),wildStep=wildCadence(dt,economy()?.10:0,dirty);
+   const animalMoved=flags.skipAnimals||petStep===null?false:measure("pets",()=>animals.update(camera.placement()));
+   if(!flags.skipWildlife&&wildStep!==null)measure("wildlife",()=>wildlife.update(wildStep,time.value,camera===walk?{...camera.placement(),firstPerson:true}:camera.placement(),profile,reduced));
    wildlife.root.visible=!flags.hideWildlife;
    ambience.update(camera.placement());
    const viewChanged=interior&&built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position);
    const builtMoved=measure("construction",()=>built.advance(reduced?1:dt));
-   const characterMoved=flags.skipAnimals?false:measure("character",()=>{if(rehearsal){if(rehearsal.ready){for(const [,a] of allActors())a.group.visible=false;tickTrial(dt)}return true}pair.step(dt);let moved=character.tick(dt,camera.camera);for(const guest of guests.values())moved=guest.tick(dt,camera.camera)||moved;pair.pose(camera.camera);if(bedPair){const aa=bedPair.map(actorFor);if(aa.every(a=>a?.snapshot().activity?.phase==='active'&&a.rig())){for(const a of aa){const spot=a.snapshot().activity.spot;const progress=Math.min(1,Math.abs(a.group.rotation.x)/(Math.PI/2));a.group.rotation.set(Math.PI/2*progress,spot.facing+Math.PI,0,'YXZ');a.group.position.y+=a.dimensions().height*.10*progress;a.group.updateMatrixWorld(true)}applyPairPose(aa,pairSpec('两人一起趴在床上'),photoClock,1)}else if(aa.some(a=>!a?.snapshot().activity||a.snapshot().activity.phase==='ended'))bedPair=null}
+   const characterMoved=flags.skipAnimals?false:measure("character",()=>{if(rehearsal){if(rehearsal.ready&&(!rehearsal.config.paused||dirty||!rehearsal.hasPose)){for(const [,a] of allActors())a.group.visible=false;tickTrial(dt);rehearsal.hasPose=true}return !rehearsal.config.paused}pair.step(dt);const animationBudget={economy:economy(),forcePose:fixedPhoto()||Boolean(hands||bedPair)};let moved=character.tick(dt,camera.camera,animationBudget);for(const guest of guests.values())moved=guest.tick(dt,camera.camera,animationBudget)||moved;pair.pose(camera.camera);if(bedPair){const aa=bedPair.map(actorFor);if(aa.every(a=>a?.snapshot().activity?.phase==='active'&&a.rig())){for(const a of aa){const spot=a.snapshot().activity.spot;const progress=Math.min(1,Math.abs(a.group.rotation.x)/(Math.PI/2));a.group.rotation.set(Math.PI/2*progress,spot.facing+Math.PI,0,'YXZ');a.group.position.y+=a.dimensions().height*.10*progress;a.group.updateMatrixWorld(true)}applyPairPose(aa,pairSpec('两人一起趴在床上'),photoClock,1)}else if(aa.some(a=>!a?.snapshot().activity||a.snapshot().activity.phase==='ended'))bedPair=null}
     if(hands){if(photo?.travel||!photo)photoClock+=dt;const aa=hands.map(actorFor);if(aa.every(a=>a?.rig()&&a.group.visible)){const near=Math.abs(aa[0].group.position.y-aa[1].group.position.y)<.22&&aa[0].group.position.distanceTo(aa[1].group.position)<1.0;handBlend+=(Number(near)-handBlend)*Math.min(1,dt*5);if(handBlend>.02)applyPairPose(aa,pairSpec('牵手看镜头'),photoClock,handBlend,true)}}
     
     if(photo&&!photo.free&&!photo.travel){photoClock=photo.freeze?Math.min(1.25,photoClock+dt):photoClock+dt;const list=photo.keys.map(actorFor).filter(Boolean);for(const [i,a] of list.entries()){a.setPhotoExpression(photo.expressions[i]||'auto');const gaze=Array.isArray(photo.gaze)?photo.gaze[i]:photo.gaze;if(gaze!=='natural')a.setGaze(gaze==='partner'&&list[1-i]?list[1-i].rig()?.head():camera.camera.position);if(list.length===1)applyPhotoPose(a,null,photo.pose,i,photoClock,Math.min(1,photoClock/.55),camera.camera,gaze)}}
     if(viewMode==='first'&&options.playerControl)character.group.visible=false;else if(viewMode==='third'&&walk.arm()<.28)character.group.visible=false;return moved});
    const furnitureMoved=measure("furniture",()=>furnishing.tick(reduced?1:dt,camera.placement(),time.value,new Set(allActors().map(([,actor])=>actor.snapshot().activity).filter(a=>a?.phase==='active'&&a.spot?.bed).map(a=>a.id))));
    if(builtMoved)renderer.shadowMap.needsUpdate=true;
-   active=Boolean(moved||effectsMoved||builtMoved||furnitureMoved||characterMoved);
+   active=Boolean(moved||effectsMoved||builtMoved||furnishing.activeMotion()||characterMoved||fixedPhoto()&&!rehearsal&&!photo?.freeze);
    if(dirty||characterMoved||moved||growing||animalMoved||viewChanged||effectsMoved||builtMoved||furnitureMoved||!reduced){
     const position=camera.placement();
     const ecologyPosition=camera===walk?{...position,firstPerson:true}:position;
@@ -252,11 +257,11 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
      shadowX=position.x;shadowZ=position.z;
      renderer.shadowMap.needsUpdate=true;
     }
-    measure("environment",()=>environment.update(time.value,world.terrain,profile,reduced,{...ecologyPosition,climate:previewClimate,inside:camera===walk&&world.structureFloors(position.x,position.z).length>0,photoTarget:photo||rehearsal?(rehearsal?.origin??character.snapshot().at):null}));
-    measure('water',()=>water.update?.(ecologyPosition,profile,reduced,previewClimate));
+    if(environmentCadence(dt,economy()?.08:0,dirty)!==null){measure("environment",()=>environment.update(time.value,world.terrain,profile,reduced,{...ecologyPosition,climate:previewClimate,inside:camera===walk&&world.structureFloors(position.x,position.z).length>0,photoTarget:fixedPhoto()?(rehearsal?.origin??character.snapshot().at):null}));
+    measure('water',()=>water.update?.(ecologyPosition,profile,reduced,previewClimate));}
     if(shores){measure('waterside',()=>shores.update(ecologyPosition,profile));shores.root.visible=!flags.hidePlants&&!flags.hideWaterside}
     plants.root.visible=!flags.hidePlants;water.root.visible=!flags.hideWater;landDisplay.visible=!flags.hideLand&&camera!==walk;landChunks.root.visible=!flags.hideLand&&camera===walk;
-    if(flags.refreshShadows||photo||rehearsal)renderer.shadowMap.needsUpdate=true;
+    if(flags.refreshShadows||(fixedPhoto()&&profile.shadow&&(!economy()||now-lastShadow>=400))){renderer.shadowMap.needsUpdate=true;lastShadow=now}
     profiler?.begin(now);
     profiler?.record("cpuUpdate",performance.now()-cpuStart);
     profiler?.beginGPU();
@@ -271,11 +276,11 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
      if(avatar.at&&sample.avatarLast)sample.avatar+=Math.hypot(avatar.at.x-sample.avatarLast.x,avatar.at.z-sample.avatarLast.z);
      sample.last=pos;sample.avatarLast=avatar.at;
     }
-    if(!windowStart)windowStart=now;frames++;
+    if(!windowStart)windowStart=now;frames++;if(active)activeFrames++;
     if(now-windowStart>=2000){
-     measuredFps=frames*1000/(now-windowStart);frames=0;windowStart=now;
-     if(!photo&&!rehearsal&&!options.fixedResolution&&(quality==='auto'||mobile&&(quality==='low'||quality==='medium'))&&!plants.stats().pending){
-      const next=adaptResolution(adaptation,now,measuredFps,renderScale,{allowTier:quality==='auto',tier:autoIndex,maxTier:mobile?1:2});
+     measuredFps=frames*1000/(now-windowStart);const activeWindow=activeFrames>=frames*.85;frames=activeFrames=0;windowStart=now;
+     if(activeWindow&&!photo&&!rehearsal&&!options.fixedResolution&&(quality==='auto'||mobile&&(quality==='low'||quality==='medium'))&&!plants.stats().pending){
+      const next=adaptResolution(adaptation,now,measuredFps,renderScale,{target:profile.activeFps,allowTier:quality==='auto'&&!economy(),tier:autoIndex,maxTier:mobile?1:2});
       if(next.tier!==autoIndex){autoIndex=next.tier;renderScale=next.scale;applyQuality(quality)}
       else if(next.scale!==renderScale){renderScale=next.scale;resize()}
      }
@@ -286,10 +291,10 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   }
   function resume(){
    if(disposed||lost||paused||document.hidden||options.deferFirstFrame&&!initialReady)return;
-   if(loop.start()){last=0;frames=0;windowStart=0;dirty=true}
+   if(loop.start()){last=0;frames=activeFrames=0;windowStart=0;dirty=true}
   }
   for(const event of ['pointerdown','pointermove','wheel','keydown']){
-   stage.addEventListener(event,()=>{dirty=true},{signal,passive:true});
+   stage.addEventListener(event,()=>{dirty=true;loop.wake()},{signal,passive:true});
   }
   canvas.addEventListener('webglcontextlost',event=>{
    event.preventDefault();photoJournal.event('context-lost',{width:canvas.width,height:canvas.height});if(sample)sample.contextLost=true;lost=true;photoPressure=true;stop();onStatus('3D 画面已暂停，正在等待浏览器恢复。',true);
@@ -388,7 +393,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    endRehearsal(){endTrial();if(photo)applyQuality(quality)},
    readyFrame(){if(disposed)return false;initialReady=true;if(lost)return false;const p=character.snapshot();if(viewMode!=='overview'&&p.ready){walk.setMode(viewMode,{...p.at,yaw:Math.PI-p.yaw});camera.update(1)}else camera.update(1);initialReady=true;dirty=true;lastPlants=undefined;render(performance.now());resume();return true},
    standingPose(key){const a=actorFor(key),s=a?.snapshot();if(!s?.ready)return null;return safeActorPose(world,[{...s.at,yaw:s.yaw},spawnPoint],a.dimensions())},
-   world,pick,ground,setQuality,prepareScenario,sampleContext,watersideStats:()=>shores?.stats()??{},
+   world,pick,ground,setQuality,setPowerSaving(value){if(powerSaving!==!!value)setQuality(quality,value)},prepareScenario,sampleContext,watersideStats:()=>shores?.stats()??{},
    qualityState:()=>({quality,autoIndex,renderScale,adaptation:{...adaptation}}),
    restoreQualityState(saved){if(!saved)return;({quality,autoIndex,renderScale,adaptation}=saved);adaptation={...adaptation,last:performance.now()};applyQuality(quality)},
    startPerformanceSample(){if(sample)return false;if(profiler)profiler.dispose();profiler=createRenderProfiler(renderer,true);const start=sampleContext();sample={start,at:performance.now(),camera:0,avatar:0,rotation:0,lastRotation:camera.camera.quaternion.clone(),last:camera.placement(),avatarLast:character.snapshot().at};profiler.reset();return true},
@@ -399,6 +404,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
      // Render/copy in this synchronous task. Never stop the real-time loop
      // for the asynchronous encoder or IndexedDB; no second WebGL target on mobile.
      const pixels=canvas.width*canvas.height,depth=budget.depth&&!mobile&&!photoPressure&&pixels<=1400000;
+     if(profile.shadow)renderer.shadowMap.needsUpdate=true;
      photoJournal.mark('render',{width:canvas.width,height:canvas.height,pixels,depth,requestedDepth:budget.depth,textureCount:renderer.info.memory.textures,geometryCount:renderer.info.memory.geometries});
      if(depth){const p=photo.keys.map(actorFor).filter(Boolean).map(a=>a.group.position.clone().add(new THREE.Vector3(0,a.dimensions().height*.6,0)).applyMatrix4(camera.camera.matrixWorldInverse));const focus=p.length?p.reduce((n,v)=>n-v.z,0)/p.length:3;try{renderPhotoDepth(renderer,scene,camera.camera,focus,photo.depth)}catch(e){renderer.render(scene,camera.camera)}}else renderer.render(scene,camera.camera);
      photoJournal.mark('readback',{api:'bounded-canvas-copy',format:budget.format});
@@ -407,7 +413,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
      captureInFlight=false;dirty=true;resume();
      photoJournal.mark('encode',{width:still.width,height:still.height});
      const blob=await captureFrame(still,budget.format,budget.quality);photoJournal.mark('encoded',{bytes:blob.size});return blob;
-    }catch(e){photoPressure=true;throw e}finally{if(still)still.width=still.height=1;photoJournal.mark('release',{resource:'photo-buffer'});captureInFlight=false;photoEncoding=false;if(!disposed){dirty=true;resume()}}},renderStats(){return {playerAnimation:character.motionStats(),characters:allActors().filter(([,a])=>a.snapshot().ready).length,...plants.stats(),...wildlife.stats(),fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}},
+    }catch(e){photoPressure=true;throw e}finally{if(still)still.width=still.height=1;photoJournal.mark('release',{resource:'photo-buffer'});captureInFlight=false;photoEncoding=false;if(!disposed){dirty=true;resume()}}},renderStats(){return {powerSaving,frameBudget:{active:profile.activeFps,idle:profile.idleFps,pixels:profile.dprPixels,shadows:profile.shadow},playerAnimation:character.motionStats(),characters:allActors().filter(([,a])=>a.snapshot().ready).length,...plants.stats(),...wildlife.stats(),fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}},
    characterEnable(value){const saved=readActorPose(state.characterPosition),p=character.snapshot().at??saved??spawnPoint;
     if(value){const pos=safeActorPose(world,[p,spawnPoint],character.dimensions(),(x,z,feet)=>blocked(primaryKey,x,z,feet));if(pos)character.enable(true,pos);else return false}else character.enable(false,p);dirty=true;return true},
    setCharacterPosition(pos){const p=safeActorPose(world,[pos,spawnPoint],character.dimensions(),(x,z,feet)=>blocked(primaryKey,x,z,feet));return p&&character.place(p,true)},
@@ -451,7 +457,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
     if(!config){endTrial();pair.cancel();bedPair=null;for(const [,a] of allActors()){a.setPhotoExpression('auto');a.setGaze(null)}photo=null;renderer.toneMappingExposure=1.07;photoFill.intensity=0;photoRim.intensity=0;applyQuality(quality);orbit.camera.fov=39;orbit.camera.updateProjectionMatrix();dirty=true;return}
     const list=config.keys.map(actorFor).filter(a=>a?.snapshot().ready);if(!list.length)return false;
     if(photo?.pose!==config.pose)photoClock=0;
-    for(const k of photo?.keys??[])if(!config.keys.includes(k)){actorFor(k)?.setPhotoExpression('auto');actorFor(k)?.setGaze(null)}const entering=!photo;photo=config;renderer.toneMappingExposure=.96;photoFill.intensity=.14+(config.fill??0)*.65;photoRim.intensity=.18+(config.fill??0)*.35;photoRim.color.set(config.filter==='cool'?0xcfe4ff:config.filter==='warm'?0xffd3a0:0xffeee0);if(entering)applyQuality(quality);
+    for(const k of photo?.keys??[])if(!config.keys.includes(k)){actorFor(k)?.setPhotoExpression('auto');actorFor(k)?.setGaze(null)}const entering=!photo,travelChanged=Boolean(photo?.travel)!==Boolean(config.travel);photo=config;renderer.toneMappingExposure=.96;photoFill.intensity=.14+(config.fill??0)*.65;photoRim.intensity=.18+(config.fill??0)*.35;photoRim.color.set(config.filter==='cool'?0xcfe4ff:config.filter==='warm'?0xffd3a0:0xffeee0);if(entering||travelChanged)applyQuality(quality);
     if(config.travel){for(const a of list){a.setPhotoExpression('auto');a.setGaze(null)}dirty=true;return true}
     const points=list.map(a=>a.snapshot().activity?.phase==='active'?{...a.snapshot().activity.spot,feet:a.snapshot().activity.spot.y}:a.snapshot().at);
     const center=points.reduce((p,q)=>({x:p.x+q.x/points.length,z:p.z+q.z/points.length,y:p.y+q.feet/points.length}),{x:0,y:0,z:0});
@@ -646,7 +652,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
     else if(wasWalking&&pose.ready)orbit.focusPoint(pose.at.x,pose.at.z,18);
     viewMode=next;camera=walking?walk:orbit;orbit.setActive(!walking);walk.setActive(walking);
     environment.setFirstPerson(walking);water.setFirstPerson(walking);
-    camera.update(.05);renderer.shadowMap.needsUpdate=true;shadowX=Infinity;shadowZ=Infinity;lastPlants=undefined;dirty=true;
+    camera.update(.05);renderer.shadowMap.needsUpdate=true;shadowX=Infinity;shadowZ=Infinity;lastPlants=undefined;dirty=true;loop.wake();
    },
    setFirstPerson(value){this.setViewMode(value?'first':'overview')},
    reset(){if(viewMode!=='overview'&&options.playerControl&&character.snapshot().ready){const p=character.snapshot();walk.setMode(viewMode,{...p.at,yaw:Math.PI-p.yaw});walk.update(.05)}else camera.reset();dirty=true},

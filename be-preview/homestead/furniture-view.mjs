@@ -254,22 +254,23 @@ export function createFurnitureView(scene,changed){
   previewAppearance(ghost);
   visibility();changed();
  }
+ let activeMotion=false;
  function tick(dt,position,clock,occupiedBeds=new Set()){
-  let dirty=false;
+  let dirty=false;activeMotion=false;
   const motion=lastClock!==clock;lastClock=clock;
   const candidates=[];
   for(const model of objects.values()){
    if(!model.root.visible||!model.ready)continue;
    const target=model.row.interaction.on?1:0;
    if(Math.abs(target-model.amount)>.001&&(model.doors.length||model.curtains.length)){
-    model.amount+=Math.sign(target-model.amount)*Math.min(Math.abs(target-model.amount),dt*4.2);
+    activeMotion=true;model.amount+=Math.sign(target-model.amount)*Math.min(Math.abs(target-model.amount),dt*4.2);
     appearance(model);dirty=true;
    }
    if(model.covers.length){
     const targetOpen=model.row.interaction.blanket==='open'?1:0,targetDrape=occupiedBeds.has(model.row.id)?1:0;
     const move=(value,target)=>value+Math.sign(target-value)*Math.min(Math.abs(target-value),dt*1.85);
     if(Math.abs(targetOpen-model.blanket)>.001||Math.abs(targetDrape-model.drape)>.001){
-     model.blanket=move(model.blanket,targetOpen);model.drape=move(model.drape,targetDrape);blanketAppearance(model);dirty=true;
+     activeMotion=true;model.blanket=move(model.blanket,targetOpen);model.drape=move(model.drape,targetDrape);blanketAppearance(model);dirty=true;
     }
    }
    const enabled=model.row.interaction.on;
@@ -331,7 +332,7 @@ export function createFurnitureView(scene,changed){
    return [{id:row.id,x,z,y:house.y+p.y,restY:house.y+p.y+spec.height*.27,entry:{x:entryX,z:entryZ,y:house.y+p.y},houseId:house.id}];
   });
  }
- return {sync,preview,tick,pick,petBeds,ready:()=>!!ghost?.ready,
+ return {sync,preview,tick,activeMotion:()=>activeMotion,pick,petBeds,ready:()=>!!ghost?.ready,
   cutaway(value){interior=value;visibility();changed()},
   moving(id){movingId=id;visibility();changed()},
   dispose(){
