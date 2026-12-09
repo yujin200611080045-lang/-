@@ -1,3 +1,4 @@
+import {readHousehold} from './household.mjs';
 import {readTerrainEdits} from './terrain-edit.mjs?v=1';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience} from './ambience.mjs';
@@ -6,7 +7,7 @@ import {readInventory,readTools} from './harvest.mjs?v=11';
 import {readBuildingData} from './build-plan.mjs?v=4';
 import {readWalkSettings} from './walk-settings.mjs?v=2';
 
-import {readFurniture} from './furniture-state.mjs?v=4';
+import {readFurniture} from './furniture-state.mjs?v=5';
 
 export const defaultSeed=2751832;
 export const qualityProfiles={
@@ -21,6 +22,7 @@ export function readIsland(home,defaultQuality='medium'){
  const {characterExperiment,...preserved}=save;
  return {
   ...preserved,
+  household:readHousehold(save.household),
   characterEnabled:save.characterEnabled??(characterExperiment===true),
   characterLook:normalizeLook(save.characterLook),
   ambience:readAmbience(save.ambience),

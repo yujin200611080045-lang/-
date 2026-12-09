@@ -8,7 +8,7 @@ const bounded=(s,n=180)=>typeof s==='string'?s.slice(0,n):'';
 export function readLife(hub,id,look){
  const p=obj(hub?.lifeProfiles?.[id]);
  const current=normalizeLook(look,'card');
- return {mode:modes.includes(p.mode)?p.mode:'manual',owned:[...new Set(['base',current.mochiOutfit,...(Array.isArray(p.owned)?p.owned:[])])].filter(x=>allowed.includes(x)),preferences:obj(p.preferences),frequency:obj(p.frequency),history:Array.isArray(p.history)?p.history.slice(-60):[],saved:Array.isArray(p.saved)?p.saved.slice(-12):[],lastDay:bounded(p.lastDay,32),lastActivity:bounded(p.lastActivity),lastAt:Number.isFinite(p.lastAt)?p.lastAt:0,lifeState:obj(p.lifeState),activities:Array.isArray(p.activities)?p.activities.slice(-30):[]};
+ return {mode:modes.includes(p.mode)?p.mode:'manual',owned:[...new Set(['base',current.mochiOutfit,...(Array.isArray(p.owned)?p.owned:[])])].filter(x=>allowed.includes(x)),preferences:obj(p.preferences),frequency:obj(p.frequency),history:Array.isArray(p.history)?p.history.slice(-60):[],saved:Array.isArray(p.saved)?p.saved.slice(-12):[],lastDay:bounded(p.lastDay,32),lastActivity:bounded(p.lastActivity),lastAt:Number.isFinite(p.lastAt)?p.lastAt:0,lifeState:obj(p.lifeState),activities:Array.isArray(p.activities)?p.activities.slice(-30):[],sharedExperiences:Array.isArray(p.sharedExperiences)?p.sharedExperiences.slice(-40):[]};
 }
 export function putLife(hub,id,profile){return {...(hub?.version===1?hub:{version:1,branches:{}}),lifeProfiles:{...obj(hub?.lifeProfiles),[id]:profile}}}
 export function lifeContext(seed,now=Date.now(),state={},activity=''){

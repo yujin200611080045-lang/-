@@ -1,4 +1,4 @@
-import {CognitiveCore} from './cognitive-core.mjs?v=9';
+import {CognitiveCore} from './cognitive-core.mjs?v=10';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],
@@ -156,7 +156,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    item.append(glyph,node('span',label));links.append(item);
   }
   const aesthetic=view.aesthetic;
-  const fashion=block('生活审美',aesthetic?[node('p','控制方式：'+({auto:'自主',recommend:'推荐',manual:'手动'}[aesthetic.mode]??'手动')),node('p','常用搭配：'+Object.entries(aesthetic.frequency??{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([id,n])=>id+' × '+n).join('、')),...(aesthetic.history??[]).slice(-3).reverse().map(r=>node('p',r.reason))]:[node('p','角色卡展柜中可设置穿搭控制方式；生活偏好不影响面具。')]);
+  const fashion=block('生活审美',aesthetic?[node('p','控制方式：'+({auto:'自主',recommend:'推荐',manual:'手动'}[aesthetic.mode]??'手动')),node('p','常用搭配：'+Object.entries(aesthetic.frequency??{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([id,n])=>id+' × '+n).join('、')),...(aesthetic.history??[]).slice(-3).reverse().map(r=>node('p',r.reason)),...(aesthetic.sharedExperiences??[]).slice(-3).reverse().map(e=>node('p','共同经历 · '+e.action+' · '+new Date(e.ended).toLocaleString()))]:[node('p','角色卡展柜中可设置穿搭控制方式；生活偏好不影响面具。')]);
   root.replaceChildren(head,hero,reflection,links,setting,fashion,download);
  }
  function sections(module,view,role,mask,scope){
