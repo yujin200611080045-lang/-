@@ -1,8 +1,8 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {furnitureCatalog,materialChannel,modelUrl} from './furniture-catalog.mjs?v=3';
+import {furnitureCatalog,materialChannel,modelUrl} from './furniture-catalog.mjs?v=4';
 import {localPoint,poseAngle,rotateXZ,worldPoint} from './build-transform.mjs?v=1';
-import {resolvedPlacement} from './furniture-state.mjs?v=4';
+import {resolvedPlacement} from './furniture-state.mjs?v=5';
 
 const loader=new GLTFLoader(),now=()=>performance.now();
 function disposeTemplates(scene){

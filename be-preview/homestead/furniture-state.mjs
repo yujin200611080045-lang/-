@@ -2,7 +2,7 @@ import {cellKey,cellPoint,cellSize,describePlan,edgeCells,edgeKey,floorSlab,make
 import {doorSpan,doorHinge,doorTarget,edgeCenter,halfCell,intersectVolumes,roofRectangles,wallDepth} from './build-space.mjs?v=7';
 import {localPoint,normalizeAngle,worldPoint} from './build-transform.mjs?v=1';
 import {spendMaterials} from './harvest.mjs?v=11';
-import {furnitureCatalog,furnitureMaterials} from './furniture-catalog.mjs?v=3';
+import {furnitureCatalog,furnitureMaterials} from './furniture-catalog.mjs?v=4';
 
 const empty=()=>({version:1,items:[]});
 export const furnitureOf=state=>state.furniture??empty();

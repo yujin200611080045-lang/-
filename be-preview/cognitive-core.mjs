@@ -289,7 +289,7 @@ function reflectionPlan(branch,force=false){
  const processed=new Set(live.flatMap(row=>events.get(row.eventId)?.sourceEventIds??[]));
  const pending=live.flatMap(row=>{
   const e=events.get(row.eventId);
-  return e?.source==='chat'&&Number.isInteger(row.chatIndex)&&!processed.has(e.id)?[{row,e}]:[];
+  return e&&!processed.has(e.id)&&(e.source==='chat'&&Number.isInteger(row.chatIndex)||e.source==='homestead'&&e.homeActivity?.result==='completed'&&e.importance>=65)?[{row,e}]:[];
  });
  if(!branch.enabled||!pending.length||branch.history.some(row=>row.needsRecompute))return null;
  const batch=[];
@@ -300,7 +300,7 @@ function reflectionPlan(branch,force=false){
  const ready=pending.length>=10||batch.some(({e})=>e.importance>=85&&e.closed);
  if(!force&&!ready)return null;
  return {version:branch.version,sourceEventIds:batch.map(({e})=>e.id),
-  chatIndex:Math.max(...batch.map(({row})=>row.chatIndex)),
+  chatIndex:batch.some(({row})=>Number.isInteger(row.chatIndex))?Math.max(...batch.filter(({row})=>Number.isInteger(row.chatIndex)).map(({row})=>row.chatIndex)):null,
   lastTime:pending.at(-1).e.time,
   events:batch.map(({e})=>({id:e.id,time:e.time,observed:e.observed.map(row=>({actor:row.actor,text:text(row.text,600)})),understanding:text(e.understanding,300),importance:e.importance,explicitSignals:e.explicitSignals??[]})),
   beliefs:(branch.state.beliefs??[]).filter(row=>row.status!=='resolved').slice(-30).map(row=>({id:row.id,text:row.text,scope:row.scope,confidence:row.confidence})),
@@ -378,11 +378,11 @@ export const CognitiveCore={
   if(!branch.enabled)return null;
   if(Number.isInteger(index))branch=StateHistory.rewind(branch,index,when);
   const context=CognitiveContextBuilder.build(branch,query,when,materials);
-  const aesthetic=hub?.lifeProfiles?.[scope.roleId];if(aesthetic)context.aesthetic={preferences:aesthetic.preferences,frequency:aesthetic.frequency,recent:aesthetic.history?.slice(-3),lifeState:aesthetic.lifeState,mode:aesthetic.mode};
+  const aesthetic=hub?.lifeProfiles?.[scope.roleId];if(aesthetic)context.aesthetic={preferences:aesthetic.preferences,frequency:aesthetic.frequency,recent:aesthetic.history?.slice(-3),lifeState:aesthetic.lifeState,mode:aesthetic.mode,sharedExperiences:aesthetic.sharedExperiences?.slice(-4)};
   return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\n【本轮认知上下文】\n'+JSON.stringify(context)};
  },
  replayContext(hub,scope,query,when,materials){
-  const context=CognitiveContextBuilder.build(StateStore.read(hub,scope),query,when,materials);const aesthetic=hub?.lifeProfiles?.[scope.roleId];if(aesthetic)context.aesthetic={preferences:aesthetic.preferences,frequency:aesthetic.frequency,recent:aesthetic.history?.slice(-3),lifeState:aesthetic.lifeState,mode:aesthetic.mode};return context;
+  const context=CognitiveContextBuilder.build(StateStore.read(hub,scope),query,when,materials);const aesthetic=hub?.lifeProfiles?.[scope.roleId];if(aesthetic)context.aesthetic={preferences:aesthetic.preferences,frequency:aesthetic.frequency,recent:aesthetic.history?.slice(-3),lifeState:aesthetic.lifeState,mode:aesthetic.mode,sharedExperiences:aesthetic.sharedExperiences?.slice(-4)};return context;
  },
  instruction(hub,scope,query,when,index){return this.prepare(hub,scope,query,when,index)?.instruction??''},
  rewind(hub,scope,index,time=new Date().toISOString(),options){
@@ -431,7 +431,7 @@ export const CognitiveCore={
    return row?[{...signal,messageId:row.messageId??null}]:[];
   });
   const event={evolutionVersion:branch.settings.evolutionVersion,id:input.id,source:input.source,time:input.time,participants:[scope.roleId,scope.maskId],
-   branchId:scope.branchId,observed,explicitSignals,beliefOps:validated.belief_ops??[],understanding:validated.appraisal??null,messageIds,
+   branchId:scope.branchId,...(input.source==='homestead'&&input.homeActivity?.result==='completed'?{homeActivity:input.homeActivity}:{}),observed,explicitSignals,beliefOps:validated.belief_ops??[],understanding:validated.appraisal??null,messageIds,
    memory:validated.memory_candidate?input.id:null,memoryCandidate:validated.memory_candidate??null,
    selfCandidate:validated.self_cognition_candidate??null,emotion:validated.emotion_delta??[],mood:validated.mood_delta??[],
    relationship:validated.relationship_delta??[],motivation:validated.motivation_delta??[],

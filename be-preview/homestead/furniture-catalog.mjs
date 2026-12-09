@@ -28,7 +28,7 @@ const specs={
  stove:['炉灶',2,'floor',0,[.91,'height'],basic(2,0,6),{profile:interact(['烹饪'],[[0,0,.9]],90)}],
  'kitchen-cabinet':['橱柜',2,'floor',2,[.91,'height'],basic(4),{surface:'cabinet',doors:true}],
  sink:['水槽',2,'floor',2,[.94,'height'],basic(3,0,3),{doors:true}],
- 'dining-table':['餐桌',2,'floor',2,[1.4,'width'],basic(5),{surface:'table',profile:interact(['用餐'],[[0,0,.9]],90)}],
+ 'dining-table':['餐桌',2,'floor',2,[1.4,'width'],basic(5),{surface:'table',profile:interact(['用餐','共同用餐'],[[0,0,.9]],90)}],
  'dining-chair':['餐椅',2,'floor',1,[.89,'height'],basic(2,1),{profile:chair}],
  plate:['餐盘',2,'surface',0,[.26,'width'],basic(0,0,1)],
  bathtub:['浴缸',3,'floor',3,[1.64,'depth'],basic(1,0,7),{profile:interact(['洗澡'],[[0,.49,0]],120)}],
