@@ -1,7 +1,7 @@
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {attachHairAtHead} from './local-hair.mjs?v=9';
-const hashes={base:'28b5b362cbb8cdc690769ed5b312da451e9fb6ea1dcfbd3a0d44ab97a15b0425',sailor:'e2d33042c1700bb970d3d2127d9e74304cdb81ee576547f669b2e12b1d9ad799',pig:'8be3f90977859cf59ca3694f7e811f1c57e05000b3ee6d1ed6060c1113361c1f'};
+const hashes={"base":"4a411c9ab844df158c295eb85e9ed128cca9b4ec9ab73dd417d0aedd84dde7dd","sailor":"960a35f18aa2c54a7dd8a7e6110a5517578d3780c6b0ad50896da53f9a0bee54","pig":"25fdcb15150f71c23482734ba02aec0b57da615ba8a5b21fc377625176f51f7b"};
 function release(root){
  root?.removeFromParent();const gs=new Set(),ms=new Set(),ts=new Set(),ss=new Set();
  root?.traverse(n=>{if(n.isMesh){gs.add(n.geometry);for(const m of [].concat(n.material)){ms.add(m);for(const t of Object.values(m))if(t?.isTexture)ts.add(t)}}if(n.isSkinnedMesh)ss.add(n.skeleton)});

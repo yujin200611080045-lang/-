@@ -1,6 +1,6 @@
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {fitLocalMuffler} from './local-muffler.mjs?v=1';
+import {fitLocalMuffler} from './local-muffler.mjs?v=2';
 import {fitLocalHair} from './local-hair.mjs?v=9';
 import {fitLocalPig} from './local-outfit.mjs?v=1';
 import {fitLocalSailor} from './local-sailor.mjs?v=2';
