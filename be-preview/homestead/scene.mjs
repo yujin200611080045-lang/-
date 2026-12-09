@@ -1,7 +1,8 @@
 import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=2';
-import {createCharacter3D} from './character-3d.mjs?v=11';
+import {createCharacter3D} from './character-3d.mjs?v=12';
+import {createPairAnimator} from './pair-animation.mjs';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=8';
@@ -25,8 +26,8 @@ import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=4';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {createFurnitureView} from './furniture-view.mjs?v=5';
-import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=5';
+import {createFurnitureView} from './furniture-view.mjs?v=6';
+import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=6';
 import {createAnimals} from './animals-view.mjs?v=5';
 import {createOutdoorView} from './outdoor-view.mjs?v=4';
 import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=5';
@@ -146,6 +147,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
  const character=createCharacter3D(scene,world,()=>{dirty=true},{peerBlocked:(x,z,feet)=>blocked(primaryKey,x,z,feet)});
  resources.push(()=>{character.dispose();for(const actor of guests.values())actor.dispose();guests.clear();guestRequests.clear()});
  const actorFor=key=>key===primaryKey?character:guests.get(key);
+ const pair=createPairAnimator({actorFor,world,changed:()=>{dirty=true},blocked:(keys,x,z,feet)=>allActors().some(([k,a])=>{const p=a.snapshot();return !keys.includes(k)&&p.ready&&Math.abs(p.at.feet-feet)<1.1&&Math.hypot(p.at.x-x,p.at.z-z)<.46})});
  const usablePosition=(key,preferred)=>{const origins=[preferred,character.snapshot().at,camera.placement(),spawnPoint].filter(Boolean);
   for(const p of origins){for(let i=0;i<45;i++){const r=i===0?0:.65+Math.floor((i-1)/8)*.75,a=i*2.399963,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r,c=walkingContact(world,x,z,p.feet);
     if(c&&(!Number.isFinite(p.feet)||Math.abs(c.feet-p.feet)<.42)&&!blocked(key,x,z,c.feet))return {x,z,feet:c.feet}}}return null};
@@ -212,7 +214,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    ambience.update(camera.placement());
    const viewChanged=interior&&built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position);
    const builtMoved=measure("construction",()=>built.advance(reduced?1:dt));
-   const characterMoved=flags.skipAnimals?false:measure("character",()=>{let moved=character.tick(dt,camera.camera);for(const guest of guests.values())moved=guest.tick(dt,camera.camera)||moved;return moved});
+   const characterMoved=flags.skipAnimals?false:measure("character",()=>{pair.step(dt);let moved=character.tick(dt,camera.camera);for(const guest of guests.values())moved=guest.tick(dt,camera.camera)||moved;pair.pose(camera.camera);return moved});
    const furnitureMoved=measure("furniture",()=>furnishing.tick(reduced?1:dt,camera.placement(),time.value));
    if(builtMoved)renderer.shadowMap.needsUpdate=true;
    active=Boolean(moved||effectsMoved||builtMoved||furnitureMoved||characterMoved);
@@ -352,8 +354,8 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    finishPerformanceSample(){if(!profiler||!sample)return null;const end=sampleContext(),p=profiler.stats();const result={...p,start:sample.start,end,motion:{camera:sample.camera,avatar:sample.avatar,rotationRadians:sample.rotation},interrupted:!!sample.interrupted,contextLost:!!sample.contextLost,resources:resourceSummary(sample.at,performance.now(),performance.getEntriesByType('resource')),...plants.renderStats(),buffer:[canvas.width,canvas.height],quality,ratio:currentRatio,nativeDpr:devicePixelRatio||1,renderScale,shadows:renderer.shadowMap.enabled,fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles};sample=null;if(!options.diagnostics){profiler.dispose();profiler=null}return result},
    diagnostics:profiler?{avatarTarget:point=>character.go(point),stats:()=>({...profiler.stats(),...plants.renderStats(),buffer:[canvas.width,canvas.height],quality,ratio:currentRatio,renderScale,shadows:renderer.shadowMap.enabled}),set(flags={}){profiler.reset(flags);renderScale=flags.resolutionScale??1;resize();plants.setDiagnostic(flags);environment.setProfile({...profile,shadow:flags.hideShadows?0:profile.shadow},renderer);lastPlants=undefined;dirty=true;frames=0;windowStart=0},}:undefined,setAmbience:ambience.apply,capturePhoto(){return new Promise((resolve,reject)=>{const old=currentRatio;try{renderer.setPixelRatio(Math.min(2.4,Math.sqrt(3200000/(currentWidth*currentHeight))));renderer.setSize(currentWidth,currentHeight,false);renderer.render(scene,camera.camera);canvas.toBlob(blob=>blob?resolve(blob):reject(Error('拍照失败')),'image/png')}catch(error){reject(error)}finally{renderer.setPixelRatio(old);renderer.setSize(currentWidth,currentHeight,false);dirty=true}})},renderStats(){return {characters:allActors().filter(([,a])=>a.snapshot().ready).length,...plants.stats(),...wildlife.stats(),fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}},
    characterEnable(value){const p=camera.placement();character.enable(value,walkingContact(world,p.x,p.z)?p:spawnPoint);dirty=true},
-   characterGo(x,y){return character.go(ground(x,y))},
-   characterGoPoint(point){return character.go(point)},
+   characterGo(x,y,options){if(pair.includes(primaryKey))pair.cancel();return character.go(ground(x,y),options)},
+   characterGoPoint(point){if(pair.includes(primaryKey))pair.cancel();return character.go(point)},
    characterSnapshot(){return character.snapshot()},
    characterActivity(id,name){return actFor(primaryKey,id,name)},
    setPrimaryIdentity(key){primaryKey=key||'primary'},
@@ -371,11 +373,14 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    actorSnapshot(key){return actorFor(key)?.snapshot()??null},
    actorLook(key,look){return actorFor(key)?.setLook(look)},
    actorAvailable(key){return actorFor(key)?.available()??Promise.resolve([])},
-   actorGo(key,point){return actorFor(key)?.go(point)??false},
+   actorGo(key,point,options){if(pair.includes(key))pair.cancel();return actorFor(key)?.go(point,options)??false},
+   preparePair(keys,name){return pair.prepare(keys,name)},beginPair(plan){return pair.begin(plan)},pairProgress(){return pair.progress()},
+   actorSetState(key,state){actorFor(key)?.setState(state)},actorWeather(key,rain){actorFor(key)?.setWeather(rain)},characterGesture(name,duration){return character.gesture(name,duration)},
+   characterWorkGesture(name,p){const s=character.snapshot();if(s.ready&&!s.moving&&(!s.activity?.phase||s.activity.phase==='ended')&&p&&Math.hypot(s.at.x-p.x,s.at.z-p.z)<1.6){character.face(p);return character.gesture(name,1.5)}return false},
    actorGesture(key,name,duration){actorFor(key)?.gesture(name,duration);dirty=true},
-   actorFace(key,point){actorFor(key)?.face(point);dirty=true},
+   actorFace(key,point){const actor=actorFor(key);actor?.face(point);actor?.setGaze({...point,y:(point.feet??0)+.83});dirty=true},
    actorActivity(key,id,name){return actFor(key,id,name)},
-   actorStop(key,immediate=false){actorFor(key)?.stopActivity(immediate)},
+   actorStop(key,immediate=false){if(pair.includes(key))pair.cancel();actorFor(key)?.stopActivity(immediate)},
    actorPoint(key,preferred){return usablePosition(key,preferred)},
    pickActor(x,y){const ray=new THREE.Raycaster(),rect=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1),camera.camera);let best=null,dist=Infinity;for(const [key,a] of guests){if(!a.group.visible)continue;const sphere=new THREE.Sphere(a.group.position.clone().add(new THREE.Vector3(0,.55,0)),.64),point=ray.ray.intersectSphere(sphere,new THREE.Vector3());if(point){const d=point.distanceToSquared(ray.ray.origin);if(d<dist){dist=d;best=key}}}return best},
    characterStopActivity(){character.stopActivity()},

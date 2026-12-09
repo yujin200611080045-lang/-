@@ -143,6 +143,7 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
    const plan=planHarvest(state(),scene.world,{id:object.id,tool:info.tool,collectFallen:true});
    if(!valid())return false;
    await commit(plan.state,plan.events);
+   scene.characterWorkGesture?.(({axe:'砍树',pick:'挖掘',sickle:'除草',shovel:'挖掘',hoe:'锄地'})[info.tool]??'拾取',object);
    if(signal.aborted)return false;
    const finished=plan.events[0].finished;
    showGain(object,plan.gain);
@@ -166,6 +167,7 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
   try{
    const plan=planHarvest(state(),scene.world,{id:object.id,tool:'hands'});
    await commit(plan.state,plan.events);
+   scene.characterWorkGesture?.('拾取',object);
    if(!signal.aborted){showGain(object,plan.gain);if(open)render();haptic(12)}
   }catch(error){if(!signal.aborted)notice(error.message)}
   finally{collecting=false}
@@ -184,6 +186,7 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
    const object=plan.events.at(-1).object;
    flash(object);
    await commit(plan.state,plan.events);
+   scene.characterWorkGesture?.('除草',object);
    if(!signal.aborted){
     showGain(object,plan.gain);
     if(open)render();

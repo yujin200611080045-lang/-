@@ -1,0 +1,99 @@
+// Original procedural layers for the existing VRM humanoid. All directions are
+// model/world-space; no assumption about exporter-local bone rotations.
+import * as T from '../park-vendor/three.module.js';
+const v=()=>new T.Vector3(),q=()=>new T.Quaternion(),clamp=T.MathUtils.clamp;
+export const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+export function aimWorld(bone,child,direction,weight=1){
+ if(!bone||!child||!bone.parent||direction.lengthSq()<1e-10)return false;
+ const from=child.getWorldPosition(v()).sub(bone.getWorldPosition(v()));if(from.lengthSq()<1e-10)return false;
+ const delta=q().setFromUnitVectors(from.normalize(),direction.clone().normalize());
+ const target=bone.parent.getWorldQuaternion(q()).invert().multiply(bone.getWorldQuaternion(q()).premultiply(delta));
+ bone.quaternion.slerp(target,clamp(weight,0,1));bone.updateWorldMatrix(false,true);return true;
+}
+// Analytic two-link IK. Pole is a world-space elbow/knee direction, not an absolute point.
+// Clamp the target to the actual measured reach and avoid singular straight limbs.
+export function solveLimb(upper,lower,end,target,pole,weight=1){
+ if(!upper||!lower||!end)return {error:Infinity,reach:0};
+ upper.updateWorldMatrix(true,true);
+ const a=upper.getWorldPosition(v()),b=lower.getWorldPosition(v()),c=end.getWorldPosition(v());
+ const l1=a.distanceTo(b),l2=b.distanceTo(c),delta=target.clone().sub(a),want=delta.length();
+ if(l1<.0001||l2<.0001||want<.0001)return {error:Infinity,reach:l1+l2};
+ const dir=delta.normalize(),length=clamp(want,Math.abs(l1-l2)+.001,l1+l2-.0015);
+ const elbowDir=pole.clone().addScaledVector(dir,-pole.dot(dir));if(elbowDir.lengthSq()<1e-6){elbowDir.set(0,1,0).addScaledVector(dir,-dir.y);if(elbowDir.lengthSq()<1e-6)elbowDir.set(1,0,0)}
+ elbowDir.normalize();
+ const along=(l1*l1-l2*l2+length*length)/(2*length),offset=Math.sqrt(Math.max(0,l1*l1-along*along));
+ const joint=a.clone().addScaledVector(dir,along).addScaledVector(elbowDir,offset),goal=a.clone().addScaledVector(dir,length);
+ aimWorld(upper,lower,joint.sub(a),weight);
+ aimWorld(lower,end,goal.sub(lower.getWorldPosition(v())),weight);
+ const actual=end.getWorldPosition(v());return {error:actual.distanceTo(target),reach:l1+l2};
+}
+export function createMotionRig(root,bones,rest){
+ const handRig=Object.fromEntries(['left','right'].map(side=>[side,{upper:bones.get(side+'UpperArm'),lower:bones.get(side+'LowerArm'),hand:bones.get(side+'Hand'),finger:bones.get(side+'MiddleProximal'),tip:bones.get(side+'MiddleIntermediate')}]));
+ const legs=['left','right'].map(side=>({upper:bones.get(side+'UpperLeg'),lower:bones.get(side+'LowerLeg'),foot:bones.get(side+'Foot'),toe:bones.get(side+'Toes'),lock:null}));
+ const head=bones.get('head'),neck=bones.get('neck'),spine=bones.get('spine'),hip=bones.get('hips');
+ const localAxis=(x,y,z)=>new T.Vector3(x,y,z).applyQuaternion(root.getWorldQuaternion(q()));
+ root.updateMatrixWorld(true);
+ const groundY=root.getWorldPosition(v()).y;
+ for(const leg of legs){leg.restHeight=(leg.foot?.getWorldPosition(v()).y??groundY)-groundY}
+ const capture=()=>new Map([...bones].map(([k,b])=>[k,b.quaternion.clone()]));
+ function mixPose(from,t){if(!from)return;for(const [k,b] of bones){const a=from.get(k);if(a){const next=b.quaternion.clone();b.quaternion.copy(a).slerp(next,t)}}}
+ function rotate(name,x,y,z,w=1){
+  const b=bones.get(name);if(!b)return;
+  // Apply small model-space rotations in the bone parent's orientation.
+  const model=root.getWorldQuaternion(q()),parent=b.parent.getWorldQuaternion(q());
+  const world=q().setFromEuler(new T.Euler(x*w,y*w,z*w));
+  const local=parent.clone().invert().multiply(model).multiply(world).multiply(model.clone().invert()).multiply(parent);
+  b.quaternion.premultiply(local);b.updateWorldMatrix(false,true);
+ }
+ function hand(side){const r=handRig[side];return r?.hand?{wrist:r.hand.getWorldPosition(v()),palm:(r.finger??r.hand).getWorldPosition(v()).lerp((r.tip??r.finger??r.hand).getWorldPosition(v()),.45),shoulder:r.upper.getWorldPosition(v()),reach:r.upper.getWorldPosition(v()).distanceTo(r.lower.getWorldPosition(v()))+r.lower.getWorldPosition(v()).distanceTo(r.hand.getWorldPosition(v()))}:null}
+ function contact(side,target,direction,weight=1){
+  const r=handRig[side];if(!r?.hand||!r.upper||!r.lower)return {error:Infinity};
+  root.updateWorldMatrix(true,true);
+  const grip=hand(side),dir=direction.clone().normalize(),length=clamp(grip.wrist.distanceTo(grip.palm),.025,.09);
+  const wrist=target.clone().addScaledVector(dir,-length);
+  const pole=localAxis(side==='left'?.5:-.5,-1,.12);
+  solveLimb(r.upper,r.lower,r.hand,wrist,pole,weight);
+  if(r.finger)aimWorld(r.hand,r.finger,dir,weight);
+  return {error:hand(side).palm.distanceTo(target)};
+ }
+ function localHand(side,x,y,z,weight=1){root.updateWorldMatrix(true,true);return contact(side,root.localToWorld(new T.Vector3(x,y,z)),localAxis(side==='left'?-.12:.12,.15,1),weight)}
+ function idle(t,gaze,weight=1){rotate('spine',Math.sin(t*1.8)*.009,0,0,weight);rotate('head',Math.sin(t*.73)*.026,Math.sin(t*.51)*.045,0,weight);
+  if(gaze&&head){const d=root.worldToLocal(gaze.clone()).sub(root.worldToLocal(head.getWorldPosition(v())));if(d.lengthSq()>.01){const yaw=clamp(Math.atan2(d.x,d.z),-.5,.5),pitch=clamp(-Math.atan2(d.y,Math.hypot(d.x,d.z)),-.22,.22);rotate('head',pitch,yaw,0,weight*.6)}}}
+ function gesture(name,t,weight=1){
+  const w=weight;
+  if(name==='点头'||name==='摇头'){rotate('head',name==='点头'?Math.sin(t*5)*.17:0,name==='摇头'?Math.sin(t*5)*.24:0,0,w);return}
+  if(name==='挥手'){localHand('right',-.22,.79,.12,w);rotate('rightHand',0,0,Math.sin(t*8)*.35,w);return}
+  if(name==='伸懒腰'){localHand('left',.23,.98,.05,w);localHand('right',-.23,.98,.05,w);rotate('spine',-.08,0,0,w);return}
+  if(name==='打哈欠'||name==='揉眼睛'){localHand('right',-.08,name==='打哈欠'?.69:.82,.20,w);rotate('head',.05,0,0,w);return}
+  if(['拾取','蹲下','抚摸宠物','浇水','采摘','种植','锄地','除草','挖掘'].includes(name)){
+   rotate('spine',.27,0,0,w);rotate('leftUpperLeg',-.48,0,0,w);rotate('rightUpperLeg',-.48,0,0,w);rotate('leftLowerLeg',.58,0,0,w);rotate('rightLowerLeg',.58,0,0,w);localHand('right',-.13,.30+Math.sin(t*5)*.03,.20,w);return
+  }
+  if(name==='聊天'){localHand('right',-.19,.54+Math.sin(t*3.5)*.035,.17,w);rotate('head',Math.sin(t*1.8)*.06,0,0,w)}
+ }
+ function footContacts({moving=false,clock=0,ground,weight=1}={}){
+  if(!ground)return;root.updateWorldMatrix(true,true);
+  for(let i=0;i<legs.length;i++){const leg=legs[i];if(!leg.foot)continue;
+   const f=leg.foot.getWorldPosition(v()),surface=ground(f.x,f.z);if(!Number.isFinite(surface)){leg.lock=null;continue}
+   const sole=surface+leg.restHeight,stance=!moving||f.y-sole<.027;
+   if(!stance){leg.lock=null;continue}
+   if(!leg.lock||Math.hypot(f.x-leg.lock.x,f.z-leg.lock.z)>.12)leg.lock=f.clone();
+   const goal=new T.Vector3(leg.lock.x,sole,leg.lock.z);
+   solveLimb(leg.upper,leg.lower,leg.foot,goal,localAxis(0,.1,1),weight*.82)
+  }
+ }
+ function resetFeet(){for(const l of legs)l.lock=null}
+ return {hand,contact,localHand,idle,gesture,rotate,footContacts,resetFeet,capture,mixPose,head:()=>head?.getWorldPosition(v())??null,shoulder:side=>hand(side)?.shoulder??null,hips:()=>hip?.getWorldPosition(v())??null};
+}
+// Mood intensity is bounded and depends on several current dimensions, not affection.
+export function expressionFor(state,activity=''){
+ const rows=[...state?.mood??[],...state?.emotion??[],...state?.motivation??[]];
+ const sum=re=>rows.reduce((n,r)=>n+(re.test((r.label??'')+' '+(r.text??''))?Math.max(0,Number(r.value)||0):0),0);
+ if(/睡觉|打哈欠|揉眼睛/.test(activity)||sum(/疲倦|困倦|疲惫/)>45)return {relaxed:.46};
+ if(sum(/生气|愤怒|恼怒/)>45)return {angry:.44};
+ if(sum(/低落|悲伤|沮丧|难过/)>45)return {sad:.4};
+ if(sum(/惊讶|惊喜|吃惊/)>50)return {surprised:.36};
+ if(sum(/开心|高兴|愉快|喜悦/)>35||/一起拍照|挥手|双人舞/.test(activity))return {happy:.38};
+ if(/拥抱|牵手|摸头|依靠肩膀/.test(activity))return {happy:.20,relaxed:.18};
+ if(sum(/困惑|疑惑/)>35)return {relaxed:.22};
+ return {relaxed:.07};
+}

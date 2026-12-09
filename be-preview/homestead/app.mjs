@@ -1,5 +1,5 @@
-import {readHousehold,invite,leave,guestActions,planFromChat} from './household.mjs';
-import {createPartyRuntime} from './party-runtime.mjs';
+import {readHousehold,invite,leave,guestActions,planFromChat} from './household.mjs?v=2';
+import {createPartyRuntime} from './party-runtime.mjs?v=2';
 import {useAnimal,species} from './animals-state.mjs?v=5';
 import {prepareMeal,eatMeal} from './life-food.mjs';
 import {lifeContext,activityPlan} from '../role-life.mjs?v=2';
@@ -8,16 +8,16 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs';
 import {planReforest} from './harvest.mjs?v=11';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=2';
-import {mountIsland} from './scene.mjs?v=34';
+import {mountIsland} from './scene.mjs?v=35';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=3';
-import {attachOutdoor} from './outdoor-ui.mjs?v=6';
+import {attachOutdoor} from './outdoor-ui.mjs?v=7';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=24';
 import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=1';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=1';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
-import {startHarvestUI} from './harvest-ui.mjs?v=10';
-import {createFurnitureApp} from './furniture-app.mjs?v=4';
-import {reconcileFurniture} from './furniture-state.mjs?v=5';
+import {startHarvestUI} from './harvest-ui.mjs?v=11';
+import {createFurnitureApp} from './furniture-app.mjs?v=5';
+import {reconcileFurniture} from './furniture-state.mjs?v=6';
 import {announce,createBuildingApp} from './build-app.mjs?v=11';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=5';
 
@@ -169,7 +169,8 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  },{signal});
  let characterTap=null;
  canvas.addEventListener('pointerdown',e=>{if(characterToggle.checked&&(localSelected||sessionAvatarMode==='original')&&!firstPerson&&!stage.dataset.buildMode&&!world?.isHarvesting)characterTap={id:e.pointerId,x:e.clientX,y:e.clientY};else characterTap=null},{signal});
- canvas.addEventListener('pointerup',e=>{const p=characterTap;characterTap=null;if(p&&p.id===e.pointerId&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<7){const key=world?.pickActor(e.clientX,e.clientY);if(key&&party){showRoleActions(key);return}roleActions.hidden=true;party?.interrupt();if(!world?.pickFurniture(e.clientX,e.clientY)&&!world?.characterGo(e.clientX,e.clientY))announce(stage,'该位置暂时不可到达')}},{signal});
+ let lastMoveTap=0;
+ canvas.addEventListener('pointerup',e=>{const p=characterTap;characterTap=null;if(p&&p.id===e.pointerId&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<7){const key=world?.pickActor(e.clientX,e.clientY);if(key&&party){showRoleActions(key);return}roleActions.hidden=true;party?.interrupt();if(!world?.pickFurniture(e.clientX,e.clientY)){const t=performance.now(),run=lastMoveTap>0&&t-lastMoveTap<320;lastMoveTap=t;if(!world?.characterGo(e.clientX,e.clientY,{run}))announce(stage,'该位置暂时不可到达')}}},{signal});
  canvas.addEventListener('pointercancel',()=>{characterTap=null},{signal});
 
  const clearPanel=document.createElement('details');
@@ -450,10 +451,11 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    lifeBusy=true;try{
    await party?.tick();if(party?.hasMeeting())return;
    const snap=world.characterSnapshot(),p=currentIdentity();
+   if(p){world.actorSetState?.(p.key,p.state);world.actorWeather?.(p.key,lifeContext(island.seed,Date.now(),p.state??{}).raining)}
    if(pendingAction&&snap.activity?.id===pendingAction.id){
     if(snap.activity.phase==='active'){const a=pendingAction;pendingAction=null;
      if(!a.automatic)announce(stage,a.name+' · 已到达');
-     if(a.person?.kind==='card')try{await identity.recordActivity(a.person.key,a.name,lifeContext(island.seed,Date.now(),a.person.state),snap.at)}catch(e){console.warn('生活记录',e.message)}
+     if(a.person?.kind==='card')try{await identity.recordActivity(a.person.key,a.name,lifeContext(island.seed,Date.now(),a.person.state??{}),snap.at)}catch(e){console.warn('生活记录',e.message)}
 
      if(!a.automatic&&['烹饪','用餐'].includes(a.name))try{await commitIsland(a.name==='烹饪'?prepareMeal(island):eatMeal(island),[]);announce(stage,a.name==='烹饪'?'已制作一份家常料理':'已享用一份家常料理')}catch(e){announce(stage,e.message)}
 
@@ -463,10 +465,10 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    if(petTarget&&p?.key!==petTarget.key)petTarget=null;
    if(petTarget&&p?.key===petTarget.key&&!snap.moving&&snap.ready){
     const target=world.snapshotAnimals(island).outdoor.animals.find(a=>a.id===petTarget.id);petTarget=null;
-    if(target&&Math.hypot(target.x-snap.at.x,target.z-snap.at.z)<1.3){try{await commitIsland(useAnimal(island,target.id,'pet'),[]);await identity.recordActivity(p.key,'与宠物互动',lifeContext(island.seed,Date.now(),p.state),snap.at)}catch(e){console.warn('宠物互动',e.message)}}
+    if(target&&Math.hypot(target.x-snap.at.x,target.z-snap.at.z)<1.3){try{world.characterWorkGesture?.('抚摸宠物',target);await commitIsland(useAnimal(island,target.id,'pet'),[]);await identity.recordActivity(p.key,'与宠物互动',lifeContext(island.seed,Date.now(),p.state??{}),snap.at)}catch(e){console.warn('宠物互动',e.message)}}
    }
    if(!p||p.kind!=='card'||!snap.ready||firstPerson||!identity||!characterToggle.checked)return;
-    const ctx=lifeContext(island.seed,Date.now(),p.state,p.special?'special':''),key=p.key+':'+ctx.day+':'+ctx.phase;
+    const ctx=lifeContext(island.seed,Date.now(),p.state??{},p.special?'special':''),key=p.key+':'+ctx.day+':'+ctx.phase;
     if(lastPlan!==key+':'+p.mode){if(p.mode==='auto'){const available=await world.characterAvailable();const changed=await identity.decide(p.key,ctx,available);if(changed)refreshLook()}lastPlan=key+':'+p.mode;}
     if(p.mode!=='auto'||pendingAction||snap.moving||snap.activity?.phase==='active'||snap.activity?.phase==='approach'||snap.activity?.phase==='exit'||Date.now()-lastWalk<45000)return;
     lastWalk=Date.now();

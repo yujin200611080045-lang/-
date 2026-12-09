@@ -10,7 +10,7 @@ export function characterPath(world,start,target,{step=.16,maxNodes=18000,height
  for(let count=0;queue.length&&count<maxNodes;count++){
   let best=0;for(let i=1;i<queue.length;i++)if(queue[i].g+estimate(queue[i])<queue[best].g+estimate(queue[best]))best=i;
   const n=queue.splice(best,1)[0];if(n.g!==costs.get(key(n.i,n.j,n.feet)))continue;
-  if(goal(n)){const path=[];for(let p=n;p.parent;p=p.parent)path.push({x:p.x,z:p.z,feet:p.feet});return path.reverse()}
+  if(goal(n)){const path=[];for(let p=n;p.parent;p=p.parent)path.push({x:p.x,z:p.z,feet:p.feet});path.reverse();const last=path.at(-1)??start;const gap=Math.hypot(target.x-last.x,target.z-last.z);if(gap>.002){const mid=walkingContact(world,(last.x+target.x)/2,(last.z+target.z)/2,last.feet,options),end=mid&&walkingContact(world,target.x,target.z,mid.feet,options);if(end&&(!Number.isFinite(target.feet)||Math.abs(end.feet-target.feet)<.26))path.push({x:target.x,z:target.z,feet:end.feet})}return path}
   for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
    const i=n.i+di,j=n.j+dj,x=start.x+i*step,z=start.z+j*step;
    const c=walkingContact(world,x,z,n.feet,options);if(!c)continue;
