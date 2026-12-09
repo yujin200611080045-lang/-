@@ -1,0 +1,6 @@
+# Wild ecosystem models
+- frog.glb: Quaternius, [Frog](https://poly.pizza/m/9Z2V8fpazF), CC0, original downloadable GLB, includes skeletal Idle and Jump.
+- bird.glb: Quaternius, [Bird](https://poly.pizza/m/gYYC0gYMnw), CC0, original GLB, no supplied animation. 
+- deer and fox are the preexisting licensed Quaternius Ultimate Animated Animal Pack models in ../animals; see ../animals/SOURCES.md.
+- butterfly-atlas.png: Wenrexa, [Animated Butterflies](https://wenrexa.itch.io/animated-butterflies), downloaded AnimatedButterflies.zip; the creator explicitly allows commercial/free projects and website backgrounds. Integrated the 20 frames of Normal/A1 into an atlas; the full archive is not redistributed. No separate license document was present in the downloaded ZIP; this usage permission is not a CC0 assertion.
+- koi.glb: Quaternius, [Animated Cute Fish Pack](https://quaternius.com/packs/cutefish.html), CC0. Direct author Drive download was temporarily quota-limited, so used licensed mirror [quaternius-showcase](https://github.com/trebeljahr/quaternius-showcase/blob/main/public/glb/cute_fish_pack/Koi.glb); see included mirror license manifest. Downloaded actual animated GLB (Swimming_Normal, Swimming_Fast, Swimming_Impulse and others).

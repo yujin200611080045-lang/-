@@ -1,3 +1,4 @@
+import {ecologyClimate} from './ecology.mjs';
 import {farmItems} from './farm-catalog.mjs?v=1';
 
 export const items={
@@ -109,7 +110,7 @@ export function readTools(value){
  return Array.isArray(value)?Object.keys(tools).filter(id=>id==='hoe'||value.includes(id)):Object.keys(tools);
 }
 export function toolAvailable(state,id){return state.tools.includes(id)}
-function applyHarvest(state,world,group,{collectFallen=false}={}){
+function applyHarvest(state,world,group,{collectFallen=false,naturalRegrow=false,now=Date.now()}={}){
  const objects={...state.objects},inventory={...state.inventory},gain={},events=[];
  function addReward(object){
   for(const [id,count] of Object.entries(reward(object)))gain[id]=(gain[id]??0)+count;
@@ -117,7 +118,8 @@ function applyHarvest(state,world,group,{collectFallen=false}={}){
  for(const object of group){
   const {hits,total}=harvestInfo(object,state);
   const finished=hits+1>=total;
-  objects[object.id]={...objects[object.id],hits:hits+1,...(finished?{removed:true}:{})};
+  const days={grass:4,fern:7,moss:8,flower:6,mushroom:ecologyClimate(world.seed,now).recentRain?2:5};
+  objects[object.id]={...objects[object.id],hits:hits+1,...(finished?{removed:true,regrowAt:naturalRegrow&&days[object.kind]?now+days[object.kind]*86400000:null}:{})};
   if(finished){
    addReward(object);
    if(collectFallen&&object.kind==='tree'){
@@ -137,7 +139,7 @@ export function planHarvest(state,world,{id,tool,collectFallen=false}){
  const target=world.objects.get(id),info=harvestInfo(target,state);
  if(!info||!world.isActive(target))throw new Error('这里已经采集过了');
  if(tool!==info.tool||!toolAvailable(state,tool))throw new Error('需要'+tools[info.tool].name);
- return applyHarvest(state,world,[target],{collectFallen});
+ return applyHarvest(state,world,[target],{collectFallen,naturalRegrow:true});
 }
 export const isBrushPlant=kind=>kind==='grass'||kind==='fern'||kind==='moss';
 export function planSiteClear(state,world,objects){return applyHarvest(state,world,objects)}
@@ -177,9 +179,23 @@ export function planAreaClear(state,world,polygon){
  for(const object of group.values()){
   const info=harvestInfo(object,state);
   if(!toolAvailable(state,info.tool))throw new Error('需要'+tools[info.tool].name);
-  objects[object.id]={...objects[object.id],hits:info.total,removed:true};
+  objects[object.id]={...objects[object.id],hits:info.total,removed:true,regrowAt:null};
   for(const [key,qty] of Object.entries(reward(object)))gain[key]=(gain[key]??0)+qty;
   events.push({object,finished:true});
  }
  return {state:{...state,objects,inventory:receiveMaterials(state.inventory,gain)},events,gain,count:targets.length};
+}
+
+export function planReforest(state,world,point,radius=12,now=Date.now()){
+ const objects={...state.objects},events=[];
+ for(const tree of world.objects.values()){
+  if(tree.kind!=='tree'||Math.hypot(tree.x-point.x,tree.z-point.z)>radius||objects[tree.id]?.removed!==true||world.isCovered(tree.id))continue;
+  const stump='stump:'+tree.id,fallen='fallen:'+tree.id;
+  if(objects[stump]?.removed!==true||objects[fallen]?.removed!==true)continue;
+  const tile=world.terrain.sample(tree.x,tree.z);
+  if(world.blocksStructure?.(tree.x,tree.z,tile.y,tile.y+6))continue;
+  objects[tree.id]={removed:false,hits:0,plantedAt:now};delete objects[stump];delete objects[fallen];
+  events.push({object:tree,finished:false});
+ }
+ return {state:{...state,objects},events,count:events.length};
 }

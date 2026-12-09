@@ -8,7 +8,7 @@ import {cropStage,rekeyFarm,testSupplies,tileKey,workFarm} from './farm-state.mj
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=1';
 import {commitOutdoor,landUse,outdoorCost,outdoorCollision,outdoorOf,outdoorReport,sampleLine,separation,tilledSize,transformOutdoor} from './outdoor-site.mjs?v=4';
 import {fenceRegions,insideRegion} from './outdoor-regions.mjs?v=3';
-import {items,spendMaterials} from './harvest.mjs?v=8';
+import {items,spendMaterials} from './harvest.mjs?v=10';
 import {makeId} from './build-plan.mjs?v=4';
 import {announce} from './build-app.mjs?v=8';
 

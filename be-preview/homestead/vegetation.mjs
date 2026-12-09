@@ -1,7 +1,7 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {hash} from './terrain.mjs?v=6';
 import {addPaint} from './paint.mjs?v=6';
-import {isHarvestable} from './harvest.mjs?v=8';
+import {isHarvestable} from './harvest.mjs?v=10';
 
 const pigments={
  grass:['#8fa752','#a1ae58','#788e43','#a8b766','#839f51','#b1b967'],
@@ -129,7 +129,7 @@ function blossoms(detail=true){
  return geo;
 }
 
-export function createVegetation(world,time){
+export function createVegetation(world,time,dropsOnly=false){
  const root=new THREE.Group(),overheadGroup=new THREE.Group(),walkGroup=new THREE.Group();
  const allBatches=new Map(),regions=new Map(),grassChunks=[],scenery=[];
  const handles=new Map(),dropBatches=new Map(),dropMeshes=[];
@@ -300,7 +300,7 @@ export function createVegetation(world,time){
   }
  }
  const color=new THREE.Color();
- for(const chunk of world.chunks.values()){
+ for(const chunk of dropsOnly?[]:world.chunks.values()){
   const ix=Math.floor(chunk.x/30),iz=Math.floor(chunk.z/30),regionKey=ix+':'+iz;
   if(!regions.has(regionKey))regions.set(regionKey,{x:(ix+.5)*30,z:(iz+.5)*30,batches:new Map(),meshes:[]});
   batches=regions.get(regionKey).batches;

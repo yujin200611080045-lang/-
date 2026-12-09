@@ -2,18 +2,20 @@ import {createCharacter3D} from './character-3d.mjs?v=6';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=7';
-import {createEnvironment} from './environment.mjs?v=6';
+import {createEnvironment} from './environment.mjs?v=8';
 import {terrainGeometry,extent,segments} from './terrain.mjs?v=6';
-import {createVegetation} from './vegetation.mjs?v=8';
+import {createNatureVegetation} from './nature.mjs?v=3';
+import {createWildlife} from './wildlife.mjs?v=3';
+import {createAmbience} from './ambience.mjs';
 import {createWater} from './water.mjs?v=6';
-import {createWorld} from './world.mjs?v=7';
-import {qualityProfiles} from './state.mjs?v=17';
+import {createWorld} from './world.mjs?v=9';
+import {qualityProfiles} from './state.mjs?v=21';
 import {addPaint} from './paint.mjs?v=6';
 import {createWalkingCamera} from './walk.mjs?v=10';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=6';
 import {coveredPlants} from './build-site.mjs?v=5';
-import {blocksDoor,doorOpenAngle,doorTarget,houseBounds} from './build-space.mjs?v=5';
+import {blocksDoor,doorOpenAngle,doorTarget,houseBounds} from './build-space.mjs?v=7';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=4';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
@@ -22,7 +24,7 @@ import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './fu
 import {createAnimals} from './animals-view.mjs?v=4';
 import {createOutdoorView} from './outdoor-view.mjs?v=3';
 import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=4';
-import {intersectVolumes} from './build-space.mjs?v=5';
+import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=7';
 
 export function mountIsland(stage,state,signal,onStatus){
  const canvas=stage.querySelector('canvas');
@@ -65,10 +67,11 @@ export function mountIsland(stage,state,signal,onStatus){
   land.receiveShadow=true;
   resources.push(()=>{mesh.dispose();landMaterial.dispose()});
   let buildings=state.buildings,furniture=furnitureOf(state),furnitureBlocks=furnitureCollider(furniture,buildings);
-  world.setCover(coveredPlants(world,buildings));
+  const coverFor=(houses,facilities)=>new Set([...coveredPlants(world,houses),...objectsInVolumes(world,facilities.flatMap(outdoorBoxes),{covered:true}).map(o=>o.id)]);
+  world.setCover(coverFor(buildings,outdoorOf(state).objects));
   const time={value:0};
   const water=createWater(world,elevations,time);resources.push(water.dispose);
-  const plants=createVegetation(world,time);resources.push(plants.dispose);
+  const plants=createNatureVegetation(world,time,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},message=>onStatus(message,true));resources.push(plants.dispose);
   const environment=createEnvironment(scene,state.seed);resources.push(environment.dispose);
   scene.add(land,water.root,plants.root);
   const built=createSiteBuildings(scene,world);resources.push(built.dispose);
@@ -85,6 +88,9 @@ export function mountIsland(stage,state,signal,onStatus){
   world.outdoorObstacles=boxes=>outside.some(row=>outdoorBoxes(row).some(b=>boxes.some(a=>intersectVolumes(a,b))));
   const animals=createAnimals(scene,world);resources.push(animals.dispose);
   animals.sync(outdoorOf(state));
+  const wildlife=createWildlife(scene,world,()=>{dirty=true});resources.push(wildlife.dispose);
+  const ambience=createAmbience(world,state.ambience,signal);resources.push(ambience.dispose);
+  stage.addEventListener('pointerdown',ambience.start,{signal,passive:true});
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const effects=createHarvestEffects(plants,reduced,()=>{renderer.shadowMap.needsUpdate=true});resources.push(effects.dispose);
   scene.add(effects.points);
@@ -93,7 +99,9 @@ export function mountIsland(stage,state,signal,onStatus){
   const orbit=createCamera(canvas,world.terrain,reduced,signal,()=>!harvesting&&!furnitureDrag,delta=>siteTwist?.(delta));
   const walk=createWalkingCamera(stage,world,signal,()=>!harvesting,state.walk);
   let camera=orbit,shadowX=Infinity,shadowZ=Infinity;
-  let profile=qualityProfiles[state.quality],firstSize=true,dirty=true,lost=false,paused=false,last=0;
+  let profile=qualityProfiles[state.quality],quality=state.quality,firstSize=true,dirty=true,lost=false,paused=false,last=0;
+  let lastEcology=-10000;
+  let frames=0,windowStart=0,measuredFps=0,adaptTime=0,autoIndex=1;const autoTiers=['low','medium','high'];
   let currentWidth=0,currentHeight=0,currentRatio=0,active=false,lastPlants;
  const character=createCharacter3D(scene,world,()=>{dirty=true});resources.push(character.dispose);
   furnishing.sync(furniture,buildings);
@@ -111,12 +119,14 @@ export function mountIsland(stage,state,signal,onStatus){
    }
    dirty=true;
   }
-  function setQuality(quality){
-   profile=qualityProfiles[quality];
+  function applyQuality(next){
+   const quality=next;
+   profile=qualityProfiles[quality==='auto'?autoTiers[autoIndex]:quality];
    environment.setProfile(profile,renderer);
    lastPlants=undefined;
    resize();
   }
+  function setQuality(next){quality=next;autoIndex=mobile?0:1;applyQuality(next)}
   function render(now){
    if(disposed||lost||paused||document.hidden){stop();return}
    const elapsed=last?Math.max(0,(now-last)/1000):0;
@@ -126,8 +136,11 @@ export function mountIsland(stage,state,signal,onStatus){
    const moved=camera.update(camera===walk?Math.min(.25,elapsed):dt);
    const effectsMoved=effects.update(dt);
    const growing=outdoor.grow();
+   if(now-lastEcology>10000){lastEcology=now;for(const id of world.regrowth()){plants.restore(id);dirty=true}}
    if(growing&&profile.shadow)renderer.shadowMap.needsUpdate=true;
    const animalMoved=animals.update(camera.placement());
+   wildlife.update(dt,time.value,camera.placement(),profile,reduced);
+   ambience.update(camera.placement());
    const viewChanged=interior&&built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position);
    const builtMoved=built.advance(reduced?1:dt);
    const characterMoved=character.tick(dt,camera.camera);
@@ -144,15 +157,25 @@ export function mountIsland(stage,state,signal,onStatus){
      shadowX=position.x;shadowZ=position.z;
      renderer.shadowMap.needsUpdate=true;
     }
-    environment.update(time.value,world.terrain,profile,reduced);
+    environment.update(time.value,world.terrain,profile,reduced,{...position,inside:camera===walk&&world.structureFloors(position.x,position.z).length>0});
     renderer.render(scene,camera.camera);
+    if(!windowStart)windowStart=now;frames++;
+    if(now-windowStart>=2000){
+     measuredFps=frames*1000/(now-windowStart);frames=0;windowStart=now;
+     if(quality==='auto'&&!plants.stats().pending&&now-adaptTime>6500){
+      const previous=autoIndex;
+      if(measuredFps<26)autoIndex=Math.max(0,autoIndex-1);
+      else if(measuredFps>34&&active)autoIndex=Math.min(mobile?1:2,autoIndex+1);
+      if(autoIndex!==previous){adaptTime=now;applyQuality('auto')}
+     }
+    }
     overlay?.(project);
     dirty=false;
    }
   }
   function resume(){
    if(disposed||lost||paused||document.hidden)return;
-   if(loop.start()){last=0;dirty=true}
+   if(loop.start()){last=0;frames=0;windowStart=0;dirty=true}
   }
   for(const event of ['pointerdown','pointermove','wheel','keydown']){
    stage.addEventListener(event,()=>{dirty=true},{signal,passive:true});
@@ -214,7 +237,7 @@ export function mountIsland(stage,state,signal,onStatus){
    return {left:(anchor.x+1)*50,top:(1-anchor.y)*50};
   }
   return {
-   world,pick,ground,setQuality,
+   world,pick,ground,setQuality,setAmbience:ambience.apply,capturePhoto(){return new Promise((resolve,reject)=>{try{const old=currentRatio;renderer.setPixelRatio(Math.min(2.4,Math.sqrt(3200000/(currentWidth*currentHeight))));renderer.setSize(currentWidth,currentHeight,false);renderer.render(scene,camera.camera);canvas.toBlob(blob=>blob?resolve(blob):reject(Error('拍照失败')),'image/png');renderer.setPixelRatio(old);renderer.setSize(currentWidth,currentHeight,false);dirty=true}catch(error){reject(error)}})},renderStats(){return {...plants.stats(),...wildlife.stats(),fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}},
    characterEnable(value){character.enable(value,camera.placement());dirty=true},
    characterGo(x,y){return character.go(ground(x,y))},
    characterLook(value){character.setLook(value);dirty=true},
@@ -361,7 +384,7 @@ export function mountIsland(stage,state,signal,onStatus){
     outdoor.farm(outdoorOf(state).farm);
     animals.sync(outdoorOf(state));
     if(outsideChanged){outside=outdoorOf(state).objects;outdoor.sync(outside);renderer.shadowMap.needsUpdate=true}
-    const updates=changed?world.setCover(coveredPlants(world,buildings)):new Set();
+    const updates=changed||outsideChanged?world.setCover(coverFor(buildings,outside)):new Set();
     for(const {object} of events)updates.add(object.id);
     for(const id of updates)plants.restore(id);
     if([...updates].some(id=>world.objects.get(id)?.parent)||events.some(({object,finished})=>finished&&object.kind==='tree'))plants.updateDrops();
@@ -379,7 +402,7 @@ export function mountIsland(stage,state,signal,onStatus){
     shadowX=Infinity;shadowZ=Infinity;dirty=true;
    },
    reset(){camera.reset();dirty=true},
-   setPaused(value){paused=value;if(value){walk.stop();stop()}else resume()},
+   setPaused(value){paused=value;ambience.sleep(value);if(value){walk.stop();stop()}else resume()},
 
   };
  }catch(error){

@@ -1,9 +1,11 @@
 import {normalizeLook} from '../avatar-look.mjs';
+import {readAmbience,soundChannels} from './ambience.mjs';
+import {planReforest} from './harvest.mjs?v=10';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=1';
-import {mountIsland} from './scene.mjs?v=25';
+import {mountIsland} from './scene.mjs?v=27';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=3';
 import {attachOutdoor} from './outdoor-ui.mjs?v=5';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=19';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=21';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=10';
 import {createFurnitureApp} from './furniture-app.mjs?v=3';
@@ -28,6 +30,11 @@ export function startHomestead(stage,{home,save,signal}){
  const fields=form.elements,formStatus=form.querySelector('[role="status"]');
  const defaultQuality=matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4?'low':'medium';
  let island=readIsland(home,defaultQuality),world,harvest,building,interactions,outdoor,furniture,saving=false,firstPerson=false;
+ const soundPanel=document.createElement('details');soundPanel.innerHTML='<summary>环境音</summary><label><input type="checkbox" name="ambienceEnabled"> 开启自然声音</label>'+Object.entries(soundChannels).map(([key,label])=>'<label>'+label+'<input type="range" min="0" max="1" step=".01" name="sound_'+key+'"></label>').join('');
+ formStatus.before(soundPanel);
+ function loadSound(value){const clean=readAmbience(value);fields.ambienceEnabled.checked=clean.enabled;for(const key of Object.keys(soundChannels))fields['sound_'+key].value=clean.volumes[key]}
+ function readSound(){return readAmbience({enabled:fields.ambienceEnabled.checked,volumes:Object.fromEntries(Object.keys(soundChannels).map(key=>[key,Number(fields['sound_'+key].value)]))})}
+ loadSound(island.ambience);soundPanel.oninput=()=>world?.setAmbience(readSound());
  const walkPanel=document.createElement('details');
  walkPanel.className='beWalkSettings';
  walkPanel.innerHTML='<summary>第一人称</summary><fieldset>'+
@@ -186,12 +193,22 @@ export function startHomestead(stage,{home,save,signal}){
   canvas.setAttribute('aria-label',firstPerson?'第一人称。左下摇杆移动，拖动画面转头。键盘可用 WASD 和方向键。':'小岛俯视。拖动平移，双指缩放与旋转。也可用方向键、加减键和 Q、E 键。');
   canvas.focus({preventScroll:true});
  };
+ const reforestButton=document.createElement('button');reforestButton.type='button';reforestButton.textContent='恢复附近森林';formStatus.before(reforestButton);
+ reforestButton.onclick=async()=>{if(saving||!world)return;try{const result=planReforest(island,world.world,world.cameraLocation());if(!result.count){formStatus.textContent='附近 12 米没有可恢复树木（需清除树桩与倒木，并避开设施）';return}await commitIsland(result.state,result.events,{landClear:true});formStatus.textContent='已种下 '+result.count+' 棵幼树，会随时间慢慢长成森林。'}catch(error){formStatus.textContent=error.message}};
+ const photoButton=document.createElement('button');photoButton.type='button';photoButton.textContent='进入摄影模式';formStatus.before(photoButton);
+ const photoBar=document.createElement('div');photoBar.className='beIslandPhotoBar';photoBar.hidden=true;
+ photoBar.innerHTML='<button type="button" data-photo-capture>拍照</button><button type="button" data-photo-exit>退出摄影</button>';
+ stage.append(photoBar);
+ photoButton.onclick=()=>{if(!world||saving)return;dialog.close();stage.classList.add('beIslandPhotoMode');photoBar.hidden=false;world.setQuality('high');world.setPaused(false)};
+ photoBar.querySelector('[data-photo-exit]').onclick=()=>{stage.classList.remove('beIslandPhotoMode');photoBar.hidden=true;world.setQuality(island.quality)};
+ photoBar.querySelector('[data-photo-capture]').onclick=async()=>{try{const blob=await world.capturePhoto();const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='家园-'+Date.now()+'.png';link.click();setTimeout(()=>URL.revokeObjectURL(url),10000)}catch(error){announce(stage,error.message)}};
  form.querySelector('[data-island-cancel]').onclick=()=>dialog.close();
  dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()},{signal});
  dialog.addEventListener('close',()=>{
   resetClear();
   syncCharacter();
   fields.quality.value=island.quality;
+  loadSound(island.ambience);world?.setAmbience(island.ambience);
   fields.haptics.checked=island.haptics;
   fields.roomName.value=home?.name??'';
   fields.note.value=home?.note??'';
@@ -210,7 +227,7 @@ export function startHomestead(stage,{home,save,signal}){
    ...home,
    name:fields.roomName.value.trim(),
    note:fields.note.value.trim(),
-   island:{...island,quality:fields.quality.value,haptics:fields.haptics.checked,walk:walkValues(),characterEnabled:characterToggle.checked,characterLook},
+   island:{...island,quality:fields.quality.value,ambience:readSound(),haptics:fields.haptics.checked,walk:walkValues(),characterEnabled:characterToggle.checked,characterLook},
   };
   controls.forEach(control=>{control.disabled=true});
   try{
@@ -219,7 +236,7 @@ export function startHomestead(stage,{home,save,signal}){
    home=next;
    island=next.island;
    if(!signal.aborted){
-    world?.setQuality(island.quality);
+    world?.setQuality(island.quality);world?.setAmbience(island.ambience);
     dialog.close();
    }
   }catch(error){formStatus.textContent='保存失败：'+error.message}

@@ -1,6 +1,6 @@
 import {constructionCost,describePlan,makeId} from './build-plan.mjs?v=4';
-import {planSiteClear,spendMaterials} from './harvest.mjs?v=8';
-import {canClearPlant,intersectVolumes,localVolumes,objectsInVolumes,siteVolumes} from './build-space.mjs?v=5';
+import {planSiteClear,spendMaterials} from './harvest.mjs?v=10';
+import {canClearPlant,intersectVolumes,localVolumes,objectsInVolumes,siteVolumes} from './build-space.mjs?v=7';
 import {poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
 const priorGeometry=new WeakMap();
