@@ -170,3 +170,7 @@
 #shell .beIsland .bePetFields select{
  color:#344835;background:#f8f2e5;border:1px solid #ada88e;color-scheme:light;
 }
+#shell .beIsland [data-preset-filter]{display:flex;align-items:center;gap:8px;margin:8px 2px;color:#365745;font-size:13px}
+#shell .beIsland [data-preset-filter][hidden]{display:none}
+#shell .beIsland [data-preset-filter] select{flex:1;min-width:0}
+#shell .beIsland [data-preset-filter] select{background:#f5f4e9;color:#365745;border:1px solid #c4cfb9;border-radius:8px;padding:7px 9px}

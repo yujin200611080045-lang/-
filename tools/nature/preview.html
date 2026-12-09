@@ -5,7 +5,7 @@ const params=new URLSearchParams(location.search);
 let state=readIsland(null,'low');
 if(params.has('formal')){
  state.map='original-v137';state.terrainEdits=[];
- if(params.has('fixture')){const {formalFixture}=await import('./formal-fixture.mjs');state=formalFixture()}
+ if(params.has('fixture')){const {formalFixture}=await import('./formal-fixture.mjs');state=formalFixture(params.get("preset"))}
 }else if(params.has('fixture')){
  const {listBuildingPresets}=await import('../../be-preview/homestead/build-presets.mjs');
  const {planRoomFurnishing}=await import('../../be-preview/homestead/furniture-state.mjs');

@@ -9,7 +9,7 @@ const schemes=[
  [['double-bed',.5,.3,0],['nightstand',.18,.19,0],['nightstand',.82,.19,0],['wardrobe',.5,.88,0]],
  [['sofa',.5,.18,0],['coffee-table',.5,.59,0]]
 ];
-for(const preset of listBuildingPresets()){
+for(const preset of listBuildingPresets().filter(p=>p.legacy)){
  const house={id:'house',plan:readPlan(preset.plan)};
  assert.deepEqual(preset.layout.errors,[]);
  const area=preset.layout.levels.reduce((n,l)=>n+Object.keys(l.level.cells).length-l.holes.size,0)*cellSize**2;

@@ -1,5 +1,5 @@
 import {crops,animalProducts} from './farm-catalog.mjs?v=1';
-import {species} from './animals-state.mjs?v=3';
+import {species} from './animals-state.mjs?v=25';
 
 /** Stock and prices can be supplied later by the island economy. */
 export const outdoorOffers=Object.freeze([

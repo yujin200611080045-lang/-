@@ -1,4 +1,4 @@
-import {gridLimit,cellKey,cellPoint,edgeKey,edgePoint,edgeCells,floorWalls,newLevel,makeId} from './build-plan.mjs?v=4';
+import {gridLimit,cellKey,cellPoint,edgeKey,edgePoint,edgeCells,floorWalls,newLevel,makeId} from './build-plan.mjs?v=5';
 
 const within=(x,z)=>Math.abs(x)<=gridLimit&&Math.abs(z)<=gridLimit;
 const exists=(map,key)=>Object.hasOwn(map,key);

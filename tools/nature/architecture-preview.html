@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Architecture WebGL QA</title><style>body{margin:0;background:#e1e8db;font:16px system-ui;color:#355942}canvas{display:block;width:100vw;height:100vh}#label{position:absolute;top:15px;left:15px;background:#f9f8edcc;border-radius:8px;padding:10px}</style><canvas></canvas><div id="label"></div><script type="module">
+import * as THREE from '../../be-preview/park-vendor/three.module.js';
+import {createBuildAssets,createHouse} from '../../be-preview/homestead/build-geometry.mjs';
+import {listBuildingPresets} from '../../be-preview/homestead/build-presets.mjs';
+const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight,false);renderer.toneMapping=THREE.ACESFilmicToneMapping;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#e0e9e1');
+const light=new THREE.DirectionalLight('#fff4df',2.2);light.position.set(-16,30,18);scene.add(light,new THREE.HemisphereLight('#fff9eb','#a1a9a0',2.4));
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.05,200),assets=createBuildAssets();
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:'#b4c2a1',roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.47;scene.add(floor);
+let house;window.show=(id,view='outside')=>{house?.dispose();const p=listBuildingPresets().find(x=>x.id===id);house=createHouse(assets,p.plan,{description:p.layout});scene.add(house.root);const box=new THREE.Box3().setFromObject(house.root),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()),scale=Math.max(size.x,size.y,size.z);if(view==='cut'){house.setView({floor:0,roof:false,walls:true,cut:'half',near:new Set(['east','south'])});center.y=1;camera.position.copy(center).add(new THREE.Vector3(scale*.68,scale*1.35,scale*.85))}else if(view==='inside'){camera.position.set(3.2,1.65,6.8);center.set(2.5,1.6,2.5)}else camera.position.copy(center).add(new THREE.Vector3(scale*.98,scale*.70,scale*1.22));camera.lookAt(center);renderer.render(scene,camera);document.querySelector('#label').textContent=p.plan.name+' · '+p.area.toFixed(1)+'m² · '+view;return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,renderer:renderer.getContext().getParameter(renderer.getContext().RENDERER)}};
+window.show('heritage-mansard');
+</script></html>

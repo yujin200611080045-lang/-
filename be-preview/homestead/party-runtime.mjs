@@ -1,9 +1,9 @@
 import {pairActions} from './pair-animation.mjs';
 import {activityChoices,completedEvent,willingness} from './household.mjs?v=2';
 import {lifeContext} from '../role-life.mjs?v=2';
-import {tileKey,cropStage,workFarm} from './farm-state.mjs?v=3';
+import {tileKey,cropStage,workFarm} from './farm-state.mjs?v=25';
 import {prepareMeal,eatMeal} from './life-food.mjs';
-import {useAnimal,species} from './animals-state.mjs?v=5';
+import {useAnimal,species} from './animals-state.mjs?v=25';
 const d=(a,b)=>a&&b?Math.hypot(a.x-b.x,a.z-b.z):Infinity;
 const busy=s=>s?.moving||['active','approach','exit'].includes(s?.activity?.phase);
 const distance=(a,b)=>Math.abs((a?.feet??0)-(b?.feet??0))<.4?d(a,b):Infinity;

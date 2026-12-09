@@ -1,4 +1,4 @@
-import {materialFor,materials,roofTypes,frameStyles} from './build-materials.mjs?v=1';
+import {materialFor,materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
 import {poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
 export const cellSize=1.65;

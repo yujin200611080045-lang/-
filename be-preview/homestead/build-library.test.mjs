@@ -1,0 +1,30 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {listBuildingPresets,copyBuildingPreset,auditPresetAccess} from './build-presets.mjs';
+import {readPlan,describePlan,constructionCost} from './build-plan.mjs';
+import {materials,roofTypes,frameStyles} from './build-materials.mjs';
+import {placementError,planRoomFurnishing} from './furniture-state.mjs';
+const presets=listBuildingPresets().filter(x=>!x.legacy);
+test('three distinct editable starter, cottage and storybook plans, with reachable rooms and valid costs',()=>{
+ for(const [rank,min,max] of [[1,20,40],[2,50,100],[3,100,180]]){
+  const tier=presets.filter(p=>p.rank===rank);assert(tier.length>=3);
+  for(const p of tier){
+   assert(p.area>=min&&p.area<=max,p.id);
+   const copy=copyBuildingPreset(p),parsed=readPlan(JSON.parse(JSON.stringify(copy))),layout=describePlan(parsed);
+   assert.notEqual(copy.id,p.plan.id);assert.deepEqual(layout.errors,[]);assert.deepEqual(auditPresetAccess(layout),[]);
+   assert.deepEqual(constructionCost(parsed,null,layout),p.cost);
+   const items=[{id:'seat',modelId:'sofa',placement:null}];
+   let fitted;
+   for(const level of parsed.levels)try{fitted=planRoomFurnishing({items},{id:'house',plan:parsed},level.id,{items:[['sofa',.5,.5,0]]});break}catch{}
+   assert(fitted,p.id);assert.equal(placementError(fitted.items[0],{id:'house',plan:parsed},fitted.items),'');
+  }
+ }
+});
+test('CC0 CAD adaptation has two connected floors and retains the editable central hall plan',()=>{
+ const p=presets.find(p=>p.id==='mediterranean-dxf');assert(p.area>=180&&p.area<=350);assert.equal(p.plan.levels.length,2);assert.deepEqual(auditPresetAccess(describePlan(readPlan(p.plan))),[]);
+});
+test('new component options persist in the normal plan format',()=>{
+ assert.equal(materials.log.stock,'log');assert.equal(materials.masonry.stock,'brick');assert(!materials.masonry.locked);
+ assert(roofTypes.hip&&roofTypes.mansard&&frameStyles.heritage&&frameStyles.timber);
+ for(const p of presets)assert.deepEqual(readPlan(p.plan).levels.map(l=>[l.wall,l.frame,l.roof]),p.plan.levels.map(l=>[l.wall,l.frame,l.roof]));
+});

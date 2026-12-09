@@ -1,9 +1,10 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {materials} from './build-materials.mjs?v=1';
-import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan} from './build-plan.mjs?v=4';
+import {gothicParts} from './build-heritage-mesh.mjs?v=1';
+import {materials} from './build-materials.mjs?v=2';
+import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan} from './build-plan.mjs?v=5';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=8';
+import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=9';
 
 const trim='#876344',cutWood='#e2b989';
 const width=wallDepth;
@@ -16,7 +17,15 @@ function createTexture(kind){
  let seed=17;
  const next=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  ctx.fillStyle='#eee6d7';ctx.fillRect(0,0,96,96);
- if(kind==='grain'||kind==='weave'){
+ if(kind==='logs'||kind==='brick'){
+  const rows=kind==='logs'?6:5,step=96/rows;
+  for(let row=0;row<rows;row++){
+   ctx.fillStyle=kind==='logs'?'#d4b698':'#e2cdb9';ctx.fillRect(0,row*step,96,step);
+   ctx.fillStyle='#816d5b55';ctx.fillRect(0,row*step,96,1.5);
+   if(kind==='logs'){const g=ctx.createLinearGradient(0,row*step,0,(row+1)*step);g.addColorStop(0,'#5d483835');g.addColorStop(.45,'#fff9e85c');g.addColorStop(1,'#66503c55');ctx.fillStyle=g;ctx.fillRect(0,row*step,96,step)}
+   else for(let x=(row%2)*24-48;x<96;x+=48){ctx.fillStyle='#8a756642';ctx.fillRect(x,row*step,1.6,step)}
+  }
+ }else if(kind==='grain'||kind==='weave'){
   for(let i=0;i<92;i++){
    const y=next()*96,x=next()*96;
    ctx.strokeStyle=i%3===0?'#fff6e872':'#9a786232';ctx.lineWidth=.4+next()*1.6;
@@ -45,6 +54,19 @@ export function createBuildAssets(){
   -.5,0,.5,.5,1,.5,.5,0,.5,
  ],3));wedge.computeVertexNormals();
  const oppositeWedge=wedge.clone().scale(-1,1,1);
+ // Roof geometry is shared across preset/user-built houses. Unit mesh, y=0 at eaves.
+ function roofShape(kind){
+  const verts=[],uvs=[];
+  const quad=(a,b,c,d)=>{for(const p of [a,b,c,a,c,d]){verts.push(...p);uvs.push(p[0]+.5,p[2]+.5)}};
+  const ring=(r,y,rz=r)=>[[-r,y,-rz],[r,y,-rz],[r,y,rz],[-r,y,rz]];
+  const bottom=ring(.5,0);
+  const levels=kind==='mansard'?[ring(.36,.68,.36),ring(.10,1,.22)]:[ring(.001,1,.22)];
+  let lower=bottom;for(const upper of levels){for(let i=0;i<4;i++)quad(lower[i],lower[(i+1)%4],upper[(i+1)%4],upper[i]);lower=upper}
+  quad(lower[0],lower[1],lower[2],lower[3]);quad(bottom[3],bottom[2],bottom[1],bottom[0]);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.computeVertexNormals();return g;
+ }
+ const hipRoof=roofShape('hip'),mansardRoof=roofShape('mansard');
+ const gothic=gothicParts.map(part=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(part.position,3));g.setIndex(part.index);g.computeVertexNormals();return {geometry:g,glass:/Glass/i.test(part.name)}});
  const sashHit=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
  const good=new THREE.MeshStandardMaterial({color:'#8ecaa3',transparent:true,opacity:.56,depthWrite:false});
  const bad=new THREE.MeshStandardMaterial({color:'#df957f',transparent:true,opacity:.54,depthWrite:false});
@@ -58,11 +80,11 @@ export function createBuildAssets(){
   return surfaces.get(key);
  }
  function dispose(){
-  box.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();
+  box.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();
   for(const item of surfaces.values())item.dispose();
   for(const item of textures.values())item.dispose();
  }
- return {box,wedge,oppositeWedge,good,bad,sashHit,surface,dispose};
+ return {box,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,surface,dispose};
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
@@ -94,10 +116,18 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    for(const y of [.23,openingHeight*.72])piece(span*.5,y,.034,span-.045,.092,.035);
    for(const z of [-.054,.054])piece(span-.105,Math.min(1.03,openingHeight*.55),z,.076,.051,.07,'#d4ac57');
   }else{
+   const heritage=(level.walls[edge]?.frame||level.frame)==='heritage';
+   if(heritage){
+    for(const part of assets.gothic){
+     const mesh=new THREE.Mesh(part.geometry,assets.surface('pine',part.glass?'#96bbc1':'#765a43'));
+     mesh.position.set(span/2,openingHeight/2,0);mesh.scale.set(span,openingHeight,.068);mesh.userData.opening=key;pivot.add(mesh);
+    }
+   }else{
    for(const x of [.029,span-.029])piece(x,openingHeight/2,0,.058,openingHeight,.068);
    for(const y of [.035,openingHeight-.035])piece(span/2,y,0,span,.07,.066);
    piece(span/2,openingHeight/2,0,.041,openingHeight,.07);
    piece(span/2,openingHeight/2,0,span,.045,.068);
+   }
    const hit=new THREE.Mesh(assets.box,assets.sashHit);
    hit.position.set(span/2,openingHeight/2,0);hit.scale.set(span,openingHeight,.015);
    hit.userData.opening=key;pivot.add(hit);
@@ -161,6 +191,11 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   const wallHeight=level.height;
   for(const [edge,wall] of walls){
    const mat=wall.material||level.wall,style=wall.frame||level.frame;
+   if(style==='timber'&&wall.type==='wall'){
+    for(const i of [-1,1])across(3,'pine',edge,y+wallHeight/2,.10,wallHeight,.19,i*.70,trim);
+    const [cx,cz]=edgeCenter(edge),h=edge.startsWith('h:'),height=wallHeight*.87,run=cellSize*.82;
+    block(3,'pine',cx,y+wallHeight/2,cz,Math.hypot(height,run),.095,.195,{rz:Math.atan2(height,run),ry:h?0:-Math.PI/2,color:trim,occluding:true,side:wallSide(edge)});
+   }
    if(wall.type==='wall')across(2,mat,edge,y+wallHeight/2,cellSize+.016,wallHeight,width);
    else{
     const door=wall.type==='door';
@@ -247,6 +282,14 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     continue;
    }
    const slope=spec.pitch*Math.PI/180;
+   if(spec.type==='hip'||spec.type==='mansard'){
+    const a=length+west+east,b=ed,rot=a>b,short=Math.min(a,b),long=Math.max(a,b);
+    const rise=Math.max(.32,short*.5*Math.tan(slope)*(spec.type==='mansard'?1.18:1));
+    block(4,spec.material,cx+(east-west)/2,top,ez,short,rise,long,{color:spec.color,shape:spec.type==='hip'?'hipRoof':'mansardRoof',ry:rot?Math.PI/2:0});
+    for(const dz of [-1,1])block(4,'pine',cx+(east-west)/2,top-.045,ez+dz*b/2,a,.095,.10,{color:trim});
+    for(const dx of [-1,1])block(4,'pine',cx+(east-west)/2+dx*a/2,top-.045,ez,.10,.095,b,{color:trim});
+    continue;
+   }
    const run=spec.type==='gable'?length/2:length;
    const rise=run*Math.tan(slope);
    function pane(start,base,run,sign,eave,outer){

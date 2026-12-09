@@ -1,13 +1,13 @@
 import {outdoorCategories} from './outdoor-catalog.mjs?v=1';
 import {items} from './harvest.mjs?v=11';
-import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=4';
-import {openBuildingEditor} from './build-editor.mjs?v=5';
-import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=6';
-import {renderBuildingThumbnails} from './build-preview.mjs?v=6';
-import {areaText,floorArea} from './build-measure.mjs?v=4';
+import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=5';
+import {openBuildingEditor} from './build-editor.mjs?v=6';
+import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=7';
+import {renderBuildingThumbnails} from './build-preview.mjs?v=7';
+import {areaText,floorArea} from './build-measure.mjs?v=5';
 
-import {placementReport,planConstruction} from './build-site.mjs?v=6';
-import {houseCenter} from './build-space.mjs?v=8';
+import {placementReport,planConstruction} from './build-site.mjs?v=7';
+import {houseCenter} from './build-space.mjs?v=9';
 import {normalizeAngle,poseAngle,rotateXZ} from './build-transform.mjs?v=1';
 
 const radians=Math.PI/180;
@@ -21,7 +21,7 @@ export function announce(stage,text){
 }
 
 export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOutdoor,openFurniture,signal}){
- let overlay,editor,placement,pointer,pendingFrame=0,paintFrame=0,savePending=false,stopThumbnails,activeTab='presets';
+ let overlay,editor,placement,pointer,pendingFrame=0,paintFrame=0,savePending=false,stopThumbnails,activeTab='presets',activeRank='1';
  let presets;
  const thumbnails=new Map();
  const canvas=stage.querySelector('.beIslandCanvas')??stage.querySelector('canvas');
@@ -61,10 +61,12 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   root.innerHTML='<header class="beBuildHead"><button type="button" data-build-back>返回岛屿</button><button type="button" data-furniture-craft>家具制作</button><strong>建造</strong><span></span></header>'+
    '<div class="beBuildTabs" role="navigation" aria-label="房屋图纸"><button type="button" data-build-tab="presets">预设图纸</button><button type="button" data-build-tab="drafts">我的图纸</button><button type="button" data-new-plan>自由设计</button></div>'+
    '<div class="beOutdoorCategories" aria-label="户外建造">'+Object.entries(outdoorCategories).map(([key,label])=>'<button type="button" data-outdoor-category="'+key+'">'+label+'</button>').join('')+'</div>'+
-   '<div class="beBuildLists"><div data-preset-grid aria-label="预设图纸"></div><div data-saved-plans hidden><h2>我的图纸</h2><div data-blueprints></div><h2>已有建筑</h2><div data-buildings></div></div><p role="status"></p></div>';
+   '<div class="beBuildLists"><label data-preset-filter>建筑等级 <select aria-label="建筑等级" data-preset-rank><option value="1">Lv.1 原始住所</option><option value="2">Lv.2 田园住宅</option><option value="3">Lv.3 童话住宅</option><option value="4">Lv.4 花园别墅</option><option value="5">Lv.5 大型住宅（原有）</option><option value="legacy">全部原有图纸</option></select></label><div data-preset-grid aria-label="预设图纸"></div><div data-saved-plans hidden><h2>我的图纸</h2><div data-blueprints></div><h2>已有建筑</h2><div data-buildings></div></div><p role="status"></p></div>';
   const drafts=root.querySelector('[data-blueprints]'),existing=root.querySelector('[data-buildings]'),status=root.querySelector('[role=status]');
   const gallery=root.querySelector('[data-preset-grid]'),saved=root.querySelector('[data-saved-plans]');
-  const pictures=new Map();
+  const pictures=new Map(),filter=root.querySelector('[data-preset-filter]'),rankSelect=filter.querySelector('select');
+  rankSelect.value=activeRank;
+  rankSelect.addEventListener('change',()=>{activeRank=rankSelect.value;stopThumbnails?.();stopThumbnails=undefined;gallery.replaceChildren();pictures.clear();renderPresets()},{signal});
   function drawThumbnail(id,image){
    const target=pictures.get(id);
    if(!target)return;
@@ -74,7 +76,8 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   function renderPresets(){
    if(gallery.children.length)return;
    presets??=listBuildingPresets();
-   for(const item of presets){
+   const visible=presets.filter(item=>activeRank==='legacy'?item.legacy:item.rank===Number(activeRank));
+   for(const item of visible){
     const card=button('','preset',item.id);
     card.className='beBuildPresetCard';
     const box=document.createElement('span');box.className='beBuildThumb';
@@ -85,18 +88,18 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
     const enough=hasMaterials(item.cost);
     const summary=line(enough?'材料齐全':'还缺材料','span');
     summary.dataset.ready=String(enough);
-    card.append(box,line(item.plan.name,'strong'),line(item.plan.levels.length+' 层 · '+area+' · '+rooms+' 个房间','small'),materialList(item.cost),summary);
+    card.append(box,line('Lv.'+item.rank+' · '+item.plan.name,'strong'),line(item.source,'small'),line(item.plan.levels.length+' 层 · '+area+' · '+rooms+' 个房间','small'),materialList(item.cost),summary);
     gallery.append(card);
     if(thumbnails.has(item.id))drawThumbnail(item.id,thumbnails.get(item.id));
    }
-   if(thumbnails.size<presets.length){
-    try{stopThumbnails=renderBuildingThumbnails(presets,thumbnails,drawThumbnail)}
+   if(visible.some(item=>!thumbnails.has(item.id))){
+    try{stopThumbnails=renderBuildingThumbnails(visible,thumbnails,drawThumbnail)}
     catch{status.textContent='缩略预览暂不可用，仍可查看平面图'}
    }
   }
   function selectTab(){
    for(const tab of root.querySelectorAll('[data-build-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.buildTab===activeTab));
-   gallery.hidden=activeTab!=='presets';saved.hidden=!gallery.hidden;
+   gallery.hidden=activeTab!=='presets';filter.hidden=gallery.hidden;saved.hidden=!gallery.hidden;
    if(!gallery.hidden)renderPresets();
   }
   let confirm='';
