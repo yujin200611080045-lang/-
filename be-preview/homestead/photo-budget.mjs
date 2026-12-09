@@ -6,3 +6,14 @@ export function photoBudget({width,height,mobile=false,memory,depth=0,maxTexture
  return {ratio:ratio,pixels,depth:depth>0,format:'image/jpeg',quality:low?.88:.93};
 }
 export function captureFrame(canvas,format,quality){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('图片编码超时，请重试')),12000);try{canvas.toBlob(blob=>{clearTimeout(timer);blob?resolve(blob):reject(Error('图片编码失败，请重试'))},format,quality)}catch(e){clearTimeout(timer);reject(e)}})}
+
+// Take one bounded CPU-backed snapshot and release the live renderer BEFORE
+// asynchronous encoding. The caller can continue animating during toBlob.
+export function snapshotFrame(source,{mobile=false,pressure=false,filter='none',makeCanvas=()=>document.createElement('canvas')}={}){
+ const limit=mobile?(pressure?260000:420000):1400000,ratio=Math.min(1,Math.sqrt(limit/(source.width*source.height)));
+ if(!Number.isFinite(ratio)||ratio<=0)throw Error('无可用取景画面');
+ const c=makeCanvas();c.width=Math.max(1,Math.floor(source.width*ratio));c.height=Math.max(1,Math.floor(source.height*ratio));
+ try{const ctx=c.getContext('2d',{alpha:false});if(!ctx)throw Error('图片缓冲区不足');ctx.drawImage(source,0,0,c.width,c.height);
+ if(filter==='warm'||filter==='cool'){ctx.globalCompositeOperation='soft-light';ctx.fillStyle=filter==='warm'?'rgba(255,194,130,.20)':'rgba(166,211,250,.16)';ctx.fillRect(0,0,c.width,c.height)}
+ return c}catch(e){c.width=c.height=1;throw e}
+}

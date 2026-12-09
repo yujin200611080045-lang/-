@@ -1,8 +1,8 @@
-import {pairSpacing} from './pair-spacing.mjs?v=3';
+import {pairSpacing} from './pair-spacing.mjs?v=4';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {ease} from './motion-rig.mjs?v=7';
+import {ease} from './motion-rig.mjs?v=8';
 import {pairActions,pairSpec} from './pair-catalog.mjs?v=4';
-import {applyPairPose,auditPairSpace} from './pair-pose.mjs?v=7';
+import {applyPairPose,auditPairSpace} from './pair-pose.mjs?v=8';
 export {pairActions};
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function pairTracks(origin,yaw,spacing,length){const f={x:Math.sin(yaw),z:Math.cos(yaw)},s={x:Math.cos(yaw),z:-Math.sin(yaw)};return [0,1].map(i=>[0,length].map(d=>({x:origin.x+s.x*spacing*i+f.x*d,z:origin.z+s.z*spacing*i+f.z*d,feet:origin.feet})))}
@@ -21,7 +21,7 @@ export function createPairAnimator({actorFor,world,blocked,changed}){
   for(const anchor of centers){const origin=point(anchor,aa[0],keys);if(!origin)continue;for(let i=0;i<16;i++){
    const j=side?Math.floor(i/2):i,reverse=side&&i%2===1,bearing=angle+(j===0?0:Math.ceil(j/2)*(j%2?1:-1)*Math.PI/8),yaw=side?bearing-Math.PI/2+(reverse?Math.PI:0):spec.layout==='rear'?bearing+Math.PI:bearing;
    const tracks=side?pairTracks(origin,yaw,reverse?-spacing:spacing,length):[[origin,origin],[{x:origin.x+Math.sin(bearing)*spacing,z:origin.z+Math.cos(bearing)*spacing,feet:origin.feet},null]];
-   const targets=tracks.map((t,j)=>{const stagger=embrace?j*(spec.motion==='hug'?-.068:.057):0;return point({...t[0],x:t[0].x+Math.cos(bearing)*stagger,z:t[0].z-Math.sin(bearing)*stagger},aa[j],keys)});if(targets.some(t=>!t))continue;
+   const targets=tracks.map((t,j)=>{const stagger=embrace?j*(spec.motion==='hug'?-.068:0):0;return point({...t[0],x:t[0].x+Math.cos(bearing)*stagger,z:t[0].z-Math.sin(bearing)*stagger},aa[j],keys)});if(targets.some(t=>!t))continue;
    const headings=side||spec.layout==='rear'?[yaw,yaw]:[yaw,yaw+Math.PI];
    // Validate the entire pose footprint; the peer-aware navigator handles approach detours.
    let valid=true;for(let k=0;k<=(length||embrace||['spin','invite-hug'].includes(spec.motion)?12:0);k++)for(let j=0;j<2;j++){
@@ -48,7 +48,7 @@ export function createPairAnimator({actorFor,world,blocked,changed}){
  function pose(camera){
   if(current?.status!=='active')return;const c=current,p=c.plan,aa=actors(p);if(aa.some(a=>!a.rig())){cancel('model');return}
   const motionTime=p.hold&&!p.freeze&&['jump','laugh','hug','side-hug','rear-hug','pat','ears','lean','sit','mutual-pat','playful'].includes(p.spec.motion)?c.elapsed:c.motionTime,end=p.hold?1:1-ease((c.elapsed-p.spec.duration)/.45),w=ease(c.elapsed/.55)*end;
-  const error=applyPairPose(aa,p.spec,motionTime,w);c.gap=error;c.visibleFrames++;if(w>.95&&['peace','heart','hug','rear-hug','cheek-one','cheek-two','pat'].includes(p.spec.motion)&&(!c.spaceAudit||c.elapsed-(c.auditAt??0)>.25)){c.spaceAudit=auditPairSpace(aa);c.auditAt=c.elapsed}if(w>.95&&error<.09&&(!c.spaceAudit||c.spaceAudit.head<=.006)&&(!p.close||motionTime>=1.05)&&(p.spec.motion!=='invite-hug'||motionTime>=1.35))c.contactFrames++;if(w>.95)c.maxGap=Math.max(c.maxGap,error);
+  const error=applyPairPose(aa,p.spec,motionTime,w);c.gap=error;c.visibleFrames++;if(w>.95&&['peace','heart','hug','rear-hug','cheek-one','cheek-two','pat'].includes(p.spec.motion)&&(!c.spaceAudit||c.elapsed-(c.auditAt??0)>.25)){c.spaceAudit=auditPairSpace(aa);c.auditAt=c.elapsed}if(w>.95&&error<(p.spec.motion==='rear-hug'?.035:.09)&&(!c.spaceAudit||c.spaceAudit.head<=.006)&&(!p.close||motionTime>=1.05)&&(p.spec.motion!=='invite-hug'||motionTime>=1.35))c.contactFrames++;if(w>.95)c.maxGap=Math.max(c.maxGap,error);
   if(!p.hold&&c.elapsed>=p.spec.duration+.45){if(c.contactFrames>=6){c.status='completed';approach=null;aa.forEach(a=>a.finishFormation());changed()}else cancel('animation')}
   if(p.hold&&c.elapsed>3&&c.contactFrames<6)cancel('animation');
  }
