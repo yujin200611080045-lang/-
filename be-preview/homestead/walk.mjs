@@ -4,7 +4,7 @@ import {clamp,pond} from './terrain.mjs?v=6';
 
 import {cameraProbe} from './avatar-navigation.mjs?v=2';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {actorPace,paceMultipliers} from './locomotion.mjs?v=2';
+import {actorPace,paceMultipliers} from './locomotion.mjs?v=3';
 import {readWalkSettings,verticalFov,walkDefaults} from './walk-settings.mjs?v=2';
 const keyActions=new Map([
  ['w','forward'],['arrowup','forward'],['s','back'],['arrowdown','back'],
@@ -87,11 +87,11 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  }
  function advance(dt,right,forward){
   const target=actorPace(settings.speed,mode,Boolean(actor?.snapshot().ready))*paceMultipliers[running||keys.has('run')?'run':paceMode];
-  pace+=(target-pace)*(1-Math.exp(-dt*10));
+  pace+=(target-pace)*(1-Math.exp(-dt*6));
   const length=Math.max(1,Math.hypot(right,forward));
   const dx=(Math.cos(yaw)*right+Math.sin(yaw)*forward)*pace/length;
   const dz=(Math.sin(yaw)*right-Math.cos(yaw)*forward)*pace/length;
-  const response=right||forward?9:14;
+  const response=right||forward?7:12;
   const factor=1-Math.exp(-dt*response);
   const a=dx*dt+(vx-dx)*factor/response,b=dz*dt+(vz-dz)*factor/response;
   vx+=(dx-vx)*factor;vz+=(dz-vz)*factor;

@@ -69,7 +69,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  const locateList=locator.querySelector('[data-locate-list]'),avatarNotice=locator.querySelector('[data-avatar-notice]');
  function avatarMessage(value){avatarNotice.textContent=value;avatarNotice.hidden=!value}
  const runButton=document.createElement('button');runButton.type='button';runButton.className='beIslandRun';runButton.textContent='步行 · 切换';runButton.hidden=true;runButton.setAttribute('aria-pressed','false');stage.append(runButton);
- let paceIndex=0;runButton.onclick=()=>{paceIndex=(paceIndex+1)%3;runButton.setAttribute('aria-pressed',String(paceIndex!==0));runButton.textContent=['步行 · 切换','快走 · 切换','跑步 · 切换'][paceIndex];world?.setRunning(['walk','brisk','run'][paceIndex]);canvas.focus({preventScroll:true})};
+ let paceIndex=0;runButton.onclick=()=>{paceIndex=(paceIndex+1)%3;runButton.setAttribute('aria-pressed',String(paceIndex!==0));runButton.textContent=['步行 · 切换','慢走 · 切换','跑步 · 切换'][paceIndex];world?.setRunning(['walk','slow','run'][paceIndex]);canvas.focus({preventScroll:true})};
  const soundPanel=document.createElement('details');soundPanel.innerHTML='<summary>环境音</summary><label><input type="checkbox" name="ambienceEnabled"> 开启自然声音</label>'+Object.entries(soundChannels).map(([key,label])=>'<label>'+label+'<input type="range" min="0" max="1" step=".01" name="sound_'+key+'"></label>').join('');
  formStatus.before(soundPanel);
  function loadSound(value){const clean=readAmbience(value);fields.ambienceEnabled.checked=clean.enabled;for(const key of Object.keys(soundChannels))fields['sound_'+key].value=clean.volumes[key]}
