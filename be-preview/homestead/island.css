@@ -212,3 +212,5 @@ html:has(#shell[data-island-layout="landscape"]),body:has(#shell[data-island-lay
 
 #shell .beHarvestCraft .beBatchButtons{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}
 #shell .beHarvestCraft .beBatchButtons button{flex:1 1 auto;width:auto;padding:4px 5px;min-width:30px}
+
+#shell .beIsland.bePhotoCapturing > .beIslandPhotoBar{visibility:hidden!important;pointer-events:none!important}

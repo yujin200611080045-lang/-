@@ -94,7 +94,8 @@ export function createMotionRig(root,bones,rest){
   }
  }
  function resetFeet(){for(const l of legs)l.lock=null}
- return {hand,contact,localHand,idle,gesture,rotate,footContacts,resetFeet,capture,mixPose,head:()=>head?.getWorldPosition(v())??null,shoulder:side=>hand(side)?.shoulder??null,hips:()=>hip?.getWorldPosition(v())??null};
+ function fingers(side,style,weight=1){const r=handRig[side],index=bones.get(side+'IndexProximal'),little=bones.get(side+'LittleProximal');if(!r?.hand||!index||!little)return;const across=index.getWorldPosition(v()).sub(little.getWorldPosition(v())).normalize(),forward=index.getWorldPosition(v()).sub(r.hand.getWorldPosition(v())).normalize(),palm=forward.clone().cross(across).normalize().multiplyScalar(side==='left'?1:-1);for(const f of ['Thumb','Index','Middle','Ring','Little']){const extend=style==='peace'&&['Index','Middle'].includes(f),bend=extend?0:style==='open'?.04:style==='peace'?.65:style==='clasp'?.48:.19;const list=['Proximal','Intermediate','Distal'].map(k=>bones.get(side+f+k)).filter(Boolean);for(let i=0;i<list.length-1;i++){const b=list[i],c=list[i+1],dir=c.getWorldPosition(v()).sub(b.getWorldPosition(v())).normalize();if(extend&&i===0)dir.addScaledVector(across,f==='Index'?.22:-.20);else dir.addScaledVector(palm,bend);aimWorld(b,c,dir,weight)}}}
+ return {hand,contact,localHand,idle,gesture,rotate,fingers,footContacts,resetFeet,capture,mixPose,head:()=>head?.getWorldPosition(v())??null,shoulder:side=>hand(side)?.shoulder??null,hips:()=>hip?.getWorldPosition(v())??null};
 }
 // Mood intensity is bounded and depends on several current dimensions, not affection.
 export function expressionFor(state,activity=''){

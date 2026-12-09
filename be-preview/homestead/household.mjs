@@ -1,6 +1,8 @@
+import {photoPoses} from './pair-catalog.mjs';
+import {interactionIntent} from './interaction-intent.mjs';
 // Island-scoped roster, invitations and local behavior selection. No inference is written to chat relationships.
 export const MAX_GUESTS=3;
-export const guestActions=['面对面聊天','并肩散步','一起欣赏风景','挥手','一起拍照','共同坐在沙发上','共同用餐','牵手','拥抱','一起照顾宠物','一起照顾植物'];
+export const guestActions=['面对面聊天','并肩散步','一起欣赏风景','挥手','一起拍照','共同坐在沙发上','共同用餐','牵手','拥抱','一起照顾宠物','一起照顾植物',...photoPoses.filter(n=>n!=='面对面拥抱')];
 const cleanPoint=p=>p&&[p.x,p.z,p.feet].every(Number.isFinite)?{x:p.x,z:p.z,feet:p.feet}:null;
 export function readHousehold(input,now=Date.now()){
  const members={};
@@ -10,16 +12,7 @@ export function readHousehold(input,now=Date.now()){
  }
  return {version:1,members,useSupplies:input?.useSupplies===true,history:Array.isArray(input?.history)?input.history.slice(-30):[],plans:Array.isArray(input?.plans)?input.plans.filter(p=>p?.status==='pending'&&typeof p.id==='string').slice(-20):[]};
 }
-export function willingness(role,kind='visit',action=''){
- const s=role?.state??{},rows=[...s.personality??[],...s.relationships??[],...s.mood??[],...s.emotion??[],...s.motivation??[]];
- const words=rows.map(r=>[r.label,r.text,r.reason].filter(Boolean).join(' ')).join(' ');
- const likes=rows.filter(r=>/好感|信任|亲近|依恋|喜欢|亲密/.test(r.label??'')).map(r=>Number(r.value)).filter(Number.isFinite);
- const positive=likes.some(v=>v>=45),negative=likes.some(v=>v< -15);
- if(negative||/拒绝来访|不愿来访|不想见面|需要独处|拒绝共同居住|不愿共同居住/.test(words))return {accept:false,reason:'当前关系或角色偏好不支持这项邀请'};
- if(kind==='resident'&&!role?.together&&!positive)return {accept:false,reason:'没有足够的关系依据支持共同居住，可先邀请来访'};
- if(/牵手|拥抱|摸头|依靠肩膀|双人舞|贴贴|脸颊相靠|靠着对方肩膀|一起趴在床上/.test(action)&&(!role?.together&&!positive||/拒绝亲密|不喜欢拥抱|不愿牵手|不愿摸头|不愿依靠|不愿跳舞/.test(words)))return {accept:false,reason:'当前没有足够意愿依据进行亲密互动'};
- return {accept:true,reason:'本地角色状态判断接受（不改变聊天关系）'};
-}
+export const willingness=interactionIntent;
 export function invite(house,key,kind,role,now=Date.now()){
  const h=readHousehold(house,now),decision=willingness(role,kind);
  if(!key.startsWith('card:')||!['visit','resident'].includes(kind))throw Error('请选择角色与邀请类型');

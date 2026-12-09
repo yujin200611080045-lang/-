@@ -1,5 +1,5 @@
 import * as T from '../park-vendor/three.module.js';
-export const photoPoses=['肩并肩比耶','两人一起比心','单手托脸','歪头贴贴','脸颊相靠','牵手看镜头','侧面拥抱','背后拥抱','兔耳恶作剧','开心大笑','并肩坐在草地上','靠着对方肩膀','两人一起趴在床上','面对面互看','一起蹦跳','自然行走抓拍'];
+export {photoPoses} from './pair-catalog.mjs';
 export const expressions=[['auto','自然'],['happy','笑眼'],['shy','害羞'],['surprised','惊喜'],['laugh','大笑'],['neutral','平静']];
 const vec=(x,y,z)=>new T.Vector3(x,y,z);
 export function applyPhotoPose(actor,other,pose,i,t,weight,camera,gaze){
@@ -13,7 +13,7 @@ export function applyPhotoPose(actor,other,pose,i,t,weight,camera,gaze){
  const partner=other?.rig(),partnerHead=partner?.head();
  if(gaze!=='natural'){const target=gaze==='partner'&&partnerHead?partnerHead:camera.position;actor.setGaze(target)}
  if(pose==='肩并肩比耶'){hand(side,sign*.23,localHead.y+.04,.16);tilt(.10)}
- if(pose==='两人一起比心'){hand('left',.10,localHead.y-.24,.24);hand('right',-.10,localHead.y-.24,.24);r.rotate('leftHand',0,0,-.35,weight);r.rotate('rightHand',0,0,.35,weight)}
+ if(pose==='双人拼心'){hand('left',.10,localHead.y-.24,.24);hand('right',-.10,localHead.y-.24,.24);r.rotate('leftHand',0,0,-.35,weight);r.rotate('rightHand',0,0,.35,weight)}
  if(pose==='单手托脸'){faceHand();tilt(.13)}
  if(pose==='歪头贴贴'||pose==='脸颊相靠'||pose==='靠着对方肩膀'){tilt(pose==='脸颊相靠'?.18:.22);r.rotate('spine',0,0,.06*sign,weight);if(pose==='靠着对方肩膀')faceHand()}
  if(['牵手看镜头','侧面拥抱','背后拥抱'].includes(pose)&&partner){

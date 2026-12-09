@@ -1,9 +1,9 @@
-import {installHomeHUD} from './home-hud.mjs';
+import {installHomeHUD} from './home-hud.mjs?v=2';
 import {installPreparedResources} from './prepared-resources.mjs?v=1';
 import {attachIslandOrientation} from './island-orientation.mjs?v=1';
 import {readActorPose} from './avatar-navigation.mjs';
-import {readHousehold,invite,leave,guestActions,planFromChat} from './household.mjs?v=3';
-import {createPartyRuntime} from './party-runtime.mjs?v=7';
+import {readHousehold,invite,leave,guestActions,planFromChat} from './household.mjs?v=4';
+import {createPartyRuntime} from './party-runtime.mjs?v=8';
 import {useAnimal,species} from './animals-state.mjs?v=26';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
 import {lifeContext,activityPlan} from '../role-life.mjs?v=3';
@@ -12,7 +12,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=48';
+import {mountIsland} from './scene.mjs?v=49';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=7';
 import {attachOutdoor} from './outdoor-ui.mjs?v=10';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=27';
@@ -481,7 +481,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  }
  try{
   world=mountIsland(stage,island,signal,showStatus,{playerControl:true,onManualMove:()=>party?.interrupt()});
-  if(identity)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>characterToggle.checked,asset:()=>sessionMochiFile,mode:()=>sessionAvatarMode,signal,
+  if(identity)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>characterToggle.checked,asset:()=>sessionMochiFile,mode:()=>sessionAvatarMode,signal,offer:(...args)=>hud?.offer(...args),
    canRun:()=>!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!sampleTimer&&!document.getElementById('beWardrobeOverlay')&&!stage.classList.contains('beIslandPhotoMode')});
   hud=installHomeHUD({stage,identity,primary:()=>primaryKey,world:()=>world,party:()=>party,roster:()=>readHousehold(island.household).members,notice:m=>announce(stage,m),closePanels:()=>{closeTerrain();harvest?.clear();furniture?.close();interactions?.close();outdoor?.close();roleActions.hidden=true;locateList.hidden=true},viewMode:()=>viewMode,chooseView,settings,orientation:orientationButton,reset,decorate,locator,photoBar,signal,
    invite:async key=>{const result=invite(island.household,key,'visit',identity.resolve(key));if(!result.accept){announce(stage,result.reason);return}characterToggle.checked=true;world.characterEnable(true);await commitIsland({...island,household:result.household,characterEnabled:true},[]);await party?.sync();announce(stage,'已邀请 '+identity.resolve(key).name+' 来访')}});

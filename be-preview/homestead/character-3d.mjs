@@ -9,7 +9,7 @@ import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '.
 import {characterPath} from './character-path.mjs?v=4';
 import {safeActorPose} from './avatar-navigation.mjs?v=1';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {loadLocalMochi} from './local-vrm.mjs?v=27';
+import {loadLocalMochi} from './local-vrm.mjs?v=28';
 const originalDimensions={height:1.70,radius:.24};
 const seatedPoint=(spot,mochi)=>{const front=mochi?Math.min(.25,Math.max(0,(spot.depth??.5)*.31)):0;return {x:spot.x+Math.sin(spot.facing)*front,z:spot.z+Math.cos(spot.facing)*front}};
 export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,player=false}={}){
@@ -117,8 +117,8 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
   const range=camera?camera.position.distanceTo(group.position):0;
   const projection=camera?group.position.clone().add(new T.Vector3(0,.5,0)).project(camera):null;
   group.visible=range<78&&(!projection||Math.abs(projection.x)<1.3&&Math.abs(projection.y)<1.4&&projection.z>-1&&projection.z<1);
-  if(!group.visible&&!player){animationDebt=0;animationDistance=0;clearProp();if(action?.phase==='active'){action.elapsed+=dt;if(action.elapsed>=action.duration)stopActivity(true)}return moving||before>0}
-  animationDebt+=dt;animationDistance+=distance;const animate=player||range<14||animationDebt>=(range<30?.12:.32);
+  if(!group.visible&&!player&&!pairAction){animationDebt=0;animationDistance=0;clearProp();if(action?.phase==='active'){action.elapsed+=dt;if(action.elapsed>=action.duration)stopActivity(true)}return moving||before>0}
+  animationDebt+=dt;animationDistance+=distance;const animate=player||Boolean(pairAction)||range<14||animationDebt>=(range<30?.12:.32);
 
   if(animate&&local)local.tick(animationDebt,moving,animationDistance,{running:run,activity:action?.phase==='active'?action.name:pairAction,gesture:gesture?.name,gaze,state:mental,ground:(x,z)=>walkingContact(world,x,z,at.feet,{height:.1,radius:.015})?.feet});
   else if(animate&&!local){
