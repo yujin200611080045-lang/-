@@ -4,7 +4,7 @@ import {items as resourceItems} from './harvest.mjs?v=12';
 import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=6';
 import {canUseFurniture} from './furniture-view.mjs?v=8';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
- resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=27';
+ resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=28';
 
 const rad=Math.PI/180;
 const round=value=>Math.round(value*10000)/10000;
@@ -45,6 +45,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  drawer.open=true;drawer.append(summary,catalogPanel);
  root.append(toolbar,tools,notice,drawer);stage.append(root);
  let houseId=null,floor=0,mode='',tab='warehouse',category='',query='',selection='',draft=null,lastScreen=null,busy=false,drag=null;
+ let repeatPlacement=false;
  let grid=false,wall=false,centerSnap=false,edgeSnap=false,positionStep=.01,angleStep=1,undo=[],redo=[],pointer=null;
  const contacts=new Set();
  const selected=new Set();let multi=false;
@@ -74,7 +75,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  function open(target,index=0){
   close();enterOverview();
   floor=index;houseId=target?.id??null;mode=target?'decorate':'craft';tab=target?'warehouse':'craft';selection='';query='';category='';
-  undo=[];redo=[];selected.clear();multi=false;drawer.open=true;root.hidden=false;stage.dataset.buildMode='furniture';
+  undo=[];redo=[];repeatPlacement=false;selected.clear();multi=false;drawer.open=true;root.hidden=false;stage.dataset.buildMode='furniture';
   if(target){stage.dataset.inHouse='true';scene.enterInterior(house(),floor,'cut')}
   updateStatus();render();
  }
@@ -207,7 +208,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   }
   if(!draft)return;
   const spec=furnitureCatalog[draft.modelId];
-  tools.append(make('strong',spec.name));
+  tools.append(make('strong',spec.name),checkbox('连续摆放同款',repeatPlacement));
   if(!['wall','window'].includes(spec.placement)){
    const label=make('label','旋转'),angle=make('input',null,{type:'range',min:0,max:360,step:.1,'data-furnish-field':'angle','aria-label':'家具旋转角度'});
    const output=make('output',Math.round((draft.placement?.angle??0)/rad)+'°');
@@ -349,6 +350,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  root.addEventListener('change',event=>{
   if(!mode||busy)return;
   const element=event.target,field=element.dataset.furnishField;
+  if(field==='连续摆放同款'){repeatPlacement=element.checked;return}
   if(field==='移动步长'){positionStep=Number(element.value);return}
   if(field==='角度步长'){angleStep=Number(element.value);return}
   if(field==='分类'){category=element.value;renderCards();return}
@@ -416,7 +418,9 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
     if(issue)throw Error(issue);
     if(!scene.furniturePreviewReady())throw Error('模型正在载入，请稍后确认');
     await persist({...furniture,items:furniture.items.map(row=>row.id===draft.id?draft:row)});
-    clearDraft();updateStatus('装修已保存');
+    const modelId=draft.modelId;clearDraft();
+    const nextRow=repeatPlacement?inWarehouse(getFurniture(),modelId)[0]:null;
+    if(nextRow){start(nextRow);updateStatus('已保存 · 请选择下一件的位置')}else updateStatus(repeatPlacement?'已保存 · 同款库存已用完':'装修已保存');
    }else if(action==='return'&&draft){
     await persist(returnFurniture(getFurniture(),draft.id));
     clearDraft();updateStatus('已收回仓库，附属物也已收回');
