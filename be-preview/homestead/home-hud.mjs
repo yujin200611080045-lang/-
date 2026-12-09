@@ -1,9 +1,9 @@
-import {soloTrials,pairTrials} from './rehearsal.mjs?v=2';
+import {soloTrials,pairTrials} from './rehearsal.mjs?v=3';
 import {pairError} from './pair-errors.mjs';
 import {completedEvent} from './household.mjs?v=6';
 import {companionModes} from './companion.mjs';
 import {photoPoses,expressions} from './photo-poses.mjs?v=4';
-import {savePhoto,listPhotos,deletePhoto,downloadPhoto,chatPhoto,filteredPhoto} from './photo-album.mjs';
+import {savePhoto,listPhotos,deletePhoto,downloadPhoto,chatPhoto} from './photo-album.mjs?v=2';
 import {willingness,guestActions} from './household.mjs?v=6';
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -14,7 +14,7 @@ export function installHomeHUD({stage,identity,primary,world,party,roster,invite
  const drawer=el('section','','beHomeDrawer');drawer.hidden=true;restore.hidden=true;stage.append(drawer,restore);
  // Move the existing controls rather than duplicate them; existing handlers are preserved.
  nav.replaceChildren(view,inviteButton,menu);inviteButton.hidden=!identity;
- let trial=null,trialBusy=false,trialToken=0;let poseRequest=0,poseBusy=false,poseSession=null,photoTab='pose',photoControls=null;let kind='',selected=null,photo=null,previousView='third',capturing=false,urls=[];
+ let trial=null,trialBusy=false,trialToken=0;let poseRequest=0,poseBusy=false,poseSession=null,photoTab='pose',photoControls=null;let kind='',selected=null,photo=null,previousView='third',capturing=false,urls=[],pendingPhoto=null,albumOffset=0;
  function clean(){for(const url of urls)URL.revokeObjectURL(url);urls=[]}
  function close(){photoControls=null;clean();drawer.hidden=true;drawer.replaceChildren();delete stage.dataset.homeDrawer;kind='';menu.setAttribute('aria-expanded','false');inviteButton.setAttribute('aria-expanded','false')}
  function open(name,title){if(kind===name&&!drawer.hidden){close();return false}close();if(name!=='photo'&&!(name==='album'&&photo))closePanels();kind=name;drawer.hidden=false;stage.dataset.homeDrawer=name;const row=el('div','','beHomeGrid');row.append(el('strong',title),button('收起',close));drawer.append(row);return true}
@@ -47,7 +47,7 @@ export function installHomeHUD({stage,identity,primary,world,party,roster,invite
   g.append(button('定位到角色',()=>{close();chooseView('overview');world()?.locateActor(selected)}));
  }
  inviteButton.onclick=openInvite;
- function photoSettings(){if(!photo)return;if(!open('photo','摄影设置'))return;
+ function photoSettings(){if(!photo||capturing)return;if(!open('photo','摄影设置'))return;
   const tabs=el('div','','bePhotoTabs');tabs.setAttribute('role','tablist');drawer.append(tabs);
   for(const [key,title] of [['pose','姿势'],['expression','表情'],['camera','镜头'],['shoot','拍摄']]){const tab=button(title,()=>{photoTab=key;kind='';photoSettings()});tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(photoTab===key));tabs.append(tab)}
   photoControls=el('div','','bePhotoPanelBody');photoControls.setAttribute('role','tabpanel');drawer.append(photoControls);
@@ -118,18 +118,20 @@ export function installHomeHUD({stage,identity,primary,world,party,roster,invite
   photo={keys:key?[primary(),key]:[primary()],pose:photoPoses[0],expressions:['happy','happy'],gaze:['camera','camera'],freeze:false,distance:2,height:.66,angle:p.yaw,elevation:.14,fov:46,fill:0,depth:0,framing:'full',filter:'none',delay:0,count:1};
   stage.classList.add('beIslandPhotoMode');photoBar.hidden=false;updatePhoto();travelButton.textContent='取景';stage.classList.remove('bePhotoTravel');if(key)await changePose(photoPoses[0]);if(reopenSettings)photoSettings();
  }
- function exitPhoto(){if(!photo)return;if(trial){trialToken++;trial=null;trialBusy=false;world()?.endRehearsal()}travelButton.disabled=false;party()?.endCompanion();stage.classList.remove('bePhotoTravel');poseRequest++;poseBusy=false;poseSession=null;capture.disabled=false;close();for(const k of photo.keys)world()?.actorStop(k);world()?.photoConfigure(null);photo=null;stage.classList.remove('beIslandPhotoMode');photoBar.hidden=true;chooseView(previousView)}
+ function exitPhoto(){if(!photo||capturing)return;if(trial){trialToken++;trial=null;trialBusy=false;world()?.endRehearsal()}travelButton.disabled=false;party()?.endCompanion();stage.classList.remove('bePhotoTravel');poseRequest++;poseBusy=false;poseSession=null;capture.disabled=false;close();for(const k of photo.keys)world()?.actorStop(k);world()?.photoConfigure(null);photo=null;stage.classList.remove('beIslandPhotoMode');photoBar.hidden=true;chooseView(previousView)}
  const capture=photoBar.querySelector('[data-photo-capture]'),exit=photoBar.querySelector('[data-photo-exit]');
  const settingsPhoto=button('设置',photoSettings);settingsPhoto.title='摄影设置';settingsPhoto.setAttribute('aria-label','摄影设置');const albumButton=button('相册',album);exit.textContent='退出';exit.setAttribute('aria-label','退出摄影');const travelButton=button('取景',toggleTravel);travelButton.title='自由取景 / 固定拍摄';photoBar.replaceChildren(exit,travelButton,settingsPhoto,albumButton,capture);photoBar.setAttribute('role','toolbar');photoBar.setAttribute('aria-label','摄影操作');
  exit.onclick=exitPhoto;
- capture.onclick=async()=>{if(!photo||trial||capturing||poseBusy)return;if(photo.keys.length===2&&!photo.travel){const decision=willingness(identity.resolve(photo.keys[1],photo.keys[0]),'visit',photo.pose);if(!decision.accept){notice(decision.reason);return}const p=world().pairProgress();if(!poseSession||photo.pose!=='两人一起趴在床上'&&(p?.status!=='active'||p.contactFrames<6)){notice(p?.status==='failed'?pairError(p.reason):'请等待双人动作校准完成');return}}capturing=true;capture.disabled=true;const config=photo;close();stage.classList.add('bePhotoCapturing');try{
+ capture.onclick=async()=>{if(!photo||trial||capturing||poseBusy)return;if(pendingPhoto){await retryPhoto();return}if(photo.keys.length===2&&!photo.travel){const decision=willingness(identity.resolve(photo.keys[1],photo.keys[0]),'visit',photo.pose);if(!decision.accept){notice(decision.reason);return}const p=world().pairProgress();if(!poseSession||photo.pose!=='两人一起趴在床上'&&(p?.status!=='active'||p.contactFrames<6)){notice(p?.status==='failed'?pairError(p.reason):'请等待双人动作校准完成');return}}capturing=true;capture.disabled=true;const config=photo;close();stage.classList.add('bePhotoCapturing');try{
   for(let i=config.delay;i>0;i--){capture.textContent=i+' 秒';await sleep(1000);if(photo!==config||signal.aborted)return}
-  for(let i=0;i<config.count&&photo===config&&!signal.aborted;i++){capture.textContent='拍摄中…';const blob=await filteredPhoto(await world().capturePhoto(),config.filter);await savePhoto(primary(),blob,config.pose);if(i+1<config.count)await sleep(350)}if(config.keys.length===2&&!config.travel&&poseSession&&!poseSession.recorded){const event=completedEvent({id:poseSession.id,action:config.pose,participants:config.keys,location:world().actorSnapshot(config.keys[0]).at,started:poseSession.started,ended:Date.now(),result:'completed'});if(event){poseSession.recorded=true;await identity.recordShared(event)}}capture.textContent='已保存';await sleep(600)
- }catch(e){notice('拍摄失败：'+e.message)}finally{stage.classList.remove('bePhotoCapturing');capturing=false;capture.textContent='拍照';capture.disabled=false}};
- async function album(){if(!open('album','家园相册'))return;const photos=await listPhotos(primary());if(kind!=='album')return;if(!photos.length)drawer.append(el('p','还没有照片'));
-  for(const p of photos){const url=URL.createObjectURL(p.blob);urls.push(url);const img=el('img','','beHomePhotoPreview');img.src=url;img.alt=p.pose;drawer.append(img,el('small',new Date(p.at).toLocaleString()+' · '+p.pose));const g=grid();g.append(button('保存图片',()=>downloadPhoto(p.blob)),button('删除',async()=>{if(confirm('删除这张照片？')){await deletePhoto(p.id);kind='';await album()}}));
+  for(let i=0;i<config.count&&photo===config&&!signal.aborted;i++){capture.textContent='拍摄中…';const blob=await world().capturePhoto();pendingPhoto={owner:primary(),blob,pose:config.pose};if(config.filter!=='none'){try{pendingPhoto.blob=await filteredPhoto(blob,config.filter)}catch(e){notice('滤镜处理失败，保留原始照片：'+e.message)}}await savePhoto(pendingPhoto.owner,pendingPhoto.blob,pendingPhoto.pose);pendingPhoto=null;if(i+1<config.count)await sleep(350)}if(config.keys.length===2&&!config.travel&&poseSession&&!poseSession.recorded){const event=completedEvent({id:poseSession.id,action:config.pose,participants:config.keys,location:world().actorSnapshot(config.keys[0]).at,started:poseSession.started,ended:Date.now(),result:'completed'});if(event){poseSession.recorded=true;await identity.recordShared(event)}}capture.textContent='已保存';await sleep(600)
+ }catch(e){notice(pendingPhoto?'图片已生成，保存失败，点「重试保存」再次保存：'+e.message:'拍摄失败：'+e.message)}finally{stage.classList.remove('bePhotoCapturing');capturing=false;capture.textContent=pendingPhoto?'重试保存':'拍照';capture.disabled=false}};
+ async function retryPhoto(){if(capturing||!pendingPhoto)return;capturing=true;capture.disabled=true;try{await savePhoto(pendingPhoto.owner,pendingPhoto.blob,pendingPhoto.pose);pendingPhoto=null;notice('照片已保存')}catch(e){notice('保存失败，照片仍保留：'+e.message)}finally{capturing=false;capture.disabled=false;capture.textContent=pendingPhoto?'重试保存':'拍照'}}
+ async function album(offset=0){if(capturing)return;albumOffset=offset;if(!open('album','家园相册'))return;const photos=await listPhotos(primary(),{offset,limit:4});if(kind!=='album')return;if(pendingPhoto){drawer.append(el('p','有一张尚未保存的照片'),button('重试保存',retryPhoto),button('保存到系统相册',()=>downloadPhoto(pendingPhoto.blob)))}if(!photos.length)drawer.append(el('p','暂无更多照片'));
+  for(const p of photos){const url=URL.createObjectURL(p.blob);urls.push(url);const img=el('img','','beHomePhotoPreview');img.loading='lazy';img.decoding='async';img.src=url;img.alt=p.pose;drawer.append(img,el('small',new Date(p.at).toLocaleString()+' · '+p.pose));const g=grid();g.append(button('保存图片',()=>downloadPhoto(p.blob)),button('删除',async()=>{if(confirm('删除这张照片？')){await deletePhoto(p.id);kind='';await album(albumOffset)}}));
    if(identity?.sharePhoto&&cards().length){const target=select(cards().map(p=>[p.key,p.name]),()=>{});drawer.append(target,button('发到聊天',async()=>{if(!confirm('将这张照片发送给所选角色？'))return;await identity.sharePhoto(target.value,await chatPhoto(p.blob));notice('已发送到聊天')}))}
   }
+  const pages=grid();if(offset)pages.append(button('上一页',()=>{kind='';return album(Math.max(0,offset-4))}));if(photos.length===4)pages.append(button('下一页',()=>{kind='';return album(offset+4)}));
  }
  signal.addEventListener('abort',()=>{clean();world()?.photoConfigure(null)},{once:true});
  function offer(key,name,respond){const panel=el('div','','beHomeDrawer');panel.append(el('p',identity.resolve(key).name+' 想邀请你：'+name),button('接受',()=>{panel.remove();respond(true)}),button('婉拒',()=>{panel.remove();respond(false)}));stage.append(panel);setTimeout(()=>{if(panel.isConnected){panel.remove();respond(false)}},20000)}

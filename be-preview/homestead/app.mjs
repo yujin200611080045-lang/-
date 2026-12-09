@@ -1,9 +1,9 @@
-import {installHomeHUD} from './home-hud.mjs?v=5';
+import {installHomeHUD} from './home-hud.mjs?v=6';
 import {installPreparedResources} from './prepared-resources.mjs?v=1';
 import {attachIslandOrientation} from './island-orientation.mjs?v=1';
 import {readActorPose} from './avatar-navigation.mjs';
 import {readHousehold,invite,leave,guestActions,planFromChat,enteredHousehold,residenceEvent} from './household.mjs?v=6';
-import {createPartyRuntime} from './party-runtime.mjs?v=10';
+import {createPartyRuntime} from './party-runtime.mjs?v=11';
 import {useAnimal,species} from './animals-state.mjs?v=26';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
 import {lifeContext,activityPlan} from '../role-life.mjs?v=3';
@@ -12,7 +12,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=52';
+import {mountIsland} from './scene.mjs?v=53';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=7';
 import {attachOutdoor} from './outdoor-ui.mjs?v=10';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=29';
@@ -137,7 +137,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  const refreshLook=()=>{characterLook=normalizeLook(currentIdentity()?.look??island.characterLook,currentIdentity()?.kind);world?.characterLook(characterLook)};
  identitySelect.onchange=()=>{world?.characterStopActivity();refreshLook()};
 
- function syncCharacter(){characterToggle.checked=island.characterEnabled!==false;if(identity)identitySelect.value=primaryKey;characterLook=normalizeLook(currentIdentity()?.look??island.characterLook,currentIdentity()?.kind);for(const el of lookControls)el.value=characterLook[el.dataset.look];world?.characterLook(characterLook);world?.characterEnable(characterToggle.checked);if(identity)world?.setPrimaryIdentity(currentIdentity().key);if(party)void party.sync()}
+ function syncCharacter(){characterToggle.checked=island.characterEnabled!==false;if(identity)identitySelect.value=primaryKey;characterLook=normalizeLook(currentIdentity()?.look??island.characterLook,currentIdentity()?.kind);for(const el of lookControls)el.value=characterLook[el.dataset.look];world?.characterLook(characterLook);world?.characterEnable(characterToggle.checked);if(identity)world?.setPrimaryIdentity(currentIdentity().key);if(party&&canvas.style.visibility==='visible')void party.sync()}
  syncCharacter();
  characterToggle.addEventListener('change',()=>{world?.characterEnable(characterToggle.checked);if(characterToggle.checked&&sessionAvatarMode==='mochi'&&!localSelected)characterPanel.open=true},{signal});
  for(const el of lookControls)el.addEventListener('input',()=>{characterLook=normalizeLook({...characterLook,[el.dataset.look]:el.value});world?.characterLook(characterLook)},{signal});
@@ -189,7 +189,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   if(!file||!world)return;
   localLoading=true;
   const id=++localRequest;localStatus.textContent='正在读取并校验本地 VRM…';localFile.disabled=true;
-  try{const info=await world.characterLocal(file);if(signal.aborted||id!==localRequest||!info)return;sessionMochiFile=file;sessionAvatarMode='mochi';pigRequest++;pigWorn=false;pigLoading=false;hairRequest++;hairWorn=false;hairLoading=false;localOptions(true);hairStatus.textContent='可导入铂金短发试装版。';if(!identity){restoreHairStyle();restorePigOutfit()}pigStatus.textContent='服装由当前身份的展柜统一管理。';refreshLook();if(showAfterImport)characterToggle.checked=true;world.characterEnable(characterToggle.checked);avatarMessage('');void party?.sync();localStatus.textContent='默认麻薯已加载 · '+info.boneCount+' 根人体映射骨骼。';
+  try{const info=await world.characterLocal(file);if(signal.aborted||id!==localRequest||!info)return;sessionMochiFile=file;sessionAvatarMode='mochi';pigRequest++;pigWorn=false;pigLoading=false;hairRequest++;hairWorn=false;hairLoading=false;localOptions(true);hairStatus.textContent='可导入铂金短发试装版。';if(!identity){restoreHairStyle();restorePigOutfit()}pigStatus.textContent='服装由当前身份的展柜统一管理。';characterLook=normalizeLook(currentIdentity()?.look??island.characterLook,currentIdentity()?.kind);await world.characterLook(characterLook);if(showAfterImport)characterToggle.checked=true;world.characterEnable(characterToggle.checked);avatarMessage('');if(canvas.style.visibility==='visible')void party?.sync();localStatus.textContent='默认麻薯已加载 · '+info.boneCount+' 根人体映射骨骼。';
    if(saveOnDevice){
     try{if(rememberBox.checked){await rememberMochi(file);sessionMochiRemembered=true;if(!signal.aborted&&id===localRequest)localStatus.textContent='麻薯已记住在本机，下次自动加载。'}else{await forgetMochi();sessionMochiRemembered=false;if(!signal.aborted&&id===localRequest)localStatus.textContent='麻薯已加载，仅本次页面使用。'}}
     catch(e){if(!signal.aborted&&id===localRequest)localStatus.textContent='麻薯已加载；本机保存失败，下次可能需要重选。'}
@@ -480,10 +480,10 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  async function updateResidence(key,kind='visit',hours=12){const before=island.household;let h;if(kind==='leave')h=leave(before,key);else{const r=invite(before,key,kind,identity.resolve(key,primaryKey),Date.now(),hours);if(!r.accept){announce(stage,r.reason);return false}h=r.household}characterToggle.checked=true;world.characterEnable(true);await commitIsland({...island,household:h,characterEnabled:true},[]);await party?.sync();void flushResidence();announce(stage,kind==='leave'?'已结束访问':kind==='stay'?'双方已同意停留':kind==='resident'?'双方已同意共同居住':'已邀请角色临时来访');return true}
  async function expireVisits(){const h=readHousehold(island.household);if(Object.keys(h.members).length!==Object.keys(island.household?.members??{}).length){await commitIsland({...island,household:h},[])}void flushResidence()}
 
- function persistPose(){const at=currentPose();if(!at)return;try{localStorage.setItem(poseKey,JSON.stringify({at,savedAt:Date.now()}));const h=party?.snapshot();if(h?.members)localStorage.setItem(poseKey+':residents',JSON.stringify(h.members))}catch{}}
+ function persistPose(){if(canvas.style.visibility!=='visible')return;const at=currentPose();if(!at)return;try{localStorage.setItem(poseKey,JSON.stringify({at,savedAt:Date.now()}));const h=party?.snapshot();if(h?.members)localStorage.setItem(poseKey+':residents',JSON.stringify(h.members))}catch{}}
  function useBackup(message){
   sessionAvatarMode='original';localOptions(false);world.characterOriginal();world.characterEnable(characterToggle.checked);
-  localStatus.textContent=message;avatarMessage(message);void party?.sync();
+  localStatus.textContent=message;avatarMessage(message);if(canvas.style.visibility==='visible')void party?.sync();
  }
  async function restoreDeviceAvatar(){
   if(!world||localLoading)return;const id=++localRequest;localLoading=true;localStatus.textContent='正在检查本机麻薯模型…';localFile.disabled=true;
@@ -495,13 +495,13 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   finally{if(!signal.aborted&&id===localRequest){localLoading=false;localFile.disabled=false}}
  }
  try{
-  world=mountIsland(stage,island,signal,showStatus,{playerControl:true,onManualMove:()=>party?.interrupt()});
+  world=mountIsland(stage,island,signal,showStatus,{playerControl:true,deferFirstFrame:true,onManualMove:()=>party?.interrupt()});
   if(identity)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>characterToggle.checked,asset:()=>sessionMochiFile,mode:()=>sessionAvatarMode,signal,offer:(...args)=>hud?.offer(...args),
    freePhoto:()=>stage.classList.contains('bePhotoTravel'),onExpired:expireVisits,canRun:()=>!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!sampleTimer&&!document.getElementById('beWardrobeOverlay')&&(!stage.classList.contains('beIslandPhotoMode')||stage.classList.contains('bePhotoTravel'))});
   hud=installHomeHUD({stage,identity,primary:()=>primaryKey,world:()=>world,party:()=>party,roster:()=>readHousehold(island.household).members,notice:m=>announce(stage,m),closePanels:()=>{closeTerrain();harvest?.clear();furniture?.close();interactions?.close();outdoor?.close();roleActions.hidden=true;locateList.hidden=true},viewMode:()=>viewMode,chooseView,settings,orientation:orientationButton,reset,decorate,locator,photoBar,signal,
    invite:updateResidence,asset:()=>sessionMochiFile,look:()=>characterLook});
-  renderHousehold();syncCharacter();chooseView('third');void restoreDeviceAvatar();
-  const poseTimer=setInterval(()=>{void flushResidence();decorate.hidden=!firstPerson||!world.indoorLocation();persistPose();const p=world?.characterSnapshot();if(p?.error)avatarMessage('人物加载失败：'+p.error+'；请在设置中重试。');},2000);
+  renderHousehold();syncCharacter();showStatus('正在恢复上次的位置与人物…',true);
+  const poseTimer=setInterval(()=>{if(canvas.style.visibility!=='visible')return;void flushResidence();decorate.hidden=!firstPerson||!world.indoorLocation();persistPose();const p=world?.characterSnapshot();if(p?.error)avatarMessage('人物加载失败：'+p.error+'；请在设置中重试。');},2000);
   for(const {key,member} of entry.departed)if(!pendingResidence.some(e=>e.action==='结束访问或居住'&&e.participants.includes(key)))queueResidence(key,'leave',member.until??Date.now(),member.position??island.characterPosition);
   let closedEntry=false;function closeEntry(){if(closedEntry)return;closedEntry=true;persistPose();for(const [key,m] of Object.entries(island.household?.members??{}))if(m.kind==='visit')queueResidence(key,'leave',Date.now(),world?.standingPose(key)??m.position);try{localStorage.setItem(poseKey+':residents',JSON.stringify(party?.snapshot()?.members??{}))}catch{}}
   window.addEventListener('pagehide',closeEntry,{signal});signal.addEventListener('abort',()=>{clearInterval(poseTimer);closeEntry()},{once:true});document.addEventListener('visibilitychange',()=>{if(document.hidden)persistPose()},{signal});
@@ -530,7 +530,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   furniture=createFurnitureApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,approach,onLifeAction:lifeAction,
    onNotice:message=>announce(stage,message)});
   async function tickLife(){
-   if(signal.aborted||document.hidden||dialog.open||saving||document.getElementById('beWardrobeOverlay')||stage.dataset.buildMode||sampleTimer||stage.classList.contains('beIslandPhotoMode')&&!stage.classList.contains('bePhotoTravel')||lifeBusy)return;
+   if(canvas.style.visibility!=='visible'||signal.aborted||document.hidden||dialog.open||saving||document.getElementById('beWardrobeOverlay')||stage.dataset.buildMode||sampleTimer||stage.classList.contains('beIslandPhotoMode')&&!stage.classList.contains('bePhotoTravel')||lifeBusy)return;
    lifeBusy=true;try{
    await party?.tick();if(stage.classList.contains('beIslandPhotoMode')||party?.hasMeeting())return;
    const snap=world.characterSnapshot(),p=currentIdentity();
@@ -600,8 +600,10 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    if(!signal.aborted)exit();
   };
   signal.addEventListener('abort',()=>clearInterval(rememberAnimals),{once:true});
-  canvas.style.visibility='visible';
-  showStatus('');
+  await restoreDeviceAvatar();if(signal.aborted)return;
+  // Restore camera only after the real body dimensions and saved floor are resolved.
+  if(characterToggle.checked){const deadline=performance.now()+8000;while(!signal.aborted&&!world.characterSnapshot().ready&&!world.characterSnapshot().error&&performance.now()<deadline)await new Promise(r=>setTimeout(r,80))}
+  if(signal.aborted)return;chooseView('third');world.readyFrame();canvas.style.visibility='visible';showStatus('');void party?.sync();
   if(migrationResult.migrated)announce(stage,'新版原创岛已启用；旧岛完整备份可在设置 → 岛屿与存档恢复');
   const migration=upgradeOfficialPresets(island,world.world);
   if(migration.changed&&island.map!==legacyMap)void commitIsland(migration.state,[],{landClear:true}).then(()=>{if(!signal.aborted)announce(stage,'已自动升级 '+migration.upgraded+' 栋旧住宅及官方图纸'+(migration.skipped?'，'+migration.skipped+' 栋因选址冲突暂保留原样':''))}).catch(error=>{if(!signal.aborted)announce(stage,'住宅升级失败：'+error.message)});
