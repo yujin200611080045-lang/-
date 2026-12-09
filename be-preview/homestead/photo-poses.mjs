@@ -1,5 +1,5 @@
 import * as T from '../park-vendor/three.module.js';
-export {photoPoses} from './pair-catalog.mjs';
+export {photoPoses} from './pair-catalog.mjs?v=2';
 export const expressions=[['auto','自然'],['happy','笑眼'],['shy','害羞'],['surprised','惊喜'],['laugh','大笑'],['neutral','平静']];
 const vec=(x,y,z)=>new T.Vector3(x,y,z);
 export function applyPhotoPose(actor,other,pose,i,t,weight,camera,gaze){

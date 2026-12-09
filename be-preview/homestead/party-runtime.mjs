@@ -1,8 +1,8 @@
 import {spontaneousIntent} from './interaction-intent.mjs';
 import {pairError} from './pair-errors.mjs';
 import {createCompanion} from './companion.mjs';
-import {pairActions} from './pair-animation.mjs';
-import {activityChoices,completedEvent,willingness} from './household.mjs?v=5';
+import {pairActions} from './pair-animation.mjs?v=4';
+import {activityChoices,completedEvent,willingness} from './household.mjs?v=6';
 import {lifeContext} from '../role-life.mjs?v=3';
 import {tileKey,cropStage,workFarm} from './farm-state.mjs?v=26';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
@@ -38,7 +38,7 @@ export function createPartyRuntime({world,identity,state,commit,record,notice,pr
    if(snap?.ready&&snap.mode!==mode()){restored=snap.at;world.removeResident(key);actors.delete(key);jobs.delete(key)}
    if(!world.actorKeys().includes(key)){
     if(mode()!=='original'&&!asset())continue;
-    try{if(await world.addResident(key,role.look,asset(),restored,mode()))actors.set(key,{look:appearance,next:now()+2000,last:'',day:''})}catch(e){notice(role.name+'：'+e.message)}
+    try{if(await world.addResident(key,role.look,asset(),restored,mode()))actors.set(key,{look:appearance,next:now()+2000,last:'',day:'',restore:roster()[key]?.activity??null})}catch(e){notice(role.name+'：'+e.message)}
    }else if(previous?.look!==appearance){await world.actorLook(key,role.look);actors.set(key,{next:now()+2000,last:'',day:'',...previous,look:appearance})}
   }
  }
@@ -162,6 +162,7 @@ export function createPartyRuntime({world,identity,state,commit,record,notice,pr
     if(job){await completeJob(key,job,snap,ctx);continue}
     if(meta.day!==ctx.day+':'+ctx.phase&&role.mode==='auto'){meta.day=ctx.day+':'+ctx.phase;const avail=await world.actorAvailable(key);if(await identity.decide(key,ctx,avail)){const next=identity.resolve(key).look;await world.actorLook(key,next);meta.look=JSON.stringify(next)}}
     if(busy(snap)||now()<meta.next)continue;
+    if(meta.restore){const previous=meta.restore;meta.restore=null;if(['休息','阅读','学习','睡觉'].includes(previous)&&(previous!=='睡觉'||ctx.phase==='sleep')){let resumed=false;for(const o of furnitureOptions(key,previous,role))if(startFurniture(key,o.r.id,previous)){resumed=true;break}if(resumed)continue}}
     if(offer&&!invitation&&now()-lastOffer>120000&&distance(snap.at,world.actorSnapshot(primary())?.at)<5){const act=spontaneousIntent(identity.resolve(key,primary()),ctx);if(act){lastOffer=now();invitation={key,act};offer(key,act,yes=>{invitation=null;if(yes&&!signal.aborted)void request(key,act)});meta.next=now()+30000;break}}
     meta.next=now()+18000+Math.random()*18000;startSolo(key,role,ctx,meta,snap);break;
    }
