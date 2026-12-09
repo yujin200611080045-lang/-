@@ -67,6 +67,7 @@ const fragment=`
   float foam=crest*smoothstep(-.35,.65,crossWave+bend*.33)*(sea?.37:.105);
   foam=max(foam,vCascade*(.26+.58*smoothstep(-.15,.85,crossWave+wave*.3)));
   color=mix(color,foamColor,foam);
+  if(!sea&&vCascade>.01)color=mix(color,vec3(.69,.87,.84),vCascade*smoothstep(.35,.85,crossWave)*.14);
   // Approximate sky reflection at grazing angles without an extra render pass.
   float grazing=1.-clamp(abs(cameraPosition.y-vPoint.y)/sqrt(max(d2,.01)),0.,1.);
   color=mix(color,vec3(.54,.77,.78),grazing*grazing*.12);
@@ -125,7 +126,7 @@ export function createWater(world,elevations,time){
  const oceanChunks=chunkSurface(ocean,oceanSurface.material,28);
  oceanChunks.root.visible=false;root.add(oceanSurface,oceanChunks.root);
 
- let spray=null,sprayGeo=null,sprayMat=null,sprayData=null,foamRings=null,ringGeo=null,ringMat=null;
+ let spray=null,sprayGeo=null,sprayMat=null,sprayData=null,foamRings=null,ringGeo=null,ringMat=null,inlandSurface=null,inlandChunks=null,fallPools=[],lastFx=-Infinity;
  if(world.terrain.experimental){
   const {ys,levels,edges,flows,shores,side,step}=world.terrain.grid;
   const positions=new Float32Array(ys.length*3),depth=new Float32Array(ys.length),cascade=new Float32Array(ys.length),indices=[];
@@ -145,7 +146,11 @@ export function createWater(world,elevations,time){
   }
   const inland=new THREE.BufferGeometry();
   inland.setAttribute('position',new THREE.BufferAttribute(positions,3));inland.setAttribute('floorHeight',new THREE.BufferAttribute(depth,1));inland.setAttribute('current',new THREE.BufferAttribute(flows,1));inland.setAttribute('cascade',new THREE.BufferAttribute(cascade,1));inland.setIndex(indices);inland.computeBoundingSphere();
-  root.add(surface(inland,time,false,firstPerson));
+  inlandSurface=surface(inland,time,false,firstPerson);inlandChunks=chunkSurface(inland,inlandSurface.material,48);
+  inlandChunks.root.visible=false;
+  for(const part of inlandChunks.root.children)part.renderOrder=2;
+  root.add(inlandSurface,inlandChunks.root);
+  fallPools=world.terrain.falls.map(f=>({...f,pool:world.terrain.waterAt(f.b.x,f.b.z)})).filter(f=>f.pool);
   sprayGeo=new THREE.BufferGeometry();sprayData=new Float32Array(world.terrain.falls.length*10*3);sprayGeo.setAttribute('position',new THREE.BufferAttribute(sprayData,3));
   // Small, soft round droplets; no billboard texture or high-overdraw fog volume.
   sprayMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},
@@ -197,11 +202,13 @@ export function createWater(world,elevations,time){
  const stamp=new THREE.Object3D();
  function update(position,profile,reduced){
   if(!spray)return;
-  spray.visible=!reduced&&position.zoom<65;foamRings.visible=spray.visible;if(!spray.visible)return;
+  const active=!reduced&&position.zoom<65;
+  if(!active){spray.visible=foamRings.visible=false;lastFx=-Infinity;return}
+  if(time.value-lastFx<.067)return;lastFx=time.value;
   let n=0,rings=0;const count=profile.density>.65?10:5;
-  for(const f of world.terrain.falls){
+  for(const f of fallPools){
    if(Math.hypot(f.b.x-position.x,f.b.z-position.z)>32)continue;
-   const pool=world.terrain.waterAt(f.b.x,f.b.z);if(!pool)continue;
+   const pool=f.pool;
    for(let i=0;i<2;i++){
     const t=(time.value*.48+i*.5)%1,r=.3+t*Math.min(1.2,f.width*.6);
     stamp.position.set(f.b.x,pool.level+.055,f.b.z);stamp.scale.set(r,1,r);stamp.updateMatrix();foamRings.setMatrixAt(rings++,stamp.matrix);
@@ -211,11 +218,11 @@ export function createWater(world,elevations,time){
     sprayData.set([f.b.x+Math.cos(a)*r,pool.level+.1+Math.sin(t*Math.PI)*1.2,f.b.z+Math.sin(a)*r],n*3);n++;
    }
   }
-  sprayGeo.setDrawRange(0,n);sprayGeo.attributes.position.needsUpdate=true;foamRings.count=rings;foamRings.instanceMatrix.needsUpdate=true;
+  spray.visible=n>0;foamRings.visible=rings>0;sprayGeo.setDrawRange(0,n);sprayGeo.attributes.position.needsUpdate=true;foamRings.count=rings;foamRings.instanceMatrix.needsUpdate=true;
  }
  function dispose(){
-  foamRings?.dispose();oceanChunks.dispose();ocean.dispose();oceanSurface.material.dispose();sprayGeo?.dispose();sprayMat?.dispose();
+  foamRings?.dispose();inlandChunks?.dispose();oceanChunks.dispose();ocean.dispose();oceanSurface.material.dispose();sprayGeo?.dispose();sprayMat?.dispose();
   for(const mesh of root.children){if(mesh.isMesh&&mesh!==oceanSurface){mesh.geometry.dispose();mesh.material.dispose()}}
  }
- return {root,dispose,update,setFirstPerson(value){firstPerson.value=value;oceanSurface.visible=!value;oceanChunks.root.visible=value}};
+ return {root,dispose,update,setFirstPerson(value){firstPerson.value=value;oceanSurface.visible=!value;oceanChunks.root.visible=value;if(inlandSurface){inlandSurface.visible=!value;inlandChunks.root.visible=value}}};
 }

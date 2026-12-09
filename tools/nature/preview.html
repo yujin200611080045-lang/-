@@ -1,8 +1,12 @@
 <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body,html,#stage,canvas{margin:0;width:100%;height:100%;overflow:hidden;display:block}#stage{position:relative}</style></head><body><div id="stage"><canvas tabindex="0"></canvas><div data-island-walk><span></span></div></div><script type="module">
 import {mountIsland} from '../../be-preview/homestead/scene.mjs';
 import {readIsland} from '../../be-preview/homestead/state.mjs';
-const state=readIsland(null,'low');
-if(new URLSearchParams(location.search).has('fixture')){
+const params=new URLSearchParams(location.search);
+let state=readIsland(null,'low');
+if(params.has('formal')){
+ state.map='original-v137';state.terrainEdits=[];
+ if(params.has('fixture')){const {formalFixture}=await import('./formal-fixture.mjs');state=formalFixture()}
+}else if(params.has('fixture')){
  const {listBuildingPresets}=await import('../../be-preview/homestead/build-presets.mjs');
  const {planRoomFurnishing}=await import('../../be-preview/homestead/furniture-state.mjs');
  const {createTerrain}=await import('../../be-preview/homestead/terrain.mjs');

@@ -3,7 +3,7 @@ import {localPoint,worldPoint,normalizeAngle} from './build-transform.mjs?v=1';
 import {describePlan,makeId} from './build-plan.mjs?v=4';
 import {canClearPlant,intersectVolumes,objectsInVolumes,siteVolumes} from './build-space.mjs?v=7';
 import {planSiteClear,spendMaterials,toolAvailable} from './harvest.mjs?v=10';
-import {readAnimals} from './animals-state.mjs?v=3';
+import {readAnimals} from './animals-state.mjs?v=4';
 import {readFarm,rekeyFarm} from './farm-state.mjs?v=1';
 import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=1';
 
@@ -11,7 +11,7 @@ export const landUse={pasture:'牧场',farm:'农田',flower:'花园',yard:'庭�
 export const tilledSize=.8;
 export const shelterRamp=.62;
 const houseBounds=new WeakMap();
-const isPoint=point=>Number.isFinite(point?.x)&&Number.isFinite(point?.z)&&Math.abs(point.x)<104&&Math.abs(point.z)<104;
+const isPoint=point=>Number.isFinite(point?.x)&&Number.isFinite(point?.z)&&Math.abs(point.x)<140&&Math.abs(point.z)<140;
 const isId=id=>typeof id==='string'&&id.length>0&&id.length<100;
 const bounded=(number,low,high,fallback)=>Number.isFinite(number)?clamp(number,low,high):fallback;
 export function readOutdoor(saved){
@@ -107,16 +107,16 @@ export function outdoorReport(world,state,row,skipId){
  if(profile){
   if(profile.length<2.6||profile.length>18)return {error:'两岸距离需要在 2.6–18 米之间',clear:[]};
   const [a,b]=row.points;
-  if([a,b].some(p=>{const s=world.terrain.sample(p.x,p.z);return s.shore<.5||s.wet<.32||s.y<.2}))return {error:'桥头要落在两岸的干地上',clear:[]};
+  if([a,b].some(p=>{const s=world.terrain.sample(p.x,p.z);return s.shore<.5||s.wet<.32||s.y<.2||world.terrain.experimental&&s.waterLevel!==null}))return {error:'桥头要落在两岸的干地上',clear:[]};
   const probes=sampleLine(a,b,.24);
   let crossing=false;
   for(let i=1;i<probes.length-1;i++){
    const t=i/(probes.length-1),p=probes[i],s=world.terrain.sample(p.x,p.z);
-   const water=channelAt(p.x,p.z);
-   const wet=s.wet<-.13;
+   const water=world.terrain.experimental?world.terrain.waterAt(p.x,p.z):channelAt(p.x,p.z);
+   const wet=world.terrain.experimental?!!water:s.wet<-.13;
    if(wet&&s.shore<.3)return {error:'桥面不能伸向外海',clear:[]};
    if(wet)crossing=true;
-   const level=pondDistance(p.x,p.z)<-.15?3.85:water.level;
+   const level=world.terrain.experimental?water?.level:pondDistance(p.x,p.z)<-.15?3.85:water.level;
    if(wet&&profile.deck(t)<level+.105)return {error:'桥面过低，请选高一点的桥头或增加拱度',clear:[]};
    if(groundHeight(world.terrain,p.x,p.z)>profile.deck(t)+.12)return {error:'桥面穿入地形，请重新选择桥头',clear:[]};
   }
@@ -129,7 +129,7 @@ export function outdoorReport(world,state,row,skipId){
    const [x,z]=worldPoint({...p,angle:segment.angle},side*(category==='fence'?.12:row.width*.48),0);return {x,z};
   })));
   const terrain=probes.map(p=>world.terrain.sample(p.x,p.z));
-  if(terrain.some(t=>t.shore<.35||t.wet<.12||t.y<.16))return {error:'请选择陆地上的位置',clear:[]};
+  if(terrain.some(t=>t.shore<.35||t.wet<.12||t.y<.16||world.terrain.experimental&&t.waterLevel!==null))return {error:'请选择陆地上的位置',clear:[]};
   if(entry.size&&Math.max(...terrain.map(t=>t.y))-Math.min(...terrain.map(t=>t.y))>.85)return {error:'这里坡度太大',clear:[]};
  }
  return {error:'',clear};

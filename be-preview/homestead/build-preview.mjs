@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {createBuildAssets,createHouse} from './build-geometry.mjs?v=5';
+import {createBuildAssets,createHouse} from './build-geometry.mjs?v=7';
 import {describePlan} from './build-plan.mjs?v=4';
 
 function createPreviewRenderer(canvas,preserveDrawingBuffer=false){

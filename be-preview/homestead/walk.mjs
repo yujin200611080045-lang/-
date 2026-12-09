@@ -124,7 +124,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   return changed;
  }
  function placement(){
-  return {x,z,feet,zoom:0,firstPerson:true,facing:Math.round(yaw/(Math.PI/4)+8)%8};
+  return {x,z,feet,zoom:0,firstPerson:true,yaw,facing:Math.round(yaw/(Math.PI/4)+8)%8};
  }
  function centerStick(){
   axisX=0;axisY=0;movePointer=undefined;

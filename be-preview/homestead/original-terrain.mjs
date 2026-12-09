@@ -1,3 +1,4 @@
+import {applyTerrainEdits} from './terrain-edit.mjs?v=1';
 // Experimental island v2. Deterministic authored watershed, no third-party island
 // mesh and no access to player saves. All distances/heights in metres.
 import {hash,noise,smooth,clamp} from './terrain.mjs?v=8';
@@ -85,7 +86,7 @@ function hydrology(x,z){
  }
  return best;
 }
-export function createOriginalTerrain(seed){
+export function createOriginalTerrain(seed,edits=[]){
  const {extent,segments}=islandSize,step=2*extent/segments,side=segments+1,size=side*side;
  const ys=new Float32Array(size),shores=new Float32Array(size),patches=new Float32Array(size),levels=new Float32Array(size),edges=new Float32Array(size),flows=new Float32Array(size);
  levels.fill(NaN);edges.fill(999);
@@ -126,16 +127,17 @@ export function createOriginalTerrain(seed){
   ys[k]=v.y;shores[k]=v.shore;patches[k]=v.patch;
   if(v.water&&v.water.edge<11&&v.shore>-7){levels[k]=v.water.level;edges[k]=v.water.edge;flows[k]=v.water.flow}
  }
+ const baseYs=edits.length?applyTerrainEdits(ys,shores,edges,side,step,extent,edits):ys;
  function interp(array,i,j,u,v){
   const k=j*side+i,a=array[k],b=array[k+1],c=array[k+side],d=array[k+side+1];
   return u+v<1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
  }
- function sample(x,z){
+ function sample(x,z,heights=ys){
   const ix=(x+extent)/step,iz=(z+extent)/step,i=Math.floor(ix),j=Math.floor(iz);
   if(i<0||j<0||i>=segments||j>=segments)return {y:-16,shore:-40,wet:99,patch:.5,ridge:0,slope:0,biome:'ocean',moisture:0};
-  const u=ix-i,v=iz-j,k=j*side+i, y=interp(ys,i,j,u,v),shore=interp(shores,i,j,u,v),patch=interp(patches,i,j,u,v);
-  const slope=Math.hypot(ys[k+1]-ys[k],ys[k+side]-ys[k])/step; // actual mesh slope, used by walking
-  const normalSlope=Math.hypot(ys[j*side+Math.min(i+1,segments)]-ys[j*side+Math.max(0,i-1)],ys[Math.min(j+1,segments)*side+i]-ys[Math.max(0,j-1)*side+i])/(2*step);
+  const u=ix-i,v=iz-j,k=j*side+i, y=interp(heights,i,j,u,v),shore=interp(shores,i,j,u,v),patch=interp(patches,i,j,u,v);
+  const slope=Math.hypot(heights[k+1]-heights[k],heights[k+side]-heights[k])/step; // actual mesh slope, used by walking
+  const normalSlope=Math.hypot(heights[j*side+Math.min(i+1,segments)]-heights[j*side+Math.max(0,i-1)],heights[Math.min(j+1,segments)*side+i]-heights[Math.max(0,j-1)*side+i])/(2*step);
   const wet=interp(edges,i,j,u,v),level=interp(levels,i,j,u,v);
   const water=shore>0&&wet<.2&&Number.isFinite(level)&&level-y>.08;
   const moisture=clamp(1-smooth(0,19,wet)*.65+patch*.08);
@@ -149,5 +151,5 @@ export function createOriginalTerrain(seed){
   for(let z=-extent;z<extent;z+=3)for(let x=-extent;x<extent;x+=3){const s=sample(x,z);if(s.shore>0)biomes[s.biome]=(biomes[s.biome]??0)+1}
   return {waterRatio:wet/land,landArea:land*step*step,waterArea:wet*step*step,maxElevation:high,biomes,lakes:lakes.length,streams:routes.length,waterfalls:falls.length};
  }
- return {...islandSize,experimental:true,platforms,sample,waterAt,hydrology,waterDistance:(x,z)=>Math.min(Math.abs(hydrology(x,z)?.edge??999),Math.abs(sample(x,z).shore)),lakes,falls,routes,grid:{ys,shores,levels,edges,flows,side,step},survey};
+ return {...islandSize,experimental:true,platforms,sample,baseSample:(x,z)=>sample(x,z,baseYs),waterAt,hydrology,waterDistance:(x,z)=>Math.min(Math.abs(hydrology(x,z)?.edge??999),Math.abs(sample(x,z).shore)),lakes,falls,routes,grid:{ys,shores,levels,edges,flows,side,step},survey};
 }

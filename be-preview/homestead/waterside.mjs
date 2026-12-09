@@ -29,9 +29,9 @@ function geometry(kind){
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));geo.computeVertexNormals();return geo;
 }
-export function createWaterside(world){
+export function createWaterside(world,covered=()=>false){
  const root=new THREE.Group(),batches=new Map(),geometries=new Map(),material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),stoneMat=new THREE.MeshLambertMaterial({color:'#a49e84'});
- const placements=watersidePlacements(world.terrain,world.seed),dummy=new THREE.Object3D(),lowBins=new Map(),lowMeshes=[];
+ const placements=watersidePlacements(world.terrain,world.seed).filter(p=>!covered(p)),dummy=new THREE.Object3D(),lowBins=new Map(),lowMeshes=[];
  const position=new THREE.Vector3(),normal=new THREE.Vector3(),normalMatrix=new THREE.Matrix3(),rockColor=new THREE.Color('#a49e84');
  for(const p of placements){const x=Math.floor(p.x/32),z=Math.floor(p.z/32),key=p.kind+':'+x+':'+z;if(!batches.has(key))batches.set(key,{kind:p.kind,x:(x+.5)*32,z:(z+.5)*32,rows:[]});batches.get(key).rows.push(p)}
  for(const batch of batches.values()){

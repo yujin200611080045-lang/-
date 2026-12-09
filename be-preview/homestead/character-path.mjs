@@ -1,4 +1,4 @@
-import {walkingContact} from './walk-contact.mjs?v=1';
+import {walkingContact} from './walk-contact.mjs?v=5';
 // A small, bounded A* search in world metres, with vertical contact carried in each node.
 export function characterPath(world,start,target,{step=.16,maxNodes=18000,height=1.2,radius=.18}={}){
  const key=(i,j,feet)=>i+','+j+','+Math.round(feet*20);

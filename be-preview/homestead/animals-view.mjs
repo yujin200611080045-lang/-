@@ -1,8 +1,8 @@
 import {createPetResources} from './pet-resources.mjs?v=2';
 import * as THREE from '../park-vendor/three.module.js';
-import {animalMood,species} from './animals-state.mjs?v=3';
-import {insideRegion,fenceRegions} from './outdoor-regions.mjs?v=3';
-import {walkingContact} from './walk-contact.mjs?v=3';
+import {animalMood,species} from './animals-state.mjs?v=4';
+import {insideRegion,fenceRegions} from './outdoor-regions.mjs?v=4';
+import {walkingContact} from './walk-contact.mjs?v=5';
 import {channelAt,pond,pondDistance} from './terrain.mjs?v=6';
 import {worldPoint} from './build-transform.mjs?v=1';
 
@@ -47,8 +47,8 @@ export function createAnimals(scene,world,petAssets=createPetResources()){
   }
   const land=world.terrain.sample(x,z);
   if(animal.row.kind==='duck'&&land.wet<-.12&&land.shore>1){
-   const y=pondDistance(x,z)<0?pond.level:channelAt(x,z).level;
-   return {feet:y-.14,mode:'swim'};
+   const y=world.terrain.experimental?world.terrain.waterAt(x,z)?.level:pondDistance(x,z)<0?pond.level:channelAt(x,z).level;
+   if(Number.isFinite(y))return {feet:y-.14,mode:'swim'};
   }
   return walkingContact(world,x,z,feet,type.pet?{height:animal.row.kind==='cat'?.45:.59,radius:.15,ignoreFurniture:animal.bedId}:undefined);
  }

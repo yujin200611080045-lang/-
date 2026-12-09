@@ -154,10 +154,13 @@ export function createWildlife(scene,world,changed=()=>{}){
  function update(dt,time,player,profile,reduced){
   for(const actor of actors){
    const d=distance(actor,player);
-   actor.node.visible=d<(player.firstPerson?profile.far:Math.min(50,profile.far))&&player.zoom<70;
+   // An ample rear margin avoids loading and animating actors entirely behind
+   // the first-person camera. Stay logically present; resume on approach/turn.
+   const rear=experimental&&player.firstPerson&&d>13&&Number.isFinite(player.yaw)&&((actor.x-player.x)*Math.sin(player.yaw)-(actor.z-player.z)*Math.cos(player.yaw))/d<-.65;
+   actor.node.visible=!rear&&d<(player.firstPerson?profile.far:Math.min(50,profile.far))&&player.zoom<70;
    if(!actor.node.visible)continue;
    bind(actor);actor.elapsed+=dt;
-   const tick=actor.elapsed;if(d>25&&tick<.16)continue;actor.elapsed=0;
+   const tick=actor.elapsed;if(d>25&&tick<.24||actor.kind==='duck'&&d>12&&tick<.12)continue;actor.elapsed=0;
    actor.rig?.setDistance(d);
    if(reduced)continue;
    if(actor.next<=time)choose(actor,player,time);
