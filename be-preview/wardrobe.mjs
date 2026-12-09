@@ -1,6 +1,6 @@
 import * as T from './park-vendor/three.module.js';
-import {normalizeLook} from './avatar-look.mjs?v=3';
-import {loadLocalMochi} from './homestead/local-vrm.mjs?v=12';
+import {normalizeLook} from './avatar-look.mjs?v=4';
+import {loadLocalMochi} from './homestead/local-vrm.mjs?v=13';
 import {restoreMochi,restorePig,restoreSailor,rememberSailor} from './homestead/mochi-device.mjs?v=4';
 
 const get=id=>document.getElementById(id),preview=get('preview');
@@ -20,8 +20,9 @@ function sync(){
  get('hairColor').value=look['mochi'+part+'Color'];get('hairColor').disabled=get('resetHair').disabled=modelDisabled||!hairReady;
  get('resetFace').disabled=modelDisabled;
  for(const b of outfitButtons){b.disabled=modelDisabled||pigLoading||(b.dataset.outfit==='pig'&&!pigFile)||(b.dataset.outfit==='sailor'&&!sailorFile);b.setAttribute('aria-pressed',String(b.dataset.outfit===look.mochiOutfit))}
- get('sailorAvailability').textContent=sailorFile?'白蓝款 · 本机已备妥':'等待本机私有资源';
+ get('sailorAvailability').textContent=sailorFile?'白蓝 / 粉 / 黑 · 本机已备妥':'等待本机私有资源';
  get('sailorParts').hidden=look.mochiOutfit!=='sailor';get('sailorSyncRow').hidden=Boolean(sailorFile);
+ for(const b of document.querySelectorAll('[data-sailor-color]')){b.disabled=modelDisabled||pigLoading||!sailorFile;b.setAttribute('aria-pressed',String(b.dataset.sailorColor===look.mochiSailorColor))}
  get('addSailor').disabled=modelDisabled||pigLoading;
  for(const b of document.querySelectorAll('[data-sailor]')){b.disabled=modelDisabled||pigLoading;b.setAttribute('aria-pressed',String(look.mochiSailorParts[b.dataset.sailor]!==false))}
  get('pigAvailability').textContent=pigFile?'本机已备妥 · 试穿版':'本机资源尚未同步';
@@ -37,9 +38,9 @@ async function applyOutfit(){
  if(choice==='base'){if(worn!=='base')model.undress();worn='base';sync();return}
  const file=choice==='sailor'?sailorFile:pigFile;
  if(!file){if(worn!=='base')model.undress();worn='base';get('skinStatus').textContent='该服装的本机资源尚未同步，暂显示基础装。';return}
- if(worn===choice){if(choice==='sailor')model.setSailorParts(look.mochiSailorParts);return}
+ if(worn===choice){if(choice==='sailor'){try{model.setSailorColor(look.mochiSailorColor);model.setSailorParts(look.mochiSailorParts)}catch(e){get('skinStatus').textContent='配色加载失败：'+e.message}}return}
  pigLoading=true;sync();
- try{model.undress();worn='base';const ok=choice==='sailor'?await model.wearSailor(file,look.mochiSailorParts):await model.wear(file);if(ok){worn=choice;get('skinStatus').textContent=choice==='sailor'?'原版水手服 · 已适配鞋袜和配饰':'帽子佩戴时暂时隐藏发型。'}}
+ try{model.undress();worn='base';const ok=choice==='sailor'?await model.wearSailor(file,look.mochiSailorParts,look.mochiSailorColor):await model.wear(file);if(ok){worn=choice;get('skinStatus').textContent=choice==='sailor'?'原版水手服 · 已适配鞋袜和配饰':'帽子佩戴时暂时隐藏发型。'}}
  catch(e){look.mochiOutfit='base';get('skinStatus').textContent='服装试穿失败：'+e.message}
  finally{pigLoading=false;sync()}
 }
@@ -67,9 +68,18 @@ for(const key of fields)get(key).oninput=e=>{look[key]=e.target.value;get('skinS
 get('resetFace').onclick=()=>{look.mochiSkin=look.mochiIris='#ffffff';sync()};
 for(const b of outfitButtons)b.onclick=()=>{look.mochiOutfit=b.dataset.outfit;get('skinStatus').textContent='';sync();applyOutfit()};
 for(const b of document.querySelectorAll('[data-sailor]'))b.onclick=()=>{const key=b.dataset.sailor;look.mochiSailorParts={...look.mochiSailorParts,[key]:!look.mochiSailorParts[key]};model?.setSailorParts(look.mochiSailorParts);sync()};
+for(const b of document.querySelectorAll('[data-sailor-color]'))b.onclick=async()=>{
+ const prev=look.mochiSailorColor,color=b.dataset.sailorColor;
+ if(pigLoading||worn!=='sailor'||prev===color)return;
+ pigLoading=true;get('skinStatus').textContent='正在切换配色…';sync();
+ await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
+ try{model.setSailorColor(color);look.mochiSailorColor=color;get('skinStatus').textContent=color==='white'?'已恢复白蓝原色':'已切换本机配色'}
+ catch(e){get('skinStatus').textContent='配色加载失败：'+e.message}
+ finally{pigLoading=false;sync()}
+};
 get('addSailor').onclick=()=>get('sailorFile').click();
 get('sailorFile').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file||!model||pigLoading)return;
- pigLoading=true;sync();try{model.undress();worn='base';if(await model.wearSailor(file,look.mochiSailorParts)){sailorFile=file;worn='sailor';look.mochiOutfit='sailor';await rememberSailor(file);get('skinStatus').textContent='水手服已保存在本机。'}}catch(err){get('skinStatus').textContent='资源准备失败：'+err.message}finally{pigLoading=false;sync()}};
+ pigLoading=true;sync();try{model.undress();worn='base';if(await model.wearSailor(file,look.mochiSailorParts,look.mochiSailorColor)){sailorFile=file;worn='sailor';look.mochiOutfit='sailor';await rememberSailor(file);get('skinStatus').textContent='水手服已保存在本机。'}}catch(err){get('skinStatus').textContent='资源准备失败：'+err.message}finally{pigLoading=false;sync()}};
 
 for(const b of viewButtons)b.onclick=()=>{targetAngle=views[b.dataset.view];for(const other of viewButtons)other.setAttribute('aria-pressed',String(other===b))};
 get('zoom').onclick=()=>{zoom=!zoom;get('zoom').setAttribute('aria-pressed',String(zoom));refreshCamera()};

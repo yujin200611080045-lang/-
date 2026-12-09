@@ -1,5 +1,6 @@
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
+import {SAILOR_COLORS,recolorPixels,hasSailorPalette} from './sailor-palette.mjs?v=1';
 
 // Verified private candidate only. The actual garment is never fetched from a public URL.
 export const SAILOR_SHA256='8b358390596f8e8f0b2f3977c048df36c854fe115c095b51eca65c80df69a285';
@@ -42,9 +43,13 @@ export async function fitLocalSailor(file,avatar){
  const geometry=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
  for(const mesh of meshes){geometry.add(mesh.geometry);skeletons.add(mesh.skeleton);for(const mat of [].concat(mesh.material)){materials.add(mat);for(const val of Object.values(mat))if(val?.isTexture)textures.add(val)}}
  let unmask=null,disposed=false;
+ const originalMaps=new Map([...materials].map(m=>[m,m.map]));
+ const colorMaps=new Map();
+ let currentColor='white';
  function dispose(){
   if(disposed)return;disposed=true;unmask?.();unmask=null;for(const mesh of meshes)mesh.removeFromParent();
   for(const bone of extras)bone.removeFromParent();
+  for(const maps of colorMaps.values())for(const t of maps.values())t.dispose();colorMaps.clear();
   for(const s of skeletons)s.dispose();for(const g of geometry)g.dispose();for(const m of materials)m.dispose();for(const t of textures){t.dispose();t.source?.data?.close?.()}
  }
  try{
@@ -80,7 +85,30 @@ export async function fitLocalSailor(file,avatar){
    if(shoes&&!unmask)unmask=maskFeet(bodyMeshes);
    if(!shoes&&unmask){unmask();unmask=null}
   }
+  function setColor(color='white'){
+   if(disposed||color===currentColor)return;
+   if(!SAILOR_COLORS.includes(color))throw Error('未知水手服配色');
+   let maps=colorMaps.get(color);
+   if(color!=='white'&&!maps){
+    maps=new Map();
+    try{
+     for(const [mat,original] of originalMaps){
+      if(!original||!hasSailorPalette(color,mat.name))continue;
+      const image=original.image,w=image?.width,h=image?.height;
+      if(!w||!h)throw Error('本机水手服贴图无法读取');
+      const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
+      const pixels=ctx.getImageData(0,0,w,h);recolorPixels(color,mat.name,pixels.data,w,h);ctx.putImageData(pixels,0,0);
+      const texture=original.clone();texture.source=new T.Source(canvas);texture.needsUpdate=true;maps.set(mat,texture);
+     }
+     if(maps.size!==8)throw Error('水手服配色材质不完整');
+     colorMaps.set(color,maps);
+    }catch(e){for(const t of maps.values())t.dispose();throw e}
+   }
+   for(const [mat,original] of originalMaps){mat.map=maps?.get(mat)??original;mat.needsUpdate=true}
+   currentColor=color;
+  }
   setParts();
-  return {hideHair:false,setParts,dispose,info:{meshCount:meshes.length,addedBones:extras.length}};
+  return {hideHair:false,setParts,setColor,dispose,info:{meshCount:meshes.length,addedBones:extras.length}};
  }catch(e){dispose();throw e}
 }

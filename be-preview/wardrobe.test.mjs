@@ -21,3 +21,24 @@ test('sailor outfit persists five independently selected parts without changing 
  assert.equal(look.mochiOutfit,'sailor');assert.deepEqual(look.mochiSailorParts,{top:true,bottom:true,shoes:false,hat:false,accessories:true});
  assert.deepEqual(normalizeLook(look),look);
 });
+test('sailor colors survive save and older looks retain white',()=>{
+ assert.equal(normalizeLook({}).mochiSailorColor,'white');
+ for(const color of ['pink','black','white']){
+  const look=normalizeLook({mochiOutfit:'sailor',mochiSailorColor:color,mochiSailorParts:{hat:false}});
+  assert.equal(look.mochiSailorColor,color);assert.equal(look.mochiSailorParts.hat,false);
+  assert.deepEqual(normalizeLook(look),look);
+ }
+ assert.equal(normalizeLook({mochiSailorColor:'invalid'}).mochiSailorColor,'white');
+});
+import {recolorPixels,hasSailorPalette} from './homestead/sailor-palette.mjs';
+test('local palette retains alpha, leaves unsupported materials unchanged, and generates distinct colors',()=>{
+ const name='N00_007_01_Tops_01_CLOTH_01 (Instance)';
+ const white=new Uint8ClampedArray([247,247,247,255,153,188,231,128,12,34,56,0]);
+ const pink=white.slice(),black=white.slice();
+ assert.equal(hasSailorPalette('pink',name),true);
+ assert.equal(recolorPixels('pink',name,pink,3,1),true);
+ assert.equal(recolorPixels('black',name,black,3,1),true);
+ assert.notDeepEqual(pink,black);
+ for(const a of [pink,black]){assert.equal(a[3],255);assert.equal(a[7],128);assert.deepEqual(a.slice(8),white.slice(8))}
+ const original=white.slice();assert.equal(recolorPixels('pink','accessory',original,3,1),false);assert.deepEqual(original,white);
+});
