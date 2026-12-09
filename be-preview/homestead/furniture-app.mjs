@@ -47,6 +47,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  let houseId=null,floor=0,mode='',tab='warehouse',category='',query='',selection='',draft=null,lastScreen=null,busy=false,drag=null;
  let grid=false,wall=false,positionStep=.01,angleStep=1,undo=[],redo=[],pointer=null;
  const contacts=new Set();
+ const selected=new Set();let multi=false;
  const actionPanel=make('section',null,{class:'beHouseActions',hidden:'','aria-label':'家具生活交互'});stage.append(actionPanel);
  let activeFurniture=null;
  function closeActions(){activeFurniture=null;actionPanel.hidden=true;actionPanel.replaceChildren()}
@@ -73,7 +74,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  function open(target,index=0){
   close();enterOverview();
   floor=index;houseId=target?.id??null;mode=target?'decorate':'craft';tab=target?'warehouse':'craft';selection='';query='';category='';
-  undo=[];redo=[];drawer.open=true;root.hidden=false;stage.dataset.buildMode='furniture';
+  undo=[];redo=[];selected.clear();multi=false;drawer.open=true;root.hidden=false;stage.dataset.buildMode='furniture';
   if(target){stage.dataset.inHouse='true';scene.enterInterior(house(),floor,'cut')}
   updateStatus();render();
  }
@@ -183,6 +184,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    const back=button('撤销','undo'),forward=button('重做','redo');
    back.disabled=!undo.length||!!draft;forward.disabled=!redo.length||!!draft;
    actions.append(back,forward);
+   if(!draft){actions.append(button(multi?'退出多选':'多选家具','multi'));if(multi){actions.append(make('span','已选 '+selected.size+' 件'));for(const [id,label] of [['x-','←'],['x+','→'],['z-','↑'],['z+','↓'],['spaceX','横向等距'],['spaceZ','纵向等距']]){const b=button(label,'group:'+id);b.disabled=selected.size<2;actions.append(b)}actions.append(select('移动步长',[[.01,'1 cm'],[.05,'5 cm'],[.1,'10 cm']],positionStep))}}
    if(draft){
     const accept=button('确认','confirm');accept.disabled=!draft.placement||root.classList.contains('beFurnishInvalid');
     actions.append(button('取消','cancel'),accept);
@@ -257,7 +259,8 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    action.append(image,make('strong',spec.name));
    const stocked=inWarehouse(storage,spec.id).length;
    const caption=tab==='craft'?'可制作 '+canCraftFurniture(inventory,spec)+' 件':tab==='warehouse'?'库存 '+stocked:'移动或改色';
-   action.append(make('span',caption));element.append(action);
+   if(placed&&multi)action.setAttribute('aria-pressed',String(selected.has(id)));
+   action.append(make('span',placed&&multi?(selected.has(id)?'已选中':'点击选中'):caption));element.append(action);
    if(tab==='warehouse'&&mode==='decorate'){
     const variants=inWarehouse(storage,spec.id);
     if(variants.length>1&&variants.some(row=>Object.keys(row.materials).length)){
@@ -336,7 +339,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   if(field==='角度步长'){angleStep=Number(element.value);return}
   if(field==='分类'){category=element.value;renderCards();return}
   if(field==='楼层'){
-   clearDraft();floor=Number(element.value);scene.enterInterior(house(),floor,'cut');updateStatus();render();return;
+   clearDraft();selected.clear();floor=Number(element.value);scene.enterInterior(house(),floor,'cut');updateStatus();render();return;
   }
   if(field==='网格吸附')grid=element.checked;
   if(field==='贴墙吸附')wall=element.checked;
@@ -349,6 +352,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   if(!trigger||busy)return;
   const [action,id]=trigger.dataset.furnishAction.split(':');
   if(action==='close'){close();return}
+  if(action==='multi'){multi=!multi;selected.clear();if(multi){tab='placed';drawer.open=true}render();return}
   if(action==='walk'){
    const start=scene.indoorWalkPoint(house(),floor);
    if(!start){updateStatus('这一层没有可进入的空地');return}
@@ -357,7 +361,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   if(action==='cancel'){clearDraft();updateStatus();render();return}
   if(action==='tab'){tab=id;selection='';renderCatalog();return}
   if(action==='item'){
-   if(tab==='placed'){start(getFurniture().items.find(row=>row.id===id));return}
+   if(tab==='placed'){if(multi){const row=getFurniture().items.find(row=>row.id===id);if(row?.placement&&furnitureCatalog[row.modelId]?.placement==='floor'){if(selected.has(id))selected.delete(id);else selected.add(id);render()}else updateStatus('组合操作仅支持落地家具');return}start(getFurniture().items.find(row=>row.id===id));return}
    if(tab==='warehouse'){
     if(mode==='decorate'){
      const rows=inWarehouse(getFurniture(),id);
@@ -382,7 +386,10 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const controls=buttons().filter(item=>!item.disabled);controls.forEach(item=>{item.disabled=true});busy=true;
   let failed=false;
   try{
-   if(action==='craft'){
+   if(action==='group'&&multi&&!draft){
+    const furniture=getFurniture(),rows=itemsFor(furniture,houseId,currentSlot().level.id).filter(row=>selected.has(row.id)&&furnitureCatalog[row.modelId]?.placement==='floor');if(rows.length<2)throw Error('至少选择两件落地家具');
+    const axis=id==='spaceX'?'x':id==='spaceZ'?'z':id[0];const ordered=rows.slice().sort((a,b)=>a.placement[axis]-b.placement[axis]);const first=ordered[0].placement[axis],last=ordered.at(-1).placement[axis];const edits=new Map(ordered.map((row,i)=>[row.id,{...row,placement:{...row.placement,[axis]:round(id.startsWith('space')?first+(last-first)*i/(ordered.length-1):row.placement[axis]+(id[1]==='+'?1:-1)*positionStep)}}]));const next={...furniture,items:furniture.items.map(row=>edits.get(row.id)??row)};for(const row of edits.values()){const issue=placementWithChildrenError(row,house(),next.items);if(issue)throw Error(issue)}await persist(next);updateStatus('组合布局已保存');
+   }else if(action==='craft'){
     const input=trigger.parentElement.querySelector('[data-furnish-count]');
     await commit(craftFurniture(state(),id,Number(input.value)),[]);
     updateStatus('已制作并存入家具仓库');
@@ -453,6 +460,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    return;
   }
   const hit=scene.pickFurniture(event.clientX,event.clientY,{buildingId:houseId,levelId:currentSlot()?.level.id});
+  if(hit&&multi){if(furnitureCatalog[hit.row.modelId]?.placement==='floor'){if(selected.has(hit.row.id))selected.delete(hit.row.id);else selected.add(hit.row.id);render()}return}
   if(hit&&!event.shiftKey){start(hit.row);drag=event.pointerId;scene.setFurnitureDrag(true)}
  },{signal});
  canvas.addEventListener('pointermove',event=>{
