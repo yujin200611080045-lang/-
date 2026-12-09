@@ -2,6 +2,7 @@ import * as THREE from '../park-vendor/three.module.js';
 import {hash} from './terrain.mjs?v=6';
 import {addPaint} from './paint.mjs?v=6';
 import {isHarvestable} from './harvest.mjs?v=10';
+import {ecologyClimate} from './ecology.mjs?v=2';
 
 const pigments={
  grass:['#8fa752','#a1ae58','#788e43','#a8b766','#839f51','#b1b967'],
@@ -131,9 +132,10 @@ function blossoms(detail=true){
 
 export function createVegetation(world,time,dropsOnly=false){
  const root=new THREE.Group(),overheadGroup=new THREE.Group(),walkGroup=new THREE.Group();
- const allBatches=new Map(),regions=new Map(),grassChunks=[],scenery=[];
+ const allBatches=new Map(),regions=new Map(),grassChunks=[],scenery=[],overviewGrass=[];
  const handles=new Map(),dropBatches=new Map(),dropMeshes=[];
- let batches,plantId,selected;
+ let batches,plantId,selected,lastCamera,lastProfile,diagnostic={};
+ const poses=new Map(),growthMatrix=new THREE.Matrix4(),scaleMatrix=new THREE.Matrix4();
  const hidden=new THREE.Matrix4().makeTranslation(0,-800,0);
  const transformed=new THREE.Matrix4();
  const originalColor=new THREE.Color(),highlightColor=new THREE.Color('#ffe8a0');
@@ -142,13 +144,16 @@ export function createVegetation(world,time,dropsOnly=false){
   const handle={mesh,index};
   if(!handles.has(id))handles.set(id,[]);
   handles.get(id).push(handle);
-  if(!world.isActive(world.objects.get(id)))poseHandle(handle,hidden);
+  poseHandle(handle,poses.get(id)??(world.isActive(world.objects.get(id))?null:hidden));
   if(id===selected)tint(handle,true);
  }
  function poseHandle(handle,matrix){
   const {mesh,index}=handle;
   if(!handle.base){handle.base=new THREE.Matrix4();mesh.getMatrixAt(index,handle.base)}
-  mesh.setMatrixAt(index,matrix?transformed.multiplyMatrices(matrix,handle.base):handle.base);
+  const o=world.objects.get(mesh.userData.ids[index]),growth=o&&!o.parent?(world.plantGrowth?.(o.id)??1):1;
+  let base=handle.base;
+  if(growth<1&&o){growthMatrix.makeTranslation(o.x,o.y,o.z).multiply(scaleMatrix.makeScale(growth,growth,growth)).multiply(scaleMatrix.makeTranslation(-o.x,-o.y,-o.z)).multiply(base);base=growthMatrix}
+  mesh.setMatrixAt(index,matrix?transformed.multiplyMatrices(matrix,base):base);
   mesh.instanceMatrix.needsUpdate=true;
  }
  function tint(handle,on){
@@ -165,10 +170,11 @@ export function createVegetation(world,time,dropsOnly=false){
   for(const h of handles.get(selected)??[])tint(h,true);
  }
  function pose(id,matrix=null){
+  if(matrix)poses.set(id,matrix.clone());else poses.delete(id);
   for(const h of handles.get(id)??[])poseHandle(h,matrix);
  }
  function restore(id){
-  pose(id,world.isActive(world.objects.get(id))?null:hidden);
+  poses.delete(id);for(const h of handles.get(id)??[])poseHandle(h,world.isActive(world.objects.get(id))?null:hidden);
  }
  function canPick(object){
   if(!isHarvestable(object.kind))return false;
@@ -198,6 +204,10 @@ export function createVegetation(world,time,dropsOnly=false){
  const grassMaterial=material(time,.26,{vertexColors:true,side:THREE.DoubleSide});
  const flowerMaterial=material(time,.18,{vertexColors:true,side:THREE.DoubleSide});
  const grassNear=tuft(true),grassFar=tuft(false);
+ // Preserve the original Standard/paint material for near objects. Far LOD
+ // uses the same geometry palettes with cheaper shared vertex Lambert lighting.
+ const farMats=new Map();
+ function distantMaterial(surface){if(!farMats.has(surface))farMats.set(surface,new THREE.MeshLambertMaterial({side:surface.side,vertexColors:surface.vertexColors,color:surface.color}));return farMats.get(surface)}
  const meshByName={
   crown:[foliage,leaves,foliageFar,true],branches:[cone,bark,barkFar,true],smallWood:[twig,bark,null],
   rock:[stone,ground,compactRock],bush:[shrub,leaves,compactLeaves],ground:[shrub,ground,compactLeaves],
@@ -299,10 +309,10 @@ export function createVegetation(world,time,dropsOnly=false){
     break;
   }
  }
- const color=new THREE.Color();
+ const color=new THREE.Color(),season=ecologyClimate(world.seed).season,flowerTint=new THREE.Color(season==='winter'?'#d3e2ff':season==='spring'?'#ffe7ef':season==='autumn'?'#eace9f':'#ffffff');
  for(const chunk of dropsOnly?[]:world.chunks.values()){
-  const ix=Math.floor(chunk.x/30),iz=Math.floor(chunk.z/30),regionKey=ix+':'+iz;
-  if(!regions.has(regionKey))regions.set(regionKey,{x:(ix+.5)*30,z:(iz+.5)*30,batches:new Map(),meshes:[]});
+  const ix=Math.floor(chunk.x/15),iz=Math.floor(chunk.z/15),regionKey=ix+':'+iz;
+  if(!regions.has(regionKey))regions.set(regionKey,{x:(ix+.5)*15,z:(iz+.5)*15,batches:new Map(),meshes:[]});
   batches=regions.get(regionKey).batches;
   const grass=[];
   for(const object of chunk.objects){
@@ -311,7 +321,7 @@ export function createVegetation(world,time,dropsOnly=false){
   }
   if(!grass.length)continue;
   const priority=o=>hash(Math.floor(o.x*90),Math.floor(o.z*90),17);
-  grass.sort((a,b)=>priority(a)-priority(b));
+  grass.sort((a,b)=>priority(a)-priority(b));overviewGrass.push(...grass);
   const mesh=new THREE.InstancedMesh(grassNear,grassMaterial,grass.length);
   grass.forEach((o,i)=>{
    dummy.position.set(o.x,o.y-.025,o.z);
@@ -327,12 +337,23 @@ export function createVegetation(world,time,dropsOnly=false){
   grassChunks.push({mesh,x:chunk.x,z:chunk.z,size:grass.length});
   root.add(mesh);
  }
+ // Full-island view has one shared grass batch rather than hundreds of
+ // tiny draw submissions. Actual world objects and walking batches stay intact.
+ let grassOverview=null;
+ if(overviewGrass.length){
+  overviewGrass.sort((a,b)=>hash(Math.floor(a.x*90),Math.floor(a.z*90),17)-hash(Math.floor(b.x*90),Math.floor(b.z*90),17));
+  grassOverview=new THREE.InstancedMesh(grassFar,grassMaterial,overviewGrass.length);grassOverview.userData.ids=[];
+  for(let i=0;i<overviewGrass.length;i++){
+   const o=overviewGrass[i];dummy.position.set(o.x,o.y-.025,o.z);dummy.rotation.set(0,o.angle,0);dummy.scale.set(o.scale*1.16,o.scale*1.05,o.scale*1.16);dummy.updateMatrix();grassOverview.setMatrixAt(i,dummy.matrix);grassOverview.setColorAt(i,color.set(pigments.grass[o.variant]));register(o.id,grassOverview,i);
+  }
+  grassOverview.computeBoundingSphere();overheadGroup.add(grassOverview);
+ }
  function instance(key,items,group){
   const [geometry,surface,far,shadows]=meshByName[key];
   const mesh=new THREE.InstancedMesh(geometry,surface,items.length);
   items.forEach(([matrix,pigment],i)=>{
    mesh.setMatrixAt(i,matrix);
-   mesh.setColorAt(i,color.set(pigment));
+   mesh.setColorAt(i,key==='bloom'?color.set(pigment).multiply(flowerTint):color.set(pigment));
   });
   mesh.castShadow=Boolean(shadows);
   mesh.receiveShadow=key!=='smallWood';
@@ -340,7 +361,7 @@ export function createVegetation(world,time,dropsOnly=false){
   mesh.userData.ids=[];
   items.forEach(([, ,id],i)=>register(id,mesh,i));
   group.add(mesh);
-  return {key,mesh,geometry,far};
+  return {key,mesh,geometry,far,surface,farSurface:distantMaterial(surface)};
  }
  for(const region of regions.values()){
   for(const [key,items] of region.batches){
@@ -390,6 +411,7 @@ export function createVegetation(world,time,dropsOnly=false){
  }
  const small=new Set(['fern','mushroom','smallWood','bloom','ground']);
  function update(camera,profile){
+  lastCamera=camera;lastProfile=profile;
   const walking=Boolean(camera.firstPerson);
   overheadGroup.visible=!walking;
   walkGroup.visible=walking;
@@ -397,25 +419,35 @@ export function createVegetation(world,time,dropsOnly=false){
    if(!walkBuilt)buildWalk();
    for(const region of regions.values()){
     const distance=Math.hypot(region.x-camera.x,region.z-camera.z);
-    region.group.visible=distance<profile.far+46;
+    region.group.visible=distance<profile.far+12;
     if(!region.group.visible)continue;
-    for(const {key,mesh,geometry,far} of region.meshes){
-     if(far)mesh.geometry=distance<34?geometry:far;
-     mesh.visible=!small.has(key)||distance<profile.far;
+    for(const {key,mesh,geometry,far,surface,farSurface} of region.meshes){
+     const near=distance<(mesh.geometry===geometry?20:16);
+     if(far)mesh.geometry=near&&profile.density>.5?geometry:far;
+     mesh.material=near?surface:farSurface;
+     mesh.castShadow=!!profile.shadow&&near&&(key==='crown'||key==='branches');
+     mesh.visible=(!small.has(key)||distance<profile.far)&&!(diagnostic.hideFoliage&&['crown','bush','fern','bloom'].includes(key));
     }
    }
   }else{
    const overhead=camera.zoom>105;
-   for(const {mesh,key,geometry,far} of scenery){
+   for(const {mesh,key,geometry,far,surface,farSurface} of scenery){
     if(far)mesh.geometry=camera.zoom<50&&profile.density>.5?geometry:far;
-    if(key==='fern'||key==='mushroom'||key==='smallWood')mesh.visible=!overhead;
+    mesh.material=camera.zoom<50?surface:farSurface;
+    mesh.castShadow=!!profile.shadow&&!overhead&&(key==='crown'||key==='branches');
+    mesh.visible=(!(key==='fern'||key==='mushroom'||key==='smallWood'||key==='bloom'||key==='ground')||!overhead)&&!(diagnostic.hideFoliage&&['crown','bush','fern','bloom'].includes(key));
    }
+  }
+  if(grassOverview){
+   grassOverview.geometry=camera.zoom<55?grassNear:grassFar;grassOverview.material=camera.zoom<55?grassMaterial:distantMaterial(grassMaterial);
+   grassOverview.visible=!walking&&!diagnostic.hideFoliage;
+   grassOverview.count=Math.max(1,Math.round(overviewGrass.length*profile.density*(camera.zoom<55?1:.39)));
   }
   for(const {mesh,x,z,size} of grassChunks){
    const distance=Math.hypot(x-camera.x,z-camera.z,camera.zoom*.45);
    const close=distance<27&&camera.zoom<57;
-   mesh.visible=!walking||distance<profile.far+9;
-   mesh.geometry=close?grassNear:grassFar;
+   mesh.visible=walking&&!diagnostic.hideFoliage&&distance<profile.far+9;
+   mesh.geometry=close?grassNear:grassFar;mesh.material=close?grassMaterial:distantMaterial(grassMaterial);
    mesh.count=Math.max(1,Math.round(size*profile.density*(close?1:distance<profile.far?.69:.39)));
   }
  }
@@ -423,7 +455,13 @@ export function createVegetation(world,time,dropsOnly=false){
   // One shared geometry per variant, including the currently inactive grass tier.
   root.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()});
   new Set([grassNear,grassFar,...Object.values(meshByName).flatMap(([geo,,far])=>far?[geo,far]:[geo])]).forEach(geo=>geo.dispose());
-  new Set([grassMaterial,...Object.values(meshByName).map(([,surface])=>surface)]).forEach(surface=>surface.dispose());
+  new Set([grassMaterial,...Object.values(meshByName).map(([,surface])=>surface),...farMats.values()]).forEach(surface=>surface.dispose());
  }
- return {root,update,dispose,pick,canPick,select,pose,restore,updateDrops};
+ function renderStats(){
+  let batches=0,instances=0;const tiers={};
+  root.traverseVisible(n=>{if(!n.isInstancedMesh||!n.count)return;batches++;instances+=n.count;
+   const tier=n.geometry===grassFar||Object.values(meshByName).some(([, ,far])=>far===n.geometry)?'far':'high';tiers[tier]=(tiers[tier]??0)+n.count});
+  return {batches,instances,alphaBatches:0,tiers};
+ }
+ return {root,update,dispose,pick,canPick,select,pose,restore,updateDrops,renderStats,stats:()=>({loaded:0,failed:0,pending:0,source:'original',chunkSize:15}),setDiagnostic(flags){diagnostic=flags;if(lastCamera)update(lastCamera,lastProfile)}};
 }

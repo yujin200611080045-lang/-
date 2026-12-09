@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true});
 let errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto('http://127.0.0.1:8790/tools/nature/preview.html');
-await page.waitForFunction(()=>window.island&&window.island.renderStats().pending===0&&window.island.renderStats().loaded>0,undefined,{timeout:90000});
+await page.waitForFunction(()=>window.island&&window.island.renderStats().pending===0&&window.(island.renderStats().loaded>0||island.renderStats().source==="original"),undefined,{timeout:90000});
 await page.waitForTimeout(3000);
 const tests=[['all',{}],['noFoliage',{hideFoliage:true}],['noPlants',{hidePlants:true}],['noWater',{hideWater:true}],['noWildlife',{hideWildlife:true,skipWildlife:true}],['noEcologyCPU',{skipWildlife:true,skipAnimals:true,skipEcology:true,skipCamera:true}],['fence',{fence:true}],['fenceNoFoliage',{fence:true,hideFoliage:true}],['fenceNoWater',{fence:true,hideWater:true}],['fence75pct',{fence:true,resolutionScale:.75}]];
 for(const [label,flags] of tests){await page.evaluate(flags=>island.diagnostics.set(flags),flags);await page.waitForTimeout(1500);await page.evaluate(flags=>island.diagnostics.set(flags),flags);await page.waitForTimeout(3500);const data=await page.evaluate(()=>({render:island.renderStats(),profile:island.diagnostics.stats(),loc:island.cameraLocation()}));console.log(JSON.stringify({label,...data,errors}));if(label==='all')await page.screenshot({path:(process.env.PROFILE_OUT||'/tmp')+'/eco-'+(process.argv[2]||'run')+'-spawn.png'});}

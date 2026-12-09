@@ -91,7 +91,8 @@ export function createTerrain(seed){
 }
 
 export function terrainGeometry(THREE,terrain,shade){
- const mesh=new THREE.PlaneGeometry(2*extent,2*extent,segments,segments);
+ const e=terrain.extent??extent,n=terrain.segments??segments;
+ const mesh=new THREE.PlaneGeometry(2*e,2*e,n,n);
  mesh.rotateX(-Math.PI/2);
  const positions=mesh.attributes.position;
  const colors=new Float32Array(positions.count*3);
@@ -117,6 +118,11 @@ export function terrainGeometry(THREE,terrain,shade){
    const bluff=smooth(.55,.94,s.ridge+.17*(s.patch-.5));
    const shoreColor=sand.clone().lerp(rock,bluff*.74);
    color.lerp(shoreColor,1-smooth(2.1,6.5,s.shore+s.patch*1.4));
+  }
+  if(terrain.experimental){
+   color.lerp(rock,smooth(.65,1.45,s.slope)*.84+smooth(29,52,s.y)*.16);
+   if(s.biome==='riverbank'||s.biome==='wetland')color.lerp(moss,.28+s.moisture*.24);
+   if(s.waterLevel!==null)color.lerp(sand,.38).lerp(wet,.35);
   }
   color.multiplyScalar(.94+.12*s.patch);
   color.toArray(colors,3*i);

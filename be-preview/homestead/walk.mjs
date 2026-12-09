@@ -1,7 +1,7 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {clamp,pond} from './terrain.mjs?v=6';
 
-import {walkingContact} from './walk-contact.mjs?v=3';
+import {walkingContact} from './walk-contact.mjs?v=4';
 import {paceFor,readWalkSettings,verticalFov,walkDefaults} from './walk-settings.mjs?v=2';
 const keyActions=new Map([
  ['w','forward'],['arrowup','forward'],['s','back'],['arrowdown','back'],
@@ -19,6 +19,13 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  let vx=0,vz=0,pace=settings.speed,gait=0,bob=0;
  const walkable=(x,z)=>walkingContact(world,x,z)!==null;
  function initialPosition(){
+  if(world.terrain.experimental){
+   const lake=world.terrain.lakes.find(l=>l.id==='main-lake');
+   for(let r=0;r<14;r+=1)for(let i=0;i<32;i++){
+    const a=i*Math.PI/16,x=lake.x+Math.cos(a)*(lake.rx+2+r),z=lake.z+Math.sin(a)*(lake.rz+2+r),s=world.terrain.sample(x,z);
+    if(s.wet>1&&s.wet<9&&s.slope<.6&&walkable(x,z)&&!world.obstructsView(x,z))return {x,z,yaw:Math.atan2(lake.x-x,z-lake.z)};
+   }
+  }
   // Find a natural stretch of bank with a view across the pond, leaving all vegetation intact.
   for(let r=0;r<14;r+=.61){
    for(let i=0;i<12;i++){

@@ -17,12 +17,13 @@ export function createWildlife(scene,world,changed=()=>{}){
  const root=new THREE.Group(),pets=createPetResources(),assets=new Map(),actors=[],owned=new Set();
  scene.add(root);let closed=false;
  const random=(a,b)=>hash(a,b,world.seed+171);
+ const experimental=world.terrain.experimental===true;
  const treeRows=[...world.objects.values()].filter(o=>o.kind==='tree'&&world.isActive(o));
  const flowerRows=[...world.objects.values()].filter(o=>o.kind==='flower'&&world.isActive(o));
  const surface=(x,z)=>world.terrain.surfaceY?.(x,z)??world.terrain.sample(x,z).y;
  function land(x,z,height=.5){
   const tile=world.terrain.sample(x,z);
-  return tile.shore>3&&tile.wet>.4&&!world.blocksWalking(x,z)&&!world.blocksStructure?.(x,z,tile.y,tile.y+height);
+  return tile.shore>3&&tile.wet>.4&&(!experimental||tile.waterLevel===null&&tile.slope<.85)&&!world.blocksWalking(x,z)&&!world.blocksStructure?.(x,z,tile.y,tile.y+height);
  }
  function add(kind,x,z,i,tree=null){
   const node=new THREE.Group();
@@ -38,6 +39,18 @@ export function createWildlife(scene,world,changed=()=>{}){
    if(kind==='bird'||land(x,z,1.4))add(kind,x,z,i+offset,tree);
   }
  }
+ if(experimental){
+  for(const [j,lake] of world.terrain.lakes.entries()){
+   for(let i=0;i<4;i++){
+    const a=random(i+j*4,21)*Math.PI*2;
+    for(let r=1;r<8;r+=.8){const x=lake.x+Math.cos(a)*(lake.rx+r),z=lake.z+Math.sin(a)*(lake.rz+r);if(land(x,z)&&world.terrain.waterDistance(x,z)<5){add('frog',x,z,100+j*4+i);break}}
+   }
+   for(let i=0;i<4;i++){
+    const a=random(i+j*4,63)*Math.PI*2,r=.18+random(i+j*4,64)*.46,x=lake.x+Math.cos(a)*lake.rx*r,z=lake.z+Math.sin(a)*lake.rz*r;
+    if(world.terrain.waterAt(x,z)?.depth>.28)add('koi',x,z,180+j*4+i);
+   }
+  }
+ }else{
  for(let i=0;i<7;i++){
   const a=random(i,21)*Math.PI*2,x=pond.x+Math.cos(a)*(pond.rx+1.3),z=pond.z+Math.sin(a)*(pond.rz+1.2);
   if(land(x,z))add('frog',x,z,100+i);
@@ -47,6 +60,7 @@ export function createWildlife(scene,world,changed=()=>{}){
   add('koi',pond.x+Math.cos(a)*r,pond.z+Math.sin(a)*r,130+i);
  }
  for(let i=0;i<3;i++){const a=stream[10+i*7];add('koi',a.x,a.z,141+i)}
+ }
  const butterflyAnchors=[];
  for(let i=0;i<18&&flowerRows.length;i++){
   const o=flowerRows[Math.floor(random(i,33)*flowerRows.length)];
@@ -86,10 +100,19 @@ export function createWildlife(scene,world,changed=()=>{}){
    actor.actions=actions;(actions.idle??actions.normal)?.play();changed();
   });
  }
- function waterPoint(x,z){const p=pondDistance(x,z),c=channelAt(x,z),tile=world.terrain.sample(x,z);const level=p<-.4?pond.level:c.edge<-.15?c.level:null;return level!==null&&level-tile.y>.23?level-.20:null}
+ function waterPoint(x,z){if(experimental){const w=world.terrain.waterAt(x,z);return w&&w.depth>.23?w.level-.20:null}const p=pondDistance(x,z),c=channelAt(x,z),tile=world.terrain.sample(x,z);const level=p<-.4?pond.level:c.edge<-.15?c.level:null;return level!==null&&level-tile.y>.23?level-.20:null}
  function choose(actor,player,time){
   const flee=player.firstPerson&&distance(actor,player)<5&&(actor.kind==='deer'||actor.kind==='fox');
   actor.next=time+(flee?1.1:3+Math.random()*5);
+  if(experimental&&!flee&&(actor.kind==='deer'||actor.kind==='fox')){
+   if(actor.mode==='drink'||actor.mode==='rest'){actor.mode='idle';actor.target=null}
+   else if(Math.random()<.22){
+    let best=null,score=Infinity;
+    for(let i=0;i<16;i++){const a=i*2.399,r=2+Math.random()*5,x=actor.x+Math.cos(a)*r,z=actor.z+Math.sin(a)*r,d=world.terrain.waterDistance(x,z);if(d<score&&d<3.5&&land(x,z,1.4)){best={x,z};score=d}}
+    if(best){actor.target=best;actor.mode='drink';return}
+    actor.mode='rest';actor.target=null;actor.next=time+4+Math.random()*5;return;
+   }
+  }
   if(actor.kind==='koi'){
    for(let i=0;i<10;i++){const a=Math.random()*Math.PI*2,r=.8+Math.random()*1.8,x=actor.x+Math.cos(a)*r,z=actor.z+Math.sin(a)*r;if(waterPoint(x,z)!=null&&distance({x,z},actor.home)<7){actor.target={x,z};return}}
    return;
@@ -104,7 +127,7 @@ export function createWildlife(scene,world,changed=()=>{}){
    const reach=actor.kind==='frog'?.4+Math.random()*.7:2+Math.random()*4;
    const x=actor.x+Math.cos(angle)*reach,z=actor.z+Math.sin(angle)*reach;
    if(distance({x,z},actor.home)>(actor.kind==='frog'?4:19)&&!flee)continue;
-   if(!land(x,z,actor.kind==='deer'?1.4:.55)||actor.kind==='frog'&&Math.abs(pondDistance(x,z))>3)continue;
+   if(!land(x,z,actor.kind==='deer'?1.4:.55)||actor.kind==='frog'&&(experimental?world.terrain.waterDistance(x,z)>4:Math.abs(pondDistance(x,z))>3))continue;
    actor.target={x,z};actor.mode=flee?'run':'walk';return;
   }
   actor.target=null;actor.mode='idle';
@@ -122,7 +145,7 @@ export function createWildlife(scene,world,changed=()=>{}){
    let speed=0;
    if(actor.target){
     const len=distance(actor,actor.target),v=actor.kind==='bird'?3.0:actor.kind==='frog'?.45:actor.kind==='koi'?.65:actor.mode==='run'?1.7:.48;
-    if(len<.15){actor.target=null;actor.mode='idle'}
+    if(len<.15){actor.target=null;if(actor.mode==='drink'){actor.next=time+4;actor.mode='rest'}else actor.mode='idle'}
     else{
      const step=Math.min(len,v*tick),x=actor.x+(actor.target.x-actor.x)*step/len,z=actor.z+(actor.target.z-actor.z)*step/len;
      if(actor.kind==='bird'||(actor.kind==='koi'?waterPoint(x,z)!==null:land(x,z,actor.kind==='deer'?1.4:.55))){
@@ -137,7 +160,7 @@ export function createWildlife(scene,world,changed=()=>{}){
    if(actor.kind==='frog'&&speed>.02)y+=Math.max(0,Math.sin(time*11))*.14;
    actor.node.position.set(actor.x,actor.node.position.y+(y-actor.node.position.y)*Math.min(1,tick*8),actor.z);
    actor.node.rotation.y=actor.yaw;
-   actor.rig?.animate({dt:tick,speed,state:actor.mode});
+   actor.rig?.animate({dt:tick,speed,state:actor.mode==='drink'||actor.mode==='rest'?(speed>0?'walk':'idle'):actor.mode});
    if(actor.mixer){
     const action=actor.kind==='koi'?actor.actions.normal:actor.kind==='frog'&&speed>.02?actor.actions.jump:actor.actions.idle;
     if(action&&actor.action!==action){actor.action?.fadeOut(.15);action.reset().fadeIn(.15).play();actor.action=action}
