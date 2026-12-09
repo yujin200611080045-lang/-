@@ -45,7 +45,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  drawer.open=true;drawer.append(summary,catalogPanel);
  root.append(toolbar,tools,notice,drawer);stage.append(root);
  let houseId=null,floor=0,mode='',tab='warehouse',category='',query='',selection='',draft=null,lastScreen=null,busy=false,drag=null;
- let grid=false,wall=false,positionStep=.01,angleStep=1,undo=[],redo=[],pointer=null;
+ let grid=false,wall=false,centerSnap=false,edgeSnap=false,positionStep=.01,angleStep=1,undo=[],redo=[],pointer=null;
  const contacts=new Set();
  const selected=new Set();let multi=false;
  const actionPanel=make('section',null,{class:'beHouseActions',hidden:'','aria-label':'家具生活交互'});stage.append(actionPanel);
@@ -141,7 +141,21 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    const snap=value=>grid?Math.round(value/positionStep)*positionStep:value;
    place={...base,x:round(snap(hit.x)),z:round(snap(hit.z))};
    if(ceiling)place.y=round((ceilingHeight(furnitureLayout(current),slot,spec,place)??slot.y+slot.level.height)-spec.height);
-   if(wall&&spec.placement==='floor')place=snappedFloor(slot,spec,place);
+   if(spec.placement==='floor'){
+    const extent=(model,angle,axis)=>axis==='x'?(Math.abs(Math.cos(angle))*model.width+Math.abs(Math.sin(angle))*model.depth)/2:(Math.abs(Math.sin(angle))*model.width+Math.abs(Math.cos(angle))*model.depth)/2;
+    for(const axis of ['x','z']){
+     let best=place[axis],distance=.12;
+     for(const row of itemsFor(getFurniture(),houseId,slot.level.id)){
+      const model=furnitureCatalog[row.modelId],p=row.placement;if(row.id===draft.id||model?.placement!=='floor')continue;
+      const other=axis==='x'?'z':'x';if(Math.abs(p[other]-place[other])>extent(model,p.angle,other)+extent(spec,place.angle,other)+.5)continue;
+      const a=extent(spec,place.angle,axis),b=extent(model,p.angle,axis);
+      const targets=[...(centerSnap?[p[axis]]:[]),...(edgeSnap?[p[axis]-b-a,p[axis]+b+a,p[axis]-b+a,p[axis]+b-a]:[])];
+      for(const target of targets){const d=Math.abs(target-place[axis]);if(d<distance){distance=d;best=target}}
+     }
+     place[axis]=round(best);
+    }
+    if(wall)place=snappedFloor(slot,spec,place);
+   }
   }
   if(!place){
    placementReady(false,spec.placement==='surface'?'点选桌面或柜面':'点选需要安装的墙面或窗户');
@@ -184,7 +198,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    const back=button('撤销','undo'),forward=button('重做','redo');
    back.disabled=!undo.length||!!draft;forward.disabled=!redo.length||!!draft;
    actions.append(back,forward);
-   if(!draft){actions.append(button(multi?'退出多选':'多选家具','multi'));if(multi){actions.append(make('span','已选 '+selected.size+' 件'));for(const [id,label] of [['x-','←'],['x+','→'],['z-','↑'],['z+','↓'],['spaceX','横向等距'],['spaceZ','纵向等距']]){const b=button(label,'group:'+id);b.disabled=selected.size<2;actions.append(b)}actions.append(select('移动步长',[[.01,'1 cm'],[.05,'5 cm'],[.1,'10 cm']],positionStep))}}
+   if(!draft){actions.append(button(multi?'退出多选':'多选家具','multi'));if(multi){actions.append(make('span','已选 '+selected.size+' 件'));for(const [id,label] of [['x-','←'],['x+','→'],['z-','↑'],['z+','↓'],['spaceX','横向等距'],['spaceZ','纵向等距'],['symX','横向对称'],['symZ','纵向对称']]){const b=button(label,'group:'+id);b.disabled=selected.size<2;actions.append(b)}actions.append(select('移动步长',[[.01,'1 cm'],[.05,'5 cm'],[.1,'10 cm']],positionStep))}}
    if(draft){
     const accept=button('确认','confirm');accept.disabled=!draft.placement||root.classList.contains('beFurnishInvalid');
     actions.append(button('取消','cancel'),accept);
@@ -202,7 +216,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    label.append(angle,output);tools.append(label);
    const exact=make('input',null,{type:'number',step:'.1','aria-label':'精确角度','data-furnish-field':'angleExact'});exact.value=round((draft.placement?.angle??0)/rad);tools.append(exact,select('角度步长',[[1,'1°'],[5,'5°'],[15,'15°']],angleStep),button('−角度','rotate:-1'),button('+角度','rotate:1'));for(const a of [0,90,180,270])tools.append(button(a+'°','cardinal:'+a));
   }
-  tools.append(checkbox('网格吸附',grid),checkbox('贴墙吸附',wall));
+  tools.append(checkbox('网格吸附',grid),checkbox('贴墙吸附',wall),checkbox('中心吸附',centerSnap),checkbox('边缘吸附',edgeSnap));
   if(['floor','ceiling','surface'].includes(spec.placement)){tools.append(select('移动步长',[[.01,'1 cm'],[.05,'5 cm'],[.1,'10 cm']],positionStep));for(const [id,label] of [['x-','←'],['x+','→'],['z-','↑'],['z+','↓']])tools.append(button(label,'nudge:'+id));}
   if(canUseFurniture(spec))tools.append(button(draft.interaction.on?'关闭':'开启','switch'));
   if(getFurniture().items.find(item=>item.id===draft.id)?.placement)tools.append(button('收回仓库','return'));
@@ -343,7 +357,9 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   }
   if(field==='网格吸附')grid=element.checked;
   if(field==='贴墙吸附')wall=element.checked;
-  if(['网格吸附','贴墙吸附'].includes(field)&&lastScreen)aim(...lastScreen);
+  if(field==='中心吸附')centerSnap=element.checked;
+  if(field==='边缘吸附')edgeSnap=element.checked;
+  if(['网格吸附','贴墙吸附','中心吸附','边缘吸附'].includes(field)&&lastScreen)aim(...lastScreen);
   if(element.dataset.variantModel)selection=element.value;
   if(draft&&Object.hasOwn(furnitureMaterials,field))settingsMaterial(field,{texture:element.value});
  },{signal});
@@ -388,7 +404,8 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   try{
    if(action==='group'&&multi&&!draft){
     const furniture=getFurniture(),rows=itemsFor(furniture,houseId,currentSlot().level.id).filter(row=>selected.has(row.id)&&furnitureCatalog[row.modelId]?.placement==='floor');if(rows.length<2)throw Error('至少选择两件落地家具');
-    const axis=id==='spaceX'?'x':id==='spaceZ'?'z':id[0];const ordered=rows.slice().sort((a,b)=>a.placement[axis]-b.placement[axis]);const first=ordered[0].placement[axis],last=ordered.at(-1).placement[axis];const edits=new Map(ordered.map((row,i)=>[row.id,{...row,placement:{...row.placement,[axis]:round(id.startsWith('space')?first+(last-first)*i/(ordered.length-1):row.placement[axis]+(id[1]==='+'?1:-1)*positionStep)}}]));const next={...furniture,items:furniture.items.map(row=>edits.get(row.id)??row)};for(const row of edits.values()){const issue=placementWithChildrenError(row,house(),next.items);if(issue)throw Error(issue)}await persist(next);updateStatus('组合布局已保存');
+    const symmetric=id.startsWith('sym');const axis=id.endsWith('X')?'x':id.endsWith('Z')?'z':id[0];const ordered=rows.slice().sort((a,b)=>a.placement[axis]-b.placement[axis]);const first=ordered[0].placement[axis],last=ordered.at(-1).placement[axis];const center=(first+last)/2,other=axis==='x'?'z':'x',cross=ordered.reduce((sum,row)=>sum+row.placement[other],0)/ordered.length;
+    const edits=new Map(ordered.map((row,i)=>[row.id,{...row,placement:{...row.placement,[axis]:round(id.startsWith('space')||symmetric?first+(last-first)*i/(ordered.length-1):row.placement[axis]+(id[1]==='+'?1:-1)*positionStep),...(symmetric?{[other]:round(cross)}:{})}}]));const next={...furniture,items:furniture.items.map(row=>edits.get(row.id)??row)};for(const row of edits.values()){const issue=placementWithChildrenError(row,house(),next.items);if(issue)throw Error(issue)}await persist(next);updateStatus('组合布局已保存');
    }else if(action==='craft'){
     const input=trigger.parentElement.querySelector('[data-furnish-count]');
     await commit(craftFurniture(state(),id,Number(input.value)),[]);
