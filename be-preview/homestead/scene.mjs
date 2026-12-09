@@ -4,10 +4,12 @@ import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=3';
 import {safeActorPose,readActorPose,cameraArm} from './avatar-navigation.mjs?v=2';
-import {createCharacter3D} from './character-3d.mjs?v=100';
-import {createPairAnimator} from './pair-animation.mjs';
+import {createCharacter3D} from './character-3d.mjs?v=101';
+import {createPairAnimator} from './pair-animation.mjs?v=2';
+import {applyPairPose} from './pair-pose.mjs';
+import {pairSpec} from './pair-catalog.mjs';
 import {renderPhotoDepth} from './photo-depth.mjs';
-import {applyPhotoPose} from './photo-poses.mjs';
+import {applyPhotoPose} from './photo-poses.mjs?v=2';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=10';
@@ -147,7 +149,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   let harvesting=false,overlay,interior,siteTwist,furnitureDrag=false;
   const orbit=createCamera(canvas,world.terrain,reduced,signal,()=>!harvesting&&!furnitureDrag,delta=>siteTwist?.(delta));
   const walk=createWalkingCamera(stage,world,signal,()=>!harvesting,state.walk);
-  let photo=null,photoClock=0,hands=null,handBlend=0;const photoFill=new THREE.HemisphereLight(0xfff5e7,0xcbdadd,0);scene.add(photoFill);
+  let photo=null,photoClock=0,bedPair=null,hands=null,handBlend=0;const photoFill=new THREE.HemisphereLight(0xfff5e7,0xcbdadd,0);scene.add(photoFill);
   let camera=orbit,viewMode='overview',shadowX=Infinity,shadowZ=Infinity;
   let profile=qualityProfiles[state.quality],quality=state.quality,firstSize=true,dirty=true,lost=false,paused=false,last=0;
   let lastEcology=-10000,previewClimate=null;
@@ -228,10 +230,10 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    ambience.update(camera.placement());
    const viewChanged=interior&&built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position);
    const builtMoved=measure("construction",()=>built.advance(reduced?1:dt));
-   const characterMoved=flags.skipAnimals?false:measure("character",()=>{pair.step(dt);let moved=character.tick(dt,camera.camera);for(const guest of guests.values())moved=guest.tick(dt,camera.camera)||moved;pair.pose(camera.camera);
-    if(hands){const [a,b]=hands.map(actorFor),ra=a?.rig(),rb=b?.rig();if(ra&&rb&&a.group.visible&&b.group.visible){const near=Math.abs(a.group.position.y-b.group.position.y)<.22&&a.group.position.distanceTo(b.group.position)<1.1;handBlend+=(Number(near)-handBlend)*Math.min(1,dt*5);if(handBlend>.02){const side=(r,p)=>['left','right'].map(s=>[s,r.hand(s)]).filter(x=>x[1]).sort((x,y)=>x[1].shoulder.distanceTo(p)-y[1].shoulder.distanceTo(p))[0];const x=side(ra,b.group.position),y=side(rb,a.group.position);if(x&&y){const target=x[1].shoulder.clone().lerp(y[1].shoulder,.5).add(new THREE.Vector3(0,-.17,0));ra.contact(x[0],target,target.clone().sub(x[1].shoulder),handBlend);rb.contact(y[0],target,target.clone().sub(y[1].shoulder),handBlend)}}}}
+   const characterMoved=flags.skipAnimals?false:measure("character",()=>{pair.step(dt);let moved=character.tick(dt,camera.camera);for(const guest of guests.values())moved=guest.tick(dt,camera.camera)||moved;pair.pose(camera.camera);if(bedPair){const aa=bedPair.map(actorFor);if(aa.every(a=>a?.snapshot().activity?.phase==='active'&&a.rig())){for(const a of aa){const spot=a.snapshot().activity.spot;const progress=Math.min(1,Math.abs(a.group.rotation.x)/(Math.PI/2));a.group.rotation.set(Math.PI/2*progress,spot.facing+Math.PI,0,'YXZ');a.group.position.y+=a.dimensions().height*.10*progress;a.group.updateMatrixWorld(true)}applyPairPose(aa,pairSpec('两人一起趴在床上'),photoClock,1)}else if(aa.some(a=>!a?.snapshot().activity||a.snapshot().activity.phase==='ended'))bedPair=null}
+    if(hands){const aa=hands.map(actorFor);if(aa.every(a=>a?.rig()&&a.group.visible)){const near=Math.abs(aa[0].group.position.y-aa[1].group.position.y)<.22&&aa[0].group.position.distanceTo(aa[1].group.position)<1.0;handBlend+=(Number(near)-handBlend)*Math.min(1,dt*5);if(handBlend>.02)applyPairPose(aa,pairSpec('牵手看镜头'),photoClock,handBlend,true)}}
     
-    if(photo&&!photo.free){photoClock+=dt;const list=photo.keys.map(actorFor).filter(Boolean);for(const [i,a] of list.entries()){a.setPhotoExpression(photo.expressions[i]||'auto');applyPhotoPose(a,list[1-i],photo.pose,i,photoClock,Math.min(1,photoClock/.55),camera.camera,photo.gaze)}}
+    if(photo&&!photo.free){photoClock+=dt;const list=photo.keys.map(actorFor).filter(Boolean);for(const [i,a] of list.entries()){a.setPhotoExpression(photo.expressions[i]||'auto');const gaze=Array.isArray(photo.gaze)?photo.gaze[i]:photo.gaze;if(gaze!=='natural')a.setGaze(gaze==='partner'&&list[1-i]?list[1-i].rig()?.head():camera.camera.position);if(list.length===1)applyPhotoPose(a,null,photo.pose,i,photoClock,Math.min(1,photoClock/.55),camera.camera,gaze)}}
     if(viewMode==='first'&&options.playerControl)character.group.visible=false;else if(viewMode==='third'&&walk.arm()<.28)character.group.visible=false;return moved});
    const furnitureMoved=measure("furniture",()=>furnishing.tick(reduced?1:dt,camera.placement(),time.value,new Set(allActors().map(([,actor])=>actor.snapshot().activity).filter(a=>a?.phase==='active'&&a.spot?.bed).map(a=>a.id))));
    if(builtMoved)renderer.shadowMap.needsUpdate=true;
@@ -410,10 +412,10 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
     if(keys.length!==2)return false;
     const snap=actorFor(keys[0])?.snapshot();if(!snap?.ready)return false;
     const beds=furniture.items.filter(r=>r.modelId==='double-bed'&&r.placement).map(r=>({id:r.id,details:furnitureSpots(furniture,buildings,r.id)})).filter(r=>r.details?.spots.length>=2&&Math.hypot(r.details.spots[0].entry.x-snap.at.x,r.details.spots[0].entry.z-snap.at.z)<4);
-    for(const b of beds){if(actFor(keys[0],b.id,'躺下')){if(actFor(keys[1],b.id,'躺下'))return true;actorFor(keys[0]).stopActivity()}}return false;
+    for(const b of beds){if(actFor(keys[0],b.id,'躺下')){if(actFor(keys[1],b.id,'躺下')){bedPair=keys;return true;}actorFor(keys[0]).stopActivity()}}return false;
    },
    photoConfigure(config){
-    if(!config){for(const [,a] of allActors()){a.setPhotoExpression('auto');a.setGaze(null)}photo=null;photoFill.intensity=0;orbit.camera.fov=39;orbit.camera.updateProjectionMatrix();dirty=true;return}
+    if(!config){pair.cancel();bedPair=null;for(const [,a] of allActors()){a.setPhotoExpression('auto');a.setGaze(null)}photo=null;photoFill.intensity=0;orbit.camera.fov=39;orbit.camera.updateProjectionMatrix();dirty=true;return}
     const list=config.keys.map(actorFor).filter(a=>a?.snapshot().ready);if(!list.length)return false;
     if(photo?.pose!==config.pose)photoClock=0;
     for(const k of photo?.keys??[])if(!config.keys.includes(k)){actorFor(k)?.setPhotoExpression('auto');actorFor(k)?.setGaze(null)}photo=config;photoFill.intensity=config.fill??0;
@@ -426,17 +428,17 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
     const a=config.angle,e=config.elevation,direction={x:Math.sin(a)*Math.cos(e),y:Math.sin(e),z:Math.cos(a)*Math.cos(e)};
     const ideal=Math.max(config.distance,(spread+height*(config.framing==='close'?.27:config.framing==='half'?.39:.52))/Math.tan(config.fov*Math.PI/360)/Math.min(1,orbit.camera.aspect));
     const dist=cameraArm(world,target,direction,ideal);
-    orbit.focusActor(target.x,target.y,target.z,dist,a,e);if(config.gaze!=='natural'&&config.pose!=='两人一起趴在床上')for(const [i,actor] of list.entries()){if(config.pose==='面对面互看'&&points[1-i])actor.face(points[1-i]);else actor.faceYaw(a)}
+    orbit.focusActor(target.x,target.y,target.z,dist,a,e);if(list.length===1&&(Array.isArray(config.gaze)?config.gaze[0]:config.gaze)!=='natural')list[0].faceYaw(a);pair.freeze(config.freeze)
     dirty=true;return true;
    },
    actorGo(key,point,options){if(pair.includes(key))pair.cancel();return actorFor(key)?.go(point,options)??false},
-   preparePair(keys,name){return pair.prepare(keys,name)},beginPair(plan){return pair.begin(plan)},pairProgress(){return pair.progress()},
+   preparePair(keys,name,options){return pair.prepare(keys,name,options)},beginPair(plan){return pair.begin(plan)},pairProgress(){return pair.progress()},pairFailure(){return pair.failure()},cancelPair(){pair.cancel();bedPair=null},
    actorSetState(key,state){actorFor(key)?.setState(state)},actorWeather(key,rain){actorFor(key)?.setWeather(rain)},characterGesture(name,duration){return character.gesture(name,duration)},
    characterWorkGesture(name,p){const s=character.snapshot();if(s.ready&&!s.moving&&(!s.activity?.phase||s.activity.phase==='ended')&&p&&Math.hypot(s.at.x-p.x,s.at.z-p.z)<1.6){character.face(p);return character.gesture(name,1.5)}return false},
    actorGesture(key,name,duration){actorFor(key)?.gesture(name,duration);dirty=true},
    actorFace(key,point){const actor=actorFor(key);actor?.face(point);actor?.setGaze({...point,y:(point.feet??0)+.83});dirty=true},
    actorActivity(key,id,name){return actFor(key,id,name)},
-   actorStop(key,immediate=false){if(pair.includes(key))pair.cancel();actorFor(key)?.stopActivity(immediate)},
+   actorStop(key,immediate=false){if(bedPair?.includes(key))bedPair=null;if(pair.includes(key))pair.cancel();actorFor(key)?.stopActivity(immediate)},
    actorPoint(key,preferred){return usablePosition(key,preferred)},
    pickActor(x,y){const ray=new THREE.Raycaster(),[px,py]=screenPoint(canvas,x,y);ray.setFromCamera(new THREE.Vector2(px/canvas.clientWidth*2-1,1-py/canvas.clientHeight*2),camera.camera);let best=null,dist=Infinity;for(const [key,a] of guests){if(!a.group.visible)continue;const sphere=new THREE.Sphere(a.group.position.clone().add(new THREE.Vector3(0,.55,0)),.64),point=ray.ray.intersectSphere(sphere,new THREE.Vector3());if(point){const d=point.distanceToSquared(ray.ray.origin);if(d<dist){dist=d;best=key}}}return best},
    characterStopActivity(){character.stopActivity()},
