@@ -10,19 +10,19 @@ import {scenarios,validateScenario} from './diagnostic-suite.mjs?v=1';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=12';
-import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=3';
-import {mountIsland} from './scene.mjs?v=44';
+import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
+import {mountIsland} from './scene.mjs?v=45';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=7';
-import {attachOutdoor} from './outdoor-ui.mjs?v=9';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=26';
-import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=3';
+import {attachOutdoor} from './outdoor-ui.mjs?v=10';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=27';
+import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=4';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=2';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=13';
-import {createFurnitureApp} from './furniture-app.mjs?v=7';
-import {reconcileFurniture} from './furniture-state.mjs?v=26';
-import {announce,createBuildingApp} from './build-app.mjs?v=13';
-import {attachBuildingInteractions} from './build-interactions.mjs?v=6';
+import {createFurnitureApp} from './furniture-app.mjs?v=8';
+import {reconcileFurniture} from './furniture-state.mjs?v=27';
+import {announce,createBuildingApp} from './build-app.mjs?v=14';
+import {attachBuildingInteractions} from './build-interactions.mjs?v=7';
 
 // Only retain the user-selected File reference in the current phone tab.
 // The island releases parsed geometry on exit; the separate device vault is optional.
@@ -484,7 +484,13 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    if(!automatic&&name==='用餐'&&!island.inventory.homeMeal){announce(stage,'请先在炉灶制作料理');return false}
    if(!snap.ready){announce(stage,'请先在设置中显示人物，并移动到家具附近');return false}
    if(!world.characterActivity(id,name)){if(!automatic)announce(stage,'无法安全到达家具，请检查门、入口及家具周围空间');return false}
-   pendingAction={id,name,person,automatic};if(!automatic)announce(stage,'正在走向家具 · '+name);return true;
+   if(!automatic&&details?.spots.some(spot=>spot.bed)&&viewMode!=='third')chooseView('third');
+   pendingAction={id,name,person,automatic};
+   if(!automatic)announce(stage,'正在走向家具 · '+name);
+   if(!automatic&&details?.spots.some(spot=>spot.bed)&&name!=='睡觉'&&details.blanket!=='open'){
+    try{const saved=island.furniture;await commitIsland({...island,furniture:{...saved,items:saved.items.map(item=>item.id===id?{...item,interaction:{...item.interaction,blanket:'open'}}:item)}},[])}catch(error){announce(stage,error.message)}
+   }
+   return true;
   }
   furniture=createFurnitureApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,approach,onLifeAction:lifeAction,
    onNotice:message=>announce(stage,message)});

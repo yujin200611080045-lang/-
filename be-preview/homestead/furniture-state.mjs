@@ -2,7 +2,7 @@ import {cellKey,cellPoint,cellSize,describePlan,edgeCells,edgeKey,floorSlab,make
 import {doorSpan,doorHinge,doorTarget,edgeCenter,halfCell,intersectVolumes,roofRectangles,wallDepth} from './build-space.mjs?v=9';
 import {localPoint,normalizeAngle,worldPoint} from './build-transform.mjs?v=1';
 import {spendMaterials} from './harvest.mjs?v=12';
-import {furnitureCatalog,furnitureMaterials} from './furniture-catalog.mjs?v=5';
+import {furnitureCatalog,furnitureMaterials} from './furniture-catalog.mjs?v=6';
 
 const empty=()=>({version:1,items:[]});
 export const furnitureOf=state=>state.furniture??empty();
@@ -31,7 +31,7 @@ export function readFurniture(raw){
    return [[name,{...(/^#[0-9a-f]{6}$/i.test(value.color)?{color:value.color}:{}),
     ...(channel.textures.includes(value.texture)?{texture:value.texture}:{})}]];
   }));
-  return [{id:row.id,modelId:row.modelId,placement,materials,interaction:{on:row.interaction?.on===true}}];
+  return [{id:row.id,modelId:row.modelId,placement,materials,interaction:{on:row.interaction?.on===true,...(spec?.profile?.actions.includes('向后摊倒')?{blanket:row.interaction?.blanket==='open'?'open':'closed'}:{})}}];
  });
  return {version:1,items};
 }
@@ -326,7 +326,12 @@ export function furnitureSpots(furniture,buildings,id){
  const spots=spec.profile.spots.map(([u,v,w])=>{
   const [entryX,entryZ]=worldPoint(root,Math.max(-spec.width*.3,Math.min(spec.width*.3,u*spec.width)),spec.depth/2+.42);
   const [x,z]=mode==='stand'?[entryX,entryZ]:worldPoint(root,u*spec.width,w*spec.depth);
-  return {x,y:base+(mode==='stand'?0:v*spec.height),z,facing:root.angle+(mode==='stand'?Math.PI:0),mode,entry:{x:entryX,feet:base,z:entryZ},exit:{x:entryX,feet:base,z:entryZ},width:spec.width,depth:spec.depth};
+  const entry={x:entryX,feet:base,z:entryZ};
+  const entries=bed?[entry,...[-1,1].sort((a,b)=>Math.abs(a-u)-Math.abs(b-u)).flatMap(side=>[.3,0,-.25].map(offset=>{
+   const [x,z]=worldPoint(root,side*(spec.width/2+.36),offset*spec.depth);
+   return {x,z,feet:base};
+  }))]:[entry];
+  return {x,y:base+(mode==='stand'?0:v*spec.height),z,facing:root.angle+(mode==='stand'?Math.PI:0),mode,entry,exit:entry,entries,width:spec.width,depth:spec.depth,bed};
  });
- return {...spec.profile,spots,occupied:0,enabled:row.interaction.on,buildingId:house.id,levelId:p.levelId,modelId:row.modelId};
+ return {...spec.profile,spots,occupied:0,enabled:row.interaction.on,blanket:row.interaction.blanket??'closed',buildingId:house.id,levelId:p.levelId,modelId:row.modelId};
 }

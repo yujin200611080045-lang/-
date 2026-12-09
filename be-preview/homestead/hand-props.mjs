@@ -1,7 +1,7 @@
 // Original small, metre-scaled action props. They are not replacements for the
 // existing furniture, avatar or inventory models. One shared palm mount.
 import * as T from '../park-vendor/three.module.js';
-import {ease} from './motion-rig.mjs?v=2';
+import {ease} from './motion-rig.mjs?v=3';
 const reading=new Set(['阅读','学习']),drink=new Set(['喝水']),food=new Set(['用餐','共同用餐']);
 const toolNames={砍树:'axe',挖掘:'pick',除草:'sickle',锄地:'shovel',拾取:null};
 export function propKind(name){

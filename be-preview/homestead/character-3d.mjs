@@ -1,18 +1,19 @@
+import {bedMotion} from './bed-motion.mjs';
 import {gaitAdvance} from './locomotion.mjs?v=2';
 import {createSharedAvatar} from './shared-avatar.mjs?v=4';
 import {seatedRig,activityArms,createActivityProp} from './activity-pose.mjs?v=2';
 import {createHandProp,propKind} from './hand-props.mjs';
-import {ease} from './motion-rig.mjs?v=2';
+import {ease} from './motion-rig.mjs?v=3';
 import * as T from '../park-vendor/three.module.js';
 import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '../avatar-model.mjs?v=04';
 import {characterPath} from './character-path.mjs?v=3';
 import {safeActorPose} from './avatar-navigation.mjs?v=1';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {loadLocalMochi} from './local-vrm.mjs?v=24';
+import {loadLocalMochi} from './local-vrm.mjs?v=25';
 const originalDimensions={height:1.70,radius:.24};
 const seatedPoint=(spot,mochi)=>{const front=mochi?Math.min(.25,Math.max(0,(spot.depth??.5)*.31)):0;return {x:spot.x+Math.sin(spot.facing)*front,z:spot.z+Math.cos(spot.facing)*front}};
 export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,player=false}={}){
- const group=new T.Group();group.visible=false;scene.add(group);
+ const group=new T.Group();group.visible=false;group.rotation.order='YXZ';scene.add(group);
  let local,shared,action=null,actionResult=null,afterExit=null,rig,rigRest=new Map(),request=0,mode='mochi';
  let animatedFrames=0,tickFrames=0,simSeconds=0,travelled=0;let animationDebt=0,animationDistance=0,blockedTime=0,gesture=null,prop=null,propName='',yaw=0,run=false,external=null,mental=null,gaze=null,pairAction=null,weatherRain=false;
  function clearProp(){if(prop){prop.userData.dispose();prop.removeFromParent();prop=null;propName=''}}
@@ -67,17 +68,20 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
   if(!enabled||!active()||!at||!details?.actions.includes(name))return false;
   if(action?.phase==='active'||action?.phase==='exit')return false;
   stopActivity(true);
-  for(const spot of details.spots){
+  for(const original of details.spots){
+   const candidates=(original.entries??[original.entry]).slice().sort((a,b)=>name==='向后摊倒'&&(a===original.entry||b===original.entry)?Number(b===original.entry)-Number(a===original.entry):Math.hypot(a.x-at.x,a.z-at.z)-Math.hypot(b.x-at.x,b.z-at.z));
+   for(const candidate of candidates){
+   const spot={...original,entry:candidate,exit:candidate};
    if(spot.mode==='lie'&&dimensions().height>spot.depth-.1)continue;
    const entry=walkingContact(world,spot.entry.x,spot.entry.z,spot.entry.feet,dimensions());
-   if(!entry||Math.abs(entry.feet-spot.entry.feet)>.12||Math.hypot(spot.entry.x-at.x,spot.entry.z-at.z)>22)continue;
+   if(!entry||peerBlocked(spot.entry.x,spot.entry.z,entry.feet)||Math.abs(entry.feet-spot.entry.feet)>.12||Math.hypot(spot.entry.x-at.x,spot.entry.z-at.z)>22)continue;
    if(spot.mode!=='stand'){
     const points=spot.mode==='lie'?[-.36,0,.36].map(k=>[spot.x+Math.sin(spot.facing)*dimensions().height*k,spot.z+Math.cos(spot.facing)*dimensions().height*k]):[[seatedPoint(spot,Boolean(local)).x,seatedPoint(spot,Boolean(local)).z]];
     if(points.some(([x,z])=>world.blocksStructure?.(x,z,spot.y+.025,spot.y+(spot.mode==='lie'?.42:dimensions().height*.65),{radius:dimensions().radius,ignoreFurniture:details.seatId??id})))continue;
    }
    const path=characterPath(world,at,spot.entry,{...dimensions(),step:.20,maxNodes:8000});if(!path)continue;
    route=path;action={id,name,spot,seatId:details.seatId??id,phase:'approach',elapsed:0,duration:Math.min(details.durationSeconds??60,480)};actionResult=null;changed();return true;
-  }return false;
+  }}return false;
  }
  function mountProp(name,time,weight){
   if(!local||!propKind(name))return false;
@@ -101,7 +105,7 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
   }
   group.rotation.y+=Math.atan2(Math.sin(yaw-group.rotation.y),Math.cos(yaw-group.rotation.y))*(1-Math.exp(-dt*12));
   if(action&&action.phase==='approach'&&!route.length){
-   if(Math.hypot(at.x-action.spot.entry.x,at.z-action.spot.entry.z)>.34){stopActivity()}else {action.phase='active';action.elapsed=0;actionResult={id:action.id,name:action.name,phase:'active'};changed()}
+   if(Math.hypot(at.x-action.spot.entry.x,at.z-action.spot.entry.z)>.34){stopActivity()}else {action.phase='active';action.elapsed=0;action.startYaw=group.rotation.y;actionResult={id:action.id,name:action.name,phase:'active'};changed()}
   }
   if(action?.phase==='exit'){
    action.elapsed+=dt;const t=ease(action.elapsed/.58);group.position.copy(action.fromPosition).lerp(new T.Vector3(at.x,at.feet,at.z),t);group.rotation.x=action.fromTilt*(1-t);if(local){local.tick(dt,false,0,{state:mental});local.rig.mixPose(action.fromPose,t)}
@@ -128,7 +132,19 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
    const {spot}=action;action.elapsed+=dt;const t=ease(action.elapsed/.55);
    if(action.elapsed>=action.duration){stopActivity();return true}
    yaw=spot.facing;group.rotation.y+=Math.atan2(Math.sin(yaw-group.rotation.y),Math.cos(yaw-group.rotation.y))*(1-Math.exp(-dt*12));
-   if(spot.mode==='lie'){group.rotation.x=-Math.PI/2*t;shadow.visible=false;group.position.set(T.MathUtils.lerp(at.x,spot.x+Math.sin(spot.facing)*dimensions().height*.46,t),T.MathUtils.lerp(at.feet,spot.y+.12,t),T.MathUtils.lerp(at.z,spot.z+Math.cos(spot.facing)*dimensions().height*.46,t))}
+   if(spot.mode==='lie'){
+    const motion=bedMotion(action.elapsed,action.name==='向后摊倒'),progress=spot.bed?motion.travel:t;
+    const heading=spot.facing;
+    if(spot.bed){
+     const start=action.startYaw??heading;
+     const away=action.name==='向后摊倒'?Math.atan2(at.x-spot.x,at.z-spot.z):heading;
+     const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+     group.rotation.y=start+delta(start,away)*motion.turn+delta(away,heading)*motion.travel;
+    }
+    group.rotation.x=-Math.PI/2*(spot.bed?motion.tilt:t);shadow.visible=false;
+    group.position.set(T.MathUtils.lerp(at.x,spot.x+Math.sin(heading)*dimensions().height*.46,progress),T.MathUtils.lerp(at.feet,spot.y+.10,progress)+(spot.bed?motion.lift:0),T.MathUtils.lerp(at.z,spot.z+Math.cos(heading)*dimensions().height*.46,progress));
+    if(animate&&local&&spot.bed&&action.name==='向后摊倒')local.gesture('摊倒',action.elapsed,motion.arms);
+   }
    else if(spot.mode==='sit'){if(animate||!Number.isFinite(action.hip)){action.hip=local?local.seat(t):seatedRig(model,rig,rigRest,t)*model.scale.y+model.position.y}const hip=action.hip,seat=seatedPoint(spot,Boolean(local));if(Number.isFinite(hip)){shadow.visible=false;group.position.set(T.MathUtils.lerp(at.x,seat.x,t),T.MathUtils.lerp(at.feet,spot.y-hip+.06,t),T.MathUtils.lerp(at.z,seat.z,t))}}
    const name=action.name;
    if(animate){if(!mountProp(name,action.elapsed,t)&&!local&&['阅读','学习','用餐','共同用餐','烹饪'].includes(name)){

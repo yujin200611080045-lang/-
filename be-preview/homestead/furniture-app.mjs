@@ -1,10 +1,10 @@
 import {cellPoint,cellSize} from './build-plan.mjs?v=5';
 import {localPoint} from './build-transform.mjs?v=1';
 import {items as resourceItems} from './harvest.mjs?v=12';
-import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=5';
-import {canUseFurniture} from './furniture-view.mjs?v=7';
+import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=6';
+import {canUseFurniture} from './furniture-view.mjs?v=8';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
- resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=26';
+ resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=27';
 
 const rad=Math.PI/180;
 const round=value=>Math.round(value*10000)/10000;
@@ -414,6 +414,13 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const list=make('div');
   function add(title,fn){const b=make('button',title,{type:'button'});b.onclick=()=>{closeActions();fn()};list.append(b)}
   for(const name of details.actions)add(name,()=>onLifeAction(row.id,name,details));
+  if(details.spots.some(spot=>spot.bed))add(details.blanket==='open'?'盖上被子':'掀开被子',async()=>{
+   if(busy)return;busy=true;
+   try{const saved=getFurniture(),blanket=details.blanket==='open'?'closed':'open';
+    await commit({...state(),furniture:{...saved,items:saved.items.map(item=>item.id===row.id?{...item,interaction:{...item.interaction,blanket}}:item)}},[]);
+    onNotice(blanket==='open'?'已掀开被子':'已盖上被子');
+   }catch(error){onNotice(error.message)}finally{busy=false}
+  });
   if(canUseFurniture(spec))add(row.interaction.on?'关闭柜门':'打开柜门',()=>toggleFurniture(row,spec));
   add('结束／起身',()=>{scene.characterStopActivity();onNotice('已结束当前活动')});
   add('关闭',closeActions);actionPanel.append(list);
