@@ -1,3 +1,4 @@
+import {trimLeafCards} from './leaf-card-trim.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {createVegetation} from './vegetation.mjs?v=9';
@@ -23,12 +24,13 @@ const url=name=>new URL('./assets/nature/'+name+'.gltf',import.meta.url).href;
 const hidden=new THREE.Matrix4().makeTranslation(0,-800,0);
 const priority=o=>hash(Math.round(o.x*100),Math.round(o.z*100),83);
 const assetFor=o=>variants[o.kind]?.[o.variant%variants[o.kind].length];
-export function createNatureVegetation(world,time,changed=()=>{},report=()=>{}){
+export function createNatureVegetation(world,time,changed=()=>{},report=()=>{},options={}){
  const root=new THREE.Group(),drops=createVegetation(world,time,true),overhead=new THREE.Group(),walking=new THREE.Group();
  root.add(drops.root,overhead,walking);
  const loader=new GLTFLoader(),materials=new Map(),textures=new Map(),geometries=new Set(),sourceMaterials=new Set(),sourceTextures=new Set(),handles=new Map(),poses=new Map(),pending=new Set();
  const regions=new Map(),rows=new Map(),assetCache=new Map(),draws=[];
  const dummy=new THREE.Object3D(),matrix=new THREE.Matrix4(),growthScale=new THREE.Vector3(),climate=ecologyClimate(world.seed),tint=new THREE.Color(),warm=new THREE.Color('#ffe8a0');
+ let trim={cards:0,areaBefore:0,areaAfter:0};
  let diagnostic={},disposed=false,selection=null,lastCamera,lastProfile,success=0,failed=0;
  function meshFor(object,group){
   const name=assetFor(object);if(!name)return;
@@ -36,8 +38,8 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{}){
   group.get(name).push(object);
  }
  for(const chunk of world.chunks.values()){
-  const x=Math.floor(chunk.x/15),z=Math.floor(chunk.z/15),key=x+':'+z;
-  if(!regions.has(key))regions.set(key,{x:(x+.5)*15,z:(z+.5)*15,rows:new Map(),group:new THREE.Group(),built:new Set(),draws:[]});
+  const cell=options.chunkSize||15,x=Math.floor(chunk.x/cell),z=Math.floor(chunk.z/cell),key=x+':'+z;
+  if(!regions.has(key))regions.set(key,{x:(x+.5)*cell,z:(z+.5)*cell,rows:new Map(),group:new THREE.Group(),built:new Set(),draws:[]});
   const region=regions.get(key);
   for(const o of chunk.objects)if(!o.parent){meshFor(o,rows);meshFor(o,region.rows)}
  }
@@ -69,12 +71,12 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{}){
        transformed.z+=gust*.018*max(0.0,position.y);
        vec3 n=normalize(mat3(instanceMatrix)*normal);
        float sunDot=dot(n,normalize(vec3(-.48,.85,-.24)));
-       vLeafLight=(.60+.52*max(0.,sunDot)+.21*max(0.,-sunDot))*(.76+.40*smoothstep(.18,.92,plantHeight));
+       vLeafLight=(.72+.38*max(0.,sunDot)+.20*max(0.,-sunDot))*(.86+.23*smoothstep(.14,.92,plantHeight));
        #else
        vLeafLight=1.;
        #endif`);
    };
-   material.customProgramCacheKey=()=> 'homestead-vertex-lit-foliage-v2';
+   material.customProgramCacheKey=()=> 'homestead-vertex-lit-foliage-v3';
    // Neutral soft backlighting preserves the actual cutout texture and avoids black undersides.
    material.onBeforeCompile=((wind)=>shader=>{wind(shader);shader.fragmentShader=shader.fragmentShader
      .replace('#include <common>','#include <common>\nvarying float vLeafLight;')
@@ -97,6 +99,7 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{}){
     // Source glTF is split into primitives by GLTFLoader. Keep original UVs and normals.
     const geometry=node.geometry.clone().applyMatrix4(node.matrixWorld);
     geometry.translate(-center.x,-bounds.min.y,-center.z);
+    if(!options.disableTrim){const result=trimLeafCards(geometry,node.material.name);for(const k of Object.keys(trim))trim[k]+=result[k]}
     if(/Leaves|Pine|Grass|Flowers/i.test(node.material.name)){const pos=geometry.attributes.position;geometry.setAttribute('plantHeight',new THREE.BufferAttribute(Float32Array.from({length:pos.count},(_,i)=>Math.max(0,Math.min(1,pos.getY(i)/size.y))),1))}
     geometries.add(geometry);parts.push({geometry,material:materialFor(node.material)});
     node.geometry.dispose();
@@ -166,7 +169,7 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{}){
    const use=options.has(desired)?desired:['both','low','far','high'].find(t=>options.has(t));
    mesh.castShadow=Boolean(profile.shadow&&kind==='tree'&&walk&&near);
    mesh.visible=!(diagnostic.hideFoliage&&mesh.material.alphaTest>0&&!/Bark/i.test(mesh.material.name))&&tier===use&&(!small.has(kind)||distance<profile.far);
-   const ratio=small.has(kind)?(walk&&near?1:walk&&distance<29?Math.max(.72,profile.density):profile.density*(distance<36?.55:.18)):1;
+   const ratio=small.has(kind)?(walk&&near?1:walk&&distance<29?Math.max(kind==='fern'||kind==='flower'||kind==='moss'?.82:.72,profile.density):profile.density*(distance<36?.55:.18)):1;
    mesh.count=Math.min(size,Math.ceil(size*ratio));
   }
  }
@@ -216,5 +219,5 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{}){
   root.traverse(node=>{if(node.isInstancedMesh)node.dispose()});handles.clear();root.clear();
  }
  function renderStats(){const tiers={};let batches=0,instances=0,alphaBatches=0;root.traverseVisible(n=>{if(!n.isInstancedMesh)return;batches++;instances+=n.count;if(n.material.alphaTest>0)alphaBatches++});for(const records of [draws,...[...regions.values()].map(r=>r.draws)])for(const r of records){if(!r.mesh.visible||!r.mesh.parent.visible||!r.mesh.parent.parent.visible)continue;tiers[r.tier]=(tiers[r.tier]??0)+r.mesh.count}return {batches,instances,alphaBatches,tiers}}
- return {root,update,select,pose,restore,canPick,pick,renderStats,setDiagnostic(flags){diagnostic=flags;if(lastCamera)update(lastCamera,lastProfile)},updateDrops:drops.updateDrops,dispose,stats:()=>({loaded:success,failed,pending:pending.size})};
+ return {root,update,select,pose,restore,canPick,pick,renderStats,setDiagnostic(flags){diagnostic=flags;if(lastCamera)update(lastCamera,lastProfile)},updateDrops:drops.updateDrops,dispose,stats:()=>({loaded:success,failed,pending:pending.size,trim:{...trim},chunkSize:options.chunkSize||15})};
 }

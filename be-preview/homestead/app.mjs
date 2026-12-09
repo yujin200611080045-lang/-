@@ -1,8 +1,9 @@
+import {scenarios,validateScenario} from './diagnostic-suite.mjs?v=1';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs';
 import {planReforest} from './harvest.mjs?v=10';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=1';
-import {mountIsland} from './scene.mjs?v=28';
+import {mountIsland} from './scene.mjs?v=29';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=3';
 import {attachOutdoor} from './outdoor-ui.mjs?v=5';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=21';
@@ -170,6 +171,7 @@ export function startHomestead(stage,{home,save,signal}){
  settings.disabled=false;
  settings.onclick=()=>{
   if(saving)return;
+  if(sampleTimer)finish(true);
   harvest?.clear();furniture?.close();interactions?.close();
   formStatus.textContent='';
   dialog.showModal();
@@ -196,35 +198,57 @@ export function startHomestead(stage,{home,save,signal}){
  const reforestButton=document.createElement('button');reforestButton.type='button';reforestButton.textContent='恢复附近森林';formStatus.before(reforestButton);
  reforestButton.onclick=async()=>{if(saving||!world)return;try{const result=planReforest(island,world.world,world.cameraLocation());if(!result.count){formStatus.textContent='附近 12 米没有可恢复树木（需清除树桩与倒木，并避开设施）';return}await commitIsland(result.state,result.events,{landClear:true});formStatus.textContent='已种下 '+result.count+' 棵幼树，会随时间慢慢长成森林。'}catch(error){formStatus.textContent=error.message}};
  const performancePanel=document.createElement('details');
- performancePanel.innerHTML='<summary>渲染性能诊断</summary><p>在当前画质与镜头中采样 10 秒。仅本机读取渲染数据，不改变存档或上传数据。</p><button type="button" data-render-sample>开始采样</button><button type="button" data-render-copy hidden>复制诊断数据</button><pre data-render-report style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:220px;overflow:auto"></pre>';
+ performancePanel.innerHTML='<summary>真机性能诊断（7个场景）</summary><p>每场景10秒。报告仅在本机生成，不修改存档、不上传。固定同一画质，保持页面前台；第一人称和人物移动按提示操作。</p><select data-render-scenario aria-label="诊断场景"></select><p data-render-guide></p><button type="button" data-render-prepare>定位场景</button><button type="button" data-render-sample>开始10秒采样</button><button type="button" data-render-skip>标记不可测试</button><button type="button" data-render-copy hidden>复制全部报告</button><button type="button" data-render-export hidden>导出JSON</button><pre data-render-report style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:240px;overflow:auto"></pre>';
  formStatus.before(performancePanel);
- const sampleButton=performancePanel.querySelector('[data-render-sample]'),reportCopy=performancePanel.querySelector('[data-render-copy]'),reportText=performancePanel.querySelector('[data-render-report]');
- let sampleTimer=0,performanceReport=null;
+ const perf=key=>performancePanel.querySelector('[data-render-'+key+']');
+ const sampleButton=perf('sample'),reportCopy=perf('copy'),reportText=perf('report'),scenarioSelect=perf('scenario'),exportButton=perf('export');
+ for(const [id,label] of scenarios){const option=document.createElement('option');option.value=id;option.textContent=label;scenarioSelect.append(option)}
+ let sampleTimer=0,performanceReport={schema:2,version:'0.10.1.135',browser:navigator.userAgent,createdAt:new Date().toISOString(),scenes:{}},samplingId='';
+ const guide=()=>{perf('guide').textContent=scenarios.find(s=>s[0]===scenarioSelect.value)[2]};scenarioSelect.onchange=guide;guide();
+ function report(){
+  const rows=Object.entries(performanceReport.scenes);
+  reportCopy.hidden=exportButton.hidden=!rows.length;
+  reportText.textContent=scenarios.map(([id,label])=>{const p=performanceReport.scenes[id],f=p?.frameMetrics;return label+'：'+(!p?'待测':p.skipped?'不可测试':(p.valid?'有效':'需重测（'+p.reason+'）')+(f?' · 平均/最低/1% Low '+[f.average,f.minimum,f.onePercentLow].map(n=>n.toFixed(1)).join('/')+' FPS':'')+(p.hardware?.software?' · 软件渲染':''))}).join('\n');
+  if(rows.length)reportText.textContent+='\n详细 CPU/GPU、LOD、资源、长帧、分辨率数据见复制或导出报告。软件渲染结果不能作为真机验收。';
+ }
+ function prepare(){
+  if(!world||saving||sampleTimer)return;
+  const id=scenarioSelect.value;
+  if(['spawn','forest','water','walk','building'].includes(id)&&!firstPerson)view.onclick();
+  if(['overview','avatar'].includes(id)&&firstPerson)view.onclick();
+  if(!world.prepareScenario(id)){formStatus.textContent='未找到可通行的相应位置，请手动定位。';return false}
+  dialog.close();world.setPaused(false);announce(stage,id==='avatar'||id==='building'||id==='walk'?'请手动到达测试位置，再打开设置开始采样。':'已定位；请等待素材加载稳定，再打开设置开始采样。');return true;
+ }
+ perf('prepare').onclick=prepare;
+ function finish(interrupted=false){
+  clearTimeout(sampleTimer);sampleTimer=0;sampleButton.disabled=false;harvest?.setReady(!status.textContent);
+  if(signal.aborted||!world)return;
+  const p=world.finishPerformanceSample();if(!p)return;
+  p.interrupted||=interrupted;const reason=validateScenario(samplingId,p);
+  performanceReport.scenes[samplingId]={...p,valid:!reason,reason};
+  report();performancePanel.open=true;announce(stage,reason?'采样需重测，请打开设置查看原因':'10秒采样完成，请打开设置查看或继续下一场景');
+ }
  sampleButton.onclick=()=>{
   if(!world||saving||sampleTimer)return;
-  sampleButton.disabled=true;reportText.textContent='采样中…';reportCopy.hidden=true;
-  dialog.close();world.setPaused(false);world.startPerformanceSample();
-  sampleTimer=setTimeout(()=>{
-   sampleTimer=0;sampleButton.disabled=false;
-   if(signal.aborted)return;
-   performanceReport=world.finishPerformanceSample();if(!performanceReport)return;
-   const p=performanceReport,t=p.timings,median=k=>t[k]?t[k].p50.toFixed(1)+' ms':'不可用';
-   const fps=t.frameInterval?1000/t.frameInterval.mean:p.fps;
-   reportText.textContent=['渲染器：'+p.hardware.renderer,'采样帧数：'+p.frames,'实际平均 FPS：'+fps.toFixed(1),'CPU 更新 / 提交：'+median('cpuUpdate')+' / '+median('renderSubmit'),'GPU 查询中位：'+median('gpu'),'画布：'+p.buffer.join(' × ')+' · DPR '+p.ratio.toFixed(2),'Draw Calls '+p.drawCalls+' · 三角面 '+p.triangles,'实例化批次 '+p.batches+' · LOD '+JSON.stringify(p.tiers)].join('\n');
-   if(!p.hardware.gpuTimer)reportText.textContent+='\n此浏览器不提供 GPU 计时接口；不会将 CPU 提交耗时冒充 GPU 耗时。';
-   performancePanel.open=true;reportCopy.hidden=false;
-   announce(stage,'性能采样已完成，请打开设置查看');
-  },10000);
-  announce(stage,'正在采集当前场景 10 秒性能数据');
+  samplingId=scenarioSelect.value;
+  dialog.close();world.setPaused(false);
+  if(!world.startPerformanceSample())return;
+  harvest?.clear();harvest?.setReady(false);sampleButton.disabled=true;sampleTimer=setTimeout(()=>finish(),10000);
+  announce(stage,'采样10秒：'+scenarios.find(s=>s[0]===samplingId)[1]+'。'+scenarios.find(s=>s[0]===samplingId)[2]);
  };
- reportCopy.onclick=async()=>{if(!performanceReport)return;try{await navigator.clipboard.writeText(JSON.stringify(performanceReport,null,2));reportCopy.textContent='已复制'}catch{reportText.textContent=JSON.stringify(performanceReport,null,2);reportCopy.textContent='可长按选取复制'}};
+ perf('skip').onclick=()=>{if(sampleTimer)return;performanceReport.scenes[scenarioSelect.value]={skipped:true,valid:false,reason:'用户标记当前场景不可测试'};report()};
+ const jsonReport=()=>JSON.stringify(performanceReport,null,2);
+ reportCopy.onclick=async()=>{try{await navigator.clipboard.writeText(jsonReport());reportCopy.textContent='已复制'}catch{reportText.textContent=jsonReport();reportCopy.textContent='可长按选取复制'}};
+ exportButton.onclick=()=>{const url=URL.createObjectURL(new Blob([jsonReport()],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='家园性能诊断-'+Date.now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),10000)};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&sampleTimer)finish(true)},{signal});
  signal.addEventListener('abort',()=>clearTimeout(sampleTimer),{once:true});
+ let photoQuality=null;
  const photoButton=document.createElement('button');photoButton.type='button';photoButton.textContent='进入摄影模式';formStatus.before(photoButton);
  const photoBar=document.createElement('div');photoBar.className='beIslandPhotoBar';photoBar.hidden=true;
  photoBar.innerHTML='<button type="button" data-photo-capture>拍照</button><button type="button" data-photo-exit>退出摄影</button>';
  stage.append(photoBar);
- photoButton.onclick=()=>{if(!world||saving)return;dialog.close();stage.classList.add('beIslandPhotoMode');photoBar.hidden=false;world.setQuality('high');world.setPaused(false)};
- photoBar.querySelector('[data-photo-exit]').onclick=()=>{stage.classList.remove('beIslandPhotoMode');photoBar.hidden=true;world.setQuality(island.quality)};
+ photoButton.onclick=()=>{if(!world||saving)return;dialog.close();stage.classList.add('beIslandPhotoMode');photoBar.hidden=false;photoQuality=world.qualityState();world.setQuality('high');world.setPaused(false)};
+ photoBar.querySelector('[data-photo-exit]').onclick=()=>{stage.classList.remove('beIslandPhotoMode');photoBar.hidden=true;world.restoreQualityState(photoQuality);photoQuality=null};
  photoBar.querySelector('[data-photo-capture]').onclick=async()=>{try{const blob=await world.capturePhoto();const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='家园-'+Date.now()+'.png';link.click();setTimeout(()=>URL.revokeObjectURL(url),10000)}catch(error){announce(stage,error.message)}};
  form.querySelector('[data-island-cancel]').onclick=()=>dialog.close();
  dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()},{signal});
@@ -273,6 +297,7 @@ export function startHomestead(stage,{home,save,signal}){
   }
  };
  async function commitIsland(next,events,options){
+  if(sampleTimer)throw new Error('性能诊断期间不修改存档，请等待采样结束');
   if(saving)throw new Error('正在保存，请稍候');
   saving=true;
   try{
@@ -319,7 +344,7 @@ export function startHomestead(stage,{home,save,signal}){
   });
   harvest=startHarvestUI(stage,{scene:world,state:()=>island,commit:commitIsland,signal,openBuild:()=>{outdoor.close();building.open()}});
   function saveAnimalPositions(){
-   if(saving||!island.outdoor.animals.length)return null;
+   if(saving||sampleTimer||!island.outdoor.animals.length)return null;
    const old=island.outdoor.animals,next=world.snapshotAnimals(island);
    if(next.outdoor.animals.some((a,i)=>Math.hypot(a.x-old[i].x,a.z-old[i].z)>.18))return commitIsland(next,[]);
    return null;
