@@ -1,9 +1,9 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {worldPoint} from './build-transform.mjs?v=1';
 import {crops} from './farm-catalog.mjs?v=1';
-import {cropStage,tileKey} from './farm-state.mjs?v=1';
+import {cropStage,tileKey} from './farm-state.mjs?v=25';
 import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=1';
-import {bridgeProfile,groundHeight,sampleLine,segments,shelterRamp,tilledSize} from './outdoor-site.mjs?v=5';
+import {bridgeProfile,groundHeight,sampleLine,segments,shelterRamp,tilledSize} from './outdoor-site.mjs?v=6';
 
 export function createOutdoorView(scene,world){
  const root=new THREE.Group();

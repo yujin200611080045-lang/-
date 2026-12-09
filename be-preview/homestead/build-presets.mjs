@@ -1,4 +1,4 @@
-import {cellKey,cellPoint,edgeCells,floorStair,floorSlab,newLevel,makeId,describePlan,constructionCost} from './build-plan.mjs?v=4';
+import {cellKey,cellPoint,cellEdges,edgeCells,cellSize,floorStair,floorSlab,newLevel,makeId,describePlan,constructionCost} from './build-plan.mjs?v=5';
 
 const area=(name,x,z,w,d)=>({name,x,z,w,d});
 const cottage=['pine','pine','#916149',32];
@@ -28,15 +28,30 @@ const specifications=[
   area('楼梯厅',0,0,9,1),area('客厅',0,1,5,4),area('餐厨',5,1,4,4),area('客房',0,5,3,3),area('门厅',3,5,3,3),area('卫浴',6,5,3,3)
  ],doors:[['楼梯厅','客厅'],['楼梯厅','餐厨'],['客厅','客房'],['客厅','门厅'],['餐厨','门厅'],['门厅','卫浴'],['客厅','餐厨']]},
  {style:stone,rooms:[area('楼梯厅',0,0,9,2),area('主卧',0,2,4,3),area('次卧',4,2,3,3),area('卫浴',7,2,2,3),area('书房',0,5,4,3),area('家庭厅',4,5,5,3)],
- doors:[['楼梯厅','主卧'],['楼梯厅','次卧'],['楼梯厅','卫浴'],['主卧','书房'],['次卧','家庭厅']]}]}
+ doors:[['楼梯厅','主卧'],['楼梯厅','次卧'],['楼梯厅','卫浴'],['主卧','书房'],['次卧','家庭厅']]}]},
+
+ // Historical plates are manually transcribed into the same editable room-cell format.
+ {id:'pioneer-1836',rank:1,source:'LOC · Pioneer Log Cabin (1936 测绘)',name:'拓荒原木小屋',levels:[{style:['log','pine','#96704e',32],entry:'h:1,4',rooms:[area('起居室',0,0,3,3),area('前厅',0,3,3,1)],doors:[['起居室','前厅']]}]},
+ {id:'pocock-labourer',rank:1,source:'Pocock 1807 · Plate 2',name:'英式劳作小屋',levels:[{style:['masonry','thatch','#a79a65',35],roof:'hip',entry:'h:1,3',rooms:[area('居住室',0,0,2,3),area('餐厨',2,0,2,3)],doors:[['居住室','餐厨']]}]},
+ {id:'reed-haven',rank:1,source:'原创游戏图纸',name:'芦苇林舍',levels:[{style:green,frame:'timber',entry:'h:1,4',rooms:[area('起居室',0,0,3,3),area('储物间',1,3,2,1)],doors:[['起居室','储物间']]}]},
+ {id:'pocock-double',rank:2,source:'Pocock 1807 · Plate 5',name:'双翼田园住宅',levels:[{style:['masonry','thatch','#ad955f',32],roof:'hip',entry:'h:3,4',rooms:[area('西卧室',0,0,3,2),area('东卧室',3,0,3,2),area('西客厅',0,2,2,2),area('门厅',2,2,2,2),area('东餐厨',4,2,2,2)],doors:[['西卧室','西客厅'],['东卧室','东餐厨'],['西客厅','门厅'],['东餐厨','门厅']]}]},
+ {id:'pocock-offset',rank:2,source:'Pocock 1807 · Plate 6',name:'错落双翼小屋',levels:[{style:stone,roof:'hip',frame:'timber',entry:'h:2,5',rooms:[area('西卧室',0,0,3,2),area('客厅',1,2,3,3),area('东餐厨',4,2,3,2),area('储物间',4,4,2,1)],doors:[['西卧室','客厅'],['客厅','东餐厨'],['东餐厨','储物间']]}]},
+ {id:'lake-porch',rank:2,source:'原创游戏图纸',name:'湖畔门厅住宅',levels:[{style:cottage,frame:'heritage',entry:'h:3,5',rooms:[area('书房',0,0,2,2),area('卧室',2,0,3,2),area('客餐厨',0,2,5,2),area('门厅',2,4,3,1)],doors:[['书房','客餐厨'],['卧室','客餐厨'],['客餐厨','门厅']]}]},
+ {id:'woodland-two',rank:3,source:'原创游戏图纸',name:'双层森林寓所',levels:[{style:cottage,frame:'timber',entry:'h:2,5',stair:{x:1,z:0,dir:0},rooms:[area('楼梯厅',0,0,6,1),area('客厅',0,1,4,4),area('餐厨',4,1,2,4)],doors:[['楼梯厅','客厅'],['楼梯厅','餐厨'],['客厅','餐厨']]},{style:green,roof:'hip',rooms:[area('楼梯厅',0,0,6,2),area('卧室',0,2,3,3),area('书房',3,2,3,3)],doors:[['楼梯厅','卧室'],['楼梯厅','书房']]}]},
+ {id:'heritage-mansard',rank:3,source:'原创游戏图纸',name:'曼萨尔花园宅邸',levels:[{style:['masonry','pine','#687b85',30],frame:'heritage',entry:'h:3,5',stair:{x:1,z:0,dir:0},rooms:[area('楼梯厅',0,0,6,1),area('客厅',0,1,3,4),area('餐厨',3,1,3,4)],doors:[['楼梯厅','客厅'],['楼梯厅','餐厨'],['客厅','餐厨']]},{style:['masonry','pine','#687b85',30],roof:'mansard',rooms:[area('楼梯厅',0,0,6,2),area('主卧',0,2,4,3),area('书房',4,2,2,3)],doors:[['楼梯厅','主卧'],['楼梯厅','书房']]}]},
+ {id:'offset-loft',rank:3,source:'原创游戏图纸',name:'错层童话阁楼',levels:[{style:stone,entry:'h:2,5',stair:{x:1,z:0,dir:0},rooms:[area('楼梯厅',0,0,6,1),area('起居室',0,1,6,4),area('侧翼厨房',6,1,2,3)],doors:[['楼梯厅','起居室'],['起居室','侧翼厨房']]},{style:green,frame:'timber',roof:'mansard',rooms:[area('楼梯厅',0,0,6,2),area('卧室',0,2,4,3),area('阅读阁楼',4,2,2,2)],doors:[['楼梯厅','卧室'],['楼梯厅','阅读阁楼']]}]},
+ {id:'mediterranean-dxf',rank:4,source:'Innerscene · CC0 DXF 09506547',name:'地中海回廊别墅',levels:[
+  {style:['masonry','pine','#ac7862',24],roof:'hip',frame:'heritage',entry:'h:4,7',stair:{x:4,z:1,dir:1},rooms:[area('中央门厅与楼梯',3,0,3,7),area('家庭厅',0,0,3,2),area('书房',0,2,3,2),area('客厅',0,4,3,3),area('早餐厅',6,0,3,2),area('厨房',6,2,3,2),area('餐厅',6,4,3,3)],doors:[['中央门厅与楼梯','家庭厅'],['中央门厅与楼梯','书房'],['中央门厅与楼梯','客厅'],['中央门厅与楼梯','早餐厅'],['中央门厅与楼梯','厨房'],['中央门厅与楼梯','餐厅']]},
+  {style:['masonry','pine','#ac7862',24],roof:'hip',rooms:[area('中央楼梯廊',3,0,3,7),area('次卧',0,0,3,2),area('衣帽与卫浴',0,2,3,2),area('主卧',0,4,3,3),area('家庭起居室',6,0,3,2),area('卧室三',6,2,3,2),area('卧室四',6,4,3,3)],doors:[['中央楼梯廊','次卧'],['中央楼梯廊','衣帽与卫浴'],['中央楼梯廊','主卧'],['中央楼梯廊','家庭起居室'],['中央楼梯廊','卧室三'],['中央楼梯廊','卧室四']]}
+ ]},
 ];
 
 const wall=(type='wall')=>({type,material:'',frame:''});
 function makeLevel(spec,index,id,opened){
  const [material,roofMaterial,color,pitch]=spec.style;
  const level={...newLevel(),id:id+'-floor-'+index,height:spec.attic?2.6:3.3,attic:!!spec.attic,
-  wall:material,frame:material==='fieldstone'?'trim':'plain',
-  roof:{type:'gable',material:roofMaterial,color,pitch},
+  wall:material,frame:spec.frame??(material==='fieldstone'?'trim':'plain'),
+  roof:{type:spec.roof??'gable',material:roofMaterial,color,pitch},
  };
  const roomByCell=new Map(),rooms=new Map();
  const stairRun=spec.stair?floorStair(spec.stair,level.height+floorSlab):null;
@@ -100,10 +115,38 @@ function buildPreset(spec){
  const plan={id:'official:'+spec.id,name:spec.name,levels};
  const layout=describePlan(plan);
  if(layout.errors.length)throw new Error(spec.name+'：'+layout.errors.join('，'));
- return {id:spec.id,plan,layout,cost:constructionCost(plan,null,layout)};
+ const area=layout.levels.reduce((n,l)=>n+Object.keys(l.level.cells).length-l.holes.size,0)*cellSize**2;
+ const rank=spec.rank??(area<=40?1:area<=100?2:area<=180?3:area<=350?4:5);
+ if(spec.rank){const unreachable=auditPresetAccess(layout);if(unreachable.length)throw new Error(spec.name+'：存在不可到达的区域 '+unreachable.join(' '))}
+ return {id:spec.id,rank,source:spec.source??'原有家园图纸',legacy:!spec.rank,area,plan,layout,cost:constructionCost(plan,null,layout)};
 }
 export function listBuildingPresets(){return specifications.map(buildPreset)}
 export function copyBuildingPreset(preset){
  return {...structuredClone(preset.plan),id:makeId()};
 }
 
+
+// Closed walls/windows/holes are not a route. Doors are traversable when opened;
+// the stair connects its two landings, not the hole or neighboring floor.
+export function auditPresetAccess(layout){
+ const graph=new Map(),seeds=[];
+ const node=(i,key)=>i+'/'+key;
+ const link=(a,b)=>{graph.get(a)?.add(b);graph.get(b)?.add(a)};
+ for(const [i,slot] of layout.levels.entries()){
+  const {level,holes,walks,walls}=slot;
+  const blocked=new Set([...holes,...walks.flatMap(w=>w.cells),...Object.keys(level.columns)]);
+  for(const key of Object.keys(level.cells))if(!blocked.has(key))graph.set(node(i,key),new Set());
+  for(const key of Object.keys(level.cells)){
+   const a=node(i,key);if(!graph.has(a))continue;
+   for(const edge of cellEdges(...cellPoint(key))){
+    const other=edgeCells(edge).find(k=>k!==key),b=node(i,other),wall=walls.get(edge);
+    if(graph.has(b)&&(!wall||wall.type==='door'))link(a,b);
+    if(i===0&&wall?.type==='door'&&!Object.hasOwn(level.cells,other))seeds.push(a);
+   }
+  }
+ }
+ for(const [i,slot] of layout.levels.entries())for(const w of slot.walks)link(node(i,w.enter),node(i+1,w.exit));
+ const reached=new Set(seeds),queue=[...seeds];
+ for(let j=0;j<queue.length;j++)for(const k of graph.get(queue[j])??[])if(!reached.has(k)){reached.add(k);queue.push(k)}
+ return [...graph.keys()].filter(k=>!reached.has(k));
+}

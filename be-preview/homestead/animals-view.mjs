@@ -1,7 +1,7 @@
 import {createPetResources} from './pet-resources.mjs?v=2';
 import * as THREE from '../park-vendor/three.module.js';
-import {animalMood,species} from './animals-state.mjs?v=4';
-import {insideRegion,fenceRegions} from './outdoor-regions.mjs?v=4';
+import {animalMood,species} from './animals-state.mjs?v=25';
+import {insideRegion,fenceRegions} from './outdoor-regions.mjs?v=5';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {channelAt,pond,pondDistance} from './terrain.mjs?v=6';
 import {worldPoint} from './build-transform.mjs?v=1';

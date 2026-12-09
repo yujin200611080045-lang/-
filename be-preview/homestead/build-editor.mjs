@@ -1,8 +1,8 @@
-import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=1';
-import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit} from './build-plan.mjs?v=4';
-import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls} from './build-edit-model.mjs?v=5';
-import {mountBuildingPreview} from './build-preview.mjs?v=5';
-import {areaText,floorArea,roomAreas,wallMeasure} from './build-measure.mjs?v=4';
+import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
+import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit} from './build-plan.mjs?v=5';
+import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls} from './build-edit-model.mjs?v=6';
+import {mountBuildingPreview} from './build-preview.mjs?v=7';
+import {areaText,floorArea,roomAreas,wallMeasure} from './build-measure.mjs?v=5';
 
 const toolLabels={
  measure:'测量',room:'画房间',wall:'画墙',door:'门',window:'窗',stairs:'楼梯',moveStairs:'移动楼梯',eraseStairs:'移除楼梯',

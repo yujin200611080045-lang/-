@@ -1,4 +1,4 @@
-import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab} from './build-plan.mjs?v=4';
+import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab} from './build-plan.mjs?v=5';
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
 export function roofRectangles(entries){

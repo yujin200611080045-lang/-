@@ -1,5 +1,5 @@
-import {cellKey,cellPoint,cellSize,describePlan,edgeCells,edgeKey,floorSlab,makeId} from './build-plan.mjs?v=4';
-import {doorSpan,doorHinge,doorTarget,edgeCenter,halfCell,intersectVolumes,roofRectangles,wallDepth} from './build-space.mjs?v=7';
+import {cellKey,cellPoint,cellSize,describePlan,edgeCells,edgeKey,floorSlab,makeId} from './build-plan.mjs?v=5';
+import {doorSpan,doorHinge,doorTarget,edgeCenter,halfCell,intersectVolumes,roofRectangles,wallDepth} from './build-space.mjs?v=9';
 import {localPoint,normalizeAngle,worldPoint} from './build-transform.mjs?v=1';
 import {spendMaterials} from './harvest.mjs?v=11';
 import {furnitureCatalog,furnitureMaterials} from './furniture-catalog.mjs?v=5';

@@ -1,6 +1,6 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {createBuildAssets,createHouse} from './build-geometry.mjs?v=7';
-import {describePlan} from './build-plan.mjs?v=4';
+import {createBuildAssets,createHouse} from './build-geometry.mjs?v=8';
+import {describePlan} from './build-plan.mjs?v=5';
 
 function createPreviewRenderer(canvas,preserveDrawingBuffer=false){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer});

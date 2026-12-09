@@ -1,25 +1,25 @@
 import {readHousehold,invite,leave,guestActions,planFromChat} from './household.mjs?v=2';
-import {createPartyRuntime} from './party-runtime.mjs?v=2';
-import {useAnimal,species} from './animals-state.mjs?v=5';
+import {createPartyRuntime} from './party-runtime.mjs?v=3';
+import {useAnimal,species} from './animals-state.mjs?v=25';
 import {prepareMeal,eatMeal} from './life-food.mjs';
 import {lifeContext,activityPlan} from '../role-life.mjs?v=2';
 import {scenarios,validateScenario} from './diagnostic-suite.mjs?v=1';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs';
 import {planReforest} from './harvest.mjs?v=11';
-import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=2';
-import {mountIsland} from './scene.mjs?v=35';
+import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=3';
+import {mountIsland} from './scene.mjs?v=36';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=3';
-import {attachOutdoor} from './outdoor-ui.mjs?v=7';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=24';
-import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=1';
-import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=1';
+import {attachOutdoor} from './outdoor-ui.mjs?v=8';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=25';
+import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=2';
+import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=2';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=11';
-import {createFurnitureApp} from './furniture-app.mjs?v=5';
-import {reconcileFurniture} from './furniture-state.mjs?v=6';
-import {announce,createBuildingApp} from './build-app.mjs?v=11';
-import {attachBuildingInteractions} from './build-interactions.mjs?v=5';
+import {createFurnitureApp} from './furniture-app.mjs?v=6';
+import {reconcileFurniture} from './furniture-state.mjs?v=25';
+import {announce,createBuildingApp} from './build-app.mjs?v=12';
+import {attachBuildingInteractions} from './build-interactions.mjs?v=6';
 
 // Only retain the user-selected File reference in the current phone tab.
 // The island releases parsed geometry on exit; the separate device vault is optional.
