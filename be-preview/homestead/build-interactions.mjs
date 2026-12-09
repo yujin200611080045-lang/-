@@ -82,7 +82,7 @@ export function attachBuildingInteractions(stage,{scene,state,commit,building,si
   contacts.delete(event.pointerId);
   if(press?.id!==event.pointerId)return;
   press=null;
-  if(stage.dataset.buildMode||scene.isHarvesting)return;
+  if(stage.dataset.buildMode||scene.isHarvesting||stage.classList.contains('beIslandPhotoMode'))return;
   const hit=scene.pickBuilding(event.clientX,event.clientY);
   if(hit?.key)void toggle(hit);
   else if(!firstPerson()&&mode!=='inside'){

@@ -7,7 +7,7 @@ export function summarize(values){
 export function frameMetrics(values){
  const s=summarize(values);if(!s)return null;
  const slow=values.slice().sort((a,b)=>b-a).slice(0,Math.max(1,Math.ceil(values.length*.01)));
- return {average:1000/s.mean,minimum:1000/s.max,onePercentLow:1000/summarize(slow).mean,longFrames:values.filter(x=>x>=50).length,stallFrames:values.filter(x=>x>=100).length,maxFrameMs:s.max};
+ return {average:1000/s.mean,minimum:1000/s.max,onePercentLow:1000/summarize(slow).mean,longFrames:values.filter(x=>x>=50).length,stallFrames:values.filter(x=>x>=100).length,maxFrameMs:s.max,frameTimeStdDev:Math.sqrt(values.reduce((a,b)=>a+(b-s.mean)**2,0)/values.length),p95FrameMs:s.p95};
 }
 export function createRenderProfiler(renderer,enabled){
  if(!enabled)return null;

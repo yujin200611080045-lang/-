@@ -1,0 +1,10 @@
+// Photos are stored locally as blobs, independent of world saves and dress assets.
+const open=()=>new Promise((resolve,reject)=>{const r=indexedDB.open('be-home-album',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+async function transact(mode,fn){const db=await open();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('photos',mode),r=fn(tx.objectStore('photos'));tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}finally{db.close()}}
+export const savePhoto=(owner,blob,pose)=>transact('readwrite',s=>s.put({id:crypto.randomUUID(),owner,blob,pose,at:Date.now()}));
+export const listPhotos=async owner=>(await transact('readonly',s=>s.getAll())).filter(p=>p.owner===owner).sort((a,b)=>b.at-a.at);
+export const deletePhoto=id=>transact('readwrite',s=>s.delete(id));
+export function downloadPhoto(blob){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='家园-'+Date.now()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)}
+export async function chatPhoto(blob){const bitmap=await createImageBitmap(blob);try{const canvas=document.createElement('canvas'),scale=Math.min(1,1000/Math.max(bitmap.width,bitmap.height));canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/jpeg',.82)}finally{bitmap.close()}}
+
+export async function filteredPhoto(blob,filter){if(!filter||filter==='none')return blob;const image=await createImageBitmap(blob);try{const c=document.createElement('canvas');c.width=image.width;c.height=image.height;const ctx=c.getContext('2d');ctx.drawImage(image,0,0);ctx.globalCompositeOperation='soft-light';ctx.fillStyle=filter==='warm'?'rgba(255,194,130,.20)':'rgba(166,211,250,.16)';ctx.fillRect(0,0,c.width,c.height);return await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('滤镜导出失败')),'image/png'))}finally{image.close()}}

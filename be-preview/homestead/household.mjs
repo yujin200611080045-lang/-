@@ -17,7 +17,7 @@ export function willingness(role,kind='visit',action=''){
  const positive=likes.some(v=>v>=45),negative=likes.some(v=>v< -15);
  if(negative||/拒绝来访|不愿来访|不想见面|需要独处|拒绝共同居住|不愿共同居住/.test(words))return {accept:false,reason:'当前关系或角色偏好不支持这项邀请'};
  if(kind==='resident'&&!role?.together&&!positive)return {accept:false,reason:'没有足够的关系依据支持共同居住，可先邀请来访'};
- if(/牵手|拥抱|摸头|依靠肩膀|双人舞/.test(action)&&(!role?.together&&!positive||/拒绝亲密|不喜欢拥抱|不愿牵手|不愿摸头|不愿依靠|不愿跳舞/.test(words)))return {accept:false,reason:'当前没有足够意愿依据进行亲密互动'};
+ if(/牵手|拥抱|摸头|依靠肩膀|双人舞|贴贴|脸颊相靠|靠着对方肩膀|一起趴在床上/.test(action)&&(!role?.together&&!positive||/拒绝亲密|不喜欢拥抱|不愿牵手|不愿摸头|不愿依靠|不愿跳舞/.test(words)))return {accept:false,reason:'当前没有足够意愿依据进行亲密互动'};
  return {accept:true,reason:'本地角色状态判断接受（不改变聊天关系）'};
 }
 export function invite(house,key,kind,role,now=Date.now()){

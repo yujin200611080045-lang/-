@@ -48,7 +48,10 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  let grid=false,wall=false,undo=[],redo=[],pointer=null;
  const contacts=new Set();
  const actionPanel=make('section',null,{class:'beHouseActions',hidden:'','aria-label':'家具生活交互'});stage.append(actionPanel);
- function closeActions(){actionPanel.hidden=true;actionPanel.replaceChildren()}
+ let activeFurniture=null;
+ function closeActions(){activeFurniture=null;actionPanel.hidden=true;actionPanel.replaceChildren()}
+ const nearFurniture=id=>{const snap=scene.characterSnapshot(),details=scene.furnitureInteractionPoints(id);return !stage.classList.contains('beHarvFirstPerson')||!!(snap?.at&&details?.spots.some(s=>Math.hypot(s.entry.x-snap.at.x,s.entry.z-snap.at.z)<2.2&&Math.abs(s.entry.feet-snap.at.feet)<.7))};
+ const proximityTimer=setInterval(()=>{if(activeFurniture&&!nearFurniture(activeFurniture))closeActions()},250);signal.addEventListener('abort',()=>clearInterval(proximityTimer),{once:true});
  const house=()=>state().buildings.find(item=>item.id===houseId);
  const currentSlot=()=>furnitureLayout(house())?.levels[floor];
  const getFurniture=()=>furnitureOf(state());
@@ -407,9 +410,10 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   if(busy)return;
   const row=getFurniture().items.find(item=>item.id===hit.row.id);
   if(!row?.placement)return;
+  if(!nearFurniture(row.id)){onNotice('请靠近家具后互动');return}
   const spec=furnitureCatalog[row.modelId],details=scene.furnitureInteractionPoints(row.id);
   if(!details){if(canUseFurniture(spec))await toggleFurniture(row,spec);return}
-  closeActions();actionPanel.hidden=false;
+  closeActions();activeFurniture=row.id;actionPanel.hidden=false;
   actionPanel.append(make('strong',spec.name));
   const list=make('div');
   function add(title,fn){const b=make('button',title,{type:'button'});b.onclick=()=>{closeActions();fn()};list.append(b)}
@@ -450,7 +454,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   if(drag===event.pointerId){drag=null;scene.setFurnitureDrag(false)}
   if(pointer?.id!==event.pointerId)return;
   const moved=pointer.moved;pointer=null;
-  if(mode||moved||stage.dataset.buildMode||scene.isHarvesting)return;
+  if(mode||moved||stage.dataset.buildMode||scene.isHarvesting||stage.classList.contains('beIslandPhotoMode'))return;
   const hit=scene.pickFurniture(event.clientX,event.clientY);
   if(hit){event.stopImmediatePropagation();void interact(hit)}else closeActions()
  },{signal});
