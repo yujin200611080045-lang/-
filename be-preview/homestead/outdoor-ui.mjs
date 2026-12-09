@@ -10,7 +10,7 @@ import {commitOutdoor,landUse,outdoorCost,outdoorCollision,outdoorOf,outdoorRepo
 import {fenceRegions,insideRegion} from './outdoor-regions.mjs?v=5';
 import {items,spendMaterials} from './harvest.mjs?v=12';
 import {makeId} from './build-plan.mjs?v=5';
-import {announce} from './build-app.mjs?v=13';
+import {announce} from './build-app.mjs?v=14';
 
 const pathKinds=new Set(['road','fence','farm']);
 const at=(p,size)=>({x:Math.floor(p.x/size)*size+size/2,z:Math.floor(p.z/size)*size+size/2});

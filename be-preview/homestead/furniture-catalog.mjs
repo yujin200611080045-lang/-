@@ -7,7 +7,7 @@ export const furnitureMaterials={
 };
 const basic=(plank,fiber=0,stone=0)=>({...plank&&{plank},...fiber&&{fiber},...stone&&{stone}});
 const interact=(actions,spots,durationSeconds)=>({actions,spots,durationSeconds,capacity:spots.length});
-const bed=wide=>interact(['睡觉','躺下','休息'],wide?[[-.22,.72,0],[.22,.72,0]]:[[0,.72,0]],480);
+const bed=wide=>interact(['睡觉','躺下','休息','向后摊倒'],wide?[[-.22,.64,0],[.22,.64,0]]:[[0,.64,0]],480);
 const seats=count=>interact(['坐下','休息','聊天',...(count>1?['双人互动']:[])],count>1?[[-.23,.46,.11],[.23,.46,.11]]:[[0,.46,.09]],60);
 const chair=interact(['坐下','用餐'],[[0,.49,.03]],60);
 const specs={

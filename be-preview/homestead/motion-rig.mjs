@@ -63,6 +63,7 @@ export function createMotionRig(root,bones,rest){
   const w=weight;
   if(name==='点头'||name==='摇头'){rotate('head',name==='点头'?Math.sin(t*5)*.17:0,name==='摇头'?Math.sin(t*5)*.24:0,0,w);return}
   if(name==='挥手'){localHand('right',-.22,.79,.12,w);rotate('rightHand',0,0,Math.sin(t*8)*.35,w);return}
+  if(name==='摊倒'){localHand('left',.36,.61,.10,w);localHand('right',-.36,.61,.10,w);return}
   if(name==='伸懒腰'){localHand('left',.23,.98,.05,w);localHand('right',-.23,.98,.05,w);rotate('spine',-.08,0,0,w);return}
   if(name==='打哈欠'||name==='揉眼睛'){localHand('right',-.08,name==='打哈欠'?.69:.82,.20,w);rotate('head',.05,0,0,w);return}
   if(['拾取','蹲下','抚摸宠物','浇水','采摘','种植','锄地','除草','挖掘'].includes(name)){

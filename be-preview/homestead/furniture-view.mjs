@@ -1,8 +1,8 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {furnitureCatalog,materialChannel,modelUrl} from './furniture-catalog.mjs?v=5';
+import {furnitureCatalog,materialChannel,modelUrl} from './furniture-catalog.mjs?v=6';
 import {localPoint,poseAngle,rotateXZ,worldPoint} from './build-transform.mjs?v=1';
-import {resolvedPlacement} from './furniture-state.mjs?v=26';
+import {resolvedPlacement} from './furniture-state.mjs?v=27';
 
 const loader=new GLTFLoader(),now=()=>performance.now();
 function disposeTemplates(scene){
@@ -38,6 +38,23 @@ function flameTexture(){
  c.bezierCurveTo(12,30,26,24,31,6);c.fill();c.restore();
  return new THREE.CanvasTexture(canvas);
 }
+// The original cover has only edge vertices; subdivide its triangles before bending it.
+function flexibleCover(source){
+ const input=source.index?source.toNonIndexed():source;
+ const names=Object.keys(input.attributes),data=Object.fromEntries(names.map(name=>[name,[]]));
+ const vertex=i=>Object.fromEntries(names.map(name=>{const a=input.attributes[name];return [name,Array.from({length:a.itemSize},(_,k)=>a.array[i*a.itemSize+k])]}));
+ const middle=(a,b)=>Object.fromEntries(names.map(name=>[name,a[name].map((v,k)=>(v+b[name][k])/2)]));
+ function triangle(a,b,c,n){
+  if(!n){for(const name of names)data[name].push(...a[name],...b[name],...c[name]);return}
+  const ab=middle(a,b),bc=middle(b,c),ca=middle(c,a);
+  triangle(a,ab,ca,n-1);triangle(ab,b,bc,n-1);triangle(ca,bc,c,n-1);triangle(ab,bc,ca,n-1);
+ }
+ const geometry=new THREE.BufferGeometry();
+ for(let i=0;i<input.attributes.position.count;i+=3)triangle(vertex(i),vertex(i+1),vertex(i+2),2);
+ for(const name of names){const a=input.attributes[name];geometry.setAttribute(name,new THREE.BufferAttribute(new a.array.constructor(data[name]),a.itemSize,a.normalized))}
+ if(input!==source)input.dispose();
+ return geometry;
+}
 const doorName=/^door(?:Left|Right)?$/i;
 function ownsDoors(spec){return spec.doors&&spec.asset.nodes.some(n=>doorName.test(n)||/^drawer/i.test(n))}
 export function canUseFurniture(spec){return !!spec&&(!!spec.switch||ownsDoors(spec))}
@@ -70,13 +87,14 @@ export function createFurnitureView(scene,changed){
   if(!model)return;
   model.root.removeFromParent();
   for(const material of model.materials)material.dispose();
+  for(const cover of model.covers)cover.part.geometry.dispose();
   for(const item of model.flames)item.material.dispose();
  }
  function mount(group,row,house,local,isGhost=false){
   const spec=furnitureCatalog[row.modelId];
   const anchor=new THREE.Group();
   group.add(anchor);
-  const model={root:anchor,row,house,local,spec,materials:[],doors:[],flames:[],curtains:[],amount:row.interaction.on?1:0,ready:false};
+  const model={root:anchor,row,house,local,spec,materials:[],doors:[],flames:[],curtains:[],covers:[],blanket:row.interaction.blanket==='open'?1:0,drape:0,amount:row.interaction.on?1:0,ready:false};
   const source=cached(row.modelId);source.last=now();
   void source.promise.then(template=>{
    if(!anchor.parent||disposed)return;
@@ -92,6 +110,13 @@ export function createFurnitureView(scene,changed){
      model.doors.push({part,yaw:part.rotation.y,z:part.position.z,drawer:/^drawer/i.test(part.name),direction:/right/i.test(part.name)?-1:1});
     }
     if(!part.isMesh)return;
+    if(spec.profile?.actions.includes('向后摊倒')){
+     let ancestor=part;while(ancestor&&ancestor!==shape&&ancestor.name!=='cover')ancestor=ancestor.parent;
+     if(ancestor?.name==='cover'){
+      part.geometry=flexibleCover(part.geometry);const pos=part.geometry.getAttribute('position');
+      model.covers.push({part,original:pos.array.slice()});
+     }
+    }
     part.castShadow=!isGhost;
     part.receiveShadow=!isGhost;
     part.userData.furniture=row.id;
@@ -149,7 +174,7 @@ export function createFurnitureView(scene,changed){
      anchor.add(sprite);model.flames.push(sprite);
     }
    }
-   model.ready=true;appearance(model,true);if(isGhost)previewAppearance(model);changed();
+   model.ready=true;appearance(model,true);blanketAppearance(model);if(isGhost)previewAppearance(model);changed();
   });
   pose(model);return model;
  }
@@ -169,6 +194,23 @@ export function createFurnitureView(scene,changed){
   }
   for(const uniform of curtains)uniform.value=model.amount;
   for(const material of model.materials)if(material.userData.furnitureLamp)material.emissiveIntensity=row.interaction.on?.47:0;
+ }
+ function blanketAppearance(model){
+  for(const {part,original} of model.covers){
+   const pos=part.geometry.getAttribute('position');
+   const open=model.blanket,raise=model.drape*(1-open);
+   // Kenney cover's local X runs from the pillow to the foot; Z runs across the mattress.
+   const foot=1.5647,head=-.05855,mid=model.spec.id==='double-bed'?-.936:-1.321,half=model.spec.id==='double-bed'?.956:.571;
+   for(let i=0;i<pos.count;i++){
+    const x=original[i*3],y=original[i*3+1],z=original[i*3+2];
+    const along=Math.max(0,Math.min(1,(x-head)/(foot-head)));
+    const edge=Math.max(0,1-Math.abs(z-mid)/half);
+    const ridge=Math.sin(along*Math.PI)*.11;
+    pos.setXYZ(i,foot+(x-foot)*(1-.72*open-.12*raise),y+open*(ridge+.035*Math.sin(along*4*Math.PI))+
+     raise*(.045+.34*Math.pow(edge,.7))*Math.sin(Math.PI*(.13+.78*along)),z);
+   }
+   pos.needsUpdate=true;part.geometry.computeVertexNormals();part.geometry.computeBoundingSphere();
+  }
  }
  function visibility(){
   for(const model of objects.values()){
@@ -212,7 +254,7 @@ export function createFurnitureView(scene,changed){
   previewAppearance(ghost);
   visibility();changed();
  }
- function tick(dt,position,clock){
+ function tick(dt,position,clock,occupiedBeds=new Set()){
   let dirty=false;
   const motion=lastClock!==clock;lastClock=clock;
   const candidates=[];
@@ -222,6 +264,13 @@ export function createFurnitureView(scene,changed){
    if(Math.abs(target-model.amount)>.001&&(model.doors.length||model.curtains.length)){
     model.amount+=Math.sign(target-model.amount)*Math.min(Math.abs(target-model.amount),dt*4.2);
     appearance(model);dirty=true;
+   }
+   if(model.covers.length){
+    const targetOpen=model.row.interaction.blanket==='open'?1:0,targetDrape=occupiedBeds.has(model.row.id)?1:0;
+    const move=(value,target)=>value+Math.sign(target-value)*Math.min(Math.abs(target-value),dt*1.85);
+    if(Math.abs(targetOpen-model.blanket)>.001||Math.abs(targetDrape-model.drape)>.001){
+     model.blanket=move(model.blanket,targetOpen);model.drape=move(model.drape,targetDrape);blanketAppearance(model);dirty=true;
+    }
    }
    const enabled=model.row.interaction.on;
    const distance=Math.hypot(position.x-model.root.position.x,position.z-model.root.position.z);
