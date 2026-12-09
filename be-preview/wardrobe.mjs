@@ -1,14 +1,14 @@
 import * as T from './park-vendor/three.module.js';
-import {normalizeLook} from './avatar-look.mjs?v=2';
-import {loadLocalMochi} from './homestead/local-vrm.mjs?v=11';
-import {restoreMochi,restorePig} from './homestead/mochi-device.mjs?v=3';
+import {normalizeLook} from './avatar-look.mjs?v=3';
+import {loadLocalMochi} from './homestead/local-vrm.mjs?v=12';
+import {restoreMochi,restorePig,restoreSailor,rememberSailor} from './homestead/mochi-device.mjs?v=4';
 
 const get=id=>document.getElementById(id),preview=get('preview');
 const views={front:0,angle:-Math.PI/5,side:-Math.PI/2,back:Math.PI};
 const viewButtons=[...document.querySelectorAll('[data-view]')],partButtons=[...document.querySelectorAll('[data-part]')],hairButtons=[...document.querySelectorAll('[data-hair]')],outfitButtons=[...document.querySelectorAll('[data-outfit]')];
 const fields=['mochiSkin','mochiIris','mochiClothColor'];
 let savedLook=normalizeLook(),look={...savedLook},part='Front',activeTab='hair';
-let model,ready=false,pending='',draft=null,targetAngle=0,angle=0,zoom=false,pigFile=null,pigWorn=false,pigLoading=false,hairReady=false,closed=false,renderer=null;
+let model,ready=false,pending='',draft=null,targetAngle=0,angle=0,zoom=false,pigFile=null,sailorFile=null,worn='base',pigLoading=false,hairReady=false,closed=false,renderer=null;
 let refreshCamera=()=>{};
 function post(type,extra={}){if(parent!==window)parent.postMessage({type,...extra},location.origin)}
 function sync(){
@@ -19,7 +19,11 @@ function sync(){
  get('wearFullHair').disabled=modelDisabled||!hairReady;get('wearFullHair').setAttribute('aria-pressed',String(['Front','Middle','Back'].every(k=>look['mochiHair'+k]==='platinum')));
  get('hairColor').value=look['mochi'+part+'Color'];get('hairColor').disabled=get('resetHair').disabled=modelDisabled||!hairReady;
  get('resetFace').disabled=modelDisabled;
- for(const b of outfitButtons){b.disabled=modelDisabled||pigLoading||(b.dataset.outfit==='pig'&&!pigFile);b.setAttribute('aria-pressed',String(b.dataset.outfit===look.mochiOutfit))}
+ for(const b of outfitButtons){b.disabled=modelDisabled||pigLoading||(b.dataset.outfit==='pig'&&!pigFile)||(b.dataset.outfit==='sailor'&&!sailorFile);b.setAttribute('aria-pressed',String(b.dataset.outfit===look.mochiOutfit))}
+ get('sailorAvailability').textContent=sailorFile?'白蓝款 · 本机已备妥':'等待本机私有资源';
+ get('sailorParts').hidden=look.mochiOutfit!=='sailor';get('sailorSyncRow').hidden=Boolean(sailorFile);
+ get('addSailor').disabled=modelDisabled||pigLoading;
+ for(const b of document.querySelectorAll('[data-sailor]')){b.disabled=modelDisabled||pigLoading;b.setAttribute('aria-pressed',String(look.mochiSailorParts[b.dataset.sailor]!==false))}
  get('pigAvailability').textContent=pigFile?'本机已备妥 · 试穿版':'本机资源尚未同步';
  get('saveLook').disabled=modelDisabled||pigLoading||JSON.stringify(look)===JSON.stringify(savedLook);
  get('back').disabled=Boolean(pending);
@@ -29,11 +33,14 @@ function sync(){
 }
 async function applyOutfit(){
  if(!model||pigLoading)return;
- if(look.mochiOutfit==='base'){if(pigWorn)model.undress();pigWorn=false;sync();return}
- if(!pigFile){get('skinStatus').textContent='小猪卫衣资源未在此设备准备好，暂显示基础装。';return}
- if(pigWorn)return;
- pigLoading=true;sync();try{pigWorn=await model.wear(pigFile);if(pigWorn)get('skinStatus').textContent='帽子佩戴时暂时隐藏发型。'}
- catch(e){look.mochiOutfit='base';get('skinStatus').textContent='卫衣试穿失败：'+e.message}
+ const choice=look.mochiOutfit;
+ if(choice==='base'){if(worn!=='base')model.undress();worn='base';sync();return}
+ const file=choice==='sailor'?sailorFile:pigFile;
+ if(!file){if(worn!=='base')model.undress();worn='base';get('skinStatus').textContent='该服装的本机资源尚未同步，暂显示基础装。';return}
+ if(worn===choice){if(choice==='sailor')model.setSailorParts(look.mochiSailorParts);return}
+ pigLoading=true;sync();
+ try{model.undress();worn='base';const ok=choice==='sailor'?await model.wearSailor(file,look.mochiSailorParts):await model.wear(file);if(ok){worn=choice;get('skinStatus').textContent=choice==='sailor'?'原版水手服 · 已适配鞋袜和配饰':'帽子佩戴时暂时隐藏发型。'}}
+ catch(e){look.mochiOutfit='base';get('skinStatus').textContent='服装试穿失败：'+e.message}
  finally{pigLoading=false;sync()}
 }
 function setDraft(source){draft=source||null;const image=get('draft');image.hidden=!draft;if(draft)image.src=draft;else image.removeAttribute('src')}
@@ -59,6 +66,11 @@ get('resetHair').onclick=()=>{look['mochi'+part+'Color']='#ffffff';sync()};
 for(const key of fields)get(key).oninput=e=>{look[key]=e.target.value;get('skinStatus').textContent='';sync()};
 get('resetFace').onclick=()=>{look.mochiSkin=look.mochiIris='#ffffff';sync()};
 for(const b of outfitButtons)b.onclick=()=>{look.mochiOutfit=b.dataset.outfit;get('skinStatus').textContent='';sync();applyOutfit()};
+for(const b of document.querySelectorAll('[data-sailor]'))b.onclick=()=>{const key=b.dataset.sailor;look.mochiSailorParts={...look.mochiSailorParts,[key]:!look.mochiSailorParts[key]};model?.setSailorParts(look.mochiSailorParts);sync()};
+get('addSailor').onclick=()=>get('sailorFile').click();
+get('sailorFile').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file||!model||pigLoading)return;
+ pigLoading=true;sync();try{model.undress();worn='base';if(await model.wearSailor(file,look.mochiSailorParts)){sailorFile=file;worn='sailor';look.mochiOutfit='sailor';await rememberSailor(file);get('skinStatus').textContent='水手服已保存在本机。'}}catch(err){get('skinStatus').textContent='资源准备失败：'+err.message}finally{pigLoading=false;sync()}};
+
 for(const b of viewButtons)b.onclick=()=>{targetAngle=views[b.dataset.view];for(const other of viewButtons)other.setAttribute('aria-pressed',String(other===b))};
 get('zoom').onclick=()=>{zoom=!zoom;get('zoom').setAttribute('aria-pressed',String(zoom));refreshCamera()};
 get('saveLook').onclick=()=>{if(get('saveLook').disabled)return;pending='look';get('skinStatus').textContent='正在保存…';sync();post('be-look-save',{look})};
@@ -103,8 +115,8 @@ get('file').onchange = async event => {
 
 async function showAvatar(){
  // Both identity editors use the same private, same-origin device vault as Homestead.
- const [file,clothing]=await Promise.all([restoreMochi(),restorePig().catch(()=>null)]);
- pigFile=clothing;
+ const [file,clothing,sailor]=await Promise.all([restoreMochi(),restorePig().catch(()=>null),restoreSailor().catch(()=>null)]);
+ pigFile=clothing;sailorFile=sailor;
  if(closed)return;
  if(!file){get('empty').textContent='本机麻薯素体尚未准备好。展柜已切换为新素体，不会自动加载旧模型。';get('hint').textContent='等待测试资源同步';sync();return}
  model=await loadLocalMochi(file);if(closed){model.dispose();return}

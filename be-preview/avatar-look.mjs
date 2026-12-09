@@ -16,13 +16,14 @@ export function normalizeLook(value, kind = 'mask') {
     height: 100,
     mochiHairFront: 'platinum', mochiHairMiddle: 'platinum', mochiHairBack: 'platinum',
     mochiFrontColor: '#ffffff', mochiMiddleColor: '#ffffff', mochiBackColor: '#ffffff',
-    mochiSkin: '#ffffff', mochiIris: '#ffffff', mochiClothColor: '#ffffff', mochiOutfit: 'base',
+    mochiSkin: '#ffffff', mochiIris: '#ffffff', mochiClothColor: '#ffffff', mochiOutfit: 'base', mochiSailorParts: {top:true,bottom:true,shoes:true,hat:true,accessories:true},
   };
   for (const key of ['skin', 'topColor', 'bottomColor', 'shoes', 'mochiFrontColor', 'mochiMiddleColor', 'mochiBackColor', 'mochiSkin', 'mochiIris', 'mochiClothColor']) {
     if (isAvatarColor(input[key])) look[key] = input[key].toLowerCase();
   }
   for(const part of ['Front','Middle','Back'])if(['platinum','none'].includes(input['mochiHair'+part]))look['mochiHair'+part]=input['mochiHair'+part];
-  if(['base','pig'].includes(input.mochiOutfit))look.mochiOutfit=input.mochiOutfit;
+  for(const key of Object.keys(look.mochiSailorParts))if(input.mochiSailorParts?.[key]===false)look.mochiSailorParts[key]=false;
+  if(['base','pig','sailor'].includes(input.mochiOutfit))look.mochiOutfit=input.mochiOutfit;
   if (Object.hasOwn(avatarOutfits, input.outfit)) look.outfit = input.outfit;
   if (input.height != null && Number.isFinite(Number(input.height))) {
     look.height = Math.min(112, Math.max(88, Math.round(Number(input.height))));

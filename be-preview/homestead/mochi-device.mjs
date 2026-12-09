@@ -61,3 +61,6 @@ export const forgetPig=()=>forget('pig');
 export const rememberHair=file=>remember(file,'platinum-hair');
 export const restoreHair=()=>restore('platinum-hair','麻薯铂金短发-试装版.glb');
 export const forgetHair=()=>forget('platinum-hair');
+
+export const rememberSailor=file=>remember(file,'candy-sailor');
+export const restoreSailor=()=>restore('candy-sailor','麻薯糖果水手服-适配版.glb');

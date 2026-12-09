@@ -16,3 +16,8 @@ test('actual adapted hair has three distinct material primitives and full skelet
  assert.deepEqual(doc.meshes[0].primitives.map(p=>doc.materials[p.material].name),['Platinum_front','Platinum_middle','Platinum_back']);
  assert.deepEqual(doc.meshes[0].primitives.map(p=>doc.accessors[p.indices].count/3),[277,663,1166]);
 });
+test('sailor outfit persists five independently selected parts without changing old look',()=>{
+ const look=normalizeLook({mochiOutfit:'sailor',mochiSailorParts:{shoes:false,hat:false,invalid:false}});
+ assert.equal(look.mochiOutfit,'sailor');assert.deepEqual(look.mochiSailorParts,{top:true,bottom:true,shoes:false,hat:false,accessories:true});
+ assert.deepEqual(normalizeLook(look),look);
+});

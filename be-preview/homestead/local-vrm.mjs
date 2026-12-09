@@ -2,6 +2,7 @@ import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {fitLocalHair} from './local-hair.mjs?v=8';
 import {fitLocalPig} from './local-outfit.mjs?v=1';
+import {fitLocalSailor} from './local-sailor.mjs?v=1';
 
 // Exact evaluated local model. Never fetch or bundle the author's model file.
 export const MOCHI_SHA256='47c1868bb9ed8e1dcea777433b601d78d084b03e8bd019a21d03ca018219753e';
@@ -81,7 +82,7 @@ export async function loadLocalMochi(file){
    if(released)throw Error("请先加载麻薯");
    const id=++hairRequest;const candidate=await fitLocalHair(file,group,bones.get("head"));
    if(released||id!==hairRequest){candidate.dispose();return false}
-   hair?.dispose();hair=candidate;hair.setColor(hairColor);hair.setParts(hairParts);hair.setVisible(!outfit);return true;
+   hair?.dispose();hair=candidate;hair.setColor(hairColor);hair.setParts(hairParts);hair.setVisible(!outfit?.hideHair);return true;
   }
   function removeHair(){hairRequest++;hair?.dispose();hair=null}
   function tintHair(color){hairColor=color;hair?.setColor(color)}
@@ -101,9 +102,15 @@ export async function loadLocalMochi(file){
    try{
     const candidate=await fitLocalPig(file,group);
     if(released||id!==outfitRequest){candidate.dispose();return false}
-    outfit=candidate;hair?.setVisible(false);return true;
+    outfit=candidate;outfit.hideHair=true;hair?.setVisible(false);return true;
    }finally{fitting=false}
   }
+  async function wearSailor(file,parts={}){
+   if(released||fitting)throw Error("服装正在加载或角色已卸载");
+   undress();const id=++outfitRequest;fitting=true;
+   try{const candidate=await fitLocalSailor(file,group);if(released||id!==outfitRequest){candidate.dispose();return false}outfit=candidate;outfit.setParts(parts);hair?.setVisible(true);return true}finally{fitting=false}
+  }
+  function setSailorParts(parts){outfit?.setParts?.(parts)}
   function undress(){outfitRequest++;outfit?.dispose();outfit=null;hair?.setVisible(true)}
   function tick(dt,moving,distance=0){
    if(released)return;
@@ -119,6 +126,6 @@ export async function loadLocalMochi(file){
    for(const [name,binds] of expr){const weight=T.MathUtils.lerp(expressionWeight(A,name),expressionWeight(B,name),blend);for(const x of binds)x.mesh.morphTargetInfluences[x.index]+=weight*x.weight}
   }
   tick(0,false);
-  return {group,height,radius,speed:motion.walkSpeedMetersPerSecond,tick,wear,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,dispose(){if(released)return;released=true;removeHair();undress();disposeScene(scene);group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
+  return {group,height,radius,speed:motion.walkSpeedMetersPerSecond,tick,wear,wearSailor,setSailorParts,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,dispose(){if(released)return;released=true;removeHair();undress();disposeScene(scene);group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
  }catch(e){disposeScene(scene);throw e}
 }

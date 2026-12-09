@@ -37,9 +37,11 @@ button,select,input{font:inherit;color:inherit}button{background:var(--glass);bo
 <p class="caption">各发片可独立开关、染色；目前只有已适配的铂金短发，其他款式待导入。</p>
 </section>
 <section class="panel" data-panel="clothes" role="tabpanel" hidden><h2>套装</h2>
-<div class="choices"><button class="choice" data-outfit="base"><span class="swatch">◯</span><span>原始基础装<small>麻薯原版</small></span></button><button class="choice" data-outfit="pig"><span class="swatch">♧</span><span>小猪卫衣<small id="pigAvailability">检测本机资源</small></span></button></div>
-<div class="row"><label>基础装颜色 <input id="mochiClothColor" type="color" value="#ffffff"></label></div><p class="caption">小猪帽暂时隐藏发片以避免穿模；卸下后恢复。上衣、下装、鞋子、饰品会随实际资源适配开放。</p></section>
+<div class="choices"><button class="choice" data-outfit="base"><span class="swatch">◯</span><span>原始基础装<small>麻薯原版</small></span></button><button class="choice" data-outfit="pig"><span class="swatch">♧</span><span>小猪卫衣<small id="pigAvailability">检测本机资源</small></span></button><button class="choice" data-outfit="sailor"><span class="swatch">✧</span><span>糖果水手服<small id="sailorAvailability">检测本机资源</small></span></button></div>
+<div id="sailorParts" hidden><div class="subtabs" aria-label="水手服部件"><button data-sailor="top">上衣</button><button data-sailor="bottom">短裤</button><button data-sailor="shoes">鞋袜</button><button data-sailor="hat">帽子</button><button data-sailor="accessories">配饰</button></div></div>
+<div class="row" id="sailorSyncRow"><span>本机测试资源</span><button id="addSailor" type="button">选择适配文件</button><input id="sailorFile" type="file" accept=".glb" hidden></div>
+<div class="row"><label>基础装颜色 <input id="mochiClothColor" type="color" value="#ffffff"></label></div><p class="caption">小猪帽暂时隐藏发片以避免穿模；卸下后恢复。水手服白蓝款支持独立部件试穿，原始模型不会上传至服务器。</p></section>
 <section class="panel" data-panel="face" role="tabpanel" hidden><h2>肤色与瞳色</h2><div class="row"><label>肤色染色 <input id="mochiSkin" type="color" value="#ffffff"></label></div><div class="row"><label>瞳色染色 <input id="mochiIris" type="color" value="#ffffff"></label></div><button id="resetFace">恢复原色</button><p class="caption">保留原始纹理、表情参数与三头身比例。</p></section>
 <section class="panel" data-panel="draft" role="tabpanel" hidden><h2>我的设计草稿</h2><img id="draft" alt="当前身份设计草稿" hidden><div class="actions"><button id="add" disabled>从相册添加草稿</button><button id="remove" disabled>移除草稿</button><input id="file" type="file" accept="image/*" hidden></div><p id="status" role="status"></p></section>
 <p id="skinStatus" role="status"></p>
-</main><script type="module" src="./wardrobe.mjs?v=32"></script></body></html>
+</main><script type="module" src="./wardrobe.mjs?v=33"></script></body></html>
