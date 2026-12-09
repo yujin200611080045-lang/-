@@ -1,6 +1,6 @@
-import {actorWalkSpeed,gaitAdvance} from './locomotion.mjs?v=1';
+import {actorWalkSpeed,gaitAdvance,gaitStride} from './locomotion.mjs?v=2';
 import {seatedRig,activityArms} from './activity-pose.mjs';
-import {createMotionRig,expressionFor,ease} from './motion-rig.mjs';
+import {createMotionRig,expressionFor,ease} from './motion-rig.mjs?v=2';
 import {propPose} from './hand-props.mjs';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
@@ -165,7 +165,7 @@ export async function loadLocalMochi(file){
    if(running){motionRig.rotate('spine',.1,0,0);motionRig.rotate('leftUpperArm',-.12,0,0);motionRig.rotate('rightUpperArm',-.12,0,0)}
    gestureClock+=dt;motionRig.idle(gestureClock,options.gaze,options.activity?0.18:1);
    if(!moving&&!options.activity&&!options.gesture&&gestureClock%41>36){const t=gestureClock%41-36;motionRig.gesture(t<2.5?'伸懒腰':'揉眼睛',t,Math.min(1,t*2,(5-t)*2)*.65)}
-   if(options.ground&&!options.activity&&!options.gesture)motionRig.footContacts({moving,clock,ground:options.ground,weight:options.running?.35:1});else motionRig.resetFeet();
+   if(options.ground&&!options.activity&&!options.gesture)motionRig.footContacts({moving,clock,ground:options.ground,weight:options.running?.30:.62,dt,gaitWeight:moving?mix:0,stride:moving?gaitStride(distance/Math.max(dt,.001),running):0,cycle:clock/motion.clips.walk.duration,run:running});else motionRig.resetFeet();
    expressionTime+=dt;
    if(expressionTime>.18){expressionTime=0;moodTarget=expressionFor(options.state,options.activity??options.gesture??'')}
    for(const key of Object.keys({...mood,...moodTarget}))mood[key]=T.MathUtils.lerp(mood[key]??0,moodTarget[key]??0,Math.min(1,dt*2.7));

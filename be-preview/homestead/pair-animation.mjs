@@ -1,7 +1,7 @@
 // Pair movement uses two validated ground tracks, and contact is evaluated on actual bones.
 import * as T from '../park-vendor/three.module.js';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {ease} from './motion-rig.mjs';
+import {ease} from './motion-rig.mjs?v=2';
 export const pairActions=['并肩散步','牵手','拥抱'];
 const movingAction=n=>n==='并肩散步'||n==='牵手';
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);

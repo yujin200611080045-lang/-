@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../park-vendor/three.module.js';
-import {solveLimb,expressionFor,ease} from './motion-rig.mjs';
+import {solveLimb,expressionFor,ease} from './motion-rig.mjs?v=2';
 import {pairTracks} from './pair-animation.mjs';
 import {createHandProp,propKind} from './hand-props.mjs';
 import {willingness} from './household.mjs';

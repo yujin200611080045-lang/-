@@ -1,5 +1,5 @@
 import {habitatWeights,speciesFor} from './temperate.mjs?v=1';
-import {ecologyClimate,plantPhenology} from './ecology.mjs?v=3';
+import {ecologyClimate,plantPhenology} from './ecology.mjs?v=4';
 import {createOriginalTerrain} from './original-terrain.mjs?v=3';
 import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=6';
 
@@ -209,7 +209,7 @@ export function createWorld(state,options={}){
   const occupied=nearby(x,z,Math.hypot(width,depth)/2+.8).filter(o=>Math.abs(o.x-x)<=width/2+.5&&Math.abs(o.z-z)<=depth/2+.5);
   return {dry,minHeight,maxHeight,occupied:occupied.map(o=>o.id)};
  }
- return {seed,terrain,objects,chunks,shade,liveShade:(x,z)=>shade(x,z,true),habitat:(x,z)=>habitatWeights(terrain.sample(x,z),shade(x,z)),climate:()=>climate??ecologyClimate(seed),isCovered:id=>cover.has(id)||supplementBlocked.has(id),plantGrowth(id){const start=edits[id]?.plantedAt;return Number.isFinite(start)?clamp(.18+.82*(ecologyNow-start)/(21*86400000),.18,1):experimental?plantPhenology(seed,objects.get(id),phenologyAt,climate).scale:1},blocksWalking,obstructsView,nearby,surveyFootprint,isActive,setEdits(value){edits=value},
+ return {seed,terrain,objects,chunks,shade,liveShade:(x,z)=>shade(x,z,true),habitat:(x,z)=>habitatWeights(terrain.sample(x,z),shade(x,z)),climate:()=>climate??ecologyClimate(seed),isCovered:id=>cover.has(id)||supplementBlocked.has(id),plantGrowth(id,visualClimate){const start=edits[id]?.plantedAt;return Number.isFinite(start)?clamp(.18+.82*(ecologyNow-start)/(21*86400000),.18,1):experimental?plantPhenology(seed,objects.get(id),phenologyAt,visualClimate??climate).scale:1},blocksWalking,obstructsView,nearby,surveyFootprint,isActive,setEdits(value){edits=value},
   phenology(now=phenologyAt){if(!experimental)return null;const counts={},c=ecologyClimate(seed,now);for(const o of objects.values())if(!o.parent&&isActive(o)){const p=plantPhenology(seed,o,now,c);counts[p.stage]=(counts[p.stage]??0)+1}return counts},
   regrowth(now=Date.now()){const old=ecologyNow;ecologyNow=Math.max(old,now);const changed=Object.entries(edits).filter(([id,e])=>!cover.has(id)&&(regrows(objects.get(id)?.kind)&&e.removed&&Number.isFinite(e.regrowAt)&&e.regrowAt>old&&e.regrowAt<=ecologyNow||!e.removed&&Number.isFinite(e.plantedAt)&&ecologyNow-e.plantedAt<21*86400000)).map(([id])=>id);
    if(experimental&&now-phenologyAt>=600000){const nextClimate=ecologyClimate(seed,now);for(const o of objects.values())if(!o.parent&&['tree','flower','mushroom','shrub','fern'].includes(o.kind)&&isActive(o)&&plantPhenology(seed,o,phenologyAt,climate).scale!==plantPhenology(seed,o,now,nextClimate).scale)changed.push(o.id);phenologyAt=now;climate=nextClimate}

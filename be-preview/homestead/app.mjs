@@ -10,7 +10,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=12';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=3';
-import {mountIsland} from './scene.mjs?v=39';
+import {mountIsland} from './scene.mjs?v=40';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=6';
 import {attachOutdoor} from './outdoor-ui.mjs?v=9';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=26';
@@ -66,8 +66,8 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  const locator=document.createElement('div');locator.className='beIslandLocate';locator.innerHTML='<button type="button" data-locate-self>定位自己</button><button type="button" data-locate-roles>定位角色</button><div data-locate-list hidden></div><p data-avatar-notice role="status" hidden></p>';stage.append(locator);
  const locateList=locator.querySelector('[data-locate-list]'),avatarNotice=locator.querySelector('[data-avatar-notice]');
  function avatarMessage(value){avatarNotice.textContent=value;avatarNotice.hidden=!value}
- const runButton=document.createElement('button');runButton.type='button';runButton.className='beIslandRun';runButton.textContent='跑步';runButton.hidden=true;runButton.setAttribute('aria-pressed','false');stage.append(runButton);
- runButton.onclick=()=>{const run=runButton.getAttribute('aria-pressed')!=='true';runButton.setAttribute('aria-pressed',String(run));runButton.textContent=run?'行走':'跑步';world?.setRunning(run);canvas.focus({preventScroll:true})};
+ const runButton=document.createElement('button');runButton.type='button';runButton.className='beIslandRun';runButton.textContent='步行 · 切换';runButton.hidden=true;runButton.setAttribute('aria-pressed','false');stage.append(runButton);
+ let paceIndex=0;runButton.onclick=()=>{paceIndex=(paceIndex+1)%3;runButton.setAttribute('aria-pressed',String(paceIndex!==0));runButton.textContent=['步行 · 切换','快走 · 切换','跑步 · 切换'][paceIndex];world?.setRunning(['walk','brisk','run'][paceIndex]);canvas.focus({preventScroll:true})};
  const soundPanel=document.createElement('details');soundPanel.innerHTML='<summary>环境音</summary><label><input type="checkbox" name="ambienceEnabled"> 开启自然声音</label>'+Object.entries(soundChannels).map(([key,label])=>'<label>'+label+'<input type="range" min="0" max="1" step=".01" name="sound_'+key+'"></label>').join('');
  formStatus.before(soundPanel);
  function loadSound(value){const clean=readAmbience(value);fields.ambienceEnabled.checked=clean.enabled;for(const key of Object.keys(soundChannels))fields['sound_'+key].value=clean.volumes[key]}
@@ -81,6 +81,12 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   '<label class="beIslandHaptics"><input type="checkbox" name="bob">轻微行走晃动</label>'+
   '<button type="button" data-walk-defaults>恢复第一人称默认设置</button></fieldset>';
  formStatus.before(walkPanel);
+ const seasons={spring:'春季',summer:'夏季',autumn:'秋季',winter:'冬季'};
+ const seasonPanel=document.createElement('details');seasonPanel.innerHTML='<summary>季节与植被预览</summary><p data-season-current></p><label>预览季节 <select data-season-preview><option value="">当前真实季节</option><option value="spring">春季</option><option value="summer">夏季</option><option value="autumn">秋季</option><option value="winter">冬季</option></select></label><p>预览为白天的季节典型景观，只改变岛屿画面，不改变日期、存档和生长进度。</p><button type="button" data-season-apply>查看季节</button>';
+ formStatus.before(seasonPanel);const seasonSelect=seasonPanel.querySelector('[data-season-preview]');
+ function refreshSeason(){const s=world?.seasonState();if(!s)return;seasonPanel.querySelector('[data-season-current]').textContent='真实季节：'+seasons[s.current]+(s.preview?' · 正在预览 '+seasons[s.preview]:'');seasonSelect.value=s.preview??''}
+ seasonPanel.querySelector('[data-season-apply]').onclick=()=>{world?.setSeasonPreview(seasonSelect.value);refreshSeason();dialog.close()};
+
  const characterPanel=document.createElement('details');
  characterPanel.innerHTML='<summary>3D人物与衣柜 · 麻薯</summary><label><input type="checkbox" data-character-enabled> 显示人物</label><label>服装 <select data-look="outfit"><option value="casual">短袖短裤</option><option value="long">长袖长裤</option></select></label><label>上衣 <input type="color" data-look="topColor"></label><label>下装 <input type="color" data-look="bottomColor"></label><label>鞋子 <input type="color" data-look="shoes"></label><p>俯视点击地面寻路；第三人称使用摇杆。穿搭由面具和角色卡统一管理。</p><label>默认麻薯素体（本机 VRM） <input type="file" accept=".vrm,.glb" data-local-vrm></label><label><input type="checkbox" data-remember-mochi checked> 记住本机模型（无需重复导入）</label><button type="button" data-original-avatar>清除本地模型／启用旧素体备用</button><p data-local-status role="status">默认使用麻薯。首次选择已持有的 VRM 后，可加密保存在此设备浏览器的独立模型库，下次自动恢复。不会上传、同步或写入家园存档；清除浏览器数据后需重选。旧衣柜仅供备用素体使用。</p><fieldset data-mochi-clothes><legend>麻薯衣柜 · 小猪卫衣试穿</legend><p>真实适配款，尚待手机动作验收。</p><label>选择适配版 GLB <input type="file" accept=".glb" data-pig-file></label><button type="button" data-pig-remove>卸下并清除本机卫衣</button><p role="status" data-pig-status>先加载麻薯素体。</p></fieldset><fieldset><legend>麻薯发型 · 铂金短发</legend><label>导入适配版 GLB <input type="file" accept=".glb" data-hair-file></label><label>发色染色 <input type="color" value="#ffffff" data-hair-color></label><button type="button" data-hair-reset>恢复原发色</button><button type="button" data-hair-remove>卸下并清除本机短发</button><p role="status" data-hair-status>先加载麻薯素体。</p><p>小猪卫衣帽子穿戴时暂时隐藏短发，卸下卫衣后恢复。保留原发型骨骼，随行走轻微摆动。</p></fieldset>';
  formStatus.before(characterPanel);
@@ -250,7 +256,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   if(sampleTimer)finish(true);
   closeTerrain();harvest?.clear();furniture?.close();interactions?.close();
   formStatus.textContent='';
-  dialog.showModal();
+  refreshSeason();dialog.showModal();
   world?.stopWalking();
   if(!firstPerson)world?.setPaused(true);
  };

@@ -1,20 +1,20 @@
-import {gaitAdvance} from './locomotion.mjs?v=1';
+import {gaitAdvance} from './locomotion.mjs?v=2';
 import {createSharedAvatar} from './shared-avatar.mjs?v=1';
 import {seatedRig,activityArms,createActivityProp} from './activity-pose.mjs?v=2';
 import {createHandProp,propKind} from './hand-props.mjs';
-import {ease} from './motion-rig.mjs';
+import {ease} from './motion-rig.mjs?v=2';
 import * as T from '../park-vendor/three.module.js';
 import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '../avatar-model.mjs?v=04';
 import {characterPath} from './character-path.mjs?v=3';
 import {safeActorPose} from './avatar-navigation.mjs?v=1';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {loadLocalMochi} from './local-vrm.mjs?v=20';
+import {loadLocalMochi} from './local-vrm.mjs?v=21';
 const originalDimensions={height:1.70,radius:.24};
 const seatedPoint=(spot,mochi)=>{const front=mochi?Math.min(.25,Math.max(0,(spot.depth??.5)*.31)):0;return {x:spot.x+Math.sin(spot.facing)*front,z:spot.z+Math.cos(spot.facing)*front}};
-export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false}={}){
+export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,player=false}={}){
  const group=new T.Group();group.visible=false;scene.add(group);
  let local,shared,action=null,actionResult=null,afterExit=null,rig,rigRest=new Map(),request=0,mode='mochi';
- let animationDebt=0,animationDistance=0,blockedTime=0,gesture=null,prop=null,propName='',yaw=0,run=false,external=null,mental=null,gaze=null,pairAction=null,weatherRain=false;
+ let animatedFrames=0,tickFrames=0,simSeconds=0,travelled=0;let animationDebt=0,animationDistance=0,blockedTime=0,gesture=null,prop=null,propName='',yaw=0,run=false,external=null,mental=null,gaze=null,pairAction=null,weatherRain=false;
  function clearProp(){if(prop){prop.userData.dispose();prop.removeFromParent();prop=null;propName=''}}
  let model,disposed=false,enabled=false,at=null,route=[],look,phase=0,tracks=[],clip,load,loadError='',manual=false;
  const active=()=>mode==='mochi'?local:model;
@@ -90,7 +90,7 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false}={}
  const q=new T.Quaternion(),nextQ=new T.Quaternion();
  function tick(dt,camera){
   group.visible=Boolean(enabled&&at&&active());if(!group.visible)return false;
-  const before=route.length;const speed=(local?.speed??1.35)*(run?1.8:1);let budget=dt*speed,moving=Boolean(external?.distance>0),distance=external?.distance??0;if(external){yaw=external.yaw;external=null}
+  tickFrames++;simSeconds+=dt;const before=route.length;const speed=(local?.speed??1.35)*(run?2.04:1);let budget=dt*speed,moving=Boolean(external?.distance>0),distance=external?.distance??0;if(external){yaw=external.yaw;external=null}
   while(route.length&&budget>0){
    const p=route[0],dx=p.x-at.x,dz=p.z-at.z,d=Math.hypot(dx,dz);
    if(d<.001){at=p;route.shift();continue}
@@ -99,7 +99,7 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false}={}
    if(peerBlocked(x,z,c.feet)){blockedTime+=dt;if(blockedTime>1.3){route=[];blockedTime=0}break}blockedTime=0;
    yaw=Math.atan2(dx,dz);at={x,z,feet:c.feet};distance+=advance;moving=true;budget-=advance;if(advance>=d-.001)route.shift();
   }
-  group.rotation.y+=Math.atan2(Math.sin(yaw-group.rotation.y),Math.cos(yaw-group.rotation.y))*Math.min(1,dt*12);
+  group.rotation.y+=Math.atan2(Math.sin(yaw-group.rotation.y),Math.cos(yaw-group.rotation.y))*(1-Math.exp(-dt*12));
   if(action&&action.phase==='approach'&&!route.length){
    if(Math.hypot(at.x-action.spot.entry.x,at.z-action.spot.entry.z)>.34){stopActivity()}else {action.phase='active';action.elapsed=0;actionResult={id:action.id,name:action.name,phase:'active'};changed()}
   }
@@ -112,8 +112,8 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false}={}
   const range=camera?camera.position.distanceTo(group.position):0;
   const projection=camera?group.position.clone().add(new T.Vector3(0,.5,0)).project(camera):null;
   group.visible=range<78&&(!projection||Math.abs(projection.x)<1.3&&Math.abs(projection.y)<1.4&&projection.z>-1&&projection.z<1);
-  if(!group.visible){animationDebt=0;animationDistance=0;clearProp();if(action?.phase==='active'){action.elapsed+=dt;if(action.elapsed>=action.duration)stopActivity(true)}return moving||before>0}
-  animationDebt+=dt;animationDistance+=distance;const animate=range<14||animationDebt>=(range<30?.12:.32);
+  if(!group.visible&&!player){animationDebt=0;animationDistance=0;clearProp();if(action?.phase==='active'){action.elapsed+=dt;if(action.elapsed>=action.duration)stopActivity(true)}return moving||before>0}
+  animationDebt+=dt;animationDistance+=distance;const animate=player||range<14||animationDebt>=(range<30?.12:.32);
 
   if(animate&&local)local.tick(animationDebt,moving,animationDistance,{running:run,activity:action?.phase==='active'?action.name:pairAction,gesture:gesture?.name,gaze,state:mental,ground:(x,z)=>walkingContact(world,x,z,at.feet,{height:.1,radius:.015})?.feet});
   else if(animate&&!local){
@@ -123,11 +123,11 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false}={}
    if(moving){const frame=(phase%clip.duration)/clip.duration*(keys.length-1),i=Math.floor(frame);q.fromArray(keys[i]).slerp(nextQ.fromArray(keys[i+1]??keys[0]),frame-i);bone.quaternion.multiply(q)}
   }
   }
-  if(animate){animationDebt=0;animationDistance=0}
+  travelled+=distance;if(animate){animatedFrames++;animationDebt=0;animationDistance=0}
   if(action?.phase==='active'){
    const {spot}=action;action.elapsed+=dt;const t=ease(action.elapsed/.55);
    if(action.elapsed>=action.duration){stopActivity();return true}
-   yaw=spot.facing;group.rotation.y+=Math.atan2(Math.sin(yaw-group.rotation.y),Math.cos(yaw-group.rotation.y))*Math.min(1,dt*12);
+   yaw=spot.facing;group.rotation.y+=Math.atan2(Math.sin(yaw-group.rotation.y),Math.cos(yaw-group.rotation.y))*(1-Math.exp(-dt*12));
    if(spot.mode==='lie'){group.rotation.x=-Math.PI/2*t;shadow.visible=false;group.position.set(T.MathUtils.lerp(at.x,spot.x+Math.sin(spot.facing)*dimensions().height*.46,t),T.MathUtils.lerp(at.feet,spot.y+.12,t),T.MathUtils.lerp(at.z,spot.z+Math.cos(spot.facing)*dimensions().height*.46,t))}
    else if(spot.mode==='sit'){if(animate||!Number.isFinite(action.hip)){action.hip=local?local.seat(t):seatedRig(model,rig,rigRest,t)*model.scale.y+model.position.y}const hip=action.hip,seat=seatedPoint(spot,Boolean(local));if(Number.isFinite(hip)){shadow.visible=false;group.position.set(T.MathUtils.lerp(at.x,seat.x,t),T.MathUtils.lerp(at.feet,spot.y-hip+.06,t),T.MathUtils.lerp(at.z,seat.z,t))}}
    const name=action.name;
@@ -154,5 +154,5 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false}={}
   if(at&&!walkingContact(world,at.x,at.z,at.feet,dimensions()))at=null;
   if(enabled)enable(true,position);changed();
  }
- return {group,rig:()=>local?.rig??null,dimensions,formation,finishFormation,setState(state){mental=state},setWeather(raining){weatherRain=Boolean(raining)},setGaze(p){gaze=p?new T.Vector3(p.x,p.y,p.z):null},gesture(name,duration=3){if(!enabled||!active())return false;gesture={name,elapsed:0,duration};changed();return true},face(point){if(at&&point)yaw=Math.atan2(point.x-at.x,point.z-at.z)},faceYaw(value){yaw=value},snapshot:()=>({ready:Boolean(enabled&&at&&active()),mode,loading:mode==='original'&&!model&&!!load,error:loadError,at:at?{...at}:null,moving:!!route.length||Boolean(external?.distance),yaw,pair:pairAction,prop:propName||null,gesture:gesture?.name??null,appearance:shared?.snapshot()??null,activity:action?{id:action.id,name:action.name,phase:action.phase,spot:action.spot,seatId:action.seatId}:actionResult}),activity,stopActivity,place,drive,endDrive,available:()=>shared?.available()??Promise.resolve([]),enable,go,tick,useLocal,useOriginal,async wear(file){if(!local)throw Error('请先加载麻薯');const active=local;const result=await active.wear(file);if(active!==local)return false;changed();return result},undress(){local?.undress();changed()},async wearHair(file){if(!local)throw Error("请先加载麻薯");const active=local;const result=await active.wearHair(file);if(active!==local)return false;changed();return result},removeHair(){local?.removeHair();changed()},tintHair(color){local?.tintHair(color);changed()},setLook(value){look=value;if(model)applyAvatarLook(model,look);if(shared)return shared.apply(look).catch(e=>console.warn("共享外观加载失败",e.message));changed()},dispose(){disposed=true;request++;clearProp();shared?.dispose();local?.dispose();if(model)disposeAvatar(model);group.removeFromParent();shadow.geometry.dispose();shadow.material.dispose()}};
+ return {motionStats:()=>({tickFrames,animatedFrames,simSeconds,travelled}),group,rig:()=>local?.rig??null,dimensions,formation,finishFormation,setState(state){mental=state},setWeather(raining){weatherRain=Boolean(raining)},setGaze(p){gaze=p?new T.Vector3(p.x,p.y,p.z):null},gesture(name,duration=3){if(!enabled||!active())return false;gesture={name,elapsed:0,duration};changed();return true},face(point){if(at&&point)yaw=Math.atan2(point.x-at.x,point.z-at.z)},faceYaw(value){yaw=value},snapshot:()=>({ready:Boolean(enabled&&at&&active()),mode,loading:mode==='original'&&!model&&!!load,error:loadError,at:at?{...at}:null,moving:!!route.length||Boolean(external?.distance),yaw,pair:pairAction,prop:propName||null,gesture:gesture?.name??null,appearance:shared?.snapshot()??null,activity:action?{id:action.id,name:action.name,phase:action.phase,spot:action.spot,seatId:action.seatId}:actionResult}),activity,stopActivity,place,drive,endDrive,available:()=>shared?.available()??Promise.resolve([]),enable,go,tick,useLocal,useOriginal,async wear(file){if(!local)throw Error('请先加载麻薯');const active=local;const result=await active.wear(file);if(active!==local)return false;changed();return result},undress(){local?.undress();changed()},async wearHair(file){if(!local)throw Error("请先加载麻薯");const active=local;const result=await active.wearHair(file);if(active!==local)return false;changed();return result},removeHair(){local?.removeHair();changed()},tintHair(color){local?.tintHair(color);changed()},setLook(value){look=value;if(model)applyAvatarLook(model,look);if(shared)return shared.apply(look).catch(e=>console.warn("共享外观加载失败",e.message));changed()},dispose(){disposed=true;request++;clearProp();shared?.dispose();local?.dispose();if(model)disposeAvatar(model);group.removeFromParent();shadow.geometry.dispose();shadow.material.dispose()}};
 }

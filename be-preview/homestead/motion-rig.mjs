@@ -34,7 +34,7 @@ export function createMotionRig(root,bones,rest){
  const localAxis=(x,y,z)=>new T.Vector3(x,y,z).applyQuaternion(root.getWorldQuaternion(q()));
  root.updateMatrixWorld(true);
  const groundY=root.getWorldPosition(v()).y;
- for(const leg of legs){leg.restHeight=(leg.foot?.getWorldPosition(v()).y??groundY)-groundY}
+ for(const leg of legs){leg.restHeight=(leg.foot?.getWorldPosition(v()).y??groundY)-groundY;leg.restOffset=leg.foot?root.worldToLocal(leg.foot.getWorldPosition(v())):null}
  const capture=()=>new Map([...bones].map(([k,b])=>[k,b.quaternion.clone()]));
  function mixPose(from,t){if(!from)return;for(const [k,b] of bones){const a=from.get(k);if(a){const next=b.quaternion.clone();b.quaternion.copy(a).slerp(next,t)}}}
  function rotate(name,x,y,z,w=1){
@@ -70,15 +70,26 @@ export function createMotionRig(root,bones,rest){
   }
   if(name==='聊天'){localHand('right',-.19,.54+Math.sin(t*3.5)*.035,.17,w);rotate('head',Math.sin(t*1.8)*.06,0,0,w)}
  }
- function footContacts({moving=false,clock=0,ground,weight=1}={}){
+ function footContacts({moving=false,clock=0,ground,weight=1,dt=1/60,stride=0,cycle=0,run=false,gaitWeight=1}={}){
   if(!ground)return;root.updateWorldMatrix(true,true);
   for(let i=0;i<legs.length;i++){const leg=legs[i];if(!leg.foot)continue;
+   if(moving&&stride&&leg.restOffset&&leg.upper&&leg.lower){
+    const phase=(cycle+i*.5)%1,stance=run?.43:.58;
+    const along=phase<stance?stride*(stance/2-phase):stride*stance*(ease((phase-stance)/(1-stance))-.5);
+    const lift=phase<stance?0:Math.sin(Math.PI*(phase-stance)/(1-stance))*(run?.10:.055);
+    const reach=leg.upper.getWorldPosition(v()).distanceTo(leg.lower.getWorldPosition(v()))+leg.lower.getWorldPosition(v()).distanceTo(leg.foot.getWorldPosition(v()));
+    const goal=root.localToWorld(leg.restOffset.clone()).add(localAxis(0,0,clamp(along,-reach*.67,reach*.67)));
+    const surface=ground(goal.x,goal.z);if(Number.isFinite(surface)){goal.y=surface+leg.restHeight+lift;solveLimb(leg.upper,leg.lower,leg.foot,goal,localAxis(0,.04,1),.88*gaitWeight);leg.lock=null;continue}
+   }
    const f=leg.foot.getWorldPosition(v()),surface=ground(f.x,f.z);if(!Number.isFinite(surface)){leg.lock=null;continue}
    const sole=surface+leg.restHeight,stance=!moving||f.y-sole<.027;
    if(!stance){leg.lock=null;continue}
-   if(!leg.lock||Math.hypot(f.x-leg.lock.x,f.z-leg.lock.z)>.12)leg.lock=f.clone();
-   const goal=new T.Vector3(leg.lock.x,sole,leg.lock.z);
-   solveLimb(leg.upper,leg.lower,leg.foot,goal,localAxis(0,.1,1),weight*.82)
+   if(!leg.lock)leg.lock=f.clone();
+   const drift=Math.hypot(f.x-leg.lock.x,f.z-leg.lock.z);
+   if(drift>.085)leg.lock.lerp(f,1-Math.exp(-dt*16));
+   const influence=moving?Math.max(0,Math.min(1,(.04-(f.y-sole))/.04)):1;
+   const goal=new T.Vector3(leg.lock.x,f.y+Math.max(-.035,Math.min(.045,sole-f.y)),leg.lock.z);
+   solveLimb(leg.upper,leg.lower,leg.foot,goal,localAxis(0,.1,1),weight*influence*.82)
   }
  }
  function resetFeet(){for(const l of legs)l.lock=null}

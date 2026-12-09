@@ -211,8 +211,8 @@ export function createWater(world,elevations,time){
  root.add(surface(creek,time,false,firstPerson));
  }
  const stamp=new THREE.Object3D();let climateKey=null;
- function update(position,profile,reduced){
-  const climate=world.climate?.();
+ function update(position,profile,reduced,preview){
+  const climate=preview??world.climate?.();
   if(climate&&world.terrain.experimental&&climate!==climateKey){climateKey=climate;for(const m of [oceanSurface,inlandSurface].filter(Boolean)){
    const u=m.material.uniforms;u.waterLight.value=.38+.62*climate.daylight;u.ice.value=climate.snow*.88;u.rain.value=climate.raining?1:0;
   }}

@@ -1,5 +1,5 @@
 import {wildYield} from './temperate.mjs?v=1';
-import {ecologyClimate} from './ecology.mjs?v=3';
+import {ecologyClimate} from './ecology.mjs?v=4';
 import {farmItems} from './farm-catalog.mjs?v=2';
 
 export const items={

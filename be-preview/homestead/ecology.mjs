@@ -12,7 +12,8 @@ export function ecologyClimate(seed,now=Date.now()){
  const daylight=clamp((Math.sin((localHour-6)*Math.PI/12)+.09)*1.7);
  const dawn=clamp(1-Math.abs(localHour-6.1)/2),dusk=clamp(1-Math.abs(localHour-18.0)/2);
  const transition=clamp(day/7),autumn=season==='autumn'?clamp((month-8+day/30)/2.4):0;
- const leafiness=winter?.055+.25*(month===11?1-transition:0):season==='autumn'?1-autumn*.45:season==='spring'&&month===2?.32+.68*transition:1;
+ const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
+ const leafiness=winter?0:season==='autumn'?1-smooth((month-8+(day-1)/30)/3):season==='spring'?smooth((month-2+(day-1)/30)/2.4):1;
  const greenup=season==='spring'?Math.max(.25,transition):0;
  const snow=winter?(.44+.36*hash(Math.floor(hour/24),2,seed+714))*(month===11?transition:1):0;
  const moisture=clamp(.36+(recentRain?.28:0)+(raining?.28:0));
@@ -33,3 +34,5 @@ export function plantPhenology(seed,object,now=Date.now(),climate=ecologyClimate
  if(object.kind==='fern')return {stage:season==='winter'?'dormant':'mature',scale:season==='winter'?.45:1};
  return {stage:'mature',scale:1};
 }
+
+export function seasonPreview(seed,season,now=Date.now()){const month={spring:3,summer:6,autumn:9,winter:0}[season];if(month===undefined)return null;const date=new Date(now);date.setMonth(month,15);date.setHours(12,0,0,0);return {...ecologyClimate(seed,date.getTime()),preview:true}}
