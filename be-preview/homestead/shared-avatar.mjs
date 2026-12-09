@@ -9,19 +9,24 @@ export async function installedOutfits(baseFile){
  const [pig,sailor]=await Promise.all([restorePig().catch(()=>null),restoreSailor().catch(()=>null)]);
  return {base:true,pig,sailor};
 }
-export function createSharedAvatar(local,baseFile,changed){
- let files,loaded=new Set(),worn='base',closed=false,queue=Promise.resolve(),latest=0;
+export function createSharedAvatar(local,baseFile,changed,{loadOutfits=installedOutfits}={}){
+ let files,loaded=new Set(),worn='base',closed=false,queue=Promise.resolve(),latest=0,requested='base',error='';
  async function apply(value){
-  const id=++latest,look=normalizeLook(value);
+  const id=++latest,look=normalizeLook(value);requested=look.mochiOutfit;error='';
   queue=queue.catch(()=>{}).then(async()=>{
    if(closed||id!==latest)return;
-   if(!files)files=await installedOutfits(baseFile);if(closed||id!==latest)return;
+   if(!files)files=await loadOutfits(baseFile);if(closed||id!==latest)return;
+   const choice=look.mochiOutfit;
+   if(choice!=='base'&&!files?.[choice])files=await loadOutfits(baseFile);
+   if(closed||id!==latest)return false;
+   if(choice!=='base'&&!files?.[choice])throw Error('角色所选服装未在本机准备好：'+choice);
+   // Apply the saved clothing first, before hair/face work can fail or delay it.
+   if(choice!==worn){local.undress();worn='base';if(choice!=='base'){
+    const ok=await (choice==='pig'?local.wear(files.pig):local.wearSailor(files.sailor,look.mochiSailorParts,look.mochiSailorColor));
+    if(!ok)throw Error('角色服装加载未完成：'+choice);worn=choice;
+   }}
    local.customizeAppearance(look);
    local.setHairParts(Object.fromEntries(['Front','Middle','Back'].map(k=>[k.toLowerCase(),{enabled:look['mochiHair'+k]!=='none',style:look['mochiHair'+k],color:look['mochi'+k+'Color'],palette:look['mochi'+k+'Palette']}])));
-   if(!files||!files[look.mochiOutfit])files=await installedOutfits(baseFile);
-   if(closed||id!==latest)return;
-   const choice=look.mochiOutfit;
-   if(choice!==worn){local.undress();worn='base';if(files[choice]&&choice!=='base'){if(await (choice==='pig'?local.wear(files.pig):local.wearSailor(files.sailor,look.mochiSailorParts,look.mochiSailorColor)))worn=choice}}
    if(worn==='sailor'){local.setSailorParts(look.mochiSailorParts);local.setSailorColor(look.mochiSailorColor)}
    for(const style of new Set(['Front','Middle','Back'].map(k=>look['mochiHair'+k]))){
     if(style==='none'||loaded.has(style)||closed||id!==latest)continue;
@@ -34,9 +39,9 @@ export function createSharedAvatar(local,baseFile,changed){
    }
    if(closed||id!==latest)return;
    if(look.mochiMuffler&&!loaded.has('muffler'))try{const m=await fetchMufflerTestResource(baseFile);for(const kind of ['base','sailor','pig']){if(closed)return;await local.wearMuffler(m[kind],kind)}loaded.add('muffler')}catch(e){console.warn('共享围巾:',e.message)}
-   if(!closed){local.setMufflerLook(look,worn);changed()}
-  });
+   if(!closed&&id===latest){local.setMufflerLook(look,worn);changed();return worn===choice}return false
+  }).catch(e=>{if(id===latest&&!closed){error=String(e.message);changed()}throw e});
   return queue;
  }
- return {apply,snapshot:()=>({outfit:worn,hair:[...loaded].filter(x=>x!=='muffler'),mufflerReady:loaded.has('muffler')}),available:async()=>Object.keys(files=await installedOutfits(baseFile)).filter(k=>files[k]),dispose(){closed=true;latest++}};
+ return {apply,snapshot:()=>({outfit:worn,requested,error,hair:[...loaded].filter(x=>x!=='muffler'),mufflerReady:loaded.has('muffler')}),available:async()=>Object.keys(files=await loadOutfits(baseFile)).filter(k=>files[k]),dispose(){closed=true;latest++}};
 }

@@ -2,7 +2,7 @@ import {spontaneousIntent} from './interaction-intent.mjs?v=4';
 import {pairError} from './pair-errors.mjs';
 import {createCompanion} from './companion.mjs';
 import {actionLabel} from './pair-catalog.mjs?v=4';
-import {pairActions} from './pair-animation.mjs?v=8';
+import {pairActions} from './pair-animation.mjs?v=9';
 import {activityChoices,completedEvent,willingness} from './household.mjs?v=8';
 import {lifeContext} from '../role-life.mjs?v=3';
 import {tileKey,cropStage,workFarm} from './farm-state.mjs?v=26';
@@ -28,7 +28,9 @@ export function createPartyRuntime({world,identity,state,commit,record,notice,pr
   return companion.set(key,name);
  }
  function stopJob(key){jobs.delete(key);world.actorStop(key)}
- async function sync(){
+ let syncing=null;
+ function sync(){if(syncing)return syncing;syncing=syncResidents().finally(()=>{syncing=null});return syncing}
+ async function syncResidents(){
   if(signal.aborted)return;
   const selected=primary();if(selectedKey!==selected){world.removeResident(selected);actors.delete(selected);jobs.delete(selected);selectedKey=selected}world.setPrimaryIdentity(selected);
   world.actorSetState?.(selected,identity.resolve(selected)?.state);world.actorWeather?.(selected,context(identity.resolve(selected)).raining);
@@ -40,7 +42,7 @@ export function createPartyRuntime({world,identity,state,commit,record,notice,pr
    if(!world.actorKeys().includes(key)){
     if(mode()!=='original'&&!asset())continue;
     try{if(await world.addResident(key,role.look,asset(),restored,mode()))actors.set(key,{look:appearance,next:now()+2000,last:'',day:'',restore:roster()[key]?.activity??null})}catch(e){notice(role.name+'：'+e.message)}
-   }else if(previous?.look!==appearance){await world.actorLook(key,role.look);actors.set(key,{next:now()+2000,last:'',day:'',...previous,look:appearance})}
+   }else if(snap?.ready&&(previous?.look!==appearance||snap.appearance?.requested!==undefined&&(snap.appearance.outfit!==role.look.mochiOutfit||snap.appearance.error))){try{if(await world.actorLook(key,role.look))actors.set(key,{next:now()+2000,last:'',day:'',...previous,look:appearance})}catch(e){notice(role.name+'：'+e.message)}}
   }
  }
  function findPoint(key,near,angle,radius=1.1){for(let i=0;i<8;i++){const a=angle+i*Math.PI/4,p={x:near.x+Math.sin(a)*radius,z:near.z+Math.cos(a)*radius,feet:near.feet};const t=world.actorPoint(key,p);if(t&&distance(t,p)<.4&&distance(t,near)>.55)return t}return null}

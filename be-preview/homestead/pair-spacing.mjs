@@ -9,7 +9,7 @@ export function pairSpacing(spec,measurements){
  const factor={peace:.99,'cheek-one':.98,'cheek-two':1.02,heart:1.01,tilt:1.03,'cheek-touch':1.04,lean:1.07,'side-hug':1.01,hands:1.18,fingers:1.13,pat:.91,ears:1.19,'mutual-pat':1.19,laugh:1.15,sit:1.18};
  if(spec.motion==='pat')return Math.max(head+.012,Math.min(head+.055, shoulder+(m[0].armReach??.23)+.11*h));
  if(spec.motion==='hug')return Math.max(.17*h,m.reduce((n,a)=>n+(a.torsoDepth??.15)/2,0)+.030);
- if(spec.motion==='rear-hug')return Math.max(.165*h,m.reduce((n,a)=>n+(a.torsoDepth??.15)/2,0)+.025);
+ if(spec.motion==='rear-hug')return Math.max(.175*h,m.reduce((n,a)=>n+(a.torsoDepth??.15)/2,0)+.028);
  if(spec.motion==='invite-hug')return .78*h;
  if(spec.layout==='side'&&factor[spec.motion])return compact*factor[spec.motion];
  return Math.max(.34*h,spec.spacing*h);

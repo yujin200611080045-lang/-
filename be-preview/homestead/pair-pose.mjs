@@ -1,5 +1,5 @@
 import * as T from '../park-vendor/three.module.js';
-import {ease} from './motion-rig.mjs?v=7';
+import {ease} from './motion-rig.mjs?v=8';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z), sides=['left','right'];
 const closest=(r,p)=>sides.slice().sort((a,b)=>r.hand(a).shoulder.distanceTo(p)-r.hand(b).shoulder.distanceTo(p))[0];
 const opposite=s=>s==='left'?'right':'left';
@@ -39,6 +39,37 @@ export function heartPose(actors,inner,w=1){
   errors.push(palm(actor,side,target,dir,axis(actor,0,0,-1),w,axis(actor,side==='left'?1:-1,-1,.1),'heart'));
   const h=actor.rig().halfHeart(side,top.clone().addScaledVector(cross,sg*.007),bottom.clone().addScaledVector(cross,sg*.007),w,cross.clone().multiplyScalar(sg));if(h)errors.push(h.index,h.thumb);
  }
+ return Math.max(...errors);
+}
+// Back embrace: explicitly route both elbows outside the recipient's waist.
+// Search the actual skinned forearm/hand against BOTH torsos; a palm goal alone
+// does not establish a safe arm path.
+function rearEmbrace(actors,t,w){
+ const [front,back]=actors,fr=front.rig(),br=back.rig(),closed=ease((t-.12)/.8),errors=[];
+ fr.rotate('spine',-.08,0,-.02,w);fr.rotate('head',.03,-.15,-.43,w);
+ br.rotate('spine',.44,0,.02,w);br.rotate('head',-.36,.22,.55,w);
+ for(const side of sides){
+  const s=side==='left'?1:-1,original=br.capture();
+  let best=Infinity,bestPose=null,bestError=Infinity;
+  const candidates=[];
+  for(const x of [.055,.085,.105])for(const z of [-.085,-.06,-.025])for(const y of [-.025,-.055])for(const pz of [-.65,.25])candidates.push([x,y,z,pz]);
+  const key='rear-'+side,delta=back.group.position.distanceTo(front.group.position),cached=br.poseCache?.[key];if(cached&&Math.abs(cached.distance-delta)<.025){candidates.length=0;candidates.push(cached.tuple)}else if(w<.9||closed<.95){candidates.length=0;candidates.push(cached?.tuple??[.085,-.025,-.06,-.65])}
+  for(const tuple of candidates){
+   const [x,y,z,pz]=tuple;br.mixPose(original,0);
+   const target=fr.torsoSurface('front',s).add(axis(front,s*x,y,z));
+   const open=back.group.localToWorld(V(s*.22,.57,.05));target.lerp(open,1-closed);
+   const e=palm(back,side,target,axis(front,-s*.68,-.12,.72),axis(front,-s*.55,.10,-.82),w,axis(back,s*2.5,-.65,pz),'hug');
+   const head=w>.8?Math.max(br.headPenetration(side),br.headPenetration(side,fr.space)):0;
+   const body=w>.8?Math.max(br.bodyPenetration(side),br.bodyPenetration(side,fr.space,true)):0;
+   const score=e+Math.max(0,body-.002)*7+head*9+(x-.025)*.12+Math.abs(z)*.09;
+   if(score<best){best=score;bestPose=br.capture();bestError=Math.max(e,body*2,head*2);if(w>.8&&closed>.99)br.poseCache[key]={tuple,distance:delta}}
+   if(w<.8||body<=.003&&head<=.003&&e<.02)break;
+  }
+  if(bestPose)br.mixPose(bestPose,0);errors.push(bestError);
+ }
+ // The front actor's own arms stay forward of the body, rather than twisting
+ // to chase the rear actor's wrist through the waist.
+ // Front actor retains their natural arm pose; no forced wrist chase.
  return Math.max(...errors);
 }
 function embrace(actors,motion,t,w){
@@ -84,7 +115,8 @@ export function auditPairSpace(actors){
 export function applyPairPose(actors,spec,t,w=1,locomotion=false){
  const rigs=actors.map(a=>a.rig());if(rigs.some(r=>!r?.head()||sides.some(s=>!r.hand(s))))return Infinity;
  const motionNow=spec.motion;
- if(['hug','rear-hug'].includes(motionNow))return embrace(actors,motionNow,t,w);
+ if(motionNow==='rear-hug')return rearEmbrace(actors,t,w);
+ if(motionNow==='hug')return embrace(actors,motionNow,t,w);
  if(['peace','heart','cheek-one','cheek-two','pat'].includes(motionNow)){
   const inner=rigs.map((r,i)=>closest(r,actors[1-i].group.position)),outer=inner.map(opposite),errors=[];
   for(let i=0;i<2;i++){const r=rigs[i],s=inner[i]==='left'?1:-1;r.rotate('spine',.025,0,-s*.035,w);r.rotate('head',.025,0,-s*(i?.055:.075),w);}

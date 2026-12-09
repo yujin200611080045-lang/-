@@ -1,14 +1,14 @@
-import {photoJournal} from './photo-diagnostics.mjs';
-import {captureFrame} from './photo-budget.mjs';
+import {photoJournal} from './photo-diagnostics.mjs?v=2';
+import {captureFrame} from './photo-budget.mjs?v=2';
 // Photos are stored locally as blobs, independent of world saves and dress assets.
-const open=()=>new Promise((resolve,reject)=>{const r=indexedDB.open('be-home-album',3);r.onupgradeneeded=()=>{const db=r.result,store=db.objectStoreNames.contains('photos')?r.transaction.objectStore('photos'):db.createObjectStore('photos',{keyPath:'id'});if(!store.indexNames.contains('ownerAt'))store.createIndex('ownerAt',['owner','at']);if(!db.objectStoreNames.contains('thumbs'))db.createObjectStore('thumbs',{keyPath:'id'})};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
-async function transact(mode,fn,store='photos'){const db=await open();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(store,mode),r=fn(tx.objectStore(store));tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}finally{db.close()}}
+const open=()=>new Promise((resolve,reject)=>{let timedOut=false;const r=indexedDB.open('be-home-album',3),timer=setTimeout(()=>{timedOut=true;reject(Error('相册打开超时，请重试'))},8000);r.onupgradeneeded=()=>{const db=r.result,store=db.objectStoreNames.contains('photos')?r.transaction.objectStore('photos'):db.createObjectStore('photos',{keyPath:'id'});if(!store.indexNames.contains('ownerAt'))store.createIndex('ownerAt',['owner','at']);if(!db.objectStoreNames.contains('thumbs'))db.createObjectStore('thumbs',{keyPath:'id'})};r.onsuccess=()=>{clearTimeout(timer);if(timedOut)r.result.close();else resolve(r.result)};r.onerror=()=>{clearTimeout(timer);reject(r.error)};r.onblocked=()=>{timedOut=true;clearTimeout(timer);reject(Error('相册存储正在使用，请重试'))}});
+async function transact(mode,fn,store='photos'){const db=await open();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(store,mode),r=fn(tx.objectStore(store));const timer=setTimeout(()=>{try{tx.abort()}catch{}reject(Error('相册写入超时，请重试'))},8000);tx.oncomplete=()=>{clearTimeout(timer);resolve(r.result)};tx.onerror=tx.onabort=()=>{clearTimeout(timer);reject(tx.error??Error('相册写入中断'))}})}finally{db.close()}}
 export async function savePhoto(owner,blob,pose,id=crypto.randomUUID()){
  photoJournal.mark('album',{bytes:blob.size});const row={id,owner,blob,pose,at:Date.now()};
  await transact('readwrite',s=>s.put(row));photoJournal.mark('saved',{bytes:blob.size});
- // Generate thumbnails only after the original is durable; a thumbnail failure
- // never loses or duplicates the photo. Bitmap and canvas are serial, bounded.
- try{photoJournal.mark('thumbnail');const thumb=await thumbnailPhoto(blob);await transact('readwrite',s=>s.put({id,thumb}),'thumbs')}catch(e){photoJournal.event('thumbnail-failed',{message:String(e.message).slice(0,120)})}finally{photoJournal.mark('release',{resource:'thumbnail'})}
+ // Thumbnail generation is lazy when the album is opened. Do not decode
+ // the original while the island and the shutter are still active.
+ photoJournal.mark('release',{resource:'album-write'});
  return id;
 }
 export async function thumbnailPhoto(blob){
