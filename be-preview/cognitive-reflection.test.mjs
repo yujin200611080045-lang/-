@@ -16,3 +16,38 @@ const next=core.prepare(hub,scope,'交流',new Date().toISOString(),11);assert.e
 assert.equal(StateStore.read(hub,{...scope,branchId:'another'}).state.beliefs.length,0);
 hub=core.rewind(hub,scope,4);b=StateStore.read(hub,scope);assert.equal(b.state.beliefs.length,0);assert.equal(b.state.selfReviews.length,0);assert.equal(b.state.explicitSignals.length,4);assert.equal(b.state.memory.length,0);assert.equal(b.history.find(x=>x.reflection).needsRecompute,false);
 console.log('PASS: aggregation, source validation, learning, duplicate prevention, recall, branch isolation, rewind');
+
+// Regression for experiment 067: consistent reviews must still reach the next chat,
+ // and the slow axes must receive evidence-bound reflection deltas.
+const scope2={roleId:'r',maskId:'m',branchId:'slow'};
+let h=core.enable(null,scope2,true);
+const time='2026-01-01T00:00:00Z';
+const initRow=(label,value)=>({text:label,label,value,kind:'subjective',basis:'fixture',evidence:['persona']});
+h=core.initialize(h,scope2,{id:'initial',time,sources:[{id:'persona',type:'角色原始设定'}],raw:JSON.stringify({relationships:[initRow('熟悉程度',15),initRow('好感浓度',45)],mood:[initRow('平静',20)]})});
+const ctx=core.prepare(h,scope2,'交流','2026-01-01T00:01:00Z',0).context;
+h=core.commit(h,scope2,{id:'observed',source:'chat',time:'2026-01-01T00:01:00Z',chatIndex:0,replyId:'a',messageIds:['u','a'],observed:[{actor:'mask',text:'我叫小雨',messageId:'u'}],audit:{parse:'ok',context:ctx}},{appraisal:'互通姓名',event_update:{importance:60,closed:true}});
+const plan2=core.reflectionPlan(h,scope2,true);
+assert.deepEqual(plan2.prior.relationshipAxes.map(x=>x.label),['熟悉程度','好感浓度']);
+assert.ok(reflectionMessages(plan2)[0].content.includes('relationship_delta'));
+h=core.commitReflection(h,scope2,plan2,{id:'review',time:'2026-01-01T00:02:00Z',raw:JSON.stringify({
+ summary:'互通姓名',self_review:{assessment:'consistent',insight:'尊重当前关系',nextAction:'维持自然交流',sourceIds:['observed']},belief_ops:[],
+ relationship_delta:[{label:'熟悉程度',delta:10,reason:'知道姓名',sourceIds:['observed']},{label:'好感浓度',delta:30,reason:'无证据',sourceIds:['fake']},{label:'恋爱身份',delta:30,reason:'不允许的新维度',sourceIds:['observed']}],
+ mood_delta:[{label:'平静',delta:3,reason:'稳定交流',sourceIds:['observed']}]
+})});
+const slow=StateStore.read(h,scope2);
+assert.ok(slow.state.relationships.find(x=>x.label==='熟悉程度').value>15);
+assert.equal(slow.state.relationships.find(x=>x.label==='好感浓度').value,45);
+assert.equal(slow.state.relationships.length,2);
+assert.ok(slow.state.mood[0].value>20);
+assert.deepEqual(slow.events.at(-1).relationship[0].sourceIds,['observed']);
+const next2=core.prepare(h,scope2,'你好','2026-01-01T00:03:00Z',1);
+assert.equal(next2.context.selfReviews[0].assessment,'consistent');
+assert.equal(next2.context.selfReviews[0].nextAction,'维持自然交流');
+assert.ok(next2.context.relationships.axes.find(x=>x.label==='熟悉程度').value>15);
+assert.equal(core.reflectionPlan(h,scope2,true),null);
+h=core.rewind(h,scope2,0);
+const reset=StateStore.read(h,scope2).state;
+assert.equal(reset.relationships.find(x=>x.label==='熟悉程度').value,15);
+assert.equal(reset.mood[0].value,20);
+assert.equal(reset.selfReviews.length,0);
+console.log('PASS: consistent review recall, evidence-bound slow axes, identity separation, rewind');
