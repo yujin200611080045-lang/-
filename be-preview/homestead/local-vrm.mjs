@@ -107,6 +107,7 @@ export async function loadLocalMochi(file){
   function translation(pair,out){return out.fromArray(pair[0].hipsLocalTranslationDelta).lerp(p2.fromArray(pair[1].hipsLocalTranslationDelta),pair[2])}
   const old=new T.Vector3(),next=new T.Vector3();
   const expressionWeight=(pair,name)=>T.MathUtils.lerp(pair[0].expressions[name]??0,pair[1].expressions[name]??0,pair[2]);
+  let idleTime=0,shiftAt=15+Math.random()*15,gestureAt=45+Math.random()*45,idleAction=null,lastIdle='';
   let released=false,outfit=null,fitting=false,outfitRequest=0;
   let hairRequest=0,hairColor="#ffffff",hairParts={};const hairs=new Map();
   function updateHairParts(style,asset){asset.setParts(Object.fromEntries(Object.entries(hairParts).map(([part,choice])=>[part,{...choice,enabled:choice.enabled!==false&&(!choice.style||choice.style===style)}])))}
@@ -159,21 +160,39 @@ export async function loadLocalMochi(file){
    const mode=moving?'walk':'idle';
    if(mode!==target){current=target;oldClock=clock;target=mode;clock=0;blend=0}
    const running=options.running&&moving;
-   clock+=moving?gaitAdvance(dt,distance,motion.clips.walk.duration,running):dt;
-   oldClock+=dt;blend=Math.min(1,blend+dt/.25);
+   clock+=moving?gaitAdvance(dt,distance,motion.clips.walk.duration,running):0;
+   if(current==='walk')oldClock+=dt;blend=Math.min(1,blend+dt/.25);
    const A=frames(current,oldClock),B=frames(target,clock),mix=ease(blend);
    for(const [name,bone] of bones)bone.quaternion.copy(rest.get(name)).multiply(delta(A,name,a).slerp(delta(B,name,b),mix));
    hip.position.copy(hipRest).add(translation(A,old).lerp(translation(B,next),mix));
    if(running){motionRig.rotate('spine',.1,0,0);motionRig.rotate('leftUpperArm',-.12,0,0);motionRig.rotate('rightUpperArm',-.12,0,0)}
-   gestureClock+=dt;motionRig.idle(gestureClock,options.gaze,options.activity?0.18:1);
-   if(!moving&&!options.activity&&!options.gesture&&gestureClock%41>36){const t=gestureClock%41-36;motionRig.gesture(t<2.5?'伸懒腰':'揉眼睛',t,Math.min(1,t*2,(5-t)*2)*.65)}
+   gestureClock+=dt;
+   const free=!moving&&!options.activity&&!options.gesture&&!options.poseLocked;
+   if(!free){idleTime=0;idleAction=null;shiftAt=15+Math.random()*15;gestureAt=45+Math.random()*45}
+   else{
+    idleTime+=dt;
+    motionRig.rotate('spine',Math.sin(gestureClock*1.5)*.003,0,0);
+    if(!idleAction&&idleTime>=gestureAt){
+     const tired=expressionFor(options.state).relaxed>.4;
+     const choices=(tired?['打哈欠','揉眼睛','伸懒腰']:['伸懒腰','整理头发']).filter(n=>n!==lastIdle);
+     lastIdle=choices[Math.floor(Math.random()*choices.length)];
+     idleAction={name:lastIdle,t:0,duration:3.2};gestureAt=idleTime+45+Math.random()*45;
+    }else if(!idleAction&&idleTime>=shiftAt){idleAction={name:'shift',t:0,duration:3};shiftAt=idleTime+15+Math.random()*15}
+    if(idleAction){const s=idleAction;s.t+=dt;const w=ease(Math.min(s.t/.8,(s.duration-s.t)/.8));
+     if(s.name==='shift')motionRig.rotate('spine',0,0,.025*w);
+     else if(s.name==='整理头发')motionRig.localHand('right',-.22,.89,.12,w*.55);
+     else motionRig.gesture(s.name,s.t,w*.65);
+     if(s.t>=s.duration)idleAction=null;
+    }
+   }
    if(options.ground&&!options.activity&&!options.gesture)motionRig.footContacts({moving,clock,ground:options.ground,weight:options.running?.30:.62,dt,gaitWeight:moving?mix:0,stride:moving?gaitStride(distance/Math.max(dt,.001),running):0,cycle:clock/motion.clips.walk.duration,run:running});else motionRig.resetFeet();
+   const blinkPhase=gestureClock%5.3;const naturalBlink=Math.max(0,1-Math.abs(blinkPhase-4.9)/.12);
    expressionTime+=dt;
    if(expressionTime>.18){expressionTime=0;moodTarget=expressionFor(options.state,options.activity??options.gesture??'')}
    for(const key of Object.keys({...mood,...moodTarget}))mood[key]=T.MathUtils.lerp(mood[key]??0,moodTarget[key]??0,Math.min(1,dt*2.7));
    faceController.clearMorph();for(const [name,binds] of expr)for(const x of binds)x.mesh.morphTargetInfluences[x.index]=0;
-   for(const [name,binds] of expr){const previewMap={happy:{happy:.86},laugh:{happy:.95,aa:.35},shy:{happy:.32,sad:.16},angry:{angry:.86},sad:{sad:.83},sleepy:{relaxed:.7,blink:.55},surprised:{surprised:.88,oh:.32},blank:{relaxed:.65},blink:{blink:1},talk:{aa:.5+.42*Math.sin(gestureClock*8)},neutral:{}};const natural=T.MathUtils.lerp(expressionWeight(A,name),expressionWeight(B,name),mix)+(mood[name]??0)+(name==='aa'&&options.gesture==='聊天'?.08*(1+Math.sin(gestureClock*8)):0);const weight=T.MathUtils.clamp(facePreview==='auto'?natural:(previewMap[facePreview]?.[name]??0)+(name==='blink'&&facePreview!=='blink'?T.MathUtils.lerp(expressionWeight(A,'blink'),expressionWeight(B,'blink'),mix):0),0,1);for(const x of binds)x.mesh.morphTargetInfluences[x.index]+=weight*x.weight}
-   const blink=facePreview==='blink'?1:T.MathUtils.lerp(expressionWeight(A,'blink'),expressionWeight(B,'blink'),mix);faceController.morph({blink,speaking:facePreview==='talk'||options.gesture==='聊天'});
+   for(const [name,binds] of expr){const previewMap={happy:{happy:.86},laugh:{happy:.95,aa:.35},shy:{happy:.32,sad:.16},angry:{angry:.86},sad:{sad:.83},sleepy:{relaxed:.7,blink:.55},surprised:{surprised:.88,oh:.32},blank:{relaxed:.65},blink:{blink:1},talk:{aa:.5+.42*Math.sin(gestureClock*8)},neutral:{}};const natural=(name==='blink'?naturalBlink:T.MathUtils.lerp(expressionWeight(A,name),expressionWeight(B,name),mix))+(mood[name]??0)+(name==='aa'&&options.gesture==='聊天'?.08*(1+Math.sin(gestureClock*8)):0);const weight=T.MathUtils.clamp(facePreview==='auto'?natural:(previewMap[facePreview]?.[name]??0)+(name==='blink'&&facePreview!=='blink'?naturalBlink:0),0,1);for(const x of binds)x.mesh.morphTargetInfluences[x.index]+=weight*x.weight}
+   const blink=facePreview==='blink'?1:naturalBlink;faceController.morph({blink,speaking:facePreview==='talk'||options.gesture==='聊天'});
   }
   tick(0,false);
   return {group,height,radius,speed:actorWalkSpeed,tick,rig:motionRig,prop(name,t,weight=1){return propPose(motionRig,group,name,t,weight)},gesture(name,t,weight=1){motionRig.gesture(name,t,weight)},arms(name,t){return activityArms(group,[['rightUpperArm','rightLowerArm','rightHand'],['leftUpperArm','leftLowerArm','leftHand']].map(row=>row.map(k=>bones.get(k))),name,t)},seat(weight=1){return seatedRig(group,seatRig,poseRest,weight)},wear,wearSailor,setSailorParts,setSailorColor,wearMuffler,setMufflerLook,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,setFacePreview(value){facePreview=value},dispose(){if(released)return;released=true;faceController.dispose();removeHair();removeMufflers();undress();release();group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
