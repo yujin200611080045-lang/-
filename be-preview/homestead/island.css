@@ -139,3 +139,27 @@ html:has(#shell > .beIsland){background:#aecfd1}
 .beIslandPhotoBar {position:absolute;z-index:50;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:0;right:0;display:flex;justify-content:center;gap:12px}
 .beIslandPhotoBar[hidden]{display:none}
 .beIslandPhotoBar button{color:#fff;background:#19342277;backdrop-filter:blur(8px);border:0;border-radius:999px;padding:12px 20px}
+
+/* Same island scene across portrait and landscape; overlays respect device cutouts. */
+#shell .beIslandLocate{position:absolute;z-index:3;top:calc(max(14px,calc(var(--be-safe-top,0px) + 9px)) + 51px);left:max(14px,env(safe-area-inset-left));display:flex;gap:5px;align-items:flex-start;flex-wrap:wrap;max-width:min(340px,calc(100% - 32px));pointer-events:none}
+#shell .beIslandLocate button,#shell .beIslandRun{pointer-events:auto;color:#173c33;background:#f5f8e5e6;border:1px solid #f8f9f0a8;border-radius:11px;font-size:12px;min-height:33px;margin:0;padding:6px 9px;box-shadow:0 3px 12px #24494320}
+#shell .beIslandLocate [data-locate-list]{flex-basis:100%;display:grid;gap:4px;max-height:32dvh;overflow:auto;pointer-events:auto}
+#shell .beIslandLocate [data-avatar-notice]{display:block;flex-basis:100%;padding:6px 9px;background:#f5f8e5e6;border-radius:9px;font-size:11px;line-height:1.4}
+#shell .beIslandLocate [hidden],#shell .beIslandRun[hidden]{display:none!important}
+#shell .beIslandRun{position:absolute;z-index:3;right:max(14px,env(safe-area-inset-right));bottom:calc(max(22px,calc(var(--be-safe-bottom,0px) + 13px)) + 53px)}
+#shell .beIslandRun[aria-pressed=true]{background:#2e5748;color:#fff}
+#shell .beIsland[data-build-mode] :is(.beIslandRun,.beIslandLocate){display:none!important}
+@media (orientation:landscape){
+ html:has(#shell > .beIsland),body:has(#shell > .beIsland){overflow:hidden}
+ #shell:has(> .beIsland){position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;transform:none!important}
+ #shell .beIsland nav{top:max(8px,env(safe-area-inset-top));left:max(12px,calc(env(safe-area-inset-left) + 8px));right:max(12px,calc(env(safe-area-inset-right) + 8px))}
+ #shell .beIslandLocate{top:calc(max(8px,env(safe-area-inset-top)) + 49px);left:max(12px,calc(env(safe-area-inset-left) + 8px))}
+ #shell .beIsland [data-island-walk]:not([hidden]){bottom:max(15px,calc(env(safe-area-inset-bottom) + 10px));width:96px;height:96px}
+ #shell .beHarvestHUD{bottom:max(12px,calc(env(safe-area-inset-bottom) + 10px))}
+ #shell .beIslandRun{bottom:calc(max(12px,calc(env(safe-area-inset-bottom) + 10px)) + 53px)}
+ #shell .beIsland dialog{max-height:calc(100dvh - 22px - env(safe-area-inset-top) - env(safe-area-inset-bottom));max-width:min(620px,calc(100vw - 40px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
+}
+@media (orientation:landscape){
+ #shell .beIsland :is(.beBuildBoard,.beBuildEditor){padding:max(8px,env(safe-area-inset-top)) max(12px,calc(env(safe-area-inset-right) + 8px)) max(8px,env(safe-area-inset-bottom)) max(12px,calc(env(safe-area-inset-left) + 8px))}
+ #shell .beIsland .beHouseActions{left:max(12px,calc(env(safe-area-inset-left) + 8px));right:max(12px,calc(env(safe-area-inset-right) + 8px));top:calc(max(8px,env(safe-area-inset-top)) + 87px);max-height:calc(100dvh - 130px);overflow:auto}
+}

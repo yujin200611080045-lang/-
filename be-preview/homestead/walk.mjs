@@ -1,6 +1,7 @@
 import * as THREE from '../park-vendor/three.module.js';
 import {clamp,pond} from './terrain.mjs?v=6';
 
+import {cameraArm} from './avatar-navigation.mjs?v=1';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {paceFor,readWalkSettings,verticalFov,walkDefaults} from './walk-settings.mjs?v=2';
 const keyActions=new Map([
@@ -13,7 +14,8 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  const knob=joystick.querySelector('span');
  const camera=new THREE.PerspectiveCamera(walkDefaults.fov,1,.075,154);
  const keys=new Set(),look=new THREE.Vector3(),lookPointers=new Map();
- let active=false,movePointer,axisX=0,axisY=0,dirty=true;
+ let active=false,movePointer,axisX=0,axisY=0,dirty=true,third=false,actor=null,running=false,distance=3.4,arm=3.4,manualMoving=false;
+ const target=new THREE.Vector3(),direction=new THREE.Vector3(),lifted=new THREE.Vector3();let boomCache=null;
  let x,y,z,feet,yaw=.12,pitch=-.065,mode='outside';
  let settings=readWalkSettings(initialSettings),requestedFov=settings.fov;
  let vx=0,vz=0,pace=settings.speed,gait=0,bob=0;
@@ -46,13 +48,14 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  }
  const spawn=initialPosition();
  function reset(target=spawn){
-  ({x,z,yaw}=target);
+  boomCache=null;
+  ({x,z}=target);yaw=Number.isFinite(target.yaw)?target.yaw:.12;
   const land=world.terrain.sample(x,z).y;
   const contact=walkingContact(world,x,z,target.feet??land);
   feet=contact?.feet??land;mode=contact?.mode??'outside';
   y=feet+settings.eyeHeight;
   pace=paceFor(settings.speed,mode);gait=0;bob=0;
-  pitch=-.10;requestedFov=settings.fov;updateFov();
+  pitch=third?.25:-.10;arm=distance;requestedFov=settings.fov;updateFov();
   stop();
  }
  function resize(width,height){
@@ -70,17 +73,17 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   updateFov();
  }
  function rotate(dx,dy){
-  yaw+=dx*.00305*settings.sensitivity;pitch=clamp(pitch-dy*.00275*settings.sensitivity,-1.28,1.25);
+  yaw+=dx*.00305*settings.sensitivity;pitch=clamp(pitch+(third?1:-1)*dy*.00275*settings.sensitivity,third?-.18:-1.28,third?1.15:1.25);
   dirty=true;
  }
  function step(px,pz){
-  const next=walkingContact(world,px,pz,feet);
+  const next=actor?.snapshot().ready?actor.drive(px,pz,running||keys.has('run')):walkingContact(world,px,pz,feet);
   if(!next)return false;
   x=px;z=pz;feet=next.feet;mode=next.mode;
   return true;
  }
  function advance(dt,right,forward){
-  const target=paceFor(settings.speed,mode);
+  const target=paceFor(settings.speed,mode)*(running||keys.has('run')?1.8:1);
   pace+=(target-pace)*(1-Math.exp(-dt*10));
   const length=Math.max(1,Math.hypot(right,forward));
   const dx=(Math.cos(yaw)*right+Math.sin(yaw)*forward)*pace/length;
@@ -98,10 +101,13 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   return Math.hypot(x-beforeX,z-beforeZ);
  }
  function update(dt){
+  const snap=actor?.snapshot();
+  if(snap?.ready&&snap.at){const p=snap.at;if(Math.hypot(p.x-x,p.z-z)>.00001||Math.abs(p.feet-feet)>.001){x=p.x;z=p.z;feet=p.feet;mode=walkingContact(world,x,z,feet,{height:.2,radius:.05})?.mode??mode;dirty=true}}
   const turn=Number(keys.has('turnRight'))-Number(keys.has('turnLeft'));
   const right=axisX+Number(keys.has('right'))-Number(keys.has('left'));
   const forward=axisY+Number(keys.has('forward'))-Number(keys.has('back'));
   const steps=Math.max(1,Math.ceil(dt*60)),slice=dt/steps;
+  if(right||forward){if(!manualMoving){manualMoving=true;actor?.begin?.()}}else if(manualMoving&&!vx&&!vz){manualMoving=false;actor?.endDrive()}
   let travelled=0;
   if(dt&&(turn||right||forward||vx||vz)){
    for(let i=0;i<steps;i++){
@@ -115,26 +121,52 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   const sway=settings.bob&&dt?Math.sin(gait)*Math.min(.016,travelled/dt*.014):0;
   const nextBob=bob+(sway-bob)*(1-Math.exp(-dt*16));
   const eye=y+nextBob;
-  camera.position.set(x,eye,z);
   const c=Math.cos(pitch);
-  look.set(x+Math.sin(yaw)*c,eye+Math.sin(pitch),z-Math.cos(yaw)*c);
-  camera.lookAt(look);
+  if(third){
+   const height=actor?.dimensions()?.height??1.15;
+   target.set(x,feet+Math.max(.55,height*.76),z);
+   direction.set(-Math.sin(yaw)*c,Math.sin(pitch),Math.cos(yaw)*c).normalize();
+   const preferred=mode==='outside'?distance:Math.min(distance,2.25);
+   const cacheKey=[x,feet,z,yaw,pitch,preferred,height];let safe;
+   if(boomCache&&cacheKey.every((v,i)=>Math.abs(v-boomCache.key[i])<.002)){safe=boomCache.safe;direction.copy(boomCache.direction)}
+   else{safe=cameraArm(world,target,direction,preferred);if(safe<Math.min(1.5,preferred*.58)){
+    for(const [offset,a] of [[0,Math.max(pitch,.68)],[.35,pitch],[-.35,pitch],[.7,Math.max(pitch,.40)],[-.7,Math.max(pitch,.40)]]){
+     lifted.set(-Math.sin(yaw+offset)*Math.cos(a),Math.sin(a),Math.cos(yaw+offset)*Math.cos(a));const candidate=cameraArm(world,target,lifted,preferred);
+     if(candidate>safe+.15){safe=candidate;direction.copy(lifted)}if(safe>Math.min(preferred-.1,2.6))break;
+    }}boomCache={key:cacheKey,safe,direction:direction.clone()}}
+
+   if(safe<arm)arm=safe;else arm+=Math.min(1,dt*9)*(safe-arm);
+   camera.position.copy(target).addScaledVector(direction,arm);camera.lookAt(target);
+  }else{
+   camera.position.set(x,eye,z);
+   look.set(x+Math.sin(yaw)*c,eye+Math.sin(pitch),z-Math.cos(yaw)*c);camera.lookAt(look);
+  }
   const changed=dirty||travelled>.00001||Math.abs(rise)>.001||Math.abs(nextBob-bob)>.0001;
   bob=nextBob;dirty=false;
   return changed;
  }
  function placement(){
-  return {x,z,feet,zoom:0,firstPerson:true,yaw,facing:Math.round(yaw/(Math.PI/4)+8)%8};
+  return {x,z,feet,zoom:third?arm:0,firstPerson:!third,thirdPerson:third,yaw,facing:Math.round(yaw/(Math.PI/4)+8)%8};
  }
  function centerStick(){
   axisX=0;axisY=0;movePointer=undefined;
   knob.style.transform='';
  }
- function stop(){keys.clear();lookPointers.clear();centerStick();vx=vz=0}
+ function stop(){keys.clear();lookPointers.clear();centerStick();vx=vz=0;manualMoving=false;actor?.endDrive()}
  function setActive(value){active=value;stop();dirty=true}
  function revalidate(){
+  boomCache=null;
+  if(actor?.snapshot().ready)return;
   if(!walkingContact(world,x,z,feet))reset();
  }
+ function setMode(value,pose){
+  const next=value==='third';const changed=next!==third;third=next;
+  if(pose){reset(pose)}
+  else if(changed){pitch=third?.25:-.10;arm=distance;dirty=true}
+ }
+ function bindActor(value){actor=value}
+ function setRunning(value){running=!!value}
+
  function listen(element,type,handler){element.addEventListener(type,handler,{signal})}
  listen(canvas,'pointerdown',event=>{
   if(!active||lookPointers.size===2||event.button!==0)return;
@@ -156,8 +188,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   const d1=Math.hypot(ax,ay),d2=Math.hypot(bx,by);
   let twist=0;
   if(Math.min(d1,d2)>12){
-   requestedFov=clamp(requestedFov*d1/d2,44,64);
-   updateFov();
+   if(third){distance=clamp(distance*d1/d2,.8,6);dirty=true}else{requestedFov=clamp(requestedFov*d1/d2,44,64);updateFov()}
    twist=Math.atan2(ax*by-ay*bx,ax*bx+ay*by);
   }
   rotate(dx*.5-twist*112,dy*.5);
@@ -184,15 +215,17 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  listen(canvas,'keydown',event=>{
   if(!active)return;
   const key=event.key.toLowerCase();
-  if(key==='home'){reset();event.preventDefault();return}
+  if(key==='home'){if(third){distance=3.4;pitch=.25;dirty=true}else if(!actor?.snapshot().ready)reset();event.preventDefault();return}
+  if(key==='shift'){keys.add('run');event.preventDefault();return}
   const action=keyActions.get(key);
   if(!action)return;
   keys.add(action);event.preventDefault();
  });
- listen(canvas,'keyup',event=>keys.delete(keyActions.get(event.key.toLowerCase())));
+ listen(canvas,'keyup',event=>keys.delete(event.key.toLowerCase()==='shift'?'run':keyActions.get(event.key.toLowerCase())));
+ listen(canvas,'wheel',event=>{if(active&&third){distance=clamp(distance+event.deltaY*.004,.8,6);dirty=true;event.preventDefault()}});
  listen(canvas,'blur',()=>keys.clear());
  listen(window,'blur',stop);
  reset();
- return {camera,resize,update,placement,reset,setActive,stop,revalidate,setSettings};
+ return {camera,resize,update,placement,reset,setActive,stop,revalidate,setSettings,setMode,bindActor,setRunning,arm:()=>third?arm:0};
 }
 
