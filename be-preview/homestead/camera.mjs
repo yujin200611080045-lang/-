@@ -15,9 +15,9 @@ export function createCamera(canvas,terrain,reduced,signal,allowSingle,onTwist){
  const pose={x:0,z:0,radius:165,angle:startAngle,elevation:defaultElevation,focusY:null};
  const goal={...pose};
  const pointers=new Map();
- let maxRadius=165,width=1,height=1,active=true,inside=false;
+ let maxRadius=165,width=1,height=1,active=true,inside=false,actorFocus=false;
  function radius(value){
-  goal.radius=clamp(value,inside?3:minRadius,maxRadius*1.12);
+  goal.radius=clamp(value,actorFocus?.45:inside?3:minRadius,maxRadius*1.12);
  }
  function constrain(){
   const bound=radiusLimit*Math.min(1,2.1*span/goal.radius);
@@ -33,6 +33,7 @@ export function createCamera(canvas,terrain,reduced,signal,allowSingle,onTwist){
   constrain();
  }
  function reset(snap=false){
+  if(actorFocus)exitActorFocus();
   Object.assign(goal,{x:0,z:0,radius:maxRadius,angle:startAngle,elevation:defaultElevation,focusY:null});
   if(snap)Object.assign(pose,goal);
  }
@@ -125,10 +126,12 @@ export function createCamera(canvas,terrain,reduced,signal,allowSingle,onTwist){
   event.preventDefault();
  });
  function focusPoint(x,z,distance){
+  if(actorFocus)exitActorFocus();
   goal.x=x;goal.z=z;radius(distance);constrain();Object.assign(pose,goal);update(1);
  }
  function tilt(value){goal.elevation=clamp(value,.10,1.48)}
  function focusInterior(x,y,z,distance,keepZoom=false){
+  if(actorFocus)exitActorFocus();
   inside=true;goal.x=x;goal.z=z;goal.focusY=y;
   if(!keepZoom){radius(distance);tilt(.88)}
   camera.near=.08;camera.updateProjectionMatrix();
@@ -137,6 +140,8 @@ export function createCamera(canvas,terrain,reduced,signal,allowSingle,onTwist){
   inside=false;goal.focusY=null;radius(goal.radius);
   camera.near=.32;camera.updateProjectionMatrix();
  }
+ function focusActor(x,y,z,distance,angle,elevation){actorFocus=true;goal.x=x;goal.z=z;goal.focusY=y;goal.angle=angle;goal.elevation=elevation;radius(distance);camera.near=.075;camera.updateProjectionMatrix();Object.assign(pose,goal);update(1)}
+ function exitActorFocus(){if(!actorFocus)return;actorFocus=false;goal.focusY=null;camera.near=.32;camera.updateProjectionMatrix();radius(goal.radius)}
  function setActive(value){active=value;pointers.clear()}
- return {camera,resize,update,placement,reset,setActive,focusPoint,focusInterior,exitInterior,tilt};
+ return {camera,resize,update,placement,reset,setActive,focusPoint,focusInterior,exitInterior,focusActor,exitActorFocus,tilt};
 }

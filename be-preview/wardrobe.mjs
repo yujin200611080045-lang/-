@@ -3,7 +3,7 @@ import {fetchMufflerTestResource} from './homestead/muffler-test-resource.mjs?v=
 import {fetchUsagiTestResource} from './homestead/usagi-test-resource.mjs?v=1';
 import {normalizeLook} from './avatar-look.mjs?v=6';
 import {loadLocalMochi} from './homestead/local-vrm.mjs?v=18';
-import {restoreMochi,restorePig,restoreSailor,rememberSailor,restoreUsagi,rememberUsagi} from './homestead/mochi-device.mjs?v=5';
+import {rememberMochi,restoreMochi,restorePig,restoreSailor,rememberSailor,restoreUsagi,rememberUsagi} from './homestead/mochi-device.mjs?v=6';
 
 const get=id=>document.getElementById(id),preview=get('preview');
 const views={front:0,angle:-Math.PI/5,side:-Math.PI/2,back:Math.PI};
@@ -188,10 +188,10 @@ async function showAvatar(){
  const [file,clothing,sailor,usagi]=await Promise.all([restoreMochi(),restorePig().catch(()=>null),restoreSailor().catch(()=>null),restoreUsagi().catch(()=>null)]);
  pigFile=clothing;sailorFile=sailor;
  if(closed)return;
- if(!file){get('empty').textContent='本机麻薯素体尚未准备好。展柜已切换为新素体，不会自动加载旧模型。';get('hint').textContent='等待测试资源同步';sync();return}
+ if(!file){get('empty').textContent='本机麻薯素体尚未准备好。请首次导入已获授权的原版文件，面具、角色卡与家园均可自动复用。';get('hint').textContent='首次本机导入';get('baseImport').hidden=false;sync();return}
  baseFile=file;model=await loadLocalMochi(file);if(closed){model.dispose();return}
  renderer=new T.WebGLRenderer({alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);
- preview.append(renderer.domElement);get('empty').hidden=true;
+ preview.append(renderer.domElement);get('empty').hidden=true;get('baseImport').hidden=true;
  const scene=new T.Scene();scene.add(model.group);
  const key=new T.DirectionalLight(0xfff5e7,1.6);key.position.set(-1,2,3);scene.add(key,new T.HemisphereLight(0xfffdf8,0xaabdb0,2));
  const pad=new T.Mesh(new T.CylinderGeometry(.36,.38,.035,64),new T.MeshStandardMaterial({color:0xc3d3c3,roughness:.86}));pad.position.y=-.022;scene.add(pad);
@@ -217,4 +217,6 @@ async function showAvatar(){
 }
 window.addEventListener('pagehide',()=>{closed=true},{once:true});
 sync();post('be-look-ready');
-showAvatar().catch(e=>{console.error(e);get('empty').hidden=false;get('empty').textContent='无法加载新素体：'+e.message;get('hint').textContent='新素体加载失败'});
+function baseError(e){console.error(e);get('empty').hidden=false;get('empty').textContent='无法加载新素体：'+e.message;get('hint').textContent='新素体加载失败';get('baseImport').hidden=false}
+get('baseFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;e.target.disabled=true;try{get('hint').textContent='正在校验本机麻薯…';const checked=await loadLocalMochi(file);checked.dispose();await rememberMochi(file);await showAvatar()}catch(error){baseError(error)}finally{e.target.disabled=false;e.target.value=''}};
+showAvatar().catch(baseError);

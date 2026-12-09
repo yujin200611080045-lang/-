@@ -23,9 +23,11 @@ export function createPartyRuntime({world,identity,state,commit,record,notice,pr
   const desired=enabled()?[...new Set([...(keys().length?[identity.list()[0].key]:[]),...keys()])].filter(k=>k!==selected):[];
   for(const key of world.actorKeys().filter(k=>k!==selected&&!desired.includes(k))){world.removeResident(key);jobs.delete(key);actors.delete(key)}
   for(const key of desired){const role=identity.resolve(key);world.actorSetState?.(key,role.state);world.actorWeather?.(key,context(role).raining);const appearance=JSON.stringify(role.look),previous=actors.get(key);
+   const snap=world.actorSnapshot(key);let restored=roster()[key]?.position;
+   if(snap?.ready&&snap.mode!==mode()){restored=snap.at;world.removeResident(key);actors.delete(key);jobs.delete(key)}
    if(!world.actorKeys().includes(key)){
     if(mode()!=='original'&&!asset())continue;
-    try{if(await world.addResident(key,role.look,asset(),roster()[key]?.position,mode()))actors.set(key,{look:appearance,next:now()+2000,last:'',day:''})}catch(e){notice(role.name+'：'+e.message)}
+    try{if(await world.addResident(key,role.look,asset(),restored,mode()))actors.set(key,{look:appearance,next:now()+2000,last:'',day:''})}catch(e){notice(role.name+'：'+e.message)}
    }else if(previous?.look!==appearance){await world.actorLook(key,role.look);actors.set(key,{next:now()+2000,last:'',day:'',...previous,look:appearance})}
   }
  }

@@ -51,7 +51,7 @@ function forget(slot){
  return serialize(()=>access('readwrite',store=>store.delete(slot)));
 }
 
-export const rememberMochi=file=>remember(file,KEY);
+export const rememberMochi=async file=>{await remember(file,KEY);try{await navigator.storage?.persist?.()}catch{}};
 export const restoreMochi=()=>restore(KEY,'もちもち素体.vrm');
 export const forgetMochi=()=>forget(KEY);
 export const rememberPig=file=>remember(file,'pig');
