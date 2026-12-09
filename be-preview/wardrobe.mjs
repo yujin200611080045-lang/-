@@ -1,6 +1,6 @@
 import * as T from './park-vendor/three.module.js';
 import {normalizeLook} from './avatar-look.mjs?v=2';
-import {loadLocalMochi} from './homestead/local-vrm.mjs?v=6';
+import {loadLocalMochi} from './homestead/local-vrm.mjs?v=7';
 import {restoreMochi,restorePig} from './homestead/mochi-device.mjs?v=3';
 
 const get=id=>document.getElementById(id),preview=get('preview');
@@ -16,6 +16,7 @@ function sync(){
  for(const key of fields){get(key).value=look[key];get(key).disabled=modelDisabled}
  for(const b of partButtons)b.setAttribute('aria-pressed',String(b.dataset.part===part));
  for(const b of hairButtons){b.disabled=modelDisabled||!hairReady;b.setAttribute('aria-pressed',String(b.dataset.hair===look['mochiHair'+part]))}
+ get('wearFullHair').disabled=modelDisabled||!hairReady;get('wearFullHair').setAttribute('aria-pressed',String(['Front','Middle','Back'].every(k=>look['mochiHair'+k]==='platinum')));
  get('hairColor').value=look['mochi'+part+'Color'];get('hairColor').disabled=get('resetHair').disabled=modelDisabled||!hairReady;
  get('resetFace').disabled=modelDisabled;
  for(const b of outfitButtons){b.disabled=modelDisabled||pigLoading||(b.dataset.outfit==='pig'&&!pigFile);b.setAttribute('aria-pressed',String(b.dataset.outfit===look.mochiOutfit))}
@@ -52,6 +53,7 @@ window.addEventListener('message',event=>{
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{activeTab=b.dataset.tab;for(const other of document.querySelectorAll('[data-tab]'))other.setAttribute('aria-selected',String(other===b));for(const panel of document.querySelectorAll('[data-panel]'))panel.hidden=panel.dataset.panel!==activeTab;zoom=activeTab==='hair'||activeTab==='face';get('zoom').setAttribute('aria-pressed',String(zoom));refreshCamera()};
 for(const b of partButtons)b.onclick=()=>{part=b.dataset.part;sync()};
 for(const b of hairButtons)b.onclick=()=>{look['mochiHair'+part]=b.dataset.hair;sync()};
+get('wearFullHair').onclick=()=>{for(const k of ['Front','Middle','Back'])look['mochiHair'+k]='platinum';sync()};
 get('hairColor').oninput=e=>{look['mochi'+part+'Color']=e.target.value;sync()};
 get('resetHair').onclick=()=>{look['mochi'+part+'Color']='#ffffff';sync()};
 for(const key of fields)get(key).oninput=e=>{look[key]=e.target.value;get('skinStatus').textContent='';sync()};
@@ -122,7 +124,7 @@ async function showAvatar(){
  window.addEventListener('pagehide',()=>{observer.disconnect();renderer.setAnimationLoop(null);model?.dispose();pad.geometry.dispose();pad.material.dispose();renderer.dispose()},{once:true});
  get('hint').textContent='麻薯 · 拖动旋转 / 近景查看';sync();
  try{
-  const response=await fetch(new URL('./wardrobe-assets/platinum-mochi-parts.glb?v=2',import.meta.url),{credentials:'same-origin',redirect:'error'});
+  const response=await fetch(new URL('./wardrobe-assets/platinum-mochi-parts.glb?v=3',import.meta.url),{credentials:'same-origin',redirect:'error'});
   if(!response.ok)throw Error('发型资源尚未部署');
   const hair=new File([await response.blob()],'platinum-mochi-parts.glb',{type:'model/gltf-binary'});
   if(!closed){hairReady=await model.wearHair(hair);sync()}

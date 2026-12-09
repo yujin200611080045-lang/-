@@ -1,6 +1,6 @@
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {fitLocalHair} from './local-hair.mjs?v=3';
+import {fitLocalHair} from './local-hair.mjs?v=4';
 import {fitLocalPig} from './local-outfit.mjs?v=1';
 
 // Exact evaluated local model. Never fetch or bundle the author's model file.

@@ -3,7 +3,8 @@ import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 
 // Exact fitted local resource. No model data or external network paths.
 export const FITTED_HAIR_SHA256='5da2c52f4f025f931b68ae5e58b2b389b97a9c3b17c5b080c99d6c7bcb859057';
-export const PARTS_HAIR_SHA256='b311f9f72c2a157737fb56805de466e4a1eeb01b30049305698ec990419df3b6';
+export const PARTS_HAIR_SHA256='e75f12c3fd00f48fe303dad4ab19da903893d73a7edf8f8bbe95c7939ccd18b5';
+const PREVIOUS_PARTS_SHA256='b311f9f72c2a157737fb56805de466e4a1eeb01b30049305698ec990419df3b6';
 const LEGACY_PARTS_SHA256='ef9070dd5dc136e2422a22da43fcb3b5f3d797306992adb77fc7de5d12046213';
 function release(root){
  root?.removeFromParent();
@@ -29,7 +30,7 @@ export async function fitLocalHair(file,avatar,head){
  let root,pivot;
  try{
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-  if(hash!==FITTED_HAIR_SHA256&&hash!==PARTS_HAIR_SHA256&&hash!==LEGACY_PARTS_SHA256)throw Error('请选择已适配的铂金短发试装版');
+  if(hash!==FITTED_HAIR_SHA256&&hash!==PARTS_HAIR_SHA256&&hash!==LEGACY_PARTS_SHA256&&hash!==PREVIOUS_PARTS_SHA256)throw Error('请选择已适配的铂金短发试装版');
   ({scene:root}=await new GLTFLoader(manager).parseAsync(bytes,''));
  }finally{new Uint8Array(bytes).fill(0);for(const u of urls)URL.revokeObjectURL(u)}
  try{
