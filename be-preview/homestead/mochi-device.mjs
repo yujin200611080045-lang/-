@@ -26,27 +26,34 @@ async function access(mode,action){
 function serialize(work){
  const next=pending.then(work,work);pending=next.catch(()=>{});return next;
 }
-export function rememberMochi(file){
+function remember(file,slot){
  return serialize(async()=>{
   const bytes=await file.arrayBuffer();
   try{
    const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
    const iv=crypto.getRandomValues(new Uint8Array(12));
    const sealed=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes);
-   await access('readwrite',store=>store.put({version:1,key,iv,sealed},KEY));
+   await access('readwrite',store=>store.put({version:1,key,iv,sealed},slot));
   }finally{new Uint8Array(bytes).fill(0)}
  });
 }
-export function restoreMochi(){
+function restore(slot,filename){
  return serialize(async()=>{
-  const value=await access('readonly',store=>store.get(KEY));
+  const value=await access('readonly',store=>store.get(slot));
   if(!value)return null;
   if(value.version!==1)throw Error('本机模型版本未知，请重新导入');
   const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:value.iv},value.key,value.sealed);
-  try{return new File([bytes],'もちもち素体.vrm',{type:'model/gltf-binary'})}
+  try{return new File([bytes],filename,{type:'model/gltf-binary'})}
   finally{new Uint8Array(bytes).fill(0)}
  });
 }
-export function forgetMochi(){
- return serialize(()=>access('readwrite',store=>store.delete(KEY)));
+function forget(slot){
+ return serialize(()=>access('readwrite',store=>store.delete(slot)));
 }
+
+export const rememberMochi=file=>remember(file,KEY);
+export const restoreMochi=()=>restore(KEY,'もちもち素体.vrm');
+export const forgetMochi=()=>forget(KEY);
+export const rememberPig=file=>remember(file,'pig');
+export const restorePig=()=>restore('pig','麻薯小猪卫衣-试穿版.glb');
+export const forgetPig=()=>forget('pig');

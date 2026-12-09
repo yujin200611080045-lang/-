@@ -2,7 +2,7 @@ import * as T from '../park-vendor/three.module.js';
 import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '../avatar-model.mjs?v=04';
 import {characterPath} from './character-path.mjs?v=1';
 import {walkingContact} from './walk-contact.mjs?v=1';
-import {loadLocalMochi} from './local-vrm.mjs?v=2';
+import {loadLocalMochi} from './local-vrm.mjs?v=3';
 const originalDimensions={height:1.70,radius:.24};
 export function createCharacter3D(scene,world,changed){
  const group=new T.Group();group.visible=false;scene.add(group);
@@ -62,5 +62,5 @@ export function createCharacter3D(scene,world,changed){
   if(at&&!walkingContact(world,at.x,at.z,at.feet,dimensions()))at=null;
   if(enabled)enable(true,position);changed();
  }
- return {enable,go,tick,useLocal,useOriginal,setLook(value){look=value;if(model)applyAvatarLook(model,look);changed()},dispose(){disposed=true;request++;local?.dispose();if(model)disposeAvatar(model);group.removeFromParent();shadow.geometry.dispose();shadow.material.dispose()}};
+ return {enable,go,tick,useLocal,useOriginal,async wear(file){if(!local)throw Error('请先加载麻薯');const active=local;const result=await active.wear(file);if(active!==local)return false;changed();return result},undress(){local?.undress();changed()},setLook(value){look=value;if(model)applyAvatarLook(model,look);changed()},dispose(){disposed=true;request++;local?.dispose();if(model)disposeAvatar(model);group.removeFromParent();shadow.geometry.dispose();shadow.material.dispose()}};
 }
