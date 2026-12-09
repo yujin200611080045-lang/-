@@ -27,6 +27,16 @@ export function solveLimb(upper,lower,end,target,pole,weight=1){
  aimWorld(lower,end,goal.sub(lower.getWorldPosition(v())),weight);
  const actual=end.getWorldPosition(v());return {error:actual.distanceTo(target),reach:l1+l2};
 }
+// Align a bone's direction AND hinge plane. This removes the uncontrolled
+// axial roll produced by two independent shortest-arc rotations.
+function planeFrame(direction,normal){const x=direction.clone().normalize(),y=normal.clone().addScaledVector(x,-normal.dot(x)).normalize();if(y.lengthSq()<.001)return null;return q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)))}
+function aimHinge(bone,child,direction,fromNormal,toNormal,weight){const from=child.getWorldPosition(v()).sub(bone.getWorldPosition(v())),a=planeFrame(from,fromNormal),b=planeFrame(direction,toNormal);if(!a||!b)return aimWorld(bone,child,direction,weight);const delta=b.multiply(a.invert()),goal=bone.parent.getWorldQuaternion(q()).invert().multiply(bone.getWorldQuaternion(q()).premultiply(delta));bone.quaternion.slerp(goal,clamp(weight,0,1));bone.updateWorldMatrix(false,true);return true}
+function solveArm(upper,lower,end,target,pole,weight,front){
+ upper.updateWorldMatrix(true,true);const a=upper.getWorldPosition(v()),b=lower.getWorldPosition(v()),c=end.getWorldPosition(v()),u=b.clone().sub(a),l=c.clone().sub(b),l1=u.length(),l2=l.length(),d=target.clone().sub(a);
+ const dir=d.clone().normalize();if(d.lengthSq()<1e-8)return;const length=clamp(d.length(),Math.sqrt(l1*l1+l2*l2+2*l1*l2*Math.cos(2.45)),Math.sqrt(l1*l1+l2*l2+2*l1*l2*Math.cos(.12)));
+ let elbow=pole.clone().addScaledVector(dir,-pole.dot(dir));if(elbow.lengthSq()<.001)elbow=front.clone().addScaledVector(dir,-front.dot(dir));elbow.normalize();const along=(l1*l1-l2*l2+length*length)/(2*length),joint=a.clone().addScaledVector(dir,along).addScaledVector(elbow,Math.sqrt(Math.max(0,l1*l1-along*along))),goal=a.clone().addScaledVector(dir,length);
+ const normal=u.clone().cross(l).normalize(),next=joint.clone().sub(a).cross(goal.clone().sub(joint)).normalize();if(normal.lengthSq()<.01)normal.copy(front);const upperWorld=upper.getWorldQuaternion(q());aimHinge(upper,lower,joint.clone().sub(a),normal,next,weight);const moved=upper.getWorldQuaternion(q()).multiply(upperWorld.invert()),carried=normal.clone().applyQuaternion(moved);aimHinge(lower,end,goal.sub(lower.getWorldPosition(v())),carried,next,weight)
+}
 export function createMotionRig(root,bones,rest){
  const handRig=Object.fromEntries(['left','right'].map(side=>[side,{upper:bones.get(side+'UpperArm'),lower:bones.get(side+'LowerArm'),hand:bones.get(side+'Hand'),finger:bones.get(side+'MiddleProximal'),tip:bones.get(side+'MiddleIntermediate')}]));
  const legs=['left','right'].map(side=>({upper:bones.get(side+'UpperLeg'),lower:bones.get(side+'LowerLeg'),foot:bones.get(side+'Foot'),toe:bones.get(side+'Toes'),lock:null}));
@@ -52,8 +62,8 @@ export function createMotionRig(root,bones,rest){
   const grip=hand(side),dir=direction.clone().normalize(),length=clamp(grip.wrist.distanceTo(grip.palm),.025,.09);
   const wrist=target.clone().addScaledVector(dir,-length);
   const pole=localAxis(side==='left'?.5:-.5,-1,.12);
-  solveLimb(r.upper,r.lower,r.hand,wrist,pole,weight);
-  if(r.finger)aimWorld(r.hand,r.finger,dir,weight);
+  solveArm(r.upper,r.lower,r.hand,wrist,pole,weight,localAxis(0,0,1));
+  if(r.finger){const fore=r.hand.getWorldPosition(v()).sub(r.lower.getWorldPosition(v())).normalize(),angle=fore.angleTo(dir);const safe=angle>1.15?fore.clone().lerp(dir,1.15/angle).normalize():dir;aimWorld(r.hand,r.finger,safe,weight)}
   return {error:hand(side).palm.distanceTo(target)};
  }
  function localHand(side,x,y,z,weight=1){root.updateWorldMatrix(true,true);return contact(side,root.localToWorld(new T.Vector3(x,y,z)),localAxis(side==='left'?-.12:.12,.15,1),weight)}
@@ -95,7 +105,9 @@ export function createMotionRig(root,bones,rest){
  }
  function resetFeet(){for(const l of legs)l.lock=null}
  function fingers(side,style,weight=1){const r=handRig[side],index=bones.get(side+'IndexProximal'),little=bones.get(side+'LittleProximal');if(!r?.hand||!index||!little)return;const across=index.getWorldPosition(v()).sub(little.getWorldPosition(v())).normalize(),forward=index.getWorldPosition(v()).sub(r.hand.getWorldPosition(v())).normalize(),palm=forward.clone().cross(across).normalize().multiplyScalar(side==='left'?1:-1);for(const f of ['Thumb','Index','Middle','Ring','Little']){const extend=style==='peace'&&['Index','Middle'].includes(f),bend=extend?0:style==='open'?.04:style==='peace'?.65:style==='clasp'?.48:.19;const list=['Proximal','Intermediate','Distal'].map(k=>bones.get(side+f+k)).filter(Boolean);for(let i=0;i<list.length-1;i++){const b=list[i],c=list[i+1],dir=c.getWorldPosition(v()).sub(b.getWorldPosition(v())).normalize();if(extend&&i===0)dir.addScaledVector(across,f==='Index'?.22:-.20);else dir.addScaledVector(palm,bend);aimWorld(b,c,dir,weight)}}}
- return {hand,contact,localHand,idle,gesture,rotate,fingers,footContacts,resetFeet,capture,mixPose,head:()=>head?.getWorldPosition(v())??null,shoulder:side=>hand(side)?.shoulder??null,hips:()=>hip?.getWorldPosition(v())??null};
+ function halfHeart(side,top,bottom,weight=1){const r=handRig[side],index=['IndexProximal','IndexIntermediate','IndexDistal'].map(k=>bones.get(side+k)),thumb=['ThumbMetacarpal','ThumbProximal','ThumbDistal'].map(k=>bones.get(side+k));if(!r?.hand||index.some(x=>!x)||thumb.some(x=>!x))return;const tip=index[2].getWorldPosition(v()),base=index[0].getWorldPosition(v());const curl=localAxis(0,1,.25);solveLimb(index[0],index[1],index[2],top,curl,weight);solveLimb(thumb[0],thumb[1],thumb[2],bottom,localAxis(0,-.4,1),weight);return {index:index[2].getWorldPosition(v()).distanceTo(top),thumb:thumb[2].getWorldPosition(v()).distanceTo(bottom)}}
+ const measure=()=>({shoulderSpan:hand('left')?.shoulder.distanceTo(hand('right')?.shoulder)??.114,headWidth:.32*1.063});
+ return {hand,contact,localHand,halfHeart,measure,idle,gesture,rotate,fingers,footContacts,resetFeet,capture,mixPose,head:()=>head?.getWorldPosition(v())??null,shoulder:side=>hand(side)?.shoulder??null,hips:()=>hip?.getWorldPosition(v())??null};
 }
 // Mood intensity is bounded and depends on several current dimensions, not affection.
 export function expressionFor(state,activity=''){

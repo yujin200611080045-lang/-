@@ -18,5 +18,5 @@ export function renderPhotoDepth(renderer,scene,camera,focus,strength){
  });
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),shader),pass=new T.Scene(),eye=new T.Camera();pass.add(quad);
  const old=renderer.getRenderTarget();
- try{renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(pass,eye)}finally{renderer.setRenderTarget(old);quad.geometry.dispose();shader.dispose();target.dispose()}
+ try{renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(pass,eye)}finally{renderer.setRenderTarget(old);quad.geometry.dispose();shader.dispose();target.dispose();target.depthTexture?.dispose()}
 }
