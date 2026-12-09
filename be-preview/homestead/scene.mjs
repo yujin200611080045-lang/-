@@ -4,7 +4,7 @@ import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=2';
 import {safeActorPose,readActorPose,cameraArm} from './avatar-navigation.mjs?v=1';
-import {createCharacter3D} from './character-3d.mjs?v=16';
+import {createCharacter3D} from './character-3d.mjs?v=17';
 import {createPairAnimator} from './pair-animation.mjs';
 import {createFrameLoop} from './frame-loop.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';

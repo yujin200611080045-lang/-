@@ -1,7 +1,7 @@
 // Original hand-painted style atlas layers for the exact evaluated Mochi UV.
 // No third-party artwork or original model texture is included in the build.
 import * as T from '../park-vendor/three.module.js';
-import {normalizeFace} from '../face-look.mjs';
+import {normalizeFace,eyeShapeScale} from '../face-look.mjs?v=2';
 import {restoreFaceTexture} from './mochi-device.mjs?v=7';
 const slots={iris:/EyeIris/,highlight:/EyeHighlight/,white:/EyeWhite/,line:/FaceEyeline/,brow:/FaceBrow/,skin:/Face_00_SKIN/,mouth:/FaceMouth/};
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
@@ -103,7 +103,7 @@ function eyeGeometry(components,face,geo){
   const n=components[name]?.n;if(!n)continue;const g=n.geometry;if(!geo.has(g)){const base=g.attributes.position.clone(),morph=(g.morphAttributes.position??[]).map(a=>a.clone());geo.set(g,{base,morph,ids:getReferenced(g)})}
   const {base,morph,ids}=geo.get(g),positions=g.attributes.position;
   for(const i of ids){const x=base.getX(i),y=base.getY(i),z=base.getZ(i);const e=face[x<0?'right':'left'],dir=x<0?-1:1,cx=dir*.063,cy=.865;
-   const sx=e.style==='original'?1:e.size*e.width,sy=e.style==='original'?1:e.size*e.height,a=e.style==='original'?0:e.tilt*Math.PI/180*dir,cs=Math.cos(a),sn=Math.sin(a),dx=(x-cx)*sx,dy=(y-cy)*sy;
+   const {x:sx,y:sy}=eyeShapeScale(e),a=e.style==='original'?0:e.tilt*Math.PI/180*dir,cs=Math.cos(a),sn=Math.sin(a),dx=(x-cx)*sx,dy=(y-cy)*sy;
    const nx=cx+dx*cs-dy*sn+dir*(e.style==='original'?0:e.spacing*.1),ny=cy+dx*sn+dy*cs;
    positions.setXYZ(i,nx,ny,z);for(let j=0;j<morph.length;j++){const p=morph[j],v=g.morphAttributes.position[j],mx=p.getX(i)*sx,my=p.getY(i)*sy;v.setXYZ(i,mx*cs-my*sn,mx*sn+my*cs,p.getZ(i))}
   }
@@ -119,7 +119,7 @@ export function createFaceController(scene){
   for(const [k,fn] of [['iris',drawIris],['highlight',drawHighlight],['line',drawLine],['white',drawWhite]])if(components[k])active?update(k,fn(components[k].m,face,images)):resetMap(k);
   if(components.brow)face.brow.style==='original'?resetMap('brow'):update('brow',drawBrow(components.brow.m,face,images));
   if(components.skin){const changed=face.cheek.style!=='original'||face.cheek.decoration!=='none'||face.nose!=='original';changed?update('skin',drawSkin(components.skin.m,face)):resetMap('skin')}
-  const gsig=JSON.stringify(sideNames.map(k=>{const e=face[k];return [e.style!=='original',e.size,e.width,e.height,e.spacing,e.tilt]}));if((active||geo.size)&&gsig!==geomSignature){eyeGeometry(components,face,geo);geomSignature=gsig}
+  const gsig=JSON.stringify(sideNames.map(k=>{const e=face[k];return [e.style!=='original',e.shape,e.size,e.width,e.height,e.spacing,e.tilt]}));if((active||geo.size)&&gsig!==geomSignature){eyeGeometry(components,face,geo);geomSignature=gsig}
  }
  // Always read immutable source maps, not a preceding paint pass.
  

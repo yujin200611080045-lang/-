@@ -14,7 +14,7 @@ export function normalizeEye(v={}){v=v??{};
  const d=eyeDefaults,o={...d};
  for(const k of ['iris','pupil','line','white'])o[k]=color(v[k],d[k]);
  o.style=choice(v.style,['original','jelly','local'],'original');
- o.shape=choice(v.shape,['round','half','smile'],'round');
+ o.shape=choice(v.shape,['round','compact','half','smile'],'round');
  o.pupilShape=choice(v.pupilShape,['round','heart','star','none'],'round');
  o.highlight=choice(v.highlight,['jelly','oval','sparkle','none'],'jelly');
  o.lashes=choice(v.lashes,['soft','none','little'],'soft');o.lowerLash=v.lowerLash!==false;
@@ -29,6 +29,8 @@ export function normalizeEye(v={}){v=v??{};
  if(o.style==='local'&&!o.irisFile)o.style='original';
  return o;
 }
+// A separate open-eye silhouette. The older presets keep their exact geometry.
+export function eyeShapeScale(e){return e.style==='original'?{x:1,y:1}:{x:e.size*e.width*(e.shape==='compact'?1.04:1),y:e.size*e.height*(e.shape==='compact'?.74:1)}}
 export const browDefaults=Object.freeze({style:'original',color:'#68474c',length:1,thickness:1,position:0,angle:0,file:null});
 export const cheekDefaults=Object.freeze({style:'original',color:'#ef9cac',range:1,opacity:.45,decoration:'none'});
 export function normalizeFace(v={}){v=v??{};
