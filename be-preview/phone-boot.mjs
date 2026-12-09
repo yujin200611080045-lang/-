@@ -1,3 +1,4 @@
+import { createReadingApp } from './reading-app.mjs?v=1';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials} from './cognitive-export.mjs?v=1';
 import {initializationMessages} from './cognitive-initialization.mjs?v=1';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=8';
@@ -14,6 +15,7 @@ import { createPhoneWeather } from './phone-weather.mjs?v=02';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=02';
 
 window.__beNormalizeAvatarLook=normalizeLook;
+window.__beCreateReadingApp=createReadingApp;
 
 const main=document.querySelector('main'),shell=document.getElementById('shell');
 main.hidden=true;
