@@ -14,10 +14,15 @@ export function normalizeLook(value, kind = 'mask') {
     bottomColor: '#474650',
     shoes: '#e9e2d5',
     height: 100,
+    mochiHairFront: 'platinum', mochiHairMiddle: 'platinum', mochiHairBack: 'platinum',
+    mochiFrontColor: '#ffffff', mochiMiddleColor: '#ffffff', mochiBackColor: '#ffffff',
+    mochiSkin: '#ffffff', mochiIris: '#ffffff', mochiClothColor: '#ffffff', mochiOutfit: 'base',
   };
-  for (const key of ['skin', 'topColor', 'bottomColor', 'shoes']) {
+  for (const key of ['skin', 'topColor', 'bottomColor', 'shoes', 'mochiFrontColor', 'mochiMiddleColor', 'mochiBackColor', 'mochiSkin', 'mochiIris', 'mochiClothColor']) {
     if (isAvatarColor(input[key])) look[key] = input[key].toLowerCase();
   }
+  for(const part of ['Front','Middle','Back'])if(['platinum','none'].includes(input['mochiHair'+part]))look['mochiHair'+part]=input['mochiHair'+part];
+  if(['base','pig'].includes(input.mochiOutfit))look.mochiOutfit=input.mochiOutfit;
   if (Object.hasOwn(avatarOutfits, input.outfit)) look.outfit = input.outfit;
   if (input.height != null && Number.isFinite(Number(input.height))) {
     look.height = Math.min(112, Math.max(88, Math.round(Number(input.height))));

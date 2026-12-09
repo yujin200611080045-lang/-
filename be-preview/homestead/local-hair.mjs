@@ -3,6 +3,7 @@ import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 
 // Exact fitted local resource. No model data or external network paths.
 export const FITTED_HAIR_SHA256='5da2c52f4f025f931b68ae5e58b2b389b97a9c3b17c5b080c99d6c7bcb859057';
+export const PARTS_HAIR_SHA256='ef9070dd5dc136e2422a22da43fcb3b5f3d797306992adb77fc7de5d12046213';
 function release(root){
  root?.removeFromParent();
  const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
@@ -27,13 +28,13 @@ export async function fitLocalHair(file,avatar,head){
  let root,pivot;
  try{
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-  if(hash!==FITTED_HAIR_SHA256)throw Error('请选择已适配的铂金短发试装版');
+  if(hash!==FITTED_HAIR_SHA256&&hash!==PARTS_HAIR_SHA256)throw Error('请选择已适配的铂金短发试装版');
   ({scene:root}=await new GLTFLoader(manager).parseAsync(bytes,''));
  }finally{new Uint8Array(bytes).fill(0);for(const u of urls)URL.revokeObjectURL(u)}
  try{
-  const rigs=new Set(),materials=new Set();let meshes=0;
-  root.traverse(n=>{if(n.isSkinnedMesh){meshes++;n.frustumCulled=false;for(const b of n.skeleton.bones)rigs.add(b);for(const m of [].concat(n.material))materials.add(m)}});
-  if(meshes!==1||rigs.size!==25)throw Error('发型骨骼数量不匹配');
+  const rigs=new Set(),materials=new Set(),parts=new Map();let meshes=0;
+  root.traverse(n=>{if(n.isSkinnedMesh){meshes++;n.frustumCulled=false;for(const b of n.skeleton.bones)rigs.add(b);for(const m of [].concat(n.material)){materials.add(m);const match=m.name.match(/^Platinum_(front|middle|back)$/);if(match)parts.set(match[1],{mesh:n,material:m})}}});
+  if(!((meshes===1&&parts.size===0)||(meshes===3&&parts.size===3))||rigs.size!==25)throw Error('发型骨骼数量不匹配');
   pivot=attachHairAtHead(root,avatar,head);
   const swing=[...rigs].filter(b=>b.parent?.isBone&&/front|side|back/i.test(b.name)).map((b,i)=>({b,rest:b.quaternion.clone(),phase:i*.71}));
   const axis=new T.Vector3(0,0,1),q=new T.Quaternion();
@@ -41,6 +42,7 @@ export async function fitLocalHair(file,avatar,head){
   return {
    setColor(color){if(/^#[0-9a-f]{6}$/i.test(color))for(const m of materials)m.color.set(color)},
    setVisible(v){pivot.visible=Boolean(v)},
+   setParts(settings){for(const [key,{mesh,material}] of parts){const choice=settings[key];if(!choice)continue;mesh.visible=choice.enabled!==false;if(/^#[0-9a-f]{6}$/i.test(choice.color))material.color.set(choice.color)}},
    tick(dt,moving){dt=Math.max(0,Math.min(dt,.1));time+=dt;energy=T.MathUtils.lerp(energy,moving?1:0,1-Math.exp(-dt*6));for(const {b,rest,phase} of swing)b.quaternion.copy(rest).multiply(q.setFromAxisAngle(axis,Math.sin(time*4+phase)*(.004+energy*.014)))},
    dispose(){if(removed)return;removed=true;release(root);pivot.removeFromParent()}
   };

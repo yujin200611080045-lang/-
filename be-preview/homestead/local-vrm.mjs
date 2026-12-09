@@ -1,6 +1,6 @@
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {fitLocalHair} from './local-hair.mjs?v=1';
+import {fitLocalHair} from './local-hair.mjs?v=2';
 import {fitLocalPig} from './local-outfit.mjs?v=1';
 
 // Exact evaluated local model. Never fetch or bundle the author's model file.
@@ -76,15 +76,23 @@ export async function loadLocalMochi(file){
   const old=new T.Vector3(),next=new T.Vector3();
   const expressionWeight=(pair,name)=>T.MathUtils.lerp(pair[0].expressions[name]??0,pair[1].expressions[name]??0,pair[2]);
   let released=false,outfit=null,fitting=false,outfitRequest=0;
-  let hair=null,hairRequest=0,hairColor="#ffffff";
+  let hair=null,hairRequest=0,hairColor="#ffffff",hairParts={};
   async function wearHair(file){
    if(released)throw Error("请先加载麻薯");
    const id=++hairRequest;const candidate=await fitLocalHair(file,group,bones.get("head"));
    if(released||id!==hairRequest){candidate.dispose();return false}
-   hair?.dispose();hair=candidate;hair.setColor(hairColor);hair.setVisible(!outfit);return true;
+   hair?.dispose();hair=candidate;hair.setColor(hairColor);hair.setParts(hairParts);hair.setVisible(!outfit);return true;
   }
   function removeHair(){hairRequest++;hair?.dispose();hair=null}
   function tintHair(color){hairColor=color;hair?.setColor(color)}
+  function setHairParts(value){hairParts=value;hair?.setParts(value)}
+  function customizeAppearance(value){
+   scene.traverse(n=>{if(!n.isMesh)return;for(const m of [].concat(n.material??[])){
+    if(/_SKIN/.test(m.name))m.color.set(value.mochiSkin);
+    else if(/EyeIris/.test(m.name))m.color.set(value.mochiIris);
+    else if(/_CLOTH/.test(m.name))m.color.set(value.mochiClothColor);
+   }});
+  }
   async function wear(file){
    if(released)throw Error('请先载入麻薯');
    if(outfit)return true;
@@ -111,6 +119,6 @@ export async function loadLocalMochi(file){
    for(const [name,binds] of expr){const weight=T.MathUtils.lerp(expressionWeight(A,name),expressionWeight(B,name),blend);for(const x of binds)x.mesh.morphTargetInfluences[x.index]+=weight*x.weight}
   }
   tick(0,false);
-  return {group,height,radius,speed:motion.walkSpeedMetersPerSecond,tick,wear,undress,wearHair,removeHair,tintHair,dispose(){if(released)return;released=true;removeHair();undress();disposeScene(scene);group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
+  return {group,height,radius,speed:motion.walkSpeedMetersPerSecond,tick,wear,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,dispose(){if(released)return;released=true;removeHair();undress();disposeScene(scene);group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
  }catch(e){disposeScene(scene);throw e}
 }

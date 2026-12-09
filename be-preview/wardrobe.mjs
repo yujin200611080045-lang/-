@@ -1,99 +1,66 @@
 import * as T from './park-vendor/three.module.js';
-import { loadAvatarModel, instantiateAvatar, applyAvatarLook, disposeAvatar } from './avatar-model.mjs?v=04';
-import { normalizeLook } from './avatar-look.mjs';
+import {normalizeLook} from './avatar-look.mjs?v=2';
+import {loadLocalMochi} from './homestead/local-vrm.mjs?v=5';
+import {restoreMochi,restorePig} from './homestead/mochi-device.mjs?v=3';
 
-const get = id => document.getElementById(id);
-const preview = get('preview');
-const views = { front: 0, angle: -Math.PI / 5, side: -Math.PI / 2, back: Math.PI };
-const viewButtons = [...document.querySelectorAll('[data-view]')];
-const outfitButtons = [...document.querySelectorAll('[data-outfit]')];
-const fields = ['skin', 'topColor', 'bottomColor'];
-let savedLook = normalizeLook(), look = { ...savedLook };
-let model, ready = false, pending = '', draft = null, targetAngle = 0, angle = 0;
-
-function post(type, extra = {}) {
-  if (parent !== window) parent.postMessage({ type, ...extra }, location.origin);
+const get=id=>document.getElementById(id),preview=get('preview');
+const views={front:0,angle:-Math.PI/5,side:-Math.PI/2,back:Math.PI};
+const viewButtons=[...document.querySelectorAll('[data-view]')],partButtons=[...document.querySelectorAll('[data-part]')],hairButtons=[...document.querySelectorAll('[data-hair]')],outfitButtons=[...document.querySelectorAll('[data-outfit]')];
+const fields=['mochiSkin','mochiIris','mochiClothColor'];
+let savedLook=normalizeLook(),look={...savedLook},part='Front',activeTab='hair';
+let model,ready=false,pending='',draft=null,targetAngle=0,angle=0,zoom=false,pigFile=null,pigWorn=false,pigLoading=false,hairReady=false,closed=false,renderer=null;
+let refreshCamera=()=>{};
+function post(type,extra={}){if(parent!==window)parent.postMessage({type,...extra},location.origin)}
+function sync(){
+ const disabled=!ready||Boolean(pending),modelDisabled=disabled||!model;
+ for(const key of fields){get(key).value=look[key];get(key).disabled=modelDisabled}
+ for(const b of partButtons)b.setAttribute('aria-pressed',String(b.dataset.part===part));
+ for(const b of hairButtons){b.disabled=modelDisabled||!hairReady;b.setAttribute('aria-pressed',String(b.dataset.hair===look['mochiHair'+part]))}
+ get('hairColor').value=look['mochi'+part+'Color'];get('hairColor').disabled=get('resetHair').disabled=modelDisabled||!hairReady;
+ get('resetFace').disabled=modelDisabled;
+ for(const b of outfitButtons){b.disabled=modelDisabled||pigLoading||(b.dataset.outfit==='pig'&&!pigFile);b.setAttribute('aria-pressed',String(b.dataset.outfit===look.mochiOutfit))}
+ get('pigAvailability').textContent=pigFile?'本机已备妥 · 试穿版':'本机资源尚未同步';
+ get('saveLook').disabled=modelDisabled||pigLoading||JSON.stringify(look)===JSON.stringify(savedLook);
+ get('back').disabled=Boolean(pending);
+ get('add').disabled=disabled;get('remove').disabled=disabled||!draft;
+ get('add').textContent=draft?'更换草稿':'从相册添加草稿';
+ if(model){model.customizeAppearance(look);model.setHairParts(Object.fromEntries(['Front','Middle','Back'].map(k=>[k.toLowerCase(),{enabled:look['mochiHair'+k]==='platinum',color:look['mochi'+k+'Color']}])));}
 }
-
-function sync() {
-  const disabled = !ready || Boolean(pending);
-  const busy = Boolean(pending);
-  for (const key of fields) {
-    get(key).value = look[key];
-    get(key).disabled = disabled || !model;
-  }
-  for (const button of outfitButtons) {
-    button.disabled = disabled || !model;
-    button.setAttribute('aria-pressed', String(button.dataset.outfit === look.outfit));
-  }
-  get('saveLook').disabled = disabled || !model ||
-    ['outfit', ...fields].every(key => savedLook[key] === look[key]);
-  get('back').disabled = busy;
-  get('add').disabled = disabled;
-  get('remove').disabled = disabled || !draft;
-  get('add').textContent = draft ? '更换草稿' : '从相册添加草稿';
-  if (model) applyAvatarLook(model, look);
+async function applyOutfit(){
+ if(!model||pigLoading)return;
+ if(look.mochiOutfit==='base'){if(pigWorn)model.undress();pigWorn=false;sync();return}
+ if(!pigFile){get('skinStatus').textContent='小猪卫衣资源未在此设备准备好，暂显示基础装。';return}
+ if(pigWorn)return;
+ pigLoading=true;sync();try{pigWorn=await model.wear(pigFile);if(pigWorn)get('skinStatus').textContent='帽子佩戴时暂时隐藏发型。'}
+ catch(e){look.mochiOutfit='base';get('skinStatus').textContent='卫衣试穿失败：'+e.message}
+ finally{pigLoading=false;sync()}
 }
-
-function setDraft(source) {
-  draft = source || null;
-  const image = get('draft');
-  image.hidden = !draft;
-  if (draft) image.src = draft;
-  else image.removeAttribute('src');
-}
-
-window.addEventListener('message', event => {
-  if (event.origin !== location.origin || event.source !== parent) return;
-  const data = event.data;
-  if (data?.type === 'be-look-init') {
-    get('owner').textContent = (data.kind === 'card' ? '角色' : '面具') + ' · ' + data.name;
-    savedLook = normalizeLook(data.look, data.kind);
-    look = { ...savedLook };
-    setDraft(data.draft);
-    ready = true;
-  } else if (data?.type === 'be-look-saved') {
-    if (pending === 'look') {
-      savedLook = normalizeLook(data.look);
-      look = { ...savedLook };
-      get('skinStatus').textContent = '已保存，游乐场会使用这套装扮。';
-    } else {
-      setDraft(data.draft);
-      get('status').textContent = '已保存';
-    }
-  } else if (data?.type === 'be-look-error') {
-    get(pending === 'look' ? 'skinStatus' : 'status').textContent = data.message || '保存失败';
-  } else return;
-  pending = '';
-  sync();
+function setDraft(source){draft=source||null;const image=get('draft');image.hidden=!draft;if(draft)image.src=draft;else image.removeAttribute('src')}
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.source!==parent)return;
+ const data=event.data;
+ if(data?.type==='be-look-init'){
+  get('owner').textContent=(data.kind==='card'?'角色':'面具')+' · '+data.name;
+  savedLook=normalizeLook(data.look,data.kind);look={...savedLook};setDraft(data.draft);ready=true;
+ }else if(data?.type==='be-look-saved'){
+  if(pending==='look'){savedLook=normalizeLook(data.look);look={...savedLook};get('skinStatus').textContent='已保存当前身份的装扮。'}
+  else{setDraft(data.draft);get('status').textContent='已保存'}
+ }else if(data?.type==='be-look-error'){get(pending==='look'?'skinStatus':'status').textContent=data.message||'保存失败'}
+ else return;
+ pending='';sync();applyOutfit();
 });
-
-for (const key of fields) get(key).oninput = event => {
-  look[key] = event.target.value;
-  get('skinStatus').textContent = '';
-  sync();
-};
-for (const button of outfitButtons) button.onclick = () => {
-  look.outfit = button.dataset.outfit;
-  get('skinStatus').textContent = '';
-  sync();
-};
-for (const button of viewButtons) button.onclick = () => {
-  targetAngle = views[button.dataset.view];
-  for (const other of viewButtons) other.setAttribute('aria-pressed', String(other === button));
-};
-
-get('saveLook').onclick = () => {
-  if (get('saveLook').disabled) return;
-  pending = 'look';
-  get('skinStatus').textContent = '正在保存…';
-  sync();
-  post('be-look-save', { look });
-};
-get('back').onclick = () => {
-  if (parent === window) location.href = './lab.html';
-  else if (!pending) post('be-look-close');
-};
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{activeTab=b.dataset.tab;for(const other of document.querySelectorAll('[data-tab]'))other.setAttribute('aria-selected',String(other===b));for(const panel of document.querySelectorAll('[data-panel]'))panel.hidden=panel.dataset.panel!==activeTab;zoom=activeTab==='hair'||activeTab==='face';get('zoom').setAttribute('aria-pressed',String(zoom));refreshCamera()};
+for(const b of partButtons)b.onclick=()=>{part=b.dataset.part;sync()};
+for(const b of hairButtons)b.onclick=()=>{look['mochiHair'+part]=b.dataset.hair;sync()};
+get('hairColor').oninput=e=>{look['mochi'+part+'Color']=e.target.value;sync()};
+get('resetHair').onclick=()=>{look['mochi'+part+'Color']='#ffffff';sync()};
+for(const key of fields)get(key).oninput=e=>{look[key]=e.target.value;get('skinStatus').textContent='';sync()};
+get('resetFace').onclick=()=>{look.mochiSkin=look.mochiIris='#ffffff';sync()};
+for(const b of outfitButtons)b.onclick=()=>{look.mochiOutfit=b.dataset.outfit;get('skinStatus').textContent='';sync();applyOutfit()};
+for(const b of viewButtons)b.onclick=()=>{targetAngle=views[b.dataset.view];for(const other of viewButtons)other.setAttribute('aria-pressed',String(other===b))};
+get('zoom').onclick=()=>{zoom=!zoom;get('zoom').setAttribute('aria-pressed',String(zoom));refreshCamera()};
+get('saveLook').onclick=()=>{if(get('saveLook').disabled)return;pending='look';get('skinStatus').textContent='正在保存…';sync();post('be-look-save',{look})};
+get('back').onclick=()=>{if(parent===window)location.href='./lab.html';else if(!pending)post('be-look-close')};
 get('add').onclick = () => get('file').click();
 get('remove').onclick = () => {
   if (!ready || pending || !draft) return;
@@ -131,102 +98,37 @@ get('file').onchange = async event => {
   }
 };
 
-function createPedestal(scene) {
-  const pad = new T.Group();
-  scene.add(pad);
-  function addDisk(radius, depth, y, color, emissive = 0, intensity = 0) {
-    const disk = new T.Mesh(new T.CylinderGeometry(radius, radius, depth, 96),
-      new T.MeshStandardMaterial({ color, roughness: .46, metalness: .21, emissive, emissiveIntensity: intensity }));
-    disk.position.y = y;
-    pad.add(disk);
-  }
-  addDisk(.655, .135, -.102, 0x25232e);
-  addDisk(.635, .029, -.032, 0xb5aaff, 0x9887f0, 1);
-  addDisk(.608, .020, -.011, 0x39354d);
-  const rim = new T.Mesh(new T.TorusGeometry(.54, .010, 8, 96),
-    new T.MeshBasicMaterial({ color: 0xe2d9ff }));
-  rim.rotation.x = -Math.PI / 2;
-  rim.position.y = .001;
-  pad.add(rim);
-  const spill = new T.Mesh(new T.ConeGeometry(.59, .61, 64, 1, true),
-    new T.ShaderMaterial({
-      transparent: true, depthWrite: false, side: T.BackSide, blending: T.AdditiveBlending,
-      vertexShader: `varying vec2 tex;
-        void main() { tex = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-      fragmentShader: `varying vec2 tex;
-        void main() { gl_FragColor = vec4(.60, .46, 1., .12 * pow(1. - tex.y, 2.6)); }`,
-    }));
-  spill.position.y = .303;
-  pad.add(spill);
-  const light = new T.PointLight(0xd5c9ff, 1.55, 3.2, 2);
-  light.position.set(0, .10, .31);
-  scene.add(light, new T.HemisphereLight(0xfff5ef, 0xa7a2c9, 2.15));
-  return pad;
-}
 
-async function showAvatar() {
-  const source = await loadAvatarModel();
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
-  preview.append(renderer.domElement);
-  const scene = new T.Scene();
-  const pad = createPedestal(scene);
-  model = instantiateAvatar(source, { wardrobeLight: true });
-  scene.add(model);
-  const bounds = new T.Box3().setFromObject(model, true);
-  model.position.y = -bounds.min.y;
-  const height = bounds.max.y - bounds.min.y;
-  const centerY = (height - .17) / 2;
-  const camera = new T.PerspectiveCamera(32, 1, .01, 40);
-  function resize() {
-    const width = preview.clientWidth, viewHeight = preview.clientHeight;
-    camera.aspect = width / viewHeight;
-    const fit = Math.min(1, camera.aspect * 1.6);
-    camera.position.set(0, centerY + height * .23, height * 2.12 / fit);
-    camera.lookAt(0, centerY, 0);
-    camera.updateProjectionMatrix();
-    renderer.setSize(width, viewHeight, false);
-  }
-  const observer = new ResizeObserver(resize);
-  observer.observe(preview);
-  resize();
-  let pointer, down;
-  const canvas = renderer.domElement;
-  canvas.onpointerdown = event => {
-    pointer = event.pointerId;
-    down = event.clientX;
-    canvas.setPointerCapture(pointer);
-  };
-  canvas.onpointermove = event => {
-    if (pointer !== event.pointerId) return;
-    targetAngle += (event.clientX - down) * .012;
-    down = event.clientX;
-    for (const button of viewButtons) button.setAttribute('aria-pressed', 'false');
-  };
-  canvas.onlostpointercapture = () => { pointer = undefined; };
-  renderer.setAnimationLoop(() => {
-    angle += Math.atan2(Math.sin(targetAngle - angle), Math.cos(targetAngle - angle)) * .2;
-    model.rotation.y = angle;
-    renderer.render(scene, camera);
-  });
-  window.addEventListener('pagehide', () => {
-    renderer.setAnimationLoop(null);
-    observer.disconnect();
-    disposeAvatar(model);
-    pad.traverse(node => {
-      if (!node.isMesh) return;
-      node.geometry.dispose();
-      node.material.dispose();
-    });
-    renderer.dispose();
-  }, { once: true });
-  get('hint').textContent = '拖动小人旋转';
-  sync();
+async function showAvatar(){
+ // Both identity editors use the same private, same-origin device vault as Homestead.
+ const [file,clothing]=await Promise.all([restoreMochi(),restorePig().catch(()=>null)]);
+ pigFile=clothing;
+ if(closed)return;
+ if(!file){get('empty').textContent='本机麻薯素体尚未准备好。展柜已切换为新素体，不会自动加载旧模型。';get('hint').textContent='等待测试资源同步';sync();return}
+ model=await loadLocalMochi(file);if(closed){model.dispose();return}
+ renderer=new T.WebGLRenderer({alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);
+ preview.append(renderer.domElement);get('empty').hidden=true;
+ const scene=new T.Scene();scene.add(model.group);
+ const key=new T.DirectionalLight(0xfff5e7,1.6);key.position.set(-1,2,3);scene.add(key,new T.HemisphereLight(0xfffdf8,0xaabdb0,2));
+ const pad=new T.Mesh(new T.CylinderGeometry(.36,.38,.035,64),new T.MeshStandardMaterial({color:0xc3d3c3,roughness:.86}));pad.position.y=-.022;scene.add(pad);
+ const camera=new T.PerspectiveCamera(32,1,.01,20);
+ function resize(){const width=preview.clientWidth,height=preview.clientHeight;if(!width||!height)return;camera.aspect=width/height;const center=zoom?.94:.55;const radius=zoom?.68:2.1;camera.position.set(0,center+(zoom?.015:.09),radius/Math.min(1,camera.aspect*1.4));camera.lookAt(0,center,0);camera.updateProjectionMatrix();renderer.setSize(width,height,false)}
+ refreshCamera=resize;const observer=new ResizeObserver(resize);observer.observe(preview);resize();
+ let pointer,down;const canvas=renderer.domElement;
+ canvas.onpointerdown=e=>{pointer=e.pointerId;down=e.clientX;canvas.setPointerCapture(pointer)};
+ canvas.onpointermove=e=>{if(pointer!==e.pointerId)return;targetAngle+=(e.clientX-down)*.012;down=e.clientX;for(const b of viewButtons)b.setAttribute('aria-pressed','false')};
+ canvas.onlostpointercapture=()=>{pointer=undefined};
+ let last=0;renderer.setAnimationLoop(now=>{const dt=last?Math.min(.05,(now-last)/1000):0;last=now;angle+=Math.atan2(Math.sin(targetAngle-angle),Math.cos(targetAngle-angle))*.2;model.group.rotation.y=angle;model.tick(dt,false);renderer.render(scene,camera)});
+ window.addEventListener('pagehide',()=>{observer.disconnect();renderer.setAnimationLoop(null);model?.dispose();pad.geometry.dispose();pad.material.dispose();renderer.dispose()},{once:true});
+ get('hint').textContent='麻薯 · 拖动旋转 / 近景查看';sync();
+ try{
+  const response=await fetch(new URL('./wardrobe-assets/platinum-mochi-parts.glb',import.meta.url),{credentials:'same-origin',redirect:'error'});
+  if(!response.ok)throw Error('发型资源尚未部署');
+  const hair=new File([await response.blob()],'platinum-mochi-parts.glb',{type:'model/gltf-binary'});
+  if(!closed){hairReady=await model.wearHair(hair);sync()}
+ }catch(e){if(!closed)get('skinStatus').textContent='发型试装失败：'+e.message}
+ if(!closed)await applyOutfit();
 }
-
-sync();
-post('be-look-ready');
-showAvatar().catch(error => {
-  console.error(error);
-  get('hint').textContent = '小人加载失败，请返回后重试。';
-});
+window.addEventListener('pagehide',()=>{closed=true},{once:true});
+sync();post('be-look-ready');
+showAvatar().catch(e=>{console.error(e);get('empty').hidden=false;get('empty').textContent='无法加载新素体：'+e.message;get('hint').textContent='新素体加载失败'});

@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {normalizeLook} from './avatar-look.mjs';
+test('old looks keep old outfit values and get independent new parts',()=>{
+ const look=normalizeLook({outfit:'long',skin:'#112233',mochiHairFront:'none',mochiMiddleColor:'#aa77cc',mochiOutfit:'pig'});
+ assert.equal(look.outfit,'long');assert.equal(look.skin,'#112233');
+ assert.equal(look.mochiHairFront,'none');assert.equal(look.mochiHairBack,'platinum');assert.equal(look.mochiMiddleColor,'#aa77cc');assert.equal(look.mochiOutfit,'pig');
+ assert.deepEqual(normalizeLook(look),look);
+ assert.equal(normalizeLook({mochiHairFront:'invalid',mochiIris:'invalid'}).mochiHairFront,'platinum');
+});
+test('actual adapted hair has three distinct material primitives and full skeleton',()=>{
+ const b=fs.readFileSync(new URL('./wardrobe-assets/platinum-mochi-parts.glb',import.meta.url));
+ const doc=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)));
+ assert.equal(doc.skins[0].joints.length,25);
+ assert.deepEqual(doc.meshes[0].primitives.map(p=>doc.materials[p.material].name),['Platinum_front','Platinum_middle','Platinum_back']);
+ assert.deepEqual(doc.meshes[0].primitives.map(p=>doc.accessors[p.indices].count/3),[277,663,994]);
+});
