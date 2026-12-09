@@ -37,13 +37,13 @@ function remember(file,slot){
   }finally{new Uint8Array(bytes).fill(0)}
  });
 }
-function restore(slot,filename){
+function restore(slot,filename,type='model/gltf-binary'){
  return serialize(async()=>{
   const value=await access('readonly',store=>store.get(slot));
   if(!value)return null;
   if(value.version!==1)throw Error('本机模型版本未知，请重新导入');
   const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:value.iv},value.key,value.sealed);
-  try{return new File([bytes],filename,{type:'model/gltf-binary'})}
+  try{return new File([bytes],filename,{type})}
   finally{new Uint8Array(bytes).fill(0)}
  });
 }
@@ -67,3 +67,7 @@ export const restoreSailor=()=>restore('candy-sailor','麻薯糖果水手服-适
 
 export const rememberUsagi=file=>remember(file,'usagi-hair');
 export const restoreUsagi=()=>restore('usagi-hair','麻薯兔耳双辫-五色适配.glb');
+
+// PNG bytes remain in this device vault; the synchronized look carries only an ID.
+export async function rememberFaceTexture(file){if(!file||file.size>12*1024*1024)throw Error('请选择不超过12MB的 PNG');const bytes=await file.arrayBuffer();const sig=new Uint8Array(bytes,0,Math.min(8,bytes.byteLength));if(sig.length!==8||[137,80,78,71,13,10,26,10].some((n,i)=>sig[i]!==n))throw Error('只接受真正的 PNG 文件');const image=await createImageBitmap(file);try{if(image.width>4096||image.height>4096||image.width<8||image.height<8)throw Error('PNG 尺寸应为8–4096像素')}finally{image.close()}const id='face:'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');new Uint8Array(bytes).fill(0);await remember(file,id);return id}
+export const restoreFaceTexture=id=>/^face:[a-f0-9]{64}$/.test(id)?restore(id,'private-eye.png','image/png'):Promise.resolve(null);

@@ -1,5 +1,5 @@
 // Local, deterministic wardrobe and lifestyle decisions; identity keyed, no API calls.
-import {normalizeLook} from './avatar-look.mjs?v=6';
+import {normalizeLook} from './avatar-look.mjs?v=7';
 import {ecologyClimate} from './homestead/ecology.mjs';
 const allowed=['base','pig','sailor'], modes=['manual','recommend','auto'];
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));

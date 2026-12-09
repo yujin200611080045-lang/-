@@ -1,12 +1,14 @@
+import {createFaceEditor} from './face-editor.mjs';
+import {defaultFace} from './face-look.mjs';
 import * as T from './park-vendor/three.module.js';
 import {fetchMufflerTestResource} from './homestead/muffler-test-resource.mjs?v=2';
 import {fetchUsagiTestResource} from './homestead/usagi-test-resource.mjs?v=1';
-import {normalizeLook} from './avatar-look.mjs?v=6';
-import {loadLocalMochi} from './homestead/local-vrm.mjs?v=20';
-import {rememberMochi,restoreMochi,restorePig,restoreSailor,rememberSailor,restoreUsagi,rememberUsagi} from './homestead/mochi-device.mjs?v=6';
+import {normalizeLook} from './avatar-look.mjs?v=7';
+import {loadLocalMochi} from './homestead/local-vrm.mjs?v=22';
+import {rememberMochi,restoreMochi,restorePig,restoreSailor,rememberSailor,restoreUsagi,rememberUsagi} from './homestead/mochi-device.mjs?v=7';
 
 const get=id=>document.getElementById(id),preview=get('preview');
-const views={front:0,angle:-Math.PI/5,side:-Math.PI/2,back:Math.PI};
+const views={front:0,angle:-Math.PI/4,side:-Math.PI/2,back:Math.PI};
 const viewButtons=[...document.querySelectorAll('[data-view]')],partButtons=[...document.querySelectorAll('[data-part]')],hairButtons=[...document.querySelectorAll('[data-hair]')],outfitButtons=[...document.querySelectorAll('[data-outfit]')];
 const fields=['mochiSkin','mochiIris','mochiClothColor'];
 let savedLook=normalizeLook(),look={...savedLook},part='Front',activeTab='hair';
@@ -19,6 +21,7 @@ document.querySelector('[data-panel="clothes"]').append(lifePanel);
 get('roleMode').onchange=()=>{pending='life';post('be-life-mode',{mode:get('roleMode').value});sync()};
 get('rememberLook').onclick=()=>{pending='life';post('be-life-combination');sync()};
 get('savedLooks').onchange=()=>{const i=Number(get('savedLooks').value);if(get('savedLooks').value!==''&&combinations[i]){look=normalizeLook(combinations[i],ownerKind);sync();applyOutfit()}};
+const faceEditor=createFaceEditor(document.querySelector('[data-panel=face]'),{getFace:()=>look.mochiFace,setFace:face=>{look={...look,mochiFace:face}},preview:expression=>model?.setFacePreview(expression),onChange:()=>sync(),onZoom:()=>{zoom=true;get('zoom').setAttribute('aria-pressed','true');refreshCamera()}});
 function sync(){
  const disabled=!ready||Boolean(pending),modelDisabled=disabled||!model;
  get('roleModeLabel').hidden=ownerKind!=='card';get('roleMode').disabled=disabled;if(roleProfile)get('roleMode').value=roleProfile.mode;
@@ -33,7 +36,7 @@ function sync(){
  get('usagiAvailability').textContent=usagiReady?'真实骨骼 · 五种原色':usagiLoading?'正在自动加载':'等待自动加载';get('usagiSyncRow').hidden=usagiReady;get('addUsagi').disabled=modelDisabled||usagiLoading;
  get('usagiPalette').hidden=look['mochiHair'+part]!=='usagi';for(const b of document.querySelectorAll('[data-hair-palette]')){b.disabled=modelDisabled||!usagiReady;b.setAttribute('aria-pressed',String(b.dataset.hairPalette===look['mochi'+part+'Palette']))}
  get('hairColor').value=look['mochi'+part+'Color'];get('hairColor').disabled=get('resetHair').disabled=modelDisabled||(look['mochiHair'+part]==='usagi'?!usagiReady:!hairReady);
- get('resetFace').disabled=modelDisabled;
+ get('resetFace').disabled=modelDisabled;faceEditor.sync(modelDisabled);
  get('wearMuffler').disabled=modelDisabled||!mufflerReady;get('removeMuffler').disabled=modelDisabled;
  get('wearMuffler').setAttribute('aria-pressed',String(look.mochiMuffler));get('removeMuffler').setAttribute('aria-pressed',String(!look.mochiMuffler));
  get('mufflerAvailability').textContent=mufflerReady?'真实网格 · 独立配饰':mufflerLoading?'正在自动加载':mufflerError?'加载失败':'等待自动加载';
@@ -125,7 +128,7 @@ get('mufflerFish').onclick=()=>{look.mochiMufflerFish=!look.mochiMufflerFish;syn
 get('hairColor').oninput=e=>{look['mochi'+part+'Color']=e.target.value;sync()};
 get('resetHair').onclick=()=>{look['mochi'+part+'Color']='#ffffff';look['mochi'+part+'Palette']='white';sync()};
 for(const key of fields)get(key).oninput=e=>{look[key]=e.target.value;get('skinStatus').textContent='';sync()};
-get('resetFace').onclick=()=>{look.mochiSkin=look.mochiIris='#ffffff';sync()};
+get('resetFace').onclick=()=>{look.mochiSkin=look.mochiIris='#ffffff';look.mochiFace=defaultFace();model?.setFacePreview('auto');sync()};
 for(const b of outfitButtons)b.onclick=()=>{look.mochiOutfit=b.dataset.outfit;get('skinStatus').textContent='';sync();applyOutfit()};
 for(const b of document.querySelectorAll('[data-sailor]'))b.onclick=()=>{const key=b.dataset.sailor;look.mochiSailorParts={...look.mochiSailorParts,[key]:!look.mochiSailorParts[key]};model?.setSailorParts(look.mochiSailorParts);sync()};
 for(const b of document.querySelectorAll('[data-sailor-color]'))b.onclick=async()=>{

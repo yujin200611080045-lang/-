@@ -1,6 +1,6 @@
 // Use precisely the same private installed resources as the wardrobe; no upload.
-import {restorePig,restoreSailor,restoreUsagi,restoreHair} from './mochi-device.mjs?v=5';
-import {normalizeLook} from '../avatar-look.mjs?v=6';
+import {restorePig,restoreSailor,restoreUsagi,restoreHair} from './mochi-device.mjs?v=7';
+import {normalizeLook} from '../avatar-look.mjs?v=7';
 import {fetchMufflerTestResource} from './muffler-test-resource.mjs?v=2';
 import {fetchUsagiTestResource} from './usagi-test-resource.mjs?v=1';
 export async function installedOutfits(){
