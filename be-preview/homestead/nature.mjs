@@ -29,43 +29,56 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{}){
  const loader=new GLTFLoader(),materials=new Map(),textures=new Map(),geometries=new Set(),sourceMaterials=new Set(),sourceTextures=new Set(),handles=new Map(),poses=new Map(),pending=new Set();
  const regions=new Map(),rows=new Map(),assetCache=new Map(),draws=[];
  const dummy=new THREE.Object3D(),matrix=new THREE.Matrix4(),growthScale=new THREE.Vector3(),climate=ecologyClimate(world.seed),tint=new THREE.Color(),warm=new THREE.Color('#ffe8a0');
- let disposed=false,selection=null,lastCamera,lastProfile,success=0,failed=0;
+ let diagnostic={},disposed=false,selection=null,lastCamera,lastProfile,success=0,failed=0;
  function meshFor(object,group){
   const name=assetFor(object);if(!name)return;
   if(!group.has(name))group.set(name,[]);
   group.get(name).push(object);
  }
  for(const chunk of world.chunks.values()){
-  const x=Math.floor(chunk.x/30),z=Math.floor(chunk.z/30),key=x+':'+z;
-  if(!regions.has(key))regions.set(key,{x:(x+.5)*30,z:(z+.5)*30,rows:new Map(),group:new THREE.Group(),built:new Set(),draws:[]});
+  const x=Math.floor(chunk.x/15),z=Math.floor(chunk.z/15),key=x+':'+z;
+  if(!regions.has(key))regions.set(key,{x:(x+.5)*15,z:(z+.5)*15,rows:new Map(),group:new THREE.Group(),built:new Set(),draws:[]});
   const region=regions.get(key);
   for(const o of chunk.objects)if(!o.parent){meshFor(o,rows);meshFor(o,region.rows)}
  }
- for(const region of regions.values()){region.group.visible=false;walking.add(region.group)}
+ for(const region of regions.values()){region.group.visible=false;region.group.matrixAutoUpdate=false;walking.add(region.group)}
  function materialFor(source){
   const key=source.name;
   if(materials.has(key))return materials.get(key);
-  const material=source.clone();
-  material.roughness=.93;material.metalness=0;
+  const foliage=/Leaves|Pine|Grass|Flowers/i.test(key);
+  // Leaf cards use vertex-lit, opaque alpha masks, not the full per-pixel PBR light loop.
+  const material=foliage?new THREE.MeshBasicMaterial({name:key,map:source.map,color:source.color.clone(),vertexColors:source.vertexColors,side:THREE.DoubleSide,alphaTest:source.alphaTest?(/Flowers/i.test(key)?.22:.17):0,transparent:false,depthWrite:true}):source.clone();
+  if(foliage){material.color.multiplyScalar(/Pine/.test(key)?1.45:/Leaves_NormalTree|Leaves_TwistedTree/.test(key)?1.24:1.06);if(key==='Grass')material.color.setRGB(.71,.92,.49)}
+  else{material.roughness=.96;material.metalness=0;if(/Bark|Rocks/i.test(key)){material.side=THREE.FrontSide;material.alphaTest=0}}
+
   for(const prop of ['map','normalMap','alphaMap']){
    const tex=material[prop];if(!tex)continue;
    const name=tex.name||key+':'+prop;
    if(textures.has(name))material[prop]=textures.get(name);
    else textures.set(name,tex);
   }
-  if(/Leaves|Pine|Grass|Flowers/i.test(key)){
+  if(foliage){
    material.onBeforeCompile=shader=>{
     shader.uniforms.islandTime=time;
-    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float islandTime;')
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float islandTime;\nattribute float plantHeight;\nvarying float vLeafLight;')
      .replace('#include <begin_vertex>',`#include <begin_vertex>
        #ifdef USE_INSTANCING
        vec3 anchor=instanceMatrix[3].xyz;
        float gust=sin(islandTime*1.45+anchor.x*.16+anchor.z*.21);
        transformed.x+=gust*.035*max(0.0,position.y);
        transformed.z+=gust*.018*max(0.0,position.y);
+       vec3 n=normalize(mat3(instanceMatrix)*normal);
+       float sunDot=dot(n,normalize(vec3(-.48,.85,-.24)));
+       vLeafLight=(.60+.52*max(0.,sunDot)+.21*max(0.,-sunDot))*(.76+.40*smoothstep(.18,.92,plantHeight));
+       #else
+       vLeafLight=1.;
        #endif`);
    };
-   material.customProgramCacheKey=()=> 'homestead-natural-wind';
+   material.customProgramCacheKey=()=> 'homestead-vertex-lit-foliage-v2';
+   // Neutral soft backlighting preserves the actual cutout texture and avoids black undersides.
+   material.onBeforeCompile=((wind)=>shader=>{wind(shader);shader.fragmentShader=shader.fragmentShader
+     .replace('#include <common>','#include <common>\nvarying float vLeafLight;')
+     .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=vLeafLight;')})(material.onBeforeCompile);
   }
   materials.set(key,material);return material;
  }
@@ -84,6 +97,7 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{}){
     // Source glTF is split into primitives by GLTFLoader. Keep original UVs and normals.
     const geometry=node.geometry.clone().applyMatrix4(node.matrixWorld);
     geometry.translate(-center.x,-bounds.min.y,-center.z);
+    if(/Leaves|Pine|Grass|Flowers/i.test(node.material.name)){const pos=geometry.attributes.position;geometry.setAttribute('plantHeight',new THREE.BufferAttribute(Float32Array.from({length:pos.count},(_,i)=>Math.max(0,Math.min(1,pos.getY(i)/size.y))),1))}
     geometries.add(geometry);parts.push({geometry,material:materialFor(node.material)});
     node.geometry.dispose();
    });
@@ -105,16 +119,17 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{}){
   const list=items.slice().sort((a,b)=>priority(a)-priority(b));
   for(const part of asset.parts){
    const mesh=new THREE.InstancedMesh(part.geometry,part.material,list.length);
-   mesh.userData.ids=list.map(o=>o.id);
+   mesh.userData.ids=list.map(o=>o.id);mesh.matrixAutoUpdate=false;
    for(let i=0;i<list.length;i++){
     const o=list[i],size=asset.size;
     let scale=height[o.kind]*o.scale/size.y;
     dummy.position.set(o.x,o.y-.04,o.z);dummy.rotation.set(0,o.angle,0);dummy.scale.setScalar(scale);
     if(o.kind==='tree')dummy.scale.x=dummy.scale.z=scale*1.43;
+    if(o.kind==='grass'){dummy.scale.y=scale*.82;dummy.scale.x=dummy.scale.z=scale*1.06}
     if(o.kind==='moss')dummy.scale.x=dummy.scale.z=Math.min(scale,1.1*o.scale/Math.max(size.x,size.z));
     if(o.kind==='log'){dummy.rotation.set(0,o.angle,Math.PI/2,'YXZ');dummy.position.y+=.36*o.scale;dummy.scale.setScalar(scale*.75)}
     dummy.updateMatrix();
-    const tone=.82+priority(o)*.18;
+    const tone=.91+priority(o)*.09;
     const color=new THREE.Color(tone,tone,.94+.06*priority(o));
     if(o.kind==='flower'&&climate.season==='autumn')color.multiply(new THREE.Color('#eace9f'));
     if(o.kind==='flower'&&climate.season==='spring')color.multiply(new THREE.Color('#ffe7ef'));
@@ -125,7 +140,7 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{}){
    }
    mesh.computeBoundingSphere();
    for(let i=0;i<list.length;i++){const id=list[i].id;const h=handles.get(id).at(-1);if(h.mesh===mesh)updateHandle(h,id)}
-   mesh.castShadow=false;mesh.receiveShadow=true;group.add(mesh);
+   mesh.castShadow=false;mesh.receiveShadow=!mesh.material.isMeshBasicMaterial;group.add(mesh);
    records.push({mesh,name,kind:list[0].kind,size:list.length,tier});
   }
  }
@@ -147,11 +162,11 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{}){
   const available=new Map();
   for(const r of records){if(!available.has(r.name))available.set(r.name,new Set());available.get(r.name).add(r.tier)}
   for(const {mesh,name,kind,size,tier} of records){
-   const near=distance<22,desired=tierFor(name,wanted.get(name)??'low'),options=available.get(name);
+   const near=distance<15,desired=tierFor(name,wanted.get(name)??'low'),options=available.get(name);
    const use=options.has(desired)?desired:['both','low','far','high'].find(t=>options.has(t));
    mesh.castShadow=Boolean(profile.shadow&&kind==='tree'&&walk&&near);
-   mesh.visible=tier===use&&(!small.has(kind)||distance<profile.far);
-   const ratio=small.has(kind)?(walk&&near?(profile.density>.5?1:.72):profile.density*(distance<36?.44:.12)):1;
+   mesh.visible=!(diagnostic.hideFoliage&&mesh.material.alphaTest>0&&!/Bark/i.test(mesh.material.name))&&tier===use&&(!small.has(kind)||distance<profile.far);
+   const ratio=small.has(kind)?(walk&&near?1:walk&&distance<29?Math.max(.72,profile.density):profile.density*(distance<36?.55:.18)):1;
    mesh.count=Math.min(size,Math.ceil(size*ratio));
   }
  }
@@ -170,8 +185,8 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{}){
    for(const [region,d] of ordered){
     region.group.visible=d<profile.far+8;
     if(!region.group.visible)continue;
-    const detail=d<(region.detail?23:16)||profile.density>.65&&d<(region.detail?33:27);region.detail=detail;
-    const medium=d<(region.medium?43:36);region.medium=medium;
+    const detail=d<(region.detail?17:12)||profile.density>.65&&d<(region.detail?25:20);region.detail=detail;
+    const medium=d<(region.medium?35:28);region.medium=medium;
     const wanted=new Map();
     for(const [name,items] of region.rows){
      const tier=detail&&(!small.has(items[0].kind)||profile.density>.6)?'high':medium?'low':'far';
@@ -200,5 +215,6 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{}){
   for(const tex of new Set([...textures.values(),...sourceTextures]))tex.dispose();
   root.traverse(node=>{if(node.isInstancedMesh)node.dispose()});handles.clear();root.clear();
  }
- return {root,update,select,pose,restore,canPick,pick,updateDrops:drops.updateDrops,dispose,stats:()=>({loaded:success,failed,pending:pending.size})};
+ function renderStats(){const tiers={};let batches=0,instances=0,alphaBatches=0;root.traverseVisible(n=>{if(!n.isInstancedMesh)return;batches++;instances+=n.count;if(n.material.alphaTest>0)alphaBatches++});for(const records of [draws,...[...regions.values()].map(r=>r.draws)])for(const r of records){if(!r.mesh.visible||!r.mesh.parent.visible||!r.mesh.parent.parent.visible)continue;tiers[r.tier]=(tiers[r.tier]??0)+r.mesh.count}return {batches,instances,alphaBatches,tiers}}
+ return {root,update,select,pose,restore,canPick,pick,renderStats,setDiagnostic(flags){diagnostic=flags;if(lastCamera)update(lastCamera,lastProfile)},updateDrops:drops.updateDrops,dispose,stats:()=>({loaded:success,failed,pending:pending.size})};
 }
