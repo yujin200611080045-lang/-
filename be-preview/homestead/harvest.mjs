@@ -101,13 +101,57 @@ export function receiveMaterials(inventory,gain){
  credit(next,gain);
  return next;
 }
-export function planCraft(state,id,quantity){
+// Quantities are recipe batches; outputs and material costs remain unchanged.
+function recipeCosts(recipe){return recipe.costs??{[recipe.material]:recipe.cost}}
+export function craftPreview(inventory,id,quantity=1){
  const recipe=Object.hasOwn(recipes,id)?recipes[id]:null;
- if(!recipe||!Number.isSafeInteger(quantity)||quantity<=0)throw new Error('请输入有效的制作数量');
- const inventory=spendMaterials(state.inventory,{[recipe.material]:recipe.cost*quantity});
- const gain={[id]:recipe.yield*quantity};
+ if(!recipe)throw new Error('未知配方');
+ const costs=recipeCosts(recipe);
+ const max=Math.max(0,Math.min(
+  ...Object.entries(costs).map(([key,qty])=>Math.floor((inventory[key]??0)/qty)),
+  Math.floor((limit-(inventory[id]??0))/recipe.yield)));
+ const valid=Number.isSafeInteger(quantity)&&quantity>0&&quantity<=limit;
+ const materials=Object.entries(costs).map(([key,qty])=>{
+  const owned=inventory[key]??0,required=valid?qty*quantity:0;
+  return {id:key,owned,required,remaining:Math.max(0,owned-required),missing:Math.max(0,required-owned)};
+ });
+ return {max,valid,allowed:valid&&quantity<=max,materials,output:valid?quantity*recipe.yield:0};
+}
+export function planCraft(state,id,quantity){
+ const preview=craftPreview(state.inventory,id,quantity);
+ if(!preview.valid)throw new Error('请输入有效的制作数量');
+ if(!preview.allowed)throw new Error(preview.materials.some(row=>row.missing)?'材料不足':'背包容量不足');
+ const cost=Object.fromEntries(preview.materials.map(row=>[row.id,row.required]));
+ const inventory=spendMaterials(state.inventory,cost);
+ const gain={[id]:preview.output};
  credit(inventory,gain);
  return {state:{...state,inventory},gain};
+}
+// Plan against a private snapshot; a failed entry cannot partially debit stock.
+export function planCraftQueue(state,queue){
+ if(!Array.isArray(queue)||!queue.length||queue.length>100)throw new Error('制作队列需包含 1–100 项');
+ let next=state;const gain={};
+ for(const {id,quantity} of queue){
+  const result=planCraft(next,id,quantity);next=result.state;
+  for(const [key,qty] of Object.entries(result.gain))gain[key]=(gain[key]??0)+qty;
+ }
+ return {state:next,gain};
+}
+export function planConstructionMaterials(state,cost){
+ let next=state;const queue=[];
+ for(const [id,required] of Object.entries(cost)){
+  const recipe=Object.hasOwn(recipes,id)?recipes[id]:null;
+  const missing=Math.max(0,required-(next.inventory[id]??0));
+  if(!recipe||!missing)continue;
+  const requested=Math.ceil(missing/recipe.yield);
+  // Reserve raw materials that are themselves required by the building.
+  const available={...next.inventory};
+  for(const [key,qty] of Object.entries(cost))if(key!==id)available[key]=Math.max(0,(available[key]??0)-qty);
+  const quantity=Math.min(requested,craftPreview(available,id).max);
+  if(quantity){queue.push({id,quantity});next=planCraft(next,id,quantity).state}
+ }
+ const missing=Object.fromEntries(Object.entries(cost).map(([id,qty])=>[id,Math.max(0,qty-(next.inventory[id]??0))]).filter(([,qty])=>qty>0));
+ return {queue,missing,state:next};
 }
 export function readTools(value){
  return Array.isArray(value)?Object.keys(tools).filter(id=>id==='hoe'||value.includes(id)):Object.keys(tools);
