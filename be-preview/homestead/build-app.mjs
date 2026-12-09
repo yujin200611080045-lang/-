@@ -1,5 +1,5 @@
 import {outdoorCategories} from './outdoor-catalog.mjs?v=1';
-import {items} from './harvest.mjs?v=12';
+import {items,planConstructionMaterials} from './harvest.mjs?v=13';
 import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=5';
 import {openBuildingEditor} from './build-editor.mjs?v=10';
 import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=8';
@@ -221,12 +221,12 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
     '<label><input data-angle-number type="number" min="0" max="360" step="any" aria-label="朝向度数">°</label></div>'+
     '<div class="beBuildRotationOptions"><label><input data-angle-snap type="checkbox">吸附 15°</label>'+
     '<label>双指扭转 <select data-twist-mode><option value="house">建筑</option><option value="camera">镜头</option></select></label></div>':'')+
-   '<button type="button" data-start-build></button>';
+   '<button type="button" data-make-materials hidden>补产所缺中间材料</button><button type="button" data-start-build></button>';
   const cost=moving?{}:constructionCost(plan,existing?.plan,layout);
   const position=existing?{x:existing.x,z:existing.z,angle,foundation:existing.foundation??'solid'}:{x:start.x-dx,z:start.z-dz,angle,foundation:'solid'};
   placement={plan,existing,layout,center,root,cost,pose:position,adjustable,rawAngle:angle};
   const status=root.querySelector('[data-site-reasons]'),costs=root.querySelector('[data-site-cost]');
-  const submit=root.querySelector('[data-start-build]');
+  const submit=root.querySelector('[data-start-build]'),produce=root.querySelector('[data-make-materials]');
   const slider=root.querySelector('[data-angle-slider]'),number=root.querySelector('[data-angle-number]'),foundation=root.querySelector('[data-foundation]');
   if(foundation){foundation.value=position.foundation;foundation.onchange=()=>{placement.pose.foundation=foundation.value;repaint()}}
   let saveError='';
@@ -246,10 +246,14 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
    costs.replaceChildren();
    for(const [id,qty] of Object.entries(cost)){
     const item=line(items[id].name+' '+qty+' / 持有 '+(inventory[id]??0),'li');
-    if((inventory[id]??0)<qty)item.dataset.short='true';
+    if((inventory[id]??0)<qty){item.dataset.short='true';item.textContent+=' · 缺 '+(qty-(inventory[id]??0))}
     costs.append(item);
    }
    if(!Object.keys(cost).length)costs.append(line(moving?'移动无需建筑材料':'本次没有新增材料消耗','li'));
+   const materialPlan=planConstructionMaterials(state(),cost);
+   produce.hidden=!materialPlan.queue.length;
+   produce.disabled=savePending;
+   produce.textContent='补产 '+materialPlan.queue.map(q=>items[q.id].name+' ×'+q.quantity+'批').join('、');
    submit.textContent=report.clear.length?(moving?'清理并移动':'清理并施工'):(moving?'确认移动':'开始施工');
    submit.disabled=savePending||!scene.constructionReady()||!!report.errors.length||missing;
    if(slider){
@@ -258,6 +262,15 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
     if(document.activeElement!==number)number.value=String(degrees);
    }
   }
+  produce.onclick=async()=>{
+   if(savePending)return;
+   const result=planConstructionMaterials(state(),cost);
+   if(!result.queue.length)return;
+   savePending=true;produce.disabled=true;submit.disabled=true;
+   try{await commit(result.state,[]);saveError=Object.keys(result.missing).length?'已补产 · 仍缺 '+Object.entries(result.missing).map(([id,qty])=>items[id].name+' '+qty).join('、'):''}
+   catch(e){saveError=e.message}
+   finally{savePending=false;repaint()}
+  };
   placement.repaint=()=>{saveError='';repaint()};
   function queuePaint(){
    if(paintFrame)return;

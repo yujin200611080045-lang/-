@@ -209,3 +209,6 @@ html:has(#shell[data-island-layout="landscape"]),body:has(#shell[data-island-lay
 @media(max-width:350px){#shell .beIsland nav button{padding:6px;font-size:11px}}
 #shell .beIsland.beIslandPhotoMode > .beHouseNotice {visibility:visible!important;z-index:52;pointer-events:none!important}
 #shell .beIsland.beIslandPhotoMode > .beHomeDrawer[hidden]{display:none!important}
+
+#shell .beHarvestCraft .beBatchButtons{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}
+#shell .beHarvestCraft .beBatchButtons button{flex:1 1 auto;width:auto;padding:4px 5px;min-width:30px}
