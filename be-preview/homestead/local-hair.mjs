@@ -3,7 +3,8 @@ import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 
 // Exact fitted local resource. No model data or external network paths.
 export const FITTED_HAIR_SHA256='5da2c52f4f025f931b68ae5e58b2b389b97a9c3b17c5b080c99d6c7bcb859057';
-export const PARTS_HAIR_SHA256='6c4192b0a6a0b91f4dd406aee629afbf2cc75bdbfa0b6a251459387c1c7e612f';
+export const PARTS_HAIR_SHA256='28caf99f5dc9e9e398fb5319bb13aeadf7aaee49307c4686450bd1c0c0b60430';
+const V124_PARTS_SHA256='6c4192b0a6a0b91f4dd406aee629afbf2cc75bdbfa0b6a251459387c1c7e612f';
 const V123_PARTS_SHA256='34971eb0bd7f46c9f2939dfed085e297a4bced3a592641231fb5e9a3367d5b0d'
 const V122_PARTS_SHA256='e75f12c3fd00f48fe303dad4ab19da903893d73a7edf8f8bbe95c7939ccd18b5';
 const PREVIOUS_PARTS_SHA256='b311f9f72c2a157737fb56805de466e4a1eeb01b30049305698ec990419df3b6';
@@ -32,7 +33,7 @@ export async function fitLocalHair(file,avatar,head){
  let root,pivot;
  try{
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-  if(hash!==FITTED_HAIR_SHA256&&hash!==PARTS_HAIR_SHA256&&hash!==LEGACY_PARTS_SHA256&&hash!==PREVIOUS_PARTS_SHA256&&hash!==V122_PARTS_SHA256&&hash!==V123_PARTS_SHA256)throw Error('请选择已适配的铂金短发试装版');
+  if(hash!==FITTED_HAIR_SHA256&&hash!==PARTS_HAIR_SHA256&&hash!==LEGACY_PARTS_SHA256&&hash!==PREVIOUS_PARTS_SHA256&&hash!==V122_PARTS_SHA256&&hash!==V123_PARTS_SHA256&&hash!==V124_PARTS_SHA256)throw Error('请选择已适配的铂金短发试装版');
   ({scene:root}=await new GLTFLoader(manager).parseAsync(bytes,''));
  }finally{new Uint8Array(bytes).fill(0);for(const u of urls)URL.revokeObjectURL(u)}
  try{
