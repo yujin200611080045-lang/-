@@ -1,5 +1,5 @@
 import {otherCategories} from './cognitive-other.mjs?v=1';
-import {CognitiveCore} from './cognitive-core.mjs?v=13';
+import {CognitiveCore} from './cognitive-core.mjs?v=14';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -8,7 +8,7 @@ const modules=[
 const titles={fast:'快速认知',consolidate:'经历整合候选',reflect:'深层反思候选'};
 const kinds={fact:'已确认事实',subjective:'角色主观认知',inference:'推测',unknown:'未知'};
 const stateLabels={personality:'人格',emotion:'情绪',mood:'心境',relationships:'关系',motivation:'动机',self:'自我认知',
- otherProfile:'他人认知',memory:'记忆',unresolved:'未解决事件',subconscious:'潜在认知'};
+ otherProfile:'他人认知',motivationIntentions:'动机意图与结果',memory:'记忆',unresolved:'未解决事件',subconscious:'潜在认知'};
 const date=value=>value?new Date(value).toLocaleString('zh-CN'):'尚未形成';
 const empty='尚未形成';
 function node(tag,value,className){
@@ -35,7 +35,7 @@ function entries(rows,format){
  return rows.length?rows.slice().reverse().map(format):[node('p',empty)];
 }
 function evidence(row){
- return node('small',[kinds[row.kind],row.basis?'依据：'+row.basis:'',row.evidence?.length?'资料 '+row.evidence.join(' · '):'',
+ return node('small',[kinds[row.kind],row.basis?'依据：'+row.basis:'',row.evidence?.length?'资料 '+row.evidence.map(e=>typeof e==='string'?e:e.eventId??'未知').join(' · '):'',
   row.eventId?'事件 '+row.eventId:''].filter(Boolean).join(' · '));
 }
 function detail(row,summary){
@@ -177,10 +177,10 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
     ...Object.entries(otherCategories).map(([key,label])=>block(label,entries(active.filter(row=>row.category===key),row=>rawDetails(row.topic+' · '+row.text+' · '+kind[row.kind]+' · '+statusLine[row.status]+' · 置信 '+row.confidence,row)))),
     block('已撤销或修正的认识',entries(rows.filter(row=>row.status==='resolved'||row.revisions?.length),row=>rawDetails(row.topic+' · '+statusLine[row.status],row)))];
   }
-  if(module==='motivation')return [block('需求与目标',axes(state.motivation))];
+  if(module==='motivation')return [block('需求与动机（最近保存状态）',axes(state.motivation)),block('动机演化','活动动机按时间向中性回落（默认半衰期8小时），未知保持未知。当前行动仍由角色尊重边界后独立决定。'),block('行为意图与实际反馈',entries(state.motivationIntentions??[],row=>rawDetails(row.label+' · '+({pending:'等待结果',deferred:'暂缓',satisfied:'已满足',blocked:'未实现'})[row.status]+' · '+row.intention,row)))];
   if(module==='self')return [block('自我认知与候选',entries(state.self,row=>detail(row))),block('经验形成的认知',entries(state.beliefs??[],row=>rawDetails(row.text+' · '+row.scope+' · 置信 '+row.confidence,row))),block('行为决策与执行反馈',entries((state.behaviorFeedback??[]).slice(-20).reverse(),row=>rawDetails(({aligned:'符合决策',partial:'部分执行',diverged:'行为偏离',unclear:'证据不足'})[row.assessment]+' · '+row.observation,row))),block('最近行为决策',entries(view.events.filter(e=>e.behaviorDecision&&view.history.some(h=>h.eventId===e.id&&!h.invalidated)).slice(-10).reverse(),row=>rawDetails((row.behaviorDecision.status==='planned'?row.behaviorDecision.intention+({verified:' · 依据已核实',partial:' · 部分依据未核实',unverified:' · 无有效依据',none:' · 无引用'}[row.behaviorDecision.evidenceValidation]??''):'决策未生成')+' · '+date(row.time),row.behaviorDecision))),block('自我反思记录',entries(state.selfReviews??[],row=>rawDetails(({conflict:'价值观／行为冲突',learning:'新认识',consistent:'未发现明显冲突',insufficient:'证据不足'})[row.assessment]+' · '+row.insight,row)))];
-  if(module==='subconscious')return [block('潜在认知候选',entries(state.subconscious,row=>detail(row,
-   '强度 '+readable(row.strength)+' · 置信 '+readable(row.confidence)+' · 自我察觉 '+readable(row.awareness)+' · '+(row.converted?'已转化':'候选'))))];
+  if(module==='subconscious')return [block('潜在认知候选（强度随时间回落，认知仍须证据确认）',entries(state.subconscious,row=>rawDetails(row.text+' · '+
+   '强度 '+readable(row.strength)+' · 置信 '+readable(row.confidence)+' · 自我察觉 '+readable(row.awareness)+' · '+({candidate:'候选',contested:'待质疑',aware:'已察觉（仍为推测）',retired:'已放下'}[row.status]??(row.converted?'已转化':'候选')),row)))];
   const index=new Map(view.events.map(event=>[event.id,event]));
   const count=pending(scope),status=statusLine(),init=view.initialization;
   const initial=init?[block('认知初始化',[node('p',date(init.time)+' · 事件 '+init.id+' · API '+init.apiCalls+' 次'),
@@ -215,8 +215,8 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
     if(audit){
      const context=audit.context;
      item.append(node('p','角色心声：'+(audit.innerVoice||'无')),
-      node('p','参与模块：'+(context.modules.map(key=>stateLabels[key]).join(' · ')||'暂无已形成状态')),
-      node('p','唤起的记忆：'+(context.memory.map(row=>row.text).join(' · ')||'无')),
+      node('p','参与模块：'+((context?.modules??[]).map(key=>stateLabels[key]??key).join(' · ')||'暂无已形成状态')),
+      node('p','唤起的记忆：'+((context?.memory??[]).map(row=>row.text).join(' · ')||'无')),
       node('p','API '+audit.apiCalls+' 次 · 解析 '+(audit.parse==='ok'?'成功':audit.error||'失败')+' · 提交 '+(audit.commit==='applied'?'已保存':'保留上一有效状态')),
       ...(audit.replay?[node('small','历史认知重新分析 · '+date(audit.recordedAt))]:[]),
       rawDetails('本轮实际读取的认知上下文',context),rawDetails('原始结构化数据、提交及状态差异',audit));
