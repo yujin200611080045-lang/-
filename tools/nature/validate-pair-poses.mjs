@@ -26,6 +26,26 @@ for(const name of ['单手托脸','双手捧脸']){
 }
 for(const name of soloTrials){const a=actor(0,0,0);applyPhotoPose(a,null,name,0,1,1,{position:new T.Vector3(0,1,3)},'camera');a.rig().gesture(name,1,1);if([...a.bones.values()].some(b=>!b.quaternion.toArray().every(Number.isFinite)))throw Error('Solo pose invalid '+name)}
 console.log('7 rehearsal pair contacts and '+soloTrials.length+' actual-skeleton solo poses passed.');
+// Exercise the live arm solver over consecutive frames, with a fresh base
+// animation pose each time, as in character-3d.tick. The cached route is safe to
+// reuse only for this formation; repeated frames must not rescan the grid.
+for(const name of ['面对面拥抱','背后拥抱','摸头']){
+ const spec=pairSpec(name),points=trialFormation({x:0,z:0,feet:0,yaw:0},[{height:1.063,headWidth:.382,torsoDepth:.15},{height:1.063,headWidth:.382,torsoDepth:.15}],{pose:name,heading:0,spacing:1},1.5);
+ const aa=points.map(p=>actor(p.x,p.z,p.yaw)),base=aa.map(a=>a.rig().capture());
+ applyPairPose(aa,spec,1.5,1);
+ const routes=aa.flatMap(a=>Object.values(a.rig().poseCache));
+ if(!routes.length)throw Error('Missing cached arm route '+name);
+ let worst=0;
+ for(let frame=0;frame<30;frame++){
+  aa.forEach((a,i)=>a.rig().mixPose(base[i],0));
+  const error=applyPairPose(aa,spec,1.5+frame/30,1);
+  worst=Math.max(worst,error);
+  const audit=auditPairSpace(aa);
+  if(!Number.isFinite(error)||error>.045||audit.head>.006||audit.heads>headContactLimit(spec.motion))throw Error('Cached pose collision/contact '+name+' '+JSON.stringify({error,audit}));
+  if(aa.flatMap(a=>Object.values(a.rig().poseCache)).some((v,i)=>v!==routes[i]))throw Error('Route recalculated in unchanged formation '+name);
+ }
+ console.log(name+' repeated-frame contact maximum: '+worst.toFixed(3)+' m');
+}
 const out=process.env.POSE_EXPORT;
 if(out){fs.mkdirSync(out,{recursive:true});const n=file.readUInt32LE(12),bin=file.subarray(20+n+8);
  for(const [index,name] of photoPoses.entries()){

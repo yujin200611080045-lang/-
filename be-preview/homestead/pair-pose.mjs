@@ -4,6 +4,26 @@ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z), sides=['left','right'];
 const closest=(r,p)=>sides.slice().sort((a,b)=>r.hand(a).shoulder.distanceTo(p)-r.hand(b).shoulder.distanceTo(p))[0];
 const opposite=s=>s==='left'?'right':'left';
 const axis=(a,x,y,z)=>V(x,y,z).applyQuaternion(a.group.getWorldQuaternion(new T.Quaternion()));
+// Cache the solved arm route for the actual partner and relative formation.
+// A blocked or unreachable pose must not repeat an exhaustive IK scan at 30 FPS.
+const identities=new WeakMap();let nextIdentity=0;
+function formationKey(actor,partner){
+ const other=partner.rig();
+ if(!identities.has(other))identities.set(other,++nextIdentity);
+ const local=actor.group.worldToLocal(partner.group.getWorldPosition(V()));
+ const heading=actor.group.getWorldQuaternion(new T.Quaternion()).invert().multiply(partner.group.getWorldQuaternion(new T.Quaternion()));
+ return {peer:identities.get(other),local,heading};
+}
+export function cachedRoute(cache,key,formation,settled,fallback,search){
+ const saved=cache[key];
+ const same=saved?.peer===formation.peer&&saved.local.distanceTo(formation.local)<.025&&saved.heading.angleTo(formation.heading)<.12;
+ if(same)return {candidates:[saved.tuple],save:()=>{}};
+ if(!settled)return {candidates:[fallback],save:()=>{}};
+ return {candidates:search(),save:tuple=>{cache[key]={...formation,tuple}}};
+}
+function* rearCandidates(){for(const x of [.055,.085,.105])for(const z of [-.085,-.06,-.025])for(const y of [-.025,-.055])for(const pz of [-.65,.25])yield [x,y,z,pz]}
+function* hugCandidates(first){yield first;for(const x of [.045,.075,.10,.125,.15])for(const y of [-.07,-.04,-.015,.015,.04])for(const z of [-.04,.02,.055,.10])for(const pz of [-2,-.6,.6,2])yield [x,y,z,pz]}
+function* patCandidates(first){yield first;for(const dy of [.005,-.015,.025,-.035,-.05])for(const dz of [.0,-.025,-.05,.025,.05,.08])for(const gap of [.020,.035,.050])for(const py of [-.5,0])yield [dy,dz,gap,py]}
 const palm=(a,s,target,forward,normal,w,pole,style='cup')=>{
  const r=a.rig(),e=r.palmContact(s,target,forward,normal,w,pole,style!=='cup',style==='cup'||style==='hug'||style==='pat');r.fingers(s,style==='pat'?'open':style,w);return e.error;
 };
@@ -51,11 +71,9 @@ function rearEmbrace(actors,t,w){
  br.rotate('spine',cfg[4],0,.02,w);br.rotate('neck',cfg[5],0,cfg[6],w);br.rotate('head',-.24,.22,cfg[7],w);
  for(const side of sides){
   const s=side==='left'?1:-1,original=br.capture();
-  let best=Infinity,bestPose=null,bestError=Infinity;
-  const candidates=[];
-  for(const x of [.055,.085,.105])for(const z of [-.085,-.06,-.025])for(const y of [-.025,-.055])for(const pz of [-.65,.25])candidates.push([x,y,z,pz]);
-  const key='rear-'+side,delta=back.group.position.distanceTo(front.group.position),cached=br.poseCache?.[key];if(cached&&Math.abs(cached.distance-delta)<.025){candidates.length=0;candidates.push(cached.tuple)}else if(w<.9||closed<.95){candidates.length=0;candidates.push(cached?.tuple??[.085,-.025,-.06,-.65])}
-  for(const tuple of candidates){
+  let best=Infinity,bestPose=null,bestError=Infinity,bestTuple=null;
+  const route=cachedRoute(br.poseCache,'rear-'+side,formationKey(back,front),w>.95&&closed>.99,[.085,-.025,-.06,-.65],rearCandidates);
+  for(const tuple of route.candidates){
    const [x,y,z,pz]=tuple;br.mixPose(original,0);
    const target=fr.torsoSurface('front',s).add(axis(front,s*x,y,z));
    const open=back.group.localToWorld(V(s*.22,.57,.05));target.lerp(open,1-closed);
@@ -63,10 +81,10 @@ function rearEmbrace(actors,t,w){
    const head=w>.8?Math.max(br.headPenetration(side),br.headPenetration(side,fr.space)):0;
    const body=w>.8?Math.max(br.bodyPenetration(side),br.bodyPenetration(side,fr.space,true)):0;
    const score=e+Math.max(0,body-.002)*7+head*9+(x-.025)*.12+Math.abs(z)*.09;
-   if(score<best){best=score;bestPose=br.capture();bestError=Math.max(e,body*2,head*2);if(w>.8&&closed>.99)br.poseCache[key]={tuple,distance:delta}}
+   if(score<best){best=score;bestPose=br.capture();bestError=Math.max(e,body*2,head*2);bestTuple=tuple}
    if(w<.8||body<=.003&&head<=.003&&e<.02)break;
   }
-  if(bestPose)br.mixPose(bestPose,0);errors.push(bestError);
+  if(bestPose){br.mixPose(bestPose,0);route.save(bestTuple)}errors.push(bestError);
  }
  // The front actor's own arms stay forward of the body, rather than twisting
  // to chase the rear actor's wrist through the waist.
@@ -80,22 +98,21 @@ function embrace(actors,motion,t,w){
   r.rotate('spine',cfg[0]+Math.sin(t*2+i*.3)*.007,0,cfg[1],w);r.rotate('neck',-.15,0,-.23,w);r.rotate('head',cfg[2],cfg[3],cfg[4],w);
  }
  for(let i=0;i<2;i++){const a=actors[i],b=actors[1-i],r=a.rig(),other=b.rig();
-  for(const side of sides){const s=side==='left'?1:-1,original=r.capture();let best=Infinity,bestPose=null,bestError=Infinity;
+  for(const side of sides){const s=side==='left'?1:-1,original=r.capture();let best=Infinity,bestPose=null,bestError=Infinity,bestTuple=null;
    r.rotate(side+'Shoulder',0,-s*.15,0,w);const start=r.capture();
-   const key='hug-'+side,delta=a.group.position.distanceTo(b.group.position),cached=r.poseCache[key],candidates=[side==='left'?[.045,-.04,-.04,i?-.6:-2]:[.075,-.015,.10,-2]];
-   for(const x of [.045,.075,.10,.125,.15])for(const y of [-.07,-.04,-.015,.015,.04])for(const z of [-.04,.02,.055,.10])for(const pz of [-2,-.6,.6,2])candidates.push([x,y,z,pz]);
-   if(cached&&Math.abs(cached.distance-delta)<.025){candidates.length=0;candidates.push(cached.tuple)}else if(w<.9||closed<.95){candidates.length=0;candidates.push(cached?.tuple??(side==='left'?[.045,-.04,-.04,-2]:[.075,-.015,.10,-2]))}
-   for(const tuple of candidates){const [x,y,z,pz]=tuple;r.mixPose(start,0);
+   const first=side==='left'?[.045,-.04,-.04,i?-.6:-2]:[.075,-.015,.10,-2];
+   const route=cachedRoute(r.poseCache,'hug-'+side,formationKey(a,b),w>.95&&closed>.99,first,()=>hugCandidates(first));
+   for(const tuple of route.candidates){const [x,y,z,pz]=tuple;r.mixPose(start,0);
     const target=other.torsoSurface('back',-s).add(axis(b,-s*x,y,z));
     target.lerp(a.group.localToWorld(V(s*.235,.63,.035)),1-closed);
     const e=palm(a,side,target,axis(b,s*.70,-.20,-.66),axis(b,s*.22,.28,.92),w,axis(a,s*2,-1.3,pz),'hug');
     const head=w>.85?Math.max(r.headPenetration(side),r.headPenetration(side,other.space)):0;
     const body=w>.85?Math.max(r.bodyPenetration(side),r.bodyPenetration(side,other.space,true)):0;
     const score=e+head*9+body*7+x*.1+Math.abs(z)*.10;
-    if(score<best){best=score;bestPose=r.capture();bestError=Math.max(e,head*2,body*2);if(w>.85&&closed>.99)r.poseCache[key]={tuple,distance:delta}}
+    if(score<best){best=score;bestPose=r.capture();bestError=Math.max(e,head*2,body*2);bestTuple=tuple}
     if(w<.85||head<.003&&body<.003&&e<.025)break;
    }
-   r.mixPose(bestPose??original,0);errors.push(bestError);
+   r.mixPose(bestPose??original,0);if(bestTuple)route.save(bestTuple);errors.push(bestError);
   }
  }
  return Math.max(...errors);
@@ -131,13 +148,12 @@ export function applyPairPose(actors,spec,t,w=1,locomotion=false){
    const a=actors[0],b=actors[1],r=rigs[1],s=inner[0],shift=s==='left'?1:-1;
    // Face-to-face, both feet remain planted. Reach around the near cheek to
    // the upper temple, with a short gentle stroke instead of a static raised hand.
-   const ar=a.rig();ar.rotate('spine',.05,0,0,w);ar.rotate('neck',-.04,0,shift*.20,w);ar.rotate('head',-.03,shift*.42,shift*.18,w);r.rotate('head',.015,-shift*.24,-shift*.03,w);
+   const ar=a.rig();ar.rotate('spine',.05,0,0,w);ar.rotate('neck',-.04,0,shift*.20,w);ar.rotate('head',-.03,shift*.42,shift*.18,w);r.rotate('head',.015,-shift*.32,-shift*.03,w);
    ar.rotate(s+'Shoulder',0,0,shift*.20,w);
    const prior=ar.capture();let best=Infinity,bestPose=null,bestTuple=null;
-   const distance=a.group.position.distanceTo(b.group.position),cached=ar.poseCache['face-pat-'+s],validCache=cached&&Math.abs(cached.distance-distance)<.025;
-   const candidates=[cached?.tuple??[-.035,.05,.05,0]];
-   if(w>.85&&!validCache)for(const dy of [.005,-.015,.025,-.035,-.05])for(const dz of [.0,-.025,-.05,.025,.05,.08])for(const gap of [.020,.035,.050])for(const py of [-.5,0])candidates.push([dy,dz,gap,py]);
-   for(const [dy,dz,gap,py] of candidates){
+   const first=[-.035,.05,.05,0];
+   const route=cachedRoute(ar.poseCache,'face-pat-'+s,formationKey(a,b),w>.95,first,()=>patCandidates(first));
+   for(const [dy,dz,gap,py] of route.candidates){
     ar.mixPose(prior,0);
     const target=r.space?.sideSurface(-shift,dy,dz)??r.headSurface('headCenter').add(axis(b,-shift*.15,dy,dz));
     const outward=target.clone().sub(r.headSurface('headCenter'));outward.y=0;outward.normalize();target.addScaledVector(outward,gap);target.y+=.008+.009*Math.sin(t*5);
@@ -148,7 +164,7 @@ export function applyPairPose(actors,spec,t,w=1,locomotion=false){
     if(score<best){best=score;bestPose=ar.capture();bestTuple=[dy,dz,gap,py]}
     if(collision<.003&&body<.003&&error<.025)break;
    }
-   if(w>.95&&bestTuple&&best<.06)ar.poseCache['face-pat-'+s]={distance,tuple:bestTuple};
+   if(bestTuple)route.save(bestTuple);
    a.setGaze?.(r.headSurface('headCenter'));b.setGaze?.(ar.headSurface('headCenter'));
    if(bestPose)a.rig().mixPose(bestPose,0);errors.push(best);
   }

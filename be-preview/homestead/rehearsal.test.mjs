@@ -20,3 +20,19 @@ test('head pat faces both participants and triggers a progressive reaction; only
  assert.equal(patReaction(0),0);assert.ok(patReaction(.85)>0&&patReaction(.85)<1);assert.equal(patReaction(1.2),1);
  assert.equal(headContactLimit('hug'),.022);assert.equal(headContactLimit('rear-hug'),.022);assert.equal(headContactLimit('pat'),.006);
 });
+
+test('settled arm routes are solved once, reused even when imperfect, and invalidated by partner or formation changes',async()=>{
+ const {cachedRoute}=await import('./pair-pose.mjs');
+ const {Vector3,Quaternion}=await import('../park-vendor/three.module.js');
+ const cache={},formation=(peer=1,x=.39,y=0,angle=0)=>({peer,local:new Vector3(x,y,0),heading:new Quaternion().setFromAxisAngle(new Vector3(0,1,0),angle)});
+ let scans=0;const fallback=[0],best=[1],search=()=>{scans++;return [fallback,best]};
+ const route=(f=formation(),settled=true)=>cachedRoute(cache,'pat',f,settled,fallback,search);
+ assert.deepEqual([...route(formation(),false).candidates],[fallback]);assert.equal(scans,0);
+ const initial=route();assert.equal(scans,1);initial.save(best);
+ for(let frame=0;frame<120;frame++)assert.deepEqual([...route(formation(1,.39,.005)).candidates],[best]);
+ assert.equal(scans,1);
+ for(const f of [formation(2),formation(1,.39,.04),formation(1,.39,0,.2)]){
+  const next=route(f);assert.deepEqual([...next.candidates],[fallback,best]);
+ }
+ assert.equal(scans,4);
+});

@@ -4,7 +4,7 @@ import {soloTrials,pairTrials} from './rehearsal.mjs?v=9';
 import {pairError} from './pair-errors.mjs';
 import {completedEvent} from './household.mjs?v=8';
 import {companionModes} from './companion.mjs?v=2';
-import {photoPoses,expressions} from './photo-poses.mjs?v=10';
+import {photoPoses,expressions} from './photo-poses.mjs?v=11';
 import {savePhoto,listPhotos,deletePhoto,downloadPhoto,chatPhoto} from './photo-album.mjs?v=4';
 import {willingness,guestActions} from './household.mjs?v=8';
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
