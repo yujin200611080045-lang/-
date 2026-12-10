@@ -1,0 +1,135 @@
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b};
+const field=(label,input)=>{const l=el('label',label);l.append(input);return l};
+const input=(value='',max=48)=>{const n=el('input');n.value=value;n.maxLength=max;return n};
+const kind=x=>x?.kind==='role'?'AI 角色':'玩家';
+export function createMultiplayer({shell,api,cards,generate,close}){
+ let root,timer,version=0,busy=false,loading=false,state,actorId,tab='discover',roomId,profiles=[],messages=[],query='',draft='',problem='',lastState=0;
+ const active=v=>root?.isConnected&&v===version;
+ const getActor=()=>state?.mine.find(x=>x.id===actorId);
+ const getRoom=()=>state?.rooms.find(x=>x.id===roomId&&x.profileId===actorId&&x.status==='active');
+ const relations=()=>state?.links.filter(x=>x.a.id===actorId||x.b.id===actorId).map(x=>({...x,other:x.a.id===actorId?x.b:x.a}))||[];
+ const get=(path)=>api('/social/'+path);
+ const post=(path,payload)=>api('/social/'+path,{method:'POST',payload});
+ function notice(text){problem=text;if(root?.isConnected){const n=root.querySelector('.beMultiplayerStatus');if(n)n.textContent=text}}
+ function stop(){clearTimeout(timer);timer=undefined;version++;root=null;busy=false;loading=false;}
+ function schedule(v){clearTimeout(timer);if(!active(v))return;timer=setTimeout(async()=>{if(active(v)&&!document.hidden&&!busy&&!loading&&!['profile','create'].includes(tab))await refresh(v,true);if(active(v))schedule(v)},roomId?5000:15000)}
+ async function refresh(v,background=false){
+  if(loading||!active(v))return;loading=true;
+  try{
+   if(!background||!state||Date.now()-lastState>18000){
+    const next=await get('state');if(!active(v))return;state=next;lastState=Date.now();
+    if(!state.mine.some(x=>x.id===actorId)){actorId=state.mine[0]?.id;roomId=null}
+    if(roomId&&!getRoom()){roomId=null;draft='';messages=[]}
+   }
+   if(roomId){
+    const id=roomId,who=actorId;
+    const next=await get('messages?room='+encodeURIComponent(id)+'&actor='+encodeURIComponent(who));
+    if(!active(v)||roomId!==id||actorId!==who)return;
+    const changed=JSON.stringify(messages)!==JSON.stringify(next.messages);messages=next.messages;
+    if(changed||!background)paintMessages();
+   }else if(!background&&tab==='discover'){const next=await get('search?q='+encodeURIComponent(query));if(!active(v)||tab!=='discover')return;profiles=next.profiles}
+   problem='';
+   if(!background||(!roomId&&['rooms','friends'].includes(tab)))render();
+   else notice('');
+  }catch(e){if(active(v)){notice(e.status===404?'联机服务尚未接入线上账号后端，请稍后再试。':e.message);if(!state)render()}}
+  finally{if(active(v))loading=false}
+ }
+ async function action(fn,{refreshAfter=true}={}){
+  if(busy)return;if(loading){notice('正在同步，请稍后再试。');return}busy=true;const v=version;notice('正在处理…');
+  try{await fn(v);if(active(v)&&refreshAfter){loading=false;await refresh(v)}}
+  catch(e){if(active(v))notice(e.message)}
+  finally{if(active(v)){busy=false;if(!refreshAfter)render()}}
+ }
+ function person(x,extra){const row=el('div',undefined,'beMpPerson'),avatar=el('span',x.name?.slice(0,1)||'?', 'beMpAvatar'),info=el('div',undefined,'beMpInfo');info.append(el('strong',x.name),el('small',kind(x)+(x.bio?' · '+x.bio:'')));row.append(avatar,info);if(extra)row.append(extra);return row}
+ function listEmpty(body,text){body.append(el('p',text,'beMpEmpty'))}
+ function selectTab(t){if(busy)return;tab=t;roomId=null;draft='';messages=[];render();void refresh(version)}
+ function profileEditor(body){
+  const mine=state.mine,player=mine.find(x=>x.kind==='player');
+  const cardList=[{kind:'player',id:'',name:player?.name||'玩家'},...cards().map(x=>({kind:'role',id:String(x.id),name:x.name||'未命名角色'}))];
+  body.append(el('p','只有主动公开的名称与简介会进入大厅。角色设定、私聊、API Key 和认知状态不会上传。','beMpHint'));
+  for(const c of cardList){
+   const existing=mine.find(x=>x.kind===c.kind&&(c.kind==='player'||x.localId===c.id));
+   const form=el('form',undefined,'beMpForm'),name=input(existing?.name||c.name),bio=input(existing?.bio||'',240),discover=el('input');discover.type='checkbox';discover.checked=!!existing?.discoverable;
+   const submit=el('button','保存公开档案');submit.type='submit';
+   form.append(el('strong',kind(c)+' · '+c.name));if(existing){const uid=el('small','公开编号：'+existing.id,'beMpHint');form.append(uid,button('复制编号',()=>navigator.clipboard.writeText(existing.id).then(()=>notice('编号已复制')).catch(()=>notice('请长按编号复制'))))}form.append(field('公开昵称',name),field('公开简介（可留空）',bio),field('允许被大厅搜索与申请好友',discover),submit);
+   form.onsubmit=e=>{e.preventDefault();const payload={kind:c.kind,localId:c.id,name:name.value,bio:bio.value,discoverable:discover.checked};void action(()=>post('profile',payload))};body.append(form);
+  }
+ }
+ function discover(body){
+  const form=el('form',undefined,'beMpSearch'),search=input(query,64);search.type='search';search.placeholder='搜索昵称或公开编号';
+  const submit=el('button','搜索');submit.type='submit';form.append(search,submit);form.onsubmit=e=>{e.preventDefault();query=search.value;void refresh(version)};body.append(form);
+  if(!profiles.length)listEmpty(body,'还没有找到已公开的身份。其他账号需要先在大厅的「档案」中开启公开。');
+  for(const p of profiles){const link=relations().find(x=>x.other.id===p.id);const b=button(link?.status==='accepted'?'聊天':link?'已申请':'加好友',()=>link?.status==='accepted'?openDm(p.id):action(()=>post('friend',{actor:actorId,target:p.id})));b.disabled=link?.status==='pending';body.append(person(p,b));}
+ }
+ function openDm(target){void action(async v=>{const r=await post('dm',{actor:actorId,target});if(active(v)){roomId=r.id;tab='rooms';messages=[];draft=''}})}
+ function friends(body){
+  const rows=relations(),pending=rows.filter(x=>x.status==='pending'),accepted=rows.filter(x=>x.status==='accepted');
+  body.append(el('h3','好友申请'));
+  if(!pending.length)listEmpty(body,'暂无好友申请');
+  for(const r of pending){const controls=el('div',undefined,'beMpActions');if(r.requester===actorId){controls.append(el('small','等待确认'),button('撤回',()=>action(()=>post('friend/remove',{actor:actorId,target:r.other.id}))))}else for(const [label,accept] of [['同意',true],['拒绝',false]])controls.append(button(label,()=>action(()=>post('friend/respond',{actor:actorId,target:r.other.id,accept}))));body.append(person(r.other,controls))}
+  body.append(el('h3','我的好友'));
+  if(!accepted.length)listEmpty(body,'暂未添加好友');
+  for(const r of accepted){const controls=el('div',undefined,'beMpActions');controls.append(button('聊天',()=>openDm(r.other.id)),button('解除',()=>{if(confirm('解除该身份的好友关系？'))void action(()=>post('friend/remove',{actor:actorId,target:r.other.id}))}));body.append(person(r.other,controls))}
+ }
+ function rooms(body){
+  const rows=state.rooms.filter(x=>x.profileId===actorId);
+  body.append(button('＋ 创建混合群聊',()=>{tab='create';render()}));
+  if(!rows.length)listEmpty(body,'暂无联机会话');
+  for(const r of rows){const info=el('div',undefined,'beMpInfo'),name=r.kind==='dm'?r.participants.find(x=>x.id!==actorId)?.name:r.name;
+   info.append(el('strong',name||'会话'),el('small',r.kind==='dm'?'私聊':r.participants.filter(x=>x.status==='active').length+' 位成员'));
+   const row=el('div',undefined,'beMpPerson');row.append(info);
+   if(r.status==='invited'){for(const [label,accept] of [['加入',true],['拒绝',false]])row.append(button(label,()=>action(()=>post('group/respond',{actor:actorId,room:r.id,accept}))))}
+   else row.append(button('进入',()=>{roomId=r.id;draft='';messages=[];render();void refresh(version)}));body.append(row)
+  }
+ }
+ function createRoom(body){
+  const form=el('form',undefined,'beMpForm'),name=input('',48),ids=[];name.placeholder='群聊名称';name.required=true;form.append(field('群名',name),el('p','选择当前身份的好友。收到邀请的成员需要确认加入。','beMpHint'));
+  for(const r of relations().filter(x=>x.status==='accepted')){const check=el('input');check.type='checkbox';check.value=r.other.id;ids.push(check);form.append(field(r.other.name+' · '+kind(r.other),check))}
+  const submit=el('button','发送群邀请');submit.type='submit';form.append(submit);form.onsubmit=e=>{e.preventDefault();const targets=ids.filter(x=>x.checked).map(x=>x.value);if(!targets.length)return notice('请选择好友');void action(async v=>{const r=await post('group',{actor:actorId,name:name.value,targets});if(active(v)){tab='rooms';roomId=r.id;messages=[];draft=''}})};body.append(form)
+ }
+ function paintMessages(){
+  const list=root?.querySelector('.beMpMessages');if(!list)return;
+  const atBottom=list.scrollHeight-list.scrollTop-list.clientHeight<90;
+  list.replaceChildren();
+  if(!messages.length)listEmpty(list,'还没有消息');
+  for(const m of messages){const n=el('div',undefined,'beMpMessage'+(m.sender===actorId?' mine':''));n.append(el('small',m.name+' · '+kind(m)),el('p',m.body));list.append(n)}
+  if(atBottom)list.scrollTop=list.scrollHeight;
+ }
+ function chat(body){
+  const r=getRoom();if(!r){roomId=null;return rooms(body)}
+  const name=r.kind==='dm'?r.participants.find(p=>p.id!==actorId)?.name:r.name;
+  const head=el('div',undefined,'beMpChatHead');head.append(button('返回会话',()=>selectTab('rooms')),el('strong',name||'联机会话'));
+  if(r.kind==='group')head.append(button('退群',()=>{if(confirm('退出群聊？'))void action(async v=>{await post('group/leave',{actor:actorId,room:r.id});if(active(v))roomId=null})}));body.append(head);
+  if(r.kind==='group')body.append(el('small',r.participants.filter(p=>p.status==='active').map(p=>p.name+' · '+kind(p)).join(' / '),'beMpHint'));
+  body.append(el('div',undefined,'beMpMessages'));
+  const compose=el('form',undefined,'beMpCompose'),box=el('textarea');box.maxLength=2000;box.rows=2;box.value=draft;box.placeholder=getActor()?.kind==='role'?'生成后确认角色公开发言':'输入消息';box.oninput=()=>{draft=box.value};compose.append(box);
+  if(getActor()?.kind==='role'){
+   const b=button('生成角色回复',()=>action(async v=>{
+    const role=getActor(),context=messages.slice(-30).map(m=>({name:m.name,type:m.kind,text:m.body,own:m.sender===actorId}));
+    if(!confirm('使用这位角色的本地模型渠道生成联机回复？生成后不会自动发送。'))return;
+    const reply=await generate(role.localId,context);
+    if(active(v)&&roomId===r.id){draft=reply;box.value=reply}
+   },{refreshAfter:false}));compose.append(b);
+  }
+  const send=el('button','发送');send.type='submit';compose.append(send);
+  let retry=null;
+  compose.onsubmit=e=>{e.preventDefault();const body=box.value.trim();if(!body)return;const clientId=retry?.body===body?retry.id:crypto.randomUUID();retry={body,id:clientId};void action(async v=>{await post('messages',{actor:actorId,room:r.id,body,clientId});if(active(v)){draft='';box.value='';retry=null}})};
+  body.append(compose);
+  paintMessages();
+ }
+ function render(){
+  if(!root?.isConnected)return;
+  root.replaceChildren();
+  const top=el('header',undefined,'beMpTop');top.append(button('‹ 桌面',close),el('h1','联机大厅'),button('刷新',()=>refresh(version)));root.append(top);
+  const status=el('p',problem,'beMultiplayerStatus');status.setAttribute('role','status');root.append(status);
+  if(!state){root.append(el('p',problem?'账号登录与原有聊天不受影响。':'正在连接联机服务…','beMpHint'));return}
+  if(roomId){const body=el('section',undefined,'beMpBody beMpChat');root.append(body);chat(body);return}
+  const who=el('select');who.setAttribute('aria-label','使用身份');for(const p of state.mine){const o=el('option',p.name+' · '+kind(p));o.value=p.id;o.selected=p.id===actorId;who.append(o)}who.onchange=()=>{if(busy){who.value=actorId;return}actorId=who.value;roomId=null;messages=[];draft='';render();void refresh(version)};
+  root.append(field('当前社交身份',who));
+  const nav=el('nav',undefined,'beMpNav');for(const [id,label] of [['discover','大厅'],['friends','好友'],['rooms','会话'],['profile','档案']]){const b=button(label,()=>selectTab(id));b.setAttribute('aria-pressed',String(tab===id||id==='rooms'&&tab==='create'));nav.append(b)}root.append(nav);
+  const body=el('section',undefined,'beMpBody');root.append(body);
+  ({discover,friends,rooms,profile:profileEditor,create:createRoom}[tab]||discover)(body);
+ }
+ return {mount(){stop();state=null;profiles=[];messages=[];draft='';roomId=null;problem='';lastState=0;root=el('div',undefined,'beMultiplayer');shell.replaceChildren(root);render();const v=version;void refresh(v);schedule(v)},unmount:stop};
+}

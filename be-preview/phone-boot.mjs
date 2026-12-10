@@ -1,3 +1,4 @@
+import {createMultiplayer} from './phone-multiplayer.mjs?v=1';
 import * as offline from './phone-offline.mjs?v=1';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=2';
@@ -179,6 +180,7 @@ try {
  }
  window.__beDesktop=desktop;
  window.__beMusicAccount={accountId:user.id,getToken:()=>localStorage.getItem('be-phone-session-v1')};
+ window.__beCreateMultiplayer=options=>createMultiplayer({...options,api});
  window.__beLife=roleLife;
  window.__beCognitive={behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
  window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport};
