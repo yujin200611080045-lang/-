@@ -16,7 +16,7 @@ import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
 import {mountIsland} from './scene.mjs?v=68';
 import {restoreMochi} from './mochi-device.mjs?v=7';
-import {attachOutdoor} from './outdoor-ui.mjs?v=14';
+import {attachOutdoor} from './outdoor-ui.mjs?v=15';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=33';
 import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=5';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=2';
@@ -24,7 +24,7 @@ import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
 import {createFurnitureApp} from './furniture-app.mjs?v=15';
 import {reconcileFurniture} from './furniture-state.mjs?v=30';
-import {announce,createBuildingApp} from './build-app.mjs?v=17';
+import {announce,createBuildingApp} from './build-app.mjs?v=18';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=9';
 
 // Only retain the user-selected File reference in the current phone tab.
@@ -446,7 +446,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   }
   const lifeTimer=setInterval(tickLife,1000);signal.addEventListener('abort',()=>clearInterval(lifeTimer),{once:true});
   building=createBuildingApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,
-   openOutdoor:category=>outdoor.open(category),openFurniture:()=>furniture.open()});
+   openOutdoor:(category,kind)=>outdoor.open(category,kind),openFurniture:()=>furniture.open()});
   decorate.onclick=()=>{
    const target=world.indoorLocation();
    if(target){interactions?.close();harvest?.clear();furniture.open(target.house,target.floor)}

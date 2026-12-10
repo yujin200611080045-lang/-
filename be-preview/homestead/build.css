@@ -180,3 +180,18 @@
 #shell .beIsland [data-preset-filter][hidden]{display:none}
 #shell .beIsland [data-preset-filter] select{flex:1;min-width:0}
 #shell .beIsland [data-preset-filter] select{background:#f5f4e9;color:#365745;border:1px solid #c4cfb9;border-radius:8px;padding:7px 9px}
+
+/* The outdoor catalog shares the existing build board and scrolls within it. */
+#shell .beIsland .beBuildMainTabs{grid-template-columns:repeat(4,minmax(0,1fr));flex:none}
+#shell .beIsland .beBuildMainTabs button{white-space:normal;min-height:44px}
+#shell .beIsland .beBuildLists{min-height:0;flex:1}
+#shell .beIsland .beOutdoorCategories{grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr));gap:5px}
+#shell .beIsland .beOutdoorCategories button{min-height:44px;white-space:normal}
+#shell .beIsland .beOutdoorCategories button[aria-pressed=true]{background:#507255;color:#fffcf0;border-color:#507255}
+#shell .beIsland .beOutdoorManage{display:flex;justify-content:flex-end;align-items:center;margin:4px 0}
+#shell .beIsland .beOutdoorGuide{font-size:12px;margin:6px 0;color:#586c54}
+#shell .beIsland .beOutdoorCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(122px,100%),1fr));gap:7px;padding-bottom:10px}
+#shell .beIsland .beBuildBoard .beOutdoorCard{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;min-width:0;min-height:78px;text-align:left;white-space:normal;background:#fffaf0;padding:8px}
+#shell .beIsland .beOutdoorCard img{width:100%;height:78px;object-fit:contain;pointer-events:none}
+#shell .beIsland .beOutdoorCard strong,#shell .beIsland .beOutdoorCard small{max-width:100%;overflow-wrap:anywhere}
+#shell .beIsland .beOutdoorCard small{font-size:11px;margin:0}
