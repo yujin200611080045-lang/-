@@ -1,4 +1,4 @@
-import {ease} from './motion-rig.mjs?v=8';
+import {ease} from './motion-rig.mjs?v=9';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {pairSpacing} from './pair-spacing.mjs?v=4';
 import {pairSpec,photoPoses} from './pair-catalog.mjs?v=4';

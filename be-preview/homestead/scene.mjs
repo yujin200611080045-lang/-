@@ -1,19 +1,19 @@
 import {powerProfile,createCadence} from './power-policy.mjs?v=1';
 import {photoJournal} from './photo-diagnostics.mjs?v=2';
 import {photoBudget,captureFrame,snapshotFrame} from './photo-budget.mjs?v=2';
-import {trialTime,trialFormation,flatTrialOrigin,trialWeight} from './rehearsal.mjs?v=7';
+import {trialTime,trialFormation,flatTrialOrigin,trialWeight} from './rehearsal.mjs?v=8';
 import {seasonPreview} from './ecology.mjs?v=4';
 import {localPoint as screenPoint} from './island-orientation.mjs?v=1';
 import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=3';
-import {safeActorPose,readActorPose,cameraArm} from './avatar-navigation.mjs?v=3';
-import {createCharacter3D} from './character-3d.mjs?v=108';
-import {createPairAnimator} from './pair-animation.mjs?v=9';
-import {applyPairPose} from './pair-pose.mjs?v=8';
+import {safeActorPose,readActorPose,cameraArm,peerBlocksStep} from './avatar-navigation.mjs?v=4';
+import {createCharacter3D} from './character-3d.mjs?v=109';
+import {createPairAnimator} from './pair-animation.mjs?v=10';
+import {applyPairPose} from './pair-pose.mjs?v=9';
 import {pairSpec} from './pair-catalog.mjs?v=4';
 import {renderPhotoDepth} from './photo-depth.mjs?v=2';
-import {applyPhotoPose} from './photo-poses.mjs?v=8';
+import {applyPhotoPose} from './photo-poses.mjs?v=9';
 import {createFrameLoop} from './frame-loop.mjs?v=2';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=10';
@@ -29,7 +29,7 @@ import {createWater} from './water.mjs?v=13';
 import {createWaterside} from './waterside.mjs?v=2';
 import {createWorld} from './world.mjs?v=14';
 import {qualityProfiles} from './state.mjs?v=32';
-import {createWalkingCamera} from './walk.mjs?v=100';
+import {createWalkingCamera} from './walk.mjs?v=101';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=9';
 import {coveredPlants} from './build-site.mjs?v=8';
@@ -165,8 +165,8 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
  const guests=new Map(),guestRequests=new Map();
  let primaryKey='primary';
  const allActors=()=>[[primaryKey,character],...guests.entries()];
- const blocked=(key,x,z,feet)=>allActors().some(([k,a])=>{if(k===key)return false;const p=a.snapshot();if(!p.ready)return false;const q=p.activity?.phase==='active'&&p.activity?.spot?.mode!=='stand'?p.activity.spot:p.at;return q&&Math.abs((q.feet??q.y)-feet)<1.1&&Math.hypot(q.x-x,q.z-z)<pair.clearance(key,k)});
- const character=createCharacter3D(scene,world,()=>{dirty=true;resume()},{player:true,peerBlocked:(x,z,feet)=>blocked(primaryKey,x,z,feet)});
+ const blocked=(key,x,z,feet,from=null)=>allActors().some(([k,a])=>{if(k===key)return false;const p=a.snapshot();if(!p.ready)return false;const q=p.activity?.phase==='active'&&p.activity?.spot?.mode!=='stand'?p.activity.spot:p.at;return q&&peerBlocksStep(q,{x,z,feet},pair.clearance(key,k),from)});
+ const character=createCharacter3D(scene,world,()=>{dirty=true;resume()},{player:true,peerBlocked:(x,z,feet,from)=>blocked(primaryKey,x,z,feet,from)});
  resources.push(()=>{endTrial();character.dispose();for(const actor of guests.values())actor.dispose();guests.clear();guestRequests.clear()});
  const playerBinding={snapshot:character.snapshot,dimensions:character.dimensions,drive:character.drive,endDrive:character.endDrive,begin:()=>{character.stopActivity(true);if(pair.includes(primaryKey))pair.cancel();options.onManualMove?.()}};if(options.playerControl)walk.bindActor(playerBinding);
  const actorFor=key=>key===primaryKey?character:guests.get(key);
@@ -435,7 +435,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    async addResident(key,look,file,position,mode='mochi'){
     if(disposed||key===primaryKey||guests.has(key)||guestRequests.has(key))return false;
     const token={};guestRequests.set(key,token);const pos=usablePosition(key,position);if(!pos){guestRequests.delete(key);return false}
-    const actor=createCharacter3D(scene,world,()=>{dirty=true},{peerBlocked:(x,z,feet)=>blocked(key,x,z,feet)});
+    const actor=createCharacter3D(scene,world,()=>{dirty=true},{peerBlocked:(x,z,feet,from)=>blocked(key,x,z,feet,from)});
     guests.set(key,actor);await actor.setLook(look);try{
      if(mode==='original'){actor.useOriginal(pos);actor.enable(true,pos)}else{if(!file)throw Error('本机人物素体尚未准备好');await actor.useLocal(file,pos,{deferLook:true});if(disposed||guestRequests.get(key)!==token)return false;if(!await actor.setLook(look,{strict:true}))throw Error('角色服装未同步');if(disposed||guestRequests.get(key)!==token)return false;actor.enable(true,pos)}
      return true;
@@ -473,6 +473,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    },
    actorGo(key,point,options){if(pair.includes(key))pair.cancel();return actorFor(key)?.go(point,options)??false},
    preparePair(keys,name,options){return pair.prepare(keys,name,options)},beginPair(plan){return pair.begin(plan)},pairProgress(){return pair.progress()},pairFailure(){return pair.failure()},cancelPair(){pair.cancel();bedPair=null},
+   releasePhotoMovement(){pair.cancel();bedPair=null;hands=null;walk.stop();character.stopActivity(true);character.endDrive();if(options.playerControl)walk.bindActor(playerBinding);paused=false;ambience.sleep(false);dirty=true;resume();loop.wake()},
    actorSetState(key,state){actorFor(key)?.setState(state)},actorWeather(key,rain){actorFor(key)?.setWeather(rain)},characterGesture(name,duration){return character.gesture(name,duration)},
    characterWorkGesture(name,p){const s=character.snapshot();if(s.ready&&!s.moving&&(!s.activity?.phase||s.activity.phase==='ended')&&p&&Math.hypot(s.at.x-p.x,s.at.z-p.z)<1.6){character.face(p);return character.gesture(name,1.5)}return false},
    actorGesture(key,name,duration){actorFor(key)?.gesture(name,duration);dirty=true},

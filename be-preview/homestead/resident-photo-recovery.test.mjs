@@ -27,3 +27,5 @@ test('guest registration waits for clothing and photo finally frees pose; pagehi
  assert.match(scene,/page-hide[^\n]*walk.stop\(\);stop\(\)/);
  assert.doesNotMatch(scene,/event.persisted\)stop\(\);\s*else dispose/);
 });
+
+test('photo controls explicitly release pair, reset manual drive and resume; desktop exit uses small position journal',()=>{const scene=fs.readFileSync(new URL('./scene.mjs',import.meta.url),'utf8'),hud=fs.readFileSync(new URL('./home-hud.mjs',import.meta.url),'utf8'),app=fs.readFileSync(new URL('./app.mjs',import.meta.url),'utf8');assert.match(scene,/releasePhotoMovement\(\)\{pair.cancel\(\);[^\n]*walk.stop\(\);[^\n]*character.endDrive\(\);[^\n]*resume\(\)/);assert.match(hud,/chooseView\('third'\);world\(\).releasePhotoMovement\(\)/);const back=app.slice(app.indexOf('back.onclick=()=>'),app.indexOf('signal.addEventListener',app.indexOf('back.onclick=()=>')));assert.match(back,/closeEntry\(\)/);assert.match(back,/localStorage.setItem/);assert.doesNotMatch(back,/saveAnimalPositions\(true\)/);assert.match(back,/exit\(\)/)});

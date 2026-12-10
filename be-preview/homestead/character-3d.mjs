@@ -3,13 +3,13 @@ import {gaitAdvance} from './locomotion.mjs?v=3';
 import {createSharedAvatar} from './shared-avatar.mjs?v=5';
 import {seatedRig,activityArms,createActivityProp} from './activity-pose.mjs?v=2';
 import {createHandProp,propKind} from './hand-props.mjs';
-import {ease} from './motion-rig.mjs?v=8';
+import {ease} from './motion-rig.mjs?v=9';
 import * as T from '../park-vendor/three.module.js';
 import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '../avatar-model.mjs?v=04';
 import {characterPath} from './character-path.mjs?v=5';
-import {safeActorPose} from './avatar-navigation.mjs?v=3';
+import {safeActorPose} from './avatar-navigation.mjs?v=4';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {loadLocalMochi} from './local-vrm.mjs?v=32';
+import {loadLocalMochi} from './local-vrm.mjs?v=33';
 const originalDimensions={height:1.70,radius:.24};
 const seatedPoint=(spot,mochi)=>{const front=mochi?Math.min(.25,Math.max(0,(spot.depth??.5)*.31)):0;return {x:spot.x+Math.sin(spot.facing)*front,z:spot.z+Math.cos(spot.facing)*front}};
 export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,player=false}={}){
@@ -47,7 +47,7 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
   if(!enabled||!active()||!at)return null;
   if(action?.phase==='active'||action?.phase==='exit'){if(action.phase==='active')stopActivity();return null}
   const contact=walkingContact(world,x,z,at.feet,dimensions());
-  if(!contact||peerBlocked(x,z,contact.feet))return null;
+  if(!contact||peerBlocked(x,z,contact.feet,at))return null;
   if(!manual){stopActivity(true);manual=true}
   const dx=x-at.x,dz=z-at.z,d=Math.hypot(dx,dz);if(d>.000001)yaw=Math.atan2(dx,dz);
   const travelled=(external?.distance??0)+d;at={x,z,feet:contact.feet};run=running;external={distance:travelled,yaw};changed();return contact;

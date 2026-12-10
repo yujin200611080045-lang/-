@@ -1,5 +1,5 @@
 import * as T from '../park-vendor/three.module.js';
-import {ease} from './motion-rig.mjs?v=8';
+import {ease} from './motion-rig.mjs?v=9';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z), sides=['left','right'];
 const closest=(r,p)=>sides.slice().sort((a,b)=>r.hand(a).shoulder.distanceTo(p)-r.hand(b).shoulder.distanceTo(p))[0];
 const opposite=s=>s==='left'?'right':'left';
@@ -46,8 +46,9 @@ export function heartPose(actors,inner,w=1){
 // does not establish a safe arm path.
 function rearEmbrace(actors,t,w){
  const [front,back]=actors,fr=front.rig(),br=back.rig(),closed=ease((t-.12)/.8),errors=[];
- fr.rotate('spine',-.08,0,-.02,w);fr.rotate('head',.03,-.15,-.43,w);
- br.rotate('spine',.44,0,.02,w);br.rotate('head',-.36,.22,.55,w);
+ const cfg=[.18,.40,-.35,-.30,.44,-.75,.55,.35];
+ fr.rotate('spine',cfg[0],0,-.02,w);fr.rotate('neck',cfg[1],0,cfg[2],w);fr.rotate('head',.03,-.15,cfg[3],w);
+ br.rotate('spine',cfg[4],0,.02,w);br.rotate('neck',cfg[5],0,cfg[6],w);br.rotate('head',-.24,.22,cfg[7],w);
  for(const side of sides){
   const s=side==='left'?1:-1,original=br.capture();
   let best=Infinity,bestPose=null,bestError=Infinity;
@@ -69,32 +70,32 @@ function rearEmbrace(actors,t,w){
  }
  // The front actor's own arms stay forward of the body, rather than twisting
  // to chase the rear actor's wrist through the waist.
- // Front actor retains their natural arm pose; no forced wrist chase.
+ for(const side of sides){const sg=side==='left'?1:-1;fr.localHand(side,sg*.19,.44,.075,w)}
+ // Front actor retains a relaxed arm pose; no forced wrist chase.
  return Math.max(...errors);
 }
 function embrace(actors,motion,t,w){
- const rear=motion==='rear-hug',errors=[],closed=ease((t-.12)/.8);
- for(let i=0;i<2;i++){const a=actors[i],r=a.rig();
-  const cfg=(rear?(i?[.42,.30,.03,.42,.40]:[.06,-.25,.02,-.12,-.47]):(i?[.375,-.231,.03,-.522,-.446]:[.317,-.326,.03,-.406,-.462]));
-  r.rotate('spine',cfg[0]+Math.sin(t*2+i*.3)*.007,0,cfg[1],w);
-  r.rotate('head',cfg[2],cfg[3],cfg[4],w);
+ const errors=[],closed=ease((t-.12)/.8);
+ for(let i=0;i<2;i++){const r=actors[i].rig(),cfg=i?[.15,-.16,.03,-.25,-.33]:[.14,-.14,.03,-.23,-.33];
+  r.rotate('spine',cfg[0]+Math.sin(t*2+i*.3)*.007,0,cfg[1],w);r.rotate('neck',-.22,0,-.33,w);r.rotate('head',cfg[2],cfg[3],cfg[4],w);
  }
- for(const i of rear?[1,0]:[0,1]){const a=actors[i],b=actors[1-i],r=a.rig();
-  for(const side of sides){const s=side==='left'?1:-1;
-   if(!rear||i===1)r.rotate(side+'Shoulder',0,-s*.48,0,w);
-   let target,forward,normal;
-   if(rear&&i===0){target=b.rig().palmFrame(side).wrist.clone().lerp(b.rig().palmFrame(side).palm,.22).add(axis(a,0,-.008,.018));forward=axis(a,-s*.65,-.35,.15);normal=axis(a,0,0,-1)}
-   else if(rear){target=b.rig().torsoSurface('front',s).add(axis(b,0,s>0?.035:.01,-.006));forward=axis(b,-s*.70,-.26,.66);normal=axis(b,-s*.12,.66,-.70)}
-   else{target=b.rig().torsoSurface('back',-s);forward=axis(b,s*.70,-.28,-.66);normal=axis(b,0,.66,.70)}
-   const open=a.group.localToWorld(V(s*.235,.63,.035));target.lerp(open,1-closed);
-   const original=r.capture();let best=Infinity,bestPose=null;
-   for(const [dy,dz,py,pz] of [[0,0,-.56,.25],[-.018,.015,-1,.35],[-.035,.022,-1,.6],[-.025,.04,-.8,.9]]){
-    r.mixPose(original,0);const goal=target.clone().add(axis(a,0,dy,dz)),e=palm(a,side,goal,forward,normal,w,axis(a,s,py,pz),'hug');
-    const collision=w>.85?Math.max(r.headPenetration(side),r.headPenetration(side,b.rig().space)):0,score=e+collision*3;
-    if(score<best){best=score;bestPose=r.capture()}
-    if(collision<=.003&&e<.03)break;
+ for(let i=0;i<2;i++){const a=actors[i],b=actors[1-i],r=a.rig(),other=b.rig();
+  for(const side of sides){const s=side==='left'?1:-1,original=r.capture();let best=Infinity,bestPose=null,bestError=Infinity;
+   r.rotate(side+'Shoulder',0,-s*.15,0,w);const start=r.capture();
+   const key='hug-'+side,delta=a.group.position.distanceTo(b.group.position),cached=r.poseCache[key],candidates=[side==='left'?[.045,-.04,-.04,i?-.6:-2]:[.075,-.015,.10,-2]];
+   for(const x of [.045,.075,.10,.125,.15])for(const y of [-.07,-.04,-.015,.015,.04])for(const z of [-.04,.02,.055,.10])for(const pz of [-2,-.6,.6,2])candidates.push([x,y,z,pz]);
+   if(cached&&Math.abs(cached.distance-delta)<.025){candidates.length=0;candidates.push(cached.tuple)}else if(w<.9||closed<.95){candidates.length=0;candidates.push(cached?.tuple??(side==='left'?[.045,-.04,-.04,-2]:[.075,-.015,.10,-2]))}
+   for(const tuple of candidates){const [x,y,z,pz]=tuple;r.mixPose(start,0);
+    const target=other.torsoSurface('back',-s).add(axis(b,-s*x,y,z));
+    target.lerp(a.group.localToWorld(V(s*.235,.63,.035)),1-closed);
+    const e=palm(a,side,target,axis(b,s*.70,-.20,-.66),axis(b,s*.22,.28,.92),w,axis(a,s*2,-1.3,pz),'hug');
+    const head=w>.85?Math.max(r.headPenetration(side),r.headPenetration(side,other.space)):0;
+    const body=w>.85?Math.max(r.bodyPenetration(side),r.bodyPenetration(side,other.space,true)):0;
+    const score=e+head*9+body*7+x*.1+Math.abs(z)*.10;
+    if(score<best){best=score;bestPose=r.capture();bestError=Math.max(e,head*2,body*2);if(w>.85&&closed>.99)r.poseCache[key]={tuple,distance:delta}}
+    if(w<.85||head<.003&&body<.003&&e<.025)break;
    }
-   if(bestPose)r.mixPose(bestPose,0);errors.push(best);
+   r.mixPose(bestPose??original,0);errors.push(bestError);
   }
  }
  return Math.max(...errors);
@@ -109,7 +110,8 @@ export function auditPairSpace(actors){
   head=Math.max(head,r.headPenetration(side,other.space));
   body=Math.max(body,r.bodyPenetration(side,other.space));
  }
- return {head,body};
+ const heads=Math.max(rigs[0].space.penetration(rigs[1].space.headPoints()),rigs[1].space.penetration(rigs[0].space.headPoints()));
+ return {head,body,heads};
 }
 // This layer runs after actual avatar skeletal evaluation, in measured world-space.
 export function applyPairPose(actors,spec,t,w=1,locomotion=false){
@@ -119,25 +121,28 @@ export function applyPairPose(actors,spec,t,w=1,locomotion=false){
  if(motionNow==='hug')return embrace(actors,motionNow,t,w);
  if(['peace','heart','cheek-one','cheek-two','pat'].includes(motionNow)){
   const inner=rigs.map((r,i)=>closest(r,actors[1-i].group.position)),outer=inner.map(opposite),errors=[];
-  for(let i=0;i<2;i++){const r=rigs[i],s=inner[i]==='left'?1:-1;r.rotate('spine',.025,0,-s*.035,w);r.rotate('head',.025,0,-s*(i?.055:.075),w);}
+  for(let i=0;i<2&&motionNow!=='pat';i++){const r=rigs[i],s=inner[i]==='left'?1:-1;r.rotate('spine',.025,0,-s*.035,w);r.rotate('head',.025,0,-s*(i?.055:.075),w);}
   if(motionNow==='heart'){for(let i=0;i<2;i++){const sg=outer[i]==='left'?1:-1;rigs[i].localHand(outer[i],sg*.155,.47,.065,w)}return heartPose(actors,inner,w)}
   if(motionNow==='peace')for(let i=0;i<2;i++){errors.push(peacePose(actors[i],outer[i],w));const s=inner[i]==='left'?1:-1;rigs[i].localHand(inner[i],s*.155,.47,.065,w)}
   if(motionNow.startsWith('cheek'))for(let i=0;i<2;i++){errors.push(cheekContact(actors[i],outer[i],w));if(motionNow==='cheek-two')errors.push(cheekContact(actors[i],inner[i],w));else{const s=inner[i]==='left'?1:-1;rigs[i].localHand(inner[i],s*.155,.47,.065,w)}}
   if(motionNow==='pat'){
-   const a=actors[0],b=actors[1],r=rigs[1],s=inner[0],floor=b.group.position.y;b.group.position.y-=.22*w;for(const side of sides){r.rotate(side+'UpperLeg',-1.24,0,0,w);r.rotate(side+'LowerLeg',2.11,0,0,w);r.rotate(side+'Foot',-.87,0,0,w)}r.settleFeet(floor);
-   r.rotate('spine',.22,0,0,w);r.rotate('head',.14,0,.10,w);b.group.updateMatrixWorld(true);
-   for(const side of sides){const ss=side==='left'?1:-1;r.localHand(side,ss*.17,.46,.065,w)}const shift=s==='left'?1:-1; a.rig().rotate('spine',.08,0,-shift*.25,w);a.rig().rotate('head',-.04,0,shift*.36,w);const base=r.headSurface('crown'),prior=a.rig().capture();
-   let best=Infinity,bestPose=null;
-   // Prefer a real crown contact. If the outer suit or hair blocks the arm,
-   // search outside/forward elbow paths and preserve the least-penetrating pose.
-   for(const [dx,dy,dz,py,pz] of [[.13,.015,.04,-1,.7],[.09,.032,.04,-1,1.5],[.11,.025,.04,-1,.9],[.12,.025,.065,-.5,1],[.13,.04,.065,-1,1.5]]){
-    a.rig().mixPose(prior,0);
-    const target=base.clone().add(axis(b,-shift*dx+.009*Math.sin(t*4),dy,dz));
-    const error=palm(a,s,target,axis(a,shift*.95,.05,.26),axis(a,0,-1,0),w,axis(a,shift*.70,py,pz),'pat');
-    const collision=w>.85?Math.max(a.rig().headPenetration(s),a.rig().headPenetration(s,r.space)):0;
-    const score=error+collision*3;
-    if(score<best){best=score;bestPose=a.rig().capture()}
-    if(collision<.003&&error<.025)break;
+   const a=actors[0],b=actors[1],r=rigs[1],s=inner[0],shift=s==='left'?1:-1;
+   // Both actors remain upright. Touch the reachable upper side of the actual
+   // head instead of lowering the recipient to an adult-proportion arm.
+   const ar=a.rig();ar.rotate('spine',.03,0,-shift*.05,w);ar.rotate('neck',-.06,0,shift*.20,w);ar.rotate('head',-.04,0,shift*.18,w);
+   ar.rotate(s+'Shoulder',0,0,shift*.20,w);
+   const prior=ar.capture();let best=Infinity,bestPose=null;
+   const candidates=[[.005,0,1,1],[.025,0,1,1],[-.015,0,1,1],[.005,.04,1,1],[-.035,0,1,1]];
+   for(const [dy,dz,px,pz] of candidates){
+    ar.mixPose(prior,0);
+    const target=r.space?.sideSurface(-shift,dy,dz)??r.headSurface('headCenter').add(axis(b,-shift*.15,dy,dz));
+    target.add(axis(b,-shift*.035,.012,.006+.007*Math.sin(t*4)));
+    const error=palm(a,s,target,axis(a,shift*.03,.98,.12),axis(a,shift*.98,-.12,0),w,axis(a,shift*px,-.5,pz),'pat');
+    const collision=w>.85?Math.max(ar.headPenetration(s),ar.headPenetration(s,r.space)):0;
+    const body=w>.85?Math.max(ar.bodyPenetration(s),ar.bodyPenetration(s,r.space,true)):0;
+    const score=error+collision*7+body*4;
+    if(score<best){best=score;bestPose=ar.capture()}
+    if(collision<.003&&body<.003&&error<.025)break;
    }
    if(bestPose)a.rig().mixPose(bestPose,0);errors.push(best);
   }

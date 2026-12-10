@@ -1,11 +1,11 @@
 import {poseChanged} from './power-policy.mjs?v=1';
 import {actionLabel} from './pair-catalog.mjs?v=4';
-import {installHomeHUD} from './home-hud.mjs?v=10';
+import {installHomeHUD} from './home-hud.mjs?v=11';
 import {installPreparedResources} from './prepared-resources.mjs?v=1';
 import {attachIslandOrientation} from './island-orientation.mjs?v=1';
 import {readActorPose} from './avatar-navigation.mjs';
 import {readHousehold,invite,leave,guestActions,planFromChat,enteredHousehold,residenceEvent} from './household.mjs?v=8';
-import {createPartyRuntime} from './party-runtime.mjs?v=15';
+import {createPartyRuntime} from './party-runtime.mjs?v=16';
 import {useAnimal,species} from './animals-state.mjs?v=26';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
 import {lifeContext,activityPlan} from '../role-life.mjs?v=3';
@@ -14,7 +14,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=58';
+import {mountIsland} from './scene.mjs?v=59';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=7';
 import {attachOutdoor} from './outdoor-ui.mjs?v=11';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=32';
@@ -53,6 +53,9 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  let island=readIsland(home,defaultQuality),world,party,harvest,building,interactions,outdoor,furniture,saving=false,firstPerson=false,viewMode='overview';
  const primaryKey=identity?.list()[0]?.key??'primary';
  const poseKey='be-home-pose-v1:'+primaryKey+':'+island.seed+':'+(island.map??'legacy');
+ // Position-only exit journal: never overwrite changes made to an animal
+ // since the saved island snapshot (e.g. deletion, relocation, or purchase).
+ try{const cached=JSON.parse(localStorage.getItem(poseKey+':animals')||'null');if(cached){const rows=island.outdoor.animals.map(a=>{const c=cached[a.id];return c&&a.x===c.from.x&&a.z===c.from.z?{...a,...c.to}:a});island={...island,outdoor:{...island.outdoor,animals:rows}}}}catch{}
  const rawHousehold=home?.island?.household;
  const entry=enteredHousehold(rawHousehold);island={...island,household:entry.household};
  try{const cached=JSON.parse(localStorage.getItem(poseKey+':residents')||'{}');for(const [k,m] of Object.entries(island.household.members))if(cached[k]?.kind===m.kind&&cached[k]?.joined===m.joined&&cached[k]?.updated>=m.updated)island.household.members[k]={...m,position:cached[k].position,activity:cached[k].activity,updated:cached[k].updated}}catch{}
@@ -470,7 +473,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    const updated={...home,island:next};
    await save(updated);
    const oldRoster=island.household;home=updated;island=next;queueTransitions(oldRoster,island.household);
-   if(!signal.aborted)world.apply(next,events,options);
+   if(!signal.aborted&&!options?.persistOnly)world.apply(next,events,options);
   }finally{saving=false;void flushResidence()}
  }
  function currentPose(){return world?.standingPose(primaryKey)??null}
@@ -598,7 +601,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    const h=party?.snapshot(),previous=island.household?.members??{};
    const residentChanged=h&&Object.entries(h.members??{}).some(([key,m])=>!previous[key]||poseChanged(m.position,previous[key].position,.15)||m.activity!==previous[key].activity);
    const animalChanged=next.outdoor.animals.some((a,i)=>!old[i]||Math.hypot(a.x-old[i].x,a.z-old[i].z)>.18);
-   if(force||p&&poseChanged(p,q,.15)||animalChanged||residentChanged)return commitIsland({...next,...(h?{household:h}:{})},[]);
+   if(force||p&&poseChanged(p,q,.15)||animalChanged||residentChanged)return commitIsland({...next,...(h?{household:h}:{})},[],{persistOnly:true});
    return null;
   }
   const rememberAnimals=setInterval(()=>{
@@ -606,10 +609,13 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    saveAnimalPositions()?.catch(()=>{});
   },30000);
   const back=stage.querySelector('[data-island-back]'),exit=back.onclick;
-  back.onclick=async()=>{
-   back.disabled=true;
-   try{await saveAnimalPositions(true)}catch{}
-   if(!signal.aborted)exit();
+  back.onclick=()=>{
+   if(signal.aborted)return;back.disabled=true;
+   // The original handler serialized the complete chat database and then
+   // rebuilt the 3D scene immediately before destroying it. Neither is needed
+   // for SPA navigation; save the small position journal before disposal.
+   try{world.setPaused(true);closeEntry();const next=world.snapshotAnimals(island),rows={};for(const a of next.outdoor.animals){const old=(home.island?.outdoor?.animals??island.outdoor.animals).find(b=>b.id===a.id);if(old)rows[a.id]={from:{x:old.x,z:old.z},to:{x:a.x,z:a.z,y:a.y}}}localStorage.setItem(poseKey+':animals',JSON.stringify(rows))}catch(e){console.warn('家园退出位置缓存',e.message)}
+   exit();
   };
   signal.addEventListener('abort',()=>clearInterval(rememberAnimals),{once:true});
   await restoreDeviceAvatar();if(signal.aborted)return;
