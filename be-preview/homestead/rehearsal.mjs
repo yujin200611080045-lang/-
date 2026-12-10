@@ -1,8 +1,8 @@
 import {ease} from './motion-rig.mjs?v=9';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {pairSpacing} from './pair-spacing.mjs?v=4';
-import {pairSpec,photoPoses} from './pair-catalog.mjs?v=4';
-export {soloPhotoPoses as soloTrials} from './pair-catalog.mjs?v=4';
+import {pairSpacing} from './pair-spacing.mjs?v=5';
+import {pairSpec,photoPoses} from './pair-catalog.mjs?v=5';
+export {soloPhotoPoses as soloTrials} from './pair-catalog.mjs?v=5';
 export const pairTrials=photoPoses;
 export function flatTrialOrigin(world,origins,dimensions){
  const limit=world.terrain.exploreRadius??150;
@@ -26,8 +26,8 @@ export function trialFormation(origin,heights,config,t){
  return heights.map((_,i)=>{
   const open=['hug','rear-hug'].includes(spec?.motion)? .12*(1-ease((t-.1)/.8)*(1-ease((t-(spec?.duration??3.2))/.55))):0;
   const offset=heights.length===1?0:(i-.5)*(spacing+open)+(spec?.motion==='invite-hug'&&i===1?.42*Math.max(0,1-t/1.35):0);
-  const stagger=['hug','rear-hug'].includes(spec?.motion)?(i-.5)*(spec.motion==='hug'?-.068:0):0;
-  return {...origin,x:origin.x+Math.cos(yaw)*stagger+Math.sin(bearing+turn)*offset+Math.sin(yaw)*travel,z:origin.z-Math.sin(yaw)*stagger+Math.cos(bearing+turn)*offset+Math.cos(yaw)*travel,yaw:yaw+turn+(i&&!side&&!rear?Math.PI:0)+(rear?Math.PI:0)};
+  const stagger=(i-.5)*(spec?.motion==='hug'?-.068:0);
+  return {...origin,x:origin.x+Math.cos(yaw)*stagger+Math.sin(bearing+turn)*offset+Math.sin(yaw)*travel,z:origin.z-Math.sin(yaw)*stagger+Math.cos(bearing+turn)*offset+Math.cos(yaw)*travel,yaw:yaw+turn+(i&&!side&&!rear?Math.PI:0)+(rear?Math.PI:0)+(spec?.motion==='pat'?(i?-1:1)*.92:0)};
  });
 }
 

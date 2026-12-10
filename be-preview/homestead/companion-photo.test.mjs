@@ -8,7 +8,7 @@ test('all ten companionship actions and seven distinct photo poses are available
 test('side-by-side and follow positions preserve floors and respect direction',()=>{
  const p={at:{x:0,z:0,feet:3},yaw:Math.PI/2},g={at:{x:-1,z:-1,feet:3}};
  const a=companionTarget(p,g,'跟随玩家'),b=companionTarget(p,g,'并肩行走');
- assert.ok(a.x< -1);assert.equal(b.feet,3);assert.ok(Math.abs(b.z)>.8);assert.ok(Math.abs(b.x)<.001);
+ assert.ok(a.x< -1);assert.equal(b.feet,3);assert.ok(Math.abs(b.z)>.46&&Math.abs(b.z)<.70);assert.ok(Math.abs(b.x)<.001);
 });
 test('companion uses reachable route, does not teleport, can end while moving',()=>{
  let target=null,stopped=0,handKeys=null;
