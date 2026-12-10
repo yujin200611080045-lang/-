@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
+const html=read('lab.html'),boot=read('phone-boot.mjs');
+const slice=(source,start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+function clock(){
+ let next=0;const tasks=new Map();
+ return {tasks,setTimeout(fn,delay){const id=++next;tasks.set(id,{fn,delay});return id},clearTimeout(id){tasks.delete(id)}};
+}
+test('desktop clock schedules only while visible at minute boundary, cancels on leaving',()=>{
+ const c=clock(),context=vm.createContext({...c,Date:{now:()=>120012},beHomeClockTimer:0,view:'home',document:{hidden:false,addEventListener(){}},beHomeClock(){context.draws++},draws:0});
+ vm.runInContext(slice(html,'function beScheduleHomeClock(){','function beHomePlaceholder'),context);
+ vm.runInContext('beScheduleHomeClock()',context);
+ assert.equal(context.draws,1);assert.equal(c.tasks.size,1);
+ assert.equal([...c.tasks.values()][0].delay,60008);
+ context.view='settings';vm.runInContext('beScheduleHomeClock()',context);
+ assert.equal(c.tasks.size,0);assert.equal(context.draws,1);
+ context.view='home';context.document.hidden=true;vm.runInContext('beScheduleHomeClock()',context);
+ assert.equal(c.tasks.size,0);
+ context.document.hidden=false;vm.runInContext('beScheduleHomeClock()',context);
+ assert.equal(c.tasks.size,1);assert.equal(context.draws,2);
+});
+test('generation timer is active only for visible running notice and stops immediately on completion',()=>{
+ const c=clock(),element={hidden:true,dataset:{},querySelector(){return {}}};
+ const context=vm.createContext({...c,Date,view:'settings',document:{hidden:false,getElementById:()=>element},generationNotice:null});
+ vm.runInContext(slice(html,'function showGeneration(','function requestLabel('),context);
+ vm.runInContext("showGeneration('test')",context);
+ assert.equal(c.tasks.size,1);assert.equal(element.hidden,false);
+ vm.runInContext("finishGeneration('ok')",context);
+ assert.equal(c.tasks.size,0);assert.equal(element.dataset.state,'ok');
+ context.view='chat';vm.runInContext("showGeneration('test')",context);
+ assert.equal(c.tasks.size,0);assert.equal(element.hidden,true);
+ context.view='home';context.document.hidden=true;vm.runInContext('paintGeneration()',context);assert.equal(c.tasks.size,0);
+ context.document.hidden=false;vm.runInContext('paintGeneration()',context);assert.equal(c.tasks.size,1);
+});
+test('local saves remain immediate; repeated snapshots coalesce and identical saved data does not upload twice',async()=>{
+ const c=clock(),uploads=[],saved=[];
+ const ctx=vm.createContext({...c,window:{},row:{raw:'initial',dirty:false,cloudRev:0},pending:0,tail:Promise.resolve(),syncTimer:undefined,syncJob:undefined,bothEdited:false,lastSyncAt:0,Date,
+  saveRow:async row=>{saved.push(row.raw);return row},cloudCopy:x=>x,api:async(path,o)=>{if(o?.method==='PUT')uploads.push(o.raw);return {revision:uploads.length}},report(){},location:{},setToken(){}});
+ vm.runInContext(slice(boot,'async function enqueue(','async function resolveConflict'),ctx);
+ vm.runInContext(slice(boot,'window.__bePersist=','window.addEventListener(\'storage\''),ctx);
+ for(const raw of ['a','b','c'])await ctx.window.__bePersist(raw);
+ assert.deepEqual(saved,['a','b','c']);assert.equal(uploads.length,0);
+ assert.equal(c.tasks.size,1);assert.equal([...c.tasks.values()][0].delay,3000);
+ await vm.runInContext('sync()',ctx);
+ assert.deepEqual(uploads,['c']);assert.equal(ctx.row.dirty,false);
+ await ctx.window.__bePersist('c');assert.equal(c.tasks.size,0);
+ assert.deepEqual(saved,['a','b','c','c']); // last write commits cloud revision
+ ctx.window.__beAppBusy=()=>true;await ctx.window.__bePersist('d');await vm.runInContext('sync()',ctx);
+ assert.equal([...c.tasks.values()][0].delay,5000);assert.deepEqual(uploads,['c']);
+ ctx.window.__beAppBusy=()=>false;await vm.runInContext('sync()',ctx);
+ assert.deepEqual(uploads,['c','d']);
+});

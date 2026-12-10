@@ -62,7 +62,7 @@ const readable=value=>value==null?'未知':typeof value==='object'?JSON.stringif
 
 export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,exportExperiment,reflect,reflectionPlan,reflectionStatus}){
  let running=false,reflectionRefresh=null;
- const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}reflectionRefresh?.()},1000);
+ const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}if(!document.hidden)reflectionRefresh?.()},3000);
  async function action(work,status){
   if(running)return;
   running=true;

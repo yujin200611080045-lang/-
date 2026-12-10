@@ -3,15 +3,15 @@ import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=2';
 import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=4';
 import * as roleLife from './role-life.mjs?v=3';
-import { createMusicApp } from './music-app.mjs?v=10';
+import { createMusicApp } from './music-app.mjs?v=11';
 import { createReadingApp } from './reading-app.mjs?v=1';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=3';
 import * as memorySummary from './memory-summary.mjs?v=2';
 import {initializationMessages} from './cognitive-initialization.mjs?v=1';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=14';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=15';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=16';
 import * as chatContrast from './chat-contrast.mjs?v=14';
-import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
+import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=2';
 import { normalizeLook } from './avatar-look.mjs?v=8';
 import * as desktop from './phone-desktop.mjs?v=36';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=3';
@@ -74,7 +74,7 @@ try {
 
  let row=await read()||{localRevision:0,cloudRev:0,dirty:false,raw:null};
  const legacy=user.owner?((await read('main'))?.raw||localStorage.getItem('be-lab-v050')):null;
- let tail=Promise.resolve(), pending=0, syncJob, syncTimer;
+ let tail=Promise.resolve(), pending=0, syncJob, syncTimer, lastSyncAt=0;
  let bothEdited=false;
  let status='尚未同步';
  const report=(message,conflict=false)=>{
@@ -87,7 +87,7 @@ try {
 
  async function enqueue(edit,options){
   pending++;
-  const job=tail.then(async()=>{row=await saveRow(edit(row),options)});
+  const job=tail.then(async()=>{const next=edit(row);if(next!==row)row=await saveRow(next,options)});
   tail=job.catch(()=>{});
   try{await job}
   finally{pending--}
@@ -95,17 +95,19 @@ try {
  function busy(){
   return pending>0||window.__beAppBusy?.();
  }
- function schedule(){
+ function schedule(delay=3000){
   clearTimeout(syncTimer);
-  syncTimer=setTimeout(()=>sync(),700);
+  syncTimer=setTimeout(()=>{syncTimer=undefined;void sync()},delay);
  }
  async function sync(manual=false){
   if(syncJob)return syncJob;
+  if(!manual&&bothEdited)return;
   if(busy()){
-   if(!manual&&row.dirty)schedule();
+   if(!manual&&row.dirty&&!bothEdited)schedule(5000);
    if(manual)throw Error('当前操作还没保存，请稍后再同步');
    return;
   }
+  clearTimeout(syncTimer);syncTimer=undefined;lastSyncAt=Date.now();
   syncJob=(async()=>{
    try{
     if(row.dirty){
@@ -193,14 +195,16 @@ try {
  window.__beWaitForStore=()=>tail;
  window.__beReadStoredRaw=async()=>{await tail;return (await read())?.raw??null};
  window.__bePersist=async raw=>{
-  await enqueue(current=>({...current,raw,dirty:true}));
-  if(!bothEdited)schedule();
+  await enqueue(current=>current.raw===raw?current:{...current,raw,dirty:true});
+  if(row.dirty&&!bothEdited)schedule();
  };
  window.addEventListener('storage',event=>{if(event.key==='be-phone-session-v1')location.reload()});
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
  window.addEventListener('online',()=>sync());
- window.addEventListener('focus',()=>sync());
- window.setInterval(()=>{if(!document.hidden&&!bothEdited)sync()},15000);
+ const foregroundSync=()=>{if(!document.hidden&&!bothEdited&&Date.now()-lastSyncAt>=15000)void sync()};
+ window.addEventListener('focus',foregroundSync);
+ document.addEventListener('visibilitychange',foregroundSync);
+ window.setInterval(foregroundSync,60000);
  window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=''}});
 
  let scriptError;
@@ -219,7 +223,8 @@ try {
  window.__beInitOpening();
  shell.textContent='';
  shell.style.display='none';
- if(!bothEdited)sync();
+ lastSyncAt=Date.now();
+ if(!bothEdited&&row.dirty)sync();
 }catch(e){
  main.hidden=true;
  shell.textContent='';

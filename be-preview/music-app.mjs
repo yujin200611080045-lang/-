@@ -186,8 +186,9 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
   lyricBox=el('p',undefined,'beMusicLyric');nowBox.append(lyricBox);tick();
  }
  function syncFloat(){floating.update({visible:!disposed&&!active&&everPlayed,track:current,playing:!!current&&!player.paused,line:lyrics[lyricAt(lyrics,player.currentTime)]?.text||''})}
- function tick(){syncFloat();if(!active||!progress?.isConnected)return;let d=Number.isFinite(player.duration)?player.duration:0;seek.max=String(d||1);seek.disabled=!d;seek.value=String(player.currentTime||0);progress.textContent=formatMusicTime(player.currentTime)+' / '+formatMusicTime(d);playButton.textContent=player.paused?'播放':'暂停';lyricBox.textContent=lyrics[lyricAt(lyrics,player.currentTime)]?.text||(current?.source==='netease'?'暂无同步歌词':'');}
+ function tick(){if(document.hidden)return;syncFloat();if(!active||!progress?.isConnected)return;const d=Number.isFinite(player.duration)?player.duration:0,time=player.currentTime||0;const max=String(d||1);if(seek.max!==max)seek.max=max;if(seek.disabled!==!d)seek.disabled=!d;if(Math.abs(Number(seek.value)-time)>=.5)seek.value=String(time);const set=(node,value)=>{if(node.textContent!==value)node.textContent=value};set(progress,formatMusicTime(time)+' / '+formatMusicTime(d));set(playButton,player.paused?'播放':'暂停');set(lyricBox,lyrics[lyricAt(lyrics,time)]?.text||(current?.source==='netease'?'暂无同步歌词':''));}
  ['timeupdate','durationchange','pause','loadedmetadata','seeked','ended'].forEach(e=>player.addEventListener(e,tick));
+ document.addEventListener('visibilitychange',tick);
  player.addEventListener('play',()=>{everPlayed=true;tick()});
  player.addEventListener('ended',()=>step(1));player.addEventListener('error',()=>{if(current&&player.src)report('歌曲无法播放，可能是来源权限或网络限制')});
  if('mediaSession'in navigator){for(const [action,fn] of Object.entries({play:toggle,pause:()=>player.pause(),nexttrack:()=>step(1),previoustrack:()=>step(-1)})){try{navigator.mediaSession.setActionHandler(action,fn)}catch{}}}
@@ -264,7 +265,7 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
    root.append(top,form,loginBox,tabs,statusBox,resultsBox,nowBox);shell.replaceChildren(root);drawPage();renderResults();renderNow();if(pendingQr&&pendingQr.until>Date.now()){showQr();pollQr()}else{stopQr();status()}
   },
   unmount(){active=false;syncFloat();searchId++;libraryBusy=false;stopQr({forget:false});root=null;resultsBox=null;nowBox=null;statusBox=null;loginBox=null;},
-  dispose(){disposed=true;this.unmount();playId++;current=null;player.pause();player.removeAttribute('src');player.load();floating.dispose()},
+  dispose(){disposed=true;document.removeEventListener('visibilitychange',tick);this.unmount();playId++;current=null;player.pause();player.removeAttribute('src');player.load();floating.dispose()},
   getState(){return {track:current,playing:!!current&&!player.paused,time:player.currentTime,duration:Number.isFinite(player.duration)?player.duration:0}},
  };
 }
