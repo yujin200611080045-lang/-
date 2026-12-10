@@ -1,0 +1,32 @@
+#shell .beMultiplayer{box-sizing:border-box;min-height:100%;width:100%;max-width:620px;margin:auto;padding:max(16px,env(safe-area-inset-top)) 18px max(26px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;color:inherit}
+#shell .beMultiplayer *{box-sizing:border-box}
+#shell .beMpTop,#shell .beMpNav,#shell .beMpChatHead,#shell .beMpSearch,#shell .beMpPerson,#shell .beMpActions,#shell .beMpCompose{display:flex;align-items:center;gap:10px}
+#shell .beMpTop{justify-content:space-between}
+#shell .beMpTop h1{font-size:18px;font-weight:600;margin:0}
+#shell .beMultiplayer button{margin:0;width:auto;min-height:36px;padding:8px 12px;border:0;border-radius:16px;background:rgba(127,127,127,.10);color:inherit;box-shadow:none;font-size:14px}
+#shell .beMpNav{justify-content:space-around}
+#shell .beMpNav button{flex:1;background:transparent}
+#shell .beMpNav [aria-pressed=true]{background:rgba(127,127,127,.16);font-weight:600}
+#shell .beMultiplayer label{display:flex;flex-direction:column;gap:6px;font-size:14px}
+#shell .beMultiplayer input:not([type=checkbox]),#shell .beMultiplayer textarea,#shell .beMultiplayer select{min-width:0;width:100%;padding:10px 12px;border:0;border-radius:17px;box-shadow:none;background:rgba(127,127,127,.10);color:inherit;font-size:16px;outline-offset:2px}
+#shell .beMpSearch input{flex:1}
+#shell .beMpBody{display:flex;flex-direction:column;gap:14px;min-width:0}
+#shell .beMpBody h3{font-size:14px;font-weight:600;margin:12px 0 0;opacity:.75}
+#shell .beMpPerson{padding:9px 2px;min-height:50px}
+#shell .beMpInfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}
+#shell .beMpInfo strong{font-size:16px;font-weight:550}
+#shell .beMpInfo small,#shell .beMpHint,#shell .beMpEmpty,#shell .beMultiplayerStatus{font-size:13px;opacity:.72;line-height:1.5;margin:0;overflow-wrap:anywhere}
+#shell .beMultiplayerStatus:empty{display:none}
+#shell .beMpAvatar{width:43px;height:43px;border-radius:50%;display:grid;place-items:center;background:rgba(127,127,127,.12);font-size:18px;flex:none}
+#shell .beMpActions{flex-wrap:wrap;justify-content:flex-end}
+#shell .beMpForm{display:flex;flex-direction:column;gap:12px;padding:14px 0}
+#shell .beMpForm label:has(input[type=checkbox]){flex-direction:row;align-items:center;justify-content:space-between}
+#shell .beMpChat{flex:1;min-height:0}
+#shell .beMpChatHead{justify-content:space-between}
+#shell .beMpMessages{min-height:180px;max-height:52dvh;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:14px;padding:8px 0}
+#shell .beMpMessage{align-self:flex-start;max-width:85%;display:flex;flex-direction:column;gap:3px}
+#shell .beMpMessage.mine{align-self:flex-end;align-items:flex-end}
+#shell .beMpMessage small{font-size:12px;opacity:.7}
+#shell .beMpMessage p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5;padding:7px 12px;margin:0;border-radius:16px;background:radial-gradient(ellipse,rgba(127,127,127,.16),rgba(127,127,127,.045) 74%,transparent)}
+#shell .beMpCompose{flex-wrap:wrap;justify-content:flex-end;padding-bottom:8px}
+#shell .beMpCompose textarea{flex-basis:100%;resize:vertical}
