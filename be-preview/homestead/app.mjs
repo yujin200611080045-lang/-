@@ -1,6 +1,6 @@
 import {poseChanged} from './power-policy.mjs?v=1';
 import {actionLabel} from './pair-catalog.mjs?v=5';
-import {installHomeHUD} from './home-hud.mjs?v=13';
+import {installHomeHUD} from './home-hud.mjs?v=14';
 import {installPreparedResources} from './prepared-resources.mjs?v=1';
 import {attachIslandOrientation} from './island-orientation.mjs?v=1';
 import {readActorPose} from './avatar-navigation.mjs';
@@ -14,7 +14,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=61';
+import {mountIsland} from './scene.mjs?v=62';
 import {rememberMochi,restoreMochi,forgetMochi,rememberPig,restorePig,forgetPig,rememberHair,restoreHair,forgetHair} from './mochi-device.mjs?v=7';
 import {attachOutdoor} from './outdoor-ui.mjs?v=11';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=32';
@@ -286,7 +286,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   view.textContent=next==='overview'?'俯视 ▾':next==='first'?'第一人称 ▾':'第三人称 ▾';
   view.setAttribute('aria-label','当前'+view.textContent+'，切换视角');
   joystick.hidden=decorate.hidden=!firstPerson;runButton.hidden=!firstPerson;
-  reset.title=firstPerson?'恢复跟随镜头':'恢复默认视角';reset.setAttribute('aria-label',reset.title);
+  reset.title=firstPerson?'恢复跟随镜头':'恢复默认视角';reset.setAttribute('aria-label',reset.title);reset.textContent=firstPerson?'恢复镜头':'恢复视角';
   canvas.setAttribute('aria-label',next==='overview'?'岛屿俯视，拖动平移，双指缩放。':next==='first'?'第一人称，左下摇杆移动、拖动画面转头。':'第三人称，左下摇杆移动，右侧拖动旋转镜头，双指缩放。');
   canvas.focus({preventScroll:true});
  }
@@ -417,6 +417,12 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  photoButton.onclick=()=>{dialog.close();void hud?.openPhoto()};
  form.querySelector('[data-island-cancel]').onclick=()=>dialog.close();
  dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()},{signal});
+ // Only a real tap on the modal backdrop dismisses unsaved settings. Touches
+ // on form padding, sliders or a drag released outside do not close it.
+ const outsideDialog=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
+ let backdropPress=false;
+ dialog.addEventListener('pointerdown',e=>{backdropPress=outsideDialog(e)},{signal});
+ dialog.addEventListener('click',e=>{if(backdropPress&&outsideDialog(e)&&!saving)dialog.close();backdropPress=false},{signal});
  dialog.addEventListener('close',()=>{
   resetClear();
   householdDraft=readHousehold(island.household);renderHousehold();

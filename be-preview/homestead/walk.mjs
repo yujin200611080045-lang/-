@@ -10,10 +10,19 @@ const keyActions=new Map([
  ['w','forward'],['arrowup','forward'],['s','back'],['arrowdown','back'],
  ['a','left'],['d','right'],['arrowleft','turnLeft'],['arrowright','turnRight'],
 ]);
+// The start point is local to the movement zone, so forced rotation and
+// actual landscape use the same direction mapping.
+export function inStickZone(x,y,width,height){return width>0&&height>0&&x>=0&&y>=0&&x<=width&&y<=height}
+export function floatingStickAxes(x,y,origin,radius){
+ const dx=(x-origin[0])/radius,dy=(y-origin[1])/radius;
+ const length=Math.hypot(dx,dy),gain=clamp((length-.12)/.88,0,1)**1.45;
+ return length?[dx/length*gain,-dy/length*gain]:[0,0];
+}
 export function createWalkingCamera(stage,world,signal,allowSingle,initialSettings){
  const canvas=stage.querySelector('canvas');
  const joystick=stage.querySelector('[data-island-walk]');
- const knob=joystick.querySelector('span');
+ const stick=joystick.querySelector('[data-walk-stick]'),knob=stick.querySelector('span');
+ let stickOrigin=null,stickRadius=1;
  const camera=new THREE.PerspectiveCamera(walkDefaults.fov,1,.075,154);
  const keys=new Set(),look=new THREE.Vector3(),lookPointers=new Map();
  let active=false,movePointer,axisX=0,axisY=0,dirty=true,third=false,actor=null,running=false,paceMode='walk',distance=3.4,arm=3.4,manualMoving=false;
@@ -62,6 +71,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   stop();
  }
  function resize(width,height){
+  if(movePointer!==undefined&&Math.abs(camera.aspect-width/height)>.0001)centerStick();
   camera.aspect=width/height;
   updateFov();
  }
@@ -153,8 +163,9 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   return {x,z,feet,zoom:third?arm:0,firstPerson:!third,thirdPerson:third,yaw,facing:Math.round(yaw/(Math.PI/4)+8)%8};
  }
  function centerStick(){
-  axisX=0;axisY=0;movePointer=undefined;
-  knob.style.transform='';
+  const pointer=movePointer;axisX=0;axisY=0;movePointer=undefined;stickOrigin=null;
+  delete joystick.dataset.active;knob.style.transform='';
+  if(pointer!==undefined&&canvas.hasPointerCapture(pointer))canvas.releasePointerCapture(pointer);
  }
  function stop(){pendingX=pendingY=0;keys.clear();lookPointers.clear();centerStick();vx=vz=0;manualMoving=false;actor?.endDrive()}
  function setActive(value){active=value;stop();dirty=true}
@@ -173,11 +184,21 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
 
  function listen(element,type,handler){element.addEventListener(type,handler,{signal})}
  listen(canvas,'pointerdown',event=>{
-  if(!active||lookPointers.size===2||event.button!==0)return;
+  if(!active||event.button!==0)return;
+  if(movePointer===undefined&&!joystick.hidden&&getComputedStyle(joystick).visibility==='visible'){
+   const [x,y]=localPoint(joystick,event.clientX,event.clientY);
+   if(inStickZone(x,y,joystick.clientWidth,joystick.clientHeight)){
+    movePointer=event.pointerId;stickOrigin=[x,y];stick.style.left=x+'px';stick.style.top=y+'px';
+    joystick.dataset.active='true';stickRadius=Math.max(1,stick.clientWidth*.35);
+    canvas.setPointerCapture(event.pointerId);return;
+   }
+  }
+  if(lookPointers.size===2)return;
   canvas.setPointerCapture(event.pointerId);
   lookPointers.set(event.pointerId,localPoint(canvas,event.clientX,event.clientY));
  });
  listen(canvas,'pointermove',event=>{
+  if(event.pointerId===movePointer){moveStick(event);return}
   const before=lookPointers.get(event.pointerId);
   if(!before)return;
   const after=localPoint(canvas,event.clientX,event.clientY);
@@ -198,24 +219,14 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
   pendingX+=dx*.5-twist*112;pendingY+=dy*.5;
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture']){
-  listen(canvas,type,event=>lookPointers.delete(event.pointerId));
-  listen(joystick,type,event=>{if(event.pointerId===movePointer)centerStick()});
+  listen(canvas,type,event=>{lookPointers.delete(event.pointerId);if(event.pointerId===movePointer)centerStick()});
  }
  function moveStick(event){
-  const [x,y]=localPoint(joystick,event.clientX,event.clientY),radius=joystick.clientWidth*.35;
-  const dx=(x-joystick.clientWidth/2)/radius;
-  const dy=(y-joystick.clientHeight/2)/radius;
-  const length=Math.hypot(dx,dy),gain=clamp((length-.12)/.88,0,1)**1.45;
-  axisX=length?dx/length*gain:0;axisY=length?-dy/length*gain:0;
-  knob.style.transform='translate('+axisX*radius+'px,'+(-axisY*radius)+'px)';
+  if(!stickOrigin)return;
+  const [x,y]=localPoint(joystick,event.clientX,event.clientY);
+  [axisX,axisY]=floatingStickAxes(x,y,stickOrigin,stickRadius);
+  knob.style.transform='translate('+axisX*stickRadius+'px,'+(-axisY*stickRadius)+'px)';
  }
- listen(joystick,'pointerdown',event=>{
-  if(!active||movePointer!==undefined||event.button!==0)return;
-  event.preventDefault();
-  joystick.setPointerCapture(event.pointerId);
-  movePointer=event.pointerId;moveStick(event);
- });
- listen(joystick,'pointermove',event=>{if(event.pointerId===movePointer)moveStick(event)});
  listen(canvas,'keydown',event=>{
   if(!active)return;
   const key=event.key.toLowerCase();

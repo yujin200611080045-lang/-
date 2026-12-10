@@ -13,25 +13,26 @@ export function installHomeHUD({stage,identity,primary,world,party,roster,invite
  const nav=stage.querySelector('nav > div'),view=stage.querySelector('[data-island-view-switch]');
  const menu=el('button','更多 ···'),inviteButton=el('button','邀请角色'),restore=el('button','显示界面','beHomeRestore');
  for(const b of [menu,inviteButton,restore])b.type='button';
- const drawer=el('section','','beHomeDrawer');drawer.hidden=true;restore.hidden=true;stage.append(drawer,restore);
+ const drawer=el('section','','beHomeDrawer'),dismiss=el('div','','beHomeDismiss');drawer.hidden=true;dismiss.hidden=true;dismiss.setAttribute('aria-hidden','true');restore.hidden=true;stage.append(dismiss,drawer,restore);
  // Move the existing controls rather than duplicate them; existing handlers are preserved.
  nav.replaceChildren(view,inviteButton,menu);inviteButton.hidden=!identity;
  let trial=null,trialBusy=false,trialToken=0;let poseRequest=0,poseBusy=false,poseSession=null,photoTab='pose',photoControls=null;let kind='',selected=null,photo=null,previousView='third',capturing=false,urls=[],pendingPhoto=null,albumOffset=0;
  function clean(){for(const url of urls)URL.revokeObjectURL(url);urls=[]}
- function close(){photoControls=null;clean();drawer.hidden=true;drawer.replaceChildren();delete stage.dataset.homeDrawer;kind='';menu.setAttribute('aria-expanded','false');inviteButton.setAttribute('aria-expanded','false')}
- function open(name,title){if(kind===name&&!drawer.hidden){close();return false}close();if(name!=='photo'&&!(name==='album'&&photo))closePanels();kind=name;drawer.hidden=false;stage.dataset.homeDrawer=name;const row=el('div','','beHomeGrid');row.append(el('strong',title),button('收起',close));drawer.append(row);return true}
+ function close(){photoControls=null;clean();drawer.hidden=true;dismiss.hidden=true;drawer.replaceChildren();delete stage.dataset.homeDrawer;kind='';menu.setAttribute('aria-expanded','false');inviteButton.setAttribute('aria-expanded','false')}
+ function open(name,title){if(kind===name&&!drawer.hidden){close();return false}close();if(name!=='photo'&&!(name==='album'&&photo))closePanels();kind=name;drawer.hidden=false;dismiss.hidden=name!=='menu';stage.dataset.homeDrawer=name;const row=el('div','','beHomeGrid');row.append(el('strong',title),button('收起',close));drawer.append(row);return true}
  function button(text,fn){const b=el('button',text);b.type='button';b.onclick=async()=>{try{await fn()}catch(e){notice(e.message)}};return b}
  function grid(){const g=el('div','','beHomeGrid');drawer.append(g);return g}
  function select(options,change,value){const s=el('select');for(const [key,name] of options)s.add(new Option(name,key));if(value!==undefined)s.value=value;s.onchange=async()=>{try{await change(s.value)}catch(e){notice(e.message)}};return s}
  function label(name,control){const l=el('label',name);l.append(control);(kind==='photo'&&photoControls?photoControls:drawer).append(l);return control}
  function range(name,min,max,step,value,change){const r=el('input');r.type='range';r.min=min;r.max=max;r.step=step;r.value=value;r.oninput=()=>change(+r.value);label(name,r);}
- function menuOpen(){if(!open('menu','家园操作'))return;menu.setAttribute('aria-expanded','true');const g=grid();
+ function menuOpen(){if(!open('menu','家园操作'))return;world()?.stopWalking();menu.setAttribute('aria-expanded','true');const g=grid();
   g.append(settings,orientation,reset,decorate);g.append(button('定位自己',()=>{close();locator.querySelector('[data-locate-self]').click()}),button('定位角色',()=>{close();openInvite()}),button('摄影',()=>startPhoto()),button('家园相册',album),button('沉浸模式',()=>{close();stage.classList.add('beHomeImmersive');restore.hidden=false}));
   // Existing buttons are in the drawer and close it after use.
   
  }
  drawer.addEventListener('click',e=>{if([settings,orientation,reset,decorate].includes(e.target.closest('button')))close()},{signal});
  restore.onclick=()=>{stage.classList.remove('beHomeImmersive');restore.hidden=true};
+ dismiss.onclick=close;
  menu.onclick=menuOpen;
  function cards(){return identity?.list().filter(p=>p.kind==='card')??[]}
  function openInvite(key){if(typeof key==='string'){selected=key;kind=''}if(!open('invite','邀请角色 · 一起生活'))return;inviteButton.setAttribute('aria-expanded','true');

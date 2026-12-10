@@ -27,22 +27,24 @@ html:has(#shell > .beIsland){background:#aecfd1}
 #shell .beIsland dialog textarea{resize:vertical}
 #shell .beIsland dialog [role=status]:empty{display:none}
 #shell .beIsland .beIslandActions{display:flex;gap:8px}
+/* A floating movement pad. The invisible region describes valid start
+   locations; the visual is only mounted in view while a finger is down. */
 #shell .beIsland [data-island-walk]:not([hidden]){
  position:absolute;z-index:1;
- left:max(19px,calc(env(safe-area-inset-left) + 12px));
- bottom:max(25px,calc(var(--be-safe-bottom,0px) + 16px));
- width:102px;height:102px;box-sizing:border-box;display:grid;place-items:center;
- border-radius:50%;border:1px solid #f5f9e7b0;background:#203f3440;
- box-shadow:inset 0 0 24px #1a362d3b,0 3px 14px #20352d35;
- touch-action:none;user-select:none;cursor:grab;
+ left:max(56px,calc(var(--hud-left,0px) + 48px));
+ bottom:max(66px,calc(var(--hud-bottom,0px) + 50px));
+ width:min(39%,280px);height:min(38%,250px);pointer-events:none!important;
 }
-#shell .beIsland [data-island-walk] span{
- width:41px;height:41px;border-radius:50%;border:1px solid #ffffefb3;background:#eef3d9b5;
+#shell .beIsland [data-walk-stick]{
+ position:absolute;display:none;place-items:center;
+ width:88px;height:88px;transform:translate(-50%,-50%);box-sizing:border-box;
+ border-radius:50%;border:1px solid #f5f9e7b0;background:#203f3430;
+ box-shadow:inset 0 0 18px #1a362d26;pointer-events:none;
+}
+#shell .beIsland [data-island-walk][data-active] [data-walk-stick]{display:grid}
+#shell .beIsland [data-walk-stick] span{
+ width:34px;height:34px;border-radius:50%;border:1px solid #ffffefb3;background:#eef3d9b5;
  pointer-events:none;box-shadow:0 2px 7px #183b3255;
-}
-#shell .beIsland [data-island-walk]:active{cursor:grabbing}
-@media(max-height:420px){
- #shell .beIsland [data-island-walk]:not([hidden]){width:86px;height:86px}
 }
 #shell .beHarvestHUD{
  position:absolute;z-index:2;right:max(14px,env(safe-area-inset-right));bottom:max(22px,calc(var(--be-safe-bottom,0px) + 13px));
@@ -165,7 +167,6 @@ html:has(#shell[data-island-layout="landscape"]),body:has(#shell[data-island-lay
 }
 #shell[data-island-layout="landscape"] .beIsland nav{top:max(8px,var(--be-island-safe-top,env(safe-area-inset-top)));left:max(12px,calc(var(--be-island-safe-left,env(safe-area-inset-left)) + 8px));right:max(12px,calc(var(--be-island-safe-right,env(safe-area-inset-right)) + 8px))}
 #shell[data-island-layout="landscape"] .beIslandLocate{top:calc(max(8px,var(--be-island-safe-top,env(safe-area-inset-top))) + 49px);left:max(12px,calc(var(--be-island-safe-left,env(safe-area-inset-left)) + 8px))}
-#shell[data-island-layout="landscape"] .beIsland [data-island-walk]:not([hidden]){left:max(19px,calc(var(--be-island-safe-left,env(safe-area-inset-left)) + 12px));bottom:max(15px,calc(var(--be-island-safe-bottom,env(safe-area-inset-bottom)) + 10px));width:96px;height:96px}
 #shell[data-island-layout="landscape"] .beHarvestHUD{bottom:max(12px,calc(var(--be-island-safe-bottom,env(safe-area-inset-bottom)) + 10px))}
 #shell[data-island-layout="landscape"] .beIslandRun{right:max(14px,calc(var(--be-island-safe-right,env(safe-area-inset-right)) + 8px));bottom:calc(max(12px,calc(var(--be-island-safe-bottom,env(safe-area-inset-bottom)) + 10px)) + 53px)}
 #shell[data-island-layout="landscape"] .beIsland dialog{max-height:calc(var(--be-island-height,100dvh) - 22px - var(--be-island-safe-top,env(safe-area-inset-top)) - var(--be-island-safe-bottom,env(safe-area-inset-bottom)));max-width:min(620px,calc(var(--be-island-width,100vw) - 40px - var(--be-island-safe-left,env(safe-area-inset-left)) - var(--be-island-safe-right,env(safe-area-inset-right))))}
@@ -189,9 +190,12 @@ html:has(#shell[data-island-layout="landscape"]),body:has(#shell[data-island-lay
 #shell .beIsland nav button,#shell .beIsland .beHomeDrawer button,#shell .beIsland .beHomeRestore {min-height:44px;min-width:44px;padding:8px 10px;border:0;box-shadow:none;background:#e9f1e2b8;color:#193b32;border-radius:13px;font-size:12px;backdrop-filter:blur(8px)}
 #shell .beIsland nav [data-island-back]{flex:none}
 #shell .beIsland .beHomeDrawer {position:absolute;z-index:15;top:calc(var(--hud-top) + 51px);right:var(--hud-right);width:min(310px,calc(100% - var(--hud-left) - var(--hud-right)));max-height:calc(100% - var(--hud-top) - var(--hud-bottom) - 65px);overflow:auto;overscroll-behavior:contain;display:grid;gap:8px;padding:10px;border-radius:16px;background:#e5eedbd9;backdrop-filter:blur(12px)}
-#shell .beIsland .beHomeDrawer[hidden],#shell .beIsland .beHomeRestore[hidden]{display:none!important}
+#shell .beIsland .beHomeDrawer[hidden],#shell .beIsland .beHomeRestore[hidden],#shell .beIsland .beHomeDismiss[hidden]{display:none!important}
+#shell .beIsland .beHomeDismiss{position:absolute;inset:0;z-index:11;background:transparent;touch-action:none;pointer-events:auto}
+#shell .beIsland[data-home-drawer="menu"] [data-island-walk]{visibility:hidden!important}
 #shell .beIsland .beHomeDrawer :is(select,input){max-width:100%;min-height:36px}
 #shell .beIsland .beHomeDrawer button{white-space:normal;min-width:0}
+#shell .beIsland .beHomeDrawer button svg{width:18px;height:18px;flex:none}
 #shell .beIsland .beHomeDrawer .beHomeGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #shell .beIsland .beHomeRestore {position:absolute;top:var(--hud-top);right:var(--hud-right);z-index:22}
 #shell .beIsland.beHomeImmersive > :not(canvas):not([data-island-walk]):not(.beHomeRestore):not(dialog){visibility:hidden!important;pointer-events:none!important}
@@ -241,6 +245,7 @@ html:has(#shell[data-island-layout="landscape"]),body:has(#shell[data-island-lay
 #shell .beIsland.beIslandPhotoMode.bePhotoCapturing > .beIslandPhotoBar{visibility:hidden!important;pointer-events:none!important}
 /* Free framing retains the actual walking controls; the settings panel still reserves canvas space. */
 #shell .beIsland.beIslandPhotoMode.bePhotoTravel > :is([data-island-walk],.beIslandRun):not([hidden]){visibility:visible!important;pointer-events:auto!important;z-index:45}
+#shell .beIsland.beIslandPhotoMode.bePhotoTravel > [data-island-walk]{pointer-events:none!important}
 #shell .beIsland.beIslandPhotoMode.bePhotoTravel[data-home-drawer="photo"] > :is([data-island-walk],.beIslandRun){visibility:hidden!important;pointer-events:none!important}
 #shell .beIsland.beIslandPhotoMode > .beIslandPhotoBar button{padding:5px 8px;min-width:40px}
 #shell .beIsland.beIslandPhotoMode.bePhotoCapturing > :is([data-island-walk],.beIslandRun){visibility:hidden!important}
