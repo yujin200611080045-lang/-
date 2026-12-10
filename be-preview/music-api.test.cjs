@@ -1,0 +1,33 @@
+const test=require('node:test'),assert=require('node:assert/strict'),handler=require('./api/music.js');
+process.env.MUSIC_SESSION_SECRET='test-secret-not-for-production-123456789';
+process.env.NETEASE_API_BASE='https://music.test';
+async function request(action,query={},cookie='',owner='owner1',method='GET'){
+ const hdr={};const res={statusCode:0,body:null,setHeader(k,v){hdr[k]=v},status(v){this.statusCode=v;return this},json(v){this.body=v;return this}};
+ await handler({method,query:{action,...query},headers:{authorization:'Bearer '+owner,cookie}},res);return {...res,headers:hdr};
+}
+test('login is isolated, cookies are sealed and never returned in JSON; trial rights respected',async()=>{
+ const original=global.fetch;let calls=[];
+ global.fetch=async (url,opt={})=>{
+  const u=new URL(url);calls.push({path:u.pathname,headers:opt.headers});
+  let data;
+  if(u.hostname==='be-phone-sync.honeyorchid2.chatgpt.site')data={id:opt.headers.Authorization.split(' ')[1]};
+  else if(u.pathname==='/login/qr/key')data={data:{unikey:'random-ticket'}};
+  else if(u.pathname==='/login/qr/create')data={data:{qrimg:'data:image/png;base64,abcd'}};
+  else if(u.pathname==='/login/qr/check')data={code:803,cookie:'MUSIC_U=secret-caller-cookie; Path=/; HttpOnly'};
+  else if(u.pathname==='/login/status')data={data:{profile:{userId:123,nickname:'Test'}}};
+  else if(u.pathname==='/song/url/v1')data={data:[{code:200,url:'https://music.test/song',freeTrialInfo:u.searchParams.get('id')==='1'?{start:0,end:30}:null}]};
+  else throw Error(u);
+  return new Response(JSON.stringify(data),{status:200});
+ };
+ try{
+  const qr=await request('qrStart',{},'','owner1','POST');assert.equal(qr.statusCode,200);assert.notEqual(qr.body.key,'random-ticket');
+  const wrong=await request('qrCheck',{key:qr.body.key},'','other','POST');assert.equal(wrong.statusCode,400);
+  const login=await request('qrCheck',{key:qr.body.key},'','owner1','POST');assert.deepEqual(login.body,{code:803});assert.ok(login.headers['Set-Cookie'].includes('HttpOnly'));assert.ok(!login.headers['Set-Cookie'].includes('secret-caller-cookie'));
+  const c=login.headers['Set-Cookie'].split(';')[0];
+  assert.equal((await request('status',{},c,'other')).body.loggedIn,false);
+  assert.equal((await request('status',{},c,'owner1')).body.loggedIn,true);
+  assert.equal((await request('play',{id:'1'},c)).body.url,null);
+  assert.equal((await request('play',{id:'2'},c)).body.url,'https://music.test/song');
+  assert.ok(calls.some(x=>x.path==='/song/url/v1'&&x.headers.Cookie==='MUSIC_U=secret-caller-cookie'));
+ }finally{global.fetch=original}
+});

@@ -6,7 +6,7 @@ export const apps=[
  ['cards','角色卡'],['masks','面具'],['individual','个体档案'],['research','实验室'],
  ['settings','设置'],['beautify','美化'],['worldbook','世界书'],['presets','预设'],
  ['inspectphone','查手机'],['diary','日记'],['memorybucket','记忆桶'],['homestead','家园'],['schedule','日程'],['offline','线下'],['health','健康'],['cognitivehub','认知中枢'],
- ['reading','阅读'],['studyroom','自习室'],['pointshop','积分商店'],['shopping','购物'],['couplespace','情侣空间'],['multiplayer','联机大厅'],['appstore','应用商店'],
+ ['reading','阅读'],['music','音乐'],['studyroom','自习室'],['pointshop','积分商店'],['shopping','购物'],['couplespace','情侣空间'],['multiplayer','联机大厅'],['appstore','应用商店'],
 ];
 export const dockApps=apps.filter(([id])=>id!=='album');
 export const dockLimit=4;
@@ -32,7 +32,7 @@ export const styles=[
 ];
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
-const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead','schedule','offline','health','cognitivehub','reading','studyroom','pointshop','shopping','couplespace','multiplayer','appstore']);
+const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead','schedule','offline','health','cognitivehub','reading','music','studyroom','pointshop','shopping','couplespace','multiplayer','appstore']);
 const original=['weather',...appIds.filter(id=>!secondPageApps.has(id))];
 
 export const mountainLayers=[
@@ -374,6 +374,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
 
 // Tabler Icons by Paweł Kuna, MIT. See tabler-icons-LICENSE.txt.
 const tabler={
+ music:'<path d="M9 18V5l12-2v13M9 8l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="18" cy="16" rx="3" ry="2"/>',
  multiplayer:'<circle cx="12" cy="7" r="3"/><path d="M6 20v-2a6 6 0 0 1 12 0v2M3 8a3 3 0 0 0 1 6m17-6a3 3 0 0 1-1 6M2 20v-2a4 4 0 0 1 3-4m17 6v-2a4 4 0 0 0-3-4"/>',
  appstore:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M7 16 12 6l5 10M8.5 13h7"/>',
  reading:'<path d="M12 6C8 3 4 4 3 5v14c3-2 6-2 9 0 3-2 6-2 9 0V5c-1-1-5-2-9 1Zv13"/>',

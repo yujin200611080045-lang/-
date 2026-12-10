@@ -1,0 +1,94 @@
+// Same-origin Vercel function. No shared music account, credentials never leave server.
+const crypto=require('node:crypto');
+const COOKIE='__Host-be_music';
+const ACCOUNT_SESSION='https://be-phone-sync.honeyorchid2.chatgpt.site/session';
+const text=(v,max=200)=>typeof v==='string'?v.slice(0,max):'';
+const send=(res,status,data)=>res.status(status).json(data);
+const fail=(message,status=400)=>Object.assign(new Error(message),{status});
+function secret(){const s=process.env.MUSIC_SESSION_SECRET||'';if(s.length<32)throw fail('网易云服务尚未配置会话密钥',503);return crypto.createHash('sha256').update(s).digest()}
+function seal(value){const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',secret(),iv);return Buffer.concat([iv,cipher.update(JSON.stringify(value)),cipher.final(),cipher.getAuthTag()]).toString('base64url')}
+function unseal(value){try{const b=Buffer.from(value,'base64url'),dec=crypto.createDecipheriv('aes-256-gcm',secret(),b.subarray(0,12));dec.setAuthTag(b.subarray(-16));return JSON.parse(Buffer.concat([dec.update(b.subarray(12,-16)),dec.final()]))}catch{return null}}
+function cookieValue(req){return (req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='))?.slice(COOKIE.length+1)||''}
+function setCookie(res,value,maxAge){res.setHeader('Set-Cookie',COOKIE+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+maxAge)}
+async function fetchJson(url,options={}){
+ const r=await fetch(url,{signal:AbortSignal.timeout(12000),redirect:'error',...options});
+ if(!r.ok)throw fail('上游音乐服务暂时不可用',502);
+ const d=await r.json().catch(()=>null);if(!d)throw fail('音乐接口返回格式异常',502);return d
+}
+async function account(req){
+ const auth=req.headers.authorization||'';if(!/^Bearer [^\s]+$/.test(auth))throw fail('请先登录小手机',401);
+ try{const u=await fetchJson(ACCOUNT_SESSION,{headers:{Authorization:auth}});if(!u.id)throw Error();return String(u.id)}catch{throw fail('小手机会话无效，请重新登录',401)}
+}
+function neteaseBase(){const raw=process.env.NETEASE_API_BASE;if(!raw)throw fail('网易云 API 尚未部署或配置',503);const url=new URL(raw);if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw fail('网易云 API 配置无效',503);return url.href.replace(/\/$/,'')}
+async function upstream(path,params={},cookie=''){
+ const url=new URL(neteaseBase()+path);for(const [k,v] of Object.entries(params))url.searchParams.set(k,String(v));url.searchParams.set('timestamp',String(Date.now()));
+ // Authentication is passed only to the operator-configured, trusted HTTPS upstream.
+ return fetchJson(url,{headers:cookie?{Cookie:cookie}:{}});
+}
+const idParam=v=>{if(!/^\d{1,24}$/.test(String(v||'')))throw fail('歌曲 ID 无效');return String(v)};
+const queryParam=v=>{const q=text(v,100).trim();if(!q)throw fail('请输入搜索内容');return q};
+const cleanArtist=a=>({name:text(a?.name,200)});
+function cleanTrack(t){return {id:t.id,name:text(t.name,256),ar:(t.ar||t.artists||[]).slice(0,16).map(cleanArtist),al:{picUrl:text(t.al?.picUrl||t.album?.picUrl,1000)},dt:Number(t.dt||t.duration||0),fee:Number(t.fee)||0}}
+module.exports=async function handler(req,res){
+ res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
+ try{
+  const q=req.query||{},action=q.action;
+  if(!['GET','POST'].includes(req.method))return send(res,405,{error:'不支持此请求'});
+  const writes=new Set(['qrStart','qrCheck','logout']);
+  if(writes.has(action)&&req.method!=='POST')return send(res,405,{error:'请使用 POST'});
+  // Require same-origin browser request; no CORS grants.
+  if(req.headers['sec-fetch-site']==='cross-site')throw fail('不允许跨站请求',403);
+  const owner=await account(req);
+  if(action==='audiusSearch'||action==='audiusStream'){
+   const key=process.env.AUDIUS_API_KEY||'',bearer=process.env.AUDIUS_API_BEARER_TOKEN||'';
+   const trackId=text(q.id,128);if(action==='audiusStream'&&!/^[a-zA-Z0-9_-]+$/.test(trackId))throw fail('歌曲 ID 无效');
+   const url=new URL('https://api.audius.co/v1'+(action==='audiusSearch'?'/tracks/search':'/tracks/'+encodeURIComponent(trackId)+'/stream'));
+   if(action==='audiusSearch'){url.searchParams.set('query',queryParam(q.q));url.searchParams.set('limit','35')}
+   url.searchParams.set('app_name','be-pocket-phone');if(key)url.searchParams.set('api_key',key);
+   if(action==='audiusStream')return send(res,200,{url:url.href});
+   const data=await fetchJson(url,{headers:bearer?{Authorization:'Bearer '+bearer}:{}});
+   return send(res,200,{data:Array.isArray(data.data)?data.data.slice(0,50):[]});
+  }
+  neteaseBase();secret();
+  const stored=unseal(cookieValue(req));const cookie=stored?.owner===owner&&stored.exp>Date.now()?stored.cookie:'';
+  if(action==='status'){
+   if(!cookie)return send(res,200,{loggedIn:false});
+   const r=await upstream('/login/status',{},cookie),profile=r.data?.profile||r.profile;
+   return send(res,200,{loggedIn:!!profile?.userId,nickname:text(profile?.nickname,100)});
+  }
+  if(action==='logout'){setCookie(res,'',0);return send(res,200,{ok:true})}
+  if(action==='qrStart'){
+   const r=await upstream('/login/qr/key'),key=r.data?.unikey;if(!key)throw fail('无法生成网易云登录二维码',502);
+   const qr=await upstream('/login/qr/create',{key,qrimg:true});
+   const image=qr.data?.qrimg;if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image||'')||image.length>500000)throw fail('二维码格式异常',502);
+   return send(res,200,{key:seal({owner,key,exp:Date.now()+180000}),image});
+  }
+  if(action==='qrCheck'){
+   const ticket=unseal(text(q.key,2000));if(ticket?.owner!==owner||ticket.exp<Date.now())throw fail('二维码已过期，请重新扫码');
+   const r=await upstream('/login/qr/check',{key:ticket.key}),code=Number(r.code);
+   if(code===803){
+    const received=text(r.cookie,8000);if(!received)throw fail('网易云没有返回有效会话',502);
+    // Only MUSIC_U is needed for authorized music account requests. Never retain the entire login response.
+    const session=received.split(';').map(x=>x.trim()).find(x=>x.startsWith('MUSIC_U='));
+    if(!session||session.length>3000)throw fail('网易云会话格式不支持',502);
+    const value=seal({owner,cookie:session,exp:Date.now()+30*86400000});if(value.length>3800)throw fail('网易云会话超过浏览器安全存储限制',502);
+    setCookie(res,value,30*86400);
+   }
+   return send(res,200,{code});
+  }
+  if(action==='search'){
+   const r=await upstream('/cloudsearch',{keywords:queryParam(q.q),type:1,limit:35},cookie);
+   return send(res,200,{tracks:(r.result?.songs||[]).slice(0,35).map(cleanTrack)});
+  }
+  if(action==='play'){
+   const r=await upstream('/song/url/v1',{id:idParam(q.id),level:'standard'},cookie);
+   const t=r.data?.[0];
+   // Do not play trials, or unlock songs outside the caller's own account rights.
+   if(!t?.url||t.freeTrialInfo||t.freeTrialPrivilege?.resConsumable===false||t.code!==200)return send(res,200,{url:null});
+   let url;try{url=new URL(t.url);if(url.protocol!=='https:')return send(res,200,{url:null})}catch{return send(res,200,{url:null})}
+   return send(res,200,{url:url.href});
+  }
+  if(action==='lyric'){const r=await upstream('/lyric',{id:idParam(q.id)},cookie);return send(res,200,{lyric:text(r.lrc?.lyric,100000)})}
+  return send(res,404,{error:'音乐接口不存在'});
+ }catch(e){return send(res,e.status||502,{error:e.status?e.message:'音乐服务连接失败，请稍后重试'})}
+};

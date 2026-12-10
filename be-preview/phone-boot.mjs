@@ -1,5 +1,6 @@
 import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=1';
 import * as roleLife from './role-life.mjs?v=3';
+import { createMusicApp } from './music-app.mjs?v=1';
 import { createReadingApp } from './reading-app.mjs?v=1';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials} from './cognitive-export.mjs?v=1';
 import {initializationMessages} from './cognitive-initialization.mjs?v=1';
@@ -8,7 +9,7 @@ import {mountCognitiveHub} from './cognitive-hub.mjs?v=12';
 import * as chatContrast from './chat-contrast.mjs?v=14';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=35';
+import * as desktop from './phone-desktop.mjs?v=36';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=3';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=3';
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
@@ -18,6 +19,7 @@ import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from 
 
 window.__beNormalizeAvatarLook=normalizeLook;
 window.__beCreateReadingApp=createReadingApp;
+window.__beCreateMusicApp=createMusicApp;
 
 const main=document.querySelector('main'),shell=document.getElementById('shell');
 main.hidden=true;
@@ -154,7 +156,7 @@ try {
   if(row.dirty&&!confirm('这台设备还有未同步的修改，退出后仍会保留在本机。现在退出？'))return;
   try{await api('/logout',{method:'POST'})}
   catch(e){if(e.status!==401)throw e}
-  setToken(null);location.reload();
+  window.__beMusic?.dispose();setToken(null);location.reload();
  }
 
  const remote=await api('/snapshot');
@@ -167,6 +169,7 @@ try {
   await enqueue(current=>({...current,raw:legacy,dirty:true}));
  }
  window.__beDesktop=desktop;
+ window.__beMusicAccount={accountId:user.id,getToken:()=>localStorage.getItem('be-phone-session-v1')};
  window.__beLife=roleLife;
  window.__beCognitive={behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
  window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials};

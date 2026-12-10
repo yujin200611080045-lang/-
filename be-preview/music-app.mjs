@@ -1,0 +1,129 @@
+import {normalizeAudius,normalizeNetease,mergeTracks,songKey,formatMusicTime,safeSavedTracks,parseLrc,lyricAt,httpsUrl} from './music-core.mjs?v=1';
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+const button=(text,fn)=>{const n=el('button',text);n.type='button';n.onclick=fn;return n};
+const apiBase='/api/music';
+const audiusBase='https://api.audius.co/v1';
+async function json(url,options={}){
+ const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000),...options});
+ const data=await r.json().catch(()=>null);
+ if(!r.ok||!data)throw Error(data?.error||'音乐服务暂时不可用（'+r.status+'）');
+ return data;
+}
+function makeUrl(base,path,params={}){const u=new URL(base+path,location.origin);for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));return u.href}
+export function createMusicApp({shell,accountId,getToken,read,save,close}){
+ const player=new Audio();player.preload='metadata';
+ let root,resultsBox,nowBox,statusBox,lyricBox,loginBox,seek,progress,playButton,qrTimer,active=false,searchId=0,playId=0,queue=[],current=null,lyrics=[],query='',source='all',results=[],notice='',loginLabel='尚未检查',qrGeneration=0,writing=Promise.resolve();
+ function report(s){notice=s;if(statusBox?.isConnected)statusBox.textContent=s}
+ function service(action,params={},method='GET'){
+  const token=getToken();
+  return json(makeUrl(apiBase,'',{action,...params}),{method,credentials:'same-origin',headers:token?{Authorization:'Bearer '+token}:{}});
+ }
+ function audius(path,params={}){
+  return json(makeUrl(audiusBase,path,{app_name:'be-pocket-phone',...params}));
+ }
+ async function audiusSearch(q){
+  try{return ((await audius('/tracks/search',{query:q,limit:35})).data||[]).map(normalizeAudius).filter(Boolean)}
+  catch{return ((await service('audiusSearch',{q})).data||[]).map(normalizeAudius).filter(Boolean)}
+ }
+ function favorites(){return safeSavedTracks(read()?.favorites)}
+ function updateFavorites(track){
+  writing=writing.catch(()=>{}).then(async()=>{
+   const before=favorites(),exists=before.some(t=>songKey(t)===songKey(track));
+   await save({...read(),favorites:exists?before.filter(t=>songKey(t)!==songKey(track)):[track,...before]});
+   if(active){renderResults();renderNow()}
+  }).catch(e=>report(e.message));
+ }
+ function renderResults(){
+  if(!resultsBox?.isConnected)return;
+  resultsBox.replaceChildren();
+  if(!results.length){resultsBox.append(el('p','暂无歌曲。搜索歌名或歌手，或打开收藏。','beMusicMuted'));return}
+  const fav=new Set(favorites().map(songKey));
+  for(const track of results){
+   const row=el('div',undefined,'beMusicTrack'),art=el('div','♫','beMusicArt');
+   if(track.cover){const img=el('img');img.src=track.cover;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();art.append(img)}
+   const info=el('div',undefined,'beMusicInfo');info.append(el('strong',track.title),el('small',track.artist+' · '+(track.source==='audius'?'Audius':'网易云')+(track.restricted?' · 受限':track.fee?' · 可能需会员':'')));
+   const play=button('播放',()=>start(track,results));play.disabled=track.restricted;
+   row.append(art,info,play,button(fav.has(songKey(track))?'♥':'♡',()=>updateFavorites(track)));resultsBox.append(row)
+  }
+ }
+ async function search(){
+  const q=query.trim(),id=++searchId;if(!q){results=[];renderResults();return}
+  report('搜索中…');
+  const tasks=[];
+  if(source!=='netease')tasks.push(['Audius',audiusSearch(q)]);
+  if(source!=='audius')tasks.push(['网易云',service('search',{q}).then(r=>(r.tracks||[]).map(normalizeNetease).filter(Boolean))]);
+  const done=await Promise.allSettled(tasks.map(([,p])=>p));if(id!==searchId)return;
+  results=mergeTracks(...done.map(r=>r.status==='fulfilled'?r.value:[]));renderResults();
+  const errors=done.flatMap((r,i)=>r.status==='rejected'?[tasks[i][0]+'：'+r.reason.message]:[]);
+  report('找到 '+results.length+' 首'+(errors.length?' · '+errors.join('；'):''));
+ }
+ async function start(track,list=queue){
+  if(track.restricted){report('此歌曲不提供公开播放');return}
+  const id=++playId;player.pause();player.removeAttribute('src');player.load();current=track;queue=mergeTracks(list, [track]);lyrics=[];renderNow();
+  try{
+   let url;
+   if(track.source==='audius'){
+    const direct=makeUrl(audiusBase,'/tracks/'+encodeURIComponent(track.id)+'/stream',{app_name:'be-pocket-phone'});
+    // Fetch a configured public API URL when the same-origin service is available.
+    try{url=httpsUrl((await service('audiusStream',{id:track.id})).url)||direct}catch{url=direct}
+   }
+   else{
+    const r=await service('play',{id:track.id});
+    if(!r.url)throw Error('当前账号没有完整播放权限，或歌曲暂不可用');
+    url=httpsUrl(r.url);if(!url)throw Error('播放地址不安全或不可用');
+    service('lyric',{id:track.id}).then(data=>{if(id===playId){lyrics=parseLrc(data.lyric);renderNow()}}).catch(()=>{});
+   }
+   if(id!==playId)return;
+   player.src=url;
+   try{await player.play()}catch(e){if(id===playId)report(e.name==='NotAllowedError'?'浏览器需要手动点击下方播放按钮':'暂时无法播放该歌曲')}
+   if(id!==playId)return;
+   if('mediaSession'in navigator&&typeof MediaMetadata!=='undefined'){
+    navigator.mediaSession.metadata=new MediaMetadata({title:track.title,artist:track.artist,artwork:track.cover?[{src:track.cover}]:[]});
+   }
+  }catch(e){if(id===playId)report(e.message)}
+ }
+ function step(direction){const playable=queue.filter(t=>!t.restricted);if(!playable.length)return;const i=playable.findIndex(t=>current&&songKey(t)===songKey(current));start(playable[(i+direction+playable.length)%playable.length],queue)}
+ function toggle(){if(!current)return;if(!player.src){start(current);return}if(player.paused)player.play().catch(()=>report('播放失败，请重新选择歌曲'));else player.pause()}
+ function renderNow(){
+  if(!nowBox?.isConnected)return;
+  nowBox.replaceChildren(el('strong',current?current.title:'尚未播放歌曲'),el('small',current?current.artist:'从搜索结果选择歌曲'));
+  const controls=el('div',undefined,'beMusicControls');playButton=button(player.paused?'播放':'暂停',toggle);controls.append(button('上一首',()=>step(-1)),playButton,button('下一首',()=>step(1)));nowBox.append(controls);
+  seek=el('input');seek.type='range';seek.min='0';seek.max=String(Number.isFinite(player.duration)?player.duration:1);seek.step='0.1';seek.value=String(player.currentTime||0);seek.disabled=!current||!Number.isFinite(player.duration);seek.setAttribute('aria-label','播放进度');seek.oninput=()=>{if(Number.isFinite(player.duration))player.currentTime=Number(seek.value)};progress=el('small');nowBox.append(seek,progress);
+  lyricBox=el('p',undefined,'beMusicLyric');nowBox.append(lyricBox);tick();
+ }
+ function tick(){if(!active||!progress?.isConnected)return;let d=Number.isFinite(player.duration)?player.duration:0;seek.max=String(d||1);seek.disabled=!d;seek.value=String(player.currentTime||0);progress.textContent=formatMusicTime(player.currentTime)+' / '+formatMusicTime(d);playButton.textContent=player.paused?'播放':'暂停';lyricBox.textContent=lyrics[lyricAt(lyrics,player.currentTime)]?.text||(current?.source==='netease'?'暂无同步歌词':'');}
+ ['timeupdate','durationchange','play','pause'].forEach(e=>player.addEventListener(e,tick));
+ player.addEventListener('ended',()=>step(1));player.addEventListener('error',()=>{if(current&&player.src)report('歌曲无法播放，可能是来源权限或网络限制')});
+ if('mediaSession'in navigator){for(const [action,fn] of Object.entries({play:toggle,pause:()=>player.pause(),nexttrack:()=>step(1),previoustrack:()=>step(-1)})){try{navigator.mediaSession.setActionHandler(action,fn)}catch{}}}
+ function stopQr(){clearTimeout(qrTimer);qrGeneration++}
+ async function status(){try{const r=await service('status');loginLabel=r.loggedIn?'已连接网易云'+(r.nickname?' · '+r.nickname:''):'网易云未登录'}catch(e){loginLabel=e.message}if(loginBox?.isConnected&&!qrTimer)drawLogin()}
+ function drawLogin(){
+  loginBox.replaceChildren(el('small',loginLabel),button('扫码登录',login),button('退出网易云',async()=>{stopQr();try{await service('logout',{},'POST');if(current?.source==='netease'){player.pause();player.removeAttribute('src');player.load();current=null;renderNow()}await status()}catch(e){report(e.message)}}));
+ }
+ async function login(){
+  stopQr();const gen=qrGeneration;try{
+   const r=await service('qrStart',{},'POST');if(!active||gen!==qrGeneration)return;
+   loginBox.replaceChildren(el('p','使用网易云音乐官方客户端扫码确认'));
+   if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(r.image||''))throw Error('二维码服务未返回有效图片');
+   const img=el('img');img.src=r.image;img.alt='网易云音乐登录二维码';img.className='beMusicQr';loginBox.append(img,button('取消',()=>{stopQr();drawLogin()}));
+   const until=Date.now()+180000;
+   async function poll(){if(!active||gen!==qrGeneration)return;try{const x=await service('qrCheck',{key:r.key},'POST');if(gen!==qrGeneration)return;if(x.code===803){stopQr();await status();report('网易云登录成功');return}if(x.code===800||Date.now()>until){stopQr();drawLogin();report('二维码已过期，请重新扫码');return}qrTimer=setTimeout(poll,2000)}catch(e){stopQr();drawLogin();report(e.message)}}
+   qrTimer=setTimeout(poll,1800);
+  }catch(e){if(gen===qrGeneration){drawLogin();report(e.message)}}
+ }
+ return {
+  mount(){
+   active=true;root=el('section',undefined,'beMusicPage');const top=el('div',undefined,'beMusicTop');top.append(button('‹ 桌面',close),el('h2','音乐'));
+   const form=el('form',undefined,'beMusicSearch'),input=el('input');input.type='search';input.placeholder='搜索歌曲或歌手';input.value=query;input.setAttribute('aria-label','搜索歌曲或歌手');input.oninput=()=>query=input.value;
+   const filter=el('select');for(const [v,label] of [['all','全部'],['audius','Audius'],['netease','网易云']]){const o=el('option',label);o.value=v;filter.append(o)}filter.value=source;filter.onchange=()=>{source=filter.value;if(query.trim())search()};
+   const submit=el('button','搜索');submit.type='submit';form.onsubmit=e=>{e.preventDefault();search()};form.append(input,filter,submit);
+   loginBox=el('div',undefined,'beMusicLogin');drawLogin();
+   const tabs=el('div',undefined,'beMusicControls');tabs.append(button('收藏',()=>{searchId++;results=favorites();renderResults();report('收藏 '+results.length+' 首')}),button('返回搜索',search));
+   statusBox=el('p',notice,'beMusicStatus');statusBox.setAttribute('role','status');resultsBox=el('div',undefined,'beMusicResults');nowBox=el('div',undefined,'beMusicNow');
+   root.append(top,form,loginBox,tabs,statusBox,resultsBox,nowBox);shell.replaceChildren(root);renderResults();renderNow();status();
+  },
+  unmount(){active=false;stopQr();root=null;resultsBox=null;nowBox=null;statusBox=null;loginBox=null;},
+  dispose(){this.unmount();playId++;player.pause();player.removeAttribute('src');player.load()},
+  getState(){return {track:current,playing:!!current&&!player.paused,time:player.currentTime,duration:Number.isFinite(player.duration)?player.duration:0}},
+ };
+}
