@@ -12,23 +12,21 @@ function icon(name){
 }
 function control(name,label,fn){const b=make('button','beMusicFloatControl');b.type='button';b.setAttribute('aria-label',label);b.title=label;b.append(icon(name));b.onclick=fn;return b}
 export function createMusicFloat({toggle,step}){
- let root,cover,title,lyric,play,controls,compact=false,trackKey='',lastLine='',lastPlaying,drag=null,position=null;
+ let root,cover,title,lyric,play,controls,compact=false,trackKey='',lastLine='',lastPlaying,drag=null,positionY=null;
  function fit(){
-  if(!root||root.hidden||!position)return;
+  if(!root||root.hidden||positionY===null)return;
   const r=root.getBoundingClientRect(),margin=10,top=Math.max(44,parseFloat(getComputedStyle(root).getPropertyValue('--be-float-safe-top'))||10);
-  const x=Math.max(margin,Math.min(position.x,innerWidth-r.width-margin));
-  const y=Math.max(top,Math.min(position.y,innerHeight-r.height-margin));
-  root.style.left=x+'px';root.style.top=y+'px';root.style.right='auto';
+  // The horizontal anchor belongs solely to CSS. Dragging cannot change it.
+  const y=Math.max(top,Math.min(positionY,innerHeight-r.height-margin));
+  root.style.top=y+'px';
  }
  function setCompact(value){
   if(!root)return;
-  const before=root.getBoundingClientRect();
   compact=value;root.classList.toggle('compact',compact);
   cover.setAttribute('aria-label',compact?'展开音乐播放器':'收起音乐播放器');cover.setAttribute('aria-expanded',String(!compact));
   cover.title=compact?'展开音乐播放器':'收起音乐播放器';
-  // Retain the right edge so a cover near either edge never expands off screen.
-  if(position){const after=root.getBoundingClientRect();position={x:before.right-after.width,y:before.top};fit()}
-  if(!compact&&lastLine){const line=lastLine;lastLine='';setLine(line)}
+  // CSS interpolates the width from the same left anchor; the cover never jumps.
+  if(!compact)measureLine();
  }
  function mount(){
   root=make('aside','beMusicFloat');root.hidden=true;root.setAttribute('aria-label','悬浮音乐播放器');
@@ -40,30 +38,42 @@ export function createMusicFloat({toggle,step}){
   // Drag the cover or text area; simple cover taps still collapse/expand.
   root.addEventListener('pointerdown',e=>{
    if(e.button!==0||e.target.closest('.beMusicFloatControls'))return;
-   const r=root.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left,top:r.top,moved:false};
+   const r=root.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,top:r.top,moved:false};
   });
   root.addEventListener('pointermove',e=>{
    if(!drag||drag.id!==e.pointerId)return;
    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
    if(!drag.moved&&Math.hypot(dx,dy)<7)return;
    if(!drag.moved){drag.moved=true;root.setPointerCapture(e.pointerId)}
-   position={x:drag.left+dx,y:drag.top+dy};fit();
+   positionY=drag.top+dy;fit();
    e.preventDefault();
   });
   function end(e){if(drag?.id!==e.pointerId)return;const wasMoved=drag.moved;if(root.hasPointerCapture(e.pointerId))root.releasePointerCapture(e.pointerId);if(wasMoved){setTimeout(()=>{drag=null},0)}else drag=null}
   root.addEventListener('pointerup',end);root.addEventListener('pointercancel',end);
-  window.addEventListener('resize',fit);
+  root.addEventListener('transitionend',e=>{if(e.target===root&&e.propertyName==='width'&&!compact)measureLine()});
+  window.addEventListener('resize',onResize);
  }
+ function measureLine(){
+  const span=lyric?.firstElementChild||lyric?.children[0];
+  if(!span||compact)return;
+  requestAnimationFrame(()=>{
+   if(!span.isConnected||!lyric.clientWidth||compact)return;
+   const excess=span.scrollWidth-lyric.clientWidth;
+   span.style.setProperty('--be-lyric-distance',(-excess-4)+'px');
+   span.style.setProperty('--be-lyric-duration',Math.max(4,excess/25+2)+'s');
+   span.classList.toggle('marquee',excess>2);
+  });
+ }
+ function onResize(){fit();measureLine()}
  function setLine(line){
   if(line===lastLine)return;lastLine=line;
-  const span=make('span','beMusicFloatLyricLine',line);lyric.replaceChildren(span);
-  // Long lyric lines scroll horizontally, while short ones roll in on lyric changes.
-  requestAnimationFrame(()=>{if(!span.isConnected||!lyric.clientWidth)return;const excess=span.scrollWidth-lyric.clientWidth;if(excess>2){span.style.setProperty('--be-lyric-distance',(-excess-4)+'px');span.style.setProperty('--be-lyric-duration',Math.max(4,excess/25+2)+'s');span.classList.add('marquee')}});
+  lyric.replaceChildren(make('span','beMusicFloatLyricLine',line));
+  measureLine();
  }
  function update({visible,track,playing,line}){
   if(!visible||!track){if(root)root.hidden=true;return}
   if(!root)mount();
-  const wasHidden=root.hidden;root.hidden=false;if(wasHidden)fit();
+  const wasHidden=root.hidden;root.hidden=false;if(wasHidden){fit();measureLine()}
   const key=track.source+':'+track.id;
   if(key!==trackKey){trackKey=key;title.textContent=track.title;title.title=track.title;
    cover.replaceChildren(document.createTextNode('♫'));
@@ -73,6 +83,6 @@ export function createMusicFloat({toggle,step}){
   if(lastPlaying!==playing){lastPlaying=playing;play.replaceChildren(icon(playing?'pause':'play'));play.setAttribute('aria-label',playing?'暂停':'播放');play.title=playing?'暂停':'播放'}
   setLine(line||'暂无同步歌词');
  }
- function dispose(){window.removeEventListener('resize',fit);root?.remove();root=null}
+ function dispose(){window.removeEventListener('resize',onResize);root?.remove();root=null}
  return {update,dispose};
 }

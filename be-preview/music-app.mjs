@@ -1,4 +1,4 @@
-import {createMusicFloat} from './music-float.mjs?v=1';
+import {createMusicFloat} from './music-float.mjs?v=2';
 import {MUSIC_SERVICE_URL} from './music-service-config.mjs?v=2';
 import {normalizeAudius,normalizeNetease,mergeTracks,songKey,formatMusicTime,safeSavedTracks,parseLrc,lyricAt,httpsUrl} from './music-core.mjs?v=1';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};

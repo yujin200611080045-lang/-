@@ -28,21 +28,30 @@ html:has(#shell > .beMusicPage),html:has(#shell > .beMusicPage) body{background:
 #shell .beMusicMore{display:block;margin:10px auto}
 #shell .beMusicTop h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* Global floating playback: a small air-glass pill over all phone apps. */
+/* Edge-to-edge floating liquid glass, anchored to the album art on the left. */
 .beMusicFloat{
  --be-float-safe-top:max(44px,env(safe-area-inset-top));
- position:fixed;top:calc(var(--be-float-safe-top) + 64px);right:max(12px,env(safe-area-inset-right));
+ --be-float-left:max(10px,env(safe-area-inset-left));
+ --be-float-right:max(10px,env(safe-area-inset-right));
+ position:fixed;top:calc(var(--be-float-safe-top) + 64px);left:var(--be-float-left);
  z-index:900;display:flex;align-items:center;gap:9px;box-sizing:border-box;
- width:min(340px,calc(100vw - 24px));height:58px;padding:7px 9px 7px 7px;
- color:#fff;background:rgba(29,35,46,.74);-webkit-backdrop-filter:blur(22px) saturate(1.25);backdrop-filter:blur(22px) saturate(1.25);
- border:0;border-radius:32px;box-shadow:0 4px 18px #0002;font:13px var(--be-interface-font,system-ui,sans-serif);
- -webkit-user-select:none;user-select:none;touch-action:none;isolation:isolate
+ width:calc(100vw - var(--be-float-left) - var(--be-float-right));height:58px;padding:7px 9px 7px 7px;
+ color:#fff;background:transparent;border:0;border-radius:32px;overflow:hidden;
+ font:13px var(--be-interface-font,system-ui,sans-serif);text-shadow:0 1px 3px #0005;
+ -webkit-user-select:none;user-select:none;touch-action:none;isolation:isolate;
+ transition:width .25s cubic-bezier(.22,.8,.25,1)
+}
+.beMusicFloat::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+ background:linear-gradient(125deg,rgba(255,255,255,.19),rgba(255,255,255,.06) 52%,rgba(255,255,255,.14));
+ -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);
+ opacity:1;transition:opacity .18s ease
 }
 .beMusicFloat[hidden]{display:none!important}
-.beMusicFloat.compact{width:58px;height:58px;padding:0;gap:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.beMusicFloat.compact{width:58px;padding:7px;gap:0}
+.beMusicFloat.compact::before{opacity:0}
 .beMusicFloat button{appearance:none;-webkit-appearance:none;color:inherit;border:0;margin:0;padding:0;cursor:pointer;background:transparent;outline-offset:2px;box-sizing:border-box;touch-action:manipulation}
 .beMusicFloat .beMusicFloatCover{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden;background:#48505f;font-size:21px;touch-action:none}
-.beMusicFloat.compact .beMusicFloatCover{width:58px;height:58px;box-shadow:0 3px 14px #0003}
+.beMusicFloat.compact .beMusicFloatCover{width:44px;height:44px}
 .beMusicFloatCover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .beMusicFloatInfo{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px;overflow:hidden;touch-action:none}
 .beMusicFloatTitle{font-size:13px;font-weight:600;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;line-height:17px}
@@ -53,7 +62,7 @@ html:has(#shell > .beMusicPage),html:has(#shell > .beMusicPage) body{background:
 @keyframes beFloatLyricMarquee{from{transform:translateX(0)}to{transform:translateX(var(--be-lyric-distance,0))}}
 .beMusicFloatControls{display:flex;align-items:center;flex:none;gap:2px}
 .beMusicFloat .beMusicFloatControl{display:grid;place-items:center;width:30px;height:36px;border-radius:16px}
-.beMusicFloat .beMusicFloatControl:nth-child(2){width:34px;background:#ffffff14}
+.beMusicFloat .beMusicFloatControl:nth-child(2){width:34px;background:#ffffff12}
 .beMusicFloatControl svg{width:20px;height:20px;max-width:none;display:block}
 .beMusicFloat.compact .beMusicFloatInfo,.beMusicFloat.compact .beMusicFloatControls{display:none}
-@media(prefers-reduced-motion:reduce){.beMusicFloatLyricLine,.beMusicFloatLyricLine.marquee{animation:none}}
+@media(prefers-reduced-motion:reduce){.beMusicFloat,.beMusicFloat::before{transition:none}.beMusicFloatLyricLine,.beMusicFloatLyricLine.marquee{animation:none}}

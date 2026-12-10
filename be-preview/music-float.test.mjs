@@ -13,9 +13,9 @@ class Node{
 }
 let body;
 test('single floating view keeps controls, current track, lyrics, compact mode and lifecycle synchronized',()=>{
- body=new Node('body');const original={document:global.document,window:global.window,requestAnimationFrame:global.requestAnimationFrame};
+ body=new Node('body');const original={document:global.document,window:global.window,requestAnimationFrame:global.requestAnimationFrame,getComputedStyle:global.getComputedStyle,innerHeight:global.innerHeight};
  global.document={body,createElement:t=>new Node(t),createElementNS:(ns,t)=>new Node(t),createTextNode:t=>Object.assign(new Node('#text'),{textContent:t})};
- global.window={addEventListener(){},removeEventListener(){}};global.requestAnimationFrame=fn=>fn();
+ global.window={addEventListener(){},removeEventListener(){}};global.requestAnimationFrame=fn=>fn();global.getComputedStyle=()=>({getPropertyValue:()=>"44px"});global.innerHeight=844;
  const calls=[];const f=createMusicFloat({toggle:()=>calls.push('toggle'),step:d=>calls.push(d)});
  const track={source:'netease',id:'1',title:'Song',cover:'https://example.test/cover'};
  try{
@@ -29,6 +29,13 @@ test('single floating view keeps controls, current track, lyrics, compact mode a
   cover.onclick();assert.ok(!root.className.includes('compact'));assert.equal(cover.attrs['aria-expanded'],'true');
   f.update({visible:false,track,playing:true,line:'third'});assert.equal(root.hidden,true);
   f.update({visible:true,track,playing:true,line:'third'});assert.equal(root.hidden,false);assert.equal(body.children.length,1);
+  // A horizontal swipe never offsets the left anchor; vertical motion still works.
+  root.setPointerCapture=()=>{};
+  root.events.pointerdown({button:0,target:{closest:()=>null},pointerId:1,clientX:100,clientY:100});
+  root.events.pointermove({pointerId:1,clientX:230,clientY:100,preventDefault(){}});
+  assert.equal(root.style.left,undefined);assert.equal(root.style.right,undefined);assert.equal(root.style.top,'100px');
+  root.events.pointermove({pointerId:1,clientX:20,clientY:350,preventDefault(){}});
+  assert.equal(root.style.left,undefined);assert.equal(root.style.top,'350px');
   f.dispose();assert.equal(body.children.length,0);
  }finally{Object.assign(global,original)}
 });
