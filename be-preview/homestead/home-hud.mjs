@@ -9,7 +9,7 @@ import {savePhoto,listPhotos,deletePhoto,downloadPhoto,chatPhoto} from './photo-
 import {willingness,guestActions} from './household.mjs?v=8';
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-export function installHomeHUD({stage,identity,primary,world,party,roster,invite,asset,look,notice,closePanels,viewMode,chooseView,settings,orientation,reset,decorate,locator,photoBar,signal}){
+export function installHomeHUD({stage,identity,primary,world,party,roster,invite,asset,look,notice,closePanels,viewMode,chooseView,settings,reset,decorate,photoBar,signal}){
  const nav=stage.querySelector('nav > div'),view=stage.querySelector('[data-island-view-switch]');
  const menu=el('button','更多 ···'),inviteButton=el('button','邀请角色'),restore=el('button','显示界面','beHomeRestore');
  for(const b of [menu,inviteButton,restore])b.type='button';
@@ -26,11 +26,11 @@ export function installHomeHUD({stage,identity,primary,world,party,roster,invite
  function label(name,control){const l=el('label',name);l.append(control);(kind==='photo'&&photoControls?photoControls:drawer).append(l);return control}
  function range(name,min,max,step,value,change){const r=el('input');r.type='range';r.min=min;r.max=max;r.step=step;r.value=value;r.oninput=()=>change(+r.value);label(name,r);}
  function menuOpen(){if(!open('menu','家园操作'))return;world()?.stopWalking();menu.setAttribute('aria-expanded','true');const g=grid();
-  g.append(settings,orientation,reset,decorate);g.append(button('定位自己',()=>{close();locator.querySelector('[data-locate-self]').click()}),button('定位角色',()=>{close();openInvite()}),button('摄影',()=>startPhoto()),button('家园相册',album),button('沉浸模式',()=>{close();stage.classList.add('beHomeImmersive');restore.hidden=false}));
+  g.append(settings,reset,decorate);g.append(button('摄影',()=>startPhoto()),button('家园相册',album),button('沉浸模式',()=>{close();stage.classList.add('beHomeImmersive');restore.hidden=false}));
   // Existing buttons are in the drawer and close it after use.
   
  }
- drawer.addEventListener('click',e=>{if([settings,orientation,reset,decorate].includes(e.target.closest('button')))close()},{signal});
+ drawer.addEventListener('click',e=>{if([settings,reset,decorate].includes(e.target.closest('button')))close()},{signal});
  restore.onclick=()=>{stage.classList.remove('beHomeImmersive');restore.hidden=true};
  dismiss.onclick=close;
  menu.onclick=menuOpen;
@@ -47,7 +47,6 @@ export function installHomeHUD({stage,identity,primary,world,party,roster,invite
     const r=await party()?.accompany(selected,mode);if(r!==false){notice(mode);close()}}))}
   for(const mode of guestActions.filter(n=>!photoPoses.includes(n)&&!['一起拍照','并肩散步','牵手'].includes(n)))g.append(button(actionLabel(mode),async()=>{if(await party()?.request(selected,mode))close()}));
   const details=el('details');details.append(el('summary','双人动作 · 展开'));const actions=el('div','','beHomeGrid');details.append(actions);drawer.append(details);for(const mode of photoPoses)actions.append(button(actionLabel(mode),async()=>{if(await party()?.request(selected,mode))close()}));
-  g.append(button('定位到角色',()=>{close();chooseView('overview');world()?.locateActor(selected)}));
  }
  inviteButton.onclick=openInvite;
  function photoSettings(){if(!photo||capturing)return;if(!open('photo','摄影设置'))return;

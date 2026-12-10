@@ -1,3 +1,4 @@
+import {toLogicalPoint} from './homestead/island-orientation.mjs?v=2';
 // One floating view of the existing audio player. It owns no audio or queue.
 const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
 const paths={
@@ -12,13 +13,17 @@ function icon(name){
 }
 function control(name,label,fn){const b=make('button','beMusicFloatControl');b.type='button';b.setAttribute('aria-label',label);b.title=label;b.append(icon(name));b.onclick=fn;return b}
 export function createMusicFloat({toggle,step}){
- let root,cover,title,lyric,play,controls,compact=false,trackKey='',lastLine='',lastPlaying,drag=null,positionY=null;
+ let host,root,cover,title,lyric,play,controls,compact=false,trackKey='',lastLine='',lastPlaying,drag=null;
+ const positions={portrait:null,landscape:null};
+ function rotated(){return document.documentElement?.dataset.beIslandRotated==='true'}
+ function layout(){return document.documentElement?.dataset.beIslandLayout||(host.clientWidth>host.clientHeight?'landscape':'portrait')}
+ function point(e){return toLogicalPoint(host.getBoundingClientRect(),host.clientWidth,host.clientHeight,e.clientX,e.clientY,rotated())}
  function fit(){
-  if(!root||root.hidden||positionY===null)return;
-  const r=root.getBoundingClientRect(),margin=10,top=Math.max(44,parseFloat(getComputedStyle(root).getPropertyValue('--be-float-safe-top'))||10);
-  // The horizontal anchor belongs solely to CSS. Dragging cannot change it.
-  const y=Math.max(top,Math.min(positionY,innerHeight-r.height-margin));
-  root.style.top=y+'px';
+  if(!root||root.hidden)return;
+  const pos=positions[layout()];
+  if(pos===null){root.style.top='';return}
+  const top=parseFloat(getComputedStyle(host).paddingTop)||10,bottom=parseFloat(getComputedStyle(host).paddingBottom)||10;
+  root.style.top=Math.max(top,Math.min(pos,host.clientHeight-root.offsetHeight-bottom))+'px';
  }
  function setCompact(value){
   if(!root)return;
@@ -34,24 +39,24 @@ export function createMusicFloat({toggle,step}){
   cover.onclick=()=>{if(drag?.moved)return;setCompact(!compact)};
   const info=make('div','beMusicFloatInfo');title=make('strong','beMusicFloatTitle');lyric=make('div','beMusicFloatLyric');info.append(title,lyric);
   controls=make('div','beMusicFloatControls');play=control('play','播放',toggle);controls.append(control('previous','上一首',()=>step(-1)),play,control('next','下一首',()=>step(1)));
-  root.append(cover,info,controls);document.body.append(root);setCompact(compact);
+  host=make('div','beMusicFloatHost');root.append(cover,info,controls);host.append(root);document.body.append(host);setCompact(compact);
   // Drag the cover or text area; simple cover taps still collapse/expand.
   root.addEventListener('pointerdown',e=>{
    if(e.button!==0||e.target.closest('.beMusicFloatControls'))return;
-   const r=root.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,top:r.top,moved:false};
+   const [x,y]=point(e);drag={id:e.pointerId,x,y,top:root.offsetTop,moved:false,layout:layout()};
   });
   root.addEventListener('pointermove',e=>{
    if(!drag||drag.id!==e.pointerId)return;
-   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+   if(drag.layout!==layout())return;const [x,y]=point(e),dx=x-drag.x,dy=y-drag.y;
    if(!drag.moved&&Math.hypot(dx,dy)<7)return;
    if(!drag.moved){drag.moved=true;root.setPointerCapture(e.pointerId)}
-   positionY=drag.top+dy;fit();
+   positions[layout()]=drag.top+dy;fit();
    e.preventDefault();
   });
   function end(e){if(drag?.id!==e.pointerId)return;const wasMoved=drag.moved;if(root.hasPointerCapture(e.pointerId))root.releasePointerCapture(e.pointerId);if(wasMoved){setTimeout(()=>{drag=null},0)}else drag=null}
   root.addEventListener('pointerup',end);root.addEventListener('pointercancel',end);
   root.addEventListener('transitionend',e=>{if(e.target===root&&e.propertyName==='width'&&!compact)measureLine()});
-  window.addEventListener('resize',onResize);
+  window.addEventListener('resize',onResize);window.addEventListener('be-island-orientationchange',onResize);
  }
  function measureLine(){
   const span=lyric?.firstElementChild||lyric?.children[0];
@@ -64,7 +69,7 @@ export function createMusicFloat({toggle,step}){
    span.classList.toggle('marquee',excess>2);
   });
  }
- function onResize(){fit();measureLine()}
+ function onResize(){drag=null;fit();measureLine()}
  function setLine(line){
   if(line===lastLine)return;lastLine=line;
   lyric.replaceChildren(make('span','beMusicFloatLyricLine',line));
@@ -83,6 +88,6 @@ export function createMusicFloat({toggle,step}){
   if(lastPlaying!==playing){lastPlaying=playing;play.replaceChildren(icon(playing?'pause':'play'));play.setAttribute('aria-label',playing?'暂停':'播放');play.title=playing?'暂停':'播放'}
   setLine(line||'暂无同步歌词');
  }
- function dispose(){window.removeEventListener('resize',onResize);root?.remove();root=null}
+ function dispose(){window.removeEventListener('resize',onResize);window.removeEventListener('be-island-orientationchange',onResize);host?.remove();host=root=null}
  return {update,dispose};
 }

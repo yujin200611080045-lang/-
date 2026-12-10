@@ -174,8 +174,6 @@ html:has(#shell[data-island-layout="landscape"]),body:has(#shell[data-island-lay
 #shell[data-island-layout="landscape"] .beIsland .beHouseActions{left:max(12px,calc(var(--be-island-safe-left,env(safe-area-inset-left)) + 8px));right:max(12px,calc(var(--be-island-safe-right,env(safe-area-inset-right)) + 8px));top:calc(max(8px,var(--be-island-safe-top,env(safe-area-inset-top))) + 87px);max-height:calc(var(--be-island-height,100dvh) - 130px);overflow:auto}
 /* showModal() promotes dialogs into the top layer outside the shell transform. */
 #shell[data-island-rotated="true"] .beIsland dialog:modal{position:fixed!important;inset:50% auto auto 50%!important;margin:0!important;transform:translate(-50%,-50%) rotate(90deg)!important;transform-origin:center!important;width:min(620px,calc(100dvh - 44px))!important;max-height:calc(100vw - 24px)!important}
-#shell .beIsland nav .beIslandOrientation{min-width:44px;padding-inline:8px;font-size:13px}
-#shell .beIsland nav .beIslandOrientation[aria-pressed=true]{background:#2e5748;color:#fff}
 
 #shell[data-island-rotated="true"] .beIsland .beHarvestPanel{width:min(306px,calc(100dvh - 132px));max-height:min(52vw,380px)}
 #shell[data-island-rotated="true"] .beIslandLocate [data-locate-list]{max-height:32vw}
@@ -254,3 +252,26 @@ html:has(#shell[data-island-layout="landscape"]),body:has(#shell[data-island-lay
 #shell .beIsland.beIslandPhotoMode > .beIslandPhotoBar{z-index:60}
 #shell .beIsland.beIslandPhotoMode .beHomeDrawer :is(button,select,input){pointer-events:auto;touch-action:manipulation}
 #shell .beIsland.beIslandPhotoMode .bePhotoPanelBody input[type="range"]{touch-action:none}
+
+/* Locked portrait uses the same logical size/point mapping as locked landscape. */
+#shell[data-island-rotated="true"] .beIsland dialog:modal{
+ width:min(620px,calc(var(--be-island-width) - 44px - var(--be-island-safe-left) - var(--be-island-safe-right)))!important;
+ max-height:calc(var(--be-island-height) - 24px - var(--be-island-safe-top) - var(--be-island-safe-bottom))!important
+}
+#shell .beIsland dialog .beIslandChoices{border:0;margin:8px 0 15px;padding:0;min-width:0}
+#shell .beIsland dialog .beIslandChoices legend{font-size:14px;margin-bottom:8px;padding:0}
+#shell .beIsland dialog .beIslandChoices>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:6px}
+#shell .beIsland dialog .beIslandChoices label{position:relative;display:flex;align-items:center;justify-content:center;min-height:38px;padding:7px 5px;border-radius:10px;background:#ffffff18;color:inherit;font-size:13px;cursor:pointer}
+#shell .beIsland dialog .beIslandChoices input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}
+#shell .beIsland dialog .beIslandChoices label:has(:checked){background:#dbe7d3;color:#173c33}
+#shell .beIsland dialog .beIslandChoices label:has(:focus-visible){outline:2px solid #a2c6a9;outline-offset:2px}
+
+#shell .beIsland dialog[aria-labelledby="beIslandSettingsTitle"]{
+ color:#173c33;background:#e9f1e2ed;border:0;border-radius:18px;padding:16px;
+ scrollbar-width:thin;box-shadow:none
+}
+#shell .beIsland dialog[aria-labelledby="beIslandSettingsTitle"] :is(button,select){color:#173c33;background:#f8f9f0b8;border:0;box-shadow:none;border-radius:10px}
+#shell .beIsland dialog[aria-labelledby="beIslandSettingsTitle"] .beIslandChoices label{background:#f8f9f080;color:#173c33}
+#shell .beIsland dialog[aria-labelledby="beIslandSettingsTitle"] .beIslandChoices label:has(:checked){background:#34614e;color:white}
+#shell .beIsland dialog[aria-labelledby="beIslandSettingsTitle"] details{margin:8px 0}
+#shell .beIsland dialog[aria-labelledby="beIslandSettingsTitle"] .beIslandActions{display:flex;gap:8px}

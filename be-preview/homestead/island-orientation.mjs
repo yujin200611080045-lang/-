@@ -3,8 +3,8 @@
 // use landscape logical dimensions, not a stretched portrait render.
 export function orientationLayout(width,height,preference='auto'){
  const native=width>height;
- const rotated=preference==='landscape'&&!native;
- return {landscape:native||rotated,rotated};
+ const landscape=preference==='auto'?native:preference==='landscape';
+ return {landscape,rotated:landscape!==native};
 }
 export function toLogicalPoint(rect,width,height,x,y,rotated=false){
  if(!rect.width||!rect.height)return [0,0];
@@ -15,29 +15,33 @@ export function localPoint(element,x,y){
  const rect=element.getBoundingClientRect();
  return toLogicalPoint(rect,element.clientWidth,element.clientHeight,x,y,!!element.closest('[data-island-rotated="true"]'));
 }
-export function attachIslandOrientation(stage,button,signal,{preference='auto',onChange=()=>{}}={}){
- const shell=stage.parentElement,key='be-homestead-screen-v1';
- let value=preference==='landscape'?'landscape':'auto';
- try{const cached=localStorage.getItem(key);if(cached==='auto'||cached==='landscape')value=cached}catch{}
+// A single layout state drives the island and the body-level music overlay.
+export function attachIslandOrientation(stage,signal,{onChange=()=>{}}={}){
+ const shell=stage.parentElement,root=document.documentElement,key='be-homestead-screen-v2';
+ const normalize=v=>['portrait','landscape'].includes(v)?v:'auto';
+ let value='auto';
+ try{value=normalize(localStorage.getItem(key))}catch{}
+ let previous='';
  function update(){
   if(signal.aborted)return;
-  // Layout viewport, not device sensors (which need permission) or the keyboard's visual viewport.
-  const width=document.documentElement.clientWidth||innerWidth,height=document.documentElement.clientHeight||innerHeight;
+  const width=innerWidth||root.clientWidth,height=innerHeight||root.clientHeight;
   const next=orientationLayout(width,height,value);
-  shell.dataset.islandLayout=next.landscape?'landscape':'portrait';
-  shell.dataset.islandRotated=String(next.rotated);
+  const layout=next.landscape?'landscape':'portrait',rotated=String(next.rotated);
+  shell.dataset.islandLayout=layout;shell.dataset.islandRotated=rotated;
   stage.dataset.islandLandscape=String(next.landscape);
-  button.textContent=value==='landscape'?(next.rotated?'竖屏':'自动'):'横屏';
-  button.title=value==='landscape'?'恢复自动竖屏／横屏':'横屏显示（即使设备锁定竖屏）';
-  button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed',String(value==='landscape'));
+  root.dataset.beIslandLayout=layout;root.dataset.beIslandRotated=rotated;
+  const signature=[layout,rotated,width,height].join(':');
+  if(signature!==previous){previous=signature;window.dispatchEvent(new Event('be-island-orientationchange'))}
  }
- function set(next){value=next==='landscape'?'landscape':'auto';try{localStorage.setItem(key,value)}catch{};update();onChange(value)}
- button.addEventListener('click',()=>set(value==='landscape'?'auto':'landscape'),{signal});
+ function set(next){value=normalize(next);try{localStorage.setItem(key,value)}catch{};update();onChange(value)}
  window.addEventListener('resize',update,{signal});
  window.addEventListener('orientationchange',update,{signal});
- window.visualViewport?.addEventListener('resize',update,{signal});
  screen.orientation?.addEventListener?.('change',update,{signal});
- signal.addEventListener('abort',()=>{delete shell.dataset.islandLayout;delete shell.dataset.islandRotated;delete stage.dataset.islandLandscape},{once:true});
+ signal.addEventListener('abort',()=>{
+  delete shell.dataset.islandLayout;delete shell.dataset.islandRotated;delete stage.dataset.islandLandscape;
+  delete root.dataset.beIslandLayout;delete root.dataset.beIslandRotated;
+  window.dispatchEvent(new Event('be-island-orientationchange'));
+ },{once:true});
  update();
  return {set,get:()=>value,update};
 }

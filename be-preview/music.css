@@ -28,19 +28,43 @@ html:has(#shell > .beMusicPage),html:has(#shell > .beMusicPage) body{background:
 #shell .beMusicMore{display:block;margin:10px auto}
 #shell .beMusicTop h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* Edge-to-edge floating liquid glass, anchored to the album art on the left. */
+/* Independent overlay lives in the same logical viewport as the island, without
+   owning its audio or being destroyed when the shell changes pages. */
+.beMusicFloatHost{
+ position:fixed;inset:0;width:100vw;height:100dvh;z-index:900;pointer-events:none;box-sizing:border-box;
+ --be-float-inset-top:env(safe-area-inset-top,0px);
+ --be-float-inset-right:env(safe-area-inset-right,0px);
+ --be-float-inset-bottom:env(safe-area-inset-bottom,0px);
+ --be-float-inset-left:env(safe-area-inset-left,0px);
+ --be-float-safe-top:max(44px,var(--be-float-inset-top));
+ --be-float-bottom:max(10px,var(--be-float-inset-bottom));
+ padding-top:var(--be-float-safe-top);padding-bottom:var(--be-float-bottom);
+}
+html[data-be-island-rotated="true"] .beMusicFloatHost{
+ inset:50% auto auto 50%;width:100dvh;height:100vw;
+ transform:translate(-50%,-50%) rotate(90deg);transform-origin:center;
+ --be-float-inset-top:env(safe-area-inset-right,0px);
+ --be-float-inset-right:env(safe-area-inset-bottom,0px);
+ --be-float-inset-bottom:env(safe-area-inset-left,0px);
+ --be-float-inset-left:env(safe-area-inset-top,0px);
+}
+@media (orientation:landscape){html:not([data-be-island-layout="portrait"]) .beMusicFloatHost{--be-float-safe-top:max(10px,var(--be-float-inset-top))}}
+html[data-be-island-layout="landscape"] .beMusicFloatHost{--be-float-safe-top:max(10px,var(--be-float-inset-top))}
+html[data-be-island-layout="portrait"] .beMusicFloatHost{--be-float-safe-top:max(44px,var(--be-float-inset-top))}
+
 .beMusicFloat{
- --be-float-safe-top:max(44px,env(safe-area-inset-top));
- --be-float-left:max(10px,env(safe-area-inset-left));
- --be-float-right:max(10px,env(safe-area-inset-right));
- position:fixed;top:calc(var(--be-float-safe-top) + 64px);left:var(--be-float-left);
+ --be-float-left:max(10px,var(--be-float-inset-left));
+ --be-float-right:max(10px,var(--be-float-inset-right));
+ position:absolute;pointer-events:auto;top:calc(var(--be-float-safe-top) + 64px);left:var(--be-float-left);
  z-index:900;display:flex;align-items:center;gap:9px;box-sizing:border-box;
- width:calc(100vw - var(--be-float-left) - var(--be-float-right));height:58px;padding:7px 9px 7px 7px;
+ width:calc(100% - var(--be-float-left) - var(--be-float-right));height:58px;padding:7px 9px 7px 7px;
  color:#fff;background:transparent;border:0;border-radius:32px;overflow:hidden;
  font:13px var(--be-interface-font,system-ui,sans-serif);text-shadow:0 1px 3px #0005;
  -webkit-user-select:none;user-select:none;touch-action:none;isolation:isolate;
  transition:width .25s cubic-bezier(.22,.8,.25,1)
 }
+@media (orientation:landscape){html:not([data-be-island-layout="portrait"]) .beMusicFloat:not(.compact){max-width:440px}}
+html[data-be-island-layout="landscape"] .beMusicFloat:not(.compact){max-width:440px}
 .beMusicFloat::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
  background:linear-gradient(125deg,rgba(255,255,255,.19),rgba(255,255,255,.06) 52%,rgba(255,255,255,.14));
  -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);

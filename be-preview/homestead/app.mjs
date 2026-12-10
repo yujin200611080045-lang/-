@@ -1,15 +1,14 @@
 import {poseChanged} from './power-policy.mjs?v=1';
 import {actionLabel} from './pair-catalog.mjs?v=5';
-import {installHomeHUD} from './home-hud.mjs?v=17';
+import {installHomeHUD} from './home-hud.mjs?v=18';
 import {installPreparedResources} from './prepared-resources.mjs?v=1';
-import {attachIslandOrientation} from './island-orientation.mjs?v=1';
+import {attachIslandOrientation,localPoint} from './island-orientation.mjs?v=2';
 import {readActorPose} from './avatar-navigation.mjs';
 import {readHousehold,invite,leave,guestActions,planFromChat,enteredHousehold,residenceEvent} from './household.mjs?v=8';
 import {createPartyRuntime} from './party-runtime.mjs?v=21';
 import {useAnimal,species} from './animals-state.mjs?v=26';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
 import {lifeContext,activityPlan} from '../role-life.mjs?v=3';
-import {scenarios,validateScenario} from './diagnostic-suite.mjs?v=1';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
@@ -66,19 +65,13 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  try{const cached=JSON.parse(localStorage.getItem(poseKey)||'null');if(cached?.at&&cached.savedAt>(island.characterPositionAt??0)&&readActorPose(cached.at))island={...island,characterPosition:cached.at,characterPositionAt:cached.savedAt}}catch{}
  // Older saves defaulted to disabled, even when a model was already imported.
  if(!island.playerControlVersion)island={...island,characterEnabled:true,characterIdentity:primaryKey,playerControlVersion:1};
- const displayPanel=document.createElement('details');
- displayPanel.innerHTML='<summary>显示与横屏</summary><label>屏幕布局 <select name="orientationPreference"><option value="auto">自动适配竖屏 / 横屏</option><option value="landscape">强制横屏（支持竖屏锁定）</option></select></label><p>自动模式随浏览器旋转；如果手机或应用锁定竖屏，点顶部「横屏」即可手动旋转画面。再点「竖屏」或「自动」恢复。不改变人物位置或世界。</p>';
- formStatus.before(displayPanel);
- const orientationButton=document.createElement('button');orientationButton.type='button';orientationButton.className='beIslandOrientation';orientationButton.dataset.islandOrientation='';
- stage.querySelector('nav > div').insertBefore(orientationButton,settings);
- const orientation=attachIslandOrientation(stage,orientationButton,signal,{preference:island.orientationPreference,onChange:value=>{fields.orientationPreference.value=value}});
+ const displayPanel=document.createElement('fieldset');displayPanel.className='beIslandChoices';
+ displayPanel.innerHTML='<legend>屏幕方向</legend><div><label><input type="radio" name="orientationPreference" value="auto">自动</label><label><input type="radio" name="orientationPreference" value="portrait">固定竖屏</label><label><input type="radio" name="orientationPreference" value="landscape">固定横屏</label></div>';
+ form.querySelector('[data-island-quality]').before(displayPanel);
+ const orientation=attachIslandOrientation(stage,signal,{onChange:value=>{fields.orientationPreference.value=value}});
  fields.orientationPreference.value=orientation.get();
- if(document.fullscreenEnabled&&typeof stage.parentElement.requestFullscreen==='function'){
-  const fullscreen=document.createElement('button');fullscreen.type='button';fullscreen.textContent='全屏显示';displayPanel.append(fullscreen);
-  fullscreen.onclick=async()=>{try{if(document.fullscreenElement){await document.exitFullscreen();fullscreen.textContent='全屏显示'}else{await stage.parentElement.requestFullscreen();fullscreen.textContent='退出全屏';if(fields.orientationPreference.value==='landscape')orientation.set('landscape');}}catch(e){formStatus.textContent='此浏览器不支持原生全屏，可以使用顶部横屏按钮。'}};
- }
- const locator=document.createElement('div');locator.className='beIslandLocate';locator.innerHTML='<button type="button" data-locate-self>定位自己</button><button type="button" data-locate-roles>定位角色</button><div data-locate-list hidden></div><p data-avatar-notice role="status" hidden></p>';stage.append(locator);
- const locateList=locator.querySelector('[data-locate-list]'),avatarNotice=locator.querySelector('[data-avatar-notice]');
+ const avatarBanner=document.createElement('div');avatarBanner.className='beIslandLocate';avatarBanner.innerHTML='<p data-avatar-notice role="status" hidden></p>';stage.append(avatarBanner);
+ const avatarNotice=avatarBanner.querySelector('[data-avatar-notice]');
  function avatarMessage(value){avatarNotice.textContent=value;avatarNotice.hidden=!value}
  const runButton=document.createElement('button');runButton.type='button';runButton.className='beIslandRun';runButton.textContent='步行 · 切换';runButton.hidden=true;runButton.setAttribute('aria-pressed','false');stage.append(runButton);
  let paceIndex=0;runButton.onclick=()=>{paceIndex=(paceIndex+1)%3;runButton.setAttribute('aria-pressed',String(paceIndex!==0));runButton.textContent=['步行 · 切换','慢走 · 切换','跑步 · 切换'][paceIndex];world?.setRunning(['walk','slow','run'][paceIndex]);canvas.focus({preventScroll:true})};
@@ -95,12 +88,6 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   '<label class="beIslandHaptics"><input type="checkbox" name="bob">轻微行走晃动</label>'+
   '<button type="button" data-walk-defaults>恢复第一人称默认设置</button></fieldset>';
  formStatus.before(walkPanel);
- const seasons={spring:'春季',summer:'夏季',autumn:'秋季',winter:'冬季'};
- const seasonPanel=document.createElement('details');seasonPanel.innerHTML='<summary>季节与植被预览</summary><p data-season-current></p><label>预览季节 <select data-season-preview><option value="">当前真实季节</option><option value="spring">春季</option><option value="summer">夏季</option><option value="autumn">秋季</option><option value="winter">冬季</option></select></label><p>预览为白天的季节典型景观，只改变岛屿画面，不改变日期、存档和生长进度。</p><button type="button" data-season-apply>查看季节</button>';
- formStatus.before(seasonPanel);const seasonSelect=seasonPanel.querySelector('[data-season-preview]');
- function refreshSeason(){const s=world?.seasonState();if(!s)return;seasonPanel.querySelector('[data-season-current]').textContent='真实季节：'+seasons[s.current]+(s.preview?' · 正在预览 '+seasons[s.preview]:'');seasonSelect.value=s.preview??''}
- seasonPanel.querySelector('[data-season-apply]').onclick=()=>{world?.setSeasonPreview(seasonSelect.value);refreshSeason();dialog.close()};
-
  const characterPanel=document.createElement('details');
  characterPanel.innerHTML='<summary>3D人物与衣柜 · 麻薯</summary><label><input type="checkbox" data-character-enabled> 显示人物</label><label>服装 <select data-look="outfit"><option value="casual">短袖短裤</option><option value="long">长袖长裤</option></select></label><label>上衣 <input type="color" data-look="topColor"></label><label>下装 <input type="color" data-look="bottomColor"></label><label>鞋子 <input type="color" data-look="shoes"></label><p>俯视点击地面寻路；第三人称使用摇杆。穿搭由面具和角色卡统一管理。</p><label>默认麻薯素体（本机 VRM） <input type="file" accept=".vrm,.glb" data-local-vrm></label><label><input type="checkbox" data-remember-mochi checked> 记住本机模型（无需重复导入）</label><button type="button" data-original-avatar>清除本地模型／启用旧素体备用</button><p data-local-status role="status">默认使用麻薯。首次选择已持有的 VRM 后，可加密保存在此设备浏览器的独立模型库，下次自动恢复。不会上传、同步或写入家园存档；清除浏览器数据后需重选。旧衣柜仅供备用素体使用。</p><fieldset data-mochi-clothes><legend>麻薯衣柜 · 小猪卫衣试穿</legend><p>真实适配款，尚待手机动作验收。</p><label>选择适配版 GLB <input type="file" accept=".glb" data-pig-file></label><button type="button" data-pig-remove>卸下并清除本机卫衣</button><p role="status" data-pig-status>先加载麻薯素体。</p></fieldset><fieldset><legend>麻薯发型 · 铂金短发</legend><label>导入适配版 GLB <input type="file" accept=".glb" data-hair-file></label><label>发色染色 <input type="color" value="#ffffff" data-hair-color></label><button type="button" data-hair-reset>恢复原发色</button><button type="button" data-hair-remove>卸下并清除本机短发</button><p role="status" data-hair-status>先加载麻薯素体。</p><p>小猪卫衣帽子穿戴时暂时隐藏短发，卸下卫衣后恢复。保留原发型骨骼，随行走轻微摆动。</p></fieldset>';
  formStatus.before(characterPanel);
@@ -114,6 +101,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  }
  const householdPanel=document.createElement('details');householdPanel.innerHTML='<summary>共同生活 · 岛上角色</summary><div data-household-list></div><label>邀请角色 <select data-household-invite></select></label><button type="button" data-visit>邀请临时来访</button><button type="button" data-stay>邀请留宿（12 小时）</button><button type="button" data-live>申请共同居住</button><label><input type="checkbox" data-supplies> 允许角色使用岛上已有食材和种子</label><button type="button" data-import-plan>从该角色近期聊天提取待执行安排</button><div data-household-plans></div><p data-household-status role="status"></p><p>邀请依据角色当前状态本地判断；不修改聊天中的关系。点击岛上角色进行互动。最多三位访客／居民。</p>';
  if(identity)formStatus.before(householdPanel);
+ for(const b of householdPanel.querySelectorAll('[data-visit],[data-stay],[data-live]'))b.hidden=true;
  let householdDraft=readHousehold(island.household),interactionKey=null;
  const rosterList=householdPanel.querySelector('[data-household-list]'),inviteSelect=householdPanel.querySelector('[data-household-invite]'),householdStatus=householdPanel.querySelector('[data-household-status]'),supplies=householdPanel.querySelector('[data-supplies]');
  function renderHousehold(){
@@ -260,17 +248,14 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   harvest?.setReady(!message);
   if(!busy)stage.removeAttribute('aria-busy');
  }
- fields.roomName.value=home?.name??'';
- fields.note.value=home?.note??'';
  fields.quality.value=island.quality;fields.powerSaving.checked=island.powerSaving;
  fields.haptics.checked=island.haptics;
  settings.disabled=false;
  settings.onclick=()=>{
   if(saving)return;
-  if(sampleTimer)finish(true);
   closeTerrain();harvest?.clear();furniture?.close();interactions?.close();
   formStatus.textContent='';
-  refreshSeason();dialog.showModal();
+  dialog.showModal();
   world?.stopWalking();
   world?.setPaused(true);
  };
@@ -278,7 +263,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  for(const type of ['contextmenu','selectstart','dragstart'])canvas.addEventListener(type,event=>event.preventDefault(),{signal});
  function chooseView(next){
   if(!world)return;if(!['overview','first','third'].includes(next))next='overview';
-  closeTerrain();furniture?.close();interactions?.close();harvest?.clear();locateList.hidden=true;roleActions.hidden=true;
+  closeTerrain();furniture?.close();interactions?.close();harvest?.clear();roleActions.hidden=true;
   viewMode=next;firstPerson=next!=='overview';
   if(next==='third'&&!characterToggle.checked){characterToggle.checked=true;world.characterEnable(true)}
   stage.classList.toggle('beHarvFirstPerson',firstPerson);stage.classList.toggle('beThirdPerson',next==='third');stage.dataset.viewMode=next;
@@ -291,55 +276,8 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   canvas.focus({preventScroll:true});
  }
  view.onclick=()=>chooseView(viewMode==='overview'?'first':viewMode==='first'?'third':'overview');
- locator.querySelector('[data-locate-self]').onclick=()=>{if(!world)return;characterToggle.checked=true;world.characterEnable(true);chooseView('third');world.reset();if(world.characterSnapshot().ready&&sessionAvatarMode==='mochi')avatarMessage('');if(!world.characterSnapshot().ready)avatarMessage('正在准备人物；可在设置中重新读取本机麻薯。')};
- locator.querySelector('[data-locate-roles]').onclick=()=>{if(!world)return;locateList.hidden=!locateList.hidden;locateList.replaceChildren();for(const key of Object.keys(island.household?.members??{})){const member=island.household.members[key];if(member.kind!=='resident'&&member.until<Date.now())continue;const row=document.createElement('button');row.type='button';row.textContent=identity?.resolve(key)?.name??key;row.onclick=()=>{if(!world.actorSnapshot(key)?.ready){avatarMessage('角色正在加载，请稍候');void party?.sync();return}chooseView('overview');world.locateActor(key);locateList.hidden=true;avatarMessage('已定位 '+(identity?.resolve(key)?.name??key)+' · 点击人物互动。')};locateList.append(row)}if(!locateList.children.length)locateList.textContent='暂无来访或共同居民';};
  const reforestButton=document.createElement('button');reforestButton.type='button';reforestButton.textContent='恢复附近森林';formStatus.before(reforestButton);
  reforestButton.onclick=async()=>{if(saving||!world)return;try{const result=planReforest(island,world.world,world.cameraLocation());if(!result.count){formStatus.textContent='附近 12 米没有可恢复树木（需清除树桩与倒木，并避开设施）';return}await commitIsland(result.state,result.events,{landClear:true});formStatus.textContent='已种下 '+result.count+' 棵幼树，会随时间慢慢长成森林。'}catch(error){formStatus.textContent=error.message}};
- const performancePanel=document.createElement('details');
- performancePanel.innerHTML='<summary>真机性能诊断（7个场景）</summary><p>每场景10秒。报告仅在本机生成，不修改存档、不上传。固定同一画质，保持页面前台；第一人称和人物移动按提示操作。</p><select data-render-scenario aria-label="诊断场景"></select><p data-render-guide></p><button type="button" data-render-prepare>定位场景</button><button type="button" data-render-sample>开始10秒采样</button><button type="button" data-render-skip>标记不可测试</button><button type="button" data-render-copy hidden>复制全部报告</button><button type="button" data-render-export hidden>导出JSON</button><pre data-render-report style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:240px;overflow:auto"></pre>';
- formStatus.before(performancePanel);
- const perf=key=>performancePanel.querySelector('[data-render-'+key+']');
- const sampleButton=perf('sample'),reportCopy=perf('copy'),reportText=perf('report'),scenarioSelect=perf('scenario'),exportButton=perf('export');
- for(const [id,label] of scenarios){const option=document.createElement('option');option.value=id;option.textContent=label;scenarioSelect.append(option)}
- let sampleTimer=0,performanceReport={schema:2,version:'0.10.1.138',browser:navigator.userAgent,createdAt:new Date().toISOString(),scenes:{}},samplingId='';
- const guide=()=>{perf('guide').textContent=scenarios.find(s=>s[0]===scenarioSelect.value)[2]};scenarioSelect.onchange=guide;guide();
- function report(){
-  const rows=Object.entries(performanceReport.scenes);
-  reportCopy.hidden=exportButton.hidden=!rows.length;
-  reportText.textContent=scenarios.map(([id,label])=>{const p=performanceReport.scenes[id],f=p?.frameMetrics;return label+'：'+(!p?'待测':p.skipped?'不可测试':(p.valid?'有效':'需重测（'+p.reason+'）')+(f?' · 平均/最低/1% Low '+[f.average,f.minimum,f.onePercentLow].map(n=>n.toFixed(1)).join('/')+' FPS':'')+(p.hardware?.software?' · 软件渲染':''))}).join('\n');
-  if(rows.length)reportText.textContent+='\n详细 CPU/GPU、LOD、资源、长帧、分辨率数据见复制或导出报告。软件渲染结果不能作为真机验收。';
- }
- function prepare(){
-  if(!world||saving||sampleTimer)return;
-  const id=scenarioSelect.value;
-  if(['spawn','forest','water','walk','building'].includes(id))chooseView('first');
-  if(['overview','avatar'].includes(id)&&firstPerson)chooseView('overview');
-  if(!world.prepareScenario(id)){formStatus.textContent='未找到可通行的相应位置，请手动定位。';return false}
-  dialog.close();world.setPaused(false);announce(stage,id==='avatar'||id==='building'||id==='walk'?'请手动到达测试位置，再打开设置开始采样。':'已定位；请等待素材加载稳定，再打开设置开始采样。');return true;
- }
- perf('prepare').onclick=prepare;
- function finish(interrupted=false){
-  clearTimeout(sampleTimer);sampleTimer=0;sampleButton.disabled=false;harvest?.setReady(!status.textContent);
-  if(signal.aborted||!world)return;
-  const p=world.finishPerformanceSample();if(!p)return;
-  p.interrupted||=interrupted;const reason=validateScenario(samplingId,p);
-  performanceReport.scenes[samplingId]={...p,valid:!reason,reason};
-  report();performancePanel.open=true;announce(stage,reason?'采样需重测，请打开设置查看原因':'10秒采样完成，请打开设置查看或继续下一场景');
- }
- sampleButton.onclick=()=>{
-  if(!world||saving||sampleTimer)return;
-  samplingId=scenarioSelect.value;
-  dialog.close();world.setPaused(false);
-  if(!world.startPerformanceSample())return;
-  harvest?.clear();harvest?.setReady(false);sampleButton.disabled=true;sampleTimer=setTimeout(()=>finish(),10000);
-  announce(stage,'采样10秒：'+scenarios.find(s=>s[0]===samplingId)[1]+'。'+scenarios.find(s=>s[0]===samplingId)[2]);
- };
- perf('skip').onclick=()=>{if(sampleTimer)return;performanceReport.scenes[scenarioSelect.value]={skipped:true,valid:false,reason:'用户标记当前场景不可测试'};report()};
- const jsonReport=()=>JSON.stringify(performanceReport,null,2);
- reportCopy.onclick=async()=>{try{await navigator.clipboard.writeText(jsonReport());reportCopy.textContent='已复制'}catch{reportText.textContent=jsonReport();reportCopy.textContent='可长按选取复制'}};
- exportButton.onclick=()=>{const url=URL.createObjectURL(new Blob([jsonReport()],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='家园性能诊断-'+Date.now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),10000)};
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&sampleTimer)finish(true)},{signal});
- signal.addEventListener('abort',()=>clearTimeout(sampleTimer),{once:true});
  const travel=document.createElement('details');travel.innerHTML='<summary>岛屿地图与出行</summary><canvas width="240" height="240" aria-label="岛屿地图" style="width:100%;max-width:300px;touch-action:manipulation"></canvas><p data-travel-status></p><button type="button" data-home>返回住宅</button><button type="button" data-save>记录当前位置</button><select aria-label="传送点"></select><button type="button" data-jump>前往传送点</button><button type="button" data-delete>删除传送点</button>';formStatus.before(travel);
  const mapCanvas=travel.querySelector('canvas'),mapCtx=mapCanvas.getContext('2d'),travelStatus=travel.querySelector('[data-travel-status]'),waypointSelect=travel.querySelector('select'),waypointKey=poseKey+':waypoints';
  let waypoints=[];try{const saved=JSON.parse(localStorage.getItem(waypointKey)||'[]');if(Array.isArray(saved))waypoints=saved.filter(p=>typeof p.name==='string'&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Number.isFinite(p.feet)).slice(0,100)}catch{}
@@ -350,7 +288,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const p=world.world.terrain.sample((i+.5)/n*span*2-span,(j+.5)/n*span*2-span);mapCtx.fillStyle=p.wet<0?'#769ba6':p.slope>.65?'#a2a18b':'#819b71';mapCtx.fillRect(i*3,j*3,3,3)}
  const mark=(p,color)=>{if(!p)return;mapCtx.fillStyle=color;mapCtx.beginPath();mapCtx.arc((p.x/span+1)*120,(p.z/span+1)*120,4,0,Math.PI*2);mapCtx.fill()};for(const p of waypoints)mark(p,'#fff0bc');for(const p of world.world.homeEntrances())mark(p,'#d6ad8b');mark(currentPose(),'#ffffff')}
  travel.addEventListener('toggle',()=>{if(travel.open)drawTravel()},{signal});
- mapCanvas.onclick=e=>{if(!world)return;const b=mapCanvas.getBoundingClientRect(),span=mapSpan(),p={x:((e.clientX-b.left)/b.width*2-1)*span,z:((e.clientY-b.top)/b.height*2-1)*span};travelStatus.textContent=world.characterGoPoint(p)?'正在寻路，手动移动可取消':'无法找到可通行路线'};
+ mapCanvas.onclick=e=>{if(!world)return;const [x,y]=localPoint(mapCanvas,e.clientX,e.clientY),span=mapSpan(),p={x:(x/mapCanvas.clientWidth*2-1)*span,z:(y/mapCanvas.clientHeight*2-1)*span};travelStatus.textContent=world.characterGoPoint(p)?'正在寻路，手动移动可取消':'无法找到可通行路线'};
  travel.querySelector('[data-save]').onclick=()=>{const p=currentPose();if(!p||waypoints.length>=100)return;const name=prompt('传送点名称');if(!name?.trim())return;waypoints.push({...p,name:name.trim().slice(0,40)});updateWaypoints();drawTravel()};
  travel.querySelector('[data-delete]').onclick=()=>{if(waypointSelect.selectedIndex<0)return;waypoints.splice(waypointSelect.selectedIndex,1);updateWaypoints();drawTravel()};
  function jumpTo(p){if(!p||!world)return;const ok=world.travelPoint(p);travelStatus.textContent=ok?'已到达':'目的地附近没有安全落点';if(ok){persistPose();drawTravel()}}
@@ -361,7 +299,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  mapPanel.querySelector('[data-map-status]').textContent=island.map===originalMap?(home.islandArchive?.[legacyMap]?'当前：原创正式岛屿（28.4%水域）。旧岛完整保留在备份中；可携带用品与能安全落地的宠物已迁移，旧建筑、牧场及坐标记录留在旧岛。':'当前：原创正式岛屿（28.4%水域），没有旧岛备份。'):'当前：已恢复旧岛。原创岛的建设进度独立保存。';
  swap.textContent=targetMap===legacyMap?'恢复旧岛（保留新版进度）':'返回原创新版岛屿';swap.hidden=!home.islandArchive?.[targetMap];
  async function saveAndRestart(nextHome){
-  if(saving||sampleTimer)return;
+  if(saving)return;
   saving=true;
   try{await save(nextHome);if(!signal.aborted)restart()}catch(error){formStatus.textContent='保存失败：'+error.message;announce(stage,error.message);throw error}finally{saving=false}
  }
@@ -410,11 +348,9 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  canvas.addEventListener('pointerup',e=>{const p=terrainTap;terrainTap=null;if(!terrainTool||!p||p.id!==e.pointerId||Math.hypot(e.clientX-p.x,e.clientY-p.y)>7)return;const hit=world.constructionGround(e.clientX,e.clientY);if(hit){terrainCenter={x:hit.x,z:hit.z};paintTerrain()}},{signal});
 
  let hud;
- const photoButton=document.createElement('button');photoButton.type='button';photoButton.textContent='进入摄影模式';formStatus.before(photoButton);
  const photoBar=document.createElement('div');photoBar.className='beIslandPhotoBar';photoBar.hidden=true;
  photoBar.innerHTML='<button type="button" data-photo-capture>拍照</button><button type="button" data-photo-exit>退出摄影</button>';
  stage.append(photoBar);
- photoButton.onclick=()=>{dialog.close();void hud?.openPhoto()};
  form.querySelector('[data-island-cancel]').onclick=()=>dialog.close();
  dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()},{signal});
  // Only a real tap on the modal backdrop dismisses unsaved settings. Touches
@@ -430,9 +366,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   fields.quality.value=island.quality;fields.powerSaving.checked=island.powerSaving;
   loadSound(island.ambience);world?.setAmbience(island.ambience);
   fields.haptics.checked=island.haptics;fields.orientationPreference.value=orientation.get();
-  fields.roomName.value=home?.name??'';
-  fields.note.value=home?.note??'';
-  if(!signal.aborted){
+    if(!signal.aborted){
    loadWalk(island.walk);
    world?.setPaused(Boolean(document.getElementById('beWardrobeOverlay')));
    if(firstPerson)canvas.focus({preventScroll:true});
@@ -445,8 +379,6 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   const controls=[...form.querySelectorAll('button,input,textarea,select')];
   const next={
    ...home,
-   name:fields.roomName.value.trim(),
-   note:fields.note.value.trim(),
    island:{...island,quality:fields.quality.value,powerSaving:fields.powerSaving.checked,ambience:readSound(),haptics:fields.haptics.checked,walk:walkValues(),orientationPreference:fields.orientationPreference.value,playerControlVersion:1,characterEnabled:characterToggle.checked,characterPosition:currentPose()??island.characterPosition,characterPositionAt:Date.now(),characterPositions:positionMap(island),characterLook:currentIdentity()?.kind==='card'?island.characterLook:characterLook,characterIdentity:identitySelect.value||island.characterIdentity,household:{...householdDraft,members:Object.fromEntries(Object.entries(householdDraft.members).map(([k,m])=>[k,{...m,position:world?.standingPose(k)??m.position}]))}},
   };
   controls.forEach(control=>{control.disabled=true});
@@ -470,7 +402,6 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   }
  };
  async function commitIsland(next,events,options){
-  if(sampleTimer)throw new Error('性能诊断期间不修改存档，请等待采样结束');
   if(saving)throw new Error('正在保存，请稍候');
   saving=true;
   try{
@@ -514,8 +445,8 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  try{
   world=mountIsland(stage,island,signal,showStatus,{playerControl:true,deferFirstFrame:true,onManualMove:()=>party?.interrupt()});
   if(identity)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>characterToggle.checked,asset:()=>sessionMochiFile,mode:()=>sessionAvatarMode,signal,offer:(...args)=>hud?.offer(...args),
-   freePhoto:()=>stage.classList.contains('bePhotoTravel'),onExpired:expireVisits,canRun:()=>!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!sampleTimer&&!document.getElementById('beWardrobeOverlay')&&(!stage.classList.contains('beIslandPhotoMode')||stage.classList.contains('bePhotoTravel'))});
-  hud=installHomeHUD({stage,identity,primary:()=>primaryKey,world:()=>world,party:()=>party,roster:()=>readHousehold(island.household).members,notice:m=>announce(stage,m),closePanels:()=>{closeTerrain();harvest?.clear();furniture?.close();interactions?.close();outdoor?.close();roleActions.hidden=true;locateList.hidden=true},viewMode:()=>viewMode,chooseView,settings,orientation:orientationButton,reset,decorate,locator,photoBar,signal,
+   freePhoto:()=>stage.classList.contains('bePhotoTravel'),onExpired:expireVisits,canRun:()=>!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!document.getElementById('beWardrobeOverlay')&&(!stage.classList.contains('beIslandPhotoMode')||stage.classList.contains('bePhotoTravel'))});
+  hud=installHomeHUD({stage,identity,primary:()=>primaryKey,world:()=>world,party:()=>party,roster:()=>readHousehold(island.household).members,notice:m=>announce(stage,m),closePanels:()=>{closeTerrain();harvest?.clear();furniture?.close();interactions?.close();outdoor?.close();roleActions.hidden=true},viewMode:()=>viewMode,chooseView,settings,reset,decorate,photoBar,signal,
    invite:updateResidence,asset:()=>sessionMochiFile,look:()=>characterLook});
   renderHousehold();syncCharacter();showStatus('正在恢复上次的位置与人物…',true);
   // An opaque wardrobe iframe should not run a second 3D engine behind it.
@@ -549,7 +480,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   furniture=createFurnitureApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,approach,onLifeAction:lifeAction,
    onNotice:message=>announce(stage,message)});
   async function tickLife(){
-   if(canvas.style.visibility!=='visible'||signal.aborted||document.hidden||dialog.open||saving||document.getElementById('beWardrobeOverlay')||stage.dataset.buildMode||sampleTimer||stage.classList.contains('beIslandPhotoMode')&&!stage.classList.contains('bePhotoTravel')||lifeBusy)return;
+   if(canvas.style.visibility!=='visible'||signal.aborted||document.hidden||dialog.open||saving||document.getElementById('beWardrobeOverlay')||stage.dataset.buildMode||stage.classList.contains('beIslandPhotoMode')&&!stage.classList.contains('bePhotoTravel')||lifeBusy)return;
    lifeBusy=true;try{
    await party?.tick();if(stage.classList.contains('beIslandPhotoMode')||party?.hasMeeting())return;
    const snap=world.characterSnapshot(),p=currentIdentity();
@@ -600,7 +531,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   });
   harvest=startHarvestUI(stage,{scene:world,state:()=>island,commit:commitIsland,signal,openBuild:()=>{closeTerrain();outdoor.close();building.open()}});
   function saveAnimalPositions(force=false){
-   if(saving||sampleTimer)return null;
+   if(saving)return null;
    persistPose(force);
    const p=currentPose(),q=island.characterPosition;
    const old=island.outdoor.animals,next=world.snapshotAnimals(island);
