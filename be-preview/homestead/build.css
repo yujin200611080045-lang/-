@@ -112,15 +112,21 @@
  color:#234638;background:#edf0df;border:1px solid #8aa38966;border-radius:7px;margin:0;accent-color:#50735a;
 }
 #shell .beIsland .beHouseActions{
- position:absolute;z-index:6;left:50%;transform:translateX(-50%);top:max(70px,calc(var(--be-safe-top,0px) + 60px));
- width:max-content;max-width:calc(100% - 20px);display:flex;gap:6px;align-items:center;flex-wrap:wrap;
+ /* Center between the logical safe-area edges, including the rotated landscape fallback.
+    Do not apply a translate to an element already constrained by both insets. */
+ position:absolute;z-index:10;left:var(--hud-left,10px);right:var(--hud-right,10px);margin-inline:auto;transform:none;
+ top:calc(var(--hud-top,10px) + 55px);
+ width:max-content;max-width:calc(100% - var(--hud-left,10px) - var(--hud-right,10px));box-sizing:border-box;
+ max-height:calc(100% - var(--hud-top,10px) - var(--hud-bottom,10px) - 65px);overflow:auto;overscroll-behavior:contain;
+ display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;pointer-events:auto;touch-action:manipulation;
  padding:7px;border:1px solid #e7f3dc;border-radius:13px;background:#f5f5e8f2;color:#233f34;font-size:12px;
 }
 #shell .beIsland .beHouseActions[hidden],#shell .beIsland[data-build-mode] :is(.beHouseActions,.beHouseCamera),
 #shell .beIsland.beHarvFirstPerson .beHouseCamera,#shell .beIsland[data-in-house] .beHarvestHUD{display:none!important}
-#shell .beIsland .beHouseActions > div{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#shell .beIsland .beHouseActions > div{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;min-width:0;max-width:100%}
+#shell .beIsland .beHouseActions > strong{min-width:0;max-width:100%;overflow-wrap:anywhere}
 #shell .beIsland .beHouseActions button{
- min-height:32px;padding:3px 7px;border-radius:8px;border:1px solid #91a68a88;background:#e8eddc;color:#28483a;
+ min-height:44px;min-width:44px;max-width:100%;padding:5px 9px;touch-action:manipulation;pointer-events:auto;border-radius:8px;border:1px solid #91a68a88;background:#e8eddc;color:#28483a;
 }
 #shell .beIsland .beHouseCamera{
  position:absolute;z-index:5;right:10px;top:max(66px,calc(var(--be-safe-top,0px) + 56px));
