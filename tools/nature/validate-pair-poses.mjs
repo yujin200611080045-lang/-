@@ -1,4 +1,4 @@
-import {trialFormation,trialTime,soloTrials} from '../../be-preview/homestead/rehearsal.mjs';
+import {trialFormation,trialTime,soloTrials,trialWeight} from '../../be-preview/homestead/rehearsal.mjs';
 import {pairSpacing} from '../../be-preview/homestead/pair-spacing.mjs';
 import fs from 'node:fs';import * as T from '../../be-preview/park-vendor/three.module.js';import {createMotionRig} from '../../be-preview/homestead/motion-rig.mjs';import {applyPairPose,auditPairSpace,headContactLimit} from '../../be-preview/homestead/pair-pose.mjs';import {photoPoses,pairSpec} from '../../be-preview/homestead/pair-catalog.mjs';
 const file=fs.readFileSync(process.argv[2]);const j=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)));const human=j.extensions.VRMC_vrm.humanoid.humanBones;const motion=JSON.parse(fs.readFileSync(new URL('../../be-preview/homestead/mochi-motion-v1.json',import.meta.url))).clips.idle.samples[0];
@@ -26,6 +26,27 @@ for(const name of ['单手托脸','双手捧脸']){
 }
 for(const name of soloTrials){const a=actor(0,0,0);applyPhotoPose(a,null,name,0,1,1,{position:new T.Vector3(0,1,3)},'camera');a.rig().gesture(name,1,1);if([...a.bones.values()].some(b=>!b.quaternion.toArray().every(Number.isFinite)))throw Error('Solo pose invalid '+name)}
 console.log('7 rehearsal pair contacts and '+soloTrials.length+' actual-skeleton solo poses passed.');
+// A rear embrace must put the cheek beside the other cheek, not merely
+// satisfy an arm contact or a generic head-volume penetration threshold.
+for(const heading of [0,Math.PI/2,Math.PI,-.73]){
+ const name='背后拥抱',spec=pairSpec(name),points=trialFormation({x:0,z:0,feet:0,yaw:heading},[{height:1.063,headWidth:.382,torsoDepth:.15},{height:1.063,headWidth:.382,torsoDepth:.15}],{pose:name,heading,spacing:1},1.5);
+ const aa=points.map(p=>actor(p.x,p.z,p.yaw)),[front,back]=aa.map(a=>a.rig());
+ applyPairPose(aa,spec,1.5,1);
+ const delta=aa[0].group.worldToLocal(back.headSurface('headCenter')).sub(aa[0].group.worldToLocal(front.headSurface('headCenter')));
+ const cheek=front.space.sideSurface(1,-.065,.075).distanceTo(back.space.sideSurface(-1,-.065,.075));
+ const audit=auditPairSpace(aa);
+ if(delta.x<.24||Math.abs(delta.z)>.055||Math.abs(delta.y)>.06||cheek>.025||audit.heads>headContactLimit(spec.motion))throw Error('Rear cheek alignment '+JSON.stringify({heading,delta:delta.toArray(),cheek,audit}));
+ if(['left','right'].some(side=>Math.max(front.bodyPenetration(side,back.space,true),back.bodyPenetration(side,front.space,true))>.006))throw Error('Rear embrace arm intersects partner torso');
+ console.log('Rear cheek contact '+heading.toFixed(2)+': '+cheek.toFixed(3)+' m; lateral, not rear-skull contact');
+}
+// During approach and release the lateral head alignment must precede the
+// closing of the torso gap; otherwise the heads can intersect transiently.
+for(const t of [0,.15,.3,.45,.6,.75,.9,1.05,3.2,3.4,3.6,3.75]){
+ const pose='背后拥抱',spec=pairSpec(pose),p=trialFormation({x:0,z:0,feet:0,yaw:0},[1.063,1.063],{pose,heading:0,spacing:1},t),aa=p.map(p=>actor(p.x,p.z,p.yaw));
+ applyPairPose(aa,spec,t,trialWeight(pose,t));const audit=auditPairSpace(aa);
+ if(audit.heads>headContactLimit(spec.motion))throw Error('Rear transition head overlap '+JSON.stringify({t,audit}));
+}
+console.log('Rear embrace approach/release head envelope checks passed.');
 // Exercise the live arm solver over consecutive frames, with a fresh base
 // animation pose each time, as in character-3d.tick. The cached route is safe to
 // reuse only for this formation; repeated frames must not rescan the grid.

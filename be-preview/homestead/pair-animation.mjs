@@ -1,8 +1,8 @@
-import {pairSpacing} from './pair-spacing.mjs?v=5';
+import {pairSpacing,pairStagger} from './pair-spacing.mjs?v=6';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {ease} from './motion-rig.mjs?v=9';
 import {pairActions,pairSpec} from './pair-catalog.mjs?v=5';
-import {applyPairPose,auditPairSpace,headContactLimit,patReaction} from './pair-pose.mjs?v=11';
+import {applyPairPose,auditPairSpace,headContactLimit,patReaction} from './pair-pose.mjs?v=12';
 export {pairActions};
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function pairTracks(origin,yaw,spacing,length){const f={x:Math.sin(yaw),z:Math.cos(yaw)},s={x:Math.cos(yaw),z:-Math.sin(yaw)};return [0,1].map(i=>[0,length].map(d=>({x:origin.x+s.x*spacing*i+f.x*d,z:origin.z+s.z*spacing*i+f.z*d,feet:origin.feet})))}
@@ -16,12 +16,12 @@ export function createPairAnimator({actorFor,world,blocked,changed}){
   const aa=keys.map(actorFor),ss=aa.map(a=>a?.snapshot());if(ss.some(s=>!s?.ready)||aa.some(a=>!a.rig()?.head())){failure='model';return null}
   if(spec.layout==='bed'){failure='bed';return null}
   const initial=ss[0].at,other=ss[1].at,angle=Math.atan2(other.x-initial.x,other.z-initial.z),side=spec.layout==='side',length=['walk','hand-walk'].includes(spec.motion)?1.25:0;
-  const embrace=['hug','rear-hug'].includes(spec.motion),close=embrace?.12:0,spacing=pairSpacing(spec,aa.map(a=>({...a.dimensions(),...a.rig()?.measure?.()})))+close;let safe=false;
+  const embrace=['hug','rear-hug'].includes(spec.motion),close=spec.motion==='rear-hug'?.18:embrace?.12:0,spacing=pairSpacing(spec,aa.map(a=>({...a.dimensions(),...a.rig()?.measure?.()})))+close;let safe=false;
   let attempted=0;const centers=[initial,...[.55,1.1,1.8].flatMap(r=>Array.from({length:8},(_,i)=>({...initial,x:initial.x+Math.sin(i*Math.PI/4)*r,z:initial.z+Math.cos(i*Math.PI/4)*r})))];
   for(const anchor of centers){const origin=point(anchor,aa[0],keys);if(!origin)continue;for(let i=0;i<16;i++){
    const j=side?Math.floor(i/2):i,reverse=side&&i%2===1,bearing=angle+(j===0?0:Math.ceil(j/2)*(j%2?1:-1)*Math.PI/8),yaw=side?bearing-Math.PI/2+(reverse?Math.PI:0):spec.layout==='rear'?bearing+Math.PI:bearing;
    const tracks=side?pairTracks(origin,yaw,reverse?-spacing:spacing,length):[[origin,origin],[{x:origin.x+Math.sin(bearing)*spacing,z:origin.z+Math.cos(bearing)*spacing,feet:origin.feet},null]];
-   const targets=tracks.map((t,j)=>{const stagger=j*(spec.motion==='hug'?-.068:0);return point({...t[0],x:t[0].x+Math.cos(bearing)*stagger,z:t[0].z-Math.sin(bearing)*stagger},aa[j],keys)});if(targets.some(t=>!t))continue;
+   const targets=tracks.map((t,j)=>{const stagger=j*(pairStagger(spec));return point({...t[0],x:t[0].x+Math.cos(bearing)*stagger,z:t[0].z-Math.sin(bearing)*stagger},aa[j],keys)});if(targets.some(t=>!t)||spec.motion==='rear-hug'&&Math.abs(targets[0].feet-targets[1].feet)>.055)continue;
    const headings=spec.motion==='pat'?[yaw+(reverse?-1:1)*.92,yaw+(reverse?1:-1)*.92]:side||spec.layout==='rear'?[yaw,yaw]:[yaw,yaw+Math.PI];
    // Validate the entire pose footprint; the peer-aware navigator handles approach detours.
    let valid=true;for(let k=0;k<=(length||embrace||['spin','invite-hug'].includes(spec.motion)?12:0);k++)for(let j=0;j<2;j++){
@@ -41,7 +41,7 @@ export function createPairAnimator({actorFor,world,blocked,changed}){
   c.elapsed+=dt;const holdAt=p.spec.motion==='invite-hug'?1.8:1.25;if(!p.freeze||c.motionTime<holdAt)c.motionTime=Math.min(c.motionTime+dt,p.freeze?holdAt:p.spec.duration);const time=c.motionTime,distance=p.length?Math.min(p.length,Math.max(0,time-.55)*.42):0,advance=distance-c.distance;
   const turn=p.spec.motion==='spin'?Math.max(0,time-.55)*1.45:0,mid={x:(p.targets[0].x+p.targets[1].x)/2,z:(p.targets[0].z+p.targets[1].z)/2};
   const next=p.targets.map((s,i)=>{let q={...s,x:s.x+Math.sin(p.yaw)*distance,z:s.z+Math.cos(p.yaw)*distance};if(p.close){const d=p.close/2*ease((time-.1)/.8)*(p.hold?1:1-ease((c.elapsed-p.spec.duration)/.45))*(i===0?1:-1);q.x+=Math.sin(p.bearing)*d;q.z+=Math.cos(p.bearing)*d;}if(p.spec.motion==='invite-hug'&&i===1){const d=.425*ease((time-.7)/.65);q={...q,x:q.x-Math.sin(p.yaw)*d,z:q.z-Math.cos(p.yaw)*d}}if(turn)q={...q,x:mid.x+(s.x-mid.x)*Math.cos(turn)+(s.z-mid.z)*Math.sin(turn),z:mid.z-(s.x-mid.x)*Math.sin(turn)+(s.z-mid.z)*Math.cos(turn)};return point(q,aa[i],p.keys)});
-  if(next.some(n=>!n)||aa.some((a,i)=>gap(a.snapshot().at,next[i])>.24)){cancel('space');return}
+  if(next.some(n=>!n)||p.spec.motion==='rear-hug'&&Math.abs(next[0].feet-next[1].feet)>.055||aa.some((a,i)=>gap(a.snapshot().at,next[i])>.24)){cancel('space');return}
   for(let i=0;i<2;i++){aa[i].formation(next[i],p.headings[i]+turn,p.close||p.spec.motion==='spin'||p.spec.motion==='invite-hug'?gap(aa[i].snapshot().at,next[i]):advance,p.name);const t=next[1-i];if(p.spec.motion==='pat')aa[i].setPairReaction?.(i===1?patReaction(time)*(p.hold?1:1-ease((c.elapsed-p.spec.duration)/.45)):0);if(p.spec.layout==='face'||p.spec.motion==='pat')aa[i].setGaze({x:t.x,y:t.feet+aa[1-i].dimensions().height*.8,z:t.z})}
   c.distance=distance;
  }

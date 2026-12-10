@@ -2,7 +2,7 @@ import {spontaneousIntent} from './interaction-intent.mjs?v=4';
 import {pairError} from './pair-errors.mjs';
 import {createCompanion} from './companion.mjs?v=2';
 import {actionLabel} from './pair-catalog.mjs?v=5';
-import {pairActions} from './pair-animation.mjs?v=12';
+import {pairActions} from './pair-animation.mjs?v=13';
 import {activityChoices,completedEvent,willingness} from './household.mjs?v=8';
 import {lifeContext} from '../role-life.mjs?v=3';
 import {tileKey,cropStage,workFarm} from './farm-state.mjs?v=26';

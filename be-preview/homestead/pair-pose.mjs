@@ -21,7 +21,12 @@ export function cachedRoute(cache,key,formation,settled,fallback,search){
  if(!settled)return {candidates:[fallback],save:()=>{}};
  return {candidates:search(),save:tuple=>{cache[key]={...formation,tuple}}};
 }
-function* rearCandidates(){for(const x of [.055,.085,.105])for(const z of [-.085,-.06,-.025])for(const y of [-.025,-.055])for(const pz of [-.65,.25])yield [x,y,z,pz]}
+const rearSeed=side=>side==='right'?[-.18,-.07,.025,2,-.8]:[.025,.015,.025,-.65,2.5];
+function* rearCandidates(side){
+ yield rearSeed(side);
+ const xs=side==='right'?[-.18,-.21,-.15]:[-.015,.025,.055,.085];
+ for(const x of xs)for(const z of [.025,0,.05])for(const y of (side==='right'?[-.07,-.10,-.04]:[.015,-.025,-.055]))for(const pz of (side==='right'?[2,-.6]:[-.65,.25]))yield [x,y,z,pz,side==='right'?-.8:2.5]
+}
 function* hugCandidates(first){yield first;for(const x of [.045,.075,.10,.125,.15])for(const y of [-.07,-.04,-.015,.015,.04])for(const z of [-.04,.02,.055,.10])for(const pz of [-2,-.6,.6,2])yield [x,y,z,pz]}
 function* patCandidates(first){yield first;for(const dy of [.005,-.015,.025,-.035,-.05])for(const dz of [.0,-.025,-.05,.025,.05,.08])for(const gap of [.020,.035,.050])for(const py of [-.5,0])yield [dy,dz,gap,py]}
 const palm=(a,s,target,forward,normal,w,pole,style='cup')=>{
@@ -66,29 +71,32 @@ export function heartPose(actors,inner,w=1){
 // does not establish a safe arm path.
 function rearEmbrace(actors,t,w){
  const [front,back]=actors,fr=front.rig(),br=back.rig(),closed=ease((t-.12)/.8),errors=[];
- const cfg=[.18,.33,-.34,-.24,.44,-.60,.47,.29];
- fr.rotate('spine',cfg[0],0,-.02,w);fr.rotate('neck',cfg[1],0,cfg[2],w);fr.rotate('head',.03,-.15,cfg[3],w);
- br.rotate('spine',cfg[4],0,.02,w);br.rotate('neck',cfg[5],0,cfg[6],w);br.rotate('head',-.24,.22,cfg[7],w);
+ // The rear head moves beside the front cheek, not into the back of the
+ // skull. The initial lateral stance and opposing yaw keep both faces visible.
+ const align=t<1?ease(t/.32):ease(w/.65);
+ const armWeight=w*w*ease((t-.44)/.45);
+ fr.rotate('spine',.047,0,.083,align);fr.rotate('neck',0,0,.197,align);fr.rotate('head',.015,.565,-.129,align);
+ br.rotate('spine',.551,0,-.299,align);br.rotate('neck',-.451,0,0,align);br.rotate('head',-.182,-.407,0,align);
  for(const side of sides){
   const s=side==='left'?1:-1,original=br.capture();
   let best=Infinity,bestPose=null,bestError=Infinity,bestTuple=null;
-  const route=cachedRoute(br.poseCache,'rear-'+side,formationKey(back,front),w>.95&&closed>.99,[.085,-.025,-.06,-.65],rearCandidates);
+  const route=cachedRoute(br.poseCache,'rear-'+side,formationKey(back,front),armWeight>.95&&closed>.99,rearSeed(side),()=>rearCandidates(side));
   for(const tuple of route.candidates){
-   const [x,y,z,pz]=tuple;br.mixPose(original,0);
+   const [x,y,z,pz,px]=tuple;br.mixPose(original,0);
    const target=fr.torsoSurface('front',s).add(axis(front,s*x,y,z));
    const open=back.group.localToWorld(V(s*.22,.57,.05));target.lerp(open,1-closed);
-   const e=palm(back,side,target,axis(front,-s*.68,-.12,.72),axis(front,-s*.55,.10,-.82),w,axis(back,s*2.5,-.65,pz),'hug');
-   const head=w>.8?Math.max(br.headPenetration(side),br.headPenetration(side,fr.space)):0;
-   const body=w>.8?Math.max(br.bodyPenetration(side),br.bodyPenetration(side,fr.space,true)):0;
-   const score=e+Math.max(0,body-.002)*7+head*9+(x-.025)*.12+Math.abs(z)*.09;
+   const e=palm(back,side,target,axis(front,-s*.68,-.12,.72),axis(front,-s*.55,.10,-.82),armWeight,axis(back,px,-.65,pz),'hug');
+   const head=armWeight>.8?Math.max(br.headPenetration(side),br.headPenetration(side,fr.space)):0;
+   const body=armWeight>.8?Math.max(br.bodyPenetration(side),br.bodyPenetration(side,fr.space,true)):0;
+   const score=e+Math.max(0,body-.002)*7+head*9+(side==='right'?Math.abs(x+.18):Math.abs(x-.025))*.12+Math.abs(z)*.09;
    if(score<best){best=score;bestPose=br.capture();bestError=Math.max(e,body*2,head*2);bestTuple=tuple}
-   if(w<.8||body<=.003&&head<=.003&&e<.02)break;
+   if(armWeight<.8||body<=.003&&head<=.003&&e<.02)break;
   }
   if(bestPose){br.mixPose(bestPose,0);route.save(bestTuple)}errors.push(bestError);
  }
  // The front actor's own arms stay forward of the body, rather than twisting
  // to chase the rear actor's wrist through the waist.
- for(const side of sides){const sg=side==='left'?1:-1;fr.localHand(side,sg*.19,.44,.075,w)}
+ for(const side of sides){const sg=side==='left'?1:-1;fr.localHand(side,sg*(side==='left'?.18:.19),side==='left'?.56:.44,side==='left'?.16:.075,w)}
  // Front actor retains a relaxed arm pose; no forced wrist chase.
  return Math.max(...errors);
 }

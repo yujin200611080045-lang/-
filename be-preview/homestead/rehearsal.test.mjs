@@ -7,7 +7,7 @@ test('photo library has exactly seven short labels and solo subset; embrace appr
  assert.deepEqual(soloTrials.map(actionLabel),['比耶','比心','单手托头','双手托头']);
  for(const pose of ['面对面拥抱','背后拥抱']){
   const c={pose,heading:0,spacing:1},origin={x:0,z:0,feet:0,yaw:0};
-  const gap=t=>{const [a,b]=trialFormation(origin,[1.063,1.063],c,t);return Math.hypot(a.x-b.x,a.z-b.z)};
+  const gap=t=>{const [a,b]=trialFormation(origin,[1.063,1.063],c,t);return Math.abs(a.z-b.z)};
   assert.ok(gap(0)>gap(1.5)+.10);assert.ok(gap(pairSpec(pose).duration+.8)>gap(1.5)+.10);
  }
 });
@@ -35,4 +35,14 @@ test('settled arm routes are solved once, reused even when imperfect, and invali
   const next=route(f);assert.deepEqual([...next.candidates],[fallback,best]);
  }
  assert.equal(scans,4);
+});
+
+test('rear embrace is diagonally behind the shoulder at any heading',()=>{
+ for(const heading of [0,Math.PI/2,-.7]){
+  const [front,back]=trialFormation({x:0,z:0,feet:0,yaw:heading},[1.063,1.063],{pose:'背后拥抱',heading,spacing:1},1.5);
+  const dx=back.x-front.x,dz=back.z-front.z;
+  // Local +X of the front, and local -Z (behind the front actor).
+  const lateral=dx*Math.cos(front.yaw)-dz*Math.sin(front.yaw),longitudinal=dx*Math.sin(front.yaw)+dz*Math.cos(front.yaw);
+  assert.ok(lateral>.12&&lateral<.15);assert.ok(longitudinal<-.12&&longitudinal>-.15);assert.equal(front.yaw,back.yaw);
+ }
 });
