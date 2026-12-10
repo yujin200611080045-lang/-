@@ -37,12 +37,12 @@ test('settled arm routes are solved once, reused even when imperfect, and invali
  assert.equal(scans,4);
 });
 
-test('rear embrace is diagonally behind the shoulder at any heading',()=>{
+test('rear embrace is centered behind the recipient at any heading',()=>{
  for(const heading of [0,Math.PI/2,-.7]){
   const [front,back]=trialFormation({x:0,z:0,feet:0,yaw:heading},[1.063,1.063],{pose:'背后拥抱',heading,spacing:1},1.5);
   const dx=back.x-front.x,dz=back.z-front.z;
   // Local +X of the front, and local -Z (behind the front actor).
   const lateral=dx*Math.cos(front.yaw)-dz*Math.sin(front.yaw),longitudinal=dx*Math.sin(front.yaw)+dz*Math.cos(front.yaw);
-  assert.ok(lateral>.12&&lateral<.15);assert.ok(longitudinal<-.12&&longitudinal>-.15);assert.equal(front.yaw,back.yaw);
+  assert.ok(lateral>.05&&lateral<.08);assert.ok(longitudinal<-.19&&longitudinal>-.22);assert.equal(front.yaw,back.yaw);
  }
 });

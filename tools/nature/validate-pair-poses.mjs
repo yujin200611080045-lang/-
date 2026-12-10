@@ -37,11 +37,12 @@ for(const heading of [0,Math.PI/2,Math.PI,-.73]){
  const audit=auditPairSpace(aa);
  if(delta.x<.24||Math.abs(delta.z)>.055||Math.abs(delta.y)>.06||cheek>.025||audit.heads>headContactLimit(spec.motion))throw Error('Rear cheek alignment '+JSON.stringify({heading,delta:delta.toArray(),cheek,audit}));
  if(['left','right'].some(side=>Math.max(front.bodyPenetration(side,back.space,true),back.bodyPenetration(side,front.space,true))>.006))throw Error('Rear embrace arm intersects partner torso');
- // Three active arms: two embracing and one supporting the forearm.
- const active=[back.armGeometry('left'),back.armGeometry('right'),front.armGeometry('left')];
+ // Only the rear actor embraces; the recipient keeps hands low.
+ const active=[back.armGeometry('left'),back.armGeometry('right')];
  if(active.some(g=>g.flex<.35||g.flex>2.15||g.wristBend>.55||g.elbow.y>g.shoulder.y+.005))throw Error('Rear embrace anatomical joint limit');
  const palms=['left','right'].map(side=>aa[0].group.worldToLocal(back.palmFrame(side).palm));
  if(palms[0].z<.05||palms[1].z>-.05||palms[0].y>.65||palms[1].y>.65)throw Error('Rear embrace lost separate lower-torso routes');
+ for(const side of ['left','right']){const g=front.armGeometry(side);if(g.upper.y>-.70||g.wrist.y>g.elbow.y-.045||g.wristBend>.35||g.flex>.40)throw Error('Recipient arm is not relaxed and hanging');}
  console.log('Rear cheek contact '+heading.toFixed(2)+': '+cheek.toFixed(3)+' m; active arm wrist angles '+active.map(g=>(g.wristBend*180/Math.PI).toFixed(1)).join(', ')+'°');
 
 }

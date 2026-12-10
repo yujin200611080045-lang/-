@@ -10,11 +10,11 @@ export function pairSpacing(spec,measurements){
  if(spec.motion==='pat')return Math.max(head+.02,.37*h);
  if(spec.motion==='walk')return Math.max(head+.08,shoulder+.34*h);
  if(spec.motion==='hug')return Math.max(.17*h,m.reduce((n,a)=>n+(a.torsoDepth??.15)/2,0)+.030);
- if(spec.motion==='rear-hug')return Math.max(.125*h,m.reduce((n,a)=>n+(a.torsoDepth??.15)/2,0)-.018);
+ if(spec.motion==='rear-hug')return Math.max(.193*h,m.reduce((n,a)=>n+(a.torsoDepth??.15)/2,0)+.055);
  if(spec.motion==='invite-hug')return .78*h;
  if(spec.layout==='side'&&factor[spec.motion])return compact*factor[spec.motion];
  return Math.max(.34*h,spec.spacing*h);
 }
 
-// The rear actor stands diagonally behind one shoulder, rather than directly behind the skull.
-export function pairStagger(spec){return spec?.motion==='hug'?-.068:spec?.motion==='rear-hug'?-.137:0;}
+// The rear actor stands behind the recipient with only a small lateral offset for cheek contact.
+export function pairStagger(spec){return spec?.motion==='hug'?-.068:spec?.motion==='rear-hug'?-.065:0;}
