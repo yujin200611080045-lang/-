@@ -288,27 +288,49 @@ html:has(#shell[data-island-layout="landscape"]),body:has(#shell[data-island-lay
 #shell .beHarvestBar > button[hidden]{display:none!important}
 #shell .beIsland .beHomeDrawer .beIslandRun{position:static!important;visibility:visible!important;pointer-events:auto!important;inset:auto;transform:none;min-width:0;width:auto}
 #shell .beIsland .beHomeDrawer .beIslandRun[hidden]{display:none!important}
-#shell .beIsland .beIslandAtlas{position:absolute;inset:0;z-index:90;isolation:isolate;display:flex;flex-direction:column;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;gap:12px;padding:calc(var(--hud-top,12px) + 10px) max(16px,var(--hud-right,16px)) max(16px,var(--hud-bottom,16px)) max(16px,var(--hud-left,16px));background:radial-gradient(ellipse at 52% 32%,#f4e4bd,#d6bf92 86%);color:#56432c;font-family:Georgia,"Songti SC",serif}
-#shell .beIsland .beAtlasHeader{display:flex;align-items:center;gap:14px;flex:none}
-#shell .beIsland .beAtlasHeading{display:flex;flex-direction:column;gap:2px}
-#shell .beIsland .beAtlasHeading h2{font-size:clamp(24px,5vw,38px);line-height:1.2;margin:0;color:#5b482b;font-weight:500;letter-spacing:.04em}
-#shell .beIsland .beAtlasHeading small,.beAtlasFooter{font-size:11px;letter-spacing:.12em;color:#816c4a}
-#shell .beIsland .beAtlasBody{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:18px;flex-direction:column}
-#shell .beIsland .beAtlasChart{width:min(100%,66vh);max-width:640px;aspect-ratio:1;position:relative;flex:none;border:1px solid #8c79577a;border-radius:2px;box-shadow:inset 0 0 18px #7f6b4333,0 3px 10px #70583218;overflow:hidden}
-#shell .beIsland .beAtlasChart canvas.beAtlasMap{width:100%;height:100%;aspect-ratio:1;visibility:visible;touch-action:manipulation;cursor:crosshair}
-#shell .beIsland .beIslandAtlas button{background:#f6e8c6ab;border:1px solid #9a825a66;color:#5d482d;min-height:38px;border-radius:9px;padding:8px 13px;margin:0;box-shadow:none;font:inherit;cursor:pointer}
-#shell .beIsland .beIslandAtlas .beAtlasIslandLabel{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);background:#f6e6b8e8;white-space:nowrap;box-shadow:0 2px 7px #66523933}
-#shell .beIsland .beAtlasInfo{display:flex;flex-direction:column;align-items:start;gap:9px;min-width:0;width:min(100%,450px)}
-#shell .beIsland .beAtlasInfo p{margin:0;font-size:14px;line-height:1.45}
-#shell .beIsland .beAtlasInfo small,.beAtlasLegend{font-size:12px;color:#746044;line-height:1.5}
-#shell .beIsland .beAtlasUnknown{border-top:1px dashed #937d5a80;padding-top:10px;opacity:.7}
-#shell .beIsland .beAtlasStatus{color:#765e3e;min-height:2.8em}
-#shell .beIsland .beAtlasFooter{text-align:center;flex:none}
-#shell .beIsland[data-island-landscape="true"] .beIslandAtlas{overflow:auto;gap:8px}
-#shell .beIsland[data-island-landscape="true"] .beAtlasBody{flex-direction:row;align-items:center;min-height:220px}
-#shell .beIsland[data-island-landscape="true"] .beAtlasChart{width:min(55%,calc(100% - 200px));max-width:calc(100dvh - 105px)}
-#shell[data-island-rotated="true"] .beIsland[data-island-landscape="true"] .beAtlasChart{max-width:calc(100dvw - 105px)}
-#shell .beIsland[data-island-landscape="true"] .beAtlasInfo{width:34%;max-width:300px}
-#shell .beIsland .beAtlasBody{flex:1 0 auto}
-#shell .beIsland:not([data-island-landscape="true"]) .beAtlasChart{width:min(100%,51vh)}
-#shell[data-island-rotated="true"] .beIsland:not([data-island-landscape="true"]) .beAtlasChart{width:min(100%,51vw)}
+/* V189 — frameless miniature archipelago / full-screen navigable map. */
+#shell .beIsland .beAtlasV189{position:absolute;inset:0;z-index:90;isolation:isolate;overflow:hidden;background:#649ea3;color:#f4fbf0;font-family:system-ui,"PingFang SC",sans-serif;touch-action:none}
+#shell .beIsland .beAtlasV189[data-page=sea]{background:radial-gradient(ellipse at 46% 46%,#b3d5ca 0,#8abbb8 36%,#659ea6 70%,#447c91 100%)}
+#shell .beIsland .beAtlasV189 :is(.beAtlasMiniCanvas,.beAtlasViewport){display:block;visibility:visible;touch-action:none;max-width:none;max-height:none}
+#shell .beIsland .beAtlasV189 .beAtlasViewport{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;outline:0}
+#shell .beIsland .beAtlasTop{position:absolute;z-index:4;top:calc(var(--hud-top,12px) + 10px);left:calc(var(--hud-left,10px) + 10px);display:flex;align-items:center;gap:12px;pointer-events:none;text-shadow:0 1px 12px #295b6466}
+#shell .beIsland .beAtlasTitle small{font-size:9px;letter-spacing:.19em;opacity:.88;font-weight:500}
+#shell .beIsland .beAtlasTitle h2{margin:2px 0 0;font-size:clamp(22px,4vw,32px);line-height:1.14;font-weight:480;letter-spacing:.045em;color:#f7fbf3}
+#shell .beIsland .beAtlasV189 button{font:inherit;display:inline-flex;justify-content:center;align-items:center;gap:4px;border:0;margin:0;box-shadow:none;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent;min-height:42px;padding:10px 14px;background:#edf8efb8;color:#28483f;border-radius:18px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#shell .beIsland .beAtlasV189 button:disabled{opacity:.43;cursor:default}
+#shell .beIsland .beAtlasV189 button[hidden]{display:none!important}
+#shell .beIsland .beAtlasV189 .beAtlasRound{width:44px;height:44px;min-width:44px;padding:0;border-radius:50%;font-size:24px;font-weight:400;line-height:1}
+#shell .beIsland .beAtlasV189 .beAtlasPrimary{background:#e7f4dfef;color:#2a5045;border-radius:22px;min-height:48px;padding:11px 20px;font-weight:550;font-size:14px}
+#shell .beIsland .beAtlasV189 .beAtlasSecondary{background:#f0f6e847;color:#f1fbf0;font-size:13px;border-radius:21px;white-space:nowrap}
+#shell .beIsland .beAtlasSeaScenery{position:absolute;inset:0;overflow:hidden}
+#shell .beIsland .beAtlasSeaWaves{position:absolute;inset:-40%;background:repeating-radial-gradient(ellipse at 51% 50%,transparent 0 32px,#def3db20 34px 35px,transparent 37px 57px);opacity:.55;transform:scaleY(.62);pointer-events:none;animation:beAtlasWaves 17s ease-in-out infinite alternate}
+#shell .beIsland .beAtlasClouds{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 94% 27%,#e9f7ebd0 0%,#d9efdf83 8%,transparent 26%),radial-gradient(ellipse at 6% 81%,#e6f2e5a2,transparent 26%),radial-gradient(ellipse at 100% 83%,#dbeee487,transparent 25%);animation:beAtlasMist 16s ease-in-out infinite alternate}
+#shell .beIsland .beAtlasV189 .beAtlasMiniIsland{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:min(98%,780px);height:auto;aspect-ratio:1100/840;border-radius:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;padding:0}
+#shell .beIsland .beAtlasV189 .beAtlasMiniCanvas{width:100%;height:100%;filter:drop-shadow(0 18px 20px #25596135)}
+#shell .beIsland .beAtlasPlaceName{position:absolute;left:50%;top:80%;transform:translateX(-50%);white-space:nowrap;color:#f8fff5;text-shadow:0 2px 9px #184d52a3;font-size:clamp(17px,4vw,23px);letter-spacing:.065em;font-weight:510}
+#shell .beIsland .beAtlasPlaceName small{display:block;letter-spacing:.13em;font-size:10px;font-weight:400;margin-top:5px}
+#shell .beIsland .beAtlasFogLabel{position:absolute;top:24%;right:8%;display:flex;flex-direction:column;align-items:center;color:#f6fff0a1;pointer-events:none;letter-spacing:.08em}
+#shell .beIsland .beAtlasFogLabel span{font-size:34px;line-height:1}
+#shell .beIsland .beAtlasFogLabel small{font-size:10px}
+#shell .beIsland .beAtlasSeaBottom{position:absolute;bottom:calc(var(--hud-bottom,12px) + 21px);left:calc(var(--hud-left,10px) + 16px);right:calc(var(--hud-right,10px) + 16px);display:flex;align-items:center;justify-content:space-between}
+#shell .beIsland .beAtlasSeaBottom span{font-size:12px;letter-spacing:.16em;opacity:.8}
+#shell .beIsland .beAtlasMapTools{position:absolute;z-index:4;right:calc(var(--hud-right,10px) + 10px);top:50%;transform:translateY(-50%);display:grid;gap:7px}
+#shell .beIsland .beAtlasCompass{position:absolute;top:calc(var(--hud-top,12px) + 16px);right:calc(var(--hud-right,10px) + 16px);color:#f1f8e9;text-shadow:0 1px 5px #254f58;font-size:15px;letter-spacing:.08em;pointer-events:none}
+#shell .beIsland .beAtlasDock{position:absolute;z-index:4;bottom:calc(var(--hud-bottom,12px) + 12px);left:calc(var(--hud-left,10px) + 10px);right:calc(var(--hud-right,10px) + 10px);background:#2857559e;backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);padding:12px;border-radius:24px;color:#f5fbef;max-width:460px;margin:auto}
+#shell .beIsland .beAtlasSelection{font-size:12px;margin:0 0 9px;text-align:center;line-height:1.35}
+#shell .beIsland .beAtlasLandingActions{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+#shell .beIsland .beAtlasLandingActions .beAtlasPrimary{flex:1}
+#shell .beIsland .beAtlasScale{position:absolute;left:calc(var(--hud-left,10px) + 18px);bottom:calc(var(--hud-bottom,12px) + 125px);border-bottom:2px solid #f2f9e8;color:#f2f9e8;font-size:10px;text-align:center;pointer-events:none;text-shadow:0 1px 4px #285755}
+#shell .beIsland .beAtlasFavorites{position:absolute;z-index:6;right:calc(var(--hud-right,10px) + 65px);top:24%;max-height:52%;overflow:auto;min-width:145px;max-width:60%;padding:12px;border-radius:18px;background:#f0f7e8e8;color:#2c5145;backdrop-filter:blur(12px);touch-action:pan-y}
+#shell .beIsland .beAtlasFavorites[hidden]{display:none}
+#shell .beIsland .beAtlasFavorites strong,#shell .beIsland .beAtlasFavorites small{display:block;margin:4px;font-size:12px}
+#shell .beIsland .beAtlasFavoriteRow{display:flex;align-items:center;gap:4px}
+#shell .beIsland .beAtlasFavoriteRow button:first-child{flex:1;justify-content:start;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}
+@keyframes beAtlasWaves{to{transform:scaleY(.62) translate(1.5%,2%)}}
+@keyframes beAtlasMist{to{transform:translateX(-3%);opacity:.82}}
+@media(prefers-reduced-motion:reduce){#shell .beIsland .beAtlasSeaWaves,#shell .beIsland .beAtlasClouds{animation:none}}
+#shell .beIsland[data-island-landscape="true"] .beAtlasV189 .beAtlasMiniIsland{width:min(58%,670px);max-height:88%;aspect-ratio:1100/840}
+#shell .beIsland[data-island-landscape="true"] .beAtlasPlaceName{top:83%}
+#shell .beIsland[data-island-landscape="true"] .beAtlasMapTools{grid-template-columns:repeat(2,44px);right:calc(var(--hud-right,10px) + 10px)}
+#shell .beIsland[data-island-landscape="true"] .beAtlasDock{max-width:420px;padding:8px 12px}
+#shell .beIsland[data-island-landscape="true"] .beAtlasScale{bottom:calc(var(--hud-bottom,12px) + 16px)}
