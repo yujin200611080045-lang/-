@@ -43,6 +43,11 @@ test('single floating view keeps controls, current track, lyrics, compact mode a
   root.events.pointerdown({button:0,target:{closest:()=>null},pointerId:2,clientX:290,clientY:100});
   root.events.pointermove({pointerId:2,clientX:200,clientY:100,preventDefault(){}});
   assert.equal(root.style.top,'190px');assert.equal(body.children.length,1);
+  document.documentElement.dataset={beIslandLayout:'landscape',beIslandRotated:'true',beIslandAngle:'-90'};
+  window.dispatchEvent(new Event('be-island-orientationchange'));
+  root.events.pointerdown({button:0,target:{closest:()=>null},pointerId:3,clientX:100,clientY:100});
+  root.events.pointermove({pointerId:3,clientX:190,clientY:100,preventDefault(){}});
+  assert.equal(root.style.top,'190px');
   document.documentElement.dataset={};host.clientWidth=390;host.clientHeight=844;
   window.dispatchEvent(new Event('be-island-orientationchange'));assert.equal(root.style.top,'350px');
   f.dispose();assert.equal(body.children.length,0);

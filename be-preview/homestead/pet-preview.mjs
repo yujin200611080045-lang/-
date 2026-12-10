@@ -1,4 +1,4 @@
-import {localPoint} from './island-orientation.mjs?v=1';
+import {localPoint} from './island-orientation.mjs?v=3';
 import {createFrameLoop} from './frame-loop.mjs?v=2';
 import * as THREE from '../park-vendor/three.module.js';
 import {petAppearance,petBreeds} from './pet-breeds.mjs?v=2';

@@ -1,4 +1,4 @@
-import {localPoint} from './island-orientation.mjs?v=1';
+import {localPoint} from './island-orientation.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
 import {createBuildAssets,createHouse} from './build-geometry.mjs?v=8';
 import {describePlan} from './build-plan.mjs?v=5';

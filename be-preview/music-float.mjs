@@ -1,4 +1,4 @@
-import {toLogicalPoint} from './homestead/island-orientation.mjs?v=2';
+import {toLogicalPoint} from './homestead/island-orientation.mjs?v=3';
 // One floating view of the existing audio player. It owns no audio or queue.
 const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
 const paths={
@@ -15,7 +15,7 @@ function control(name,label,fn){const b=make('button','beMusicFloatControl');b.t
 export function createMusicFloat({toggle,step}){
  let host,root,cover,title,lyric,play,controls,compact=false,trackKey='',lastLine='',lastPlaying,drag=null;
  const positions={portrait:null,landscape:null};
- function rotated(){return document.documentElement?.dataset.beIslandRotated==='true'}
+ function rotated(){return document.documentElement?.dataset.beIslandRotated==='true'?(Number(document.documentElement.dataset.beIslandAngle)||90):false}
  function layout(){return document.documentElement?.dataset.beIslandLayout||(host.clientWidth>host.clientHeight?'landscape':'portrait')}
  function point(e){return toLogicalPoint(host.getBoundingClientRect(),host.clientWidth,host.clientHeight,e.clientX,e.clientY,rotated())}
  function fit(){

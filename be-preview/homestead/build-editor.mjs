@@ -1,8 +1,8 @@
-import {localPoint} from './island-orientation.mjs?v=1';
+import {localPoint} from './island-orientation.mjs?v=3';
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit} from './build-plan.mjs?v=5';
 import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls} from './build-edit-model.mjs?v=6';
-import {mountBuildingPreview} from './build-preview.mjs?v=7';
+import {mountBuildingPreview} from './build-preview.mjs?v=8';
 import {areaText,floorArea,roomAreas,wallMeasure} from './build-measure.mjs?v=5';
 
 const toolLabels={

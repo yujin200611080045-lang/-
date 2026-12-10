@@ -1,7 +1,8 @@
+import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=1';
 import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=1';
 import * as roleLife from './role-life.mjs?v=3';
-import { createMusicApp } from './music-app.mjs?v=9';
+import { createMusicApp } from './music-app.mjs?v=10';
 import { createReadingApp } from './reading-app.mjs?v=1';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials} from './cognitive-export.mjs?v=1';
 import {initializationMessages} from './cognitive-initialization.mjs?v=1';
@@ -20,6 +21,7 @@ import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from 
 
 window.__beNormalizeAvatarLook=normalizeLook;
 window.__beApplyPageLayout=applyPageLayout;
+window.__beRequestIslandMotion=requestIslandMotion;
 window.__beCreateReadingApp=createReadingApp;
 window.__beCreateMusicApp=createMusicApp;
 
