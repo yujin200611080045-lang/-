@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.189</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.190</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -1774,7 +1774,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.189',
+      '导航栏位置检测 · V0.10.1.190',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -4273,12 +4273,12 @@ function beMusicPage(){
  window.__beMusic.mount();
 }
 function renderApp(){window.__beApplyPageLayout(shell,view);if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offline'||view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorysettings'||view==='memorybucket'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='researchdetail'){individualPage();return}if(view==='research'){researchPage();return}if(view==='corpus'){corpusPage();if(!corpusLoaded&&!corpusBusy)corpusRefresh();return}if(view==='individual'){individualPage();return}if(view==='dia'){diaPage();return}if(view==='persona'){personaPage();return}if(view==='home'){beHomePage();return}
-if(view==='settings'){shell.innerHTML=header('设置')+'<p id="updateInfo" class="meta">当前版本 V0.10.1.189</p><button onclick="checkBeUpdate(true)">检查更新</button><button onclick="openPhoneAccount()">账号与同步</button><button onclick="storageInfo()">本地储存用量</button><button onclick="openApp(\'presets\')">API 预设</button>';return}
+if(view==='settings'){shell.innerHTML=header('设置')+'<p id="updateInfo" class="meta">当前版本 V0.10.1.190</p><button onclick="checkBeUpdate(true)">检查更新</button><button onclick="openPhoneAccount()">账号与同步</button><button onclick="storageInfo()">本地储存用量</button><button onclick="openApp(\'presets\')">API 预设</button>';return}
 if(view==='presets'){const p=preset();shell.innerHTML=header('预设')+'<label>API 预设</label><select id="ps" onchange="db.pid=this.value;save();renderApp()">'+options(db.presets,p.id)+'</select><label>预设名称</label><input id="pn" value="'+esc(p.name)+'"><label>API Base URL（OpenAI 兼容）</label><input id="pu" placeholder="https://api.example.com/v1" value="'+esc(p.url)+'"><label>API Key</label><input id="pk" type="password" autocomplete="off" value="'+esc(keys[p.id]||'')+'"><label>模型名称</label><input id="pm" value="'+esc(p.model)+'"><button type="button" onclick="pullModels()">拉取模型列表</button><select id="modelList" hidden onchange="if(this.value)document.getElementById(\'pm\').value=this.value"></select><p id="modelStatus" class="meta"></p><label>Temperature <span id="tv">'+p.temperature+'</span></label><input id="pt" type="range" min="0" max="2" step=".05" value="'+p.temperature+'" oninput="$(\'tv\').textContent=this.value"><div class="actions"><button onclick="savePreset()">保存预设</button><button onclick="newPreset()">新建预设</button><button onclick="deletePreset()">删除</button></div><p class="meta">请求直接发送至填写的 API 服务；需支持浏览器跨域访问。</p><p id="status"></p>';return}
 if(view==='masks'){const m=maskEditor();shell.innerHTML=header('面具')+avatarEditor(m,'mask')+beLookEntry('mask',m)+'<label>编辑面具</label><select onchange="maskEditorId=this.value;renderApp()">'+options(db.masks,m.id)+'</select><label>面具名称</label><input id="mn" value="'+esc(m.name)+'"><label>个性签名</label><input id="msign" value="'+esc(m.signature||'')+'"><label>完整用户人设</label><textarea id="mp" placeholder="姓名、专业、兴趣、性格、关系等">'+esc(m.prompt)+'</textarea><label><input style="width:auto" id="mpub" type="checkbox" '+(m.public?'checked':'')+'> 向角色公开完整面具</label><p class="meta">关闭时由独立初始化请求筛选角色应知信息；修改仅影响新实验。</p><div class="actions"><button onclick="saveMask()">保存面具</button><button onclick="newMask()">新建面具</button><button onclick="deleteMask()">删除当前面具</button><button onclick="cleanupPersonalMasks(true)">仅保留觎烬</button></div><p id="status"></p>';return}
 
 if(view==='usage'){const u=usageFor(),sum=k=>u.reduce((a,v)=>a+(v[k]||0),0),known=u.filter(v=>v.input!==null&&v.output!==null).length;shell.innerHTML=header('消耗统计')+'<h1>实验 '+experimentNumber()+'</h1><p>已发起请求：'+u.length+'</p><p>聊天：'+u.filter(v=>v.kind==='chat').length+' · 初始化：'+u.filter(v=>v.kind==='init').length+' · 回顾：'+u.filter(v=>v.kind==='review').length+'</p><p>失败或未确认：'+u.filter(v=>v.status!=='ok').length+'</p><p>已返回 token 数据：'+known+'/'+u.length+'</p><p>输入：'+sum('input')+' · 输出：'+sum('output')+'</p><label>每次请求单价（元，估算）</label><input type="number" min="0" step="0.001" value="'+esc(db.unitPrice??'')+'" onchange="db.unitPrice=this.value;save();renderApp()"><p>估算费用：'+(db.unitPrice==null||db.unitPrice===''?'未填写':(u.length*Number(db.unitPrice)).toFixed(3)+' 元')+'</p><p class="meta">仅统计更新后发起的请求；失败请求可能不收费，实际账单以服务商为准。</p>';return}
-if(view==='cards'){const c=card();shell.innerHTML=header('角色卡')+avatarEditor(c,'card')+beLookEntry('card',c)+'<label>角色</label><select onchange="switchExperiment(this.value)">'+options(db.cards,c.id)+'</select>'+'<label>角色名称</label><input id="cn" value="'+esc(c.name)+'"><label>角色设定 / System Prompt</label><textarea id="cp">'+esc(c.prompt)+'</textarea><div class="actions"><button onclick="saveCard()">保存角色卡</button><button onclick="newCard()">新建角色</button><button onclick="resetCurrentRole()">重置角色</button><button onclick="deleteCard()">删除当前角色</button></div><p id="status"></p>';return}
+if(view==='cards'){const c=card();shell.innerHTML=header('角色卡')+avatarEditor(c,'card')+beLookEntry('card',c)+'<label>角色</label><select onchange="switchExperiment(this.value)">'+chenCardOptions(db,c.id)+'</select>'+'<label>角色名称</label><input id="cn" value="'+esc(c.name)+'"><label>角色设定 / System Prompt</label><textarea id="cp">'+esc(c.prompt)+'</textarea><div class="actions"><button onclick="saveCard()">保存角色卡</button><button onclick="newCard()">新建角色</button><button onclick="resetCurrentRole()">重置角色</button><button onclick="deleteCard()">删除当前角色</button></div>'+chenCleanupEntry(db,c)+'<p id="status"></p>';return}
 const p=preset(),c=card();experimentNumber();shell.innerHTML='<div class="chatpage normalchat"><div class="chatTop"><header class="chathead"><button type="button" class="chatHeadWord" aria-label="返回消息" onclick="socialTab=\'messages\';socialQuery=\'\';openApp(\'social\')">forever</button><div class="chatheading"><strong>'+esc(c.name)+'</strong><small id="status" role="status" aria-live="polite">'+esc(chatReplyActive?'正在输入…':chatStatus)+'</small></div><button type="button" class="chatHeadWord" aria-label="聊天设置" onclick="openChatSettings()">always</button></header><div id="memoryWarningArea">'+memoryWarning(c,mask())+'</div></div><div id="messages"><div id="chatRows" class="chatRows">'+normalChatRows(c,mask())+'</div></div><footer class="composer"><div class="chatQuoteDraft" id="chatQuoteDraft" hidden><span></span><button type="button" aria-label="取消引用" onclick="clearChatQuote()">×</button></div><div class="chatSelectionBar" id="chatSelectionBar" hidden><button type="button" onclick="cancelChatSelection()">取消</button><span role="status"></span><button type="button" data-delete onclick="deleteChatMessages(chatSelection)">删除</button></div><button type="button" class="chatComposerAction" id="chatMore" aria-label="更多功能" aria-haspopup="dialog" onclick="openChatMorePicker(this)">'+chatComposerIcon('more')+'</button><textarea id="message" rows="1" aria-label="输入消息" enterkeyhint="send" placeholder="My dearest，" oncompositionstart="composerComposing=true" oncompositionend="composerComposing=false" onkeydown="chatComposerKey(event)" onbeforeinput="chatComposerBeforeInput(event)"></textarea><button type="button" class="chatComposerAction" id="chatStickers" aria-label="表情包" title="表情包" aria-haspopup="dialog" onclick="openChatStickerPicker(this)">'+chatComposerIcon('sticker')+'</button><button type="button" class="chatComposerAction" id="reply" aria-label="让角色回复" title="让角色回复" onclick="sendMessage()">'+chatComposerIcon('reply')+'</button></footer></div>';const page=shell.querySelector('.normalchat');
 if(mask().chatHeaderWeather?.[c.id]!==false)activeChatWeather=window.__beAttachChatWeather(page);
 refreshChatWallpaper(page);updateChatControls();paintChatMessageActions();
@@ -4381,6 +4381,55 @@ function deleteMask(){return deleteManaged('mask',{mid:maskEditor().id})}
 async function saveCard(){if(pending||reviewing||building)return;if(historyFor().length&&$('cp').value!==card().prompt)return alert('请先新建实验再修改原文');Object.assign(card(),{name:$('cn').value.trim()||'未命名',prompt:$('cp').value});try{await save();renderApp();$('status').textContent='已保存'}catch(e){if($('status'))$('status').textContent='保存失败：'+e.message}}
 async function newCard(){const busy=experimentBusy();if(busy)return alert('暂不能新建角色：'+busy+'仍在运行');const previous=db.cid;const c={id:uid(),name:'新角色',prompt:''};db.cards.push(c);db.cid=c.id;try{await save()}catch(e){db.cards.pop();db.cid=previous;return alert('新角色创建失败，原数据已保留：'+e.message)}renderApp()}
 function deleteCard(){return deleteManaged('card',{cid:db.cid})}
+
+// Only the exact duplicate name requested by the owner. Never infer the
+// surviving experiment from a name, creation order, or highest number.
+function chenDuplicates(data,keepId){
+ const keep=data.cards.find(c=>c.id===keepId);
+ if(!keep||String(keep.name||'').trim()!=='陈允生')return [];
+ return data.cards.filter(c=>c.id!==keepId&&String(c.name||'').trim()==='陈允生');
+}
+function chenExperimentNumbers(data,id){
+ const nums=[];
+ for(const [key,n] of Object.entries(data.experimentNumbers||{})){let pair;try{pair=JSON.parse(key)}catch{continue}if(Array.isArray(pair)&&pair[0]===id&&Number.isSafeInteger(n))nums.push(n)}
+ return [...new Set(nums)].sort((a,b)=>a-b);
+}
+function chenDisplayLabel(data,c){
+ const ns=chenExperimentNumbers(data,c.id);
+ const number=ns.length?'实验 '+ns.map(n=>String(n).padStart(3,'0')).join(' / '):'未编号';
+ const suffix=String(c.id).slice(-6);
+ return c.name+' · '+number+' · '+suffix;
+}
+function chenCardOptions(data,selected){
+ const duplicated=data.cards.filter(c=>String(c.name||'').trim()==='陈允生').length>1;
+ return data.cards.map(c=>'<option value="'+esc(c.id)+'" '+(selected===c.id?'selected':'')+'>'+esc(duplicated&&String(c.name||'').trim()==='陈允生'?chenDisplayLabel(data,c):c.name)+'</option>').join('');
+}
+function chenCleanupEntry(data,c){
+ const remove=chenDuplicates(data,c.id);
+ if(!remove.length)return '';
+ return '<div class="actions"><button type="button" onclick="cleanupOtherChenCards()">保留当前陈允生，删除其他 '+remove.length+' 个同名角色</button></div><p class="meta">将保留：'+esc(chenDisplayLabel(data,c))+'。请先确认这是正在试验的角色。</p>';
+}
+function purgeOtherChenCards(data,keepId,purge){
+ const remove=chenDuplicates(data,keepId);
+ const ids=new Set(remove.map(c=>c.id)),nums=new Set();
+ for(const c of remove)for(const n of purge(data,c.id,null))nums.add(n);
+ data.cards=data.cards.filter(c=>!ids.has(c.id));
+ return {count:remove.length,numbers:[...nums]};
+}
+async function cleanupOtherChenCards(){
+ const busy=experimentBusy();if(busy)return alert('暂不能删除：'+busy);
+ const keep=card(),remove=chenDuplicates(db,keep.id);
+ if(!remove.length)return alert('没有其他同名陈允生角色卡。');
+ const active=db.experimentNumbers?.[pair(keep,mask())];
+ const label=chenDisplayLabel(db,keep)+(active?'（当前聊天实验 '+String(active).padStart(3,'0')+'）':'');
+ if(!confirm('保留「'+label+'」？\n将永久删除其余 '+remove.length+' 个陈允生角色卡及各自聊天、认知、记忆和实验记录。\n当前角色与其他姓名的角色不会被删除。\n确认这是正在试验的陈允生，再继续。'))return;
+ if(db.cid!==keep.id)return alert('当前角色已变化，请重新确认。');
+ const old=clone(db);let result;pending=true;
+ try{result=purgeOtherChenCards(db,keep.id,purgeExperimentData);await save()}catch(e){db=old;pending=false;return alert('清理未保存，原数据已恢复：'+e.message)}
+ let warning='';try{await deleteTraceNumbers(result.numbers)}catch(e){warning='；独立请求档案清理失败：'+e.message}
+ pending=false;renderApp();alert('已保留「'+label+'」，删除 '+result.count+' 个同名角色'+warning);
+}
+
 function resetRoleData(data,cid){
  const c=data.cards.find(x=>x.id===cid);if(!c)throw Error('角色不存在');
  const numbers=purgeExperimentData(data,cid,null);
