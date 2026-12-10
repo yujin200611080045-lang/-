@@ -1,7 +1,7 @@
 import {applyPageLayout} from './phone-page-layout.mjs?v=1';
 import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=1';
 import * as roleLife from './role-life.mjs?v=3';
-import { createMusicApp } from './music-app.mjs?v=2';
+import { createMusicApp } from './music-app.mjs?v=3';
 import { createReadingApp } from './reading-app.mjs?v=1';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials} from './cognitive-export.mjs?v=1';
 import {initializationMessages} from './cognitive-initialization.mjs?v=1';

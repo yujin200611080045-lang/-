@@ -1,4 +1,4 @@
-import {MUSIC_SERVICE_URL} from './music-service-config.mjs?v=1';
+import {MUSIC_SERVICE_URL} from './music-service-config.mjs?v=2';
 import {normalizeAudius,normalizeNetease,mergeTracks,songKey,formatMusicTime,safeSavedTracks,parseLrc,lyricAt,httpsUrl} from './music-core.mjs?v=1';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,fn)=>{const n=el('button',text);n.type='button';n.onclick=fn;return n};
@@ -15,8 +15,28 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
  const player=new Audio();player.preload='metadata';
  let root,resultsBox,nowBox,statusBox,lyricBox,loginBox,seek,progress,playButton,qrTimer,active=false,searchId=0,playId=0,queue=[],current=null,lyrics=[],query='',source='all',results=[],notice='',loginLabel='尚未检查',qrGeneration=0,writing=Promise.resolve();
  function report(s){notice=s;if(statusBox?.isConnected)statusBox.textContent=s}
- function service(action,params={},method='GET'){
-  if(!apiBase)return Promise.reject(Error('网易云后端尚未连接'));
+ let readyPromise,readyUntil=0;
+ function warmService(){
+  if(Date.now()<readyUntil)return Promise.resolve();
+  if(readyPromise)return readyPromise;
+  // A free Render service can be asleep. Warm it without sending credentials.
+  readyPromise=(async()=>{
+   const until=Date.now()+100000;
+   while(Date.now()<until){
+    try{
+     const h=await json(makeUrl(apiBase,'',{action:'health'}),{signal:AbortSignal.timeout(25000)});
+     if(h.service==='be-music'&&h.configured){readyUntil=Date.now()+60000;return}
+     if(h.service==='be-music'&&!h.configured)throw Error('网易云服务尚未配置');
+    }catch(e){if(e.message==='网易云服务尚未配置')throw e}
+    await new Promise(r=>setTimeout(r,1500));
+   }
+   throw Error('网易云服务正在唤醒，请稍后重试');
+  })().finally(()=>readyPromise=null);
+  return readyPromise;
+ }
+ async function service(action,params={},method='GET'){
+  if(!apiBase)throw Error('网易云后端尚未连接');
+  await warmService();
   const token=getToken();
   return json(makeUrl(apiBase,'',{action,...params}),{method,credentials:'include',headers:token?{Authorization:'Bearer '+token}:{}});
  }
@@ -55,10 +75,16 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
   if(source!=='netease')tasks.push(['Audius',audiusSearch(q)]);
   if(source!=='audius'&&apiBase)tasks.push(['网易云',service('search',{q}).then(r=>(r.tracks||[]).map(normalizeNetease).filter(Boolean))]);
   if(!tasks.length){results=[];renderResults();report('网易云后端尚未连接，请切换 Audius');return}
-  const done=await Promise.allSettled(tasks.map(([,p])=>p));if(id!==searchId)return;
-  results=mergeTracks(...done.map(r=>r.status==='fulfilled'?r.value:[]));renderResults();
-  const errors=done.flatMap((r,i)=>r.status==='rejected'?[tasks[i][0]+'：'+r.reason.message]:[]);
-  report('找到 '+results.length+' 首'+(errors.length?' · '+errors.join('；'):'')+(!apiBase&&source==='all'?' · Audius 曲库':''));
+  results=[];renderResults();
+  const received=new Map(),errors=[];let pending=tasks.length;
+  await Promise.all(tasks.map(async ([provider,p])=>{
+   try{received.set(provider,await p)}catch(e){errors.push(provider+'：'+e.message)}
+   finally{
+    pending--;if(id!==searchId)return;
+    results=mergeTracks(...tasks.map(([name])=>received.get(name)||[]));renderResults();
+    report('找到 '+results.length+' 首'+(pending?' · 另一曲库正在连接…':'')+(errors.length?' · '+errors.join('；'):'')+(!apiBase&&source==='all'?' · Audius 曲库':''));
+   }
+  }));
  }
  async function start(track,list=queue){
   if(track.restricted){report('此歌曲不提供公开播放');return}
@@ -99,13 +125,13 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
  player.addEventListener('ended',()=>step(1));player.addEventListener('error',()=>{if(current&&player.src)report('歌曲无法播放，可能是来源权限或网络限制')});
  if('mediaSession'in navigator){for(const [action,fn] of Object.entries({play:toggle,pause:()=>player.pause(),nexttrack:()=>step(1),previoustrack:()=>step(-1)})){try{navigator.mediaSession.setActionHandler(action,fn)}catch{}}}
  function stopQr(){clearTimeout(qrTimer);qrGeneration++}
- async function status(){if(!apiBase){loginLabel='网易云后端未连接 · Audius 可独立使用';if(loginBox?.isConnected)drawLogin();return}try{const r=await service('status');loginLabel=r.loggedIn?'已连接网易云'+(r.nickname?' · '+r.nickname:''):'网易云未登录'}catch(e){loginLabel=e.message}if(loginBox?.isConnected&&!qrTimer)drawLogin()}
+ async function status(){if(!apiBase){loginLabel='网易云后端未连接 · Audius 可独立使用';if(loginBox?.isConnected)drawLogin();return}loginLabel='网易云连接中…';if(loginBox?.isConnected&&!qrTimer)drawLogin();try{const r=await service('status');loginLabel=r.loggedIn?'已连接网易云'+(r.nickname?' · '+r.nickname:''):'网易云未登录'}catch(e){loginLabel=e.message}if(loginBox?.isConnected&&!qrTimer)drawLogin()}
  function drawLogin(){
   if(!apiBase){loginBox.replaceChildren(el('small',loginLabel==='尚未检查'?'网易云后端未连接':loginLabel));return}
   loginBox.replaceChildren(el('small',loginLabel),button('扫码登录',login),button('退出网易云',async()=>{stopQr();try{await service('logout',{},'POST');if(current?.source==='netease'){player.pause();player.removeAttribute('src');player.load();current=null;renderNow()}await status()}catch(e){report(e.message)}}));
  }
  async function login(){
-  stopQr();const gen=qrGeneration;try{
+  stopQr();const gen=qrGeneration;report('正在连接网易云，首次唤醒可能需要一分钟…');try{
    const r=await service('qrStart',{},'POST');if(!active||gen!==qrGeneration)return;
    loginBox.replaceChildren(el('p','使用网易云音乐官方客户端扫码确认'));
    if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(r.image||''))throw Error('二维码服务未返回有效图片');
