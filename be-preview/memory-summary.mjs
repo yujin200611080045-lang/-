@@ -28,3 +28,18 @@ export function defaultSummaryRange(w,first=w.available[0]+1){
  const next=w.summaries.find(e=>e.start>=first-1);
  return {first,last:Math.min(first+19,w.completedEnd,next?.start??Infinity)};
 }
+
+// A completed round starts with one or more user messages and includes the assistant reply.
+export function summaryRoundRange(w,first,last){
+ if(!Number.isInteger(first)||!Number.isInteger(last)||first<1||last<first||last>w.totalRounds)throw Error('请选择有效的完整对话轮数');
+ const range=summaryRange(w,w.starts[first-1]+1,w.starts[last]??w.completedEnd);
+ return {...range,rounds:last-first+1};
+}
+export function defaultRoundRange(w,first){
+ const free=i=>!w.summaries.some(e=>e.start<(w.starts[i+1]??w.completedEnd)&&e.end>w.starts[i]);
+ if(first===undefined)first=w.starts.findIndex((_,i)=>free(i))+1;
+ if(!Number.isInteger(first)||first<1||first>w.totalRounds||!free(first-1))return null;
+ let last=first;
+ while(last<Math.min(w.totalRounds,first+19)&&free(last))last++;
+ return {first,last};
+}
