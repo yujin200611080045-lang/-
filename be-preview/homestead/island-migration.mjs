@@ -4,7 +4,7 @@ import {readIsland,defaultSeed} from './state.mjs?v=33';
 import {createWorld} from './world.mjs?v=14';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {species} from './animals-state.mjs?v=26';
-import {readOutdoor} from './outdoor-site.mjs?v=8';
+import {readOutdoor} from './outdoor-site.mjs?v=9';
 export const originalMap='original-v137',legacyMap='legacy-v1';
 const clone=value=>JSON.parse(JSON.stringify(value));
 const mapOf=s=>s?.map===originalMap?originalMap:legacyMap;

@@ -1,7 +1,7 @@
 import {fixtureLight,rankLights,lampSettings,lampColor} from './light-budget.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {furnitureCatalog,materialChannel,modelUrl} from './furniture-catalog.mjs?v=7';
+import {furnitureCatalog,materialChannel,modelUrl} from './furniture-catalog.mjs?v=8';
 import {localPoint,poseAngle,rotateXZ,worldPoint} from './build-transform.mjs?v=1';
 import {resolvedPlacement} from './furniture-state.mjs?v=30';
 

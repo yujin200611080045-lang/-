@@ -5,8 +5,8 @@ import {animalMood,giveAnimal,species,supplyTrough,useAnimal} from './animals-st
 import {walkingContact} from './walk-contact.mjs?v=2';
 import {crops} from './farm-catalog.mjs?v=2';
 import {cropStage,rekeyFarm,testSupplies,tileKey,workFarm} from './farm-state.mjs?v=26';
-import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=2';
-import {commitOutdoor,landUse,outdoorCost,outdoorCollision,outdoorOf,outdoorReport,sampleLine,separation,tilledSize,transformOutdoor} from './outdoor-site.mjs?v=8';
+import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=3';
+import {commitOutdoor,landUse,outdoorCost,outdoorCollision,outdoorOf,outdoorReport,sampleLine,separation,tilledSize,transformOutdoor} from './outdoor-site.mjs?v=9';
 import {fenceRegions,insideRegion} from './outdoor-regions.mjs?v=6';
 import {items,spendMaterials} from './harvest.mjs?v=12';
 import {makeId} from './build-plan.mjs?v=5';
@@ -14,7 +14,7 @@ import {announce} from './build-app.mjs?v=17';
 
 const pathKinds=new Set(['road','fence','farm']);
 const at=(p,size)=>({x:Math.floor(p.x/size)*size+size/2,z:Math.floor(p.z/size)*size+size/2});
-export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,enterOverview}){
+export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,onOutdoorActivity=()=>false,enterOverview}){
  const canvas=stage.querySelector('canvas');
  const panel=document.createElement('section');
  panel.className='beBuildPlacement beOutdoorPanel';panel.hidden=true;
@@ -231,6 +231,8 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,ent
   if(button.hasAttribute('data-regions'))return regionList();
   if(button.hasAttribute('data-select')){mode='select';q('message').textContent='点岛上的道路、桥、围栏或设施。';return}
   if(button.hasAttribute('data-inspect-back'))return closeInspection();
+  if(button.hasAttribute('data-life-action')){const id=menuRow?.id,details=scene.furnitureInteractionPoints(id),name=button.dataset.lifeAction;release();if(details)await onOutdoorActivity(id,name,details);return}
+  if(button.hasAttribute('data-life-stop')){scene.characterStopActivity();release();return}
   if(button.hasAttribute('data-appearance')){
    const row=state().outdoor.animals.find(animal=>animal.id===animalId);
    if(!row)return;
@@ -405,6 +407,11 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,ent
   const hit=scene.pickOutdoor(event.clientX,event.clientY);
   if(!hit?.row)return;
   if(hit.row.kind==='soil')return farmPanel(hit.row,hit.point);
+  if(!mode&&!stage.dataset.buildMode){
+   const details=scene.furnitureInteractionPoints(hit.row.id);
+   if(details?.outdoor){menuRow=hit.row;mode='life';panel.hidden=false;panel.innerHTML='<div class="beBuildSiteTop"><strong></strong><button type="button" data-inspect-back>关闭</button></div><div class="beOutdoorActions" data-activities></div>';panel.querySelector('strong').textContent=outdoorCatalog[hit.row.kind].name;
+    for(const name of [...details.actions,'结束活动']){const b=document.createElement('button');b.type='button';b.textContent=name;if(name==='结束活动')b.setAttribute('data-life-stop','');else b.dataset.lifeAction=name;q('activities').append(b)}return}
+  }
   if(mode==='select'||outdoorCatalog[hit.row.kind].category==='fence'&&(hit.row.kind==='gate'||hit.row.gates.includes(hit.segment))){
    inspect(hit.row,hit.segment);
   }

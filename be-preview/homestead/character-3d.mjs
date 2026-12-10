@@ -1,7 +1,7 @@
 import {bedMotion} from './bed-motion.mjs';
 import {gaitAdvance} from './locomotion.mjs?v=3';
 import {createSharedAvatar} from './shared-avatar.mjs?v=5';
-import {seatedRig,activityArms,createActivityProp} from './activity-pose.mjs?v=3';
+import {seatedRig,activityArms,createActivityProp} from './activity-pose.mjs?v=4';
 import {createHandProp,propKind} from './hand-props.mjs';
 import {ease} from './motion-rig.mjs?v=10';
 import * as T from '../park-vendor/three.module.js';
@@ -9,7 +9,7 @@ import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '.
 import {characterPath} from './character-path.mjs?v=5';
 import {safeActorPose} from './avatar-navigation.mjs?v=4';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {loadLocalMochi} from './local-vrm.mjs?v=35';
+import {loadLocalMochi} from './local-vrm.mjs?v=36';
 const originalDimensions={height:1.70,radius:.24};
 const seatedPoint=(spot,mochi)=>{const front=mochi?Math.min(.25,Math.max(0,(spot.depth??.5)*.31)):0;return {x:spot.x+Math.sin(spot.facing)*front,z:spot.z+Math.cos(spot.facing)*front}};
 export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,player=false}={}){
@@ -146,8 +146,9 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
     group.position.set(T.MathUtils.lerp(at.x,spot.x+Math.sin(heading)*dimensions().height*.46,progress),T.MathUtils.lerp(at.feet,spot.y+.10,progress)+(spot.bed?motion.lift:0),T.MathUtils.lerp(at.z,spot.z+Math.cos(heading)*dimensions().height*.46,progress));
     if(animate&&local&&spot.bed&&action.name==='向后摊倒')local.gesture('摊倒',action.elapsed,motion.arms);
    }
-   else if(spot.mode==='sit'){if(animate||!Number.isFinite(action.hip)){action.hip=local?local.seat(t):seatedRig(model,rig,rigRest,t)*model.scale.y+model.position.y}const hip=action.hip,seat=seatedPoint(spot,Boolean(local));if(Number.isFinite(hip)){shadow.visible=false;group.position.set(T.MathUtils.lerp(at.x,seat.x,t),T.MathUtils.lerp(at.feet,spot.y-hip+.06,t),T.MathUtils.lerp(at.z,seat.z,t))}}
+   else if(spot.mode==='sit'){if(animate||!Number.isFinite(action.hip)){action.hip=local?local.seat(t,spot.ground):seatedRig(model,rig,rigRest,t,spot.ground)*model.scale.y+model.position.y}const hip=action.hip,seat=seatedPoint(spot,Boolean(local));if(Number.isFinite(hip)){shadow.visible=false;group.position.set(T.MathUtils.lerp(at.x,seat.x,t),T.MathUtils.lerp(at.feet,spot.y-hip+.06,t),T.MathUtils.lerp(at.z,seat.z,t))}}
    const name=action.name;
+   if(animate&&['制作咖啡','烘焙','浇水'].includes(name)){if(local)local.arms(name,action.elapsed);else activityArms(model,rig?.arms,name,action.elapsed)}
    if(animate){if(!mountProp(name,action.elapsed,t)&&!local&&['阅读','学习','用餐','共同用餐','烹饪'].includes(name)){
     const hands=activityArms(model,rig?.arms,name,action.elapsed);if(hands.length){if(propName!==name){clearProp();propName=name;prop=createActivityProp(name);group.add(prop)}const p=hands[0].clone();if(hands.length>1&&['阅读','学习'].includes(name))p.lerp(hands[1],.5);group.updateMatrixWorld(true);prop.position.copy(group.worldToLocal(p));prop.position.z+=.05;prop.position.y+=.025}
    }}

@@ -2,7 +2,7 @@ import {lampSettings} from './light-budget.mjs?v=1';
 import {cellPoint,cellSize} from './build-plan.mjs?v=5';
 import {localPoint} from './build-transform.mjs?v=1';
 import {items as resourceItems} from './harvest.mjs?v=12';
-import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=7';
+import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=8';
 import {canUseFurniture} from './furniture-view.mjs?v=10';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
  resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=30';

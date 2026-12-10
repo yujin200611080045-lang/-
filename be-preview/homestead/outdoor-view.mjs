@@ -5,8 +5,8 @@ import * as THREE from '../park-vendor/three.module.js';
 import {worldPoint} from './build-transform.mjs?v=1';
 import {crops} from './farm-catalog.mjs?v=2';
 import {cropStage,tileKey} from './farm-state.mjs?v=26';
-import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=2';
-import {bridgeProfile,groundHeight,sampleLine,segments,shelterRamp,tilledSize} from './outdoor-site.mjs?v=8';
+import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=3';
+import {bridgeProfile,groundHeight,sampleLine,segments,shelterRamp,tilledSize} from './outdoor-site.mjs?v=9';
 
 export function createOutdoorView(scene,world,changed=()=>{}){
  const root=new THREE.Group();
@@ -81,15 +81,16 @@ export function createOutdoorView(scene,world,changed=()=>{}){
   if(entry.asset){
    const p=row.points[0],bounds=expansionAssets[entry.asset].bounds;
    group.position.set(p.x,ground(p.x,p.z),p.z);group.rotation.y=row.angle;let alive=true;
+   const motion={part:null,phase:0,angle:0};
    if(!assets.has(entry.asset))assets.set(entry.asset,loader.loadAsync(new URL('./assets/furniture/'+entry.asset+'.glb',import.meta.url).href).then(g=>{if(disposed){g.scene.traverse(mesh=>{if(mesh.isMesh){mesh.geometry.dispose();for(const m of [].concat(mesh.material)){m.map?.dispose();m.dispose()}}});return null}return g.scene}).catch(()=>{assets.delete(entry.asset);return null}));
    assets.get(entry.asset).then(template=>{
     if(!alive||!template||disposed)return;
     const shape=template.clone(true),normalized=new THREE.Group();normalized.scale.setScalar(entry.scale);
     shape.position.set(-(bounds[0]+bounds[3])/2,-bounds[1],-(bounds[2]+bounds[5])/2);normalized.add(shape);group.add(normalized);
-    shape.traverse(part=>{if(!part.isMesh)return;part.userData.id=row.id;part.userData.segment=0;part.castShadow=!preview;part.receiveShadow=!preview;if(preview)part.material=ghostMaterials[Number(valid)];});changed();
+    shape.traverse(part=>{if(!part.isMesh)return;if(/(?:swing_A_small|seesaw_small)_seat/.test(part.name))motion.part=part;part.userData.id=row.id;part.userData.segment=0;part.castShadow=!preview;part.receiveShadow=!preview;if(preview)part.material=ghostMaterials[Number(valid)];});changed();
    });
    const glow=entry.light&&!preview?addGlow(group,entry.height*.82):null;
-   return {group,row,glow,dispose(){alive=false;group.removeFromParent()}};
+   return {group,row,glow,motion,dispose(){alive=false;group.removeFromParent()}};
   }
   const color=entry.color,trim='#755d48',straw='#ceb571',green='#8f9d71',stone='#99977f';
   function add(geo,color,x,y,z,w,h,d,angle=0,pitch=0,segment=-1){
@@ -284,6 +285,29 @@ export function createOutdoorView(scene,world,changed=()=>{}){
   if(!hit)return null;
   return {row:models.get(hit.object.userData.id)?.row,segment:hit.object.userData.segment,distance:hit.distance};
  }
+ function animateActivity(actors,dt){
+  let changedMotion=false;
+  for(const {row,group,motion} of models.values()){
+   if(!motion?.part)continue;
+   const active=actors.filter(([,actor])=>{const a=actor.snapshot().activity;return a?.id===row.id&&a.phase==='active'});
+   const swinging=row.kind==='garden-swing'&&active.length>0||row.kind==='garden-seesaw'&&active.length===2;
+   motion.phase=swinging?motion.phase+dt:0;
+   const target=swinging?Math.sin(motion.phase*(row.kind==='garden-swing'?2.2:1.6))*(row.kind==='garden-swing'?.18:.16):0;
+   const previous=motion.angle;motion.angle+=(target-motion.angle)*Math.min(1,dt*7);if(Math.abs(motion.angle)<.0001&&!swinging)motion.angle=0;
+   motion.part.rotation.x=motion.angle;
+   changedMotion||=Math.abs(previous-motion.angle)>.0001;
+   if(!active.length)continue;
+   // Apply the same hinge transform to a seated avatar, not an independent animation.
+   const spec=outdoorCatalog[row.kind],bounds=expansionAssets[spec.asset].bounds,part=motion.part,hinge=new THREE.Vector3(part.position.x-(bounds[0]+bounds[3])/2,part.position.y-bounds[1],part.position.z-(bounds[2]+bounds[5])/2).multiplyScalar(spec.scale);
+   group.updateMatrixWorld(true);
+   for(const [,actor] of active){
+    const a=actor.snapshot().activity;
+    if(!a?.spot)continue;
+    const local=group.worldToLocal(actor.group.position.clone()).sub(hinge);local.applyAxisAngle(new THREE.Vector3(1,0,0),motion.angle).add(hinge);actor.group.position.copy(group.localToWorld(local));
+   }
+  }
+  return changedMotion;
+ }
  function lightCandidates(daylight,position){
   const strength=duskIntensity(daylight);glowMaterial.opacity=strength*.72;
   for(const {glow} of models.values())if(glow)glow.visible=strength>0;
@@ -297,6 +321,6 @@ export function createOutdoorView(scene,world,changed=()=>{}){
   for(const mat of [...materials.values(),...ghostMaterials])mat.dispose();
   clearCrops();root.removeFromParent();
  }
- return {sync,preview,pick,farm,grow,lightCandidates,dispose};
+ return {sync,preview,pick,farm,grow,animateActivity,lightCandidates,dispose};
 }
 

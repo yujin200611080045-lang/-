@@ -36,7 +36,7 @@ const specs={
  'coffee-grinder':["手磨咖啡机",2,'surface',0,[0.24,'height'],basic(1,1,1),{}],
  'drip-coffee':["复古滴滤壶",2,'surface',0,[0.36,'height'],basic(1,1,1),{}],
  'tapestry':["复古织物挂画",5,'wall',0,[0.75,'width'],basic(2,1,1),{}],
- 'park-bench':["公园长椅",6,'floor',0,[1.55,'width'],basic(2,1,1),{profile:seats(2)}],
+ 'park-bench':["公园长椅",6,'floor',0,[1.55,'width'],basic(2,1,1),{profile:interact(['坐下','休息','聊天'],[[-.235,.355,.08],[.235,.355,.08]],90)}],
  'park-fountain':["花园喷泉",6,'floor',0,[1.5,'width'],basic(2,1,1),{}],
  'portable-lantern':["便携提灯",8,'surface',0,[0.32,'height'],basic(1,1,1),{"switch": "lamp"}],
  'hanging-lantern':["复古悬挂灯笼",8,'ceiling',0,[0.45,'height'],basic(1,1,1),{"switch": "lamp"}],

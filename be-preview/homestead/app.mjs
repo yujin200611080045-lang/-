@@ -14,9 +14,9 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=67';
+import {mountIsland} from './scene.mjs?v=68';
 import {restoreMochi} from './mochi-device.mjs?v=7';
-import {attachOutdoor} from './outdoor-ui.mjs?v=13';
+import {attachOutdoor} from './outdoor-ui.mjs?v=14';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=33';
 import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=5';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=2';
@@ -126,7 +126,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  let characterTap=null;
  canvas.addEventListener('pointerdown',e=>{if(localSelected&&viewMode!=='first'&&!stage.dataset.buildMode&&!world?.isHarvesting)characterTap={id:e.pointerId,x:e.clientX,y:e.clientY};else characterTap=null},{signal});
  let lastMoveTap=0;
- canvas.addEventListener('pointerup',e=>{const p=characterTap;characterTap=null;if(!stage.classList.contains('beIslandPhotoMode')&&p&&p.id===e.pointerId&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<7){const key=world?.pickActor(e.clientX,e.clientY);if(key&&party){showRoleActions(key);return}roleActions.hidden=true;if(viewMode!=='overview')return;party?.interrupt();if(!world?.pickFurniture(e.clientX,e.clientY)){const t=performance.now(),run=lastMoveTap>0&&t-lastMoveTap<320;lastMoveTap=t;if(!world?.characterGo(e.clientX,e.clientY,{run}))announce(stage,'该位置暂时不可到达')}}},{signal});
+ canvas.addEventListener('pointerup',e=>{const p=characterTap;characterTap=null;if(!stage.classList.contains('beIslandPhotoMode')&&p&&p.id===e.pointerId&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<7){const key=world?.pickActor(e.clientX,e.clientY);if(key&&party){showRoleActions(key);return}roleActions.hidden=true;if(viewMode!=='overview')return;party?.interrupt();if(!world?.pickFurniture(e.clientX,e.clientY)&&!world?.furnitureInteractionPoints(world?.pickOutdoor(e.clientX,e.clientY)?.row?.id)?.outdoor){const t=performance.now(),run=lastMoveTap>0&&t-lastMoveTap<320;lastMoveTap=t;if(!world?.characterGo(e.clientX,e.clientY,{run}))announce(stage,'该位置暂时不可到达')}}},{signal});
  canvas.addEventListener('pointercancel',()=>{characterTap=null},{signal});
 
  const clearPanel=document.createElement('details');
@@ -387,15 +387,15 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    if(firstPerson)chooseView('overview');
    return location;
   };
-  outdoor=attachOutdoor(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,returnToBuild:()=>building.open()});
+  outdoor=attachOutdoor(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,returnToBuild:()=>building.open(),onOutdoorActivity:(id,name,details)=>lifeAction(id,name,details)});
   const approach=target=>{if(!firstPerson)chooseView('first');world.walkTo(target)};
   let pendingAction=null,petTarget=null,lifeBusy=false,lastPlan='',lastWalk=0;
   async function lifeAction(id,name,details,automatic=false){
    party?.interrupt();const snap=world.characterSnapshot(),person=currentIdentity();
    if(!automatic&&name==='用餐'&&!island.inventory.homeMeal){announce(stage,'请先在炉灶制作料理');return false}
    if(!snap.ready){announce(stage,'请先在设置中显示人物，并移动到家具附近');return false}
-   if(!world.characterActivity(id,name)){if(!automatic)announce(stage,'无法安全到达家具，请检查门、入口及家具周围空间');return false}
-   if(!automatic&&details?.spots.some(spot=>spot.bed)&&viewMode!=='third')chooseView('third');
+   if(!world.characterActivity(id,name)){if(!automatic)announce(stage,['双人野餐','玩跷跷板'].includes(name)?'需要一位空闲的岛上伙伴，并保证两人可到达座位':'无法安全到达家具，请检查门、入口及家具周围空间');return false}
+   if(!automatic&&(details?.outdoor||details?.spots.some(spot=>spot.bed))&&viewMode!=='third')chooseView('third');
    pendingAction={id,name,person,automatic};
    if(!automatic)announce(stage,'正在走向家具 · '+name);
    if(!automatic&&details?.spots.some(spot=>spot.bed)&&name!=='睡觉'&&details.blanket!=='open'){

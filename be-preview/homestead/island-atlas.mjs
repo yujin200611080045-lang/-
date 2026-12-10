@@ -5,7 +5,7 @@ import {prepareIslandHome,originalMap} from './island-migration.mjs?v=5';
 import {readIsland} from './state.mjs?v=33';
 import {coveredPlants} from './build-site.mjs?v=8';
 import {objectsInVolumes} from './build-space.mjs?v=9';
-import {outdoorBoxes,outdoorCollision} from './outdoor-site.mjs?v=8';
+import {outdoorBoxes,outdoorCollision} from './outdoor-site.mjs?v=9';
 import {describePlan,cellSize} from './build-plan.mjs?v=5';
 import {safeActorPose} from './avatar-navigation.mjs';
 import {localPoint as buildingLocalPoint} from './build-transform.mjs?v=1';

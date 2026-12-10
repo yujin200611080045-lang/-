@@ -1,5 +1,5 @@
 import {roomComponents,duskIntensity,lampSettings} from './light-budget.mjs?v=1';
-import {furnitureCatalog} from './furniture-catalog.mjs?v=7';
+import {furnitureCatalog} from './furniture-catalog.mjs?v=8';
 import {resolvedPlacement} from './furniture-state.mjs?v=30';
 import * as THREE from '../park-vendor/three.module.js';
 import {gothicParts} from './build-heritage-mesh.mjs?v=1';

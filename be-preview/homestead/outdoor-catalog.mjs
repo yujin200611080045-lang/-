@@ -7,7 +7,7 @@ export const outdoorCatalog={
  'yard-light':{"name": "庭院路灯", "category": "lighting", "size": [1.4303, 1.4303], "height": 2.1, "scale": 2.103411733832276, "asset": "yard-light", "light": true, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
  'garden-swing':{"name": "花园秋千", "category": "leisure", "size": [2.1311, 1.6329], "height": 2.1, "scale": 0.5327691054806719, "asset": "garden-swing", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
  'garden-slide':{"name": "滑梯", "category": "leisure", "size": [1.3116, 2.8076], "height": 1.9, "scale": 0.475, "asset": "garden-slide", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
- 'garden-seesaw':{"name": "跷跷板", "category": "leisure", "size": [2.3, 5.9742], "height": 1.4189, "scale": 1.4935414074614728, "asset": "garden-seesaw", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
+ 'garden-seesaw':{"name": "跷跷板", "category": "leisure", "size": [0.8855, 2.3], "height": 0.54625, "scale": 0.575, "asset": "garden-seesaw", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
  'picnic-blanket':{"name": "野餐垫", "category": "leisure", "size": [1.8, 1.2], "height": 0.0443, "scale": 0.29999990000003335, "asset": "picnic-blanket", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
  'picnic-basket':{"name": "野餐篮", "category": "leisure", "size": [0.42, 0.3258], "height": 0.3582, "scale": 0.3465174991337063, "asset": "picnic-basket", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
  'monstera':{"name": "龟背竹盆栽", "category": "garden", "size": [0.9133, 1.0037], "height": 0.92, "scale": 0.45132485921853105, "asset": "monstera", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},

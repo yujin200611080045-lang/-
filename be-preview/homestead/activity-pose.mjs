@@ -1,7 +1,7 @@
 import * as T from '../park-vendor/three.module.js';
 // Aim the existing leg bones using their real world axes rather than assuming
 // identical VRM / original bone-local coordinate conventions.
-export function seatedRig(root,rig,rest,weight=1){
+export function seatedRig(root,rig,rest,weight=1,ground=false){
  if(!rig?.hip)return null;
  root.updateMatrixWorld(true);
  const aim=(bone,child,direction)=>{
@@ -16,7 +16,8 @@ export function seatedRig(root,rig,rest,weight=1){
  for(const [thigh,shin,foot] of rig.legs){
   for(const b of [thigh,shin,foot])if(b&&rest.get(b))b.quaternion.slerp(rest.get(b),weight);
   root.updateMatrixWorld(true);
-  aim(thigh,shin,new T.Vector3(0,0,1));aim(shin,foot,new T.Vector3(0,-1,.05));
+  const side=Math.sign(root.worldToLocal(thigh.getWorldPosition(new T.Vector3())).x)||1;
+  aim(thigh,shin,ground?new T.Vector3(side*.7,-.12,.68):new T.Vector3(0,0,1));aim(shin,foot,ground?new T.Vector3(-side*.8,-.13,.32):new T.Vector3(0,-1,.05));
   if(foot&&rest.get(foot))foot.quaternion.copy(rest.get(foot));
  }
  root.updateMatrixWorld(true);

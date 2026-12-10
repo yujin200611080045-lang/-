@@ -2,7 +2,7 @@ import {readHousehold} from './household.mjs?v=8';
 import {readTerrainEdits} from './terrain-edit.mjs?v=3';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience} from './ambience.mjs?v=3';
-import {readOutdoor} from './outdoor-site.mjs?v=8';
+import {readOutdoor} from './outdoor-site.mjs?v=9';
 import {readInventory,readTools} from './harvest.mjs?v=12';
 import {readBuildingData} from './build-plan.mjs?v=5';
 import {readWalkSettings} from './walk-settings.mjs?v=2';

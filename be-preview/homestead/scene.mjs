@@ -1,3 +1,4 @@
+import {outdoorActivityPoints} from './outdoor-life.mjs?v=1';
 import {powerProfile,createCadence} from './power-policy.mjs?v=1';
 import {photoJournal} from './photo-diagnostics.mjs?v=2';
 import {photoBudget,captureFrame,snapshotFrame} from './photo-budget.mjs?v=2';
@@ -8,7 +9,7 @@ import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=3';
 import {safeActorPose,readActorPose,cameraArm,peerBlocksStep} from './avatar-navigation.mjs?v=4';
-import {createCharacter3D} from './character-3d.mjs?v=112';
+import {createCharacter3D} from './character-3d.mjs?v=113';
 import {createPairAnimator} from './pair-animation.mjs?v=15';
 import {applyPairPose,patReaction} from './pair-pose.mjs?v=14';
 import {pairSpec} from './pair-catalog.mjs?v=5';
@@ -40,8 +41,8 @@ import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=
 import {createFurnitureView} from './furniture-view.mjs?v=10';
 import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=30';
 import {createAnimals} from './animals-view.mjs?v=6';
-import {createOutdoorView} from './outdoor-view.mjs?v=7';
-import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=8';
+import {createOutdoorView} from './outdoor-view.mjs?v=8';
+import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=9';
 import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=10';
 
 export function mountIsland(stage,state,signal,onStatus,options={}){
@@ -134,7 +135,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   let outside=outdoorOf(state).objects;
   outdoor.sync(outside);outdoor.farm(outdoorOf(state).farm);
   world.structureFloors=(x,z)=>[...built.floors(x,z),...outdoorContact(world,outside,x,z)];
-  world.blocksStructure=(x,z,feet,head,options)=>built.collision(x,z,feet,head,options?.radius)||outdoorCollision(world,outside,x,z,feet)||
+  world.blocksStructure=(x,z,feet,head,options)=>built.collision(x,z,feet,head,options?.radius)||outdoorCollision(world,outside,x,z,feet,options?.radius,options?.ignoreFurniture)||
    furnitureBlocks(x,z,feet,head,options?.radius,options?.ignoreFurniture);
   world.petBeds=furnishing.petBeds;
   world.homeEntrances=()=>buildings.map(house=>built.entry(house.id)).filter(Boolean);
@@ -177,8 +178,9 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
  const freeSpots=(key,id,details)=>{const others=allActors().filter(([k])=>k!==key).map(([,a])=>a.snapshot().activity).filter(a=>a&&['approach','active','exit'].includes(a.phase));
    return details.spots.filter(p=>!others.some(a=>a.spot&&(a.id===id&&a.name==='躺下'&&details.modelId==='sofa'||Math.abs(a.spot.y-p.y)<.65&&Math.hypot(a.spot.x-p.x,a.spot.z-p.z)<.38||a.seatId===id&&p.mode==='stand')));
  };
+ const activityDetails=id=>id?furnitureSpots(furniture,buildings,id)??outdoorActivityPoints(outside.find(row=>row.id===id),world.terrain):null;
  function actFor(key,id,name){
-   const actor=actorFor(key);let details=furnitureSpots(furniture,buildings,id);if(!details||!actor)return false;
+   const actor=actorFor(key);let details=activityDetails(id);if(!details||!actor)return false;
    if(name==='躺下'&&details.modelId==='sofa'){
      const [a,b]=details.spots;
      if(freeSpots(key,id,details).length!==2)return false;
@@ -244,10 +246,11 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
     
     if(photo&&!photo.free&&!photo.travel){photoClock=photo.freeze?Math.min(1.25,photoClock+dt):photoClock+dt;const list=photo.keys.map(actorFor).filter(Boolean);for(const [i,a] of list.entries()){a.setPhotoExpression(photo.expressions[i]||'auto');const gaze=Array.isArray(photo.gaze)?photo.gaze[i]:photo.gaze;if(gaze!=='natural')a.setGaze(gaze==='partner'&&list[1-i]?list[1-i].rig()?.head():camera.camera.position);if(list.length===1)applyPhotoPose(a,null,photo.pose,i,photoClock,Math.min(1,photoClock/.55),camera.camera,gaze)}}
     if(viewMode==='first'&&options.playerControl)character.group.visible=false;else if(viewMode==='third'&&walk.arm()<.28)character.group.visible=false;return moved});
+   const outdoorMotion=outdoor.animateActivity(allActors(),dt);
    const furnitureMoved=measure("furniture",()=>furnishing.tick(reduced?1:dt,camera.placement(),time.value,new Set(allActors().map(([,actor])=>actor.snapshot().activity).filter(a=>a?.phase==='active'&&a.spot?.bed).map(a=>a.id)),outdoor.lightCandidates((previewClimate??world.climate()).daylight,camera.placement()),interior));
    if(builtMoved)renderer.shadowMap.needsUpdate=true;
-   active=Boolean(moved||effectsMoved||builtMoved||furnishing.activeMotion()||characterMoved||fixedPhoto()&&!rehearsal&&!photo?.freeze);
-   if(dirty||characterMoved||moved||growing||animalMoved||viewChanged||effectsMoved||builtMoved||furnitureMoved||!reduced){
+   active=Boolean(outdoorMotion||moved||effectsMoved||builtMoved||furnishing.activeMotion()||characterMoved||fixedPhoto()&&!rehearsal&&!photo?.freeze);
+   if(dirty||outdoorMotion||characterMoved||moved||growing||animalMoved||viewChanged||effectsMoved||builtMoved||furnitureMoved||!reduced){
     const position=camera.placement();
     const ecologyPosition=camera===walk?{...position,firstPerson:true}:position;
     if(!lastPlants||position.firstPerson!==lastPlants.firstPerson||
@@ -431,7 +434,12 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    travelPoint(point){if(!character.snapshot().ready)return false;const p=safeActorPose(world,[point],character.dimensions(),(x,z,feet)=>blocked(primaryKey,x,z,feet));if(!p||Math.hypot(p.x-point.x,p.z-point.z)>2)return false;if(pair.includes(primaryKey))pair.cancel();character.stopActivity(true);return character.place(p,true)},
    characterGoPoint(point){if(pair.includes(primaryKey))pair.cancel();return character.go(point)},
    characterSnapshot(){return character.snapshot()},
-   characterActivity(id,name){return actFor(primaryKey,id,name)},
+   characterActivity(id,name){
+    if(!['双人野餐','玩跷跷板'].includes(name))return actFor(primaryKey,id,name);
+    const p=character.snapshot().at,partner=allActors().filter(([key,a])=>key!==primaryKey&&a.snapshot().ready&&!a.snapshot().moving&&(!a.snapshot().activity||a.snapshot().activity.phase==='ended')).sort(([,a],[,b])=>Math.hypot(a.snapshot().at.x-p.x,a.snapshot().at.z-p.z)-Math.hypot(b.snapshot().at.x-p.x,b.snapshot().at.z-p.z))[0];
+    if(!partner||!actFor(primaryKey,id,name))return false;
+    if(!actFor(partner[0],id,name)){character.stopActivity(true);return false}return true;
+   },
    setPrimaryIdentity(key){primaryKey=key||'primary'},
    async addResident(key,look,file,position,mode='mochi'){
     if(disposed||key===primaryKey||guests.has(key)||guestRequests.has(key))return false;
@@ -543,7 +551,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
     const [u,v]=localPoint(house,origin.x,origin.z),[dx,dz]=rotateXZ(direction.x,direction.z,-poseAngle(house));
     return {x:u,y:origin.y-house.y,z:v,dx,dy:direction.y,dz};
    },
-   furnitureInteractionPoints(id){return furnitureSpots(furniture,buildings,id)},
+   furnitureInteractionPoints(id){return activityDetails(id)},
    previewFurniture(row,house,local,valid){furnishing.preview(row,house,local,valid)},
    furniturePreviewReady(){return furnishing.ready()},
    setFurnitureDrag(value){furnitureDrag=value},

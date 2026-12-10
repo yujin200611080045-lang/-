@@ -5,7 +5,7 @@ import {canClearPlant,intersectVolumes,objectsInVolumes,siteVolumes} from './bui
 import {planSiteClear,spendMaterials,toolAvailable} from './harvest.mjs?v=12';
 import {readAnimals} from './animals-state.mjs?v=26';
 import {readFarm,rekeyFarm} from './farm-state.mjs?v=26';
-import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=2';
+import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=3';
 
 export const landUse={pasture:'牧场',farm:'农田',flower:'花园',yard:'庭院'};
 export const tilledSize=.8;
@@ -190,10 +190,10 @@ export function outdoorContact(world,rows,x,z){
  }
  return result;
 }
-export function outdoorCollision(world,rows,x,z,feet,radius=.17){
+export function outdoorCollision(world,rows,x,z,feet,radius=.17,ignoreId){
  for(const row of rows){
   const entry=outdoorCatalog[row.kind],type=entry.category;
-  if(type==='road'||type==='farm'||row.kind==='picnic-blanket'||!nearRow(row,x,z,radius))continue;
+  if(row.id===ignoreId||type==='road'||type==='farm'||row.kind==='picnic-blanket'||!nearRow(row,x,z,radius))continue;
   if(type==='bridge'||type==='fence'){
    for(const segment of segments(row.points)){
     const opened=type==='fence'&&(row.kind==='gate'||row.gates.includes(segment.index))&&row.open.includes(segment.index);

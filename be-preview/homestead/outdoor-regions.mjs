@@ -1,5 +1,5 @@
-import {outdoorCatalog} from './outdoor-catalog.mjs?v=2';
-import {segments} from './outdoor-site.mjs?v=8';
+import {outdoorCatalog} from './outdoor-catalog.mjs?v=3';
+import {segments} from './outdoor-site.mjs?v=9';
 
 const key=p=>Math.round(p.x*20)+','+Math.round(p.z*20);
 export function insideRegion(points,x,z){
