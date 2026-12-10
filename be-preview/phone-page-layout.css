@@ -1,0 +1,20 @@
+/* The shared surface never shrinks to the content area. Insets are reusable
+   tokens, consumed by the selected page's content rather than its background. */
+#shell {
+ --be-page-safe-top: max(44px, var(--be-safe-top, 0px));
+ --be-page-safe-right: var(--be-safe-right, 0px);
+ --be-page-safe-bottom: var(--be-safe-bottom, 0px);
+ --be-page-safe-left: var(--be-safe-left, 0px);
+ --be-page-content-top: calc(max(48px, var(--be-safe-top, 0px)) + 8px);
+ --be-page-content-bottom: max(24px, var(--be-page-safe-bottom));
+ --be-page-content-left: max(22px, var(--be-page-safe-left));
+ --be-page-content-right: max(22px, var(--be-page-safe-right));
+}
+#shell[data-be-page-layout="canvas"] {
+ padding: 0;
+ overflow: hidden;
+}
+#shell[data-be-page-layout="content"] {
+ padding: var(--be-page-content-top) var(--be-page-content-right)
+          var(--be-page-content-bottom) var(--be-page-content-left);
+}

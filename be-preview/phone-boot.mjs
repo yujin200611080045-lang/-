@@ -1,3 +1,4 @@
+import {applyPageLayout} from './phone-page-layout.mjs?v=1';
 import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=1';
 import * as roleLife from './role-life.mjs?v=3';
 import { createMusicApp } from './music-app.mjs?v=1';
@@ -18,6 +19,7 @@ import { createPhoneWeather } from './phone-weather.mjs?v=02';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=02';
 
 window.__beNormalizeAvatarLook=normalizeLook;
+window.__beApplyPageLayout=applyPageLayout;
 window.__beCreateReadingApp=createReadingApp;
 window.__beCreateMusicApp=createMusicApp;
 
