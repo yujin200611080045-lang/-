@@ -1,6 +1,6 @@
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=1';
-import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=1';
+import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=2';
 import * as roleLife from './role-life.mjs?v=3';
 import { createMusicApp } from './music-app.mjs?v=10';
 import { createReadingApp } from './reading-app.mjs?v=1';
@@ -8,7 +8,7 @@ import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCogni
 import * as memorySummary from './memory-summary.mjs?v=2';
 import {initializationMessages} from './cognitive-initialization.mjs?v=1';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=12';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=12';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=13';
 import * as chatContrast from './chat-contrast.mjs?v=14';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=1';
 import { normalizeLook } from './avatar-look.mjs?v=8';
