@@ -10,3 +10,15 @@ Audius 使用公开曲库直接搜索和播放；不依赖网易云后端。网�
 默认调用锁定版本的网易云第三方 API 库；可选 NETEASE_API_BASE 仅用于自控的 HTTPS 服务。不得使用陌生公共代理。接口及版权授权、地区限制、上游稳定性仍需实测。
 会话使用加密 HttpOnly Secure Partitioned cookie，绑定玩家账号，有效期至多 30 天；浏览器隐私限制或平台会话过期时可能需要重新扫码。浏览器不受支持时不能保证持续登录。
 验收：Audius 搜索与实际播放、网易云扫码、免费和会员歌曲权益、关闭页面重进、账号隔离、退出登录，以及 iOS Safari 的跨站 cookie 行为。未连接时明确提示仅 Audius 可用，不显示虚假登录。
+
+## 不使用 Vercel：Render 免费 Node Web Service
+在 Render Dashboard 选择 New → Web Service，连接本仓库。
+- Branch: main
+- Root Directory: music-service
+- Language: Node
+- Build Command: npm install --omit=dev
+- Start Command: npm start
+- Instance Type: Free（测试/个人使用，闲置会休眠）
+- Health Check Path（可选）: /api/music?action=health
+- Environment: MUSIC_SESSION_SECRET，使用 Render 随机生成的稳定密钥（至少 32 字符）。
+部署完成后复制生产 onrender.com 域名。先验证 /api/music?action=health，再接入前端；免费服务唤醒可能超过前端请求时限，正式接入时需要处理首次唤醒。无需迁移 GitHub Pages。

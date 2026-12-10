@@ -1,1 +1,15 @@
-{"name":"be-pocket-music-service","version":"1.0.0","private":true,"engines":{"node":"22.x"},"dependencies":{"@neteasecloudmusicapienhanced/api":"4.36.1"}}
+{
+  "name": "be-pocket-music-service",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "@neteasecloudmusicapienhanced/api": "4.36.1"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test music.test.cjs"
+  }
+}
