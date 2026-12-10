@@ -1,3 +1,4 @@
+import {createMusicFloat} from './music-float.mjs?v=1';
 import {MUSIC_SERVICE_URL} from './music-service-config.mjs?v=2';
 import {normalizeAudius,normalizeNetease,mergeTracks,songKey,formatMusicTime,safeSavedTracks,parseLrc,lyricAt,httpsUrl} from './music-core.mjs?v=1';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
@@ -13,6 +14,7 @@ async function json(url,options={}){
 function makeUrl(base,path,params={}){const u=new URL(base+path,location.origin);for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));return u.href}
 export function createMusicApp({shell,accountId,getToken,read,save,close}){
  const player=new Audio();player.preload='metadata';
+ const floating=createMusicFloat({toggle:()=>toggle(),step:direction=>step(direction)});let everPlayed=false,disposed=false;
  let root,resultsBox,nowBox,statusBox,lyricBox,loginBox,seek,progress,playButton,qrTimer,active=false,searchId=0,playId=0,queue=[],current=null,lyrics=[],query='',source='all',results=[],notice='',loginLabel='尚未检查',qrGeneration=0,writing=Promise.resolve();
  function report(s){notice=s;if(statusBox?.isConnected)statusBox.textContent=s}
  let readyPromise,readyUntil=0;
@@ -177,14 +179,16 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
  function step(direction){const playable=queue.filter(t=>!t.restricted);if(!playable.length)return;const i=playable.findIndex(t=>current&&songKey(t)===songKey(current));start(playable[(i+direction+playable.length)%playable.length],queue)}
  function toggle(){if(!current)return;if(!player.src){start(current);return}if(player.paused)player.play().catch(()=>report('播放失败，请重新选择歌曲'));else player.pause()}
  function renderNow(){
-  if(!nowBox?.isConnected)return;
+  syncFloat();if(!nowBox?.isConnected)return;
   nowBox.replaceChildren(el('strong',current?current.title:'尚未播放歌曲'),el('small',current?current.artist:'从搜索结果选择歌曲'));
   const controls=el('div',undefined,'beMusicControls');playButton=button(player.paused?'播放':'暂停',toggle);controls.append(button('上一首',()=>step(-1)),playButton,button('下一首',()=>step(1)));nowBox.append(controls);
   seek=el('input');seek.type='range';seek.min='0';seek.max=String(Number.isFinite(player.duration)?player.duration:1);seek.step='0.1';seek.value=String(player.currentTime||0);seek.disabled=!current||!Number.isFinite(player.duration);seek.setAttribute('aria-label','播放进度');seek.oninput=()=>{if(Number.isFinite(player.duration))player.currentTime=Number(seek.value)};progress=el('small');nowBox.append(seek,progress);
   lyricBox=el('p',undefined,'beMusicLyric');nowBox.append(lyricBox);tick();
  }
- function tick(){if(!active||!progress?.isConnected)return;let d=Number.isFinite(player.duration)?player.duration:0;seek.max=String(d||1);seek.disabled=!d;seek.value=String(player.currentTime||0);progress.textContent=formatMusicTime(player.currentTime)+' / '+formatMusicTime(d);playButton.textContent=player.paused?'播放':'暂停';lyricBox.textContent=lyrics[lyricAt(lyrics,player.currentTime)]?.text||(current?.source==='netease'?'暂无同步歌词':'');}
- ['timeupdate','durationchange','play','pause'].forEach(e=>player.addEventListener(e,tick));
+ function syncFloat(){floating.update({visible:!disposed&&!active&&everPlayed,track:current,playing:!!current&&!player.paused,line:lyrics[lyricAt(lyrics,player.currentTime)]?.text||''})}
+ function tick(){syncFloat();if(!active||!progress?.isConnected)return;let d=Number.isFinite(player.duration)?player.duration:0;seek.max=String(d||1);seek.disabled=!d;seek.value=String(player.currentTime||0);progress.textContent=formatMusicTime(player.currentTime)+' / '+formatMusicTime(d);playButton.textContent=player.paused?'播放':'暂停';lyricBox.textContent=lyrics[lyricAt(lyrics,player.currentTime)]?.text||(current?.source==='netease'?'暂无同步歌词':'');}
+ ['timeupdate','durationchange','pause','loadedmetadata','seeked','ended'].forEach(e=>player.addEventListener(e,tick));
+ player.addEventListener('play',()=>{everPlayed=true;tick()});
  player.addEventListener('ended',()=>step(1));player.addEventListener('error',()=>{if(current&&player.src)report('歌曲无法播放，可能是来源权限或网络限制')});
  if('mediaSession'in navigator){for(const [action,fn] of Object.entries({play:toggle,pause:()=>player.pause(),nexttrack:()=>step(1),previoustrack:()=>step(-1)})){try{navigator.mediaSession.setActionHandler(action,fn)}catch{}}}
  function stopQr({forget=true}={}){clearTimeout(qrTimer);qrTimer=null;qrGeneration++;if(forget){pendingQr=null;saveLocal('qr',null)}}
@@ -204,7 +208,7 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
  }
  function drawLogin(){
   if(!apiBase){loginBox.replaceChildren(el('small',loginLabel==='尚未检查'?'网易云后端未连接':loginLabel));return}
-  loginBox.replaceChildren(el('small',loginLabel),button('扫码登录',login),button('退出网易云',async()=>{stopQr();try{await service('logout',{},'POST');musicSession='';saveLocal('session',null);if(isLibrary())showSearch();if(current?.source==='netease'){player.pause();player.removeAttribute('src');player.load();current=null;renderNow()}await status()}catch(e){report(e.message)}}));
+  loginBox.replaceChildren(el('small',loginLabel),button('扫码登录',login),button('退出网易云',async()=>{stopQr();try{await service('logout',{},'POST');musicSession='';saveLocal('session',null);if(isLibrary())showSearch();if(current?.source==='netease'){playId++;player.pause();player.removeAttribute('src');player.load();current=null;everPlayed=false;renderNow()}await status()}catch(e){report(e.message)}}));
  }
  function showQr(image){
   if(!loginBox?.isConnected)return;
@@ -250,7 +254,7 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
 
  return {
   mount(){
-   active=true;root=el('section',undefined,'beMusicPage');const top=el('div',undefined,'beMusicTop');pageTitle=el('h2','音乐');top.append(button('‹ 桌面',close),pageTitle);
+   active=true;syncFloat();root=el('section',undefined,'beMusicPage');const top=el('div',undefined,'beMusicTop');pageTitle=el('h2','音乐');top.append(button('‹ 桌面',close),pageTitle);
    const form=formBox=el('form',undefined,'beMusicSearch'),input=el('input');input.type='search';input.placeholder='搜索歌曲或歌手';input.value=query;input.setAttribute('aria-label','搜索歌曲或歌手');input.oninput=()=>query=input.value;
    const filter=el('select');for(const [v,label] of [['all','全部'],['audius','Audius'],['netease','网易云']]){const o=el('option',label);o.value=v;if(v==='netease'&&!apiBase)o.disabled=true;filter.append(o)}filter.value=source;filter.onchange=()=>{source=filter.value;if(query.trim())search()};
    const submit=el('button','搜索');submit.type='submit';form.onsubmit=e=>{e.preventDefault();search()};form.append(input,filter,submit);
@@ -259,8 +263,8 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
    statusBox=el('p',notice,'beMusicStatus');statusBox.setAttribute('role','status');resultsBox=el('div',undefined,'beMusicResults');nowBox=el('div',undefined,'beMusicNow');
    root.append(top,form,loginBox,tabs,statusBox,resultsBox,nowBox);shell.replaceChildren(root);drawPage();renderResults();renderNow();if(pendingQr&&pendingQr.until>Date.now()){showQr();pollQr()}else{stopQr();status()}
   },
-  unmount(){active=false;searchId++;libraryBusy=false;stopQr({forget:false});root=null;resultsBox=null;nowBox=null;statusBox=null;loginBox=null;},
-  dispose(){this.unmount();playId++;player.pause();player.removeAttribute('src');player.load()},
+  unmount(){active=false;syncFloat();searchId++;libraryBusy=false;stopQr({forget:false});root=null;resultsBox=null;nowBox=null;statusBox=null;loginBox=null;},
+  dispose(){disposed=true;this.unmount();playId++;current=null;player.pause();player.removeAttribute('src');player.load();floating.dispose()},
   getState(){return {track:current,playing:!!current&&!player.paused,time:player.currentTime,duration:Number.isFinite(player.duration)?player.duration:0}},
  };
 }
