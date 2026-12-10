@@ -11,3 +11,12 @@ test('photo library has exactly seven short labels and solo subset; embrace appr
   assert.ok(gap(0)>gap(1.5)+.10);assert.ok(gap(pairSpec(pose).duration+.8)>gap(1.5)+.10);
  }
 });
+
+test('head pat faces both participants and triggers a progressive reaction; only embrace permits cheek contact',async()=>{
+ const {headContactLimit,patReaction}=await import('./pair-pose.mjs');
+ const [a,b]=trialFormation({x:2,z:3,feet:4,yaw:.6},[1.063,1.063],{pose:'摸头',heading:.6,spacing:1},1.5);
+ assert.equal(a.feet,b.feet);
+ assert.ok(Math.abs(a.yaw-b.yaw)>1.7);
+ assert.equal(patReaction(0),0);assert.ok(patReaction(.85)>0&&patReaction(.85)<1);assert.equal(patReaction(1.2),1);
+ assert.equal(headContactLimit('hug'),.022);assert.equal(headContactLimit('rear-hug'),.022);assert.equal(headContactLimit('pat'),.006);
+});

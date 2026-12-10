@@ -1,4 +1,4 @@
-import {photoPoses,actionLabel} from './pair-catalog.mjs?v=4';
+import {photoPoses,actionLabel} from './pair-catalog.mjs?v=5';
 import {interactionIntent} from './interaction-intent.mjs?v=4';
 // Island-scoped roster, invitations and local behavior selection. No inference is written to chat relationships.
 export const MAX_GUESTS=3;
