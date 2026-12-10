@@ -23,7 +23,7 @@ async function account(req){
  try{const u=await fetchJson(ACCOUNT_SESSION,{headers:{Authorization:auth}});if(!u.id)throw Error();return String(u.id)}catch{throw fail('小手机会话无效，请重新登录',401)}
 }
 function neteaseBase(){const raw=process.env.NETEASE_API_BASE;if(!raw)return '';const url=new URL(raw);if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw fail('网易云 API 配置无效',503);return url.href.replace(/\/$/,'')}
-const allowedModules={'/login/status':'login_status','/login/qr/key':'login_qr_key','/login/qr/create':'login_qr_create','/login/qr/check':'login_qr_check','/cloudsearch':'cloudsearch','/song/url/v1':'song_url_v1','/lyric':'lyric'};
+const allowedModules={'/login/status':'login_status','/login/qr/key':'login_qr_key','/login/qr/create':'login_qr_create','/login/qr/check':'login_qr_check','/cloudsearch':'cloudsearch','/song/url':'song_url','/song/url/v1':'song_url_v1','/user/playlist':'user_playlist','/likelist':'likelist','/song/detail':'song_detail','/playlist/track/all':'playlist_track_all','/lyric':'lyric'};
 async function upstream(path,params={},cookie=''){
  const name=allowedModules[path];if(!name)throw fail('音乐接口不存在',404);
  const base=neteaseBase();
@@ -39,8 +39,24 @@ async function upstream(path,params={},cookie=''){
 }
 const idParam=v=>{if(!/^\d{1,24}$/.test(String(v||'')))throw fail('歌曲 ID 无效');return String(v)};
 const queryParam=v=>{const q=text(v,100).trim();if(!q)throw fail('请输入搜索内容');return q};
+// HTTPS is available on NetEase's music CDN; never upgrade an arbitrary host.
+function safeMedia(value){try{const u=new URL(value);if(u.username||u.password)return '';if(u.protocol==='http:'&&/(^|\.)(music\.126\.net|music\.163\.com)$/.test(u.hostname))u.protocol='https:';return u.protocol==='https:'?u.href:''}catch{return ''}}
+const pageOffset=v=>Math.min(100000,Math.max(0,Math.floor(Number(v)||0)));
 const cleanArtist=a=>({name:text(a?.name,200)});
-function cleanTrack(t){return {id:t.id,name:text(t.name,256),ar:(t.ar||t.artists||[]).slice(0,16).map(cleanArtist),al:{picUrl:text(t.al?.picUrl||t.album?.picUrl,1000)},dt:Number(t.dt||t.duration||0),fee:Number(t.fee)||0}}
+function cleanTrack(t){return {id:t.id,name:text(t.name,256),ar:(t.ar||t.artists||[]).slice(0,16).map(cleanArtist),al:{picUrl:safeMedia(t.al?.picUrl||t.album?.picUrl)},dt:Number(t.dt||t.duration||0),fee:Number(t.fee)||0}}
+async function profileFor(cookie){
+ if(!cookie)throw fail('请先扫码登录网易云',401);
+ const r=await upstream('/login/status',{},cookie),profile=r.data?.profile||r.profile;
+ if(!profile?.userId)throw fail('网易云登录已失效，请重新扫码',401);
+ return profile;
+}
+function checkedList(r,key){if(!Array.isArray(r[key])||Number(r.code||200)!==200)throw fail('网易云未能返回收藏数据，请稍后重试',502);return r[key]}
+async function playlists(uid,cookie,offset=0){
+ const r=await upstream('/user/playlist',{uid,offset,limit:100},cookie);
+ const list=checkedList(r,'playlist');
+ return {list,more:r.more===true||(r.more==null&&list.length===100)};
+}
+function cleanPlaylist(p,uid){return {id:String(p.id),name:text(p.name,256),cover:safeMedia(p.coverImgUrl),count:Number(p.trackCount)||0,creator:text(p.creator?.nickname,100),kind:Number(p.specialType)===5&&String(p.creator?.userId)===String(uid)?'likes':String(p.creator?.userId)===String(uid)?'created':'subscribed'}}
 module.exports=async function handler(req,res){
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
  try{
@@ -50,7 +66,7 @@ module.exports=async function handler(req,res){
   if(origin&&!allowed.has(origin))throw fail('不允许此来源',403);
   if(origin){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');}
   if(req.method==='OPTIONS'){res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type, X-Be-Music-Session');return res.status(204).end()}
-  if(action==='health')return send(res,200,{service:'be-music',version:2,configured:(process.env.MUSIC_SESSION_SECRET||'').length>=32});
+  if(action==='health')return send(res,200,{service:'be-music',version:3,configured:(process.env.MUSIC_SESSION_SECRET||'').length>=32});
   if(!['GET','POST'].includes(req.method))return send(res,405,{error:'不支持此请求'});
   const writes=new Set(['qrStart','qrCheck','logout']);
   if(writes.has(action)&&req.method!=='POST')return send(res,405,{error:'请使用 POST'});
@@ -110,14 +126,40 @@ module.exports=async function handler(req,res){
    return send(res,200,{tracks:(r.result?.songs||[]).slice(0,35).map(cleanTrack)});
   }
   if(action==='play'){
-   const r=await upstream('/song/url/v1',{id:idParam(q.id),level:'standard'},cookie);
-   const t=r.data?.[0];
-   // Do not play trials, or unlock songs outside the caller's own account rights.
-   if(!t?.url||t.freeTrialInfo||t.freeTrialPrivilege?.resConsumable===false||t.code!==200)return send(res,200,{url:null});
-   let url;try{url=new URL(t.url);if(url.protocol!=='https:')return send(res,200,{url:null})}catch{return send(res,200,{url:null})}
-   return send(res,200,{url:url.href});
+   const id=idParam(q.id);let r;
+   // Use the ordinary authorized bitrate endpoint, avoiding the optional unlock dependency
+   // in the newer provider method. Only fall back if the first API itself fails.
+   try{r=await upstream('/song/url',{id,br:128000},cookie);if(!Array.isArray(r.data))throw Error('invalid playback response')}
+   catch{try{r=await upstream('/song/url/v1',{id,level:'standard',crypto:'weapi'},cookie)}catch{throw fail('网易云播放接口暂时无响应，请重试',502)}}
+   if(!Array.isArray(r.data))throw fail('网易云未返回有效播放数据，请重试',502);
+   const t=r.data[0];
+   // Never play trials or unlock tracks outside the user's own account rights.
+   if(!t?.url||(t.freeTrialInfo&&t.freeTrialInfo!=='null')||t.freeTrialPrivilege?.resConsumable===false||Number(t.code)!==200)return send(res,200,{url:null,reason:'当前账号没有完整播放权限，或该歌曲暂不可用'});
+   const url=safeMedia(t.url);
+   if(!url)throw fail('网易云未提供安全的播放地址',502);
+   return send(res,200,{url});
+  }
+  if(['library','libraryLikes','playlistTracks'].includes(action)){
+   const profile=await profileFor(cookie),uid=profile.userId,offset=pageOffset(q.offset);
+   if(action==='library'){
+    const {list,more}=await playlists(uid,cookie,offset);
+    const entries=list.filter(p=>p?.id&&p.creator).map(p=>cleanPlaylist(p,uid)).filter(p=>p.kind!=='likes');
+    return send(res,200,{nickname:text(profile.nickname,100),playlists:entries,nextOffset:more?offset+100:null});
+   }
+   if(action==='libraryLikes'){
+    const r=await upstream('/likelist',{uid},cookie),ids=checkedList(r,'ids'),page=ids.slice(offset,offset+50).map(idParam);
+    const songs=page.length?checkedList(await upstream('/song/detail',{ids:page.join(',')},cookie),'songs'):[];
+    const byId=new Map(songs.map(t=>[String(t.id),t]));
+    return send(res,200,{tracks:page.map(id=>byId.get(id)).filter(Boolean).map(cleanTrack),total:ids.length,nextOffset:offset+50<ids.length?offset+50:null});
+   }
+   const id=idParam(q.id);let found;
+   for(let i=0;i<20;i++){const {list,more}=await playlists(uid,cookie,i*100);found=list.find(p=>String(p.id)===id);if(found||!more)break}
+   if(!found)throw fail('此歌单不在当前网易云账号收藏中',403);
+   const total=Number(found.trackCount)||0;
+   const songs=offset<total?checkedList(await upstream('/playlist/track/all',{id,offset,limit:50},cookie),'songs'):[];
+   return send(res,200,{tracks:songs.map(cleanTrack),total,nextOffset:offset+50<total?offset+50:null});
   }
   if(action==='lyric'){const r=await upstream('/lyric',{id:idParam(q.id)},cookie);return send(res,200,{lyric:text(r.lrc?.lyric,100000)})}
   return send(res,404,{error:'音乐接口不存在'});
- }catch(e){const action=['status','qrStart','qrCheck','search','play','lyric','logout','health','audiusSearch','audiusStream'].includes(req.query?.action)?req.query.action:'unknown';const code=e.publicMessage?e.status:502;console.warn('music request failed',action,code);return send(res,code,{error:e.publicMessage?e.message:'音乐服务连接失败，请稍后重试'})}
+ }catch(e){const action=['status','qrStart','qrCheck','search','play','lyric','logout','health','audiusSearch','audiusStream','library','libraryLikes','playlistTracks'].includes(req.query?.action)?req.query.action:'unknown';const code=e.publicMessage?e.status:502;console.warn('music request failed',action,code);return send(res,code,{error:e.publicMessage?e.message:'音乐服务连接失败，请稍后重试'})}
 };

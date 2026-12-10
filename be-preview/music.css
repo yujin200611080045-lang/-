@@ -22,3 +22,8 @@ html:has(#shell > .beMusicPage),html:has(#shell > .beMusicPage) body{background:
 #shell .beMusicNow input{width:100%;margin:0;padding:0}
 #shell .beMusicControls{justify-content:center}
 #shell .beMusicLyric{margin:0;min-height:16px;font-size:12px;overflow:hidden}
+
+#shell .beMusicSearch[hidden]{display:none}
+#shell .beMusicLibraryHeading{font-size:14px;font-weight:600;opacity:.8;margin:16px 0 4px}
+#shell .beMusicMore{display:block;margin:10px auto}
+#shell .beMusicTop h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
