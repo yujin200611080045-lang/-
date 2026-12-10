@@ -5,9 +5,9 @@ const button=(text,fn)=>{const n=el('button',text);n.type='button';n.onclick=fn;
 const apiBase=MUSIC_SERVICE_URL;
 const audiusBase='https://api.audius.co/v1';
 async function json(url,options={}){
- const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000),...options});
+ const r=await fetch(url,{cache:'no-store',headers:{Accept:'application/json'},signal:AbortSignal.timeout(15000),...options});
  const data=await r.json().catch(()=>null);
- if(!r.ok||!data)throw Error(data?.error||'音乐服务暂时不可用（'+r.status+'）');
+ if(!r.ok||!data){const e=Error(data?.error||(r.ok?'音乐服务返回了非 JSON 响应，正在重新连接':'音乐服务暂时不可用（'+r.status+'）'));e.retryable=r.ok||r.status===429||r.status>=500;e.status=r.status;throw e}
  return data;
 }
 function makeUrl(base,path,params={}){const u=new URL(base+path,location.origin);for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));return u.href}
@@ -16,6 +16,13 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
  let root,resultsBox,nowBox,statusBox,lyricBox,loginBox,seek,progress,playButton,qrTimer,active=false,searchId=0,playId=0,queue=[],current=null,lyrics=[],query='',source='all',results=[],notice='',loginLabel='尚未检查',qrGeneration=0,writing=Promise.resolve();
  function report(s){notice=s;if(statusBox?.isConnected)statusBox.textContent=s}
  let readyPromise,readyUntil=0;
+ const identity=String(accountId||'');
+ const keyFor=kind=>'be.music.'+kind+'.'+identity;
+ function loadLocal(kind){try{return identity?JSON.parse(localStorage.getItem(keyFor(kind))||'null'):null}catch{return null}}
+ function saveLocal(kind,value){try{if(!identity)return;if(value===null)localStorage.removeItem(keyFor(kind));else localStorage.setItem(keyFor(kind),JSON.stringify(value))}catch{}}
+ let musicSession=loadLocal('session')?.value||'';
+ let pendingQr=loadLocal('qr');
+ if(!pendingQr||pendingQr.until<Date.now()){pendingQr=null;saveLocal('qr',null)}
  function warmService(){
   if(Date.now()<readyUntil)return Promise.resolve();
   if(readyPromise)return readyPromise;
@@ -24,8 +31,8 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
    const until=Date.now()+100000;
    while(Date.now()<until){
     try{
-     const h=await json(makeUrl(apiBase,'',{action:'health'}),{signal:AbortSignal.timeout(25000)});
-     if(h.service==='be-music'&&h.configured){readyUntil=Date.now()+60000;return}
+     const h=await json(makeUrl(apiBase,'',{action:'health'}),{signal:AbortSignal.timeout(25000),redirect:'error'});
+     if(h.service==='be-music'&&h.configured&&h.version>=2){readyUntil=Date.now()+60000;return}
      if(h.service==='be-music'&&!h.configured)throw Error('网易云服务尚未配置');
     }catch(e){if(e.message==='网易云服务尚未配置')throw e}
     await new Promise(r=>setTimeout(r,1500));
@@ -38,7 +45,10 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
   if(!apiBase)throw Error('网易云后端尚未连接');
   await warmService();
   const token=getToken();
-  return json(makeUrl(apiBase,'',{action,...params}),{method,credentials:'include',headers:token?{Authorization:'Bearer '+token}:{}});
+  const headers={Accept:'application/json',...(token?{Authorization:'Bearer '+token}:{})};
+  if(musicSession)headers['X-Be-Music-Session']=musicSession;
+  try{return await json(makeUrl(apiBase,'',{action,...params}),{method,credentials:'include',headers,redirect:'error',signal:AbortSignal.timeout(35000)})}
+  catch(e){if(e.retryable||e.name==='TypeError'||e.name==='TimeoutError')readyUntil=0;throw e}
  }
  function audius(path,params={}){
   return json(makeUrl(audiusBase,path,{app_name:'be-pocket-phone',...params}));
@@ -124,23 +134,67 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
  ['timeupdate','durationchange','play','pause'].forEach(e=>player.addEventListener(e,tick));
  player.addEventListener('ended',()=>step(1));player.addEventListener('error',()=>{if(current&&player.src)report('歌曲无法播放，可能是来源权限或网络限制')});
  if('mediaSession'in navigator){for(const [action,fn] of Object.entries({play:toggle,pause:()=>player.pause(),nexttrack:()=>step(1),previoustrack:()=>step(-1)})){try{navigator.mediaSession.setActionHandler(action,fn)}catch{}}}
- function stopQr(){clearTimeout(qrTimer);qrGeneration++}
- async function status(){if(!apiBase){loginLabel='网易云后端未连接 · Audius 可独立使用';if(loginBox?.isConnected)drawLogin();return}loginLabel='网易云连接中…';if(loginBox?.isConnected&&!qrTimer)drawLogin();try{const r=await service('status');loginLabel=r.loggedIn?'已连接网易云'+(r.nickname?' · '+r.nickname:''):'网易云未登录'}catch(e){loginLabel=e.message}if(loginBox?.isConnected&&!qrTimer)drawLogin()}
+ function stopQr({forget=true}={}){clearTimeout(qrTimer);qrTimer=null;qrGeneration++;if(forget){pendingQr=null;saveLocal('qr',null)}}
+ async function status(){
+  if(!apiBase){loginLabel='网易云后端未连接 · Audius 可独立使用';if(loginBox?.isConnected)drawLogin();return false}
+  loginLabel='网易云连接中…';if(loginBox?.isConnected&&!pendingQr)drawLogin();
+  try{
+   const sessionAtStart=musicSession;let r;
+   for(let attempt=0;attempt<2;attempt++){try{r=await service('status');break}catch(e){if(attempt||!(e.retryable||e.name==='TypeError'||e.name==='TimeoutError'))throw e}}
+   if(sessionAtStart!==musicSession)return false;
+   loginLabel=r.loggedIn?'已连接网易云'+(r.nickname?' · '+r.nickname:''):'网易云未登录';
+   if(r.loggedIn===false&&musicSession){musicSession='';saveLocal('session',null)}
+   return !!r.loggedIn
+  }
+  catch(e){loginLabel=e.message;return false}
+  finally{if(loginBox?.isConnected&&!pendingQr)drawLogin()}
+ }
  function drawLogin(){
   if(!apiBase){loginBox.replaceChildren(el('small',loginLabel==='尚未检查'?'网易云后端未连接':loginLabel));return}
-  loginBox.replaceChildren(el('small',loginLabel),button('扫码登录',login),button('退出网易云',async()=>{stopQr();try{await service('logout',{},'POST');if(current?.source==='netease'){player.pause();player.removeAttribute('src');player.load();current=null;renderNow()}await status()}catch(e){report(e.message)}}));
+  loginBox.replaceChildren(el('small',loginLabel),button('扫码登录',login),button('退出网易云',async()=>{stopQr();try{await service('logout',{},'POST');musicSession='';saveLocal('session',null);if(current?.source==='netease'){player.pause();player.removeAttribute('src');player.load();current=null;renderNow()}await status()}catch(e){report(e.message)}}));
+ }
+ function showQr(image){
+  if(!loginBox?.isConnected)return;
+  loginBox.replaceChildren(el('p',image?'使用网易云音乐官方客户端扫码确认':'正在等待网易云扫码确认…'));
+  if(image){const img=el('img');img.src=image;img.alt='网易云音乐登录二维码';img.className='beMusicQr';loginBox.append(img)}
+  loginBox.append(button('取消',()=>{stopQr();drawLogin()}));
+ }
+ function pollQr(){
+  if(!active||!pendingQr)return;
+  const gen=qrGeneration,ticket=pendingQr;
+  async function poll(){
+   if(!active||gen!==qrGeneration||pendingQr!==ticket)return;
+   if(Date.now()>ticket.until){stopQr();drawLogin();report('二维码已过期，请重新扫码');return}
+   try{
+    const x=await service('qrCheck',{key:ticket.key},'POST');
+    if(gen!==qrGeneration||pendingQr!==ticket)return;
+    if(x.code===803){
+     if(typeof x.session==='string'&&x.session.length<4000){musicSession=x.session;saveLocal('session',{value:musicSession})}
+     stopQr();const verified=await status();
+     report(verified?'网易云登录成功':'扫码已确认，但账号会话未通过验证，请重试');return
+    }
+    if(x.code===800){stopQr();drawLogin();report('二维码已过期，请重新扫码');return}
+    report(x.code===802?'扫码成功，请在网易云客户端确认':'等待扫码确认…');
+    qrTimer=setTimeout(poll,2000)
+   }catch(e){
+    if(gen!==qrGeneration)return;
+    if(e.status===400||e.status===401||e.status===403){stopQr();drawLogin();report(e.message);return}
+    report('扫码确认正在恢复连接，请勿重复扫码…');
+    qrTimer=setTimeout(poll,3000)
+   }
+  }
+  qrTimer=setTimeout(poll,500)
  }
  async function login(){
-  stopQr();const gen=qrGeneration;report('正在连接网易云，首次唤醒可能需要一分钟…');try{
+  stopQr();const gen=qrGeneration;report('正在连接网易云，首次唤醒可能需要一分钟…');
+  try{
    const r=await service('qrStart',{},'POST');if(!active||gen!==qrGeneration)return;
-   loginBox.replaceChildren(el('p','使用网易云音乐官方客户端扫码确认'));
-   if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(r.image||''))throw Error('二维码服务未返回有效图片');
-   const img=el('img');img.src=r.image;img.alt='网易云音乐登录二维码';img.className='beMusicQr';loginBox.append(img,button('取消',()=>{stopQr();drawLogin()}));
-   const until=Date.now()+180000;
-   async function poll(){if(!active||gen!==qrGeneration)return;try{const x=await service('qrCheck',{key:r.key},'POST');if(gen!==qrGeneration)return;if(x.code===803){stopQr();await status();report('网易云登录成功');return}if(x.code===800||Date.now()>until){stopQr();drawLogin();report('二维码已过期，请重新扫码');return}qrTimer=setTimeout(poll,2000)}catch(e){stopQr();drawLogin();report(e.message)}}
-   qrTimer=setTimeout(poll,1800);
+   if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(r.image||'')||typeof r.key!=='string')throw Error('二维码服务未返回有效图片');
+   pendingQr={key:r.key,until:Date.now()+180000};saveLocal('qr',pendingQr);
+   showQr(r.image);report('等待扫码确认…');pollQr();
   }catch(e){if(gen===qrGeneration){drawLogin();report(e.message)}}
  }
+
  return {
   mount(){
    active=true;root=el('section',undefined,'beMusicPage');const top=el('div',undefined,'beMusicTop');top.append(button('‹ 桌面',close),el('h2','音乐'));
@@ -150,9 +204,9 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
    loginBox=el('div',undefined,'beMusicLogin');drawLogin();
    const tabs=el('div',undefined,'beMusicControls');tabs.append(button('收藏',()=>{searchId++;results=favorites();renderResults();report('收藏 '+results.length+' 首')}),button('返回搜索',search));
    statusBox=el('p',notice,'beMusicStatus');statusBox.setAttribute('role','status');resultsBox=el('div',undefined,'beMusicResults');nowBox=el('div',undefined,'beMusicNow');
-   root.append(top,form,loginBox,tabs,statusBox,resultsBox,nowBox);shell.replaceChildren(root);renderResults();renderNow();status();
+   root.append(top,form,loginBox,tabs,statusBox,resultsBox,nowBox);shell.replaceChildren(root);renderResults();renderNow();if(pendingQr&&pendingQr.until>Date.now()){showQr();pollQr()}else{stopQr();status()}
   },
-  unmount(){active=false;stopQr();root=null;resultsBox=null;nowBox=null;statusBox=null;loginBox=null;},
+  unmount(){active=false;stopQr({forget:false});root=null;resultsBox=null;nowBox=null;statusBox=null;loginBox=null;},
   dispose(){this.unmount();playId++;player.pause();player.removeAttribute('src');player.load()},
   getState(){return {track:current,playing:!!current&&!player.paused,time:player.currentTime,duration:Number.isFinite(player.duration)?player.duration:0}},
  };

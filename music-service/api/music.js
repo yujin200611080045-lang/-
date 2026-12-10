@@ -1,11 +1,13 @@
 // Dedicated music service. No shared music account; raw credentials never leave the server.
 const crypto=require('node:crypto');
 const COOKIE='__Host-be_music';
+const completedQr=new Map();
+const pruneQr=()=>{const now=Date.now();for(const [key,v] of completedQr)if(v.exp<now)completedQr.delete(key);while(completedQr.size>500)completedQr.delete(completedQr.keys().next().value)};
 const PHONE_ORIGIN='https://yujin200611080045-lang.github.io';
 const ACCOUNT_SESSION='https://be-phone-sync.honeyorchid2.chatgpt.site/session';
 const text=(v,max=200)=>typeof v==='string'?v.slice(0,max):'';
 const send=(res,status,data)=>res.status(status).json(data);
-const fail=(message,status=400)=>Object.assign(new Error(message),{status});
+const fail=(message,status=400)=>Object.assign(new Error(message),{status,publicMessage:true});
 function secret(){const s=process.env.MUSIC_SESSION_SECRET||'';if(s.length<32)throw fail('网易云服务尚未配置会话密钥',503);return crypto.createHash('sha256').update(s).digest()}
 function seal(value){const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',secret(),iv);return Buffer.concat([iv,cipher.update(JSON.stringify(value)),cipher.final(),cipher.getAuthTag()]).toString('base64url')}
 function unseal(value){try{const b=Buffer.from(value,'base64url'),dec=crypto.createDecipheriv('aes-256-gcm',secret(),b.subarray(0,12));dec.setAuthTag(b.subarray(-16));return JSON.parse(Buffer.concat([dec.update(b.subarray(12,-16)),dec.final()]))}catch{return null}}
@@ -47,8 +49,8 @@ module.exports=async function handler(req,res){
   const allowed=new Set([PHONE_ORIGIN,...(process.env.MUSIC_ALLOWED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean)]);
   if(origin&&!allowed.has(origin))throw fail('不允许此来源',403);
   if(origin){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');}
-  if(req.method==='OPTIONS'){res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type');return res.status(204).end()}
-  if(action==='health')return send(res,200,{service:'be-music',version:1,configured:(process.env.MUSIC_SESSION_SECRET||'').length>=32});
+  if(req.method==='OPTIONS'){res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type, X-Be-Music-Session');return res.status(204).end()}
+  if(action==='health')return send(res,200,{service:'be-music',version:2,configured:(process.env.MUSIC_SESSION_SECRET||'').length>=32});
   if(!['GET','POST'].includes(req.method))return send(res,405,{error:'不支持此请求'});
   const writes=new Set(['qrStart','qrCheck','logout']);
   if(writes.has(action)&&req.method!=='POST')return send(res,405,{error:'请使用 POST'});
@@ -64,10 +66,14 @@ module.exports=async function handler(req,res){
    return send(res,200,{data:Array.isArray(data.data)?data.data.slice(0,50):[]});
   }
   secret();
-  const stored=unseal(cookieValue(req));const cookie=stored?.owner===owner&&stored.exp>Date.now()?stored.cookie:'';
+  const isOwnSession=v=>v?.owner===owner&&v.exp>Date.now()&&typeof v.cookie==='string';
+  const headerSession=unseal(text(req.headers['x-be-music-session'],4000));
+  const cookieSession=unseal(cookieValue(req));
+  const stored=isOwnSession(headerSession)?headerSession:cookieSession;const cookie=isOwnSession(stored)?stored.cookie:'';
   if(action==='status'){
    if(!cookie)return send(res,200,{loggedIn:false});
    const r=await upstream('/login/status',{},cookie),profile=r.data?.profile||r.profile;
+   if(!profile&&r.data?.code!==200&&r.code!==200&&r.code!==301&&r.data?.code!==301)throw fail('网易云登录状态暂时无法验证',502);
    return send(res,200,{loggedIn:!!profile?.userId,nickname:text(profile?.nickname,100)});
   }
   if(action==='logout'){setCookie(res,'',0);return send(res,200,{ok:true})}
@@ -78,8 +84,13 @@ module.exports=async function handler(req,res){
    return send(res,200,{key:seal({owner,key,exp:Date.now()+180000}),image});
   }
   if(action==='qrCheck'){
-   const ticket=unseal(text(q.key,2000));if(ticket?.owner!==owner||ticket.exp<Date.now())throw fail('二维码已过期，请重新扫码');
+   const ticket=unseal(text(q.key,2000));if(ticket?.owner!==owner||ticket.exp<Date.now()||typeof ticket.key!=='string')throw fail('二维码已过期，请重新扫码');
+   pruneQr();
+   const cacheKey=crypto.createHash('sha256').update(owner+'|'+ticket.key).digest('hex');
+   const cached=completedQr.get(cacheKey);
+   if(cached){setCookie(res,cached.value,30*86400);return send(res,200,{code:803,session:cached.value})}
    const r=await upstream('/login/qr/check',{key:ticket.key}),code=Number(r.code);
+   if(![800,801,802,803].includes(code))throw fail('网易云扫码状态暂未返回，请稍后重试',502);
    if(code===803){
     const received=text(r.cookie,8000);if(!received)throw fail('网易云没有返回有效会话',502);
     // Only MUSIC_U is needed for authorized music account requests. Never retain the entire login response.
@@ -87,6 +98,10 @@ module.exports=async function handler(req,res){
     if(!session||session.length>3000)throw fail('网易云会话格式不支持',502);
     const value=seal({owner,cookie:session,exp:Date.now()+30*86400000});if(value.length>3800)throw fail('网易云会话超过浏览器安全存储限制',502);
     setCookie(res,value,30*86400);
+    // The opaque, authenticated session works even when iOS blocks cross-origin cookies.
+    // It is bound to the separately verified small-phone owner; never returns raw MUSIC_U.
+    completedQr.set(cacheKey,{value,exp:ticket.exp});pruneQr();
+    return send(res,200,{code,session:value});
    }
    return send(res,200,{code});
   }
@@ -104,5 +119,5 @@ module.exports=async function handler(req,res){
   }
   if(action==='lyric'){const r=await upstream('/lyric',{id:idParam(q.id)},cookie);return send(res,200,{lyric:text(r.lrc?.lyric,100000)})}
   return send(res,404,{error:'音乐接口不存在'});
- }catch(e){return send(res,e.status||502,{error:e.status?e.message:'音乐服务连接失败，请稍后重试'})}
+ }catch(e){const action=['status','qrStart','qrCheck','search','play','lyric','logout','health','audiusSearch','audiusStream'].includes(req.query?.action)?req.query.action:'unknown';const code=e.publicMessage?e.status:502;console.warn('music request failed',action,code);return send(res,code,{error:e.publicMessage?e.message:'音乐服务连接失败，请稍后重试'})}
 };

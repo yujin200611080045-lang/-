@@ -1,11 +1,11 @@
 const test=require('node:test'),assert=require('node:assert/strict'),handler=require('./api/music.js');
 process.env.MUSIC_SESSION_SECRET='test-secret-not-for-production-123456789';
 process.env.NETEASE_API_BASE='https://music.test';
-async function request(action,query={},cookie='',owner='owner1',method='GET',origin='https://yujin200611080045-lang.github.io'){
+async function request(action,query={},cookie='',owner='owner1',method='GET',origin='https://yujin200611080045-lang.github.io',session=''){
  const hdr={};const res={statusCode:0,body:null,setHeader(k,v){hdr[k]=v},status(v){this.statusCode=v;return this},json(v){this.body=v;return this},end(){return this}};
- await handler({method,query:{action,...query},headers:{authorization:'Bearer '+owner,cookie,origin}},res);return {...res,headers:hdr};
+ await handler({method,query:{action,...query},headers:{authorization:'Bearer '+owner,cookie,origin,'x-be-music-session':session}},res);return {...res,headers:hdr};
 }
-test('login is isolated, cookies are sealed and never returned in JSON; trial rights respected',async()=>{
+test('login is isolated, cookies are encrypted and usable without third-party cookies; trial rights respected',async()=>{
  const original=global.fetch;let calls=[];
  global.fetch=async (url,opt={})=>{
   const u=new URL(url);calls.push({path:u.pathname,headers:opt.headers});
@@ -22,7 +22,12 @@ test('login is isolated, cookies are sealed and never returned in JSON; trial ri
  try{
   const qr=await request('qrStart',{},'','owner1','POST');assert.equal(qr.statusCode,200);assert.notEqual(qr.body.key,'random-ticket');
   const wrong=await request('qrCheck',{key:qr.body.key},'','other','POST');assert.equal(wrong.statusCode,400);
-  const login=await request('qrCheck',{key:qr.body.key},'','owner1','POST');assert.deepEqual(login.body,{code:803});assert.ok(login.headers['Set-Cookie'].includes('HttpOnly; SameSite=None; Partitioned'));assert.ok(!login.headers['Set-Cookie'].includes('secret-caller-cookie'));
+  const login=await request('qrCheck',{key:qr.body.key},'','owner1','POST');assert.equal(login.body.code,803);assert.ok(login.body.session);assert.ok(!JSON.stringify(login.body).includes('secret-caller-cookie'));assert.ok(login.headers['Set-Cookie'].includes('HttpOnly; SameSite=None; Partitioned'));assert.ok(!login.headers['Set-Cookie'].includes('secret-caller-cookie'));
+  const retry=await request('qrCheck',{key:qr.body.key},'','owner1','POST');assert.equal(retry.body.session,login.body.session);assert.equal(calls.filter(x=>x.path==='/login/qr/check').length,1);
+  const origin='https://yujin200611080045-lang.github.io';
+  assert.equal((await request('status',{},'','owner1','GET',origin,login.body.session)).body.loggedIn,true);
+  assert.equal((await request('status',{},'','other','GET',origin,login.body.session)).body.loggedIn,false);
+  assert.equal((await request('status',{},'','owner1','GET',origin,login.body.session+'abc')).body.loggedIn,false);
   const c=login.headers['Set-Cookie'].split(';')[0];
   assert.equal((await request('status',{},c,'other')).body.loggedIn,false);
   assert.equal((await request('status',{},c,'owner1')).body.loggedIn,true);
@@ -33,7 +38,7 @@ test('login is isolated, cookies are sealed and never returned in JSON; trial ri
 });
 
 test('CORS preflight permits only trusted origins; health reports configuration',async()=>{
- const pre=await request('status',{},'','owner1','OPTIONS');assert.equal(pre.statusCode,204);assert.equal(pre.headers['Access-Control-Allow-Origin'],'https://yujin200611080045-lang.github.io');assert.equal(pre.headers['Access-Control-Allow-Credentials'],'true');
+ const pre=await request('status',{},'','owner1','OPTIONS');assert.equal(pre.statusCode,204);assert.equal(pre.headers['Access-Control-Allow-Origin'],'https://yujin200611080045-lang.github.io');assert.equal(pre.headers['Access-Control-Allow-Credentials'],'true');assert.match(pre.headers['Access-Control-Allow-Headers'],/X-Be-Music-Session/);
  const blocked=await request('status',{},'','owner1','OPTIONS','https://evil.test');assert.equal(blocked.statusCode,403);assert.equal(blocked.headers['Access-Control-Allow-Origin'],undefined);
- const h=await request('health');assert.deepEqual(h.body,{service:'be-music',version:1,configured:true});
+ const h=await request('health');assert.deepEqual(h.body,{service:'be-music',version:2,configured:true});
 });
