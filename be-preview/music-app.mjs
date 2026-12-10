@@ -70,7 +70,7 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
    while(Date.now()<until){
     try{
      const h=await json(makeUrl(apiBase,'',{action:'health'}),{signal:AbortSignal.timeout(25000),redirect:'error'});
-     if(h.service==='be-music'&&h.configured&&h.version>=3){readyUntil=Date.now()+60000;return}
+     if(h.service==='be-music'&&h.configured&&h.version>=4){readyUntil=Date.now()+60000;return}
      if(h.service==='be-music'&&!h.configured)throw Error('网易云服务尚未配置');
     }catch(e){if(e.message==='网易云服务尚未配置')throw e}
     await new Promise(r=>setTimeout(r,1500));
@@ -121,7 +121,7 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
   for(const track of results){
    const row=el('div',undefined,'beMusicTrack'),art=el('div','♫','beMusicArt');
    if(track.cover){const img=el('img');img.src=track.cover;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();art.append(img)}
-   const info=el('div',undefined,'beMusicInfo');info.append(el('strong',track.title),el('small',track.artist+' · '+(track.source==='audius'?'Audius':'网易云')+(track.restricted?' · 受限':track.fee?' · 可能需会员':'')));
+   const info=el('div',undefined,'beMusicInfo');info.append(el('strong',track.title),el('small',track.artist+' · '+(track.source==='audius'?'Audius':'网易云')+(track.restricted?' · 受限':track.fee===1?' · 可能需会员':track.fee===4?' · 可能需购买':'')));
    const play=button('播放',()=>start(track,results));play.disabled=track.restricted;
    row.append(art,info,play,button(fav.has(songKey(track))?'♥':'♡',()=>updateFavorites(track)));resultsBox.append(row)
   }

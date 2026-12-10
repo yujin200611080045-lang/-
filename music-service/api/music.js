@@ -66,7 +66,7 @@ module.exports=async function handler(req,res){
   if(origin&&!allowed.has(origin))throw fail('不允许此来源',403);
   if(origin){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');}
   if(req.method==='OPTIONS'){res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type, X-Be-Music-Session');return res.status(204).end()}
-  if(action==='health')return send(res,200,{service:'be-music',version:3,configured:(process.env.MUSIC_SESSION_SECRET||'').length>=32});
+  if(action==='health')return send(res,200,{service:'be-music',version:4,configured:(process.env.MUSIC_SESSION_SECRET||'').length>=32});
   if(!['GET','POST'].includes(req.method))return send(res,405,{error:'不支持此请求'});
   const writes=new Set(['qrStart','qrCheck','logout']);
   if(writes.has(action)&&req.method!=='POST')return send(res,405,{error:'请使用 POST'});
@@ -133,8 +133,19 @@ module.exports=async function handler(req,res){
    catch{try{r=await upstream('/song/url/v1',{id,level:'standard',crypto:'weapi'},cookie)}catch{throw fail('网易云播放接口暂时无响应，请重试',502)}}
    if(!Array.isArray(r.data))throw fail('网易云未返回有效播放数据，请重试',502);
    const t=r.data[0];
-   // Never play trials or unlock tracks outside the user's own account rights.
-   if(!t?.url||(t.freeTrialInfo&&t.freeTrialInfo!=='null')||t.freeTrialPrivilege?.resConsumable===false||Number(t.code)!==200)return send(res,200,{url:null,reason:'当前账号没有完整播放权限，或该歌曲暂不可用'});
+   // freeTrialPrivilege.resConsumable describes eligibility for a trial, NOT full playback rights.
+   // Normal full-length, authorized URLs routinely have resConsumable:false and freeTrialInfo:null.
+   // Only accept an actual successful full-stream response, never a trial or an unavailable track.
+   if(!t||!Number.isFinite(Number(t.code)))throw fail('网易云播放响应缺少歌曲状态，请重试',502);
+   const code=Number(t.code);
+   if(code!==200||!t.url){
+    console.info('music playback unavailable',{code,hasUrl:!!t.url});
+    return send(res,200,{url:null,reason:'网易云未授予该歌曲播放地址（'+code+'），请检查账号权益或歌曲地区可用性'});
+   }
+   if(t.freeTrialInfo&&t.freeTrialInfo!=='null'){
+    console.info('music playback trial only');
+    return send(res,200,{url:null,reason:'网易云仅返回试听片段，当前账号未获得完整播放地址'});
+   }
    const url=safeMedia(t.url);
    if(!url)throw fail('网易云未提供安全的播放地址',502);
    return send(res,200,{url});
