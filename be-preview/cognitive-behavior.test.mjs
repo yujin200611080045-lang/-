@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {CognitiveCore as core,StateStore,reflectionMessages} from './cognitive-core.mjs';
+import {behaviorMessages,parseBehaviorDecision,behaviorInstruction,parseBehaviorFeedback} from './cognitive-behavior.mjs';
+const scope={roleId:'r',maskId:'m',branchId:'b'};
+let hub=core.enable(null,scope,true);
+const time='2026-01-01T00:00:00Z';
+function commit(id,index,reply,context,parse='ok'){
+ hub=core.commit(hub,scope,{id,source:'chat',time,chatIndex:index,replyId:id+'a',messageIds:[id+'u',id+'a'],observed:[{actor:'mask',text:'我想先想想',messageId:id+'u'},{actor:'role',text:reply,messageId:id+'a'}],audit:{parse,context}}, {appraisal:'对方尚未决定',event_update:{importance:65,closed:true}});
+}
+commit('first',0,'好，你慢慢想。',core.prepare(hub,scope,'我想先想想',time,0).context);
+let plan=core.reflectionPlan(hub,scope,true);
+hub=core.commitReflection(hub,scope,plan,{id:'review1',time,raw:JSON.stringify({summary:'一次交流',self_review:{assessment:'learning',insight:'不用猜测',nextAction:'先确认对方意愿',sourceIds:['first']},belief_ops:[]})});
+let ctx=core.prepare(hub,scope,'我想先想想',time,1).context;
+assert.equal(ctx.selfReviews[0].id,'review1');
+assert.equal(behaviorMessages(ctx,'我想先想想').length,2);
+let raw=JSON.stringify({action:'clarify',intention:'确认对方希望如何继续',tension:'期待交流与尊重空间',strategy:'先询问，不急于推进',evidenceIds:['review1']});
+const decision=parseBehaviorDecision(raw,ctx);
+assert.throws(()=>parseBehaviorDecision(raw.replace('review1','invented'),ctx));
+assert.ok(behaviorInstruction(decision).includes('先询问'));
+assert.equal(behaviorInstruction({status:'unavailable'}),'');
+ctx.behaviorDecision=decision;
+commit('second',1,'我明白。你想之后再聊吗？',ctx);
+plan=core.reflectionPlan(hub,scope,true);
+assert.deepEqual(plan.events[0].behaviorDecision,decision);
+assert.ok(reflectionMessages(plan)[0].content.includes('behavior_feedback'));
+const feedback={sourceEventId:'second',assessment:'aligned',quote:'你想之后再聊吗',observation:'实际询问了交流意愿',nextAdjustment:'根据对方回答尊重节奏'};
+assert.equal(parseBehaviorFeedback([{...feedback,quote:'虚构回复'}],plan.events).length,0);
+assert.equal(parseBehaviorFeedback([{...feedback,sourceEventId:'first'}],plan.events).length,0);
+hub=core.commitReflection(hub,scope,plan,{id:'review2',time,raw:JSON.stringify({summary:'执行了策略',belief_ops:[],behavior_feedback:[feedback,{...feedback}]})});
+assert.equal(StateStore.read(hub,scope).state.behaviorFeedback.length,1);
+ctx=core.prepare(hub,scope,'继续',time,2).context;
+assert.equal(ctx.behaviorFeedback[0].assessment,'aligned');
+assert.equal(ctx.behaviorFeedback[0].id,'review2:second');
+assert.equal(core.reflectionPlan(hub,scope,true),null);
+assert.equal(StateStore.read(hub,{...scope,branchId:'other'}).state.behaviorFeedback.length,0);
+hub=core.rewind(hub,scope,1);
+assert.equal(StateStore.read(hub,scope).state.behaviorFeedback.length,0);
+console.log('PASS: pre-reply intention, evidence validation, independent feedback, quote validation, recall, branch isolation, rollback');
