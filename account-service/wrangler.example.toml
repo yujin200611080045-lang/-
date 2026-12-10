@@ -1,0 +1,17 @@
+# Copy to wrangler.toml and replace both IDs/names with resources controlled by you.
+# This example does not deploy or create any resources.
+name = "be-account-service"
+main = "worker.mjs"
+compatibility_date = "2026-12-10"
+[vars]
+PHONE_ORIGINS = "https://YOUR-PHONE-FRONTEND.example"
+PHONE_URL = "https://YOUR-PHONE-FRONTEND.example/lab.html"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "be-accounts"
+database_id = "REPLACE_WITH_YOUR_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "SNAPSHOTS"
+bucket_name = "REPLACE_WITH_YOUR_PRIVATE_BUCKET"
