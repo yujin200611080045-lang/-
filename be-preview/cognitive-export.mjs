@@ -142,3 +142,53 @@ export function stripExportCredentials(value,knownSecrets=[]){
  }
  return visit(value);
 }
+
+// Compact documents retain the transcript once, decisions, observable results and the latest state.
+// Full exports remain available for request-level debugging and historical snapshots.
+export function compactCognitiveExport(doc){
+ const omit=(obj,keys)=>Object.fromEntries(Object.entries(obj??{}).filter(([k])=>!keys.includes(k)));
+ const map=(rows,fn)=>Array.isArray(rows)?rows.map(fn):rows;
+ return {...doc,exportMode:'compact',
+  mask:typeof doc.mask==='object'&&doc.mask?{...Object.fromEntries(['id','name','prompt','public','signature'].filter(k=>Object.hasOwn(doc.mask,k)).map(k=>[k,doc.mask[k]])),moments:map(doc.mask.moments,row=>omit(row,['images','image','avatar']))}:doc.mask,
+  messages:map(doc.messages,row=>omit(row,['request','actualRequest','cognitiveContext'])),
+  chatTurns:map(doc.chatTurns,row=>omit(row,['actualRequest','innerVoice','unspokenWords'])),
+  initialization:typeof doc.initialization==='object'&&doc.initialization?omit(doc.initialization,['actualRequest']):doc.initialization,
+  stateVersions:map(doc.stateVersions,row=>omit(row,['snapshot','context','actualRequest','rawCognitiveResult','innerVoice'])),
+  events:map(doc.events,row=>({...row,...(row.audit?{audit:omit(row.audit,['context','raw','innerVoice'])}:{})})),
+  logs:{...doc.logs,attempts:map(doc.logs?.attempts,row=>omit(row,['context','raw']))},
+  requests:{usage:doc.requests?.usage,traceDetails:'精简导出未读取请求正文；完整导出可查看已保存的请求档案'},
+  recordingNotes:{...doc.recordingNotes,compact:'已省略面具装饰素材、重复历史快照、请求正文及原始认知输出；保留聊天、认知增量、实际行为决策和反馈。'}
+ };
+}
+const deltaLists=[
+ ['messages',r=>r.id],['chatTurns',r=>r.messageId],['stateVersions',r=>r.version],
+ ['events',r=>r.id],['memory.summaries',r=>r.start],['memory.experiences',r=>r.id],
+ ['memory.candidates',r=>r.eventId],['subconscious.candidates',r=>r.eventId],
+ ['selfCognition.changes',r=>r.eventId],['requests.usage',r=>r.traceId],
+ ['logs.attempts',r=>r.id],['logs.rollbacks',r=>r.eventId]
+];
+function fingerprint(value){
+ const s=JSON.stringify(value);let a=2166136261,b=5381;
+ for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c}
+ return s.length+':'+(a>>>0).toString(36)+':'+(b>>>0).toString(36);
+}
+export function incrementalCognitiveExport(compact,previous=null){
+ const document={...compact,exportMode:'incremental',baseExportedAt:previous?.exportedAt??null,removedRecords:{},recordKeys:{},recordingNotes:{...compact.recordingNotes,incremental:'以最近一次导出为基准；数组为新增或修改的记录，removedRecords 列出撤销或删除的记录键，recordKeys 与数组一一对应；当前状态始终完整。无基准时导出全部精简记录。'}};
+ const manifest={exportedAt:compact.exportedAt,collections:{}};
+ for(const [path,keyOf] of deltaLists){
+  const [a,b]=path.split('.'),rows=b?compact[a]?.[b]:compact[a];
+  if(!Array.isArray(rows))continue;
+  const prior=previous?.collections?.[path]??{},current=Object.create(null),selected=[],keys=[],used=new Set();
+  rows.forEach((row,i)=>{
+   const base=keyOf(row),stable=base==null||base===unrecorded?'index:'+i:'id:'+String(base);
+   let key=stable;if(used.has(key))key=stable+':'+i;used.add(key);
+   const hash=fingerprint(row);current[key]=hash;
+   if(prior[key]!==hash){selected.push(row);keys.push(key)}
+  });
+  manifest.collections[path]=current;
+  document.removedRecords[path]=Object.keys(prior).filter(key=>!Object.hasOwn(current,key));
+  document.recordKeys[path]=keys;
+  if(b)document[a]={...document[a],[b]:selected};else document[a]=selected;
+ }
+ return {document,manifest};
+}

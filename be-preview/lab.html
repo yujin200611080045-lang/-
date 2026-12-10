@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.195</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.196</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -1527,7 +1527,7 @@ function parsePlainChatVoice(raw){
  if(typeof result.reply!=='string'||!result.reply.trim())throw Error('本轮输出缺少正式回复');
  return result;
 }
-function buildChatInput(c,m,msg,sentAt,number,mode,enabled,a,dia,applyInteraction=interactionEnabled(c),applyContinuity=continuityEnabled(c),applyAgency=agencyEnabled(c),subjectMode=formalSubjectMode(c),history=historyFor(c,m)){const appraisal=mode==='old';const memory=memoryWindow(c,m,history),prior=chatModelHistory(memory.history.slice(memory.cutoff)),identity=publicChatIdentity(c,m);const context=(identity?'\n\n【当前聊天对象】'+identity:'')+(enabled?'\n\n【主观认知档案】'+JSON.stringify({entries:mode==='simple'?a.entries.filter(e=>e.status!=='撤销'):a.entries,history:mode==='simple'?undefined:a.events})+'\n结合已有认知与当前交流自主判断新信息是否符合预期、陌生或矛盾。未知不等于意外，察觉不等于必须表达。允许误解、怀疑和隐瞒，不为填充档案而提问。':'');const instruction=appraisal?'\n\n【即时认知评价】根据自身人格、经历、价值观、需求和关系背景理解事件的主观意义，注意主体、因果、多重含义、内在冲突与不确定性。不预设理想人格，不将成为恋人或推进亲密关系当成系统目标；允许人格驱动的强烈依恋和执着。内在愿望不必立即表达或行动，情感体验本身有价值。无需固定分析步骤。先形成角色的简短主观评价（普通事件可为空），再生成自然回复。输出仅为JSON对象 {"evaluation":"可为空的角色第一人称主观评价摘要","reply":"正式聊天回复，仍遵循气泡规则","event":null}。若有值得长期保留的事件，将event替换为 {"title":"标题","event":"事件经过","meaning":"第一人称主观意义，不重复经过","links":["已有认知条目ID，可为空"]}。不要编造事件或强制记录。JSON内换行须转义。外层JSON格式优先于全局气泡格式，气泡规则仅适用于reply字段。\n【已有重要经历】'+JSON.stringify(eventsFor(number).map(({title,event,meaning})=>({title,event,meaning})))+'\n避免重复记录同一经历。':mode==='simple'?'\n\n【自主评价】以自身人格、经历和已有认知为基础，自然地理解当下发生的事情。允许外界信息唤起自己的经历、观点、兴趣、情感与联想，并形成属于自己的主观判断。思考不必始终围绕对方展开，也不必将所有想法表达出来。按照自身人格与当下情境自然交流。\n【已有重要经历】'+JSON.stringify(eventsFor(number).map(({title,event,meaning})=>({title,event,meaning}))):'';const worldBook=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook,c.worldBook),msg);const sections=dia.enabled?diaSections(c,m,a,number,worldBook):null;const rel=relationInput(c,m),relSnap=relationSnapshot(c,m);if(sections&&rel)sections.push({name:'人物与当前关系',content:JSON.stringify(rel)});const system=chatBasePrompt(c)+'\n\n'+(sections?sections.map(x=>'【'+x.name+'】\n'+x.content).join('\n\n'):[worldBook.before&&'【世界书参考资料】\n'+worldBook.before,chatPersonaContext(c,m),worldBook.after&&'【世界书参考资料】\n'+worldBook.after].filter(Boolean).join('\n\n')+(naturalExperimentEnabled(c)?originalBubblePrompt():'')+context+instruction+(rel?'\n\n【人物与当前关系】\n'+JSON.stringify(rel):''))+memoryContext(c,m,memory)+timeContext(c,m,sentAt,history);const dyn=dynamicsEnabled(c),beforeState=dyn?dynamicState(c,m):null;const messages=[{role:'system',content:system+(languageEnabled(c)?languagePrompt(c,m,msg,prior):'')+(dyn?dynamicPrompt(c,m,sentAt)+(applyContinuity?continuityPrompt(c,m):''):'')},...prior];const withInteraction=applyInteraction&&subjectMode==='off'?interactionMessages(messages):messages;const withSubject=formalSubjectMessages(withInteraction,subjectMode,dyn||appraisal||applyAgency);const withAgency=applyAgency?agencyMessages(withSubject):withSubject;return {messages:styleLabAppend(withAgency,chatVoiceInstructions(dyn||appraisal||applyAgency,history)),prior,sections,relSnap,dyn,beforeState,appraisal}}
+function buildChatInput(c,m,msg,sentAt,number,mode,enabled,a,dia,applyInteraction=interactionEnabled(c),applyContinuity=continuityEnabled(c),applyAgency=agencyEnabled(c),subjectMode=formalSubjectMode(c),history=historyFor(c,m)){const appraisal=mode==='old';const memory=memoryWindow(c,m,history),prior=chatModelHistory(memory.recentHistory),identity=publicChatIdentity(c,m);const context=(identity?'\n\n【当前聊天对象】'+identity:'')+(enabled?'\n\n【主观认知档案】'+JSON.stringify({entries:mode==='simple'?a.entries.filter(e=>e.status!=='撤销'):a.entries,history:mode==='simple'?undefined:a.events})+'\n结合已有认知与当前交流自主判断新信息是否符合预期、陌生或矛盾。未知不等于意外，察觉不等于必须表达。允许误解、怀疑和隐瞒，不为填充档案而提问。':'');const instruction=appraisal?'\n\n【即时认知评价】根据自身人格、经历、价值观、需求和关系背景理解事件的主观意义，注意主体、因果、多重含义、内在冲突与不确定性。不预设理想人格，不将成为恋人或推进亲密关系当成系统目标；允许人格驱动的强烈依恋和执着。内在愿望不必立即表达或行动，情感体验本身有价值。无需固定分析步骤。先形成角色的简短主观评价（普通事件可为空），再生成自然回复。输出仅为JSON对象 {"evaluation":"可为空的角色第一人称主观评价摘要","reply":"正式聊天回复，仍遵循气泡规则","event":null}。若有值得长期保留的事件，将event替换为 {"title":"标题","event":"事件经过","meaning":"第一人称主观意义，不重复经过","links":["已有认知条目ID，可为空"]}。不要编造事件或强制记录。JSON内换行须转义。外层JSON格式优先于全局气泡格式，气泡规则仅适用于reply字段。\n【已有重要经历】'+JSON.stringify(eventsFor(number).map(({title,event,meaning})=>({title,event,meaning})))+'\n避免重复记录同一经历。':mode==='simple'?'\n\n【自主评价】以自身人格、经历和已有认知为基础，自然地理解当下发生的事情。允许外界信息唤起自己的经历、观点、兴趣、情感与联想，并形成属于自己的主观判断。思考不必始终围绕对方展开，也不必将所有想法表达出来。按照自身人格与当下情境自然交流。\n【已有重要经历】'+JSON.stringify(eventsFor(number).map(({title,event,meaning})=>({title,event,meaning}))):'';const worldBook=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook,c.worldBook),msg);const sections=dia.enabled?diaSections(c,m,a,number,worldBook):null;const rel=relationInput(c,m),relSnap=relationSnapshot(c,m);if(sections&&rel)sections.push({name:'人物与当前关系',content:JSON.stringify(rel)});const system=chatBasePrompt(c)+'\n\n'+(sections?sections.map(x=>'【'+x.name+'】\n'+x.content).join('\n\n'):[worldBook.before&&'【世界书参考资料】\n'+worldBook.before,chatPersonaContext(c,m),worldBook.after&&'【世界书参考资料】\n'+worldBook.after].filter(Boolean).join('\n\n')+(naturalExperimentEnabled(c)?originalBubblePrompt():'')+context+instruction+(rel?'\n\n【人物与当前关系】\n'+JSON.stringify(rel):''))+memoryContext(c,m,memory)+timeContext(c,m,sentAt,history);const dyn=dynamicsEnabled(c),beforeState=dyn?dynamicState(c,m):null;const messages=[{role:'system',content:system+(languageEnabled(c)?languagePrompt(c,m,msg,prior):'')+(dyn?dynamicPrompt(c,m,sentAt)+(applyContinuity?continuityPrompt(c,m):''):'')},...prior];const withInteraction=applyInteraction&&subjectMode==='off'?interactionMessages(messages):messages;const withSubject=formalSubjectMessages(withInteraction,subjectMode,dyn||appraisal||applyAgency);const withAgency=applyAgency?agencyMessages(withSubject):withSubject;return {messages:styleLabAppend(withAgency,chatVoiceInstructions(dyn||appraisal||applyAgency,history)),prior,sections,relSnap,dyn,beforeState,appraisal}}
 
 const styleLabPCommon="【示例学习实验】以下资料仅用于理解不同交流方式；每个示例是独立的假设或既往实验，不是当前聊天记录。根据自己的人格、关系及状态自主表达，不复现示例台词作为固定答案。保留原有输出格式及状态字段要求。";
 const styleLabPNeg="【不推荐的交流示例（来自本系统实际实验，不是固定禁词）】\n情境：没有具体话题的轻松开场。\n对方：喵喵喵\n回复：怎么突然学猫叫了？\\n有点可爱\n情境：没有具体话题的轻松开场。\n对方：喵喵喵\n回复：怎么突然学猫叫了\\n听起来心情好像很不错的样子\\n很可爱\n情境：已开始参与玩闹。\n对方：喵喵喵\n回复：喵\\n怎么突然学小猫叫\\n是在跟我撒娇吗…";
@@ -1560,38 +1560,43 @@ function chatModelHistory(history){
   const content=chatMessageModelContent(h),previous=out.at(-1);if(h.role==='user'&&previous?.role==='user')previous.content+='\n'+content;else out.push({role:h.role,content});
  }return out;
 }
-const MEMORY_RECENT_ROUNDS=500,MEMORY_BATCH_ROUNDS=100;
+const MEMORY_RECENT_ROUNDS=500;
+const memoryWorldSelections=new Map();
 const memorySummaryPrompt='你负责整理虚构人物已经发生的聊天记忆。以该人物的第一人称写作，把自己确实经历的事件、交流中获知的信息、重要关系变化、约定、未完成事项以及有依据的当时感受保留下来。客观、准确地记录发生过的事，区分事实、对方的说法、我的感受和不确定的推测。仅记录材料支持的内容；没有依据的心理活动不要补写，不将猜测当事实，不把角色原始设定当作新发生的事件。时间、人物和前后因果尽量准确，重要细节不遗漏。保留对未来交流有价值的内容，略去重复问候、无意义重复和无关细节；涉及敏感经历仅作必要的非露骨、客观概述，不将侵犯边界的行为合理化。无需固定字数，内容多少由实际经历决定，表达简洁，不写分析过程、不写聊天回复。已有摘要只供理解背景，本次只总结待整理的新记录，不重复旧摘要。只输出第一人称记忆正文。';
 function memoryWindow(c=card(),m=mask(),history=historyFor(c,m)){
- const starts=completedRoundStarts(history);
- const cutoff=starts.length>MEMORY_RECENT_ROUNDS?starts[starts.length-MEMORY_RECENT_ROUNDS]:0;
- const entries=db.memorySummaries?.[pair(c,m)]||[],summaries=[];let cursor=0;
- for(const e of entries){if(e.start!==cursor||!Number.isInteger(e.end)||e.end<=cursor||e.end>cutoff||typeof e.text!=='string'||!e.text.trim())break;summaries.push(e);cursor=e.end}
- const pendingRounds=starts.filter(i=>i>=cursor&&i<cutoff).length;
- return {history,starts,cutoff,summaries,cursor,pendingRounds,recentRounds:Math.min(starts.length,MEMORY_RECENT_ROUNDS),totalRounds:starts.length};
+ return window.__beMemorySummary.memoryRanges(history,db.memorySummaries?.[pair(c,m)]||[],MEMORY_RECENT_ROUNDS);
 }
-function memoryContext(c,m,w=memoryWindow(c,m)){return w.summaries.length?'\n\n【我此前的长期记忆（按记录顺序；主观感受不等于客观事实）】\n'+w.summaries.map((e,i)=>'【记忆 '+(i+1)+'】\n'+e.text).join('\n\n'):''}
+function memoryContext(c,m,w=memoryWindow(c,m)){return w.summaries.length?'\n\n【我此前的长期记忆（按记录顺序；主观感受不等于客观事实）】\n'+w.summaries.map((e,i)=>'【记忆 '+(i+1)+' · 原聊天第 '+(e.start+1)+'–'+e.end+' 条】\n'+e.text).join('\n\n'):''}
+function memoryWorldEntries(c){return window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook).filter(e=>typeof e?.body==='string'&&e.body.trim())}
 function memorySettingsPage(){
- const c=card(),m=mask(),w=memoryWindow(c,m);
- const fromDesktop=view==='memorybucket';
- shell.innerHTML='<div class="chatpage chatsettings"><header class="chathead"><button aria-label="'+(fromDesktop?'返回桌面':'返回聊天设置')+'" onclick="openApp(\''+(fromDesktop?'home':'chatsettings')+'\')">‹</button><strong>'+(fromDesktop?'记忆桶':'长期记忆')+'</strong><span></span></header><div class="chatsettings-body flatsettings"><p class="settingsgroup">'+esc(c.name+' / '+m.name)+'</p><p>全部聊天：'+w.totalRounds+' 轮</p><p>随请求发送：最近 '+w.recentRounds+' / 500 轮原文 ＋ '+w.summaries.length+' 段已总结记忆</p><p>待总结：'+w.pendingRounds+' 轮</p><p class="memorynote">手动触发，不自动总结。一次最多整理100轮旧记录，原始聊天始终保留；尚未总结且已超出最近500轮的记录暂不进入模型上下文。</p><button class="settingrow" onclick="summarizeOldMemory()" '+(!w.pendingRounds||pending?'disabled':'')+'>手动总结旧记忆 <span>›</span></button><p id="memoryStatus" class="meta"></p><details><summary>查看总结提示词</summary><p class="memorytext">'+esc(memorySummaryPrompt)+'</p></details><p class="settingsgroup">已保存记忆</p>'+(w.summaries.length?w.summaries.map((e,i)=>'<details><summary>记忆 '+(i+1)+' · '+esc(e.createdAt?localTime(e.createdAt):'')+' · '+e.rounds+' 轮</summary><p class="memorytext">'+esc(e.text)+'</p></details>').join(''):'<p class="meta">尚无已总结记忆</p>')+'</div></div>';
+ const c=card(),m=mask(),w=memoryWindow(c,m),k=pair(c,m);
+ const fromDesktop=view==='memorybucket',range=window.__beMemorySummary.defaultSummaryRange(w),entries=memoryWorldEntries(c);
+ const selected=memoryWorldSelections.get(k)??new Set();
+ const worldKey=e=>JSON.stringify([e.title,e.body]);
+ shell.innerHTML='<div class="chatpage chatsettings"><header class="chathead"><button aria-label="'+(fromDesktop?'返回桌面':'返回聊天设置')+'" onclick="openApp(\''+(fromDesktop?'home':'chatsettings')+'\')">‹</button><strong>'+(fromDesktop?'记忆桶':'长期记忆')+'</strong><span></span></header><div class="chatsettings-body flatsettings"><p class="settingsgroup">'+esc(c.name+' / '+m.name)+'</p><p>已完成聊天：'+w.completedEnd+' 条 · '+w.totalRounds+' 轮</p><p>未总结：'+w.available.length+' 条 · 已保存 '+w.summaries.length+' 段记忆</p><p class="memorynote">选择消息起止编号（包含首尾），默认20条。已总结的原文仍保留，生成回复时使用摘要替代对应原文；未总结的最近500轮仍使用原文。</p><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><label>起始 <input id="memoryStart" type="number" min="1" max="'+w.completedEnd+'" value="'+(range?.first??'')+'" style="width:85px"></label><label>结束 <input id="memoryEnd" type="number" min="1" max="'+w.completedEnd+'" value="'+(range?.last??'')+'" style="width:85px"></label></div><p id="memoryRangeInfo" class="meta"></p><p class="settingsgroup">核心设定 · 选择世界书条目</p><p class="meta">仅用于这次记忆总结，帮助理解角色与世界，不作为新经历写入记忆。</p>'+ (entries.length?entries.map((e,i)=>'<label style="display:flex;align-items:center;gap:8px;padding:8px 0"><input type="checkbox" data-memory-world="'+i+'" '+(selected.has(worldKey(e))?'checked':'')+'> <span>'+esc(e.title||'未命名')+(e.enabled===false?'（已停用，可手动选入）':'')+'</span></label>').join(''):'<p class="meta">暂无世界书条目</p>')+'<button class="settingrow" id="memoryRun" onclick="summarizeOldMemory()" '+(!range||pending?'disabled':'')+'>总结选定范围 <span>›</span></button><p id="memoryStatus" class="meta"></p><details><summary>查看总结提示词</summary><p class="memorytext">'+esc(memorySummaryPrompt)+'</p></details><p class="settingsgroup">已保存记忆</p>'+(w.summaries.length?w.summaries.map((e,i)=>'<details><summary>记忆 '+(i+1)+' · 第 '+(e.start+1)+'–'+e.end+' 条 · '+esc(e.createdAt?localTime(e.createdAt):'')+'</summary><p class="memorytext">'+esc(e.text)+'</p></details>').join(''):'<p class="meta">尚无已总结记忆</p>')+'</div></div>';
+ const update=()=>{try{const r=window.__beMemorySummary.summaryRange(w,Number($('memoryStart').value),Number($('memoryEnd').value));$('memoryRangeInfo').textContent='共 '+r.count+' 条 · '+localTime(r.chunk[0]?.time)+' 至 '+localTime(r.chunk.at(-1)?.time);$('memoryRun').disabled=pending}catch(e){$('memoryRangeInfo').textContent=e.message;$('memoryRun').disabled=true}};
+ $('memoryStart').onchange=()=>{const r=window.__beMemorySummary.defaultSummaryRange(w,Number($('memoryStart').value));if(r)$('memoryEnd').value=r.last;update()};
+ $('memoryEnd').oninput=update;
+ for(const el of shell.querySelectorAll('[data-memory-world]'))el.onchange=()=>{const key=worldKey(entries[Number(el.dataset.memoryWorld)]);if(el.checked)selected.add(key);else selected.delete(key);memoryWorldSelections.set(k,selected)};
+ update();
 }
 async function summarizeOldMemory(){
  const busy=experimentBusy();if(busy)return alert('请等待：'+busy);
  const c=card(),m=mask(),k=pair(c,m),w=memoryWindow(c,m);
- if(!w.pendingRounds)return alert('没有超出最近500轮的待总结记录');
- const next=w.starts.filter(i=>i>=w.cursor&&i<w.cutoff),end=next.length>MEMORY_BATCH_ROUNDS?next[MEMORY_BATCH_ROUNDS]:w.cutoff,chunk=w.history.slice(w.cursor,end),rounds=next.filter(i=>i<end).length;
- if(!confirm('整理最早的 '+rounds+' 轮待总结记录？将发送一次 API 请求，原文不会删除。'))return;
+ let range;try{range=window.__beMemorySummary.summaryRange(w,Number($('memoryStart').value),Number($('memoryEnd').value))}catch(e){return alert(e.message)}
+ const {start,end,count,chunk}=range,chunkFingerprint=JSON.stringify(chunk);
+ const chosen=memoryWorldEntries(c).filter(e=>memoryWorldSelections.get(k)?.has(JSON.stringify([e.title,e.body]))).map(e=>({标题:e.title,正文:e.body}));
+ if(!confirm('整理第 '+(start+1)+'–'+end+' 条（共 '+count+' 条），核心设定 '+chosen.length+' 项？原文不会删除。'))return;
  pending=true;memorySettingsPage();if($('memoryStatus'))$('memoryStatus').textContent='正在整理记忆…';
  try{
   const number=experimentNumber(),p={...preset()},old=db.memorySummaries[k],metrics={};
-  const data={人物资料:resolveChatPlaceholders(c.prompt,c,m,chatMaskProfile(c,m)),公开交谈对象:publicChatIdentity(c,m),已有摘要:w.summaries.map(e=>e.text),待整理记录:chunk.map(h=>({role:h.role,time:h.time,content:h.content,action:h.action}))};
-  const raw=await request(p,[{role:'system',content:memorySummaryPrompt},{role:'user',content:JSON.stringify(data)}],'memory-summary',number,null,{metrics});
+  const data={人物资料:resolveChatPlaceholders(c.prompt,c,m,chatMaskProfile(c,m)),公开交谈对象:publicChatIdentity(c,m),核心设定:chosen,已有摘要:w.summaries.filter(e=>e.end<=start).map(e=>e.text),待整理记录:chunk.map(h=>({role:h.role,time:h.time,content:h.content,action:h.action}))};
+  const raw=await request(p,[{role:'system',content:memorySummaryPrompt+'\n所选世界书核心设定仅作为人物与世界的背景依据，不当作已发生的经历；若与聊天记录冲突，忠实记录聊天事实和不确定性。'},{role:'user',content:JSON.stringify(data)}],'memory-summary',number,null,{metrics});
   if(typeof raw!=='string'||!raw.trim()||metrics.finishReason==='length')throw Error('摘要为空或被截断，未保存');
-  if(card().id!==c.id||mask().id!==m.id||memoryWindow(c,m).cursor!==w.cursor)throw Error('会话或记忆边界发生变化，未保存');
-  db.memorySummaries[k]=[...w.summaries,{start:w.cursor,end,rounds,text:raw.trim(),createdAt:new Date().toISOString()}];
+  if(card().id!==c.id||mask().id!==m.id||db.memorySummaries[k]!==old||JSON.stringify(historyFor(c,m).slice(start,end))!==chunkFingerprint)throw Error('会话或记忆边界发生变化，未保存');
+  db.memorySummaries[k]=[...w.summaries,{start,end,rounds:w.starts.filter(i=>i>=start&&i<end).length,count,text:raw.trim(),worldBookTitles:chosen.map(e=>e.标题),createdAt:new Date().toISOString()}].sort((a,b)=>a.start-b.start);
   try{await save()}catch(e){if(old===undefined)delete db.memorySummaries[k];else db.memorySummaries[k]=old;throw e}
-  finishGeneration('ok');alert('已保存 '+rounds+' 轮的记忆总结。');
+  finishGeneration('ok');alert('已保存 '+count+' 条的记忆总结。');
  }catch(e){finishGeneration('failed',e.message);alert('记忆总结失败，原始记录及旧摘要保留：'+e.message)}
  finally{pending=false;if(view==='memorysettings'||view==='memorybucket')memorySettingsPage()}
 }
@@ -1774,7 +1779,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.195',
+      '导航栏位置检测 · V0.10.1.196',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -4273,7 +4278,7 @@ function beMusicPage(){
  window.__beMusic.mount();
 }
 function renderApp(){window.__beApplyPageLayout(shell,view);if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offline'||view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorysettings'||view==='memorybucket'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='researchdetail'){individualPage();return}if(view==='research'){researchPage();return}if(view==='corpus'){corpusPage();if(!corpusLoaded&&!corpusBusy)corpusRefresh();return}if(view==='individual'){individualPage();return}if(view==='dia'){diaPage();return}if(view==='persona'){personaPage();return}if(view==='home'){beHomePage();return}
-if(view==='settings'){shell.innerHTML=header('设置')+'<p id="updateInfo" class="meta">当前版本 V0.10.1.195</p><button onclick="checkBeUpdate(true)">检查更新</button><button onclick="openPhoneAccount()">账号与同步</button><button onclick="storageInfo()">本地储存用量</button><button onclick="openApp(\'presets\')">API 预设</button>';return}
+if(view==='settings'){shell.innerHTML=header('设置')+'<p id="updateInfo" class="meta">当前版本 V0.10.1.196</p><button onclick="checkBeUpdate(true)">检查更新</button><button onclick="openPhoneAccount()">账号与同步</button><button onclick="storageInfo()">本地储存用量</button><button onclick="openApp(\'presets\')">API 预设</button>';return}
 if(view==='presets'){const p=preset();shell.innerHTML=header('预设')+'<label>API 预设</label><select id="ps" onchange="db.pid=this.value;save();renderApp()">'+options(db.presets,p.id)+'</select><label>预设名称</label><input id="pn" value="'+esc(p.name)+'"><label>API Base URL（OpenAI 兼容）</label><input id="pu" placeholder="https://api.example.com/v1" value="'+esc(p.url)+'"><label>API Key</label><input id="pk" type="password" autocomplete="off" value="'+esc(keys[p.id]||'')+'"><label>模型名称</label><input id="pm" value="'+esc(p.model)+'"><button type="button" onclick="pullModels()">拉取模型列表</button><select id="modelList" hidden onchange="if(this.value)document.getElementById(\'pm\').value=this.value"></select><p id="modelStatus" class="meta"></p><label>Temperature <span id="tv">'+p.temperature+'</span></label><input id="pt" type="range" min="0" max="2" step=".05" value="'+p.temperature+'" oninput="$(\'tv\').textContent=this.value"><div class="actions"><button onclick="savePreset()">保存预设</button><button onclick="newPreset()">新建预设</button><button onclick="deletePreset()">删除</button></div><p class="meta">请求直接发送至填写的 API 服务；需支持浏览器跨域访问。</p><p id="status"></p>';return}
 if(view==='masks'){const m=maskEditor();shell.innerHTML=header('面具')+avatarEditor(m,'mask')+beLookEntry('mask',m)+'<label>编辑面具</label><select onchange="maskEditorId=this.value;renderApp()">'+options(db.masks,m.id)+'</select><label>面具名称</label><input id="mn" value="'+esc(m.name)+'"><label>个性签名</label><input id="msign" value="'+esc(m.signature||'')+'"><label>完整用户人设</label><textarea id="mp" placeholder="姓名、专业、兴趣、性格、关系等">'+esc(m.prompt)+'</textarea><label><input style="width:auto" id="mpub" type="checkbox" '+(m.public?'checked':'')+'> 向角色公开完整面具</label><p class="meta">关闭时由独立初始化请求筛选角色应知信息；修改仅影响新实验。</p><div class="actions"><button onclick="saveMask()">保存面具</button><button onclick="newMask()">新建面具</button><button onclick="deleteMask()">删除当前面具</button><button onclick="cleanupPersonalMasks(true)">仅保留觎烬</button></div><p id="status"></p>';return}
 
@@ -4649,13 +4654,13 @@ async function readExperimentTraces(usage){
   return rows.filter(Boolean);
  }finally{conn.close()}
 }
-async function loadExperimentExport(scope){
+async function loadExperimentExport(scope,mode='full'){
  const api=window.__beExperimentExport;
  const raw=await window.__beReadStoredRaw();
  const data=raw?unpackDb(JSON.parse(raw)):null;
  const saved=api.savedExperiment(data,scope);
  let traces=[],traceError;
- try{traces=await readExperimentTraces(saved.usage)}
+ try{if(mode==='full')traces=await readExperimentTraces(saved.usage)}
  catch(error){traceError=error.message||String(error)}
  const cognitiveExperiment=api.buildCognitiveExport(data,scope,{traces,traceError});
  return {data,saved,cognitiveExperiment};
@@ -4664,20 +4669,42 @@ function downloadExperimentJson(data,documentData,filename){
  const secrets=[...Object.values(keys),localStorage.getItem('be-phone-session-v1'),
   ...(data?.presets??[]).map(item=>item.savedKey)];
  const safe=window.__beExperimentExport.stripExportCredentials(documentData,secrets);
- const url=URL.createObjectURL(new Blob([JSON.stringify(safe,null,2)],{type:'application/json;charset=utf-8'}));
+ const url=URL.createObjectURL(new Blob([JSON.stringify(safe)],{type:'application/json;charset=utf-8'}));
  const link=document.createElement('a');
  link.href=url;link.download=filename;document.body.append(link);
  try{link.click()}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
 }
 function experimentExportNumber(number){return Number.isSafeInteger(number)?String(number).padStart(3,'0'):'unrecorded'}
+function chooseExperimentExportMode(){
+ return new Promise(resolve=>{
+  const d=document.createElement('dialog');d.className='beContactDialog';
+  d.innerHTML='<header><strong>选择导出方式</strong><button type="button" data-mode="">取消</button></header><div style="display:grid;gap:12px;padding:12px"><button type="button" data-mode="compact">精简导出（推荐）</button><p class="meta">完整聊天、当前状态、认知变化、行为决策与反思，去掉面具图片等装饰素材、重复快照和请求正文。</p><button type="button" data-mode="incremental">增量导出</button><p class="meta">只导出上次导出之后新增、修改或删除的记录；首次为精简基线。保留先前导出的文件以便对照。</p><button type="button" data-mode="full">完整导出</button><p class="meta">保留历史快照、原始请求及全部实验材料，文件可能较大。</p></div>';
+  let choice=null;d.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>{choice=el.dataset.mode||null;d.close()});
+  d.addEventListener('close',()=>{d.remove();resolve(choice)},{once:true});document.body.append(d);d.showModal();
+ });
+}
+function exportCheckpointKey(scope,number){return 'be-export-checkpoint-v1:'+JSON.stringify([scope.roleId,scope.maskId,scope.branchId,number??null])}
+function saveExperimentCheckpoint(key,manifest){try{localStorage.setItem(key,JSON.stringify(manifest))}catch(e){alert('文件已尝试下载，但无法保存增量基准；下次将使用旧基准或完整精简记录。')}}
+function downloadExperimentMode(data,saved,doc,scope,mode,filename,fullDocument=doc){
+ const api=window.__beExperimentExport,key=exportCheckpointKey(scope,saved.number);
+ const compact=api.compactCognitiveExport(mode==='full'?api.buildCognitiveExport(data,scope,{exportedAt:doc.exportedAt}):doc);
+ let previous=null;if(mode==='incremental')try{previous=JSON.parse(localStorage.getItem(key)||'null')}catch{}
+ const {document:delta,manifest}=api.incrementalCognitiveExport(compact,previous);
+ const output=mode==='full'?fullDocument:mode==='incremental'?delta:compact;
+ downloadExperimentJson(data,output,filename.replace(/\.json$/,mode==='full'?'.json':'-'+mode+'.json'));
+ // Use a common compact baseline regardless of the chosen export mode.
+ saveExperimentCheckpoint(key,manifest);
+}
 async function exportCognitiveExperiment(scope){
- const {data,saved,cognitiveExperiment}=await loadExperimentExport(scope);
- downloadExperimentJson(data,cognitiveExperiment,'be-cognitive-experiment-'+experimentExportNumber(saved.number)+'.json');
+ const mode=await chooseExperimentExportMode();if(!mode)return;
+ const {data,saved,cognitiveExperiment}=await loadExperimentExport(scope,mode);
+ downloadExperimentMode(data,saved,cognitiveExperiment,scope,mode,'be-cognitive-experiment-'+experimentExportNumber(saved.number)+'.json');
 }
 async function exportChat(){
  const scope=beCognitiveScope(card(),mask()),presetId=db.pid;
  try{
-  const {data,saved,cognitiveExperiment}=await loadExperimentExport(scope);
+  const mode=await chooseExperimentExportMode();if(!mode)return;
+  const {data,saved,cognitiveExperiment}=await loadExperimentExport(scope,mode);
   const {role,mask,number,legacy,memories,usage,experiences,pairMessages}=saved;
   const p=data?.presets?.find(item=>item.id===presetId);
   const publicPreset=p?{id:p.id,name:p.name,url:p.url,model:p.model,temperature:p.temperature}:null;
@@ -4690,7 +4717,7 @@ async function exportChat(){
    basicChatMode:false,promptExperiment:role?naturalExperimentId(role):null,promptExperiments,cognition:legacy??null,cogEnabled:false,
    cogInterval:data?.cogInterval??null,appraisalMode:'off',appraisalEnabled:false,personalEvents:experiences??[],
    memorySummaries:memories??[],usage:usage??[],unitPrice:data?.unitPrice??null,messages,cognitiveExperiment};
-  downloadExperimentJson(data,documentData,'be-experiment-'+experimentExportNumber(number)+'.json');
+  downloadExperimentMode(data,saved,cognitiveExperiment,scope,mode,'be-experiment-'+experimentExportNumber(number)+'.json',documentData);
  }catch(error){alert('导出失败：'+error.message)}
 }
 
@@ -4723,4 +4750,4 @@ document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.t
 </script><script type="text/plain" id="beVersionScript">
 (()=>{const release=document.title.match(/V(\d+\.\d+\.\d+\.\d+)$/)[1],version=String(Number(release.replace(/\./g,'')));let checking=false,last='',latest='',deferred=false,offered='',busyBefore=false;function busy(){try{return !!(pending||reviewing||building||beCall||beCallSummaryJobs.size||window.__beSavePending())}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');if(el)el.textContent='当前 V'+release+' · 最新编号 '+(latest||'未知')+' · '+last+(navigator.serviceWorker?.controller?' · Service Worker 正在控制此页':'')}async function check(manual=false){if(checking||(!manual&&document.visibilityState==='hidden'))return;if(busy()){deferred=true;status('生成结束后检查');return}checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(!manual&&offered===latest)return;if(busy()){deferred=true;return}const probe=new URL('./lab.html',location.href);probe.searchParams.set('v',latest);probe.searchParams.set('_verify',String(Date.now()));const page=await fetch(probe,{cache:'no-store'});if(!page.ok)throw Error('新版页面 HTTP '+page.status);const html=await page.text();const deployed=html.match(/<title>[^<]*V(\d+\.\d+\.\d+\.\d+)<\/title>/i);if(!deployed||String(Number(deployed[1].replace(/\./g,'')))!==latest){status('新版页面尚在部署同步，稍后重试');return}if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);target.searchParams.set('_update',String(Date.now()));if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(Number(latest)<Number(version))status('版本文件仍在部署同步，稍后重试');else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),15000);setInterval(()=>{const b=busy();if((busyBefore||deferred)&&!b)check();busyBefore=b;if(last)status(last)},1000)})();
 </script>
-<script type="module" src="./phone-boot.mjs?v=101"></script></body></html>
+<script type="module" src="./phone-boot.mjs?v=102"></script></body></html>

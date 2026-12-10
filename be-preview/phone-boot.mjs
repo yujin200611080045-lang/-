@@ -4,7 +4,8 @@ import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cogn
 import * as roleLife from './role-life.mjs?v=3';
 import { createMusicApp } from './music-app.mjs?v=10';
 import { createReadingApp } from './reading-app.mjs?v=1';
-import {buildCognitiveExport,savedExperiment,stripExportCredentials} from './cognitive-export.mjs?v=1';
+import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=2';
+import * as memorySummary from './memory-summary.mjs?v=1';
 import {initializationMessages} from './cognitive-initialization.mjs?v=1';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=12';
 import {mountCognitiveHub} from './cognitive-hub.mjs?v=12';
@@ -176,7 +177,8 @@ try {
  window.__beMusicAccount={accountId:user.id,getToken:()=>localStorage.getItem('be-phone-session-v1')};
  window.__beLife=roleLife;
  window.__beCognitive={behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
- window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials};
+ window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport};
+ window.__beMemorySummary=memorySummary;
  window.__beTodo={mountTodoWidget,todoTileMarkup,openTodoAppearance};
  window.__beCourses={mountCourseWidget,courseTileMarkup,openCourseEditor,mountSchedule,mountScheduleTodos};
  window.__beChatContrast=chatContrast;
