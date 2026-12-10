@@ -1,7 +1,8 @@
+import {MUSIC_SERVICE_URL} from './music-service-config.mjs?v=1';
 import {normalizeAudius,normalizeNetease,mergeTracks,songKey,formatMusicTime,safeSavedTracks,parseLrc,lyricAt,httpsUrl} from './music-core.mjs?v=1';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,fn)=>{const n=el('button',text);n.type='button';n.onclick=fn;return n};
-const apiBase='/api/music';
+const apiBase=MUSIC_SERVICE_URL;
 const audiusBase='https://api.audius.co/v1';
 async function json(url,options={}){
  const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000),...options});
@@ -15,15 +16,16 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
  let root,resultsBox,nowBox,statusBox,lyricBox,loginBox,seek,progress,playButton,qrTimer,active=false,searchId=0,playId=0,queue=[],current=null,lyrics=[],query='',source='all',results=[],notice='',loginLabel='尚未检查',qrGeneration=0,writing=Promise.resolve();
  function report(s){notice=s;if(statusBox?.isConnected)statusBox.textContent=s}
  function service(action,params={},method='GET'){
+  if(!apiBase)return Promise.reject(Error('网易云后端尚未连接'));
   const token=getToken();
-  return json(makeUrl(apiBase,'',{action,...params}),{method,credentials:'same-origin',headers:token?{Authorization:'Bearer '+token}:{}});
+  return json(makeUrl(apiBase,'',{action,...params}),{method,credentials:'include',headers:token?{Authorization:'Bearer '+token}:{}});
  }
  function audius(path,params={}){
   return json(makeUrl(audiusBase,path,{app_name:'be-pocket-phone',...params}));
  }
  async function audiusSearch(q){
   try{return ((await audius('/tracks/search',{query:q,limit:35})).data||[]).map(normalizeAudius).filter(Boolean)}
-  catch{return ((await service('audiusSearch',{q})).data||[]).map(normalizeAudius).filter(Boolean)}
+  catch(e){if(!apiBase)throw e;return ((await service('audiusSearch',{q})).data||[]).map(normalizeAudius).filter(Boolean)}
  }
  function favorites(){return safeSavedTracks(read()?.favorites)}
  function updateFavorites(track){
@@ -51,11 +53,12 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
   report('搜索中…');
   const tasks=[];
   if(source!=='netease')tasks.push(['Audius',audiusSearch(q)]);
-  if(source!=='audius')tasks.push(['网易云',service('search',{q}).then(r=>(r.tracks||[]).map(normalizeNetease).filter(Boolean))]);
+  if(source!=='audius'&&apiBase)tasks.push(['网易云',service('search',{q}).then(r=>(r.tracks||[]).map(normalizeNetease).filter(Boolean))]);
+  if(!tasks.length){results=[];renderResults();report('网易云后端尚未连接，请切换 Audius');return}
   const done=await Promise.allSettled(tasks.map(([,p])=>p));if(id!==searchId)return;
   results=mergeTracks(...done.map(r=>r.status==='fulfilled'?r.value:[]));renderResults();
   const errors=done.flatMap((r,i)=>r.status==='rejected'?[tasks[i][0]+'：'+r.reason.message]:[]);
-  report('找到 '+results.length+' 首'+(errors.length?' · '+errors.join('；'):''));
+  report('找到 '+results.length+' 首'+(errors.length?' · '+errors.join('；'):'')+(!apiBase&&source==='all'?' · Audius 曲库':''));
  }
  async function start(track,list=queue){
   if(track.restricted){report('此歌曲不提供公开播放');return}
@@ -64,8 +67,8 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
    let url;
    if(track.source==='audius'){
     const direct=makeUrl(audiusBase,'/tracks/'+encodeURIComponent(track.id)+'/stream',{app_name:'be-pocket-phone'});
-    // Fetch a configured public API URL when the same-origin service is available.
-    try{url=httpsUrl((await service('audiusStream',{id:track.id})).url)||direct}catch{url=direct}
+    // Public Audius playback must not wait for the unrelated Netease backend.
+    url=direct;
    }
    else{
     const r=await service('play',{id:track.id});
@@ -96,8 +99,9 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
  player.addEventListener('ended',()=>step(1));player.addEventListener('error',()=>{if(current&&player.src)report('歌曲无法播放，可能是来源权限或网络限制')});
  if('mediaSession'in navigator){for(const [action,fn] of Object.entries({play:toggle,pause:()=>player.pause(),nexttrack:()=>step(1),previoustrack:()=>step(-1)})){try{navigator.mediaSession.setActionHandler(action,fn)}catch{}}}
  function stopQr(){clearTimeout(qrTimer);qrGeneration++}
- async function status(){try{const r=await service('status');loginLabel=r.loggedIn?'已连接网易云'+(r.nickname?' · '+r.nickname:''):'网易云未登录'}catch(e){loginLabel=e.message}if(loginBox?.isConnected&&!qrTimer)drawLogin()}
+ async function status(){if(!apiBase){loginLabel='网易云后端未连接 · Audius 可独立使用';if(loginBox?.isConnected)drawLogin();return}try{const r=await service('status');loginLabel=r.loggedIn?'已连接网易云'+(r.nickname?' · '+r.nickname:''):'网易云未登录'}catch(e){loginLabel=e.message}if(loginBox?.isConnected&&!qrTimer)drawLogin()}
  function drawLogin(){
+  if(!apiBase){loginBox.replaceChildren(el('small',loginLabel==='尚未检查'?'网易云后端未连接':loginLabel));return}
   loginBox.replaceChildren(el('small',loginLabel),button('扫码登录',login),button('退出网易云',async()=>{stopQr();try{await service('logout',{},'POST');if(current?.source==='netease'){player.pause();player.removeAttribute('src');player.load();current=null;renderNow()}await status()}catch(e){report(e.message)}}));
  }
  async function login(){
@@ -115,7 +119,7 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
   mount(){
    active=true;root=el('section',undefined,'beMusicPage');const top=el('div',undefined,'beMusicTop');top.append(button('‹ 桌面',close),el('h2','音乐'));
    const form=el('form',undefined,'beMusicSearch'),input=el('input');input.type='search';input.placeholder='搜索歌曲或歌手';input.value=query;input.setAttribute('aria-label','搜索歌曲或歌手');input.oninput=()=>query=input.value;
-   const filter=el('select');for(const [v,label] of [['all','全部'],['audius','Audius'],['netease','网易云']]){const o=el('option',label);o.value=v;filter.append(o)}filter.value=source;filter.onchange=()=>{source=filter.value;if(query.trim())search()};
+   const filter=el('select');for(const [v,label] of [['all','全部'],['audius','Audius'],['netease','网易云']]){const o=el('option',label);o.value=v;if(v==='netease'&&!apiBase)o.disabled=true;filter.append(o)}filter.value=source;filter.onchange=()=>{source=filter.value;if(query.trim())search()};
    const submit=el('button','搜索');submit.type='submit';form.onsubmit=e=>{e.preventDefault();search()};form.append(input,filter,submit);
    loginBox=el('div',undefined,'beMusicLogin');drawLogin();
    const tabs=el('div',undefined,'beMusicControls');tabs.append(button('收藏',()=>{searchId++;results=favorites();renderResults();report('收藏 '+results.length+' 首')}),button('返回搜索',search));

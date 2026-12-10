@@ -1,15 +1,12 @@
-# 音乐 App（V0.10.1.174）
+# 音乐 App（V0.10.1.178）
+Audius 使用公开曲库直接搜索和播放；不依赖网易云后端。网易云使用玩家自有账号及其音乐权益，不提供解锁、解灰或共享会员。
 
-音乐 App 位于小手机桌面，Audius 默认公开曲库、网易云可选扫码绑定；搜索、收藏、进度、播放队列和歌词使用同一播放器。离开 App 不销毁音频实例。收藏保存于现有独立玩家存档，登录凭证不进入存档。
-
-部署：静态主页无需改动。将 be-preview/api/music.js 部署为与 lab.html 相同域名的 /api/music（Vercel Node.js function，项目 Root Directory 为 be-preview）。如果现有静态站不支持函数，需要通过同源反向代理连接该函数，不能把登录凭证发往陌生公共代理。
-
-运营方服务器环境变量：
-- NETEASE_API_BASE：自己控制、经核验的 HTTPS 网易云第三方 API 服务。不得使用共享账号或解灰、解锁功能；应核实接口授权、服务条款。
-- MUSIC_SESSION_SECRET：至少 32 字符的随机密钥，例如 32 随机字节的 hex。只设置在服务端；不要提交 Git。
-- AUDIUS_API_KEY：Audius 官方开发者免费计划的公开 API key，可选；如公开无 key 搜索受限则配置。
-- AUDIUS_API_BEARER_TOKEN：可选，服务器使用，绝不可公开。
-
-网易云会话经 AES-GCM 加密、绑定小手机账号 ID，浏览器以 Secure HttpOnly SameSite=Strict cookie 保存至 30 天；上游会话可能更早失效，届时重扫。用户不输入网易云密码；接口仅按照所属账号既有权益请求标准音质，不播放试听或尝试绕过版权限制。
-
-验收：先真实搜索 Audius 公共歌曲并确认 iOS Safari 可播；网易云扫码、搜索免费歌曲及会员权益内歌曲、关闭页面后重新进入、切换账号隔离、退出登录；若服务未配置，页面会提示接口不可用，绝不假装已经登录。音乐平台具体接口稳定性及授权仍待部署后验证。
+## 部署独立网易云服务
+当前小手机入口是 GitHub Pages，不能执行 Node.js API。不要将现有小手机站点切换成旧版前端，也不要继续在静态站请求 /api/music。
+1. 在 Vercel 新建独立项目，导入此仓库 main，Root Directory 设为 `music-service`，Framework Preset 选 Other。
+2. 设置服务端环境变量 `MUSIC_SESSION_SECRET` 为至少 32 字符的稳定随机密钥，绝不提交到 Git。
+3. 部署后访问该项目生产 HTTPS 域名下的 `/api/music?action=health`，应返回 service=be-music, configured=true；由真实小手机账号测试跨域、扫码和播放。默认仅允许 GitHub Pages 的 origin；如需其他受控入口，可于服务端设置 MUSIC_ALLOWED_ORIGINS。
+4. 仅在确认域名为项目所有者控制后，将 `be-preview/music-service-config.mjs` 的 MUSIC_SERVICE_URL 设置为该生产域名下的完整 /api/music 地址，并更新相应前端模块缓存版本。
+默认调用锁定版本的网易云第三方 API 库；可选 NETEASE_API_BASE 仅用于自控的 HTTPS 服务。不得使用陌生公共代理。接口及版权授权、地区限制、上游稳定性仍需实测。
+会话使用加密 HttpOnly Secure Partitioned cookie，绑定玩家账号，有效期至多 30 天；浏览器隐私限制或平台会话过期时可能需要重新扫码。浏览器不受支持时不能保证持续登录。
+验收：Audius 搜索与实际播放、网易云扫码、免费和会员歌曲权益、关闭页面重进、账号隔离、退出登录，以及 iOS Safari 的跨站 cookie 行为。未连接时明确提示仅 Audius 可用，不显示虚假登录。
