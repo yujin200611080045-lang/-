@@ -283,3 +283,32 @@ html:has(#shell[data-island-layout="landscape"]),body:has(#shell[data-island-lay
  --be-island-safe-bottom:env(safe-area-inset-right,0px);
  --be-island-safe-left:env(safe-area-inset-bottom,0px);
 }
+
+/* V188: everyday controls are folded; the atlas is a lightweight 2D screen. */
+#shell .beHarvestBar > button[hidden]{display:none!important}
+#shell .beIsland .beHomeDrawer .beIslandRun{position:static!important;visibility:visible!important;pointer-events:auto!important;inset:auto;transform:none;min-width:0;width:auto}
+#shell .beIsland .beHomeDrawer .beIslandRun[hidden]{display:none!important}
+#shell .beIsland .beIslandAtlas{position:absolute;inset:0;z-index:90;isolation:isolate;display:flex;flex-direction:column;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;gap:12px;padding:calc(var(--hud-top,12px) + 10px) max(16px,var(--hud-right,16px)) max(16px,var(--hud-bottom,16px)) max(16px,var(--hud-left,16px));background:radial-gradient(ellipse at 52% 32%,#f4e4bd,#d6bf92 86%);color:#56432c;font-family:Georgia,"Songti SC",serif}
+#shell .beIsland .beAtlasHeader{display:flex;align-items:center;gap:14px;flex:none}
+#shell .beIsland .beAtlasHeading{display:flex;flex-direction:column;gap:2px}
+#shell .beIsland .beAtlasHeading h2{font-size:clamp(24px,5vw,38px);line-height:1.2;margin:0;color:#5b482b;font-weight:500;letter-spacing:.04em}
+#shell .beIsland .beAtlasHeading small,.beAtlasFooter{font-size:11px;letter-spacing:.12em;color:#816c4a}
+#shell .beIsland .beAtlasBody{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:18px;flex-direction:column}
+#shell .beIsland .beAtlasChart{width:min(100%,66vh);max-width:640px;aspect-ratio:1;position:relative;flex:none;border:1px solid #8c79577a;border-radius:2px;box-shadow:inset 0 0 18px #7f6b4333,0 3px 10px #70583218;overflow:hidden}
+#shell .beIsland .beAtlasChart canvas.beAtlasMap{width:100%;height:100%;aspect-ratio:1;visibility:visible;touch-action:manipulation;cursor:crosshair}
+#shell .beIsland .beIslandAtlas button{background:#f6e8c6ab;border:1px solid #9a825a66;color:#5d482d;min-height:38px;border-radius:9px;padding:8px 13px;margin:0;box-shadow:none;font:inherit;cursor:pointer}
+#shell .beIsland .beIslandAtlas .beAtlasIslandLabel{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);background:#f6e6b8e8;white-space:nowrap;box-shadow:0 2px 7px #66523933}
+#shell .beIsland .beAtlasInfo{display:flex;flex-direction:column;align-items:start;gap:9px;min-width:0;width:min(100%,450px)}
+#shell .beIsland .beAtlasInfo p{margin:0;font-size:14px;line-height:1.45}
+#shell .beIsland .beAtlasInfo small,.beAtlasLegend{font-size:12px;color:#746044;line-height:1.5}
+#shell .beIsland .beAtlasUnknown{border-top:1px dashed #937d5a80;padding-top:10px;opacity:.7}
+#shell .beIsland .beAtlasStatus{color:#765e3e;min-height:2.8em}
+#shell .beIsland .beAtlasFooter{text-align:center;flex:none}
+#shell .beIsland[data-island-landscape="true"] .beIslandAtlas{overflow:auto;gap:8px}
+#shell .beIsland[data-island-landscape="true"] .beAtlasBody{flex-direction:row;align-items:center;min-height:220px}
+#shell .beIsland[data-island-landscape="true"] .beAtlasChart{width:min(55%,calc(100% - 200px));max-width:calc(100dvh - 105px)}
+#shell[data-island-rotated="true"] .beIsland[data-island-landscape="true"] .beAtlasChart{max-width:calc(100dvw - 105px)}
+#shell .beIsland[data-island-landscape="true"] .beAtlasInfo{width:34%;max-width:300px}
+#shell .beIsland .beAtlasBody{flex:1 0 auto}
+#shell .beIsland:not([data-island-landscape="true"]) .beAtlasChart{width:min(100%,51vh)}
+#shell[data-island-rotated="true"] .beIsland:not([data-island-landscape="true"]) .beAtlasChart{width:min(100%,51vw)}

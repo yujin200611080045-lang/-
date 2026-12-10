@@ -42,7 +42,7 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
  const progress=overlay.querySelector('progress'),panel=hud.querySelector('.beHarvestPanel'),toast=hud.querySelector('[role="status"]');
  const floaters=new Map();
  let progressTarget=null,highlightTimer=0,noticeTimer=0;
- let mode='browse',open='',recipeId='plank',crafting=false,collecting=false,ready=true;
+ let expanded=false,mode='browse',open='',recipeId='plank',crafting=false,collecting=false,ready=true;
  let craftQuantity=1,lastCraft=null,queue=[];
  const canvas=stage.querySelector('canvas');
  const lasso=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -230,6 +230,8 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
   panel.setAttribute('aria-busy',String(crafting));
   for(const button of hud.querySelectorAll('[data-tab]')){
    const tab=button.dataset.tab;
+   button.hidden=tab!=='browse'&&!expanded;
+   if(tab==='browse'){button.setAttribute('aria-expanded',String(expanded));button.setAttribute('aria-label',expanded?'收起工具栏':'展开工具栏')}
    if(tab==='browse'||tab==='harvest'||tab==='area')button.setAttribute('aria-pressed',String(mode===tab));
    else button.setAttribute('aria-expanded',String(open===tab));
   }
@@ -276,11 +278,12 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
   const tab=button.dataset.tab;
   if(tab==='build'){
    if(collecting)return;
-   close();mode='browse';
+   close();mode='browse';expanded=false;
    scene.setHarvestMode(false);stage.classList.remove('beIslandHarvesting');render();
    openBuild();return;
   }
-  if(tab==='browse'||tab==='harvest'||tab==='area'){
+  if(tab==='browse'){expanded=!expanded;close();mode='browse';scene.setHarvestMode(false);stage.classList.remove('beIslandHarvesting');render();return}
+  if(tab==='harvest'||tab==='area'){
    close();
    mode=tab;
    scene.setHarvestMode(mode==='harvest'||mode==='area');
@@ -310,7 +313,8 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
   if(event.target.hasAttribute('data-quantity-range'))panel.querySelector('[data-quantity]').value=event.target.value;
   if(event.target.matches('[data-quantity],[data-quantity-range]'))craftDetails();
  },{signal});
+ canvas.addEventListener('click',()=>{if(mode==='browse'&&!open&&expanded){expanded=false;render()}},{signal});
  render();
- return {clear:close,setReady(value){ready=value;if(!ready){input.cancel();resetArea()}}};
+ return {clear(){close();if(mode==='browse'){expanded=false;render()}},setReady(value){ready=value;if(!ready){input.cancel();resetArea()}}};
 }
 
