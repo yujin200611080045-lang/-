@@ -40,10 +40,10 @@ export async function startPhoneAccount(shell) {
    <form>
     <label>用户名<input name="username" autocomplete="username" autocapitalize="none" required maxlength="32"></label>
     <label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
-    <label class="phone-invite" hidden>邀请码<input name="invite" autocomplete="off" autocapitalize="none" spellcheck="false" disabled></label>
+    <label class="phone-invite" hidden>购买激活码 / 邀请码<input name="invite" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" disabled></label>
     <p role="status"></p>
     <button type="submit">登录</button>
-    <button type="button" class="phone-switch">用邀请码注册</button>
+    <button type="button" class="phone-switch">激活购买资格</button>
    </form>
   </section>`;
   const form=shell.querySelector('form');
@@ -57,9 +57,11 @@ export async function startPhoneAccount(shell) {
    invite.disabled=!registering;invite.required=registering;
    form.elements.password.autocomplete=registering?'new-password':'current-password';
    submit.textContent=registering?'注册并登录':'登录';
-   toggle.textContent=registering?'已有账号，去登录':'用邀请码注册';
+   toggle.textContent=registering?'已有账号，去登录':'激活购买资格';
    status.textContent='';
   };
+  const sharedCode=location.hash.match(/^#activate=([A-HJ-NP-Z2-9]{8})$/i)?.[1];
+  if(sharedCode){toggle.onclick();invite.value=sharedCode.toUpperCase();history.replaceState(history.state,'',location.pathname+location.search)}
   return new Promise(resolve=>{
    form.onsubmit=async e=>{
     e.preventDefault();

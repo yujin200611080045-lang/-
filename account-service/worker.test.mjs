@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {handleRequest} from './worker.mjs';
+import {adminHtml,resetHtml} from './admin.mjs';
+function setup(){
+ const sqlite=new DatabaseSync(':memory:');
+ for(const path of ['./schema.sql','../social-service/schema.sql'])sqlite.exec(readFileSync(new URL(path,import.meta.url),'utf8'));
+ const db={prepare(query){return {bind(...args){const s=sqlite.prepare(query);return {first:()=>s.get(...args),all:()=>({results:s.all(...args)}),run:()=>({meta:{changes:s.run(...args).changes}})}}}},async batch(statements){sqlite.exec('BEGIN');try{for(const s of statements)s.run();sqlite.exec('COMMIT')}catch(e){sqlite.exec('ROLLBACK');throw e}}};
+ const objects=new Map(),storage={put:async(k,v)=>objects.set(k,v),get:async k=>objects.has(k)?{text:async()=>objects.get(k)}:null,delete:async k=>objects.delete(k)};
+ const admin='a'.repeat(64),env={DB:db,SNAPSHOTS:storage,CODE_SECRET:'s'.repeat(64),ADMIN_TOKEN:admin,PHONE_ORIGINS:'https://phone.example',PHONE_URL:'https://phone.example/lab.html'};
+ const call=async(path,{method='GET',token,body,raw,revision,origin,ip='test'}={})=>{
+  const headers={'CF-Connecting-IP':ip};if(token)headers.Authorization='Bearer '+token;if(revision!==undefined)headers['X-Be-Revision']=String(revision);if(origin)headers.Origin=origin;if(body||raw)headers['Content-Type']='application/json';
+  const r=await handleRequest(new Request('https://server.test'+path,{method,headers,body:raw??(body?JSON.stringify(body):undefined)}),env);
+  return {status:r.status,...await r.json()};
+ };
+ const adminPost=(path,body)=>call('/admin/api/'+path,{method:'POST',token:admin,body});
+ const register=(invite,u='player_one')=>call('/register',{method:'POST',body:{username:u,password:'strong password 123',invite}});
+ return {call,adminPost,register,admin,sqlite,objects,env};
+}
+test('admin and reset page scripts are syntactically valid',()=>{for(const html of [adminHtml,resetHtml])new vm.Script(html.match(/<script>([\s\S]*)<\/script>/)[1]);assert.match(adminHtml,/退款撤销/)});
+test('bulk orders are one-time, duplicates do not mint codes, code cannot be reused',async()=>{
+ const {call,adminPost,register,sqlite}=setup();
+ assert.equal((await call('/admin/api/orders')).status,401);
+ const batch=await adminPost('import',{orders:[{orderNo:'ORDER-1'},{orderNo:'ORDER-2',buyerRef:'备注'}]});
+ assert.equal(batch.status,200);const [a,b]=batch.issued;
+ assert.match(a.activationCode,/^[A-HJ-NP-Z2-9]{8}$/);assert.notEqual(a.activationCode,b.activationCode);assert.equal(a.activationLink,'https://phone.example/lab.html#activate='+a.activationCode);
+ assert.equal((await adminPost('import',{orders:[{orderNo:'ORDER-1'}]})).issued[0].existing,true);
+ assert.equal((await register('AAAAAAAA')).status,403);
+ const u=await register(a.activationCode);
+ assert.equal(u.status,201);assert.equal(u.owner,false);assert.ok(u.id);assert.equal(u.token.length,64);
+ assert.equal((await register(a.activationCode,'other')).status,403);
+ assert.ok(!JSON.stringify(sqlite.prepare('SELECT * FROM be_licenses').all()).includes(a.activationCode));
+ const login=await call('/login',{method:'POST',body:{username:'player_one',password:'strong password 123'}});
+ assert.equal(login.status,200);assert.equal(login.id,u.id);
+ assert.equal((await call('/session',{token:login.token})).id,u.id);
+ assert.equal((await call('/invite',{method:'POST',token:u.token})).status,403);
+ assert.equal((await call('/session',{token:u.token,origin:'https://attacker.test'})).status,403);
+});
+test('refund instantly blocks old sessions, snapshots, login and social, restore preserves data but not old tokens',async()=>{
+ const {call,adminPost,register,objects}=setup();const {issued:[order]}=await adminPost('import',{orders:[{orderNo:'ORDER-1'}]});const u=await register(order.activationCode);
+ const token=u.token;
+ const raw=JSON.stringify({presets:[{id:'p1'}],cards:[{id:'c1'}],history:[{content:'private'}]});
+ assert.equal((await call('/snapshot',{token})).raw,null);
+ assert.equal((await call('/snapshot',{method:'PUT',token,raw,revision:0})).revision,1);
+ assert.equal((await call('/snapshot',{method:'PUT',token,raw,revision:0})).status,409);
+ assert.equal((await call('/snapshot',{method:'PUT',token,raw:JSON.stringify({presets:[{savedKey:'secret'}],cards:[]}),revision:1})).status,400);
+ assert.equal((await call('/social/state',{token})).status,200);
+ assert.equal((await adminPost('action',{ids:[order.id],action:'disable-social'})).status,200);
+ assert.equal((await call('/social/state',{token})).status,403);
+ assert.equal((await call('/snapshot',{token})).raw,raw);
+ await adminPost('action',{ids:[order.id],action:'enable-social'});
+ await adminPost('action',{ids:[order.id],action:'refund'});
+ for(const path of ['/session','/snapshot','/social/state'])assert.equal((await call(path,{token})).status,401);
+ assert.equal((await call('/login',{method:'POST',body:{username:'player_one',password:'strong password 123'}})).status,401);
+ assert.equal(objects.size,1);
+ await adminPost('action',{ids:[order.id],action:'restore'});
+ assert.equal((await call('/session',{token})).status,401);
+ const again=await call('/login',{method:'POST',body:{username:'player_one',password:'strong password 123'}});
+ assert.equal(again.id,u.id);assert.equal((await call('/snapshot',{token:again.token})).raw,raw);
+ const reset=(await adminPost('action',{ids:[order.id],action:'reset'})).records[0].resetCode;
+ assert.equal((await call('/password-reset',{method:'POST',body:{code:reset,password:'new password 123'}})).status,200);
+ assert.equal((await call('/session',{token:again.token})).status,401);
+ assert.equal((await call('/password-reset',{method:'POST',body:{code:reset,password:'new password 456'}})).status,403);
+ assert.equal((await call('/login',{method:'POST',body:{username:'player_one',password:'new password 123'}})).status,200);
+});
+test('freeze and refund pending orders invalidate their code; restored pending order requires renewed code',async()=>{
+ const {adminPost,register}=setup();const {issued:[order]}=await adminPost('import',{orders:[{orderNo:'PENDING'}]});
+ const result=await adminPost('action',{ids:[order.id],action:'reissue'});const next=result.records[0].activationCode;
+ assert.equal((await register(order.activationCode)).status,403);
+ await adminPost('action',{ids:[order.id],action:'freeze'});assert.equal((await register(next)).status,403);
+ const fresh=(await adminPost('action',{ids:[order.id],action:'restore'})).records[0].activationCode;assert.equal((await register(fresh)).status,201);
+});
+test('admin legacy import preserves original account ID and cloud revision, refuses overwrite, requires new password',async()=>{
+ const {call,adminPost}=setup();
+ const raw=JSON.stringify({presets:[{id:'p1'}],cards:[{id:'old-card'}],history:[{content:'existing conversation'}]});
+ const payload={id:'legacy-id-22',username:'legacyuser',orderNo:'OLD-ORDER',revision:7,raw,owner:true};
+ assert.equal((await call('/admin/api/migrate',{method:'POST',body:payload})).status,401);
+ const newAccount=await adminPost('migrate',payload);assert.equal(newAccount.status,200);assert.equal(newAccount.id,'legacy-id-22');
+ assert.equal((await adminPost('migrate',payload)).status,409);
+ assert.equal((await call('/password-reset',{method:'POST',body:{code:newAccount.resetCode,password:'new password 123'}})).status,200);
+ const login=await call('/login',{method:'POST',body:{username:'legacyuser',password:'new password 123'}});
+ assert.equal(login.owner,true);assert.equal(login.id,'legacy-id-22');assert.equal(login.revision,7);
+ assert.deepEqual(await call('/snapshot',{token:login.token}),{status:200,revision:7,raw});
+});
