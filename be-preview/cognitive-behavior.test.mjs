@@ -9,7 +9,7 @@ function commit(id,index,reply,context,parse='ok'){
 }
 commit('first',0,'好，你慢慢想。',core.prepare(hub,scope,'我想先想想',time,0).context);
 let plan=core.reflectionPlan(hub,scope,true);
-hub=core.commitReflection(hub,scope,plan,{id:'review1',time,raw:JSON.stringify({summary:'一次交流',self_review:{assessment:'learning',insight:'不用猜测',nextAction:'先确认对方意愿',sourceIds:['first']},belief_ops:[]})});
+hub=core.commitReflection(hub,scope,plan,{id:'review1',time,raw:JSON.stringify({summary:'一次交流',self_review:{assessment:'learning',insight:'不用猜测',nextAction:'先确认对方意愿',sourceIds:['first']},other_cognition_ops:[],belief_ops:[]})});
 let ctx=core.prepare(hub,scope,'我想先想想',time,1).context;
 assert.equal(ctx.selfReviews[0].id,'review1');
 assert.equal(behaviorMessages(ctx,'我想先想想').length,2);
@@ -39,7 +39,7 @@ assert.ok(reflectionMessages(plan)[0].content.includes('behavior_feedback'));
 const feedback={sourceEventId:'second',assessment:'aligned',quote:'你想之后再聊吗',observation:'实际询问了交流意愿',nextAdjustment:'根据对方回答尊重节奏'};
 assert.equal(parseBehaviorFeedback([{...feedback,quote:'虚构回复'}],plan.events).length,0);
 assert.equal(parseBehaviorFeedback([{...feedback,sourceEventId:'first'}],plan.events).length,0);
-hub=core.commitReflection(hub,scope,plan,{id:'review2',time,raw:JSON.stringify({summary:'执行了策略',belief_ops:[],behavior_feedback:[feedback,{...feedback}]})});
+hub=core.commitReflection(hub,scope,plan,{id:'review2',time,raw:JSON.stringify({summary:'执行了策略',other_cognition_ops:[],belief_ops:[],behavior_feedback:[feedback,{...feedback}]})});
 assert.equal(StateStore.read(hub,scope).state.behaviorFeedback.length,1);
 ctx=core.prepare(hub,scope,'继续',time,2).context;
 assert.equal(ctx.behaviorFeedback[0].assessment,'aligned');

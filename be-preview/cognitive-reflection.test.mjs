@@ -9,7 +9,7 @@ for(let i=0;i<10;i++){
 }
 const plan=core.reflectionPlan(hub,scope);assert.equal(plan.sourceEventIds.length,10);
 assert.equal(reflectionMessages(plan).length,2);
-const raw=JSON.stringify({summary:'一次持续交流',self_review:{assessment:'learning',insight:'我可以先询问而不是猜测',nextAction:'先询问对方意愿',sourceIds:['e1']},memory_candidate:{text:'对方持续回应交流',basis:'一次对话',sourceIds:['e1','e2']},belief_ops:[{action:'create',scope:'person',text:'她有时愿意交流',basis:'积极回应',confidence:60,sourceIds:['e1']},{action:'create',scope:'self',text:'无根据',basis:'错误引用',sourceIds:['fake']}]});
+const raw=JSON.stringify({summary:'一次持续交流',self_review:{assessment:'learning',insight:'我可以先询问而不是猜测',nextAction:'先询问对方意愿',sourceIds:['e1']},memory_candidate:{text:'对方持续回应交流',basis:'一次对话',sourceIds:['e1','e2']},other_cognition_ops:[],belief_ops:[{action:'create',scope:'person',text:'她有时愿意交流',basis:'积极回应',confidence:60,sourceIds:['e1']},{action:'create',scope:'self',text:'无根据',basis:'错误引用',sourceIds:['fake']}]});
 hub=core.commitReflection(hub,scope,plan,{id:'reflection',time:'2026-01-01T01:00:00Z',raw});
 let b=StateStore.read(hub,scope);assert.equal(b.state.beliefs.length,1);assert.equal(b.state.explicitSignals.length,10);assert.equal(b.state.selfReviews.length,1);assert.equal(b.state.selfReviews[0].sourceIds[0],'e1');assert.equal(b.state.memory.length,1);assert.deepEqual(b.state.beliefs[0].evidence[0].sourceIds,['e1']);assert.equal(core.reflectionPlan(hub,scope,true),null);assert.equal(core.commitReflection(hub,scope,plan,{id:'dup',time:new Date().toISOString(),raw}),hub);
 const next=core.prepare(hub,scope,'交流',new Date().toISOString(),11);assert.equal(next.context.beliefs.length,1);assert.equal(next.context.selfReviews.length,1);assert.equal(next.context.explicitSignals.length,6);assert.ok(next.instruction.includes('尊重边界'));
@@ -30,7 +30,7 @@ const plan2=core.reflectionPlan(h,scope2,true);
 assert.deepEqual(plan2.prior.relationshipAxes.map(x=>x.label),['熟悉程度','好感浓度']);
 assert.ok(reflectionMessages(plan2)[0].content.includes('relationship_delta'));
 h=core.commitReflection(h,scope2,plan2,{id:'review',time:'2026-01-01T00:02:00Z',raw:JSON.stringify({
- summary:'互通姓名',self_review:{assessment:'consistent',insight:'尊重当前关系',nextAction:'维持自然交流',sourceIds:['observed']},belief_ops:[],
+ summary:'互通姓名',self_review:{assessment:'consistent',insight:'尊重当前关系',nextAction:'维持自然交流',sourceIds:['observed']},other_cognition_ops:[],belief_ops:[],
  relationship_delta:[{label:'熟悉程度',delta:10,reason:'知道姓名',sourceIds:['observed']},{label:'好感浓度',delta:30,reason:'无证据',sourceIds:['fake']},{label:'恋爱身份',delta:30,reason:'不允许的新维度',sourceIds:['observed']}],
  mood_delta:[{label:'平静',delta:3,reason:'稳定交流',sourceIds:['observed']}]
 })});

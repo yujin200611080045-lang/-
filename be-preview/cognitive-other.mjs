@@ -1,0 +1,63 @@
+// Scoped, evidence-bound impressions of the current interlocutor, not a relationship score.
+export const otherCategories={interest:'兴趣爱好',habits:'生活习惯',life:'生活与经历',values:'价值观与思维方式',personality:'性格与表达',needs:'需求与偏好',boundaries:'界限与相处方式'};
+const clip=(x,n=240)=>typeof x==='string'?x.trim().slice(0,n):'';
+const normalized=x=>clip(x,50).replace(/\s+/g,'').toLowerCase();
+const kinds=['reported','observed','inferred'];
+const cap=kind=>kind==='inferred'?60:kind==='reported'?85:90;
+const confidence=(kind,n)=>Math.max(0,Math.min(cap(kind),Number.isFinite(n)?Math.round(n):kind==='inferred'?40:65));
+export function otherEvidence(events){
+ return events.flatMap(e=>{
+  const messages=(e.observed??[]).filter(x=>x.actor==='mask'&&clip(x.text)).slice(0,8).map(x=>clip(x.text,400));
+  return messages.length?[{id:e.id,time:e.time,messages}]:[];
+ });
+}
+export function parseOtherOps(raw,plan){
+ const events=new Map((plan.otherEvidence??[]).map(e=>[e.id,e])),existing=new Map((plan.otherProfile??[]).map(row=>[row.id,row])),used=new Set();
+ return (Array.isArray(raw)?raw.slice(0,8):[]).flatMap(row=>{
+  if(!row||!['create','support','revise','challenge','resolve'].includes(row.action))return [];
+  const old=existing.get(row.id);
+  const category=row.action==='create'?row.category:old?.category;
+  if(!Object.hasOwn(otherCategories,category)||row.action!=='create'&&(!old||old.status==='resolved'))return [];
+  const evidence=(Array.isArray(row.evidence)?row.evidence.slice(0,3):[]).flatMap(ref=>{
+   const event=events.get(ref?.eventId),quote=clip(ref?.quote,160);
+   return event&&quote&&event.messages.some(message=>message.includes(quote))?[{eventId:event.id,quote}]:[];
+  });
+  if(!evidence.length)return [];
+  const topic=row.action==='create'?clip(row.topic,45):old.topic;
+  const key=row.action==='create'?category+':'+normalized(topic):row.id;
+  if(!topic||used.has(key))return [];
+  const claim=clip(row.text,240),basis=clip(row.basis,240),kind=kinds.includes(row.kind)?row.kind:null;
+  if(!basis||(['create','revise'].includes(row.action)&&(!claim||!kind)))return [];
+  used.add(key);
+  return [{action:row.action,id:row.id,category,topic,text:claim,kind:kind??old?.kind,basis,confidence:confidence(kind??old?.kind,row.confidence),evidence}];
+ });
+}
+export function evolveOtherProfile(rows,event){
+ let next=rows.slice();
+ for(const [index,op] of (event.otherOps??[]).entries()){
+  const evidence=op.evidence.map(ref=>({...ref,reflectionId:event.id,action:op.action,basis:op.basis}));
+  if(op.action==='create'){
+   if(next.some(row=>row.category===op.category&&normalized(row.topic)===normalized(op.topic)&&row.status!=='resolved'))continue;
+   next.push({id:event.id+'-other-'+index,category:op.category,topic:op.topic,text:op.text,kind:op.kind,confidence:op.confidence,status:'active',evidence,revisions:[],updatedAt:event.time});
+   continue;
+  }
+  const i=next.findIndex(row=>row.id===op.id&&row.status!=='resolved');if(i<0)continue;
+  const old=next[i],newEvidence=evidence.filter(ref=>!old.evidence.some(prior=>prior.eventId===ref.eventId));
+  if(!newEvidence.length)continue;
+  const revision=op.action==='revise'||op.action==='resolve';
+  next[i]={...old,evidence:[...old.evidence,...newEvidence].slice(-16),updatedAt:event.time,
+   confidence:op.action==='support'?confidence(old.kind,old.confidence+4):op.action==='challenge'?confidence(old.kind,old.confidence-12):op.action==='revise'?op.confidence:old.confidence,
+   ...(op.action==='revise'?{text:op.text,kind:op.kind,status:'active'}:op.action==='challenge'?{status:'contested'}:op.action==='resolve'?{status:'resolved'}:{}),
+   ...(revision?{revisions:[...old.revisions,{text:old.text,kind:old.kind,confidence:old.confidence,status:old.status,reflectionId:event.id,time:event.time}].slice(-12)}:{})};
+ }
+ return next.slice(-100);
+}
+export function recallOtherProfile(rows,query,max=5){
+ const active=rows.filter(r=>r.status!=='resolved');
+ const q=clip(query,1000),score=r=>Array.from(new Set(Array.from(r.topic+r.text))).filter(c=>q.includes(c)).length;
+ const ranked=active.slice().sort((a,b)=>score(b)-score(a)||String(b.updatedAt).localeCompare(String(a.updatedAt)));
+ const chosen=[],categories=new Set();
+ for(const r of ranked)if(!categories.has(r.category)&&chosen.length<max){chosen.push(r);categories.add(r.category)}
+ for(const r of ranked)if(!chosen.includes(r)&&chosen.length<max)chosen.push(r);
+ return chosen.map(r=>({id:r.id,category:r.category,topic:r.topic,text:r.text,kind:r.kind,confidence:r.confidence,status:r.status}));
+}
