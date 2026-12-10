@@ -37,16 +37,26 @@ for(const heading of [0,Math.PI/2,Math.PI,-.73]){
  const audit=auditPairSpace(aa);
  if(delta.x<.24||Math.abs(delta.z)>.055||Math.abs(delta.y)>.06||cheek>.025||audit.heads>headContactLimit(spec.motion))throw Error('Rear cheek alignment '+JSON.stringify({heading,delta:delta.toArray(),cheek,audit}));
  if(['left','right'].some(side=>Math.max(front.bodyPenetration(side,back.space,true),back.bodyPenetration(side,front.space,true))>.006))throw Error('Rear embrace arm intersects partner torso');
- console.log('Rear cheek contact '+heading.toFixed(2)+': '+cheek.toFixed(3)+' m; lateral, not rear-skull contact');
+ // Three active arms: two embracing and one supporting the forearm.
+ const active=[back.armGeometry('left'),back.armGeometry('right'),front.armGeometry('left')];
+ if(active.some(g=>g.flex<.35||g.flex>2.15||g.wristBend>.55||g.elbow.y>g.shoulder.y+.005))throw Error('Rear embrace anatomical joint limit');
+ const palms=['left','right'].map(side=>aa[0].group.worldToLocal(back.palmFrame(side).palm));
+ if(palms[0].z<.05||palms[1].z>-.05||palms[0].y>.65||palms[1].y>.65)throw Error('Rear embrace lost separate lower-torso routes');
+ console.log('Rear cheek contact '+heading.toFixed(2)+': '+cheek.toFixed(3)+' m; active arm wrist angles '+active.map(g=>(g.wristBend*180/Math.PI).toFixed(1)).join(', ')+'°');
+
 }
 // During approach and release the lateral head alignment must precede the
 // closing of the torso gap; otherwise the heads can intersect transiently.
-for(const t of [0,.15,.3,.45,.6,.75,.9,1.05,3.2,3.4,3.6,3.75]){
+for(const t of [0,.15,.3,.45,.5,.6,.7,.75,.8,.9,1,1.05,1.1,1.2,1.35,3.2,3.3,3.4,3.5,3.6,3.75]){
  const pose='背后拥抱',spec=pairSpec(pose),p=trialFormation({x:0,z:0,feet:0,yaw:0},[1.063,1.063],{pose,heading:0,spacing:1},t),aa=p.map(p=>actor(p.x,p.z,p.yaw));
  applyPairPose(aa,spec,t,trialWeight(pose,t));const audit=auditPairSpace(aa);
  if(audit.heads>headContactLimit(spec.motion))throw Error('Rear transition head overlap '+JSON.stringify({t,audit}));
+ for(const a of aa)for(const side of ['left','right']){
+  const r=a.rig(),g=r.armGeometry(side),other=aa.find(p=>p!==a).rig();
+  if(g.wristBend>.65||g.flex>2.20||r.bodyPenetration(side,other.space,true)>.009)throw Error('Rear transition arm joint/torso collision '+JSON.stringify({t,side,wrist:g.wristBend,flex:g.flex,depth:r.bodyPenetration(side,other.space,true)}));
+ }
 }
-console.log('Rear embrace approach/release head envelope checks passed.');
+console.log('Rear embrace approach/release head, arm and wrist envelope checks passed.');
 // Exercise the live arm solver over consecutive frames, with a fresh base
 // animation pose each time, as in character-3d.tick. The cached route is safe to
 // reuse only for this formation; repeated frames must not rescan the grid.

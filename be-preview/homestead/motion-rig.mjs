@@ -96,7 +96,7 @@ export function createMotionRig(root,bones,rest){
   const normal=forward.clone().cross(across).normalize().multiplyScalar(side==='left'?1:-1);
   return {wrist,forward,normal,palm:wrist.clone().lerp(knuckle,.48).addScaledVector(normal,.008)};
  }
- function palmContact(side,target,direction,normal,weight=1,pole=null,refine=true,lockPole=false){
+ function palmContact(side,target,direction,normal,weight=1,pole=null,refine=true,lockPole=false,anatomical=false){
   const r=handRig[side],frame=palmFrame(side);if(!frame)return {error:Infinity};
   const from=planeFrame(frame.forward,frame.normal),to=planeFrame(direction,normal);if(!from||!to)return {error:Infinity};
   const delta=to.multiply(from.invert()),goal=r.hand.getWorldQuaternion(q()).premultiply(delta);
@@ -110,11 +110,24 @@ export function createMotionRig(root,bones,rest){
   let best=preferred,cost=Infinity;const wish=direction.clone().normalize();
   for(const f of lockPole?[0]:[0,.2,.4,.6,.8,1]){const p=preferred.clone().lerp(wish.clone().negate(),f);p.addScaledVector(axis,-p.dot(axis));if(p.lengthSq()<.001)continue;p.normalize();const fore=axis.clone().multiplyScalar(reach-along).addScaledVector(p,-height).normalize(),bend=fore.angleTo(wish),value=bend+f*.18+Math.max(0,-p.dot(preferred))*.55;if(value<cost){cost=value;best=p}}
   solveArm(r.upper,r.lower,r.hand,wrist,best,weight,localAxis(0,0,1));
+  // Transfer axial palm rotation to the forearm (pronation/supination),
+  // instead of twisting the wrist joint as if it were a ball joint.
+  let wristRoll=0;
+  if(anatomical){
+   const natural=palmFrame(side),fore=natural.wrist.clone().sub(r.lower.getWorldPosition(v())).normalize();
+   const wanted=normal.clone().addScaledVector(fore,-normal.dot(fore)).normalize(),current=natural.normal.clone().addScaledVector(fore,-natural.normal.dot(fore)).normalize();
+   if(wanted.lengthSq()>.5&&current.lengthSq()>.5){
+    const roll=Math.atan2(fore.dot(current.clone().cross(wanted)),current.dot(wanted)),turn=clamp(roll,-1.40,1.40)*weight;
+    wristRoll=Math.abs(roll-turn);
+    const rotated=r.lower.getWorldQuaternion(q()).premultiply(q().setFromAxisAngle(fore,turn));
+    r.lower.quaternion.copy(r.lower.parent.getWorldQuaternion(q()).invert().multiply(rotated));r.lower.updateWorldMatrix(false,true);
+   }
+  }
   const local=r.hand.parent.getWorldQuaternion(q()).invert().multiply(goal);r.hand.quaternion.slerp(local,clamp(weight,0,1));r.hand.updateWorldMatrix(false,true);
   const now=palmFrame(side),fore=now.wrist.clone().sub(r.lower.getWorldPosition(v())).normalize();
   const bend=fore.angleTo(now.forward);
   if(refine&&weight>.97&&bend>1.40){const n=normal.clone().normalize(),safe=fore.clone().addScaledVector(n,-fore.dot(n));if(safe.lengthSq()>.01)return palmContact(side,target,direction.clone().normalize().lerp(safe.normalize(),.72),normal,weight,pole,false,lockPole)}
-  return {error:now.palm.distanceTo(target),normalDot:now.normal.dot(normal.clone().normalize()),wristBend:bend};
+  return {error:now.palm.distanceTo(target),normalDot:now.normal.dot(normal.clone().normalize()),wristBend:bend,wristRoll};
  }
  function localHand(side,x,y,z,weight=1){root.updateWorldMatrix(true,true);return contact(side,root.localToWorld(new T.Vector3(x,y,z)),localAxis(side==='left'?-.12:.12,.15,1),weight)}
  function idle(t,gaze,weight=1){rotate('spine',Math.sin(t*1.8)*.009,0,0,weight);rotate('head',Math.sin(t*.73)*.026,Math.sin(t*.51)*.045,0,weight);
@@ -158,8 +171,12 @@ export function createMotionRig(root,bones,rest){
  function halfHeart(side,top,bottom,weight=1,outward=localAxis(side==='left'?1:-1,0,0)){const r=handRig[side],index=['IndexProximal','IndexIntermediate','IndexDistal'].map(k=>bones.get(side+k)),thumb=['ThumbMetacarpal','ThumbProximal','ThumbDistal'].map(k=>bones.get(side+k));if(!r?.hand||index.some(x=>!x)||thumb.some(x=>!x))return;const tip=index[2].getWorldPosition(v()),base=index[0].getWorldPosition(v());const curl=outward.clone().multiplyScalar(.60).add(localAxis(0,1,0));solveLimb(index[0],index[1],index[2],top,curl,weight);solveLimb(thumb[0],thumb[1],thumb[2],bottom,outward.clone().add(localAxis(0,-.20,.05)),weight);
   function tipAim(list,dir){const b=list[2],from=b.getWorldPosition(v()).sub(list[1].getWorldPosition(v())).normalize(),delta=q().setFromUnitVectors(from,dir.normalize()),goal=b.parent.getWorldQuaternion(q()).invert().multiply(b.getWorldQuaternion(q()).premultiply(delta));b.quaternion.slerp(goal,weight);b.updateWorldMatrix(false,true)}
   tipAim(index,outward.clone().negate().add(localAxis(0,-.48,0)));tipAim(thumb,outward.clone().negate().multiplyScalar(.7).add(localAxis(0,-.8,0)));return {index:index[2].getWorldPosition(v()).distanceTo(top),thumb:thumb[2].getWorldPosition(v()).distanceTo(bottom)}}
+ function armGeometry(side){const h=handRig[side],p=palmFrame(side);if(!h?.upper||!h?.lower||!p)return null;
+  const shoulder=h.upper.getWorldPosition(v()),elbow=h.lower.getWorldPosition(v()),wrist=p.wrist,upper=elbow.clone().sub(shoulder).normalize(),fore=wrist.clone().sub(elbow).normalize();
+  return {shoulder,elbow,wrist,palm:p.palm,flex:upper.angleTo(fore),wristBend:fore.angleTo(p.forward),upper};
+ }
  const measure=()=>({shoulderSpan:hand('left')?.shoulder.distanceTo(hand('right')?.shoulder)??.114,headWidth:.382,torsoDepth:.15,armReach:Math.max(hand('left')?.reach??.23,hand('right')?.reach??.23)});
- return {hand,contact,space,poseCache,bodyPenetration:(side,other=space,fullArm=false)=>bodyPenetration(other,space?.points(side,fullArm?true:'forearm')??[]),headPenetration:(side,other=space,arm=true)=>headPenetration(other,space?.points(side,arm)??[]),settleFeet,palmFrame,palmContact,headSurface,torsoSurface,localHand,halfHeart,measure,idle,gesture,rotate,fingers,footContacts,resetFeet,capture,mixPose,head:()=>head?.getWorldPosition(v())??null,shoulder:side=>hand(side)?.shoulder??null,hips:()=>hip?.getWorldPosition(v())??null};
+ return {hand,armGeometry,contact,space,poseCache,bodyPenetration:(side,other=space,fullArm=false)=>bodyPenetration(other,space?.points(side,fullArm?true:'forearm')??[]),headPenetration:(side,other=space,arm=true)=>headPenetration(other,space?.points(side,arm)??[]),settleFeet,palmFrame,palmContact,headSurface,torsoSurface,localHand,halfHeart,measure,idle,gesture,rotate,fingers,footContacts,resetFeet,capture,mixPose,head:()=>head?.getWorldPosition(v())??null,shoulder:side=>hand(side)?.shoulder??null,hips:()=>hip?.getWorldPosition(v())??null};
 }
 // Mood intensity is bounded and depends on several current dimensions, not affection.
 export function expressionFor(state,activity=''){

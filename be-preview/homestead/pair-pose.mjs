@@ -1,5 +1,5 @@
 import * as T from '../park-vendor/three.module.js';
-import {ease} from './motion-rig.mjs?v=9';
+import {ease} from './motion-rig.mjs?v=10';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z), sides=['left','right'];
 const closest=(r,p)=>sides.slice().sort((a,b)=>r.hand(a).shoulder.distanceTo(p)-r.hand(b).shoulder.distanceTo(p))[0];
 const opposite=s=>s==='left'?'right':'left';
@@ -21,11 +21,13 @@ export function cachedRoute(cache,key,formation,settled,fallback,search){
  if(!settled)return {candidates:[fallback],save:()=>{}};
  return {candidates:search(),save:tuple=>{cache[key]={...formation,tuple}}};
 }
-const rearSeed=side=>side==='right'?[-.18,-.07,.025,2,-.8]:[.025,.015,.025,-.65,2.5];
+// The diagonal rear embrace uses two different anatomical routes. The near
+// arm comes around the front; the far arm wraps across the recipient's back.
+const rearSeed=side=>side==='right'?[.030,-.053,-.063,-.6,0,-1,-2]:[.041,-.068,0,0,.9,1,.5];
 function* rearCandidates(side){
+ const [x,y,z,dy,dz,px,pz]=rearSeed(side);
  yield rearSeed(side);
- const xs=side==='right'?[-.18,-.21,-.15]:[-.015,.025,.055,.085];
- for(const x of xs)for(const z of [.025,0,.05])for(const y of (side==='right'?[-.07,-.10,-.04]:[.015,-.025,-.055]))for(const pz of (side==='right'?[2,-.6]:[-.65,.25]))yield [x,y,z,pz,side==='right'?-.8:2.5]
+ for(const dx of [0,.012,-.012])for(const h of [0,-.012,.012])for(const depth of [0,side==='right'?-.012:.012])for(const down of [dy,dy-.25])yield [x+dx,y+h,z+depth,down,dz,px,pz];
 }
 function* hugCandidates(first){yield first;for(const x of [.045,.075,.10,.125,.15])for(const y of [-.07,-.04,-.015,.015,.04])for(const z of [-.04,.02,.055,.10])for(const pz of [-2,-.6,.6,2])yield [x,y,z,pz]}
 function* patCandidates(first){yield first;for(const dy of [.005,-.015,.025,-.035,-.05])for(const dz of [.0,-.025,-.05,.025,.05,.08])for(const gap of [.020,.035,.050])for(const py of [-.5,0])yield [dy,dz,gap,py]}
@@ -73,31 +75,46 @@ function rearEmbrace(actors,t,w){
  const [front,back]=actors,fr=front.rig(),br=back.rig(),closed=ease((t-.12)/.8),errors=[];
  // The rear head moves beside the front cheek, not into the back of the
  // skull. The initial lateral stance and opposing yaw keep both faces visible.
- const align=t<1?ease(t/.32):ease(w/.65);
+ const align=t<1?ease(t/.32):ease(w/.22);
  const armWeight=w*w*ease((t-.44)/.45);
  fr.rotate('spine',.047,0,.083,align);fr.rotate('neck',0,0,.197,align);fr.rotate('head',.015,.565,-.129,align);
  br.rotate('spine',.551,0,-.299,align);br.rotate('neck',-.451,0,0,align);br.rotate('head',-.182,-.407,0,align);
+ // Let the recipient's near arm bend forward at the shoulder/elbow, not
+ // at the wrist. Their far hand retains the relaxed idle articulation.
+
  for(const side of sides){
-  const s=side==='left'?1:-1,original=br.capture();
+  const far=side==='right',s=far?-1:1,original=br.capture();
   let best=Infinity,bestPose=null,bestError=Infinity,bestTuple=null;
   const route=cachedRoute(br.poseCache,'rear-'+side,formationKey(back,front),armWeight>.95&&closed>.99,rearSeed(side),()=>rearCandidates(side));
   for(const tuple of route.candidates){
-   const [x,y,z,pz,px]=tuple;br.mixPose(original,0);
-   const target=fr.torsoSurface('front',s).add(axis(front,s*x,y,z));
-   const open=back.group.localToWorld(V(s*.22,.57,.05));target.lerp(open,1-closed);
-   const e=palm(back,side,target,axis(front,-s*.68,-.12,.72),axis(front,-s*.55,.10,-.82),armWeight,axis(back,px,-.65,pz),'hug');
+   const [x,y,z,dy,dz,px,pz]=tuple;br.mixPose(original,0);
+   if(far)br.rotate('rightShoulder',0,-.30,.06,armWeight);
+   const target=fr.torsoSurface(far?'back':'front',s).add(axis(front,x,y,z));
+   const direction=axis(front,-1,dy,dz),normal=axis(front,far?-.25:-.30,0,far?1:-1);
+   const open=back.group.localToWorld(V(s*.19,.57,.04));target.lerp(open,1-closed);
+   const e=br.palmContact(side,target,direction,normal,armWeight,axis(back,px,-1,pz),false,true,true);
+   br.fingers(side,'hug',armWeight);
    const head=armWeight>.8?Math.max(br.headPenetration(side),br.headPenetration(side,fr.space)):0;
    const body=armWeight>.8?Math.max(br.bodyPenetration(side),br.bodyPenetration(side,fr.space,true)):0;
-   const score=e+Math.max(0,body-.002)*7+head*9+(side==='right'?Math.abs(x+.18):Math.abs(x-.025))*.12+Math.abs(z)*.09;
-   if(score<best){best=score;bestPose=br.capture();bestError=Math.max(e,body*2,head*2);bestTuple=tuple}
-   if(armWeight<.8||body<=.003&&head<=.003&&e<.02)break;
+   const bend=e.wristBend??Math.PI,flex=br.armGeometry(side)?.flex??0,roll=e.wristRoll??0,penalty=Math.max(0,.35-flex,flex-2.15,bend-.52,roll-.30),score=e.error+body*8+head*9+penalty*.4+bend*.015;
+   if(score<best){best=score;bestPose=br.capture();bestError=Math.max(e.error,body*2,head*2,penalty*.08);bestTuple=tuple}
+   if(armWeight<.8||body<=.003&&head<=.003&&e.error<.02&&penalty===0)break;
   }
   if(bestPose){br.mixPose(bestPose,0);route.save(bestTuple)}errors.push(bestError);
  }
- // The front actor's own arms stay forward of the body, rather than twisting
- // to chase the rear actor's wrist through the waist.
- for(const side of sides){const sg=side==='left'?1:-1;fr.localHand(side,sg*(side==='left'?.18:.19),side==='left'?.56:.44,side==='left'?.16:.075,w)}
- // Front actor retains a relaxed arm pose; no forced wrist chase.
+ // Move the receiving arm clear before the two torsos close. Solve the
+ // final support from the natural base, then blend it with that guard pose.
+ const rest=fr.capture(),guardWeight=ease((t-.18)/.32)*ease(w/.60);
+ fr.rotate('leftUpperArm',-.55,0,0,guardWeight);fr.rotate('leftLowerArm',-.40,0,0,guardWeight);
+ const guard=fr.capture(),supportWeight=ease((t-.94)/.35)*ease((w-.65)/.35);
+ if(supportWeight>.001){
+  fr.mixPose(rest,0);
+  const target=br.hand('left').wrist.clone().add(axis(front,-.008,.030,.070));
+  const support=fr.palmContact('left',target,axis(front,0,-1,.8),axis(front,-.2,-.8,-.6),1,axis(front,1,-1,1.5),false,true,true);
+  fr.fingers('left','hug',1);
+  if(support.error>.025||support.wristBend>.55||support.wristRoll>.30||fr.bodyPenetration('left',br.space,true)>.006||fr.bodyPenetration('left')>.006)fr.mixPose(guard,0);
+  else fr.mixPose(guard,supportWeight);
+ }
  return Math.max(...errors);
 }
 function embrace(actors,motion,t,w){

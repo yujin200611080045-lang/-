@@ -1,8 +1,8 @@
 import {pairSpacing,pairStagger} from './pair-spacing.mjs?v=6';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {ease} from './motion-rig.mjs?v=9';
+import {ease} from './motion-rig.mjs?v=10';
 import {pairActions,pairSpec} from './pair-catalog.mjs?v=5';
-import {applyPairPose,auditPairSpace,headContactLimit,patReaction} from './pair-pose.mjs?v=12';
+import {applyPairPose,auditPairSpace,headContactLimit,patReaction} from './pair-pose.mjs?v=13';
 export {pairActions};
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function pairTracks(origin,yaw,spacing,length){const f={x:Math.sin(yaw),z:Math.cos(yaw)},s={x:Math.cos(yaw),z:-Math.sin(yaw)};return [0,1].map(i=>[0,length].map(d=>({x:origin.x+s.x*spacing*i+f.x*d,z:origin.z+s.z*spacing*i+f.z*d,feet:origin.feet})))}
