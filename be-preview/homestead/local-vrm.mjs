@@ -2,7 +2,7 @@ import {normalizeSkinMaterials} from './skin-material.mjs';
 import {createFaceController} from './face-texture.mjs?v=3';
 import {actorWalkSpeed,gaitAdvance,gaitStride} from './locomotion.mjs?v=3';
 import {seatedRig,activityArms} from './activity-pose.mjs';
-import {createMotionRig,expressionFor,ease} from './motion-rig.mjs?v=8';
+import {createMotionRig,expressionFor,ease} from './motion-rig.mjs?v=9';
 import {propPose} from './hand-props.mjs';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';

@@ -47,3 +47,12 @@ export function cameraProbe(world,target,distance){
  };
 }
 export function cameraArm(world,target,direction,distance){return cameraProbe(world,target,distance)(direction,distance)}
+
+// A deliberate close pose may end inside the normal walking exclusion radius.
+// Allow a manual step only when it reduces an existing overlap; never allow
+// entering a new occupied capsule or walking further into a peer.
+export function peerBlocksStep(peer, target, radius, from=null){
+ const dist=p=>Math.hypot(peer.x-p.x,peer.z-p.z),next=dist(target);
+ if(Math.abs((peer.feet??peer.y)-target.feet)>=1.1||next>=radius)return false;
+ return !(from&&Math.abs((peer.feet??peer.y)-from.feet)<1.1&&next>dist(from)+1e-7);
+}

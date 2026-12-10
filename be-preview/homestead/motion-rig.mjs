@@ -1,4 +1,4 @@
-import {makePoseSpace,headPenetration,bodyPenetration} from './pose-space.mjs';
+import {makePoseSpace,headPenetration,bodyPenetration} from './pose-space.mjs?v=2';
 // Original procedural layers for the existing VRM humanoid. All directions are
 // model/world-space; no assumption about exporter-local bone rotations.
 import * as T from '../park-vendor/three.module.js';

@@ -1,4 +1,4 @@
-import {cheekContact,peacePose,heartPose} from './pair-pose.mjs?v=8';
+import {cheekContact,peacePose,heartPose} from './pair-pose.mjs?v=9';
 import {pairSpec} from './pair-catalog.mjs?v=4';
 export {photoPoses} from './pair-catalog.mjs?v=4';
 export const expressions=[['auto','自然'],['happy','笑眼'],['shy','害羞'],['surprised','惊喜'],['laugh','大笑'],['neutral','平静']];

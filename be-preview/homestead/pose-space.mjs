@@ -38,13 +38,16 @@ export function makePoseSpace(root,bones){
   for(const {n,d} of planes){const denominator=n.dot(dir),distance=d-n.dot(origin);if(Math.abs(denominator)<1e-8){if(distance<0){lo=Infinity;break}continue}const t=distance/denominator;if(denominator<0)lo=Math.max(lo,t);else hi=Math.min(hi,t)}
   if(Number.isFinite(lo)&&lo<=hi){crown[side]=origin.clone().addScaledVector(dir,hi);jaw[side]=origin.addScaledVector(dir,lo)}
  }
+ const sideBase=modelToHead(V(0,.93,0)),sideX=modelToHead(V(1,.93,0)).sub(sideBase),sideY=modelToHead(V(0,1.93,0)).sub(sideBase),sideZ=modelToHead(V(0,.93,1)).sub(sideBase);
+ const sideSurface=(side,dy,dz)=>{const origin=sideBase.clone().addScaledVector(sideY,dy).addScaledVector(sideZ,dz),dir=sideX.clone().multiplyScalar(side).normalize();let hi=Infinity;for(const {n,d} of planes){const a=n.dot(dir);if(a>1e-8)hi=Math.min(hi,(d-n.dot(origin))/a)}return head.localToWorld(origin.addScaledVector(dir,hi))};
  const center=vertices.reduce((a,p)=>a.add(p),V()).divideScalar(vertices.length),radius=Math.max(...vertices.map(p=>p.distanceTo(center)));
  const localSigned=p=>{const far=p.distanceTo(center)-radius;if(far>.015)return far;let distance=-Infinity;for(const {n,d} of planes){distance=Math.max(distance,n.dot(p)-d);if(distance>.025)return distance}return distance};
  const signed=world=>localSigned(head.worldToLocal(world.clone()));
  const penetration=(points,clearance=.002)=>{head.updateWorldMatrix(true,false);const inverse=head.matrixWorld.clone().invert(),p=V();let depth=0;for(const world of points){p.copy(world).applyMatrix4(inverse);depth=Math.max(depth,clearance-localSigned(p))}return depth};
  const bodySigned=world=>{const p=chest.worldToLocal(world.clone());let d=-Infinity;for(const plane of bodyPlanes)d=Math.max(d,plane.n.dot(p)-plane.d);return d};
  const points=(side,includeArm=false)=>{root.updateMatrixWorld(true);return [...hands[side],...(includeArm==='forearm'?forearms[side]:includeArm?arms[side]:[])].map(({n,i})=>n.getVertexPosition(i,V()).applyMatrix4(n.matrixWorld))};
- return {jaw:side=>jaw[side]?head.localToWorld(jaw[side].clone()):null,crown:side=>crown[side]?head.localToWorld(crown[side].clone()):null,signed,penetration,bodySigned,points,vertices:vertices.length,samples:hands.left.length+hands.right.length+arms.left.length+arms.right.length};
+ const headSamples=vertices.filter((_,i)=>i%9===0);
+ return {headPoints:()=>headSamples.map(p=>head.localToWorld(p.clone())),sideSurface,jaw:side=>jaw[side]?head.localToWorld(jaw[side].clone()):null,crown:side=>crown[side]?head.localToWorld(crown[side].clone()):null,signed,penetration,bodySigned,points,vertices:vertices.length,samples:hands.left.length+hands.right.length+arms.left.length+arms.right.length};
 }
 export function headPenetration(space,points,clearance=.002){if(!space)return 0;return space.penetration(points,clearance)}
 
