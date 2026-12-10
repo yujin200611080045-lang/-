@@ -1,8 +1,9 @@
+import {fixtureLight,rankLights,lampSettings,lampColor} from './light-budget.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {furnitureCatalog,materialChannel,modelUrl} from './furniture-catalog.mjs?v=6';
+import {furnitureCatalog,materialChannel,modelUrl} from './furniture-catalog.mjs?v=7';
 import {localPoint,poseAngle,rotateXZ,worldPoint} from './build-transform.mjs?v=1';
-import {resolvedPlacement} from './furniture-state.mjs?v=27';
+import {resolvedPlacement} from './furniture-state.mjs?v=30';
 
 const loader=new GLTFLoader(),now=()=>performance.now();
 function disposeTemplates(scene){
@@ -130,7 +131,7 @@ export function createFurnitureView(scene,changed){
      const detail=saved?.texture&&saved.texture!=='原材质'?texture(saved.texture):null;
      const overlay=detail&&out.map?detail:null;
      if(detail&&!out.map&&part.geometry.hasAttribute('uv'))out.map=detail;
-     if(name.includes('lamp')&&out.emissive){
+     if(spec.switch==='lamp'&&/lamp|light|bulb|glass|emissive/.test(name)&&out.emissive&&!out.map){
       out.emissive.set('#ffc478');out.userData.furnitureLamp=true;out.emissiveIntensity=row.interaction.on?.47:0;
      }
      let curtain;
@@ -193,7 +194,7 @@ export function createFurnitureView(scene,changed){
    else part.rotation.y=yaw+direction*model.amount*1.34;
   }
   for(const uniform of curtains)uniform.value=model.amount;
-  for(const material of model.materials)if(material.userData.furnitureLamp)material.emissiveIntensity=row.interaction.on?.47:0;
+  for(const material of model.materials)if(material.userData.furnitureLamp){material.emissive.set(lampColor(row.interaction));material.emissiveIntensity=row.interaction.on?.65*lampSettings(row.interaction).brightness:0;}
  }
  function blanketAppearance(model){
   for(const {part,original} of model.covers){
@@ -255,10 +256,10 @@ export function createFurnitureView(scene,changed){
   visibility();changed();
  }
  let activeMotion=false;
- function tick(dt,position,clock,occupiedBeds=new Set()){
+ function tick(dt,position,clock,occupiedBeds=new Set(),outdoorCandidates=[],inside=null){
   let dirty=false;activeMotion=false;
   const motion=lastClock!==clock;lastClock=clock;
-  const candidates=[];
+  const candidates=[...outdoorCandidates];
   for(const model of objects.values()){
    if(!model.root.visible||!model.ready)continue;
    const target=model.row.interaction.on?1:0;
@@ -275,7 +276,13 @@ export function createFurnitureView(scene,changed){
    }
    const enabled=model.row.interaction.on;
    const distance=Math.hypot(position.x-model.root.position.x,position.z-model.root.position.z);
-   if(enabled&&distance<12&&['lamp','fire','flame'].includes(model.spec.switch))candidates.push({model,distance});
+   if(enabled&&distance<17&&['lamp','fire','flame'].includes(model.spec.switch)){
+    const {height,depth,switch:kind}=model.spec,{x,y,z}=model.root.position;
+    const [dx,dz]=rotateXZ(0,kind==='fire'?depth*.41:model.spec.placement==='wall'?depth*.6:0,model.root.rotation.y);
+    const altitude=model.spec.placement==='ceiling'?-.08:height*(kind==='fire'?.29:.87);
+    const light=kind==='lamp'?fixtureLight(model.spec,model.row.interaction):{strength:kind==='fire'?12:4,range:kind==='fire'?5:3,color:'#ff9f60'};
+    candidates.push({...light,x:x+dx,y:y+altitude,z:z+dz,id:model.row.id,priority:inside&&inside.id!==model.local.buildingId?8:0});
+   }
    for(const [i,m] of model.flames.entries()){
     const visible=enabled&&distance<24;
     dirty||=m.visible!==visible;m.visible=visible;
@@ -285,21 +292,15 @@ export function createFurnitureView(scene,changed){
     dirty=true;
    }
   }
-  candidates.sort((a,b)=>a.distance-b.distance||a.model.row.id.localeCompare(b.model.row.id));
+  const selected=rankLights(candidates,position,lightPool.length);
   for(const [i,light] of lightPool.entries()){
-   const item=candidates[i];
-   const prior=light.intensity;light.visible=!!item;
+   const item=selected[i],prior=light.intensity;
+   // Keep the light count stable to avoid shader recompilation on each switch.
+   light.visible=true;
    if(!item){light.intensity=0;dirty||=prior!==0;continue}
-   const {model}=item,{height,depth,switch:kind}=model.spec;
-   const glow=kind==='lamp';
-   const [dx,dz]=rotateXZ(0,kind==='fire'?depth*.41:0,model.root.rotation.y);
-   const altitude=model.spec.placement==='ceiling'?.08:height*(kind==='fire'?.29:.87);
-   const strength=glow?7:kind==='fire'?5+Math.sin(clock*8)*.48:1.55;
-   const {x,y,z}=model.root.position;
-   if(Math.abs(prior-strength)>.001||Math.hypot(light.position.x-x-dx,light.position.y-y-altitude,light.position.z-z-dz)>.01)dirty=true;
-   light.intensity=strength;light.color.set(glow?'#ffdda7':'#ff9f60');
-   light.distance=glow?3.55:kind==='fire'?3.3:2.1;
-   light.position.set(x+dx,y+altitude,z+dz);
+   if(Math.abs(prior-item.strength)>.001||light.position.distanceToSquared({x:item.x,y:item.y,z:item.z})>.0001||light.color.getHexString()!==item.color.slice(1))dirty=true;
+   light.intensity=item.strength;light.color.set(item.color);light.distance=item.range;
+   light.position.set(item.x,item.y,item.z);
   }
   if(++frame%240===0&&packages.size>28){
    const used=new Set([...objects.values()].map(model=>model.row.modelId));if(ghost)used.add(ghost.row.modelId);

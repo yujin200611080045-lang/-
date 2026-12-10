@@ -30,7 +30,7 @@ export function createEnvironment(scene,seed,experimental=false){
     fog.copy(sky).lerp(tmp.set('#ccd8cb'),weather.mist?.45:0);
     ambientColor.set('#95afc6').lerp(tmp.set('#eef5e3'),d);
     sunColor.set('#a5b8e1').lerp(tmp.set(overcast?'#d5e2e5':'#fff3dc'),d).lerp(tmp.set('#ffd1a0'),twilight*.48);
-    amb=.65+1.25*d;light=.18+1.86*d*(overcast?.60:1);
+    amb=.65+1.25*d;light=.28+1.76*d*(overcast?.60:1);
     if(weather.snowing)light*=.8;
     const a=(weather.localHour-6)*Math.PI/12,elevation=Math.max(.22,Math.sin(a));
     sun.position.set(Math.cos(a)*70,25+elevation*70,-35);

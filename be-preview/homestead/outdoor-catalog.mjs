@@ -1,5 +1,16 @@
-export const outdoorCategories={road:'道路',bridge:'桥梁',fence:'围栏',farm:'农业设施',ranch:'牧场设施',garden:'庭院装饰'};
+export const outdoorCategories={road:'道路',bridge:'桥梁',fence:'围栏',farm:'农业设施',ranch:'牧场设施',garden:'庭院装饰',leisure:'休闲',lighting:'照明'};
 export const outdoorCatalog={
+ 'park-bench':{"name": "公园长椅", "category": "garden", "size": [1.65, 1.0862], "height": 1.1599, "scale": 0.825, "asset": "park-bench", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
+ 'park-fountain':{"name": "花园喷泉", "category": "garden", "size": [2.0, 2.0], "height": 0.8, "scale": 0.5, "asset": "park-fountain", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
+ 'park-lantern':{"name": "公园路灯", "category": "lighting", "size": [0.5012, 0.5012], "height": 2.4, "scale": 0.5333333333333333, "asset": "park-lantern", "light": true, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
+ 'post-lantern':{"name": "木质悬挂路灯", "category": "lighting", "size": [0.4364, 1.068], "height": 2.25, "scale": 0.6818181818181819, "asset": "post-lantern", "light": true, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
+ 'yard-light':{"name": "庭院路灯", "category": "lighting", "size": [1.4303, 1.4303], "height": 2.1, "scale": 2.103411733832276, "asset": "yard-light", "light": true, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
+ 'garden-swing':{"name": "花园秋千", "category": "leisure", "size": [2.1311, 1.6329], "height": 2.1, "scale": 0.5327691054806719, "asset": "garden-swing", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
+ 'garden-slide':{"name": "滑梯", "category": "leisure", "size": [1.3116, 2.8076], "height": 1.9, "scale": 0.475, "asset": "garden-slide", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
+ 'garden-seesaw':{"name": "跷跷板", "category": "leisure", "size": [2.3, 5.9742], "height": 1.4189, "scale": 1.4935414074614728, "asset": "garden-seesaw", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
+ 'picnic-blanket':{"name": "野餐垫", "category": "leisure", "size": [1.8, 1.2], "height": 0.0443, "scale": 0.29999990000003335, "asset": "picnic-blanket", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
+ 'picnic-basket':{"name": "野餐篮", "category": "leisure", "size": [0.42, 0.3258], "height": 0.3582, "scale": 0.3465174991337063, "asset": "picnic-basket", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
+ 'monstera':{"name": "龟背竹盆栽", "category": "garden", "size": [0.9133, 1.0037], "height": 0.92, "scale": 0.45132485921853105, "asset": "monstera", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
  dirt:{name:'泥土路',category:'road',color:'#b58e66',cost:{fiber:.32}},
  gravel:{name:'碎石路',category:'road',color:'#b4aa94',cost:{stone:.75}},
  boardwalk:{name:'木板路',category:'road',color:'#bd905f',cost:{plank:1.1}},

@@ -1,7 +1,7 @@
 import {bedMotion} from './bed-motion.mjs';
 import {gaitAdvance} from './locomotion.mjs?v=3';
 import {createSharedAvatar} from './shared-avatar.mjs?v=5';
-import {seatedRig,activityArms,createActivityProp} from './activity-pose.mjs?v=2';
+import {seatedRig,activityArms,createActivityProp} from './activity-pose.mjs?v=3';
 import {createHandProp,propKind} from './hand-props.mjs';
 import {ease} from './motion-rig.mjs?v=10';
 import * as T from '../park-vendor/three.module.js';

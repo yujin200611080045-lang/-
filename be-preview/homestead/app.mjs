@@ -14,17 +14,17 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=66';
+import {mountIsland} from './scene.mjs?v=67';
 import {restoreMochi} from './mochi-device.mjs?v=7';
-import {attachOutdoor} from './outdoor-ui.mjs?v=12';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=32';
+import {attachOutdoor} from './outdoor-ui.mjs?v=13';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=33';
 import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=5';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=2';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
-import {createFurnitureApp} from './furniture-app.mjs?v=14';
-import {reconcileFurniture} from './furniture-state.mjs?v=29';
-import {announce,createBuildingApp} from './build-app.mjs?v=16';
+import {createFurnitureApp} from './furniture-app.mjs?v=15';
+import {reconcileFurniture} from './furniture-state.mjs?v=30';
+import {announce,createBuildingApp} from './build-app.mjs?v=17';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=9';
 
 // Only retain the user-selected File reference in the current phone tab.

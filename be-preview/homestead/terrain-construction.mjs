@@ -2,7 +2,7 @@ import {readTerrainEdits,maxTerrainEdits} from './terrain-edit.mjs?v=3';
 import {createOriginalTerrain} from './original-terrain.mjs?v=3';
 import {describePlan} from './build-plan.mjs?v=5';
 import {siteVolumes,localVolumes,intersectVolumes,canClearPlant} from './build-space.mjs?v=9';
-import {outdoorBoxes} from './outdoor-site.mjs?v=7';
+import {outdoorBoxes} from './outdoor-site.mjs?v=8';
 const footprint=p=>({x:p.x,z:p.z,hw:p.radius+1.4,hd:p.radius+1.4,angle:0,bottom:-Infinity,top:Infinity});
 function obstruction(state,world,p,checkPlants){
  const zone=footprint(p);

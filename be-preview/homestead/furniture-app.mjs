@@ -1,10 +1,11 @@
+import {lampSettings} from './light-budget.mjs?v=1';
 import {cellPoint,cellSize} from './build-plan.mjs?v=5';
 import {localPoint} from './build-transform.mjs?v=1';
 import {items as resourceItems} from './harvest.mjs?v=12';
-import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=6';
-import {canUseFurniture} from './furniture-view.mjs?v=9';
+import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=7';
+import {canUseFurniture} from './furniture-view.mjs?v=10';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
- resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=28';
+ resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=30';
 
 const rad=Math.PI/180;
 const round=value=>Math.round(value*10000)/10000;
@@ -399,7 +400,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    draft={...draft,materials:{}};renderControls();if(draft.placement)draftCandidate(draft.placement);return;
   }
   if(action==='switch'&&draft){
-   draft={...draft,interaction:{on:!draft.interaction.on}};renderControls();if(draft.placement)draftCandidate(draft.placement);return;
+   draft={...draft,interaction:{...draft.interaction,on:!draft.interaction.on}};renderControls();if(draft.placement)draftCandidate(draft.placement);return;
   }
   const controls=buttons().filter(item=>!item.disabled);controls.forEach(item=>{item.disabled=true});busy=true;
   let failed=false;
@@ -440,7 +441,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  async function toggleFurniture(row,spec){
   if(busy)return;busy=true;
   try{
-   const saved=getFurniture(),next={...row,interaction:{on:!row.interaction.on}};
+   const saved=getFurniture(),next={...row,interaction:{...row.interaction,on:!row.interaction.on}};
    await commit({...state(),furniture:{...saved,items:saved.items.map(item=>item.id===row.id?next:item)}},[]);
    onNotice(spec.name+' · '+(next.interaction.on?'已开启':'已关闭'));
   }catch(error){onNotice(error.message)}finally{busy=false}
@@ -464,7 +465,19 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
     onNotice(blanket==='open'?'已掀开被子':'已盖上被子');
    }catch(error){onNotice(error.message)}finally{busy=false}
   });
-  if(canUseFurniture(spec))add(row.interaction.on?'关闭柜门':'打开柜门',()=>toggleFurniture(row,spec));
+  if(spec.switch==='lamp'){
+   add(row.interaction.on?'关灯':'开灯',()=>toggleFurniture(row,spec));
+   const settings=lampSettings(row.interaction);
+   const brightness=make('input',null,{type:'range',min:'0',max:'2',step:'.1',value:String(settings.brightness),'aria-label':'灯光亮度'});
+   const temperature=make('input',null,{type:'range',min:'2200',max:'6500',step:'100',value:String(settings.kelvin),'aria-label':'灯光色温'});
+   const tint=make('input',null,{type:'color',value:settings.color??'#ffdda7','aria-label':'灯光颜色'});
+   const custom=make('input',null,{type:'checkbox'});custom.checked=Boolean(settings.color);
+   for(const [label,input] of [['亮度',brightness],['色温',temperature],['自定义颜色',custom],['颜色',tint]]){const l=make('label',label);l.append(input);actionPanel.append(l)}
+   add('保存灯光',async()=>{if(busy)return;busy=true;try{
+    const saved=getFurniture(),{color,...old}=row.interaction;const interaction={...old,...lampSettings({brightness:Number(brightness.value),kelvin:Number(temperature.value),...(custom.checked?{color:tint.value}:{})})};
+    await commit({...state(),furniture:{...saved,items:saved.items.map(item=>item.id===row.id?{...item,interaction}:item)}},[]);onNotice('灯光已保存');
+   }catch(error){onNotice(error.message)}finally{busy=false}});
+  }else if(canUseFurniture(spec))add(row.interaction.on?'关闭柜门':'打开柜门',()=>toggleFurniture(row,spec));
   add('结束／起身',()=>{scene.characterStopActivity();onNotice('已结束当前活动')});
   add('关闭',closeActions);actionPanel.append(list);
  }

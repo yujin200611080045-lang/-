@@ -1,4 +1,4 @@
-import {outdoorCategories} from './outdoor-catalog.mjs?v=1';
+import {outdoorCategories} from './outdoor-catalog.mjs?v=2';
 import {items,planConstructionMaterials} from './harvest.mjs?v=13';
 import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=5';
 import {openBuildingEditor} from './build-editor.mjs?v=11';

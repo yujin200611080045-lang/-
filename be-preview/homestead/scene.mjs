@@ -8,7 +8,7 @@ import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=3';
 import {safeActorPose,readActorPose,cameraArm,peerBlocksStep} from './avatar-navigation.mjs?v=4';
-import {createCharacter3D} from './character-3d.mjs?v=111';
+import {createCharacter3D} from './character-3d.mjs?v=112';
 import {createPairAnimator} from './pair-animation.mjs?v=15';
 import {applyPairPose,patReaction} from './pair-pose.mjs?v=14';
 import {pairSpec} from './pair-catalog.mjs?v=5';
@@ -17,7 +17,7 @@ import {applyPhotoPose} from './photo-poses.mjs?v=14';
 import {createFrameLoop} from './frame-loop.mjs?v=2';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=11';
-import {createEnvironment} from './environment.mjs?v=13';
+import {createEnvironment} from './environment.mjs?v=14';
 import {terrainGeometry,pondDistance,channelAt,overviewSpan} from './terrain.mjs?v=11';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {resourceSummary} from './diagnostic-suite.mjs?v=1';
@@ -28,20 +28,20 @@ import {createAmbience} from './ambience.mjs?v=3';
 import {createWater} from './water.mjs?v=13';
 import {createWaterside} from './waterside.mjs?v=2';
 import {createWorld} from './world.mjs?v=14';
-import {qualityProfiles} from './state.mjs?v=32';
+import {qualityProfiles} from './state.mjs?v=33';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=9';
+import {createSiteBuildings} from './build-geometry.mjs?v=10';
 import {coveredPlants} from './build-site.mjs?v=8';
 import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=10';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=5';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {createFurnitureView} from './furniture-view.mjs?v=9';
-import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=29';
+import {createFurnitureView} from './furniture-view.mjs?v=10';
+import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=30';
 import {createAnimals} from './animals-view.mjs?v=6';
-import {createOutdoorView} from './outdoor-view.mjs?v=6';
-import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=7';
+import {createOutdoorView} from './outdoor-view.mjs?v=7';
+import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=8';
 import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=10';
 
 export function mountIsland(stage,state,signal,onStatus,options={}){
@@ -130,7 +130,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   const built=createSiteBuildings(scene,world);resources.push(built.dispose);
   built.sync(state.buildings);
   const furnishing=createFurnitureView(scene,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(furnishing.dispose);
-  const outdoor=createOutdoorView(scene,world);resources.push(outdoor.dispose);
+  const outdoor=createOutdoorView(scene,world,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(outdoor.dispose);
   let outside=outdoorOf(state).objects;
   outdoor.sync(outside);outdoor.farm(outdoorOf(state).farm);
   world.structureFloors=(x,z)=>[...built.floors(x,z),...outdoorContact(world,outside,x,z)];
@@ -238,12 +238,13 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    ambience.update(camera.placement());
    const viewChanged=interior&&built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position);
    const builtMoved=measure("construction",()=>built.advance(reduced?1:dt));
+   if(built.windowLighting(furniture,(previewClimate??world.climate()).daylight))dirty=true;
    const characterMoved=flags.skipAnimals?false:measure("character",()=>{if(rehearsal){if(rehearsal.ready&&(!rehearsal.config.paused||dirty||!rehearsal.hasPose)){for(const [,a] of allActors())a.group.visible=false;tickTrial(dt);rehearsal.hasPose=true}return !rehearsal.config.paused}pair.step(dt);const animationBudget={economy:economy(),forcePose:fixedPhoto()||Boolean(hands||bedPair)};let moved=character.tick(dt,camera.camera,animationBudget);for(const guest of guests.values())moved=guest.tick(dt,camera.camera,animationBudget)||moved;pair.pose(camera.camera);if(bedPair){const aa=bedPair.map(actorFor);if(aa.every(a=>a?.snapshot().activity?.phase==='active'&&a.rig())){for(const a of aa){const spot=a.snapshot().activity.spot;const progress=Math.min(1,Math.abs(a.group.rotation.x)/(Math.PI/2));a.group.rotation.set(Math.PI/2*progress,spot.facing+Math.PI,0,'YXZ');a.group.position.y+=a.dimensions().height*.10*progress;a.group.updateMatrixWorld(true)}applyPairPose(aa,pairSpec('两人一起趴在床上'),photoClock,1)}else if(aa.some(a=>!a?.snapshot().activity||a.snapshot().activity.phase==='ended'))bedPair=null}
     if(hands){if(photo?.travel||!photo)photoClock+=dt;const aa=hands.map(actorFor);if(aa.every(a=>a?.rig()&&a.group.visible)){const near=Math.abs(aa[0].group.position.y-aa[1].group.position.y)<.22&&aa[0].group.position.distanceTo(aa[1].group.position)<1.0;handBlend+=(Number(near)-handBlend)*Math.min(1,dt*5);if(handBlend>.02)applyPairPose(aa,pairSpec('牵手看镜头'),photoClock,handBlend,true)}}
     
     if(photo&&!photo.free&&!photo.travel){photoClock=photo.freeze?Math.min(1.25,photoClock+dt):photoClock+dt;const list=photo.keys.map(actorFor).filter(Boolean);for(const [i,a] of list.entries()){a.setPhotoExpression(photo.expressions[i]||'auto');const gaze=Array.isArray(photo.gaze)?photo.gaze[i]:photo.gaze;if(gaze!=='natural')a.setGaze(gaze==='partner'&&list[1-i]?list[1-i].rig()?.head():camera.camera.position);if(list.length===1)applyPhotoPose(a,null,photo.pose,i,photoClock,Math.min(1,photoClock/.55),camera.camera,gaze)}}
     if(viewMode==='first'&&options.playerControl)character.group.visible=false;else if(viewMode==='third'&&walk.arm()<.28)character.group.visible=false;return moved});
-   const furnitureMoved=measure("furniture",()=>furnishing.tick(reduced?1:dt,camera.placement(),time.value,new Set(allActors().map(([,actor])=>actor.snapshot().activity).filter(a=>a?.phase==='active'&&a.spot?.bed).map(a=>a.id))));
+   const furnitureMoved=measure("furniture",()=>furnishing.tick(reduced?1:dt,camera.placement(),time.value,new Set(allActors().map(([,actor])=>actor.snapshot().activity).filter(a=>a?.phase==='active'&&a.spot?.bed).map(a=>a.id)),outdoor.lightCandidates((previewClimate??world.climate()).daylight,camera.placement()),interior));
    if(builtMoved)renderer.shadowMap.needsUpdate=true;
    active=Boolean(moved||effectsMoved||builtMoved||furnishing.activeMotion()||characterMoved||fixedPhoto()&&!rehearsal&&!photo?.freeze);
    if(dirty||characterMoved||moved||growing||animalMoved||viewChanged||effectsMoved||builtMoved||furnitureMoved||!reduced){

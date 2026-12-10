@@ -1,5 +1,6 @@
 // Model bounds and material names read from the imported glTF geometry.
-export const furnitureAssets={
+import {expansionAssets} from './furniture-expansion-assets.mjs?v=1';
+export const furnitureAssets={...expansionAssets,
  "single-bed": {
   "source": "ken",
   "file": "bedSingle",

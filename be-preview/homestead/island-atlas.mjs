@@ -2,14 +2,14 @@ import {createOriginalTerrain} from './original-terrain.mjs?v=3';
 import {createTerrain} from './terrain.mjs?v=6';
 import {createWorld} from './world.mjs?v=14';
 import {prepareIslandHome,originalMap} from './island-migration.mjs?v=5';
-import {readIsland} from './state.mjs?v=32';
+import {readIsland} from './state.mjs?v=33';
 import {coveredPlants} from './build-site.mjs?v=8';
 import {objectsInVolumes} from './build-space.mjs?v=9';
-import {outdoorBoxes,outdoorCollision} from './outdoor-site.mjs?v=7';
+import {outdoorBoxes,outdoorCollision} from './outdoor-site.mjs?v=8';
 import {describePlan,cellSize} from './build-plan.mjs?v=5';
 import {safeActorPose} from './avatar-navigation.mjs';
 import {localPoint as buildingLocalPoint} from './build-transform.mjs?v=1';
-import {renderDetailedAtlas,renderMiniature} from './atlas-render.mjs?v=1';
+import {renderDetailedAtlas,renderMiniature} from './atlas-render.mjs?v=2';
 import {localPoint} from './island-orientation.mjs?v=3';
 
 export function atlasState(home){return readIsland(prepareIslandHome(home,'low').home,'low')}

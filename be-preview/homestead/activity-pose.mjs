@@ -42,8 +42,8 @@ export function activityArms(root,arms,name,t=0){
   const sign=Math.sign(root.worldToLocal(upper.getWorldPosition(new T.Vector3())).x)||1;
   if(name==='挥手'&&result.length===0){
    aim(upper,lower,[sign*.65,.2,.38]);aim(lower,hand,[sign*(.18+Math.sin(t*7)*.37),.9,.20]);
-  }else if(['阅读','学习','用餐','共同用餐','烹饪'].includes(name)){
-   aim(upper,lower,[sign*.35,-.65,.65]);aim(lower,hand,[-sign*.5,name.includes('用餐')?.58:.32,.8]);
+  }else if(['阅读','学习','用餐','共同用餐','烹饪','制作咖啡','烘焙','浇水'].includes(name)){
+   aim(upper,lower,[sign*.35,-.65,.65]);aim(lower,hand,[-sign*.5,name.includes('用餐')?.58:name==='浇水'?.23+.12*Math.sin(t*3):.32+.13*Math.sin(t*2),.8]);
   }
   result.push(hand.getWorldPosition(new T.Vector3()));
  }

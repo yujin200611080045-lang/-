@@ -1,15 +1,18 @@
+import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
+import {expansionAssets} from './furniture-expansion-assets.mjs?v=1';
+import {duskIntensity} from './light-budget.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {worldPoint} from './build-transform.mjs?v=1';
 import {crops} from './farm-catalog.mjs?v=2';
 import {cropStage,tileKey} from './farm-state.mjs?v=26';
-import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=1';
-import {bridgeProfile,groundHeight,sampleLine,segments,shelterRamp,tilledSize} from './outdoor-site.mjs?v=7';
+import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=2';
+import {bridgeProfile,groundHeight,sampleLine,segments,shelterRamp,tilledSize} from './outdoor-site.mjs?v=8';
 
-export function createOutdoorView(scene,world){
+export function createOutdoorView(scene,world,changed=()=>{}){
  const root=new THREE.Group();
  scene.add(root);
  const box=new THREE.BoxGeometry(1,1,1),round=new THREE.CylinderGeometry(.5,.5,1,12),ball=new THREE.SphereGeometry(.5,9,6),roof=new THREE.CylinderGeometry(0,.72,1,4,1);
- const materials=new Map(),models=new Map();
+ const materials=new Map(),models=new Map(),assets=new Map(),loader=new GLTFLoader();let disposed=false;
  const matrix=new THREE.Object3D();
  let ghost=null,valid=true,plantModels=[],farmData=null,lastCheck=0,lastSignature='';
  function clearCrops(){
@@ -62,6 +65,10 @@ export function createOutdoorView(scene,world){
   }
   return true;
  }
+ const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=32;
+ const glowCtx=glowCanvas.getContext('2d'),gradient=glowCtx.createRadialGradient(16,16,0,16,16,16);gradient.addColorStop(0,'rgba(255,231,175,.9)');gradient.addColorStop(.26,'rgba(255,210,140,.45)');gradient.addColorStop(1,'rgba(255,190,100,0)');glowCtx.fillStyle=gradient;glowCtx.fillRect(0,0,32,32);
+ const glowTexture=new THREE.CanvasTexture(glowCanvas),glowMaterial=new THREE.SpriteMaterial({map:glowTexture,transparent:true,depthWrite:false,opacity:0,blending:THREE.AdditiveBlending});
+ function addGlow(group,height){const glow=new THREE.Sprite(glowMaterial);glow.position.y=height;glow.scale.setScalar(.65);glow.visible=false;group.add(glow);return glow}
  const material=color=>{
   if(!materials.has(color))materials.set(color,new THREE.MeshStandardMaterial({color,roughness:.88,side:THREE.DoubleSide}));
   return materials.get(color);
@@ -71,6 +78,19 @@ export function createOutdoorView(scene,world){
  const ground=(x,z)=>groundHeight(world.terrain,x,z);
  function make(row,preview=false){
   const entry=outdoorCatalog[row.kind],type=entry.category,group=new THREE.Group(),disposable=[],batches=new Map();
+  if(entry.asset){
+   const p=row.points[0],bounds=expansionAssets[entry.asset].bounds;
+   group.position.set(p.x,ground(p.x,p.z),p.z);group.rotation.y=row.angle;let alive=true;
+   if(!assets.has(entry.asset))assets.set(entry.asset,loader.loadAsync(new URL('./assets/furniture/'+entry.asset+'.glb',import.meta.url).href).then(g=>{if(disposed){g.scene.traverse(mesh=>{if(mesh.isMesh){mesh.geometry.dispose();for(const m of [].concat(mesh.material)){m.map?.dispose();m.dispose()}}});return null}return g.scene}).catch(()=>{assets.delete(entry.asset);return null}));
+   assets.get(entry.asset).then(template=>{
+    if(!alive||!template||disposed)return;
+    const shape=template.clone(true),normalized=new THREE.Group();normalized.scale.setScalar(entry.scale);
+    shape.position.set(-(bounds[0]+bounds[3])/2,-bounds[1],-(bounds[2]+bounds[5])/2);normalized.add(shape);group.add(normalized);
+    shape.traverse(part=>{if(!part.isMesh)return;part.userData.id=row.id;part.userData.segment=0;part.castShadow=!preview;part.receiveShadow=!preview;if(preview)part.material=ghostMaterials[Number(valid)];});changed();
+   });
+   const glow=entry.light&&!preview?addGlow(group,entry.height*.82):null;
+   return {group,row,glow,dispose(){alive=false;group.removeFromParent()}};
+  }
   const color=entry.color,trim='#755d48',straw='#ceb571',green='#8f9d71',stone='#99977f';
   function add(geo,color,x,y,z,w,h,d,angle=0,pitch=0,segment=-1){
    const key=[geo.id,color,segment].join(':');
@@ -241,7 +261,8 @@ export function createOutdoorView(scene,world){
    mesh.userData={id:row.id,segment};mesh.receiveShadow=true;mesh.castShadow=!preview;
    group.add(mesh);
   }
-  return {group,row,dispose(){for(const child of group.children)if(child.isInstancedMesh)child.dispose();disposable.forEach(geo=>geo.dispose());group.removeFromParent()}};
+  const glow=row.kind==='lantern'&&!preview?addGlow(group,1.64):null;
+  return {group,row,glow,dispose(){for(const child of group.children)if(child.isInstancedMesh)child.dispose();disposable.forEach(geo=>geo.dispose());group.removeFromParent()}};
  }
  function sync(rows){
   const keep=new Set(rows.map(row=>row.id));
@@ -258,17 +279,24 @@ export function createOutdoorView(scene,world){
  }
  function pick(ray){
   root.updateMatrixWorld(true);
-  const meshes=[...models.values()].flatMap(model=>model.group.children);
-  const hit=ray.intersectObjects(meshes,false)[0];
+  const meshes=[...models.values()].flatMap(model=>model.group.children.filter(child=>!child.isSprite));
+  const hit=ray.intersectObjects(meshes,true)[0];
   if(!hit)return null;
   return {row:models.get(hit.object.userData.id)?.row,segment:hit.object.userData.segment,distance:hit.distance};
  }
+ function lightCandidates(daylight,position){
+  const strength=duskIntensity(daylight);glowMaterial.opacity=strength*.72;
+  for(const {glow} of models.values())if(glow)glow.visible=strength>0;
+  if(!strength)return [];
+  return [...models.values()].flatMap(({row,group})=>{const spec=outdoorCatalog[row.kind];if(!spec.light&&row.kind!=='lantern')return [];const {x,y,z}=group.position;if(Math.hypot(x-position.x,z-position.z)>17)return [];return [{id:row.id,x,y:y+(spec.height??2)*.82,z,strength:38*strength,range:8,color:'#ffcb8e',priority:2}]});
+ }
  function dispose(){
+  disposed=true;glowTexture.dispose();glowMaterial.dispose();for(const promise of assets.values())promise.then(scene=>scene?.traverse(mesh=>{if(mesh.isMesh){mesh.geometry.dispose();for(const m of [].concat(mesh.material)){m.map?.dispose();m.dispose()}}}));assets.clear();
   ghost?.dispose();for(const model of models.values())model.dispose();
   for(const geo of [box,round,ball,roof])geo.dispose();
   for(const mat of [...materials.values(),...ghostMaterials])mat.dispose();
   clearCrops();root.removeFromParent();
  }
- return {sync,preview,pick,farm,grow,dispose};
+ return {sync,preview,pick,farm,grow,lightCandidates,dispose};
 }
 

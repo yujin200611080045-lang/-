@@ -1,7 +1,7 @@
 // A cached software-rendered terrain atlas. No second WebGL context or 3D frame loop.
 import {describePlan,footprint,cellSize} from './build-plan.mjs?v=5';
 import {poseAngle} from './build-transform.mjs?v=1';
-import {outdoorCatalog} from './outdoor-catalog.mjs?v=1';
+import {outdoorCatalog} from './outdoor-catalog.mjs?v=2';
 
 const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(max,x));
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);

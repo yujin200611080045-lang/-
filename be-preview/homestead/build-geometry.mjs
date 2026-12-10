@@ -1,3 +1,6 @@
+import {roomComponents,duskIntensity,lampSettings} from './light-budget.mjs?v=1';
+import {furnitureCatalog} from './furniture-catalog.mjs?v=7';
+import {resolvedPlacement} from './furniture-state.mjs?v=30';
 import * as THREE from '../park-vendor/three.module.js';
 import {gothicParts} from './build-heritage-mesh.mjs?v=1';
 import {materials} from './build-materials.mjs?v=2';
@@ -88,6 +91,8 @@ export function createBuildAssets(){
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
+ const roomMaps=description.levels.map(slot=>roomComponents(slot.level.cells,slot.walls));
+ const windowMaterial=new THREE.MeshBasicMaterial({color:"#ffc98b",transparent:true,opacity:.68,depthWrite:false});
  const center=houseCenter(description);
  function wallSide(edge){
   const [x,z]=edgeCenter(edge);
@@ -110,6 +115,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    pivot.add(mesh);
   }
   const key=doorKey(level,edge);
+  let pane=null;
   if(isDoor){
    piece(span/2,openingHeight/2,0,span,openingHeight,.055,'#af8052');
    for(const x of [span*.25,span*.5,span*.75])piece(x,openingHeight/2,.028,.018,openingHeight-.025,.012,'#c59764');
@@ -128,6 +134,12 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    piece(span/2,openingHeight/2,0,.041,openingHeight,.07);
    piece(span/2,openingHeight/2,0,span,.045,.068);
    }
+   if(!ghost){
+    pane=new THREE.Group();
+    if(heritage){for(const part of assets.gothic)if(part.glass){const glow=new THREE.Mesh(part.geometry,windowMaterial);glow.position.set(span/2,openingHeight/2,0);glow.scale.set(span,openingHeight,.071);pane.add(glow)}}
+    else{const glow=new THREE.Mesh(assets.box,windowMaterial);glow.position.set(span/2,openingHeight/2,0);glow.scale.set(span-.09,openingHeight-.1,.01);pane.add(glow)}
+    pane.visible=false;pane.traverse(mesh=>{if(mesh.isMesh){mesh.userData.opening=key;mesh.raycast=()=>{}}});pivot.add(pane);
+   }
    const hit=new THREE.Mesh(assets.box,assets.sashHit);
    hit.position.set(span/2,openingHeight/2,0);hit.scale.set(span,openingHeight,.015);
    hit.userData.opening=key;pivot.add(hit);
@@ -136,7 +148,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   pivot.userData.progress=target;
   pivot.rotation.y=isDoor&&level.walls[edge]?.mode==='slide'?0:target;
   if(isDoor&&level.walls[edge]?.mode==='slide')pivot.position.x=span*Math.min(1,Math.abs(target)*2/Math.PI);
-  openings.set(key,{anchor,pivot,target,kind:isDoor?'door':'window',wall:isDoor?level.walls[edge]:null,edge,levelIndex,side:wallSide(edge),floor:y,base:bottom});
+  openings.set(key,{anchor,pivot,target,kind:isDoor?'door':'window',wall:isDoor?level.walls[edge]:null,edge,levelIndex,side:wallSide(edge),floor:y,base:bottom,pane});
  }
 
  const dummy=new THREE.Object3D();
@@ -362,10 +374,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   return changed;
  }
- function dispose(){for(const mesh of meshes)mesh.dispose();root.removeFromParent()}
+ function dispose(){for(const mesh of meshes)mesh.dispose();windowMaterial.dispose();root.removeFromParent()}
  if(pose)setPose(pose);
  return {
-  root,description,openings,setPose,dispose,setOpeningStates,animateOpenings,
+  root,description,openings,roomMaps,setPose,dispose,setOpeningStates,animateOpenings,
   setStage(value){maxStage=value;visibility()},
   setView(value){view={...view,...value};visibility()},
   setGhost(valid){for(const mesh of meshes)mesh.material=valid?assets.good:assets.bad},
@@ -375,6 +387,7 @@ export function createSiteBuildings(scene,world){
  const assets=createBuildAssets(),models=new Map();
  let ghost,clock=0,needsShadow=false,movingId;
  function sync(buildings,animateId){
+  lastFurniture=null;
   const ids=new Set(buildings.map(item=>item.id));
   for(const [id,old] of models){
    if(!ids.has(id)){old.house.dispose();models.delete(id);needsShadow=true}
@@ -484,11 +497,29 @@ export function createSiteBuildings(scene,world){
   if(current)current.house.root.visible=false;
   needsShadow=true;
  }
+ let lastFurniture=null,lastNight=null,lastModelCount=-1;
+ function windowLighting(furniture,daylight){
+  const night=duskIntensity(daylight)>.05;
+  if(lastFurniture===furniture&&lastNight===night&&lastModelCount===models.size)return false;
+  lastFurniture=furniture;lastNight=night;lastModelCount=models.size;
+  const lampRooms=new Set();if(night)for(const row of furniture.items){
+   if(!row.interaction.on||furnitureCatalog[row.modelId]?.switch!=='lamp'||lampSettings(row.interaction).brightness<=0)continue;
+   const p=resolvedPlacement(row,furniture.items),model=models.get(p?.buildingId);if(!model)continue;
+   const index=model.building.plan.levels.findIndex(l=>l.id===p.levelId);if(index<0)continue;
+   const room=model.house.roomMaps[index].get(cellKey(Math.floor(p.x/cellSize),Math.floor(p.z/cellSize)));if(room!==undefined)lampRooms.add(p.buildingId+':'+index+':'+room);
+  }
+  let changed=false;
+  for(const {building,house} of models.values())for(const {pane,edge,levelIndex} of house.openings.values()){
+   if(!pane)continue;const rooms=house.roomMaps[levelIndex],visible=night&&edgeCells(edge).some(key=>lampRooms.has(building.id+':'+levelIndex+':'+rooms.get(key)));
+   if(pane.visible!==visible){pane.visible=visible;changed=true}
+  }
+  return changed;
+ }
  function opening(id,key){return models.get(id)?.house.openings.get(key)}
  function dispose(){
   ghost?.house.dispose();for(const value of models.values())value.house.dispose();
   assets.dispose();
  }
- return {sync,preview,advance,floors,collision,pick,cutaway,entry,opening,setMoving,dispose};
+ return {sync,preview,advance,floors,collision,pick,cutaway,entry,opening,setMoving,windowLighting,dispose};
 }
 
