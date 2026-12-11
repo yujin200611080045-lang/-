@@ -1,0 +1,62 @@
+#shell .beCoupleChooser{display:flex;flex-direction:column;gap:23px;min-height:100%;padding-inline:22px}
+.beCoupleChooser .beCoupleHeading{margin-bottom:8px}
+.beCoupleChooserIntro{font-size:15px;color:#ffffffc7;margin:0;letter-spacing:.05em}
+#shell .beCoupleChooser .beCouplePickMask{display:flex;align-items:center;gap:12px;font-size:12px;color:#ffffffb3}
+#shell .beCoupleChooser .beCouplePickMask select{width:auto;flex:1;min-width:0}
+.beCoupleRoleList{display:grid;gap:14px}
+#shell .beCouplePage.beCoupleChooser button.beCoupleRole{display:grid;grid-template-columns:54px minmax(0,1fr) auto;align-items:center;text-align:left;gap:14px;width:100%;padding:14px 12px;background:linear-gradient(110deg,#ffffff17,#ffffff04 86%);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);border:0;border-radius:22px}
+.beCoupleRole .socialavatar{width:54px;height:54px;overflow:hidden;border:0;border-radius:50%}
+.beCoupleRole strong{display:block;font-size:16px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.beCoupleRole small{display:block;margin-top:6px;color:#ffffffa6;font-size:11px}
+.beCoupleRoleArrow{font-size:25px;color:#ffffffa0;font-weight:200}
+#shell .beCouplePage button.beCoupleMealEntrance{display:grid;gap:10px;text-align:left;padding:18px 12px;background:linear-gradient(110deg,#ffffff15,#ffffff03 95%);border-radius:24px}
+.beCoupleMealEntrance h2{font-size:19px;font-weight:400;margin:0}
+.beCoupleMealEntrance p{font-size:12px;color:#ffffffa8;line-height:1.6;margin:0}
+.beMealEntranceRow{display:flex;justify-content:space-between;align-items:center}
+.beMealEntranceRow small{font-size:10px;letter-spacing:.16em;color:#ffffff9b}
+#shell .beCouplePage[data-meal-wall] .beCoupleHero,#shell .beCouplePage[data-meal-wall] .beCoupleAppearance{display:none}
+.beMealWall{min-width:0;display:grid;gap:18px;padding-bottom:12px}
+.beMealWallHead{display:grid;gap:8px}
+.beMealWallHead small,.beMealRowTitle small,.beMealAchievements>small{color:#ffffff9c;letter-spacing:.18em;font-size:10px}
+.beMealWallHead h2{font-weight:400;font-size:25px;margin:0}
+.beMealWallHead p{margin:0;color:#ffffffb0;font-size:12px;line-height:1.6}
+#shell .beCouplePage .beMealWallHead button{justify-self:start;font-size:12px;background:transparent;padding:6px 0;color:#ffffffc8}
+.beMealRewards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center;padding:12px 3px;border-radius:20px;background:linear-gradient(100deg,#ffffff0b,#ffffff02)}
+.beMealRewards small{font-size:10px;display:block;color:#ffffffaa}
+.beMealRewards strong{font:400 23px Georgia,serif;display:block;margin-top:6px}
+.beMealDate{display:flex;align-items:center;gap:10px}
+#shell .beMealDate input{flex:1;min-width:0;text-align:center;color-scheme:dark;padding:8px}
+#shell .beCouplePage .beMealDate button{padding:6px 14px;font-size:20px}
+.beMealStatus{color:#ffffffa6;min-height:0;font-size:12px;margin:0}
+.beMealStatus:empty{display:none}
+.beMealRow{display:grid;gap:13px;padding:4px 0 14px}
+.beMealRowTitle h3,.beMealAchievements h3{font-weight:400;font-size:19px;margin:4px 0}
+.beMealPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:start}
+.beMealEntry{min-width:0;display:grid;gap:8px;align-content:start}
+.beMealPerson{font-size:12px;color:#ffffffd9;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.beMealPerson small{font-size:10px;color:#ffffff8c;margin-left:4px}
+.beMealPicture{display:grid;place-items:center;min-height:100px}
+.beMealPhoto{display:block;width:100%;height:auto;max-height:200px;overflow:visible}
+.beMealPicture .beMealPhoto{filter:drop-shadow(0 4px 5px #0003)}
+.beMealEmpty,.beMealTextOnly{min-height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#ffffff80;background:radial-gradient(ellipse,#ffffff0d,transparent 74%);text-align:center}
+.beMealEmpty span,.beMealTextOnly span{font:300 28px Georgia,serif}
+.beMealEmpty small,.beMealTextOnly small{font-size:10px}
+.beMealCaption{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.6;margin:0;color:#ffffffd0}
+.beMealEntryActions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-start}
+#shell .beCouplePage .beMealEntryActions button{padding:7px 10px;font-size:11px;border-radius:14px}
+.beMealAchievementGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.beMealAchievementGrid article{display:grid;gap:5px;justify-items:center;text-align:center;padding:12px 4px;border-radius:20px;background:radial-gradient(ellipse,#ffffff0f,transparent 80%);opacity:.47}
+.beMealAchievementGrid article.unlocked{opacity:1}
+.beMealMedal{display:grid;place-items:center;border:1px solid #ffffff5c;border-radius:50%;width:43px;height:43px;font-size:25px;color:#fff}
+.beMealAchievementGrid strong{font-size:13px;font-weight:400}
+.beMealAchievementGrid small,.beMealAchievementState,.beMealAchievements p{font-size:10px;color:#ffffff9c;line-height:1.6}
+.beMealAchievementState{letter-spacing:.08em}
+#shell .beMealEditor{max-height:84dvh;width:min(92vw,420px);color:#fff;background:#171d24}
+.beMealEditorNote,.beMealEditor [role=status]{color:#ffffffa8;font-size:12px;line-height:1.6}
+.beMealEditorRaw,.beMealEditorFinal{display:grid;place-items:center;min-height:80px;padding:7px;overflow:hidden;background:radial-gradient(ellipse,#ffffff0d,transparent 85%)}
+.beMealEditorRaw .beMealPhoto{max-height:none;width:100%;height:auto;overflow:hidden}
+.beMealEditorRaw.tracing .beMealPhoto{touch-action:none;cursor:crosshair}
+.beMealEditorFinal .beMealPhoto{max-height:150px}
+.beMealEditorButtons{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#shell .beMealEditor .beMealEditorButtons button{flex:1;min-width:75px;width:auto;font-size:12px;background:#ffffff12;color:#fff;border:0;border-radius:12px;padding:10px 6px}
+#shell .beMealEditor .beMealEditorButtons button[aria-pressed=true]{background:#ffffff30}

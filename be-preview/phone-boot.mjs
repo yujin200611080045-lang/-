@@ -1,3 +1,4 @@
+import * as coupleMeals from './phone-couple-meals.mjs?v=1';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as snowflake from './phone-snowflake.mjs?v=1';
 import {createMultiplayer} from './phone-multiplayer.mjs?v=1';
@@ -24,6 +25,7 @@ import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=2';
 import { createPhoneWeather } from './phone-weather.mjs?v=02';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=03';
 
+window.__beCoupleMeals=coupleMeals;
 window.__bePeaceApple=peaceApple;
 window.__beSnowflake=snowflake;
 window.__beOffline=offline;
