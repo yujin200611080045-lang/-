@@ -699,6 +699,17 @@ export function recentBeforeInput(rows,input){
 // The modern cognition pipeline owns appraisal and state evolution. The reply
 // style only controls portrayal and expression; the plain N2 path is unchanged.
 // Natural expression remains independent of state evolution.
+// Move complete prompt blocks, never rewrite their contents or the user/assistant history.
+export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior=''){
+ if(coverage?.layout!=='layered-v1')return messages;
+ if(messages[0]?.role!=='system')throw Error('缺少首条系统提示词');
+ const tail=[coverage.live,cognitiveState,behavior,coverage.languageMaterial,coverage.languageBase].filter(Boolean).join('\n\n');
+ return tail?[...messages,{role:'system',content:tail}]:messages;
+}
+export function replyLayoutStats(messages,coverage){
+ const layout=coverage?.layout==='layered-v1'?'layered-v1':'single-v1';
+ return {layout,messageRoles:messages.map(m=>m.role),systemChars:messages.filter(m=>m.role==='system').map(m=>String(m.content??'').length),totalChars:messages.reduce((n,m)=>n+String(m.content??'').length,0)};
+}
 export const naturalReplyStyle='【角色语言】以角色自己的口吻直接接话。依据人设、关系和情境选择措辞、称呼、语序、语气与节奏。可以平淡、简短、认真、跳跃或完整解释，也可以接梗或开玩笑；不刻意装可爱、制造口癖或表现活人感。不默认复述对方的话、解释对方心理、安抚、总结或追问，需要时自然使用。心里的判断不必说出口，策略只是行动方向而非台词。角色经历以已有资料为准，未知保持未知。';
 export const naturalBubblePrompt='\n\n【聊天气泡】每行写一个自然完整的句子或独立简短消息，每行对应一个气泡。句内逗号、句末标点、语气词和省略号由角色习惯决定，不必为分气泡强行断句或改变句式。不输出编号、旁白或格式说明。';
 export function splitNaturalBubbles(value){return String(value??'').split(/\r\n|\r|\n/).map(s=>s.trim()).filter(Boolean)}
@@ -726,7 +737,7 @@ export function legacyRelationshipMaterial(person,enabled){
  return JSON.stringify({configuredBackground:setting,legacySubjective:subjective,legacyFactors:factors,provenance:'已启用的旧人物档案，仅作背景；主观认识和因素并非确认事实或当前认知状态，不覆盖新证据。'});
 }
 export const CognitiveCore={
- naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,
+ finalizeReplyLayout,replyLayoutStats,naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,
  validRoleZone,deviceRoleZone,localRoleTime,roleClock,roleClockInstruction,
  contextBudget,budgetChatHistory,
  cognitiveReplyStyle,
@@ -737,7 +748,8 @@ export const CognitiveCore={
   const at=prepared.instruction.lastIndexOf(marker);
   if(at<0)return {instruction:prepared.instruction,stats:null};
   const notice=projection.stats.references.length?'上文 Ref 字段指向同一请求中已提供的资料，不是新增证据；按对应来源理解，不重复计分。\n':'';
-  return {instruction:prepared.instruction.slice(0,at)+notice+marker+JSON.stringify(projection.context),stats:{...projection.stats,baseVariant:coverage?.baseVariant??'unspecified',budget:prepared.context.contextBudget,history:coverage?.historyBudget}};
+  const protocolBlock=prepared.instruction.slice(0,at)+notice,stateBlock=marker+JSON.stringify(projection.context);
+  return {instruction:protocolBlock+stateBlock,protocolBlock,stateBlock,stats:{...projection.stats,baseVariant:coverage?.baseVariant??'unspecified',budget:prepared.context.contextBudget,history:coverage?.historyBudget}};
  },
  memoryArchive(hub,scope,when){return archivedMemory(StateStore.read(hub,scope),when,{includeConsolidated:true})},
  roleFoundationMessages,
