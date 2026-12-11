@@ -1,5 +1,5 @@
 import {otherCategories} from './cognitive-other.mjs?v=2';
-import {CognitiveCore} from './cognitive-core.mjs?v=22';
+import {CognitiveCore} from './cognitive-core.mjs?v=23';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -7,7 +7,7 @@ const modules=[
 ];
 const titles={fast:'快速认知',consolidate:'经历整合候选',reflect:'深层反思候选'};
 const kinds={fact:'已确认事实',subjective:'角色主观认知',inference:'推测',unknown:'未知'};
-const stateLabels={personality:'人格',emotion:'情绪',mood:'心境',relationships:'关系',motivation:'动机',self:'自我认知',
+const stateLabels={memoryRecall:'记忆调用',personality:'人格',emotion:'情绪',mood:'心境',relationships:'关系',motivation:'动机',self:'自我认知',
  otherProfile:'他人认知',behaviorHabits:'行为习惯演化',motivationIntentions:'动机意图与结果',memory:'记忆',unresolved:'未解决事件',subconscious:'潜在认知'};
 const date=value=>value?new Date(value).toLocaleString('zh-CN'):'尚未形成';
 const empty='尚未形成';
@@ -168,7 +168,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   const {state}=view;
   if(module==='personality')return [block('角色基础设定',view.personality||empty),block('核心人格与价值观',entries(state.personality,row=>detail(row))),
    block('深层认知与行为习惯',entries(state.habits,row=>detail(row)))];
-  if(module==='memory')return [block('事件关联记忆',entries(state.memory,row=>detail(row))),
+  if(module==='memory')return [block('事件关联记忆（经历与主观感受分开）',entries(state.memory,row=>rawDetails(row.text+' · 重要性 '+(row.memoryMeta?.importance??'未知'),row))),block('近期记忆调用（模型选择，不等于因果已证实）',entries(view.events.filter(e=>e.memorySelection?.length&&view.history.some(r=>r.eventId===e.id&&!r.invalidated)).slice(-12),e=>rawDetails(date(e.time)+' · '+e.memorySelection.length+' 项',e.memorySelection))),
    block('既有长期记忆',entries(legacy(scope),row=>node('p',row.text)))];
   if(module==='emotion')return [block('即时情绪',axes(state.emotion)),block('持续心境',axes(state.mood)),block('身体状态',state.body||empty)];
   if(module==='relationships')return [block('当前对象 · '+mask.name,entries(state.relationshipProfile,row=>detail(row))),block('关系状态',axes(state.relationships)),block('对方明确表达的事实与边界',entries(state.explicitSignals??[],row=>rawDetails(({relationship:'关系身份',boundary:'边界',uncertainty:'犹豫／待确认',preference:'偏好'})[row.kind]+' · '+row.quote,row)))];
