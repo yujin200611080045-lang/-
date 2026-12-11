@@ -1,4 +1,5 @@
-import {evolveNeed} from './cognitive-needs.mjs?v=1';
+import {quoteEvidence,corroborates,freshProofs,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
+import {evolveNeed} from './cognitive-needs.mjs?v=2';
 // Original event-bound continuity logic. No background API calls or autonomous execution.
 const clip=(v,n=200)=>typeof v==='string'?v.trim().slice(0,n):'';
 const bounded=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -53,11 +54,11 @@ export function latentEpisodes(evidence=[]){
  for(const t of times){if(last===null||t-last>30*60000)count++;last=t}
  return count;
 }
-export function latentEligibility(row){
+export function latentEligibility(row,policy=0){
  const evidence=row.evidence??[];
  const lastChallenge=evidence.findLastIndex(e=>e.operation==='challenge');
  const current=evidence.slice(lastChallenge+1);
- const corroboration=current.filter(e=>['create','support','promote'].includes(e.operation));
+ const corroboration=current.filter(e=>['create','support','promote'].includes(e.operation)&&(!policy||corroborates(e)));
  return {episodes:latentEpisodes(corroboration),noticed:current.some(e=>e.operation==='notice'&&e.actor==='role'),eligible:row.status==='aware'&&!row.converted&&row.confidence>=60&&row.awareness>=60&&latentEpisodes(corroboration)>=3&&current.some(e=>e.operation==='notice'&&e.actor==='role')};
 }
 export function parseContinuityReflection(raw,plan){
@@ -81,12 +82,13 @@ export function parseContinuityReflection(raw,plan){
   if(action==='create'?(!claim||!cue||[...latent.values()].some(x=>x.status!=='retired'&&key(x.text)===key(claim))):(!old||old.converted||['retired','converted'].includes(old.status)))return [];
   const id=action==='create'?'new:'+key(claim):old.id;
   if(touched.has(id))return [];
-  const evidence=quotedEvidence(r.evidence,events).filter(e=>!old?.evidence?.some(x=>x.eventId===e.eventId));
+  const evidence=plan.evidencePolicy?freshProofs(quoteEvidence(r.evidence,events),old?.evidence??[]):quotedEvidence(r.evidence,events).filter(e=>!old?.evidence?.some(x=>x.eventId===e.eventId));
+  if(plan.evidencePolicy&&['support','promote'].includes(action)&&!evidence.some(corroborates))return [];
   if(!evidence.length)return [];
   // Awareness requires an actual role expression, not an inferred user intention.
   if(action==='notice'&&!evidence.some(e=>e.actor==='role'))return [];
   if(action==='promote'){
-   if(!plan.latentPolicy||!latentEligibility(old).eligible||!['self','person','relationship','general'].includes(r.scope))return [];
+   if(!plan.latentPolicy||!latentEligibility(old,plan.evidencePolicy).eligible||!['self','person','relationship','general'].includes(r.scope))return [];
    // A fresh corroborating quotation must come from the relevant actor.
    const actor=r.scope==='self'?'role':r.scope==='person'||r.scope==='relationship'?'mask':null;
    if(actor&&!evidence.some(e=>e.actor===actor))return [];
@@ -149,15 +151,15 @@ export function applyLatentPromotions(state,event){
  for(const [i,op] of (event.latentOps??[]).entries()){
   if(op.action!=='promote')continue;
   const old=subconscious.find(r=>r.id===op.id);
-  if(!old||!latentEligibility(old).eligible||!['self','person','relationship','general'].includes(op.scope))continue;
+  if(!old||!latentEligibility(old,event.evidencePolicy).eligible||!['self','person','relationship','general'].includes(op.scope))continue;
   const fresh=op.evidence.filter(e=>!old.evidence.some(x=>x.eventId===e.eventId)&&Date.parse(e.time)>Math.max(...old.evidence.map(x=>Date.parse(x.time)).filter(Number.isFinite)));
   const actor=op.scope==='self'?'role':op.scope==='person'||op.scope==='relationship'?'mask':null;
-  if(!fresh.length||actor&&!fresh.some(e=>e.actor===actor)||beliefs.some(r=>r.scope===op.scope&&key(r.text)===key(old.text)))continue;
+  if(!fresh.length||event.evidencePolicy&&!fresh.some(corroborates)||actor&&!fresh.some(e=>e.actor===actor)||beliefs.some(r=>r.scope===op.scope&&key(r.text)===key(old.text)))continue;
   const id=event.id+'-promoted-'+i;
   const proofs=[...old.evidence,...fresh.map(e=>({...e,operation:'promote'}))];
   const sourceIds=[...new Set(proofs.map(e=>e.eventId))];
   const confidence=Math.min(old.confidence,op.scope==='self'?75:60);
-  beliefs=[...beliefs,{id,text:old.text,scope:op.scope,kind:'inference',confidence,status:'active',originLatentId:old.id,evidence:[{eventId:event.id,action:'promote',basis:op.basis,sourceIds,quotes:proofs}],revisions:[]}].slice(-120);
+  beliefs=[...beliefs,{id,text:old.text,scope:op.scope,kind:'inference',confidence,status:'active',...(event.evidencePolicy?{evidenceClass:'corroborated-interpretation'}:{}),originLatentId:old.id,evidence:[{eventId:event.id,action:'promote',basis:op.basis,sourceIds,quotes:proofs}],revisions:[]}].slice(-120);
   subconscious=subconscious.map(r=>r.id===old.id?{...r,status:'converted',converted:true,promotedBeliefId:id,promotedAt:event.time,evidence:proofs.slice(-24),updatedAt:event.time}:r);
  }
  return {...state,subconscious,beliefs};

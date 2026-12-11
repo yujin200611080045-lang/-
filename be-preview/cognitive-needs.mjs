@@ -1,3 +1,4 @@
+import {quoteEvidence,corroborates,evidenceEpisodes,evidenceKey} from './cognitive-evidence.mjs?v=1';
 // Original evidence-bound simulation, not a physiological measurement.
 const clip=(v,n=200)=>typeof v==='string'?v.trim().slice(0,n):'';
 export function needParameters(r){
@@ -15,6 +16,13 @@ export function parseNeedProfiles(raw,plan){
  const label=clip(r?.label,32),old=existing.get(label),p=needParameters(r),reason=clip(r?.reason,240);
  if(!old||used.has(label)||!['unclassified','sustained'].includes(old.horizon??'unclassified')||!Number.isFinite(old.value)||old.value<0||!p||!reason)return [];
  const ids=new Set(),evidence=(Array.isArray(r.evidence)?r.evidence.slice(0,3):[]).flatMap(x=>{const e=events.get(x?.eventId),quote=clip(x?.quote,160);if(!e||ids.has(e.id)||!quote||!e.observed.some(o=>o.actor==='role'&&o.text.includes(quote)))return [];ids.add(e.id);return [{eventId:e.id,quote,actor:'role',time:e.time}]});
+ if(plan.needPolicy>=2){
+  const available=new Map([...(plan.needEvidence??[]),...(plan.events??[])].map(e=>[e.id,e]));
+  const seen=new Set(),proofs=quoteEvidence(r.evidence,available,{max:8}).filter(e=>{const key=evidenceKey(e);if(seen.has(key))return false;seen.add(key);return true});
+  const role=proofs.filter(e=>e.actor==='role'),external=proofs.filter(corroborates);
+  if(evidenceEpisodes(role)<3||evidenceEpisodes(external)<2||!role.some(e=>events.has(e.eventId)))return [];
+  used.add(label);return [{label,...p,reason,evidence:proofs,evidenceClass:'corroborated-interpretation'}];
+ }
  if(!evidence.length)return [];used.add(label);return [{label,...p,reason,evidence}];
  });
 }

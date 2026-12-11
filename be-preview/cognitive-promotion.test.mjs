@@ -19,14 +19,14 @@ const state=()=>S.read(hub,scope).state;
 const first=chat(0,'你喜欢独处吗','有时喜欢');
 reflect(1,{action:'create',text:'我可能需要独处',attentionHint:'留意独处后的感受',basis:'自己的表达',evidence:[{eventId:first,quote:'有时喜欢'}]});
 const id=state().subconscious[0].id;
-for(let j=0;j<4;j++){const m=60+j*60,e=chat(m,'你想怎样休息','独处后很轻松');reflect(m+1,{action:'support',id,basis:'再次经历',evidence:[{eventId:e,quote:'独处后很轻松'}]})}
-for(let j=0;j<3;j++){const m=300+j*60,e=chat(m,'你发现什么了','我发现我需要自己的时间');reflect(m+1,{action:'notice',id,basis:'自我察觉',evidence:[{eventId:e,quote:'我发现我需要自己的时间'}]})}
+for(let j=0;j<4;j++){const m=60+j*60,e=chat(m,['你独自看书后看起来轻松','你独自散步后放松了','你独处后笑了','这次自己画画后你很放松'][j],'独处后很轻松');reflect(m+1,{action:'support',id,basis:'再次经历',evidence:[{eventId:e,quote:['你独自看书后看起来轻松','你独自散步后放松了','你独处后笑了','这次自己画画后你很放松'][j],actor:'mask'}]})}
+for(let j=0;j<3;j++){const m=300+j*60,e=chat(m,'你发现什么了',['我发现我需要自己的时间','自己休息让我自在','我意识到独处对我很重要'][j]);reflect(m+1,{action:'notice',id,basis:'自我察觉',evidence:[{eventId:e,quote:['我发现我需要自己的时间','自己休息让我自在','我意识到独处对我很重要'][j]}]})}
 assert.ok(latentEligibility(state().subconscious[0]).eligible);
-const prior=hub,e=chat(500,'今天呢','独处让我恢复精力');
-const op={action:'promote',id,scope:'self',basis:'跨经历确认仍可修订',evidence:[{eventId:e,quote:'独处让我恢复精力'}]};
+const prior=hub,e=chat(500,'你休息完后看起来精神好多了','独处让我恢复精力');
+const op={action:'promote',id,scope:'self',basis:'跨经历确认仍可修订',evidence:[{eventId:e,quote:'独处让我恢复精力',actor:'role'},{eventId:e,quote:'你休息完后看起来精神好多了',actor:'mask'}]};
 const p=C.reflectionPlan(hub,scope,true);
 assert.equal(parseContinuityReflection({latent_ops:[{...op,evidence:[{eventId:e,quote:'假引文'}]}]},p).latentOps.length,0);
-assert.equal(parseContinuityReflection({latent_ops:[{...op,scope:'person'}]},p).latentOps.length,0);
+assert.equal(parseContinuityReflection({latent_ops:[{...op,scope:'person',evidence:[{eventId:e,quote:'独处让我恢复精力'}]}]},p).latentOps.length,0);
 reflect(501,op);
 const belief=state().beliefs[0];
 assert.equal(state().subconscious[0].status,'converted');
@@ -38,10 +38,10 @@ assert.equal(state().self.length,0);
 assert.equal(S.read(C.rewind(hub,scope,i-1,t(502)),scope).state.beliefs.length,0);
 assert.equal(S.read(C.rewind(hub,scope,i-1,t(502)),scope).state.subconscious[0].status,'aware');
 const e2=chat(560,'你改变想法了吗','有时我也需要陪伴');
-reflect(561,null,[{action:'challenge',id:belief.id,basis:'新的反例',sourceIds:[e2]}]);
+reflect(561,null,[{action:'challenge',id:belief.id,basis:'新的反例',sourceIds:[e2],evidence:[{eventId:e2,quote:'有时我也需要陪伴'}]}]);
 assert.equal(state().beliefs[0].status,'contested');
 const e3=chat(620,'你现在怎么想','我需要独处也需要陪伴');
-reflect(621,null,[{action:'revise',id:belief.id,text:'我需要在独处与陪伴之间平衡',basis:'新的理解',sourceIds:[e3]}]);
+reflect(621,null,[{action:'revise',id:belief.id,text:'我需要在独处与陪伴之间平衡',basis:'新的理解',sourceIds:[e3],evidence:[{eventId:e3,quote:'我需要独处也需要陪伴'}]}]);
 assert.equal(state().beliefs[0].status,'active');
 assert.equal(state().beliefs[0].revisions[0].text,'我可能需要独处');
 const same=Array.from({length:10},(_,j)=>({eventId:'x'+j,time:t(j),operation:'support',actor:'role'}));
