@@ -27,7 +27,7 @@ import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-wi
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
 import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=2';
 import { createPhoneWeather } from './phone-weather.mjs?v=02';
-import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=08';
+import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=09';
 
 window.__beCoupleMeals=coupleMeals;
 window.__bePeaceApple=peaceApple;
@@ -93,7 +93,7 @@ try {
  let row=await read()||{localRevision:0,cloudRev:0,dirty:false,raw:null};
  const legacy=!localOnly&&user.owner?((await read('main'))?.raw||localStorage.getItem('be-lab-v050')):null;
  let tail=Promise.resolve(), pending=0, syncJob, syncTimer, lastSyncAt=0;
- let bothEdited=false;
+ let bothEdited=false,upgradeInProgress=false,syncTooLarge=false;
  let status='尚未同步';
  const report=(message,conflict=bothEdited)=>{
   status=message;
@@ -114,10 +114,13 @@ try {
   return pending>0||window.__beAppBusy?.();
  }
  function schedule(delay=3000){
+  if(upgradeInProgress||syncTooLarge)return;
   clearTimeout(syncTimer);
   syncTimer=setTimeout(()=>{syncTimer=undefined;void sync()},delay);
  }
- async function sync(manual=false){
+ async function sync(manual=false,duringUpgrade=false){
+  if(upgradeInProgress&&!duringUpgrade)return;
+  if(!manual&&syncTooLarge)return;
   if(syncJob)return syncJob;
   if(bothEdited){if(manual)report('两台设备都有更新。请先选择保留哪份存档',true);return}
   if(busy()){
@@ -133,7 +136,7 @@ try {
      const uploaded=row.raw, basedOn=row.cloudRev;
      const next=await api('/snapshot',{method:'PUT',raw:cloudCopy(uploaded),revision:basedOn});
      await enqueue(current=>({...current,cloudRev:next.revision,dirty:current.raw!==uploaded}));
-     bothEdited=false;
+     bothEdited=false;syncTooLarge=false;
      if(row.dirty)schedule();
     }else{
      const remote=await api('/session');
@@ -156,6 +159,10 @@ try {
      }
     }
     const conflict=e.status===409;
+    if(e.status===413||/数据超出同步上限/.test(e.message)){
+     syncTooLarge=true;clearTimeout(syncTimer);syncTimer=undefined;
+     report('存档超过旧云同步上限，原本机存档仍保留。'+(user.owner===true?'可直接迁移本机存档，无需先同步。':'请保留本机备份，暂时无法云同步。'));return
+    }
     report(conflict?'两台设备都有更新。请先选择保留哪份存档':e.message,conflict||bothEdited);
    }
   })().finally(()=>{syncJob=null});
@@ -219,14 +226,25 @@ try {
    location.reload();
   }});
  }
- async function upgradeOwner(username,password){
+ async function upgradeOwner(username,password,source){
   if(localOnly||user.owner!==true)throw Error('仅旧管理员账号可以直接升级');
-  if(busy()||syncJob||bothEdited)throw Error('请先保存当前操作并处理同步冲突');
-  // Do not switch local account until source is validated and the new copy commits.
-  await sync(true);await tail;
-  if(busy()||syncJob||bothEdited||!row.raw||row.dirty)throw Error('请先确保旧账号存档同步成功，再升级');
-  const remote=await api('/snapshot');
-  if(remote.revision!==row.cloudRev||busy()||row.dirty||bothEdited)throw Error('旧云存档有更新，请重新打开旧账号并完成同步后再升级');
+  if(source!=='local'&&source!=='synced')throw Error('请选择迁移存档来源');
+  if(upgradeInProgress||busy())throw Error('请先保存当前操作，再升级');
+  upgradeInProgress=true;clearTimeout(syncTimer);syncTimer=undefined;
+  try{
+   // Finish an already-started sync, but do not start a new upload in local mode.
+   if(syncJob)await syncJob;
+   await tail;
+   if(busy()||!row.raw)throw Error('当前没有已保存的完整本机存档，未切换账号');
+   if(source==='synced'){
+    if(bothEdited)throw Error('请先处理同步冲突，或选择直接保留本机完整存档');
+    await sync(true,true);await tail;
+    if(busy()||syncJob||bothEdited||!row.raw||row.dirty)throw Error('旧云同步尚未成功。可选择直接保留本机完整存档');
+    const remote=await api('/snapshot');
+    if(remote.revision!==row.cloudRev||busy()||row.dirty||bothEdited)throw Error('旧云存档有更新，请完成同步或选择直接保留本机存档');
+   }
+   // Local mode deliberately preserves the original cloud revision and dirty flag.
+   // The old account row remains untouched; server-side owner proof is still required.
   const sourceRaw=row.raw,sourceRevision=row.localRevision,proof=getToken();
   if(!proof)throw Error('旧账号登录已失效');
   const endpoint='https://be-account-service-test.yujinai.workers.dev';
@@ -235,7 +253,6 @@ try {
    const data=await res.json().catch(()=>null);if(!res.ok||!data)throw Error(data?.error||'新版账号服务不可用');return data;
   };
   const health=await call('/health');if(health.version<22||health.ownerUpgrade!==true)throw Error('新版后端尚未部署，请更新后重试');
-  cloudCopy(sourceRaw);
   const result=await call('/account/owner-upgrade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({proof,username,password})});
   if(result.legacyStorageId!==user.id||!result.id||result.id===user.id||!/^[a-f0-9]{64}$/.test(result.token||'')||!/^\d{8}$/.test(result.uid||''))throw Error('新版身份验证失败，未切换账号');
   const destination='account:'+result.id;
@@ -247,16 +264,17 @@ try {
     if(!old||old.raw!==sourceRaw||old.localRevision!==sourceRevision){reason=Error('旧存档已变化，未切换');tx.abort();return}
     const dest=table.get(destination);dest.onsuccess=()=>{
      if(dest.result?.raw&&dest.result.raw!==sourceRaw){reason=Error('新版账号已有不同存档，为避免覆盖，未切换');tx.abort();return}
-     table.put({...old,id:'backup:'+id+':owner-upgrade:'+Date.now()});
+     // The original account row itself is retained as a complete backup.
      if(!dest.result?.raw)table.put({id:destination,raw:sourceRaw,localRevision:1,cloudRev:0,dirty:false});
     };
    };
-   tx.oncomplete=resolve;tx.onabort=()=>reject(reason||tx.error||Error('本机备份失败，未切换账号'));
+   tx.oncomplete=resolve;tx.onabort=()=>reject(reason||Error('本机迁移复制失败，可能是储存空间不足；原账号与存档均未切换。'+(tx.error?.message||'')));
   });
   // Leave the previous session and cloud copy intact as a recovery route.
   localStorage.setItem('be-phone-authorized-session-v1',result.token);
   localStorage.setItem('be-phone-account-mode-v1','authorized');
   location.reload();
+  }finally{upgradeInProgress=false}
  }
  async function signOut(){
   if(busy())throw Error('请等当前操作保存后再退出');
