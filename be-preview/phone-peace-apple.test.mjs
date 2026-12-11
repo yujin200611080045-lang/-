@@ -4,7 +4,7 @@ import {normalizePeaceApple,peaceAppleMarkup,mountPeaceApple,appleBody} from './
 import {normalizeDesktop,desktopSpan,gridFirst} from './phone-desktop.mjs';
 test('apple appearance is normalized, safely escaped and only accepts local image data',()=>{
  const a=normalizePeaceApple({tint:'bad',leaf:'#123456',photo:'" onerror="bad',density:100,glass:0,zoom:3.5,inscription:'abcdefghijklmnopqrstuvwxyz'});
- assert.equal(a.tint,'#df7180');assert.equal(a.leaf,'#123456');assert.equal(a.photo,'');assert.equal(a.density,1);assert.equal(a.glass,.05);assert.equal(a.zoom,3);assert.equal(a.inscription,'abcdefghijkl');
+ assert.equal(a.tint,undefined);assert.equal(a.leaf,undefined);assert.equal(a.photo,'');assert.equal(a.density,1);assert.equal(a.glass,.05);assert.equal(a.zoom,3);assert.equal(a.inscription,'abcdefghijkl');
  const html=peaceAppleMarkup({inscription:'<script>&"'});
  assert.match(html,/&lt;script&gt;&amp;&quot;/);assert.doesNotMatch(html,/<script>/);
 });
@@ -17,7 +17,7 @@ test('unique clip ids preserve alpha and confine image and snow to the apple bod
 });
 test('2×2 independent instances preserve existing snowflake and photo tiles; deletion drops grid placement',()=>{
  const id='peaceapple-ab',s=normalizeDesktop({pages:[[id,'snowflake-zz','photo-h-xx']],peaceApples:{[id]:{tint:'#123456'}},snowflakes:{'snowflake-zz':{}},photos:{'photo-h-xx':{}},grid:[{id,page:0,row:0,col:0}]});
- assert.equal(s.peaceApples[id].tint,'#123456');assert.deepEqual(desktopSpan(id),[2,2]);assert.deepEqual(gridFirst([],id,4),{id,row:0,col:0,cols:2,rows:2});
+ assert.equal(s.peaceApples[id].tint,undefined);assert.deepEqual(desktopSpan(id),[2,2]);assert.deepEqual(gridFirst([],id,4),{id,row:0,col:0,cols:2,rows:2});
  assert.ok(s.pages[0].includes('snowflake-zz'));assert.ok(s.pages[0].includes('photo-h-xx'));
  delete s.peaceApples[id];const after=normalizeDesktop(s);assert.ok(!after.pages.flat().includes(id));assert.ok(!after.grid.some(p=>p.id===id));
 });
@@ -38,4 +38,12 @@ test('shake only on interaction, caps particle count and replaces previous burst
   c.shake();assert.equal(jobs.size,1);assert.equal(snow.children.length,30);[...jobs.values()][0]();assert.equal(jobs.size,0);assert.equal(snow.children.length,0);
   reduced=true;c.shake();assert.equal(jobs.size,0);assert.equal(snow.children.length,0);c.stop();
  }finally{for(const [name,d] of originals)if(d)Object.defineProperty(globalThis,name,d);else delete globalThis[name]}
+});
+
+test('legacy colored fruit, leaf and stem become neutral translucent glass; custom snow and photos survive',()=>{
+ const legacy={tint:'#ff0000',leaf:'#00ff00',snow:'#aabbcc',glass:.53,photo:'data:image/png;base64,YQ=='};
+ const a=normalizePeaceApple(legacy);assert.equal(a.tint,undefined);assert.equal(a.leaf,undefined);assert.equal(a.snow,'#aabbcc');assert.equal(a.photo,legacy.photo);assert.equal(a.glass,.53);
+ const markup=peaceAppleMarkup(legacy);assert.doesNotMatch(markup,/#ff0000|#00ff00|#bca9a0/i);
+ for(const m of markup.matchAll(/stop-color="([^"]+)"/g))assert.equal(m[1],'#fff');
+ assert.match(markup,/stop-opacity="0\.[0-9]+"/);assert.equal(normalizePeaceApple({snow:'#fff4f6'}).snow,'#ffffff');
 });
