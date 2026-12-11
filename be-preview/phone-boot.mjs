@@ -3,7 +3,8 @@ import {mountImageSettings} from './phone-image-settings.mjs?v=1';
 import * as coupleMeals from './phone-couple-meals.mjs?v=1';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as snowflake from './phone-snowflake.mjs?v=1';
-import {createMultiplayer} from './phone-multiplayer.mjs?v=7';
+import {createMultiplayer} from './phone-multiplayer.mjs?v=8';
+import * as socialCognition from './phone-social-cognition.mjs?v=1';
 import {startSocialNotices} from './phone-social-notices.mjs?v=1';
 import * as offline from './phone-offline.mjs?v=1';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
@@ -219,6 +220,7 @@ try {
  window.__beMusicAccount={accountId:user.id,getToken:()=>localOnly?null:localStorage.getItem('be-phone-session-v1')};
  const revokeLocalSession=()=>{void tail.then(()=>{setToken(null);location.reload()})};
  const socialNotices=localOnly?startSocialNotices({shell,api,onUnauthorized:revokeLocalSession}):null;
+ window.__beSocialCognition=socialCognition;
  window.__beCreateMultiplayer=options=>createMultiplayer({...options,api,uidMode:localOnly,onUnauthorized:localOnly?revokeLocalSession:undefined,onInboxChange:socialNotices?.update});
  window.__beLife=roleLife;
  window.__beCognitive={behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
