@@ -362,6 +362,45 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
    await run("UPDATE social_members SET status='left' WHERE room_id=? AND profile_id=? AND status='active'",r.id,a.id);
    return json({ok:true});
   }
+  // A paid model call is allowed only after a durable, single-use claim.
+  if(path==='/social/auto/claim'||path==='/social/auto/finish'){
+   if(request.method!=='POST')fail(405,'不支持该请求');
+   const a=await actor(b.actor),r=await roomFor(b.room),m=await member(r.id,a.id);
+   if(a.kind!=='role')fail(403,'仅角色身份可自主回复');
+   if(r.kind==='dm'){
+    const others=await all('SELECT profile_id FROM social_members WHERE room_id=? AND profile_id!=?',r.id,a.id);
+    if(others.length!==1)fail(409,'会话异常');
+    await checkPeer(others[0].profile_id);await requireFriend(a.id,others[0].profile_id);
+   }
+   await db.prepare("CREATE TABLE IF NOT EXISTS be_social_auto_claims (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, actor_id TEXT NOT NULL, room_id TEXT NOT NULL, trigger_id TEXT NOT NULL, created_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', UNIQUE(room_id,trigger_id))").run();
+   await db.prepare('CREATE INDEX IF NOT EXISTS be_social_auto_owner_time ON be_social_auto_claims(owner_id,created_at)').run();
+   if(path==='/social/auto/claim'){
+    const trigger=str(b.trigger,128,'触发消息'),latest=await all('SELECT s.id,s.sender,s.sent_at,p.kind FROM social_messages s JOIN social_profiles p ON p.id=s.sender WHERE s.room_id=? AND s.sent_at>=? ORDER BY s.sent_at DESC,s.id DESC LIMIT 4',r.id,m.joined_at);
+    const last=latest[0];
+    if(!last||last.id!==trigger||last.sender===a.id||now-last.sent_at>600000)return json({claimed:false,reason:'stale'});
+    await checkPeer(last.sender);
+    if(latest.length===4&&latest.every(x=>x.kind==='role'))return json({claimed:false,reason:'chain_limit'});
+    const id=crypto.randomUUID();
+    // D1 serializes this conditional INSERT; all devices share the same quota and message claim.
+    const claimed=await run("INSERT OR IGNORE INTO be_social_auto_claims(id,owner_id,actor_id,room_id,trigger_id,created_at) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM be_social_auto_claims WHERE owner_id=? AND created_at>?)<20 AND NOT EXISTS(SELECT 1 FROM be_social_auto_claims WHERE owner_id=? AND created_at>?) AND ?=(SELECT id FROM social_messages WHERE room_id=? AND sent_at>=? ORDER BY sent_at DESC,id DESC LIMIT 1) AND EXISTS(SELECT 1 FROM social_members WHERE room_id=? AND profile_id=? AND status='active')",id,owner,a.id,r.id,trigger,now,owner,now-86400000,owner,now-60000,trigger,r.id,m.joined_at,r.id,a.id);
+    return json(claimed.meta.changes?{claimed:true,id}:{claimed:false,reason:'limit_or_claimed'});
+   }
+   const id=str(b.claim,128,'回复许可');
+   const claim=await one("SELECT * FROM be_social_auto_claims WHERE id=? AND owner_id=? AND actor_id=? AND room_id=? AND status='pending' AND created_at>?",id,owner,a.id,r.id,now-180000);
+   if(!claim)return json({sent:false,reason:'expired'});
+   if(b.reply===null){await run("UPDATE be_social_auto_claims SET status='silent' WHERE id=? AND status='pending'",id);return json({sent:false,reason:'silent'})}
+   const body=str(b.reply,500,'自主回复');
+   const latest=await one('SELECT id,sender FROM social_messages WHERE room_id=? AND sent_at>=? ORDER BY sent_at DESC,id DESC LIMIT 1',r.id,m.joined_at);
+   if(!latest||latest.id!==claim.trigger_id){await run("UPDATE be_social_auto_claims SET status='stale' WHERE id=? AND status='pending'",id);return json({sent:false,reason:'stale'})}
+   await checkPeer(latest.sender);
+   const messageId=crypto.randomUUID(),clientId='auto:'+id;
+   // Recheck the last message, membership, active license and unused claim at insert time.
+   const result=await db.batch([
+    q("INSERT OR IGNORE INTO social_messages(id,room_id,sender,body,sent_at,client_id) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM be_social_auto_claims WHERE id=? AND status='pending') AND ?=(SELECT id FROM social_messages WHERE room_id=? AND sent_at>=? ORDER BY sent_at DESC,id DESC LIMIT 1) AND EXISTS(SELECT 1 FROM social_members WHERE room_id=? AND profile_id=? AND status='active') AND EXISTS(SELECT 1 FROM be_accounts a JOIN be_licenses l ON l.id=a.license_id WHERE a.id=? AND l.status='active' AND l.social_enabled=1)",messageId,r.id,a.id,body,now,clientId,id,claim.trigger_id,r.id,m.joined_at,r.id,a.id,owner),
+    q("UPDATE be_social_auto_claims SET status='done' WHERE id=? AND status='pending'",id)
+   ]);
+   return json({sent:!!result[0].meta.changes});
+  }
   if(path==='/social/messages'){
    const a=await actor(request.method==='GET'?url.searchParams.get('actor'):b.actor);
    const r=await roomFor(request.method==='GET'?url.searchParams.get('room'):b.room);
@@ -521,7 +560,7 @@ async function handleRequest(req,env){
  };
  try{
   let result;
-  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:17,publicUid:true,legacyLink:true,inbox:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
+  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:18,publicUid:true,legacyLink:true,inbox:true,autoReply:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
   else if(path==='/register'&&req.method==='POST'){
    await throttle('register');const b=await payload(req),u=username(b.username),p=pass(b.password),activation=code(b.invite);
    const h=await codeDigest(env.CODE_SECRET,'activate:'+activation),license=await one("SELECT id FROM be_licenses WHERE code_digest=? AND code_expires>? AND status='pending'",h,now);
