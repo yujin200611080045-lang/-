@@ -167,3 +167,17 @@ assert.ok(sample.includes('你先去吧'));
 assert.ok(!sample.includes('不存在的台词'));
 assert.ok(!sample.includes('AI 造的台词'));
 assert.ok(C.originalLanguageMaterial({examples:'原始语言'}).includes('原始语言'));
+
+// Layout is an ordering experiment, not a rewrite of cognition or history.
+const layoutHistory=[{role:'system',content:'稳定设定与协议'},{role:'user',content:'旧消息'},{role:'assistant',content:'原回复'},{role:'user',content:'本轮'}];
+const layoutCoverage={layout:'layered-v1',live:'实时资料',languageMaterial:'原始台词',languageBase:'原有语言原则'};
+const layoutResult=C.finalizeReplyLayout(layoutHistory,layoutCoverage,'认知状态','行为决策');
+assert.deepEqual(layoutResult.slice(0,-1),layoutHistory);
+assert.equal(layoutResult.at(-1).role,'system');
+assert.equal(layoutResult.at(-1).content,'实时资料\n\n认知状态\n\n行为决策\n\n原始台词\n\n原有语言原则');
+assert.equal(layoutHistory.length,4);
+assert.equal(C.finalizeReplyLayout(layoutHistory,{...layoutCoverage,layout:'single-v1'}),layoutHistory);
+assert.equal(C.finalizeReplyLayout(layoutHistory,undefined),layoutHistory);
+assert.equal(C.finalizeReplyLayout(layoutHistory,layoutCoverage).at(-1).content,'实时资料\n\n原始台词\n\n原有语言原则');
+assert.deepEqual(C.replyLayoutStats(layoutResult,layoutCoverage).messageRoles,['system','user','assistant','user','system']);
+assert.equal(C.replyLayoutStats(layoutResult,layoutCoverage).systemChars.length,2);
