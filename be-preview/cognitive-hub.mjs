@@ -1,5 +1,5 @@
 import {otherCategories} from './cognitive-other.mjs?v=2';
-import {CognitiveCore} from './cognitive-core.mjs?v=21';
+import {CognitiveCore} from './cognitive-core.mjs?v=22';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -136,7 +136,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    else if(r.pending){
     state=r.latest?'已完成一批 · 待整合':r.autoReady?'等待自动反思':'待整合';
     message=r.autoReady?(remaining?'约 '+remaining+' 秒后满足空闲条件，随后自动检查。':'已满足触发条件，正在等待空闲检查。'):'已积累有效事件，可手动立即反思，或等待自动触发条件。';
-   }else if(r.latest){state='反思已完成';message='当前有效经历已全部整合。';tone='done'}
+   }else if(r.latest){state='反思已完成';message='当前有效经历已全部整合，且无待补审评价。';tone='done'}
    if(r.busy&&r.runtime?.state!=='running')message+=' 另有反思正在运行。';
    const fingerprint=JSON.stringify([state,message,tone,r.pending,r.processed,r.repairPending,r.missingFast,r.fastRecovered,r.recovered,r.completed,r.latest,r.busy,r.batch,running]);
    if(fingerprint===rendered)return;rendered=fingerprint;
@@ -146,6 +146,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    if(r.latest){
     last.append(node('small','最近一次成功 · '+date(r.latest.time)),node('p','处理 '+r.latest.count+' 个事件 · 提交 '+r.latest.operations+' 项认知操作'));
     if(r.latest.summary)last.append(node('p',r.latest.summary));
+    if(r.latest.coverage&&(r.latest.coverage.missingSelf||r.latest.coverage.missingBehaviorIds?.length))last.append(node('small','本批有效整合已保留；缺失评价将单独补审，不重复更新关系与心境。'));
     if(r.latest.selfReview)last.append(node('small','自我反思 · '+r.latest.selfReview.insight));
     last.append(node('small',r.latest.memory?'已产生整合记忆':'本次没有新增整合记忆'));
    }else last.append(node('small','尚无成功反思记录'));

@@ -105,7 +105,7 @@ export function buildCognitiveExport(data,scope,{traces=[],traceError,exportedAt
   },
   recordingNotes:{
    missing:unrecorded,
-   stateVersions:'只列出存档中保存的版本与快照。未保存的完整快照不从增量推算。',
+   stateVersions:'保留全部事件与版本；新版本约每十个有效提交保存完整检查点，中间版本可由程序重放事件恢复。本导出不伪造未存储的完整快照。',
    actualRequest:'实际请求取自已保存且能按 ID 确认的请求档案。普通 N2 历史通常只保存认知上下文，不能据此还原完整提示词。',
   },
  };
