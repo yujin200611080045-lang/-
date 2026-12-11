@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="键盘对照">
+<meta name="theme-color" content="#000000">
+<title>小手机 · 前端键盘对照</title>
+<link rel="stylesheet" href="./phone-safe-area.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script>
+<style>*{box-sizing:border-box}html,body{margin:0;background:#000;color:white;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:auto}#shell{position:absolute;inset:0;overflow:auto;touch-action:pan-y;padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));font:16px system-ui,-apple-system,sans-serif}#shell *{touch-action:auto}input,textarea,button{font:inherit;background:#171717;color:white;border:1px solid #666;border-radius:9px;padding:12px}input,textarea{width:100%;margin:6px 0 15px;-webkit-user-select:text;user-select:text}label{display:block;color:#ddd}p{line-height:1.6}pre{white-space:pre-wrap;color:#aaa}</style></head>
+<body><div id="shell"><h1>前端键盘对照</h1><p>此页由原小手机的 GitHub Pages 提供，使用同款全屏配置。只测试打字 123，不输入真实密码；不会发送或保存内容。</p><label>普通输入框<input id="plain" type="text" autocomplete="off" spellcheck="false"></label><label>聊天式输入框<textarea id="chat" rows="2" enterkeyhint="send" placeholder="输入 123"></textarea></label><button id="focus" type="button">点击聚焦聊天框</button><pre id="status"></pre></div><script>
+const p=document.getElementById('plain'),c=document.getElementById('chat'),s=document.getElementById('status');let count=0;function report(){const v=window.visualViewport;s.textContent='独立全屏：'+(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches?'是':'否')+'\n焦点：'+(document.activeElement===p?'普通输入框':document.activeElement===c?'聊天式输入框':'其他')+'\n输入次数：'+count+'\n视口高度：'+Math.round(v?.height||innerHeight)}document.addEventListener('input',()=>{count++;report()});document.addEventListener('focusin',report);document.addEventListener('focusout',()=>setTimeout(report,0));window.visualViewport?.addEventListener('resize',report);document.getElementById('focus').onclick=()=>{c.focus();report()};report();
+</script></body></html>
