@@ -204,6 +204,8 @@ try {
   // Do not switch local account until source is validated and the new copy commits.
   await sync(true);await tail;
   if(busy()||syncJob||bothEdited||!row.raw||row.dirty)throw Error('请先确保旧账号存档同步成功，再升级');
+  const remote=await api('/snapshot');
+  if(remote.revision!==row.cloudRev||busy()||row.dirty||bothEdited)throw Error('旧云存档有更新，请重新打开旧账号并完成同步后再升级');
   const sourceRaw=row.raw,sourceRevision=row.localRevision,proof=getToken();
   if(!proof)throw Error('旧账号登录已失效');
   const endpoint='https://be-account-service-test.yujinai.workers.dev';
@@ -256,7 +258,7 @@ try {
  }
  }
  window.__beDesktop=desktop;
- window.__beMusicAccount={accountId:deviceIdentity,getToken:()=>localOnly&&!preservedOwner?null:localStorage.getItem('be-phone-session-v1')};
+ window.__beMusicAccount={accountId:deviceIdentity,getToken:()=>localOnly?null:localStorage.getItem('be-phone-session-v1')};
  const revokeLocalSession=()=>{void tail.then(()=>{setToken(null);location.reload()})};
  const socialNotices=localOnly?startSocialNotices({shell,api,onUnauthorized:revokeLocalSession}):null;
  window.__beSocialCognition=socialCognition;
