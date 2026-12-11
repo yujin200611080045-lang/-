@@ -27,3 +27,17 @@ CREATE TABLE IF NOT EXISTS social_messages (
  client_id TEXT NOT NULL, UNIQUE(room_id,sender,client_id)
 );
 CREATE INDEX IF NOT EXISTS social_room_messages ON social_messages(room_id,sent_at,id);
+
+-- Ephemeral friend-only homestead visits. No persistent island save is shared.
+CREATE TABLE IF NOT EXISTS home_visit_rooms (
+ id TEXT PRIMARY KEY, host_id TEXT NOT NULL UNIQUE REFERENCES social_profiles(id),
+ expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS home_visit_members (
+ room_id TEXT NOT NULL REFERENCES home_visit_rooms(id) ON DELETE CASCADE,
+ profile_id TEXT NOT NULL REFERENCES social_profiles(id),
+ status TEXT NOT NULL CHECK(status IN ('invited','accepted','declined')),
+ pose TEXT, seen_at INTEGER NOT NULL DEFAULT 0,
+ PRIMARY KEY(room_id,profile_id)
+);
+CREATE INDEX IF NOT EXISTS home_visit_member_lookup ON home_visit_members(profile_id,status);
