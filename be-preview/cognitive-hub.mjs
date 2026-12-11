@@ -1,5 +1,5 @@
 import {otherCategories} from './cognitive-other.mjs?v=2';
-import {CognitiveCore} from './cognitive-core.mjs?v=24';
+import {CognitiveCore} from './cognitive-core.mjs?v=25';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -60,7 +60,7 @@ function rawDetails(label,value){
 }
 const readable=value=>value==null?'未知':typeof value==='object'?JSON.stringify(value):String(value);
 
-export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,exportExperiment,reflect,reflectionPlan,reflectionStatus}){
+export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation}){
  let running=false,reflectionRefresh=null;
  const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}if(!document.hidden)reflectionRefresh?.()},3000);
  async function action(work,status){
@@ -160,13 +160,16 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    const glyph=node('span',icon);glyph.setAttribute('aria-hidden','true');
    item.append(glyph,node('span',label));links.append(item);
   }
+  const foundation=view.roleFoundation;
+  const foundationStatus=statusLine();
+  const foundationPanel=block('认知归属',[node('p','角色自身档案与当前面具／聊天认知分开；实验复制产生的新角色ID仍为独立连续性。既有私密经历不自动共享。'),node('p',foundation?.status==='ready'?'角色自身档案已建立 · '+date(foundation.time):foundation?.status==='stale'?'角色卡已修改，旧档案暂停参与判断':'尚未整理角色自身档案'),...(initializeRoleFoundation?[button(foundation?.status==='ready'?'重新整理角色自身档案':'建立角色自身档案（一次 API）',()=>action(()=>initializeRoleFoundation(scope),foundationStatus))]:[]),foundationStatus]);
   const aesthetic=view.aesthetic;
   const fashion=block('生活审美',aesthetic?[node('p','控制方式：'+({auto:'自主',recommend:'推荐',manual:'手动'}[aesthetic.mode]??'手动')),node('p','常用搭配：'+Object.entries(aesthetic.frequency??{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([id,n])=>id+' × '+n).join('、')),...(aesthetic.history??[]).slice(-3).reverse().map(r=>node('p',r.reason)),...(aesthetic.sharedExperiences??[]).slice(-3).reverse().map(e=>node('p','共同经历 · '+e.action+' · '+new Date(e.ended).toLocaleString()))]:[node('p','角色卡展柜中可设置穿搭控制方式；生活偏好不影响面具。')]);
-  root.replaceChildren(head,hero,reflection,links,setting,fashion,download);
+  root.replaceChildren(head,hero,foundationPanel,reflection,links,setting,fashion,download);
  }
  function sections(module,view,role,mask,scope){
   const {state}=view;
-  if(module==='personality')return [block('角色基础设定',view.personality||empty),block('核心人格与价值观',entries(state.personality,row=>detail(row))),
+  if(module==='personality')return [block('角色基础设定',view.personality||empty),block('角色自身档案（仅原始角色卡）',view.roleFoundation?.status==='ready'?Object.entries(view.roleFoundation.data).flatMap(([key,rows])=>rows.map(row=>rawDetails(({personality:'人格',values:'价值观',interests:'兴趣',personalNeeds:'需求',personalGoals:'目标',self:'自我认知'})[key]+' · '+row.text,row))):empty),block('当前分支核心人格与价值观',entries(state.personality,row=>detail(row))),
    block('深层认知与行为习惯',entries(state.habits,row=>detail(row)))];
   if(module==='memory')return [block('事件关联记忆（经历与主观感受分开）',entries(state.memory,row=>rawDetails(row.text+' · 重要性 '+(row.memoryMeta?.importance??'未知'),row))),block('近期记忆调用（模型选择，不等于因果已证实）',entries(view.events.filter(e=>e.memorySelection?.length&&view.history.some(r=>r.eventId===e.id&&!r.invalidated)).slice(-12),e=>rawDetails(date(e.time)+' · '+e.memorySelection.length+' 项',e.memorySelection))),
    block('既有长期记忆',entries(legacy(scope),row=>node('p',row.text)))];

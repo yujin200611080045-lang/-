@@ -14,6 +14,7 @@ export function influenceCatalog(context={}){
   if(!description)continue;
   out.push({ref:'I'+(out.length+1),module,description,...(row.id?{sourceId:row.id}:{}),...(row.label?{label:row.label}:{}),...(Number.isFinite(row.value)?{value:row.value}:{}),...(row.kind?{kind:row.kind}:{}),...(row.status?{status:row.status}:{})});
  }};
+ for(const rows of Object.values(context.roleFoundation?.data??{}))if(Array.isArray(rows))add('roleFoundation',rows);
  add('personality',context.personality?.core);add('personality',context.personality?.habits);
  add('emotion',context.emotion);add('mood',context.mood);add('relationships',context.relationships?.axes);
  add('relationships',context.relationships?.profile);add('motivation',context.motivation);add('self',context.self);

@@ -1,3 +1,4 @@
+import {readRoleFoundation,scopeDescription} from './cognitive-ownership.mjs?v=1';
 const unrecorded='未记录';
 const recorded=value=>value??unrecorded;
 const array=value=>Array.isArray(value)?value:[];
@@ -62,6 +63,7 @@ export function buildCognitiveExport(data,scope,{traces=[],traceError,exportedAt
  return {
   format:'be-cognitive-experiment',schemaVersion:1,exportedAt,
   scope:{...scope,experimentNumber:recorded(number)},
+  ownership:scopeDescription(scope),roleFoundation:readRoleFoundation(data?.cognitiveHub,scope.roleId,role?.prompt,exportedAt),
   role:role?{id:role.id,name:recorded(role.name),prompt:recorded(role.prompt),
    parentCardId:recorded(role.parentCardId),parentExperiment:recorded(role.parentExperiment)}:unrecorded,
   mask:recorded(mask),

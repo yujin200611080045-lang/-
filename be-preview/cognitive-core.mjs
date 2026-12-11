@@ -1,11 +1,12 @@
+import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=2';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=1';
 import {rankMemory,memoryCard,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall} from './cognitive-memory.mjs?v=1';
-import {axisStep,compareAppraisal} from './cognitive-appraisal.mjs?v=2';
+import {axisStep,compareAppraisal} from './cognitive-appraisal.mjs?v=3';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=1';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=3';
 import {evolveContinuity,motivationContext,recordMotivationIntentions,parseContinuityReflection,applyMotivationFeedback,applyLatentOps,applyLatentPromotions,latentEligibility,latentRows,latentContext,MOTIVATION_HALF_LIFE,LATENT_HALF_LIFE} from './cognitive-continuity.mjs?v=4';
 import {parseInitialization} from './cognitive-initialization.mjs?v=3';
-import {parseBehaviorFeedback} from './cognitive-behavior.mjs?v=11';
+import {parseBehaviorFeedback} from './cognitive-behavior.mjs?v=12';
 import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=2';
 
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -511,6 +512,8 @@ function parseReflection(raw,plan){
   mood_delta:slowAxis('mood_delta',plan.prior?.moodAxes)};
 }
 export const CognitiveCore={
+ roleFoundationMessages,
+ initializeRoleFoundation(hub,roleId,{persona,raw,time,id}){return putRoleFoundation(hub,roleId,persona,raw,time,id)},
  reflectionPlan(hub,scope,force=false,now=null,maxBatch=10){return reflectionPlan(StateStore.read(hub,scope),force,now,maxBatch)},
  reflectionProgress(hub,scope){
   const c=reflectionCoverage(StateStore.read(hub,scope));
@@ -554,17 +557,19 @@ export const CognitiveCore={
   const detail={...attempt,error:text(attempt.error,600),raw:text(attempt.raw,16000),commit:'skipped'};
   return StateStore.write(hub,scope,{...branch,attempts:append(branch.attempts,detail,80)});
  },
- view(hub,scope,persona){return {scope,personality:text(persona,30000),...StateStore.read(hub,scope),aesthetic:hub?.lifeProfiles?.[scope.roleId]??null}},
+ view(hub,scope,persona){return {scope,ownership:scopeDescription(scope),roleFoundation:readRoleFoundation(hub,scope.roleId,persona),personality:text(persona,30000),...StateStore.read(hub,scope),aesthetic:scopedLife(hub,scope)}},
  prepare(hub,scope,query,when,index,materials){
   let branch=StateStore.read(hub,scope);
   if(!branch.enabled)return null;
   if(Number.isInteger(index))branch=StateHistory.rewind(branch,index,when);
   const context=CognitiveContextBuilder.build(branch,query,when,materials);
-  const aesthetic=hub?.lifeProfiles?.[scope.roleId];if(aesthetic)context.aesthetic={preferences:aesthetic.preferences,frequency:aesthetic.frequency,recent:aesthetic.history?.slice(-3),lifeState:aesthetic.lifeState,mode:aesthetic.mode,sharedExperiences:aesthetic.sharedExperiences?.slice(-4)};
-  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n他人认知是角色对当前对象的有限认识：自述与推测不等于事实；被质疑或不确定的认识不要当成已知，不要替对方决定。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined})};
+  const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);if(foundation.status==='ready')context.roleFoundation=compactRoleFoundation(foundation);
+  const aesthetic=scopedLife(hub,scope,when);if(aesthetic)context.aesthetic=aesthetic;
+  if(foundation.status==='ready')context.ownership=scopeDescription(scope);
+  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n他人认知是角色对当前对象的有限认识：自述与推测不等于事实；被质疑或不确定的认识不要当成已知，不要替对方决定。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nroleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
-  const context=CognitiveContextBuilder.build(StateStore.read(hub,scope),query,when,materials);const aesthetic=hub?.lifeProfiles?.[scope.roleId];if(aesthetic)context.aesthetic={preferences:aesthetic.preferences,frequency:aesthetic.frequency,recent:aesthetic.history?.slice(-3),lifeState:aesthetic.lifeState,mode:aesthetic.mode,sharedExperiences:aesthetic.sharedExperiences?.slice(-4)};return context;
+  const context=CognitiveContextBuilder.build(StateStore.read(hub,scope),query,when,materials);const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
  },
  instruction(hub,scope,query,when,index){return this.prepare(hub,scope,query,when,index)?.instruction??''},
  rewind(hub,scope,index,time=new Date().toISOString(),options){
@@ -648,6 +653,6 @@ export const CognitiveCore={
    const [role,mask]=scope;
    return !((roleId==null||role===roleId)&&(maskId==null||mask===maskId));
   }));
-  const lifeProfiles={...hub?.lifeProfiles};if(!maskId){if(roleId)delete lifeProfiles[roleId];else for(const id of Object.keys(lifeProfiles))delete lifeProfiles[id]}return {...read(hub),version:1,branches,lifeProfiles};
+  const lifeProfiles={...hub?.lifeProfiles};if(!maskId){if(roleId)delete lifeProfiles[roleId];else for(const id of Object.keys(lifeProfiles))delete lifeProfiles[id]}const roleFoundations={...hub?.roleFoundations};if(!maskId){if(roleId)delete roleFoundations[roleId];else for(const id of Object.keys(roleFoundations))delete roleFoundations[id]}return {...read(hub),version:1,branches,lifeProfiles,roleFoundations};
  },
 };
