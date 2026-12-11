@@ -16,7 +16,8 @@ const p=()=>state().behaviorHabits[0];
 function reflect(id,n,observations=[],outcomes=[],feedback=[]){
  const plan=core.reflectionPlan(h,scope,true);
  assert.ok(plan);assert.ok(reflectionMessages(plan)[0].content.includes('habit_observations'));
- h=core.commitReflection(h,scope,plan,{id,time:t(n),raw:JSON.stringify({summary:'经验',belief_ops:[],other_cognition_ops:[],habit_observations:observations,habit_outcomes:outcomes,behavior_feedback:feedback})});
+ const complete=[...feedback,...plan.events.filter(e=>e.behaviorDecision?.status==='planned'&&!feedback.some(f=>f.sourceEventId===e.id)).map(e=>({sourceEventId:e.id,assessment:'unclear',quote:e.observed.find(r=>r.actor==='role').text,observation:'证据不足',strategyAssessment:'unclear',userQuote:e.observed.find(r=>r.actor==='mask').text,strategyReason:'证据不足'}))];
+ h=core.commitReflection(h,scope,plan,{id,time:t(n),raw:JSON.stringify({summary:'经验',self_review:{assessment:'insufficient',insight:'本测试没有新自我认知证据',sourceIds:[]},belief_ops:[],other_cognition_ops:[],habit_observations:observations,habit_outcomes:outcomes,behavior_feedback:complete})});
 }
 const obs=(id,userQuote,roleQuote,strategy,extra={})=>({sourceEventId:id,trigger:'对方要求留出空间',cue:'我想自己待会儿',strategy,userQuote,roleQuote,...extra});
 const review=(id,userQuote,quote,assessment)=>({sourceEventId:id,assessment:'aligned',userQuote,quote,observation:'实际应对',strategyAssessment:assessment,strategyReason:'结合对方明确表达判断',nextAdjustment:'先确认当前意愿再回应'});

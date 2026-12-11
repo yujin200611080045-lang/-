@@ -67,6 +67,14 @@ export function evolveBehaviorHabits(rows=[],event){
    s={id:event.id+'-strategy-'+i,label:o.strategy,uses:0,episodes:0,soundEpisodes:0,misreadEpisodes:0,supported:0,blocked:0};
    p.strategies.push(s);
   }
+  // Backfilled older events are retained as evidence but must not move a
+  // newer habit's chronology backwards or masquerade as a fresh experience.
+  if(p.lastObservedAt&&Date.parse(o.time)<Date.parse(p.lastObservedAt)){
+   s.uses++;
+   p.attempts.push({sourceEventId:o.sourceEventId,time:o.time,strategyId:s.id,reflectionId:event.id,userQuote:o.userQuote,roleQuote:o.roleQuote,assessment:o.assessment,historical:true});
+   p.cues=[...new Set([...p.cues,o.cue])].slice(-6);
+   continue;
+  }
   if(!p.episodeId||Date.parse(o.time)-Date.parse(p.lastObservedAt)>30*60000){
    p.episodes++;p.episodeId=o.sourceEventId;
   }

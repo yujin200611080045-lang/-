@@ -9,7 +9,7 @@ function chat(id,index,user,reply){
  hub=core.commit(hub,scope,{id,source:'chat',time,chatIndex:index,replyId:id+'r',messageIds:[id+'u',id+'r'],observed:[{actor:'mask',text:user,messageId:id+'u'},{actor:'role',text:reply,messageId:id+'r'}],audit:{context,parse:'ok'}},{appraisal:'日常沟通',event_update:{closed:true,importance:60}});
 }
 function reflect(id,plan,ops){
- hub=core.commitReflection(hub,scope,plan,{id,time,raw:JSON.stringify({summary:'了解日常',belief_ops:[],other_cognition_ops:ops})});
+ hub=core.commitReflection(hub,scope,plan,{id,time,raw:JSON.stringify({summary:'了解日常',self_review:{assessment:'insufficient',insight:'本测试没有新自我认知证据',sourceIds:[]},belief_ops:[],other_cognition_ops:ops})});
 }
 chat('e1',0,'我喜欢看科幻剧','我喜欢跑步');
 let plan=core.reflectionPlan(hub,scope,true);
@@ -42,7 +42,7 @@ assert.deepEqual(StateStore.read(hub,scope).state.otherReviewedEventIds,['e1']);
 hub=core.enable(null,scope,true);
 chat('old',0,'我每天画画','真的吗');
 plan=core.reflectionPlan(hub,scope,true);
-hub=core.commitReflection(hub,scope,plan,{id:'legacy',time,raw:JSON.stringify({summary:'旧版反思',belief_ops:[]})});
+hub=core.commitReflection(hub,scope,plan,{id:'legacy',time,raw:JSON.stringify({summary:'旧版反思',self_review:{assessment:'insufficient',insight:'本测试没有新自我认知证据',sourceIds:[]},belief_ops:[]})});
 assert.equal(core.reflectionPlan(hub,scope,false),null);
 plan=core.reflectionPlan(hub,scope,true);
 assert.equal(plan.otherOnly,true);assert.ok(reflectionMessages(plan)[0].content.includes('other_cognition_ops'));
