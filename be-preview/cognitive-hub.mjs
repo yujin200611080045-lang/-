@@ -138,10 +138,10 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
     message=r.autoReady?(remaining?'约 '+remaining+' 秒后满足空闲条件，随后自动检查。':'已满足触发条件，正在等待空闲检查。'):'已积累有效事件，可手动立即反思，或等待自动触发条件。';
    }else if(r.latest){state='反思已完成';message='当前有效经历已全部整合。';tone='done'}
    if(r.busy&&r.runtime?.state!=='running')message+=' 另有反思正在运行。';
-   const fingerprint=JSON.stringify([state,message,tone,r.pending,r.processed,r.repairPending,r.missingFast,r.recovered,r.completed,r.latest,r.busy,r.batch,running]);
+   const fingerprint=JSON.stringify([state,message,tone,r.pending,r.processed,r.repairPending,r.missingFast,r.fastRecovered,r.recovered,r.completed,r.latest,r.busy,r.batch,running]);
    if(fingerprint===rendered)return;rendered=fingerprint;
    badge.textContent=state;badge.dataset.state=tone;desc.textContent=message;
-   stats.textContent='已完成 '+r.completed+' 次 · 已整合 '+r.processed+' 个事件 · 待处理 '+r.pending+' 个 · 待补审 '+(r.repairPending??0)+' 个 · 即时认知缺失 '+(r.missingFast??0)+' 个（已补整合 '+(r.recovered??0)+' 个）';
+   stats.textContent='已完成 '+r.completed+' 次 · 已整合 '+r.processed+' 个事件 · 待处理 '+r.pending+' 个 · 待补审 '+(r.repairPending??0)+' 个 · 即时认知缺失 '+(r.missingFast??0)+' 个 · 即时补算成功 '+(r.fastRecovered??0)+' 个（历史缺失已补整合 '+(r.recovered??0)+' 个）';
    last.replaceChildren();
    if(r.latest){
     last.append(node('small','最近一次成功 · '+date(r.latest.time)),node('p','处理 '+r.latest.count+' 个事件 · 提交 '+r.latest.operations+' 项认知操作'));

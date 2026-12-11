@@ -15,7 +15,7 @@ const get=()=>StateStore.read(h,scope);
 chat('missing',0,t(1),'missing',null);
 chat('valid',1,t(2),'ok',{event_update:{importance:60,closed:true}});
 assert.equal(get().history[0].applied,false);
-assert.deepEqual(core.reflectionProgress(h,scope),{pending:2,processed:0,repairPending:0,missingFast:1,recovered:0});
+assert.deepEqual(core.reflectionProgress(h,scope),{pending:2,processed:0,repairPending:0,fastRecovered:0,missingFast:1,recovered:0});
 let plan=core.reflectionPlan(h,scope,true);
 assert.deepEqual(plan.sourceEventIds,['missing','valid']);
 assert.equal(plan.events[0].fastAnalysis,'missing');
