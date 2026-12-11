@@ -85,3 +85,21 @@ test('admin legacy import preserves original account ID and cloud revision, refu
  assert.equal(login.owner,true);assert.equal(login.id,'legacy-id-22');assert.equal(login.revision,7);
  assert.deepEqual(await call('/snapshot',{token:login.token}),{status:200,revision:7,raw});
 });
+
+test('suspending the host account also denies previously invited homestead guests',async()=>{
+ const {call,adminPost,register}=setup();
+ const {issued:[hostOrder,guestOrder]}=await adminPost('import',{orders:[{orderNo:'H-1'},{orderNo:'H-2'}]});
+ const h=await register(hostOrder.activationCode,'host'),g=await register(guestOrder.activationCode,'guest');
+ const hp='p:'+h.id,gp='p:'+g.id;
+ const post=(u,path,body)=>call('/social/'+path,{method:'POST',token:u.token,body});
+ for(const u of [h,g])assert.equal((await post(u,'profile',{kind:'player',name:'tester',discoverable:true})).status,200);
+ await post(h,'friend',{actor:hp,target:gp});await post(g,'friend/respond',{actor:gp,target:hp,accept:true});
+ const {id:room}=await post(h,'home/open',{actor:hp});await post(h,'home/invite',{actor:hp,room,target:gp});await post(g,'home/respond',{actor:gp,room,accept:true});
+ const presence='/social/home/presence?actor='+encodeURIComponent(gp)+'&room='+encodeURIComponent(room);
+ assert.equal((await call(presence,{token:g.token})).status,200);
+ await adminPost('action',{ids:[hostOrder.id],action:'disable-social'});
+ assert.equal((await call(presence,{token:g.token})).status,403);
+ assert.deepEqual((await call('/social/home/state?actor='+encodeURIComponent(gp),{token:g.token})).rooms,[]);
+ await adminPost('action',{ids:[hostOrder.id],action:'refund'});
+ assert.equal((await call(presence,{token:g.token})).status,403);
+});
