@@ -88,7 +88,7 @@ async function api(path,body,quiet=false){const r=await fetch('/admin/api/'+path
 function time(n){return n?new Date(n).toLocaleString('zh-CN'):'—'}
 async function copyCode(value){try{await navigator.clipboard.writeText(value);status('已复制')}catch{const t=document.createElement('textarea');t.value=value;t.readOnly=true;document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}if(ok){t.remove();status('已复制')}else{t.addEventListener('blur',()=>t.remove(),{once:true});status('请选择并复制文本')}}}
 function displayCodes(rows){issued=rows.filter(r=>r.activationCode||r.resetCode);const text=rows.map(r=>(r.orderNo||r.id)+': '+(r.activationCode?'激活码 '+r.activationCode+(r.activationLink?' · '+r.activationLink:''):r.resetCode?'重置码 '+r.resetCode:r.error||r.existing?'已登记或处理：'+(r.error||r.status):'完成')).join('\n');$('codes').textContent=text;$('codes').hidden=!rows.length;$('download').hidden=!issued.length;const box=$('copyCodes');box.replaceChildren();box.hidden=!issued.length;for(const r of issued){const b=element('button','复制 '+(r.orderNo||r.id)+' '+(r.activationCode?'激活码':'重置码'));b.type='button';b.onclick=()=>copyCode(r.activationCode||r.resetCode);box.append(b);if(r.activationLink){const l=element('button','复制激活链接');l.type='button';l.onclick=()=>copyCode(r.activationLink);box.append(l)}}if(issued.length>1){const all=element('button','复制全部激活码');all.type='button';all.onclick=()=>copyCode(issued.map(r=>r.orderNo+': '+(r.activationCode||r.resetCode)).join('\n'));box.prepend(all)}}
-async function load(data){data=data||await api('orders?q='+encodeURIComponent($('search').value)+'&status='+encodeURIComponent($('filter').value)+'&offset='+offset);next=data.next;$('totals').replaceChildren();for(const [id,label] of Object.entries(labels)){const tile=element('div',label);tile.className='metric';tile.append(element('strong',data.totals.find(r=>r.status===id)?.count||0));$('totals').append(tile)}$('rows').replaceChildren();$('all').checked=false;for(const row of data.rows){const tr=element('tr','');const check=document.createElement('input');check.type='checkbox';check.value=row.id;const td=element('td','');td.append(check);tr.append(td);for(const value of [row.order_no+(row.buyer_ref?' · '+row.buyer_ref:''),row.username?row.username+' / '+row.account_id:'未绑定',labels[row.status],row.social_enabled?'允许':'暂停',time(row.last_login)])tr.append(element('td',value));$('rows').append(tr)}$('previous').disabled=offset===0;$('next').disabled=next===null;status('共显示 '+data.rows.length+' 条记录')}
+async function load(data){data=data||await api('orders?q='+encodeURIComponent($('search').value)+'&status='+encodeURIComponent($('filter').value)+'&offset='+offset);next=data.next;$('totals').replaceChildren();for(const [id,label] of Object.entries(labels)){const tile=element('div',label);tile.className='metric';tile.append(element('strong',data.totals.find(r=>r.status===id)?.count||0));$('totals').append(tile)}$('rows').replaceChildren();$('all').checked=false;for(const row of data.rows){const tr=element('tr','');const check=document.createElement('input');check.type='checkbox';check.value=row.id;const td=element('td','');td.append(check);tr.append(td);for(const value of [row.order_no+(row.buyer_ref?' · '+row.buyer_ref:''),row.username?row.username+(row.uid?' / UID '+row.uid:''):'未绑定',labels[row.status],row.social_enabled?'允许':'暂停',time(row.last_login)])tr.append(element('td',value));$('rows').append(tr)}$('previous').disabled=offset===0;$('next').disabled=next===null;status('共显示 '+data.rows.length+' 条记录')}
 async function act(fn){if(busy)return;busy=true;status('正在处理…');try{await fn()}catch(e){status(e.message)}finally{busy=false}}
 function clearCredentials(){$('token').value='';$('tokenBasic').value=''}
 function clearPanel(){issued=[];offset=0;next=null;clearCredentials();$('orders').value='';$('csv').value='';$('totals').replaceChildren();$('rows').replaceChildren();$('codes').replaceChildren();$('codes').hidden=true;$('copyCodes').replaceChildren();$('copyCodes').hidden=true;$('download').hidden=true;$('panel').hidden=true;$('gate').hidden=false}
@@ -238,6 +238,7 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
   const run=async(sql,...v)=>await q(sql,...v).run();
   const profile=async(id)=>{const x=await one('SELECT * FROM social_profiles WHERE id=?',id);if(!x)fail(404,'身份不存在');return x};
   const actor=async(id)=>{const x=await profile(str(id,180,'身份'));if(x.owner_id!==owner)fail(403,'不能使用其他账号的身份');return x};
+  const checkPeer=async id=>{const p=await profile(id);if(isOwnerAllowed&&!await isOwnerAllowed(p.owner_id))fail(403,'对方账号的联机权限已关闭')};
   const friend=async(a,b)=>await one('SELECT * FROM social_friends WHERE a=? AND b=?',...pair(a,b));
   const requireFriend=async(a,b)=>{if((await friend(a,b))?.status!=='accepted')fail(403,'需要先成为好友')};
   const member=async(room,id)=>{const m=await one('SELECT * FROM social_members WHERE room_id=? AND profile_id=?',room,id);if(m?.status!=='active')fail(403,'不是该会话成员');return m};
@@ -302,6 +303,7 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
   if(request.method==='POST'&&path==='/social/friend/respond'){
    const a=await actor(b.actor),t=await profile(str(b.target,180,'好友'));
    if(typeof b.accept!=='boolean')fail(400,'操作无效');
+   if(b.accept)await checkPeer(t.id);
    const result=await run("UPDATE social_friends SET status=?,updated_at=? WHERE a=? AND b=? AND requester=? AND status='pending'",b.accept?'accepted':'declined',now,...pair(a.id,t.id),t.id);
    if(!result.meta.changes)fail(409,'申请已处理或不存在');
    return json({ok:true});
@@ -313,7 +315,7 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
   }
   if(request.method==='POST'&&path==='/social/dm'){
    const a=await actor(b.actor),t=await profile(str(b.target,180,'好友'));
-   await requireFriend(a.id,t.id);
+   await checkPeer(t.id);await requireFriend(a.id,t.id);
    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(pair(a.id,t.id))));
    const id='d:'+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
    await db.batch([q("INSERT OR IGNORE INTO social_rooms VALUES(?,'dm','',?,?)",id,a.id,now),...pair(a.id,t.id).map(x=>q("INSERT OR IGNORE INTO social_members VALUES(?,?,'active',?)",id,x,now))]);
@@ -324,7 +326,7 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
    if(!Array.isArray(b.targets)||b.targets.length<1||b.targets.length>20)fail(400,'请选择1至20位好友');
    const targets=[...new Set(b.targets.map(x=>str(x,180,'成员')))];
    if(targets.includes(a.id))fail(400,'不能邀请自己');
-   for(const id of targets)await requireFriend(a.id,id);
+   for(const id of targets){await checkPeer(id);await requireFriend(a.id,id)}
    const id='g:'+crypto.randomUUID();
    await db.batch([q("INSERT INTO social_rooms VALUES(?,'group',?,?,?)",id,name,a.id,now),q("INSERT INTO social_members VALUES(?,?,'active',?)",id,a.id,now),...targets.map(t=>q("INSERT INTO social_members VALUES(?,?,'invited',0)",id,t))]);
    return json({id});
@@ -353,7 +355,7 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
    if(r.kind==='dm'){
     const others=await all('SELECT profile_id FROM social_members WHERE room_id=? AND profile_id!=?',r.id,a.id);
     if(others.length!==1)fail(409,'会话异常');
-    await requireFriend(a.id,others[0].profile_id);
+    await checkPeer(others[0].profile_id);await requireFriend(a.id,others[0].profile_id);
    }
    const body=str(b.body,2000,'消息'),clientId=str(b.clientId,128,'消息编号');
    const old=await one('SELECT id FROM social_messages WHERE room_id=? AND sender=? AND client_id=?',r.id,a.id,clientId);
@@ -491,7 +493,7 @@ async function handleRequest(req,env){
  };
  try{
   let result;
-  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:14,publicUid:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
+  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:15,publicUid:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
   else if(path==='/register'&&req.method==='POST'){
    await throttle('register');const b=await payload(req),u=username(b.username),p=pass(b.password),activation=code(b.invite);
    const h=await codeDigest(env.CODE_SECRET,'activate:'+activation),license=await one("SELECT id FROM be_licenses WHERE code_digest=? AND code_expires>? AND status='pending'",h,now);
@@ -595,7 +597,8 @@ async function handleRequest(req,env){
     if(!updated[0].meta.changes)fail(404,'审核员不存在');result=json({password});
    }else if(path==='/admin/api/orders'&&req.method==='GET'){
     const search=(url.searchParams.get('q')||'').slice(0,100),like='%'+search.replace(/[\\%_]/g,m=>'\\'+m)+'%',status=url.searchParams.get('status')||'',offset=Math.max(0,Math.min(1000000,Number(url.searchParams.get('offset'))||0));
-    const rows=await all("SELECT l.id,l.order_no,l.buyer_ref,l.status,l.social_enabled,l.created_at,l.updated_at,l.code_expires,a.id account_id,a.username,a.last_login FROM be_licenses l LEFT JOIN be_accounts a ON a.license_id=l.id WHERE (?='' OR l.status=?) AND (l.order_no LIKE ? ESCAPE '\\' OR l.buyer_ref LIKE ? ESCAPE '\\' OR a.username LIKE ? ESCAPE '\\' OR a.id=?) ORDER BY l.created_at DESC,l.id LIMIT 100 OFFSET ?",status,status,like,like,like,search,offset);
+    await db.prepare('CREATE TABLE IF NOT EXISTS be_public_uids (profile_id TEXT PRIMARY KEY, uid TEXT NOT NULL UNIQUE)').run();
+    const rows=await all("SELECT l.id,l.order_no,l.buyer_ref,l.status,l.social_enabled,l.created_at,l.updated_at,l.code_expires,a.id account_id,a.username,a.last_login,u.uid FROM be_licenses l LEFT JOIN be_accounts a ON a.license_id=l.id LEFT JOIN be_public_uids u ON u.profile_id=('p:'||a.id) WHERE (?='' OR l.status=?) AND (l.order_no LIKE ? ESCAPE '\\' OR l.buyer_ref LIKE ? ESCAPE '\\' OR a.username LIKE ? ESCAPE '\\' OR a.id=? OR u.uid=?) ORDER BY l.created_at DESC,l.id LIMIT 100 OFFSET ?",status,status,like,like,like,search,search,offset);
     const totals=await all('SELECT status,COUNT(*) count FROM be_licenses GROUP BY status');result=json({rows,totals,next:rows.length===100?offset+100:null});
    }else if(path==='/admin/api/import'&&req.method==='POST'){
     const b=await payload(req);if(!Array.isArray(b.orders)||!b.orders.length||b.orders.length>10)fail(400,'每个请求请导入 1–10 个订单');
