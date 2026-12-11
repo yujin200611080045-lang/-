@@ -488,7 +488,7 @@ export function reflectionMessages(plan){
   if(plan.prior?.motivationAxes?.some(r=>['unclassified','sustained'].includes(r.horizon??'unclassified')&&Number.isFinite(r.value)&&r.value>=0))rules.push(needRule);
   rules.push(latentRule,'可选模块无证据时填[]或省略；不得虚构依据。');
  }
- return [{role:'system',content:rules.join('\\n')},{role:'user',content:JSON.stringify(plan)}];
+ return [{role:'system',content:rules.join('\n')},{role:'user',content:JSON.stringify(plan)}];
 }
 function parseReflection(raw,plan){
  const data=JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));
