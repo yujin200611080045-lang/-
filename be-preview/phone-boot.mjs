@@ -1,3 +1,4 @@
+import * as chatRepeat from './chat-repeat-guard.mjs?v=1';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=1';
 import {mountImageSettings} from './phone-image-settings.mjs?v=1';
 import * as coupleMeals from './phone-couple-meals.mjs?v=1';
@@ -32,6 +33,7 @@ import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, reques
 window.__beCoupleMeals=coupleMeals;
 window.__bePeaceApple=peaceApple;
 window.__beSnowflake=snowflake;
+window.__beChatRepeat=chatRepeat;
 window.__beOffline=offline;
 window.__beNormalizeAvatarLook=normalizeLook;
 window.__beApplyPageLayout=applyPageLayout;

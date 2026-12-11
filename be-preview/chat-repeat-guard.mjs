@@ -1,0 +1,39 @@
+// Check the actual visible text, not private inner voice or structured metadata.
+const normalize=value=>String(value??'').normalize('NFKC').replace(/[\p{P}\p{Z}\s]/gu,'');
+export function visibleChatReply(raw){
+ let text=String(raw??'').trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'');
+ if(text.startsWith('{')){
+  try{const o=JSON.parse(text);if(typeof o?.reply==='string')text=o.reply;else return ''}catch{return ''}
+ }
+ return text.replace(/\[\[COUPLE_(?:INVITE|ACCEPT|DECLINE|CANCEL)\]\]|\[VOICE_CALL\]/g,'').trim();
+}
+export function duplicateChatReply(reply,history){
+ const candidate=normalize(reply);
+ // Short common phrases and intentional conversational refrains are not canned long replies.
+ if(Array.from(candidate).length<24)return null;
+ for(let i=history.length-1;i>=0;i--){
+  const row=history[i];
+  if(row?.role==='assistant'&&!row.chatHidden&&row.action!=='silent'&&normalize(row.content)===candidate)return row;
+ }
+ return null;
+}
+const intentionalRepeat=text=>/(?:原话(?:复述|重复|再说)|(?:重复|复述|再说|再念)(?:一遍|一下|一次)|一字不差|原封不动|逐字(?:重复|复述|引用)|repeat (?:that|it|your (?:reply|message)))/i.test(String(text??''));
+export const freshnessInstruction='本轮必须根据最后一组用户消息重新组织表达。即使话题与先前类似，也要结合最新信息推进交流，不直接照搬历史角色的整段回复；若用户明确要求复述、引用或重复，则可以原样复述。保留角色个性、自然的短句和原有输出格式。';
+export async function generateDistinctChatReply({generate,history=[],latest='',metrics={},onRetry=()=>{}}){
+ const check=!intentionalRepeat(latest);
+ let result=await generate(check?freshnessInstruction:'');
+ if(!check||metrics.finishReason==='length')return result;
+ let duplicate=duplicateChatReply(visibleChatReply(result.reply),history);
+ if(!duplicate)return result;
+ metrics.repeatGuard={attempts:1,originalReplyId:duplicate.id??null,status:'retrying'};
+ onRetry();
+ try{
+  result=await generate(freshnessInstruction+'\n刚才的候选回复与历史某段完整回复重复，已被放弃。请不要复用旧台词或只更换标点；重新依据最后一轮实际表达和新增信息生成完整的全新回复、心声及原有结构化字段。不需要解释重试过程。');
+ }catch(error){metrics.repeatGuard.status='retry-failed';throw error}
+ // A retry that truncates must not commit a potentially repeated partial reply.
+ if(metrics.finishReason==='length'){metrics.repeatGuard.status='retry-truncated';throw Error('重复回复重新生成时被截断，已保留用户消息')}
+ duplicate=duplicateChatReply(visibleChatReply(result.reply),history);
+ if(duplicate){metrics.repeatGuard={...metrics.repeatGuard,status:'blocked',secondReplyId:duplicate.id??null};throw Error('连续两次生成了历史重复回复，已拦截，可再次点击回复')}
+ metrics.repeatGuard.status='recovered';
+ return result;
+}
