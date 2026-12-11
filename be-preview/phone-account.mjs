@@ -163,7 +163,14 @@ export function copyDeviceKeys(remote,local){
  return JSON.stringify(value);
 }
 
-export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importLegacy,localOnly=false,importOldAccount,exportBackup}){
+export function requestOwnerUpgrade(username,upgrade){
+ const dialog=document.createElement('dialog');dialog.className='phone-panel';
+ dialog.innerHTML=`<form><h2>升级为新版账号</h2><p>保留本机主存档与旧版独立存储标识。原账号和旧云存档不会被删除。新版暂时仅支持本机存档，尚不能跨设备云同步；联网音乐可能需要重新授权。请先导出备份。无需购买激活码。</p><label>新版用户名<input name="username" required maxlength="32" autocomplete="username"></label><label>设置新版密码<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label><label>确认密码<input name="repeat" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label><p role="status"></p><button type="submit">保留数据并升级</button><button type="button" data-close>取消</button></form>`;
+ document.body.append(dialog);const form=dialog.querySelector('form'),status=form.querySelector('[role=status]'),submit=form.querySelector('[type=submit]'),close=form.querySelector('[data-close]');form.elements.username.value=username||'';
+ let busy=false;close.onclick=()=>dialog.close();dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});dialog.addEventListener('close',()=>{form.elements.password.value=form.elements.repeat.value='';dialog.remove()},{once:true});
+ form.onsubmit=async e=>{e.preventDefault();if(busy)return;if(form.elements.password.value!==form.elements.repeat.value){status.textContent='两次输入的密码不一致';return}if(!confirm('确认升级？原账号与原存档保留，新账号暂时仅使用本机存档。'))return;busy=true;submit.disabled=close.disabled=true;status.textContent='正在验证账号与备份存档…';try{await upgrade(form.elements.username.value.trim(),form.elements.password.value);dialog.close()}catch(err){status.textContent=err.message}finally{form.elements.password.value=form.elements.repeat.value='';busy=false;submit.disabled=close.disabled=false}};dialog.showModal();
+}
+export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importLegacy,localOnly=false,importOldAccount,exportBackup,upgradeOwner}){
  const dialog=document.createElement('dialog');
  dialog.className='phone-panel';
  dialog.innerHTML=`<h2>账号与同步</h2><p class="phone-user"></p>
@@ -176,6 +183,7 @@ export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importL
   <button type="button" data-action="link-legacy" ${localOnly?'':'hidden'}>绑定旧账号</button>
   <button type="button" data-action="old-account" ${importOldAccount?'':'hidden'}>导入旧账号存档</button>
   <button type="button" data-action="backup" ${exportBackup?'':'hidden'}>导出本机存档备份</button>
+  <button type="button" data-action="upgrade-owner" ${upgradeOwner?'':'hidden'}>保留数据，升级新版账号</button>
   <button type="button" data-action="logout">退出登录</button>
   <form method="dialog"><button type="submit">关闭</button></form>`;
  document.body.append(dialog);
@@ -200,6 +208,7 @@ export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importL
     case 'link-legacy': await requestLegacyLink(api);break;
     case 'old-account': dialog.close();importOldAccount();break;
     case 'backup': await exportBackup();break;
+    case 'upgrade-owner': dialog.close();requestOwnerUpgrade(user.username,upgradeOwner);break;
     case 'logout': await signOut();break;
    }
   }catch(err){status.textContent=err.message}
