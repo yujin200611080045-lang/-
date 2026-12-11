@@ -15,7 +15,7 @@ export async function startPhoneAccount(shell) {
   if(payload||raw!==undefined)headers['Content-Type']='application/json';
   if(revision!==undefined)headers['X-Be-Revision']=String(revision);
   // No private save or device key traffic to staging. New accounts currently save locally.
-  if(mode==='authorized'&&!['/register','/login','/session','/logout','/health'].includes(path)&&!path.startsWith('/social/'))throw Error('当前账号暂未开放此接口');
+  if(mode==='authorized'&&!['/register','/login','/session','/logout','/health','/account/legacy-link'].includes(path)&&!path.startsWith('/social/'))throw Error('当前账号暂未开放此接口');
   let response;
   try{response=await fetch((mode==='legacy'?legacyEndpoint:authorizedEndpoint)+path,{
    method,headers,credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(25000),
@@ -94,9 +94,25 @@ export async function startPhoneAccount(shell) {
   const user=await call('/login','POST',{username:username.trim(),password});
   if(!user?.id||!user.token)throw Error('无法验证旧账号身份');
   token=user.token;delete user.token;
-  return {user,snapshot:()=>call('/snapshot'),close:async()=>{if(token){try{await call('/logout','POST')}catch{}finally{token=null}}}};
+  return {user,snapshot:()=>call('/snapshot'),link:api=>api('/account/legacy-link',{method:'POST',payload:{proof:token}}),close:async()=>{if(token){try{await call('/logout','POST')}catch{}finally{token=null}}}};
  }
 
+ // Optional permanent link: prove control of both accounts, without moving any saves.
+ export async function requestLegacyLink(api){
+  const current=await api('/account/legacy-link');
+  if(current.linked){alert('当前购买账号已绑定旧账号，绑定不会随退款或昵称修改而改变。');return}
+  const dialog=document.createElement('dialog');dialog.className='phone-panel';
+  dialog.innerHTML=`<form><h2>绑定旧账号</h2><p>绑定后记录两套账号属于同一位用户，不会合并好友记录或转移存档。旧密码仅发送原服务；验证时新服务会短暂使用旧登录凭证核实身份，不保存凭证。每个旧账号只能绑定一个购买账号。</p><label>旧用户名<input name="username" autocomplete="username" required maxlength="32"></label><label>旧密码<input name="password" type="password" autocomplete="current-password" required></label><p role="status"></p><button type="submit">验证并绑定</button><button type="button" data-close>取消</button></form>`;
+  document.body.append(dialog);const form=dialog.querySelector('form'),status=form.querySelector('[role=status]'),submit=form.querySelector('[type=submit]'),close=form.querySelector('[data-close]');
+  let running=false;close.onclick=()=>dialog.close();dialog.addEventListener('cancel',e=>{if(running)e.preventDefault()});dialog.addEventListener('close',()=>{form.elements.password.value='';dialog.remove()},{once:true});
+  form.onsubmit=async e=>{
+   e.preventDefault();if(running||!confirm('确认将这个旧账号永久绑定到当前购买账号？'))return;
+   running=true;submit.disabled=close.disabled=true;status.textContent='正在验证…';let old;
+   try{old=await openLegacyForImport(form.elements.username.value,form.elements.password.value);form.elements.password.value='';const result=await old.link(api);if(!result.linked)throw Error('绑定未完成');status.textContent='绑定成功，原存档和旧账号保持不变。';submit.hidden=true}
+   catch(err){status.textContent=err.message}
+   finally{form.elements.password.value='';if(old)await old.close();running=false;submit.disabled=close.disabled=false}
+  };dialog.showModal();
+ }
  // Explicitly select a source and confirm before any new-account storage is replaced.
  export function requestLegacyImport({readLocal,applyImport}){
   const dialog=document.createElement('dialog');dialog.className='phone-panel';
@@ -157,6 +173,7 @@ export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importL
   <button type="button" data-action="uid" ${user.uid?'':'hidden'}>复制我的 UID</button><button type="button" data-action="invite" ${user.owner&&!localOnly?'':'hidden'}>生成一次性邀请码</button>
   <input aria-label="本次生成的邀请码" class="phone-code" readonly hidden>
   <button type="button" data-action="import" ${importLegacy?'':'hidden'}>导入本机旧存档</button>
+  <button type="button" data-action="link-legacy" ${localOnly?'':'hidden'}>绑定旧账号</button>
   <button type="button" data-action="old-account" ${importOldAccount?'':'hidden'}>导入旧账号存档</button>
   <button type="button" data-action="backup" ${exportBackup?'':'hidden'}>导出本机存档备份</button>
   <button type="button" data-action="logout">退出登录</button>
@@ -180,6 +197,7 @@ export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importL
      code.hidden=false;code.focus();code.select();
      break;
     case 'import': await importLegacy();break;
+    case 'link-legacy': await requestLegacyLink(api);break;
     case 'old-account': dialog.close();importOldAccount();break;
     case 'backup': await exportBackup();break;
     case 'logout': await signOut();break;
