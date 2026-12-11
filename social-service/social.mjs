@@ -1,3 +1,4 @@
+import {homeVisitRoute} from './home-visit.mjs';
 // Integrate after existing account session verification. Never trusts client-supplied owner IDs.
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 const str=(x,max,label,{empty=false}={})=>{
@@ -7,7 +8,7 @@ const str=(x,max,label,{empty=false}={})=>{
 const pair=(a,b)=>[a,b].sort();
 const pub=x=>({id:x.id,kind:x.kind,name:x.name,bio:x.bio,discoverable:!!x.discoverable});
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
-export async function socialRoute(request,db,user){
+export async function socialRoute(request,db,user,{isOwnerAllowed}={}){
  try{
   if(!user?.id||typeof user.username!=='string')fail(401,'请重新登录');
   const owner=String(user.id), player='p:'+owner, now=Date.now();
@@ -33,6 +34,7 @@ export async function socialRoute(request,db,user){
    try{b=JSON.parse(raw)}catch{fail(400,'请求格式错误')}
    if(!b||Array.isArray(b)||typeof b!=='object')fail(400,'请求格式错误');
   }
+  if(path.startsWith('/social/home/'))return await homeVisitRoute({request,path,b,url,db,actor,profile,requireFriend,now,isOwnerAllowed});
   if(request.method==='GET'&&path==='/social/state'){
    const mine=(await all('SELECT * FROM social_profiles WHERE owner_id=? ORDER BY kind,name',owner)).map(x=>({...pub(x),localId:x.local_id}));
    const links=await all('SELECT f.*, a.name an,a.kind ak,a.bio ab,b.name bn,b.kind bk,b.bio bb FROM social_friends f JOIN social_profiles a ON a.id=f.a JOIN social_profiles b ON b.id=f.b WHERE (a.owner_id=? OR b.owner_id=?) AND f.status!=\'declined\' ORDER BY f.updated_at DESC LIMIT 300',owner,owner);

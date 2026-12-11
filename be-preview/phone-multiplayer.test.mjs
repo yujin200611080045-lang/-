@@ -39,3 +39,26 @@ test('client loads real profiles, routes friendship request with explicit identi
   failed.mount();await flush();assert.match(shell.querySelector('.beMultiplayerStatus').textContent,/尚未接入线上账号后端/);failed.unmount();
  }finally{app.unmount();global.document=original}
 });
+
+test('home lobby makes explicit authenticated invitations and does not pretend 3D visits are ready',async()=>{
+ const original=global.document;global.document={createElement:t=>new Node(t),hidden:false};shell=new Node('shell');
+ let opened=false,invited=false;const calls=[];
+ const api=async(path,opts)=>{
+  calls.push([path,opts]);if(path==='/social/state')return {mine:[{id:'p:a',kind:'player',name:'甲'}],links:[{a:{id:'p:a',name:'甲'},b:{id:'p:b',name:'乙',kind:'player'},requester:'p:a',status:'accepted'}],rooms:[]};
+  if(path.startsWith('/social/search'))return {profiles:[]};
+  if(path.startsWith('/social/home/state'))return {rooms:opened?[{id:'h:room',host:'p:a',hostName:'甲',status:'accepted'}]:[]};
+  if(path==='/social/home/open'){opened=true;return {id:'h:room'};}
+  if(path.startsWith('/social/home/presence'))return {participants:[{id:'p:a',name:'甲',kind:'player',status:'accepted'},...(invited?[{id:'p:b',name:'乙',kind:'player',status:'invited'}]:[])]};
+  if(path==='/social/home/invite'){invited=true;return {ok:true};}
+  throw Error('unexpected '+path);
+ };
+ const app=createMultiplayer({shell,api,cards:()=>[],close(){},generate(){}});
+ try{
+  app.mount();await flush();shell.all().find(n=>n.textContent==='家园').onclick();await flush();
+  assert.ok(shell.all().some(n=>n.textContent?.includes('3D 岛屿场景尚未接入')));
+  shell.all().find(n=>n.textContent==='创建我的来访房间').onclick();await flush();
+  shell.all().find(n=>n.textContent==='邀请来访').onclick();await flush();
+  assert.deepEqual(calls.find(([path])=>path==='/social/home/invite')[1].payload,{actor:'p:a',room:'h:room',target:'p:b'});
+  assert.ok(shell.all().some(n=>n.textContent==='待同意'));
+ }finally{app.unmount();global.document=original}
+});
