@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour} from './phone-couple-meals.mjs';
+const today='2026-12-11',now=today+'T12:00:00Z',photo='data:image/jpeg;base64,YQ==';
+const add=(book,meal='breakfast',actor='user',day=today,entry={photo,caption:'餐桌日常'})=>putMeal(book,{day,actor,meal,entry,today,now});
+test('first share earns 5, each day/slot only once, editing/removal cannot farm points',()=>{
+ let r=add();assert.equal(r.points,5);assert.deepEqual(r.unlocked,['first']);assert.equal(earnedMealPoints(r.book),5);
+ r=add(r.book);assert.equal(r.points,0);
+ r=add(removeMeal(r.book,today,'user','breakfast'));assert.equal(r.points,0);
+ r=add(r.book,'lunch');assert.equal(r.points,5);
+ r=add(r.book,'dinner');assert.equal(r.points,5);assert.ok(r.unlocked.includes('three'));
+ assert.equal(earnedMealPoints(r.book),15);
+ r=add(r.book,'breakfast','user','2026-12-10');assert.equal(r.points,0);
+ assert.throws(()=>add(r.book,'dinner','user','2026-12-12'));
+ assert.throws(()=>add(r.book,'lunch','user',today,{caption:'无照片'}));
+});
+test('character text or photo shares remain separate, award together not player points',()=>{
+ const own=add().book;
+ const role=add(own,'lunch','assistant',today,{caption:'吃了饭',imagePrompt:'日常饭菜摄影'});
+ assert.equal(role.points,0);assert.ok(role.unlocked.includes('together'));assert.equal(role.book.records[mealKey(today,'assistant','lunch')].source,'role-text');
+ assert.equal(role.book.records[mealKey(today,'assistant','lunch')].photo,'');
+ assert.equal(role.book.records[mealKey(today,'user','breakfast')].photo,photo);
+ assert.equal(mealWallet({a:{mealBook:role.book},b:{mealBook:add().book}}),10);
+});
+test('nonconsecutive seven days unlock achievement without encouraging a streak',()=>{
+ let book;for(const day of ['2026-11-01','2026-11-05','2026-11-10','2026-11-18','2026-12-01','2026-12-04',today])book=add(book,'breakfast','user',day).book;
+ assert.ok(book.unlocks.seven);assert.equal(earnedMealPoints(book),5);assert.ok(removeMeal(book,today,'user','breakfast').unlocks.seven);
+});
+test('role payload supports refusal, strips optional fences, and does not invent a photo',()=>{
+ assert.deepEqual(parseRoleMeal('{"share":false,"reason":"还没吃"}'),{share:false,reason:'还没吃'});
+ const r=parseRoleMeal('```json\n{"share":true,"caption":"今天吃面","imagePrompt":"一碗面"}\n```');
+ assert.equal(r.caption,'今天吃面');assert.equal(r.imagePrompt,'一碗面');assert.equal(r.photo,undefined);
+ assert.throws(()=>parseRoleMeal('无效内容'));
+});
+test('food foreground contour is extracted from pixel data and ambiguous photos get editable fallback',()=>{
+ const w=64,h=64,a=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,on=((x-31)/19)**2+((y-32)/15)**2<=1;a.set(on?[220,115,35,255]:[20,35,45,255],i)}
+ const result=suggestMealContour(a,w,h);assert.equal(result.approximate,false);
+ const xs=result.points.map(p=>p[0]),ys=result.points.map(p=>p[1]);assert.ok(Math.min(...xs)>100&&Math.max(...xs)<900);assert.ok(Math.min(...ys)>150&&Math.max(...ys)<850);
+ const bland=new Uint8ClampedArray(w*h*4).fill(100);assert.equal(suggestMealContour(bland,w,h).approximate,true);
+ assert.equal(normalizeContour([[1,1],[2,2],[3,3]]).length,0);
+});
+test('SVG wall uses genuine clipping + selected annotation; editor shows full image',()=>{
+ const entry={photo,aspect:1.5,contour:[[100,100],[800,100],[800,800],[100,800]],line:'dots',lineColor:'#123456'};
+ const wall=mealPhotoMarkup(entry),editor=mealPhotoMarkup(entry,{editor:true});
+ assert.match(wall,/<image[^>]*clip-path="url\(#meal-mask-/);assert.match(wall,/stroke-dasharray="1 5"/);assert.match(wall,/stroke="#123456"/);
+ assert.doesNotMatch(editor,/<image[^>]*clip-path/);
+ assert.doesNotMatch(mealPhotoMarkup({...entry,cutout:false}),/<image[^>]*clip-path/);
+ assert.equal(mealPhotoMarkup({photo:'" onerror="x'}),'');
+ assert.equal(Object.keys(normalizeMealBook({records:{bad:{photo}},claims:{bad:true}}).records).length,0);
+});
+test('role chooser prioritizes active spaces and opens selected role without switching chat identity',()=>{
+ const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),start=html.indexOf('function coupleSnowMarkup()'),end=html.indexOf('function beMountCoupleMealWall',start),els=new Map();
+ const shell={innerHTML:'',scrollTop:5,querySelector:k=>els.get(k)||els.set(k,{}).get(k),querySelectorAll:()=>[]};
+ const m={id:'m1',name:'我'},db={cards:[{id:'c1',name:'未开通'},{id:'c2',name:'已开通'}],masks:[m],cid:'c1',mid:'m1'};
+ const ctx=vm.createContext({db,shell,mask:()=>m,coupleMaskId:'m1',coupleSelection:null,coupleSection:'home',card:()=>db.cards[0],coupleState:c=>c.id==='c2'?{status:'active',startDate:today}:null,coupleDays:()=>1,coupleLabels:{},avatarMarkup:c=>c.name,esc:String,beWallpaperImage:()=>'',beWallpaperTarget:()=>'',beCouplePage:()=>{}});
+ vm.runInContext(html.slice(start,end),ctx);vm.runInContext('beCoupleChooser()',ctx);
+ assert.ok(shell.innerHTML.indexOf('data-couple-role="c2"')<shell.innerHTML.indexOf('data-couple-role="c1"'));
+ vm.runInContext("coupleChooseRole('c2')",ctx);assert.equal(ctx.coupleSelection.cid,'c2');assert.equal(db.cid,'c1');assert.equal(ctx.coupleSelection.mid,'m1');
+ assert.match(html,/if\(v==='couplespace'&&view!=='couplespace'&&!coupleDirectEntry\)/);assert.match(html,/active&&coupleSection==='meals'/);
+});
