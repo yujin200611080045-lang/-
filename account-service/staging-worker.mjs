@@ -257,6 +257,24 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
    if(!b||Array.isArray(b)||typeof b!=='object')fail(400,'请求格式错误');
   }
   if(path.startsWith('/social/home/'))return await homeVisitRoute({request,path,b,url,db,actor,profile,requireFriend,now,isOwnerAllowed});
+  if(path==='/social/inbox'||path==='/social/read'){
+   await db.prepare('CREATE TABLE IF NOT EXISTS be_social_reads (room_id TEXT NOT NULL, profile_id TEXT NOT NULL, seen_at INTEGER NOT NULL, seen_id TEXT NOT NULL, PRIMARY KEY(room_id,profile_id))').run();
+   if(request.method==='GET'&&path==='/social/inbox'){
+    const requests=await one("SELECT COUNT(*) n FROM social_friends f JOIN social_profiles p ON p.id=CASE WHEN f.requester=f.a THEN f.b ELSE f.a END JOIN social_profiles sender ON sender.id=f.requester JOIN be_accounts a ON a.id=sender.owner_id JOIN be_licenses l ON l.id=a.license_id WHERE p.owner_id=? AND f.status='pending' AND l.status='active' AND l.social_enabled=1",owner);
+    const invites=await one("SELECT COUNT(*) n FROM social_members m JOIN social_profiles p ON p.id=m.profile_id WHERE p.owner_id=? AND m.status='invited'",owner);
+    const homeInvites=await one("SELECT COUNT(*) n FROM home_visit_members m JOIN home_visit_rooms r ON r.id=m.room_id JOIN social_profiles p ON p.id=m.profile_id WHERE p.owner_id=? AND m.status='invited' AND r.expires_at>?",owner,now);
+    const unreadRooms=await all("SELECT m.room_id roomId,m.profile_id profileId FROM social_members m JOIN social_profiles p ON p.id=m.profile_id LEFT JOIN be_social_reads b ON b.room_id=m.room_id AND b.profile_id=m.profile_id WHERE p.owner_id=? AND m.status='active' AND EXISTS(SELECT 1 FROM social_messages s WHERE s.room_id=m.room_id AND s.sender!=m.profile_id AND s.sent_at>=m.joined_at AND (b.seen_at IS NULL OR s.sent_at>b.seen_at OR (s.sent_at=b.seen_at AND s.id>b.seen_id))) LIMIT 300",owner);
+    return json({friendRequests:requests.n,groupInvites:invites.n,homeInvites:homeInvites.n,unreadRooms,total:requests.n+invites.n+homeInvites.n+unreadRooms.length});
+   }
+   if(request.method==='POST'&&path==='/social/read'){
+    const a=await actor(b.actor),r=await roomFor(b.room),m=await member(r.id,a.id);
+    const seen=await one('SELECT id,sent_at FROM social_messages WHERE id=? AND room_id=? AND sent_at>=?',str(b.message,128,'消息编号'),r.id,m.joined_at);
+    if(!seen)fail(400,'已读消息不属于当前会话');
+    await run('INSERT INTO be_social_reads(room_id,profile_id,seen_at,seen_id) VALUES(?,?,?,?) ON CONFLICT(room_id,profile_id) DO UPDATE SET seen_at=excluded.seen_at,seen_id=excluded.seen_id WHERE excluded.seen_at>be_social_reads.seen_at OR (excluded.seen_at=be_social_reads.seen_at AND excluded.seen_id>be_social_reads.seen_id)',r.id,a.id,seen.sent_at,seen.id);
+    return json({ok:true});
+   }
+   fail(405,'不支持该请求');
+  }
   if(request.method==='GET'&&path==='/social/state'){
    const mine=await Promise.all((await all('SELECT p.*,u.uid FROM social_profiles p LEFT JOIN be_public_uids u ON u.profile_id=p.id WHERE p.owner_id=? ORDER BY p.kind,p.name',owner)).map(async x=>({...pub(x),uid:x.uid||await ensurePublicUid(db,x.id,true),localId:x.local_id})));
    const links=await all('SELECT f.*, a.name an,a.kind ak,a.bio ab,b.name bn,b.kind bk,b.bio bb FROM social_friends f JOIN social_profiles a ON a.id=f.a JOIN social_profiles b ON b.id=f.b WHERE (a.owner_id=? OR b.owner_id=?) AND f.status!=\'declined\' ORDER BY f.updated_at DESC LIMIT 300',owner,owner);
@@ -503,7 +521,7 @@ async function handleRequest(req,env){
  };
  try{
   let result;
-  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:16,publicUid:true,legacyLink:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
+  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:17,publicUid:true,legacyLink:true,inbox:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
   else if(path==='/register'&&req.method==='POST'){
    await throttle('register');const b=await payload(req),u=username(b.username),p=pass(b.password),activation=code(b.invite);
    const h=await codeDigest(env.CODE_SECRET,'activate:'+activation),license=await one("SELECT id FROM be_licenses WHERE code_digest=? AND code_expires>? AND status='pending'",h,now);
