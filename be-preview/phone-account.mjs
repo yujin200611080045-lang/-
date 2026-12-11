@@ -10,13 +10,12 @@ export async function startPhoneAccount(shell) {
  const key=()=>mode==='legacy'?legacyKey:authorizedKey;
  let token=localStorage.getItem(key());
  let registering=!!sharedCode;
- let snapshotEnabled=mode==='legacy';
  async function api(path,{method='GET',payload,raw,revision}={}){
   const headers={};if(token)headers.Authorization='Bearer '+token;
   if(payload||raw!==undefined)headers['Content-Type']='application/json';
   if(revision!==undefined)headers['X-Be-Revision']=String(revision);
   // No private save or device key traffic to staging. New accounts currently save locally.
-  if(mode==='authorized'&&!['/register','/login','/session','/logout'].includes(path)&&!path.startsWith('/social/'))throw Error('当前账号暂未开放此接口');
+  if(mode==='authorized'&&!['/register','/login','/session','/logout','/health'].includes(path)&&!path.startsWith('/social/'))throw Error('当前账号暂未开放此接口');
   let response;
   try{response=await fetch((mode==='legacy'?legacyEndpoint:authorizedEndpoint)+path,{
    method,headers,credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(25000),
@@ -27,7 +26,7 @@ export async function startPhoneAccount(shell) {
   return data;
  }
  function setToken(value){token=value;if(value)localStorage.setItem(key(),value);else localStorage.removeItem(key())}
- function finish(user){localStorage.setItem(modeKey,mode);return {user,api,setToken,mode,localOnly:mode==='authorized',getToken:()=>token}}
+ function finish(user){if(mode==='authorized'&&!/^\d{8}$/.test(user.uid||''))throw Error('购买授权服务尚未完成 UID 升级');localStorage.setItem(modeKey,mode);return {user,api,setToken,mode,localOnly:mode==='authorized',getToken:()=>token}}
  if(token&&!sharedCode){
   try{return finish(await api('/session'))}
   catch(e){if(e.status===401)setToken(null);else return showGate(e.message)}
@@ -68,6 +67,7 @@ export async function startPhoneAccount(shell) {
     e.preventDefault();submit.disabled=toggle.disabled=switchMode.disabled=true;
     status.textContent=registering?'正在注册…':'正在登录…';
     try{
+     if(mode==='authorized'){const health=await api('/health');if(health.version<13||health.publicUid!==true)throw Error('购买授权服务正在升级，暂不消耗激活码，请稍后重试')}
      const data=Object.fromEntries(new FormData(form));data.username=data.username.trim();
      const user=await api(registering?'/register':'/login',{method:'POST',payload:data});
      if(!user.id||!user.token||mode==='authorized'&&!/^\\d{8}$/.test(user.uid||''))throw Error('账号服务尚未完成统一账号升级，请稍后重试');
