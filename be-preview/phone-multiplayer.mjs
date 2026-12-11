@@ -3,8 +3,9 @@ const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;
 const field=(label,input)=>{const l=el('label',label);l.append(input);return l};
 const input=(value='',max=48)=>{const n=el('input');n.value=value;n.maxLength=max;return n};
 const kind=x=>x?.kind==='role'?'AI 角色':'玩家';
-export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,onUnauthorized}){
+export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,onUnauthorized,onInboxChange}){
  let root,timer,version=0,busy=false,loading=false,state,actorId,tab='discover',roomId,profiles=[],messages=[],query='',draft='',problem='',lastState=0,homeRooms=[],homeRoomId=null,homePresence=null;
+ let inbox=null,readInFlight=false,lastSeen='';
  const active=v=>root?.isConnected&&v===version;
  const getActor=()=>state?.mine.find(x=>x.id===actorId);
  const getRoom=()=>state?.rooms.find(x=>x.id===roomId&&x.profileId===actorId&&x.status==='active');
@@ -12,13 +13,14 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
  const get=(path)=>api('/social/'+path);
  const post=(path,payload)=>api('/social/'+path,{method:'POST',payload});
  function notice(text){problem=text;if(root?.isConnected){const n=root.querySelector('.beMultiplayerStatus');if(n)n.textContent=text}}
- function stop(){clearTimeout(timer);timer=undefined;version++;root=null;busy=false;loading=false;}
+ function stop(){clearTimeout(timer);timer=undefined;version++;root=null;busy=false;loading=false;inbox=null;readInFlight=false;lastSeen='';}
  function schedule(v){clearTimeout(timer);if(!active(v))return;timer=setTimeout(async()=>{if(active(v)&&!document.hidden&&!busy&&!loading&&!['profile','create'].includes(tab))await refresh(v,true);if(active(v))schedule(v)},roomId?5000:15000)}
  async function refresh(v,background=false){
   if(loading||!active(v))return;loading=true;
   try{
    if(!background||!state||Date.now()-lastState>18000){
     const next=await get('state');if(!active(v))return;state=next;lastState=Date.now();
+    if(uidMode){try{const nextInbox=await get('inbox');if(!active(v))return;inbox=nextInbox;onInboxChange?.(inbox)}catch(e){if(e.status===401)throw e}}
     if(!state.mine.some(x=>x.id===actorId)){actorId=state.mine[0]?.id;roomId=null}
     if(roomId&&!getRoom()){roomId=null;draft='';messages=[]}
    }
@@ -28,6 +30,7 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
     if(!active(v)||roomId!==id||actorId!==who)return;
     const changed=JSON.stringify(messages)!==JSON.stringify(next.messages);messages=next.messages;
     if(changed||!background)paintMessages();
+    markVisibleRead();
    }else if(tab==='home'){
     const who=actorId;const next=await get('home/state?actor='+encodeURIComponent(who));if(!active(v)||actorId!==who||tab!=='home')return;homeRooms=next.rooms;
     if(homeRoomId&&!homeRooms.some(x=>x.id===homeRoomId&&x.status==='accepted')){homeRoomId=null;homePresence=null}
@@ -82,7 +85,7 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
   body.append(button('＋ 创建混合群聊',()=>{tab='create';render()}));
   if(!rows.length)listEmpty(body,'暂无联机会话');
   for(const r of rows){const info=el('div',undefined,'beMpInfo'),name=r.kind==='dm'?r.participants.find(x=>x.id!==actorId)?.name:r.name;
-   info.append(el('strong',name||'会话'),el('small',r.kind==='dm'?'私聊':r.participants.filter(x=>x.status==='active').length+' 位成员'));
+   const unread=inbox?.unreadRooms?.some(x=>x.roomId===r.id&&x.profileId===actorId);info.append(el('strong',(name||'会话')+(unread?' · 未读':'')),el('small',r.kind==='dm'?'私聊':r.participants.filter(x=>x.status==='active').length+' 位成员'));
    const row=el('div',undefined,'beMpPerson');row.append(info);
    if(r.status==='invited'){for(const [label,accept] of [['加入',true],['拒绝',false]])row.append(button(label,()=>action(()=>post('group/respond',{actor:actorId,room:r.id,accept}))))}
    else row.append(button('进入',()=>{roomId=r.id;draft='';messages=[];render();void refresh(version)}));body.append(row)
@@ -93,6 +96,18 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
   for(const r of relations().filter(x=>x.status==='accepted')){const check=el('input');check.type='checkbox';check.value=r.other.id;ids.push(check);form.append(field(r.other.name+' · '+kind(r.other),check))}
   const submit=el('button','发送群邀请');submit.type='submit';form.append(submit);form.onsubmit=e=>{e.preventDefault();const targets=ids.filter(x=>x.checked).map(x=>x.value);if(!targets.length)return notice('请选择好友');void action(async v=>{const r=await post('group',{actor:actorId,name:name.value,targets});if(active(v)){tab='rooms';roomId=r.id;messages=[];draft=''}})};body.append(form)
  }
+ function markVisibleRead(){
+  if(!uidMode||document.hidden||!roomId||readInFlight||!messages.length)return;
+  const list=root?.querySelector('.beMpMessages');
+  if(!list||!list.isConnected||list.scrollHeight-list.scrollTop-list.clientHeight>80)return;
+  const last=messages[messages.length-1],id=roomId,who=actorId,v=version,key=who+':'+id+':'+last.id;
+  if(!last.id||key===lastSeen)return;
+  readInFlight=true;
+  void post('read',{actor:who,room:id,message:last.id}).then(async()=>{
+   if(!active(v))return;lastSeen=key;
+   if(inbox){inbox={...inbox,unreadRooms:(inbox.unreadRooms||[]).filter(x=>x.roomId!==id||x.profileId!==who)};inbox.total=(inbox.friendRequests||0)+(inbox.groupInvites||0)+(inbox.homeInvites||0)+inbox.unreadRooms.length;onInboxChange?.(inbox)}
+  }).catch(e=>{if(active(v)&&e.status===401)onUnauthorized?.()}).finally(()=>{if(active(v))readInFlight=false});
+ }
  function paintMessages(){
   const list=root?.querySelector('.beMpMessages');if(!list)return;
   const atBottom=list.scrollHeight-list.scrollTop-list.clientHeight<90;
@@ -100,6 +115,7 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
   if(!messages.length)listEmpty(list,'还没有消息');
   for(const m of messages){const n=el('div',undefined,'beMpMessage'+(m.sender===actorId?' mine':''));n.append(el('small',m.name+' · '+kind(m)),el('p',m.body));list.append(n)}
   if(atBottom)list.scrollTop=list.scrollHeight;
+  markVisibleRead();
  }
  function chat(body){
   const r=getRoom();if(!r){roomId=null;return rooms(body)}
@@ -107,7 +123,7 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
   const head=el('div',undefined,'beMpChatHead');head.append(button('返回会话',()=>selectTab('rooms')),el('strong',name||'联机会话'));
   if(r.kind==='group')head.append(button('退群',()=>{if(confirm('退出群聊？'))void action(async v=>{await post('group/leave',{actor:actorId,room:r.id});if(active(v))roomId=null})}));body.append(head);
   if(r.kind==='group')body.append(el('small',r.participants.filter(p=>p.status==='active').map(p=>p.name+' · '+kind(p)).join(' / '),'beMpHint'));
-  body.append(el('div',undefined,'beMpMessages'));
+  const messageList=el('div',undefined,'beMpMessages');messageList.addEventListener('scroll',markVisibleRead,{passive:true});body.append(messageList);
   const compose=el('form',undefined,'beMpCompose'),box=el('textarea');box.maxLength=2000;box.rows=2;box.value=draft;box.placeholder=getActor()?.kind==='role'?'生成后确认角色公开发言':'输入消息';box.oninput=()=>{draft=box.value};compose.append(box);
   if(getActor()?.kind==='role'){
    const b=button('生成角色回复',()=>action(async v=>{
@@ -158,6 +174,7 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
   if(roomId){const body=el('section',undefined,'beMpBody beMpChat');root.append(body);chat(body);return}
   const who=el('select');who.setAttribute('aria-label','使用身份');for(const p of state.mine){const o=el('option',p.name+' · '+kind(p));o.value=p.id;o.selected=p.id===actorId;who.append(o)}who.onchange=()=>{if(busy){who.value=actorId;return}actorId=who.value;roomId=null;homeRoomId=null;homePresence=null;homeRooms=[];messages=[];draft='';render();void refresh(version)};
   root.append(field('当前社交身份',who));const activeUid=getActor()?.uid;if(activeUid){const line=el('div',undefined,'beMpActions');line.append(el('span','我的 UID：'+activeUid),button('复制 UID',()=>copyUid(activeUid)));root.append(line);}
+  if(uidMode&&inbox?.total){root.append(el('p','联机提醒：'+(inbox.friendRequests||0)+' 个好友申请 · '+(inbox.groupInvites||0)+' 个群邀请 · '+(inbox.homeInvites||0)+' 个家园邀请 · '+(inbox.unreadRooms?.length||0)+' 个未读会话','beMpHint'))}
   const nav=el('nav',undefined,'beMpNav');for(const [id,label] of [['discover','大厅'],['friends','好友'],['rooms','会话'],['home','家园'],['profile','档案']]){const b=button(label,()=>selectTab(id));b.setAttribute('aria-pressed',String(tab===id||id==='rooms'&&tab==='create'));nav.append(b)}root.append(nav);
   const body=el('section',undefined,'beMpBody');root.append(body);
   ({discover,friends,rooms,home:homeVisits,profile:profileEditor,create:createRoom}[tab]||discover)(body);
