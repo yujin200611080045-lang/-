@@ -27,7 +27,7 @@ import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-wi
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
 import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=2';
 import { createPhoneWeather } from './phone-weather.mjs?v=02';
-import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=07';
+import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=08';
 
 window.__beCoupleMeals=coupleMeals;
 window.__bePeaceApple=peaceApple;
@@ -95,7 +95,7 @@ try {
  let tail=Promise.resolve(), pending=0, syncJob, syncTimer, lastSyncAt=0;
  let bothEdited=false;
  let status='尚未同步';
- const report=(message,conflict=false)=>{
+ const report=(message,conflict=bothEdited)=>{
   status=message;
   bothEdited=conflict;
   panel.update(status,bothEdited);
@@ -119,7 +119,7 @@ try {
  }
  async function sync(manual=false){
   if(syncJob)return syncJob;
-  if(!manual&&bothEdited)return;
+  if(bothEdited){if(manual)report('两台设备都有更新。请先选择保留哪份存档',true);return}
   if(busy()){
    if(!manual&&row.dirty&&!bothEdited)schedule(5000);
    if(manual)throw Error('当前操作还没保存，请稍后再同步');
@@ -146,7 +146,15 @@ try {
     }
     report('已同步');
    }catch(e){
-    if(e.status===401){await tail;setToken(null);location.reload();return}
+    if(e.status===401&&!e.transient){
+     // Snapshot requests can fail independently of a valid session.
+     // Only a confirmed invalid session requires signing in again.
+     try{await api('/session')}
+     catch(err){
+      if(err.status===401&&!err.transient){await tail;setToken(null);location.reload();return}
+      report(err.message);return
+     }
+    }
     const conflict=e.status===409;
     report(conflict?'两台设备都有更新。请先选择保留哪份存档':e.message,conflict||bothEdited);
    }
@@ -160,16 +168,15 @@ try {
   if(busy()||syncJob)throw Error('当前操作还没完成，请稍后再试');
   const choice=prompt('两台设备都修改了存档。输入 1 保留这台设备，输入 2 使用云端。另一份会先下载为备份。');
   if(choice!=='1'&&choice!=='2')return;
+  if(choice==='2'&&(!remote.raw||typeof remote.raw!=='string'))throw Error('云端没有可用的存档，未替换本机数据');
   const backup=choice==='1'?remote.raw:cloudCopy(row.raw);
-  if(backup){
-   const url=URL.createObjectURL(new Blob([backup],{type:'application/json'}));
-   const anchor=document.createElement('a');
-   anchor.href=url;anchor.download='小手机-同步冲突备份.json';anchor.click();
-   setTimeout(()=>URL.revokeObjectURL(url),30000);
-  }
   await enqueue(current=>({...current,cloudRev:remote.revision,
    raw:choice==='1'?current.raw:copyDeviceKeys(remote.raw,current.raw),dirty:choice==='1'}),{backup:choice==='2',extraBackup:choice==='1'?remote.raw:null});
-  if(choice==='1')await sync(true);
+  if(backup){
+   try{await shareBackup(backup,'小手机-同步冲突备份.json')}
+   catch(err){alert('文件导出未完成，另一份存档已保留在本机备份中。'+err.message)}
+  }
+  if(choice==='1'){bothEdited=false;await sync(true)}
   else location.reload();
  }
  async function importOldPhone(){
@@ -181,9 +188,23 @@ try {
  }
  async function exportLocalBackup(){
   await tail;if(!row.raw)throw Error('当前还没有可导出的存档');
-  const raw=cloudCopy(row.raw),url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
-  const a=document.createElement('a');a.href=url;a.download='小手机-本机存档-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  report('已导出主存档备份（不含 API Key）');
+  const raw=cloudCopy(row.raw);
+  const filename='小手机-本机存档-'+new Date().toISOString().slice(0,10)+'.json';
+  if(await shareBackup(raw,filename))report(bothEdited?'备份已发起。仍需处理两台设备的存档冲突':'已发起主存档备份（不含 API Key）');
+ }
+ async function shareBackup(raw,filename){
+  const file=new File([raw],filename,{type:'application/json'});
+  // Prefer the native iOS file sheet to top-level blob navigation.
+  if(navigator.share&&navigator.canShare?.({files:[file]})){
+   try{await navigator.share({files:[file]})}
+   catch(err){if(err.name==='AbortError')return false;if(err.name!=='NotAllowedError')throw err;downloadBackup(file,filename)}
+  }else downloadBackup(file,filename);
+  return true;
+ }
+ function downloadBackup(blob,filename){
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=filename;document.body.append(a);
+  try{a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
  }
  function importOldAccount(){
   if(!localOnly)return;
@@ -210,7 +231,7 @@ try {
   if(!proof)throw Error('旧账号登录已失效');
   const endpoint='https://be-account-service-test.yujinai.workers.dev';
   const call=async(path,opts={})=>{
-   const res=await fetch(endpoint+path,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(25000),...opts});
+   const res=await fetch(endpoint+path,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(60000),...opts});
    const data=await res.json().catch(()=>null);if(!res.ok||!data)throw Error(data?.error||'新版账号服务不可用');return data;
   };
   const health=await call('/health');if(health.version<22||health.ownerUpgrade!==true)throw Error('新版后端尚未部署，请更新后重试');
@@ -247,8 +268,11 @@ try {
  }
  
  if(localOnly){if(preservedOwner&&!row.raw)report('新版账号已登录，此设备没有迁移主存档。可从旧账号导入；不要覆盖原设备存档。');else report('购买授权有效 · 私人存档仅保存在本机')}else{
- const remote=await api('/snapshot');
- if(row.dirty&&remote.revision!==row.cloudRev){
+ let remote;
+ try{remote=await api('/snapshot')}
+ catch(e){if(e.status===401||!row.raw)throw e;report('云存档暂时无法读取，已保留本机存档。可稍后同步')}
+ if(!remote){/* Wait for the next successful sync; keep the local revision. */}
+ else if(row.dirty&&remote.revision!==row.cloudRev){
   report('两台设备都有更新。请先选择保留哪份存档',true);
  }else if(remote.raw&&(!row.raw||remote.revision>row.cloudRev)){
   await enqueue(current=>({...current,raw:copyDeviceKeys(remote.raw,current.raw),cloudRev:remote.revision,dirty:false}));
@@ -293,7 +317,14 @@ try {
   if(!localOnly&&row.dirty&&!bothEdited)schedule();
  };
  window.addEventListener('storage',event=>{if(['be-phone-session-v1','be-phone-authorized-session-v1','be-phone-account-mode-v1'].includes(event.key))location.reload()});
- window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
+ // Returning from the iOS Files/share sheet may restore the page from
+ // BFCache. Keep the live application, unless the account really changed.
+ window.addEventListener('pageshow',event=>{
+  if(!event.persisted)return;
+  const key=localOnly?'be-phone-authorized-session-v1':'be-phone-session-v1';
+  if(localStorage.getItem(key)!==getToken()||localStorage.getItem('be-phone-account-mode-v1')!==mode)location.reload();
+  else foregroundSync();
+ });
  window.addEventListener('online',()=>sync());
  const foregroundSync=()=>{if(!document.hidden&&!bothEdited&&Date.now()-lastSyncAt>=15000)void sync()};
  window.addEventListener('focus',foregroundSync);

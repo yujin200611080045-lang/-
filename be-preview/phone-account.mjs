@@ -18,18 +18,36 @@ export async function startPhoneAccount(shell) {
   if(mode==='authorized'&&!['/register','/login','/session','/logout','/health','/account/legacy-link'].includes(path)&&!path.startsWith('/social/'))throw Error('当前账号暂未开放此接口');
   let response;
   try{response=await fetch((mode==='legacy'?legacyEndpoint:authorizedEndpoint)+path,{
-   method,headers,credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(25000),
+   method,headers,credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(path==='/snapshot'?90000:35000),
    body:raw??(payload?JSON.stringify(payload):undefined),
-  });}catch{throw Error('暂时连不上账号服务，请检查网络后重试')}
+  });}catch(err){
+   const message=err?.name==='TimeoutError'||err?.name==='AbortError'?'账号服务响应超时，存档仍在本机':'账号服务连接失败，可能是服务端或连接线路异常';
+   const e=Error(message+'；可稍后重试，无需重新登录');e.transient=true;throw e
+  }
   const data=await response.json().catch(()=>null);
-  if(!response.ok||!data){const e=Error(data?.error||'账号服务暂时不可用');e.status=response.status;throw e}
+  if(!response.ok||!data){const e=Error(data?.error||('账号服务返回异常（HTTP '+response.status+'）'));e.status=response.status;e.transient=response.status>=500||response.status===429||!data;throw e}
   return data;
  }
  function setToken(value){token=value;if(value)localStorage.setItem(key(),value);else localStorage.removeItem(key())}
  function finish(user){if(mode==='authorized'&&!/^\d{8}$/.test(user.uid||''))throw Error('购买授权服务尚未完成 UID 升级');localStorage.setItem(modeKey,mode);return {user,api,setToken,mode,localOnly:mode==='authorized',getToken:()=>token}}
  if(token&&!sharedCode){
-  try{return finish(await api('/session'))}
-  catch(e){if(e.status===401)setToken(null);else return showGate(e.message)}
+  while(token){
+   try{return finish(await api('/session'))}
+   catch(e){
+    if(e.status===401&&!e.transient){setToken(null);break}
+    // An unreachable server is not a logged-out account. Retain the token
+    // and retry server validation; never authorize from an unverified cache.
+    await new Promise(resolve=>{
+     shell.replaceChildren();
+     const message=document.createElement('p');message.textContent=e.message+'。已保留原登录凭证。';
+     const retry=document.createElement('button');retry.type='button';retry.textContent='重试连接（无需重新输入密码）';
+     const other=document.createElement('button');other.type='button';other.textContent='切换账号登录';
+     retry.onclick=()=>resolve();other.onclick=()=>resolve('switch');
+     shell.append(message,retry,other);
+    }).then(choice=>{if(choice==='switch')token=null});
+    if(!token)return showGate();
+   }
+  }
  }
  return showGate();
 
