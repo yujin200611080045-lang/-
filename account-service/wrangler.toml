@@ -9,3 +9,5 @@ keep_vars = true
 binding = "DB"
 database_name = "be-accounts"
 database_id = "6543d326-5ed4-4e62-a96a-4f0026e6795c"
+
+# Trigger initial Workers Builds deployment after repository connection.
