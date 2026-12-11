@@ -4,7 +4,7 @@ const field=(label,input)=>{const l=el('label',label);l.append(input);return l};
 const input=(value='',max=48)=>{const n=el('input');n.value=value;n.maxLength=max;return n};
 const kind=x=>x?.kind==='role'?'AI 角色':'玩家';
 export function createMultiplayer({shell,api,cards,generate,close}){
- let root,timer,version=0,busy=false,loading=false,state,actorId,tab='discover',roomId,profiles=[],messages=[],query='',draft='',problem='',lastState=0;
+ let root,timer,version=0,busy=false,loading=false,state,actorId,tab='discover',roomId,profiles=[],messages=[],query='',draft='',problem='',lastState=0,homeRooms=[],homeRoomId=null,homePresence=null;
  const active=v=>root?.isConnected&&v===version;
  const getActor=()=>state?.mine.find(x=>x.id===actorId);
  const getRoom=()=>state?.rooms.find(x=>x.id===roomId&&x.profileId===actorId&&x.status==='active');
@@ -28,9 +28,13 @@ export function createMultiplayer({shell,api,cards,generate,close}){
     if(!active(v)||roomId!==id||actorId!==who)return;
     const changed=JSON.stringify(messages)!==JSON.stringify(next.messages);messages=next.messages;
     if(changed||!background)paintMessages();
+   }else if(tab==='home'){
+    const who=actorId;const next=await get('home/state?actor='+encodeURIComponent(who));if(!active(v)||actorId!==who||tab!=='home')return;homeRooms=next.rooms;
+    if(homeRoomId&&!homeRooms.some(x=>x.id===homeRoomId&&x.status==='accepted')){homeRoomId=null;homePresence=null}
+    if(homeRoomId){const id=homeRoomId;const p=await get('home/presence?room='+encodeURIComponent(id)+'&actor='+encodeURIComponent(who));if(!active(v)||actorId!==who||tab!=='home'||homeRoomId!==id)return;homePresence=p}
    }else if(!background&&tab==='discover'){const next=await get('search?q='+encodeURIComponent(query));if(!active(v)||tab!=='discover')return;profiles=next.profiles}
    problem='';
-   if(!background||(!roomId&&['rooms','friends'].includes(tab)))render();
+   if(!background||(!roomId&&['rooms','friends','home'].includes(tab)))render();
    else notice('');
   }catch(e){if(active(v)){notice(e.status===404?'联机服务尚未接入线上账号后端，请稍后再试。':e.message);if(!state)render()}}
   finally{if(active(v))loading=false}
@@ -43,7 +47,7 @@ export function createMultiplayer({shell,api,cards,generate,close}){
  }
  function person(x,extra){const row=el('div',undefined,'beMpPerson'),avatar=el('span',x.name?.slice(0,1)||'?', 'beMpAvatar'),info=el('div',undefined,'beMpInfo');info.append(el('strong',x.name),el('small',kind(x)+(x.bio?' · '+x.bio:'')));row.append(avatar,info);if(extra)row.append(extra);return row}
  function listEmpty(body,text){body.append(el('p',text,'beMpEmpty'))}
- function selectTab(t){if(busy)return;tab=t;roomId=null;draft='';messages=[];render();void refresh(version)}
+ function selectTab(t){if(busy)return;tab=t;roomId=null;homeRoomId=null;homePresence=null;homeRooms=[];draft='';messages=[];render();void refresh(version)}
  function profileEditor(body){
   const mine=state.mine,player=mine.find(x=>x.kind==='player');
   const cardList=[{kind:'player',id:'',name:player?.name||'玩家'},...cards().map(x=>({kind:'role',id:String(x.id),name:x.name||'未命名角色'}))];
@@ -118,6 +122,32 @@ export function createMultiplayer({shell,api,cards,generate,close}){
   body.append(compose);
   paintMessages();
  }
+ function homeVisits(body){
+  body.append(el('h3','好友家园来访'),el('p','邀请与房间管理测试。3D 岛屿场景尚未接入；接受邀请不会开放建造、装修或采集。','beMpHint'));
+  const own=homeRooms.find(r=>r.host===actorId);
+  if(!own)body.append(button('创建我的来访房间',()=>action(async v=>{const r=await post('home/open',{actor:actorId});if(active(v))homeRoomId=r.id})));
+  else body.append(button('管理我的来访房间',()=>{homeRoomId=own.id;homePresence=null;void refresh(version)}));
+  if(!homeRooms.length)listEmpty(body,'暂无家园邀请');
+  for(const r of homeRooms.filter(r=>r.host!==actorId)){
+   const row=el('div',undefined,'beMpPerson'),info=el('div',undefined,'beMpInfo');
+   info.append(el('strong',r.hostName+' 的家园'),el('small',r.status==='invited'?'等待你的确认':'已同意来访'));row.append(info);
+   if(r.status==='invited')for(const [label,accept] of [['接受',true],['拒绝',false]])row.append(button(label,()=>action(async v=>{await post('home/respond',{actor:actorId,room:r.id,accept});if(active(v)&&accept)homeRoomId=r.id})));
+   else row.append(button('查看房间',()=>{homeRoomId=r.id;homePresence=null;void refresh(version)}));body.append(row);
+  }
+  const room=homeRooms.find(r=>r.id===homeRoomId&&r.status==='accepted');if(!room)return;
+  const host=room.host===actorId;
+  body.append(el('h3',room.hostName+' 的来访房间'),el('small','房间最长开放 1 小时','beMpHint'));
+  body.append(button(host?'关闭来访房间':'退出房间',()=>action(async v=>{await post(host?'home/close':'home/leave',{actor:actorId,room:room.id});if(active(v)){homeRoomId=null;homePresence=null}})));
+  if(host){body.append(el('h3','邀请好友'));const accepted=relations().filter(x=>x.status==='accepted');
+   if(!accepted.length)listEmpty(body,'先添加好友，再邀请来访。');
+   for(const r of accepted){const already=homePresence?.participants.find(p=>p.id===r.other.id);const b=button(already?'已邀请':'邀请来访',()=>action(()=>post('home/invite',{actor:actorId,room:room.id,target:r.other.id})));b.disabled=!!already;body.append(person(r.other,b))}
+  }
+  body.append(el('h3','来访成员'));for(const p of homePresence?.participants??[]){
+   const controls=el('div',undefined,'beMpActions');controls.append(el('small',p.id===room.host?'岛主':p.status==='invited'?'待同意':p.online?'位置已同步':'已同意'));
+   if(host&&p.id!==actorId)controls.append(button('移除',()=>action(()=>post('home/revoke',{actor:actorId,room:room.id,target:p.id}))));
+   body.append(person(p,controls));
+  }
+ }
  function render(){
   if(!root?.isConnected)return;
   root.replaceChildren();
@@ -125,11 +155,11 @@ export function createMultiplayer({shell,api,cards,generate,close}){
   const status=el('p',problem,'beMultiplayerStatus');status.setAttribute('role','status');root.append(status);
   if(!state){root.append(el('p',problem?'账号登录与原有聊天不受影响。':'正在连接联机服务…','beMpHint'));return}
   if(roomId){const body=el('section',undefined,'beMpBody beMpChat');root.append(body);chat(body);return}
-  const who=el('select');who.setAttribute('aria-label','使用身份');for(const p of state.mine){const o=el('option',p.name+' · '+kind(p));o.value=p.id;o.selected=p.id===actorId;who.append(o)}who.onchange=()=>{if(busy){who.value=actorId;return}actorId=who.value;roomId=null;messages=[];draft='';render();void refresh(version)};
+  const who=el('select');who.setAttribute('aria-label','使用身份');for(const p of state.mine){const o=el('option',p.name+' · '+kind(p));o.value=p.id;o.selected=p.id===actorId;who.append(o)}who.onchange=()=>{if(busy){who.value=actorId;return}actorId=who.value;roomId=null;homeRoomId=null;homePresence=null;homeRooms=[];messages=[];draft='';render();void refresh(version)};
   root.append(field('当前社交身份',who));
-  const nav=el('nav',undefined,'beMpNav');for(const [id,label] of [['discover','大厅'],['friends','好友'],['rooms','会话'],['profile','档案']]){const b=button(label,()=>selectTab(id));b.setAttribute('aria-pressed',String(tab===id||id==='rooms'&&tab==='create'));nav.append(b)}root.append(nav);
+  const nav=el('nav',undefined,'beMpNav');for(const [id,label] of [['discover','大厅'],['friends','好友'],['rooms','会话'],['home','家园'],['profile','档案']]){const b=button(label,()=>selectTab(id));b.setAttribute('aria-pressed',String(tab===id||id==='rooms'&&tab==='create'));nav.append(b)}root.append(nav);
   const body=el('section',undefined,'beMpBody');root.append(body);
-  ({discover,friends,rooms,profile:profileEditor,create:createRoom}[tab]||discover)(body);
+  ({discover,friends,rooms,home:homeVisits,profile:profileEditor,create:createRoom}[tab]||discover)(body);
  }
- return {mount(){stop();state=null;profiles=[];messages=[];draft='';roomId=null;problem='';lastState=0;root=el('div',undefined,'beMultiplayer');shell.replaceChildren(root);render();const v=version;void refresh(v);schedule(v)},unmount:stop};
+ return {mount(){stop();state=null;profiles=[];messages=[];draft='';roomId=null;problem='';lastState=0;homeRooms=[];homeRoomId=null;homePresence=null;root=el('div',undefined,'beMultiplayer');shell.replaceChildren(root);render();const v=version;void refresh(v);schedule(v)},unmount:stop};
 }
