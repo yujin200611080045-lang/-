@@ -18,7 +18,7 @@ export function duplicateChatReply(reply,history){
  return null;
 }
 const intentionalRepeat=text=>/(?:原话(?:复述|重复|再说)|(?:重复|复述|再说|再念)(?:一遍|一下|一次)|一字不差|原封不动|逐字(?:重复|复述|引用)|repeat (?:that|it|your (?:reply|message)))/i.test(String(text??''));
-export const freshnessInstruction='本轮必须根据最后一组用户消息重新组织表达。即使话题与先前类似，也要结合最新信息推进交流，不直接照搬历史角色的整段回复；若用户明确要求复述、引用或重复，则可以原样复述。保留角色个性、自然的短句和原有输出格式。';
+export const freshnessInstruction='本轮必须根据最后一组用户消息重新组织表达。即使话题与先前类似，也要根据最新表达自然回应，无需强行推进话题，不直接照搬历史角色的整段回复；若用户明确要求复述、引用或重复，则可以原样复述。保留角色个性、自然的短句和原有输出格式。';
 export async function generateDistinctChatReply({generate,history=[],latest='',metrics={},onRetry=()=>{}}){
  const check=!intentionalRepeat(latest);
  let result=await generate(check?freshnessInstruction:'');
