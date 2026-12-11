@@ -156,3 +156,14 @@ assert.equal(C.roleClock({when:'2026-01-01T00:00:00Z',deviceZone:'Asia/Tokyo'}).
 assert.equal(C.roleClock({when:'2026-01-01T00:00:00Z',history:[{role:'user',time:'2027-01-01T00:00:00Z'}]}).currentInputFirst,null);
 assert.equal(compactReplyContext({clock},{clock}).context.clock,undefined);
 assert.ok(compactReplyContext({clock},{}).context.clock);
+
+// Natural format and source-only language samples.
+assert.deepEqual(C.splitNaturalBubbles('等等，你刚才说什么？\n我没听清。\n\n嗯……'),['等等，你刚才说什么？','我没听清。','嗯……']);
+assert.deepEqual(C.splitNaturalBubbles('3.14，OK\r\n真的吗？！'),['3.14，OK','真的吗？！']);
+assert.equal(C.originalLanguageMaterial({persona:'没有示例',profile:{simulated:[{reply:'AI 造的台词'}]}}),'');
+const sample=C.originalLanguageMaterial({persona:'角色：你先去吧',examples:'原始例子：嗯，等我一下。',profile:{original:[{reply:'你先去吧'},{reply:'不存在的台词'}],simulated:[{reply:'AI 造的台词'}]},query:'等我'});
+assert.ok(sample.includes('嗯，等我一下。'));
+assert.ok(sample.includes('你先去吧'));
+assert.ok(!sample.includes('不存在的台词'));
+assert.ok(!sample.includes('AI 造的台词'));
+assert.ok(C.originalLanguageMaterial({examples:'原始语言'}).includes('原始语言'));
