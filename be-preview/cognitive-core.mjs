@@ -281,7 +281,14 @@ export function budgetChatHistory(history,query,profile){
  }
  const recent=groups.slice(start).flat();
  const older=rankCognitiveRecords(groups.slice(0,start),query,g=>g.map(r=>r.content).join('\n'),profile.olderRounds)
-  .sort((a,b)=>a.index-b.index).map(({row,index})=>({order:index+1,messages:row.map(r=>({role:r.role,content:String(r.content??'').length>1600?String(r.content).slice(0,800)+'…（原文节选）…'+String(r.content).slice(-800):String(r.content??'')}))}));
+  .sort((a,b)=>a.index-b.index).map(({row,index})=>{
+   // Bound the extra archive block even when an older round contains many bubbles.
+   const selected=row.length<=8?row:[...row.slice(0,4),...row.slice(-4)];
+   const limit=Math.max(180,Math.min(1600,Math.floor(3000/selected.length)));
+   return {order:index+1,excerpt:row.length!==selected.length||selected.some(r=>String(r.content??'').length>limit),messages:selected.map(r=>{
+    const value=String(r.content??'');return {role:r.role,content:value.length>limit?value.slice(0,Math.floor(limit/2))+'…（原文节选）…'+value.slice(-Math.floor(limit/2)):value};
+   })};
+  });
  return {recent,older,stats:{tier:profile.tier,originalChars:chars(rows),recentChars:chars(recent),retainedGroups:groups.length-start,omittedGroups:start,retrievedOlderGroups:older.length,softLimitExceeded:used>profile.historyChars}};
 }
 
