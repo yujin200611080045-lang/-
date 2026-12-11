@@ -1,3 +1,4 @@
+import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=1';
 // Learned interaction strategies. All observations are bound to actual role/user messages.
 // This is scoped experience, not a rewrite of the original personality or a reward model.
 const clip=(v,n=160)=>typeof v==='string'?v.trim().slice(0,n):'';
@@ -98,16 +99,11 @@ export function evolveBehaviorHabits(rows=[],event){
  return next.map(p=>({...p,attempts:p.attempts.slice(-20),outcomeEventIds:p.outcomeEventIds.slice(-80)}));
 }
 
+export function habitRecallCandidate(p){
+ return {id:p.id,trigger:p.trigger,cues:p.cues.slice(-3),episodes:p.episodes,stage:p.episodes>=3?'repeated':'tentative',
+  strategies:p.strategies.slice().sort((a,b)=>b.episodes-a.episodes).slice(0,4).map(({id,label,uses,episodes,soundEpisodes,misreadEpisodes,supported,blocked})=>({id,label,uses,episodes,soundEpisodes,misreadEpisodes,supported,blocked})),nextAdjustment:p.nextAdjustment};
+}
 export function recallBehaviorHabits(rows=[],query,max=3){
- const q=clip(query,1200).toLowerCase(),terms=new Set();
- for(let i=0;i<q.length-1;i++)if(/^[\u3400-\u9fff]{2}$/.test(q.slice(i,i+2)))terms.add(q.slice(i,i+2));
- for(const word of q.match(/[a-z0-9]{3,}/g)??[])terms.add(word);
- return rows.map(p=>{
-  const content=[p.trigger,...p.cues,...p.attempts.slice(-4).map(a=>a.userQuote)].join(' ').toLowerCase();
-  return {p,score:[...terms].filter(t=>content.includes(t)).length};
- }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||String(b.p.updatedAt).localeCompare(String(a.p.updatedAt))).slice(0,max).map(({p})=>({
-  id:p.id,trigger:p.trigger,cues:p.cues.slice(-3),episodes:p.episodes,stage:p.episodes>=3?'repeated':'tentative',
-  strategies:p.strategies.slice().sort((a,b)=>b.episodes-a.episodes).slice(0,4).map(({id,label,uses,episodes,soundEpisodes,misreadEpisodes,supported,blocked})=>({id,label,uses,episodes,soundEpisodes,misreadEpisodes,supported,blocked})),
-  nextAdjustment:p.nextAdjustment
- }));
+ return rankCognitiveRecords(rows,query,p=>[p.trigger,...p.cues,...p.attempts.slice(-4).map(a=>a.userQuote)].join(' '),max)
+  .map(({row,match,topics})=>({...habitRecallCandidate(row),retrieval:{match,topics}}));
 }

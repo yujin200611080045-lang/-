@@ -1,3 +1,4 @@
+import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=1';
 // Scoped, evidence-bound impressions of the current interlocutor, not a relationship score.
 export const otherCategories={interest:'兴趣爱好',habits:'生活习惯',life:'生活与经历',values:'价值观与思维方式',personality:'性格与表达',needs:'需求与偏好',boundaries:'界限与相处方式'};
 const clip=(x,n=240)=>typeof x==='string'?x.trim().slice(0,n):'';
@@ -54,8 +55,7 @@ export function evolveOtherProfile(rows,event){
 }
 export function recallOtherProfile(rows,query,max=5){
  const active=rows.filter(r=>r.status!=='resolved');
- const q=clip(query,1000),score=r=>Array.from(new Set(Array.from(r.topic+r.text))).filter(c=>q.includes(c)).length;
- const ranked=active.slice().sort((a,b)=>score(b)-score(a)||String(b.updatedAt).localeCompare(String(a.updatedAt)));
+ const ranked=rankCognitiveRecords(active,query,r=>r.topic+' '+r.text,Infinity,{includeUnmatched:true}).map(x=>x.row);
  const chosen=[],categories=new Set();
  for(const r of ranked)if(!categories.has(r.category)&&chosen.length<max){chosen.push(r);categories.add(r.category)}
  for(const r of ranked)if(!chosen.includes(r)&&chosen.length<max)chosen.push(r);
