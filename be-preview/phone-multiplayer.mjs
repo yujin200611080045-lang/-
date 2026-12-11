@@ -143,8 +143,11 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
    const reply=typeof generated==='string'?generated:generated?.reply;
    if(!valid())return;
    const result=await post('auto/finish',{actor:who,room:id,claim:claim.id,reply:typeof reply==='string'&&reply.trim()?reply.trim().slice(0,500):null});
-   let cognitionSaved=false;if(valid()&&generated?.cognition&&commitCognition&&(result.sent||result.reason==='silent')){try{cognitionSaved=await commitCognition(generated,result.sent?'sent':'silent')}catch(e){status('本地联机认知保存失败：'+e.message)}}
-   status((result.sent?'角色已自主发送回复。':result.reason==='silent'?'角色选择暂时不回复。':'会话已变化或许可过期，本次未发送。')+(cognitionSaved?' · 联机认知已更新':''));
+   let cognitionSaved=false,cognitionError='';
+   if(active(v)&&autoEpoch===epoch&&currentKey()===key&&generated?.cognition&&commitCognition&&(result.sent||result.reason==='silent')){
+    try{cognitionSaved=await commitCognition(generated,result.sent?'sent':'silent')}catch(e){cognitionError=e.message}
+   }
+   status((result.sent?'角色已自主发送回复。':result.reason==='silent'?(generated?'角色选择暂时不回复。':'模型输出无效，未发送也未更新认知。'):'会话已变化或许可过期，本次未发送。')+(cognitionSaved?' · 联机认知已更新':cognitionError?' · 本地认知保存失败：'+cognitionError:''));
    if(result.sent&&active(v)&&currentKey()===key){void refresh(v,true)}
   }catch(e){if(active(v)&&e.status===401)onUnauthorized?.();status('本次自主回复停止：'+e.message)}
   finally{if(autoController===controller)autoController=null;autoBusy=false}
