@@ -1,3 +1,4 @@
+import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=1';
 // Boundaries are half-open message indexes, not bubble counts or turn counts.
 export function memoryRanges(history,entries=[],recentLimit=500){
  const starts=[];let start=-1,completedEnd=0;
@@ -42,4 +43,38 @@ export function defaultRoundRange(w,first){
  let last=first;
  while(last<Math.min(w.totalRounds,first+19)&&free(last))last++;
  return {first,last};
+}
+
+// Preserve the original ranges; selecting an excerpt never alters coverage or source history.
+export const summaryId=r=>'summary:'+r.start+':'+r.end;
+export function summaryExcerpt(value,query='',max=900){
+ const s=String(value??'').trim();if(s.length<=max)return s;
+ const pieces=[];for(let i=0;i<s.length;i+=Math.max(1,max-100))pieces.push({i,text:s.slice(Math.max(0,i-50),i+max-50)});
+ const best=rankCognitiveRecords(pieces,query,r=>r.text,1)[0]?.row;
+ return best&&best.i>0?'…'+best.text.slice(0,max-2)+'…':s.slice(0,max-1)+'…';
+}
+export function rankSummaryText(entries,query,content=r=>r.text){
+ return entries.map((row,index)=>{
+  const s=String(content(row)??''),parts=[];
+  for(let i=0;i<s.length;i+=2800)parts.push({text:s.slice(i,i+3000)});
+  const best=rankCognitiveRecords(parts,query,r=>r.text,1,{includeUnmatched:true})[0];
+  return {row,index,score:best?.score??0,match:best?.match??'candidate',topics:best?.topics??[],lexical:best?.lexical??0};
+ }).sort((a,b)=>b.score-a.score||b.index-a.index);
+}
+export function selectSummaries(entries,query,{max=10,budget=12000}={}){
+ const ranked=rankSummaryText(entries,query).filter(x=>x.score>0),picked=[],seen=new Set();
+ function add(r){if(!r||seen.has(summaryId(r))||picked.length>=max)return;seen.add(summaryId(r));picked.push(r)}
+ entries.filter(r=>r.pinned===true).slice(-3).forEach(add);
+ ranked.slice(0,5).forEach(x=>add(x.row));
+ entries.slice(-3).reverse().forEach(add);
+ ranked.forEach(x=>add(x.row));
+ let left=budget;return picked.flatMap(r=>{if(left<160)return [];const text=summaryExcerpt(r.text,query,Math.min(1400,left-100));left-=text.length+100;return [{...r,text,excerpt:text!==r.text}]})
+ .sort((a,b)=>a.start-b.start);
+}
+export function editSummary(entries,id,patch){
+ const i=entries.findIndex(r=>summaryId(r)===id);if(i<0)throw Error('记忆已变化，请重新打开');
+ const old=entries[i],next={...old};
+ if(typeof patch.pinned==='boolean')next.pinned=patch.pinned;
+ if(typeof patch.text==='string'){const value=patch.text.trim();if(!value||value.length>50000)throw Error('请输入有效记忆正文（最多50000字）');next.text=value;next.editedAt=patch.editedAt;next.userEdited=true}
+ return entries.map((r,j)=>j===i?next:r);
 }

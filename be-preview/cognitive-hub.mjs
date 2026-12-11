@@ -1,5 +1,5 @@
 import {otherCategories} from './cognitive-other.mjs?v=2';
-import {CognitiveCore} from './cognitive-core.mjs?v=27';
+import {CognitiveCore} from './cognitive-core.mjs?v=28';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],

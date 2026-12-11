@@ -1,3 +1,4 @@
+import {summaryExcerpt,rankSummaryText} from './memory-summary.mjs?v=3';
 // Original bounded memory retrieval. Scores are engineering heuristics, not psychology.
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=1';
 const clip=(x,n=160)=>typeof x==='string'?x.trim().slice(0,n):'';
@@ -27,14 +28,14 @@ export function rankMemory(pool,branch,current,query,when){
   const activity=clamp(Math.round(100*(.5*recent+.3*reactivation+.2*(importance??35)/100)),0,100);
   return [{...row,memoryId:id,memoryMeta:meta,importance,activity,emotional,unresolved,recent,reactivation,usedCount:u?.count??0}];
  });
- return rankCognitiveRecords(rows,query,r=>[r.text,r.memoryMeta.whyRemembered,r.memoryMeta.subjectiveFeeling].filter(Boolean).join(' '),Infinity,{includeUnmatched:true}).map(x=>{
+ return rankSummaryText(rows,query,r=>[r.text,r.memoryMeta.whyRemembered,r.memoryMeta.subjectiveFeeling].filter(Boolean).join(' ')).map(x=>{
   const r=x.row;
-  const score=x.score+((r.importance??35)/100)*4+r.activity/100*3+Math.min(r.emotional,2)*2+(r.unresolved?5:0);
-  return {...r,match:x.match,topics:x.topics,lexicalScore:x.score,score};
+  const score=x.score+(r.pinned===true?4:0)+((r.importance??35)/100)*4+r.activity/100*3+Math.min(r.emotional,2)*2+(r.unresolved?5:0);
+  return {...r,recallQuery:query,match:x.match,topics:x.topics,lexicalScore:x.score,score};
  }).sort((a,b)=>b.score-a.score||a.memoryId.localeCompare(b.memoryId));
 }
 export function memoryCard(r){
- return {id:r.memoryId,text:clip(r.text,180),kind:r.kind??'subjective',basis:clip(r.basis,100),importance:r.importance,activity:r.activity,
+ return {id:r.memoryId,text:summaryExcerpt(r.text,r.recallQuery,180),kind:r.kind??'subjective',basis:clip(r.basis,100),importance:r.importance,activity:r.activity,
   ...(r.memoryMeta.subjectiveFeeling?{subjectiveFeeling:clip(r.memoryMeta.subjectiveFeeling,120)}:{}),...(r.memoryMeta.whyRemembered?{whyRemembered:clip(r.memoryMeta.whyRemembered,100)}:{}),
   recall:{match:r.match,emotional:r.emotional>0,unresolved:r.unresolved,topics:r.topics}};
 }
@@ -43,6 +44,7 @@ export function memoryCandidates(ranked,direct,seed){
  function pick(r,reason){if(!r||taken.has(r.memoryId))return;taken.add(r.memoryId);out.push({id:'candidate:memory:'+r.memoryId,sourceId:r.memoryId,category:'memory',details:memoryCard(r),relevance:'undetermined',reason});}
  const remaining=()=>ranked.filter(r=>!taken.has(r.memoryId));
  pick(remaining().find(r=>r.unresolved),'unfinished');
+ pick(remaining().find(r=>r.pinned===true),'pinned');
  pick(remaining().find(r=>r.emotional>0),'emotional');
  pick(remaining().find(r=>r.lexicalScore>0),'topic');
  if(out.length<3)pick(remaining().find(r=>r.importance>=70),'important');
@@ -69,4 +71,13 @@ export function evolveMemoryRecall(rows,event){
   next=[...next.filter(r=>r.id!==use.id),{id:use.id,count:(old?.count??0)+1,lastAt:event.time,lastEventId:event.id,reportedInfluence:use.reportedInfluence}];
  }
  return next.slice(-160);
+}
+
+// Build a read-only archive from active event records, not a second persisted memory store.
+export function archivedMemory(branch,when){
+ const cutoff=Date.parse(when);if(!Number.isFinite(cutoff))return [];
+ const live=new Set(branch.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
+ const events=branch.events.filter(e=>live.has(e.id)&&e.audit?.commit!=='skipped'&&Date.parse(e.time)<=cutoff);
+ const covered=new Set(events.filter(e=>e.source==='reflection'&&e.memoryCandidate?.text).flatMap(e=>e.memoryCandidate.sourceIds??[]));
+ return events.filter(e=>e.memoryCandidate?.text&&!covered.has(e.id)).map(e=>({kind:'subjective',...e.memoryCandidate,eventId:e.id,time:e.time}));
 }
