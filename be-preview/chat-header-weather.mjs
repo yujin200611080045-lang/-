@@ -114,7 +114,7 @@ export function attachChatHeaderWeather(page) {
     height = cloudHeight + 74;
     layer.style.setProperty('--be-chat-cloud-height', cloudHeight + 'px');
     layer.style.height = height + 'px';
-    const scale = Math.min(window.devicePixelRatio || 1, 1.25);
+    const scale = Math.min(window.devicePixelRatio || 1, 1);
     drizzle.width = Math.ceil(width * scale);
     drizzle.height = Math.ceil(height * scale);
     context?.setTransform(scale, 0, 0, scale, 0, 0);
@@ -133,7 +133,7 @@ export function attachChatHeaderWeather(page) {
     timer = setTimeout(() => {
       timer = 0;
       frame = requestAnimationFrame(draw);
-    }, 50);
+    }, page.querySelector('#message')===document.activeElement?100:65);
   }
   function draw(now) {
     frame = 0;
