@@ -88,7 +88,7 @@ async function api(path,body,quiet=false){const r=await fetch('/admin/api/'+path
 function time(n){return n?new Date(n).toLocaleString('zh-CN'):'—'}
 async function copyCode(value){try{await navigator.clipboard.writeText(value);status('已复制')}catch{const t=document.createElement('textarea');t.value=value;t.readOnly=true;document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}if(ok){t.remove();status('已复制')}else{t.addEventListener('blur',()=>t.remove(),{once:true});status('请选择并复制文本')}}}
 function displayCodes(rows){issued=rows.filter(r=>r.activationCode||r.resetCode);const text=rows.map(r=>(r.orderNo||r.id)+': '+(r.activationCode?'激活码 '+r.activationCode+(r.activationLink?' · '+r.activationLink:''):r.resetCode?'重置码 '+r.resetCode:r.error||r.existing?'已登记或处理：'+(r.error||r.status):'完成')).join('\n');$('codes').textContent=text;$('codes').hidden=!rows.length;$('download').hidden=!issued.length;const box=$('copyCodes');box.replaceChildren();box.hidden=!issued.length;for(const r of issued){const b=element('button','复制 '+(r.orderNo||r.id)+' '+(r.activationCode?'激活码':'重置码'));b.type='button';b.onclick=()=>copyCode(r.activationCode||r.resetCode);box.append(b);if(r.activationLink){const l=element('button','复制激活链接');l.type='button';l.onclick=()=>copyCode(r.activationLink);box.append(l)}}if(issued.length>1){const all=element('button','复制全部激活码');all.type='button';all.onclick=()=>copyCode(issued.map(r=>r.orderNo+': '+(r.activationCode||r.resetCode)).join('\n'));box.prepend(all)}}
-async function load(data){data=data||await api('orders?q='+encodeURIComponent($('search').value)+'&status='+encodeURIComponent($('filter').value)+'&offset='+offset);next=data.next;$('totals').replaceChildren();for(const [id,label] of Object.entries(labels)){const tile=element('div',label);tile.className='metric';tile.append(element('strong',data.totals.find(r=>r.status===id)?.count||0));$('totals').append(tile)}$('rows').replaceChildren();$('all').checked=false;for(const row of data.rows){const tr=element('tr','');const check=document.createElement('input');check.type='checkbox';check.value=row.id;const td=element('td','');td.append(check);tr.append(td);for(const value of [row.order_no+(row.buyer_ref?' · '+row.buyer_ref:''),row.username?row.username+(row.uid?' / UID '+row.uid:''):'未绑定',labels[row.status],row.social_enabled?'允许':'暂停',time(row.last_login)])tr.append(element('td',value));$('rows').append(tr)}$('previous').disabled=offset===0;$('next').disabled=next===null;status('共显示 '+data.rows.length+' 条记录')}
+async function load(data){data=data||await api('orders?q='+encodeURIComponent($('search').value)+'&status='+encodeURIComponent($('filter').value)+'&offset='+offset);next=data.next;$('totals').replaceChildren();for(const [id,label] of Object.entries(labels)){const tile=element('div',label);tile.className='metric';tile.append(element('strong',data.totals.find(r=>r.status===id)?.count||0));$('totals').append(tile)}$('rows').replaceChildren();$('all').checked=false;for(const row of data.rows){const tr=element('tr','');const check=document.createElement('input');check.type='checkbox';check.value=row.id;const td=element('td','');td.append(check);tr.append(td);for(const value of [row.order_no+(row.buyer_ref?' · '+row.buyer_ref:''),row.username?row.username+(row.uid?' / UID '+row.uid:'')+(row.legacy_linked?' · 已绑定旧账号':''):'未绑定',labels[row.status],row.social_enabled?'允许':'暂停',time(row.last_login)])tr.append(element('td',value));$('rows').append(tr)}$('previous').disabled=offset===0;$('next').disabled=next===null;status('共显示 '+data.rows.length+' 条记录')}
 async function act(fn){if(busy)return;busy=true;status('正在处理…');try{await fn()}catch(e){status(e.message)}finally{busy=false}}
 function clearCredentials(){$('token').value='';$('tokenBasic').value=''}
 function clearPanel(){issued=[];offset=0;next=null;clearCredentials();$('orders').value='';$('csv').value='';$('totals').replaceChildren();$('rows').replaceChildren();$('codes').replaceChildren();$('codes').hidden=true;$('copyCodes').replaceChildren();$('copyCodes').hidden=true;$('download').hidden=true;$('panel').hidden=true;$('gate').hidden=false}
@@ -390,8 +390,17 @@ const rawBody=async(r,max=65536)=>{
  const bytes=new Uint8Array(total);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength}return new TextDecoder().decode(bytes);
 };
 const payload=async(r,max)=>{let p;try{p=JSON.parse(await rawBody(r,max))}catch(e){if(e.status)throw e;fail(400,'无效请求')}if(!p||typeof p!=='object'||Array.isArray(p))fail(400,'无效请求');return p};
+const LEGACY_SESSION_URL='https://be-phone-sync.honeyorchid2.chatgpt.site/session';
+async function verifiedLegacyId(proof,fetcher=fetch){
+ if(typeof proof!=='string'||!/^\S{1,512}$/.test(proof))fail(400,'旧账号验证凭证无效');
+ let response;try{response=await fetcher(LEGACY_SESSION_URL,{method:'GET',headers:{Authorization:'Bearer '+proof},redirect:'error',signal:AbortSignal.timeout(12000)})}catch{fail(503,'旧账号服务暂时不可连接，未绑定任何账号')}
+ if(response.status===401||response.status===403)fail(403,'旧账号验证失效，请重新登录旧账号');
+ if(!response.ok)fail(503,'旧账号服务暂时不可用');
+ const data=await response.json().catch(()=>null);if(!data||typeof data.id!=='string'||!data.id.trim()||data.id.length>128||typeof data.username!=='string')fail(503,'无法验证旧账号身份');
+ return data.id;
+}
 const playerOrigins=new Set(['https://yujinai.cc.cd','https://yujin200611080045-lang.github.io']);
-const origins=(e,path)=>{const set=new Set((e.PHONE_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean));if(['/register','/login','/session','/logout','/password-reset','/health'].includes(path)||path.startsWith('/social/'))for(const o of playerOrigins)set.add(o);return set};
+const origins=(e,path)=>{const set=new Set((e.PHONE_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean));if(['/register','/login','/session','/logout','/password-reset','/health','/account/legacy-link'].includes(path)||path.startsWith('/social/'))for(const o of playerOrigins)set.add(o);return set};
 function cors(r,resp,env){
  const h=new Headers(resp.headers),o=r.headers.get('Origin');
  if(o&&origins(env,new URL(r.url).pathname).has(o)){h.set('Access-Control-Allow-Origin',o);h.set('Vary','Origin');h.set('Access-Control-Allow-Methods','GET, POST, PUT, OPTIONS');h.set('Access-Control-Allow-Headers','Authorization, Content-Type, X-Be-Revision');h.set('Access-Control-Max-Age','600')}
@@ -424,6 +433,7 @@ async function handleRequest(req,env){
   const user=await one("SELECT a.id,a.username,a.owner,l.status,l.social_enabled,COALESCE(s.revision,0) revision FROM be_sessions t JOIN be_accounts a ON a.id=t.account_id JOIN be_licenses l ON l.id=a.license_id LEFT JOIN be_snapshots s ON s.account_id=a.id WHERE t.digest=? AND t.expires>? AND l.status='active'",await digest(token),now);
   if(!user)fail(401,'登录已过期或购买授权已撤销');return user;
  };
+ const legacyLinkSchema=()=>db.prepare('CREATE TABLE IF NOT EXISTS be_legacy_links (account_id TEXT PRIMARY KEY REFERENCES be_accounts(id), legacy_digest TEXT NOT NULL UNIQUE, linked_at INTEGER NOT NULL)').run();
  const publicUser=async u=>({id:u.id,uid:await ensurePublicUid(db,'p:'+u.id),username:u.username,owner:!!u.owner,revision:u.revision??0,snapshotEnabled:!!storage});
  const issueSession=async(id)=>{
   const token=randomHex(32);await db.batch([q('DELETE FROM be_sessions WHERE account_id=? AND expires<=?',id,now),q("INSERT INTO be_sessions(digest,account_id,expires,created_at) SELECT ?,id,?,? FROM be_accounts WHERE id=? AND EXISTS(SELECT 1 FROM be_licenses l WHERE l.id=license_id AND l.status='active')",await digest(token),now+SESSION_TTL,now,id),q('UPDATE be_accounts SET last_login=? WHERE id=?',now,id)]);return token;
@@ -493,7 +503,7 @@ async function handleRequest(req,env){
  };
  try{
   let result;
-  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:15,publicUid:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
+  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:16,publicUid:true,legacyLink:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
   else if(path==='/register'&&req.method==='POST'){
    await throttle('register');const b=await payload(req),u=username(b.username),p=pass(b.password),activation=code(b.invite);
    const h=await codeDigest(env.CODE_SECRET,'activate:'+activation),license=await one("SELECT id FROM be_licenses WHERE code_digest=? AND code_expires>? AND status='pending'",h,now);
@@ -598,7 +608,8 @@ async function handleRequest(req,env){
    }else if(path==='/admin/api/orders'&&req.method==='GET'){
     const search=(url.searchParams.get('q')||'').slice(0,100),like='%'+search.replace(/[\\%_]/g,m=>'\\'+m)+'%',status=url.searchParams.get('status')||'',offset=Math.max(0,Math.min(1000000,Number(url.searchParams.get('offset'))||0));
     await db.prepare('CREATE TABLE IF NOT EXISTS be_public_uids (profile_id TEXT PRIMARY KEY, uid TEXT NOT NULL UNIQUE)').run();
-    const rows=await all("SELECT l.id,l.order_no,l.buyer_ref,l.status,l.social_enabled,l.created_at,l.updated_at,l.code_expires,a.id account_id,a.username,a.last_login,u.uid FROM be_licenses l LEFT JOIN be_accounts a ON a.license_id=l.id LEFT JOIN be_public_uids u ON u.profile_id=('p:'||a.id) WHERE (?='' OR l.status=?) AND (l.order_no LIKE ? ESCAPE '\\' OR l.buyer_ref LIKE ? ESCAPE '\\' OR a.username LIKE ? ESCAPE '\\' OR a.id=? OR u.uid=?) ORDER BY l.created_at DESC,l.id LIMIT 100 OFFSET ?",status,status,like,like,like,search,search,offset);
+    await legacyLinkSchema();
+    const rows=await all("SELECT l.id,l.order_no,l.buyer_ref,l.status,l.social_enabled,l.created_at,l.updated_at,l.code_expires,a.id account_id,a.username,a.last_login,u.uid,CASE WHEN k.account_id IS NULL THEN 0 ELSE 1 END legacy_linked FROM be_licenses l LEFT JOIN be_accounts a ON a.license_id=l.id LEFT JOIN be_public_uids u ON u.profile_id=('p:'||a.id) LEFT JOIN be_legacy_links k ON k.account_id=a.id WHERE (?='' OR l.status=?) AND (l.order_no LIKE ? ESCAPE '\\' OR l.buyer_ref LIKE ? ESCAPE '\\' OR a.username LIKE ? ESCAPE '\\' OR a.id=? OR u.uid=?) ORDER BY l.created_at DESC,l.id LIMIT 100 OFFSET ?",status,status,like,like,like,search,search,offset);
     const totals=await all('SELECT status,COUNT(*) count FROM be_licenses GROUP BY status');result=json({rows,totals,next:rows.length===100?offset+100:null});
    }else if(path==='/admin/api/import'&&req.method==='POST'){
     const b=await payload(req);if(!Array.isArray(b.orders)||!b.orders.length||b.orders.length>10)fail(400,'每个请求请导入 1–10 个订单');
@@ -660,6 +671,13 @@ async function handleRequest(req,env){
   }else{
    const u=await auth();
    if(path==='/session'&&req.method==='GET')result=json(await publicUser(u));
+   else if(path==='/account/legacy-link'&&req.method==='GET'){await legacyLinkSchema();const link=await one('SELECT linked_at FROM be_legacy_links WHERE account_id=?',u.id);result=json({linked:!!link,linkedAt:link?.linked_at??null})}
+   else if(path==='/account/legacy-link'&&req.method==='POST'){
+    await limit('legacy-link',5,600000,u.id);await limit('legacy-link-ip',20,600000,ip);const b=await payload(req,4096);const legacyId=await verifiedLegacyId(b.proof);const hash=await codeDigest(env.CODE_SECRET,'legacy-link:'+legacyId);await legacyLinkSchema();
+    await run("INSERT OR IGNORE INTO be_legacy_links(account_id,legacy_digest,linked_at) SELECT a.id,?,? FROM be_accounts a JOIN be_licenses l ON l.id=a.license_id WHERE a.id=? AND l.status='active'",hash,now,u.id);
+    const link=await one('SELECT legacy_digest,linked_at FROM be_legacy_links WHERE account_id=?',u.id);if(!link||link.legacy_digest!==hash)fail(409,'该旧账号或当前购买账号已绑定其他身份，未覆盖原绑定');
+    result=json({linked:true,linkedAt:link.linked_at});
+   }
    else if(path==='/logout'&&req.method==='POST'){await run('DELETE FROM be_sessions WHERE digest=?',await digest(bearer(req)));result=json({ok:true})}
    else if(path==='/invite'&&req.method==='POST')fail(403,'请在购买授权管理后台登记订单');
    else if(path.startsWith('/social/')){if(!u.social_enabled)fail(403,'联机权限已暂停');if(path==='/social/search'||path==='/social/friend')await limit('uid-lookup',60,600000,u.id);result=await socialRoute(req,db,u,{isOwnerAllowed:async id=>!!await one("SELECT 1 FROM be_accounts a JOIN be_licenses l ON a.license_id=l.id WHERE a.id=? AND l.status='active' AND l.social_enabled=1",id)})}
