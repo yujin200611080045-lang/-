@@ -1,6 +1,6 @@
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=1';
-import {assessBeliefOperation} from './cognitive-evidence.mjs?v=1';
+import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
 import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=2';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
 import {rankMemory,directMemory,memoryCard,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory} from './cognitive-memory.mjs?v=5';
@@ -467,10 +467,40 @@ const feedbackRule='behavior_feedback:[{sourceEventId,assessment:aligned/partial
 const otherRule='other_cognition_ops:[{action:create/support/revise/challenge/resolve,id,category:interest/habits/life/values/personality/needs/boundaries,topic,text,kind:reported/observed/inferred,basis,confidence,evidence:[{eventId,quote}]}]。只依据 otherEvidence.messages 中当前交谈对象原文；自述、观察、推测分开，不把玩笑或一次行为当稳定性格，不从亲密推断心意。已有主题使用原ID，矛盾时质疑或修订；无依据填[]。';
 const habitRule='habit_observations:[{sourceEventId,patternId,strategyId,trigger,cue,strategy,userQuote,roleQuote}]。只记录可重复情境中的实际策略，双方引文来自同一事件；优先复用习惯和策略ID。habit_outcomes:[{sourceEventId,eventId,quote,result:supported/blocked,reason}] 只依据更晚的明确回应，结果不等于策略合理；沉默、暧昧和无关回应省略。';
 const motivationRule='motivation_feedback:[{intentionId,outcome:satisfied/blocked/deferred/unclear,reason,evidence:[{eventId,quote}]}]。仅评估 pending/deferred 意图；检查实际 reply 是否实施，引更晚的相关原文。发送消息不等于满足；不把沉默、迟疑或顺从当满足。基础 need 的满足另须角色后续实际表达支持。';
-const needRule='need_profiles:[{label,needBaseline,needHalfLife,reason,evidence:[{eventId,actor,quote}]}]。只配置 prior.motivationAxes 中已有持续或未分类动机；基线0–100、半衰期120–10080分钟。至少3次独立角色自述与2次独立外部旁证，含本批角色引文；可用 needEvidence 的历史材料。对方意见不替代角色感受；无依据填[]。';
-const latentRule='latent_ops:[{action:create/support/challenge/notice/retire/promote,id,text,attentionHint,basis,evidence:[{eventId,actor,quote}],scope}]。create 是有依据的持续推测，attentionHint 只写注意线索；其余操作引用 latentCandidates 的ID及新证据。support/promote 要有新外部旁证，notice 要有角色自述；promote 仅限 promotion.eligible，须3次独立外部旁证及更新证据，self 另需角色自述。scope:self/person/relationship/general；转化仍是可修订信念，不重复创建或升级为事实。反向证据优先质疑。';
+const needRule='need_profiles:[{label,needBaseline,needHalfLife,reason,evidence:[{eventId,actor,quote}]}]。只配置 prior.motivationAxes 中已有持续或未分类动机；基线0–100、半衰期120–10080分钟。程序已预检可用材料，但仅引用真正支持同一需求的独立角色自述和外部旁证，含本批角色引文；可用 needEvidence 历史材料。程序核验次数及独立性。对方意见不替代角色感受；无依据填[]。';
+const latentCreateRule='latent_ops:[{action:create,text,attentionHint,basis,evidence:[{eventId,quote}]}]。只记录有依据、可能持续的未明推测，attentionHint 只写值得留意的线索而非结论。';
+const latentExistingRule='已有候选可用 support/challenge/notice/retire，引用候选 id 及新证据；support 要有新外部旁证，notice 引角色自述。反向证据优先质疑。';
+const latentPromoteRule='仅对 promotion.eligible 为 true 的已有候选可用 promote，提供 scope:self/person/relationship/general 和更晚的新外部旁证，self 另引角色自述，person/relationship 引对方原文。程序校验独立性；转化仍是可修订信念，不重复创建或升级为事实。';
+// Preflight only impossible tasks. Semantic relevance and psychological meaning
+// still belong to the model; parser evidence policies remain authoritative.
+export function reflectionEligibility(plan){
+ const events=plan.events??[],axes=plan.prior?.motivationAxes??[];
+ const pending=(plan.motivationIntentions??[]).filter(r=>{
+  if(!['pending','deferred'].includes(r.status)||!Number.isFinite(Date.parse(r.time)))return false;
+  const isNeed=axes.some(a=>a.label===r.label&&a.horizon==='need');
+  return events.some(e=>Date.parse(e.time)>Date.parse(r.time)&&e.id!==r.eventId&&!(r.feedbackEvents??[]).includes(e.id)&&(e.observed??[]).some(o=>(o.actor==='mask'||isNeed&&o.actor==='role')&&text(o.text)));
+ });
+ const needAxes=axes.some(r=>['unclassified','sustained'].includes(r.horizon??'unclassified')&&Number.isFinite(r.value)&&r.value>=0);
+ const available=[...new Map([...(plan.needEvidence??[]),...events].map(e=>[e.id,e])).values()];
+ const role=available.filter(e=>(e.observed??[]).some(o=>o.actor==='role'&&text(o.text)));
+ const external=available.filter(e=>(e.observed??[]).some(o=>text(o.text)&&(o.actor==='mask'||o.actor==='reported'&&e.source==='homestead'&&e.completedAppAction===true)));
+ const need=needAxes&&(plan.needPolicy>=2?evidenceEpisodes(role)>=3&&evidenceEpisodes(external)>=2&&role.some(e=>events.some(b=>b.id===e.id)):events.some(e=>(e.observed??[]).some(o=>o.actor==='role'&&text(o.text))));
+ const latent=(plan.latentCandidates??[]).filter(r=>!r.converted&&!['retired','converted'].includes(r.status));
+ return {pending,need,latent,canPromote:latent.some(r=>r.promotion?.eligible===true)};
+}
+// New model output may omit redundant sourceIds for belief_ops. Derive them only
+// from exact, unambiguous, admissible quotes in this batch. Explicit bad IDs are
+// not silently replaced. Old protocol plans still require their original IDs.
+export function beliefSourceIds(item,plan,validIds){
+ if(Array.isArray(item?.sourceIds))return item.sourceIds.length&&item.sourceIds.every(id=>validIds.has(id))?[...new Set(item.sourceIds)]:null;
+ if(!plan.evidencePolicy||Object.hasOwn(item??{},'sourceIds'))return null;
+ const index=new Map((plan.events??[]).filter(e=>validIds.has(e.id)).map(e=>[e.id,e]));
+ const proofs=quoteEvidence(item?.evidence,index);
+ return proofs.length?[...new Set(proofs.map(p=>p.eventId))]:null;
+}
 export function reflectionMessages(plan){
  const rules=[reflectionEvidence];
+ const eligible=reflectionEligibility(plan);
  if(plan.reviewOnly){
   rules.push('补审已整合事件，仅补 requiredSelfIds、requiredBehaviorIds，不重复计分或创建记忆与信念。输出 JSON，必须含 summary、belief_ops:[]。');
   if(plan.requiredSelfReview)rules.push(selfRule);
@@ -480,15 +510,20 @@ export function reflectionMessages(plan){
  }else{
   rules.push('你是虚构角色的独立经验整合模块。只输出一个 JSON 对象，不续写对话或复述私密细节。fastAnalysis=missing 时根据原文整合，不追造当时心声或即时数值。必须含 summary、belief_ops、self_review、relationship_delta、mood_delta；无长期变化填空数组。',selfRule,
    'relationship_delta 与 mood_delta 各为 [{label,delta,reason,sourceIds}]，复用 prior 对应已有维度，delta -30至30。熟悉、信任、主观好感、实际关系身份独立；亲密、顺从或短时兴奋不等于信任。持续心境仅有跨事件趋势才变化。每批只计一次。',
-   'memory_candidate 可省略：{text,basis,sourceIds,whyRemembered,feeling}。记录有意义的经历与主观感受，勿编造过去情绪。belief_ops:[{action:create/support/challenge/revise/resolve,id,text,scope:person/relationship/self/general,basis,confidence,sourceIds,evidence:[{eventId,actor,quote}]}]。sourceIds 为本批事件；confidence 0–100。已有条目使用原ID，修订提供新text；支持需新的对方表达或完成的App事件。角色生成自述仅支持低置信自我推测或修订，不独立证实他人意愿或旧信念。');
+   'memory_candidate 可省略：{text,basis,sourceIds,whyRemembered,feeling}。记录有意义的经历与主观感受，勿编造过去情绪。belief_ops:[{action:create/support/challenge/revise/resolve,id,text,scope:person/relationship/self/general,basis,confidence,evidence:[{eventId,quote,actor}]}]。引用本批原文，程序生成 sourceIds；actor 仅在引文双方都有或需指定主体时填写。confidence 0–100。已有条目使用原ID，修订提供新text；支持需新的对方表达或完成的App事件。角色生成自述仅支持低置信自我推测或修订，不独立证实他人意愿或旧信念。');
+  if(!plan.evidencePolicy)rules.push('旧协议 belief_ops 仍须显式提供 sourceIds（本批事件 ID）。');
   if(plan.requiredBehaviorIds?.length)rules.push(feedbackRule);
   if(plan.otherEvidence?.length)rules.push(otherRule);
   if(plan.events?.some(e=>e.observed?.some(o=>o.actor==='mask')&&e.observed?.some(o=>o.actor==='role'))||plan.behaviorHabits?.length)rules.push(habitRule);
-  if(plan.motivationIntentions?.some(r=>['pending','deferred'].includes(r.status)))rules.push(motivationRule);
-  if(plan.prior?.motivationAxes?.some(r=>['unclassified','sustained'].includes(r.horizon??'unclassified')&&Number.isFinite(r.value)&&r.value>=0))rules.push(needRule);
-  rules.push(latentRule,'可选模块无证据时填[]或省略；不得虚构依据。');
+  if(eligible.pending.length)rules.push(motivationRule);
+  if(eligible.need)rules.push(needRule);
+  rules.push(latentCreateRule);
+  if(eligible.latent.length)rules.push(latentExistingRule);
+  if(eligible.canPromote)rules.push(latentPromoteRule);
+  rules.push('可选模块无证据时填[]或省略；不得虚构依据。');
  }
- return [{role:'system',content:rules.join('\n')},{role:'user',content:JSON.stringify(plan)}];
+ const payload=plan.reviewOnly||plan.otherOnly?plan:{...plan,motivationIntentions:eligible.pending,needEvidence:eligible.need?plan.needEvidence:[]};
+ return [{role:'system',content:rules.join('\n')},{role:'user',content:JSON.stringify(payload)}];
 }
 function parseReflection(raw,plan){
  const data=JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));
@@ -498,7 +533,7 @@ function parseReflection(raw,plan){
  const sources=row=>Array.isArray(row?.sourceIds)&&row.sourceIds.length&&row.sourceIds.every(id=>validIds.has(id))?[...new Set(row.sourceIds)]:null;
  const ops=[],touched=new Set();
  for(const item of data.belief_ops.slice(0,4)){
-  const ids=sources(item),op=validateDelta({belief_ops:[item]}).belief_ops?.[0];
+  const ids=beliefSourceIds(item,plan,validIds),op=validateDelta({belief_ops:[item]}).belief_ops?.[0];
   if(!ids||!op||op.action!=='create'&&!plan.beliefs.some(row=>row.id===op.id))continue;
   const key=op.action==='create'?'create:'+op.scope+':'+op.text:op.id;
   if(touched.has(key))continue;
