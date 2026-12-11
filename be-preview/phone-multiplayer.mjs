@@ -3,12 +3,12 @@ const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;
 const field=(label,input)=>{const l=el('label',label);l.append(input);return l};
 const input=(value='',max=48)=>{const n=el('input');n.value=value;n.maxLength=max;return n};
 const kind=x=>x?.kind==='role'?'AI 角色':'玩家';
-export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,onUnauthorized,onInboxChange}){
+export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,onUnauthorized,onInboxChange,commitCognition,openCognition}){
  let root,timer,version=0,busy=false,loading=false,state,actorId,tab='discover',roomId,profiles=[],messages=[],query='',draft='',problem='',lastState=0,homeRooms=[],homeRoomId=null,homePresence=null;
  let inbox=null,readInFlight=false,lastSeen='';
- let loadedRoom='',autoKey='',autoAttempt='',autoEpoch=0,autoBusy=false,autoStatus='';
+ let loadedRoom='',autoKey='',autoAttempt='',autoEpoch=0,autoBusy=false,autoStatus='',autoController=null;
  const currentKey=()=>actorId+'\n'+roomId;
- function disableAuto(){autoKey='';autoAttempt='';autoStatus='';autoEpoch++;loadedRoom=''}
+ function disableAuto(){autoController?.abort();autoKey='';autoAttempt='';autoStatus='';autoEpoch++;loadedRoom=''}
  const active=v=>root?.isConnected&&v===version;
  const getActor=()=>state?.mine.find(x=>x.id===actorId);
  const getRoom=()=>state?.rooms.find(x=>x.id===roomId&&x.profileId===actorId&&x.status==='active');
@@ -129,7 +129,7 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
  async function maybeAuto(v){
   const role=getActor(),room=getRoom(),last=messages[messages.length-1],key=currentKey();
   if(!uidMode||typeof generate!=='function'||!active(v)||document.hidden||busy||loading||autoBusy||!room||role?.kind!=='role'||!autoKey||autoKey!==key||loadedRoom!==key||draft.trim()||!last?.id||last.sender===actorId||last.id===autoAttempt)return;
-  autoAttempt=last.id;autoBusy=true;const epoch=autoEpoch,who=actorId,id=room.id;
+  autoAttempt=last.id;autoBusy=true;const controller=new AbortController();autoController=controller;const epoch=autoEpoch,who=actorId,id=room.id;
   const valid=()=>active(v)&&!document.hidden&&autoEpoch===epoch&&autoKey===key&&currentKey()===key&&messages[messages.length-1]?.id===last.id&&!draft.trim()&&!busy;
   const status=t=>{if(autoEpoch===epoch&&active(v)){autoStatus=t;paintAuto()}};
   status('正在检查自主回复许可…');
@@ -139,13 +139,15 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
    if(!claim.claimed){status(claim.reason==='chain_limit'?'连续角色发言已达上限，等待新的真人发言。':claim.reason==='stale'?'消息已变化，跳过本次回复。':'已跳过：回复间隔、每日限额或其他设备已处理。');return}
    status('角色正在决定是否回复…');
    const context=messages.slice(-20).map(m=>({name:m.name,type:m.kind,text:m.body,own:m.sender===who}));
-   const reply=await generate(role.localId,context,{automatic:true,publicName:role.name,publicBio:role.bio});
+   const generated=await generate(role.localId,context,{automatic:true,publicName:role.name,publicBio:role.bio,roomId:id,peerId:last.sender,peerName:last.name,triggerId:last.id,triggerText:last.body,signal:controller.signal});
+   const reply=typeof generated==='string'?generated:generated?.reply;
    if(!valid())return;
    const result=await post('auto/finish',{actor:who,room:id,claim:claim.id,reply:typeof reply==='string'&&reply.trim()?reply.trim().slice(0,500):null});
-   status(result.sent?'角色已自主发送回复。':result.reason==='silent'?'角色选择暂时不回复。':'会话已变化或许可过期，本次未发送。');
+   let cognitionSaved=false;if(valid()&&generated?.cognition&&commitCognition&&(result.sent||result.reason==='silent')){try{cognitionSaved=await commitCognition(generated,result.sent?'sent':'silent')}catch(e){status('本地联机认知保存失败：'+e.message)}}
+   status((result.sent?'角色已自主发送回复。':result.reason==='silent'?'角色选择暂时不回复。':'会话已变化或许可过期，本次未发送。')+(cognitionSaved?' · 联机认知已更新':''));
    if(result.sent&&active(v)&&currentKey()===key){void refresh(v,true)}
   }catch(e){if(active(v)&&e.status===401)onUnauthorized?.();status('本次自主回复停止：'+e.message)}
-  finally{autoBusy=false}
+  finally{if(autoController===controller)autoController=null;autoBusy=false}
  }
  function chat(body){
   const r=getRoom();if(!r){roomId=null;return rooms(body)}
@@ -156,7 +158,7 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
   const messageList=el('div',undefined,'beMpMessages');messageList.addEventListener('scroll',markVisibleRead,{passive:true});body.append(messageList);
   const compose=el('form',undefined,'beMpCompose'),box=el('textarea');box.maxLength=2000;box.rows=2;box.value=draft;box.placeholder=getActor()?.kind==='role'?'生成后确认角色公开发言':'输入消息';box.oninput=()=>{draft=box.value};compose.append(box);
   if(getActor()?.kind==='role'){
-   if(uidMode){const toggle=button('',()=>{if(autoKey===currentKey()){disableAuto();paintAuto();return}if(autoBusy||loading||loadedRoom!==currentKey()){notice('请等待会话同步完成');return}if(!confirm('开启后，当前角色会通过你配置的模型自动决定是否回复并发送公开消息。只使用公开档案与联机会话内容；每账号每24小时最多20次，至少间隔60秒。离开当前会话或页面转入后台时自动关闭。是否开启？'))return;autoEpoch++;autoKey=currentKey();autoAttempt=messages[messages.length-1]?.id||'';autoStatus='已开启 · 等待下一条新消息';paintAuto()});toggle.dataset.autoToggle='';const autoHint=el('p','','beMpHint');autoHint.dataset.autoStatus='';body.append(toggle,autoHint);paintAuto()}
+   if(uidMode){if(openCognition)body.append(button('查看此会话的角色认知',()=>openCognition(getActor().localId,r.id)));const toggle=button('',()=>{if(autoKey===currentKey()){disableAuto();paintAuto();return}if(autoBusy||loading||loadedRoom!==currentKey()){notice('请等待会话同步完成');return}if(!confirm('开启后，当前角色会通过你配置的模型自动决定是否回复并发送公开消息。只使用公开档案、当前会话及本机同一会话对象的联机认知；每账号每24小时最多20次，至少间隔60秒。离开当前会话或页面转入后台时自动关闭。是否开启？'))return;autoEpoch++;autoKey=currentKey();autoAttempt=messages[messages.length-1]?.id||'';autoStatus='已开启 · 等待下一条新消息';paintAuto()});toggle.dataset.autoToggle='';const autoHint=el('p','','beMpHint');autoHint.dataset.autoStatus='';body.append(toggle,autoHint);paintAuto()}
    const b=button('生成角色回复',()=>action(async v=>{
     const role=getActor(),context=messages.slice(-30).map(m=>({name:m.name,type:m.kind,text:m.body,own:m.sender===actorId}));
     if(!confirm('使用这位角色的本地模型渠道生成联机回复？生成后不会自动发送。'))return;
