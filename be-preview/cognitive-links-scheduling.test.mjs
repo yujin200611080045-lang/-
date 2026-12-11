@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {relatedMemory,memoryCandidates,archivedMemory,directMemory} from './cognitive-memory.mjs';
-import {CognitiveCore as C,StateStore as S,reflectionMessages,compactReplyContext,recentBeforeInput} from './cognitive-core.mjs';
+import {CognitiveCore as C,StateStore as S,reflectionMessages,compactReplyContext,recentBeforeInput,reflectionEligibility,beliefSourceIds} from './cognitive-core.mjs';
 const t=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString(),scope={roleId:'r',maskId:'m',branchId:'b'};
 const a={memoryId:'a',text:'一起画画',score:10,sourceIds:['e'],memoryMeta:{}},b={memoryId:'b',text:'一起看书',score:3,sourceIds:['e'],memoryMeta:{}},c={memoryId:'c',text:'旧约定',score:5,memoryMeta:{}};
 const events=[0,60].map((n,i)=>({id:'co'+i,time:t(n),memorySelection:[{id:'a'},{id:'c'}]})),history=events.map(e=>({eventId:e.id,applied:true}));
@@ -65,8 +65,8 @@ for(const name of ['need_profiles','motivation_feedback','other_cognition_ops','
 assert.ok(prompt({...basePlan,otherOnly:true}).includes('other_cognition_ops'));
 assert.ok(!prompt({...basePlan,otherOnly:true}).includes('latent_ops'));
 assert.ok(prompt({...basePlan,reviewOnly:true,requiredSelfReview:true,requiredBehaviorIds:['e']}).includes('strategyAssessment'));
-assert.ok(prompt({...basePlan,prior:{motivationAxes:[{horizon:'sustained',value:20}]}}).includes('need_profiles'));
-assert.ok(prompt({...basePlan,motivationIntentions:[{status:'pending'}]}).includes('motivation_feedback'));
+assert.ok(!prompt({...basePlan,needPolicy:2,prior:{motivationAxes:[{horizon:'sustained',value:20}]}}).includes('need_profiles'));
+assert.ok(!prompt({...basePlan,motivationIntentions:[{status:'pending'}]}).includes('motivation_feedback'));
 
 // Only exact source-backed duplicates may become reply references.
 const same='这个是很久以前共同经历的原始记录，包含完整的具体细节';
@@ -97,3 +97,25 @@ assert.equal(legacy.legacySubjective.feeling,'好感');
 assert.equal(legacy.legacyFactors.trust.value,'高');
 assert.ok(C.cognitiveReplyStyle.includes('实际经历'));
 assert.ok(C.cognitiveReplyStyle.includes('不刻意变化句数'));
+
+// Mechanical eligibility and provenance, without guessing subjective meaning.
+const evidenceEvents=[0,60,120].map((n,i)=>({id:'p'+i,time:t(n),observed:[{actor:'role',text:'角色表达'+i},{actor:'mask',text:'用户表达'+i}]}));
+const evidencePlan={...basePlan,evidencePolicy:1,needPolicy:2,events:[evidenceEvents[2]],needEvidence:evidenceEvents.slice(0,2),prior:{motivationAxes:[{label:'休息',horizon:'sustained',value:20}]},motivationIntentions:[{id:'i1',status:'pending',label:'休息',time:t(60),eventId:'p1'},{id:'i2',status:'pending',time:t(120)},{id:'i3',status:'satisfied',time:t(0)}],latentCandidates:[]};
+assert.equal(reflectionEligibility(evidencePlan).need,true);
+assert.deepEqual(reflectionEligibility(evidencePlan).pending.map(r=>r.id),['i1']);
+assert.ok(prompt(evidencePlan).includes('need_profiles'));
+assert.ok(prompt(evidencePlan).includes('motivation_feedback'));
+assert.ok(!prompt(evidencePlan).includes('promotion.eligible'));
+assert.ok(prompt({...evidencePlan,latentCandidates:[{id:'l1',status:'aware',promotion:{eligible:true}}]}).includes('promotion.eligible'));
+assert.equal(reflectionEligibility({...evidencePlan,needEvidence:[]}).need,false);
+const ids=new Set(['p2']);
+assert.deepEqual(beliefSourceIds({evidence:[{eventId:'p2',quote:'用户表达2'}]},evidencePlan,ids),['p2']);
+assert.equal(beliefSourceIds({evidence:[{eventId:'p2',quote:'虚构表达'}]},evidencePlan,ids),null);
+assert.equal(beliefSourceIds({evidence:[{eventId:'p2',quote:'用户表达2',actor:'role'}]},evidencePlan,ids),null);
+assert.equal(beliefSourceIds({sourceIds:['unknown'],evidence:[{eventId:'p2',quote:'用户表达2'}]},evidencePlan,ids),null);
+assert.equal(beliefSourceIds({evidence:[{eventId:'p1',quote:'用户表达1'}]},evidencePlan,ids),null);
+assert.equal(beliefSourceIds({evidence:[{eventId:'p2',quote:'用户表达2'}]},{...evidencePlan,evidencePolicy:0},ids),null);
+assert.deepEqual(beliefSourceIds({sourceIds:['p2']},evidencePlan,ids),['p2']);
+const ambiguous={...evidencePlan,events:[{...evidenceEvents[2],observed:[{actor:'role',text:'共同词语'},{actor:'mask',text:'共同词语'}]}]};
+assert.equal(beliefSourceIds({evidence:[{eventId:'p2',quote:'共同词语'}]},ambiguous,ids),null);
+assert.deepEqual(beliefSourceIds({evidence:[{eventId:'p2',quote:'共同词语',actor:'mask'}]},ambiguous,ids),['p2']);
