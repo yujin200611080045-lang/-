@@ -504,7 +504,7 @@ async function verifiedLegacyIdentity(proof,fetcher=fetch){
 async function verifiedLegacyId(proof,fetcher=fetch){return (await verifiedLegacyIdentity(proof,fetcher)).id}
 async function verifiedLegacyOwner(proof,fetcher=fetch){const identity=await verifiedLegacyIdentity(proof,fetcher);if(!identity.owner)fail(403,'仅旧版管理员账号可开启内测身份');return identity.id}
 const playerOrigins=new Set(['https://yujinai.cc.cd','https://yujin200611080045-lang.github.io']);
-const origins=(e,path)=>{const set=new Set((e.PHONE_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean));if(['/register','/login','/session','/logout','/password-reset','/health','/account/legacy-link','/account/owner-test'].includes(path)||path.startsWith('/social/'))for(const o of playerOrigins)set.add(o);return set};
+const origins=(e,path)=>{const set=new Set((e.PHONE_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean));if(['/register','/login','/session','/logout','/password-reset','/health','/account/legacy-link','/account/owner-test','/account/owner-upgrade'].includes(path)||path.startsWith('/social/'))for(const o of playerOrigins)set.add(o);return set};
 function cors(r,resp,env){
  const h=new Headers(resp.headers),o=r.headers.get('Origin');
  if(o&&origins(env,new URL(r.url).pathname).has(o)){h.set('Access-Control-Allow-Origin',o);h.set('Vary','Origin');h.set('Access-Control-Allow-Methods','GET, POST, PUT, OPTIONS');h.set('Access-Control-Allow-Headers','Authorization, Content-Type, X-Be-Revision');h.set('Access-Control-Max-Age','600')}
@@ -545,7 +545,9 @@ async function handleRequest(req,env){
  ]);};
  const socialConsentSchema=()=>db.prepare('CREATE TABLE IF NOT EXISTS be_social_consent (account_id TEXT PRIMARY KEY REFERENCES be_accounts(id), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), updated_at INTEGER NOT NULL)').run();
  const legacyLinkSchema=()=>db.prepare('CREATE TABLE IF NOT EXISTS be_legacy_links (account_id TEXT PRIMARY KEY REFERENCES be_accounts(id), legacy_digest TEXT NOT NULL UNIQUE, linked_at INTEGER NOT NULL)').run();
- const publicUser=async u=>({id:u.id,uid:await ensurePublicUid(db,'p:'+u.id),username:u.username,owner:!!u.owner,revision:u.revision??0,snapshotEnabled:!!storage});
+ const ownerUpgradeSchema=()=>db.prepare('CREATE TABLE IF NOT EXISTS be_owner_upgrades (account_id TEXT PRIMARY KEY REFERENCES be_accounts(id), legacy_id TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)').run();
+ const publicUser=async u=>{await ownerUpgradeSchema();const upgrade=await one('SELECT legacy_id FROM be_owner_upgrades WHERE account_id=?',u.id);return {id:u.id,uid:await ensurePublicUid(db,'p:'+u.id),username:u.username,owner:!!u.owner,revision:u.revision??0,snapshotEnabled:!!storage,...(upgrade?{legacyStorageId:upgrade.legacy_id}: {})}};
+
  const issueSession=async(id)=>{
   const token=randomHex(32);await db.batch([q('DELETE FROM be_sessions WHERE account_id=? AND expires<=?',id,now),q("INSERT INTO be_sessions(digest,account_id,expires,created_at) SELECT ?,id,?,? FROM be_accounts WHERE id=? AND EXISTS(SELECT 1 FROM be_licenses l WHERE l.id=license_id AND l.status='active')",await digest(token),now+SESSION_TTL,now,id),q('UPDATE be_accounts SET last_login=? WHERE id=?',now,id)]);return token;
  };
@@ -614,7 +616,32 @@ async function handleRequest(req,env){
  };
  try{
   let result;
-  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:21,ownerTest:true,communityBasics:true,socialDiscovery:true,publicUid:true,legacyLink:true,inbox:true,autoReply:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
+  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:22,ownerUpgrade:true,ownerTest:true,communityBasics:true,socialDiscovery:true,publicUid:true,legacyLink:true,inbox:true,autoReply:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
+  else if(path==='/account/owner-upgrade'&&req.method==='POST'){
+   await throttle('owner-upgrade');const b=await payload(req,4096),legacyId=await verifiedLegacyOwner(b.proof),u=username(b.username),password=pass(b.password);
+   const hash=await codeDigest(env.CODE_SECRET,'owner-test:'+legacyId),order='INTERNAL-OWNER-TEST-'+hash;
+   await limit('owner-upgrade-account',10,600000,hash);await ownerUpgradeSchema();
+   let row=await one("SELECT a.*,l.status FROM be_accounts a JOIN be_licenses l ON l.id=a.license_id WHERE l.order_no=?",order);
+   if(!row){
+    const license=crypto.randomUUID(),id=crypto.randomUUID(),salt=randomHex(16),ph=await passwordHash(randomHex(32),salt);
+    try{await db.batch([q("INSERT INTO be_licenses(id,order_no,buyer_ref,status,created_at,updated_at) VALUES(?,?,?,'active',?,?)",license,order,'旧管理员账号升级（非购买订单）',now,now),q('INSERT INTO be_accounts(id,license_id,username,password_hash,salt,owner,created_at) VALUES(?,?,?,?,?,0,?)',id,license,'test_'+hash.slice(0,24),ph,salt,now),audit(license,'owner_test_created')])}catch{}
+    row=await one("SELECT a.*,l.status FROM be_accounts a JOIN be_licenses l ON l.id=a.license_id WHERE l.order_no=?",order);
+   }
+   if(!row||row.status!=='active')fail(403,'管理员账号升级授权已撤销');
+   let link=await one('SELECT legacy_id FROM be_owner_upgrades WHERE account_id=?',row.id);
+   if(!link){
+    const salt=randomHex(16),ph=await passwordHash(password,salt);
+    try{await db.batch([
+     q("UPDATE be_accounts SET username=?,password_hash=?,salt=? WHERE id=? AND NOT EXISTS(SELECT 1 FROM be_owner_upgrades WHERE account_id=?)",u,ph,salt,row.id,row.id),
+     q('INSERT OR IGNORE INTO be_owner_upgrades(account_id,legacy_id,created_at) VALUES(?,?,?)',row.id,legacyId,now),
+     audit(row.license_id,'owner_account_upgraded')
+    ])}catch{fail(409,'新用户名已被使用，请选择其他用户名')}
+   }
+   link=await one('SELECT legacy_id FROM be_owner_upgrades WHERE account_id=?',row.id);
+   row=await one("SELECT a.*,l.status FROM be_accounts a JOIN be_licenses l ON l.id=a.license_id WHERE a.id=?",row.id);
+   if(link?.legacy_id!==legacyId||row?.status!=='active'||row.username.toLowerCase()!==u.toLowerCase()||!equal(await passwordHash(password,row.salt),row.password_hash))fail(409,'账号已升级，请使用当时设置的用户名与密码重试');
+   result=json({...await publicUser(row),token:await issueSession(row.id)});
+  }
   else if(path==='/account/owner-test'&&req.method==='POST'){
    await throttle('owner-test');
    const b=await payload(req,4096),legacyId=await verifiedLegacyOwner(b.proof);
