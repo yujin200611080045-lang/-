@@ -1,5 +1,5 @@
 import {otherCategories} from './cognitive-other.mjs?v=1';
-import {CognitiveCore} from './cognitive-core.mjs?v=15';
+import {CognitiveCore} from './cognitive-core.mjs?v=16';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -8,7 +8,7 @@ const modules=[
 const titles={fast:'快速认知',consolidate:'经历整合候选',reflect:'深层反思候选'};
 const kinds={fact:'已确认事实',subjective:'角色主观认知',inference:'推测',unknown:'未知'};
 const stateLabels={personality:'人格',emotion:'情绪',mood:'心境',relationships:'关系',motivation:'动机',self:'自我认知',
- otherProfile:'他人认知',motivationIntentions:'动机意图与结果',memory:'记忆',unresolved:'未解决事件',subconscious:'潜在认知'};
+ otherProfile:'他人认知',behaviorHabits:'行为习惯演化',motivationIntentions:'动机意图与结果',memory:'记忆',unresolved:'未解决事件',subconscious:'潜在认知'};
 const date=value=>value?new Date(value).toLocaleString('zh-CN'):'尚未形成';
 const empty='尚未形成';
 function node(tag,value,className){
@@ -178,7 +178,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
     block('已撤销或修正的认识',entries(rows.filter(row=>row.status==='resolved'||row.revisions?.length),row=>rawDetails(row.topic+' · '+statusLine[row.status],row)))];
   }
   if(module==='motivation')return [block('需求与动机（最近保存状态）',axes(state.motivation)),block('动机演化','即时动机半衰期8小时，持续需求7天，长期目标不因时间自动消失；未分类动机沿用旧规则。未知保持未知。当前行动仍由角色尊重边界后独立决定。'),block('行为意图与实际反馈',entries(state.motivationIntentions??[],row=>rawDetails(row.label+' · '+({pending:'等待结果',deferred:'暂缓',satisfied:'已满足',blocked:'未实现'})[row.status]+' · '+row.intention,row)))];
-  if(module==='self')return [block('自我认知与候选',entries(state.self,row=>detail(row))),block('经验形成的认知',entries(state.beliefs??[],row=>rawDetails(row.text+' · '+row.scope+' · 置信 '+row.confidence,row))),block('行为决策与执行反馈',entries((state.behaviorFeedback??[]).slice(-20).reverse(),row=>rawDetails(({aligned:'符合决策',partial:'部分执行',diverged:'行为偏离',unclear:'证据不足'})[row.assessment]+' · '+(row.strategyAssessment==='misread'?'策略误读 · ':'')+row.observation,row))),block('最近行为决策',entries(view.events.filter(e=>e.behaviorDecision&&view.history.some(h=>h.eventId===e.id&&!h.invalidated)).slice(-10).reverse(),row=>rawDetails((row.behaviorDecision.status==='planned'?row.behaviorDecision.intention+({verified:' · 依据已核实',partial:' · 部分依据未核实',unverified:' · 无有效依据',none:' · 无引用'}[row.behaviorDecision.evidenceValidation]??''):'决策未生成')+' · '+date(row.time),row.behaviorDecision))),block('自我反思记录',entries(state.selfReviews??[],row=>rawDetails(({conflict:'价值观／行为冲突',learning:'新认识',consistent:'未发现明显冲突',insufficient:'证据不足'})[row.assessment]+' · '+row.insight,row)))];
+  if(module==='self')return [block('自我认知与候选',entries(state.self,row=>detail(row))),block('经验形成的认知',entries(state.beliefs??[],row=>rawDetails(row.text+' · '+row.scope+' · 置信 '+row.confidence,row))),block('行为习惯演化（依据真实互动）',[node('small','重复出现的情境与应对方式逐步沉淀；少于3次分开的互动经历只是候选。使用次数不代表正确性，后续回应与策略评价分别记录。'),...entries(state.behaviorHabits??[],row=>rawDetails(row.trigger+' · '+(row.episodes>=3?'重复行为倾向':'初步观察')+' · '+row.episodes+' 次经验 · '+row.strategies.map(s=>s.label+'（'+s.uses+'次）').join(' / '),row))]),block('行为决策与执行反馈',entries((state.behaviorFeedback??[]).slice(-20).reverse(),row=>rawDetails(({aligned:'符合决策',partial:'部分执行',diverged:'行为偏离',unclear:'证据不足'})[row.assessment]+' · '+(row.strategyAssessment==='misread'?'策略误读 · ':'')+row.observation,row))),block('最近行为决策',entries(view.events.filter(e=>e.behaviorDecision&&view.history.some(h=>h.eventId===e.id&&!h.invalidated)).slice(-10).reverse(),row=>rawDetails((row.behaviorDecision.status==='planned'?row.behaviorDecision.intention+({verified:' · 依据已核实',partial:' · 部分依据未核实',unverified:' · 无有效依据',none:' · 无引用'}[row.behaviorDecision.evidenceValidation]??''):'决策未生成')+' · '+date(row.time),row.behaviorDecision))),block('自我反思记录',entries(state.selfReviews??[],row=>rawDetails(({conflict:'价值观／行为冲突',learning:'新认识',consistent:'未发现明显冲突',insufficient:'证据不足'})[row.assessment]+' · '+row.insight,row)))];
   if(module==='subconscious')return [block('潜在认知候选（强度随时间回落，认知仍须证据确认）',entries(state.subconscious,row=>rawDetails(row.text+' · '+
    '强度 '+readable(row.strength)+' · 置信 '+readable(row.confidence)+' · 自我察觉 '+readable(row.awareness)+' · '+({candidate:'候选',contested:'待质疑',aware:'已察觉（仍为推测）',retired:'已放下'}[row.status]??(row.converted?'已转化':'候选')),row)))];
   const index=new Map(view.events.map(event=>[event.id,event]));

@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import {CognitiveCore as core,StateStore,reflectionMessages} from './cognitive-core.mjs';
+import {behaviorMessages,parseBehaviorDecision} from './cognitive-behavior.mjs';
+import {parseHabitReflection} from './cognitive-habits.mjs';
+const scope={roleId:'role',maskId:'mask',branchId:'pair'};
+let h=core.enable(null,scope,true);
+const t=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString();
+let index=0;
+function chat(id,n,user,reply){
+ const context=core.prepare(h,scope,user,t(n),index).context;
+ context.behaviorDecision={status:'planned',action:'respond',intention:'保持交流',strategy:'回应对方',evidenceIds:[]};
+ h=core.commit(h,scope,{id,source:'chat',time:t(n),chatIndex:index++,replyId:id+'a',messageIds:[id+'u',id+'a'],observed:[{actor:'mask',text:user,messageId:id+'u'},{actor:'role',text:reply,messageId:id+'a'}],audit:{parse:'ok',context}},{event_update:{importance:60,closed:true}});
+}
+const state=()=>StateStore.read(h,scope).state;
+const p=()=>state().behaviorHabits[0];
+function reflect(id,n,observations=[],outcomes=[],feedback=[]){
+ const plan=core.reflectionPlan(h,scope,true);
+ assert.ok(plan);assert.ok(reflectionMessages(plan)[0].content.includes('habit_observations'));
+ h=core.commitReflection(h,scope,plan,{id,time:t(n),raw:JSON.stringify({summary:'经验',belief_ops:[],other_cognition_ops:[],habit_observations:observations,habit_outcomes:outcomes,behavior_feedback:feedback})});
+}
+const obs=(id,userQuote,roleQuote,strategy,extra={})=>({sourceEventId:id,trigger:'对方要求留出空间',cue:'我想自己待会儿',strategy,userQuote,roleQuote,...extra});
+const review=(id,userQuote,quote,assessment)=>({sourceEventId:id,assessment:'aligned',userQuote,quote,observation:'实际应对',strategyAssessment:assessment,strategyReason:'结合对方明确表达判断',nextAdjustment:'先确认当前意愿再回应'});
+chat('a',0,'我想自己待会儿','我偏要和你说话');
+chat('b',1,'别一直追问','再说一句吧');
+const plan=core.reflectionPlan(h,scope,true);
+let invalid=parseHabitReflection({habit_observations:[obs('a','编造的话','我偏要','坚持追问'),obs('a','我想自己待会儿','编造回复','坚持追问'),obs('b','别一直追问','再说一句吧','坚持追问',{patternId:'invented'})],habit_outcomes:[{sourceEventId:'a',eventId:'b',quote:'别一直追问',result:'blocked',reason:'拒绝'}]},plan);
+assert.deepEqual(invalid,{habitObservations:[],habitOutcomes:[]});
+reflect('r1',2,[obs('a','我想自己待会儿','我偏要','坚持追问'),obs('b','别一直追问','再说一句吧','坚持追问')],[{sourceEventId:'a',eventId:'b',quote:'别一直追问',result:'blocked',reason:'再次要求停止'},{sourceEventId:'b',eventId:'b',quote:'别一直追问',result:'blocked',reason:'同轮无效'}],[review('a','我想自己待会儿','我偏要','misread'),review('b','别一直追问','再说一句吧','misread')]);
+assert.equal(p().episodes,1);assert.equal(p().strategies[0].uses,2);assert.equal(p().strategies[0].misreadEpisodes,1);assert.equal(p().strategies[0].blocked,1);
+assert.equal(p().attempts[1].outcome,undefined);
+const pid=p().id,sid=p().strategies[0].id;
+chat('c',10,'我想自己待会儿','我还是想说');
+reflect('r2',11,[obs('c','我想自己待会儿','我还是想说','坚持追问',{patternId:pid,strategyId:sid})],[],[review('c','我想自己待会儿','我还是想说','misread')]);
+assert.equal(p().episodes,1,'splitting reflection does not manufacture independent experiences');
+chat('d',70,'我想自己待会儿','好，你慢慢来');
+reflect('r3',71,[obs('d','我想自己待会儿','好，你慢慢来','留出空间',{patternId:pid})],[],[review('d','我想自己待会儿','好，你慢慢来','sound')]);
+assert.equal(p().episodes,2);assert.equal(p().strategies.length,2);
+chat('e',72,'谢谢你让我自己待着','不用谢');
+reflect('r4',73,[],[{sourceEventId:'d',eventId:'e',quote:'谢谢你让我自己待着',result:'supported',reason:'明确感谢空间'}]);
+assert.equal(p().strategies[1].supported,1,'later reflection can close previous attempt');
+chat('f',130,'我想自己待会儿','你先休息');
+reflect('r5',131,[obs('f','我想自己待会儿','你先休息','留出空间',{patternId:pid,strategyId:p().strategies[1].id})],[],[review('f','我想自己待会儿','你先休息','sound')]);
+assert.equal(p().episodes,3);
+const context=core.prepare(h,scope,'我想自己待会儿',t(132),index).context;
+assert.equal(context.behaviorHabits[0].stage,'repeated');
+const input=JSON.parse(behaviorMessages(context,'我想自己待会儿')[1].content);
+assert.ok(input.allowedEvidenceIds.includes('H1'));
+const decision=parseBehaviorDecision(JSON.stringify({action:'wait',intention:'尊重空间',strategy:'留出空间',evidenceIds:['H1']}),context);
+assert.deepEqual(decision.evidenceIds,[pid]);
+assert.equal(core.prepare(h,scope,'天气预报',t(132),index).context.behaviorHabits.length,0);
+assert.deepEqual(StateStore.read(h,{...scope,branchId:'other'}).state.behaviorHabits,[]);
+h=core.rewind(h,scope,4,t(133));
+assert.equal(p().episodes,2);assert.equal(p().strategies[1].supported,0);
+h=core.rewind(h,scope,0,t(134));
+assert.equal(state().behaviorHabits.length,0);
+console.log('PASS: quoted evidence, independent episodes, actual strategy vs plan, later outcome, recall and decision reference, scope, rewind');
