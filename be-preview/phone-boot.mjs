@@ -25,7 +25,7 @@ import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-wi
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
 import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=2';
 import { createPhoneWeather } from './phone-weather.mjs?v=02';
-import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=04';
+import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=05';
 
 window.__beCoupleMeals=coupleMeals;
 window.__bePeaceApple=peaceApple;
@@ -96,7 +96,7 @@ try {
   bothEdited=conflict;
   panel.update(status,bothEdited);
  };
- const panel=mountAccountPanel({user,api,signOut,sync:()=>sync(true),resolveConflict,importLegacy:legacy?importOldPhone:undefined,localOnly});
+ const panel=mountAccountPanel({user,api,signOut,sync:()=>sync(true),resolveConflict,importLegacy:legacy?importOldPhone:undefined,localOnly,importOldAccount:localOnly?importOldAccount:undefined,exportBackup:exportLocalBackup});
  window.openPhoneAccount=()=>panel.open();
 
  async function enqueue(edit,options){
@@ -142,7 +142,7 @@ try {
     }
     report('已同步');
    }catch(e){
-    if(e.status===401){setToken(null);location.reload();return}
+    if(e.status===401){await tail;setToken(null);location.reload();return}
     const conflict=e.status===409;
     report(conflict?'两台设备都有更新。请先选择保留哪份存档':e.message,conflict||bothEdited);
    }
@@ -175,6 +175,25 @@ try {
   await enqueue(current=>({...current,raw:legacy,dirty:true}),{backup:true});
   location.reload();
  }
+ async function exportLocalBackup(){
+  await tail;if(!row.raw)throw Error('当前还没有可导出的存档');
+  const raw=cloudCopy(row.raw),url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='小手机-本机存档-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  report('已导出主存档备份（不含 API Key）');
+ }
+ function importOldAccount(){
+  if(!localOnly)return;
+  requestLegacyImport({readLocal:oldId=>read('account:'+oldId),applyImport:async raw=>{
+   if(busy()||syncJob)throw Error('当前有操作正在保存，请稍后重试');
+   await api('/session');
+   if(busy())throw Error('当前有操作正在保存，请稍后重试');
+   const value=JSON.parse(raw),root=value?.format==='be-pool-v1'?value.data:value;
+   if(!root||!Array.isArray(root.presets)||!Array.isArray(root.cards))throw Error('旧存档格式不受支持');
+   cloudCopy(raw);
+   await enqueue(current=>({...current,raw,dirty:false}),{backup:true});
+   location.reload();
+  }});
+ }
  async function signOut(){
   if(busy())throw Error('请等当前操作保存后再退出');
   if(!localOnly&&row.dirty)await sync(true);
@@ -197,7 +216,7 @@ try {
  }
  window.__beDesktop=desktop;
  window.__beMusicAccount={accountId:user.id,getToken:()=>localOnly?null:localStorage.getItem('be-phone-session-v1')};
- window.__beCreateMultiplayer=options=>createMultiplayer({...options,api,uidMode:localOnly});
+ window.__beCreateMultiplayer=options=>createMultiplayer({...options,api,uidMode:localOnly,onUnauthorized:localOnly?()=>{void sync(true)}:undefined});
  window.__beLife=roleLife;
  window.__beCognitive={behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
  window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport};
