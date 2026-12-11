@@ -27,7 +27,7 @@ import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-wi
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
 import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=2';
 import { createPhoneWeather } from './phone-weather.mjs?v=02';
-import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=09';
+import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=10';
 
 window.__beCoupleMeals=coupleMeals;
 window.__bePeaceApple=peaceApple;
@@ -226,7 +226,7 @@ try {
    location.reload();
   }});
  }
- async function upgradeOwner(username,password,source){
+ async function upgradeOwner(username,password,source,ticket=''){
   if(localOnly||user.owner!==true)throw Error('仅旧管理员账号可以直接升级');
   if(source!=='local'&&source!=='synced')throw Error('请选择迁移存档来源');
   if(upgradeInProgress||busy())throw Error('请先保存当前操作，再升级');
@@ -253,7 +253,8 @@ try {
    const data=await res.json().catch(()=>null);if(!res.ok||!data)throw Error(data?.error||'新版账号服务不可用');return data;
   };
   const health=await call('/health');if(health.version<22||health.ownerUpgrade!==true)throw Error('新版后端尚未部署，请更新后重试');
-  const result=await call('/account/owner-upgrade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({proof,username,password})});
+  if(ticket&&health.ownerMigrationTicket!==true)throw Error('管理员迁移凭证服务尚未部署');
+  const result=await call('/account/owner-upgrade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ticket?{ticket,legacyId:user.id,username,password}:{proof,username,password})});
   if(result.legacyStorageId!==user.id||!result.id||result.id===user.id||!/^[a-f0-9]{64}$/.test(result.token||'')||!/^\d{8}$/.test(result.uid||''))throw Error('新版身份验证失败，未切换账号');
   const destination='account:'+result.id;
   await tail;if(busy()||row.localRevision!==sourceRevision)throw Error('旧存档在升级时发生变化，未切换。请用相同的新版用户名和密码重试');

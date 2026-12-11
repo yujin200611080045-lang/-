@@ -26,7 +26,7 @@ function setup({destination,changed=false,failWrite=false}={}){
   syncTimer:undefined,clearTimeout(){},syncJob:null,tail:Promise.resolve(),row:old,bothEdited:true,
   sync(){throw Error('local upgrade must not sync')},api(){throw Error('local upgrade must not read cloud')},
   getToken:()=> 'verified-old-proof',id:old.id,conn,AbortSignal,
-  fetch:async(url,opts)=>{calls.push({url,opts});return {ok:true,json:async()=>url.endsWith('/health')?{version:22,ownerUpgrade:true}:{legacyStorageId:'old',id:'new',token:'a'.repeat(64),uid:'12345678'}}},
+  fetch:async(url,opts)=>{calls.push({url,opts});return {ok:true,json:async()=>url.endsWith('/health')?{version:23,ownerUpgrade:true,ownerMigrationTicket:true}:{legacyStorageId:'old',id:'new',token:'a'.repeat(64),uid:'12345678'}}},
   localStorage:{setItem:(k,v)=>keys.set(k,v)},location:{reload:()=>reloads++}};
  vm.createContext(c);vm.runInContext(fn,c);
  return {c,old,records,keys,calls,reloads:()=>reloads};
@@ -50,4 +50,10 @@ test('changed source prevents migration',async()=>{
 test('storage quota failure never switches login',async()=>{
  const x=setup({failWrite:true});await assert.rejects(x.c.upgradeOwner('test','password','local'),/储存空间不足/);
  assert.equal(x.records.get('account:old'),x.old);assert.equal(x.records.has('account:new'),false);assert.equal(x.keys.size,0);
+});
+
+test('admin-authorized fallback sends only the bound ticket and no old session proof',async()=>{
+ const x=setup();await x.c.upgradeOwner('test','password','local','a'.repeat(32));
+ assert.deepEqual(JSON.parse(x.calls[1].opts.body),{ticket:'a'.repeat(32),legacyId:'old',username:'test',password:'password'});
+ assert.equal(x.records.get('account:new').raw,x.old.raw);
 });

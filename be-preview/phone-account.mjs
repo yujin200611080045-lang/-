@@ -181,12 +181,13 @@ export function copyDeviceKeys(remote,local){
  return JSON.stringify(value);
 }
 
-export function requestOwnerUpgrade(username,upgrade){
+export function requestOwnerUpgrade(username,upgrade,legacyId){
  const dialog=document.createElement('dialog');dialog.className='phone-panel';
- dialog.innerHTML=`<form><h2>升级为新版账号</h2><p>保留本机完整主存档与旧版独立存储标识。原账号、本机原存档和旧云存档都不会被删除。新版暂时仅支持本机存档，尚不能跨设备云同步；联网音乐可能需要重新授权。请尽量先导出备份。无需购买激活码。</p><fieldset><legend>选择迁移来源</legend><label><input type="radio" name="source" value="local" checked>直接保留本机完整存档（推荐，适合超过云同步上限）</label><label><input type="radio" name="source" value="synced">先完成旧账号云同步，再迁移</label></fieldset><p>直接迁移不会上传、合并或覆盖旧云存档。</p><label>新版用户名<input name="username" required maxlength="32" autocomplete="username"></label><label>设置新版密码<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label><label>确认密码<input name="repeat" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label><p role="status"></p><button type="submit">保留数据并升级</button><button type="button" data-close>取消</button></form>`;
+ dialog.innerHTML=`<form><h2>升级为新版账号</h2><p>保留本机完整主存档与旧版独立存储标识。原账号、本机原存档和旧云存档都不会被删除。新版暂时仅支持本机存档，尚不能跨设备云同步；联网音乐可能需要重新授权。请尽量先导出备份。无需购买激活码。</p><fieldset><legend>选择迁移来源</legend><label><input type="radio" name="source" value="local" checked>直接保留本机完整存档（推荐，适合超过云同步上限）</label><label><input type="radio" name="source" value="synced">先完成旧账号云同步，再迁移</label></fieldset><p>直接迁移不会上传、合并或覆盖旧云存档。</p><label>新版用户名<input name="username" required maxlength="32" autocomplete="username"></label><label>设置新版密码<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label><label>确认密码<input name="repeat" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label><details><summary>旧账号服务不可连接？使用管理员迁移凭证</summary><p>如果服务器之间连接失败，可以在管理后台签发绑定本机旧账号的限时凭证。此操作不需要旧云同步。</p><button type="button" data-ticket>打开管理后台签发凭证</button><label>迁移凭证（可选）<input name="ticket" autocomplete="off" autocapitalize="none" maxlength="32"></label></details><p role="status"></p><button type="submit">保留数据并升级</button><button type="button" data-close>取消</button></form>`;
  document.body.append(dialog);const form=dialog.querySelector('form'),status=form.querySelector('[role=status]'),submit=form.querySelector('[type=submit]'),close=form.querySelector('[data-close]');form.elements.username.value=username||'';
+ dialog.querySelector('[data-ticket]').onclick=()=>window.open('https://be-account-service-test.yujinai.workers.dev/admin/owner-migration#'+encodeURIComponent(legacyId),'_blank','noopener');
  let busy=false;close.onclick=()=>dialog.close();dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});dialog.addEventListener('close',()=>{form.elements.password.value=form.elements.repeat.value='';dialog.remove()},{once:true});
- form.onsubmit=async e=>{e.preventDefault();if(busy)return;if(form.elements.password.value!==form.elements.repeat.value){status.textContent='两次输入的密码不一致';return}const source=form.elements.source.value;if(!confirm(source==='local'?'确认使用这台设备当前的完整存档升级？不上传旧云端、不合并另一台设备的数据，旧账号和两份原存档均保留。':'确认先同步旧账号再升级？新账号暂时仅使用本机存档。'))return;busy=true;submit.disabled=close.disabled=true;status.textContent='正在验证账号与备份存档…';try{await upgrade(form.elements.username.value.trim(),form.elements.password.value,source);dialog.close()}catch(err){status.textContent=err.message}finally{form.elements.password.value=form.elements.repeat.value='';busy=false;submit.disabled=close.disabled=false}};dialog.showModal();
+ form.onsubmit=async e=>{e.preventDefault();if(busy)return;if(form.elements.password.value!==form.elements.repeat.value){status.textContent='两次输入的密码不一致';return}const source=form.elements.source.value;if(!confirm(source==='local'?'确认使用这台设备当前的完整存档升级？不上传旧云端、不合并另一台设备的数据，旧账号和两份原存档均保留。':'确认先同步旧账号再升级？新账号暂时仅使用本机存档。'))return;busy=true;submit.disabled=close.disabled=true;status.textContent='正在验证账号与备份存档…';try{await upgrade(form.elements.username.value.trim(),form.elements.password.value,source,form.elements.ticket.value.trim().toLowerCase());dialog.close()}catch(err){status.textContent=err.message}finally{form.elements.password.value=form.elements.repeat.value='';busy=false;submit.disabled=close.disabled=false}};dialog.showModal();
 }
 export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importLegacy,localOnly=false,importOldAccount,exportBackup,upgradeOwner}){
  const dialog=document.createElement('dialog');
@@ -226,7 +227,7 @@ export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importL
     case 'link-legacy': await requestLegacyLink(api);break;
     case 'old-account': dialog.close();importOldAccount();break;
     case 'backup': await exportBackup();break;
-    case 'upgrade-owner': dialog.close();requestOwnerUpgrade(user.username,upgradeOwner);break;
+    case 'upgrade-owner': dialog.close();requestOwnerUpgrade(user.username,upgradeOwner,user.id);break;
     case 'logout': await signOut();break;
    }
   }catch(err){status.textContent=err.message}
