@@ -66,5 +66,5 @@ assert.equal(after.motivation[0].value,40);
 assert.ok(after.motivation[1].value>75);
 assert.equal(after.motivation[2].value,80);
 assert.equal(TimeEngine.evolve(states,{elapsedMinutes:480,evolutionVersion:8,emotionHalfLife:0}).motivation[2].value,40);
-assert.equal(core.prepare(h,scope,'你好',t(10),3).context.time.evolutionVersion,9);
+assert.equal(core.prepare(h,scope,'你好',t(10),3).context.time.evolutionVersion,10);
 console.log('PASS: horizon-aware motivation evolution and historical version compatibility');

@@ -1,3 +1,4 @@
+import {evolveNeed} from './cognitive-needs.mjs?v=1';
 // Original event-bound continuity logic. No background API calls or autonomous execution.
 const clip=(v,n=200)=>typeof v==='string'?v.trim().slice(0,n):'';
 const bounded=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -12,13 +13,15 @@ export function latentRows(rows=[]){
 export function evolveContinuity(state,elapsed,version=8){
  if(!(elapsed>0))return state;
  const f=2**(-elapsed/MOTIVATION_HALF_LIFE),g=2**(-elapsed/LATENT_HALF_LIFE);
- return {...state,motivation:state.motivation.map(r=>typeof r.value==='number'?{...r,value:round(r.value*(version>=9&&r.horizon==='goal'?1:version>=9&&r.horizon==='sustained'?2**(-elapsed/10080):f))}:r),
+ return {...state,motivation:state.motivation.map(r=>version>=10&&r.horizon==='need'?evolveNeed(r,elapsed):typeof r.value==='number'?{...r,value:round(r.value*(version>=9&&r.horizon==='goal'?1:version>=9&&r.horizon==='sustained'?2**(-elapsed/10080):f))}:r),
   subconscious:latentRows(state.subconscious).map(r=>typeof r.strength==='number'&&!['retired','converted'].includes(r.status)?
    {...r,strength:round(r.strength*g)}:r)};
 }
 export function motivationContext(rows,intentions=[]){
- return rows.filter(r=>typeof r.value==='number'||r.text).slice().sort((a,b)=>Math.abs(b.value??0)-Math.abs(a.value??0)).slice(0,6).map(r=>({
-  label:r.label,value:r.value,horizon:r.horizon??'unclassified',reason:clip(r.reason??r.basis,120),
+ const ranked=rows.filter(r=>typeof r.value==='number'||r.text).slice().sort((a,b)=>Math.abs(b.value??0)-Math.abs(a.value??0));
+ const chosen=[...new Set([...ranked.slice(0,4),ranked.find(r=>r.horizon==='need'),ranked.find(r=>r.horizon==='goal'),...ranked].filter(Boolean))].slice(0,6);
+ return chosen.map(r=>({
+  label:r.label,value:r.value,horizon:r.horizon??'unclassified',...(r.horizon==='need'?{needBaseline:r.needBaseline,needHalfLife:r.needHalfLife,needReason:clip(r.needReason??r.basis,100)}:{}),reason:clip(r.reason??r.basis,120),
   recentOutcome:intentions.findLast(i=>i.label===r.label&&i.outcome)?.outcome??null,
   recentOutcomeReason:clip(intentions.findLast(i=>i.label===r.label&&i.outcome)?.reason,120),
  }));
@@ -65,9 +68,10 @@ export function parseContinuityReflection(raw,plan){
  const motivationFeedback=(Array.isArray(raw.motivation_feedback)?raw.motivation_feedback.slice(0,8):[]).flatMap(r=>{
   const old=pending.get(r?.intentionId),outcome=r?.outcome,reason=clip(r?.reason,300);
   if(!old||used.has(old.id)||!reason||!['satisfied','blocked','deferred','unclear'].includes(outcome))return [];
-  const evidence=quotedEvidence(r.evidence,events,{userOnly:true,laterThan:old.time}).filter(e=>e.eventId!==old.eventId&&!(old.feedbackEvents??[]).includes(e.eventId)&&!consumed.has(old.label+'|'+e.eventId));
+  const isNeed=(plan.prior?.motivationAxes??[]).some(x=>x.label===old.label&&x.horizon==='need');
+   const evidence=quotedEvidence(r.evidence,events,{userOnly:!isNeed,laterThan:old.time}).filter(e=>e.eventId!==old.eventId&&!(old.feedbackEvents??[]).includes(e.eventId)&&!consumed.has(old.label+'|'+e.eventId));
   // Only a subsequent observable response counts as feedback; sending a message is insufficient.
-  if(!evidence.length)return [];
+  if(!evidence.length||isNeed&&outcome==='satisfied'&&!evidence.some(e=>e.actor==='role'))return [];
   used.add(old.id);evidence.forEach(e=>consumed.add(old.label+'|'+e.eventId));return [{intentionId:old.id,label:old.label,outcome,reason,evidence}];
  });
  const touched=new Set();

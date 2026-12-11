@@ -36,7 +36,7 @@ export function projectAppraisal(raw,context,input,situation){
    if(before&&typeof before.value!=='number'||axis==='motivation'&&!before&&row.horizon&&row.horizon!=='immediate'){rejected.push(axis+':'+label);continue}
    if(row.delta===0)continue;
    const base=before?.value??0,step=axisStep(base,{delta:row.delta},context.time?.evolutionVersion??9,axis);
-   const projected=clamp(round(base+step),axis==='emotion'?0:-100,100);
+   const projected=clamp(round(base+step),axis==='emotion'||axis==='motivation'&&before?.horizon==='need'?0:-100,100);
    used.add(label);
    changes.push({axis,label,before:before?.value??null,delta:row.delta,projected,reason,quote,sources:[...new Set(refs)].map(ref=>catalog.get(ref)),...(axis==='motivation'?{horizon:before?.horizon??'immediate'}:{})});
   }
