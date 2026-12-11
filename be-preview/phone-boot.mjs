@@ -5,7 +5,7 @@ import {mountImageSettings} from './phone-image-settings.mjs?v=1';
 import * as coupleMeals from './phone-couple-meals.mjs?v=1';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as snowflake from './phone-snowflake.mjs?v=1';
-import {createMultiplayer} from './phone-multiplayer.mjs?v=11';
+
 import * as socialCognition from './phone-social-cognition.mjs?v=1';
 import {startSocialNotices} from './phone-social-notices.mjs?v=2';
 import * as offline from './phone-offline.mjs?v=1';
@@ -13,8 +13,8 @@ import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=2';
 import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=16';
 import * as roleLife from './role-life.mjs?v=3';
-import { createMusicApp } from './music-app.mjs?v=11';
-import { createReadingApp } from './reading-app.mjs?v=1';
+
+
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=5';
 import * as memorySummary from './memory-summary.mjs?v=3';
 import {initializationMessages} from './cognitive-initialization.mjs?v=3';
@@ -28,7 +28,7 @@ import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=3';
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
 import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=2';
-import { createPhoneWeather } from './phone-weather.mjs?v=02';
+import { createPhoneWeather } from './phone-weather.mjs?v=03';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=10';
 
 window.__beCoupleMeals=coupleMeals;
@@ -39,8 +39,10 @@ window.__beOffline=offline;
 window.__beNormalizeAvatarLook=normalizeLook;
 window.__beApplyPageLayout=applyPageLayout;
 window.__beRequestIslandMotion=requestIslandMotion;
-window.__beCreateReadingApp=createReadingApp;
-window.__beCreateMusicApp=createMusicApp;
+// Load optional apps only on first open; failed imports may be retried.
+function lazyApp(load,install){let job;return ()=>job??=(load().then(install).catch(error=>{job=null;throw error}))}
+window.__beLoadReading=lazyApp(()=>import('./reading-app.mjs?v=2'),m=>window.__beCreateReadingApp=m.createReadingApp);
+window.__beLoadMusic=lazyApp(()=>import('./music-app.mjs?v=12'),m=>window.__beCreateMusicApp=m.createMusicApp);
 
 const main=document.querySelector('main'),shell=document.getElementById('shell');
 main.hidden=true;
@@ -307,7 +309,7 @@ try {
  }
  window.__beDesktop=desktop;
  window.__beMusicAccount={accountId:deviceIdentity,getToken:()=>localOnly?null:localStorage.getItem('be-phone-session-v1')};
- const revokeLocalSession=()=>{void tail.then(()=>{setToken(null);location.reload()})};
+ const revokeLocalSession=()=>{void waitAll().then(()=>{setToken(null);location.reload()})};
  const socialNotices=localOnly?startSocialNotices({shell,api,onUnauthorized:revokeLocalSession}):null;
  window.__beSocialCognition=socialCognition;
  const connectOwnerTest=!localOnly&&user.owner===true?async()=>{
@@ -320,7 +322,7 @@ try {
   const token=data.token; // Memory only. Never replace the legacy login token or storage account.
   return (path,{method='GET',payload}={})=>{if(!path.startsWith('/social/'))throw Error('内测身份仅开放联机接口');return call(path,{method,headers:{Authorization:'Bearer '+token,...(payload?{'Content-Type':'application/json'}:{})},body:payload?JSON.stringify(payload):undefined})};
  }:undefined;
- window.__beCreateMultiplayer=options=>createMultiplayer({...options,api,uidMode:localOnly,onUnauthorized:localOnly?revokeLocalSession:undefined,onInboxChange:socialNotices?.update,onConsentChange:socialNotices?.setConsent,connectOwnerTest});
+ window.__beLoadMultiplayer=lazyApp(()=>import('./phone-multiplayer.mjs?v=11'),m=>window.__beCreateMultiplayer=options=>m.createMultiplayer({...options,api,uidMode:localOnly,onUnauthorized:localOnly?revokeLocalSession:undefined,onInboxChange:socialNotices?.update,onConsentChange:socialNotices?.setConsent,connectOwnerTest}));
  window.__beLife=roleLife;
  window.__beCognitive={behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
  window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport};
