@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {relatedMemory,memoryCandidates} from './cognitive-memory.mjs';
+import {relatedMemory,memoryCandidates,archivedMemory,directMemory} from './cognitive-memory.mjs';
 import {CognitiveCore as C,StateStore as S} from './cognitive-core.mjs';
 const t=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString(),scope={roleId:'r',maskId:'m',branchId:'b'};
 const a={memoryId:'a',text:'一起画画',score:10,sourceIds:['e'],memoryMeta:{}},b={memoryId:'b',text:'一起看书',score:3,sourceIds:['e'],memoryMeta:{}},c={memoryId:'c',text:'旧约定',score:5,memoryMeta:{}};
@@ -42,3 +42,17 @@ const repairPlan=C.reflectionPlan(h,scope,false,Date.parse(t(26)));
 const failed=C.recordFailure(h,scope,{id:'failure',time:t(26),kind:'经验反思',context:repairPlan,error:'timeout'});
 const afterFailure=C.reflectionPlan(failed,scope,false,Date.parse(t(32)));
 assert.ok(afterFailure&&!afterFailure.reviewOnly);assert.equal(afterFailure.sourceEventIds.length,2);
+
+ // Consolidation retains old detail without filling direct recall with its summary.
+ const original={id:'original',source:'chat',time:t(1),memoryCandidate:{text:'蓝色杯子',basis:'原文'}};
+ const summary={id:'summary',source:'reflection',time:t(2),memoryCandidate:{text:'一起买了杯子',sourceIds:['original']}};
+ const archiveBranch={events:[original,summary],history:[{eventId:'original',applied:true},{eventId:'summary',applied:true}]};
+ assert.equal(archivedMemory(archiveBranch,t(3)).length,1);
+ const full=archivedMemory(archiveBranch,t(3),{includeConsolidated:true});
+ assert.equal(full.length,2);
+ assert.deepEqual(full[0].consolidatedInto,['summary']);
+ assert.deepEqual(directMemory(full.map(r=>({...r,lexicalScore:1}))).map(r=>r.eventId),['original']);
+ assert.deepEqual(directMemory(full.slice().reverse().map(r=>({...r,lexicalScore:1}))).map(r=>r.eventId),['summary']);
+ assert.equal(archivedMemory(archiveBranch,t(1),{includeConsolidated:true})[0].consolidatedInto,undefined);
+ assert.equal(archivedMemory({...archiveBranch,history:[archiveBranch.history[0],{...archiveBranch.history[1],invalidated:true}]},t(3),{includeConsolidated:true})[0].consolidatedInto,undefined);
+ 
