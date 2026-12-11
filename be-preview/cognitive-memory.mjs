@@ -39,11 +39,47 @@ export function memoryCard(r){
   ...(r.memoryMeta.subjectiveFeeling?{subjectiveFeeling:clip(r.memoryMeta.subjectiveFeeling,120)}:{}),...(r.memoryMeta.whyRemembered?{whyRemembered:clip(r.memoryMeta.whyRemembered,100)}:{}),
   recall:{match:r.match,emotional:r.emotional>0,unresolved:r.unresolved,topics:r.topics}};
 }
-export function memoryCandidates(ranked,direct,seed){
+// Derive links on demand from live, scoped records. No second memory database.
+// Co-selection is a retrieval hint; shared source is provenance, not independent corroboration.
+export function relatedMemory(ranked,anchors,branch,when){
+ const now=Date.parse(when);if(!Number.isFinite(now)||!anchors.length)return [];
+ const ids=new Set(anchors.map(r=>r.memoryId)),available=new Map(ranked.map(r=>[r.memoryId,r])),out=new Map();
+ const record=(anchor,row,type,count=1)=>{
+  if(!row||ids.has(row.memoryId))return;
+  const score=type==='shared-source'?100:type==='co-recalled'?50+count:10+count;
+  const old=out.get(row.memoryId);if(!old||score>old.score)out.set(row.memoryId,{row,anchorId:anchor.memoryId,type,count,score});
+ };
+ const live=new Set(branch.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
+ const co=new Map();
+ for(const event of branch.events){
+  if(!live.has(event.id)||event.audit?.commit==='skipped'||!Number.isFinite(Date.parse(event.time))||Date.parse(event.time)>now)continue;
+  const used=[...new Set((event.memorySelection??[]).map(r=>r.id))];
+  for(const anchor of anchors)if(used.includes(anchor.memoryId))for(const id of used){
+   if(ids.has(id)||!available.has(id))continue;
+   const key=JSON.stringify([anchor.memoryId,id]),times=co.get(key)??[];times.push(Date.parse(event.time));co.set(key,times);
+  }
+ }
+ for(const anchor of anchors){
+  const sourceIds=new Set(anchor.sourceIds??[anchor.eventId].filter(Boolean));
+  for(const row of ranked){
+   if((row.sourceIds??[row.eventId].filter(Boolean)).some(id=>sourceIds.has(id)))record(anchor,row,'shared-source');
+   const times=(co.get(JSON.stringify([anchor.memoryId,row.memoryId]))??[]).sort((a,b)=>a-b);
+   let episodes=0,last=-Infinity;for(const t of times){if(t-last>30*60000)episodes++;last=t}
+   if(episodes>=2)record(anchor,row,'co-recalled',episodes);
+  }
+  // Lexical + topic overlap is only a possible association, never an observed link.
+  const hints=rankCognitiveRecords(ranked,summaryExcerpt(anchor.text,anchor.recallQuery,180),row=>row.text,8);
+  for(const hint of hints)if(hint.lexical>=2&&hint.topics.length)record(anchor,hint.row,'topic-overlap',hint.lexical);
+ }
+ return [...out.values()].sort((a,b)=>b.score-a.score||b.row.score-a.row.score||a.row.memoryId.localeCompare(b.row.memoryId)).slice(0,3);
+}
+export function memoryCandidates(ranked,direct,seed,branch,when){
  const taken=new Set(direct.map(r=>r.memoryId)),out=[];
- function pick(r,reason){if(!r||taken.has(r.memoryId))return;taken.add(r.memoryId);out.push({id:'candidate:memory:'+r.memoryId,sourceId:r.memoryId,category:'memory',details:memoryCard(r),relevance:'undetermined',reason});}
+ function pick(r,reason,link){if(!r||taken.has(r.memoryId))return;taken.add(r.memoryId);out.push({id:'candidate:memory:'+r.memoryId,sourceId:r.memoryId,category:'memory',details:memoryCard(r),relevance:'undetermined',reason,...(link?{association:link}:{})});}
  const remaining=()=>ranked.filter(r=>!taken.has(r.memoryId));
  pick(remaining().find(r=>r.unresolved),'unfinished');
+ const link=branch?relatedMemory(ranked,direct.slice(0,2),branch,when).find(x=>!taken.has(x.row.memoryId)):null;
+ if(link)pick(link.row,'linked',{anchorId:link.anchorId,type:link.type,count:link.count});
  pick(remaining().find(r=>r.pinned===true),'pinned');
  pick(remaining().find(r=>r.emotional>0),'emotional');
  pick(remaining().find(r=>r.lexicalScore>0),'topic');

@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {relatedMemory,memoryCandidates} from './cognitive-memory.mjs';
+import {CognitiveCore as C,StateStore as S} from './cognitive-core.mjs';
+const t=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString(),scope={roleId:'r',maskId:'m',branchId:'b'};
+const a={memoryId:'a',text:'一起画画',score:10,sourceIds:['e'],memoryMeta:{}},b={memoryId:'b',text:'一起看书',score:3,sourceIds:['e'],memoryMeta:{}},c={memoryId:'c',text:'旧约定',score:5,memoryMeta:{}};
+const events=[0,60].map((n,i)=>({id:'co'+i,time:t(n),memorySelection:[{id:'a'},{id:'c'}]})),history=events.map(e=>({eventId:e.id,applied:true}));
+let branch={events,history};
+assert.equal(relatedMemory([a,b,c],[a],branch,t(120))[0].type,'shared-source');
+assert.equal(relatedMemory([a,c],[a],branch,t(120))[0].type,'co-recalled');
+assert.equal(relatedMemory([a,c],[a],branch,t(30)).length,0);
+assert.equal(relatedMemory([a,c],[a],{...branch,history:[history[0],{...history[1],invalidated:true}]},t(120)).length,0);
+assert.equal(relatedMemory([a],[a],branch,t(120)).length,0);
+assert.equal(memoryCandidates([a,b,c],[a],'seed',branch,t(120))[0].association.anchorId,'a');
+let h=C.enable(null,scope,true);
+const fb=id=>({sourceEventId:id,assessment:'aligned',quote:'先休息',observation:'暂缓',strategyAssessment:'sound',userQuote:'想休息',strategyReason:'尊重表达'});
+const self_review={assessment:'insufficient',insight:'无新认识',sourceIds:[]};
+for(let i=0;i<22;i++){
+ const id='e'+i,time=t(i+1),context=C.prepare(h,scope,'我想休息',time,i).context;
+ context.behaviorDecision={status:'planned',action:'respond',intention:'暂缓',strategy:'尊重空间',evidenceIds:[]};
+ h=C.commit(h,scope,{id,source:'chat',chatIndex:i,time,replyId:id+'r',messageIds:[id+'u',id+'r'],observed:[{actor:'mask',text:'我想休息'},{actor:'role',text:'好，先休息'}],audit:{parse:'ok',context}},{event_update:{importance:40}});
+}
+let plan=C.reflectionPlan(h,scope,true);
+h=C.commitReflection(h,scope,plan,{id:'r1',time:t(23),raw:JSON.stringify({summary:'整合',belief_ops:[],self_review,behavior_feedback:[fb('e0')]})});
+assert.equal(C.reflectionProgress(h,scope).repairPending,9);
+assert.equal(C.reflectionProgress(h,scope).pending,12);
+plan=C.reflectionPlan(h,scope,false,Date.parse(t(24)));
+assert.equal(plan.reviewOnly,true);
+assert.equal(plan.sourceEventIds.length,0);
+const before=S.read(h,scope).state;
+const next=C.commitReflection(h,scope,plan,{id:'r2',time:t(24),raw:JSON.stringify({summary:'补审',belief_ops:[],behavior_feedback:[fb(plan.requiredBehaviorIds[0])]})});
+assert.ok(next!==h);h=next;
+assert.equal(C.reflectionProgress(h,scope).repairPending,8);
+assert.deepEqual(S.read(h,scope).state.relationships,before.relationships);
+assert.equal(C.reflectionProgress(h,scope).pending,12);
+plan=C.reflectionPlan(h,scope,false,Date.parse(t(25)));
+assert.ok(!plan.reviewOnly);assert.equal(plan.sourceEventIds.length,10);
+h=C.commitReflection(h,scope,plan,{id:'r3',time:t(25),raw:JSON.stringify({summary:'整合',belief_ops:[],self_review,behavior_feedback:plan.sourceEventIds.map(fb)})});
+assert.equal(C.reflectionProgress(h,scope).pending,2);
+assert.equal(C.reflectionPlan(h,scope,false,Date.parse(t(26))).reviewOnly,true);
+
+const repairPlan=C.reflectionPlan(h,scope,false,Date.parse(t(26)));
+const failed=C.recordFailure(h,scope,{id:'failure',time:t(26),kind:'经验反思',context:repairPlan,error:'timeout'});
+const afterFailure=C.reflectionPlan(failed,scope,false,Date.parse(t(32)));
+assert.ok(afterFailure&&!afterFailure.reviewOnly);assert.equal(afterFailure.sourceEventIds.length,2);

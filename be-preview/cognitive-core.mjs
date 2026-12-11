@@ -3,13 +3,13 @@ import {recallInfluencePaths} from './cognitive-influence.mjs?v=1';
 import {assessBeliefOperation} from './cognitive-evidence.mjs?v=1';
 import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=2';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
-import {rankMemory,memoryCard,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory} from './cognitive-memory.mjs?v=2';
+import {rankMemory,memoryCard,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory} from './cognitive-memory.mjs?v=3';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=4';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=1';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=3';
 import {evolveContinuity,motivationContext,recordMotivationIntentions,parseContinuityReflection,applyMotivationFeedback,applyLatentOps,applyLatentPromotions,latentEligibility,latentRows,latentContext,MOTIVATION_HALF_LIFE,LATENT_HALF_LIFE} from './cognitive-continuity.mjs?v=5';
 import {parseInitialization} from './cognitive-initialization.mjs?v=3';
-import {parseBehaviorFeedback} from './cognitive-behavior.mjs?v=13';
+import {parseBehaviorFeedback} from './cognitive-behavior.mjs?v=14';
 import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=2';
 
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -289,7 +289,7 @@ export const CognitiveContextBuilder={
   const trimOrder=[sections.behaviorHabits,sections.recentSituations,sections.otherProfile,sections.behaviorFeedback,sections.selfReviews,sections.explicitSignals,sections.beliefs,sections.self,sections.personality.habits,sections.relationships.profile,sections.subconscious,sections.mood,
    sections.relationships.axes,sections.motivation,sections.emotion,sections.personality.core,sections.memory,sections.unresolved];
   for(const group of trimOrder)while(group.length>1&&JSON.stringify(context).length>contextLimit)group.pop();
-  context.experienceCandidates=experienceCandidates(state,pool,sections,query,memoryCandidates(ranked,recalled,branch.version+':'+query));
+  context.experienceCandidates=experienceCandidates(state,pool,sections,query,memoryCandidates(ranked,recalled.filter(r=>sections.memory.some(x=>x.id===r.memoryId)),branch.version+':'+query,branch,when));
   return context;
  },
 };
@@ -399,16 +399,23 @@ function reflectionCoverage(branch){
  const repair=eligible.filter(({e})=>integrated.has(e.id)&&(!selfReviewed.has(e.id)||needsBehavior(e)));
  return {events,live,reflections,integrated,selfReviewed,feedback,eligible,pending,repair,needsBehavior};
 }
-function reflectionPlan(branch,force=false,now=null,maxBatch=10){
+function reflectionPlan(branch,force=false,now=null,maxBatch=10,requestedRepair=false){
  const batchLimit=Number.isInteger(maxBatch)?limit(maxBatch,1,10):10;
- const {events,live,integrated,selfReviewed,pending,repair,needsBehavior}=reflectionCoverage(branch);
+ const {events,live,reflections,integrated,selfReviewed,pending,repair,needsBehavior}=reflectionCoverage(branch);
  if(!branch.enabled||branch.history.some(row=>row.needsRecompute))return null;
  const history=live.filter(row=>events.get(row.eventId)?.source==='chat'&&Number.isInteger(row.chatIndex));
  const sampleHistory=rows=>rows.length<=18?rows:Array.from({length:18},(_,i)=>rows[Math.floor(i*(rows.length-1)/17)]);
  const reviewed=new Set(branch.state.otherReviewedEventIds??[]),unreviewed=history.filter(row=>!reviewed.has(row.eventId)&&otherEvidence([events.get(row.eventId)]).length);
- if(!pending.length){
-  const idle=now!=null&&history.length&&now-Date.parse(events.get(history.at(-1).eventId).time)>=10*60000;
-  if(repair.length&&(force||idle)){
+ const repairIdle=now!=null&&history.length&&now-Date.parse(events.get(history.at(-1).eventId).time)>=10*60000;
+ const oldestRepair=repair.length?Date.parse(repair[0].e.time):Infinity;
+ // Alternate successful integration and repair under pressure, never change a submitted plan's type.
+ const repairPressure=repair.length>=8||now!=null&&now-oldestRepair>=30*60000;
+ const lastReflection=reflections.at(-1);
+ const lastFailed=branch.attempts.findLast(r=>r.kind==='经验反思'&&r.context&&Date.parse(r.time)>Date.parse(lastReflection?.time??'1970-01-01')&&r.context.version===branch.version);
+ const lastWasRepair=lastFailed?lastFailed.context.reviewOnly===true:lastReflection?.reviewOnly===true;
+ const autoRepair=!force&&repairPressure&&!lastWasRepair;
+ if(!pending.length||requestedRepair||autoRepair){
+  if(repair.length&&(force||repairIdle||autoRepair||requestedRepair)){
    const batch=repair.slice(0,Math.min(8,batchLimit)),requiredBehaviorIds=batch.filter(({e})=>needsBehavior(e)).map(({e})=>e.id);
    return {reviewOnly:true,batchLimit,version:branch.version,sourceEventIds:[],reviewEventIds:batch.map(({e})=>e.id),
     requiredBehaviorIds,requiredSelfReview:batch.some(({e})=>!selfReviewed.has(e.id)),requiredSelfIds:batch.filter(({e})=>!selfReviewed.has(e.id)).map(({e})=>e.id),
@@ -416,7 +423,7 @@ function reflectionPlan(branch,force=false,now=null,maxBatch=10){
     chatIndex:history.at(-1)?.chatIndex??null,lastTime:history.length?events.get(history.at(-1).eventId).time:batch.at(-1).e.time,
     events:batch.map(({e})=>reflectionMaterial(e))};
   }
-  if((!force&&!idle)||!unreviewed.length)return null;
+  if(pending.length||requestedRepair||(!force&&!repairIdle)||!unreviewed.length)return null;
   const materials=otherEvidence(unreviewed.slice(0,Math.min(18,batchLimit*2)).map(row=>events.get(row.eventId)));
   if(!materials.length)return null;
   return {otherOnly:true,batchLimit,version:branch.version,sourceEventIds:[],events:[],otherEvidence:materials,otherProfile:(branch.state.otherProfile??[]).filter(row=>row.status!=='resolved').map(({id,category,topic,text,kind,confidence,status})=>({id,category,topic,text,kind,confidence,status})),chatIndex:history.at(-1).chatIndex,lastTime:events.get(history.at(-1).eventId).time,beliefs:[],prior:{}};
@@ -530,7 +537,7 @@ export const CognitiveCore={
   return {pending:c.pending.length,processed:c.integrated.size,repairPending:c.repair.length,fastRecovered:c.eligible.filter(({row,e})=>row.applied!==false&&e.audit?.cognitiveRecovery?.status==='recovered').length,missingFast:c.eligible.filter(({row,e})=>row.applied===false&&e.source==='chat').length,recovered:c.eligible.filter(({row,e})=>row.applied===false&&c.integrated.has(e.id)).length};
  },
  commitReflection(hub,scope,plan,{id,time,raw,apiCalls=1}){
-  const branch=StateStore.read(hub,scope),current=reflectionPlan(branch,true,null,plan.batchLimit);
+  const branch=StateStore.read(hub,scope),current=reflectionPlan(branch,true,null,plan.batchLimit,plan.reviewOnly===true);
   if(!branch.enabled||!current||branch.version!==plan.version||JSON.stringify([current.sourceEventIds,current.reviewEventIds??[],current.otherEvidence?.map(e=>e.id)??[]])!==JSON.stringify([plan.sourceEventIds,plan.reviewEventIds??[],plan.otherEvidence?.map(e=>e.id)??[]])||!text(id,100)||!Number.isFinite(Date.parse(time)))return hub;
   const parsed=parseReflection(raw,current),result=current.reviewOnly?{...parsed,beliefOps:[],memoryCandidate:null,selfReview:current.requiredSelfReview?parsed.selfReview:null,behaviorFeedback:parsed.behaviorFeedback.filter(f=>current.requiredBehaviorIds.includes(f.sourceEventId)),habitObservations:[],habitOutcomes:[],motivationFeedback:[],latentOps:[],otherOps:[],otherProfileScanned:false,relationship_delta:[],mood_delta:[]}:current.otherOnly?{...parsed,beliefOps:[],memoryCandidate:null,selfReview:null,behaviorFeedback:[],habitObservations:[],habitOutcomes:[],motivationFeedback:[],latentOps:[],relationship_delta:[],mood_delta:[]}:parsed;
   const event={id,source:'reflection',time,evolutionVersion:10,participants:[scope.roleId,scope.maskId],branchId:scope.branchId,
