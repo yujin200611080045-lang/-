@@ -157,7 +157,7 @@ export async function handleRequest(req,env){
    if(path==='/session'&&req.method==='GET')result=json(publicUser(u));
    else if(path==='/logout'&&req.method==='POST'){await run('DELETE FROM be_sessions WHERE digest=?',await digest(bearer(req)));result=json({ok:true})}
    else if(path==='/invite'&&req.method==='POST')fail(403,'请在购买授权管理后台登记订单');
-   else if(path.startsWith('/social/')){if(!u.social_enabled)fail(403,'联机权限已暂停');result=await socialRoute(req,db,u)}
+   else if(path.startsWith('/social/')){if(!u.social_enabled)fail(403,'联机权限已暂停');result=await socialRoute(req,db,u,{isOwnerAllowed:async id=>!!await one("SELECT 1 FROM be_accounts a JOIN be_licenses l ON a.license_id=l.id WHERE a.id=? AND l.status='active' AND l.social_enabled=1",id)})}
    else if(path==='/snapshot'&&req.method==='GET'){
     const s=await one('SELECT * FROM be_snapshots WHERE account_id=?',u.id);
     const raw=s?.object_key?await storage.get(s.object_key):null;
