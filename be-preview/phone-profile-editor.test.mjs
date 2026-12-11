@@ -8,7 +8,7 @@ const code=html.slice(html.indexOf('function beProfileIcon('),html.indexOf('func
 function setup(){
  const db={cid:'c1',mid:'m1',cards:[{id:'c1',name:'陈允生',prompt:'\n原始角色\n</textarea><script>危险</script>'},{id:'c2',name:'陈允生',prompt:'另一个实验'},{id:'c3',name:'Bibi'}],masks:[{id:'m1',name:'觎烬',signature:'原签名',prompt:'完整用户人设',public:true},{id:'m2',name:'另一个面具',public:false}]};
  const selected=[],editor={value:''},output={textContent:''},shell={innerHTML:'',querySelector(selector){return selector==='#beProfilePromptCount'?output:selector==='#cp'||selector==='#mp'?editor:{removeAttribute(){selected.push('closed')}}}};
- const ctx=vm.createContext({db,shell,view:'cards',maskEditorId:'m1',esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),avatarMarkup:()=>'<span class="socialavatar">A</span>',card:()=>db.cards.find(c=>c.id===db.cid),maskEditor:()=>db.masks.find(m=>m.id===ctx.maskEditorId),chenDisplayLabel:(_,item)=>item.name+' · '+item.id,chenCleanupEntry:()=>'<button onclick="cleanupOtherChenCards()">保留当前陈允生</button>',switchExperiment:id=>selected.push(id),renderApp:()=>selected.push('render')});
+ const ctx=vm.createContext({db,shell,beRoleZoneOptions:()=>['Asia/Shanghai','UTC'],beRoleZonePreview:()=>{},languageOriginal:c=>c.languageExamples??'',view:'cards',maskEditorId:'m1',esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),avatarMarkup:()=>'<span class="socialavatar">A</span>',card:()=>db.cards.find(c=>c.id===db.cid),maskEditor:()=>db.masks.find(m=>m.id===ctx.maskEditorId),chenDisplayLabel:(_,item)=>item.name+' · '+item.id,chenCleanupEntry:()=>'<button onclick="cleanupOtherChenCards()">保留当前陈允生</button>',switchExperiment:id=>selected.push(id),renderApp:()=>selected.push('render')});
  vm.runInContext(code,ctx);
  return {db,ctx,shell,selected,editor,output,run:js=>vm.runInContext(js,ctx)};
 }
@@ -47,4 +47,26 @@ test('scoped style keeps native file input hidden and contains no continuously a
  assert.match(css,/#shell \.beProfilePage #avatarFile\[hidden\]\{display:none!important\}/);
  assert.doesNotMatch(css,/animation\s*:/);
  assert.doesNotMatch(css,/backdrop-filter\s*:/);
+});
+
+test('saving an edited role with history uses same identity and preserves chat, memory and cognition',async()=>{
+ const oldPrompt='旧角色人设',role={id:'c1',name:'角色',prompt:oldPrompt,personaMode:'both',network:{source:oldPrompt,graph:{}}};
+ const db={cards:[role],history:[{cid:'c1',content:'过去的聊天'}],memorySummaries:{pair:['记忆']},cognitiveHub:{branches:{pair:{state:{personalLife:{activity:'练琴'}}}}}};
+ const oldRecords=JSON.stringify([db.history,db.memorySummaries,db.cognitiveHub]),network=role.network;
+ const fields={cn:{value:'角色'},cp:{value:'修改后的人设'},roleLanguageExamples:{value:'新语言示例'},roleLanguageMode:{value:'natural'},rolePromptLayout:{value:'layered-v1'},roleTimeZone:{value:'Asia/Shanghai'},status:{textContent:''}};
+ let saves=0,fail=false,alerts=[],renders=0,busy='';
+ const c=vm.createContext({card:()=>role,$:id=>fields[id],experimentBusy:()=>busy,languageOriginal:r=>r.languageExamples??'',window:{__beCognitive:{CognitiveCore:{validRoleZone:z=>z==='Asia/Shanghai'?z:null}}},alert:v=>alerts.push(v),save:async()=>{saves++;if(fail)throw Error('write failed')},renderApp:()=>renders++});
+ vm.runInContext(html.slice(html.indexOf('async function saveCard(){'),html.indexOf('async function newCard(){')),c);
+ assert.equal(await vm.runInContext('saveCard()',c),true);
+ assert.equal(role.id,'c1');assert.equal(role.prompt,'修改后的人设');assert.equal(role.personaMode,'original');assert.equal(role.network,network);
+ assert.equal(JSON.stringify([db.history,db.memorySummaries,db.cognitiveHub]),oldRecords);
+ assert.equal(saves,1);assert.equal(renders,1);assert.equal(alerts.length,0);
+ assert.match(fields.status.textContent,/已保存/);
+ const before=JSON.stringify(role);fields.cp.value='保存失败时不丢草稿';fail=true;
+ assert.equal(await vm.runInContext('saveCard()',c),false);assert.equal(JSON.stringify(role),before);assert.equal(fields.cp.value,'保存失败时不丢草稿');
+ assert.equal(renders,1);assert.match(fields.status.textContent,/保存失败/);
+ fail=false;fields.roleTimeZone.value='invalid';
+ assert.equal(await vm.runInContext('saveCard()',c),false);assert.equal(saves,2);assert.match(alerts.at(-1),/无效角色时区/);
+ fields.roleTimeZone.value='Asia/Shanghai';busy='聊天生成';
+ assert.equal(await vm.runInContext('saveCard()',c),false);assert.equal(saves,2);assert.match(alerts.at(-1),/聊天生成/);
 });
