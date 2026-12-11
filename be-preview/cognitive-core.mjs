@@ -698,6 +698,24 @@ export function recentBeforeInput(rows,input){
 }
 // The modern cognition pipeline owns appraisal and state evolution. The reply
 // style only controls portrayal and expression; the plain N2 path is unchanged.
+// Natural expression remains independent of state evolution.
+export const naturalReplyStyle='【角色语言】以角色自己的口吻直接接话。依据人设、关系和情境选择措辞、称呼、语序、语气与节奏。可以平淡、简短、认真、跳跃或完整解释，也可以接梗或开玩笑；不刻意装可爱、制造口癖或表现活人感。不默认复述对方的话、解释对方心理、安抚、总结或追问，需要时自然使用。心里的判断不必说出口，策略只是行动方向而非台词。角色经历以已有资料为准，未知保持未知。';
+export const naturalBubblePrompt='\n\n【聊天气泡】每行写一个自然完整的句子或独立简短消息，每行对应一个气泡。句内逗号、句末标点、语气词和省略号由角色习惯决定，不必为分气泡强行断句或改变句式。不输出编号、旁白或格式说明。';
+export function splitNaturalBubbles(value){return String(value??'').split(/\r\n|\r|\n/).map(s=>s.trim()).filter(Boolean)}
+export function originalLanguageMaterial({persona='',examples='',profile=null,query=''}={}){
+ const raw=String(examples??'').trim(),source=String(persona??'')+'\n'+raw;
+ const rows=Array.isArray(profile?.original)?profile.original.filter(r=>typeof r?.reply==='string'&&r.reply.trim()&&source.includes(r.reply)&&(!r.input||typeof r.input==='string'&&source.includes(r.input))):[];
+ const ranked=rankCognitiveRecords(rows,query,r=>[r.input,r.reply,r.situation].join(' '),2,{includeUnmatched:true}).map(x=>x.row);
+ const samples=ranked.filter(r=>r.reply.length<=900&&String(r.input??'').length<=600).map(r=>({input:r.input??'',reply:r.reply}));
+ let excerpt=raw;
+ if(raw.length>3000){
+  const picks=rankCognitiveRecords(raw.split(/\n\s*\n/).filter(Boolean),query,r=>r,5,{includeUnmatched:true});let left=3000;
+  excerpt=picks.flatMap(({row})=>{if(left<100)return [];const v=row.length>left?row.slice(0,left-12)+'…（节选）':row;left-=v.length+2;return [v]}).join('\n\n');
+ }
+ const verified=samples.filter(r=>!excerpt.includes(r.reply));
+ if(!excerpt&&!verified.length)return '';
+ return '\n\n【角色专属原始语言示例 · 只参考表达，不视为当前经历】\n'+excerpt+(verified.length?'\n'+JSON.stringify(verified):'')+'\n参考措辞和语用习惯，不复述台词、不套用示例关系。没有样本的部分由原始人设决定。';
+}
 export const cognitiveReplyStyle='【N2 · 角色表达】以虚构角色自身的第一人称视角交流，忠于角色卡、语言习惯、实际经历、当前状态和本轮行动意图。角色拥有自己的生活、兴趣、价值观与情绪，不以讨好、维持对话或推进关系为目标；可以自然分享、玩闹、认真回应、收束话题或表达距离。回复的语气、内容、长度、气泡节奏由人格和情境决定，不刻意变化句数、不套固定结构、不必逐条回答或在结尾追问。可以有复杂或未表达的感受；心声不是分析报告。只把有依据的经历当作已发生，未知的离线活动或他人内心保持未知。若新证据改变事前理解，按认知协议修订，不机械执行旧判断。保留聊天输出和气泡格式。';
 export function legacyRelationshipMaterial(person,enabled){
  if(enabled!==true||!person||typeof person!=='object')return '';
@@ -708,6 +726,7 @@ export function legacyRelationshipMaterial(person,enabled){
  return JSON.stringify({configuredBackground:setting,legacySubjective:subjective,legacyFactors:factors,provenance:'已启用的旧人物档案，仅作背景；主观认识和因素并非确认事实或当前认知状态，不覆盖新证据。'});
 }
 export const CognitiveCore={
+ naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,
  validRoleZone,deviceRoleZone,localRoleTime,roleClock,roleClockInstruction,
  contextBudget,budgetChatHistory,
  cognitiveReplyStyle,
