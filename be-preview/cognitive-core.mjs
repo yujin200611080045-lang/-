@@ -248,9 +248,52 @@ function recentSituations(branch,when){
    finalAppraisal:row.applied===false?'':text(e.understanding,150),revision:row.applied===false?'':text(e.appraisalRevision,120)}];
  }).slice(-3);
 }
-const contextLimit=9500;
+// Local resource allocation only: cues do not determine what a user meant.
+// Ambiguous short input defaults to ordinary depth, not lightweight.
+const budgetProfiles={
+ light:{contextChars:6500,historyChars:16000,minRounds:12,summaryChars:6500,summaryCount:6,directMemory:2,candidates:5,olderRounds:2},
+ standard:{contextChars:9500,historyChars:28000,minRounds:20,summaryChars:12000,summaryCount:10,directMemory:4,candidates:10,olderRounds:3},
+ extended:{contextChars:12500,historyChars:48000,minRounds:30,summaryChars:16000,summaryCount:12,directMemory:6,candidates:10,olderRounds:5}
+};
+export function contextBudget(query,recent=[]){
+ const q=String(query??'').trim(),previous=recent.slice(-4).map(r=>typeof r==='string'?r:[r.user,r.role,r.content].filter(Boolean).join(' ')).join('\n');
+ const depthCue=/之前|以前|上次|那次|记得|忘了|还记得|曾经|当时|刚才|误会|开玩笑|不是.{0,8}意思|解释|澄清|承诺|约定|分手|拒绝|界限|矛盾|信任|不喜欢|不愿意|不要再|别再|不确定|委屈|道歉|伤心|难过|生气|喜欢你|remember|last time|misunderst|promise|boundary|sorry|upset/i;
+ const high=q.length>=160||depthCue.test(q)||depthCue.test(previous);
+ const greeting=/^(?:你好|您好|早安|早上好|午安|下午好|晚安|晚上好|嗨|哈喽|hello|hi|hey)[！!。．.～~\s]*$/i.test(q);
+ const tier=high?'extended':greeting?'light':'standard';
+ return {policy:1,tier,...budgetProfiles[tier]};
+}
+// Keep a contiguous suffix of whole exchanges and all unresponded input.
+// Older relevant raw exchanges are separate read-only retrieval material.
+export function budgetChatHistory(history,query,profile){
+ const rows=Array.isArray(history)?history:[],groups=[];let group=[];
+ for(const row of rows){
+  if(row.role==='user'&&group.some(r=>r.role!=='user')){groups.push(group);group=[]}
+  group.push(row);
+ }
+ if(group.length)groups.push(group);
+ const chars=list=>list.reduce((sum,row)=>sum+String(row.content??'').length+16,0);
+ let start=groups.length,used=0,completed=0;
+ for(let i=groups.length-1;i>=0;i--){
+  const g=groups[i],n=chars(g),done=g.some(r=>r.role==='assistant');
+  if(completed>=profile.minRounds&&used+n>profile.historyChars)break;
+  start=i;used+=n;if(done)completed++;
+ }
+ const recent=groups.slice(start).flat();
+ const older=rankCognitiveRecords(groups.slice(0,start),query,g=>g.map(r=>r.content).join('\n'),profile.olderRounds)
+  .sort((a,b)=>a.index-b.index).map(({row,index})=>{
+   // Bound the extra archive block even when an older round contains many bubbles.
+   const selected=row.length<=8?row:[...row.slice(0,4),...row.slice(-4)];
+   const limit=Math.max(180,Math.min(1600,Math.floor(3000/selected.length)));
+   return {order:index+1,excerpt:row.length!==selected.length||selected.some(r=>String(r.content??'').length>limit),messages:selected.map(r=>{
+    const value=String(r.content??'');return {role:r.role,content:value.length>limit?value.slice(0,Math.floor(limit/2))+'…（原文节选）…'+value.slice(-Math.floor(limit/2)):value};
+   })};
+  });
+ return {recent,older,stats:{tier:profile.tier,originalChars:chars(rows),recentChars:chars(recent),retainedGroups:groups.length-start,omittedGroups:start,retrievedOlderGroups:older.length,softLimitExceeded:used>profile.historyChars}};
+}
+
 export const CognitiveContextBuilder={
- build(branch,query,when,{persona,relationship,memory=[]}={}){
+ build(branch,query,when,{persona,relationship,memory=[],budgetProfile}={}){
   const {state}=branch;
   const time={...TimeEngine.at(state,when,branch.settings.emotionHalfLife),evolutionVersion:branch.settings.evolutionVersion,motivationHalfLife:MOTIVATION_HALF_LIFE,latentHalfLife:LATENT_HALF_LIFE};
   const current=TimeEngine.evolve(withBaselines(state,branch.initialization),time);
@@ -265,12 +308,13 @@ export const CognitiveContextBuilder={
   const covered=new Set(archive.flatMap(r=>r.sourceIds??[]));
   const pool=[...memory,...archive,...state.memory.filter(r=>!archivedIds.has(r.eventId)&&!covered.has(r.eventId))].filter(row=>row.kind!=='unknown'&&text(row.text));
   const ranked=rankMemory(pool,branch,current,query,when);
-  const recalled=directMemory(ranked,4);
+  const situations=recentSituations(branch,when),budget=budgetProfile?.policy===1&&budgetProfiles[budgetProfile.tier]?{policy:1,tier:budgetProfile.tier,...budgetProfiles[budgetProfile.tier]}:contextBudget(query,situations);
+  const recalled=directMemory(ranked,budget.directMemory);
   const prior=branch.history.findLast(row=>!row.invalidated&&row.version>(branch.initialization?.version??0)&&row.applied!==false);
   const beliefs=state.beliefs??[];
   const availableBeliefs=beliefs.filter(row=>row.status!=='resolved');
   const sections={
-   recentSituations:recentSituations(branch,when),
+   recentSituations:situations,
    explicitSignals:(state.explicitSignals??[]).slice(-6).reverse(),
    selfReviews:recallReviews(state.selfReviews??[]),
    otherProfile:recallOtherProfile(state.otherProfile??[],query),
@@ -286,10 +330,15 @@ export const CognitiveContextBuilder={
   };
   const context={version:branch.version,asOf:when,dimensionPolicy:1,dimensionRegistry:dimensionRegistry(current),previous:{updatedAt:state.updatedAt,eventId:prior?.eventId??branch.initialization?.id??null},
    time,modules:Object.keys(sections).filter(key=>Array.isArray(sections[key])?sections[key].length:Object.values(sections[key]).some(value=>value.length)),...sections};
-  const trimOrder=[sections.behaviorHabits,sections.recentSituations,sections.otherProfile,sections.behaviorFeedback,sections.selfReviews,sections.explicitSignals,sections.beliefs,sections.self,sections.personality.habits,sections.relationships.profile,sections.subconscious,sections.mood,
-   sections.relationships.axes,sections.motivation,sections.emotion,sections.personality.core,sections.memory,sections.unresolved];
-  for(const group of trimOrder)while(group.length>1&&JSON.stringify(context).length>contextLimit)group.pop();
-  context.experienceCandidates=experienceCandidates(state,pool,sections,query,memoryCandidates(ranked,recalled.filter(r=>sections.memory.some(x=>x.id===r.memoryId)),branch.version+':'+query,branch,when));
+  const initialChars=JSON.stringify(context).length;
+  // Recent observations, explicit signals, pending events and core axes remain intact.
+  const trimOrder=[sections.behaviorHabits,sections.behaviorFeedback,sections.selfReviews,sections.self,sections.personality.habits,sections.otherProfile,sections.beliefs,sections.relationships.profile,sections.subconscious,sections.memory];
+  for(const group of trimOrder)while(group.length>1&&JSON.stringify(context).length>budget.contextChars)group.pop();
+  const retainedChars=JSON.stringify(context).length;
+  const candidates=experienceCandidates(state,pool,sections,query,memoryCandidates(ranked,recalled.filter(r=>sections.memory.some(x=>x.id===r.memoryId)),branch.version+':'+query,branch,when));
+  // Keep memory retrieval ahead of unconfirmed non-memory alternatives when light.
+  context.experienceCandidates=(budget.tier==='light'?[...candidates.filter(r=>r.category==='memory'),...candidates.filter(r=>r.category!=='memory')]:candidates).slice(0,budget.candidates);
+  context.contextBudget={tier:budget.tier,policy:1,initialChars,retainedChars,targetChars:budget.contextChars,softLimitExceeded:retainedChars>budget.contextChars,candidates:context.experienceCandidates.length};
   return context;
  },
 };
@@ -627,6 +676,7 @@ export function legacyRelationshipMaterial(person,enabled){
  return JSON.stringify({configuredBackground:setting,legacySubjective:subjective,legacyFactors:factors,provenance:'已启用的旧人物档案，仅作背景；主观认识和因素并非确认事实或当前认知状态，不覆盖新证据。'});
 }
 export const CognitiveCore={
+ contextBudget,budgetChatHistory,
  cognitiveReplyStyle,
  legacyRelationshipMaterial,
  recentBeforeInput,
@@ -635,7 +685,7 @@ export const CognitiveCore={
   const at=prepared.instruction.lastIndexOf(marker);
   if(at<0)return {instruction:prepared.instruction,stats:null};
   const notice=projection.stats.references.length?'上文 Ref 字段指向同一请求中已提供的资料，不是新增证据；按对应来源理解，不重复计分。\n':'';
-  return {instruction:prepared.instruction.slice(0,at)+notice+marker+JSON.stringify(projection.context),stats:{...projection.stats,baseVariant:coverage?.baseVariant??'unspecified'}};
+  return {instruction:prepared.instruction.slice(0,at)+notice+marker+JSON.stringify(projection.context),stats:{...projection.stats,baseVariant:coverage?.baseVariant??'unspecified',budget:prepared.context.contextBudget,history:coverage?.historyBudget}};
  },
  memoryArchive(hub,scope,when){return archivedMemory(StateStore.read(hub,scope),when,{includeConsolidated:true})},
  roleFoundationMessages,

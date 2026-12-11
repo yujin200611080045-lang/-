@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {relatedMemory,memoryCandidates,archivedMemory,directMemory} from './cognitive-memory.mjs';
-import {CognitiveCore as C,StateStore as S,reflectionMessages,compactReplyContext,recentBeforeInput,reflectionEligibility,beliefSourceIds} from './cognitive-core.mjs';
+import {CognitiveCore as C,StateStore as S,reflectionMessages,compactReplyContext,recentBeforeInput,reflectionEligibility,beliefSourceIds,contextBudget,budgetChatHistory} from './cognitive-core.mjs';
 const t=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString(),scope={roleId:'r',maskId:'m',branchId:'b'};
 const a={memoryId:'a',text:'一起画画',score:10,sourceIds:['e'],memoryMeta:{}},b={memoryId:'b',text:'一起看书',score:3,sourceIds:['e'],memoryMeta:{}},c={memoryId:'c',text:'旧约定',score:5,memoryMeta:{}};
 const events=[0,60].map((n,i)=>({id:'co'+i,time:t(n),memorySelection:[{id:'a'},{id:'c'}]})),history=events.map(e=>({eventId:e.id,applied:true}));
@@ -119,3 +119,21 @@ assert.deepEqual(beliefSourceIds({sourceIds:['p2']},evidencePlan,ids),['p2']);
 const ambiguous={...evidencePlan,events:[{...evidenceEvents[2],observed:[{actor:'role',text:'共同词语'},{actor:'mask',text:'共同词语'}]}]};
 assert.equal(beliefSourceIds({evidence:[{eventId:'p2',quote:'共同词语'}]},ambiguous,ids),null);
 assert.deepEqual(beliefSourceIds({evidence:[{eventId:'p2',quote:'共同词语',actor:'mask'}]},ambiguous,ids),['p2']);
+
+// Soft context limits must not cut the current input or split recent exchanges.
+assert.equal(contextBudget('你好').tier,'light');
+assert.equal(contextBudget('嗯').tier,'standard');
+assert.equal(contextBudget('好',['刚才有误会']).tier,'extended');
+assert.equal(contextBudget('你还记得吗').tier,'extended');
+const historyRows=Array.from({length:40},(_,i)=>[{role:'user',content:(i===0?'陶艺约定':'普通话题')+'甲'.repeat(1100)},{role:'assistant',content:'乙'.repeat(1100)}]).flat();
+historyRows.push({role:'user',content:'陶艺约定'+'丙'.repeat(100)});
+const selection=budgetChatHistory(historyRows,'陶艺约定',contextBudget('你好'));
+assert.equal(selection.recent.at(-1),historyRows.at(-1));
+assert.equal(selection.recent[0].role,'user');
+assert.ok(selection.stats.retainedGroups>=13);
+assert.ok(selection.stats.omittedGroups>0);
+assert.ok(selection.older.some(r=>r.messages[0].content.includes('陶艺约定')));
+assert.equal(historyRows.length,81);
+const giant=[{role:'user',content:'巨'.repeat(40000)},{role:'assistant',content:'回复'},{role:'user',content:'现在'}];
+assert.deepEqual(budgetChatHistory(giant,'现在',contextBudget('你好')).recent,giant);
+assert.equal(budgetChatHistory(giant,'现在',contextBudget('你好')).stats.softLimitExceeded,true);
