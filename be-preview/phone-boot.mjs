@@ -1,3 +1,4 @@
+import * as snowflake from './phone-snowflake.mjs?v=1';
 import {createMultiplayer} from './phone-multiplayer.mjs?v=1';
 import * as offline from './phone-offline.mjs?v=1';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
@@ -14,7 +15,7 @@ import {mountCognitiveHub} from './cognitive-hub.mjs?v=16';
 import * as chatContrast from './chat-contrast.mjs?v=14';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=2';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=36';
+import * as desktop from './phone-desktop.mjs?v=37';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=3';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=3';
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
@@ -22,6 +23,7 @@ import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=2';
 import { createPhoneWeather } from './phone-weather.mjs?v=02';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=03';
 
+window.__beSnowflake=snowflake;
 window.__beOffline=offline;
 window.__beNormalizeAvatarLook=normalizeLook;
 window.__beApplyPageLayout=applyPageLayout;
