@@ -292,7 +292,7 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
     const requests=await one("SELECT COUNT(*) n FROM social_friends f JOIN social_profiles p ON p.id=CASE WHEN f.requester=f.a THEN f.b ELSE f.a END JOIN social_profiles sender ON sender.id=f.requester JOIN be_accounts a ON a.id=sender.owner_id JOIN be_licenses l ON l.id=a.license_id WHERE p.owner_id=? AND f.status='pending' AND l.status='active' AND l.social_enabled=1 AND EXISTS(SELECT 1 FROM be_social_consent c WHERE c.account_id=a.id AND c.enabled=1)",owner);
     const invites=await one("SELECT COUNT(*) n FROM social_members m JOIN social_profiles p ON p.id=m.profile_id WHERE p.owner_id=? AND m.status='invited'",owner);
     const homeInvites=await one("SELECT COUNT(*) n FROM home_visit_members m JOIN home_visit_rooms r ON r.id=m.room_id JOIN social_profiles p ON p.id=m.profile_id WHERE p.owner_id=? AND m.status='invited' AND r.expires_at>?",owner,now);
-    const unreadRooms=await all("SELECT m.room_id roomId,m.profile_id profileId FROM social_members m JOIN social_profiles p ON p.id=m.profile_id LEFT JOIN be_social_reads b ON b.room_id=m.room_id AND b.profile_id=m.profile_id WHERE p.owner_id=? AND m.status='active' AND EXISTS(SELECT 1 FROM social_messages s WHERE s.room_id=m.room_id AND s.sender!=m.profile_id AND s.sent_at>=m.joined_at AND (b.seen_at IS NULL OR s.sent_at>b.seen_at OR (s.sent_at=b.seen_at AND s.id>b.seen_id))) LIMIT 300",owner);
+    const unreadRooms=await all("SELECT m.room_id roomId,m.profile_id profileId FROM social_members m JOIN social_profiles p ON p.id=m.profile_id LEFT JOIN be_social_reads b ON b.room_id=m.room_id AND b.profile_id=m.profile_id WHERE p.owner_id=? AND m.status='active' AND EXISTS(SELECT 1 FROM social_messages s WHERE s.room_id=m.room_id AND s.sender!=m.profile_id AND NOT EXISTS(SELECT 1 FROM be_social_blocks k JOIN social_profiles sp ON sp.id=s.sender WHERE (k.owner_id=p.owner_id AND k.target_owner=sp.owner_id) OR (k.target_owner=p.owner_id AND k.owner_id=sp.owner_id)) AND s.sent_at>=m.joined_at AND (b.seen_at IS NULL OR s.sent_at>b.seen_at OR (s.sent_at=b.seen_at AND s.id>b.seen_id))) LIMIT 300",owner);
     return json({friendRequests:requests.n,groupInvites:invites.n,homeInvites:homeInvites.n,unreadRooms,total:requests.n+invites.n+homeInvites.n+unreadRooms.length});
    }
    if(request.method==='POST'&&path==='/social/read'){
@@ -306,7 +306,7 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
   }
   if(request.method==='GET'&&path==='/social/state'){
    const mine=await Promise.all((await all('SELECT p.*,u.uid,d.avatar,d.signature,d.tags FROM social_profiles p LEFT JOIN be_public_uids u ON u.profile_id=p.id LEFT JOIN be_social_details d ON d.profile_id=p.id WHERE p.owner_id=? ORDER BY p.kind,p.name',owner)).map(async x=>({...pub(x),uid:x.uid||await ensurePublicUid(db,x.id,true),localId:x.local_id})));
-   const links=await all('SELECT f.*, a.name an,a.kind ak,a.bio ab,b.name bn,b.kind bk,b.bio bb FROM social_friends f JOIN social_profiles a ON a.id=f.a JOIN social_profiles b ON b.id=f.b WHERE (a.owner_id=? OR b.owner_id=?) AND f.status!=\'declined\' ORDER BY f.updated_at DESC LIMIT 300',owner,owner);
+   const links=await all('SELECT f.*, a.name an,a.kind ak,a.bio ab,b.name bn,b.kind bk,b.bio bb FROM social_friends f JOIN social_profiles a ON a.id=f.a JOIN social_profiles b ON b.id=f.b WHERE (a.owner_id=? OR b.owner_id=?) AND f.status!=\'declined\' AND NOT EXISTS(SELECT 1 FROM be_social_blocks k WHERE (k.owner_id=a.owner_id AND k.target_owner=b.owner_id) OR (k.owner_id=b.owner_id AND k.target_owner=a.owner_id)) ORDER BY f.updated_at DESC LIMIT 300',owner,owner);
    const conversations=await all("SELECT r.*,m.profile_id,m.status,m.joined_at FROM social_members m JOIN social_rooms r ON r.id=m.room_id JOIN social_profiles p ON p.id=m.profile_id WHERE p.owner_id=? AND m.status IN ('active','invited') ORDER BY r.created_at DESC LIMIT 300",owner);
    const rooms=[];
    for(const r of conversations){
@@ -396,6 +396,7 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
   if(request.method==='POST'&&path==='/social/group/respond'){
    const a=await actor(b.actor),r=await roomFor(b.room);
    if(r.kind!=='group'||typeof b.accept!=='boolean')fail(400,'操作无效');
+   if(b.accept)await checkPeer(r.creator);
    const result=await run("UPDATE social_members SET status=?,joined_at=? WHERE room_id=? AND profile_id=? AND status='invited'",b.accept?'active':'left',now,r.id,a.id);
    if(!result.meta.changes)fail(409,'邀请已处理或不存在');
    return json({ok:true});
