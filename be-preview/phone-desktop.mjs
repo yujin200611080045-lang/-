@@ -1,3 +1,4 @@
+import {normalizeSnowflake} from './phone-snowflake.mjs?v=1';
 import {todoAppearance} from './phone-todo-state.mjs?v=2';
 import {courseAppearance} from './phone-courses.mjs?v=1';
 
@@ -51,7 +52,7 @@ function normalizeMountainColors(input){
 
 
 export function desktopSpan(id){
- return id.startsWith('photo-h-')?[2,1]:id.startsWith('photo-v-')?[1,2]:id.startsWith('strip-')?[4,1]:appIds.includes(id)?[1,1]:id.startsWith('candy-')||id==='weatherorb'||id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
+ return id.startsWith('photo-h-')?[2,1]:id.startsWith('photo-v-')?[1,2]:id.startsWith('strip-')?[4,1]:appIds.includes(id)?[1,1]:id.startsWith('candy-')||id.startsWith('snowflake-')||id==='weatherorb'||id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
 }
 export function gridFits(items,p,rows){
  return p.row>=0&&p.col>=0&&p.col+p.cols<=4&&p.row+p.rows<=rows&&!items.some(q=>q.id!==p.id&&p.row<q.row+q.rows&&q.row<p.row+p.rows&&p.col<q.col+q.cols&&q.col<p.col+p.cols);
@@ -99,7 +100,8 @@ export function normalizeDesktop(input){
  const candyIds=Object.keys(input?.candies||{}).filter(id=>/^candy-[a-z0-9]+$/.test(id));
  const stripIds=Object.keys(input?.strips||{}).filter(id=>/^strip-[a-z0-9]+$/.test(id));
  const photoIds=Object.keys(input?.photos||{}).filter(id=>/^photo-[hv]-[a-z0-9]+$/.test(id));
- const keys=new Set([...appIds,...widgetIds,...candyIds,...stripIds,...photoIds]);
+ const snowflakeIds=Object.keys(input?.snowflakes||{}).filter(id=>/^snowflake-[a-z0-9]+$/.test(id));
+ const keys=new Set([...appIds,...widgetIds,...candyIds,...stripIds,...photoIds,...snowflakeIds]);
  const assigned=new Set();
  const stored=Array.isArray(input?.pages)?input.pages:[Array.isArray(input?.order)?input.order:original];
  const pages=Array.from({length:Math.max(2,stored.length)},(_,index)=>(Array.isArray(stored[index])?stored[index]:[]).filter(id=>{
@@ -110,6 +112,7 @@ export function normalizeDesktop(input){
  for(const id of appIds)if(!assigned.has(id))pages[Number(secondPageApps.has(id))].push(id);
  return {
   pages,
+  snowflakes:Object.fromEntries(snowflakeIds.map(id=>[id,normalizeSnowflake(input.snowflakes[id])])),
   photos:Object.fromEntries(photoIds.map(id=>[id,normalizePhotoTile(input.photos[id])])),
   strips:Object.fromEntries(stripIds.map(id=>[id,normalizeStrip(input.strips[id])])),
   candies:Object.fromEntries(candyIds.map(id=>[id,input.candies[id]])),

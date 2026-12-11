@@ -1,0 +1,15 @@
+.beSnowStage{position:relative;width:100%;height:100%;aspect-ratio:1;isolation:isolate;overflow:visible;user-select:none;-webkit-user-select:none}
+.beSnowRotor{position:absolute;inset:0;transform-origin:50% 50%;pointer-events:none}
+.beSnowMask{position:absolute;inset:0;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;overflow:hidden}
+.beSnowMask img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.beSnowParticles{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.beSnowParticle{position:absolute;left:var(--sx);top:var(--sy);color:var(--snow-color);line-height:1;animation:beSnowFall var(--dur) ease-out forwards;pointer-events:none}
+@keyframes beSnowFall{from{transform:translate3d(0,0,0) rotate(0deg) scale(.6);opacity:1}to{transform:translate3d(var(--dx),var(--dy),0) rotate(var(--spin)) scale(1);opacity:0}}
+#shell .beDesktop .beSnowTile{background:none;border:none;box-shadow:none;overflow:visible;padding:0;min-height:0;z-index:1;touch-action:none}
+#shell .beDesktop .beSnowTile .beSnowStage{touch-action:none}
+#shell .beDesktop[data-dragging] .beSnowTile{z-index:auto}
+.beSnowLibrary .beSnowStage{width:min(100%,120px);height:auto;margin:auto}
+.beSnowEditorPreview{display:grid;place-items:center;min-height:160px;background-size:cover;background-position:center;margin:0 0 12px}
+.beSnowEditorPreview .beSnowStage{width:min(100%,180px);height:auto;touch-action:none}
+#shell dialog.beSnowEditor .bePortraitEditorActions button{width:auto;flex:1}
+@media(prefers-reduced-motion:reduce){.beSnowParticle{display:none}}
