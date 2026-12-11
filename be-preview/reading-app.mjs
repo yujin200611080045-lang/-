@@ -481,6 +481,8 @@ export function createReadingApp({shell, read, save, createId, close}) {
   cancelAnimationFrame(restoreFrame);
   window.removeEventListener('pagehide', flushPosition);
   document.removeEventListener('visibilitychange', saveIfHidden);
+  // Detached reading DOM and section strings must not stay rooted by this app.
+  page=panel=body=footer=status=bookmarkButton=returnFocus=null;sections=[];sectionIndex=0;
  }
 
  function saveIfHidden() {

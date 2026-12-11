@@ -264,7 +264,7 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
    statusBox=el('p',notice,'beMusicStatus');statusBox.setAttribute('role','status');resultsBox=el('div',undefined,'beMusicResults');nowBox=el('div',undefined,'beMusicNow');
    root.append(top,form,loginBox,tabs,statusBox,resultsBox,nowBox);shell.replaceChildren(root);drawPage();renderResults();renderNow();if(pendingQr&&pendingQr.until>Date.now()){showQr();pollQr()}else{stopQr();status()}
   },
-  unmount(){active=false;syncFloat();searchId++;libraryBusy=false;stopQr({forget:false});root=null;resultsBox=null;nowBox=null;statusBox=null;loginBox=null;},
+  unmount(){if(!active)return;active=false;syncFloat();searchId++;libraryBusy=false;stopQr({forget:false});root=resultsBox=nowBox=statusBox=loginBox=lyricBox=seek=progress=playButton=formBox=tabsBox=pageTitle=null;},
   dispose(){disposed=true;document.removeEventListener('visibilitychange',tick);this.unmount();playId++;current=null;player.pause();player.removeAttribute('src');player.load();floating.dispose()},
   getState(){return {track:current,playing:!!current&&!player.paused,time:player.currentTime,duration:Number.isFinite(player.duration)?player.duration:0}},
  };
