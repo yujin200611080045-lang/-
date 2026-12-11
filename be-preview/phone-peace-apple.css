@@ -1,0 +1,12 @@
+.beAppleStage{position:relative;width:100%;height:100%;aspect-ratio:1;display:grid;place-items:center;overflow:visible;user-select:none;-webkit-user-select:none}
+.beAppleGlass{display:block;width:100%;height:100%;overflow:visible;transform-origin:50% 72%;pointer-events:none}
+.beAppleShake .beAppleGlass{animation:beAppleWobble .72s ease-in-out}
+.beAppleFlake{opacity:0;animation:beAppleDrift var(--apple-duration) var(--apple-delay) ease-out forwards}
+@keyframes beAppleWobble{0%,100%{transform:rotate(0)}15%{transform:rotate(-7deg)}36%{transform:rotate(6deg)}58%{transform:rotate(-3.5deg)}78%{transform:rotate(2deg)}}
+@keyframes beAppleDrift{0%{opacity:0;transform:translate(0,14px)}14%{opacity:.9;transform:translate(var(--apple-up-dx),-22px)}65%{opacity:.78;transform:translate(var(--apple-dx),8px)}100%{opacity:0;transform:translate(var(--apple-dx),var(--apple-dy))}}
+#shell .beDesktop .beAppleTile{background:none;border:none;box-shadow:none;overflow:visible;padding:0;min-height:0}
+.beAppleLibrary .beAppleStage{width:min(100%,140px);height:auto;margin:auto}
+.beAppleEditorPreview{display:grid;place-items:center;min-height:160px;background-size:cover;background-position:center;margin:0 0 12px}
+.beAppleEditorPreview .beAppleStage{width:min(100%,190px);height:auto}
+#shell dialog.beAppleEditor .bePortraitEditorActions button{width:auto;flex:1}
+@media(prefers-reduced-motion:reduce){.beAppleShake .beAppleGlass{animation:none}.beAppleFlake{animation:none;display:none}}
