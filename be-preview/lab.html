@@ -1240,6 +1240,7 @@ function beRoleZoneOptions(){
 }
 function beRoleZonePreview(){
  const field=$('roleTimeZone'),out=$('roleTimePreview');if(!field||!out)return;
+ const quick=$('roleZoneQuick');if(quick)quick.value=[...quick.options].some(o=>o.value===field.value.trim())?field.value.trim():'custom';
  const core=window.__beCognitive.CognitiveCore,z=field.value.trim(),valid=z?core.validRoleZone(z):core.deviceRoleZone();
  if(!valid){out.textContent='时区无效，请选择或输入 IANA 时区（如 Asia/Shanghai）';return}
  const local=core.localRoleTime(new Date(),valid);out.textContent=(z?'角色当地时间':'跟随设备（未固定角色时区）')+' · '+local.date+' '+local.time+' · '+local.offset+' · '+local.period;
@@ -4147,7 +4148,7 @@ async function beOfflineGenerate(text){
   const core=window.__beCognitive.CognitiveCore,enabled=core.view(db.cognitiveHub,scope).enabled;
   const offlineNow=new Date(),offlineClock=beRoleClock(c,offlineNow,thread.messages);const cognition=enabled?core.replayContext(db.cognitiveHub,scope,latest,offlineNow.toISOString(),{...beCognitiveMaterials(c,m),clock:offlineClock}):null;
   const prompt=api.offlinePrompt({persona:chatPersonaContext(c,m),identity:publicChatIdentity(c,m),worldBefore:world.before,worldAfter:world.after,relationship:beCognitiveRelationship(c,m),memory:beCognitiveMemory(scope).slice(-6).map(row=>row.text).join('\n\n'),cognition,range:thread.range,messages:thread.messages});
-  if(!enabled&&offlineClock&&prompt[0]?.role==='system')prompt[0].content+=core.roleClockInstruction(offlineClock);
+  if(offlineClock&&prompt[0]?.role==='system')prompt[0].content+=enabled?'\n认知资料 clock 中 roleLocal 为角色当地日期与作息，playerDeviceLocal 为玩家设备时间；不要混淆或凭时钟编造活动。':core.roleClockInstruction(offlineClock);
   pending=true;ownsPending=true;
   const metrics={},raw=await request(beCognitivePreset(c),prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,silent:true});
   const result=api.offlineResult(raw,thread.range,metrics.finishReason);
@@ -4672,7 +4673,8 @@ function beProfilePage(kind){
  const choices=items.map(item=>'<button type="button" class="beProfileChoice" data-profile-id="'+esc(item.id)+'" onclick="beProfileSelect(this.dataset.profileId)"'+(item.id===o.id?' aria-current="true"':'')+'><span class="beProfileInitial" aria-hidden="true">'+esc((item.name||'?').slice(0,1))+'</span><span class="beProfileChoiceName">'+esc(label(item))+'</span><span class="beProfileCheck" aria-hidden="true">'+(item.id===o.id?'✓':'')+'</span></button>').join('');
  const nameID=isMask?'mn':'cn',promptID=isMask?'mp':'cp';
  const prompt=String(o.prompt??'');
- const roleTime=isMask?'':'<label for="roleTimeZone">角色所在时区</label><input id="roleTimeZone" type="text" list="roleTimeZones" autocapitalize="off" autocomplete="off" spellcheck="false" value="'+esc(o.timeZone||'')+'" placeholder="选择或输入时区 · 留空跟随设备" oninput="beRoleZonePreview()"><datalist id="roleTimeZones">'+beRoleZoneOptions().map(z=>'<option value="'+esc(z)+'"></option>').join('')+'</datalist><p class="meta" id="roleTimePreview"></p><p class="meta">中国大陆 Asia/Shanghai · 日本 Asia/Tokyo · 英国 Europe/London · 美国西海岸 America/Los_Angeles。固定后不随玩家设备时区变化，自动处理夏令时。</p>';
+ const zoneCities=[['','跟随设备'],['Asia/Shanghai','中国大陆 · 北京 / 上海'],['Asia/Taipei','中国台湾 · 台北'],['Asia/Hong_Kong','中国香港'],['Asia/Tokyo','日本 · 东京'],['Asia/Seoul','韩国 · 首尔'],['Asia/Singapore','新加坡'],['Europe/London','英国 · 伦敦'],['Europe/Paris','法国 · 巴黎'],['America/New_York','美国 · 纽约'],['America/Chicago','美国 · 芝加哥'],['America/Los_Angeles','美国 · 洛杉矶'],['Australia/Sydney','澳大利亚 · 悉尼'],['UTC','UTC']];
+ const roleTime=isMask?'':'<label for="roleZoneQuick">角色所在时区</label><select id="roleZoneQuick" aria-label="常用时区" onchange="if(this.value!==\'custom\'){document.getElementById(\'roleTimeZone\').value=this.value;beRoleZonePreview()}">'+zoneCities.map(([z,label])=>'<option value="'+esc(z)+'"'+((o.timeZone||'')===z?' selected':'')+'>'+esc(label)+'</option>').join('')+'<option value="custom"'+(!zoneCities.some(([z])=>z===(o.timeZone||''))?' selected':'')+'>其他 / 自定义时区</option></select><label for="roleTimeZone">IANA 时区</label><input id="roleTimeZone" type="text" list="roleTimeZones" autocapitalize="off" autocomplete="off" spellcheck="false" value="'+esc(o.timeZone||'')+'" placeholder="选择或输入时区 · 留空跟随设备" oninput="beRoleZonePreview()"><datalist id="roleTimeZones">'+beRoleZoneOptions().map(z=>'<option value="'+esc(z)+'"></option>').join('')+'</datalist><p class="meta" id="roleTimePreview"></p><p class="meta">中国大陆 Asia/Shanghai · 日本 Asia/Tokyo · 英国 Europe/London · 美国西海岸 America/Los_Angeles。固定后不随玩家设备时区变化，自动处理夏令时。</p>';
  const signature=isMask?'<label for="msign">个性签名</label><input type="text" id="msign" value="'+esc(o.signature||'')+'" placeholder="写一句属于自己的话">':'';
  const privacy=isMask?'<div class="beProfilePrivacy"><div><label for="mpub">公开完整面具</label><p>关闭时由独立初始化请求筛选角色应知信息；修改仅影响新实验。</p></div><input id="mpub" type="checkbox" role="switch" '+(o.public?'checked':'')+'></div>':'';
  const management=isMask?'<button type="button" onclick="deleteMask()">删除当前面具</button><button type="button" onclick="cleanupPersonalMasks(true)">仅保留觎烬</button>':'<button type="button" onclick="resetCurrentRole()">重置角色</button><button type="button" onclick="deleteCard()">删除当前角色</button>'+chenCleanupEntry(db,o);
