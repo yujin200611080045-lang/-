@@ -493,16 +493,18 @@ const rawBody=async(r,max=65536)=>{
 };
 const payload=async(r,max)=>{let p;try{p=JSON.parse(await rawBody(r,max))}catch(e){if(e.status)throw e;fail(400,'无效请求')}if(!p||typeof p!=='object'||Array.isArray(p))fail(400,'无效请求');return p};
 const LEGACY_SESSION_URL='https://be-phone-sync.honeyorchid2.chatgpt.site/session';
-async function verifiedLegacyId(proof,fetcher=fetch){
+async function verifiedLegacyIdentity(proof,fetcher=fetch){
  if(typeof proof!=='string'||!/^\S{1,512}$/.test(proof))fail(400,'旧账号验证凭证无效');
  let response;try{response=await fetcher(LEGACY_SESSION_URL,{method:'GET',headers:{Authorization:'Bearer '+proof},redirect:'error',signal:AbortSignal.timeout(12000)})}catch{fail(503,'旧账号服务暂时不可连接，未绑定任何账号')}
  if(response.status===401||response.status===403)fail(403,'旧账号验证失效，请重新登录旧账号');
  if(!response.ok)fail(503,'旧账号服务暂时不可用');
  const data=await response.json().catch(()=>null);if(!data||typeof data.id!=='string'||!data.id.trim()||data.id.length>128||typeof data.username!=='string')fail(503,'无法验证旧账号身份');
- return data.id;
+ return {id:data.id,owner:data.owner===true};
 }
+async function verifiedLegacyId(proof,fetcher=fetch){return (await verifiedLegacyIdentity(proof,fetcher)).id}
+async function verifiedLegacyOwner(proof,fetcher=fetch){const identity=await verifiedLegacyIdentity(proof,fetcher);if(!identity.owner)fail(403,'仅旧版管理员账号可开启内测身份');return identity.id}
 const playerOrigins=new Set(['https://yujinai.cc.cd','https://yujin200611080045-lang.github.io']);
-const origins=(e,path)=>{const set=new Set((e.PHONE_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean));if(['/register','/login','/session','/logout','/password-reset','/health','/account/legacy-link'].includes(path)||path.startsWith('/social/'))for(const o of playerOrigins)set.add(o);return set};
+const origins=(e,path)=>{const set=new Set((e.PHONE_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean));if(['/register','/login','/session','/logout','/password-reset','/health','/account/legacy-link','/account/owner-test'].includes(path)||path.startsWith('/social/'))for(const o of playerOrigins)set.add(o);return set};
 function cors(r,resp,env){
  const h=new Headers(resp.headers),o=r.headers.get('Origin');
  if(o&&origins(env,new URL(r.url).pathname).has(o)){h.set('Access-Control-Allow-Origin',o);h.set('Vary','Origin');h.set('Access-Control-Allow-Methods','GET, POST, PUT, OPTIONS');h.set('Access-Control-Allow-Headers','Authorization, Content-Type, X-Be-Revision');h.set('Access-Control-Max-Age','600')}
@@ -612,7 +614,29 @@ async function handleRequest(req,env){
  };
  try{
   let result;
-  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:20,communityBasics:true,socialDiscovery:true,publicUid:true,legacyLink:true,inbox:true,autoReply:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
+  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:21,ownerTest:true,communityBasics:true,socialDiscovery:true,publicUid:true,legacyLink:true,inbox:true,autoReply:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
+  else if(path==='/account/owner-test'&&req.method==='POST'){
+   await throttle('owner-test');
+   const b=await payload(req,4096),legacyId=await verifiedLegacyOwner(b.proof);
+   // Stable internal identity, not a migration and never a paid-license bypass for ordinary users.
+   const hash=await codeDigest(env.CODE_SECRET,'owner-test:'+legacyId),order='INTERNAL-OWNER-TEST-'+hash;
+   await limit('owner-test-account',10,600000,hash);
+   let row=await one("SELECT a.id,a.username,l.status FROM be_accounts a JOIN be_licenses l ON l.id=a.license_id WHERE l.order_no=?",order);
+   if(!row){
+    const license=crypto.randomUUID(),id=crypto.randomUUID(),u='test_'+hash.slice(0,24),salt=randomHex(16),ph=await passwordHash(randomHex(32),salt);
+    try{await db.batch([
+     q("INSERT INTO be_licenses(id,order_no,buyer_ref,status,created_at,updated_at) VALUES(?,?,?,'active',?,?)",license,order,'旧管理员专用联机内测（非购买订单）',now,now),
+     q('INSERT INTO be_accounts(id,license_id,username,password_hash,salt,owner,created_at) VALUES(?,?,?,?,?,0,?)',id,license,u,ph,salt,now),
+     audit(license,'owner_test_created')
+    ])}catch{}
+    row=await one("SELECT a.id,a.username,l.status FROM be_accounts a JOIN be_licenses l ON l.id=a.license_id WHERE l.order_no=?",order);
+   }
+   if(!row||row.status!=='active')fail(403,'内测授权未启用或已撤销');
+   const token=randomHex(32);
+   const issued=await run("INSERT INTO be_sessions(digest,account_id,expires,created_at) SELECT ?,a.id,?,? FROM be_accounts a JOIN be_licenses l ON l.id=a.license_id WHERE a.id=? AND l.status='active'",await digest(token),now+3600000,now,row.id);
+   if(!issued.meta.changes)fail(403,'内测授权已撤销');
+   result=json({...await publicUser(row),token,expiresAt:now+3600000});
+  }
   else if(path==='/register'&&req.method==='POST'){
    await throttle('register');const b=await payload(req),u=username(b.username),p=pass(b.password),activation=code(b.invite);
    const h=await codeDigest(env.CODE_SECRET,'activate:'+activation),license=await one("SELECT id FROM be_licenses WHERE code_digest=? AND code_expires>? AND status='pending'",h,now);
