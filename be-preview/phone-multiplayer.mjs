@@ -3,11 +3,15 @@ const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;
 const field=(label,input)=>{const l=el('label',label);l.append(input);return l};
 const input=(value='',max=48)=>{const n=el('input');n.value=value;n.maxLength=max;return n};
 const kind=x=>x?.kind==='role'?'AI 角色':'玩家';
-export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,onUnauthorized,onInboxChange,commitCognition,openCognition,onConsentChange}){
+export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,onUnauthorized,onInboxChange,commitCognition,openCognition,onConsentChange,connectOwnerTest}){
  let root,timer,version=0,busy=false,loading=false,state,actorId,tab='discover',roomId,profiles=[],messages=[],query='',draft='',problem='',lastState=0,homeRooms=[],homeRoomId=null,homePresence=null;
  let inbox=null,readInFlight=false,lastSeen='',consent=null,filter='all',nextOffset=null;
  let loadedRoom='',autoKey='',autoAttempt='',autoEpoch=0,autoBusy=false,autoStatus='',autoController=null;
  const currentKey=()=>actorId+'\n'+roomId;
+ const originalApi=api,originalUnauthorized=onUnauthorized;
+ let ownerTest=false;
+ function endOwnerTest(){disableAuto();clearTimeout(timer);uidMode=false;ownerTest=false;api=originalApi;onUnauthorized=originalUnauthorized;consent=null;state=null;profiles=[];messages=[];roomId=null;draft='';problem='内测会话已结束，可重新进入。';render()}
+ async function beginOwnerTest(){if(busy||loading||!connectOwnerTest)return;if(!confirm('使用当前旧管理员账号验证身份，开通独立联机内测身份？不会更换登录账号，也不会迁移或上传原存档。'))return;const v=version;busy=true;notice('正在验证内测资格…');try{const testApi=await connectOwnerTest();if(!active(v))return;api=testApi;uidMode=true;ownerTest=true;onUnauthorized=endOwnerTest;consent=null;state=null;problem='';await refresh(v);schedule(v)}catch(e){if(active(v))notice(e.message)}finally{if(active(v))busy=false}}
  function disableAuto(){autoController?.abort();autoKey='';autoAttempt='';autoStatus='';autoEpoch++;loadedRoom=''}
  const active=v=>root?.isConnected&&v===version;
  const getActor=()=>state?.mine.find(x=>x.id===actorId);
@@ -231,9 +235,9 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
  function render(){
   if(!root?.isConnected)return;
   root.replaceChildren();
-  const top=el('header',undefined,'beMpTop');top.append(button('‹ 桌面',close),el('h1','联机大厅'),button('刷新',async()=>{await refresh(version);schedule(version)}));root.append(top);if(consent?.enabled&&consent.allowed)root.append(button('关闭联机',()=>setConsent(false)));
+  const top=el('header',undefined,'beMpTop');top.append(button('‹ 桌面',close),el('h1','联机大厅'),button('刷新',async()=>{await refresh(version);schedule(version)}));root.append(top);if(ownerTest)root.append(el('p','管理员内测身份 · 原账号及存档不变','beMpHint'));if(consent?.enabled&&consent.allowed)root.append(button('关闭联机',()=>setConsent(false)));
   const status=el('p',problem,'beMultiplayerStatus');status.setAttribute('role','status');root.append(status);
-  if(!uidMode){root.append(el('p','新版社交大厅使用购买授权账号。旧账号及存档仍保留，请先使用购买账号登录后体验。','beMpHint'));return}
+  if(!uidMode){root.append(el('p',connectOwnerTest?'当前是旧管理员账号。可直接开启独立联机内测身份，不影响原来的账号、角色和存档。':'新版社交大厅使用购买授权账号。旧账号及存档仍保留，请先使用购买账号登录后体验。','beMpHint'));if(connectOwnerTest)root.append(button('进入联机内测',beginOwnerTest));return}
   if(consent&&(!consent.enabled||!consent.allowed)){root.append(el('h2','联机已关闭'),el('p',consent.allowed?'开启后可以认识其他玩家和角色；每个身份的公开权限仍需单独设置。关闭时不会影响小手机私人聊天与家园。':'管理员已暂停当前账号的联机权限。','beMpHint'));if(consent.allowed)root.append(button('开启联机',()=>setConsent(true)));return}
   if(!state){root.append(el('p',problem?'账号登录与原有聊天不受影响。':'正在连接联机服务…','beMpHint'));return}
   if(roomId){const body=el('section',undefined,'beMpBody beMpChat');root.append(body);chat(body);return}
