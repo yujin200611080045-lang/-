@@ -27,7 +27,7 @@ import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-wi
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
 import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=2';
 import { createPhoneWeather } from './phone-weather.mjs?v=02';
-import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=06';
+import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=07';
 
 window.__beCoupleMeals=coupleMeals;
 window.__bePeaceApple=peaceApple;
@@ -46,8 +46,10 @@ shell.textContent='正在检查登录…';
 
 try {
  const {user,api,setToken,localOnly,mode,getToken}=await startPhoneAccount(shell);
+ const preservedOwner=localOnly&&typeof user.legacyStorageId==='string'&&!!user.legacyStorageId;
+ const deviceIdentity=preservedOwner?user.legacyStorageId:user.id;
  let refreshImageBridge=()=>{};
- const imageService=createImageService({accountId:user.id,onChange:()=>refreshImageBridge()});
+ const imageService=createImageService({accountId:deviceIdentity,onChange:()=>refreshImageBridge()});
  refreshImageBridge=installMealImageBridge(window,imageService);
  window.__beImageService=imageService;
  window.__beMountImageSettings=mountImageSettings;
@@ -98,7 +100,7 @@ try {
   bothEdited=conflict;
   panel.update(status,bothEdited);
  };
- const panel=mountAccountPanel({user,api,signOut,sync:()=>sync(true),resolveConflict,importLegacy:legacy?importOldPhone:undefined,localOnly,importOldAccount:localOnly?importOldAccount:undefined,exportBackup:exportLocalBackup});
+ const panel=mountAccountPanel({user,api,signOut,sync:()=>sync(true),resolveConflict,importLegacy:legacy?importOldPhone:undefined,localOnly,importOldAccount:localOnly?importOldAccount:undefined,exportBackup:exportLocalBackup,upgradeOwner:!localOnly&&user.owner===true?upgradeOwner:undefined});
  window.openPhoneAccount=()=>panel.open();
 
  async function enqueue(edit,options){
@@ -196,6 +198,43 @@ try {
    location.reload();
   }});
  }
+ async function upgradeOwner(username,password){
+  if(localOnly||user.owner!==true)throw Error('仅旧管理员账号可以直接升级');
+  if(busy()||syncJob||bothEdited)throw Error('请先保存当前操作并处理同步冲突');
+  // Do not switch local account until source is validated and the new copy commits.
+  await sync(true);await tail;
+  if(busy()||syncJob||bothEdited||!row.raw||row.dirty)throw Error('请先确保旧账号存档同步成功，再升级');
+  const sourceRaw=row.raw,sourceRevision=row.localRevision,proof=getToken();
+  if(!proof)throw Error('旧账号登录已失效');
+  const endpoint='https://be-account-service-test.yujinai.workers.dev';
+  const call=async(path,opts={})=>{
+   const res=await fetch(endpoint+path,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(25000),...opts});
+   const data=await res.json().catch(()=>null);if(!res.ok||!data)throw Error(data?.error||'新版账号服务不可用');return data;
+  };
+  const health=await call('/health');if(health.version<22||health.ownerUpgrade!==true)throw Error('新版后端尚未部署，请更新后重试');
+  cloudCopy(sourceRaw);
+  const result=await call('/account/owner-upgrade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({proof,username,password})});
+  if(result.legacyStorageId!==user.id||!result.id||result.id===user.id||!/^[a-f0-9]{64}$/.test(result.token||'')||!/^\d{8}$/.test(result.uid||''))throw Error('新版身份验证失败，未切换账号');
+  const destination='account:'+result.id;
+  await tail;if(busy()||row.localRevision!==sourceRevision)throw Error('旧存档在升级时发生变化，未切换。请用相同的新版用户名和密码重试');
+  await new Promise((resolve,reject)=>{
+   const tx=conn.transaction('state','readwrite'),table=tx.objectStore('state');let reason;
+   const source=table.get(id);source.onsuccess=()=>{
+    const old=source.result;
+    if(!old||old.raw!==sourceRaw||old.localRevision!==sourceRevision){reason=Error('旧存档已变化，未切换');tx.abort();return}
+    const dest=table.get(destination);dest.onsuccess=()=>{
+     if(dest.result?.raw&&dest.result.raw!==sourceRaw){reason=Error('新版账号已有不同存档，为避免覆盖，未切换');tx.abort();return}
+     table.put({...old,id:'backup:'+id+':owner-upgrade:'+Date.now()});
+     if(!dest.result?.raw)table.put({id:destination,raw:sourceRaw,localRevision:1,cloudRev:0,dirty:false});
+    };
+   };
+   tx.oncomplete=resolve;tx.onabort=()=>reject(reason||tx.error||Error('本机备份失败，未切换账号'));
+  });
+  // Leave the previous session and cloud copy intact as a recovery route.
+  localStorage.setItem('be-phone-authorized-session-v1',result.token);
+  localStorage.setItem('be-phone-account-mode-v1','authorized');
+  location.reload();
+ }
  async function signOut(){
   if(busy())throw Error('请等当前操作保存后再退出');
   if(!localOnly&&row.dirty)await sync(true);
@@ -205,7 +244,7 @@ try {
   window.__beMusic?.dispose();setToken(null);location.reload();
  }
  
- if(localOnly){report('购买授权有效 · 私人存档仅保存在本机')}else{
+ if(localOnly){if(preservedOwner&&!row.raw)report('新版账号已登录，此设备没有迁移主存档。可从旧账号导入；不要覆盖原设备存档。');else report('购买授权有效 · 私人存档仅保存在本机')}else{
  const remote=await api('/snapshot');
  if(row.dirty&&remote.revision!==row.cloudRev){
   report('两台设备都有更新。请先选择保留哪份存档',true);
@@ -217,7 +256,7 @@ try {
  }
  }
  window.__beDesktop=desktop;
- window.__beMusicAccount={accountId:user.id,getToken:()=>localOnly?null:localStorage.getItem('be-phone-session-v1')};
+ window.__beMusicAccount={accountId:deviceIdentity,getToken:()=>localOnly&&!preservedOwner?null:localStorage.getItem('be-phone-session-v1')};
  const revokeLocalSession=()=>{void tail.then(()=>{setToken(null);location.reload()})};
  const socialNotices=localOnly?startSocialNotices({shell,api,onUnauthorized:revokeLocalSession}):null;
  window.__beSocialCognition=socialCognition;
@@ -240,8 +279,8 @@ try {
  window.__beCourses={mountCourseWidget,courseTileMarkup,openCourseEditor,mountSchedule,mountScheduleTodos};
  window.__beChatContrast=chatContrast;
  window.__beAttachChatWeather=attachChatHeaderWeather;
- window.__beWeather=createPhoneWeather(user.id);
- window.__beAuxName=name=>user.owner?name:name+'-'+user.id;
+ window.__beWeather=createPhoneWeather(deviceIdentity);
+ window.__beAuxName=name=>user.owner||preservedOwner?name:name+'-'+user.id;
  window.__beLoadedRaw=row.raw||'null';
  window.__beStoredSize=()=>row.raw?.length||0;
  window.__beSavePending=()=>pending>0;
