@@ -3,7 +3,7 @@ import {mountImageSettings} from './phone-image-settings.mjs?v=1';
 import * as coupleMeals from './phone-couple-meals.mjs?v=1';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as snowflake from './phone-snowflake.mjs?v=1';
-import {createMultiplayer} from './phone-multiplayer.mjs?v=3';
+import {createMultiplayer} from './phone-multiplayer.mjs?v=4';
 import * as offline from './phone-offline.mjs?v=1';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=2';
@@ -25,7 +25,7 @@ import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-wi
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
 import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=2';
 import { createPhoneWeather } from './phone-weather.mjs?v=02';
-import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=03';
+import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel } from './phone-account.mjs?v=04';
 
 window.__beCoupleMeals=coupleMeals;
 window.__bePeaceApple=peaceApple;
@@ -43,7 +43,7 @@ shell.style.display='block';
 shell.textContent='正在检查登录…';
 
 try {
- const {user,api,setToken}=await startPhoneAccount(shell);
+ const {user,api,setToken,localOnly,mode}=await startPhoneAccount(shell);
  let refreshImageBridge=()=>{};
  const imageService=createImageService({accountId:user.id,onChange:()=>refreshImageBridge()});
  refreshImageBridge=installMealImageBridge(window,imageService);
@@ -87,7 +87,7 @@ try {
  conn.onversionchange=()=>{conn.close();location.reload()};
 
  let row=await read()||{localRevision:0,cloudRev:0,dirty:false,raw:null};
- const legacy=user.owner?((await read('main'))?.raw||localStorage.getItem('be-lab-v050')):null;
+ const legacy=!localOnly&&user.owner?((await read('main'))?.raw||localStorage.getItem('be-lab-v050')):null;
  let tail=Promise.resolve(), pending=0, syncJob, syncTimer, lastSyncAt=0;
  let bothEdited=false;
  let status='尚未同步';
@@ -96,7 +96,7 @@ try {
   bothEdited=conflict;
   panel.update(status,bothEdited);
  };
- const panel=mountAccountPanel({user,api,signOut,sync:()=>sync(true),resolveConflict,importLegacy:legacy?importOldPhone:undefined});
+ const panel=mountAccountPanel({user,api,signOut,sync:()=>sync(true),resolveConflict,importLegacy:legacy?importOldPhone:undefined,localOnly});
  window.openPhoneAccount=()=>panel.open();
 
  async function enqueue(edit,options){
@@ -124,6 +124,7 @@ try {
   clearTimeout(syncTimer);syncTimer=undefined;lastSyncAt=Date.now();
   syncJob=(async()=>{
    try{
+    if(localOnly){await api('/session');report('购买授权有效 · 私人存档仅保存在本机');return}
     if(row.dirty){
      const uploaded=row.raw, basedOn=row.cloudRev;
      const next=await api('/snapshot',{method:'PUT',raw:cloudCopy(uploaded),revision:basedOn});
@@ -149,6 +150,7 @@ try {
   return syncJob;
  }
  async function resolveConflict(){
+  if(localOnly)throw Error('当前账号仅使用本机存档');
   if(busy()||syncJob)throw Error('当前操作还没完成，请稍后再试');
   const remote=await api('/snapshot');
   if(busy()||syncJob)throw Error('当前操作还没完成，请稍后再试');
@@ -175,13 +177,14 @@ try {
  }
  async function signOut(){
   if(busy())throw Error('请等当前操作保存后再退出');
-  if(row.dirty)await sync(true);
-  if(row.dirty&&!confirm('这台设备还有未同步的修改，退出后仍会保留在本机。现在退出？'))return;
+  if(!localOnly&&row.dirty)await sync(true);
+  if(!localOnly&&row.dirty&&!confirm('这台设备还有未同步的修改，退出后仍会保留在本机。现在退出？'))return;
   try{await api('/logout',{method:'POST'})}
   catch(e){if(e.status!==401)throw e}
   window.__beMusic?.dispose();setToken(null);location.reload();
  }
-
+ 
+ if(localOnly){report('购买授权有效 · 私人存档仅保存在本机')}else{
  const remote=await api('/snapshot');
  if(row.dirty&&remote.revision!==row.cloudRev){
   report('两台设备都有更新。请先选择保留哪份存档',true);
@@ -191,9 +194,10 @@ try {
   cloudCopy(legacy);
   await enqueue(current=>({...current,raw:legacy,dirty:true}));
  }
+ }
  window.__beDesktop=desktop;
- window.__beMusicAccount={accountId:user.id,getToken:()=>localStorage.getItem('be-phone-session-v1')};
- window.__beCreateMultiplayer=options=>createMultiplayer({...options,api});
+ window.__beMusicAccount={accountId:user.id,getToken:()=>localOnly?null:localStorage.getItem('be-phone-session-v1')};
+ window.__beCreateMultiplayer=options=>createMultiplayer({...options,api,uidMode:localOnly});
  window.__beLife=roleLife;
  window.__beCognitive={behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
  window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport};
@@ -211,9 +215,9 @@ try {
  window.__beReadStoredRaw=async()=>{await tail;return (await read())?.raw??null};
  window.__bePersist=async raw=>{
   await enqueue(current=>current.raw===raw?current:{...current,raw,dirty:true});
-  if(row.dirty&&!bothEdited)schedule();
+  if(!localOnly&&row.dirty&&!bothEdited)schedule();
  };
- window.addEventListener('storage',event=>{if(event.key==='be-phone-session-v1')location.reload()});
+ window.addEventListener('storage',event=>{if(['be-phone-session-v1','be-phone-authorized-session-v1','be-phone-account-mode-v1'].includes(event.key))location.reload()});
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
  window.addEventListener('online',()=>sync());
  const foregroundSync=()=>{if(!document.hidden&&!bothEdited&&Date.now()-lastSyncAt>=15000)void sync()};
@@ -239,7 +243,7 @@ try {
  shell.textContent='';
  shell.style.display='none';
  lastSyncAt=Date.now();
- if(!bothEdited&&row.dirty)sync();
+ if(!localOnly&&!bothEdited&&row.dirty)sync();
 }catch(e){
  main.hidden=true;
  shell.textContent='';
