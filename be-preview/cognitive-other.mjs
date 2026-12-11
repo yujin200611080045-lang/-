@@ -1,6 +1,6 @@
-import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=1';
+import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=2';
 // Scoped, evidence-bound impressions of the current interlocutor, not a relationship score.
-export const otherCategories={interest:'兴趣爱好',habits:'生活习惯',life:'生活与经历',values:'价值观与思维方式',personality:'性格与表达',needs:'需求与偏好',boundaries:'界限与相处方式'};
+export const otherCategories={interest:'兴趣爱好',habits:'生活习惯',life:'生活与经历',values:'价值观与思维方式',personality:'性格',communication:'交流与表达习惯',needs:'需求与偏好',boundaries:'界限与相处方式'};
 const clip=(x,n=240)=>typeof x==='string'?x.trim().slice(0,n):'';
 const normalized=x=>clip(x,50).replace(/\s+/g,'').toLowerCase();
 const kinds=['reported','observed','inferred'];
@@ -19,9 +19,11 @@ export function parseOtherOps(raw,plan){
   const old=existing.get(row.id);
   const category=row.action==='create'?row.category:old?.category;
   if(!Object.hasOwn(otherCategories,category)||row.action!=='create'&&(!old||old.status==='resolved'))return [];
+  const seenEvidence=new Set();
   const evidence=(Array.isArray(row.evidence)?row.evidence.slice(0,3):[]).flatMap(ref=>{
    const event=events.get(ref?.eventId),quote=clip(ref?.quote,160);
-   return event&&quote&&event.messages.some(message=>message.includes(quote))?[{eventId:event.id,quote}]:[];
+   if(!event||!quote||!event.messages.some(message=>message.includes(quote))||seenEvidence.has(event.id))return [];
+   seenEvidence.add(event.id);return [{eventId:event.id,quote}];
   });
   if(!evidence.length)return [];
   const topic=row.action==='create'?clip(row.topic,45):old.topic;
@@ -30,7 +32,7 @@ export function parseOtherOps(raw,plan){
   const claim=clip(row.text,240),basis=clip(row.basis,240),kind=kinds.includes(row.kind)?row.kind:null;
   if(!basis||(['create','revise'].includes(row.action)&&(!claim||!kind)))return [];
   used.add(key);
-  return [{action:row.action,id:row.id,category,topic,text:claim,kind:kind??old?.kind,basis,confidence:confidence(kind??old?.kind,row.confidence),evidence}];
+  return [{action:row.action,id:row.id,category,topic,text:claim,kind:kind??old?.kind,basis,confidence:Math.min(confidence(kind??old?.kind,row.confidence),category==='communication'&&row.action==='create'&&evidence.length===1&&kind!=='reported'?60:100),evidence}];
  });
 }
 export function evolveOtherProfile(rows,event){

@@ -35,7 +35,8 @@ h=core.commitReflection(h,scope2,plan2,{id:'review',time:'2026-01-01T00:02:00Z',
  mood_delta:[{label:'平静',delta:3,reason:'稳定交流',sourceIds:['observed']}]
 })});
 const slow=StateStore.read(h,scope2);
-assert.ok(slow.state.relationships.find(x=>x.label==='熟悉程度').value>15);
+assert.equal(slow.state.relationships.find(x=>x.label==='熟悉程度').value,18.4);
+assert.equal(core.prepare(h,scope2,'你好','2026-01-05T00:00:00Z',1).context.relationships.axes.find(x=>x.label==='熟悉程度').value,18.4);
 assert.equal(slow.state.relationships.find(x=>x.label==='好感浓度').value,45);
 assert.equal(slow.state.relationships.length,2);
 assert.ok(slow.state.mood[0].value>20);

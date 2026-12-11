@@ -4,7 +4,7 @@ const clip=(v,n=180)=>typeof v==='string'?v.trim().slice(0,n):'';
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const round=v=>Math.round(v*100)/100;
 export function axisStep(old,row,version,axis){
- const rate={emotion:.65,mood:.25,relationships:.15,motivation:.45}[axis]??.25;
+ const rate={emotion:.65,mood:.25,relationships:version>=11&&Array.isArray(row.sourceIds)&&row.sourceIds.length>0 ? .4 : .15,motivation:.45}[axis]??.25;
  const target=row.target??(row.delta>=0?100:-100);
  return version>=3?(row.target!==undefined?(target-old)*rate:row.delta*(row.delta>=0?(100-old)/100:(100+old)/100)*rate):row.delta;
 }

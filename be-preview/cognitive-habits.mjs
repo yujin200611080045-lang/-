@@ -1,4 +1,4 @@
-import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=1';
+import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=2';
 // Learned interaction strategies. All observations are bound to actual role/user messages.
 // This is scoped experience, not a rewrite of the original personality or a reward model.
 const clip=(v,n=160)=>typeof v==='string'?v.trim().slice(0,n):'';

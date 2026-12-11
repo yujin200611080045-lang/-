@@ -1,5 +1,5 @@
 import {parseNeedConflict} from './cognitive-needs.mjs?v=1';
-import {influenceCatalog,projectAppraisal} from './cognitive-appraisal.mjs?v=4';
+import {influenceCatalog,projectAppraisal} from './cognitive-appraisal.mjs?v=5';
 // Behavior planning is a separate pre-reply stage. It proposes intentions, never executes actions.
 const txt=(v,n=240)=>typeof v==='string'?v.trim().slice(0,n):'';
 const actions=['respond','clarify','wait','repair','decline','share','initiate'];
@@ -17,7 +17,7 @@ function evidenceCatalog(context){
 }
 const behaviorRules=[
  '你是虚构角色的事前决策模块，不写台词。依次完成情境理解、即时情绪与动机预估、行动选择。',
- '情境：区分 input 原文、角色解释、可能解释和不确定性。结合 recentSituations 判断延续、澄清或新情境；不要把玩笑机械视作拒绝，也不要把含糊当同意、调情或试探。当前明确意愿和边界优先；澄清只修订相关情境。设定不是共同经历，角色推测不是对方内心。',
+ '情境：区分 input 原文、角色解释、可能解释和不确定性。结合 recentSituations 判断延续、澄清或新情境；不要把玩笑机械视作拒绝，也不要把含糊当同意、调情或试探。当前明确意愿和边界优先；澄清只修订相关情境；已明确说是玩笑或没有不开心时，先更新该事件的判断，不延续已消解的危机；有多次独立证据的交流习惯可帮助理解相似表达，但当前真实意愿优先。不把普通话题默认解释为感情试探；保留角色自身生活与兴趣。设定不是共同经历，角色推测不是对方内心。',
  '预估：先评估本轮变化，再选择行动。provisional 每组至多3条 {label,delta,reason,quote,sourceRefs}；delta 是相对当前基线的整数（-30至30），quote 引用 input 原文，sourceRefs 仅用 influenceSources 的 I 编号。复用 dimensionRegistry 标签，区分情绪、心境、关系、动机；不强造数值或长期目标。无变化填[]。influencePaths 是历史候选影响，不是因果；仅在本轮适用时重新解释。',
  '行动：综合角色自身人格、情绪、需求、价值观、当前意愿与实际经验，不按最高分机械决策，不为讨好而改变人格。need 是持续自身需求，暂缓不是满足。若需求冲突，可填 needConflict:{favored:[已有动机标签],deferred:[已有动机标签],reason}。动机标签只选与行动有关的已有维度，最多3项。允许等待、拒绝、澄清或改变策略。',
  '依据：只引用实际使用的 allowedEvidenceIds。memory、unresolved 与 experienceCandidates 是可选材料；最多3个额外候选。activity、关联（共享来源、共同调用、主题重叠）仅是召回线索，不增加事实置信度；subjectiveFeeling、otherProfile 和信念仍是有限主观认识。习惯须适用当前情境，少于3次独立经验仅为候选；频率、策略正确性和实际后果分开，参考有效反馈但不机械服从。没有依据填[]，不得虚构经历。',
@@ -65,7 +65,7 @@ export function behaviorInstruction(decision){
  if(decision?.status!=='planned')return '';
  const {rejectedEvidenceIds,...trusted}=decision;
  const provenance=decision.evidenceValidation==='unverified'?'本轮声称的认知依据均无法核实，只可参考当前行动意图，不得认为过去认知支持该策略。':decision.evidenceValidation==='partial'?'部分依据无效，已剔除；只可使用下方有效依据，不推断缺失证据。':'';
- return '\n【本轮统一情境评估与行为决策】以实际原文、有效事前评估和临时投影为起点生成回复与心声；主观解释不是事实，额外记忆只使用已选候选。不可核实的评估回到当前表达。临时投影未提交，最终 emotion_delta 与 motivation_delta 相对时间补算后的原始基线计算净变化，不重复累加；修订事前理解或投影时在 appraisal_revision 说明原因。实际回复体现策略，但新证据、当前意愿和人格原则优先。不要照抄计划或虚构行动完成，保留原输出格式。\n'+provenance+'\n'+JSON.stringify(trusted);
+ return '\n【本轮统一情境评估与行为决策】以实际原文、有效事前评估和临时投影为起点生成回复与心声；主观解释不是事实，额外记忆只使用已选候选。不可核实的评估回到当前表达。临时投影未提交，最终 emotion_delta 与 motivation_delta 相对时间补算后的原始基线计算净变化，不重复累加，不要再加一次；修订事前理解或投影时在 appraisal_revision 说明原因。实际回复只需实现行动方向，不要逐项解释心情或复述决策。新证据、当前意愿和人格原则优先。不要照抄计划或虚构行动完成，保留原输出格式。\n'+provenance+'\n'+JSON.stringify(trusted);
 }
 // Only independent reflection can judge observable execution; verify cited reply text.
 export function parseBehaviorFeedback(raw,events){

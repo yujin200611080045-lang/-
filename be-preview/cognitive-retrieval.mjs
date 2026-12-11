@@ -2,6 +2,7 @@
 // The existing planning request performs the second-stage semantic selection.
 const clip=(v,n=1600)=>typeof v==='string'?v.toLowerCase().slice(0,n):'';
 const topics=[
+ ['communication',/开玩笑|逗你|逗我|调侃|接梗|反问|口癖|打趣|玩笑|说话习惯|jok(?:e|ing)|teas(?:e|ing)|banter/i],
  ['space',/独处|一个人待|自己待|个人空间|静一静|冷静一下|留.{0,5}空间|别.{0,5}(联系|打扰|追问|回消息)|不(?:用|要|想).{0,6}(回复|回消息|联系|打扰|聊天)|暂时.{0,6}(不聊|不联系)|leave me alone|need space|do not contact|don't reply/i],
  ['rest',/睡觉|困了|睡眠|休息|晚安|疲惫|疲劳|补觉|熬夜|sleep|tired|rest/i],
  ['availability',/有空|没空|忙碌|忙着|时间安排|预约|改天|稍后|行程|时间冲突|available|schedule|busy/i],

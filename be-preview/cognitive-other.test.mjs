@@ -53,3 +53,11 @@ assert.equal(state.otherProfile[0].topic,'画画');
 for(const k of ['emotion','mood','relationships','selfReviews','memory','beliefs'])assert.deepEqual(state[k],before[k]);
 assert.equal(core.reflectionPlan(hub,scope,true),null);
 console.log('PASS: other-person evidence, confidence caps, actual recall, decision sources, revision, scope, rewind, isolated historical bootstrap');
+
+// Communication is a distinct topic; a single joke is not a stable trait.
+const jokePlan={otherEvidence:[{id:'j',messages:['我刚才是在开玩笑']}],otherProfile:[]};
+const jokeOp={action:'create',category:'communication',topic:'玩笑澄清',text:'这一次明确澄清是在开玩笑',kind:'observed',confidence:90,basis:'对方直接澄清',evidence:[{eventId:'j',quote:'我刚才是在开玩笑'},{eventId:'j',quote:'开玩笑'}]};
+const joke=parseOtherOps([jokeOp],jokePlan)[0];
+assert.equal(joke.confidence,60);
+assert.equal(joke.evidence.length,1);
+assert.equal(joke.category,'communication');

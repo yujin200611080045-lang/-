@@ -24,3 +24,9 @@ assert.equal(S.read(next,{...scope,branchId:'other'}).state.emotion.length,0);
 assert.equal(C.commit(next,scope,args,delta),next);
 assert.ok(S.read(C.commit(h,scope,args,{event_update:{importance:40}}),scope).events[0].audit.appraisalComparison.changes.every(x=>x.status==='omitted'));
 console.log('PASS: temporary projection, source validation, single commit, rollback, isolation');
+
+// New reflection-specific gain does not retroactively change historical events.
+const {axisStep}=await import('./cognitive-appraisal.mjs');
+assert.equal(axisStep(15,{delta:10,sourceIds:['e']},10,'relationships'),1.275);
+assert.equal(axisStep(15,{delta:10,sourceIds:['e']},11,'relationships'),3.4000000000000004);
+assert.equal(axisStep(15,{delta:10},11,'relationships'),1.275);

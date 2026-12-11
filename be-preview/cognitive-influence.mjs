@@ -1,5 +1,5 @@
 // Original retrieval of previous, observed appraisal paths. Candidate, never causal proof.
-import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=1';
+import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=2';
 const modules=new Set(['roleFoundation','personality','self','beliefs','otherProfile','memory','selfReviews','behaviorHabits','behaviorFeedback']);
 const validSource=s=>modules.has(s.module)&&s.sourceId&&s.status!=='contested'&&s.status!=='resolved';
 const identity=s=>JSON.stringify([s.module,s.sourceId,s.description]);
