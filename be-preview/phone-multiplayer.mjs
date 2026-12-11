@@ -3,7 +3,7 @@ const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;
 const field=(label,input)=>{const l=el('label',label);l.append(input);return l};
 const input=(value='',max=48)=>{const n=el('input');n.value=value;n.maxLength=max;return n};
 const kind=x=>x?.kind==='role'?'AI 角色':'玩家';
-export function createMultiplayer({shell,api,cards,generate,close,signOut}){
+export function createMultiplayer({shell,api,cards,generate,close,uidMode=false}){
  let root,timer,version=0,busy=false,loading=false,state,actorId,tab='discover',roomId,profiles=[],messages=[],query='',draft='',problem='',lastState=0,homeRooms=[],homeRoomId=null,homePresence=null;
  const active=v=>root?.isConnected&&v===version;
  const getActor=()=>state?.mine.find(x=>x.id===actorId);
@@ -45,7 +45,8 @@ export function createMultiplayer({shell,api,cards,generate,close,signOut}){
   catch(e){if(active(v))notice(e.message)}
   finally{if(active(v)){busy=false;if(!refreshAfter)render()}}
  }
- function person(x,extra){const row=el('div',undefined,'beMpPerson'),avatar=el('span',x.name?.slice(0,1)||'?', 'beMpAvatar'),info=el('div',undefined,'beMpInfo');info.append(el('strong',x.name),el('small',kind(x)+(x.bio?' · '+x.bio:'')));row.append(avatar,info);if(extra)row.append(extra);return row}
+ function person(x,extra){const row=el('div',undefined,'beMpPerson'),avatar=el('span',x.name?.slice(0,1)||'?', 'beMpAvatar'),info=el('div',undefined,'beMpInfo');info.append(el('strong',x.name),el('small',kind(x)+(x.uid?' · UID '+x.uid:'')+(x.bio?' · '+x.bio:'')));row.append(avatar,info);if(extra)row.append(extra);return row}
+ async function copyUid(uid){try{await navigator.clipboard.writeText(uid);notice('UID 已复制')}catch{const t=el('input');t.value=uid;t.readOnly=true;root?.append(t);t.focus();t.select();notice('请长按并复制 UID')}}
  function listEmpty(body,text){body.append(el('p',text,'beMpEmpty'))}
  function selectTab(t){if(busy)return;tab=t;roomId=null;homeRoomId=null;homePresence=null;homeRooms=[];draft='';messages=[];render();void refresh(version)}
  function profileEditor(body){
@@ -56,14 +57,14 @@ export function createMultiplayer({shell,api,cards,generate,close,signOut}){
    const existing=mine.find(x=>x.kind===c.kind&&(c.kind==='player'||x.localId===c.id));
    const form=el('form',undefined,'beMpForm'),name=input(existing?.name||c.name),bio=input(existing?.bio||'',240),discover=el('input');discover.type='checkbox';discover.checked=!!existing?.discoverable;
    const submit=el('button','保存公开档案');submit.type='submit';
-   form.append(el('strong',kind(c)+' · '+c.name));if(existing){const uid=el('small','公开编号：'+existing.id,'beMpHint');form.append(uid,button('复制编号',()=>navigator.clipboard.writeText(existing.id).then(()=>notice('编号已复制')).catch(()=>notice('请长按编号复制'))))}form.append(field('公开昵称',name),field('公开简介（可留空）',bio),field('允许被大厅搜索与申请好友',discover),submit);
+   form.append(el('strong',kind(c)+' · '+c.name));if(existing){const value=existing.uid||existing.id;const uid=el('small',(existing.uid?'UID：':'公开编号：')+value,'beMpHint');form.append(uid,button('复制 '+(existing.uid?'UID':'编号'),()=>copyUid(value)))}form.append(field('公开昵称',name),field('公开简介（可留空）',bio),field(uidMode?'允许他人通过 UID 搜索并申请好友':'允许被大厅搜索与申请好友',discover),submit);
    form.onsubmit=e=>{e.preventDefault();const payload={kind:c.kind,localId:c.id,name:name.value,bio:bio.value,discoverable:discover.checked};void action(()=>post('profile',payload))};body.append(form);
   }
  }
  function discover(body){
-  const form=el('form',undefined,'beMpSearch'),search=input(query,64);search.type='search';search.placeholder='搜索昵称或公开编号';
+  const form=el('form',undefined,'beMpSearch'),search=input(query,64);search.type='search';search.placeholder=uidMode?'输入好友的8位 UID':'搜索昵称或公开编号';if(uidMode){search.inputMode='numeric';search.maxLength=8;search.pattern='[0-9]{8}';search.required=true;}
   const submit=el('button','搜索');submit.type='submit';form.append(search,submit);form.onsubmit=e=>{e.preventDefault();query=search.value;void refresh(version)};body.append(form);
-  if(!profiles.length)listEmpty(body,'还没有找到已公开的身份。其他账号需要先在大厅的「档案」中开启公开。');
+  if(!profiles.length)listEmpty(body,uidMode?(query?'未找到已开放交友的 UID，请核对编号和对方的档案设置。':'输入好友的 UID 搜索；在「档案」开启 UID 交友后，其他人才能添加你。'):'还没有找到已公开的身份。其他账号需要先在大厅的「档案」中开启公开。');
   for(const p of profiles){const link=relations().find(x=>x.other.id===p.id);const b=button(link?.status==='accepted'?'聊天':link?'已申请':'加好友',()=>link?.status==='accepted'?openDm(p.id):action(()=>post('friend',{actor:actorId,target:p.id})));b.disabled=link?.status==='pending';body.append(person(p,b));}
  }
  function openDm(target){void action(async v=>{const r=await post('dm',{actor:actorId,target});if(active(v)){roomId=r.id;tab='rooms';messages=[];draft=''}})}
@@ -151,46 +152,15 @@ export function createMultiplayer({shell,api,cards,generate,close,signOut}){
  function render(){
   if(!root?.isConnected)return;
   root.replaceChildren();
-  const top=el('header',undefined,'beMpTop');top.append(button('‹ 桌面',close),el('h1','联机大厅'),button('刷新',()=>refresh(version)));root.append(top);if(signOut)root.append(button('切换联机账号',signOut));
+  const top=el('header',undefined,'beMpTop');top.append(button('‹ 桌面',close),el('h1','联机大厅'),button('刷新',()=>refresh(version)));root.append(top);
   const status=el('p',problem,'beMultiplayerStatus');status.setAttribute('role','status');root.append(status);
   if(!state){root.append(el('p',problem?'账号登录与原有聊天不受影响。':'正在连接联机服务…','beMpHint'));return}
   if(roomId){const body=el('section',undefined,'beMpBody beMpChat');root.append(body);chat(body);return}
   const who=el('select');who.setAttribute('aria-label','使用身份');for(const p of state.mine){const o=el('option',p.name+' · '+kind(p));o.value=p.id;o.selected=p.id===actorId;who.append(o)}who.onchange=()=>{if(busy){who.value=actorId;return}actorId=who.value;roomId=null;homeRoomId=null;homePresence=null;homeRooms=[];messages=[];draft='';render();void refresh(version)};
-  root.append(field('当前社交身份',who));
+  root.append(field('当前社交身份',who));const activeUid=getActor()?.uid;if(activeUid){const line=el('div',undefined,'beMpActions');line.append(el('span','我的 UID：'+activeUid),button('复制 UID',()=>copyUid(activeUid)));root.append(line);}
   const nav=el('nav',undefined,'beMpNav');for(const [id,label] of [['discover','大厅'],['friends','好友'],['rooms','会话'],['home','家园'],['profile','档案']]){const b=button(label,()=>selectTab(id));b.setAttribute('aria-pressed',String(tab===id||id==='rooms'&&tab==='create'));nav.append(b)}root.append(nav);
   const body=el('section',undefined,'beMpBody');root.append(body);
   ({discover,friends,rooms,home:homeVisits,profile:profileEditor,create:createRoom}[tab]||discover)(body);
  }
  return {mount(){stop();state=null;profiles=[];messages=[];draft='';roomId=null;problem='';lastState=0;homeRooms=[];homeRoomId=null;homePresence=null;root=el('div',undefined,'beMultiplayer');shell.replaceChildren(root);render();const v=version;void refresh(v);schedule(v)},unmount:stop};
-}
-
- 
-// Staging authorization is independent of the existing phone account and cloud saves.
-export function createAuthorizedMultiplayer(options,phoneAccountId){
- const {shell,close}=options,base='https://be-account-service-test.yujinai.workers.dev';
- const key='be-social-session-v1:'+encodeURIComponent(String(phoneAccountId));
- let token='',inner=null,epoch=0,active=false;
- const read=()=>{try{return localStorage.getItem(key)||''}catch{return ''}};
- const save=t=>{token=t;try{if(t)localStorage.setItem(key,t);else localStorage.removeItem(key)}catch{}};
- async function call(path,{method='GET',payload}={},session=token){
-  if(!['/register','/login','/session','/logout','/health'].includes(path)&&!path.startsWith('/social/'))throw Error('联机接口未开放');
-  const headers={};if(session)headers.Authorization='Bearer '+session;if(payload)headers['Content-Type']='application/json';
-  let res;try{res=await fetch(base+path,{method,headers,credentials:'omit',cache:'no-store',body:payload?JSON.stringify(payload):undefined,signal:AbortSignal.timeout(25000)})}catch{throw Error('联机服务暂时无法连接，请检查网络后重试')}
-  const data=await res.json().catch(()=>null);if(!res.ok||!data){const e=Error(data?.error||'联机服务暂时不可用');e.status=res.status;throw e}return data;
- }
- function valid(v){return active&&epoch===v}
- function gate(v,initial=''){
-  if(!valid(v))return;inner?.unmount();inner=null;
-  const root=el('section',undefined,'beMultiplayer');const head=el('header',undefined,'beMpTop');head.append(button('‹ 桌面',close),el('h1','联机大厅'));root.append(head);
-  root.append(el('p','首次使用需要购买激活码，已有联机账号可直接登录。不会替换原来的小手机账号或同步私人存档。','beMpHint'));
-  const form=el('form'),u=el('input'),p=el('input'),invite=el('input');u.name='username';u.autocomplete='username';u.autocapitalize='none';u.maxLength=32;u.required=true;p.name='password';p.type='password';p.autocomplete='current-password';p.required=true;p.minLength=8;p.maxLength=128;invite.name='invite';invite.autocomplete='one-time-code';invite.autocapitalize='characters';invite.spellcheck=false;invite.maxLength=8;
-  const codeField=field('购买激活码',invite),submit=el('button','登录'),toggle=button('使用激活码注册',()=>{register=!register;mode()});submit.type='submit';const status=el('p',initial,'beMultiplayerStatus');status.setAttribute('role','status');let register=false,busy=false;
-  function mode(){codeField.hidden=!register;codeField.style.display=register?'':'none';invite.disabled=!register;invite.required=register;p.autocomplete=register?'new-password':'current-password';submit.textContent=register?'注册并登录':'登录';toggle.textContent=register?'已有账号，去登录':'使用激活码注册'}
-  form.append(field('用户名（1–32 位）',u),field('密码（至少 8 位）',p),codeField,submit,toggle);root.append(form,status);shell.replaceChildren(root);mode();
-  form.onsubmit=async e=>{e.preventDefault();if(busy||!valid(v))return;busy=true;submit.disabled=toggle.disabled=true;status.textContent='正在连接…';try{const payload={username:u.value.trim(),password:p.value};if(register)payload.invite=invite.value.trim().toUpperCase();const result=await call(register?'/register':'/login',{method:'POST',payload},'');if(!valid(v))return;if(typeof result.token!=='string'||!result.token)throw Error('未取得联机会话');save(result.token);p.value='';invite.value='';open(v)}catch(e){if(valid(v))status.textContent=e.message}finally{busy=false;submit.disabled=toggle.disabled=false}};
- }
- async function open(v){if(!valid(v))return;const api=async(path,args)=>{try{return await call(path,args)}catch(e){if(e.status===401&&valid(v)){save('');gate(++epoch,'联机登录已过期，请重新登录')}throw e}};
-  inner=createMultiplayer({...options,api,signOut:async()=>{if(!valid(v)||!confirm('退出当前联机账号？原有小手机账号和存档不受影响。'))return;const t=token;save('');gate(++epoch);try{await call('/logout',{method:'POST'},t)}catch{}}});inner.mount();
- }
- return {mount(){this.unmount();active=true;const v=++epoch;token=read();if(!token){gate(v);return}const root=el('section',undefined,'beMultiplayer');root.append(button('‹ 桌面',close),el('p','正在验证联机账号…'));shell.replaceChildren(root);call('/session').then(()=>open(v)).catch(e=>{if(!valid(v))return;if(e.status===401)save('');gate(v,e.message)})},unmount(){active=false;epoch++;inner?.unmount();inner=null}};
 }
