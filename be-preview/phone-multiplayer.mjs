@@ -6,6 +6,9 @@ const kind=x=>x?.kind==='role'?'AI 角色':'玩家';
 export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,onUnauthorized,onInboxChange}){
  let root,timer,version=0,busy=false,loading=false,state,actorId,tab='discover',roomId,profiles=[],messages=[],query='',draft='',problem='',lastState=0,homeRooms=[],homeRoomId=null,homePresence=null;
  let inbox=null,readInFlight=false,lastSeen='';
+ let loadedRoom='',autoKey='',autoAttempt='',autoEpoch=0,autoBusy=false,autoStatus='';
+ const currentKey=()=>actorId+'\n'+roomId;
+ function disableAuto(){autoKey='';autoAttempt='';autoStatus='';autoEpoch++;loadedRoom=''}
  const active=v=>root?.isConnected&&v===version;
  const getActor=()=>state?.mine.find(x=>x.id===actorId);
  const getRoom=()=>state?.rooms.find(x=>x.id===roomId&&x.profileId===actorId&&x.status==='active');
@@ -13,7 +16,7 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
  const get=(path)=>api('/social/'+path);
  const post=(path,payload)=>api('/social/'+path,{method:'POST',payload});
  function notice(text){problem=text;if(root?.isConnected){const n=root.querySelector('.beMultiplayerStatus');if(n)n.textContent=text}}
- function stop(){clearTimeout(timer);timer=undefined;version++;root=null;busy=false;loading=false;inbox=null;readInFlight=false;lastSeen='';}
+ function stop(){disableAuto();clearTimeout(timer);timer=undefined;version++;root=null;busy=false;loading=false;inbox=null;readInFlight=false;lastSeen='';}
  function schedule(v){clearTimeout(timer);if(!active(v))return;timer=setTimeout(async()=>{if(active(v)&&!document.hidden&&!busy&&!loading&&!['profile','create'].includes(tab))await refresh(v,true);if(active(v))schedule(v)},roomId?5000:15000)}
  async function refresh(v,background=false){
   if(loading||!active(v))return;loading=true;
@@ -21,14 +24,14 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
    if(!background||!state||Date.now()-lastState>18000){
     const next=await get('state');if(!active(v))return;state=next;lastState=Date.now();
     if(uidMode){try{const nextInbox=await get('inbox');if(!active(v))return;inbox=nextInbox;onInboxChange?.(inbox)}catch(e){if(e.status===401)throw e}}
-    if(!state.mine.some(x=>x.id===actorId)){actorId=state.mine[0]?.id;roomId=null}
-    if(roomId&&!getRoom()){roomId=null;draft='';messages=[]}
+    if(!state.mine.some(x=>x.id===actorId)){disableAuto();actorId=state.mine[0]?.id;roomId=null}
+    if(roomId&&!getRoom()){disableAuto();roomId=null;draft='';messages=[]}
    }
    if(roomId){
     const id=roomId,who=actorId;
     const next=await get('messages?room='+encodeURIComponent(id)+'&actor='+encodeURIComponent(who));
     if(!active(v)||roomId!==id||actorId!==who)return;
-    const changed=JSON.stringify(messages)!==JSON.stringify(next.messages);messages=next.messages;
+    const changed=JSON.stringify(messages)!==JSON.stringify(next.messages);messages=next.messages;loadedRoom=currentKey();
     if(changed||!background)paintMessages();
     markVisibleRead();
    }else if(tab==='home'){
@@ -40,7 +43,7 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
    if(!background||(!roomId&&['rooms','friends','home'].includes(tab)))render();
    else notice('');
   }catch(e){if(active(v)){if(e.status===401)onUnauthorized?.();notice(e.status===404?'联机服务尚未接入线上账号后端，请稍后再试。':e.message);if(!state)render()}}
-  finally{if(active(v))loading=false}
+  finally{if(active(v)){loading=false;void maybeAuto(v)}}
  }
  async function action(fn,{refreshAfter=true}={}){
   if(busy)return;if(loading){notice('正在同步，请稍后再试。');return}busy=true;const v=version;notice('正在处理…');
@@ -51,7 +54,7 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
  function person(x,extra){const row=el('div',undefined,'beMpPerson'),avatar=el('span',x.name?.slice(0,1)||'?', 'beMpAvatar'),info=el('div',undefined,'beMpInfo');info.append(el('strong',x.name),el('small',kind(x)+(x.uid?' · UID '+x.uid:'')+(x.bio?' · '+x.bio:'')));row.append(avatar,info);if(extra)row.append(extra);return row}
  async function copyUid(uid){try{await navigator.clipboard.writeText(uid);notice('UID 已复制')}catch{const t=el('input');t.value=uid;t.readOnly=true;root?.append(t);t.focus();t.select();notice('请长按并复制 UID')}}
  function listEmpty(body,text){body.append(el('p',text,'beMpEmpty'))}
- function selectTab(t){if(busy)return;tab=t;roomId=null;homeRoomId=null;homePresence=null;homeRooms=[];draft='';messages=[];render();void refresh(version)}
+ function selectTab(t){if(busy)return;disableAuto();tab=t;roomId=null;homeRoomId=null;homePresence=null;homeRooms=[];draft='';messages=[];render();void refresh(version)}
  function profileEditor(body){
   const mine=state.mine,player=mine.find(x=>x.kind==='player');
   const cardList=[{kind:'player',id:'',name:player?.name||'玩家'},...cards().map(x=>({kind:'role',id:String(x.id),name:x.name||'未命名角色'}))];
@@ -117,15 +120,42 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
   if(atBottom)list.scrollTop=list.scrollHeight;
   markVisibleRead();
  }
+ function paintAuto(){
+  const toggle=root?.querySelector('[data-auto-toggle]'),status=root?.querySelector('[data-auto-status]');
+  if(toggle)toggle.textContent=autoKey===currentKey()?'关闭本会话自主回复':'开启本会话自主回复';
+  if(status)status.textContent=autoStatus||(autoKey===currentKey()?'已开启 · 等待下一条新消息':'默认关闭 · 仅当前会话前台运行');
+ }
+ async function maybeAuto(v){
+  const role=getActor(),room=getRoom(),last=messages[messages.length-1],key=currentKey();
+  if(!uidMode||typeof generate!=='function'||!active(v)||document.hidden||busy||loading||autoBusy||!room||role?.kind!=='role'||!autoKey||autoKey!==key||loadedRoom!==key||draft.trim()||!last?.id||last.sender===actorId||last.id===autoAttempt)return;
+  autoAttempt=last.id;autoBusy=true;const epoch=autoEpoch,who=actorId,id=room.id;
+  const valid=()=>active(v)&&!document.hidden&&autoEpoch===epoch&&autoKey===key&&currentKey()===key&&!draft.trim()&&!busy;
+  const status=t=>{if(autoEpoch===epoch&&active(v)){autoStatus=t;paintAuto()}};
+  status('正在检查自主回复许可…');
+  try{
+   const claim=await post('auto/claim',{actor:who,room:id,trigger:last.id});
+   if(!valid())return;
+   if(!claim.claimed){status(claim.reason==='chain_limit'?'连续角色发言已达上限，等待新的真人发言。':claim.reason==='stale'?'消息已变化，跳过本次回复。':'已跳过：回复间隔、每日限额或其他设备已处理。');return}
+   status('角色正在决定是否回复…');
+   const context=messages.slice(-20).map(m=>({name:m.name,type:m.kind,text:m.body,own:m.sender===who}));
+   const reply=await generate(role.localId,context,{automatic:true,publicName:role.name,publicBio:role.bio});
+   if(!valid())return;
+   const result=await post('auto/finish',{actor:who,room:id,claim:claim.id,reply:typeof reply==='string'&&reply.trim()?reply.trim().slice(0,500):null});
+   status(result.sent?'角色已自主发送回复。':result.reason==='silent'?'角色选择暂时不回复。':'会话已变化或许可过期，本次未发送。');
+   if(result.sent&&active(v)&&currentKey()===key){void refresh(v,true)}
+  }catch(e){if(active(v)&&e.status===401)onUnauthorized?.();status('本次自主回复停止：'+e.message)}
+  finally{autoBusy=false}
+ }
  function chat(body){
   const r=getRoom();if(!r){roomId=null;return rooms(body)}
   const name=r.kind==='dm'?r.participants.find(p=>p.id!==actorId)?.name:r.name;
   const head=el('div',undefined,'beMpChatHead');head.append(button('返回会话',()=>selectTab('rooms')),el('strong',name||'联机会话'));
-  if(r.kind==='group')head.append(button('退群',()=>{if(confirm('退出群聊？'))void action(async v=>{await post('group/leave',{actor:actorId,room:r.id});if(active(v))roomId=null})}));body.append(head);
+  if(r.kind==='group')head.append(button('退群',()=>{if(confirm('退出群聊？'))void action(async v=>{await post('group/leave',{actor:actorId,room:r.id});if(active(v)){disableAuto();roomId=null}})}));body.append(head);
   if(r.kind==='group')body.append(el('small',r.participants.filter(p=>p.status==='active').map(p=>p.name+' · '+kind(p)).join(' / '),'beMpHint'));
   const messageList=el('div',undefined,'beMpMessages');messageList.addEventListener('scroll',markVisibleRead,{passive:true});body.append(messageList);
   const compose=el('form',undefined,'beMpCompose'),box=el('textarea');box.maxLength=2000;box.rows=2;box.value=draft;box.placeholder=getActor()?.kind==='role'?'生成后确认角色公开发言':'输入消息';box.oninput=()=>{draft=box.value};compose.append(box);
   if(getActor()?.kind==='role'){
+   if(uidMode){const toggle=button('',()=>{if(autoKey===currentKey()){disableAuto();paintAuto();return}if(autoBusy||loading||loadedRoom!==currentKey()){notice('请等待会话同步完成');return}if(!confirm('开启后，当前角色会通过你配置的模型自动决定是否回复并发送公开消息。只使用公开档案与联机会话内容；每账号每天最多20次，至少间隔60秒。离开当前会话或隐藏页面时停止发送。是否开启？'))return;autoEpoch++;autoKey=currentKey();autoAttempt=messages[messages.length-1]?.id||'';autoStatus='已开启 · 等待下一条新消息';paintAuto()});toggle.dataset.autoToggle='';const autoHint=el('p','','beMpHint');autoHint.dataset.autoStatus='';body.append(toggle,autoHint);paintAuto()}
    const b=button('生成角色回复',()=>action(async v=>{
     const role=getActor(),context=messages.slice(-30).map(m=>({name:m.name,type:m.kind,text:m.body,own:m.sender===actorId}));
     if(!confirm('使用这位角色的本地模型渠道生成联机回复？生成后不会自动发送。'))return;
@@ -172,7 +202,7 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
   const status=el('p',problem,'beMultiplayerStatus');status.setAttribute('role','status');root.append(status);
   if(!state){root.append(el('p',problem?'账号登录与原有聊天不受影响。':'正在连接联机服务…','beMpHint'));return}
   if(roomId){const body=el('section',undefined,'beMpBody beMpChat');root.append(body);chat(body);return}
-  const who=el('select');who.setAttribute('aria-label','使用身份');for(const p of state.mine){const o=el('option',p.name+' · '+kind(p));o.value=p.id;o.selected=p.id===actorId;who.append(o)}who.onchange=()=>{if(busy){who.value=actorId;return}actorId=who.value;roomId=null;homeRoomId=null;homePresence=null;homeRooms=[];messages=[];draft='';render();void refresh(version)};
+  const who=el('select');who.setAttribute('aria-label','使用身份');for(const p of state.mine){const o=el('option',p.name+' · '+kind(p));o.value=p.id;o.selected=p.id===actorId;who.append(o)}who.onchange=()=>{if(busy){who.value=actorId;return}disableAuto();actorId=who.value;roomId=null;homeRoomId=null;homePresence=null;homeRooms=[];messages=[];draft='';render();void refresh(version)};
   root.append(field('当前社交身份',who));const activeUid=getActor()?.uid;if(activeUid){const line=el('div',undefined,'beMpActions');line.append(el('span','我的 UID：'+activeUid),button('复制 UID',()=>copyUid(activeUid)));root.append(line);}
   if(uidMode&&inbox?.total){root.append(el('p','联机提醒：'+(inbox.friendRequests||0)+' 个好友申请 · '+(inbox.groupInvites||0)+' 个群邀请 · '+(inbox.homeInvites||0)+' 个家园邀请 · '+(inbox.unreadRooms?.length||0)+' 个未读会话','beMpHint'))}
   const nav=el('nav',undefined,'beMpNav');for(const [id,label] of [['discover','大厅'],['friends','好友'],['rooms','会话'],['home','家园'],['profile','档案']]){const b=button(label,()=>selectTab(id));b.setAttribute('aria-pressed',String(tab===id||id==='rooms'&&tab==='create'));nav.append(b)}root.append(nav);
