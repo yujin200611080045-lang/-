@@ -3,7 +3,7 @@ import {mountImageSettings} from './phone-image-settings.mjs?v=1';
 import * as coupleMeals from './phone-couple-meals.mjs?v=1';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as snowflake from './phone-snowflake.mjs?v=1';
-import {createMultiplayer} from './phone-multiplayer.mjs?v=10';
+import {createMultiplayer} from './phone-multiplayer.mjs?v=11';
 import * as socialCognition from './phone-social-cognition.mjs?v=1';
 import {startSocialNotices} from './phone-social-notices.mjs?v=2';
 import * as offline from './phone-offline.mjs?v=1';
@@ -45,7 +45,7 @@ shell.style.display='block';
 shell.textContent='正在检查登录…';
 
 try {
- const {user,api,setToken,localOnly,mode}=await startPhoneAccount(shell);
+ const {user,api,setToken,localOnly,mode,getToken}=await startPhoneAccount(shell);
  let refreshImageBridge=()=>{};
  const imageService=createImageService({accountId:user.id,onChange:()=>refreshImageBridge()});
  refreshImageBridge=installMealImageBridge(window,imageService);
@@ -221,7 +221,17 @@ try {
  const revokeLocalSession=()=>{void tail.then(()=>{setToken(null);location.reload()})};
  const socialNotices=localOnly?startSocialNotices({shell,api,onUnauthorized:revokeLocalSession}):null;
  window.__beSocialCognition=socialCognition;
- window.__beCreateMultiplayer=options=>createMultiplayer({...options,api,uidMode:localOnly,onUnauthorized:localOnly?revokeLocalSession:undefined,onInboxChange:socialNotices?.update,onConsentChange:socialNotices?.setConsent});
+ const connectOwnerTest=!localOnly&&user.owner===true?async()=>{
+  const endpoint='https://be-account-service-test.yujinai.workers.dev';
+  const proof=getToken();if(!proof)throw Error('旧账号登录已过期，请先登录原账号');
+  const call=async(path,options)=>{let response;try{response=await fetch(endpoint+path,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(25000),...options})}catch{throw Error('暂时无法连接内测服务')};const data=await response.json().catch(()=>null);if(!response.ok||!data){const e=Error(data?.error||'内测服务尚未更新');e.status=response.status;throw e}return data};
+  const health=await call('/health',{method:'GET'});if(health.version<21||health.ownerTest!==true)throw Error('内测服务尚未完成升级，请刷新后重试');
+  const data=await call('/account/owner-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({proof})});
+  if(!/^[a-f0-9]{64}$/.test(data.token||'')||!/^\d{8}$/.test(data.uid||''))throw Error('内测身份验证失败');
+  const token=data.token; // Memory only. Never replace the legacy login token or storage account.
+  return (path,{method='GET',payload}={})=>{if(!path.startsWith('/social/'))throw Error('内测身份仅开放联机接口');return call(path,{method,headers:{Authorization:'Bearer '+token,...(payload?{'Content-Type':'application/json'}:{})},body:payload?JSON.stringify(payload):undefined})};
+ }:undefined;
+ window.__beCreateMultiplayer=options=>createMultiplayer({...options,api,uidMode:localOnly,onUnauthorized:localOnly?revokeLocalSession:undefined,onInboxChange:socialNotices?.update,onConsentChange:socialNotices?.setConsent,connectOwnerTest});
  window.__beLife=roleLife;
  window.__beCognitive={behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
  window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport};
