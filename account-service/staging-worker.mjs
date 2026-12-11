@@ -1,0 +1,468 @@
+// Generated staging bundle from the account and social modules. No credentials embedded.
+const {activationCode,codeDigest,digest,equal,passwordHash,randomHex}=(()=>{
+const bytes=x=>new TextEncoder().encode(x);
+const hex=array=>Array.from(new Uint8Array(array),x=>x.toString(16).padStart(2,'0')).join('');
+const randomHex=n=>hex(crypto.getRandomValues(new Uint8Array(n)));
+const digest=async x=>hex(await crypto.subtle.digest('SHA-256',bytes(x)));
+const codeDigest=async(key,code)=>{
+ const k=await crypto.subtle.importKey('raw',bytes(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ return hex(await crypto.subtle.sign('HMAC',k,bytes(code)));
+};
+function equal(a,b){
+ if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;
+ let mismatch=0;for(let i=0;i<a.length;i++)mismatch|=a.charCodeAt(i)^b.charCodeAt(i);return mismatch===0;
+}
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function activationCode(){return Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>alphabet[n&31]).join('')}
+async function passwordHash(password,salt){
+ const key=await crypto.subtle.importKey('raw',bytes(password),'PBKDF2',false,['deriveBits']);
+ return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:bytes(salt),iterations:100000},key,256));
+}
+
+return {activationCode,codeDigest,digest,equal,passwordHash,randomHex};})();
+const {adminHtml,resetHtml}=(()=>{
+const adminHtml=String.raw`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>小手机 · 购买授权</title><style>
+:root{font-family:system-ui,-apple-system,sans-serif;color:#26332e;background:#f5f8f5}*{box-sizing:border-box}body{max-width:1050px;margin:auto;padding:24px 18px 70px}h1{font-size:28px;letter-spacing:-1px}h2{font-size:18px;margin-top:0}p,small{line-height:1.6;color:#65726a}button,input,textarea,select{font:inherit;border:1px solid #dce5df;border-radius:10px;padding:10px;color:inherit;background:white}button{cursor:pointer}button.primary{background:#345d48;color:white;border-color:transparent}button.danger{color:#a53c3c}button:disabled{opacity:.5;cursor:not-allowed}section{background:white;border:1px solid #e4eae5;border-radius:18px;padding:18px;margin:18px 0}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row input[type=search]{flex:1;min-width:160px}textarea{width:100%;min-height:110px;resize:vertical}.totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.metric{padding:14px;background:#f3f7f4;border-radius:12px}.metric strong{font-size:26px;display:block;margin-top:5px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:740px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #edf0ed;font-size:14px;overflow-wrap:anywhere}th{color:#65726a;font-weight:500}td:first-child{width:35px}#status{min-height:1.6em;white-space:pre-wrap}pre{overflow:auto;white-space:pre-wrap;background:#f3f7f4;padding:12px;border-radius:12px}label{font-size:14px}#gate{max-width:440px;margin:90px auto}#gate input{width:100%;margin-bottom:12px}@media(max-width:600px){.totals{grid-template-columns:repeat(2,1fr)}h1{font-size:23px}}
+</style></head><body><main><section id="gate"><h1>购买授权管理</h1><p>仅限管理员。管理员凭证仅用于本次会话，不会保存在浏览器中。</p><form id="sign"><label for="token">管理员凭证</label><input id="token" type="password" required autocomplete="off"><button class="primary">登录后台</button></form></section><div id="panel" hidden><header class="row"><h1>小手机 · 购买授权</h1><button id="logout">退出管理</button></header><div id="totals" class="totals"></div><section><h2>批量登记订单</h2><p>每行一笔订单，格式为订单号、购买人备注（备注可省略）。可粘贴订单号列表或导入 CSV。重复的订单不会产生新授权。</p><input type="file" id="csv" accept=".csv,.txt,text/csv,text/plain"><textarea id="orders" placeholder="BE20260001,玩家备注&#10;BE20260002,玩家备注"></textarea><div class="row"><button id="import" class="primary">登记并生成专属激活码</button></div><pre id="codes" hidden></pre><button id="download" hidden>下载本次激活码 CSV</button></section><section><h2>购买账号</h2><div class="row"><input type="search" id="search" placeholder="订单号、购买人、用户名、UID"><select id="filter"><option value="">全部状态</option><option value="pending">待激活</option><option value="active">已授权</option><option value="frozen">已冻结</option><option value="refunded">已退款</option></select><button id="refresh">查询</button></div><p>选中需要管理的订单，再执行批量操作。</p><div class="row"><button data-act="reissue">重发激活码</button><button data-act="freeze">冻结</button><button class="danger" data-act="refund">退款撤销</button><button data-act="restore">恢复</button><button data-act="reset">重置密码</button><button data-act="disable-social">暂停联机</button><button data-act="enable-social">恢复联机</button></div><div class="scroll"><table><thead><tr><th><input type="checkbox" id="all" aria-label="选择本页全部"></th><th>订单号 / 购买人</th><th>账号</th><th>授权状态</th><th>联机</th><th>最近登录</th></tr></thead><tbody id="rows"></tbody></table></div><div class="row"><button id="previous">上一页</button><button id="next">下一页</button></div></section></div><p id="status" role="status"></p></main><script>
+const $=id=>document.getElementById(id);let token='',offset=0,next=null,issued=[],busy=false;
+const status=s=>$('status').textContent=s;
+const labels={pending:'待激活',active:'已授权',frozen:'已冻结',refunded:'已退款'};
+const element=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
+async function api(path,body){const r=await fetch('/admin/api/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'请求失败');return d}
+function time(n){return n?new Date(n).toLocaleString('zh-CN'):'—'}
+function displayCodes(rows){issued=rows.filter(r=>r.activationCode||r.resetCode);const text=rows.map(r=>(r.orderNo||r.id)+': '+(r.activationCode?'激活码 '+r.activationCode+(r.activationLink?' · '+r.activationLink:''):r.resetCode?'重置码 '+r.resetCode:r.error||r.existing?'已登记或处理：'+(r.error||r.status):'完成')).join('\n');$('codes').textContent=text;$('codes').hidden=!rows.length;$('download').hidden=!issued.length}
+async function load(){const data=await api('orders?q='+encodeURIComponent($('search').value)+'&status='+encodeURIComponent($('filter').value)+'&offset='+offset);next=data.next;$('totals').replaceChildren();for(const [id,label] of Object.entries(labels)){const tile=element('div',label);tile.className='metric';tile.append(element('strong',data.totals.find(r=>r.status===id)?.count||0));$('totals').append(tile)}$('rows').replaceChildren();$('all').checked=false;for(const row of data.rows){const tr=element('tr','');const check=document.createElement('input');check.type='checkbox';check.value=row.id;const td=element('td','');td.append(check);tr.append(td);for(const value of [row.order_no+(row.buyer_ref?' · '+row.buyer_ref:''),row.username?row.username+' / '+row.account_id:'未绑定',labels[row.status],row.social_enabled?'允许':'暂停',time(row.last_login)])tr.append(element('td',value));$('rows').append(tr)}$('previous').disabled=offset===0;$('next').disabled=next===null;status('共显示 '+data.rows.length+' 条记录')}
+async function act(fn){if(busy)return;busy=true;status('正在处理…');try{await fn()}catch(e){status(e.message)}finally{busy=false}}
+$('sign').onsubmit=e=>{e.preventDefault();act(async()=>{token=$('token').value;try{await load();$('token').value='';$('gate').hidden=true;$('panel').hidden=false}catch(e){token='';throw e}})};
+$('logout').onclick=()=>{token='';issued=[];$('token').value='';$('orders').value='';$('rows').replaceChildren();$('codes').replaceChildren();$('codes').hidden=true;$('download').hidden=true;$('panel').hidden=true;$('gate').hidden=false;status('已退出')};
+$('csv').onchange=async()=>{const f=$('csv').files[0];if(f&&f.size<=1000000)$('orders').value=await f.text();else status('文件过大或无法读取')};
+function parseCsv(text){const rows=[];let row=[],value='',quoted=false;for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'){if(quoted&&text[i+1]==='"'){value+='"';i++}else quoted=!quoted}else if(!quoted&&ch===','){row.push(value);value=''}else if(!quoted&&(ch==='\n'||ch==='\r')){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(value);if(row.some(v=>v.trim()))rows.push(row);row=[];value=''}else value+=ch}if(quoted)throw Error('CSV 引号不完整');row.push(value);if(row.some(v=>v.trim()))rows.push(row);if(/^(订单号|order_no|orderNo)$/i.test(rows[0]?.[0]?.trim()))rows.shift();return rows.map(r=>({orderNo:r[0]?.trim(),buyerRef:r[1]?.trim()||''}))}
+$('import').onclick=()=>act(async()=>{const rows=parseCsv($('orders').value.replace(/^\uFEFF/,''));if(!rows.length)throw Error('请输入订单');if(!confirm('登记 '+rows.length+' 笔订单？'))return;let results=[];for(let i=0;i<rows.length;i+=10){const d=await api('import',{orders:rows.slice(i,i+10)});results.push(...d.issued);displayCodes(results)}offset=0;await load();status('登记处理完成：'+results.length+' 笔；请保存本次新生成的激活码。')});
+$('download').onclick=()=>{const esc=x=>'"'+String(x||'').replace(/"/g,'""')+'"';const safe=x=>/^[=+\-@]/.test(String(x))?"'"+x:x;const csv='\uFEFF订单号,激活码,重置码,激活链接\n'+issued.map(x=>[safe(x.orderNo),x.activationCode,x.resetCode,x.activationLink].map(esc).join(',')).join('\n');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='小手机-本次授权码.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('all').onchange=()=>document.querySelectorAll('#rows input[type=checkbox]').forEach(c=>c.checked=$('all').checked);
+for(const b of document.querySelectorAll('[data-act]'))b.onclick=()=>act(async()=>{const ids=[...document.querySelectorAll('#rows input:checked')].map(c=>c.value);if(!ids.length)throw Error('请选择订单');if(!confirm('对 '+ids.length+' 笔订单执行「'+b.textContent+'」？'))return;let records=[];for(let i=0;i<ids.length;i+=10){const d=await api('action',{ids:ids.slice(i,i+10),action:b.dataset.act});records.push(...d.records);displayCodes(records)}await load();status('管理操作已处理。')});
+$('refresh').onclick=()=>act(async()=>{offset=0;await load()});$('filter').onchange=$('refresh').onclick;$('previous').onclick=()=>act(async()=>{offset=Math.max(0,offset-100);await load()});$('next').onclick=()=>act(async()=>{if(next!==null){offset=next;await load()}});
+</script></body></html>`;
+const resetHtml=String.raw`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>小手机 · 重置密码</title><style>body{font-family:system-ui;max-width:420px;margin:60px auto;padding:18px}label,input,button{display:block;width:100%;box-sizing:border-box;margin:10px 0;font:inherit}input,button{padding:12px;border:1px solid #ddd;border-radius:9px}</style><h1>重置密码</h1><p>使用管理员提供的一次性重置码。</p><form id="f"><label>重置码<input name="code" required maxlength="8" autocomplete="one-time-code"></label><label>新密码<input name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password"></label><button>确认重置</button></form><p id="status" role="status"></p><script>const f=document.getElementById('f');f.onsubmit=async e=>{e.preventDefault();const s=document.getElementById('status');try{const r=await fetch('/password-reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(f)))});const d=await r.json();if(!r.ok)throw Error(d.error);f.reset();s.textContent='密码已重置，请返回小手机重新登录。'}catch(e){s.textContent=e.message}};</script></html>`;
+
+return {adminHtml,resetHtml};})();
+const {homeVisitRoute}=(()=>{
+// Temporary read-only visit transport, independent of private island saves.
+const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
+const json=data=>Response.json(data,{headers:{'Cache-Control':'no-store'}});
+const ident=(value)=>{if(typeof value!=='string'||!value||value.length>180)fail(400,'身份或房间编号无效');return value};
+const ttl=60*60*1000, online=45000, maxMembers=8;
+const cleanPose=value=>{
+ if(!value||typeof value!=='object'||Array.isArray(value))fail(400,'位置无效');
+ const {x,z,feet,yaw}=value;
+ if(![x,z,feet,yaw].every(Number.isFinite)||Math.abs(x)>10000||Math.abs(z)>10000||Math.abs(feet)>10000||Math.abs(yaw)>Math.PI*8)fail(400,'位置无效');
+ return {x,z,feet,yaw};
+};
+async function homeVisitRoute({request,path,b,url,db,actor,profile,requireFriend,now,isOwnerAllowed}){
+ const q=(sql,...v)=>db.prepare(sql).bind(...v),one=async(sql,...v)=>q(sql,...v).first(),all=async(sql,...v)=>(await q(sql,...v).all()).results,run=async(sql,...v)=>q(sql,...v).run();
+ const get=request.method==='GET', who=await actor(ident(get?url.searchParams.get('actor'):b.actor));
+ const allowed=async(id)=>{if(!isOwnerAllowed)return;const p=await profile(id);if(!await isOwnerAllowed(p.owner_id))fail(403,'该身份的联机权限已关闭')};
+ const room=async(id)=>{const r=await one('SELECT * FROM home_visit_rooms WHERE id=? AND expires_at>?',ident(id),now);if(!r)fail(404,'来访房间已经关闭或过期');await allowed(r.host_id);return r};
+ const hostOnly=r=>{if(r.host_id!==who.id)fail(403,'仅岛主可操作')};
+ const membership=async(r,{pending=false}={})=>{
+  const m=await one('SELECT * FROM home_visit_members WHERE room_id=? AND profile_id=?',r.id,who.id);
+  if(!m||!(m.status==='accepted'||pending&&m.status==='invited'))fail(403,'尚未获得岛主邀请');
+  if(r.host_id!==who.id)await requireFriend(r.host_id,who.id);
+  return m;
+ };
+ if(get&&path==='/social/home/state'){
+  const rows=await all("SELECT r.id,r.host_id,r.expires_at,p.name host_name,m.status FROM home_visit_members m JOIN home_visit_rooms r ON r.id=m.room_id JOIN social_profiles p ON p.id=r.host_id WHERE m.profile_id=? AND m.status IN ('invited','accepted') AND r.expires_at>? ORDER BY r.expires_at DESC LIMIT 50",who.id,now);
+  const rooms=[];
+  for(const r of rows){if(r.host_id!==who.id){try{await allowed(r.host_id);await requireFriend(r.host_id,who.id)}catch(e){if(e.status===403)continue;throw e;}}rooms.push({id:r.id,host:r.host_id,hostName:r.host_name,status:r.status,expiresAt:r.expires_at})}
+  return json({rooms});
+ }
+ if(!get&&path==='/social/home/open'){
+  await run('DELETE FROM home_visit_rooms WHERE host_id=? AND expires_at<=?',who.id,now);
+  await run('INSERT OR IGNORE INTO home_visit_rooms(id,host_id,expires_at) VALUES(?,?,?)','h:'+crypto.randomUUID(),who.id,now+ttl);
+  const r=await one('SELECT * FROM home_visit_rooms WHERE host_id=?',who.id);
+  await run("INSERT OR IGNORE INTO home_visit_members(room_id,profile_id,status) VALUES(?,?,'accepted')",r.id,who.id);
+  return json({id:r.id,expiresAt:r.expires_at});
+ }
+ const r=await room(get?url.searchParams.get('room'):b.room);
+ if(!get&&path==='/social/home/invite'){
+  hostOnly(r);const target=await profile(ident(b.target));
+  if(target.id===who.id)fail(400,'不能邀请自己');
+  await allowed(target.id);await requireFriend(who.id,target.id);
+  const existing=await one('SELECT status FROM home_visit_members WHERE room_id=? AND profile_id=?',r.id,target.id);
+  if(existing?.status==='accepted'||existing?.status==='invited')return json({ok:true});
+  const result=await run("INSERT INTO home_visit_members(room_id,profile_id,status) SELECT ?,?,'invited' WHERE (SELECT COUNT(*) FROM home_visit_members WHERE room_id=? AND status!='declined')<? ON CONFLICT(room_id,profile_id) DO UPDATE SET status='invited',pose=NULL,seen_at=0 WHERE home_visit_members.status='declined'",r.id,target.id,r.id,maxMembers);
+  if(!result.meta.changes)fail(409,'来访人数已达上限');
+  return json({ok:true});
+ }
+ if(!get&&path==='/social/home/respond'){
+  if(typeof b.accept!=='boolean'||r.host_id===who.id)fail(400,'邀请操作无效');
+  await membership(r,{pending:true});
+  const result=await run("UPDATE home_visit_members SET status=?,pose=NULL,seen_at=0 WHERE room_id=? AND profile_id=? AND status='invited'",b.accept?'accepted':'declined',r.id,who.id);
+  if(!result.meta.changes)fail(409,'邀请已处理');
+  return json({ok:true});
+ }
+ if(!get&&path==='/social/home/close'){
+  hostOnly(r);await run('DELETE FROM home_visit_rooms WHERE id=?',r.id);return json({ok:true});
+ }
+ if(!get&&path==='/social/home/revoke'){
+  hostOnly(r);const target=ident(b.target);if(target===who.id)fail(400,'不能移除岛主');
+  await run("UPDATE home_visit_members SET status='declined',pose=NULL,seen_at=0 WHERE room_id=? AND profile_id=?",r.id,target);return json({ok:true});
+ }
+ if(!get&&path==='/social/home/leave'){
+  if(r.host_id===who.id)fail(400,'岛主请关闭来访房间');
+  await membership(r,{pending:true});
+  await run("UPDATE home_visit_members SET status='declined',pose=NULL,seen_at=0 WHERE room_id=? AND profile_id=?",r.id,who.id);return json({ok:true});
+ }
+ const m=await membership(r);
+ if(!get&&path==='/social/home/pose'){
+  const pose=cleanPose(b.pose);
+  if(now-m.seen_at<3000)fail(429,'位置同步过于频繁');
+  const updated=await run("UPDATE home_visit_members SET pose=?,seen_at=? WHERE room_id=? AND profile_id=? AND status='accepted' AND seen_at<=?",JSON.stringify(pose),now,r.id,who.id,now-3000);
+  if(!updated.meta.changes)fail(409,'来访状态已变化');return json({ok:true});
+ }
+ if(get&&path==='/social/home/presence'){
+  const rows=await all("SELECT m.profile_id id,p.name,p.kind,m.status,m.pose,m.seen_at FROM home_visit_members m JOIN social_profiles p ON p.id=m.profile_id WHERE m.room_id=? AND m.status IN ('accepted','invited') LIMIT ?",r.id,maxMembers);
+  const participants=[];
+  for(const p of rows){
+   if(p.id!==r.host_id){try{await allowed(p.id);await requireFriend(r.host_id,p.id)}catch(e){if(e.status===403)continue;throw e;}}
+   if(p.status==='invited'&&who.id!==r.host_id)continue;
+   const active=p.status==='accepted'&&p.pose&&p.seen_at>now-online;
+   participants.push({id:p.id,name:p.name,kind:p.kind,status:p.status,online:!!active,pose:active?JSON.parse(p.pose):null});
+  }
+  return json({host:r.host_id,participants,expiresAt:r.expires_at});
+ }
+ fail(404,'未知家园联机接口');
+}
+
+return {homeVisitRoute};})();
+const {socialRoute}=(()=>{
+// Integrate after existing account session verification. Never trusts client-supplied owner IDs.
+const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
+const str=(x,max,label,{empty=false}={})=>{
+ if(typeof x!=='string'||x.trim().length>max||(!empty&&!x.trim()))fail(400,label+'无效');
+ return x.trim();
+};
+const pair=(a,b)=>[a,b].sort();
+const pub=x=>({id:x.id,kind:x.kind,name:x.name,bio:x.bio,discoverable:!!x.discoverable});
+const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
+async function socialRoute(request,db,user,{isOwnerAllowed}={}){
+ try{
+  if(!user?.id||typeof user.username!=='string')fail(401,'请重新登录');
+  const owner=String(user.id), player='p:'+owner, now=Date.now();
+  const q=(sql,...values)=>db.prepare(sql).bind(...values);
+  const one=async(sql,...v)=>await q(sql,...v).first();
+  const all=async(sql,...v)=>(await q(sql,...v).all()).results;
+  const run=async(sql,...v)=>await q(sql,...v).run();
+  const profile=async(id)=>{const x=await one('SELECT * FROM social_profiles WHERE id=?',id);if(!x)fail(404,'身份不存在');return x};
+  const actor=async(id)=>{const x=await profile(str(id,180,'身份'));if(x.owner_id!==owner)fail(403,'不能使用其他账号的身份');return x};
+  const friend=async(a,b)=>await one('SELECT * FROM social_friends WHERE a=? AND b=?',...pair(a,b));
+  const requireFriend=async(a,b)=>{if((await friend(a,b))?.status!=='accepted')fail(403,'需要先成为好友')};
+  const member=async(room,id)=>{const m=await one('SELECT * FROM social_members WHERE room_id=? AND profile_id=?',room,id);if(m?.status!=='active')fail(403,'不是该会话成员');return m};
+  const roomFor=async(id)=>{const r=await one('SELECT * FROM social_rooms WHERE id=?',str(id,180,'会话'));if(!r)fail(404,'会话不存在');return r};
+  const url=new URL(request.url), path=url.pathname.replace(/\/$/,'');
+  if(!path.startsWith('/social/'))fail(404,'未知接口');
+  if(!['GET','POST'].includes(request.method))fail(405,'不支持该请求');
+  // Do not auto-publish username. Initial display name is private until the user enables discovery.
+  await run("INSERT OR IGNORE INTO social_profiles(id,owner_id,kind,local_id,name,updated_at) VALUES(?,?,'player','',?,?)",player,owner,'玩家',now);
+  let b={};
+  if(request.method==='POST'){
+   const raw=await request.text();
+   if(raw.length>16000)fail(413,'内容过长');
+   try{b=JSON.parse(raw)}catch{fail(400,'请求格式错误')}
+   if(!b||Array.isArray(b)||typeof b!=='object')fail(400,'请求格式错误');
+  }
+  if(path.startsWith('/social/home/'))return await homeVisitRoute({request,path,b,url,db,actor,profile,requireFriend,now,isOwnerAllowed});
+  if(request.method==='GET'&&path==='/social/state'){
+   const mine=(await all('SELECT * FROM social_profiles WHERE owner_id=? ORDER BY kind,name',owner)).map(x=>({...pub(x),localId:x.local_id}));
+   const links=await all('SELECT f.*, a.name an,a.kind ak,a.bio ab,b.name bn,b.kind bk,b.bio bb FROM social_friends f JOIN social_profiles a ON a.id=f.a JOIN social_profiles b ON b.id=f.b WHERE (a.owner_id=? OR b.owner_id=?) AND f.status!=\'declined\' ORDER BY f.updated_at DESC LIMIT 300',owner,owner);
+   const conversations=await all("SELECT r.*,m.profile_id,m.status,m.joined_at FROM social_members m JOIN social_rooms r ON r.id=m.room_id JOIN social_profiles p ON p.id=m.profile_id WHERE p.owner_id=? AND m.status IN ('active','invited') ORDER BY r.created_at DESC LIMIT 300",owner);
+   const rooms=[];
+   for(const r of conversations){
+    const participants=await all("SELECT p.id,p.kind,p.name,m.status FROM social_members m JOIN social_profiles p ON p.id=m.profile_id WHERE m.room_id=? AND m.status!='left' ORDER BY p.name",r.id);
+    rooms.push({id:r.id,kind:r.kind,name:r.name,profileId:r.profile_id,status:r.status,participants});
+   }
+   return json({mine,links:links.map(f=>({a:{id:f.a,name:f.an,kind:f.ak,bio:f.ab},b:{id:f.b,name:f.bn,kind:f.bk,bio:f.bb},requester:f.requester,status:f.status})),rooms});
+  }
+  if(request.method==='GET'&&path==='/social/search'){
+   const term=str(url.searchParams.get('q')??'',64,'搜索词',{empty:true}).toLowerCase();
+   const like='%'+term.replace(/[\\%_]/g,m=>'\\'+m)+'%';
+   const rows=await all("SELECT * FROM social_profiles WHERE discoverable=1 AND owner_id!=? AND (lower(name) LIKE ? ESCAPE '\\' OR lower(id)=?) ORDER BY name,id LIMIT 50",owner,like,term);
+   return json({profiles:rows.map(pub)});
+  }
+  if(request.method==='POST'&&path==='/social/profile'){
+   const kind=b.kind;
+   if(!['player','role'].includes(kind))fail(400,'身份类型无效');
+   const localId=kind==='player'?'':str(b.localId,128,'角色编号');
+   const name=str(b.name,48,'展示名称'),bio=str(b.bio??'',240,'公开简介',{empty:true});
+   if(typeof b.discoverable!=='boolean')fail(400,'公开设置无效');
+   const id=kind==='player'?player:'r:'+crypto.randomUUID();
+   const old=await one('SELECT id FROM social_profiles WHERE owner_id=? AND kind=? AND local_id=?',owner,kind,localId);
+   if(!old&&kind==='role'&&(await one("SELECT COUNT(*) n FROM social_profiles WHERE owner_id=? AND kind='role'",owner)).n>=50)fail(429,'公开身份数量已达上限');
+   await run('INSERT INTO social_profiles(id,owner_id,kind,local_id,name,bio,discoverable,updated_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(owner_id,kind,local_id) DO UPDATE SET name=excluded.name,bio=excluded.bio,discoverable=excluded.discoverable,updated_at=excluded.updated_at',id,owner,kind,localId,name,bio,+b.discoverable,now);
+   return json({ok:true});
+  }
+  if(request.method==='POST'&&path==='/social/friend'){
+   const a=await actor(b.actor),t=await profile(str(b.target,180,'好友'));
+   if(a.id===t.id||!t.discoverable)fail(403,'该身份未开放交友');
+   const edge=await friend(a.id,t.id);
+   if(edge?.status==='accepted'||edge?.status==='pending')return json({ok:true});
+   if(edge&&now-edge.updated_at<60000)fail(429,'请稍后再申请');
+   if((await one("SELECT COUNT(*) n FROM social_friends WHERE requester=? AND status='pending'",a.id)).n>=50)fail(429,'待处理申请过多');
+   await run("INSERT INTO social_friends(a,b,requester,status,updated_at) VALUES(?,?,?,'pending',?) ON CONFLICT(a,b) DO UPDATE SET requester=excluded.requester,status='pending',updated_at=excluded.updated_at WHERE social_friends.status='declined'",...pair(a.id,t.id),a.id,now);
+   return json({ok:true});
+  }
+  if(request.method==='POST'&&path==='/social/friend/respond'){
+   const a=await actor(b.actor),t=await profile(str(b.target,180,'好友'));
+   if(typeof b.accept!=='boolean')fail(400,'操作无效');
+   const result=await run("UPDATE social_friends SET status=?,updated_at=? WHERE a=? AND b=? AND requester=? AND status='pending'",b.accept?'accepted':'declined',now,...pair(a.id,t.id),t.id);
+   if(!result.meta.changes)fail(409,'申请已处理或不存在');
+   return json({ok:true});
+  }
+  if(request.method==='POST'&&path==='/social/friend/remove'){
+   const a=await actor(b.actor),t=await profile(str(b.target,180,'好友'));
+   await run("UPDATE social_friends SET status='declined',updated_at=? WHERE a=? AND b=? AND status!='declined'",now,...pair(a.id,t.id));
+   return json({ok:true});
+  }
+  if(request.method==='POST'&&path==='/social/dm'){
+   const a=await actor(b.actor),t=await profile(str(b.target,180,'好友'));
+   await requireFriend(a.id,t.id);
+   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(pair(a.id,t.id))));
+   const id='d:'+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+   await db.batch([q("INSERT OR IGNORE INTO social_rooms VALUES(?,'dm','',?,?)",id,a.id,now),...pair(a.id,t.id).map(x=>q("INSERT OR IGNORE INTO social_members VALUES(?,?,'active',?)",id,x,now))]);
+   return json({id});
+  }
+  if(request.method==='POST'&&path==='/social/group'){
+   const a=await actor(b.actor),name=str(b.name,48,'群名称');
+   if(!Array.isArray(b.targets)||b.targets.length<1||b.targets.length>20)fail(400,'请选择1至20位好友');
+   const targets=[...new Set(b.targets.map(x=>str(x,180,'成员')))];
+   if(targets.includes(a.id))fail(400,'不能邀请自己');
+   for(const id of targets)await requireFriend(a.id,id);
+   const id='g:'+crypto.randomUUID();
+   await db.batch([q("INSERT INTO social_rooms VALUES(?,'group',?,?,?)",id,name,a.id,now),q("INSERT INTO social_members VALUES(?,?,'active',?)",id,a.id,now),...targets.map(t=>q("INSERT INTO social_members VALUES(?,?,'invited',0)",id,t))]);
+   return json({id});
+  }
+  if(request.method==='POST'&&path==='/social/group/respond'){
+   const a=await actor(b.actor),r=await roomFor(b.room);
+   if(r.kind!=='group'||typeof b.accept!=='boolean')fail(400,'操作无效');
+   const result=await run("UPDATE social_members SET status=?,joined_at=? WHERE room_id=? AND profile_id=? AND status='invited'",b.accept?'active':'left',now,r.id,a.id);
+   if(!result.meta.changes)fail(409,'邀请已处理或不存在');
+   return json({ok:true});
+  }
+  if(request.method==='POST'&&path==='/social/group/leave'){
+   const a=await actor(b.actor),r=await roomFor(b.room);
+   if(r.kind!=='group')fail(400,'不是群聊');
+   await run("UPDATE social_members SET status='left' WHERE room_id=? AND profile_id=? AND status='active'",r.id,a.id);
+   return json({ok:true});
+  }
+  if(path==='/social/messages'){
+   const a=await actor(request.method==='GET'?url.searchParams.get('actor'):b.actor);
+   const r=await roomFor(request.method==='GET'?url.searchParams.get('room'):b.room);
+   const m=await member(r.id,a.id);
+   if(request.method==='GET'){
+    const rows=await all('SELECT s.id,s.sender,p.name,p.kind,s.body,s.sent_at FROM social_messages s JOIN social_profiles p ON p.id=s.sender WHERE s.room_id=? AND s.sent_at>=? ORDER BY s.sent_at DESC,s.id DESC LIMIT 100',r.id,m.joined_at);
+    return json({messages:rows.reverse()});
+   }
+   if(r.kind==='dm'){
+    const others=await all('SELECT profile_id FROM social_members WHERE room_id=? AND profile_id!=?',r.id,a.id);
+    if(others.length!==1)fail(409,'会话异常');
+    await requireFriend(a.id,others[0].profile_id);
+   }
+   const body=str(b.body,2000,'消息'),clientId=str(b.clientId,128,'消息编号');
+   const old=await one('SELECT id FROM social_messages WHERE room_id=? AND sender=? AND client_id=?',r.id,a.id,clientId);
+   if(old)return json({id:old.id});
+   if((await one('SELECT COUNT(*) n FROM social_messages WHERE sender=? AND sent_at>?',a.id,now-60000)).n>=60)fail(429,'消息过于频繁，请稍后再试');
+   const id=crypto.randomUUID();
+   // Recheck membership within insert so a concurrent leave cannot send.
+   await run("INSERT OR IGNORE INTO social_messages SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM social_members WHERE room_id=? AND profile_id=? AND status='active')",id,r.id,a.id,body,now,clientId,r.id,a.id);
+   const saved=await one('SELECT id FROM social_messages WHERE room_id=? AND sender=? AND client_id=?',r.id,a.id,clientId);
+   if(!saved)fail(403,'会话已退出');
+   return json({id:saved.id});
+  }
+  fail(404,'未知接口');
+ }catch(e){return json({error:e.status?e.message:'社交服务暂时不可用'},e.status||500)}
+}
+
+return {socialRoute};})();
+const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
+const DAY=86400000, SESSION_TTL=30*DAY, CODE_TTL=30*DAY;
+const json=(o,status=200)=>Response.json(o,{status,headers:{'Cache-Control':'no-store'}});
+const html=s=>new Response(s,{headers:{'Content-Type':'text/html; charset=UTF-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});
+const username=x=>{if(typeof x!=='string'||!/^[\p{L}\p{N}_.-]{3,32}$/u.test(x.normalize('NFKC')))fail(400,'用户名需为 3–32 位字母、数字、汉字或 _.-');return x.normalize('NFKC')};
+const pass=x=>{if(typeof x!=='string'||x.length<10||x.length>128)fail(400,'密码需为 10–128 位');return x};
+const vtext=(x,max,label,empty=false)=>{if(typeof x!=='string'||x.trim().length>max||(!empty&&!x.trim()))fail(400,label+'无效');return x.trim()};
+const bearer=r=>r.headers.get('Authorization')?.match(/^Bearer ([^\s]+)$/)?.[1]||'';
+const code=x=>{if(typeof x!=='string'||!/^\s*[A-HJ-NP-Z2-9]{8}\s*$/i.test(x))fail(400,'激活码或重置码格式错误');return x.trim().toUpperCase()};
+const rawBody=async(r,max=65536)=>{
+ const limit=r.headers.get('Content-Length');if(limit&&Number(limit)>max)fail(413,'请求过大');
+ const reader=r.body?.getReader();if(!reader)return '';
+ let total=0,chunks=[];
+ while(true){const {value,done}=await reader.read();if(done)break;total+=value.byteLength;if(total>max){await reader.cancel();fail(413,'请求过大')}chunks.push(value)}
+ const bytes=new Uint8Array(total);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength}return new TextDecoder().decode(bytes);
+};
+const payload=async(r,max)=>{let p;try{p=JSON.parse(await rawBody(r,max))}catch(e){if(e.status)throw e;fail(400,'无效请求')}if(!p||typeof p!=='object'||Array.isArray(p))fail(400,'无效请求');return p};
+const origins=e=>new Set((e.PHONE_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean));
+function cors(r,resp,env){
+ const h=new Headers(resp.headers),o=r.headers.get('Origin');
+ if(o&&origins(env).has(o)){h.set('Access-Control-Allow-Origin',o);h.set('Vary','Origin');h.set('Access-Control-Allow-Methods','GET, POST, PUT, OPTIONS');h.set('Access-Control-Allow-Headers','Authorization, Content-Type, X-Be-Revision');h.set('Access-Control-Max-Age','600')}
+ return new Response(resp.body,{status:resp.status,headers:h});
+}
+async function handleRequest(req,env){
+ const now=Date.now(),db=env.DB,storage=env.SNAPSHOTS,url=new URL(req.url),path=url.pathname;
+ if(req.headers.get('Origin')&&req.headers.get('Origin')!==url.origin&&!origins(env).has(req.headers.get('Origin')))return json({error:'来源未授权'},403);
+ if(req.method==='OPTIONS')return cors(req,new Response(null,{status:204}),env);
+ if(!storage&&(path==='/snapshot'||path==='/admin/api/migrate'))return cors(req,json({error:'测试环境尚未启用云存档，禁止迁移或同步'},503),env);
+ if(path==='/admin'&&req.method==='GET')return html(adminHtml);
+ if(path==='/reset'&&req.method==='GET')return html(resetHtml);
+ if(!env.CODE_SECRET||env.CODE_SECRET.length<32||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<32)return cors(req,json({error:'服务尚未安全初始化'},503),env);
+ const q=(s,...a)=>db.prepare(s).bind(...a),one=async(s,...a)=>await q(s,...a).first(),all=async(s,...a)=>(await q(s,...a).all()).results,run=async(s,...a)=>q(s,...a).run();
+ const audit=(id,action)=>q('INSERT INTO be_audit VALUES(?,?,?,?)',crypto.randomUUID(),id,action,now);
+ const auth=async()=>{
+  const token=bearer(req);if(!/^[a-f0-9]{64}$/.test(token))fail(401,'请重新登录');
+  const user=await one("SELECT a.id,a.username,a.owner,l.status,l.social_enabled,COALESCE(s.revision,0) revision FROM be_sessions t JOIN be_accounts a ON a.id=t.account_id JOIN be_licenses l ON l.id=a.license_id LEFT JOIN be_snapshots s ON s.account_id=a.id WHERE t.digest=? AND t.expires>? AND l.status='active'",await digest(token),now);
+  if(!user)fail(401,'登录已过期或购买授权已撤销');return user;
+ };
+ const publicUser=u=>({id:u.id,username:u.username,owner:!!u.owner,revision:u.revision??0});
+ const issueSession=async(id)=>{
+  const token=randomHex(32);await db.batch([q('DELETE FROM be_sessions WHERE account_id=? AND expires<=?',id,now),q("INSERT INTO be_sessions(digest,account_id,expires,created_at) SELECT ?,id,?,? FROM be_accounts WHERE id=? AND EXISTS(SELECT 1 FROM be_licenses l WHERE l.id=license_id AND l.status='active')",await digest(token),now+SESSION_TTL,now,id),q('UPDATE be_accounts SET last_login=? WHERE id=?',now,id)]);return token;
+ };
+ const limit=async(scope,max,period,identifier)=>{
+  const slot=Math.floor(now/period),key=await digest(scope+':'+slot+':'+identifier);
+  const row=await one('INSERT INTO be_auth_limits(bucket,attempts,expires) VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1 RETURNING attempts',key,(slot+1)*period);
+  if(row.attempts>max)fail(429,'尝试次数过多，请稍后再试');
+ };
+ const ip=req.headers.get('CF-Connecting-IP')||'unknown';
+ const throttle=async(kind)=>{await limit(kind,15,600000,ip);await limit(kind+'-global',400,600000,'all')};
+ const admin=()=>{
+  if(!equal(bearer(req),env.ADMIN_TOKEN))fail(401,'管理员认证失败');
+ };
+ const linkFor=activation=>{try{const target=new URL(env.PHONE_URL);if(target.protocol!=='https:'||target.username||target.password)return undefined;target.hash='activate='+activation;return target.href}catch{return undefined}};
+ const makeLicense=async(entry)=>{
+  const no=vtext(entry.orderNo,100,'订单号'),buyer=vtext(entry.buyerRef??'',100,'购买人备注',true);
+  const previous=await one('SELECT id,status FROM be_licenses WHERE order_no=?',no);
+  if(previous)return {orderNo:no,existing:true,status:previous.status};
+  const id=crypto.randomUUID(),activation=activationCode();
+  await db.batch([q('INSERT INTO be_licenses(id,order_no,buyer_ref,status,code_digest,code_expires,created_at,updated_at) VALUES(?,?,?,\'pending\',?,?,?,?)',id,no,buyer,await codeDigest(env.CODE_SECRET,'activate:'+activation),now+CODE_TTL,now,now),audit(id,'order_registered')]);
+  return {id,orderNo:no,activationCode:activation,activationLink:linkFor(activation),expires:now+CODE_TTL};
+ };
+ try{
+  let result;
+  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:1,snapshotEnabled:!!storage,staging:true});
+  else if(path==='/register'&&req.method==='POST'){
+   await throttle('register');const b=await payload(req),u=username(b.username),p=pass(b.password),activation=code(b.invite);
+   const h=await codeDigest(env.CODE_SECRET,'activate:'+activation),license=await one("SELECT id FROM be_licenses WHERE code_digest=? AND code_expires>? AND status='pending'",h,now);
+   if(!license)fail(403,'激活码无效、已使用或已过期');
+   const id=crypto.randomUUID(),salt=randomHex(16),ph=await passwordHash(p,salt);
+   try{await db.batch([
+    q("INSERT INTO be_accounts(id,license_id,username,password_hash,salt,created_at) SELECT ?,id,?,?,?,? FROM be_licenses WHERE id=? AND status='pending' AND code_digest=? AND code_expires>?",id,u,ph,salt,now,license.id,h,now),
+    q("UPDATE be_licenses SET status='active',code_digest=NULL,code_expires=NULL,updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM be_accounts WHERE id=? AND license_id=be_licenses.id)",now,license.id,id),
+    q('INSERT INTO be_audit SELECT ?,?,\'activated\',? WHERE EXISTS(SELECT 1 FROM be_accounts WHERE id=?)',crypto.randomUUID(),license.id,now,id)
+   ])}catch{fail(409,'用户名已被使用或激活码已兑换')}
+   if(!await one('SELECT id FROM be_accounts WHERE id=?',id))fail(409,'激活码已兑换');
+   result=json({...publicUser({id,username:u}),token:await issueSession(id)},201);
+  }else if(path==='/login'&&req.method==='POST'){
+   await throttle('login');const b=await payload(req),u=username(b.username),p=pass(b.password);await limit('login-account',15,600000,u.toLowerCase());
+   const row=await one("SELECT a.*,l.status,COALESCE(s.revision,0) revision FROM be_accounts a JOIN be_licenses l ON l.id=a.license_id LEFT JOIN be_snapshots s ON s.account_id=a.id WHERE a.username=? COLLATE NOCASE",u);
+   const hash=await passwordHash(p,row?.salt||'00000000000000000000000000000000');
+   if(!row||!equal(hash,row.password_hash)||row.status!=='active')fail(401,'账号、密码或购买授权无效');
+   result=json({...publicUser(row),token:await issueSession(row.id)});
+  }else if(path==='/password-reset'&&req.method==='POST'){
+   await throttle('reset');const b=await payload(req),h=await codeDigest(env.CODE_SECRET,'reset:'+code(b.code)),p=pass(b.password),a=await one("SELECT a.id FROM be_accounts a JOIN be_licenses l ON l.id=a.license_id WHERE a.reset_digest=? AND a.reset_expires>? AND l.status='active'",h,now);
+   if(!a)fail(403,'重置码无效或已过期');
+   const salt=randomHex(16),ph=await passwordHash(p,salt);
+   const update=await run('UPDATE be_accounts SET password_hash=?,salt=?,reset_digest=NULL,reset_expires=NULL WHERE id=? AND reset_digest=? AND reset_expires>?',ph,salt,a.id,h,now);
+   if(!update.meta.changes)fail(409,'重置码已使用');
+   await run('DELETE FROM be_sessions WHERE account_id=?',a.id);result=json({ok:true});
+  }else if(path.startsWith('/admin/api/')){
+   admin();
+   if(path==='/admin/api/orders'&&req.method==='GET'){
+    const search=(url.searchParams.get('q')||'').slice(0,100),like='%'+search.replace(/[\\%_]/g,m=>'\\'+m)+'%',status=url.searchParams.get('status')||'',offset=Math.max(0,Math.min(1000000,Number(url.searchParams.get('offset'))||0));
+    const rows=await all("SELECT l.id,l.order_no,l.buyer_ref,l.status,l.social_enabled,l.created_at,l.updated_at,l.code_expires,a.id account_id,a.username,a.last_login FROM be_licenses l LEFT JOIN be_accounts a ON a.license_id=l.id WHERE (?='' OR l.status=?) AND (l.order_no LIKE ? ESCAPE '\\' OR l.buyer_ref LIKE ? ESCAPE '\\' OR a.username LIKE ? ESCAPE '\\' OR a.id=?) ORDER BY l.created_at DESC,l.id LIMIT 100 OFFSET ?",status,status,like,like,like,search,offset);
+    const totals=await all('SELECT status,COUNT(*) count FROM be_licenses GROUP BY status');result=json({rows,totals,next:rows.length===100?offset+100:null});
+   }else if(path==='/admin/api/import'&&req.method==='POST'){
+    const b=await payload(req);if(!Array.isArray(b.orders)||!b.orders.length||b.orders.length>10)fail(400,'每个请求请导入 1–10 个订单');
+    // Validate all input first. Each order is an independent idempotent transaction.
+    const orders=b.orders.map(o=>({orderNo:vtext(o?.orderNo,100,'订单号'),buyerRef:vtext(o?.buyerRef??'',100,'购买人备注',true)}));
+    const issued=[];for(const o of orders){try{issued.push(await makeLicense(o))}catch{issued.push({orderNo:o.orderNo,error:'登记失败，可安全重试'})}}result=json({issued});
+   }else if(path==='/admin/api/migrate'&&req.method==='POST'){
+    // Explicit administrator-only import from a verified legacy export. Preserve account ID/revision.
+    const b=await payload(req,26*1024*1024),id=vtext(b.id,128,'原账号 ID'),u=username(b.username);
+    const orderNo=vtext(b.orderNo,100,'订单号'),buyer=vtext(b.buyerRef??'',100,'购买人备注',true);
+    const revision=b.revision;
+    if(!Number.isSafeInteger(revision)||revision<0||((typeof b.raw!=='string')&&(revision!==0||b.noSnapshot!==true)))fail(400,'必须提供原云端存档或明确确认原账号没有云端存档');
+    if(typeof b.raw==='string'){
+     let p;try{p=JSON.parse(b.raw)}catch{fail(400,'原存档格式无效')}
+     const root=p?.format==='be-pool-v1'?p.data:p;
+     if(!root||!Array.isArray(root.presets)||!Array.isArray(root.cards)||root.presets.some(x=>x?.savedKey||x?.rememberKey))fail(400,'原存档格式无效或包含 API Key');
+     if(revision===0)fail(400,'有云端存档时必须保留原版本号');
+    }
+    if(await one('SELECT id FROM be_accounts WHERE id=? OR username=? COLLATE NOCASE',id,u)||await one('SELECT id FROM be_licenses WHERE order_no=?',orderNo))fail(409,'原账号、用户名或订单已存在，不会覆盖现有数据');
+    const license=crypto.randomUUID(),reset=activationCode(),salt=randomHex(16),ph=await passwordHash(randomHex(32),salt);
+    const key=typeof b.raw==='string'?'snapshot/'+encodeURIComponent(id)+'/'+crypto.randomUUID():null;
+    if(key)await storage.put(key,b.raw);
+    try{await db.batch([
+     q("INSERT INTO be_licenses(id,order_no,buyer_ref,status,created_at,updated_at) VALUES(?,?,?,'active',?,?)",license,orderNo,buyer,now,now),
+     q('INSERT INTO be_accounts(id,license_id,username,password_hash,salt,owner,created_at,reset_digest,reset_expires) VALUES(?,?,?,?,?,?,?,?,?)',id,license,u,ph,salt,b.owner===true?1:0,now,await codeDigest(env.CODE_SECRET,'reset:'+reset),now+DAY),
+     ...(key?[q('INSERT INTO be_snapshots VALUES(?,?,?,?)',id,revision,key,now)]:[]),
+     audit(license,'legacy_imported')
+    ])}catch{if(key)await storage.delete(key);fail(409,'迁移冲突，未覆盖已有数据')}
+    result=json({id,orderNo,resetCode:reset,revision});
+   }else if(path==='/admin/api/action'&&req.method==='POST'){
+    const b=await payload(req),ids=b.ids;if(!Array.isArray(ids)||!ids.length||ids.length>10)fail(400,'每个请求请选择 1–10 个订单');
+    const action=b.action;if(!['freeze','refund','restore','reissue','disable-social','enable-social','reset'].includes(action))fail(400,'未知管理操作');
+    const records=[];
+    for(const id of [...new Set(ids)]){
+     const l=await one('SELECT l.*,a.id account_id FROM be_licenses l LEFT JOIN be_accounts a ON a.license_id=l.id WHERE l.id=?',vtext(id,128,'授权编号'));if(!l){records.push({id,error:'订单不存在'});continue}
+     if(action==='reissue'){
+      if(l.status!=='pending'||l.account_id){records.push({id,error:'只有未激活订单可重发激活码'});continue}
+      const fresh=activationCode();await db.batch([q("UPDATE be_licenses SET code_digest=?,code_expires=?,updated_at=? WHERE id=? AND status='pending'",await codeDigest(env.CODE_SECRET,'activate:'+fresh),now+CODE_TTL,now,id),audit(id,'code_reissued')]);records.push({id,orderNo:l.order_no,activationCode:fresh,activationLink:linkFor(fresh)});continue;
+     }
+     if(action==='reset'){
+      if(!l.account_id||l.status!=='active'){records.push({id,error:'仅正常授权账号可重置密码'});continue}
+      const reset=activationCode();await db.batch([q('UPDATE be_accounts SET reset_digest=?,reset_expires=? WHERE id=?',await codeDigest(env.CODE_SECRET,'reset:'+reset),now+DAY,l.account_id),audit(id,'password_reset_issued')]);records.push({id,orderNo:l.order_no,resetCode:reset});continue;
+     }
+     if(action==='disable-social'||action==='enable-social'){
+      await db.batch([q('UPDATE be_licenses SET social_enabled=?,updated_at=? WHERE id=?',action==='enable-social'?1:0,now,id),audit(id,action)]);records.push({id,ok:true});continue;
+     }
+     if(action==='restore'){
+      if(!['frozen','refunded'].includes(l.status)){records.push({id,error:'只有冻结或已退款订单可恢复'});continue}
+      const next=l.account_id?'active':'pending',fresh=l.account_id?null:activationCode();
+      await db.batch([q('UPDATE be_licenses SET status=?,code_digest=?,code_expires=?,updated_at=? WHERE id=?',next,fresh?await codeDigest(env.CODE_SECRET,'activate:'+fresh):null,fresh?now+CODE_TTL:null,now,id),audit(id,'restored')]);records.push({id,ok:true,...(fresh?{orderNo:l.order_no,activationCode:fresh,activationLink:linkFor(fresh)}:{})});continue;
+     }
+     const next=action==='refund'?'refunded':'frozen';
+     await db.batch([q('UPDATE be_licenses SET status=?,code_digest=NULL,code_expires=NULL,updated_at=? WHERE id=?',next,now,id),q('DELETE FROM be_sessions WHERE account_id IN(SELECT id FROM be_accounts WHERE license_id=?)',id),q('UPDATE be_accounts SET reset_digest=NULL,reset_expires=NULL WHERE license_id=?',id),audit(id,action)]);
+     // Keep snapshots and historical relationships intact; no permanent deletion on refund.
+     records.push({id,ok:true});
+    }
+    result=json({records});
+   }else fail(404,'未知管理接口');
+  }else{
+   const u=await auth();
+   if(path==='/session'&&req.method==='GET')result=json(publicUser(u));
+   else if(path==='/logout'&&req.method==='POST'){await run('DELETE FROM be_sessions WHERE digest=?',await digest(bearer(req)));result=json({ok:true})}
+   else if(path==='/invite'&&req.method==='POST')fail(403,'请在购买授权管理后台登记订单');
+   else if(path.startsWith('/social/')){if(!u.social_enabled)fail(403,'联机权限已暂停');result=await socialRoute(req,db,u,{isOwnerAllowed:async id=>!!await one("SELECT 1 FROM be_accounts a JOIN be_licenses l ON a.license_id=l.id WHERE a.id=? AND l.status='active' AND l.social_enabled=1",id)})}
+   else if(path==='/snapshot'&&req.method==='GET'){
+    const s=await one('SELECT * FROM be_snapshots WHERE account_id=?',u.id);
+    const raw=s?.object_key?await storage.get(s.object_key):null;
+    if(s?.object_key&&!raw)fail(503,'云端存档暂时无法读取');
+    result=json({revision:s?.revision||0,raw:raw?await raw.text():null});
+   }else if(path==='/snapshot'&&req.method==='PUT'){
+    const header=req.headers.get('X-Be-Revision');if(!header||!/^\d+$/.test(header))fail(400,'缺少存档版本');
+    const revision=Number(header);if(!Number.isSafeInteger(revision)||revision!==u.revision)fail(409,'存档已更新');
+    const raw=await rawBody(req,25*1024*1024);let parsed;try{parsed=JSON.parse(raw)}catch{fail(400,'存档格式无效')}
+    const root=parsed?.format==='be-pool-v1'?parsed.data:parsed;if(!root||!Array.isArray(root.presets)||!Array.isArray(root.cards))fail(400,'存档格式无效');
+    if(root.presets.some(p=>p?.savedKey||p?.rememberKey))fail(400,'云端存档不得包含 API Key');
+    const key='snapshot/'+encodeURIComponent(u.id)+'/'+crypto.randomUUID();await storage.put(key,raw);
+    const saved=await run("INSERT INTO be_snapshots(account_id,revision,object_key,updated_at) SELECT ?,1,?,? WHERE ?=0 AND EXISTS(SELECT 1 FROM be_accounts a JOIN be_licenses l ON l.id=a.license_id WHERE a.id=? AND l.status='active') ON CONFLICT(account_id) DO NOTHING",u.id,key,now,revision,u.id);
+    let changed=saved.meta.changes;
+    if(revision>0){const update=await run("UPDATE be_snapshots SET revision=revision+1,object_key=?,updated_at=? WHERE account_id=? AND revision=? AND EXISTS(SELECT 1 FROM be_accounts a JOIN be_licenses l ON l.id=a.license_id WHERE a.id=? AND l.status='active')",key,now,u.id,revision,u.id);changed=update.meta.changes}
+    if(!changed){await storage.delete(key);fail(409,'存档已变化或授权已撤销')}
+    result=json({revision:revision+1});
+   }else fail(404,'未知接口');
+  }
+  return cors(req,result,env);
+ }catch(e){return cors(req,json({error:e.status?e.message:'服务暂时不可用'},e.status||500),env)}
+}
+export default {fetch:handleRequest};
+
+export {handleRequest};
