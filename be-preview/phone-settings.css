@@ -1,0 +1,35 @@
+#shell:has(>.beSettingsPage){padding:0!important;overflow-y:auto}
+#shell .beSettingsPage{box-sizing:border-box;max-width:680px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 22px) 22px calc(env(safe-area-inset-bottom,0px) + 32px);color:inherit;min-height:100%;letter-spacing:.015em}
+#shell .beSettingsNav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:32px;color:inherit;font-size:12px;opacity:.9}
+#shell .beSettingsNav button,#shell .beSettingsMinor,#shell .beSettingsKey button{border:0!important;box-shadow:none!important;background:transparent!important;color:inherit;padding:8px 0;font:inherit}
+#shell .beSettingsNav button{font-size:15px;min-height:40px}
+#shell .beSettingsIntro{margin:0 0 32px}
+#shell .beSettingsKicker{font-size:10px;letter-spacing:.22em;opacity:.52;margin-bottom:8px}
+#shell .beSettingsIntro h1{font-size:32px;font-weight:400;margin:0 0 10px;line-height:1.25;color:inherit}
+#shell .beSettingsIntro p,#shell .beSettingsFoot{font-size:12px;line-height:1.75;opacity:.58;margin:0}
+#shell .beSettingsPage h2{font-size:12px;font-weight:400;opacity:.55;margin:26px 6px 10px;letter-spacing:.08em}
+#shell .beSettingsGroup{border:0;border-radius:20px;background:linear-gradient(120deg,rgba(128,128,128,.12),rgba(128,128,128,.055));padding:5px 14px}
+#shell .beSettingsRow{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:12px 0;text-align:left;border:0!important;box-shadow:none!important;background:transparent!important;color:inherit;font:inherit}
+#shell .beSettingsIcon{width:32px;height:32px;display:grid;place-items:center;color:inherit;opacity:.8;flex-shrink:0}
+#shell .beSettingsIcon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+#shell .beSettingsRow strong,#shell .beSettingsToggle strong{display:block;font-size:15px;font-weight:500;line-height:1.4}
+#shell .beSettingsRow small,#shell .beSettingsToggle small,#shell .beSettingsFields small{display:block;font-size:11px;line-height:1.5;opacity:.55;margin-top:4px;overflow-wrap:anywhere}
+#shell .beSettingsRow .beSettingsText{flex:1;min-width:0}
+#shell .beSettingsArrow{opacity:.4;font-size:21px}
+#shell .beSettingsToggle{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 0;margin:0;color:inherit}
+#shell .beSettingsToggle input{width:20px;height:20px;accent-color:#8ba8a4;flex-shrink:0}
+#shell .beSettingsFields{padding:13px 15px}
+#shell .beSettingsFields label{display:block;font-size:12px;opacity:1;color:inherit;margin:10px 0}
+#shell .beSettingsFields input,#shell .beSettingsFields select{display:block;width:100%;box-sizing:border-box;border:0!important;box-shadow:none!important;border-radius:10px;background:rgba(128,128,128,.12);color:inherit;padding:10px 11px;margin:7px 0;font:inherit;font-size:16px;min-height:42px}
+#shell .beSettingsFields select option{color:#222;background:#eee}
+#shell .beSettingsKey{display:flex;align-items:center;gap:10px}
+#shell .beSettingsKey input{flex:1;min-width:0}
+#shell .beSettingsKey button{white-space:nowrap;font-size:12px}
+#shell .beSettingsMinor{display:block;min-height:40px;text-align:left;font-size:13px}
+#shell .beSettingsPrimary{width:100%;border:0;background:rgba(128,128,128,.25);color:inherit;border-radius:16px;padding:14px;margin-top:20px;font:inherit}
+#shell .beSettingsPage button:disabled{opacity:.45}
+#shell .beSettingsPage #imgStatus{font-size:12px;line-height:1.6;margin:8px 0;overflow-wrap:anywhere}
+#shell .beSettingsPage #imgStatus[data-error=true]{color:#e49a92}
+#shell .beSettingsPage #imgPreview{max-width:100%;max-height:240px;object-fit:contain;border-radius:12px}
+#shell .beSettingsPage [hidden]{display:none!important}
+#shell .beSettingsFoot{margin:22px 5px 0;text-align:center}

@@ -1,3 +1,5 @@
+import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=1';
+import {mountImageSettings} from './phone-image-settings.mjs?v=1';
 import * as coupleMeals from './phone-couple-meals.mjs?v=1';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as snowflake from './phone-snowflake.mjs?v=1';
@@ -42,6 +44,11 @@ shell.textContent='正在检查登录…';
 
 try {
  const {user,api,setToken}=await startPhoneAccount(shell);
+ let refreshImageBridge=()=>{};
+ const imageService=createImageService({accountId:user.id,onChange:()=>refreshImageBridge()});
+ refreshImageBridge=installMealImageBridge(window,imageService);
+ window.__beImageService=imageService;
+ window.__beMountImageSettings=mountImageSettings;
  shell.textContent='正在读取存档…';
  const id='account:'+user.id;
  const conn=await new Promise((resolve,reject)=>{
