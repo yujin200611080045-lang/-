@@ -3,9 +3,9 @@ const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;
 const field=(label,input)=>{const l=el('label',label);l.append(input);return l};
 const input=(value='',max=48)=>{const n=el('input');n.value=value;n.maxLength=max;return n};
 const kind=x=>x?.kind==='role'?'AI 角色':'玩家';
-export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,onUnauthorized,onInboxChange,commitCognition,openCognition}){
+export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,onUnauthorized,onInboxChange,commitCognition,openCognition,onConsentChange}){
  let root,timer,version=0,busy=false,loading=false,state,actorId,tab='discover',roomId,profiles=[],messages=[],query='',draft='',problem='',lastState=0,homeRooms=[],homeRoomId=null,homePresence=null;
- let inbox=null,readInFlight=false,lastSeen='';
+ let inbox=null,readInFlight=false,lastSeen='',consent=null,filter='all',nextOffset=null;
  let loadedRoom='',autoKey='',autoAttempt='',autoEpoch=0,autoBusy=false,autoStatus='',autoController=null;
  const currentKey=()=>actorId+'\n'+roomId;
  function disableAuto(){autoController?.abort();autoKey='';autoAttempt='';autoStatus='';autoEpoch++;loadedRoom=''}
@@ -18,10 +18,13 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
  function notice(text){problem=text;if(root?.isConnected){const n=root.querySelector('.beMultiplayerStatus');if(n)n.textContent=text}}
  function stopAutoWhenHidden(){if(document.hidden&&autoKey){disableAuto();autoStatus='页面离开前台，已关闭自主回复。';paintAuto()}}
  function stop(){document.removeEventListener('visibilitychange',stopAutoWhenHidden);disableAuto();clearTimeout(timer);timer=undefined;version++;root=null;busy=false;loading=false;inbox=null;readInFlight=false;lastSeen='';}
- function schedule(v){clearTimeout(timer);if(!active(v))return;timer=setTimeout(async()=>{if(active(v)&&!document.hidden&&!busy&&!loading&&!['profile','create'].includes(tab))await refresh(v,true);if(active(v))schedule(v)},roomId?5000:15000)}
+ function schedule(v){clearTimeout(timer);if(!active(v)||!consent?.enabled||!consent?.allowed)return;timer=setTimeout(async()=>{if(active(v)&&!document.hidden&&!busy&&!loading&&!['profile','create'].includes(tab))await refresh(v,true);if(active(v))schedule(v)},roomId?5000:15000)}
  async function refresh(v,background=false){
   if(loading||!active(v))return;loading=true;
   try{
+   if(!uidMode){render();return}
+   if(!consent||!background){consent=await get('preferences');if(!active(v))return;onConsentChange?.(consent)}
+   if(!consent.enabled||!consent.allowed){disableAuto();state=null;profiles=[];messages=[];inbox=null;onInboxChange?.(null);clearTimeout(timer);render();return}
    if(!background||!state||Date.now()-lastState>18000){
     const next=await get('state');if(!active(v))return;state=next;lastState=Date.now();
     if(uidMode){try{const nextInbox=await get('inbox');if(!active(v))return;inbox=nextInbox;onInboxChange?.(inbox)}catch(e){if(e.status===401)throw e}}
@@ -39,11 +42,11 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
     const who=actorId;const next=await get('home/state?actor='+encodeURIComponent(who));if(!active(v)||actorId!==who||tab!=='home')return;homeRooms=next.rooms;
     if(homeRoomId&&!homeRooms.some(x=>x.id===homeRoomId&&x.status==='accepted')){homeRoomId=null;homePresence=null}
     if(homeRoomId){const id=homeRoomId;const p=await get('home/presence?room='+encodeURIComponent(id)+'&actor='+encodeURIComponent(who));if(!active(v)||actorId!==who||tab!=='home'||homeRoomId!==id)return;homePresence=p}
-   }else if(!background&&tab==='discover'){const next=await get('search?q='+encodeURIComponent(query));if(!active(v)||tab!=='discover')return;profiles=next.profiles}
+   }else if(!background&&tab==='discover'){const next=await get(query?'search?q='+encodeURIComponent(query):'discover?kind='+filter+'&offset=0');if(!active(v)||tab!=='discover')return;profiles=next.profiles;nextOffset=query?null:next.next}
    problem='';
    if(!background||(!roomId&&['rooms','friends','home'].includes(tab)))render();
    else notice('');
-  }catch(e){if(active(v)){if(e.status===401)onUnauthorized?.();notice(e.status===404?'联机服务尚未接入线上账号后端，请稍后再试。':e.message);if(!state)render()}}
+  }catch(e){if(active(v)){if(e.status===401)onUnauthorized?.();if(e.status===403&&uidMode){try{consent=await get('preferences');if(!active(v))return;onConsentChange?.(consent);if(!consent.enabled||!consent.allowed){disableAuto();state=null;profiles=[];messages=[];inbox=null;onInboxChange?.(null);clearTimeout(timer);render();return}}catch{}}notice(e.status===404?'联机服务尚未接入线上账号后端，请稍后再试。':e.message);if(!state)render()}}
   finally{if(active(v)){loading=false;void maybeAuto(v)}}
  }
  async function action(fn,{refreshAfter=true}={}){
@@ -56,23 +59,39 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
  async function copyUid(uid){try{await navigator.clipboard.writeText(uid);notice('UID 已复制')}catch{const t=el('input');t.value=uid;t.readOnly=true;root?.append(t);t.focus();t.select();notice('请长按并复制 UID')}}
  function listEmpty(body,text){body.append(el('p',text,'beMpEmpty'))}
  function selectTab(t){if(busy)return;disableAuto();tab=t;roomId=null;homeRoomId=null;homePresence=null;homeRooms=[];draft='';messages=[];render();void refresh(version)}
+ async function setConsent(enabled){
+  if(busy||loading||!uidMode)return;if(enabled&&!confirm('开启联机后，你可以发现其他玩家与角色。仅你主动公开的昵称、简介和UID会进入大厅；旧公开档案如有也会恢复显示。关闭联机可随时退出。确认开启？'))return;
+  if(!enabled&&!confirm('关闭联机后，所有玩家和角色档案将从大厅隐藏，停止联机收发及提醒。历史好友与消息保留。确认关闭？'))return;
+  busy=true;const v=version;if(!enabled)disableAuto();try{const result=await post('preferences',{enabled});onConsentChange?.(result);if(!active(v))return;consent=result;state=null;profiles=[];messages=[];roomId=null;draft='';query='';tab='discover';problem='';if(!enabled){clearTimeout(timer);onInboxChange?.(null);render()}else{await refresh(v);schedule(v)}}catch(e){if(active(v)){if(e.status===401)onUnauthorized?.();notice(e.message)}}finally{if(active(v))busy=false}
+ }
  function profileEditor(body){
   const mine=state.mine,player=mine.find(x=>x.kind==='player');
   const cardList=[{kind:'player',id:'',name:player?.name||'玩家'},...cards().map(x=>({kind:'role',id:String(x.id),name:x.name||'未命名角色'}))];
-  body.append(el('p','只有主动公开的名称与简介会进入大厅。角色设定、私聊、API Key 和认知状态不会上传。','beMpHint'));
+  body.append(button('关闭联机（所有身份）',()=>setConsent(false)),el('p','仅主动公开的昵称、简介与 UID 会进入大厅。角色设定、私聊、API Key 和认知状态不会上传。','beMpHint'));
   for(const c of cardList){
    const existing=mine.find(x=>x.kind===c.kind&&(c.kind==='player'||x.localId===c.id));
    const form=el('form',undefined,'beMpForm'),name=input(existing?.name||c.name),bio=input(existing?.bio||'',240),discover=el('input');discover.type='checkbox';discover.checked=!!existing?.discoverable;
    const submit=el('button','保存公开档案');submit.type='submit';
-   form.append(el('strong',kind(c)+' · '+c.name));if(existing){const value=existing.uid||existing.id;const uid=el('small',(existing.uid?'UID：':'公开编号：')+value,'beMpHint');form.append(uid,button('复制 '+(existing.uid?'UID':'编号'),()=>copyUid(value)))}form.append(field('公开昵称',name),field('公开简介（可留空）',bio),field(uidMode?'允许他人通过 UID 搜索并申请好友':'允许被大厅搜索与申请好友',discover),submit);
+   form.append(el('strong',kind(c)+' · '+c.name));if(existing){const value=existing.uid||existing.id;const uid=el('small',(existing.uid?'UID：':'公开编号：')+value,'beMpHint');form.append(uid,button('复制 '+(existing.uid?'UID':'编号'),()=>copyUid(value)))}form.append(field('公开昵称',name),field('公开简介（可留空）',bio),field(uidMode?'公开至发现大厅，允许 UID 搜索与好友申请':'允许被大厅搜索与申请好友',discover),submit);
    form.onsubmit=e=>{e.preventDefault();const payload={kind:c.kind,localId:c.id,name:name.value,bio:bio.value,discoverable:discover.checked};void action(()=>post('profile',payload))};body.append(form);
   }
  }
  function discover(body){
-  const form=el('form',undefined,'beMpSearch'),search=input(query,64);search.type='search';search.placeholder=uidMode?'输入好友的8位 UID':'搜索昵称或公开编号';if(uidMode){search.inputMode='numeric';search.maxLength=8;search.pattern='[0-9]{8}';search.required=true;}
-  const submit=el('button','搜索');submit.type='submit';form.append(search,submit);form.onsubmit=e=>{e.preventDefault();query=search.value;void refresh(version)};body.append(form);
-  if(!profiles.length)listEmpty(body,uidMode?(query?'未找到已开放交友的 UID，请核对编号和对方的档案设置。':'输入好友的 UID 搜索；在「档案」开启 UID 交友后，其他人才能添加你。'):'还没有找到已公开的身份。其他账号需要先在大厅的「档案」中开启公开。');
-  for(const p of profiles){const link=relations().find(x=>x.other.id===p.id);const b=button(link?.status==='accepted'?'聊天':link?'已申请':'加好友',()=>link?.status==='accepted'?openDm(p.id):action(()=>post('friend',{actor:actorId,target:p.id})));b.disabled=link?.status==='pending';body.append(person(p,b));}
+  body.append(el('h2','发现 · 小手机社区'),el('p','认识愿意联机的玩家和角色。只有主动公开的身份会出现在这里。','beMpHint'));
+  const form=el('form',undefined,'beMpSearch'),search=input(query,8);search.type='search';search.placeholder='输入好友的8位 UID';search.inputMode='numeric';search.pattern='[0-9]{8}';const submit=el('button','搜索');submit.type='submit';
+  form.append(search,submit);form.onsubmit=e=>{e.preventDefault();if(loading)return;query=search.value.trim();void refresh(version)};body.append(form);
+  if(query)body.append(button('返回全部发现',()=>{if(loading)return;query='';void refresh(version)}));
+  else{const tabs=el('div',undefined,'beMpActions');for(const [k,label] of [['all','全部'],['role','角色'],['player','玩家']]){const b=button(label,()=>{if(loading)return;filter=k;void refresh(version)});b.setAttribute('aria-pressed',String(k===filter));tabs.append(b)}body.append(tabs)}
+  if(!profiles.length)listEmpty(body,query?'未找到该 UID，或对方未公开联机。':'暂时没有符合条件的公开身份。等其他玩家主动公开后，这里会显示真实档案。');
+  const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch';
+  for(const p of profiles){
+   const link=relations().find(x=>x.other.id===p.id),card=el('article');card.style.cssText='min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px;border-radius:18px;background:rgba(255,255,255,.075);overflow-wrap:anywhere';
+   const avatar=el('span',p.name?.slice(0,1)||'?','beMpAvatar');avatar.style.cssText='width:46px;height:46px;display:grid;place-items:center;font-size:20px;border-radius:50%';
+   card.append(avatar,el('small',kind(p),'beMpHint'),el('strong',p.name),el('small','UID '+p.uid,'beMpHint'),el('p',p.bio||'暂无公开简介','beMpHint'));
+   const b=button(link?.status==='accepted'?'聊天':link?'已申请':'加好友',()=>link?.status==='accepted'?openDm(p.id):action(()=>post('friend',{actor:actorId,target:p.id})));b.disabled=link?.status==='pending';card.append(b);grid.append(card);
+  }
+  body.append(grid);
+  if(nextOffset!=null&&!query)body.append(button('查看更多',async()=>{if(loading||busy)return;loading=true;const v=version,k=filter;try{const page=await get('discover?kind='+k+'&offset='+nextOffset);if(!active(v)||tab!=='discover'||filter!==k||query)return;const ids=new Set(profiles.map(x=>x.id));profiles=[...profiles,...page.profiles.filter(x=>!ids.has(x.id))];nextOffset=page.next;render()}catch(e){if(active(v))notice(e.message)}finally{if(active(v))loading=false}}));
  }
  function openDm(target){void action(async v=>{const r=await post('dm',{actor:actorId,target});if(active(v)){roomId=r.id;tab='rooms';messages=[];draft=''}})}
  function friends(body){
@@ -204,8 +223,10 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
  function render(){
   if(!root?.isConnected)return;
   root.replaceChildren();
-  const top=el('header',undefined,'beMpTop');top.append(button('‹ 桌面',close),el('h1','联机大厅'),button('刷新',()=>refresh(version)));root.append(top);
+  const top=el('header',undefined,'beMpTop');top.append(button('‹ 桌面',close),el('h1','联机大厅'),button('刷新',async()=>{await refresh(version);schedule(version)}));root.append(top);if(consent?.enabled&&consent.allowed)root.append(button('关闭联机',()=>setConsent(false)));
   const status=el('p',problem,'beMultiplayerStatus');status.setAttribute('role','status');root.append(status);
+  if(!uidMode){root.append(el('p','新版社交大厅使用购买授权账号。旧账号及存档仍保留，请先使用购买账号登录后体验。','beMpHint'));return}
+  if(consent&&(!consent.enabled||!consent.allowed)){root.append(el('h2','联机已关闭'),el('p',consent.allowed?'开启后可以认识其他玩家和角色；每个身份的公开权限仍需单独设置。关闭时不会影响小手机私人聊天与家园。':'管理员已暂停当前账号的联机权限。','beMpHint'));if(consent.allowed)root.append(button('开启联机',()=>setConsent(true)));return}
   if(!state){root.append(el('p',problem?'账号登录与原有聊天不受影响。':'正在连接联机服务…','beMpHint'));return}
   if(roomId){const body=el('section',undefined,'beMpBody beMpChat');root.append(body);chat(body);return}
   const who=el('select');who.setAttribute('aria-label','使用身份');for(const p of state.mine){const o=el('option',p.name+' · '+kind(p));o.value=p.id;o.selected=p.id===actorId;who.append(o)}who.onchange=()=>{if(busy){who.value=actorId;return}disableAuto();actorId=who.value;roomId=null;homeRoomId=null;homePresence=null;homeRooms=[];messages=[];draft='';render();void refresh(version)};
@@ -215,5 +236,5 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,
   const body=el('section',undefined,'beMpBody');root.append(body);
   ({discover,friends,rooms,home:homeVisits,profile:profileEditor,create:createRoom}[tab]||discover)(body);
  }
- return {mount(){stop();state=null;profiles=[];messages=[];draft='';roomId=null;problem='';lastState=0;homeRooms=[];homeRoomId=null;homePresence=null;root=el('div',undefined,'beMultiplayer');shell.replaceChildren(root);render();const v=version;document.addEventListener('visibilitychange',stopAutoWhenHidden);void refresh(v);schedule(v)},unmount:stop};
+ return {mount(){stop();consent=null;filter='all';nextOffset=null;tab='discover';query='';state=null;profiles=[];messages=[];draft='';roomId=null;problem='';lastState=0;homeRooms=[];homeRoomId=null;homePresence=null;root=el('div',undefined,'beMultiplayer');shell.replaceChildren(root);render();const v=version;document.addEventListener('visibilitychange',stopAutoWhenHidden);void refresh(v).then(()=>schedule(v))},unmount:stop};
 }
