@@ -3,7 +3,8 @@ import {mountImageSettings} from './phone-image-settings.mjs?v=1';
 import * as coupleMeals from './phone-couple-meals.mjs?v=1';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as snowflake from './phone-snowflake.mjs?v=1';
-import {createMultiplayer} from './phone-multiplayer.mjs?v=5';
+import {createMultiplayer} from './phone-multiplayer.mjs?v=6';
+import {startSocialNotices} from './phone-social-notices.mjs?v=1';
 import * as offline from './phone-offline.mjs?v=1';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=2';
@@ -25,7 +26,7 @@ import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-wi
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
 import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=2';
 import { createPhoneWeather } from './phone-weather.mjs?v=02';
-import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=05';
+import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=06';
 
 window.__beCoupleMeals=coupleMeals;
 window.__bePeaceApple=peaceApple;
@@ -216,7 +217,9 @@ try {
  }
  window.__beDesktop=desktop;
  window.__beMusicAccount={accountId:user.id,getToken:()=>localOnly?null:localStorage.getItem('be-phone-session-v1')};
- window.__beCreateMultiplayer=options=>createMultiplayer({...options,api,uidMode:localOnly,onUnauthorized:localOnly?()=>{void tail.then(()=>{setToken(null);location.reload()})}:undefined});
+ const revokeLocalSession=()=>{void tail.then(()=>{setToken(null);location.reload()})};
+ const socialNotices=localOnly?startSocialNotices({shell,api,onUnauthorized:revokeLocalSession}):null;
+ window.__beCreateMultiplayer=options=>createMultiplayer({...options,api,uidMode:localOnly,onUnauthorized:localOnly?revokeLocalSession:undefined,onInboxChange:socialNotices?.update});
  window.__beLife=roleLife;
  window.__beCognitive={behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
  window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport};
