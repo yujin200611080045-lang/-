@@ -46,7 +46,7 @@ export function directMemory(ranked,max=4){
  return selected;
 }
 export function memoryCard(r){
- return {id:r.memoryId,text:summaryExcerpt(r.text,r.recallQuery,180),kind:r.kind??'subjective',basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
+ return {id:r.memoryId,...(/^summary:\d+:\d+$/.test(r.id??'')?{summaryRef:r.id}:{}),text:summaryExcerpt(r.text,r.recallQuery,180),kind:r.kind??'subjective',basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
   ...(r.memoryMeta.subjectiveFeeling?{subjectiveFeeling:clip(r.memoryMeta.subjectiveFeeling,120)}:{}),...(r.memoryMeta.whyRemembered?{whyRemembered:clip(r.memoryMeta.whyRemembered,100)}:{}),
   recall:{match:r.match,emotional:r.emotional>0,unresolved:r.unresolved,topics:r.topics}};
 }
