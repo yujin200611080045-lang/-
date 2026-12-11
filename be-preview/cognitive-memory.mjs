@@ -34,8 +34,19 @@ export function rankMemory(pool,branch,current,query,when){
   return {...r,recallQuery:query,match:x.match,topics:x.topics,lexicalScore:x.score,score};
  }).sort((a,b)=>b.score-a.score||a.memoryId.localeCompare(b.memoryId));
 }
+// The highest ranked representation wins a direct slot; an original detail can
+// still be selected separately as a linked candidate, not independent evidence.
+export function directMemory(ranked,max=4){
+ const selected=[];
+ for(const row of ranked){
+  if(!(row.lexicalScore>0))continue;
+  if(selected.some(other=>(row.consolidatedInto??[]).includes(other.eventId)||(other.consolidatedInto??[]).includes(row.eventId)))continue;
+  selected.push(row);if(selected.length>=max)break;
+ }
+ return selected;
+}
 export function memoryCard(r){
- return {id:r.memoryId,text:summaryExcerpt(r.text,r.recallQuery,180),kind:r.kind??'subjective',basis:clip(r.basis,100),importance:r.importance,activity:r.activity,
+ return {id:r.memoryId,text:summaryExcerpt(r.text,r.recallQuery,180),kind:r.kind??'subjective',basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
   ...(r.memoryMeta.subjectiveFeeling?{subjectiveFeeling:clip(r.memoryMeta.subjectiveFeeling,120)}:{}),...(r.memoryMeta.whyRemembered?{whyRemembered:clip(r.memoryMeta.whyRemembered,100)}:{}),
   recall:{match:r.match,emotional:r.emotional>0,unresolved:r.unresolved,topics:r.topics}};
 }
@@ -110,10 +121,13 @@ export function evolveMemoryRecall(rows,event){
 }
 
 // Build a read-only archive from active event records, not a second persisted memory store.
-export function archivedMemory(branch,when){
+export function archivedMemory(branch,when,{includeConsolidated=false}={}){
  const cutoff=Date.parse(when);if(!Number.isFinite(cutoff))return [];
  const live=new Set(branch.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
  const events=branch.events.filter(e=>live.has(e.id)&&e.audit?.commit!=='skipped'&&Date.parse(e.time)<=cutoff);
- const covered=new Set(events.filter(e=>e.source==='reflection'&&e.memoryCandidate?.text).flatMap(e=>e.memoryCandidate.sourceIds??[]));
- return events.filter(e=>e.memoryCandidate?.text&&!covered.has(e.id)).map(e=>({kind:'subjective',...e.memoryCandidate,eventId:e.id,time:e.time}));
+ const covered=new Map();
+ for(const e of events)if(e.source==='reflection'&&e.memoryCandidate?.text)for(const id of e.memoryCandidate.sourceIds??[]){
+  const refs=covered.get(id)??[];refs.push(e.id);covered.set(id,refs);
+ }
+ return events.filter(e=>e.memoryCandidate?.text&&(includeConsolidated||!covered.has(e.id))).map(e=>({kind:'subjective',...e.memoryCandidate,eventId:e.id,time:e.time,...(covered.has(e.id)?{consolidatedInto:covered.get(e.id)}:{})}));
 }

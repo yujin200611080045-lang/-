@@ -3,7 +3,7 @@ import {recallInfluencePaths} from './cognitive-influence.mjs?v=1';
 import {assessBeliefOperation} from './cognitive-evidence.mjs?v=1';
 import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=2';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
-import {rankMemory,memoryCard,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory} from './cognitive-memory.mjs?v=3';
+import {rankMemory,directMemory,memoryCard,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory} from './cognitive-memory.mjs?v=4';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=4';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=1';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=3';
@@ -261,11 +261,11 @@ export const CognitiveContextBuilder={
    return event?{id,kind:'subjective',text:text(event.understanding??event.observed.map(row=>row.text).join(' '),235)}:null;
   }).filter(Boolean);
   
-  const archive=archivedMemory(branch,when),archivedIds=new Set(archive.map(r=>r.eventId));
+  const archive=archivedMemory(branch,when,{includeConsolidated:true}),archivedIds=new Set(archive.map(r=>r.eventId));
   const covered=new Set(archive.flatMap(r=>r.sourceIds??[]));
   const pool=[...memory,...archive,...state.memory.filter(r=>!archivedIds.has(r.eventId)&&!covered.has(r.eventId))].filter(row=>row.kind!=='unknown'&&text(row.text));
   const ranked=rankMemory(pool,branch,current,query,when);
-  const recalled=ranked.filter(r=>r.lexicalScore>0).slice(0,4);
+  const recalled=directMemory(ranked,4);
   const prior=branch.history.findLast(row=>!row.invalidated&&row.version>(branch.initialization?.version??0)&&row.applied!==false);
   const beliefs=state.beliefs??[];
   const availableBeliefs=beliefs.filter(row=>row.status!=='resolved');
@@ -528,7 +528,7 @@ function parseReflection(raw,plan){
   mood_delta:slowAxis('mood_delta',plan.prior?.moodAxes)};
 }
 export const CognitiveCore={
- memoryArchive(hub,scope,when){return archivedMemory(StateStore.read(hub,scope),when)},
+ memoryArchive(hub,scope,when){return archivedMemory(StateStore.read(hub,scope),when,{includeConsolidated:true})},
  roleFoundationMessages,
  initializeRoleFoundation(hub,roleId,{persona,raw,time,id}){return putRoleFoundation(hub,roleId,persona,raw,time,id)},
  reflectionPlan(hub,scope,force=false,now=null,maxBatch=10){return reflectionPlan(StateStore.read(hub,scope),force,now,maxBatch)},
