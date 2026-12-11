@@ -1,13 +1,15 @@
+import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
+import {recallInfluencePaths} from './cognitive-influence.mjs?v=1';
 import {assessBeliefOperation} from './cognitive-evidence.mjs?v=1';
 import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=2';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
 import {rankMemory,memoryCard,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall} from './cognitive-memory.mjs?v=1';
-import {axisStep,compareAppraisal} from './cognitive-appraisal.mjs?v=3';
+import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=4';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=1';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=3';
 import {evolveContinuity,motivationContext,recordMotivationIntentions,parseContinuityReflection,applyMotivationFeedback,applyLatentOps,applyLatentPromotions,latentEligibility,latentRows,latentContext,MOTIVATION_HALF_LIFE,LATENT_HALF_LIFE} from './cognitive-continuity.mjs?v=5';
 import {parseInitialization} from './cognitive-initialization.mjs?v=3';
-import {parseBehaviorFeedback} from './cognitive-behavior.mjs?v=12';
+import {parseBehaviorFeedback} from './cognitive-behavior.mjs?v=13';
 import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=2';
 
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -280,7 +282,7 @@ export const CognitiveContextBuilder={
    beliefs:[...new Map([...relevant(availableBeliefs,query,4),...availableBeliefs.slice(-2).reverse()].map(row=>[row.id,row])).values()].slice(0,5).map(row=>({id:row.id,text:row.text,scope:row.scope,confidence:row.confidence,basis:row.evidence.at(-1)?.basis,status:row.status,kind:row.kind,originLatentId:row.originLatentId})),
    subconscious:latentContext(current.subconscious),
   };
-  const context={version:branch.version,asOf:when,previous:{updatedAt:state.updatedAt,eventId:prior?.eventId??branch.initialization?.id??null},
+  const context={version:branch.version,asOf:when,dimensionPolicy:1,dimensionRegistry:dimensionRegistry(current),previous:{updatedAt:state.updatedAt,eventId:prior?.eventId??branch.initialization?.id??null},
    time,modules:Object.keys(sections).filter(key=>Array.isArray(sections[key])?sections[key].length:Object.values(sections[key]).some(value=>value.length)),...sections};
   const trimOrder=[sections.behaviorHabits,sections.recentSituations,sections.otherProfile,sections.behaviorFeedback,sections.selfReviews,sections.explicitSignals,sections.beliefs,sections.self,sections.personality.habits,sections.relationships.profile,sections.subconscious,sections.mood,
    sections.relationships.axes,sections.motivation,sections.emotion,sections.personality.core,sections.memory,sections.unresolved];
@@ -486,11 +488,12 @@ function parseReflection(raw,plan){
   const labels=new Set((axes??[]).map(row=>row.label)),used=new Set();
   return (Array.isArray(data[key])?data[key].slice(0,6):[]).flatMap(row=>{
    const ids=sources(row);
-   if(!ids||!labels.has(row?.label)||used.has(row.label))return [];
+   const label=resolveDimension(row?.label,axes??[],key==='relationship_delta'?'relationships':'mood').label;
+   if(!ids||!labels.has(label)||used.has(label))return [];
    try{
-    const change=changes([row])[0];
+    const change=changes([{...row,label}])[0];
     if(!change)return [];
-    used.add(row.label);
+    used.add(label);
     return [{...change,sourceIds:ids}];
    }catch{return []}
   });
@@ -570,7 +573,8 @@ export const CognitiveCore={
   const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);if(foundation.status==='ready')context.roleFoundation=compactRoleFoundation(foundation);
   const aesthetic=scopedLife(hub,scope,when);if(aesthetic)context.aesthetic=aesthetic;
   if(foundation.status==='ready')context.ownership=scopeDescription(scope);
-  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n他人认知是角色对当前对象的有限认识：自述与推测不等于事实；被质疑或不确定的认识不要当成已知，不要替对方决定。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nroleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined})};
+  context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
+  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n他人认知是角色对当前对象的有限认识：自述与推测不等于事实；被质疑或不确定的认识不要当成已知，不要替对方决定。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nroleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
   const context=CognitiveContextBuilder.build(StateStore.read(hub,scope),query,when,materials);const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
@@ -602,6 +606,11 @@ export const CognitiveCore={
    Object.assign(audit,{parse:'invalid',error:error.message});
   }
   const applied=!audit||audit.parse==='ok';
+  if(applied){
+   const dimensionAudit=[];
+   for(const [key,axis] of Object.entries(axes))if(Array.isArray(validated[key])){const resolved=normalizeDimensions(validated[key],branch.state[axis],axis);validated[key]=resolved.rows;dimensionAudit.push(...resolved.audit)}
+   if(audit&&dimensionAudit.length)audit.dimensionResolution=dimensionAudit;
+  }
   if(audit){
    audit.commit=applied?'applied':'skipped';
    audit.time={...TimeEngine.at(branch.state,input.time,branch.settings.emotionHalfLife),...audit.context?.time,evolutionVersion:branch.settings.evolutionVersion};

@@ -1,3 +1,4 @@
+import {resolveDimension} from './cognitive-dimensions.mjs?v=1';
 // Original, transaction-local appraisal; tentative changes never mutate saved state.
 const clip=(v,n=180)=>typeof v==='string'?v.trim().slice(0,n):'';
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -29,17 +30,18 @@ export function projectAppraisal(raw,context,input,situation){
  for(const axis of ['emotion','motivation']){
   const used=new Set();
   for(const row of (Array.isArray(raw[axis])?raw[axis].slice(0,3):[])){
-   const label=clip(row?.label,32),reason=clip(row?.reason,200),quote=clip(row?.quote);
+   const rawLabel=clip(row?.label,32),resolved=context.dimensionPolicy&&rawLabel?resolveDimension(rawLabel,[...(context.dimensionRegistry?.[axis]??context[axis]??[]),...changes.filter(r=>r.axis===axis).map(r=>({label:r.label}))].filter((r,i,all)=>all.findIndex(x=>x.label===r.label)===i),axis):{label:rawLabel};
+   const label=resolved.label,reason=clip(row?.reason,200),quote=clip(row?.quote);
    if(!label||used.has(label)||!reason||!quote||!source.includes(quote)||!Number.isInteger(row?.delta)||Math.abs(row.delta)>30){rejected.push(axis+':'+(label||'invalid'));continue}
    const refs=Array.isArray(row.sourceRefs)?row.sourceRefs.slice(0,4):[];
    if(refs.some(ref=>typeof ref!=='string'||!catalog.has(ref))){rejected.push(axis+':'+label);continue}
    const before=(context[axis]??[]).find(r=>r.label===label);
-   if(before&&typeof before.value!=='number'||axis==='motivation'&&!before&&row.horizon&&row.horizon!=='immediate'){rejected.push(axis+':'+label);continue}
+   if(!before&&context.dimensionRegistry?.[axis]?.some(r=>r.label===label)||before&&typeof before.value!=='number'||axis==='motivation'&&!before&&row.horizon&&row.horizon!=='immediate'){rejected.push(axis+':'+label);continue}
    if(row.delta===0)continue;
    const base=before?.value??0,step=axisStep(base,{delta:row.delta},context.time?.evolutionVersion??9,axis);
    const projected=clamp(round(base+step),axis==='emotion'||axis==='motivation'&&before?.horizon==='need'?0:-100,100);
    used.add(label);
-   changes.push({axis,label,before:before?.value??null,delta:row.delta,projected,reason,quote,sources:[...new Set(refs)].map(ref=>catalog.get(ref)),...(axis==='motivation'?{horizon:before?.horizon??'immediate'}:{})});
+   changes.push({axis,label,...(rawLabel!==label?{inputLabel:rawLabel}:{}),before:before?.value??null,delta:row.delta,projected,reason,quote,sources:[...new Set(refs)].map(ref=>catalog.get(ref)),...(axis==='motivation'?{horizon:before?.horizon??'immediate'}:{})});
   }
  }
  return {status:rejected.length?'partial':'provisional',changes,...(rejected.length?{rejected}:{})};
