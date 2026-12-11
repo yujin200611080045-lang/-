@@ -683,6 +683,7 @@ export const CognitiveCore={
    if(audit&&dimensionAudit.length)audit.dimensionResolution=dimensionAudit;
   }
   if(audit){
+   if(audit.context?.promptAssembly)audit.promptAssembly=audit.context.promptAssembly;
    audit.commit=applied?'applied':'skipped';
    audit.time={...TimeEngine.at(branch.state,input.time,branch.settings.emotionHalfLife),...audit.context?.time,evolutionVersion:branch.settings.evolutionVersion};
    audit.beforeUpdatedAt=branch.state.updatedAt;
