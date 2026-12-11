@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {relatedMemory,memoryCandidates,archivedMemory,directMemory} from './cognitive-memory.mjs';
-import {CognitiveCore as C,StateStore as S} from './cognitive-core.mjs';
+import {CognitiveCore as C,StateStore as S,reflectionMessages} from './cognitive-core.mjs';
 const t=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString(),scope={roleId:'r',maskId:'m',branchId:'b'};
 const a={memoryId:'a',text:'一起画画',score:10,sourceIds:['e'],memoryMeta:{}},b={memoryId:'b',text:'一起看书',score:3,sourceIds:['e'],memoryMeta:{}},c={memoryId:'c',text:'旧约定',score:5,memoryMeta:{}};
 const events=[0,60].map((n,i)=>({id:'co'+i,time:t(n),memorySelection:[{id:'a'},{id:'c'}]})),history=events.map(e=>({eventId:e.id,applied:true}));
@@ -56,3 +56,14 @@ assert.ok(afterFailure&&!afterFailure.reviewOnly);assert.equal(afterFailure.sour
  assert.equal(archivedMemory(archiveBranch,t(1),{includeConsolidated:true})[0].consolidatedInto,undefined);
  assert.equal(archivedMemory({...archiveBranch,history:[archiveBranch.history[0],{...archiveBranch.history[1],invalidated:true}]},t(3),{includeConsolidated:true})[0].consolidatedInto,undefined);
  
+// Prompt routing: only eligible modules are requested; mandatory contracts remain.
+const prompt=plan=>reflectionMessages(plan)[0].content;
+const basePlan={events:[],requiredBehaviorIds:[],prior:{motivationAxes:[]},otherEvidence:[],motivationIntentions:[]};
+const ordinary=prompt(basePlan);
+for(const name of ['self_review','relationship_delta','mood_delta','belief_ops','latent_ops'])assert.ok(ordinary.includes(name));
+for(const name of ['need_profiles','motivation_feedback','other_cognition_ops','behavior_feedback','habit_observations'])assert.ok(!ordinary.includes(name));
+assert.ok(prompt({...basePlan,otherOnly:true}).includes('other_cognition_ops'));
+assert.ok(!prompt({...basePlan,otherOnly:true}).includes('latent_ops'));
+assert.ok(prompt({...basePlan,reviewOnly:true,requiredSelfReview:true,requiredBehaviorIds:['e']}).includes('strategyAssessment'));
+assert.ok(prompt({...basePlan,prior:{motivationAxes:[{horizon:'sustained',value:20}]}}).includes('need_profiles'));
+assert.ok(prompt({...basePlan,motivationIntentions:[{status:'pending'}]}).includes('motivation_feedback'));
