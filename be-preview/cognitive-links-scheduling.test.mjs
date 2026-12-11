@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {relatedMemory,memoryCandidates,archivedMemory,directMemory} from './cognitive-memory.mjs';
-import {CognitiveCore as C,StateStore as S,reflectionMessages} from './cognitive-core.mjs';
+import {CognitiveCore as C,StateStore as S,reflectionMessages,compactReplyContext,recentBeforeInput} from './cognitive-core.mjs';
 const t=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString(),scope={roleId:'r',maskId:'m',branchId:'b'};
 const a={memoryId:'a',text:'一起画画',score:10,sourceIds:['e'],memoryMeta:{}},b={memoryId:'b',text:'一起看书',score:3,sourceIds:['e'],memoryMeta:{}},c={memoryId:'c',text:'旧约定',score:5,memoryMeta:{}};
 const events=[0,60].map((n,i)=>({id:'co'+i,time:t(n),memorySelection:[{id:'a'},{id:'c'}]})),history=events.map(e=>({eventId:e.id,applied:true}));
@@ -67,3 +67,20 @@ assert.ok(!prompt({...basePlan,otherOnly:true}).includes('latent_ops'));
 assert.ok(prompt({...basePlan,reviewOnly:true,requiredSelfReview:true,requiredBehaviorIds:['e']}).includes('strategyAssessment'));
 assert.ok(prompt({...basePlan,prior:{motivationAxes:[{horizon:'sustained',value:20}]}}).includes('need_profiles'));
 assert.ok(prompt({...basePlan,motivationIntentions:[{status:'pending'}]}).includes('motivation_feedback'));
+
+// Only exact source-backed duplicates may become reply references.
+const same='这个是很久以前共同经历的原始记录，包含完整的具体细节';
+const promptContext={personality:{original:same,core:[{text:'different'}]},relationships:{confirmedSetting:same,axes:[]},memory:[{id:'m1',summaryRef:'summary:0:2',text:same},{id:'m2',text:same},{id:'m3',summaryRef:'summary:2:4',text:same}],experienceCandidates:[]};
+const coverage={persona:same,relationship:same,memory:[{id:'summary:0:2',start:0,end:2,text:same}]};
+const reduced=compactReplyContext(promptContext,coverage);
+assert.equal(reduced.context.personality.original,undefined);
+assert.equal(reduced.context.relationships.confirmedSetting,undefined);
+assert.ok(reduced.context.memory[0].textRef);
+assert.equal(reduced.context.memory[1].text,same);
+assert.equal(reduced.context.memory[2].text,same);
+assert.equal(promptContext.memory[0].text,same);
+assert.equal(compactReplyContext(promptContext,{}).context.personality.original,same);
+assert.equal(compactReplyContext(promptContext,{memory:[{...coverage.memory[0],text:'不同内容'}]}).context.memory[0].text,same);
+const recentRows=[{role:'user',content:'以前'},{role:'assistant',content:'回答'},{role:'user',content:'现在'},{role:'user',content:'继续'}];
+assert.deepEqual(recentBeforeInput(recentRows,'现在\n继续'),recentRows.slice(0,2));
+assert.deepEqual(recentBeforeInput(recentRows,'继续'),recentRows);
