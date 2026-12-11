@@ -3,7 +3,7 @@ const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;
 const field=(label,input)=>{const l=el('label',label);l.append(input);return l};
 const input=(value='',max=48)=>{const n=el('input');n.value=value;n.maxLength=max;return n};
 const kind=x=>x?.kind==='role'?'AI 角色':'玩家';
-export function createMultiplayer({shell,api,cards,generate,close}){
+export function createMultiplayer({shell,api,cards,generate,close,signOut}){
  let root,timer,version=0,busy=false,loading=false,state,actorId,tab='discover',roomId,profiles=[],messages=[],query='',draft='',problem='',lastState=0,homeRooms=[],homeRoomId=null,homePresence=null;
  const active=v=>root?.isConnected&&v===version;
  const getActor=()=>state?.mine.find(x=>x.id===actorId);
@@ -151,7 +151,7 @@ export function createMultiplayer({shell,api,cards,generate,close}){
  function render(){
   if(!root?.isConnected)return;
   root.replaceChildren();
-  const top=el('header',undefined,'beMpTop');top.append(button('‹ 桌面',close),el('h1','联机大厅'),button('刷新',()=>refresh(version)));root.append(top);
+  const top=el('header',undefined,'beMpTop');top.append(button('‹ 桌面',close),el('h1','联机大厅'),button('刷新',()=>refresh(version)));root.append(top);if(signOut)root.append(button('切换联机账号',signOut));
   const status=el('p',problem,'beMultiplayerStatus');status.setAttribute('role','status');root.append(status);
   if(!state){root.append(el('p',problem?'账号登录与原有聊天不受影响。':'正在连接联机服务…','beMpHint'));return}
   if(roomId){const body=el('section',undefined,'beMpBody beMpChat');root.append(body);chat(body);return}
@@ -162,4 +162,35 @@ export function createMultiplayer({shell,api,cards,generate,close}){
   ({discover,friends,rooms,home:homeVisits,profile:profileEditor,create:createRoom}[tab]||discover)(body);
  }
  return {mount(){stop();state=null;profiles=[];messages=[];draft='';roomId=null;problem='';lastState=0;homeRooms=[];homeRoomId=null;homePresence=null;root=el('div',undefined,'beMultiplayer');shell.replaceChildren(root);render();const v=version;void refresh(v);schedule(v)},unmount:stop};
+}
+
+ 
+// Staging authorization is independent of the existing phone account and cloud saves.
+export function createAuthorizedMultiplayer(options,phoneAccountId){
+ const {shell,close}=options,base='https://be-account-service-test.yujinai.workers.dev';
+ const key='be-social-session-v1:'+encodeURIComponent(String(phoneAccountId));
+ let token='',inner=null,epoch=0,active=false;
+ const read=()=>{try{return localStorage.getItem(key)||''}catch{return ''}};
+ const save=t=>{token=t;try{if(t)localStorage.setItem(key,t);else localStorage.removeItem(key)}catch{}};
+ async function call(path,{method='GET',payload}={},session=token){
+  if(!['/register','/login','/session','/logout','/health'].includes(path)&&!path.startsWith('/social/'))throw Error('联机接口未开放');
+  const headers={};if(session)headers.Authorization='Bearer '+session;if(payload)headers['Content-Type']='application/json';
+  let res;try{res=await fetch(base+path,{method,headers,credentials:'omit',cache:'no-store',body:payload?JSON.stringify(payload):undefined,signal:AbortSignal.timeout(25000)})}catch{throw Error('联机服务暂时无法连接，请检查网络后重试')}
+  const data=await res.json().catch(()=>null);if(!res.ok||!data){const e=Error(data?.error||'联机服务暂时不可用');e.status=res.status;throw e}return data;
+ }
+ function valid(v){return active&&epoch===v}
+ function gate(v,initial=''){
+  if(!valid(v))return;inner?.unmount();inner=null;
+  const root=el('section',undefined,'beMultiplayer');const head=el('header',undefined,'beMpTop');head.append(button('‹ 桌面',close),el('h1','联机大厅'));root.append(head);
+  root.append(el('p','首次使用需要购买激活码，已有联机账号可直接登录。不会替换原来的小手机账号或同步私人存档。','beMpHint'));
+  const form=el('form'),u=el('input'),p=el('input'),invite=el('input');u.name='username';u.autocomplete='username';u.autocapitalize='none';u.maxLength=32;u.required=true;p.name='password';p.type='password';p.autocomplete='current-password';p.required=true;p.minLength=8;p.maxLength=128;invite.name='invite';invite.autocomplete='one-time-code';invite.autocapitalize='characters';invite.spellcheck=false;invite.maxLength=8;
+  const codeField=field('购买激活码',invite),submit=el('button','登录'),toggle=button('使用激活码注册',()=>{register=!register;mode()});submit.type='submit';const status=el('p',initial,'beMultiplayerStatus');status.setAttribute('role','status');let register=false,busy=false;
+  function mode(){codeField.hidden=!register;codeField.style.display=register?'':'none';invite.disabled=!register;invite.required=register;p.autocomplete=register?'new-password':'current-password';submit.textContent=register?'注册并登录':'登录';toggle.textContent=register?'已有账号，去登录':'使用激活码注册'}
+  form.append(field('用户名（1–32 位）',u),field('密码（至少 8 位）',p),codeField,submit,toggle);root.append(form,status);shell.replaceChildren(root);mode();
+  form.onsubmit=async e=>{e.preventDefault();if(busy||!valid(v))return;busy=true;submit.disabled=toggle.disabled=true;status.textContent='正在连接…';try{const payload={username:u.value.trim(),password:p.value};if(register)payload.invite=invite.value.trim().toUpperCase();const result=await call(register?'/register':'/login',{method:'POST',payload},'');if(!valid(v))return;if(typeof result.token!=='string'||!result.token)throw Error('未取得联机会话');save(result.token);p.value='';invite.value='';open(v)}catch(e){if(valid(v))status.textContent=e.message}finally{busy=false;submit.disabled=toggle.disabled=false}};
+ }
+ async function open(v){if(!valid(v))return;const api=async(path,args)=>{try{return await call(path,args)}catch(e){if(e.status===401&&valid(v)){save('');gate(++epoch,'联机登录已过期，请重新登录')}throw e}};
+  inner=createMultiplayer({...options,api,signOut:async()=>{if(!valid(v)||!confirm('退出当前联机账号？原有小手机账号和存档不受影响。'))return;const t=token;save('');gate(++epoch);try{await call('/logout',{method:'POST'},t)}catch{}}});inner.mount();
+ }
+ return {mount(){this.unmount();active=true;const v=++epoch;token=read();if(!token){gate(v);return}const root=el('section',undefined,'beMultiplayer');root.append(button('‹ 桌面',close),el('p','正在验证联机账号…'));shell.replaceChildren(root);call('/session').then(()=>open(v)).catch(e=>{if(!valid(v))return;if(e.status===401)save('');gate(v,e.message)})},unmount(){active=false;epoch++;inner?.unmount();inner=null}};
 }
