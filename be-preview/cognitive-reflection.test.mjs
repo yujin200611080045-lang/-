@@ -63,11 +63,11 @@ for(const [i,minute] of [0,1,960,961,962].entries()){
 }
 let gapPlan=core.reflectionPlan(gap,gapScope,false,Date.parse(gapTime(965)));
 assert.deepEqual(gapPlan.sourceEventIds,['gap0','gap1']);
-gap=core.commitReflection(gap,gapScope,gapPlan,{id:'gap-reflect',time:gapTime(965),raw:JSON.stringify({summary:'第一段',belief_ops:[]})});
+gap=core.commitReflection(gap,gapScope,gapPlan,{id:'gap-reflect',time:gapTime(965),raw:JSON.stringify({summary:'第一段',self_review:{assessment:'insufficient',insight:'本测试没有新自我认知证据',sourceIds:[]},belief_ops:[]})});
 assert.equal(core.reflectionPlan(gap,gapScope,false,Date.parse(gapTime(966))),null);
 gapPlan=core.reflectionPlan(gap,gapScope,false,Date.parse(gapTime(967)));
 assert.deepEqual(gapPlan.sourceEventIds,['gap2','gap3','gap4']);
-gap=core.commitReflection(gap,gapScope,gapPlan,{id:'gap-reflect2',time:gapTime(967),raw:JSON.stringify({summary:'第二段',belief_ops:[]})});
+gap=core.commitReflection(gap,gapScope,gapPlan,{id:'gap-reflect2',time:gapTime(967),raw:JSON.stringify({summary:'第二段',self_review:{assessment:'insufficient',insight:'本测试没有新自我认知证据',sourceIds:[]},belief_ops:[]})});
 assert.equal(core.reflectionPlan(gap,gapScope,false,Date.parse(gapTime(971))),null);
 assert.equal(core.reflectionPlan(gap,gapScope,false,Date.parse(gapTime(972))).otherOnly,true);
 console.log('PASS: split episode tail, idle automatic reflection, historical profile backlog');

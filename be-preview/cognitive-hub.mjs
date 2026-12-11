@@ -1,5 +1,5 @@
 import {otherCategories} from './cognitive-other.mjs?v=1';
-import {CognitiveCore} from './cognitive-core.mjs?v=16';
+import {CognitiveCore} from './cognitive-core.mjs?v=17';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -131,16 +131,17 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
     state='反思未完成';message=(r.runtime.error||'请求失败')+' · 可重试';tone='error';
    }else if(!r.enabled){state='认知实验已关闭';message='开启后可继续反思。'}
    else if(r.invalid){state='等待历史重算';message='聊天曾修改，请先完成受影响认知的重新计算。'}
+   else if(r.reviewOnly){state='待补审历史评价';message='补齐遗漏的自我及行为评价，不重复累计长期状态。'}
    else if(r.otherOnly){state='待建立他人认知';message='可继续从未整理的既有聊天提取他人认知，不改变现有情感状态。'}
    else if(r.pending){
     state=r.latest?'已完成一批 · 待整合':r.autoReady?'等待自动反思':'待整合';
     message=r.autoReady?(remaining?'约 '+remaining+' 秒后满足空闲条件，随后自动检查。':'已满足触发条件，正在等待空闲检查。'):'已积累有效事件，可手动立即反思，或等待自动触发条件。';
    }else if(r.latest){state='反思已完成';message='当前有效经历已全部整合。';tone='done'}
    if(r.busy&&r.runtime?.state!=='running')message+=' 另有反思正在运行。';
-   const fingerprint=JSON.stringify([state,message,tone,r.pending,r.processed,r.completed,r.latest,r.busy,r.batch,running]);
+   const fingerprint=JSON.stringify([state,message,tone,r.pending,r.processed,r.repairPending,r.missingFast,r.recovered,r.completed,r.latest,r.busy,r.batch,running]);
    if(fingerprint===rendered)return;rendered=fingerprint;
    badge.textContent=state;badge.dataset.state=tone;desc.textContent=message;
-   stats.textContent='已完成 '+r.completed+' 次 · 已整合 '+r.processed+' 个事件 · 待处理 '+r.pending+' 个';
+   stats.textContent='已完成 '+r.completed+' 次 · 已整合 '+r.processed+' 个事件 · 待处理 '+r.pending+' 个 · 待补审 '+(r.repairPending??0)+' 个 · 即时认知缺失 '+(r.missingFast??0)+' 个（已补整合 '+(r.recovered??0)+' 个）';
    last.replaceChildren();
    if(r.latest){
     last.append(node('small','最近一次成功 · '+date(r.latest.time)),node('p','处理 '+r.latest.count+' 个事件 · 提交 '+r.latest.operations+' 项认知操作'));
