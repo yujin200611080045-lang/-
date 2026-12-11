@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {CognitiveCore as core,StateStore,recoverFastCognition,splitCognitiveReply} from './cognitive-core.mjs';
+const scope={roleId:'role',maskId:'mask',branchId:'pair'},other={...scope,branchId:'other'};
+const t=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString();
+let h=core.enable(null,scope,true),calls=0;
+const observed=(user,reply)=>[{actor:'mask',text:user,messageId:'u'},{actor:'role',text:reply,messageId:'a'}];
+const original=splitCognitiveReply('我笑着说好。'),context=core.prepare(h,scope,'我刚只是在开玩笑',t(0),0).context;
+const gen=async messages=>{calls++;assert.ok(messages[1].content.includes('我刚只是在开玩笑'));return JSON.stringify({appraisal:'明白这次是调侃',appraisal_revision:'对方主动澄清',inner_voice:'不能替换原心声',emotion_delta:[{label:'安心',delta:5,reason:'澄清'}],event_update:{importance:50,closed:true}})};
+const result=await recoverFastCognition(original,context,observed('我刚只是在开玩笑','我笑着说好。'),'实际心声',gen);
+assert.equal(calls,1);assert.equal(result.parse,'ok');assert.equal(result.reply,original.reply);assert.equal(result.recovery.status,'recovered');assert.equal(result.delta.inner_voice,undefined);assert.equal(result.recovery.originalParse,'missing');
+assert.equal(await recoverFastCognition(result,context,[],'',gen),result);assert.equal(calls,1);
+const failed=await recoverFastCognition(original,context,observed('你好','我笑着说好。'),'',async()=>{calls++;throw Error('network')});
+assert.equal(failed.reply,original.reply);assert.equal(failed.parse,'missing');assert.equal(failed.recovery.status,'failed');assert.equal(calls,2);
+assert.equal(await recoverFastCognition(original,null,observed('你好','我笑着说好。'),'',gen),original);
+function commit(id,index,user,reply,res,ctx){
+ const obs=observed(user,reply).map(r=>({...r,messageId:id+r.messageId}));
+ h=core.commit(h,scope,{id,source:'chat',time:t(index),chatIndex:index,replyId:id+'a',observed:obs,messageIds:obs.map(r=>r.messageId),audit:{context:ctx,parse:res.parse,cognitiveRecovery:res.recovery}},res.delta);
+}
+commit('first',0,'我刚只是在开玩笑','我笑着说好。',result,context);
+let next=core.prepare(h,scope,'又逗你了',t(1),1).context;
+assert.equal(next.recentSituations[0].finalAppraisal,'明白这次是调侃');
+assert.equal(next.recentSituations[0].revision,'对方主动澄清');
+assert.equal(core.reflectionProgress(h,scope).fastRecovered,1);
+next.behaviorDecision={status:'planned',situation:{status:'observed',interpretation:'可能是玩笑',uncertainty:'尚未确认'}};
+commit('second',1,'又逗你了','你真会逗我',failed,next);
+next=core.prepare(h,scope,'这次我是认真的',t(2),2).context;
+assert.equal(next.recentSituations.length,2);assert.equal(next.recentSituations[1].fastAnalysis,'missing');
+assert.equal(next.recentSituations[1].finalAppraisal,'');assert.equal(next.recentSituations[1].interpretation,'可能是玩笑');
+assert.equal(core.reflectionProgress(h,scope).missingFast,1);
+assert.equal(core.replayContext(h,scope,'过去',t(0)).recentSituations.length,1);
+assert.equal(core.prepare(core.enable(h,other,true),other,'你好',t(2),2).context.recentSituations.length,0);
+h=core.rewind(h,scope,1,t(3));
+assert.deepEqual(core.prepare(h,scope,'你好',t(3),2).context.recentSituations.map(r=>r.id),['first']);
+console.log('PASS: one-shot repair, no reply/voice rewrite, failed recovery preserved, continuity scope, time and rewind isolation');
