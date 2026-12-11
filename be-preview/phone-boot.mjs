@@ -1,3 +1,4 @@
+import {createSnapshotPacker} from './phone-save-pack.mjs?v=1';
 import * as chatRepeat from './chat-repeat-guard.mjs?v=2';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=1';
 import {mountImageSettings} from './phone-image-settings.mjs?v=1';
@@ -20,7 +21,7 @@ import {initializationMessages} from './cognitive-initialization.mjs?v=3';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=38';
 import {mountCognitiveHub} from './cognitive-hub.mjs?v=31';
 import * as chatContrast from './chat-contrast.mjs?v=14';
-import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=2';
+import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
 import * as desktop from './phone-desktop.mjs?v=39';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=3';
@@ -95,6 +96,8 @@ try {
  let row=await read()||{localRevision:0,cloudRev:0,dirty:false,raw:null};
  const legacy=!localOnly&&user.owner?((await read('main'))?.raw||localStorage.getItem('be-lab-v050')):null;
  let tail=Promise.resolve(), pending=0, syncJob, syncTimer, lastSyncAt=0;
+ const snapshotPacker=createSnapshotPacker();let dataTail=Promise.resolve(),dataPending=0;
+ const waitAll=async()=>{await dataTail;await tail};
  let bothEdited=false,upgradeInProgress=false,syncTooLarge=false;
  let status='尚未同步';
  const report=(message,conflict=bothEdited)=>{
@@ -113,7 +116,7 @@ try {
   finally{pending--}
  }
  function busy(){
-  return pending>0||window.__beAppBusy?.();
+  return dataPending>0||pending>0||window.__beAppBusy?.();
  }
  function schedule(delay=3000){
   if(upgradeInProgress||syncTooLarge)return;
@@ -156,7 +159,7 @@ try {
      // Only a confirmed invalid session requires signing in again.
      try{await api('/session')}
      catch(err){
-      if(err.status===401&&!err.transient){await tail;setToken(null);location.reload();return}
+      if(err.status===401&&!err.transient){await waitAll();setToken(null);location.reload();return}
       report(err.message);return
      }
     }
@@ -196,7 +199,7 @@ try {
   location.reload();
  }
  async function exportLocalBackup(){
-  await tail;if(!row.raw)throw Error('当前还没有可导出的存档');
+  await waitAll();if(!row.raw)throw Error('当前还没有可导出的存档');
   const raw=cloudCopy(row.raw);
   const filename='小手机-本机存档-'+new Date().toISOString().slice(0,10)+'.json';
   if(await shareBackup(raw,filename))report(bothEdited?'备份已发起。仍需处理两台设备的存档冲突':'已发起主存档备份（不含 API Key）');
@@ -330,12 +333,20 @@ try {
  window.__beAuxName=name=>user.owner||preservedOwner?name:name+'-'+user.id;
  window.__beLoadedRaw=row.raw||'null';
  window.__beStoredSize=()=>row.raw?.length||0;
- window.__beSavePending=()=>pending>0;
- window.__beWaitForStore=()=>tail;
- window.__beReadStoredRaw=async()=>{await tail;return (await read())?.raw??null};
+ window.__beSavePending=()=>dataPending>0||pending>0;
+ window.__beWaitForStore=waitAll;
+ window.__beReadStoredRaw=async()=>{await waitAll();return (await read())?.raw??null};
  window.__bePersist=async raw=>{
   await enqueue(current=>current.raw===raw?current:{...current,raw,dirty:true});
   if(!localOnly&&row.dirty&&!bothEdited)schedule();
+ };
+ window.__bePersistData=data=>{
+  // Capture at call time; commit in original invocation order even if a worker result is late.
+  dataPending++;let packed;
+  try{packed=Promise.resolve(snapshotPacker.pack(data))}catch(e){packed=Promise.reject(e)}
+  packed.catch(()=>{});
+  const job=dataTail.then(async()=>window.__bePersist(await packed)).finally(()=>{dataPending--});
+  dataTail=job.catch(()=>{});return job;
  };
  window.addEventListener('storage',event=>{if(['be-phone-session-v1','be-phone-authorized-session-v1','be-phone-account-mode-v1'].includes(event.key))location.reload()});
  // Returning from the iOS Files/share sheet may restore the page from
@@ -351,7 +362,7 @@ try {
  window.addEventListener('focus',foregroundSync);
  document.addEventListener('visibilitychange',foregroundSync);
  window.setInterval(foregroundSync,60000);
- window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=''}});
+ window.addEventListener('beforeunload',e=>{if(pending||dataPending){e.preventDefault();e.returnValue=''}});
 
  let scriptError;
  const onError=e=>{scriptError=e.error||Error(e.message)};
