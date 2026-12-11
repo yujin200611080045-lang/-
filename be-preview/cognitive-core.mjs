@@ -3,7 +3,7 @@ import {recallInfluencePaths} from './cognitive-influence.mjs?v=1';
 import {assessBeliefOperation} from './cognitive-evidence.mjs?v=1';
 import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=2';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
-import {rankMemory,directMemory,memoryCard,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory} from './cognitive-memory.mjs?v=4';
+import {rankMemory,directMemory,memoryCard,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory} from './cognitive-memory.mjs?v=5';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=4';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=1';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=3';
@@ -548,7 +548,47 @@ function parseReflection(raw,plan){
   relationship_delta:slowAxis('relationship_delta',plan.prior?.relationshipAxes),
   mood_delta:slowAxis('mood_delta',plan.prior?.moodAxes)};
 }
+// Compact only the final reply payload. The decision, evidence validation and saved
+// context continue to use complete records. References require verified source coverage.
+export function compactReplyContext(context,coverage={}){
+ const full={...context,experienceCandidates:undefined,influencePaths:undefined,behaviorDecision:undefined,promptAssembly:undefined};
+ const next={...full},references=[];
+ const original=full.personality?.original;
+ if(typeof original==='string'&&original.length>=16&&typeof coverage.persona==='string'&&coverage.persona.includes(original)){
+  const {original:_,...rest}=full.personality;
+  next.personality={...rest,originalRef:'上文角色资料中的原始设定'};references.push('persona');
+ }
+ const confirmed=full.relationships?.confirmedSetting;
+ if(typeof confirmed==='string'&&confirmed.length>=16&&typeof coverage.relationship==='string'&&coverage.relationship.startsWith(confirmed)){
+  const {confirmedSetting:_,...rest}=full.relationships;
+  next.relationships={...rest,confirmedSettingRef:'上文人物与当前关系中的 active'};references.push('relationship');
+ }
+ const summaries=new Map((coverage.memory??[]).map(r=>[r.id,r]));
+ if(Array.isArray(full.memory))next.memory=full.memory.map(row=>{
+  const source=summaries.get(row.summaryRef);
+  if(!source||typeof row.text!=='string'||row.text.length<16||typeof source.text!=='string'||!source.text.includes(row.text))return row;
+  const {text:_,...rest}=row;
+  references.push(row.id);
+  return {...rest,textRef:'上文原聊天第 '+(source.start+1)+'–'+source.end+' 条摘要'};
+ });
+ const before=JSON.stringify(full).length,after=JSON.stringify(next).length;
+ return {context:next,stats:{policy:1,originalChars:before,replyChars:after,savedChars:before-after,references}};
+}
+export function recentBeforeInput(rows,input){
+ const history=Array.isArray(rows)?rows:[],tail=[];
+ for(let i=history.length-1;i>=0&&history[i].role==='user';i--)tail.unshift(history[i]);
+ // Remove the queued input only when its full contiguous text is identical.
+ return tail.length&&tail.map(r=>r.content).join('\n')===input?history.slice(0,-tail.length):history;
+}
 export const CognitiveCore={
+ recentBeforeInput,
+ replyPrompt(prepared,coverage){
+  const projection=compactReplyContext(prepared.context,coverage),marker='【本轮认知上下文】\n';
+  const at=prepared.instruction.lastIndexOf(marker);
+  if(at<0)return {instruction:prepared.instruction,stats:null};
+  const notice=projection.stats.references.length?'上文 Ref 字段指向同一请求中已提供的资料，不是新增证据；按对应来源理解，不重复计分。\n':'';
+  return {instruction:prepared.instruction.slice(0,at)+notice+marker+JSON.stringify(projection.context),stats:projection.stats};
+ },
  memoryArchive(hub,scope,when){return archivedMemory(StateStore.read(hub,scope),when,{includeConsolidated:true})},
  roleFoundationMessages,
  initializeRoleFoundation(hub,roleId,{persona,raw,time,id}){return putRoleFoundation(hub,roleId,persona,raw,time,id)},
@@ -643,6 +683,7 @@ export const CognitiveCore={
    if(audit&&dimensionAudit.length)audit.dimensionResolution=dimensionAudit;
   }
   if(audit){
+   if(audit.context?.promptAssembly)audit.promptAssembly=audit.context.promptAssembly;
    audit.commit=applied?'applied':'skipped';
    audit.time={...TimeEngine.at(branch.state,input.time,branch.settings.emotionHalfLife),...audit.context?.time,evolutionVersion:branch.settings.evolutionVersion};
    audit.beforeUpdatedAt=branch.state.updatedAt;
