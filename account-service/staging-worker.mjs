@@ -63,7 +63,7 @@ return {adminHtml,resetHtml};})();
 const {homeVisitRoute}=(()=>{
 // Temporary read-only visit transport, independent of private island saves.
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
-const json=data=>Response.json(data,{headers:{'Cache-Control':'no-store'}});
+const json=data=>new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json; charset=UTF-8','Cache-Control':'no-store'}});
 const ident=(value)=>{if(typeof value!=='string'||!value||value.length>180)fail(400,'身份或房间编号无效');return value};
 const ttl=60*60*1000, online=45000, maxMembers=8;
 const cleanPose=value=>{
@@ -158,7 +158,7 @@ const str=(x,max,label,{empty=false}={})=>{
 };
 const pair=(a,b)=>[a,b].sort();
 const pub=x=>({id:x.id,kind:x.kind,name:x.name,bio:x.bio,discoverable:!!x.discoverable});
-const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=UTF-8','Cache-Control':'no-store'}});
 async function socialRoute(request,db,user,{isOwnerAllowed}={}){
  try{
   if(!user?.id||typeof user.username!=='string')fail(401,'请重新登录');
@@ -299,7 +299,7 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
 return {socialRoute};})();
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 const DAY=86400000, SESSION_TTL=30*DAY, CODE_TTL=30*DAY;
-const json=(o,status=200)=>Response.json(o,{status,headers:{'Cache-Control':'no-store'}});
+const json=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{'Content-Type':'application/json; charset=UTF-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const html=s=>new Response(s,{headers:{'Content-Type':'text/html; charset=UTF-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; manifest-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});
 const username=x=>{if(typeof x!=='string'||!/^[\p{L}\p{N}_.-]{3,32}$/u.test(x.normalize('NFKC')))fail(400,'用户名需为 3–32 位字母、数字、汉字或 _.-');return x.normalize('NFKC')};
 const pass=x=>{if(typeof x!=='string'||x.length<10||x.length>128)fail(400,'密码需为 10–128 位');return x};
@@ -325,7 +325,8 @@ async function handleRequest(req,env){
  if(req.headers.get('Origin')&&req.headers.get('Origin')!==url.origin&&!origins(env).has(req.headers.get('Origin')))return json({error:'来源未授权'},403);
  if(req.method==='OPTIONS')return cors(req,new Response(null,{status:204}),env);
  if(!storage&&(path==='/snapshot'||path==='/admin/api/migrate'))return cors(req,json({error:'测试环境尚未启用云存档，禁止迁移或同步'},503),env);
- if(path==='/play'&&req.method==='GET')return html(playerTestHtml);
+ if((path==='/play'||path==='/play/')&&req.method==='GET')return html(playerTestHtml);
+ if(path==='/'&&req.method==='GET')return Response.redirect(url.origin+'/play',302);
  if(path==='/play/manifest.webmanifest'&&req.method==='GET')return new Response(JSON.stringify({id:'/play',name:'小手机 · 联机内测',short_name:'小手机内测',start_url:'/play',scope:'/play',display:'standalone',background_color:'#f5f8f5',theme_color:'#f5f8f5'}),{headers:{'Content-Type':'application/manifest+json; charset=UTF-8','Cache-Control':'public, max-age=3600'}});
  if(path==='/admin'&&req.method==='GET')return html(adminHtml);
  if(path==='/admin/staff'&&req.method==='GET')return html(ownerStaffHtml);
@@ -410,7 +411,7 @@ async function handleRequest(req,env){
  };
  try{
   let result;
-  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:6,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
+  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:7,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
   else if(path==='/register'&&req.method==='POST'){
    await throttle('register');const b=await payload(req),u=username(b.username),p=pass(b.password),activation=code(b.invite);
    const h=await codeDigest(env.CODE_SECRET,'activate:'+activation),license=await one("SELECT id FROM be_licenses WHERE code_digest=? AND code_expires>? AND status='pending'",h,now);
