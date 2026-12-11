@@ -1,13 +1,14 @@
+import {lifeContext} from './cognitive-life.mjs?v=1';
 import {otherCategories} from './cognitive-other.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=40';
+import {CognitiveCore} from './cognitive-core.mjs?v=41';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
- ['motivation','动机','↗'],['self','自我认知','◎'],['subconscious','潜在认知','◐'],['log','认知日志','≡'],
+ ['life','个人生活','☼'],['motivation','动机','↗'],['self','自我认知','◎'],['subconscious','潜在认知','◐'],['log','认知日志','≡'],
 ];
 const titles={fast:'快速认知',consolidate:'经历整合候选',reflect:'深层反思候选'};
 const kinds={fact:'已确认事实',subjective:'角色主观认知',inference:'推测',unknown:'未知'};
-const stateLabels={memoryRecall:'记忆调用',personality:'人格',emotion:'情绪',mood:'心境',relationships:'关系',motivation:'动机',self:'自我认知',
+const stateLabels={personalLife:"个人生活",memoryRecall:'记忆调用',personality:'人格',emotion:'情绪',mood:'心境',relationships:'关系',motivation:'动机',self:'自我认知',
  otherProfile:'他人认知',behaviorHabits:'行为习惯演化',motivationIntentions:'动机意图与结果',memory:'记忆',unresolved:'未解决事件',subconscious:'潜在认知'};
 const date=value=>value?new Date(value).toLocaleString('zh-CN'):'尚未形成';
 const empty='尚未形成';
@@ -95,7 +96,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   orb.append(node('span','◈'));
   for(let index=0;index<modules.length;index++){
    const ray=node('i');
-   ray.style.setProperty('--be-cog-ray',index*45+'deg');
+   ray.style.setProperty('--be-cog-ray',index*360/modules.length+'deg');
    orb.append(ray);
   }
   hero.append(orb,node('h1','认知中枢'),node('p',view.state.updatedAt?'状态版本 '+view.version+' · '+date(view.state.updatedAt):'当前对话的认知状态尚未形成'));
@@ -173,6 +174,12 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    block('深层认知与行为习惯',entries(state.habits,row=>detail(row)))];
   if(module==='memory')return [block('事件关联记忆（经历与主观感受分开）',entries(state.memory,row=>rawDetails(row.text+' · 重要性 '+(row.memoryMeta?.importance??'未知'),row))),block('近期记忆调用（模型选择，不等于因果已证实）',entries(view.events.filter(e=>e.memorySelection?.length&&view.history.some(r=>r.eventId===e.id&&!r.invalidated)).slice(-12),e=>rawDetails(date(e.time)+' · '+e.memorySelection.length+' 项',e.memorySelection))),
    block('既有长期记忆',entries(legacy(scope),row=>node('p',row.text)))];
+  if(module==='life'){
+   const life=lifeContext(state.personalLife,new Date().toISOString(),{full:true});
+   const status={active:'进行中',paused:'暂停',completed:'已完成',cancelled:'已取消',planned:'计划中'};
+   const label=r=>r.timing==='awaiting-confirmation'?'预计时间已过 · 待确认':status[r.status];
+   return [block('独立生活','仅记录此分支内角色生成的虚构个人生活，不代表真实外部执行或玩家共同经历。原始人设和世界书仍是设定来源。'),block('最近活动',life.activity?[rawDetails(life.activity.name+' · '+label(life.activity),life.activity)]:empty),block('个人计划',entries(life.plans??[],r=>rawDetails(r.text+' · '+label(r),r))),block('个人经历',entries(life.events??[],r=>rawDetails(r.text+' · '+date(r.time),r))),block('最近身体感受',life.body?[rawDetails(life.body.text+' · '+date(life.body.time),life.body)]:empty)];
+  }
   if(module==='emotion')return [block('数值语义','即时情绪表示体验强度；持续心境、关系与动机分别保存，不相互换算。仅复用明确等价的情绪标签及书写差异，既有不同维度不自动合并。'),block('即时情绪',axes(state.emotion)),block('持续心境',axes(state.mood)),block('身体状态',state.body||empty)];
   if(module==='relationships')return [block('当前对象 · '+mask.name,entries(state.relationshipProfile,row=>detail(row))),block('关系状态',axes(state.relationships)),block('对方明确表达的事实与边界',entries(state.explicitSignals??[],row=>rawDetails(({relationship:'关系身份',boundary:'边界',uncertainty:'犹豫／待确认',preference:'偏好'})[row.kind]+' · '+row.quote,row)))];
   if(module==='other'){
