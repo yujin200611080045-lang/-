@@ -7,13 +7,13 @@ export const MOTIVATION_HALF_LIFE=480;
 export const LATENT_HALF_LIFE=4320;
 export function latentRows(rows=[]){
  return rows.map((r,i)=>({...r,id:r.id??('latent-'+(r.eventId??'legacy')+'-'+i),
-  status:r.converted?'aware':r.status??'candidate',evidence:r.evidence??[]}));
+  status:r.promotedBeliefId?'converted':r.converted?'aware':r.status??'candidate',evidence:r.evidence??[]}));
 }
 export function evolveContinuity(state,elapsed,version=8){
  if(!(elapsed>0))return state;
  const f=2**(-elapsed/MOTIVATION_HALF_LIFE),g=2**(-elapsed/LATENT_HALF_LIFE);
  return {...state,motivation:state.motivation.map(r=>typeof r.value==='number'?{...r,value:round(r.value*(version>=9&&r.horizon==='goal'?1:version>=9&&r.horizon==='sustained'?2**(-elapsed/10080):f))}:r),
-  subconscious:latentRows(state.subconscious).map(r=>typeof r.strength==='number'&&r.status!=='retired'?
+  subconscious:latentRows(state.subconscious).map(r=>typeof r.strength==='number'&&!['retired','converted'].includes(r.status)?
    {...r,strength:round(r.strength*g)}:r)};
 }
 export function motivationContext(rows,intentions=[]){
@@ -43,6 +43,20 @@ function quotedEvidence(raw,events,{userOnly=false,laterThan=null}={}){
   seen.add(e.id);return [{eventId:e.id,quote,actor:proof.actor,time:e.time}];
  });
 }
+// Conservative episode gate: separate clusters of actual dated interactions.
+export function latentEpisodes(evidence=[]){
+ const times=[...new Set(evidence.filter(e=>['create','support','notice','promote'].includes(e.operation)&&Number.isFinite(Date.parse(e.time))).map(e=>Date.parse(e.time)))].sort((a,b)=>a-b);
+ let count=0,last=null;
+ for(const t of times){if(last===null||t-last>30*60000)count++;last=t}
+ return count;
+}
+export function latentEligibility(row){
+ const evidence=row.evidence??[];
+ const lastChallenge=evidence.findLastIndex(e=>e.operation==='challenge');
+ const current=evidence.slice(lastChallenge+1);
+ const corroboration=current.filter(e=>['create','support','promote'].includes(e.operation));
+ return {episodes:latentEpisodes(corroboration),noticed:current.some(e=>e.operation==='notice'&&e.actor==='role'),eligible:row.status==='aware'&&!row.converted&&row.confidence>=60&&row.awareness>=60&&latentEpisodes(corroboration)>=3&&current.some(e=>e.operation==='notice'&&e.actor==='role')};
+}
 export function parseContinuityReflection(raw,plan){
  const events=new Map((plan.events??[]).map(e=>[e.id,e]));
  const pending=new Map((plan.motivationIntentions??[]).filter(r=>r.status==='pending'||r.status==='deferred').map(r=>[r.id,r]));
@@ -59,15 +73,22 @@ export function parseContinuityReflection(raw,plan){
  const touched=new Set();
  const latentOps=(Array.isArray(raw.latent_ops)?raw.latent_ops.slice(0,6):[]).flatMap(r=>{
   const action=r?.action,old=latent.get(r?.id),claim=clip(r?.text,240),cue=clip(r?.attentionHint,120),basis=clip(r?.basis,300);
-  if(!['create','support','challenge','notice','retire'].includes(action)||!basis)return [];
-  if(action==='create'?(!claim||!cue||[...latent.values()].some(x=>x.status!=='retired'&&key(x.text)===key(claim))):(!old||old.status==='retired'))return [];
+  if(!['create','support','challenge','notice','retire','promote'].includes(action)||!basis)return [];
+  if(action==='create'?(!claim||!cue||[...latent.values()].some(x=>x.status!=='retired'&&key(x.text)===key(claim))):(!old||old.converted||['retired','converted'].includes(old.status)))return [];
   const id=action==='create'?'new:'+key(claim):old.id;
   if(touched.has(id))return [];
   const evidence=quotedEvidence(r.evidence,events).filter(e=>!old?.evidence?.some(x=>x.eventId===e.eventId));
   if(!evidence.length)return [];
   // Awareness requires an actual role expression, not an inferred user intention.
   if(action==='notice'&&!evidence.some(e=>e.actor==='role'))return [];
-  touched.add(id);return [{action,id:old?.id,text:claim,attentionHint:cue,basis,evidence}];
+  if(action==='promote'){
+   if(!plan.latentPolicy||!latentEligibility(old).eligible||!['self','person','relationship','general'].includes(r.scope))return [];
+   // A fresh corroborating quotation must come from the relevant actor.
+   const actor=r.scope==='self'?'role':r.scope==='person'||r.scope==='relationship'?'mask':null;
+   if(actor&&!evidence.some(e=>e.actor===actor))return [];
+   if(!evidence.some(e=>Date.parse(e.time)>Math.max(...old.evidence.map(x=>Date.parse(x.time)).filter(Number.isFinite))))return [];
+  }
+  touched.add(id);return [{action,id:old?.id,text:claim,attentionHint:cue,basis,evidence,...(action==='promote'?{scope:r.scope}:{})}];
  });
  return {motivationFeedback,latentOps};
 }
@@ -88,19 +109,20 @@ export function applyMotivationFeedback(state,event){
 export function applyLatentOps(rows,event){
  let next=latentRows(rows);
  for(const [i,op] of (event.latentOps??[]).entries()){
+  if(op.action==='promote')continue;
   if(op.action==='create'){
    if(next.some(x=>key(x.text)===key(op.text)&&x.status!=='retired'))continue;
    next.push({id:event.id+'-latent-'+i,eventId:event.id,text:op.text,basis:op.basis,attentionHint:op.attentionHint,
-    kind:'inference',strength:30,confidence:35,awareness:10,status:'candidate',converted:false,evidence:op.evidence,updatedAt:event.time});
+    kind:'inference',strength:30,confidence:35,awareness:10,status:'candidate',converted:false,evidence:event.latentPolicy?op.evidence.map(e=>({...e,operation:'create'})):op.evidence,updatedAt:event.time});
    continue;
   }
-  const index=next.findIndex(x=>x.id===op.id&&x.status!=='retired');if(index<0)continue;
+  const index=next.findIndex(x=>x.id===op.id&&!x.converted&&x.status!=='retired');if(index<0)continue;
   const old=next[index],evidence=op.evidence.filter(e=>!old.evidence.some(x=>x.eventId===e.eventId));
   if(!evidence.length)continue;
   const changes={support:[12,8,0],challenge:[-14,-16,0],notice:[5,0,18],retire:[-20,-10,0]}[op.action];
   const val=(v,d,base)=>bounded((typeof v==='number'?v:base)+d,0,100);
   const strength=val(old.strength,changes[0],25),confidence=val(old.confidence,changes[1],30),awareness=val(old.awareness,changes[2],10);
-  const combined=[...old.evidence,...evidence].slice(-24);
+  const combined=[...old.evidence,...(event.latentPolicy?evidence.map(e=>({...e,operation:op.action})):evidence)].slice(-24);
   const status=op.action==='retire'?'retired':op.action==='challenge'?'contested':
    awareness>=60&&confidence>=60&&new Set(combined.map(x=>x.eventId)).size>=3?'aware':'candidate';
   next[index]={...old,strength,confidence,awareness,status,converted:false,basis:op.basis,updatedAt:event.time,evidence:combined};
@@ -114,4 +136,25 @@ export function latentContext(rows){
   // Low awareness: expose only the attention direction, not the asserted hypothesis.
   return clip(r.attentionHint)?[{id:r.id,kind:'attention',cue:clip(r.attentionHint,120),strength:r.strength}]:[];
  });
+}
+
+ // Formalization is a separate operation; never creates an objective fact or changes the persona.
+export function applyLatentPromotions(state,event){
+ if(!event.latentPolicy)return state;
+ let subconscious=state.subconscious,beliefs=state.beliefs??[];
+ for(const [i,op] of (event.latentOps??[]).entries()){
+  if(op.action!=='promote')continue;
+  const old=subconscious.find(r=>r.id===op.id);
+  if(!old||!latentEligibility(old).eligible||!['self','person','relationship','general'].includes(op.scope))continue;
+  const fresh=op.evidence.filter(e=>!old.evidence.some(x=>x.eventId===e.eventId)&&Date.parse(e.time)>Math.max(...old.evidence.map(x=>Date.parse(x.time)).filter(Number.isFinite)));
+  const actor=op.scope==='self'?'role':op.scope==='person'||op.scope==='relationship'?'mask':null;
+  if(!fresh.length||actor&&!fresh.some(e=>e.actor===actor)||beliefs.some(r=>r.scope===op.scope&&key(r.text)===key(old.text)))continue;
+  const id=event.id+'-promoted-'+i;
+  const proofs=[...old.evidence,...fresh.map(e=>({...e,operation:'promote'}))];
+  const sourceIds=[...new Set(proofs.map(e=>e.eventId))];
+  const confidence=Math.min(old.confidence,op.scope==='self'?75:60);
+  beliefs=[...beliefs,{id,text:old.text,scope:op.scope,kind:'inference',confidence,status:'active',originLatentId:old.id,evidence:[{eventId:event.id,action:'promote',basis:op.basis,sourceIds,quotes:proofs}],revisions:[]}].slice(-120);
+  subconscious=subconscious.map(r=>r.id===old.id?{...r,status:'converted',converted:true,promotedBeliefId:id,promotedAt:event.time,evidence:proofs.slice(-24),updatedAt:event.time}:r);
+ }
+ return {...state,subconscious,beliefs};
 }
