@@ -3,7 +3,7 @@ import {mountImageSettings} from './phone-image-settings.mjs?v=1';
 import * as coupleMeals from './phone-couple-meals.mjs?v=1';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as snowflake from './phone-snowflake.mjs?v=1';
-import {createMultiplayer} from './phone-multiplayer.mjs?v=2';
+import {createAuthorizedMultiplayer} from './phone-multiplayer.mjs?v=3';
 import * as offline from './phone-offline.mjs?v=1';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=2';
@@ -193,7 +193,7 @@ try {
  }
  window.__beDesktop=desktop;
  window.__beMusicAccount={accountId:user.id,getToken:()=>localStorage.getItem('be-phone-session-v1')};
- window.__beCreateMultiplayer=options=>createMultiplayer({...options,api});
+ window.__beCreateMultiplayer=options=>createAuthorizedMultiplayer(options,user.id);
  window.__beLife=roleLife;
  window.__beCognitive={behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
  window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport};
