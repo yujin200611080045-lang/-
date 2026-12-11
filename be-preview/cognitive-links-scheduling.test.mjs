@@ -84,3 +84,16 @@ assert.equal(compactReplyContext(promptContext,{memory:[{...coverage.memory[0],t
 const recentRows=[{role:'user',content:'以前'},{role:'assistant',content:'回答'},{role:'user',content:'现在'},{role:'user',content:'继续'}];
 assert.deepEqual(recentBeforeInput(recentRows,'现在\n继续'),recentRows.slice(0,2));
 assert.deepEqual(recentBeforeInput(recentRows,'继续'),recentRows);
+
+// Legacy relationship data is explicitly gated; neither subjective history nor old
+// numeric/text factors are relabeled as confirmed relationship facts.
+const oldPerson={name:'A',actual:'刚认识',experience:'一起阅读',subjective:'熟悉',feeling:'好感',otherIntent:'推测',factors:{trust:{label:'信任',value:'高',basis:'旧记录'}}};
+assert.equal(C.legacyRelationshipMaterial(oldPerson,false),'');
+assert.equal(C.legacyRelationshipMaterial(null,true),'');
+const legacy=JSON.parse(C.legacyRelationshipMaterial(oldPerson,true));
+assert.equal(legacy.configuredBackground.actual,'刚认识');
+assert.equal(legacy.configuredBackground.feeling,undefined);
+assert.equal(legacy.legacySubjective.feeling,'好感');
+assert.equal(legacy.legacyFactors.trust.value,'高');
+assert.ok(C.cognitiveReplyStyle.includes('实际经历'));
+assert.ok(C.cognitiveReplyStyle.includes('不刻意变化句数'));
