@@ -66,5 +66,39 @@ assert.equal(after.motivation[0].value,40);
 assert.ok(after.motivation[1].value>75);
 assert.equal(after.motivation[2].value,80);
 assert.equal(TimeEngine.evolve(states,{elapsedMinutes:480,evolutionVersion:8,emotionHalfLife:0}).motivation[2].value,40);
-assert.equal(core.prepare(h,scope,'你好',t(10),3).context.time.evolutionVersion,11);
+assert.equal(core.prepare(h,scope,'你好',t(10),3).context.time.evolutionVersion,12);
 console.log('PASS: horizon-aware motivation evolution and historical version compatibility');
+
+// V253: evidence can have been integrated in an earlier reflection without feedback.
+let backlog=core.enable(null,{...scope,branchId:'backlog'},true);
+const bs={...scope,branchId:'backlog'};
+backlog=core.initialize(backlog,bs,{id:'back-init',time:t(0),sources:[{id:'p',type:'角色原始设定'}],raw:JSON.stringify({motivation:[{label:'交流',value:80,text:'想交流',kind:'subjective',basis:'角色设定',evidence:['p']}]})});
+function backChat(id,index,minute,user,reply,linked=false){
+ const context=core.prepare(backlog,bs,user,t(minute),index).context;
+ if(linked)context.behaviorDecision=decision(context);
+ backlog=core.commit(backlog,bs,{id,source:'chat',time:t(minute),chatIndex:index,replyId:id+'r',messageIds:[id+'u',id+'r'],observed:[{actor:'mask',text:user},{actor:'role',text:reply}],audit:{context,parse:'ok'}},{event_update:{importance:60,closed:true}});
+}
+const reflectBack=(id,minute,plan,feedback=[])=>{
+ const behavior_feedback=plan.events.filter(e=>e.behaviorDecision?.status==='planned').map(e=>({sourceEventId:e.id,assessment:'unclear',quote:e.observed.find(r=>r.actor==='role').text,observation:'证据不足',strategyAssessment:'unclear',userQuote:e.observed.find(r=>r.actor==='mask').text,strategyReason:'证据不足'}));
+ backlog=core.commitReflection(backlog,bs,plan,{id,time:t(minute),raw:JSON.stringify({summary:'测试历史反馈',self_review:{assessment:'insufficient',insight:'暂无新认识',sourceIds:[]},belief_ops:[],behavior_feedback,motivation_feedback:feedback})});
+};
+backChat('old-intent',0,1,'在吗','想一起聊聊',true);
+backChat('old-answer',1,2,'好，一起聊','好呀');
+let bp=core.reflectionPlan(backlog,bs,true);
+reflectBack('old-reflect',3,bp); // model omitted a valid result
+backChat('new-turn',2,60,'今天看书了','什么书',true);
+bp=core.reflectionPlan(backlog,bs,true);
+assert.ok(bp.motivationEvidence.some(e=>e.id==='old-answer'));
+assert.ok(!bp.events.some(e=>e.id==='old-answer'));
+const oldInt=StateStore.read(backlog,bs).state.motivationIntentions[0];
+const feedback={intentionId:oldInt.id,outcome:'satisfied',reason:'明确同意交流',evidence:[source('old-answer','一起聊')]};
+const result=parseContinuityReflection({motivation_feedback:[feedback]},bp);
+assert.equal(result.motivationFeedback.length,1);
+assert.equal(parseContinuityReflection({motivation_feedback:[feedback]},{...bp,motivationConsumed:['交流|old-answer']}).motivationFeedback.length,0);
+assert.equal(parseContinuityReflection({motivation_feedback:[{...feedback,evidence:[source('old-answer','伪造')]}]},bp).motivationFeedback.length,0);
+const driveBefore=StateStore.read(backlog,bs).state.motivation[0].value;
+reflectBack('backfill',61,bp,[feedback]);
+assert.equal(StateStore.read(backlog,bs).state.motivationIntentions[0].status,'satisfied');
+assert.ok(StateStore.read(backlog,bs).state.motivation[0].value>driveBefore*.95,'old result must not release a new drive');
+assert.equal(StateStore.read(core.rewind(backlog,bs,2,t(62)),bs).state.motivationIntentions[0].status,'pending');
+console.log('PASS: historical feedback recovery, evidence isolation, single consumption, superseded drive, rewind');

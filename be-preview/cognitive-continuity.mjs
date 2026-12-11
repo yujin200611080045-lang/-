@@ -32,10 +32,15 @@ export function recordMotivationIntentions(rows,event){
  if(d?.status!=='planned'||!Array.isArray(d.motivationLabels))return rows;
  const reply=event.observed.find(r=>r.actor==='role'&&clip(r.text));
  if(!reply)return rows;
- return [...rows,...d.motivationLabels.slice(0,3).map((label,i)=>({
+ const next=[...rows,...d.motivationLabels.slice(0,3).map((label,i)=>({
   id:event.id+'-intent-'+i,label,eventId:event.id,time:event.time,action:d.action,intention:clip(d.intention),
   reply:clip(reply.text,300),status:d.action==='wait'?'deferred':'pending',feedbackEvents:[],
- }))].slice(-60);
+ }))];
+ if((event.evolutionVersion??8)<12)return next.slice(-60);
+ const active=next.filter(r=>['pending','deferred'].includes(r.status));
+ const terminal=next.filter(r=>!['pending','deferred'].includes(r.status));
+ const keep=new Set([...active.slice(-120),...terminal.slice(-60)].map(r=>r.id));
+ return next.filter(r=>keep.has(r.id));
 }
 function quotedEvidence(raw,events,{userOnly=false,laterThan=null}={}){
  const seen=new Set();
@@ -63,14 +68,15 @@ export function latentEligibility(row,policy=0){
 }
 export function parseContinuityReflection(raw,plan){
  const events=new Map((plan.events??[]).map(e=>[e.id,e]));
+ const feedbackEvents=new Map([...(plan.motivationEvidence??[]).map(e=>[e.id,e]),...events]);
  const pending=new Map((plan.motivationIntentions??[]).filter(r=>r.status==='pending'||r.status==='deferred').map(r=>[r.id,r]));
  const latent=new Map((plan.latentCandidates??[]).map(r=>[r.id,r]));
- const used=new Set(),consumed=new Set((plan.motivationIntentions??[]).flatMap(r=>(r.feedbackEvents??[]).map(id=>r.label+'|'+id)));
+ const used=new Set(),consumed=new Set([...(plan.motivationConsumed??[]),...(plan.motivationIntentions??[]).flatMap(r=>(r.feedbackEvents??[]).map(id=>r.label+'|'+id))]);
  const motivationFeedback=(Array.isArray(raw.motivation_feedback)?raw.motivation_feedback.slice(0,8):[]).flatMap(r=>{
   const old=pending.get(r?.intentionId),outcome=r?.outcome,reason=clip(r?.reason,300);
   if(!old||used.has(old.id)||!reason||!['satisfied','blocked','deferred','unclear'].includes(outcome))return [];
   const isNeed=(plan.prior?.motivationAxes??[]).some(x=>x.label===old.label&&x.horizon==='need');
-   const evidence=quotedEvidence(r.evidence,events,{userOnly:!isNeed,laterThan:old.time}).filter(e=>e.eventId!==old.eventId&&!(old.feedbackEvents??[]).includes(e.eventId)&&!consumed.has(old.label+'|'+e.eventId));
+   const evidence=quotedEvidence(r.evidence,feedbackEvents,{userOnly:!isNeed,laterThan:old.time}).filter(e=>e.eventId!==old.eventId&&!(old.feedbackEvents??[]).includes(e.eventId)&&!consumed.has(old.label+'|'+e.eventId));
   // Only a subsequent observable response counts as feedback; sending a message is insufficient.
   if(!evidence.length||isNeed&&outcome==='satisfied'&&!evidence.some(e=>e.actor==='role'))return [];
   used.add(old.id);evidence.forEach(e=>consumed.add(old.label+'|'+e.eventId));return [{intentionId:old.id,label:old.label,outcome,reason,evidence}];
@@ -108,7 +114,9 @@ export function applyMotivationFeedback(state,event){
   const status=feedback.outcome==='unclear'?'pending':feedback.outcome;
   rows=rows.map(r=>r.id===old.id?{...r,status,outcome:feedback.outcome,reason:feedback.reason,feedbackEvents:[...(r.feedbackEvents??[]),...ev.map(e=>e.eventId)],evidence:[...(r.evidence??[]),...ev].slice(-12),reflectionId:event.id}:r);
   // Satisfaction releases only part of this drive; blocked/deferred do not reward or amplify it.
-  if(status==='satisfied')motivation=motivation.map(r=>r.label===old.label&&typeof r.value==='number'&&((event.evolutionVersion??8)<9||r.horizon!=='goal')?{...r,value:round(r.value*0.75),lastDelta:round(-r.value*0.25),reason:feedback.reason,eventId:event.id}:r);
+  const feedbackTime=Math.max(...ev.map(e=>Date.parse(e.time)).filter(Number.isFinite));
+  const superseded=(event.evolutionVersion??8)>=12&&rows.some(r=>r.label===old.label&&r.id!==old.id&&Date.parse(r.time)>feedbackTime);
+  if(status==='satisfied'&&!superseded)motivation=motivation.map(r=>r.label===old.label&&typeof r.value==='number'&&((event.evolutionVersion??8)<9||r.horizon!=='goal')?{...r,value:round(r.value*0.75),lastDelta:round(-r.value*0.25),reason:feedback.reason,eventId:event.id}:r);
  }
  return {...state,motivation,motivationIntentions:rows};
 }

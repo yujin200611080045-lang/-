@@ -49,7 +49,7 @@ export function evolveOtherProfile(rows,event){
   if(!newEvidence.length)continue;
   const revision=op.action==='revise'||op.action==='resolve';
   next[i]={...old,evidence:[...old.evidence,...newEvidence].slice(-16),updatedAt:event.time,
-   confidence:op.action==='support'?confidence(old.kind,old.confidence+4):op.action==='challenge'?confidence(old.kind,old.confidence-12):op.action==='revise'?op.confidence:old.confidence,
+   confidence:op.action==='support'?confidence(old.kind,old.confidence+((event.evolutionVersion??0)>=12&&old.status==='contested'?0:4)):op.action==='challenge'?confidence(old.kind,old.confidence-12):op.action==='revise'?op.confidence:old.confidence,
    ...(op.action==='revise'?{text:op.text,kind:op.kind,status:'active'}:op.action==='challenge'?{status:'contested'}:op.action==='resolve'?{status:'resolved'}:{}),
    ...(revision?{revisions:[...old.revisions,{text:old.text,kind:old.kind,confidence:old.confidence,status:old.status,reflectionId:event.id,time:event.time}].slice(-12)}:{})};
  }

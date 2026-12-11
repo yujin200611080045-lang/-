@@ -7,10 +7,10 @@ import {rankMemory,directMemory,memoryCard,memoryCandidates,memoryMetadata,memor
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=2';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=4';
-import {evolveContinuity,motivationContext,recordMotivationIntentions,parseContinuityReflection,applyMotivationFeedback,applyLatentOps,applyLatentPromotions,latentEligibility,latentRows,latentContext,MOTIVATION_HALF_LIFE,LATENT_HALF_LIFE} from './cognitive-continuity.mjs?v=5';
+import {evolveContinuity,motivationContext,recordMotivationIntentions,parseContinuityReflection,applyMotivationFeedback,applyLatentOps,applyLatentPromotions,latentEligibility,latentRows,latentContext,MOTIVATION_HALF_LIFE,LATENT_HALF_LIFE} from './cognitive-continuity.mjs?v=6';
 import {parseInitialization} from './cognitive-initialization.mjs?v=3';
 import {parseBehaviorFeedback} from './cognitive-behavior.mjs?v=17';
-import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=3';
+import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=4';
 
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const text=(value,max=600)=>typeof value==='string'?value.trim().slice(0,max):'';
@@ -23,14 +23,14 @@ const append=(rows,value,max)=>[...rows,value].slice(-max);
 const axes={emotion_delta:'emotion',mood_delta:'mood',relationship_delta:'relationships',motivation_delta:'motivation'};
 const lists=['personality','habits','emotion','mood','relationshipProfile','relationships','motivation','self','subconscious','memory'];
 const emptyState=()=>({memoryRecall:[],selfCandidates:[],beliefs:[],explicitSignals:[],selfReviews:[],behaviorFeedback:[],behaviorHabits:[],motivationIntentions:[],otherProfile:[],otherProfileScanned:false,otherReviewedEventIds:[],...Object.fromEntries(lists.map(key=>[key,[]])),body:null,active:[],unresolved:[],initialEvents:[],updatedAt:null});
-const defaultSettings={emotionHalfLife:120,evolutionVersion:11};
+const defaultSettings={emotionHalfLife:120,evolutionVersion:12};
 const emptyBranch=()=>({enabled:false,version:0,events:[],history:[],attempts:[],state:emptyState(),settings:defaultSettings});
 export const scopeKey=({roleId,maskId,branchId})=>JSON.stringify([roleId,maskId,branchId]);
 const read=hub=>hub?.version===1&&object(hub.branches)?hub:{version:1,branches:{}};
 export const StateStore={
  read(hub,scope){
   const branch=read(hub).branches[scopeKey(scope)];
-  return branch?{...branch,attempts:branch.attempts??[],settings:{...defaultSettings,...branch.settings,evolutionVersion:11},state:{...emptyState(),...branch.state}}:emptyBranch();
+  return branch?{...branch,attempts:branch.attempts??[],settings:{...defaultSettings,...branch.settings,evolutionVersion:12},state:{...emptyState(),...branch.state}}:emptyBranch();
  },
  write(hub,scope,branch){return {...read(hub),branches:{...read(hub).branches,[scopeKey(scope)]:branch}}},
 };
@@ -399,14 +399,24 @@ function evolveBeliefs(rows,event){
   const old=next[i];
   if(old.evidence.some(row=>row.eventId===event.id&&row.action===op.action))continue;
   if((old.originLatentId||event.evidencePolicy)&&op.sourceIds?.length){const used=new Set(old.evidence.flatMap(e=>e.sourceIds??[]));if(op.sourceIds.every(id=>used.has(id)))continue;}
-  const change=op.action==='support'?5:op.action==='challenge'?-8:0;
+  const change=op.action==='support'?(event.evolutionVersion>=12&&old.status==='contested'?0:5):op.action==='challenge'?-8:0;
   const ceiling=event.evidencePolicy?(op.action==='support'?Math.max(old.confidence,op.confidenceCap):op.action==='revise'?Math.min(old.confidence,op.confidenceCap):old.confidence):old.originLatentId?(old.scope==='self'?75:60):100;
-  next[i]={...old,confidence:limit(old.confidence+change,0,ceiling),...(event.evidencePolicy?{kind:'inference',evidenceClass:op.evidenceClass}:{}),evidence:append(old.evidence,evidence,40),
+  next[i]={...old,confidence:op.action==='revise'&&event.evolutionVersion>=12&&event.evidencePolicy?limit(op.confidence,0,op.confidenceCap):limit(old.confidence+change,0,ceiling),...(event.evidencePolicy?{kind:'inference',evidenceClass:op.evidenceClass}:{}),evidence:append(old.evidence,evidence,40),
    ...((old.originLatentId||event.evidencePolicy)&&op.action==='challenge'?{status:'contested'}:(old.originLatentId||event.evidencePolicy)&&op.action==='revise'?{status:'active'}:{}),
    ...(op.action==='revise'?{text:op.text,revisions:append(old.revisions,{text:old.text,eventId:event.id},20)}:{}),
    ...(op.action==='resolve'?{status:'resolved'}:{})};
  }
  return next.slice(-120);
+}
+// Learned self-understanding is an evidence-bound view of self-scope beliefs.
+ // Rebuild only for new reflection events; old event replay remains unchanged.
+export function integrateSelfUnderstanding(state){
+ const base=(state.self??[]).filter(r=>!r.originBeliefId);
+ const learned=(state.beliefs??[]).filter(r=>r.scope==='self'&&r.status==='active'&&r.evidence?.some(e=>e.sourceIds?.length)).slice(-20).map(r=>({
+  id:r.id,originBeliefId:r.id,eventId:r.evidence.at(-1).eventId,text:r.text,kind:'inference',
+  confidence:r.confidence,basis:r.evidence.at(-1).basis,evidence:r.evidence.flatMap(e=>e.sourceIds??[]).slice(-24)
+ }));
+ return {...state,self:[...base,...learned]};
 }
 function updateState(state,event){
  if(event.source==='reflection'){
@@ -418,7 +428,8 @@ function updateState(state,event){
   const sourceIds=new Set(event.memoryCandidate?.sourceIds??[]);
   const memory=event.memoryCandidate?remember(state.memory.filter(row=>!sourceIds.has(row.eventId)),event.memoryCandidate,event.id,80):state.memory;
   const next={...state,behaviorHabits:evolveBehaviorHabits(state.behaviorHabits??[],event),otherProfile:evolveOtherProfile(state.otherProfile??[],event),otherProfileScanned:state.otherProfileScanned===true||event.otherProfileScanned===true,otherReviewedEventIds:[...new Set([...(state.otherReviewedEventIds??[]),...(event.otherReviewedEventIds??[])])],behaviorFeedback:[...(state.behaviorFeedback??[]).filter(row=>!event.reviewOnly||!(event.behaviorFeedback??[]).some(f=>f.sourceEventId===row.sourceEventId)),...(event.behaviorFeedback??[]).map(row=>({...row,id:event.id+':'+row.sourceEventId,reflectionId:event.id,time:event.time}))].slice(-80),relationships:accumulate(state.relationships,event.relationship??[],event.id,event.evolutionVersion,'relationships'),mood:accumulate(state.mood,event.mood??[],event.id,event.evolutionVersion,'mood'),beliefs:evolveBeliefs(state.beliefs??[],event),memory,selfReviews:event.selfReview?append(state.selfReviews??[],{...event.selfReview,eventId:event.id,time:event.time,...(event.reviewOnly?{historicalRepair:true}:{})},40):state.selfReviews??[]};
-  return applyLatentPromotions({...next,motivation:applyNeedProfiles(next.motivation,event)},event);
+  const promoted=applyLatentPromotions({...next,motivation:applyNeedProfiles(next.motivation,event)},event);
+  return event.evolutionVersion>=12&&!event.reviewOnly&&!event.otherOnly?integrateSelfUnderstanding(promoted):promoted;
  }
  const evolved=event.audit?.time?TimeEngine.evolve(state,event.audit.time):state;
  const current=event.evolutionVersion>=5?{...evolved,emotion:evolved.emotion.map(row=>typeof row.value==='number'&&row.value<0?{...row,value:0}:row)}:evolved;
@@ -454,7 +465,8 @@ function stateChanges(before,after,event){
   }else if(key==='memoryRecall'){
    const ids=new Set((event.memorySelection??[]).map(r=>r.id));
    rows.push({key,before:(before[key]??[]).filter(r=>ids.has(r.id)),after:(after[key]??[]).filter(r=>ids.has(r.id)),reason:'本轮已提交的模型记忆调用记录'});
-  }else if(['unresolved','beliefs','selfReviews','explicitSignals','behaviorFeedback','otherProfile','motivationIntentions','subconscious'].includes(key))rows.push({key,before:before[key],after:after[key]});
+  }else if(event.evolutionVersion>=12&&key==='self')rows.push({key,before:before[key],after:after[key],reason:'同步已核验的自我信念及修订状态'});
+  else if(['unresolved','beliefs','selfReviews','explicitSignals','behaviorFeedback','otherProfile','motivationIntentions','subconscious'].includes(key))rows.push({key,before:before[key],after:after[key]});
   else rows.push({key,before:null,after:after[key].at(-1),reason:after[key].at(-1)?.basis});
  }
  return rows;
@@ -523,19 +535,35 @@ function reflectionPlan(branch,force=false,now=null,maxBatch=10,requestedRepair=
  return {version:branch.version,batchLimit,sourceEventIds:batch.map(({e})=>e.id),otherEvidence:otherMaterials,otherProfile:(branch.state.otherProfile??[]).filter(row=>row.status!=='resolved').slice(-100).map(({id,category,topic,text,kind,confidence,status})=>({id,category,topic,text,kind,confidence,status})),
   chatIndex:batch.some(({row})=>Number.isInteger(row.chatIndex))?Math.max(...batch.filter(({row})=>Number.isInteger(row.chatIndex)).map(({row})=>row.chatIndex)):null,
   lastTime:pending.at(-1).e.time,
-   motivationIntentions:(()=>{
-    const all=branch.state.motivationIntentions??[];
-    const last=Date.parse(batch.at(-1).e.time);
-    const eligible=all.filter(r=>['pending','deferred'].includes(r.status)&&Date.parse(r.time)<last&&batch.some(({e})=>Date.parse(e.time)>Date.parse(r.time)&&e.observed.some(x=>x.actor==='mask')&&!(r.feedbackEvents??[]).includes(e.id)));
-    return [...new Map([...eligible.slice(0,24),...all.slice(-12)].map(r=>[r.id,r])).values()];
-   })(),
+   ...motivationReflectionMaterial(branch,history,events,batch),
    behaviorHabits:habitReflectionContext(branch.state.behaviorHabits??[],batch.map(({e})=>e.observed.filter(r=>r.actor==='mask').map(r=>r.text).join(' ')).join(' ')),
    evidencePolicy:1,latentPolicy:2,latentCandidates:latentRows(branch.state.subconscious).filter(r=>!r.converted&&r.status!=='retired').slice(-20).map(r=>({...r,promotion:latentEligibility(r,1)})),
   requiredBehaviorIds:batch.filter(({e})=>behaviorEligible(e)).map(({e})=>e.id),requiredSelfReview:true,requiredSelfIds:batch.map(({e})=>e.id),
   events:batch.map(({e})=>reflectionMaterial(e)),
-  beliefs:(branch.state.beliefs??[]).filter(row=>row.status!=='resolved').slice(-30).map(row=>({id:row.id,text:row.text,scope:row.scope,confidence:row.confidence,usedSourceIds:[...new Set(row.evidence.flatMap(e=>e.sourceIds??[]))],previousQuotes:row.evidence.flatMap(e=>e.quotes??[]).slice(-16)})),
+  beliefs:(branch.state.beliefs??[]).filter(row=>row.status!=='resolved').slice(-30).map(row=>({id:row.id,text:row.text,scope:row.scope,confidence:row.confidence,status:row.status,usedSourceIds:[...new Set(row.evidence.flatMap(e=>e.sourceIds??[]))],previousQuotes:row.evidence.flatMap(e=>e.quotes??[]).slice(-16)})),
   needPolicy:2,needEvidence:branch.state.motivation.some(r=>['unclassified','sustained'].includes(r.horizon??'unclassified')&&Number.isFinite(r.value)&&r.value>=0)?history.filter(row=>!batch.some(item=>item.e.id===row.eventId)&&Date.parse(events.get(row.eventId).time)<=Date.parse(batch.at(-1).e.time)).slice(-12).map(row=>{const e=events.get(row.eventId);return {id:e.id,time:e.time,source:e.source,observed:e.observed.filter(o=>['role','mask'].includes(o.actor)).slice(-4).map(o=>({actor:o.actor,text:text(o.text,240)}))}}):[],prior:{motivationAxes:branch.state.motivation.map(r=>({label:r.label,value:r.value,horizon:r.horizon??'unclassified',needBaseline:r.needBaseline,needHalfLife:r.needHalfLife})),personality:branch.state.personality.slice(0,4).map(compact),self:branch.state.self.slice(0,4).map(compact),
    relationships:branch.state.relationshipProfile.slice(0,4).map(compact),relationshipAxes:branch.state.relationships.map(compact),moodAxes:branch.state.mood.map(compact),memory:branch.state.memory.slice(-8).map(compact),explicitSignals:(branch.state.explicitSignals??[]).slice(-8),selfReviews:(branch.state.selfReviews??[]).slice(-3),behaviorFeedback:(branch.state.behaviorFeedback??[]).slice(-4)}};
+}
+// Feedback may arrive in a previously integrated batch. Keep recent and earliest
+// eligible evidence for outstanding intents; never expose future or invalidated events.
+function motivationReflectionMaterial(branch,history,events,batch){
+ const all=branch.state.motivationIntentions??[],last=Date.parse(batch.at(-1).e.time);
+ const pending=all.filter(r=>['pending','deferred'].includes(r.status)&&Date.parse(r.time)<last);
+ const batchIds=new Set(batch.map(({e})=>e.id));
+ const consumed=new Set(branch.history.filter(r=>r.applied!==false&&!r.invalidated&&!r.discarded).flatMap(r=>(events.get(r.eventId)?.motivationFeedback??[]).flatMap(f=>(f.evidence??[]).map(e=>f.label+'|'+e.eventId))));
+ const historical=history.map(r=>events.get(r.eventId)).filter(e=>!batchIds.has(e.id)&&Date.parse(e.time)<=last&&e.observed?.some(o=>o.actor==='mask'||o.actor==='role'));
+ const eligible=(r,e)=>Date.parse(e.time)>Date.parse(r.time)&&e.id!==r.eventId&&!(r.feedbackEvents??[]).includes(e.id)&&!consumed.has(r.label+'|'+e.id)&&e.observed.some(o=>o.actor==='mask'||branch.state.motivation.some(a=>a.label===r.label&&a.horizon==='need')&&o.actor==='role');
+ const material=new Map();
+ // Reserve a bounded window after each pending intention, then add the latest relevant evidence.
+ for(const r of pending) {
+  const next=historical.find(e=>eligible(r,e));
+  if(next&&material.size<8)material.set(next.id,next);
+ }
+ for(const e of historical.slice().reverse())if(material.size<8&&pending.some(r=>eligible(r,e)))material.set(e.id,e);
+ const motivationEvidence=[...material.values()].map(e=>({id:e.id,time:e.time,observed:e.observed.filter(o=>o.actor==='mask'||o.actor==='role').slice(-4).map(o=>({actor:o.actor,text:text(o.text,240)}))}));
+ const combined=[...batch.map(({e})=>e),...motivationEvidence];
+ const selectedIds=new Set(combined.map(e=>e.id));
+ return {motivationEvidence,motivationConsumed:[...consumed].filter(k=>selectedIds.has(k.slice(k.lastIndexOf('|')+1))),motivationIntentions:pending.filter(r=>combined.some(e=>eligible(r,e))).slice(0,24)};
 }
 function reflectionMaterial(e){
  return {id:e.id,time:e.time,...(e.audit?.clock?{clock:{instant:e.audit.clock.instant,roleLocal:e.audit.clock.roleLocal,playerDeviceLocal:e.audit.clock.playerDeviceLocal}}:{}),source:e.source,completedAppAction:e.source==='homestead'&&e.homeActivity?.result==='completed',observed:e.observed.map(row=>({actor:row.actor,text:text(row.text,600)})),understanding:e.audit?.commit==='skipped'?null:text(e.understanding,300),appraisalRevision:e.audit?.commit==='skipped'?null:text(e.appraisalRevision,240),importance:e.audit?.commit==='skipped'?null:e.importance,emotion:e.audit?.commit==='skipped'?[]:(e.emotion??[]).map(({label,delta})=>({label,delta})),explicitSignals:e.audit?.commit==='skipped'?[]:e.explicitSignals??[],behaviorDecision:e.behaviorDecision??null,fastAnalysis:e.audit?.commit==='skipped'?'missing':'available'};
@@ -546,7 +574,7 @@ const selfRule='self_review:{assessment:conflict/learning/consistent/insufficien
 const feedbackRule='behavior_feedback:[{sourceEventId,assessment:aligned/partial/diverged/unclear,quote,observation,nextAdjustment,strategyAssessment:sound/misread/unclear,userQuote,strategyReason}]。覆盖全部 requiredBehaviorIds；quote 引实际角色回复，userQuote 引实际对方表达。执行是否符合计划与策略是否误读情境分别评价；比较事前观察、主观判断、最终理解及修订依据。无法确定填 unclear 并说明依据，不猜测对方感受。';
 const otherRule='other_cognition_ops:[{action:create/support/revise/challenge/resolve,id,category:interest/habits/life/values/personality/communication/needs/boundaries,topic,text,kind:reported/observed/inferred,basis,confidence,evidence:[{eventId,quote}]}]。只依据 otherEvidence.messages 中当前交谈对象原文；自述、观察、推测分开，不把玩笑或一次行为当稳定性格，不从亲密推断心意。优先检查日常生活、正在做的事、学习工作、兴趣、价值观、表达方式及明确纠正，不只看亲密关系。一次活动记作有时间的 life 观察，不等于长期兴趣；明确自述偏好才记 reported。communication 记录有依据的表达习惯（包括反问、接梗、口癖），单次玩笑只记录具体用法，不推断所有同类表达；有反例时修订。已有主题使用原ID，矛盾时质疑或修订；无依据填[]。';
 const habitRule='habit_observations:[{sourceEventId,patternId,strategyId,trigger,cue,strategy,userQuote,roleQuote}]。只记录可重复情境中的实际策略，双方引文来自同一事件；优先复用习惯和策略ID。habit_outcomes:[{sourceEventId,eventId,quote,result:supported/blocked,reason}] 只依据更晚的明确回应，结果不等于策略合理；沉默、暧昧和无关回应省略。';
-const motivationRule='motivation_feedback:[{intentionId,outcome:satisfied/blocked/deferred/unclear,reason,evidence:[{eventId,quote}]}]。仅评估 pending/deferred 意图；检查实际 reply 是否实施，引更晚的相关原文。发送消息不等于满足；不把沉默、迟疑或顺从当满足。基础 need 的满足另须角色后续实际表达支持。';
+const motivationRule='motivation_feedback:[{intentionId,outcome:satisfied/blocked/deferred/unclear,reason,evidence:[{eventId,quote}]}]。仅评估 pending/deferred 意图；检查实际 reply 是否实施，引更晚的相关原文（可来自 motivationEvidence 历史补证，仅用于动机反馈）。对可判断的旧意图优先给出结果，不因话题已过去而略过；无相关反馈保持不确定。发送消息不等于满足；不把沉默、迟疑或顺从当满足。基础 need 的满足另须角色后续实际表达支持。';
 const needRule='need_profiles:[{label,needBaseline,needHalfLife,reason,evidence:[{eventId,actor,quote}]}]。只配置 prior.motivationAxes 中已有持续或未分类动机；基线0–100、半衰期120–10080分钟。程序已预检可用材料，但仅引用真正支持同一需求的独立角色自述和外部旁证，含本批角色引文；可用 needEvidence 历史材料。程序核验次数及独立性。对方意见不替代角色感受；无依据填[]。';
 const latentCreateRule='latent_ops:[{action:create,text,attentionHint,basis,evidence:[{eventId,quote}]}]。只记录有依据、可能持续的未明推测，attentionHint 只写值得留意的线索而非结论。';
 const latentExistingRule='已有候选可用 support/challenge/notice/retire，引用候选 id 及新证据；support 要有新外部旁证，notice 引角色自述。反向证据优先质疑。';
@@ -554,11 +582,12 @@ const latentPromoteRule='仅对 promotion.eligible 为 true 的已有候选可�
 // Preflight only impossible tasks. Semantic relevance and psychological meaning
 // still belong to the model; parser evidence policies remain authoritative.
 export function reflectionEligibility(plan){
- const events=plan.events??[],axes=plan.prior?.motivationAxes??[];
+ const events=plan.events??[],feedbackEvents=[...events,...(plan.motivationEvidence??[])],axes=plan.prior?.motivationAxes??[];
+ const consumed=new Set(plan.motivationConsumed??[]);
  const pending=(plan.motivationIntentions??[]).filter(r=>{
   if(!['pending','deferred'].includes(r.status)||!Number.isFinite(Date.parse(r.time)))return false;
   const isNeed=axes.some(a=>a.label===r.label&&a.horizon==='need');
-  return events.some(e=>Date.parse(e.time)>Date.parse(r.time)&&e.id!==r.eventId&&!(r.feedbackEvents??[]).includes(e.id)&&(e.observed??[]).some(o=>(o.actor==='mask'||isNeed&&o.actor==='role')&&text(o.text)));
+  return feedbackEvents.some(e=>Date.parse(e.time)>Date.parse(r.time)&&e.id!==r.eventId&&!(r.feedbackEvents??[]).includes(e.id)&&!consumed.has(r.label+'|'+e.id)&&(e.observed??[]).some(o=>(o.actor==='mask'||isNeed&&o.actor==='role')&&text(o.text)));
  });
  const needAxes=axes.some(r=>['unclassified','sustained'].includes(r.horizon??'unclassified')&&Number.isFinite(r.value)&&r.value>=0);
  const available=[...new Map([...(plan.needEvidence??[]),...events].map(e=>[e.id,e])).values()];
@@ -590,7 +619,7 @@ export function reflectionMessages(plan){
  }else{
   rules.push('你是虚构角色的独立经验整合模块。只输出一个 JSON 对象，不续写对话或复述私密细节。fastAnalysis=missing 时根据原文整合，不追造当时心声或即时数值。必须含 summary、belief_ops、self_review、relationship_delta、mood_delta；无长期变化填空数组。',selfRule,
    'relationship_delta 与 mood_delta 各为 [{label,delta,reason,sourceIds}]，复用 prior 对应已有维度，delta -30至30。熟悉、信任、主观好感、实际关系身份独立；亲密、顺从或短时兴奋不等于信任。持续心境仅有跨事件趋势才变化。每批只计一次。熟悉度根据已了解的新事实、日常活动、价值观、自述和共同经历评价，不依赖恋爱进展；没有实质新增认识则不变。好感变化可以为零或下降，不能因为聊天轮数自动增长。',
-   'memory_candidate 可省略：{text,basis,sourceIds,whyRemembered,feeling}。记录有意义的经历与主观感受，日常活动、个人信息、真实约定与情感事件同样值得记忆，不因戏剧性高而优先；勿编造过去情绪。belief_ops:[{action:create/support/challenge/revise/resolve,id,text,scope:person/relationship/self/general,basis,confidence,evidence:[{eventId,quote,actor}]}]。引用本批原文，程序生成 sourceIds；actor 仅在引文双方都有或需指定主体时填写。confidence 0–100。已有条目使用原ID，修订提供新text；支持需新的对方表达或完成的App事件。角色生成自述仅支持低置信自我推测或修订，不独立证实他人意愿或旧信念。');
+   'memory_candidate 可省略：{text,basis,sourceIds,whyRemembered,feeling}。记录有意义的经历与主观感受，日常活动、个人信息、真实约定与情感事件同样值得记忆，不因戏剧性高而优先；勿编造过去情绪。belief_ops:[{action:create/support/challenge/revise/resolve,id,text,scope:person/relationship/self/general,basis,confidence,evidence:[{eventId,quote,actor}]}]。引用本批原文，程序生成 sourceIds；actor 仅在引文双方都有或需指定主体时填写。confidence 0–100。明确的新澄清与旧认知冲突时优先 challenge 或 revise 原条目，不创建相反的并行信念。已有条目使用原ID，修订提供新text；支持需新的对方表达或完成的App事件。角色生成自述仅支持低置信自我推测或修订，不独立证实他人意愿或旧信念。');
   if(!plan.evidencePolicy)rules.push('旧协议 belief_ops 仍须显式提供 sourceIds（本批事件 ID）。');
   if(plan.requiredBehaviorIds?.length)rules.push(feedbackRule);
   if(plan.otherEvidence?.length)rules.push(otherRule);
@@ -602,7 +631,7 @@ export function reflectionMessages(plan){
   if(eligible.canPromote)rules.push(latentPromoteRule);
   rules.push('可选模块无证据时填[]或省略；不得虚构依据。');
  }
- const payload=plan.reviewOnly||plan.otherOnly?plan:{...plan,motivationIntentions:eligible.pending,needEvidence:eligible.need?plan.needEvidence:[]};
+ const payload=plan.reviewOnly||plan.otherOnly?plan:{...plan,motivationIntentions:eligible.pending,motivationEvidence:eligible.pending.length?plan.motivationEvidence:[],needEvidence:eligible.need?plan.needEvidence:[]};
  return [{role:'system',content:rules.join('\n')},{role:'user',content:JSON.stringify(payload)}];
 }
 function parseReflection(raw,plan){
@@ -763,11 +792,11 @@ export const CognitiveCore={
   const branch=StateStore.read(hub,scope),current=reflectionPlan(branch,true,null,plan.batchLimit,plan.reviewOnly===true);
   if(!branch.enabled||!current||branch.version!==plan.version||JSON.stringify([current.sourceEventIds,current.reviewEventIds??[],current.otherEvidence?.map(e=>e.id)??[]])!==JSON.stringify([plan.sourceEventIds,plan.reviewEventIds??[],plan.otherEvidence?.map(e=>e.id)??[]])||!text(id,100)||!Number.isFinite(Date.parse(time)))return hub;
   const parsed=parseReflection(raw,current),result=current.reviewOnly?{...parsed,beliefOps:[],memoryCandidate:null,selfReview:current.requiredSelfReview?parsed.selfReview:null,behaviorFeedback:parsed.behaviorFeedback.filter(f=>current.requiredBehaviorIds.includes(f.sourceEventId)),habitObservations:[],habitOutcomes:[],motivationFeedback:[],latentOps:[],otherOps:[],otherProfileScanned:false,relationship_delta:[],mood_delta:[]}:current.otherOnly?{...parsed,beliefOps:[],memoryCandidate:null,selfReview:null,behaviorFeedback:[],habitObservations:[],habitOutcomes:[],motivationFeedback:[],latentOps:[],relationship_delta:[],mood_delta:[]}:parsed;
-  const event={id,source:'reflection',time,evolutionVersion:11,participants:[scope.roleId,scope.maskId],branchId:scope.branchId,
+  const event={id,source:'reflection',time,evolutionVersion:12,participants:[scope.roleId,scope.maskId],branchId:scope.branchId,
    sourceEventIds:current.sourceEventIds,reviewEventIds:current.reviewEventIds??[],reviewOnly:current.reviewOnly===true,observed:[],messageIds:[],understanding:result.summary,
    memory:result.memoryCandidate?id:null,memoryCandidate:result.memoryCandidate,beliefOps:result.beliefOps,selfReview:result.selfReview,selfReviewedEventIds:result.selfReview?result.reviewCoverage.selfReviewedEventIds:[],reviewCoverage:result.reviewCoverage,behaviorFeedback:result.behaviorFeedback,habitObservations:result.habitObservations,habitOutcomes:result.habitOutcomes,motivationFeedback:result.motivationFeedback,needProfiles:current.reviewOnly||current.otherOnly?[]:result.needProfiles,latentOps:result.latentOps,latentPolicy:current.latentPolicy??0,evidencePolicy:current.evidencePolicy??0,otherOps:result.otherOps,otherProfileScanned:result.otherProfileScanned,otherReviewedEventIds:result.otherProfileScanned?plan.otherEvidence?.map(row=>row.id)??[]:[],otherOnly:plan.otherOnly===true,
    selfCandidate:null,subconscious:null,emotion:[],mood:result.mood_delta,relationship:result.relationship_delta,motivation:[],importance:null,closed:true,visibility:'participated',
-   audit:{parse:'ok',commit:'applied',context:current,raw,normalized:result,apiCalls,time:{...TimeEngine.at(branch.state,time,branch.settings.emotionHalfLife),evolutionVersion:11}}};
+   audit:{parse:'ok',commit:'applied',context:current,raw,normalized:result,apiCalls,time:{...TimeEngine.at(branch.state,time,branch.settings.emotionHalfLife),evolutionVersion:12}}};
   const events=EventStore.append(branch,event);
   if(!events)return hub;
   const state=updateState(branch.state,event),version=branch.version+1;
