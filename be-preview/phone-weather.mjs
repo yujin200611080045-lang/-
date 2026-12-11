@@ -89,7 +89,7 @@ export function createPhoneWeather(accountId){
  if(selection?.mode!=='device'&&!(selection?.mode==='city'&&validCoords(selection)))selection=null;
  let forecast=selection?saved?.forecast:null;
  const widgets=new Set();
- let dialog,job,message='',generation=0,lastAttempt=0;
+ let dialog,job,message='',generation=0,lastAttempt=0,timer=0;
  function persist(){
   try{localStorage.setItem(localKey,JSON.stringify({selection,forecast}))}catch{}
  }
@@ -190,18 +190,21 @@ export function createPhoneWeather(accountId){
   if(!dialog.open)dialog.showModal();
  }
  function onVisible(){
-  if(!document.hidden&&[...widgets].some(w=>w.isConnected))refresh();
+  clearTimeout(timer);timer=0;
+  for(const widget of widgets)if(!widget.isConnected)widgets.delete(widget);
+  if(document.hidden||!widgets.size)return;
+  refresh();timer=setTimeout(onVisible,selection?Math.max(1000,refreshInterval-(Date.now()-lastAttempt)):refreshInterval);
  }
  window.addEventListener('focus',onVisible);
  window.addEventListener('online',()=>{if([...widgets].some(w=>w.isConnected))refresh(true)});
  document.addEventListener('visibilitychange',onVisible);
- window.setInterval(onVisible,refreshInterval);
  return {
+  unmountAll(){clearTimeout(timer);timer=0;widgets.clear()},
   mount(element){
    widgets.add(element);
    element.onclick=openOptions;
    update();
-   refresh();
+   onVisible();
   },
  };
 }
