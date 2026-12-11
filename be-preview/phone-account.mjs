@@ -70,7 +70,7 @@ export async function startPhoneAccount(shell) {
      if(mode==='authorized'){const health=await api('/health');if(health.version<13||health.publicUid!==true)throw Error('购买授权服务正在升级，暂不消耗激活码，请稍后重试')}
      const data=Object.fromEntries(new FormData(form));data.username=data.username.trim();
      const user=await api(registering?'/register':'/login',{method:'POST',payload:data});
-     if(!user.id||!user.token||mode==='authorized'&&!/^\\d{8}$/.test(user.uid||''))throw Error('账号服务尚未完成统一账号升级，请稍后重试');
+     if(!user.id||!user.token||mode==='authorized'&&!/^\d{8}$/.test(user.uid||''))throw Error('账号服务尚未完成统一账号升级，请稍后重试');
      setToken(user.token);delete user.token;form.elements.password.value='';invite.value='';
      resolve(finish(user));
     }catch(err){status.textContent=err.message}
@@ -79,6 +79,56 @@ export async function startPhoneAccount(shell) {
   });
  }
 }
+
+
+ // Old credentials go only to the old phone server, not the purchase service.
+ export async function openLegacyForImport(username,password){
+  let token;
+  const call=async(path,method='GET',payload)=>{
+   const headers={};if(token)headers.Authorization='Bearer '+token;
+   if(payload)headers['Content-Type']='application/json';
+   let res;try{res=await fetch(legacyEndpoint+path,{method,headers,credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(25000),body:payload?JSON.stringify(payload):undefined})}catch{throw Error('旧账号服务暂时无法连接')}
+   const data=await res.json().catch(()=>null);
+   if(!res.ok||!data)throw Error(data?.error||'旧账号验证失败');return data;
+  };
+  const user=await call('/login','POST',{username:username.trim(),password});
+  if(!user?.id||!user.token)throw Error('无法验证旧账号身份');
+  token=user.token;delete user.token;
+  return {user,snapshot:()=>call('/snapshot'),close:async()=>{if(token){try{await call('/logout','POST')}catch{}finally{token=null}}}};
+ }
+
+ // Explicitly select a source and confirm before any new-account storage is replaced.
+ export function requestLegacyImport({readLocal,applyImport}){
+  const dialog=document.createElement('dialog');dialog.className='phone-panel';
+  dialog.innerHTML=`<form><h2>导入旧账号存档</h2><p>先验证旧账号。旧密码只发给原账号服务器，原存档不会删除，新服务器不会收到私人存档。</p><label>旧用户名<input name="username" autocomplete="username" required maxlength="32"></label><label>旧密码<input name="password" type="password" autocomplete="current-password" required></label><p role="status"></p><button type="submit">验证并查看可导入存档</button><button type="button" data-close>取消</button></form>`;
+  document.body.append(dialog);const form=dialog.querySelector('form'),status=form.querySelector('[role=status]'),submit=form.querySelector('[type=submit]');
+  const close=form.querySelector('[data-close]');close.onclick=()=>dialog.close();let running=false;
+  dialog.addEventListener('cancel',e=>{if(running)e.preventDefault()});dialog.addEventListener('close',()=>{form.elements.password&&(form.elements.password.value='');dialog.remove()},{once:true});
+  form.onsubmit=async e=>{
+   e.preventDefault();if(running)return;running=true;submit.disabled=close.disabled=true;status.textContent='正在验证旧账号…';let session;
+   try{
+    session=await openLegacyForImport(form.elements.username.value,form.elements.password.value);
+    form.elements.password.value='';
+    const local=await readLocal(session.user.id);
+    let remote=null,remoteError='';
+    try{remote=await session.snapshot()}catch(err){remoteError=err.message}
+    const valid=x=>typeof x==='string'&&x.length>0;
+    if(!valid(local?.raw)&&!valid(remote?.raw))throw Error(remoteError||'没有找到可导入的旧存档');
+    const choices=[];
+    if(valid(local?.raw))choices.push({name:'本机旧存档'+(local.dirty?'（含未同步修改）':''),raw:local.raw});
+    if(valid(remote?.raw)&&remote.raw!==local?.raw)choices.push({name:'旧账号云端存档',raw:copyDeviceKeys(remote.raw,local?.raw)});
+    const selection=document.createElement('fieldset'),legend=document.createElement('legend');legend.textContent='选择导入来源（不会合并两份记录）';selection.append(legend);
+    for(const [i,item] of choices.entries()){const label=document.createElement('label'),radio=document.createElement('input');radio.type='radio';radio.name='source';radio.value=String(i);radio.checked=i===0;label.append(radio,document.createTextNode(item.name));selection.append(label)}
+    const warning=document.createElement('p');warning.textContent=(remoteError?'旧云端暂不可读取。':'')+'导入会替换当前新账号的主存档，先保留本机备份。旧账号及云端原件保持不变。独立存储的音乐、阅读或其他外部数据可能不会一并迁移。';
+    const apply=document.createElement('button');apply.type='button';apply.textContent='确认导入到当前账号';
+    form.replaceChildren(selection,warning,status,apply,close);
+    status.textContent='已验证旧账号：'+session.user.username;
+    apply.onclick=async()=>{if(running)return;const choice=choices[Number(form.querySelector('[name=source]:checked')?.value)];if(!choice)return;if(!confirm('确认替换当前账号的主存档？原旧账号不受影响。'))return;running=true;apply.disabled=close.disabled=true;try{await applyImport(choice.raw);dialog.close()}catch(err){status.textContent=err.message}finally{running=false;apply.disabled=close.disabled=false}};
+   }catch(err){status.textContent=err.message}
+   finally{if(session)await session.close();running=false;submit.disabled=close.disabled=false}
+  };
+  dialog.showModal();
+ }
 
 // API keys remain in the account's local device cache.
 export function cloudCopy(raw){
@@ -97,7 +147,7 @@ export function copyDeviceKeys(remote,local){
  return JSON.stringify(value);
 }
 
-export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importLegacy,localOnly=false}){
+export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importLegacy,localOnly=false,importOldAccount,exportBackup}){
  const dialog=document.createElement('dialog');
  dialog.className='phone-panel';
  dialog.innerHTML=`<h2>账号与同步</h2><p class="phone-user"></p>
@@ -107,6 +157,8 @@ export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importL
   <button type="button" data-action="uid" ${user.uid?'':'hidden'}>复制我的 UID</button><button type="button" data-action="invite" ${user.owner&&!localOnly?'':'hidden'}>生成一次性邀请码</button>
   <input aria-label="本次生成的邀请码" class="phone-code" readonly hidden>
   <button type="button" data-action="import" ${importLegacy?'':'hidden'}>导入本机旧存档</button>
+  <button type="button" data-action="old-account" ${importOldAccount?'':'hidden'}>导入旧账号存档</button>
+  <button type="button" data-action="backup" ${exportBackup?'':'hidden'}>导出本机存档备份</button>
   <button type="button" data-action="logout">退出登录</button>
   <form method="dialog"><button type="submit">关闭</button></form>`;
  document.body.append(dialog);
@@ -128,6 +180,8 @@ export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importL
      code.hidden=false;code.focus();code.select();
      break;
     case 'import': await importLegacy();break;
+    case 'old-account': dialog.close();importOldAccount();break;
+    case 'backup': await exportBackup();break;
     case 'logout': await signOut();break;
    }
   }catch(err){status.textContent=err.message}
