@@ -3,7 +3,7 @@ const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;
 const field=(label,input)=>{const l=el('label',label);l.append(input);return l};
 const input=(value='',max=48)=>{const n=el('input');n.value=value;n.maxLength=max;return n};
 const kind=x=>x?.kind==='role'?'AI 角色':'玩家';
-export function createMultiplayer({shell,api,cards,generate,close,uidMode=false}){
+export function createMultiplayer({shell,api,cards,generate,close,uidMode=false,onUnauthorized}){
  let root,timer,version=0,busy=false,loading=false,state,actorId,tab='discover',roomId,profiles=[],messages=[],query='',draft='',problem='',lastState=0,homeRooms=[],homeRoomId=null,homePresence=null;
  const active=v=>root?.isConnected&&v===version;
  const getActor=()=>state?.mine.find(x=>x.id===actorId);
@@ -36,13 +36,13 @@ export function createMultiplayer({shell,api,cards,generate,close,uidMode=false}
    problem='';
    if(!background||(!roomId&&['rooms','friends','home'].includes(tab)))render();
    else notice('');
-  }catch(e){if(active(v)){notice(e.status===404?'联机服务尚未接入线上账号后端，请稍后再试。':e.message);if(!state)render()}}
+  }catch(e){if(active(v)){if(e.status===401)onUnauthorized?.();notice(e.status===404?'联机服务尚未接入线上账号后端，请稍后再试。':e.message);if(!state)render()}}
   finally{if(active(v))loading=false}
  }
  async function action(fn,{refreshAfter=true}={}){
   if(busy)return;if(loading){notice('正在同步，请稍后再试。');return}busy=true;const v=version;notice('正在处理…');
   try{await fn(v);if(active(v)&&refreshAfter){loading=false;await refresh(v)}}
-  catch(e){if(active(v))notice(e.message)}
+  catch(e){if(active(v)){if(e.status===401)onUnauthorized?.();notice(e.message)}}
   finally{if(active(v)){busy=false;if(!refreshAfter)render()}}
  }
  function person(x,extra){const row=el('div',undefined,'beMpPerson'),avatar=el('span',x.name?.slice(0,1)||'?', 'beMpAvatar'),info=el('div',undefined,'beMpInfo');info.append(el('strong',x.name),el('small',kind(x)+(x.uid?' · UID '+x.uid:'')+(x.bio?' · '+x.bio:'')));row.append(avatar,info);if(extra)row.append(extra);return row}
