@@ -1,0 +1,11 @@
+# Independent account and social staging Worker only.
+name = "be-account-service-test"
+main = "staging-worker.mjs"
+compatibility_date = "2026-12-11"
+workers_dev = true
+keep_vars = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "be-accounts"
+database_id = "6543d326-5ed4-4e62-a96a-4f0026e6795c"
