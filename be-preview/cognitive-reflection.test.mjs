@@ -51,3 +51,23 @@ assert.equal(reset.relationships.find(x=>x.label==='熟悉程度').value,15);
 assert.equal(reset.mood[0].value,20);
 assert.equal(reset.selfReviews.length,0);
 console.log('PASS: consistent review recall, evidence-bound slow axes, identity separation, rewind');
+
+// V142 regression: a night-time gap splits pending conversations; the short tail
+// must still be reflected after idle, and historical other-person backlog can drain.
+const gapScope={roleId:'r',maskId:'m',branchId:'gap'};
+let gap=core.enable(null,gapScope,true);
+const gapTime=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString();
+for(const [i,minute] of [0,1,960,961,962].entries()){
+ const time=gapTime(minute),context=core.prepare(gap,gapScope,'我喜欢画画',time,i).context;
+ gap=core.commit(gap,gapScope,{id:'gap'+i,source:'chat',time,chatIndex:i,replyId:'g'+i,messageIds:['u'+i,'g'+i],observed:[{actor:'mask',text:'我喜欢画画'},{actor:'role',text:'原来如此'}],audit:{parse:'ok',context}}, {event_update:{importance:60,closed:true}});
+}
+let gapPlan=core.reflectionPlan(gap,gapScope,false,Date.parse(gapTime(965)));
+assert.deepEqual(gapPlan.sourceEventIds,['gap0','gap1']);
+gap=core.commitReflection(gap,gapScope,gapPlan,{id:'gap-reflect',time:gapTime(965),raw:JSON.stringify({summary:'第一段',belief_ops:[]})});
+assert.equal(core.reflectionPlan(gap,gapScope,false,Date.parse(gapTime(966))),null);
+gapPlan=core.reflectionPlan(gap,gapScope,false,Date.parse(gapTime(967)));
+assert.deepEqual(gapPlan.sourceEventIds,['gap2','gap3','gap4']);
+gap=core.commitReflection(gap,gapScope,gapPlan,{id:'gap-reflect2',time:gapTime(967),raw:JSON.stringify({summary:'第二段',belief_ops:[]})});
+assert.equal(core.reflectionPlan(gap,gapScope,false,Date.parse(gapTime(971))),null);
+assert.equal(core.reflectionPlan(gap,gapScope,false,Date.parse(gapTime(972))).otherOnly,true);
+console.log('PASS: split episode tail, idle automatic reflection, historical profile backlog');

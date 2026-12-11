@@ -49,3 +49,9 @@ assert.equal(StateStore.read(hub,{...scope,branchId:'other'}).state.behaviorFeed
 hub=core.rewind(hub,scope,1);
 assert.equal(StateStore.read(hub,scope).state.behaviorFeedback.length,0);
 console.log('PASS: pre-reply intention, evidence validation, independent feedback, quote validation, recall, branch isolation, rollback');
+
+// Executing a plan faithfully is not proof that its premise was correct.
+const strategy={...feedback,strategyAssessment:'misread',userQuote:'我想先想想',strategyReason:'对方尚未决定，不应把犹豫当作拒绝或同意'};
+assert.equal(parseBehaviorFeedback([strategy],plan.events)[0].strategyAssessment,'misread');
+assert.equal(parseBehaviorFeedback([{...strategy,userQuote:'虚构表达'}],plan.events)[0].strategyAssessment,undefined);
+console.log('PASS: strategy validity distinct from execution and grounded in user quotes');

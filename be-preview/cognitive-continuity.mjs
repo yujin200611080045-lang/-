@@ -9,16 +9,16 @@ export function latentRows(rows=[]){
  return rows.map((r,i)=>({...r,id:r.id??('latent-'+(r.eventId??'legacy')+'-'+i),
   status:r.converted?'aware':r.status??'candidate',evidence:r.evidence??[]}));
 }
-export function evolveContinuity(state,elapsed){
+export function evolveContinuity(state,elapsed,version=8){
  if(!(elapsed>0))return state;
  const f=2**(-elapsed/MOTIVATION_HALF_LIFE),g=2**(-elapsed/LATENT_HALF_LIFE);
- return {...state,motivation:state.motivation.map(r=>typeof r.value==='number'?{...r,value:round(r.value*f)}:r),
+ return {...state,motivation:state.motivation.map(r=>typeof r.value==='number'?{...r,value:round(r.value*(version>=9&&r.horizon==='goal'?1:version>=9&&r.horizon==='sustained'?2**(-elapsed/10080):f))}:r),
   subconscious:latentRows(state.subconscious).map(r=>typeof r.strength==='number'&&r.status!=='retired'?
    {...r,strength:round(r.strength*g)}:r)};
 }
 export function motivationContext(rows,intentions=[]){
  return rows.filter(r=>typeof r.value==='number'||r.text).slice().sort((a,b)=>Math.abs(b.value??0)-Math.abs(a.value??0)).slice(0,6).map(r=>({
-  label:r.label,value:r.value,reason:clip(r.reason??r.basis,120),
+  label:r.label,value:r.value,horizon:r.horizon??'unclassified',reason:clip(r.reason??r.basis,120),
   recentOutcome:intentions.findLast(i=>i.label===r.label&&i.outcome)?.outcome??null,
   recentOutcomeReason:clip(intentions.findLast(i=>i.label===r.label&&i.outcome)?.reason,120),
  }));
@@ -81,7 +81,7 @@ export function applyMotivationFeedback(state,event){
   const status=feedback.outcome==='unclear'?'pending':feedback.outcome;
   rows=rows.map(r=>r.id===old.id?{...r,status,outcome:feedback.outcome,reason:feedback.reason,feedbackEvents:[...(r.feedbackEvents??[]),...ev.map(e=>e.eventId)],evidence:[...(r.evidence??[]),...ev].slice(-12),reflectionId:event.id}:r);
   // Satisfaction releases only part of this drive; blocked/deferred do not reward or amplify it.
-  if(status==='satisfied')motivation=motivation.map(r=>r.label===old.label&&typeof r.value==='number'?{...r,value:round(r.value*0.75),lastDelta:round(-r.value*0.25),reason:feedback.reason,eventId:event.id}:r);
+  if(status==='satisfied')motivation=motivation.map(r=>r.label===old.label&&typeof r.value==='number'&&((event.evolutionVersion??8)<9||r.horizon!=='goal')?{...r,value:round(r.value*0.75),lastDelta:round(-r.value*0.25),reason:feedback.reason,eventId:event.id}:r);
  }
  return {...state,motivation,motivationIntentions:rows};
 }

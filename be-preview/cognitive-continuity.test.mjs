@@ -58,3 +58,13 @@ h=core.rewind(h,scope,1,t(9));
 assert.equal(get().motivationIntentions[0].status,'pending');
 assert.equal(get().subconscious.length,0);
 console.log('PASS: lazy decay, version compatibility, linked intention, observed later feedback, strict source validation, latent cue isolation, revision and rollback');
+
+// New horizon-aware decay does not rewrite older event replay.
+const states={motivation:[{label:'聊天冲动',value:80,horizon:'immediate'},{label:'持续需要',value:80,horizon:'sustained'},{label:'长期目标',value:80,horizon:'goal'}],subconscious:[],emotion:[]};
+const after=TimeEngine.evolve(states,{elapsedMinutes:480,evolutionVersion:9,emotionHalfLife:0});
+assert.equal(after.motivation[0].value,40);
+assert.ok(after.motivation[1].value>75);
+assert.equal(after.motivation[2].value,80);
+assert.equal(TimeEngine.evolve(states,{elapsedMinutes:480,evolutionVersion:8,emotionHalfLife:0}).motivation[2].value,40);
+assert.equal(core.prepare(h,scope,'你好',t(10),3).context.time.evolutionVersion,9);
+console.log('PASS: horizon-aware motivation evolution and historical version compatibility');
