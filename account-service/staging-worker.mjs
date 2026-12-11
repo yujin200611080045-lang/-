@@ -226,7 +226,7 @@ const str=(x,max,label,{empty=false}={})=>{
  return x.trim();
 };
 const pair=(a,b)=>[a,b].sort();
-const pub=x=>({id:x.id,uid:x.uid,kind:x.kind,name:x.name,bio:x.bio,discoverable:!!x.discoverable});
+const pub=x=>({id:x.id,uid:x.uid,kind:x.kind,name:x.name,bio:x.bio,discoverable:!!x.discoverable,avatar:x.avatar||'',signature:x.signature||'',tags:JSON.parse(x.tags||'[]')});
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=UTF-8','Cache-Control':'no-store'}});
 async function socialRoute(request,db,user,{isOwnerAllowed}={}){
  try{
@@ -238,9 +238,10 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
   const run=async(sql,...v)=>await q(sql,...v).run();
   const profile=async(id)=>{const x=await one('SELECT * FROM social_profiles WHERE id=?',id);if(!x)fail(404,'身份不存在');return x};
   const actor=async(id)=>{const x=await profile(str(id,180,'身份'));if(x.owner_id!==owner)fail(403,'不能使用其他账号的身份');return x};
-  const checkPeer=async id=>{const p=await profile(id);if(isOwnerAllowed&&!await isOwnerAllowed(p.owner_id))fail(403,'对方账号的联机权限已关闭')};
+  const blocked=async target=>target!==owner&&!!await one('SELECT 1 FROM be_social_blocks WHERE (owner_id=? AND target_owner=?) OR (owner_id=? AND target_owner=?)',owner,target,target,owner);
+  const checkPeer=async id=>{const p=await profile(id);if(await blocked(p.owner_id)||isOwnerAllowed&&!await isOwnerAllowed(p.owner_id))fail(403,'当前无法与该身份互动')};
   const friend=async(a,b)=>await one('SELECT * FROM social_friends WHERE a=? AND b=?',...pair(a,b));
-  const requireFriend=async(a,b)=>{if((await friend(a,b))?.status!=='accepted')fail(403,'需要先成为好友')};
+  const requireFriend=async(a,b)=>{await checkPeer(b);if((await friend(a,b))?.status!=='accepted')fail(403,'需要先成为好友')};
   const member=async(room,id)=>{const m=await one('SELECT * FROM social_members WHERE room_id=? AND profile_id=?',room,id);if(m?.status!=='active')fail(403,'不是该会话成员');return m};
   const roomFor=async(id)=>{const r=await one('SELECT * FROM social_rooms WHERE id=?',str(id,180,'会话'));if(!r)fail(404,'会话不存在');return r};
   const url=new URL(request.url), path=url.pathname.replace(/\/$/,'');
@@ -252,9 +253,32 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
   let b={};
   if(request.method==='POST'){
    const raw=await request.text();
-   if(raw.length>16000)fail(413,'内容过长');
+   if(raw.length>(path==='/social/profile'?24000:16000))fail(413,'内容过长');
    try{b=JSON.parse(raw)}catch{fail(400,'请求格式错误')}
    if(!b||Array.isArray(b)||typeof b!=='object')fail(400,'请求格式错误');
+  }
+  if(path==='/social/block'&&request.method==='POST'){
+   const target=await profile(str(b.target,180,'身份'));
+   if(target.owner_id===owner||typeof b.enabled!=='boolean')fail(400,'屏蔽设置无效');
+   if(b.enabled){await db.batch([q('INSERT OR IGNORE INTO be_social_blocks(owner_id,target_owner,created_at) VALUES(?,?,?)',owner,target.owner_id,now),q("UPDATE social_friends SET status='declined',updated_at=? WHERE status='pending' AND ((a IN(SELECT id FROM social_profiles WHERE owner_id=?) AND b IN(SELECT id FROM social_profiles WHERE owner_id=?)) OR (b IN(SELECT id FROM social_profiles WHERE owner_id=?) AND a IN(SELECT id FROM social_profiles WHERE owner_id=?)))",now,owner,target.owner_id,owner,target.owner_id)])}
+   else await run('DELETE FROM be_social_blocks WHERE owner_id=? AND target_owner=?',owner,target.owner_id);
+   return json({ok:true});
+  }
+  if(path==='/social/blocks'&&request.method==='GET'){
+   const rows=await all("SELECT p.id,p.name,u.uid FROM be_social_blocks b JOIN social_profiles p ON p.owner_id=b.target_owner AND p.kind='player' LEFT JOIN be_public_uids u ON u.profile_id=p.id WHERE b.owner_id=? ORDER BY b.created_at DESC LIMIT 300",owner);
+   return json({blocks:rows});
+  }
+  if(path==='/social/report'&&request.method==='POST'){
+   const a=await actor(b.actor),t=await profile(str(b.target,180,'举报对象'));
+   if(t.owner_id===owner)fail(400,'不能举报自己的身份');
+   if(!['harassment','spam','impersonation','inappropriate','other'].includes(b.reason))fail(400,'请选择举报原因');
+   const note=str(b.note??'',500,'补充说明',{empty:true});
+   let evidence='',messageId=null;
+   if(b.message){const m=await one("SELECT s.id,s.body FROM social_messages s JOIN social_members m ON m.room_id=s.room_id WHERE s.id=? AND s.sender=? AND m.profile_id=? AND m.status='active' AND s.sent_at>=m.joined_at",str(b.message,128,'消息编号'),t.id,a.id);if(!m)fail(403,'无权举报该消息');evidence=m.body;messageId=m.id}
+   else if(!t.discoverable&&!(await friend(a.id,t.id)))fail(403,'没有可举报的公开档案或好友关系');
+   const uid=await ensurePublicUid(db,t.id,true);
+   const result=await run("INSERT OR IGNORE INTO be_social_reports(id,reporter_owner,target_owner,target_uid,target_name,reason,note,evidence,message_id,status,created_at) SELECT ?,?,?,?,?,?,?,?,?,'pending',? WHERE NOT EXISTS(SELECT 1 FROM be_social_reports WHERE reporter_owner=? AND target_owner=? AND status='pending' AND reason=? AND COALESCE(message_id,'')=?)",crypto.randomUUID(),owner,t.owner_id,uid,t.name,b.reason,note,evidence,messageId,now,owner,t.owner_id,b.reason,messageId||'');
+   return json({ok:true,duplicate:!result.meta.changes});
   }
   if(path.startsWith('/social/home/'))return await homeVisitRoute({request,path,b,url,db,actor,profile,requireFriend,now,isOwnerAllowed});
   if(path==='/social/inbox'||path==='/social/read'){
@@ -276,7 +300,7 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
    fail(405,'不支持该请求');
   }
   if(request.method==='GET'&&path==='/social/state'){
-   const mine=await Promise.all((await all('SELECT p.*,u.uid FROM social_profiles p LEFT JOIN be_public_uids u ON u.profile_id=p.id WHERE p.owner_id=? ORDER BY p.kind,p.name',owner)).map(async x=>({...pub(x),uid:x.uid||await ensurePublicUid(db,x.id,true),localId:x.local_id})));
+   const mine=await Promise.all((await all('SELECT p.*,u.uid,d.avatar,d.signature,d.tags FROM social_profiles p LEFT JOIN be_public_uids u ON u.profile_id=p.id LEFT JOIN be_social_details d ON d.profile_id=p.id WHERE p.owner_id=? ORDER BY p.kind,p.name',owner)).map(async x=>({...pub(x),uid:x.uid||await ensurePublicUid(db,x.id,true),localId:x.local_id})));
    const links=await all('SELECT f.*, a.name an,a.kind ak,a.bio ab,b.name bn,b.kind bk,b.bio bb FROM social_friends f JOIN social_profiles a ON a.id=f.a JOIN social_profiles b ON b.id=f.b WHERE (a.owner_id=? OR b.owner_id=?) AND f.status!=\'declined\' ORDER BY f.updated_at DESC LIMIT 300',owner,owner);
    const conversations=await all("SELECT r.*,m.profile_id,m.status,m.joined_at FROM social_members m JOIN social_rooms r ON r.id=m.room_id JOIN social_profiles p ON p.id=m.profile_id WHERE p.owner_id=? AND m.status IN ('active','invited') ORDER BY r.created_at DESC LIMIT 300",owner);
    const rooms=[];
@@ -289,15 +313,15 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
   if(request.method==='GET'&&path==='/social/discover'){
    const kind=url.searchParams.get('kind')||'all';if(!['all','player','role'].includes(kind))fail(400,'筛选类型无效');
    const offset=Number(url.searchParams.get('offset')||0);if(!Number.isInteger(offset)||offset<0||offset>10000)fail(400,'分页无效');
-   const rows=await all("SELECT p.id,p.kind,p.name,p.bio,p.discoverable,u.uid FROM social_profiles p JOIN be_public_uids u ON u.profile_id=p.id JOIN be_accounts a ON a.id=p.owner_id JOIN be_licenses l ON l.id=a.license_id JOIN be_social_consent c ON c.account_id=a.id WHERE p.discoverable=1 AND p.owner_id!=? AND l.status='active' AND l.social_enabled=1 AND c.enabled=1 AND (?='all' OR p.kind=?) ORDER BY p.updated_at DESC,p.id LIMIT 25 OFFSET ?",owner,kind,kind,offset);
+   const rows=await all("SELECT p.id,p.kind,p.name,p.bio,p.discoverable,u.uid,d.avatar,d.signature,d.tags FROM social_profiles p JOIN be_public_uids u ON u.profile_id=p.id LEFT JOIN be_social_details d ON d.profile_id=p.id JOIN be_accounts a ON a.id=p.owner_id JOIN be_licenses l ON l.id=a.license_id JOIN be_social_consent c ON c.account_id=a.id WHERE p.discoverable=1 AND p.owner_id!=? AND l.status='active' AND l.social_enabled=1 AND c.enabled=1 AND NOT EXISTS(SELECT 1 FROM be_social_blocks b WHERE (b.owner_id=? AND b.target_owner=p.owner_id) OR (b.target_owner=? AND b.owner_id=p.owner_id)) AND (?='all' OR p.kind=?) ORDER BY p.updated_at DESC,p.id LIMIT 25 OFFSET ?",owner,owner,owner,kind,kind,offset);
    return json({profiles:rows.slice(0,24).map(pub),next:rows.length>24&&offset+24<=10000?offset+24:null});
   }
   if(request.method==='GET'&&path==='/social/search'){
    const term=str(url.searchParams.get('q')??'',64,'UID',{empty:true});
    if(!term)return json({profiles:[]});
    if(!/^\d{8}$/.test(term))fail(400,'请输入对方的8位 UID');
-   const rows=await all("SELECT p.*,u.uid FROM social_profiles p JOIN be_public_uids u ON u.profile_id=p.id WHERE u.uid=? AND p.discoverable=1 AND p.owner_id!=? LIMIT 1",term,owner);
-   const profiles=[];for(const p of rows){if(!isOwnerAllowed||await isOwnerAllowed(p.owner_id))profiles.push(pub(p))}
+   const rows=await all("SELECT p.*,u.uid,d.avatar,d.signature,d.tags FROM social_profiles p JOIN be_public_uids u ON u.profile_id=p.id LEFT JOIN be_social_details d ON d.profile_id=p.id WHERE u.uid=? AND p.discoverable=1 AND p.owner_id!=? LIMIT 1",term,owner);
+   const profiles=[];for(const p of rows){if(!await blocked(p.owner_id)&&(!isOwnerAllowed||await isOwnerAllowed(p.owner_id)))profiles.push(pub(p))}
    return json({profiles});
   }
   if(request.method==='POST'&&path==='/social/profile'){
@@ -306,16 +330,25 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
    const localId=kind==='player'?'':str(b.localId,128,'角色编号');
    const name=str(b.name,48,'展示名称'),bio=str(b.bio??'',240,'公开简介',{empty:true});
    if(typeof b.discoverable!=='boolean')fail(400,'公开设置无效');
+   let details=null;
+   if(Object.hasOwn(b,'details')){
+    const d=b.details;if(!d||typeof d!=='object')fail(400,'公开档案无效');
+    const avatar=d.avatar??'';if(typeof avatar!=='string'||avatar.length>12000||(avatar&&!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(avatar)))fail(400,'头像须为压缩后的 JPEG 图片');
+    const signature=str(d.signature??'',80,'签名',{empty:true});
+    if(!Array.isArray(d.tags)||d.tags.length>6)fail(400,'最多6个兴趣标签');
+    details={avatar,signature,tags:[...new Set(d.tags.map(t=>str(t,12,'标签')))]};
+   }
    const id=kind==='player'?player:'r:'+crypto.randomUUID();
    const old=await one('SELECT id FROM social_profiles WHERE owner_id=? AND kind=? AND local_id=?',owner,kind,localId);
    if(!old&&kind==='role'&&(await one("SELECT COUNT(*) n FROM social_profiles WHERE owner_id=? AND kind='role'",owner)).n>=50)fail(429,'公开身份数量已达上限');
    await run('INSERT INTO social_profiles(id,owner_id,kind,local_id,name,bio,discoverable,updated_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(owner_id,kind,local_id) DO UPDATE SET name=excluded.name,bio=excluded.bio,discoverable=excluded.discoverable,updated_at=excluded.updated_at',id,owner,kind,localId,name,bio,+b.discoverable,now);
    const actual=await one('SELECT id FROM social_profiles WHERE owner_id=? AND kind=? AND local_id=?',owner,kind,localId);
+   if(details)await run("INSERT INTO be_social_details(profile_id,avatar,signature,tags) VALUES(?,?,?,?) ON CONFLICT(profile_id) DO UPDATE SET avatar=excluded.avatar,signature=excluded.signature,tags=excluded.tags",actual.id,details.avatar,details.signature,JSON.stringify(details.tags));
    return json({ok:true,uid:await ensurePublicUid(db,actual.id,true)});
   }
   if(request.method==='POST'&&path==='/social/friend'){
    const a=await actor(b.actor),t=await profile(str(b.target,180,'好友'));
-   if(isOwnerAllowed&&!await isOwnerAllowed(t.owner_id))fail(403,'该账号未开放联机');
+   await checkPeer(t.id);
    if(a.id===t.id||!t.discoverable)fail(403,'该身份未开放交友');
    const edge=await friend(a.id,t.id);
    if(edge?.status==='accepted'||edge?.status==='pending')return json({ok:true});
@@ -412,7 +445,7 @@ async function socialRoute(request,db,user,{isOwnerAllowed}={}){
    const r=await roomFor(request.method==='GET'?url.searchParams.get('room'):b.room);
    const m=await member(r.id,a.id);
    if(request.method==='GET'){
-    const rows=await all('SELECT s.id,s.sender,p.name,p.kind,s.body,s.sent_at FROM social_messages s JOIN social_profiles p ON p.id=s.sender WHERE s.room_id=? AND s.sent_at>=? ORDER BY s.sent_at DESC,s.id DESC LIMIT 100',r.id,m.joined_at);
+    const rows=await all('SELECT s.id,s.sender,p.name,p.kind,s.body,s.sent_at FROM social_messages s JOIN social_profiles p ON p.id=s.sender WHERE s.room_id=? AND s.sent_at>=? AND NOT EXISTS(SELECT 1 FROM be_social_blocks b WHERE (b.owner_id=? AND b.target_owner=p.owner_id) OR (b.target_owner=? AND b.owner_id=p.owner_id)) ORDER BY s.sent_at DESC,s.id DESC LIMIT 100',r.id,m.joined_at,owner,owner);
     return json({messages:rows.reverse()});
    }
    if(r.kind==='dm'){
@@ -496,6 +529,12 @@ async function handleRequest(req,env){
   const user=await one("SELECT a.id,a.username,a.owner,l.status,l.social_enabled,COALESCE(s.revision,0) revision FROM be_sessions t JOIN be_accounts a ON a.id=t.account_id JOIN be_licenses l ON l.id=a.license_id LEFT JOIN be_snapshots s ON s.account_id=a.id WHERE t.digest=? AND t.expires>? AND l.status='active'",await digest(token),now);
   if(!user)fail(401,'登录已过期或购买授权已撤销');return user;
  };
+ const communitySchema=async()=>{await db.batch([
+  db.prepare("CREATE TABLE IF NOT EXISTS be_social_details(profile_id TEXT PRIMARY KEY,avatar TEXT NOT NULL DEFAULT '',signature TEXT NOT NULL DEFAULT '',tags TEXT NOT NULL DEFAULT '[]')"),
+  db.prepare('CREATE TABLE IF NOT EXISTS be_social_blocks(owner_id TEXT NOT NULL,target_owner TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(owner_id,target_owner))'),
+  db.prepare("CREATE TABLE IF NOT EXISTS be_social_reports(id TEXT PRIMARY KEY,reporter_owner TEXT NOT NULL,target_owner TEXT NOT NULL,target_uid TEXT NOT NULL,target_name TEXT NOT NULL,reason TEXT NOT NULL,note TEXT NOT NULL,evidence TEXT NOT NULL,message_id TEXT,status TEXT NOT NULL,created_at INTEGER NOT NULL,resolved_at INTEGER)"),
+  db.prepare('CREATE INDEX IF NOT EXISTS be_social_report_status ON be_social_reports(status,created_at)')
+ ]);};
  const socialConsentSchema=()=>db.prepare('CREATE TABLE IF NOT EXISTS be_social_consent (account_id TEXT PRIMARY KEY REFERENCES be_accounts(id), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), updated_at INTEGER NOT NULL)').run();
  const legacyLinkSchema=()=>db.prepare('CREATE TABLE IF NOT EXISTS be_legacy_links (account_id TEXT PRIMARY KEY REFERENCES be_accounts(id), legacy_digest TEXT NOT NULL UNIQUE, linked_at INTEGER NOT NULL)').run();
  const publicUser=async u=>({id:u.id,uid:await ensurePublicUid(db,'p:'+u.id),username:u.username,owner:!!u.owner,revision:u.revision??0,snapshotEnabled:!!storage});
@@ -567,7 +606,7 @@ async function handleRequest(req,env){
  };
  try{
   let result;
-  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:19,socialDiscovery:true,publicUid:true,legacyLink:true,inbox:true,autoReply:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
+  if(path==='/health'&&req.method==='GET')result=json({ok:true,service:'be-authorized-account',version:20,communityBasics:true,socialDiscovery:true,publicUid:true,legacyLink:true,inbox:true,autoReply:true,snapshotEnabled:!!storage,staging:true,adminSessionDays:30,adminStandalone:true,reviewStaff:true,playerTest:true});
   else if(path==='/register'&&req.method==='POST'){
    await throttle('register');const b=await payload(req),u=username(b.username),p=pass(b.password),activation=code(b.invite);
    const h=await codeDigest(env.CODE_SECRET,'activate:'+activation),license=await one("SELECT id FROM be_licenses WHERE code_digest=? AND code_expires>? AND status='pending'",h,now);
@@ -761,6 +800,9 @@ async function handleRequest(req,env){
     if(!(await one('SELECT enabled FROM be_social_consent WHERE account_id=?',u.id))?.enabled)fail(403,'联机尚未开启');
     if(path==='/social/search'||path==='/social/friend')await limit('uid-lookup',60,600000,u.id);
     if(path==='/social/discover')await limit('discovery',60,600000,u.id);
+    if(path==='/social/report')await limit('community-report',10,86400000,u.id);
+    if(path==='/social/block')await limit('community-block',30,600000,u.id);
+    await communitySchema();
     result=await socialRoute(req,db,u,{isOwnerAllowed:async id=>!!await one("SELECT 1 FROM be_accounts a JOIN be_licenses l ON a.license_id=l.id JOIN be_social_consent c ON c.account_id=a.id WHERE a.id=? AND l.status='active' AND l.social_enabled=1 AND c.enabled=1",id)});
    }
    else if(path==='/snapshot'&&req.method==='GET'){
