@@ -25,7 +25,7 @@ const behaviorRules=[
 ].join('\n');
 export function behaviorMessages(context,input,recent=[]){
  const {byAlias,labeled}=evidenceCatalog(context);
- return [{role:'system',content:behaviorRules},
+ return [{role:'system',content:behaviorRules+(context?.clock?'\n时间：角色今天、早晚与作息以 clock.roleLocal 为准；playerDeviceLocal 仅为玩家设备时间。elapsedMinutes 是绝对时间差，不是两地时差；不推断未发生的活动。':'')},
  {role:'user',content:JSON.stringify({context:labeled,influenceSources:influenceCatalog(context),allowedEvidenceIds:[...byAlias.keys()],allowedMotivationLabels:(context?.motivation??[]).map(r=>r.label).filter(Boolean),input:txt(input,2400),recent:recent.slice(-6).map(x=>({role:x.role,content:txt(x.content,400)}))})}];
 }
 // Only the quoted observation is mechanically verifiable. All interpretation remains subjective.

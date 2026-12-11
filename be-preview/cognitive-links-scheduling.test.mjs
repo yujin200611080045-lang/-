@@ -137,3 +137,22 @@ assert.equal(historyRows.length,81);
 const giant=[{role:'user',content:'巨'.repeat(40000)},{role:'assistant',content:'回复'},{role:'user',content:'现在'}];
 assert.deepEqual(budgetChatHistory(giant,'现在',contextBudget('你好')).recent,giant);
 assert.equal(budgetChatHistory(giant,'现在',contextBudget('你好')).stats.softLimitExceeded,true);
+
+// Role and device clocks use one instant; daylight saving never changes elapsed time.
+const clock=C.roleClock({when:'2026-01-02T02:15:00Z',roleZone:'Asia/Shanghai',deviceZone:'America/Los_Angeles',history:[{role:'assistant',time:'2026-01-02T01:00:00Z'},{role:'user',time:'2026-01-02T02:00:00Z'}]});
+assert.equal(clock.roleLocal.date,'2026-01-02');
+assert.equal(clock.roleLocal.time,'10:15');
+assert.equal(clock.playerDeviceLocal.date,'2026-01-01');
+assert.equal(clock.playerDeviceLocal.time,'18:15');
+assert.equal(clock.differentCalendarDay,true);
+assert.equal(clock.lastCompletedMessage.elapsedMinutes,75);
+assert.equal(clock.currentInputFirst.elapsedMinutes,15);
+assert.equal(C.localRoleTime('2026-03-08T09:59:00Z','America/Los_Angeles').time,'01:59');
+assert.equal(C.localRoleTime('2026-03-08T10:01:00Z','America/Los_Angeles').time,'03:01');
+assert.equal(C.roleClock({when:'2026-03-08T10:01:00Z',roleZone:'America/Los_Angeles',deviceZone:'UTC',history:[{role:'assistant',time:'2026-03-08T09:59:00Z'}]}).lastRoleReply.elapsedMinutes,2);
+assert.equal(C.validRoleZone('invalid/zone'),null);
+assert.equal(C.roleClock({when:'2026-01-01T00:00:00Z',roleZone:'invalid/zone',deviceZone:'UTC'}).roleZoneMode,'invalid-fallback');
+assert.equal(C.roleClock({when:'2026-01-01T00:00:00Z',deviceZone:'Asia/Tokyo'}).roleZoneMode,'follow-device');
+assert.equal(C.roleClock({when:'2026-01-01T00:00:00Z',history:[{role:'user',time:'2027-01-01T00:00:00Z'}]}).currentInputFirst,null);
+assert.equal(compactReplyContext({clock},{clock}).context.clock,undefined);
+assert.ok(compactReplyContext({clock},{}).context.clock);
