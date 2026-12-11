@@ -1,4 +1,4 @@
-import {normalizePeaceApple} from './phone-peace-apple.mjs?v=1';
+import {normalizePeaceApple} from './phone-peace-apple.mjs?v=2';
 import {normalizeSnowflake} from './phone-snowflake.mjs?v=1';
 import {todoAppearance} from './phone-todo-state.mjs?v=2';
 import {courseAppearance} from './phone-courses.mjs?v=1';
