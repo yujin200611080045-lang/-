@@ -180,3 +180,36 @@ console.log('PASS: 20+ chapter event replay, stable IDs, literal current-turn ev
  assert.doesNotMatch(sharedExperienceBlock(offlineExperienceArchive({messages:invalidateOfflineSceneStates([input,chapter],1)}),'邀请'),/明天见/);
 }
 console.log('PASS: perception boundary, exact excerpts, private thoughts, unclassified history and evidence-gated cognition');
+
+// 100 chapters, capped chronological stages, full-source retrieval, legacy fallback and edit rollback.
+{
+ const {offlineHistoryWindow,offlinePlotMemory,offlineChapterRecap,offlineExperienceArchive,sharedExperienceBlock}=await import('./phone-offline.mjs');
+ const rows=[];
+ for(let i=1;i<=100;i++){
+  const body='他继续阅读。'.repeat(200)+(i===22?'他从信封里取出青瓷鲸鱼书签，把它放在窗台。':'他喝了茶。')+'他继续翻书。'.repeat(200);
+  rows.push({id:'u'+i,role:'user',content:'第'+i+'天继续阅读'},{id:'a'+i,role:'assistant',content:body,sceneState:{current:'阅读结束',recap:i===22?[{summary:'青瓷鲸鱼书签放在窗台',source:'body',quote:'把它放在窗台'}]:[{summary:'读书后休息'+i,source:'body',quote:'他继续阅读。'}]}});
+ }
+ const window=offlineHistoryWindow(rows);
+ assert.equal(window.recent.length,30);
+ assert.equal(window.recent[0].role,'user');assert.equal(window.cutoff,170);
+ const plot=offlinePlotMemory(window.older,[],'青瓷鲸鱼书签');
+ assert.equal(plot.stats.older,85);assert.ok(plot.stats.stages>plot.stats.selectedStages);
+ assert.ok(plot.block.length<5700);
+ assert.match(plot.block,/青瓷鲸鱼书签/);
+ assert.match(plot.block,/旧篇 22 .*原文/);
+ assert.doesNotMatch(sharedExperienceBlock(offlineExperienceArchive({messages:rows}),'青瓷鲸鱼书签'),/青瓷鲸鱼/);
+ const archive=offlineExperienceArchive({messages:rows});
+ assert.equal(archive[21].recap,'青瓷鲸鱼书签放在窗台');
+ assert.match(archive[21].recapEvidence,/把它放在窗台/);
+ assert.match(offlinePlotMemory([],archive,'青瓷鲸鱼书签').block,/青瓷鲸鱼书签/);
+ assert.equal(offlinePlotMemory([],[],'青瓷鲸鱼书签').block,'');
+ const edited=invalidateOfflineSceneStates(rows.map((r,i)=>i===43?{...r,content:'他改成了看报。'}:r),43);
+ assert.doesNotMatch(offlinePlotMemory(offlineHistoryWindow(edited).older,[],'青瓷鲸鱼书签').block,/青瓷鲸鱼书签/);
+ assert.doesNotMatch(offlinePlotMemory(rows.slice(0,20),[],'青瓷鲸鱼书签').block,/青瓷鲸鱼书签/);
+ const fake={content:'他关了门',sceneState:{current:'门已关闭',recap:[{summary:'秘密无中生有',source:'body',quote:'不存在'}]}};
+ assert.doesNotMatch(offlineChapterRecap(fake,[{content:'门口'}]),/秘密无中生有/);
+ const multi=[{role:'user',content:'前一条'},{role:'user',content:'后一条'},{role:'assistant',content:'回复'},{role:'user',content:'新消息'},{role:'user',content:'补充'}];
+ assert.deepEqual(offlineHistoryWindow(multi,10).recent,multi.slice(3));
+ assert.equal(offlineHistoryWindow(multi,200).cutoff,0);
+}
+console.log('PASS: 100-chapter bounded plot stages, middle-passage retrieval, archive, edit/reroll and perception isolation');

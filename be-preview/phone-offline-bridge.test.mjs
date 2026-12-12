@@ -201,3 +201,26 @@ assert.doesNotMatch(readOnline(),/没有那么喜欢|打算离开/);
 assert.match(db.masks[0].offlineThreads.r1.messages.at(-2).content,/没有那么喜欢/);
 assert.match(db.masks[0].offlineThreads.r1.messages.at(-1).content,/打算离开/);
 console.log('PASS: private thoughts remain readable but cannot enter online excerpts or shared cognition');
+
+// Actual prompt bridge injects long-plot layers without promoting author information to online evidence.
+await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],false)',context);
+const longRows=[];
+for(let i=1;i<=40;i++){
+ const body=i===4?'桌边有一把蓝色雨伞。她心里想把钥匙藏起来。':'他在窗边读书。';
+ longRows.push({id:'long-u'+i,role:'user',content:'继续'+i,time:new Date(2026,0,i).toISOString()},
+ {id:'long-a'+i,role:'assistant',content:body,time:new Date(2026,0,i,1).toISOString(),sceneState:{current:'在屋内',recap:[{summary:i===4?'蓝色雨伞在桌边，作者层的藏钥匙私想':'静静读书',source:'body',quote:body}],perceptions:i===4?[{source:'body',kind:'seen',quote:'桌边有一把蓝色雨伞。'}]:[]}});
+}
+db.masks[0].offlineThreads.r1={range:{min:400,max:900},messages:longRows};
+nextResponse=scene('他走到窗边。',{current:'窗边',recap:[{summary:'走到窗边',source:'body',quote:'他走到窗边。'}],perceptions:[{source:'body',kind:'self',quote:'他走到窗边。'}]});
+const beforeLong=prompts.length;
+await vm.runInContext('beOfflineGenerate("那把蓝色雨伞放在哪里？")',context);
+assert.equal(prompts.length,beforeLong+1);
+const longPrompt=prompts.at(-1);
+assert.match(longPrompt[0].content,/分层剧情记忆/);
+assert.match(longPrompt[0].content,/蓝色雨伞/);
+assert.match(longPrompt[0].content,/不能作为人物知情/);
+assert.equal(longPrompt.slice(1).length,29);
+assert.doesNotMatch(readOnline(),/藏钥匙|藏起来/);
+assert.equal(db.masks[0].offlineThreads.r1.messages.length,82);
+assert.equal(db.masks[0].offlineThreads.r1.messages.at(-1).sceneState.recap[0].summary,'走到窗边');
+console.log('PASS: 40-chapter real prompt bridge uses bounded narrative memory and separate cognitive evidence');

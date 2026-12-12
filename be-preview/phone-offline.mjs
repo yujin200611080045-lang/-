@@ -1,3 +1,4 @@
+import {rankSummaryText,summaryExcerpt} from './memory-summary.mjs?v=4';
 // Offline transcripts remain independent; cross-mode memory is scoped to one person and identity.
 export const DEFAULT_OFFLINE_RANGE=Object.freeze({min:800,max:1500});
 export function validateOfflineRange(min,max){
@@ -17,9 +18,9 @@ const memoryExcerpt=(value,max)=>{
  return text.slice(0,first)+'\n…（中间略）…\n'+text.slice(-last);
 };
 function normalizeOfflineMemory(rows){
- return (Array.isArray(rows)?rows:[]).filter(row=>row&&typeof row.id==='string'&&typeof row.text==='string'&&row.text.trim()).map(row=>({id:row.id,time:typeof row.time==='string'?row.time:'',text:row.text,source:row.source==='online'?'online':'offline',...(typeof row.knownText==='string'?{knownText:row.knownText}:{})}));
+ return (Array.isArray(rows)?rows:[]).filter(row=>row&&typeof row.id==='string'&&typeof row.text==='string'&&row.text.trim()).map(row=>({id:row.id,time:typeof row.time==='string'?row.time:'',text:row.text,source:row.source==='online'?'online':'offline',...(typeof row.knownText==='string'?{knownText:row.knownText}:{}),...(typeof row.recap==='string'?{recap:row.recap.slice(0,360)}:{}),...(typeof row.recapEvidence==='string'?{recapEvidence:row.recapEvidence.slice(0,600)}:{})}));
 }
-export function completedExperienceRows(messages,source='offline'){
+export function completedExperienceRows(messages,source='offline',{full=false}={}){
  const rows=[];let queued=[];
  for(const row of messages??[]){
   if(!row||typeof row.content!=='string')continue;
@@ -29,9 +30,11 @@ export function completedExperienceRows(messages,source='offline'){
   const inputs=queued,input=inputs.map(r=>r.content).join('\n');queued=[];
   if(row.truncated||row.action==='silent'||!row.content.trim())continue;
   // Exclude title and epigraph: they are literary paratext, not observed experiences.
-  const text='对方：'+memoryExcerpt(input,600)+'\n'+(source==='offline'?'相处正文：':'自己的回复：')+memoryExcerpt(row.content,1800);
+  const text='对方：'+(full?input:memoryExcerpt(input,600))+'\n'+(source==='offline'?'相处正文：':'自己的回复：')+(full?row.content:memoryExcerpt(row.content,1800));
+  const recap=source==='offline'?offlineChapterRecap(row,inputs):'';
+  const recapEvidence=source==='offline'?validRecapItems(row,inputs).map(r=>r.quote).join('\n'):'';
   const knownText=source==='offline'?offlinePerceivedRows(row,inputs).map(r=>(r.actor==='mask'?'对方':'自己')+'（'+{heard:'听见',seen:'看见',self:'自身经历'}[r.kind]+'）：'+r.text).join('\n'):undefined;
-  rows.push({...(knownText?{knownText}:{}),id:source+':'+(row.id??(row.time||'legacy-'+rows.length+'-'+row.content.slice(0,40))),time:typeof row.time==='string'?row.time:'',text,source});
+  rows.push({...(knownText?{knownText}:{}),...(recap?{recap}:{}),...(recapEvidence?{recapEvidence}:{}),id:source+':'+(row.id??(row.time||'legacy-'+rows.length+'-'+row.content.slice(0,40))),time:typeof row.time==='string'?row.time:'',text,source});
  }
  return rows;
 }
@@ -70,10 +73,60 @@ export function sharedExperienceBlock(rows,query,options){
  const selected=selectSharedExperiences(rows.filter(r=>r.source==='online'||r.knownText).map(r=>r.source==='offline'?{...r,text:r.knownText}:r),query,options);
  return selected.length?'【相关共同经历｜线上与线下】\n以下是以前已完成的交流及人物确实感知的相处证据，不是本轮新消息。记录时间不一定是场景内时间；区分明确发生的行动、对方的说法和主观判断。仅在当前情境相关时自然使用；不把缺失或省略的内容当作事实。\n'+selected.map(row=>'【'+(row.source==='online'?'此前线上交流':'此前线下相处')+(row.time?' · 记录于 '+row.time:'')+'】\n'+row.text).join('\n\n'):'';
 }
-// Old manuscripts remain useful to the narrator, but are not the character's knowledge.
-export function offlineNarrativeBlock(rows,query){
- const selected=selectSharedExperiences(rows.filter(r=>r.source==='offline'&&!r.knownText),query,{max:2,budget:1600});
- return selected.length?'【较早篇章｜仅叙述资料，不是人物认知证据】\n以下未分类原文仅用于衔接叙述；其中私想及未亲历事件不得作为人物所知，不得用于生成认知变化。\n'+selected.map(r=>r.text).join('\n\n'):'';
+// Author-side memory uses bounded chronological stages and relevant original passages.
+const PLOT_STAGE_SIZE=6, PLOT_TIMELINE_BUDGET=3400, PLOT_DETAIL_BUDGET=1800;
+function normalizeRecap(raw){
+ return Array.isArray(raw)?raw.slice(0,3).flatMap(r=>{
+  const summary=clean(r?.summary,140),quote=clean(r?.quote,180);
+  return summary&&quote&&['input','body'].includes(r.source)?[{summary,quote,source:r.source}]:[];
+ }):null;
+}
+function validRecapItems(chapter,inputs){
+ if(chapter?.truncated)return [];
+ const recap=normalizeRecap(chapter?.sceneState?.recap);
+ return (recap??[]).filter(r=>r.quote.length>=2&&(r.source==='body'?[chapter]:inputs).some(x=>typeof x.content==='string'&&x.content.includes(r.quote)));
+}
+export function offlineChapterRecap(chapter,inputs){
+ if(chapter?.truncated)return '';
+ const state=normalizeOfflineSceneState(chapter?.sceneState),valid=validRecapItems(chapter,inputs);
+ if(valid.length)return valid.map(r=>r.summary).join('；').slice(0,360);
+ // Older chapters remain readable; never turn missing model summaries into invented facts.
+ const input=inputs.map(r=>r.content).join(' ').trim().slice(0,58);
+ const end=state?.current||chapter.content.trim().slice(-100);
+ return ['输入节选：'+input,'篇末'+(state?'状态：':'原文：')+end,...(state?.resolved??[]).slice(0,2)].join('；').slice(0,360);
+}
+export function offlinePlotMemory(olderMessages,remembered,query){
+ const old=completedExperienceRows(olderMessages,'offline',{full:true}),archive=normalizeOfflineMemory(remembered).filter(r=>r.source==='offline');
+ const rows=[...archive.map(r=>({...r,archived:true})),...old.map(r=>({...r,archived:false}))];
+ if(!rows.length)return {block:'',stats:{older:0,stages:0,selectedStages:0,details:0}};
+ const numbered=rows.map((r,i)=>({...r,number:i+1,summary:r.recap||'原文节选：'+memoryExcerpt(r.text,130)}));
+ const stages=[];
+ for(let i=0;i<numbered.length;i+=PLOT_STAGE_SIZE){
+  const items=numbered.slice(i,i+PLOT_STAGE_SIZE),first=items[0].number,last=items.at(-1).number;
+  stages.push({items,first,last,text:items.map(r=>r.summary).join('\n')});
+ }
+ // Reserve beginning, recent stages and relevant stages, then chronological coverage.
+ const selected=new Set(),maxStages=6;
+ const add=i=>{if(i>=0&&i<stages.length&&selected.size<maxStages)selected.add(i)};
+ add(0);add(stages.length-1);add(stages.length-2);
+ rankSummaryText(stages,query).filter(r=>r.score>0).slice(0,2).forEach(r=>add(r.index));
+ for(let i=1;i<=maxStages&&selected.size<maxStages;i++)add(Math.round(i*(stages.length-1)/maxStages));
+ for(let i=0;i<stages.length&&selected.size<maxStages;i++)add(i);
+ const groups=[...selected].sort((a,b)=>a-b).map(i=>stages[i]),count=groups.reduce((n,g)=>n+g.items.length,0);
+ const per=Math.max(36,Math.min(120,Math.floor((PLOT_TIMELINE_BUDGET-groups.length*30)/Math.max(1,count))-20));
+ const timeline=groups.map(g=>'旧篇 '+g.first+'–'+g.last+'：\n'+g.items.map(r=>r.number+' '+(r.archived?'〔已归档〕':'')+r.summary.slice(0,per)+(r.summary.length>per?'…':'')).join('\n')).join('\n');
+ // Retrieval searches complete older manuscripts, including the middle that head/tail excerpts miss.
+ const ranked=rankSummaryText(numbered,query,r=>r.summary+'\n'+r.text+'\n'+(r.recapEvidence??'')).filter(r=>r.score>0);
+ const details=[];let left=PLOT_DETAIL_BUDGET;
+ for(const {row} of ranked.slice(0,3)){
+  if(left<180)break;
+  const source=[row.text,row.archived?row.recapEvidence:''].filter(Boolean).join('\n');
+  const excerpt=summaryExcerpt(source,query,Math.min(540,left-40));
+  const detail='旧篇 '+row.number+' '+(row.archived?'〔已归档〕':'')+'原文：'+excerpt;
+  details.push(detail);left-=detail.length+2;
+ }
+ const block='【分层剧情记忆｜仅叙述资料】\n较早篇章按时间顺序压缩；编号仅用于定位原文，已归档是此前结束的相处，不是当前场景。以下允许包含作者层心理与未见闻事件，不能作为人物知情、认知变化或共同经历证据；最新原文优先。未注入的篇章仍保留在原记录中。\n'+timeline+(groups.length<stages.length?'\n（本次显示 '+groups.length+'/'+stages.length+' 个阶段，其他阶段仍可按相关性检索。）':'')+(details.length?'\n【相关旧篇原文片段】\n'+details.join('\n\n'):'');
+ return {block,stats:{older:rows.length,stages:stages.length,selectedStages:groups.length,details:details.length}};
 }
 // CJK characters are counted individually; other scripts/digit sequences count as words.
 export function offlineWordCount(text){
@@ -81,14 +134,21 @@ export function offlineWordCount(text){
  const value=String(text??''),chars=value.match(cjk)?.length??0;
  return chars+(value.replace(cjk,' ').match(/[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu)?.length??0);
 }
-export function offlineHistory(messages,maxChars=60000){
- const out=[];let size=0;
- for(const row of messages.slice(-30).reverse()){
-  if(out.length&&size+row.content.length>maxChars)break;
-  out.unshift({role:row.role,content:row.content});size+=row.content.length;
+// A contiguous suffix of complete turns: never discard the initiating user message
+// while including its assistant chapter. Preserve all unresponded input.
+export function offlineHistoryWindow(messages,maxChars=60000){
+ const groups=[];let start=0;
+ for(let i=0;i<messages.length;i++)if(messages[i].role==='assistant'){groups.push({start,end:i+1});start=i+1}
+ if(start<messages.length)groups.push({start,end:messages.length});
+ let cutoff=messages.length,size=0,count=0;
+ for(const group of groups.reverse()){
+  const rows=messages.slice(group.start,group.end),chars=rows.reduce((n,r)=>n+r.content.length,0);
+  if(count&&(count+rows.length>30||size+chars>maxChars))break;
+  cutoff=group.start;size+=chars;count+=rows.length;
  }
- return out;
+ return {older:messages.slice(0,cutoff),recent:messages.slice(cutoff),cutoff};
 }
+export function offlineHistory(messages,maxChars=60000){return offlineHistoryWindow(messages,maxChars).recent.map(({role,content})=>({role,content}))}
 // Writing presets are deliberately independent of API settings and the ordinary-chat prompt.
 export const OFFLINE_PRESET_SCHEMA=1;
 export const OFFLINE_POV=Object.freeze({
@@ -314,8 +374,8 @@ export function normalizeOfflineSceneState(value){
  if(!value||typeof value!=='object'||Array.isArray(value))return null;
  const current=clean(value.current,500);if(!current)return null;
  const items=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'&&x.trim()).slice(0,5).map(x=>clean(x,180)):[];
- const events=normalizeOfflineEventDelta(value.events),perceptions=normalizePerceptions(value.perceptions);
- return {current,resolved:items(value.resolved),pending:items(value.pending),...(events?{events}:{}),...(perceptions?{perceptions}:{})};
+ const events=normalizeOfflineEventDelta(value.events),perceptions=normalizePerceptions(value.perceptions),recap=normalizeRecap(value.recap);
+ return {current,resolved:items(value.resolved),pending:items(value.pending),...(events?{events}:{}),...(perceptions?{perceptions}:{}),...(recap?{recap}:{})};
 }
 export function offlinePreviousSceneState(messages){
  const previous=(messages??[]).findLast(row=>row.role==='assistant');
@@ -391,7 +451,7 @@ export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter=
   previousScene&&'【上篇结束时的场景状态】\n'+JSON.stringify({current:previousScene.current,resolved:previousScene.resolved,pending:previousScene.pending})+'\n这是承接点而非需要逐项重现的情节；以最新输入和实际前文为准。',
   sceneOngoing&&(ledger.active.length||ledger.closed.length||ledger.recentResolved.length)&&'【因果记录｜沿用已成立的事件】\n'+JSON.stringify({active:ledger.active,closed:ledger.closed,recentResolved:ledger.recentResolved})+'\n未结事项保持原 ID，直到确有变化或结束；触发条件不是必须发生的剧情，没有触发不必提起。已结事项仅在新的具体诱因下产生新后果，不重演。'+(ledger.hasGap?' 部分旧篇没有状态记录；如与实际正文或最新输入冲突，以正文和输入为准。':''),
   '【篇章要求】\n尊重相处对象的自主性，不代写其未给出的动作、台词、感受或想法；不把猜测当事实，不编造已经确认的关系承诺。保持完整段落。正文目标 '+min+'–'+max+' 字（标题与题头不计入，中文汉字、英文单词计数）；自然展开，不重复填充。'+(reroll?' 本次从同一前文重新构思，采用新的表达与贴合人物的细节。':''),
-  '【每篇格式】\n先输出三个文章标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，沿用未变化的已知状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"],"pending":["篇末仍在进行的动作"],"events":{"open":[{"origin":"本轮实际发生的起因","pending":"尚未兑现的后果","trigger":"可观察的触发条件","evidence":"本轮输入或正文的一小段原文"}],"change":[{"id":"既有事件的原ID","status":"update / resolved / cancelled 三选一","pending":"仅 update 时可填写变化后的事项","trigger":"仅 update 时可填写变化后的触发条件","evidence":"本轮输入或正文的一小段原文"}]}}。事件只记录实际发生的起因及有依据的未结后果；无变化则 events 两个数组均为空，不重列旧事项。结束或取消须有本轮原文证据。不强行设置伏笔，最多新增4项、同时保留24项，优先保留重要事项。同一 JSON 增加 perceptions 数组：[{"source":"input 或 body","kind":"heard / seen / self","quote":"本轮输入或正文连续原文字句"}]，只记录人物真实听见、看见或自身亲历的片段；input 只允许 heard 或 seen，self 只限正文中的人物自身，排除对方私想、作者注、未亲历事件与猜测。无证据填空数组，最多12条。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。'
+  '【每篇格式】\n先输出三个文章标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，沿用未变化的已知状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"],"pending":["篇末仍在进行的动作"],"events":{"open":[{"origin":"本轮实际发生的起因","pending":"尚未兑现的后果","trigger":"可观察的触发条件","evidence":"本轮输入或正文的一小段原文"}],"change":[{"id":"既有事件的原ID","status":"update / resolved / cancelled 三选一","pending":"仅 update 时可填写变化后的事项","trigger":"仅 update 时可填写变化后的触发条件","evidence":"本轮输入或正文的一小段原文"}]}}。事件只记录实际发生的起因及有依据的未结后果；无变化则 events 两个数组均为空，不重列旧事项。结束或取消须有本轮原文证据。不强行设置伏笔，最多新增4项、同时保留24项，优先保留重要事项。同一 JSON 增加 perceptions 数组：[{"source":"input 或 body","kind":"heard / seen / self","quote":"本轮输入或正文连续原文字句"}]，只记录人物真实听见、看见或自身亲历的片段；input 只允许 heard 或 seen，self 只限正文中的人物自身，排除对方私想、作者注、未亲历事件与猜测。无证据填空数组，最多12条。另附 recap 数组至多3条，每条含 summary（简短的实际情节、关系或人物情绪变化、值得记住的具体细节）、source（input 或 body）、quote（本轮连续原文依据）。只记变化与有意义的细节，不总结文风；无新信息可留空。recap 仅用于作者层长篇衔接，不是人物知情证据。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。'
   ,commitCognition&&'【本篇即时认知变化】同一场景状态 JSON 中增加 cognition 对象，依据本轮输入与实际正文，仅记录角色在本篇结束后的主观理解与即时变化。格式：{"appraisal":"角色简短主观理解（不得把推测当事实）","appraisalEvidence":"perceptions 中一段原文","emotion_delta":[{"label":"继承已有标签","delta":0,"reason":"perceptions 中一段原文"}],"motivation_delta":[{"label":"已有或必要新标签","delta":0,"reason":"perceptions 中一段原文","horizon":"immediate"}],"event_update":{"importance":0,"closed":true}}。增量以本轮已有认知为基线，范围 -30 至 30；没有变化可用空数组，importance 为 0 至 100。长期心境、关系、信念及记忆交给原有反思机制。不要重复累计旧篇变化，不把旁白中的猜测当成对方事实，不创造额外情节。该对象只用于状态提交，不属于正文。'
  ].filter(Boolean).join('\n\n');
  return [{role:'system',content:system},...offlineHistory(messages)];
