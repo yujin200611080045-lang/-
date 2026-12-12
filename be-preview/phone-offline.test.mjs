@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {DEFAULT_OFFLINE_RANGE,validateOfflineRange,offlineThread,offlineWordCount,offlineHistory,offlinePrompt,offlineResult,offlineProse} from './phone-offline.mjs';
+import {DEFAULT_OFFLINE_RANGE,validateOfflineRange,offlineThread,offlineWordCount,offlineHistory,offlinePrompt,offlineResult,offlineProse,offlineBuiltinPresets,offlinePresets,resolveOfflinePreset,cloneOfflinePreset,normalizeOfflinePreset,offlinePresetExport,moveOfflineEntry,offlineCognition,offlineSceneAnchor} from './phone-offline.mjs';
 assert.deepEqual(offlineThread({},'a').range,DEFAULT_OFFLINE_RANGE);
 assert.deepEqual(validateOfflineRange(500,2300),{min:500,max:2300});
 assert.throws(()=>validateOfflineRange(900,300),/最大字数/);
@@ -24,3 +24,31 @@ assert.deepEqual(offlineProse('他笑了。“你好。”\n\n雨还在下。'),
 assert.match(prompt[0].content,/【标题】[\s\S]*【题头】[\s\S]*【正文】/);
 assert.throws(()=>offlineResult(' ',DEFAULT_OFFLINE_RANGE),/没有收到正文/);
 console.log('PASS: independent role threads, range validation, persona/world/cognition context, prose history, actual word count, truncation handling');
+
+// Built-ins are immutable in storage, edits use independent, importable documents.
+const builtins=offlineBuiltinPresets();assert.equal(builtins.length,5);
+const custom=cloneOfflinePreset(builtins[0],'my-style','自订');custom.pov='first';
+custom.entries[1].content='动作规则 {{char}}';custom.entries[2].enabled=false;
+custom.entries.push({id:'extra',name:'独立补充',group:'表达',phase:'writing',enabled:true,content:'只写现场细节'});
+assert.notEqual(offlineBuiltinPresets()[0].entries[1].content,custom.entries[1].content);
+assert.equal(resolveOfflinePreset([custom],'my-style').name,'自订');
+assert.equal(resolveOfflinePreset([custom],'missing').id,'builtin-natural');
+assert.equal(offlinePresets([custom,custom,{id:'builtin-natural',name:'冒名',entries:[]}]).length,6);
+const imported=normalizeOfflinePreset(offlinePresetExport(custom),{id:'imported'});
+assert.deepEqual(imported.entries,custom.entries);assert.equal(imported.pov,'first');
+const moved=moveOfflineEntry(custom.entries,'extra','behavior');assert.equal(moved.findIndex(x=>x.id==='extra'),1);
+assert.equal(moveOfflineEntry(moved,'extra','foundation'),moved);
+assert.throws(()=>normalizeOfflinePreset({name:'无效',entries:[]},{id:'builtin-natural'}),/自定义/);
+const context={version:3,clock:{roleLocal:'旧时间'},time:{elapsedMinutes:5},personality:{core:['习惯'],original:'重复人设'},relationships:{confirmedSetting:'重复关系',axes:['熟悉']},memory:[{text:'相关记录'}],experienceCandidates:[{text:'未确定'}]};
+const compact=offlineCognition(context);assert.deepEqual(compact,{memory:[{text:'相关记录'}],personality:{core:['习惯']},relationships:{axes:['熟悉']}});
+const assembled=offlinePrompt({preset:{...custom,entries:moved},persona:'唯一的人设',worldBefore:'前置资料',worldAfter:'后置资料',identity:'身份',relationship:'唯一关系',memory:'重复记忆',cognition:context,messages,sceneClock:'手机当前时间',resolveRule:v=>v.replace('{{char}}','陈')});
+const system=assembled[0].content;
+assert.match(system,/动作规则 陈/);assert.match(system,/第一人称/);
+assert.ok(!system.includes(builtins[0].entries[2].content));assert.ok(!system.includes('重复记忆'));assert.ok(!system.includes('手机当前时间'));assert.ok(!system.includes('重复人设'));
+assert.ok(system.indexOf('前置资料')<system.indexOf('唯一的人设'));assert.ok(system.indexOf('唯一的人设')<system.indexOf('后置资料'));
+assert.ok(system.indexOf('只写现场细节')<system.indexOf('动作规则 陈'));assert.match(system,/现实时间流逝不自动推进/);
+assert.equal(assembled.at(-1).content,'继续。');assert.match(system,/【每篇格式】/);
+const opening=offlinePrompt({messages:[{role:'user',content:'见面'}],sceneClock:'开场01:00',memory:'相关背景'});assert.match(opening[0].content,/开场01:00/);assert.match(opening[0].content,/相关背景/);
+assert.equal(offlineSceneAnchor([{role:'user',time:'2025-01-01T12:00:00Z'},{role:'user',time:'2025-01-03T12:00:00Z'}],new Date()),'2025-01-01T12:00:00.000Z');
+assert.equal(offlineThread({a:{...t.a,presetId:'my-style'}},'a').presetId,'my-style');
+console.log('PASS: original writing presets, binding, import/export, ordering, protected context, scene anchor and cognitive deduplication');

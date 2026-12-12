@@ -42,6 +42,16 @@ assert.ok(writes.every(key=>['offlineThreads','favorites'].includes(key)));
 assert.match(html,/aria-label="线下设置" class="beOfflineMore"/);
 assert.match(html,/name="input"[^>]*rows="1"/);
 assert.match(html,/>发送<\/button><\/form>/);
+// Bound custom preset affects only this thread, generated trace is the exact assembled payload.
+db.offlinePresets=[api.cloneOfflinePreset(api.offlineBuiltinPresets()[2],'custom-r1','个人文风')];
+db.offlinePresets[0].entries[2].content='独有文风规则';
+await vm.runInContext('beOfflineSave(db.cards[0],db.masks[0],{...db.masks[0].offlineThreads.r1,presetId:"custom-r1"})',context);
+await vm.runInContext('beOfflineGenerate("再见面")',context);
+assert.match(prompts.at(-1)[0].content,/独有文风规则/);
+assert.equal(db.masks[0].offlineThreads.r1.presetId,'custom-r1');
+const trace=vm.runInContext('beOfflinePromptTraces.get(beOfflineTarget().key)[0]',context);
+assert.equal(JSON.stringify(trace.messages),JSON.stringify(prompts.at(-1)));
+assert.ok(vm.runInContext('beOfflinePromptTraces.get(beOfflineTarget().key).length<=4',context));
 vm.runInContext('beOfflineSelection={cid:"r2",mid:"m1"};',context);await vm.runInContext('beOfflineGenerate("另一角色")',context);
-assert.equal(db.masks[0].offlineThreads.r2.messages.length,2);assert.match(prompts.at(-1)[0].content,/800–1500 字/);assert.equal(db.masks[0].offlineRecords.length,1);assert.equal(context.pending,false);
+assert.equal(db.masks[0].offlineThreads.r2.messages.length,2);assert.match(prompts.at(-1)[0].content,/800–1500 字/);assert.doesNotMatch(prompts.at(-1)[0].content,/独有文风规则/);assert.equal(db.masks[0].offlineRecords.length,1);assert.equal(context.pending,false);
 console.log('PASS: actual lab bridge with simulated storage and model, generation, retry, independent role settings and history, legacy retention');
