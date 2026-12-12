@@ -10,6 +10,7 @@ import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v
 import {mountImageSettings} from './phone-image-settings.mjs?v=1';
 import * as coupleMeals from './phone-couple-meals.mjs?v=1';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
+import * as floatingProfile from './phone-floating-profile.mjs?v=1';
 import * as terrarium from './phone-terrarium.mjs?v=1';
 import * as snowflake from './phone-snowflake.mjs?v=1';
 
@@ -30,7 +31,7 @@ import {mountCognitiveHub} from './cognitive-hub.mjs?v=38';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=41';
+import * as desktop from './phone-desktop.mjs?v=42';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=3';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=3';
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
@@ -48,6 +49,7 @@ window.__beCoupleMeals=coupleMeals;
 window.__bePeaceApple=peaceApple;
 window.__beSnowflake=snowflake;
 window.__beTerrarium=terrarium;
+window.__beFloatingProfile=floatingProfile;
 window.__beChatRepeat=chatRepeat;
 window.__beOffline=offline;
 window.__beNormalizeAvatarLook=normalizeLook;

@@ -1,0 +1,32 @@
+#shell .beDesktop .beFloatingProfileTile{padding:0;background:none;border:none;box-shadow:none;overflow:visible;min-height:0}
+.beFPStage{container-type:inline-size;width:100%;height:100%;min-height:0;position:relative;isolation:isolate;user-select:none;-webkit-user-select:none;--fp-hill:#728b7b;--fp-near:#3e5a50;--fp-sky:#b3c8be;--fp-sun:#ece3ce}
+.beFPStage[data-fp-style=double]{--fp-sky:#c9b7bf;--fp-hill:#ab98a8;--fp-near:#827080;--fp-sun:#eadbe0}
+.beFPStage[data-fp-style=image]{--fp-sky:#b7cbd4;--fp-hill:#6e95a6;--fp-near:#38596b;--fp-sun:#e4e4d8}
+.beFPStage[data-fp-style=glass]{--fp-sky:#9baea2;--fp-hill:#63826e;--fp-near:#3a5547;--fp-sun:#e4e8ce}
+.beFPBase,.beFPAvatar,.beFPText{position:absolute;box-sizing:border-box}
+.beFPBase{left:50%;top:50%;transform:translate(-50%,-50%);width:var(--fp-width);height:var(--fp-height);border-radius:var(--fp-radius);overflow:hidden;box-shadow:0 var(--fp-base-offset) var(--fp-base-blur) rgba(0,0,0,var(--fp-base-shadow));backdrop-filter:blur(var(--fp-blur));-webkit-backdrop-filter:blur(var(--fp-blur))}
+.beFPBaseColor{position:absolute;inset:0;background:var(--fp-color);opacity:var(--fp-opacity)}
+.beFPBackground,.beFPDefaultScene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:var(--fp-photo-opacity);pointer-events:none}
+.beFPDefaultScene{background:linear-gradient(115deg,#718a96,#3d5968);overflow:hidden}
+.beFPDefaultScene .beFPScenery{width:100%;height:100%;opacity:.6}
+.beFPAvatar{left:var(--fp-avatar-x);top:var(--fp-avatar-y);transform:translateY(-50%) rotate(var(--fp-avatar-rotate));width:var(--fp-avatar-size);aspect-ratio:1;z-index:2;border-radius:var(--fp-avatar-radius);overflow:hidden;background:var(--fp-sky);box-shadow:0 var(--fp-avatar-offset) var(--fp-avatar-blur) rgba(0,0,0,var(--fp-avatar-shadow))}
+.beFPAvatar img{display:block;width:100%;height:100%;object-fit:cover;object-position:var(--fp-focus);transform:scale(var(--fp-avatar-zoom));transform-origin:var(--fp-focus);pointer-events:none}
+.beFPScenery{display:block;width:100%;height:100%;pointer-events:none}
+.beFPSun{fill:var(--fp-sun)}.beFPHill{fill:var(--fp-hill)}.beFPHillNear{fill:var(--fp-near)}
+.beFPText{left:var(--fp-text-x);right:var(--fp-text-right);top:var(--fp-text-y);transform:translateY(-50%);z-index:3;display:flex;flex-direction:column;min-width:0;gap:1.5cqw;text-align:var(--fp-align);pointer-events:none}
+.beFPName{display:block;font-family:var(--fp-name-font);font-size:var(--fp-name-size);font-style:var(--fp-name-style);font-weight:500;line-height:1.15;color:var(--fp-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.beFPSignature{font-family:var(--fp-sign-font);font-size:var(--fp-sign-size);color:var(--fp-sign-ink);font-weight:400;line-height:1.35;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.beFPSignature[data-fp-scroll=true]{white-space:nowrap;display:block;-webkit-line-clamp:unset;overflow:hidden}
+.beFPSignature[data-fp-scroll=true] span{display:inline-block;white-space:nowrap}
+.beFPSignature[data-fp-overflow=true] span{display:inline-block;min-width:max-content;animation:beFPScroll var(--fp-duration,6s) ease-in-out infinite alternate}
+@keyframes beFPScroll{0%,15%{transform:translateX(0)}85%,100%{transform:translateX(var(--fp-travel,0))}}
+.beDesktopPage[inert] .beFPSignature span,.beFPPageHidden .beFPSignature span{animation-play-state:paused}
+#shell .beWidgetLibrary .beFloatingProfileLibraryEntry{grid-column:1/-1}
+#shell .beBeautify .beFloatingProfileLibrary{height:auto;aspect-ratio:2.2;min-height:0;overflow:visible}
+.beFloatingProfileLibrary .beFPStage{width:100%;aspect-ratio:2.15;height:auto}
+.beFloatingProfileEditorPreview{display:grid;place-items:center;min-height:135px;margin-bottom:12px;background-size:cover;background-position:center;padding:5px 8px;overflow:hidden}
+.beFloatingProfileEditorPreview .beFPStage{width:100%;aspect-ratio:2;height:auto}
+#shell .beFloatingProfileEditor details{margin:10px 0;padding:8px 0}
+#shell .beFloatingProfileEditor summary{cursor:pointer;font-weight:500;font-size:14px;color:inherit}
+#shell .beFloatingProfileEditor .beFPSourceFields[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.beFPSignature[data-fp-overflow=true] span{animation:none}.beFPSignature[data-fp-scroll=true]{white-space:normal;display:-webkit-box;-webkit-line-clamp:2}}
