@@ -1,7 +1,7 @@
 const poolKeys=new Set(['prompt','source','network','graph','nodes','edges','rules','baseline','candidate','personaDraft','nodeTrial','associationTrial','layeredTrial','raw','parts','stages','free','sticker']);
 const poolTag='$bePoolRefV1';
 // Copy only branches containing pooled references. The source snapshot remains untouched.
-function packDb(data){const pool=[],seen=new Map(),strings=new Map(),objects=new WeakMap();function walk(v,k='',skip=false){if(v===null||typeof v!=='object'&&typeof v!=='string')return v;if(!skip&&poolKeys.has(k)&&(typeof v==='object'||v.length>=256)){const isString=typeof v==='string',known=isString?strings.get(v):objects.get(v);if(known!==undefined)return {[poolTag]:known};
+function packDb(data){const pool=[],seen=new Map(),strings=new Map(),objects=new WeakMap();function walk(v,k='',skip=false){if(v===null||typeof v!=='object'&&typeof v!=='string')return v;if(!skip&&(poolKeys.has(k)||typeof v==='string'&&v.startsWith('data:image/'))&&(typeof v==='object'||v.length>=256)){const isString=typeof v==='string',known=isString?strings.get(v):objects.get(v);if(known!==undefined)return {[poolTag]:known};
  const raw=isString?null:JSON.stringify(v);if(isString||raw.length>=256){
   const match=isString?undefined:seen.get(raw);
   const id=match??pool.length;
@@ -31,7 +31,7 @@ export function createSnapshotPacker(){
  }
  try{
   if(typeof Worker!=='undefined'){
-   worker=new Worker(new URL('./phone-save-pack.mjs?v=3',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./phone-save-pack.mjs?v=4',import.meta.url),{type:'module'});
    worker.onmessage=({data})=>{
     if(data.ready){ready=true;return}
     const j=jobs.get(data.id);if(!j)return;

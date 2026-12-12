@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.273</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.274</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -727,6 +727,28 @@ main[hidden]{display:none!important}
 #shell .beStudioSection{margin:30px 0;scroll-margin-top:12px}
 #shell .beStudioHeading{display:flex;align-items:end;justify-content:space-between;gap:8px;margin:0 0 13px}
 #shell .beStudioHeading h2{font-size:23px;line-height:1.3;font-weight:400;margin:4px 0 0}
+#shell .bePresetCurrent{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0}
+#shell .bePresetCurrent>div,#shell .beDesktopPresetInfo{display:grid;min-width:0;gap:6px}
+#shell .bePresetCurrent strong,#shell .beDesktopPresetInfo strong{font-weight:400;font-size:16px;overflow-wrap:anywhere}
+#shell .bePresetCurrent small,#shell .beDesktopPresetInfo small{font:11px/1.45 system-ui,sans-serif;color:#aaa}
+#shell .bePresetCurrent button{width:auto;min-height:42px;padding:8px 14px;margin:0;flex:none;border:0;border-radius:22px;background:#e5e0d7;color:#161616;font-size:13px}
+#shell .bePresetUpdate{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;padding:6px 10px;margin:2px 0 9px;border:0;border-radius:10px;background:#ffffff0b;font-size:13px;text-align:left}
+#shell .beDesktopPresetRows{display:grid;gap:10px}
+#shell .beDesktopPresetRow{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:13px;padding:9px 10px;background:#101010;border-radius:13px}
+#shell .beDesktopPresetRow[data-active="true"]{background:#ffffff0d}
+#shell .beDesktopPresetCover{display:block;position:relative;height:88px;overflow:hidden;border-radius:9px;background:radial-gradient(ellipse at 25% 15%,#62605d,#262525 60%,#111);isolation:isolate}
+#shell .beDesktopPresetCover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#shell .beDesktopPresetMini{position:absolute;inset:11% 10%;display:grid;grid-template-columns:repeat(2,1fr);gap:5%;align-content:start}
+#shell .beDesktopPresetMini i,#shell .beDesktopPresetMini b{display:block;aspect-ratio:1;border-radius:24%;background:#ffffff35;box-shadow:0 0 5px #0002}
+#shell .beDesktopPresetMini b{grid-column:1/-1;aspect-ratio:2.4;border-radius:6px}
+#shell .beDesktopPresetActions{display:flex;flex-wrap:wrap;gap:6px}
+#shell .beDesktopPresetActions button{width:auto;min-height:34px;margin:0;padding:5px 10px;border:0;border-radius:18px;background:#ffffff0d;color:#ccc;font-size:11px}
+#shell .beDesktopPresetActions button:first-child:not(:disabled){background:#dedbd1;color:#171717}
+#shell .beDesktopPresetActions button:disabled{opacity:.45}
+#shell .beDesktopPresetEmpty,#shell .beDesktopPresetStatus{font-size:12px;color:#999;line-height:1.6;margin:7px 0 0}
+#shell .beDesktopPresetStatus:empty{display:none}
+.beDesktopPresetDialog label{display:grid;gap:8px;margin:14px 0;color:#aaa;font-size:13px}
+.beDesktopPresetDialog input{width:100%;min-height:44px;box-sizing:border-box}
 #shell .beStudioCount{color:#b8b8b8;font-size:11px;white-space:nowrap;margin-bottom:3px}
 #shell .beBeautify .beWallpaperEntry{display:flex;align-items:center;gap:14px;padding:9px;text-align:left;border:1px solid #292929;border-radius:17px;background:#101010;margin:0}
 #shell .beStudioWallpaperThumb{display:block;flex:none;width:64px;height:82px;border-radius:10px;background:radial-gradient(ellipse at 30% 20%,#515151,#242424 50%,#090909);background-size:cover;background-position:center;border:1px solid #ffffff18}
@@ -1953,7 +1975,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.273',
+      '导航栏位置检测 · V0.10.1.274',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -3089,10 +3111,12 @@ function beOpenPark(){
 }
 
 async function beSaveDesktop(next){
+ if(beDesktopPresetBusy)throw Error('请等待桌面预设操作完成');
  const old=db.desktop;
  db.desktop=next;
  try{await save()}
  catch(e){if(db.desktop===next)db.desktop=old;throw e}
+ if(view==='beautify')beRenderDesktopPresets();
 }
 
 function beCandyDefault(){
@@ -3456,6 +3480,71 @@ function beMountTodo(widget,state,preview=false){
  }):undefined;
  return beTodoWidget;
 }
+let beDesktopPresetBusy=false;
+async function bePersistDesktopPreset(patch){
+ const busy=experimentBusy();if(busy)throw Error('请等待：'+busy);
+ const previous=Object.keys(patch).map(key=>[key,Object.hasOwn(db,key),db[key]]);
+ Object.assign(db,patch);
+ try{await save()}catch(error){
+  for(const [key,had,value] of previous)if(db[key]===patch[key]){if(had)db[key]=value;else delete db[key]}
+  throw error;
+ }
+}
+function beDesktopPresetName(initial='',title='新建桌面预设'){
+ return new Promise(resolve=>{
+  const d=document.createElement('dialog');d.className='phone-panel beWallpaperDialog beDesktopPresetDialog';
+  d.setAttribute('aria-label',title);
+  d.innerHTML='<form><h2>'+esc(title)+'</h2><label>预设名称<input name="name" required maxlength="40" placeholder="例如：冬日来信"></label><div class="beWallpaperActions"><button type="button" data-cancel>取消</button><button type="submit">保存</button></div></form>';
+  const form=d.querySelector('form'),input=form.elements.name;input.value=initial;
+  let result=null;
+  d.querySelector('[data-cancel]').onclick=()=>d.close();
+  form.onsubmit=e=>{e.preventDefault();const name=input.value.trim();if(!name){input.focus();return}result=name;d.close()};
+  d.addEventListener('close',()=>{d.remove();resolve(result)},{once:true});
+  document.body.append(d);d.showModal();input.focus();
+ });
+}
+function beRenderDesktopPresets(){
+ const root=shell.querySelector('#beDesktopPresetList');if(!root)return;
+ const api=window.__beDesktop,state=api.desktopPresetState(db.desktopPresets);
+ const dirty=api.desktopPresetDirty(state,db.desktop,db.desktopWallpaper);
+ const active=state.presets.find(p=>p.id===state.activeId);
+ root.innerHTML='<div class="bePresetCurrent"><div><strong>'+esc(active?.name??'当前桌面')+'</strong><small>'+esc(active?(dirty?'有未保存的调整':'已保存 · 当前使用'):'尚未保存为预设')+'</small></div><button type="button" data-preset-action="create">＋ 保存当前</button></div>'+
+ (active&&dirty?'<button type="button" class="bePresetUpdate" data-preset-action="update" data-preset-id="'+esc(active.id)+'">更新当前预设 <span>›</span></button>':'')+
+ '<div class="beDesktopPresetRows">'+(state.presets.length?state.presets.map(p=>{
+  const style=api.styles.find(s=>s.id===p.desktop.style)?.name??'桌面风格',pages=Array.isArray(p.desktop.pages)?p.desktop.pages.length:2;
+  const selected=p.id===state.activeId;
+  return '<article class="beDesktopPresetRow" data-active="'+selected+'"><div class="beDesktopPresetCover" aria-hidden="true">'+(p.wallpaper?'<img alt="" loading="lazy" decoding="async" src="'+esc(p.wallpaper)+'">':'')+'<span class="beDesktopPresetMini"><i></i><i></i><i></i><i></i><b></b></span></div><div class="beDesktopPresetInfo"><strong>'+esc(p.name)+'</strong><small>'+esc(style)+' · '+pages+' 页'+(selected?(dirty?' · 已修改':' · 使用中'):'')+'</small><div class="beDesktopPresetActions"><button type="button" data-preset-action="apply" data-preset-id="'+esc(p.id)+'" '+(selected&&!dirty?'disabled':'')+'>'+(selected&&!dirty?'已应用':selected?'恢复':'切换')+'</button><button type="button" data-preset-action="rename" data-preset-id="'+esc(p.id)+'">重命名</button><button type="button" data-preset-action="delete" data-preset-id="'+esc(p.id)+'">删除</button></div></div></article>';
+ }).join(''):'<p class="beDesktopPresetEmpty">将你喜欢的桌面保存下来，随时切换不同风格。</p>')+'</div><p class="beDesktopPresetStatus" role="status"></p>';
+ root.onclick=async e=>{
+  const btn=e.target.closest('[data-preset-action]');if(!btn||btn.disabled||beDesktopPresetBusy)return;
+  const action=btn.dataset.presetAction,id=btn.dataset.presetId;
+  beDesktopPresetBusy=true;
+  const setBusy=busy=>root.querySelectorAll('button').forEach(b=>{if(busy){b.dataset.presetWasDisabled=String(b.disabled);b.disabled=true}else if(b.dataset.presetWasDisabled!==undefined){b.disabled=b.dataset.presetWasDisabled==='true';delete b.dataset.presetWasDisabled}});
+  setBusy(true);
+  try{
+   const latest=api.desktopPresetState(db.desktopPresets),row=latest.presets.find(p=>p.id===id);
+   if(action!=='create'&&!row)throw Error('该预设已不存在');
+   let name;
+   if(action==='create'||action==='rename'){
+    name=await beDesktopPresetName(row?.name??'',action==='create'?'保存当前桌面':'重命名预设');
+    if(name===null)return;
+   }
+   if(action==='delete'&&!confirm('删除预设「'+row.name+'」？当前桌面和其他预设不会受影响。'))return;
+   if(action==='apply'&&api.desktopPresetDirty(latest,db.desktop,db.desktopWallpaper)&&!confirm('当前桌面有未保存的调整。继续切换将替换这些调整；如需保留，请取消并先保存当前桌面。'))return;
+   if(action==='apply'){
+    await bePersistDesktopPreset(api.restoreDesktopPreset(latest,id,db.desktop));
+    beDesktopPageIndex=0;beDesktopPageAnchor=undefined;
+    if(view==='beautify'){const scroll=shell.scrollTop;beBeautifyPage();shell.scrollTop=scroll}
+   }else{
+    const next=api.editDesktopPreset(latest,action,{id:action==='create'?uid():id,name,desktop:db.desktop,wallpaper:db.desktopWallpaper});
+    await bePersistDesktopPreset({desktopPresets:next});
+    if(view==='beautify')beRenderDesktopPresets();
+   }
+   const status=shell.querySelector('#beDesktopPresetList [role=status]');if(status)status.textContent=({create:'已保存桌面预设',update:'已更新预设',apply:'已切换桌面',rename:'名称已更新',delete:'已删除预设'})[action];
+  }catch(error){const status=root.querySelector('[role=status]');if(status)status.textContent='操作未完成：'+error.message}
+  finally{beDesktopPresetBusy=false;setBusy(false)}
+ };
+}
 function beBeautifyPage(){
  const {widgets,styles,tablerSvg,normalizeDesktop}=window.__beDesktop;
  const state=normalizeDesktop(db.desktop);
@@ -3463,7 +3552,8 @@ function beBeautifyPage(){
  const currentStyle=styles.find(s=>s.id===state.style);
  const heading=(num,title,english,extra='')=>'<div class="beStudioHeading"><div><span class="beStudioKicker">'+num+' / '+english+'</span><h2>'+title+'</h2></div>'+extra+'</div>';
  shell.innerHTML='<header class="beStudioNav"><button type="button" onclick="openApp(\'home\')" aria-label="返回桌面">‹</button><span>美化</span><span class="beStudioNavLabel">STUDIO</span></header><section class="beBeautify">'+
-  '<div class="beStudioHero"><span class="beStudioKicker">PERSONAL SPACE / 01</span><h1>你的桌面</h1><p>让日常，带一点自己的风格。</p><div class="beStudioQuick"><button type="button" data-studio-jump="beStudioWidgets">组件</button><button type="button" data-studio-jump="beStudioIcons">图标</button></div></div>'+
+  '<div class="beStudioHero"><span class="beStudioKicker">PERSONAL SPACE / 01</span><h1>你的桌面</h1><p>让日常，带一点自己的风格。</p><div class="beStudioQuick"><button type="button" data-studio-jump="beStudioPresets">预设</button><button type="button" data-studio-jump="beStudioWidgets">组件</button><button type="button" data-studio-jump="beStudioIcons">图标</button></div></div>'+
+  '<section class="beStudioSection" id="beStudioPresets">'+heading('00','桌面预设','DESKTOP COLLECTION')+'<div id="beDesktopPresetList"></div></section>'+
   '<section class="beStudioSection">'+heading('01','桌面背景','WALLPAPER')+'<button class="beWallpaperEntry" type="button" onclick="beOpenWallpaper(\'desktop\')"><span class="beStudioWallpaperThumb" aria-hidden="true"></span><span class="beStudioWallpaperCopy"><strong>当前桌面</strong><small>更换壁纸与氛围</small></span><span class="beStudioArrow" aria-hidden="true">›</span></button></section>'+
   '<section class="beStudioSection" id="beStudioWidgets">'+heading('02','组件库','WIDGETS','<span class="beStudioCount" id="beStudioWidgetCount"></span>')+
   '<div class="beWidgetLibrary">'+widgets.map(w=>
@@ -3473,6 +3563,7 @@ function beBeautifyPage(){
   ).join('')+'</div></section>'+
   '<section class="beStudioSection" id="beStudioIcons">'+heading('03','桌面图标','ICON COLLECTION','<span class="beStudioCount" id="beStudioStyleName">'+currentStyle.name+'</span>')+'<div class="beStyleList">'+styles.map(s=>'<button type="button" data-icon-choice="'+s.id+'" aria-label="'+s.name+'，'+s.description+'" aria-pressed="'+(s.id===state.style)+'"><span class="beStudioIconStage">'+['social','beautify','settings'].map(key=>'<span class="beStyleSample" data-style="'+s.id+'">'+tablerSvg(key)+'</span>').join('')+'</span><span class="beStudioStyleTitle">'+s.name+'</span><small>'+s.description+'</small></button>').join('')+'</div></section>'+
   '<p class="beStudioTip">长按桌面图标或组件即可调整位置，停留在屏幕边缘可连续翻页。</p><p class="beBeautifyCredits">线描图标来自 <a href="https://tabler.io/icons" target="_blank" rel="noopener">Tabler Icons</a> · <a href="./tabler-icons-LICENSE.txt" target="_blank" rel="noopener">MIT 许可</a></p></section>';
+ beRenderDesktopPresets();
  const wallpaper=beWallpaperImage(beWallpaperTarget('desktop'));
  if(wallpaper){
   const thumb=shell.querySelector('.beStudioWallpaperThumb');thumb.style.backgroundImage='url("'+wallpaper+'")';
@@ -3720,6 +3811,7 @@ document.addEventListener('focusout',beQueueChatLayout);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){beQueueChatLayout();beQueueSocialLayout()}});
 async function beSaveWallpaper(target,image){
  const {owner,key,slot,card:chatCard}=target;
+ if(owner===db&&key==='desktopWallpaper'&&beDesktopPresetBusy)throw Error('请等待桌面预设操作完成');
  if((owner!==db&&!db.masks.includes(owner))||(chatCard&&!db.cards.includes(chatCard)))throw Error('这个聊天或身份已经移除');
  if(slot===undefined)return beSaveAppValue(owner,key,image);
  const wallpapers={...owner[key],[slot]:image};
@@ -3820,6 +3912,7 @@ function beOpenWallpaper(kind){
   try{
    const image=file?await readMomentPhoto(file,{maxSide:1440,quality:.82,maxLength:320000}):'';
    await beSaveWallpaper(target,image);
+   if(kind==='desktop'&&view==='beautify'){const scroll=shell.scrollTop;beBeautifyPage();shell.scrollTop=scroll}
    if(kind==='chat'&&view==='chat'&&mask()===target.owner&&card().id===target.slot){
     refreshChatWallpaper(shell.querySelector('.normalchat'));
    }
@@ -5081,7 +5174,7 @@ function renderBeSettings(){
  const service=window.__beImageService,c=service?.getConfig()||{},p=preset();
  const icons={text:'<path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-6 5 7"/>',account:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',storage:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18m-13 3h1"/>',update:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>'};
  const row=(icon,title,detail,action)=>'<button class="beSettingsRow" onclick="'+action+'"><span class="beSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[icon]+'</svg></span><span class="beSettingsText"><strong>'+title+'</strong><small>'+esc(detail)+'</small></span><span class="beSettingsArrow">›</span></button>';
- shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><h2>开发与实验</h2><div class="beSettingsGroup">'+row('storage','开发者模式',beDeveloperMode()?'已开启 · 历史实验功能可见':'已关闭 · 正式模式','beToggleDeveloperMode()')+(beDeveloperMode()?row('text','历史实验室','开发调试入口',"openApp('research')"):'')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.273</p></section>';
+ shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><h2>开发与实验</h2><div class="beSettingsGroup">'+row('storage','开发者模式',beDeveloperMode()?'已开启 · 历史实验功能可见':'已关闭 · 正式模式','beToggleDeveloperMode()')+(beDeveloperMode()?row('text','历史实验室','开发调试入口',"openApp('research')"):'')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.274</p></section>';
  window.checkBeUpdate?.();
 }
 function renderApp(){if(view!=='chat'){beChatMemoPage=null;beChatRowMemo.clear()}if(view!=='home'){clearTimeout(beHomeClockTimer);beHomeClockTimer=0;window.__beWeather?.unmountAll()}beWindObserver?.disconnect();beWindObserver=undefined;paintGeneration();window.__beApplyPageLayout(shell,view);if(view!=='multiplayer')beMultiplayer?.unmount();if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorysettings'||view==='memorybucket'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='researchdetail'){individualPage();return}if(view==='research'){researchPage();return}if(view==='corpus'){corpusPage();if(!corpusLoaded&&!corpusBusy)corpusRefresh();return}if(view==='individual'){individualPage();return}if(view==='dia'){diaPage();return}if(view==='persona'){personaPage();return}if(view==='home'){beHomePage();return}
@@ -5582,4 +5675,4 @@ document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.t
 </script><script type="text/plain" id="beVersionScript">
 (()=>{const release=document.title.match(/V(\d+\.\d+\.\d+\.\d+)$/)[1],version=String(Number(release.replace(/\./g,'')));let checking=false,last='',latest='',deferred=false,offered='',lastCheck=0,retryTimer=0;function busy(){try{return !!(pending||reviewing||building||beCall||beCallSummaryJobs.size||window.__beSavePending()||window.__beBackupBusy?.()||window.__beModelTasks?.active()||beReflectionManual)}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');const value='当前 V'+release+' · 最新编号 '+(latest||'未知')+' · '+last+(navigator.serviceWorker?.controller?' · Service Worker 正在控制此页':'');if(el&&el.textContent!==value)el.textContent=value}function retry(){clearTimeout(retryTimer);if(deferred&&!document.hidden)retryTimer=setTimeout(()=>check(false,true),3000)}async function check(manual=false,force=false){if(last)status(last);if(checking||(!manual&&document.hidden))return;if(!manual&&!force&&!deferred&&Date.now()-lastCheck<15000)return;if(busy()){deferred=true;status('生成结束后检查');retry();return}clearTimeout(retryTimer);lastCheck=Date.now();checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(!manual&&offered===latest)return;if(busy()){deferred=true;return}const probe=new URL('./lab.html',location.href);probe.searchParams.set('v',latest);probe.searchParams.set('_verify',String(Date.now()));const page=await fetch(probe,{cache:'no-store'});if(!page.ok)throw Error('新版页面 HTTP '+page.status);const html=await page.text();const deployed=html.match(/<title>[^<]*V(\d+\.\d+\.\d+\.\d+)<\/title>/i);if(!deployed||String(Number(deployed[1].replace(/\./g,'')))!==latest){status('新版页面尚在部署同步，稍后重试');return}if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);target.searchParams.set('_update',String(Date.now()));if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(Number(latest)<Number(version))status('版本文件仍在部署同步，稍后重试');else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false;if(deferred)retry()}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),60000)})();
 </script>
-<script type="module" src="./phone-boot.mjs?v=174"></script></body></html>
+<script type="module" src="./phone-boot.mjs?v=175"></script></body></html>

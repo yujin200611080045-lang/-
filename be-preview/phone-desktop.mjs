@@ -134,6 +134,61 @@ export function normalizeDesktop(input){
   todoSide:input?.todoSide==='right'?'right':'left',
  };
 }
+// A desktop preset is a visual snapshot, not a phone backup. The component preset
+// library and live app data remain shared when switching styles.
+const presetObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const desktopImage=v=>typeof v==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(v)?v:'';
+const presetName=v=>typeof v==='string'?v.trim().slice(0,40):'';
+const cloneDesktop=v=>JSON.parse(JSON.stringify(v));
+function desktopVisual(value){
+ const {candyPresets,...visual}=normalizeDesktop(value);
+ return visual;
+}
+export function captureDesktopPreset(desktop,wallpaper){
+ return {desktop:cloneDesktop(desktopVisual(desktop)),wallpaper:desktopImage(wallpaper)};
+}
+export function desktopPresetState(raw){
+ const used=new Set();
+ const presets=(Array.isArray(raw?.presets)?raw.presets:[]).filter(p=>{
+  if(!presetObject(p)||typeof p.id!=='string'||!p.id||used.has(p.id)||!presetName(p.name)||!presetObject(p.desktop))return false;
+  used.add(p.id);return true;
+ }).map(p=>({id:p.id,name:presetName(p.name),createdAt:p.createdAt,updatedAt:p.updatedAt,desktop:p.desktop,wallpaper:desktopImage(p.wallpaper)}));
+ return {version:1,activeId:used.has(raw?.activeId)?raw.activeId:null,presets};
+}
+function sameDesktop(a,b){
+ if(a===b)return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+ const keys=Object.keys(a);
+ return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&sameDesktop(a[k],b[k]));
+}
+export function desktopPresetDirty(raw,desktop,wallpaper){
+ const state=desktopPresetState(raw),active=state.presets.find(p=>p.id===state.activeId);
+ return !active||active.wallpaper!==desktopImage(wallpaper)||!sameDesktop(desktopVisual(active.desktop),desktopVisual(desktop));
+}
+export function editDesktopPreset(raw,action,{id,name,desktop,wallpaper,time=new Date().toISOString()}={}){
+ const state=desktopPresetState(raw),row=state.presets.find(p=>p.id===id);
+ if(action==='create'){
+  if(!id||row||!presetName(name))throw Error('预设名称或标识无效');
+  return {...state,activeId:id,presets:[...state.presets,{id,name:presetName(name),createdAt:time,updatedAt:time,...captureDesktopPreset(desktop,wallpaper)}]};
+ }
+ if(!row)throw Error('该预设已不存在');
+ if(action==='rename'){
+  if(!presetName(name))throw Error('请输入预设名称');
+  return {...state,presets:state.presets.map(p=>p.id===id?{...p,name:presetName(name)}:p)};
+ }
+ if(action==='update')return {...state,activeId:id,presets:state.presets.map(p=>p.id===id?{...p,updatedAt:time,...captureDesktopPreset(desktop,wallpaper)}:p)};
+ if(action==='delete')return {...state,activeId:state.activeId===id?null:state.activeId,presets:state.presets.filter(p=>p.id!==id)};
+ if(action==='apply')return {...state,activeId:id};
+ throw Error('未知桌面预设操作');
+}
+export function restoreDesktopPreset(raw,id,currentDesktop){
+ const state=editDesktopPreset(raw,'apply',{id}),row=state.presets.find(p=>p.id===id);
+ const desktop=cloneDesktop(desktopVisual(row.desktop));
+ // Component-level templates are not a part of the current desktop appearance.
+ desktop.candyPresets=normalizeDesktop(currentDesktop).candyPresets;
+ return {desktopPresets:state,desktop,desktopWallpaper:row.wallpaper};
+}
+
 export function keepDockPositions(previous,visible,dock){
  const result=visible.map(items=>[...items]);
  for(const [page,items] of previous.entries()){
