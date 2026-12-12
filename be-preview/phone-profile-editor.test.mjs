@@ -17,8 +17,9 @@ test('role archive retains all existing controls, distinguishes same name experi
  const before=JSON.stringify(db);
  run("beProfilePage('card')");
  assert.equal(JSON.stringify(db),before);
- for(const needle of ['id="cn"','id="cp"','id="avatarPreview"','id="avatarFile"','saveCard()','newCard()','resetCurrentRole()','deleteCard()','cleanupOtherChenCards()',"beOpenWardrobe('card')","changeAvatar('card',this.files[0])",'陈允生 · c1','陈允生 · c2','aria-current="true"'])assert.ok(shell.innerHTML.includes(needle),needle);
+ for(const needle of ['id="cn"','id="cp"','id="avatarPreview"','id="avatarFile"','saveCard()','newCard()','resetCurrentRole()','deleteCard()',"beOpenWardrobe('card')","changeAvatar('card',this.files[0])",'陈允生 · c1','陈允生 · c2','aria-current="true"'])assert.ok(shell.innerHTML.includes(needle),needle);
  assert.equal(editor.value,db.cards[0].prompt);
+ assert.ok(!shell.innerHTML.includes('cleanupOtherChenCards()'));
  assert.ok(!shell.innerHTML.includes('<script>危险'));
  assert.ok(shell.innerHTML.includes('&lt;/textarea&gt;&lt;script&gt;'));
 });
@@ -27,8 +28,9 @@ test('mask archive preserves signature, privacy checkbox, management and active 
  ctx.view='masks';
  const before=JSON.stringify(db);
  run("beProfilePage('mask')");
- for(const needle of ['id="mn"','id="msign"','id="mp"','id="mpub"','role="switch" checked','saveMask()','newMask()','deleteMask()','cleanupPersonalMasks(true)',"beOpenWardrobe('mask')",'当前使用','原签名'])assert.ok(shell.innerHTML.includes(needle),needle);
+ for(const needle of ['id="mn"','id="msign"','id="mp"','id="mpub"','role="switch" checked','saveMask()','newMask()','deleteMask()',"beOpenWardrobe('mask')",'当前使用','原签名'])assert.ok(shell.innerHTML.includes(needle),needle);
  assert.equal(JSON.stringify(db),before);
+ assert.ok(!shell.innerHTML.includes('cleanupPersonalMasks(true)'));
  ctx.maskEditorId='m2';
  run("beProfilePage('mask')");
  assert.ok(!shell.innerHTML.includes('role="switch" checked'));

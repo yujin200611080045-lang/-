@@ -189,7 +189,7 @@ export function requestOwnerUpgrade(username,upgrade,legacyId){
  let busy=false;close.onclick=()=>dialog.close();dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});dialog.addEventListener('close',()=>{form.elements.password.value=form.elements.repeat.value='';dialog.remove()},{once:true});
  form.onsubmit=async e=>{e.preventDefault();if(busy)return;if(form.elements.password.value!==form.elements.repeat.value){status.textContent='两次输入的密码不一致';return}const source=form.elements.source.value;if(!confirm(source==='local'?'确认使用这台设备当前的完整存档升级？不上传旧云端、不合并另一台设备的数据，旧账号和两份原存档均保留。':'确认先同步旧账号再升级？新账号暂时仅使用本机存档。'))return;busy=true;submit.disabled=close.disabled=true;status.textContent='正在验证账号与备份存档…';try{await upgrade(form.elements.username.value.trim(),form.elements.password.value,source,form.elements.ticket.value.trim().toLowerCase());dialog.close()}catch(err){status.textContent=err.message}finally{form.elements.password.value=form.elements.repeat.value='';busy=false;submit.disabled=close.disabled=false}};dialog.showModal();
 }
-export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importLegacy,localOnly=false,importOldAccount,exportBackup,upgradeOwner}){
+export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importLegacy,localOnly=false,importOldAccount,exportBackup,exportMainBackup,restoreBackup,exportPreviousBackup,upgradeOwner}){
  const dialog=document.createElement('dialog');
  dialog.className='phone-panel';
  dialog.innerHTML=`<h2>账号与同步</h2><p class="phone-user"></p>
@@ -201,13 +201,19 @@ export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importL
   <button type="button" data-action="import" ${importLegacy?'':'hidden'}>导入本机旧存档</button>
   <button type="button" data-action="link-legacy" ${localOnly?'':'hidden'}>绑定旧账号</button>
   <button type="button" data-action="old-account" ${importOldAccount?'':'hidden'}>导入旧账号存档</button>
-  <button type="button" data-action="backup" ${exportBackup?'':'hidden'}>导出本机存档备份</button>
+  <button type="button" data-action="backup" ${exportBackup?'':'hidden'}>导出本机档案备份</button>
+  <button type="button" data-action="main-backup" ${exportMainBackup?'':'hidden'}>仅导出主存档（较小）</button>
+  <button type="button" data-action="restore-backup" ${restoreBackup?'':'hidden'}>从备份恢复</button><input type="file" accept=".json,application/json" data-backup-file hidden>
+  <button type="button" data-action="previous-backup" ${exportPreviousBackup?'':'hidden'}>导出上次被替换的主存档</button>
+  <p class="meta">备份含主存档及独立请求、人格和语料档案；不含 API Key、登录凭证、独立家园相册及设备模型。</p>
   <button type="button" data-action="upgrade-owner" ${upgradeOwner?'':'hidden'}>保留数据，升级新版账号</button>
   <button type="button" data-action="logout">退出登录</button>
   <form method="dialog"><button type="submit">关闭</button></form>`;
  document.body.append(dialog);
  dialog.querySelector('.phone-user').textContent=user.username+(user.uid?' · UID '+user.uid:'')+(localOnly?' · 私人存档仅本机':'');
  const status=dialog.querySelector('.phone-status'), code=dialog.querySelector('.phone-code');
+ const backupFile=dialog.querySelector('[data-backup-file]');
+ if(backupFile)backupFile.onchange=async()=>{const file=backupFile.files?.[0];backupFile.value='';if(!file||!restoreBackup)return;try{await restoreBackup(file)}catch(e){status.textContent=e.message}};
  const resolve=dialog.querySelector('[data-action="resolve"]');
  const update=(message,conflict=false)=>{status.textContent=message;resolve.hidden=!conflict};
  dialog.onclick=async e=>{
@@ -227,6 +233,9 @@ export function mountAccountPanel({user,api,signOut,sync,resolveConflict,importL
     case 'link-legacy': await requestLegacyLink(api);break;
     case 'old-account': dialog.close();importOldAccount();break;
     case 'backup': await exportBackup();break;
+    case 'main-backup': await exportMainBackup();break;
+    case 'restore-backup': backupFile.click();break;
+    case 'previous-backup': await exportPreviousBackup();break;
     case 'upgrade-owner': dialog.close();requestOwnerUpgrade(user.username,upgradeOwner,user.id);break;
     case 'logout': await signOut();break;
    }

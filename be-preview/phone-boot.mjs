@@ -1,3 +1,4 @@
+import {backupLimit,createBackup,readBackup,readArchives,restoreArchives,portableMain} from './phone-backup.mjs?v=1';
 import {createSnapshotPacker} from './phone-save-pack.mjs?v=1';
 import * as chatRepeat from './chat-repeat-guard.mjs?v=2';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=1';
@@ -29,7 +30,7 @@ import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-wi
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
 import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=2';
 import { createPhoneWeather } from './phone-weather.mjs?v=03';
-import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=10';
+import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=11';
 
 window.__beCoupleMeals=coupleMeals;
 window.__bePeaceApple=peaceApple;
@@ -100,14 +101,17 @@ try {
  let tail=Promise.resolve(), pending=0, syncJob, syncTimer, lastSyncAt=0;
  const snapshotPacker=createSnapshotPacker();let dataTail=Promise.resolve(),dataPending=0;
  const waitAll=async()=>{await dataTail;await tail};
- let bothEdited=false,upgradeInProgress=false,syncTooLarge=false;
+ let bothEdited=false,upgradeInProgress=false,syncTooLarge=false,backupBusy=false;
+ window.__beBackupBusy=()=>backupBusy;
+ const auxName=name=>user.owner||preservedOwner?name:name+'-'+user.id;
+ const backupIdentity=deviceIdentity;
  let status='尚未同步';
  const report=(message,conflict=bothEdited)=>{
   status=message;
   bothEdited=conflict;
   panel.update(status,bothEdited);
  };
- const panel=mountAccountPanel({user,api,signOut,sync:()=>sync(true),resolveConflict,importLegacy:legacy?importOldPhone:undefined,localOnly,importOldAccount:localOnly?importOldAccount:undefined,exportBackup:exportLocalBackup,upgradeOwner:!localOnly&&user.owner===true?upgradeOwner:undefined});
+ const panel=mountAccountPanel({user,api,signOut,sync:()=>sync(true),resolveConflict,importLegacy:legacy?importOldPhone:undefined,localOnly,importOldAccount:localOnly?importOldAccount:undefined,exportBackup:exportLocalBackup,exportMainBackup,restoreBackup:restoreLocalBackup,exportPreviousBackup,upgradeOwner:!localOnly&&user.owner===true?upgradeOwner:undefined});
  window.openPhoneAccount=()=>panel.open();
 
  async function enqueue(edit,options){
@@ -118,7 +122,7 @@ try {
   finally{pending--}
  }
  function busy(){
-  return dataPending>0||pending>0||window.__beAppBusy?.();
+  return backupBusy||dataPending>0||pending>0||window.__beAppBusy?.();
  }
  function schedule(delay=3000){
   if(upgradeInProgress||syncTooLarge)return;
@@ -200,11 +204,47 @@ try {
   await enqueue(current=>({...current,raw:legacy,dirty:true}),{backup:true});
   location.reload();
  }
+ async function backupOperation(work){
+  if(busy()||syncJob)throw Error('当前操作或同步尚未结束，请稍后再试');
+  backupBusy=true;clearTimeout(syncTimer);syncTimer=undefined;
+  try{await waitAll();return await work()}finally{backupBusy=false;if(!localOnly&&row.dirty&&!bothEdited)schedule()}
+ }
  async function exportLocalBackup(){
-  await waitAll();if(!row.raw)throw Error('当前还没有可导出的存档');
-  const raw=cloudCopy(row.raw);
-  const filename='小手机-本机存档-'+new Date().toISOString().slice(0,10)+'.json';
-  if(await shareBackup(raw,filename))report(bothEdited?'备份已发起。仍需处理两台设备的存档冲突':'已发起主存档备份（不含 API Key）');
+  await backupOperation(async()=>{
+   if(!row.raw)throw Error('当前还没有可导出的存档');
+   report('正在读取本机档案…');
+   const parsed=JSON.parse(row.raw),primary=parsed.format==='be-pool-v1'?parsed.data:parsed;
+   const secrets=[getToken(),imageService.getConfig().key,...primary.presets.map(p=>p.savedKey)].filter(Boolean);
+   const archives=await readArchives(auxName);
+   const raw=await createBackup({accountId:backupIdentity,main:row.raw,archives,secrets});
+   if(await shareBackup(raw,'小手机-本机档案备份-'+new Date().toISOString().slice(0,10)+'.json'))
+    report('已发起备份：主存档、人格版本、请求与语料档案；不含登录凭证、API Key、独立相册及设备模型');
+  });
+ }
+ async function exportMainBackup(){
+  await backupOperation(async()=>{if(!row.raw)throw Error("当前还没有可导出的存档");if(await shareBackup(await createBackup({accountId:backupIdentity,main:row.raw}),"小手机-主存档备份.json"))report("已发起主存档导出（不含独立档案及凭证）")});
+ }
+ async function restoreLocalBackup(file){
+  if(!file||file.size>backupLimit)throw Error('请选择不超过128MB的备份 JSON 文件');
+  await backupOperation(async()=>{
+   const data=await readBackup(await file.text(),backupIdentity);
+   if(!confirm('恢复'+(data.legacy?'旧版主存档（未记载账号归属，请确认是自己的存档）':'当前账号备份')+'？将替换本机主存档，原存档保留一份本机恢复副本；独立档案只补充缺失记录，不覆盖现有记录。'+(!localOnly?'恢复后旧账号可能同步本机修改。':'')+' 不会恢复登录凭证。'))return;
+   const raw=portableMain(data.main,row.raw);
+   const counts=await restoreArchives(data.archives,auxName);
+   await enqueue(current=>({...current,raw,dirty:true}),{backup:true});
+   alert('恢复成功。原主存档已保留；独立档案新增 '+counts.added+' 条，已有 '+counts.retained+' 条保留。即将重新加载。');
+   location.reload();
+  });
+ }
+ async function exportPreviousBackup(){
+  await backupOperation(async()=>{
+   const previous=await new Promise((resolve,reject)=>{
+    const tx=conn.transaction('state','readonly'),prefix='backup:'+id+':',req=tx.objectStore('state').openCursor(IDBKeyRange.bound(prefix,prefix+'\uffff'),'prev');
+    req.onsuccess=()=>resolve(req.result?.value?.raw??null);req.onerror=()=>reject(req.error);
+   });
+   if(!previous)throw Error('暂无被替换的本机主存档');
+   if(await shareBackup(await createBackup({accountId:backupIdentity,main:previous}),'小手机-上次主存档恢复副本.json'))report('已发起恢复副本导出，可从备份文件恢复');
+  });
  }
  async function shareBackup(raw,filename){
   const file=new File([raw],filename,{type:'application/json'});
@@ -332,7 +372,7 @@ try {
  window.__beChatContrast=chatContrast;
  window.__beAttachChatWeather=attachChatHeaderWeather;
  window.__beWeather=createPhoneWeather(deviceIdentity);
- window.__beAuxName=name=>user.owner||preservedOwner?name:name+'-'+user.id;
+ window.__beAuxName=auxName;
  window.__beLoadedRaw=row.raw||'null';
  window.__beStoredSize=()=>row.raw?.length||0;
  window.__beSavePending=()=>dataPending>0||pending>0;
@@ -343,6 +383,7 @@ try {
   if(!localOnly&&row.dirty&&!bothEdited)schedule();
  };
  window.__bePersistData=data=>{
+  if(backupBusy)return Promise.reject(Error('正在备份或恢复，请稍后保存'));
   // Capture at call time; commit in original invocation order even if a worker result is late.
   dataPending++;let packed;
   try{packed=Promise.resolve(snapshotPacker.pack(data))}catch(e){packed=Promise.reject(e)}
@@ -364,7 +405,7 @@ try {
  window.addEventListener('focus',foregroundSync);
  document.addEventListener('visibilitychange',foregroundSync);
  window.setInterval(foregroundSync,60000);
- window.addEventListener('beforeunload',e=>{if(pending||dataPending){e.preventDefault();e.returnValue=''}});
+ window.addEventListener('beforeunload',e=>{if(pending||dataPending||backupBusy){e.preventDefault();e.returnValue=''}});
 
  let scriptError;
  const onError=e=>{scriptError=e.error||Error(e.message)};
@@ -377,7 +418,7 @@ try {
    if(scriptError)throw scriptError;
   }
  }finally{window.removeEventListener('error',onError)}
- await cleanupPersonalMasks();
+ // No automatic personal-name cleanup on startup.
  main.hidden=false;
  window.__beInitOpening();
  shell.textContent='';
