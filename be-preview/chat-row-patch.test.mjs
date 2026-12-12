@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {patchChatRows} from './chat-row-patch.mjs';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {createHistoryIndex} from './phone-history-index.mjs';
 function fixture(){
  let parsed=0,moved=0,removed=0;
  const container={childNodes:[],get firstChild(){return this.childNodes[0]??null},
@@ -36,7 +37,7 @@ test('editing, reordering, duplicate and empty message fragments never leave sta
 test('fast unanswered control exactly matches previous history filter behavior',()=>{
  const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
  const code=html.slice(html.indexOf('function beHasUnansweredBubble('),html.indexOf('function updateChatControls('));
- const ctx=vm.createContext({db:{history:[]},card:()=>({id:'c'}),mask:()=>({id:'m'})});vm.runInContext(code,ctx);
+ const ctx=vm.createContext({window:{__beHistoryIndex:createHistoryIndex()},db:{history:[]},card:()=>({id:'c'}),mask:()=>({id:'m'})});vm.runInContext(code,ctx);
  for(const latest of [{role:'assistant'},{role:'assistant',action:'silent'},{role:'assistant',callEvent:{}},{role:'assistant',chatHidden:true},{role:'assistant',content:'[语音通话 · 123]'},{role:'assistant',cid:'other'}]){
   ctx.db.history=[{cid:'c',mid:'m',role:'user',content:'hello'},{cid:'c',mid:'m',...latest}];
   const expected=ctx.db.history.filter(x=>x.cid==='c'&&x.mid==='m'&&!x.chatHidden&&!x.callEvent&&!/^\[语音通话 · /.test(x.content||'')).at(-1)?.role==='user';

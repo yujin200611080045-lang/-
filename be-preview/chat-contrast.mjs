@@ -1,4 +1,6 @@
 const wallpaperCache = new Map();
+const wallpaperCacheChars = 2*1024*1024;
+let wallpaperChars=0;
 const darkInk = [13, 15, 18];
 const lightInk = [255, 255, 255];
 const ambient = [0, 0, 0];
@@ -20,7 +22,7 @@ export function chatBubbleAppearance(value) {
 }
 
 export function loadWallpaper(source) {
-  if (wallpaperCache.has(source)) return wallpaperCache.get(source);
+  if (wallpaperCache.has(source)) {const cached=wallpaperCache.get(source);wallpaperCache.delete(source);wallpaperCache.set(source,cached);return cached}
   const raster = new Promise(resolve => {
     const image = new Image();
     image.onload = () => {
@@ -40,8 +42,14 @@ export function loadWallpaper(source) {
     image.onerror = () => resolve(null);
     image.src = source;
   });
-  wallpaperCache.set(source, raster);
-  if (wallpaperCache.size > 3) wallpaperCache.delete(wallpaperCache.keys().next().value);
+  if(source.length<=wallpaperCacheChars){
+    while(wallpaperCache.size&&(wallpaperCache.size>=3||wallpaperChars+source.length>wallpaperCacheChars)){
+      const oldest=wallpaperCache.keys().next().value;wallpaperCache.delete(oldest);wallpaperChars-=oldest.length;
+    }
+    wallpaperCache.set(source,raster);wallpaperChars+=source.length;
+    // Failed images should not be retained or prevent a later successful retry.
+    raster.then(map=>{if(!map&&wallpaperCache.get(source)===raster){wallpaperCache.delete(source);wallpaperChars-=source.length}});
+  }
   return raster;
 }
 

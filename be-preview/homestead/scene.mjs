@@ -1,3 +1,4 @@
+import {releaseSceneResources} from './resource-cleanup.mjs?v=1';
 import {outdoorActivityPoints} from './outdoor-life.mjs?v=1';
 import {powerProfile,createCadence} from './power-policy.mjs?v=1';
 import {photoJournal} from './photo-diagnostics.mjs?v=2';
@@ -67,10 +68,9 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
  function stop(){loop?.stop()}
  function dispose(){
   if(disposed)return;
-  disposed=true;stop();observer?.disconnect();
-  for(const release of resources.reverse())release();
-  renderer.dispose();
-  renderer.forceContextLoss();
+  disposed=true;
+  signal.removeEventListener('abort',dispose);
+  releaseSceneResources(resources,renderer,{stop,observer});
  }
  signal.addEventListener('abort',dispose,{once:true});
  try{

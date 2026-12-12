@@ -1,3 +1,5 @@
+import {createHistoryIndex} from './phone-history-index.mjs?v=1';
+import {createImageValidator} from './phone-image-cache.mjs?v=1';
 import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=1';
 import {patchChatRows} from './chat-row-patch.mjs?v=1';
 import {backupLimit,createBackup,readBackup,readArchives,restoreArchives,portableMain} from './phone-backup.mjs?v=1';
@@ -23,7 +25,7 @@ import * as memorySummary from './memory-summary.mjs?v=3';
 import {initializationMessages} from './cognitive-initialization.mjs?v=3';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=41';
 import {mountCognitiveHub} from './cognitive-hub.mjs?v=34';
-import * as chatContrast from './chat-contrast.mjs?v=15';
+import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
 import * as desktop from './phone-desktop.mjs?v=39';
@@ -34,6 +36,8 @@ import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=2';
 import { createPhoneWeather } from './phone-weather.mjs?v=03';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=11';
 
+window.__beHistoryIndex=createHistoryIndex();
+window.__beImageValid=createImageValidator();
 window.__bePatchChatRows=patchChatRows;
 window.__beCoupleMeals=coupleMeals;
 window.__bePeaceApple=peaceApple;
