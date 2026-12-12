@@ -170,14 +170,19 @@ export async function recoverFastCognition(result,context,observed,innerVoice,ge
  }catch(error){return {...result,recovery:{...recovery,error:text(error.message,300)}}}
 }
 // Absolute instants drive elapsed time; IANA zones only control calendar views.
+const roleZoneCache=new Map(),roleTimeFormatCache=new Map();
+function cachedRoleValue(cache,key,build){
+ if(cache.has(key)){const value=cache.get(key);cache.delete(key);cache.set(key,value);return value}
+ const value=build();cache.set(key,value);if(cache.size>24)cache.delete(cache.keys().next().value);return value;
+}
 export function validRoleZone(value){
  if(typeof value!=='string'||!value.trim())return null;
- try{return new Intl.DateTimeFormat('en',{timeZone:value.trim()}).resolvedOptions().timeZone}catch{return null}
+ return cachedRoleValue(roleZoneCache,value.trim(),()=>{try{return new Intl.DateTimeFormat('en',{timeZone:value.trim()}).resolvedOptions().timeZone}catch{return null}})
 }
 export function deviceRoleZone(){return validRoleZone(Intl.DateTimeFormat().resolvedOptions().timeZone)||'UTC'}
 export function localRoleTime(instant,zone){
  const d=new Date(instant),z=validRoleZone(zone);if(!z||!Number.isFinite(d.getTime()))return null;
- const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:z,year:'numeric',month:'2-digit',day:'2-digit',weekday:'long',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d).map(p=>[p.type,p.value]));
+ const parts=Object.fromEntries(cachedRoleValue(roleTimeFormatCache,z,()=>new Intl.DateTimeFormat('en-CA',{timeZone:z,year:'numeric',month:'2-digit',day:'2-digit',weekday:'long',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})).formatToParts(d).map(p=>[p.type,p.value]));
  const {year,month,day,hour,minute,second,weekday}=parts;
  const offset=Math.round((Date.UTC(+year,+month-1,+day,+hour,+minute,+second)-Math.floor(d.getTime()/1000)*1000)/60000);
  const sign=offset<0?'-':'+',abs=Math.abs(offset),pad=n=>String(n).padStart(2,'0');
@@ -187,14 +192,22 @@ export function localRoleTime(instant,zone){
 export function roleClock({when,roleZone,deviceZone=deviceRoleZone(),history=[],historical=false}={}){
  const now=new Date(when);if(when==null||!Number.isFinite(now.getTime()))return null;
  const device=validRoleZone(deviceZone)||'UTC',configured=validRoleZone(roleZone),zone=configured||device;
- const valid=history.filter(r=>r.time&&Number.isFinite(Date.parse(r.time))&&Date.parse(r.time)<=now.getTime());
- let tail=valid.length;while(tail>0&&valid[tail-1].role==='user')tail--;
- const queued=valid.slice(tail),prior=valid.slice(0,tail),last=prior.at(-1),lastRole=prior.findLast(r=>r.role==='assistant');
+ // Only the recent timeline and the ends of the pending input are needed.
+ // Scan backward until both completed anchors are known, ignoring invalid/future rows.
+ const recent=[];let firstQueued,lastQueued,last,lastRole;
+ for(let i=history.length-1;i>=0;i--){
+  const row=history[i],at=Date.parse(row.time);
+  if(!row.time||!Number.isFinite(at)||at>now.getTime())continue;
+  if(recent.length<6)recent.push(row);
+  if(!last&&row.role==='user'){lastQueued??=row;firstQueued=row}
+  else{last??=row;if(row.role==='assistant')lastRole??=row}
+  if(last&&lastRole&&recent.length===6)break;
+ }
  const point=r=>r?{actor:r.role==='assistant'?'role':'player',instant:new Date(r.time).toISOString(),roleLocal:localRoleTime(r.time,zone),elapsedMinutes:Math.floor((now.getTime()-Date.parse(r.time))/60000)}:null;
  const roleLocal=localRoleTime(now,zone),deviceLocal=localRoleTime(now,device);
  return {policy:1,instant:now.toISOString(),roleLocal,playerDeviceLocal:deviceLocal,roleZoneMode:configured?'fixed':roleZone?'invalid-fallback':'follow-device',differentCalendarDay:roleLocal.date!==deviceLocal.date,historical:!!historical,
-  lastCompletedMessage:point(last),lastRoleReply:point(lastRole),currentInputFirst:point(queued[0]),currentInputLast:point(queued.at(-1)),
-  recentTimeline:valid.slice(-6).map(r=>point(r))};
+  lastCompletedMessage:point(last),lastRoleReply:point(lastRole),currentInputFirst:point(firstQueued),currentInputLast:point(lastQueued),
+  recentTimeline:recent.reverse().map(r=>point(r))};
 }
 export function roleClockInstruction(clock){
  if(!clock)return '';

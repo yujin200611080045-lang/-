@@ -27,3 +27,22 @@ export function patchChatRows(container,parts){
  cache.set(container,next);
  return true;
 }
+
+// Scope this memo to a mounted transcript. Compare actual display fields, not just IDs;
+// callers bypass memoization for cards whose state can change independently.
+export function createChatRowMemo(limit=120){
+ let rows=new Map();
+ return {
+  clear(){rows.clear()},
+  render(row,fields,build){
+   const previous=rows.get(row);
+   if(previous&&fields.length===previous.fields.length&&fields.every((value,i)=>Object.is(value,previous.fields[i]))){
+    rows.delete(row);rows.set(row,previous);return previous.html;
+   }
+   const html=build();
+   rows.delete(row);rows.set(row,{fields,html});
+   while(rows.size>limit)rows.delete(rows.keys().next().value);
+   return html;
+  }
+ };
+}

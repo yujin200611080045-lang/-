@@ -44,3 +44,31 @@ test('fast unanswered control exactly matches previous history filter behavior',
   assert.equal(vm.runInContext('beHasUnansweredBubble()',ctx),expected);
  }
 });
+test('memo reuses unchanged markup, invalidates changes and bounds retained entries',async()=>{
+ const {createChatRowMemo}=await import('./chat-row-patch.mjs');
+ const m=createChatRowMemo(2),a={},b={},c={};let calls=0;
+ const render=(row,fields)=>m.render(row,fields,()=>String(++calls));
+ assert.equal(render(a,[1,'avatar']), '1');
+ assert.equal(render(a,[1,'avatar']), '1');
+ assert.equal(render(a,[2,'avatar']), '2');
+ render(b,[1]);render(c,[1]);
+ assert.equal(render(a,[2,'avatar']), '5');
+ m.clear();assert.equal(render(a,[2,'avatar']), '6');
+});
+test('real transcript renderer preserves timestamps, edits, cards and avatar changes',async()=>{
+ const {createChatRowMemo}=await import('./chat-row-patch.mjs');
+ const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const code=html.slice(html.indexOf("let beChatWindowKey="),html.indexOf("let socialTab="));
+ const history=[{id:'a',role:'user',content:'first',time:'2025-01-01T10:00:00Z'},{id:'b',role:'assistant',content:'second',time:'2025-01-01T10:01:00Z'},{id:'c',role:'user',content:'gift',chatGift:{note:'before'},time:'2025-01-01T10:02:00Z'}];
+ const c={id:'r',name:'role'},m={id:'m',name:'me',chatStampStyles:{r:{photo:'one'}}},page={};
+ let builds=0;
+ const memo=createChatRowMemo(),ctx=vm.createContext({window:{__beCreateChatRowMemo:()=>({clear:memo.clear,render(row,fields,build){return memo.render(row,fields,()=>{builds++;return build()})}})},$:()=>page,c,m,history,socialVisibleHistory:()=>history,pair:()=> 'r:m',avatarMarkup:o=>o.name,chatMessageParts:x=>[x.content],chatStickerImage:x=>x?.src??'',chatGiftFor:x=>x.chatGift,chatGiftMarkup:(x,g)=>g.note,beStampAppearance:x=>x??{},beStampMarkup:(v,x)=>v+':'+x.photo,chatMessageAttributes:()=>'',esc:x=>String(x),chatQuoteLine:q=>q.speaker+q.text,coupleCardMarkup:x=>x.coupleAction.state,beCallIcon:()=>''});
+ vm.runInContext(code,ctx);const draw=()=>Array.from(vm.runInContext('normalChatRowParts(c,m)',ctx));
+ const first=draw();assert.equal(builds,2);assert.deepEqual(draw(),first);assert.equal(builds,2);
+ history[1].content='edited';history[2].chatGift.note='after';
+ const second=draw();assert.equal(builds,3);assert.match(second[1],/edited/);assert.match(second[2],/after/);
+ m.chatStampStyles.r.photo='two';assert.match(draw()[0],/two/);assert.equal(builds,4);
+ c.name='new avatar';assert.match(draw()[1],/new avatar/);assert.equal(builds,6);
+ history.unshift({id:'older',role:'user',content:'older',time:'2024-12-31T10:00:00Z'});
+ assert.match(draw()[2],/openChatVoice\(2,this\)/);
+});
