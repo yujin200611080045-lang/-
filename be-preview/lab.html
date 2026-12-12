@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.258</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.259</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -1133,50 +1133,66 @@ html body .socialpage[data-tab="contacts"] .beContactFolder>div:first-child butt
 html body .socialpage[data-tab="contacts"] .beContactFolder{margin-top:5px}
 html body .beContactDialog button,html body .beContactDialog input,html body .beContactDialog textarea{background:rgba(255,255,255,.10)!important;background-image:none!important;border:0!important;box-shadow:none!important;outline:none!important;color:inherit!important}
 </style><style>html body .socialpage[data-tab="contacts"] .beContactFolder>div:first-child{padding:0 18px;display:flex;align-items:center;justify-content:space-between;gap:6px}html body .socialpage[data-tab="contacts"] .beContactFolder>div:first-child button{background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;outline:none!important;color:inherit!important;backdrop-filter:none!important;padding:10px 0!important;min-height:0!important;font-size:15px!important;border-radius:0!important}html body .socialpage[data-tab="contacts"] .beContactFolder>div:first-child button:first-child{flex:1;text-align:left}html body .socialpage[data-tab="contacts"] .beContactFolder>div:first-child small{opacity:.65;font-size:12px;margin-left:6px}</style><style>#shell .beGroupPage .beGroupSpeaker{font-size:11px;opacity:.75;margin:0 0 3px 4px}#shell .beGroupPage textarea:focus{outline:none!important;box-shadow:none!important}#shell .beGroupPage .chatheading strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55vw}</style><style>
-#shell .beOfflinePicker{max-width:560px;margin:0 auto;padding:16px 2px 32px}
-#shell .beOfflineKicker{font:10px/1.5 system-ui,sans-serif;letter-spacing:.17em;color:#a0b4b6;margin:0 0 8px}
-#shell .beOfflinePicker h1{font-size:31px;font-weight:400;margin:8px 0 4px}
-#shell .beOfflineRoles{display:grid;gap:8px;margin:22px 0}
-#shell button.beOfflineRole{display:flex;align-items:center;gap:12px;text-align:left;background:rgba(255,255,255,.045);border:0;border-radius:17px;padding:12px;margin:0;width:100%;min-height:65px;color:inherit}
+/* Offline: shared desktop wallpaper at the entrance; an independent reading sheet within. */
+html:has(#shell > .beOfflineEntrance[data-wallpaper="desktop"]){background-color:#000;background-image:linear-gradient(#0003,#0003),var(--be-wallpaper-image);background-position:center;background-size:cover;background-repeat:no-repeat}
+html:has(#shell > .beOfflineEntrance[data-wallpaper="desktop"]) body,#shell:has(> .beOfflineEntrance[data-wallpaper="desktop"]),#shell > .beOfflineEntrance[data-wallpaper="desktop"]{background:transparent}
+#shell:has(>.beOfflineEntrance),#shell:has(>.beOfflineChat),#shell:has(>.beOfflineSettings){padding:0;overflow:hidden}
+#shell .beOfflineEntrance{height:100%;overflow:auto;padding:var(--be-page-content-top) var(--be-page-content-right) var(--be-page-content-bottom) var(--be-page-content-left)}
+#shell .beOfflineEntrance .bar button{background:transparent;border:0;outline-offset:3px}
+#shell .beOfflinePicker{max-width:560px;margin:0 auto;padding:22px 2px 32px;color:#fff}
+#shell .beOfflineKicker{font:10px/1.5 system-ui,sans-serif;letter-spacing:.18em;opacity:.68;margin:0 0 8px;color:inherit}
+#shell .beOfflinePicker h1{font-size:32px;font-weight:400;margin:8px 0 12px;text-shadow:0 1px 5px #0005}
+#shell .beOfflinePicker .meta{color:inherit;opacity:.82}
+#shell .beOfflineRoles{display:grid;gap:10px;margin:24px 0}
+#shell button.beOfflineRole{display:flex;align-items:center;gap:12px;text-align:left;background:rgba(255,255,255,.16);backdrop-filter:blur(15px) saturate(1.18);-webkit-backdrop-filter:blur(15px) saturate(1.18);border:0;box-shadow:none;border-radius:21px;padding:13px;margin:0;width:100%;min-height:68px;color:inherit}
 #shell .beOfflineRole>.socialavatar{flex:none;width:44px;height:44px;border:0}
 #shell .beOfflineRole>span:nth-child(2){display:grid;gap:4px;min-width:0;flex:1}
-#shell .beOfflineRole strong{font-size:16px;font-weight:500}
-#shell .beOfflineRole small,#shell .beOfflineHead small{font-size:11px;color:#b9bfc0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#shell .beOfflineLegacy{background:transparent;border:0;color:#b9bfc0;padding:12px 0}
-#shell:has(>.beOfflineChat),#shell:has(>.beOfflineSettings){padding:0;overflow:hidden}
-#shell .beOfflineChat,#shell .beOfflineSettings{height:100%;min-height:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 70% 5%,rgba(145,175,174,.08),transparent 48%),#111416;color:#f1f3f3}
-#shell .beOfflineHead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px;flex:none;background:rgba(255,255,255,.025)}
+#shell .beOfflineRole strong{font-size:16px;font-weight:500;text-shadow:0 1px 3px #0005}
+#shell .beOfflineRole small,#shell .beOfflineHead small{font-size:11px;opacity:.75;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#shell .beOfflineLegacy{background:transparent;border:0;color:inherit;padding:12px 0}
+#shell .beOfflineChat,#shell .beOfflineSettings{--offline-ink:#302d29;--offline-paper:#f5f2eb;--offline-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='190' height='190'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.81' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' opacity='.11' filter='url(%23n)' d='M0 0H190V190H0z'/%3E%3C/svg%3E");height:100%;min-height:0;display:flex;flex-direction:column;color:var(--offline-ink);background-color:var(--offline-paper);background-image:var(--offline-grain),radial-gradient(ellipse at 22% 18%,#fff9,transparent 64%),linear-gradient(105deg,#e4ded260,transparent 15%,transparent 84%,#ddd6c950);font-family:"Be Song","Songti SC",STSong,serif}
+#shell .beOfflineChat.beOfflineCustomPaper,#shell .beOfflineSettings.beOfflineCustomPaper{background-image:linear-gradient(#f5f2eba6,#f5f2eba6),var(--offline-custom-paper);background-position:center;background-size:cover}
+#shell .beOfflineHead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(max(var(--be-safe-top,0px),env(safe-area-inset-top,0px)) + 10px) max(15px,var(--be-safe-right,0px)) 12px max(15px,var(--be-safe-left,0px));flex:none;background:transparent;color:inherit}
 #shell .beOfflineHead>div{display:flex;align-items:center;gap:10px;min-width:0}
 #shell .beOfflineHead>div>span:last-child{display:grid;min-width:0;gap:2px}
 #shell .beOfflineHead strong{font-size:16px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#shell .beOfflineHead>.socialavatar,#shell .beOfflineHead .socialavatar{width:34px;height:34px;border:0;flex:none}
+#shell .beOfflineHead .socialavatar{width:34px;height:34px;border:0;flex:none}
 #shell .beOfflineHead button,#shell .beOfflineHead>span{height:42px;width:42px;flex:none;padding:0;margin:0;background:transparent;border:0;border-radius:14px;font-size:24px;color:inherit}
-#shell .beOfflineTranscript{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:18px 16px 24px;scrollbar-width:none}
-#shell .beOfflineEmpty{display:grid;justify-items:center;text-align:center;margin:22vh auto 0;max-width:250px;color:#b9c4c6}
-#shell .beOfflineEmpty span{letter-spacing:.24em;font-size:11px}
-#shell .beOfflineEmpty h2{font-size:19px;font-weight:400;margin:12px 0 0;color:inherit}
-#shell .beOfflineEmpty p{font-size:13px;line-height:1.65}
-#shell .beOfflineMessage{max-width:680px;margin:0 auto 22px;display:grid;gap:7px}
-#shell .beOfflineMessage small{color:#9ca9aa;font-size:11px}
-#shell .beOfflineProse{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.9;letter-spacing:.015em;font-weight:400}
-#shell .beOfflineUser .beOfflineProse{background:rgba(255,255,255,.075);border:0;border-radius:15px;padding:10px 13px}
-#shell .beOfflineRoleReply .beOfflineProse{padding:0 2px}
-#shell .beOfflineCount{font-variant-numeric:tabular-nums}
-#shell .beOfflineComposer{padding:8px 12px calc(env(safe-area-inset-bottom,0px) + 10px);flex:none;background:rgba(255,255,255,.025)}
+#shell .beOfflineTranscript{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:25px max(24px,var(--be-safe-right,0px)) 36px max(24px,var(--be-safe-left,0px));scrollbar-width:none}
+#shell .beOfflineEmpty{display:grid;justify-items:center;text-align:center;margin:22vh auto 0;max-width:260px;opacity:.72}
+#shell .beOfflineEmpty h2{font-size:23px;font-weight:500;margin:12px 0 0;color:inherit}
+#shell .beOfflineEmpty p{font-size:14px;line-height:1.8}
+#shell .beOfflineMessage{max-width:680px;margin:0 auto 27px;color:inherit}
+#shell .beOfflineArticleTitle{font-size:30px!important;line-height:1.45;font-weight:700!important;letter-spacing:.04em;margin:0 0 21px!important;overflow-wrap:anywhere;color:inherit}
+#shell .beOfflineEpigraph{font-size:14px;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 18px;padding-left:1em;color:inherit;opacity:.83}
+#shell .beOfflineChapterMark{width:36px;height:1px;margin:20px auto 24px;background:currentColor;opacity:.65}
+#shell .beOfflineProse{font-size:16px;line-height:1.95;letter-spacing:.02em;font-weight:400;overflow-wrap:anywhere;text-align:justify;color:inherit;font-family:"Be Song","Songti SC",STSong,serif}
+#shell .beOfflineProse p{margin:0 0 1.1em;text-indent:2em;white-space:pre-wrap}
+#shell .beOfflineProse p:last-child{margin-bottom:0}
+#shell .beOfflineDialogue{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-weight:500}
+#shell .beOfflineNote{font:11px/1.6 system-ui,sans-serif;opacity:.65;margin:12px 0 0}
+#shell .beOfflineComposer{padding:8px 14px calc(max(var(--be-safe-bottom,0px),env(safe-area-inset-bottom,0px)) + 9px);flex:none;background:rgba(245,242,235,.46);color:inherit}
 #shell .beOfflineComposer form{display:flex;align-items:flex-end;gap:8px}
-#shell .beOfflineComposer textarea{flex:1;min-width:0;max-height:132px;min-height:46px;resize:vertical;border:0;background:rgba(255,255,255,.07);color:inherit;font-size:16px;padding:11px 13px;margin:0;border-radius:16px;outline:none}
-#shell .beOfflineComposer button{width:auto;min-height:44px;flex:none;padding:9px 15px;margin:0;border:0;border-radius:15px;background:rgba(183,205,203,.2);color:inherit}
+#shell .beOfflineComposer textarea{flex:1;min-width:0;max-height:132px;min-height:46px;resize:vertical;border:0;background:rgba(98,85,63,.075);color:inherit;font-size:16px;padding:11px 13px;margin:0;border-radius:15px;outline:none}
+#shell .beOfflineComposer textarea::placeholder{color:inherit;opacity:.5}
+#shell .beOfflineComposer button{width:auto;min-height:44px;flex:none;padding:9px 15px;margin:0;border:0;border-radius:15px;background:rgba(98,85,63,.13);color:inherit}
 #shell .beOfflineComposer button:disabled,#shell .beOfflineSettings button:disabled{opacity:.45}
-#shell .beOfflineStatus{font-size:12px;color:#b9c4c6;margin:0 0 7px;line-height:1.4}
+#shell .beOfflineStatus{font-size:12px;color:inherit;opacity:.72;margin:0 0 7px;line-height:1.4}
 #shell .beOfflineStatus:empty{display:none}
-#shell .beOfflineComposer button.beOfflineRetry{background:transparent;padding:8px 0;min-height:30px;color:#bbcaca;font-size:12px}
-#shell .beOfflineSettingsBody{overflow:auto;padding:26px 20px;max-width:560px;width:100%;box-sizing:border-box;align-self:center}
-#shell .beOfflineSettingsBody h2{font-size:22px;font-weight:400;margin:8px 0 6px}
+#shell .beOfflineComposer button.beOfflineRetry{background:transparent;padding:8px 0;min-height:30px;color:inherit;font-size:12px}
+#shell .beOfflineSettingsBody{overflow:auto;padding:26px 24px;max-width:560px;width:100%;box-sizing:border-box;align-self:center}
+#shell .beOfflineSettingsBody h2{font-size:23px;font-weight:500;margin:12px 0 6px}
+#shell .beOfflineSettingsBody .meta{color:inherit;opacity:.7}
 #shell .beOfflineSettingsBody form{display:grid;gap:12px;margin-top:24px}
-#shell .beOfflineSettingsBody label{display:grid;gap:5px;color:#d9e2e2;font-size:13px}
-#shell .beOfflineSettingsBody input{box-sizing:border-box;width:100%;border:0;border-radius:12px;background:rgba(255,255,255,.07);padding:13px;margin:0;color:inherit;font-size:16px}
-#shell .beOfflineSettingsBody button{border:0;background:rgba(183,205,203,.16);color:inherit;margin:0;padding:13px;border-radius:14px}
-#shell .beOfflineSettingsBody [data-default]{background:transparent;color:#b9c4c6}
+#shell .beOfflineSettingsBody label{display:grid;gap:5px;color:inherit;font-size:13px}
+#shell .beOfflineSettingsBody input{box-sizing:border-box;width:100%;border:0;border-radius:12px;background:rgba(98,85,63,.07);padding:13px;margin:0;color:inherit;font-size:16px}
+#shell .beOfflineSettingsBody button{border:0;background:rgba(98,85,63,.12);color:inherit;margin:0;padding:13px;border-radius:14px}
+#shell .beOfflineSettingsBody [data-default]{background:transparent;color:inherit;opacity:.75}
+#shell .beOfflineSettingsBody .beOfflineWallpaperButton{width:100%;margin:10px 0 22px;text-align:left}
+.beWallpaperPreview.beOfflinePaperPreview:not([data-wallpaper]){background-color:#f5f2eb;background-image:radial-gradient(ellipse at 23% 13%,#fff9,transparent 64%),linear-gradient(105deg,#e4ded260,transparent 15%,transparent 84%,#ddd6c950)}
+.beWallpaperPreview[data-wallpaper="offline"]{--be-wallpaper-shade:transparent}
+@media(prefers-reduced-transparency:reduce){#shell button.beOfflineRole{background:rgba(45,45,45,.85);backdrop-filter:none;-webkit-backdrop-filter:none}}
+
 </style>
 <link rel="stylesheet" href="./phone-snowflake.css?v=1"><link rel="stylesheet" href="./phone-peace-apple.css?v=1"><link rel="stylesheet" href="./phone-couple-meals.css?v=1"><link rel="stylesheet" href="./phone-settings.css?v=1"></head><body><main hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-label="be 原创手绘字形锁屏"><rect width="390" height="844" fill="#000"/><g id="mark" fill="#fff" transform="translate(0 35) translate(195 422) scale(1.08) translate(-195 -422) translate(0 -40)"><g transform="translate(-5 101)"><path d="M239 -4 C175 57 89 132 25 198 C-23 246 -63 290 -47 307 C-29 329 72 316 155 294 C261 265 370 218 400 174 C417 150 402 130 378 119 C304 84 112 139 -66 258 C112 143 303 88 377 122 C399 132 413 150 396 172 C363 211 255 257 151 285 C72 307 -22 326 -39 305 C-54 285 -14 244 32 198 C94 131 176 58 239 -4 Z"/></g><g transform="translate(-5 436)"><path d="M399 37 C309 -3 168 56 69 143 C15 190 -12 235 2 267 C21 312 120 325 246 309 C322 300 382 280 410 260 C420 251 395 243 367 246 C350 247 339 250 327 254 C355 249 383 253 400 259 C371 277 317 292 245 300 C120 316 28 309 15 268 C3 235 30 191 76 145 C172 55 309 1 399 39 Z"/><path d="M404 99 C344 145 254 171 191 178 C145 183 125 176 136 151 C119 177 145 186 191 181 C266 174 349 146 404 101 Z"/></g></g><g id="threads" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round"></g><text id="word" x="195" y="422" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="76" font-weight="700" fill="white" opacity="0">be</text></svg></main><script>document.querySelector("main").addEventListener("touchmove",e=>e.preventDefault(),{passive:false});document.querySelector("main").addEventListener("wheel",e=>e.preventDefault(),{passive:false});</script><script>
 window.__beInitOpening=()=>{
@@ -1884,7 +1900,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.258',
+      '导航栏位置检测 · V0.10.1.259',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -3592,6 +3608,7 @@ const beSocialWallpaperLabels={messages:'消息列表背景',contacts:'联系人
 
 function beWallpaperTarget(kind){
  if(kind==='desktop')return {owner:db,key:'desktopWallpaper',label:'桌面背景'};
+ if(kind==='offline'){const t=beOfflineTarget();return t?{owner:t.m,key:'offlineWallpapers',slot:t.c.id,label:'篇章背景',card:t.c}:null}
  const m=mask();
  if(kind==='chat'){
   const c=card();
@@ -3729,6 +3746,7 @@ function beOpenWallpaper(kind){
   '<div class="beWallpaperActions"><button type="button" data-pick>从相册选择</button>'+
   '<button type="button" data-reset>恢复默认</button><button type="button" data-close>关闭</button></div>';
  const input=dialog.querySelector('input'),preview=dialog.querySelector('.beWallpaperPreview');
+ if(kind==='offline')preview.classList.add('beOfflinePaperPreview');
  const pick=dialog.querySelector('[data-pick]'),reset=dialog.querySelector('[data-reset]'),close=dialog.querySelector('[data-close]');
  const status=dialog.querySelector('[data-wallpaper-status]');
  let saving=false;
@@ -3752,6 +3770,7 @@ function beOpenWallpaper(kind){
    if(kind==='chat'&&view==='chat'&&mask()===target.owner&&card().id===target.slot){
     refreshChatWallpaper(shell.querySelector('.normalchat'));
    }
+   if(kind==='offline'&&['offlinechat','offlinesettings'].includes(view)&&beOfflineTarget()?.c.id===target.slot&&beOfflineTarget()?.m===target.owner){beOfflinePaper(shell.querySelector('.beOfflineChat,.beOfflineSettings'),target.card,target.owner);const label=shell.querySelector('.beOfflineWallpaperButton');if(label)label.textContent='更换背景 · '+(image?'自选图片':'默认纸张')+'　›'}
    refreshPreview();
   }catch(error){
    reset.disabled=!beWallpaperImage(target);
@@ -4078,7 +4097,7 @@ function beLifeRecordPage(kind){
  const health=kind==='health',owner=mask(),key=health?'healthRecords':'offlineRecords',title=health?'健康':'线下';
  const items=Array.isArray(owner[key])?owner[key]:[];
  const today=new Date(),date=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
- shell.innerHTML=header(title)+'<section class="beLifeApp"><div class="beLifeIntro"><span class="beLifeKicker">'+(health?'WELLBEING / LOG':'OFFLINE / JOURNAL')+'</span><h1>'+title+'</h1><p>'+ (health?'记录日常状态与感受。':'记录屏幕之外的相遇与日常。')+'</p><small>当前面具 · '+esc(owner.name)+'</small></div><form class="beLifeForm"><label>日期<input name="date" type="date" required value="'+date+'"></label>'+(health?'<label>记录类别<select name="category"><option>睡眠</option><option>心情</option><option>运动</option><option>身体感受</option><option>其他</option></select></label>':'<label>事件名称<input name="title" required maxlength="80" placeholder="例如：一起散步"></label><label>地点（选填）<input name="location" maxlength="100" placeholder="在哪里"></label>')+'<label>'+ (health?'状态记录':'发生了什么')+'<textarea name="note" required maxlength="2000" placeholder="写下今天的记录"></textarea></label><button type="submit">保存记录</button><p role="status"></p></form><h2>历史记录 <small>'+items.length+'</small></h2><div class="beLifeRecords">'+(items.length?[...items].reverse().map(x=>'<article><time>'+esc(x.date)+'</time><strong>'+esc(health?x.category:x.title)+'</strong>'+(!health&&x.location?'<small>'+esc(x.location)+'</small>':'')+'<p>'+esc(x.note)+'</p></article>').join(''):'<p class="beLifeEmpty">暂无记录</p>')+'</div></section>';
+ shell.innerHTML=header(title)+'<section class="beLifeApp"><div class="beLifeIntro"><span class="beLifeKicker">'+(health?'WELLBEING / LOG':'OFFLINE / JOURNAL')+'</span><h1>'+title+'</h1><p>'+ (health?'记录日常状态与感受。':'记录相遇与日常。')+'</p><small>'+ (health?'当前面具 · ':'记录者 · ')+esc(owner.name)+'</small></div><form class="beLifeForm"><label>日期<input name="date" type="date" required value="'+date+'"></label>'+(health?'<label>记录类别<select name="category"><option>睡眠</option><option>心情</option><option>运动</option><option>身体感受</option><option>其他</option></select></label>':'<label>事件名称<input name="title" required maxlength="80" placeholder="例如：一起散步"></label><label>地点（选填）<input name="location" maxlength="100" placeholder="在哪里"></label>')+'<label>'+ (health?'状态记录':'发生了什么')+'<textarea name="note" required maxlength="2000" placeholder="写下今天的记录"></textarea></label><button type="submit">保存记录</button><p role="status"></p></form><h2>历史记录 <small>'+items.length+'</small></h2><div class="beLifeRecords">'+(items.length?[...items].reverse().map(x=>'<article><time>'+esc(x.date)+'</time><strong>'+esc(health?x.category:x.title)+'</strong>'+(!health&&x.location?'<small>'+esc(x.location)+'</small>':'')+'<p>'+esc(x.note)+'</p></article>').join(''):'<p class="beLifeEmpty">暂无记录</p>')+'</div></section>';
  const form=shell.querySelector('.beLifeForm'),btn=form.querySelector('[type=submit]'),status=form.querySelector('[role=status]');
  form.onsubmit=async e=>{e.preventDefault();if(btn.disabled)return;const values=Object.fromEntries(new FormData(form));if(!values.note.trim()||(!health&&!values.title.trim())){status.textContent='请填写记录内容';return}btn.disabled=true;try{const previous=Array.isArray(owner[key])?owner[key]:[];await beSaveAppValue(owner,key,[...previous,{...values,id:uid(),createdAt:new Date().toISOString()}]);if((view===kind||kind==='offline'&&view==='offlinejournal')&&mask()===owner)beLifeRecordPage(kind)}catch(error){status.textContent=error.message;btn.disabled=false}};
 }
@@ -4093,21 +4112,26 @@ function beOfflineOpen(c,m){
  beOfflineSelection={cid:c.id,mid:m.id};openApp('offlinechat');
 }
 async function beOfflineSave(c,m,thread){
- if(!db.cards.includes(c)||!db.masks.includes(m))throw Error('角色或面具已不存在');
+ if(!db.cards.includes(c)||!db.masks.includes(m))throw Error('这段记录已不存在');
  await beSaveAppValue(m,'offlineThreads',{...(m.offlineThreads??{}),[c.id]:thread});
 }
 function beOfflineActive(key){return view==='offlinechat'&&beOfflineTarget()?.key===key}
+function beOfflinePaper(page,c,m){
+ const image=beWallpaperImage({owner:m,key:'offlineWallpapers',slot:c.id});
+ if(image){page.classList.add('beOfflineCustomPaper');page.style.setProperty('--offline-custom-paper','url("'+image+'")')}else{page.classList.remove('beOfflineCustomPaper');page.style.removeProperty('--offline-custom-paper')}
+}
 function beOfflinePage(){
  const api=window.__beOffline;
  if(view==='offline'){
   const m=mask(),roles=db.cards??[];
-  shell.innerHTML=header('线下')+'<section class="beOfflinePicker"><p class="beOfflineKicker">OFFLINE / STORIES</p><h1>与你相遇</h1><p class="meta">选择角色，开启独立的线下长文会话。</p><div class="beOfflineRoles"></div>'+((m.offlineRecords??[]).length?'<button type="button" class="beOfflineLegacy" onclick="openApp(\'offlinejournal\')">查看旧线下记录 ›</button>':'')+'</section>';
+  shell.innerHTML='<section class="beOfflineEntrance">'+header('线下')+'<div class="beOfflinePicker"><p class="beOfflineKicker">OFFLINE / STORIES</p><h1>与你相遇</h1><p class="meta">今天，想与谁见面？</p><div class="beOfflineRoles"></div>'+((m.offlineRecords??[]).length?'<button type="button" class="beOfflineLegacy" onclick="openApp(\'offlinejournal\')">查看旧线下记录 ›</button>':'')+'</div></section>';
+  beApplyFullWallpaper(shell.querySelector('.beOfflineEntrance'),beWallpaperImage(beWallpaperTarget('desktop')),'desktop');
   const list=shell.querySelector('.beOfflineRoles');
-  if(!roles.length){list.textContent='尚无角色，请先创建角色。';return}
+  if(!roles.length){list.textContent='这里暂时没有联系人。';return}
   roles.forEach(c=>{
    const thread=api.offlineThread(m.offlineThreads,c.id),last=thread.messages.at(-1);
    const btn=document.createElement('button');btn.type='button';btn.className='beOfflineRole';
-   btn.innerHTML=avatarMarkup(c)+'<span><strong>'+esc(c.name)+'</strong><small>'+esc(last?last.content.replace(/\s+/g,' ').slice(0,65):'开启新的线下会话')+'</small></span><span aria-hidden="true">›</span>';
+   btn.innerHTML=avatarMarkup(c)+'<span><strong>'+esc(c.name)+'</strong><small>'+esc(last?(last.title||last.content).replace(/\s+/g,' ').slice(0,65):'开启新的相遇')+'</small></span><span aria-hidden="true">›</span>';
    btn.onclick=()=>beOfflineOpen(c,m);list.append(btn);
   });
   return;
@@ -4116,34 +4140,43 @@ function beOfflinePage(){
  if(!target){openApp('offline');return}
  const {c,m,key,thread}=target,range=thread.range;
  if(view==='offlinesettings'){
-  shell.innerHTML='<section class="beOfflineSettings"><header class="beOfflineHead"><button type="button" onclick="openApp(\'offlinechat\')" aria-label="返回线下聊天">‹</button><strong>线下设置</strong><span></span></header><div class="beOfflineSettingsBody"><p class="beOfflineKicker">'+esc(c.name)+' / '+esc(m.name)+'</p><h2>长文字数范围</h2><p class="meta">设置每次生成正文的目标篇幅。仅对当前角色与面具生效。</p><form id="beOfflineRangeForm"><label>最低字数<input name="min" type="number" min="100" max="12000" value="'+range.min+'" required></label><label>最高字数<input name="max" type="number" min="100" max="12000" value="'+range.max+'" required></label><p class="meta">包含首尾；中文按汉字、英文按单词，不含空格和标点。模型实际输出可能有浮动。</p><button type="submit">保存设置</button><button type="button" data-default>恢复默认 800–1500 字</button><p role="status" class="meta"></p></form></div></section>';
+  shell.innerHTML='<section class="beOfflineSettings"><header class="beOfflineHead"><button type="button" onclick="openApp(\'offlinechat\')" aria-label="返回篇章">‹</button><strong>线下设置</strong><span></span></header><div class="beOfflineSettingsBody"><p class="beOfflineKicker">'+esc(c.name)+' / '+esc(m.name)+'</p><h2>阅读背景</h2><button class="beOfflineWallpaperButton" type="button" onclick="beOpenWallpaper(\'offline\')">更换背景 · '+(beWallpaperImage(beWallpaperTarget('offline'))?'自选图片':'默认纸张')+'　›</button><h2>篇章字数</h2><p class="meta">设置每篇正文的目标篇幅，仅用于这里的记录。</p><form id="beOfflineRangeForm"><label>最低字数<input name="min" type="number" min="100" max="12000" value="'+range.min+'" required></label><label>最高字数<input name="max" type="number" min="100" max="12000" value="'+range.max+'" required></label><p class="meta">中文按汉字、英文按单词计算，不含标题、题头、空格及标点。篇幅可能略有浮动。</p><button type="submit">保存设置</button><button type="button" data-default>恢复默认 800–1500 字</button><p role="status" class="meta"></p></form></div></section>';
+  beOfflinePaper(shell.querySelector('.beOfflineSettings'),c,m);
   const form=$('beOfflineRangeForm'),status=form.querySelector('[role=status]');
   form.querySelector('[data-default]').onclick=()=>{form.elements.min.value=api.DEFAULT_OFFLINE_RANGE.min;form.elements.max.value=api.DEFAULT_OFFLINE_RANGE.max};
-  form.onsubmit=async e=>{e.preventDefault();const btn=form.querySelector('[type=submit]');if(btn.disabled)return;btn.disabled=true;try{if(beOfflineSending)throw Error('请等待当前长文生成完成');const next=api.validateOfflineRange(Number(form.elements.min.value),Number(form.elements.max.value));await beOfflineSave(c,m,{...api.offlineThread(m.offlineThreads,c.id),range:next});if(view==='offlinesettings'&&beOfflineTarget()?.key===key)openApp('offlinechat')}catch(error){status.textContent=error.message;btn.disabled=false}};
+  form.onsubmit=async e=>{e.preventDefault();const btn=form.querySelector('[type=submit]');if(btn.disabled)return;btn.disabled=true;try{if(beOfflineSending)throw Error('请等待当前篇章写完');const next=api.validateOfflineRange(Number(form.elements.min.value),Number(form.elements.max.value));await beOfflineSave(c,m,{...api.offlineThread(m.offlineThreads,c.id),range:next});if(view==='offlinesettings'&&beOfflineTarget()?.key===key)openApp('offlinechat')}catch(error){status.textContent=error.message;btn.disabled=false}};
   return;
  }
  const busy=!!beOfflineSending,last=thread.messages.at(-1),waiting=last?.role==='user',error=beOfflineErrors.get(key);
- shell.innerHTML='<section class="beOfflineChat"><header class="beOfflineHead"><button type="button" onclick="openApp(\'offline\')" aria-label="返回角色列表">‹</button><div>'+avatarMarkup(c)+'<span><strong>'+esc(c.name)+'</strong><small>线下 · '+range.min+'–'+range.max+' 字</small></span></div><button type="button" onclick="openApp(\'offlinesettings\')" aria-label="线下设置">⚙</button></header><div class="beOfflineTranscript" role="log" aria-live="polite"></div><div class="beOfflineComposer"><p class="beOfflineStatus" role="status">'+esc(busy?'正在生成长文…':error??(waiting?'上一条消息尚未获得回复，可继续生成。':''))+'</p><form id="beOfflineComposerForm"><textarea name="input" placeholder="描述场景、动作或想说的话…" rows="2" maxlength="12000" '+(busy?'disabled':'')+'></textarea><button type="submit" '+(busy?'disabled':'')+'>生成</button></form>'+(waiting&&!busy?'<button class="beOfflineRetry" type="button">继续生成上一条</button>':'')+'</div></section>';
+ shell.innerHTML='<section class="beOfflineChat"><header class="beOfflineHead"><button type="button" onclick="openApp(\'offline\')" aria-label="返回相遇列表">‹</button><div>'+avatarMarkup(c)+'<span><strong>'+esc(c.name)+'</strong><small>线下 · '+range.min+'–'+range.max+' 字</small></span></div><button type="button" onclick="openApp(\'offlinesettings\')" aria-label="线下设置">⚙</button></header><div class="beOfflineTranscript" role="log" aria-live="polite"></div><div class="beOfflineComposer"><p class="beOfflineStatus" role="status">'+esc(busy?'稍等片刻…':error??(waiting?'尚未续写，可以继续。':''))+'</p><form id="beOfflineComposerForm"><textarea name="input" placeholder="写下此刻，或想说的话…" rows="2" maxlength="12000" '+(busy?'disabled':'')+'></textarea><button type="submit" '+(busy?'disabled':'')+'>继续</button></form>'+(waiting&&!busy?'<button class="beOfflineRetry" type="button">继续上一段</button>':'')+'</div></section>';
+ beOfflinePaper(shell.querySelector('.beOfflineChat'),c,m);
  const log=shell.querySelector('.beOfflineTranscript');
- if(!thread.messages.length)log.innerHTML='<div class="beOfflineEmpty"><span>OFFLINE</span><h2>故事从这里开始</h2><p>描述你们所在的场景，角色将以完整长文继续。</p></div>';
+ if(!thread.messages.length)log.innerHTML='<div class="beOfflineEmpty"><h2>此刻，与你相遇</h2><p>写下眼前的风景，或一句想说的话。</p></div>';
  for(const row of thread.messages){
-  const item=document.createElement('article');item.className='beOfflineMessage '+(row.role==='user'?'beOfflineUser':'beOfflineRoleReply');
-  const meta=document.createElement('small');meta.textContent=(row.role==='user'?m.name:c.name)+(row.time?' · '+new Date(row.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'');
-  const body=document.createElement('div');body.className='beOfflineProse';body.textContent=row.content;
-  item.append(meta,body);
-  if(row.role==='assistant'){
-   const count=document.createElement('small');count.className='beOfflineCount';count.textContent=(row.words??api.offlineWordCount(row.content))+' 字'+(row.outOfRange?' · 超出目标范围':'')+(row.truncated?' · 模型输出可能截断':'');item.append(count);
+  const item=document.createElement('article');item.className='beOfflineMessage';
+  if(row.role==='assistant'&&row.title){
+   const title=document.createElement('h2');title.className='beOfflineArticleTitle';title.textContent=row.title;item.append(title);
+   if(row.epigraph){const epigraph=document.createElement('p');epigraph.className='beOfflineEpigraph';epigraph.textContent=row.epigraph;item.append(epigraph)}
+   const mark=document.createElement('div');mark.className='beOfflineChapterMark';mark.setAttribute('aria-hidden','true');item.append(mark);
   }
+  const body=document.createElement('div');body.className='beOfflineProse';
+  for(const parts of api.offlineProse(row.content)){
+   const p=document.createElement('p');
+   for(const part of parts){if(row.role==='assistant'&&part.dialogue){const span=document.createElement('span');span.className='beOfflineDialogue';span.textContent=part.text;p.append(span)}else p.append(document.createTextNode(part.text))}
+   body.append(p);
+  }
+  item.append(body);
+  if(row.role==='assistant'&&row.truncated){const note=document.createElement('p');note.className='beOfflineNote';note.textContent='本篇可能尚未写完。';item.append(note)}
   log.append(item);
  }
  const form=$('beOfflineComposerForm');form.elements.input.value=beOfflineDrafts.get(key)??'';form.elements.input.oninput=()=>beOfflineDrafts.set(key,form.elements.input.value);form.onsubmit=e=>{e.preventDefault();const text=form.elements.input.value.trim();if(text)void beOfflineGenerate(text)};
  const retry=shell.querySelector('.beOfflineRetry');if(retry)retry.onclick=()=>void beOfflineGenerate(null);
- requestAnimationFrame(()=>{if(log.isConnected)log.scrollTop=log.scrollHeight});
+ requestAnimationFrame(()=>{if(log.isConnected&&log.lastElementChild)log.lastElementChild.scrollIntoView({block:'start'})});
 }
 async function beOfflineGenerate(text){
  const target=beOfflineTarget();if(!target||beOfflineSending)return;
  const {c,m,key}=target,api=window.__beOffline,busy=experimentBusy();
- if(busy){beOfflineErrors.set(key,'请等待：'+busy);const status=shell.querySelector('.beOfflineStatus');if(status)status.textContent='请等待：'+busy;return}
+ if(busy){beOfflineErrors.set(key,'请稍等，当前还有操作未完成。');const status=shell.querySelector('.beOfflineStatus');if(status)status.textContent='请稍等，当前还有操作未完成。';return}
  let thread=api.offlineThread(m.offlineThreads,c.id);
  if(!text&&thread.messages.at(-1)?.role!=='user')return;
  beOfflineSending=key;beOfflineErrors.delete(key);
@@ -4155,7 +4188,7 @@ async function beOfflineGenerate(text){
    beOfflineDrafts.delete(key);
   }
   if(beOfflineActive(key))beOfflinePage();
-  const concurrent=experimentBusy();if(concurrent)throw Error('请等待：'+concurrent);
+  const concurrent=experimentBusy();if(concurrent)throw Error('请稍等，当前还有操作未完成。');
   const scope=beCognitiveScope(c,m),latest=thread.messages.at(-1)?.content??'',world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),latest);
   const core=window.__beCognitive.CognitiveCore,enabled=core.view(db.cognitiveHub,scope).enabled;
   const offlineNow=new Date(),offlineClock=beRoleClock(c,offlineNow,thread.messages);const cognition=enabled?core.replayContext(db.cognitiveHub,scope,latest,offlineNow.toISOString(),{...beCognitiveMaterials(c,m),clock:offlineClock}):null;
@@ -4163,12 +4196,18 @@ async function beOfflineGenerate(text){
   if(offlineClock&&prompt[0]?.role==='system')prompt[0].content+=enabled?'\n认知资料 clock 中 roleLocal 为角色当地日期与作息，playerDeviceLocal 为玩家设备时间；不要混淆或凭时钟编造活动。':core.roleClockInstruction(offlineClock);
   pending=true;ownsPending=true;
   const metrics={},raw=await request(beCognitivePreset(c),prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,silent:true});
-  const result=api.offlineResult(raw,thread.range,metrics.finishReason);
+  let result;
+  try{result=api.offlineResult(raw,thread.range,metrics.finishReason)}catch(formatError){
+   if(!raw.trim()||metrics.finishReason==='length')throw formatError;
+   const repairMetrics={};
+   const repaired=await request(beCognitivePreset(c),[...prompt,{role:'assistant',content:raw},{role:'user',content:'请仅整理上一篇的格式，保留完整正文，不改写或缩短；补齐【标题】、【题头】、【正文】三部分，每个标记单独一行。'}],'offline-longform',beCognitiveExperiment(scope),null,{metrics:repairMetrics,silent:true});
+   result=api.offlineResult(repaired,thread.range,repairMetrics.finishReason);
+  }
   pending=false;ownsPending=false;
   const current=api.offlineThread(m.offlineThreads,c.id);
   if(current.messages.at(-1)?.id!==thread.messages.at(-1)?.id)throw Error('线下会话已变化，本次结果未保存');
   await beOfflineSave(c,m,{...current,messages:[...current.messages,{id:uid(),role:'assistant',...result,time:new Date().toISOString(),targetRange:thread.range}]});
- }catch(error){beOfflineErrors.set(key,'生成失败：'+(error.message??String(error))+'。已保存的消息不会丢失。')}
+ }catch(error){console.warn('Offline writing failed',error);beOfflineErrors.set(key,'暂时无法续写，已保存的文字不会丢失，可以稍后再试。')}
  finally{if(ownsPending)pending=false;beOfflineSending=null;if(view==='offlinechat')beOfflinePage()}
 }
 
@@ -4729,7 +4768,7 @@ function renderBeSettings(){
  const service=window.__beImageService,c=service?.getConfig()||{},p=preset();
  const icons={text:'<path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-6 5 7"/>',account:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',storage:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18m-13 3h1"/>',update:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>'};
  const row=(icon,title,detail,action)=>'<button class="beSettingsRow" onclick="'+action+'"><span class="beSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[icon]+'</svg></span><span class="beSettingsText"><strong>'+title+'</strong><small>'+esc(detail)+'</small></span><span class="beSettingsArrow">›</span></button>';
- shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><h2>开发与实验</h2><div class="beSettingsGroup">'+row('storage','开发者模式',beDeveloperMode()?'已开启 · 历史实验功能可见':'已关闭 · 正式模式','beToggleDeveloperMode()')+(beDeveloperMode()?row('text','历史实验室','开发调试入口',"openApp('research')"):'')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.258</p></section>';
+ shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><h2>开发与实验</h2><div class="beSettingsGroup">'+row('storage','开发者模式',beDeveloperMode()?'已开启 · 历史实验功能可见':'已关闭 · 正式模式','beToggleDeveloperMode()')+(beDeveloperMode()?row('text','历史实验室','开发调试入口',"openApp('research')"):'')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.259</p></section>';
  window.checkBeUpdate?.();
 }
 function renderApp(){if(view!=='home'){clearTimeout(beHomeClockTimer);beHomeClockTimer=0;window.__beWeather?.unmountAll()}beWindObserver?.disconnect();beWindObserver=undefined;paintGeneration();window.__beApplyPageLayout(shell,view);if(view!=='multiplayer')beMultiplayer?.unmount();if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorysettings'||view==='memorybucket'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='researchdetail'){individualPage();return}if(view==='research'){researchPage();return}if(view==='corpus'){corpusPage();if(!corpusLoaded&&!corpusBusy)corpusRefresh();return}if(view==='individual'){individualPage();return}if(view==='dia'){diaPage();return}if(view==='persona'){personaPage();return}if(view==='home'){beHomePage();return}
@@ -5225,4 +5264,4 @@ document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.t
 </script><script type="text/plain" id="beVersionScript">
 (()=>{const release=document.title.match(/V(\d+\.\d+\.\d+\.\d+)$/)[1],version=String(Number(release.replace(/\./g,'')));let checking=false,last='',latest='',deferred=false,offered='',lastCheck=0,retryTimer=0;function busy(){try{return !!(pending||reviewing||building||beCall||beCallSummaryJobs.size||window.__beSavePending()||window.__beBackupBusy?.())}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');const value='当前 V'+release+' · 最新编号 '+(latest||'未知')+' · '+last+(navigator.serviceWorker?.controller?' · Service Worker 正在控制此页':'');if(el&&el.textContent!==value)el.textContent=value}function retry(){clearTimeout(retryTimer);if(deferred&&!document.hidden)retryTimer=setTimeout(()=>check(false,true),3000)}async function check(manual=false,force=false){if(last)status(last);if(checking||(!manual&&document.hidden))return;if(!manual&&!force&&!deferred&&Date.now()-lastCheck<15000)return;if(busy()){deferred=true;status('生成结束后检查');retry();return}clearTimeout(retryTimer);lastCheck=Date.now();checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(!manual&&offered===latest)return;if(busy()){deferred=true;return}const probe=new URL('./lab.html',location.href);probe.searchParams.set('v',latest);probe.searchParams.set('_verify',String(Date.now()));const page=await fetch(probe,{cache:'no-store'});if(!page.ok)throw Error('新版页面 HTTP '+page.status);const html=await page.text();const deployed=html.match(/<title>[^<]*V(\d+\.\d+\.\d+\.\d+)<\/title>/i);if(!deployed||String(Number(deployed[1].replace(/\./g,'')))!==latest){status('新版页面尚在部署同步，稍后重试');return}if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);target.searchParams.set('_update',String(Date.now()));if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(Number(latest)<Number(version))status('版本文件仍在部署同步，稍后重试');else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false;if(deferred)retry()}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),60000)})();
 </script>
-<script type="module" src="./phone-boot.mjs?v=162"></script></body></html>
+<script type="module" src="./phone-boot.mjs?v=163"></script></body></html>
