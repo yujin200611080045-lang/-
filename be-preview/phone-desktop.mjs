@@ -113,10 +113,36 @@ export function stackCompatible(child,parent){
  return w<=pw&&h<=ph;
 }
 const stackOffset=(value,max)=>Math.max(0,Math.min(max,Math.round((Number.isFinite(value)?value:0)*1000)/1000));
-function stackSlot(child,parent,row,col){
+export const normalizeStackScale=value=>typeof value==='number'&&Number.isFinite(value)?Math.max(.35,Math.min(1,Math.round(value*1000)/1000)):1;
+// Reserve the gap between adjacent grid tracks so a resized child never
+// overflows its host's maximum footprint. The render also clamps in pixels.
+export function stackTravel(child,parent,scale=1){
+ const [w,h]=desktopSpan(child),[pw,ph]=desktopSpan(parent),s=normalizeStackScale(scale);
+ return {row:Math.max(0,ph-h*s-(1-s)*.2),col:Math.max(0,pw-w*s-(1-s)*.2)};
+}
+export function stackVisualScale(layout,id){
+ const byId=new Map(layout.map(q=>[q.id,q])),seen=new Set();let q=byId.get(id),scale=1;
+ while(q?.stackOn&&!seen.has(q.id)){seen.add(q.id);scale*=normalizeStackScale(q.stackScale);q=byId.get(q.stackOn)}
+ return scale;
+}
+export function stackPixelRect(layout,id,colStep,rowStep,gap=10){
+ const byId=new Map(layout.map(q=>[q.id,q])),cache=new Map();
+ const visit=(key,seen=new Set())=>{
+  if(cache.has(key))return cache.get(key);
+  const p=byId.get(key);if(!p||seen.has(key))return null;
+  seen.add(key);const parent=p.stackOn?visit(p.stackOn,seen):null;
+  const scale=(parent?.scale??1)*(parent?normalizeStackScale(p.stackScale):1);
+  const w=(p.cols*colStep-gap)*scale,h=(p.rows*rowStep-gap)*scale;
+  let x=p.col*colStep,y=p.row*rowStep;
+  if(parent){x=Math.max(parent.x,Math.min(parent.x+parent.w-w,x));y=Math.max(parent.y,Math.min(parent.y+parent.h-h,y))}
+  const rect={x,y,w,h,scale};cache.set(key,rect);return rect;
+ };
+ return visit(id);
+}
+function stackSlot(child,parent,row,col,scale=1){
  if(!stackCompatible(child,parent.id))return null;
- const [cols,rows]=desktopSpan(child),[pw,ph]=desktopSpan(parent.id);
- return {id:child,col:stackOffset(col,pw-cols),row:stackOffset(row,ph-rows),cols,rows};
+ const [cols,rows]=desktopSpan(child),travel=stackTravel(child,parent.id,scale);
+ return {id:child,col:stackOffset(col,travel.col),row:stackOffset(row,travel.row),cols,rows};
 }
 export function normalizeStackGrid(raw,allowed){
  const seen=new Set(),list=[];
@@ -126,14 +152,14 @@ export function normalizeStackGrid(raw,allowed){
  }
  const byId=new Map(list.map(q=>[q.id,q])),accepted=new Map();
  for(const p of list){
-  const parent=byId.get(p.stackOn),oldRow=p.stackRow,oldCol=p.stackCol;
-  delete p.stackOn;delete p.stackRow;delete p.stackCol;
+  const parent=byId.get(p.stackOn),oldRow=p.stackRow,oldCol=p.stackCol,scale=normalizeStackScale(p.stackScale);
+  delete p.stackOn;delete p.stackRow;delete p.stackCol;delete p.stackScale;
   if(!parent||!stackCompatible(p.id,parent.id))continue;
   let ancestor=parent.id;while(ancestor&&ancestor!==p.id)ancestor=accepted.get(ancestor);
   if(ancestor===p.id)continue;
   const r=Number.isFinite(oldRow)?oldRow:p.row-parent.row,c=Number.isFinite(oldCol)?oldCol:p.col-parent.col;
-  const slot=stackSlot(p.id,parent,r,c);if(!slot)continue;
-  p.stackOn=parent.id;p.stackRow=slot.row;p.stackCol=slot.col;accepted.set(p.id,parent.id);
+  const slot=stackSlot(p.id,parent,r,c,scale);if(!slot)continue;
+  p.stackOn=parent.id;p.stackRow=slot.row;p.stackCol=slot.col;if(scale<1)p.stackScale=scale;accepted.set(p.id,parent.id);
  }
  for(const p of list)if(!p.stackOn){p.row=Math.round(p.row);p.col=Math.round(p.col)}
  return list;
@@ -149,15 +175,16 @@ export function stackDepth(layout,id){
  return d;
 }
 export function resolveStackLayout(roots,source){
- const result=roots.map(p=>({...p})),placed=new Map(result.map(p=>[p.id,p]));
+ const result=roots.map(p=>({...p})),placed=new Map(result.map(p=>[p.id,p])),scales=new Map(result.map(p=>[p.id,1]));
  let pending=source.filter(p=>p.stackOn&&!placed.has(p.id));
  while(pending.length){
   const next=[];let changed=false;
   for(const p of pending){const parent=placed.get(p.stackOn);
    if(!parent){next.push(p);continue}
    const [cols,rows]=desktopSpan(p.id);
-   const q={...p,page:parent.page,row:parent.row+p.stackRow,col:parent.col+p.stackCol,cols,rows};
-   result.push(q);placed.set(q.id,q);changed=true;
+   const scale=scales.get(parent.id)||1;
+   const q={...p,page:parent.page,row:parent.row+p.stackRow*scale,col:parent.col+p.stackCol*scale,cols,rows};
+   result.push(q);placed.set(q.id,q);scales.set(q.id,scale*normalizeStackScale(q.stackScale));changed=true;
   }
   if(!changed)break;pending=next;
  }
@@ -171,22 +198,35 @@ export function gridStackMove(layout,id,page,row,col,rows){
  const links=layout.filter(p=>p.id!==id&&p.stackOn);
  return resolveStackLayout(nextRoots,links);
 }
-export function gridStackAttach(layout,id,parentId,row,col){
+export function gridStackAttach(layout,id,parentId,row,col,scale=1){
  const parent=layout.find(p=>p.id===parentId);
  if(!parent||!layout.some(p=>p.id===id)||stackSubtree(layout,id).has(parentId)||!stackCompatible(id,parentId))return null;
- const slot=stackSlot(id,parent,row-parent.row,col-parent.col);if(!slot)return null;
+ scale=normalizeStackScale(scale);const parentScale=stackVisualScale(layout,parentId);
+ const slot=stackSlot(id,parent,(row-parent.row)/parentScale,(col-parent.col)/parentScale,scale);if(!slot)return null;
  const [cols,rows]=desktopSpan(id);
- const entry={id,page:parent.page,row:parent.row+slot.row,col:parent.col+slot.col,cols,rows,stackOn:parentId,stackRow:slot.row,stackCol:slot.col};
+ const entry={id,page:parent.page,row:parent.row+slot.row*parentScale,col:parent.col+slot.col*parentScale,cols,rows,stackOn:parentId,stackRow:slot.row,stackCol:slot.col,...(scale<1?{stackScale:scale}:{})};
  const source=layout.filter(p=>p.id!==id).concat(entry);
  return resolveStackLayout(source.filter(p=>!p.stackOn),source);
 }
-export function gridStackCandidate(layout,id,page,row,col,pointerRow,pointerCol){
- const moving=stackSubtree(layout,id);
- const candidates=layout.filter(p=>p.page===page&&!moving.has(p.id)&&stackCompatible(id,p.id)&&pointerRow>=p.row&&pointerRow<p.row+p.rows&&pointerCol>=p.col&&pointerCol<p.col+p.cols)
-  .sort((a,b)=>a.rows*a.cols-b.rows*b.cols||stackDepth(layout,b.id)-stackDepth(layout,a.id));
- for(const p of candidates){const next=gridStackAttach(layout,id,p.id,row,col);if(next)return {parent:p.id,layout:next}}
+export function gridStackCandidate(layout,id,page,row,col,pointerRow,pointerCol,{free=false}={}){
+ const moving=stackSubtree(layout,id),current=layout.find(q=>q.id===id);
+ const candidates=layout.filter(p=>{
+  if(p.page!==page||moving.has(p.id)||!stackCompatible(id,p.id))return false;
+  const scale=stackVisualScale(layout,p.id);
+  return pointerRow>=p.row&&pointerRow<p.row+p.rows*scale&&pointerCol>=p.col&&pointerCol<p.col+p.cols*scale;
+ }).sort((a,b)=>(free?Number(b.id===current?.stackOn)-Number(a.id===current?.stackOn):0)||a.rows*a.cols-b.rows*b.cols||stackDepth(layout,b.id)-stackDepth(layout,a.id));
+ for(const p of candidates){
+  const [w,h]=desktopSpan(id),[pw,ph]=desktopSpan(p.id);
+  // Shared-size axes used to lock placement at zero. Give such overlays
+  // some room automatically; keep ordinary smaller layers at their own size.
+  const scale=free?(current?.stackScale??((w===pw||h===ph)? .80:1)):1;
+  const ratio=free?scale*stackVisualScale(layout,p.id)/stackVisualScale(layout,id):1;
+  const next=gridStackAttach(layout,id,p.id,row+(pointerRow-row)*(1-ratio),col+(pointerCol-col)*(1-ratio),scale);
+  if(next)return {parent:p.id,layout:next};
+ }
  return null;
 }
+
 
 export function normalizePortraitAppearance(input){
  const n=(v,def,min,max)=>typeof v==='number'&&Number.isFinite(v)?Math.min(max,Math.max(min,v)):def;
@@ -224,7 +264,7 @@ export function renameWidgetAngle(angles,id,nextId){
  const next=setWidgetAngle(angles,nextId,angles?.[id]);delete next[id];return next;
 }
 export function widgetGridRect(tile){
- const r=tile.getBoundingClientRect(),width=tile.offsetWidth||r.width,height=tile.offsetHeight||r.height;
+ const r=tile.getBoundingClientRect(),scale=Number(tile.dataset?.beStackScale)||1,width=(tile.offsetWidth||r.width)*scale,height=(tile.offsetHeight||r.height)*scale;
  return {left:r.left+(r.width-width)/2,top:r.top+(r.height-height)/2,width,height};
 }
 // V289: retire the entire photo ribbon widget family. Clean obsolete IDs
@@ -238,7 +278,7 @@ function withoutRetiredRings(value){
  if(value.widgetAngles&&typeof value.widgetAngles==='object')next.widgetAngles=Object.fromEntries(Object.entries(value.widgetAngles).filter(([id])=>!retiredRingId(id)));
  if(Array.isArray(value.grid))next.grid=value.grid.filter(q=>!retiredRingId(q?.id)).map(q=>{
   if(!retiredRingId(q?.stackOn))return q;
-  const {stackOn,stackRow,stackCol,...rest}=q;return {...rest,row:Math.round(rest.row),col:Math.round(rest.col)};
+  const {stackOn,stackRow,stackCol,stackScale,...rest}=q;return {...rest,row:Math.round(rest.row),col:Math.round(rest.col)};
  });
  return next;
 }
@@ -479,13 +519,33 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  function openRotation(id){
   if(rotationPanel||!onRotate||appIds.includes(id))return;
   const tile=tiles.get(id),original=normalizeWidgetAngle(widgetAngles[id]);if(!tile)return;
+  const originalLayout=layout.map(q=>({...q})),stacked=originalLayout.find(q=>q.id===id&&q.stackOn);
   const panel=document.createElement('section');panel.className='beWidgetRotationPanel';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','旋转组件');
   const box=tile.getBoundingClientRect(),area=root.getBoundingClientRect();if(box.top+box.height/2>area.top+area.height/2)panel.dataset.position='top';
   panel.innerHTML='<div class="beRotationHeader"><strong>旋转组件</strong><output>0°</output></div><div class="beRotationControls"><div class="beRotationDial" aria-hidden="true"><i></i><span>↻</span></div><div class="beRotationRange"><label>自由角度</label><input type="range" min="0" max="359.9" step="0.1" aria-label="组件旋转角度"><small>拖动圆盘或滑杆</small></div></div><div class="beRotationActions"><button type="button" data-action="reset">归零</button><button type="button" data-action="cancel">取消</button><button type="button" data-action="save">完成</button></div><small class="beRotationStatus" role="status"></small>';
   const dial=panel.querySelector('.beRotationDial'),range=panel.querySelector('input'),output=panel.querySelector('output'),status=panel.querySelector('.beRotationStatus'),actions=[...panel.querySelectorAll('button')];
-  let value=original,busy=false,drag=null;
+  let value=original,busy=false,drag=null,stackInputs=[];
+  if(stacked){
+   const controls=document.createElement('div');controls.className='beStackPositionControls';
+   controls.innerHTML='<small>叠放位置（在底层组件的最大占位内自由调整）</small><label>大小 <output></output><input type="range" min="35" max="100" step="1" aria-label="叠放大小"></label><label>横向位置<input type="range" min="0" max="1000" step="1" aria-label="叠放横向位置"></label><label>纵向位置<input type="range" min="0" max="1000" step="1" aria-label="叠放纵向位置"></label>';
+   panel.querySelector('.beRotationActions').before(controls);
+   stackInputs=[...controls.querySelectorAll('input')];
+   const initialScale=normalizeStackScale(stacked.stackScale),travel=stackTravel(id,stacked.stackOn,initialScale);
+   stackInputs[0].value=String(Math.round(initialScale*100));
+   stackInputs[1].value=String(travel.col?Math.round(stacked.stackCol/travel.col*1000):500);
+   stackInputs[2].value=String(travel.row?Math.round(stacked.stackRow/travel.row*1000):500);
+   controls.querySelector('output').textContent=stackInputs[0].value+'%';
+   const previewStack=()=>{
+    const scale=Number(stackInputs[0].value)/100,room=stackTravel(id,stacked.stackOn,scale);
+    const parent=originalLayout.find(q=>q.id===stacked.stackOn),parentScale=stackVisualScale(originalLayout,parent.id);
+    const next=gridStackAttach(originalLayout,id,parent.id,parent.row+room.row*Number(stackInputs[2].value)/1000*parentScale,parent.col+room.col*Number(stackInputs[1].value)/1000*parentScale,scale);
+    if(next){layout=next;render()}
+    controls.querySelector('output').textContent=stackInputs[0].value+'%';
+   };
+   stackInputs.forEach(el=>el.addEventListener('input',previewStack));
+  }
   function preview(next){value=normalizeWidgetAngle(next);widgetAngles=setWidgetAngle(widgetAngles,id,value);applyAngle(id);dial.style.setProperty('--rotation-angle',value+'deg');range.value=String(value);output.textContent=value+'°'}
-  function close(restore){if(restore)preview(original);panel.remove();delete tile.dataset.beRotating;delete root.dataset.rotationEditing;rotationPanel=null}
+  function close(restore){if(restore)preview(original);if(restore&&stacked){layout=originalLayout;render()}panel.remove();delete tile.dataset.beRotating;delete root.dataset.rotationEditing;rotationPanel=null}
   rotationPanel={cancel:()=>{if(!busy)close(true)}};root.dataset.rotationEditing='true';tile.dataset.beRotating='true';root.append(panel);preview(original);
   function point(e){const r=dial.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;if(Math.hypot(dx,dy)>5)preview(Math.atan2(dx,-dy)*180/Math.PI)}
   dial.addEventListener('pointerdown',e=>{if(busy||e.button!==0)return;drag=e.pointerId;dial.setPointerCapture(e.pointerId);point(e);e.preventDefault()});
@@ -493,7 +553,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   for(const event of ['pointerup','pointercancel','lostpointercapture'])dial.addEventListener(event,e=>{if(drag===e.pointerId)drag=null});
   range.addEventListener('input',()=>preview(Number(range.value)));
   actions[0].onclick=()=>preview(0);actions[1].onclick=()=>close(true);
-  actions[2].onclick=async()=>{if(busy)return;busy=true;range.disabled=true;actions.forEach(b=>b.disabled=true);status.textContent='保存中…';try{await onRotate(id,value);close(false)}catch(e){status.textContent='保存失败，请重试';busy=false;range.disabled=false;actions.forEach(b=>b.disabled=false)}};
+  actions[2].onclick=async()=>{if(busy)return;busy=true;range.disabled=true;stackInputs.forEach(el=>el.disabled=true);actions.forEach(b=>b.disabled=true);status.textContent='保存中…';try{if(stacked)await onRotate(id,value,layout);else await onRotate(id,value);close(false)}catch(e){status.textContent='保存失败，请重试';busy=false;range.disabled=false;stackInputs.forEach(el=>el.disabled=false);actions.forEach(b=>b.disabled=false)}};
  }
 
  function addPage(){
@@ -512,13 +572,15 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   for(const p of layout){
    const t=tiles.get(p.id);if(!t)continue;
    if(t.parentElement!==grids[p.page])grids[p.page].append(t);
-   const baseCol=Math.floor(p.col+1e-8),baseRow=Math.floor(p.row+1e-8),colStep=(grids[p.page].clientWidth+gap)/4;
+   const baseCol=Math.max(0,Math.min(4-p.cols,Math.floor(p.col+1e-8))),baseRow=Math.max(0,Math.min(rows-p.rows,Math.floor(p.row+1e-8))),colStep=(grids[p.page].clientWidth+gap)/4,step=cell+gap;
+   const {x,y,scale}=stackPixelRect(layout,p.id,colStep,step,gap),w=p.cols*colStep-gap,h=p.rows*step-gap;
    t.style.gridColumn=(baseCol+1)+' / span '+p.cols;t.style.gridRow=(baseRow+1)+' / span '+p.rows;
-   t.style.translate=p.stackOn?((p.col-baseCol)*colStep)+'px '+((p.row-baseRow)*(cell+gap))+'px':'';
+   t.style.translate=p.stackOn?(x-baseCol*colStep-(1-scale)*w/2)+'px '+(y-baseRow*step-(1-scale)*h/2)+'px':'';
+   t.style.scale=scale<1?String(scale):'';t.dataset.beStackScale=String(scale);
    t.style.zIndex=p.stackOn?String(10+stackDepth(layout,p.id)*(layout.length+1)+layout.indexOf(p)):layout.some(q=>q.stackOn===p.id)?'1':'';
    if(p.stackOn)t.dataset.beStacked='true';else delete t.dataset.beStacked;applyAngle(p.id);
   }
-  for(const id of dockIds){const t=tiles.get(id);t.style.gridColumn='';t.style.gridRow='';t.style.zIndex='';t.style.rotate='';t.style.translate='';delete t.dataset.beStacked;dock.append(t)}
+  for(const id of dockIds){const t=tiles.get(id);t.style.gridColumn='';t.style.gridRow='';t.style.zIndex='';t.style.rotate='';t.style.translate='';t.style.scale='';delete t.dataset.beStackScale;delete t.dataset.beStacked;dock.append(t)}
   dock.dataset.empty=String(!dockIds.length);
  }
  function fit(source){
@@ -542,7 +604,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   layout=resolveStackLayout(next,source);render();turn(active);
  }
  fit(savedGrid);turn(initialPage);
- const observer=new ResizeObserver(()=>{if(!root.isConnected){observer.disconnect();return}if(!press&&!settling)fit(layout)});
+ const observer=new ResizeObserver(()=>{if(!root.isConnected){observer.disconnect();return}if(!press&&!settling&&!rotationPanel)fit(layout)});
  observer.observe(viewport);
  viewport.addEventListener('scroll',()=>{if(!press?.ghost&&viewport.clientWidth)show(Math.round(viewport.scrollLeft/viewport.clientWidth))},{passive:true});
  const tileOf=t=>t?.closest?.('[data-desktop-item]');
@@ -555,11 +617,12 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
    if(!press||!root.isConnected)return;
    const a=press,b=widgetGridRect(t);a.dx=a.sx-b.left;a.dy=a.sy-b.top;
    a.ghost=document.createElement('div');a.ghost.inert=true;a.ghost.className='beDragGhost';a.ghost.style.width=b.width+'px';a.ghost.style.height=b.height+'px';root.append(a.ghost);
-   a.ghost.style.zIndex='3050';a.ghost.style.overflow='visible';
+   a.ghost.style.zIndex='3050';a.ghost.style.overflow='visible';a.ghost.style.transformOrigin='top left';
    a.group=stackSubtree(a.original,a.p.id);
    for(const id of a.group){const member=tiles.get(id);if(!member)continue;
     const r=widgetGridRect(member),copy=member.cloneNode(true);copy.removeAttribute('data-desktop-item');copy.removeAttribute('data-be-dragging');copy.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));copy.removeAttribute('id');
-    Object.assign(copy.style,{position:'absolute',left:(r.left-b.left)+'px',top:(r.top-b.top)+'px',width:r.width+'px',height:r.height+'px',maxWidth:'none',maxHeight:'none',margin:'0',gridColumn:'',gridRow:'',translate:'none',zIndex:String(10+stackDepth(a.original,id)*(a.original.length+1)+a.original.findIndex(q=>q.id===id)),pointerEvents:'none'});a.ghost.append(copy);member.dataset.beDragging='true';
+    const scale=Number(member.dataset.beStackScale)||1,w=member.offsetWidth||r.width,h=member.offsetHeight||r.height;
+    Object.assign(copy.style,{position:'absolute',left:(r.left-b.left-(1-scale)*w/2)+'px',top:(r.top-b.top-(1-scale)*h/2)+'px',width:w+'px',height:h+'px',maxWidth:'none',maxHeight:'none',margin:'0',gridColumn:'',gridRow:'',translate:'none',scale:String(scale),zIndex:String(10+stackDepth(a.original,id)*(a.original.length+1)+a.original.findIndex(q=>q.id===id)),pointerEvents:'none'});a.ghost.append(copy);member.dataset.beDragging='true';
    }
    root.dataset.dragging='true';window.getSelection()?.removeAllRanges();
    if(mouse)try{root.setPointerCapture(id)}catch{}
@@ -577,19 +640,20 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
    if(edge===1&&!pages[a.page+1]&&!a.newPage){addPage();a.newPage=true}
    if(pages[a.page+edge]){a.page+=edge;a.edgeAt=now;turn(a.page,true)}
   }
-  a.ghost.style.transform='translate3d('+(a.x-a.dx)+'px,'+(a.y-a.dy)+'px,0) scale(1.07)';
+  a.ghost.style.transform='translate3d('+(a.x-a.dx)+'px,'+(a.y-a.dy)+'px,0) scale(1)';
   const g=grids[a.page],b=g.getBoundingClientRect(),step=cell+gap,colStep=(g.clientWidth+gap)/4;
   const left=b.left+viewport.scrollLeft-a.page*viewport.clientWidth;
   const rawCol=(a.x-a.dx-left)/colStep,rawRow=(a.y-a.dy-b.top)/step;
   const col=Math.max(0,Math.min(4-a.p.cols,Math.round(rawCol))),row=Math.max(0,Math.min(rows-a.p.rows,Math.round(rawRow)));
   const inside=a.x>=box.left&&a.x<=box.right&&a.y>=box.top&&a.y<=box.bottom;
-  const moved=Math.hypot(a.x-a.sx,a.y-a.sy)>9||a.page!==a.p.page;
-  const candidate=inside&&moved&&!inDock?gridStackCandidate(a.original,a.p.id,a.page,rawRow,rawCol,(a.y-b.top)/step,(a.x-left)/colStep):null;
+  const moved=Math.hypot(a.x-a.sx,a.y-a.sy)>2||a.page!==a.p.page;
+  const candidate=inside&&moved&&!inDock?gridStackCandidate(a.original,a.p.id,a.page,rawRow,rawCol,(a.y-b.top)/step,(a.x-left)/colStep,{free:true}):null;
   if(a.stackHost!==candidate?.parent){
    if(a.stackHost)delete tiles.get(a.stackHost)?.dataset.beStackTarget;
    a.stackHost=candidate?.parent;a.stackAt=now;
   }
   const ready=!!candidate&&(candidate.parent===a.p.stackOn||now-a.stackAt>=480);
+  if(ready){const target=stackPixelRect(candidate.layout,a.p.id,colStep,step,gap),ratio=target.scale/stackVisualScale(a.original,a.p.id);a.ghost.style.transform='translate3d('+(left+target.x)+'px,'+(b.top+target.y)+'px,0) scale('+ratio+')'}
   if(candidate){tiles.get(candidate.parent).dataset.beStackTarget=ready?'ready':'waiting';root.dataset.stackHint=ready?'ready':'waiting';root.querySelector('.beDesktopLive').textContent=ready?'松手叠放组件':'停留片刻叠放组件'}
   else delete root.dataset.stackHint;
   a.target=!moved&&!a.fromDock?a.original:ready?candidate.layout:inside?gridStackMove(a.original,a.p.id,a.page,row,col,rows):null;
@@ -623,14 +687,14 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   }else{if(a.newPage){const last=pages.pop();grids.pop();last.remove()}turn(a.p.page)}
   return true;
  }
- function move(x,y){if(!press)return false;if(!press.ghost&&Math.hypot(x-press.sx,y-press.sy)>9){finish(false);return false}if(Math.hypot(x-press.sx,y-press.sy)>9)press.everMoved=true;press.x=x;press.y=y;return !!press.ghost}
+ function move(x,y){if(!press)return false;if(!press.ghost&&Math.hypot(x-press.sx,y-press.sy)>9){finish(false);return false}if(Math.hypot(x-press.sx,y-press.sy)>2)press.everMoved=true;press.x=x;press.y=y;return !!press.ghost}
  root.addEventListener('touchstart',e=>{if(e.touches.length!==1){finish(false);return}const t=e.changedTouches[0];begin(tileOf(e.target),t.clientX,t.clientY,t.identifier,false)},{passive:true});
  root.addEventListener('touchmove',e=>{const t=[...e.touches].find(t=>t.identifier===press?.id);if(rotationPanel&&!e.target.closest('.beWidgetRotationPanel')){if(e.cancelable)e.preventDefault();return}if(t&&!press.mouse&&move(t.clientX,t.clientY)&&e.cancelable)e.preventDefault()},{passive:false});
- root.addEventListener('touchend',e=>{if(press&&!press.mouse&&[...e.changedTouches].some(t=>t.identifier===press.id)&&finish(true)&&e.cancelable)e.preventDefault()},{passive:false});
+ root.addEventListener('touchend',e=>{const t=press&&!press.mouse&&[...e.changedTouches].find(t=>t.identifier===press.id);if(t){if(press.ghost)move(t.clientX,t.clientY);if(finish(true)&&e.cancelable)e.preventDefault()}},{passive:false});
  root.addEventListener('touchcancel',()=>finish(false));
  root.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.button===0)begin(tileOf(e.target),e.clientX,e.clientY,e.pointerId,true)});
  root.addEventListener('pointermove',e=>{if(press?.mouse&&press.id===e.pointerId&&move(e.clientX,e.clientY))e.preventDefault()});
- root.addEventListener('pointerup',e=>{if(press?.mouse&&press.id===e.pointerId)finish(true)});
+ root.addEventListener('pointerup',e=>{if(press?.mouse&&press.id===e.pointerId){if(press.ghost)move(e.clientX,e.clientY);finish(true)}});
  for(const type of ['pointercancel','lostpointercapture'])root.addEventListener(type,()=>{if(press?.mouse)finish(false)});
  root.addEventListener('pointerleave',()=>{if(press?.mouse&&!press.ghost)finish(false)});
  for(const type of ['contextmenu','selectstart','dragstart'])root.addEventListener(type,e=>{if(tileOf(e.target))e.preventDefault()});
