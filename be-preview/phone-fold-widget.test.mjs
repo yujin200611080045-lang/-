@@ -26,16 +26,16 @@ test('each face preserves its own image, crop, scale and opacity; rendering reje
 });
 test('front ridge is shared; both faces recede in opposite directions and fade only toward their far edges',()=>{
  const css=readFileSync(new URL('./phone-fold-widget.css',import.meta.url),'utf8');
- assert.match(css,/bottom:calc\(100% - var\(--fold-ridge\)\);transform-origin:50% 100%;transform:perspective\(var\(--fold-perspective\)\) rotateX\(var\(--fold-top-angle\)\)/);
- assert.match(css,/top:var\(--fold-ridge\);transform-origin:50% 0%;transform:perspective\(var\(--fold-perspective\)\) rotateX\(var\(--fold-front-negative\)\)/);
- assert.match(css,/right:calc\(100% - var\(--fold-ridge\)\);transform-origin:100% 50%;transform:perspective\(var\(--fold-perspective\)\) rotateY\(var\(--fold-top-negative\)\)/);
- assert.match(css,/left:var\(--fold-ridge\);transform-origin:0% 50%;transform:perspective\(var\(--fold-perspective\)\) rotateY\(var\(--fold-front-angle\)\)/);
+ assert.match(css,/bottom:50%;transform-origin:50% 100%;transform:perspective\(var\(--fold-perspective\)\) rotateX\(var\(--fold-top-angle\)\)/);
+ assert.match(css,/top:50%;transform-origin:50% 0%;transform:perspective\(var\(--fold-perspective\)\) rotateX\(var\(--fold-front-negative\)\)/);
+ assert.match(css,/right:50%;transform-origin:100% 50%;transform:perspective\(var\(--fold-perspective\)\) rotateY\(var\(--fold-top-negative\)\)/);
+ assert.match(css,/left:50%;transform-origin:0% 50%;transform:perspective\(var\(--fold-perspective\)\) rotateY\(var\(--fold-front-angle\)\)/);
  for(const dir of ['top','bottom','left','right'])assert.ok(css.includes('linear-gradient(to '+dir+',#000 var(--fold-fade-start),rgba(0,0,0,var(--fold-far-opacity)) 100%)'));
  assert.equal(normalizeFoldWidget({angle:45}).angle,90);
  assert.equal(normalizeFoldWidget({angle:15},'v').angle,90);
  const g=foldGeometry({});
  assert.equal(g.topAngle,70);assert.equal(g.frontAngle,20);
- assert.ok(g.frontReach>g.topReach*2.8,'front face is upright and substantially taller than foreshortened top');
+ assert.equal(g.ridge,50);assert.ok(Math.abs(g.frontReach-g.topReach)<1e-10);assert.ok(g.topDepth>g.frontDepth*3);
  assert.match(foldWidgetMarkup({angle:45}),/--fold-top-angle:70deg;--fold-top-negative:-70deg;--fold-front-angle:20deg;--fold-front-negative:-20deg/);
  for(const tilt of [12,20,32])for(const depth of [30,88,100]){
   const q=foldGeometry({viewTilt:tilt,depth}),rad=Math.PI/180;
@@ -45,7 +45,7 @@ test('front ridge is shared; both faces recede in opposite directions and fade o
   assert.ok(Math.abs(dot)<1e-10);
   assert.ok(q.ridge/100-q.topReach>=-1e-8);
   assert.ok(q.ridge/100+q.frontReach<=1+1e-8);
-  assert.ok(q.frontReach>q.topReach);
+  assert.equal(q.ridge,50);assert.ok(Math.abs(q.frontReach-q.topReach)<1e-10);assert.ok(q.topDepth<=3+1e-8);assert.ok(q.frontDepth<=3+1e-8);
  }
  assert.match(foldWidgetMarkup({fade:100}),/--fold-far-opacity:0/);
  assert.match(foldWidgetMarkup({fade:0}),/--fold-far-opacity:1/);
@@ -73,5 +73,5 @@ test('production library and editor wire both local photos, size changes and ori
  assert.match(html,/photo\('first','第一面/);assert.match(html,/photo\('second','第二面/);
  assert.match(html,/a\[picking\]\.photo=await readMomentPhoto/);assert.match(html,/api.renameWidgetAngle\(latest.widgetAngles,id,nextId\)/);
  assert.match(html,/beFoldWidgetTile.*beFoldWidgetEditor/);
- assert.match(html,/phone-fold-widget.css\?v=2/);assert.match(html,/折面夹角固定为 90°/);assert.doesNotMatch(html,/折面倾斜角度/);assert.match(html,/视角俯视程度/);
+ assert.match(html,/phone-fold-widget.css\?v=3/);assert.match(html,/折面夹角固定为 90°/);assert.doesNotMatch(html,/折面倾斜角度/);assert.match(html,/视角俯视程度/);assert.match(html,/折线始终位于正中央/);
 });

@@ -23,11 +23,15 @@ export function normalizeFoldWidget(value={},format='w'){
 // Camera tilt is separate from the dihedral angle. The top is a floor-like
 // surface and the lower face is nearly upright, not a symmetric V-shaped card.
 export function foldGeometry(value={}){
- const a=normalizeFoldWidget(value),frontAngle=a.viewTilt,topAngle=90-frontAngle,perspective=1.35,depth=a.depth/100;
- const project=angle=>{const theta=angle*Math.PI/180;return depth*Math.cos(theta)/(1+depth*Math.sin(theta)/perspective)};
- const topReach=project(topAngle),frontReach=project(frontAngle);
- const ridge=100*(1+topReach-frontReach)/2;
- return {topAngle,frontAngle,topReach,frontReach,ridge,perspective};
+ const a=normalizeFoldWidget(value),frontAngle=a.viewTilt,topAngle=90-frontAngle,perspective=2.2;
+ const radians=angle=>angle*Math.PI/180;
+ const project=(angle,depth)=>{const theta=radians(angle);return depth*Math.cos(theta)/(1+depth*Math.sin(theta)/perspective)};
+ // Equal *projected* reaches require unequal physical plane depths. Solve
+ // the projection backwards, with a finite limit for sharp grazing angles.
+ const reach=Math.min(.46*a.depth/100,project(topAngle,3),project(frontAngle,3));
+ const inverse=angle=>{const theta=radians(angle);return reach/(Math.cos(theta)-reach*Math.sin(theta)/perspective)};
+ const topDepth=inverse(topAngle),frontDepth=inverse(frontAngle);
+ return {topAngle,frontAngle,topDepth,frontDepth,topReach:project(topAngle,topDepth),frontReach:project(frontAngle,frontDepth),ridge:50,perspective};
 }
 // An original two-tone landscape placeholder makes the perspective legible without loading any media.
 function sample(index){
@@ -35,7 +39,7 @@ function sample(index){
 }
 export function foldWidgetMarkup(value,format='w'){
  const a=normalizeFoldWidget(value,format),g=foldGeometry(a);
- const props='--fold-top-angle:'+g.topAngle+'deg;--fold-top-negative:'+(-g.topAngle)+'deg;--fold-front-angle:'+g.frontAngle+'deg;--fold-front-negative:'+(-g.frontAngle)+'deg;--fold-ridge:'+g.ridge.toFixed(3)+'%;--fold-depth:'+a.depth+'%;--fold-width:'+a.width+'%;--fold-fade-start:'+a.fadeStart+'%;--fold-far-opacity:'+(1-a.fade/100)+';--fold-shade:'+a.shade+';--fold-crease:'+(a.shade*.65)+';--fold-shadow:'+a.shadow+';--fold-shadow-blur:'+a.shadowBlur+'px;--fold-shadow-offset:'+a.shadowOffset+'px';
+ const props='--fold-top-angle:'+g.topAngle+'deg;--fold-top-negative:'+(-g.topAngle)+'deg;--fold-front-angle:'+g.frontAngle+'deg;--fold-front-negative:'+(-g.frontAngle)+'deg;--fold-ridge:50%;--fold-top-depth:'+(g.topDepth*100).toFixed(5)+'%;--fold-front-depth:'+(g.frontDepth*100).toFixed(5)+'%;--fold-width:'+a.width+'%;--fold-fade-start:'+a.fadeStart+'%;--fold-far-opacity:'+(1-a.fade/100)+';--fold-shade:'+a.shade+';--fold-crease:'+(a.shade*.65)+';--fold-shadow:'+a.shadow+';--fold-shadow-blur:'+a.shadowBlur+'px;--fold-shadow-offset:'+a.shadowOffset+'px';
  const faces=[a.first,a.second].map((f,i)=>'<div class="beFoldFace beFoldFace'+(i+1)+'" style="--fold-photo-alpha:'+f.opacity+'"><div class="beFoldPhoto" style="transform:scale('+f.zoom+');transform-origin:'+f.x+'% '+f.y+'%">'+(f.photo?'<img src="'+f.photo+'" alt="" draggable="false" style="object-position:'+f.x+'% '+f.y+'%">':sample(i))+'</div></div>').join('');
  return '<div class="beFoldWidgetArt" data-fold-axis="'+a.axis+'" style="'+props+'"><div class="beFoldScene">'+faces+'</div></div>';
 }
