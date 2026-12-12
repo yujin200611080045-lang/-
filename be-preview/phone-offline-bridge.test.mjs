@@ -1,10 +1,10 @@
 import vm from 'node:vm';import fs from 'node:fs';import assert from 'node:assert/strict';
 import * as api from './phone-offline.mjs';
 const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8'),source=html.slice(html.indexOf('let beOfflineSelection='),html.indexOf('let beCognitiveSelection;'));
-let n=0,fail=false,malformed=false,prompts=[],writes=[],alerts=[];
+let n=0,fail=false,malformed=false,prompts=[],writes=[],alerts=[],online=[];
 const db={cards:[{id:'r1',name:'角色甲'},{id:'r2',name:'角色乙'}],masks:[{id:'m1',name:'面具甲',offlineRecords:[{id:'old'}]}],sharedWorldBook:[],cognitiveHub:null};
 const context=vm.createContext({db,view:'offlinechat',pending:false,shell:{querySelector:()=>null},window:{__beOffline:api,__beDesktop:{orderedWorldBookEntries:()=>[],worldBookContext:()=>({before:'',after:''})},__beCognitive:{CognitiveCore:{view:()=>({enabled:false})}}},uid:()=>String(++n),
- beRoleClock:()=>null,console,beSaveAppValue:async(m,k,v)=>{writes.push(k);m[k]=v},favoritesFor:m=>m.favorites??[],alert:m=>alerts.push(m),beCognitiveScope:(c,m)=>({roleId:c.id,maskId:m.id}),beCognitiveMaterials:()=>({}),beCognitivePreset:()=>({}),beCognitiveExperiment:()=>1,beCognitiveRelationship:()=>'',beCognitiveMemory:()=>[],chatPersonaContext:c=>c.name,publicChatIdentity:()=>'',experimentBusy:()=>context.pending?'聊天生成':'',
+ memoryWindow:()=>({recentHistory:online}),chatMessageModelContent:r=>r.content,beRoleClock:()=>null,console,beSaveAppValue:async(m,k,v)=>{writes.push(k);m[k]=v},favoritesFor:m=>m.favorites??[],alert:m=>alerts.push(m),beCognitiveScope:(c,m)=>({roleId:c.id,maskId:m.id}),beCognitiveMaterials:()=>({}),beCognitivePreset:()=>({}),beCognitiveExperiment:()=>1,beCognitiveRelationship:()=>'',beCognitiveMemory:()=>[],chatPersonaContext:c=>c.name,publicChatIdentity:()=>'',experimentBusy:()=>context.pending?'聊天生成':'',
  request:async(p,messages,kind,num,trace,opts)=>{prompts.push(messages);if(fail)throw Error('模拟失败');opts.metrics.finishReason='stop';if(malformed){malformed=false;return '第一段。\n\n第二段。'}return '【标题】\n雨夜\n【题头】\n窗外有雨。\n【正文】\n第一段。\n\n第二段。'}});
 vm.runInContext(source+'\nbeOfflinePage=()=>{};beOfflineSelection={cid:"r1",mid:"m1"};',context);
 await vm.runInContext('beOfflineSave(db.cards[0],db.masks[0],{range:{min:400,max:900},messages:[]})',context);
@@ -55,3 +55,41 @@ assert.ok(vm.runInContext('beOfflinePromptTraces.get(beOfflineTarget().key).leng
 vm.runInContext('beOfflineSelection={cid:"r2",mid:"m1"};',context);await vm.runInContext('beOfflineGenerate("另一角色")',context);
 assert.equal(db.masks[0].offlineThreads.r2.messages.length,2);assert.match(prompts.at(-1)[0].content,/800–1500 字/);assert.doesNotMatch(prompts.at(-1)[0].content,/独有文风规则/);assert.equal(db.masks[0].offlineRecords.length,1);assert.equal(context.pending,false);
 console.log('PASS: actual lab bridge with simulated storage and model, generation, retry, independent role settings and history, legacy retention');
+
+// Completed online context is read by actual offline generation, and the online assembly
+// helper reads only the same role/mask's offline episodes. Unfinished input never leaks.
+online=[{id:'online-q',role:'user',content:'我们约好周六去植物园',time:'2025-01-01'},{id:'online-a',role:'assistant',content:'我带相机去植物园',time:'2025-01-01'},{id:'online-pending',role:'user',content:'尚未回答的秘密',time:'2025-01-02'}];
+vm.runInContext('beOfflineSelection={cid:"r1",mid:"m1"};',context);
+await vm.runInContext('beOfflineGenerate("植物园见面")',context);
+assert.match(prompts.at(-1)[0].content,/此前线上交流/);
+assert.match(prompts.at(-1)[0].content,/我带相机去植物园/);
+assert.doesNotMatch(prompts.at(-1)[0].content,/尚未回答的秘密/);
+const readOnline=()=>vm.runInContext('beOnlineExperienceContext(db.cards[0],db.masks[0],"植物园",new Date())',context);
+assert.match(readOnline(),/植物园见面/);
+assert.match(readOnline(),/此前线下相处/);
+assert.doesNotMatch(vm.runInContext('beOnlineExperienceContext(db.cards[1],db.masks[0],"植物园",new Date())',context),/植物园见面/);
+assert.equal(vm.runInContext('beOnlineExperienceContext(db.cards[0],{id:"other"},"植物园",new Date())',context),'');
+const lastIndex=db.masks[0].offlineThreads.r1.messages.length-1;
+await vm.runInContext('beOfflineChangeReply('+lastIndex+',db.masks[0].offlineThreads.r1.messages['+lastIndex+'],"edit",{title:"独立题头标题",epigraph:"题头不能进入经历",content:"植物园里的兰花"})',context);
+assert.match(readOnline(),/植物园里的兰花/);assert.doesNotMatch(readOnline(),/题头不能进入经历/);
+await vm.runInContext('beOfflineChangeReply('+lastIndex+',db.masks[0].offlineThreads.r1.messages['+lastIndex+'],"delete")',context);
+assert.doesNotMatch(readOnline(),/植物园里的兰花/);
+await vm.runInContext('beOfflineGenerate("下次一起喝茶")',context);
+const rangeBefore=db.masks[0].offlineThreads.r1.range,presetBefore=db.masks[0].offlineThreads.r1.presetId;
+context.pending=true;assert.equal(await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],true)',context),false);context.pending=false;
+assert.equal(await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],true)',context),true);
+let cleared=db.masks[0].offlineThreads.r1;
+assert.equal(cleared.messages.length,0);assert.ok(cleared.remembered.length);
+assert.deepEqual(cleared.range,rangeBefore);assert.equal(cleared.presetId,presetBefore);
+assert.match(readOnline(),/下次一起喝茶/);
+assert.equal(vm.runInContext('beOfflinePromptTraces.has(beOfflineTarget().key)',context),false);
+await vm.runInContext('beOfflineGenerate("新的篇章")',context);
+assert.match(prompts.at(-1)[0].content,/此前线下相处/);
+assert.match(prompts.at(-1)[0].content,/下次一起喝茶/);
+assert.equal(await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],false)',context),true);
+cleared=db.masks[0].offlineThreads.r1;
+assert.equal(cleared.messages.length,0);assert.equal(cleared.remembered.length,0);assert.equal(readOnline(),'');
+assert.equal(db.masks[0].offlineThreads.r2.messages.length,2);assert.equal(db.masks[0].favorites.length,1);assert.equal(db.cognitiveHub,null);
+assert.match(html,/const sharedOffline=beOnlineExperienceContext/);
+assert.match(html,/data-offline-clear/);
+console.log('PASS: cross-mode context, source edits and deletion, history clear with retain/forget, role and mask isolation');

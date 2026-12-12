@@ -1,4 +1,4 @@
-// Offline prose sessions are independent from ordinary chat and scoped to one person and identity.
+// Offline transcripts remain independent; cross-mode memory is scoped to one person and identity.
 export const DEFAULT_OFFLINE_RANGE=Object.freeze({min:800,max:1500});
 export function validateOfflineRange(min,max){
  if(!Number.isSafeInteger(min)||!Number.isSafeInteger(max)||min<100||max>12000||max<min)throw Error('请输入 100–12000 之间的整数，且最大字数不得小于最小字数');
@@ -7,7 +7,67 @@ export function validateOfflineRange(min,max){
 export function offlineThread(threads,roleId){
  const t=threads&&Object.hasOwn(threads,roleId)?threads[roleId]:null;
  let range;try{range=validateOfflineRange(t?.range?.min,t?.range?.max)}catch{range={...DEFAULT_OFFLINE_RANGE}}
- return {range,presetId:typeof t?.presetId==='string'?t.presetId:'builtin-natural',messages:Array.isArray(t?.messages)?t.messages.filter(r=>r&&['user','assistant'].includes(r.role)&&typeof r.content==='string'):[]};
+ return {range,presetId:typeof t?.presetId==='string'?t.presetId:'builtin-natural',messages:Array.isArray(t?.messages)?t.messages.filter(r=>r&&['user','assistant'].includes(r.role)&&typeof r.content==='string'):[],remembered:normalizeOfflineMemory(t?.remembered)};
+}
+// Shared memories are source-linked excerpts, never synthetic chat messages or state deltas.
+const memoryExcerpt=(value,max)=>{
+ const text=String(value??'').trim();
+ if(text.length<=max)return text;
+ const first=Math.floor(max*.55)-10,last=max-first-17;
+ return text.slice(0,first)+'\n…（中间略）…\n'+text.slice(-last);
+};
+function normalizeOfflineMemory(rows){
+ return (Array.isArray(rows)?rows:[]).filter(row=>row&&typeof row.id==='string'&&typeof row.text==='string'&&row.text.trim()).map(row=>({id:row.id,time:typeof row.time==='string'?row.time:'',text:row.text,source:row.source==='online'?'online':'offline'}));
+}
+export function completedExperienceRows(messages,source='offline'){
+ const rows=[];let queued=[];
+ for(const row of messages??[]){
+  if(!row||typeof row.content!=='string')continue;
+  if(row.role==='user'){queued.push(row);continue}
+  if(row.role!=='assistant')continue;
+  if(!queued.length)continue;
+  const input=queued.map(r=>r.content).join('\n');queued=[];
+  if(row.truncated||row.action==='silent'||!row.content.trim())continue;
+  // Exclude title and epigraph: they are literary paratext, not observed experiences.
+  const text='对方：'+memoryExcerpt(input,600)+'\n'+(source==='offline'?'相处正文：':'自己的回复：')+memoryExcerpt(row.content,1800);
+  rows.push({id:source+':'+(row.id??(row.time||'legacy-'+rows.length+'-'+row.content.slice(0,40))),time:typeof row.time==='string'?row.time:'',text,source});
+ }
+ return rows;
+}
+export function offlineExperienceArchive(thread){
+ const merged=new Map();
+ for(const row of [...normalizeOfflineMemory(thread?.remembered),...completedExperienceRows(thread?.messages)])merged.set(row.id,row);
+ return [...merged.values()];
+}
+export function clearOfflineHistory(thread,remember){
+ return {...thread,messages:[],remembered:remember?offlineExperienceArchive(thread):[]};
+}
+function memoryTokens(text){
+ const tokens=new Set(),value=String(text??'').toLowerCase();
+ for(const word of value.match(/[a-z0-9]{2,}/g)??[])tokens.add(word);
+ for(const run of value.match(/[\p{Script=Han}]+/gu)??[])for(let i=0;i<run.length-1;i++)tokens.add(run.slice(i,i+2));
+ return tokens;
+}
+export function selectSharedExperiences(raw,query,{max=5,budget=5200}={}){
+ const rows=normalizeOfflineMemory(raw),tokens=memoryTokens(query),seen=new Set(),ranked=rows.map((row,i)=>{
+  let overlap=0;for(const token of memoryTokens(row.text))if(tokens.has(token))overlap++;
+  return {row,i,score:overlap};
+ });
+ // Always consider the latest completed experience, then retrieve relevant older experiences.
+ ranked.sort((a,b)=>b.score-a.score||b.i-a.i);
+ const latestBySource=new Map();for(const row of rows)latestBySource.set(row.source,row);
+ const order=[...Array.from(latestBySource.values()).map(row=>({row})),...ranked],out=[];let used=0;
+ for(const {row} of order){
+  if(out.length>=max||used>=budget)break;
+  if(seen.has(row.id))continue;seen.add(row.id);
+  const remaining=budget-used-100;if(remaining<200)break;
+  const text=memoryExcerpt(row.text,Math.min(1600,remaining));used+=text.length+100;out.push({...row,text});
+ }
+ return out;
+}
+export function sharedExperienceBlock(rows,query,options){
+ const selected=selectSharedExperiences(rows,query,options);
+ return selected.length?'【相关共同经历｜线上与线下】\n以下是以前已完成的互动原文摘录，不是本轮新消息。记录时间不一定是场景内时间；区分明确发生的行动、对方的说法和主观判断。仅在当前情境相关时自然使用；不把缺失或省略的内容当作事实。\n'+selected.map(row=>'【'+(row.source==='online'?'此前线上交流':'此前线下相处')+(row.time?' · 记录于 '+row.time:'')+'】\n'+row.text).join('\n\n'):'';
 }
 // CJK characters are counted individually; other scripts/digit sequences count as words.
 export function offlineWordCount(text){
@@ -179,7 +239,7 @@ export function offlineSceneAnchor(messages,fallback){
  const first=messages.find(r=>r.role==='user'&&Number.isFinite(Date.parse(r.time)));
  return first?new Date(first.time).toISOString():new Date(fallback).toISOString();
 }
-export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter='',relationship='',memory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,resolveRule=v=>v,exampleRandom=Math.random}){
+export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter='',relationship='',memory='',sharedMemory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,resolveRule=v=>v,exampleRandom=Math.random}){
  const {min,max}=validateOfflineRange(range.min,range.max);
  const selected=preset??offlineBuiltinPresets()[0],entries=selected.entries??[];
  const rules=phase=>entries.filter(e=>e.enabled&&e.phase===phase&&e.content.trim()).map(e=>'【'+e.name+'】\n'+resolveRule(e.content));
@@ -192,6 +252,7 @@ export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter=
   identity&&'【相处对象】\n'+identity,relationship&&'【当前关系】\n'+relationship,
   !context&&memory&&'【相关长期记忆，仅供理解背景】\n'+memory,
   context&&'【已有认知与相关记忆，仅供理解人物】\n'+JSON.stringify(context)+'\n主观认识、推测与已经确认的事实不同；不得据此替对方决定想法或意愿。',
+  sharedMemory,
   '【场景连续性】\n'+(sceneOngoing?'承接已发生的线下篇章中的时间、地点、在场人物、物品与尚未完成的行动；根据实际情节或对方明确提出的时间变化推进。现实时间流逝不自动推进当前场景。':'根据对方给出的场景开篇；没有明确时间时，可自然建立时间与地点，不强行补全未知信息。')+(!sceneOngoing&&sceneClock?'\n开场时间参考（明确的场景设定优先）：'+sceneClock:''),
   ...rules('writing'),
   examples.length&&'【文体例文｜仅供表达参考】\n阅读以下彼此独立的原文片段，体会作者的措辞、节奏、叙述与联想方式，按当前场景自然选择。不继承例文中的人物、情节、设定或原句，不把例文视为已发生的经历；无需解释参考过程。\n'+examples.map((r,i)=>'—— 例文 '+(i+1)+' ——\n'+r.content).join('\n\n')+'\n—— 例文结束 ——',
