@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {CognitiveCore as core} from './cognitive-core.mjs';
 const scope={roleId:'r',maskId:'m',branchId:'b'},a='2026-12-01T00:00:00Z',b='2026-12-01T00:01:00Z',c='2026-12-01T00:02:00Z';
 const delta={appraisal:'因共同经历感到开心',emotion_delta:[{label:'开心',delta:15,reason:'共同赏花'}],event_update:{importance:90,closed:true}};
-const offline=(id,when=a)=>({id:'event-'+id,offlineChapterId:id,source:'offline',time:when,witnessRoleId:'r',maskId:'m',branchId:'b',access:'participated',messageIds:['u-'+id,id],observed:[{actor:'mask',messageId:'u-'+id,text:'我喜欢兰花'},{actor:'role',messageId:id,text:'一起赏花真开心'}],audit:{parse:'ok'}});
+const offline=(id,when=a)=>({id:'event-'+id,offlineChapterId:id,source:'offline',time:when,witnessRoleId:'r',maskId:'m',branchId:'b',access:'participated',messageIds:['u-'+id,id],observed:[{actor:'mask',messageId:'u-'+id,text:'我喜欢兰花'},{actor:'role',messageId:id,text:'一起赏花真开心'}],audit:{parse:'ok',perceptionVersion:1}});
 const chat={id:'chat-event',source:'chat',time:b,chatIndex:1,replyId:'chat-a',messageIds:['chat-u','chat-a'],observed:[{actor:'mask',text:'回家吧'},{actor:'role',text:'好'}],audit:{parse:'ok'}};
 test('shared state, audit, scope, reflection, historical read, deduplication',()=>{
  let hub=core.enable(null,scope,true);
@@ -36,4 +36,12 @@ test('missing/invalid fast data stays as evidence without altering state; chat r
  assert.ok(core.reflectionPlan(hub,scope,true).sourceEventIds.includes('event-bad'));
  const rewound=core.rewind(hub,scope,1,c);
  assert.equal(core.view(rewound,scope).history[1].discarded,true);
+});
+test('legacy unclassified offline event remains in audit, not fresh reflection or observed context',()=>{
+ let hub=core.enable(null,scope,true);
+ const legacy={...offline('legacy'),audit:{parse:'ok'},observed:[{actor:'mask',text:'私下想法不应被重读'}]};
+ hub=core.commit(hub,scope,legacy,delta);
+ assert.equal(core.view(hub,scope).events.length,1);
+ assert.equal(core.reflectionPlan(hub,scope,true),null);
+ assert.equal(core.offlineContext(hub,scope,'私下想法',b,{}).recentSituations.length,0);
 });

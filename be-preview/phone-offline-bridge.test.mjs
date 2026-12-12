@@ -60,6 +60,7 @@ console.log('PASS: actual lab bridge with simulated storage and model, generatio
 // helper reads only the same role/mask's offline episodes. Unfinished input never leaks.
 online=[{id:'online-q',role:'user',content:'我们约好周六去植物园',time:'2025-01-01'},{id:'online-a',role:'assistant',content:'我带相机去植物园',time:'2025-01-01'},{id:'online-pending',role:'user',content:'尚未回答的秘密',time:'2025-01-02'}];
 vm.runInContext('beOfflineSelection={cid:"r1",mid:"m1"};',context);
+nextResponse='【标题】\n见面\n【题头】\n花\n【正文】\n他在植物园等待。\n【场景状态】\n'+JSON.stringify({current:'植物园',perceptions:[{source:'input',kind:'heard',quote:'植物园见面'},{source:'body',kind:'self',quote:'他在植物园等待'}]});
 await vm.runInContext('beOfflineGenerate("植物园见面")',context);
 assert.match(prompts.at(-1)[0].content,/此前线上交流/);
 assert.match(prompts.at(-1)[0].content,/我带相机去植物园/);
@@ -71,9 +72,10 @@ assert.doesNotMatch(vm.runInContext('beOnlineExperienceContext(db.cards[1],db.ma
 assert.equal(vm.runInContext('beOnlineExperienceContext(db.cards[0],{id:"other"},"植物园",new Date())',context),'');
 const lastIndex=db.masks[0].offlineThreads.r1.messages.length-1;
 await vm.runInContext('beOfflineChangeReply('+lastIndex+',db.masks[0].offlineThreads.r1.messages['+lastIndex+'],"edit",{title:"独立题头标题",epigraph:"题头不能进入经历",content:"植物园里的兰花"})',context);
-assert.match(readOnline(),/植物园里的兰花/);assert.doesNotMatch(readOnline(),/题头不能进入经历/);
+assert.doesNotMatch(readOnline(),/植物园里的兰花/);assert.doesNotMatch(readOnline(),/题头不能进入经历/);
 await vm.runInContext('beOfflineChangeReply('+lastIndex+',db.masks[0].offlineThreads.r1.messages['+lastIndex+'],"delete")',context);
 assert.doesNotMatch(readOnline(),/植物园里的兰花/);
+nextResponse='【标题】\n茶\n【题头】\n茶香。\n【正文】\n他点头。\n【场景状态】\n'+JSON.stringify({current:'约好喝茶',perceptions:[{source:'input',kind:'heard',quote:'下次一起喝茶'}]});
 await vm.runInContext('beOfflineGenerate("下次一起喝茶")',context);
 const rangeBefore=db.masks[0].offlineThreads.r1.range,presetBefore=db.masks[0].offlineThreads.r1.presetId;
 context.pending=true;assert.equal(await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],true)',context),false);context.pending=false;
@@ -151,8 +153,8 @@ context.save=async()=>{atomicWrites++;if(failAtomic)throw Error('模拟持久化
 db.cognitiveHub=core.enable(null,scope,true);
 db.masks[0].offlineThreads.r1={range:{min:400,max:900},messages:[]};
 vm.runInContext('beOfflineSelection={cid:"r1",mid:"m1"};',context);
-const cognition={appraisal:'对于相处感到开心',emotion_delta:[{label:'开心',delta:15,reason:'一起赏花'}],event_update:{importance:90,closed:true}};
-const reply=scene('他看着兰花笑了。',{current:'一起赏花',resolved:[],pending:[],cognition});
+const cognition={appraisal:'对于相处感到开心',appraisalEvidence:'他看着兰花笑了。',emotion_delta:[{label:'开心',delta:15,reason:'他看着兰花笑了。'}],event_update:{importance:90,closed:true}};
+const reply=scene('他看着兰花笑了。',{current:'一起赏花',resolved:[],pending:[],perceptions:[{source:'input',kind:'heard',quote:'一起看兰花'},{source:'body',kind:'self',quote:'他看着兰花笑了。'}],cognition});
 nextResponse=reply;
 const count=prompts.length;
 await vm.runInContext('beOfflineGenerate("一起看兰花")',context);
@@ -183,3 +185,19 @@ assert.equal(await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0
 assert.equal(core.view(db.cognitiveHub,scope).history.filter(r=>!r.invalidated).length,0);
 assert.deepEqual(core.view(db.cognitiveHub,scope).state.emotion,[]);
 console.log('PASS: real shared cognition, only one model call, atomic failure rollback, retain/forget');
+// Full production-path check: the manuscript is intact, but private text is not sent to the hub.
+const privateInput='我其实没有那么喜欢他，只是笑着答应了他的邀请。';
+nextResponse=scene('他听见答应后笑了。她心里打算离开。',{current:'邀请已答应',resolved:[],pending:[],perceptions:[
+ {source:'input',kind:'seen',quote:'没有那么喜欢他'},
+ {source:'input',kind:'seen',quote:'笑着答应了他的邀请'},
+ {source:'body',kind:'self',quote:'她心里打算离开'},
+ {source:'body',kind:'self',quote:'他听见答应后笑了。'}],
+ cognition:{appraisal:'觉得邀请被接受',appraisalEvidence:'笑着答应了他的邀请',emotion_delta:[{label:'开心',delta:7,reason:'笑着答应了他的邀请'}],event_update:{importance:30,closed:true}}});
+await vm.runInContext('beOfflineGenerate('+JSON.stringify(privateInput)+')',context);
+branch=core.view(db.cognitiveHub,scope);
+const observed=branch.events.at(-1).observed;
+assert.deepEqual(observed.map(r=>r.text),['笑着答应了他的邀请','他听见答应后笑了。']);
+assert.doesNotMatch(readOnline(),/没有那么喜欢|打算离开/);
+assert.match(db.masks[0].offlineThreads.r1.messages.at(-2).content,/没有那么喜欢/);
+assert.match(db.masks[0].offlineThreads.r1.messages.at(-1).content,/打算离开/);
+console.log('PASS: private thoughts remain readable but cannot enter online excerpts or shared cognition');

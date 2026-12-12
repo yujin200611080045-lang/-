@@ -151,3 +151,32 @@ assert.equal(offlineEventLedger(eventRows).closed[0].status,'resolved');
 assert.equal(offlineEventLedger(clearOfflineHistory({messages:eventRows},true).messages).active.length,0);
 assert.doesNotMatch(JSON.stringify(completedExperienceRows(eventRows)),/等待班次回答|\\"events\\"/);
 console.log('PASS: 20+ chapter event replay, stable IDs, literal current-turn evidence, update/close, history bounds and rollback');
+
+// Explicit private thoughts and fabricated quotes never cross the perception boundary.
+{
+ const {offlinePerceivedRows,offlineGroundedDelta,sharedExperienceBlock,offlineExperienceArchive}=await import('./phone-offline.mjs');
+ const input={id:'u',role:'user',content:'我其实没有那么喜欢他，只是笑着答应了他的邀请。“明天见。”'};
+ const chapter={id:'a',role:'assistant',content:'他点点头。她心里想着离开。',sceneState:{current:'告别',perceptions:[
+  {source:'input',kind:'seen',quote:'没有那么喜欢他'},
+  {source:'input',kind:'seen',quote:'笑着答应了他的邀请'},
+  {source:'input',kind:'heard',quote:'明天见。'},
+  {source:'input',kind:'heard',quote:'从未说过的秘密'},
+  {source:'body',kind:'self',quote:'她心里想着离开'},
+  {source:'body',kind:'self',quote:'他点点头。'}
+ ]}};
+ const observed=offlinePerceivedRows(chapter,[input]);
+ assert.deepEqual(observed.map(r=>r.text),['笑着答应了他的邀请','明天见。','他点点头。']);
+ const original=offlineExperienceArchive({messages:[input,chapter]});
+ assert.match(original[0].text,/没有那么喜欢他/);
+ const shared=sharedExperienceBlock(original,'邀请');
+ assert.match(shared,/笑着答应了他的邀请/);assert.match(shared,/明天见/);
+ assert.doesNotMatch(shared,/没有那么喜欢|想着离开|从未说过/);
+ assert.equal(sharedExperienceBlock([{id:'old',source:'offline',text:'旧篇私想'}],'私想'),'');
+ const delta={appraisal:'觉得对方愿意见面',appraisalEvidence:'明天见。',emotion_delta:[{label:'开心',delta:10,reason:'明天见。'},{label:'失落',delta:20,reason:'没有那么喜欢他'}],event_update:{importance:20,closed:true}};
+ assert.equal(offlineGroundedDelta(delta,observed).emotion_delta.length,1);
+ assert.equal(offlineGroundedDelta({...delta,appraisalEvidence:'没有那么喜欢他'},observed),undefined);
+ assert.equal(offlinePerceivedRows({...chapter,truncated:true},[input]).length,0);
+ assert.equal(offlinePerceivedRows({...chapter,sceneState:undefined},[input]).length,0);
+ assert.doesNotMatch(sharedExperienceBlock(offlineExperienceArchive({messages:invalidateOfflineSceneStates([input,chapter],1)}),'邀请'),/明天见/);
+}
+console.log('PASS: perception boundary, exact excerpts, private thoughts, unclassified history and evidence-gated cognition');
