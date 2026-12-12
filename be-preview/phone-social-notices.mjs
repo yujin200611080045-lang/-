@@ -15,17 +15,26 @@ export function startSocialNotices({shell,api,onUnauthorized}){
   }
  }
  function update(inbox){if(consent!==true)inbox=null;count=Math.max(0,Number(inbox?.total)||0);paint()}
- function setConsent(value){consent=!!(value?.enabled&&value?.allowed);consentEpoch++;last=0;if(!consent)update(null);else void refresh()}
+ function setConsent(value){consent=!!(value?.enabled&&value?.allowed);consentEpoch++;last=0;if(!consent)update(null);reschedule()}
  async function refresh(){
-  if(stopped||busy||consent===false||document.hidden||!shell.querySelector('.beDesktop')||Date.now()-last<60000)return;
+  if(stopped||busy||consent===false||document.hidden||!shell.querySelector('.beDesktop'))return;
+  if(Date.now()-last<60000){schedule();return}
   busy=true;last=Date.now();
   const epoch=consentEpoch;
-  try{if(consent===null){const value=await api('/social/preferences');if(epoch!==consentEpoch||stopped)return;consent=!!(value.enabled&&value.allowed);if(!consent){update(null);return}}const inbox=await api('/social/inbox');if(epoch===consentEpoch&&!stopped)update(inbox)}catch(e){if(e.status===401)onUnauthorized?.();else if(e.status===403&&epoch===consentEpoch)setConsent(null)}finally{busy=false}
+  try{if(consent===null){const value=await api('/social/preferences');if(epoch!==consentEpoch||stopped)return;consent=!!(value.enabled&&value.allowed);if(!consent){update(null);return}}const inbox=await api('/social/inbox');if(epoch===consentEpoch&&!stopped)update(inbox)}catch(e){if(e.status===401)onUnauthorized?.();else if(e.status===403&&epoch===consentEpoch)setConsent(null)}finally{busy=false;schedule()}
  }
- const visible=()=>{if(!document.hidden){paint();void refresh()}};
- const observer=new MutationObserver(()=>{paint();void refresh()});
+ function schedule(){
+  clearTimeout(timer);timer=0;
+  if(stopped||busy||consent===false||document.hidden||!shell.querySelector('.beDesktop'))return;
+  timer=setTimeout(()=>{timer=0;void refresh()},Math.max(0,60000-(Date.now()-last)));
+ }
+ function reschedule(){
+  if(!document.hidden&&shell.querySelector('.beDesktop'))paint();
+  schedule();
+ }
+ const observer=new MutationObserver(reschedule);
  observer.observe(shell,{childList:true});
- document.addEventListener('visibilitychange',visible);
- timer=setInterval(visible,60000);visible();
- return {update,paint,setConsent,stop(){stopped=true;clearInterval(timer);observer.disconnect();document.removeEventListener('visibilitychange',visible);style.remove()}};
+ document.addEventListener('visibilitychange',reschedule);
+ reschedule();
+ return {update,paint,setConsent,stop(){stopped=true;clearTimeout(timer);observer.disconnect();document.removeEventListener('visibilitychange',reschedule);style.remove()}};
 }

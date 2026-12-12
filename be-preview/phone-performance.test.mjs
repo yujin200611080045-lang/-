@@ -10,7 +10,7 @@ function clock(){
  return {tasks,setTimeout(fn,delay){const id=++next;tasks.set(id,{fn,delay});return id},clearTimeout(id){tasks.delete(id)}};
 }
 test('desktop clock schedules only while visible at minute boundary, cancels on leaving',()=>{
- const c=clock(),context=vm.createContext({...c,Date:{now:()=>120012},beHomeClockTimer:0,view:'home',document:{hidden:false,addEventListener(){}},beHomeClock(){context.draws++},draws:0});
+ const c=clock(),context=vm.createContext({...c,Date:{now:()=>120012},beHomeClockTimer:0,view:'home',document:{hidden:false,documentElement:{toggleAttribute(){}},addEventListener(){}},beHomeClock(){context.draws++},draws:0});
  vm.runInContext(slice(html,'function beScheduleHomeClock(){','function beHomePlaceholder'),context);
  vm.runInContext('beScheduleHomeClock()',context);
  assert.equal(context.draws,1);assert.equal(c.tasks.size,1);
@@ -37,7 +37,7 @@ test('generation timer is active only for visible running notice and stops immed
 });
 test('local saves remain immediate; repeated snapshots coalesce and identical saved data does not upload twice',async()=>{
  const c=clock(),uploads=[],saved=[];
- const ctx=vm.createContext({...c,window:{},row:{raw:'initial',dirty:false,cloudRev:0},pending:0,tail:Promise.resolve(),syncTimer:undefined,syncJob:undefined,bothEdited:false,lastSyncAt:0,Date,
+ const ctx=vm.createContext({...c,window:{},row:{raw:'initial',dirty:false,cloudRev:0},pending:0,tail:Promise.resolve(),syncTimer:undefined,syncJob:undefined,bothEdited:false,lastSyncAt:0,Date,localOnly:false,dataPending:0,backupBusy:false,upgradeInProgress:false,syncTooLarge:false,
   saveRow:async row=>{saved.push(row.raw);return row},cloudCopy:x=>x,api:async(path,o)=>{if(o?.method==='PUT')uploads.push(o.raw);return {revision:uploads.length}},report(){},location:{},setToken(){}});
  vm.runInContext(slice(boot,'async function enqueue(','async function resolveConflict'),ctx);
  vm.runInContext(slice(boot,'window.__bePersist=','window.addEventListener(\'storage\''),ctx);
@@ -52,4 +52,14 @@ test('local saves remain immediate; repeated snapshots coalesce and identical sa
  assert.equal([...c.tasks.values()][0].delay,5000);assert.deepEqual(uploads,['c']);
  ctx.window.__beAppBusy=()=>false;await vm.runInContext('sync()',ctx);
  assert.deepEqual(uploads,['c','d']);
+});
+test('automatic reflection timer cancels on background and resumes without replaying missed ticks',()=>{
+ const c=clock(),events=new Map();
+ const ctx=vm.createContext({...c,document:{hidden:false,addEventListener:(n,f)=>events.set(n,f)},window:{__beCognitive:true},beReflectionRunning:false,experimentBusy:()=>false,view:'home',card:()=>({id:'r'}),mask:()=>({id:'m'}),beCognitiveScope:()=>({}),beReflectCognition:async()=>{ctx.calls++},calls:0,console});
+ vm.runInContext(slice(html,'let beReflectionTimer=0;','function beCognitivePage(){'),ctx);
+ assert.equal(c.tasks.size,1);
+ ctx.document.hidden=true;events.get('visibilitychange')();assert.equal(c.tasks.size,0);
+ ctx.document.hidden=false;events.get('visibilitychange')();assert.equal(c.tasks.size,1);assert.equal(ctx.calls,0);
+ const [id,job]=[...c.tasks.entries()][0];c.tasks.delete(id);job.fn();
+ assert.equal(ctx.calls,1);assert.equal(c.tasks.size,1);
 });

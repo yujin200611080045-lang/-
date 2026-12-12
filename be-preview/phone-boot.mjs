@@ -1,5 +1,6 @@
+import {patchChatRows} from './chat-row-patch.mjs?v=1';
 import {backupLimit,createBackup,readBackup,readArchives,restoreArchives,portableMain} from './phone-backup.mjs?v=1';
-import {createSnapshotPacker} from './phone-save-pack.mjs?v=1';
+import {createSnapshotPacker} from './phone-save-pack.mjs?v=2';
 import * as chatRepeat from './chat-repeat-guard.mjs?v=2';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=1';
 import {mountImageSettings} from './phone-image-settings.mjs?v=1';
@@ -8,7 +9,7 @@ import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as snowflake from './phone-snowflake.mjs?v=1';
 
 import * as socialCognition from './phone-social-cognition.mjs?v=1';
-import {startSocialNotices} from './phone-social-notices.mjs?v=2';
+import {startSocialNotices} from './phone-social-notices.mjs?v=3';
 import * as offline from './phone-offline.mjs?v=1';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=2';
@@ -21,7 +22,7 @@ import * as memorySummary from './memory-summary.mjs?v=3';
 import {initializationMessages} from './cognitive-initialization.mjs?v=3';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=41';
 import {mountCognitiveHub} from './cognitive-hub.mjs?v=34';
-import * as chatContrast from './chat-contrast.mjs?v=14';
+import * as chatContrast from './chat-contrast.mjs?v=15';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
 import * as desktop from './phone-desktop.mjs?v=39';
@@ -32,6 +33,7 @@ import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=2';
 import { createPhoneWeather } from './phone-weather.mjs?v=03';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=11';
 
+window.__bePatchChatRows=patchChatRows;
 window.__beCoupleMeals=coupleMeals;
 window.__bePeaceApple=peaceApple;
 window.__beSnowflake=snowflake;
@@ -404,7 +406,9 @@ try {
  const foregroundSync=()=>{if(!document.hidden&&!bothEdited&&Date.now()-lastSyncAt>=15000)void sync()};
  window.addEventListener('focus',foregroundSync);
  document.addEventListener('visibilitychange',foregroundSync);
- window.setInterval(foregroundSync,60000);
+ let foregroundTimer=0;
+ function scheduleForegroundSync(){clearTimeout(foregroundTimer);foregroundTimer=0;if(!document.hidden)foregroundTimer=setTimeout(()=>{foregroundSync();scheduleForegroundSync()},60000)}
+ document.addEventListener('visibilitychange',scheduleForegroundSync);scheduleForegroundSync();
  window.addEventListener('beforeunload',e=>{if(pending||dataPending||backupBusy){e.preventDefault();e.returnValue=''}});
 
  let scriptError;

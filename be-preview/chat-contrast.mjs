@@ -178,7 +178,7 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
 
   function update() {
     frame = 0;
-    if (disposed || !page.isConnected || !samplingReady) return;
+    if (disposed || document.hidden || !page.isConnected || !samplingReady) return;
     lastUpdate = performance.now();
     const area = scroller.getBoundingClientRect();
     const viewport = root.getBoundingClientRect();
@@ -260,7 +260,7 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
   }
 
   function schedule() {
-    if (disposed || timer || frame) return;
+    if (disposed || document.hidden || timer || frame) return;
     timer = setTimeout(() => {
       timer = 0;
       frame = requestAnimationFrame(update);
@@ -306,14 +306,20 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
   });
 
   function refresh() {
-    for (const element of transcript) intersection.unobserve(element);
-    visible.clear();
-    transcript = [...page.querySelectorAll('.chatBubbleInk, .chatTimeInk, .chatGiftCard')];
-    for (const element of transcript) intersection.observe(element);
+    const next = new Set(page.querySelectorAll('.chatBubbleInk, .chatTimeInk, .chatGiftCard'));
+    const old = new Set(transcript);
+    for (const element of old) if (!next.has(element)) { intersection.unobserve(element); visible.delete(element); }
+    for (const element of next) if (!old.has(element)) intersection.observe(element);
+    transcript = [...next];
     syncScrollability();
     schedule();
   }
 
+  function visibilityChanged(){
+    if(document.hidden){clearTimeout(timer);cancelAnimationFrame(frame);timer=frame=0}
+    else schedule();
+  }
+  document.addEventListener('visibilitychange', visibilityChanged);
   refresh();
   return {
     refresh,
@@ -324,6 +330,7 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
       resize.disconnect();
       intersection.disconnect();
       scroller.removeEventListener('scroll', schedule);
+      document.removeEventListener('visibilitychange', visibilityChanged);
     },
   };
 }
