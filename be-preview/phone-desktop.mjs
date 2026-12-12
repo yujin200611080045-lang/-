@@ -54,8 +54,26 @@ function normalizeMountainColors(input){
 }
 
 
+export const photoTileFormats=Object.freeze({
+ h:{name:'双格照片',label:'横向 · 2 × 1',span:[2,1]},
+ v:{name:'双格照片',label:'竖向 · 1 × 2',span:[1,2]},
+ w:{name:'横幅照片',label:'横向 · 4 × 2',span:[4,2]},
+ t:{name:'竖幅照片',label:'竖向 · 2 × 3',span:[2,3]},
+ s:{name:'方形照片',label:'方形 · 2 × 2',span:[2,2]},
+});
+export function photoTileDefault(format){
+ return ['w','t','s'].includes(format)?{style:'soft',radius:0,opacity:.32,blur:18,offset:9,imageAlpha:1}:{};
+}
+export function desktopGridMetrics(width,height,ids,gap=10){
+ const minRows=Math.max(2,...ids.filter(id=>typeof id==='string').map(id=>desktopSpan(id)[1]));
+ const nominal=Math.max(1,(width-gap*3)/4);
+ const cell=minRows>2?Math.min(nominal,Math.max(1,(height-gap*(minRows-1))/minRows)):nominal;
+ return {gap,cell,rows:Math.max(minRows,Math.floor((height+gap)/(cell+gap)+1e-6))};
+}
 export function desktopSpan(id){
- return id.startsWith('floatingprofile-')?[4,2]:id.startsWith('terrarium-l-')?[4,4]:id.startsWith('terrarium-s-')?[2,2]:id.startsWith('photo-h-')?[2,1]:id.startsWith('photo-v-')?[1,2]:id.startsWith('strip-')?[4,1]:appIds.includes(id)?[1,1]:id.startsWith('candy-')||id.startsWith('snowflake-')||id.startsWith('peaceapple-')||id==='weatherorb'||id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
+ const photo=typeof id==='string'&&id.match(/^photo-([hvwts])-/);
+ if(photo)return [...photoTileFormats[photo[1]].span];
+ return id.startsWith('floatingprofile-')?[4,2]:id.startsWith('terrarium-l-')?[4,4]:id.startsWith('terrarium-s-')?[2,2]:id.startsWith('strip-')?[4,1]:appIds.includes(id)?[1,1]:id.startsWith('candy-')||id.startsWith('snowflake-')||id.startsWith('peaceapple-')||id==='weatherorb'||id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
 }
 export function gridFits(items,p,rows){
  return p.row>=0&&p.col>=0&&p.col+p.cols<=4&&p.row+p.rows<=rows&&!items.some(q=>q.id!==p.id&&p.row<q.row+q.rows&&q.row<p.row+p.rows&&p.col<q.col+q.cols&&q.col<p.col+p.cols);
@@ -102,7 +120,7 @@ export function normalizeWeatherEffect(v){
 export function normalizeDesktop(input){
  const candyIds=Object.keys(input?.candies||{}).filter(id=>/^candy-[a-z0-9]+$/.test(id));
  const stripIds=Object.keys(input?.strips||{}).filter(id=>/^strip-[a-z0-9]+$/.test(id));
- const photoIds=Object.keys(input?.photos||{}).filter(id=>/^photo-[hv]-[a-z0-9]+$/.test(id));
+ const photoIds=Object.keys(input?.photos||{}).filter(id=>/^photo-[hvwts]-[a-z0-9]+$/.test(id));
  const snowflakeIds=Object.keys(input?.snowflakes||{}).filter(id=>/^snowflake-[a-z0-9]+$/.test(id));
  const appleIds=Object.keys(input?.peaceApples||{}).filter(id=>/^peaceapple-[a-z0-9]+$/.test(id));
  const terrariumIds=Object.keys(input?.terrariums||{}).filter(id=>/^terrarium-[sl]-[a-z0-9]+$/.test(id));
@@ -342,10 +360,8 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  }
  function fit(source){
   const width=grids[0].clientWidth,height=viewport.clientHeight;if(!width||!height)return;
-  gap=10;cell=(width-gap*3)/4;
-  if([...tiles.keys()].some(id=>id?.startsWith('terrarium-l-')))cell=Math.min(cell,Math.max(1,(height-gap*3)/4));
-  // Keep square cells; on short screens use horizontal overflow pages.
-  rows=Math.max([...tiles.keys()].some(id=>id?.startsWith('terrarium-l-'))?4:2,Math.floor((height+gap)/(cell+gap)+1e-6));
+  // The tallest installed component must fit at least one page, even on short screens.
+  ({gap,cell,rows}=desktopGridMetrics(width,height,[...tiles.keys()]));
   const next=[],used=new Set();
   for(const q of source){
    if(!tiles.has(q.id)||dockIds.includes(q.id)||used.has(q.id))continue;
