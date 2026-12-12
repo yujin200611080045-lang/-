@@ -318,7 +318,7 @@ export function offlineEventLedger(messages){
 export function invalidateOfflineSceneStates(messages,from){
  return messages.map((row,i)=>{if(i<from||!Object.hasOwn(row,'sceneState'))return row;const {sceneState,...rest}=row;return rest});
 }
-export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter='',relationship='',memory='',sharedMemory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,resolveRule=v=>v,exampleRandom=Math.random}){
+export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter='',relationship='',memory='',sharedMemory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,commitCognition=false,resolveRule=v=>v,exampleRandom=Math.random}){
  const {min,max}=validateOfflineRange(range.min,range.max);
  const selected=preset??offlineBuiltinPresets()[0],entries=selected.entries??[];
  const rules=phase=>entries.filter(e=>e.enabled&&e.phase===phase&&e.content.trim()).map(e=>'【'+e.name+'】\n'+resolveRule(e.content));
@@ -341,21 +341,22 @@ export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter=
   sceneOngoing&&(ledger.active.length||ledger.closed.length||ledger.recentResolved.length)&&'【因果记录｜沿用已成立的事件】\n'+JSON.stringify({active:ledger.active,closed:ledger.closed,recentResolved:ledger.recentResolved})+'\n未结事项保持原 ID，直到确有变化或结束；触发条件不是必须发生的剧情，没有触发不必提起。已结事项仅在新的具体诱因下产生新后果，不重演。'+(ledger.hasGap?' 部分旧篇没有状态记录；如与实际正文或最新输入冲突，以正文和输入为准。':''),
   '【篇章要求】\n尊重相处对象的自主性，不代写其未给出的动作、台词、感受或想法；不把猜测当事实，不编造已经确认的关系承诺。保持完整段落。正文目标 '+min+'–'+max+' 字（标题与题头不计入，中文汉字、英文单词计数）；自然展开，不重复填充。'+(reroll?' 本次从同一前文重新构思，采用新的表达与贴合人物的细节。':''),
   '【每篇格式】\n先输出三个文章标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，沿用未变化的已知状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"],"pending":["篇末仍在进行的动作"],"events":{"open":[{"origin":"本轮实际发生的起因","pending":"尚未兑现的后果","trigger":"可观察的触发条件","evidence":"本轮输入或正文的一小段原文"}],"change":[{"id":"既有事件的原ID","status":"update / resolved / cancelled 三选一","pending":"仅 update 时可填写变化后的事项","trigger":"仅 update 时可填写变化后的触发条件","evidence":"本轮输入或正文的一小段原文"}]}}。事件只记录实际发生的起因及有依据的未结后果；无变化则 events 两个数组均为空，不重列旧事项。结束或取消须有本轮原文证据。不强行设置伏笔，最多新增4项、同时保留24项，优先保留重要事项。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。'
+  ,commitCognition&&'【本篇即时认知变化】同一场景状态 JSON 中增加 cognition 对象，依据本轮输入与实际正文，仅记录角色在本篇结束后的主观理解与即时变化。格式：{"appraisal":"简短主观理解","emotion_delta":[{"label":"继承已有标签","delta":0,"reason":"原文依据"}],"motivation_delta":[{"label":"已有或必要新标签","delta":0,"reason":"原文依据","horizon":"immediate"}],"event_update":{"importance":0,"closed":true}}。增量以本轮已有认知为基线，范围 -30 至 30；没有变化可用空数组，importance 为 0 至 100。长期心境、关系、信念及记忆交给原有反思机制。不要重复累计旧篇变化，不把旁白中的猜测当成对方事实，不创造额外情节。该对象只用于状态提交，不属于正文。'
  ].filter(Boolean).join('\n\n');
  return [{role:'system',content:system},...offlineHistory(messages)];
 }
 // Strictly validate the three sections so a malformed answer never appears as a finished chapter.
-export function offlineResult(text,range,finishReason){
+export function offlineResult(text,range,finishReason,{commitCognition=false}={}){
  const raw=typeof text==='string'?text.trim():'';
  if(!raw)throw Error('没有收到正文，请稍后再试');
  const marker=raw.match(/\r?\n【场景状态】[ \t]*\r?\n?/);
- let sceneState=null,article=raw;
- if(marker){article=raw.slice(0,marker.index).trimEnd();if(finishReason!=='length'){try{sceneState=normalizeOfflineSceneState(JSON.parse(raw.slice(marker.index+marker[0].length).trim()))}catch{}}}
+ let sceneState=null,cognitiveDelta,article=raw;
+ if(marker){article=raw.slice(0,marker.index).trimEnd();if(finishReason!=='length'){try{const parsed=JSON.parse(raw.slice(marker.index+marker[0].length).trim());sceneState=normalizeOfflineSceneState(parsed);if(commitCognition&&sceneState&&parsed.cognition&&typeof parsed.cognition==='object'&&!Array.isArray(parsed.cognition))cognitiveDelta=parsed.cognition}catch{}}}
  const match=article.match(/^【标题】[ \t]*\r?\n?([\s\S]+?)\r?\n【题头】[ \t]*\r?\n?([\s\S]+?)\r?\n【正文】[ \t]*\r?\n?([\s\S]+)$/);
  if(!match||!match.slice(1).every(part=>part.trim()))throw Error('本篇缺少标题、题头或正文，请重试');
  const [,title,epigraph,content]=match.map(part=>part.trim());
  const words=offlineWordCount(content);
- return {title,epigraph,content,words,outOfRange:words<range.min||words>range.max,truncated:finishReason==='length',...(sceneState?{sceneState}:{})};
+ return {title,epigraph,content,words,outOfRange:words<range.min||words>range.max,truncated:finishReason==='length',...(sceneState?{sceneState}:{}),...(cognitiveDelta?{cognitiveDelta}:{})};
 }
 // Keep punctuation and text intact; only direct dialogue gets a separate font.
 export function offlineProse(text){

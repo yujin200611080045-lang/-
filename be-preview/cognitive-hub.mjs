@@ -1,6 +1,6 @@
 import {lifeContext} from './cognitive-life.mjs?v=1';
 import {otherCategories} from './cognitive-other.mjs?v=5';
-import {CognitiveCore} from './cognitive-core.mjs?v=43';
+import {CognitiveCore} from './cognitive-core.mjs?v=44';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -214,7 +214,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
      .flatMap(([label,rows])=>rows.map(change=>node('p',label+' · '+change.label+' '+(change.delta>0?'+':'')+change.delta+' · '+change.reason)));
     const audit=e.audit;
     const status=row.needsRecompute?' · 待重新计算':row.replacedBy?' · 已重算':row.invalidated?' · 已撤销':audit?.commit==='skipped'?' · 状态未更新':'';
-    item.append(node('summary','V'+row.version+' · '+(e.source==='chat'?'聊天':e.source==='reflection'?'经验反思':e.source)+' · '+date(e.time)+status),
+    item.append(node('summary','V'+row.version+' · '+(e.source==='chat'?'聊天':e.source==='reflection'?'经验反思':e.source==='offline'?'线下相处':e.source)+' · '+date(e.time)+status),
      node('p','事件 '+e.id+(e.closed?' · 已结束':' · 进行中')),
      ...e.observed.map(fact=>node('p',(fact.actor==='role'?role.name:fact.actor==='mask'?mask.name:'转述')+'：'+fact.text)),
      node('p','主观理解：'+(e.understanding||empty)),

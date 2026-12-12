@@ -55,6 +55,28 @@ function checkpointFor(branch,state){
  const count=branch.history.slice(latest+1).filter(row=>!row.invalidated&&!row.discarded&&row.applied!==false).length;
  return latest<0||count+1>=CHECKPOINT_INTERVAL?{snapshot:state}:{checkpoint:'event-replay'};
 }
+// Reconstruct only accepted events; never use a snapshot that could include a removed event.
+function rebuildCognitiveState(branch,history,initialization=branch.initialization){
+ const events=new Map(branch.events.map(e=>[e.id,e]));
+ let state=presetState(initialization);
+ for(const row of history){
+  if(row.invalidated||row.discarded||row.applied===false||row.version<=(initialization?.version??0))continue;
+  const e=events.get(row.eventId);
+  if(e&&(!e.audit||e.audit.commit==='applied'))state=updateState(e.evolutionVersion>=4?withBaselines(state,initialization):state,e);
+ }
+ return state;
+}
+function invalidateOfflineBranch(branch,chapterIds,time){
+ const ids=chapterIds===null?null:new Set(chapterIds),first=branch.history.findIndex(r=>!r.invalidated&&r.offlineChapterId&&(ids===null||ids.has(r.offlineChapterId)));
+ if(first<0)return branch;
+ const history=branch.history.map((r,i)=>{
+  if(i<first||r.invalidated)return r;
+  if(r.offlineChapterId||r.reflection)return {...r,invalidated:time,discarded:true,needsRecompute:false};
+  if(r.replyId&&Number.isInteger(r.chatIndex))return {...r,invalidated:time,needsRecompute:true};
+  return r;
+ }).map((r,i)=>i>=first&&r.snapshot?{...r,snapshot:undefined}:r);
+ return {...branch,version:branch.version+1,history,state:rebuildCognitiveState(branch,history)};
+}
 export const StateHistory={
  rewind(branch,index,time,{removedReplyIds=[]}={}){
   const removed=new Set(removedReplyIds);
@@ -66,8 +88,8 @@ export const StateHistory={
   const history=branch.history.map((row,i)=>{
    if(removed.has(row.replyId)&&(!row.invalidated||row.needsRecompute))
     return {...row,invalidated:row.invalidated??time,needsRecompute:false,discarded:true};
-   if(first>=0&&i>=first&&!row.invalidated&&row.chatIndex!=null)
-    return {...row,invalidated:time,needsRecompute:!row.reflection,...(row.reflection?{discarded:true}:{})};
+   if(first>=0&&i>=first&&!row.invalidated&&(row.chatIndex!=null||row.offlineChapterId||row.reflection))
+    return {...row,invalidated:time,needsRecompute:!row.reflection&&!row.offlineChapterId,...(row.reflection||row.offlineChapterId?{discarded:true}:{})};
    return row;
   });
   if(first<0&&baseline===branch.initialization&&history.every((row,index)=>row===branch.history[index]))return branch;
@@ -81,7 +103,7 @@ export const StateHistory={
    if(event&&(!event.audit||event.audit.commit==='applied'))state=updateState(event.evolutionVersion>=4?withBaselines(state,baseline):state,event);
   }
   return {...branch,initialization:baseline,version:branch.version+1,state,
-   history:baseline===branch.initialization?history:history.map(row=>row.snapshot?{...row,snapshot:undefined}:row)};
+   history:history.map((row,i)=>row.snapshot&&(baseline!==branch.initialization||first>=0&&i>=first)?{...row,snapshot:undefined}:row)};
  },
 };
 function changes(value,motivation=false){
@@ -288,9 +310,9 @@ function experienceCandidates(state,pool,sections,query,memoryExtras=[]){
 function recentSituations(branch,when){
  const events=new Map(branch.events.map(e=>[e.id,e]));
  return branch.history.filter(row=>!row.invalidated&&!row.discarded).flatMap(row=>{
-  const e=events.get(row.eventId);if(e?.source!=='chat'||Date.parse(e.time)>Date.parse(when))return [];
+  const e=events.get(row.eventId);if(!e||!(e.source==='chat'||e.source==='offline'&&row.offlineChapterId)||Date.parse(e.time)>Date.parse(when))return [];
   const situation=e.behaviorDecision?.situation;
-  return [{id:e.id,time:e.time,elapsedMinutes:Math.max(0,Math.round((Date.parse(when)-Date.parse(e.time))/60000)),
+  return [{id:e.id,time:e.time,...(e.source==='offline'?{source:'offline'}:{}),elapsedMinutes:Math.max(0,Math.round((Date.parse(when)-Date.parse(e.time))/60000)),
    user:text(e.observed.filter(r=>r.actor==='mask').map(r=>r.text).join('\n'),220),role:text(e.observed.filter(r=>r.actor==='role').map(r=>r.text).join('\n'),220),
    fastAnalysis:row.applied===false?'missing':'applied',interpretation:situation?.status==='observed'?text(situation.interpretation,150):'',uncertainty:text(situation?.uncertainty,120),
    finalAppraisal:row.applied===false?'':text(e.understanding,150),revision:row.applied===false?'':text(e.appraisalRevision,120)}];
@@ -505,7 +527,7 @@ function reflectionCoverage(branch){
  const feedback=new Map(reflections.flatMap(e=>(e.behaviorFeedback??[]).map(f=>[f.sourceEventId,f])));
  const eligible=live.flatMap(row=>{
   const e=events.get(row.eventId);
-  return e&&(e.source==='chat'&&Number.isInteger(row.chatIndex)||row.applied!==false&&e.source==='homestead'&&e.homeActivity?.result==='completed'&&e.importance>=65)?[{row,e}]:[];
+  return e&&(e.source==='chat'&&Number.isInteger(row.chatIndex)||e.source==='offline'&&row.offlineChapterId||row.applied!==false&&e.source==='homestead'&&e.homeActivity?.result==='completed'&&e.importance>=65)?[{row,e}]:[];
  });
  const pending=eligible.filter(({e})=>!integrated.has(e.id));
  const needsBehavior=e=>behaviorEligible(e)&&(!feedback.has(e.id)||hasUser(e)&&!feedback.get(e.id).strategyAssessment);
@@ -516,7 +538,8 @@ function reflectionPlan(branch,force=false,now=null,maxBatch=10,requestedRepair=
  const batchLimit=Number.isInteger(maxBatch)?limit(maxBatch,1,10):10;
  const {events,live,reflections,integrated,selfReviewed,pending,repair,needsBehavior}=reflectionCoverage(branch);
  if(!branch.enabled||branch.history.some(row=>row.needsRecompute))return null;
- const history=live.filter(row=>events.get(row.eventId)?.source==='chat'&&Number.isInteger(row.chatIndex));
+ const history=live.filter(row=>events.get(row.eventId)?.source==='chat'&&Number.isInteger(row.chatIndex)||events.get(row.eventId)?.source==='offline'&&row.offlineChapterId);
+ const lastChatIndex=history.findLast(row=>Number.isInteger(row.chatIndex))?.chatIndex??null;
  const sampleHistory=rows=>rows.length<=18?rows:Array.from({length:18},(_,i)=>rows[Math.floor(i*(rows.length-1)/17)]);
  const reviewed=new Set(branch.state.otherReviewedEventIds??[]),unreviewed=history.filter(row=>!reviewed.has(row.eventId)&&otherEvidence([events.get(row.eventId)]).length);
  const repairIdle=now!=null&&history.length&&now-Date.parse(events.get(history.at(-1).eventId).time)>=10*60000;
@@ -533,13 +556,13 @@ function reflectionPlan(branch,force=false,now=null,maxBatch=10,requestedRepair=
    return {reviewOnly:true,batchLimit,version:branch.version,sourceEventIds:[],reviewEventIds:batch.map(({e})=>e.id),
     requiredBehaviorIds,requiredSelfReview:batch.some(({e})=>!selfReviewed.has(e.id)),requiredSelfIds:batch.filter(({e})=>!selfReviewed.has(e.id)).map(({e})=>e.id),
     otherEvidence:[],otherProfile:[],beliefs:[],prior:{},
-    chatIndex:history.at(-1)?.chatIndex??null,lastTime:history.length?events.get(history.at(-1).eventId).time:batch.at(-1).e.time,
+    chatIndex:lastChatIndex,lastTime:history.length?events.get(history.at(-1).eventId).time:batch.at(-1).e.time,
     events:batch.map(({e})=>reflectionMaterial(e))};
   }
   if(pending.length||requestedRepair||(!force&&!repairIdle)||!unreviewed.length)return null;
   const materials=otherEvidence(unreviewed.slice(0,Math.min(18,batchLimit*2)).map(row=>events.get(row.eventId)));
   if(!materials.length)return null;
-  return {otherOnly:true,batchLimit,version:branch.version,sourceEventIds:[],events:[],otherEvidence:materials,otherProfile:(branch.state.otherProfile??[]).filter(row=>row.status!=='resolved').map(({id,category,topic,text,kind,confidence,status})=>({id,category,topic,text,kind,confidence,status})),chatIndex:history.at(-1).chatIndex,lastTime:events.get(history.at(-1).eventId).time,beliefs:[],prior:{}};
+  return {otherOnly:true,batchLimit,version:branch.version,sourceEventIds:[],events:[],otherEvidence:materials,otherProfile:(branch.state.otherProfile??[]).filter(row=>row.status!=='resolved').map(({id,category,topic,text,kind,confidence,status})=>({id,category,topic,text,kind,confidence,status})),chatIndex:lastChatIndex,lastTime:events.get(history.at(-1).eventId).time,beliefs:[],prior:{}};
  }
  const batch=[];
  for(const item of pending){
@@ -552,7 +575,7 @@ function reflectionPlan(branch,force=false,now=null,maxBatch=10,requestedRepair=
  if(!force&&!ready)return null;
  const old=unreviewed.map(row=>events.get(row.eventId)).filter(e=>!batch.some(({e:b})=>b.id===e.id));
  const sample=sampleHistory(old);
- const otherMaterials=otherEvidence([...sample,...batch.map(({e})=>e).filter(e=>e.source==='chat'&&!reviewed.has(e.id))]);
+ const otherMaterials=otherEvidence([...sample,...batch.map(({e})=>e).filter(e=>['chat','offline'].includes(e.source)&&!reviewed.has(e.id))]);
  return {version:branch.version,batchLimit,sourceEventIds:batch.map(({e})=>e.id),otherEvidence:otherMaterials,otherProfile:(branch.state.otherProfile??[]).filter(row=>row.status!=='resolved').slice(-100).map(({id,category,topic,text,kind,confidence,status})=>({id,category,topic,text,kind,confidence,status})),
   chatIndex:batch.some(({row})=>Number.isInteger(row.chatIndex))?Math.max(...batch.filter(({row})=>Number.isInteger(row.chatIndex)).map(({row})=>row.chatIndex)):null,
   lastTime:pending.at(-1).e.time,
@@ -807,7 +830,7 @@ export const CognitiveCore={
  reflectionPlan(hub,scope,force=false,now=null,maxBatch=10){return reflectionPlan(StateStore.read(hub,scope),force,now,maxBatch)},
  reflectionProgress(hub,scope){
   const c=reflectionCoverage(StateStore.read(hub,scope));
-  return {pending:c.pending.length,processed:c.integrated.size,repairPending:c.repair.length,fastRecovered:c.eligible.filter(({row,e})=>row.applied!==false&&e.audit?.cognitiveRecovery?.status==='recovered').length,missingFast:c.eligible.filter(({row,e})=>row.applied===false&&e.source==='chat').length,recovered:c.eligible.filter(({row,e})=>row.applied===false&&c.integrated.has(e.id)).length};
+  return {pending:c.pending.length,processed:c.integrated.size,repairPending:c.repair.length,fastRecovered:c.eligible.filter(({row,e})=>row.applied!==false&&e.audit?.cognitiveRecovery?.status==='recovered').length,missingFast:c.eligible.filter(({row,e})=>row.applied===false&&['chat','offline'].includes(e.source)).length,recovered:c.eligible.filter(({row,e})=>row.applied===false&&c.integrated.has(e.id)).length};
  },
  commitReflection(hub,scope,plan,{id,time,raw,apiCalls=1}){
   const branch=StateStore.read(hub,scope),current=reflectionPlan(branch,true,null,plan.batchLimit,plan.reviewOnly===true);
@@ -862,6 +885,19 @@ export const CognitiveCore={
  replayContext(hub,scope,query,when,materials){
   const context=CognitiveContextBuilder.build(StateStore.read(hub,scope),query,when,materials);const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
  },
+ offlineContext(hub,scope,query,when,materials,{historical=false,chapterId}={}){
+  if(!historical)return this.replayContext(hub,scope,query,when,materials);
+  const branch=StateStore.read(hub,scope),cutoff=Date.parse(when),byId=new Map(branch.events.map(e=>[e.id,e]));
+  const first=chapterId?branch.history.findIndex(r=>!r.invalidated&&r.offlineChapterId===chapterId):-1;
+  const history=branch.history.filter((r,i)=>(first<0||i<first)&&Date.parse(byId.get(r.eventId)?.time)<=cutoff);
+  const initialization=branch.initialization&&Date.parse(branch.initialization.time)<=cutoff?branch.initialization:undefined;
+  const state=rebuildCognitiveState(branch,history,initialization??null),past={...branch,history,initialization,state};
+  return this.replayContext(StateStore.write(hub,scope,past),scope,query,when,materials);
+ },
+ invalidateOffline(hub,scope,chapterIds,time=new Date().toISOString()){
+  const branch=StateStore.read(hub,scope),next=invalidateOfflineBranch(branch,chapterIds,time);
+  return next===branch?hub:StateStore.write(hub,scope,next);
+ },
  instruction(hub,scope,query,when,index){return this.prepare(hub,scope,query,when,index)?.instruction??''},
  rewind(hub,scope,index,time=new Date().toISOString(),options){
   const branch=StateStore.read(hub,scope),next=StateHistory.rewind(branch,index,time,options);
@@ -876,6 +912,7 @@ export const CognitiveCore={
    if(branch.history.some(row=>!row.invalidated&&row.replyId===input.replyId))return hub;
   }else if(!approvedSources.has(input.source)||!['participated','observed','told'].includes(input.access)
    ||input.witnessRoleId!==scope.roleId||input.branchId!==scope.branchId||input.maskId!==scope.maskId)return hub;
+  if(input.offlineChapterId!==undefined&&(input.source!=='offline'||!text(input.offlineChapterId,100)||!messageIds.includes(input.offlineChapterId)||branch.history.some(r=>!r.invalidated&&r.offlineChapterId===input.offlineChapterId)))return hub;
   const observed=(Array.isArray(input.observed)?input.observed:[]).slice(-24).flatMap(row=>{
    if(!object(row)||!['role','mask','reported'].includes(row.actor)||!text(row.text,2000))return [];
    return [{actor:row.actor,text:text(row.text,2000),...(messageIds.includes(row.messageId)?{messageId:row.messageId}:{})}];
@@ -883,7 +920,7 @@ export const CognitiveCore={
   if(!observed.length)return hub;
   const audit=input.audit?{...input.audit}:null;
   let validated={};
-  try{if(delta)validated=input.source==='chat'?validateFastDelta(delta):validateDelta(delta);else if(input.source==='chat'&&audit?.parse==='ok')throw Error('认知数据为空')}
+  try{if(delta)validated=input.source==='chat'||input.offlineChapterId?validateFastDelta(delta):validateDelta(delta);else if((input.source==='chat'||input.offlineChapterId)&&audit?.parse==='ok')throw Error('认知数据为空')}
   catch(error){
    if(!audit)throw error;
    Object.assign(audit,{parse:'invalid',error:error.message});
@@ -921,7 +958,7 @@ export const CognitiveCore={
   const lifeUpdate=applied&&input.source==='chat'?(input.replay?originalEvent?.lifeUpdate:validated.life_update):undefined;
   if(lifeUpdate)validated.life_update=lifeUpdate;else delete validated.life_update;
   const event={...(lifeUpdate?{lifeUpdate,...(originalEvent?{lifeSourceId:originalEvent.lifeSourceId??originalEvent.id}:{})}:{}),evolutionVersion:branch.settings.evolutionVersion,id:input.id,source:input.source,time:input.time,participants:[scope.roleId,scope.maskId],
-   branchId:scope.branchId,...(input.source==='chat'&&!input.replay&&audit?.context?.behaviorDecision?{behaviorDecision:audit.context.behaviorDecision}:{}),...(input.source==='homestead'&&input.homeActivity?.result==='completed'?{homeActivity:input.homeActivity}:{}),observed,explicitSignals,beliefOps:validated.belief_ops??[],understanding:validated.appraisal??null,appraisalRevision:validated.appraisal_revision??null,messageIds,
+   branchId:scope.branchId,...(input.offlineChapterId?{offlineChapterId:input.offlineChapterId}:{}),...(input.source==='chat'&&!input.replay&&audit?.context?.behaviorDecision?{behaviorDecision:audit.context.behaviorDecision}:{}),...(input.source==='homestead'&&input.homeActivity?.result==='completed'?{homeActivity:input.homeActivity}:{}),observed,explicitSignals,beliefOps:validated.belief_ops??[],understanding:validated.appraisal??null,appraisalRevision:validated.appraisal_revision??null,messageIds,
    memory:validated.memory_candidate?input.id:null,memoryCandidate:validated.memory_candidate??null,
    selfCandidate:validated.self_cognition_candidate??null,emotion:validated.emotion_delta??[],mood:validated.mood_delta??[],
    relationship:validated.relationship_delta??[],motivation:validated.motivation_delta??[],
@@ -944,7 +981,7 @@ export const CognitiveCore={
   }
   const history=branch.history.map(row=>row.needsRecompute&&row.replyId===input.replyId?
    {...row,needsRecompute:false,...(applied?{replacedBy:event.id}:{discarded:true})}:row);
-  history.push({eventId:event.id,version,chatIndex:input.chatIndex??null,replyId:input.replyId??null,applied,
+  history.push({eventId:event.id,version,...(input.offlineChapterId?{offlineChapterId:input.offlineChapterId}:{}),chatIndex:input.chatIndex??null,replyId:input.replyId??null,applied,
    ...(applied?checkpointFor(branch,state):{}),queues:applied?Reflection.plan(event):[],invalidated:null,needsRecompute:false});
   return StateStore.write(hub,scope,{...branch,state,events,history,version});
  },
