@@ -1,3 +1,4 @@
+import {createModelTasks} from './phone-model-tasks.mjs?v=1';
 import {createHistoryIndex} from './phone-history-index.mjs?v=1';
 import {createImageValidator} from './phone-image-cache.mjs?v=1';
 import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=1';
@@ -24,7 +25,7 @@ import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCogni
 import * as memorySummary from './memory-summary.mjs?v=3';
 import {initializationMessages} from './cognitive-initialization.mjs?v=3';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=41';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=34';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=35';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
@@ -37,6 +38,8 @@ import { createPhoneWeather } from './phone-weather.mjs?v=03';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=11';
 
 window.__beHistoryIndex=createHistoryIndex();
+window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundReady:()=>window.__beModelBackgroundReady?.()??true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__beModelTasks.cancelAutomatic('页面已进入后台');else window.__beModelTasks.wake()});
 window.__beImageValid=createImageValidator();
 window.__bePatchChatRows=patchChatRows;
 window.__beCoupleMeals=coupleMeals;
@@ -110,7 +113,7 @@ try {
   finally{pending--}
  }
  function busy(){
-  return backupBusy||dataPending>0||pending>0||window.__beAppBusy?.();
+  return backupBusy||dataPending>0||pending>0||window.__beModelTasks?.active()||window.__beAppBusy?.();
  }
  function schedule(delay=3000){
   if(upgradeInProgress||syncTooLarge)return;

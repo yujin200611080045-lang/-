@@ -128,6 +128,8 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    let state='等待经历',message='暂无新的有效事件。',tone='idle';
    if(r.runtime?.state==='running'){
     state='正在反思';message='正在整合 '+r.runtime.count+' 个事件，等待模型返回…';tone='running';
+   }else if(r.runtime?.state==='deferred'&&r.enabled&&r.pending){
+    state='自动反思已暂缓';message='已让位给当前操作，原经历保留；可手动反思或等待下一次空闲检查。';
    }else if(r.runtime?.state==='failed'){
     state='反思未完成';message=(r.runtime.error||'请求失败')+' · 可重试';tone='error';
    }else if(!r.enabled){state='认知实验已关闭';message='开启后可继续反思。'}
