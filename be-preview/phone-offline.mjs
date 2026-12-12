@@ -239,11 +239,25 @@ export function offlineSceneAnchor(messages,fallback){
  const first=messages.find(r=>r.role==='user'&&Number.isFinite(Date.parse(r.time)));
  return first?new Date(first.time).toISOString():new Date(fallback).toISOString();
 }
+// A compact end-of-chapter snapshot travels alongside the prose, never inside its visible body.
+export function normalizeOfflineSceneState(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return null;
+ const current=clean(value.current,500);if(!current)return null;
+ const items=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'&&x.trim()).slice(0,5).map(x=>clean(x,180)):[];
+ return {current,resolved:items(value.resolved),pending:items(value.pending)};
+}
+export function offlinePreviousSceneState(messages){
+ const previous=(messages??[]).findLast(row=>row.role==='assistant');
+ return previous&&!previous.truncated?normalizeOfflineSceneState(previous.sceneState):null;
+}
+export function invalidateOfflineSceneStates(messages,from){
+ return messages.map((row,i)=>{if(i<from||!Object.hasOwn(row,'sceneState'))return row;const {sceneState,...rest}=row;return rest});
+}
 export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter='',relationship='',memory='',sharedMemory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,resolveRule=v=>v,exampleRandom=Math.random}){
  const {min,max}=validateOfflineRange(range.min,range.max);
  const selected=preset??offlineBuiltinPresets()[0],entries=selected.entries??[];
  const rules=phase=>entries.filter(e=>e.enabled&&e.phase===phase&&e.content.trim()).map(e=>'【'+e.name+'】\n'+resolveRule(e.content));
- const sceneOngoing=messages.some(row=>row.role==='assistant');
+ const sceneOngoing=messages.some(row=>row.role==='assistant'),previousScene=offlinePreviousSceneState(messages);
  const context=offlineCognition(cognition);
  const examples=selected.examplesEnabled===false?[]:selectOfflineExamples(selected.examples,exampleRandom);
  const system=[
@@ -253,12 +267,13 @@ export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter=
   !context&&memory&&'【相关长期记忆，仅供理解背景】\n'+memory,
   context&&'【已有认知与相关记忆，仅供理解人物】\n'+JSON.stringify(context)+'\n主观认识、推测与已经确认的事实不同；不得据此替对方决定想法或意愿。',
   sharedMemory,
-  '【场景连续性】\n'+(sceneOngoing?'承接已发生的线下篇章中的时间、地点、在场人物、物品与尚未完成的行动；根据实际情节或对方明确提出的时间变化推进。现实时间流逝不自动推进当前场景。':'根据对方给出的场景开篇；没有明确时间时，可自然建立时间与地点，不强行补全未知信息。')+(!sceneOngoing&&sceneClock?'\n开场时间参考（明确的场景设定优先）：'+sceneClock:''),
+  '【场景连续性】\n'+(sceneOngoing?'承接上篇结束时的时间、地点、行动和人物状态。最新输入补充或推进该状态；不是重新触发上篇。已经完成、缓解、克制或中止的反应不重新上演，除非本轮出现新的具体诱因；可以保留余绪，也可以自然变化。根据情节推进，现实时间流逝不自动推进当前场景。':'根据对方给出的场景开篇；没有明确时间时，可自然建立时间与地点，不强行补全未知信息。')+(!sceneOngoing&&sceneClock?'\n开场时间参考（明确的场景设定优先）：'+sceneClock:''),
   ...rules('writing'),
   examples.length&&'【文体例文｜仅供表达参考】\n阅读以下彼此独立的原文片段，体会作者的措辞、节奏、叙述与联想方式，按当前场景自然选择。不继承例文中的人物、情节、设定或原句，不把例文视为已发生的经历；无需解释参考过程。\n'+examples.map((r,i)=>'—— 例文 '+(i+1)+' ——\n'+r.content).join('\n\n')+'\n—— 例文结束 ——',
   '【叙事视角】\n'+(OFFLINE_POV[selected.pov]??OFFLINE_POV.third)+(selected.pov==='custom'&&selected.povText?'\n'+resolveRule(selected.povText):'')+'\n本轮选择的人称为准，旧篇章仅提供已经发生的事实，不要求沿用旧人称。',
+  previousScene&&'【上篇结束时的场景状态】\n'+JSON.stringify(previousScene)+'\n这是承接点而非需要逐项重现的情节；以最新输入和实际前文为准。',
   '【篇章要求】\n尊重相处对象的自主性，不代写其未给出的动作、台词、感受或想法；不把猜测当事实，不编造已经确认的关系承诺。保持完整段落。正文目标 '+min+'–'+max+' 字（标题与题头不计入，中文汉字、英文单词计数）；自然展开，不重复填充。'+(reroll?' 本次从同一前文重新构思，采用新的表达与贴合人物的细节。':''),
-  '【每篇格式】\n依次输出以下三个独立标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。不要输出其他格式标记。'
+  '【每篇格式】\n依次输出以下三个独立标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"] ,"pending":["仍未完成的行动或未解决事项"]}。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。'
  ].filter(Boolean).join('\n\n');
  return [{role:'system',content:system},...offlineHistory(messages)];
 }
@@ -266,11 +281,14 @@ export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter=
 export function offlineResult(text,range,finishReason){
  const raw=typeof text==='string'?text.trim():'';
  if(!raw)throw Error('没有收到正文，请稍后再试');
- const match=raw.match(/^【标题】[ \t]*\r?\n?([\s\S]+?)\r?\n【题头】[ \t]*\r?\n?([\s\S]+?)\r?\n【正文】[ \t]*\r?\n?([\s\S]+)$/);
+ const marker=raw.match(/\r?\n【场景状态】[ \t]*\r?\n?/);
+ let sceneState=null,article=raw;
+ if(marker){article=raw.slice(0,marker.index).trimEnd();if(finishReason!=='length'){try{sceneState=normalizeOfflineSceneState(JSON.parse(raw.slice(marker.index+marker[0].length).trim()))}catch{}}}
+ const match=article.match(/^【标题】[ \t]*\r?\n?([\s\S]+?)\r?\n【题头】[ \t]*\r?\n?([\s\S]+?)\r?\n【正文】[ \t]*\r?\n?([\s\S]+)$/);
  if(!match||!match.slice(1).every(part=>part.trim()))throw Error('本篇缺少标题、题头或正文，请重试');
  const [,title,epigraph,content]=match.map(part=>part.trim());
  const words=offlineWordCount(content);
- return {title,epigraph,content,words,outOfRange:words<range.min||words>range.max,truncated:finishReason==='length'};
+ return {title,epigraph,content,words,outOfRange:words<range.min||words>range.max,truncated:finishReason==='length',...(sceneState?{sceneState}:{})};
 }
 // Keep punctuation and text intact; only direct dialogue gets a separate font.
 export function offlineProse(text){

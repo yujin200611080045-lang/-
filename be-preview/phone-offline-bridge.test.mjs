@@ -1,11 +1,11 @@
 import vm from 'node:vm';import fs from 'node:fs';import assert from 'node:assert/strict';
 import * as api from './phone-offline.mjs';
 const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8'),source=html.slice(html.indexOf('let beOfflineSelection='),html.indexOf('let beCognitiveSelection;'));
-let n=0,fail=false,malformed=false,prompts=[],writes=[],alerts=[],online=[];
+let n=0,fail=false,malformed=false,prompts=[],writes=[],alerts=[],online=[],nextResponse=null;
 const db={cards:[{id:'r1',name:'角色甲'},{id:'r2',name:'角色乙'}],masks:[{id:'m1',name:'面具甲',offlineRecords:[{id:'old'}]}],sharedWorldBook:[],cognitiveHub:null};
 const context=vm.createContext({db,view:'offlinechat',pending:false,shell:{querySelector:()=>null},window:{__beOffline:api,__beDesktop:{orderedWorldBookEntries:()=>[],worldBookContext:()=>({before:'',after:''})},__beCognitive:{CognitiveCore:{view:()=>({enabled:false})}}},uid:()=>String(++n),
  memoryWindow:()=>({recentHistory:online}),chatMessageModelContent:r=>r.content,beRoleClock:()=>null,console,beSaveAppValue:async(m,k,v)=>{writes.push(k);m[k]=v},favoritesFor:m=>m.favorites??[],alert:m=>alerts.push(m),beCognitiveScope:(c,m)=>({roleId:c.id,maskId:m.id}),beCognitiveMaterials:()=>({}),beCognitivePreset:()=>({}),beCognitiveExperiment:()=>1,beCognitiveRelationship:()=>'',beCognitiveMemory:()=>[],chatPersonaContext:c=>c.name,publicChatIdentity:()=>'',experimentBusy:()=>context.pending?'聊天生成':'',
- request:async(p,messages,kind,num,trace,opts)=>{prompts.push(messages);if(fail)throw Error('模拟失败');opts.metrics.finishReason='stop';if(malformed){malformed=false;return '第一段。\n\n第二段。'}return '【标题】\n雨夜\n【题头】\n窗外有雨。\n【正文】\n第一段。\n\n第二段。'}});
+ request:async(p,messages,kind,num,trace,opts)=>{prompts.push(messages);if(fail)throw Error('模拟失败');opts.metrics.finishReason='stop';if(nextResponse!==null){const response=nextResponse;nextResponse=null;return response}if(malformed){malformed=false;return '第一段。\n\n第二段。'}return '【标题】\n雨夜\n【题头】\n窗外有雨。\n【正文】\n第一段。\n\n第二段。'}});
 vm.runInContext(source+'\nbeOfflinePage=()=>{};beOfflineSelection={cid:"r1",mid:"m1"};',context);
 await vm.runInContext('beOfflineSave(db.cards[0],db.masks[0],{range:{min:400,max:900},messages:[]})',context);
 await vm.runInContext('beOfflineGenerate("场景一")',context);
@@ -93,3 +93,24 @@ assert.equal(db.masks[0].offlineThreads.r2.messages.length,2);assert.equal(db.ma
 assert.match(html,/const sharedOffline=beOnlineExperienceContext/);
 assert.match(html,/data-offline-clear/);
 console.log('PASS: cross-mode context, source edits and deletion, history clear with retain/forget, role and mask isolation');
+
+// New chapters carry only the preceding accepted scene state. Metadata is not in memory, favorites or visible text.
+const scene=(body,state)=>'【标题】\n夜\n【题头】\n静静地。\n【正文】\n'+body+'\n【场景状态】\n'+JSON.stringify(state);
+nextResponse=scene('他终于放下了手里的杯子，情绪逐渐平复。',{current:'杯子已放下，心情平静',resolved:['结束此前的焦躁'],pending:['把杯子洗净']});
+await vm.runInContext('beOfflineGenerate("我去休息")',context);
+let firstState=db.masks[0].offlineThreads.r1.messages.at(-1);
+assert.equal(firstState.sceneState.current,'杯子已放下，心情平静');
+assert.doesNotMatch(firstState.content,/场景状态/);
+nextResponse=scene('他洗完杯子，关了灯。',{current:'客厅灯已关',resolved:['杯子已洗净'],pending:[]});
+await vm.runInContext('beOfflineGenerate("我已经睡着了")',context);
+assert.match(prompts.at(-1)[0].content,/结束此前的焦躁/);
+assert.equal(db.masks[0].offlineThreads.r1.messages.at(-1).sceneState.current,'客厅灯已关');
+assert.doesNotMatch(readOnline(),/场景状态/);
+await vm.runInContext('beOfflineChangeReply(1,db.masks[0].offlineThreads.r1.messages[1],"edit",{title:"夜",epigraph:"静静地。",content:"他把杯子放进柜子里。"})',context);
+assert.equal(db.masks[0].offlineThreads.r1.messages.at(-1).sceneState,undefined);
+nextResponse=scene('他坐回了沙发。',{current:'坐在沙发上',resolved:[],pending:[]});
+await vm.runInContext('beOfflineGenerate(null,1,db.masks[0].offlineThreads.r1.messages[1])',context);
+assert.doesNotMatch(prompts.at(-1)[0].content,/客厅灯已关/);
+assert.equal(db.masks[0].offlineThreads.r1.messages[1].sceneState.current,'坐在沙发上');
+assert.equal(db.masks[0].offlineThreads.r1.messages.at(-1).sceneState,undefined);
+console.log('PASS: accepted scene state is carried into next actual request, rerolls/edits invalidate stale state');

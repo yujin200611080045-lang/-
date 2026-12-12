@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {DEFAULT_OFFLINE_RANGE,validateOfflineRange,offlineThread,offlineWordCount,offlineHistory,offlinePrompt,offlineResult,offlineProse,offlineBuiltinPresets,offlinePresets,resolveOfflinePreset,cloneOfflinePreset,normalizeOfflinePreset,offlinePresetExport,moveOfflineEntry,offlineCognition,offlineSceneAnchor,selectOfflineExamples,normalizeOfflineExamples} from './phone-offline.mjs';
+import {DEFAULT_OFFLINE_RANGE,validateOfflineRange,offlineThread,offlineWordCount,offlineHistory,offlinePrompt,offlineResult,offlineProse,offlineBuiltinPresets,offlinePresets,resolveOfflinePreset,cloneOfflinePreset,normalizeOfflinePreset,offlinePresetExport,moveOfflineEntry,offlineCognition,offlineSceneAnchor,selectOfflineExamples,normalizeOfflineExamples,offlinePreviousSceneState,invalidateOfflineSceneStates} from './phone-offline.mjs';
 assert.deepEqual(offlineThread({},'a').range,DEFAULT_OFFLINE_RANGE);
 assert.deepEqual(validateOfflineRange(500,2300),{min:500,max:2300});
 assert.throws(()=>validateOfflineRange(900,300),/最大字数/);
@@ -89,3 +89,28 @@ assert.match(originalPrompt[0].content,/去角犀牛/);
 assert.equal(originalPrompt.at(-1).content,'继续。');
 assert.equal(resolveOfflinePreset([],'missing').id,'builtin-natural');
 console.log('PASS: approved built-in corpus, selectable preset, duplicate editing isolation and unchanged default');
+
+// State metadata remains separate from visible prose and can be carried without an extra model call.
+const snapshot={current:'客人熟睡，房间灯已关闭，人物已经平静下来。',resolved:['已经道过晚安','已按下焦躁'],pending:['早上一起吃饭']};
+const plain='【标题】\n夜\n【题头】\n灯灭了。\n【正文】\n他关了灯，回到客厅。';
+const stateResult=offlineResult(plain+'\n【场景状态】\n'+JSON.stringify(snapshot),DEFAULT_OFFLINE_RANGE,'stop');
+assert.equal(stateResult.content,'他关了灯，回到客厅。');
+assert.deepEqual(stateResult.sceneState,snapshot);
+const bad=offlineResult(plain+'\n【场景状态】\n{invalid',DEFAULT_OFFLINE_RANGE,'stop');
+assert.equal(bad.content,stateResult.content);assert.equal(bad.sceneState,undefined);
+const clipped=offlineResult(plain+'\n【场景状态】\n'+JSON.stringify(snapshot),DEFAULT_OFFLINE_RANGE,'length');
+assert.equal(clipped.sceneState,undefined);assert.equal(clipped.truncated,true);
+const stateMessages=[{role:'user',content:'我要休息了'},{role:'assistant',...stateResult},{role:'user',content:'我已经睡着了'}];
+const continuation=offlinePrompt({messages:stateMessages});
+assert.match(continuation[0].content,/已经完成、缓解、克制或中止的反应不重新上演/);
+assert.match(continuation[0].content,/上篇结束时的场景状态/);
+assert.match(continuation[0].content,/已按下焦躁/);
+assert.equal(continuation[2].content,stateResult.content);
+assert.equal(continuation.at(-1).content,'我已经睡着了');
+assert.equal(offlinePreviousSceneState([{...stateMessages[1]},{role:'assistant',content:'编辑后的正文'}]),null);
+const invalidated=invalidateOfflineSceneStates(stateMessages,1);
+assert.equal(invalidated[1].sceneState,undefined);
+assert.equal(stateMessages[1].sceneState.current,snapshot.current);
+assert.equal(invalidated[0],stateMessages[0]);
+assert.doesNotMatch(offlinePrompt({messages:invalidated})[0].content,/上篇结束时的场景状态/);
+console.log('PASS: scene state extraction, continuity, malformed/partial output, historical invalidation and clean prose');
