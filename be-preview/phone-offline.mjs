@@ -49,6 +49,38 @@ const clean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
 export function offlineBuiltinPresets(){
  return STYLES.map(([id,name,style])=>({schema:OFFLINE_PRESET_SCHEMA,id:'builtin-'+id,name,builtin:true,pov:'third',povText:'',entries:BASE_RULES.map(e=>({...e,content:e.id==='style'?style:e.content}))}));
 }
+// Optional original prose excerpts are kept in editable presets, not shipped in built-ins.
+export const OFFLINE_EXAMPLE_LIMIT=40;
+export const OFFLINE_EXAMPLE_COUNT=5;
+export const OFFLINE_EXAMPLE_CHARS=1200;
+export function normalizeOfflineExamples(raw){
+ const rows=[],seen=new Set();
+ for(const item of Array.isArray(raw)?raw.slice(0,OFFLINE_EXAMPLE_LIMIT):[]){
+  const content=clean(item?.content,24000),id=clean(item?.id,120),name=clean(item?.name,80);
+  if(!id||!name||!content||seen.has(content)||rows.some(r=>r.id===id))continue;
+  seen.add(content);rows.push({id,name,content,enabled:item.enabled!==false});
+ }
+ return rows;
+}
+export function selectOfflineExamples(raw,random=Math.random){
+ const pool=normalizeOfflineExamples(raw).filter(r=>r.enabled),picked=[];
+ while(pool.length&&picked.length<OFFLINE_EXAMPLE_COUNT){
+  const index=Math.min(pool.length-1,Math.max(0,Math.floor(random()*pool.length)));
+  const [row]=pool.splice(index,1);
+  // Choose a contiguous excerpt at a paragraph boundary; avoid stitching unrelated fragments.
+  const starts=[0,...Array.from(row.content.matchAll(/\r?\n+/g),m=>m.index+m[0].length)].filter(i=>row.content.length-i>=Math.min(500,row.content.length));
+  const start=row.content.length<=OFFLINE_EXAMPLE_CHARS?0:(starts[Math.min(starts.length-1,Math.floor(random()*starts.length))]??0);
+  let content=row.content.slice(start,start+OFFLINE_EXAMPLE_CHARS);
+  if(start+content.length<row.content.length){
+   const paragraphEnd=content.lastIndexOf('\n');
+   const sentenceEnd=Math.max(content.lastIndexOf('。'),content.lastIndexOf('！'),content.lastIndexOf('？'))+1;
+   const end=paragraphEnd>=500?paragraphEnd:sentenceEnd>=500?sentenceEnd:content.length;
+   content=content.slice(0,end).trimEnd();
+  }
+  if(content)picked.push({...row,content});
+ }
+ return picked;
+}
 export function normalizeOfflinePreset(raw,{id}={}){
  if(!raw||typeof raw!=='object'||!Array.isArray(raw.entries))throw Error('预设格式不正确');
  const name=clean(raw.name,80);if(!name)throw Error('请填写预设名称');
@@ -61,7 +93,7 @@ export function normalizeOfflinePreset(raw,{id}={}){
   const content=clean(row.content,12000),label=clean(row.name,80);if(!label)continue;
   entries.push({id:key,name:label,group:clean(row.group,60)||'自定义',phase:row.phase==='opening'?'opening':'writing',enabled:row.enabled!==false,content});
  }
- return {schema:OFFLINE_PRESET_SCHEMA,id:presetId,name,builtin:false,pov:Object.hasOwn(OFFLINE_POV,raw.pov)?raw.pov:'third',povText:clean(raw.povText,8000),entries};
+ return {schema:OFFLINE_PRESET_SCHEMA,id:presetId,name,builtin:false,pov:Object.hasOwn(OFFLINE_POV,raw.pov)?raw.pov:'third',povText:clean(raw.povText,8000),entries,examplesEnabled:raw.examplesEnabled!==false,examples:normalizeOfflineExamples(raw.examples)};
 }
 export function offlinePresets(saved){
  const result=offlineBuiltinPresets(),seen=new Set(result.map(p=>p.id));
@@ -78,7 +110,7 @@ export function cloneOfflinePreset(source,id,name){
 }
 export function offlinePresetExport(preset){
  const {schema,name,pov,povText,entries}=preset;
- return {schema,name,pov,povText,entries:entries.map(e=>({...e}))};
+ return {schema,name,pov,povText,entries:entries.map(e=>({...e})),examplesEnabled:preset.examplesEnabled!==false,examples:normalizeOfflineExamples(preset.examples)};
 }
 export function moveOfflineEntry(entries,id,toId){
  const from=entries.findIndex(e=>e.id===id),to=entries.findIndex(e=>e.id===toId);
@@ -100,12 +132,13 @@ export function offlineSceneAnchor(messages,fallback){
  const first=messages.find(r=>r.role==='user'&&Number.isFinite(Date.parse(r.time)));
  return first?new Date(first.time).toISOString():new Date(fallback).toISOString();
 }
-export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter='',relationship='',memory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,resolveRule=v=>v}){
+export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter='',relationship='',memory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,resolveRule=v=>v,exampleRandom=Math.random}){
  const {min,max}=validateOfflineRange(range.min,range.max);
  const selected=preset??offlineBuiltinPresets()[0],entries=selected.entries??[];
  const rules=phase=>entries.filter(e=>e.enabled&&e.phase===phase&&e.content.trim()).map(e=>'【'+e.name+'】\n'+resolveRule(e.content));
  const sceneOngoing=messages.some(row=>row.role==='assistant');
  const context=offlineCognition(cognition);
+ const examples=selected.examplesEnabled===false?[]:selectOfflineExamples(selected.examples,exampleRandom);
  const system=[
   ...rules('opening'),
   worldBefore&&'【世界书（前置）】\n'+worldBefore,persona&&'【人物设定】\n'+persona,worldAfter&&'【世界书（后置）】\n'+worldAfter,
@@ -114,6 +147,7 @@ export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter=
   context&&'【已有认知与相关记忆，仅供理解人物】\n'+JSON.stringify(context)+'\n主观认识、推测与已经确认的事实不同；不得据此替对方决定想法或意愿。',
   '【场景连续性】\n'+(sceneOngoing?'承接已发生的线下篇章中的时间、地点、在场人物、物品与尚未完成的行动；根据实际情节或对方明确提出的时间变化推进。现实时间流逝不自动推进当前场景。':'根据对方给出的场景开篇；没有明确时间时，可自然建立时间与地点，不强行补全未知信息。')+(!sceneOngoing&&sceneClock?'\n开场时间参考（明确的场景设定优先）：'+sceneClock:''),
   ...rules('writing'),
+  examples.length&&'【文体例文｜仅供表达参考】\n阅读以下彼此独立的原文片段，体会作者的措辞、节奏、叙述与联想方式，按当前场景自然选择。不继承例文中的人物、情节、设定或原句，不把例文视为已发生的经历；无需解释参考过程。\n'+examples.map((r,i)=>'—— 例文 '+(i+1)+' ——\n'+r.content).join('\n\n')+'\n—— 例文结束 ——',
   '【叙事视角】\n'+(OFFLINE_POV[selected.pov]??OFFLINE_POV.third)+(selected.pov==='custom'&&selected.povText?'\n'+resolveRule(selected.povText):'')+'\n本轮选择的人称为准，旧篇章仅提供已经发生的事实，不要求沿用旧人称。',
   '【篇章要求】\n尊重相处对象的自主性，不代写其未给出的动作、台词、感受或想法；不把猜测当事实，不编造已经确认的关系承诺。保持完整段落。正文目标 '+min+'–'+max+' 字（标题与题头不计入，中文汉字、英文单词计数）；自然展开，不重复填充。'+(reroll?' 本次从同一前文重新构思，采用新的表达与贴合人物的细节。':''),
   '【每篇格式】\n依次输出以下三个独立标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。不要输出其他格式标记。'

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {DEFAULT_OFFLINE_RANGE,validateOfflineRange,offlineThread,offlineWordCount,offlineHistory,offlinePrompt,offlineResult,offlineProse,offlineBuiltinPresets,offlinePresets,resolveOfflinePreset,cloneOfflinePreset,normalizeOfflinePreset,offlinePresetExport,moveOfflineEntry,offlineCognition,offlineSceneAnchor} from './phone-offline.mjs';
+import {DEFAULT_OFFLINE_RANGE,validateOfflineRange,offlineThread,offlineWordCount,offlineHistory,offlinePrompt,offlineResult,offlineProse,offlineBuiltinPresets,offlinePresets,resolveOfflinePreset,cloneOfflinePreset,normalizeOfflinePreset,offlinePresetExport,moveOfflineEntry,offlineCognition,offlineSceneAnchor,selectOfflineExamples,normalizeOfflineExamples} from './phone-offline.mjs';
 assert.deepEqual(offlineThread({},'a').range,DEFAULT_OFFLINE_RANGE);
 assert.deepEqual(validateOfflineRange(500,2300),{min:500,max:2300});
 assert.throws(()=>validateOfflineRange(900,300),/最大字数/);
@@ -52,3 +52,23 @@ const opening=offlinePrompt({messages:[{role:'user',content:'见面'}],sceneCloc
 assert.equal(offlineSceneAnchor([{role:'user',time:'2025-01-01T12:00:00Z'},{role:'user',time:'2025-01-03T12:00:00Z'}],new Date()),'2025-01-01T12:00:00.000Z');
 assert.equal(offlineThread({a:{...t.a,presetId:'my-style'}},'a').presetId,'my-style');
 console.log('PASS: original writing presets, binding, import/export, ordering, protected context, scene anchor and cognitive deduplication');
+
+const examples=Array.from({length:7},(_,i)=>({id:'e'+i,name:'文'+i,content:'独立原文 '+i+'。\n\n原有空行。',enabled:true}));
+const writing=normalizeOfflinePreset({...custom,examples},{id:'examples'});
+assert.deepEqual(normalizeOfflinePreset(offlinePresetExport(writing),{id:'import-examples'}).examples,examples);
+assert.equal(selectOfflineExamples(examples,()=>0).length,5);
+assert.equal(new Set(selectOfflineExamples(examples,()=>0).map(r=>r.id)).size,5);
+assert.equal(selectOfflineExamples(examples,()=>0)[0].content,examples[0].content);
+assert.equal(selectOfflineExamples([examples[0],{...examples[0],id:'duplicate'}, {...examples[1],enabled:false}]).length,1);
+assert.equal(normalizeOfflineExamples([{...examples[0],content:''}]).length,0);
+const long={id:'long',name:'长文',content:('第一段。'.repeat(150)+'\n\n').repeat(12)};
+const excerpt=selectOfflineExamples([long],()=>0.5)[0].content;
+assert.ok(excerpt.length<=1200&&long.content.includes(excerpt));
+const withExamples=offlinePrompt({preset:writing,messages,exampleRandom:()=>0,persona:'真实人设',resolveRule:v=>v.replace('独立原文','替换')});
+assert.equal((withExamples[0].content.match(/—— 例文 [1-5] ——/g)||[]).length,5);
+assert.match(withExamples[0].content,/独立原文 0/);
+assert.match(withExamples[0].content,/不继承例文中的人物、情节、设定或原句/);
+assert.equal(withExamples.at(-1).content,'继续。');
+assert.doesNotMatch(offlinePrompt({preset:{...writing,examplesEnabled:false}})[0].content,/文体例文/);
+assert.doesNotMatch(offlinePrompt({preset:builtins[0]})[0].content,/文体例文/);
+console.log('PASS: optional private excerpts, non-repeating sampling, original whitespace, length budget, preset roundtrip and opt-out');
