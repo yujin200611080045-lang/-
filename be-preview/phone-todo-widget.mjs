@@ -1,5 +1,5 @@
 import {chooseInk,loadWallpaper,mix,wallpaperSampler} from './chat-contrast.mjs?v=13';
-import {readTodo,tasksForDay,todoAppearance,todoDay,todoFonts,todoSliders,updateTodo} from './phone-todo-state.mjs?v=2';
+import {readTodo,tasksForDay,todoAppearance,todoDay,todoFonts,todoSliders,updateTodo} from './phone-todo-state.mjs?v=3';
 
 const dialogHost=()=>document.getElementById('shell')||document.body;
 const rgb=hex=>hex.slice(1).match(/../g).map(c=>parseInt(c,16));

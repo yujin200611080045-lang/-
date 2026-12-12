@@ -1,4 +1,4 @@
-import {courseAppearance,courseDefaults,courseFonts,courseSliders} from './phone-courses.mjs?v=1';
+import {courseAppearance,courseDefaults,courseFonts,courseSliders} from './phone-courses.mjs?v=2';
 import {courseTileMarkup,mountCourseWidget} from './phone-course-widget.mjs?v=2';
 
 export function openCourseEditor({courses,appearance,wallpaper,saveAppearance,readImage}){

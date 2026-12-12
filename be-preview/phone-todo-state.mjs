@@ -1,5 +1,6 @@
+import {widgetFonts} from './phone-widget-fonts.mjs?v=1';
 export const taskLimit=120;
-export const todoFonts={serif:'衬线',system:'系统字体',rounded:'圆体',mono:'等宽'};
+export const todoFonts={...widgetFonts};
 export const todoSliders=[
  ['opacity','玻璃透明度',0,100,'%'],['blur','背景模糊',0,22,' px'],
  ['fadeRange','四周渐隐范围',4,62,'%'],['fadeStrength','四周渐隐强度',35,100,'%'],

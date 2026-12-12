@@ -1,5 +1,5 @@
-import {courseOrder,localISO,readCourses,validateCourse} from './phone-courses.mjs?v=1';
-import {readTodo,tasksForDay,todoDay,updateTodo} from './phone-todo-state.mjs?v=2';
+import {courseOrder,localISO,readCourses,validateCourse} from './phone-courses.mjs?v=2';
+import {readTodo,tasksForDay,todoDay,updateTodo} from './phone-todo-state.mjs?v=3';
 
 export function mountSchedule(root,{courses,save,createId}){
  root.innerHTML='<ul class="beCourseList" data-course-list></ul>'+

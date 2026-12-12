@@ -1,14 +1,10 @@
+import {widgetFonts} from './phone-widget-fonts.mjs?v=1';
 const dayMs=86400000;
 const days=['日','一','二','三','四','五','六'];
 const clockPattern=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const colorPattern=/^#[0-9a-f]{6}$/i;
 const datePattern=/^\d{4}-\d{2}-\d{2}$/;
-export const courseFonts={
- system:'系统默认',
- serif:'宋体',
- rounded:'圆体',
- mono:'等宽',
-};
+export const courseFonts={...widgetFonts};
 export const courseDefaults=Object.freeze({
  tint:'#ffffff',opacity:14,blur:19,radius:22,ink:'#ffffff',autoInk:true,font:'system',
  fontSize:22,stack:84,peek:15,speed:300,status:true,teacher:true,location:true,image:'',

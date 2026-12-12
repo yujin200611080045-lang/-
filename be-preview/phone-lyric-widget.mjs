@@ -1,3 +1,4 @@
+import {normalizeWidgetFont,widgetFontFamily} from './phone-widget-fonts.mjs?v=1';
 // A single-line desktop view of the existing music player; no player or polling of its own.
 const clamp=(v,d,min,max)=>typeof v==='number'&&Number.isFinite(v)?Math.min(max,Math.max(min,v)):d;
 const singleLine=(v,max)=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,max):'';
@@ -10,6 +11,7 @@ export function normalizeLyricWidget(input={}){
   opacity:clamp(input?.opacity,material==='white'?.95:.22,0,1),
   blur:clamp(input?.blur,12,0,30),
   shadow:clamp(input?.shadow,.26,0,.85),shadowBlur:clamp(input?.shadowBlur,15,0,40),shadowOffset:clamp(input?.shadowOffset,6,0,24),
+  font:normalizeWidgetFont(input?.font,'system'),
   fontSize:clamp(input?.fontSize,13,10,22),
   textColor:['auto','light','dark'].includes(input?.textColor)?input.textColor:'auto',
  };
@@ -21,7 +23,7 @@ export function lyricWidgetLine(appearance,state){
 export function lyricWidgetMarkup(appearance,state){
  const a=normalizeLyricWidget(appearance),color=a.textColor==='auto'?(a.material==='white'?'#252525':'#fff'):a.textColor==='dark'?'#252525':'#fff';
  const line=lyricWidgetLine(a,state);
- return '<div class="beLyricWidgetFace" data-material="'+a.material+'" style="--lyric-height:'+a.height+'%;--lyric-radius:'+a.radius+'px;--lyric-opacity:'+a.opacity+';--lyric-blur:'+a.blur+'px;--lyric-shadow:'+a.shadow+';--lyric-shadow-blur:'+a.shadowBlur+'px;--lyric-shadow-offset:'+a.shadowOffset+'px;--lyric-size:'+a.fontSize+'px;--lyric-color:'+color+'"><div class="beLyricViewport"><span class="beLyricLine">'+escapeText(line)+'</span></div></div>';
+ return '<div class="beLyricWidgetFace" data-material="'+a.material+'" style="--lyric-height:'+a.height+'%;--lyric-radius:'+a.radius+'px;--lyric-opacity:'+a.opacity+';--lyric-blur:'+a.blur+'px;--lyric-shadow:'+a.shadow+';--lyric-shadow-blur:'+a.shadowBlur+'px;--lyric-shadow-offset:'+a.shadowOffset+'px;--lyric-size:'+a.fontSize+'px;--lyric-font:'+widgetFontFamily(a.font)+';--lyric-color:'+color+'"><div class="beLyricViewport"><span class="beLyricLine">'+escapeText(line)+'</span></div></div>';
 }
 export function measureLyricWidget(viewport){
  const line=viewport?.firstElementChild;if(!line||!viewport.clientWidth)return;

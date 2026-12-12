@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {widgetFontFamily} from './phone-widget-fonts.mjs';
 const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
 const declaration=html.slice(html.indexOf('function beWeatherParticles('),html.indexOf('function beWeatherArtEditor('));
-const context=vm.createContext({window:{__beDesktop:{normalizeWeatherEffect:a=>a}},esc:s=>s});
+const context=vm.createContext({window:{__beDesktop:{normalizeWeatherEffect:a=>a,widgetFontFamily}},esc:s=>s});
 vm.runInContext(declaration,context);
 const a={opacity:.6,color:'#fff',speed:1,density:.5,font:'serif'};
 test('both weather tiles expose a real night preview; live tiles keep provider-driven state',()=>{

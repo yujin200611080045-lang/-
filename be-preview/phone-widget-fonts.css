@@ -1,0 +1,35 @@
+/* Bundled fonts: SIL Open Font License, notices in fonts/widget/LICENSES.txt. */
+@font-face{font-family:Be Caveat;src:url("./fonts/widget/caveat.woff") format("woff");font-display:swap}
+@font-face{font-family:Be Cormorant;src:url("./fonts/widget/cormorant-italic.woff") format("woff");font-display:swap}
+@font-face{font-family:Be Bodoni;src:url("./fonts/widget/bodoni.woff") format("woff");font-display:swap}
+@font-face{font-family:Be DM Mono;src:url("./fonts/widget/dm-mono.woff") format("woff");font-display:swap}
+@font-face{font-family:Be Jost;src:url("./fonts/widget/jost.woff") format("woff");font-display:swap}
+@font-face{font-family:Be Nunito;src:url("./fonts/widget/nunito.woff") format("woff");font-display:swap}
+:root{
+ --be-wfont-system:system-ui,"PingFang SC",sans-serif;
+ --be-wfont-rounded:ui-rounded,"Be Nunito","PingFang SC",sans-serif;
+ --be-wfont-kai:Kaiti SC,STKaiti,KaiTi,"Be Song",serif;
+ --be-wfont-mono:ui-monospace,monospace;
+ --be-wfont-script:"Snell Roundhand","Apple Chancery","Segoe Script","Be Caveat","Be Song",cursive;
+ --be-wfont-cursive:"Be Caveat","Be Song",cursive;
+ --be-wfont-caveat:"Be Caveat","Be Song",cursive;
+ --be-wfont-cormorant:"Be Cormorant","Be Song",serif;
+ --be-wfont-bodoni:"Be Bodoni","Be Song",serif;
+ --be-wfont-jost:"Be Jost","PingFang SC",sans-serif;
+ --be-wfont-nunito:"Be Nunito","PingFang SC",sans-serif;
+ --be-wfont-dmmono:"Be DM Mono","PingFang SC",monospace;
+}
+.beGlassPortraitText strong,.beFloatingLabel[data-portrait-title]{font-family:var(--be-portrait-title-font,Georgia),serif}
+.beGlassPortraitText small,.beFloatingLabel[data-portrait-subtitle]{font-family:var(--be-portrait-subtitle-font,"Be Song"),serif}
+#shell .beLyricWidgetFace{font-family:var(--lyric-font,inherit)}
+#shell .beCourseWidget[data-course-font="script"] :is(.beCourseText,.beCourseTime),#shell .beTodoWidget[data-todo-font="script"]{font-family:var(--be-wfont-script)}
+#shell .beCourseWidget[data-course-font="cursive"] :is(.beCourseText,.beCourseTime),#shell .beTodoWidget[data-todo-font="cursive"]{font-family:var(--be-wfont-cursive)}
+#shell .beCourseWidget[data-course-font="caveat"] :is(.beCourseText,.beCourseTime),#shell .beTodoWidget[data-todo-font="caveat"]{font-family:var(--be-wfont-caveat)}
+#shell .beCourseWidget[data-course-font="cormorant"] :is(.beCourseText,.beCourseTime),#shell .beTodoWidget[data-todo-font="cormorant"]{font-family:var(--be-wfont-cormorant)}
+#shell .beCourseWidget[data-course-font="bodoni"] :is(.beCourseText,.beCourseTime),#shell .beTodoWidget[data-todo-font="bodoni"]{font-family:var(--be-wfont-bodoni)}
+#shell .beCourseWidget[data-course-font="jost"] :is(.beCourseText,.beCourseTime),#shell .beTodoWidget[data-todo-font="jost"]{font-family:var(--be-wfont-jost)}
+#shell .beCourseWidget[data-course-font="nunito"] :is(.beCourseText,.beCourseTime),#shell .beTodoWidget[data-todo-font="nunito"]{font-family:var(--be-wfont-nunito)}
+#shell .beCourseWidget[data-course-font="dmmono"] :is(.beCourseText,.beCourseTime),#shell .beTodoWidget[data-todo-font="dmmono"]{font-family:var(--be-wfont-dmmono)}
+#shell .beCourseWidget[data-course-font="kai"] :is(.beCourseText,.beCourseTime),#shell .beTodoWidget[data-todo-font="kai"]{font-family:var(--be-wfont-kai)}
+#shell .beCourseWidget[data-course-font="sans-serif"] :is(.beCourseText,.beCourseTime),#shell .beTodoWidget[data-todo-font="sans-serif"]{font-family:sans-serif}
+#shell .beCourseWidget[data-course-font="monospace"] :is(.beCourseText,.beCourseTime),#shell .beTodoWidget[data-todo-font="monospace"]{font-family:monospace}

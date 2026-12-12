@@ -1,11 +1,13 @@
-import {normalizeLyricWidget} from './phone-lyric-widget.mjs?v=1';
-export {normalizeLyricWidget,lyricWidgetMarkup,measureLyricWidget,mountLyricWidgets} from './phone-lyric-widget.mjs?v=1';
-import {normalizeFloatingProfile} from './phone-floating-profile.mjs?v=1';
+import {normalizeWidgetFont,widgetFontFamily,widgetFontOptions} from './phone-widget-fonts.mjs?v=1';
+export {widgetFonts,normalizeWidgetFont,widgetFontFamily,widgetFontOptions} from './phone-widget-fonts.mjs?v=1';
+import {normalizeLyricWidget} from './phone-lyric-widget.mjs?v=2';
+export {normalizeLyricWidget,lyricWidgetMarkup,measureLyricWidget,mountLyricWidgets} from './phone-lyric-widget.mjs?v=2';
+import {normalizeFloatingProfile} from './phone-floating-profile.mjs?v=2';
 import {normalizeTerrarium} from './phone-terrarium.mjs?v=1';
 import {normalizePeaceApple} from './phone-peace-apple.mjs?v=2';
 import {normalizeSnowflake} from './phone-snowflake.mjs?v=1';
-import {todoAppearance} from './phone-todo-state.mjs?v=2';
-import {courseAppearance} from './phone-courses.mjs?v=1';
+import {todoAppearance} from './phone-todo-state.mjs?v=3';
+import {courseAppearance} from './phone-courses.mjs?v=2';
 
 export const apps=[
  ['social','聊天'],['outing','外出'],['game','游戏'],['album','相册'],
@@ -99,28 +101,23 @@ export function gridDrop(items,id,row,col,rows){
 }
 
 
-// Layered desktop widgets keep their own IDs and sizes. Only a strictly smaller
+// Layered desktop widgets keep their own IDs and sizes. Only a fitting
 // component may be attached to a larger one; ordinary apps never become overlays.
 export function stackCompatible(child,parent){
  if(typeof child!=='string'||typeof parent!=='string'||child===parent||appIds.includes(child)||appIds.includes(parent))return false;
  const [w,h]=desktopSpan(child),[pw,ph]=desktopSpan(parent);
- return w<=pw&&h<=ph&&w*h<pw*ph;
+ return w<=pw&&h<=ph;
 }
-const overlaps=(a,b)=>a.col<b.col+b.cols&&b.col<a.col+a.cols&&a.row<b.row+b.rows&&b.row<a.row+a.rows;
-function stackSlot(child,parent,row,col,siblings=[]){
+const stackOffset=(value,max)=>Math.max(0,Math.min(max,Math.round((Number.isFinite(value)?value:0)*1000)/1000));
+function stackSlot(child,parent,row,col){
  if(!stackCompatible(child,parent.id))return null;
  const [cols,rows]=desktopSpan(child),[pw,ph]=desktopSpan(parent.id);
- const p={id:child,col:Math.max(0,Math.min(pw-cols,Math.round(col))),row:Math.max(0,Math.min(ph-rows,Math.round(row))),cols,rows};
- // Keep every sibling and at least one part of the base reachable.
- if(siblings.some(q=>q.id!==child&&overlaps(p,q)))return null;
- const occupied=siblings.filter(q=>q.id!==child).reduce((n,q)=>n+q.cols*q.rows,0);
- if(occupied+cols*rows>=pw*ph)return null;
- return p;
+ return {id:child,col:stackOffset(col,pw-cols),row:stackOffset(row,ph-rows),cols,rows};
 }
 export function normalizeStackGrid(raw,allowed){
  const seen=new Set(),list=[];
  for(const q of Array.isArray(raw)?raw:[]){
-  if(!q||typeof q.id!=='string'||allowed&&!allowed.has(q.id)||seen.has(q.id)||!Number.isInteger(q.page)||q.page<0||q.page>=100||!Number.isInteger(q.row)||!Number.isInteger(q.col))continue;
+  if(!q||typeof q.id!=='string'||allowed&&!allowed.has(q.id)||seen.has(q.id)||!Number.isInteger(q.page)||q.page<0||q.page>=100||!Number.isFinite(q.row)||!Number.isFinite(q.col))continue;
   seen.add(q.id);list.push({...q});
  }
  const byId=new Map(list.map(q=>[q.id,q])),accepted=new Map();
@@ -128,10 +125,13 @@ export function normalizeStackGrid(raw,allowed){
   const parent=byId.get(p.stackOn),oldRow=p.stackRow,oldCol=p.stackCol;
   delete p.stackOn;delete p.stackRow;delete p.stackCol;
   if(!parent||!stackCompatible(p.id,parent.id))continue;
-  const r=Number.isInteger(oldRow)?oldRow:p.row-parent.row,c=Number.isInteger(oldCol)?oldCol:p.col-parent.col;
-  const siblings=accepted.get(parent.id)??[],slot=stackSlot(p.id,parent,r,c,siblings);if(!slot)continue;
-  p.stackOn=parent.id;p.stackRow=slot.row;p.stackCol=slot.col;siblings.push(slot);accepted.set(parent.id,siblings);
+  let ancestor=parent.id;while(ancestor&&ancestor!==p.id)ancestor=accepted.get(ancestor);
+  if(ancestor===p.id)continue;
+  const r=Number.isFinite(oldRow)?oldRow:p.row-parent.row,c=Number.isFinite(oldCol)?oldCol:p.col-parent.col;
+  const slot=stackSlot(p.id,parent,r,c);if(!slot)continue;
+  p.stackOn=parent.id;p.stackRow=slot.row;p.stackCol=slot.col;accepted.set(p.id,parent.id);
  }
+ for(const p of list)if(!p.stackOn){p.row=Math.round(p.row);p.col=Math.round(p.col)}
  return list;
 }
 export function stackSubtree(layout,id){
@@ -170,8 +170,7 @@ export function gridStackMove(layout,id,page,row,col,rows){
 export function gridStackAttach(layout,id,parentId,row,col){
  const parent=layout.find(p=>p.id===parentId);
  if(!parent||!layout.some(p=>p.id===id)||stackSubtree(layout,id).has(parentId)||!stackCompatible(id,parentId))return null;
- const siblings=layout.filter(p=>p.stackOn===parentId&&p.id!==id).map(p=>({...p,row:p.stackRow,col:p.stackCol}));
- const slot=stackSlot(id,parent,row-parent.row,col-parent.col,siblings);if(!slot)return null;
+ const slot=stackSlot(id,parent,row-parent.row,col-parent.col);if(!slot)return null;
  const [cols,rows]=desktopSpan(id);
  const entry={id,page:parent.page,row:parent.row+slot.row,col:parent.col+slot.col,cols,rows,stackOn:parentId,stackRow:slot.row,stackCol:slot.col};
  const source=layout.filter(p=>p.id!==id).concat(entry);
@@ -180,7 +179,7 @@ export function gridStackAttach(layout,id,parentId,row,col){
 export function gridStackCandidate(layout,id,page,row,col,pointerRow,pointerCol){
  const moving=stackSubtree(layout,id);
  const candidates=layout.filter(p=>p.page===page&&!moving.has(p.id)&&stackCompatible(id,p.id)&&pointerRow>=p.row&&pointerRow<p.row+p.rows&&pointerCol>=p.col&&pointerCol<p.col+p.cols)
-  .sort((a,b)=>a.rows*a.cols-b.rows*b.cols);
+  .sort((a,b)=>a.rows*a.cols-b.rows*b.cols||stackDepth(layout,b.id)-stackDepth(layout,a.id));
  for(const p of candidates){const next=gridStackAttach(layout,id,p.id,row,col);if(next)return {parent:p.id,layout:next}}
  return null;
 }
@@ -189,14 +188,14 @@ export function normalizePortraitAppearance(input){
  const n=(v,def,min,max)=>typeof v==='number'&&Number.isFinite(v)?Math.min(max,Math.max(min,v)):def;
  const string=(v,max)=>typeof v==='string'?v.slice(0,max):'';
  return {photo:typeof input?.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(input.photo)?input.photo:'',
-  title:string(input?.title,40),subtitle:string(input?.subtitle,100),opacity:n(input?.opacity,.12,0,.5),blur:n(input?.blur,5,0,24),position:n(input?.position,50,0,100),positionY:n(input?.positionY,50,0,100),zoom:n(input?.zoom,1,.75,3),photoWidth:n(input?.photoWidth,66,40,90),textWidth:n(input?.textWidth,39,28,54),fit:input?.fit==='contain'?'contain':'cover',shape:input?.shape==='rounded'?'rounded':'circle'};
+  title:string(input?.title,40),subtitle:string(input?.subtitle,100),titleFont:normalizeWidgetFont(input?.titleFont,'serif'),subtitleFont:normalizeWidgetFont(input?.subtitleFont,'serif'),opacity:n(input?.opacity,.12,0,.5),blur:n(input?.blur,5,0,24),position:n(input?.position,50,0,100),positionY:n(input?.positionY,50,0,100),zoom:n(input?.zoom,1,.75,3),photoWidth:n(input?.photoWidth,66,40,90),textWidth:n(input?.textWidth,39,28,54),fit:input?.fit==='contain'?'contain':'cover',shape:input?.shape==='rounded'?'rounded':'circle'};
 }
 export function normalizeStrip(input={}){
  const n=(k,d,min,max)=>typeof input?.[k]==='number'&&Number.isFinite(input[k])?Math.max(min,Math.min(max,input[k])):d;
  const choice=(k,values,d)=>values.includes(input?.[k])?input[k]:d;
  const color=(k,d)=>/^#[0-9a-f]{6}$/i.test(input?.[k])?input[k]:d;
  return {photo:typeof input?.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(input.photo)?input.photo:'',
- style:choice('style',['flat','soft','close'],'flat'),width:choice('width',['full','grid'],'grid'),height:n('height',85,30,100),radius:n('radius',0,0,22),x:n('x',50,0,100),y:n('y',50,0,100),zoom:n('zoom',1,1,3),fade:choice('fade',['none','left','right','both'],'none'),fadeSize:n('fadeSize',45,10,75),base:color('base','#ffffff'),transparent:input?.transparent===true,text:typeof input?.text==='string'?input.text.slice(0,100):'',textColor:color('textColor','#111111'),font:choice('font',['serif','sans-serif','monospace'],'serif'),size:n('size',20,10,36),align:choice('align',['left','center','right'],'left'),opacity:n('opacity',.65,0,1),blur:n('blur',8,0,32),offset:n('offset',6,0,24)};
+ style:choice('style',['flat','soft','close'],'flat'),width:choice('width',['full','grid'],'grid'),height:n('height',85,30,100),radius:n('radius',0,0,22),x:n('x',50,0,100),y:n('y',50,0,100),zoom:n('zoom',1,1,3),fade:choice('fade',['none','left','right','both'],'none'),fadeSize:n('fadeSize',45,10,75),base:color('base','#ffffff'),transparent:input?.transparent===true,text:typeof input?.text==='string'?input.text.slice(0,100):'',textColor:color('textColor','#111111'),font:normalizeWidgetFont(input?.font),size:n('size',20,10,36),align:choice('align',['left','center','right'],'left'),opacity:n('opacity',.65,0,1),blur:n('blur',8,0,32),offset:n('offset',6,0,24)};
 }
 export function normalizePhotoTile(input={}){
  const a=normalizeStrip(input);
@@ -204,7 +203,7 @@ export function normalizePhotoTile(input={}){
 }
 export function normalizeWeatherEffect(v){
  const n=(k,def,min,max)=>Number.isFinite(v?.[k])?Math.min(max,Math.max(min,v[k])):def;
- return {color:/^#[0-9a-f]{6}$/i.test(v?.color)?v.color:'#ffffff',opacity:n('opacity',.8,0,1),speed:n('speed',1,.4,2),density:n('density',.65,0,1),font:['serif','sans-serif','monospace'].includes(v?.font)?v.font:'serif',wallpaper:v?.wallpaper!==false};
+ return {color:/^#[0-9a-f]{6}$/i.test(v?.color)?v.color:'#ffffff',opacity:n('opacity',.8,0,1),speed:n('speed',1,.4,2),density:n('density',.65,0,1),font:normalizeWidgetFont(v?.font),wallpaper:v?.wallpaper!==false};
 }
 // Rotation is visual only: the underlying four-column grid and stack links stay unchanged.
 export function normalizeWidgetAngle(value){
@@ -259,6 +258,7 @@ export function normalizeDesktop(input){
    ? [...new Set(input.dock.filter(id=>dockApps.some(([key])=>key===id)))].slice(0,dockLimit)
    : [...defaultDock],
   style:styles.some(s=>s.id===input?.style)?input.style:'smoked',
+  noteFont:normalizeWidgetFont(input?.noteFont),
   note:typeof input?.note==='string'?input.note.slice(0,240):'',
   mountainColors:normalizeMountainColors(input?.mountainColors),
   weatherEffects:Object.fromEntries(['atmosphere','weatherorb'].map(k=>[k,normalizeWeatherEffect(input?.weatherEffects?.[k])])),
@@ -421,20 +421,21 @@ export function calendarMarkup(now=new Date()){
  return '<div class="beCalendarHeading"><strong>'+year+' 年 '+(month+1)+' 月</strong>'+tablerSvg('calendar')+'</div>'+
   '<div class="beCalendarDays">'+[...labels,...blanks,...dates].join('')+'</div>';
 }
-export function openDesktopNote(text,onSave){
+export function openDesktopNote(text,onSave,font='serif'){
  const dialog=document.createElement('dialog');
  dialog.className='phone-panel beNoteEditor';
- dialog.innerHTML='<form><label>桌面便签<textarea name="note" rows="5" maxlength="240"></textarea></label><p role="status"></p><button type="submit">保存</button><button data-close type="button">取消</button></form>';
+ dialog.innerHTML='<form><label>桌面便签<textarea name="note" rows="5" maxlength="240"></textarea></label><label>字体<select name="font">'+widgetFontOptions()+'</select></label><p role="status"></p><button type="submit">保存</button><button data-close type="button">取消</button></form>';
  document.body.append(dialog);
  const form=dialog.querySelector('form');
- form.elements.note.value=text;
+ form.elements.note.value=text;form.elements.font.value=normalizeWidgetFont(font);
+ const previewFont=()=>form.elements.note.style.fontFamily=widgetFontFamily(form.elements.font.value);form.elements.font.onchange=previewFont;previewFont();
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.querySelector('[data-close]').onclick=()=>dialog.close();
  form.onsubmit=async e=>{
   e.preventDefault();
   const submit=form.querySelector('[type=submit]');
   submit.disabled=true;
-  try{await onSave(form.elements.note.value.trim());dialog.close()}
+  try{await onSave(form.elements.note.value.trim(),normalizeWidgetFont(form.elements.font.value));dialog.close()}
   catch(error){form.querySelector('[role=status]').textContent=error.message||'保存失败';submit.disabled=false}
  };
  dialog.showModal();
@@ -485,11 +486,13 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   for(const p of layout){
    const t=tiles.get(p.id);if(!t)continue;
    if(t.parentElement!==grids[p.page])grids[p.page].append(t);
-   t.style.gridColumn=(p.col+1)+' / span '+p.cols;t.style.gridRow=(p.row+1)+' / span '+p.rows;
-   t.style.zIndex=p.stackOn?String(10+stackDepth(layout,p.id)):layout.some(q=>q.stackOn===p.id)?'1':'';
+   const baseCol=Math.floor(p.col+1e-8),baseRow=Math.floor(p.row+1e-8),colStep=(grids[p.page].clientWidth+gap)/4;
+   t.style.gridColumn=(baseCol+1)+' / span '+p.cols;t.style.gridRow=(baseRow+1)+' / span '+p.rows;
+   t.style.translate=p.stackOn?((p.col-baseCol)*colStep)+'px '+((p.row-baseRow)*(cell+gap))+'px':'';
+   t.style.zIndex=p.stackOn?String(10+stackDepth(layout,p.id)*(layout.length+1)+layout.indexOf(p)):layout.some(q=>q.stackOn===p.id)?'1':'';
    if(p.stackOn)t.dataset.beStacked='true';else delete t.dataset.beStacked;applyAngle(p.id);
   }
-  for(const id of dockIds){const t=tiles.get(id);t.style.gridColumn='';t.style.gridRow='';t.style.zIndex='';t.style.rotate='';delete t.dataset.beStacked;dock.append(t)}
+  for(const id of dockIds){const t=tiles.get(id);t.style.gridColumn='';t.style.gridRow='';t.style.zIndex='';t.style.rotate='';t.style.translate='';delete t.dataset.beStacked;dock.append(t)}
   dock.dataset.empty=String(!dockIds.length);
  }
  function fit(source){
@@ -530,7 +533,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
    a.group=stackSubtree(a.original,a.p.id);
    for(const id of a.group){const member=tiles.get(id);if(!member)continue;
     const r=widgetGridRect(member),copy=member.cloneNode(true);copy.removeAttribute('data-desktop-item');copy.removeAttribute('data-be-dragging');copy.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));copy.removeAttribute('id');
-    Object.assign(copy.style,{position:'absolute',left:(r.left-b.left)+'px',top:(r.top-b.top)+'px',width:r.width+'px',height:r.height+'px',maxWidth:'none',maxHeight:'none',margin:'0',gridColumn:'',gridRow:'',zIndex:String(10+stackDepth(a.original,id)),pointerEvents:'none'});a.ghost.append(copy);member.dataset.beDragging='true';
+    Object.assign(copy.style,{position:'absolute',left:(r.left-b.left)+'px',top:(r.top-b.top)+'px',width:r.width+'px',height:r.height+'px',maxWidth:'none',maxHeight:'none',margin:'0',gridColumn:'',gridRow:'',translate:'none',zIndex:String(10+stackDepth(a.original,id)*(a.original.length+1)+a.original.findIndex(q=>q.id===id)),pointerEvents:'none'});a.ghost.append(copy);member.dataset.beDragging='true';
    }
    root.dataset.dragging='true';window.getSelection()?.removeAllRanges();
    if(mouse)try{root.setPointerCapture(id)}catch{}
@@ -551,10 +554,11 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   a.ghost.style.transform='translate3d('+(a.x-a.dx)+'px,'+(a.y-a.dy)+'px,0) scale(1.07)';
   const g=grids[a.page],b=g.getBoundingClientRect(),step=cell+gap,colStep=(g.clientWidth+gap)/4;
   const left=b.left+viewport.scrollLeft-a.page*viewport.clientWidth;
-  const col=Math.max(0,Math.min(4-a.p.cols,Math.round((a.x-a.dx-left)/colStep))),row=Math.max(0,Math.min(rows-a.p.rows,Math.round((a.y-a.dy-b.top)/step)));
+  const rawCol=(a.x-a.dx-left)/colStep,rawRow=(a.y-a.dy-b.top)/step;
+  const col=Math.max(0,Math.min(4-a.p.cols,Math.round(rawCol))),row=Math.max(0,Math.min(rows-a.p.rows,Math.round(rawRow)));
   const inside=a.x>=box.left&&a.x<=box.right&&a.y>=box.top&&a.y<=box.bottom;
   const moved=Math.hypot(a.x-a.sx,a.y-a.sy)>9||a.page!==a.p.page;
-  const candidate=inside&&moved&&!inDock?gridStackCandidate(a.original,a.p.id,a.page,row,col,(a.y-b.top)/step,(a.x-left)/colStep):null;
+  const candidate=inside&&moved&&!inDock?gridStackCandidate(a.original,a.p.id,a.page,rawRow,rawCol,(a.y-b.top)/step,(a.x-left)/colStep):null;
   if(a.stackHost!==candidate?.parent){
    if(a.stackHost)delete tiles.get(a.stackHost)?.dataset.beStackTarget;
    a.stackHost=candidate?.parent;a.stackAt=now;

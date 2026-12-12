@@ -1,4 +1,4 @@
-import {adjacentCourse,clamp,courseAppearance,courseStatus,courseTimes,currentCourse,readCourses} from './phone-courses.mjs?v=1';
+import {adjacentCourse,clamp,courseAppearance,courseStatus,courseTimes,currentCourse,readCourses} from './phone-courses.mjs?v=2';
 import {chooseInk,loadWallpaper,mix,wallpaperSampler} from './chat-contrast.mjs?v=13';
 
 const rgb=hex=>hex.slice(1).match(/../g).map(c=>parseInt(c,16));

@@ -5,9 +5,9 @@ import * as api from './phone-desktop.mjs';
 const base='terrarium-l-a',wide='photo-w-a',square='photo-s-a',tiny='photo-h-a',tall='photo-t-a';
 function p(id,page,row,col){const [cols,rows]=api.desktopSpan(id);return {id,page,row,col,cols,rows}}
 const find=(a,id)=>a.find(q=>q.id===id);
-test('only smaller components with compatible dimensions can layer; apps and same-size widgets stay independent',()=>{
+test('overlays fit the maximum grid footprint, and ordinary apps cannot layer',()=>{
  assert.ok(api.stackCompatible(square,wide));assert.ok(api.stackCompatible(square,tall));assert.ok(api.stackCompatible(wide,base));assert.ok(!api.stackCompatible(wide,tall));
- assert.ok(!api.stackCompatible('settings',wide));assert.ok(!api.stackCompatible(square,'settings'));assert.ok(!api.stackCompatible(square,'peaceapple-a'));
+ assert.ok(!api.stackCompatible('settings',wide));assert.ok(!api.stackCompatible(square,'settings'));assert.ok(api.stackCompatible(square,'peaceapple-a'));
 });
 test('overlay keeps its identity, original grid size and exact chosen position; base stays in place',()=>{
  const original=[p(wide,0,2,0),p(square,1,0,0),p('social',0,0,0)];
@@ -43,13 +43,17 @@ test('normal grid displacement carries layers of the displaced base, without tre
  assert.equal(find(next,square).stackOn,wide);assert.equal(find(next,square).row,find(next,wide).row);assert.equal(find(next,square).col,find(next,wide).col+2);
  assert.ok(find(next,wide).row>0);
 });
-test('sibling overlays do not overlap or entirely hide their base',()=>{
+test('siblings may overlap or fill the host maximum footprint, while fractional placement stays bounded',()=>{
  const second='photo-s-b',third='photo-h-b';
  let rows=[p(wide,0,0,0),p(square,1,0,0),p(second,2,0,0),p(third,3,0,0)];
- rows=api.gridStackAttach(rows,square,wide,0,0);
- assert.equal(api.gridStackAttach(rows,second,wide,0,0),null);
- assert.equal(api.gridStackAttach(rows,second,wide,0,2),null);
- assert.ok(api.gridStackAttach(rows,third,wide,0,2));
+ rows=api.gridStackAttach(rows,square,wide,0,.375);
+ rows=api.gridStackAttach(rows,second,wide,-.9,1.625);
+ assert.equal(find(rows,square).stackCol,.375);assert.equal(find(rows,second).stackCol,1.625);
+ rows=api.gridStackAttach(rows,third,wide,8,20);
+ assert.equal(find(rows,third).stackRow,1);assert.equal(find(rows,third).stackCol,2);
+ assert.deepEqual(api.normalizeStackGrid(rows),rows);
+ const moved=api.gridStackMove(rows,wide,1,1,0,6);
+ assert.equal(find(moved,square).col,.375);assert.equal(find(moved,second).page,1);
 });
 test('hover selects the smallest compatible exposed host, and outside the host it returns no overlay',()=>{
  let rows=[p(base,0,0,0),p(wide,1,0,0),p(square,2,0,0)];
@@ -71,11 +75,14 @@ test('normalization and complete desktop presets preserve stack links; deleting 
  const smallGrid=grid.map(q=>q.id===wide?{...q,id:tiny}:q.stackOn===wide?{...q,stackOn:tiny}:q);
  assert.equal(find(api.normalizeStackGrid(smallGrid),square).stackOn,undefined);
 });
-test('invalid links, duplicates and conflicting siblings never cause a circular or missing layout',()=>{
+test('invalid links, duplicates and equal-size cycles never cause a circular or missing layout',()=>{
  const other='photo-s-b',grid=[p(wide,0,0,0),{...p(square,0,0,0),stackOn:wide,stackRow:0,stackCol:0},{...p(other,0,0,0),stackOn:wide,stackRow:0,stackCol:0},p(square,1,0,0)];
- const normalized=api.normalizeStackGrid(grid);assert.equal(normalized.length,3);assert.equal(find(normalized,other).stackOn,undefined);
+ const normalized=api.normalizeStackGrid(grid);assert.equal(normalized.length,3);assert.equal(find(normalized,other).stackOn,wide);
  const roots=normalized.filter(q=>!q.stackOn).map((q,i)=>({...q,page:i,row:0,col:0}));
  const resolved=api.resolveStackLayout(roots,normalized);assert.equal(resolved.length,3);
+ const cycle=api.normalizeStackGrid([{...p(square,0,0,0),stackOn:other},{...p(other,0,0,0),stackOn:square}]);
+ assert.equal(cycle.filter(q=>q.stackOn).length,1);
+ assert.equal(api.resolveStackLayout(cycle.filter(q=>!q.stackOn),cycle).length,2);
 });
 test('production drag has hold feedback, explicit z-order, group movement and the original save path',()=>{
  const module=readFileSync(new URL('./phone-desktop.mjs',import.meta.url),'utf8'),html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
