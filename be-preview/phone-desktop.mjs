@@ -1,5 +1,5 @@
-import {ringFormats,normalizeRingWidget} from './phone-ring-widget.mjs?v=1';
-export {ringFormats,normalizeRingWidget,ringWidgetMarkup,renderRingWidget,readRingPhoto} from './phone-ring-widget.mjs?v=1';
+import {ringFormats,normalizeRingWidget} from './phone-ring-widget.mjs?v=2';
+export {ringFormats,normalizeRingWidget,ringWidgetMarkup,renderRingWidget,readRingPhoto} from './phone-ring-widget.mjs?v=2';
 import {foldFormats,normalizeFoldWidget} from './phone-fold-widget.mjs?v=5';
 export {foldFormats,normalizeFoldWidget,foldWidgetMarkup} from './phone-fold-widget.mjs?v=5';
 import {normalizeWidgetFont,widgetFontFamily,widgetFontOptions} from './phone-widget-fonts.mjs?v=1';

@@ -51,3 +51,32 @@ test('production editor, library, tile and transparent render are wired without 
  assert.doesNotMatch(code,/setInterval\(|requestAnimationFrame\(/);
  await renderRingWidget(null,{});await renderRingWidget({querySelector:()=>({isConnected:false})},{});
 });
+test('empty rings never render lettering or default images; clearing removes an older raster',async()=>{
+ const code=readFileSync(new URL('./phone-ring-widget.mjs',import.meta.url),'utf8');
+ const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const editor=html.slice(html.indexOf('function beRingWidgetEditor('),html.indexOf('function beFoldPreviewMarkup('));
+ assert.doesNotMatch(code,/SLOW DAYS|DREAM IN COLOR|LITTLE MOMENTS|fillText\(/);
+ assert.doesNotMatch(editor,/默认文字颜色|恢复示例/);
+ assert.match(editor,/清除图片/);
+ assert.equal(normalizeRingWidget({rings:[{ink:'#123456'}]}).rings[0].ink,undefined);
+ const target={isConnected:true,src:'old-render',removeAttribute(key){delete this[key]}};
+ await renderRingWidget({querySelector:()=>target},{count:3});
+ assert.equal(target.src,undefined);
+});
+test('only uploaded rings get raster textures; missing rings do not produce drawing commands',async()=>{
+ const oldDocument=globalThis.document,oldImage=globalThis.Image;
+ const draws=[];let canvases=0;
+ const noop=()=>{};
+ globalThis.document={createElement:()=>{canvases++;return {getContext:()=>({save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,moveTo:noop,lineTo:noop,closePath:noop,transform:noop,drawImage(...args){draws.push(args)}}),toDataURL:()=> 'data:image/png;base64,cg=='}}};
+ globalThis.Image=class{constructor(){this.width=80;this.height=80}set src(v){queueMicrotask(()=>this.onload())}};
+ try{
+  const target={isConnected:true,removeAttribute(key){delete this[key]}};
+  const el={querySelector:()=>target};
+  await renderRingWidget(el,{count:3,rings:[{photo:photo1,repeat:1}, {}, {}]});
+  assert.equal(canvases,2); // one photo texture + one composite, never any default texture
+  assert.equal(draws.length,73); // one texture draw + all 72 genuine ring faces
+  assert.match(target.src,/^data:image\/png/);
+  await renderRingWidget(el,{count:3});
+  assert.equal(target.src,undefined);
+ }finally{globalThis.document=oldDocument;globalThis.Image=oldImage}
+});

@@ -13,7 +13,7 @@ export function normalizeRingWidget(value={}){
  return {count:Math.round(clamp(value?.count,3,1,3)),bandWidth:clamp(value?.bandWidth,.36,.12,.62),spacing:clamp(value?.spacing,.88,.48,1.45),
   scale:clamp(value?.scale,.94,.55,1),rearOpacity:clamp(value?.rearOpacity,.85,0,1),shade:clamp(value?.shade,.12,0,.4),
   rings:defaults.map((d,i)=>{const a=value?.rings?.[i];return {photo:validImage(a?.photo),tilt:clamp(a?.tilt,d.tilt,10,62),roll:clamp(a?.roll,d.roll,-65,65),phase:clamp(a?.phase,i*35,0,360),
-   opacity:clamp(a?.opacity,1,0,1),repeat:Math.round(clamp(a?.repeat,3,1,8)),fit:['cover','contain','stretch'].includes(a?.fit)?a.fit:'cover',ink:/^#[a-f0-9]{6}$/i.test(a?.ink)?a.ink:['#242326','#536482','#242326'][i]}})};
+   opacity:clamp(a?.opacity,1,0,1),repeat:Math.round(clamp(a?.repeat,3,1,8)),fit:['cover','contain','stretch'].includes(a?.fit)?a.fit:'cover'}})};
 }
 const rad=d=>d*Math.PI/180;
 const SEGMENTS=72;
@@ -47,7 +47,7 @@ export function ringBounds(mesh){
 }
 export function ringWidgetMarkup(){return '<div class="beRingWidgetArt"><img class="beRingWidgetRender" alt="" draggable="false"></div>'}
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
-function texture(r,index,image){
+function texture(r,image){
  const c=canvas(1024,192),ctx=c.getContext('2d');if(!ctx)return c;
  if(image){
   const tile=c.width/r.repeat,iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height;
@@ -56,15 +56,6 @@ function texture(r,index,image){
    const s=r.fit==='contain'?Math.min(tile/iw,c.height/ih):Math.max(tile/iw,c.height/ih);
    const w=iw*s,h=ih*s;
    ctx.save();ctx.beginPath();ctx.rect(i*tile,0,tile,c.height);ctx.clip();ctx.drawImage(image,i*tile+(tile-w)/2,(c.height-h)/2,w,h);ctx.restore();
-  }
- }else{
-  // Original transparent typographic artwork, designed specifically for a ribbon.
-  const title=['SLOW DAYS','DREAM IN COLOR','LITTLE MOMENTS'][index],sub=['a little piece of today','somewhere in between','keep the soft things'][index];
-  const tile=c.width/2;
-  ctx.fillStyle=r.ink;ctx.textAlign='center';ctx.textBaseline='middle';
-  for(let i=0;i<2;i++){
-   ctx.font='800 104px Arial,sans-serif';ctx.fillText(title,i*tile+tile/2,72,tile-18);
-   ctx.font='400 36px Georgia,serif';ctx.fillText(sub,i*tile+tile/2,150,tile-24);
   }
  }
  return c;
@@ -103,12 +94,14 @@ export async function renderRingWidget(element,value,format='t',maxPixels=640){
  const max=Math.max(160,Math.min(800,maxPixels)),size=max/Math.max(cols,rows),w=Math.round(cols*size),h=Math.round(rows*size);
  const photos=await Promise.all(a.rings.slice(0,a.count).map(r=>loadPhoto(r.photo)));
  if(revisions.get(target)!==rev||!target.isConnected)return;
- const tex=photos.map((img,i)=>texture(a.rings[i],i,img)),mesh=ringMesh(a),bounds=ringBounds(mesh),c=canvas(w,h),ctx=c.getContext('2d');
+ if(!photos.some(Boolean)){target.removeAttribute('src');return}
+ const tex=photos.map((img,i)=>img?texture(a.rings[i],img):null),mesh=ringMesh(a),bounds=ringBounds(mesh),c=canvas(w,h),ctx=c.getContext('2d');
  if(!ctx)return;
  const scale=Math.min((w-8)/(bounds.right-bounds.left),(h-8)/(bounds.bottom-bounds.top))*a.scale;
  const cx=(bounds.right+bounds.left)/2,cy=(bounds.top+bounds.bottom)/2,project=p=>({x:w/2+(p.x-cx)*scale,y:h/2+(p.y-cy)*scale});
  // Far faces first: the front of each band overlaps the rear of the other bands.
  for(const face of mesh){
+  if(!tex[face.ring])continue;
   const r=a.rings[face.ring],alpha=r.opacity*(face.front?1:a.rearOpacity)*(1-a.shade*(1-Math.abs(face.light)));
   drawFace(ctx,tex[face.ring],face,project,alpha);
  }
