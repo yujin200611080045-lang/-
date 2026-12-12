@@ -34,19 +34,30 @@ test('front ridge is shared; both faces recede in opposite directions and fade o
  assert.equal(normalizeFoldWidget({angle:45}).angle,90);
  assert.equal(normalizeFoldWidget({angle:15},'v').angle,90);
  const g=foldGeometry({});
- assert.equal(g.topAngle,70);assert.equal(g.frontAngle,20);
- assert.equal(g.ridge,50);assert.ok(Math.abs(g.frontReach-g.topReach)<1e-10);assert.ok(g.topDepth>g.frontDepth*3);
- assert.match(foldWidgetMarkup({angle:45}),/--fold-top-angle:70deg;--fold-top-negative:-70deg;--fold-front-angle:20deg;--fold-front-negative:-20deg/);
- for(const tilt of [12,20,32])for(const depth of [30,88,100]){
-  const q=foldGeometry({viewTilt:tilt,depth}),rad=Math.PI/180;
+ assert.equal(g.topAngle,45);assert.equal(g.frontAngle,45);
+ assert.equal(g.ridge,50);assert.equal(g.topDepth,g.frontDepth);assert.equal(g.topReach,g.frontReach);
+ assert.ok(g.farScale>.7&&g.farScale<.85);
+ assert.match(foldWidgetMarkup({angle:45}),/--fold-top-angle:45deg;--fold-top-negative:-45deg;--fold-front-angle:45deg;--fold-front-negative:-45deg/);
+ assert.match(foldWidgetMarkup({perspective:2}),/--fold-perspective-h:200cqh;--fold-perspective-v:200cqw/);
+ for(const perspective of [1.05,1.55,8])for(const depth of [15,72,100]){
+  const q=foldGeometry({viewTilt:20,perspective,depth}),rad=Math.PI/180;
   assert.equal(q.topAngle+q.frontAngle,90);
-  // Vectors from the ridge to the far edges have negative Z, and their dot product is zero.
   const dot=-Math.cos(q.topAngle*rad)*Math.cos(q.frontAngle*rad)+Math.sin(q.topAngle*rad)*Math.sin(q.frontAngle*rad);
   assert.ok(Math.abs(dot)<1e-10);
   assert.ok(q.ridge/100-q.topReach>=-1e-8);
   assert.ok(q.ridge/100+q.frontReach<=1+1e-8);
-  assert.equal(q.ridge,50);assert.ok(Math.abs(q.frontReach-q.topReach)<1e-10);assert.ok(q.topDepth<=3+1e-8);assert.ok(q.frontDepth<=3+1e-8);
+  assert.equal(q.ridge,50);assert.equal(q.frontReach,q.topReach);assert.equal(q.topDepth,q.frontDepth);
+  assert.ok(q.topDepth<=3+1e-8);
+  // Both convex faces share a near ridge; equal-depth outer edges are parallel,
+  // identically tapered, and project to the requested symmetric visible width.
+  const z=-q.topDepth*Math.sin(Math.PI/4);
+  const scale=1/(1-z/q.perspective);
+  assert.ok(Math.abs(q.topDepth*Math.cos(Math.PI/4)*scale-q.topReach)<1e-10);
+  assert.equal(q.farScale,scale);
  }
+ assert.ok(foldGeometry({perspective:8}).farScale>foldGeometry({perspective:1.05}).farScale);
+ assert.ok(foldGeometry({depth:15}).topReach<foldGeometry({depth:100}).topReach);
+ assert.equal(normalizeFoldWidget({viewTilt:12}).viewTilt,45);
  assert.match(foldWidgetMarkup({fade:100}),/--fold-far-opacity:0/);
  assert.match(foldWidgetMarkup({fade:0}),/--fold-far-opacity:1/);
 });
@@ -73,5 +84,5 @@ test('production library and editor wire both local photos, size changes and ori
  assert.match(html,/photo\('first','第一面/);assert.match(html,/photo\('second','第二面/);
  assert.match(html,/a\[picking\]\.photo=await readMomentPhoto/);assert.match(html,/api.renameWidgetAngle\(latest.widgetAngles,id,nextId\)/);
  assert.match(html,/beFoldWidgetTile.*beFoldWidgetEditor/);
- assert.match(html,/phone-fold-widget.css\?v=3/);assert.match(html,/折面夹角固定为 90°/);assert.doesNotMatch(html,/折面倾斜角度/);assert.match(html,/视角俯视程度/);assert.match(html,/折线始终位于正中央/);
+ assert.match(html,/phone-fold-widget.css\?v=4/);assert.match(html,/折面夹角固定为 90°/);assert.doesNotMatch(html,/折面倾斜角度/);assert.match(html,/透视距离/);assert.match(html,/折线始终位于正中央/);
 });

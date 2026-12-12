@@ -1,8 +1,8 @@
 /* Only the photographs and their soft shadows are painted. The ridge has no stroke. */
 .beFoldWidgetTile{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;cursor:pointer;background:none!important;border:0!important;box-shadow:none!important}
 .beFoldWidgetArt{position:relative;width:100%;height:100%;container-type:size;isolation:isolate;pointer-events:none;overflow:visible;filter:drop-shadow(0 var(--fold-shadow-offset) var(--fold-shadow-blur) rgb(0 0 0 / var(--fold-shadow)))}
-.beFoldScene{position:absolute;inset:0;overflow:hidden;--fold-perspective:220px}
-@supports(width:1cqh){.beFoldScene{--fold-perspective:220cqh}.beFoldWidgetArt[data-fold-axis=vertical] .beFoldScene{--fold-perspective:220cqw}}
+.beFoldScene{position:absolute;inset:0;overflow:hidden;--fold-perspective:155px}
+@supports(width:1cqh){.beFoldScene{--fold-perspective:var(--fold-perspective-h,155cqh)}.beFoldWidgetArt[data-fold-axis=vertical] .beFoldScene{--fold-perspective:var(--fold-perspective-v,155cqw)}}
 .beFoldFace{position:absolute;box-sizing:border-box;overflow:hidden;backface-visibility:hidden;opacity:var(--fold-photo-alpha,1);background:transparent}
 .beFoldFace1{--fold-face-depth:var(--fold-top-depth)}
 .beFoldFace2{--fold-face-depth:var(--fold-front-depth)}
