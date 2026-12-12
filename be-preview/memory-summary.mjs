@@ -1,4 +1,4 @@
-import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=1';
+import {rankCognitiveRecords,prepareRetrieval} from './cognitive-retrieval.mjs?v=3';
 // Boundaries are half-open message indexes, not bubble counts or turn counts.
 export function memoryRanges(history,entries=[],recentLimit=500){
  const starts=[];let start=-1,completedEnd=0;
@@ -14,9 +14,12 @@ export function memoryRanges(history,entries=[],recentLimit=500){
  }
  const coverage=new Uint8Array(completedEnd);for(const e of summaries)coverage.fill(1,e.start,e.end);
  const covered=i=>coverage[i]===1;
- const available=[];for(let i=0;i<completedEnd;i++)if(!covered(i))available.push(i);
+ let available;
  let pendingRounds=0;for(let j=0;j<starts.length&&starts[j]<cutoff;j++){for(let i=starts[j];i<(starts[j+1]??completedEnd);i++)if(!covered(i)){pendingRounds++;break}}
- return {history,starts,cutoff,summaries,completedEnd,available,pendingRounds,totalRounds:starts.length,recentRounds:Math.min(starts.length,recentLimit),recentHistory:history.filter((_,i)=>i>=cutoff&&!covered(i))};
+ return {history,starts,cutoff,summaries,completedEnd,
+  get available(){if(!available){available=[];for(let i=0;i<completedEnd;i++)if(!covered(i))available.push(i)}return available},
+  pendingRounds,totalRounds:starts.length,recentRounds:Math.min(starts.length,recentLimit),
+  recentHistory:history.slice(cutoff).filter((_,i)=>!covered(cutoff+i))};
 }
 export function summaryRange(w,first,last){
  if(!Number.isInteger(first)||!Number.isInteger(last)||first<1||last<first||last>w.completedEnd)throw Error('请选择有效的消息起止范围（仅已完成的聊天）');
@@ -54,10 +57,13 @@ export function summaryExcerpt(value,query='',max=900){
  return best&&best.i>0?'…'+best.text.slice(0,max-2)+'…':s.slice(0,max-1)+'…';
 }
 export function rankSummaryText(entries,query,content=r=>r.text){
+ const score=prepareRetrieval(query);
  return entries.map((row,index)=>{
-  const s=String(content(row)??''),parts=[];
-  for(let i=0;i<s.length;i+=2800)parts.push({text:s.slice(i,i+3000)});
-  const best=rankCognitiveRecords(parts,query,r=>r.text,1,{includeUnmatched:true})[0];
+  const s=String(content(row)??'');let best;
+  for(let i=0;i<s.length;i+=2800){
+   const part=score(null,i,s.slice(i,i+3000));
+   if(!best||part.score>=best.score)best=part;
+  }
   return {row,index,score:best?.score??0,match:best?.match??'candidate',topics:best?.topics??[],lexical:best?.lexical??0};
  }).sort((a,b)=>b.score-a.score||b.index-a.index);
 }

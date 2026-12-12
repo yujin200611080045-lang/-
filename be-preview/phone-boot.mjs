@@ -4,7 +4,7 @@ import {createImageValidator} from './phone-image-cache.mjs?v=1';
 import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=1';
 import {patchChatRows} from './chat-row-patch.mjs?v=1';
 import {backupLimit,createBackup,readBackup,readArchives,restoreArchives,portableMain} from './phone-backup.mjs?v=1';
-import {createSnapshotPacker} from './phone-save-pack.mjs?v=2';
+import {createSnapshotPacker} from './phone-save-pack.mjs?v=3';
 import * as chatRepeat from './chat-repeat-guard.mjs?v=2';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=1';
 import {mountImageSettings} from './phone-image-settings.mjs?v=1';
@@ -12,7 +12,7 @@ import * as coupleMeals from './phone-couple-meals.mjs?v=1';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as snowflake from './phone-snowflake.mjs?v=1';
 
-import * as socialCognition from './phone-social-cognition.mjs?v=1';
+import * as socialCognition from './phone-social-cognition.mjs?v=2';
 import {startSocialNotices} from './phone-social-notices.mjs?v=3';
 import * as offline from './phone-offline.mjs?v=3';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
@@ -22,10 +22,10 @@ import * as roleLife from './role-life.mjs?v=3';
 
 
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=5';
-import * as memorySummary from './memory-summary.mjs?v=3';
+import * as memorySummary from './memory-summary.mjs?v=4';
 import {initializationMessages} from './cognitive-initialization.mjs?v=3';
-import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=41';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=35';
+import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=42';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=36';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';

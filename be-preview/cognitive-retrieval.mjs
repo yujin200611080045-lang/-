@@ -25,12 +25,23 @@ function terms(value){
  return out;
 }
 export function retrievalTopics(value){return topics.filter(([,re])=>re.test(clip(value))).map(([key])=>key)}
-export function rankCognitiveRecords(rows,query,contentFor,max=Infinity,{includeUnmatched=false}={}){
- const keys=terms(query),tags=new Set(retrievalTopics(query));
- return rows.map((row,index)=>{
-  const body=clip(contentFor(row),3000),lexical=[...keys].filter(t=>body.includes(t)).length;
-  const shared=retrievalTopics(body).filter(t=>tags.has(t));
-  // Shared broad topics are candidates, not inferred beliefs or consent.
+// Compile once per query, including when many summaries contain multiple chunks.
+// Only test topic patterns that occur in the query; unrelated tags cannot affect the score.
+export function prepareRetrieval(query){
+ const keys=[...terms(query)],tags=new Set(retrievalTopics(query)),patterns=topics.filter(([key])=>tags.has(key));
+ return (row,index,value)=>{
+  const body=clip(value,3000);let lexical=0;
+  for(const key of keys)if(body.includes(key))lexical++;
+  const topicBody=body.slice(0,1600),shared=[];
+  for(const [key,re] of patterns)if(re.test(topicBody))shared.push(key);
   return {row,index,score:Math.min(lexical,12)*2+shared.length*3,lexical,topics:shared,match:lexical?'wording':shared.length?'topic':'candidate'};
- }).filter(r=>includeUnmatched||r.score>0).sort((a,b)=>b.score-a.score||b.index-a.index).slice(0,max);
+ };
+}
+export function rankCognitiveRecords(rows,query,contentFor,max=Infinity,{includeUnmatched=false}={}){
+ const score=prepareRetrieval(query),ranked=[];
+ rows.forEach((row,index)=>{
+  const result=score(row,index,contentFor(row));
+  if(includeUnmatched||result.score>0)ranked.push(result);
+ });
+ return ranked.sort((a,b)=>b.score-a.score||b.index-a.index).slice(0,max);
 }

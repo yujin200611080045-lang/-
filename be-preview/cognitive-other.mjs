@@ -1,4 +1,4 @@
-import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=2';
+import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
 // Scoped, evidence-bound impressions of the current interlocutor, not a relationship score.
 export const otherCategories={interest:'兴趣爱好',habits:'生活习惯',life:'生活与经历',values:'价值观与思维方式',personality:'性格',communication:'交流与表达习惯',needs:'需求与偏好',boundaries:'界限与相处方式'};
 const clip=(x,n=240)=>typeof x==='string'?x.trim().slice(0,n):'';

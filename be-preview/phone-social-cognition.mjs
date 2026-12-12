@@ -1,4 +1,4 @@
-import {otherCategories,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=1';
+import {otherCategories,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=5';
 
 // This store never reads the private chat hub. A peer in two rooms has two separate scopes.
 const clip=(x,n)=>typeof x==='string'?x.trim().slice(0,n):'';

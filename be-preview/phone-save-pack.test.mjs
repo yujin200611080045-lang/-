@@ -15,3 +15,11 @@ test('small and reserved-field data round trips without forced packing',()=>{
  const x={history:[{content:'hi'}]};assert.deepEqual(decode(serializePhoneSnapshot(x)),x);
  const reserved={prompt:{'$bePoolRefV1':0,source:'x'.repeat(500)}};assert.deepEqual(JSON.parse(serializePhoneSnapshot(reserved)),reserved);
 });
+test('copy-on-change keeps large ordinary history, nested pooled branches and special JSON keys intact',()=>{
+ const prompt='长期角色档案'.repeat(1000);
+ const history=Array.from({length:1000},(_,i)=>({id:String(i),role:i%2?'assistant':'user',content:'普通消息',nested:i%10===0?{prompt}:null}));
+ const snapshot={history,cards:[{prompt},{prompt}],extra:JSON.parse('{"__proto__":{"prompt":"keep"},"constructor":"text"}')};
+ const original=JSON.stringify(snapshot),raw=serializePhoneSnapshot(snapshot);
+ assert.equal(JSON.stringify(snapshot),original);assert.equal(JSON.parse(raw).format,'be-pool-v1');assert.deepEqual(decode(raw),snapshot);
+ assert.equal(Object.hasOwn(decode(raw).extra,'__proto__'),true);
+});

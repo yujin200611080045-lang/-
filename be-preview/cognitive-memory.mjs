@@ -1,6 +1,6 @@
-import {summaryExcerpt,rankSummaryText} from './memory-summary.mjs?v=3';
+import {summaryExcerpt,rankSummaryText} from './memory-summary.mjs?v=4';
 // Original bounded memory retrieval. Scores are engineering heuristics, not psychology.
-import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=2';
+import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
 const clip=(x,n=160)=>typeof x==='string'?x.trim().slice(0,n):'';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const hash=x=>{let h=2166136261;for(const c of String(x)){h=Math.imul(h^c.charCodeAt(0),16777619)}return (h>>>0).toString(36)};
