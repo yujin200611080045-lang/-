@@ -14,7 +14,7 @@ export function normalizeFoldFace(value={}){
 }
 export function normalizeFoldWidget(value={},format='w'){
  const f=foldFormats[format]??foldFormats.w;
- return {axis:['horizontal','vertical'].includes(value?.axis)?value.axis:f.axis,angle:clamp(value?.angle,49,15,72),
+ return {axis:['horizontal','vertical'].includes(value?.axis)?value.axis:f.axis,angle:45 /* two planes at ±45° form a 90° ridge */,
   depth:clamp(value?.depth,88,30,100),width:clamp(value?.width,96,45,100),fade:clamp(value?.fade,100,0,100),
   fadeStart:clamp(value?.fadeStart,17,0,85),shade:clamp(value?.shade,.12,0,.5),
   shadow:clamp(value?.shadow,.18,0,.75),shadowBlur:clamp(value?.shadowBlur,12,0,32),shadowOffset:clamp(value?.shadowOffset,5,0,20),
