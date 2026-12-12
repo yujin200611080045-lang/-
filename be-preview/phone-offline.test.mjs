@@ -26,14 +26,14 @@ assert.throws(()=>offlineResult(' ',DEFAULT_OFFLINE_RANGE),/没有收到正文/)
 console.log('PASS: independent role threads, range validation, persona/world/cognition context, prose history, actual word count, truncation handling');
 
 // Built-ins are immutable in storage, edits use independent, importable documents.
-const builtins=offlineBuiltinPresets();assert.equal(builtins.length,5);
+const builtins=offlineBuiltinPresets();assert.equal(builtins.length,6);
 const custom=cloneOfflinePreset(builtins[0],'my-style','自订');custom.pov='first';
 custom.entries[1].content='动作规则 {{char}}';custom.entries[2].enabled=false;
 custom.entries.push({id:'extra',name:'独立补充',group:'表达',phase:'writing',enabled:true,content:'只写现场细节'});
 assert.notEqual(offlineBuiltinPresets()[0].entries[1].content,custom.entries[1].content);
 assert.equal(resolveOfflinePreset([custom],'my-style').name,'自订');
 assert.equal(resolveOfflinePreset([custom],'missing').id,'builtin-natural');
-assert.equal(offlinePresets([custom,custom,{id:'builtin-natural',name:'冒名',entries:[]}]).length,6);
+assert.equal(offlinePresets([custom,custom,{id:'builtin-natural',name:'冒名',entries:[]}]).length,7);
 const imported=normalizeOfflinePreset(offlinePresetExport(custom),{id:'imported'});
 assert.deepEqual(imported.entries,custom.entries);assert.equal(imported.pov,'first');
 const moved=moveOfflineEntry(custom.entries,'extra','behavior');assert.equal(moved.findIndex(x=>x.id==='extra'),1);
@@ -72,3 +72,20 @@ assert.equal(withExamples.at(-1).content,'继续。');
 assert.doesNotMatch(offlinePrompt({preset:{...writing,examplesEnabled:false}})[0].content,/文体例文/);
 assert.doesNotMatch(offlinePrompt({preset:builtins[0]})[0].content,/文体例文/);
 console.log('PASS: optional private excerpts, non-repeating sampling, original whitespace, length budget, preset roundtrip and opt-out');
+
+const originalPreset=resolveOfflinePreset([],'builtin-original');
+assert.equal(originalPreset.name,'原创文风');
+assert.equal(originalPreset.examples.length,7);
+assert.equal(originalPreset.examples.at(-1).name,'红桃与黑桃');
+assert.equal(originalPreset.entries.find(r=>r.id==='style').enabled,false);
+const originalCopy=cloneOfflinePreset(originalPreset,'copy-original','原创副本');
+assert.deepEqual(originalCopy.examples,originalPreset.examples);
+originalCopy.examples[0].content='另一个文本';
+assert.notEqual(resolveOfflinePreset([],'builtin-original').examples[0].content,'另一个文本');
+const originalPrompt=offlinePrompt({preset:originalPreset,exampleRandom:()=>0,worldBefore:'原有世界书',messages});
+assert.equal((originalPrompt[0].content.match(/—— 例文 [1-5] ——/g)||[]).length,5);
+assert.match(originalPrompt[0].content,/原有世界书/);
+assert.match(originalPrompt[0].content,/去角犀牛/);
+assert.equal(originalPrompt.at(-1).content,'继续。');
+assert.equal(resolveOfflinePreset([],'missing').id,'builtin-natural');
+console.log('PASS: approved built-in corpus, selectable preset, duplicate editing isolation and unchanged default');
