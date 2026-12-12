@@ -112,13 +112,19 @@ export function stackCompatible(child,parent){
  const [w,h]=desktopSpan(child),[pw,ph]=desktopSpan(parent);
  return w<=pw&&h<=ph;
 }
-const stackOffset=(value,max)=>Math.max(0,Math.min(max,Math.round((Number.isFinite(value)?value:0)*1000)/1000));
+const stackOffset=(value,max,min=0)=>Math.max(min,Math.min(max,Math.round((Number.isFinite(value)?value:0)*1000)/1000));
 export const normalizeStackScale=value=>typeof value==='number'&&Number.isFinite(value)?Math.max(.35,Math.min(1,Math.round(value*1000)/1000)):1;
 // Reserve the gap between adjacent grid tracks so a resized child never
 // overflows its host's maximum footprint. The render also clamps in pixels.
 export function stackTravel(child,parent,scale=1){
  const [w,h]=desktopSpan(child),[pw,ph]=desktopSpan(parent),s=normalizeStackScale(scale);
  return {row:Math.max(0,ph-h*s-(1-s)*.2),col:Math.max(0,pw-w*s-(1-s)*.2)};
+}
+// Free overhang: the child's center can be anywhere in the host footprint,
+// not just the region where its entire box fits. Negative offsets are valid.
+export function stackRange(child,parent,scale=1){
+ const [w,h]=desktopSpan(child),[pw,ph]=desktopSpan(parent),s=normalizeStackScale(scale);
+ return {minRow:-h*s/2,maxRow:ph-h*s/2,minCol:-w*s/2,maxCol:pw-w*s/2};
 }
 export function stackVisualScale(layout,id){
  const byId=new Map(layout.map(q=>[q.id,q])),seen=new Set();let q=byId.get(id),scale=1;
@@ -134,15 +140,18 @@ export function stackPixelRect(layout,id,colStep,rowStep,gap=10){
   const scale=(parent?.scale??1)*(parent?normalizeStackScale(p.stackScale):1);
   const w=(p.cols*colStep-gap)*scale,h=(p.rows*rowStep-gap)*scale;
   let x=p.col*colStep,y=p.row*rowStep;
-  if(parent){x=Math.max(parent.x,Math.min(parent.x+parent.w-w,x));y=Math.max(parent.y,Math.min(parent.y+parent.h-h,y))}
+  if(parent){
+   x=parent.x+p.stackCol*colStep*parent.scale;y=parent.y+p.stackRow*rowStep*parent.scale;
+   if(!p.stackFree){x=Math.max(parent.x,Math.min(parent.x+parent.w-w,x));y=Math.max(parent.y,Math.min(parent.y+parent.h-h,y))}
+  }
   const rect={x,y,w,h,scale};cache.set(key,rect);return rect;
  };
  return visit(id);
 }
-function stackSlot(child,parent,row,col,scale=1){
+function stackSlot(child,parent,row,col,scale=1,free=false){
  if(!stackCompatible(child,parent.id))return null;
- const [cols,rows]=desktopSpan(child),travel=stackTravel(child,parent.id,scale);
- return {id:child,col:stackOffset(col,travel.col),row:stackOffset(row,travel.row),cols,rows};
+ const [cols,rows]=desktopSpan(child),travel=stackTravel(child,parent.id,scale),range=free?stackRange(child,parent.id,scale):{minCol:0,maxCol:travel.col,minRow:0,maxRow:travel.row};
+ return {id:child,col:stackOffset(col,range.maxCol,range.minCol),row:stackOffset(row,range.maxRow,range.minRow),cols,rows};
 }
 export function normalizeStackGrid(raw,allowed){
  const seen=new Set(),list=[];
@@ -152,14 +161,14 @@ export function normalizeStackGrid(raw,allowed){
  }
  const byId=new Map(list.map(q=>[q.id,q])),accepted=new Map();
  for(const p of list){
-  const parent=byId.get(p.stackOn),oldRow=p.stackRow,oldCol=p.stackCol,scale=normalizeStackScale(p.stackScale);
-  delete p.stackOn;delete p.stackRow;delete p.stackCol;delete p.stackScale;
+  const parent=byId.get(p.stackOn),oldRow=p.stackRow,oldCol=p.stackCol,scale=normalizeStackScale(p.stackScale),free=p.stackFree===true;
+  delete p.stackOn;delete p.stackRow;delete p.stackCol;delete p.stackScale;delete p.stackFree;
   if(!parent||!stackCompatible(p.id,parent.id))continue;
   let ancestor=parent.id;while(ancestor&&ancestor!==p.id)ancestor=accepted.get(ancestor);
   if(ancestor===p.id)continue;
   const r=Number.isFinite(oldRow)?oldRow:p.row-parent.row,c=Number.isFinite(oldCol)?oldCol:p.col-parent.col;
-  const slot=stackSlot(p.id,parent,r,c,scale);if(!slot)continue;
-  p.stackOn=parent.id;p.stackRow=slot.row;p.stackCol=slot.col;if(scale<1)p.stackScale=scale;accepted.set(p.id,parent.id);
+  const slot=stackSlot(p.id,parent,r,c,scale,free);if(!slot)continue;
+  p.stackOn=parent.id;p.stackRow=slot.row;p.stackCol=slot.col;if(scale<1)p.stackScale=scale;if(free)p.stackFree=true;accepted.set(p.id,parent.id);
  }
  for(const p of list)if(!p.stackOn){p.row=Math.round(p.row);p.col=Math.round(p.col)}
  return list;
@@ -198,30 +207,30 @@ export function gridStackMove(layout,id,page,row,col,rows){
  const links=layout.filter(p=>p.id!==id&&p.stackOn);
  return resolveStackLayout(nextRoots,links);
 }
-export function gridStackAttach(layout,id,parentId,row,col,scale=1){
+export function gridStackAttach(layout,id,parentId,row,col,scale=1,{free=false}={}){
  const parent=layout.find(p=>p.id===parentId);
  if(!parent||!layout.some(p=>p.id===id)||stackSubtree(layout,id).has(parentId)||!stackCompatible(id,parentId))return null;
  scale=normalizeStackScale(scale);const parentScale=stackVisualScale(layout,parentId);
- const slot=stackSlot(id,parent,(row-parent.row)/parentScale,(col-parent.col)/parentScale,scale);if(!slot)return null;
+ const slot=stackSlot(id,parent,(row-parent.row)/parentScale,(col-parent.col)/parentScale,scale,free);if(!slot)return null;
  const [cols,rows]=desktopSpan(id);
- const entry={id,page:parent.page,row:parent.row+slot.row*parentScale,col:parent.col+slot.col*parentScale,cols,rows,stackOn:parentId,stackRow:slot.row,stackCol:slot.col,...(scale<1?{stackScale:scale}:{})};
+ const entry={id,page:parent.page,row:parent.row+slot.row*parentScale,col:parent.col+slot.col*parentScale,cols,rows,stackOn:parentId,stackRow:slot.row,stackCol:slot.col,...(scale<1?{stackScale:scale}:{}),...(free?{stackFree:true}:{})};
  const source=layout.filter(p=>p.id!==id).concat(entry);
  return resolveStackLayout(source.filter(p=>!p.stackOn),source);
 }
 export function gridStackCandidate(layout,id,page,row,col,pointerRow,pointerCol,{free=false}={}){
- const moving=stackSubtree(layout,id),current=layout.find(q=>q.id===id);
+ const moving=stackSubtree(layout,id),current=layout.find(q=>q.id===id),currentScale=stackVisualScale(layout,id),[w,h]=desktopSpan(id);
+ const centerRow=row+h*currentScale/2,centerCol=col+w*currentScale/2;
+ const hit=(p,r,c,pad=0)=>{const s=stackVisualScale(layout,p.id);return r>=p.row-pad&&r<p.row+p.rows*s+pad&&c>=p.col-pad&&c<p.col+p.cols*s+pad};
  const candidates=layout.filter(p=>{
   if(p.page!==page||moving.has(p.id)||!stackCompatible(id,p.id))return false;
-  const scale=stackVisualScale(layout,p.id);
-  return pointerRow>=p.row&&pointerRow<p.row+p.rows*scale&&pointerCol>=p.col&&pointerCol<p.col+p.cols*scale;
- }).sort((a,b)=>(free?Number(b.id===current?.stackOn)-Number(a.id===current?.stackOn):0)||a.rows*a.cols-b.rows*b.cols||stackDepth(layout,b.id)-stackDepth(layout,a.id));
+  const pad=free&&p.id===current?.stackOn? .12:0;
+  return hit(p,pointerRow,pointerCol,pad)||(free&&hit(p,centerRow,centerCol,pad));
+ }).sort((a,b)=>(free?Number(b.id===current?.stackOn)-Number(a.id===current?.stackOn)||Number(hit(b,centerRow,centerCol))-Number(hit(a,centerRow,centerCol)):0)||a.rows*a.cols-b.rows*b.cols||stackDepth(layout,b.id)-stackDepth(layout,a.id));
  for(const p of candidates){
-  const [w,h]=desktopSpan(id),[pw,ph]=desktopSpan(p.id);
-  // Shared-size axes used to lock placement at zero. Give such overlays
-  // some room automatically; keep ordinary smaller layers at their own size.
-  const scale=free?(current?.stackScale??((w===pw||h===ph)? .80:1)):1;
-  const ratio=free?scale*stackVisualScale(layout,p.id)/stackVisualScale(layout,id):1;
-  const next=gridStackAttach(layout,id,p.id,row+(pointerRow-row)*(1-ratio),col+(pointerCol-col)*(1-ratio),scale);
+  // Keep the user's existing size; never shrink merely to make an overlay fit.
+  const scale=free?normalizeStackScale(current?.stackScale):1;
+  const ratio=free?scale*stackVisualScale(layout,p.id)/currentScale:1;
+  const next=gridStackAttach(layout,id,p.id,row+(pointerRow-row)*(1-ratio),col+(pointerCol-col)*(1-ratio),scale,{free});
   if(next)return {parent:p.id,layout:next};
  }
  return null;
@@ -278,7 +287,7 @@ function withoutRetiredRings(value){
  if(value.widgetAngles&&typeof value.widgetAngles==='object')next.widgetAngles=Object.fromEntries(Object.entries(value.widgetAngles).filter(([id])=>!retiredRingId(id)));
  if(Array.isArray(value.grid))next.grid=value.grid.filter(q=>!retiredRingId(q?.id)).map(q=>{
   if(!retiredRingId(q?.stackOn))return q;
-  const {stackOn,stackRow,stackCol,stackScale,...rest}=q;return {...rest,row:Math.round(rest.row),col:Math.round(rest.col)};
+  const {stackOn,stackRow,stackCol,stackScale,stackFree,...rest}=q;return {...rest,row:Math.round(rest.row),col:Math.round(rest.col)};
  });
  return next;
 }
@@ -527,18 +536,18 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   let value=original,busy=false,drag=null,stackInputs=[];
   if(stacked){
    const controls=document.createElement('div');controls.className='beStackPositionControls';
-   controls.innerHTML='<small>叠放位置（在底层组件的最大占位内自由调整）</small><label>大小 <output></output><input type="range" min="35" max="100" step="1" aria-label="叠放大小"></label><label>横向位置<input type="range" min="0" max="1000" step="1" aria-label="叠放横向位置"></label><label>纵向位置<input type="range" min="0" max="1000" step="1" aria-label="叠放纵向位置"></label>';
+   controls.innerHTML='<small>叠放位置（可跨出底层组件边缘）</small><label>大小 <output></output><input type="range" min="35" max="100" step="1" aria-label="叠放大小"></label><label>横向位置<input type="range" min="0" max="1000" step="1" aria-label="叠放横向位置"></label><label>纵向位置<input type="range" min="0" max="1000" step="1" aria-label="叠放纵向位置"></label>';
    panel.querySelector('.beRotationActions').before(controls);
    stackInputs=[...controls.querySelectorAll('input')];
-   const initialScale=normalizeStackScale(stacked.stackScale),travel=stackTravel(id,stacked.stackOn,initialScale);
+   const initialScale=normalizeStackScale(stacked.stackScale),travel=stackRange(id,stacked.stackOn,initialScale);
    stackInputs[0].value=String(Math.round(initialScale*100));
-   stackInputs[1].value=String(travel.col?Math.round(stacked.stackCol/travel.col*1000):500);
-   stackInputs[2].value=String(travel.row?Math.round(stacked.stackRow/travel.row*1000):500);
+   stackInputs[1].value=String(Math.round((stacked.stackCol-travel.minCol)/(travel.maxCol-travel.minCol)*1000));
+   stackInputs[2].value=String(Math.round((stacked.stackRow-travel.minRow)/(travel.maxRow-travel.minRow)*1000));
    controls.querySelector('output').textContent=stackInputs[0].value+'%';
    const previewStack=()=>{
-    const scale=Number(stackInputs[0].value)/100,room=stackTravel(id,stacked.stackOn,scale);
+    const scale=Number(stackInputs[0].value)/100,room=stackRange(id,stacked.stackOn,scale);
     const parent=originalLayout.find(q=>q.id===stacked.stackOn),parentScale=stackVisualScale(originalLayout,parent.id);
-    const next=gridStackAttach(originalLayout,id,parent.id,parent.row+room.row*Number(stackInputs[2].value)/1000*parentScale,parent.col+room.col*Number(stackInputs[1].value)/1000*parentScale,scale);
+    const next=gridStackAttach(originalLayout,id,parent.id,parent.row+(room.minRow+(room.maxRow-room.minRow)*Number(stackInputs[2].value)/1000)*parentScale,parent.col+(room.minCol+(room.maxCol-room.minCol)*Number(stackInputs[1].value)/1000)*parentScale,scale,{free:true});
     if(next){layout=next;render()}
     controls.querySelector('output').textContent=stackInputs[0].value+'%';
    };
@@ -634,7 +643,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   if(!root.isConnected){finish(false);return}
   const box=viewport.getBoundingClientRect(),db=dock.getBoundingClientRect();
   const inDock=a.x>=db.left&&a.x<=db.right&&a.y>=db.top&&a.y<=db.bottom;
-  const edge=a.everMoved&&!inDock&&a.x>box.right-30?1:a.everMoved&&!inDock&&a.x<box.left+30?-1:0;
+  const edge=a.everMoved&&!inDock&&!a.stackHost&&a.x>box.right-30?1:a.everMoved&&!inDock&&!a.stackHost&&a.x<box.left+30?-1:0;
   if(edge!==a.edge){a.edge=edge;a.edgeAt=now}
   if(edge&&now-a.edgeAt>650){
    if(edge===1&&!pages[a.page+1]&&!a.newPage){addPage();a.newPage=true}
@@ -650,11 +659,11 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   const candidate=inside&&moved&&!inDock?gridStackCandidate(a.original,a.p.id,a.page,rawRow,rawCol,(a.y-b.top)/step,(a.x-left)/colStep,{free:true}):null;
   if(a.stackHost!==candidate?.parent){
    if(a.stackHost)delete tiles.get(a.stackHost)?.dataset.beStackTarget;
-   a.stackHost=candidate?.parent;a.stackAt=now;
+   a.stackHost=candidate?.parent;
   }
-  const ready=!!candidate&&(candidate.parent===a.p.stackOn||now-a.stackAt>=480);
+  const ready=!!candidate;
   if(ready){const target=stackPixelRect(candidate.layout,a.p.id,colStep,step,gap),ratio=target.scale/stackVisualScale(a.original,a.p.id);a.ghost.style.transform='translate3d('+(left+target.x)+'px,'+(b.top+target.y)+'px,0) scale('+ratio+')'}
-  if(candidate){tiles.get(candidate.parent).dataset.beStackTarget=ready?'ready':'waiting';root.dataset.stackHint=ready?'ready':'waiting';root.querySelector('.beDesktopLive').textContent=ready?'松手叠放组件':'停留片刻叠放组件'}
+  if(candidate){tiles.get(candidate.parent).dataset.beStackTarget='ready';root.dataset.stackHint='ready';root.querySelector('.beDesktopLive').textContent='松手放置组件'}
   else delete root.dataset.stackHint;
   a.target=!moved&&!a.fromDock?a.original:ready?candidate.layout:inside?gridStackMove(a.original,a.p.id,a.page,row,col,rows):null;
   a.targetDock=a.originalDock.filter(id=>id!==a.p.id);

@@ -84,9 +84,9 @@ test('invalid links, duplicates and equal-size cycles never cause a circular or 
  assert.equal(cycle.filter(q=>q.stackOn).length,1);
  assert.equal(api.resolveStackLayout(cycle.filter(q=>!q.stackOn),cycle).length,2);
 });
-test('production drag has hold feedback, explicit z-order, group movement and the original save path',()=>{
+test('production drag attaches immediately, maintains explicit z-order, group movement and the original save path',()=>{
  const module=readFileSync(new URL('./phone-desktop.mjs',import.meta.url),'utf8'),html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
- assert.match(module,/now-a\.stackAt>=480/);assert.match(module,/gridStackCandidate\(a\.original/);assert.match(module,/gridStackMove\(a\.original/);
+ assert.match(module,/const ready=!!candidate;/);assert.doesNotMatch(module,/now-a\.stackAt>=480/);assert.match(module,/gridStackCandidate\(a\.original/);assert.match(module,/gridStackMove\(a\.original/);
  assert.match(module,/stackDepth\(layout,p\.id\)/);assert.match(module,/a\.group=stackSubtree/);
  assert.match(html,/data-be-stack-target=ready/);assert.match(html,/dock,todoSide,grid\}/);assert.match(html,/q\.stackOn===id\?\{stackOn:nextId\}/);
 });
@@ -94,11 +94,11 @@ test('production free drag gives a shared-size axis real travel instead of locki
  const same='photo-s-b',original=[p(square,0,1,1),p(same,1,0,0)];
  const topLeft=api.gridStackCandidate(original,same,0,1,1,1.1,1.1,{free:true});
  const bottomRight=api.gridStackCandidate(original,same,0,2.5,2.5,2.8,2.8,{free:true});
- assert.equal(topLeft.parent,square);assert.equal(find(topLeft.layout,same).stackScale,.8);
+ assert.equal(topLeft.parent,square);assert.equal(find(topLeft.layout,same).stackScale,undefined);assert.equal(find(topLeft.layout,same).stackFree,true);
  assert.ok(find(bottomRight.layout,same).stackRow>find(topLeft.layout,same).stackRow);
  assert.ok(find(bottomRight.layout,same).stackCol>find(topLeft.layout,same).stackCol);
- const room=api.stackTravel(same,square,.8);
- assert.ok(room.row>0&&room.col>0);
+ const room=api.stackRange(same,square,1);
+ assert.ok(room.minRow<0&&room.minCol<0&&room.maxRow>0&&room.maxCol>0);
  const after=api.gridStackCandidate(bottomRight.layout,same,0,1.1,1.1,1.3,1.3,{free:true});
  assert.equal(after.parent,square);assert.ok(find(after.layout,same).stackCol<find(bottomRight.layout,same).stackCol);
 });
@@ -141,4 +141,48 @@ test('scaled and rotated tile uses its actual unrotated visual rectangle for fin
  assert.match(code,/\{free:true\}/);assert.match(code,/叠放横向位置/);assert.match(code,/叠放纵向位置/);assert.match(code,/叠放大小/);
  assert.match(code,/await onRotate\(id,value,layout\)/);
  assert.match(code,/Math.min\(4-p.cols,Math.floor\(p.col/);
+});
+test('free placement admits negative offsets and overhangs every edge at original size',()=>{
+ const host='photo-s-host',child='photo-s-child',layout=[p(host,0,2,1),p(child,1,0,0)];
+ const corners=[[1.45,.45],[1.45,1.55],[2.55,.45],[2.55,1.55]];
+ for(const [row,col] of corners){
+  const next=api.gridStackAttach(layout,child,host,row,col,1,{free:true});
+  const item=find(next,child);assert.equal(item.stackFree,true);assert.equal(item.stackScale,undefined);
+  assert.ok(Math.abs(item.row-row)<.001&&Math.abs(item.col-col)<.001);
+  const a=api.stackPixelRect(next,host,85,85,10),b=api.stackPixelRect(next,child,85,85,10);
+  assert.ok(Math.abs(b.x-col*85)<.1&&Math.abs(b.y-row*85)<.1);
+  assert.equal(b.w,a.w);assert.equal(b.h,a.h);
+  assert.ok(b.x<a.x||b.x+b.w>a.x+a.w);
+  assert.ok(b.y<a.y||b.y+b.h>a.y+a.h);
+  assert.deepEqual(api.normalizeStackGrid(next),next);
+ }
+});
+test('release coordinates are preserved without snapping; overhanging grab stays attached to current host',()=>{
+ const host='photo-s-host',child='photo-s-child';
+ let layout=[p(host,0,2,1),p(child,1,0,0)];
+ const drop=api.gridStackCandidate(layout,child,0,1.61,.72,2.51,1.62,{free:true});
+ let item=find(drop.layout,child);assert.equal(item.stackFree,true);assert.equal(item.stackScale,undefined);
+ assert.ok(Math.abs(item.row-1.61)<.001&&Math.abs(item.col-.72)<.001);
+ layout=drop.layout;
+ // Finger lies outside the host on the overhanging section, but the child
+ // center is inside the allowed range, so this moves the same existing layer.
+ const next=api.gridStackCandidate(layout,child,0,1.37,.46,1.41,.5,{free:true});
+ assert.equal(next.parent,host);item=find(next.layout,child);
+ assert.ok(Math.abs(item.row-1.37)<.001&&Math.abs(item.col-.46)<.001);
+ const detached=api.gridStackCandidate(next.layout,child,0,5,0,5.1,.1,{free:true});
+ assert.equal(detached,null);
+});
+test('overhanging offsets persist in presets and are bounded only at the anchor region',()=>{
+ const host='photo-s-host',child='photo-s-child',raw=[p(host,0,2,1),p(child,1,0,0)];
+ const grid=api.gridStackAttach(raw,child,host,1.35,.55,1,{free:true});
+ const state=api.normalizeDesktop({pages:[[host,child]],photos:{[host]:{},[child]:{}},grid});
+ const preset=api.editDesktopPreset(undefined,'create',{id:'free',name:'自由',desktop:state,wallpaper:''});
+ const restored=api.restoreDesktopPreset(preset,'free',{}).desktop;
+ assert.deepEqual(restored.grid,state.grid);assert.equal(find(restored.grid,child).stackFree,true);
+ const limit=api.gridStackAttach(raw,child,host,-999,999,1,{free:true});
+ const range=api.stackRange(child,host,1);assert.equal(find(limit,child).stackRow,range.minRow);assert.equal(find(limit,child).stackCol,range.maxCol);
+ const moved=api.gridStackMove(restored.grid,host,1,1,0,6);
+ assert.ok(Math.abs(find(moved,child).stackRow+.65)<1e-8);
+ assert.ok(Math.abs(find(moved,child).stackCol+.45)<1e-8);
+ const detached=api.gridStackMove(moved,child,2,0,0,6);assert.equal(find(detached,child).stackFree,undefined);
 });
