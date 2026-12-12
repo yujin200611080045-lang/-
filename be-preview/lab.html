@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.259</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.260</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -1172,10 +1172,30 @@ html:has(#shell > .beOfflineEntrance[data-wallpaper="desktop"]) body,#shell:has(
 #shell .beOfflineDialogue{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-weight:500}
 #shell .beOfflineNote{font:11px/1.6 system-ui,sans-serif;opacity:.65;margin:12px 0 0}
 #shell .beOfflineComposer{padding:8px 14px calc(max(var(--be-safe-bottom,0px),env(safe-area-inset-bottom,0px)) + 9px);flex:none;background:rgba(245,242,235,.46);color:inherit}
-#shell .beOfflineComposer form{display:flex;align-items:flex-end;gap:8px}
-#shell .beOfflineComposer textarea{flex:1;min-width:0;max-height:132px;min-height:46px;resize:vertical;border:0;background:rgba(98,85,63,.075);color:inherit;font-size:16px;padding:11px 13px;margin:0;border-radius:15px;outline:none}
+#shell .beOfflineComposer form{display:flex;align-items:center;gap:8px;--offline-composer-height:44px}
+#shell .beOfflineComposer textarea{flex:1;min-width:0;box-sizing:border-box;height:var(--offline-composer-height);min-height:var(--offline-composer-height);max-height:var(--offline-composer-height);resize:none;overflow-y:auto;border:0;background:rgba(98,85,63,.075);color:inherit;font-size:16px;line-height:22px;padding:11px 13px;margin:0;border-radius:15px;outline:none}
 #shell .beOfflineComposer textarea::placeholder{color:inherit;opacity:.5}
-#shell .beOfflineComposer button{width:auto;min-height:44px;flex:none;padding:9px 15px;margin:0;border:0;border-radius:15px;background:rgba(98,85,63,.13);color:inherit}
+#shell .beOfflineComposer button{width:auto;box-sizing:border-box;height:var(--offline-composer-height,44px);min-height:var(--offline-composer-height,44px);flex:none;padding:0 15px;margin:0;border:0;border-radius:15px;background:rgba(98,85,63,.13);color:inherit}
+
+#shell .beOfflineHead .beOfflineMore{display:grid;place-items:center}
+#shell .beOfflineMore svg{width:24px;height:24px;display:block;fill:currentColor}
+#shell .beOfflineMessage[data-offline-reply]{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:pan-y;outline-offset:4px}
+html body dialog.beOfflineActions,html body dialog.beOfflineEdit{box-sizing:border-box;width:min(336px,calc(100% - 36px));max-height:calc(100dvh - 48px);overflow:auto;border:0;border-radius:23px;background:rgba(245,242,235,.97);color:#302d29;padding:14px;box-shadow:0 12px 44px #211b1233;font:15px/1.5 "Be Song","Songti SC",serif}
+html body dialog.beOfflineActions::backdrop,html body dialog.beOfflineEdit::backdrop{background:#201e1a37;backdrop-filter:blur(3px)}
+html body dialog.beOfflineActions h3,html body dialog.beOfflineEdit h3{font-size:17px;font-weight:500;margin:4px 5px 12px;color:inherit}
+html body dialog.beOfflineActions button,html body dialog.beOfflineEdit button{font:inherit;box-sizing:border-box;width:100%;min-height:44px;display:block;cursor:pointer;border:0;border-radius:12px;background:transparent;color:inherit;text-align:left;padding:11px 14px;margin:0}
+html body dialog.beOfflineActions button:active,html body dialog.beOfflineEdit button:active{background:#69553f13}
+html body dialog.beOfflineActions button[data-action=delete]{color:#a44436}
+html body dialog.beOfflineActions button[data-action=cancel]{text-align:center;margin-top:6px;opacity:.65}
+html body dialog.beOfflineEdit{width:min(560px,calc(100% - 32px));padding:20px}
+html body dialog.beOfflineEdit form{display:grid;gap:10px}
+html body dialog.beOfflineEdit label{display:grid;gap:4px;font-size:13px}
+html body dialog.beOfflineEdit input,html body dialog.beOfflineEdit textarea{box-sizing:border-box;width:100%;min-width:0;border:0;border-radius:10px;background:#69553f0e;color:inherit;padding:10px;font:16px/1.6 "Be Song","Songti SC",serif;margin:0;resize:vertical}
+html body dialog.beOfflineEdit textarea[name=content]{min-height:180px;max-height:44dvh}
+html body dialog.beOfflineEdit .beOfflineEditButtons{display:flex;gap:8px}
+html body dialog.beOfflineEdit .beOfflineEditButtons button{text-align:center;background:#69553f12}
+html body dialog.beOfflineEdit [role=status]{font-size:12px;margin:0;color:#a44436}
+
 #shell .beOfflineComposer button:disabled,#shell .beOfflineSettings button:disabled{opacity:.45}
 #shell .beOfflineStatus{font-size:12px;color:inherit;opacity:.72;margin:0 0 7px;line-height:1.4}
 #shell .beOfflineStatus:empty{display:none}
@@ -1900,7 +1920,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.259',
+      '导航栏位置检测 · V0.10.1.260',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -4120,7 +4140,7 @@ function beOfflinePaper(page,c,m){
  const image=beWallpaperImage({owner:m,key:'offlineWallpapers',slot:c.id});
  if(image){page.classList.add('beOfflineCustomPaper');page.style.setProperty('--offline-custom-paper','url("'+image+'")')}else{page.classList.remove('beOfflineCustomPaper');page.style.removeProperty('--offline-custom-paper')}
 }
-function beOfflinePage(){
+function beOfflinePage(focusIndex=-1){
  const api=window.__beOffline;
  if(view==='offline'){
   const m=mask(),roles=db.cards??[];
@@ -4148,11 +4168,11 @@ function beOfflinePage(){
   return;
  }
  const busy=!!beOfflineSending,last=thread.messages.at(-1),waiting=last?.role==='user',error=beOfflineErrors.get(key);
- shell.innerHTML='<section class="beOfflineChat"><header class="beOfflineHead"><button type="button" onclick="openApp(\'offline\')" aria-label="返回相遇列表">‹</button><div>'+avatarMarkup(c)+'<span><strong>'+esc(c.name)+'</strong><small>线下 · '+range.min+'–'+range.max+' 字</small></span></div><button type="button" onclick="openApp(\'offlinesettings\')" aria-label="线下设置">⚙</button></header><div class="beOfflineTranscript" role="log" aria-live="polite"></div><div class="beOfflineComposer"><p class="beOfflineStatus" role="status">'+esc(busy?'稍等片刻…':error??(waiting?'尚未续写，可以继续。':''))+'</p><form id="beOfflineComposerForm"><textarea name="input" placeholder="写下此刻，或想说的话…" rows="2" maxlength="12000" '+(busy?'disabled':'')+'></textarea><button type="submit" '+(busy?'disabled':'')+'>继续</button></form>'+(waiting&&!busy?'<button class="beOfflineRetry" type="button">继续上一段</button>':'')+'</div></section>';
+ shell.innerHTML='<section class="beOfflineChat"><header class="beOfflineHead"><button type="button" onclick="openApp(\'offline\')" aria-label="返回相遇列表">‹</button><div>'+avatarMarkup(c)+'<span><strong>'+esc(c.name)+'</strong><small>线下 · '+range.min+'–'+range.max+' 字</small></span></div><button type="button" onclick="openApp(\'offlinesettings\')" aria-label="线下设置" class="beOfflineMore"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></header><div class="beOfflineTranscript" role="log" aria-live="polite"></div><div class="beOfflineComposer"><p class="beOfflineStatus" role="status">'+esc(busy?'稍等片刻…':error??(waiting?'尚未续写，可以继续。':''))+'</p><form id="beOfflineComposerForm"><textarea name="input" placeholder="写下此刻，或想说的话…" rows="1" maxlength="12000" '+(busy?'disabled':'')+'></textarea><button type="submit" '+(busy?'disabled':'')+'>发送</button></form>'+(waiting&&!busy?'<button class="beOfflineRetry" type="button">继续上一段</button>':'')+'</div></section>';
  beOfflinePaper(shell.querySelector('.beOfflineChat'),c,m);
  const log=shell.querySelector('.beOfflineTranscript');
  if(!thread.messages.length)log.innerHTML='<div class="beOfflineEmpty"><h2>此刻，与你相遇</h2><p>写下眼前的风景，或一句想说的话。</p></div>';
- for(const row of thread.messages){
+ for(const [index,row] of thread.messages.entries()){
   const item=document.createElement('article');item.className='beOfflineMessage';
   if(row.role==='assistant'&&row.title){
    const title=document.createElement('h2');title.className='beOfflineArticleTitle';title.textContent=row.title;item.append(title);
@@ -4167,18 +4187,94 @@ function beOfflinePage(){
   }
   item.append(body);
   if(row.role==='assistant'&&row.truncated){const note=document.createElement('p');note.className='beOfflineNote';note.textContent='本篇可能尚未写完。';item.append(note)}
+  if(row.role==='assistant')beOfflineBindReply(item,index,row);
   log.append(item);
  }
  const form=$('beOfflineComposerForm');form.elements.input.value=beOfflineDrafts.get(key)??'';form.elements.input.oninput=()=>beOfflineDrafts.set(key,form.elements.input.value);form.onsubmit=e=>{e.preventDefault();const text=form.elements.input.value.trim();if(text)void beOfflineGenerate(text)};
  const retry=shell.querySelector('.beOfflineRetry');if(retry)retry.onclick=()=>void beOfflineGenerate(null);
- requestAnimationFrame(()=>{if(log.isConnected&&log.lastElementChild)log.lastElementChild.scrollIntoView({block:'start'})});
+ requestAnimationFrame(()=>{if(log.isConnected){const focus=focusIndex>=0?log.children[focusIndex]:log.lastElementChild;focus?.scrollIntoView({block:'start'})}});
 }
-async function beOfflineGenerate(text){
+function beOfflineReplyTarget(index,expected){
+ const target=beOfflineTarget();
+ const row=target?.thread.messages[index];
+ return target&&row?.role==='assistant'&&row===expected?{...target,row,index}:null;
+}
+function beOfflineBindReply(item,index,row){
+ item.dataset.offlineReply='';item.tabIndex=0;item.setAttribute('aria-label',row.title||'篇章，长按打开操作');
+ let hold=null,startX=0,startY=0,held=false;
+ const cancel=()=>{if(hold!==null){clearTimeout(hold);hold=null}};
+ item.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0||beOfflineSending||experimentBusy())return;
+  cancel();held=false;startX=e.clientX;startY=e.clientY;
+  hold=setTimeout(()=>{hold=null;if(item.isConnected)held=beOfflineOpenMenu(index,row)},500);
+ };
+ item.onpointermove=e=>{if(hold!==null&&Math.hypot(e.clientX-startX,e.clientY-startY)>10)cancel()};
+ item.onpointerup=item.onpointercancel=item.onpointerleave=cancel;
+ item.onselectstart=e=>e.preventDefault();
+ item.oncontextmenu=e=>{e.preventDefault();cancel();if(!held)beOfflineOpenMenu(index,row);held=false};
+ item.onkeydown=e=>{if(e.key==='ContextMenu'||e.key==='Enter'||e.key===' '||(e.shiftKey&&e.key==='F10')){e.preventDefault();beOfflineOpenMenu(index,row)}};
+}
+function beOfflineDialog(className,markup){
+ const d=document.createElement('dialog');d.className=className;d.innerHTML=markup;
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);
+ d.showModal();return d;
+}
+function beOfflineOpenMenu(index,row){
+ if(beOfflineSending||experimentBusy()||!beOfflineReplyTarget(index,row)||document.querySelector('dialog.beOfflineActions[open],dialog.beOfflineEdit[open]'))return false;
+ const d=beOfflineDialog('beOfflineActions','<h3>篇章操作</h3><button data-action="reroll">重新生成</button><button data-action="edit">编辑</button><button data-action="favorite">收藏</button><button data-action="delete">删除</button><button data-action="cancel">取消</button>');
+ d.onclick=e=>{const action=e.target.closest('[data-action]')?.dataset.action;if(!action){if(e.target===d)d.close();return}d.close();
+  if(action==='reroll')void beOfflineGenerate(null,index,row);
+  if(action==='edit')beOfflineOpenEdit(index,row);
+  if(action==='favorite')void beOfflineChangeReply(index,row,'favorite');
+  if(action==='delete'&&confirm('删除这一篇？删除后不会加入记忆，其他内容不受影响。'))void beOfflineChangeReply(index,row,'delete');
+ };return true;
+}
+function beOfflineOpenEdit(index,row){
+ if(beOfflineSending||experimentBusy()||!beOfflineReplyTarget(index,row))return;
+ const d=beOfflineDialog('beOfflineEdit','<h3>编辑篇章</h3><form><label>标题<input name="title"></label><label>题头<textarea name="epigraph" rows="2"></textarea></label><label>正文<textarea name="content" rows="9" required></textarea></label><p role="status"></p><div class="beOfflineEditButtons"><button type="button" data-cancel>取消</button><button type="submit">保存</button></div></form>');
+ const form=d.querySelector('form'),f=form.elements;
+ f.title.value=row.title??'';f.epigraph.value=row.epigraph??'';f.content.value=row.content;
+ f.title.required=!!row.title;f.epigraph.required=!!row.epigraph;
+ form.querySelector('[data-cancel]').onclick=()=>d.close();
+ form.onsubmit=async e=>{e.preventDefault();const btn=form.querySelector('[type=submit]');if(btn.disabled)return;btn.disabled=true;
+  try{const ok=await beOfflineChangeReply(index,row,'edit',{title:f.title.value,epigraph:f.epigraph.value,content:f.content.value});if(ok)d.close();else form.querySelector('[role=status]').textContent='未能保存，请稍后再试。'}
+  finally{btn.disabled=false}
+ };
+}
+async function beOfflineChangeReply(index,expected,action,fields={}){
+ const t=beOfflineReplyTarget(index,expected);
+ if(!t||beOfflineSending||experimentBusy())return false;
+ const {c,m,key,thread,row}=t,api=window.__beOffline;
+ try{
+  if(action==='favorite'){
+   const parts=[{speaker:c.name,content:[row.title,row.epigraph,row.content].filter(Boolean).join('\n\n')}],favoriteKey=JSON.stringify([c.id,parts]),list=favoritesFor(m);
+   if(list.some(f=>f.key===favoriteKey)){alert('已经收藏过了');return true}
+   await beSaveAppValue(m,'favorites',[...list,{id:uid(),cid:c.id,key:favoriteKey,character:c.name,parts,savedAt:new Date().toISOString()}]);alert('已收藏');return true;
+  }
+  let messages;
+  if(action==='delete')messages=thread.messages.filter((_,i)=>i!==index);
+  else if(action==='edit'){
+   const title=String(fields.title??'').trim(),epigraph=String(fields.epigraph??'').trim(),content=String(fields.content??'').trim();
+   if(!content||(row.title&&!title)||(row.epigraph&&!epigraph))return false;
+   const words=api.offlineWordCount(content),range=row.targetRange??thread.range;
+   messages=thread.messages.map((old,i)=>i===index?{...old,title,epigraph,content,words,outOfRange:words<range.min||words>range.max,truncated:false}:old);
+  }else return false;
+  // Only replace the independent offline thread; never enqueue ordinary chat memory, summaries or cognition.
+  await beOfflineSave(c,m,{...thread,messages});
+  if(beOfflineActive(key))beOfflinePage(Math.max(0,Math.min(index,messages.length-1)));
+  return true;
+ }catch(error){console.warn('Offline chapter change failed',error);if(action!=='edit')alert('操作未完成，请稍后重试。');return false}
+}
+async function beOfflineGenerate(text,replaceIndex=-1,expected=null){
  const target=beOfflineTarget();if(!target||beOfflineSending)return;
  const {c,m,key}=target,api=window.__beOffline,busy=experimentBusy();
  if(busy){beOfflineErrors.set(key,'请稍等，当前还有操作未完成。');const status=shell.querySelector('.beOfflineStatus');if(status)status.textContent='请稍等，当前还有操作未完成。';return}
  let thread=api.offlineThread(m.offlineThreads,c.id);
- if(!text&&thread.messages.at(-1)?.role!=='user')return;
+ const reroll=replaceIndex>=0;
+ if(reroll&&!beOfflineReplyTarget(replaceIndex,expected))return;
+ if(!reroll&&!text&&thread.messages.at(-1)?.role!=='user')return;
+ const original=thread.messages;
+ if(reroll)thread={...thread,range:expected.targetRange??thread.range,messages:original.slice(0,replaceIndex)};
  beOfflineSending=key;beOfflineErrors.delete(key);
  let ownsPending=false;
  try{
@@ -4187,13 +4283,14 @@ async function beOfflineGenerate(text){
    await beOfflineSave(c,m,thread);
    beOfflineDrafts.delete(key);
   }
-  if(beOfflineActive(key))beOfflinePage();
+  if(beOfflineActive(key))beOfflinePage(reroll?replaceIndex:-1);
   const concurrent=experimentBusy();if(concurrent)throw Error('请稍等，当前还有操作未完成。');
   const scope=beCognitiveScope(c,m),latest=thread.messages.at(-1)?.content??'',world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),latest);
   const core=window.__beCognitive.CognitiveCore,enabled=core.view(db.cognitiveHub,scope).enabled;
   const offlineNow=new Date(),offlineClock=beRoleClock(c,offlineNow,thread.messages);const cognition=enabled?core.replayContext(db.cognitiveHub,scope,latest,offlineNow.toISOString(),{...beCognitiveMaterials(c,m),clock:offlineClock}):null;
   const prompt=api.offlinePrompt({persona:chatPersonaContext(c,m),identity:publicChatIdentity(c,m),worldBefore:world.before,worldAfter:world.after,relationship:beCognitiveRelationship(c,m),memory:beCognitiveMemory(scope).slice(-6).map(row=>row.text).join('\n\n'),cognition,range:thread.range,messages:thread.messages});
   if(offlineClock&&prompt[0]?.role==='system')prompt[0].content+=enabled?'\n认知资料 clock 中 roleLocal 为角色当地日期与作息，playerDeviceLocal 为玩家设备时间；不要混淆或凭时钟编造活动。':core.roleClockInstruction(offlineClock);
+  if(reroll)prompt[0].content+='\n本次请重新构思这一篇，在遵守原本情境、人物性格和前文的前提下，自然采用新的表达与细节。';
   pending=true;ownsPending=true;
   const metrics={},raw=await request(beCognitivePreset(c),prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,silent:true});
   let result;
@@ -4205,10 +4302,16 @@ async function beOfflineGenerate(text){
   }
   pending=false;ownsPending=false;
   const current=api.offlineThread(m.offlineThreads,c.id);
-  if(current.messages.at(-1)?.id!==thread.messages.at(-1)?.id)throw Error('线下会话已变化，本次结果未保存');
-  await beOfflineSave(c,m,{...current,messages:[...current.messages,{id:uid(),role:'assistant',...result,time:new Date().toISOString(),targetRange:thread.range}]});
+  if(reroll){
+   if(current.messages.length!==original.length||current.messages.some((row,i)=>row!==original[i]))throw Error('篇章已变化，本次结果未保存');
+   const messages=current.messages.map((row,i)=>i===replaceIndex?{...row,...result,targetRange:thread.range}:row);
+   await beOfflineSave(c,m,{...current,messages});
+  }else{
+   if(current.messages.at(-1)?.id!==thread.messages.at(-1)?.id)throw Error('线下会话已变化，本次结果未保存');
+   await beOfflineSave(c,m,{...current,messages:[...current.messages,{id:uid(),role:'assistant',...result,time:new Date().toISOString(),targetRange:thread.range}]});
+  }
  }catch(error){console.warn('Offline writing failed',error);beOfflineErrors.set(key,'暂时无法续写，已保存的文字不会丢失，可以稍后再试。')}
- finally{if(ownsPending)pending=false;beOfflineSending=null;if(view==='offlinechat')beOfflinePage()}
+ finally{if(ownsPending)pending=false;beOfflineSending=null;if(view==='offlinechat')beOfflinePage(beOfflineActive(key)&&reroll?replaceIndex:-1)}
 }
 
 let beCognitiveSelection;
@@ -4768,7 +4871,7 @@ function renderBeSettings(){
  const service=window.__beImageService,c=service?.getConfig()||{},p=preset();
  const icons={text:'<path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-6 5 7"/>',account:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',storage:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18m-13 3h1"/>',update:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>'};
  const row=(icon,title,detail,action)=>'<button class="beSettingsRow" onclick="'+action+'"><span class="beSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[icon]+'</svg></span><span class="beSettingsText"><strong>'+title+'</strong><small>'+esc(detail)+'</small></span><span class="beSettingsArrow">›</span></button>';
- shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><h2>开发与实验</h2><div class="beSettingsGroup">'+row('storage','开发者模式',beDeveloperMode()?'已开启 · 历史实验功能可见':'已关闭 · 正式模式','beToggleDeveloperMode()')+(beDeveloperMode()?row('text','历史实验室','开发调试入口',"openApp('research')"):'')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.259</p></section>';
+ shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><h2>开发与实验</h2><div class="beSettingsGroup">'+row('storage','开发者模式',beDeveloperMode()?'已开启 · 历史实验功能可见':'已关闭 · 正式模式','beToggleDeveloperMode()')+(beDeveloperMode()?row('text','历史实验室','开发调试入口',"openApp('research')"):'')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.260</p></section>';
  window.checkBeUpdate?.();
 }
 function renderApp(){if(view!=='home'){clearTimeout(beHomeClockTimer);beHomeClockTimer=0;window.__beWeather?.unmountAll()}beWindObserver?.disconnect();beWindObserver=undefined;paintGeneration();window.__beApplyPageLayout(shell,view);if(view!=='multiplayer')beMultiplayer?.unmount();if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorysettings'||view==='memorybucket'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='researchdetail'){individualPage();return}if(view==='research'){researchPage();return}if(view==='corpus'){corpusPage();if(!corpusLoaded&&!corpusBusy)corpusRefresh();return}if(view==='individual'){individualPage();return}if(view==='dia'){diaPage();return}if(view==='persona'){personaPage();return}if(view==='home'){beHomePage();return}
