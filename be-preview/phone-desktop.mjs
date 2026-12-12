@@ -96,6 +96,93 @@ export function gridDrop(items,id,row,col,rows){
  return result;
 }
 
+
+// Layered desktop widgets keep their own IDs and sizes. Only a strictly smaller
+// component may be attached to a larger one; ordinary apps never become overlays.
+export function stackCompatible(child,parent){
+ if(typeof child!=='string'||typeof parent!=='string'||child===parent||appIds.includes(child)||appIds.includes(parent))return false;
+ const [w,h]=desktopSpan(child),[pw,ph]=desktopSpan(parent);
+ return w<=pw&&h<=ph&&w*h<pw*ph;
+}
+const overlaps=(a,b)=>a.col<b.col+b.cols&&b.col<a.col+a.cols&&a.row<b.row+b.rows&&b.row<a.row+a.rows;
+function stackSlot(child,parent,row,col,siblings=[]){
+ if(!stackCompatible(child,parent.id))return null;
+ const [cols,rows]=desktopSpan(child),[pw,ph]=desktopSpan(parent.id);
+ const p={id:child,col:Math.max(0,Math.min(pw-cols,Math.round(col))),row:Math.max(0,Math.min(ph-rows,Math.round(row))),cols,rows};
+ // Keep every sibling and at least one part of the base reachable.
+ if(siblings.some(q=>q.id!==child&&overlaps(p,q)))return null;
+ const occupied=siblings.filter(q=>q.id!==child).reduce((n,q)=>n+q.cols*q.rows,0);
+ if(occupied+cols*rows>=pw*ph)return null;
+ return p;
+}
+export function normalizeStackGrid(raw,allowed){
+ const seen=new Set(),list=[];
+ for(const q of Array.isArray(raw)?raw:[]){
+  if(!q||typeof q.id!=='string'||allowed&&!allowed.has(q.id)||seen.has(q.id)||!Number.isInteger(q.page)||q.page<0||q.page>=100||!Number.isInteger(q.row)||!Number.isInteger(q.col))continue;
+  seen.add(q.id);list.push({...q});
+ }
+ const byId=new Map(list.map(q=>[q.id,q])),accepted=new Map();
+ for(const p of list){
+  const parent=byId.get(p.stackOn),oldRow=p.stackRow,oldCol=p.stackCol;
+  delete p.stackOn;delete p.stackRow;delete p.stackCol;
+  if(!parent||!stackCompatible(p.id,parent.id))continue;
+  const r=Number.isInteger(oldRow)?oldRow:p.row-parent.row,c=Number.isInteger(oldCol)?oldCol:p.col-parent.col;
+  const siblings=accepted.get(parent.id)??[],slot=stackSlot(p.id,parent,r,c,siblings);if(!slot)continue;
+  p.stackOn=parent.id;p.stackRow=slot.row;p.stackCol=slot.col;siblings.push(slot);accepted.set(parent.id,siblings);
+ }
+ return list;
+}
+export function stackSubtree(layout,id){
+ const result=new Set([id]);let changed=true;
+ while(changed){changed=false;for(const p of layout)if(result.has(p.stackOn)&&!result.has(p.id)){result.add(p.id);changed=true}}
+ return result;
+}
+export function stackDepth(layout,id){
+ const byId=new Map(layout.map(p=>[p.id,p])),seen=new Set();let p=byId.get(id),d=0;
+ while(p?.stackOn&&byId.has(p.stackOn)&&!seen.has(p.id)){seen.add(p.id);p=byId.get(p.stackOn);d++}
+ return d;
+}
+export function resolveStackLayout(roots,source){
+ const result=roots.map(p=>({...p})),placed=new Map(result.map(p=>[p.id,p]));
+ let pending=source.filter(p=>p.stackOn&&!placed.has(p.id));
+ while(pending.length){
+  const next=[];let changed=false;
+  for(const p of pending){const parent=placed.get(p.stackOn);
+   if(!parent){next.push(p);continue}
+   const [cols,rows]=desktopSpan(p.id);
+   const q={...p,page:parent.page,row:parent.row+p.stackRow,col:parent.col+p.stackCol,cols,rows};
+   result.push(q);placed.set(q.id,q);changed=true;
+  }
+  if(!changed)break;pending=next;
+ }
+ return result;
+}
+export function gridStackMove(layout,id,page,row,col,rows){
+ const moving=stackSubtree(layout,id);
+ const roots=layout.filter(p=>!p.stackOn&&!moving.has(p.id));
+ const target=gridDrop(roots.filter(p=>p.page===page),id,row,col,rows);if(!target)return null;
+ const nextRoots=[...roots.filter(p=>p.page!==page),...target.map(p=>({...p,page}))];
+ const links=layout.filter(p=>p.id!==id&&p.stackOn);
+ return resolveStackLayout(nextRoots,links);
+}
+export function gridStackAttach(layout,id,parentId,row,col){
+ const parent=layout.find(p=>p.id===parentId);
+ if(!parent||!layout.some(p=>p.id===id)||stackSubtree(layout,id).has(parentId)||!stackCompatible(id,parentId))return null;
+ const siblings=layout.filter(p=>p.stackOn===parentId&&p.id!==id).map(p=>({...p,row:p.stackRow,col:p.stackCol}));
+ const slot=stackSlot(id,parent,row-parent.row,col-parent.col,siblings);if(!slot)return null;
+ const [cols,rows]=desktopSpan(id);
+ const entry={id,page:parent.page,row:parent.row+slot.row,col:parent.col+slot.col,cols,rows,stackOn:parentId,stackRow:slot.row,stackCol:slot.col};
+ const source=layout.filter(p=>p.id!==id).concat(entry);
+ return resolveStackLayout(source.filter(p=>!p.stackOn),source);
+}
+export function gridStackCandidate(layout,id,page,row,col,pointerRow,pointerCol){
+ const moving=stackSubtree(layout,id);
+ const candidates=layout.filter(p=>p.page===page&&!moving.has(p.id)&&stackCompatible(id,p.id)&&pointerRow>=p.row&&pointerRow<p.row+p.rows&&pointerCol>=p.col&&pointerCol<p.col+p.cols)
+  .sort((a,b)=>a.rows*a.cols-b.rows*b.cols);
+ for(const p of candidates){const next=gridStackAttach(layout,id,p.id,row,col);if(next)return {parent:p.id,layout:next}}
+ return null;
+}
+
 export function normalizePortraitAppearance(input){
  const n=(v,def,min,max)=>typeof v==='number'&&Number.isFinite(v)?Math.min(max,Math.max(min,v)):def;
  const string=(v,max)=>typeof v==='string'?v.slice(0,max):'';
@@ -144,7 +231,7 @@ export function normalizeDesktop(input){
   strips:Object.fromEntries(stripIds.map(id=>[id,normalizeStrip(input.strips[id])])),
   candies:Object.fromEntries(candyIds.map(id=>[id,input.candies[id]])),
   candyPresets:Array.isArray(input?.candyPresets)?input.candyPresets:[],
-  grid: Array.isArray(input?.grid)?input.grid.filter(p=>p&&keys.has(p.id)&&Number.isInteger(p.page)&&p.page>=0&&p.page<100&&Number.isInteger(p.row)&&Number.isInteger(p.col)):[],
+  grid:normalizeStackGrid(input?.grid,new Set(pages.flat().filter(id=>keys.has(id)&&!(Array.isArray(input?.dock)&&input.dock.includes(id))))),
   dock: Array.isArray(input?.dock)
    ? [...new Set(input.dock.filter(id=>dockApps.some(([key])=>key===id)))].slice(0,dockLimit)
    : [...defaultDock],
@@ -339,7 +426,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  let layout=[],rows=1,cell=1,gap=10,active=0,press=null,suppress=0,settling=false;
  function addPage(){
   const p=document.createElement('section'),g=document.createElement('div');
-  p.className='beDesktopPage';g.className='beApps';p.append(g);viewport.append(p);pages.push(p);grids.push(g);
+  p.className='beDesktopPage';g.className='beApps';g.style.setProperty('--be-grid-cell',cell+'px');g.style.setProperty('--be-grid-gap',gap+'px');p.append(g);viewport.append(p);pages.push(p);grids.push(g);
  }
  function show(i){
   active=Math.max(0,Math.min(i,pages.length-1));
@@ -354,27 +441,31 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
    const t=tiles.get(p.id);if(!t)continue;
    if(t.parentElement!==grids[p.page])grids[p.page].append(t);
    t.style.gridColumn=(p.col+1)+' / span '+p.cols;t.style.gridRow=(p.row+1)+' / span '+p.rows;
+   t.style.zIndex=p.stackOn?String(10+stackDepth(layout,p.id)):layout.some(q=>q.stackOn===p.id)?'1':'';
+   if(p.stackOn)t.dataset.beStacked='true';else delete t.dataset.beStacked;
   }
-  for(const id of dockIds){const t=tiles.get(id);t.style.gridColumn='';t.style.gridRow='';dock.append(t)}
+  for(const id of dockIds){const t=tiles.get(id);t.style.gridColumn='';t.style.gridRow='';t.style.zIndex='';delete t.dataset.beStacked;dock.append(t)}
   dock.dataset.empty=String(!dockIds.length);
  }
  function fit(source){
   const width=grids[0].clientWidth,height=viewport.clientHeight;if(!width||!height)return;
   // The tallest installed component must fit at least one page, even on short screens.
   ({gap,cell,rows}=desktopGridMetrics(width,height,[...tiles.keys()]));
+  source=normalizeStackGrid(source,new Set([...tiles.keys()].filter(id=>!dockIds.includes(id))));
+  const attached=new Set(source.filter(q=>q.stackOn).map(q=>q.id));
   const next=[],used=new Set();
   for(const q of source){
-   if(!tiles.has(q.id)||dockIds.includes(q.id)||used.has(q.id))continue;
+   if(!tiles.has(q.id)||dockIds.includes(q.id)||used.has(q.id)||attached.has(q.id))continue;
    const [cols,h]=desktopSpan(q.id),p={id:q.id,page:q.page,row:q.row,col:q.col,cols,rows:h};
    if(gridFits(next.filter(x=>x.page===p.page),p,rows)){next.push(p);used.add(p.id)}
   }
   for(const [page,ids] of initial.entries())for(const id of ids){
-   if(used.has(id)||dockIds.includes(id))continue;
+   if(used.has(id)||dockIds.includes(id)||attached.has(id))continue;
    let n=source.find(q=>q.id===id)?.page??page,slot;
    while(!(slot=gridFirst(next.filter(x=>x.page===n),id,rows,id==='todo'&&legacySide==='right'?2:0)))n++;
    next.push({...slot,page:n});used.add(id);
   }
-  layout=next;render();turn(active);
+  layout=resolveStackLayout(next,source);render();turn(active);
  }
  fit(savedGrid);turn(initialPage);
  const observer=new ResizeObserver(()=>{if(!root.isConnected){observer.disconnect();return}if(!press&&!settling)fit(layout)});
@@ -390,7 +481,14 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
    if(!press||!root.isConnected)return;
    const a=press,b=t.getBoundingClientRect();a.dx=a.sx-b.left;a.dy=a.sy-b.top;
    a.ghost=t.cloneNode(true);a.ghost.removeAttribute('data-desktop-item');a.ghost.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));a.ghost.removeAttribute('id');a.ghost.inert=true;a.ghost.classList.add('beDragGhost');a.ghost.style.width=b.width+'px';a.ghost.style.height=b.height+'px';root.append(a.ghost);
-   t.dataset.beDragging='true';root.dataset.dragging='true';window.getSelection()?.removeAllRanges();
+   a.ghost.style.zIndex='3050';a.ghost.style.overflow='visible';
+   a.group=stackSubtree(a.original,a.p.id);
+   for(const id of a.group){const member=tiles.get(id);if(!member)continue;member.dataset.beDragging='true';
+    if(id===a.p.id)continue;
+    const r=member.getBoundingClientRect(),copy=member.cloneNode(true);copy.removeAttribute('data-desktop-item');copy.removeAttribute('data-be-dragging');copy.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));copy.removeAttribute('id');
+    Object.assign(copy.style,{position:'absolute',left:(r.left-b.left)+'px',top:(r.top-b.top)+'px',width:r.width+'px',height:r.height+'px',gridColumn:'',gridRow:'',zIndex:String(10+stackDepth(a.original,id)),pointerEvents:'none'});a.ghost.append(copy);
+   }
+   root.dataset.dragging='true';window.getSelection()?.removeAllRanges();
    if(mouse)try{root.setPointerCapture(id)}catch{}
    a.frame=requestAnimationFrame(tick);
   },365);
@@ -402,14 +500,25 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   const inDock=a.x>=db.left&&a.x<=db.right&&a.y>=db.top&&a.y<=db.bottom;
   const edge=!inDock&&a.x>box.right-30?1:!inDock&&a.x<box.left+30?-1:0;
   if(edge!==a.edge){a.edge=edge;a.edgeAt=now}
-  if(edge&&now-a.edgeAt>650&&pages[a.page+edge]){a.page+=edge;a.edgeAt=now;turn(a.page,true)}
+  if(edge&&now-a.edgeAt>650){
+   if(edge===1&&!pages[a.page+1]&&!a.newPage){addPage();a.newPage=true}
+   if(pages[a.page+edge]){a.page+=edge;a.edgeAt=now;turn(a.page,true)}
+  }
   a.ghost.style.transform='translate3d('+(a.x-a.dx)+'px,'+(a.y-a.dy)+'px,0) scale(1.07)';
-  const g=grids[a.page],b=g.getBoundingClientRect(),step=cell+gap;
+  const g=grids[a.page],b=g.getBoundingClientRect(),step=cell+gap,colStep=(g.clientWidth+gap)/4;
   const left=b.left+viewport.scrollLeft-a.page*viewport.clientWidth;
-  const col=Math.max(0,Math.min(4-a.p.cols,Math.round((a.x-a.dx-left)/step))),row=Math.max(0,Math.min(rows-a.p.rows,Math.round((a.y-a.dy-b.top)/step)));
+  const col=Math.max(0,Math.min(4-a.p.cols,Math.round((a.x-a.dx-left)/colStep))),row=Math.max(0,Math.min(rows-a.p.rows,Math.round((a.y-a.dy-b.top)/step)));
   const inside=a.x>=box.left&&a.x<=box.right&&a.y>=box.top&&a.y<=box.bottom;
-  const result=inside?gridDrop(a.original.filter(q=>q.page===a.page),a.p.id,row,col,rows):null;
-  a.target=result?[...a.original.filter(q=>q.page!==a.page&&q.id!==a.p.id),...result.map(q=>({...q,page:a.page}))]:null;
+  const moved=Math.hypot(a.x-a.sx,a.y-a.sy)>9||a.page!==a.p.page;
+  const candidate=inside&&moved&&!inDock?gridStackCandidate(a.original,a.p.id,a.page,row,col,(a.y-b.top)/step,(a.x-left)/colStep):null;
+  if(a.stackHost!==candidate?.parent){
+   if(a.stackHost)delete tiles.get(a.stackHost)?.dataset.beStackTarget;
+   a.stackHost=candidate?.parent;a.stackAt=now;
+  }
+  const ready=!!candidate&&(candidate.parent===a.p.stackOn||now-a.stackAt>=480);
+  if(candidate){tiles.get(candidate.parent).dataset.beStackTarget=ready?'ready':'waiting';root.dataset.stackHint=ready?'ready':'waiting';root.querySelector('.beDesktopLive').textContent=ready?'松手叠放组件':'停留片刻叠放组件'}
+  else delete root.dataset.stackHint;
+  a.target=!moved&&!a.fromDock?a.original:ready?candidate.layout:inside?gridStackMove(a.original,a.p.id,a.page,row,col,rows):null;
   a.targetDock=a.originalDock.filter(id=>id!==a.p.id);
   if(inDock&&dockApps.some(([id])=>id===a.p.id)){
    const peers=[...dock.children].filter(t=>t!==a.t);
@@ -430,13 +539,13 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   const a=press;if(!a)return false;
   if(drop&&a.ghost&&root.isConnected){cancelAnimationFrame(a.frame);tick(performance.now())}
   press=null;clearTimeout(a.timer);if(!a.ghost)return false;
-  cancelAnimationFrame(a.frame);a.ghost.remove();delete a.t.dataset.beDragging;delete root.dataset.dragging;delete dock.dataset.drop;
+  cancelAnimationFrame(a.frame);a.ghost.remove();for(const id of a.group??[a.p.id]){const t=tiles.get(id);if(t)delete t.dataset.beDragging}if(a.stackHost){const t=tiles.get(a.stackHost);if(t)delete t.dataset.beStackTarget}delete root.dataset.stackHint;delete root.dataset.dragging;delete dock.dataset.drop;
   if(a.mouse&&root.hasPointerCapture?.(a.id))root.releasePointerCapture(a.id);
   suppress=Date.now()+450;
-  if(drop&&a.target){layout=a.target;dockIds=a.targetDock;render();turn(a.page);settling=true;
+  if(drop&&a.target){layout=a.target;dockIds=a.targetDock;if(a.newPage&&!layout.some(q=>q.page===pages.length-1)){pages.pop().remove();grids.pop()}render();turn(a.page);settling=true;
    const order=pages.map((_,i)=>layout.filter(q=>q.page===i).sort((a,b)=>a.row-b.row||a.col-b.col).map(q=>q.id));
-   Promise.resolve(onMove(order,a.p.id,a.p.id==='todo'?(layout.find(q=>q.id==='todo').col>=2?'right':'left'):legacySide,layout,dockIds)).finally(()=>settling=false);
-  }else turn(a.p.page);
+   Promise.resolve(onMove(order,a.p.id,a.p.id==='todo'?(layout.find(q=>q.id==='todo')?.col>=2?'right':'left'):legacySide,layout,dockIds)).finally(()=>settling=false);
+  }else{if(a.newPage){const last=pages.pop();grids.pop();last.remove()}turn(a.p.page)}
   return true;
  }
  function move(x,y){if(!press)return false;if(!press.ghost&&Math.hypot(x-press.sx,y-press.sy)>9){finish(false);return false}press.x=x;press.y=y;return !!press.ghost}
