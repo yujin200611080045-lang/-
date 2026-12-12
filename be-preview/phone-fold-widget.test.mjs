@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as desktop from './phone-desktop.mjs';
-import {foldFormats,normalizeFoldWidget,foldWidgetMarkup} from './phone-fold-widget.mjs';
+import {foldFormats,normalizeFoldWidget,foldWidgetMarkup,foldGeometry} from './phone-fold-widget.mjs';
 const photo1='data:image/jpeg;base64,YQ==',photo2='data:image/webp;base64,Yg==';
 test('five requested spans fit the four-column desktop and use the appropriate default ridge',()=>{
  assert.deepEqual(Object.values(foldFormats).map(f=>f.span),[[4,2],[4,1],[2,4],[1,4],[2,2]]);
@@ -17,7 +17,7 @@ test('each face preserves its own image, crop, scale and opacity; rendering reje
  const a=normalizeFoldWidget({first:{photo:photo1,x:12,y:91,zoom:2.2,opacity:.6},second:{photo:photo2,x:80,y:10,zoom:1.4,opacity:.9},angle:200,fade:150,shadow:-5,axis:'bad'});
  assert.deepEqual(a.first,{photo:photo1,x:12,y:91,zoom:2.2,opacity:.6});
  assert.deepEqual(a.second,{photo:photo2,x:80,y:10,zoom:1.4,opacity:.9});
- assert.equal(a.angle,45);assert.equal(a.fade,100);assert.equal(a.shadow,0);assert.equal(a.axis,'horizontal');
+ assert.equal(a.angle,90);assert.equal(a.fade,100);assert.equal(a.shadow,0);assert.equal(a.axis,'horizontal');
  const html=foldWidgetMarkup(a);
  assert.equal((html.match(/class="beFoldFace beFoldFace/g)||[]).length,2);
  assert.ok(html.includes(photo1)&&html.includes(photo2));
@@ -26,20 +26,27 @@ test('each face preserves its own image, crop, scale and opacity; rendering reje
 });
 test('front ridge is shared; both faces recede in opposite directions and fade only toward their far edges',()=>{
  const css=readFileSync(new URL('./phone-fold-widget.css',import.meta.url),'utf8');
- assert.match(css,/perspective-origin:50% 50%/);
- assert.match(css,/bottom:50%;transform-origin:50% 100%;transform:rotateX\(var\(--fold-angle\)\)/);
- assert.match(css,/top:50%;transform-origin:50% 0%;transform:rotateX\(var\(--fold-negative-angle\)\)/);
- assert.match(css,/right:50%;transform-origin:100% 50%;transform:rotateY\(var\(--fold-negative-angle\)\)/);
- assert.match(css,/left:50%;transform-origin:0% 50%;transform:rotateY\(var\(--fold-angle\)\)/);
+ assert.match(css,/bottom:calc\(100% - var\(--fold-ridge\)\);transform-origin:50% 100%;transform:perspective\(var\(--fold-perspective\)\) rotateX\(var\(--fold-top-angle\)\)/);
+ assert.match(css,/top:var\(--fold-ridge\);transform-origin:50% 0%;transform:perspective\(var\(--fold-perspective\)\) rotateX\(var\(--fold-front-negative\)\)/);
+ assert.match(css,/right:calc\(100% - var\(--fold-ridge\)\);transform-origin:100% 50%;transform:perspective\(var\(--fold-perspective\)\) rotateY\(var\(--fold-top-negative\)\)/);
+ assert.match(css,/left:var\(--fold-ridge\);transform-origin:0% 50%;transform:perspective\(var\(--fold-perspective\)\) rotateY\(var\(--fold-front-angle\)\)/);
  for(const dir of ['top','bottom','left','right'])assert.ok(css.includes('linear-gradient(to '+dir+',#000 var(--fold-fade-start),rgba(0,0,0,var(--fold-far-opacity)) 100%)'));
- // Projected distance: both far vertices have a negative z coordinate, so the far ends narrow.
- const angle=normalizeFoldWidget({}).angle*Math.PI/180;
- assert.equal(normalizeFoldWidget({angle:90}).angle,45);
- assert.equal(normalizeFoldWidget({angle:15},'v').angle,45);
- assert.ok(Math.abs(Math.cos(2*angle))<1e-10,'the two plane vectors must be orthogonal');
- assert.match(foldWidgetMarkup({angle:90}),/--fold-angle:45deg;--fold-negative-angle:-45deg/);
- const z=-80*Math.sin(angle),perspective=180;
- assert.ok(perspective/(perspective-z)<1);
+ assert.equal(normalizeFoldWidget({angle:45}).angle,90);
+ assert.equal(normalizeFoldWidget({angle:15},'v').angle,90);
+ const g=foldGeometry({});
+ assert.equal(g.topAngle,70);assert.equal(g.frontAngle,20);
+ assert.ok(g.frontReach>g.topReach*2.8,'front face is upright and substantially taller than foreshortened top');
+ assert.match(foldWidgetMarkup({angle:45}),/--fold-top-angle:70deg;--fold-top-negative:-70deg;--fold-front-angle:20deg;--fold-front-negative:-20deg/);
+ for(const tilt of [12,20,32])for(const depth of [30,88,100]){
+  const q=foldGeometry({viewTilt:tilt,depth}),rad=Math.PI/180;
+  assert.equal(q.topAngle+q.frontAngle,90);
+  // Vectors from the ridge to the far edges have negative Z, and their dot product is zero.
+  const dot=-Math.cos(q.topAngle*rad)*Math.cos(q.frontAngle*rad)+Math.sin(q.topAngle*rad)*Math.sin(q.frontAngle*rad);
+  assert.ok(Math.abs(dot)<1e-10);
+  assert.ok(q.ridge/100-q.topReach>=-1e-8);
+  assert.ok(q.ridge/100+q.frontReach<=1+1e-8);
+  assert.ok(q.frontReach>q.topReach);
+ }
  assert.match(foldWidgetMarkup({fade:100}),/--fold-far-opacity:0/);
  assert.match(foldWidgetMarkup({fade:0}),/--fold-far-opacity:1/);
 });
@@ -66,5 +73,5 @@ test('production library and editor wire both local photos, size changes and ori
  assert.match(html,/photo\('first','第一面/);assert.match(html,/photo\('second','第二面/);
  assert.match(html,/a\[picking\]\.photo=await readMomentPhoto/);assert.match(html,/api.renameWidgetAngle\(latest.widgetAngles,id,nextId\)/);
  assert.match(html,/beFoldWidgetTile.*beFoldWidgetEditor/);
- assert.match(html,/phone-fold-widget.css\?v=1/);assert.match(html,/折面夹角固定为 90°/);assert.doesNotMatch(html,/折面倾斜角度/);
+ assert.match(html,/phone-fold-widget.css\?v=2/);assert.match(html,/折面夹角固定为 90°/);assert.doesNotMatch(html,/折面倾斜角度/);assert.match(html,/视角俯视程度/);
 });

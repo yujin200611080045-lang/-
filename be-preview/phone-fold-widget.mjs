@@ -14,19 +14,28 @@ export function normalizeFoldFace(value={}){
 }
 export function normalizeFoldWidget(value={},format='w'){
  const f=foldFormats[format]??foldFormats.w;
- return {axis:['horizontal','vertical'].includes(value?.axis)?value.axis:f.axis,angle:45 /* two planes at ±45° form a 90° ridge */,
+ return {axis:['horizontal','vertical'].includes(value?.axis)?value.axis:f.axis,angle:90,viewTilt:clamp(value?.viewTilt,20,12,32),
   depth:clamp(value?.depth,88,30,100),width:clamp(value?.width,96,45,100),fade:clamp(value?.fade,100,0,100),
   fadeStart:clamp(value?.fadeStart,17,0,85),shade:clamp(value?.shade,.12,0,.5),
   shadow:clamp(value?.shadow,.18,0,.75),shadowBlur:clamp(value?.shadowBlur,12,0,32),shadowOffset:clamp(value?.shadowOffset,5,0,20),
   first:normalizeFoldFace(value?.first),second:normalizeFoldFace(value?.second)};
+}
+// Camera tilt is separate from the dihedral angle. The top is a floor-like
+// surface and the lower face is nearly upright, not a symmetric V-shaped card.
+export function foldGeometry(value={}){
+ const a=normalizeFoldWidget(value),frontAngle=a.viewTilt,topAngle=90-frontAngle,perspective=1.35,depth=a.depth/100;
+ const project=angle=>{const theta=angle*Math.PI/180;return depth*Math.cos(theta)/(1+depth*Math.sin(theta)/perspective)};
+ const topReach=project(topAngle),frontReach=project(frontAngle);
+ const ridge=100*(1+topReach-frontReach)/2;
+ return {topAngle,frontAngle,topReach,frontReach,ridge,perspective};
 }
 // An original two-tone landscape placeholder makes the perspective legible without loading any media.
 function sample(index){
  return index===0?'<svg viewBox="0 0 360 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="360" height="160" fill="#c9d6d2"/><circle cx="268" cy="47" r="28" fill="#f6e8d4"/><path d="M0 115 55 54 108 102 170 37 238 110 300 66 360 110V160H0" fill="#647d82"/><path d="M0 138 66 98 139 139 231 86 360 140V160H0" fill="#314f50"/></svg>':'<svg viewBox="0 0 360 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="360" height="160" fill="#e9d5bd"/><circle cx="92" cy="55" r="32" fill="#f7efe4"/><path d="M0 104Q86 61 175 105T360 97V160H0" fill="#ad8b73"/><path d="M0 131Q100 91 206 124T360 119V160H0" fill="#734f48"/></svg>';
 }
 export function foldWidgetMarkup(value,format='w'){
- const a=normalizeFoldWidget(value,format);
- const props='--fold-angle:'+a.angle+'deg;--fold-negative-angle:'+(-a.angle)+'deg;--fold-depth:'+a.depth+'%;--fold-width:'+a.width+'%;--fold-fade-start:'+a.fadeStart+'%;--fold-far-opacity:'+(1-a.fade/100)+';--fold-shade:'+a.shade+';--fold-shadow:'+a.shadow+';--fold-shadow-blur:'+a.shadowBlur+'px;--fold-shadow-offset:'+a.shadowOffset+'px';
+ const a=normalizeFoldWidget(value,format),g=foldGeometry(a);
+ const props='--fold-top-angle:'+g.topAngle+'deg;--fold-top-negative:'+(-g.topAngle)+'deg;--fold-front-angle:'+g.frontAngle+'deg;--fold-front-negative:'+(-g.frontAngle)+'deg;--fold-ridge:'+g.ridge.toFixed(3)+'%;--fold-depth:'+a.depth+'%;--fold-width:'+a.width+'%;--fold-fade-start:'+a.fadeStart+'%;--fold-far-opacity:'+(1-a.fade/100)+';--fold-shade:'+a.shade+';--fold-crease:'+(a.shade*.65)+';--fold-shadow:'+a.shadow+';--fold-shadow-blur:'+a.shadowBlur+'px;--fold-shadow-offset:'+a.shadowOffset+'px';
  const faces=[a.first,a.second].map((f,i)=>'<div class="beFoldFace beFoldFace'+(i+1)+'" style="--fold-photo-alpha:'+f.opacity+'"><div class="beFoldPhoto" style="transform:scale('+f.zoom+');transform-origin:'+f.x+'% '+f.y+'%">'+(f.photo?'<img src="'+f.photo+'" alt="" draggable="false" style="object-position:'+f.x+'% '+f.y+'%">':sample(i))+'</div></div>').join('');
  return '<div class="beFoldWidgetArt" data-fold-axis="'+a.axis+'" style="'+props+'"><div class="beFoldScene">'+faces+'</div></div>';
 }

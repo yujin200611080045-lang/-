@@ -1,5 +1,5 @@
-import {foldFormats,normalizeFoldWidget} from './phone-fold-widget.mjs?v=2';
-export {foldFormats,normalizeFoldWidget,foldWidgetMarkup} from './phone-fold-widget.mjs?v=2';
+import {foldFormats,normalizeFoldWidget} from './phone-fold-widget.mjs?v=3';
+export {foldFormats,normalizeFoldWidget,foldWidgetMarkup} from './phone-fold-widget.mjs?v=3';
 import {normalizeWidgetFont,widgetFontFamily,widgetFontOptions} from './phone-widget-fonts.mjs?v=1';
 export {widgetFonts,normalizeWidgetFont,widgetFontFamily,widgetFontOptions} from './phone-widget-fonts.mjs?v=1';
 import {normalizeLyricWidget} from './phone-lyric-widget.mjs?v=2';
