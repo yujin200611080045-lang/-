@@ -31,7 +31,7 @@ import {mountCognitiveHub} from './cognitive-hub.mjs?v=38';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=45';
+import * as desktop from './phone-desktop.mjs?v=46';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=3';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=3';
 import { openCourseEditor } from './phone-course-editor.mjs?v=2';
@@ -58,7 +58,7 @@ window.__beRequestIslandMotion=requestIslandMotion;
 // Load optional apps only on first open; failed imports may be retried.
 function lazyApp(load,install){let job;return ()=>job??=(load().then(install).catch(error=>{job=null;throw error}))}
 window.__beLoadReading=lazyApp(()=>import('./reading-app.mjs?v=2'),m=>window.__beCreateReadingApp=m.createReadingApp);
-window.__beLoadMusic=lazyApp(()=>import('./music-app.mjs?v=12'),m=>window.__beCreateMusicApp=m.createMusicApp);
+window.__beLoadMusic=lazyApp(()=>import('./music-app.mjs?v=13'),m=>window.__beCreateMusicApp=m.createMusicApp);
 
 const main=document.querySelector('main'),shell=document.getElementById('shell');
 main.hidden=true;

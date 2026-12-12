@@ -14,7 +14,7 @@ async function json(url,options={}){
 function makeUrl(base,path,params={}){const u=new URL(base+path,location.origin);for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));return u.href}
 export function createMusicApp({shell,accountId,getToken,read,save,close}){
  const player=new Audio();player.preload='metadata';
- const floating=createMusicFloat({toggle:()=>toggle(),step:direction=>step(direction)});let everPlayed=false,disposed=false;
+ const floating=createMusicFloat({toggle:()=>toggle(),step:direction=>step(direction)});let everPlayed=false,disposed=false,lastWidgetState='';
  let root,resultsBox,nowBox,statusBox,lyricBox,loginBox,seek,progress,playButton,qrTimer,active=false,searchId=0,playId=0,queue=[],current=null,lyrics=[],query='',source='all',results=[],notice='',loginLabel='尚未检查',qrGeneration=0,writing=Promise.resolve();
  function report(s){notice=s;if(statusBox?.isConnected)statusBox.textContent=s}
  let readyPromise,readyUntil=0;
@@ -185,7 +185,12 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
   seek=el('input');seek.type='range';seek.min='0';seek.max=String(Number.isFinite(player.duration)?player.duration:1);seek.step='0.1';seek.value=String(player.currentTime||0);seek.disabled=!current||!Number.isFinite(player.duration);seek.setAttribute('aria-label','播放进度');seek.oninput=()=>{if(Number.isFinite(player.duration))player.currentTime=Number(seek.value)};progress=el('small');nowBox.append(seek,progress);
   lyricBox=el('p',undefined,'beMusicLyric');nowBox.append(lyricBox);tick();
  }
- function syncFloat(){floating.update({visible:!disposed&&!active&&everPlayed,track:current,playing:!!current&&!player.paused,line:lyrics[lyricAt(lyrics,player.currentTime)]?.text||''})}
+ function playbackState(){return {track:current,playing:!disposed&&!!current&&!player.paused&&!player.ended,line:lyrics[lyricAt(lyrics,player.currentTime)]?.text||'',time:player.currentTime,duration:Number.isFinite(player.duration)?player.duration:0}}
+ function syncFloat(){
+  const state=playbackState();floating.update({...state,visible:!disposed&&!active&&everPlayed});
+  const key=JSON.stringify([state.track?songKey(state.track):'',state.playing,state.line]);
+  if(key!==lastWidgetState){lastWidgetState=key;window.dispatchEvent(new CustomEvent('be-music-lyric',{detail:state}))}
+ }
  function tick(){if(document.hidden)return;syncFloat();if(!active||!progress?.isConnected)return;const d=Number.isFinite(player.duration)?player.duration:0,time=player.currentTime||0;const max=String(d||1);if(seek.max!==max)seek.max=max;if(seek.disabled!==!d)seek.disabled=!d;if(Math.abs(Number(seek.value)-time)>=.5)seek.value=String(time);const set=(node,value)=>{if(node.textContent!==value)node.textContent=value};set(progress,formatMusicTime(time)+' / '+formatMusicTime(d));set(playButton,player.paused?'播放':'暂停');set(lyricBox,lyrics[lyricAt(lyrics,time)]?.text||(current?.source==='netease'?'暂无同步歌词':''));}
  ['timeupdate','durationchange','pause','loadedmetadata','seeked','ended'].forEach(e=>player.addEventListener(e,tick));
  document.addEventListener('visibilitychange',tick);
@@ -265,7 +270,7 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
    root.append(top,form,loginBox,tabs,statusBox,resultsBox,nowBox);shell.replaceChildren(root);drawPage();renderResults();renderNow();if(pendingQr&&pendingQr.until>Date.now()){showQr();pollQr()}else{stopQr();status()}
   },
   unmount(){if(!active)return;active=false;syncFloat();searchId++;libraryBusy=false;stopQr({forget:false});root=resultsBox=nowBox=statusBox=loginBox=lyricBox=seek=progress=playButton=formBox=tabsBox=pageTitle=null;},
-  dispose(){disposed=true;document.removeEventListener('visibilitychange',tick);this.unmount();playId++;current=null;player.pause();player.removeAttribute('src');player.load();floating.dispose()},
-  getState(){return {track:current,playing:!!current&&!player.paused,time:player.currentTime,duration:Number.isFinite(player.duration)?player.duration:0}},
+  dispose(){disposed=true;document.removeEventListener('visibilitychange',tick);this.unmount();playId++;current=null;player.pause();player.removeAttribute('src');player.load();syncFloat();floating.dispose()},
+  getState:playbackState,
  };
 }

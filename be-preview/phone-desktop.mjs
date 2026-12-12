@@ -1,3 +1,5 @@
+import {normalizeLyricWidget} from './phone-lyric-widget.mjs?v=1';
+export {normalizeLyricWidget,lyricWidgetMarkup,measureLyricWidget,mountLyricWidgets} from './phone-lyric-widget.mjs?v=1';
 import {normalizeFloatingProfile} from './phone-floating-profile.mjs?v=1';
 import {normalizeTerrarium} from './phone-terrarium.mjs?v=1';
 import {normalizePeaceApple} from './phone-peace-apple.mjs?v=2';
@@ -73,7 +75,7 @@ export function desktopGridMetrics(width,height,ids,gap=10){
 export function desktopSpan(id){
  const photo=typeof id==='string'&&id.match(/^photo-([hvwts])-/);
  if(photo)return [...photoTileFormats[photo[1]].span];
- return id.startsWith('floatingprofile-')?[4,2]:id.startsWith('terrarium-l-')?[4,4]:id.startsWith('terrarium-s-')?[2,2]:id.startsWith('strip-')?[4,1]:appIds.includes(id)?[1,1]:id.startsWith('candy-')||id.startsWith('snowflake-')||id.startsWith('peaceapple-')||id==='weatherorb'||id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
+ return id.startsWith('floatingprofile-')?[4,2]:id.startsWith('terrarium-l-')?[4,4]:id.startsWith('terrarium-s-')?[2,2]:(id.startsWith('strip-')||id.startsWith('lyric-'))?[4,1]:appIds.includes(id)?[1,1]:id.startsWith('candy-')||id.startsWith('snowflake-')||id.startsWith('peaceapple-')||id==='weatherorb'||id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
 }
 export function gridFits(items,p,rows){
  return p.row>=0&&p.col>=0&&p.col+p.cols<=4&&p.row+p.rows<=rows&&!items.some(q=>q.id!==p.id&&p.row<q.row+q.rows&&q.row<p.row+p.rows&&p.col<q.col+q.cols&&q.col<p.col+p.cols);
@@ -230,7 +232,8 @@ export function normalizeDesktop(input){
  const appleIds=Object.keys(input?.peaceApples||{}).filter(id=>/^peaceapple-[a-z0-9]+$/.test(id));
  const terrariumIds=Object.keys(input?.terrariums||{}).filter(id=>/^terrarium-[sl]-[a-z0-9]+$/.test(id));
  const floatingProfileIds=Object.keys(input?.floatingProfiles||{}).filter(id=>/^floatingprofile-[a-z0-9]+$/.test(id));
- const keys=new Set([...appIds,...widgetIds,...candyIds,...stripIds,...photoIds,...snowflakeIds,...appleIds,...terrariumIds,...floatingProfileIds]);
+ const lyricIds=Object.keys(input?.lyricWidgets||{}).filter(id=>/^lyric-[a-z0-9]+$/.test(id));
+ const keys=new Set([...lyricIds,...appIds,...widgetIds,...candyIds,...stripIds,...photoIds,...snowflakeIds,...appleIds,...terrariumIds,...floatingProfileIds]);
  const assigned=new Set();
  const stored=Array.isArray(input?.pages)?input.pages:[Array.isArray(input?.order)?input.order:original];
  const pages=Array.from({length:Math.max(2,stored.length)},(_,index)=>(Array.isArray(stored[index])?stored[index]:[]).filter(id=>{
@@ -241,6 +244,7 @@ export function normalizeDesktop(input){
  for(const id of appIds)if(!assigned.has(id))pages[Number(secondPageApps.has(id))].push(id);
  return {
   pages,
+  lyricWidgets:Object.fromEntries(lyricIds.map(id=>[id,normalizeLyricWidget(input.lyricWidgets[id])])),
   widgetAngles:Object.fromEntries([...keys].filter(id=>!appIds.includes(id)&&normalizeWidgetAngle(input?.widgetAngles?.[id])).map(id=>[id,normalizeWidgetAngle(input.widgetAngles[id])])),
   floatingProfiles:Object.fromEntries(floatingProfileIds.map(id=>[id,normalizeFloatingProfile(input.floatingProfiles[id])])),
   terrariums:Object.fromEntries(terrariumIds.map(id=>[id,normalizeTerrarium(input.terrariums[id])])),
