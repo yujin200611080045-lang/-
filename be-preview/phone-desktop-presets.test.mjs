@@ -82,3 +82,23 @@ test('many desktop presets deduplicate identical image data in normal save forma
  const decode=x=>!x||typeof x!=='object'?x:Object.hasOwn(x,'$bePoolRefV1')?decode(packed.pool[x.$bePoolRefV1]):Array.isArray(x)?x.map(decode):Object.fromEntries(Object.entries(x).map(([k,v])=>[k,decode(v)]));
  assert.deepEqual(decode(packed.data),data);
 });
+test('retired photo ribbons disappear from every size, live desktop, imported presets, and stale stack links only',()=>{
+ const photo='photo-s-keep',fold='fold-t-keep',ids=['ring-t-a','ring-v-b','ring-s-c','ring-l-d'];
+ const legacy={pages:[[...ids,photo,fold,'social']],style:'vellum',ringWidgets:Object.fromEntries(ids.map(id=>[id,{rings:[{photo:image}]}])),photos:{[photo]:{photo:image}},foldWidgets:{[fold]:{first:{photo:image}}},widgetAngles:{[ids[0]]:45,[photo]:25},grid:[{id:ids[3],page:0,row:0,col:0,cols:4,rows:4},{id:photo,page:0,row:.5,col:1.5,cols:2,rows:2,stackOn:ids[3],stackRow:.5,stackCol:1.5}]};
+ const raw={desktop:legacy,desktopPresets:{activeId:'old',presets:[{id:'old',name:'旧预设',desktop:legacy,wallpaper:image}]},history:[{id:'chat'}]};
+ const normalized=api.normalizeDesktop(legacy);
+ assert.ok(!Object.hasOwn(normalized,'ringWidgets'));assert.ok(ids.every(id=>!normalized.pages.flat().includes(id)));
+ assert.equal(normalized.grid.find(q=>q.id===photo).stackOn,undefined);
+ api.migrateRetiredRingWidgets(raw);
+ assert.equal(raw.desktop.style,'vellum');assert.deepEqual(raw.history,[{id:'chat'}]);assert.equal(raw.desktop.photos[photo].photo,image);assert.equal(raw.desktop.foldWidgets[fold].first.photo,image);
+ assert.deepEqual(raw.desktop.widgetAngles,{[photo]:25});assert.equal(raw.desktop.grid.find(q=>q.id===photo).stackOn,undefined);
+ assert.ok(!Object.hasOwn(raw.desktopPresets.presets[0].desktop,'ringWidgets'));
+ assert.equal(raw.desktopPresets.presets[0].wallpaper,image);
+ const restored=api.restoreDesktopPreset({presets:[{id:'old',name:'旧预设',desktop:legacy,wallpaper:image}]},'old',raw.desktop);
+ assert.ok(ids.every(id=>!restored.desktop.pages.flat().includes(id)));assert.ok(restored.desktop.pages.flat().includes(photo)&&restored.desktop.pages.flat().includes(fold));
+ assert.ok(!Object.hasOwn(restored.desktopPresets.presets[0].desktop,'ringWidgets'));
+ const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ assert.doesNotMatch(html,/环形浮影|beRingWidget|phone-ring-widget/);
+ assert.match(html,/migrateRetiredRingWidgets\(db\)/);
+ assert.match(html,/折面双影/);
+});
