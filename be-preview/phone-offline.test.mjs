@@ -114,3 +114,40 @@ assert.equal(stateMessages[1].sceneState.current,snapshot.current);
 assert.equal(invalidated[0],stateMessages[0]);
 assert.doesNotMatch(offlinePrompt({messages:invalidated})[0].content,/上篇结束时的场景状态/);
 console.log('PASS: scene state extraction, continuity, malformed/partial output, historical invalidation and clean prose');
+
+// An unresolved consequence outlives the raw history window, is not re-created each turn,
+// and can only be changed by a literal excerpt from the current accepted turn.
+const {offlineEventLedger,clearOfflineHistory,completedExperienceRows}=await import('./phone-offline.mjs');
+const eventRows=[];
+const pushChapter=(input,body,events,extra={})=>{
+ eventRows.push({role:'user',content:input},{role:'assistant',content:body,...extra,sceneState:{current:'当前场景',resolved:[],pending:[],events}});
+};
+const newEvent={origin:'约好送车站',pending:'询问班次',trigger:'旅客醒来',evidence:'明天送你去车站'};
+pushChapter('明天要出发','他说：明天送你去车站。',{open:[newEvent],change:[]});
+let ledger=offlineEventLedger(eventRows);
+assert.equal(ledger.active.length,1);const eventKey=ledger.active[0].id;
+for(let i=0;i<17;i++)pushChapter('继续休息','房间静悄悄的。',{open:[],change:[]});
+assert.equal(offlineHistory(eventRows).length,30);
+assert.doesNotMatch(offlineHistory(eventRows).map(x=>x.content).join('\n'),/明天送你去车站/);
+assert.deepEqual(offlineEventLedger(eventRows).active,ledger.active);
+assert.match(offlinePrompt({messages:eventRows})[0].content,/询问班次/);
+pushChapter('还没醒','他翻开一本书。',{open:[{...newEvent,evidence:'他翻开一本书'}],change:[{id:eventKey,status:'resolved',evidence:'明天送你去车站'}]});
+assert.equal(offlineEventLedger(eventRows).active.length,1,'duplicate ignored; stale evidence cannot close');
+pushChapter('我醒了','他在门口问了声几点的车。',{open:[],change:[{id:'e999-1',status:'resolved',evidence:'几点的车'},{id:eventKey,status:'update',pending:'等待班次回答',evidence:'几点的车'}]});
+assert.equal(offlineEventLedger(eventRows).active[0].pending,'等待班次回答');
+const beforeClose=eventRows.length;
+pushChapter('早上八点的车','他答应七点出发。',{open:[],change:[{id:eventKey,status:'resolved',evidence:'早上八点的车'}]});
+ledger=offlineEventLedger(eventRows);
+assert.equal(ledger.active.length,0);assert.equal(ledger.closed[0].id,eventKey);
+assert.match(offlinePrompt({messages:eventRows})[0].content,/已结事项仅在新的具体诱因下产生新后果/);
+let rollback=invalidateOfflineSceneStates(eventRows,beforeClose+1);
+assert.equal(offlineEventLedger(rollback).active[0].pending,'等待班次回答');
+assert.equal(offlineEventLedger(rollback).closed.length,0);
+assert.equal(offlineEventLedger(rollback).hasGap,true);
+assert.equal(offlineEventLedger(invalidateOfflineSceneStates(eventRows,1)).active.length,0);
+assert.equal(offlineEventLedger(eventRows.slice(0,beforeClose)).active.length,1);
+pushChapter('下一篇','他把车取消了。',{open:[],change:[{id:eventKey,status:'cancelled',evidence:'他把车取消了'}]},{truncated:true});
+assert.equal(offlineEventLedger(eventRows).closed[0].status,'resolved');
+assert.equal(offlineEventLedger(clearOfflineHistory({messages:eventRows},true).messages).active.length,0);
+assert.doesNotMatch(JSON.stringify(completedExperienceRows(eventRows)),/等待班次回答|\\"events\\"/);
+console.log('PASS: 20+ chapter event replay, stable IDs, literal current-turn evidence, update/close, history bounds and rollback');

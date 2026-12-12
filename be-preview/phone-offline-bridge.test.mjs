@@ -114,3 +114,29 @@ assert.doesNotMatch(prompts.at(-1)[0].content,/客厅灯已关/);
 assert.equal(db.masks[0].offlineThreads.r1.messages[1].sceneState.current,'坐在沙发上');
 assert.equal(db.masks[0].offlineThreads.r1.messages.at(-1).sceneState,undefined);
 console.log('PASS: accepted scene state is carried into next actual request, rerolls/edits invalidate stale state');
+
+// The actual request bridge carries the same event ID through quiet chapters without extra requests.
+await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],false)',context);
+const callsBefore=prompts.length;
+nextResponse=scene('他把书放在桌上，答应等她醒了问航班。',{current:'她正在休息',resolved:['已放下书'],pending:[],events:{open:[{origin:'等她醒后问航班',pending:'尚未确认航班时间',trigger:'她醒来',evidence:'答应等她醒了问航班'}],change:[]}});
+await vm.runInContext('beOfflineGenerate("我准备休息")',context);
+const opened=api.offlineEventLedger(db.masks[0].offlineThreads.r1.messages).active[0];
+assert.ok(opened);assert.equal(opened.id,'e2-1');
+for(let i=0;i<3;i++){
+ nextResponse=scene('他安静地读书。',{current:'她仍在休息',resolved:[],pending:[],events:{open:[],change:[]}});
+ await vm.runInContext('beOfflineGenerate("继续休息")',context);
+ assert.match(prompts.at(-1)[0].content,/尚未确认航班时间/);
+}
+nextResponse=scene('他确认了航班时间，记下九点。',{current:'航班已确认',resolved:['已确认航班'],pending:[],events:{open:[],change:[{id:opened.id,status:'resolved',evidence:'记下九点'}]}});
+await vm.runInContext('beOfflineGenerate("航班九点")',context);
+assert.equal(prompts.length-callsBefore,5);
+let eventThread=db.masks[0].offlineThreads.r1;
+assert.equal(api.offlineEventLedger(eventThread.messages).active.length,0);
+assert.equal(api.offlineEventLedger(eventThread.messages).closed[0].status,'resolved');
+assert.doesNotMatch(readOnline(),/尚未确认航班时间|e2-1/);
+nextResponse=scene('他没有问航班，继续读书。',{current:'他读书',resolved:[],pending:[],events:{open:[],change:[]}});
+await vm.runInContext('beOfflineGenerate(null,9,db.masks[0].offlineThreads.r1.messages[9])',context);
+assert.equal(api.offlineEventLedger(db.masks[0].offlineThreads.r1.messages).active[0].id,opened.id);
+await vm.runInContext('beOfflineChangeReply(1,db.masks[0].offlineThreads.r1.messages[1],"delete")',context);
+assert.equal(api.offlineEventLedger(db.masks[0].offlineThreads.r1.messages).active.length,0);
+console.log('PASS: actual bridge event lifecycle, one request per chapter, reroll/delete and shared-memory isolation');

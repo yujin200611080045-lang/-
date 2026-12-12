@@ -239,16 +239,81 @@ export function offlineSceneAnchor(messages,fallback){
  const first=messages.find(r=>r.role==='user'&&Number.isFinite(Date.parse(r.time)));
  return first?new Date(first.time).toISOString():new Date(fallback).toISOString();
 }
-// A compact end-of-chapter snapshot travels alongside the prose, never inside its visible body.
+// Snapshots and event deltas belong to accepted chapters, not to the visible prose or shared memory.
+const eventText=v=>clean(v,180);
+const eventId=v=>typeof v==='string'&&/^e[0-9]+-[0-9]+$/.test(v)?v:'';
+const MAX_OPEN_EVENTS=24,MAX_RECENT_CLOSED=8;
+function normalizeOfflineEventDelta(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return null;
+ const open=(Array.isArray(value.open)?value.open:[]).slice(0,4).flatMap(row=>{
+  const origin=eventText(row?.origin),pending=eventText(row?.pending),trigger=eventText(row?.trigger),evidence=eventText(row?.evidence);
+  return origin&&pending&&trigger&&evidence?[{origin,pending,trigger,evidence}]:[];
+ });
+ const change=(Array.isArray(value.change)?value.change:[]).slice(0,24).flatMap(row=>{
+  const id=eventId(row?.id),status=row?.status,evidence=eventText(row?.evidence);
+  if(!id||!['update','resolved','cancelled'].includes(status)||!evidence)return [];
+  if(status==='update'){
+   const pending=eventText(row?.pending),trigger=eventText(row?.trigger);
+   return pending||trigger?[{id,status,evidence,...(pending?{pending}:{}),...(trigger?{trigger}:{})}]:[];
+  }
+  return [{id,status,evidence}];
+ });
+ return {open,change};
+}
 export function normalizeOfflineSceneState(value){
  if(!value||typeof value!=='object'||Array.isArray(value))return null;
  const current=clean(value.current,500);if(!current)return null;
  const items=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'&&x.trim()).slice(0,5).map(x=>clean(x,180)):[];
- return {current,resolved:items(value.resolved),pending:items(value.pending)};
+ const events=normalizeOfflineEventDelta(value.events);
+ return {current,resolved:items(value.resolved),pending:items(value.pending),...(events?{events}:{})};
 }
 export function offlinePreviousSceneState(messages){
  const previous=(messages??[]).findLast(row=>row.role==='assistant');
  return previous&&!previous.truncated?normalizeOfflineSceneState(previous.sceneState):null;
+}
+// Replay the accepted prefix from scratch. Source IDs depend on the chapter's position;
+// edits/rerolls/deletions already invalidate every derived record from the changed point.
+export function offlineEventLedger(messages){
+ const active=new Map(),closed=[],recentResolved=[];let queued=[],hasGap=false,chapter=0;
+ const compact=v=>String(v??'').replace(/\s+/g,'');
+ for(const [i,row] of (messages??[]).entries()){
+  if(row.role==='user'){queued.push(row.content);continue}
+  if(row.role!=='assistant')continue;
+  chapter++;
+  const inputs=queued;queued=[];
+  const state=row.truncated?null:normalizeOfflineSceneState(row.sceneState);
+  if(!state){hasGap=true;continue}
+  for(const item of state.resolved){
+   const at=recentResolved.findIndex(x=>x.text===item);if(at>=0)recentResolved.splice(at,1);
+   recentResolved.push({text:item,chapter});
+  }
+  while(recentResolved.length&&chapter-recentResolved[0].chapter>=6)recentResolved.shift();
+  if(!state.events){hasGap=true;continue}
+  if(!state.events.open.length&&!state.events.change.length)continue;
+  const sources=[...inputs,row.content].map(compact);
+  // A literal excerpt must occur in this turn, not in another chapter or epigraph.
+  const supported=evidence=>{const quote=compact(evidence);return quote.length>=2&&sources.some(src=>src.includes(quote))};
+  const touched=new Set();
+  for(const change of state.events.change){
+   const old=active.get(change.id);
+   if(!old||touched.has(change.id)||!supported(change.evidence))continue;
+   touched.add(change.id);
+   if(change.status==='update'){
+    active.set(change.id,{...old,pending:change.pending??old.pending,trigger:change.trigger??old.trigger});
+   }else{
+    active.delete(change.id);
+    closed.push({id:change.id,origin:old.origin,status:change.status,evidence:change.evidence,chapter});
+    if(closed.length>MAX_RECENT_CLOSED)closed.shift();
+   }
+  }
+  for(const [j,event] of state.events.open.entries()){
+   if(active.size>=MAX_OPEN_EVENTS||!supported(event.evidence))continue;
+   if([...active.values()].some(old=>compact(old.origin)===compact(event.origin)&&compact(old.pending)===compact(event.pending)))continue;
+   const id='e'+(i+1)+'-'+(j+1);
+   active.set(id,{id,origin:event.origin,pending:event.pending,trigger:event.trigger});
+  }
+ }
+ return {active:[...active.values()],closed:closed.slice(-MAX_RECENT_CLOSED).map(({chapter,...event})=>event),recentResolved:recentResolved.filter(x=>chapter-x.chapter<6).slice(-8).map(x=>x.text),hasGap};
 }
 export function invalidateOfflineSceneStates(messages,from){
  return messages.map((row,i)=>{if(i<from||!Object.hasOwn(row,'sceneState'))return row;const {sceneState,...rest}=row;return rest});
@@ -258,6 +323,7 @@ export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter=
  const selected=preset??offlineBuiltinPresets()[0],entries=selected.entries??[];
  const rules=phase=>entries.filter(e=>e.enabled&&e.phase===phase&&e.content.trim()).map(e=>'【'+e.name+'】\n'+resolveRule(e.content));
  const sceneOngoing=messages.some(row=>row.role==='assistant'),previousScene=offlinePreviousSceneState(messages);
+ const ledger=offlineEventLedger(messages);
  const context=offlineCognition(cognition);
  const examples=selected.examplesEnabled===false?[]:selectOfflineExamples(selected.examples,exampleRandom);
  const system=[
@@ -271,9 +337,10 @@ export function offlinePrompt({persona='',identity='',worldBefore='',worldAfter=
   ...rules('writing'),
   examples.length&&'【文体例文｜仅供表达参考】\n阅读以下彼此独立的原文片段，体会作者的措辞、节奏、叙述与联想方式，按当前场景自然选择。不继承例文中的人物、情节、设定或原句，不把例文视为已发生的经历；无需解释参考过程。\n'+examples.map((r,i)=>'—— 例文 '+(i+1)+' ——\n'+r.content).join('\n\n')+'\n—— 例文结束 ——',
   '【叙事视角】\n'+(OFFLINE_POV[selected.pov]??OFFLINE_POV.third)+(selected.pov==='custom'&&selected.povText?'\n'+resolveRule(selected.povText):'')+'\n本轮选择的人称为准，旧篇章仅提供已经发生的事实，不要求沿用旧人称。',
-  previousScene&&'【上篇结束时的场景状态】\n'+JSON.stringify(previousScene)+'\n这是承接点而非需要逐项重现的情节；以最新输入和实际前文为准。',
+  previousScene&&'【上篇结束时的场景状态】\n'+JSON.stringify({current:previousScene.current,resolved:previousScene.resolved,pending:previousScene.pending})+'\n这是承接点而非需要逐项重现的情节；以最新输入和实际前文为准。',
+  sceneOngoing&&(ledger.active.length||ledger.closed.length||ledger.recentResolved.length)&&'【因果记录｜沿用已成立的事件】\n'+JSON.stringify({active:ledger.active,closed:ledger.closed,recentResolved:ledger.recentResolved})+'\n未结事项保持原 ID，直到确有变化或结束；触发条件不是必须发生的剧情，没有触发不必提起。已结事项仅在新的具体诱因下产生新后果，不重演。'+(ledger.hasGap?' 部分旧篇没有状态记录；如与实际正文或最新输入冲突，以正文和输入为准。':''),
   '【篇章要求】\n尊重相处对象的自主性，不代写其未给出的动作、台词、感受或想法；不把猜测当事实，不编造已经确认的关系承诺。保持完整段落。正文目标 '+min+'–'+max+' 字（标题与题头不计入，中文汉字、英文单词计数）；自然展开，不重复填充。'+(reroll?' 本次从同一前文重新构思，采用新的表达与贴合人物的细节。':''),
-  '【每篇格式】\n依次输出以下三个独立标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"] ,"pending":["仍未完成的行动或未解决事项"]}。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。'
+  '【每篇格式】\n先输出三个文章标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，沿用未变化的已知状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"],"pending":["篇末仍在进行的动作"],"events":{"open":[{"origin":"本轮实际发生的起因","pending":"尚未兑现的后果","trigger":"可观察的触发条件","evidence":"本轮输入或正文的一小段原文"}],"change":[{"id":"既有事件的原ID","status":"update / resolved / cancelled 三选一","pending":"仅 update 时可填写变化后的事项","trigger":"仅 update 时可填写变化后的触发条件","evidence":"本轮输入或正文的一小段原文"}]}}。事件只记录实际发生的起因及有依据的未结后果；无变化则 events 两个数组均为空，不重列旧事项。结束或取消须有本轮原文证据。不强行设置伏笔，最多新增4项、同时保留24项，优先保留重要事项。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。'
  ].filter(Boolean).join('\n\n');
  return [{role:'system',content:system},...offlineHistory(messages)];
 }
