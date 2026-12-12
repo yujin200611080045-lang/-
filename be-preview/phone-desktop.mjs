@@ -1,3 +1,5 @@
+import {ringFormats,normalizeRingWidget} from './phone-ring-widget.mjs?v=1';
+export {ringFormats,normalizeRingWidget,ringWidgetMarkup,renderRingWidget,readRingPhoto} from './phone-ring-widget.mjs?v=1';
 import {foldFormats,normalizeFoldWidget} from './phone-fold-widget.mjs?v=4';
 export {foldFormats,normalizeFoldWidget,foldWidgetMarkup} from './phone-fold-widget.mjs?v=4';
 import {normalizeWidgetFont,widgetFontFamily,widgetFontOptions} from './phone-widget-fonts.mjs?v=1';
@@ -77,6 +79,8 @@ export function desktopGridMetrics(width,height,ids,gap=10){
  return {gap,cell,rows:Math.max(minRows,Math.floor((height+gap)/(cell+gap)+1e-6))};
 }
 export function desktopSpan(id){
+ const ring=typeof id==='string'&&id.match(/^ring-([tvsl])-/);
+ if(ring)return [...ringFormats[ring[1]].span];
  const fold=typeof id==='string'&&id.match(/^fold-([whtvs])-/);
  if(fold)return [...foldFormats[fold[1]].span];
  const photo=typeof id==='string'&&id.match(/^photo-([hvwts])-/);
@@ -237,7 +241,8 @@ export function normalizeDesktop(input){
  const floatingProfileIds=Object.keys(input?.floatingProfiles||{}).filter(id=>/^floatingprofile-[a-z0-9]+$/.test(id));
  const lyricIds=Object.keys(input?.lyricWidgets||{}).filter(id=>/^lyric-[a-z0-9]+$/.test(id));
  const foldIds=Object.keys(input?.foldWidgets||{}).filter(id=>/^fold-[whtvs]-[a-z0-9]+$/.test(id));
- const keys=new Set([...foldIds,...lyricIds,...appIds,...widgetIds,...candyIds,...stripIds,...photoIds,...snowflakeIds,...appleIds,...terrariumIds,...floatingProfileIds]);
+ const ringIds=Object.keys(input?.ringWidgets||{}).filter(id=>/^ring-[tvsl]-[a-z0-9]+$/.test(id));
+ const keys=new Set([...ringIds,...foldIds,...lyricIds,...appIds,...widgetIds,...candyIds,...stripIds,...photoIds,...snowflakeIds,...appleIds,...terrariumIds,...floatingProfileIds]);
  const assigned=new Set();
  const stored=Array.isArray(input?.pages)?input.pages:[Array.isArray(input?.order)?input.order:original];
  const pages=Array.from({length:Math.max(2,stored.length)},(_,index)=>(Array.isArray(stored[index])?stored[index]:[]).filter(id=>{
@@ -248,6 +253,7 @@ export function normalizeDesktop(input){
  for(const id of appIds)if(!assigned.has(id))pages[Number(secondPageApps.has(id))].push(id);
  return {
   pages,
+  ringWidgets:Object.fromEntries(ringIds.map(id=>[id,normalizeRingWidget(input.ringWidgets[id])])),
   foldWidgets:Object.fromEntries(foldIds.map(id=>[id,normalizeFoldWidget(input.foldWidgets[id],id.split('-')[1])])),
   lyricWidgets:Object.fromEntries(lyricIds.map(id=>[id,normalizeLyricWidget(input.lyricWidgets[id])])),
   widgetAngles:Object.fromEntries([...keys].filter(id=>!appIds.includes(id)&&normalizeWidgetAngle(input?.widgetAngles?.[id])).map(id=>[id,normalizeWidgetAngle(input.widgetAngles[id])])),
