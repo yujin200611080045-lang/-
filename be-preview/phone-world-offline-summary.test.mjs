@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as world from './phone-desktop.mjs';
+import * as offline from './phone-offline.mjs';
+test('import native array, SillyTavern keyed entries and plain text; append without overwriting',()=>{
+ const native=world.importWorldBookFile(JSON.stringify([{title:'角色设定',body:'生活设定',keywords:'',position:'before',enabled:true}]),'native.json');
+ assert.equal(native[0].body,'生活设定');
+ const st=world.importWorldBookFile(JSON.stringify({entries:{0:{comment:'背景',content:'世界背景',constant:true,key:['ignored'],position:0},1:{comment:'猫',content:'有只猫',key:['猫','宠物'],disable:true,position:1}}}),'world.json');
+ assert.deepEqual(st.map(r=>[r.keywords,r.position,r.enabled]),[['','before',true],['猫，宠物','after',false]]);
+ const txt=world.importWorldBookFile('[作息]\n每天早上七点起床','日常.txt');assert.equal(txt[0].title,'日常');assert.equal(txt[0].body,'[作息]\n每天早上七点起床');
+ const merge=world.appendWorldBookImports(native,[...native,...st,...txt]);assert.equal(merge.added.length,3);assert.equal(merge.entries[0],native[0]);assert.equal(world.splitWorldBookEntries(merge.entries).shared.length,3);
+ assert.throws(()=>world.importWorldBookFile('{bad','error.json'));
+ assert.throws(()=>world.importWorldBookFile('[{"title":"空"}]','invalid.json'));
+});
+const messages=Array.from({length:41},(_,i)=>[{role:'user',id:'u'+i,content:'去公园 '+i},{role:'assistant',id:'a'+i,content:'在公园散步 '+i,time:new Date(2026,0,i+1).toISOString()}]).flat();
+test('20 complete rounds counted, worldbook included, source-bound summaries and invalidation',()=>{
+ const thread={messages:messages.slice(0,39),remembered:[],summaries:[]};
+ assert.equal(offline.offlineSummaryBatch(thread),null);
+ thread.messages=messages;
+ let batch=offline.offlineSummaryBatch(thread);
+ assert.equal(batch.length,20);assert.equal(batch[0].id,'offline:a0');assert.equal(batch.at(-1).id,'offline:a19');
+ const prompt=offline.offlineSummaryMessages(batch,{worldBefore:'常驻设定',worldAfter:'关键词设定'});
+ assert.match(prompt[1].content,/常驻设定/);assert.match(prompt[1].content,/关键词设定/);assert.equal(JSON.parse(prompt[1].content).待整理的20轮.length,20);
+ const save={sourceIds:batch.map(r=>r.id),text:'在公园约定下次见面。'};
+ thread.summaries=[save];assert.equal(offline.offlineSummaryProgress(thread).pending,21);
+ batch=offline.offlineSummaryBatch(thread);assert.equal(batch[0].id,'offline:a20');
+ thread.summaries.push({sourceIds:batch.map(r=>r.id),text:'后来又去散步。'});
+ assert.equal(offline.offlineSummaryProgress(thread).saved,2);assert.equal(offline.offlineSummaryBatch(thread),null);
+ assert.match(offline.offlineSummaryBlock(thread,'公园'),/仅叙述资料/);
+ assert.doesNotMatch(offline.sharedExperienceBlock(offline.offlineExperienceArchive(thread),'公园'),/约定下次见面/);
+ assert.equal(offline.invalidateOfflineSummaries(thread,45).length,1);assert.equal(offline.invalidateOfflineSummaries(thread,10).length,0);
+ assert.equal(offline.clearOfflineHistory(thread,true).summaries.length,2);assert.equal(offline.clearOfflineHistory(thread,false).summaries.length,0);
+ const incomplete={messages:[...messages.slice(0,38),{role:'user',content:'输入'},{role:'assistant',id:'trunc',content:'截断',truncated:true}],summaries:[],remembered:[]};
+ assert.equal(offline.offlineSummaryBatch(incomplete),null);
+});

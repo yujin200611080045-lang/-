@@ -16,7 +16,7 @@ import * as snowflake from './phone-snowflake.mjs?v=1';
 
 import * as socialCognition from './phone-social-cognition.mjs?v=2';
 import {startSocialNotices} from './phone-social-notices.mjs?v=3';
-import * as offline from './phone-offline.mjs?v=9';
+import * as offline from './phone-offline.mjs?v=10';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=2';
 import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=17';
@@ -31,7 +31,7 @@ import {mountCognitiveHub} from './cognitive-hub.mjs?v=38';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=57';
+import * as desktop from './phone-desktop.mjs?v=58';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=4';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=4';
 import { openCourseEditor } from './phone-course-editor.mjs?v=3';

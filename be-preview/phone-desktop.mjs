@@ -410,6 +410,34 @@ export function keepDockPositions(previous,visible,dock){
  return result;
 }
 
+// Accept native lists, common world-info JSON (array or keyed entries), and plain text.
+export function importWorldBookFile(raw,name='',time=new Date().toISOString()){
+ if(typeof raw!=='string'||!raw.trim()||raw.length>8000000)throw Error('文件为空或超过大小限制');
+ const value=raw.replace(/^\uFEFF/,'').trim(),fallback=name.replace(/\.[^.]+$/,'').slice(0,80)||'导入条目';
+ let parsed;
+ if(/\.json$/i.test(name)||!/\.(txt|md)$/i.test(name)&&/^[{[]/.test(value)){
+  try{parsed=JSON.parse(value)}catch{throw Error('JSON 格式无效')}
+ }else parsed=[{title:fallback,body:value}];
+ const source=Array.isArray(parsed)?parsed:parsed?.entries??parsed?.worldBook??parsed?.character_book?.entries??parsed;
+ const rows=Array.isArray(source)?source:source&&typeof source==='object'?(typeof (source.body??source.content)==='string'?[source]:Object.values(source)):[];
+ if(!rows.length||rows.length>2000)throw Error('未找到有效条目或条目过多');
+ return rows.map((r,i)=>{
+  const body=r?.body??r?.content;
+  if(typeof body!=='string'||!body.trim()||body.length>100000)throw Error('第 '+(i+1)+' 项正文无效或超过10万字');
+  const rawKeys=r.keywords??r.keys??r.key??[];
+  const keywords=r.constant===true?'':(Array.isArray(rawKeys)?rawKeys.filter(k=>typeof k==='string').join('，'):String(rawKeys??'')).trim();
+  if(keywords.length>8000)throw Error('第 '+(i+1)+' 项关键词过长');
+  const title=String(r.title??r.comment??r.name??fallback+' '+(i+1)).trim().slice(0,80)||fallback;
+  return {title,body:body.trim(),keywords,enabled:r.enabled!==false&&r.disable!==true,position:['before',0,'0','before_char'].includes(r.position)?'before':'after',createdAt:time};
+ });
+}
+export function appendWorldBookImports(existing,imported){
+ const key=r=>JSON.stringify([r.title,r.body,r.keywords??'',worldBookPosition(r)]);
+ const seen=new Set(existing.map(key)),added=[];
+ for(const r of imported){const k=key(r);if(!seen.has(k)){seen.add(k);added.push(r)}}
+ return {entries:[...existing,...added],added};
+}
+
 export function worldBookPosition(entry){
  return entry?.position==='before'?'before':'after';
 }

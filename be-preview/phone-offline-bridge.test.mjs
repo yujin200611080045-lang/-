@@ -224,3 +224,28 @@ assert.doesNotMatch(readOnline(),/藏钥匙|藏起来/);
 assert.equal(db.masks[0].offlineThreads.r1.messages.length,82);
 assert.equal(db.masks[0].offlineThreads.r1.messages.at(-1).sceneState.recap[0].summary,'走到窗边');
 console.log('PASS: 40-chapter real prompt bridge uses bounded narrative memory and separate cognitive evidence');
+
+// A completed 20-round block invokes the summary model with matching worldbook, not the chat model.
+const desktop=await import('./phone-desktop.mjs');
+context.window.__beDesktop=desktop;
+db.sharedWorldBook=[{title:'常驻生活设定',body:'每日读书',keywords:'',enabled:true,position:'before'}];
+db.cards[0].worldBook=[{title:'雨伞设定',body:'蓝色雨伞',keywords:'雨伞',enabled:true,position:'after'}];
+nextResponse='第一组二十轮的总结，作者层私想不可视为角色知情。';
+assert.equal(await vm.runInContext('beOfflineSummarize(db.cards[0],db.masks[0],true)',context),true);
+const summaryPayload=JSON.parse(prompts.at(-1)[1].content);
+assert.equal(summaryPayload.待整理的20轮.length,20);
+assert.match(summaryPayload.世界书.设定前,/每日读书/);
+assert.match(summaryPayload.世界书.设定后,/蓝色雨伞/);
+assert.equal(db.masks[0].offlineThreads.r1.summaries.length,1);
+assert.equal(db.masks[0].offlineThreads.r1.messages.length,82);
+assert.doesNotMatch(readOnline(),/第一组二十轮/);
+const summarized=vm.runInContext('beOfflineBuildPrompt(db.cards[0],db.masks[0],beOfflineTarget().thread)',context);
+assert.match(summarized[0].content,/第一组二十轮/);
+nextResponse='第二组总结';
+assert.equal(await vm.runInContext('beOfflineSummarize(db.cards[0],db.masks[0],true)',context),true);
+assert.equal(db.masks[0].offlineThreads.r1.summaries.length,2);
+assert.equal(await vm.runInContext('beOfflineSummarize(db.cards[0],db.masks[0],true)',context),false);
+await vm.runInContext('beOfflineChangeReply(1,beOfflineTarget().thread.messages[1],"edit",{title:"",epigraph:"",content:"修订篇章"})',context);
+assert.equal(db.masks[0].offlineThreads.r1.summaries.length,0);
+assert.match(html,/id="beOfflineSummaryPanel"/);
+console.log('PASS: actual offline summary bridge, worldbook, 20-round batches, memory isolation and edit invalidation');
