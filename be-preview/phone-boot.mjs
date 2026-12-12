@@ -1,3 +1,4 @@
+import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=1';
 import {patchChatRows} from './chat-row-patch.mjs?v=1';
 import {backupLimit,createBackup,readBackup,readArchives,restoreArchives,portableMain} from './phone-backup.mjs?v=1';
 import {createSnapshotPacker} from './phone-save-pack.mjs?v=2';
@@ -64,41 +65,22 @@ try {
  shell.textContent='正在读取存档…';
  const id='account:'+user.id;
  const conn=await new Promise((resolve,reject)=>{
-  const req=indexedDB.open('be-main-state',1);
-  req.onupgradeneeded=()=>req.result.createObjectStore('state',{keyPath:'id'});
-  req.onsuccess=()=>resolve(req.result);
+  const req=indexedDB.open('be-main-state',2);let blocked=false;
+  req.onupgradeneeded=()=>{for(const name of ['state','journal'])if(!req.result.objectStoreNames.contains(name))req.result.createObjectStore(name,{keyPath:'id'})};
+  req.onsuccess=()=>{if(blocked)req.result.close();else resolve(req.result)};
   req.onerror=()=>reject(req.error);
-  req.onblocked=()=>reject(Error('请关闭其他小手机窗口后重试'));
+  req.onblocked=()=>{blocked=true;reject(Error('存档结构升级需要关闭其他小手机窗口，然后点击重试。原存档保留。'))};
  });
- function read(key=id){
-  return new Promise((resolve,reject)=>{
-   const req=conn.transaction('state','readonly').objectStore('state').get(key);
-   req.onsuccess=()=>resolve(req.result);
-   req.onerror=()=>reject(req.error);
-  });
- }
- function saveRow(next,{backup=false,extraBackup}={}){
-  return new Promise((resolve,reject)=>{
-   const tx=conn.transaction('state','readwrite'), table=tx.objectStore('state');
-   const req=table.get(id);
-   let reason;
-   req.onsuccess=()=>{
-    if((req.result?.localRevision||0)!==next.localRevision){
-     reason=Error('另一个窗口已保存更新，请重新打开小手机');
-     tx.abort();
-     return;
-    }
-    if(backup&&req.result?.raw)table.put({...req.result,id:'backup:'+id+':'+Date.now()});
-    if(extraBackup)table.put({id:'backup:'+id+':'+Date.now(),raw:extraBackup});
-    table.put({...next,id,localRevision:next.localRevision+1});
-   };
-   tx.oncomplete=()=>resolve({...next,localRevision:next.localRevision+1});
-   tx.onabort=()=>reject(reason||tx.error||Error('存档写入中止'));
-  });
+ function read(key=id){return readPhoneRow(conn,key)}
+ let {row,meta:journal}=await loadPhoneRow(conn,id);
+ async function saveRow(next,options){
+  const result=await checkpointPhoneRow(conn,id,next,options);
+  journal=result.meta;
+  return result.row;
  }
  conn.onversionchange=()=>{conn.close();location.reload()};
-
- let row=await read()||{localRevision:0,cloudRev:0,dirty:false,raw:null};
+ // Incremental appends are enabled only after a successful full snapshot in this session.
+ let journalBase=null;
  const legacy=!localOnly&&user.owner?((await read('main'))?.raw||localStorage.getItem('be-lab-v050')):null;
  let tail=Promise.resolve(), pending=0, syncJob, syncTimer, lastSyncAt=0;
  const snapshotPacker=createSnapshotPacker();let dataTail=Promise.resolve(),dataPending=0;
@@ -209,7 +191,7 @@ try {
  async function backupOperation(work){
   if(busy()||syncJob)throw Error('当前操作或同步尚未结束，请稍后再试');
   backupBusy=true;clearTimeout(syncTimer);syncTimer=undefined;
-  try{await waitAll();return await work()}finally{backupBusy=false;if(!localOnly&&row.dirty&&!bothEdited)schedule()}
+  try{await waitAll();if(journal.entries.length){const complete=await read();if(complete.localRevision!==row.localRevision)throw Error('另一个窗口已保存更新，请重新打开小手机');await enqueue(current=>({...current,raw:complete.raw}),{historyCount:journal.historyLength})}return await work()}finally{backupBusy=false;if(!localOnly&&row.dirty&&!bothEdited)schedule()}
  }
  async function exportLocalBackup(){
   await backupOperation(async()=>{
@@ -308,14 +290,16 @@ try {
   const destination='account:'+result.id;
   await tail;if(busy()||row.localRevision!==sourceRevision)throw Error('旧存档在升级时发生变化，未切换。请用相同的新版用户名和密码重试');
   await new Promise((resolve,reject)=>{
-   const tx=conn.transaction('state','readwrite'),table=tx.objectStore('state');let reason;
+   const tx=conn.transaction(['state','journal'],'readwrite'),table=tx.objectStore('state'),journals=tx.objectStore('journal');let reason;
    const source=table.get(id);source.onsuccess=()=>{
     const old=source.result;
     if(!old||old.raw!==sourceRaw||old.localRevision!==sourceRevision){reason=Error('旧存档已变化，未切换');tx.abort();return}
     const dest=table.get(destination);dest.onsuccess=()=>{
-     if(dest.result?.raw&&dest.result.raw!==sourceRaw){reason=Error('新版账号已有不同存档，为避免覆盖，未切换');tx.abort();return}
+     const index=journals.get(destination);index.onsuccess=()=>{
+     if(index.result?.entries?.length||dest.result?.raw&&dest.result.raw!==sourceRaw){reason=Error('新版账号已有不同存档，为避免覆盖，未切换');tx.abort();return}
      // The original account row itself is retained as a complete backup.
-     if(!dest.result?.raw)table.put({id:destination,raw:sourceRaw,localRevision:1,cloudRev:0,dirty:false});
+     if(!dest.result?.raw){if(index.result?.revision){reason=Error('新版账号已有增量索引，未切换');tx.abort();return}if(index.result)journals.delete(destination);table.put({id:destination,raw:sourceRaw,localRevision:1,cloudRev:0,dirty:false})}
+     };
     };
    };
    tx.oncomplete=resolve;tx.onabort=()=>reject(reason||Error('本机迁移复制失败，可能是储存空间不足；原账号与存档均未切换。'+(tx.error?.message||'')));
@@ -376,21 +360,35 @@ try {
  window.__beWeather=createPhoneWeather(deviceIdentity);
  window.__beAuxName=auxName;
  window.__beLoadedRaw=row.raw||'null';
- window.__beStoredSize=()=>row.raw?.length||0;
+ window.__beStoredSize=()=>(row.raw?.length||0)+journal.bytes;
  window.__beSavePending=()=>dataPending>0||pending>0;
  window.__beWaitForStore=waitAll;
  window.__beReadStoredRaw=async()=>{await waitAll();return (await read())?.raw??null};
- window.__bePersist=async raw=>{
-  await enqueue(current=>current.raw===raw?current:{...current,raw,dirty:true});
+ window.__bePersist=async(raw,historyCount)=>{
+  await enqueue(current=>current.raw===raw&&!journal.entries.length?current:{...current,raw,dirty:true},{historyCount});
   if(!localOnly&&row.dirty&&!bothEdited)schedule();
  };
  window.__bePersistData=data=>{
   if(backupBusy)return Promise.reject(Error('正在备份或恢复，请稍后保存'));
   // Capture at call time; commit in original invocation order even if a worker result is late.
+  journalBase=null;
+  const history=data.history,count=history.length;
   dataPending++;let packed;
   try{packed=Promise.resolve(snapshotPacker.pack(data))}catch(e){packed=Promise.reject(e)}
   packed.catch(()=>{});
-  const job=dataTail.then(async()=>window.__bePersist(await packed)).finally(()=>{dataPending--});
+  const job=dataTail.then(async()=>{await window.__bePersist(await packed,count);journalBase={data,history,count}}).catch(e=>{journalBase=null;throw e}).finally(()=>{dataPending--});
+  dataTail=job.catch(()=>{});return job;
+ };
+ window.__bePersistChatAppend=(data,entry)=>{
+  const raw=journalEntry(entry),base=journalBase;
+  if(!localOnly||backupBusy||!raw||!base||dataPending||pending||syncJob||base.data!==data||base.history!==data.history||base.count!==data.history.length-1||data.history.at(-1)!==entry||journal.historyLength!==base.count||!journal.baseRevision||journal.entries.length>=JOURNAL_MAX||journal.bytes+raw.length>JOURNAL_BYTES)return window.__bePersistData(data);
+  dataPending++;
+  const job=dataTail.then(async()=>{
+   const next=await appendPhoneRow(conn,id,row.localRevision,base.count,raw);
+   if(!next)throw Error('聊天增量达到上限，请重试');
+   journal=next;row={...row,localRevision:next.revision,dirty:true};
+   journalBase={data,history:data.history,count:next.historyLength};
+  }).catch(e=>{journalBase=null;throw e}).finally(()=>{dataPending--});
   dataTail=job.catch(()=>{});return job;
  };
  window.addEventListener('storage',event=>{if(['be-phone-session-v1','be-phone-authorized-session-v1','be-phone-account-mode-v1'].includes(event.key))location.reload()});

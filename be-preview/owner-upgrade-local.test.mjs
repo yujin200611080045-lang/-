@@ -16,9 +16,9 @@ function setup({destination,changed=false,failWrite=false}={}){
  let reloads=0;
  const conn={transaction(){
   let aborted=false;const writes=[];
-  const tx={abort(){aborted=true;queueMicrotask(()=>tx.onabort())},objectStore(){return {get(key){
-   const req={result:records.get(key)};
-   queueMicrotask(()=>{if(aborted)return;req.onsuccess();if(key==='account:new'&&!aborted)queueMicrotask(()=>{if(failWrite){tx.error=new Error('QuotaExceededError');tx.abort();return;}for(const v of writes)records.set(v.id,v);tx.oncomplete()})});return req;
+  const tx={abort(){aborted=true;queueMicrotask(()=>tx.onabort())},objectStore(name){return {get(key){
+   const req={result:name==='journal'?undefined:records.get(key)};
+   queueMicrotask(()=>{if(aborted)return;req.onsuccess();if(name==='journal'&&key==='account:new'&&!aborted)queueMicrotask(()=>{if(failWrite){tx.error=new Error('QuotaExceededError');tx.abort();return;}for(const v of writes)records.set(v.id,v);tx.oncomplete()})});return req;
   },put(v){writes.push(v)}}}};
   return tx;
  }};

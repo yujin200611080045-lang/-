@@ -37,7 +37,7 @@ test('generation timer is active only for visible running notice and stops immed
 });
 test('local saves remain immediate; repeated snapshots coalesce and identical saved data does not upload twice',async()=>{
  const c=clock(),uploads=[],saved=[];
- const ctx=vm.createContext({...c,window:{},row:{raw:'initial',dirty:false,cloudRev:0},pending:0,tail:Promise.resolve(),syncTimer:undefined,syncJob:undefined,bothEdited:false,lastSyncAt:0,Date,localOnly:false,dataPending:0,backupBusy:false,upgradeInProgress:false,syncTooLarge:false,
+ const ctx=vm.createContext({...c,window:{},row:{raw:'initial',dirty:false,cloudRev:0},pending:0,tail:Promise.resolve(),syncTimer:undefined,syncJob:undefined,bothEdited:false,lastSyncAt:0,Date,localOnly:false,dataPending:0,backupBusy:false,upgradeInProgress:false,syncTooLarge:false,journal:{entries:[]},
   saveRow:async row=>{saved.push(row.raw);return row},cloudCopy:x=>x,api:async(path,o)=>{if(o?.method==='PUT')uploads.push(o.raw);return {revision:uploads.length}},report(){},location:{},setToken(){}});
  vm.runInContext(slice(boot,'async function enqueue(','async function resolveConflict'),ctx);
  vm.runInContext(slice(boot,'window.__bePersist=','window.addEventListener(\'storage\''),ctx);
