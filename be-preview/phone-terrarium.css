@@ -1,0 +1,16 @@
+#shell .beDesktop .beTerrariumTile{background:none;border:none;box-shadow:none;overflow:visible;padding:0;min-height:0}
+.beTerrarium{width:100%;height:100%;aspect-ratio:1;position:relative;display:grid;place-items:center;user-select:none;-webkit-user-select:none}
+.beEcoGlobe{position:relative;width:91%;aspect-ratio:1;max-height:91%;border-radius:50%;overflow:hidden;isolation:isolate;transform:translateY(2%);background:radial-gradient(ellipse at 30% 14%,#fff0 35%,#ceead00a 67%,#b4cfc426 100%)}
+.beEcoThread{position:absolute;top:0;left:50%;height:9%;width:1px;background:linear-gradient(transparent,#fff8);pointer-events:none}
+.beTerrarium[data-hang=false] .beEcoThread{display:none}
+.beEcoCanvas,.beEcoFallback,.beEcoGlass,.beEcoDew,.beEcoRipple{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.beEcoCanvas{opacity:0}.beTerrarium[data-ready=true] .beEcoCanvas{opacity:1}.beTerrarium[data-ready=true] .beEcoFallback{opacity:0}
+.beEcoGlass{border-radius:50%;border:1px solid #fff5;box-shadow:inset 2px 1px 2px #fff5,inset -2px -5px 8px #bcd4d920,inset 0 0 10px #c7f1df20;background:radial-gradient(ellipse at 21% 17%,#fff5 0%,#fff0 16%),radial-gradient(ellipse at 80% 79%,#f4faff17 0%,#fff0 20%);opacity:var(--eco-glass);z-index:3}
+.beEcoDew{z-index:2;opacity:calc(var(--eco-glass)*.6);background:radial-gradient(circle at 24% 22%,#fff8 0 1px,#fff0 2px),radial-gradient(circle at 77% 28%,#fff8 0 1px,#fff0 2px),radial-gradient(circle at 82% 37%,#fff7 0 1px,#fff0 2px),radial-gradient(circle at 73% 20%,#fff6 0 1px,#fff0 2px),radial-gradient(circle at 20% 33%,#fff7 0 1px,#fff0 2px)}
+.beEcoRipple{inset:auto;left:44%;top:74%;height:8%;width:12%;border:1px solid #def8ed99;border-radius:50%;opacity:0;z-index:4}
+.beEcoTouched .beEcoRipple{animation:ecoRipple 1.2s ease-out}
+@keyframes ecoRipple{0%{opacity:.8;transform:scale(.4)}100%{opacity:0;transform:scale(2.4)}}
+.beTerrariumLibrary .beTerrarium{width:min(100%,150px);height:auto;margin:auto}
+.beTerrariumEditorPreview{display:grid;place-items:center;min-height:220px;background-size:cover;background-position:center;margin:0 0 12px}
+.beTerrariumEditorPreview .beTerrarium{width:min(100%,240px);height:auto;touch-action:none!important;cursor:grab}
+@media(prefers-reduced-motion:reduce){.beEcoTouched .beEcoRipple{animation:none}}

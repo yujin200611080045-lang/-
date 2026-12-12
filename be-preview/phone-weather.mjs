@@ -93,10 +93,13 @@ export function createPhoneWeather(accountId){
  function persist(){
   try{localStorage.setItem(localKey,JSON.stringify({selection,forecast}))}catch{}
  }
+ function weatherEffect(){
+  const summary=forecast?.summary||'';
+  return /雪/.test(summary)?'snow':/雷/.test(summary)?'storm':/雨/.test(summary)?'rain':/雾/.test(summary)?'fog':/云|阴/.test(summary)?'cloud':/晴/.test(summary)?(new Date().getHours()<6||new Date().getHours()>=18?'night':'sun'):'none';
+ }
  function update(){
   for(const widget of widgets){if(!widget.isConnected){widgets.delete(widget);continue}
-  const summary=forecast?.summary||'';
-  const effect=/雪/.test(summary)?'snow':/雷/.test(summary)?'storm':/雨/.test(summary)?'rain':/雾/.test(summary)?'fog':/云|阴/.test(summary)?'cloud':/晴/.test(summary)?(new Date().getHours()<6||new Date().getHours()>=18?'night':'sun'):'none';
+  const effect=weatherEffect();
   widget.dataset.weatherEffect=effect;
   const desktop=widget.closest('.beDesktop');if(desktop)desktop.dataset.weatherEffect=effect;
   const label=selection?.mode==='city'?selection.name:selection?'当前位置':'天气';
@@ -199,6 +202,7 @@ export function createPhoneWeather(accountId){
  window.addEventListener('online',()=>{if([...widgets].some(w=>w.isConnected))refresh(true)});
  document.addEventListener('visibilitychange',onVisible);
  return {
+  effect:weatherEffect,
   unmountAll(){clearTimeout(timer);timer=0;widgets.clear()},
   mount(element){
    widgets.add(element);
