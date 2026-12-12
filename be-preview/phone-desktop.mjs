@@ -204,6 +204,24 @@ export function normalizeWeatherEffect(v){
  const n=(k,def,min,max)=>Number.isFinite(v?.[k])?Math.min(max,Math.max(min,v[k])):def;
  return {color:/^#[0-9a-f]{6}$/i.test(v?.color)?v.color:'#ffffff',opacity:n('opacity',.8,0,1),speed:n('speed',1,.4,2),density:n('density',.65,0,1),font:['serif','sans-serif','monospace'].includes(v?.font)?v.font:'serif',wallpaper:v?.wallpaper!==false};
 }
+// Rotation is visual only: the underlying four-column grid and stack links stay unchanged.
+export function normalizeWidgetAngle(value){
+ if(typeof value!=='number'||!Number.isFinite(value))return 0;
+ return (Math.round(((value%360+360)%360)*10)%3600)/10;
+}
+export function setWidgetAngle(angles,id,value){
+ const next={...angles},angle=normalizeWidgetAngle(value);
+ if(angle&&!appIds.includes(id))next[id]=angle;else delete next[id];
+ return next;
+}
+export function renameWidgetAngle(angles,id,nextId){
+ if(id===nextId)return {...angles};
+ const next=setWidgetAngle(angles,nextId,angles?.[id]);delete next[id];return next;
+}
+export function widgetGridRect(tile){
+ const r=tile.getBoundingClientRect(),width=tile.offsetWidth||r.width,height=tile.offsetHeight||r.height;
+ return {left:r.left+(r.width-width)/2,top:r.top+(r.height-height)/2,width,height};
+}
 export function normalizeDesktop(input){
  const candyIds=Object.keys(input?.candies||{}).filter(id=>/^candy-[a-z0-9]+$/.test(id));
  const stripIds=Object.keys(input?.strips||{}).filter(id=>/^strip-[a-z0-9]+$/.test(id));
@@ -223,6 +241,7 @@ export function normalizeDesktop(input){
  for(const id of appIds)if(!assigned.has(id))pages[Number(secondPageApps.has(id))].push(id);
  return {
   pages,
+  widgetAngles:Object.fromEntries([...keys].filter(id=>!appIds.includes(id)&&normalizeWidgetAngle(input?.widgetAngles?.[id])).map(id=>[id,normalizeWidgetAngle(input.widgetAngles[id])])),
   floatingProfiles:Object.fromEntries(floatingProfileIds.map(id=>[id,normalizeFloatingProfile(input.floatingProfiles[id])])),
   terrariums:Object.fromEntries(terrariumIds.map(id=>[id,normalizeTerrarium(input.terrariums[id])])),
   peaceApples:Object.fromEntries(appleIds.map(id=>[id,normalizePeaceApple(input.peaceApples[id])])),
@@ -417,13 +436,35 @@ export function openDesktopNote(text,onSave){
  dialog.showModal();
 }
 
-export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],legacySide='left'){
+export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],legacySide='left',{angles={},onRotate}={}){
  const viewport=root.querySelector('.beDesktopPages'),dock=root.querySelector('.beDock');
  const pages=[...viewport.children],grids=pages.map(p=>p.querySelector('.beApps'));
  const tiles=new Map([...grids.flatMap(g=>[...g.children]),...dock.children].map(t=>[t.dataset.desktopItem,t]));
  let dockIds=[...dock.children].map(t=>t.dataset.desktopItem);
  const initial=grids.map(g=>[...g.children].map(t=>t.dataset.desktopItem));
- let layout=[],rows=1,cell=1,gap=10,active=0,press=null,suppress=0,settling=false;
+ let layout=[],rows=1,cell=1,gap=10,active=0,press=null,suppress=0,settling=false,rotationPanel=null;
+ let widgetAngles={...angles};
+ function applyAngle(id){const tile=tiles.get(id);if(tile){const angle=appIds.includes(id)?0:normalizeWidgetAngle(widgetAngles[id]);tile.style.rotate=angle?angle+'deg':'';tile.style.transformOrigin='50% 50%'}}
+ function openRotation(id){
+  if(rotationPanel||!onRotate||appIds.includes(id))return;
+  const tile=tiles.get(id),original=normalizeWidgetAngle(widgetAngles[id]);if(!tile)return;
+  const panel=document.createElement('section');panel.className='beWidgetRotationPanel';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','旋转组件');
+  const box=tile.getBoundingClientRect(),area=root.getBoundingClientRect();if(box.top+box.height/2>area.top+area.height/2)panel.dataset.position='top';
+  panel.innerHTML='<div class="beRotationHeader"><strong>旋转组件</strong><output>0°</output></div><div class="beRotationControls"><div class="beRotationDial" aria-hidden="true"><i></i><span>↻</span></div><div class="beRotationRange"><label>自由角度</label><input type="range" min="0" max="359.9" step="0.1" aria-label="组件旋转角度"><small>拖动圆盘或滑杆</small></div></div><div class="beRotationActions"><button type="button" data-action="reset">归零</button><button type="button" data-action="cancel">取消</button><button type="button" data-action="save">完成</button></div><small class="beRotationStatus" role="status"></small>';
+  const dial=panel.querySelector('.beRotationDial'),range=panel.querySelector('input'),output=panel.querySelector('output'),status=panel.querySelector('.beRotationStatus'),actions=[...panel.querySelectorAll('button')];
+  let value=original,busy=false,drag=null;
+  function preview(next){value=normalizeWidgetAngle(next);widgetAngles=setWidgetAngle(widgetAngles,id,value);applyAngle(id);dial.style.setProperty('--rotation-angle',value+'deg');range.value=String(value);output.textContent=value+'°'}
+  function close(restore){if(restore)preview(original);panel.remove();delete tile.dataset.beRotating;delete root.dataset.rotationEditing;rotationPanel=null}
+  rotationPanel={cancel:()=>{if(!busy)close(true)}};root.dataset.rotationEditing='true';tile.dataset.beRotating='true';root.append(panel);preview(original);
+  function point(e){const r=dial.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;if(Math.hypot(dx,dy)>5)preview(Math.atan2(dx,-dy)*180/Math.PI)}
+  dial.addEventListener('pointerdown',e=>{if(busy||e.button!==0)return;drag=e.pointerId;dial.setPointerCapture(e.pointerId);point(e);e.preventDefault()});
+  dial.addEventListener('pointermove',e=>{if(drag===e.pointerId)point(e)});
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])dial.addEventListener(event,e=>{if(drag===e.pointerId)drag=null});
+  range.addEventListener('input',()=>preview(Number(range.value)));
+  actions[0].onclick=()=>preview(0);actions[1].onclick=()=>close(true);
+  actions[2].onclick=async()=>{if(busy)return;busy=true;range.disabled=true;actions.forEach(b=>b.disabled=true);status.textContent='保存中…';try{await onRotate(id,value);close(false)}catch(e){status.textContent='保存失败，请重试';busy=false;range.disabled=false;actions.forEach(b=>b.disabled=false)}};
+ }
+
  function addPage(){
   const p=document.createElement('section'),g=document.createElement('div');
   p.className='beDesktopPage';g.className='beApps';g.style.setProperty('--be-grid-cell',cell+'px');g.style.setProperty('--be-grid-gap',gap+'px');p.append(g);viewport.append(p);pages.push(p);grids.push(g);
@@ -442,9 +483,9 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
    if(t.parentElement!==grids[p.page])grids[p.page].append(t);
    t.style.gridColumn=(p.col+1)+' / span '+p.cols;t.style.gridRow=(p.row+1)+' / span '+p.rows;
    t.style.zIndex=p.stackOn?String(10+stackDepth(layout,p.id)):layout.some(q=>q.stackOn===p.id)?'1':'';
-   if(p.stackOn)t.dataset.beStacked='true';else delete t.dataset.beStacked;
+   if(p.stackOn)t.dataset.beStacked='true';else delete t.dataset.beStacked;applyAngle(p.id);
   }
-  for(const id of dockIds){const t=tiles.get(id);t.style.gridColumn='';t.style.gridRow='';t.style.zIndex='';delete t.dataset.beStacked;dock.append(t)}
+  for(const id of dockIds){const t=tiles.get(id);t.style.gridColumn='';t.style.gridRow='';t.style.zIndex='';t.style.rotate='';delete t.dataset.beStacked;dock.append(t)}
   dock.dataset.empty=String(!dockIds.length);
  }
  function fit(source){
@@ -473,20 +514,19 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  viewport.addEventListener('scroll',()=>{if(!press?.ghost&&viewport.clientWidth)show(Math.round(viewport.scrollLeft/viewport.clientWidth))},{passive:true});
  const tileOf=t=>t?.closest?.('[data-desktop-item]');
  function begin(t,x,y,id,mouse){
-  if(!t||press||settling)return;
+  if(!t||press||settling||rotationPanel)return;
   const fromDock=t.parentElement===dock;
   const p=fromDock?{id:t.dataset.desktopItem,page:active,cols:1,rows:1}:layout.find(q=>q.id===t.dataset.desktopItem);if(!p||p.page!==active)return;
   press={t,p,x,y,sx:x,sy:y,id,mouse,page:p.page,fromDock,original:layout.map(q=>({...q})),originalDock:[...dockIds]};
   press.timer=setTimeout(()=>{
    if(!press||!root.isConnected)return;
-   const a=press,b=t.getBoundingClientRect();a.dx=a.sx-b.left;a.dy=a.sy-b.top;
-   a.ghost=t.cloneNode(true);a.ghost.removeAttribute('data-desktop-item');a.ghost.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));a.ghost.removeAttribute('id');a.ghost.inert=true;a.ghost.classList.add('beDragGhost');a.ghost.style.width=b.width+'px';a.ghost.style.height=b.height+'px';root.append(a.ghost);
+   const a=press,b=widgetGridRect(t);a.dx=a.sx-b.left;a.dy=a.sy-b.top;
+   a.ghost=document.createElement('div');a.ghost.inert=true;a.ghost.className='beDragGhost';a.ghost.style.width=b.width+'px';a.ghost.style.height=b.height+'px';root.append(a.ghost);
    a.ghost.style.zIndex='3050';a.ghost.style.overflow='visible';
    a.group=stackSubtree(a.original,a.p.id);
-   for(const id of a.group){const member=tiles.get(id);if(!member)continue;member.dataset.beDragging='true';
-    if(id===a.p.id)continue;
-    const r=member.getBoundingClientRect(),copy=member.cloneNode(true);copy.removeAttribute('data-desktop-item');copy.removeAttribute('data-be-dragging');copy.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));copy.removeAttribute('id');
-    Object.assign(copy.style,{position:'absolute',left:(r.left-b.left)+'px',top:(r.top-b.top)+'px',width:r.width+'px',height:r.height+'px',gridColumn:'',gridRow:'',zIndex:String(10+stackDepth(a.original,id)),pointerEvents:'none'});a.ghost.append(copy);
+   for(const id of a.group){const member=tiles.get(id);if(!member)continue;
+    const r=widgetGridRect(member),copy=member.cloneNode(true);copy.removeAttribute('data-desktop-item');copy.removeAttribute('data-be-dragging');copy.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));copy.removeAttribute('id');
+    Object.assign(copy.style,{position:'absolute',left:(r.left-b.left)+'px',top:(r.top-b.top)+'px',width:r.width+'px',height:r.height+'px',maxWidth:'none',maxHeight:'none',margin:'0',gridColumn:'',gridRow:'',zIndex:String(10+stackDepth(a.original,id)),pointerEvents:'none'});a.ghost.append(copy);member.dataset.beDragging='true';
    }
    root.dataset.dragging='true';window.getSelection()?.removeAllRanges();
    if(mouse)try{root.setPointerCapture(id)}catch{}
@@ -498,7 +538,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   if(!root.isConnected){finish(false);return}
   const box=viewport.getBoundingClientRect(),db=dock.getBoundingClientRect();
   const inDock=a.x>=db.left&&a.x<=db.right&&a.y>=db.top&&a.y<=db.bottom;
-  const edge=!inDock&&a.x>box.right-30?1:!inDock&&a.x<box.left+30?-1:0;
+  const edge=a.everMoved&&!inDock&&a.x>box.right-30?1:a.everMoved&&!inDock&&a.x<box.left+30?-1:0;
   if(edge!==a.edge){a.edge=edge;a.edgeAt=now}
   if(edge&&now-a.edgeAt>650){
    if(edge===1&&!pages[a.page+1]&&!a.newPage){addPage();a.newPage=true}
@@ -542,15 +582,16 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   cancelAnimationFrame(a.frame);a.ghost.remove();for(const id of a.group??[a.p.id]){const t=tiles.get(id);if(t)delete t.dataset.beDragging}if(a.stackHost){const t=tiles.get(a.stackHost);if(t)delete t.dataset.beStackTarget}delete root.dataset.stackHint;delete root.dataset.dragging;delete dock.dataset.drop;
   if(a.mouse&&root.hasPointerCapture?.(a.id))root.releasePointerCapture(a.id);
   suppress=Date.now()+450;
+  if(drop&&!a.everMoved&&a.page===a.p.page&&!a.fromDock&&!appIds.includes(a.p.id)&&onRotate){openRotation(a.p.id);return true}
   if(drop&&a.target){layout=a.target;dockIds=a.targetDock;if(a.newPage&&!layout.some(q=>q.page===pages.length-1)){pages.pop().remove();grids.pop()}render();turn(a.page);settling=true;
    const order=pages.map((_,i)=>layout.filter(q=>q.page===i).sort((a,b)=>a.row-b.row||a.col-b.col).map(q=>q.id));
    Promise.resolve(onMove(order,a.p.id,a.p.id==='todo'?(layout.find(q=>q.id==='todo')?.col>=2?'right':'left'):legacySide,layout,dockIds)).finally(()=>settling=false);
   }else{if(a.newPage){const last=pages.pop();grids.pop();last.remove()}turn(a.p.page)}
   return true;
  }
- function move(x,y){if(!press)return false;if(!press.ghost&&Math.hypot(x-press.sx,y-press.sy)>9){finish(false);return false}press.x=x;press.y=y;return !!press.ghost}
+ function move(x,y){if(!press)return false;if(!press.ghost&&Math.hypot(x-press.sx,y-press.sy)>9){finish(false);return false}if(Math.hypot(x-press.sx,y-press.sy)>9)press.everMoved=true;press.x=x;press.y=y;return !!press.ghost}
  root.addEventListener('touchstart',e=>{if(e.touches.length!==1){finish(false);return}const t=e.changedTouches[0];begin(tileOf(e.target),t.clientX,t.clientY,t.identifier,false)},{passive:true});
- root.addEventListener('touchmove',e=>{const t=[...e.touches].find(t=>t.identifier===press?.id);if(t&&!press.mouse&&move(t.clientX,t.clientY)&&e.cancelable)e.preventDefault()},{passive:false});
+ root.addEventListener('touchmove',e=>{const t=[...e.touches].find(t=>t.identifier===press?.id);if(rotationPanel&&!e.target.closest('.beWidgetRotationPanel')){if(e.cancelable)e.preventDefault();return}if(t&&!press.mouse&&move(t.clientX,t.clientY)&&e.cancelable)e.preventDefault()},{passive:false});
  root.addEventListener('touchend',e=>{if(press&&!press.mouse&&[...e.changedTouches].some(t=>t.identifier===press.id)&&finish(true)&&e.cancelable)e.preventDefault()},{passive:false});
  root.addEventListener('touchcancel',()=>finish(false));
  root.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.button===0)begin(tileOf(e.target),e.clientX,e.clientY,e.pointerId,true)});
@@ -559,10 +600,10 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  for(const type of ['pointercancel','lostpointercapture'])root.addEventListener(type,()=>{if(press?.mouse)finish(false)});
  root.addEventListener('pointerleave',()=>{if(press?.mouse&&!press.ghost)finish(false)});
  for(const type of ['contextmenu','selectstart','dragstart'])root.addEventListener(type,e=>{if(tileOf(e.target))e.preventDefault()});
- root.addEventListener('click',e=>{if(Date.now()<suppress&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation()}},true);
- viewport.addEventListener('be-widget-page',e=>{if(!press?.ghost&&!settling&&[-1,1].includes(e.detail))turn(active+e.detail)});
+ root.addEventListener('click',e=>{if(e.target.closest('.beWidgetRotationPanel'))return;if(rotationPanel||Date.now()<suppress&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation()}},true);
+ viewport.addEventListener('be-widget-page',e=>{if(!rotationPanel&&!press?.ghost&&!settling&&[-1,1].includes(e.detail))turn(active+e.detail)});
  viewport.addEventListener('be-widget-swipe',()=>{if(press&&!press.ghost)finish(false)});
- root.addEventListener('keydown',e=>{if(e.key==='Escape'&&press){e.preventDefault();finish(false)}});
+ root.addEventListener('keydown',e=>{if(e.key==='Escape'&&rotationPanel){e.preventDefault();rotationPanel.cancel()}else if(e.key==='Escape'&&press){e.preventDefault();finish(false)}});
 }
 
 // Tabler Icons by Paweł Kuna, MIT. See tabler-icons-LICENSE.txt.
