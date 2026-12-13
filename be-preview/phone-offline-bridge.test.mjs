@@ -491,7 +491,8 @@ const oldMemoryRows=Array.from({length:10},(_,i)=>[{role:'user',id:'mem-u'+i,con
 const oldMemorySummary={sourceIds:Array.from({length:10},(_,i)=>'offline:mem-a'+i),text:'一起出门；她心里想着不再见面。',endTime:oldMemoryRows.at(-1).time};
 db.masks[0].offlineThreads.r1={range:{min:800,max:1500},messages:oldMemoryRows,summaries:[oldMemorySummary],sceneEnds:[{id:'mem-end',endIndex:20}]};
 const oldMemoryHub=db.cognitiveHub;
-assert.equal(readOnline(),'');
+assert.match(readOnline(),/双方的线下相处仍在持续/);
+assert.doesNotMatch(readOnline(),/桂花糕|心里想着不再见面/);
 nextResponse=JSON.stringify({status:'ok',sharedEvents:[{text:'一起出门时买了桂花糕，后来挥手道别。',sourceIds:['offline:mem-a0','offline:mem-a9']}],sharedEvidence:[{id:'offline:mem-a0',perceptions:[{source:'body',kind:'self',quote:'他买了桂花糕。'},{source:'body',kind:'seen',quote:'她心里想着不再见面。'}]},{id:'offline:mem-a9',perceptions:[{source:'body',kind:'self',quote:'他挥手道别。'}]}]});
 assert.equal(await vm.runInContext('beOfflineRepairSharedMemory(db.cards[0],db.masks[0])',context),true);
 const migrated=db.masks[0].offlineThreads.r1;
@@ -555,3 +556,18 @@ console.log('PASS: real bridge injects four unsummarized events with one request
  assert.match(next[0].content,/巴黎公寓/);
 }
 console.log('PASS: real prompt bridge retains co-presence after ending and reads subsequent real location evidence');
+
+// Existing chapters without metadata still establish a visit. A successful
+// save serializes the independent state even if summary/cognition is pending.
+{
+ const t='2026-12-05T10:00:00Z';
+ await vm.runInContext('beOfflineSave(db.cards[0],db.masks[0],{messages:[{id:"old-u",role:"user",content:"我去找他",time:"'+t+'"},{id:"old-a",role:"assistant",content:"他接过行李。",time:"'+t+'"}],summaryError:"失败",cognitionError:"失败"})',context);
+ assert.equal(db.masks[0].offlineThreads.r1.presenceState.visit,'ongoing');
+ const archived=api.offlineCloseScene(db.masks[0].offlineThreads.r1,'archive','2026-12-05T11:00:00Z');
+ db.masks[0].offlineThreads.r1=archived;
+ const visit=vm.runInContext('beCurrentVisitState(db.cards[0],db.masks[0],[{role:"assistant",content:"你那边已经很晚了",time:"2026-12-05T12:00:00Z"}],new Date())',context);
+ assert.equal(visit.visit,'ongoing');
+ assert.equal(visit.room,'unknown');
+ assert.match(readOnline(),/不是异地相处/);
+ assert.match(html,/locationPriority=hasOffline\?\[window\.__beOffline\.offlinePresenceInstruction\(visitState\)/);
+}

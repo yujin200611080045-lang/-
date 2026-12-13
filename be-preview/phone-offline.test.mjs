@@ -409,3 +409,58 @@ console.log('PASS: same location persists across archive, actual departure, lega
  assert.match(offlinePresenceBlock(thread,[...history,{role:'user',time:time(56),content:'我已经回国了'}]),/我已经回国了/);
  assert.doesNotMatch(offlinePresenceBlock(thread,history,Date.parse(time(0))),/两人在公寓客厅/);
 }
+
+// A visit is a persistent fact, independent of archive, recall quality or
+// cognitive processing. Spatial proximity does not mean the same room.
+{
+ const {offlinePresenceState,offlinePresenceInstruction,offlineCloseScene,clearOfflineHistory}=await import('./phone-offline.mjs');
+ const t=i=>new Date(Date.UTC(2026,11,11,0,i)).toISOString();
+ const thread={messages:[{id:'p-u',role:'user',time:t(0),content:'我来找你了。'},{id:'p-a',role:'assistant',time:t(1),content:'他把行李放好。'}]};
+ const ongoing=offlinePresenceState(thread);
+ assert.equal(ongoing.visit,'ongoing');assert.equal(ongoing.proximity,'same-area');assert.equal(ongoing.room,'unknown');
+ const ended=offlineCloseScene(thread,'archive',t(2));
+ assert.deepEqual(offlinePresenceState(ended),ongoing);
+ assert.deepEqual(offlinePresenceState({...ended,summaryError:'失败',cognitionError:'失败'}),ongoing);
+ const history=[{id:'wrong',role:'assistant',time:t(3),content:'巴黎这边才五点，你那边已经很晚了吧'},{id:'other-room',role:'user',time:t(4),content:'我已经离开了卧室，去客厅了。'},{id:'plan',role:'user',time:t(5),content:'我明天准备回国。'},{id:'negated',role:'user',time:t(6),content:'我没有回国。'}];
+ assert.deepEqual(offlinePresenceState(ended,history),ongoing);
+ assert.match(offlinePresenceInstruction(ongoing),/不是异地相处/);
+ const left={role:'user',id:'depart',time:t(7),content:'我已经回国了。'};
+ assert.equal(offlinePresenceState(ended,[...history,left]).visit,'ended');
+ assert.deepEqual(offlinePresenceState(ended,[...history,left],Date.parse(t(6))),ongoing);
+ const dubious={...thread,messages:[thread.messages[0],{...thread.messages[1],content:'她在另一个房间。',sceneState:{current:'不同房间',presence:{status:'apart',quotes:['她在另一个房间。']},perceptions:[{source:'body',kind:'seen',quote:'她在另一个房间。'}]}}]};
+ assert.equal(offlinePresenceState(dubious).visit,'ongoing');
+ assert.equal(offlinePresenceState(clearOfflineHistory(ended,true)).visit,'ongoing');
+ assert.equal(offlinePresenceState(clearOfflineHistory(ended,false)),null);
+}
+
+{
+ const {offlineChatRerollInstant}=await import('./phone-offline.mjs');
+ const history=[{time:'2026-12-10T10:00:00Z'},{time:'2026-12-10T11:00:00Z'}];
+ const thread={messages:[{role:'user',content:'见面',time:'2026-12-11T10:00:00Z'},{role:'assistant',content:'见面了',time:'2026-12-11T10:00:00Z'}]};
+ const now=Date.parse('2026-12-11T12:00:00Z');
+ assert.equal(offlineChatRerollInstant(thread,history,0,now),Date.parse(history[0].time));
+ assert.equal(offlineChatRerollInstant(thread,history,1,now),now);
+ assert.equal(offlineChatRerollInstant({messages:[]},history,1,now),Date.parse(history[1].time));
+}
+
+// V311 regression: a temporary outing, a question, and a new chapter are
+// not evidence of a geographic departure or a new visit.
+{
+ const {offlinePresenceState,offlineCloseScene}=await import('./phone-offline.mjs');
+ const t=i=>new Date(Date.UTC(2026,11,11,0,i)).toISOString();
+ const user=(content,i)=>({id:'u'+i,role:'user',content,time:t(i)});
+ const chapter=(content,i,sceneState)=>({id:'a'+i,role:'assistant',content,time:t(i),sceneState});
+ const thread=offlineCloseScene({messages:[user('我来找你了',0),chapter('他接过行李。',1)]},'archive',t(2));
+ for(const content of ['我离开了公寓，去超市买东西。','我已经离开了酒店。','我离开了。','我已经回国了？','你已经回国了？','我明天准备回国。','我没有回国。']){
+  assert.equal(offlinePresenceState(thread,[user(content,3)]).visit,'ongoing',content);
+ }
+ const departure=user('我已经回国了。',3);
+ assert.equal(offlinePresenceState(thread,[departure]).visit,'ended');
+ const next={...thread,messages:[...thread.messages,user('继续',4),chapter('他看了看窗外。',5)]};
+ assert.equal(offlinePresenceState(next,[departure]).visit,'ended');
+ const renewed={...thread,messages:[...thread.messages,user('我已经到了你家。',4),chapter('他接过行李。',5)]};
+ assert.equal(offlinePresenceState(renewed,[departure]).visit,'ongoing');
+ const quotation='她离开了公寓。';
+ const other={messages:[user('我出门买东西',0),chapter(quotation,1,{current:quotation,perceptions:[{source:'body',kind:'seen',quote:quotation}],presence:{status:'apart',quotes:[quotation]}})]};
+ assert.equal(offlinePresenceState(other).visit,'ongoing');
+}

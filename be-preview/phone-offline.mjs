@@ -99,6 +99,75 @@ const movementCue=/抵达|到达|来到|到了|到家|回国|回去|离开|出�
 const spatialClauses=value=>String(value??'').split(/[。！？；\n]/).map(t=>t.trim()).filter(t=>t.length>=2&&t.length<=240&&spatialCue.test(t)&&!privateCue.test(t)&&!/(?:计划|打算|准备|想要|如果|也许|可能|幻想|希望|作者|旁白|OOC|假如|将来|明天|下次|梦里)/i.test(t));
 const actualTravelCue=/抵达|到达|来到|到了|到家|回国|回去|离开|出发|分别|分开|告别|送别|住在|搬到|航班|返程|回程|来.{0,18}找|去.{0,18}找|还没走/;
 const pickSpatial=(rows,max)=>{const unique=[...new Map(rows.map(r=>[r.text,r])).values()].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));const moves=unique.filter(r=>actualTravelCue.test(r.text));return [...new Set([...moves.slice(-max),...unique.slice(-max)])].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));};
+// Physical visit continuity is a state projection, not a semantic search result.
+// A completed in-person chapter establishes a visit; archiving is not a transition.
+// The room is deliberately unknown once communicating through the phone.
+// Reject questions, intentions and temporary movements rather than interpreting
+// any mention of leaving as a completed geographic separation.
+const presenceHypothesis=/如果|假如|要是|也许|可能|打算|计划|准备|明天|下次|以后|想要|想象|梦里|希望|没(?:有)?(?:回|走|离开|分别)|还没|未(?:曾)?|不(?:会|想|打算|准备|用|能|肯|必|再)?(?:回国|离开|分别|走)|别(?:走|离开)|要不要|是不是|是否|吗[？?]?$/;
+const completedDeparture=/回国了|回到了?国内|回到了?(?:自己家|我自己家|我家|家乡|故乡|原来的城市)|(?:已经|刚刚|刚|终于|确实|早已)(?:回国|回到国内|分别)|(?:结束了|结束)(?:这次|此次|本次)(?:见面|旅行|相处)|(?:离开了|已经离开|刚刚离开)[^，。！？；]{1,16}(?:市|国|城市|国家)(?:了|，|$)/;
+function physicalVisitTransition(value,{online=false}={}){
+ const clauses=String(value??'').split(/(?<=[。！？；!?\n])/).map(t=>t.trim().replace(/[。！；!\n]+$/,'')).filter(t=>t&&t.length<=240&&!/[？?]$/.test(t)&&!privateCue.test(t)&&!presenceHypothesis.test(t));
+ let result=null;
+ for(const text of clauses){
+  // In online chat, only statements about the speaker or both participants can
+  // establish a departure; quoting a guess about somebody else cannot.
+  const direct=!online||/^(?:我(?!们?说|听说)|我们|咱们)/.test(text);
+  if(direct&&completedDeparture.test(text)){
+   result={visit:'ended',proximity:'unknown',evidence:text};continue;
+  }
+  if(direct&&(/(?:我|我们|两人|双方|她|他|对方).{0,20}(?:已经|刚刚|刚|终于)?(?:抵达|到达|来到|到了|到)了?.{0,20}(?:找你|找他|找她|你家|他家|她家|你那里|他那里|她那里|你身边|他身边|她身边)/.test(text)||/^(?:我|我们)(?:现在|仍然|还|依旧)(?:在|住在)(?:你|他|她)(?:家|这儿|那里|这里|身边)/.test(text)||/^(?:我|我们)(?:已经|刚刚)?(?:回到|回到了|到了)(?:你|他|她)(?:家|这里|那里|身边)/.test(text)||!online&&/^(?:两人|双方|我们|两个人).{0,25}(?:同一|一起|身边|旁边|对面|客厅|卧室|公寓|家里)/.test(text))){
+   result={visit:'ongoing',proximity:'same-area',evidence:text};
+  }
+ }
+ return result;
+}
+export function offlinePresenceState(thread,onlineMessages=[],cutoff=Infinity){
+ const at=r=>Number.isFinite(Date.parse(r.time))?Date.parse(r.time):-Infinity;
+ const all=offlineExperienceArchive(thread).filter(r=>at(r)<=cutoff).sort((a,b)=>at(a)-at(b));
+ if(!all.length)return null;
+ const rounds=new Map(offlineSummaryRounds(thread).map(r=>[r.id,r]));
+ const changes=all.map(row=>({type:'offline',row,time:row.time}));
+ for(const row of onlineMessages??[])if(row?.role==='user'&&typeof row.content==='string'&&at(row)>=at(all[0])&&at(row)<=cutoff)changes.push({type:'online',row,time:row.time});
+ changes.sort((a,b)=>at(a)-at(b));
+ let state=null;
+ const apply=(change,row,source)=>{state={visit:change.visit,proximity:change.proximity,room:'unknown',time:row.time,source,sourceId:row.id??'',roleLocation:change.roleLocation??(change.visit==='ongoing'&&state?.visit==='ongoing'?state.roleLocation:''),otherLocation:change.otherLocation??(change.visit==='ongoing'&&state?.visit==='ongoing'?state.otherLocation:''),evidence:change.evidence?memoryExcerpt(change.evidence,160):''};};
+ for(const {type,row} of changes){
+  if(type==='online'){
+   const move=physicalVisitTransition(row.content,{online:true});if(move)apply(move,row,'online-user');
+   continue;
+  }
+  const round=rounds.get(row.id);
+  if(!state)apply({visit:'ongoing',proximity:'same-area'},row,'in-person-chapter');
+  const player=round?round.inputs.map(r=>r.content).join('\n'):String(row.text??'').split('\n相处正文：')[0].replace(/^对方：/,'');
+  const move=physicalVisitTransition(player);
+  if(move)apply(move,row,'offline-user');
+  const p=row.presence;
+  if((p?.status==='together'||p?.status==='same-area')&&move?.visit!=='ended'){
+   apply({visit:'ongoing',proximity:'same-area',roleLocation:p.roleLocation||undefined,otherLocation:p.otherLocation||undefined,evidence:p.quotes[0]},row,'witnessed-scene');
+  }else if(p?.status==='apart'){
+   // Legacy apart also meant "not in the same room". Accept only a witnessed
+   // actual departure; never turn that ambiguous enum into geographic distance.
+   const evidence=p.quotes.join('。'),actual=physicalVisitTransition(evidence);
+   if(actual?.visit==='ended'||/告别后(?:已经|刚刚)?离开(?:了)?(?:公寓|家|住处|酒店|城市)/.test(evidence)&&!presenceHypothesis.test(evidence)&&!/暂时|一会|买东西|买菜|散步|等会|回来|回来了/.test(evidence))
+    apply({visit:'ended',proximity:'unknown',evidence},row,'witnessed-departure');
+  }
+  // An actual reported departure in shared, role-visible evidence can close
+  // the visit even when the older chapter did not carry a structured field.
+  if(!p&&row.knownText){const observed=physicalVisitTransition(row.knownText.replace(/(?:对方|自己)（[^）]+）：/g,''));if(observed?.visit==='ended')apply(observed,row,'witnessed-departure');else if(observed?.visit==='ongoing'&&move?.visit!=='ended')apply(observed,row,'witnessed-scene');}
+ }
+ return state;
+}
+export function offlineChatRerollInstant(thread,history,index,now=Date.now()){
+ const original=Date.parse(history?.[index]?.time),base=Number.isFinite(original)?original:now;
+ if(index!==history?.length-1)return base;
+ return offlineExperienceArchive(thread).some(row=>{const stamp=Date.parse(row.time);return Number.isFinite(stamp)&&stamp>base&&stamp<=now})?now:base;
+}
+export function offlinePresenceInstruction(state){
+ if(!state)return '';
+ const details=state.visit==='ongoing'?'双方的线下相处仍在持续，仍处于同一地区的此次见面中；不保证在同一个房间，也不保证此刻面对面。不是异地相处。绝不能把使用手机、关闭篇章、睡觉或各自行动视作已经返回各自常住地。':state.visit==='ended'?'此次见面已有实际结束依据；双方是否仍在同一城市或何处只能根据实际地点信息判断，不自动推断为异地。':'双方当前位置未知，不自行编造。';
+ return '【当前相处状态 · 独立于记忆总结】\n'+details+' 本状态由已接受的现场经历和明确的移动事实计算，不是角色的主观猜测。以本轮明确的新移动为准；人设常住地、旧聊天中的猜测、时间设置和篇章状态均无权改写它。角色正常回答本轮消息，不必特意解释地点。'+(state.roleLocation?' 角色最后明确地点：'+state.roleLocation+'。':'')+(state.otherLocation?' 对方最后明确地点：'+state.otherLocation+'。':'');
+}
 export function offlinePresenceBlock(thread,onlineMessages=[],cutoff=Infinity){
  const at=r=>Number.isFinite(Date.parse(r.time))?Date.parse(r.time):-Infinity;
  const all=offlineExperienceArchive(thread).filter(r=>at(r)<=cutoff).sort((a,b)=>at(a)-at(b)),rows=all.filter(r=>r.knownText);
@@ -119,9 +188,10 @@ export function offlinePresenceBlock(thread,onlineMessages=[],cutoff=Infinity){
  const after=onlineMessages.filter(r=>r&&r.role==='user'&&typeof r.content==='string'&&at(r)>at(confirmed??all[0])&&at(r)<=cutoff);
  const candidates=after.filter(r=>spatialCue.test(r.content)),recent=after.slice(-3);
  const later=[...new Set([...candidates.slice(-12),...recent])].sort((a,b)=>at(a)-at(b)).map(r=>({time:r.time,who:'对方',text:memoryExcerpt(r.content,250)}));
- if(!confirmed&&!cues.length&&!legacyHints.length&&!inputAnchors.length&&!staging.length&&!later.length)return '';
- const snapshot=confirmed?{time:confirmed.time,relationship:{together:'最后确认在同一现场', 'same-area':'最后确认在同一地区，具体距离未定',apart:'最后确认已经实际分开'}[confirmed.presence.status],roleLocation:confirmed.presence.roleLocation,otherLocation:confirmed.presence.otherLocation,evidence:confirmed.presence.quotes}:null;
- return '【所在地点与相处状态｜跨交流方式延续】\n结束篇章、切换交流方式、打开手机或整理记忆均不代表任何人离开、返程或分别。最后明确抵达对方所在地后，所在地持续有效，直到有实际离开或迁移的证据。即便之后不再反复描写地点、两人各自休息或使用手机，也不代表恢复异地。旧角色卡的常住地、设备时区、先前线上回复中的“你那边”“我这边”、时差与想念等推测都不能覆盖实际相处事实。按时间先后使用以下原文地点线索；场景提示仅是物理场景参考，不是人物新增知情证据。计划、希望与假设不等于已发生移动；未知保持未知，不强行假定同处或异地。若未明确分别，不得把当前聊天描写成久未见面、异地联系或再次见面的邀约。\n'+JSON.stringify({lastConfirmed:snapshot,explicitSceneInputs:inputAnchors,recentWitnessedSpatialCues:cues,legacySceneLocationHintsOnly:legacyHints,physicalStagingHintsOnly:staging,laterOnlineStatements:later});
+ const current=offlinePresenceState(thread,onlineMessages,cutoff);
+ if(!current&&!confirmed&&!cues.length&&!legacyHints.length&&!inputAnchors.length&&!staging.length&&!later.length)return '';
+ const snapshot=confirmed?{time:confirmed.time,relationship:{together:'最后确认在同一现场', 'same-area':'最后确认在同一地区，具体距离未定',apart:current?.visit==='ended'?'最后确认已经实际分开':'曾不在同一现场，不代表地理分别'}[confirmed.presence.status],roleLocation:confirmed.presence.roleLocation,otherLocation:confirmed.presence.otherLocation,evidence:confirmed.presence.quotes}:null;
+ return offlinePresenceInstruction(current)+'\n\n【所在地点与相处状态｜跨交流方式延续】\n结束篇章、切换交流方式、打开手机或整理记忆均不代表任何人离开、返程或分别。最后明确抵达对方所在地后，所在地持续有效，直到有实际离开或迁移的证据。即便之后不再反复描写地点、两人各自休息或使用手机，也不代表恢复异地。旧角色卡的常住地、设备时区、先前线上回复中的“你那边”“我这边”、时差与想念等推测都不能覆盖实际相处事实。按时间先后使用以下原文地点线索；场景提示仅是物理场景参考，不是人物新增知情证据。计划、希望与假设不等于已发生移动；未知保持未知，不强行假定同处或异地。若未明确分别，不得把当前聊天描写成久未见面、异地联系或再次见面的邀约。\n'+JSON.stringify({currentVisit:current,lastConfirmed:snapshot,explicitSceneInputs:inputAnchors,recentWitnessedSpatialCues:cues,legacySceneLocationHintsOnly:legacyHints,physicalStagingHintsOnly:staging,laterOnlineStatements:later});
 }
 export function clearOfflineHistory(thread,remember){
  return {...thread,messages:[],sceneEnds:[],summaryAutoPaused:false,summaryError:"",cognitionError:"",sceneStateError:"",remembered:remember?offlineExperienceArchive(thread):[],summaries:remember?validOfflineSummaries(thread):[],summaryRetryGroups:remember?offlineSummaryRetryGroups(thread):[],summaryManualGroups:[]};
@@ -934,7 +1004,7 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   '【人物一致性】\n以当前人物设定与生效的世界书为人物依据，结合已实际发生的经历及明确的关系变化；新明确的设定修正旧资料。记忆、认知数值、场景摘要与旧正文用于理解情境，不得反过来取代设定或将旧篇中偶然偏离设定的表现固化为性格。区分稳定的价值观、习惯、边界与暂时的心境、欲望及动机，人物可随具体经历自然变化，但不因篇幅、场景气氛或迎合对方而突变。文体例文只决定文章的表达方式，不提供人物性格、情感强度或行为倾向；人物对白依其自身语言习惯。选择行为和对白时，考虑此人此刻有何具体理由；若仅为渲染情绪或凑篇幅而改变人物选择，则改为合乎人物的推进，允许普通的相处、沉默、拒绝或自然停顿。保留已成立的情节事实，不重演或无故强化旧有反应。线下以当前共同相处的场景为主：不按现实作息推进各自生活，不主动切离共同场景去另写独处日常；若相处中自然发生分别、换场或结束见面，按已建立的情节及当前输入承接，不擅自跳过。',
   context&&'【认知与行动】\n落笔前在内部完成本轮情境判断与人物选择：先承接篇末已成立的状态，确认此刻人物能感知的新变化及对方明确表达；再结合 personality 的人格与习惯、relationships 的主观关系认知和已明确的实际关系、emotion/mood 的当下体验、motivation 的即时冲动、持续需求与目标，按当前场景选取真正相关的因素。不要把所有输入理解成亲密关系试探；已有条件性倾向只有条件成立才激活。动机可冲突、暂缓或改变策略，不按最高数值机械行动，不把暂缓误当满足，不把过去意愿代替当前意愿。人物可以在共同空间中各自安静待着、继续已经发生的活动或休息，不必持续对话或制造亲密互动；不另开独立生活情节，不把线上计划或现实时间经过当成已完成事务。将选择落实到实际对白、行动或有意义的停顿；允许自然写出人物如何思考、感受、权衡和联想，不输出认知模块、数值或流程说明。新的现场事实可使原有选择自然改变。',
   '【篇章要求】\n尊重相处对象的自主性，不代写其未给出的动作、台词、感受或想法；不把猜测当事实，不编造已经确认的关系承诺。保持完整段落。正文目标 '+min+'–'+max+' 字（标题与题头不计入，中文汉字、英文单词计数）；自然展开，不重复填充。'+(reroll?' 本次从同一前文重新构思，采用新的表达与贴合人物的细节。':''),
-  '【每篇格式】\n先输出三个文章标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，沿用未变化的已知状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"],"pending":["篇末仍在进行的动作"],"events":{"open":[{"origin":"本轮实际发生的起因","pending":"尚未兑现的后果","trigger":"可观察的触发条件","evidence":"本轮输入或正文的一小段原文"}],"change":[{"id":"既有事件的原ID","status":"update / resolved / cancelled 三选一","pending":"仅 update 时可填写变化后的事项","trigger":"仅 update 时可填写变化后的触发条件","evidence":"本轮输入或正文的一小段原文"}]}}。事件只记录实际发生的起因及有依据的未结后果；无变化则 events 两个数组均为空，不重列旧事项。结束或取消须有本轮原文证据。不强行设置伏笔，最多新增4项、同时保留24项，优先保留重要事项。同一 JSON 增加 perceptions 数组：[{"source":"input 或 body","kind":"heard / seen / self","quote":"本轮输入或正文连续原文字句"}]，只记录人物真实听见、看见或自身亲历的片段；input 只允许 heard 或 seen，self 只限正文中的人物自身，排除对方私想、作者注、未亲历事件与猜测。无证据填空数组，最多12条。另附 recap 数组至多3条，每条含 summary（简短的实际情节、关系或人物情绪变化、值得记住的具体细节）、source（input 或 body）、quote（本轮连续原文依据）。只记变化与有意义的细节，不总结文风；无新信息可留空。recap 仅用于作者层长篇衔接，不是人物知情证据。另附 sharedEvent 对象 {"text":"本章已发生且本人确实知晓的一件或一组相关经历的非露骨简要概要，含起因和结果，不超过260字","quotes":["perceptions 中对应的完整 quote，1至4条"]}；只使用这些见闻可支持的内容，不记录对方私想、假设、旁白或未发生的计划。无重要变化或证据可省略；此概要用于不同相处方式之间的即时记忆，不属于正文。另附可选 presence 对象 {"status":"together / same-area / apart 三选一","roleLocation":"本人明确所在地点（须是 quotes 原文中的连续字句，未知留空）","otherLocation":"对方明确所在地点（同样须在 quotes 中，未知留空）","quotes":["perceptions 中对应的完整 quote，1至4条"]}。together 表示同一现场，same-area 表示同一地区但具体距离未确定，apart 表示明确已经实际分开。仅在本篇有见闻支持时输出；计划离开不等于已经离开，未知时省略，切换交流方式或篇章归档不是分别。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。'
+  '【每篇格式】\n先输出三个文章标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，沿用未变化的已知状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"],"pending":["篇末仍在进行的动作"],"events":{"open":[{"origin":"本轮实际发生的起因","pending":"尚未兑现的后果","trigger":"可观察的触发条件","evidence":"本轮输入或正文的一小段原文"}],"change":[{"id":"既有事件的原ID","status":"update / resolved / cancelled 三选一","pending":"仅 update 时可填写变化后的事项","trigger":"仅 update 时可填写变化后的触发条件","evidence":"本轮输入或正文的一小段原文"}]}}。事件只记录实际发生的起因及有依据的未结后果；无变化则 events 两个数组均为空，不重列旧事项。结束或取消须有本轮原文证据。不强行设置伏笔，最多新增4项、同时保留24项，优先保留重要事项。同一 JSON 增加 perceptions 数组：[{"source":"input 或 body","kind":"heard / seen / self","quote":"本轮输入或正文连续原文字句"}]，只记录人物真实听见、看见或自身亲历的片段；input 只允许 heard 或 seen，self 只限正文中的人物自身，排除对方私想、作者注、未亲历事件与猜测。无证据填空数组，最多12条。另附 recap 数组至多3条，每条含 summary（简短的实际情节、关系或人物情绪变化、值得记住的具体细节）、source（input 或 body）、quote（本轮连续原文依据）。只记变化与有意义的细节，不总结文风；无新信息可留空。recap 仅用于作者层长篇衔接，不是人物知情证据。另附 sharedEvent 对象 {"text":"本章已发生且本人确实知晓的一件或一组相关经历的非露骨简要概要，含起因和结果，不超过260字","quotes":["perceptions 中对应的完整 quote，1至4条"]}；只使用这些见闻可支持的内容，不记录对方私想、假设、旁白或未发生的计划。无重要变化或证据可省略；此概要用于不同相处方式之间的即时记忆，不属于正文。另附可选 presence 对象 {"status":"together / same-area / apart 三选一","roleLocation":"本人明确所在地点（须是 quotes 原文中的连续字句，未知留空）","otherLocation":"对方明确所在地点（同样须在 quotes 中，未知留空）","quotes":["perceptions 中对应的完整 quote，1至4条"]}。together 表示同一现场，same-area 表示同一地区但具体距离未确定，apart 仅表示实际结束本次见面并离开相处所在地；去不同房间、独处、短暂出门或各自使用手机仍是 same-area。仅在本篇有见闻支持时输出；计划离开不等于已经离开，未知时省略，切换交流方式或篇章归档不是分别。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。'
   ,commitCognition&&'【本篇即时认知变化】同一场景状态 JSON 中增加 cognition 对象，依据本轮输入与实际正文，仅记录角色在本篇结束后的主观理解与即时变化。格式：{"appraisal":"角色简短主观理解（不得把推测当事实）","appraisalEvidence":"perceptions 中一段原文","emotion_delta":[{"label":"继承已有标签","delta":0,"reason":"perceptions 中一段原文"}],"motivation_delta":[{"label":"已有或必要新标签","delta":0,"reason":"perceptions 中一段原文","horizon":"immediate"}],"event_update":{"importance":0,"closed":true}}。增量以本轮已有认知为基线，范围 -30 至 30；没有变化可用空数组，importance 为 0 至 100。长期心境、关系、信念及记忆交给原有反思机制。不要重复累计旧篇变化，不把旁白中的猜测当成对方事实，不创造额外情节。该对象只用于状态提交，不属于正文。同一场景状态 JSON 可增加 behavior 对象 {"action":"respond / clarify / wait / decline / repair / share / initiate / continue-scene / other 中实际选择的一项","intention":"当前行动目的","reason":"实际选择的具体人物理由","motives":["确实使用的已有动机标签"],"deferred":["确实暂缓的已有动机标签"],"quote":"perceptions 中属于本篇人物实际行为或话语的原文"}。只记录正文确实表现的选择，可省略；不把计划当作已经完成的行为，不要求每篇都涉及动机，不添加或重复累计任何认知变化。此项仅供诊断，不属于正文。'
  ].filter(Boolean).join('\n\n');
  return [{role:'system',content:system},...(historyWindow??offlinePromptHistoryWindow(messages,range)).recent.map(({role,content})=>({role,content}))];
