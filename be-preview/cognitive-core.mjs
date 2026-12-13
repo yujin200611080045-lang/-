@@ -909,6 +909,22 @@ export const CognitiveCore={
   const branch=StateStore.read(hub,scope),next=invalidateOfflineBranch(branch,chapterIds,time);
   return next===branch?hub:StateStore.write(hub,scope,next);
  },
+ // Replay accepted chat and offline source records from a common historical checkpoint.
+ // Other app state cannot be silently discarded or replayed by this adapter.
+ rewindOfflineRecovery(hub,scope,from){
+  const branch=StateStore.read(hub,scope),cutoff=Date.parse(from),events=new Map(branch.events.map(e=>[e.id,e]));
+  if(!Number.isFinite(cutoff))throw Error('缺少认知重算时间');
+  const affected=row=>!row.invalidated&&!row.discarded&&Date.parse(events.get(row.eventId)?.time)>=cutoff;
+  if(branch.history.some(row=>affected(row)&&!['chat','offline','reflection'].includes(events.get(row.eventId)?.source)))throw Error('后续存在其他应用的认知记录，暂不能安全重算');
+  const history=branch.history.map(row=>affected(row)?{...row,invalidated:from,needsRecompute:events.get(row.eventId)?.source==='chat',discarded:events.get(row.eventId)?.source!=='chat',snapshot:undefined}:row);
+  if(history.every((row,i)=>row===branch.history[i]))return hub;
+  return StateStore.write(hub,scope,{...branch,history,version:branch.version+1,state:rebuildCognitiveState(branch,history)});
+ },
+ offlineReflectionProgress(hub,scope,chapterIds){
+  const c=reflectionCoverage(StateStore.read(hub,scope)),ids=new Set(chapterIds),matches=({e})=>e.source==='offline'&&ids.has(e.offlineChapterId);
+  const reviewed=new Set(StateStore.read(hub,scope).state.otherReviewedEventIds??[]);
+  return {eligible:c.eligible.filter(matches).length,pending:c.pending.filter(matches).length,repair:c.repair.filter(matches).length,otherPending:c.eligible.filter(item=>matches(item)&&!reviewed.has(item.e.id)&&otherEvidence([item.e]).length).length};
+ },
  instruction(hub,scope,query,when,index){return this.prepare(hub,scope,query,when,index)?.instruction??''},
  rewind(hub,scope,index,time=new Date().toISOString(),options){
   const branch=StateStore.read(hub,scope),next=StateHistory.rewind(branch,index,time,options);

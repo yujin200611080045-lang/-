@@ -56,3 +56,23 @@ test('ongoing meeting uses scene time, new meeting and intervening online events
  hub=core.commit(hub,scope,chat,{event_update:{importance:35,closed:true}});
  assert.ok(core.offlineContext(hub,scope,'继续',later,{}, {sceneChapterIds:['chapter']}).time.elapsedMinutes>0);
 });
+
+test('mixed offline/online recovery rewinds to the same checkpoint and never invalidates unrelated app events silently',()=>{
+ let hub=core.enable(null,scope,true);
+ hub=core.commit(hub,scope,offline('first',a),delta);
+ hub=core.commit(hub,scope,chat,{event_update:{importance:35,closed:true}});
+ hub=core.commit(hub,scope,offline('last',c),delta);
+ const rewound=core.rewindOfflineRecovery(hub,scope,b);
+ const rows=core.view(rewound,scope).history;
+ assert.equal(rows[0].invalidated,null);
+ assert.equal(rows[1].needsRecompute,true);
+ assert.equal(rows[2].discarded,true);
+ assert.equal(core.offlineReflectionProgress(rewound,scope,['first']).pending,1);
+ let replayed=core.commit(rewound,scope,{...chat,id:'chat-replay',replay:true},{event_update:{importance:35,closed:true}});
+ replayed=core.commit(replayed,scope,{...offline('last',c),id:'last-replay'},delta);
+ const result=core.view(replayed,scope);
+ assert.deepEqual(result.history.filter(r=>!r.invalidated).map(r=>r.eventId),['event-first','chat-replay','last-replay']);
+ assert.ok(!result.history.some(r=>r.needsRecompute));
+ const other=core.commit(hub,scope,{id:'music',source:'music',time:'2026-12-01T00:05:00Z',witnessRoleId:'r',maskId:'m',branchId:'b',access:'participated',messageIds:['music'],observed:[{actor:'role',text:'听音乐'}]},{});
+ assert.throws(()=>core.rewindOfflineRecovery(other,scope,b),/其他应用/);
+});
