@@ -363,3 +363,32 @@ console.log('PASS: recent summary intervals include beginning and outcome on gen
  assert.doesNotMatch(offlineOnlineMemory({messages:offline.slice(0,-2)},'早安'),/编号5/);
 }
 console.log('PASS: chronological source view, recent unsummarized projections, role evidence, cutoff and archive');
+
+{
+ const {offlineCloseScene,offlinePresenceBlock,offlineChapterPresence,clearOfflineHistory,offlinePrompt}=await import('./phone-offline.mjs');
+ const t='2026-12-01T10:00:00Z',q='两人坐在巴黎公寓的客厅里。';
+ const input={id:'visit-u',role:'user',content:'我来巴黎找你',time:t};
+ const chapter={id:'visit-a',role:'assistant',content:q,time:t,sceneState:{current:'两人在巴黎公寓客厅',perceptions:[{source:'body',kind:'seen',quote:q}],presence:{status:'together',roleLocation:'巴黎公寓',otherLocation:'巴黎公寓',quotes:[q]}}};
+ const thread={messages:[input,chapter]},closed=offlineCloseScene(thread,'end','2026-12-01T11:00:00Z');
+ assert.match(offlinePresenceBlock(closed),/最后确认在同一现场/);
+ assert.match(offlinePresenceBlock(closed),/巴黎公寓/);
+ assert.match(offlinePresenceBlock(closed),/不代表任何人离开/);
+ assert.equal(offlinePresenceBlock(thread),offlinePresenceBlock(closed));
+ assert.match(offlinePresenceBlock(clearOfflineHistory(closed,true)),/最后确认在同一现场/);
+ assert.equal(offlinePresenceBlock(clearOfflineHistory(closed,false)),'');
+ const later=[{role:'user',content:'明天准备回家，不是现在',time:'2026-12-01T12:00:00Z'},{role:'user',content:'我已经到家了',time:'2026-12-02T12:00:00Z'}];
+ assert.match(offlinePresenceBlock(closed,later),/我已经到家了/);
+ assert.doesNotMatch(offlinePresenceBlock(closed,later,Date.parse('2026-12-01T13:00:00Z')),/我已经到家了/);
+ assert.match(offlinePresenceBlock(closed,later),/明天准备回家，不是现在/);
+ const legacy={messages:[input,{...chapter,sceneState:{...chapter.sceneState,presence:undefined}}]};
+ assert.match(offlinePresenceBlock(legacy),/巴黎公寓/);
+ assert.doesNotMatch(offlinePresenceBlock(legacy),/最后确认已经实际分开/);
+ assert.equal(offlineChapterPresence({...chapter,sceneState:{...chapter.sceneState,presence:{status:'apart',quotes:['并未发生的离开']}}},[input]),null);
+ const departed='她告别后已经离开公寓。';
+ const other={id:'leave-a',role:'assistant',content:departed,time:'2026-12-02T14:00:00Z',sceneState:{current:'双方已经分开',perceptions:[{source:'body',kind:'seen',quote:departed}],presence:{status:'apart',quotes:[departed]}}};
+ const changed={...closed,messages:[...closed.messages,{role:'user',id:'leave-u',content:'我确实走了',time:other.time},other]};
+ assert.match(offlinePresenceBlock(changed),/最后确认已经实际分开/);
+ assert.doesNotMatch(offlinePresenceBlock({messages:changed.messages.slice(0,-2)},[]),/最后确认已经实际分开/);
+ assert.match(offlinePrompt({newMeeting:true,sharedMemory:offlinePresenceBlock(closed)})[0].content,/此前篇章已归档，不等于双方已经分别/);
+}
+console.log('PASS: same location persists across archive, actual departure, legacy hints, changed sources and historical cutoffs');

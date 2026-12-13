@@ -92,7 +92,7 @@ assert.equal(await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0
 cleared=db.masks[0].offlineThreads.r1;
 assert.equal(cleared.messages.length,0);assert.equal(cleared.remembered.length,0);assert.equal(readOnline(),'');
 assert.equal(db.masks[0].offlineThreads.r2.messages.length,2);assert.equal(db.masks[0].favorites.length,1);assert.equal(db.cognitiveHub,null);
-assert.match(html,/const sharedOffline=beOnlineExperienceContext/);
+assert.match(html,/const sharedOffline=\[beOnlineExperienceContext/);
 assert.match(html,/data-offline-clear/);
 console.log('PASS: cross-mode context, source edits and deletion, history clear with retain/forget, role and mask isolation');
 
@@ -299,7 +299,7 @@ const callsAfterEnd=prompts.length;await vm.runInContext('beOfflineEndMeeting(db
 assert.equal(prompts.length,callsAfterEnd);
 nextResponse=scene('他走进了咖啡馆。',{current:'咖啡馆',perceptions:[]});
 await vm.runInContext('beOfflineGenerate("今天在咖啡馆见面")',context);
-assert.match(prompts.at(-1)[0].content,/此前见面已经结束/);
+assert.match(prompts.at(-1)[0].content,/此前篇章已归档，不等于双方已经分别/);
 assert.deepEqual(Array.from(prompts.at(-1).slice(1),m=>m.content),['今天在咖啡馆见面']);
 assert.match(prompts.at(-1)[0].content,/一起看兰花/);
 assert.match(prompts.at(-1)[0].content,/〔已归档〕/);
@@ -537,3 +537,21 @@ const timeline=vm.runInContext('beSharedExperienceTimeline(db.cards[0],db.masks[
 assert.equal(timeline.filter(r=>r.source==='offline').length,4);
 assert.ok(timeline.every((r,i)=>i===0||Date.parse(timeline[i-1].time)<=Date.parse(r.time)));
 console.log('PASS: real bridge injects four unsummarized events with one request per chapter');
+
+// Ending a chapter, even with no long-term summary, must not create a physical
+// departure. A later explicit online statement is included as newer evidence.
+{
+ const q='两人在巴黎公寓的客厅里坐着。',t='2026-12-05T10:00:00Z';
+ db.masks[0].offlineThreads.r1={messages:[{role:'user',id:'loc-u',content:'我来巴黎找你',time:t},{role:'assistant',id:'loc-a',content:q,time:t,sceneState:{current:'两人在巴黎公寓客厅',perceptions:[{source:'body',kind:'seen',quote:q}],presence:{status:'together',roleLocation:'巴黎公寓',otherLocation:'巴黎公寓',quotes:[q]}}}]};
+ const before=readOnline();
+ db.masks[0].offlineThreads.r1=api.offlineCloseScene(db.masks[0].offlineThreads.r1,'loc-end','2026-12-05T11:00:00Z');
+ assert.equal(readOnline(),before);
+ assert.match(readOnline(),/最后确认在同一现场/);
+ assert.match(readOnline(),/巴黎公寓/);
+ const later=vm.runInContext('beOnlineExperienceContext(db.cards[0],db.masks[0],"晚上好",new Date(),[],[],[{role:"user",content:"我已经回国了",time:"2026-12-06T12:00:00Z"}])',context);
+ assert.match(later,/我已经回国了/);
+ const next=vm.runInContext('beOfflineBuildPrompt(db.cards[0],db.masks[0],{...db.masks[0].offlineThreads.r1,messages:[...db.masks[0].offlineThreads.r1.messages,{role:"user",id:"loc-u2",content:"我坐在他旁边",time:"2026-12-05T11:01:00Z"}]})',context);
+ assert.match(next[0].content,/篇章已归档，不等于双方已经分别/);
+ assert.match(next[0].content,/巴黎公寓/);
+}
+console.log('PASS: real prompt bridge retains co-presence after ending and reads subsequent real location evidence');
