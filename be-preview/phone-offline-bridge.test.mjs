@@ -459,3 +459,23 @@ nextResponse=JSON.stringify({status:'ok',summary:'重新整理后的十轮经历
 assert.equal(await vm.runInContext('beOfflineSummarize(db.cards[0],db.masks[0],true)',context),true);
 assert.equal(api.offlineSummaryProgress(db.masks[0].offlineThreads.r1).manualPending,0);
 console.log('PASS: summary edit/delete persistence, stale edit protection, explicit re-summary only');
+
+db.cognitiveHub=core.enable(null,scope,true);
+const prefixRows=Array.from({length:3},(_,i)=>[{role:'user',id:'prefix-u'+i,content:'一起看兰花',time:new Date(2026,11,1,0,i).toISOString()},{role:'assistant',id:'prefix-a'+i,content:secondBody,time:new Date(2026,11,1,0,i).toISOString(),cognitionTracked:true,cognitionPerceptions:[{source:'input',kind:'heard',quote:'一起看兰花'}]}]).flat();
+db.masks[0].offlineThreads.r1={range:{min:800,max:1500},messages:prefixRows};
+const fresh={perceptions:[{source:'body',kind:'self',quote:secondBody}],cognition:{...cognition,appraisalEvidence:'N1'}};
+recoveryResponses=[JSON.stringify({...fresh,cognition:{...fresh.cognition,appraisalEvidence:'完全不存在'}}),JSON.stringify(fresh),Error('第二篇测试失败')];
+const prefixPromptStart=prompts.length;
+assert.equal(await vm.runInContext('beOfflineRecoverCognition(db.cards[0],db.masks[0])',context),false);
+assert.equal(prompts.length-prefixPromptStart,3);
+assert.match(prompts[prefixPromptStart+1][0].content,/上次引用未通过校验/);
+assert.deepEqual(core.view(db.cognitiveHub,scope).history.filter(r=>!r.invalidated&&r.offlineChapterId).map(r=>r.offlineChapterId),['prefix-a0']);
+assert.equal(vm.runInContext('beOfflineCognitionPending(db.cards[0],db.masks[0]).length',context),2);
+assert.match(db.masks[0].offlineThreads.r1.cognitionError,/第 2 \/ 3 项.*已保存前 1 项/);
+assert.deepEqual(db.masks[0].offlineThreads.r1.messages.map(r=>r.content),prefixRows.map(r=>r.content));
+recoveryResponses=[JSON.stringify(fresh),JSON.stringify(fresh)];
+assert.equal(await vm.runInContext('beOfflineRecoverCognition(db.cards[0],db.masks[0])',context),true);
+assert.deepEqual(core.view(db.cognitiveHub,scope).history.filter(r=>!r.invalidated&&r.offlineChapterId).map(r=>r.offlineChapterId),['prefix-a0','prefix-a1','prefix-a2']);
+assert.equal(vm.runInContext('beOfflineCognitionPending(db.cards[0],db.masks[0]).length',context),0);
+assert.equal(db.masks[0].offlineThreads.r1.cognitionError,'');
+console.log('PASS: citation correction and safe chronological checkpoint, resume without duplicate cognition');

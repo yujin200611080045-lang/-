@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.302</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.303</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -2041,7 +2041,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.302',
+      '导航栏位置检测 · V0.10.1.303',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -4613,22 +4613,22 @@ async function beOfflineRecoverCognition(c,m,manual=true,progress=()=>{}){
  if(!missing.length&&!pendingChat.length)return true;
  const from=new Date(Math.min(...missing.map(r=>Date.parse(r.chapter.time)),...pendingChat.map(t=>Date.parse(t)))).toISOString();
  beOfflineRecoveryRunning=key;beOfflineRecoveryAttempts.set(key,Date.now());
- let ownsPending=false;
+ let ownsPending=false,hub=oldHub,messages=thread.messages.slice(),completed=0,currentTask=null,total=0,lastCompletedTime=null;
  try{
   const available=new Set(rows.map(r=>r.chapter.id));
   if(branch.history.some(r=>r.offlineChapterId&&!r.invalidated&&!r.discarded&&Date.parse(byEvent.get(r.eventId)?.time)>=Date.parse(from)&&!available.has(r.offlineChapterId)))throw Error('部分已归档线下原文缺失，未变更认知记录');
-  let hub=core.rewindOfflineRecovery(oldHub,scope,from);
+  hub=core.rewindOfflineRecovery(oldHub,scope,from);
   const rewound=core.view(hub,scope),chatIds=new Set(rewound.history.filter(r=>r.needsRecompute&&r.replyId).map(r=>r.replyId));
   const history=chatIds.size?historyFor(c,m):[],tasks=rows.filter(r=>Date.parse(r.chapter.time)>=Date.parse(from)).map(r=>({...r,mode:'offline',time:r.chapter.time}));
   for(const [index,row] of history.entries())if(row.role==='assistant'&&chatIds.has(row.id))tasks.push({mode:'chat',row,index,time:row.time});
   if(tasks.filter(r=>r.mode==='chat').length!==chatIds.size)throw Error('部分线上原文缺失，未变更认知记录');
   tasks.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)||(a.mode===b.mode?a.index-b.index:0));
   if(!manual&&tasks.length>6)return false;
-  const messages=thread.messages.slice();
+  total=tasks.length;
   if(manual){pending=true;ownsPending=true}
   for(const [i,task] of tasks.entries()){
    if(m.offlineThreads?.[c.id]!==original||db.cognitiveHub!==oldHub)throw Error('相处或认知记录已改变，请重新补算');
-   progress('认知补算 '+(i+1)+' / '+tasks.length);
+   currentTask=task;progress('认知补算 '+(i+1)+' / '+tasks.length);
    const metrics={};
    const requestOptions={metrics,silent:true,background:!manual,automatic:!manual};
    const materials={...beCognitiveMaterials(c,m,task.mode==='chat'?task.index:undefined),clock:null};
@@ -4637,10 +4637,22 @@ async function beOfflineRecoverCognition(c,m,manual=true,progress=()=>{}){
     const {chapter,inputs,index,sceneChapterIds,sceneId}=task;
     const context=core.offlineContext(hub,scope,inputs.map(r=>r.content).join('\n'),task.time,materials,{sceneChapterIds,sceneElapsedMinutes:api.offlineExplicitElapsed(inputs),sceneElapsedByChapter:api.offlineElapsedTimeline(messages.slice(task.sceneStart,index)).byChapter});
     const possible=chapter.cognitionPerceptions??chapter.sceneState?.perceptions;
-    const existing=Array.isArray(possible)&&api.offlinePerceivedRows(chapter,inputs).length?possible:undefined;
-    const raw=await request(beCognitivePreset(c),api.offlineRecoveryMessages(context,chapter,inputs,existing),'offline-cognitive-recovery',beCognitiveExperiment(scope),null,requestOptions);
-    if(['length','content_filter','error'].includes(metrics.finishReason))throw Error('认知补算未完整返回');
-    const result=api.offlineRecoveryResult(raw,chapter,inputs,existing);
+    let existing=Array.isArray(possible)&&api.offlinePerceivedRows(chapter,inputs).length?possible:undefined;
+    let result;
+    for(let attempt=0;attempt<2;attempt++){
+     const metrics={};
+     const raw=await request(beCognitivePreset(c),api.offlineRecoveryMessages(context,chapter,inputs,existing,attempt>0),'offline-cognitive-recovery',beCognitiveExperiment(scope),null,{...requestOptions,metrics});
+     if(['length','content_filter','error','refusal'].includes(metrics.finishReason))throw Error('认知补算未完整返回');
+     try{result=api.offlineRecoveryResult(raw,chapter,inputs,existing);break}
+     catch(error){
+      // Repair a mismatched citation once, not a refusal/transport error. Preserve
+      // any independently verified new excerpts for future retries.
+      if(error?.code!=='BE_OFFLINE_EVIDENCE')throw error;
+      if(error.perceptions?.length){existing=error.perceptions;if(task.pending)messages[index]={...chapter,cognitionPerceptions:existing}}
+      if(attempt||!manual)throw error;
+      progress('认知补算 '+(i+1)+' / '+tasks.length+' · 核对原文引用');
+     }
+    }
     const patched={...chapter,cognitionTracked:true,cognitionPerceptions:result.perceptions,cognitionRecovery:result.noEvidence?'noEvidence':'complete'};
     if(!result.noEvidence){
      const next=beOfflineCommitHub(c,m,hub,patched,inputs,result.delta,context,{sceneId});
@@ -4659,6 +4671,7 @@ async function beOfflineRecoverCognition(c,m,manual=true,progress=()=>{}){
     if(next===hub||core.view(next,scope).history.at(-1)?.applied!==true)throw Error('线上认知补算未应用');
     hub=next;
    }
+   completed++;lastCompletedTime=task.time;
   }
   if(ownsPending){pending=false;ownsPending=false}
   if(m.offlineThreads?.[c.id]!==original||db.cognitiveHub!==oldHub||experimentBusy())throw Error('相处或认知记录已改变，请重新补算');
@@ -4666,7 +4679,25 @@ async function beOfflineRecoverCognition(c,m,manual=true,progress=()=>{}){
   beOfflineRecoveryAttempts.delete(key);return true;
  }catch(error){
   if(ownsPending){pending=false;ownsPending=false}
-  if(error?.code!=='BE_TASK_DEFERRED'&&m.offlineThreads?.[c.id]===original&&db.cognitiveHub===oldHub){try{await beOfflineSave(c,m,{...thread,cognitionError:error?.message??'认知补算失败'})}catch{}}
+  if(error?.code!=='BE_TASK_DEFERRED'&&m.offlineThreads?.[c.id]===original&&db.cognitiveHub===oldHub){
+   const detail=error?.message??'认知补算失败',label=currentTask&&completed<total?'第 '+(completed+1)+' / '+total+' 项：':'';
+   // A chronological checkpoint is safe only if no previously applied state at
+   // or after the failed item would be lost. Otherwise preserve the old hub
+   // atomically and cache verified excerpts for pending chapters only.
+   const safePrefix=completed>0&&completed<total&&currentTask&&Date.parse(lastCompletedTime)<Date.parse(currentTask.time)&&!branch.history.some(r=>!r.invalidated&&!r.discarded&&r.applied!==false&&Date.parse(byEvent.get(r.eventId)?.time)>=Date.parse(currentTask.time));
+   try{
+    if(safePrefix){
+     await beOfflineSave(c,m,{...thread,messages,cognitionError:label+detail+'（已保存前 '+completed+' 项）'},hub);
+    }else{
+     const pendingIndexes=new Set(rows.filter(r=>r.pending).map(r=>r.index));
+     const cached=thread.messages.map((row,index)=>{
+      const next=messages[index];
+      return pendingIndexes.has(index)&&next!==row&&Array.isArray(next?.cognitionPerceptions)&&next.cognitionPerceptions.length?{...row,cognitionPerceptions:next.cognitionPerceptions}:row;
+     });
+     await beOfflineSave(c,m,{...thread,messages:cached,cognitionError:label+detail});
+    }
+   }catch{}
+  }
   return false;
  }finally{
   if(ownsPending)pending=false;
@@ -4795,7 +4826,7 @@ function beOfflineSummaryPanel(c,m){
  root.innerHTML='<h2>剧情总结</h2><p class="meta">每完成20轮相处自动总结，结束见面时补齐剩余轮次；启用的常驻世界书与本段命中的关键词条目参与整理。原篇保留。总结仅用于剧情衔接，角色知情仍以真实见闻为准。</p><p class="meta">已保存 '+progress.saved+' 段 · 待整理 '+progress.pending+' 轮'+(beOfflineSummaryRunning?' · 正在总结…':'')+'</p>'+(repair.retry?'<p class="meta">已移除无效总结 · 待重新总结 '+repair.retry+' 轮'+(thread.summaryAutoPaused?'（自动重试已暂停，可手动重试）':'')+'</p>':'')+(progress.manualPending?'<p class="meta">已删除总结 · '+progress.manualPending+' 轮可手动重整，不会自动恢复。</p>':'')+(repair.missing?'<p class="meta">有 '+repair.missing+' 轮已归档且原文缺失，无法重新总结。</p>':'')+'<button type="button" data-summary-run '+(!api.offlineSummaryBatch(thread)||beOfflineSummaryRunning||beOfflineEndRunning?'disabled':'')+'>'+(repair.retry?'重新总结失败轮次':progress.manualPending?'重新总结已删除轮次':'立即总结下一组')+'</button><p class="meta" role="status">'+esc(beOfflineSummaryErrors.get(key)??thread.summaryError??'')+'</p>'+saved.map((r,i)=>'<details><summary>'+r.sourceIds.length+'轮总结 · '+esc(r.endTime?localTime(r.endTime):'')+'</summary><p class="meta">世界书：'+esc((r.worldBookTitles??[]).join('、')||'无匹配条目')+'</p><p style="white-space:pre-wrap">'+esc(r.text)+'</p>'+(r.userEdited?'<p class="meta">已手动编辑</p>':'')+'<div class="beOfflineSummaryActions"><button type="button" data-summary-edit="'+i+'" '+(busy?'disabled':'')+'>编辑</button><button type="button" data-summary-delete="'+i+'" '+(busy?'disabled':'')+'>删除</button></div></details>').join('');
  if(api.offlineSceneEnds(thread).length){const status=document.createElement('p');status.className='meta';status.textContent=beOfflineEndStatus(thread,c,m);root.append(status);const cognitiveError=api.offlineSceneEnds(thread).at(-1)?.cognitionError;if(cognitiveError&&beOfflineEndNeedsWork(thread,c,m)){const detail=document.createElement('p');detail.className='meta';detail.textContent='认知整理：'+cognitiveError;root.append(detail)}if(beOfflineEndNeedsWork(thread,c,m)){const retry=document.createElement('button');retry.type='button';retry.textContent='补整已结束的见面';retry.disabled=!!beOfflineEndRunning||beOfflineSummaryRunning;retry.onclick=()=>void beOfflineEndMeeting(c,m,{close:false});root.append(retry)}}
  const sceneCount=api.offlineSceneRecoveryRows(thread).length;if(sceneCount){const note=document.createElement('p');note.className='meta';note.textContent='场景待补算 '+sceneCount+' 篇'+(thread.sceneStateError?' · '+thread.sceneStateError:'');root.append(note);const btn=document.createElement('button');btn.type='button';btn.textContent='补算场景（不改正文）';btn.disabled=!!beOfflineSceneRunning||!!beOfflineRecoveryRunning||!!beOfflineEndRunning;btn.onclick=()=>{btn.disabled=true;void beOfflineRecoverScene(c,m,true)};root.append(btn)}
- const count=beOfflineCognitionPending(c,m,thread).length;if(count){const note=document.createElement('p');note.className='meta';note.textContent='认知待补算 '+count+' 篇'+(thread.cognitionError?' · '+thread.cognitionError:'');root.append(note);const retry=document.createElement('button');retry.type='button';retry.textContent='补算认知（不改正文）';retry.disabled=!!beOfflineRecoveryRunning||!!beOfflineEndRunning;retry.onclick=()=>{retry.disabled=true;void beOfflineRecoverCognition(c,m,true)};root.append(retry)}
+ const count=beOfflineCognitionPending(c,m,thread).length;if(count){const note=document.createElement('p');note.className='meta';note.textContent='认知待补算 '+count+' 篇'+(thread.cognitionError?' · '+thread.cognitionError:'');root.append(note);const retry=document.createElement('button');retry.type='button';retry.textContent='补算认知（不改正文）';retry.disabled=!!beOfflineRecoveryRunning||!!beOfflineEndRunning;retry.onclick=()=>{retry.disabled=true;void beOfflineRecoverCognition(c,m,true,message=>{note.textContent=message})};root.append(retry)}
  for(const btn of root.querySelectorAll('[data-summary-edit]'))btn.onclick=()=>beOfflineOpenSummaryEdit(c,m,saved[Number(btn.dataset.summaryEdit)]);
  for(const btn of root.querySelectorAll('[data-summary-delete]'))btn.onclick=async()=>{if(!confirm('删除这段总结？原始相处记录不会删除。仍保留原文的轮次可以手动重新总结。'))return;btn.disabled=true;try{await beOfflineChangeSummary(c,m,saved[Number(btn.dataset.summaryDelete)],'delete')}catch(error){alert(error.message);btn.disabled=false}};
  root.querySelector('[data-summary-run]').onclick=async()=>{const btn=root.querySelector('[data-summary-run]');btn.disabled=true;await beOfflineSummarize(c,m,true);if(root.isConnected)beOfflineSummaryPanel(c,m)};
@@ -5728,7 +5759,7 @@ function renderBeSettings(){
  const service=window.__beImageService,c=service?.getConfig()||{},p=preset();
  const icons={text:'<path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-6 5 7"/>',account:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',storage:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18m-13 3h1"/>',update:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>'};
  const row=(icon,title,detail,action)=>'<button class="beSettingsRow" onclick="'+action+'"><span class="beSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[icon]+'</svg></span><span class="beSettingsText"><strong>'+title+'</strong><small>'+esc(detail)+'</small></span><span class="beSettingsArrow">›</span></button>';
- shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><h2>开发与实验</h2><div class="beSettingsGroup">'+row('storage','开发者模式',beDeveloperMode()?'已开启 · 历史实验功能可见':'已关闭 · 正式模式','beToggleDeveloperMode()')+(beDeveloperMode()?row('text','历史实验室','开发调试入口',"openApp('research')"):'')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.302</p></section>';
+ shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><h2>开发与实验</h2><div class="beSettingsGroup">'+row('storage','开发者模式',beDeveloperMode()?'已开启 · 历史实验功能可见':'已关闭 · 正式模式','beToggleDeveloperMode()')+(beDeveloperMode()?row('text','历史实验室','开发调试入口',"openApp('research')"):'')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.303</p></section>';
  window.checkBeUpdate?.();
 }
 function renderApp(){if(view!=='home'){beLyricWidgetController?.dispose();beLyricWidgetController=undefined}if(view!=='chat'){beChatMemoPage=null;beChatRowMemo.clear()}if(view!=='home'){clearTimeout(beHomeClockTimer);beHomeClockTimer=0;window.__beWeather?.unmountAll()}beWindObserver?.disconnect();beWindObserver=undefined;paintGeneration();window.__beApplyPageLayout(shell,view);if(view!=='multiplayer')beMultiplayer?.unmount();if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorysettings'||view==='memorybucket'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='researchdetail'){individualPage();return}if(view==='research'){researchPage();return}if(view==='corpus'){corpusPage();if(!corpusLoaded&&!corpusBusy)corpusRefresh();return}if(view==='individual'){individualPage();return}if(view==='dia'){diaPage();return}if(view==='persona'){personaPage();return}if(view==='home'){beHomePage();return}
@@ -6229,4 +6260,4 @@ document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.t
 </script><script type="text/plain" id="beVersionScript">
 (()=>{const release=document.title.match(/V(\d+\.\d+\.\d+\.\d+)$/)[1],version=String(Number(release.replace(/\./g,'')));let checking=false,last='',latest='',deferred=false,offered='',lastCheck=0,retryTimer=0;function busy(){try{return !!(pending||reviewing||building||beCall||beCallSummaryJobs.size||window.__beSavePending()||window.__beBackupBusy?.()||window.__beModelTasks?.active()||beReflectionManual)}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');const value='当前 V'+release+' · 最新编号 '+(latest||'未知')+' · '+last+(navigator.serviceWorker?.controller?' · Service Worker 正在控制此页':'');if(el&&el.textContent!==value)el.textContent=value}function retry(){clearTimeout(retryTimer);if(deferred&&!document.hidden)retryTimer=setTimeout(()=>check(false,true),3000)}async function check(manual=false,force=false){if(last)status(last);if(checking||(!manual&&document.hidden))return;if(!manual&&!force&&!deferred&&Date.now()-lastCheck<15000)return;if(busy()){deferred=true;status('生成结束后检查');retry();return}clearTimeout(retryTimer);lastCheck=Date.now();checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(!manual&&offered===latest)return;if(busy()){deferred=true;return}const probe=new URL('./lab.html',location.href);probe.searchParams.set('v',latest);probe.searchParams.set('_verify',String(Date.now()));const page=await fetch(probe,{cache:'no-store'});if(!page.ok)throw Error('新版页面 HTTP '+page.status);const html=await page.text();const deployed=html.match(/<title>[^<]*V(\d+\.\d+\.\d+\.\d+)<\/title>/i);if(!deployed||String(Number(deployed[1].replace(/\./g,'')))!==latest){status('新版页面尚在部署同步，稍后重试');return}if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);target.searchParams.set('_update',String(Date.now()));if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(Number(latest)<Number(version))status('版本文件仍在部署同步，稍后重试');else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false;if(deferred)retry()}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),60000)})();
 </script>
-<script type="module" src="./phone-boot.mjs?v=203"></script></body></html>
+<script type="module" src="./phone-boot.mjs?v=204"></script></body></html>

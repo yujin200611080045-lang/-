@@ -302,3 +302,20 @@ console.log('PASS: only ready role foundation is included in offline cognition')
  assert.match(offlineSummaryBlock(thread,'约定',{recentIds:['offline:a39']}),/旧章重要约定/);
 }
 console.log('PASS: explicit scene durations, missing-event time accumulation, adaptive whole-turn context and source deduplication');
+
+{
+ const {offlineRecoveryMessages,offlineRecoveryResult,offlineGroundedDelta,offlinePerceivedRows}=await import('./phone-offline.mjs');
+ const chapter={id:'recover-a',content:'他点点头。然后把杯子放回桌面。她心里想着离开。'},inputs=[{id:'recover-u',content:'“我们坐一会儿吧。”'}],existing=[{source:'body',kind:'self',quote:'他点点头。'}];
+ const payload={perceptions:[{source:'body',kind:'self',quote:'把杯子放回桌面。'},{source:'body',kind:'seen',quote:'她心里想着离开。'}],cognition:{appraisal:'一起休息',appraisalEvidence:'N1',emotion_delta:[{label:'平静',delta:5,reason:'E1'},{label:'难过',delta:10,reason:'N2'}],event_update:{importance:10,closed:true}}};
+ const result=offlineRecoveryResult(JSON.stringify(payload),chapter,inputs,existing);
+ assert.equal(result.delta.appraisalEvidence,'把杯子放回桌面。');
+ assert.ok(result.perceptions.some(r=>r.quote==='他点点头。'));
+ assert.ok(!result.perceptions.some(r=>r.quote.includes('心里')));
+ assert.equal(offlineGroundedDelta(result.delta,offlinePerceivedRows({...chapter,cognitionPerceptions:result.perceptions},inputs)).emotion_delta.length,1);
+ assert.equal(JSON.parse(offlineRecoveryMessages({},chapter,inputs,existing)[1].content).existingPerceptions[0].id,'E1');
+ assert.throws(()=>offlineRecoveryResult(JSON.stringify({...payload,cognition:{...payload.cognition,appraisalEvidence:'N2'}}),chapter,inputs,existing),{code:'BE_OFFLINE_EVIDENCE'});
+ assert.throws(()=>offlineRecoveryResult(JSON.stringify({perceptions:[],cognition:null}),chapter,inputs,existing),{code:'BE_OFFLINE_EVIDENCE'});
+ assert.deepEqual(offlineRecoveryResult(JSON.stringify({perceptions:[],cognition:null}),chapter,inputs),{perceptions:[],noEvidence:true});
+ assert.throws(()=>offlineRecoveryResult('not JSON',chapter,inputs,existing),/有效 JSON/);
+}
+console.log('PASS: existing plus new verified evidence, reference resolution, private or nonexistent evidence rejection');
