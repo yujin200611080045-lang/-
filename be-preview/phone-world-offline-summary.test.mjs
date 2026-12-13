@@ -56,3 +56,35 @@ test('meeting tail batches are source-bound and never cross a closed scene',()=>
  assert.equal(offline.offlineExplicitElapsed([{role:'user',content:'（过了30分钟）'}]),30);
  assert.equal(offline.offlineExplicitElapsed([{role:'user',content:'我说30分钟后回来'}]),0);
 });
+
+test('reject returned refusals, restore exact legacy batches and never use invalid summaries as memory',()=>{
+ const refusal='由于安全规范的限制，我无法直接处理包含不适宜细节的内容。您提供的对话记录无法进行整理。';
+ const normal='他解释了安全规范，表示无法帮助对方进入房间。她答应次日再来。';
+ assert.ok(offline.offlineSummaryFailure(refusal));
+ assert.equal(offline.offlineSummaryFailure(normal),'');
+ assert.ok(offline.offlineSummaryFailure('**抱歉，我无法直接完成这项总结。**'));
+ assert.ok(offline.offlineSummaryFailure('I am sorry, I cannot summarize this request.'));
+ assert.throws(()=>offline.offlineSummaryResult(refusal,'stop'));
+ assert.throws(()=>offline.offlineSummaryResult('{"status":"failed","reason":"未能完成"}','stop'));
+ assert.throws(()=>offline.offlineSummaryResult(JSON.stringify({status:'ok',summary:refusal}),'stop'));
+ assert.throws(()=>offline.offlineSummaryResult('普通返回文字','stop'));
+ assert.throws(()=>offline.offlineSummaryResult(JSON.stringify({status:'ok',summary:normal}),'length'));
+ assert.equal(offline.offlineSummaryResult(JSON.stringify({status:'ok',summary:normal}),'stop'),normal);
+ let thread={messages:messages.slice(0,30),summaries:[{sourceIds:['offline:a0','offline:a1'],text:'约好去公园。'},{sourceIds:Array.from({length:10},(_,i)=>'offline:a'+(i+2)),text:refusal}]};
+ assert.equal(offline.offlineSummaryProgress(thread).saved,1);
+ assert.equal(offline.offlineSummaryProgress(thread).pending,13);
+ assert.doesNotMatch(offline.offlineSummaryBlock(thread,'安全规范'),/由于安全规范/);
+ thread=offline.offlineThread({r:thread},'r');
+ assert.equal(thread.summaries.length,1);
+ assert.equal(thread.summaryRetryGroups.length,1);
+ assert.equal(offline.offlineSummaryRepairProgress(thread).retry,10);
+ const batch=offline.offlineSummaryBatch(thread);
+ assert.equal(batch.length,10);assert.equal(batch[0].id,'offline:a2');assert.equal(batch.at(-1).id,'offline:a11');
+ assert.equal(offline.offlineSummaryBatch(thread,{closedOnly:true}),null);
+ thread.summaries.push({sourceIds:batch.map(r=>r.id),text:normal});
+ assert.equal(offline.offlineSummaryRepairProgress(thread).retry,0);
+ assert.equal(offline.offlineSummaryBatch(thread),null);
+ const archived={messages:[],remembered:[{id:'offline:a0',text:'旧摘录',source:'offline'}],summaries:[{sourceIds:['offline:a0'],text:refusal}]};
+ assert.equal(offline.offlineSummaryRepairProgress(archived).missing,1);
+ assert.equal(offline.offlineSummaryBatch(archived),null);
+});
