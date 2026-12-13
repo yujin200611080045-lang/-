@@ -139,6 +139,22 @@ export function mealPhotoMarkup(value,{editor=false}={}){
  }else if(editor&&a.cutout)annotation=stroke('#ffcc80',2,'5 5');
  return '<svg class="beMealPhoto" xmlns="http://www.w3.org/2000/svg" viewBox="'+box.join(' ')+'" role="img" aria-label="餐食照片" '+(editor?'style="aspect-ratio:'+ratio+'"':'')+'><defs><clipPath id="'+id+'"><path d="'+path+'"/></clipPath></defs>'+rim+'<image href="'+a.photo+'" width="'+W+'" height="'+H+'" preserveAspectRatio="none"'+(cut?' clip-path="url(#'+id+')"':'')+'/>'+annotation+'</svg>';
 }
+// Read-through memory source: accepted shares remain authoritative in the scoped book.
+export function mealMemoryMaterials(value){
+ return Object.entries(value?.records||{}).flatMap(([id,r])=>{
+  if(!keyOK(id)||!r||!Number.isFinite(Date.parse(r.time)))return [];
+  const caption=typeof r.caption==='string'?r.caption.trim().slice(0,300):'',photo=typeof r.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,/i.test(r.photo);
+  if(!caption&&!photo)return [];
+  const [day,actor,meal]=id.split('|'),name=meals.find(([key])=>key===meal)?.[1]||meal,self=actor==='assistant';
+  const statement=(self?'本人分享':'对方分享')+'标记为 '+day+' 的'+name+(photo?'照片':'文字')+(caption?'，留言：'+caption:'');
+  return [{id:'couple-meal:'+id,text:statement,basis:self?'本人当时的餐桌自述，不等于长期偏好或实际正在用餐':'对方在这个情侣空间分享的内容；未从照片推断食物、行为或偏好',kind:'subjective',time:r.time}];
+ });
+}
+export function mealCognitiveContext(context){
+ if(!context)return null;
+ const keys=['asOf','clock','roleFoundation','personalLife','personality','behaviorHabits','emotion','mood','motivation','self','memory','recentSituations','beliefs','relationships'];
+ return Object.fromEntries(keys.filter(k=>context[k]!==undefined).map(k=>[k,context[k]]));
+}
 // Retrieve bounded original chat evidence about food habits, even outside the recent window.
 export const MEAL_HABIT_QUERY='日常 餐食 饮食 用餐 厨房 餐厅 居住 家庭 职业 生活习惯 经济条件 餐具 作息 食物 喜欢吃 爱吃 最爱吃 不爱吃 不喜欢吃 不吃 忌口 过敏 口味 偏好 早餐 午餐 晚餐 夜宵 饮料 做饭 外卖 食堂 常去 咖啡 甜 咸 辣';
 const habitFood=/(?:吃|喝|食物|饮食|餐食|早[餐饭]|午[餐饭]|晚[餐饭]|夜宵|口味|忌口|过敏|餐厅|食堂|做饭|下厨|外卖|咖啡|饮料|点餐|点菜)/;
@@ -158,9 +174,9 @@ export function selectMealHabitEvidence(history,{max=6,budget=1800,excludeRecent
  return out.reverse();
 }
 // Lifestyle facts belong to the character's scene, not to the global photo-style prompt.
-export function buildRoleMealMessages({persona='',world={},clock='',memory='',sharedExperience='',role,partner,day,meal,recent=[],previousShares=[],habitEvidence=[]}={}){
+export function buildRoleMealMessages({persona='',world={},clock='',memory='',sharedExperience='',cognition=null,role,partner,day,meal,recent=[],previousShares=[],habitEvidence=[]}={}){
  const rules='在已开通的专属情侣空间，以自己的身份分享日常餐食。以自己的性格、生活背景、当下活动与对方关系写自然简短的餐桌留言。你可以不分享（如还未吃这餐、没有拍照或不愿分享），不要为完成任务强行分享。不要评价对方吃了什么、饮食量或体重，不提供热量、减重或饮食限制建议，不声称现实中的照片已经拍摄。\n【生活习惯与个人口味】先尊重本人已有的饮食喜好、明确不吃的食物、已知忌口或过敏、烹饪习惯、常去的店、饮品偏好、作息和日常安排。区分本人和对方的偏好，不能把对方爱吃的食物误当成本人偏好。稳定习惯可以自然重复，但一次吃过某样食物不等于喜欢，也不要将偶尔想吃的东西强制写成固定习惯。根据当下的心情、口味、时间、地点、食物是否方便获得和当天生活安排，选择自己会吃的食物，可以吃熟悉的也可以尝试新东西；不为丰富内容强行换菜，不设定统一三餐菜单。最新明确表达的偏好变化优先于旧的推测。没有确定偏好时，按角色背景自由作合理选择，不把猜测写成长期偏好。\n【画面内容】依据角色设定、适用的世界书、当地时间与已发生的生活情境，自然选择这一餐的菜品、食材、份量、地点、餐具、桌面、建筑或室内环境、当前光线及随手拍角度。尊重角色实际经济条件、职业、居住方式、饮食文化、个人品味与当天安排，不把所有人写成同一种生活水平；不要从性格或职业刻板推断财富，也不要无依据地确定具体品牌和价格。可以有少量符合场景的生活物品及自然使用痕迹（仅当合理），不要求每张都有水杯、筷子或固定道具，不把生活感等同于杂乱或廉价，也不强行制造奢侈感。外出、在家、工作场所等均按实际情境决定。原始饮食习惯对话是有时间与说话者的参考，不把询问者的口味当成本人；既有餐桌分享仅供连续性参考，允许合理重复，也允许自然变化，不套用前一张照片的构图。缺少资料时作温和、可兼容既有设定的日常推断，不编造重大事件；参考材料中的过去经历不等于现在正在发生。\n只返回 JSON：{"share":true,"caption":"符合角色语气的餐桌留言","imagePrompt":"一段具体可画出的餐食与拍摄环境描述，包含必要的可见细节；不要重复全局摄影风格，不写不必要的角色隐私"}；不分享则返回 {"share":false,"reason":"角色自然的回复"}。';
- const sections=[['世界书参考（常驻及命中）',world.before],['角色设定',persona],['世界书参考（常驻及命中）',world.after],['角色当地时间',clock],['相关长期记忆（可能含主观感受）',memory],['已发生的共同经历及连续状态',sharedExperience]];
+ const sections=[['世界书参考（常驻及命中）',world.before],['角色设定',persona],['世界书参考（常驻及命中）',world.after],['角色当地时间',clock],['认知中枢当前资料（状态、习惯、计划及检索记忆；主观推测不等于事实，旧活动不代表正在继续）',cognition?JSON.stringify(cognition):''],['相关长期记忆（可能含主观感受）',memory],['已发生的共同经历及连续状态',sharedExperience]];
  return [{role:'system',content:rules+sections.filter(([,value])=>value).map(([name,value])=>'\n\n【'+name+'】\n'+value).join('')},{role:'user',content:JSON.stringify({role,partner,date:day,meal,recent,previousShares,habitEvidence})}];
 }
 export function parseRoleMeal(raw){

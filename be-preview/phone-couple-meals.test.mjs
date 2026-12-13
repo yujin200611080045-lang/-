@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages,selectMealHabitEvidence,MEAL_HABIT_QUERY} from './phone-couple-meals.mjs';
+import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages,selectMealHabitEvidence,MEAL_HABIT_QUERY,mealMemoryMaterials,mealCognitiveContext} from './phone-couple-meals.mjs';
 const today='2026-12-11',now=today+'T12:00:00Z',photo='data:image/jpeg;base64,YQ==';
 const add=(book,meal='breakfast',actor='user',day=today,entry={photo,caption:'餐桌日常'})=>putMeal(book,{day,actor,meal,entry,today,now});
 test('first share earns 5, each day/slot only once, editing/removal cannot farm points',()=>{
@@ -98,4 +98,31 @@ test('older personal food habits retain assistant attribution, ignore unrelated 
  assert.deepEqual(JSON.parse(data[1].content).habitEvidence,evidence);
  assert.match(MEAL_HABIT_QUERY,/忌口/);
  assert.equal(selectMealHabitEvidence(history).length,0);
+});
+
+test('couple shares are searchable cognitive materials with scoped ownership, timestamp and no image inference',()=>{
+ const first=add().book,book=add(first,'lunch','assistant',today,{caption:'今天在家煮面',imagePrompt:'private image style details'}).book;
+ const rows=mealMemoryMaterials(book);
+ assert.equal(rows.length,2);assert.ok(rows.every(r=>r.time===now));assert.match(rows[0].text,/对方分享/);assert.match(rows[1].text,/本人分享.*今天在家煮面/);
+ assert.doesNotMatch(JSON.stringify(rows),/private image style details|base64/);
+ assert.equal(mealMemoryMaterials(removeMeal(book,today,'assistant','lunch')).length,1);
+ assert.equal(mealMemoryMaterials({records:{[mealKey(today,'user','breakfast')]:{photo}}}).length,0);
+ const context=mealCognitiveContext({personalLife:{activity:{name:'刚买菜'}},memory:rows,behaviorHabits:[{text:'经常自炊'}],experienceCandidates:['oversized'],influencePaths:['not needed']});
+ assert.equal(context.personalLife.activity.name,'刚买菜');assert.equal(context.experienceCandidates,undefined);
+ assert.match(buildRoleMealMessages({cognition:context})[0].content,/认知中枢当前资料.*[\s\S]*刚买菜/);
+ const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ assert.match(html,/mealMemoryMaterials\(db.coupleSpaces\?\.\[scope.branchId\]\?\.mealBook\)/);
+ assert.match(html,/core.prepare\(db.cognitiveHub,scope,query,now.toISOString\(\),undefined/);
+});
+
+test('real cognitive core recalls meal share only after share timestamp',async()=>{
+ const {CognitiveCore:core}=await import('./cognitive-core.mjs');
+ const scope={roleId:'r',maskId:'m',branchId:'b'},hub=core.enable(null,scope,true);
+ const book=add(undefined,'lunch','assistant',today,{caption:'今天午餐是荞麦面'}).book;
+ const materials={memory:mealMemoryMaterials(book)},query='今天午餐吃的荞麦面';
+ const after=core.prepare(hub,scope,query,today+'T13:00:00Z',undefined,materials);
+ assert.ok(after.context.memory.some(r=>r.text.includes('荞麦面')));
+ const before=core.prepare(hub,scope,query,today+'T11:00:00Z',undefined,materials);
+ assert.equal(before.context.memory.length,0);
+ assert.equal(core.prepare(hub,{...scope,maskId:'m2',branchId:'b2'},query,now,undefined,{memory:[]}),null);
 });
