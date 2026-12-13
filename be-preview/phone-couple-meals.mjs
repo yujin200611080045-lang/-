@@ -1,3 +1,4 @@
+import {inferMealMask,MEAL_AI_SIZE} from './phone-meal-ai.mjs?v=1';
 // Shared-table records are scoped by the existing role/mask couple space.
 export const meals=[['breakfast','早餐'],['lunch','午餐'],['dinner','晚餐']];
 export const mealActors=['user','assistant'];
@@ -27,7 +28,7 @@ export function normalizeContour(points){
 export function normalizeMeal(value={}){
  const a=value||{};
  return {photo:imageOK(a.photo)?a.photo:'',caption:typeof a.caption==='string'?a.caption.trim().slice(0,300):'',imagePrompt:typeof a.imagePrompt==='string'?a.imagePrompt.trim().slice(0,800):'',
- aspect:n(a.aspect,1,.2,5),contour:JSON.stringify(a.contour)===JSON.stringify(fallbackContour())?[]:normalizeContour(a.contour),cutout:a.cutout!==false,
+ aspect:n(a.aspect,1,.2,5),contourEngine:a.contourEngine==='u2netp'?'u2netp':'',contour:JSON.stringify(a.contour)===JSON.stringify(fallbackContour())?[]:normalizeContour(a.contour),cutout:a.cutout!==false,
  line:choice(a.line,mealLines.map(x=>x[0]),'sticker'),lineColor:/^#[0-9a-f]{6}$/i.test(a.lineColor)?a.lineColor:'#ffffff',
  source:choice(a.source,['user','role-text','role-image'],'user'),time:typeof a.time==='string'?a.time.slice(0,40):''};
 }
@@ -142,11 +143,31 @@ export function suggestMealContour(rgba,w,h,seeds=[]){
  const points=normalizeContour(traceBoundary(best,w,h));
  return points.length?{points,approximate:false}:{points:[],approximate:true};
 }
-export async function analyzeMealPhoto(photo,seeds=[]){
- const img=new Image();img.src=photo;await img.decode();
- const ratio=img.naturalWidth/img.naturalHeight;const scale=160/Math.max(img.naturalWidth,img.naturalHeight),w=Math.max(8,Math.round(img.naturalWidth*scale)),h=Math.max(8,Math.round(img.naturalHeight*scale)),canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
- const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,w,h);
- return {aspect:ratio,...suggestMealContour(ctx.getImageData(0,0,w,h).data,w,h,seeds)};
+// Convert the learned foreground mask into the existing sticker outline format.
+export function mealAiContour(scores,w,h){
+ if(!scores||scores.length!==w*h||w<8||h<8)return [];
+ let min=Infinity,max=-Infinity;for(const v of scores){if(!Number.isFinite(v))return [];min=Math.min(min,v);max=Math.max(max,v)}
+ if(max<.45||max-min<.15)return [];
+ const threshold=min+.45*(max-min),mask=Uint8Array.from(scores,v=>v>=threshold?1:0),seen=new Uint8Array(mask.length);let best=[];
+ for(let i=0;i<mask.length;i++){if(!mask[i]||seen[i])continue;const q=[i];seen[i]=1;
+  for(let j=0;j<q.length;j++){const k=q[j],x=k%w,y=Math.floor(k/w);for(const z of [x>0?k-1:-1,x<w-1?k+1:-1,y>0?k-w:-1,y<h-1?k+w:-1])if(z>=0&&mask[z]&&!seen[z]){seen[z]=1;q.push(z)}}
+  if(q.length>best.length)best=q;
+ }
+ if(best.length<w*h*.025||best.length>w*h*.985)return [];
+ return normalizeContour(traceBoundary(best,w,h));
+}
+export async function analyzeMealPhoto(photo){
+ const img=new Image();img.src=photo;await img.decode();const aspect=img.naturalWidth/img.naturalHeight;
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=MEAL_AI_SIZE;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,MEAL_AI_SIZE,MEAL_AI_SIZE);
+ const pixels=ctx.getImageData(0,0,MEAL_AI_SIZE,MEAL_AI_SIZE).data;
+ try{
+  const alpha=Float32Array.from({length:MEAL_AI_SIZE**2},(_,i)=>pixels[i*4+3]/255);
+  let transparent=0;for(const a of alpha)if(a<.15)transparent++;
+  const scores=transparent>alpha.length*.03?alpha:await inferMealMask(pixels);
+  const points=mealAiContour(scores,MEAL_AI_SIZE,MEAL_AI_SIZE);
+  return {aspect,points,approximate:!points.length,contourEngine:points.length?'u2netp':'',error:points.length?'':'没有可靠的主体轮廓，保留原图'};
+ }catch(e){return {aspect,points:[],approximate:true,contourEngine:'',error:'自动抠图未完成，保留原图；可重新选择照片重试'}}
 }
 let serial=0;
 export function mealPhotoMarkup(value,{editor=false}={}){
@@ -277,7 +298,7 @@ export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove
      const file=result instanceof Blob?result:imageOK(result)?await (await fetch(result)).blob():null;
      if(!file)throw Error('生图未返回图片');
      const photo=await readPhoto(file),analysis=await analyzeMealPhoto(photo);
-     data={...data,photo,aspect:analysis.aspect,contour:analysis.points,cutout:analysis.points.length>0,source:'role-image'};
+     data={...data,photo,aspect:analysis.aspect,contour:analysis.points,contourEngine:analysis.contourEngine,cutout:analysis.points.length>0,source:'role-image'};
     }catch(e){imageError=' · 图片生成失败，保留文字分享'}
    }
    const result=await write(target,'assistant',k,data);announce(roleName+'分享了'+mealLabel(k)+imageError+(result.unlocked.length?' · 解锁成就':''));
@@ -286,44 +307,19 @@ export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove
  function openEditor(target,k,existing){
   if(document.querySelector('dialog.beMealEditor')?.open)return;
   const d=document.createElement('dialog');d.className='phone-panel beMealEditor bePortraitEditor';
-  const a=normalizeMeal(existing),date=target;let busy=false,tracing=false,stroke=null,livePath=null,seedMode='',seeds=[];
-  d.innerHTML='<form><h2>'+mealLabel(k)+' · 分享照片</h2><p class="beMealEditorNote">自动识别饭菜及碗盘外缘，保留贴近照片边缘的主体。不准确时，在错切的区域点「保留」，在多余背景点「去除」，也可手绘外缘。</p><div class="beMealEditorRaw"></div><div class="beMealEditorButtons"><button type="button" data-pick>选择照片</button><button type="button" data-auto>自动轮廓</button><button type="button" data-trace>手绘轮廓</button></div><div class="beMealEditorButtons beMealSeedButtons"><button type="button" data-seed="keep">＋ 保留主体</button><button type="button" data-seed="remove">− 去除背景</button><button type="button" data-clear-seeds>重置标记</button></div><p class="beMealEditorNote" data-seed-hint>选择修边工具后，点击照片上的对应位置。</p><p role="status" aria-live="polite"></p><input type="file" accept="image/*" hidden><label><span><input type="checkbox" name="cutout" style="width:auto"> 仅显示轮廓内照片</span></label><label>轮廓标识线<select name="line">'+mealLines.map(([v,name])=>'<option value="'+v+'">'+name+'</option>').join('')+'</select></label><label>标识线颜色<input type="color" name="lineColor"></label><div class="beMealSwatches">'+['#ffffff','#c4a9ae','#e9a9bf','#b7c9ac','#b9c9e7','#e4c1a0','#a58bc3'].map(c=>'<button type="button" data-meal-color="'+c+'" style="--swatch:'+c+'" aria-label="颜色 '+c+'"></button>').join('')+'</div><label>餐桌留言<textarea name="caption" maxlength="300" rows="2" placeholder="今天的餐桌…"></textarea></label><small>照片墙预览</small><div class="beMealEditorFinal"></div><div class="beMealEditorButtons"><button type="submit">保存分享</button><button type="button" data-close>取消</button></div></form>';
-  const form=d.querySelector('form'),raw=d.querySelector('.beMealEditorRaw'),final=d.querySelector('.beMealEditorFinal'),file=form.querySelector('[type=file]'),info=form.querySelector('[role=status]'),submit=form.querySelector('[type=submit]'),traceBtn=form.querySelector('[data-trace]');
+  const a=normalizeMeal(existing),date=target;let busy=false;
+  d.innerHTML='<form><h2>'+mealLabel(k)+' · 分享照片</h2><p class="beMealEditorNote">选择照片，自动抠出餐食主体，再挑选你喜欢的贴纸边缘。</p><div class="beMealEditorFinal beMealSimplePreview"></div><p role="status" aria-live="polite"></p><input type="file" accept="image/*" hidden><div class="beMealEditorButtons"><button type="button" data-pick>选择照片</button></div><label>轮廓美化<select name="line">'+mealLines.map(([v,name])=>'<option value="'+v+'">'+name+'</option>').join('')+'</select></label><div class="beMealEditorButtons"><button type="submit">保存分享</button><button type="button" data-close>取消</button></div></form>';
+  const form=d.querySelector('form'),final=d.querySelector('.beMealEditorFinal'),file=form.querySelector('[type=file]'),info=form.querySelector('[role=status]'),submit=form.querySelector('[type=submit]'),pick=form.querySelector('[data-pick]');
   const note=s=>info.textContent=s;
-  function draw(){
-   raw.innerHTML=a.photo?mealPhotoMarkup({...a,cutout:true,line:'dash'},{editor:true}):'<div class="beMealEmpty">尚未选择照片</div>';
-   final.innerHTML=a.photo?mealPhotoMarkup(a):'';
-   traceBtn.textContent=tracing?'退出手绘':'手绘轮廓';traceBtn.setAttribute('aria-pressed',String(tracing));raw.classList.toggle('tracing',tracing||!!seedMode);
-   for(const b of form.querySelectorAll('[data-seed]')){b.disabled=!a.photo||busy;b.setAttribute('aria-pressed',String(b.dataset.seed===seedMode))}form.querySelector('[data-clear-seeds]').disabled=!a.photo||busy||!seeds.length;
-   for(const b of [traceBtn,form.querySelector('[data-auto]')])b.disabled=!a.photo||busy;
-   const svg=raw.querySelector('svg');if(!svg)return;
-   for(const seed of seeds){const mark=document.createElementNS('http://www.w3.org/2000/svg','circle');mark.setAttribute('cx',seed.x);mark.setAttribute('cy',seed.y/a.aspect);mark.setAttribute('r',16);mark.setAttribute('fill',seed.keep?'#71dfa2':'#ff8989');mark.setAttribute('fill-opacity','.7');mark.setAttribute('stroke','#fff');mark.setAttribute('stroke-width','1');mark.setAttribute('vector-effect','non-scaling-stroke');svg.append(mark)}
+  function draw(){final.innerHTML=a.photo?mealPhotoMarkup(a):'<div class="beMealEmpty">尚未选择照片</div>';form.elements.line.value=a.line;submit.disabled=busy||!a.photo;pick.disabled=busy;pick.textContent=a.photo?'更换照片':'选择照片';form.elements.line.disabled=busy||!a.photo||!a.contour.length}
+  async function auto(){note('正在本地识别餐食轮廓…');const result=await analyzeMealPhoto(a.photo);a.aspect=result.aspect;a.contour=result.points;a.contourEngine=result.contourEngine;a.cutout=result.points.length>0;note(result.points.length?'已自动抠图 · 选择喜欢的轮廓风格':result.error)}
+  async function lock(task){if(busy)return;busy=true;draw();try{await task()}catch(e){note(e.message)}finally{busy=false;if(d.open)draw()}}
+  pick.onclick=()=>{if(!busy)file.click()};
+  file.onchange=()=>lock(async()=>{const selected=file.files[0];if(!selected)return;try{note('正在读取照片…');const photo=await readPhoto(selected);a.photo=photo;a.contour=[];a.contourEngine='';a.cutout=false;draw();await auto()}finally{file.value=''}});
+  form.elements.line.onchange=e=>{a.line=e.target.value;draw()};
+  form.onsubmit=e=>{e.preventDefault();lock(async()=>{if(!a.photo)throw Error('请先选择照片');const result=await write(date,'user',k,a);d.close();announce(result.points?'已分享，获得 '+result.points+' 积分'+(result.unlocked.length?' · 解锁新成就':''):'分享已保存'+(result.unlocked.length?' · 解锁新成就':''))})};
+  form.querySelector('[data-close]').onclick=()=>{if(!busy)d.close()};d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});(host.closest('#shell')||document.body).append(d);draw();d.showModal();if(a.photo&&a.contourEngine!=='u2netp')lock(auto);
 
-   function coords(e){const b=svg.getBoundingClientRect();return [Math.round(n((e.clientX-b.left)/b.width*1000,0,0,1000)),Math.round(n((e.clientY-b.top)/b.height*1000,0,0,1000))]}
-   svg.onpointerdown=e=>{if(busy||e.button!==0)return;
-    if(seedMode){e.preventDefault();const [x,y]=coords(e);seeds.push({x,y,keep:seedMode==='keep'});if(seeds.length>40)seeds.shift();lock(()=>auto(true));return}
-    if(!tracing)return;e.preventDefault();stroke=[coords(e)];svg.setPointerCapture(e.pointerId);
-    livePath=document.createElementNS('http://www.w3.org/2000/svg','path');livePath.setAttribute('stroke','#ffcc80');livePath.setAttribute('fill','none');livePath.setAttribute('stroke-width','2');livePath.setAttribute('vector-effect','non-scaling-stroke');livePath.setAttribute('stroke-linecap','round');svg.append(livePath)};
-   svg.onpointermove=e=>{if(!stroke)return;e.preventDefault();const p=coords(e),last=stroke.at(-1);if(Math.hypot(p[0]-last[0],p[1]-last[1])<7)return;if(stroke.length>=120)stroke=stroke.filter((_,i)=>i%2===0);stroke.push(p);livePath.setAttribute('d',stroke.map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]/a.aspect).join(' '))};
-   svg.onpointerup=()=>{if(!stroke)return;const points=normalizeContour(stroke);stroke=null;if(points.length){a.contour=points;a.cutout=true;form.elements.cutout.checked=true;tracing=false;seeds=[];note('手绘轮廓已应用。')}else note('请沿食物外缘画一圈再松手。');draw()};
-   svg.onpointercancel=()=>{stroke=null;draw()};
-  }
-  function sync(){for(const el of form.querySelectorAll('[name]')){if(el.type==='checkbox')el.checked=!!a[el.name];else el.value=a[el.name]}draw()}
-  async function auto(refine=false){const result=await analyzeMealPhoto(a.photo,seeds);a.aspect=result.aspect;tracing=false;
-   if(result.points.length){a.contour=result.points;a.cutout=true;note(refine?'已按标记重新识别，可以继续点选修边。':'已沿主体边缘识别，请检查预览。')}
-   else{if(!refine){a.contour=[];a.cutout=false}note('暂未识别出可靠轮廓，保留原图；可以点选主体和背景重新识别，或手绘外缘。')}
-   sync()}
-  async function lock(task){if(busy)return;busy=true;submit.disabled=true;try{await task()}catch(e){note(e.message)}finally{busy=false;submit.disabled=false;if(d.open)draw()}}
-  form.querySelector('[data-pick]').onclick=()=>{if(!busy)file.click()};
-  form.querySelector('[data-auto]').onclick=()=>lock(()=>{seeds=[];seedMode='';return auto()});
-  for(const b of form.querySelectorAll('[data-seed]'))b.onclick=()=>{seedMode=seedMode===b.dataset.seed?'':b.dataset.seed;tracing=false;note(seedMode==='keep'?'点击被误切掉的碗盘或食物。':seedMode==='remove'?'点击需要去掉的背景。':'已退出点选修边。');draw()};
-  form.querySelector('[data-clear-seeds]').onclick=()=>lock(()=>{seeds=[];seedMode='';return auto()});
-  traceBtn.onclick=()=>{seedMode='';tracing=!tracing;note(tracing?'手指沿饭菜外缘拖画一圈，松手即可应用。':'');draw()};
-  file.onchange=()=>lock(async()=>{const selected=file.files[0];if(!selected)return;note('正在处理照片…');const photo=await readPhoto(selected);a.photo=photo;seeds=[];seedMode='';await auto();file.value=''});
-  for(const button of form.querySelectorAll('[data-meal-color]'))button.onclick=()=>{a.lineColor=button.dataset.mealColor;sync()};
-  form.oninput=e=>{const el=e.target;if(!el.name)return;a[el.name]=el.type==='checkbox'?el.checked:el.value;if(el.name!=='caption')draw()};
-  form.onsubmit=e=>{e.preventDefault();lock(async()=>{if(!a.photo)throw Error('请先选择照片');const result=await write(date,'user',k,{...a,caption:form.elements.caption.value});d.close();announce(result.points?'已分享，获得 '+result.points+' 积分'+(result.unlocked.length?' · 解锁新成就':''):'分享已保存'+(result.unlocked.length?' · 解锁新成就':''))})};
-  form.querySelector('[data-close]').onclick=()=>{if(!busy)d.close()};d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});(host.closest('#shell')||document.body).append(d);sync();d.showModal();if(a.photo&&!a.contour.length&&a.cutout)lock(auto);
  }
  for(const [key,current] of wallRefreshes)if(!current.host.isConnected)wallRefreshes.delete(key);
  wallRefreshes.set(scopeKey,{host,render});render();

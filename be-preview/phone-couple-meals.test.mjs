@@ -147,3 +147,15 @@ test('foreground and background correction marks alter the connected boundary',(
  assert.ok(Math.max(...keep.map(p=>p[0]))>Math.max(...base.map(p=>p[0])));
  assert.notDeepEqual(remove,base);
 });
+
+test('AI probability maps preserve frame-touching bowl perimeter and reject uniform masks',async()=>{
+ const {mealAiContour}=await import('./phone-couple-meals.mjs');const w=80,h=96,mask=new Float32Array(w*h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)mask[y*w+x]=((x-40)/48)**2+((y-48)/39)**2<1?.99:.01;
+ const contour=mealAiContour(mask,w,h);assert.ok(contour.length>10);assert.ok(contour.some(([x])=>x===0)&&contour.some(([x])=>x===1000));
+ assert.ok(Math.min(...contour.map(p=>p[1]))<120);assert.deepEqual(mealAiContour(new Float32Array(w*h).fill(.2),w,h),[]);
+ assert.deepEqual(mealAiContour(new Float32Array(w*h).fill(1),w,h),[]);
+});
+test('photo editor only exposes photo selection, outline style and save/cancel; inference starts automatically',()=>{
+ const src=readFileSync(new URL('./phone-couple-meals.mjs',import.meta.url),'utf8'),editor=src.slice(src.indexOf(' function openEditor('));
+ assert.match(editor,/data-pick/);assert.match(editor,/name="line"/);assert.match(editor,/file.onchange=.*await auto\(\)/);assert.doesNotMatch(editor,/data-trace|data-seed|data-auto|name="cutout"|name="lineColor"/);
+});

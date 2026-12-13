@@ -99,3 +99,5 @@
 #shell .beMealEditor .beMealSeedButtons button[data-seed=remove][aria-pressed=true]{background:#f58b8b33;color:#ffb3b3}
 #shell .beMealEditor [role=status]{min-height:1em;margin:6px 0 10px}
 #shell .beMealEditor [data-seed-hint]{margin:3px 0}
+
+.beMealSimplePreview{min-height:160px;padding:14px 10px}.beMealSimplePreview .beMealPhoto{width:100%;max-height:300px;overflow:visible}
