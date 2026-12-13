@@ -45,3 +45,14 @@ test('legacy unclassified offline event remains in audit, not fresh reflection o
  assert.equal(core.reflectionPlan(hub,scope,true),null);
  assert.equal(core.offlineContext(hub,scope,'私下想法',b,{}).recentSituations.length,0);
 });
+
+test('ongoing meeting uses scene time, new meeting and intervening online events use real time',()=>{
+ let hub=core.enable(null,scope,true);
+ hub=core.commit(hub,scope,offline('chapter'),delta);
+ const later='2026-12-02T00:00:00Z';
+ assert.equal(core.offlineContext(hub,scope,'继续',later,{}, {sceneChapterIds:['chapter']}).time.elapsedMinutes,0);
+ assert.equal(core.offlineContext(hub,scope,'过了30分钟',later,{}, {sceneChapterIds:['chapter'],sceneElapsedMinutes:30}).time.elapsedMinutes,30);
+ assert.ok(core.offlineContext(hub,scope,'新见面',later,{}, {sceneChapterIds:[]}).time.elapsedMinutes>0);
+ hub=core.commit(hub,scope,chat,{event_update:{importance:35,closed:true}});
+ assert.ok(core.offlineContext(hub,scope,'继续',later,{}, {sceneChapterIds:['chapter']}).time.elapsedMinutes>0);
+});

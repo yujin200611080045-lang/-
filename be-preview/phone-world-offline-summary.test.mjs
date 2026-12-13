@@ -33,3 +33,26 @@ test('20 complete rounds counted, worldbook included, source-bound summaries and
  const incomplete={messages:[...messages.slice(0,38),{role:'user',content:'输入'},{role:'assistant',id:'trunc',content:'截断',truncated:true}],summaries:[],remembered:[]};
  assert.equal(offline.offlineSummaryBatch(incomplete),null);
 });
+
+test('meeting tail batches are source-bound and never cross a closed scene',()=>{
+ let thread={messages:messages.slice(0,42),remembered:[],summaries:[]};
+ thread=offline.offlineCloseScene(thread,'first','2026-12-12');
+ assert.equal(offline.offlineActiveMessages(thread).length,0);
+ let batch=offline.offlineSummaryBatch(thread,{closedOnly:true});
+ assert.equal(batch.length,20);
+ thread.summaries.push({sourceIds:batch.map(r=>r.id),text:'第一组'});
+ batch=offline.offlineSummaryBatch(thread,{closedOnly:true});
+ assert.equal(batch.length,1);assert.equal(batch[0].id,'offline:a20');
+ assert.equal(JSON.parse(offline.offlineSummaryMessages(batch)[1].content).待整理的剩余轮次.length,1);
+ thread.summaries.push({sourceIds:batch.map(r=>r.id),text:'尾段'});
+ thread.messages=[...thread.messages,...messages.slice(42,46)];
+ assert.equal(offline.offlineSummaryProgress(thread).endedPending,0);
+ assert.equal(offline.offlineSummaryBatch(thread),null);
+ thread=offline.offlineCloseScene(thread,'second','2026-12-13');
+ assert.equal(offline.offlineSummaryBatch(thread).length,2);
+ assert.equal(offline.offlineThread({a:thread},'a').summaries.length,2);
+ assert.equal(offline.offlineChangeSceneEnds(thread,1,true)[0].endIndex,41);
+ assert.equal(offline.clearOfflineHistory(thread,true).sceneEnds.length,0);
+ assert.equal(offline.offlineExplicitElapsed([{role:'user',content:'（过了30分钟）'}]),30);
+ assert.equal(offline.offlineExplicitElapsed([{role:'user',content:'我说30分钟后回来'}]),0);
+});

@@ -366,9 +366,10 @@ export function budgetChatHistory(history,query,profile){
 }
 
 export const CognitiveContextBuilder={
- build(branch,query,when,{persona,relationship,memory=[],budgetProfile,clock}={}){
+ build(branch,query,when,{persona,relationship,memory=[],budgetProfile,clock,offlineElapsedMinutes}={}){
   const {state}=branch;
   const time={...TimeEngine.at(state,when,branch.settings.emotionHalfLife),evolutionVersion:branch.settings.evolutionVersion,motivationHalfLife:MOTIVATION_HALF_LIFE,latentHalfLife:LATENT_HALF_LIFE};
+  if(Number.isFinite(offlineElapsedMinutes)&&offlineElapsedMinutes>=0){time.elapsedMinutes=offlineElapsedMinutes;time.sceneTime=true}
   const current=TimeEngine.evolve(withBaselines(state,branch.initialization),time);
   const pending=state.unresolved.slice(-4).map(id=>{
    const first=state.initialEvents.find(row=>row.id===id);
@@ -888,14 +889,21 @@ export const CognitiveCore={
  replayContext(hub,scope,query,when,materials){
   const context=CognitiveContextBuilder.build(StateStore.read(hub,scope),query,when,materials);const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
  },
- offlineContext(hub,scope,query,when,materials,{historical=false,chapterId}={}){
-  if(!historical)return this.replayContext(hub,scope,query,when,materials);
+ offlineContext(hub,scope,query,when,materials,{historical=false,chapterId,sceneChapterIds=[],sceneElapsedMinutes=0}={}){
+  const sceneMaterials=branch=>{
+   const eventById=new Map(branch.events.map(e=>[e.id,e]));
+   const last=branch.history.findLast(r=>!r.invalidated&&!r.discarded&&eventById.get(r.eventId)?.source!=='reflection');
+   const event=last&&eventById.get(last.eventId);
+   // Do not translate a pause in reading or typing into scene time. A different online encounter still uses ordinary time.
+   return event?.source==='offline'&&sceneChapterIds.includes(event.offlineChapterId)?{...materials,offlineElapsedMinutes:sceneElapsedMinutes}:materials;
+  };
+  if(!historical)return this.replayContext(hub,scope,query,when,sceneMaterials(StateStore.read(hub,scope)));
   const branch=StateStore.read(hub,scope),cutoff=Date.parse(when),byId=new Map(branch.events.map(e=>[e.id,e]));
   const first=chapterId?branch.history.findIndex(r=>!r.invalidated&&r.offlineChapterId===chapterId):-1;
   const history=branch.history.filter((r,i)=>(first<0||i<first)&&Date.parse(byId.get(r.eventId)?.time)<=cutoff);
   const initialization=branch.initialization&&Date.parse(branch.initialization.time)<=cutoff?branch.initialization:undefined;
   const state=rebuildCognitiveState(branch,history,initialization??null),past={...branch,history,initialization,state};
-  return this.replayContext(StateStore.write(hub,scope,past),scope,query,when,materials);
+  return this.replayContext(StateStore.write(hub,scope,past),scope,query,when,sceneMaterials(past));
  },
  invalidateOffline(hub,scope,chapterIds,time=new Date().toISOString()){
   const branch=StateStore.read(hub,scope),next=invalidateOfflineBranch(branch,chapterIds,time);
