@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createImageService,imageEndpoints,installMealImageBridge} from './phone-image-api.mjs';
+import {createImageService,imageEndpoints,installMealImageBridge,DEFAULT_IMAGE_STYLE_PROMPT,buildImagePrompt,normalizeImageConfig} from './phone-image-api.mjs';
 const storage=()=>{const m=new Map();return {getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)}};
 const config={enabled:true,url:'https://api.example.com/v1',key:'private',model:'image-model',size:'1024x1024',format:'auto'};
 const png=Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0]);
@@ -24,7 +24,7 @@ test('lists models and generates base64 using independent key and standard paylo
  service.save(config);assert.deepEqual(await service.listModels(),['a','z']);
  const target={};installMealImageBridge(target,service);
  const blob=await target.__beGenerateMealImage({prompt:'meal photo'});assert.equal(blob.type,'image/png');
- assert.deepEqual(JSON.parse(calls[1].options.body),{model:'image-model',prompt:'meal photo',n:1,size:'1024x1024'});
+ assert.deepEqual(JSON.parse(calls[1].options.body),{model:'image-model',prompt:'meal photo\n\n【画面风格】\n'+DEFAULT_IMAGE_STYLE_PROMPT,n:1,size:'1024x1024'});
  assert.equal(calls[1].options.headers.Authorization,'Bearer private');assert.equal(calls[1].options.credentials,'omit');
 });
 test('downloads returned image without sending API key to image host',async()=>{
@@ -39,4 +39,27 @@ test('errors do not expose provider bodies or accept nonimages',async()=>{
  await assert.rejects(service.generate('photo',config),{message:'服务返回 HTTP 401，请检查接口、密钥、模型或额度'});
  service=createImageService({storage:storage(),fetcher:async()=>new Response(JSON.stringify({data:[{b64_json:'aGVsbG8='}]}))});
  await assert.rejects(service.generate('photo',config),/有效的 PNG/);
+});
+
+test('legacy config gets default realistic photographic style, custom and intentionally empty styles persist',()=>{
+ const db=storage(),service=createImageService({accountId:'a',storage:db});
+ service.save(config);
+ assert.equal(service.getConfig().stylePrompt,DEFAULT_IMAGE_STYLE_PROMPT);
+ service.save({...config,stylePrompt:'阴天手机随手拍'});
+ assert.equal(createImageService({accountId:'a',storage:db}).getConfig().stylePrompt,'阴天手机随手拍');
+ service.save({...config,stylePrompt:''});
+ assert.equal(createImageService({accountId:'a',storage:db}).getConfig().stylePrompt,'');
+ assert.equal(buildImagePrompt('一盘面',''),'一盘面');
+ assert.throws(()=>buildImagePrompt('','custom'),/缺少生图提示词/);
+ assert.equal(normalizeImageConfig({stylePrompt:'x'.repeat(5000)}).stylePrompt.length,4000);
+});
+test('actual generation applies saved style or unsaved testing draft without losing scene',async()=>{
+ const calls=[],service=createImageService({storage:storage(),fetcher:async(_,opt)=>{calls.push(JSON.parse(opt.body).prompt);return new Response(png,{headers:{'content-type':'image/png'}})}});
+ service.save({...config,stylePrompt:'日常自然光'});
+ const bridge={};installMealImageBridge(bridge,service);
+ await bridge.__beGenerateMealImage({prompt:'草莓放在陶瓷碗里'});
+ await service.generate('一杯茶',{...config,stylePrompt:'柔和的胶片质感'});
+ await service.generate('白瓷杯',{...config,stylePrompt:''});
+ assert.deepEqual(calls,['草莓放在陶瓷碗里\n\n【画面风格】\n日常自然光','一杯茶\n\n【画面风格】\n柔和的胶片质感','白瓷杯']);
+ assert.equal(service.getConfig().stylePrompt,'日常自然光');
 });

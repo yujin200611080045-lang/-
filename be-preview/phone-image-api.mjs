@@ -1,10 +1,19 @@
 // Account-local image credentials, deliberately separate from synced phone state.
-const defaults={enabled:false,url:'',key:'',model:'',size:'1024x1024',format:'auto'};
+// Global photographic direction, independent of each role's scene description.
+export const DEFAULT_IMAGE_STYLE_PROMPT='自然真实的日常生活摄影，像普通人用手机随手拍下的一张照片，而不是商业广告或精修写真。以画面描述为准，保留生活场景本来的细节、物品形态与人物特征；如果画面中有人物，呈现真实人像、自然的皮肤纹理、表情与姿态，不刻意摆拍。使用现场自然光或普通室内照明，色彩自然，保留恰当的阴影和曝光变化，构图随意但合理，可有日常生活痕迹。食物与物品具有真实质感，不刻意布景，不凭空添加人物、文字或无关物品。避免动漫、插画、3D渲染、塑料质感、过度磨皮、夸张滤镜和过强的电影感。';
+export const IMAGE_STYLE_PROMPT_LIMIT=4000;
+const defaults={enabled:false,url:'',key:'',model:'',size:'1024x1024',format:'auto',stylePrompt:DEFAULT_IMAGE_STYLE_PROMPT};
 const sizes=['1024x1024','1024x1536','1536x1024','512x512','256x256','1792x1024','1024x1792','auto'];
 const formats=['auto','b64_json','url'];
 const MAX_IMAGE=20*1024*1024;
 export function normalizeImageConfig(input={}){
- return {enabled:input.enabled===true,url:String(input.url||'').trim(),key:String(input.key||'').trim(),model:String(input.model||'').trim(),size:sizes.includes(input.size)?input.size:defaults.size,format:formats.includes(input.format)?input.format:'auto'};
+ return {enabled:input.enabled===true,url:String(input.url||'').trim(),key:String(input.key||'').trim(),model:String(input.model||'').trim(),size:sizes.includes(input.size)?input.size:defaults.size,format:formats.includes(input.format)?input.format:'auto',stylePrompt:typeof input.stylePrompt==='string'?input.stylePrompt.slice(0,IMAGE_STYLE_PROMPT_LIMIT):DEFAULT_IMAGE_STYLE_PROMPT};
+}
+export function buildImagePrompt(scene,stylePrompt=DEFAULT_IMAGE_STYLE_PROMPT){
+ const description=String(scene||'').trim();
+ if(!description)throw Error('缺少生图提示词');
+ const style=String(stylePrompt||'').trim();
+ return style?description+'\n\n【画面风格】\n'+style:description;
 }
 export function imageEndpoints(raw){
  let u;try{u=new URL(raw)}catch{throw Error('请输入完整的 HTTPS API 地址')}
@@ -54,8 +63,7 @@ export function createImageService({accountId,storage=globalThis.localStorage,fe
  }
  async function generate(prompt,input=config){
   const c=normalizeImageConfig(input),ep=validate(c);
-  if(!String(prompt||'').trim())throw Error('缺少生图提示词');
-  const payload={model:c.model,prompt:String(prompt).trim(),n:1,size:c.size};
+  const payload={model:c.model,prompt:buildImagePrompt(prompt,c.stylePrompt),n:1,size:c.size};
   if(c.format!=='auto')payload.response_format=c.format;
   const result=await request(ep.generation,{method:'POST',headers:{...auth(c),'Content-Type':'application/json'},body:JSON.stringify(payload)},async r=>{
    if(/^image\//i.test(r.headers.get('content-type')||''))return imageBlob(new Uint8Array(await r.arrayBuffer()));
