@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages} from './phone-couple-meals.mjs';
+import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages,selectMealHabitEvidence,MEAL_HABIT_QUERY} from './phone-couple-meals.mjs';
 const today='2026-12-11',now=today+'T12:00:00Z',photo='data:image/jpeg;base64,YQ==';
 const add=(book,meal='breakfast',actor='user',day=today,entry={photo,caption:'餐桌日常'})=>putMeal(book,{day,actor,meal,entry,today,now});
 test('first share earns 5, each day/slot only once, editing/removal cannot farm points',()=>{
@@ -86,4 +86,16 @@ test('meal scene uses character-specific living conditions and world, not a fixe
  const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
  assert.match(html,/api.buildRoleMealMessages/);
  assert.match(html,/orderedWorldBookEntries\(db.sharedWorldBook\?\?\[\],c.worldBook\),query\)/);
+});
+
+test('older personal food habits retain assistant attribution, ignore unrelated preference and user-only statement',()=>{
+ const history=[{role:'user',content:'我喜欢吃甜点'},{role:'assistant',content:'我不吃香菜，平时自己做饭。',time:'2026-12-01'},{role:'user',content:'你平时喜欢喝什么？'},{role:'assistant',content:'我喜欢冰美式。',time:'2026-12-02'},{role:'assistant',content:'我喜欢这首歌。'},{role:'user',content:'我喜欢喝牛奶'},{role:'assistant',content:'知道了。'}];
+ const evidence=selectMealHabitEvidence(history,{excludeRecent:0});
+ assert.equal(evidence.length,2);assert.equal(evidence[0].roleReply,'我不吃香菜，平时自己做饭。');assert.equal(evidence[1].roleReply,'我喜欢冰美式。');assert.equal(evidence[1].question,'你平时喜欢喝什么？');
+ const data=buildRoleMealMessages({habitEvidence:evidence});
+ assert.match(data[0].content,/不能把对方爱吃的食物误当成本人偏好/);
+ assert.match(data[0].content,/一次吃过某样食物不等于喜欢/);
+ assert.deepEqual(JSON.parse(data[1].content).habitEvidence,evidence);
+ assert.match(MEAL_HABIT_QUERY,/忌口/);
+ assert.equal(selectMealHabitEvidence(history).length,0);
 });
