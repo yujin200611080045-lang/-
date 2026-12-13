@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {selectSummaries,editSummary,summaryId,summaryExcerpt} from './memory-summary.mjs';
+import {selectSummaries,editSummary,summaryId,summaryExcerpt,memoryRanges} from './memory-summary.mjs';
 import {archivedMemory,rankMemory} from './cognitive-memory.mjs';
 import {CognitiveCore as C,StateStore as S} from './cognitive-core.mjs';
 const entries=Array.from({length:60},(_,i)=>({start:i*2,end:i*2+2,text:i===0?'早年的陶瓷雕塑经历':'普通散步 '+i,pinned:i===1}));
@@ -10,6 +10,11 @@ assert.ok(chosen.length<=10);
 assert.ok(summaryExcerpt('普通文字'.repeat(200)+'陶瓷雕塑', '陶瓷雕塑',180).includes('陶瓷雕塑'));
 const edited=editSummary(entries,summaryId(entries[0]),{text:'修改后的经历',editedAt:'2026-12-11',pinned:true});
 assert.equal(edited[0].end,2);assert.equal(edited[0].userEdited,true);assert.equal(entries[0].text,'早年的陶瓷雕塑经历');
+assert.throws(()=>editSummary(edited,summaryId(entries[0]),{delete:true,expectedText:entries[0].text}),/已变化/);
+const deleted=editSummary(edited,summaryId(edited[0]),{delete:true,expectedText:edited[0].text});
+assert.equal(deleted.length,59);assert.equal(entries.length,60);
+assert.equal(memoryRanges([{role:'user'},{role:'assistant'}],edited.slice(0,1)).available.length,0);
+assert.deepEqual(memoryRanges([{role:'user'},{role:'assistant'}],deleted).available,[0,1]);
 const t='2026-12-11T00:00:00Z',scope={roleId:'r',maskId:'m',branchId:'b'};
 let h=C.enable(null,scope,true);
 const branch=S.read(h,scope);

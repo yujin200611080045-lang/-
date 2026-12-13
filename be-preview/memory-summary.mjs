@@ -79,7 +79,10 @@ export function selectSummaries(entries,query,{max=10,budget=12000}={}){
 }
 export function editSummary(entries,id,patch){
  const i=entries.findIndex(r=>summaryId(r)===id);if(i<0)throw Error('记忆已变化，请重新打开');
- const old=entries[i],next={...old};
+ const old=entries[i];
+ if(typeof patch.expectedText==='string'&&old.text!==patch.expectedText)throw Error('记忆已变化，请重新打开');
+ if(patch.delete===true)return entries.filter((_,j)=>j!==i);
+ const next={...old};
  if(typeof patch.pinned==='boolean')next.pinned=patch.pinned;
  if(typeof patch.text==='string'){const value=patch.text.trim();if(!value||value.length>50000)throw Error('请输入有效记忆正文（最多50000字）');next.text=value;next.editedAt=patch.editedAt;next.userEdited=true}
  return entries.map((r,j)=>j===i?next:r);

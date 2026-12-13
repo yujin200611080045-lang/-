@@ -1,4 +1,4 @@
-import {rankSummaryText,summaryExcerpt} from './memory-summary.mjs?v=4';
+import {rankSummaryText,summaryExcerpt} from './memory-summary.mjs?v=5';
 // Offline transcripts remain independent; cross-mode memory is scoped to one person and identity.
 export const DEFAULT_OFFLINE_RANGE=Object.freeze({min:800,max:1500});
 export function validateOfflineRange(min,max){
@@ -9,7 +9,7 @@ export function offlineThread(threads,roleId){
  const t=threads&&Object.hasOwn(threads,roleId)?threads[roleId]:null;
  let range;try{range=validateOfflineRange(t?.range?.min,t?.range?.max)}catch{range={...DEFAULT_OFFLINE_RANGE}}
  const messages=Array.isArray(t?.messages)?t.messages.filter(r=>r&&['user','assistant'].includes(r.role)&&typeof r.content==='string'):[];
- return {range,presetId:typeof t?.presetId==='string'?t.presetId:'builtin-natural',messages,sceneEnds:offlineSceneEnds({...t,messages}),sceneStateError:typeof t?.sceneStateError==="string"?t.sceneStateError.slice(0,500):"",cognitionError:typeof t?.cognitionError==="string"?t.cognitionError.slice(0,500):"",summaryAutoPaused:t?.summaryAutoPaused===true,summaryError:typeof t?.summaryError==="string"?t.summaryError.slice(0,500):"",remembered:normalizeOfflineMemory(t?.remembered),summaries:normalizeOfflineSummaries(t?.summaries).filter(r=>!offlineSummaryFailure(r.text)),summaryRetryGroups:offlineSummaryRetryGroups({...t,messages})};
+ return {range,presetId:typeof t?.presetId==='string'?t.presetId:'builtin-natural',messages,sceneEnds:offlineSceneEnds({...t,messages}),sceneStateError:typeof t?.sceneStateError==="string"?t.sceneStateError.slice(0,500):"",cognitionError:typeof t?.cognitionError==="string"?t.cognitionError.slice(0,500):"",summaryAutoPaused:t?.summaryAutoPaused===true,summaryError:typeof t?.summaryError==="string"?t.summaryError.slice(0,500):"",remembered:normalizeOfflineMemory(t?.remembered),summaries:normalizeOfflineSummaries(t?.summaries).filter(r=>!offlineSummaryFailure(r.text)),summaryRetryGroups:offlineSummaryRetryGroups({...t,messages}),summaryManualGroups:offlineSummaryManualGroups({...t,messages})};
 }
 // A meeting boundary is stored separately from manuscript text. End indexes are exclusive.
 export function offlineSceneEnds(thread){
@@ -60,7 +60,7 @@ export function offlineExperienceArchive(thread){
  return [...merged.values()];
 }
 export function clearOfflineHistory(thread,remember){
- return {...thread,messages:[],sceneEnds:[],summaryAutoPaused:false,summaryError:"",cognitionError:"",sceneStateError:"",remembered:remember?offlineExperienceArchive(thread):[],summaries:remember?validOfflineSummaries(thread):[],summaryRetryGroups:remember?offlineSummaryRetryGroups(thread):[]};
+ return {...thread,messages:[],sceneEnds:[],summaryAutoPaused:false,summaryError:"",cognitionError:"",sceneStateError:"",remembered:remember?offlineExperienceArchive(thread):[],summaries:remember?validOfflineSummaries(thread):[],summaryRetryGroups:remember?offlineSummaryRetryGroups(thread):[],summaryManualGroups:[]};
 }
 export const OFFLINE_SUMMARY_ROUNDS=20;
 function normalizeOfflineSummaries(rows){
@@ -132,15 +132,42 @@ export function validOfflineSummaries(thread){
  const ids=new Set([...(thread.remembered??[]).map(r=>r.id),...offlineSummaryRounds(thread).map(r=>r.id)]);
  return normalizeOfflineSummaries(thread.summaries).filter(r=>!offlineSummaryFailure(r.text)&&r.sourceIds.every(id=>ids.has(id)));
 }
-export function offlineSummaryBatch(thread,{closedOnly=false}={}){
- const rows=offlineSummaryRounds(thread),covered=new Set(validOfflineSummaries(thread).flatMap(r=>r.sourceIds)),closed=offlineActiveStart(thread);
+// Explicitly deleted summaries remain absent until the player requests a new summary.
+export function offlineSummaryManualGroups(thread){
+ if(!Array.isArray(thread?.summaryManualGroups)||!thread.summaryManualGroups.length)return [];
+ const sources=new Set(offlineSummaryRounds(thread??{}).map(r=>r.id)),covered=new Set(validOfflineSummaries(thread??{}).flatMap(r=>r.sourceIds)),seen=new Set();
+ return (Array.isArray(thread?.summaryManualGroups)?thread.summaryManualGroups:[]).flatMap(group=>{
+  if(!Array.isArray(group))return [];
+  const ids=[...new Set(group)].filter(id=>sources.has(id)&&!covered.has(id)&&!seen.has(id)).slice(0,OFFLINE_SUMMARY_ROUNDS);
+  ids.forEach(id=>seen.add(id));return ids.length?[ids]:[];
+ });
+}
+export function changeOfflineSummary(thread,expected,action,text,editedAt=new Date().toISOString()){
+ const summaries=validOfflineSummaries(thread);
+ const index=summaries.findIndex(r=>r===expected||JSON.stringify(r.sourceIds)===JSON.stringify(expected?.sourceIds)&&r.text===expected?.text&&r.createdAt===expected?.createdAt&&r.editedAt===expected?.editedAt);
+ if(index<0)throw Error('总结已变化，请重新打开');
+ const row=summaries[index];
+ if(action==='edit'){
+  if(typeof text!=='string'||!text.trim()||text.length>50000)throw Error('请输入有效总结正文（最多50000字符）');
+  if(offlineSummaryFailure(text))throw Error('无法将失败回复保存为记忆总结');
+  return {...thread,summaries:summaries.map((r,i)=>i===index?{...r,text:text.trim(),userEdited:true,editedAt}:r)};
+ }
+ if(action!=='delete')throw Error('未知总结操作');
+ const next={...thread,summaries:summaries.filter((_,i)=>i!==index),summaryManualGroups:[...offlineSummaryManualGroups(thread),row.sourceIds]};
+ return {...next,summaryManualGroups:offlineSummaryManualGroups(next)};
+}
+export function offlineSummaryBatch(thread,{closedOnly=false,includeDeleted=!closedOnly}={}){
+ const rows=offlineSummaryRounds(thread),covered=new Set(validOfflineSummaries(thread).flatMap(r=>r.sourceIds)),closed=offlineActiveStart(thread),manualGroups=offlineSummaryManualGroups(thread);
+ const held=new Set(manualGroups.flat());
  // A previously failed batch is immediately retryable, including short active-scene
  // tails; preserve its original boundaries and never cross a meeting boundary.
- for(const group of offlineSummaryRetryGroups(thread)){
-  const requested=new Set(group),eligible=rows.filter(r=>requested.has(r.id)&&!covered.has(r.id)&&(!closedOnly||r.endIndex<=closed));
+ for(const group of [...offlineSummaryRetryGroups(thread),...(includeDeleted?manualGroups:[])]){
+  const requested=new Set(group),eligible=rows.filter(r=>requested.has(r.id)&&!covered.has(r.id)&&(includeDeleted||!held.has(r.id))&&(!closedOnly||r.endIndex<=closed));
   if(eligible.length)return eligible.filter(r=>r.start===eligible[0].start).slice(0,OFFLINE_SUMMARY_ROUNDS);
  }
  let batch=[],start=-1;
+ // Held ranges are not included in automatic batches.
+ if(!includeDeleted)held.forEach(id=>covered.add(id));
  for(const row of rows){
   if(start!==row.start||covered.has(row.id)){if(batch.length&&batch[0].endIndex<=closed)return batch;batch=[];start=row.start}
   if(covered.has(row.id)||closedOnly&&row.endIndex>closed)continue;
@@ -150,7 +177,8 @@ export function offlineSummaryBatch(thread,{closedOnly=false}={}){
 }
 export function offlineSummaryProgress(thread){
  const covered=new Set(validOfflineSummaries(thread).flatMap(r=>r.sourceIds)),closed=offlineActiveStart(thread),pending=offlineSummaryRounds(thread).filter(r=>!covered.has(r.id));
- return {saved:validOfflineSummaries(thread).length,pending:pending.length,endedPending:pending.filter(r=>r.endIndex<=closed).length};
+ const held=new Set(offlineSummaryManualGroups(thread).flat());
+ return {saved:validOfflineSummaries(thread).length,pending:pending.length,manualPending:held.size,endedPending:pending.filter(r=>r.endIndex<=closed&&!held.has(r.id)).length};
 }
 // Revoke every later derived summary on an edit/reroll/delete, but keep prior archived summaries.
 export function invalidateOfflineSummaries(thread,index){

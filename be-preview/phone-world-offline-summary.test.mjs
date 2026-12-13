@@ -88,3 +88,33 @@ test('reject returned refusals, restore exact legacy batches and never use inval
  assert.equal(offline.offlineSummaryRepairProgress(archived).missing,1);
  assert.equal(offline.offlineSummaryBatch(archived),null);
 });
+
+test('editing a summary keeps its source range; deleting holds just that range for explicit re-summary',()=>{
+ const original={sourceIds:['offline:a0','offline:a1'],text:'初次散步。',createdAt:'2026-12-12',worldBookTitles:['公园']};
+ const other={sourceIds:['offline:a2'],text:'随后散步。'};
+ const thread={messages:messages.slice(0,8),summaries:[original,other]};
+ const edited=offline.changeOfflineSummary(thread,original,'edit','修订后的散步。','2026-12-13');
+ assert.equal(edited.summaries[0].text,'修订后的散步。');assert.equal(edited.summaries[0].userEdited,true);
+ assert.deepEqual(edited.summaries[0].sourceIds,original.sourceIds);
+ assert.deepEqual(edited.summaries[0].worldBookTitles,original.worldBookTitles);
+ assert.equal(edited.messages,thread.messages);
+ assert.throws(()=>offline.changeOfflineSummary(edited,original,'delete'),/已变化/);
+ assert.throws(()=>offline.changeOfflineSummary(edited,edited.summaries[0],'edit','   '));
+ const deleted=offline.changeOfflineSummary(edited,edited.summaries[0],'delete');
+ assert.deepEqual(deleted.summaries,[other]);assert.equal(deleted.messages,thread.messages);
+ assert.equal(offline.offlineSummaryProgress(deleted).manualPending,2);
+ assert.equal(offline.offlineSummaryProgress(deleted).pending,3);
+ assert.equal(offline.offlineSummaryBatch(deleted,{includeDeleted:false}),null);
+ assert.deepEqual(offline.offlineSummaryBatch(deleted).map(r=>r.id),original.sourceIds);
+ assert.doesNotMatch(offline.offlineSummaryBlock(deleted,'散步'),/修订后的散步/);
+ const reopened=offline.offlineThread({r:deleted},'r');
+ assert.equal(offline.offlineSummaryBatch(reopened,{includeDeleted:false}),null);
+ const grown={...reopened,messages:messages};
+ assert.equal(offline.offlineSummaryBatch(grown,{includeDeleted:false})[0].id,'offline:a3');
+ const closed=offline.offlineCloseScene(reopened,'end','2026-12-13');
+ assert.equal(offline.offlineSummaryProgress(closed).endedPending,1);
+ assert.equal(offline.offlineSummaryBatch(closed,{closedOnly:true})[0].id,'offline:a3');
+ const archived={messages:[],remembered:[{id:'offline:a0',text:'旧摘录',source:'offline'}],summaries:[{sourceIds:['offline:a0'],text:'旧总结'}]};
+ const dropped=offline.changeOfflineSummary(archived,archived.summaries[0],'delete');
+ assert.equal(dropped.summaries.length,0);assert.equal(offline.offlineSummaryBatch(dropped),null);assert.equal(dropped.remembered,archived.remembered);
+});
