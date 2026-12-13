@@ -228,7 +228,7 @@ console.log('PASS: character rules apply across presets; character speech and au
 
 // Offline behavior explanations are not pre-decisions, and only accepted role excerpts can support them.
 const behaviorApi=await import('./phone-offline.mjs');
-const behaviorTrace={action:'continue-own-activity',intention:'读完一页',reason:'想完成正在做的事',motives:['阅读','不存在'],deferred:['交谈','阅读'],quote:'他翻过一页。'};
+const behaviorTrace={action:'continue-scene',intention:'读完一页',reason:'想完成正在做的事',motives:['阅读','不存在'],deferred:['交谈','阅读'],quote:'他翻过一页。'};
 const behaviorChapter={content:'他翻过一页。',sceneState:{current:'阅读',behavior:behaviorTrace}};
 const behaviorObserved=[{actor:'role',text:'他翻过一页。'}],behaviorContext={motivation:[{label:'阅读'},{label:'交谈'}]};
 assert.deepEqual(behaviorApi.offlineBehaviorReview(behaviorChapter,behaviorObserved,behaviorContext),{...behaviorTrace,motives:['阅读'],deferred:['交谈'],status:'quoted-self-report'});
@@ -240,6 +240,20 @@ assert.match(behaviorPrompt,/【认知与行动】/);assert.match(behaviorPrompt
 assert.doesNotMatch(offlinePrompt({messages})[0].content,/【认知与行动】/);
 assert.doesNotMatch(offlinePrompt({messages:[{role:'assistant',content:behaviorChapter.content,sceneState:behaviorChapter.sceneState}],cognition:behaviorContext})[0].content,/读完一页/);
 const behaviorResult='【标题】\n雨\n【题头】\n下雨。\n【正文】\n他翻过一页。\n【场景状态】\n'+JSON.stringify(behaviorChapter.sceneState);
-assert.equal(offlineResult(behaviorResult,DEFAULT_OFFLINE_RANGE,'stop',{commitCognition:true}).sceneState.behavior.action,'continue-own-activity');
+assert.equal(offlineResult(behaviorResult,DEFAULT_OFFLINE_RANGE,'stop',{commitCognition:true}).sceneState.behavior.action,'continue-scene');
 assert.equal(offlineResult(behaviorResult,DEFAULT_OFFLINE_RANGE,'stop').sceneState.behavior,undefined);
 console.log('PASS: action-oriented context, source-bound behavioral self-report, no feedback into future story prompts');
+
+// Offline is co-present narrative; independent online life must not run alongside the scene.
+const lifeContext={personalLife:{activity:{name:'独立线上活动哨兵'},plans:[{text:'独立线上计划哨兵'}]},motivation:[{label:'休息'}],emotion:[{label:'平静'}]};
+assert.deepEqual(offlineCognition(lifeContext),{motivation:lifeContext.motivation,emotion:lifeContext.emotion});
+for(const preset of [...builtins,custom]){
+ const prompt=offlinePrompt({preset,cognition:lifeContext,commitCognition:true,messages,exampleRandom:()=>0})[0].content;
+ assert.doesNotMatch(prompt,/独立线上活动哨兵|独立线上计划哨兵|personalLife/);
+ assert.match(prompt,/线下以当前共同相处的场景为主/);
+ assert.match(prompt,/不主动切离共同场景去另写独处日常/);
+ assert.match(prompt,/不必持续对话或制造亲密互动/);
+}
+assert.match(offlinePrompt({messages})[0].content,/不主动切离共同场景/);
+assert.equal(behaviorApi.offlineBehaviorReview({...behaviorChapter,sceneState:{...behaviorChapter.sceneState,behavior:{...behaviorTrace,action:'continue-own-activity'}}},behaviorObserved,behaviorContext).status,'quoted-self-report');
+console.log('PASS: shared scene boundaries across presets, no independent online-life injection, old trace compatibility');
