@@ -225,3 +225,21 @@ for(const preset of builtins){
 }
 assert.doesNotMatch(offlinePrompt({})[0].content,/【人物原始对话示例/);
 console.log('PASS: character rules apply across presets; character speech and author prose have independent roles');
+
+// Offline behavior explanations are not pre-decisions, and only accepted role excerpts can support them.
+const behaviorApi=await import('./phone-offline.mjs');
+const behaviorTrace={action:'continue-own-activity',intention:'读完一页',reason:'想完成正在做的事',motives:['阅读','不存在'],deferred:['交谈','阅读'],quote:'他翻过一页。'};
+const behaviorChapter={content:'他翻过一页。',sceneState:{current:'阅读',behavior:behaviorTrace}};
+const behaviorObserved=[{actor:'role',text:'他翻过一页。'}],behaviorContext={motivation:[{label:'阅读'},{label:'交谈'}]};
+assert.deepEqual(behaviorApi.offlineBehaviorReview(behaviorChapter,behaviorObserved,behaviorContext),{...behaviorTrace,motives:['阅读'],deferred:['交谈'],status:'quoted-self-report'});
+assert.equal(behaviorApi.offlineBehaviorReview(behaviorChapter,[{actor:'mask',text:'他翻过一页。'}],behaviorContext).status,'unverified');
+assert.equal(behaviorApi.offlineBehaviorReview({...behaviorChapter,content:'其他正文。'},behaviorObserved,behaviorContext).status,'unverified');
+assert.equal(behaviorApi.offlineBehaviorReview({...behaviorChapter,truncated:true},behaviorObserved,behaviorContext).status,'missing');
+const behaviorPrompt=offlinePrompt({cognition:behaviorContext,commitCognition:true,messages})[0].content;
+assert.match(behaviorPrompt,/【认知与行动】/);assert.match(behaviorPrompt,/不按最高数值机械行动/);
+assert.doesNotMatch(offlinePrompt({messages})[0].content,/【认知与行动】/);
+assert.doesNotMatch(offlinePrompt({messages:[{role:'assistant',content:behaviorChapter.content,sceneState:behaviorChapter.sceneState}],cognition:behaviorContext})[0].content,/读完一页/);
+const behaviorResult='【标题】\n雨\n【题头】\n下雨。\n【正文】\n他翻过一页。\n【场景状态】\n'+JSON.stringify(behaviorChapter.sceneState);
+assert.equal(offlineResult(behaviorResult,DEFAULT_OFFLINE_RANGE,'stop',{commitCognition:true}).sceneState.behavior.action,'continue-own-activity');
+assert.equal(offlineResult(behaviorResult,DEFAULT_OFFLINE_RANGE,'stop').sceneState.behavior,undefined);
+console.log('PASS: action-oriented context, source-bound behavioral self-report, no feedback into future story prompts');

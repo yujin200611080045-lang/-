@@ -418,12 +418,29 @@ export function offlineGroundedDelta(delta,observed){
  const axes=key=>(Array.isArray(delta[key])?delta[key]:[]).filter(r=>supported(r?.reason));
  return {appraisal:clean(delta.appraisal,400),emotion_delta:axes('emotion_delta'),motivation_delta:axes('motivation_delta'),event_update:delta.event_update};
 }
+// Same-call behavioral self-report: diagnostic only, never a new event or a state delta.
+const offlineActions=new Set(['respond','clarify','wait','decline','repair','share','initiate','continue-own-activity','other']);
+function normalizeOfflineBehavior(raw){
+ if(!raw||!offlineActions.has(raw.action))return null;
+ const intention=clean(raw.intention,160),reason=clean(raw.reason,200),quote=clean(raw.quote,220);
+ if(!intention||!reason||quote.length<2)return null;
+ const labels=value=>[...new Set((Array.isArray(value)?value:[]).map(v=>clean(v,80)).filter(Boolean))].slice(0,3);
+ return {action:raw.action,intention,reason,quote,motives:labels(raw.motives),deferred:labels(raw.deferred)};
+}
+export function offlineBehaviorReview(chapter,observed,context){
+ const trace=normalizeOfflineBehavior(chapter?.sceneState?.behavior);
+ if(!trace||chapter.truncated)return {status:'missing'};
+ if(!chapter.content.includes(trace.quote)||!observed.some(r=>r.actor==='role'&&r.text.includes(trace.quote)))return {status:'unverified'};
+ const labels=new Set((context?.motivation??[]).map(r=>r.label).filter(Boolean));
+ const motives=trace.motives.filter(v=>labels.has(v)),deferred=trace.deferred.filter(v=>labels.has(v)&&!motives.includes(v));
+ return {...trace,motives,deferred,status:'quoted-self-report'};
+}
 export function normalizeOfflineSceneState(value){
  if(!value||typeof value!=='object'||Array.isArray(value))return null;
  const current=clean(value.current,500);if(!current)return null;
  const items=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'&&x.trim()).slice(0,5).map(x=>clean(x,180)):[];
- const events=normalizeOfflineEventDelta(value.events),perceptions=normalizePerceptions(value.perceptions),recap=normalizeRecap(value.recap);
- return {current,resolved:items(value.resolved),pending:items(value.pending),...(events?{events}:{}),...(perceptions?{perceptions}:{}),...(recap?{recap}:{})};
+ const events=normalizeOfflineEventDelta(value.events),perceptions=normalizePerceptions(value.perceptions),recap=normalizeRecap(value.recap),behavior=normalizeOfflineBehavior(value.behavior);
+ return {current,resolved:items(value.resolved),pending:items(value.pending),...(events?{events}:{}),...(perceptions?{perceptions}:{}),...(recap?{recap}:{}),...(behavior?{behavior}:{})};
 }
 export function offlinePreviousSceneState(messages){
  const previous=(messages??[]).findLast(row=>row.role==='assistant');
@@ -490,7 +507,7 @@ export function offlinePrompt({persona='',dialogueStyle='',identity='',worldBefo
   dialogueStyle&&'【人物原始对话示例｜仅供人物语言参考】\n'+dialogueStyle+'\n学习此人的用词、句法、语气和表达习惯；不是固定台词，也不是已经发生的经历。',
   identity&&'【相处对象】\n'+identity,relationship&&'【当前关系】\n'+relationship,
   !context&&memory&&'【相关长期记忆，仅供理解背景】\n'+memory,
-  context&&'【已有认知与相关记忆，仅供理解人物】\n'+JSON.stringify(context)+'\n主观认识、推测与已经确认的事实不同；不得据此替对方决定想法或意愿。',
+  context&&'【当前人物认知与相关经历】\n'+JSON.stringify(context)+'\n主观认识、推测与已经确认的事实不同；不得据此替对方决定想法或意愿。下文按实际情境选择有影响的认知，不必逐项表现或复述数值。',
   sharedMemory,
   '【场景连续性】\n'+(sceneOngoing?'承接上篇结束时的时间、地点、行动和人物状态。最新输入补充或推进该状态；不是重新触发上篇。已经完成、缓解、克制或中止的反应不重新上演，除非本轮出现新的具体诱因；可以保留余绪，也可以自然变化。根据情节推进，现实时间流逝不自动推进当前场景。':'根据对方给出的场景开篇；没有明确时间时，可自然建立时间与地点，不强行补全未知信息。')+(!sceneOngoing&&sceneClock?'\n开场时间参考（明确的场景设定优先）：'+sceneClock:''),
   ...rules('writing'),
@@ -500,9 +517,10 @@ export function offlinePrompt({persona='',dialogueStyle='',identity='',worldBefo
   previousScene&&'【上篇结束时的场景状态】\n'+JSON.stringify({current:previousScene.current,resolved:previousScene.resolved,pending:previousScene.pending})+'\n这是承接点而非需要逐项重现的情节；以最新输入和实际前文为准。',
   sceneOngoing&&(ledger.active.length||ledger.closed.length||ledger.recentResolved.length)&&'【因果记录｜沿用已成立的事件】\n'+JSON.stringify({active:ledger.active,closed:ledger.closed,recentResolved:ledger.recentResolved})+'\n未结事项保持原 ID，直到确有变化或结束；触发条件不是必须发生的剧情，没有触发不必提起。已结事项仅在新的具体诱因下产生新后果，不重演。'+(ledger.hasGap?' 部分旧篇没有状态记录；如与实际正文或最新输入冲突，以正文和输入为准。':''),
   '【人物一致性】\n以当前人物设定与生效的世界书为人物依据，结合已实际发生的经历及明确的关系变化；新明确的设定修正旧资料。记忆、认知数值、场景摘要与旧正文用于理解情境，不得反过来取代设定或将旧篇中偶然偏离设定的表现固化为性格。区分稳定的价值观、习惯、边界与暂时的心境、欲望及动机，人物可随具体经历自然变化，但不因篇幅、场景气氛或迎合对方而突变。文体例文只决定文章的表达方式，不提供人物性格、情感强度或行为倾向；人物对白依其自身语言习惯。选择行为和对白时，考虑此人此刻有何具体理由；若仅为渲染情绪或凑篇幅而改变人物选择，则改为合乎人物的推进，允许平常、沉默、拒绝或做自己的事。保留已成立的情节事实，不重演或无故强化旧有反应。',
+  context&&'【认知与行动】\n落笔前在内部完成本轮情境判断与人物选择：先承接篇末已成立的状态，确认此刻人物能感知的新变化及对方明确表达；再结合 personality 的人格与习惯、relationships 的主观关系认知和已明确的实际关系、emotion/mood 的当下体验、motivation 的即时冲动、持续需求与目标以及 personalLife 中正在进行的事务，按当前场景选取真正相关的因素。不要把所有输入理解成亲密关系试探；已有条件性倾向只有条件成立才激活。动机可冲突、暂缓或改变策略，不按最高数值机械行动，不把暂缓误当满足，不把过去意愿代替当前意愿。人物可以继续自己的活动或什么都不做，不把计划或时间经过当成已完成事务；新的生活经历应由实际正文自然展开。将选择落实到实际对白、行动或有意义的停顿，叙述不必解释这套过程。新的现场事实可使原有选择自然改变。',
   '【篇章要求】\n尊重相处对象的自主性，不代写其未给出的动作、台词、感受或想法；不把猜测当事实，不编造已经确认的关系承诺。保持完整段落。正文目标 '+min+'–'+max+' 字（标题与题头不计入，中文汉字、英文单词计数）；自然展开，不重复填充。'+(reroll?' 本次从同一前文重新构思，采用新的表达与贴合人物的细节。':''),
   '【每篇格式】\n先输出三个文章标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，沿用未变化的已知状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"],"pending":["篇末仍在进行的动作"],"events":{"open":[{"origin":"本轮实际发生的起因","pending":"尚未兑现的后果","trigger":"可观察的触发条件","evidence":"本轮输入或正文的一小段原文"}],"change":[{"id":"既有事件的原ID","status":"update / resolved / cancelled 三选一","pending":"仅 update 时可填写变化后的事项","trigger":"仅 update 时可填写变化后的触发条件","evidence":"本轮输入或正文的一小段原文"}]}}。事件只记录实际发生的起因及有依据的未结后果；无变化则 events 两个数组均为空，不重列旧事项。结束或取消须有本轮原文证据。不强行设置伏笔，最多新增4项、同时保留24项，优先保留重要事项。同一 JSON 增加 perceptions 数组：[{"source":"input 或 body","kind":"heard / seen / self","quote":"本轮输入或正文连续原文字句"}]，只记录人物真实听见、看见或自身亲历的片段；input 只允许 heard 或 seen，self 只限正文中的人物自身，排除对方私想、作者注、未亲历事件与猜测。无证据填空数组，最多12条。另附 recap 数组至多3条，每条含 summary（简短的实际情节、关系或人物情绪变化、值得记住的具体细节）、source（input 或 body）、quote（本轮连续原文依据）。只记变化与有意义的细节，不总结文风；无新信息可留空。recap 仅用于作者层长篇衔接，不是人物知情证据。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。'
-  ,commitCognition&&'【本篇即时认知变化】同一场景状态 JSON 中增加 cognition 对象，依据本轮输入与实际正文，仅记录角色在本篇结束后的主观理解与即时变化。格式：{"appraisal":"角色简短主观理解（不得把推测当事实）","appraisalEvidence":"perceptions 中一段原文","emotion_delta":[{"label":"继承已有标签","delta":0,"reason":"perceptions 中一段原文"}],"motivation_delta":[{"label":"已有或必要新标签","delta":0,"reason":"perceptions 中一段原文","horizon":"immediate"}],"event_update":{"importance":0,"closed":true}}。增量以本轮已有认知为基线，范围 -30 至 30；没有变化可用空数组，importance 为 0 至 100。长期心境、关系、信念及记忆交给原有反思机制。不要重复累计旧篇变化，不把旁白中的猜测当成对方事实，不创造额外情节。该对象只用于状态提交，不属于正文。'
+  ,commitCognition&&'【本篇即时认知变化】同一场景状态 JSON 中增加 cognition 对象，依据本轮输入与实际正文，仅记录角色在本篇结束后的主观理解与即时变化。格式：{"appraisal":"角色简短主观理解（不得把推测当事实）","appraisalEvidence":"perceptions 中一段原文","emotion_delta":[{"label":"继承已有标签","delta":0,"reason":"perceptions 中一段原文"}],"motivation_delta":[{"label":"已有或必要新标签","delta":0,"reason":"perceptions 中一段原文","horizon":"immediate"}],"event_update":{"importance":0,"closed":true}}。增量以本轮已有认知为基线，范围 -30 至 30；没有变化可用空数组，importance 为 0 至 100。长期心境、关系、信念及记忆交给原有反思机制。不要重复累计旧篇变化，不把旁白中的猜测当成对方事实，不创造额外情节。该对象只用于状态提交，不属于正文。同一场景状态 JSON 可增加 behavior 对象 {"action":"respond / clarify / wait / decline / repair / share / initiate / continue-own-activity / other 中实际选择的一项","intention":"当前行动目的","reason":"实际选择的具体人物理由","motives":["确实使用的已有动机标签"],"deferred":["确实暂缓的已有动机标签"],"quote":"perceptions 中属于本篇人物实际行为或话语的原文"}。只记录正文确实表现的选择，可省略；不把计划当作已经完成的行为，不要求每篇都涉及动机，不添加或重复累计任何认知变化。此项仅供诊断，不属于正文。'
  ].filter(Boolean).join('\n\n');
  return [{role:'system',content:system},...offlineHistory(messages)];
 }
@@ -512,7 +530,7 @@ export function offlineResult(text,range,finishReason,{commitCognition=false}={}
  if(!raw)throw Error('没有收到正文，请稍后再试');
  const marker=raw.match(/\r?\n【场景状态】[ \t]*\r?\n?/);
  let sceneState=null,cognitiveDelta,article=raw;
- if(marker){article=raw.slice(0,marker.index).trimEnd();if(finishReason!=='length'){try{const parsed=JSON.parse(raw.slice(marker.index+marker[0].length).trim());sceneState=normalizeOfflineSceneState(parsed);if(commitCognition&&sceneState&&parsed.cognition&&typeof parsed.cognition==='object'&&!Array.isArray(parsed.cognition))cognitiveDelta=parsed.cognition}catch{}}}
+ if(marker){article=raw.slice(0,marker.index).trimEnd();if(finishReason!=='length'){try{const parsed=JSON.parse(raw.slice(marker.index+marker[0].length).trim());sceneState=normalizeOfflineSceneState(commitCognition?parsed:{...parsed,behavior:undefined});if(commitCognition&&sceneState&&parsed.cognition&&typeof parsed.cognition==='object'&&!Array.isArray(parsed.cognition))cognitiveDelta=parsed.cognition}catch{}}}
  const match=article.match(/^【标题】[ \t]*\r?\n?([\s\S]+?)\r?\n【题头】[ \t]*\r?\n?([\s\S]+?)\r?\n【正文】[ \t]*\r?\n?([\s\S]+)$/);
  if(!match||!match.slice(1).every(part=>part.trim()))throw Error('本篇缺少标题、题头或正文，请重试');
  const [,title,epigraph,content]=match.map(part=>part.trim());
