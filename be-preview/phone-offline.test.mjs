@@ -321,7 +321,7 @@ console.log('PASS: explicit scene durations, missing-event time accumulation, ad
 console.log('PASS: existing plus new verified evidence, reference resolution, private or nonexistent evidence rejection');
 
 {
- const {offlineOnlineMemory,offlineSummarySharedEvidence}=await import('./phone-offline.mjs');
+ const {offlineOnlineMemory,offlineSummarySharedEvidence,offlineSummarySharedEvents}=await import('./phone-offline.mjs');
  const messages=Array.from({length:30},(_,i)=>[{role:'user',id:'u'+i,content:'继续走'},{role:'assistant',id:'a'+i,content:i===0?'他在车站约好周日见面。':i===29?'他把蓝色围巾交给她。':'他走路。',sceneState:{perceptions:[{source:'body',kind:'self',quote:i===0?'他在车站约好周日见面。':i===29?'他把蓝色围巾交给她。':'他走路。'}]}}]).flat();
  const summaries=[{sourceIds:Array.from({length:20},(_,i)=>'offline:a'+i),text:'作者层秘密甲'},{sourceIds:Array.from({length:10},(_,i)=>'offline:a'+(20+i)),text:'作者层秘密乙'}];
  const block=offlineOnlineMemory({messages,summaries},'早安');
@@ -330,5 +330,11 @@ console.log('PASS: existing plus new verified evidence, reference resolution, pr
  const batch=[{id:'offline:a0',chapter:messages[1],inputs:[messages[0]]}];
  assert.equal(offlineSummarySharedEvidence(JSON.stringify({status:'ok',sharedEvidence:[{id:'offline:a0',perceptions:[{source:'body',kind:'self',quote:'并未发生'}]}]}),batch),undefined);
  assert.deepEqual(offlineSummarySharedEvidence(JSON.stringify({status:'ok',sharedEvidence:[]}),batch),[]);
+ const events=[{text:'周日的见面安排已确认。',sourceIds:['offline:a0']}];
+ assert.deepEqual(offlineSummarySharedEvents(JSON.stringify({status:'ok',sharedEvents:events}),batch),events);
+ for(const event of [{text:'对方心里很讨厌他。',sourceIds:['offline:a0']},{text:'另一个地点见过面。',sourceIds:['offline:missing']}])assert.equal(offlineSummarySharedEvents(JSON.stringify({status:'ok',sharedEvents:[event]}),batch),undefined);
+ const withEvents={messages,summaries:[{...summaries[0],sharedEvents:events},summaries[1]]};
+ assert.match(offlineOnlineMemory(withEvents,'早安'),/周日的见面安排已确认。/);
+
 }
 console.log('PASS: recent summary intervals include beginning and outcome on generic online inputs');
