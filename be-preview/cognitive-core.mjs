@@ -233,7 +233,7 @@ export function roleClock({when,roleZone,deviceZone=deviceRoleZone(),history=[],
 }
 export function roleClockInstruction(clock){
  if(!clock)return '';
- return '\n\n【客观时间 · 同一真实时刻的两地时间】\n'+JSON.stringify(clock)+'\n角色自身的今天、早晚、作息以 roleLocal 为准；playerDeviceLocal 仅是玩家设备显示时区，不证明玩家所在地。两地可跨日，时差不等于经过时长。lastCompletedMessage 是本批输入之前的最后消息，currentInputFirst/Last 是实际发送时间；elapsedMinutes 按绝对时间计算。历史记录按其发生时刻理解，historical 表示历史重算且未保存原快照时使用当前配置回算，不冒充历史实际时区。自然使用时间，不凭时钟编造角色已完成的活动。';
+ return '\n\n【客观时间 · 同一真实时刻的时钟】\n'+JSON.stringify(clock)+'\n角色自身的今天、早晚、作息以 roleLocal 为准；playerDeviceLocal 仅是玩家设备显示时区，不证明玩家所在地。时钟设置可以不同，不表示双方分处两地；时差不等于经过时长。lastCompletedMessage 是本批输入之前的最后消息，currentInputFirst/Last 是实际发送时间；elapsedMinutes 按绝对时间计算。历史记录按其发生时刻理解，historical 表示历史重算且未保存原快照时使用当前配置回算，不冒充历史实际时区。自然使用时间，不凭时钟编造角色已完成的活动。';
 }
 export const TimeEngine={
  at(state,when,emotionHalfLife=0){
@@ -781,9 +781,9 @@ export function recentBeforeInput(rows,input){
 // Natural expression remains independent of state evolution.
 // Move complete prompt blocks, never rewrite their contents or the user/assistant history.
 export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior=''){
- if(coverage?.layout!=='layered-v1')return messages;
+ if(coverage?.layout!=='layered-v1')return coverage?.locationPriority?[...messages,{role:'system',content:coverage.locationPriority}]:messages;
  if(messages[0]?.role!=='system')throw Error('缺少首条系统提示词');
- const tail=[coverage.live,cognitiveState,behavior,coverage.languageMaterial,coverage.languageBase].filter(Boolean).join('\n\n');
+ const tail=[coverage.live,cognitiveState,behavior,coverage.languageMaterial,coverage.languageBase,coverage.locationPriority].filter(Boolean).join('\n\n');
  return tail?[...messages,{role:'system',content:tail}]:messages;
 }
 export function replyLayoutStats(messages,coverage){

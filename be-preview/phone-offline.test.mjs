@@ -392,3 +392,20 @@ console.log('PASS: chronological source view, recent unsummarized projections, r
  assert.match(offlinePrompt({newMeeting:true,sharedMemory:offlinePresenceBlock(closed)})[0].content,/此前篇章已归档，不等于双方已经分别/);
 }
 console.log('PASS: same location persists across archive, actual departure, legacy hints, changed sources and historical cutoffs');
+
+// Legacy long visit: arrival remains available even after 50 quiet turns;
+// earlier assistant guesses cannot become a user departure.
+{
+ const {offlinePresenceBlock,offlineCloseScene}=await import('./phone-offline.mjs');
+ const time=i=>new Date(Date.UTC(2026,11,11,0,i)).toISOString();
+ const messages=[{role:'user',id:'arrive',time:time(0),content:'我已经到了巴黎，来找你了。'},{role:'assistant',id:'arrival',time:time(1),content:'两人在公寓客厅一起坐着。'}];
+ for(let i=2;i<52;i++)messages.push({role:'user',id:'u'+i,time:time(i),content:'我看着他。'},{role:'assistant',id:'a'+i,time:time(i),content:'他笑了。'});
+ const thread=offlineCloseScene({messages},'end',time(53));
+ const history=[{role:'assistant',time:time(54),content:'你那边是不是已经很晚了？我在巴黎这边。'},{role:'user',time:time(55),content:'在干嘛'}];
+ const block=offlinePresenceBlock(thread,history);
+ assert.match(block,/我已经到了巴黎/);
+ assert.match(block,/两人在公寓客厅一起坐着/);
+ assert.doesNotMatch(block,/你那边是不是已经很晚了/);
+ assert.match(offlinePresenceBlock(thread,[...history,{role:'user',time:time(56),content:'我已经回国了'}]),/我已经回国了/);
+ assert.doesNotMatch(offlinePresenceBlock(thread,history,Date.parse(time(0))),/两人在公寓客厅/);
+}

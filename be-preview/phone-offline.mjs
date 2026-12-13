@@ -78,7 +78,7 @@ export function sharedExperienceTimeline(thread,onlineMessages=[],{cutoff=Infini
 }
 // Spatial continuity is independent of the current interaction medium and
 // of summary boundaries. Never manufacture a departure from a UI event.
-const spatialCue=/同一|一起|身边|旁边|对面|怀里|床边|躺在|坐在|房间|客厅|卧室|厨房|公寓|酒店|家里|家中|家门|机场|车站|抵达|来到|到了|回家|到家|回国|回去|离开|走了|出门|出发|分别|分开|告别|送别|见面|在.{0,8}等|住在|搬到|旅行|航班|回程|返程|去了|还在|还没走|不走/;
+const spatialCue=/来.{0,18}找|去.{0,18}找|到了|同一|一起|身边|旁边|对面|怀里|床边|躺在|坐在|房间|客厅|卧室|厨房|公寓|酒店|家里|家中|家门|机场|车站|抵达|来到|到了|回家|到家|回国|回去|离开|走了|出门|出发|分别|分开|告别|送别|见面|在.{0,8}等|住在|搬到|旅行|航班|回程|返程|去了|还在|还没走|不走/;
 function normalizePresence(value){
  if(!value||!['together','same-area','apart'].includes(value.status))return null;
  const quotes=Array.isArray(value.quotes)?[...new Set(value.quotes.filter(q=>typeof q==='string'&&q.length>=2&&q.length<=220))].slice(0,4):[];
@@ -93,29 +93,35 @@ export function offlineChapterPresence(chapter,inputs){
  const known=new Set(offlinePerceivedRows(chapter,inputs).map(r=>r.text));
  return presence.quotes.every(q=>known.has(q))?presence:null;
 }
+// Keep arrival/departure evidence even when many intervening chapters have no
+// geography. The manuscript's physical staging is not a character's private thoughts.
+const movementCue=/抵达|到达|来到|到了|到家|回国|回去|离开|出发|分别|分开|告别|送别|见面|住在|搬到|航班|返程|回程|去了|还在|还没走|不走|来.{0,18}找|去.{0,18}找|同一|两人|我们|一起/;
+const spatialClauses=value=>String(value??'').split(/[。！？；\n]/).map(t=>t.trim()).filter(t=>t.length>=2&&t.length<=240&&spatialCue.test(t)&&!privateCue.test(t)&&!/(?:计划|打算|准备|想要|如果|也许|可能|幻想|希望|作者|旁白|OOC|假如|将来|明天|下次|梦里)/i.test(t));
+const actualTravelCue=/抵达|到达|来到|到了|到家|回国|回去|离开|出发|分别|分开|告别|送别|住在|搬到|航班|返程|回程|来.{0,18}找|去.{0,18}找|还没走/;
+const pickSpatial=(rows,max)=>{const unique=[...new Map(rows.map(r=>[r.text,r])).values()].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));const moves=unique.filter(r=>actualTravelCue.test(r.text));return [...new Set([...moves.slice(-max),...unique.slice(-max)])].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));};
 export function offlinePresenceBlock(thread,onlineMessages=[],cutoff=Infinity){
  const at=r=>Number.isFinite(Date.parse(r.time))?Date.parse(r.time):-Infinity;
  const all=offlineExperienceArchive(thread).filter(r=>at(r)<=cutoff).sort((a,b)=>at(a)-at(b)),rows=all.filter(r=>r.knownText);
  if(!all.length)return '';
- const confirmed=rows.findLast(r=>r.presence),near=rows.slice(-5);
- // Old saved chapters can supply witnessed spatial cues without inventing a
- // structured status. The author-only current state and recap are not proof.
- const cues=near.flatMap(r=>r.knownText.split('\n').filter(t=>spatialCue.test(t)).map(t=>({time:r.time,text:t}))).slice(-8);
- // Older records need not be regenerated. Extract only spatial clauses from
- // the last accepted scene descriptions as advisory anchors, not knowledge.
- const legacyHints=offlineSummaryRounds(thread).filter(r=>at(r.chapter)<=cutoff).slice(-3).flatMap(r=>{
+ const confirmed=rows.findLast(r=>r.presence);
+ const cues=pickSpatial(rows.flatMap(r=>spatialClauses(r.knownText).map(text=>({time:r.time,text:memoryExcerpt(text,180)}))),8);
+ const rounds=offlineSummaryRounds(thread).filter(r=>at(r.chapter)<=cutoff);
+ const legacyHints=pickSpatial(rounds.flatMap(r=>{
   const state=normalizeOfflineSceneState(r.chapter.sceneState);
-  return (state?.current??'').split(/[。；\n，]/).map(t=>t.trim()).filter(t=>t&&spatialCue.test(t)&&!privateCue.test(t)&&!/(?:计划|打算|准备|想要|如果|也许|可能|幻想|希望|作者|旁白)/.test(t)).slice(0,3).map(text=>({time:r.chapter.time,text:memoryExcerpt(text,120)}));
- }).slice(-5);
- if(!confirmed&&!cues.length&&!legacyHints.length)return '';
- // Retain location-changing statements even if they have aged out of the
- // standard recent-history window. This is evidence retrieval, not a regex
- // state transition: future plans and negations do not become departures.
- const after=onlineMessages.filter(r=>r&&['user','assistant'].includes(r.role)&&r.action!=='silent'&&typeof r.content==='string'&&at(r)>at(confirmed??near[0]??all.at(-1))&&at(r)<=cutoff);
- const candidates=after.filter(r=>spatialCue.test(r.content)).slice(-8);
- const recent=after.slice(-3);const later=[...new Set([...candidates,...recent])].sort((a,b)=>at(a)-at(b)).map(r=>({time:r.time,who:r.role==='user'?'对方':'自己',text:memoryExcerpt(r.content,250)}));
+  return spatialClauses(state?.current).map(text=>({time:r.chapter.time,text:memoryExcerpt(text,180)}));
+ }),6);
+ const inputAnchors=pickSpatial(rounds.flatMap(r=>r.inputs.flatMap(input=>spatialClauses(input.content).filter(t=>actualTravelCue.test(t)||/机场|车站|酒店|公寓|客厅|卧室|家里|家中|身边|旁边/.test(t)).map(text=>({time:input.time??r.chapter.time,text:memoryExcerpt(text,180)})))),8);
+ // Older chapters without perception metadata still have actual physical staging.
+ // Only explicit shared staging is extracted; no general narration or private thoughts.
+ const staging=pickSpatial(rounds.flatMap(r=>spatialClauses(r.chapter.content).filter(t=>/(?:两人|两个人|双方|二人|他们|我们|她和他|他和她|她在他|他在她|她坐在|他坐在).{0,40}(?:同一|一起|身边|旁边|对面|房间|客厅|卧室|厨房|公寓|酒店|家里|家中|床边|离开|分别|分开)/.test(t)).slice(-2).map(text=>({time:r.chapter.time,text:memoryExcerpt(text,180)}))),4);
+ // Only the user's subsequent explicit reports can establish their movement.
+ // Generated online small talk (e.g. "你那边几点") is not evidence of departure.
+ const after=onlineMessages.filter(r=>r&&r.role==='user'&&typeof r.content==='string'&&at(r)>at(confirmed??all[0])&&at(r)<=cutoff);
+ const candidates=after.filter(r=>spatialCue.test(r.content)),recent=after.slice(-3);
+ const later=[...new Set([...candidates.slice(-12),...recent])].sort((a,b)=>at(a)-at(b)).map(r=>({time:r.time,who:'对方',text:memoryExcerpt(r.content,250)}));
+ if(!confirmed&&!cues.length&&!legacyHints.length&&!inputAnchors.length&&!staging.length&&!later.length)return '';
  const snapshot=confirmed?{time:confirmed.time,relationship:{together:'最后确认在同一现场', 'same-area':'最后确认在同一地区，具体距离未定',apart:'最后确认已经实际分开'}[confirmed.presence.status],roleLocation:confirmed.presence.roleLocation,otherLocation:confirmed.presence.otherLocation,evidence:confirmed.presence.quotes}:null;
- return '【所在地点与相处状态｜跨交流方式延续】\n结束篇章、切换交流方式、打开手机或整理记忆均不代表任何人离开、返程或分别。若最后明确仍同处，就保持同处；若最后明确同一城市但不在同一房间，保持该地理事实，不擅自称为异地。只有后来实际发生的移动、分别、抵达或明确的新现场才能更新；计划、希望、经过现实时间和发消息本身不是移动。以下为过去现场依据；旧现场摘要仅作地点线索，不能当作新的知情证据。按各条实际时间结合其后交流和本轮最新明确事实判断当前情况；未知保持未知，不强行假定同处或异地。不要因为使用手机而编造在路上、到家后报平安、想念远方的人或再次见面。\n'+JSON.stringify({lastConfirmed:snapshot,recentWitnessedSpatialCues:cues,legacySceneLocationHintsOnly:legacyHints,laterOnlineStatements:later});
+ return '【所在地点与相处状态｜跨交流方式延续】\n结束篇章、切换交流方式、打开手机或整理记忆均不代表任何人离开、返程或分别。最后明确抵达对方所在地后，所在地持续有效，直到有实际离开或迁移的证据。即便之后不再反复描写地点、两人各自休息或使用手机，也不代表恢复异地。旧角色卡的常住地、设备时区、先前线上回复中的“你那边”“我这边”、时差与想念等推测都不能覆盖实际相处事实。按时间先后使用以下原文地点线索；场景提示仅是物理场景参考，不是人物新增知情证据。计划、希望与假设不等于已发生移动；未知保持未知，不强行假定同处或异地。若未明确分别，不得把当前聊天描写成久未见面、异地联系或再次见面的邀约。\n'+JSON.stringify({lastConfirmed:snapshot,explicitSceneInputs:inputAnchors,recentWitnessedSpatialCues:cues,legacySceneLocationHintsOnly:legacyHints,physicalStagingHintsOnly:staging,laterOnlineStatements:later});
 }
 export function clearOfflineHistory(thread,remember){
  return {...thread,messages:[],sceneEnds:[],summaryAutoPaused:false,summaryError:"",cognitionError:"",sceneStateError:"",remembered:remember?offlineExperienceArchive(thread):[],summaries:remember?validOfflineSummaries(thread):[],summaryRetryGroups:remember?offlineSummaryRetryGroups(thread):[],summaryManualGroups:[]};

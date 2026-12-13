@@ -181,3 +181,11 @@ assert.equal(C.finalizeReplyLayout(layoutHistory,undefined),layoutHistory);
 assert.equal(C.finalizeReplyLayout(layoutHistory,layoutCoverage).at(-1).content,'实时资料\n\n原始台词\n\n原有语言原则');
 assert.deepEqual(C.replyLayoutStats(layoutResult,layoutCoverage).messageRoles,['system','user','assistant','user','system']);
 assert.equal(C.replyLayoutStats(layoutResult,layoutCoverage).systemChars.length,2);
+
+// Spatial continuity must sit after the cognitive behavior decision and history,
+// including non-layered requests such as rerolls.
+for(const layout of ['single-v1','layered-v1']){
+ const result=C.finalizeReplyLayout(layoutHistory,{...layoutCoverage,layout,locationPriority:'已抵达巴黎，未发生离开'},'认知状态','旧判断');
+ assert.match(result.at(-1).content,/已抵达巴黎，未发生离开$/);
+}
+assert.doesNotMatch(C.roleClockInstruction(clock),/两地时间/);
