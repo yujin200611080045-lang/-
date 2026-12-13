@@ -4,7 +4,7 @@ const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8'),source=
 let n=0,fail=false,malformed=false,prompts=[],writes=[],alerts=[],online=[],nextResponse=null;
 const db={cards:[{id:'r1',name:'角色甲'},{id:'r2',name:'角色乙'}],masks:[{id:'m1',name:'面具甲',offlineRecords:[{id:'old'}]}],sharedWorldBook:[],cognitiveHub:null};
 const context=vm.createContext({db,view:'offlinechat',pending:false,shell:{querySelector:()=>null},window:{__beOffline:api,__beDesktop:{orderedWorldBookEntries:()=>[],worldBookContext:()=>({before:'',after:''})},__beCognitive:{CognitiveCore:{view:()=>({enabled:false})}}},uid:()=>String(++n),
- memoryWindow:()=>({recentHistory:online}),chatMessageModelContent:r=>r.content,beRoleClock:()=>null,console,beSaveAppValue:async(m,k,v)=>{writes.push(k);m[k]=v},favoritesFor:m=>m.favorites??[],alert:m=>alerts.push(m),beCognitiveScope:(c,m)=>({roleId:c.id,maskId:m.id}),beCognitiveMaterials:()=>({}),beCognitivePreset:()=>({}),beCognitiveExperiment:()=>1,beCognitiveRelationship:()=>'',beCognitiveMemory:()=>[],chatPersonaContext:c=>c.name,publicChatIdentity:()=>'',experimentBusy:()=>context.pending?'聊天生成':'',
+ memoryWindow:()=>({recentHistory:online}),chatMessageModelContent:r=>r.content,beRoleClock:()=>null,console,beSaveAppValue:async(m,k,v)=>{writes.push(k);m[k]=v},favoritesFor:m=>m.favorites??[],alert:m=>alerts.push(m),beCognitiveScope:(c,m)=>({roleId:c.id,maskId:m.id}),beCognitiveMaterials:()=>({}),beCognitivePreset:()=>({}),beCognitiveExperiment:()=>1,beCognitiveRelationship:()=>'',beCognitiveMemory:()=>[],chatPersonaContext:c=>c.name,languageEnabled:c=>c.languageEnabled!==false,languageOriginal:c=>c.languageExamples??'',resolveChatPlaceholders:(v,c)=>v.replace('{{char}}',c.name),chatMaskProfile:()=>({}),publicChatIdentity:()=>'',experimentBusy:()=>context.pending?'聊天生成':'',
  request:async(p,messages,kind,num,trace,opts)=>{prompts.push(messages);if(fail)throw Error('模拟失败');opts.metrics.finishReason='stop';if(nextResponse!==null){const response=nextResponse;nextResponse=null;return response}if(malformed){malformed=false;return '第一段。\n\n第二段。'}return '【标题】\n雨夜\n【题头】\n窗外有雨。\n【正文】\n第一段。\n\n第二段。'}});
 vm.runInContext(source+'\nbeOfflinePage=()=>{};beOfflineSelection={cid:"r1",mid:"m1"};',context);
 await vm.runInContext('beOfflineSave(db.cards[0],db.masks[0],{range:{min:400,max:900},messages:[]})',context);
@@ -249,3 +249,15 @@ await vm.runInContext('beOfflineChangeReply(1,beOfflineTarget().thread.messages[
 assert.equal(db.masks[0].offlineThreads.r1.summaries.length,0);
 assert.match(html,/id="beOfflineSummaryPanel"/);
 console.log('PASS: actual offline summary bridge, worldbook, 20-round batches, memory isolation and edit invalidation');
+
+// Character-specific original speech is separate from prose examples, respects the existing switch, and is not repeated.
+db.cards[0].languageExamples='{{char}}：先等等。';
+const rolePrompt=()=>vm.runInContext('beOfflineBuildPrompt(db.cards[0],db.masks[0],beOfflineTarget().thread)',context)[0].content;
+assert.match(rolePrompt(),/【人物原始对话示例｜仅供人物语言参考】\n角色甲：先等等。/);
+assert.match(rolePrompt(),/【人物一致性】/);
+db.cards[0].languageEnabled=false;
+assert.doesNotMatch(rolePrompt(),/角色甲：先等等。/);
+db.cards[0].languageEnabled=true;
+context.chatPersonaContext=()=> '原始设定，角色甲：先等等。';
+assert.doesNotMatch(rolePrompt(),/【人物原始对话示例/);
+console.log('PASS: offline character voice uses enabled original samples without duplicate persona content');

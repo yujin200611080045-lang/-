@@ -69,8 +69,8 @@ assert.equal((withExamples[0].content.match(/—— 例文 [1-5] ——/g)||[]).
 assert.match(withExamples[0].content,/独立原文 0/);
 assert.match(withExamples[0].content,/不继承例文中的人物、情节、设定或原句/);
 assert.equal(withExamples.at(-1).content,'继续。');
-assert.doesNotMatch(offlinePrompt({preset:{...writing,examplesEnabled:false}})[0].content,/文体例文/);
-assert.doesNotMatch(offlinePrompt({preset:builtins[0]})[0].content,/文体例文/);
+assert.doesNotMatch(offlinePrompt({preset:{...writing,examplesEnabled:false}})[0].content,/【文体例文｜仅供表达参考】/);
+assert.doesNotMatch(offlinePrompt({preset:builtins[0]})[0].content,/【文体例文｜仅供表达参考】/);
 console.log('PASS: optional private excerpts, non-repeating sampling, original whitespace, length budget, preset roundtrip and opt-out');
 
 const originalPreset=resolveOfflinePreset([],'builtin-original');
@@ -213,3 +213,15 @@ console.log('PASS: perception boundary, exact excerpts, private thoughts, unclas
  assert.equal(offlineHistoryWindow(multi,200).cutoff,0);
 }
 console.log('PASS: 100-chapter bounded plot stages, middle-passage retrieval, archive, edit/reroll and perception isolation');
+
+// Character fidelity is a core constraint regardless of the chosen writing preset.
+for(const preset of builtins){
+ const content=offlinePrompt({preset,persona:'不擅长主动表达好感',dialogueStyle:'先等等。',messages,exampleRandom:()=>0})[0].content;
+ assert.match(content,/【人物原始对话示例｜仅供人物语言参考】\n先等等。/);
+ assert.match(content,/【人物一致性】[\s\S]*不得反过来取代设定/);
+ assert.match(content,/区分稳定的价值观、习惯、边界与暂时的心境/);
+ assert.match(content,/文体例文只决定文章的表达方式/);
+ assert.ok(content.indexOf('【人物一致性】')<content.indexOf('【篇章要求】'));
+}
+assert.doesNotMatch(offlinePrompt({})[0].content,/【人物原始对话示例/);
+console.log('PASS: character rules apply across presets; character speech and author prose have independent roles');
