@@ -20,10 +20,10 @@ assert.match(naturalReplyStyle,/不能改写历史/);
 assert.match(decision,/新行动与新想法不需要曾经发生过/);
 assert.match(decision,/不可捏造旧经历或对方的行为/);
 assert.match(clock,/时钟本身不证明某件事已完成/);
-assert.match(reply.protocolBlock,/上一活动即使没有预计时长，也不是永久状态/);
+assert.match(reply.protocolBlock,/而不是默认永久继续/);
 assert.match(reply.protocolBlock,/旧 id 和 previousOutcome/);
 assert.match(reply.protocolBlock,/若个人生活确实无变化才省略 life_update/);
-assert.match(reply.protocolBlock,/不能改写已有经历、替对方行动/);
+assert.match(reply.protocolBlock,/不能把对方未发生的行为、共同经历或未经确认的现实操作当成事实/);
 assert.match(behaviorInstruction({status:'planned'}),/自主修订计划/);
 assert.doesNotMatch(replayMessages({},[],'')[0].content,/life_update/);
 // Existing state schema accepts the explicit transition prescribed by the new prompt.

@@ -29,7 +29,7 @@ export function motivationContext(rows,intentions=[]){
 }
 export function recordMotivationIntentions(rows,event){
  const d=event.behaviorDecision;
- if(d?.status!=='planned'||!Array.isArray(d.motivationLabels))return rows;
+ if(d?.status!=='planned'||d.advisoryOnly===true||!Array.isArray(d.motivationLabels))return rows;
  const reply=event.observed.find(r=>r.actor==='role'&&clip(r.text));
  if(!reply)return rows;
  const next=[...rows,...d.motivationLabels.slice(0,3).map((label,i)=>({
