@@ -31,7 +31,7 @@ export function parseHabitReflection(data,plan,feedback=[]){
   const review=fb.get(e.id);
   const assessment=review?.strategyAssessment??'unclear';
   seen.add(e.id);
-  return [{sourceEventId:e.id,time:e.time,patternId:pattern?.id,strategyId:knownStrategy?.id,
+  return [{sourceEventId:e.id,time:e.time,...(e.source==='offline'&&e.offlineSceneId?{offlineSceneId:e.offlineSceneId}:{}),patternId:pattern?.id,strategyId:knownStrategy?.id,
    trigger:pattern?.trigger??trigger,cue,strategy:knownStrategy?.label??strategy,userQuote,roleQuote,
    assessment,nextAdjustment:clip(review?.nextAdjustment,180)}];
  });
@@ -76,13 +76,20 @@ export function evolveBehaviorHabits(rows=[],event){
    p.cues=[...new Set([...p.cues,o.cue])].slice(-6);
    continue;
   }
-  if(!p.episodeId||Date.parse(o.time)-Date.parse(p.lastObservedAt)>30*60000){
-   p.episodes++;p.episodeId=o.sourceEventId;
+  if(o.offlineSceneId){
+   const key='offline:'+o.offlineSceneId,once=(obj,field)=>{const ids=obj[field]??[];if(ids.includes(key))return false;obj[field]=[...ids,key].slice(-100);return true};
+   if(once(p,'offlineEpisodes'))p.episodes++;
+   if(once(s,'offlineEpisodes'))s.episodes++;
+   if(o.assessment==='sound'&&once(s,'offlineSoundEpisodes'))s.soundEpisodes++;
+   if(o.assessment==='misread'&&once(s,'offlineMisreadEpisodes'))s.misreadEpisodes++;
+   p.episodeId=key;s.lastEpisodeId=key;
+  }else{
+   if(!p.episodeId||String(p.episodeId).startsWith('offline:')||Date.parse(o.time)-Date.parse(p.lastObservedAt)>30*60000){p.episodes++;p.episodeId=o.sourceEventId}
+   if(s.lastEpisodeId!==p.episodeId){s.episodes++;s.lastEpisodeId=p.episodeId}
+   if(o.assessment==='sound'&&s.lastSoundEpisode!==p.episodeId){s.soundEpisodes++;s.lastSoundEpisode=p.episodeId}
+   if(o.assessment==='misread'&&s.lastMisreadEpisode!==p.episodeId){s.misreadEpisodes++;s.lastMisreadEpisode=p.episodeId}
   }
   p.lastObservedAt=o.time;
-  if(s.lastEpisodeId!==p.episodeId){s.episodes++;s.lastEpisodeId=p.episodeId}
-  if(o.assessment==='sound'&&s.lastSoundEpisode!==p.episodeId){s.soundEpisodes++;s.lastSoundEpisode=p.episodeId}
-  if(o.assessment==='misread'&&s.lastMisreadEpisode!==p.episodeId){s.misreadEpisodes++;s.lastMisreadEpisode=p.episodeId}
   s.uses++;
   p.cues=[...new Set([...p.cues,o.cue])].slice(-6);
   p.attempts.push({sourceEventId:o.sourceEventId,time:o.time,strategyId:s.id,reflectionId:event.id,userQuote:o.userQuote,roleQuote:o.roleQuote,assessment:o.assessment});

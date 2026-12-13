@@ -16,18 +16,18 @@ import * as snowflake from './phone-snowflake.mjs?v=1';
 
 import * as socialCognition from './phone-social-cognition.mjs?v=2';
 import {startSocialNotices} from './phone-social-notices.mjs?v=3';
-import * as offline from './phone-offline.mjs?v=16';
+import * as offline from './phone-offline.mjs?v=17';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=2';
-import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=17';
+import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=18';
 import * as roleLife from './role-life.mjs?v=3';
 
 
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=5';
 import * as memorySummary from './memory-summary.mjs?v=4';
 import {initializationMessages} from './cognitive-initialization.mjs?v=3';
-import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=47';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=38';
+import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=48';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=39';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';

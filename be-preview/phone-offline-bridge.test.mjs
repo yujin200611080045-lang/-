@@ -371,3 +371,33 @@ assert.deepEqual(liveMixed.map(r=>r.offlineChapterId??r.replyId),['mix-a1','mix-
 assert.ok(!mixed.history.some(r=>r.needsRecompute));
 assert.equal(db.masks[0].offlineThreads.r1.messages[1].content,secondBody);
 console.log('PASS: actual mixed replay preserves original offline and online turn order');
+
+// Restore only scene metadata, even when cognition was not enabled.
+await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],false)',context);
+db.cognitiveHub=null;
+nextResponse=scene('他把杯子放在桌上，坐回沙发。',{current:'杯子放桌上，坐回沙发'});
+await vm.runInContext('beOfflineGenerate("休息一会")',context);
+nextResponse='【标题】\n安静\n【题头】\n静静地。\n【正文】\n他合上书，安静地坐着。';
+await vm.runInContext('beOfflineGenerate("我也坐下了")',context);
+let sceneThread=db.masks[0].offlineThreads.r1;
+const beforeScene=sceneThread.messages.map(r=>r.content);
+assert.equal(api.offlineSceneRecoveryRows(sceneThread).length,1);
+const sceneRaw=JSON.stringify({current:'书已合上，两人坐着',resolved:['已经合上书'],pending:['安静休息'],events:{open:[],change:[]},evidence:'他合上书，安静地坐着。'});
+nextResponse=JSON.stringify({current:'他离开了',resolved:[],pending:[],events:{open:[],change:[]},evidence:'虚构离开'});
+assert.equal(await vm.runInContext('beOfflineRecoverScene(db.cards[0],db.masks[0])',context),false);
+assert.ok(db.masks[0].offlineThreads.r1.sceneStateError);
+assert.equal(db.masks[0].offlineThreads.r1.messages.at(-1).sceneState,undefined);
+nextResponse=sceneRaw;
+assert.equal(await vm.runInContext('beOfflineRecoverScene(db.cards[0],db.masks[0])',context),true);
+sceneThread=db.masks[0].offlineThreads.r1;
+assert.deepEqual(sceneThread.messages.map(r=>r.content),beforeScene);
+assert.equal(sceneThread.messages.at(-1).sceneState.current,'书已合上，两人坐着');
+assert.equal(sceneThread.sceneStateError,'');
+assert.equal(db.cognitiveHub,null);
+const callsAfterScene=prompts.length;
+assert.equal(await vm.runInContext('beOfflineRecoverScene(db.cards[0],db.masks[0])',context),true);
+assert.equal(prompts.length,callsAfterScene);
+nextResponse=scene('他继续坐着。',{current:'两人仍在休息'});
+await vm.runInContext('beOfflineGenerate("继续休息")',context);
+assert.match(prompts.at(-1)[0].content,/已经合上书/);
+console.log('PASS: independent scene recovery, evidence validation, no prose or cognitive mutation, next chapter continuity');

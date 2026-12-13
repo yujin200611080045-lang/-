@@ -68,8 +68,13 @@ export function behaviorInstruction(decision){
  return '\n【本轮统一情境评估与行为决策】以实际原文、有效事前评估和临时投影为起点生成回复与心声；主观解释不是事实，额外记忆只使用已选候选。不可核实的评估回到当前表达。临时投影未提交，最终 emotion_delta 与 motivation_delta 相对时间补算后的原始基线计算净变化，不重复累加，不要再加一次；修订事前理解或投影时在 appraisal_revision 说明原因。实际回复只需实现行动方向，不要逐项解释心情或复述决策。新证据、当前意愿和人格原则优先。不要照抄计划或虚构行动完成，保留原输出格式。\n'+provenance+'\n'+JSON.stringify(trusted);
 }
 // Only independent reflection can judge observable execution; verify cited reply text.
+// Offline traces describe a choice already written, never a fabricated pre-response plan.
+export function verifiedOfflineBehavior(event){
+ const b=event?.offlineBehavior??event?.audit?.offlineBehavior;
+ return event?.source==='offline'&&b?.status==='quoted-self-report'&&typeof b.quote==='string'&&b.quote.length>=2&&event.observed?.some(r=>r.actor==='role'&&r.text.includes(b.quote))?b:null;
+}
 export function parseBehaviorFeedback(raw,events){
- const index=new Map((events??[]).filter(e=>e.behaviorDecision?.status==='planned').map(e=>[e.id,e]));
+ const index=new Map((events??[]).filter(e=>e.behaviorDecision?.status==='planned'||verifiedOfflineBehavior(e)).map(e=>[e.id,e]));
  const seen=new Set();
  return (Array.isArray(raw)?raw.slice(0,20):[]).flatMap(row=>{
   const e=index.get(row?.sourceEventId),quote=txt(row?.quote,180),observation=txt(row?.observation,320);
@@ -78,6 +83,6 @@ export function parseBehaviorFeedback(raw,events){
   const userQuote=txt(row.userQuote,180),strategyReason=txt(row.strategyReason,320);
   const strategyAssessment=['sound','misread','unclear'].includes(row.strategyAssessment)&&strategyReason&&userQuote&&e.observed.some(x=>x.actor==='mask'&&x.text.includes(userQuote))?row.strategyAssessment:null;
   seen.add(e.id);
-  return [{sourceEventId:e.id,assessment:row.assessment,observation,quote,nextAdjustment:txt(row.nextAdjustment,240),...(strategyAssessment?{strategyAssessment,userQuote,strategyReason}:{})}];
+  return [{sourceEventId:e.id,...(verifiedOfflineBehavior(e)?{source:'offline'}:{}),assessment:row.assessment,observation,quote,nextAdjustment:txt(row.nextAdjustment,240),...(strategyAssessment?{strategyAssessment,userQuote,strategyReason}:{})}];
  });
 }

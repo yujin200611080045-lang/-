@@ -269,3 +269,9 @@ for(const preset of [...builtins,custom]){
 const innerText='他想，还是明天再问吧。';
 assert.equal(offlineResult('【标题】\n夜\n【题头】\n夜深。\n【正文】\n'+innerText,DEFAULT_OFFLINE_RANGE,'stop').content,innerText);
 console.log('PASS: psychological narration is retained without exposing cognition diagnostics');
+
+const readyFoundation={status:'ready',id:'foundation',data:{traits:[{text:'谨慎且重视边界'}]}};
+assert.deepEqual(offlineCognition({roleFoundation:readyFoundation}).roleFoundation,readyFoundation);
+assert.equal(offlineCognition({roleFoundation:{status:'stale',data:{traits:['旧资料']}}}),null);
+assert.match(offlinePrompt({cognition:{roleFoundation:readyFoundation}})[0].content,/谨慎且重视边界/);
+console.log('PASS: only ready role foundation is included in offline cognition');

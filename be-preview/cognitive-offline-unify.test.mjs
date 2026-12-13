@@ -76,3 +76,32 @@ test('mixed offline/online recovery rewinds to the same checkpoint and never inv
  const other=core.commit(hub,scope,{id:'music',source:'music',time:'2026-12-01T00:05:00Z',witnessRoleId:'r',maskId:'m',branchId:'b',access:'participated',messageIds:['music'],observed:[{actor:'role',text:'听音乐'}]},{});
  assert.throws(()=>core.rewindOfflineRecovery(other,scope,b),/其他应用/);
 });
+
+test('offline actual behavior is reviewed without a fabricated decision; habits count meetings not real waiting time',()=>{
+ let hub=core.enable(null,scope,true);
+ const commit=(id,when,sceneId)=>{
+  const e=offline(id,when);
+  e.offlineSceneId=sceneId;
+  e.audit.offlineBehavior={status:'quoted-self-report',action:'respond',intention:'分享赏花感受',reason:'共同赏花',quote:'一起赏花真开心',motives:[],deferred:[]};
+  hub=core.commit(hub,scope,e,delta);
+  const plan=core.reflectionPlan(hub,scope,true);
+  assert.deepEqual(plan.requiredBehaviorIds,[e.id]);
+  assert.equal(plan.events[0].behaviorDecision,null);
+  assert.equal(plan.events[0].offlineBehavior.status,'quoted-self-report');
+  const existing=plan.behaviorHabits?.[0];
+  const raw=JSON.stringify({summary:'赏花相处',belief_ops:[],self_review:{assessment:'insufficient',insight:'无新自我认识',sourceIds:[]},other_cognition_ops:[],behavior_feedback:[{sourceEventId:e.id,assessment:'aligned',quote:'一起赏花真开心',observation:'表达了赏花感受',strategyAssessment:'sound',userQuote:'我喜欢兰花',strategyReason:'回应已表达的兴趣'}],habit_observations:[{sourceEventId:e.id,userQuote:'我喜欢兰花',roleQuote:'一起赏花真开心',trigger:'分享兴趣',cue:'喜欢兰花',strategy:'交流感受',...(existing?{patternId:existing.id,strategyId:existing.strategies[0].id}:{})}]});
+  hub=core.commitReflection(hub,scope,plan,{id:'reflect-'+id,time:new Date(Date.parse(when)+60000).toISOString(),raw});
+ };
+ commit('one','2026-12-01T01:00:00Z','meeting-a');
+ commit('two','2026-12-01T03:00:00Z','meeting-a');
+ commit('three','2026-12-01T03:05:00Z','meeting-b');
+ const state=core.view(hub,scope).state;
+ assert.equal(state.behaviorFeedback.length,3);
+ assert.ok(state.behaviorFeedback.every(r=>r.source==='offline'));
+ assert.equal(state.behaviorHabits[0].episodes,2);
+ assert.equal(state.behaviorHabits[0].strategies[0].uses,3);
+ assert.equal(state.behaviorHabits[0].strategies[0].soundEpisodes,2);
+ const next=core.offlineContext(hub,scope,'分享兴趣，喜欢兰花','2026-12-01T03:08:00Z',{});
+ assert.equal(next.behaviorHabits[0].episodes,2);
+ assert.ok(next.behaviorFeedback.length);
+});

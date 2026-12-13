@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.298</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.299</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -2036,7 +2036,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.298',
+      '导航栏位置检测 · V0.10.1.299',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -4550,12 +4550,13 @@ function beOfflineSharedMemory(c,m,thread,query,reroll){
  const remembered=(thread.remembered??[]).filter(r=>!Number.isFinite(cutoff)||!Number.isFinite(Date.parse(r.time))||Date.parse(r.time)<=cutoff);
  return [api.sharedExperienceBlock(rows,query,{max:5,budget:3000}),api.offlineSummaryBlock({...thread,remembered},query),api.offlinePlotMemory(older,[...remembered,...pastRows],query).block].filter(Boolean).join('\n\n');
 }
-let beOfflineSummaryRunning=false,beOfflineEndRunning=null,beOfflineRecoveryRunning=null;
+let beOfflineSummaryRunning=false,beOfflineEndRunning=null,beOfflineRecoveryRunning=null,beOfflineSceneRunning=null;
+const beOfflineSceneAttempts=new Map();
 const beOfflineRecoveryAttempts=new Map();
 const beOfflineSummaryAttempts=new Map(),beOfflineSummaryErrors=new Map();
 async function beOfflineSummarize(c,m,manual=false,closedOnly=false){
  const api=window.__beOffline,key=beOfflineKey(c,m);
- if(beOfflineSummaryRunning||beOfflineSending||beOfflineRecoveryRunning||experimentBusy()||beOfflineEndRunning&&!closedOnly)return false;
+ if(beOfflineSummaryRunning||beOfflineSending||beOfflineRecoveryRunning||beOfflineSceneRunning||experimentBusy()||beOfflineEndRunning&&!closedOnly)return false;
  if(!manual&&Date.now()-(beOfflineSummaryAttempts.get(key)??0)<300000)return false;
  const original=m.offlineThreads?.[c.id],thread=api.offlineThread(m.offlineThreads,c.id),batch=api.offlineSummaryBatch(thread,{closedOnly});
  if(!batch||!db.cards.includes(c)||!db.masks.includes(m))return false;
@@ -4578,7 +4579,7 @@ async function beOfflineSummarize(c,m,manual=false,closedOnly=false){
  finally{beOfflineSummaryRunning=false;if(view==='offlinesettings'&&beOfflineTarget()?.key===key)beOfflineSummaryPanel(c,m)}
 }
 function beOfflineMaybeSummarize(c,m,target){
- if(beOfflineSummaryRunning||beOfflineEndRunning||beOfflineRecoveryRunning)return true;
+ if(beOfflineSummaryRunning||beOfflineEndRunning||beOfflineRecoveryRunning||beOfflineSceneRunning)return true;
  const selected=beOfflineTarget(),summaryTarget=target??(selected?.m===m?selected:null)??(c&&m?{c,m,key:beOfflineKey(c,m),thread:window.__beOffline.offlineThread(m.offlineThreads,c.id)}:null);
  if(!summaryTarget||beOfflineSending||!window.__beOffline.offlineSummaryBatch(summaryTarget.thread)||Date.now()-(beOfflineSummaryAttempts.get(summaryTarget.key)??0)<300000)return false;
  void beOfflineSummarize(summaryTarget.c,summaryTarget.m).catch(error=>console.warn('线下总结',error));return true;
@@ -4589,7 +4590,7 @@ function beOfflineCognitionPending(c,m,thread=window.__beOffline.offlineThread(m
 }
 async function beOfflineRecoverCognition(c,m,manual=true,progress=()=>{}){
  const api=window.__beOffline,core=window.__beCognitive.CognitiveCore,scope=beCognitiveScope(c,m),key=beOfflineKey(c,m);
- if(beOfflineRecoveryRunning||beOfflineSending||beOfflineSummaryRunning||experimentBusy())return false;
+ if(beOfflineRecoveryRunning||beOfflineSceneRunning||beOfflineSending||beOfflineSummaryRunning||experimentBusy())return false;
  const original=m.offlineThreads?.[c.id],thread=api.offlineThread(m.offlineThreads,c.id),oldHub=db.cognitiveHub,branch=core.view(oldHub,scope);
  const rows=api.offlineRecoveryRows(thread,branch),missing=rows.filter(r=>r.pending);
  const byEvent=new Map(branch.events.map(e=>[e.id,e]));
@@ -4618,7 +4619,7 @@ async function beOfflineRecoverCognition(c,m,manual=true,progress=()=>{}){
    const materials={...beCognitiveMaterials(c,m,task.mode==='chat'?task.index:undefined),clock:null};
    if(Array.isArray(materials.memory))materials.memory=materials.memory.filter(r=>!Number.isFinite(Date.parse(r.time))||Date.parse(r.time)<=Date.parse(task.time));
    if(task.mode==='offline'){
-    const {chapter,inputs,index,sceneChapterIds}=task;
+    const {chapter,inputs,index,sceneChapterIds,sceneId}=task;
     const context=core.offlineContext(hub,scope,inputs.map(r=>r.content).join('\n'),task.time,materials,{sceneChapterIds,sceneElapsedMinutes:api.offlineExplicitElapsed(inputs)});
     const possible=chapter.cognitionPerceptions??chapter.sceneState?.perceptions;
     const existing=Array.isArray(possible)&&api.offlinePerceivedRows(chapter,inputs).length?possible:undefined;
@@ -4627,7 +4628,7 @@ async function beOfflineRecoverCognition(c,m,manual=true,progress=()=>{}){
     const result=api.offlineRecoveryResult(raw,chapter,inputs,existing);
     const patched={...chapter,cognitionTracked:true,cognitionPerceptions:result.perceptions,cognitionRecovery:result.noEvidence?'noEvidence':'complete'};
     if(!result.noEvidence){
-     const next=beOfflineCommitHub(c,m,hub,patched,inputs,result.delta,context);
+     const next=beOfflineCommitHub(c,m,hub,patched,inputs,result.delta,context,{sceneId});
      const applied=core.view(next,scope).history.findLast(r=>r.offlineChapterId===chapter.id&&!r.invalidated);
      if(next===hub||applied?.applied!==true)throw Error('认知补算未通过校验');
      hub=next;
@@ -4659,9 +4660,42 @@ async function beOfflineRecoverCognition(c,m,manual=true,progress=()=>{}){
   if(beOfflineActive(key)&&!beOfflineEndRunning){if(shell.querySelector('.beOfflineComposer textarea[disabled]'))beOfflinePage();const status=shell.querySelector('.beOfflineStatus'),current=api.offlineThread(m.offlineThreads,c.id);if(status)status.textContent=api.offlineActiveMessages(current).length?beOfflineCognitionNotice(c,m):beOfflineEndStatus(current,c,m)}
  }
 }
+async function beOfflineRecoverScene(c,m,manual=true){
+ const api=window.__beOffline,key=beOfflineKey(c,m);
+ if(beOfflineSceneRunning||beOfflineRecoveryRunning||beOfflineSending||beOfflineSummaryRunning||beOfflineEndRunning||experimentBusy())return false;
+ const original=m.offlineThreads?.[c.id],thread=api.offlineThread(m.offlineThreads,c.id),all=api.offlineSceneRecoveryRows(thread);
+ if(!all.length||!manual&&!api.offlineNeedsSceneTail(thread))return true;
+ const tasks=manual?all:all.slice(-3);
+ beOfflineSceneRunning=key;beOfflineSceneAttempts.set(key,Date.now());
+ let ownsPending=false;
+ try{
+  const messages=thread.messages.slice();
+  if(manual){pending=true;ownsPending=true}
+  for(const task of tasks){
+   if(m.offlineThreads?.[c.id]!==original)throw Error('相处记录已更新，请重试');
+   const prefix=messages.slice(task.start,task.index-task.inputs.length),metrics={};
+   const raw=await request(beCognitivePreset(c),api.offlineSceneRecoveryMessages(prefix,task.chapter,task.inputs),'offline-scene-recovery',beCognitiveExperiment(beCognitiveScope(c,m)),null,{metrics,silent:true,background:!manual,automatic:!manual});
+   if(['length','content_filter','error'].includes(metrics.finishReason))throw Error('场景补算未完整返回');
+   const state=api.offlineSceneRecoveryResult(raw,task.chapter,task.inputs,prefix);
+   messages[task.index]={...messages[task.index],sceneState:state};
+  }
+  if(ownsPending){pending=false;ownsPending=false}
+  if(m.offlineThreads?.[c.id]!==original||experimentBusy())throw Error('相处记录已更新，请重试');
+  await beOfflineSave(c,m,{...thread,messages,sceneStateError:''});
+  beOfflineSceneAttempts.delete(key);return true;
+ }catch(error){
+  if(ownsPending){pending=false;ownsPending=false}
+  if(error?.code!=='BE_TASK_DEFERRED'&&m.offlineThreads?.[c.id]===original){try{await beOfflineSave(c,m,{...thread,sceneStateError:error?.message??'场景补算失败'})}catch{}}
+  return false;
+ }finally{
+  if(ownsPending)pending=false;beOfflineSceneRunning=null;
+  if(view==='offlinesettings'&&beOfflineTarget()?.key===key)beOfflineSummaryPanel(c,m);
+  if(beOfflineActive(key)){if(shell.querySelector('.beOfflineComposer textarea[disabled]'))beOfflinePage();const status=shell.querySelector('.beOfflineStatus');if(status)status.textContent=beOfflineCognitionNotice(c,m)}
+ }
+}
 function beOfflineCognitionNotice(c,m){
- const thread=window.__beOffline.offlineThread(m.offlineThreads,c.id),count=beOfflineCognitionPending(c,m,thread).length;
- return count?'认知待补算 '+count+' 篇'+(thread.cognitionError?' · 上次补算失败':''):'';
+ const api=window.__beOffline,thread=api.offlineThread(m.offlineThreads,c.id),count=beOfflineCognitionPending(c,m,thread).length,scenes=api.offlineSceneRecoveryRows(thread).length;
+ return [count?'认知待补算 '+count+' 篇'+(thread.cognitionError?' · 上次补算失败':''):'',scenes?'场景待补算 '+scenes+' 篇'+(thread.sceneStateError?' · 上次补算失败':''):''].filter(Boolean).join(' · ');
 }
 function beOfflineEndStatus(thread,c,m){
  const api=window.__beOffline,ends=api.offlineSceneEnds(thread),progress=api.offlineSummaryProgress(thread),last=ends.at(-1);
@@ -4688,7 +4722,7 @@ function beOfflineEndNeedsWork(thread,c,m){
 }
 async function beOfflineEndMeeting(c,m,{close=true}={}){
  const api=window.__beOffline,key=beOfflineKey(c,m),scope=beCognitiveScope(c,m),core=window.__beCognitive.CognitiveCore;
- if(beOfflineEndRunning||beOfflineSending||beOfflineSummaryRunning||beOfflineRecoveryRunning||experimentBusy()){if(beOfflineActive(key)){const status=shell.querySelector('.beOfflineStatus');if(status)status.textContent='当前有操作正在进行，请稍后再试。'}return false}
+ if(beOfflineEndRunning||beOfflineSending||beOfflineSummaryRunning||beOfflineRecoveryRunning||beOfflineSceneRunning||experimentBusy()){if(beOfflineActive(key)){const status=shell.querySelector('.beOfflineStatus');if(status)status.textContent='当前有操作正在进行，请稍后再试。'}return false}
  beOfflineEndRunning=key;
  const read=()=>api.offlineThread(m.offlineThreads,c.id);
  const refresh=()=>{if(beOfflineActive(key))beOfflinePage();if(view==='offlinesettings'&&beOfflineTarget()?.key===key)beOfflineSummaryPanel(c,m)};
@@ -4744,11 +4778,12 @@ function beOfflineSummaryPanel(c,m){
  const api=window.__beOffline,thread=api.offlineThread(m.offlineThreads,c.id),progress=api.offlineSummaryProgress(thread),key=beOfflineKey(c,m);
  root.innerHTML='<h2>剧情总结</h2><p class="meta">每完成20轮相处自动总结，结束见面时补齐剩余轮次；启用的常驻世界书与本段命中的关键词条目参与整理。原篇保留。总结仅用于剧情衔接，角色知情仍以真实见闻为准。</p><p class="meta">已保存 '+progress.saved+' 段 · 待整理 '+progress.pending+' 轮'+(beOfflineSummaryRunning?' · 正在总结…':'')+'</p><button type="button" data-summary-run '+(!api.offlineSummaryBatch(thread)||beOfflineSummaryRunning||beOfflineEndRunning?'disabled':'')+'>立即总结下一组</button><p class="meta" role="status">'+esc(beOfflineSummaryErrors.get(key)??thread.summaryError??'')+'</p>'+api.validOfflineSummaries(thread).slice().reverse().map((r,i)=>'<details><summary>'+r.sourceIds.length+'轮总结 · '+esc(r.endTime?localTime(r.endTime):'')+'</summary><p class="meta">世界书：'+esc((r.worldBookTitles??[]).join('、')||'无匹配条目')+'</p><p style="white-space:pre-wrap">'+esc(r.text)+'</p></details>').join('');
  if(api.offlineSceneEnds(thread).length){const status=document.createElement('p');status.className='meta';status.textContent=beOfflineEndStatus(thread,c,m);root.append(status);const cognitiveError=api.offlineSceneEnds(thread).at(-1)?.cognitionError;if(cognitiveError&&beOfflineEndNeedsWork(thread,c,m)){const detail=document.createElement('p');detail.className='meta';detail.textContent='认知整理：'+cognitiveError;root.append(detail)}if(beOfflineEndNeedsWork(thread,c,m)){const retry=document.createElement('button');retry.type='button';retry.textContent='补整已结束的见面';retry.disabled=!!beOfflineEndRunning||beOfflineSummaryRunning;retry.onclick=()=>void beOfflineEndMeeting(c,m,{close:false});root.append(retry)}}
+ const sceneCount=api.offlineSceneRecoveryRows(thread).length;if(sceneCount){const note=document.createElement('p');note.className='meta';note.textContent='场景待补算 '+sceneCount+' 篇'+(thread.sceneStateError?' · '+thread.sceneStateError:'');root.append(note);const btn=document.createElement('button');btn.type='button';btn.textContent='补算场景（不改正文）';btn.disabled=!!beOfflineSceneRunning||!!beOfflineRecoveryRunning||!!beOfflineEndRunning;btn.onclick=()=>{btn.disabled=true;void beOfflineRecoverScene(c,m,true)};root.append(btn)}
  const count=beOfflineCognitionPending(c,m,thread).length;if(count){const note=document.createElement('p');note.className='meta';note.textContent='认知待补算 '+count+' 篇'+(thread.cognitionError?' · '+thread.cognitionError:'');root.append(note);const retry=document.createElement('button');retry.type='button';retry.textContent='补算认知（不改正文）';retry.disabled=!!beOfflineRecoveryRunning||!!beOfflineEndRunning;retry.onclick=()=>{retry.disabled=true;void beOfflineRecoverCognition(c,m,true)};root.append(retry)}
  root.querySelector('[data-summary-run]').onclick=async()=>{const btn=root.querySelector('[data-summary-run]');btn.disabled=true;await beOfflineSummarize(c,m,true);if(root.isConnected)beOfflineSummaryPanel(c,m)};
 }
 async function beOfflineClearHistory(c,m,remember){
- if(beOfflineSending||beOfflineEndRunning||beOfflineRecoveryRunning||experimentBusy())return false;
+ if(beOfflineSending||beOfflineEndRunning||beOfflineRecoveryRunning||beOfflineSceneRunning||experimentBusy())return false;
  if(!db.cards.includes(c)||!db.masks.includes(m))return false;
  const api=window.__beOffline,key=beOfflineKey(c,m),thread=api.offlineThread(m.offlineThreads,c.id);
  await beOfflineSave(c,m,api.clearOfflineHistory(thread,remember),remember?db.cognitiveHub:beOfflineInvalidate(c,m,null));
@@ -4780,7 +4815,7 @@ async function beOfflineSave(c,m,thread,nextHub=db.cognitiveHub){
  }
 }
 // Only accepted prose, never titles, epigraphs, or model metadata, becomes evidence.
-function beOfflineCommitHub(c,m,hub,chapter,prior,delta,context,{reroll=false}={}){
+function beOfflineCommitHub(c,m,hub,chapter,prior,delta,context,{reroll=false,sceneId=prior[0]?.id}={}){
  const core=window.__beCognitive.CognitiveCore,scope=beCognitiveScope(c,m),branch=core.view(hub,scope);
  if(!branch.enabled||chapter.truncated||!chapter.id)return hub;
  if(delta&&JSON.stringify(delta).length>16000)delta=undefined;
@@ -4791,7 +4826,7 @@ function beOfflineCommitHub(c,m,hub,chapter,prior,delta,context,{reroll=false}={
  if(!observed.length)return hub;
  delta=api.offlineGroundedDelta(delta,observed);
  const offlineBehavior=api.offlineBehaviorReview(chapter,observed,context);
- return core.commit(hub,scope,{id:uid(),source:'offline',time:chapter.time,witnessRoleId:c.id,maskId:m.id,branchId:scope.branchId,access:'participated',offlineChapterId:chapter.id,messageIds:[...new Set([chapter.id,...observed.map(r=>r.messageId)])],observed,audit:{perceptionVersion:1,offlineBehavior,parse:delta?'ok':'missing',raw:delta?JSON.stringify(delta).slice(0,16000):'',context}},delta);
+ return core.commit(hub,scope,{id:uid(),source:'offline',time:chapter.time,witnessRoleId:c.id,maskId:m.id,branchId:scope.branchId,access:'participated',offlineChapterId:chapter.id,offlineSceneId:sceneId,messageIds:[...new Set([chapter.id,...observed.map(r=>r.messageId)])],observed,audit:{perceptionVersion:1,offlineBehavior,parse:delta?'ok':'missing',raw:delta?JSON.stringify(delta).slice(0,16000):'',context}},delta);
 }
 function beOfflineActive(key){return view==='offlinechat'&&beOfflineTarget()?.key===key}
 function beOfflinePaper(page,c,m){
@@ -4827,8 +4862,8 @@ function beOfflinePage(focusIndex=-1){
   form.onsubmit=async e=>{e.preventDefault();const btn=form.querySelector('[type=submit]');if(btn.disabled)return;btn.disabled=true;try{if(beOfflineSending||beOfflineEndRunning)throw Error('请等待当前操作完成');const next=api.validateOfflineRange(Number(form.elements.min.value),Number(form.elements.max.value));await beOfflineSave(c,m,{...api.offlineThread(m.offlineThreads,c.id),range:next});if(view==='offlinesettings'&&beOfflineTarget()?.key===key)openApp('offlinechat')}catch(error){status.textContent=error.message;btn.disabled=false}};
   return;
  }
- const active=api.offlineActiveMessages(thread),ended=!!api.offlineSceneEnds(thread).length&&!active.length,busy=!!beOfflineSending||!!beOfflineEndRunning||!!beOfflineRecoveryRunning,last=active.at(-1),waiting=last?.role==='user',error=beOfflineErrors.get(key),endStatus=beOfflineEndStatus(thread,c,m);
- shell.innerHTML='<section class="beOfflineChat"><header class="beOfflineHead"><button type="button" onclick="openApp(\'offline\')" aria-label="返回相遇列表">‹</button><div>'+avatarMarkup(c)+'<span><strong>'+esc(c.name)+'</strong><small>线下 · '+range.min+'–'+range.max+' 字</small></span></div><button type="button" onclick="openApp(\'offlinesettings\')" aria-label="线下设置" class="beOfflineMore"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></header><div class="beOfflineTranscript" role="log" aria-live="polite"></div><div class="beOfflineComposer"><p class="beOfflineStatus" role="status">'+esc(beOfflineEndRunning?'正在整理本次见面…':beOfflineRecoveryRunning?'正在补算认知…':busy?'稍等片刻…':error??(ended?'本次见面已结束 · '+endStatus+'；再次发送开启新相遇。':waiting?'尚未续写，可以继续。':beOfflineCognitionNotice(c,m)))+'</p>'+((active.length||ended&&beOfflineEndNeedsWork(thread,c,m))?'<div class="beOfflineEndActions"><button type="button" data-offline-end '+(busy?'disabled':'')+'>'+(ended?'重试未完成的整理':'结束见面')+'</button></div>':'')+'<form id="beOfflineComposerForm"><textarea name="input" placeholder="写下此刻，或想说的话…" rows="1" maxlength="12000" '+(busy?'disabled':'')+'></textarea><button type="submit" '+(busy?'disabled':'')+'>发送</button></form>'+(waiting&&!busy?'<button class="beOfflineRetry" type="button">继续上一段</button>':'')+'</div></section>';
+ const active=api.offlineActiveMessages(thread),ended=!!api.offlineSceneEnds(thread).length&&!active.length,busy=!!beOfflineSending||!!beOfflineEndRunning||!!beOfflineRecoveryRunning||!!beOfflineSceneRunning,last=active.at(-1),waiting=last?.role==='user',error=beOfflineErrors.get(key),endStatus=beOfflineEndStatus(thread,c,m);
+ shell.innerHTML='<section class="beOfflineChat"><header class="beOfflineHead"><button type="button" onclick="openApp(\'offline\')" aria-label="返回相遇列表">‹</button><div>'+avatarMarkup(c)+'<span><strong>'+esc(c.name)+'</strong><small>线下 · '+range.min+'–'+range.max+' 字</small></span></div><button type="button" onclick="openApp(\'offlinesettings\')" aria-label="线下设置" class="beOfflineMore"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></header><div class="beOfflineTranscript" role="log" aria-live="polite"></div><div class="beOfflineComposer"><p class="beOfflineStatus" role="status">'+esc(beOfflineEndRunning?'正在整理本次见面…':beOfflineRecoveryRunning?'正在补算认知…':beOfflineSceneRunning?'正在补算场景…':busy?'稍等片刻…':error??(ended?'本次见面已结束 · '+endStatus+'；再次发送开启新相遇。':waiting?'尚未续写，可以继续。':beOfflineCognitionNotice(c,m)))+'</p>'+((active.length||ended&&beOfflineEndNeedsWork(thread,c,m))?'<div class="beOfflineEndActions"><button type="button" data-offline-end '+(busy?'disabled':'')+'>'+(ended?'重试未完成的整理':'结束见面')+'</button></div>':'')+'<form id="beOfflineComposerForm"><textarea name="input" placeholder="写下此刻，或想说的话…" rows="1" maxlength="12000" '+(busy?'disabled':'')+'></textarea><button type="submit" '+(busy?'disabled':'')+'>发送</button></form>'+(waiting&&!busy?'<button class="beOfflineRetry" type="button">继续上一段</button>':'')+'</div></section>';
  beOfflinePaper(shell.querySelector('.beOfflineChat'),c,m);
  const log=shell.querySelector('.beOfflineTranscript');
  if(!thread.messages.length)log.innerHTML='<div class="beOfflineEmpty"><h2>此刻，与你相遇</h2><p>写下眼前的风景，或一句想说的话。</p></div>';
@@ -4904,7 +4939,7 @@ function beOfflineOpenEdit(index,row){
 }
 async function beOfflineChangeReply(index,expected,action,fields={}){
  const t=beOfflineReplyTarget(index,expected);
- if(!t||beOfflineSending||beOfflineEndRunning||beOfflineRecoveryRunning||experimentBusy())return false;
+ if(!t||beOfflineSending||beOfflineEndRunning||beOfflineRecoveryRunning||beOfflineSceneRunning||experimentBusy())return false;
  const {c,m,key,thread,row}=t,api=window.__beOffline;
  try{
   if(action==='favorite'){
@@ -4919,10 +4954,10 @@ async function beOfflineChangeReply(index,expected,action,fields={}){
    if(!content||(row.title&&!title)||(row.epigraph&&!epigraph))return false;
    if(content===row.content){await beOfflineSave(c,m,{...thread,messages:thread.messages.map((old,i)=>i===index?{...old,title,epigraph}:old)});if(beOfflineActive(key))beOfflinePage(index);return true}
    const words=api.offlineWordCount(content),range=row.targetRange??thread.range;
-   messages=thread.messages.map((old,i)=>i===index?{...old,title,epigraph,content,words,outOfRange:words<range.min||words>range.max,truncated:false,cognitionPerceptions:undefined,cognitionRecovery:undefined}:old);
+   messages=thread.messages.map((old,i)=>i===index?{...old,title,epigraph,content,words,outOfRange:words<range.min||words>range.max,truncated:false,cognitionPerceptions:undefined,cognitionBehavior:undefined,cognitionRecovery:undefined}:old);
   }else return false;
   // Edits/deletions invalidate derived scene snapshots from the changed point onward.
-  const previousRows=messages;messages=api.invalidateOfflineSceneStates(messages,index).map((row,i)=>i>=index&&row.role==='assistant'&&row.cognitionTracked&&!(action==='edit'&&i===index)?{...row,cognitionPerceptions:row.cognitionPerceptions??previousRows[i].sceneState?.perceptions}:row);
+  const previousRows=messages;messages=api.invalidateOfflineSceneStates(messages,index).map((row,i)=>i>=index&&row.role==='assistant'&&row.cognitionTracked&&!(action==='edit'&&i===index)?{...row,cognitionPerceptions:row.cognitionPerceptions??previousRows[i].sceneState?.perceptions,cognitionBehavior:row.cognitionBehavior??previousRows[i].sceneState?.behavior}:row);
   await beOfflineSave(c,m,{...thread,messages,sceneEnds:api.offlineChangeSceneEnds(thread,index,action==='delete'),summaries:api.invalidateOfflineSummaries(thread,index)},beOfflineInvalidate(c,m,thread.messages.slice(index).filter(r=>r.role==='assistant').map(r=>r.id)));
   if(beOfflineActive(key))beOfflinePage(Math.max(0,Math.min(index,messages.length-1)));
   return true;
@@ -5037,7 +5072,7 @@ function beOfflinePresetPage(){
 }
 async function beOfflineGenerate(text,replaceIndex=-1,expected=null){
  const target=beOfflineTarget();if(!target||beOfflineSending||beOfflineEndRunning)return;
- if(beOfflineRecoveryRunning){window.__beModelTasks?.cancelAutomatic('正在续写');const status=shell.querySelector('.beOfflineStatus');if(status)status.textContent='认知补算正在暂停，请稍后发送。';return}
+ if(beOfflineRecoveryRunning||beOfflineSceneRunning){window.__beModelTasks?.cancelAutomatic('正在续写');const status=shell.querySelector('.beOfflineStatus');if(status)status.textContent='后台补算正在暂停，请稍后发送。';return}
  const {c,m,key}=target,api=window.__beOffline,busy=experimentBusy();
  if(busy){beOfflineErrors.set(key,'请稍等，当前还有操作未完成。');const status=shell.querySelector('.beOfflineStatus');if(status)status.textContent='请稍等，当前还有操作未完成。';return}
  let thread=api.offlineThread(m.offlineThreads,c.id);
@@ -5076,7 +5111,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null){
   const current=api.offlineThread(m.offlineThreads,c.id);
   if(reroll){
    if(current.messages.length!==original.length||current.messages.some((row,i)=>row!==original[i]))throw Error('篇章已变化，本次结果未保存');
-   const messages=api.invalidateOfflineSceneStates(current.messages,replaceIndex).map((row,i)=>i===replaceIndex?{...row,cognitionPerceptions:undefined,cognitionRecovery:undefined,...chapterResult,targetRange:thread.range}:i>replaceIndex&&row.role==='assistant'&&(row.cognitionTracked||row.cognitionPerceptions)?{...row,cognitionPerceptions:row.cognitionPerceptions??current.messages[i].sceneState?.perceptions}:row);
+   const messages=api.invalidateOfflineSceneStates(current.messages,replaceIndex).map((row,i)=>i===replaceIndex?{...row,cognitionPerceptions:undefined,cognitionBehavior:undefined,cognitionRecovery:undefined,...chapterResult,targetRange:thread.range}:i>replaceIndex&&row.role==='assistant'&&(row.cognitionTracked||row.cognitionPerceptions)?{...row,cognitionPerceptions:row.cognitionPerceptions??current.messages[i].sceneState?.perceptions,cognitionBehavior:row.cognitionBehavior??current.messages[i].sceneState?.behavior}:row);
    let hub=beOfflineInvalidate(c,m,current.messages.slice(replaceIndex).filter(r=>r.role==='assistant').map(r=>r.id));
    if(commitCognition)hub=beOfflineCommitHub(c,m,hub,messages[replaceIndex],api.offlineActiveMessages(thread),cognitiveDelta,cognitiveContext,{reroll:true});
    await beOfflineSave(c,m,{...current,messages,sceneEnds:api.offlineChangeSceneEnds(current,replaceIndex),summaries:api.invalidateOfflineSummaries(current,replaceIndex)},hub);
@@ -5306,8 +5341,9 @@ let beReflectionTimer=0;
 function beScheduleReflection(){clearTimeout(beReflectionTimer);beReflectionTimer=0;if(!document.hidden)beReflectionTimer=setTimeout(beReflectionTick,30000)}
 function beReflectionTick(){
  beScheduleReflection();
- if(document.hidden||!window.__beCognitive||beReflectionRunning||beOfflineRecoveryRunning||beOfflineEndRunning||experimentBusy()||window.__beModelBackgroundReady?.()===false||view==='chat'&&composerComposing||['chat','offlinechat'].includes(view)&&Date.now()-beLastChatInputAt<5000)return;
+ if(document.hidden||!window.__beCognitive||beReflectionRunning||beOfflineRecoveryRunning||beOfflineSceneRunning||beOfflineEndRunning||experimentBusy()||window.__beModelBackgroundReady?.()===false||view==='chat'&&composerComposing||['chat','offlinechat'].includes(view)&&Date.now()-beLastChatInputAt<5000)return;
  const target=['offlinechat','offlinesettings'].includes(view)?beOfflineTarget():null,c=target?.c??card(),m=target?.m??mask();
+ if(target&&window.__beOffline.offlineNeedsSceneTail(target.thread)&&Date.now()-(beOfflineSceneAttempts.get(target.key)??0)>=300000){void beOfflineRecoverScene(c,m,false);return}
  if(c&&m&&beOfflineCognitionPending(c,m).length&&Date.now()-(beOfflineRecoveryAttempts.get(beOfflineKey(c,m))??0)>=300000){void beOfflineRecoverCognition(c,m,false);return}
  if(beOfflineMaybeSummarize(c,m,target))return;
  if(c&&m)beReflectCognition(beCognitiveScope(c,m),false).catch(error=>console.warn('认知反思',error));
@@ -5657,7 +5693,7 @@ function renderBeSettings(){
  const service=window.__beImageService,c=service?.getConfig()||{},p=preset();
  const icons={text:'<path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-6 5 7"/>',account:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',storage:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18m-13 3h1"/>',update:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>'};
  const row=(icon,title,detail,action)=>'<button class="beSettingsRow" onclick="'+action+'"><span class="beSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[icon]+'</svg></span><span class="beSettingsText"><strong>'+title+'</strong><small>'+esc(detail)+'</small></span><span class="beSettingsArrow">›</span></button>';
- shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><h2>开发与实验</h2><div class="beSettingsGroup">'+row('storage','开发者模式',beDeveloperMode()?'已开启 · 历史实验功能可见':'已关闭 · 正式模式','beToggleDeveloperMode()')+(beDeveloperMode()?row('text','历史实验室','开发调试入口',"openApp('research')"):'')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.298</p></section>';
+ shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><h2>开发与实验</h2><div class="beSettingsGroup">'+row('storage','开发者模式',beDeveloperMode()?'已开启 · 历史实验功能可见':'已关闭 · 正式模式','beToggleDeveloperMode()')+(beDeveloperMode()?row('text','历史实验室','开发调试入口',"openApp('research')"):'')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.299</p></section>';
  window.checkBeUpdate?.();
 }
 function renderApp(){if(view!=='home'){beLyricWidgetController?.dispose();beLyricWidgetController=undefined}if(view!=='chat'){beChatMemoPage=null;beChatRowMemo.clear()}if(view!=='home'){clearTimeout(beHomeClockTimer);beHomeClockTimer=0;window.__beWeather?.unmountAll()}beWindObserver?.disconnect();beWindObserver=undefined;paintGeneration();window.__beApplyPageLayout(shell,view);if(view!=='multiplayer')beMultiplayer?.unmount();if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorysettings'||view==='memorybucket'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='researchdetail'){individualPage();return}if(view==='research'){researchPage();return}if(view==='corpus'){corpusPage();if(!corpusLoaded&&!corpusBusy)corpusRefresh();return}if(view==='individual'){individualPage();return}if(view==='dia'){diaPage();return}if(view==='persona'){personaPage();return}if(view==='home'){beHomePage();return}
@@ -6128,7 +6164,7 @@ function showGeneration(label,state='running',detail=''){generationNotice={label
 let beGenerationTimer=0;
 function paintGeneration(){clearTimeout(beGenerationTimer);beGenerationTimer=0;const el=document.getElementById('generationNotice');if(!el||!generationNotice||document.hidden)return;if(generationNotice.state==='running'&&view!=='chat')beGenerationTimer=setTimeout(paintGeneration,1000);if(view==='chat'){el.hidden=true;return}const g=generationNotice;el.hidden=false;el.dataset.state=g.state;el.querySelector('span').textContent=g.label+' · '+(g.state==='running'?'等待 API 返回 · 已用 '+Math.floor((Date.now()-g.start)/1000)+' 秒':g.state==='received'?'API 已返回，结果待处理':g.state==='ok'?'生成完成':g.state==='failed'?'生成失败':'处理中')+(g.detail?' · '+g.detail:'');el.querySelector('button').hidden=g.state==='running'}
 function finishGeneration(state,detail=''){if(!generationNotice)return;generationNotice.state=state;generationNotice.detail=detail;paintGeneration()}
-function requestLabel(kind){if(kind==='offline-cognitive-recovery')return '线下认知补算';if(kind==='offline-summary')return '线下剧情总结';if(kind==='offline-longform')return '线下长文生成';if(kind==='cognitive-init')return '认知初始化';if(kind==='cognitive-decision')return '行为决策';if(kind==='cognitive-replay')return '重新分析历史认知';if(kind==='memory-summary')return '长期记忆总结';if(kind.startsWith('identitytrial-'))return '身份与思维视角实验';if(kind.startsWith('stylelab-'))return '语言实验 '+kind.slice(-1);if(kind==='language')return '语言档案构建';if(kind==='persona'){const c=card();if(c.layeredTrial?.status==='pending'&&building){const a=c.layeredTrial;return '三层关联 '+Math.min(2,a.parts.length+1)+'/2 '+(a.parts.length?'自由联想':'明确与推测')}if(c.nodeTrial?.status==='pending'&&building)return '节点细化';if(c.associationTrial?.status==='pending'&&building)return '关联构建';if(building&&c.personaDraft?.stages?.length<3)return '分阶段构建 '+(c.personaDraft.stages.length+1)+'/3';return '人格网络构建'}return ({chat:'聊天回复',init:'认知初始化',review:'认知回顾'})[kind]||'API 请求'}
+function requestLabel(kind){if(kind==='offline-scene-recovery')return '线下场景补算';if(kind==='offline-cognitive-recovery')return '线下认知补算';if(kind==='offline-summary')return '线下剧情总结';if(kind==='offline-longform')return '线下长文生成';if(kind==='cognitive-init')return '认知初始化';if(kind==='cognitive-decision')return '行为决策';if(kind==='cognitive-replay')return '重新分析历史认知';if(kind==='memory-summary')return '长期记忆总结';if(kind.startsWith('identitytrial-'))return '身份与思维视角实验';if(kind.startsWith('stylelab-'))return '语言实验 '+kind.slice(-1);if(kind==='language')return '语言档案构建';if(kind==='persona'){const c=card();if(c.layeredTrial?.status==='pending'&&building){const a=c.layeredTrial;return '三层关联 '+Math.min(2,a.parts.length+1)+'/2 '+(a.parts.length?'自由联想':'明确与推测')}if(c.nodeTrial?.status==='pending'&&building)return '节点细化';if(c.associationTrial?.status==='pending'&&building)return '关联构建';if(building&&c.personaDraft?.stages?.length<3)return '分阶段构建 '+(c.personaDraft.stages.length+1)+'/3';return '人格网络构建'}return ({chat:'聊天回复',init:'认知初始化',review:'认知回顾'})[kind]||'API 请求'}
 document.addEventListener('visibilitychange',paintGeneration);
 
 
@@ -6158,4 +6194,4 @@ document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.t
 </script><script type="text/plain" id="beVersionScript">
 (()=>{const release=document.title.match(/V(\d+\.\d+\.\d+\.\d+)$/)[1],version=String(Number(release.replace(/\./g,'')));let checking=false,last='',latest='',deferred=false,offered='',lastCheck=0,retryTimer=0;function busy(){try{return !!(pending||reviewing||building||beCall||beCallSummaryJobs.size||window.__beSavePending()||window.__beBackupBusy?.()||window.__beModelTasks?.active()||beReflectionManual)}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');const value='当前 V'+release+' · 最新编号 '+(latest||'未知')+' · '+last+(navigator.serviceWorker?.controller?' · Service Worker 正在控制此页':'');if(el&&el.textContent!==value)el.textContent=value}function retry(){clearTimeout(retryTimer);if(deferred&&!document.hidden)retryTimer=setTimeout(()=>check(false,true),3000)}async function check(manual=false,force=false){if(last)status(last);if(checking||(!manual&&document.hidden))return;if(!manual&&!force&&!deferred&&Date.now()-lastCheck<15000)return;if(busy()){deferred=true;status('生成结束后检查');retry();return}clearTimeout(retryTimer);lastCheck=Date.now();checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(!manual&&offered===latest)return;if(busy()){deferred=true;return}const probe=new URL('./lab.html',location.href);probe.searchParams.set('v',latest);probe.searchParams.set('_verify',String(Date.now()));const page=await fetch(probe,{cache:'no-store'});if(!page.ok)throw Error('新版页面 HTTP '+page.status);const html=await page.text();const deployed=html.match(/<title>[^<]*V(\d+\.\d+\.\d+\.\d+)<\/title>/i);if(!deployed||String(Number(deployed[1].replace(/\./g,'')))!==latest){status('新版页面尚在部署同步，稍后重试');return}if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);target.searchParams.set('_update',String(Date.now()));if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(Number(latest)<Number(version))status('版本文件仍在部署同步，稍后重试');else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false;if(deferred)retry()}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),60000)})();
 </script>
-<script type="module" src="./phone-boot.mjs?v=199"></script></body></html>
+<script type="module" src="./phone-boot.mjs?v=200"></script></body></html>
