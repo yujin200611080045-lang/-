@@ -479,3 +479,36 @@ assert.deepEqual(core.view(db.cognitiveHub,scope).history.filter(r=>!r.invalidat
 assert.equal(vm.runInContext('beOfflineCognitionPending(db.cards[0],db.masks[0]).length',context),0);
 assert.equal(db.masks[0].offlineThreads.r1.cognitionError,'');
 console.log('PASS: citation correction and safe chronological checkpoint, resume without duplicate cognition');
+
+// Old plot-only summaries can be migrated without rewriting the story, repairing
+// cognition, or admitting private author-only narration into online chat.
+const oldMemoryRows=Array.from({length:10},(_,i)=>[{role:'user',id:'mem-u'+i,content:'一起出门',time:new Date(2026,10,1,i).toISOString()},{role:'assistant',id:'mem-a'+i,content:i===0?'他买了桂花糕。她心里想着不再见面。':i===9?'他挥手道别。':'他在路边等车。',time:new Date(2026,10,1,i).toISOString()}]).flat();
+const oldMemorySummary={sourceIds:Array.from({length:10},(_,i)=>'offline:mem-a'+i),text:'一起出门；她心里想着不再见面。',endTime:oldMemoryRows.at(-1).time};
+db.masks[0].offlineThreads.r1={range:{min:800,max:1500},messages:oldMemoryRows,summaries:[oldMemorySummary],sceneEnds:[{id:'mem-end',endIndex:20}]};
+const oldMemoryHub=db.cognitiveHub;
+assert.equal(readOnline(),'');
+nextResponse=JSON.stringify({status:'ok',sharedEvidence:[{id:'offline:mem-a0',perceptions:[{source:'body',kind:'self',quote:'他买了桂花糕。'},{source:'body',kind:'seen',quote:'她心里想着不再见面。'}]},{id:'offline:mem-a9',perceptions:[{source:'body',kind:'self',quote:'他挥手道别。'}]}]});
+assert.equal(await vm.runInContext('beOfflineRepairSharedMemory(db.cards[0],db.masks[0])',context),true);
+const migrated=db.masks[0].offlineThreads.r1;
+assert.equal(migrated.summaries[0].text,oldMemorySummary.text);
+assert.equal(db.cognitiveHub,oldMemoryHub);
+assert.deepEqual(migrated.messages,oldMemoryRows);
+assert.equal(api.offlineSharedRepairBatches(migrated).length,0);
+assert.match(readOnline(),/已总结的共同记忆/);
+assert.match(readOnline(),/桂花糕/);
+assert.match(readOnline(),/挥手道别/);
+assert.doesNotMatch(readOnline(),/不再见面/);
+assert.equal(api.offlineOnlineMemory(migrated,'桂花糕',Date.parse('2026-10-01')),'');
+assert.equal(api.offlineOnlineMemory(api.clearOfflineHistory(migrated,false),'桂花糕'),'');
+assert.match(api.offlineOnlineMemory(api.clearOfflineHistory(migrated,true),'桂花糕'),/桂花糕/);
+assert.match(html,/补整线上记忆（保留总结）/);
+console.log('PASS: legacy summary evidence migration, online recall on generic queries, cutoff, no cognition mutation or private narration');
+// New summary responses save shared evidence in the same request.
+db.masks[0].offlineThreads.r1={range:{min:800,max:1500},messages:oldMemoryRows,sceneEnds:[{id:'mem-end',endIndex:20}]};
+nextResponse=JSON.stringify({status:'ok',summary:'一同出门后道别。',sharedEvidence:[{id:'offline:mem-a0',perceptions:[{source:'body',kind:'self',quote:'他买了桂花糕。'}]}]});
+const newSummaryCalls=prompts.length;
+assert.equal(await vm.runInContext('beOfflineSummarize(db.cards[0],db.masks[0],true)',context),true);
+assert.equal(prompts.length,newSummaryCalls+1);
+assert.equal(db.masks[0].offlineThreads.r1.summaries[0].sharedEvidence.length,1);
+assert.match(readOnline(),/桂花糕/);
+console.log('PASS: new summary automatically supplies online recall without a second model call');

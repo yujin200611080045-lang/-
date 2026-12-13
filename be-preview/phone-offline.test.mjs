@@ -319,3 +319,16 @@ console.log('PASS: explicit scene durations, missing-event time accumulation, ad
  assert.throws(()=>offlineRecoveryResult('not JSON',chapter,inputs,existing),/有效 JSON/);
 }
 console.log('PASS: existing plus new verified evidence, reference resolution, private or nonexistent evidence rejection');
+
+{
+ const {offlineOnlineMemory,offlineSummarySharedEvidence}=await import('./phone-offline.mjs');
+ const messages=Array.from({length:30},(_,i)=>[{role:'user',id:'u'+i,content:'继续走'},{role:'assistant',id:'a'+i,content:i===0?'他在车站约好周日见面。':i===29?'他把蓝色围巾交给她。':'他走路。',sceneState:{perceptions:[{source:'body',kind:'self',quote:i===0?'他在车站约好周日见面。':i===29?'他把蓝色围巾交给她。':'他走路。'}]}}]).flat();
+ const summaries=[{sourceIds:Array.from({length:20},(_,i)=>'offline:a'+i),text:'作者层秘密甲'},{sourceIds:Array.from({length:10},(_,i)=>'offline:a'+(20+i)),text:'作者层秘密乙'}];
+ const block=offlineOnlineMemory({messages,summaries},'早安');
+ assert.match(block,/周日见面/);assert.match(block,/蓝色围巾/);assert.doesNotMatch(block,/作者层秘密/);
+ assert.ok(block.length<6500);
+ const batch=[{id:'offline:a0',chapter:messages[1],inputs:[messages[0]]}];
+ assert.equal(offlineSummarySharedEvidence(JSON.stringify({status:'ok',sharedEvidence:[{id:'offline:a0',perceptions:[{source:'body',kind:'self',quote:'并未发生'}]}]}),batch),undefined);
+ assert.deepEqual(offlineSummarySharedEvidence(JSON.stringify({status:'ok',sharedEvidence:[]}),batch),[]);
+}
+console.log('PASS: recent summary intervals include beginning and outcome on generic online inputs');
