@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages,selectMealHabitEvidence,MEAL_HABIT_QUERY,mealMemoryMaterials,mealCognitiveContext} from './phone-couple-meals.mjs';
+import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages,selectMealHabitEvidence,MEAL_HABIT_QUERY,mealMemoryMaterials,mealCognitiveContext,fallbackContour} from './phone-couple-meals.mjs';
 const today='2026-12-11',now=today+'T12:00:00Z',photo='data:image/jpeg;base64,YQ==';
 const add=(book,meal='breakfast',actor='user',day=today,entry={photo,caption:'餐桌日常'})=>putMeal(book,{day,actor,meal,entry,today,now});
 test('first share earns 5, each day/slot only once, editing/removal cannot farm points',()=>{
@@ -69,7 +69,7 @@ test('foreground boundary preserves a deep concavity instead of filling it with 
 });
 test('all outline styles are safe, independently selectable and leave image clipped',()=>{
  assert.ok(mealLines.length>=10);
- for(const [line] of mealLines){const svg=mealPhotoMarkup({photo,line});assert.match(svg,/clip-path="url\(#meal-mask-/);if(line==='none')assert.doesNotMatch(svg,/stroke-width=/);else assert.match(svg,/stroke-width=/)}
+ for(const [line] of mealLines){const svg=mealPhotoMarkup({photo,line,contour:[[100,100],[900,100],[900,900],[100,900]]});assert.match(svg,/clip-path="url\(#meal-mask-/);if(line==='none')assert.doesNotMatch(svg,/stroke-width=/);else assert.match(svg,/stroke-width=/)}
 });
 test('rewards page uses actual scoped claims, wallet and unlock progress',()=>{
  const book=add().book,markup=mealRewardsMarkup(book,15,today);
@@ -125,4 +125,25 @@ test('real cognitive core recalls meal share only after share timestamp',async()
  const before=core.prepare(hub,scope,query,today+'T11:00:00Z',undefined,materials);
  assert.equal(before.context.memory.length,0);
  assert.equal(core.prepare(hub,{...scope,maskId:'m2',branchId:'b2'},query,now,undefined,{memory:[]}),null);
+});
+
+test('near-field plate may extend outside left and right frame and retains outer rim',()=>{
+ const w=100,h=140,rgba=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const r=((x-50)/65)**2+((y-74)/62)**2;rgba.set(r<.68?[165,89,35,255]:r<1?[225,220,207,255]:[21,25,31,255],(y*w+x)*4)}
+ const result=suggestMealContour(rgba,w,h);assert.equal(result.approximate,false);
+ assert.ok(result.points.some(([x])=>x===0)&&result.points.some(([x])=>x===1000));
+ assert.ok(Math.min(...result.points.map(p=>p[1]))<130);assert.ok(Math.max(...result.points.map(p=>p[1]))>920);
+});
+test('ambiguous result retains full photo; legacy placeholder ellipse is ignored',()=>{
+ const r=suggestMealContour(new Uint8ClampedArray(64*64*4).fill(120),64,64);
+ assert.deepEqual(r.points,[]);assert.equal(r.approximate,true);
+ assert.doesNotMatch(mealPhotoMarkup({photo,contour:fallbackContour()}),/clip-path/);
+ assert.doesNotMatch(mealPhotoMarkup({photo,contour:[]}),/clip-path/);
+});
+test('foreground and background correction marks alter the connected boundary',()=>{
+ const w=64,h=64,rgba=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)rgba.set(x>13&&x<51&&y>14&&y<50?[220,115,35,255]:[20,35,45,255],(y*w+x)*4);
+ const base=suggestMealContour(rgba,w,h).points,keep=suggestMealContour(rgba,w,h,[{x:850,y:500,keep:true}]).points,remove=suggestMealContour(rgba,w,h,[{x:780,y:500,keep:false}]).points;
+ assert.ok(Math.max(...keep.map(p=>p[0]))>Math.max(...base.map(p=>p[0])));
+ assert.notDeepEqual(remove,base);
 });

@@ -27,7 +27,7 @@ export function normalizeContour(points){
 export function normalizeMeal(value={}){
  const a=value||{};
  return {photo:imageOK(a.photo)?a.photo:'',caption:typeof a.caption==='string'?a.caption.trim().slice(0,300):'',imagePrompt:typeof a.imagePrompt==='string'?a.imagePrompt.trim().slice(0,800):'',
- aspect:n(a.aspect,1,.2,5),contour:normalizeContour(a.contour),cutout:a.cutout!==false,
+ aspect:n(a.aspect,1,.2,5),contour:JSON.stringify(a.contour)===JSON.stringify(fallbackContour())?[]:normalizeContour(a.contour),cutout:a.cutout!==false,
  line:choice(a.line,mealLines.map(x=>x[0]),'sticker'),lineColor:/^#[0-9a-f]{6}$/i.test(a.lineColor)?a.lineColor:'#ffffff',
  source:choice(a.source,['user','role-text','role-image'],'user'),time:typeof a.time==='string'?a.time.slice(0,40):''};
 }
@@ -81,43 +81,81 @@ function traceBoundary(component,w,h){
  if(points.length>120){const all=points;points=Array.from({length:120},(_,i)=>all[Math.floor(i*all.length/120)])}
  return points.map(([x,y])=>[x/w*1000,y/h*1000]);
 }
-export function suggestMealContour(rgba,w,h){
- if(!rgba||w<8||h<8||rgba.length!==w*h*4)return {points:fallbackContour(),approximate:true};
- const colors=[],step=Math.max(1,Math.floor(Math.min(w,h)/14));const rgb=(x,y)=>{let j=(y*w+x)*4;return [rgba[j],rgba[j+1],rgba[j+2]]};
- for(let x=0;x<w;x+=step)colors.push(rgb(x,0),rgb(x,h-1));for(let y=0;y<h;y+=step)colors.push(rgb(0,y),rgb(w-1,y));
- const distance=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
- const raw=new Uint8Array(w*h),transparent=Array.from({length:w*h},(_,i)=>rgba[i*4+3]).filter(a=>a<40).length>w*h*.08;
- for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
-  const p=rgb(x,y),d=Math.min(...colors.map(c=>distance(p,c)));
-  if(transparent?rgba[(y*w+x)*4+3]>40:d>34*34)raw[y*w+x]=1;
+// Edge-aware foreground/background graph cut. Only small corner seeds are
+// assumed background; a plate can touch any image edge. No template ellipse.
+function segmentMeal(rgba,w,h,seeds=[]){
+ const N=w*h,fg=new Uint8Array(N),bg=new Uint8Array(N),center=new Float32Array(N);
+ const alpha=Array.from({length:N},(_,i)=>rgba[i*4+3]).filter(a=>a<40).length>N*.03;
+ if(alpha){for(let i=0;i<N;i++)fg[i]=rgba[i*4+3]>40?1:0;return fg}
+ const dist=(a,b)=>{const i=a*4,j=b*4;return (rgba[i]-rgba[j])**2+(rgba[i+1]-rgba[j+1])**2+(rgba[i+2]-rgba[j+2])**2};
+ const trainingF=[],trainingB=[];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,xx=(x+.5)/w,yy=(y+.5)/h,r=Math.hypot((xx-.5)/.52,(yy-.5)/.52);center[i]=r;
+  if(r<.35)fg[i]=1;
+  if((xx<.09||xx>.91)&&(yy<.09||yy>.91))bg[i]=1;
+  if(r<.96)trainingF.push(i);else if((xx<.075||xx>.925)&&(yy<.075||yy>.925))trainingB.push(i);
  }
- const mask=new Uint8Array(raw.length);
- for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let count=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)count+=raw[(y+dy)*w+x+dx];if(count>=5)mask[y*w+x]=1}
+ for(const seed of seeds){const x=Math.round(seed.x/1000*(w-1)),y=Math.round(seed.y/1000*(h-1)),rad=Math.max(2,Math.round(Math.min(w,h)*.04));for(let dy=-rad;dy<=rad;dy++)for(let dx=-rad;dx<=rad;dx++){const xx=x+dx,yy=y+dy;if(xx<0||xx>=w||yy<0||yy>=h||dx*dx+dy*dy>rad*rad)continue;const i=yy*w+xx;if(seed.keep){fg[i]=1;bg[i]=0;trainingF.push(i,i,i,i)}else{bg[i]=1;fg[i]=0;trainingB.push(i,i,i,i)}}}
+ const rgb=i=>[rgba[i*4],rgba[i*4+1],rgba[i*4+2]];
+ const d=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+ function palette(samples){if(!samples.length)return [[0,0,0]];const arr=samples.filter((_,i)=>i%Math.max(1,Math.floor(samples.length/2500))===0).map(rgb),clusters=[arr[Math.floor(arr.length/2)]];
+  for(let k=1;k<6;k++){let best=arr[0],score=-1;for(const v of arr){const q=Math.min(...clusters.map(c=>d(v,c)));if(q>score){score=q;best=v}}clusters.push(best)}
+  for(let iter=0;iter<5;iter++){const stats=clusters.map(()=>[0,0,0,0]);for(const v of arr){let j=0;for(let k=1;k<clusters.length;k++)if(d(v,clusters[k])<d(v,clusters[j]))j=k;for(let k=0;k<3;k++)stats[j][k]+=v[k];stats[j][3]++}for(let j=0;j<clusters.length;j++)if(stats[j][3])clusters[j]=stats[j].slice(0,3).map(v=>v/stats[j][3])}
+  return clusters;
+ }
+ const bpal=palette(trainingB),difference=i=>Math.min(...bpal.map(c=>d(rgb(i),c)));
+ const meaningfulF=trainingF.filter(i=>difference(i)>500);
+ const fpal=palette(meaningfulF.length?meaningfulF:trainingF);
+ if(!seeds.length){
+  for(let i=0;i<N;i++)if(fg[i]&&difference(i)<=500)fg[i]=0;
+  if(!fg.some(Boolean)){let best=-1,score=0;for(let i=0;i<N;i++){const v=difference(i)*Math.max(0,1-center[i]);if(v>score){score=v;best=i}}if(best>=0)fg[best]=1}
+ }
+ const source=N,sink=N+1,adj=Array.from({length:N+2},()=>[]);
+ const edge=(a,b,c,rev=0)=>{const ai=adj[a].length,bi=adj[b].length;adj[a].push({v:b,c,r:bi});adj[b].push({v:a,c:rev,r:ai})};
+ let total=0,count=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(x+1<w){total+=dist(i,i+1);count++}if(y+1<h){total+=dist(i,i+w);count++}}
+ const beta=1/(2*Math.max(100,total/count));
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,p=rgb(i),fd=Math.min(...fpal.map(c=>d(p,c))),bd=Math.min(...bpal.map(c=>d(p,c)));
+  // Positive odds favor foreground; position is a weak prior, not a mask.
+  const odds=Math.max(-8,Math.min(8,Math.log((bd+350)/(fd+350))*2.2+(1-center[i])*.9));
+  edge(source,i,fg[i]?10000:bg[i]?0:Math.max(.04,odds+.05));edge(i,sink,bg[i]?10000:fg[i]?0:Math.max(.04,-odds+.05));
+  if(x+1<w){let k=.25+5*Math.exp(-beta*dist(i,i+1));edge(i,i+1,k,k)}if(y+1<h){let k=.25+5*Math.exp(-beta*dist(i,i+w));edge(i,i+w,k,k)}
+ }
+ // Dinic maximum flow on a small downsampled image.
+ const level=new Int32Array(N+2),it=new Int32Array(N+2),queue=new Int32Array(N+2);
+ function bfs(){level.fill(-1);let l=0,r=0;queue[r++]=source;level[source]=0;while(l<r){const u=queue[l++];for(const e of adj[u])if(e.c>1e-5&&level[e.v]<0){level[e.v]=level[u]+1;queue[r++]=e.v}}return level[sink]>=0}
+ function dfs(u,f){if(u===sink)return f;for(;it[u]<adj[u].length;it[u]++){const e=adj[u][it[u]];if(e.c<=1e-5||level[e.v]!==level[u]+1)continue;const v=dfs(e.v,Math.min(f,e.c));if(v>1e-5){e.c-=v;adj[e.v][e.r].c+=v;return v}}return 0}
+ while(bfs()){it.fill(0);while(dfs(source,10000)>1e-5){}}
+ return Uint8Array.from({length:N},(_,i)=>level[i]>=0?1:0);
+}
+export function suggestMealContour(rgba,w,h,seeds=[]){
+ if(!rgba||w<8||h<8||rgba.length!==w*h*4)return {points:[],approximate:true};
+ let lo=[255,255,255],hi=[0,0,0];for(let i=0;i<rgba.length;i+=4)for(let c=0;c<3;c++){lo[c]=Math.min(lo[c],rgba[i+c]);hi[c]=Math.max(hi[c],rgba[i+c])}
+ if(!seeds.length&&Math.max(...hi.map((v,i)=>v-lo[i]))<14&&!Array.from({length:w*h},(_,i)=>rgba[i*4+3]).some(a=>a<40))return {points:[],approximate:true};
+ const raw=segmentMeal(rgba,w,h,seeds),mask=new Uint8Array(raw.length);
+ // Remove small holes and noise without treating the photo border as background.
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let count=0,neighbors=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;count+=raw[(y+dy)*w+x+dx];neighbors++}mask[y*w+x]=count>=neighbors*.5?1:0}
  const seen=new Uint8Array(mask.length);let best=[],score=0;
  for(let i=0;i<mask.length;i++){if(!mask[i]||seen[i])continue;const q=[i];seen[i]=1;let s=0;
   for(let j=0;j<q.length;j++){const z=q[j],x=z%w,y=Math.floor(z/w);s+=Math.max(.3,1-.8*Math.hypot((x-w/2)/w,(y-h/2)/h));for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,yy=y+dy,k=yy*w+xx;if(xx>=0&&xx<w&&yy>=0&&yy<h&&mask[k]&&!seen[k]){seen[k]=1;q.push(k)}}}
   if(s>score){score=s;best=q}
  }
- if(best.length<w*h*.035||best.length>w*h*.82)return {points:fallbackContour(),approximate:true};
- let points=traceBoundary(best,w,h);
- if(points.length<3)return {points:fallbackContour(),approximate:true};
- // Slight expansion keeps food edges from being cut off by the coarse mask.
- const center=points.reduce((t,p)=>[t[0]+p[0]/points.length,t[1]+p[1]/points.length],[0,0]);
- points=normalizeContour(points.map(p=>[center[0]+(p[0]-center[0])*1.04,center[1]+(p[1]-center[1])*1.04]));
- return points.length?{points,approximate:false}:{points:fallbackContour(),approximate:true};
+ if(best.length<w*h*.035||best.length>w*h*.98)return {points:[],approximate:true};
+ const points=normalizeContour(traceBoundary(best,w,h));
+ return points.length?{points,approximate:false}:{points:[],approximate:true};
 }
-export async function analyzeMealPhoto(photo){
+export async function analyzeMealPhoto(photo,seeds=[]){
  const img=new Image();img.src=photo;await img.decode();
- const ratio=img.naturalWidth/img.naturalHeight;const scale=128/Math.max(img.naturalWidth,img.naturalHeight),w=Math.max(8,Math.round(img.naturalWidth*scale)),h=Math.max(8,Math.round(img.naturalHeight*scale)),canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+ const ratio=img.naturalWidth/img.naturalHeight;const scale=160/Math.max(img.naturalWidth,img.naturalHeight),w=Math.max(8,Math.round(img.naturalWidth*scale)),h=Math.max(8,Math.round(img.naturalHeight*scale)),canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,w,h);
- return {aspect:ratio,...suggestMealContour(ctx.getImageData(0,0,w,h).data,w,h)};
+ return {aspect:ratio,...suggestMealContour(ctx.getImageData(0,0,w,h).data,w,h,seeds)};
 }
 let serial=0;
 export function mealPhotoMarkup(value,{editor=false}={}){
  const a=normalizeMeal(value);if(!a.photo)return '';
- const points=a.contour.length?a.contour:fallbackContour(),ratio=a.aspect,W=1000,H=1000/ratio;
+ const points=a.contour,ratio=a.aspect,W=1000,H=1000/ratio;
+ if(!points.length||JSON.stringify(points)===JSON.stringify(fallbackContour()))return '<svg class="beMealPhoto" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="餐食原图"><image href="'+a.photo+'" width="'+W+'" height="'+H+'" preserveAspectRatio="none"/></svg>';
  const xy=points.map(p=>[p[0],p[1]/ratio]),mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2].join(' ');
- const path='M'+mid(xy.at(-1),xy[0])+xy.map((p,i)=>' Q'+p.join(' ')+' '+mid(p,xy[(i+1)%xy.length])).join('')+' Z';
+ const towards=(p,q)=>{const f=Math.min(.35,6/Math.max(1,Math.hypot(q[0]-p[0],q[1]-p[1])));return [p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]};
+ const path=xy.map((p,i)=>{const prev=towards(p,xy[(i+xy.length-1)%xy.length]),next=towards(p,xy[(i+1)%xy.length]);return (i?' L':'M')+prev.join(' ')+' Q'+p.join(' ')+' '+next.join(' ')}).join('')+' Z';
  const id='meal-mask-'+(++serial).toString(36),cut=a.cutout&&!editor;let box=[0,0,W,H];
  if(cut){const xs=xy.map(p=>p[0]),ys=xy.map(p=>p[1]),pad=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))*.09;const x=Math.min(...xs)-pad,y=Math.min(...ys)-pad;box=[x,y,Math.max(...xs)-x+pad,Math.max(...ys)-y+pad]}
  const color=a.lineColor==='#ffffff'?'#c4a9ae':a.lineColor;
@@ -239,7 +277,7 @@ export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove
      const file=result instanceof Blob?result:imageOK(result)?await (await fetch(result)).blob():null;
      if(!file)throw Error('生图未返回图片');
      const photo=await readPhoto(file),analysis=await analyzeMealPhoto(photo);
-     data={...data,photo,aspect:analysis.aspect,contour:analysis.points,source:'role-image'};
+     data={...data,photo,aspect:analysis.aspect,contour:analysis.points,cutout:analysis.points.length>0,source:'role-image'};
     }catch(e){imageError=' · 图片生成失败，保留文字分享'}
    }
    const result=await write(target,'assistant',k,data);announce(roleName+'分享了'+mealLabel(k)+imageError+(result.unlocked.length?' · 解锁成就':''));
@@ -248,34 +286,44 @@ export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove
  function openEditor(target,k,existing){
   if(document.querySelector('dialog.beMealEditor')?.open)return;
   const d=document.createElement('dialog');d.className='phone-panel beMealEditor bePortraitEditor';
-  const a=normalizeMeal(existing),date=target;let busy=false,tracing=false,stroke=null,livePath=null;
-  d.innerHTML='<form><h2>'+mealLabel(k)+' · 分享照片</h2><p class="beMealEditorNote">只裁出饭菜的大致轮廓，背景区域保持透明。自动裁切是本地近似识别，复杂背景可以手绘修正。</p><div class="beMealEditorRaw"></div><div class="beMealEditorButtons"><button type="button" data-pick>选择照片</button><button type="button" data-auto>自动轮廓</button><button type="button" data-trace>手绘轮廓</button></div><input type="file" accept="image/*" hidden><label><span><input type="checkbox" name="cutout" style="width:auto"> 仅显示轮廓内照片</span></label><label>轮廓标识线<select name="line">'+mealLines.map(([v,name])=>'<option value="'+v+'">'+name+'</option>').join('')+'</select></label><label>标识线颜色<input type="color" name="lineColor"></label><div class="beMealSwatches">'+['#ffffff','#c4a9ae','#e9a9bf','#b7c9ac','#b9c9e7','#e4c1a0','#a58bc3'].map(c=>'<button type="button" data-meal-color="'+c+'" style="--swatch:'+c+'" aria-label="颜色 '+c+'"></button>').join('')+'</div><label>餐桌留言<textarea name="caption" maxlength="300" rows="2" placeholder="今天的餐桌…"></textarea></label><small>照片墙预览</small><div class="beMealEditorFinal"></div><p role="status"></p><div class="beMealEditorButtons"><button type="submit">保存分享</button><button type="button" data-close>取消</button></div></form>';
+  const a=normalizeMeal(existing),date=target;let busy=false,tracing=false,stroke=null,livePath=null,seedMode='',seeds=[];
+  d.innerHTML='<form><h2>'+mealLabel(k)+' · 分享照片</h2><p class="beMealEditorNote">自动识别饭菜及碗盘外缘，保留贴近照片边缘的主体。不准确时，在错切的区域点「保留」，在多余背景点「去除」，也可手绘外缘。</p><div class="beMealEditorRaw"></div><div class="beMealEditorButtons"><button type="button" data-pick>选择照片</button><button type="button" data-auto>自动轮廓</button><button type="button" data-trace>手绘轮廓</button></div><div class="beMealEditorButtons beMealSeedButtons"><button type="button" data-seed="keep">＋ 保留主体</button><button type="button" data-seed="remove">− 去除背景</button><button type="button" data-clear-seeds>重置标记</button></div><p class="beMealEditorNote" data-seed-hint>选择修边工具后，点击照片上的对应位置。</p><p role="status" aria-live="polite"></p><input type="file" accept="image/*" hidden><label><span><input type="checkbox" name="cutout" style="width:auto"> 仅显示轮廓内照片</span></label><label>轮廓标识线<select name="line">'+mealLines.map(([v,name])=>'<option value="'+v+'">'+name+'</option>').join('')+'</select></label><label>标识线颜色<input type="color" name="lineColor"></label><div class="beMealSwatches">'+['#ffffff','#c4a9ae','#e9a9bf','#b7c9ac','#b9c9e7','#e4c1a0','#a58bc3'].map(c=>'<button type="button" data-meal-color="'+c+'" style="--swatch:'+c+'" aria-label="颜色 '+c+'"></button>').join('')+'</div><label>餐桌留言<textarea name="caption" maxlength="300" rows="2" placeholder="今天的餐桌…"></textarea></label><small>照片墙预览</small><div class="beMealEditorFinal"></div><div class="beMealEditorButtons"><button type="submit">保存分享</button><button type="button" data-close>取消</button></div></form>';
   const form=d.querySelector('form'),raw=d.querySelector('.beMealEditorRaw'),final=d.querySelector('.beMealEditorFinal'),file=form.querySelector('[type=file]'),info=form.querySelector('[role=status]'),submit=form.querySelector('[type=submit]'),traceBtn=form.querySelector('[data-trace]');
   const note=s=>info.textContent=s;
   function draw(){
    raw.innerHTML=a.photo?mealPhotoMarkup({...a,cutout:true,line:'dash'},{editor:true}):'<div class="beMealEmpty">尚未选择照片</div>';
    final.innerHTML=a.photo?mealPhotoMarkup(a):'';
-   traceBtn.textContent=tracing?'退出手绘':'手绘轮廓';traceBtn.setAttribute('aria-pressed',String(tracing));raw.classList.toggle('tracing',tracing);
+   traceBtn.textContent=tracing?'退出手绘':'手绘轮廓';traceBtn.setAttribute('aria-pressed',String(tracing));raw.classList.toggle('tracing',tracing||!!seedMode);
+   for(const b of form.querySelectorAll('[data-seed]')){b.disabled=!a.photo||busy;b.setAttribute('aria-pressed',String(b.dataset.seed===seedMode))}form.querySelector('[data-clear-seeds]').disabled=!a.photo||busy||!seeds.length;
    for(const b of [traceBtn,form.querySelector('[data-auto]')])b.disabled=!a.photo||busy;
    const svg=raw.querySelector('svg');if(!svg)return;
+   for(const seed of seeds){const mark=document.createElementNS('http://www.w3.org/2000/svg','circle');mark.setAttribute('cx',seed.x);mark.setAttribute('cy',seed.y/a.aspect);mark.setAttribute('r',16);mark.setAttribute('fill',seed.keep?'#71dfa2':'#ff8989');mark.setAttribute('fill-opacity','.7');mark.setAttribute('stroke','#fff');mark.setAttribute('stroke-width','1');mark.setAttribute('vector-effect','non-scaling-stroke');svg.append(mark)}
+
    function coords(e){const b=svg.getBoundingClientRect();return [Math.round(n((e.clientX-b.left)/b.width*1000,0,0,1000)),Math.round(n((e.clientY-b.top)/b.height*1000,0,0,1000))]}
-   svg.onpointerdown=e=>{if(!tracing||busy||e.button!==0)return;e.preventDefault();stroke=[coords(e)];svg.setPointerCapture(e.pointerId);
+   svg.onpointerdown=e=>{if(busy||e.button!==0)return;
+    if(seedMode){e.preventDefault();const [x,y]=coords(e);seeds.push({x,y,keep:seedMode==='keep'});if(seeds.length>40)seeds.shift();lock(()=>auto(true));return}
+    if(!tracing)return;e.preventDefault();stroke=[coords(e)];svg.setPointerCapture(e.pointerId);
     livePath=document.createElementNS('http://www.w3.org/2000/svg','path');livePath.setAttribute('stroke','#ffcc80');livePath.setAttribute('fill','none');livePath.setAttribute('stroke-width','2');livePath.setAttribute('vector-effect','non-scaling-stroke');livePath.setAttribute('stroke-linecap','round');svg.append(livePath)};
    svg.onpointermove=e=>{if(!stroke)return;e.preventDefault();const p=coords(e),last=stroke.at(-1);if(Math.hypot(p[0]-last[0],p[1]-last[1])<7)return;if(stroke.length>=120)stroke=stroke.filter((_,i)=>i%2===0);stroke.push(p);livePath.setAttribute('d',stroke.map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]/a.aspect).join(' '))};
-   svg.onpointerup=()=>{if(!stroke)return;const points=normalizeContour(stroke);stroke=null;if(points.length){a.contour=points;a.cutout=true;form.elements.cutout.checked=true;tracing=false;note('手绘轮廓已应用。')}else note('请沿食物外缘画一圈再松手。');draw()};
+   svg.onpointerup=()=>{if(!stroke)return;const points=normalizeContour(stroke);stroke=null;if(points.length){a.contour=points;a.cutout=true;form.elements.cutout.checked=true;tracing=false;seeds=[];note('手绘轮廓已应用。')}else note('请沿食物外缘画一圈再松手。');draw()};
    svg.onpointercancel=()=>{stroke=null;draw()};
   }
   function sync(){for(const el of form.querySelectorAll('[name]')){if(el.type==='checkbox')el.checked=!!a[el.name];else el.value=a[el.name]}draw()}
-  async function auto(){const result=await analyzeMealPhoto(a.photo);a.aspect=result.aspect;a.contour=result.points;a.cutout=true;tracing=false;note(result.approximate?'背景轮廓不明显，已提供参考轮廓；可手绘修正。':'已生成大致轮廓，可手绘修正。');sync()}
+  async function auto(refine=false){const result=await analyzeMealPhoto(a.photo,seeds);a.aspect=result.aspect;tracing=false;
+   if(result.points.length){a.contour=result.points;a.cutout=true;note(refine?'已按标记重新识别，可以继续点选修边。':'已沿主体边缘识别，请检查预览。')}
+   else{if(!refine){a.contour=[];a.cutout=false}note('暂未识别出可靠轮廓，保留原图；可以点选主体和背景重新识别，或手绘外缘。')}
+   sync()}
   async function lock(task){if(busy)return;busy=true;submit.disabled=true;try{await task()}catch(e){note(e.message)}finally{busy=false;submit.disabled=false;if(d.open)draw()}}
   form.querySelector('[data-pick]').onclick=()=>{if(!busy)file.click()};
-  form.querySelector('[data-auto]').onclick=()=>lock(auto);
-  traceBtn.onclick=()=>{tracing=!tracing;note(tracing?'手指沿饭菜外缘拖画一圈，松手即可应用。':'');draw()};
-  file.onchange=()=>lock(async()=>{const selected=file.files[0];if(!selected)return;note('正在处理照片…');const photo=await readPhoto(selected);a.photo=photo;await auto();file.value=''});
+  form.querySelector('[data-auto]').onclick=()=>lock(()=>{seeds=[];seedMode='';return auto()});
+  for(const b of form.querySelectorAll('[data-seed]'))b.onclick=()=>{seedMode=seedMode===b.dataset.seed?'':b.dataset.seed;tracing=false;note(seedMode==='keep'?'点击被误切掉的碗盘或食物。':seedMode==='remove'?'点击需要去掉的背景。':'已退出点选修边。');draw()};
+  form.querySelector('[data-clear-seeds]').onclick=()=>lock(()=>{seeds=[];seedMode='';return auto()});
+  traceBtn.onclick=()=>{seedMode='';tracing=!tracing;note(tracing?'手指沿饭菜外缘拖画一圈，松手即可应用。':'');draw()};
+  file.onchange=()=>lock(async()=>{const selected=file.files[0];if(!selected)return;note('正在处理照片…');const photo=await readPhoto(selected);a.photo=photo;seeds=[];seedMode='';await auto();file.value=''});
   for(const button of form.querySelectorAll('[data-meal-color]'))button.onclick=()=>{a.lineColor=button.dataset.mealColor;sync()};
   form.oninput=e=>{const el=e.target;if(!el.name)return;a[el.name]=el.type==='checkbox'?el.checked:el.value;if(el.name!=='caption')draw()};
   form.onsubmit=e=>{e.preventDefault();lock(async()=>{if(!a.photo)throw Error('请先选择照片');const result=await write(date,'user',k,{...a,caption:form.elements.caption.value});d.close();announce(result.points?'已分享，获得 '+result.points+' 积分'+(result.unlocked.length?' · 解锁新成就':''):'分享已保存'+(result.unlocked.length?' · 解锁新成就':''))})};
-  form.querySelector('[data-close]').onclick=()=>{if(!busy)d.close()};d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});(host.closest('#shell')||document.body).append(d);sync();d.showModal();
+  form.querySelector('[data-close]').onclick=()=>{if(!busy)d.close()};d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});(host.closest('#shell')||document.body).append(d);sync();d.showModal();if(a.photo&&!a.contour.length&&a.cutout)lock(auto);
  }
  for(const [key,current] of wallRefreshes)if(!current.host.isConnected)wallRefreshes.delete(key);
  wallRefreshes.set(scopeKey,{host,render});render();

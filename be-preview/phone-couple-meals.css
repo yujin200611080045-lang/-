@@ -94,3 +94,8 @@
 .beMealAchievements .unlocked .beMealMedal{color:#ffe2bd;background:radial-gradient(ellipse,#ffdfb533,transparent 75%)}
 .beMealSwatches{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 12px}
 #shell .beMealEditor .beMealSwatches button{width:25px;height:25px;min-width:0;padding:0;border:0;border-radius:50%;background:var(--swatch)}
+
+#shell .beMealEditor .beMealSeedButtons button[data-seed=keep][aria-pressed=true]{background:#6ed6a633;color:#aef5ce}
+#shell .beMealEditor .beMealSeedButtons button[data-seed=remove][aria-pressed=true]{background:#f58b8b33;color:#ffb3b3}
+#shell .beMealEditor [role=status]{min-height:1em;margin:6px 0 10px}
+#shell .beMealEditor [data-seed-hint]{margin:3px 0}
