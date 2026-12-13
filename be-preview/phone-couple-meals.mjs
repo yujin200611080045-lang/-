@@ -33,7 +33,7 @@ export function normalizeContour(points){
 }
 export function normalizeMeal(value={}){
  const a=value||{};
- return {photo:imageOK(a.photo)?a.photo:'',caption:typeof a.caption==='string'?a.caption.trim().slice(0,300):'',imagePrompt:typeof a.imagePrompt==='string'?a.imagePrompt.trim().slice(0,800):'',
+ return {photo:imageOK(a.photo)?a.photo:'',caption:typeof a.caption==='string'?a.caption.trim().slice(0,300):'',imagePrompt:typeof a.imagePrompt==='string'?a.imagePrompt.trim().slice(0,800):'',imageError:typeof a.imageError==='string'?a.imageError.slice(0,180):'',
  aspect:n(a.aspect,1,.2,5),contourEngine:a.contourEngine==='u2netp'?'u2netp':'',contour:JSON.stringify(a.contour)===JSON.stringify(fallbackContour())?[]:normalizeContour(a.contour),cutout:a.cutout!==false,
  line:choice(a.line,mealLines.map(x=>x[0]),'sticker'),lineColor:/^#[0-9a-f]{6}$/i.test(a.lineColor)?a.lineColor:'#ffffff',
  source:choice(a.source,['user','role-text','role-image'],'user'),time:typeof a.time==='string'?a.time.slice(0,40):''};
@@ -269,19 +269,35 @@ export function mealRewardsMarkup(value,allPoints,today){
  return '<div class="beMealWallHead"><small>OUR LITTLE MILESTONES</small><h2>积分与成就</h2><p>把小小的日常，收进共同的纪念册。</p></div><section class="beMealRewardHero"><small>本空间积分</small><strong>'+points+'</strong><p>今日分享奖励 '+(mealDailyProgress(book,today).claimed?5:0)+' / 5 · 全部空间累计 '+allPoints+'</p></section><section class="beMealAchievements"><small>ACHIEVEMENTS</small><h3>日常成就 <small>'+Object.keys(book.unlocks).length+' / '+mealAchievements.length+'</small></h3><div class="beMealAchievementGrid">'+mealAchievements.map(([k,name,desc],i)=>'<article class="'+(book.unlocks[k]?'unlocked':'')+'"><span class="beMealMedal">'+['✧','❋','♡','✶'][i]+'</span><strong>'+name+'</strong><small>'+desc+'</small><span class="beMealAchievementState">'+(book.unlocks[k]?'已获得 · '+esc(book.unlocks[k].slice(0,10)):k==='seven'?Math.min(days.size,7)+' / 7 天':'待解锁')+'</span></article>').join('')+'</div><p>双方当天各分享至少一次即得5积分，继续分享不再加分。不评价吃了什么、吃了多少，也不会因没有分享而扣除。</p></section>';
 }
 
-// The same image-generation pipeline is used by chat actions and the wall.
-export async function makeRoleMealEntry(entry,{day,meal='other',roleId,readPhoto,generateImage}={}){
- let data={caption:entry.caption,imagePrompt:entry.imagePrompt,source:'role-text'},imageError='';
- if(typeof generateImage==='function'&&entry.imagePrompt){try{
-  const result=await generateImage({prompt:entry.imagePrompt,roleId,day,meal});
-  const file=result instanceof Blob?result:imageOK(result)?await (await fetch(result)).blob():null;if(!file)throw Error('生图未返回图片');
-  const photo=await readPhoto(file),analysis=await analyzeMealPhoto(photo);data={...data,photo,aspect:analysis.aspect,contour:analysis.points,contourEngine:analysis.contourEngine,cutout:analysis.points.length>0,source:'role-image'};
- }catch{imageError=' · 图片生成失败，保留文字分享'}}
- return {data,imageError};
+// Preserve the original share. Older text-only records can recover a scene from their own caption.
+export function mealImageScene(entry){const prompt=String(entry?.imagePrompt||'').trim();if(prompt)return prompt;const caption=String(entry?.caption||'').trim();return caption?'餐食照片。根据这条当时的餐桌留言还原其中明确提到的食物与合理的拍摄环境，不把留言文字画进照片，不添加无关人物：'+caption:''}
+export function mealImageErrorText(error,stage='generate'){
+ const message=String(error?.message||'');if(stage==='save')return '图片已生成，但保存失败，请重试';
+ if(stage==='read')return '接口返回的图片无法读取或压缩保存';
+ if(/服务返回 HTTP \d{3}/.test(message))return message.match(/服务返回 HTTP \d{3}/)[0]+'，请检查接口、密钥、模型或额度';
+ if(/超时/.test(message))return '生图请求超时，请稍后重试';
+ if(/跨域|无法连接/.test(message))return '无法连接生图服务，请检查网络及接口跨域支持';
+ if(/没有返回|未返回|无效的图片|有效的 PNG|超过 20 MB|图片链接/.test(message))return '生图接口没有返回可用图片，请检查模型与返回格式';
+ return '生图失败，请在设置中试生成检查接口';
 }
-const roleJobs=new Set(),wallRefreshes=new Map();
+export async function makeRoleMealEntry(entry,{day,meal='other',roleId,readPhoto,generateImage,analyzePhoto=analyzeMealPhoto}={}){
+ const prompt=mealImageScene(entry);let data={caption:entry.caption,imagePrompt:prompt,source:'role-text',imageError:''};
+ const fail=message=>({data:{...data,imageError:message},imageError:message});
+ if(typeof generateImage!=='function')return fail('生图服务未启用或未保存有效配置，请到设置 · 生图模型检查');
+ if(!prompt)return fail('缺少餐食描述，无法生成图片');
+ let result,file,photo;try{result=await generateImage({prompt,roleId,day,meal});file=result instanceof Blob?result:imageOK(result)?await (await fetch(result)).blob():null;if(!file)throw Error('生图未返回图片')}catch(e){return fail(mealImageErrorText(e))}
+ try{photo=await readPhoto(file);if(!imageOK(photo))throw Error('图片无法保存')}catch(e){return fail(mealImageErrorText(e,'read'))}
+ // A cutout failure is not a generation failure: retain the actual image.
+ data={...data,photo,cutout:false,contour:[],source:'role-image'};
+ try{const analysis=await analyzePhoto(photo);data={...data,aspect:analysis.aspect,contour:analysis.points,contourEngine:analysis.contourEngine,cutout:analysis.points.length>0}}catch{}
+ return {data,imageError:''};
+}
+const roleJobs=new Set(),wallRefreshes=new Map(),photoJobs=new Set();
+const photoJobKey=(scope,key)=>JSON.stringify([scope,key]);
 export function refreshMealWall(scopeKey){const current=wallRefreshes.get(scopeKey);if(current?.host.isConnected)current.render();else wallRefreshes.delete(scopeKey)}
-export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove,requestRole,readPhoto,dayNow,allPoints,onBack}){
+export function isMealPhotoBusy(scope,key){return photoJobs.has(photoJobKey(scope,key))}
+export async function runMealPhotoJob(scope,key,task){const job=photoJobKey(scope,key);if(photoJobs.has(job))return false;photoJobs.add(job);refreshMealWall(scope);try{return await task()}finally{photoJobs.delete(job);refreshMealWall(scope)}}
+export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove,requestRole,requestPhoto,readPhoto,dayNow,allPoints,onBack}){
  let day=dayNow(),status='';const today=()=>dayNow(),active=()=>host.isConnected;
  const mealLabel=k=>meals.find(x=>x[0]===k)?.[1]||'餐食分享';
  const dateOffset=(d,step)=>new Date(Date.parse(d)+step*86400000).toISOString().slice(0,10),jobId=d=>scopeKey+'|'+d;
@@ -289,10 +305,10 @@ export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove
  function render(){
   if(!active())return;
   const book=read()||{},entries=mealDayEntries(book,day),progress=mealDailyProgress(book,day),job=roleJobs.has(jobId(day));
-  const card=([id,r])=>{const [,actor,k]=id.split('|'),role=actor==='assistant',time=Number.isFinite(Date.parse(r.time))?new Date(r.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
+  const card=([id,r])=>{const [,actor,k]=id.split('|'),role=actor==='assistant',photoBusy=isMealPhotoBusy(scopeKey,id),time=Number.isFinite(Date.parse(r.time))?new Date(r.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
    return '<article class="beMealEntry shared"><div class="beMealPerson"><small class="beMealSlot">'+esc(time||mealLabel(k))+'</small> '+esc(role?roleName:maskName)+' <small>'+(role?'对方':'我')+'</small></div>'+
-    (r.photo?'<div class="beMealPicture">'+mealPhotoMarkup(r)+'</div>':'<div class="beMealTextOnly"><span>♡</span><small>餐桌留言</small></div>')+
-    (r.caption?'<p class="beMealCaption">'+esc(r.caption)+'</p>':'')+'<div class="beMealEntryActions">'+(!role?'<button type="button" data-edit-meal="'+esc(id)+'">编辑</button>':'')+'<button type="button" data-remove-meal="'+esc(id)+'">移除</button></div></article>';
+    (r.photo?'<div class="beMealPicture">'+mealPhotoMarkup(r)+'</div>':'<div class="beMealTextOnly"><span>♡</span><small>'+esc(photoBusy?'正在生成餐食照片…':r.imageError||'照片尚未生成')+'</small></div>')+
+    (r.caption?'<p class="beMealCaption">'+esc(r.caption)+'</p>':'')+'<div class="beMealEntryActions">'+(!role?'<button type="button" data-edit-meal="'+esc(id)+'">编辑</button>':!r.photo?'<button type="button" data-retry-photo="'+esc(id)+'" '+(photoBusy?'disabled':'')+'>'+(photoBusy?'生图中…':'补生成照片')+'</button>':'')+'<button type="button" data-remove-meal="'+esc(id)+'">移除</button></div></article>';
   };
   host.innerHTML='<div class="beMealWallHead"><small>TABLE FOR TWO</small><h2>两个人的餐桌</h2><p>好吃的、难吃的，都想和你说。</p></div><div class="beMealDate"><button type="button" data-day="-1" aria-label="前一天">‹</button><input type="date" aria-label="餐桌日期" value="'+day+'" max="'+today()+'"><button type="button" data-day="1" aria-label="后一天" '+(day>=today()?'disabled':'')+'>›</button></div><p class="beMealStatus" role="status">'+esc(status)+'</p><p class="beMealStatus">'+(progress.claimed?'今日互相分享奖励已获得 ♡':progress.user&&progress.assistant?'双方已分享':'我 '+(progress.user?'已分享':'未分享')+' · 对方 '+(progress.assistant?'已分享':'未分享'))+' · 任意次数分享</p><div class="beMealShareActions"><button type="button" data-user-meal>＋ 分享照片</button>'+(day===today()?'<button type="button" data-role-meal '+(job?'disabled':'')+'>'+(job?'等待分享…':'邀请对方分享')+'</button>':'')+'</div><div class="beMealScrapbook">'+(entries.length?entries.map(card).join(''):'<p class="beMealBlank">这一页还没有贴纸，等你们来记录。</p>')+'</div>';
   host.querySelector('input[type=date]').onchange=e=>{if(validDate(e.target.value)&&e.target.value<=today()){day=e.target.value;status='';render()}};
@@ -300,13 +316,14 @@ export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove
   host.querySelector('[data-user-meal]').onclick=()=>openEditor(day,'other');
   for(const btn of host.querySelectorAll('[data-edit-meal]'))btn.onclick=()=>{const id=btn.dataset.editMeal;openEditor(day,id.split('|')[2],book.records[id],id)};
   for(const btn of host.querySelectorAll('[data-remove-meal]'))btn.onclick=async()=>{const id=btn.dataset.removeMeal,[target,actor,k]=id.split('|');if(!confirm('移除这条餐桌分享？已获得积分和成就不会被扣除。'))return;try{await remove(target,actor,k,id);announce('已移除分享')}catch(e){announce(e.message)}};
+  for(const btn of host.querySelectorAll('[data-retry-photo]'))btn.onclick=async()=>{const id=btn.dataset.retryPhoto;try{const result=await requestPhoto(id);if(result?.imageError)announce(result.imageError);else if(result?.photo)announce('照片已补充到原分享')}catch(e){announce('照片未保存，请重试')}};
   const invite=host.querySelector('[data-role-meal]');if(invite)invite.onclick=()=>generateRole(day);
  }
  async function generateRole(target){
   const k='other',key=jobId(target);if(roleJobs.has(key))return;roleJobs.add(key);announce('正在邀请'+roleName+'分享餐食…');
   try{const entry=await requestRole(target,k,mealLabel(k));if(!entry.share){announce(entry.reason||'角色暂时没有准备分享。');return}
-   const {data,imageError}=await makeRoleMealEntry(entry,{day:target,meal:k,roleId:entry.roleId,readPhoto,generateImage:window.__beGenerateMealImage});
-   const result=await write(target,'assistant',k,data);announce(roleName+'分享了餐食'+imageError+(result.points?' · 获得 '+result.points+' 积分':'')+(result.unlocked.length?' · 解锁成就':''));
+   const result=await write(target,'assistant',k,{caption:entry.caption,imagePrompt:mealImageScene(entry),source:'role-text'});announce(roleName+'分享了餐食'+(result.points?' · 获得 '+result.points+' 积分':'')+(result.unlocked.length?' · 解锁成就':''));
+   const image=await requestPhoto(result.recordKey);if(image?.imageError)announce(image.imageError);
   }catch(e){announce('未能分享：'+e.message)}finally{roleJobs.delete(key);const current=wallRefreshes.get(scopeKey);if(current?.host.isConnected)current.render();else wallRefreshes.delete(scopeKey)}
  }
  function openEditor(target,k,existing,recordKey){

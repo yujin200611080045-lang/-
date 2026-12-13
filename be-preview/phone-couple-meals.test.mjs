@@ -174,3 +174,20 @@ test('chat prompts expose only current pair real meal records and real share con
  assert.equal(parseMealShareAction(action+action).entry,undefined);assert.equal(parseMealShareAction('答应哦 [[MEAL_SHARE:{').content,'答应哦');
  assert.match(html,/if\(coupleResult\.mealShare\).*api\.putMeal/);assert.match(html,/if\(committed&&mealPhotoJob\)void coupleFinishChatMealPhoto/);
 });
+
+test('old role text share can generate from original caption; cutout failure keeps generated photo',async()=>{
+ const {makeRoleMealEntry,mealImageScene}=await import('./phone-couple-meals.mjs');const record={caption:'刚煮好的番茄蛋汤，锅里还温着你的份。'};let prompt='',calls=0;
+ const r=await makeRoleMealEntry(record,{generateImage:async args=>{calls++;prompt=args.prompt;return new Blob(['image'],{type:'image/png'})},readPhoto:async()=>photo,analyzePhoto:async()=>{throw Error('cutout crashed')}});
+ assert.equal(calls,1);assert.match(prompt,/番茄蛋汤/);assert.equal(r.data.photo,photo);assert.equal(r.data.source,'role-image');assert.equal(r.data.cutout,false);assert.equal(r.imageError,'');assert.equal(mealImageScene({caption:'面',imagePrompt:'真实的陶瓷碗'}),'真实的陶瓷碗');
+});
+test('meal photo errors explain missing settings, HTTP, read failure and never expose raw provider errors',async()=>{
+ const {makeRoleMealEntry}=await import('./phone-couple-meals.mjs');const entry={caption:'番茄蛋汤'};
+ const disabled=await makeRoleMealEntry(entry);assert.match(disabled.imageError,/未启用或未保存/);assert.equal(disabled.data.caption,entry.caption);
+ const failed=await makeRoleMealEntry(entry,{generateImage:async()=>{throw Error('服务返回 HTTP 401，secret-key')}});assert.match(failed.imageError,/HTTP 401/);assert.doesNotMatch(failed.imageError,/secret-key/);
+ const badRead=await makeRoleMealEntry(entry,{generateImage:async()=>new Blob(['test']),readPhoto:async()=>{throw Error('decode failure')}});assert.match(badRead.imageError,/无法读取/);
+});
+test('photo retry updates the same record, keeps date and points, protects duplicate jobs',async()=>{
+ const {runMealPhotoJob,isMealPhotoBusy}=await import('./phone-couple-meals.mjs');const first=add(undefined,'other','assistant',today,{caption:'番茄汤'});const book=add(first.book).book;
+ const retry=putMeal(book,{day:today,actor:'assistant',meal:'other',recordKey:first.recordKey,entry:{caption:'番茄汤',photo},today,now:'2026-12-11T13:00:00Z'});assert.equal(retry.points,0);assert.equal(Object.keys(retry.book.records).length,2);assert.equal(retry.book.records[first.recordKey].time,now);assert.equal(earnedMealPoints(retry.book),5);
+ let resolve;const firstJob=runMealPhotoJob('scope',first.recordKey,()=>new Promise(r=>{resolve=r}));assert.equal(isMealPhotoBusy('scope',first.recordKey),true);assert.equal(await runMealPhotoJob('scope',first.recordKey,()=>{throw Error('duplicate')}),false);resolve(true);await firstJob;assert.equal(isMealPhotoBusy('scope',first.recordKey),false);
+});

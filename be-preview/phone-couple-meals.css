@@ -103,3 +103,5 @@
 .beMealSimplePreview{min-height:160px;padding:14px 10px}.beMealSimplePreview .beMealPhoto{width:100%;max-height:300px;overflow:visible}
 
 .beMealShareActions{display:flex;gap:10px;margin:0 0 8px}#shell .beCouplePage .beMealShareActions button{flex:1;min-width:0;padding:12px 6px;border:0;border-radius:14px;background:#ffffff16;color:#fff;font-size:13px}#shell .beCouplePage .beMealShareActions button:disabled{opacity:.5}
+
+.beMealTextOnly small{max-width:100%;overflow-wrap:anywhere;line-height:1.5;text-align:center;padding:3px 6px}.beMealEntryActions button[data-retry-photo]{color:#fff!important;background:#ffffff15!important;border-radius:12px!important;padding:6px 8px!important}.beMealEntryActions button:disabled{opacity:.5}
