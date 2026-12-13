@@ -508,3 +508,22 @@ console.log('PASS: same location persists across archive, actual departure, lega
  assert.doesNotMatch(timelineContextWindow(edited,'雨伞').text,/另外记得带围巾/);
  assert.ok(!experienceTimelineSnapshot(thread,online.filter(r=>r.id!=='a1')).rows.some(r=>r.id==='online:a1'));
 }
+
+{
+ const {offlineCapturePerceptions,offlinePerceivedRows,offlineGroundedDelta,offlineRecoveryRows,timelineContextWindow,experienceTimelineSnapshot}=await import('./phone-offline.mjs');
+ const input={id:'direct-u',role:'user',content:'（把一张明信片递给他。）\n我心里想藏起钥匙。\n作者注：使用第三人称。',time:'2026-12-12T10:00:00Z'};
+ const chapter={id:'direct-a',role:'assistant',content:'他接过明信片，笑了。她内心很难过。',time:'2026-12-12T10:01:00Z',experienceCaptured:true,cognitionTracked:true};
+ const captured=offlineCapturePerceptions(chapter,[input]);
+ assert.ok(captured.some(r=>r.quote.includes('明信片')));
+ assert.doesNotMatch(JSON.stringify(captured),/钥匙|作者注|难过/);
+ const ready={...chapter,cognitionPerceptions:captured};
+ const known=offlinePerceivedRows(ready,[input]);
+ assert.ok(offlineGroundedDelta({appraisal:'',emotion_delta:[],motivation_delta:[],event_update:{importance:0,closed:true}},known));
+ assert.equal(offlineGroundedDelta({appraisal:'无依据推断',event_update:{importance:30,closed:true}},known),undefined);
+ const snapshot=experienceTimelineSnapshot({messages:[input,ready]},[]);
+ assert.match(timelineContextWindow(snapshot,'明信片').text,/明信片/);
+ assert.doesNotMatch(timelineContextWindow(snapshot,'钥匙').text,/钥匙/);
+ assert.equal(offlineRecoveryRows({messages:[input,ready]},{enabled:true,history:[]})[0].pending,true);
+ assert.deepEqual(offlineCapturePerceptions({...chapter,truncated:true},[input]),[]);
+ console.log('PASS: source-bound immediate capture with neutral turns, private data excluded, independent recovery');
+}

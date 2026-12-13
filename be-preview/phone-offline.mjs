@@ -832,6 +832,28 @@ export function offlinePerceivedRows(chapter,inputs){
  }
  return out;
 }
+// A completed turn records explicit input immediately, even if the model's
+// auxiliary JSON is missing. Keep the original source IDs; never infer private
+// thoughts or assign unclassified author prose to a character.
+export function offlineCapturePerceptions(chapter,inputs){
+ if(chapter?.truncated)return [];
+ const candidates=normalizePerceptions(chapter?.cognitionPerceptions??chapter?.sceneState?.perceptions)??[];
+ const valid=p=>offlinePerceivedRows({...chapter,cognitionPerceptions:[p]},inputs).length>0;
+ const out=candidates.filter(valid),seen=new Set(out.map(r=>r.source+':'+r.quote));
+ for(const input of inputs??[]){
+  if(typeof input.content!=='string')continue;
+  for(const piece of input.content.match(/[^。！？；\n]+[。！？；]?/g)??[]){
+   const quote=piece.trim();
+   if(quote.length<2||quote.length>220||/^(继续(?:吧|写|剧情|下一段|一下)?|下一篇|下一轮|重写|重新生成|开始|结束)[。！？]*$/.test(quote)||privateCue.test(quote)||/作者|旁白|OOC|设定|提示词|请续写|请描写|假如|如果|假设|想象/i.test(quote))continue;
+   if(out.some(r=>r.source==='input'&&r.quote.includes(quote)))continue;
+   const p={source:'input',kind:/[（(]|走|坐|站|抱|摸|拉|推|拿|递|放|转身|靠|看向|亲|牵|伸手|打开|关上|躺|起身|点头|摇头/.test(quote)?'seen':'heard',quote};
+   const key=p.source+':'+p.quote;
+   if(out.length>=12)return out;
+   if(!seen.has(key)&&valid(p)){out.push(p);seen.add(key)}
+  }
+ }
+ return out.slice(0,12);
+}
 // Recovery is independent of the manuscript. It reuses the same perception gate.
 export function offlineRecoveryRows(thread,branch){
  if(!branch?.enabled)return [];
@@ -892,7 +914,9 @@ export function offlineRecoveryResult(raw,chapter,inputs,existing){
 export function offlineGroundedDelta(delta,observed){
  if(!delta||!observed.length)return undefined;
  const supported=q=>typeof q==='string'&&q.trim().length>=2&&observed.some(r=>r.text.includes(q.trim()));
- if(!supported(delta.appraisalEvidence))return undefined;
+ // A genuinely neutral turn needs no invented appraisal or quotation.
+ const neutral=!clean(delta.appraisal,400)&&!(Array.isArray(delta.emotion_delta)&&delta.emotion_delta.length)&&!(Array.isArray(delta.motivation_delta)&&delta.motivation_delta.length)&&Number.isFinite(delta.event_update?.importance);
+ if(!supported(delta.appraisalEvidence)&&!neutral)return undefined;
  const axes=key=>(Array.isArray(delta[key])?delta[key]:[]).filter(r=>supported(r?.reason));
  return {appraisal:clean(delta.appraisal,400),emotion_delta:axes('emotion_delta'),motivation_delta:axes('motivation_delta'),event_update:delta.event_update};
 }
@@ -1032,7 +1056,7 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   context&&'【认知与行动】\n落笔前在内部完成本轮情境判断与人物选择：先承接篇末已成立的状态，确认此刻人物能感知的新变化及对方明确表达；再结合 personality 的人格与习惯、relationships 的主观关系认知和已明确的实际关系、emotion/mood 的当下体验、motivation 的即时冲动、持续需求与目标，按当前场景选取真正相关的因素。不要把所有输入理解成亲密关系试探；已有条件性倾向只有条件成立才激活。动机可冲突、暂缓或改变策略，不按最高数值机械行动，不把暂缓误当满足，不把过去意愿代替当前意愿。人物可以在共同空间中各自安静待着、继续已经发生的活动或休息，不必持续对话或制造亲密互动；不另开独立生活情节，不把线上计划或现实时间经过当成已完成事务。将选择落实到实际对白、行动或有意义的停顿；允许自然写出人物如何思考、感受、权衡和联想，不输出认知模块、数值或流程说明。新的现场事实可使原有选择自然改变。',
   '【篇章要求】\n尊重相处对象的自主性，不代写其未给出的动作、台词、感受或想法；不把猜测当事实，不编造已经确认的关系承诺。保持完整段落。正文目标 '+min+'–'+max+' 字（标题与题头不计入，中文汉字、英文单词计数）；自然展开，不重复填充。'+(reroll?' 本次从同一前文重新构思，采用新的表达与贴合人物的细节。':''),
   '【每篇格式】\n先输出三个文章标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，沿用未变化的已知状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"],"pending":["篇末仍在进行的动作"],"events":{"open":[{"origin":"本轮实际发生的起因","pending":"尚未兑现的后果","trigger":"可观察的触发条件","evidence":"本轮输入或正文的一小段原文"}],"change":[{"id":"既有事件的原ID","status":"update / resolved / cancelled 三选一","pending":"仅 update 时可填写变化后的事项","trigger":"仅 update 时可填写变化后的触发条件","evidence":"本轮输入或正文的一小段原文"}]}}。事件只记录实际发生的起因及有依据的未结后果；无变化则 events 两个数组均为空，不重列旧事项。结束或取消须有本轮原文证据。不强行设置伏笔，最多新增4项、同时保留24项，优先保留重要事项。同一 JSON 增加 perceptions 数组：[{"source":"input 或 body","kind":"heard / seen / self","quote":"本轮输入或正文连续原文字句"}]，只记录人物真实听见、看见或自身亲历的片段；input 只允许 heard 或 seen，self 只限正文中的人物自身，排除对方私想、作者注、未亲历事件与猜测。无证据填空数组，最多12条。另附 recap 数组至多3条，每条含 summary（简短的实际情节、关系或人物情绪变化、值得记住的具体细节）、source（input 或 body）、quote（本轮连续原文依据）。只记变化与有意义的细节，不总结文风；无新信息可留空。recap 仅用于作者层长篇衔接，不是人物知情证据。另附 sharedEvent 对象 {"text":"本章已发生且本人确实知晓的一件或一组相关经历的非露骨简要概要，含起因和结果，不超过260字","quotes":["perceptions 中对应的完整 quote，1至4条"]}；只使用这些见闻可支持的内容，不记录对方私想、假设、旁白或未发生的计划。无重要变化或证据可省略；此概要用于不同相处方式之间的即时记忆，不属于正文。另附可选 presence 对象 {"status":"together / same-area / apart 三选一","roleLocation":"本人明确所在地点（须是 quotes 原文中的连续字句，未知留空）","otherLocation":"对方明确所在地点（同样须在 quotes 中，未知留空）","quotes":["perceptions 中对应的完整 quote，1至4条"]}。together 表示同一现场，same-area 表示同一地区但具体距离未确定，apart 仅表示实际结束本次见面并离开相处所在地；去不同房间、独处、短暂出门或各自使用手机仍是 same-area。仅在本篇有见闻支持时输出；计划离开不等于已经离开，未知时省略，切换交流方式或篇章归档不是分别。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。'
-  ,commitCognition&&'【本篇即时认知变化】同一场景状态 JSON 中增加 cognition 对象，依据本轮输入与实际正文，仅记录角色在本篇结束后的主观理解与即时变化。格式：{"appraisal":"角色简短主观理解（不得把推测当事实）","appraisalEvidence":"perceptions 中一段原文","emotion_delta":[{"label":"继承已有标签","delta":0,"reason":"perceptions 中一段原文"}],"motivation_delta":[{"label":"已有或必要新标签","delta":0,"reason":"perceptions 中一段原文","horizon":"immediate"}],"event_update":{"importance":0,"closed":true}}。增量以本轮已有认知为基线，范围 -30 至 30；没有变化可用空数组，importance 为 0 至 100。长期心境、关系、信念及记忆交给原有反思机制。不要重复累计旧篇变化，不把旁白中的猜测当成对方事实，不创造额外情节。该对象只用于状态提交，不属于正文。同一场景状态 JSON 可增加 behavior 对象 {"action":"respond / clarify / wait / decline / repair / share / initiate / continue-scene / other 中实际选择的一项","intention":"当前行动目的","reason":"实际选择的具体人物理由","motives":["确实使用的已有动机标签"],"deferred":["确实暂缓的已有动机标签"],"quote":"perceptions 中属于本篇人物实际行为或话语的原文"}。只记录正文确实表现的选择，可省略；不把计划当作已经完成的行为，不要求每篇都涉及动机，不添加或重复累计任何认知变化。此项仅供诊断，不属于正文。'
+  ,commitCognition&&'【本篇即时认知变化】同一场景状态 JSON 中增加 cognition 对象，依据本轮输入与实际正文，仅记录角色在本篇结束后的主观理解与即时变化。格式：{"appraisal":"角色简短主观理解（不得把推测当事实）","appraisalEvidence":"perceptions 中一段原文","emotion_delta":[{"label":"继承已有标签","delta":0,"reason":"perceptions 中一段原文"}],"motivation_delta":[{"label":"已有或必要新标签","delta":0,"reason":"perceptions 中一段原文","horizon":"immediate"}],"event_update":{"importance":0,"closed":true}}。增量以本轮已有认知为基线，范围 -30 至 30；没有变化可将 appraisal、appraisalEvidence 留空，emotion_delta 和 motivation_delta 填空数组，仍须返回 event_update；importance 为 0 至 100。长期心境、关系、信念及记忆交给原有反思机制。不要重复累计旧篇变化，不把旁白中的猜测当成对方事实，不创造额外情节。该对象只用于状态提交，不属于正文。同一场景状态 JSON 可增加 behavior 对象 {"action":"respond / clarify / wait / decline / repair / share / initiate / continue-scene / other 中实际选择的一项","intention":"当前行动目的","reason":"实际选择的具体人物理由","motives":["确实使用的已有动机标签"],"deferred":["确实暂缓的已有动机标签"],"quote":"perceptions 中属于本篇人物实际行为或话语的原文"}。只记录正文确实表现的选择，可省略；不把计划当作已经完成的行为，不要求每篇都涉及动机，不添加或重复累计任何认知变化。此项仅供诊断，不属于正文。'
  ].filter(Boolean).join('\n\n');
  return [{role:'system',content:system},...(historyWindow??offlinePromptHistoryWindow(messages,range)).recent.map(({role,content})=>({role,content}))];
 }

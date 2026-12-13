@@ -106,3 +106,19 @@ test('offline actual behavior is reviewed without a fabricated decision; habits 
  assert.equal(next.behaviorHabits[0].episodes,2);
  assert.ok(next.behaviorFeedback.length);
 });
+
+test('completed offline reference survives missing witness extraction without invented cognition',()=>{
+ const hub=core.enable(null,scope,true);
+ const original=offline('source-only',a);
+ const sourceOnly={...original,observed:[],audit:{parse:'missing',perceptionVersion:1,experienceCaptured:true}};
+ const saved=core.commit(hub,scope,sourceOnly,undefined),branch=core.view(saved,scope);
+ assert.notEqual(saved,hub);
+ assert.equal(branch.history[0].applied,false);
+ assert.deepEqual(branch.events[0].messageIds,original.messageIds);
+ assert.deepEqual(branch.events[0].observed,[]);
+ assert.deepEqual(branch.state.emotion,[]);
+ assert.equal(core.reflectionPlan(saved,scope,true),null);
+ assert.equal(core.prepare(saved,scope,'什么',b,1).context.recentSituations.length,0);
+ // Source-only rows never authorize an empty successful state change.
+ assert.equal(core.commit(hub,scope,{...sourceOnly,audit:{...sourceOnly.audit,parse:'ok'}},delta),hub);
+});

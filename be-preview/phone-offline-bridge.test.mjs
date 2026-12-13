@@ -217,8 +217,8 @@ db.masks[0].offlineThreads.r1={range:{min:400,max:900},messages:longRows};
 nextResponse=scene('他走到窗边。',{current:'窗边',recap:[{summary:'走到窗边',source:'body',quote:'他走到窗边。'}],perceptions:[{source:'body',kind:'self',quote:'他走到窗边。'}]});
 const beforeLong=prompts.length;
 await vm.runInContext('beOfflineGenerate("那把蓝色雨伞放在哪里？")',context);
-assert.equal(prompts.length,beforeLong+1);
-const longPrompt=prompts.at(-1);
+assert.equal(prompts.length,beforeLong+2);
+const longPrompt=prompts[beforeLong];
 assert.match(longPrompt[0].content,/分层剧情记忆/);
 assert.match(longPrompt[0].content,/蓝色雨伞/);
 assert.match(longPrompt[0].content,/不能作为人物知情/);
@@ -299,11 +299,11 @@ const callsAfterEnd=prompts.length;await vm.runInContext('beOfflineEndMeeting(db
 assert.equal(prompts.length,callsAfterEnd);
 nextResponse=scene('他走进了咖啡馆。',{current:'咖啡馆',perceptions:[]});
 await vm.runInContext('beOfflineGenerate("今天在咖啡馆见面")',context);
-assert.match(prompts.at(-1)[0].content,/此前篇章已归档，不等于双方已经分别/);
-assert.deepEqual(Array.from(prompts.at(-1).slice(1),m=>m.content),['今天在咖啡馆见面']);
-assert.match(prompts.at(-1)[0].content,/一起看兰花/);
-assert.match(prompts.at(-1)[0].content,/〔已归档〕/);
-assert.doesNotMatch(prompts.at(-1)[0].content.split('【场景连续性】').at(-1),/旧场景兰花/);
+assert.match(prompts.at(-2)[0].content,/此前篇章已归档，不等于双方已经分别/);
+assert.deepEqual(Array.from(prompts.at(-2).slice(1),m=>m.content),['今天在咖啡馆见面']);
+assert.match(prompts.at(-2)[0].content,/一起看兰花/);
+assert.match(prompts.at(-2)[0].content,/〔已归档〕/);
+assert.doesNotMatch(prompts.at(-2)[0].content.split('【场景连续性】').at(-1),/旧场景兰花/);
 assert.match(html,/data-offline-end/);
 console.log('PASS: close, failed summary and reflection, retry, successful source-bound tail, new meeting');
 
@@ -314,7 +314,14 @@ nextResponse=scene('他看着兰花笑了。',{current:'赏花'});
 await vm.runInContext('beOfflineGenerate("一起看兰花")',context);
 let first=db.masks[0].offlineThreads.r1.messages.at(-1);
 assert.equal(first.cognitionTracked,true);
+assert.equal(first.experienceCaptured,true);
 assert.equal(vm.runInContext('beOfflineCognitionPending(db.cards[0],db.masks[0]).length',context),1);
+const firstPending=core.view(db.cognitiveHub,scope);
+assert.equal(firstPending.history.at(-1).applied,false);
+assert.ok(firstPending.events.at(-1).messageIds.includes(first.id));
+assert.match(readOnline(),/一起看兰花/);
+assert.equal(firstPending.events.at(-1).observed[0].text,'一起看兰花');
+
 const secondBody='他看着兰花笑了。';
 nextResponse=reply;await vm.runInContext('beOfflineGenerate("一起看兰花")',context);
 const stored=db.masks[0].offlineThreads.r1.messages.map(r=>r.content),oldRecoveryHub=db.cognitiveHub;
@@ -354,6 +361,23 @@ assert.equal(vm.runInContext('beOfflineCognitionPending(db.cards[0],db.masks[0])
 assert.equal(db.masks[0].offlineThreads.r1.messages[1].content,'他看着兰花笑了。后来坐下。');
 assert.equal(db.masks[0].offlineThreads.r1.messages[3].content,secondBody);
 console.log('PASS: missing cognition recovered, atomic rollback on partial failure, chronological replay, title-only edit and body edit');
+await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],false)',context);
+db.cognitiveHub=core.enable(null,scope,true);
+const originalBody='他接过花，笑着说：“谢谢。”';
+const firstRaw=scene(originalBody,{current:'接过花'});
+const quick=JSON.stringify({perceptions:[{source:'input',kind:'seen',quote:'我把兰花递给他'},{source:'body',kind:'self',quote:'他接过花'}],cognition:{appraisal:'收到花',appraisalEvidence:'N2',emotion_delta:[],motivation_delta:[],event_update:{importance:25,closed:true}}});
+const quickStart=prompts.length;recoveryResponses=[firstRaw,quick];
+await vm.runInContext('beOfflineGenerate("我把兰花递给他")',context);
+const quickThread=db.masks[0].offlineThreads.r1,quickBranch=core.view(db.cognitiveHub,scope);
+assert.equal(prompts.length-quickStart,2);
+assert.equal(quickThread.messages.at(-1).content,originalBody);
+assert.equal(quickThread.messages.at(-1).cognitionRecovery,'complete');
+assert.equal(quickBranch.history.filter(r=>!r.invalidated&&!r.discarded).length,1);
+assert.equal(quickBranch.history.at(-1).applied,true);
+assert.equal(vm.runInContext('beOfflineCognitionPending(db.cards[0],db.masks[0]).length',context),0);
+assert.match(readOnline(),/我把兰花递给他/);
+console.log('PASS: same-turn fallback after durable source capture; no prose regeneration or duplicate state');
+
 
 await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],false)',context);
 db.cognitiveHub=core.enable(null,scope,true);
@@ -526,7 +550,7 @@ console.log('PASS: new summary automatically supplies online recall without a se
 await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],false)',context);
 for(let i=0;i<4;i++){
  const quote='他收好第'+i+'张明信片。';
- nextResponse=scene(quote,{current:'整理明信片',perceptions:[{source:'body',kind:'self',quote}],sharedEvent:{text:'第'+i+'张明信片已经收好。',quotes:[quote]}});
+ nextResponse=scene(quote,{current:'整理明信片',perceptions:[{source:'body',kind:'self',quote}],sharedEvent:{text:'第'+i+'张明信片已经收好。',quotes:[quote]},cognition:{appraisal:'',appraisalEvidence:'',emotion_delta:[],motivation_delta:[],event_update:{importance:20,closed:true}}});
  const count=prompts.length;
  await vm.runInContext('beOfflineGenerate("继续整理")',context);
  assert.equal(prompts.length,count+1);

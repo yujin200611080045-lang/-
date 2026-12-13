@@ -313,7 +313,7 @@ const admissibleOfflineEvidence=e=>!!e&&(!(e.source==='offline'&&e.offlineChapte
 function recentSituations(branch,when){
  const events=new Map(branch.events.map(e=>[e.id,e]));
  return branch.history.filter(row=>!row.invalidated&&!row.discarded).flatMap(row=>{
-  const e=events.get(row.eventId);if(!admissibleOfflineEvidence(e)||!(e.source==='chat'||e.source==='offline'&&row.offlineChapterId)||Date.parse(e.time)>Date.parse(when))return [];
+  const e=events.get(row.eventId);if(!admissibleOfflineEvidence(e)||!e.observed?.length||!(e.source==='chat'||e.source==='offline'&&row.offlineChapterId)||Date.parse(e.time)>Date.parse(when))return [];
   const situation=e.behaviorDecision?.situation;
   return [{id:e.id,time:e.time,...(e.source==='offline'?{source:'offline'}:{}),elapsedMinutes:Math.max(0,Math.round((Date.parse(when)-Date.parse(e.time))/60000)),
    user:text(e.observed.filter(r=>r.actor==='mask').map(r=>r.text).join('\n'),220),role:text(e.observed.filter(r=>r.actor==='role').map(r=>r.text).join('\n'),220),
@@ -531,7 +531,7 @@ function reflectionCoverage(branch){
  const feedback=new Map(reflections.flatMap(e=>(e.behaviorFeedback??[]).map(f=>[f.sourceEventId,f])));
  const eligible=live.flatMap(row=>{
   const e=events.get(row.eventId);
-  return admissibleOfflineEvidence(e)&&(e.source==='chat'&&Number.isInteger(row.chatIndex)||e.source==='offline'&&row.offlineChapterId||row.applied!==false&&e.source==='homestead'&&e.homeActivity?.result==='completed'&&e.importance>=65)?[{row,e}]:[];
+  return admissibleOfflineEvidence(e)&&e.observed?.length&&(e.source==='chat'&&Number.isInteger(row.chatIndex)||e.source==='offline'&&row.offlineChapterId||row.applied!==false&&e.source==='homestead'&&e.homeActivity?.result==='completed'&&e.importance>=65)?[{row,e}]:[];
  });
  const pending=eligible.filter(({e})=>!integrated.has(e.id));
  const needsBehavior=e=>behaviorEligible(e)&&(!feedback.has(e.id)||hasUser(e)&&!feedback.get(e.id).strategyAssessment);
@@ -947,7 +947,9 @@ export const CognitiveCore={
    if(!object(row)||!['role','mask','reported'].includes(row.actor)||!text(row.text,2000))return [];
    return [{actor:row.actor,text:text(row.text,2000),...(input.offlineChapterId&&['heard','seen','self'].includes(row.kind)?{kind:row.kind}:{}),...(messageIds.includes(row.messageId)?{messageId:row.messageId}:{})}];
   });
-  if(!observed.length)return hub;
+  // A completed offline source can be registered even when its witness extraction failed.
+  // It is auditable but not a fact or a state transition until evidence is available.
+  if(!observed.length&&!(input.source==='offline'&&input.offlineChapterId&&input.audit?.experienceCaptured===true&&input.audit?.parse!=='ok'))return hub;
   const audit=input.audit?{...input.audit}:null;
   let validated={};
   try{if(delta)validated=input.source==='chat'||input.offlineChapterId?validateFastDelta(delta):validateDelta(delta);else if((input.source==='chat'||input.offlineChapterId)&&audit?.parse==='ok')throw Error('认知数据为空')}
