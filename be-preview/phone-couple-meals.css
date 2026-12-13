@@ -60,3 +60,37 @@
 .beMealEditorButtons{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 #shell .beMealEditor .beMealEditorButtons button{flex:1;min-width:75px;width:auto;font-size:12px;background:#ffffff12;color:#fff;border:0;border-radius:12px;padding:10px 6px}
 #shell .beMealEditor .beMealEditorButtons button[aria-pressed=true]{background:#ffffff30}
+
+/* Selected couple space only: a glass tab strip stays above the safe area. */
+#shell .beCouplePage[data-couple-tabs]{overflow:clip;padding-bottom:0;min-height:100%;grid-template-rows:auto}
+#shell .beCouplePage[data-couple-section="rewards"] .beCoupleHero,#shell .beCouplePage[data-couple-section="rewards"] .beCoupleAppearance{display:none}
+#shell .beCoupleTabs{position:sticky;bottom:0;z-index:4;align-self:end;display:flex;justify-content:space-around;align-items:center;gap:6px;margin:18px -18px 0;padding:9px 16px max(12px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#152132d9,#15213252);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#shell .beCouplePage .beCoupleTabs button{display:grid;justify-items:center;gap:2px;flex:1;padding:6px 0;background:none;border:0;box-shadow:none;color:#ffffff82;border-radius:18px}
+#shell .beCouplePage .beCoupleTabs button[aria-current=page]{color:#fff;background:radial-gradient(ellipse,#ffffff22,transparent 75%)}
+.beCoupleTabs button span{font-size:25px;line-height:1.1}.beCoupleTabs button small{font-size:11px;letter-spacing:.12em}
+.beMealScrapbook{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px 18px;padding:15px 6px 25px;min-height:155px;background:radial-gradient(ellipse at 28% 22%,#fff1,transparent 70%);border-radius:22px}
+.beMealScrapbook .beMealEntry{position:relative;gap:6px;min-width:0;transform:rotate(-2deg);padding:4px 0 12px}
+.beMealScrapbook .beMealEntry:nth-child(2n){transform:rotate(2.4deg);margin-top:23px}
+.beMealScrapbook .beMealEntry:nth-child(4n+3){transform:rotate(1deg);margin-inline:5px 0}
+.beMealScrapbook .beMealEntry:nth-child(5n){transform:rotate(-3deg);margin-inline:0 7px}
+.beMealScrapbook .beMealPerson{font-size:11px;overflow:visible;white-space:normal;line-height:1.5}
+.beMealSlot{display:inline-block;background:#fff2;color:#fff!important;border-radius:12px;padding:3px 7px;margin:0!important}
+.beMealScrapbook .beMealPicture{min-height:0;position:relative;padding:6px 0}
+.beMealScrapbook .beMealPhoto{max-height:240px;filter:drop-shadow(0 3px 3px #0002)}
+.beMealScrapbook .beMealCaption{position:relative;justify-self:center;width:90%;padding:9px 11px;background:#fffdf5e8;color:#645758;border-radius:5px 9px 13px 5px;font-size:12px;line-height:1.7;overflow-wrap:anywhere;box-shadow:0 4px 8px #0001;transform:rotate(1deg)}
+.beMealScrapbook .beMealEntry:nth-child(even) .beMealCaption{background:#f4e7e9e8;transform:rotate(-2deg)}
+.beMealScrapbook .beMealEntryActions{justify-content:center}
+#shell .beCouplePage .beMealScrapbook .beMealEntryActions button{background:transparent;border:0;color:#ffffffa1;padding:3px 5px}
+.beMealBlank{grid-column:1/-1;place-self:center;color:#ffffff95;font-size:13px;text-align:center}
+.beMealShareTray{padding:12px 4px}.beMealShareTray summary{font-size:13px;color:#fffd;cursor:pointer}
+.beMealShareSlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:16px}
+.beMealShareSlots .beMealEmpty{min-height:42px;background:none}.beMealShareSlots .beMealEmpty span{display:none}
+.beMealShareSlots .beMealEntry{padding:8px;background:#ffffff09;border-radius:15px}
+.beMealRewardHero{text-align:center;padding:24px 4px 28px;background:radial-gradient(ellipse at 50% 45%,#e9cfdd24,transparent 73%)}
+.beMealRewardHero small{letter-spacing:.15em;color:#ffffffbd;font-size:12px}
+.beMealRewardHero strong{display:block;font:400 55px Georgia,serif;margin:8px 0;color:#fff}
+.beMealRewardHero p{font-size:11px;color:#ffffffb8}.beMealAchievements h3 small{font-size:12px;color:#ffffff9c}
+.beMealAchievements .beMealMedal{border:0;background:radial-gradient(ellipse,#ead8e730,transparent 75%);width:64px;height:64px;font-size:38px}
+.beMealAchievements .unlocked .beMealMedal{color:#ffe2bd;background:radial-gradient(ellipse,#ffdfb533,transparent 75%)}
+.beMealSwatches{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 12px}
+#shell .beMealEditor .beMealSwatches button{width:25px;height:25px;min-width:0;padding:0;border:0;border-radius:50%;background:var(--swatch)}

@@ -1,7 +1,7 @@
 // Shared-table records are scoped by the existing role/mask couple space.
 export const meals=[['breakfast','早餐'],['lunch','午餐'],['dinner','晚餐']];
 export const mealActors=['user','assistant'];
-export const mealLines=[['solid','细实线'],['dash','手账虚线'],['dots','细点线'],['double','双色双线'],['none','无描边']];
+export const mealLines=[['sticker','奶油圆点贴纸'],['lace','蕾丝花边'],['sew','手缝针脚'],['wave','棉花糖波浪'],['pastel','糖果双色'],['solid','细实线'],['dash','手账虚线'],['dots','细点线'],['double','双色双线'],['none','无描边']];
 export const mealAchievements=[
  ['first','初次同桌','分享第一张餐桌照片'],
  ['three','一日烟火','在同一天分享早餐、午餐、晚餐'],
@@ -28,7 +28,7 @@ export function normalizeMeal(value={}){
  const a=value||{};
  return {photo:imageOK(a.photo)?a.photo:'',caption:typeof a.caption==='string'?a.caption.trim().slice(0,300):'',imagePrompt:typeof a.imagePrompt==='string'?a.imagePrompt.trim().slice(0,800):'',
  aspect:n(a.aspect,1,.2,5),contour:normalizeContour(a.contour),cutout:a.cutout!==false,
- line:choice(a.line,mealLines.map(x=>x[0]),'dash'),lineColor:/^#[0-9a-f]{6}$/i.test(a.lineColor)?a.lineColor:'#ffffff',
+ line:choice(a.line,mealLines.map(x=>x[0]),'sticker'),lineColor:/^#[0-9a-f]{6}$/i.test(a.lineColor)?a.lineColor:'#ffffff',
  source:choice(a.source,['user','role-text','role-image'],'user'),time:typeof a.time==='string'?a.time.slice(0,40):''};
 }
 export function normalizeMealBook(value={}){
@@ -59,24 +59,37 @@ export function putMeal(value,{day,actor,meal,entry,today,now}){
 }
 export function removeMeal(value,day,actor,meal){const book=normalizeMealBook(value);delete book.records[mealKey(day,actor,meal)];return book}
 
-// Lightweight, intentionally approximate foreground extraction. Estimate border
-// colors, find central connected foreground, then form a smoothed outer hull.
-// Ambiguous images use a clearly labelled manually editable suggested contour.
-function hull(points){
- const sorted=points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(sorted.length<3)return [];
- const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
- const half=arr=>{const h=[];for(const p of arr){while(h.length>=2&&cross(h.at(-2),h.at(-1),p)<=0)h.pop();h.push(p)}h.pop();return h};
- return [...half(sorted),...half([...sorted].reverse())];
+// Trace the actual connected mask boundary, retaining concavities rather than a convex hull.
+function traceBoundary(component,w,h){
+ const mask=new Set(component),edges=new Map(),stride=w+1;
+ const add=(x,y,xx,yy)=>{const a=y*stride+x,b=yy*stride+xx;if(!edges.has(a))edges.set(a,[]);edges.get(a).push(b)};
+ for(const i of component){const x=i%w,y=Math.floor(i/w);
+  if(y===0||!mask.has(i-w))add(x,y,x+1,y);
+  if(x===w-1||!mask.has(i+1))add(x+1,y,x+1,y+1);
+  if(y===h-1||!mask.has(i+w))add(x+1,y+1,x,y+1);
+  if(x===0||!mask.has(i-1))add(x,y+1,x,y);
+ }
+ const loops=[];while(edges.size){const start=edges.keys().next().value;let cur=start,prev=null,loop=[];
+  while(edges.has(cur)){loop.push([cur%stride,Math.floor(cur/stride)]);const list=edges.get(cur);let index=0;
+   if(prev!==null&&list.length>1){const dx=cur%stride-prev%stride,dy=Math.floor(cur/stride)-Math.floor(prev/stride);const right=list.findIndex(next=>next%stride-cur%stride===-dy&&Math.floor(next/stride)-Math.floor(cur/stride)===dx);if(right>=0)index=right}
+   const next=list.splice(index,1)[0];if(!list.length)edges.delete(cur);prev=cur;cur=next;if(cur===start)break;
+  }if(cur===start&&loop.length>=3)loops.push(loop);
+ }
+ const area=p=>Math.abs(p.reduce((sum,v,i)=>sum+v[0]*p[(i+1)%p.length][1]-v[1]*p[(i+1)%p.length][0],0));
+ let points=loops.sort((a,b)=>area(b)-area(a))[0]||[];
+ points=points.filter((p,i,a)=>{const prev=a[(i+a.length-1)%a.length],next=a[(i+1)%a.length];return (p[0]-prev[0])*(next[1]-p[1])!==(p[1]-prev[1])*(next[0]-p[0])});
+ if(points.length>120){const all=points;points=Array.from({length:120},(_,i)=>all[Math.floor(i*all.length/120)])}
+ return points.map(([x,y])=>[x/w*1000,y/h*1000]);
 }
 export function suggestMealContour(rgba,w,h){
  if(!rgba||w<8||h<8||rgba.length!==w*h*4)return {points:fallbackContour(),approximate:true};
  const colors=[],step=Math.max(1,Math.floor(Math.min(w,h)/14));const rgb=(x,y)=>{let j=(y*w+x)*4;return [rgba[j],rgba[j+1],rgba[j+2]]};
  for(let x=0;x<w;x+=step)colors.push(rgb(x,0),rgb(x,h-1));for(let y=0;y<h;y+=step)colors.push(rgb(0,y),rgb(w-1,y));
  const distance=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
- const raw=new Uint8Array(w*h);
+ const raw=new Uint8Array(w*h),transparent=Array.from({length:w*h},(_,i)=>rgba[i*4+3]).filter(a=>a<40).length>w*h*.08;
  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
   const p=rgb(x,y),d=Math.min(...colors.map(c=>distance(p,c)));
-  if(d>34*34)raw[y*w+x]=1;
+  if(transparent?rgba[(y*w+x)*4+3]>40:d>34*34)raw[y*w+x]=1;
  }
  const mask=new Uint8Array(raw.length);
  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let count=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)count+=raw[(y+dy)*w+x+dx];if(count>=5)mask[y*w+x]=1}
@@ -86,7 +99,7 @@ export function suggestMealContour(rgba,w,h){
   if(s>score){score=s;best=q}
  }
  if(best.length<w*h*.035||best.length>w*h*.82)return {points:fallbackContour(),approximate:true};
- let points=hull(best.map(i=>[Math.round((i%w+.5)/w*1000),Math.round((Math.floor(i/w)+.5)/h*1000)]));
+ let points=traceBoundary(best,w,h);
  if(points.length<3)return {points:fallbackContour(),approximate:true};
  // Slight expansion keeps food edges from being cut off by the coarse mask.
  const center=points.reduce((t,p)=>[t[0]+p[0]/points.length,t[1]+p[1]/points.length],[0,0]);
@@ -95,7 +108,7 @@ export function suggestMealContour(rgba,w,h){
 }
 export async function analyzeMealPhoto(photo){
  const img=new Image();img.src=photo;await img.decode();
- const ratio=img.naturalWidth/img.naturalHeight;const scale=96/Math.max(img.naturalWidth,img.naturalHeight),w=Math.max(8,Math.round(img.naturalWidth*scale)),h=Math.max(8,Math.round(img.naturalHeight*scale)),canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+ const ratio=img.naturalWidth/img.naturalHeight;const scale=128/Math.max(img.naturalWidth,img.naturalHeight),w=Math.max(8,Math.round(img.naturalWidth*scale)),h=Math.max(8,Math.round(img.naturalHeight*scale)),canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,w,h);
  return {aspect:ratio,...suggestMealContour(ctx.getImageData(0,0,w,h).data,w,h)};
 }
@@ -103,12 +116,28 @@ let serial=0;
 export function mealPhotoMarkup(value,{editor=false}={}){
  const a=normalizeMeal(value);if(!a.photo)return '';
  const points=a.contour.length?a.contour:fallbackContour(),ratio=a.aspect,W=1000,H=1000/ratio;
- const path=points.map((p,i)=>(i?'L':'M')+p[0]+' '+(p[1]/ratio).toFixed(2)).join(' ')+'Z';
- const id='meal-mask-'+(++serial).toString(36);
- const cut=a.cutout&&!editor;let box=[0,0,W,H];
- if(cut){let xs=points.map(p=>p[0]),ys=points.map(p=>p[1]/ratio),x=Math.min(...xs)-28,y=Math.min(...ys)-28;box=[x,y,Math.max(...xs)-x+28,Math.max(...ys)-y+28]}
- const annotation=a.line==='none'||!a.cutout?'':'<path d="'+path+'" fill="none" stroke="'+a.lineColor+'" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" '+(a.line==='dash'?'stroke-dasharray="5 5"':a.line==='dots'?'stroke-dasharray="1 5"':'')+'/>'+(a.line==='double'?'<path d="'+path+'" fill="none" stroke="#111111" stroke-opacity=".55" stroke-width=".8" vector-effect="non-scaling-stroke" stroke-dasharray="4 4"/>':'');
- return '<svg class="beMealPhoto" xmlns="http://www.w3.org/2000/svg" viewBox="'+box.join(' ')+'" role="img" aria-label="餐食照片" '+(editor?'style="aspect-ratio:'+ratio+'"':'')+'><defs><clipPath id="'+id+'"><path d="'+path+'"/></clipPath></defs><image href="'+a.photo+'" width="'+W+'" height="'+H+'" preserveAspectRatio="none"'+(cut?' clip-path="url(#'+id+')"':'')+'/>'+annotation+'</svg>';
+ const xy=points.map(p=>[p[0],p[1]/ratio]),mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2].join(' ');
+ const path='M'+mid(xy.at(-1),xy[0])+xy.map((p,i)=>' Q'+p.join(' ')+' '+mid(p,xy[(i+1)%xy.length])).join('')+' Z';
+ const id='meal-mask-'+(++serial).toString(36),cut=a.cutout&&!editor;let box=[0,0,W,H];
+ if(cut){const xs=xy.map(p=>p[0]),ys=xy.map(p=>p[1]),pad=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))*.09;const x=Math.min(...xs)-pad,y=Math.min(...ys)-pad;box=[x,y,Math.max(...xs)-x+pad,Math.max(...ys)-y+pad]}
+ const color=a.lineColor==='#ffffff'?'#c4a9ae':a.lineColor;
+ const stroke=(c,width,dash='',extra='')=>'<path d="'+path+'" fill="none" stroke="'+c+'" stroke-width="'+width+'" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" '+(dash?'stroke-dasharray="'+dash+'"':'')+' '+extra+'/>';
+ let rim='',annotation='';
+ if(cut&&a.line!=='none'){
+  // All decorative strokes sit underneath the clipped photo, so only the outer half is visible.
+  const white='#fffdf8';
+  if(a.line==='lace')rim=stroke(white,19,'2 9')+stroke(white,13)+stroke(color,15,'1 9')+stroke(white,9);
+  else if(a.line==='wave')rim=stroke(color,18,'1 9')+stroke(white,14,'1 9')+stroke(white,10);
+  else if(a.line==='pastel')rim=stroke(color,17)+stroke('#f9e1e6',12)+stroke(white,7);
+  else if(a.line==='double')rim=stroke(color,16)+stroke(white,12)+stroke(color,8)+stroke(white,5);
+  else {rim=stroke(white,15);if(a.line==='sticker')rim+=stroke(color,12,'1 5')+stroke(white,8);
+   if(a.line==='sew')rim+=stroke(color,12,'3 4')+stroke(white,7);
+   if(a.line==='dash')rim+=stroke(color,12,'5 5')+stroke(white,7);
+   if(a.line==='dots')rim+=stroke(color,12,'1 5')+stroke(white,7);
+   if(a.line==='solid')rim+=stroke(color,13)+stroke(white,10);
+  }
+ }else if(editor&&a.cutout)annotation=stroke('#ffcc80',2,'5 5');
+ return '<svg class="beMealPhoto" xmlns="http://www.w3.org/2000/svg" viewBox="'+box.join(' ')+'" role="img" aria-label="餐食照片" '+(editor?'style="aspect-ratio:'+ratio+'"':'')+'><defs><clipPath id="'+id+'"><path d="'+path+'"/></clipPath></defs>'+rim+'<image href="'+a.photo+'" width="'+W+'" height="'+H+'" preserveAspectRatio="none"'+(cut?' clip-path="url(#'+id+')"':'')+'/>'+annotation+'</svg>';
 }
 export function parseRoleMeal(raw){
  let value;try{value=JSON.parse(String(raw).trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/g,''))}catch{throw Error('角色没有返回有效的分享内容，请重试')}
@@ -116,6 +145,12 @@ export function parseRoleMeal(raw){
  const caption=typeof value?.caption==='string'?value.caption.trim().slice(0,300):'',imagePrompt=typeof value?.imagePrompt==='string'?value.imagePrompt.trim().slice(0,800):'';
  if(!caption)throw Error('角色没有返回餐食留言');
  return {share:true,caption,imagePrompt};
+}
+
+export function mealRewardsMarkup(value,allPoints,today){
+ const book=normalizeMealBook(value),points=earnedMealPoints(book);
+ const days=new Set(Object.keys(book.records).filter(k=>k.includes('|user|')&&book.records[k].photo).map(k=>k.slice(0,10)));
+ return '<div class="beMealWallHead"><small>OUR LITTLE MILESTONES</small><h2>积分与成就</h2><p>把小小的日常，收进共同的纪念册。</p></div><section class="beMealRewardHero"><small>本空间积分</small><strong>'+points+'</strong><p>今日分享奖励 '+Object.keys(book.claims).filter(k=>k.startsWith(today+'|')).length*5+' / 15 · 全部空间累计 '+allPoints+'</p></section><section class="beMealAchievements"><small>ACHIEVEMENTS</small><h3>日常成就 <small>'+Object.keys(book.unlocks).length+' / '+mealAchievements.length+'</small></h3><div class="beMealAchievementGrid">'+mealAchievements.map(([k,name,desc],i)=>'<article class="'+(book.unlocks[k]?'unlocked':'')+'"><span class="beMealMedal">'+['✧','❋','♡','✶'][i]+'</span><strong>'+name+'</strong><small>'+desc+'</small><span class="beMealAchievementState">'+(book.unlocks[k]?'已获得 · '+esc(book.unlocks[k].slice(0,10)):k==='seven'?Math.min(days.size,7)+' / 7 天':'待解锁')+'</span></article>').join('')+'</div><p>积分仅奖励分享，不评价吃了什么、吃了多少，也不会因没有分享而扣除。</p></section>';
 }
 
 const roleJobs=new Set(),wallRefreshes=new Map();
@@ -134,17 +169,16 @@ export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove
    const r=book.records[mealKey(day,actor,k)],role=actor==='assistant',job=roleJobs.has(jobId(day,k));
    const control=role?(day===today()&&!r?'<button type="button" data-role-meal="'+k+'" '+(job?'disabled':'')+'>'+(job?'等待分享…':'邀请分享')+'</button>':r&&day===today()?'<button type="button" data-role-meal="'+k+'" '+(job?'disabled':'')+'>'+(job?'等待分享…':'请角色更新')+'</button>':''):'<button type="button" data-user-meal="'+k+'">'+(r?'编辑照片':'分享照片')+'</button>';
    const del=r?'<button type="button" data-remove-meal="'+actor+'|'+k+'" aria-label="删除这条分享">移除</button>':'';
-   return '<article class="beMealEntry"><div class="beMealPerson">'+esc(role?roleName:maskName)+' <small>'+(role?'对方':'我')+'</small></div>'+
+   return '<article class="beMealEntry '+(r?'shared':'waiting')+'"><div class="beMealPerson"><small class="beMealSlot">'+mealLabel(k)+'</small> '+esc(role?roleName:maskName)+' <small>'+(role?'对方':'我')+'</small></div>'+
     (r?.photo?'<div class="beMealPicture">'+mealPhotoMarkup(r)+'</div>':r?'<div class="beMealTextOnly"><span>♡</span><small>文字分享 · 照片待接入生图</small></div>':'<div class="beMealEmpty"><span>＋</span><small>还没有分享</small></div>')+
     (r?.caption?'<p class="beMealCaption">'+esc(r.caption)+'</p>':'')+'<div class="beMealEntryActions">'+control+del+'</div></article>';
   };
-  host.innerHTML='<div class="beMealWallHead"><button type="button" data-meal-back>‹ 返回空间</button><small>TABLE FOR TWO</small><h2>两个人的餐桌</h2><p>把一日三餐的照片，留在属于我们的日常里。</p></div>'+
-   '<div class="beMealRewards"><div><small>本空间积分</small><strong>'+points+'</strong></div><div><small>累计分享积分</small><strong>'+allPoints()+'</strong></div><div><small>今日分享奖励</small><strong>'+Object.keys(book.claims).filter(k=>k.startsWith(today()+'|')).length*5+' / 15</strong></div></div>'+
+  const entries=meals.flatMap(([k])=>mealActors.map(actor=>({actor,k,shared:!!book.records[mealKey(day,actor,k)]})));
+  host.innerHTML='<div class="beMealWallHead"><small>TABLE FOR TWO</small><h2>两个人的餐桌</h2><p>今天的一口喜欢，留给彼此。</p></div>'+
    '<div class="beMealDate"><button type="button" data-day="-1" aria-label="前一天">‹</button><input type="date" aria-label="餐桌日期" value="'+day+'" max="'+today()+'"><button type="button" data-day="1" aria-label="后一天" '+(day>=today()?'disabled':'')+'>›</button></div>'+
    '<p class="beMealStatus" role="status">'+esc(status)+'</p>'+
-   meals.map(([k,name],i)=>'<section class="beMealRow"><div class="beMealRowTitle"><small>0'+(i+1)+' / '+['MORNING','NOON','EVENING'][i]+'</small><h3>'+name+'</h3></div><div class="beMealPair">'+card('user',k)+card('assistant',k)+'</div></section>').join('')+
-   '<section class="beMealAchievements"><small>OUR LITTLE MILESTONES</small><h3>餐桌成就</h3><div class="beMealAchievementGrid">'+mealAchievements.map(([k,name,desc],i)=>'<article class="'+(book.unlocks[k]?'unlocked':'')+'"><span class="beMealMedal">'+['✧','❋','♡','✶'][i]+'</span><strong>'+name+'</strong><small>'+desc+'</small><span class="beMealAchievementState">'+(book.unlocks[k]?'已获得':'未获得')+'</span></article>').join('')+'</div><p>积分奖励只与分享有关，不评判食物种类、数量或是否按时吃饭。没有分享也不会扣除积分。</p></section>';
-  host.querySelector('[data-meal-back]').onclick=onBack;
+   '<div class="beMealScrapbook">'+(entries.some(x=>x.shared)?entries.filter(x=>x.shared).map(x=>card(x.actor,x.k)).join(''):'<p class="beMealBlank">这一页还没有贴纸，等你们来记录。</p>')+'</div>'+
+   '<details class="beMealShareTray" '+(!entries.some(x=>x.shared)?'open':'')+'><summary>＋ 添加餐桌分享</summary><div class="beMealShareSlots">'+entries.filter(x=>!x.shared).map(x=>card(x.actor,x.k)).join('')+(entries.every(x=>x.shared)?'<p>今天的餐桌已收藏，可以直接编辑贴纸。</p>':'')+'</div></details>';
   host.querySelector('input[type=date]').onchange=e=>{if(validDate(e.target.value)&&e.target.value<=today()){day=e.target.value;status='';render()}};
   for(const btn of host.querySelectorAll('[data-day]'))btn.onclick=()=>{const next=dateOffset(day,Number(btn.dataset.day));if(validDate(next)&&next<=today()){day=next;status='';render()}};
   for(const btn of host.querySelectorAll('[data-user-meal]'))btn.onclick=()=>openEditor(day,btn.dataset.userMeal,book.records[mealKey(day,'user',btn.dataset.userMeal)]);
@@ -175,7 +209,7 @@ export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove
   if(document.querySelector('dialog.beMealEditor')?.open)return;
   const d=document.createElement('dialog');d.className='phone-panel beMealEditor bePortraitEditor';
   const a=normalizeMeal(existing),date=target;let busy=false,tracing=false,stroke=null,livePath=null;
-  d.innerHTML='<form><h2>'+mealLabel(k)+' · 分享照片</h2><p class="beMealEditorNote">只裁出饭菜的大致轮廓，背景区域保持透明。自动裁切是本地近似识别，复杂背景可以手绘修正。</p><div class="beMealEditorRaw"></div><div class="beMealEditorButtons"><button type="button" data-pick>选择照片</button><button type="button" data-auto>自动轮廓</button><button type="button" data-trace>手绘轮廓</button></div><input type="file" accept="image/*" hidden><label><span><input type="checkbox" name="cutout" style="width:auto"> 仅显示轮廓内照片</span></label><label>轮廓标识线<select name="line">'+mealLines.map(([v,name])=>'<option value="'+v+'">'+name+'</option>').join('')+'</select></label><label>标识线颜色<input type="color" name="lineColor"></label><label>餐桌留言<textarea name="caption" maxlength="300" rows="2" placeholder="今天的餐桌…"></textarea></label><small>照片墙预览</small><div class="beMealEditorFinal"></div><p role="status"></p><div class="beMealEditorButtons"><button type="submit">保存分享</button><button type="button" data-close>取消</button></div></form>';
+  d.innerHTML='<form><h2>'+mealLabel(k)+' · 分享照片</h2><p class="beMealEditorNote">只裁出饭菜的大致轮廓，背景区域保持透明。自动裁切是本地近似识别，复杂背景可以手绘修正。</p><div class="beMealEditorRaw"></div><div class="beMealEditorButtons"><button type="button" data-pick>选择照片</button><button type="button" data-auto>自动轮廓</button><button type="button" data-trace>手绘轮廓</button></div><input type="file" accept="image/*" hidden><label><span><input type="checkbox" name="cutout" style="width:auto"> 仅显示轮廓内照片</span></label><label>轮廓标识线<select name="line">'+mealLines.map(([v,name])=>'<option value="'+v+'">'+name+'</option>').join('')+'</select></label><label>标识线颜色<input type="color" name="lineColor"></label><div class="beMealSwatches">'+['#ffffff','#c4a9ae','#e9a9bf','#b7c9ac','#b9c9e7','#e4c1a0','#a58bc3'].map(c=>'<button type="button" data-meal-color="'+c+'" style="--swatch:'+c+'" aria-label="颜色 '+c+'"></button>').join('')+'</div><label>餐桌留言<textarea name="caption" maxlength="300" rows="2" placeholder="今天的餐桌…"></textarea></label><small>照片墙预览</small><div class="beMealEditorFinal"></div><p role="status"></p><div class="beMealEditorButtons"><button type="submit">保存分享</button><button type="button" data-close>取消</button></div></form>';
   const form=d.querySelector('form'),raw=d.querySelector('.beMealEditorRaw'),final=d.querySelector('.beMealEditorFinal'),file=form.querySelector('[type=file]'),info=form.querySelector('[role=status]'),submit=form.querySelector('[type=submit]'),traceBtn=form.querySelector('[data-trace]');
   const note=s=>info.textContent=s;
   function draw(){
@@ -198,6 +232,7 @@ export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove
   form.querySelector('[data-auto]').onclick=()=>lock(auto);
   traceBtn.onclick=()=>{tracing=!tracing;note(tracing?'手指沿饭菜外缘拖画一圈，松手即可应用。':'');draw()};
   file.onchange=()=>lock(async()=>{const selected=file.files[0];if(!selected)return;note('正在处理照片…');const photo=await readPhoto(selected);a.photo=photo;await auto();file.value=''});
+  for(const button of form.querySelectorAll('[data-meal-color]'))button.onclick=()=>{a.lineColor=button.dataset.mealColor;sync()};
   form.oninput=e=>{const el=e.target;if(!el.name)return;a[el.name]=el.type==='checkbox'?el.checked:el.value;if(el.name!=='caption')draw()};
   form.onsubmit=e=>{e.preventDefault();lock(async()=>{if(!a.photo)throw Error('请先选择照片');const result=await write(date,'user',k,{...a,caption:form.elements.caption.value});d.close();announce(result.points?'已分享，获得 '+result.points+' 积分'+(result.unlocked.length?' · 解锁新成就':''):'分享已保存'+(result.unlocked.length?' · 解锁新成就':''))})};
   form.querySelector('[data-close]').onclick=()=>{if(!busy)d.close()};d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});(host.closest('#shell')||document.body).append(d);sync();d.showModal();

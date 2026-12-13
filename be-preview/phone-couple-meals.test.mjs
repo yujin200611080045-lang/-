@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour} from './phone-couple-meals.mjs';
+import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup} from './phone-couple-meals.mjs';
 const today='2026-12-11',now=today+'T12:00:00Z',photo='data:image/jpeg;base64,YQ==';
 const add=(book,meal='breakfast',actor='user',day=today,entry={photo,caption:'餐桌日常'})=>putMeal(book,{day,actor,meal,entry,today,now});
 test('first share earns 5, each day/slot only once, editing/removal cannot farm points',()=>{
@@ -59,4 +59,21 @@ test('role chooser prioritizes active spaces and opens selected role without swi
  assert.ok(shell.innerHTML.indexOf('data-couple-role="c2"')<shell.innerHTML.indexOf('data-couple-role="c1"'));
  vm.runInContext("coupleChooseRole('c2')",ctx);assert.equal(ctx.coupleSelection.cid,'c2');assert.equal(db.cid,'c1');assert.equal(ctx.coupleSelection.mid,'m1');
  assert.match(html,/if\(v==='couplespace'&&view!=='couplespace'&&!coupleDirectEntry\)/);assert.match(html,/active&&coupleSection==='meals'/);
+});
+
+test('foreground boundary preserves a deep concavity instead of filling it with a hull',()=>{
+ const w=64,h=64,a=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const inside=x>=12&&x<52&&y>=12&&y<52&&!(x>=25&&x<40&&y<36);a.set(inside?[180,90,30,255]:[255,255,255,255],(y*w+x)*4)}
+ const r=suggestMealContour(a,w,h);assert.equal(r.approximate,false);
+ assert.ok(r.points.some(([x,y])=>x>350&&x<650&&y>520&&y<650),'notch is retained');
+});
+test('all outline styles are safe, independently selectable and leave image clipped',()=>{
+ assert.ok(mealLines.length>=10);
+ for(const [line] of mealLines){const svg=mealPhotoMarkup({photo,line});assert.match(svg,/clip-path="url\(#meal-mask-/);if(line==='none')assert.doesNotMatch(svg,/stroke-width=/);else assert.match(svg,/stroke-width=/)}
+});
+test('rewards page uses actual scoped claims, wallet and unlock progress',()=>{
+ const book=add().book,markup=mealRewardsMarkup(book,15,today);
+ assert.match(markup,/<strong>5<\/strong>/);assert.match(markup,/全部空间累计 15/);assert.match(markup,/1 \/ 4/);assert.match(markup,/1 \/ 7 天/);
+ const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ assert.match(html,/data-couple-tab/);assert.match(html,/active&&coupleSection==='rewards'/);
 });
