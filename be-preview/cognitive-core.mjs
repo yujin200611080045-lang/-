@@ -892,13 +892,13 @@ export const CognitiveCore={
  replayContext(hub,scope,query,when,materials){
   const context=CognitiveContextBuilder.build(StateStore.read(hub,scope),query,when,materials);const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
  },
- offlineContext(hub,scope,query,when,materials,{historical=false,chapterId,sceneChapterIds=[],sceneElapsedMinutes=0}={}){
+ offlineContext(hub,scope,query,when,materials,{historical=false,chapterId,sceneChapterIds=[],sceneElapsedMinutes=0,sceneElapsedByChapter={}}={}){
   const sceneMaterials=branch=>{
    const eventById=new Map(branch.events.map(e=>[e.id,e]));
-   const last=branch.history.findLast(r=>!r.invalidated&&!r.discarded&&eventById.get(r.eventId)?.source!=='reflection');
+   const last=branch.history.findLast(r=>!r.invalidated&&!r.discarded&&r.applied!==false&&eventById.get(r.eventId)?.source!=='reflection');
    const event=last&&eventById.get(last.eventId);
    // Do not translate a pause in reading or typing into scene time. A different online encounter still uses ordinary time.
-   return event?.source==='offline'&&sceneChapterIds.includes(event.offlineChapterId)?{...materials,offlineElapsedMinutes:sceneElapsedMinutes}:materials;
+   return event?.source==='offline'&&sceneChapterIds.includes(event.offlineChapterId)?{...materials,offlineElapsedMinutes:sceneElapsedByChapter[event.offlineChapterId]??sceneElapsedMinutes}:materials;
   };
   if(!historical)return this.replayContext(hub,scope,query,when,sceneMaterials(StateStore.read(hub,scope)));
   const branch=StateStore.read(hub,scope),cutoff=Date.parse(when),byId=new Map(branch.events.map(e=>[e.id,e]));

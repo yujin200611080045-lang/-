@@ -52,6 +52,7 @@ test('ongoing meeting uses scene time, new meeting and intervening online events
  const later='2026-12-02T00:00:00Z';
  assert.equal(core.offlineContext(hub,scope,'继续',later,{}, {sceneChapterIds:['chapter']}).time.elapsedMinutes,0);
  assert.equal(core.offlineContext(hub,scope,'过了30分钟',later,{}, {sceneChapterIds:['chapter'],sceneElapsedMinutes:30}).time.elapsedMinutes,30);
+ assert.equal(core.offlineContext(hub,scope,'后来',later,{}, {sceneChapterIds:['chapter','missing'],sceneElapsedMinutes:10,sceneElapsedByChapter:{chapter:40,missing:10}}).time.elapsedMinutes,40);
  assert.ok(core.offlineContext(hub,scope,'新见面',later,{}, {sceneChapterIds:[]}).time.elapsedMinutes>0);
  hub=core.commit(hub,scope,chat,{event_update:{importance:35,closed:true}});
  assert.ok(core.offlineContext(hub,scope,'继续',later,{}, {sceneChapterIds:['chapter']}).time.elapsedMinutes>0);

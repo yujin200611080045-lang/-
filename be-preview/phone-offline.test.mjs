@@ -275,3 +275,30 @@ assert.deepEqual(offlineCognition({roleFoundation:readyFoundation}).roleFoundati
 assert.equal(offlineCognition({roleFoundation:{status:'stale',data:{traits:['旧资料']}}}),null);
 assert.match(offlinePrompt({cognition:{roleFoundation:readyFoundation}})[0].content,/谨慎且重视边界/);
 console.log('PASS: only ready role foundation is included in offline cognition');
+
+{
+ const {offlineElapsedTimeline,offlineExplicitElapsed,offlinePromptHistoryWindow,offlineSummaryBlock,offlinePlotMemory,completedExperienceRows}=await import('./phone-offline.mjs');
+ const u=content=>({role:'user',content}),a=(id,content)=>({role:'assistant',id,content});
+ assert.equal(offlineExplicitElapsed([u('半个小时后，他醒了。')]),30);
+ assert.equal(offlineExplicitElapsed([u('（又过了三天）')]),4320);
+ assert.equal(offlineExplicitElapsed([u('过了一周')]),10080);
+ assert.equal(offlineExplicitElapsed([u('二十五分钟后，他合上书。')]),25);
+ assert.equal(offlineExplicitElapsed([u('三天后，我会回来。')]),0);
+ assert.equal(offlineExplicitElapsed([u('第二天早上')]),0);
+ assert.equal(offlineExplicitElapsed([u('“半小时后见。”')]),0);
+ const scene=[u('见面'),a('a','坐下'),u('半小时后，他醒了'),a('b','喝茶'),u('过了十分钟'),u('补充一句')];
+ assert.deepEqual(offlineElapsedTimeline(scene),{latest:10,byChapter:{a:40,b:10}});
+ assert.equal(offlineExplicitElapsed([u('过了十分钟'),u('过了十五分钟')]),15);
+ assert.match(offlinePrompt({messages:scene})[0].content,/最新输入明确经过 10 分钟/);
+ const long=Array.from({length:40},(_,i)=>[u('第'+i+'篇'),a('a'+i,'正文。'.repeat(800))]).flat();
+ long.push(u('输入'.repeat(15000)));
+ const w=offlinePromptHistoryWindow(long,{min:100,max:1500});
+ assert.equal(w.recent[0],long.at(-3));assert.equal(w.recent.at(-1),long.at(-1));assert.equal(w.older.length,78);
+ assert.deepEqual(offlinePrompt({messages:long,range:{min:100,max:1500},historyWindow:w}).slice(1).map(r=>r.content),w.recent.map(r=>r.content));
+ const archive=completedExperienceRows(long.slice(0,4), 'offline',{full:true});
+ assert.equal(offlinePlotMemory(long.slice(0,4),archive,'正文').stats.older,2);
+ const thread={messages:long,summaries:[{sourceIds:['offline:a39'],text:'最近原文重复总结'},{sourceIds:['offline:a1'],text:'旧章重要约定'}]};
+ assert.doesNotMatch(offlineSummaryBlock(thread,'约定',{recentIds:['offline:a39']}),/最近原文重复总结/);
+ assert.match(offlineSummaryBlock(thread,'约定',{recentIds:['offline:a39']}),/旧章重要约定/);
+}
+console.log('PASS: explicit scene durations, missing-event time accumulation, adaptive whole-turn context and source deduplication');
