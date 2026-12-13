@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.311</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.312</title><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -1787,13 +1787,19 @@ function memorySettingsPage(){
  if(fromDesktop){
   const body=shell.querySelector('.chatsettings-body');
   const section=document.createElement('section');section.style.cssText='padding:14px 0;display:grid;gap:10px';
-  section.innerHTML='<p class="settingsgroup">记忆档案 · 当前角色与面具</p><input id="bucketQuery" placeholder="搜索全部记忆内容" style="width:100%;box-sizing:border-box"><label>筛选 <select id="bucketFilter"><option value="all">全部</option><option value="pinned">置顶</option><option value="edited">已编辑</option><option value="cognitive">认知中枢记忆</option><option value="offline">线下共同经历</option></select></label><label>经历时间 <select id="bucketPeriod"><option value="all">不限时间</option><option value="7">最近7天</option><option value="30">最近30天</option><option value="90">最近90天</option><option value="older">90天以前</option><option value="unknown">时间未记录</option></select></label><p id="bucketCount" class="meta"></p><div id="bucketResults"></div>';
+  section.innerHTML='<p class="settingsgroup">记忆档案 · 当前角色与面具</p><input id="bucketQuery" placeholder="搜索全部记忆内容" style="width:100%;box-sizing:border-box"><label>筛选 <select id="bucketFilter"><option value="all">全部</option><option value="pinned">置顶</option><option value="edited">已编辑</option><option value="cognitive">认知中枢记忆</option><option value="offline">线下共同经历</option><option value="timeline">统一经历时间线</option></select></label><label>经历时间 <select id="bucketPeriod"><option value="all">不限时间</option><option value="7">最近7天</option><option value="30">最近30天</option><option value="90">最近90天</option><option value="older">90天以前</option><option value="unknown">时间未记录</option></select></label><p id="bucketCount" class="meta"></p><div id="bucketResults"></div>';
   body.prepend(section);
   const archive=window.__beCognitive.CognitiveCore.memoryArchive(db.cognitiveHub,beCognitiveScope(c,m),new Date().toISOString());
   let visible=30;
   const inPeriod=time=>{const period=$('bucketPeriod').value,stamp=typeof time==='number'?time:Date.parse(time),age=Date.now()-stamp;if(period==='all')return true;if(period==='unknown')return !Number.isFinite(stamp);if(!Number.isFinite(stamp)||age<0)return false;return period==='older'?age>90*86400000:age<=Number(period)*86400000};
   const addMore=(count,draw)=>{if(count<=visible)return;const more=document.createElement('button');more.type='button';more.className='settingrow';more.textContent='加载更多（'+Math.min(visible,count)+' / '+count+'）';more.onclick=()=>{visible+=30;draw()};$('bucketResults').append(more)};
   const draw=()=>{const q=$('bucketQuery').value.trim().toLowerCase(),filter=$('bucketFilter').value;
+   if(filter==='timeline'){
+    const snapshot=beExperienceSnapshot(c,m),found=snapshot.rows.filter(r=>inPeriod(r.time)&&(!q||[r.text,r.knownText,r.projection].filter(Boolean).join(' ').toLowerCase().includes(q))).slice().reverse();
+    $('bucketCount').textContent='符合 '+found.length+' 条 · 线上 '+snapshot.online.length+' 条 · 线下 '+snapshot.offline.length+' 条；原始记录编辑、删除后即时更新。';$('bucketResults').replaceChildren();
+    for(const row of found.slice(0,visible)){const details=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('p');const label=row.source==='online'?'线上交流':row.knownText?'线下 · 已核实见闻':'线下 · 待整理见闻';head.textContent=(row.time?localTime(row.time)+' · ':'')+label+' · '+(row.projection??row.knownText??row.text).slice(0,44);body.className='memorytext';body.style.whiteSpace='pre-wrap';body.textContent=row.source==='online'?row.text:row.knownText??'原始篇章已保留，尚未形成可注入角色的共同见闻。';details.append(head,body);$('bucketResults').append(details)}
+    addMore(found.length,draw);return;
+   }
    if(filter==='offline'){
     const experiences=beSharedOfflineRows(c,m),found=experiences.filter(r=>inPeriod(r.time)&&(!q||r.text.toLowerCase().includes(q))).slice().reverse();
     $('bucketCount').textContent='符合 '+found.length+' 条 · 线下共同经历 '+experiences.length+' 条；内容随原记录编辑或删除更新。';$('bucketResults').replaceChildren();
@@ -2041,7 +2047,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.311',
+      '导航栏位置检测 · V0.10.1.312',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -4538,16 +4544,19 @@ function beOfflineTarget(){
 function beOfflineOpen(c,m){
  beOfflineSelection={cid:c.id,mid:m.id};openApp('offlinechat');
 }
-// Both modes scope memory to the same role and mask; never append prose to chat history.
-function beSharedOfflineRows(c,m,cutoff=Infinity){
- const api=window.__beOffline;if(!api)return [];
- return api.offlineExperienceArchive(api.offlineThread(m.offlineThreads,c.id)).filter(r=>!Number.isFinite(Date.parse(r.time))||Date.parse(r.time)<=cutoff);
+// One scope and one authoritative timeline snapshot for all interaction modes.
+function beExperienceSnapshot(c,m,thread,{cutoff=Infinity,strictCutoff=false,onlineHistory}={}){
+ const api=window.__beOffline;if(!api)return {rows:[],offline:[],online:[]};
+ const w=onlineHistory===undefined?memoryWindow(c,m):null;
+ const online=(onlineHistory??w?.history??w?.recentHistory??[]).map(r=>({...r,content:chatMessageModelContent(r)}));
+ return api.experienceTimelineSnapshot(thread??api.offlineThread(m.offlineThreads,c.id),online,{cutoff,strictCutoff});
 }
-// Both reply modes read the same scoped, chronological view; online turns
-// already present in chat history are not repeated as new messages.
+function beSharedOfflineRows(c,m,cutoff=Infinity){
+ return beExperienceSnapshot(c,m,undefined,{cutoff,onlineHistory:[]}).offline;
+}
 function beSharedExperienceTimeline(c,m,thread,{cutoff=Infinity,excludeIds=[],strictCutoff=false,includeUnclassified=false,onlineHistory}={}){
- const api=window.__beOffline,online=(onlineHistory??memoryWindow(c,m).recentHistory).map(r=>({...r,content:chatMessageModelContent(r)}));
- return api.sharedExperienceTimeline(thread??api.offlineThread(m.offlineThreads,c.id),online,{cutoff,excludeIds,strictCutoff,includeUnclassified});
+ const excluded=new Set(excludeIds);
+ return beExperienceSnapshot(c,m,thread,{cutoff,strictCutoff,onlineHistory}).rows.filter(r=>!excluded.has(r.id)&&(includeUnclassified||r.source==='online'||r.knownText));
 }
 function beCurrentVisitState(c,m,history,when=new Date()){
  const api=window.__beOffline,stamp=new Date(when).getTime();
@@ -4557,19 +4566,32 @@ function beCurrentVisitState(c,m,history,when=new Date()){
 function beOnlineExperienceContext(c,m,query,when,prior=[],onlineHistory,fullHistory){
  const stamp=new Date(when).getTime(),cutoff=Number.isFinite(stamp)?stamp:Infinity;
  const api=window.__beOffline,context=[String(query??'').slice(-800),...prior.slice(-4).map(r=>String(r.content??'').slice(-300))].join('\n');
- if(!api)return '';const thread=api.offlineThread(m.offlineThreads,c.id),timeline=beSharedExperienceTimeline(c,m,thread,{cutoff,includeUnclassified:true,onlineHistory:onlineHistory??prior});
- const locationHistory=(fullHistory??onlineHistory??prior).map(r=>({...r,content:chatMessageModelContent(r)}));
- return [api.offlineOnlineMemory(thread,context,cutoff,timeline),api.offlinePresenceBlock(thread,locationHistory,cutoff)].filter(Boolean).join('\n\n');
+ if(!api)return '';
+ const thread=api.offlineThread(m.offlineThreads,c.id),w=fullHistory===undefined?memoryWindow(c,m):null;
+ const source=fullHistory??w?.history??onlineHistory??w?.recentHistory??prior;
+ const snapshot=beExperienceSnapshot(c,m,thread,{cutoff,onlineHistory:source});
+ if(!snapshot.offline.length)return '';
+ // Match the actual visible assistant subsequence backwards, not every
+ // equal string across the lifetime of a role (many replies are simply '嗯').
+ const anchors=[],candidates=onlineHistory??source;let at=candidates.length-1;
+ for(const reply of prior.filter(r=>r.role==='assistant').slice().reverse()){
+  for(let i=at;i>=0;i--)if(candidates[i].role==='assistant'&&chatMessageModelContent(candidates[i])===reply.content){anchors.push('online:'+(candidates[i].id??candidates[i].time));at=i-1;break;}
+ }
+ const recent=api.timelineContextWindow(snapshot,context,{mode:'online',anchorIds:anchors});
+ const locationHistory=source.map(r=>({...r,content:chatMessageModelContent(r)}));
+ return [recent.text,api.offlineOnlineMemory(thread,context,cutoff,snapshot.rows,{excludeDirectIds:recent.ids}),api.offlinePresenceBlock(thread,locationHistory,cutoff)].filter(Boolean).join('\n\n');
 }
 function beOfflineSharedMemory(c,m,thread,query,reroll,historyWindow,when){
- const api=window.__beOffline,stamp=reroll?Date.parse(when??thread.messages.at(-1)?.time):Infinity,cutoff=Number.isFinite(stamp)?stamp:Infinity;
+ const api=window.__beOffline,stamp=Date.parse(when??(reroll?thread.messages.at(-1)?.time:new Date().toISOString())),cutoff=Number.isFinite(stamp)?stamp:Infinity;
  const start=api.offlineActiveStart(thread),past=thread.messages.slice(0,start),historySlice=historyWindow??api.offlinePromptHistoryWindow(api.offlineActiveMessages(thread),thread.range),older=historySlice.older;
  const recentIds=api.completedExperienceRows(historySlice.recent).map(r=>r.id);
- const rows=beSharedExperienceTimeline(c,m,thread,{cutoff,excludeIds:recentIds,strictCutoff:reroll&&Number.isFinite(cutoff)});
+ const w=memoryWindow(c,m),source=w.history??w.recentHistory??[];
+ const snapshot=beExperienceSnapshot(c,m,thread,{cutoff,strictCutoff:reroll&&Number.isFinite(cutoff),onlineHistory:source});
+ const recent=api.timelineContextWindow(snapshot,query,{mode:'offline',anchorIds:recentIds});
  const pastRows=api.completedExperienceRows(past,'offline',{full:true,sceneEnds:api.offlineSceneEnds(thread)});
  const remembered=(thread.remembered??[]).filter(r=>!Number.isFinite(cutoff)||Number.isFinite(Date.parse(r.time))&&Date.parse(r.time)<=cutoff);
- const placeHistory=(memoryWindow(c,m).history??memoryWindow(c,m).recentHistory).map(r=>({...r,content:chatMessageModelContent(r)}));
- return [api.offlinePresenceBlock(thread,placeHistory,cutoff),api.sharedExperienceBlock(rows,query,{max:6,budget:3000,recentCount:4}),api.offlineSummaryBlock({...thread,remembered},query,{recentIds}),api.offlinePlotMemory(older,[...remembered,...pastRows],query).block].filter(Boolean).join('\n\n');
+ const placeHistory=source.map(r=>({...r,content:chatMessageModelContent(r)}));
+ return [api.offlinePresenceBlock(thread,placeHistory,cutoff),recent.text,api.offlineSummaryBlock({...thread,remembered},query,{recentIds}),api.offlinePlotMemory(older,[...remembered,...pastRows],query).block].filter(Boolean).join('\n\n');
 }
 let beOfflineSummaryRunning=false,beOfflineEndRunning=null,beOfflineRecoveryRunning=null,beOfflineSceneRunning=null;
 const beOfflineSceneAttempts=new Map();
@@ -4696,7 +4718,9 @@ async function beOfflineRecoverCognition(c,m,manual=true,progress=()=>{}){
   const history=chatIds.size?historyFor(c,m):[],tasks=rows.filter(r=>Date.parse(r.chapter.time)>=Date.parse(from)).map(r=>({...r,mode:'offline',time:r.chapter.time}));
   for(const [index,row] of history.entries())if(row.role==='assistant'&&chatIds.has(row.id))tasks.push({mode:'chat',row,index,time:row.time});
   if(tasks.filter(r=>r.mode==='chat').length!==chatIds.size)throw Error('部分线上原文缺失，未变更认知记录');
-  tasks.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)||(a.mode===b.mode?a.index-b.index:0));
+  const timelineOrder=new Map(beExperienceSnapshot(c,m,thread,{onlineHistory:history}).rows.map((row,i)=>[row.id,i]));
+  const ordinal=task=>timelineOrder.get((task.mode==='chat'?'online:':'offline:')+(task.mode==='chat'?task.row.id:task.chapter.id))??Number.MAX_SAFE_INTEGER;
+  tasks.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)||ordinal(a)-ordinal(b)||(a.mode===b.mode?a.index-b.index:0));
   if(!manual&&tasks.length>6)return false;
   total=tasks.length;replayHistory=history;
   signature=beOfflineRecoverySignature(c,m,thread,history,from);
@@ -5864,7 +5888,7 @@ function renderBeSettings(){
  const service=window.__beImageService,c=service?.getConfig()||{},p=preset();
  const icons={text:'<path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-6 5 7"/>',account:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',storage:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18m-13 3h1"/>',update:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>'};
  const row=(icon,title,detail,action)=>'<button class="beSettingsRow" onclick="'+action+'"><span class="beSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[icon]+'</svg></span><span class="beSettingsText"><strong>'+title+'</strong><small>'+esc(detail)+'</small></span><span class="beSettingsArrow">›</span></button>';
- shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><h2>开发与实验</h2><div class="beSettingsGroup">'+row('storage','开发者模式',beDeveloperMode()?'已开启 · 历史实验功能可见':'已关闭 · 正式模式','beToggleDeveloperMode()')+(beDeveloperMode()?row('text','历史实验室','开发调试入口',"openApp('research')"):'')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.311</p></section>';
+ shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><h2>开发与实验</h2><div class="beSettingsGroup">'+row('storage','开发者模式',beDeveloperMode()?'已开启 · 历史实验功能可见':'已关闭 · 正式模式','beToggleDeveloperMode()')+(beDeveloperMode()?row('text','历史实验室','开发调试入口',"openApp('research')"):'')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.312</p></section>';
  window.checkBeUpdate?.();
 }
 function renderApp(){if(view!=='home'){beLyricWidgetController?.dispose();beLyricWidgetController=undefined}if(view!=='chat'){beChatMemoPage=null;beChatRowMemo.clear()}if(view!=='home'){clearTimeout(beHomeClockTimer);beHomeClockTimer=0;window.__beWeather?.unmountAll()}beWindObserver?.disconnect();beWindObserver=undefined;paintGeneration();window.__beApplyPageLayout(shell,view);if(view!=='multiplayer')beMultiplayer?.unmount();if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorysettings'||view==='memorybucket'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='researchdetail'){individualPage();return}if(view==='research'){researchPage();return}if(view==='corpus'){corpusPage();if(!corpusLoaded&&!corpusBusy)corpusRefresh();return}if(view==='individual'){individualPage();return}if(view==='dia'){diaPage();return}if(view==='persona'){personaPage();return}if(view==='home'){beHomePage();return}
@@ -6365,4 +6389,4 @@ document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.t
 </script><script type="text/plain" id="beVersionScript">
 (()=>{const release=document.title.match(/V(\d+\.\d+\.\d+\.\d+)$/)[1],version=String(Number(release.replace(/\./g,'')));let checking=false,last='',latest='',deferred=false,offered='',lastCheck=0,retryTimer=0;function busy(){try{return !!(pending||reviewing||building||beCall||beCallSummaryJobs.size||window.__beSavePending()||window.__beBackupBusy?.()||window.__beModelTasks?.active()||beReflectionManual)}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');const value='当前 V'+release+' · 最新编号 '+(latest||'未知')+' · '+last+(navigator.serviceWorker?.controller?' · Service Worker 正在控制此页':'');if(el&&el.textContent!==value)el.textContent=value}function retry(){clearTimeout(retryTimer);if(deferred&&!document.hidden)retryTimer=setTimeout(()=>check(false,true),3000)}async function check(manual=false,force=false){if(last)status(last);if(checking||(!manual&&document.hidden))return;if(!manual&&!force&&!deferred&&Date.now()-lastCheck<15000)return;if(busy()){deferred=true;status('生成结束后检查');retry();return}clearTimeout(retryTimer);lastCheck=Date.now();checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(!manual&&offered===latest)return;if(busy()){deferred=true;return}const probe=new URL('./lab.html',location.href);probe.searchParams.set('v',latest);probe.searchParams.set('_verify',String(Date.now()));const page=await fetch(probe,{cache:'no-store'});if(!page.ok)throw Error('新版页面 HTTP '+page.status);const html=await page.text();const deployed=html.match(/<title>[^<]*V(\d+\.\d+\.\d+\.\d+)<\/title>/i);if(!deployed||String(Number(deployed[1].replace(/\./g,'')))!==latest){status('新版页面尚在部署同步，稍后重试');return}if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);target.searchParams.set('_update',String(Date.now()));if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(Number(latest)<Number(version))status('版本文件仍在部署同步，稍后重试');else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false;if(deferred)retry()}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),60000)})();
 </script>
-<script type="module" src="./phone-boot.mjs?v=212"></script></body></html>
+<script type="module" src="./phone-boot.mjs?v=213"></script></body></html>

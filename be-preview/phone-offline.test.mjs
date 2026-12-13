@@ -464,3 +464,47 @@ console.log('PASS: same location persists across archive, actual departure, lega
  const other={messages:[user('我出门买东西',0),chapter(quotation,1,{current:quotation,perceptions:[{source:'body',kind:'seen',quote:quotation}],presence:{status:'apart',quotes:[quotation]}})]};
  assert.equal(offlinePresenceState(other).visit,'ongoing');
 }
+
+// V312: one source-linked chronological read model; summaries and presentation
+// windows never change ledger membership. Proactive/continued assistant turns
+// are accepted, unresolved inputs and truncated chapters are never promoted.
+{
+ const {experienceTimelineSnapshot,timelineContextWindow,offlineCloseScene,clearOfflineHistory}=await import('./phone-offline.mjs');
+ const t=i=>new Date(Date.UTC(2026,11,12,0,i)).toISOString();
+ const online=[
+  {role:'user',id:'u0',content:'第一天的约定',time:t(0)},
+  {role:'assistant',id:'a0',content:'我把钥匙放在门口。',time:t(1)},
+  {role:'assistant',id:'a1',content:'另外记得带围巾。',time:t(3)},
+  {role:'assistant',id:'a2',content:'这是下一条主动消息。',time:t(5)},
+  {role:'user',id:'pending',content:'尚未回复',time:t(8)}
+ ];
+ const q='他把围巾递给她。',thread={messages:[
+  {role:'user',id:'ou',content:'我来了',time:t(1)},
+  {role:'assistant',id:'oa',content:q+'她心里另有打算。',time:t(2),sceneState:{current:'递围巾',perceptions:[{source:'body',kind:'seen',quote:q}]}},
+  {role:'user',id:'ou2',content:'继续',time:t(4)},
+  {role:'assistant',id:'oa2',content:'他带她去花园。',time:t(4)},
+  {role:'user',id:'ou3',content:'看看',time:t(6)},
+  {role:'assistant',id:'bad',content:'失败的半截正文',time:t(7),truncated:true}
+ ]};
+ const shot=experienceTimelineSnapshot(thread,online);
+ assert.deepEqual(shot.rows.map(r=>r.id),['online:a0','offline:oa','online:a1','offline:oa2','online:a2']);
+ assert.deepEqual(shot.rows[0].sourceIds,['u0','a0']);
+ assert.deepEqual(shot.rows[1].sourceIds,['ou','oa']);
+ assert.equal(shot.rows[1].startTime,t(1));
+ assert.equal(shot.rows[3].knownText,undefined);
+ assert.deepEqual(experienceTimelineSnapshot(offlineCloseScene(thread,'end',t(9)),online).rows,shot.rows);
+ assert.deepEqual(experienceTimelineSnapshot(clearOfflineHistory(thread,true),online).rows,shot.rows);
+ assert.deepEqual(experienceTimelineSnapshot(thread,online,{cutoff:Date.parse(t(2)),strictCutoff:true}).rows.map(r=>r.id),['online:a0','offline:oa']);
+ const chat=timelineContextWindow(shot,'围巾',{mode:'online',anchorIds:['online:a0']}).text;
+ assert.match(chat,/统一近期经历时间线/);
+ assert.match(chat,/原文已包含在本轮历史中/);
+ assert.doesNotMatch(chat,/我把钥匙放在门口|她心里|带她去花园|尚未回复|失败的半截正文/);
+ assert.match(chat,/另外记得带围巾/);
+ assert.ok(chat.indexOf('此前线上交流')<chat.indexOf('此前线下相处'));
+ const prose=timelineContextWindow(shot,'围巾',{mode:'offline',anchorIds:['offline:oa']}).text;
+ assert.match(prose,/我把钥匙放在门口/);assert.doesNotMatch(prose,/他把围巾递给她/);
+ const edited=experienceTimelineSnapshot(thread,online.map(r=>r.id==='a1'?{...r,content:'围巾改成雨伞。'}:r));
+ assert.match(timelineContextWindow(edited,'雨伞').text,/围巾改成雨伞/);
+ assert.doesNotMatch(timelineContextWindow(edited,'雨伞').text,/另外记得带围巾/);
+ assert.ok(!experienceTimelineSnapshot(thread,online.filter(r=>r.id!=='a1')).rows.some(r=>r.id==='online:a1'));
+}

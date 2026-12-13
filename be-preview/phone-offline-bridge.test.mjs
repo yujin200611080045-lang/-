@@ -1,10 +1,10 @@
 import vm from 'node:vm';import fs from 'node:fs';import assert from 'node:assert/strict';
 import * as api from './phone-offline.mjs';
 const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8'),source=html.slice(html.indexOf('let beOfflineSelection='),html.indexOf('let beCognitiveSelection;'));
-let n=0,fail=false,malformed=false,prompts=[],writes=[],alerts=[],online=[],nextResponse=null,recoveryResponses=[];
+let n=0,fail=false,malformed=false,prompts=[],writes=[],alerts=[],online=[],fullOnline=null,nextResponse=null,recoveryResponses=[];
 const db={cards:[{id:'r1',name:'角色甲'},{id:'r2',name:'角色乙'}],masks:[{id:'m1',name:'面具甲',offlineRecords:[{id:'old'}]}],sharedWorldBook:[],cognitiveHub:null};
 const context=vm.createContext({db,view:'offlinechat',pending:false,shell:{querySelector:()=>null},window:{__beOffline:api,__beDesktop:{orderedWorldBookEntries:()=>[],worldBookContext:()=>({before:'',after:''})},__beCognitive:{CognitiveCore:{view:()=>({enabled:false})}}},uid:()=>String(++n),
- memoryWindow:()=>({recentHistory:online}),chatMessageModelContent:r=>r.content,beRoleClock:()=>null,console,beSaveAppValue:async(m,k,v)=>{writes.push(k);m[k]=v},favoritesFor:m=>m.favorites??[],alert:m=>alerts.push(m),beCognitiveScope:(c,m)=>({roleId:c.id,maskId:m.id}),beCognitiveMaterials:()=>({}),beCognitivePreset:()=>({}),beCognitiveExperiment:()=>1,beCognitiveRelationship:()=>'',beCognitiveMemory:()=>[],chatPersonaContext:c=>c.name,languageEnabled:c=>c.languageEnabled!==false,languageOriginal:c=>c.languageExamples??'',resolveChatPlaceholders:(v,c)=>v.replace('{{char}}',c.name),chatMaskProfile:()=>({}),publicChatIdentity:()=>'',experimentBusy:()=>context.pending?'聊天生成':'',
+ memoryWindow:()=>({recentHistory:online,...(fullOnline?{history:fullOnline}:{})}),chatMessageModelContent:r=>r.content,beRoleClock:()=>null,console,beSaveAppValue:async(m,k,v)=>{writes.push(k);m[k]=v},favoritesFor:m=>m.favorites??[],alert:m=>alerts.push(m),beCognitiveScope:(c,m)=>({roleId:c.id,maskId:m.id}),beCognitiveMaterials:()=>({}),beCognitivePreset:()=>({}),beCognitiveExperiment:()=>1,beCognitiveRelationship:()=>'',beCognitiveMemory:()=>[],chatPersonaContext:c=>c.name,languageEnabled:c=>c.languageEnabled!==false,languageOriginal:c=>c.languageExamples??'',resolveChatPlaceholders:(v,c)=>v.replace('{{char}}',c.name),chatMaskProfile:()=>({}),publicChatIdentity:()=>'',experimentBusy:()=>context.pending?'聊天生成':'',
  request:async(p,messages,kind,num,trace,opts)=>{prompts.push(messages);if(fail)throw Error('模拟失败');opts.metrics.finishReason='stop';if(recoveryResponses.length){const response=recoveryResponses.shift();if(response instanceof Error)throw response;return response}if(nextResponse!==null){const response=nextResponse;nextResponse=null;return response}if(malformed){malformed=false;return '第一段。\n\n第二段。'}return '【标题】\n雨夜\n【题头】\n窗外有雨。\n【正文】\n第一段。\n\n第二段。'}});
 vm.runInContext(source+'\nbeOfflinePage=()=>{};beOfflineSelection={cid:"r1",mid:"m1"};',context);
 await vm.runInContext('beOfflineSave(db.cards[0],db.masks[0],{range:{min:400,max:900},messages:[]})',context);
@@ -571,3 +571,24 @@ console.log('PASS: real prompt bridge retains co-presence after ending and reads
  assert.match(readOnline(),/不是异地相处/);
  assert.match(html,/locationPriority=hasOffline\?\[window\.__beOffline\.offlinePresenceInstruction\(visitState\)/);
 }
+
+// The real online/offline helpers read the same complete source snapshot,
+// even after an online turn is removed from the normal recent-history window.
+{
+ const t=i=>'2026-12-10T10:0'+i+':00Z';
+ const q='他收到了那张车票。';
+ db.masks[0].offlineThreads.r1={messages:[{role:'user',id:'tl-u',content:'我来啦',time:t(2)},{role:'assistant',id:'tl-a',content:q,time:t(3),sceneState:{current:'收车票',perceptions:[{source:'body',kind:'self',quote:q}]}}]};
+ fullOnline=[{role:'user',id:'tl-old-u',content:'我们约好看演出',time:t(0)},{role:'assistant',id:'tl-old-a',content:'我带演出票。',time:t(1)},{role:'assistant',id:'tl-new-a',content:'别忘了外套。',time:t(4)}];
+ online=[fullOnline.at(-1)];
+ const snapshot=vm.runInContext('beExperienceSnapshot(db.cards[0],db.masks[0])',context);
+ assert.deepEqual(Array.from(snapshot.rows,r=>r.id),['online:tl-old-a','offline:tl-a','online:tl-new-a']);
+ const on=vm.runInContext('beOnlineExperienceContext(db.cards[0],db.masks[0],"演出",new Date(),[{role:"assistant",content:"别忘了外套。"}])',context);
+ assert.match(on,/统一近期经历时间线/);assert.match(on,/我带演出票/);assert.match(on,/他收到了那张车票/);
+ assert.doesNotMatch(on,/别忘了外套/);
+ const off=vm.runInContext('beOfflineBuildPrompt(db.cards[0],db.masks[0],db.masks[0].offlineThreads.r1)',context)[0].content;
+ assert.match(off,/统一近期经历时间线/);assert.match(off,/我带演出票/);assert.match(off,/别忘了外套/);
+ const reroll=vm.runInContext('beOnlineExperienceContext(db.cards[0],db.masks[0],"演出",new Date("2026-12-10T10:03:30Z"))',context);
+ assert.doesNotMatch(reroll,/别忘了外套/);
+ fullOnline=null;online=[];
+}
+console.log('PASS: V312 both actual prompt paths use full chronological source ledger');

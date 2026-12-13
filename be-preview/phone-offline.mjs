@@ -32,7 +32,7 @@ const memoryExcerpt=(value,max)=>{
  return text.slice(0,first)+'\n…（中间略）…\n'+text.slice(-last);
 };
 function normalizeOfflineMemory(rows){
- return (Array.isArray(rows)?rows:[]).filter(row=>row&&typeof row.id==='string'&&typeof row.text==='string'&&row.text.trim()).map(row=>({id:row.id,time:typeof row.time==='string'?row.time:'',text:row.text,source:row.source==='online'?'online':'offline',...(typeof row.knownText==='string'?{knownText:row.knownText}:{}),...(typeof row.projection==='string'&&row.projection.length<=260?{projection:row.projection}:{}),...(normalizePresence(row.presence)?{presence:normalizePresence(row.presence)}:{}),...(typeof row.recap==='string'?{recap:row.recap.slice(0,360)}:{}),...(typeof row.recapEvidence==='string'?{recapEvidence:row.recapEvidence.slice(0,600)}:{})}));
+ return (Array.isArray(rows)?rows:[]).filter(row=>row&&typeof row.id==='string'&&typeof row.text==='string'&&row.text.trim()).map(row=>({id:row.id,time:typeof row.time==='string'?row.time:'',text:row.text,source:row.source==='online'?'online':'offline',...(Array.isArray(row.sourceIds)?{sourceIds:row.sourceIds.filter(id=>typeof id==='string')}:{}),...(typeof row.startTime==='string'?{startTime:row.startTime}:{}),...(typeof row.knownText==='string'?{knownText:row.knownText}:{}),...(typeof row.projection==='string'&&row.projection.length<=260?{projection:row.projection}:{}),...(normalizePresence(row.presence)?{presence:normalizePresence(row.presence)}:{}),...(typeof row.recap==='string'?{recap:row.recap.slice(0,360)}:{}),...(typeof row.recapEvidence==='string'?{recapEvidence:row.recapEvidence.slice(0,600)}:{})}));
 }
 export function completedExperienceRows(messages,source='offline',{full=false,sceneEnds=[]}={}){
  const rows=[];let queued=[];
@@ -42,16 +42,16 @@ export function completedExperienceRows(messages,source='offline',{full=false,sc
   if(!row||typeof row.content!=='string')continue;
   if(row.role==='user'){queued.push(row);continue}
   if(row.role!=='assistant')continue;
-  if(!queued.length)continue;
+  if(!queued.length&&source!=='online')continue;
   const inputs=queued,input=inputs.map(r=>r.content).join('\n');queued=[];
   if(row.truncated||row.action==='silent'||!row.content.trim())continue;
   // Exclude title and epigraph: they are literary paratext, not observed experiences.
-  const text='对方：'+(full?input:memoryExcerpt(input,600))+'\n'+(source==='offline'?'相处正文：':'自己的回复：')+(full?row.content:memoryExcerpt(row.content,1800));
+  const text=(input?'对方：'+(full?input:memoryExcerpt(input,600))+'\n':'')+(source==='offline'?'相处正文：':'自己的回复：')+(full?row.content:memoryExcerpt(row.content,1800));
   const recap=source==='offline'?offlineChapterRecap(row,inputs):'';
   const recapEvidence=source==='offline'?validRecapItems(row,inputs).map(r=>r.quote).join('\n'):'';
   const knownText=source==='offline'?offlinePerceivedRows(row,inputs).map(r=>(r.actor==='mask'?'对方':'自己')+'（'+{heard:'听见',seen:'看见',self:'自身经历'}[r.kind]+'）：'+r.text).join('\n'):undefined;
   const projection=source==='offline'?offlineChapterProjection(row,inputs):'',presence=source==='offline'?offlineChapterPresence(row,inputs):null;
-  rows.push({...(knownText?{knownText}:{}),...(projection?{projection}:{}),...(presence?{presence}:{}),...(recap?{recap}:{}),...(recapEvidence?{recapEvidence}:{}),id:source+':'+(row.id??(row.time||'legacy-'+rows.length+'-'+row.content.slice(0,40))),time:typeof row.time==='string'?row.time:'',text,source});
+  rows.push({...(knownText?{knownText}:{}),...(projection?{projection}:{}),...(presence?{presence}:{}),...(recap?{recap}:{}),...(recapEvidence?{recapEvidence}:{}),id:source+':'+(row.id??(row.time||'legacy-'+rows.length+'-'+row.content.slice(0,40))),time:typeof row.time==='string'?row.time:'',startTime:typeof inputs[0]?.time==='string'?inputs[0].time:typeof row.time==='string'?row.time:'',sourceIds:[...inputs,row].map(r=>r.id).filter(id=>typeof id==='string'),text,source});
  }
  return rows;
 }
@@ -69,12 +69,38 @@ export function offlineExperienceArchive(thread){
  }
  return [...merged.values()];
 }
-// One read-only timeline, assembled from the authoritative records. No copied
-// message log means deletion, edits and rerolls immediately change the view.
+// The common ledger is an on-demand read model, not another copy of the
+// transcripts. Source IDs link back to the accepted original records. Both
+// modes use this same snapshot, regardless of each mode's summary window.
+const experienceStamp=r=>Number.isFinite(Date.parse(r.time))?Date.parse(r.time):-Infinity;
+export function experienceTimelineSnapshot(thread,onlineMessages=[],{cutoff=Infinity,strictCutoff=false}={}){
+ const inRange=r=>experienceStamp(r)<=cutoff&&(!strictCutoff||Number.isFinite(experienceStamp(r)));
+ const offline=offlineExperienceArchive(thread).filter(inRange);
+ const online=completedExperienceRows(onlineMessages,'online').filter(inRange);
+ const rows=[...new Map([...offline,...online].map(r=>[r.id,r])).values()].sort((a,b)=>experienceStamp(a)-experienceStamp(b));
+ return {rows,offline,online,cutoff,strictCutoff};
+}
 export function sharedExperienceTimeline(thread,onlineMessages=[],{cutoff=Infinity,excludeIds=[],strictCutoff=false,includeUnclassified=false}={}){
- const excluded=new Set(excludeIds),all=[...offlineExperienceArchive(thread),...completedExperienceRows(onlineMessages,'online')];
- const timestamp=r=>Number.isFinite(Date.parse(r.time))?Date.parse(r.time):-Infinity;
- return [...new Map(all.filter(r=>!excluded.has(r.id)&&(includeUnclassified||r.source==='online'||r.knownText)&&timestamp(r)<=cutoff&&(!strictCutoff||Number.isFinite(timestamp(r)))).map(r=>[r.id,r])).values()].sort((a,b)=>timestamp(a)-timestamp(b));
+ const excluded=new Set(excludeIds);
+ return experienceTimelineSnapshot(thread,onlineMessages,{cutoff,strictCutoff}).rows.filter(r=>!excluded.has(r.id)&&(includeUnclassified||r.source==='online'||r.knownText));
+}
+// Reserve recent events from the other medium even if the current medium has
+// many more turns. Known original context is represented by a chronological
+// marker, not by duplicating the same prose/chat messages in the system prompt.
+export function timelineContextWindow(snapshot,query,{mode='online',anchorIds=[],max=8,budget=3000}={}){
+ const rows=snapshot.rows.filter(r=>r.source==='online'||r.knownText);
+ const anchors=new Set(anchorIds),cross=mode==='online'?'offline':'online';
+ const priority=rows.filter(r=>r.source===cross).slice(-4).map(r=>r.id);
+ const queryTerms=memoryTokens(query),recentIds=new Set([...priority,...rows.slice(-8).map(r=>r.id)]);
+ const visible=rows.filter(r=>recentIds.has(r.id)||[...memoryTokens((r.projection??'')+'\n'+(r.knownText??r.text))].some(t=>queryTerms.has(t))).map(r=>{
+  if(anchors.has(r.id))return {...r,text:'（原文已包含在本轮历史中）',knownText:r.source==='offline'?'（原文已包含在本轮历史中）':undefined,projection:undefined};
+  return r;
+ });
+ const picked=selectSharedExperiences(visible.map(r=>r.source==='offline'?{...r,text:r.knownText}:r),query,{max,budget,recentCount:6,priorityIds:priority});
+ // Selection is bounded but ordering is always shared. No author-only
+ // material or unfinished input becomes dialogue memory.
+ const text=picked.length?'【统一近期经历时间线】\n以下是同一角色与对方已经发生的经历，按记录顺序排列；已包含在本轮历史中的原文仅作时间锚点，不重复视为新消息。线上与线下只是交流方式，切换不重置人物、地点或关系。\n'+picked.map(r=>'【'+(r.source==='online'?'此前线上交流':'此前线下相处')+(r.time?' · 记录于 '+r.time:'')+'】\n'+r.text).join('\n\n'):'';
+ return {text,ids:picked.map(r=>r.id)};
 }
 // Spatial continuity is independent of the current interaction medium and
 // of summary boundaries. Never manufacture a departure from a UI event.
@@ -371,7 +397,7 @@ export function offlineSharedRepairMessages(batch,summary){
 }
 // Build a bounded chronological recollection from the verified source rounds of
 // saved summaries. The free-form narrative summary is never sent to online chat.
-export function offlineOnlineMemory(thread,query,cutoff=Infinity,timeline=sharedExperienceTimeline(thread,[],{cutoff,includeUnclassified:true})){
+export function offlineOnlineMemory(thread,query,cutoff=Infinity,timeline=sharedExperienceTimeline(thread,[],{cutoff,includeUnclassified:true}),{excludeDirectIds=[]}={}){
  const rows=timeline.filter(r=>r.source==='offline'),byId=new Map(rows.map(r=>[r.id,r])),tokens=memoryTokens(query);
  const groups=validOfflineSummaries(thread).flatMap(summary=>{
   if(!summary.sourceIds.every(id=>byId.has(id)))return [];
@@ -404,7 +430,8 @@ export function offlineOnlineMemory(thread,query,cutoff=Infinity,timeline=shared
  }
  const covered=new Set(groups.flatMap(g=>g.summary.sourceIds));
  const fresh=rows.filter(r=>r.knownText&&!covered.has(r.id));
- const direct=sharedExperienceBlock([...fresh,...rows.filter(r=>covered.has(r.id)&&!used.has(r.id))],query,{max:6,budget:1800,recentCount:4,priorityIds:fresh.slice(-4).map(r=>r.id)});
+ const excluded=new Set(excludeDirectIds);
+ const direct=sharedExperienceBlock([...fresh,...rows.filter(r=>covered.has(r.id)&&!used.has(r.id))].filter(r=>!excluded.has(r.id)&&(!excluded.size||[...memoryTokens((r.projection??'')+'\n'+(r.knownText??''))].some(t=>tokens.has(t)))),query,{max:6,budget:1800,recentCount:4,priorityIds:fresh.slice(-4).map(r=>r.id)});
  return [sections.length?'【已总结的共同记忆｜线上可回忆】\n以下为先前亲历的相处片段，按原文核实，已发生而非本轮消息。这些是同一段人生时间线中的既往相处，不是另一个世界或一次关系重置。承接已经发生的事件、确认的约定、称呼与实际关系进展；角色卡中的初始关系不覆盖后来已发生的事实，认知状态未整理完也不撤销事实。个人感受可以变化，不推断未明确的关系身份。结合当前对话自然体现过去的影响，不必主动复述；概述和原文冲突时以原文为准。\n'+sections.join('\n\n'):'',direct].filter(Boolean).join('\n\n');
 }
 export function offlineSummaryBlock(thread,query,{recentIds=[]}={}){
