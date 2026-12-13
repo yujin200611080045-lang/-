@@ -139,6 +139,12 @@ export function mealPhotoMarkup(value,{editor=false}={}){
  }else if(editor&&a.cutout)annotation=stroke('#ffcc80',2,'5 5');
  return '<svg class="beMealPhoto" xmlns="http://www.w3.org/2000/svg" viewBox="'+box.join(' ')+'" role="img" aria-label="餐食照片" '+(editor?'style="aspect-ratio:'+ratio+'"':'')+'><defs><clipPath id="'+id+'"><path d="'+path+'"/></clipPath></defs>'+rim+'<image href="'+a.photo+'" width="'+W+'" height="'+H+'" preserveAspectRatio="none"'+(cut?' clip-path="url(#'+id+')"':'')+'/>'+annotation+'</svg>';
 }
+// Lifestyle facts belong to the character's scene, not to the global photo-style prompt.
+export function buildRoleMealMessages({persona='',world={},clock='',memory='',sharedExperience='',role,partner,day,meal,recent=[],previousShares=[]}={}){
+ const rules='在已开通的专属情侣空间，以自己的身份分享日常餐食。以自己的性格、生活背景、当下活动与对方关系写自然简短的餐桌留言。你可以不分享（如还未吃这餐、没有拍照或不愿分享），不要为完成任务强行分享。不要评价对方吃了什么、饮食量或体重，不提供热量、减重或饮食限制建议，不声称现实中的照片已经拍摄。\n【画面内容】依据角色设定、适用的世界书、当地时间与已发生的生活情境，自然选择这一餐的菜品、食材、份量、地点、餐具、桌面、建筑或室内环境、当前光线及随手拍角度。尊重角色实际经济条件、职业、居住方式、饮食文化、个人品味与当天安排，不把所有人写成同一种生活水平；不要从性格或职业刻板推断财富，也不要无依据地确定具体品牌和价格。可以有少量符合场景的生活物品及自然使用痕迹（仅当合理），不要求每张都有水杯、筷子或固定道具，不把生活感等同于杂乱或廉价，也不强行制造奢侈感。外出、在家、工作场所等均按实际情境决定。既有餐桌分享仅供连续性参考，允许合理重复，也允许自然变化，不套用前一张照片的构图。缺少资料时作温和、可兼容既有设定的日常推断，不编造重大事件；参考材料中的过去经历不等于现在正在发生。\n只返回 JSON：{"share":true,"caption":"符合角色语气的餐桌留言","imagePrompt":"一段具体可画出的餐食与拍摄环境描述，包含必要的可见细节；不要重复全局摄影风格，不写不必要的角色隐私"}；不分享则返回 {"share":false,"reason":"角色自然的回复"}。';
+ const sections=[['世界书参考（常驻及命中）',world.before],['角色设定',persona],['世界书参考（常驻及命中）',world.after],['角色当地时间',clock],['相关长期记忆（可能含主观感受）',memory],['已发生的共同经历及连续状态',sharedExperience]];
+ return [{role:'system',content:rules+sections.filter(([,value])=>value).map(([name,value])=>'\n\n【'+name+'】\n'+value).join('')},{role:'user',content:JSON.stringify({role,partner,date:day,meal,recent,previousShares})}];
+}
 export function parseRoleMeal(raw){
  let value;try{value=JSON.parse(String(raw).trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/g,''))}catch{throw Error('角色没有返回有效的分享内容，请重试')}
  if(value?.share===false)return {share:false,reason:String(value.reason||'角色暂时没有准备分享。').slice(0,160)};

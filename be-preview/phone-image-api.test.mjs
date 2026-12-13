@@ -63,3 +63,10 @@ test('actual generation applies saved style or unsaved testing draft without los
  assert.deepEqual(calls,['草莓放在陶瓷碗里\n\n【画面风格】\n日常自然光','一杯茶\n\n【画面风格】\n柔和的胶片质感','白瓷杯']);
  assert.equal(service.getConfig().stylePrompt,'日常自然光');
 });
+
+test('untouched V317 preset migrates, custom styles do not',()=>{
+ const old='自然真实的日常生活摄影，像普通人用手机随手拍下的一张照片，而不是商业广告或精修写真。以画面描述为准，保留生活场景本来的细节、物品形态与人物特征；如果画面中有人物，呈现真实人像、自然的皮肤纹理、表情与姿态，不刻意摆拍。使用现场自然光或普通室内照明，色彩自然，保留恰当的阴影和曝光变化，构图随意但合理，可有日常生活痕迹。食物与物品具有真实质感，不刻意布景，不凭空添加人物、文字或无关物品。避免动漫、插画、3D渲染、塑料质感、过度磨皮、夸张滤镜和过强的电影感。';
+ assert.equal(normalizeImageConfig({stylePrompt:old}).stylePrompt,DEFAULT_IMAGE_STYLE_PROMPT);
+ assert.equal(normalizeImageConfig({stylePrompt:old+' 手绘'}).stylePrompt,old+' 手绘');
+ assert.match(DEFAULT_IMAGE_STYLE_PROMPT,/生活条件/);
+});

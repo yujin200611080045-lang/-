@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup} from './phone-couple-meals.mjs';
+import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages} from './phone-couple-meals.mjs';
 const today='2026-12-11',now=today+'T12:00:00Z',photo='data:image/jpeg;base64,YQ==';
 const add=(book,meal='breakfast',actor='user',day=today,entry={photo,caption:'餐桌日常'})=>putMeal(book,{day,actor,meal,entry,today,now});
 test('first share earns 5, each day/slot only once, editing/removal cannot farm points',()=>{
@@ -76,4 +76,14 @@ test('rewards page uses actual scoped claims, wallet and unlock progress',()=>{
  assert.match(markup,/<strong>5<\/strong>/);assert.match(markup,/全部空间累计 15/);assert.match(markup,/1 \/ 4/);assert.match(markup,/1 \/ 7 天/);
  const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
  assert.match(html,/data-couple-tab/);assert.match(html,/active&&coupleSection==='rewards'/);
+});
+
+test('meal scene uses character-specific living conditions and world, not a fixed table template',()=>{
+ const inputs={persona:'住在学校宿舍，常用便当盒',world:{before:'习惯吃食堂',after:'周末在父母家'},clock:'当地中午',memory:'常去东区食堂',sharedExperience:'今天在学校',role:'小A',partner:'我',day:today,meal:'午餐',recent:[{role:'assistant',content:'刚下课'}],previousShares:[{caption:'食堂午饭'}]};
+ const messages=buildRoleMealMessages(inputs);
+ for(const text of [inputs.persona,inputs.world.before,inputs.world.after,inputs.clock,inputs.memory,inputs.sharedExperience,'经济条件','不要求每张都有水杯','不套用前一张照片'])assert.ok(messages[0].content.includes(text));
+ assert.deepEqual(JSON.parse(messages[1].content).previousShares,inputs.previousShares);
+ const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ assert.match(html,/api.buildRoleMealMessages/);
+ assert.match(html,/orderedWorldBookEntries\(db.sharedWorldBook\?\?\[\],c.worldBook\),query\)/);
 });

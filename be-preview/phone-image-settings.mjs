@@ -1,4 +1,4 @@
-import {DEFAULT_IMAGE_STYLE_PROMPT,IMAGE_STYLE_PROMPT_LIMIT} from './phone-image-api.mjs?v=2';
+import {DEFAULT_IMAGE_STYLE_PROMPT,IMAGE_STYLE_PROMPT_LIMIT} from './phone-image-api.mjs?v=3';
 const sizeOptions=['1024x1024','1024x1536','1536x1024','512x512','256x256','1792x1024','1024x1792','auto'];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function mountImageSettings(host,service,{back}={}){
