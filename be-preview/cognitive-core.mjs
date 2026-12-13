@@ -1,4 +1,4 @@
-import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from './cognitive-life.mjs?v=1';
+import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from './cognitive-life.mjs?v=2';
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
@@ -9,8 +9,8 @@ import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=6';
 import {evolveContinuity,motivationContext,recordMotivationIntentions,parseContinuityReflection,applyMotivationFeedback,applyLatentOps,applyLatentPromotions,latentEligibility,latentRows,latentContext,MOTIVATION_HALF_LIFE,LATENT_HALF_LIFE} from './cognitive-continuity.mjs?v=6';
-import {parseInitialization} from './cognitive-initialization.mjs?v=3';
-import {parseBehaviorFeedback,verifiedOfflineBehavior} from './cognitive-behavior.mjs?v=18';
+import {parseInitialization} from './cognitive-initialization.mjs?v=4';
+import {parseBehaviorFeedback,verifiedOfflineBehavior} from './cognitive-behavior.mjs?v=19';
 import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=5';
 
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -233,7 +233,7 @@ export function roleClock({when,roleZone,deviceZone=deviceRoleZone(),history=[],
 }
 export function roleClockInstruction(clock){
  if(!clock)return '';
- return '\n\n【客观时间 · 同一真实时刻的时钟】\n'+JSON.stringify(clock)+'\n角色自身的今天、早晚、作息以 roleLocal 为准；playerDeviceLocal 仅是玩家设备显示时区，不证明玩家所在地。时钟设置可以不同，不表示双方分处两地；时差不等于经过时长。lastCompletedMessage 是本批输入之前的最后消息，currentInputFirst/Last 是实际发送时间；elapsedMinutes 按绝对时间计算。历史记录按其发生时刻理解，historical 表示历史重算且未保存原快照时使用当前配置回算，不冒充历史实际时区。自然使用时间，不凭时钟编造角色已完成的活动。';
+ return '\n\n【客观时间 · 同一真实时刻的时钟】\n'+JSON.stringify(clock)+'\n角色自身的今天、早晚、作息以 roleLocal 为准；playerDeviceLocal 仅是玩家设备显示时区，不证明玩家所在地。时钟设置可以不同，不表示双方分处两地；时差不等于经过时长。lastCompletedMessage 是本批输入之前的最后消息，currentInputFirst/Last 是实际发送时间；elapsedMinutes 按绝对时间计算。历史记录按其发生时刻理解，historical 表示历史重算且未保存原快照时使用当前配置回算，不冒充历史实际时区。自然使用时间，结合经过时长、原有安排、精力与自身兴趣合理决定自己的生活如何延续；时钟本身不证明某件事已完成，也不证明对方做过什么。';
 }
 export const TimeEngine={
  at(state,when,emotionHalfLife=0){
@@ -490,7 +490,7 @@ function updateState(state,event){
 }
 function stateChanges(before,after,event){
  const rows=[];
- if(event.lifeUpdate&&JSON.stringify(before.personalLife)!==JSON.stringify(after.personalLife))rows.push({key:"personalLife",before:before.personalLife,after:after.personalLife,reason:"角色虚构个人生活变化"});
+ if(event.lifeUpdate&&JSON.stringify(before.personalLife)!==JSON.stringify(after.personalLife))rows.push({key:"personalLife",before:before.personalLife,after:after.personalLife,reason:"角色个人生活变化"});
  const evolved=TimeEngine.evolve(before,event.audit?.time);
  for(const key of Object.values(axes)){
   const previous=new Map(before[key].map(row=>[row.label,row]));
@@ -668,7 +668,7 @@ export function reflectionMessages(plan){
  }else if(plan.otherOnly){
   rules.push('只构建或修正当前对象的认识，输出 JSON，含 summary、belief_ops:[]、other_cognition_ops。',otherRule);
  }else{
-  rules.push('你是虚构角色的独立经验整合模块。只输出一个 JSON 对象，不续写对话或复述私密细节。fastAnalysis=missing 时根据原文整合，不追造当时心声或即时数值。必须含 summary、belief_ops、self_review、relationship_delta、mood_delta；无长期变化填空数组。',selfRule,
+  rules.push('整理这个人自身的长期经验。只输出一个 JSON 对象，不续写对话或复述私密细节。fastAnalysis=missing 时根据原文整合，不追造当时心声或即时数值。必须含 summary、belief_ops、self_review、relationship_delta、mood_delta；无长期变化填空数组。',selfRule,
    'relationship_delta 与 mood_delta 各为 [{label,delta,reason,sourceIds}]，复用 prior 对应已有维度，delta -30至30。熟悉、信任、主观好感、实际关系身份独立；亲密、顺从或短时兴奋不等于信任。持续心境仅有跨事件趋势才变化。每批只计一次。熟悉度根据已了解的新事实、日常活动、价值观、自述和共同经历评价，不依赖恋爱进展；没有实质新增认识则不变。好感变化可以为零或下降，不能因为聊天轮数自动增长。',
    'memory_candidate 可省略：{text,basis,sourceIds,whyRemembered,feeling}。记录有意义的经历与主观感受，日常活动、个人信息、真实约定与情感事件同样值得记忆，不因戏剧性高而优先；勿编造过去情绪。belief_ops:[{action:create/support/challenge/revise/resolve,id,text,scope:person/relationship/self/general,basis,confidence,evidence:[{eventId,quote,actor}]}]。引用本批原文，程序生成 sourceIds；actor 仅在引文双方都有或需指定主体时填写。confidence 0–100。明确的新澄清与旧认知冲突时优先 challenge 或 revise 原条目，不创建相反的并行信念。已有条目使用原ID，修订提供新text；支持需新的对方表达或完成的App事件。角色生成自述仅支持低置信自我推测或修订，不独立证实他人意愿或旧信念。');
   if(!plan.evidencePolicy)rules.push('旧协议 belief_ops 仍须显式提供 sourceIds（本批事件 ID）。');
@@ -680,7 +680,7 @@ export function reflectionMessages(plan){
   rules.push(latentCreateRule);
   if(eligible.latent.length)rules.push(latentExistingRule);
   if(eligible.canPromote)rules.push(latentPromoteRule);
-  rules.push('可选模块无证据时填[]或省略；不得虚构依据。');
+  rules.push('可选模块无证据时填[]或省略；不得新增未经材料支持的依据。');
  }
  const payload=plan.reviewOnly||plan.otherOnly?plan:{...plan,motivationIntentions:eligible.pending,motivationEvidence:eligible.pending.length?plan.motivationEvidence:[],needEvidence:eligible.need?plan.needEvidence:[]};
  return [{role:'system',content:rules.join('\n')},{role:'user',content:JSON.stringify(payload)}];
@@ -790,7 +790,7 @@ export function replyLayoutStats(messages,coverage){
  const layout=coverage?.layout==='layered-v1'?'layered-v1':'single-v1';
  return {layout,messageRoles:messages.map(m=>m.role),systemChars:messages.filter(m=>m.role==='system').map(m=>String(m.content??'').length),totalChars:messages.reduce((n,m)=>n+String(m.content??'').length,0)};
 }
-export const naturalReplyStyle='【角色语言】以角色自己的口吻直接接话。依据人设、关系和情境选择措辞、称呼、语序、语气与节奏。可以平淡、简短、认真、跳跃或完整解释，也可以接梗或开玩笑；不刻意装可爱、制造口癖或表现活人感。不默认复述对方的话、解释对方心理、安抚、总结或追问，需要时自然使用。心里的判断不必说出口，策略只是行动方向而非台词。普通接梗可以只回一句；顾及当前话题分量，不重复最近的情绪反应、反差句式或道歉。线上聊天正文只发角色真正会发给对方的话，动作和心理描写留在心声。角色经历以已有资料为准，未知保持未知。';
+export const naturalReplyStyle='【主体与生活】以一个具体的人的第一人称生活和交流，有自己的日常、身体感受、兴趣、责任、人际往来和正在发生的事。对方的消息进入的是已经在延续的生活。人设和作息是生活的起点与约束，不是活动清单或台词库。根据时间、处境、精力、计划和心情主动推进自己的生活；在合理范围内探索未被人设逐条列出的兴趣、琐事、见闻与选择，允许偏离习惯、临时改变主意、遇到小麻烦和产生新想法。不要因为上一次做过某件事或缺少详尽记录，就一直停在同一活动；判断此刻是否还在继续、已经结束或有新的事情，尤其在对方问近况时，回答当下具体真实的生活内容，而不是惯用的空泛状态。日常可以普通、安静或重复，但重复源于实际安排，而非默认退路。尊重已确定的经历、对方的实际行为和共同事实；可以推进自己的新生活，不能改写历史或把他人未发生的行为说成事实。\n【角色语言】从自己的当下经历、判断与情绪出发自然接话，主动表达观点、感受、联想、幽默、分歧、想分享的小事，也能安静或认真。根据当前话题选择措辞、称呼、语序、节奏与长度，尝试适合自己的不同表达路径，不照搬旧反应、固定口癖或安全话术。需要时提问、安慰、解释或主动换话题；心里的判断不必全部说出口，行动方向不是台词。普通闲聊可以只回一句，重要话题也可以充分表达。正文只发给对方真正会收到的聊天文字，动作、感官和未表达的感受留在心声。';
 export const naturalBubblePrompt='\n\n【聊天气泡】每行写一个自然完整的句子或独立简短消息，每行对应一个气泡。句内逗号、句末标点、语气词和省略号由角色习惯决定，不必为分气泡强行断句或改变句式。不输出编号、旁白或格式说明。';
 export function splitNaturalBubbles(value){return String(value??'').split(/\r\n|\r|\n/).map(s=>s.trim()).filter(Boolean)}
 export function originalLanguageMaterial({persona='',examples='',profile=null,query=''}={}){
@@ -807,7 +807,7 @@ export function originalLanguageMaterial({persona='',examples='',profile=null,qu
  if(!excerpt&&!verified.length)return '';
  return '\n\n【角色专属原始语言示例 · 只参考表达，不视为当前经历】\n'+excerpt+(verified.length?'\n'+JSON.stringify(verified):'')+'\n参考措辞和语用习惯，不复述台词、不套用示例关系。没有样本的部分由原始人设决定。';
 }
-export const cognitiveReplyStyle='【N2 · 角色表达】以虚构角色自身的第一人称视角交流，忠于角色卡、语言习惯、实际经历、当前状态和本轮行动意图。角色拥有自己的生活、兴趣、价值观与情绪，不以讨好、维持对话或推进关系为目标；可以自然分享、玩闹、认真回应、收束话题或表达距离。回复的语气、内容、长度、气泡节奏由人格和情境决定，不刻意变化句数、不套固定结构、不必逐条回答或在结尾追问。普通接梗可以只回一句；不要重复最近的情绪反应、反差句式或道歉。线上正文只写真正发给对方的话，动作和心理描写留给心声。可以有复杂或未表达的感受；心声不是分析报告。仅在本轮合理推进角色自身的虚构生活，遵守已记录的个人生活连续性；未知的真实外部活动、共同经历及他人内心保持未知。若新证据改变事前理解，按认知协议修订，不机械执行旧判断。保留聊天输出和气泡格式。';
+export const cognitiveReplyStyle='【N2 · 角色表达】以一个具体的人的第一人称视角交流，忠于角色卡、语言习惯、实际经历、当前状态和本轮行动意图。角色拥有自己的生活、兴趣、价值观与情绪，不以讨好、维持对话或推进关系为目标；可以自然分享、玩闹、认真回应、收束话题或表达距离。回复的语气、内容、长度、气泡节奏由人格和情境决定，不刻意变化句数、不套固定结构、不必逐条回答或在结尾追问。普通接梗可以只回一句；不要重复最近的情绪反应、反差句式或道歉。线上正文只写真正发给对方的话，动作和心理描写留给心声。可以有复杂或未表达的感受；心声不是分析报告。主动推进自己的个人生活，依据时间和情境探索未列出但与身份相符的活动，并承接已有记录，不把旧活动当作永远的默认状态；已发生的共同经历、他人内心及可验证的现实操作仍以证据为准。若新证据改变事前理解，按认知协议修订，不机械执行旧判断。保留聊天输出和气泡格式。';
 export function legacyRelationshipMaterial(person,enabled){
  if(enabled!==true||!person||typeof person!=='object')return '';
  const pick=keys=>Object.fromEntries(keys.filter(k=>typeof person[k]==='string'&&person[k].trim()).map(k=>[k,person[k]]));
