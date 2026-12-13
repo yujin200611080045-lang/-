@@ -32,7 +32,7 @@ const memoryExcerpt=(value,max)=>{
  return text.slice(0,first)+'\n…（中间略）…\n'+text.slice(-last);
 };
 function normalizeOfflineMemory(rows){
- return (Array.isArray(rows)?rows:[]).filter(row=>row&&typeof row.id==='string'&&typeof row.text==='string'&&row.text.trim()).map(row=>({id:row.id,time:typeof row.time==='string'?row.time:'',text:row.text,source:row.source==='online'?'online':'offline',...(typeof row.knownText==='string'?{knownText:row.knownText}:{}),...(typeof row.recap==='string'?{recap:row.recap.slice(0,360)}:{}),...(typeof row.recapEvidence==='string'?{recapEvidence:row.recapEvidence.slice(0,600)}:{})}));
+ return (Array.isArray(rows)?rows:[]).filter(row=>row&&typeof row.id==='string'&&typeof row.text==='string'&&row.text.trim()).map(row=>({id:row.id,time:typeof row.time==='string'?row.time:'',text:row.text,source:row.source==='online'?'online':'offline',...(typeof row.knownText==='string'?{knownText:row.knownText}:{}),...(typeof row.projection==='string'&&row.projection.length<=260?{projection:row.projection}:{}),...(typeof row.recap==='string'?{recap:row.recap.slice(0,360)}:{}),...(typeof row.recapEvidence==='string'?{recapEvidence:row.recapEvidence.slice(0,600)}:{})}));
 }
 export function completedExperienceRows(messages,source='offline',{full=false,sceneEnds=[]}={}){
  const rows=[];let queued=[];
@@ -50,7 +50,8 @@ export function completedExperienceRows(messages,source='offline',{full=false,sc
   const recap=source==='offline'?offlineChapterRecap(row,inputs):'';
   const recapEvidence=source==='offline'?validRecapItems(row,inputs).map(r=>r.quote).join('\n'):'';
   const knownText=source==='offline'?offlinePerceivedRows(row,inputs).map(r=>(r.actor==='mask'?'对方':'自己')+'（'+{heard:'听见',seen:'看见',self:'自身经历'}[r.kind]+'）：'+r.text).join('\n'):undefined;
-  rows.push({...(knownText?{knownText}:{}),...(recap?{recap}:{}),...(recapEvidence?{recapEvidence}:{}),id:source+':'+(row.id??(row.time||'legacy-'+rows.length+'-'+row.content.slice(0,40))),time:typeof row.time==='string'?row.time:'',text,source});
+  const projection=source==='offline'?offlineChapterProjection(row,inputs):'';
+  rows.push({...(knownText?{knownText}:{}),...(projection?{projection}:{}),...(recap?{recap}:{}),...(recapEvidence?{recapEvidence}:{}),id:source+':'+(row.id??(row.time||'legacy-'+rows.length+'-'+row.content.slice(0,40))),time:typeof row.time==='string'?row.time:'',text,source});
  }
  return rows;
 }
@@ -67,6 +68,13 @@ export function offlineExperienceArchive(thread){
   merged.set(row.id,extra?.length?{...row,knownText:[...new Set([...(row.knownText??'').split('\n').filter(Boolean),...extra])].join('\n')}:row);
  }
  return [...merged.values()];
+}
+// One read-only timeline, assembled from the authoritative records. No copied
+// message log means deletion, edits and rerolls immediately change the view.
+export function sharedExperienceTimeline(thread,onlineMessages=[],{cutoff=Infinity,excludeIds=[],strictCutoff=false,includeUnclassified=false}={}){
+ const excluded=new Set(excludeIds),all=[...offlineExperienceArchive(thread),...completedExperienceRows(onlineMessages,'online')];
+ const timestamp=r=>Number.isFinite(Date.parse(r.time))?Date.parse(r.time):-Infinity;
+ return [...new Map(all.filter(r=>!excluded.has(r.id)&&(includeUnclassified||r.source==='online'||r.knownText)&&timestamp(r)<=cutoff&&(!strictCutoff||Number.isFinite(timestamp(r)))).map(r=>[r.id,r])).values()].sort((a,b)=>timestamp(a)-timestamp(b));
 }
 export function clearOfflineHistory(thread,remember){
  return {...thread,messages:[],sceneEnds:[],summaryAutoPaused:false,summaryError:"",cognitionError:"",sceneStateError:"",remembered:remember?offlineExperienceArchive(thread):[],summaries:remember?validOfflineSummaries(thread):[],summaryRetryGroups:remember?offlineSummaryRetryGroups(thread):[],summaryManualGroups:[]};
@@ -246,8 +254,8 @@ export function offlineSharedRepairMessages(batch,summary){
 }
 // Build a bounded chronological recollection from the verified source rounds of
 // saved summaries. The free-form narrative summary is never sent to online chat.
-export function offlineOnlineMemory(thread,query,cutoff=Infinity){
- const rows=offlineExperienceArchive(thread).filter(r=>!Number.isFinite(Date.parse(r.time))||Date.parse(r.time)<=cutoff),byId=new Map(rows.map(r=>[r.id,r])),tokens=memoryTokens(query);
+export function offlineOnlineMemory(thread,query,cutoff=Infinity,timeline=sharedExperienceTimeline(thread,[],{cutoff,includeUnclassified:true})){
+ const rows=timeline.filter(r=>r.source==='offline'),byId=new Map(rows.map(r=>[r.id,r])),tokens=memoryTokens(query);
  const groups=validOfflineSummaries(thread).flatMap(summary=>{
   if(!summary.sourceIds.every(id=>byId.has(id)))return [];
   const known=summary.sourceIds.map(id=>byId.get(id)).filter(r=>r.knownText);
@@ -277,7 +285,9 @@ export function offlineOnlineMemory(thread,query,cutoff=Infinity){
   const section='【已总结的线下相处 · '+group.summary.sourceIds.length+'轮】\n'+(eventText?'事件脉络（以见闻为依据的概述）：\n'+eventText+'\n关键原文：\n':'')+parts.join('\n');
   sections.push(section);budget-=section.length;
  }
- const direct=sharedExperienceBlock(rows.filter(r=>!used.has(r.id)),query,{max:5,budget:1800});
+ const covered=new Set(groups.flatMap(g=>g.summary.sourceIds));
+ const fresh=rows.filter(r=>r.knownText&&!covered.has(r.id));
+ const direct=sharedExperienceBlock([...fresh,...rows.filter(r=>covered.has(r.id)&&!used.has(r.id))],query,{max:6,budget:1800,recentCount:4,priorityIds:fresh.slice(-4).map(r=>r.id)});
  return [sections.length?'【已总结的共同记忆｜线上可回忆】\n以下为先前亲历的相处片段，按原文核实，已发生而非本轮消息。这些是同一段人生时间线中的既往相处，不是另一个世界或一次关系重置。承接已经发生的事件、确认的约定、称呼与实际关系进展；角色卡中的初始关系不覆盖后来已发生的事实，认知状态未整理完也不撤销事实。个人感受可以变化，不推断未明确的关系身份。结合当前对话自然体现过去的影响，不必主动复述；概述和原文冲突时以原文为准。\n'+sections.join('\n\n'):'',direct].filter(Boolean).join('\n\n');
 }
 export function offlineSummaryBlock(thread,query,{recentIds=[]}={}){
@@ -296,28 +306,50 @@ function memoryTokens(text){
  for(const run of value.match(/[\p{Script=Han}]+/gu)??[])for(let i=0;i<run.length-1;i++)tokens.add(run.slice(i,i+2));
  return tokens;
 }
-export function selectSharedExperiences(raw,query,{max=5,budget=5200}={}){
+export function selectSharedExperiences(raw,query,{max=5,budget=5200,recentCount=3,priorityIds=[]}={}){
  const rows=[...new Map(normalizeOfflineMemory(raw).map(r=>[r.id,r])).values()],tokens=memoryTokens(query),seen=new Set(),ranked=rows.map((row,i)=>{
-  let overlap=0;for(const token of memoryTokens(row.text))if(tokens.has(token))overlap++;
+  let overlap=0;for(const token of memoryTokens((row.projection??'')+'\n'+row.text))if(tokens.has(token))overlap++;
   return {row,i,score:overlap};
  });
- // Always consider the latest completed experience, then retrieve relevant older experiences.
+ // Reserve several recent complete events before keyword retrieval. Allocate
+ // an equal share so a single long reply cannot crowd out intervening events.
  ranked.sort((a,b)=>b.score-a.score||b.i-a.i);
- const latestBySource=new Map();for(const row of rows)latestBySource.set(row.source,row);
- const order=[...Array.from(latestBySource.values()).map(row=>({row})),...ranked],out=[];let used=0;
- for(const {row} of order){
+ const stamp=r=>Number.isFinite(Date.parse(r.time))?Date.parse(r.time):-Infinity;
+ const chrono=rows.slice().sort((a,b)=>stamp(a)-stamp(b));
+ const latestBySource=new Map();for(const row of chrono)latestBySource.set(row.source,row);
+ const byId=new Map(rows.map(r=>[r.id,r]));
+ const priority=[...new Set([...priorityIds.map(id=>byId.get(id)).filter(Boolean).reverse(),...latestBySource.values(),...chrono.slice(-recentCount).reverse()])].slice(0,Math.min(max,Math.max(recentCount,latestBySource.size)));
+ const recentBudget=Math.min(budget,Math.max(0,Math.floor(budget*.85)));
+ const order=[...priority.map(row=>({row,recent:true})),...ranked],out=[];let used=0;
+ for(const {row,recent} of order){
   if(out.length>=max||used>=budget)break;
   if(seen.has(row.id))continue;seen.add(row.id);
-  const remaining=budget-used-100;if(remaining<200)break;
-  const text=memoryExcerpt(row.text,Math.min(1600,remaining));used+=text.length+100;out.push({...row,text});
+  const remaining=budget-used-100;if(remaining<100)break;
+  const cap=recent?Math.min(remaining,Math.max(100,Math.floor(recentBudget/Math.max(1,priority.length))-100)):Math.min(1600,remaining);
+  // Keep the complete compact event intact whenever it fits; use evidence as
+  // fallback. Longer source excerpts can be trimmed, not the event itself.
+  const text=row.projection&&row.projection.length<=cap?row.projection+(cap-row.projection.length>100?'\n依据：'+memoryExcerpt(row.text,cap-row.projection.length-4):''):memoryExcerpt(row.text,cap);
+  used+=text.length+100;out.push({...row,text});
  }
+ out.sort((a,b)=>stamp(a)-stamp(b));
  return out;
 }
 export function sharedExperienceBlock(rows,query,options){
  const selected=selectSharedExperiences(rows.filter(r=>r.source==='online'||r.knownText).map(r=>r.source==='offline'?{...r,text:r.knownText}:r),query,options);
- return selected.length?'【相关共同经历｜线上与线下】\n以下是以前已完成的交流及人物确实感知的相处证据，不是本轮新消息。记录时间不一定是场景内时间；区分明确发生的行动、对方的说法和主观判断。仅在当前情境相关时自然使用；不把缺失或省略的内容当作事实。\n'+selected.map(row=>'【'+(row.source==='online'?'此前线上交流':'此前线下相处')+(row.time?' · 记录于 '+row.time:'')+'】\n'+row.text).join('\n\n'):'';
+ return selected.length?'【相关共同经历｜线上与线下】\n以下是同一段人生时间线内以前已完成的交流及人物确实感知的相处证据（含尚未长期总结的近期事件），不是本轮新消息。记录时间不一定是场景内时间；区分明确发生的行动、对方的说法和主观判断。仅在当前情境相关时自然使用；不把缺失或省略的内容当作事实。\n'+selected.map(row=>'【'+(row.source==='online'?'此前线上交流':'此前线下相处')+(row.time?' · 记录于 '+row.time:'')+'】\n'+row.text).join('\n\n'):'';
 }
 // Author-side memory uses bounded chronological stages and relevant original passages.
+// Chapter-level projection is optional, separate from the author-side recap.
+function normalizeSharedEvent(value){
+ const text=typeof value?.text==='string'?value.text.trim():'',quotes=Array.isArray(value?.quotes)?[...new Set(value.quotes.filter(q=>typeof q==='string'&&q.trim()))].slice(0,4):[];
+ return text&&text.length<=260&&quotes.length&&!offlineSummaryFailure(text)&&!/(?:对方|用户|她|他)(?:的)?(?:心里|内心|暗想|心想|没说出口|未说出口)/.test(text)?{text,quotes}:null;
+}
+export function offlineChapterProjection(chapter,inputs){
+ const event=normalizeSharedEvent(chapter?.sceneState?.sharedEvent);
+ if(!event||chapter?.truncated)return '';
+ const known=new Set(offlinePerceivedRows(chapter,inputs).map(r=>r.text));
+ return event.quotes.every(q=>known.has(q))?event.text:'';
+}
 const PLOT_STAGE_SIZE=6, PLOT_TIMELINE_BUDGET=3400, PLOT_DETAIL_BUDGET=1800;
 function normalizeRecap(raw){
  return Array.isArray(raw)?raw.slice(0,3).flatMap(r=>{
@@ -741,8 +773,8 @@ export function normalizeOfflineSceneState(value){
  if(!value||typeof value!=='object'||Array.isArray(value))return null;
  const current=clean(value.current,500);if(!current)return null;
  const items=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'&&x.trim()).slice(0,5).map(x=>clean(x,180)):[];
- const events=normalizeOfflineEventDelta(value.events),perceptions=normalizePerceptions(value.perceptions),recap=normalizeRecap(value.recap),behavior=normalizeOfflineBehavior(value.behavior);
- return {current,resolved:items(value.resolved),pending:items(value.pending),...(events?{events}:{}),...(perceptions?{perceptions}:{}),...(recap?{recap}:{}),...(behavior?{behavior}:{})};
+ const events=normalizeOfflineEventDelta(value.events),perceptions=normalizePerceptions(value.perceptions),recap=normalizeRecap(value.recap),sharedEvent=normalizeSharedEvent(value.sharedEvent),behavior=normalizeOfflineBehavior(value.behavior);
+ return {current,resolved:items(value.resolved),pending:items(value.pending),...(events?{events}:{}),...(perceptions?{perceptions}:{}),...(recap?{recap}:{}),...(sharedEvent?{sharedEvent}:{}),...(behavior?{behavior}:{})};
 }
 export function offlinePreviousSceneState(messages){
  const previous=(messages??[]).findLast(row=>row.role==='assistant');
@@ -855,7 +887,7 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   '【人物一致性】\n以当前人物设定与生效的世界书为人物依据，结合已实际发生的经历及明确的关系变化；新明确的设定修正旧资料。记忆、认知数值、场景摘要与旧正文用于理解情境，不得反过来取代设定或将旧篇中偶然偏离设定的表现固化为性格。区分稳定的价值观、习惯、边界与暂时的心境、欲望及动机，人物可随具体经历自然变化，但不因篇幅、场景气氛或迎合对方而突变。文体例文只决定文章的表达方式，不提供人物性格、情感强度或行为倾向；人物对白依其自身语言习惯。选择行为和对白时，考虑此人此刻有何具体理由；若仅为渲染情绪或凑篇幅而改变人物选择，则改为合乎人物的推进，允许普通的相处、沉默、拒绝或自然停顿。保留已成立的情节事实，不重演或无故强化旧有反应。线下以当前共同相处的场景为主：不按现实作息推进各自生活，不主动切离共同场景去另写独处日常；若相处中自然发生分别、换场或结束见面，按已建立的情节及当前输入承接，不擅自跳过。',
   context&&'【认知与行动】\n落笔前在内部完成本轮情境判断与人物选择：先承接篇末已成立的状态，确认此刻人物能感知的新变化及对方明确表达；再结合 personality 的人格与习惯、relationships 的主观关系认知和已明确的实际关系、emotion/mood 的当下体验、motivation 的即时冲动、持续需求与目标，按当前场景选取真正相关的因素。不要把所有输入理解成亲密关系试探；已有条件性倾向只有条件成立才激活。动机可冲突、暂缓或改变策略，不按最高数值机械行动，不把暂缓误当满足，不把过去意愿代替当前意愿。人物可以在共同空间中各自安静待着、继续已经发生的活动或休息，不必持续对话或制造亲密互动；不另开独立生活情节，不把线上计划或现实时间经过当成已完成事务。将选择落实到实际对白、行动或有意义的停顿；允许自然写出人物如何思考、感受、权衡和联想，不输出认知模块、数值或流程说明。新的现场事实可使原有选择自然改变。',
   '【篇章要求】\n尊重相处对象的自主性，不代写其未给出的动作、台词、感受或想法；不把猜测当事实，不编造已经确认的关系承诺。保持完整段落。正文目标 '+min+'–'+max+' 字（标题与题头不计入，中文汉字、英文单词计数）；自然展开，不重复填充。'+(reroll?' 本次从同一前文重新构思，采用新的表达与贴合人物的细节。':''),
-  '【每篇格式】\n先输出三个文章标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，沿用未变化的已知状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"],"pending":["篇末仍在进行的动作"],"events":{"open":[{"origin":"本轮实际发生的起因","pending":"尚未兑现的后果","trigger":"可观察的触发条件","evidence":"本轮输入或正文的一小段原文"}],"change":[{"id":"既有事件的原ID","status":"update / resolved / cancelled 三选一","pending":"仅 update 时可填写变化后的事项","trigger":"仅 update 时可填写变化后的触发条件","evidence":"本轮输入或正文的一小段原文"}]}}。事件只记录实际发生的起因及有依据的未结后果；无变化则 events 两个数组均为空，不重列旧事项。结束或取消须有本轮原文证据。不强行设置伏笔，最多新增4项、同时保留24项，优先保留重要事项。同一 JSON 增加 perceptions 数组：[{"source":"input 或 body","kind":"heard / seen / self","quote":"本轮输入或正文连续原文字句"}]，只记录人物真实听见、看见或自身亲历的片段；input 只允许 heard 或 seen，self 只限正文中的人物自身，排除对方私想、作者注、未亲历事件与猜测。无证据填空数组，最多12条。另附 recap 数组至多3条，每条含 summary（简短的实际情节、关系或人物情绪变化、值得记住的具体细节）、source（input 或 body）、quote（本轮连续原文依据）。只记变化与有意义的细节，不总结文风；无新信息可留空。recap 仅用于作者层长篇衔接，不是人物知情证据。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。'
+  '【每篇格式】\n先输出三个文章标记及对应内容，不输出说明或分析：\n【标题】\n简短贴合本篇的标题\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，沿用未变化的已知状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"],"pending":["篇末仍在进行的动作"],"events":{"open":[{"origin":"本轮实际发生的起因","pending":"尚未兑现的后果","trigger":"可观察的触发条件","evidence":"本轮输入或正文的一小段原文"}],"change":[{"id":"既有事件的原ID","status":"update / resolved / cancelled 三选一","pending":"仅 update 时可填写变化后的事项","trigger":"仅 update 时可填写变化后的触发条件","evidence":"本轮输入或正文的一小段原文"}]}}。事件只记录实际发生的起因及有依据的未结后果；无变化则 events 两个数组均为空，不重列旧事项。结束或取消须有本轮原文证据。不强行设置伏笔，最多新增4项、同时保留24项，优先保留重要事项。同一 JSON 增加 perceptions 数组：[{"source":"input 或 body","kind":"heard / seen / self","quote":"本轮输入或正文连续原文字句"}]，只记录人物真实听见、看见或自身亲历的片段；input 只允许 heard 或 seen，self 只限正文中的人物自身，排除对方私想、作者注、未亲历事件与猜测。无证据填空数组，最多12条。另附 recap 数组至多3条，每条含 summary（简短的实际情节、关系或人物情绪变化、值得记住的具体细节）、source（input 或 body）、quote（本轮连续原文依据）。只记变化与有意义的细节，不总结文风；无新信息可留空。recap 仅用于作者层长篇衔接，不是人物知情证据。另附 sharedEvent 对象 {"text":"本章已发生且本人确实知晓的一件或一组相关经历的非露骨简要概要，含起因和结果，不超过260字","quotes":["perceptions 中对应的完整 quote，1至4条"]}；只使用这些见闻可支持的内容，不记录对方私想、假设、旁白或未发生的计划。无重要变化或证据可省略；此概要用于不同相处方式之间的即时记忆，不属于正文。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。'
   ,commitCognition&&'【本篇即时认知变化】同一场景状态 JSON 中增加 cognition 对象，依据本轮输入与实际正文，仅记录角色在本篇结束后的主观理解与即时变化。格式：{"appraisal":"角色简短主观理解（不得把推测当事实）","appraisalEvidence":"perceptions 中一段原文","emotion_delta":[{"label":"继承已有标签","delta":0,"reason":"perceptions 中一段原文"}],"motivation_delta":[{"label":"已有或必要新标签","delta":0,"reason":"perceptions 中一段原文","horizon":"immediate"}],"event_update":{"importance":0,"closed":true}}。增量以本轮已有认知为基线，范围 -30 至 30；没有变化可用空数组，importance 为 0 至 100。长期心境、关系、信念及记忆交给原有反思机制。不要重复累计旧篇变化，不把旁白中的猜测当成对方事实，不创造额外情节。该对象只用于状态提交，不属于正文。同一场景状态 JSON 可增加 behavior 对象 {"action":"respond / clarify / wait / decline / repair / share / initiate / continue-scene / other 中实际选择的一项","intention":"当前行动目的","reason":"实际选择的具体人物理由","motives":["确实使用的已有动机标签"],"deferred":["确实暂缓的已有动机标签"],"quote":"perceptions 中属于本篇人物实际行为或话语的原文"}。只记录正文确实表现的选择，可省略；不把计划当作已经完成的行为，不要求每篇都涉及动机，不添加或重复累计任何认知变化。此项仅供诊断，不属于正文。'
  ].filter(Boolean).join('\n\n');
  return [{role:'system',content:system},...(historyWindow??offlinePromptHistoryWindow(messages,range)).recent.map(({role,content})=>({role,content}))];

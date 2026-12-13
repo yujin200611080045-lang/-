@@ -519,3 +519,21 @@ assert.equal(prompts.length,newSummaryCalls+1);
 assert.equal(db.masks[0].offlineThreads.r1.summaries[0].sharedEvidence.length,1);
 assert.match(readOnline(),/桂花糕/);
 console.log('PASS: new summary automatically supplies online recall without a second model call');
+
+// Production prompt bridge: events in an ongoing meeting reach chat without
+// waiting for the summary threshold, and flow back on the next visit.
+await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],false)',context);
+for(let i=0;i<4;i++){
+ const quote='他收好第'+i+'张明信片。';
+ nextResponse=scene(quote,{current:'整理明信片',perceptions:[{source:'body',kind:'self',quote}],sharedEvent:{text:'第'+i+'张明信片已经收好。',quotes:[quote]}});
+ const count=prompts.length;
+ await vm.runInContext('beOfflineGenerate("继续整理")',context);
+ assert.equal(prompts.length,count+1);
+}
+assert.equal(db.masks[0].offlineThreads.r1.summaries.length,0);
+const generic=vm.runInContext('beOnlineExperienceContext(db.cards[0],db.masks[0],"早安",new Date())',context);
+for(let i=0;i<4;i++)assert.match(generic,new RegExp('第'+i+'张明信片已经收好'));
+const timeline=vm.runInContext('beSharedExperienceTimeline(db.cards[0],db.masks[0])',context);
+assert.equal(timeline.filter(r=>r.source==='offline').length,4);
+assert.ok(timeline.every((r,i)=>i===0||Date.parse(timeline[i-1].time)<=Date.parse(r.time)));
+console.log('PASS: real bridge injects four unsummarized events with one request per chapter');
