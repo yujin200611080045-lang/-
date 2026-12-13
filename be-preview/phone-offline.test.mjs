@@ -257,3 +257,15 @@ for(const preset of [...builtins,custom]){
 assert.match(offlinePrompt({messages})[0].content,/不主动切离共同场景/);
 assert.equal(behaviorApi.offlineBehaviorReview({...behaviorChapter,sceneState:{...behaviorChapter.sceneState,behavior:{...behaviorTrace,action:'continue-own-activity'}}},behaviorObserved,behaviorContext).status,'quoted-self-report');
 console.log('PASS: shared scene boundaries across presets, no independent online-life injection, old trace compatibility');
+
+// Inner narration remains available under every preset, independently of cognitive diagnostics.
+for(const preset of [...builtins,custom]){
+ const p=offlinePrompt({preset,messages,exampleRandom:()=>0})[0].content;
+ assert.match(p,/【人物内心】/);
+ assert.match(p,/心理描写是正文的一部分，不必事事转化为动作和对白/);
+ assert.match(p,/不代写对方未提供的内心/);
+ assert.match(p,/不强行每段解释/);
+}
+const innerText='他想，还是明天再问吧。';
+assert.equal(offlineResult('【标题】\n夜\n【题头】\n夜深。\n【正文】\n'+innerText,DEFAULT_OFFLINE_RANGE,'stop').content,innerText);
+console.log('PASS: psychological narration is retained without exposing cognition diagnostics');
