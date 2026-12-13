@@ -2,31 +2,33 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages,selectMealHabitEvidence,MEAL_HABIT_QUERY,mealMemoryMaterials,mealCognitiveContext,fallbackContour} from './phone-couple-meals.mjs';
+import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages,selectMealHabitEvidence,MEAL_HABIT_QUERY,mealMemoryMaterials,mealCognitiveContext,fallbackContour,mealDailyProgress,mealDayEntries,mealChatContext,parseMealShareAction} from './phone-couple-meals.mjs';
 const today='2026-12-11',now=today+'T12:00:00Z',photo='data:image/jpeg;base64,YQ==';
 const add=(book,meal='breakfast',actor='user',day=today,entry={photo,caption:'餐桌日常'})=>putMeal(book,{day,actor,meal,entry,today,now});
-test('first share earns 5, each day/slot only once, editing/removal cannot farm points',()=>{
- let r=add();assert.equal(r.points,5);assert.deepEqual(r.unlocked,['first']);assert.equal(earnedMealPoints(r.book),5);
- r=add(r.book);assert.equal(r.points,0);
- r=add(removeMeal(r.book,today,'user','breakfast'));assert.equal(r.points,0);
- r=add(r.book,'lunch');assert.equal(r.points,5);
- r=add(r.book,'dinner');assert.equal(r.points,5);assert.ok(r.unlocked.includes('three'));
- assert.equal(earnedMealPoints(r.book),15);
+test('unlimited shares append, mutual reward once per day, edits and deletion cannot farm points',()=>{
+ const first=add();assert.equal(first.points,0);assert.deepEqual(first.unlocked,['first']);
+ let r=add(first.book);assert.equal(r.points,0);assert.equal(Object.keys(r.book.records).length,2);assert.notEqual(first.recordKey,r.recordKey);
+ r=add(r.book,'other','assistant',today,{caption:'好吃！'});assert.equal(r.points,5);assert.ok(r.unlocked.includes('together'));
+ const roleKey=r.recordKey;for(let i=0;i<12;i++)r=add(r.book,'other');assert.equal(r.points,0);assert.equal(mealDayEntries(r.book,today).length,15);assert.equal(earnedMealPoints(r.book),5);
+ const edited=putMeal(r.book,{day:today,actor:'user',meal:'breakfast',recordKey:first.recordKey,entry:{photo,caption:'难吃'},today,now:'2026-12-11T13:00:00Z'});
+ assert.equal(edited.points,0);assert.equal(edited.book.records[first.recordKey].time,now);assert.equal(edited.book.records[first.recordKey].caption,'难吃');
+ const deleted=removeMeal(edited.book,today,'assistant','other',roleKey);assert.equal(mealDailyProgress(deleted,today).assistant,0);assert.equal(mealDailyProgress(deleted,today).claimed,true);
+ r=add(deleted,'other','assistant',today,{caption:'再分享'});assert.equal(r.points,0);assert.equal(earnedMealPoints(r.book),5);
  r=add(r.book,'breakfast','user','2026-12-10');assert.equal(r.points,0);
  assert.throws(()=>add(r.book,'dinner','user','2026-12-12'));
  assert.throws(()=>add(r.book,'lunch','user',today,{caption:'无照片'}));
 });
-test('character text or photo shares remain separate, award together not player points',()=>{
- const own=add().book;
- const role=add(own,'lunch','assistant',today,{caption:'吃了饭',imagePrompt:'日常饭菜摄影'});
- assert.equal(role.points,0);assert.ok(role.unlocked.includes('together'));assert.equal(role.book.records[mealKey(today,'assistant','lunch')].source,'role-text');
- assert.equal(role.book.records[mealKey(today,'assistant','lunch')].photo,'');
- assert.equal(role.book.records[mealKey(today,'user','breakfast')].photo,photo);
- assert.equal(mealWallet({a:{mealBook:role.book},b:{mealBook:add().book}}),10);
+test('role can share first, text entry counts, daily points are scoped and old claims are preserved',()=>{
+ const role=add(undefined,'other','assistant',today,{caption:'吃了饭',imagePrompt:'日常饭菜摄影'});
+ assert.equal(role.points,0);assert.equal(role.book.records[role.recordKey].source,'role-text');
+ const own=add(role.book);assert.equal(own.points,5);assert.equal(own.book.records[own.recordKey].photo,photo);
+ assert.equal(mealWallet({a:{mealBook:own.book},b:{mealBook:add().book}}),5);
+ const legacyKey=mealKey(today,'user','lunch'),legacy={records:{[legacyKey]:{photo,time:now}},claims:{[legacyKey]:true,[mealKey(today,'user','dinner')]:true}};
+ const upgraded=add(legacy,'other','assistant',today,{caption:'新照片'});assert.equal(upgraded.points,0);assert.equal(earnedMealPoints(upgraded.book),10);assert.ok(upgraded.book.records[legacyKey]);
 });
 test('nonconsecutive seven days unlock achievement without encouraging a streak',()=>{
- let book;for(const day of ['2026-11-01','2026-11-05','2026-11-10','2026-11-18','2026-12-01','2026-12-04',today])book=add(book,'breakfast','user',day).book;
- assert.ok(book.unlocks.seven);assert.equal(earnedMealPoints(book),5);assert.ok(removeMeal(book,today,'user','breakfast').unlocks.seven);
+ let book;for(const day of ['2026-11-01','2026-11-05','2026-11-10','2026-11-15','2026-11-20','2026-12-01',today])book=add(book,'breakfast','user',day).book;
+ assert.ok(book.unlocks.seven);assert.equal(earnedMealPoints(book),0);
 });
 test('role payload supports refusal, strips optional fences, and does not invent a photo',()=>{
  assert.deepEqual(parseRoleMeal('{"share":false,"reason":"还没吃"}'),{share:false,reason:'还没吃'});
@@ -72,8 +74,8 @@ test('all outline styles are safe, independently selectable and leave image clip
  for(const [line] of mealLines){const svg=mealPhotoMarkup({photo,line,contour:[[100,100],[900,100],[900,900],[100,900]]});assert.match(svg,/clip-path="url\(#meal-mask-/);if(line==='none')assert.doesNotMatch(svg,/stroke-width=/);else assert.match(svg,/stroke-width=/)}
 });
 test('rewards page uses actual scoped claims, wallet and unlock progress',()=>{
- const book=add().book,markup=mealRewardsMarkup(book,15,today);
- assert.match(markup,/<strong>5<\/strong>/);assert.match(markup,/全部空间累计 15/);assert.match(markup,/1 \/ 4/);assert.match(markup,/1 \/ 7 天/);
+ const book=add(add().book,'other','assistant',today,{caption:'好吃'}).book,markup=mealRewardsMarkup(book,15,today);
+ assert.match(markup,/<strong>5<\/strong>/);assert.match(markup,/全部空间累计 15/);assert.match(markup,/2 \/ 4/);assert.match(markup,/1 \/ 7 天/);
  const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
  assert.match(html,/data-couple-tab/);assert.match(html,/active&&coupleSection==='rewards'/);
 });
@@ -105,7 +107,7 @@ test('couple shares are searchable cognitive materials with scoped ownership, ti
  const rows=mealMemoryMaterials(book);
  assert.equal(rows.length,2);assert.ok(rows.every(r=>r.time===now));assert.match(rows[0].text,/对方分享/);assert.match(rows[1].text,/本人分享.*今天在家煮面/);
  assert.doesNotMatch(JSON.stringify(rows),/private image style details|base64/);
- assert.equal(mealMemoryMaterials(removeMeal(book,today,'assistant','lunch')).length,1);
+ assert.equal(mealMemoryMaterials(removeMeal(book,today,'assistant','lunch',Object.keys(book.records).find(k=>k.includes('|assistant|')))).length,1);
  assert.equal(mealMemoryMaterials({records:{[mealKey(today,'user','breakfast')]:{photo}}}).length,0);
  const context=mealCognitiveContext({personalLife:{activity:{name:'刚买菜'}},memory:rows,behaviorHabits:[{text:'经常自炊'}],experienceCandidates:['oversized'],influencePaths:['not needed']});
  assert.equal(context.personalLife.activity.name,'刚买菜');assert.equal(context.experienceCandidates,undefined);
@@ -158,4 +160,17 @@ test('AI probability maps preserve frame-touching bowl perimeter and reject unif
 test('photo editor only exposes photo selection, outline style and save/cancel; inference starts automatically',()=>{
  const src=readFileSync(new URL('./phone-couple-meals.mjs',import.meta.url),'utf8'),editor=src.slice(src.indexOf(' function openEditor('));
  assert.match(editor,/data-pick/);assert.match(editor,/name="line"/);assert.match(editor,/file.onchange=.*await auto\(\)/);assert.doesNotMatch(editor,/data-trace|data-seed|data-auto|name="cutout"|name="lineColor"/);
+});
+
+test('chat prompts expose only current pair real meal records and real share control; invalid or rerolled actions are stripped',async()=>{
+ const api=await import('./phone-couple-meals.mjs'),entry=add(undefined,'other','assistant',today,{caption:'这碗辣面太好吃了'}),other=add(undefined,'other','assistant',today,{caption:'秘密蛋糕'});
+ const ctx=vm.createContext({window:{__beCoupleMeals:api},db:{coupleSpaces:{'a-m':{status:'active',startDate:today,mealBook:entry.book},'b-m':{status:'active',startDate:today,mealBook:other.book}}},pair:(c,m)=>c.id+'-'+m.id,card:()=>({id:'a'}),mask:()=>({id:'m'}),uid:()=> 'id',Date:class extends Date {constructor(...args){super(...(args.length?args:[now]))}}});
+ const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),a=html.indexOf('function coupleState('),b=html.indexOf('function coupleCardMarkup',a);vm.runInContext(html.slice(a,b),ctx);
+ const prompt=vm.runInContext("couplePrompt({id:'a'},{id:'m'})",ctx);for(const phrase of ['不限餐次和次数','这碗辣面太好吃了','MEAL_SHARE','纪念日','成就'])assert.ok(prompt.includes(phrase));assert.ok(!prompt.includes('秘密蛋糕'));
+ const action='好的，给你看。\n[[MEAL_SHARE:{"share":true,"caption":"这碗面好吃","imagePrompt":"一碗面"}]]';
+ ctx.action=action;const res=vm.runInContext("coupleParseReply(action,{id:'a'},{id:'m'},'"+now+"')",ctx);assert.equal(res.content,'好的，给你看。');assert.equal(res.mealShare.caption,'这碗面好吃');
+ assert.equal(vm.runInContext("coupleParseReply(action,{id:'a'},{id:'m'},'"+now+"',false)",ctx).mealShare,undefined);
+ assert.equal(vm.runInContext("coupleParseReply(action,{id:'not-open'},{id:'m'},'"+now+"')",ctx).mealShare,undefined);
+ assert.equal(parseMealShareAction(action+action).entry,undefined);assert.equal(parseMealShareAction('答应哦 [[MEAL_SHARE:{').content,'答应哦');
+ assert.match(html,/if\(coupleResult\.mealShare\).*api\.putMeal/);assert.match(html,/if\(committed&&mealPhotoJob\)void coupleFinishChatMealPhoto/);
 });
