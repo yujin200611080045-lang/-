@@ -334,3 +334,33 @@ test('video primary saves a completed task first, then requires explicit inline 
   assert.equal(generated,1);
  }finally{dispose?.();globalThis.MutationObserver=OldObserver;globalThis.document=oldDocument}
 });
+
+test('MiniMax direct download failure falls back to in-app signed video without another generation',async()=>{
+ const {downloadPetVideoInApp}=await import('./phone-video-api.mjs');
+ const storage=new Map(),clips=new Map(),seen=[];const bytes=new Uint8Array(2*1024*1024+37);
+ let submissions=0,proxyParts=0;
+ const fetcher=async(u,o)=>{
+  seen.push([u,o]);
+  if(u==='./api/pet-video-download'){
+   proxyParts++;const body=JSON.parse(o.body);assert.equal(body.url,'https://video-product.cdn.minimax.io/output.mp4');assert.equal(o.headers.Authorization,'Bearer phone-session');assert.equal(body.mode,'authorized');
+   assert.ok(!o.body.includes('secret'));
+   const end=Math.min(bytes.length,body.start+2*1024*1024);
+   return new Response(bytes.slice(body.start,end),{status:206,headers:{'content-type':'video/mp4','content-range':'bytes '+body.start+'-'+(end-1)+'/'+bytes.length}})
+  }
+  if(o.method==='POST'){submissions++;return json({task_id:'already-paid',base_resp:{status_code:0}})}
+  if(u.includes('/query/'))return json({task_id:'already-paid',status:'Success',file_id:'paidfile',base_resp:{status_code:0}});
+  if(u.includes('/files/'))return json({file:{download_url:'https://video-product.cdn.minimax.io/output.mp4'},base_resp:{status_code:0}});
+  assert.equal(o.headers.Authorization,undefined);throw Error('CORS');
+ };
+ const factory=()=>createVideoService({accountId:'inapp',storage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},clipStore:{keys:async()=>[...clips.keys()],get:async k=>clips.get(k),put:async(k,v)=>clips.set(k,v)},fetcher,wait:async()=>{},downloadProxy:url=>downloadPetVideoInApp(url,{fetcher,getToken:()=> 'phone-session',mode:'authorized'})});
+ const service=factory();
+ service.save({...VIDEO_PROVIDERS.minimax,provider:'minimax',enabled:true,key:'secret'});
+ assert.equal((await service.generate(task)).status,'completed');assert.equal(submissions,1);assert.equal(proxyParts,2);assert.equal(service.pending(),null);
+ assert.equal((await factory().get('pair','pet',0,'idle')).blob.size,bytes.length);
+});
+
+test('failed in-app saving leaves completed job locked and retryable without extra generation',async()=>{
+ const {downloadPetVideoInApp}=await import('./phone-video-api.mjs');
+ await assert.rejects(downloadPetVideoInApp('https://cdn.minimax.io/v.mp4',{getToken:()=> 'session',mode:'legacy',fetcher:async()=>new Response('partial',{status:206,headers:{'content-range':'bytes 0-19/20','content-type':'video/mp4'}})}),/不完整/);
+ await assert.rejects(downloadPetVideoInApp('https://cdn.minimax.io/v.mp4',{getToken:()=>null,fetcher:async()=>{throw Error('must not call')}}),/登录/);
+});

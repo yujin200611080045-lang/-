@@ -100,7 +100,21 @@ function vault(accountId){
  async function run(mode,fn){const d=await db();return new Promise((resolve,reject)=>{const tx=d.transaction('clips',mode),req=fn(tx.objectStore('clips'));tx.oncomplete=()=>resolve(req.result);tx.onerror=tx.onabort=()=>reject(Error('本地视频保存失败，请检查设备空间'))})}
  return {keys:()=>run('readonly',s=>s.getAllKeys()),get:k=>run('readonly',s=>s.get(k)),put:(k,v)=>run('readwrite',s=>s.put(v,k))};
 }
-export function createVideoService({accountId,storage=localStorage,fetcher=fetch,clipStore=vault(accountId),wait=ms=>new Promise(r=>setTimeout(r,ms)),polls=12}={}){
+export async function downloadPetVideoInApp(url,{fetcher=fetch,getToken,mode,endpoint='./api/pet-video-download',onProgress=()=>{}}={}){
+ const token=getToken?.();if(!token)throw Error('请先登录小手机，再保存已生成的视频');
+ const CHUNK=2*1024*1024,MAX=32*1024*1024,parts=[];let start=0,total,type;
+ while(total===undefined||start<total){
+  let r;try{r=await fetcher(endpoint,{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({url,start,mode}),signal:AbortSignal.timeout(55000)})}catch{throw Error('小手机视频下载服务连接失败，请稍后重试')}
+  if(!r.ok){const data=await r.json().catch(()=>null);throw Error(data?.error||'小手机下载服务返回 HTTP '+r.status)}
+  const range=r.headers.get('content-range')?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
+  if(r.status!==206||!range||+range[1]!==start||+range[3]>MAX||+range[3]<1||+range[2]<start||+range[2]>=+range[3]||+range[2]-start+1>CHUNK||(total!==undefined&&total!==+range[3]))throw Error('视频分段校验失败，请重新保存');
+  total=+range[3];const end=+range[2];if(end+1<total&&end-start+1!==CHUNK)throw Error('视频分段不完整');
+  const blob=await r.blob();if(blob.size!==end-start+1||!blob.type.startsWith('video/'))throw Error('视频分段数据不完整');
+  if(type&&blob.type!==type)throw Error('视频文件格式不一致');type=blob.type;parts.push(blob);start=end+1;onProgress(start,total);
+ }
+ return new Blob(parts,{type});
+}
+export function createVideoService({accountId,storage=localStorage,fetcher=fetch,clipStore=vault(accountId),downloadProxy,wait=ms=>new Promise(r=>setTimeout(r,ms)),polls=12}={}){
  const configKey='be-video-config:'+accountId,jobKey='be-video-task:'+accountId,appearanceKey='be-pet-hand-appearance:'+accountId;
  let running=false;
  const getConfig=()=>({...DEFAULT,...load(storage,configKey,{})});
@@ -136,9 +150,16 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
   if(url&&!safeUrl(url))throw Error('视频地址不安全');
   const content=paths(c).content;
   if(!url&&!content)throw Error('生成完成，但接口没有返回可下载的视频地址');
-  const res=await request(url||content(job.id),url?{}:{key:c.key});
-  const blob=await res.blob();
-  if(!blob.size||(!blob.type.startsWith('video/')&&blob.type!=='application/octet-stream'))throw Error('接口返回的不是视频文件');
+  let blob;
+  try{
+   const res=await request(url||content(job.id),url?{}:{key:c.key});
+   blob=await res.blob();
+   if(!blob.size||(!blob.type.startsWith('video/')&&blob.type!=='application/octet-stream'))throw Error('接口返回的不是视频文件');
+  }catch(e){
+   if(c.provider!=='minimax'||!url||!downloadProxy)throw e;
+   // Only retrieve the existing signed result; this fallback never submits a video task.
+   blob=await downloadProxy(url);
+  }
   return saveClip(job,blob);
  }
  async function saveClip(job,blob){

@@ -1,5 +1,5 @@
 import {petVideoActions} from './phone-pet-video-prompts.mjs?v=7';
-import {mountPetVideos} from './phone-pet-video-ui.mjs?v=8';
+import {mountPetVideos} from './phone-pet-video-ui.mjs?v=9';
 import {adopt,adoptLocal,careContext,feed,finishJob,homePortraitPrompt,jobs,localModelRow,localPetModel,localPetModels,nextFeed,petHomePresets,petHomeScene,petHomeStyle,petHomeVersions,pets,portraitPrompt,previousPetHomeScene,reframePetHome,savePetHomeScene,savePortrait,selectPetHome,selectPetHomeVersion,stage,startJob} from './phone-couple-pets.mjs?v=4';
 // The living corner uses only one muted, locally saved idle clip. Freeze it off screen.
 function mountLivingClip(root,service,scope,pet,age,sceneKey,action='idle',onEnd){
