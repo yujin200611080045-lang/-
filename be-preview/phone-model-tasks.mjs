@@ -12,9 +12,9 @@ export function createModelTasks({backgroundReady=()=>true,visible=()=>true,setT
   if(scheduled)return;scheduled=true;
   queueMicrotask(()=>{scheduled=false;pump()});
  }
- function cancelAutomatic(reason='后台自动任务已暂停'){
-  for(const job of [...queue])if(job.automatic){queue=queue.filter(x=>x!==job);settle(job,false,taskDeferred(reason))}
-  if(active?.automatic)active.controller.abort(taskDeferred(reason));
+ function cancelAutomatic(reason='后台自动任务已暂停',keepHidden=false){
+  for(const job of [...queue])if(job.automatic&&!(keepHidden&&job.allowHidden)){queue=queue.filter(x=>x!==job);settle(job,false,taskDeferred(reason))}
+  if(active?.automatic&&!(keepHidden&&active.allowHidden))active.controller.abort(taskDeferred(reason));
   schedule();
  }
  function interruptForForeground(){
@@ -25,9 +25,9 @@ export function createModelTasks({backgroundReady=()=>true,visible=()=>true,setT
   clearWake();if(active||!queue.length)return;
   let i=queue.findIndex(job=>!job.background);
   if(i<0){
-   if(!visible())return;
-   if(!backgroundReady()){timer=setTimer(()=>{timer=0;schedule()},1000);return}
-   i=0;
+   i=visible()?0:queue.findIndex(job=>job.allowHidden);
+   if(i<0)return;
+   if(!backgroundReady(queue[i].allowHidden)){timer=setTimer(()=>{timer=0;schedule()},1000);return}
   }
   const job=queue.splice(i,1)[0];active=job;job.controller=new AbortController();
   if(job.signal?.aborted)job.controller.abort(job.signal.reason);
@@ -47,10 +47,10 @@ export function createModelTasks({backgroundReady=()=>true,visible=()=>true,setT
   });
  }
  return {
-  run(fn,{background=false,automatic=false,retryOnPreempt=false,signal}={}){
+  run(fn,{background=false,automatic=false,allowHidden=false,retryOnPreempt=false,signal}={}){
    return new Promise((resolve,reject)=>{
     if(signal?.aborted){reject(signal.reason??Error('请求已取消'));return}
-    const job={fn,background,automatic,retryOnPreempt,signal,resolve,reject,retries:0};
+    const job={fn,background,automatic,allowHidden,retryOnPreempt,signal,resolve,reject,retries:0};
     job.abort=()=>{if(active===job)job.controller.abort(signal.reason);else{queue=queue.filter(x=>x!==job);settle(job,false,signal.reason??Error('请求已取消'));schedule()}};
     signal?.addEventListener('abort',job.abort,{once:true});
     if(!background)interruptForForeground();

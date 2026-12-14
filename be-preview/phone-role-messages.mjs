@@ -1,3 +1,4 @@
+import {createInitiative} from './phone-initiative.mjs?v=1';
 import {createBackgroundAudio} from './phone-background-audio.mjs?v=3';
 import {createLockPlayer} from './phone-lock-player.mjs?v=2';
 const deploySource='https://github.com/yujin200611080045-lang/be-role-messages-worker';
@@ -58,10 +59,30 @@ export function createRoleMessages({accountId,accept,onOpen}){
  let refreshDialog,localTimer,delivering=false;
  const localKey=prefix+'local-reminders';
  const lockPlayer=createLockPlayer(prefix);
+ let initiative;
  const audio=createBackgroundAudio(()=>{
+  initiative?.wake();
   refreshDialog?.();
   wake();
  },lockPlayer);
+ if(window.__beInitiative){
+  initiative=createInitiative({prefix,api:window.__beInitiative,canRun:()=>!document.hidden||audio.active(),accept,notify:async(entry,id)=>{
+   if(document.hidden){
+    if(globalThis.Notification?.permission==='granted'){
+     const reg=await registration();
+     await reg.showNotification('小手机',{body:'你收到了一条角色消息',tag:'be-role-'+id,data:{id}});
+    }
+    return;
+   }
+   const button=document.createElement('button');
+   button.className='beCoupleToast';
+   button.textContent=(window.__beInitiative.pairs().find(p=>p.cid===entry.cid&&p.mid===entry.mid)?.label||'角色')+' · 发来新消息';
+   button.onclick=()=>{button.remove();void onOpen(entry.id)};
+   document.body.append(button);
+   setTimeout(()=>button.remove(),6000);
+  }});
+  initiative.wake();
+ }
  const available=()=>!!connection||audio.enabled();
  function localJobs(){
   return JSON.parse(localStorage.getItem(localKey)||'[]');
@@ -235,6 +256,7 @@ export function createRoleMessages({accountId,accept,onOpen}){
   const dialog=document.createElement('dialog');
   dialog.className='phone-panel';
   dialog.innerHTML=`<h2>后台消息</h2>
+   <section data-initiative></section>
    <h3>本机后台播放 · 实验</h3>
    <button type="button" data-loop>开启静音循环</button>
    <p data-audio></p>
@@ -269,6 +291,7 @@ export function createRoleMessages({accountId,accept,onOpen}){
   input.value=connection?.key||draft;
   address.value=connection?.url||'';
   dialog.querySelector('[data-cloud]').href=deployUrl;
+  initiative?.mount(dialog.querySelector('[data-initiative]'));
   const loop=dialog.querySelector('[data-loop]');
   refreshDialog=changed=>{
    loop.textContent=audio.enabled()?'关闭静音循环':'开启静音循环';

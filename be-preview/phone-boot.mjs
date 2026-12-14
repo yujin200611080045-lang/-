@@ -1,4 +1,4 @@
-import {createModelTasks} from './phone-model-tasks.mjs?v=1';
+import {createModelTasks} from './phone-model-tasks.mjs?v=2';
 import {createHistoryIndex} from './phone-history-index.mjs?v=2';
 import {createImageValidator} from './phone-image-cache.mjs?v=1';
 import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=1';
@@ -40,11 +40,11 @@ import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=3';
 import { createPhoneWeather } from './phone-weather.mjs?v=04';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=11';
 
-import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=5';
+import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=6';
 
 window.__beHistoryIndex=createHistoryIndex();
-window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundReady:()=>window.__beModelBackgroundReady?.()??true});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__beModelTasks.cancelAutomatic('页面已进入后台');else window.__beModelTasks.wake()});
+window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundReady:allowHidden=>window.__beModelBackgroundReady?.(allowHidden)??true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__beModelTasks.cancelAutomatic('页面已进入后台',true);else window.__beModelTasks.wake()});
 window.__beImageValid=createImageValidator();
 window.__bePatchChatRows=patchChatRows;
 window.__beCreateChatRowMemo=createChatRowMemo;

@@ -9,7 +9,7 @@ const lab=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
 const source=lab.slice(lab.indexOf('const naturalPromptIdentity='),lab.indexOf('function naturalExperimentPanel'));
 const n2=vm.runInNewContext(source+'\nnaturalPromptV2');
 assert.equal(createHash('sha256').update(n2).digest('hex'),'008d7faffe014ecae394bdf0920087ee6fb8ec5be80c1a2d3d3b57ad243f7d0f');
-const body=lab.split('\n').find(l=>l.startsWith('function buildChatInput('));
+const body=lab.slice(lab.indexOf('function beHistoryBeforePending('),lab.indexOf('function historyAfterReplies('))+lab.split('\n').find(l=>l.startsWith('function buildChatInput('));
 let cognition=false;
 const engine={...C,view:()=>({enabled:cognition}),contextBudget:()=>({summaryCount:4,summaryChars:1000}),budgetChatHistory:rows=>({recent:rows,older:[],stats:{}})};
 const world={__beCognitive:{CognitiveCore:engine},__beDesktop:{orderedWorldBookEntries:()=>[],worldBookContext:()=>({before:'世界书前置',after:'世界书后置'})},__beMemorySummary:{selectSummaries:()=>[]}};
