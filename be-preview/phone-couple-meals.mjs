@@ -218,7 +218,7 @@ export function mealMemoryMaterials(value){
 }
 export function mealChatContext(value,day){
  const book=value||{},progress=mealDailyProgress(book,day),rows=mealMemoryMaterials(book).sort((a,b)=>String(b.time).localeCompare(String(a.time))).slice(0,6);
- return '餐桌是你们随时分享好吃、难吃、有趣或值得吐槽的餐食照片与感受的地方，不限餐次和次数，不必每天打卡。双方当天各分享至少一次后自动获得一次5积分，之后继续分享不再加分。今天你已分享'+progress.assistant+'次，对方已分享'+progress.user+'次，今日奖励'+(progress.claimed?'已获得':'尚未获得')+'。成就页可查看积分与日常成就；空间首页可看纪念日。'+(rows.length?'近期真实记录（不要把对方的分享误认为自己的）：'+rows.map(r=>r.text).join('；'):'目前没有餐桌分享记录。');
+ return '餐桌是你们随时分享好吃、难吃、有趣或值得吐槽的餐食照片与感受的地方，不限餐次和次数，不必每天打卡。双方当天各分享至少一次后自动获得一次5积分，之后继续分享不再加分。今天你已分享'+progress.assistant+'次，对方已分享'+progress.user+'次，今日奖励'+(progress.claimed?'已获得':'尚未获得')+'。成就页可查看积分与日常成就；空间首页可看纪念日。'+(rows.length?'近期真实记录（不要把对方的分享误认为自己的）：'+rows.map(r=>r.text+'（发布时间 '+r.time+'；并非当前活动）').join('；'):'目前没有餐桌分享记录。');
 }
 // A chat action is emitted only when the role actually chooses to share. Never display control tags.
 export function parseMealShareAction(reply,allow=true){

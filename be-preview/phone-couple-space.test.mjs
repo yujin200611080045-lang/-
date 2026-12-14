@@ -71,8 +71,74 @@ test('chat space and meal markers are mutually exclusive, hidden on reroll; role
 });
 test('foreground auto scheduler respects role scope, cognitive/time context, action and actual commit notification',()=>{
  const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),auto=html.slice(html.indexOf('async function coupleAutoTick()'),html.indexOf('function coupleRenderExtra'));
- assert.match(auto,/document.hidden/);assert.match(auto,/nextCheckAt/);assert.match(auto,/beCognitiveMaterials\(c,m\)/);assert.match(auto,/beOnlineExperienceContext/);assert.match(auto,/beRoleClock/);assert.match(auto,/background:true,automatic:true/);
- assert.match(auto,/decision.action\?api.applyAction/);assert.ok(auto.indexOf('await beSaveAppValue')<auto.indexOf('coupleNotify(key,outcome.eventId)'));
+ assert.match(auto,/document.hidden/);assert.match(auto,/autonomyDue/);assert.match(auto,/beCognitiveMaterials\(c,m\)/);assert.match(auto,/beOnlineExperienceContext/);assert.match(auto,/beRoleClock/);assert.match(auto,/background:true,automatic:true/);
+ assert.match(auto,/decision.action&&!api.isRepeatedAutoShare/);assert.ok(auto.indexOf('await beSaveAppValue')<auto.indexOf('coupleNotify(key,outcome.eventId)'));
  assert.match(html,/if\(committed&&coupleActivity\)coupleNotify/);
  assert.match(html,/be:couple-activity/);
+});
+
+test('foreground checks reserve before API, survive reload, throttle across spaces, and back off after errors',()=>{
+ const now=Date.parse(time),first=space.reserveAutonomy(base,now,'attempt-1');
+ assert.equal(space.autonomyDue(base,now),Date.parse(base.openedAt)+300000);
+ assert.equal(first.autonomy.nextCheckAt,now+900000);
+ assert.equal(space.autonomyAvailable({a:first},now+60000),false);
+ assert.equal(space.autonomyAvailable({a:first},now+120000),true);
+ const reloaded=JSON.parse(JSON.stringify(first));
+ assert.equal(space.reserveAutonomy(reloaded,now+1000,'duplicate'),null);
+ const second=space.reserveAutonomy(reloaded,now+900000,'attempt-2');
+ assert.equal(second.autonomy.nextCheckAt,now+2700000);
+ assert.equal(space.completeAutonomy(second,'attempt-1',now,90),null);
+ assert.equal(space.completeAutonomy({...second,autonomy:{...second.autonomy,enabled:false}},'attempt-2',now,90),null);
+ const final=space.completeAutonomy(second,'attempt-2',now+900000,120);
+ assert.equal(final.autonomy.nextCheckAt,now+8100000);
+ assert.equal(final.autonomy.failures,0);
+ assert.equal(final.autonomy.attemptId,undefined);
+ assert.equal(space.autonomyDue({...base,autonomy:{enabled:false}},now),Infinity);
+});
+test('autonomy only deduplicates exact recent content; timestamped shares omit rewards and distinguish actors',()=>{
+ const user=meal.putMeal(null,{day,actor:'user',entry:{photo,caption:'我的早餐'},today:day,now:time}).book;
+ const a=apply({...base,mealBook:user},{type:'meal',caption:'这碗面好吃',imagePrompt:'面条'},'a');
+ const now=Date.parse(time)+1000;
+ assert.equal(space.isRepeatedAutoShare(a.space,{type:'meal',caption:'这碗面好吃！',imagePrompt:'面条'},now),true);
+ assert.equal(space.isRepeatedAutoShare(a.space,{type:'meal',caption:'又吃了一碗',imagePrompt:'面条'},now),false);
+ assert.equal(space.isRepeatedAutoShare(a.space,{type:'meal',caption:'这碗面好吃',imagePrompt:'面条'},now+5400000),false);
+ const ctx=space.autonomyContext(a.space);
+ assert.deepEqual(ctx.recentShares.map(x=>x.actor).sort(),['assistant','user']);
+ assert.ok(ctx.recentShares.every(x=>x.sharedAt===time));
+ assert.doesNotMatch(JSON.stringify(ctx),/积分|奖励|base64/);
+ assert.match(meal.mealChatContext(a.space.mealBook,day),/发布时间/);
+});
+test('reading an individual event preserves other unread notices',()=>{
+ const a=apply(base,{type:'post',caption:'买了书'},'a');
+ const b=apply(a.space,{type:'post',caption:'看到小猫'},'b');
+ const read=space.readActivities(b.space,time,a.eventId);
+ assert.equal(space.unread(read),1);
+ assert.equal(space.activities(read).find(x=>x.id===b.eventId).readAt,null);
+ assert.equal(space.unread(b.space),2);
+});
+test('autonomy integration persists lease first; abstains, commits only actual records and does not retry on refresh',async()=>{
+ const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const code=html.slice(html.indexOf('async function coupleAutoTick()'),html.indexOf('function coupleRenderExtra'));
+ const now=Date.parse(time);class Clock extends Date{constructor(...a){super(...(a.length?a:[now]))}static now(){return now}}
+ const saved=[],notices=[],calls=[];
+ const c={id:'a',name:'A',prompt:'爱看书'},m={id:'m',name:'M'},key='a-m';
+ const db={cards:[c],masks:[m],coupleSpaces:{[key]:base}};
+ const context=vm.createContext({Date:Clock,db,window:{__beCoupleSpace:space,__beCoupleMeals:meal,__beDesktop:{worldBookContext:()=>({}),orderedWorldBookEntries:()=>[]},__beMemorySummary:{selectSummaries:()=>[]},__beCognitive:{CognitiveCore:{prepare:()=>null}}},document:{hidden:false},coupleAutoRunning:false,beReflectionRunning:false,beOfflineRecoveryRunning:false,beOfflineSceneRunning:false,beOfflineEndRunning:false,experimentBusy:()=>false,view:'home',pair:(c,m)=>c.id+'-'+m.id,beCognitivePreset:()=>({url:'x',model:'x'}),uid:()=> 'id'+saved.length,historyFor:()=>[],chatModelHistory:()=>[],beRoleClock:()=>null,timeContext:()=>'',memoryWindow:()=>({summaries:[]}),beCognitiveScope:()=>({}),beCognitiveMaterials:()=>({}),memoryContext:()=>'',beOnlineExperienceContext:()=>'',resolveChatPlaceholders:x=>x,chatMaskProfile:()=>({}),beCognitiveExperiment:()=>null,coupleDay:()=>day,coupleMealMutation:f=>f(),beSaveAppValue:async(o,k,v)=>{o[k]=v;saved.push(v)},request:async(p,messages)=>{assert.ok(saved.length%2===1);assert.ok(db.coupleSpaces[key].autonomy.attemptId);calls.push(messages);return context.result},result:'{"action":{"type":"post","caption":"买了本书"},"nextCheckMinutes":90}',coupleNotify:(k,id)=>notices.push([k,id]),coupleCompleteActionPhoto:()=>{},console});
+ vm.runInContext(code,context);
+ assert.equal(await vm.runInContext('coupleAutoTick()',context),true);
+ assert.equal(saved.length,2);assert.equal(calls.length,1);assert.equal(notices.length,1);
+ assert.equal(space.posts(db.coupleSpaces[key])[0].caption,'买了本书');
+ assert.equal(db.coupleSpaces[key].autonomy.attemptId,undefined);
+ assert.equal(await vm.runInContext('coupleAutoTick()',context),false);
+ assert.equal(calls.length,1);
+ db.coupleSpaces[key]={...db.coupleSpaces[key],autonomy:{enabled:true,nextCheckAt:now-1}};
+ context.result='{"action":null,"nextCheckMinutes":180}';
+ assert.equal(await vm.runInContext('coupleAutoTick()',context),true);
+ assert.equal(saved.length,4);assert.equal(notices.length,1);assert.equal(space.posts(db.coupleSpaces[key]).length,1);
+ assert.equal(db.coupleSpaces[key].autonomy.nextCheckAt,now+10800000);
+ db.coupleSpaces[key]={...db.coupleSpaces[key],autonomy:{enabled:true,nextCheckAt:now-1}};
+ context.result='invalid';
+ assert.equal(await vm.runInContext('coupleAutoTick()',context),true);
+ assert.equal(saved.length,5);assert.equal(notices.length,1);assert.equal(db.coupleSpaces[key].autonomy.nextCheckAt,now+900000);
+ assert.equal(await vm.runInContext('coupleAutoTick()',context),false);
 });

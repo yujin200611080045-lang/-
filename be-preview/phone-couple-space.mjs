@@ -10,7 +10,7 @@ export function notice(s,{id,kind,section,recordId,time,label}){
  const row={id,actor:'assistant',kind,section,recordId,time,label:text(label,100),readAt:null};
  return {...s,activities:[...activities(s),row]};
 }
-export function readActivities(s,time){return {...s,activities:activities(s).map(x=>x.readAt?x:{...x,readAt:time})}}
+export function readActivities(s,time,id){return {...s,activities:activities(s).map(x=>x.readAt||(id&&x.id!==id)?x:{...x,readAt:time})}}
 export function posts(s){return (Array.isArray(s?.posts)?s.posts:[]).filter(x=>x?.id&&['user','assistant'].includes(x.actor))}
 export function putPost(s,{id,actor,caption,photo,imagePrompt,time,recordId}){
  if(s?.status!=='active'||!['user','assistant'].includes(actor))return null;
@@ -90,4 +90,41 @@ export function parseDecision(raw){
  // Autonomous checks are about daily life, not unsolicited revisions to shared dates.
  const allowed=action&&!['anniversary','role-birthday','edit-date'].includes(action.type)?action:null;
  return {action:allowed,minutes:Math.max(45,Math.min(240,Math.round(Number(x.nextCheckMinutes)||90)))};
+}
+
+// Foreground decision timing is durable, independent of refreshes. A request
+// reservation is stored before calling the user's API; interrupted checks back off.
+const minute=60000;
+const finiteTime=x=>typeof x==='number'&&Number.isFinite(x)&&x>0?x:0;
+export function autonomyDue(s,now){
+ if(s?.status!=='active'||s.autonomy?.enabled===false)return Infinity;
+ return finiteTime(s.autonomy?.nextCheckAt)||(Math.max(0,Date.parse(s.openedAt)||Date.parse(s.startDate)||0)+5*minute);
+}
+export function autonomyAvailable(spaces,now){
+ return !Object.values(spaces||{}).some(s=>finiteTime(s?.autonomy?.lastAttemptAt)>now-2*minute&&finiteTime(s?.autonomy?.lastAttemptAt)<=now);
+}
+export function reserveAutonomy(s,now,id){
+ if(!id||autonomyDue(s,now)>now)return null;
+ const old=s.autonomy||{},failures=Math.min(5,(Number.isInteger(old.failures)&&old.failures>=0?old.failures:0)+1);
+ return {...s,autonomy:{...old,enabled:true,attemptId:id,lastAttemptAt:now,failures,nextCheckAt:now+Math.min(120,15*2**(failures-1))*minute}};
+}
+export function completeAutonomy(s,id,now,minutes){
+ if(s?.status!=='active'||s.autonomy?.enabled===false||s.autonomy?.attemptId!==id)return null;
+ const bounded=Math.max(45,Math.min(240,Math.round(Number(minutes)||90)));
+ const {attemptId,...old}=s.autonomy;
+ return {...s,autonomy:{...old,failures:0,nextCheckAt:now+bounded*minute,lastCheckAt:new Date(now).toISOString()}};
+}
+// The same exact recent unsolicited content is not a new event. This is not a
+// meal limit: different feelings about the same food and explicit chat shares are allowed.
+const canonical=x=>text(x,1200).toLocaleLowerCase().replace(/[\s，。！？、,.!?]+/g,'');
+export function isRepeatedAutoShare(s,a,now){
+ if(!a||!['meal','post'].includes(a.type))return false;
+ const rows=a.type==='meal'?Object.entries(s?.mealBook?.records||{}).filter(([k])=>k.split('|')[1]==='assistant').map(([,v])=>v):posts(s).filter(x=>x.actor==='assistant');
+ return rows.some(r=>{const age=now-Date.parse(r.time);return age>=0&&age<90*minute&&canonical(a.caption)===canonical(r.caption)&&canonical(a.imagePrompt)===canonical(r.imagePrompt)});
+}
+// A decision sees actual time-stamped shared records, not a quota or reward counter.
+export function autonomyContext(s){
+ const rows=[...posts(s).map(x=>({kind:'daily',actor:x.actor,caption:text(x.caption,300),sharedAt:x.time,updatedAt:x.updatedAt,photo:!!x.photo})),
+ ...Object.entries(s?.mealBook?.records||{}).flatMap(([k,x])=>{const [day,actor]=k.split('|');return ['user','assistant'].includes(actor)?[{kind:'meal',actor,caption:text(x.caption,300),sharedAt:x.time,sharedDay:day,photo:!!x.photo}]:[]})];
+ return {space:JSON.parse(roleContext(s)),recentShares:rows.sort((a,b)=>String(b.sharedAt).localeCompare(String(a.sharedAt))).slice(0,12),note:'sharedAt 是已发布的时间，不是吃饭或事情发生的时间。过去的分享不代表现在正在进行；区分本人 assistant 和对方 user。'};
 }
