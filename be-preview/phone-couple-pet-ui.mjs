@@ -1,9 +1,10 @@
+import {mountPetVideos} from './phone-pet-video-ui.mjs?v=1';
 import {adopt,careContext,feed,finishJob,jobs,nextFeed,pets,portraitPrompt,savePortrait,stage,startJob} from './phone-couple-pets.mjs?v=1';
 const stageNames=['幼崽','少年','成年'];
 
-export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc}){
+export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,videoService,scopeKey,openVideoSettings}){
  let selected=pets(read())[0]?.id,draft=null,preview=null,busy=false,timer;
- const failedJobs=new Set();
+ const failedJobs=new Set(),videoState={};let disposeVideos=()=>{};
  const date=ms=>new Date(ms).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
  const pet=()=>pets(read()).find(p=>p.id===selected);
  async function act(callback){
@@ -16,7 +17,7 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc}){
   catch(error){busy=false;if(root.isConnected){render();root.querySelector('[data-pet-status]').textContent=error.message}}
  }
  function render(){
-  clearTimeout(timer);
+  disposeVideos();disposeVideos=()=>{};clearTimeout(timer);
   const animals=pets(read()),p=pet(),age=p?stage(p):0,now=Date.now(),coins=animals.reduce((total,x)=>total+x.coins,0);
   const back='<button type="button" data-pet-back>返回宠物</button>';
   root.innerHTML='<header><h2>我们的宠物</h2><span>'+coins+' 金币</span></header><div data-pet-body></div><p class="bePetStatus" data-pet-status role="status"></p>';
@@ -40,8 +41,9 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc}){
   }else{
    body.innerHTML='<p>从一张幼崽照片开始，一起养大它。</p><button type="button" data-pet-add>领养宠物</button>';
   }
+  if(p&&!draft&&videoService){const videoRoot=document.createElement('div');videoRoot.className='bePetVideoRoot';body.append(videoRoot);disposeVideos=mountPetVideos(videoRoot,{pet:p,age,service:videoService,scope:scopeKey,esc,state:videoState,openSettings:openVideoSettings})}
   const bind=(selector,callback)=>body.querySelector(selector)?.addEventListener('click',callback);
-  body.querySelector('select')?.addEventListener('change',e=>{selected=e.target.value;preview=null;render()});
+  body.querySelector('.bePetSelect select')?.addEventListener('change',e=>{selected=e.target.value;preview=null;render()});
   bind('[data-pet-add]',()=>{draft={name:'',species:'',features:''};preview=null;render()});
   bind('[data-pet-back]',()=>{draft=null;preview=null;render()});
   const form=body.querySelector('[data-pet-form]');
