@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createVideoService,VIDEO_PROVIDERS} from './phone-video-api.mjs';
+import {createVideoService,VIDEO_PROVIDERS,videoTaskStatus} from './phone-video-api.mjs';
 import {DEFAULT_PET_HAND_APPEARANCE,PET_HAND_APPEARANCE_LIMIT,isDogPet,normalizePetHandAppearance,petHandAppearanceClause,petVideoActions,petVideoPrompt,updatePetHandAppearancePrompt} from './phone-pet-video-prompts.mjs';
 const photo='data:image/jpeg;base64,YWJj';
 const make=({provider='dmx',fetcher,polls=2,config={}}={})=>{
@@ -60,6 +60,38 @@ test('pending survives reload; resume GET only; other generation blocked',async(
  assert.equal((await service.generate(task)).status,'pending');
  const next=factory();await assert.rejects(next.generate({...task,action:'happy'}),/上一段/);
  done=true;assert.equal((await next.resume()).status,'completed');assert.equal(posts,1);
+});
+test('existing paid task exposes provider queue state, time and single-query recovery without another POST',async()=>{
+ let posts=0,queries=0,phase='Queueing';
+ const {service,factory}=make({provider:'minimax',polls:2,fetcher:async(u,o)=>{
+  if(o.method==='POST'){posts++;return json({task_id:'473975007097379',base_resp:{status_code:0}})}
+  if(u.includes('/query/')){queries++;return json({data:[{task_id:473975007097379,status:phase,file_id:phase==='Success'?1234567890:undefined}],base_resp:{status_code:0}})}
+  if(u.includes('/files/retrieve?'))return json({file:{download_url:'https://cdn.example/clip.mp4'},base_resp:{status_code:0}});
+  return video();
+ }});
+ assert.equal((await service.generate(task)).status,'pending');assert.equal(service.pending().providerStatus,'queueing');
+ assert.ok(Number.isFinite(service.pending().lastCheckedAt));assert.equal(videoTaskStatus(service.pending()).label,'排队中');
+ const reload=factory(),before=queries;phase=' Processing ';
+ await reload.resume({once:true});assert.equal(queries,before+1);assert.equal(videoTaskStatus(reload.pending()).label,'生成中');
+ phase='NEW_STATE';await reload.resume({once:true});assert.match(videoTaskStatus(reload.pending()).detail,/状态未识别（new_state）/);
+ assert.equal(posts,1);assert.equal(reload.pending().id,'473975007097379');
+ phase='Success';assert.equal((await reload.resume({once:true})).status,'completed');assert.equal(posts,1);assert.equal(reload.pending(),null);
+});
+test('a manually verified original video can rescue pending task without releasing lock or resubmitting',async()=>{
+ let posts=0;
+ const {service}=make({polls:1,fetcher:async(u,o)=>{if(o.method==='POST'){posts++;return json({id:'existing',status:'queued'})}throw Error('no request expected')}});
+ await service.generate(task);
+ const file=new Blob(['original video'],{type:'video/mp4'});
+ await assert.rejects(service.importResult(file),/请确认/);
+ assert.equal(service.pending().id,'existing');
+ assert.equal((await service.importResult(file,{verified:true})).status,'completed');
+ assert.equal(posts,1);assert.equal(service.pending(),null);
+ assert.ok(await service.get('pair','pet',0,'idle'));
+});
+test('unknown missing status never masquerades as generating; elapsed is informational only',()=>{
+ const status=videoTaskStatus({id:'t',status:'unknown',createdAt:0,lastCheckedAt:2400000},3600000);
+ assert.equal(status.label,'状态未识别');assert.match(status.detail,/已等待 1 小时 0 分钟/);
+ assert.equal(videoTaskStatus({id:'t',status:'processing',createdAt:0},3600000).label,'生成中');
 });
 test('unknown request result locks against duplicate submission and permits explicit recovery',async()=>{
  let posts=0;const {service}=make({fetcher:async(u,o)=>{if(o.method==='POST'){posts++;throw Error('lost response')}if(u.endsWith('/task_3'))return json({id:'task_3',status:'completed',url:'https://cdn.example/v.mp4'});return video()}});
@@ -367,6 +399,28 @@ test('video primary saves a completed task first, then requires explicit inline 
  }finally{dispose?.();globalThis.MutationObserver=OldObserver;globalThis.document=oldDocument}
 });
 
+test('open action panel automatically checks only the existing task and updates status without rebuilding',async()=>{
+ const {mountPetVideos}=await import('./phone-pet-video-ui.mjs');
+ const beforeObserver=globalThis.MutationObserver,beforeDocument=globalThis.document;
+ globalThis.MutationObserver=class{observe(){}disconnect(){}};
+ globalThis.document={body:{},hidden:false};
+ let job={scope:'pair',petId:'pet',age:0,action:'idle',id:'existing',status:'queued',createdAt:Date.now()},queries=0,rendered=0,html='',nodes=new Map();
+ const root={isConnected:true,set innerHTML(v){html=v;nodes=new Map();rendered++},get innerHTML(){return html},querySelector(s){
+   const attr=s.match(/^\[([^\]]+)\]$/)?.[1];if(!attr||!html.includes(attr))return null;
+   if(!nodes.has(s))nodes.set(s,{open:s==='[data-video-panel]',value:'',hidden:true,disabled:false,textContent:'',addEventListener(){},scrollIntoView(){}});
+   return nodes.get(s);
+  },querySelectorAll(){return []}};
+ const svc={keys:async()=>[],pending:()=>job,busy:()=>false,readiness:()=>({ready:true,reason:''}),getHandAppearance:()=>DEFAULT_PET_HAND_APPEARANCE,taskKey:(...v)=>JSON.stringify(v),resume:async({once})=>{assert.equal(once,true);queries++;job={...job,status:'processing',providerStatus:'processing',lastCheckedAt:Date.now()};return {status:'pending'}}};
+ let dispose;
+ try{
+  dispose=mountPetVideos(root,{pet:{id:'pet',name:'连木',species:'边牧',features:'黑白',photos:{0:photo}},age:0,service:svc,scope:'pair',state:{petId:'pet',age:0,sceneContext:'original',action:'idle',open:true},esc:s=>String(s??''),context:'original'});
+  await new Promise(setImmediate);
+  assert.match(root.innerHTML,/任务编号：existing/);assert.match(root.innerHTML,/排队中/);assert.match(root.innerHTML,/导入原任务视频/);
+  await new Promise(resolve=>setTimeout(resolve,1350));
+  assert.equal(queries,1);assert.equal(rendered,1);assert.equal(root.querySelector('[data-video-job-label]').textContent,'生成中');
+  assert.match(root.querySelector('[data-video-job-detail]').textContent,/最近查询/);
+ }finally{dispose?.();globalThis.MutationObserver=beforeObserver;globalThis.document=beforeDocument}
+});
 test('MiniMax direct download failure falls back to in-app signed video without another generation',async()=>{
  const {downloadPetVideoInApp}=await import('./phone-video-api.mjs');
  const storage=new Map(),clips=new Map(),seen=[];const bytes=new Uint8Array(2*1024*1024+37);

@@ -89,12 +89,26 @@ function requestBody(c,photo,prompt,loop){
  return {body:JSON.stringify({model:c.model,prompt,mode:'keyframe',seconds:c.seconds,size:c.size,aspect_ratio:c.ratio,first_frame:photo,...(loop?{last_frame:photo}:{})}),headers:{'Content-Type':'application/json'}};
 }
 function parsed(data){
- const v=data?.output||data?.data||data?.result||data;
- const id=v?.task_id||data?.task_id||v?.id||data?.id;
+ const envelope=data?.output||data?.data||data?.result||data;
+ const v=Array.isArray(envelope)?envelope[0]:envelope;
+ const id=v?.task_id??data?.task_id??v?.id??data?.id;
  const fileId=v?.file_id??data?.file_id;
- const status=String(v?.task_status||v?.status||data?.status||'').toLowerCase();
- const url=[v?.video_url,v?.url,v?.video?.url,v?.result?.url,v?.result?.video_url,v?.data?.url,v?.videos?.[0]?.url,v?.[0]?.url,data?.video_url,data?.url,data?.result?.video_url,data?.result?.url,data?.data?.[0]?.url].find(x=>typeof x==='string'&&safeUrl(x));
- return {id:typeof id==='string'&&id?id:null,fileId:typeof fileId==='string'&&fileId?fileId:null,status,url,done:!!url||['completed','succeeded','success','finished'].includes(status),failed:['fail','failed','canceled','cancelled','incomplete','error'].includes(status)};
+ const status=String(v?.task_status??v?.status??data?.task_status??data?.status??'').trim().toLowerCase().replace(/[ -]+/g,'_');
+ const url=[v?.video_url,v?.url,v?.video?.url,v?.result?.url,v?.result?.video_url,v?.data?.url,v?.videos?.[0]?.url,data?.video_url,data?.url,data?.result?.video_url,data?.result?.url,data?.data?.[0]?.url].find(x=>typeof x==='string'&&safeUrl(x));
+ const identifier=value=>typeof value==='string'&&value.trim()?value.trim():Number.isSafeInteger(value)&&value>0?String(value):null;
+ return {id:identifier(id),fileId:identifier(fileId),status,url,done:!!url||['completed','succeeded','success','finished','successful','done'].includes(status),failed:['fail','failed','failure','canceled','cancelled','incomplete','error','expired'].includes(status)};
+}
+// Status text is derived from the provider response, never inferred from elapsed time.
+export function videoTaskStatus(job,now=Date.now()){
+ if(!job)return {label:'无待查询任务',detail:''};
+ const code=String(job.providerStatus||job.status||'').trim();
+ const labels={preparing:'准备中',queued:'排队中',queueing:'排队中',pending:'等待处理',processing:'生成中',running:'生成中',in_progress:'生成中',submitted:'已提交',submitting:'正在提交',unconfirmed:'提交状态未确认',completed:'已生成 · 待保存',success:'已生成 · 待保存',succeeded:'已生成 · 待保存',unknown:'状态未识别'};
+ const label=job.status==='completed'?'已生成 · 待保存':(Object.hasOwn(labels,code)?labels[code]:'状态未识别');
+ const duration=Number.isFinite(job.createdAt)?Math.max(0,Math.floor((now-job.createdAt)/1000)):null;
+ const elapsed=duration===null?'':duration<60?duration+' 秒':duration<3600?Math.floor(duration/60)+' 分钟':Math.floor(duration/3600)+' 小时 '+Math.floor(duration%3600/60)+' 分钟';
+ const time=Number.isFinite(job.lastCheckedAt)?new Date(job.lastCheckedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'尚未记录';
+ const detail=['服务商状态：'+label+(label==='状态未识别'&&code&&code!=='unknown'?'（'+code.slice(0,80)+'）':''),elapsed?'已等待 '+elapsed:'','最近查询 '+time].filter(Boolean).join(' · ');
+ return {label,detail};
 }
 function vault(accountId){
  let opening;
@@ -235,19 +249,26 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
   writeJob(null);
   return {status:'completed'};
  }
- async function check(job,c,first){
+ async function check(job,c,first,limit=polls){
   let result=first;
-  for(let n=0;n<polls;n++){
-   if(!result){progress('正在查询服务商任务状态…');result=parsed(await json(paths(c).query(job.id),{key:c.key}));if(result.id&&result.id!==job.id)throw Error('查询返回的任务编号不匹配')}
+  for(let n=0;n<limit;n++){
+   if(!result){
+    progress('正在查询服务商任务状态…');result=parsed(await json(paths(c).query(job.id),{key:c.key}));
+    if(result.id&&result.id!==job.id)throw Error('查询返回的任务编号不匹配');
+    job={...job,lastCheckedAt:Date.now()};
+   }
+   const providerStatus=cleanProviderText(result.status,c.key).slice(0,80)||'unknown';
+   job={...job,providerStatus};
    if(result.failed){writeJob(null);throw Error('视频生成失败（'+result.status+'），没有覆盖旧视频')}
    if(result.done){
     job={...job,status:'completed',fileId:result.fileId||job.fileId||null,resultUrl:result.url||job.resultUrl||null};writeJob(job);
     return download(job,c,result);
    }
-   job={...job,status:result.status||'queued'};writeJob(job);
-   if(n+1<polls)await wait(7500);result=null;
+   job={...job,status:providerStatus};writeJob(job);
+   progress(videoTaskStatus(job).detail);
+   if(n+1<limit)await wait(10000);result=null;
   }
-  return {status:'pending'};
+  return {status:'pending',providerStatus:job.providerStatus,lastCheckedAt:job.lastCheckedAt};
  }
  async function exclusive(fn){
   if(running)throw Error('已有视频任务正在处理');
@@ -273,18 +294,18 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
    return check(job,c,result);
   });
  }
- async function resume(){return exclusive(async()=>{
+ async function resume({once=false}={}){return exclusive(async()=>{
   const job=pending();if(!job)throw Error('没有待查询的任务');
   if(!job.id&&!job.resultUrl)throw Error('任务编号未知，请在服务商后台核对后再处理');
   const c=getConfig();validate(c);if(c.provider!==job.provider||c.url!==job.url||c.model!==job.model)throw Error('请使用发起任务时的接口配置');
   if(job.status==='completed'&&(c.provider!=='minimax'||job.fileId||job.resultUrl))return download(job,c,{url:job.resultUrl,fileId:job.fileId});
-  return check(job,c);
+  return check(job,c,undefined,once?1:polls);
  })}
  async function recover(id){return exclusive(async()=>{
   const job=pending();if(!job||job.id)throw Error('当前没有待补录的任务');if(!id||!String(id).trim())throw Error('请输入服务商任务编号');
   writeJob({...job,id:String(id).trim(),status:'queued'});
  })}
- async function importResult(blob){return exclusive(async()=>{const job=pending();if(job?.status!=='completed')throw Error('只有已完成的任务才能导入视频');return saveClip(job,blob)})}
+ async function importResult(blob,{verified=false}={}){return exclusive(async()=>{const job=pending();if(!job||job.status!=='completed'&&!(verified&&job.id))throw Error('请确认这是对应任务已完成的原视频');return saveClip(job,blob)})}
  function abandon(){return exclusive(async()=>writeJob(null))}
  return {getConfig,save,getHandAppearance,saveHandAppearance,ready,readiness,pending,busy:()=>running,progress:()=>progressText,generate,resume,recover,abandon,importResult,keys:()=>clipStore.keys(),get:(scope,petId,age,action,sceneKey)=>clipStore.get(taskKey(scope,petId,age,action,sceneKey)),taskKey};
 }
