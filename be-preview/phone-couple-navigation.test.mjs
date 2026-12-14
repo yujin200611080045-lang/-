@@ -46,3 +46,19 @@ test('all five independently rendered pages retain real feature links and select
 test('pending spaces keep invitation actions and cannot access category menu',()=>{
  const f=fixture(false),markup=f.open('home');assert.match(markup,/接受邀请/);assert.doesNotMatch(markup,/beCoupleHeartNav|data-couple-tab=/);
 });
+
+test('each active feature is owned by exactly one category; no redundant chat shortcut',()=>{
+ const f=fixture(),categories=['intimacy','memories','life','future','collection'];
+ const markup=categories.map(k=>f.open(k));
+ const featureRoutes=markup.flatMap(m=>[...m.matchAll(/class="beCoupleFeature" data-couple-link="([^"]+)"/g)].map(x=>x[1]));
+ assert.deepEqual(featureRoutes.sort(),['daily','meals','rewards']);
+ assert.equal(new Set(featureRoutes).size,featureRoutes.length);
+ assert.doesNotMatch(markup.join(''),/coupleGoChat\(\)|两个人的聊天|去找对方说说话|餐食照片墙|心事角落|关系修复|恋爱档案|专属纪念物<\/strong>|积分兑换<\/strong>/);
+ assert.match(f.open('life'),/饭菜分享 · 食物手账与照片墙/);
+ assert.match(f.open('memories'),/照片与回忆/);
+ assert.match(f.open('future'),/共享日历、旅行与约会安排/);
+ assert.match(f.open('intimacy'),/互写信件、悄悄话与心事/);
+ assert.match(f.open('collection'),/礼物收藏/);
+ // A not-yet-opened space may still need the invitation-specific chat action.
+ assert.match(fixture(false).open('home'),/coupleGoChat\(\)/);
+});
