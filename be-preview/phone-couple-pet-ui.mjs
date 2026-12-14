@@ -1,8 +1,9 @@
+import {petFrameRatio} from './phone-pet-frame-fit.mjs?v=1';
 import {mountPetMediaZoom} from './phone-pet-media-zoom.mjs?v=1';
 import {petVideoActions} from './phone-pet-video-prompts.mjs?v=10';
 import {isPetSleeping,setPetSleeping,petRestClip,petActionAvailable,petSleepAfter,sleepFrameTime} from './phone-pet-sleep.mjs?v=1';
 import {mountPetVideos} from './phone-pet-video-ui.mjs?v=14';
-import {adopt,adoptLocal,careContext,feed,finishJob,homePortraitPrompt,jobs,localModelRow,localPetModel,localPetModels,nextFeed,petHomePresets,petHomeScene,petHomeStyle,petHomeVersions,pets,portraitPrompt,previousPetHomeScene,reframePetHome,savePetHomeScene,savePortrait,selectPetHome,selectPetHomeVersion,stage,startJob} from './phone-couple-pets.mjs?v=6';
+import {adopt,adoptLocal,careContext,feed,finishJob,homePortraitPrompt,jobs,localModelRow,localPetModel,localPetModels,nextFeed,petHomePresets,petHomeScene,petHomeStyle,petHomeVersions,pets,portraitPrompt,previousPetHomeScene,reframePetHome,savePetHomeScene,savePortrait,selectPetHome,selectPetHomeVersion,stage,startJob} from './phone-couple-pets.mjs?v=7';
 // The living corner uses only one muted, locally saved idle clip. Freeze it off screen.
 function mountLivingClip(root,service,scope,pet,age,sceneKey,action='idle',onEnd,onError,freeze=false){
  let disposed=false,url=null,video=null,visible=typeof IntersectionObserver==='undefined',intersection=null;
@@ -95,7 +96,7 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    const indoor=location==='home',mediaPhoto=indoor&&room?room.photo:shownAge!==undefined?p.photos[shownAge]:null;
    const homeCandidate=homePreview?.id===p.id&&homePreview.age===age&&homePreview.style===style?homePreview:null;
    const homeControls=indoor?'<details class="bePetHomeLayout" '+(!room||homeCandidate?'open':'')+'><summary>布置房间 <span>'+esc(petHomePresets[style].label)+'</span></summary>'+roomChoices(p)+
-    (room&&!homeCandidate?'<button type="button" class="bePetHomeGenerate" data-pet-home-reframe>向左右扩展取景</button><button type="button" class="bePetHomeGenerate" data-pet-home-compact>窝与食盆靠近</button>':'')+
+    (room&&!homeCandidate?'<button type="button" class="bePetHomeGenerate" data-pet-home-reframe>向左右扩展取景</button><button type="button" class="bePetHomeGenerate" data-pet-home-vertical>向上下扩展取景</button><button type="button" class="bePetHomeGenerate" data-pet-home-compact>窝与食盆靠近</button>':'')+
     (room&&petHomeVersions(p,age,style).length>1?'<label class="bePetHomeVersions">房间参考照<select data-pet-home-version>'+petHomeVersions(p,age,style).map((version,i)=>'<option value="'+esc(version.id)+'"'+(version.active?' selected':'')+'>'+(version.active?'当前参考照':'历史参考照 '+i)+'</option>').join('')+'</select></label>':'')+
     (!room&&!missing&&p.photos?.[age]&&!homeCandidate?'<button type="button" class="bePetHomeGenerate" data-pet-home-generate>生成居家参考照</button>':'')+
     (homeCandidate?photoFrame(homeCandidate.photo,'居家参考照片预览',esc)+'<button type="button" data-pet-home-confirm>确认房间</button><button type="button" data-pet-home-reject>放弃</button>':'')+
@@ -261,6 +262,11 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
   bind('[data-pet-home-reframe]',()=>act(async()=>{
    if(!room||!window.confirm('仅向左右扩展房间取景、补全窝和食盆，生成一张宽幅参考照，可能消耗生图额度。原照片与之前的视频会保留，不自动生成新视频。继续？'))return;
    homePreview={id:p.id,age,style,replaces:room.id,photo:await edit(homePortraitPrompt(p,age,style,{keepRoom:true,reframe:true}),room.photo,{wide:true})};
+  }));
+  bind('[data-pet-home-vertical]',()=>act(async()=>{
+   if(!room||!window.confirm('只向上下补全真实房间画面，保留宠物、窝、食盆、左右取景及原画面高度。生成一张扩展参考照可能消耗生图额度。原有参考照和视频会保留，新参考照可先预览确认；不会自动生成视频。继续？'))return;
+   const rect=body.querySelector('[data-pet-living]')?.getBoundingClientRect(),ratio=petFrameRatio(rect?.width,rect?.height);
+   homePreview={id:p.id,age,style,replaces:room.id,photo:await edit(homePortraitPrompt(p,age,style,{keepRoom:true,vertical:true,frameRatio:ratio}),room.photo,{fill:ratio,padVertical:true})};
   }));
   bind('[data-pet-home-compact]',()=>act(async()=>{
    if(!room||!window.confirm('仅移动窝、食盆和水碗，使其靠近宠物待机位置。生成一张新的房间参考照可能消耗生图额度。旧房间及已生成的视频全部保留，可随时切回；新的布局需要匹配的新视频，不会自动生成。继续？'))return;

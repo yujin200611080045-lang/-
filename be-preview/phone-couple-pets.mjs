@@ -40,8 +40,12 @@ export function previousPetHomeScene(p,age,style=petHomeStyle(p)){
 export function petHomeImageSize(size){
  return ['1024x1024','1024x1536'].includes(size)?'1536x1024':size==='1024x1792'?'1792x1024':size;
 }
-export function homePortraitPrompt(p,age,style,{newPet=false,growth=false,keepRoom=false,reframe=false,compact=false}={}){
+export function homePortraitPrompt(p,age,style,{newPet=false,growth=false,keepRoom=false,reframe=false,compact=false,vertical=false,frameRatio=null}={}){
  if(!Object.hasOwn(petHomePresets,style)||![0,1,2].includes(age))throw Error('请选择有效的居家风格和成长阶段');
+ if(vertical){
+  if(!keepRoom||reframe||compact||growth||newPet)throw Error('上下扩展仅用于现有参考照片');
+  return '真实手机生活摄影，向上下扩展参考图（outpainting）。参考图内已经存在的宠物与室内画面完整保留，宠物身份：'+JSON.stringify({species:p.species,features:p.features})+'。参考图中非空白的中央原画面，包括宠物的脸、眼睛、花纹、比例、姿势、位置、原有沙发、窗、地毯、窝及完整食盆、水碗，必须保持原位置、大小与朝向；禁止改变原画面、拉伸、放大、裁切左右边缘、移动家具或改变镜头。仅填充上方和下方透明/空白区域：上方自然接续墙面、沙发、窗帘及原有背景，下方自然接续同样的地毯和地板，准确延续原有纹理、透视、日光和阴影。上下新增区域是真实连续房间内容，不使用模糊色块、镜像复制、纯色边框或重复宠物。输出完整方形画布，原非空白图层居中，原图左右边缘完整可见。最终手机展示宽高比约 '+(Number.isFinite(frameRatio)?frameRatio.toFixed(2):'1.21')+'，多出的上下安全区域会本地裁切，只在新增上下区域形成安全余量。画面内只有一只宠物，不出现人、文字、水印或额外用品。';
+ }
  if(compact&&(!keepRoom||reframe||growth||newPet))throw Error('靠近布局仅用于明确编辑现有房间');
  const closeLayout=' 以正面待机的宠物为中心，把休息区和取食饮水区分别放在它左右两侧或稍靠后的位置：对可步行的宠物，从待机位置到窝入口、到食盆各只需要两三小步，设施距身体两侧约半至一个体长的净距离。不要放在客厅远处或隔着家具。窝入口朝向可通行的待机区域，食盆和水碗并排且与休息区分离，留足自然转身、躺下和通行空间。其他物种使用相应的近距离安全休憩区和取食区，不强行放置狗猫用品。窝、碗、宠物身体都不能彼此遮挡，不能为了靠近而让设施紧贴动物身体或挤占其活动空间。';
  const identity=JSON.stringify({species:p.species,features:p.features});
