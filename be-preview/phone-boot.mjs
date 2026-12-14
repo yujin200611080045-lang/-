@@ -44,7 +44,7 @@ import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=3';
 import { createPhoneWeather } from './phone-weather.mjs?v=04';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=11';
 
-import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=7';
+import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=8';
 
 window.__beHistoryIndex=createHistoryIndex();
 window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundReady:allowHidden=>window.__beModelBackgroundReady?.(allowHidden)??true});
@@ -448,6 +448,7 @@ try {
  window.__beRoleMessages=createRoleMessages({accountId:user.id,accept:window.__beAcceptRoleMessage,onOpen:window.__beOpenRoleMessage});
  window.__beRoleMessages.parse=roleMessageRequest;
  window.__beRoleMessages.wake();
+ window.__beRoleMessages.restoreAudio();
  // No automatic personal-name cleanup on startup.
  main.hidden=false;
  window.__beInitOpening();

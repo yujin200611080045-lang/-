@@ -19,15 +19,17 @@ function silentTrack(){
  return URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
 }
 
-export function createBackgroundAudio(onChange,lockPlayer){
- let enabled=false,manual=false,track,delay,deadline,starting=false,attempt=0,retries=0;
+export function createBackgroundAudio(onChange,lockPlayer,{storage,preferenceKey,defaultEnabled=false}={}){
+ let enabled=defaultEnabled;
+ try{const saved=preferenceKey&&storage?.getItem(preferenceKey);if(saved==='1'||saved==='0')enabled=saved==='1'}catch{}
+ let manual=false,track,delay,deadline,starting=false,attempt=0,retries=0,waitingGesture=false,gestureAttempt=false;
  let watchdog,lastPosition,lastProgress;
  const session=navigator.audioSession;
  const playingMusic=()=>window.__beMusic?.getState().playing===true;
  const interrupted=()=>session?.state==='interrupted';
  const playingVideo=()=>Array.from(document.querySelectorAll('video')).some(v=>!v.paused&&!v.ended&&!v.muted&&v.volume>0);
  const wanted=()=>enabled&&!manual&&!playingMusic();
- const active=()=>enabled&&(playingMusic()||!!track&&!track.paused&&!track.ended&&!track.error&&!interrupted());
+ const active=()=>enabled&&(playingMusic()||!!track&&!starting&&!track.paused&&!track.ended&&!track.error&&!interrupted());
  function markProgress(){
   lastPosition=track?.currentTime;
   lastProgress=Date.now();
@@ -73,21 +75,24 @@ export function createBackgroundAudio(onChange,lockPlayer){
   play(){
    manual=false;
    retries=0;
-   start();
+   start(true);
   }
  };
- function start(){
-  if(!wanted()||starting||interrupted()||active()||playingVideo())return;
+ function start(fromGesture=false){
+  if(!wanted()||interrupted()||active()||playingVideo()||starting&&(!fromGesture||gestureAttempt))return;
   cancel();
+  gestureAttempt=fromGesture;
+  waitingGesture=false;
   if(track?.error)stop();
   if(!track){
-   track=new Audio(silentTrack());
-   track.loop=true;
+   let source;
+   try{source=silentTrack();track=new Audio(source);track.loop=true}catch{if(source)URL.revokeObjectURL(source);track=null;waitingGesture=true;onChange();return}
    const current=track;
    current.addEventListener('playing',()=>{
     if(track!==current||!wanted()||current.paused)return;
     cancel();
     retries=0;
+    waitingGesture=false;
     markProgress();
     lockPlayer.take(current,controls);
     onChange();
@@ -106,7 +111,8 @@ export function createBackgroundAudio(onChange,lockPlayer){
   function failed(error){
    if(track!==audio||attempt!==id)return;
    cancel();
-   if(error?.name!=='NotAllowedError'&&retries++<2)schedule(1600*retries);
+   waitingGesture=error?.name==='NotAllowedError';
+   if(!waitingGesture&&retries++<2)schedule(1600*retries);
    onChange();
   }
   deadline=setTimeout(()=>{
@@ -115,7 +121,7 @@ export function createBackgroundAudio(onChange,lockPlayer){
    if(retries++<2)schedule(1600*retries);
    onChange();
   },6000);
-  audio.play().catch(failed);
+  try{Promise.resolve(audio.play()).catch(failed)}catch(error){failed(error)}
  }
  function musicChanged(){
   if(!enabled)return;
@@ -129,7 +135,7 @@ export function createBackgroundAudio(onChange,lockPlayer){
   schedule(300);
  }
  function gesture(){
-  if(wanted()&&!starting&&!active()&&!document.hidden)start();
+  if(wanted()&&!active()&&!document.hidden)start(true);
  }
  window.addEventListener('be-music-playback',musicChanged);
  for(const name of ['focus','pageshow'])window.addEventListener(name,resume);
@@ -153,15 +159,23 @@ export function createBackgroundAudio(onChange,lockPlayer){
   else return;
   onChange();
  });
+ function restore(){
+  if(!enabled)return;
+  if(watchdog==null)watchdog=setInterval(monitor,5000);
+  if(!document.hidden)start();
+ }
  function toggle(){
   enabled=!enabled;
+  try{if(preferenceKey)storage?.setItem(preferenceKey,enabled?'1':'0')}catch{}
   manual=false;
   retries=0;
+  waitingGesture=false;
   if(enabled){
-   watchdog=setInterval(monitor,5000);
-   start();
+   if(watchdog==null)watchdog=setInterval(monitor,5000);
+   start(true);
   }else{
    clearInterval(watchdog);
+   watchdog=undefined;
    stop();
   }
   onChange();
@@ -172,7 +186,8 @@ export function createBackgroundAudio(onChange,lockPlayer){
   if(manual)return '已手动暂停，可从锁屏继续或重新开启';
   if(interrupted())return '系统音频中断，等待恢复';
   if(starting)return '正在启动…';
+  if(waitingGesture)return '已开启，轻触任意页面即可恢复播放';
   return active()?'静音音频循环中':'音频已中断，视频结束后轻触页面恢复';
  }
- return {toggle,active,describe,enabled:()=>enabled};
+ return {toggle,restore,active,describe,enabled:()=>enabled};
 }
