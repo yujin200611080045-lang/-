@@ -1,14 +1,15 @@
 import {mountPetMediaZoom} from './phone-pet-media-zoom.mjs?v=1';
-import {petVideoActions} from './phone-pet-video-prompts.mjs?v=8';
-import {mountPetVideos} from './phone-pet-video-ui.mjs?v=12';
+import {petVideoActions} from './phone-pet-video-prompts.mjs?v=9';
+import {isPetSleeping,setPetSleeping,petRestClip,petActionAvailable,petSleepAfter,sleepFrameTime} from './phone-pet-sleep.mjs?v=1';
+import {mountPetVideos} from './phone-pet-video-ui.mjs?v=13';
 import {adopt,adoptLocal,careContext,feed,finishJob,homePortraitPrompt,jobs,localModelRow,localPetModel,localPetModels,nextFeed,petHomePresets,petHomeScene,petHomeStyle,petHomeVersions,pets,portraitPrompt,previousPetHomeScene,reframePetHome,savePetHomeScene,savePortrait,selectPetHome,selectPetHomeVersion,stage,startJob} from './phone-couple-pets.mjs?v=5';
 // The living corner uses only one muted, locally saved idle clip. Freeze it off screen.
-function mountLivingClip(root,service,scope,pet,age,sceneKey,action='idle',onEnd){
+function mountLivingClip(root,service,scope,pet,age,sceneKey,action='idle',onEnd,onError,freeze=false){
  let disposed=false,url=null,video=null,visible=typeof IntersectionObserver==='undefined',intersection=null;
  const observer=new MutationObserver(()=>{if(!root.isConnected)dispose()});
  observer.observe(document.body,{childList:true,subtree:true});
  const update=()=>{
-  if(!video||disposed)return;
+  if(!video||disposed||freeze||video.ended)return;
   if(visible&&!document.hidden)video.play().catch(()=>{});else video.pause();
  };
  const dispose=()=>{
@@ -24,13 +25,19 @@ function mountLivingClip(root,service,scope,pet,age,sceneKey,action='idle',onEnd
  document.addEventListener('visibilitychange',update);
  void service.get(scope,pet.id,age,action,sceneKey).then(clip=>{
   if(disposed||!root.isConnected)return;
-  if(!clip?.blob){onEnd?.();return}
+  if(!clip?.blob){onError?.();return}
   url=URL.createObjectURL(clip.blob);
-  video=document.createElement('video');video.className='bePetLivingVideo';video.muted=true;video.defaultMuted=true;video.playsInline=true;video.loop=action==='idle';video.preload='metadata';video.hidden=true;
+  video=document.createElement('video');video.className='bePetLivingVideo';video.muted=true;video.defaultMuted=true;video.playsInline=true;video.loop=action==='idle'||action==='sleep_idle';video.preload=freeze?'auto':'metadata';video.hidden=true;
   video.setAttribute('muted','');video.setAttribute('playsinline','');video.setAttribute('aria-label',pet.name+'的生活视频');
-  video.onplaying=()=>{if(video){video.hidden=false;root.dispatchEvent(new Event('be-pet-media-change'))}};video.onended=()=>{if(!disposed)onEnd?.()};video.onerror=()=>{if(video){video.hidden=true;root.dispatchEvent(new Event('be-pet-media-change'))}if(!disposed)onEnd?.()};
+  const reveal=()=>{if(!disposed&&video){video.hidden=false;root.dispatchEvent(new Event('be-pet-media-change'))}};
+  const fail=()=>{if(!disposed){if(video){video.hidden=true;root.dispatchEvent(new Event('be-pet-media-change'))}onError?.()}};
+  video.onplaying=reveal;video.onended=()=>{if(!disposed)onEnd?.()};video.onerror=fail;
+  if(freeze){
+   video.onloadeddata=()=>{try{const time=sleepFrameTime(video.duration);if(Math.abs(video.currentTime-time)<.001)reveal();else video.currentTime=time}catch{fail()}};
+   video.onseeked=reveal;
+  }
   video.src=url;root.append(video);update();
- }).catch(()=>{if(!disposed&&root.isConnected)onEnd?.()});
+ }).catch(()=>{if(!disposed&&root.isConnected)onError?.()});
  return dispose;
 }
 const stageNames=['幼崽','少年','成年'];
@@ -117,34 +124,64 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    const shown=[age,1,0].find(k=>k<=age&&p.photos?.[k]);
    const sceneAge=homeMode?age:shown,sceneKey=homeMode?room?.key:undefined;
    const canPlay=!!(hero&&(homeMode?room:shown!==undefined));
-   let playbackVersion=0,quick=null,panelActive=!!videoState.open;
-   const playSaved=(action='idle')=>{
+   let playbackVersion=0,refreshVersion=0,quick=null,panelActive=!!videoState.open,availableKeys=[],playing=null;
+   const sleepKey=videoService.taskKey(scopeKey,p.id,sceneAge,'sleep',sceneKey);
+   const has=id=>availableKeys.includes(videoService.taskKey(scopeKey,p.id,sceneAge,id,sceneKey));
+   let sleeping=isPetSleeping(sleepKey);
+   const setSleep=value=>{sleeping=value;setPetSleeping(sleepKey,value)};
+   const drawQuick=()=>{
+    if(!hero?.isConnected||!canPlay)return;
+    quick?.remove();quick=null;
+    const available=petVideoActions(sceneAge,p).filter(a=>a.group!=='extra'&&petActionAvailable(a.id,sleeping)&&has(a.id));
+    if(!available.length&&!sleeping)return;
+    quick=document.createElement('div');quick.className='bePetLiveActions';quick.hidden=panelActive;
+    quick.innerHTML=(sleeping?'<small class="bePetSleepStatus">正在睡觉</small>':'')+available.map(a=>'<button type="button" data-pet-live-action="'+a.id+'" '+(playing?'disabled':'')+' aria-pressed="'+(playing===a.id)+'">'+esc(a.id==='name_call'?'叫 '+p.name:a.id==='wake_call'?'叫它过来':a.label)+'</button>').join('')+
+     (sleeping&&!has('wake_call')?'<small class="bePetSleepStatus">保存「睡着时叫过来」后即可唤醒。</small><button type="button" data-pet-reset-sleep>切回待机画面</button>':'');
+    hero.after(quick);
+    for(const b of quick.querySelectorAll('[data-pet-live-action]'))b.onclick=()=>{if(!busy&&!playing&&!panelActive)playSaved(b.dataset.petLiveAction)};
+    const reset=quick.querySelector('[data-pet-reset-sleep]');if(reset)reset.onclick=()=>{if(!busy&&!playing){setSleep(false);rest()}};
+   };
+   const rest=()=>{
+    if(sleeping&&!has('sleep'))setSleep(false);
+    const resting=petRestClip(sleeping,has);
+    playSaved(resting.action,resting.freeze,true);
+   };
+   const playSaved=(action,freeze=false,resting=false)=>{
     if(!hero?.isConnected||!canPlay||panelActive)return;
-    disposeMedia();disposeMedia=()=>{};
-    const serial=++playbackVersion;
-    disposeMedia=mountLivingClip(hero,videoService,scopeKey,p,sceneAge,sceneKey,action,action==='idle'?null:()=>{if(hero.isConnected&&serial===playbackVersion)playSaved()});
-    for(const b of quick?.querySelectorAll('button')||[])b.setAttribute('aria-pressed',String(b.dataset.petLiveAction===action));
+    disposeMedia();disposeMedia=()=>{};const serial=++playbackVersion;
+    playing=resting?null:action;drawQuick();
+    if(!has(action))return;
+    const current=()=>hero.isConnected&&serial===playbackVersion;
+    const onEnd=()=>{
+     if(!current()||resting)return;
+     const after=petSleepAfter(action,sleeping);
+     if(after!==sleeping)setSleep(after);
+     playing=null;
+     if(action==='sleep'&&!has('sleep_idle')){drawQuick();return} // Keep the actual final sleeping frame.
+     rest();
+    };
+    const onError=()=>{
+     if(!current())return;
+     playing=null;drawQuick();
+     if(!resting)rest();
+     else if(action==='sleep_idle'&&has('sleep'))playSaved('sleep',true,true);
+     else if(freeze){setSleep(false);rest()}
+    };
+    disposeMedia=mountLivingClip(hero,videoService,scopeKey,p,sceneAge,sceneKey,action,onEnd,onError,freeze);
    };
    refreshMedia=()=>{
     if(!hero?.isConnected||!canPlay)return;
-    playSaved();
-    const serial=playbackVersion;
+    const serial=++refreshVersion;
     void videoService.keys().then(keys=>{
-     if(!hero.isConnected||serial!==playbackVersion)return;
-     const available=petVideoActions(sceneAge,p).filter(a=>a.id!=='idle'&&a.group!=='extra'&&keys.includes(videoService.taskKey(scopeKey,p.id,sceneAge,a.id,sceneKey)));
-     quick?.remove();quick=null;
-     if(!available.length)return;
-     quick=document.createElement('div');quick.className='bePetLiveActions';quick.hidden=panelActive;
-     quick.innerHTML=available.map(a=>'<button type="button" data-pet-live-action="'+a.id+'" aria-pressed="false">'+esc(a.label)+'</button>').join('');
-     hero.after(quick);
-     for(const b of quick.querySelectorAll('button'))b.onclick=()=>{if(!busy)playSaved(b.dataset.petLiveAction)};
+     if(!hero.isConnected||serial!==refreshVersion)return;
+     availableKeys=keys;if(panelActive){drawQuick();return}rest();
     }).catch(()=>{});
    };
    refreshMedia();
    const videoRoot=document.createElement('div');videoRoot.className='bePetVideoRoot';body.append(videoRoot);disposeVideos=mountPetVideos(videoRoot,{pet:p,age,service:videoService,scope:scopeKey,esc,state:videoState,openSettings:openVideoSettings,context:homeMode?'home:'+style+':'+(room?.id||'missing'):'original',referenceForAge:a=>homeMode?petHomeScene(p,a,style):{photo:p.photos?.[a],key:null,label:'原场景'},onSaved:refreshMedia,onPanelActive:open=>{
     if(panelActive===open)return;
     panelActive=open;if(quick)quick.hidden=open;
-    if(open){playbackVersion++;disposeMedia();disposeMedia=()=>{}}
+    if(open){playbackVersion++;playing=null;disposeMedia();disposeMedia=()=>{}}
     else refreshMedia();
    }})}
   const bind=(selector,callback)=>body.querySelector(selector)?.addEventListener('click',callback);

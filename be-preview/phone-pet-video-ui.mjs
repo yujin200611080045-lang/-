@@ -1,11 +1,13 @@
 import {mountPetMediaZoom} from './phone-pet-media-zoom.mjs?v=1';
-import {DEFAULT_PET_HAND_APPEARANCE,PET_HAND_APPEARANCE_LIMIT,petVideoActions,petVideoGroups,petVideoPrompt,petVideoStages,updatePetHandAppearancePrompt} from './phone-pet-video-prompts.mjs?v=8';
+import {extractSleepFrame} from './phone-pet-sleep.mjs?v=1';
+import {needsSleepingReference,DEFAULT_PET_HAND_APPEARANCE,PET_HAND_APPEARANCE_LIMIT,petVideoActions,petVideoGroups,petVideoPrompt,petVideoStages,updatePetHandAppearancePrompt} from './phone-pet-video-prompts.mjs?v=9';
 // Explain the current block without releasing the task lock or submitting another job.
-export function petVideoGate({working,job,ref,readiness,homeMode,stageLabel,selectedAge,currentAge}){
+export function petVideoGate({working,job,ref,readiness,homeMode,stageLabel,selectedAge,currentAge,sleepRequired=false,hasSleep=false}){
  if(working)return {kind:'working',label:'处理中…',reason:'正在处理视频，请稍候。'};
  if(job?.status==='completed')return {kind:'save',label:'保存上一段已生成视频',reason:'上一段视频已生成，但尚未保存到本机。点保存直接取回原视频，成功后即可生成下一段，无需重新生成。'};
  if(job)return {kind:'pending',label:job.id||job.resultUrl?'查询上一段任务':'核对上一段任务',reason:'上一段任务尚未确认结束，先查询或核对结果，避免重复扣费。'};
  if(!ref)return {kind:'reference',label:'准备参考照',reason:selectedAge>currentAge?'宠物还未成长到'+stageLabel+'阶段，请选择已有照片的阶段。':'请先确认'+stageLabel+(homeMode?'的居家参考照，也可切换原场景使用已有照片。':'的参考照片。')};
+ if(sleepRequired&&!hasSleep)return {kind:'sleep-reference',label:'先准备睡觉视频',reason:'先生成并保存同一房间、同一成长阶段的「睡觉」视频。这段动作会使用睡觉视频末帧，不会从正坐照片开始。'};
  if(!readiness?.ready)return {kind:'settings',label:'配置视频接口',reason:readiness?.reason||'请先启用并保存视频接口。'};
  return {kind:'generate',label:'生成这一段',reason:''};
 }
@@ -38,9 +40,10 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
   const sceneKey=scene?.key??(context.startsWith('home:')?'unavailable:'+context:undefined);
   const key=id=>service.taskKey(scope,pet.id,state.age,id,sceneKey);
   const has=id=>keys.includes(key(id));
+  const sleepRequired=needsSleepingReference(a.id);let sleepPhoto=null,preparing=false;
   const readyCount=petVideoActions(state.age,pet).filter(x=>has(x.id)).length;
-  const getGate=()=>petVideoGate({working:service.busy(),job:service.pending(),ref,readiness:service.readiness(),homeMode:context.startsWith('home:'),stageLabel:petVideoStages[state.age],selectedAge:state.age,currentAge:age});
-  const gate=getGate(),confirming=gate.kind==='generate'&&state.confirmKey===key(a.id);
+  const getGate=()=>petVideoGate({working:service.busy()||preparing,job:service.pending(),ref,readiness:service.readiness(),homeMode:context.startsWith('home:'),stageLabel:petVideoStages[state.age],selectedAge:state.age,currentAge:age,sleepRequired,hasSleep:has('sleep')});
+  const gate=getGate(),confirming=!sleepRequired&&gate.kind==='generate'&&state.confirmKey===key(a.id);
   const primaryLabel=gate.kind==='generate'?(has(a.id)?'重新生成':'生成这一段'):gate.label;
   const same=job?.clipKey===key(a.id);
   const pendingLabel=job?(job.scope===scope&&job.petId===pet.id?petVideoStages[job.age]+' · '+(petVideoActions(job.age,pet).find(x=>x.id===job.action)?.label||job.action)+(job.sceneLabel?' · '+job.sceneLabel:' · 原场景'):'另一只宠物的视频'):'';
@@ -48,9 +51,10 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
    (has(a.id)?'<div class="bePetMediaFrame bePetVideoFrame"><video class="bePetVideo" data-video-preview controls playsinline webkit-playsinline muted '+(a.loop?'loop':'')+' preload="metadata"></video></div>':'')+
    '<details class="bePetVideoPrompt" data-hand-appearance-panel '+(state.handOpen?'open':'')+'><summary>手与前臂外观</summary><textarea data-hand-appearance rows="4" maxlength="'+PET_HAND_APPEARANCE_LIMIT+'" aria-label="手与前臂外观提示词">'+esc(service.getHandAppearance())+'</textarea><div><button type="button" data-hand-appearance-save>保存外观</button> <button type="button" data-hand-appearance-reset>恢复预设</button></div><p class="bePetSceneCaption" data-hand-appearance-status role="status">应用于之后所有露手互动</p></details>'+
    '<details class="bePetVideoPrompt"><summary>视频提示词</summary><textarea data-video-prompt rows="6">'+esc(state.prompt??promptFor(state.age,a.id))+'</textarea><button type="button" data-video-reset>恢复默认</button></details>'+
+   (sleepRequired?'<p class="bePetSceneCaption">起始画面来自已保存的睡觉视频末帧，生成前会显示实际睡姿供确认。</p>':'')+
    (gate.reason?'<p class="bePetSceneCaption" data-video-gate-reason role="status">'+esc(gate.reason)+'</p>':'')+
    '<button type="button" data-video-generate '+(gate.kind==='working'?'disabled':'')+'>'+esc(primaryLabel)+'</button>'+
-   '<div data-video-confirm-box '+(confirming?'':'hidden')+'><p>确认只生成「'+esc(petVideoStages[state.age]+' · '+a.label)+'」这一段？可能消耗视频接口额度。</p><button type="button" data-video-confirm>确认生成</button> <button type="button" data-video-cancel>取消</button></div>'+
+   '<div data-video-confirm-box '+(confirming?'':'hidden')+'><p>确认只生成「'+esc(petVideoStages[state.age]+' · '+a.label)+'」这一段？可能消耗视频接口额度。</p>'+(sleepRequired?'<img data-video-sleep-photo hidden alt="睡姿参考帧" style="max-width:100%;max-height:220px;object-fit:contain" />':'')+'<button type="button" data-video-confirm>确认生成</button> <button type="button" data-video-cancel>取消</button></div>'+
    (job?'<div class="bePetVideoJob" data-video-job><p>'+esc(pendingLabel)+' · '+(working?'处理中…':job.status==='completed'?'已生成 · 待保存':job.id?'待查询':'提交状态未确认')+'</p>'+(job.id?'<small>任务编号：'+esc(job.id)+'</small>':'')+(job.status==='completed'&&job.resultUrl?'<button type="button" data-video-pending-preview>本页预览</button><div class="bePetMediaFrame bePetVideoFrame"><video class="bePetVideo" data-video-remote controls playsinline webkit-playsinline muted preload="none" hidden></video></div>':'')+(job.status==='completed'?'<p>可在本页预览或重新保存，不需要跳转 Safari。也可导入已有视频。</p><label>导入已生成的视频<input data-video-import type="file" accept="video/*,.mp4,.mov" '+(working?'disabled':'')+'></label>':'')+'<div><button type="button" data-video-query '+(working||(!job.id&&!job.resultUrl)?'disabled':'')+'>'+(job.status==='completed'?'重新获取并保存':'查询结果')+'</button>'+(!job.id&&!job.resultUrl?'<button type="button" data-video-recover '+(working?'disabled':'')+'>补录任务编号</button>':'')+'<button type="button" data-video-abandon '+(working?'disabled':'')+'>解除任务锁</button></div></div>':'')+
    '<p data-video-status role="status">'+esc(message)+'</p></div></details>';
   if(typeof ref==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(ref)){
@@ -99,16 +103,31 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
     const queued=service.pending();
     if(queued&&(queued.id||queued.resultUrl)){void task(()=>service.resume());return}
     root.querySelector('[data-video-job]')?.scrollIntoView({block:'center',behavior:'smooth'});
-   }else if(blocking.kind==='settings')openSettings?.();
+   }else if(blocking.kind==='sleep-reference'){state.action='sleep';state.prompt=null;state.open=true;void render(blocking.reason)}else if(blocking.kind==='settings')openSettings?.();
    else if(blocking.kind==='reference'){
     if(state.age>age){state.age=age;state.action='idle';state.prompt=null;void render(blocking.reason);return}
     const parent=root.parentElement,selector=context.startsWith('home:')?'[data-pet-home-confirm],[data-pet-home-generate],[data-pet-grow],[data-pet-location="original"]':'[data-pet-grow],[data-pet-location="home"]';
     const anchor=parent?.querySelector(selector);if(anchor){const details=anchor.closest('details');if(details)details.open=true;anchor.scrollIntoView({block:'center',behavior:'smooth'})}
    }
   };
-  bind('[data-video-generate]',()=>{
+  bind('[data-video-generate]',async()=>{
    const current=getGate();
    if(current.kind!=='generate'){showBlocker(current);return}
+   if(sleepRequired){
+    preparing=true;state.confirmKey=null;
+    const status=root.querySelector('[data-video-status]'),button=root.querySelector('[data-video-generate]');
+    button.disabled=true;status.textContent='正在本机提取睡觉视频末帧…';
+    try{
+     const clip=await service.get(scope,pet.id,state.age,'sleep',sceneKey);
+     sleepPhoto=await extractSleepFrame(clip?.blob);
+     if(closed||token!==serial||!root.isConnected||!panel.open)return;
+     const image=root.querySelector('[data-video-sleep-photo]');image.src=sleepPhoto;image.hidden=false;
+     status.textContent='请确认它确实已经在窝里睡着，再确认生成。';
+    }catch(e){sleepPhoto=null;if(!closed&&token===serial)status.textContent=e.message;return}
+    finally{preparing=false;if(!closed&&token===serial)button.disabled=false}
+   }
+   if(closed||token!==serial||!root.isConnected||(sleepRequired&&!panel.open))return;
+   const refreshed=getGate();if(refreshed.kind!=='generate'){showBlocker(refreshed);return}
    state.confirmKey=key(a.id);
    root.querySelector('[data-video-confirm-box]').hidden=false;
    root.querySelector('[data-video-confirm-box]').scrollIntoView({block:'nearest',behavior:'smooth'});
@@ -117,11 +136,11 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
   bind('[data-video-confirm]',()=>{
    const current=getGate();
    if(current.kind!=='generate'){showBlocker(current);return}
-   if(state.confirmKey!==key(a.id))return;
+   if(state.confirmKey!==key(a.id)||sleepRequired&&!sleepPhoto)return;
    const prompt=root.querySelector('[data-video-prompt]').value;
    if(!prompt.trim()){root.querySelector('[data-video-status]').textContent='请输入视频提示词。';return}
    state.confirmKey=null;root.querySelector('[data-video-confirm-box]').hidden=true;
-   void task(()=>service.generate({scope,petId:pet.id,age:state.age,action:a.id,photo:ref,prompt,loop:a.loop,sceneKey:scene?.key,sceneLabel:scene?.label}));
+   void task(()=>service.generate({scope,petId:pet.id,age:state.age,action:a.id,photo:sleepRequired?sleepPhoto:ref,prompt,loop:a.loop,sceneKey:scene?.key,sceneLabel:scene?.label}));
   });
   bind('[data-video-pending-preview]',()=>{
    const video=root.querySelector('[data-video-remote]');if(!video||!job?.resultUrl)return;

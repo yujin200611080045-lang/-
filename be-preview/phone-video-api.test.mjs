@@ -16,7 +16,7 @@ const task={scope:'pair',petId:'pet',age:0,action:'idle',photo,prompt:'同一只
 const json=x=>Response.json(x);
 const video=()=>new Response(new Blob(['mp4'],{type:'video/mp4'}));
 test('daily and first-person templates are available at every age',()=>{
- assert.deepEqual([0,1,2].map(a=>petVideoActions(a).length),[9,11,12]);
+ assert.deepEqual([0,1,2].map(a=>petVideoActions(a).length),[12,14,15]);
  for(const age of [0,1,2])for(const action of petVideoActions(age)){
   const p=petVideoPrompt({name:'星星',species:'银狐',features:'左耳黑色'},age,action.id);
   assert.match(p,/银狐/);assert.match(p,/左耳黑色/);assert.match(p,/固定机位/);assert.match(p,/不长大/);
@@ -188,11 +188,11 @@ test('first-person prompts distinguish daily care from hands and toys',()=>{
  const p={name:'团团',species:'边牧',features:'鼻尖白斑'};
  for(const age of [0,1,2]){
   const actions=petVideoActions(age,p);
-  assert.deepEqual(actions.filter(a=>a.group==='interactive').map(a=>a.id),['observe','pet','belly','hand','play','happy']);
-  assert.deepEqual(actions.filter(a=>a.group==='daily').map(a=>a.id),['idle','eat','sleep','drink']);
+  assert.deepEqual(actions.filter(a=>a.group==='interactive').map(a=>a.id),['observe','name_call','wake_call','pet','belly','hand','play','happy']);
+  assert.deepEqual(actions.filter(a=>a.group==='daily').map(a=>a.id),['idle','eat','sleep','sleep_idle','drink']);
   for(const action of actions){
    const prompt=petVideoPrompt(p,age,action.id,'木质窗边');
-   assert.match(prompt,/镜头就是我的眼睛/);assert.match(prompt,action.loop?/保持参考图原本的姿势和视线/:/初始尽量正面/);assert.match(prompt,/固定机位/);assert.match(prompt,/鼻尖白斑/);
+   assert.match(prompt,/镜头就是我的眼睛/);assert.match(prompt,action.loop?/保持参考图原本的姿势和视线/:action.id==='wake_call'?/第一帧已经在窝里睡着/:/初始尽量正面/);assert.match(prompt,/固定机位/);assert.match(prompt,/鼻尖白斑/);
    assert.match(prompt,/固定家具、窝、碗/);
    if(action.prop)assert.match(prompt,/我的一只自然真实的手/);
    else assert.match(prompt,/无人类手部/);

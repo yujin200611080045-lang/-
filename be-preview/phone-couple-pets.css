@@ -130,3 +130,4 @@
 #shell .bePetPage .bePetMediaFrame>.bePetZoomPlayback{left:12px}
 #shell .bePetPage .bePetMediaFrame>.bePetZoomReset[hidden],
 #shell .bePetPage .bePetMediaFrame>.bePetZoomPlayback[hidden]{display:none}
+#shell .bePetPage .bePetSleepStatus{flex-basis:100%;text-align:center;opacity:.72;font-size:.72rem;font-weight:400;margin:2px 0}
