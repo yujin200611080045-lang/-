@@ -1,0 +1,93 @@
+// Scoped shared-space activity. Events are committed with the changed record;
+// no private data is sent to a notification provider by this module.
+const text=(x,n)=>typeof x==='string'?x.trim().slice(0,n):'';
+const dateOK=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
+const imageOK=x=>typeof x==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(x);
+export function activities(s){return (Array.isArray(s?.activities)?s.activities:[]).filter(x=>x?.id&&x.actor==='assistant')}
+export function unread(s){return activities(s).filter(x=>!x.readAt).length}
+export function notice(s,{id,kind,section,recordId,time,label}){
+ if(!id||activities(s).some(x=>x.id===id))return s;
+ const row={id,actor:'assistant',kind,section,recordId,time,label:text(label,100),readAt:null};
+ return {...s,activities:[...activities(s),row]};
+}
+export function readActivities(s,time){return {...s,activities:activities(s).map(x=>x.readAt?x:{...x,readAt:time})}}
+export function posts(s){return (Array.isArray(s?.posts)?s.posts:[]).filter(x=>x?.id&&['user','assistant'].includes(x.actor))}
+export function putPost(s,{id,actor,caption,photo,imagePrompt,time,recordId}){
+ if(s?.status!=='active'||!['user','assistant'].includes(actor))return null;
+ const rows=posts(s),old=recordId?rows.find(x=>x.id===recordId&&x.actor===actor):null;
+ if(recordId&&!old)return null;
+ const next={...(old||{}),id:old?.id||id,actor,time:old?.time||time,caption:text(caption,1200),photo:imageOK(photo)?photo:old?.photo||'',imagePrompt:text(imagePrompt,1200)||old?.imagePrompt||'',updatedAt:time};
+ if(!next.id||(!next.caption&&!next.photo&&!next.imagePrompt))return null;
+ if(old&&next.caption===old.caption&&next.photo===old.photo&&next.imagePrompt===old.imagePrompt)return null;
+ return {space:{...s,posts:old?rows.map(x=>x.id===old.id?next:x):[...rows,next]},post:next,edit:!!old};
+}
+export function validateAction(x){
+ if(!x||typeof x!=='object'||Array.isArray(x))return null;
+ const type=x.type,caption=text(x.caption,1200),imagePrompt=text(x.imagePrompt,1200),id=text(x.id,180),title=text(x.title,60),date=x.date;
+ if(type==='meal'&&caption)return {type,caption,imagePrompt};
+ if(type==='post'&&(caption||imagePrompt))return {type,caption,imagePrompt};
+ if(type==='edit-post'&&id&&caption)return {type,id,caption};
+ if(type==='edit-meal'&&id&&caption)return {type,id,caption};
+ if(type==='add-date'&&title&&dateOK(date))return {type,title,date,yearly:x.yearly===true};
+ if(type==='edit-date'&&id&&title&&dateOK(date))return {type,id,title,date,yearly:x.yearly===true};
+ if(['role-birthday','anniversary'].includes(type)&&dateOK(date))return {type,date};
+ return null;
+}
+export function parseSpaceAction(reply,allow=true){
+ const raw=String(reply??''),hits=[...raw.matchAll(/\[\[COUPLE_ACTION:([\s\S]*?)\]\]/g)],content=raw.replace(/\[\[COUPLE_ACTION:[\s\S]*?\]\]/g,'').replace(/\[\[COUPLE_ACTION(?::[\s\S]*)?$/g,'').trim();
+ let action=null;if(allow&&hits.length===1)try{action=validateAction(JSON.parse(hits[0][1]))}catch{}
+ return {content,action,count:hits.length};
+}
+export function applyAction(s,action,{id,time,day,putMeal}){
+ if(s?.status!=='active'||!action)return null;
+ let next=s,kind,section,recordId,label,photoJob;
+ const a=validateAction(action);if(!a)return null;
+ if(a.type==='meal'){
+  const r=putMeal(s.mealBook,{day,actor:'assistant',meal:'other',entry:{caption:a.caption,imagePrompt:a.imagePrompt,source:'role-text'},today:day,now:time});
+  next={...s,mealBook:r.book};kind='meal-shared';section='meals';recordId=r.recordKey;label='分享了一份餐食';photoJob={section,recordId};
+ }else if(a.type==='edit-meal'){
+  const old=s.mealBook?.records?.[a.id];if(!old||a.id.split('|')[1]!=='assistant'||old.caption===a.caption)return null;
+  const [d,actor,meal]=a.id.split('|');
+  const r=putMeal(s.mealBook,{day:d,actor,meal,entry:{...old,caption:a.caption},recordKey:a.id,today:day,now:time});
+  next={...s,mealBook:r.book};kind='meal-edited';section='meals';recordId=a.id;label='编辑了餐桌留言';
+ }else if(a.type==='post'||a.type==='edit-post'){
+  const r=putPost(s,{id,actor:'assistant',caption:a.caption,imagePrompt:a.imagePrompt,time,recordId:a.type==='edit-post'?a.id:undefined});if(!r)return null;
+  next=r.space;kind=r.edit?'post-edited':'post-shared';section='daily';recordId=r.post.id;label=r.edit?'编辑了日常分享':'分享了新的日常';
+  if(!r.edit&&a.imagePrompt)photoJob={section,recordId};
+ }else if(a.type==='add-date'||a.type==='edit-date'){
+  const dates=Array.isArray(s.dates)?s.dates:[],old=a.type==='edit-date'?dates.find(x=>x.id===a.id):null;
+  if(a.type==='edit-date'&&!old)return null;
+  if(dates.some(x=>x.id!==old?.id&&x.title===a.title&&x.date===a.date)||old&&old.title===a.title&&old.date===a.date&&old.yearly===a.yearly)return null;
+  const row={...old,id:old?.id||id,title:a.title,date:a.date,yearly:a.yearly,updatedAt:time};
+  next={...s,datesUpdatedAt:time,dates:old?dates.map(x=>x.id===old.id?row:x):[...dates,row]};kind=old?'date-edited':'date-added';section='home';recordId=row.id;label=(old?'编辑了':'添加了')+'纪念日 · '+a.title;
+ }else if(a.type==='role-birthday'||a.type==='anniversary'){
+  if(a.date>day)return null;
+  if(a.type==='role-birthday'){if(s.birthdays?.role===a.date)return null;next={...s,datesUpdatedAt:time,birthdays:{...s.birthdays,role:a.date}};label='更新了自己的生日'}
+  else{if(s.startDate===a.date)return null;next={...s,datesUpdatedAt:time,startDate:a.date};label='更新了恋爱纪念日'}
+  kind='date-edited';section='home';recordId=a.type;
+ }
+ if(!kind)return null;
+ const eventId='couple:'+id;
+ return {space:notice(next,{id:eventId,kind,section,recordId,time,label}),eventId,photoJob};
+}
+export function memoryMaterials(s){
+ if(s?.status!=='active')return [];
+ const ds=[s.startDate&&'恋爱纪念日 '+s.startDate,s.birthdays?.role&&'本人生日 '+s.birthdays.role,s.birthdays?.mask&&'对方生日 '+s.birthdays.mask,...(Array.isArray(s.dates)?s.dates:[]).map(x=>x.title+' '+x.date)].filter(Boolean);
+ const out=ds.length?[{id:'couple-dates',text:'共同空间当前记录：'+ds.join('；'),basis:'情侣空间内双方共享的纪念日记录',kind:'subjective',time:s.datesUpdatedAt||s.openedAt}]:[];
+ return out.concat(posts(s).filter(p=>p.caption||p.photo).map(p=>({id:'couple-post:'+p.id,text:(p.actor==='assistant'?'本人':'对方')+'在情侣空间分享日常：'+(p.caption||'照片（未识别内容）'),basis:'实际保存的共享记录；自述不等于客观事实，不是当前正在发生的事',kind:'subjective',time:p.updatedAt||p.time})));
+}
+export function roleContext(s){
+ const dates=(Array.isArray(s?.dates)?s.dates:[]).slice(-15).map(x=>({id:x.id,title:x.title,date:x.date,yearly:x.yearly}));
+ const ownPosts=posts(s).filter(x=>x.actor==='assistant').slice(-8).map(x=>({id:x.id,caption:x.caption,time:x.time,photo:!!x.photo}));
+ const ownMeals=Object.entries(s?.mealBook?.records||{}).filter(([k])=>k.includes('|assistant|')).sort(([,a],[,b])=>String(a.time).localeCompare(String(b.time))).slice(-8).map(([id,x])=>({id,caption:x.caption,time:x.time}));
+ return JSON.stringify({anniversary:s?.startDate,birthdays:s?.birthdays,dates,ownPosts,ownMeals,recentDaily:memoryMaterials(s).slice(-8).map(x=>({text:x.text,time:x.time}))});
+}
+export const actionGuide='情侣空间里你和对方都可实际操作。可分享餐食、日常小事、喜欢或讨厌的东西、照片（写具体图像描述）、添加或编辑共同纪念日、更新自己的生日、修正双方已确认的恋爱纪念日、编辑自己过去的分享。操作 JSON 类型：meal 或 post（caption、可选 imagePrompt，meal 的照片描述必须对应实际餐食）；edit-post 或 edit-meal（id、caption）；add-date（title,date,yearly）；edit-date（id,title,date,yearly）；role-birthday（date）；anniversary（date，仅双方已确认修正时）。日期 YYYY-MM-DD。只使用实际存在的记录 ID，不替对方编辑分享，不为积分而分享，不重复相同内容，不随意改重要日期。没有想做的事就不操作。';
+export function parseDecision(raw){
+ let x;try{x=JSON.parse(String(raw).trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch{return null}
+ if(!x||typeof x!=='object'||!('action' in x))return null;
+ const action=x.action===null?null:validateAction(x.action);if(x.action!==null&&!action)return null;
+ // Autonomous checks are about daily life, not unsolicited revisions to shared dates.
+ const allowed=action&&!['anniversary','role-birthday','edit-date'].includes(action.type)?action:null;
+ return {action:allowed,minutes:Math.max(45,Math.min(240,Math.round(Number(x.nextCheckMinutes)||90)))};
+}
