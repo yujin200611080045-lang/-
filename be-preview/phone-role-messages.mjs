@@ -1,5 +1,5 @@
 import {createInitiative} from './phone-initiative.mjs?v=1';
-import {createBackgroundAudio} from './phone-background-audio.mjs?v=4';
+import {createBackgroundAudio} from './phone-background-audio.mjs?v=5';
 import {createLockPlayer} from './phone-lock-player.mjs?v=2';
 const deploySource='https://github.com/yujin200611080045-lang/be-role-messages-worker';
 const deployUrl='https://deploy.workers.cloudflare.com/?url='+encodeURIComponent(deploySource);
@@ -64,7 +64,7 @@ export function createRoleMessages({accountId,accept,onOpen}){
   initiative?.wake();
   refreshDialog?.();
   wake();
- },lockPlayer);
+ },lockPlayer,{storage:localStorage,preferenceKey:prefix+'silent-loop-enabled-v1',defaultEnabled:true});
  if(window.__beInitiative){
   initiative=createInitiative({prefix,api:window.__beInitiative,canRun:()=>!document.hidden||audio.active(),accept,notify:async(entry,id)=>{
    if(document.hidden){
@@ -273,7 +273,7 @@ export function createRoleMessages({accountId,accept,onOpen}){
    <button type="button" data-loop>开启静音循环</button>
    <p data-audio></p>
    <button type="button" data-lock-editor>美化锁屏陪伴栏</button>
-   <p>本次打开有效，音乐优先。视频中断后会尝试恢复，若未恢复请回到小手机轻触页面。锁屏后系统可能暂停计时，回到小手机会补收。本机模式需要保留网页。</p>
+   <p>进入小手机时自动恢复，手动关闭后保持关闭。音乐优先；若系统限制自动播放，轻触任意页面即可恢复。锁屏后系统可能暂停计时，回到小手机会补收。本机模式需要保留网页。</p>
    <button type="button" data-permission>允许本机通知</button>
    <p>离开小手机后收到的聊天回复，每个气泡各发一条系统通知。通知只显示角色名与条数。</p>
    <button type="button" data-local-test>15 秒后发送本机测试消息</button>
@@ -419,5 +419,5 @@ export function createRoleMessages({accountId,accept,onOpen}){
   void paint().catch(e=>{status.textContent=e.message});
  }
 
- return {schedule,wake,openSettings,disablePush,available,notifyChatReply};
+ return {schedule,wake,openSettings,disablePush,available,notifyChatReply,restoreAudio:audio.restore};
 }
