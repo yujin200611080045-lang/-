@@ -24,7 +24,11 @@ export function putPost(s,{id,actor,caption,photo,imagePrompt,time,recordId}){
 export function validateAction(x){
  if(!x||typeof x!=='object'||Array.isArray(x))return null;
  const type=x.type,caption=text(x.caption,1200),imagePrompt=text(x.imagePrompt,1200),id=text(x.id,180),title=text(x.title,60),date=x.date;
- if(type==='meal'&&caption)return {type,caption,imagePrompt};
+ if(type==='meal'&&caption){
+  const impression=x.impression,kind=impression?.kind,food=text(impression?.food,80),detail=text(impression?.detail,240),dish=text(x.food,80);
+  return {type,caption,imagePrompt,...(dish?{food:dish}:{}),...(['loved','disliked'].includes(kind)&&food&&detail?{impression:{kind,food,detail}}:{})};
+ }
+ if(type==='meal-impression'&&id&&['loved','disliked','want'].includes(x.kind)&&text(x.food,80)&&text(x.detail,240))return {type,id,kind:x.kind,food:text(x.food,80),detail:text(x.detail,240)};
  if(type==='post'&&(caption||imagePrompt))return {type,caption,imagePrompt};
  if(type==='edit-post'&&id&&caption)return {type,id,caption};
  if(type==='edit-meal'&&id&&caption)return {type,id,caption};
@@ -38,13 +42,17 @@ export function parseSpaceAction(reply,allow=true){
  let action=null;if(allow&&hits.length===1)try{action=validateAction(JSON.parse(hits[0][1]))}catch{}
  return {content,action,count:hits.length};
 }
-export function applyAction(s,action,{id,time,day,putMeal}){
+export function applyAction(s,action,{id,time,day,putMeal,putMealImpression,observedRecordId}){
  if(s?.status!=='active'||!action)return null;
  let next=s,kind,section,recordId,label,photoJob;
  const a=validateAction(action);if(!a)return null;
  if(a.type==='meal'){
-  const r=putMeal(s.mealBook,{day,actor:'assistant',meal:'other',entry:{caption:a.caption,imagePrompt:a.imagePrompt,source:'role-text'},today:day,now:time});
+  const r=putMeal(s.mealBook,{day,actor:'assistant',meal:'other',entry:{caption:a.caption,imagePrompt:a.imagePrompt,food:a.food||a.impression?.food,impression:a.impression,source:'role-text'},today:day,now:time});
   next={...s,mealBook:r.book};kind='meal-shared';section='meals';recordId=r.recordKey;label='分享了一份餐食';photoJob={section,recordId};
+ }else if(a.type==='meal-impression'){
+  const book=putMealImpression?.(s.mealBook,{recordId:a.id,impression:a,now:time,observedRecordId});
+  // This is a private cognitive impression, not a post or a notification.
+  return book?{space:{...s,mealBook:book},eventId:null}:null;
  }else if(a.type==='edit-meal'){
   const old=s.mealBook?.records?.[a.id];if(!old||a.id.split('|')[1]!=='assistant'||old.caption===a.caption)return null;
   const [d,actor,meal]=a.id.split('|');
@@ -82,7 +90,7 @@ export function roleContext(s){
  const ownMeals=Object.entries(s?.mealBook?.records||{}).filter(([k])=>k.includes('|assistant|')).sort(([,a],[,b])=>String(a.time).localeCompare(String(b.time))).slice(-8).map(([id,x])=>({id,caption:x.caption,time:x.time}));
  return JSON.stringify({anniversary:s?.startDate,birthdays:s?.birthdays,dates,ownPosts,ownMeals,recentDaily:memoryMaterials(s).slice(-8).map(x=>({text:x.text,time:x.time}))});
 }
-export const actionGuide='情侣空间里你和对方都可实际操作。可分享餐食、日常小事、喜欢或讨厌的东西、照片（写具体图像描述）、添加或编辑共同纪念日、更新自己的生日、修正双方已确认的恋爱纪念日、编辑自己过去的分享。操作 JSON 类型：meal 或 post（caption、可选 imagePrompt，meal 的照片描述必须对应实际餐食）；edit-post 或 edit-meal（id、caption）；add-date（title,date,yearly）；edit-date（id,title,date,yearly）；role-birthday（date）；anniversary（date，仅双方已确认修正时）。日期 YYYY-MM-DD。只使用实际存在的记录 ID，不替对方编辑分享，不为积分而分享，不重复相同内容，不随意改重要日期。没有想做的事就不操作。';
+export const actionGuide='情侣空间里你和对方都可实际操作。可分享餐食、日常小事、喜欢或讨厌的东西、照片（写具体图像描述）、添加或编辑共同纪念日、更新自己的生日、修正双方已确认的恋爱纪念日、编辑自己过去的分享。操作 JSON 类型：meal 或 post（caption、可选 imagePrompt，meal 可附 food 和 impression:{kind:loved 或 disliked,food,detail}，仅印象深刻才附加，图片描述必须对应实际餐食）；meal-impression（id,kind,food,detail，kind=loved/disliked 只用于本人分享，want 只用于对方分享；有文字或实际看过的图片依据且真的想尝试才记录；仅是主观印象，不是新的分享，无需通知，不得把想吃说成吃过）；edit-post 或 edit-meal（id、caption）；add-date（title,date,yearly）；edit-date（id,title,date,yearly）；role-birthday（date）；anniversary（date，仅双方已确认修正时）。日期 YYYY-MM-DD。只使用实际存在的记录 ID，不替对方编辑分享，不为积分而分享，不重复相同内容，不随意改重要日期。没有想做的事就不操作。';
 export function parseDecision(raw){
  let x;try{x=JSON.parse(String(raw).trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch{return null}
  if(!x||typeof x!=='object'||!('action' in x))return null;

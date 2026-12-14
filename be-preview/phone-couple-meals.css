@@ -225,3 +225,46 @@
 #shell .beCouplePage .beCoupleCategoryMenu .beCoupleMenuUtilities button{font-size:12px;min-height:44px;padding:0 10px;color:#ffffffb9;border-radius:16px;background:none}
 #shell .beCouplePage .beCoupleCategoryMenu .beCoupleMenuUtilities button[aria-current="page"]{color:#fff;background:none}
 #shell .beCouplePage .beCoupleCategoryMenu .beCoupleMenuUtilities button::before{display:none}
+
+/* Continuous date journal; fixed authorship rather than alternating by index. */
+#shell .beCouplePage[data-couple-section="meals"] .beMealWall{gap:6px}
+.beMealTimelineToolbar{position:sticky;top:max(42px,var(--be-safe-top,0px));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 44px 0 3px;min-height:42px;color:#fff}
+.beMealTimelineToolbar h2{font-size:15px;font-weight:400;letter-spacing:.1em;margin:0;white-space:nowrap;color:#ffffffd9}
+.beMealTimelineToolbar .beMealJournalTools{gap:1px}
+#shell .beCouplePage .beMealTimelineToolbar .beMealJournalControl{background:radial-gradient(ellipse,#24364a90,transparent 76%);min-height:42px;padding:0 6px;gap:4px;font-size:11px}
+#shell .beCouplePage .beMealTimelineToolbar [data-meal-search]{width:42px}
+.beMealTimeline{display:grid;gap:22px;min-width:0}
+.beMealDaySection{min-width:0;scroll-margin-top:102px;padding:7px 0 6px;display:grid;gap:10px}
+.beMealDaySection .beMealJournalDate{align-items:start;padding:0 3px}
+.beMealDaySection .beMealDateLabel{cursor:default;align-items:flex-end}
+.beMealDaySection .beMealDateNumerals{font-size:clamp(38px,11vw,49px)}
+.beMealDaySection:last-of-type{min-height:42vh;align-content:start}
+.beMealDaySection .beMealScrapbook,.beMealDaySection .beMealScrapbook[data-entries="single"],.beMealDaySection .beMealScrapbook[data-entries="many"]{grid-template-columns:repeat(2,minmax(0,1fr));gap:21px 13px;align-items:start;padding:12px 1px 20px;min-height:0}
+.beMealDaySection .beMealScrapbook[data-entries="empty"]{display:block;min-height:35px;padding:0 0 7px}
+.beMealQuietDay{display:block;color:#ffffff75;font-size:13px;padding-left:5px}
+.beMealDaySection .beMealScrapbook .beMealEntry[data-actor]{width:100%;max-width:none;justify-self:stretch;align-self:start;margin:0;gap:5px}
+.beMealDaySection .beMealScrapbook .beMealEntry[data-actor="assistant"]{grid-column:1}
+.beMealDaySection .beMealScrapbook .beMealEntry[data-actor="user"]{grid-column:2;margin-top:28px}
+.beMealDaySection .beMealScrapbook .beMealPhoto{max-height:235px}
+.beMealDaySection .beMealScrapbook .beMealCaption{position:relative;isolation:isolate;width:fit-content;max-width:100%;box-sizing:border-box;padding:9px 11px;border:0;border-radius:15px;background:linear-gradient(135deg,#38495e96,#53667b40);color:#fff;font-size:13px;line-height:1.6}
+.beMealDaySection .beMealEntry[data-actor="assistant"] .beMealCaption{justify-self:start;border-bottom-left-radius:4px}
+.beMealDaySection .beMealEntry[data-actor="user"] .beMealCaption{justify-self:end;border-bottom-right-radius:4px;background:linear-gradient(225deg,#38495e96,#53667b40)}
+.beMealDaySection .beMealCaption::after{content:"";position:absolute;bottom:0;left:-4px;width:9px;height:10px;background:#38495e80;clip-path:polygon(0 100%,100% 0,100% 100%);z-index:-1}
+.beMealDaySection .beMealEntry[data-actor="user"] .beMealCaption::after{left:auto;right:-4px;transform:scaleX(-1)}
+.beMealFood{font-size:11px;color:#ffffffc8;overflow-wrap:anywhere}
+.beMealDaySection .beMealEntry[data-actor="user"] .beMealFood{text-align:right}
+#shell .beCouplePage .beMealMore{justify-self:center;background:none;padding:12px 16px;color:#ffffffb4;font-size:12px}
+#shell dialog.beMealSearch{box-sizing:border-box;max-height:78dvh;width:min(94vw,420px);padding:18px;background:#172839e8;color:#fff;border:0;border-radius:22px;box-shadow:none}
+.beMealSearch header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.beMealSearch header h2{font-size:18px;font-weight:400;margin:0}
+#shell .beMealSearch header button{border:0;background:none;color:#fffc;font-size:24px;min-width:44px;min-height:44px}
+#shell .beMealSearch input{box-sizing:border-box;width:100%;background:#ffffff12;border:0;border-radius:15px;color:#fff;padding:12px;margin:4px 0 15px}
+.beMealSearchResults{display:grid;gap:16px;max-height:54dvh;overflow:auto}
+#shell .beMealSearch button.beMealSearchDay{display:grid;gap:9px;text-align:left;padding:7px 4px 12px;width:100%;background:none;color:#fff;border:0}
+.beMealSearchDate{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.beMealSearchDate strong{font-weight:400;font-size:15px}
+.beMealSearchDate small{font-size:11px;color:#ffffffa9}
+.beMealSearchPreviews{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.beMealSearchPreviews>span{display:grid;align-content:start;gap:5px;min-width:0}
+.beMealSearchPreviews img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+.beMealSearchPreviews small{color:#ffffffc5;font-size:11px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}

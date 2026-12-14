@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import * as space from './phone-couple-space.mjs';
 import * as meal from './phone-couple-meals.mjs';
 const day='2026-12-14',time=day+'T07:14:00.000Z',base={status:'active',startDate:'2026-12-13',openedAt:'2026-12-13T09:00:00Z',dates:[]},photo='data:image/png;base64,AAAA';
-const apply=(s,a,id='x',at=time)=>space.applyAction(s,a,{id,time:at,day,putMeal:meal.putMeal});
+const apply=(s,a,id='x',at=time)=>space.applyAction(s,a,{id,time:at,day,putMeal:meal.putMeal,putMealImpression:meal.putMealImpression});
 test('role may choose late meal share, unlimited times; mutual points remain once daily',()=>{
  const first=meal.putMeal(null,{day,actor:'user',entry:{photo},today:day,now:time}).book;
  const a=apply({...base,mealBook:first},{type:'meal',caption:'中午开会，刚才吃上这碗面。',imagePrompt:'面条'},'a');
@@ -141,4 +141,30 @@ test('autonomy integration persists lease first; abstains, commits only actual r
  assert.equal(await vm.runInContext('coupleAutoTick()',context),true);
  assert.equal(saved.length,5);assert.equal(notices.length,1);assert.equal(db.coupleSpaces[key].autonomy.nextCheckAt,now+900000);
  assert.equal(await vm.runInContext('coupleAutoTick()',context),false);
+ // Photo is observed in the existing autonomous request, not invented by text.
+ const photo='data:image/jpeg;base64,YQ==';
+ const shared=meal.putMeal(undefined,{day,actor:'user',meal:'other',entry:{photo},today:day,now:time});
+ db.coupleSpaces[key]={...db.coupleSpaces[key],mealBook:shared.book,autonomy:{enabled:true,nextCheckAt:now-1}};
+ context.result=JSON.stringify({action:{type:'meal-impression',id:shared.recordKey,kind:'want',food:'看起来像面',detail:'想尝一下'},nextCheckMinutes:60});
+ context.request=async(p,messages)=>{calls.push(messages);assert.equal(messages[1].content[1].type,'image_url');assert.equal(messages[1].content[1].image_url.url,photo);return context.result};
+ assert.equal(await vm.runInContext('coupleAutoTick()',context),true);
+ assert.match(meal.mealImpressionContext(db.coupleSpaces[key].mealBook),/想尝一下/);
+ assert.equal(notices.length,1);assert.equal(meal.mealPhotoObservation(db.coupleSpaces[key].mealBook,db.coupleSpaces[key].mealObserved),null);
+ // An image-incompatible endpoint falls back to text, never creating a photo-only wish.
+ const another=meal.putMeal(undefined,{day,actor:'user',meal:'other',entry:{photo:'data:image/jpeg;base64,Yg=='},today:day,now:time});
+ db.coupleSpaces[key]={...db.coupleSpaces[key],mealBook:another.book,mealObserved:{},autonomy:{enabled:true,nextCheckAt:now-1}};
+ let attempts=0;
+ context.request=async(p,messages)=>{attempts++;if(Array.isArray(messages[1].content))throw Object.assign(Error('HTTP 400 vision unsupported'),{httpStatus:400});return JSON.stringify({action:{type:'meal-impression',id:another.recordKey,kind:'want',food:'面',detail:'想吃'},nextCheckMinutes:90})};
+ assert.equal(await vm.runInContext('coupleAutoTick()',context),true);assert.equal(attempts,2);assert.equal(meal.mealImpressionMaterials(db.coupleSpaces[key].mealBook).length,0);
+ assert.ok(meal.mealPhotoObservation(db.coupleSpaces[key].mealBook,db.coupleSpaces[key].mealObserved));
+
+});
+
+test('private meal impression is role-authored and creates no share, notice or points',()=>{
+ const shared=meal.putMeal(undefined,{day,actor:'user',meal:'other',entry:{photo:'data:image/jpeg;base64,YQ==',food:'烤饼'},today:day,now:time});
+ const state={...base,mealBook:shared.book},result=apply(state,{type:'meal-impression',id:shared.recordKey,kind:'want',food:'烤饼',detail:'想尝尝'});
+ assert.ok(result);assert.equal(result.eventId,null);assert.equal(space.activities(result.space).length,0);
+ assert.equal(Object.keys(result.space.mealBook.records).length,1);assert.equal(meal.earnedMealPoints(result.space.mealBook),0);
+ assert.match(meal.mealImpressionContext(result.space.mealBook),/烤饼/);
+ assert.equal(apply(state,{type:'meal-impression',id:shared.recordKey,kind:'disliked',food:'烤饼',detail:'难吃'}),null);
 });
