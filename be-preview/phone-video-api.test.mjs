@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createVideoService,VIDEO_PROVIDERS} from './phone-video-api.mjs';
-import {petVideoActions,petVideoPrompt} from './phone-pet-video-prompts.mjs';
+import {isDogPet,petVideoActions,petVideoPrompt} from './phone-pet-video-prompts.mjs';
 const photo='data:image/jpeg;base64,YWJj';
 const make=({provider='dmx',fetcher,polls=2,config={}}={})=>{
  const values=new Map(),clips=new Map();
@@ -186,8 +186,8 @@ test('room video clips are isolated from original clips and other rooms',async()
 test('first-person prompts distinguish daily care from hands and toys',()=>{
  const p={name:'团团',species:'边牧',features:'鼻尖白斑'};
  for(const age of [0,1,2]){
-  const actions=petVideoActions(age);
-  assert.deepEqual(actions.filter(a=>a.group==='interactive').map(a=>a.id),['observe','pet','hand','play','happy']);
+  const actions=petVideoActions(age,p);
+  assert.deepEqual(actions.filter(a=>a.group==='interactive').map(a=>a.id),['observe','pet','belly','hand','play','happy']);
   assert.deepEqual(actions.filter(a=>a.group==='daily').map(a=>a.id),['idle','eat','sleep','drink']);
   for(const action of actions){
    const prompt=petVideoPrompt(p,age,action.id,'木质窗边');
@@ -199,5 +199,23 @@ test('first-person prompts distinguish daily care from hands and toys',()=>{
   assert.match(petVideoPrompt(p,age,'eat','木质窗边'),/原有的食盆/);
   assert.match(petVideoPrompt(p,age,'sleep','木质窗边'),/固定宠物窝/);
   assert.match(petVideoPrompt(p,age,'play','木质窗边'),/玩具/);
+ }
+});
+
+test('belly rub is a dog-specific voluntary first-person action across stages',()=>{
+ for(const species of ['边牧','金毛','萨摩耶','伯恩山','黑白色边境牧羊犬','Border Collie','Golden Retriever','小狗']){
+  const dog={species,name:'团团',features:'黑白毛色'};
+  assert.equal(isDogPet(dog),true,species);
+  for(const age of [0,1,2]){
+   const action=petVideoActions(age,dog).find(a=>a.id==='belly');
+   assert.equal(action.label,'摸摸肚皮');assert.equal(action.prop,'hand');assert.equal(action.loop,false);
+   const prompt=petVideoPrompt(dog,age,'belly','木质窗边');
+   for(const re of [/镜头就是我的眼睛/,/自愿放松地趴下/,/顺势自然侧躺或翻成仰卧/,/手腕和少量前臂/,/四肢和爪子数量正确/,/不强行翻身/,/固定机位/])assert.match(prompt,re);
+  }
+ }
+ for(const species of ['玉米蛇','短毛猫','虎皮鹦鹉','银狐','cat']){
+  const pet={species,name:'小可爱',features:'白色'};
+  assert.equal(isDogPet(pet),false);assert.equal(petVideoActions(0,pet).some(a=>a.id==='belly'),false);
+  assert.throws(()=>petVideoPrompt(pet,0,'belly'));
  }
 });

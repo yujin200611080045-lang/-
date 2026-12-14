@@ -1,5 +1,5 @@
-import {petVideoActions} from './phone-pet-video-prompts.mjs?v=3';
-import {mountPetVideos} from './phone-pet-video-ui.mjs?v=3';
+import {petVideoActions} from './phone-pet-video-prompts.mjs?v=4';
+import {mountPetVideos} from './phone-pet-video-ui.mjs?v=4';
 import {adopt,adoptLocal,careContext,feed,finishJob,homePortraitPrompt,jobs,localModelRow,localPetModel,localPetModels,nextFeed,petHomePresets,petHomeScene,petHomeStyle,petHomeVersions,pets,portraitPrompt,previousPetHomeScene,reframePetHome,savePetHomeScene,savePortrait,selectPetHome,selectPetHomeVersion,stage,startJob} from './phone-couple-pets.mjs?v=4';
 // The living corner uses only one muted, locally saved idle clip. Freeze it off screen.
 function mountLivingClip(root,service,scope,pet,age,sceneKey,action='idle',onEnd){
@@ -116,7 +116,7 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
     const serial=playbackVersion;
     void videoService.keys().then(keys=>{
      if(!hero.isConnected||serial!==playbackVersion)return;
-     const available=petVideoActions(sceneAge).filter(a=>a.id!=='idle'&&a.group!=='extra'&&keys.includes(videoService.taskKey(scopeKey,p.id,sceneAge,a.id,sceneKey)));
+     const available=petVideoActions(sceneAge,p).filter(a=>a.id!=='idle'&&a.group!=='extra'&&keys.includes(videoService.taskKey(scopeKey,p.id,sceneAge,a.id,sceneKey)));
      quick?.remove();quick=null;
      if(!available.length)return;
      quick=document.createElement('div');quick.className='bePetLiveActions';

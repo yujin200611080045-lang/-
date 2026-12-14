@@ -7,6 +7,7 @@ const actions=[
  ['drink','喝水','移动到画面内原有水碗或固定补水区，以该物种适合的方式自然饮水；若无需主动饮水则呈现其真实补水行为。',false,'daily'],
  ['observe','呼唤它','照料者从镜头位置轻声呼唤或发出熟悉的召唤声。宠物察觉后抬头看向我的眼睛、耳朵或头部自然转动，表现出好奇、辨认或信任，最后自然放松。不必生成声音。',false,'interactive'],
  ['pet','摸摸头','我的一只手从镜头下缘缓缓伸向宠物，宠物先看向手，再以符合物种和个体习惯的姿态接受轻柔抚摸、主动蹭手或安静观察；若不适合触摸则手停在安全距离，宠物自然回应。我的手随后退出画面。',false,'interactive',0,'hand'],
+ ['belly','摸摸肚皮','小狗先面对我，发现我伸出手后，自愿放松地趴下，前腿屈起，顺势自然侧躺或翻成仰卧，四只爪子自然微弯，露出柔软的肚皮。我的一只手带着手腕和少量前臂从画面下缘进入，等它主动露出肚皮后，手掌轻柔地来回揉摸胸口下方与肚皮，不用力按压。小狗舒展身体、眯眼、轻摇尾巴，表现舒适和信任，最后我的手缓慢离开，小狗继续放松躺着。保持头部与身体真实连接、四肢和爪子数量正确，手掌贴合毛发和身体轮廓，不穿模、不悬空、不强行翻身、不露出人脸、不变换镜头。',false,'interactive',0,'hand','dog'],
  ['hand','伸手逗它','我的一只放松的手从镜头近处缓慢进入画面，在合适安全距离停住。宠物好奇地看向手，轻轻嗅闻、探头或试探性靠近，然后我收回手，宠物看回我的眼睛；不强迫接触。',false,'interactive',0,'hand'],
  ['play','玩具互动','我从镜头下缘持适合该物种的安全小玩具轻轻移动，宠物跟随玩具观察、靠近、扑抓或作自然探索；玩具由我的手控制，从画面边缘进入和离开，不凭空出现、不强迫不适合玩具的物种玩耍。',false,'interactive',0,'toy'],
  ['happy','主动亲昵','宠物主动朝我的眼睛和镜头方向自然靠近，表现其物种特有的信任、期待或愉悦，例如蹭近、摇尾、露出放松姿态或安静停在安全距离；不要让动物冲出画面或遮住整张画面。',false,'interactive'],
@@ -15,14 +16,22 @@ const actions=[
  ['work','外出做任务','保持同一只成年动物的外观，在同一栖息环境内自然巡察、嗅闻或寻找安全的自然物件，像一次小小的探索任务，不穿制服、不使用人类工具。',false,'extra',2]
 ];
 export const petVideoGroups=[{id:'daily',label:'日常'},{id:'interactive',label:'第一人称互动'},{id:'extra',label:'其他'}];
-export function petVideoActions(age){
+// Free-form species names can be common breed names (e.g. 边牧 or Golden Retriever).
+// Local model metadata, when present, is the strongest signal.
+export function isDogPet(pet){
+ if(!pet)return false;
+ if(['shiba','husky','corgi','pug'].includes(pet.model))return true;
+ const species=String(pet.species||'').trim().toLowerCase();
+ return /犬|狗|边牧|金毛|柯基|哈士奇|萨摩耶|泰迪|比熊|博美|巴哥|雪纳瑞|西高地|伯恩山|拉布拉多|吉娃娃|约克夏|松狮|杜宾|罗威纳|阿拉斯加|蝴蝶犬|查理王|大丹|比格|巴吉度|法斗|英斗|德牧|喜乐蒂|澳牧|马尔济斯|史宾格|可卡|贵宾|杰克罗素|腊肠|灵缇|惠比特/.test(species)||/\b(dog|puppy|canine|canis lupus familiaris|collie|retriever|corgi|husky|shiba|akita|poodle|pug|samoyed|beagle|bulldog|terrier|dachshund|chihuahua|schnauzer|pomeranian|labrador|shepherd|rottweiler|doberman|maltese|spaniel|shi[h ]? tzu|whippet|greyhound|bichon|malamute|bernese|great dane)\b/i.test(species);
+}
+export function petVideoActions(age,pet){
  if(![0,1,2].includes(age))return [];
- return actions.filter(([, , , , , min=0])=>age>=min).map(([id,label,motion,loop,group,,prop])=>({id,label,motion,loop,group,prop}));
+ return actions.filter(([, , , , , min=0,,species])=>age>=min&&(!species||(species==='dog'&&isDogPet(pet)))).map(([id,label,motion,loop,group,,prop])=>({id,label,motion,loop,group,prop}));
 }
 export function petVideoPrompt(pet,age,actionId,room=null){
- const action=petVideoActions(age).find(a=>a.id===actionId);
+ const action=petVideoActions(age,pet).find(a=>a.id===actionId);
  if(!action)throw Error('此成长阶段没有该动作');
- const props=action.prop==='hand'?'允许且仅允许我的一只自然真实的手和少量前臂从镜头下缘进入，手指解剖正确，不出现脸、身体、其他人或多余的手。':action.prop==='toy'?'允许且仅允许我的一只自然真实的手和少量前臂及一个适宜的安全玩具从镜头边缘进入，不出现我的脸、身体、其他人或多余的手。':'照料者始终在镜头之外，无人类手部或身体。';
+ const props=action.prop==='hand'?'允许且仅允许我的一只自然真实的手和少量前臂从镜头下缘进入，连续显示手腕与一小段自然的袖口或前臂，手与胳膊连接自然，不是凭空出现的断手，手指解剖正确，不出现脸、身体、其他人或多余的手。':action.prop==='toy'?'允许且仅允许我的一只自然真实的手和少量前臂及一个适宜的安全玩具从镜头边缘进入，手腕与前臂连接自然，不出现我的脸、身体、其他人或多余的手。':'照料者始终在镜头之外，无人类手部或身体。';
  const pov='第一人称主观视角：镜头就是我的眼睛，我正面对着宠物，与宠物的视线高度相近，宠物看到的是我而不是一台相机。不是第三人称拍摄，不是自拍，不从侧面或俯视拍摄。初始尽量正面面向我、双眼或主要面部辨识特征清晰；不要改变参考图机位，若原图不是正面，让宠物自然转头面向我。';
  return '写实自然动物生活摄影，图生视频。参考图是同一只'+petVideoStages[age]+'阶段的'+pet.species+'「'+pet.name+'」，辨识特征：'+pet.features+'。严格保留参考图的面部或独特辨识部位、眼色、毛色/鳞片/羽毛花纹位置与左右方向、体型比例与年龄，不换物种、不换个体、不变形、不长大。'+pov+'保持原图的构图、栖息环境、自然光、色温，固定机位、固定焦距、无运镜、无切镜，尽量完整呈现身体。'+(room?'这是已确认的家中「'+room+'」布置，严禁改变房间、固定家具、窝、碗、窗户及地面，严禁切换到室外场景。摄像机始终能看到原有进食区和休息区；道具不能凭空出现、位置不能跳变。':'不得把原场景强行替换为室内；只使用参考图已有的安全设施。')+action.motion+(action.loop?' 开头与结尾构图和姿态尽量相同，适合平滑循环。':' 动作在本段内自然完成并保持稳定。')+' '+props+' 运动幅度适中，真实解剖和物种习性，只出现一只动物，无文字、无水印、无额外肢体。';
 }
