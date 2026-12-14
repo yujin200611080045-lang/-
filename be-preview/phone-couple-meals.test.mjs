@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages,selectMealHabitEvidence,MEAL_HABIT_QUERY,mealMemoryMaterials,mealCognitiveContext,fallbackContour,mealDailyProgress,mealDayEntries,mealChatContext,parseMealShareAction,mealJournalMarkup,mountMealWall,mealTimelineDays,mealSearchDays,mealEntryPositions,putMealImpression,mealImpressionMaterials,mealImpressionContext,mealPartnerReferences,mealPhotoObservation,markMealObserved} from './phone-couple-meals.mjs';
+import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages,selectMealHabitEvidence,MEAL_HABIT_QUERY,mealMemoryMaterials,mealCognitiveContext,fallbackContour,mealDailyProgress,mealDayEntries,mealChatContext,parseMealShareAction,mealJournalMarkup,mountMealWall,mealTimelineDays,mealSearchDays,mealEntryPositions,putMealImpression,mealImpressionMaterials,mealImpressionContext,mealPartnerReferences,mealPhotoObservation,markMealObserved,mealComicMarkup,mealCalendarDays,mealCalendarMarkup,mealMonthOffset,mealToolbarMarkup} from './phone-couple-meals.mjs';
 const today='2026-12-11',now=today+'T12:00:00Z',photo='data:image/jpeg;base64,YQ==';
 const add=(book,meal='breakfast',actor='user',day=today,entry={photo,caption:'餐桌日常'})=>putMeal(book,{day,actor,meal,entry,today,now});
 test('unlimited shares append, mutual reward once per day, edits and deletion cannot farm points',()=>{
@@ -193,7 +193,7 @@ test('photo retry updates the same record, keeps date and points, protects dupli
 });
 
 
-test('continuous date album orders days, uses real authorship columns and chronological rows, without horizontal paging',()=>{
+test('continuous date album orders days, pairs corresponding shares in fixed authorship columns, without horizontal paging',()=>{
  const first=add(),second=add(first.book,'other','assistant',today,{caption:'今天的面很好吃',imageError:'生图失败'}),third=add(second.book,'other','assistant','2026-12-07',{caption:'旧记录',food:'面条'});
  const opt={book:third.book,days:mealTimelineDays(third.book,today),today,roleName:'阿生',maskName:'觎烬'};
  const markup=mealJournalMarkup(opt);
@@ -206,7 +206,7 @@ test('continuous date album orders days, uses real authorship columns and chrono
  assert.equal([...markup.matchAll(/data-edit-meal=/g)].length,1);assert.equal([...markup.matchAll(/data-remove-meal=/g)].length,3);
  assert.doesNotMatch(markup,/data-day=|TABLE FOR TWO|未分享|任意次数分享|这一页还没有贴纸/);
  assert.match(markup,/data-meal-search/);
- assert.deepEqual(mealEntryPositions([['2026-12-11|user|other|1',{}],['2026-12-11|assistant|other|2',{}],['2026-12-11|user|other|3',{}],['2026-12-11|user|other|4',{}]]).map(x=>[x.actor,x.row]),[['user',1],['assistant',2],['user',2],['user',3]]);
+ assert.deepEqual(mealEntryPositions([['2026-12-11|user|other|1',{}],['2026-12-11|assistant|other|2',{}],['2026-12-11|user|other|3',{}],['2026-12-11|user|other|4',{}]]).map(x=>[x.actor,x.row]),[['user',1],['assistant',1],['user',2],['user',3]]);
  assert.deepEqual(mealSearchDays(third.book,'12.07').map(x=>x.day),['2026-12-07']);
  assert.deepEqual(mealSearchDays(third.book,'面条').map(x=>x.day),['2026-12-07']);
  assert.equal(mealSearchDays(third.book)[0].entries.length,2);
@@ -252,4 +252,58 @@ test('photo-only partner wish requires a successfully observed source and drops 
  assert.match(mealImpressionMaterials(next)[0].basis,/视觉印象/);assert.doesNotMatch(mealImpressionMaterials(next)[0].text,/base64/);
  const edited=putMeal(next,{day:today,actor:'user',meal:'other',entry:{photo:'data:image/jpeg;base64,Yg=='},recordKey:r.recordKey,today,now}).book;
  assert.equal(mealImpressionMaterials(edited).length,0);assert.equal(mealPhotoObservation(edited,marked).id,r.recordKey);
+});
+
+test('paired left/right meal stickers have only a small vertical offset and original comic speech shapes',()=>{
+ const rows=[['2026-12-11|user|other|1',{}],['2026-12-11|user|other|2',{}],['2026-12-11|assistant|other|3',{}],['2026-12-11|assistant|other|4',{}]];
+ assert.deepEqual(mealEntryPositions(rows).map(x=>x.row),[1,2,1,2]);
+ const css=readFileSync(new URL('./phone-couple-meals.css',import.meta.url),'utf8');
+ assert.match(css,/data-actor="user"\]\{grid-column:2;margin-top:12px\}/);
+ assert.match(css,/\.beMealComic\{[^}]*margin-top:-14px/);
+ assert.match(mealComicMarkup('好吃！'),/data-comic-shape="burst"/);
+ assert.match(mealComicMarkup('刚煮好的汤，锅里还温着你的份。'),/data-comic-shape="cloud"/);
+ assert.match(mealComicMarkup('很长的留言'.repeat(15)),/data-comic-shape="speech"/);
+ const bubble=mealComicMarkup('<img src=x>');
+ assert.match(bubble,/&lt;img src=x&gt;/);assert.match(bubble,/<svg[^>]*aria-hidden="true"/);assert.doesNotMatch(bubble,/<img/);
+ const markup=mealJournalMarkup({book:add().book,day:today,today,roleName:'A',maskName:'M'});
+ assert.match(markup,/class="beMealPhotoNote"><div class="beMealPicture"/);
+});
+test('calendar highlights only days with saved shares, correct weekday alignment and leap-year month navigation',()=>{
+ let book=add(undefined,'other','user','2026-12-01',{photo}).book;
+ book=add(book,'other','assistant','2026-12-10',{caption:'汤'}).book;
+ book=add(book,'other','user','2026-12-10',{photo}).book;
+ book=add(book,'other','user','2026-11-19',{photo}).book;
+ const days=mealCalendarDays(book,'2026-12',today);
+ assert.equal(days[0],null);assert.equal(days[1].day,'2026-12-01');
+ assert.deepEqual(days.filter(x=>x?.shared).map(x=>[x.day,x.count]),[['2026-12-01',1],['2026-12-10',2]]);
+ assert.equal(days.find(x=>x?.day==='2026-12-11').shared,false);
+ assert.equal(days.find(x=>x?.day==='2026-12-31').shared,false);
+ const markup=mealCalendarMarkup(book,'2026-12',today);
+ assert.deepEqual([...markup.matchAll(/data-jump-date="(.*?)"/g)].map(x=>x[1]),['2026-12-01','2026-12-10']);
+ assert.match(markup,/data-shared="false" disabled aria-label="2026-12-02，无分享"/);
+ assert.match(markup,/data-meal-month="1"[^>]*disabled/);
+ assert.equal(mealMonthOffset('2026-12',1),'2027-01');assert.equal(mealMonthOffset('2026-01',-1),'2025-12');
+ assert.equal(mealCalendarDays({},'2024-02','2024-02-29').filter(Boolean).length,29);
+ assert.equal(mealCalendarDays({},'2023-02','2023-02-28').filter(Boolean).length,28);
+ assert.match(mealCalendarMarkup(book,'2026-11',today),/data-jump-date="2026-11-19"/);
+});
+test('mounted fixed toolbar is outside date content; calendar controls navigate only to populated dates',t=>{
+ const nodes=new Map(),node=k=>{if(!nodes.has(k))nodes.set(k,{dataset:{},value:''});return nodes.get(k)};
+ const book=add(add(undefined,'other','assistant','2026-12-10',{caption:'昨天'}).book,'other','user','2026-11-19',{photo}).book;
+ const toolbar={innerHTML:'',querySelector:node};
+ const host={isConnected:true,innerHTML:'',querySelector:node,querySelectorAll:()=>[],closest:()=>null};
+ const jumpEvents=[],calendar={innerHTML:'',querySelectorAll(k){const key=k==='[data-jump-date]'?'jump-date':'meal-month',attr=key==='jump-date'?'jumpDate':'mealMonth';return [...this.innerHTML.matchAll(new RegExp('data-'+key+'="([^"]+)"','g'))].map(x=>({dataset:{[attr]:x[1]}}))}};
+ // Keep the bound instances across draw, just like actual DOM elements.
+ const cache=new Map();calendar.querySelectorAll=function(k){const key=k==='[data-jump-date]'?'jump-date':'meal-month',attr=key==='jump-date'?'jumpDate':'mealMonth';return [...this.innerHTML.matchAll(new RegExp('data-'+key+'="([^"]+)"','g'))].map(x=>{const id=k+x[1];if(!cache.has(id))cache.set(id,{dataset:{[attr]:x[1]}});return cache.get(id)})};
+ const close={},dialog={open:false,querySelector:k=>k==='.beMealCalendar'?calendar:close,setAttribute(){},addEventListener(){},showModal(){this.open=true},focus(){},close(){this.open=false;jumpEvents.push('closed')}};
+ const old=globalThis.document;globalThis.document={querySelector:()=>null,createElement:()=>dialog,body:{append(){}}};t.after(()=>{globalThis.document=old});
+ mountMealWall({host,toolbarHost:toolbar,scopeKey:'fixed-toolbar-test',roleName:'A',maskName:'M',read:()=>book,dayNow:()=>today});
+ assert.match(toolbar.innerHTML,/data-meal-search/);assert.doesNotMatch(host.innerHTML,/beMealTimelineToolbar|data-user-meal/);
+ assert.match(host.innerHTML,/data-meal-date="2026-12-10"/);
+ node('[data-meal-search]').onclick();assert.equal(dialog.open,true);assert.match(calendar.innerHTML,/data-jump-date="2026-12-10"/);
+ cache.get('[data-meal-month]-1').onclick();assert.match(calendar.innerHTML,/data-jump-date="2026-11-19"/);
+ cache.get('[data-jump-date]2026-11-19').onclick();assert.equal(dialog.open,false);assert.match(host.innerHTML,/data-meal-date="2026-11-19"/);
+ const css=readFileSync(new URL('./phone-couple-meals.css',import.meta.url),'utf8');
+ assert.match(css,/#coupleMealToolbar\{position:absolute/);assert.match(css,/data-couple-section="meals"\] \.beCoupleScroll\{position:absolute;inset:/);
+ host.isConnected=false;
 });

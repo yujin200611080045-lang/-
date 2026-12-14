@@ -371,36 +371,67 @@ export function mealSearchDays(book,query=''){
  return [...groups].sort(([a],[b])=>b.localeCompare(a)).filter(([d,rows])=>!q||d.includes(dateQ)||rows.some(([,r])=>[r.food,r.caption].some(t=>String(t||'').toLowerCase().includes(q)))).map(([day,entries])=>({day,entries:entries.sort((a,b)=>String(a[1].time||'').localeCompare(String(b[1].time||'')))}));
 }
 export function mealEntryPositions(entries){
- let row=0,previous='';
- return entries.map(([id,r])=>{const actor=id.split('|')[1];if(!row||actor==='assistant'||previous===actor)row++;previous=actor;return {id,r,actor,row}});
+ // Each side has its own row counter. The first shares of either person
+ // share a row even if the user posted first; chronology within each side is retained.
+ const counts={assistant:0,user:0};
+ return entries.map(([id,r])=>{const actor=id.split('|')[1];return {id,r,actor,row:++counts[actor]}});
 }
-export function mealJournalMarkup({book={},day,today,days,moreBefore=false,moreAfter=false,roleName,maskName,job=false,status='',photoBusy=()=>false}){
- const dates=days||[day||today];
+const comicPaths={
+ oval:'M40 18 L26 3 Q24 12 25 23 C10 27 4 39 5 54 C5 78 26 95 62 95 L139 95 C177 95 195 79 195 55 C195 30 171 14 139 14 L58 14 Q48 14 40 18 Z',
+ cloud:'M40 19 Q30 12 21 2 Q20 16 26 27 C12 26 4 38 9 50 C-1 62 9 78 22 77 Q25 96 48 92 Q61 103 78 92 Q100 102 119 92 Q143 102 159 88 Q181 92 187 76 Q203 66 191 52 Q201 35 181 30 Q178 13 154 18 Q139 5 119 16 Q100 5 79 16 Q61 7 40 19 Z',
+ burst:'M44 19 L28 3 L30 24 L8 18 L14 33 L2 42 L13 52 L3 65 L20 70 L15 84 L37 83 L43 97 L65 87 L83 99 L101 89 L121 99 L138 87 L159 96 L167 83 L190 85 L183 70 L198 61 L185 50 L198 37 L178 30 L181 16 L159 20 L142 8 L124 19 L104 8 L84 19 L65 8 Z',
+ speech:'M42 16 Q31 9 22 2 L27 18 Q7 18 6 32 L6 78 Q6 96 24 96 L176 96 Q194 96 194 78 L194 34 Q194 16 176 16 Z'
+};
+export function mealComicMarkup(caption){
+ if(!caption)return '';
+ const length=[...caption].length,shape=length<=14&&/[！!]/.test(caption)?'burst':length<=30?'cloud':length<=48?'oval':'speech';
+ const graphic=shape==='speech'?'<svg viewBox="0 0 30 19" aria-hidden="true" focusable="false"><path d="M1 19 L4 1 Q13 13 29 19" vector-effect="non-scaling-stroke"/></svg>':'<svg viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="'+comicPaths[shape]+'" vector-effect="non-scaling-stroke"/></svg>';
+ return '<div class="beMealComic" data-comic-shape="'+shape+'">'+graphic+'<p class="beMealCaption">'+esc(caption)+'</p></div>';
+}
+export function mealMonthOffset(month,step){
+ if(!/^\d{4}-\d{2}$/.test(month)||!validDate(month+'-01'))throw Error('无效月份');
+ const d=new Date(month+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+step);return d.toISOString().slice(0,7);
+}
+export function mealCalendarDays(book,month,today){
+ if(!/^\d{4}-\d{2}$/.test(month)||!validDate(month+'-01'))return [];
+ const first=new Date(month+'-01T12:00:00Z'),offset=(first.getUTCDay()+6)%7,last=new Date(first);last.setUTCMonth(last.getUTCMonth()+1);last.setUTCDate(0);const count=last.getUTCDate();
+ const shared=new Map(mealSearchDays(book).map(x=>[x.day,x.entries.length]));
+ return [...Array(offset).fill(null),...Array.from({length:count},(_,i)=>{const day=month+'-'+String(i+1).padStart(2,'0'),n=day<=today?(shared.get(day)||0):0;return {day,number:i+1,count:n,shared:n>0}})];
+}
+export function mealCalendarMarkup(book,month,today){
+ const cells=mealCalendarDays(book,month,today),[year,num]=month.split('-'),week=['一','二','三','四','五','六','日'];
+ return '<div class="beMealCalendarMonth"><button type="button" data-meal-month="-1" aria-label="上个月">'+journalIcon('m15 18-6-6 6-6')+'</button><strong>'+esc(year)+' 年 '+Number(num)+' 月</strong><button type="button" data-meal-month="1" aria-label="下个月" '+(month>=today.slice(0,7)?'disabled':'')+'>'+journalIcon('m9 18 6-6-6-6')+'</button></div><div class="beMealCalendarGrid">'+week.map(x=>'<span class="beMealCalendarWeek">'+x+'</span>').join('')+cells.map(cell=>cell?'<button type="button" class="beMealCalendarDay" data-shared="'+cell.shared+'"'+(cell.shared?' data-jump-date="'+cell.day+'"':' disabled')+' aria-label="'+cell.day+(cell.shared?'，'+cell.count+' 条分享':'，无分享')+'"><span>'+cell.number+'</span></button>':'<span class="beMealCalendarBlank" aria-hidden="true"></span>').join('')+'</div>';
+}
+export function mealToolbarMarkup(job=false){
  const shareIcon=journalIcon('M12 5v14 M5 12h14'),inviteIcon=journalIcon('M12 20.5S3 15.2 3 9.2C3 4.5 8.9 3.2 12 7.6 15.1 3.2 21 4.5 21 9.2c0 6-9 11.3-9 11.3z'),searchIcon=journalIcon('M5 5h14v15H5z M5 10h14 M8 3v4 M16 3v4 M10 13h4 M10 16h4');
  const shareButton='<button type="button" data-user-meal class="beMealJournalControl" aria-label="分享照片">'+shareIcon+'<span>分享</span></button>';
  const inviteButton='<button type="button" data-role-meal class="beMealJournalControl" aria-label="邀请对方分享" '+(job?'disabled':'')+'>'+inviteIcon+'<span>'+(job?'等待中':'邀请')+'</span></button>';
+ return '<header class="beMealTimelineToolbar"><h2>餐桌</h2><div class="beMealJournalTools">'+shareButton+inviteButton+'<button type="button" data-meal-search class="beMealJournalControl" aria-label="日期检索">'+searchIcon+'</button></div></header>';
+}
+export function mealJournalMarkup({book={},day,today,days,moreBefore=false,moreAfter=false,roleName,maskName,job=false,status='',photoBusy=()=>false,includeToolbar=true}){
+ const dates=days||[day||today];
  const card=({id,r,actor,row})=>{
   const k=id.split('|')[2],role=actor==='assistant',busy=photoBusy(id),name=role?roleName:maskName;
   const time=Number.isFinite(Date.parse(r.time))?new Date(r.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):meals.find(x=>x[0]===k)?.[1]||'餐食';
   const photo=r.photo?'<div class="beMealPicture"'+((!r.contour?.length||r.cutout===false)?' data-flat="true"':'')+'>'+mealPhotoMarkup(r)+'</div>':'';
-  const caption=r.caption?'<p class="beMealCaption">'+esc(r.caption)+'</p>':'';
+  const caption=mealComicMarkup(r.caption);
   const food=r.food?'<small class="beMealFood">'+esc(r.food)+'</small>':'';
   const meta='<div class="beMealJournalMeta"><div class="beMealPerson"><strong>'+esc(name)+'</strong><small>'+esc(time)+'</small></div><details class="beMealEntryMenu"><summary aria-label="餐食操作">···</summary><div class="beMealEntryActions">'+(!role?'<button type="button" data-edit-meal="'+esc(id)+'">编辑</button>':'')+'<button type="button" data-remove-meal="'+esc(id)+'">移除</button></div></details></div>';
   const retry=!r.photo&&role?'<div class="beMealPhotoState"><small>'+esc(busy?'正在生成照片…':r.imageError||'暂无照片')+'</small><button type="button" data-retry-photo="'+esc(id)+'" '+(busy?'disabled':'')+'>'+(busy?'生成中':'补图')+'</button></div>':'';
-  return '<article class="beMealEntry shared" data-actor="'+actor+'" style="grid-row:'+row+'"'+(!r.photo?' data-text-only="true"':'')+'>'+photo+food+caption+meta+retry+'</article>';
+  return '<article class="beMealEntry shared" data-actor="'+actor+'" style="grid-row:'+row+'"'+(!r.photo?' data-text-only="true"':'')+'><div class="beMealPhotoNote">'+photo+caption+'</div>'+food+meta+retry+'</article>';
  };
  const sections=dates.map(d=>{
   const entries=mealDayEntries(book,d),week=['日','一','二','三','四','五','六'][new Date(d+'T12:00:00Z').getUTCDay()];
   return '<section class="beMealDaySection" data-meal-date="'+esc(d)+'"><div class="beMealJournalDate"><span class="beMealDateLabel"><span class="beMealDateNumerals">'+esc(d.slice(5).replace('-','.'))+'</span><span class="beMealDateAside"><small>'+esc(d.slice(0,4))+'</small><small>星期'+week+'</small></span></span></div><div class="beMealScrapbook" data-entries="'+(entries.length===0?'empty':entries.length===1?'single':'many')+'">'+(entries.length?mealEntryPositions(entries).map(card).join(''):'<span class="beMealQuietDay">—</span>')+'</div></section>';
  }).join('');
- return '<header class="beMealTimelineToolbar"><h2>餐桌</h2><div class="beMealJournalTools">'+shareButton+inviteButton+'<button type="button" data-meal-search class="beMealJournalControl" aria-label="日期检索">'+searchIcon+'</button></div></header><p class="beMealStatus" role="status">'+esc(status)+'</p><div class="beMealTimeline">'+(moreBefore?'<button type="button" class="beMealMore" data-meal-more="before">更早的记录 ↑</button>':'')+sections+(moreAfter?'<button type="button" class="beMealMore" data-meal-more="after">后续记录 ↓</button>':'')+'</div>';
+ return (includeToolbar?mealToolbarMarkup(job):'')+'<p class="beMealStatus" role="status">'+esc(status)+'</p><div class="beMealTimeline">'+(moreBefore?'<button type="button" class="beMealMore" data-meal-more="before">更早的记录 ↑</button>':'')+sections+(moreAfter?'<button type="button" class="beMealMore" data-meal-more="after">后续记录 ↓</button>':'')+'</div>';
 }
-export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove,requestRole,requestPhoto,readPhoto,dayNow,allPoints,onBack}){
+export function mountMealWall({host,toolbarHost,scopeKey,roleName,maskName,read,write,remove,requestRole,requestPhoto,readPhoto,dayNow,allPoints,onBack}){
  let status='',range=null,observer=null;const today=()=>dayNow(),active=()=>host.isConnected;
  const mealLabel=k=>meals.find(x=>x[0]===k)?.[1]||'餐食分享',jobId=d=>scopeKey+'|'+d;
  const scroller=()=>host.closest?.('.beCoupleScroll')||host;
  const schedule=fn=>typeof requestAnimationFrame==='function'?requestAnimationFrame(fn):fn();
- function offset(){const top=host.querySelector('.beMealTimelineToolbar');return Math.max(90,(top?.offsetHeight||44)+50)}
+ function offset(){if(toolbarHost)return 8;const top=host.querySelector('.beMealTimelineToolbar');return Math.max(90,(top?.offsetHeight||44)+50)}
  function currentAnchor(){
   const bounds=scroller().getBoundingClientRect?.();if(!bounds)return null;
   const y=bounds.top+offset(),sections=[...host.querySelectorAll('[data-meal-date]')];const section=sections.find(n=>n.getBoundingClientRect().bottom>y)||sections.at(-1);
@@ -420,8 +451,9 @@ export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove
   if(range.to>=yesterday)range.to=all.at(-1);
   const visible=all.filter(d=>d>=range.from&&d<=range.to);if(!visible.length){range=windowAround(all,yesterday);return render({date:yesterday,delta:0})}
   range.from=visible[0];range.to=visible.at(-1);
-  host.innerHTML=mealJournalMarkup({book,days:visible,today:today(),moreBefore:all[0]<range.from,moreAfter:all.at(-1)>range.to,roleName,maskName,job:roleJobs.has(jobId(today())),status,photoBusy:id=>isMealPhotoBusy(scopeKey,id)});
-  const share=host.querySelector('[data-user-meal]'),invite=host.querySelector('[data-role-meal]'),search=host.querySelector('[data-meal-search]');
+  host.innerHTML=mealJournalMarkup({book,days:visible,today:today(),moreBefore:all[0]<range.from,moreAfter:all.at(-1)>range.to,roleName,maskName,job:roleJobs.has(jobId(today())),status,photoBusy:id=>isMealPhotoBusy(scopeKey,id),includeToolbar:!toolbarHost});
+  if(toolbarHost)toolbarHost.innerHTML=mealToolbarMarkup(roleJobs.has(jobId(today())));
+  const controls=toolbarHost||host,share=controls.querySelector('[data-user-meal]'),invite=controls.querySelector('[data-role-meal]'),search=controls.querySelector('[data-meal-search]');
   if(share)share.onclick=()=>openEditor(today(),'other');if(invite)invite.onclick=()=>generateRole(today());if(search)search.onclick=openSearch;
   for(const btn of host.querySelectorAll('[data-meal-more]'))btn.onclick=()=>more(btn.dataset.mealMore);
   for(const btn of host.querySelectorAll('[data-edit-meal]'))btn.onclick=()=>{const id=btn.dataset.editMeal;openEditor(id.slice(0,10),id.split('|')[2],book.records[id],id)};
@@ -432,15 +464,15 @@ export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove
  }
  function openSearch(){
   if(typeof document==='undefined'||document.querySelector('dialog.beMealSearch')?.open)return;
-  const d=document.createElement('dialog');d.className='phone-panel beMealSearch bePortraitEditor';
-  d.innerHTML='<header><h2>日期检索</h2><button type="button" data-close aria-label="关闭">×</button></header><input type="search" placeholder="日期或餐食" aria-label="检索餐食日期"><div class="beMealSearchResults"></div>';
-  const input=d.querySelector('input'),results=d.querySelector('.beMealSearchResults');let limit=30;
-  function draw(){const rows=mealSearchDays(read(),input.value);
-   results.innerHTML=rows.slice(0,limit).map(({day,entries})=>'<button type="button" data-jump-date="'+day+'" class="beMealSearchDay"><span class="beMealSearchDate"><strong>'+day+'</strong><small>'+entries.length+' 条分享</small></span><span class="beMealSearchPreviews">'+entries.slice(0,3).map(([id,r])=>'<span>'+(imageOK(r.photo)?'<img loading="lazy" src="'+r.photo+'" alt="">':'')+'<small>'+esc(String(r.food||r.caption||((id.split('|')[1]==='assistant'?roleName:maskName)+'的照片')).slice(0,50))+'</small></span>').join('')+'</span></button>').join('')+(rows.length>limit?'<button type="button" data-more-search>更多</button>':'')+(!rows.length?'<p class="beMealEmpty">无匹配记录</p>':'');
-   for(const b of results.querySelectorAll('[data-jump-date]'))b.onclick=()=>{const date=b.dataset.jumpDate;d.close();jump(date)};
-   const more=results.querySelector('[data-more-search]');if(more)more.onclick=()=>{limit+=30;draw()};
+  const d=document.createElement('dialog');d.className='phone-panel beMealSearch bePortraitEditor';d.setAttribute('tabindex','-1');
+  d.innerHTML='<header><h2>日期检索</h2><button type="button" class="beMealCalendarClose" data-close aria-label="关闭">'+journalIcon('M6 6l12 12M18 6 6 18')+'</button></header><div class="beMealCalendar"></div>';
+  const calendar=d.querySelector('.beMealCalendar');let month=(currentAnchor()?.date||range?.to||today()).slice(0,7);
+  function draw(){
+   calendar.innerHTML=mealCalendarMarkup(read(),month,today());
+   for(const b of calendar.querySelectorAll('[data-jump-date]'))b.onclick=()=>{const date=b.dataset.jumpDate;d.close();jump(date)};
+   for(const b of calendar.querySelectorAll('[data-meal-month]'))b.onclick=()=>{const next=mealMonthOffset(month,Number(b.dataset.mealMonth));if(next<=today().slice(0,7)&&next>='0001-01'){month=next;draw()}};
   }
-  input.oninput=()=>{limit=30;draw()};d.querySelector('[data-close]').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});(host.closest('#shell')||document.body).append(d);draw();d.showModal();
+  d.querySelector('[data-close]').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});(host.closest('#shell')||document.body).append(d);draw();d.showModal();d.focus({preventScroll:true});
  }
  async function generateRole(target){
   const k='other',key=jobId(target);if(roleJobs.has(key))return;roleJobs.add(key);announce('正在邀请'+roleName+'分享餐食…');
