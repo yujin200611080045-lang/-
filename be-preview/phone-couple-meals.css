@@ -64,15 +64,9 @@
 /* One floating heart opens five equal categories; the centre slot is shared life. */
 #shell:has(>.beCouplePage[data-couple-tabs]){overflow:hidden}
 #shell>.beCouplePage[data-couple-tabs]{display:block;height:100%;min-height:0;overflow:hidden;padding:0}
-#shell .beCouplePage[data-couple-tabs] .beCoupleScroll{height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:relative;display:flex;flex-direction:column;gap:14px;padding:calc(max(44px,var(--be-safe-top,0px)) + 12px) 18px calc(max(24px,var(--be-safe-bottom,0px)) + 82px)}
+#shell .beCouplePage[data-couple-tabs] .beCoupleScroll{height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:relative;display:flex;flex-direction:column;gap:14px;padding:calc(max(44px,var(--be-safe-top,0px)) + 27px) 18px calc(max(24px,var(--be-safe-bottom,0px)) + 82px)}
 #shell .beCouplePage:not([data-couple-tabs]) .beCoupleScroll{display:grid;gap:14px}
-#shell .beCouplePage[data-couple-tabs]:not([data-couple-section="home"]) .beCoupleAppearance{display:none}
-#shell .beCouplePage[data-couple-tabs] .beCoupleHeading{padding-right:94px}
-.beCoupleHomeHint{text-align:center;font-size:12px;letter-spacing:.05em;color:#ffffffb5;margin:0;line-height:1.6}
-#shell .beCouplePage button.beCoupleNoticeLink{position:absolute;right:66px;top:calc(max(0px,var(--be-safe-top,0px)) + 19px);display:grid;place-items:center;padding:0;width:44px;height:44px;border:0;background:transparent}
-.beCoupleNoticeLink svg{width:22px;height:22px}
-.beCoupleNoticeLink [data-couple-notice-count]{position:absolute;top:2px;right:2px;background:#ffffff26;border-radius:12px;padding:2px 5px;font-size:10px;color:#fff}
-#shell .beCouplePage button.beCoupleBackLink{align-self:flex-start;background:transparent;border:0;padding:8px 0;color:#ffffffc8;font-size:13px}
+#shell .beCouplePage[data-couple-tabs]:not([data-couple-section="appearance"]) .beCoupleAppearance{display:none}
 .beCoupleCategoryTitle{font-size:25px;font-weight:400;margin:4px 0 15px;letter-spacing:.05em}
 .beCoupleFeatures{display:grid;gap:11px}
 #shell .beCouplePage button.beCoupleFeature,#shell .beCouplePage div.beCoupleFeature{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;width:100%;min-height:68px;padding:12px 15px;border-radius:18px;border:0;box-shadow:none;background:radial-gradient(ellipse at 34% 50%,#ffffff17,transparent 78%);color:#fff}
@@ -84,7 +78,6 @@
 #shell .beCouplePage .beCouplePlanned>small{white-space:nowrap}
 .beCoupleHeartNav{position:absolute;z-index:10;bottom:max(12px,var(--be-safe-bottom,0px),env(safe-area-inset-bottom));left:0;right:0;display:flex;align-items:center;flex-direction:column;pointer-events:none;gap:8px;padding:0 6px}
 .beCoupleMenuOutside{position:absolute;inset:0;z-index:9;background:transparent}
-#shell .beCouplePage .beCoupleCategoryMenu[hidden],#shell .beCouplePage .beCoupleMenuOutside[hidden],#shell .beCoupleNoticeLink [hidden]{display:none!important}
 #shell .beCouplePage button.beCoupleHeart{position:relative;isolation:isolate;display:grid;place-items:center;width:58px;height:58px;min-height:58px;pointer-events:auto;border:0;background:none;box-shadow:none;border-radius:50%;padding:0;color:#fff;outline-offset:3px}
 #shell .beCouplePage .beCoupleHeart::before,#shell .beCouplePage .beCoupleCategoryMenu button::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:radial-gradient(ellipse,#ffffff25,transparent 77%);backdrop-filter:blur(13px) saturate(130%);-webkit-backdrop-filter:blur(13px) saturate(130%);mask-image:radial-gradient(ellipse,#000 30%,transparent 76%);-webkit-mask-image:radial-gradient(ellipse,#000 30%,transparent 76%)}
 .beCoupleHeart svg{width:32px;height:32px;transition:transform .22s ease}
@@ -94,8 +87,8 @@
 #shell .beCouplePage .beCoupleCategoryMenu button svg{width:25px;height:25px}
 #shell .beCouplePage .beCoupleCategoryMenu button span{font-size:clamp(10px,3vw,12px);line-height:1.4}
 #shell .beCouplePage .beCoupleCategoryMenu button[aria-current="page"]::before{background:radial-gradient(ellipse,#ffffff48,transparent 78%)}
-.beCoupleCategoryMenu button:nth-child(2),.beCoupleCategoryMenu button:nth-child(4){margin-bottom:21px}
-.beCoupleCategoryMenu button:nth-child(3){margin-bottom:34px}
+.beCoupleCategoryMenu > button:nth-child(2),.beCoupleCategoryMenu > button:nth-child(4){margin-bottom:21px}
+.beCoupleCategoryMenu > button:nth-child(3){margin-bottom:34px}
 @keyframes coupleMenuReveal{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
 @media(max-width:350px){#shell .beCouplePage .beCoupleCategoryMenu button span{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.beCoupleCategoryMenu{animation:none}.beCoupleHeart svg{transition:none}}
@@ -150,3 +143,47 @@
 #shell .beCoupleDailyPost img{display:block;max-width:100%;max-height:360px;object-fit:contain;border-radius:14px;margin-top:10px}
 #shell .beCoupleDailyPost p{white-space:pre-wrap}
 #shell #coupleDailyForm textarea{width:100%;box-sizing:border-box;border:0;background:#ffffff14;color:inherit;border-radius:12px;padding:12px;min-height:80px}
+
+/* The home is a small read-only exhibition, not a second settings screen. */
+#shell .beCouplePage[data-couple-section="home"] .beCoupleHero{padding:10px 6px 16px;flex-shrink:0}
+#shell .beCouplePage[data-couple-section="home"] .beCoupleHero>small{display:none}
+#shell .beCouplePage[data-couple-section="home"] .beCoupleAvatars{margin:8px 0 12px}
+#shell .beCouplePage[data-couple-section="home"] .beCoupleHero h2{margin:8px 0 14px}
+#shell .beCouplePage[data-couple-section="home"] .beCoupleDays{font-size:48px}
+.beCoupleCategoryTitle{padding-right:48px}
+.beCoupleShowcase{display:grid;gap:27px;padding:0 5px 14px}
+.beCoupleDisplayGroup{min-width:0}
+.beCoupleDisplayGroup h2{font-size:18px;font-weight:400;letter-spacing:.04em;margin:0 0 13px;color:#fff}
+.beCoupleDisplayDates{display:grid;gap:8px}
+.beCoupleDisplayDate{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 8px;background:radial-gradient(ellipse at 30% 55%,#ffffff18,transparent 78%)}
+.beCoupleDisplayDate>span:first-child{display:grid;gap:5px;min-width:0}
+.beCoupleDisplayDate strong,.beCoupleGiftCard strong{font-size:14px;font-weight:400;overflow-wrap:anywhere}
+.beCoupleDisplayDate small,.beCoupleGiftCard small{font-size:11px;color:#ffffffb3;display:block}
+.beCoupleDateCount{font-size:12px;color:#ffffffdd;white-space:nowrap}
+.beCoupleGiftGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 13px;align-items:start}
+.beCoupleGiftCard{display:grid;gap:6px;min-width:0}
+.beCoupleGiftCard img,.beCoupleGiftMark{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:15px}
+.beCoupleGiftMark{display:grid;place-items:center;background:radial-gradient(ellipse,#ffffff22,transparent 75%)}
+.beCoupleGiftMark svg{width:32px;height:32px;color:#ffffffbb}
+.beCoupleEmptyShowcase{grid-column:1/-1;color:#ffffffa6;font-size:12px;margin:0;padding:12px 6px;line-height:1.65}
+.beCoupleDisplayMedals{display:flex;gap:15px;flex-wrap:wrap}
+.beCoupleDisplayMedals article{display:grid;justify-items:center;gap:5px;text-align:center;min-width:65px}
+.beCoupleDisplayMedals article span{display:grid;place-items:center;width:45px;height:45px;background:radial-gradient(ellipse,#ffe0b839,transparent 75%);color:#ffe2bd;font-size:29px}
+.beCoupleDisplayMedals article small{font-size:10px;color:#ffffffd1}
+.beCoupleDisplayPhotos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.beCoupleDisplayPhotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:11px}
+.beCoupleGiftPage{display:grid;gap:14px}
+.beCoupleGiftPage .beCoupleGiftGrid{grid-template-columns:minmax(0,1fr)}
+.beCoupleGiftPage .beCoupleGiftCard{padding:10px 4px}
+.beCoupleGiftPage .beCoupleGiftCard img,.beCoupleGiftPage .beCoupleGiftMark{max-width:220px}
+.beCoupleGiftCard p{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;margin:2px 0;color:#fffc}
+.beCoupleGiftCard details{font-size:13px;color:#fff}
+#shell .beCoupleGiftCard button[data-gift-remove]{justify-self:start;font-size:12px;color:#ffffffb0;background:none}
+.beCoupleGiftForm{display:grid;gap:12px;padding:12px 0}
+.beCoupleGiftForm label{display:grid;gap:6px;min-width:0;font-size:12px;color:#fff}
+#shell .beCoupleGiftForm input,#shell .beCoupleGiftForm select,#shell .beCoupleGiftForm textarea{max-width:100%;box-sizing:border-box;min-width:0}
+#shell .beCoupleGiftForm textarea{border:0;border-radius:14px;background:#ffffff12;color:#fff;padding:10px;min-height:70px;resize:vertical;width:100%}
+.beCoupleMenuUtilities{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:26px}
+#shell .beCouplePage .beCoupleCategoryMenu .beCoupleMenuUtilities button{font-size:12px;min-height:44px;padding:0 10px;color:#ffffffb9;border-radius:16px;background:none}
+#shell .beCouplePage .beCoupleCategoryMenu .beCoupleMenuUtilities button[aria-current="page"]{color:#fff;background:none}
+#shell .beCouplePage .beCoupleCategoryMenu .beCoupleMenuUtilities button::before{display:none}

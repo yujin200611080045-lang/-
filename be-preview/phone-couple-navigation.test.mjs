@@ -7,13 +7,13 @@ const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
 const css=readFileSync(new URL('./phone-couple-meals.css',import.meta.url),'utf8');
 const source=html.slice(html.indexOf('const coupleCategories='),html.indexOf('function beLoadOptionalPage'));
 function fixture(active=true){
- const state={status:active?'active':'pending',inviter:'assistant',startDate:'2026-12-01',dates:[{id:'d',title:'相遇',date:'2026-12-01'}]};
+ const state={status:active?'active':'pending',inviter:'assistant',startDate:'2026-12-01',dates:[{id:'d',title:'相遇',date:'2026-12-01'}], gifts:[{id:'gift1',name:'手工围巾',date:'2026-12-02',giver:'assistant',photo:'data:image/png;base64,abc='}], mealBook:{unlocks:{first:'2026-12-01'}},posts:[{id:'p',photo:'data:image/png;base64,abc=',caption:'第一次约会'}]};
  const nodes=new Map();
  const node=(k)=>{if(!nodes.has(k)){const attrs=new Map([['aria-expanded','false']]);nodes.set(k,{style:{},dataset:{},hidden:true,classList:{toggle(){}},prepend(){},addEventListener(){},focus(){},querySelector:node,querySelectorAll:()=>[],setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k)})}return nodes.get(k)};
  const shell={innerHTML:'',querySelector:node,querySelectorAll:()=>[]};
  const c={id:'c',name:'角色'},m={id:'m',name:'面具'};
  let rendered='';
- const ctx=vm.createContext({shell,coupleSelection:{cid:c.id,mid:m.id},coupleSection:'home',db:{cards:[c],masks:[m],coupleSpaces:{}},coupleScope:()=>({c,m,s:state}),pair:()=> 'c-m',esc:String,coupleDays:()=>14,coupleNextDate:x=>x,coupleDay:()=> '2026-12-14',coupleLabels:{pending:'待确认'},avatarMarkup:()=>'',coupleSnowMarkup:()=>'',coupleSaveDetails(){},coupleAddDate(){},coupleRemoveDate(){},document:{createElement:()=>({style:{}})},window:{__beCoupleSpace:{unread:()=>2},__beCoupleMeals:{mealRewardsMarkup:()=> '实际成就',mealWallet:()=>5}},beMountCoupleMealWall(){rendered='meals'},coupleRenderExtra(){rendered=ctx.coupleSection},coupleShowSection(section){ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx)}});
+ const ctx=vm.createContext({shell,coupleSelection:{cid:c.id,mid:m.id},coupleSection:'home',db:{cards:[c],masks:[m],coupleSpaces:{}},coupleScope:()=>({c,m,s:state}),pair:()=> 'c-m',esc:String,coupleDays:()=>14,coupleNextDate:x=>x,coupleValidDate:x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!isNaN(Date.parse(x)),coupleDay:()=> '2026-12-14',coupleLabels:{pending:'待确认'},avatarMarkup:()=>'',coupleSnowMarkup:()=>'',coupleSaveDetails(){},coupleAddDate(){},coupleRemoveDate(){},document:{createElement:()=>({style:{}})},window:{__beCoupleSpace:{unread:()=>2,posts:s=>s.posts||[]},__beCoupleMeals:{mealRewardsMarkup:()=> '实际成就',mealWallet:()=>5,mealAchievements:[['first','初次同桌'],['seven','未解锁的成就']]}},beMountCoupleMealWall(){rendered='meals'},coupleRenderExtra(){rendered=ctx.coupleSection},coupleShowSection(section){ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx)}});
  vm.runInContext(source,ctx);
  return {ctx,shell,node,state,open:section=>{ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx);return shell.innerHTML},rendered:()=>rendered};
 }
@@ -38,10 +38,10 @@ test('all five independently rendered pages retain real feature links and select
  assert.match(f.open('memories'),/data-couple-link="daily"/);
  assert.match(f.open('future'),/id="coupleDetails"/);assert.match(f.shell.innerHTML,/相遇/);
  assert.match(f.open('collection'),/data-couple-link="rewards"/);
- assert.match(f.open('meals'),/data-couple-link="life">‹ 共同生活/);assert.equal(f.rendered(),'meals');
- assert.match(f.open('daily'),/data-couple-link="memories">‹ 回忆收藏/);assert.equal(f.rendered(),'daily');
- assert.match(f.open('rewards'),/实际成就/);assert.match(f.shell.innerHTML,/data-couple-link="collection"/);
- assert.match(f.open('activity'),/data-couple-notice-count/);assert.equal(f.rendered(),'activity');
+ assert.doesNotMatch(f.open('meals'),/beCoupleBackLink/);assert.equal(f.rendered(),'meals');
+ assert.doesNotMatch(f.open('daily'),/beCoupleBackLink/);assert.equal(f.rendered(),'daily');
+ assert.match(f.open('rewards'),/实际成就/);assert.match(f.shell.innerHTML,/data-couple-tab="collection" aria-current="page"/);
+ assert.doesNotMatch(f.open('activity'),/data-couple-notice-count/);assert.equal(f.rendered(),'activity');
 });
 test('pending spaces keep invitation actions and cannot access category menu',()=>{
  const f=fixture(false),markup=f.open('home');assert.match(markup,/接受邀请/);assert.doesNotMatch(markup,/beCoupleHeartNav|data-couple-tab=/);
@@ -51,7 +51,7 @@ test('each active feature is owned by exactly one category; no redundant chat sh
  const f=fixture(),categories=['intimacy','memories','life','future','collection'];
  const markup=categories.map(k=>f.open(k));
  const featureRoutes=markup.flatMap(m=>[...m.matchAll(/class="beCoupleFeature" data-couple-link="([^"]+)"/g)].map(x=>x[1]));
- assert.deepEqual(featureRoutes.sort(),['daily','meals','rewards']);
+ assert.deepEqual(featureRoutes.sort(),['daily','gifts','meals','rewards']);
  assert.equal(new Set(featureRoutes).size,featureRoutes.length);
  assert.doesNotMatch(markup.join(''),/coupleGoChat\(\)|两个人的聊天|去找对方说说话|餐食照片墙|心事角落|关系修复|恋爱档案|专属纪念物<\/strong>|积分兑换<\/strong>/);
  assert.match(f.open('life'),/饭菜分享 · 食物手账与照片墙/);
@@ -61,4 +61,30 @@ test('each active feature is owned by exactly one category; no redundant chat sh
  assert.match(f.open('collection'),/礼物收藏/);
  // A not-yet-opened space may still need the invitation-specific chat action.
  assert.match(fixture(false).open('home'),/coupleGoChat\(\)/);
+});
+
+test('home displays existing dates, gifts, unlocked achievements and photos but no editing controls',()=>{
+ const f=fixture(),markup=f.open('home');
+ for(const label of ['值得纪念的日子','相遇','礼物展示','手工围巾','初次同桌','第一次约会'])assert.ok(markup.includes(label),label);
+ assert.doesNotMatch(markup,/<form|data-gift-form|data-gift-remove|data-remove=|未解锁的成就|beCoupleHeading|beCoupleBackLink|beCoupleNoticeLink|beCoupleAppearance/);
+ assert.match(markup,/data-couple-link="home" aria-current="page"/);
+ assert.match(f.open('future'),/id="coupleDetails"/);
+ assert.match(f.open('gifts'),/data-gift-form/);
+ assert.match(f.shell.innerHTML,/data-gift-remove="gift1"/);
+ assert.match(f.open('appearance'),/id="coupleAlpha"/);
+ for(const section of ['life','future','gifts','appearance','daily','meals','rewards'])assert.doesNotMatch(f.open(section),/beCoupleHeading|beCoupleBackLink|beCoupleNoticeLink/);
+});
+test('gift edit preserves other scope data, keeps original image unless removed, and rejects inactive spaces',()=>{
+ const f=fixture();const original=f.state;
+ const record={id:'gift1',name:'暖暖的围巾',date:'2026-12-02',giver:'assistant',note:'冬天',photo:'',updatedAt:'2026-12-14T00:00:00Z'};
+ const update=(state,record,id)=>f.ctx.coupleGiftUpdate(state,record,id);
+ const updated=update(original,record,'gift1');
+ assert.equal(updated.gifts[0].name,'暖暖的围巾');
+ assert.equal(updated.gifts[0].photo,original.gifts[0].photo);
+ assert.equal(updated.dates,original.dates);
+ assert.equal(original.gifts[0].name,'手工围巾');
+ assert.equal(update(updated,{...record,clearPhoto:true},'gift1').gifts[0].photo,'');
+ assert.throws(()=>update({...original,status:'pending'},record,'gift1'),/尚未开通/);
+ assert.throws(()=>update(original,{...record,date:'2026-12-15'},'gift1'),/有效/);
+ assert.throws(()=>update(original,record,'does-not-exist'),/不存在/);
 });
