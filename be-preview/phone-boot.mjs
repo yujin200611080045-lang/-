@@ -9,7 +9,7 @@ import * as chatRepeat from './chat-repeat-guard.mjs?v=2';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=3';
 import {mountImageSettings} from './phone-image-settings.mjs?v=3';
 import * as coupleMeals from './phone-couple-meals.mjs?v=10';
-import * as coupleSpace from './phone-couple-space.mjs?v=2';
+import * as coupleSpace from './phone-couple-space.mjs?v=3';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as floatingProfile from './phone-floating-profile.mjs?v=2';
 import * as terrarium from './phone-terrarium.mjs?v=1';
@@ -17,7 +17,7 @@ import * as snowflake from './phone-snowflake.mjs?v=1';
 
 import * as socialCognition from './phone-social-cognition.mjs?v=2';
 import {startSocialNotices} from './phone-social-notices.mjs?v=3';
-import * as offline from './phone-offline.mjs?v=30';
+import * as offline from './phone-offline.mjs?v=31';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=2';
 import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=20';

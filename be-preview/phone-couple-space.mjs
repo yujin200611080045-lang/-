@@ -74,7 +74,7 @@ export function memoryMaterials(s){
  if(s?.status!=='active')return [];
  const ds=[s.startDate&&'恋爱纪念日 '+s.startDate,s.birthdays?.role&&'本人生日 '+s.birthdays.role,s.birthdays?.mask&&'对方生日 '+s.birthdays.mask,...(Array.isArray(s.dates)?s.dates:[]).map(x=>x.title+' '+x.date)].filter(Boolean);
  const out=ds.length?[{id:'couple-dates',text:'共同空间当前记录：'+ds.join('；'),basis:'情侣空间内双方共享的纪念日记录',kind:'subjective',time:s.datesUpdatedAt||s.openedAt}]:[];
- return out.concat(posts(s).filter(p=>p.caption||p.photo).map(p=>({id:'couple-post:'+p.id,text:(p.actor==='assistant'?'本人':'对方')+'在情侣空间分享日常：'+(p.caption||'照片（未识别内容）'),basis:'实际保存的共享记录；自述不等于客观事实，不是当前正在发生的事',kind:'subjective',time:p.updatedAt||p.time})));
+ return out.concat(posts(s).filter(p=>p.caption||p.photo).map(p=>({id:'couple-post:'+p.id,text:(p.actor==='assistant'?'本人':'对方')+'在情侣空间分享日常：'+(p.caption||'照片（未识别内容）'),basis:'实际保存的共享记录；自述不等于客观事实，不是当前正在发生的事',kind:'subjective',time:p.time})));
 }
 export function roleContext(s){
  const dates=(Array.isArray(s?.dates)?s.dates:[]).slice(-15).map(x=>({id:x.id,title:x.title,date:x.date,yearly:x.yearly}));
