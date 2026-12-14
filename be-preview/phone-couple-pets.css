@@ -104,3 +104,29 @@
 #shell .bePetPage .bePetMediaFrame>.bePetVideo[hidden]{display:none}
 
 #shell .bePetPage .bePetLivingScene:has(>.bePetLivingVideo:not([hidden]))>.bePetPhoto{visibility:hidden}
+
+/* Digital zoom / pan on the existing frame. The outer media slot remains
+   edge-to-edge and the original image/video and its playback are untouched. */
+#shell .bePetPage .bePetMediaFrame[data-pet-zoomed="true"]>img,
+#shell .bePetPage .bePetMediaFrame[data-pet-zoomed="true"]>video{
+ transform:translate(var(--be-pet-offset-x,0px),var(--be-pet-offset-y,0px)) scale(var(--be-pet-scale,1));
+ transform-origin:center;will-change:transform;
+}
+#shell .bePetPage .bePetZoomSurface{
+ position:absolute;inset:0;z-index:2;touch-action:pan-y;cursor:zoom-in;
+ -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+#shell .bePetPage .bePetMediaFrame:has(>video[controls]:not([hidden]))>.bePetZoomSurface{bottom:52px}
+#shell .bePetPage .bePetMediaFrame[data-pet-zoomed="true"]>.bePetZoomSurface{inset:0;touch-action:none;cursor:grab}
+#shell .bePetPage .bePetMediaFrame[data-pet-dragging="true"]>.bePetZoomSurface{cursor:grabbing}
+#shell .bePetPage .bePetZoomSurface:focus:not(:focus-visible){outline:none}
+#shell .bePetPage .bePetMediaFrame>.bePetZoomReset,
+#shell .bePetPage .bePetMediaFrame>.bePetZoomPlayback{
+ position:absolute;z-index:3;bottom:12px;margin:0;padding:6px 12px;
+ border:0;border-radius:18px;color:white;background:#18212c88;
+ font-size:.76rem;line-height:1.4;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)
+}
+#shell .bePetPage .bePetMediaFrame>.bePetZoomReset{right:12px}
+#shell .bePetPage .bePetMediaFrame>.bePetZoomPlayback{left:12px}
+#shell .bePetPage .bePetMediaFrame>.bePetZoomReset[hidden],
+#shell .bePetPage .bePetMediaFrame>.bePetZoomPlayback[hidden]{display:none}

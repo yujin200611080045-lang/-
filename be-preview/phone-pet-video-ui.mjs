@@ -1,3 +1,4 @@
+import {mountPetMediaZoom} from './phone-pet-media-zoom.mjs?v=1';
 import {DEFAULT_PET_HAND_APPEARANCE,PET_HAND_APPEARANCE_LIMIT,petVideoActions,petVideoGroups,petVideoPrompt,petVideoStages,updatePetHandAppearancePrompt} from './phone-pet-video-prompts.mjs?v=8';
 // Explain the current block without releasing the task lock or submitting another job.
 export function petVideoGate({working,job,ref,readiness,homeMode,stageLabel,selectedAge,currentAge}){
@@ -9,14 +10,16 @@ export function petVideoGate({working,job,ref,readiness,homeMode,stageLabel,sele
  return {kind:'generate',label:'生成这一段',reason:''};
 }
 export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSettings,context="original",referenceForAge,onSaved,onPanelActive}){
- let clipUrl=null,closed=false,serial=0,timer;
+ let clipUrl=null,closed=false,serial=0,timer,viewports=[];
+ const disposeViews=()=>{viewports.forEach(view=>view.dispose());viewports=[]};
  const clean=()=>{
+  viewports.forEach(view=>view.reset());
   for(const video of root.querySelectorAll('video')){
    video.pause?.();video.removeAttribute?.('src');video.load?.();if(video.hasAttribute?.('data-video-remote'))video.hidden=true;
   }
   if(clipUrl){URL.revokeObjectURL(clipUrl);clipUrl=null}
  };
- const dispose=()=>{if(closed)return;closed=true;clearTimeout(timer);clean();observer.disconnect()};
+ const dispose=()=>{if(closed)return;closed=true;clearTimeout(timer);clean();disposeViews();observer.disconnect()};
  const observer=new MutationObserver(()=>{if(!root.isConnected)dispose()});
  observer.observe(document.body,{childList:true,subtree:true});
  if(state.petId!==pet.id){state.petId=pet.id;state.age=age;state.action='idle';state.open=false;state.prompt=null;state.confirmKey=null}
@@ -27,7 +30,7 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
  const active=()=>petVideoActions(state.age,pet).find(a=>a.id===state.action)||petVideoActions(state.age,pet)[0];
  const remember=()=>{const t=root.querySelector('[data-video-prompt]');if(t)state.prompt=t.value};
  async function render(message=''){
-  const token=++serial;clearTimeout(timer);clean();
+  const token=++serial;clearTimeout(timer);clean();disposeViews();
   const a=active();state.action=a.id;
   let keys=[];try{keys=await service.keys()}catch(e){message=message||e.message}
   if(closed||token!==serial||!root.isConnected)return;
@@ -56,6 +59,7 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
    const remote=root.querySelector('[data-video-remote]')?.parentElement;
    if(remote&&same)remote.style.setProperty('--be-pet-frame-image','url("'+ref+'")');
   }
+  viewports=Array.from(root.querySelectorAll('.bePetMediaFrame'),mountPetMediaZoom);
   const panel=root.querySelector('[data-video-panel]');
   onPanelActive?.(!!state.open);
   panel.ontoggle=()=>{state.open=panel.open;onPanelActive?.(panel.open);if(!panel.open)clean()};
@@ -121,7 +125,7 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
   });
   bind('[data-video-pending-preview]',()=>{
    const video=root.querySelector('[data-video-remote]');if(!video||!job?.resultUrl)return;
-   if(!video.hidden){video.pause();video.removeAttribute('src');video.load();video.hidden=true;void preview();return}
+   if(!video.hidden){viewports.forEach(view=>view.reset());video.pause();video.removeAttribute('src');video.load();video.hidden=true;void preview();return}
    clean();
    try{const u=new URL(job.resultUrl);if(u.protocol!=='https:'||u.username||u.password)throw Error();video.src=u.href;video.hidden=false;void video.play().catch(()=>{})}catch{root.querySelector('[data-video-status]').textContent='视频地址无效，请重新获取并保存'}
    video.onerror=()=>{root.querySelector('[data-video-status]').textContent='预览地址可能已失效，请重新获取并保存'};
