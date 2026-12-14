@@ -259,14 +259,14 @@ test('hand appearance is account-local, survives reload, and does not mutate API
  assert.equal(requests,0);
 });
 
-test('idle clips request only subtle breathing and a matched seamless loop, without distinctive motions',()=>{
+test('idle clips request subtle breathing and light natural blinks, matched seamless loop without distinctive motions',()=>{
  for(const species of ['边牧','虎皮鹦鹉','锦鲤','玉米蛇']){
   const pet={name:'团团',species,features:'固定花纹'};
   for(const age of [0,1,2]){
    const idle=petVideoActions(age,pet).find(a=>a.id==='idle');
    assert.equal(idle.loop,true);
    const prompt=petVideoPrompt(pet,age,'idle','木质窗边');
-   for(const text of ['不表演任何完整动作','极轻微、连续、均匀的呼吸','不要主动眨眼、转头','不要转头或重新摆姿势','第一帧与最后一帧','呼吸相位','循环接点速度和方向自然衔接','没有明显起始、停顿、结束或突然复位','呼吸之外保持近乎静止'])assert.ok(prompt.includes(text),text);
+   for(const text of ['不表演任何完整动作','极轻微、连续、均匀的呼吸','可偶尔自然轻眨眼','每段最多一次','不在循环首尾发生','原图闭眼的动物保持闭眼','无可活动眼睑的物种不得强行眨眼','不要主动转头','不要转头或重新摆姿势','第一帧与最后一帧','呼吸相位','循环接点速度和方向自然衔接','没有明显起始、停顿、结束或突然复位','除细微呼吸与偶尔轻眨眼之外保持近乎静止'])assert.ok(prompt.includes(text),text);
    assert.ok(!prompt.includes('若原图不是正面，让宠物自然转头面向我'));
    assert.ok(!prompt.includes('运动幅度适中'));
    assert.match(petVideoPrompt(pet,age,'eat','木质窗边'),/动作在本段内自然完成/);

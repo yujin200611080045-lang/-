@@ -1,4 +1,4 @@
-import {normalizePetHandAppearance} from './phone-pet-video-prompts.mjs?v=6';
+import {normalizePetHandAppearance} from './phone-pet-video-prompts.mjs?v=7';
 const DEFAULT={enabled:false,provider:'dmx',url:'https://www.dmxapi.cn/v1',key:'',model:'agnes-video-2.5',seconds:'5',size:'720P',ratio:'1:1'};
 export const VIDEO_PROVIDERS={
  dmx:{label:'DMXAPI · Agnes 首尾帧',url:'https://www.dmxapi.cn/v1',model:'agnes-video-2.5',seconds:'5',size:'720P',ratio:'1:1'},
