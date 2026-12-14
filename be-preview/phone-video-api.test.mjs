@@ -53,3 +53,18 @@ test('missing photo prevents charge; failed regeneration preserves existing clip
  await assert.rejects(service.generate({...task,photo:null}),/照片/);assert.equal(posts,0);
  await service.generate(task);const first=await service.get('pair','pet',0,'idle');fail=true;await assert.rejects(service.generate(task),/拒绝/);assert.deepEqual(await service.get('pair','pet',0,'idle'),first);assert.equal(service.pending(),null);
 });
+
+test('DashScope 403 balance rejection displays provider code and does not leave paid task locked',async()=>{
+ let posts=0;const {service}=make({provider:'dashscope',fetcher:async(u,o)=>{posts++;return Response.json({code:'Arrearage',message:'Access denied, please make sure your account is in good standing.'},{status:403})}});
+ await assert.rejects(service.generate(task),e=>e.http===403&&/Arrearage/.test(e.message)&&/余额不足/.test(e.message));
+ assert.equal(service.pending(),null);assert.equal(posts,1);
+});
+test('restricted model error describes permissions and redacts credentials',async()=>{
+ const {service}=make({provider:'dashscope',fetcher:async()=>Response.json({error:{code:'access_denied',message:'Access denied by API-Key restrictions. Bearer secret sk-ws-ABC.DEF-GHIJK123'}},{status:403})});
+ await assert.rejects(service.generate(task),e=>/模型/.test(e.message)&&!/secret|ABC\.DEF/.test(e.message));
+ assert.equal(service.pending(),null);
+});
+test('non-JSON error retains status and helpful hint without displaying HTML',async()=>{
+ const {service}=make({provider:'dashscope',fetcher:async()=>new Response('<html>denied</html>',{status:403})});
+ await assert.rejects(service.generate(task),/HTTP 403.*余额.*模型权限/);
+});
