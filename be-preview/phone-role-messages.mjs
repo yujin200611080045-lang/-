@@ -1,0 +1,285 @@
+const deploySource='https://github.com/yujin200611080045-lang/be-role-messages-worker';
+const deployUrl='https://deploy.workers.cloudflare.com/?url='+encodeURIComponent(deploySource);
+const validKey=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+const newKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
+
+export function personalWorkerOrigin(value){
+ const input=value.trim();
+ const url=new URL(input.includes('://')?input:'https://'+input);
+ if(url.protocol!=='https:'||url.username||url.password||url.port||url.pathname!=='/'||url.search||url.hash||
+   !/^[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(url.hostname)){
+  throw Error('请输入 Cloudflare 显示的 Worker 地址，例如 be-role-messages.你的子域名.workers.dev');
+ }
+ return url.origin;
+}
+
+function readConnection(value){
+ try{
+  const {url,key}=JSON.parse(value);
+  return validKey(key)?{url:personalWorkerOrigin(url),key}:null;
+ }catch{return null}
+}
+const numberPattern='[0-9０-９零一二两三四五六七八九十百]+';
+
+function amount(value){
+ const digits='零一二三四五六七八九';
+ const normalized=value.normalize('NFKC').replaceAll('两','二');
+ if(/^\d+$/.test(normalized))return Number(normalized);
+ const match=normalized.match(/^([一二三四五六七八九]百)?(零?[一二三四五六七八九]?十)?(零?[一二三四五六七八九])?$/);
+ if(!match||!normalized)return NaN;
+ const [,hundreds,tens,units]=match;
+ return (hundreds?digits.indexOf(hundreds[0])*100:0)+(tens?(digits.indexOf(tens.at(-2))>0?digits.indexOf(tens.at(-2)):1)*10:0)+(units?digits.indexOf(units.at(-1)):0);
+}
+
+export function roleMessageRequest(text){
+ const match=text.trim().match(new RegExp('^(?:请(?:你)?\\s*|你\\s*)?(?:在\\s*|过\\s*)?('+numberPattern+')\\s*(分钟|分|秒钟|秒|小时)\\s*(?:之?后|以后)?[，,\\s]*(?:再\\s*)?(给我发(?:一?条)?(?:消息)?|发(?:一?条)?消息给我|发消息|提醒我|叫我|跟我说)([：:，,\\s]*.*)$','u'));
+ if(!match)return null;
+ const delay=amount(match[1])*({分钟:60,分:60,秒钟:1,秒:1,小时:3600}[match[2]]);
+ if(!Number.isSafeInteger(delay)||delay<10||delay>604800)return {error:'定时消息可设置为 10 秒到 7 天后'};
+ const tail=match[4].trim().replace(/^[：:，,\s]+/,'');
+ if(/[？?]$/.test(text)&&/(是什么|怎么办|好不好|可以吗|行吗)/.test(tail))return null;
+ const explicit=tail.replace(/^(?:说[：:\s]+|说(?=[“「『"']))/,'').replace(/^[“「『"']|[”」』"']$/g,'').trim();
+ const reminder=['提醒我','叫我'].includes(match[3]);
+ const content=(explicit?reminder?'到时间啦，'+explicit.replace(/[。！!？?]+$/,'')+'。':explicit:'我来啦。').slice(0,500);
+ return {delayMs:delay*1000,content};
+}
+
+export function roleInboxEntry(item){
+ return {id:'role-message-'+item.id,cid:item.cid,mid:item.mid,role:'assistant',content:item.content,time:new Date(item.sentAt).toISOString(),scheduled:true};
+}
+
+export function createRoleMessages({accountId,accept,onOpen}){
+ const prefix='be-role-messages:'+accountId+':';
+ const connectionKey=prefix+'personal-worker-v1';
+ let connection=readConnection(localStorage.getItem(connectionKey));
+ const dataKey=(name,worker=connection)=>prefix+worker.url+':'+name;
+ const available=()=>!!connection;
+ let syncing,timer,earliestDue=Infinity;
+ let target=new URL(location.href).searchParams.get('roleMessage');
+ async function call(path,payload,worker=connection){
+  if(!worker)throw Error('先在设置 → 后台消息部署并绑定自己的 Worker');
+  const headers={};
+  if(path!=='/health')headers.Authorization='Bearer '+worker.key;
+  if(payload)headers['Content-Type']='application/json';
+  const response=await fetch(worker.url+path,{method:payload?'POST':'GET',headers,body:payload?JSON.stringify(payload):undefined,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)}).catch(()=>{throw Error('无法连接 Worker，请检查地址和部署状态')});
+  const result=await response.json().catch(()=>null);
+  if(!response.ok||!result)throw Object.assign(Error(result?.error||'消息服务暂时不可用'),{status:response.status});
+  return result;
+ }
+
+ function wake(){
+  clearTimeout(timer);
+  if(!available()||document.hidden)return;
+  void sync().catch(()=>{});
+  const untilDue=earliestDue-Date.now();
+  if(untilDue<=0)earliestDue=Infinity;
+  timer=setTimeout(wake,untilDue>0?Math.min(60000,untilDue+1000):60000);
+ }
+
+ function sync(){
+  if(syncing)return syncing;
+  const worker=connection;
+  syncing=(async()=>{
+   let after=Number(localStorage.getItem(dataKey('cursor',worker))||0);
+   let more;
+   do{
+    const {messages}=await call('/inbox?after='+after,undefined,worker);
+    if(worker!==connection)return;
+    for(const item of messages){
+     if(await accept(roleInboxEntry(item))===false)return;
+     after=item.seq;
+     localStorage.setItem(dataKey('cursor',worker),String(after));
+    }
+    more=messages.length===50;
+   }while(more);
+   if(target&&await onOpen('role-message-'+target)){
+    target=null;
+    const url=new URL(location.href);url.searchParams.delete('roleMessage');history.replaceState(history.state,'',url);
+   }
+  })().finally(()=>{syncing=null});
+  return syncing;
+ }
+
+ addEventListener('online',wake);
+ addEventListener('focus',wake);
+ addEventListener('pageshow',wake);
+ document.addEventListener('visibilitychange',wake);
+ navigator.serviceWorker?.addEventListener('message',event=>{
+  if(event.data?.type!=='be-role-notification')return;
+  if(event.data.open)target=event.data.id;
+  wake();
+ });
+
+ async function schedule(entry,plan){
+  if(!available())throw Error('先在设置 → 后台消息部署并绑定自己的 Worker');
+  const payload={id:entry.id,cid:entry.cid,mid:entry.mid,...plan};
+  let result;
+  try{result=await call('/schedule',payload)}
+  catch(first){
+   if(first.status&&first.status<500)throw first;
+   result=await call('/schedule',payload);
+  }
+  earliestDue=Math.min(earliestDue,result.dueAt);
+  wake();
+  return result;
+ }
+
+ async function registration(){
+  if(!navigator.serviceWorker||!globalThis.PushManager||!globalThis.Notification)throw Error('此设备需要通过主屏幕上的小手机开启通知');
+  const reg=await navigator.serviceWorker.register('./role-message-sw.js',{scope:'./lab.html'});
+  if(reg.active)return reg;
+  const worker=reg.installing||reg.waiting;
+  if(!worker)throw Error('通知组件未启动，请刷新重试');
+  await new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>finish(Error('通知组件启动超时，请刷新重试')),6000);
+   const finish=err=>{clearTimeout(timeout);worker.removeEventListener('statechange',change);err?reject(err):resolve()};
+   function change(){if(worker.state==='activated')finish();else if(worker.state==='redundant')finish(Error('通知组件启动失败'))}
+   worker.addEventListener('statechange',change);change();
+  });
+  return reg;
+ }
+
+ async function preparePush(){
+  const reg=await registration();
+  const {publicKey}=await call('/push');
+  const key=Uint8Array.from(atob(publicKey.replaceAll('-','+').replaceAll('_','/')),ch=>ch.charCodeAt(0));
+  const existing=await reg.pushManager.getSubscription();
+  if(existing&&String(new Uint8Array(existing.options.applicationServerKey))!==String(key))await existing.unsubscribe();
+  return {reg,key};
+ }
+
+ async function enablePush({reg,key}){
+  if(Notification.permission==='denied')throw Error('请在手机系统设置中开启小手机通知');
+  const subscription=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  let id=localStorage.getItem(dataKey('device'));
+  if(!id){id=crypto.randomUUID();localStorage.setItem(dataKey('device'),id)}
+  await call('/push',{id,subscription:subscription.toJSON()});
+  wake();
+ }
+
+ async function disablePush(){
+  if(!connection)return;
+  const id=localStorage.getItem(dataKey('device'));
+  if(!id)return;
+  const reg=await navigator.serviceWorker?.getRegistration(new URL('./lab.html',location.href));
+  const subscription=await reg?.pushManager.getSubscription();
+  if(subscription)await subscription.unsubscribe();
+  await call('/push',{id,subscription:null}).catch(()=>{});
+  localStorage.removeItem(dataKey('device'));
+ }
+
+ function openSettings(roleName,currentPair){
+  const dialog=document.createElement('dialog');
+  dialog.className='phone-panel';
+  dialog.innerHTML=`<h2>后台消息</h2>
+   <p>把消息服务部署到你自己的 Cloudflare 账号，绑定后可以关闭小手机网页。</p>
+   <details data-deploy><summary>部署或更换 Worker</summary>
+    <p>复制配对密钥，在 Cloudflare 部署表单的 PAIRING_KEY 中粘贴。部署完成后，填入 Worker 地址并绑定。</p>
+    <label>配对密钥<input type="password" data-key spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+    <button type="button" data-copy>复制配对密钥</button>
+    <p><a data-cloud target="_blank" rel="noopener noreferrer">在 Cloudflare 部署</a></p>
+    <label>Worker 地址<input type="url" data-url spellcheck="false" autocapitalize="off" placeholder="https://be-role-messages.你的子域名.workers.dev"></label>
+    <button type="button" data-connect>验证并绑定</button>
+   </details>
+   <p role="status"></p>
+   <section data-connected hidden>
+    <button type="button" data-enable>开启系统通知</button>
+    <button type="button" data-disable>关闭本机系统通知</button>
+    <button type="button" data-test>15 秒后发送测试消息</button>
+    <h3>待发送</h3><div data-jobs></div>
+   </section>
+   <form method="dialog"><button>关闭</button></form>`;
+  const status=dialog.querySelector('[role="status"]'),list=dialog.querySelector('[data-jobs]');
+  const enable=dialog.querySelector('[data-enable]');
+  let pushSetup;
+  const controls=dialog.querySelector('[data-connected]'),input=dialog.querySelector('[data-key]'),address=dialog.querySelector('[data-url]');
+  const draftKey=prefix+'pairing-draft';
+  let draft=localStorage.getItem(draftKey);
+  if(!validKey(draft)){draft=newKey();localStorage.setItem(draftKey,draft)}
+  input.value=connection?.key||draft;
+  address.value=connection?.url||'';
+  dialog.querySelector('[data-cloud]').href=deployUrl;
+  dialog.querySelector('[data-deploy]').open=!connection;
+  controls.hidden=!connection;
+  if(connection)refreshPush();
+  status.textContent=connection?'已绑定 '+new URL(connection.url).hostname:'尚未绑定 Worker';
+  dialog.querySelector('[data-copy]').onclick=e=>run(e.currentTarget,async()=>{
+   if(!validKey(input.value.trim()))throw Error('请输入 64 位配对密钥');
+   await navigator.clipboard.writeText(input.value.trim());
+   return '配对密钥已复制';
+  });
+  dialog.querySelector('[data-connect]').onclick=e=>run(e.currentTarget,async()=>{
+   const worker={url:personalWorkerOrigin(address.value),key:input.value.trim()};
+   if(!validKey(worker.key))throw Error('请输入部署时使用的 64 位配对密钥');
+   const health=await call('/health',undefined,worker);
+   if(health.service!=='be-personal-role-messages'||health.version!==1)throw Error('这个地址没有运行兼容的小手机消息服务');
+   if(!health.configured)throw Error('部署尚未设置 PAIRING_KEY，请在 Cloudflare 添加配对密钥');
+   await call('/push',undefined,worker);
+   if(connection&&connection.url!==worker.url)await disablePush();
+   localStorage.setItem(connectionKey,JSON.stringify(worker));
+   localStorage.removeItem(draftKey);
+   connection=worker;
+   earliestDue=Infinity;
+   controls.hidden=false;
+   refreshPush();
+   dialog.querySelector('[data-deploy]').open=false;
+   wake();
+   await paint();
+   return '已绑定 '+new URL(worker.url).hostname;
+  });
+  async function paint(){
+   const {jobs}=await call('/pending');
+   list.replaceChildren();
+   if(!jobs.length)list.textContent='暂无待发送消息';
+   for(const job of jobs){
+    const row=document.createElement('p'),cancel=document.createElement('button');
+    row.textContent=(roleName(job.cid)||'角色')+' · '+new Date(job.dueAt).toLocaleString()+' · '+job.content+' ';
+    cancel.textContent='取消';cancel.type='button';
+    cancel.onclick=()=>run(cancel,async()=>{await call('/cancel',{id:job.id});await paint();return '已取消'});
+    row.append(cancel);list.append(row);
+   }
+  }
+  async function run(button,action){
+   button.disabled=true;
+   try{status.textContent=await action()}
+   catch(e){status.textContent=e.message}
+   finally{button.disabled=false}
+  }
+  function refreshPush(){
+   const worker=connection;
+   pushSetup=null;
+   enable.disabled=true;
+   enable.textContent='正在准备系统通知…';
+   void preparePush().then(setup=>{
+    if(worker!==connection)return;
+    pushSetup=setup;
+    enable.textContent='开启系统通知';
+   }).catch(()=>{
+    if(worker!==connection)return;
+    enable.textContent='重试准备系统通知';
+   }).finally(()=>{if(worker===connection)enable.disabled=false});
+  }
+  enable.onclick=e=>{
+   if(!pushSetup){
+    if(!globalThis.Notification||!globalThis.PushManager)status.textContent='请从主屏幕打开小手机，再开启系统通知';
+    else refreshPush();
+    return;
+   }
+   void run(e.currentTarget,async()=>{await enablePush(pushSetup);return '已开启系统通知'});
+  };
+  dialog.querySelector('[data-test]').onclick=e=>run(e.currentTarget,async()=>{
+   const pair=currentPair();
+   if(!pair?.cid||!pair?.mid)throw Error('请先建立角色和面具');
+   const result=await schedule({...pair,id:crypto.randomUUID()},{delayMs:15000,content:'这是一条后台消息测试。'});
+   await paint();
+   return '测试消息将于 '+new Date(result.dueAt).toLocaleTimeString('zh-CN',{hour12:false})+' 发送，现在可以锁屏。';
+  });
+  dialog.querySelector('[data-disable]').onclick=e=>run(e.currentTarget,async()=>{await disablePush();return '已关闭本机系统通知'});
+  document.body.append(dialog);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  dialog.showModal();
+  if(connection)void paint().catch(e=>{status.textContent=e.message});
+ }
+
+ return {schedule,wake,openSettings,disablePush,available};
+}

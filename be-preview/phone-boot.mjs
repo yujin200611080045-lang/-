@@ -1,5 +1,5 @@
 import {createModelTasks} from './phone-model-tasks.mjs?v=1';
-import {createHistoryIndex} from './phone-history-index.mjs?v=1';
+import {createHistoryIndex} from './phone-history-index.mjs?v=2';
 import {createImageValidator} from './phone-image-cache.mjs?v=1';
 import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=1';
 import {patchChatRows,createChatRowMemo} from './chat-row-patch.mjs?v=2';
@@ -39,6 +39,8 @@ import { openCourseEditor } from './phone-course-editor.mjs?v=3';
 import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=3';
 import { createPhoneWeather } from './phone-weather.mjs?v=04';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=11';
+
+import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=2';
 
 window.__beHistoryIndex=createHistoryIndex();
 window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundReady:()=>window.__beModelBackgroundReady?.()??true});
@@ -328,6 +330,7 @@ try {
   if(busy())throw Error('请等当前操作保存后再退出');
   if(!localOnly&&row.dirty)await sync(true);
   if(!localOnly&&row.dirty&&!confirm('这台设备还有未同步的修改，退出后仍会保留在本机。现在退出？'))return;
+  await window.__beRoleMessages?.disablePush().catch(()=>{});
   try{await api('/logout',{method:'POST'})}
   catch(e){if(e.status!==401)throw e}
   window.__beMusic?.dispose();setToken(null);location.reload();
@@ -434,6 +437,9 @@ try {
    if(scriptError)throw scriptError;
   }
  }finally{window.removeEventListener('error',onError)}
+ window.__beRoleMessages=createRoleMessages({accountId:user.id,accept:window.__beAcceptRoleMessage,onOpen:window.__beOpenRoleMessage});
+ window.__beRoleMessages.parse=roleMessageRequest;
+ window.__beRoleMessages.wake();
  // No automatic personal-name cleanup on startup.
  main.hidden=false;
  window.__beInitOpening();

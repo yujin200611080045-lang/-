@@ -30,7 +30,7 @@ export function createHistoryIndex(){
    return best;
   },
   hasUnanswered(history,cid,mid){
-   const list=rows(history,cid,mid);for(let i=list.length-1;i>=0;i--)if(modelVisible(list[i]))return list[i].role==='user';return false;
+   const list=rows(history,cid,mid);for(let i=list.length-1;i>=0;i--)if(modelVisible(list[i])&&!list[i].scheduled&&!list[i].scheduledRequest)return list[i].role==='user';return false;
   }
  };
 }
