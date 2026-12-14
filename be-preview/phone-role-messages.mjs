@@ -1,5 +1,5 @@
 import {createInitiative} from './phone-initiative.mjs?v=1';
-import {createBackgroundAudio} from './phone-background-audio.mjs?v=3';
+import {createBackgroundAudio} from './phone-background-audio.mjs?v=4';
 import {createLockPlayer} from './phone-lock-player.mjs?v=2';
 const deploySource='https://github.com/yujin200611080045-lang/be-role-messages-worker';
 const deployUrl='https://deploy.workers.cloudflare.com/?url='+encodeURIComponent(deploySource);
@@ -152,9 +152,21 @@ export function createRoleMessages({accountId,accept,onOpen}){
   timer=setTimeout(wake,untilDue>0?Math.min(60000,untilDue+1000):60000);
  }
 
+ async function notifyChatReply(entry,roleName,bubbles){
+  if(globalThis.Notification?.permission!=='granted'||!bubbles.length)return;
+  try{
+   const reg=await registration();
+   const id='reply-'+entry.id;
+   for(let index=0;index<bubbles.length;index++){
+    const body=bubbles.length===1?'发来一条消息':'发来一条消息（'+(index+1)+'/'+bubbles.length+'）';
+    await reg.showNotification(roleName||'小手机',{body,tag:id+'-'+index,data:{id}}).catch(()=>{});
+   }
+  }catch{}
+ }
+
  async function openTarget(){
   const id=target;
-  if(id&&await onOpen('role-message-'+id)&&target===id){
+  if(id&&await onOpen(id.startsWith('reply-')?id.slice(6):'role-message-'+id)&&target===id){
    target=null;
    const url=new URL(location.href);
    url.searchParams.delete('roleMessage');
@@ -263,6 +275,7 @@ export function createRoleMessages({accountId,accept,onOpen}){
    <button type="button" data-lock-editor>美化锁屏陪伴栏</button>
    <p>本次打开有效，音乐优先。视频中断后会尝试恢复，若未恢复请回到小手机轻触页面。锁屏后系统可能暂停计时，回到小手机会补收。本机模式需要保留网页。</p>
    <button type="button" data-permission>允许本机通知</button>
+   <p>离开小手机后收到的聊天回复，每个气泡各发一条系统通知。通知只显示角色名与条数。</p>
    <button type="button" data-local-test>15 秒后发送本机测试消息</button>
    <p>绑定个人后端后，关掉网页也可以接收云端定时消息。</p>
    <details data-deploy><summary>部署或更换 Worker</summary>
@@ -406,5 +419,5 @@ export function createRoleMessages({accountId,accept,onOpen}){
   void paint().catch(e=>{status.textContent=e.message});
  }
 
- return {schedule,wake,openSettings,disablePush,available};
+ return {schedule,wake,openSettings,disablePush,available,notifyChatReply};
 }

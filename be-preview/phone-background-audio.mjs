@@ -21,12 +21,26 @@ function silentTrack(){
 
 export function createBackgroundAudio(onChange,lockPlayer){
  let enabled=false,manual=false,track,delay,deadline,starting=false,attempt=0,retries=0;
+ let watchdog,lastPosition,lastProgress;
  const session=navigator.audioSession;
  const playingMusic=()=>window.__beMusic?.getState().playing===true;
  const interrupted=()=>session?.state==='interrupted';
  const playingVideo=()=>Array.from(document.querySelectorAll('video')).some(v=>!v.paused&&!v.ended&&!v.muted&&v.volume>0);
  const wanted=()=>enabled&&!manual&&!playingMusic();
  const active=()=>enabled&&(playingMusic()||!!track&&!track.paused&&!track.ended&&!track.error&&!interrupted());
+ function markProgress(){
+  lastPosition=track?.currentTime;
+  lastProgress=Date.now();
+ }
+ function monitor(){
+  if(!wanted()||interrupted()||playingVideo()||starting)return;
+  if(!active())return;
+  if(track.currentTime!==lastPosition){markProgress();return}
+  if(Date.now()-lastProgress<12000||track.seeking)return;
+  stop();
+  if(retries++<2)schedule(2000,true);
+  onChange();
+ }
  function cancel(){
   clearTimeout(delay);
   clearTimeout(deadline);
@@ -74,6 +88,7 @@ export function createBackgroundAudio(onChange,lockPlayer){
     if(track!==current||!wanted()||current.paused)return;
     cancel();
     retries=0;
+    markProgress();
     lockPlayer.take(current,controls);
     onChange();
    });
@@ -81,7 +96,7 @@ export function createBackgroundAudio(onChange,lockPlayer){
     if(track!==current||playingMusic()||active())return;
     cancel();
     lockPlayer.take(current,controls);
-    if(retries++<2)schedule(1600*retries);
+    if(retries++<2)schedule(document.hidden?5000*retries:1600*retries,true);
     onChange();
    }
    for(const type of ['pause','error','ended'])current.addEventListener(type,lost);
@@ -121,7 +136,7 @@ export function createBackgroundAudio(onChange,lockPlayer){
  for(const name of ['visibilitychange','resume'])document.addEventListener(name,resume);
  for(const name of ['click','touchend','keydown'])document.addEventListener(name,gesture,{capture:true,passive:true});
  for(const name of ['ended','pause','emptied'])document.addEventListener(name,e=>{
-  if(e.target?.tagName==='VIDEO')resume();
+  if(e.target?.tagName==='VIDEO'&&!active())schedule(900,true);
  },true);
  let wasInterrupted=interrupted();
  session?.addEventListener?.('statechange',()=>{
@@ -142,8 +157,13 @@ export function createBackgroundAudio(onChange,lockPlayer){
   enabled=!enabled;
   manual=false;
   retries=0;
-  if(enabled)start();
-  else stop();
+  if(enabled){
+   watchdog=setInterval(monitor,5000);
+   start();
+  }else{
+   clearInterval(watchdog);
+   stop();
+  }
   onChange();
  }
  function describe(){
