@@ -121,6 +121,7 @@ test('MiniMax a completed task with a blocked CDN download retries retrieval, ne
  const {service,factory}=make({provider:'minimax',polls:2,fetcher:async(u,o)=>{
   if(o.method==='POST'){posts++;return json({task_id:'t',base_resp:{status_code:0}})}
   if(u.includes('/query/'))return json({task_id:'t',status:'Success',file_id:'f',base_resp:{status_code:0}});
+  if(u.includes('/files/retrieve_content'))return new Response('unavailable',{status:404});
   if(u.includes('/files/')){retrievals++;return json({file:{download_url:'https://cdn.example/'+retrievals+'.mp4'},base_resp:{status_code:0}})}
   if(!done)throw Error('CORS');
   assert.equal(u,'https://cdn.example/2.mp4');assert.equal(o.headers.Authorization,undefined);return video();
@@ -363,4 +364,20 @@ test('failed in-app saving leaves completed job locked and retryable without ext
  const {downloadPetVideoInApp}=await import('./phone-video-api.mjs');
  await assert.rejects(downloadPetVideoInApp('https://cdn.minimax.io/v.mp4',{getToken:()=> 'session',mode:'legacy',fetcher:async()=>new Response('partial',{status:206,headers:{'content-range':'bytes 0-19/20','content-type':'video/mp4'}})}),/不完整/);
  await assert.rejects(downloadPetVideoInApp('https://cdn.minimax.io/v.mp4',{getToken:()=>null,fetcher:async()=>{throw Error('must not call')}}),/登录/);
+});
+
+test('MiniMax official content endpoint can recover a paid clip despite CDN CORS without using the backend',async()=>{
+ let posts=0,contents=0;
+ const {service}=make({provider:'minimax',fetcher:async(u,o)=>{
+  if(o.method==='POST'){posts++;return json({task_id:'paid',base_resp:{status_code:0}})}
+  if(u.includes('/query/'))return json({task_id:'paid',status:'Success',file_id:'123450000000000000',base_resp:{status_code:0}});
+  if(u.includes('/files/retrieve_content')){
+   contents++;assert.equal(u,'https://api.minimax.cn/v1/files/retrieve_content?file_id=123450000000000000');
+   assert.equal(o.method,'GET');assert.equal(o.headers.Authorization,'Bearer secret');assert.equal(o.redirect,'error');return video()
+  }
+  if(u.includes('/files/retrieve?'))return json({file:{download_url:'https://cdn.minimax.io/v.mp4'},base_resp:{status_code:0}});
+  assert.equal(o.headers.Authorization,undefined);throw Error('CORS');
+ }});
+ assert.equal((await service.generate(task)).status,'completed');assert.equal(contents,1);assert.equal(posts,1);assert.equal(service.pending(),null);
+ assert.equal((await service.get('pair','pet',0,'idle')).blob.size,3);
 });

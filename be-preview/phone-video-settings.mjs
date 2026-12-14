@@ -1,4 +1,4 @@
-import {VIDEO_PROVIDERS} from './phone-video-api.mjs?v=10';
+import {VIDEO_PROVIDERS} from './phone-video-api.mjs?v=11';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function mountVideoSettings(host,service,{back}={}){
  const c=service.getConfig();

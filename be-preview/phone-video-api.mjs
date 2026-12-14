@@ -63,7 +63,7 @@ function validate(c){
 function paths(c){
  if(c.provider==='minimax'){
   const prefix=c.url.replace(/\/v1(?:\/video_generation)?$/,'')+'/v1';
-  return {submit:prefix+'/video_generation',query:id=>prefix+'/query/video_generation?task_id='+encodeURIComponent(id),retrieve:id=>prefix+'/files/retrieve?file_id='+encodeURIComponent(id)};
+  return {submit:prefix+'/video_generation',query:id=>prefix+'/query/video_generation?task_id='+encodeURIComponent(id),retrieve:id=>prefix+'/files/retrieve?file_id='+encodeURIComponent(id),retrieveContent:id=>prefix+'/files/retrieve_content?file_id='+encodeURIComponent(id)};
  }
  if(c.provider==='dashscope'){
   const prefix=c.url.replace(/\/(?:api\/|compatible-mode\/)?v1(?:\/services\/aigc\/video-generation\/video-synthesis)?$/,'')+'/api/v1';
@@ -139,27 +139,39 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
  }
  async function download(job,c,result){
   let url=result.url||job.resultUrl;
-  if(c.provider==='minimax'&&(result.fileId||job.fileId)){
-   // Resolve a fresh, expiring download URL on every attempt. Do not forward the API key to the CDN.
-   const fileId=result.fileId||job.fileId;
-   const data=await json(paths(c).retrieve(fileId),{key:c.key});
-   url=data?.file?.download_url;
-   if(!safeUrl(url))throw Error('MiniMax 未返回有效的视频下载地址，请稍后查询');
-   writeJob({...job,status:'completed',fileId,resultUrl:url});
+  const fileId=result.fileId||job.fileId,endpoint=paths(c);
+  let metadataError;
+  if(c.provider==='minimax'&&fileId){
+   // Refresh the result address; a previously generated file can also be retrieved
+   // directly by ID through MiniMax's authenticated file-content endpoint.
+   try{
+    const data=await json(endpoint.retrieve(fileId),{key:c.key});
+    if(!safeUrl(data?.file?.download_url))throw Error('MiniMax 未返回有效的视频下载地址');
+    url=data.file.download_url;
+    writeJob({...job,status:'completed',fileId,resultUrl:url});
+   }catch(e){metadataError=e}
   }
   if(url&&!safeUrl(url))throw Error('视频地址不安全');
-  const content=paths(c).content;
-  if(!url&&!content)throw Error('生成完成，但接口没有返回可下载的视频地址');
-  let blob;
-  try{
-   const res=await request(url||content(job.id),url?{}:{key:c.key});
-   blob=await res.blob();
+  const readVideo=async(res)=>{
+   const blob=await res.blob();
    if(!blob.size||(!blob.type.startsWith('video/')&&blob.type!=='application/octet-stream'))throw Error('接口返回的不是视频文件');
-  }catch(e){
-   if(c.provider!=='minimax'||!url||!downloadProxy)throw e;
-   // Only retrieve the existing signed result; this fallback never submits a video task.
+   return blob;
+  };
+  let blob,downloadError;
+  if(url||endpoint.content){
+   try{blob=await readVideo(await request(url||endpoint.content(job.id),url?{}:{key:c.key}))}
+   catch(e){downloadError=e}
+  }
+  if(!blob&&c.provider==='minimax'&&fileId){
+   // GET only, with the key sent solely to the original configured MiniMax API.
+   // request() rejects redirects carrying credentials; never send the key to a CDN.
+   try{blob=await readVideo(await request(endpoint.retrieveContent(fileId),{key:c.key}))}catch(e){downloadError=downloadError||e}
+  }
+  if(!blob&&c.provider==='minimax'&&url&&downloadProxy){
+   // Only retrieve the existing signed result; this never submits a generation job.
    blob=await downloadProxy(url);
   }
+  if(!blob)throw downloadError||metadataError||Error('生成完成，但没有可下载的视频地址');
   return saveClip(job,blob);
  }
  async function saveClip(job,blob){
