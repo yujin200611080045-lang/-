@@ -1,3 +1,4 @@
+import {createBackgroundAudio} from './phone-background-audio.mjs?v=1';
 const deploySource='https://github.com/yujin200611080045-lang/be-role-messages-worker';
 const deployUrl='https://deploy.workers.cloudflare.com/?url='+encodeURIComponent(deploySource);
 const validKey=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
@@ -53,7 +54,57 @@ export function createRoleMessages({accountId,accept,onOpen}){
  const connectionKey=prefix+'personal-worker-v1';
  let connection=readConnection(localStorage.getItem(connectionKey));
  const dataKey=(name,worker=connection)=>prefix+worker.url+':'+name;
- const available=()=>!!connection;
+ let refreshDialog,localTimer,delivering=false;
+ const localKey=prefix+'local-reminders';
+ const audio=createBackgroundAudio(()=>{
+  refreshDialog?.();
+  wake();
+ });
+ const available=()=>!!connection||audio.enabled();
+ function localJobs(){
+  return JSON.parse(localStorage.getItem(localKey)||'[]');
+ }
+ function removeLocal(id){
+  localStorage.setItem(localKey,JSON.stringify(localJobs().filter(job=>job.id!==id)));
+ }
+ function armLocal(){
+  clearTimeout(localTimer);
+  if(delivering||document.hidden&&!audio.active())return;
+  const next=localJobs()[0];
+  if(next)localTimer=setTimeout(deliverLocal,Math.max(0,next.dueAt-Date.now()));
+ }
+ async function deliverLocal(){
+  if(delivering||document.hidden&&!audio.active())return;
+  const job=localJobs()[0];
+  if(!job||job.dueAt>Date.now())return armLocal();
+  delivering=true;
+  let retry=false;
+  try{
+   const saved=await accept(roleInboxEntry({...job,sentAt:Date.now()}));
+   if(saved===false){retry=true;return}
+   removeLocal(job.id);
+   refreshDialog?.(true);
+   if(document.hidden&&globalThis.Notification?.permission==='granted'){
+    const reg=await registration();
+    await reg.showNotification('小手机',{body:'你收到了一条角色消息',tag:'be-role-'+job.id,data:{id:job.id}});
+   }
+  }catch{retry=true}
+  finally{
+   delivering=false;
+   if(retry)localTimer=setTimeout(armLocal,3000);
+   else armLocal();
+  }
+ }
+ function scheduleLocal(entry,plan){
+  const jobs=localJobs();
+  const existing=jobs.find(job=>job.id===entry.id);
+  if(existing)return existing;
+  const job={id:entry.id,cid:entry.cid,mid:entry.mid,content:plan.content,dueAt:Date.now()+plan.delayMs,local:true};
+  jobs.push(job);
+  localStorage.setItem(localKey,JSON.stringify(jobs.sort((a,b)=>a.dueAt-b.dueAt)));
+  armLocal();
+  return job;
+ }
  let syncing,timer,earliestDue=Infinity;
  let target=new URL(location.href).searchParams.get('roleMessage');
  async function call(path,payload,worker=connection){
@@ -69,11 +120,23 @@ export function createRoleMessages({accountId,accept,onOpen}){
 
  function wake(){
   clearTimeout(timer);
-  if(!available()||document.hidden)return;
+  armLocal();
+  if(!connection&&target&&!document.hidden)void openTarget().catch(()=>{});
+  if(!connection||document.hidden&&!audio.active())return;
   void sync().catch(()=>{});
   const untilDue=earliestDue-Date.now();
   if(untilDue<=0)earliestDue=Infinity;
   timer=setTimeout(wake,untilDue>0?Math.min(60000,untilDue+1000):60000);
+ }
+
+ async function openTarget(){
+  const id=target;
+  if(id&&await onOpen('role-message-'+id)&&target===id){
+   target=null;
+   const url=new URL(location.href);
+   url.searchParams.delete('roleMessage');
+   history.replaceState(history.state,'',url);
+  }
  }
 
  function sync(){
@@ -92,10 +155,7 @@ export function createRoleMessages({accountId,accept,onOpen}){
     }
     more=messages.length===50;
    }while(more);
-   if(target&&await onOpen('role-message-'+target)){
-    target=null;
-    const url=new URL(location.href);url.searchParams.delete('roleMessage');history.replaceState(history.state,'',url);
-   }
+   if(target&&!document.hidden)await openTarget();
   })().finally(()=>{syncing=null});
   return syncing;
  }
@@ -112,6 +172,7 @@ export function createRoleMessages({accountId,accept,onOpen}){
 
  async function schedule(entry,plan){
   if(!available())throw Error('先在设置 → 后台消息部署并绑定自己的 Worker');
+  if(!connection)return scheduleLocal(entry,plan);
   const payload={id:entry.id,cid:entry.cid,mid:entry.mid,...plan};
   let result;
   try{result=await call('/schedule',payload)}
@@ -172,7 +233,13 @@ export function createRoleMessages({accountId,accept,onOpen}){
   const dialog=document.createElement('dialog');
   dialog.className='phone-panel';
   dialog.innerHTML=`<h2>后台消息</h2>
-   <p>把消息服务部署到你自己的 Cloudflare 账号，绑定后可以关闭小手机网页。</p>
+   <h3>本机后台播放 · 实验</h3>
+   <button type="button" data-loop>开启静音循环</button>
+   <p data-audio></p>
+   <p>本次打开有效，音乐优先。锁屏后系统可能暂停计时，回到小手机会补收。本机模式需要保留网页。</p>
+   <button type="button" data-permission>允许本机通知</button>
+   <button type="button" data-local-test>15 秒后发送本机测试消息</button>
+   <p>绑定个人后端后，关掉网页也可以接收云端定时消息。</p>
    <details data-deploy><summary>部署或更换 Worker</summary>
     <p>复制配对密钥，在 Cloudflare 部署表单的 PAIRING_KEY 中粘贴。部署完成后，填入 Worker 地址并绑定。</p>
     <label>配对密钥<input type="password" data-key spellcheck="false" autocapitalize="off" autocomplete="off"></label>
@@ -186,8 +253,8 @@ export function createRoleMessages({accountId,accept,onOpen}){
     <button type="button" data-enable>开启系统通知</button>
     <button type="button" data-disable>关闭本机系统通知</button>
     <button type="button" data-test>15 秒后发送测试消息</button>
-    <h3>待发送</h3><div data-jobs></div>
    </section>
+   <h3>待发送</h3><div data-jobs></div>
    <form method="dialog"><button>关闭</button></form>`;
   const status=dialog.querySelector('[role="status"]'),list=dialog.querySelector('[data-jobs]');
   const enable=dialog.querySelector('[data-enable]');
@@ -199,7 +266,29 @@ export function createRoleMessages({accountId,accept,onOpen}){
   input.value=connection?.key||draft;
   address.value=connection?.url||'';
   dialog.querySelector('[data-cloud]').href=deployUrl;
-  dialog.querySelector('[data-deploy]').open=!connection;
+  const loop=dialog.querySelector('[data-loop]');
+  refreshDialog=changed=>{
+   loop.textContent=audio.enabled()?'关闭静音循环':'开启静音循环';
+   loop.setAttribute('aria-pressed',String(audio.enabled()));
+   dialog.querySelector('[data-audio]').textContent=audio.describe();
+   if(changed)void paint().catch(e=>{status.textContent=e.message});
+  };
+  refreshDialog();
+  loop.onclick=audio.toggle;
+  dialog.querySelector('[data-permission]').onclick=e=>run(e.currentTarget,async()=>{
+   if(!globalThis.Notification||!navigator.serviceWorker)throw Error('请从主屏幕打开小手机并允许通知');
+   if(await Notification.requestPermission()!=='granted')throw Error('请在系统设置中允许通知');
+   await registration();
+   return '已允许本机通知';
+  });
+  dialog.querySelector('[data-local-test]').onclick=e=>run(e.currentTarget,async()=>{
+   if(!audio.enabled())throw Error('请先开启静音循环');
+   const pair=currentPair();
+   if(!pair?.cid||!pair.mid)throw Error('请先建立角色和面具');
+   const result=scheduleLocal({...pair,id:crypto.randomUUID()},{delayMs:15000,content:'这是一条本机后台消息测试。'});
+   await paint();
+   return '本机测试预计 '+new Date(result.dueAt).toLocaleTimeString()+' 发送';
+  });
   controls.hidden=!connection;
   if(connection)refreshPush();
   status.textContent=connection?'已绑定 '+new URL(connection.url).hostname:'尚未绑定 Worker';
@@ -228,14 +317,23 @@ export function createRoleMessages({accountId,accept,onOpen}){
    return '已绑定 '+new URL(worker.url).hostname;
   });
   async function paint(){
-   const {jobs}=await call('/pending');
+   const jobs=localJobs();
+   let problem;
+   if(connection){
+    try{jobs.push(...(await call('/pending')).jobs)}
+    catch(e){problem=e}
+   }
    list.replaceChildren();
-   if(!jobs.length)list.textContent='暂无待发送消息';
+   if(!jobs.length)list.textContent=problem?'云端任务暂时无法读取':'暂无待发送消息';
    for(const job of jobs){
     const row=document.createElement('p'),cancel=document.createElement('button');
-    row.textContent=(roleName(job.cid)||'角色')+' · '+new Date(job.dueAt).toLocaleString()+' · '+job.content+' ';
+    row.textContent=(job.local?'本机 · ':'云端 · ')+(roleName(job.cid)||'角色')+' · '+new Date(job.dueAt).toLocaleString()+' · '+job.content+' ';
     cancel.textContent='取消';cancel.type='button';
-    cancel.onclick=()=>run(cancel,async()=>{await call('/cancel',{id:job.id});await paint();return '已取消'});
+    cancel.onclick=()=>run(cancel,async()=>{
+     if(job.local){removeLocal(job.id);armLocal()}
+     else await call('/cancel',{id:job.id});
+     await paint();return '已取消';
+    });
     row.append(cancel);list.append(row);
    }
   }
@@ -276,9 +374,9 @@ export function createRoleMessages({accountId,accept,onOpen}){
   });
   dialog.querySelector('[data-disable]').onclick=e=>run(e.currentTarget,async()=>{await disablePush();return '已关闭本机系统通知'});
   document.body.append(dialog);
-  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  dialog.addEventListener('close',()=>{refreshDialog=null;dialog.remove()},{once:true});
   dialog.showModal();
-  if(connection)void paint().catch(e=>{status.textContent=e.message});
+  void paint().catch(e=>{status.textContent=e.message});
  }
 
  return {schedule,wake,openSettings,disablePush,available};

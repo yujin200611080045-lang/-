@@ -40,7 +40,7 @@ import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=3';
 import { createPhoneWeather } from './phone-weather.mjs?v=04';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=11';
 
-import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=2';
+import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=3';
 
 window.__beHistoryIndex=createHistoryIndex();
 window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundReady:()=>window.__beModelBackgroundReady?.()??true});
@@ -62,7 +62,7 @@ window.__beRequestIslandMotion=requestIslandMotion;
 // Load optional apps only on first open; failed imports may be retried.
 function lazyApp(load,install){let job;return ()=>job??=(load().then(install).catch(error=>{job=null;throw error}))}
 window.__beLoadReading=lazyApp(()=>import('./reading-app.mjs?v=2'),m=>window.__beCreateReadingApp=m.createReadingApp);
-window.__beLoadMusic=lazyApp(()=>import('./music-app.mjs?v=13'),m=>window.__beCreateMusicApp=m.createMusicApp);
+window.__beLoadMusic=lazyApp(()=>import('./music-app.mjs?v=14'),m=>window.__beCreateMusicApp=m.createMusicApp);
 
 const main=document.querySelector('main'),shell=document.getElementById('shell');
 main.hidden=true;

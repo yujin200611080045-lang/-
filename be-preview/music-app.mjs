@@ -193,6 +193,7 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
  }
  function tick(){if(document.hidden)return;syncFloat();if(!active||!progress?.isConnected)return;const d=Number.isFinite(player.duration)?player.duration:0,time=player.currentTime||0;const max=String(d||1);if(seek.max!==max)seek.max=max;if(seek.disabled!==!d)seek.disabled=!d;if(Math.abs(Number(seek.value)-time)>=.5)seek.value=String(time);const set=(node,value)=>{if(node.textContent!==value)node.textContent=value};set(progress,formatMusicTime(time)+' / '+formatMusicTime(d));set(playButton,player.paused?'播放':'暂停');set(lyricBox,lyrics[lyricAt(lyrics,time)]?.text||(current?.source==='netease'?'暂无同步歌词':''));}
  ['timeupdate','durationchange','pause','loadedmetadata','seeked','ended'].forEach(e=>player.addEventListener(e,tick));
+ for(const event of ['play','pause','ended'])player.addEventListener(event,()=>window.dispatchEvent(new Event('be-music-playback')));
  document.addEventListener('visibilitychange',tick);
  player.addEventListener('play',()=>{everPlayed=true;tick()});
  player.addEventListener('ended',()=>step(1));player.addEventListener('error',()=>{if(current&&player.src)report('歌曲无法播放，可能是来源权限或网络限制')});
