@@ -19,7 +19,7 @@ function silentTrack(){
  return URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
 }
 
-export function createBackgroundAudio(onChange){
+export function createBackgroundAudio(onChange,lockPlayer){
  let enabled=false,track,delay,starting=false;
  const playingMusic=()=>window.__beMusic?.getState().playing===true;
  const active=()=>enabled&&(playingMusic()||!!track&&!track.paused);
@@ -29,6 +29,7 @@ export function createBackgroundAudio(onChange){
   if(!track)return;
   const audio=track;
   track=null;
+  lockPlayer.release();
   audio.pause();
   URL.revokeObjectURL(audio.src);
   audio.removeAttribute('src');
@@ -39,7 +40,14 @@ export function createBackgroundAudio(onChange){
   if(!track){
    track=new Audio(silentTrack());
    track.loop=true;
-   track.addEventListener('pause',()=>onChange());
+   const current=track;
+   function changed(){
+    if(track!==current||playingMusic())return;
+    lockPlayer.take(current);
+    onChange();
+   }
+   track.addEventListener('playing',changed);
+   track.addEventListener('pause',changed);
   }
   const audio=track;
   starting=true;

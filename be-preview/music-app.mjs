@@ -171,9 +171,6 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
    player.src=url;
    try{await player.play();if(id===playId)report('正在播放 · '+track.title)}catch(e){if(id===playId)report(e.name==='NotAllowedError'?'浏览器需要手动点击下方播放按钮':'暂时无法播放该歌曲')}
    if(id!==playId)return;
-   if('mediaSession'in navigator&&typeof MediaMetadata!=='undefined'){
-    navigator.mediaSession.metadata=new MediaMetadata({title:track.title,artist:track.artist,artwork:track.cover?[{src:track.cover}]:[]});
-   }
   }catch(e){if(id===playId)report(e.message)}
  }
  function step(direction){const playable=queue.filter(t=>!t.restricted);if(!playable.length)return;const i=playable.findIndex(t=>current&&songKey(t)===songKey(current));start(playable[(i+direction+playable.length)%playable.length],queue)}
@@ -197,7 +194,19 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
  document.addEventListener('visibilitychange',tick);
  player.addEventListener('play',()=>{everPlayed=true;tick()});
  player.addEventListener('ended',()=>step(1));player.addEventListener('error',()=>{if(current&&player.src)report('歌曲无法播放，可能是来源权限或网络限制')});
- if('mediaSession'in navigator){for(const [action,fn] of Object.entries({play:toggle,pause:()=>player.pause(),nexttrack:()=>step(1),previoustrack:()=>step(-1)})){try{navigator.mediaSession.setActionHandler(action,fn)}catch{}}}
+ function restoreMusicControls(){
+  if(!navigator.mediaSession||!current||player.paused||disposed)return;
+  const controls={play:()=>player.play().catch(()=>{}),pause:()=>player.pause(),nexttrack:()=>step(1),previoustrack:()=>step(-1)};
+  for(const [action,handler] of Object.entries(controls)){
+   try{navigator.mediaSession.setActionHandler(action,handler)}catch{}
+  }
+  if(window.MediaMetadata){
+   const fields={title:current.title,artist:current.artist};
+   try{navigator.mediaSession.metadata=new MediaMetadata({...fields,artwork:current.cover?[{src:current.cover}]:[]})}
+   catch{navigator.mediaSession.metadata=new MediaMetadata(fields)}
+  }
+ }
+ player.addEventListener('play',restoreMusicControls);
  function stopQr({forget=true}={}){clearTimeout(qrTimer);qrTimer=null;qrGeneration++;if(forget){pendingQr=null;saveLocal('qr',null)}}
  async function status(){
   if(!apiBase){loginLabel='网易云后端未连接 · Audius 可独立使用';if(loginBox?.isConnected)drawLogin();return false}

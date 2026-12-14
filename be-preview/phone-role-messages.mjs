@@ -1,4 +1,5 @@
-import {createBackgroundAudio} from './phone-background-audio.mjs?v=1';
+import {createBackgroundAudio} from './phone-background-audio.mjs?v=2';
+import {createLockPlayer} from './phone-lock-player.mjs?v=1';
 const deploySource='https://github.com/yujin200611080045-lang/be-role-messages-worker';
 const deployUrl='https://deploy.workers.cloudflare.com/?url='+encodeURIComponent(deploySource);
 const validKey=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
@@ -56,10 +57,11 @@ export function createRoleMessages({accountId,accept,onOpen}){
  const dataKey=(name,worker=connection)=>prefix+worker.url+':'+name;
  let refreshDialog,localTimer,delivering=false;
  const localKey=prefix+'local-reminders';
+ const lockPlayer=createLockPlayer(prefix);
  const audio=createBackgroundAudio(()=>{
   refreshDialog?.();
   wake();
- });
+ },lockPlayer);
  const available=()=>!!connection||audio.enabled();
  function localJobs(){
   return JSON.parse(localStorage.getItem(localKey)||'[]');
@@ -229,13 +231,14 @@ export function createRoleMessages({accountId,accept,onOpen}){
   localStorage.removeItem(dataKey('device'));
  }
 
- function openSettings(roleName,currentPair){
+ function openSettings(roleName,currentPair,currentRole){
   const dialog=document.createElement('dialog');
   dialog.className='phone-panel';
   dialog.innerHTML=`<h2>后台消息</h2>
    <h3>本机后台播放 · 实验</h3>
    <button type="button" data-loop>开启静音循环</button>
    <p data-audio></p>
+   <button type="button" data-lock-editor>美化锁屏陪伴栏</button>
    <p>本次打开有效，音乐优先。锁屏后系统可能暂停计时，回到小手机会补收。本机模式需要保留网页。</p>
    <button type="button" data-permission>允许本机通知</button>
    <button type="button" data-local-test>15 秒后发送本机测试消息</button>
@@ -275,6 +278,7 @@ export function createRoleMessages({accountId,accept,onOpen}){
   };
   refreshDialog();
   loop.onclick=audio.toggle;
+  dialog.querySelector('[data-lock-editor]').onclick=()=>lockPlayer.edit(currentRole);
   dialog.querySelector('[data-permission]').onclick=e=>run(e.currentTarget,async()=>{
    if(!globalThis.Notification||!navigator.serviceWorker)throw Error('请从主屏幕打开小手机并允许通知');
    if(await Notification.requestPermission()!=='granted')throw Error('请在系统设置中允许通知');
