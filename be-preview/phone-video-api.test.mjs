@@ -341,7 +341,7 @@ test('MiniMax direct download failure falls back to in-app signed video without 
  let submissions=0,proxyParts=0;
  const fetcher=async(u,o)=>{
   seen.push([u,o]);
-  if(u==='./api/pet-video-download'){
+  if(u==='https://be-pocket-music.onrender.com/api/pet-video-download'){
    proxyParts++;const body=JSON.parse(o.body);assert.equal(body.url,'https://video-product.cdn.minimax.io/output.mp4');assert.equal(o.headers.Authorization,'Bearer phone-session');assert.equal(body.mode,'authorized');
    assert.ok(!o.body.includes('secret'));
    const end=Math.min(bytes.length,body.start+2*1024*1024);
