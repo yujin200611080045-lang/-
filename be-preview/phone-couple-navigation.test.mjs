@@ -24,7 +24,14 @@ test('heart is the single collapsed navigation and five equal areas put shared l
  assert.match(markup,/id="coupleCategoryMenu" hidden/);assert.match(markup,/class="beCoupleHeart"[^>]*aria-expanded="false"/);
  assert.doesNotMatch(markup,/beCoupleTabs/);assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
  const heart=f.node('.beCoupleHeart'),menu=f.node('.beCoupleCategoryMenu'),outside=f.node('.beCoupleMenuOutside');
- heart.onclick();assert.equal(menu.hidden,false);assert.equal(heart.getAttribute('aria-expanded'),'true');
+ assert.equal(menu.hidden,true);assert.equal(outside.hidden,true);
+ // Both the grid and click shield must be truly hidden (rather than merely flagged)
+ // because an authored display:grid overrides the browser's default hidden style.
+ assert.match(css,/\.beCoupleCategoryMenu\[hidden\],#shell \.beCouplePage \.beCoupleMenuOutside\[hidden\]\{display:none!important;pointer-events:none!important\}/);
+ assert.match(css,/\.beCoupleCategoryMenu:not\(\[hidden\]\)\{display:grid/);
+ heart.onclick();assert.equal(menu.hidden,false);assert.equal(outside.hidden,false);assert.equal(heart.getAttribute('aria-expanded'),'true');
+ heart.onclick();assert.equal(menu.hidden,true);assert.equal(outside.hidden,true);assert.equal(heart.getAttribute('aria-expanded'),'false');
+ heart.onclick();assert.equal(menu.hidden,false);assert.equal(outside.hidden,false);
  outside.onclick();assert.equal(menu.hidden,true);assert.equal(heart.getAttribute('aria-expanded'),'false');
  heart.onclick();f.node('.beCouplePage').onkeydown({key:'Escape',preventDefault(){}});assert.equal(menu.hidden,true);
 });

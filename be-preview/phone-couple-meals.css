@@ -82,7 +82,9 @@
 #shell .beCouplePage .beCoupleHeart::before,#shell .beCouplePage .beCoupleCategoryMenu button::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:radial-gradient(ellipse,#ffffff25,transparent 77%);backdrop-filter:blur(13px) saturate(130%);-webkit-backdrop-filter:blur(13px) saturate(130%);mask-image:radial-gradient(ellipse,#000 30%,transparent 76%);-webkit-mask-image:radial-gradient(ellipse,#000 30%,transparent 76%)}
 .beCoupleHeart svg{width:32px;height:32px;transition:transform .22s ease}
 .beCoupleHeart[aria-expanded="true"] svg{transform:scale(.85);fill:#ffffff21}
-.beCoupleCategoryMenu{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:0;width:min(100%,420px);pointer-events:auto;animation:coupleMenuReveal .22s ease-out}
+/* The authored grid must not override the HTML hidden state. Hide the click shield too. */
+#shell .beCouplePage .beCoupleCategoryMenu[hidden],#shell .beCouplePage .beCoupleMenuOutside[hidden]{display:none!important;pointer-events:none!important}
+.beCoupleCategoryMenu:not([hidden]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:0;width:min(100%,420px);pointer-events:auto;animation:coupleMenuReveal .22s ease-out}
 #shell .beCouplePage .beCoupleCategoryMenu button{position:relative;isolation:isolate;min-width:0;min-height:68px;display:grid;justify-items:center;align-content:center;gap:5px;padding:5px 0;border:0;background:none;box-shadow:none;color:#fff;border-radius:50%;white-space:nowrap}
 #shell .beCouplePage .beCoupleCategoryMenu button svg{width:25px;height:25px}
 #shell .beCouplePage .beCoupleCategoryMenu button span{font-size:clamp(10px,3vw,12px);line-height:1.4}
