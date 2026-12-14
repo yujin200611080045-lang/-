@@ -555,3 +555,108 @@ test('DMX wake uses awake endpoint; disabling paid clips preserves files across 
  await factory().setClipEnabled(key,true);
  assert.deepEqual(await service.usableKeys(),[key]);assert.equal(posts,1);
 });
+
+test('regeneration is only confirmed after new bytes and task identity are saved; disabled old slot is re-enabled',async()=>{
+ let posts=0;const {service,factory}=make({provider:'minimax',fetcher:async(u,o)=>{
+  assert.equal(o.cache,'no-store');
+  if(o.method==='POST'){posts++;return json({task_id:'task-'+posts,status:'Processing'})}
+  if(u.includes('/query/')){const id=new URL(u).searchParams.get('task_id');return json({task_id:id,status:'Success',file_id:'file-'+id})}
+  if(u.includes('/files/retrieve?')){const fileId=new URL(u).searchParams.get('file_id');return json({file:{file_id:fileId,download_url:'https://cdn.example/'+fileId+'.mp4'}})}
+  return new Response(new Blob([u.includes('task-1')?'old movie':'new movie'],{type:'video/mp4'}));
+ }});
+ await service.generate(task);
+ const old=await service.get(task.scope,task.petId,task.age,task.action);
+ await service.setClipEnabled(service.taskKey(task.scope,task.petId,task.age,task.action),false);
+ const replacement=await service.generate(task);
+ assert.equal(replacement.replaced,true);assert.equal(replacement.taskId,'task-2');
+ const saved=await factory().get(task.scope,task.petId,task.age,task.action);
+ assert.equal(await saved.blob.text(),'new movie');assert.notEqual(saved.revision,old.revision);
+ assert.equal(saved.taskId,'task-2');assert.equal(saved.fileId,'file-task-2');
+ assert.equal(factory().history()[0].id,'task-2');assert.equal(factory().history()[0].status,'saved');
+ assert.equal(factory().history()[1].id,'task-1');
+ assert.deepEqual(await factory().usableKeys(),[service.taskKey(task.scope,task.petId,task.age,task.action)]);
+ assert.equal(service.pending(),null);assert.equal(posts,2);
+});
+test('silent failed replacement leaves old clip and paid task recoverable; GET-only retry replaces exactly once',async()=>{
+ const values=new Map(),clips=new Map();let posts=0,ignoreWrites=false;
+ const service=createVideoService({accountId:'recover',storage:{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},clipStore:{
+  keys:async()=>[...clips.keys()],get:async k=>clips.get(k),put:async(k,v)=>{if(!ignoreWrites)clips.set(k,v)}
+ },wait:async()=>{},fetcher:async(u,o)=>{
+  if(o.method==='POST'){posts++;return json({id:'job-'+posts,status:'completed',video_url:'https://cdn.example/'+posts+'.mp4'})}
+  return new Response(new Blob([u.endsWith('/1.mp4')?'old':'new'],{type:'video/mp4'}));
+ }});
+ service.save({enabled:true,provider:'dmx',url:'https://relay.example/v1',model:'model',key:'secret',seconds:'5',size:'720P',ratio:'1:1'});
+ await service.generate(task);ignoreWrites=true;
+ await assert.rejects(service.generate(task),/回读校验失败/);
+ assert.equal(await (await service.get('pair','pet',0,'idle')).blob.text(),'old');
+ assert.equal(service.pending().id,'job-2');assert.equal(service.pending().status,'completed');
+ ignoreWrites=false;await service.resume({once:true});
+ assert.equal(await (await service.get('pair','pet',0,'idle')).blob.text(),'new');
+ assert.equal(service.pending(),null);assert.equal(posts,2);
+});
+test('an existing paid task can be recovered from its exact identifier even with no pending lock, never POSTing',async()=>{
+ let posts=0,queries=0;
+ const {service,factory}=make({provider:'minimax',fetcher:async(u,o)=>{
+  if(o.method==='POST'){posts++;throw Error('Must not generate')}
+  if(u.includes('/query/')){queries++;assert.equal(new URL(u).searchParams.get('task_id'),'paid-existing');return json({task_id:'paid-existing',status:'Success',file_id:'existing-file'})}
+  if(u.includes('/files/retrieve?'))return json({file:{file_id:'existing-file',download_url:'https://cdn.example/new.mp4'}});
+  return new Response(new Blob(['recovered bytes'],{type:'video/mp4'}));
+ }});
+ const chosen={...task,sceneKey:'room-one',sceneLabel:'客厅'};
+ const recovered=await service.recoverExisting({...chosen,id:'paid-existing'});
+ assert.equal(recovered.taskId,'paid-existing');assert.equal(service.pending(),null);
+ assert.equal(await (await factory().get('pair','pet',0,'idle','room-one')).blob.text(),'recovered bytes');
+ await assert.rejects(factory().recoverExisting({...chosen,sceneKey:'room-two',id:'paid-existing'}),/其他宠物/);
+ assert.equal(queries,1);assert.equal(posts,0);
+ assert.equal(factory().history()[0].status,'saved');
+});
+test('local import replaces selected clip without a provider request',async()=>{
+ let calls=0;const {service,factory}=make({fetcher:async()=>{calls++;throw Error('Unexpected API request')}});
+ const chosen={...task,sceneKey:'new-room'};
+ await service.importSavedClip({...chosen,blob:new Blob(['downloaded old'],{type:'video/mp4'})});
+ await service.importSavedClip({...chosen,blob:new Blob(['downloaded new'],{type:'video/mp4'})});
+ assert.equal(await (await factory().get('pair','pet',0,'idle','new-room')).blob.text(),'downloaded new');
+ assert.equal(calls,0);assert.equal(service.pending(),null);
+});
+test('if backend returns same file ID for a different task, keep new task locked and never mark old file as new',async()=>{
+ let posts=0;
+ const {service}=make({provider:'minimax',fetcher:async(u,o)=>{
+  if(o.method==='POST')return json({task_id:'job-'+(++posts),status:'Processing'});
+  if(u.includes('/query/'))return json({task_id:new URL(u).searchParams.get('task_id'),status:'Success',file_id:'same-file'});
+  if(u.includes('/files/retrieve?'))return json({file:{file_id:'same-file',download_url:'https://cdn.example/old.mp4'}});
+  return video();
+ }});
+ await service.generate(task);
+ await assert.rejects(service.generate(task),/旧任务的视频文件编号/);
+ assert.equal(service.pending().id,'job-2');
+ assert.equal((await service.get('pair','pet',0,'idle')).taskId,'job-1');
+ assert.equal(posts,2);
+});
+
+test('new task returning identical bytes to a legacy clip does not falsely report replacement',async()=>{
+ let posts=0;const {service,clips}=make({fetcher:async(u,o)=>{
+  if(o.method==='POST'){posts++;return json({id:'new-task',status:'completed',video_url:'https://cdn.example/clip.mp4'})}
+  return video();
+ }});
+ const key=service.taskKey(task.scope,task.petId,task.age,task.action);
+ const legacy={blob:new Blob(['mp4'],{type:'video/mp4'}),prompt:'old'};
+ clips.set(key,legacy);
+ await assert.rejects(service.generate(task),/字节完全相同/);
+ assert.equal(clips.get(key),legacy);assert.equal(service.pending().id,'new-task');assert.equal(posts,1);
+});
+test('action panel labels old saved clip separately while replacement task remains pending',async()=>{
+ const {mountPetVideos}=await import('./phone-pet-video-ui.mjs');
+ const oldObserver=globalThis.MutationObserver,oldDocument=globalThis.document;
+ globalThis.MutationObserver=class{observe(){}disconnect(){}};
+ globalThis.document={body:{}};
+ const key=JSON.stringify(['pair','pet',0,'idle']);
+ let html='',nodes=new Map();
+ const root={isConnected:true,set innerHTML(v){html=v;nodes=new Map()},get innerHTML(){return html},querySelector(s){
+   const attr=s.match(/^\[([^\]]+)\]$/)?.[1];if(!attr||!html.includes(attr))return null;
+   if(!nodes.has(s))nodes.set(s,{value:'示例提示词',open:false,hidden:true,disabled:false,textContent:'',addEventListener(){},scrollIntoView(){}});
+   return nodes.get(s);
+  },querySelectorAll(){return []}};
+ const svc={keys:async()=>[key],pending:()=>({clipKey:key,scope:'pair',petId:'pet',age:0,action:'idle',id:'new-task',status:'processing'}),busy:()=>false,readiness:()=>({ready:true,reason:''}),getHandAppearance:()=>DEFAULT_PET_HAND_APPEARANCE,taskKey:(s,p,a,x,k)=>JSON.stringify(k?[s,p,a,x,k]:[s,p,a,x]),history:()=>[]};
+ const dispose=mountPetVideos(root,{pet:{id:'pet',name:'连木',species:'边牧',features:'黑白',photos:{0:photo}},age:0,service:svc,scope:'pair',state:{},esc:s=>String(s??''),context:'original'});
+ try{await new Promise(setImmediate);assert.match(html,/正在替换 · 生成中/);assert.match(html,/下方是旧视频/);assert.match(html,/任务编号：new-task/)}finally{dispose();globalThis.MutationObserver=oldObserver;globalThis.document=oldDocument}
+});

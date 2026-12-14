@@ -9,6 +9,16 @@ export const VIDEO_PROVIDERS={
 const safePhoto=s=>typeof s==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(s);
 const MAX_VIDEO_BYTES=32*1024*1024;
 const videoMime=type=>typeof type==='string'&&(type.startsWith('video/')||['application/octet-stream','binary/octet-stream'].includes(type.split(';')[0].trim()));
+async function sameVideoBytes(a,b){
+ if(!a||!b||a.size!==b.size)return false;
+ if(a===b)return true;
+ for(let offset=0;offset<a.size;offset+=524288){
+  const x=new Uint8Array(await a.slice(offset,offset+524288).arrayBuffer());
+  const y=new Uint8Array(await b.slice(offset,offset+524288).arrayBuffer());
+  if(x.length!==y.length||!x.every((byte,i)=>byte===y[i]))return false;
+ }
+ return true;
+}
 const safeUrl=s=>{try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password?u:null}catch{return null}};
 const load=(s,k,f)=>{try{return JSON.parse(s.getItem(k))??f}catch{return f}};
 const taskKey=(scope,pet,age,action,sceneKey)=>JSON.stringify(sceneKey?[scope,pet,age,action,sceneKey]:[scope,pet,age,action]);
@@ -135,15 +145,11 @@ function vault(accountId){
   });
  }
  async function put(k,v){
-  try{await run('readwrite',s=>s.put(v,k))}
-  catch(e){
-   if(!['DataCloneError','UnknownError','NotSupportedError'].includes(e.name))throw e;
-   // Some WebKit versions cannot persist Blob values reliably. Keep the binary
-   // bytes in the same store; never write video data into the main JSON save.
-   const {blob,...meta}=v;
-   const bytes=await blob.arrayBuffer();
-   await run('readwrite',s=>s.put({...meta,bytes,type:blob.type},k));
-  }
+  // Store bytes on all platforms, including WebKit, instead of relying on Blob cloning.
+  // The single IndexedDB put replaces the prior record atomically on commit.
+  const {blob,...meta}=v;
+  const bytes=await blob.arrayBuffer();
+  await run('readwrite',s=>s.put({...meta,bytes,type:blob.type},k));
  }
  return {keys:()=>run('readonly',s=>s.getAllKeys()),get:async k=>{const v=await run('readonly',s=>s.get(k));if(v?.bytes){const {bytes,type,...meta}=v;return {...meta,blob:new Blob([bytes],{type})}}return v},put};
 }
@@ -171,7 +177,7 @@ export async function downloadPetVideoInApp(url,{fetcher=fetch,getToken,mode,end
  return new Blob(parts,{type});
 }
 export function createVideoService({accountId,storage=localStorage,fetcher=fetch,clipStore=vault(accountId),downloadProxy,wait=ms=>new Promise(r=>setTimeout(r,ms)),polls=12}={}){
- const configKey='be-video-config:'+accountId,jobKey='be-video-task:'+accountId,appearanceKey='be-pet-hand-appearance:'+accountId,disabledKey='be-pet-video-disabled:'+accountId;
+ const configKey='be-video-config:'+accountId,jobKey='be-video-task:'+accountId,appearanceKey='be-pet-hand-appearance:'+accountId,disabledKey='be-pet-video-disabled:'+accountId,historyKey='be-pet-video-history:'+accountId;
  let running=false,progressText='';
  const progress=message=>{progressText=message};
  const getConfig=()=>({...DEFAULT,...load(storage,configKey,{})});
@@ -182,12 +188,26 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
  async function usableKeys(){const disabled=disabledClips();return (await clipStore.keys()).filter(k=>!disabled.has(k))}
  const getHandAppearance=()=>normalizePetHandAppearance(load(storage,appearanceKey,null));
  const saveHandAppearance=value=>{const next=normalizePetHandAppearance(value);storage.setItem(appearanceKey,JSON.stringify(next));return next};
- const writeJob=job=>job?storage.setItem(jobKey,JSON.stringify(job)):storage.removeItem(jobKey);
+ const history=()=>{const data=load(storage,historyKey,[]);return Array.isArray(data)?data:[]};
+ function rememberJob(job,status=job?.status){
+  if(!job?.id)return;
+  const row={id:job.id,clipKey:job.clipKey,scope:job.scope,petId:job.petId,age:job.age,action:job.action,sceneKey:job.sceneKey,sceneLabel:job.sceneLabel,provider:job.provider,url:job.url,model:job.model,prompt:String(job.prompt||'').slice(0,4000),loop:!!job.loop,createdAt:job.createdAt,updatedAt:Date.now(),status,fileId:job.fileId||null};
+  const rows=history().filter(x=>!(x.id===row.id&&x.provider===row.provider&&x.url===row.url));
+  storage.setItem(historyKey,JSON.stringify([row,...rows].slice(0,40)));
+ }
+ function writeJob(job){
+  if(!job){storage.removeItem(jobKey);return}
+  storage.setItem(jobKey,JSON.stringify(job));
+  // The pending lock remains authoritative if the separate history cannot be written.
+  try{rememberJob(job)}catch{}
+ }
+ const finishJob=(job,status)=>{try{rememberJob(job,status)}catch{}writeJob(null)};
+
  function save(c){if(running||pending())throw Error('请先完成或核对当前视频任务再修改接口');const next=normalize(c);if(next.enabled)validate(next);storage.setItem(configKey,JSON.stringify(next));return next}
  function readiness(){try{validate(getConfig());return {ready:true,reason:''}}catch(e){return {ready:false,reason:e.message}}}
  function ready(){return readiness().ready}
  async function request(url,{key,method='GET',headers={},body}={}){
-  let res;try{res=await fetcher(url,{method,headers:{...headers,...(key?{Authorization:'Bearer '+key}:{})},body,credentials:'omit',redirect:key?'error':'follow',signal:AbortSignal.timeout(90000)})}catch{throw Error('网络或跨域请求失败，请检查接口地址与 CORS 支持；未自动重试生成')}
+  let res;try{res=await fetcher(url,{method,headers:{...headers,...(key?{Authorization:'Bearer '+key}:{})},body,credentials:'omit',cache:'no-store',redirect:key?'error':'follow',signal:AbortSignal.timeout(90000)})}catch{throw Error('网络或跨域请求失败，请检查接口地址与 CORS 支持；未自动重试生成')}
   if(!res.ok){let data=null;try{data=await res.json()}catch{}const e=Error(providerError(data,key,res.status));e.http=res.status;throw e}return res;
  }
  async function json(url,opts){
@@ -209,9 +229,10 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
    try{
     const data=await json(endpoint.retrieve(fileId),{key:c.key});
     if(!safeUrl(data?.file?.download_url))throw Error('MiniMax 未返回有效的视频下载地址');
+    if(data.file.file_id!=null&&String(data.file.file_id)!==String(fileId)){const e=Error('返回的视频文件编号不匹配，原任务已保留');e.fileMismatch=true;throw e}
     url=data.file.download_url;
     writeJob({...job,status:'completed',fileId,resultUrl:url});
-   }catch(e){metadataError=e}
+   }catch(e){if(e.fileMismatch)throw e;metadataError=e}
   }
   if(url&&!safeUrl(url))throw Error('视频地址不安全');
   const readVideo=async(res)=>{
@@ -243,17 +264,36 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
    blob=await downloadProxy(url,{onProgress:(done,total)=>progress('正在下载已生成的视频 · '+Math.floor(done/total*100)+'%')});
   }
   if(!blob)throw downloadError||metadataError||Error('生成完成，但没有可下载的视频地址');
-  return saveClip(job,blob);
+  return saveClip({...job,fileId:fileId||job.fileId},blob);
  }
  async function saveClip(job,blob){
   if(!blob.size||!videoMime(blob.type))throw Error('请选择有效的视频文件');
   if(blob.size>MAX_VIDEO_BYTES)throw Error('视频超过 32 MB 本机保存限制');
   progress('下载完成，正在写入本机视频库…');
   if(!blob.type.startsWith('video/'))blob=new Blob([blob],{type:'video/mp4'});
-  try{await clipStore.put(job.clipKey,{blob,prompt:job.prompt,createdAt:Date.now(),model:job.model,loop:job.loop})}
-  catch(e){throw Error(e.name==='QuotaExceededError'?'设备存储空间不足，原任务已保留；释放空间后重新保存':'本机视频库写入失败，请重新打开小手机后重试保存原任务')}
-  writeJob(null);
-  return {status:'completed'};
+  const previous=await clipStore.get(job.clipKey);
+  if(job.id&&job.fileId&&previous?.taskId&&previous.taskId!==job.id&&previous.fileId===job.fileId)throw Error('服务商返回了旧任务的视频文件编号，未覆盖旧视频；请查询新任务。');
+  if(job.id&&previous?.blob&&previous.taskId!==job.id&&await sameVideoBytes(previous.blob,blob))throw Error('新任务下载的文件与旧视频字节完全相同，未覆盖旧视频。请核对服务商原任务或导入正确的原视频。');
+  const revision=globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);
+  const record={blob,prompt:job.prompt,createdAt:Date.now(),model:job.model,loop:job.loop,revision,taskId:job.id||null,fileId:job.fileId||null,provider:job.provider||null};
+  try{await clipStore.put(job.clipKey,record)}
+  catch(e){throw Error(e.name==='QuotaExceededError'?'设备存储空间不足，旧视频未覆盖；原任务已保留，请释放空间后重新保存':'本机视频库写入失败，原任务仍可找回')}
+  try{
+   const stored=await clipStore.get(job.clipKey);
+   if(stored?.revision!==revision||stored?.taskId!==record.taskId||stored?.blob?.size!==blob.size)throw Error('读取到旧版本或缺少文件');
+   // Compare the committed binary in bounded chunks; never accept a stale blob simply because its key exists.
+   if(!await sameVideoBytes(stored.blob,blob))throw Error('保存内容校验不一致');
+  }catch(e){
+   if(previous)try{await clipStore.put(job.clipKey,previous)}catch{}
+   throw Error('新视频本机回读校验失败，未确认替换。请继续找回原任务，无需重新生成。');
+  }
+  // The new revision is usable even when the previous revision was disabled.
+  const disabled=disabledClips();if(disabled.delete(job.clipKey))storage.setItem(disabledKey,JSON.stringify([...disabled]));
+  // Keep the task identifier after successful replacement so it can be retrieved without another paid POST.
+  if(job.id)try{rememberJob({...job,fileId:record.fileId},'saved')}catch{throw Error('新视频已写入，但任务记录无法保存；原任务仍保留，请释放设备存储后再查询。')}
+  const pendingJob=pending();
+  if(pendingJob?.clipKey===job.clipKey)writeJob(null);
+  return {status:'completed',revision,taskId:record.taskId,replaced:!!previous};
  }
  async function check(job,c,first,limit=polls){
   let result=first;
@@ -265,7 +305,7 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
    }
    const providerStatus=cleanProviderText(result.status,c.key).slice(0,80)||'unknown';
    job={...job,providerStatus};
-   if(result.failed){writeJob(null);throw Error('视频生成失败（'+result.status+'），没有覆盖旧视频')}
+   if(result.failed){finishJob(job,'failed');throw Error('视频生成失败（'+result.status+'），没有覆盖旧视频')}
    if(result.done){
     job={...job,status:'completed',fileId:result.fileId||job.fileId||null,resultUrl:result.url||job.resultUrl||null};writeJob(job);
     return download(job,c,result);
@@ -313,7 +353,29 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
   const job=pending();if(!job||job.id)throw Error('当前没有待补录的任务');if(!id||!String(id).trim())throw Error('请输入服务商任务编号');
   writeJob({...job,id:String(id).trim(),status:'queued'});
  })}
+ async function recoverExisting({scope,petId,age,action,sceneKey,sceneLabel,id,prompt='',loop=false}){
+  return exclusive(async()=>{
+   if(pending())throw Error('请先查询或核对当前任务');
+   const c=getConfig();validate(c);
+   id=String(id||'').trim();
+   if(!id||! /^[A-Za-z0-9_-]{1,200}$/.test(id)||!scope||!petId||![0,1,2].includes(age)||!action)throw Error('请输入正确任务编号并选择对应动作');
+   const clipKey=taskKey(scope,petId,age,action,sceneKey);
+   const known=history().find(t=>t.id===id&&t.provider===c.provider&&t.url===c.url);
+   if(known&&known.clipKey!==clipKey)throw Error('该任务属于其他宠物、成长阶段或参考照，请切换到对应动作后找回');
+   if(known&&known.model!==c.model)throw Error('请使用该任务原来的视频模型设置');
+   const job={...(known||{}),clipKey,scope,petId,age,action,sceneKey,sceneLabel,id,prompt:known?.prompt||prompt,loop:known?.loop??loop,provider:c.provider,url:c.url,model:c.model,status:'queued',createdAt:known?.createdAt||Date.now()};
+   writeJob(job);
+   return check(job,c,undefined,1);
+  });
+ }
  async function importResult(blob,{verified=false}={}){return exclusive(async()=>{const job=pending();if(!job||job.status!=='completed'&&!(verified&&job.id))throw Error('请确认这是对应任务已完成的原视频');return saveClip(job,blob)})}
- function abandon(){return exclusive(async()=>writeJob(null))}
- return {getConfig,save,getHandAppearance,saveHandAppearance,ready,readiness,pending,busy:()=>running,progress:()=>progressText,generate,resume,recover,abandon,importResult,keys:()=>clipStore.keys(),usableKeys,isClipDisabled,setClipEnabled,get:(scope,petId,age,action,sceneKey)=>clipStore.get(taskKey(scope,petId,age,action,sceneKey)),taskKey};
+ async function importSavedClip({scope,petId,age,action,sceneKey,sceneLabel,prompt='',loop=false,blob}){
+  return exclusive(async()=>{
+   if(pending())throw Error('请先处理当前任务');
+   if(!scope||!petId||![0,1,2].includes(age)||!action||!blob)throw Error('请选择对应动作的原视频文件');
+   return saveClip({clipKey:taskKey(scope,petId,age,action,sceneKey),scope,petId,age,action,sceneKey,sceneLabel,prompt,loop,model:'本地导入'},blob);
+  });
+ }
+ function abandon(){return exclusive(async()=>{const job=pending();if(job)finishJob(job,'abandoned')})}
+ return {getConfig,save,getHandAppearance,saveHandAppearance,ready,readiness,pending,busy:()=>running,progress:()=>progressText,generate,resume,recover,recoverExisting,abandon,importResult,importSavedClip,history,keys:()=>clipStore.keys(),usableKeys,isClipDisabled,setClipEnabled,get:(scope,petId,age,action,sceneKey)=>clipStore.get(taskKey(scope,petId,age,action,sceneKey)),taskKey};
 }
