@@ -1,6 +1,6 @@
-import {petVideoActions} from './phone-pet-video-prompts.mjs?v=7';
-import {mountPetVideos} from './phone-pet-video-ui.mjs?v=10';
-import {adopt,adoptLocal,careContext,feed,finishJob,homePortraitPrompt,jobs,localModelRow,localPetModel,localPetModels,nextFeed,petHomePresets,petHomeScene,petHomeStyle,petHomeVersions,pets,portraitPrompt,previousPetHomeScene,reframePetHome,savePetHomeScene,savePortrait,selectPetHome,selectPetHomeVersion,stage,startJob} from './phone-couple-pets.mjs?v=4';
+import {petVideoActions} from './phone-pet-video-prompts.mjs?v=8';
+import {mountPetVideos} from './phone-pet-video-ui.mjs?v=11';
+import {adopt,adoptLocal,careContext,feed,finishJob,homePortraitPrompt,jobs,localModelRow,localPetModel,localPetModels,nextFeed,petHomePresets,petHomeScene,petHomeStyle,petHomeVersions,pets,portraitPrompt,previousPetHomeScene,reframePetHome,savePetHomeScene,savePortrait,selectPetHome,selectPetHomeVersion,stage,startJob} from './phone-couple-pets.mjs?v=5';
 // The living corner uses only one muted, locally saved idle clip. Freeze it off screen.
 function mountLivingClip(root,service,scope,pet,age,sceneKey,action='idle',onEnd){
  let disposed=false,url=null,video=null,visible=typeof IntersectionObserver==='undefined',intersection=null;
@@ -33,6 +33,16 @@ function mountLivingClip(root,service,scope,pet,age,sceneKey,action='idle',onEnd
  return dispose;
 }
 const stageNames=['幼崽','少年','成年'];
+const isPhoto=source=>typeof source==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(source);
+function photoFrame(photo,alt,esc,live=false){
+ return '<div class="bePetMediaFrame '+(live?'bePetLivingScene':'bePetPhotoFrame')+'"'+(live?' data-pet-living':'')+'><img class="bePetPhoto" alt="'+esc(alt)+'" src="'+esc(photo)+'"></div>';
+}
+function paintPhotoFrames(root){
+ for(const frame of root.querySelectorAll('.bePetMediaFrame')){
+  const source=frame.querySelector('img')?.getAttribute('src');
+  if(isPhoto(source))frame.style.setProperty('--be-pet-frame-image','url("'+source+'")');
+ }
+}
 
 export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,videoService,scopeKey,openVideoSettings}){
  let selected=pets(read())[0]?.id,draft=null,preview=null,homePreview=null,location='home',busy=false,timer;
@@ -66,7 +76,7 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    if(localDraft){
     body.innerHTML=mode+'<form data-pet-form>'+name+'<label>品种<select name="model">'+Object.entries(localPetModels).map(([key,model])=>'<option value="'+key+'"'+(draft.model===key?' selected':'')+'>'+esc(model.name)+'</option>').join('')+'</select></label><div class="bePetModelPreview" data-pet-model></div><button data-pet-adopt-local disabled>确认领养</button></form>'+back;
    }else{
-    body.innerHTML=mode+'<form data-pet-form>'+name+'<label>物种<input required name="species" maxlength="60" placeholder="例如银狐、虎皮鹦鹉、海马" value="'+esc(draft.species||'')+'"></label><label>外观辨识特征<textarea required name="features" maxlength="240" placeholder="例如左耳尖黑色，右眼下有一小块白斑">'+esc(draft.features||'')+'</textarea></label><label>居家风格<select name="homeStyle">'+styleOptions(draft.homeStyle||'window')+'</select></label><button>生成幼崽照片</button></form>'+back+(preview?.age===0?'<img class="bePetPhoto" alt="领养候选照片" src="'+esc(preview.photo)+'"><button type="button" data-pet-confirm>确认外观并领养</button>':'');
+    body.innerHTML=mode+'<form data-pet-form>'+name+'<label>物种<input required name="species" maxlength="60" placeholder="例如银狐、虎皮鹦鹉、海马" value="'+esc(draft.species||'')+'"></label><label>外观辨识特征<textarea required name="features" maxlength="240" placeholder="例如左耳尖黑色，右眼下有一小块白斑">'+esc(draft.features||'')+'</textarea></label><label>居家风格<select name="homeStyle">'+styleOptions(draft.homeStyle||'window')+'</select></label><button>生成幼崽照片</button></form>'+back+(preview?.age===0?photoFrame(preview.photo,'领养候选照片',esc)+'<button type="button" data-pet-confirm>确认外观并领养</button>':'');
    }
   }else if(p){
    const shownAge=[age,1,0].find(k=>k<=age&&p.photos?.[k]);
@@ -74,12 +84,12 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    const indoor=location==='home',mediaPhoto=indoor&&room?room.photo:shownAge!==undefined?p.photos[shownAge]:null;
    const homeCandidate=homePreview?.id===p.id&&homePreview.age===age&&homePreview.style===style?homePreview:null;
    const homeControls=indoor?'<details class="bePetHomeLayout" '+(!room||homeCandidate?'open':'')+'><summary>布置房间 <span>'+esc(petHomePresets[style].label)+'</span></summary>'+roomChoices(p)+
-    (room&&!homeCandidate?'<button type="button" class="bePetHomeGenerate" data-pet-home-reframe>调整正面视角</button>':'')+
+    (room&&!homeCandidate?'<button type="button" class="bePetHomeGenerate" data-pet-home-reframe>向左右扩展取景</button>':'')+
     (room&&petHomeVersions(p,age,style).length>1?'<label class="bePetHomeVersions">房间参考照<select data-pet-home-version>'+petHomeVersions(p,age,style).map((version,i)=>'<option value="'+esc(version.id)+'"'+(version.active?' selected':'')+'>'+(version.active?'当前参考照':'历史参考照 '+i)+'</option>').join('')+'</select></label>':'')+
     (!room&&!missing&&p.photos?.[age]&&!homeCandidate?'<button type="button" class="bePetHomeGenerate" data-pet-home-generate>生成居家参考照</button>':'')+
-    (homeCandidate?'<img class="bePetPhoto" alt="居家参考照片预览" src="'+esc(homeCandidate.photo)+'"><button type="button" data-pet-home-confirm>确认房间</button><button type="button" data-pet-home-reject>放弃</button>':'')+
+    (homeCandidate?photoFrame(homeCandidate.photo,'居家参考照片预览',esc)+'<button type="button" data-pet-home-confirm>确认房间</button><button type="button" data-pet-home-reject>放弃</button>':'')+
     '</details>':'';
-   const photoPane=locationButtons+(mediaPhoto?'<div class="bePetLivingScene" data-pet-living><img class="bePetPhoto" alt="'+esc(p.name+'的'+(room&&indoor?'居家':'原场景')+'照片')+'" src="'+esc(mediaPhoto)+'"></div>':'')+
+   const photoPane=locationButtons+(mediaPhoto?photoFrame(mediaPhoto,p.name+'的'+(room&&indoor?'居家':'原场景')+'照片',esc,true):'')+
     (indoor&&!room?'<small class="bePetSceneCaption">尚未布置 · 原场景照片</small>':'')+homeControls;
    const rounds=Math.min(p.feeds.user.count,p.feeds.assistant.count);
    const userReady=p.feeds.user.count<=p.feeds.assistant.count&&now>=nextFeed(p,'user');
@@ -87,7 +97,7 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    body.innerHTML='<div class="bePetSelect"><select aria-label="切换宠物">'+animals.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===selected?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><button type="button" data-pet-add>领养新宠物</button></div>'+
     (useModel?'<div class="bePetModelPreview" data-pet-model></div>':photoPane)+'<h3>'+esc(p.name)+'</h3><p>'+esc(p.species)+' · '+stageNames[age]+'</p><details><summary>外观档案</summary><p>'+esc(p.features)+'</p></details>'+
     (missing?'<button type="button" data-pet-grow>生成'+stageNames[age]+'照</button>':'')+
-    (preview?.id===p.id&&preview.age===age?'<img class="bePetPhoto" alt="成长候选照片" src="'+esc(preview.photo)+'"><button type="button" data-pet-confirm>确认是同一只</button><button type="button" data-pet-reject>放弃此照片</button>':'')+
+    (preview?.id===p.id&&preview.age===age?photoFrame(preview.photo,'成长候选照片',esc)+'<button type="button" data-pet-confirm>确认是同一只</button><button type="button" data-pet-reject>放弃此照片</button>':'')+
     (age<2?'<section><h3>共同喂养</h3><progress max="6" value="'+rounds+'"></progress><p>已完成 '+rounds+'／6 轮。每轮你和'+esc(roleName)+'各喂一次，每人间隔至少 8 小时。</p><button type="button" data-pet-feed '+(userReady?'':'disabled')+'>喂养</button><p>'+(!userReady?(p.feeds.user.count>p.feeds.assistant.count?'等'+esc(roleName)+'喂完这一轮。':'下次可喂养 '+date(nextFeed(p,'user'))+'。'):'你可以喂养了。')+(roleReady?' '+esc(roleName)+'可以在聊天中或自主照顾它。':'')+'</p></section>':
      '<section><h3>任务</h3>'+(p.job?'<p>'+esc(p.job.label)+(now>=p.job.endsAt?' · 已完成':' · 预计 '+date(p.job.endsAt)+' 完成')+'</p>'+(now>=p.job.endsAt?'<button type="button" data-pet-collect>领取 '+p.job.coins+' 金币</button>':''):jobs.map(job=>'<button type="button" data-pet-job="'+job.id+'">'+job.label+' · '+job.hours+' 小时 · '+job.coins+' 金币</button>').join(''))+'</section>')+
     (p.log.length?'<details><summary>照料与任务记录</summary><ul>'+p.log.slice(-8).reverse().map(e=>'<li>'+date(e.at)+' · '+(e.kind==='feed'?esc(e.actor==='user'?'你':roleName)+'喂养了它':esc(e.label)+' · 获得 '+e.coins+' 金币')+'</li>').join('')+'</ul></details>':'');
@@ -95,6 +105,7 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
   }else{
    body.innerHTML='<p>从幼崽开始，一起养大它。</p><button type="button" data-pet-add>领养宠物</button>';
   }
+  paintPhotoFrames(body);
   let refreshMedia=()=>{};
   if(p&&!draft&&!useModel&&videoService){
    const hero=body.querySelector('[data-pet-living]');
@@ -153,7 +164,7 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    const fields=new FormData(form);
    const before=draft.model;draft={...draft,...Object.fromEntries(fields)};
    if(localDraft&&draft.model!==before){render();return}
-   if(preview){preview=null;body.querySelector('[data-pet-confirm]')?.remove();body.querySelector('img')?.remove()}
+   if(preview){preview=null;body.querySelector('[data-pet-confirm]')?.remove();body.querySelector('.bePetPhotoFrame')?.remove()}
   });
   form?.addEventListener('submit',e=>{
    e.preventDefault();
@@ -171,7 +182,7 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
     if(!draft.name||!draft.species||!draft.features)throw Error('请填写名字、物种和辨识特征');
     const chosen=Object.hasOwn(petHomePresets,draft.homeStyle)?draft.homeStyle:'window';
     if(!window.confirm('生成'+petHomePresets[chosen].label+'中的幼崽照片，可能消耗生图额度。继续？'))return;
-    draft.homeStyle=chosen;preview={age:0,photo:await generate(homePortraitPrompt(draft,0,chosen,{newPet:true}))};
+    draft.homeStyle=chosen;preview={age:0,photo:await generate(homePortraitPrompt(draft,0,chosen,{newPet:true}),null,{wide:true})};
    });
   });
   bind('[data-pet-confirm]',()=>act(async()=>{
@@ -189,7 +200,7 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    const indoor=location==='home',prior=previousPetHomeScene(p,age,style);
    const reference=indoor?(prior?.photo||p.photos[0]):p.photos[0];
    const prompt=indoor?homePortraitPrompt(p,age,style,{growth:true,keepRoom:!!prior}):portraitPrompt(p,age);
-   preview={id:p.id,age,homeStyle:indoor?style:undefined,photo:await edit(prompt,reference)};
+   preview={id:p.id,age,homeStyle:indoor?style:undefined,photo:await edit(prompt,reference,{wide:indoor})};
   }));
   for(const button of body.querySelectorAll('[data-pet-location]'))button.onclick=()=>{
    if(busy)return;
@@ -204,11 +215,11 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    // If this same room already exists at a younger age, keep its layout.
    // Otherwise edit the locked current-stage portrait; never generate text-only.
    const prior=previousPetHomeScene(p,age,style);
-   homePreview={id:p.id,age,style,photo:await edit(homePortraitPrompt(p,age,style,{growth:!!prior,keepRoom:!!prior}),prior?.photo||p.photos[age])};
+   homePreview={id:p.id,age,style,photo:await edit(homePortraitPrompt(p,age,style,{growth:!!prior,keepRoom:!!prior}),prior?.photo||p.photos[age],{wide:true})};
   }));
   bind('[data-pet-home-reframe]',()=>act(async()=>{
-   if(!room||!window.confirm('重新构图为正面第一人称视角，只生成一张参考照片，可能消耗生图额度。原照片与视频会保留。继续？'))return;
-   homePreview={id:p.id,age,style,replaces:room.id,photo:await edit(homePortraitPrompt(p,age,style,{keepRoom:true,reframe:true}),room.photo)};
+   if(!room||!window.confirm('仅向左右扩展房间取景、补全窝和食盆，生成一张宽幅参考照，可能消耗生图额度。原照片与之前的视频会保留，不自动生成新视频。继续？'))return;
+   homePreview={id:p.id,age,style,replaces:room.id,photo:await edit(homePortraitPrompt(p,age,style,{keepRoom:true,reframe:true}),room.photo,{wide:true})};
   }));
   body.querySelector('[data-pet-home-version]')?.addEventListener('change',e=>{
    const id=e.target.value;if(id===room?.id)return;

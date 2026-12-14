@@ -35,14 +35,19 @@ export function previousPetHomeScene(p,age,style=petHomeStyle(p)){
  for(let a=age-1;a>=0;a--){const scene=petHomeScene(p,a,style);if(scene)return scene}
  return null;
 }
+// The pet's new home reference is horizontal without changing the account's
+// image configuration. Preserve legacy square-only low-resolution selections.
+export function petHomeImageSize(size){
+ return ['1024x1024','1024x1536'].includes(size)?'1536x1024':size==='1024x1792'?'1792x1024':size;
+}
 export function homePortraitPrompt(p,age,style,{newPet=false,growth=false,keepRoom=false,reframe=false}={}){
  if(!Object.hasOwn(petHomePresets,style)||![0,1,2].includes(age))throw Error('请选择有效的居家风格和成长阶段');
  const identity=JSON.stringify({species:p.species,features:p.features});
  return '真实手机生活摄影，单只'+stages[age]+'阶段宠物，身份资料 '+identity+'。'+
   (newPet?'自然呈现该物种和年龄的外貌。':growth?'严格保留同一个体的脸、眼色、花纹位置与左右方向、独特辨识点，只自然改变到指定成长阶段的体型比例。':'严格保留参考图同一只动物的脸、眼色、花纹位置与左右方向、体型与年龄，不改外貌。')+
   ' 居家环境：'+petHomePresets[style].prompt+
-  (keepRoom?' 参考图的房间是固定居所，保持原窗口、墙面、家具位置、地毯、宠物用品、灯光方向，不重新装修。'+(reframe?' 只重新构图为正面平视，拉开适度距离以同时看见两处生活区域。':' 尽可能保持原镜头构图，但让宠物正面朝向我。'):' 只把动物放入上述固定的室内布置，不能保留原图的室外草地等背景。')+
-  ' 按照该物种的真实生活需求合理调整专用设施；爬行动物、鸟类、水生动物等使用适宜的安全栖息箱、笼舍或水族箱，放置在同一室内，不能将它们当狗猫饲养。第一人称主观视角，镜头就是我坐在宠物面前时的眼睛，与宠物的视线高度相近，平视、正对，宠物的脸朝向正前方并看向我的眼睛，双眼（或物种主要面部特征）清晰，不要侧脸、斜侧脸、背影、俯拍或偷拍视角。固定机位，适中距离，完整展示该动物身体与足够活动空间，不裁切身体。画面必须同时清晰展示左或右侧固定食盆/取食区、水碗/饮水区，以及另一侧固定的宠物窝/休息区（按物种调整），两处都是动物能自然到达的实际设施，不能画在画外、被遮挡或只有一半；留出动物从当前位置到食盆和窝的空间。食物或设施不遮挡辨识部位。只出现一只宠物，不出现人、手、文字、水印。';
+  (keepRoom?' 参考图的房间是固定居所，保持原窗口、墙面、家具位置、地毯、宠物用品、灯光方向，不重新装修。'+(reframe?' 只重新构图为正面平视，参考图中心的宠物身份和已有房间保持不变；向左右自然延展画面，补全原先被裁切的窝、食盆和地面，镜头略向后移而不是改变左右位置或转向。':' 保持原取景方向与房间，使用稍宽的正面构图，让宠物正面朝向我。'):' 只把动物放入上述固定的室内布置，不能保留原图的室外草地等背景。')+
+  ' 按照该物种的真实生活需求合理调整专用设施；爬行动物、鸟类、水生动物等使用适宜的安全栖息箱、笼舍或水族箱，放置在同一室内，不能将它们当狗猫饲养。第一人称主观视角，镜头就是我坐在宠物面前时的眼睛，与宠物的视线高度相近，平视、正对，宠物的脸朝向正前方并看向我的眼睛，双眼（或物种主要面部特征）清晰，不要侧脸、斜侧脸、背影、俯拍或偷拍视角。固定机位，横向稍宽的房间全景（优先横幅画布），适中偏远距离，宠物完整身体约占画面高度的一半至六成，不要给面部特写，不裁切身体；左右扩展到窝和碗之外，两侧各留足约12%的空间，完整展示地面和动物往返路径。画面必须同时清晰展示左或右侧固定食盆/取食区、水碗/饮水区，以及另一侧固定的宠物窝/休息区（按物种调整），两处都是动物能自然到达的实际设施，窝的完整外轮廓、入口、食盆、水碗及其底座都必须完整露出，不能画在画外、被遮挡或只有一半；留出动物从当前位置到食盆和窝的空间。食物或设施不遮挡辨识部位。只出现一只宠物，不出现人、手、文字、水印。';
 }
 function homeWithScene(p,style,age,scene){
  const home=p.home||{},scenes=home.scenes||{};

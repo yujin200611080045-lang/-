@@ -69,3 +69,38 @@
 #shell .bePetPage .bePetLiveActions{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:7px 0 4px}
 #shell .bePetPage .bePetLiveActions button{font-size:.78rem;padding:6px 10px;margin:0;background:#ffffff13}
 #shell .bePetPage .bePetLiveActions button[aria-pressed="true"]{background:#ffffff30}
+
+/* Only the photo/video goes edge-to-edge. Keep the former square media slot
+   height (content width minus the two 18px + 16px page insets), including on
+   a narrow desktop phone shell. Never cut off an existing pet or its props. */
+#shell .beCouplePage[data-couple-section="pets"]{container-type:inline-size}
+#shell .bePetPage{width:100%;min-width:0}
+#shell .bePetVideoPanel{grid-template-columns:minmax(0,1fr);min-width:0}
+#shell .bePetPage .bePetMediaFrame{
+ position:relative;isolation:isolate;overflow:hidden;
+ width:calc(100% + 68px);height:min(420px,calc(100vw - 68px));
+ max-width:none;margin-inline:-34px;border-radius:0;background:#ffffff08;
+}
+@supports(width:1cqw){
+ #shell .bePetPage .bePetMediaFrame{
+  width:100cqw;height:min(420px,max(0px,calc(100cqw - 68px)));
+  margin-inline:calc((100% - 100cqw)/2);
+ }
+}
+#shell .bePetPage .bePetPhotoFrame{margin-block:14px}
+#shell .bePetPage .bePetLivingScene.bePetMediaFrame{margin-block:10px 4px}
+#shell .bePetPage .bePetMediaFrame::before{
+ content:"";position:absolute;inset:-12px;z-index:-1;pointer-events:none;
+ background:var(--be-pet-frame-image,none) center / cover no-repeat;
+ filter:blur(18px);opacity:.92;
+}
+#shell .bePetPage .bePetMediaFrame>.bePetPhoto,
+#shell .bePetPage .bePetMediaFrame>.bePetVideo{
+ display:block;width:100%;height:100%;max-height:none;object-fit:contain;
+ border-radius:0;margin:0;background:transparent;
+}
+#shell .bePetPage .bePetMediaFrame>.bePetLivingVideo{border-radius:0}
+#shell .bePetPage .bePetMediaFrame:has(>.bePetVideo[hidden]),
+#shell .bePetPage .bePetMediaFrame>.bePetVideo[hidden]{display:none}
+
+#shell .bePetPage .bePetLivingScene:has(>.bePetLivingVideo:not([hidden]))>.bePetPhoto{visibility:hidden}

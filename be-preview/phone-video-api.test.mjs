@@ -428,3 +428,9 @@ test('local storage failure retains paid job and retry never resubmits',async()=
  fail=false;assert.equal((await service.resume()).status,'completed');
  assert.equal(posts,1);assert.equal(clips.size,1);
 });
+
+test('sleeping in the existing bed allows natural side or back poses without changing room camera',()=>{
+ const p=petVideoPrompt({name:'连木',species:'边牧',features:'黑白毛色'},0,'sleep','奶油客厅');
+ for(const phrase of ['固定机位','固定宠物窝','无需一直盯着我','不再强制正脸朝我或睁眼','在原窝里安静休息到末帧','允许自然露出侧脸或背影','不瞬移'])assert.ok(p.includes(phrase),phrase);
+ assert.equal(petVideoActions(0,{species:'边牧'}).find(a=>a.id==='sleep').loop,false);
+});

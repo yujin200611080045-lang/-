@@ -156,3 +156,29 @@ test('reframing archives existing reference, preserves its clip key and allows f
  assert.equal(pet.petHomeScene(s.pets[0],0).key,after.key);
  assert.equal(pet.petHomeVersions(s.pets[0],0).length,2);
 });
+
+test('wider room framing keeps identity and requires complete food, water, nest and walking area',()=>{
+ const animal={name:'连木',species:'黑白边牧',features:'左棕眼右蓝眼'};
+ for(const style of Object.keys(pet.petHomePresets)){
+  const prompt=pet.homePortraitPrompt(animal,0,style,{keepRoom:true,reframe:true});
+  for(const phrase of ['向左右自然延展画面','补全原先被裁切的窝','而不是改变左右位置或转向','完整身体约占画面高度的一半至六成','完整外轮廓','食盆、水碗及其底座都必须完整露出','不重新装修','左棕眼右蓝眼'])assert.ok(prompt.includes(phrase),phrase);
+ }
+ assert.equal(pet.petHomeImageSize('1024x1024'),'1536x1024');
+ assert.equal(pet.petHomeImageSize('1024x1536'),'1536x1024');
+ assert.equal(pet.petHomeImageSize('1024x1792'),'1792x1024');
+ for(const legacy of ['auto','512x512','256x256','1536x1024','1792x1024'])assert.equal(pet.petHomeImageSize(legacy),legacy);
+});
+
+test('wide home reframe is a single reference-image edit without modifying global image settings',async()=>{
+ const requests=[];
+ const service=createImageService({storage:{getItem:()=>null,setItem:()=>{}},fetcher:async(url,opts)=>{
+  requests.push([url,opts]);return new Response(new Uint8Array([255,216,255,217]),{headers:{'Content-Type':'image/jpeg'}});
+ }});
+ service.save({enabled:true,url:'https://images.example/v1',key:'mock',model:'mock',size:'1024x1024'});
+ const cfg=service.getConfig();
+ await service.generate(pet.homePortraitPrompt({species:'边牧',features:'异色眼'},0,'cream',{keepRoom:true,reframe:true}),{...cfg,size:pet.petHomeImageSize(cfg.size)},new Blob([new Uint8Array([255,216,255])],{type:'image/jpeg'}));
+ assert.equal(requests.length,1);assert.match(requests[0][0],/\/images\/edits$/);
+ assert.equal(requests[0][1].body.get('size'),'1536x1024');
+ assert.ok(requests[0][1].body.get('image') instanceof Blob);
+ assert.equal(service.getConfig().size,'1024x1024');
+});
