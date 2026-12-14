@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createVideoService,VIDEO_PROVIDERS} from './phone-video-api.mjs';
-import {isDogPet,petVideoActions,petVideoPrompt} from './phone-pet-video-prompts.mjs';
+import {DEFAULT_PET_HAND_APPEARANCE,PET_HAND_APPEARANCE_LIMIT,isDogPet,normalizePetHandAppearance,petHandAppearanceClause,petVideoActions,petVideoPrompt,updatePetHandAppearancePrompt} from './phone-pet-video-prompts.mjs';
 const photo='data:image/jpeg;base64,YWJj';
 const make=({provider='dmx',fetcher,polls=2,config={}}={})=>{
  const values=new Map(),clips=new Map();
@@ -218,4 +218,43 @@ test('belly rub is a dog-specific voluntary first-person action across stages',(
   assert.equal(isDogPet(pet),false);assert.equal(petVideoActions(0,pet).some(a=>a.id==='belly'),false);
   assert.throws(()=>petVideoPrompt(pet,0,'belly'));
  }
+});
+
+test('all hand and toy motions share the customizable appearance; hands-free actions do not',()=>{
+ const p={name:'团团',species:'边牧',features:'黑白毛色'};
+ const custom='小麦肤色，手指匀称，灰蓝色针织长袖，银色指环。';
+ for(const age of [0,1,2])for(const a of petVideoActions(age,p)){
+  const defaultPrompt=petVideoPrompt(p,age,a.id,'木质窗边');
+  const prompt=petVideoPrompt(p,age,a.id,'木质窗边',custom);
+  if(a.prop){
+   for(const re of [/成年女性/,/手指细长/,/冷白肤色/,/裸露的前臂皮肤/,/没有衣袖遮盖/])assert.match(defaultPrompt,re);
+   assert.ok(prompt.includes(custom));assert.ok(!prompt.includes('冷白肤色'));assert.ok(!prompt.includes('没有衣袖遮盖'));
+   assert.match(prompt,/保持同一位照料者/);
+  }else{assert.equal(prompt,defaultPrompt);assert.ok(!prompt.includes(custom));assert.ok(!prompt.includes(DEFAULT_PET_HAND_APPEARANCE))}
+ }
+ assert.equal(normalizePetHandAppearance('  '),DEFAULT_PET_HAND_APPEARANCE);
+ assert.equal(normalizePetHandAppearance('a'.repeat(500)).length,PET_HAND_APPEARANCE_LIMIT);
+ const original=petVideoPrompt(p,0,'belly','木质窗边')+' 追加：动作慢一点';
+ const changed=updatePetHandAppearancePrompt(original,DEFAULT_PET_HAND_APPEARANCE,custom);
+ assert.equal(changed,petVideoPrompt(p,0,'belly','木质窗边',custom)+' 追加：动作慢一点');
+ const special='饰品标记 $&';
+ assert.ok(updatePetHandAppearancePrompt(original,DEFAULT_PET_HAND_APPEARANCE,special).includes(petHandAppearanceClause(special)));
+});
+
+test('hand appearance is account-local, survives reload, and does not mutate API settings or call providers',async()=>{
+ let requests=0;
+ const {service,factory,storage,clips}=make({fetcher:async()=>{requests++;throw Error('Unexpected provider request')}});
+ const other=createVideoService({accountId:'another-player',storage,clipStore:{get:async k=>clips.get(k),keys:async()=>[...clips.keys()],put:async(k,v)=>clips.set(k,v)},fetcher:async()=>{requests++;throw Error('Unexpected provider request')}});
+ const config=service.getConfig();
+ assert.equal(service.getHandAppearance(),DEFAULT_PET_HAND_APPEARANCE);
+ const customized='暖色皮肤、有雀斑，深色长袖。';
+ assert.equal(service.saveHandAppearance(customized),customized);
+ assert.equal(factory().getHandAppearance(),customized);
+ assert.equal(other.getHandAppearance(),DEFAULT_PET_HAND_APPEARANCE);
+ assert.deepEqual(service.getConfig(),config);assert.equal(service.pending(),null);assert.equal(requests,0);
+ service.save({...config,enabled:false});
+ assert.equal(factory().getHandAppearance(),customized);
+ assert.equal(service.saveHandAppearance(''),DEFAULT_PET_HAND_APPEARANCE);
+ assert.equal(factory().getHandAppearance(),DEFAULT_PET_HAND_APPEARANCE);
+ assert.equal(requests,0);
 });

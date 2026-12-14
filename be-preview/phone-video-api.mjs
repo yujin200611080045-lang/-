@@ -1,3 +1,4 @@
+import {normalizePetHandAppearance} from './phone-pet-video-prompts.mjs?v=5';
 const DEFAULT={enabled:false,provider:'dmx',url:'https://www.dmxapi.cn/v1',key:'',model:'agnes-video-2.5',seconds:'5',size:'720P',ratio:'1:1'};
 export const VIDEO_PROVIDERS={
  dmx:{label:'DMXAPI · Agnes 首尾帧',url:'https://www.dmxapi.cn/v1',model:'agnes-video-2.5',seconds:'5',size:'720P',ratio:'1:1'},
@@ -96,10 +97,12 @@ function vault(accountId){
  return {keys:()=>run('readonly',s=>s.getAllKeys()),get:k=>run('readonly',s=>s.get(k)),put:(k,v)=>run('readwrite',s=>s.put(v,k))};
 }
 export function createVideoService({accountId,storage=localStorage,fetcher=fetch,clipStore=vault(accountId),wait=ms=>new Promise(r=>setTimeout(r,ms)),polls=12}={}){
- const configKey='be-video-config:'+accountId,jobKey='be-video-task:'+accountId;
+ const configKey='be-video-config:'+accountId,jobKey='be-video-task:'+accountId,appearanceKey='be-pet-hand-appearance:'+accountId;
  let running=false;
  const getConfig=()=>({...DEFAULT,...load(storage,configKey,{})});
  const pending=()=>load(storage,jobKey,null);
+ const getHandAppearance=()=>normalizePetHandAppearance(load(storage,appearanceKey,null));
+ const saveHandAppearance=value=>{const next=normalizePetHandAppearance(value);storage.setItem(appearanceKey,JSON.stringify(next));return next};
  const writeJob=job=>job?storage.setItem(jobKey,JSON.stringify(job)):storage.removeItem(jobKey);
  function save(c){if(running||pending())throw Error('请先完成或核对当前视频任务再修改接口');const next=normalize(c);if(next.enabled)validate(next);storage.setItem(configKey,JSON.stringify(next));return next}
  function ready(){try{validate(getConfig());return true}catch{return false}}
@@ -191,5 +194,5 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
  })}
  async function importResult(blob){return exclusive(async()=>{const job=pending();if(job?.status!=='completed')throw Error('只有已完成的任务才能导入视频');return saveClip(job,blob)})}
  function abandon(){return exclusive(async()=>writeJob(null))}
- return {getConfig,save,ready,pending,busy:()=>running,generate,resume,recover,abandon,importResult,keys:()=>clipStore.keys(),get:(scope,petId,age,action,sceneKey)=>clipStore.get(taskKey(scope,petId,age,action,sceneKey)),taskKey};
+ return {getConfig,save,getHandAppearance,saveHandAppearance,ready,pending,busy:()=>running,generate,resume,recover,abandon,importResult,keys:()=>clipStore.keys(),get:(scope,petId,age,action,sceneKey)=>clipStore.get(taskKey(scope,petId,age,action,sceneKey)),taskKey};
 }

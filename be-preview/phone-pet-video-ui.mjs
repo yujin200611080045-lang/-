@@ -1,4 +1,4 @@
-import {petVideoActions,petVideoGroups,petVideoPrompt,petVideoStages} from './phone-pet-video-prompts.mjs?v=4';
+import {DEFAULT_PET_HAND_APPEARANCE,PET_HAND_APPEARANCE_LIMIT,petVideoActions,petVideoGroups,petVideoPrompt,petVideoStages,updatePetHandAppearancePrompt} from './phone-pet-video-prompts.mjs?v=5';
 export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSettings,context="original",referenceForAge,onSaved}){
  let clipUrl=null,closed=false,serial=0,timer;
  const clean=()=>{if(clipUrl){URL.revokeObjectURL(clipUrl);clipUrl=null}};
@@ -8,7 +8,7 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
  if(state.petId!==pet.id){state.petId=pet.id;state.age=age;state.action='idle';state.open=false;state.prompt=null}
  if(state.sceneContext!==context){state.sceneContext=context;state.age=age;state.action='idle';state.prompt=null}
  const sceneForAge=a=>referenceForAge?referenceForAge(a):{photo:pet.photos?.[a],key:null,label:'原场景'};
- const promptFor=(a,action)=>petVideoPrompt(pet,a,action,context.startsWith('home:')?sceneForAge(a)?.label:null);
+ const promptFor=(a,action)=>petVideoPrompt(pet,a,action,context.startsWith('home:')?sceneForAge(a)?.label:null,service.getHandAppearance());
 
  const active=()=>petVideoActions(state.age,pet).find(a=>a.id===state.action)||petVideoActions(state.age,pet)[0];
  const remember=()=>{const t=root.querySelector('[data-video-prompt]');if(t)state.prompt=t.value};
@@ -26,6 +26,7 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
   const pendingLabel=job?(job.scope===scope&&job.petId===pet.id?petVideoStages[job.age]+' · '+(petVideoActions(job.age,pet).find(x=>x.id===job.action)?.label||job.action)+(job.sceneLabel?' · '+job.sceneLabel:' · 原场景'):'另一只宠物的视频'):'';
   root.innerHTML='<details '+(state.open?'open':'')+' data-video-panel><summary>动作视频 <span>'+readyCount+' / '+petVideoActions(state.age,pet).length+'</span></summary><div class="bePetVideoPanel"><div class="bePetVideoStages">'+petVideoStages.map((name,i)=>'<button type="button" data-video-stage="'+i+'" '+' aria-pressed="'+(i===state.age)+'">'+name+'</button>').join('')+'</div>'+petVideoGroups.map(group=>{const choices=petVideoActions(state.age,pet).filter(x=>x.group===group.id);return choices.length?'<div class="bePetVideoGroup"><small>'+group.label+'</small><div class="bePetVideoActions">'+choices.map(x=>'<button type="button" data-video-action="'+x.id+'" aria-pressed="'+(x.id===a.id)+'">'+x.label+(has(x.id)?' ✓':'')+'</button>').join('')+'</div></div>':''}).join('')+'<div class="bePetVideoTitle"><strong>'+a.label+'</strong><span>'+(has(a.id)?'已保存':same?'待查询':'未生成')+'</span></div>'+
    (has(a.id)?'<video class="bePetVideo" data-video-preview controls playsinline muted '+(a.loop?'loop':'')+' preload="metadata"></video>':'')+
+   '<details class="bePetVideoPrompt" data-hand-appearance-panel '+(state.handOpen?'open':'')+'><summary>手与前臂外观</summary><textarea data-hand-appearance rows="4" maxlength="'+PET_HAND_APPEARANCE_LIMIT+'" aria-label="手与前臂外观提示词">'+esc(service.getHandAppearance())+'</textarea><div><button type="button" data-hand-appearance-save>保存外观</button> <button type="button" data-hand-appearance-reset>恢复预设</button></div><p class="bePetSceneCaption" data-hand-appearance-status role="status">应用于之后所有露手互动</p></details>'+
    '<details class="bePetVideoPrompt"><summary>视频提示词</summary><textarea data-video-prompt rows="6">'+esc(state.prompt??promptFor(state.age,a.id))+'</textarea><button type="button" data-video-reset>恢复默认</button></details>'+
    (!ref?'<p>请先确认'+petVideoStages[state.age]+(context.startsWith('home:')?'的居家参考照。':'照片。')+'</p>':'')+
    (!service.ready()?'<button type="button" data-video-settings>配置视频接口</button>':'')+
@@ -38,6 +39,22 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
   for(const b of root.querySelectorAll('[data-video-action]'))b.onclick=()=>{state.action=b.dataset.videoAction;state.prompt=null;state.open=true;void render()};
   root.querySelector('[data-video-prompt]').oninput=remember;
   bind('[data-video-reset]',()=>{state.prompt=null;root.querySelector('[data-video-prompt]').value=promptFor(state.age,a.id)});
+  const appearancePanel=root.querySelector('[data-hand-appearance-panel]'),appearanceInput=root.querySelector('[data-hand-appearance]'),appearanceStatus=root.querySelector('[data-hand-appearance-status]');
+  appearancePanel.ontoggle=()=>{state.handOpen=appearancePanel.open};
+  bind('[data-hand-appearance-reset]',()=>{appearanceInput.value=DEFAULT_PET_HAND_APPEARANCE;appearanceStatus.textContent='点击保存外观以应用预设'});
+  bind('[data-hand-appearance-save]',()=>{
+   try{
+    const previous=service.getHandAppearance(),promptInput=root.querySelector('[data-video-prompt]');
+    const oldDefault=promptFor(state.age,a.id),current=promptInput.value;
+    const next=service.saveHandAppearance(appearanceInput.value);
+    appearanceInput.value=next;
+    if(a.prop&&previous!==next){
+     if(current===oldDefault){state.prompt=null;promptInput.value=promptFor(state.age,a.id)}
+     else{state.prompt=updatePetHandAppearancePrompt(current,previous,next);promptInput.value=state.prompt}
+    }
+    appearanceStatus.textContent='已保存 · 仅影响之后生成的视频';
+   }catch(e){appearanceStatus.textContent=e.message}
+  });
   bind('[data-video-settings]',openSettings);
   const task=async fn=>{remember();for(const b of root.querySelectorAll('button'))b.disabled=true;root.querySelector('[data-video-status]').textContent='处理中…';let msg;try{const result=await fn();if(result?.status==='completed'&&!closed&&root.isConnected)onSaved?.();msg=result?.status==='completed'?'视频已保存':result?.status==='pending'?'尚在生成，可稍后查询，无需重新提交':'已更新任务'}catch(e){msg=e.message}if(!closed&&root.isConnected)void render(msg)};
   bind('[data-video-generate]',()=>{if(!window.confirm('只生成「'+petVideoStages[state.age]+' · '+a.label+'」这一段，可能消耗视频接口额度。继续？'))return;const prompt=root.querySelector('[data-video-prompt]').value;void task(()=>service.generate({scope,petId:pet.id,age:state.age,action:a.id,photo:ref,prompt,loop:a.loop,sceneKey:scene?.key,sceneLabel:scene?.label}))});

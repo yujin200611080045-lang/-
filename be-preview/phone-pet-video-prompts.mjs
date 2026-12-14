@@ -1,4 +1,19 @@
 export const petVideoStages=['幼崽','少年','成年'];
+// One reusable appearance description, independent of the action and the video provider.
+export const DEFAULT_PET_HAND_APPEARANCE='成年女性的纤细手型，手指细长匀称、指节自然，冷白肤色，真实细腻的皮肤纹理，指甲自然整洁，手腕细致、前臂偏纤瘦且比例真实。露出自然裸露的前臂皮肤，画面内没有衣袖遮盖，无首饰，不夸张骨骼或病态消瘦。';
+export const PET_HAND_APPEARANCE_LIMIT=360;
+export function normalizePetHandAppearance(value){
+ return (typeof value==='string'?value.trim().slice(0,PET_HAND_APPEARANCE_LIMIT):'')||DEFAULT_PET_HAND_APPEARANCE;
+}
+export function petHandAppearanceClause(value){
+ const appearance=normalizePetHandAppearance(value);
+ return '手与前臂外观：'+appearance+(/[。！？.!?]$/.test(appearance)?'':'。')+'保持同一位照料者的手型、肤色、指甲、饰物和衣袖造型一致。';
+}
+// Preserve user-edited motion instructions while applying a changed shared appearance.
+export function updatePetHandAppearancePrompt(prompt,previous,next){
+ const old=petHandAppearanceClause(previous),fresh=petHandAppearanceClause(next);
+ return prompt.includes(old)?prompt.replace(old,()=>fresh):prompt.trim()+' '+fresh;
+}
 // Keep the original identifiers so already-paid clips stay accessible.
 const actions=[
  ['idle','待机呼吸','安静面对照料者的眼睛，保持自然放松的正面姿态，轻微呼吸、自然眨眼和细小姿态变化，最后回到起始姿势。',true,'daily'],
@@ -28,10 +43,10 @@ export function petVideoActions(age,pet){
  if(![0,1,2].includes(age))return [];
  return actions.filter(([, , , , , min=0,,species])=>age>=min&&(!species||(species==='dog'&&isDogPet(pet)))).map(([id,label,motion,loop,group,,prop])=>({id,label,motion,loop,group,prop}));
 }
-export function petVideoPrompt(pet,age,actionId,room=null){
+export function petVideoPrompt(pet,age,actionId,room=null,handAppearance=DEFAULT_PET_HAND_APPEARANCE){
  const action=petVideoActions(age,pet).find(a=>a.id===actionId);
  if(!action)throw Error('此成长阶段没有该动作');
- const props=action.prop==='hand'?'允许且仅允许我的一只自然真实的手和少量前臂从镜头下缘进入，连续显示手腕与一小段自然的袖口或前臂，手与胳膊连接自然，不是凭空出现的断手，手指解剖正确，不出现脸、身体、其他人或多余的手。':action.prop==='toy'?'允许且仅允许我的一只自然真实的手和少量前臂及一个适宜的安全玩具从镜头边缘进入，手腕与前臂连接自然，不出现我的脸、身体、其他人或多余的手。':'照料者始终在镜头之外，无人类手部或身体。';
+ const props=action.prop==='hand'?'允许且仅允许我的一只自然真实的手和少量前臂从镜头下缘进入，连续显示手腕与一小段前臂，手与胳膊连接自然，不是凭空出现的断手，手指解剖正确，不出现脸、身体、其他人或多余的手。':action.prop==='toy'?'允许且仅允许我的一只自然真实的手和少量前臂及一个适宜的安全玩具从镜头边缘进入，手腕与前臂连接自然，不出现我的脸、身体、其他人或多余的手。':'照料者始终在镜头之外，无人类手部或身体。';
  const pov='第一人称主观视角：镜头就是我的眼睛，我正面对着宠物，与宠物的视线高度相近，宠物看到的是我而不是一台相机。不是第三人称拍摄，不是自拍，不从侧面或俯视拍摄。初始尽量正面面向我、双眼或主要面部辨识特征清晰；不要改变参考图机位，若原图不是正面，让宠物自然转头面向我。';
- return '写实自然动物生活摄影，图生视频。参考图是同一只'+petVideoStages[age]+'阶段的'+pet.species+'「'+pet.name+'」，辨识特征：'+pet.features+'。严格保留参考图的面部或独特辨识部位、眼色、毛色/鳞片/羽毛花纹位置与左右方向、体型比例与年龄，不换物种、不换个体、不变形、不长大。'+pov+'保持原图的构图、栖息环境、自然光、色温，固定机位、固定焦距、无运镜、无切镜，尽量完整呈现身体。'+(room?'这是已确认的家中「'+room+'」布置，严禁改变房间、固定家具、窝、碗、窗户及地面，严禁切换到室外场景。摄像机始终能看到原有进食区和休息区；道具不能凭空出现、位置不能跳变。':'不得把原场景强行替换为室内；只使用参考图已有的安全设施。')+action.motion+(action.loop?' 开头与结尾构图和姿态尽量相同，适合平滑循环。':' 动作在本段内自然完成并保持稳定。')+' '+props+' 运动幅度适中，真实解剖和物种习性，只出现一只动物，无文字、无水印、无额外肢体。';
+ return '写实自然动物生活摄影，图生视频。参考图是同一只'+petVideoStages[age]+'阶段的'+pet.species+'「'+pet.name+'」，辨识特征：'+pet.features+'。严格保留参考图的面部或独特辨识部位、眼色、毛色/鳞片/羽毛花纹位置与左右方向、体型比例与年龄，不换物种、不换个体、不变形、不长大。'+pov+'保持原图的构图、栖息环境、自然光、色温，固定机位、固定焦距、无运镜、无切镜，尽量完整呈现身体。'+(room?'这是已确认的家中「'+room+'」布置，严禁改变房间、固定家具、窝、碗、窗户及地面，严禁切换到室外场景。摄像机始终能看到原有进食区和休息区；道具不能凭空出现、位置不能跳变。':'不得把原场景强行替换为室内；只使用参考图已有的安全设施。')+action.motion+(action.loop?' 开头与结尾构图和姿态尽量相同，适合平滑循环。':' 动作在本段内自然完成并保持稳定。')+' '+props+(action.prop?' '+petHandAppearanceClause(handAppearance):'')+' 运动幅度适中，真实解剖和物种习性，只出现一只动物，无文字、无水印、无额外肢体。';
 }
