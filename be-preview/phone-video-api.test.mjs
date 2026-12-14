@@ -15,6 +15,32 @@ const make=({provider='dmx',fetcher,polls=2,config={}}={})=>{
 const task={scope:'pair',petId:'pet',age:0,action:'idle',photo,prompt:'同一只宠物',loop:true};
 const json=x=>Response.json(x);
 const video=()=>new Response(new Blob(['mp4'],{type:'video/mp4'}));
+test('core clips are seven for other species and eight for dogs at every age; optional paid IDs remain available',()=>{
+ for(const age of [0,1,2]){
+  for(const [species,expected] of [['边牧',8],['虎皮鹦鹉',7]]){
+   const list=petVideoActions(age,{species});
+   assert.equal(list.filter(a=>a.core).length,expected);
+   assert.deepEqual(list.filter(a=>a.core).map(a=>a.id),['idle','eat','sleep','sleep_idle','name_call','wake_call','pet',...(expected===8?['belly']:[])]);
+   for(const id of ['drink','observe','hand','play','happy'])assert.equal(list.find(a=>a.id===id)?.core,false);
+   if(age===2)assert.equal(list.find(a=>a.id==='work')?.core,false);
+  }
+ }
+});
+test('one-shot prompts return to awake reference without adding extra transition clips',()=>{
+ const dog={name:'连木',species:'边牧',features:'黑白毛色'};
+ for(const age of [0,1,2]){
+  for(const a of petVideoActions(age,dog).filter(x=>!x.loop&&!['sleep','wake_call'].includes(x.id))){
+   const prompt=petVideoPrompt(dog,age,a.id,'奶油客厅');
+   assert.match(prompt,/返回同一待机位置和姿势/);
+   assert.match(prompt,/末帧与原清醒参考照尽可能一致/);
+  }
+  assert.match(petVideoPrompt(dog,age,'belly','奶油客厅'),/慢慢起身回到参考图的待机姿势/);
+  assert.match(petVideoPrompt(dog,age,'eat','奶油客厅'),/沿原路回到参考图的待机位置/);
+  assert.match(petVideoPrompt(dog,age,'wake_call','奶油客厅'),/不要回到睡姿参考帧/);
+  assert.doesNotMatch(petVideoPrompt(dog,age,'sleep','奶油客厅'),/返回同一待机位置和姿势/);
+  assert.doesNotMatch(petVideoPrompt(dog,age,'sleep_idle','奶油客厅'),/末帧与原清醒参考照尽可能一致/);
+ }
+});
 test('daily and first-person templates are available at every age',()=>{
  assert.deepEqual([0,1,2].map(a=>petVideoActions(a).length),[12,14,15]);
  for(const age of [0,1,2])for(const action of petVideoActions(age)){
@@ -319,12 +345,17 @@ test('video primary saves a completed task first, then requires explicit inline 
    if(!nodes.has(s))nodes.set(s,{value:s==='[data-video-prompt]'?'示例提示词':'',open:false,hidden:true,disabled:false,textContent:'',addEventListener(){},scrollIntoView(){}});
    return nodes.get(s);
   },querySelectorAll(){return []}};
- const svc={keys:async()=>[],pending:()=>job,busy:()=>false,readiness:()=>({ready:true,reason:''}),getHandAppearance:()=>DEFAULT_PET_HAND_APPEARANCE,taskKey:(...v)=>JSON.stringify(v),resume:async()=>{resumed++;job=null;return {status:'completed'}},generate:async()=>{generated++;return {status:'completed'}}};
+ const svc={keys:async()=>[JSON.stringify(['pair','pet',0,'drink',undefined])],pending:()=>job,busy:()=>false,readiness:()=>({ready:true,reason:''}),getHandAppearance:()=>DEFAULT_PET_HAND_APPEARANCE,taskKey:(...v)=>JSON.stringify(v),resume:async()=>{resumed++;job=null;return {status:'completed'}},generate:async()=>{generated++;return {status:'completed'}}};
  let dispose;
  try{
   dispose=mountPetVideos(root,{pet:{id:'pet',name:'团团',species:'边牧',features:'黑白',photos:{0:photo}},age:0,service:svc,scope:'pair',state:{},esc:s=>String(s??''),context:'original'});
   await new Promise(setImmediate);
   assert.match(root.innerHTML,/保存上一段已生成视频/);
+  assert.match(root.innerHTML,/核心 0 \/ 8/);
+  assert.match(root.innerHTML,/选配动作 <span>已保存 1 段/);
+  assert.match(root.innerHTML,/喝水 ✓/);
+  assert.match(root.innerHTML,/data-video-optional >/);
+
   root.querySelector('[data-video-generate]').onclick();
   await new Promise(setImmediate);
   assert.equal(resumed,1);assert.equal(generated,0);

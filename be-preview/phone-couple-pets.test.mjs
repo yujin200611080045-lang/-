@@ -139,6 +139,23 @@ test('portrait prompts mandate eye-level face-on view with food, water and nest 
  }
  assert.match(pet.homePortraitPrompt(p,0,'window',{keepRoom:true,reframe:true}),/只重新构图为正面平视/);
 });
+test('new homes keep food and bed within short walking distance; edits preserve existing paid layouts unless explicitly compacted',()=>{
+ const animal={name:'连木',species:'黑白边牧',features:'左棕眼右蓝眼'};
+ for(const style of Object.keys(pet.petHomePresets)){
+  const fresh=pet.homePortraitPrompt(animal,0,style,{newPet:true});
+  assert.match(fresh,/两三小步/);assert.match(fresh,/半至一个体长/);
+  assert.match(fresh,/休息区分离/);assert.match(fresh,/完整外轮廓/);
+  const compact=pet.homePortraitPrompt(animal,0,style,{keepRoom:true,compact:true});
+  assert.match(compact,/只移动原有宠物窝、食盆和水碗/);
+  assert.match(compact,/原机位、焦距/);assert.match(compact,/不复制用品/);assert.match(compact,/两三小步/);
+  const same=pet.homePortraitPrompt(animal,1,style,{keepRoom:true,growth:true});
+  assert.match(same,/不能因风格说明移动窝或碗/);assert.doesNotMatch(same,/两三小步/);
+  const wide=pet.homePortraitPrompt(animal,0,style,{keepRoom:true,reframe:true});
+  assert.doesNotMatch(wide,/只移动原有宠物窝/);assert.doesNotMatch(wide,/两三小步/);
+ }
+ assert.throws(()=>pet.homePortraitPrompt(animal,0,'window',{compact:true}));
+ assert.throws(()=>pet.homePortraitPrompt(animal,0,'window',{keepRoom:true,compact:true,reframe:true}));
+});
 test('reframing archives existing reference, preserves its clip key and allows free switching',()=>{
  const old='data:image/jpeg;base64,YWJj',next='data:image/jpeg;base64,YWJjZA==';
  let s=pet.adopt({status:'active'},{name:'团团',species:'边牧',features:'鼻尖白斑',homeStyle:'window'},old,'pet',1);

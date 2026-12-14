@@ -1,6 +1,6 @@
 import {mountPetMediaZoom} from './phone-pet-media-zoom.mjs?v=1';
 import {extractSleepFrame} from './phone-pet-sleep.mjs?v=1';
-import {needsSleepingReference,DEFAULT_PET_HAND_APPEARANCE,PET_HAND_APPEARANCE_LIMIT,petVideoActions,petVideoGroups,petVideoPrompt,petVideoStages,updatePetHandAppearancePrompt} from './phone-pet-video-prompts.mjs?v=9';
+import {needsSleepingReference,DEFAULT_PET_HAND_APPEARANCE,PET_HAND_APPEARANCE_LIMIT,petVideoActions,petVideoGroups,petVideoPrompt,petVideoStages,updatePetHandAppearancePrompt} from './phone-pet-video-prompts.mjs?v=10';
 // Explain the current block without releasing the task lock or submitting another job.
 export function petVideoGate({working,job,ref,readiness,homeMode,stageLabel,selectedAge,currentAge,sleepRequired=false,hasSleep=false}){
  if(working)return {kind:'working',label:'处理中…',reason:'正在处理视频，请稍候。'};
@@ -41,13 +41,18 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
   const key=id=>service.taskKey(scope,pet.id,state.age,id,sceneKey);
   const has=id=>keys.includes(key(id));
   const sleepRequired=needsSleepingReference(a.id);let sleepPhoto=null,preparing=false;
-  const readyCount=petVideoActions(state.age,pet).filter(x=>has(x.id)).length;
+  const allActions=petVideoActions(state.age,pet);
+  const coreActions=allActions.filter(x=>x.core),optionalActions=allActions.filter(x=>!x.core);
+  const readyCount=coreActions.filter(x=>has(x.id)).length;
+  const actionButtons=choices=>'<div class="bePetVideoActions">'+choices.map(x=>'<button type="button" data-video-action="'+x.id+'" aria-pressed="'+(x.id===a.id)+'">'+x.label+(has(x.id)?' ✓':'')+'</button>').join('')+'</div>';
+  const coreGroups=petVideoGroups.map(group=>{const choices=coreActions.filter(x=>x.group===group.id);return choices.length?'<div class="bePetVideoGroup"><small>'+group.label+'</small>'+actionButtons(choices)+'</div>':''}).join('');
+  const optionalPanel=optionalActions.length?'<details class="bePetVideoOptional" data-video-optional '+(state.optionalOpen||!a.core?'open':'')+'><summary>选配动作 <span>已保存 '+optionalActions.filter(x=>has(x.id)).length+' 段</span></summary>'+actionButtons(optionalActions)+'</details>':'';
   const getGate=()=>petVideoGate({working:service.busy()||preparing,job:service.pending(),ref,readiness:service.readiness(),homeMode:context.startsWith('home:'),stageLabel:petVideoStages[state.age],selectedAge:state.age,currentAge:age,sleepRequired,hasSleep:has('sleep')});
   const gate=getGate(),confirming=!sleepRequired&&gate.kind==='generate'&&state.confirmKey===key(a.id);
   const primaryLabel=gate.kind==='generate'?(has(a.id)?'重新生成':'生成这一段'):gate.label;
   const same=job?.clipKey===key(a.id);
   const pendingLabel=job?(job.scope===scope&&job.petId===pet.id?petVideoStages[job.age]+' · '+(petVideoActions(job.age,pet).find(x=>x.id===job.action)?.label||job.action)+(job.sceneLabel?' · '+job.sceneLabel:' · 原场景'):'另一只宠物的视频'):'';
-  root.innerHTML='<details '+(state.open?'open':'')+' data-video-panel><summary>动作视频 <span>'+readyCount+' / '+petVideoActions(state.age,pet).length+'</span></summary><div class="bePetVideoPanel"><div class="bePetVideoStages">'+petVideoStages.map((name,i)=>'<button type="button" data-video-stage="'+i+'" '+' aria-pressed="'+(i===state.age)+'">'+name+'</button>').join('')+'</div>'+petVideoGroups.map(group=>{const choices=petVideoActions(state.age,pet).filter(x=>x.group===group.id);return choices.length?'<div class="bePetVideoGroup"><small>'+group.label+'</small><div class="bePetVideoActions">'+choices.map(x=>'<button type="button" data-video-action="'+x.id+'" aria-pressed="'+(x.id===a.id)+'">'+x.label+(has(x.id)?' ✓':'')+'</button>').join('')+'</div></div>':''}).join('')+'<div class="bePetVideoTitle"><strong>'+a.label+'</strong><span>'+(has(a.id)?'已保存':same?(job.status==='completed'?'已生成 · 待保存':'待查询'):'未生成')+'</span></div>'+
+  root.innerHTML='<details '+(state.open?'open':'')+' data-video-panel><summary>动作视频 <span>核心 '+readyCount+' / '+coreActions.length+'</span></summary><div class="bePetVideoPanel"><div class="bePetVideoStages">'+petVideoStages.map((name,i)=>'<button type="button" data-video-stage="'+i+'" '+' aria-pressed="'+(i===state.age)+'">'+name+'</button>').join('')+'</div>'+coreGroups+optionalPanel+'<div class="bePetVideoTitle"><strong>'+a.label+'</strong><span>'+(has(a.id)?'已保存':same?(job.status==='completed'?'已生成 · 待保存':'待查询'):'未生成')+'</span></div>'+
    (has(a.id)?'<div class="bePetMediaFrame bePetVideoFrame"><video class="bePetVideo" data-video-preview controls playsinline webkit-playsinline muted '+(a.loop?'loop':'')+' preload="metadata"></video></div>':'')+
    '<details class="bePetVideoPrompt" data-hand-appearance-panel '+(state.handOpen?'open':'')+'><summary>手与前臂外观</summary><textarea data-hand-appearance rows="4" maxlength="'+PET_HAND_APPEARANCE_LIMIT+'" aria-label="手与前臂外观提示词">'+esc(service.getHandAppearance())+'</textarea><div><button type="button" data-hand-appearance-save>保存外观</button> <button type="button" data-hand-appearance-reset>恢复预设</button></div><p class="bePetSceneCaption" data-hand-appearance-status role="status">应用于之后所有露手互动</p></details>'+
    '<details class="bePetVideoPrompt"><summary>视频提示词</summary><textarea data-video-prompt rows="6">'+esc(state.prompt??promptFor(state.age,a.id))+'</textarea><button type="button" data-video-reset>恢复默认</button></details>'+
@@ -67,6 +72,7 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
   const panel=root.querySelector('[data-video-panel]');
   onPanelActive?.(!!state.open);
   panel.ontoggle=()=>{state.open=panel.open;onPanelActive?.(panel.open);if(!panel.open)clean()};
+  const optional=root.querySelector('[data-video-optional]');if(optional)optional.ontoggle=()=>{state.optionalOpen=optional.open};
   const bind=(s,f)=>{const el=root.querySelector(s);if(el)el.onclick=f};
   for(const b of root.querySelectorAll('[data-video-stage]'))b.onclick=()=>{state.age=Number(b.dataset.videoStage);state.action='idle';state.prompt=null;state.confirmKey=null;state.open=true;void render()};
   for(const b of root.querySelectorAll('[data-video-action]'))b.onclick=()=>{state.action=b.dataset.videoAction;state.prompt=null;state.confirmKey=null;state.open=true;void render()};
