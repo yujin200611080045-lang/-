@@ -8,6 +8,30 @@ const safePhoto=s=>typeof s==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[
 const safeUrl=s=>{try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password?u:null}catch{return null}};
 const load=(s,k,f)=>{try{return JSON.parse(s.getItem(k))??f}catch{return f}};
 const taskKey=(scope,pet,age,action)=>JSON.stringify([scope,pet,age,action]);
+function cleanProviderText(value,key){
+ if(typeof value!=='string'&&typeof value!=='number')return '';
+ let text=String(value);
+ if(key)text=text.split(key).join('[密钥已隐藏]');
+ return text.replace(/\bsk-[A-Za-z0-9._-]{8,}/gi,'[密钥已隐藏]').replace(/\bBearer\s+[^\s,;]+/gi,'[凭证已隐藏]').replace(/https?:\/\/[^\s<>"']+/gi,'[网址已隐藏]').replace(/\s+/g,' ').trim().slice(0,350);
+}
+function providerError(data,key,status){
+ const v=data?.error&&typeof data.error==='object'?data.error:data?.output&&typeof data.output==='object'?data.output:data;
+ const code=cleanProviderText(v?.code??v?.type??data?.code,key);
+ const message=cleanProviderText(v?.message??data?.message??(typeof data?.error==='string'?data.error:''),key);
+ const details=[code,message].filter(Boolean).join(' · ');
+ const clue=(code+' '+message).toLowerCase();
+ let hint='';
+ if(/arrearage|good standing|insufficient (balance|funds|quota)|overdue|余额不足|欠费|欠款/.test(clue))hint='账户余额不足或欠费，请检查百炼费用与成本；无需更换密钥。';
+ else if(/freetieronly|free tier|免费额度/.test(clue))hint='免费额度已耗尽或受限，请检查模型额度及计费设置。';
+ else if(/api.key restrictions|model scope|模型权限|not authorized to access/.test(clue))hint='当前 API Key 无权访问所选模型，请核查模型 ID 与密钥授权范围。';
+ else if(/unpurchased|not activated|not enabled|未开通/.test(clue))hint='该模型或百炼服务尚未开通，请在服务商控制台检查。';
+ else if(status===401||/invalid.api.key|invalid_api_key|unauthorized/.test(clue))hint='请检查 API Key、地域和 API Base URL 是否匹配。';
+ else if(status===402)hint='请检查账户余额和计费状态。';
+ else if(status===403)hint='服务商拒绝访问，请先核查余额、模型权限和服务开通状态，不要反复提交。';
+ else if(status===429)hint='接口可能限流或配额不足，请先核对任务状态。';
+ return [status?'视频接口返回 HTTP '+status:'视频任务未成功',details,hint].filter(Boolean).join('：');
+}
+
 function normalize(c){
  const provider=Object.hasOwn(VIDEO_PROVIDERS,c.provider)?c.provider:'dmx';
  const url=String(c.url||'').trim().replace(/\/+$/,'');
@@ -23,7 +47,7 @@ function validate(c){
 }
 function paths(c){
  if(c.provider==='dashscope'){
-  const prefix=c.url.replace(/\/(?:api\/)?v1(?:\/services\/aigc\/video-generation\/video-synthesis)?$/,'')+'/api/v1';
+  const prefix=c.url.replace(/\/(?:api\/|compatible-mode\/)?v1(?:\/services\/aigc\/video-generation\/video-synthesis)?$/,'')+'/api/v1';
   return {submit:prefix+'/services/aigc/video-generation/video-synthesis',query:id=>prefix+'/tasks/'+encodeURIComponent(id)};
  }
  const prefix=c.url.replace(/\/videos$/,'').replace(/\/v1$/,'')+'/v1/videos';
@@ -65,7 +89,7 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
  function ready(){try{validate(getConfig());return true}catch{return false}}
  async function request(url,{key,method='GET',headers={},body}={}){
   let res;try{res=await fetcher(url,{method,headers:{...headers,...(key?{Authorization:'Bearer '+key}:{})},body,credentials:'omit',redirect:key?'error':'follow',signal:AbortSignal.timeout(90000)})}catch{throw Error('网络或跨域请求失败，请检查接口地址与 CORS 支持；未自动重试生成')}
-  if(!res.ok){const e=Error('视频接口返回 HTTP '+res.status);e.http=res.status;throw e}return res;
+  if(!res.ok){let data=null;try{data=await res.json()}catch{}const e=Error(providerError(data,key,res.status));e.http=res.status;throw e}return res;
  }
  async function json(url,opts){const r=await request(url,opts);try{return await r.json()}catch{throw Error('接口没有返回有效的 JSON')}}
  async function download(job,c,result){
