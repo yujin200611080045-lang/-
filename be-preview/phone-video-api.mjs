@@ -1,6 +1,7 @@
 const DEFAULT={enabled:false,provider:'dmx',url:'https://www.dmxapi.cn/v1',key:'',model:'agnes-video-2.5',seconds:'5',size:'720P',ratio:'1:1'};
 export const VIDEO_PROVIDERS={
  dmx:{label:'DMXAPI · Agnes 首尾帧',url:'https://www.dmxapi.cn/v1',model:'agnes-video-2.5',seconds:'5',size:'720P',ratio:'1:1'},
+ minimax:{label:'MiniMax · 海螺图生视频',url:'https://api.minimax.cn',model:'MiniMax-Hailuo-02',seconds:'6',size:'512P',ratio:'1:1'},
  dashscope:{label:'阿里云百炼 · 万相图生视频',url:'',model:'wan2.2-i2v-flash',seconds:'5',size:'480P',ratio:'1:1'},
  openai:{label:'OpenAI 兼容 · 视频中转',url:'',model:'',seconds:'4',size:'720x1280',ratio:'1:1'}
 };
@@ -15,13 +16,17 @@ function cleanProviderText(value,key){
  return text.replace(/\bsk-[A-Za-z0-9._-]{8,}/gi,'[密钥已隐藏]').replace(/\bBearer\s+[^\s,;]+/gi,'[凭证已隐藏]').replace(/https?:\/\/[^\s<>"']+/gi,'[网址已隐藏]').replace(/\s+/g,' ').trim().slice(0,350);
 }
 function providerError(data,key,status){
- const v=data?.error&&typeof data.error==='object'?data.error:data?.output&&typeof data.output==='object'?data.output:data;
- const code=cleanProviderText(v?.code??v?.type??data?.code,key);
- const message=cleanProviderText(v?.message??data?.message??(typeof data?.error==='string'?data.error:''),key);
+ const v=data?.base_resp??(data?.error&&typeof data.error==='object'?data.error:data?.output&&typeof data.output==='object'?data.output:data);
+ const code=cleanProviderText(v?.status_code??v?.code??v?.type??data?.code,key);
+ const message=cleanProviderText(v?.status_msg??v?.message??data?.message??(typeof data?.error==='string'?data.error:''),key);
  const details=[code,message].filter(Boolean).join(' · ');
  const clue=(code+' '+message).toLowerCase();
  let hint='';
- if(/arrearage|good standing|insufficient (balance|funds|quota)|overdue|余额不足|欠费|欠款/.test(clue))hint='账户余额不足或欠费，请检查百炼费用与成本；无需更换密钥。';
+ if(data?.base_resp&&code==='1008')hint='MiniMax 账户余额不足，请检查按量付费余额。';
+ else if(data?.base_resp&&['1004','2049'].includes(code))hint='请检查 MiniMax 按量付费 API Key，不能使用其他厂商或订阅专用密钥。';
+ else if(data?.base_resp&&code==='1002')hint='MiniMax 接口限流，请稍后再试。';
+ else if(data?.base_resp&&code==='2013')hint='请检查模型 ID、时长、分辨率和参考图片。';
+ else if(/arrearage|good standing|insufficient (balance|funds|quota)|overdue|余额不足|欠费|欠款/.test(clue))hint='账户余额不足或欠费，请检查百炼费用与成本；无需更换密钥。';
  else if(/freetieronly|free tier|免费额度/.test(clue))hint='免费额度已耗尽或受限，请检查模型额度及计费设置。';
  else if(/api.key restrictions|model scope|模型权限|not authorized to access/.test(clue))hint='当前 API Key 无权访问所选模型，请核查模型 ID 与密钥授权范围。';
  else if(/unpurchased|not activated|not enabled|未开通/.test(clue))hint='该模型或百炼服务尚未开通，请在服务商控制台检查。';
@@ -43,9 +48,18 @@ function validate(c){
  if(!/^\d+$/.test(c.seconds)||+c.seconds<1||+c.seconds>30)throw Error('时长需为 1–30 秒的整数');
  if(c.provider==='dmx'&&(+c.seconds<4||+c.seconds>12||!['720P','1080P','1K','2K'].includes(c.size)||!['21:9','16:9','4:3','1:1','3:4','9:16'].includes(c.ratio)))throw Error('Agnes 支持 4–12 秒及 720P/1080P/1K/2K');
  if(c.provider==='dashscope'&&!['480P','720P','1080P'].includes(c.size))throw Error('万相分辨率请填 480P、720P 或 1080P（以模型支持为准）');
+ if(c.provider==='minimax'){
+  const allowed=c.model==='MiniMax-Hailuo-02'?['512P','768P','1080P']:['MiniMax-Hailuo-2.3','MiniMax-Hailuo-2.3-Fast'].includes(c.model)?['768P','1080P']:[];
+  if(!allowed.length)throw Error('海螺图生视频协议支持 MiniMax-Hailuo-02、MiniMax-Hailuo-2.3 和 MiniMax-Hailuo-2.3-Fast');
+  if(!allowed.includes(c.size)||!['6','10'].includes(c.seconds)||(c.size==='1080P'&&c.seconds!=='6'))throw Error('海螺支持 6 或 10 秒；1080P 仅支持 6 秒，512P 仅限 Hailuo-02');
+ }
  if(c.provider==='openai'&&!/^\d+x\d+$/.test(c.size))throw Error('兼容接口尺寸请填写如 720x1280');
 }
 function paths(c){
+ if(c.provider==='minimax'){
+  const prefix=c.url.replace(/\/v1(?:\/video_generation)?$/,'')+'/v1';
+  return {submit:prefix+'/video_generation',query:id=>prefix+'/query/video_generation?task_id='+encodeURIComponent(id),retrieve:id=>prefix+'/files/retrieve?file_id='+encodeURIComponent(id)};
+ }
  if(c.provider==='dashscope'){
   const prefix=c.url.replace(/\/(?:api\/|compatible-mode\/)?v1(?:\/services\/aigc\/video-generation\/video-synthesis)?$/,'')+'/api/v1';
   return {submit:prefix+'/services/aigc/video-generation/video-synthesis',query:id=>prefix+'/tasks/'+encodeURIComponent(id)};
@@ -57,6 +71,7 @@ function photoBlob(photo){
  const [head,data]=photo.split(',');return new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:head.slice(5,-7)});
 }
 function requestBody(c,photo,prompt,loop){
+ if(c.provider==='minimax')return {body:JSON.stringify({model:c.model,prompt,first_frame_image:photo,duration:+c.seconds,resolution:c.size,prompt_optimizer:false}),headers:{'Content-Type':'application/json'}};
  if(c.provider==='openai'){
   const body=new FormData(),blob=photoBlob(photo);
   body.append('model',c.model);body.append('prompt',prompt);body.append('seconds',c.seconds);body.append('size',c.size);
@@ -69,9 +84,10 @@ function requestBody(c,photo,prompt,loop){
 function parsed(data){
  const v=data?.output||data?.data||data?.result||data;
  const id=v?.task_id||data?.task_id||v?.id||data?.id;
+ const fileId=v?.file_id??data?.file_id;
  const status=String(v?.task_status||v?.status||data?.status||'').toLowerCase();
  const url=[v?.video_url,v?.url,v?.video?.url,v?.result?.url,v?.result?.video_url,v?.data?.url,v?.videos?.[0]?.url,v?.[0]?.url,data?.video_url,data?.url,data?.result?.video_url,data?.result?.url,data?.data?.[0]?.url].find(x=>typeof x==='string'&&safeUrl(x));
- return {id:typeof id==='string'&&id?id:null,status,url,done:!!url||['completed','succeeded','success','finished'].includes(status),failed:['failed','canceled','cancelled','incomplete','error'].includes(status)};
+ return {id:typeof id==='string'&&id?id:null,fileId:typeof fileId==='string'&&fileId?fileId:null,status,url,done:!!url||['completed','succeeded','success','finished'].includes(status),failed:['fail','failed','canceled','cancelled','incomplete','error'].includes(status)};
 }
 function vault(accountId){
  let opening;
@@ -91,9 +107,24 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
   let res;try{res=await fetcher(url,{method,headers:{...headers,...(key?{Authorization:'Bearer '+key}:{})},body,credentials:'omit',redirect:key?'error':'follow',signal:AbortSignal.timeout(90000)})}catch{throw Error('网络或跨域请求失败，请检查接口地址与 CORS 支持；未自动重试生成')}
   if(!res.ok){let data=null;try{data=await res.json()}catch{}const e=Error(providerError(data,key,res.status));e.http=res.status;throw e}return res;
  }
- async function json(url,opts){const r=await request(url,opts);try{return await r.json()}catch{throw Error('接口没有返回有效的 JSON')}}
+ async function json(url,opts){
+  const r=await request(url,opts);let data;try{data=await r.json()}catch{throw Error('接口没有返回有效的 JSON')}
+  // MiniMax reports business errors even for HTTP 200. Do not treat a rejected task as a successful submission.
+  if(data?.base_resp?.status_code!=null&&String(data.base_resp.status_code)!=='0'){
+   const e=Error(providerError(data,opts?.key));e.providerCode=String(data.base_resp.status_code);throw e;
+  }
+  return data;
+ }
  async function download(job,c,result){
-  const url=result.url||job.resultUrl;
+  let url=result.url||job.resultUrl;
+  if(c.provider==='minimax'&&(result.fileId||job.fileId)){
+   // Resolve a fresh, expiring download URL on every attempt. Do not forward the API key to the CDN.
+   const fileId=result.fileId||job.fileId;
+   const data=await json(paths(c).retrieve(fileId),{key:c.key});
+   url=data?.file?.download_url;
+   if(!safeUrl(url))throw Error('MiniMax 未返回有效的视频下载地址，请稍后查询');
+   writeJob({...job,status:'completed',fileId,resultUrl:url});
+  }
   if(url&&!safeUrl(url))throw Error('视频地址不安全');
   const content=paths(c).content;
   if(!url&&!content)throw Error('生成完成，但接口没有返回可下载的视频地址');
@@ -115,7 +146,7 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
    if(!result){result=parsed(await json(paths(c).query(job.id),{key:c.key}));if(result.id&&result.id!==job.id)throw Error('查询返回的任务编号不匹配')}
    if(result.failed){writeJob(null);throw Error('视频生成失败（'+result.status+'），没有覆盖旧视频')}
    if(result.done){
-    job={...job,status:'completed',resultUrl:result.url||job.resultUrl||null};writeJob(job);
+    job={...job,status:'completed',fileId:result.fileId||job.fileId||null,resultUrl:result.url||job.resultUrl||null};writeJob(job);
     return download(job,c,result);
    }
    job={...job,status:result.status||'queued'};writeJob(job);
@@ -140,10 +171,10 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
    const body=requestBody(c,photo,job.prompt,loop);writeJob(job);
    let result;
    try{result=parsed(await json(paths(c).submit,{method:'POST',key:c.key,...body}))}
-   catch(e){if([400,401,403,404,405,413,415,422].includes(e.http))writeJob(null);else writeJob({...job,status:'unconfirmed'});throw e}
+   catch(e){if([400,401,403,404,405,413,415,422].includes(e.http)||(c.provider==='minimax'&&['1002','1004','1008','1026','2013','2049'].includes(e.providerCode)))writeJob(null);else writeJob({...job,status:'unconfirmed'});throw e}
    if(result.failed){writeJob(null);throw Error('视频接口拒绝了任务')}
    if(!result.id&&!result.url){writeJob({...job,status:'unconfirmed'});throw Error('没有收到任务编号。请先在服务商后台核对是否已扣费，勿重复提交。')}
-   job={...job,id:result.id,status:result.status||'queued',resultUrl:result.url||null};writeJob(job);
+   job={...job,id:result.id,status:result.status||'queued',fileId:result.fileId||null,resultUrl:result.url||null};writeJob(job);
    return check(job,c,result);
   });
  }
@@ -151,7 +182,7 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
   const job=pending();if(!job)throw Error('没有待查询的任务');
   if(!job.id&&!job.resultUrl)throw Error('任务编号未知，请在服务商后台核对后再处理');
   const c=getConfig();validate(c);if(c.provider!==job.provider||c.url!==job.url||c.model!==job.model)throw Error('请使用发起任务时的接口配置');
-  if(job.status==='completed')return download(job,c,{url:job.resultUrl});
+  if(job.status==='completed'&&(c.provider!=='minimax'||job.fileId||job.resultUrl))return download(job,c,{url:job.resultUrl,fileId:job.fileId});
   return check(job,c);
  })}
  async function recover(id){return exclusive(async()=>{

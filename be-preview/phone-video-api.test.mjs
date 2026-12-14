@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createVideoService} from './phone-video-api.mjs';
+import {createVideoService,VIDEO_PROVIDERS} from './phone-video-api.mjs';
 import {petVideoActions,petVideoPrompt} from './phone-pet-video-prompts.mjs';
 const photo='data:image/jpeg;base64,YWJj';
-const make=({provider='dmx',fetcher,polls=2}={})=>{
+const make=({provider='dmx',fetcher,polls=2,config={}}={})=>{
  const values=new Map(),clips=new Map();
  const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
  const clipStore={keys:async()=>[...clips.keys()],get:async k=>clips.get(k),put:async(k,v)=>clips.set(k,v)};
  const factory=()=>createVideoService({accountId:'test',storage,clipStore,fetcher,polls,wait:async()=>{}});
  const service=factory();
- service.save({enabled:true,provider,url:'https://relay.example/v1',key:'secret',model:'model',seconds:'5',size:provider==='openai'?'720x1280':provider==='dashscope'?'480P':'720P',ratio:'1:1'});
+ service.save({enabled:true,provider,url:'https://relay.example/v1',key:'secret',model:'model',seconds:'5',size:provider==='openai'?'720x1280':provider==='dashscope'?'480P':'720P',ratio:'1:1',...(provider==='minimax'?VIDEO_PROVIDERS.minimax:{}),...config});
  return {service,factory,storage,clips};
 };
 const task={scope:'pair',petId:'pet',age:0,action:'idle',photo,prompt:'同一只宠物',loop:true};
@@ -67,4 +67,102 @@ test('restricted model error describes permissions and redacts credentials',asyn
 test('non-JSON error retains status and helpful hint without displaying HTML',async()=>{
  const {service}=make({provider:'dashscope',fetcher:async()=>new Response('<html>denied</html>',{status:403})});
  await assert.rejects(service.generate(task),/HTTP 403.*余额.*模型权限/);
+});
+
+test('MiniMax defaults use the inexpensive 512P model; validates duration before saving',()=>{
+ const {service}=make({provider:'minimax'});
+ assert.match(VIDEO_PROVIDERS.minimax.label,/海螺/);
+ const cfg=service.getConfig();
+ assert.equal(cfg.url,'https://api.minimax.cn');
+ assert.equal(cfg.model,'MiniMax-Hailuo-02');
+ assert.equal(cfg.seconds,'6');assert.equal(cfg.size,'512P');
+ assert.throws(()=>service.save({...cfg,seconds:'5'}),/6 或 10 秒/);
+ assert.throws(()=>service.save({...cfg,size:'480P'}),/512P/);
+ assert.throws(()=>service.save({...cfg,model:'MiniMax-Hailuo-2.3-Fast'}),/512P/);
+ assert.throws(()=>service.save({...cfg,model:'MiniMax-H3-Lite'}),/协议支持/);
+ assert.doesNotThrow(()=>service.save({...cfg,size:'768P',model:'MiniMax-Hailuo-2.3-Fast'}));
+});
+
+test('MiniMax submits once, queries by task ID, retrieves file, downloads without key',async()=>{
+ const seen=[];
+ const {service}=make({provider:'minimax',polls:3,config:{url:'https://api.minimax.cn/v1/video_generation'},fetcher:async(u,o)=>{
+  seen.push([u,o]);
+  if(o.method==='POST'){
+   assert.equal(u,'https://api.minimax.cn/v1/video_generation');
+   assert.equal(o.headers.Authorization,'Bearer secret');
+   assert.deepEqual(JSON.parse(o.body),{model:'MiniMax-Hailuo-02',prompt:task.prompt,first_frame_image:photo,duration:6,resolution:'512P',prompt_optimizer:false});
+   return json({task_id:'task-1',base_resp:{status_code:0}});
+  }
+  if(u.includes('/query/')){
+   assert.equal(u,'https://api.minimax.cn/v1/query/video_generation?task_id=task-1');
+   return json({task_id:'task-1',status:'Success',file_id:'123456789012345678',base_resp:{status_code:0}});
+  }
+  if(u.includes('/files/')){
+   assert.equal(u,'https://api.minimax.cn/v1/files/retrieve?file_id=123456789012345678');
+   assert.equal(o.headers.Authorization,'Bearer secret');
+   return json({file:{download_url:'https://cdn.example/clip.mp4'},base_resp:{status_code:0}});
+  }
+  assert.equal(u,'https://cdn.example/clip.mp4');assert.equal(o.headers.Authorization,undefined);return video();
+ }});
+ assert.equal((await service.generate(task)).status,'completed');assert.equal(service.pending(),null);
+ assert.equal(seen.filter(([,o])=>o.method==='POST').length,1);
+ assert.equal((await service.get('pair','pet',0,'idle')).blob.size,3);
+});
+
+test('MiniMax HTTP-200 balance refusal is surfaced and does not mark a submitted job',async()=>{
+ let posts=0;
+ const {service}=make({provider:'minimax',fetcher:async()=>{posts++;return json({base_resp:{status_code:1008,status_msg:'insufficient balance: secret'}})}});
+ await assert.rejects(service.generate(task),e=>/1008/.test(e.message)&&/余额不足/.test(e.message)&&!e.message.includes('secret'));
+ assert.equal(service.pending(),null);assert.equal(posts,1);
+});
+
+test('MiniMax a completed task with a blocked CDN download retries retrieval, never generation',async()=>{
+ let posts=0,retrievals=0,done=false;
+ const {service,factory}=make({provider:'minimax',polls:2,fetcher:async(u,o)=>{
+  if(o.method==='POST'){posts++;return json({task_id:'t',base_resp:{status_code:0}})}
+  if(u.includes('/query/'))return json({task_id:'t',status:'Success',file_id:'f',base_resp:{status_code:0}});
+  if(u.includes('/files/')){retrievals++;return json({file:{download_url:'https://cdn.example/'+retrievals+'.mp4'},base_resp:{status_code:0}})}
+  if(!done)throw Error('CORS');
+  assert.equal(u,'https://cdn.example/2.mp4');assert.equal(o.headers.Authorization,undefined);return video();
+ }});
+ await assert.rejects(service.generate(task),/跨域/);
+ assert.equal(service.pending().status,'completed');assert.equal(service.pending().fileId,'f');
+ assert.equal(service.pending().resultUrl,'https://cdn.example/1.mp4');
+ done=true;assert.equal((await factory().resume()).status,'completed');assert.equal(posts,1);assert.equal(retrievals,2);
+});
+
+test('MiniMax Fail clears pending job, retains existing video and no automatic resubmit',async()=>{
+ let fail=false,posts=0;
+ const {service}=make({provider:'minimax',polls:2,fetcher:async(u,o)=>{
+  if(o.method==='POST'){posts++;return json({task_id:'t',base_resp:{status_code:0}})}
+  if(u.includes('/query/'))return json({task_id:'t',status:fail?'Fail':'Success',file_id:fail?'':'f',base_resp:{status_code:0}});
+  if(u.includes('/files/'))return json({file:{download_url:'https://cdn.example/clip.mp4'},base_resp:{status_code:0}});
+  return video();
+ }});
+ await service.generate(task);const old=await service.get('pair','pet',0,'idle');
+ fail=true;await assert.rejects(service.generate(task),/生成失败/);
+ assert.equal(service.pending(),null);assert.deepEqual(await service.get('pair','pet',0,'idle'),old);assert.equal(posts,2);
+});
+
+test('selecting MiniMax in settings fills URL/model/512P/6s and does not reuse old key or generate',async()=>{
+ const {mountVideoSettings}=await import('./phone-video-settings.mjs');
+ const {service}=make({provider:'dashscope',fetcher:async()=>assert.fail('settings must not call the video API')});
+ const nodes=new Map();
+ const host={innerHTML:'',querySelector(sel){
+  if(!nodes.has(sel))nodes.set(sel,{value:'',textContent:'',checked:false,type:'password'});
+  return nodes.get(sel);
+ }};
+ mountVideoSettings(host,service);
+ assert.match(host.innerHTML,/option value="minimax"/);
+ const get=id=>host.querySelector('#'+id);
+ get('vidKey').value='old-key';
+ get('vidProvider').value='minimax';get('vidProvider').onchange();
+ assert.equal(get('vidUrl').value,'https://api.minimax.cn');
+ assert.equal(get('vidModel').value,'MiniMax-Hailuo-02');
+ assert.equal(get('vidSeconds').value,'6');assert.equal(get('vidSize').value,'512P');
+ assert.equal(get('vidKey').value,'');assert.equal(get('vidRatioLabel').hidden,true);
+ assert.match(get('vidHint').textContent,/0.60/);
+ get('vidEnabled').checked=true;get('vidKey').value='new-key';get('vidSave').onclick();
+ assert.equal(service.getConfig().provider,'minimax');assert.equal(service.getConfig().key,'new-key');
+ assert.match(get('vidStatus').textContent,/已保存/);
 });
