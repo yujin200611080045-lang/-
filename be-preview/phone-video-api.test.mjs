@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createVideoService,VIDEO_PROVIDERS,videoTaskStatus} from './phone-video-api.mjs';
+import {createVideoService,VIDEO_PROVIDERS,videoTaskStatus,supportsPetVideoEndFrame} from './phone-video-api.mjs';
 import {DEFAULT_PET_HAND_APPEARANCE,PET_HAND_APPEARANCE_LIMIT,isDogPet,normalizePetHandAppearance,petHandAppearanceClause,petVideoActions,petVideoPrompt,updatePetHandAppearancePrompt} from './phone-pet-video-prompts.mjs';
 const photo='data:image/jpeg;base64,YWJj';
 const make=({provider='dmx',fetcher,polls=2,config={}}={})=>{
@@ -31,21 +31,20 @@ test('one-shot prompts return to awake reference without adding extra transition
  for(const age of [0,1,2]){
   for(const a of petVideoActions(age,dog).filter(x=>!x.loop&&!['sleep','wake_call'].includes(x.id))){
    const prompt=petVideoPrompt(dog,age,a.id,'奶油客厅');
-   assert.match(prompt,/返回同一待机位置和姿势/);
-   assert.match(prompt,/末帧与原清醒参考照尽可能一致/);
+   assert.match(prompt,/末帧自然恢复参考照的原待机位置和姿势，稳定停留/);
   }
-  assert.match(petVideoPrompt(dog,age,'belly','奶油客厅'),/慢慢起身回到参考图的待机姿势/);
-  assert.match(petVideoPrompt(dog,age,'eat','奶油客厅'),/沿原路回到参考图的待机位置/);
-  assert.match(petVideoPrompt(dog,age,'wake_call','奶油客厅'),/不要回到睡姿参考帧/);
-  assert.doesNotMatch(petVideoPrompt(dog,age,'sleep','奶油客厅'),/返回同一待机位置和姿势/);
-  assert.doesNotMatch(petVideoPrompt(dog,age,'sleep_idle','奶油客厅'),/末帧与原清醒参考照尽可能一致/);
+  assert.match(petVideoPrompt(dog,age,'belly','奶油客厅'),/慢慢起身回到原待机姿势/);
+  assert.match(petVideoPrompt(dog,age,'eat','奶油客厅'),/沿原路回到原待机位置/);
+  assert.match(petVideoPrompt(dog,age,'wake_call','奶油客厅'),/末帧回到清醒待机位置，保持清醒/);
+  assert.doesNotMatch(petVideoPrompt(dog,age,'sleep','奶油客厅'),/末帧自然恢复参考照的原待机位置和姿势/);
+  assert.doesNotMatch(petVideoPrompt(dog,age,'sleep_idle','奶油客厅'),/末帧回到清醒待机位置/);
  }
 });
 test('daily and first-person templates are available at every age',()=>{
  assert.deepEqual([0,1,2].map(a=>petVideoActions(a).length),[12,14,15]);
  for(const age of [0,1,2])for(const action of petVideoActions(age)){
   const p=petVideoPrompt({name:'星星',species:'银狐',features:'左耳黑色'},age,action.id);
-  assert.match(p,/银狐/);assert.match(p,/左耳黑色/);assert.match(p,/固定机位/);assert.match(p,/不长大/);
+  assert.match(p,/固定机位/);if(action.loop){assert.match(p,/外观及构图完全保持参考照/)}else{assert.match(p,/银狐/);assert.match(p,/左耳黑色/);assert.match(p,/年龄和体型/)}
  }
  assert.throws(()=>petVideoPrompt({name:'X'},0,'work'));
 });
@@ -148,7 +147,7 @@ test('MiniMax submits once, queries by task ID, retrieves file, downloads withou
   if(o.method==='POST'){
    assert.equal(u,'https://api.minimax.cn/v1/video_generation');
    assert.equal(o.headers.Authorization,'Bearer secret');
-   assert.deepEqual(JSON.parse(o.body),{model:'MiniMax-Hailuo-02',prompt:task.prompt,first_frame_image:photo,duration:6,resolution:'512P',prompt_optimizer:false});
+   assert.deepEqual(JSON.parse(o.body),{model:'MiniMax-Hailuo-02',prompt:'[Static shot] '+task.prompt,first_frame_image:photo,duration:6,resolution:'512P',prompt_optimizer:false});
    return json({task_id:'task-1',base_resp:{status_code:0}});
   }
   if(u.includes('/query/')){
@@ -239,7 +238,7 @@ test('room video clips are isolated from original clips and other rooms',async()
  assert.equal((await service.keys()).length,3);
  assert.equal(service.taskKey('pair','pet',0,'idle'),JSON.stringify(['pair','pet',0,'idle']));
  assert.equal(posts,3);
- assert.match(petVideoPrompt({name:'团子',species:'边牧',features:'白鼻'},0,'idle','奶油客厅'),/严禁切换到室外场景/);
+ assert.match(petVideoPrompt({name:'团子',species:'边牧',features:'白鼻'},0,'idle','奶油客厅'),/背景、光影全部静止/);
 });
 
 test('first-person prompts distinguish daily care from hands and toys',()=>{
@@ -250,10 +249,12 @@ test('first-person prompts distinguish daily care from hands and toys',()=>{
   assert.deepEqual(actions.filter(a=>a.group==='daily').map(a=>a.id),['idle','eat','sleep','sleep_idle','drink']);
   for(const action of actions){
    const prompt=petVideoPrompt(p,age,action.id,'木质窗边');
-   assert.match(prompt,/镜头就是我的眼睛/);assert.match(prompt,action.loop?/保持参考图原本的姿势和视线/:action.id==='wake_call'?/第一帧已经在窝里睡着/:/初始尽量正面/);assert.match(prompt,/固定机位/);assert.match(prompt,/鼻尖白斑/);
-   assert.match(prompt,/固定家具、窝、碗/);
+   assert.match(prompt,/固定机位/);
+   if(action.loop){assert.match(prompt,/外观及构图完全保持参考照/);assert.doesNotMatch(prompt,/手与前臂|玩具|第一人称/);continue}
+   assert.match(prompt,/镜头就是我的眼睛/);assert.match(prompt,action.id==='wake_call'?/保持睡姿参考照的初始构图和姿势/:/第一帧完全沿用参考照/);assert.match(prompt,/鼻尖白斑/);
+   assert.match(prompt,/所有固定物件保持位置/);
    if(action.prop)assert.match(prompt,/我的一只自然真实的手/);
-   else assert.match(prompt,/无人类手部/);
+   else assert.doesNotMatch(prompt,/手与前臂外观/);
   }
   assert.match(petVideoPrompt(p,age,'eat','木质窗边'),/原有的食盆/);
   assert.match(petVideoPrompt(p,age,'sleep','木质窗边'),/固定宠物窝/);
@@ -269,7 +270,7 @@ test('belly rub is a dog-specific voluntary first-person action across stages',(
    const action=petVideoActions(age,dog).find(a=>a.id==='belly');
    assert.equal(action.label,'摸摸肚皮');assert.equal(action.prop,'hand');assert.equal(action.loop,false);
    const prompt=petVideoPrompt(dog,age,'belly','木质窗边');
-   for(const re of [/镜头就是我的眼睛/,/自愿放松地趴下/,/顺势自然侧躺或翻成仰卧/,/手腕和少量前臂/,/四肢和爪子数量正确/,/不强行翻身/,/固定机位/])assert.match(prompt,re);
+   for(const re of [/镜头就是我的眼睛/,/自愿放松地趴下/,/顺势自然侧躺/,/手腕和少量前臂/,/四肢及爪子数量正确/,/允许它自愿回应/,/固定机位/])assert.match(prompt,re);
   }
  }
  for(const species of ['玉米蛇','短毛猫','虎皮鹦鹉','银狐','cat']){
@@ -325,10 +326,10 @@ test('idle clips request subtle breathing and light natural blinks, matched seam
    const idle=petVideoActions(age,pet).find(a=>a.id==='idle');
    assert.equal(idle.loop,true);
    const prompt=petVideoPrompt(pet,age,'idle','木质窗边');
-   for(const text of ['不表演任何完整动作','极轻微、连续、均匀的呼吸','可偶尔自然轻眨眼','每段最多一次','不在循环首尾发生','原图闭眼的动物保持闭眼','无可活动眼睑的物种不得强行眨眼','不要主动转头','不要转头或重新摆姿势','第一帧与最后一帧','呼吸相位','循环接点速度和方向自然衔接','没有明显起始、停顿、结束或突然复位','除细微呼吸与偶尔轻眨眼之外保持近乎静止'])assert.ok(prompt.includes(text),text);
-   assert.ok(!prompt.includes('若原图不是正面，让宠物自然转头面向我'));
-   assert.ok(!prompt.includes('运动幅度适中'));
-   assert.match(petVideoPrompt(pet,age,'eat','木质窗边'),/动作在本段内自然完成/);
+   for(const text of ['固定机位的照片微动','安静停在原地','完全相同的身体姿势','嘴部形态','极轻微、均匀呼吸','中段可轻眨一次','其余时间眼睛保持原样','第一帧与最后一帧相同','呼吸相位','光影全部静止'])assert.ok(prompt.includes(text),text);
+   assert.doesNotMatch(prompt,/舔嘴|舔舐|走动|跑|起身|摇尾|抖耳|张嘴|转头|玩具|人类手|睡觉/);
+   assert.ok(prompt.length<260);
+   assert.match(petVideoPrompt(pet,age,'eat','木质窗边'),/完整动作一次/);
   }
  }
 });
@@ -516,6 +517,41 @@ test('local storage failure retains paid job and retry never resubmits',async()=
 
 test('sleeping in the existing bed allows natural side or back poses without changing room camera',()=>{
  const p=petVideoPrompt({name:'连木',species:'边牧',features:'黑白毛色'},0,'sleep','奶油客厅');
- for(const phrase of ['固定机位','固定宠物窝','无需一直盯着我','不再强制正脸朝我或睁眼','在原窝里安静休息到末帧','允许自然露出侧脸或背影','不瞬移'])assert.ok(p.includes(phrase),phrase);
+ for(const phrase of ['固定机位','固定宠物窝','沿短距离路径','侧脸或背影自然可见','最后保持睡姿','最后在原窝保持安静睡姿'])assert.ok(p.includes(phrase),phrase);
  assert.equal(petVideoActions(0,{species:'边牧'}).find(a=>a.id==='sleep').loop,false);
+});
+
+test('only compatible Hailuo models lock endpoint images, with no automatic resolution upgrades',async()=>{
+ const awake='data:image/jpeg;base64,ZGVm';
+ for(const [model,size,action,loop,endPhoto,expected] of [
+  ['MiniMax-Hailuo-02','512P','idle',true,undefined,undefined],
+  ['MiniMax-Hailuo-02','768P','idle',true,undefined,photo],
+  ['MiniMax-Hailuo-02','1080P','wake_call',false,awake,awake],
+  ['MiniMax-Hailuo-02','768P','sleep_idle',true,undefined,photo],
+  ['MiniMax-Hailuo-02','768P','sleep',false,undefined,undefined],
+  ['MiniMax-Hailuo-2.3','768P','idle',true,awake,undefined],
+  ['MiniMax-Hailuo-2.3-Fast','768P','idle',true,awake,undefined]
+ ]){
+  let posts=0;const {service}=make({provider:'minimax',config:{model,size},fetcher:async(u,o)=>{
+   if(o.method==='POST'){posts++;const payload=JSON.parse(o.body);assert.equal(payload.model,model);assert.equal(payload.resolution,size);assert.equal(payload.duration,6);assert.equal(payload.first_frame_image,photo);assert.equal(payload.last_frame_image,expected);assert.equal(payload.prompt,'[Static shot] '+task.prompt);assert.equal(payload.prompt_optimizer,false);return json({task_id:'123',status:'Preparing'})}
+   return json({task_id:'123',status:'Processing'});
+  }});
+  await service.generate({...task,action,loop,endPhoto});
+  assert.equal(posts,1);assert.equal(service.getConfig().size,size);assert.equal(service.pending().prompt,'[Static shot] '+task.prompt);
+  assert.equal(supportsPetVideoEndFrame(service.getConfig()),model==='MiniMax-Hailuo-02'&&size!=='512P');
+ }
+});
+test('DMX wake uses awake endpoint; disabling paid clips preserves files across reload and never posts',async()=>{
+ let posts=0;
+ const awake='data:image/jpeg;base64,ZGVm';
+ const {service,clips,factory}=make({fetcher:async(u,o)=>{
+  if(o.method==='POST'){posts++;assert.equal(JSON.parse(o.body).last_frame,awake);return json({id:'wake_1',status:'completed',video_url:'https://cdn.example/video.mp4'})}return video();
+ }});
+ await service.generate({...task,action:'wake_call',loop:false,endPhoto:awake});
+ const key=service.taskKey(task.scope,task.petId,task.age,'wake_call');
+ const saved=clips.get(key);
+ assert.ok(saved);await service.setClipEnabled(key,false);
+ assert.deepEqual(await factory().usableKeys(),[]);assert.deepEqual(await factory().keys(),[key]);assert.equal(clips.get(key),saved);
+ await factory().setClipEnabled(key,true);
+ assert.deepEqual(await service.usableKeys(),[key]);assert.equal(posts,1);
 });

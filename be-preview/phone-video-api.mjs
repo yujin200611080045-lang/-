@@ -1,4 +1,4 @@
-import {normalizePetHandAppearance} from './phone-pet-video-prompts.mjs?v=7';
+import {normalizePetHandAppearance} from './phone-pet-video-prompts.mjs?v=11';
 const DEFAULT={enabled:false,provider:'dmx',url:'https://www.dmxapi.cn/v1',key:'',model:'agnes-video-2.5',seconds:'5',size:'720P',ratio:'1:1'};
 export const VIDEO_PROVIDERS={
  dmx:{label:'DMXAPI · Agnes 首尾帧',url:'https://www.dmxapi.cn/v1',model:'agnes-video-2.5',seconds:'5',size:'720P',ratio:'1:1'},
@@ -77,8 +77,10 @@ function paths(c){
 function photoBlob(photo){
  const [head,data]=photo.split(',');return new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:head.slice(5,-7)});
 }
-function requestBody(c,photo,prompt,loop){
- if(c.provider==='minimax')return {body:JSON.stringify({model:c.model,prompt,first_frame_image:photo,duration:+c.seconds,resolution:c.size,prompt_optimizer:false}),headers:{'Content-Type':'application/json'}};
+export function supportsPetVideoEndFrame(c){return c?.provider==='dmx'||(c?.provider==='minimax'&&c.model==='MiniMax-Hailuo-02'&&['768P','1080P'].includes(c.size))}
+function requestBody(c,photo,prompt,loop,endPhoto){
+ const last=supportsPetVideoEndFrame(c)?(endPhoto||(loop?photo:null)):null;
+ if(c.provider==='minimax')return {body:JSON.stringify({model:c.model,prompt,first_frame_image:photo,...(last?{last_frame_image:last}:{}),duration:+c.seconds,resolution:c.size,prompt_optimizer:false}),headers:{'Content-Type':'application/json'}};
  if(c.provider==='openai'){
   const body=new FormData(),blob=photoBlob(photo);
   body.append('model',c.model);body.append('prompt',prompt);body.append('seconds',c.seconds);body.append('size',c.size);
@@ -86,7 +88,7 @@ function requestBody(c,photo,prompt,loop){
   return {body,headers:{}};
  }
  if(c.provider==='dashscope')return {body:JSON.stringify({model:c.model,input:{prompt,img_url:photo},parameters:{resolution:c.size,duration:+c.seconds,prompt_extend:false}}),headers:{'Content-Type':'application/json','X-DashScope-Async':'enable'}};
- return {body:JSON.stringify({model:c.model,prompt,mode:'keyframe',seconds:c.seconds,size:c.size,aspect_ratio:c.ratio,first_frame:photo,...(loop?{last_frame:photo}:{})}),headers:{'Content-Type':'application/json'}};
+ return {body:JSON.stringify({model:c.model,prompt,mode:'keyframe',seconds:c.seconds,size:c.size,aspect_ratio:c.ratio,first_frame:photo,...(last?{last_frame:last}:{})}),headers:{'Content-Type':'application/json'}};
 }
 function parsed(data){
  const envelope=data?.output||data?.data||data?.result||data;
@@ -169,11 +171,15 @@ export async function downloadPetVideoInApp(url,{fetcher=fetch,getToken,mode,end
  return new Blob(parts,{type});
 }
 export function createVideoService({accountId,storage=localStorage,fetcher=fetch,clipStore=vault(accountId),downloadProxy,wait=ms=>new Promise(r=>setTimeout(r,ms)),polls=12}={}){
- const configKey='be-video-config:'+accountId,jobKey='be-video-task:'+accountId,appearanceKey='be-pet-hand-appearance:'+accountId;
+ const configKey='be-video-config:'+accountId,jobKey='be-video-task:'+accountId,appearanceKey='be-pet-hand-appearance:'+accountId,disabledKey='be-pet-video-disabled:'+accountId;
  let running=false,progressText='';
  const progress=message=>{progressText=message};
  const getConfig=()=>({...DEFAULT,...load(storage,configKey,{})});
  const pending=()=>load(storage,jobKey,null);
+ const disabledClips=()=>{const v=load(storage,disabledKey,[]);return new Set(Array.isArray(v)?v:[])};
+ const isClipDisabled=key=>disabledClips().has(key);
+ async function setClipEnabled(key,enabled){if(!(await clipStore.get(key)))throw Error('没有找到已保存的视频');const keys=disabledClips();if(enabled)keys.delete(key);else keys.add(key);storage.setItem(disabledKey,JSON.stringify([...keys]))}
+ async function usableKeys(){const disabled=disabledClips();return (await clipStore.keys()).filter(k=>!disabled.has(k))}
  const getHandAppearance=()=>normalizePetHandAppearance(load(storage,appearanceKey,null));
  const saveHandAppearance=value=>{const next=normalizePetHandAppearance(value);storage.setItem(appearanceKey,JSON.stringify(next));return next};
  const writeJob=job=>job?storage.setItem(jobKey,JSON.stringify(job)):storage.removeItem(jobKey);
@@ -278,13 +284,15 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
    return await fn();
   }finally{running=false;progressText=''}
  }
- async function generate({scope,petId,age,action,photo,prompt,loop=false,sceneKey,sceneLabel}){
+ async function generate({scope,petId,age,action,photo,prompt,loop=false,endPhoto,sceneKey,sceneLabel}){
   return exclusive(async()=>{
    if(pending())throw Error('请先查询或核对上一段视频任务');
    const c=getConfig();validate(c);
    if(!scope||!petId||![0,1,2].includes(age)||!action||!safePhoto(photo)||!String(prompt||'').trim())throw Error('缺少已确认的成长照片或动作提示词');
-   let job={clipKey:taskKey(scope,petId,age,action,sceneKey),scope,petId,age,action,...(sceneKey?{sceneKey,sceneLabel}:{}),prompt:String(prompt).trim(),loop,provider:c.provider,url:c.url,model:c.model,status:'submitting',createdAt:Date.now()};
-   const body=requestBody(c,photo,job.prompt,loop);writeJob(job);progress('正在提交视频生成任务…');
+   if(endPhoto!=null&&!safePhoto(endPhoto))throw Error('结束参考帧无效');
+   const submittedPrompt=c.provider==='minimax'&&!String(prompt).trim().startsWith('[Static shot]')?'[Static shot] '+String(prompt).trim():String(prompt).trim();
+   let job={clipKey:taskKey(scope,petId,age,action,sceneKey),scope,petId,age,action,...(sceneKey?{sceneKey,sceneLabel}:{}),prompt:submittedPrompt,loop,provider:c.provider,url:c.url,model:c.model,status:'submitting',createdAt:Date.now()};
+   const body=requestBody(c,photo,job.prompt,loop,endPhoto);writeJob(job);progress('正在提交视频生成任务…');
    let result;
    try{result=parsed(await json(paths(c).submit,{method:'POST',key:c.key,...body}))}
    catch(e){if([400,401,403,404,405,413,415,422].includes(e.http)||(c.provider==='minimax'&&['1002','1004','1008','1026','2013','2049'].includes(e.providerCode)))writeJob(null);else writeJob({...job,status:'unconfirmed'});throw e}
@@ -307,5 +315,5 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
  })}
  async function importResult(blob,{verified=false}={}){return exclusive(async()=>{const job=pending();if(!job||job.status!=='completed'&&!(verified&&job.id))throw Error('请确认这是对应任务已完成的原视频');return saveClip(job,blob)})}
  function abandon(){return exclusive(async()=>writeJob(null))}
- return {getConfig,save,getHandAppearance,saveHandAppearance,ready,readiness,pending,busy:()=>running,progress:()=>progressText,generate,resume,recover,abandon,importResult,keys:()=>clipStore.keys(),get:(scope,petId,age,action,sceneKey)=>clipStore.get(taskKey(scope,petId,age,action,sceneKey)),taskKey};
+ return {getConfig,save,getHandAppearance,saveHandAppearance,ready,readiness,pending,busy:()=>running,progress:()=>progressText,generate,resume,recover,abandon,importResult,keys:()=>clipStore.keys(),usableKeys,isClipDisabled,setClipEnabled,get:(scope,petId,age,action,sceneKey)=>clipStore.get(taskKey(scope,petId,age,action,sceneKey)),taskKey};
 }
