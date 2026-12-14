@@ -1,5 +1,5 @@
-import {createBackgroundAudio} from './phone-background-audio.mjs?v=2';
-import {createLockPlayer} from './phone-lock-player.mjs?v=1';
+import {createBackgroundAudio} from './phone-background-audio.mjs?v=3';
+import {createLockPlayer} from './phone-lock-player.mjs?v=2';
 const deploySource='https://github.com/yujin200611080045-lang/be-role-messages-worker';
 const deployUrl='https://deploy.workers.cloudflare.com/?url='+encodeURIComponent(deploySource);
 const validKey=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
@@ -239,7 +239,7 @@ export function createRoleMessages({accountId,accept,onOpen}){
    <button type="button" data-loop>开启静音循环</button>
    <p data-audio></p>
    <button type="button" data-lock-editor>美化锁屏陪伴栏</button>
-   <p>本次打开有效，音乐优先。锁屏后系统可能暂停计时，回到小手机会补收。本机模式需要保留网页。</p>
+   <p>本次打开有效，音乐优先。视频中断后会尝试恢复，若未恢复请回到小手机轻触页面。锁屏后系统可能暂停计时，回到小手机会补收。本机模式需要保留网页。</p>
    <button type="button" data-permission>允许本机通知</button>
    <button type="button" data-local-test>15 秒后发送本机测试消息</button>
    <p>绑定个人后端后，关掉网页也可以接收云端定时消息。</p>

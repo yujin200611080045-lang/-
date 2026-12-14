@@ -54,6 +54,7 @@ async function squareCover(src){
 
 export function createLockPlayer(prefix){
  const key=prefix+'lock-player-v1';
+ let controls;
  let items=[blank()],index=0,interval=0,timer,audio;
  try{
   const saved=JSON.parse(localStorage.getItem(key));
@@ -82,13 +83,14 @@ export function createLockPlayer(prefix){
   clearInterval(timer);
   if(!audio)return;
   paint();
-  bind('play',()=>audio?.play().catch(()=>{}));
-  bind('pause',()=>audio?.pause());
+  bind('play',()=>controls.play());
+  bind('pause',()=>controls.pause());
   bind('previoustrack',items.length>1?()=>step(-1):null);
   bind('nexttrack',items.length>1?()=>step(1):null);
   if(interval&&items.length>1&&!audio.paused)timer=setInterval(()=>step(1),interval*1000);
  }
- function take(track){
+ function take(track,actions){
+  controls=actions;
   audio=track;
   update();
  }

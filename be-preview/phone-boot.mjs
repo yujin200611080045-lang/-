@@ -40,7 +40,7 @@ import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=3';
 import { createPhoneWeather } from './phone-weather.mjs?v=04';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=11';
 
-import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=4';
+import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=5';
 
 window.__beHistoryIndex=createHistoryIndex();
 window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundReady:()=>window.__beModelBackgroundReady?.()??true});
