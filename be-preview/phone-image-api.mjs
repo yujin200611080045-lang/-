@@ -19,7 +19,7 @@ export function buildImagePrompt(scene,stylePrompt=DEFAULT_IMAGE_STYLE_PROMPT){
 export function imageEndpoints(raw){
  let u;try{u=new URL(raw)}catch{throw Error('请输入完整的 HTTPS API 地址')}
  if(u.protocol!=='https:'||u.username||u.password||u.hash||u.search)throw Error('请使用不含账号、密钥或查询参数的 HTTPS 地址');
- const path=u.pathname.replace(/\/+$/,'').replace(/\/(?:images\/generations|chat\/completions|models)$/,'');
+ const path=u.pathname.replace(/\/+$/,'').replace(/\/(?:images\/(?:generations|edits)|chat\/completions|models)$/,'');
  const base=u.origin+path;
  return {generation:base+'/images/generations',models:base+'/models'};
 }
@@ -62,11 +62,20 @@ export function createImageService({accountId,storage=globalThis.localStorage,fe
   if(!Array.isArray(result?.data))throw Error('服务不提供兼容的模型列表，可手动填写模型');
   return [...new Set(result.data.map(x=>x?.id).filter(x=>typeof x==='string'&&x.trim()))].sort();
  }
- async function generate(prompt,input=config){
+ async function generate(prompt,input=config,reference=null){
   const c=normalizeImageConfig(input),ep=validate(c);
   const payload={model:c.model,prompt:buildImagePrompt(prompt,c.stylePrompt),n:1,size:c.size};
   if(c.format!=='auto')payload.response_format=c.format;
-  const result=await request(ep.generation,{method:'POST',headers:{...auth(c),'Content-Type':'application/json'},body:JSON.stringify(payload)},async r=>{
+  let endpoint=ep.generation,options={method:'POST',headers:{...auth(c),'Content-Type':'application/json'},body:JSON.stringify(payload)};
+  if(reference){
+   if(!(reference instanceof Blob)||!/^image\/(png|jpeg|webp)$/.test(reference.type)||reference.size>MAX_IMAGE)throw Error('参考图格式无效');
+   const body=new FormData();
+   for(const [key,value] of Object.entries(payload))body.set(key,String(value));
+   body.set('image',reference,'pet-reference.'+reference.type.split('/')[1]);
+   endpoint=ep.generation.replace(/generations$/,'edits');
+   options={method:'POST',headers:auth(c),body};
+  }
+  const result=await request(endpoint,options,async r=>{
    if(/^image\//i.test(r.headers.get('content-type')||''))return imageBlob(new Uint8Array(await r.arrayBuffer()));
    return json(r);
   });
@@ -83,7 +92,7 @@ export function createImageService({accountId,storage=globalThis.localStorage,fe
   }
   throw Error('服务未返回图片，请检查模型是否支持 images/generations');
  }
- return {getConfig:()=>({...config}),ready,listModels,generate,save(input){
+ return {getConfig:()=>({...config}),ready,listModels,generate,edit:(prompt,reference)=>generate(prompt,config,reference),save(input){
   const next=normalizeImageConfig(input);if(next.enabled)validate(next);else if(next.url)imageEndpoints(next.url);
   try{storage.setItem(storageKey,JSON.stringify(next))}catch{throw Error('本机无法保存配置，请检查浏览器储存权限')}
   config=next;onChange();return {...config};

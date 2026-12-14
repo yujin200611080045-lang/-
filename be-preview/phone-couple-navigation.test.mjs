@@ -58,7 +58,7 @@ test('each active feature is owned by exactly one category; no redundant chat sh
  const f=fixture(),categories=['intimacy','memories','life','future','collection'];
  const markup=categories.map(k=>f.open(k));
  const featureRoutes=markup.flatMap(m=>[...m.matchAll(/class="beCoupleFeature" data-couple-link="([^"]+)"/g)].map(x=>x[1]));
- assert.deepEqual(featureRoutes.sort(),['daily','gifts','meals','rewards']);
+ assert.deepEqual(featureRoutes.sort(),['daily','gifts','meals','pets','rewards']);
  assert.equal(new Set(featureRoutes).size,featureRoutes.length);
  assert.doesNotMatch(markup.join(''),/coupleGoChat\(\)|两个人的聊天|去找对方说说话|餐食照片墙|心事角落|关系修复|恋爱档案|专属纪念物<\/strong>|积分兑换<\/strong>/);
  assert.match(f.open('life'),/饭菜分享 · 食物手账与照片墙/);

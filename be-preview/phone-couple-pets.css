@@ -1,0 +1,16 @@
+#shell .bePetPage{max-width:640px;margin-inline:auto;padding:18px 16px 40px}
+#shell .bePetPage header,#shell .bePetSelect{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#shell .bePetPage header h2,#shell .bePetPage h3{font-weight:500;margin:0}
+#shell .bePetPage header span,#shell .bePetPage p,#shell .bePetPage li{font-size:.9rem;line-height:1.6}
+#shell .bePetPage input,#shell .bePetPage select,#shell .bePetPage textarea,#shell .bePetPage button{font:inherit;color:inherit;background:#ffffff18;border:0;border-radius:14px;padding:10px 12px}
+#shell .bePetPage button{margin:5px 4px 5px 0}
+#shell .bePetPage button:disabled{opacity:.5}
+#shell .bePetPage select{max-width:54%}
+#shell .bePetPage select option{background:#39313d;color:white}
+#shell .bePetPage label{display:grid;gap:6px;margin:13px 0}
+#shell .bePetPage textarea{min-height:4em;resize:vertical}
+#shell .bePetPage .bePetPhoto{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:20px;margin:14px 0}
+#shell .bePetPage section{margin-top:18px;padding:16px;border-radius:20px;background:#ffffff12}
+#shell .bePetPage progress{width:100%;height:8px;accent-color:#ecd5de;margin-top:12px}
+#shell .bePetPage details{margin-top:12px}
+#shell .bePetPage .bePetStatus:empty{display:none}

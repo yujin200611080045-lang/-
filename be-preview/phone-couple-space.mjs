@@ -1,3 +1,4 @@
+import {careContext,feed,petMemory} from './phone-couple-pets.mjs?v=1';
 // Scoped shared-space activity. Events are committed with the changed record;
 // no private data is sent to a notification provider by this module.
 const text=(x,n)=>typeof x==='string'?x.trim().slice(0,n):'';
@@ -29,6 +30,7 @@ export function validateAction(x){
   return {type,caption,imagePrompt,...(dish?{food:dish}:{}),...(['loved','disliked'].includes(kind)&&food&&detail?{impression:{kind,food,detail}}:{})};
  }
  if(type==='meal-impression'&&id&&['loved','disliked','want'].includes(x.kind)&&text(x.food,80)&&text(x.detail,240))return {type,id,kind:x.kind,food:text(x.food,80),detail:text(x.detail,240)};
+ if(type==='pet-feed'&&id)return {type,id};
  if(type==='post'&&(caption||imagePrompt))return {type,caption,imagePrompt};
  if(type==='edit-post'&&id&&caption)return {type,id,caption};
  if(type==='edit-meal'&&id&&caption)return {type,id,caption};
@@ -46,7 +48,12 @@ export function applyAction(s,action,{id,time,day,putMeal,putMealImpression,obse
  if(s?.status!=='active'||!action)return null;
  let next=s,kind,section,recordId,label,photoJob;
  const a=validateAction(action);if(!a)return null;
- if(a.type==='meal'){
+ if(a.type==='pet-feed'){
+  const pet=s.pets?.find(p=>p.id===a.id);
+  next=feed(s,a.id,'assistant',Date.parse(time));
+  if(!next)return null;
+  kind='pet-fed';section='pets';recordId=a.id;label='喂养了'+pet.name;
+ }else if(a.type==='meal'){
   const r=putMeal(s.mealBook,{day,actor:'assistant',meal:'other',entry:{caption:a.caption,imagePrompt:a.imagePrompt,food:a.food||a.impression?.food,impression:a.impression,source:'role-text'},today:day,now:time});
   next={...s,mealBook:r.book};kind='meal-shared';section='meals';recordId=r.recordKey;label='分享了一份餐食';photoJob={section,recordId};
  }else if(a.type==='meal-impression'){
@@ -82,7 +89,7 @@ export function memoryMaterials(s){
  if(s?.status!=='active')return [];
  const ds=[s.startDate&&'恋爱纪念日 '+s.startDate,s.birthdays?.role&&'本人生日 '+s.birthdays.role,s.birthdays?.mask&&'对方生日 '+s.birthdays.mask,...(Array.isArray(s.dates)?s.dates:[]).map(x=>x.title+' '+x.date)].filter(Boolean);
  const out=ds.length?[{id:'couple-dates',text:'共同空间当前记录：'+ds.join('；'),basis:'情侣空间内双方共享的纪念日记录',kind:'subjective',time:s.datesUpdatedAt||s.openedAt}]:[];
- return out.concat(posts(s).filter(p=>p.caption||p.photo).map(p=>({id:'couple-post:'+p.id,text:(p.actor==='assistant'?'本人':'对方')+'在情侣空间分享日常：'+(p.caption||'照片（未识别内容）'),basis:'实际保存的共享记录；自述不等于客观事实，不是当前正在发生的事',kind:'subjective',time:p.time})));
+ return out.concat(petMemory(s),posts(s).filter(p=>p.caption||p.photo).map(p=>({id:'couple-post:'+p.id,text:(p.actor==='assistant'?'本人':'对方')+'在情侣空间分享日常：'+(p.caption||'照片（未识别内容）'),basis:'实际保存的共享记录；自述不等于客观事实，不是当前正在发生的事',kind:'subjective',time:p.time})));
 }
 export function roleContext(s){
  const dates=(Array.isArray(s?.dates)?s.dates:[]).slice(-15).map(x=>({id:x.id,title:x.title,date:x.date,yearly:x.yearly}));
@@ -135,4 +142,10 @@ export function autonomyContext(s){
  const rows=[...posts(s).map(x=>({kind:'daily',actor:x.actor,caption:text(x.caption,300),sharedAt:x.time,updatedAt:x.updatedAt,photo:!!x.photo})),
  ...Object.entries(s?.mealBook?.records||{}).flatMap(([k,x])=>{const [day,actor]=k.split('|');return ['user','assistant'].includes(actor)?[{kind:'meal',actor,caption:text(x.caption,300),sharedAt:x.time,sharedDay:day,photo:!!x.photo}]:[]})];
  return {space:JSON.parse(roleContext(s)),recentShares:rows.sort((a,b)=>String(b.sharedAt).localeCompare(String(a.sharedAt))).slice(0,12),note:'sharedAt 是已发布的时间，不是吃饭或事情发生的时间。过去的分享不代表现在正在进行；区分本人 assistant 和对方 user。'};
+}
+
+export function petActionGuide(s){
+ const rows=careContext(s);
+ if(!rows.length)return '';
+ return '\n【一起照顾的宠物】'+JSON.stringify(rows)+'。喂养是实际操作。只有 canRoleFeed 为 true 且此刻愿意喂养时，聊天可在 reply 末尾单独添加 [[COUPLE_ACTION:{"type":"pet-feed","id":"宠物 ID"}]]。自主检查可选择 action:{type:"pet-feed",id:"宠物 ID"}。已经喂饱、成年或轮到对方时，不能再喂，不要声称已完成未执行的照料。';
 }
