@@ -1,12 +1,21 @@
 import {DEFAULT_PET_HAND_APPEARANCE,PET_HAND_APPEARANCE_LIMIT,petVideoActions,petVideoGroups,petVideoPrompt,petVideoStages,updatePetHandAppearancePrompt} from './phone-pet-video-prompts.mjs?v=7';
+// Explain the current block without releasing the task lock or submitting another job.
+export function petVideoGate({working,job,ref,readiness,homeMode,stageLabel,selectedAge,currentAge}){
+ if(working)return {kind:'working',label:'处理中…',reason:'正在处理视频，请稍候。'};
+ if(job?.status==='completed')return {kind:'save',label:'保存上一段已生成视频',reason:'上一段视频已生成，但尚未保存到本机。保存或导入后才能生成下一段，不会再次扣费。'};
+ if(job)return {kind:'pending',label:job.id||job.resultUrl?'查询上一段任务':'核对上一段任务',reason:'上一段任务尚未确认结束，先查询或核对结果，避免重复扣费。'};
+ if(!ref)return {kind:'reference',label:'准备参考照',reason:selectedAge>currentAge?'宠物还未成长到'+stageLabel+'阶段，请选择已有照片的阶段。':'请先确认'+stageLabel+(homeMode?'的居家参考照，也可切换原场景使用已有照片。':'的参考照片。')};
+ if(!readiness?.ready)return {kind:'settings',label:'配置视频接口',reason:readiness?.reason||'请先启用并保存视频接口。'};
+ return {kind:'generate',label:'生成这一段',reason:''};
+}
 export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSettings,context="original",referenceForAge,onSaved}){
  let clipUrl=null,closed=false,serial=0,timer;
  const clean=()=>{if(clipUrl){URL.revokeObjectURL(clipUrl);clipUrl=null}};
  const dispose=()=>{closed=true;clearTimeout(timer);clean();observer.disconnect()};
  const observer=new MutationObserver(()=>{if(!root.isConnected)dispose()});
  observer.observe(document.body,{childList:true,subtree:true});
- if(state.petId!==pet.id){state.petId=pet.id;state.age=age;state.action='idle';state.open=false;state.prompt=null}
- if(state.sceneContext!==context){state.sceneContext=context;state.age=age;state.action='idle';state.prompt=null}
+ if(state.petId!==pet.id){state.petId=pet.id;state.age=age;state.action='idle';state.open=false;state.prompt=null;state.confirmKey=null}
+ if(state.sceneContext!==context){state.sceneContext=context;state.age=age;state.action='idle';state.prompt=null;state.confirmKey=null}
  const sceneForAge=a=>referenceForAge?referenceForAge(a):{photo:pet.photos?.[a],key:null,label:'原场景'};
  const promptFor=(a,action)=>petVideoPrompt(pet,a,action,context.startsWith('home:')?sceneForAge(a)?.label:null,service.getHandAppearance());
 
@@ -22,21 +31,24 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
   const key=id=>service.taskKey(scope,pet.id,state.age,id,sceneKey);
   const has=id=>keys.includes(key(id));
   const readyCount=petVideoActions(state.age,pet).filter(x=>has(x.id)).length;
+  const getGate=()=>petVideoGate({working:service.busy(),job:service.pending(),ref,readiness:service.readiness(),homeMode:context.startsWith('home:'),stageLabel:petVideoStages[state.age],selectedAge:state.age,currentAge:age});
+  const gate=getGate(),confirming=gate.kind==='generate'&&state.confirmKey===key(a.id);
+  const primaryLabel=gate.kind==='generate'?(has(a.id)?'重新生成':'生成这一段'):gate.label;
   const same=job?.clipKey===key(a.id);
   const pendingLabel=job?(job.scope===scope&&job.petId===pet.id?petVideoStages[job.age]+' · '+(petVideoActions(job.age,pet).find(x=>x.id===job.action)?.label||job.action)+(job.sceneLabel?' · '+job.sceneLabel:' · 原场景'):'另一只宠物的视频'):'';
-  root.innerHTML='<details '+(state.open?'open':'')+' data-video-panel><summary>动作视频 <span>'+readyCount+' / '+petVideoActions(state.age,pet).length+'</span></summary><div class="bePetVideoPanel"><div class="bePetVideoStages">'+petVideoStages.map((name,i)=>'<button type="button" data-video-stage="'+i+'" '+' aria-pressed="'+(i===state.age)+'">'+name+'</button>').join('')+'</div>'+petVideoGroups.map(group=>{const choices=petVideoActions(state.age,pet).filter(x=>x.group===group.id);return choices.length?'<div class="bePetVideoGroup"><small>'+group.label+'</small><div class="bePetVideoActions">'+choices.map(x=>'<button type="button" data-video-action="'+x.id+'" aria-pressed="'+(x.id===a.id)+'">'+x.label+(has(x.id)?' ✓':'')+'</button>').join('')+'</div></div>':''}).join('')+'<div class="bePetVideoTitle"><strong>'+a.label+'</strong><span>'+(has(a.id)?'已保存':same?'待查询':'未生成')+'</span></div>'+
+  root.innerHTML='<details '+(state.open?'open':'')+' data-video-panel><summary>动作视频 <span>'+readyCount+' / '+petVideoActions(state.age,pet).length+'</span></summary><div class="bePetVideoPanel"><div class="bePetVideoStages">'+petVideoStages.map((name,i)=>'<button type="button" data-video-stage="'+i+'" '+' aria-pressed="'+(i===state.age)+'">'+name+'</button>').join('')+'</div>'+petVideoGroups.map(group=>{const choices=petVideoActions(state.age,pet).filter(x=>x.group===group.id);return choices.length?'<div class="bePetVideoGroup"><small>'+group.label+'</small><div class="bePetVideoActions">'+choices.map(x=>'<button type="button" data-video-action="'+x.id+'" aria-pressed="'+(x.id===a.id)+'">'+x.label+(has(x.id)?' ✓':'')+'</button>').join('')+'</div></div>':''}).join('')+'<div class="bePetVideoTitle"><strong>'+a.label+'</strong><span>'+(has(a.id)?'已保存':same?(job.status==='completed'?'已生成 · 待保存':'待查询'):'未生成')+'</span></div>'+
    (has(a.id)?'<video class="bePetVideo" data-video-preview controls playsinline muted '+(a.loop?'loop':'')+' preload="metadata"></video>':'')+
    '<details class="bePetVideoPrompt" data-hand-appearance-panel '+(state.handOpen?'open':'')+'><summary>手与前臂外观</summary><textarea data-hand-appearance rows="4" maxlength="'+PET_HAND_APPEARANCE_LIMIT+'" aria-label="手与前臂外观提示词">'+esc(service.getHandAppearance())+'</textarea><div><button type="button" data-hand-appearance-save>保存外观</button> <button type="button" data-hand-appearance-reset>恢复预设</button></div><p class="bePetSceneCaption" data-hand-appearance-status role="status">应用于之后所有露手互动</p></details>'+
    '<details class="bePetVideoPrompt"><summary>视频提示词</summary><textarea data-video-prompt rows="6">'+esc(state.prompt??promptFor(state.age,a.id))+'</textarea><button type="button" data-video-reset>恢复默认</button></details>'+
-   (!ref?'<p>请先确认'+petVideoStages[state.age]+(context.startsWith('home:')?'的居家参考照。':'照片。')+'</p>':'')+
-   (!service.ready()?'<button type="button" data-video-settings>配置视频接口</button>':'')+
-   '<button type="button" data-video-generate '+(working||job||!ref||!service.ready()?'disabled':'')+'>'+(has(a.id)?'重新生成':'生成这一段')+'</button>'+
-   (job?'<div class="bePetVideoJob"><p>'+esc(pendingLabel)+' · '+(working?'处理中…':job.id?'待查询':'提交状态未确认')+'</p>'+(job.id?'<small>任务编号：'+esc(job.id)+'</small>':'')+(job.status==='completed'&&job.resultUrl?'<p><a href="'+esc(job.resultUrl)+'" target="_blank" rel="noopener noreferrer">打开已生成视频</a></p>':'')+(job.status==='completed'?'<label>下载受限时导入已生成视频<input data-video-import type="file" accept="video/*" '+(working?'disabled':'')+'></label>':'')+'<div><button type="button" data-video-query '+(working||(!job.id&&!job.resultUrl)?'disabled':'')+'>查询结果</button>'+(!job.id&&!job.resultUrl?'<button type="button" data-video-recover '+(working?'disabled':'')+'>补录任务编号</button>':'')+'<button type="button" data-video-abandon '+(working?'disabled':'')+'>解除任务锁</button></div></div>':'')+
+   (gate.reason?'<p class="bePetSceneCaption" data-video-gate-reason role="status">'+esc(gate.reason)+'</p>':'')+
+   '<button type="button" data-video-generate '+(gate.kind==='working'?'disabled':'')+'>'+esc(primaryLabel)+'</button>'+
+   '<div data-video-confirm-box '+(confirming?'':'hidden')+'><p>确认只生成「'+esc(petVideoStages[state.age]+' · '+a.label)+'」这一段？可能消耗视频接口额度。</p><button type="button" data-video-confirm>确认生成</button> <button type="button" data-video-cancel>取消</button></div>'+
+   (job?'<div class="bePetVideoJob" data-video-job><p>'+esc(pendingLabel)+' · '+(working?'处理中…':job.status==='completed'?'已生成 · 待保存':job.id?'待查询':'提交状态未确认')+'</p>'+(job.id?'<small>任务编号：'+esc(job.id)+'</small>':'')+(job.status==='completed'&&job.resultUrl?'<p><a href="'+esc(job.resultUrl)+'" target="_blank" rel="noopener noreferrer">打开 / 下载已生成视频</a></p>':'')+(job.status==='completed'?'<p>若无法直接保存，打开视频并保存到手机，再选择该视频文件导入。导入不扣费。</p><label>导入已生成的视频<input data-video-import type="file" accept="video/*,.mp4,.mov" '+(working?'disabled':'')+'></label>':'')+'<div><button type="button" data-video-query '+(working||(!job.id&&!job.resultUrl)?'disabled':'')+'>'+(job.status==='completed'?'重新获取并保存':'查询结果')+'</button>'+(!job.id&&!job.resultUrl?'<button type="button" data-video-recover '+(working?'disabled':'')+'>补录任务编号</button>':'')+'<button type="button" data-video-abandon '+(working?'disabled':'')+'>解除任务锁</button></div></div>':'')+
    '<p data-video-status role="status">'+esc(message)+'</p></div></details>';
   const panel=root.querySelector('[data-video-panel]');panel.ontoggle=()=>{state.open=panel.open};
   const bind=(s,f)=>{const el=root.querySelector(s);if(el)el.onclick=f};
-  for(const b of root.querySelectorAll('[data-video-stage]'))b.onclick=()=>{state.age=Number(b.dataset.videoStage);state.action='idle';state.prompt=null;state.open=true;void render()};
-  for(const b of root.querySelectorAll('[data-video-action]'))b.onclick=()=>{state.action=b.dataset.videoAction;state.prompt=null;state.open=true;void render()};
+  for(const b of root.querySelectorAll('[data-video-stage]'))b.onclick=()=>{state.age=Number(b.dataset.videoStage);state.action='idle';state.prompt=null;state.confirmKey=null;state.open=true;void render()};
+  for(const b of root.querySelectorAll('[data-video-action]'))b.onclick=()=>{state.action=b.dataset.videoAction;state.prompt=null;state.confirmKey=null;state.open=true;void render()};
   root.querySelector('[data-video-prompt]').oninput=remember;
   bind('[data-video-reset]',()=>{state.prompt=null;root.querySelector('[data-video-prompt]').value=promptFor(state.age,a.id)});
   const appearancePanel=root.querySelector('[data-hand-appearance-panel]'),appearanceInput=root.querySelector('[data-hand-appearance]'),appearanceStatus=root.querySelector('[data-hand-appearance-status]');
@@ -56,15 +68,46 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
    }catch(e){appearanceStatus.textContent=e.message}
   });
   bind('[data-video-settings]',openSettings);
-  const task=async fn=>{remember();for(const b of root.querySelectorAll('button'))b.disabled=true;root.querySelector('[data-video-status]').textContent='处理中…';let msg;try{const result=await fn();if(result?.status==='completed'&&!closed&&root.isConnected)onSaved?.();msg=result?.status==='completed'?'视频已保存':result?.status==='pending'?'尚在生成，可稍后查询，无需重新提交':'已更新任务'}catch(e){msg=e.message}if(!closed&&root.isConnected)void render(msg)};
-  bind('[data-video-generate]',()=>{if(!window.confirm('只生成「'+petVideoStages[state.age]+' · '+a.label+'」这一段，可能消耗视频接口额度。继续？'))return;const prompt=root.querySelector('[data-video-prompt]').value;void task(()=>service.generate({scope,petId:pet.id,age:state.age,action:a.id,photo:ref,prompt,loop:a.loop,sceneKey:scene?.key,sceneLabel:scene?.label}))});
+  const task=async fn=>{remember();for(const b of root.querySelectorAll('button'))b.disabled=true;root.querySelector('[data-video-status]').textContent='处理中…';let msg;try{const result=await fn();if(result?.status==='completed'&&!closed&&root.isConnected)onSaved?.();msg=result?.status==='completed'?'视频已保存':result?.status==='pending'?'尚在生成，可稍后查询，无需重新提交':'已更新任务'}catch(e){msg=service.pending()?.status==='completed'?'视频已经生成，但保存失败：'+e.message+'。请打开视频下载并导入，不必重新生成。':e.message}if(!closed&&root.isConnected)void render(msg)};
+  const showBlocker=blocking=>{
+   state.confirmKey=null;
+   const box=root.querySelector('[data-video-confirm-box]');if(box)box.hidden=true;
+   const status=root.querySelector('[data-video-status]');status.textContent=blocking.reason;
+   if(blocking.kind==='save'||blocking.kind==='pending'){
+    const queued=service.pending();
+    if(queued&&(queued.id||queued.resultUrl)){void task(()=>service.resume());return}
+    root.querySelector('[data-video-job]')?.scrollIntoView({block:'center',behavior:'smooth'});
+   }else if(blocking.kind==='settings')openSettings?.();
+   else if(blocking.kind==='reference'){
+    if(state.age>age){state.age=age;state.action='idle';state.prompt=null;void render(blocking.reason);return}
+    const parent=root.parentElement,selector=context.startsWith('home:')?'[data-pet-home-confirm],[data-pet-home-generate],[data-pet-grow],[data-pet-location="original"]':'[data-pet-grow],[data-pet-location="home"]';
+    const anchor=parent?.querySelector(selector);if(anchor){const details=anchor.closest('details');if(details)details.open=true;anchor.scrollIntoView({block:'center',behavior:'smooth'})}
+   }
+  };
+  bind('[data-video-generate]',()=>{
+   const current=getGate();
+   if(current.kind!=='generate'){showBlocker(current);return}
+   state.confirmKey=key(a.id);
+   root.querySelector('[data-video-confirm-box]').hidden=false;
+   root.querySelector('[data-video-confirm-box]').scrollIntoView({block:'nearest',behavior:'smooth'});
+  });
+  bind('[data-video-cancel]',()=>{state.confirmKey=null;root.querySelector('[data-video-confirm-box]').hidden=true});
+  bind('[data-video-confirm]',()=>{
+   const current=getGate();
+   if(current.kind!=='generate'){showBlocker(current);return}
+   if(state.confirmKey!==key(a.id))return;
+   const prompt=root.querySelector('[data-video-prompt]').value;
+   if(!prompt.trim()){root.querySelector('[data-video-status]').textContent='请输入视频提示词。';return}
+   state.confirmKey=null;root.querySelector('[data-video-confirm-box]').hidden=true;
+   void task(()=>service.generate({scope,petId:pet.id,age:state.age,action:a.id,photo:ref,prompt,loop:a.loop,sceneKey:scene?.key,sceneLabel:scene?.label}));
+  });
   const importInput=root.querySelector('[data-video-import]');if(importInput)importInput.onchange=()=>{const file=importInput.files?.[0];if(file)void task(()=>service.importResult(file))};
   bind('[data-video-query]',()=>void task(()=>service.resume()));
   bind('[data-video-recover]',()=>{const id=window.prompt('请输入服务商后台的任务编号');if(id)void task(()=>service.recover(id))});
   bind('[data-video-abandon]',()=>{if(window.confirm('仅解除本地任务锁，不会取消服务商的任务。请先确认是否已生成或扣费，继续？'))void task(()=>service.abandon())});
   let loading=false;async function preview(){if(!has(a.id)||!panel.open||clipUrl||loading)return;loading=true;try{const clip=await service.get(scope,pet.id,state.age,a.id,sceneKey);if(!closed&&token===serial&&root.isConnected&&clip?.blob){clipUrl=URL.createObjectURL(clip.blob);root.querySelector('[data-video-preview]').src=clipUrl}}catch(e){if(!closed&&token===serial)root.querySelector('[data-video-status]').textContent=e.message}finally{loading=false}}
   void preview();panel.addEventListener('toggle',()=>{if(root.isConnected&&token===serial)void preview()});
-  if(working){const untilDone=()=>{if(closed||!root.isConnected||token!==serial)return;if(!service.busy())void render();else timer=setTimeout(untilDone,2000)};timer=setTimeout(untilDone,2000);}
+  if(working){const untilDone=()=>{if(closed||!root.isConnected||token!==serial)return;if(!service.busy()){onSaved?.();void render()}else timer=setTimeout(untilDone,2000)};timer=setTimeout(untilDone,2000);}
  }
  void render();
  return dispose;

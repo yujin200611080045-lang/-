@@ -45,7 +45,11 @@ function normalize(c){
  return {enabled:!!c.enabled,provider,url,key:String(c.key||'').trim(),model:String(c.model||'').trim(),seconds:String(c.seconds||'5').trim(),size:String(c.size||'720P').trim(),ratio:String(c.ratio||'1:1').trim()};
 }
 function validate(c){
- if(!c.enabled||!c.url||!c.key||!c.model)throw Error('请先启用并保存视频生成接口');
+ if(!c.enabled)throw Error('视频生成接口尚未启用');
+ if(!c.url)throw Error('请填写视频接口地址');
+ if(!safeUrl(c.url)||new URL(c.url).search||new URL(c.url).hash)throw Error('视频接口地址必须为不含查询参数的 HTTPS 地址');
+ if(!c.key)throw Error('请填写视频 API Key');
+ if(!c.model)throw Error('请填写视频模型 ID');
  if(!/^\d+$/.test(c.seconds)||+c.seconds<1||+c.seconds>30)throw Error('时长需为 1–30 秒的整数');
  if(c.provider==='dmx'&&(+c.seconds<4||+c.seconds>12||!['720P','1080P','1K','2K'].includes(c.size)||!['21:9','16:9','4:3','1:1','3:4','9:16'].includes(c.ratio)))throw Error('Agnes 支持 4–12 秒及 720P/1080P/1K/2K');
  if(c.provider==='dashscope'&&!['480P','720P','1080P'].includes(c.size))throw Error('万相分辨率请填 480P、720P 或 1080P（以模型支持为准）');
@@ -105,7 +109,8 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
  const saveHandAppearance=value=>{const next=normalizePetHandAppearance(value);storage.setItem(appearanceKey,JSON.stringify(next));return next};
  const writeJob=job=>job?storage.setItem(jobKey,JSON.stringify(job)):storage.removeItem(jobKey);
  function save(c){if(running||pending())throw Error('请先完成或核对当前视频任务再修改接口');const next=normalize(c);if(next.enabled)validate(next);storage.setItem(configKey,JSON.stringify(next));return next}
- function ready(){try{validate(getConfig());return true}catch{return false}}
+ function readiness(){try{validate(getConfig());return {ready:true,reason:''}}catch(e){return {ready:false,reason:e.message}}}
+ function ready(){return readiness().ready}
  async function request(url,{key,method='GET',headers={},body}={}){
   let res;try{res=await fetcher(url,{method,headers:{...headers,...(key?{Authorization:'Bearer '+key}:{})},body,credentials:'omit',redirect:key?'error':'follow',signal:AbortSignal.timeout(90000)})}catch{throw Error('网络或跨域请求失败，请检查接口地址与 CORS 支持；未自动重试生成')}
   if(!res.ok){let data=null;try{data=await res.json()}catch{}const e=Error(providerError(data,key,res.status));e.http=res.status;throw e}return res;
@@ -194,5 +199,5 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
  })}
  async function importResult(blob){return exclusive(async()=>{const job=pending();if(job?.status!=='completed')throw Error('只有已完成的任务才能导入视频');return saveClip(job,blob)})}
  function abandon(){return exclusive(async()=>writeJob(null))}
- return {getConfig,save,getHandAppearance,saveHandAppearance,ready,pending,busy:()=>running,generate,resume,recover,abandon,importResult,keys:()=>clipStore.keys(),get:(scope,petId,age,action,sceneKey)=>clipStore.get(taskKey(scope,petId,age,action,sceneKey)),taskKey};
+ return {getConfig,save,getHandAppearance,saveHandAppearance,ready,readiness,pending,busy:()=>running,generate,resume,recover,abandon,importResult,keys:()=>clipStore.keys(),get:(scope,petId,age,action,sceneKey)=>clipStore.get(taskKey(scope,petId,age,action,sceneKey)),taskKey};
 }

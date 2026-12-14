@@ -273,3 +273,64 @@ test('idle clips request subtle breathing and light natural blinks, matched seam
   }
  }
 });
+
+test('completed but unsaved job takes priority over generation, with clear recovery action',async()=>{
+ const {petVideoGate}=await import('./phone-pet-video-ui.mjs');
+ const base={working:false,job:null,ref:photo,readiness:{ready:true},homeMode:true,stageLabel:'幼崽',selectedAge:0,currentAge:0};
+ assert.equal(petVideoGate(base).kind,'generate');
+ const done={status:'completed',id:'previous',resultUrl:'https://cdn.example/old.mp4'};
+ const blocked=petVideoGate({...base,job:done,ref:null,readiness:{ready:false,reason:'未启用'}});
+ assert.equal(blocked.kind,'save');assert.match(blocked.label,/保存上一段/);assert.match(blocked.reason,/已生成.*尚未保存/);
+ assert.equal(petVideoGate({...base,job:{status:'queued',id:'t'}}).kind,'pending');
+ assert.equal(petVideoGate({...base,job:done,working:true}).kind,'working');
+ assert.match(petVideoGate({...base,ref:null,selectedAge:2}).reason,/还未成长/);
+ assert.equal(petVideoGate({...base,readiness:{ready:false,reason:'请填写视频 API Key'}}).reason,'请填写视频 API Key');
+});
+
+test('an already-paid original scene clip can be imported to release the next generation lock',async()=>{
+ let posts=0,downloads=0;
+ const {service,factory}=make({provider:'minimax',fetcher:async(u,o)=>{
+  if(o.method==='POST'){posts++;return json({task_id:'paid',base_resp:{status_code:0}})}
+  if(u.includes('/query/'))return json({task_id:'paid',status:'Success',file_id:'paidfile',base_resp:{status_code:0}});
+  if(u.includes('/files/'))return json({file:{download_url:'https://cdn.example/paid.mp4'},base_resp:{status_code:0}});
+  downloads++;throw Error('CORS');
+ }});
+ await assert.rejects(service.generate(task),/跨域/);
+ const reload=factory();assert.equal(reload.pending().status,'completed');
+ await assert.rejects(reload.generate({...task,action:'pet',sceneKey:'home:window:1'}),/上一段/);
+ await assert.rejects(reload.resume(),/跨域/);
+ assert.equal(posts,1);assert.equal(downloads,2);
+ const result=await reload.importResult(new Blob(['video bytes'],{type:'video/mp4'}));
+ assert.equal(result.status,'completed');assert.equal(reload.pending(),null);assert.equal(posts,1);
+ assert.ok(await reload.get('pair','pet',0,'idle'));
+ assert.equal(await reload.get('pair','pet',0,'idle','home:window:1'),undefined);
+});
+
+test('video primary saves a completed task first, then requires explicit inline generation confirmation',async()=>{
+ const {mountPetVideos}=await import('./phone-pet-video-ui.mjs');
+ const OldObserver=globalThis.MutationObserver,oldDocument=globalThis.document;
+ globalThis.MutationObserver=class{observe(){}disconnect(){}};
+ globalThis.document={body:{}};
+ let job={scope:'pair',petId:'pet',age:0,action:'idle',id:'paid',status:'completed',resultUrl:'https://cdn.example/paid.mp4'},resumed=0,generated=0;
+ let html='',nodes=new Map();
+ const root={isConnected:true,set innerHTML(v){html=v;nodes=new Map()},get innerHTML(){return html},querySelector(s){
+   const attr=s.match(/^\[([^\]]+)\]$/)?.[1];if(!attr||!html.includes(attr))return null;
+   if(!nodes.has(s))nodes.set(s,{value:s==='[data-video-prompt]'?'示例提示词':'',open:false,hidden:true,disabled:false,textContent:'',addEventListener(){},scrollIntoView(){}});
+   return nodes.get(s);
+  },querySelectorAll(){return []}};
+ const svc={keys:async()=>[],pending:()=>job,busy:()=>false,readiness:()=>({ready:true,reason:''}),getHandAppearance:()=>DEFAULT_PET_HAND_APPEARANCE,taskKey:(...v)=>JSON.stringify(v),resume:async()=>{resumed++;job=null;return {status:'completed'}},generate:async()=>{generated++;return {status:'completed'}}};
+ let dispose;
+ try{
+  dispose=mountPetVideos(root,{pet:{id:'pet',name:'团团',species:'边牧',features:'黑白',photos:{0:photo}},age:0,service:svc,scope:'pair',state:{},esc:s=>String(s??''),context:'original'});
+  await new Promise(setImmediate);
+  assert.match(root.innerHTML,/保存上一段已生成视频/);
+  root.querySelector('[data-video-generate]').onclick();
+  await new Promise(setImmediate);
+  assert.equal(resumed,1);assert.equal(generated,0);
+  root.querySelector('[data-video-generate]').onclick();
+  assert.equal(root.querySelector('[data-video-confirm-box]').hidden,false);assert.equal(generated,0);
+  root.querySelector('[data-video-confirm]').onclick();
+  await new Promise(setImmediate);
+  assert.equal(generated,1);
+ }finally{dispose?.();globalThis.MutationObserver=OldObserver;globalThis.document=oldDocument}
+});
