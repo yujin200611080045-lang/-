@@ -8,9 +8,11 @@ import {createSnapshotPacker} from './phone-save-pack.mjs?v=4';
 import * as chatRepeat from './chat-repeat-guard.mjs?v=2';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=4';
 import {mountImageSettings} from './phone-image-settings.mjs?v=3';
+import {createVideoService} from './phone-video-api.mjs?v=1';
+import {mountVideoSettings} from './phone-video-settings.mjs?v=1';
 import * as coupleMeals from './phone-couple-meals.mjs?v=13';
 import * as couplePets from './phone-couple-pets.mjs?v=1';
-import {mountPets} from './phone-couple-pet-ui.mjs?v=1';
+import {mountPets} from './phone-couple-pet-ui.mjs?v=2';
 import * as coupleSpace from './phone-couple-space.mjs?v=5';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as floatingProfile from './phone-floating-profile.mjs?v=2';
@@ -81,6 +83,9 @@ try {
  refreshImageBridge=installMealImageBridge(window,imageService);
  window.__beImageService=imageService;
  window.__beMountImageSettings=mountImageSettings;
+ const videoService=createVideoService({accountId:deviceIdentity});
+ window.__beVideoService=videoService;
+ window.__beMountVideoSettings=mountVideoSettings;
  shell.textContent='正在读取存档…';
  const id='account:'+user.id;
  const conn=await new Promise((resolve,reject)=>{
@@ -217,7 +222,7 @@ try {
    if(!row.raw)throw Error('当前还没有可导出的存档');
    report('正在读取本机档案…');
    const parsed=JSON.parse(row.raw),primary=parsed.format==='be-pool-v1'?parsed.data:parsed;
-   const secrets=[getToken(),imageService.getConfig().key,...primary.presets.map(p=>p.savedKey)].filter(Boolean);
+   const secrets=[getToken(),imageService.getConfig().key,videoService.getConfig().key,...primary.presets.map(p=>p.savedKey)].filter(Boolean);
    const archives=await readArchives(auxName);
    const raw=await createBackup({accountId:backupIdentity,main:row.raw,archives,secrets});
    if(await shareBackup(raw,'小手机-本机档案备份-'+new Date().toISOString().slice(0,10)+'.json'))
