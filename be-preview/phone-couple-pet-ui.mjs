@@ -1,7 +1,8 @@
-import {mountPetVideos} from './phone-pet-video-ui.mjs?v=2';
-import {adopt,adoptLocal,careContext,feed,finishJob,homePortraitPrompt,jobs,localModelRow,localPetModel,localPetModels,nextFeed,petHomePresets,petHomeScene,petHomeStyle,pets,portraitPrompt,previousPetHomeScene,savePetHomeScene,savePortrait,selectPetHome,stage,startJob} from './phone-couple-pets.mjs?v=3';
+import {petVideoActions} from './phone-pet-video-prompts.mjs?v=3';
+import {mountPetVideos} from './phone-pet-video-ui.mjs?v=3';
+import {adopt,adoptLocal,careContext,feed,finishJob,homePortraitPrompt,jobs,localModelRow,localPetModel,localPetModels,nextFeed,petHomePresets,petHomeScene,petHomeStyle,petHomeVersions,pets,portraitPrompt,previousPetHomeScene,reframePetHome,savePetHomeScene,savePortrait,selectPetHome,selectPetHomeVersion,stage,startJob} from './phone-couple-pets.mjs?v=4';
 // The living corner uses only one muted, locally saved idle clip. Freeze it off screen.
-function mountLivingClip(root,service,scope,pet,age,sceneKey){
+function mountLivingClip(root,service,scope,pet,age,sceneKey,action='idle',onEnd){
  let disposed=false,url=null,video=null,visible=typeof IntersectionObserver==='undefined',intersection=null;
  const observer=new MutationObserver(()=>{if(!root.isConnected)dispose()});
  observer.observe(document.body,{childList:true,subtree:true});
@@ -20,14 +21,15 @@ function mountLivingClip(root,service,scope,pet,age,sceneKey){
   intersection.observe(root);
  }
  document.addEventListener('visibilitychange',update);
- void service.get(scope,pet.id,age,'idle',sceneKey).then(clip=>{
-  if(disposed||!root.isConnected||!clip?.blob)return;
+ void service.get(scope,pet.id,age,action,sceneKey).then(clip=>{
+  if(disposed||!root.isConnected)return;
+  if(!clip?.blob){onEnd?.();return}
   url=URL.createObjectURL(clip.blob);
-  video=document.createElement('video');video.className='bePetLivingVideo';video.muted=true;video.defaultMuted=true;video.playsInline=true;video.loop=true;video.preload='metadata';video.hidden=true;
+  video=document.createElement('video');video.className='bePetLivingVideo';video.muted=true;video.defaultMuted=true;video.playsInline=true;video.loop=action==='idle';video.preload='metadata';video.hidden=true;
   video.setAttribute('muted','');video.setAttribute('playsinline','');video.setAttribute('aria-label',pet.name+'的生活视频');
-  video.onplaying=()=>{if(video)video.hidden=false};video.onerror=()=>{if(video)video.hidden=true};
+  video.onplaying=()=>{if(video)video.hidden=false};video.onended=()=>{if(!disposed)onEnd?.()};video.onerror=()=>{if(video)video.hidden=true;if(!disposed)onEnd?.()};
   video.src=url;root.append(video);update();
- }).catch(()=>{});
+ }).catch(()=>{if(!disposed&&root.isConnected)onEnd?.()});
  return dispose;
 }
 const stageNames=['幼崽','少年','成年'];
@@ -71,7 +73,9 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    const missing=!useModel&&age>0&&!p.photos?.[age];
    const indoor=location==='home',mediaPhoto=indoor&&room?room.photo:shownAge!==undefined?p.photos[shownAge]:null;
    const homeCandidate=homePreview?.id===p.id&&homePreview.age===age&&homePreview.style===style?homePreview:null;
-   const homeControls=indoor?'<details class="bePetHomeLayout" '+(!room?'open':'')+'><summary>布置房间 <span>'+esc(petHomePresets[style].label)+'</span></summary>'+roomChoices(p)+
+   const homeControls=indoor?'<details class="bePetHomeLayout" '+(!room||homeCandidate?'open':'')+'><summary>布置房间 <span>'+esc(petHomePresets[style].label)+'</span></summary>'+roomChoices(p)+
+    (room&&!homeCandidate?'<button type="button" class="bePetHomeGenerate" data-pet-home-reframe>调整正面视角</button>':'')+
+    (room&&petHomeVersions(p,age,style).length>1?'<label class="bePetHomeVersions">房间参考照<select data-pet-home-version>'+petHomeVersions(p,age,style).map((version,i)=>'<option value="'+esc(version.id)+'"'+(version.active?' selected':'')+'>'+(version.active?'当前参考照':'历史参考照 '+i)+'</option>').join('')+'</select></label>':'')+
     (!room&&!missing&&p.photos?.[age]&&!homeCandidate?'<button type="button" class="bePetHomeGenerate" data-pet-home-generate>生成居家参考照</button>':'')+
     (homeCandidate?'<img class="bePetPhoto" alt="居家参考照片预览" src="'+esc(homeCandidate.photo)+'"><button type="button" data-pet-home-confirm>确认房间</button><button type="button" data-pet-home-reject>放弃</button>':'')+
     '</details>':'';
@@ -96,13 +100,33 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    const hero=body.querySelector('[data-pet-living]');
    const homeMode=location==='home';
    const shown=[age,1,0].find(k=>k<=age&&p.photos?.[k]);
-   refreshMedia=()=>{
-    if(!hero?.isConnected)return;
+   const sceneAge=homeMode?age:shown,sceneKey=homeMode?room?.key:undefined;
+   const canPlay=!!(hero&&(homeMode?room:shown!==undefined));
+   let playbackVersion=0,quick=null;
+   const playSaved=(action='idle')=>{
+    if(!hero?.isConnected||!canPlay)return;
     disposeMedia();disposeMedia=()=>{};
-    if(homeMode?room:shown!==undefined)disposeMedia=mountLivingClip(hero,videoService,scopeKey,p,homeMode?age:shown,homeMode?room.key:undefined);
+    const serial=++playbackVersion;
+    disposeMedia=mountLivingClip(hero,videoService,scopeKey,p,sceneAge,sceneKey,action,action==='idle'?null:()=>{if(hero.isConnected&&serial===playbackVersion)playSaved()});
+    for(const b of quick?.querySelectorAll('button')||[])b.setAttribute('aria-pressed',String(b.dataset.petLiveAction===action));
+   };
+   refreshMedia=()=>{
+    if(!hero?.isConnected||!canPlay)return;
+    playSaved();
+    const serial=playbackVersion;
+    void videoService.keys().then(keys=>{
+     if(!hero.isConnected||serial!==playbackVersion)return;
+     const available=petVideoActions(sceneAge).filter(a=>a.id!=='idle'&&a.group!=='extra'&&keys.includes(videoService.taskKey(scopeKey,p.id,sceneAge,a.id,sceneKey)));
+     quick?.remove();quick=null;
+     if(!available.length)return;
+     quick=document.createElement('div');quick.className='bePetLiveActions';
+     quick.innerHTML=available.map(a=>'<button type="button" data-pet-live-action="'+a.id+'" aria-pressed="false">'+esc(a.label)+'</button>').join('');
+     hero.after(quick);
+     for(const b of quick.querySelectorAll('button'))b.onclick=()=>{if(!busy)playSaved(b.dataset.petLiveAction)};
+    }).catch(()=>{});
    };
    refreshMedia();
-   const videoRoot=document.createElement('div');videoRoot.className='bePetVideoRoot';body.append(videoRoot);disposeVideos=mountPetVideos(videoRoot,{pet:p,age,service:videoService,scope:scopeKey,esc,state:videoState,openSettings:openVideoSettings,context:homeMode?'home:'+style:'original',referenceForAge:a=>homeMode?petHomeScene(p,a,style):{photo:p.photos?.[a],key:null,label:'原场景'},onSaved:refreshMedia})}
+   const videoRoot=document.createElement('div');videoRoot.className='bePetVideoRoot';body.append(videoRoot);disposeVideos=mountPetVideos(videoRoot,{pet:p,age,service:videoService,scope:scopeKey,esc,state:videoState,openSettings:openVideoSettings,context:homeMode?'home:'+style+':'+(room?.id||'missing'):'original',referenceForAge:a=>homeMode?petHomeScene(p,a,style):{photo:p.photos?.[a],key:null,label:'原场景'},onSaved:refreshMedia})}
   const bind=(selector,callback)=>body.querySelector(selector)?.addEventListener('click',callback);
   body.querySelector('.bePetSelect select')?.addEventListener('change',e=>{selected=e.target.value;preview=null;homePreview=null;location='home';render()});
   bind('[data-pet-add]',()=>{draft={mode:'local',name:'',model:'shiba',species:'',features:'',homeStyle:'window'};preview=null;homePreview=null;render()});
@@ -177,10 +201,18 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    const prior=previousPetHomeScene(p,age,style);
    homePreview={id:p.id,age,style,photo:await edit(homePortraitPrompt(p,age,style,{growth:!!prior,keepRoom:!!prior}),prior?.photo||p.photos[age])};
   }));
+  bind('[data-pet-home-reframe]',()=>act(async()=>{
+   if(!room||!window.confirm('重新构图为正面第一人称视角，只生成一张参考照片，可能消耗生图额度。原照片与视频会保留。继续？'))return;
+   homePreview={id:p.id,age,style,replaces:room.id,photo:await edit(homePortraitPrompt(p,age,style,{keepRoom:true,reframe:true}),room.photo)};
+  }));
+  body.querySelector('[data-pet-home-version]')?.addEventListener('change',e=>{
+   const id=e.target.value;if(id===room?.id)return;
+   homePreview=null;videoState.prompt=null;act(()=>commit(s=>selectPetHomeVersion(s,p.id,style,age,id)));
+  });
   bind('[data-pet-home-confirm]',()=>act(async()=>{
    const candidate=homePreview;
    if(!candidate||candidate.id!==p.id||candidate.age!==age||candidate.style!==style)throw Error('房间预览已失效');
-   await commit(s=>savePetHomeScene(s,p.id,style,age,candidate.photo,newId()));
+   await commit(s=>candidate.replaces?reframePetHome(s,p.id,style,age,candidate.photo,newId(),candidate.replaces):savePetHomeScene(s,p.id,style,age,candidate.photo,newId()));
    homePreview=null;videoState.prompt=null;
   }));
   bind('[data-pet-home-reject]',()=>{homePreview=null;render()});

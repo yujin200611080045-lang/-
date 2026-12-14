@@ -1,4 +1,4 @@
-import {careContext,feed,petMemory} from './phone-couple-pets.mjs?v=3';
+import {careContext,feed,petMemory} from './phone-couple-pets.mjs?v=4';
 // Scoped shared-space activity. Events are committed with the changed record;
 // no private data is sent to a notification provider by this module.
 const text=(x,n)=>typeof x==='string'?x.trim().slice(0,n):'';

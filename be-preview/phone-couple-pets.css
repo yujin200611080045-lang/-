@@ -61,3 +61,11 @@
 #shell .bePetPage .bePetHomeSwatch[data-style=greenhouse]{background:linear-gradient(145deg,#d2e5d3 0 51%,#6a8b65 52% 100%)}
 #shell .bePetPage .bePetHomeSwatch[data-style=bedroom]{background:linear-gradient(145deg,#e7c099 0 51%,#8b6c56 52% 100%)}
 #shell .bePetPage .bePetHomeGenerate{width:100%;margin-top:10px;font-size:.87rem}
+
+#shell .bePetVideoGroup{display:grid;gap:5px;margin:2px 0}
+#shell .bePetVideoGroup>small{font-size:.74rem;opacity:.64}
+#shell .bePetPage .bePetHomeVersions{display:flex;align-items:center;justify-content:space-between;font-size:.78rem;margin:6px 0}
+
+#shell .bePetPage .bePetLiveActions{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:7px 0 4px}
+#shell .bePetPage .bePetLiveActions button{font-size:.78rem;padding:6px 10px;margin:0;background:#ffffff13}
+#shell .bePetPage .bePetLiveActions button[aria-pressed="true"]{background:#ffffff30}

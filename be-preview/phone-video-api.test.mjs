@@ -15,8 +15,8 @@ const make=({provider='dmx',fetcher,polls=2,config={}}={})=>{
 const task={scope:'pair',petId:'pet',age:0,action:'idle',photo,prompt:'同一只宠物',loop:true};
 const json=x=>Response.json(x);
 const video=()=>new Response(new Blob(['mp4'],{type:'video/mp4'}));
-test('25 templates, species/identity and natural loop instructions',()=>{
- assert.deepEqual([0,1,2].map(a=>petVideoActions(a).length),[6,9,10]);
+test('daily and first-person templates are available at every age',()=>{
+ assert.deepEqual([0,1,2].map(a=>petVideoActions(a).length),[9,11,12]);
  for(const age of [0,1,2])for(const action of petVideoActions(age)){
   const p=petVideoPrompt({name:'星星',species:'银狐',features:'左耳黑色'},age,action.id);
   assert.match(p,/银狐/);assert.match(p,/左耳黑色/);assert.match(p,/固定机位/);assert.match(p,/不长大/);
@@ -181,4 +181,23 @@ test('room video clips are isolated from original clips and other rooms',async()
  assert.equal(service.taskKey('pair','pet',0,'idle'),JSON.stringify(['pair','pet',0,'idle']));
  assert.equal(posts,3);
  assert.match(petVideoPrompt({name:'团子',species:'边牧',features:'白鼻'},0,'idle','奶油客厅'),/严禁切换到室外场景/);
+});
+
+test('first-person prompts distinguish daily care from hands and toys',()=>{
+ const p={name:'团团',species:'边牧',features:'鼻尖白斑'};
+ for(const age of [0,1,2]){
+  const actions=petVideoActions(age);
+  assert.deepEqual(actions.filter(a=>a.group==='interactive').map(a=>a.id),['observe','pet','hand','play','happy']);
+  assert.deepEqual(actions.filter(a=>a.group==='daily').map(a=>a.id),['idle','eat','sleep','drink']);
+  for(const action of actions){
+   const prompt=petVideoPrompt(p,age,action.id,'木质窗边');
+   assert.match(prompt,/镜头就是我的眼睛/);assert.match(prompt,/初始尽量正面/);assert.match(prompt,/固定机位/);assert.match(prompt,/鼻尖白斑/);
+   assert.match(prompt,/固定家具、窝、碗/);
+   if(action.prop)assert.match(prompt,/我的一只自然真实的手/);
+   else assert.match(prompt,/无人类手部/);
+  }
+  assert.match(petVideoPrompt(p,age,'eat','木质窗边'),/原有的食盆/);
+  assert.match(petVideoPrompt(p,age,'sleep','木质窗边'),/固定宠物窝/);
+  assert.match(petVideoPrompt(p,age,'play','木质窗边'),/玩具/);
+ }
 });

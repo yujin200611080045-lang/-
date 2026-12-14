@@ -127,3 +127,32 @@ test('home prompts lock identity, room layout and species-appropriate habitat',(
  assert.match(g,/不重新装修/);assert.match(g,/指定成长阶段/);
  assert.throws(()=>pet.homePortraitPrompt(animal,0,'__proto__'));
 });
+
+test('portrait prompts mandate eye-level face-on view with food, water and nest visible together',()=>{
+ const p={name:'团团',species:'边牧',features:'鼻尖白斑'};
+ assert.match(pet.portraitPrompt(p,0),/宠物正脸正对镜头/);
+ for(const style of Object.keys(pet.petHomePresets)){
+  const prompt=pet.homePortraitPrompt(p,0,style,{newPet:true});
+  assert.match(prompt,/宠物的脸朝向正前方/);assert.match(prompt,/画面必须同时清晰展示/);
+  assert.match(prompt,/固定食盆/);assert.match(prompt,/固定的宠物窝/);
+  assert.match(prompt,/不能画在画外/);
+ }
+ assert.match(pet.homePortraitPrompt(p,0,'window',{keepRoom:true,reframe:true}),/只重新构图为正面平视/);
+});
+test('reframing archives existing reference, preserves its clip key and allows free switching',()=>{
+ const old='data:image/jpeg;base64,YWJj',next='data:image/jpeg;base64,YWJjZA==';
+ let s=pet.adopt({status:'active'},{name:'团团',species:'边牧',features:'鼻尖白斑',homeStyle:'window'},old,'pet',1);
+ const before=pet.petHomeScene(s.pets[0],0);
+ assert.equal(pet.reframePetHome(s,'pet','window',0,next,'new','wrong'),null);
+ s=pet.reframePetHome(s,'pet','window',0,next,'new',before.id);
+ assert.equal(s.pets[0].photos[0],old);
+ const after=pet.petHomeScene(s.pets[0],0);
+ assert.notEqual(before.key,after.key);assert.equal(after.photo,next);
+ assert.equal(pet.petHomeVersions(s.pets[0],0).length,2);
+ s=JSON.parse(JSON.stringify(s));s=pet.selectPetHomeVersion(s,'pet','window',0,before.id);
+ assert.equal(pet.petHomeScene(s.pets[0],0).key,before.key);
+ assert.equal(pet.petHomeScene(s.pets[0],0).photo,old);
+ s=pet.selectPetHomeVersion(s,'pet','window',0,after.id);
+ assert.equal(pet.petHomeScene(s.pets[0],0).key,after.key);
+ assert.equal(pet.petHomeVersions(s.pets[0],0).length,2);
+});

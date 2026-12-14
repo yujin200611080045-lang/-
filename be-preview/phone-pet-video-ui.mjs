@@ -1,4 +1,4 @@
-import {petVideoActions,petVideoPrompt,petVideoStages} from './phone-pet-video-prompts.mjs?v=2';
+import {petVideoActions,petVideoGroups,petVideoPrompt,petVideoStages} from './phone-pet-video-prompts.mjs?v=3';
 export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSettings,context="original",referenceForAge,onSaved}){
  let clipUrl=null,closed=false,serial=0,timer;
  const clean=()=>{if(clipUrl){URL.revokeObjectURL(clipUrl);clipUrl=null}};
@@ -24,7 +24,7 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
   const readyCount=petVideoActions(state.age).filter(x=>has(x.id)).length;
   const same=job?.clipKey===key(a.id);
   const pendingLabel=job?(job.scope===scope&&job.petId===pet.id?petVideoStages[job.age]+' · '+(petVideoActions(job.age).find(x=>x.id===job.action)?.label||job.action)+(job.sceneLabel?' · '+job.sceneLabel:' · 原场景'):'另一只宠物的视频'):'';
-  root.innerHTML='<details '+(state.open?'open':'')+' data-video-panel><summary>动作视频 <span>'+readyCount+' / '+petVideoActions(state.age).length+'</span></summary><div class="bePetVideoPanel"><div class="bePetVideoStages">'+petVideoStages.map((name,i)=>'<button type="button" data-video-stage="'+i+'" '+' aria-pressed="'+(i===state.age)+'">'+name+'</button>').join('')+'</div><div class="bePetVideoActions">'+petVideoActions(state.age).map(x=>'<button type="button" data-video-action="'+x.id+'" aria-pressed="'+(x.id===a.id)+'">'+x.label+(has(x.id)?' ✓':'')+'</button>').join('')+'</div><div class="bePetVideoTitle"><strong>'+a.label+'</strong><span>'+(has(a.id)?'已保存':same?'待查询':'未生成')+'</span></div>'+
+  root.innerHTML='<details '+(state.open?'open':'')+' data-video-panel><summary>动作视频 <span>'+readyCount+' / '+petVideoActions(state.age).length+'</span></summary><div class="bePetVideoPanel"><div class="bePetVideoStages">'+petVideoStages.map((name,i)=>'<button type="button" data-video-stage="'+i+'" '+' aria-pressed="'+(i===state.age)+'">'+name+'</button>').join('')+'</div>'+petVideoGroups.map(group=>{const choices=petVideoActions(state.age).filter(x=>x.group===group.id);return choices.length?'<div class="bePetVideoGroup"><small>'+group.label+'</small><div class="bePetVideoActions">'+choices.map(x=>'<button type="button" data-video-action="'+x.id+'" aria-pressed="'+(x.id===a.id)+'">'+x.label+(has(x.id)?' ✓':'')+'</button>').join('')+'</div></div>':''}).join('')+'<div class="bePetVideoTitle"><strong>'+a.label+'</strong><span>'+(has(a.id)?'已保存':same?'待查询':'未生成')+'</span></div>'+
    (has(a.id)?'<video class="bePetVideo" data-video-preview controls playsinline muted '+(a.loop?'loop':'')+' preload="metadata"></video>':'')+
    '<details class="bePetVideoPrompt"><summary>视频提示词</summary><textarea data-video-prompt rows="6">'+esc(state.prompt??promptFor(state.age,a.id))+'</textarea><button type="button" data-video-reset>恢复默认</button></details>'+
    (!ref?'<p>请先确认'+petVideoStages[state.age]+(context.startsWith('home:')?'的居家参考照。':'照片。')+'</p>':'')+

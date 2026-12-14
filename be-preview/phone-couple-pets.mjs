@@ -13,7 +13,7 @@ export function stage(p){
 }
 export function portraitPrompt(p,age){
  const identity=JSON.stringify({species:p.species,features:p.features});
- return '写实动物摄影，一只'+stages[age]+'阶段的宠物，物种与辨识特征以这组资料为准 '+identity+'。呈现符合该物种的解剖和该阶段的自然比例，置于适合它的栖息环境中，呈现真实皮毛、鳞片、羽毛或皮肤。自然光，画面只出现这一只动物，脸部或最有辨识度的部位清楚可见，无文字。'+(age>0?'参考照片中的动物是同一个个体。保留脸部结构和辨识点、眼色、花纹位置与朝向、独特缺口及左右不对称特征。只改变符合生长阶段的体型、年龄比例和发育成熟度。':'');
+ return '写实动物摄影，一只'+stages[age]+'阶段的宠物，物种与辨识特征以这组资料为准 '+identity+'。呈现符合该物种的解剖和该阶段的自然比例，置于适合它的栖息环境中，呈现真实皮毛、鳞片、羽毛或皮肤。自然光，第一人称平视镜头就是照料者的眼睛，宠物正脸正对镜头，双眼或最有辨识度的部位清楚可见，拒绝侧脸、背影、斜侧角度和高位俯拍；全身及周围活动空间可见，画面只出现这一只动物，无文字。'+(age>0?'参考照片中的动物是同一个个体。保留脸部结构和辨识点、眼色、花纹位置与朝向、独特缺口及左右不对称特征。只改变符合生长阶段的体型、年龄比例和发育成熟度。':'');
 }
 // Home presets are deliberately a stable photographic set, separate from
 // identity portraits and previously generated clips.
@@ -35,14 +35,14 @@ export function previousPetHomeScene(p,age,style=petHomeStyle(p)){
  for(let a=age-1;a>=0;a--){const scene=petHomeScene(p,a,style);if(scene)return scene}
  return null;
 }
-export function homePortraitPrompt(p,age,style,{newPet=false,growth=false,keepRoom=false}={}){
+export function homePortraitPrompt(p,age,style,{newPet=false,growth=false,keepRoom=false,reframe=false}={}){
  if(!Object.hasOwn(petHomePresets,style)||![0,1,2].includes(age))throw Error('请选择有效的居家风格和成长阶段');
  const identity=JSON.stringify({species:p.species,features:p.features});
  return '真实手机生活摄影，单只'+stages[age]+'阶段宠物，身份资料 '+identity+'。'+
   (newPet?'自然呈现该物种和年龄的外貌。':growth?'严格保留同一个体的脸、眼色、花纹位置与左右方向、独特辨识点，只自然改变到指定成长阶段的体型比例。':'严格保留参考图同一只动物的脸、眼色、花纹位置与左右方向、体型与年龄，不改外貌。')+
   ' 居家环境：'+petHomePresets[style].prompt+
-  (keepRoom?' 参考图的房间是固定居所，保持原窗口、墙面、家具位置、地毯、宠物用品、灯光方向和镜头构图，不重新装修。':' 只把动物放入上述固定的室内布置，不能保留原图的室外草地等背景。')+
-  ' 按照该物种的真实生活需求合理调整专用设施；爬行动物、鸟类、水生动物等使用适宜的安全栖息箱、笼舍或水族箱，放置在同一室内，不能将它们当狗猫饲养。自然视角，固定机位，适中距离，适合后续动作视频；完整展示该动物的身体和周围生活空间，食物或设施不遮挡辨识部位。只出现一只宠物，不出现人、手、文字、水印。';
+  (keepRoom?' 参考图的房间是固定居所，保持原窗口、墙面、家具位置、地毯、宠物用品、灯光方向，不重新装修。'+(reframe?' 只重新构图为正面平视，拉开适度距离以同时看见两处生活区域。':' 尽可能保持原镜头构图，但让宠物正面朝向我。'):' 只把动物放入上述固定的室内布置，不能保留原图的室外草地等背景。')+
+  ' 按照该物种的真实生活需求合理调整专用设施；爬行动物、鸟类、水生动物等使用适宜的安全栖息箱、笼舍或水族箱，放置在同一室内，不能将它们当狗猫饲养。第一人称主观视角，镜头就是我坐在宠物面前时的眼睛，与宠物的视线高度相近，平视、正对，宠物的脸朝向正前方并看向我的眼睛，双眼（或物种主要面部特征）清晰，不要侧脸、斜侧脸、背影、俯拍或偷拍视角。固定机位，适中距离，完整展示该动物身体与足够活动空间，不裁切身体。画面必须同时清晰展示左或右侧固定食盆/取食区、水碗/饮水区，以及另一侧固定的宠物窝/休息区（按物种调整），两处都是动物能自然到达的实际设施，不能画在画外、被遮挡或只有一半；留出动物从当前位置到食盆和窝的空间。食物或设施不遮挡辨识部位。只出现一只宠物，不出现人、手、文字、水印。';
 }
 function homeWithScene(p,style,age,scene){
  const home=p.home||{},scenes=home.scenes||{};
@@ -114,6 +114,32 @@ export function selectPetHome(s,id,style){
 export function savePetHomeScene(s,id,style,age,photo,sceneId){
  if(!Object.hasOwn(petHomePresets,style)||![0,1,2].includes(age)||!allowedPhoto(photo)||typeof sceneId!=='string'||!sceneId)return null;
  return update(s,id,p=>localPetModel(p)||petHomeStyle(p)!==style||stage(p)!==age||!allowedPhoto(p.photos?.[age])||petHomeScene(p,age,style)?null:homeWithScene(p,style,age,{id:sceneId,photo}));
+}
+// Reframing creates a new scene identifier; older paid references and videos remain selectable.
+const pickScene=(p,style,age)=>p?.home?.scenes?.[style]?.[age];
+const bareScene=({versions,...scene})=>scene;
+export function petHomeVersions(p,age,style=petHomeStyle(p)){
+ const scene=pickScene(p,style,age);
+ if(!petHomeScene(p,age,style))return [];
+ return [bareScene(scene),...(Array.isArray(scene.versions)?scene.versions:[])].filter(x=>x?.id&&allowedPhoto(x.source==='portrait'?p.photos?.[age]:x.photo)).map(x=>({id:x.id,photo:x.source==='portrait'?p.photos[age]:x.photo,active:x.id===scene.id}));
+}
+export function reframePetHome(s,id,style,age,photo,sceneId,expectedId){
+ if(!Object.hasOwn(petHomePresets,style)||![0,1,2].includes(age)||!allowedPhoto(photo)||typeof sceneId!=='string'||!sceneId)return null;
+ return update(s,id,p=>{
+  const current=pickScene(p,style,age);
+  if(localPetModel(p)||petHomeStyle(p)!==style||stage(p)!==age||!petHomeScene(p,age,style)||current.id!==expectedId||petHomeVersions(p,age,style).some(x=>x.id===sceneId))return null;
+  return homeWithScene(p,style,age,{id:sceneId,photo,versions:[bareScene(current),...(current.versions||[])]});
+ });
+}
+export function selectPetHomeVersion(s,id,style,age,sceneId){
+ if(!Object.hasOwn(petHomePresets,style)||![0,1,2].includes(age))return null;
+ return update(s,id,p=>{
+  const current=pickScene(p,style,age);
+  if(localPetModel(p)||petHomeStyle(p)!==style||stage(p)!==age||!petHomeScene(p,age,style)||current.id===sceneId)return null;
+  const versions=current.versions||[],target=versions.find(x=>x.id===sceneId);
+  if(!target||!allowedPhoto(target.source==='portrait'?p.photos?.[age]:target.photo))return null;
+  return homeWithScene(p,style,age,{...bareScene(target),versions:[bareScene(current),...versions.filter(x=>x.id!==sceneId)]});
+ });
 }
 export function startJob(s,id,jobId,now){
  const job=jobs.find(x=>x.id===jobId);
