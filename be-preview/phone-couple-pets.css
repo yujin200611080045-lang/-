@@ -28,3 +28,11 @@
 #shell .bePetVideoPrompt textarea{width:100%;margin:10px 0;line-height:1.5;box-shadow:none}
 #shell .bePetVideoJob p,#shell [data-video-status]{margin:6px 0}
 #shell [data-video-status]:empty{display:none}
+
+#shell .bePetPage .bePetModelPreview{margin:14px 0;display:grid;gap:6px}
+#shell .bePetPage .bePetModelPreview canvas{display:block;width:100%;height:clamp(200px,36vh,340px);touch-action:pan-y}
+#shell .bePetPage .bePetModelMotions{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+#shell .bePetPage .bePetModelMotions button[aria-pressed="true"],#shell .bePetPage [data-pet-mode][aria-pressed="true"]{background:#ffffff38}
+#shell .bePetPage .bePetModelPreview small{text-align:center;opacity:.7}
+#shell .bePetPage .bePetModelPreview small:empty{display:none}
+#shell .bePetPage .bePetMode{display:flex;gap:6px;margin-top:12px}

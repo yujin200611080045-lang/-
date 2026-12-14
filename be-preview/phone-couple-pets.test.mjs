@@ -47,3 +47,31 @@ test('growth portrait uses a multipart reference image and never falls back to t
  assert.equal(requests[0].opts.body.get('image').size,3);
  assert.match(requests[0].opts.body.get('prompt'),/same pet as reference/);
 });
+
+
+test('local 3D adoption never needs a portrait or video and keeps the same model while growing',()=>{
+ const initial=Date.parse('2026-12-14T08:00:00Z');
+ let s=pet.adoptLocal({status:'active'},{name:'团子',model:'shiba'},'local1',initial);
+ assert.equal(pet.adoptLocal(s,{name:'重复',model:'shiba'},'local1',initial),null);
+ assert.equal(pet.adoptLocal(s,{name:'其他',model:'__proto__'},'bad',initial),null);
+ assert.equal(pet.adoptLocal(s,{name:'其他',model:'rabbit'},'bad',initial),null);
+ assert.equal(pet.localPetModel(s.pets[0]).name,'柴犬');
+ assert.deepEqual(s.pets[0].photos,{});
+ const initialRow=pet.localModelRow(s.pets[0]);
+ assert.equal(initialRow.growthScale,.65);
+ assert.equal(initialRow.appearance.breed,'shiba');
+ assert.equal(pet.careContext(s)[0].name,'团子');
+ assert.match(pet.petMemory(s)[0].text,/柴犬/);
+ for(let i=0;i<6;i++){
+  const now=initial+i*28800000;
+  s=pet.feed(s,'local1','user',now);
+  s=space.applyAction(s,{type:'pet-feed',id:'local1'},{id:'local-'+i,time:new Date(now).toISOString()}).space;
+ }
+ s=JSON.parse(JSON.stringify(s));
+ assert.equal(pet.stage(s.pets[0]),2);
+ const adult=pet.localModelRow(s.pets[0]);
+ assert.equal(adult.growthScale,1);
+ assert.deepEqual(adult.appearance,initialRow.appearance);
+ assert.deepEqual(s.pets[0].photos,{});
+ assert.equal(pet.localModelRow({name:'旧照片宠物'},0),null);
+});

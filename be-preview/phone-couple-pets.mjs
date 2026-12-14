@@ -21,6 +21,30 @@ export function adopt(s,input,photo,id,now){
  const pet={id,name,species,features,photos:{0:photo},adoptedAt:now,coins:0,feeds:{user:{count:0,at:0},assistant:{count:0,at:0}},log:[]};
  return {...s,pets:[...pets(s),pet]};
 }
+// Only models actually bundled with the app are offered. Keep appearance
+// immutable for this individual; growth never needs an image or video request.
+export const localPetModels=Object.freeze({
+ shiba:Object.freeze({kind:'dog',breed:'shiba',name:'柴犬',features:'柴犬，资源原始毛色'}),
+ husky:Object.freeze({kind:'dog',breed:'husky',name:'哈士奇',features:'哈士奇，资源原始毛色'}),
+ corgi:Object.freeze({kind:'dog',breed:'corgi',name:'柯基',features:'柯基，资源原始毛色'}),
+ pug:Object.freeze({kind:'dog',breed:'pug',name:'巴哥犬',features:'巴哥犬，资源原始毛色'}),
+ cat:Object.freeze({kind:'cat',breed:'quaternius',name:'短毛猫',features:'短毛猫，资源原始毛色'}),
+});
+export function localPetModel(p){
+ return p?.model&&Object.hasOwn(localPetModels,p.model)?localPetModels[p.model]:null;
+}
+export function adoptLocal(s,input,id,now){
+ const name=typeof input?.name==='string'?input.name.trim().slice(0,24):'';
+ const model=localPetModel(input);
+ if(s?.status!=='active'||!name||!model||!id||pets(s).some(p=>p.id===id))return null;
+ const pet={id,name,species:model.name,features:model.features,model:input.model,photos:{},adoptedAt:now,coins:0,feeds:{user:{count:0,at:0},assistant:{count:0,at:0}},log:[]};
+ return {...s,pets:[...pets(s),pet]};
+}
+export function localModelRow(p,age=stage(p)){
+ const model=localPetModel(p);
+ if(!model)return null;
+ return {id:p.id,kind:model.kind,appearance:{breed:model.breed,coat:0},birth:0,growthScale:[.65,.82,1][age]??.65};
+}
 export function nextFeed(p,actor){
  const food=p.feeds[actor];
  return food.at?food.at+8*hour:0;
@@ -64,3 +88,4 @@ export function petMemory(s){
   ...p.log.slice(-4).map(e=>({id:'pet:'+p.id+':'+e.at+':'+(e.actor||e.kind),text:e.kind==='feed'?(e.actor==='user'?'对方':'本人')+'喂养了'+p.name:p.name+'完成'+e.label+'，获得'+e.coins+'金币。',time:new Date(e.at).toISOString(),kind:'subjective',basis:'情侣空间宠物照料记录'}))
  ]);
 }
+

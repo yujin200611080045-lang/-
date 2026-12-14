@@ -1,4 +1,4 @@
-import {careContext,feed,petMemory} from './phone-couple-pets.mjs?v=1';
+import {careContext,feed,petMemory} from './phone-couple-pets.mjs?v=2';
 // Scoped shared-space activity. Events are committed with the changed record;
 // no private data is sent to a notification provider by this module.
 const text=(x,n)=>typeof x==='string'?x.trim().slice(0,n):'';
@@ -149,3 +149,4 @@ export function petActionGuide(s){
  if(!rows.length)return '';
  return '\n【一起照顾的宠物】'+JSON.stringify(rows)+'。喂养是实际操作。只有 canRoleFeed 为 true 且此刻愿意喂养时，聊天可在 reply 末尾单独添加 [[COUPLE_ACTION:{"type":"pet-feed","id":"宠物 ID"}]]。自主检查可选择 action:{type:"pet-feed",id:"宠物 ID"}。已经喂饱、成年或轮到对方时，不能再喂，不要声称已完成未执行的照料。';
 }
+

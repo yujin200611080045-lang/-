@@ -11,9 +11,9 @@ import {mountImageSettings} from './phone-image-settings.mjs?v=3';
 import {createVideoService} from './phone-video-api.mjs?v=2';
 import {mountVideoSettings} from './phone-video-settings.mjs?v=2';
 import * as coupleMeals from './phone-couple-meals.mjs?v=13';
-import * as couplePets from './phone-couple-pets.mjs?v=1';
-import {mountPets} from './phone-couple-pet-ui.mjs?v=2';
-import * as coupleSpace from './phone-couple-space.mjs?v=5';
+import * as couplePets from './phone-couple-pets.mjs?v=2';
+import {mountPets} from './phone-couple-pet-ui.mjs?v=3';
+import * as coupleSpace from './phone-couple-space.mjs?v=6';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as floatingProfile from './phone-floating-profile.mjs?v=2';
 import * as terrarium from './phone-terrarium.mjs?v=1';
@@ -466,3 +466,4 @@ try {
  retry.onclick=()=>location.reload();
  shell.append(message,retry);
 }
+
