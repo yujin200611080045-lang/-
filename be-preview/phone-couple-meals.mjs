@@ -297,6 +297,28 @@ const photoJobKey=(scope,key)=>JSON.stringify([scope,key]);
 export function refreshMealWall(scopeKey){const current=wallRefreshes.get(scopeKey);if(current?.host.isConnected)current.render();else wallRefreshes.delete(scopeKey)}
 export function isMealPhotoBusy(scope,key){return photoJobs.has(photoJobKey(scope,key))}
 export async function runMealPhotoJob(scope,key,task){const job=photoJobKey(scope,key);if(photoJobs.has(job))return false;photoJobs.add(job);refreshMealWall(scope);try{return await task()}finally{photoJobs.delete(job);refreshMealWall(scope)}}
+// A photo-first daily album: only the date, actions, and actual shared content.
+const journalIcon=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
+export function mealJournalMarkup({book={},day,today,roleName,maskName,job=false,status='',photoBusy=()=>false}){
+ const entries=mealDayEntries(book,day),week=['日','一','二','三','四','五','六'][new Date(day+'T12:00:00Z').getUTCDay()];
+ const date=day.slice(5).replace('-','.'),year=day.slice(0,4);
+ const shareIcon=journalIcon('M12 5v14 M5 12h14');
+ const inviteIcon=journalIcon('M12 20.5S3 15.2 3 9.2C3 4.5 8.9 3.2 12 7.6 15.1 3.2 21 4.5 21 9.2c0 6-9 11.3-9 11.3z');
+ const shareButton='<button type="button" data-user-meal class="beMealJournalControl" aria-label="分享照片">'+shareIcon+'<span>分享</span></button>';
+ const inviteButton=day===today?'<button type="button" data-role-meal class="beMealJournalControl" aria-label="邀请对方分享" '+(job?'disabled':'')+'>'+inviteIcon+'<span>'+(job?'等待中':'邀请')+'</span></button>':'';
+ const card=([id,r])=>{
+  const [,actor,k]=id.split('|'),role=actor==='assistant',busy=photoBusy(id),name=role?roleName:maskName;
+  const time=Number.isFinite(Date.parse(r.time))?new Date(r.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):meals.find(x=>x[0]===k)?.[1]||'餐食';
+  const photo=r.photo?'<div class="beMealPicture"'+((!r.contour?.length||r.cutout===false)?' data-flat="true"':'')+'>'+mealPhotoMarkup(r)+'</div>':'';
+  const caption=r.caption?'<p class="beMealCaption">'+esc(r.caption)+'</p>':'';
+  const meta='<div class="beMealJournalMeta"><div class="beMealPerson"><strong>'+esc(name)+'</strong><small>'+esc(time)+'</small></div><details class="beMealEntryMenu"><summary aria-label="餐食操作">···</summary><div class="beMealEntryActions">'+(!role?'<button type="button" data-edit-meal="'+esc(id)+'">编辑</button>':'')+'<button type="button" data-remove-meal="'+esc(id)+'">移除</button></div></details></div>';
+  const retry=!r.photo&&role?'<div class="beMealPhotoState"><small>'+esc(busy?'正在生成照片…':r.imageError||'暂无照片')+'</small><button type="button" data-retry-photo="'+esc(id)+'" '+(busy?'disabled':'')+'>'+(busy?'生成中':'补图')+'</button></div>':'';
+  return '<article class="beMealEntry shared"'+(!r.photo?' data-text-only="true"':'')+'>'+photo+caption+meta+retry+'</article>';
+ };
+ const emptyIcon=journalIcon('M5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z M4 15l4-4 4 4 M16 9v6 M13 12h6');
+ const empty='<button type="button" class="beMealJournalEmpty" data-user-meal aria-label="分享照片">'+emptyIcon+'<span>分享照片</span></button>';
+ return '<header class="beMealJournalHead"><div class="beMealJournalTop"><h2>餐桌</h2><div class="beMealJournalTools">'+(entries.length?shareButton:'')+inviteButton+'</div></div><div class="beMealJournalDate"><label class="beMealDateLabel"><span class="beMealDateNumerals">'+esc(date)+'</span><span class="beMealDateAside"><small>'+esc(year)+'</small><small>星期'+esc(week)+'</small></span><input type="date" aria-label="餐桌日期" value="'+esc(day)+'" max="'+esc(today)+'"></label><div class="beMealDateArrows"><button type="button" data-day="-1" aria-label="前一天">'+journalIcon('m15 18-6-6 6-6')+'</button><button type="button" data-day="1" aria-label="后一天" '+(day>=today?'disabled':'')+'>'+journalIcon('m9 18 6-6-6-6')+'</button></div></div></header><p class="beMealStatus" role="status">'+esc(status)+'</p><div class="beMealScrapbook" data-entries="'+(entries.length===0?'empty':entries.length===1?'single':'many')+'">'+(entries.length?entries.map(card).join(''):empty)+'</div>';
+}
 export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove,requestRole,requestPhoto,readPhoto,dayNow,allPoints,onBack}){
  let day=dayNow(),status='';const today=()=>dayNow(),active=()=>host.isConnected;
  const mealLabel=k=>meals.find(x=>x[0]===k)?.[1]||'餐食分享';
@@ -304,13 +326,8 @@ export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove
  function announce(message){status=message;if(active())render()}
  function render(){
   if(!active())return;
-  const book=read()||{},entries=mealDayEntries(book,day),progress=mealDailyProgress(book,day),job=roleJobs.has(jobId(day));
-  const card=([id,r])=>{const [,actor,k]=id.split('|'),role=actor==='assistant',photoBusy=isMealPhotoBusy(scopeKey,id),time=Number.isFinite(Date.parse(r.time))?new Date(r.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
-   return '<article class="beMealEntry shared"><div class="beMealPerson"><small class="beMealSlot">'+esc(time||mealLabel(k))+'</small> '+esc(role?roleName:maskName)+' <small>'+(role?'对方':'我')+'</small></div>'+
-    (r.photo?'<div class="beMealPicture">'+mealPhotoMarkup(r)+'</div>':'<div class="beMealTextOnly"><span>♡</span><small>'+esc(photoBusy?'正在生成餐食照片…':r.imageError||'照片尚未生成')+'</small></div>')+
-    (r.caption?'<p class="beMealCaption">'+esc(r.caption)+'</p>':'')+'<div class="beMealEntryActions">'+(!role?'<button type="button" data-edit-meal="'+esc(id)+'">编辑</button>':!r.photo?'<button type="button" data-retry-photo="'+esc(id)+'" '+(photoBusy?'disabled':'')+'>'+(photoBusy?'生图中…':'补生成照片')+'</button>':'')+'<button type="button" data-remove-meal="'+esc(id)+'">移除</button></div></article>';
-  };
-  host.innerHTML='<div class="beMealWallHead"><small>TABLE FOR TWO</small><h2>两个人的餐桌</h2><p>好吃的、难吃的，都想和你说。</p></div><div class="beMealDate"><button type="button" data-day="-1" aria-label="前一天">‹</button><input type="date" aria-label="餐桌日期" value="'+day+'" max="'+today()+'"><button type="button" data-day="1" aria-label="后一天" '+(day>=today()?'disabled':'')+'>›</button></div><p class="beMealStatus" role="status">'+esc(status)+'</p><p class="beMealStatus">'+(progress.claimed?'今日互相分享奖励已获得 ♡':progress.user&&progress.assistant?'双方已分享':'我 '+(progress.user?'已分享':'未分享')+' · 对方 '+(progress.assistant?'已分享':'未分享'))+' · 任意次数分享</p><div class="beMealShareActions"><button type="button" data-user-meal>＋ 分享照片</button>'+(day===today()?'<button type="button" data-role-meal '+(job?'disabled':'')+'>'+(job?'等待分享…':'邀请对方分享')+'</button>':'')+'</div><div class="beMealScrapbook">'+(entries.length?entries.map(card).join(''):'<p class="beMealBlank">这一页还没有贴纸，等你们来记录。</p>')+'</div>';
+  const book=read()||{};
+  host.innerHTML=mealJournalMarkup({book,day,today:today(),roleName,maskName,job:roleJobs.has(jobId(day)),status,photoBusy:id=>isMealPhotoBusy(scopeKey,id)});
   host.querySelector('input[type=date]').onchange=e=>{if(validDate(e.target.value)&&e.target.value<=today()){day=e.target.value;status='';render()}};
   for(const btn of host.querySelectorAll('[data-day]'))btn.onclick=()=>{const next=dateOffset(day,Number(btn.dataset.day));if(validDate(next)&&next<=today()){day=next;status='';render()}};
   host.querySelector('[data-user-meal]').onclick=()=>openEditor(day,'other');
@@ -330,11 +347,11 @@ export function mountMealWall({host,scopeKey,roleName,maskName,read,write,remove
   if(document.querySelector('dialog.beMealEditor')?.open)return;
   const d=document.createElement('dialog');d.className='phone-panel beMealEditor bePortraitEditor';
   const a=normalizeMeal(existing),date=target;let busy=false;
-  d.innerHTML='<form><h2>分享照片</h2><p class="beMealEditorNote">选择照片，自动抠出餐食主体，再挑选你喜欢的贴纸边缘。</p><div class="beMealEditorFinal beMealSimplePreview"></div><p role="status" aria-live="polite"></p><input type="file" accept="image/*" hidden><div class="beMealEditorButtons"><button type="button" data-pick>选择照片</button></div><label>轮廓美化<select name="line">'+mealLines.map(([v,name])=>'<option value="'+v+'">'+name+'</option>').join('')+'</select></label><label>留言（选填）<textarea name="caption" maxlength="300" rows="2" placeholder="好吃、难吃，或当时的感受…"></textarea></label><div class="beMealEditorButtons"><button type="submit">保存分享</button><button type="button" data-close>取消</button></div></form>';
+  d.innerHTML='<form><h2>分享照片</h2><div class="beMealEditorFinal beMealSimplePreview"></div><p role="status" aria-live="polite"></p><input type="file" accept="image/*" hidden><div class="beMealEditorButtons"><button type="button" data-pick>选择照片</button></div><label>轮廓美化<select name="line">'+mealLines.map(([v,name])=>'<option value="'+v+'">'+name+'</option>').join('')+'</select></label><label>留言（选填）<textarea name="caption" maxlength="300" rows="2" placeholder="留言…"></textarea></label><div class="beMealEditorButtons"><button type="submit">保存分享</button><button type="button" data-close>取消</button></div></form>';
   const form=d.querySelector('form'),final=d.querySelector('.beMealEditorFinal'),file=form.querySelector('[type=file]'),info=form.querySelector('[role=status]'),submit=form.querySelector('[type=submit]'),pick=form.querySelector('[data-pick]');
   const note=s=>info.textContent=s;
   function draw(){final.innerHTML=a.photo?mealPhotoMarkup(a):'<div class="beMealEmpty">尚未选择照片</div>';form.elements.line.value=a.line;submit.disabled=busy||!a.photo;pick.disabled=busy;pick.textContent=a.photo?'更换照片':'选择照片';form.elements.line.disabled=busy||!a.photo||!a.contour.length}
-  async function auto(){note('正在本地识别餐食轮廓…');const result=await analyzeMealPhoto(a.photo);a.aspect=result.aspect;a.contour=result.points;a.contourEngine=result.contourEngine;a.cutout=result.points.length>0;note(result.points.length?'已自动抠图 · 选择喜欢的轮廓风格':result.error)}
+  async function auto(){note('正在本地识别餐食轮廓…');const result=await analyzeMealPhoto(a.photo);a.aspect=result.aspect;a.contour=result.points;a.contourEngine=result.contourEngine;a.cutout=result.points.length>0;note(result.points.length?'':result.error)}
   async function lock(task){if(busy)return;busy=true;draw();try{await task()}catch(e){note(e.message)}finally{busy=false;if(d.open)draw()}}
   pick.onclick=()=>{if(!busy)file.click()};
   file.onchange=()=>lock(async()=>{const selected=file.files[0];if(!selected)return;try{note('正在读取照片…');const photo=await readPhoto(selected);a.photo=photo;a.contour=[];a.contourEngine='';a.cutout=false;draw();await auto()}finally{file.value=''}});

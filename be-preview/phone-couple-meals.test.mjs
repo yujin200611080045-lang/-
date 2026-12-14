@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages,selectMealHabitEvidence,MEAL_HABIT_QUERY,mealMemoryMaterials,mealCognitiveContext,fallbackContour,mealDailyProgress,mealDayEntries,mealChatContext,parseMealShareAction} from './phone-couple-meals.mjs';
+import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages,selectMealHabitEvidence,MEAL_HABIT_QUERY,mealMemoryMaterials,mealCognitiveContext,fallbackContour,mealDailyProgress,mealDayEntries,mealChatContext,parseMealShareAction,mealJournalMarkup,mountMealWall} from './phone-couple-meals.mjs';
 const today='2026-12-11',now=today+'T12:00:00Z',photo='data:image/jpeg;base64,YQ==';
 const add=(book,meal='breakfast',actor='user',day=today,entry={photo,caption:'餐桌日常'})=>putMeal(book,{day,actor,meal,entry,today,now});
 test('unlimited shares append, mutual reward once per day, edits and deletion cannot farm points',()=>{
@@ -190,4 +190,49 @@ test('photo retry updates the same record, keeps date and points, protects dupli
  const {runMealPhotoJob,isMealPhotoBusy}=await import('./phone-couple-meals.mjs');const first=add(undefined,'other','assistant',today,{caption:'番茄汤'});const book=add(first.book).book;
  const retry=putMeal(book,{day:today,actor:'assistant',meal:'other',recordKey:first.recordKey,entry:{caption:'番茄汤',photo},today,now:'2026-12-11T13:00:00Z'});assert.equal(retry.points,0);assert.equal(Object.keys(retry.book.records).length,2);assert.equal(retry.book.records[first.recordKey].time,now);assert.equal(earnedMealPoints(retry.book),5);
  let resolve;const firstJob=runMealPhotoJob('scope',first.recordKey,()=>new Promise(r=>{resolve=r}));assert.equal(isMealPhotoBusy('scope',first.recordKey),true);assert.equal(await runMealPhotoJob('scope',first.recordKey,()=>{throw Error('duplicate')}),false);resolve(true);await firstJob;assert.equal(isMealPhotoBusy('scope',first.recordKey),false);
+});
+
+test('meal album has a compact date masthead and exactly one share action in both empty and occupied states',()=>{
+ const opt={day:today,today,roleName:'阿生',maskName:'觎烬'};
+ const empty=mealJournalMarkup(opt);
+ assert.match(empty,/class="beMealDateNumerals">12\.11/);
+ assert.match(empty,/星期五/);
+ assert.match(empty,/data-entries="empty"/);
+ assert.equal([...empty.matchAll(/data-user-meal/g)].length,1);
+ assert.equal([...empty.matchAll(/data-role-meal/g)].length,1);
+ assert.doesNotMatch(empty,/TABLE FOR TWO|好吃的、难吃的|未分享|任意次数分享|这一页还没有贴纸|今日互相分享奖励/);
+ const first=add(),second=add(first.book,'other','assistant',today,{caption:'今天的面很好吃',imageError:'生图失败'});
+ const filled=mealJournalMarkup({...opt,book:second.book});
+ assert.match(filled,/data-entries="many"/);
+ assert.match(filled,/class="beMealPhoto"/);
+ assert.match(filled,/今天的面很好吃/);
+ assert.match(filled,/生图失败/);
+ assert.match(filled,/data-retry-photo=/);
+ assert.match(filled,/<details class="beMealEntryMenu">/);
+ assert.equal([...filled.matchAll(/data-user-meal/g)].length,1);
+ assert.equal([...filled.matchAll(/data-role-meal/g)].length,1);
+ assert.equal([...filled.matchAll(/data-edit-meal=/g)].length,1);
+ assert.equal([...filled.matchAll(/data-remove-meal=/g)].length,2);
+ const single=mealJournalMarkup({...opt,book:first.book});
+ assert.ok(single.indexOf('class="beMealPhoto"')<single.indexOf('class="beMealJournalMeta"'));
+ assert.match(single,/data-entries="single"/);
+ const historic=mealJournalMarkup({...opt,day:'2026-12-10',status:'保存失败'});
+ assert.doesNotMatch(historic,/data-role-meal/);
+ assert.match(historic,/role="status">保存失败/);
+ assert.equal([...historic.matchAll(/data-user-meal/g)].length,1);
+ const waiting=mealJournalMarkup({...opt,job:true});
+ assert.match(waiting,/data-role-meal[^>]*disabled/);
+});
+test('mounted album changes dates and preserves the share and invite controls',()=>{
+ const nodes=new Map(),node=k=>{if(!nodes.has(k))nodes.set(k,{dataset:{},value:''});return nodes.get(k)};
+ const prev=node('prev'),next=node('next');prev.dataset.day='-1';next.dataset.day='1';
+ const host={isConnected:true,innerHTML:'',querySelector(k){return k==='[data-role-meal]'&&!this.innerHTML.includes('data-role-meal')?null:node(k)},querySelectorAll(k){return k==='[data-day]'?[prev,next]:[]}};
+ mountMealWall({host,scopeKey:'album-test',roleName:'对方',maskName:'我',read:()=>({}),dayNow:()=>today});
+ assert.match(host.innerHTML,/value="2026-12-11"/);
+ prev.onclick();assert.match(host.innerHTML,/value="2026-12-10"/);assert.doesNotMatch(host.innerHTML,/data-role-meal/);
+ next.onclick();assert.match(host.innerHTML,/value="2026-12-11"/);assert.match(host.innerHTML,/data-role-meal/);
+ next.onclick();assert.match(host.innerHTML,/value="2026-12-11"/);
+ node('input[type=date]').onchange({target:{value:'2026-12-09'}});assert.match(host.innerHTML,/value="2026-12-09"/);
+ assert.equal(typeof node('[data-user-meal]').onclick,'function');
+ host.isConnected=false;
 });
