@@ -191,7 +191,7 @@ test('first-person prompts distinguish daily care from hands and toys',()=>{
   assert.deepEqual(actions.filter(a=>a.group==='daily').map(a=>a.id),['idle','eat','sleep','drink']);
   for(const action of actions){
    const prompt=petVideoPrompt(p,age,action.id,'木质窗边');
-   assert.match(prompt,/镜头就是我的眼睛/);assert.match(prompt,/初始尽量正面/);assert.match(prompt,/固定机位/);assert.match(prompt,/鼻尖白斑/);
+   assert.match(prompt,/镜头就是我的眼睛/);assert.match(prompt,action.loop?/保持参考图原本的姿势和视线/:/初始尽量正面/);assert.match(prompt,/固定机位/);assert.match(prompt,/鼻尖白斑/);
    assert.match(prompt,/固定家具、窝、碗/);
    if(action.prop)assert.match(prompt,/我的一只自然真实的手/);
    else assert.match(prompt,/无人类手部/);
@@ -257,4 +257,19 @@ test('hand appearance is account-local, survives reload, and does not mutate API
  assert.equal(service.saveHandAppearance(''),DEFAULT_PET_HAND_APPEARANCE);
  assert.equal(factory().getHandAppearance(),DEFAULT_PET_HAND_APPEARANCE);
  assert.equal(requests,0);
+});
+
+test('idle clips request only subtle breathing and a matched seamless loop, without distinctive motions',()=>{
+ for(const species of ['边牧','虎皮鹦鹉','锦鲤','玉米蛇']){
+  const pet={name:'团团',species,features:'固定花纹'};
+  for(const age of [0,1,2]){
+   const idle=petVideoActions(age,pet).find(a=>a.id==='idle');
+   assert.equal(idle.loop,true);
+   const prompt=petVideoPrompt(pet,age,'idle','木质窗边');
+   for(const text of ['不表演任何完整动作','极轻微、连续、均匀的呼吸','不要主动眨眼、转头','不要转头或重新摆姿势','第一帧与最后一帧','呼吸相位','循环接点速度和方向自然衔接','没有明显起始、停顿、结束或突然复位','呼吸之外保持近乎静止'])assert.ok(prompt.includes(text),text);
+   assert.ok(!prompt.includes('若原图不是正面，让宠物自然转头面向我'));
+   assert.ok(!prompt.includes('运动幅度适中'));
+   assert.match(petVideoPrompt(pet,age,'eat','木质窗边'),/动作在本段内自然完成/);
+  }
+ }
 });
