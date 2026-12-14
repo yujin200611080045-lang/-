@@ -51,10 +51,17 @@ test('standalone Render HTTP server actually routes the public health and browse
  try{
   const base='http://127.0.0.1:'+server.address().port;
   const health=await fetch(base+'/api/pet-video-download');
-  assert.equal(health.status,200);assert.deepEqual(await health.json(),{service:'pet-video-download',version:2,ready:true});
+  assert.equal(health.status,200);assert.deepEqual(await health.json(),{service:'pet-video-download',version:3,ready:true});
   const preflight=await fetch(base+'/api/pet-video-download',{method:'OPTIONS',headers:{Origin:ORIGIN,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'}});
   assert.equal(preflight.status,204);assert.equal(preflight.headers.get('access-control-allow-origin'),ORIGIN);
   const post=await fetch(base+'/api/pet-video-download',{method:'POST',headers:{Origin:ORIGIN,'Content-Type':'application/json'},body:JSON.stringify({url:'https://cdn.minimax.io/test.mp4',start:0,mode:'legacy'})});
   assert.equal(post.status,401);assert.equal(post.headers.get('access-control-allow-origin'),ORIGIN);
  }finally{await new Promise(resolve=>server.close(resolve))}
+});
+
+test('official Hailuo CDN is allowed but deceptive lookalike domains are rejected',async()=>{
+ const handler=createHandler(async(url,opts)=>url.endsWith('/session')?Response.json({id:'owner'}):new Response(new Uint8Array(10),{headers:{'content-type':'video/mp4','content-length':'10'}}));
+ const r=await invoke(handler,{url:'https://cdn.hailuoai.com/prod/video.mp4',start:0,mode:'authorized'});
+ assert.equal(r.status,206);
+ assert.equal((await invoke(handler,{url:'https://cdn.hailuoai.com.evil.test/prod/video.mp4',start:0,mode:'authorized'})).status,422);
 });

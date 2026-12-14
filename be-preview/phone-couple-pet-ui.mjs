@@ -1,5 +1,5 @@
 import {petVideoActions} from './phone-pet-video-prompts.mjs?v=7';
-import {mountPetVideos} from './phone-pet-video-ui.mjs?v=9';
+import {mountPetVideos} from './phone-pet-video-ui.mjs?v=10';
 import {adopt,adoptLocal,careContext,feed,finishJob,homePortraitPrompt,jobs,localModelRow,localPetModel,localPetModels,nextFeed,petHomePresets,petHomeScene,petHomeStyle,petHomeVersions,pets,portraitPrompt,previousPetHomeScene,reframePetHome,savePetHomeScene,savePortrait,selectPetHome,selectPetHomeVersion,stage,startJob} from './phone-couple-pets.mjs?v=4';
 // The living corner uses only one muted, locally saved idle clip. Freeze it off screen.
 function mountLivingClip(root,service,scope,pet,age,sceneKey,action='idle',onEnd){
@@ -102,9 +102,9 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    const shown=[age,1,0].find(k=>k<=age&&p.photos?.[k]);
    const sceneAge=homeMode?age:shown,sceneKey=homeMode?room?.key:undefined;
    const canPlay=!!(hero&&(homeMode?room:shown!==undefined));
-   let playbackVersion=0,quick=null;
+   let playbackVersion=0,quick=null,panelActive=!!videoState.open;
    const playSaved=(action='idle')=>{
-    if(!hero?.isConnected||!canPlay)return;
+    if(!hero?.isConnected||!canPlay||panelActive)return;
     disposeMedia();disposeMedia=()=>{};
     const serial=++playbackVersion;
     disposeMedia=mountLivingClip(hero,videoService,scopeKey,p,sceneAge,sceneKey,action,action==='idle'?null:()=>{if(hero.isConnected&&serial===playbackVersion)playSaved()});
@@ -119,14 +119,19 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
      const available=petVideoActions(sceneAge,p).filter(a=>a.id!=='idle'&&a.group!=='extra'&&keys.includes(videoService.taskKey(scopeKey,p.id,sceneAge,a.id,sceneKey)));
      quick?.remove();quick=null;
      if(!available.length)return;
-     quick=document.createElement('div');quick.className='bePetLiveActions';
+     quick=document.createElement('div');quick.className='bePetLiveActions';quick.hidden=panelActive;
      quick.innerHTML=available.map(a=>'<button type="button" data-pet-live-action="'+a.id+'" aria-pressed="false">'+esc(a.label)+'</button>').join('');
      hero.after(quick);
      for(const b of quick.querySelectorAll('button'))b.onclick=()=>{if(!busy)playSaved(b.dataset.petLiveAction)};
     }).catch(()=>{});
    };
    refreshMedia();
-   const videoRoot=document.createElement('div');videoRoot.className='bePetVideoRoot';body.append(videoRoot);disposeVideos=mountPetVideos(videoRoot,{pet:p,age,service:videoService,scope:scopeKey,esc,state:videoState,openSettings:openVideoSettings,context:homeMode?'home:'+style+':'+(room?.id||'missing'):'original',referenceForAge:a=>homeMode?petHomeScene(p,a,style):{photo:p.photos?.[a],key:null,label:'原场景'},onSaved:refreshMedia})}
+   const videoRoot=document.createElement('div');videoRoot.className='bePetVideoRoot';body.append(videoRoot);disposeVideos=mountPetVideos(videoRoot,{pet:p,age,service:videoService,scope:scopeKey,esc,state:videoState,openSettings:openVideoSettings,context:homeMode?'home:'+style+':'+(room?.id||'missing'):'original',referenceForAge:a=>homeMode?petHomeScene(p,a,style):{photo:p.photos?.[a],key:null,label:'原场景'},onSaved:refreshMedia,onPanelActive:open=>{
+    if(panelActive===open)return;
+    panelActive=open;if(quick)quick.hidden=open;
+    if(open){playbackVersion++;disposeMedia();disposeMedia=()=>{}}
+    else refreshMedia();
+   }})}
   const bind=(selector,callback)=>body.querySelector(selector)?.addEventListener('click',callback);
   body.querySelector('.bePetSelect select')?.addEventListener('change',e=>{selected=e.target.value;preview=null;homePreview=null;location='home';render()});
   bind('[data-pet-add]',()=>{draft={mode:'local',name:'',model:'shiba',species:'',features:'',homeStyle:'window'};preview=null;homePreview=null;render()});
@@ -230,7 +235,14 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
     catch(e){failedJobs.add(due.id);throw e}
    });
   },100);
-  else if(future.length)timer=setTimeout(()=>{if(root.isConnected&&!busy)render()},Math.min(Math.min(...future)-now+100,60000));
+  else if(future.length){
+   const refreshAtDue=()=>{
+    if(!root.isConnected)return;
+    if(busy||videoService?.busy()||videoState.open||root.querySelector('[data-pet-live-action][aria-pressed="true"]')){timer=setTimeout(refreshAtDue,3000);return}
+    render();
+   };
+   timer=setTimeout(refreshAtDue,Math.min(Math.max(100,Math.min(...future)-now+100),2147483647));
+  }
  }
  render();
  return ()=>{if(!busy&&root.isConnected)render()};

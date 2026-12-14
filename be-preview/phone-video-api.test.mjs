@@ -381,3 +381,50 @@ test('MiniMax official content endpoint can recover a paid clip despite CDN CORS
  assert.equal((await service.generate(task)).status,'completed');assert.equal(contents,1);assert.equal(posts,1);assert.equal(service.pending(),null);
  assert.equal((await service.get('pair','pet',0,'idle')).blob.size,3);
 });
+
+test('a partial or truncated direct result is never marked saved; resume retrieves original without generating again',async()=>{
+ let posts=0,attempt=0;
+ const {service,factory}=make({provider:'minimax',fetcher:async(u,o)=>{
+  if(o.method==='POST'){posts++;return json({task_id:'paid'})}
+  if(u.includes('/query/'))return json({task_id:'paid',status:'Success',file_id:'file'});
+  if(u.includes('/files/retrieve?'))return json({file:{download_url:'https://cdn.minimax.io/v.mp4'}});
+  if(u.includes('/files/retrieve_content'))return new Response('unavailable',{status:404});
+  if(attempt===0)return new Response('part',{status:206,headers:{'content-type':'video/mp4','content-range':'bytes 0-3/20'}});
+  if(attempt===1)return new Response('part',{headers:{'content-type':'video/mp4','content-length':'20'}});
+  return new Response('complete',{headers:{'content-type':'binary/octet-stream'}});
+ }});
+ await assert.rejects(service.generate(task),/部分/);
+ assert.equal(service.pending().status,'completed');assert.equal(await service.get('pair','pet',0,'idle'),undefined);
+ attempt=1;await assert.rejects(factory().resume(),/不完整/);
+ attempt=2;const reopened=factory();assert.equal((await reopened.resume()).status,'completed');
+ assert.equal((await reopened.get('pair','pet',0,'idle')).blob.type,'video/mp4');assert.equal(posts,1);
+});
+
+test('signed download retries only the interrupted chunk and reports completed bytes',async()=>{
+ const {downloadPetVideoInApp}=await import('./phone-video-api.mjs');
+ const CHUNK=2*1024*1024,total=CHUNK+9,starts=[],progress=[];
+ let failed=false;
+ const blob=await downloadPetVideoInApp('https://cdn.hailuoai.com/video.mp4',{
+  getToken:()=> 'session',mode:'legacy',wait:async()=>{},onProgress:(a,b)=>progress.push([a,b]),
+  fetcher:async(u,o)=>{
+   const {start}=JSON.parse(o.body);starts.push(start);
+   if(start===CHUNK&&!failed){failed=true;return Response.json({error:'temporary'},{status:503})}
+   const end=Math.min(total,start+CHUNK);
+   return new Response(new Uint8Array(end-start),{status:206,headers:{'content-type':'video/mp4','content-range':'bytes '+start+'-'+(end-1)+'/'+total}})
+  }
+ });
+ assert.deepEqual(starts,[0,CHUNK,CHUNK]);assert.deepEqual(progress,[[CHUNK,total],[total,total]]);assert.equal(blob.size,total);
+});
+
+test('local storage failure retains paid job and retry never resubmits',async()=>{
+ const storage=new Map(),clips=new Map();let posts=0,fail=true;
+ const service=createVideoService({accountId:'quota',storage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
+  clipStore:{get:async k=>clips.get(k),keys:async()=>[...clips.keys()],put:async(k,v)=>{if(fail)throw Object.assign(Error('quota'),{name:'QuotaExceededError'});clips.set(k,v)}},
+  fetcher:async(u,o)=>{if(o.method==='POST'){posts++;return json({id:'paid',status:'completed',url:'https://cdn.example/v.mp4'})}return video()}
+ });
+ service.save({enabled:true,provider:'dmx',url:'https://relay.example/v1',model:'model',key:'secret',seconds:'5',size:'720P',ratio:'1:1'});
+ await assert.rejects(service.generate(task),/存储空间不足/);
+ assert.equal(service.pending().status,'completed');assert.equal(clips.size,0);
+ fail=false;assert.equal((await service.resume()).status,'completed');
+ assert.equal(posts,1);assert.equal(clips.size,1);
+});

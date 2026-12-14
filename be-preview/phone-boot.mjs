@@ -8,11 +8,11 @@ import {createSnapshotPacker} from './phone-save-pack.mjs?v=4';
 import * as chatRepeat from './chat-repeat-guard.mjs?v=2';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=4';
 import {mountImageSettings} from './phone-image-settings.mjs?v=3';
-import {createVideoService,downloadPetVideoInApp} from './phone-video-api.mjs?v=11';
-import {mountVideoSettings} from './phone-video-settings.mjs?v=11';
+import {createVideoService,downloadPetVideoInApp} from './phone-video-api.mjs?v=12';
+import {mountVideoSettings} from './phone-video-settings.mjs?v=12';
 import * as coupleMeals from './phone-couple-meals.mjs?v=13';
 import * as couplePets from './phone-couple-pets.mjs?v=4';
-import {mountPets} from './phone-couple-pet-ui.mjs?v=11';
+import {mountPets} from './phone-couple-pet-ui.mjs?v=12';
 import * as coupleSpace from './phone-couple-space.mjs?v=8';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as floatingProfile from './phone-floating-profile.mjs?v=2';
@@ -83,7 +83,7 @@ try {
  refreshImageBridge=installMealImageBridge(window,imageService);
  window.__beImageService=imageService;
  window.__beMountImageSettings=mountImageSettings;
- const videoService=createVideoService({accountId:deviceIdentity,downloadProxy:url=>downloadPetVideoInApp(url,{getToken,mode})});
+ const videoService=createVideoService({accountId:deviceIdentity,downloadProxy:(url,options)=>downloadPetVideoInApp(url,{getToken,mode,...options})});
  window.__beVideoService=videoService;
  window.__beMountVideoSettings=mountVideoSettings;
  shell.textContent='正在读取存档…';
@@ -130,7 +130,7 @@ try {
   finally{pending--}
  }
  function busy(){
-  return backupBusy||dataPending>0||pending>0||window.__beModelTasks?.active()||window.__beAppBusy?.();
+  return backupBusy||dataPending>0||pending>0||videoService.busy()||window.__beModelTasks?.active()||window.__beAppBusy?.();
  }
  function schedule(delay=3000){
   if(upgradeInProgress||syncTooLarge)return;

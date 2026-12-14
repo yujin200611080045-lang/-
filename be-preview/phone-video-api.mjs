@@ -7,6 +7,8 @@ export const VIDEO_PROVIDERS={
  openai:{label:'OpenAI 兼容 · 视频中转',url:'',model:'',seconds:'4',size:'720x1280',ratio:'1:1'}
 };
 const safePhoto=s=>typeof s==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(s);
+const MAX_VIDEO_BYTES=32*1024*1024;
+const videoMime=type=>typeof type==='string'&&(type.startsWith('video/')||['application/octet-stream','binary/octet-stream'].includes(type.split(';')[0].trim()));
 const safeUrl=s=>{try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password?u:null}catch{return null}};
 const load=(s,k,f)=>{try{return JSON.parse(s.getItem(k))??f}catch{return f}};
 const taskKey=(scope,pet,age,action,sceneKey)=>JSON.stringify(sceneKey?[scope,pet,age,action,sceneKey]:[scope,pet,age,action]);
@@ -96,16 +98,54 @@ function parsed(data){
 }
 function vault(accountId){
  let opening;
- function db(){return opening??=new Promise((resolve,reject)=>{const req=indexedDB.open('be-pet-videos:'+accountId,1);req.onupgradeneeded=()=>req.result.createObjectStore('clips');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(Error('无法读取本地视频库'));req.onblocked=()=>reject(Error('本地视频库被占用'))})}
- async function run(mode,fn){const d=await db();return new Promise((resolve,reject)=>{const tx=d.transaction('clips',mode),req=fn(tx.objectStore('clips'));tx.oncomplete=()=>resolve(req.result);tx.onerror=tx.onabort=()=>reject(Error('本地视频保存失败，请检查设备空间'))})}
- return {keys:()=>run('readonly',s=>s.getAllKeys()),get:k=>run('readonly',s=>s.get(k)),put:(k,v)=>run('readwrite',s=>s.put(v,k))};
+ function db(){
+  if(!opening){
+   opening=new Promise((resolve,reject)=>{
+    const req=indexedDB.open('be-pet-videos:'+accountId,1);let blocked=false;
+    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('clips'))req.result.createObjectStore('clips')};
+    req.onsuccess=()=>{if(blocked){req.result.close();return}const d=req.result;d.onversionchange=()=>{d.close();opening=null};resolve(d)};
+    req.onerror=()=>reject(req.error||Error('无法读取本地视频库'));
+    req.onblocked=()=>{blocked=true;reject(Error('本地视频库被占用，请关闭其他小手机窗口后重试'))};
+   }).catch(e=>{opening=null;throw e});
+  }
+  return opening;
+ }
+ async function run(mode,fn){
+  const d=await db();
+  return new Promise((resolve,reject)=>{
+   let tx,req;try{tx=d.transaction('clips',mode);req=fn(tx.objectStore('clips'))}catch(e){try{tx?.abort()}catch{}reject(e);return}
+   tx.oncomplete=()=>resolve(req.result);
+   tx.onerror=tx.onabort=()=>reject((req.readyState==='done'?req.error:null)||tx.error||Error('本地视频库操作失败'));
+  });
+ }
+ async function put(k,v){
+  try{await run('readwrite',s=>s.put(v,k))}
+  catch(e){
+   if(!['DataCloneError','UnknownError','NotSupportedError'].includes(e.name))throw e;
+   // Some WebKit versions cannot persist Blob values reliably. Keep the binary
+   // bytes in the same store; never write video data into the main JSON save.
+   const {blob,...meta}=v;
+   const bytes=await blob.arrayBuffer();
+   await run('readwrite',s=>s.put({...meta,bytes,type:blob.type},k));
+  }
+ }
+ return {keys:()=>run('readonly',s=>s.getAllKeys()),get:async k=>{const v=await run('readonly',s=>s.get(k));if(v?.bytes){const {bytes,type,...meta}=v;return {...meta,blob:new Blob([bytes],{type})}}return v},put};
 }
-export async function downloadPetVideoInApp(url,{fetcher=fetch,getToken,mode,endpoint='https://be-pocket-music.onrender.com/api/pet-video-download',onProgress=()=>{}}={}){
+export async function downloadPetVideoInApp(url,{fetcher=fetch,getToken,mode,endpoint='https://be-pocket-music.onrender.com/api/pet-video-download',onProgress=()=>{},wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
  const token=getToken?.();if(!token)throw Error('请先登录小手机，再保存已生成的视频');
- const CHUNK=2*1024*1024,MAX=32*1024*1024,parts=[];let start=0,total,type;
+ const CHUNK=2*1024*1024,MAX=MAX_VIDEO_BYTES,parts=[];let start=0,total,type;
  while(total===undefined||start<total){
-  let r;try{r=await fetcher(endpoint,{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({url,start,mode}),signal:AbortSignal.timeout(100000)})}catch{throw Error('视频下载服务连接失败或正在启动，请稍后点击重新保存')}
-  if(!r.ok){const data=await r.json().catch(()=>null);throw Error(data?.error||'小手机下载服务返回 HTTP '+r.status)}
+  let r;
+  // A transient download failure must not discard already fetched chunks or
+  // submit a new generation task. Retry this read-only range once.
+  for(let attempt=0;attempt<2;attempt++){
+   try{r=await fetcher(endpoint,{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({url,start,mode}),signal:AbortSignal.timeout(100000)})}
+   catch{if(attempt===0){await wait(1200);continue}throw Error('视频下载服务连接失败或正在启动，请稍后点击重新保存')}
+   if(r.ok)break;
+   const data=await r.json().catch(()=>null);
+   if(attempt===0&&[429,500,502,503,504].includes(r.status)){await wait(1200);continue}
+   throw Error(data?.error||'小手机下载服务返回 HTTP '+r.status);
+  }
   const range=r.headers.get('content-range')?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
   if(r.status!==206||!range||+range[1]!==start||+range[3]>MAX||+range[3]<1||+range[2]<start||+range[2]>=+range[3]||(+range[2]-start+1>CHUNK&&!(start===0&&+range[2]+1===+range[3]))||(total!==undefined&&total!==+range[3]))throw Error('视频分段校验失败，请重新保存');
   total=+range[3];const end=+range[2];if(end+1<total&&end-start+1!==CHUNK)throw Error('视频分段不完整');
@@ -116,7 +156,8 @@ export async function downloadPetVideoInApp(url,{fetcher=fetch,getToken,mode,end
 }
 export function createVideoService({accountId,storage=localStorage,fetcher=fetch,clipStore=vault(accountId),downloadProxy,wait=ms=>new Promise(r=>setTimeout(r,ms)),polls=12}={}){
  const configKey='be-video-config:'+accountId,jobKey='be-video-task:'+accountId,appearanceKey='be-pet-hand-appearance:'+accountId;
- let running=false;
+ let running=false,progressText='';
+ const progress=message=>{progressText=message};
  const getConfig=()=>({...DEFAULT,...load(storage,configKey,{})});
  const pending=()=>load(storage,jobKey,null);
  const getHandAppearance=()=>normalizePetHandAppearance(load(storage,appearanceKey,null));
@@ -141,6 +182,7 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
   let url=result.url||job.resultUrl;
   const fileId=result.fileId||job.fileId,endpoint=paths(c);
   let metadataError;
+  progress('正在取回已生成的原视频…');
   if(c.provider==='minimax'&&fileId){
    // Refresh the result address; a previously generated file can also be retrieved
    // directly by ID through MiniMax's authenticated file-content endpoint.
@@ -153,38 +195,50 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
   }
   if(url&&!safeUrl(url))throw Error('视频地址不安全');
   const readVideo=async(res)=>{
+   const range=res.headers.get('content-range');
+   if(res.status===206||range)throw Error('视频源仅返回部分文件，需要完整下载');
+   const length=Number(res.headers.get('content-length'));
+   if(length>MAX_VIDEO_BYTES)throw Error('视频超过 32 MB 本机保存限制');
    const blob=await res.blob();
-   if(!blob.size||(!blob.type.startsWith('video/')&&blob.type!=='application/octet-stream'))throw Error('接口返回的不是视频文件');
+   if(!blob.size||!videoMime(blob.type))throw Error('接口返回的不是视频文件');
+   if(blob.size>MAX_VIDEO_BYTES)throw Error('视频超过 32 MB 本机保存限制');
+   if(length>0&&!res.headers.get('content-encoding')&&blob.size!==length)throw Error('视频下载不完整');
    return blob;
   };
   let blob,downloadError;
   if(url||endpoint.content){
+   progress('正在直接下载原视频…');
    try{blob=await readVideo(await request(url||endpoint.content(job.id),url?{}:{key:c.key}))}
    catch(e){downloadError=e}
   }
   if(!blob&&c.provider==='minimax'&&fileId){
    // GET only, with the key sent solely to the original configured MiniMax API.
    // request() rejects redirects carrying credentials; never send the key to a CDN.
+   progress('正在通过服务商文件接口取回原视频…');
    try{blob=await readVideo(await request(endpoint.retrieveContent(fileId),{key:c.key}))}catch(e){downloadError=downloadError||e}
   }
   if(!blob&&c.provider==='minimax'&&url&&downloadProxy){
    // Only retrieve the existing signed result; this never submits a generation job.
-   blob=await downloadProxy(url);
+   progress('正在通过小手机下载服务取回原视频…');
+   blob=await downloadProxy(url,{onProgress:(done,total)=>progress('正在下载已生成的视频 · '+Math.floor(done/total*100)+'%')});
   }
   if(!blob)throw downloadError||metadataError||Error('生成完成，但没有可下载的视频地址');
   return saveClip(job,blob);
  }
  async function saveClip(job,blob){
-  if(!blob.size||(!blob.type.startsWith('video/')&&blob.type!=='application/octet-stream'))throw Error('请选择有效的视频文件');
-  if(blob.type==='application/octet-stream')blob=new Blob([blob],{type:'video/mp4'});
-  await clipStore.put(job.clipKey,{blob,prompt:job.prompt,createdAt:Date.now(),model:job.model,loop:job.loop});
+  if(!blob.size||!videoMime(blob.type))throw Error('请选择有效的视频文件');
+  if(blob.size>MAX_VIDEO_BYTES)throw Error('视频超过 32 MB 本机保存限制');
+  progress('下载完成，正在写入本机视频库…');
+  if(!blob.type.startsWith('video/'))blob=new Blob([blob],{type:'video/mp4'});
+  try{await clipStore.put(job.clipKey,{blob,prompt:job.prompt,createdAt:Date.now(),model:job.model,loop:job.loop})}
+  catch(e){throw Error(e.name==='QuotaExceededError'?'设备存储空间不足，原任务已保留；释放空间后重新保存':'本机视频库写入失败，请重新打开小手机后重试保存原任务')}
   writeJob(null);
   return {status:'completed'};
  }
  async function check(job,c,first){
   let result=first;
   for(let n=0;n<polls;n++){
-   if(!result){result=parsed(await json(paths(c).query(job.id),{key:c.key}));if(result.id&&result.id!==job.id)throw Error('查询返回的任务编号不匹配')}
+   if(!result){progress('正在查询服务商任务状态…');result=parsed(await json(paths(c).query(job.id),{key:c.key}));if(result.id&&result.id!==job.id)throw Error('查询返回的任务编号不匹配')}
    if(result.failed){writeJob(null);throw Error('视频生成失败（'+result.status+'），没有覆盖旧视频')}
    if(result.done){
     job={...job,status:'completed',fileId:result.fileId||job.fileId||null,resultUrl:result.url||job.resultUrl||null};writeJob(job);
@@ -197,11 +251,11 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
  }
  async function exclusive(fn){
   if(running)throw Error('已有视频任务正在处理');
-  running=true;
+  running=true;progressText='处理中…';
   try{
    if(globalThis.navigator?.locks?.request)return await navigator.locks.request('be-pet-video:'+accountId,{ifAvailable:true},lock=>{if(!lock)throw Error('另一个页面正在处理视频任务');return fn()});
    return await fn();
-  }finally{running=false}
+  }finally{running=false;progressText=''}
  }
  async function generate({scope,petId,age,action,photo,prompt,loop=false,sceneKey,sceneLabel}){
   return exclusive(async()=>{
@@ -209,7 +263,7 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
    const c=getConfig();validate(c);
    if(!scope||!petId||![0,1,2].includes(age)||!action||!safePhoto(photo)||!String(prompt||'').trim())throw Error('缺少已确认的成长照片或动作提示词');
    let job={clipKey:taskKey(scope,petId,age,action,sceneKey),scope,petId,age,action,...(sceneKey?{sceneKey,sceneLabel}:{}),prompt:String(prompt).trim(),loop,provider:c.provider,url:c.url,model:c.model,status:'submitting',createdAt:Date.now()};
-   const body=requestBody(c,photo,job.prompt,loop);writeJob(job);
+   const body=requestBody(c,photo,job.prompt,loop);writeJob(job);progress('正在提交视频生成任务…');
    let result;
    try{result=parsed(await json(paths(c).submit,{method:'POST',key:c.key,...body}))}
    catch(e){if([400,401,403,404,405,413,415,422].includes(e.http)||(c.provider==='minimax'&&['1002','1004','1008','1026','2013','2049'].includes(e.providerCode)))writeJob(null);else writeJob({...job,status:'unconfirmed'});throw e}
@@ -232,5 +286,5 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
  })}
  async function importResult(blob){return exclusive(async()=>{const job=pending();if(job?.status!=='completed')throw Error('只有已完成的任务才能导入视频');return saveClip(job,blob)})}
  function abandon(){return exclusive(async()=>writeJob(null))}
- return {getConfig,save,getHandAppearance,saveHandAppearance,ready,readiness,pending,busy:()=>running,generate,resume,recover,abandon,importResult,keys:()=>clipStore.keys(),get:(scope,petId,age,action,sceneKey)=>clipStore.get(taskKey(scope,petId,age,action,sceneKey)),taskKey};
+ return {getConfig,save,getHandAppearance,saveHandAppearance,ready,readiness,pending,busy:()=>running,progress:()=>progressText,generate,resume,recover,abandon,importResult,keys:()=>clipStore.keys(),get:(scope,petId,age,action,sceneKey)=>clipStore.get(taskKey(scope,petId,age,action,sceneKey)),taskKey};
 }

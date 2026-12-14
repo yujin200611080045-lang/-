@@ -17,7 +17,7 @@ function mediaUrl(raw){
  let u;try{u=new URL(raw)}catch{throw fail('视频地址无效')}
  const h=u.hostname.toLowerCase();
  // Only vendor-controlled media delivery domains; never arbitrary cloud buckets or URLs.
- const trusted=['filecdn.minimax.chat','filecdn.minimax.cn','filecdn.minimax.io','cdn.minimax.chat','cdn.minimax.cn','cdn.minimax.io','cdn.minimaxi.com'].some(d=>h===d||h.endsWith('.'+d));
+ const trusted=['filecdn.minimax.chat','filecdn.minimax.cn','filecdn.minimax.io','filecdn.minimaxi.com','cdn.hailuoai.com','cdn.minimax.chat','cdn.minimax.cn','cdn.minimax.io','cdn.minimaxi.com'].some(d=>h===d||h.endsWith('.'+d));
  if(u.protocol!=='https:'||u.port||u.username||u.password||u.hash||!trusted)throw fail('暂不支持此视频下载域名：'+h.slice(0,160),422);
  return u;
 }
@@ -73,10 +73,10 @@ function createHandler(fetcher=fetch){return async(req,res)=>{
  }
  let admitted=false;
  try{
-  if(req.method==='GET'&&!origin)return res.status(200).json({service:'pet-video-download',version:2,ready:true});
+  if(req.method==='GET'&&!origin)return res.status(200).json({service:'pet-video-download',version:3,ready:true});
   if(origin!==PHONE_ORIGIN)throw fail('仅允许小手机网页使用视频下载服务',403);
   if(req.method==='OPTIONS')return res.status(204).end();
-  if(req.method==='GET')return res.status(200).json({service:'pet-video-download',version:2,ready:true});
+  if(req.method==='GET')return res.status(200).json({service:'pet-video-download',version:3,ready:true});
   if(req.method!=='POST')throw fail('仅支持 POST',405);
   const body=await readBody(req);
   if(!body||!Number.isSafeInteger(body.start)||body.start<0||body.start>=MAX||body.start%CHUNK)throw fail('视频分段参数无效');
