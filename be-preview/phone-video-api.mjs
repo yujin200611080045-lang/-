@@ -1,0 +1,140 @@
+const DEFAULT={enabled:false,provider:'dmx',url:'https://www.dmxapi.cn/v1',key:'',model:'agnes-video-2.5',seconds:'5',size:'720P',ratio:'1:1'};
+export const VIDEO_PROVIDERS={
+ dmx:{label:'DMXAPI · Agnes 首尾帧',url:'https://www.dmxapi.cn/v1',model:'agnes-video-2.5',seconds:'5',size:'720P',ratio:'1:1'},
+ dashscope:{label:'阿里云百炼 · 万相图生视频',url:'',model:'wan2.2-i2v-flash',seconds:'5',size:'480P',ratio:'1:1'},
+ openai:{label:'OpenAI 兼容 · 视频中转',url:'',model:'',seconds:'4',size:'720x1280',ratio:'1:1'}
+};
+const safePhoto=s=>typeof s==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(s);
+const safeUrl=s=>{try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password?u:null}catch{return null}};
+const load=(s,k,f)=>{try{return JSON.parse(s.getItem(k))??f}catch{return f}};
+const taskKey=(scope,pet,age,action)=>JSON.stringify([scope,pet,age,action]);
+function normalize(c){
+ const provider=Object.hasOwn(VIDEO_PROVIDERS,c.provider)?c.provider:'dmx';
+ const url=String(c.url||'').trim().replace(/\/+$/,'');
+ if(url&&(!safeUrl(url)||new URL(url).search||new URL(url).hash))throw Error('请输入不含查询参数的 HTTPS API Base URL');
+ return {enabled:!!c.enabled,provider,url,key:String(c.key||'').trim(),model:String(c.model||'').trim(),seconds:String(c.seconds||'5').trim(),size:String(c.size||'720P').trim(),ratio:String(c.ratio||'1:1').trim()};
+}
+function validate(c){
+ if(!c.enabled||!c.url||!c.key||!c.model)throw Error('请先启用并保存视频生成接口');
+ if(!/^\d+$/.test(c.seconds)||+c.seconds<1||+c.seconds>30)throw Error('时长需为 1–30 秒的整数');
+ if(c.provider==='dmx'&&(+c.seconds<4||+c.seconds>12||!['720P','1080P','1K','2K'].includes(c.size)||!['21:9','16:9','4:3','1:1','3:4','9:16'].includes(c.ratio)))throw Error('Agnes 支持 4–12 秒及 720P/1080P/1K/2K');
+ if(c.provider==='dashscope'&&!['480P','720P','1080P'].includes(c.size))throw Error('万相分辨率请填 480P、720P 或 1080P（以模型支持为准）');
+ if(c.provider==='openai'&&!/^\d+x\d+$/.test(c.size))throw Error('兼容接口尺寸请填写如 720x1280');
+}
+function paths(c){
+ if(c.provider==='dashscope'){
+  const prefix=c.url.replace(/\/(?:api\/)?v1(?:\/services\/aigc\/video-generation\/video-synthesis)?$/,'')+'/api/v1';
+  return {submit:prefix+'/services/aigc/video-generation/video-synthesis',query:id=>prefix+'/tasks/'+encodeURIComponent(id)};
+ }
+ const prefix=c.url.replace(/\/videos$/,'').replace(/\/v1$/,'')+'/v1/videos';
+ return {submit:prefix,query:id=>prefix+'/'+encodeURIComponent(id),content:id=>prefix+'/'+encodeURIComponent(id)+'/content'};
+}
+function photoBlob(photo){
+ const [head,data]=photo.split(',');return new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:head.slice(5,-7)});
+}
+function requestBody(c,photo,prompt,loop){
+ if(c.provider==='openai'){
+  const body=new FormData(),blob=photoBlob(photo);
+  body.append('model',c.model);body.append('prompt',prompt);body.append('seconds',c.seconds);body.append('size',c.size);
+  body.append('input_reference',blob,'reference.'+(blob.type==='image/jpeg'?'jpg':blob.type.split('/')[1]));
+  return {body,headers:{}};
+ }
+ if(c.provider==='dashscope')return {body:JSON.stringify({model:c.model,input:{prompt,img_url:photo},parameters:{resolution:c.size,duration:+c.seconds,prompt_extend:false}}),headers:{'Content-Type':'application/json','X-DashScope-Async':'enable'}};
+ return {body:JSON.stringify({model:c.model,prompt,mode:'keyframe',seconds:c.seconds,size:c.size,aspect_ratio:c.ratio,first_frame:photo,...(loop?{last_frame:photo}:{})}),headers:{'Content-Type':'application/json'}};
+}
+function parsed(data){
+ const v=data?.output||data?.data||data?.result||data;
+ const id=v?.task_id||data?.task_id||v?.id||data?.id;
+ const status=String(v?.task_status||v?.status||data?.status||'').toLowerCase();
+ const url=[v?.video_url,v?.url,v?.video?.url,v?.result?.url,v?.result?.video_url,v?.data?.url,v?.videos?.[0]?.url,v?.[0]?.url,data?.video_url,data?.url,data?.result?.video_url,data?.result?.url,data?.data?.[0]?.url].find(x=>typeof x==='string'&&safeUrl(x));
+ return {id:typeof id==='string'&&id?id:null,status,url,done:!!url||['completed','succeeded','success','finished'].includes(status),failed:['failed','canceled','cancelled','incomplete','error'].includes(status)};
+}
+function vault(accountId){
+ let opening;
+ function db(){return opening??=new Promise((resolve,reject)=>{const req=indexedDB.open('be-pet-videos:'+accountId,1);req.onupgradeneeded=()=>req.result.createObjectStore('clips');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(Error('无法读取本地视频库'));req.onblocked=()=>reject(Error('本地视频库被占用'))})}
+ async function run(mode,fn){const d=await db();return new Promise((resolve,reject)=>{const tx=d.transaction('clips',mode),req=fn(tx.objectStore('clips'));tx.oncomplete=()=>resolve(req.result);tx.onerror=tx.onabort=()=>reject(Error('本地视频保存失败，请检查设备空间'))})}
+ return {keys:()=>run('readonly',s=>s.getAllKeys()),get:k=>run('readonly',s=>s.get(k)),put:(k,v)=>run('readwrite',s=>s.put(v,k))};
+}
+export function createVideoService({accountId,storage=localStorage,fetcher=fetch,clipStore=vault(accountId),wait=ms=>new Promise(r=>setTimeout(r,ms)),polls=12}={}){
+ const configKey='be-video-config:'+accountId,jobKey='be-video-task:'+accountId;
+ let running=false;
+ const getConfig=()=>({...DEFAULT,...load(storage,configKey,{})});
+ const pending=()=>load(storage,jobKey,null);
+ const writeJob=job=>job?storage.setItem(jobKey,JSON.stringify(job)):storage.removeItem(jobKey);
+ function save(c){if(running||pending())throw Error('请先完成或核对当前视频任务再修改接口');const next=normalize(c);if(next.enabled)validate(next);storage.setItem(configKey,JSON.stringify(next));return next}
+ function ready(){try{validate(getConfig());return true}catch{return false}}
+ async function request(url,{key,method='GET',headers={},body}={}){
+  let res;try{res=await fetcher(url,{method,headers:{...headers,...(key?{Authorization:'Bearer '+key}:{})},body,credentials:'omit',redirect:key?'error':'follow',signal:AbortSignal.timeout(90000)})}catch{throw Error('网络或跨域请求失败，请检查接口地址与 CORS 支持；未自动重试生成')}
+  if(!res.ok){const e=Error('视频接口返回 HTTP '+res.status);e.http=res.status;throw e}return res;
+ }
+ async function json(url,opts){const r=await request(url,opts);try{return await r.json()}catch{throw Error('接口没有返回有效的 JSON')}}
+ async function download(job,c,result){
+  const url=result.url||job.resultUrl;
+  if(url&&!safeUrl(url))throw Error('视频地址不安全');
+  const content=paths(c).content;
+  if(!url&&!content)throw Error('生成完成，但接口没有返回可下载的视频地址');
+  const res=await request(url||content(job.id),url?{}:{key:c.key});
+  const blob=await res.blob();
+  if(!blob.size||(!blob.type.startsWith('video/')&&blob.type!=='application/octet-stream'))throw Error('接口返回的不是视频文件');
+  return saveClip(job,blob);
+ }
+ async function saveClip(job,blob){
+  if(!blob.size||(!blob.type.startsWith('video/')&&blob.type!=='application/octet-stream'))throw Error('请选择有效的视频文件');
+  if(blob.type==='application/octet-stream')blob=new Blob([blob],{type:'video/mp4'});
+  await clipStore.put(job.clipKey,{blob,prompt:job.prompt,createdAt:Date.now(),model:job.model,loop:job.loop});
+  writeJob(null);
+  return {status:'completed'};
+ }
+ async function check(job,c,first){
+  let result=first;
+  for(let n=0;n<polls;n++){
+   if(!result){result=parsed(await json(paths(c).query(job.id),{key:c.key}));if(result.id&&result.id!==job.id)throw Error('查询返回的任务编号不匹配')}
+   if(result.failed){writeJob(null);throw Error('视频生成失败（'+result.status+'），没有覆盖旧视频')}
+   if(result.done){
+    job={...job,status:'completed',resultUrl:result.url||job.resultUrl||null};writeJob(job);
+    return download(job,c,result);
+   }
+   job={...job,status:result.status||'queued'};writeJob(job);
+   if(n+1<polls)await wait(7500);result=null;
+  }
+  return {status:'pending'};
+ }
+ async function exclusive(fn){
+  if(running)throw Error('已有视频任务正在处理');
+  running=true;
+  try{
+   if(globalThis.navigator?.locks?.request)return await navigator.locks.request('be-pet-video:'+accountId,{ifAvailable:true},lock=>{if(!lock)throw Error('另一个页面正在处理视频任务');return fn()});
+   return await fn();
+  }finally{running=false}
+ }
+ async function generate({scope,petId,age,action,photo,prompt,loop=false}){
+  return exclusive(async()=>{
+   if(pending())throw Error('请先查询或核对上一段视频任务');
+   const c=getConfig();validate(c);
+   if(!scope||!petId||![0,1,2].includes(age)||!action||!safePhoto(photo)||!String(prompt||'').trim())throw Error('缺少已确认的成长照片或动作提示词');
+   let job={clipKey:taskKey(scope,petId,age,action),scope,petId,age,action,prompt:String(prompt).trim(),loop,provider:c.provider,url:c.url,model:c.model,status:'submitting',createdAt:Date.now()};
+   const body=requestBody(c,photo,job.prompt,loop);writeJob(job);
+   let result;
+   try{result=parsed(await json(paths(c).submit,{method:'POST',key:c.key,...body}))}
+   catch(e){if([400,401,403,404,405,413,415,422].includes(e.http))writeJob(null);else writeJob({...job,status:'unconfirmed'});throw e}
+   if(result.failed){writeJob(null);throw Error('视频接口拒绝了任务')}
+   if(!result.id&&!result.url){writeJob({...job,status:'unconfirmed'});throw Error('没有收到任务编号。请先在服务商后台核对是否已扣费，勿重复提交。')}
+   job={...job,id:result.id,status:result.status||'queued',resultUrl:result.url||null};writeJob(job);
+   return check(job,c,result);
+  });
+ }
+ async function resume(){return exclusive(async()=>{
+  const job=pending();if(!job)throw Error('没有待查询的任务');
+  if(!job.id&&!job.resultUrl)throw Error('任务编号未知，请在服务商后台核对后再处理');
+  const c=getConfig();validate(c);if(c.provider!==job.provider||c.url!==job.url||c.model!==job.model)throw Error('请使用发起任务时的接口配置');
+  if(job.status==='completed')return download(job,c,{url:job.resultUrl});
+  return check(job,c);
+ })}
+ async function recover(id){return exclusive(async()=>{
+  const job=pending();if(!job||job.id)throw Error('当前没有待补录的任务');if(!id||!String(id).trim())throw Error('请输入服务商任务编号');
+  writeJob({...job,id:String(id).trim(),status:'queued'});
+ })}
+ async function importResult(blob){return exclusive(async()=>{const job=pending();if(job?.status!=='completed')throw Error('只有已完成的任务才能导入视频');return saveClip(job,blob)})}
+ function abandon(){return exclusive(async()=>writeJob(null))}
+ return {getConfig,save,ready,pending,busy:()=>running,generate,resume,recover,abandon,importResult,keys:()=>clipStore.keys(),get:(scope,petId,age,action)=>clipStore.get(taskKey(scope,petId,age,action)),taskKey};
+}
