@@ -15,11 +15,45 @@ export function portraitPrompt(p,age){
  const identity=JSON.stringify({species:p.species,features:p.features});
  return '写实动物摄影，一只'+stages[age]+'阶段的宠物，物种与辨识特征以这组资料为准 '+identity+'。呈现符合该物种的解剖和该阶段的自然比例，置于适合它的栖息环境中，呈现真实皮毛、鳞片、羽毛或皮肤。自然光，画面只出现这一只动物，脸部或最有辨识度的部位清楚可见，无文字。'+(age>0?'参考照片中的动物是同一个个体。保留脸部结构和辨识点、眼色、花纹位置与朝向、独特缺口及左右不对称特征。只改变符合生长阶段的体型、年龄比例和发育成熟度。':'');
 }
+// Home presets are deliberately a stable photographic set, separate from
+// identity portraits and previously generated clips.
+export const petHomePresets=Object.freeze({
+ window:Object.freeze({label:'木质窗边',detail:'浅木地板 · 亚麻软垫',prompt:'日系清爽木质室内，浅橡木地板、左侧一扇宽窗和白色薄纱帘，暖米色亚麻宠物软垫靠墙，右侧摆浅色水碗和小食盆，旁边一个简单布玩具。柔和的自然日光。'}),
+ cream:Object.freeze({label:'奶油客厅',detail:'米白沙发 · 绒面地毯',prompt:'奶油色极简客厅，低矮的米白色布艺沙发在背景，浅木地板，燕麦色短绒圆地毯，右后方有奶白宠物窝和两个素色陶瓷碗，少量柔和色彩。'}),
+ greenhouse:Object.freeze({label:'玻璃花房',detail:'阳光玻璃窗 · 深绿植物',prompt:'舒适的室内玻璃阳光房，不是室外草地。浅色木地板，后方大片玻璃窗，窗外可见树影，边缘几盆对该物种安全且不可触及的绿植，米白软垫、简单水碗和食盆。柔和散射日光。'}),
+ bedroom:Object.freeze({label:'暖灯卧室',detail:'原木床边 · 暖色小灯',prompt:'安静舒适的卧室，原木矮床、白色棉麻床品在远处，淡米色地毯，床旁固定的柔软宠物窝与食盆水碗，背景床头小灯提供柔和暖光。'})
+});
+export const petHomeStyle=p=>Object.hasOwn(petHomePresets,p?.home?.style)?p.home.style:'window';
+export function petHomeScene(p,age,style=petHomeStyle(p)){
+ if(![0,1,2].includes(age)||!Object.hasOwn(petHomePresets,style))return null;
+ const scene=p?.home?.scenes?.[style]?.[age];
+ const photo=scene?.source==='portrait'?p?.photos?.[age]:scene?.photo;
+ if(!scene?.id||typeof scene.id!=='string'||!allowedPhoto(photo))return null;
+ return {id:scene.id,photo,style,label:petHomePresets[style].label,key:'home:'+style+':'+scene.id};
+}
+export function previousPetHomeScene(p,age,style=petHomeStyle(p)){
+ for(let a=age-1;a>=0;a--){const scene=petHomeScene(p,a,style);if(scene)return scene}
+ return null;
+}
+export function homePortraitPrompt(p,age,style,{newPet=false,growth=false,keepRoom=false}={}){
+ if(!Object.hasOwn(petHomePresets,style)||![0,1,2].includes(age))throw Error('请选择有效的居家风格和成长阶段');
+ const identity=JSON.stringify({species:p.species,features:p.features});
+ return '真实手机生活摄影，单只'+stages[age]+'阶段宠物，身份资料 '+identity+'。'+
+  (newPet?'自然呈现该物种和年龄的外貌。':growth?'严格保留同一个体的脸、眼色、花纹位置与左右方向、独特辨识点，只自然改变到指定成长阶段的体型比例。':'严格保留参考图同一只动物的脸、眼色、花纹位置与左右方向、体型与年龄，不改外貌。')+
+  ' 居家环境：'+petHomePresets[style].prompt+
+  (keepRoom?' 参考图的房间是固定居所，保持原窗口、墙面、家具位置、地毯、宠物用品、灯光方向和镜头构图，不重新装修。':' 只把动物放入上述固定的室内布置，不能保留原图的室外草地等背景。')+
+  ' 按照该物种的真实生活需求合理调整专用设施；爬行动物、鸟类、水生动物等使用适宜的安全栖息箱、笼舍或水族箱，放置在同一室内，不能将它们当狗猫饲养。自然视角，固定机位，适中距离，适合后续动作视频；完整展示该动物的身体和周围生活空间，食物或设施不遮挡辨识部位。只出现一只宠物，不出现人、手、文字、水印。';
+}
+function homeWithScene(p,style,age,scene){
+ const home=p.home||{},scenes=home.scenes||{};
+ return {...p,home:{...home,style,scenes:{...scenes,[style]:{...(scenes[style]||{}),[age]:scene}}}};
+}
 export function adopt(s,input,photo,id,now){
  const name=input.name.trim().slice(0,24),species=input.species.trim().slice(0,60),features=input.features.trim().slice(0,240);
  if(s?.status!=='active'||!name||!species||!features||!id||!allowedPhoto(photo)||pets(s).some(p=>p.id===id))return null;
  const pet={id,name,species,features,photos:{0:photo},adoptedAt:now,coins:0,feeds:{user:{count:0,at:0},assistant:{count:0,at:0}},log:[]};
- return {...s,pets:[...pets(s),pet]};
+ const withHome=Object.hasOwn(petHomePresets,input.homeStyle)?homeWithScene(pet,input.homeStyle,0,{id:'portrait-0',source:'portrait'}):pet;
+ return {...s,pets:[...pets(s),withHome]};
 }
 // Only models actually bundled with the app are offered. Keep appearance
 // immutable for this individual; growth never needs an image or video request.
@@ -63,9 +97,23 @@ export function feed(s,id,actor,now){
   return {...p,feeds,log:line(p,{at:now,actor,kind:'feed'})};
  });
 }
-export function savePortrait(s,id,age,photo){
+export function savePortrait(s,id,age,photo,homeStyle){
  if(![1,2].includes(age)||!allowedPhoto(photo))return null;
- return update(s,id,p=>stage(p)<age||p.photos[age]?null:{...p,photos:{...p.photos,[age]:photo}});
+ return update(s,id,p=>{
+  if(stage(p)<age||p.photos[age])return null;
+  const next={...p,photos:{...p.photos,[age]:photo}};
+  if(homeStyle===petHomeStyle(p)&&Object.hasOwn(petHomePresets,homeStyle)&&!localPetModel(p)&&!petHomeScene(p,age,homeStyle))
+   return homeWithScene(next,homeStyle,age,{id:'portrait-'+age,source:'portrait'});
+  return next;
+ });
+}
+export function selectPetHome(s,id,style){
+ if(!Object.hasOwn(petHomePresets,style))return null;
+ return update(s,id,p=>localPetModel(p)?null:{...p,home:{...(p.home||{}),style}});
+}
+export function savePetHomeScene(s,id,style,age,photo,sceneId){
+ if(!Object.hasOwn(petHomePresets,style)||![0,1,2].includes(age)||!allowedPhoto(photo)||typeof sceneId!=='string'||!sceneId)return null;
+ return update(s,id,p=>localPetModel(p)||petHomeStyle(p)!==style||stage(p)!==age||!allowedPhoto(p.photos?.[age])||petHomeScene(p,age,style)?null:homeWithScene(p,style,age,{id:sceneId,photo}));
 }
 export function startJob(s,id,jobId,now){
  const job=jobs.find(x=>x.id===jobId);
@@ -80,11 +128,11 @@ export function finishJob(s,id,now){
  });
 }
 export function careContext(s,now=Date.now()){
- return pets(s).map(p=>({id:p.id,name:p.name,species:p.species,stage:stages[stage(p)],canRoleFeed:stage(p)<2&&p.feeds.assistant.count<=p.feeds.user.count&&now>=nextFeed(p,'assistant'),lastRoleFeed:p.feeds.assistant.at||null,lastUserFeed:p.feeds.user.at||null}));
+ return pets(s).map(p=>({id:p.id,name:p.name,species:p.species,stage:stages[stage(p)],canRoleFeed:stage(p)<2&&p.feeds.assistant.count<=p.feeds.user.count&&now>=nextFeed(p,'assistant'),lastRoleFeed:p.feeds.assistant.at||null,lastUserFeed:p.feeds.user.at||null,...(petHomeScene(p,stage(p))?{home:petHomePresets[petHomeStyle(p)].label}:{})}));
 }
 export function petMemory(s){
  return pets(s).flatMap(p=>[
-  {id:'pet:'+p.id,text:'双方领养了'+p.species+'「'+p.name+'」，辨识特征为'+p.features+'，目前是'+stages[stage(p)]+'。',time:new Date(p.adoptedAt).toISOString(),kind:'subjective',basis:'情侣空间宠物档案'},
+  {id:'pet:'+p.id,text:'双方领养了'+p.species+'「'+p.name+'」，辨识特征为'+p.features+'，目前是'+stages[stage(p)]+'。'+(petHomeScene(p,stage(p))?'目前的居家布置为'+petHomePresets[petHomeStyle(p)].label+'。':''),time:new Date(p.adoptedAt).toISOString(),kind:'subjective',basis:'情侣空间宠物档案'},
   ...p.log.slice(-4).map(e=>({id:'pet:'+p.id+':'+e.at+':'+(e.actor||e.kind),text:e.kind==='feed'?(e.actor==='user'?'对方':'本人')+'喂养了'+p.name:p.name+'完成'+e.label+'，获得'+e.coins+'金币。',time:new Date(e.at).toISOString(),kind:'subjective',basis:'情侣空间宠物照料记录'}))
  ]);
 }

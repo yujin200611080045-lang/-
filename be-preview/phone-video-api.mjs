@@ -8,7 +8,7 @@ export const VIDEO_PROVIDERS={
 const safePhoto=s=>typeof s==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(s);
 const safeUrl=s=>{try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password?u:null}catch{return null}};
 const load=(s,k,f)=>{try{return JSON.parse(s.getItem(k))??f}catch{return f}};
-const taskKey=(scope,pet,age,action)=>JSON.stringify([scope,pet,age,action]);
+const taskKey=(scope,pet,age,action,sceneKey)=>JSON.stringify(sceneKey?[scope,pet,age,action,sceneKey]:[scope,pet,age,action]);
 function cleanProviderText(value,key){
  if(typeof value!=='string'&&typeof value!=='number')return '';
  let text=String(value);
@@ -162,12 +162,12 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
    return await fn();
   }finally{running=false}
  }
- async function generate({scope,petId,age,action,photo,prompt,loop=false}){
+ async function generate({scope,petId,age,action,photo,prompt,loop=false,sceneKey,sceneLabel}){
   return exclusive(async()=>{
    if(pending())throw Error('请先查询或核对上一段视频任务');
    const c=getConfig();validate(c);
    if(!scope||!petId||![0,1,2].includes(age)||!action||!safePhoto(photo)||!String(prompt||'').trim())throw Error('缺少已确认的成长照片或动作提示词');
-   let job={clipKey:taskKey(scope,petId,age,action),scope,petId,age,action,prompt:String(prompt).trim(),loop,provider:c.provider,url:c.url,model:c.model,status:'submitting',createdAt:Date.now()};
+   let job={clipKey:taskKey(scope,petId,age,action,sceneKey),scope,petId,age,action,...(sceneKey?{sceneKey,sceneLabel}:{}),prompt:String(prompt).trim(),loop,provider:c.provider,url:c.url,model:c.model,status:'submitting',createdAt:Date.now()};
    const body=requestBody(c,photo,job.prompt,loop);writeJob(job);
    let result;
    try{result=parsed(await json(paths(c).submit,{method:'POST',key:c.key,...body}))}
@@ -191,5 +191,5 @@ export function createVideoService({accountId,storage=localStorage,fetcher=fetch
  })}
  async function importResult(blob){return exclusive(async()=>{const job=pending();if(job?.status!=='completed')throw Error('只有已完成的任务才能导入视频');return saveClip(job,blob)})}
  function abandon(){return exclusive(async()=>writeJob(null))}
- return {getConfig,save,ready,pending,busy:()=>running,generate,resume,recover,abandon,importResult,keys:()=>clipStore.keys(),get:(scope,petId,age,action)=>clipStore.get(taskKey(scope,petId,age,action)),taskKey};
+ return {getConfig,save,ready,pending,busy:()=>running,generate,resume,recover,abandon,importResult,keys:()=>clipStore.keys(),get:(scope,petId,age,action,sceneKey)=>clipStore.get(taskKey(scope,petId,age,action,sceneKey)),taskKey};
 }

@@ -36,3 +36,28 @@
 #shell .bePetPage .bePetModelPreview small{text-align:center;opacity:.7}
 #shell .bePetPage .bePetModelPreview small:empty{display:none}
 #shell .bePetPage .bePetMode{display:flex;gap:6px;margin-top:12px}
+
+/* Quiet pet-room presets, transparent chrome and one living image/video. */
+#shell .bePetPage .bePetLocation{display:flex;justify-content:center;gap:4px;margin:12px 0 2px}
+#shell .bePetPage .bePetLocation button{font-size:.83rem;background:transparent;padding:7px 15px;margin:0;opacity:.68}
+#shell .bePetPage .bePetLocation button[aria-pressed="true"]{background:#ffffff22;opacity:1}
+#shell .bePetPage .bePetLivingScene{position:relative;margin:10px 0 4px}
+#shell .bePetPage .bePetLivingScene .bePetPhoto{margin:0}
+#shell .bePetPage .bePetLivingVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:20px;background:transparent}
+#shell .bePetPage .bePetLivingVideo[hidden]{display:none}
+#shell .bePetPage .bePetSceneCaption{display:block;text-align:center;opacity:.60;font-size:.75rem;margin:4px 0}
+#shell .bePetPage .bePetHomeLayout{margin:14px 0 20px}
+#shell .bePetPage .bePetHomeLayout summary{cursor:pointer}
+#shell .bePetPage .bePetHomeLayout summary span{float:right;opacity:.65;font-size:.83rem}
+#shell .bePetPage .bePetHomeChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+#shell .bePetPage .bePetHomeChoice{display:flex;align-items:center;text-align:left;gap:8px;background:#ffffff0c;margin:0;border-radius:13px;min-width:0;padding:7px}
+#shell .bePetPage .bePetHomeChoice[aria-pressed="true"]{background:#ffffff25}
+#shell .bePetPage .bePetHomeChoice strong,#shell .bePetPage .bePetHomeChoice small{display:block;line-height:1.25;overflow-wrap:anywhere}
+#shell .bePetPage .bePetHomeChoice strong{font-size:.86rem;font-weight:500}
+#shell .bePetPage .bePetHomeChoice small{font-size:.66rem;opacity:.67;margin-top:4px}
+#shell .bePetPage .bePetHomeSwatch{width:27px;height:38px;border-radius:8px;flex:0 0 27px;background:#e2c9aa}
+#shell .bePetPage .bePetHomeSwatch[data-style=window]{background:linear-gradient(145deg,#f1ece0 0 51%,#b9986c 52% 100%)}
+#shell .bePetPage .bePetHomeSwatch[data-style=cream]{background:linear-gradient(145deg,#faf4eb 0 53%,#d9c9b4 54% 100%)}
+#shell .bePetPage .bePetHomeSwatch[data-style=greenhouse]{background:linear-gradient(145deg,#d2e5d3 0 51%,#6a8b65 52% 100%)}
+#shell .bePetPage .bePetHomeSwatch[data-style=bedroom]{background:linear-gradient(145deg,#e7c099 0 51%,#8b6c56 52% 100%)}
+#shell .bePetPage .bePetHomeGenerate{width:100%;margin-top:10px;font-size:.87rem}

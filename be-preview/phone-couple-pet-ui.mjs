@@ -1,10 +1,40 @@
-import {mountPetVideos} from './phone-pet-video-ui.mjs?v=1';
-import {adopt,adoptLocal,careContext,feed,finishJob,jobs,localModelRow,localPetModel,localPetModels,nextFeed,pets,portraitPrompt,savePortrait,stage,startJob} from './phone-couple-pets.mjs?v=2';
+import {mountPetVideos} from './phone-pet-video-ui.mjs?v=2';
+import {adopt,adoptLocal,careContext,feed,finishJob,homePortraitPrompt,jobs,localModelRow,localPetModel,localPetModels,nextFeed,petHomePresets,petHomeScene,petHomeStyle,pets,portraitPrompt,previousPetHomeScene,savePetHomeScene,savePortrait,selectPetHome,stage,startJob} from './phone-couple-pets.mjs?v=3';
+// The living corner uses only one muted, locally saved idle clip. Freeze it off screen.
+function mountLivingClip(root,service,scope,pet,age,sceneKey){
+ let disposed=false,url=null,video=null,visible=typeof IntersectionObserver==='undefined',intersection=null;
+ const observer=new MutationObserver(()=>{if(!root.isConnected)dispose()});
+ observer.observe(document.body,{childList:true,subtree:true});
+ const update=()=>{
+  if(!video||disposed)return;
+  if(visible&&!document.hidden)video.play().catch(()=>{});else video.pause();
+ };
+ const dispose=()=>{
+  if(disposed)return;
+  disposed=true;observer.disconnect();intersection?.disconnect();document.removeEventListener('visibilitychange',update);
+  if(video){video.pause();video.removeAttribute('src');video.load();video.remove()}
+  if(url)URL.revokeObjectURL(url);
+ };
+ if(typeof IntersectionObserver!=='undefined'){
+  intersection=new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting);update()});
+  intersection.observe(root);
+ }
+ document.addEventListener('visibilitychange',update);
+ void service.get(scope,pet.id,age,'idle',sceneKey).then(clip=>{
+  if(disposed||!root.isConnected||!clip?.blob)return;
+  url=URL.createObjectURL(clip.blob);
+  video=document.createElement('video');video.className='bePetLivingVideo';video.muted=true;video.defaultMuted=true;video.playsInline=true;video.loop=true;video.preload='metadata';video.hidden=true;
+  video.setAttribute('muted','');video.setAttribute('playsinline','');video.setAttribute('aria-label',pet.name+'的生活视频');
+  video.onplaying=()=>{if(video)video.hidden=false};video.onerror=()=>{if(video)video.hidden=true};
+  video.src=url;root.append(video);update();
+ }).catch(()=>{});
+ return dispose;
+}
 const stageNames=['幼崽','少年','成年'];
 
 export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,videoService,scopeKey,openVideoSettings}){
- let selected=pets(read())[0]?.id,draft=null,preview=null,busy=false,timer;
- const failedJobs=new Set(),videoState={};let disposeVideos=()=>{},disposeModel=()=>{},modelTicket=0;
+ let selected=pets(read())[0]?.id,draft=null,preview=null,homePreview=null,location='home',busy=false,timer;
+ const failedJobs=new Set(),videoState={};let disposeVideos=()=>{},disposeModel=()=>{},disposeMedia=()=>{},modelTicket=0;
  const date=ms=>new Date(ms).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
  const pet=()=>pets(read()).find(p=>p.id===selected);
  async function act(callback){
@@ -17,29 +47,42 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
   catch(error){busy=false;if(root.isConnected){render();root.querySelector('[data-pet-status]').textContent=error.message}}
  }
  function render(){
-  disposeVideos();disposeVideos=()=>{};disposeModel();disposeModel=()=>{};modelTicket++;clearTimeout(timer);
+  disposeVideos();disposeVideos=()=>{};disposeMedia();disposeMedia=()=>{};disposeModel();disposeModel=()=>{};modelTicket++;clearTimeout(timer);
   const animals=pets(read()),p=pet(),age=p?stage(p):0,now=Date.now(),coins=animals.reduce((total,x)=>total+x.coins,0);
   const back='<button type="button" data-pet-back>返回宠物</button>';
   root.innerHTML='<header><h2>我们的宠物</h2><span>'+coins+' 金币</span></header><div data-pet-body></div><p class="bePetStatus" data-pet-status role="status"></p>';
   const body=root.querySelector('[data-pet-body]');
   const useModel=!!localPetModel(p),localDraft=draft?.mode==='local';
+  const style=petHomeStyle(p),room=p&&petHomeScene(p,age,style);
+  const styleOptions=value=>Object.entries(petHomePresets).map(([key,preset])=>'<option value="'+key+'"'+(key===value?' selected':'')+'>'+esc(preset.label)+'</option>').join('');
+  const roomChoices=p=>'<div class="bePetHomeChoices">'+Object.entries(petHomePresets).map(([key,preset])=>'<button type="button" class="bePetHomeChoice" data-pet-home-style="'+key+'" aria-pressed="'+(key===style)+'"><span class="bePetHomeSwatch" data-style="'+key+'" aria-hidden="true"></span><span><strong>'+esc(preset.label)+'</strong><small>'+esc(preset.detail)+(petHomeScene(p,age,key)?' · 已布置':'')+'</small></span></button>').join('')+'</div>';
+  const locationButtons='<div class="bePetLocation"><button type="button" data-pet-location="home" aria-pressed="'+(location==='home')+'">家里</button><button type="button" data-pet-location="original" aria-pressed="'+(location==='original')+'">原场景</button></div>';
+
   if(draft){
    const mode='<div class="bePetMode"><button type="button" data-pet-mode="local" aria-pressed="'+localDraft+'">本地 3D · 免费</button><button type="button" data-pet-mode="photo" aria-pressed="'+!localDraft+'">AI 写实照片</button></div>';
    const name='<label>名字<input required name="name" maxlength="24" value="'+esc(draft.name)+'"></label>';
    if(localDraft){
     body.innerHTML=mode+'<form data-pet-form>'+name+'<label>品种<select name="model">'+Object.entries(localPetModels).map(([key,model])=>'<option value="'+key+'"'+(draft.model===key?' selected':'')+'>'+esc(model.name)+'</option>').join('')+'</select></label><div class="bePetModelPreview" data-pet-model></div><button data-pet-adopt-local disabled>确认领养</button></form>'+back;
    }else{
-    body.innerHTML=mode+'<form data-pet-form>'+name+'<label>物种<input required name="species" maxlength="60" placeholder="例如银狐、虎皮鹦鹉、海马" value="'+esc(draft.species||'')+'"></label><label>外观辨识特征<textarea required name="features" maxlength="240" placeholder="例如左耳尖黑色，右眼下有一小块白斑">'+esc(draft.features||'')+'</textarea></label><button>生成幼崽照片</button></form>'+back+(preview?.age===0?'<img class="bePetPhoto" alt="领养候选照片" src="'+esc(preview.photo)+'"><button type="button" data-pet-confirm>确认外观并领养</button>':'');
+    body.innerHTML=mode+'<form data-pet-form>'+name+'<label>物种<input required name="species" maxlength="60" placeholder="例如银狐、虎皮鹦鹉、海马" value="'+esc(draft.species||'')+'"></label><label>外观辨识特征<textarea required name="features" maxlength="240" placeholder="例如左耳尖黑色，右眼下有一小块白斑">'+esc(draft.features||'')+'</textarea></label><label>居家风格<select name="homeStyle">'+styleOptions(draft.homeStyle||'window')+'</select></label><button>生成幼崽照片</button></form>'+back+(preview?.age===0?'<img class="bePetPhoto" alt="领养候选照片" src="'+esc(preview.photo)+'"><button type="button" data-pet-confirm>确认外观并领养</button>':'');
    }
   }else if(p){
    const shownAge=[age,1,0].find(k=>k<=age&&p.photos?.[k]);
    const missing=!useModel&&age>0&&!p.photos?.[age];
+   const indoor=location==='home',mediaPhoto=indoor&&room?room.photo:shownAge!==undefined?p.photos[shownAge]:null;
+   const homeCandidate=homePreview?.id===p.id&&homePreview.age===age&&homePreview.style===style?homePreview:null;
+   const homeControls=indoor?'<details class="bePetHomeLayout" '+(!room?'open':'')+'><summary>布置房间 <span>'+esc(petHomePresets[style].label)+'</span></summary>'+roomChoices(p)+
+    (!room&&!missing&&p.photos?.[age]&&!homeCandidate?'<button type="button" class="bePetHomeGenerate" data-pet-home-generate>生成居家参考照</button>':'')+
+    (homeCandidate?'<img class="bePetPhoto" alt="居家参考照片预览" src="'+esc(homeCandidate.photo)+'"><button type="button" data-pet-home-confirm>确认房间</button><button type="button" data-pet-home-reject>放弃</button>':'')+
+    '</details>':'';
+   const photoPane=locationButtons+(mediaPhoto?'<div class="bePetLivingScene" data-pet-living><img class="bePetPhoto" alt="'+esc(p.name+'的'+(room&&indoor?'居家':'原场景')+'照片')+'" src="'+esc(mediaPhoto)+'"></div>':'')+
+    (indoor&&!room?'<small class="bePetSceneCaption">尚未布置 · 原场景照片</small>':'')+homeControls;
    const rounds=Math.min(p.feeds.user.count,p.feeds.assistant.count);
    const userReady=p.feeds.user.count<=p.feeds.assistant.count&&now>=nextFeed(p,'user');
    const roleReady=careContext(read(),now).find(x=>x.id===p.id)?.canRoleFeed;
    body.innerHTML='<div class="bePetSelect"><select aria-label="切换宠物">'+animals.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===selected?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><button type="button" data-pet-add>领养新宠物</button></div>'+
-    (useModel?'<div class="bePetModelPreview" data-pet-model></div>':shownAge!==undefined?'<img class="bePetPhoto" alt="'+esc(p.name+'的'+stageNames[shownAge]+'照片')+'" src="'+esc(p.photos[shownAge])+'">':'')+'<h3>'+esc(p.name)+'</h3><p>'+esc(p.species)+' · '+stageNames[age]+'</p><details><summary>外观档案</summary><p>'+esc(p.features)+'</p></details>'+
-    (missing?'<button type="button" data-pet-grow>用幼崽参考图生成'+stageNames[age]+'照</button>':'')+
+    (useModel?'<div class="bePetModelPreview" data-pet-model></div>':photoPane)+'<h3>'+esc(p.name)+'</h3><p>'+esc(p.species)+' · '+stageNames[age]+'</p><details><summary>外观档案</summary><p>'+esc(p.features)+'</p></details>'+
+    (missing?'<button type="button" data-pet-grow>生成'+stageNames[age]+'照</button>':'')+
     (preview?.id===p.id&&preview.age===age?'<img class="bePetPhoto" alt="成长候选照片" src="'+esc(preview.photo)+'"><button type="button" data-pet-confirm>确认是同一只</button><button type="button" data-pet-reject>放弃此照片</button>':'')+
     (age<2?'<section><h3>共同喂养</h3><progress max="6" value="'+rounds+'"></progress><p>已完成 '+rounds+'／6 轮。每轮你和'+esc(roleName)+'各喂一次，每人间隔至少 8 小时。</p><button type="button" data-pet-feed '+(userReady?'':'disabled')+'>喂养</button><p>'+(!userReady?(p.feeds.user.count>p.feeds.assistant.count?'等'+esc(roleName)+'喂完这一轮。':'下次可喂养 '+date(nextFeed(p,'user'))+'。'):'你可以喂养了。')+(roleReady?' '+esc(roleName)+'可以在聊天中或自主照顾它。':'')+'</p></section>':
      '<section><h3>任务</h3>'+(p.job?'<p>'+esc(p.job.label)+(now>=p.job.endsAt?' · 已完成':' · 预计 '+date(p.job.endsAt)+' 完成')+'</p>'+(now>=p.job.endsAt?'<button type="button" data-pet-collect>领取 '+p.job.coins+' 金币</button>':''):jobs.map(job=>'<button type="button" data-pet-job="'+job.id+'">'+job.label+' · '+job.hours+' 小时 · '+job.coins+' 金币</button>').join(''))+'</section>')+
@@ -48,11 +91,22 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
   }else{
    body.innerHTML='<p>从幼崽开始，一起养大它。</p><button type="button" data-pet-add>领养宠物</button>';
   }
-  if(p&&!draft&&!useModel&&videoService){const videoRoot=document.createElement('div');videoRoot.className='bePetVideoRoot';body.append(videoRoot);disposeVideos=mountPetVideos(videoRoot,{pet:p,age,service:videoService,scope:scopeKey,esc,state:videoState,openSettings:openVideoSettings})}
+  let refreshMedia=()=>{};
+  if(p&&!draft&&!useModel&&videoService){
+   const hero=body.querySelector('[data-pet-living]');
+   const homeMode=location==='home';
+   const shown=[age,1,0].find(k=>k<=age&&p.photos?.[k]);
+   refreshMedia=()=>{
+    if(!hero?.isConnected)return;
+    disposeMedia();disposeMedia=()=>{};
+    if(homeMode?room:shown!==undefined)disposeMedia=mountLivingClip(hero,videoService,scopeKey,p,homeMode?age:shown,homeMode?room.key:undefined);
+   };
+   refreshMedia();
+   const videoRoot=document.createElement('div');videoRoot.className='bePetVideoRoot';body.append(videoRoot);disposeVideos=mountPetVideos(videoRoot,{pet:p,age,service:videoService,scope:scopeKey,esc,state:videoState,openSettings:openVideoSettings,context:homeMode?'home:'+style:'original',referenceForAge:a=>homeMode?petHomeScene(p,a,style):{photo:p.photos?.[a],key:null,label:'原场景'},onSaved:refreshMedia})}
   const bind=(selector,callback)=>body.querySelector(selector)?.addEventListener('click',callback);
-  body.querySelector('.bePetSelect select')?.addEventListener('change',e=>{selected=e.target.value;preview=null;render()});
-  bind('[data-pet-add]',()=>{draft={mode:'local',name:'',model:'shiba',species:'',features:''};preview=null;render()});
-  bind('[data-pet-back]',()=>{draft=null;preview=null;render()});
+  body.querySelector('.bePetSelect select')?.addEventListener('change',e=>{selected=e.target.value;preview=null;homePreview=null;location='home';render()});
+  bind('[data-pet-add]',()=>{draft={mode:'local',name:'',model:'shiba',species:'',features:'',homeStyle:'window'};preview=null;homePreview=null;render()});
+  bind('[data-pet-back]',()=>{draft=null;preview=null;homePreview=null;render()});
   for(const button of body.querySelectorAll('[data-pet-mode]'))button.onclick=()=>{draft={...draft,mode:button.dataset.petMode,model:draft.model||'shiba'};preview=null;render()};
   const modelRoot=body.querySelector('[data-pet-model]');
   if(modelRoot){
@@ -86,20 +140,51 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    }
    act(async()=>{
     if(!draft.name||!draft.species||!draft.features)throw Error('请填写名字、物种和辨识特征');
-    preview={age:0,photo:await generate(portraitPrompt(draft,0))};
+    const chosen=Object.hasOwn(petHomePresets,draft.homeStyle)?draft.homeStyle:'window';
+    if(!window.confirm('生成'+petHomePresets[chosen].label+'中的幼崽照片，可能消耗生图额度。继续？'))return;
+    draft.homeStyle=chosen;preview={age:0,photo:await generate(homePortraitPrompt(draft,0,chosen,{newPet:true}))};
    });
   });
   bind('[data-pet-confirm]',()=>act(async()=>{
    if(draft){
     const id=newId();
     await commit(s=>adopt(s,draft,preview.photo,id,Date.now()));
-    selected=id;draft=null;
-   }else await commit(s=>savePortrait(s,selected,preview.age,preview.photo));
-   preview=null;
+    selected=id;draft=null;location='home';
+   }else await commit(s=>savePortrait(s,selected,preview.age,preview.photo,preview.homeStyle));
+   preview=null;videoState.prompt=null;
   }));
   bind('[data-pet-reject]',()=>{preview=null;render()});
   bind('[data-pet-feed]',()=>act(()=>commit(s=>feed(s,selected,'user',Date.now()))));
-  bind('[data-pet-grow]',()=>act(async()=>{preview={id:p.id,age,photo:await edit(portraitPrompt(p,age),p.photos[0])}}));
+  bind('[data-pet-grow]',()=>act(async()=>{
+   if(!window.confirm('只生成当前成长阶段的照片，可能消耗生图额度。继续？'))return;
+   const indoor=location==='home',prior=previousPetHomeScene(p,age,style);
+   const reference=indoor?(prior?.photo||p.photos[0]):p.photos[0];
+   const prompt=indoor?homePortraitPrompt(p,age,style,{growth:true,keepRoom:!!prior}):portraitPrompt(p,age);
+   preview={id:p.id,age,homeStyle:indoor?style:undefined,photo:await edit(prompt,reference)};
+  }));
+  for(const button of body.querySelectorAll('[data-pet-location]'))button.onclick=()=>{
+   if(busy)return;
+   location=button.dataset.petLocation;homePreview=null;render();
+  };
+  for(const button of body.querySelectorAll('[data-pet-home-style]'))button.onclick=()=>{
+   if(button.dataset.petHomeStyle===style)return;
+   homePreview=null;act(()=>commit(s=>selectPetHome(s,selected,button.dataset.petHomeStyle)));
+  };
+  bind('[data-pet-home-generate]',()=>act(async()=>{
+   if(!window.confirm('为当前宠物生成一张居家参考照，可能消耗生图额度。不会自动生成视频。继续？'))return;
+   // If this same room already exists at a younger age, keep its layout.
+   // Otherwise edit the locked current-stage portrait; never generate text-only.
+   const prior=previousPetHomeScene(p,age,style);
+   homePreview={id:p.id,age,style,photo:await edit(homePortraitPrompt(p,age,style,{growth:!!prior,keepRoom:!!prior}),prior?.photo||p.photos[age])};
+  }));
+  bind('[data-pet-home-confirm]',()=>act(async()=>{
+   const candidate=homePreview;
+   if(!candidate||candidate.id!==p.id||candidate.age!==age||candidate.style!==style)throw Error('房间预览已失效');
+   await commit(s=>savePetHomeScene(s,p.id,style,age,candidate.photo,newId()));
+   homePreview=null;videoState.prompt=null;
+  }));
+  bind('[data-pet-home-reject]',()=>{homePreview=null;render()});
+
   bind('[data-pet-collect]',()=>act(()=>commit(s=>finishJob(s,selected,Date.now()))));
   for(const button of body.querySelectorAll('[data-pet-job]'))button.onclick=()=>act(()=>commit(s=>startJob(s,selected,button.dataset.petJob,Date.now())));
   const pendingJobs=animals.filter(x=>x.job&&!failedJobs.has(x.id));

@@ -75,3 +75,55 @@ test('local 3D adoption never needs a portrait or video and keeps the same model
  assert.deepEqual(s.pets[0].photos,{});
  assert.equal(pet.localModelRow({name:'旧照片宠物'},0),null);
 });
+
+test('four home styles preserve old identity photos and archives independently',()=>{
+ const original='data:image/jpeg;base64,YWJj',a='data:image/jpeg;base64,YWJjZA==',b='data:image/jpeg;base64,YWJjZGU=';
+ let s=pet.adopt({status:'active'},{name:'团子',species:'边牧',features:'右眼小斑'},original,'pet',1);
+ assert.equal(Object.keys(pet.petHomePresets).length,4);
+ assert.equal(pet.petHomeStyle(s.pets[0]),'window');
+ assert.equal(pet.petHomeScene(s.pets[0],0),null);
+ assert.equal(pet.selectPetHome(s,'pet','__proto__'),null);
+ s=pet.selectPetHome(s,'pet','cream');
+ assert.equal(pet.savePetHomeScene(s,'pet','window',0,a,'a'),null);
+ assert.equal(pet.savePetHomeScene(s,'pet','cream',1,a,'a'),null);
+ assert.equal(pet.savePetHomeScene(s,'pet','cream',0,'not photo','a'),null);
+ s=pet.savePetHomeScene(s,'pet','cream',0,a,'a');
+ assert.equal(pet.petHomeScene(s.pets[0],0).photo,a);
+ assert.equal(pet.savePetHomeScene(s,'pet','cream',0,b,'overwrite'),null);
+ assert.equal(pet.careContext(s)[0].home,'奶油客厅');
+ assert.match(pet.petMemory(s)[0].text,/奶油客厅/);
+ s=pet.selectPetHome(s,'pet','bedroom');
+ assert.equal(pet.petHomeScene(s.pets[0],0),null);
+ assert.equal(pet.careContext(s)[0].home,undefined);
+ s=pet.savePetHomeScene(s,'pet','bedroom',0,b,'b');
+ s=JSON.parse(JSON.stringify(pet.selectPetHome(s,'pet','cream')));
+ assert.equal(pet.petHomeScene(s.pets[0],0).photo,a);
+ assert.equal(pet.petHomeScene(s.pets[0],0,'bedroom').photo,b);
+ assert.notEqual(pet.petHomeScene(s.pets[0],0).key,pet.petHomeScene(s.pets[0],0,'bedroom').key);
+ assert.equal(s.pets[0].photos[0],original);
+});
+
+test('new adoption and later growth reuse one home photo without duplicating it',()=>{
+ const baby='data:image/jpeg;base64,YWJj',grown='data:image/jpeg;base64,YWJjZA==';
+ let s=pet.adopt({status:'active'},{name:'团子',species:'边牧',features:'右眼小斑',homeStyle:'window'},baby,'pet',1);
+ const initial=s.pets[0];assert.equal(pet.petHomeScene(initial,0).photo,baby);
+ assert.equal(initial.home.scenes.window[0].source,'portrait');assert.equal(initial.home.scenes.window[0].photo,undefined);
+ for(let i=0;i<2;i++){const now=1+i*28800000;s=pet.feed(s,'pet','user',now);s=pet.feed(s,'pet','assistant',now)}
+ assert.equal(pet.stage(s.pets[0]),1);assert.equal(pet.previousPetHomeScene(s.pets[0],1).photo,baby);
+ s=pet.savePortrait(s,'pet',1,grown,'window');
+ assert.equal(pet.petHomeScene(s.pets[0],1).photo,grown);
+ assert.equal(pet.petHomeScene(s.pets[0],0).photo,baby);
+ assert.equal(s.pets[0].home.scenes.window[1].source,'portrait');
+ const local=pet.adoptLocal({status:'active'},{name:'小狗',model:'shiba'},'local',1);
+ assert.equal(pet.selectPetHome(local,'local','window'),null);
+});
+
+test('home prompts lock identity, room layout and species-appropriate habitat',()=>{
+ const animal={species:'玉米蛇',features:'尾部两条橙纹'};
+ const p=pet.homePortraitPrompt(animal,0,'greenhouse');
+ assert.match(p,/玉米蛇/);assert.match(p,/尾部两条橙纹/);assert.match(p,/不能保留原图的室外草地/);
+ assert.match(p,/爬行动物/);assert.match(p,/不改外貌/);
+ const g=pet.homePortraitPrompt(animal,1,'greenhouse',{growth:true,keepRoom:true});
+ assert.match(g,/不重新装修/);assert.match(g,/指定成长阶段/);
+ assert.throws(()=>pet.homePortraitPrompt(animal,0,'__proto__'));
+});

@@ -166,3 +166,19 @@ test('selecting MiniMax in settings fills URL/model/512P/6s and does not reuse o
  assert.equal(service.getConfig().provider,'minimax');assert.equal(service.getConfig().key,'new-key');
  assert.match(get('vidStatus').textContent,/已保存/);
 });
+
+test('room video clips are isolated from original clips and other rooms',async()=>{
+ let posts=0;
+ const {service}=make({fetcher:async(u,o)=>{if(o.method==='POST'){posts++;return json({id:'task-'+posts,status:'completed',url:'https://cdn.example/'+posts+'.mp4'})}return video()}});
+ await service.generate(task);
+ const original=await service.get('pair','pet',0,'idle');
+ await service.generate({...task,sceneKey:'home:cream:room-1',sceneLabel:'奶油客厅'});
+ await service.generate({...task,sceneKey:'home:window:room-2',sceneLabel:'木质窗边'});
+ assert.deepEqual(await service.get('pair','pet',0,'idle'),original);
+ assert.ok(await service.get('pair','pet',0,'idle','home:cream:room-1'));
+ assert.ok(await service.get('pair','pet',0,'idle','home:window:room-2'));
+ assert.equal((await service.keys()).length,3);
+ assert.equal(service.taskKey('pair','pet',0,'idle'),JSON.stringify(['pair','pet',0,'idle']));
+ assert.equal(posts,3);
+ assert.match(petVideoPrompt({name:'团子',species:'边牧',features:'白鼻'},0,'idle','奶油客厅'),/严禁切换到室外场景/);
+});

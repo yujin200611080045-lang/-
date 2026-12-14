@@ -15,8 +15,8 @@ export function petVideoActions(age){
  if(![0,1,2].includes(age))return [];
  return actions.slice(0,[6,9,10][age]).map(([id,label,motion,loop])=>({id,label,motion,loop}));
 }
-export function petVideoPrompt(pet,age,actionId){
+export function petVideoPrompt(pet,age,actionId,room=null){
  const action=petVideoActions(age).find(a=>a.id===actionId);
  if(!action)throw Error('此成长阶段没有该动作');
- return '写实自然动物摄影，图生视频。参考图是同一只'+petVideoStages[age]+'阶段的'+pet.species+'「'+pet.name+'」，辨识特征：'+pet.features+'。严格保留参考图的面部或独特辨识部位、眼色、毛色/鳞片/羽毛花纹位置与左右方向、体型比例与年龄，不换物种、不换个体、不变形、不长大。保持原图的构图、栖息环境、自然光、色温，固定机位、固定焦距、无运镜、无切镜，尽量完整呈现身体。'+action.motion+(action.loop?' 开头与结尾构图和姿态尽量相同，适合平滑循环。':' 动作在本段内自然完成并保持稳定。')+' 运动幅度适中，真实解剖和物种习性，只有一只动物，无人类手部、无文字、无水印、无额外肢体。';
+ return '写实自然动物摄影，图生视频。参考图是同一只'+petVideoStages[age]+'阶段的'+pet.species+'「'+pet.name+'」，辨识特征：'+pet.features+'。严格保留参考图的面部或独特辨识部位、眼色、毛色/鳞片/羽毛花纹位置与左右方向、体型比例与年龄，不换物种、不换个体、不变形、不长大。保持原图的构图、栖息环境、自然光、色温，固定机位、固定焦距、无运镜、无切镜，尽量完整呈现身体。'+(room?'这是已确认的家中「'+room+'」布置，严禁改变房间、固定家具、窝、碗、窗户及地面，严禁切换到室外场景。':'')+action.motion+(action.loop?' 开头与结尾构图和姿态尽量相同，适合平滑循环。':' 动作在本段内自然完成并保持稳定。')+' 运动幅度适中，真实解剖和物种习性，只有一只动物，无人类手部、无文字、无水印、无额外肢体。';
 }
