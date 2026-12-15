@@ -1,3 +1,4 @@
+export {pageCalendarFields,pageCalendarMarkup,paintPageCalendar} from './phone-page-calendar.mjs?v=1';
 import {normalizeDualClock} from './phone-dual-clock.mjs?v=1';
 export {normalizeDualClock,dualClockFields,dualClockMarkup,paintDualClock} from './phone-dual-clock.mjs?v=1';
 import {foldFormats,normalizeFoldWidget} from './phone-fold-widget.mjs?v=5';
@@ -33,6 +34,7 @@ export const widgets=[
  {id:'portraitfade',name:'渐隐写真',description:'照片渐隐融入水晶玻璃。'},
  {id:'floatingtime',name:'浮空时光',description:'悬浮玻璃胶囊与实时钟表。'},
  {id:'dualclock',name:'黑白双城时钟',description:'显示本机与角色时区的实时钟表。'},
+ {id:'pagecalendar',name:'切页日历',description:'显示当天日期、星期与未完成的待办。'},
 ];
 export const styles=[
  {id:'paper',name:'撕纸',description:'原来的纸片和手绘图标'},
@@ -90,7 +92,7 @@ export function desktopSpan(id){
  if(fold)return [...foldFormats[fold[1]].span];
  const photo=typeof id==='string'&&id.match(/^photo-([hvwts])-/);
  if(photo)return [...photoTileFormats[photo[1]].span];
- return id.startsWith('floatingprofile-')?[4,2]:id.startsWith('terrarium-l-')?[4,4]:id.startsWith('terrarium-s-')?[2,2]:(id.startsWith('strip-')||id.startsWith('lyric-'))?[4,1]:appIds.includes(id)?[1,1]:id.startsWith('candy-')||id.startsWith('snowflake-')||id.startsWith('peaceapple-')||id==='weatherorb'||id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
+ return id.startsWith('floatingprofile-')?[4,2]:id.startsWith('terrarium-l-')?[4,4]:id.startsWith('terrarium-s-')?[2,2]:(id==='pagecalendar'||id.startsWith('strip-')||id.startsWith('lyric-'))?[4,1]:appIds.includes(id)?[1,1]:id.startsWith('candy-')||id.startsWith('snowflake-')||id.startsWith('peaceapple-')||id==='weatherorb'||id==='todo'||id==='calendar'||id==='note'?[2,2]:[4,2];
 }
 export function gridFits(items,p,rows){
  return p.row>=0&&p.col>=0&&p.col+p.cols<=4&&p.row+p.rows<=rows&&!items.some(q=>q.id!==p.id&&p.row<q.row+q.rows&&q.row<p.row+p.rows&&p.col<q.col+q.cols&&q.col<p.col+p.cols);
