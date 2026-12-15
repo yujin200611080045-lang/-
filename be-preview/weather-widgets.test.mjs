@@ -35,9 +35,9 @@ test('other weather conditions still keep their particle and cloud effects',()=>
 test('atmosphere cloud can extend under weather copy without an artificial middle clipping edge',()=>{
  const preview=context.beWeatherArt('atmosphere',a,true,'snow');
  assert.match(preview,/beWeatherArtVisual[^>]*>[\s\S]+beWeatherCloud[\s\S]+beWeatherArtCopy/);
- assert.match(html,/\.beWeatherAtmosphere \.beWeatherArtVisual\{inset:0;z-index:0\}/);
+ assert.match(html,/\.beWeatherAtmosphere \.beWeatherArtVisual\{inset:0;z-index:0;overflow:visible\}/);
  assert.doesNotMatch(html,/\.beWeatherAtmosphere \.beWeatherArtVisual\{[^}]*right:\s*44%/);
- assert.match(html,/\.beWeatherAtmosphere \.beWeatherCloud\{left:3%;right:38%\}/);
+ assert.match(html,/#shell \.beWeatherAtmosphere \.beWeatherArtButton,\.beWeatherArtEditorPreview \.beWeatherAtmosphere \.beWeatherArtButton\{overflow:visible\}/);
  assert.match(html,/\.beWeatherArtCopy\{position:relative;z-index:1/);
  assert.match(html,/\.beWeatherAtmosphere \.beWeatherArtCopy\{margin-left:47%\}/);
 });
@@ -45,6 +45,30 @@ test('full-width cloud layer does not move the atmosphere sun, moon or precipita
  assert.match(html,/\.beWeatherAtmosphere \.beWeatherArtButton\[data-weather-effect=sun\] \.beWeatherSun\{left:11\.2%;right:55\.2%\}/);
  assert.match(html,/\.beWeatherAtmosphere \.beWeatherArtButton\[data-weather-effect=night\] \.beWeatherSun\{left:28%;width:min\(19\.04%,46px\)\}/);
  assert.match(html,/\.beWeatherAtmosphere \.beWeatherParticles\{right:44%\}/);
- assert.match(html,/\.beWeatherAtmosphere \[data-weather-effect=fog\] \.beWeatherCloud\{left:-11%;right:30%\}/);
+ assert.match(html,/\.beWeatherAtmosphere \[data-weather-effect=fog\] \.beWeatherCloud\{background:radial-gradient/);
  assert.match(html,/\.beWeatherOrb \.beWeatherArtVisual\{mask-image:radial-gradient\(circle,#000 47%,transparent 72%\)\}/);
+});
+
+test('atmosphere cloud and fog reach zero alpha before all four widget edges throughout drift',()=>{
+ const normal=html.match(/\.beWeatherAtmosphere :is\([^}]+\) \.beWeatherCloud\{([^}]+)\}/)?.[1];
+ const fog=html.match(/\.beWeatherAtmosphere \[data-weather-effect=fog\] \.beWeatherCloud\{([^}]+)\}/)?.[1];
+ assert.ok(normal&&fog);
+ assert.match(normal,/inset:0;filter:none;background:/);
+ assert.match(normal,/animation:beWxAtmosphereCloud /);
+ const drift=html.match(/@keyframes beWxAtmosphereCloud\{from\{transform:translateX\((-?\d+)%\)\}to\{transform:translateX\((-?\d+)%\)\}\}/);
+ assert.ok(drift);
+ const [left,right]=drift.slice(1).map(Number);
+ // An ellipse whose entire support lies inside the canvas is fully transparent
+ // at its boundary at every interpolated translation, regardless of aspect ratio.
+ for(const [style,count] of [[normal,3],[fog,2]]){
+  const ellipses=[...style.matchAll(/radial-gradient\(ellipse (\d+)% (\d+)% at (\d+)% (\d+)%,([^)]*),transparent 100%\)/g)];
+  assert.equal(ellipses.length,count);
+  for(const [,rx,ry,cx,cy] of ellipses){
+   const x=Number(cx),y=Number(cy),a=Number(rx),b=Number(ry);
+   assert.ok(x-a+Math.min(left,right)>0,'left edge must already be transparent');
+   assert.ok(x+a+Math.max(left,right)<100,'right edge must already be transparent');
+   assert.ok(y-b>0,'top edge must already be transparent');
+   assert.ok(y+b<100,'bottom edge must already be transparent');
+  }
+ }
 });
