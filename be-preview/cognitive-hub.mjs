@@ -61,7 +61,7 @@ function rawDetails(label,value){
 }
 const readable=value=>value==null?'未知':typeof value==='object'?JSON.stringify(value):String(value);
 
-export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation}){
+export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation}){
  let running=false,reflectionRefresh=null;
  const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}if(!document.hidden)reflectionRefresh?.()},3000);
  async function action(work,status){
@@ -199,7 +199,8 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   const count=pending(scope),status=statusLine(),init=view.initialization;
   const initial=init?[block('认知初始化',[node('p',date(init.time)+' · 事件 '+init.id+' · API '+init.apiCalls+' 次'),
    rawDetails('资料、有效引用及模型返回',init)])]:[];
-  const queue=count?[block('受影响的认知',[node('p','无效状态已撤销。按保留的聊天顺序重新分析，需调用 '+count+' 次 API。'),
+  const replayError=count?recomputeError?.(scope):'';
+  const queue=count?[block('待重新计算的认知',[node('p','按保留的线上与线下经历顺序重新计算。原始文字不变；实际请求次数取决于待补算的经历。'),...(replayError?[node('small',replayError)]:[]),
    button('重新计算 '+count+' 轮',()=>action(()=>recompute(scope,msg=>{status.textContent=msg}),status)),status])]:[];
   const errors=view.attempts.length?[block('未提交的请求',entries(view.attempts,row=>
    rawDetails(row.kind+' · '+date(row.time)+' · API '+row.apiCalls+' 次 · '+row.error,row)))]:[];
