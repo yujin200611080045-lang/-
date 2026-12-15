@@ -262,9 +262,11 @@ test('paired left/right meal stickers stagger more, with compact date boundaries
  const css=readFileSync(new URL('./phone-couple-meals.css',import.meta.url),'utf8');
  assert.match(css,/data-actor="user"\]\{grid-column:2;margin-top:0\}/);
  assert.match(css,/data-actor="user"\]\[data-paired="true"\]\{margin-top:32px\}/);
- assert.match(css,/\.beMealTimeline\{display:grid;gap:8px/);
- assert.match(css,/\.beMealDaySection\{[^}]*padding:4px 0 2px/);
- assert.match(css,/gap:17px 11px;align-items:start;padding:8px 1px 4px/);
+ assert.match(css,/\.beMealTimeline\{display:grid;gap:4px;min-width:0;align-content:start;grid-auto-rows:max-content/);
+ assert.match(css,/\.beMealDaySection\{[^}]*padding:0;display:grid;gap:8px;align-content:start;grid-template-rows:max-content max-content/);
+ assert.match(css,/gap:17px 11px;align-items:start;padding:8px 1px 0;min-height:0;align-content:start;grid-auto-rows:max-content/);
+ assert.match(css,/\.beMealDaySection \.beMealDateLabel\{[^}]*padding:0 0 3px\}/);
+ assert.match(css,/\.beMealDaySection \.beMealScrapbook \.beMealEntry\[data-actor\]\{[^}]*padding:0\}/);
  assert.deepEqual(mealEntryPositions(rows).map(x=>x.paired),[true,true,true,true]);
  assert.deepEqual(mealEntryPositions(rows.slice(0,3)).map(x=>x.paired),[true,false,true]);
  assert.equal(mealEntryPositions(rows.slice(0,1))[0].paired,false);

@@ -234,16 +234,16 @@
 .beMealTimelineToolbar .beMealJournalTools{gap:1px}
 #shell .beCouplePage .beMealTimelineToolbar .beMealJournalControl{background:radial-gradient(ellipse,#24364a70,transparent 76%);min-height:44px;padding:0 6px;gap:4px;font-size:11px}
 #shell .beCouplePage .beMealTimelineToolbar [data-meal-search]{width:42px;min-width:42px}
-.beMealTimeline{display:grid;gap:8px;min-width:0}
-.beMealDaySection{min-width:0;scroll-margin-top:0;padding:4px 0 2px;display:grid;gap:8px}
+.beMealTimeline{display:grid;gap:4px;min-width:0;align-content:start;grid-auto-rows:max-content}
+.beMealDaySection{min-width:0;scroll-margin-top:0;padding:0;display:grid;gap:8px;align-content:start;grid-template-rows:max-content max-content}
 .beMealDaySection .beMealJournalDate{align-items:start;padding:0 3px}
-.beMealDaySection .beMealDateLabel{cursor:default;align-items:flex-end}
+.beMealDaySection .beMealDateLabel{cursor:default;align-items:flex-end;padding:0 0 3px}
 .beMealDaySection .beMealDateNumerals{font-size:clamp(38px,11vw,49px)}
 .beMealDaySection:last-of-type{min-height:42vh;align-content:start}
-.beMealDaySection .beMealScrapbook,.beMealDaySection .beMealScrapbook[data-entries="single"],.beMealDaySection .beMealScrapbook[data-entries="many"]{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 11px;align-items:start;padding:8px 1px 4px;min-height:0}
-.beMealDaySection .beMealScrapbook[data-entries="empty"]{display:block;min-height:35px;padding:0 0 7px}
+.beMealDaySection .beMealScrapbook,.beMealDaySection .beMealScrapbook[data-entries="single"],.beMealDaySection .beMealScrapbook[data-entries="many"]{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 11px;align-items:start;padding:8px 1px 0;min-height:0;align-content:start;grid-auto-rows:max-content}
+.beMealDaySection .beMealScrapbook[data-entries="empty"]{display:block;min-height:18px;padding:0}
 .beMealQuietDay{display:block;color:#ffffff75;font-size:13px;padding-left:5px}
-.beMealDaySection .beMealScrapbook .beMealEntry[data-actor]{width:100%;max-width:none;justify-self:stretch;align-self:start;margin:0;gap:2px}
+.beMealDaySection .beMealScrapbook .beMealEntry[data-actor]{width:100%;max-width:none;justify-self:stretch;align-self:start;margin:0;gap:2px;padding:0}
 .beMealDaySection .beMealScrapbook .beMealEntry[data-actor="assistant"]{grid-column:1}
 .beMealDaySection .beMealScrapbook .beMealEntry[data-actor="user"]{grid-column:2;margin-top:0}
 .beMealDaySection .beMealScrapbook .beMealEntry[data-actor="user"][data-paired="true"]{margin-top:32px}
