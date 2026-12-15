@@ -1,4 +1,4 @@
-import {createModelTasks} from './phone-model-tasks.mjs?v=2';
+import {createModelTasks} from './phone-model-tasks.mjs?v=3';
 import {createHistoryIndex} from './phone-history-index.mjs?v=2';
 import {createImageValidator} from './phone-image-cache.mjs?v=1';
 import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=1';

@@ -19,7 +19,7 @@ export function createModelTasks({backgroundReady=()=>true,visible=()=>true,setT
  }
  function interruptForForeground(){
   cancelAutomatic('用户操作优先，自动任务已暂停');
-  if(active?.retryOnPreempt&&!active.controller.signal.aborted)active.controller.abort(taskDeferred('用户操作优先，通话总结稍后继续'));
+  if(active?.retryOnPreempt&&!active.controller.signal.aborted)active.controller.abort(taskDeferred('用户操作优先，后台任务稍后继续'));
  }
  function pump(){
   clearWake();if(active||!queue.length)return;

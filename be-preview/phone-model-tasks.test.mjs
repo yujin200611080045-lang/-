@@ -50,7 +50,7 @@ test('central request wrapper classifies reflection, call summary, social and fo
  const calls=[],ctx=vm.createContext({window:{__beModelTasks:{run(fn,opts){calls.push(opts);return fn('signal')}}},experimentNumber:()=>1,requestDirect:(...args)=>args});
  vm.runInContext(code,ctx);
  const p={},messages=[{role:'user',content:'hi'}];
- for(const [kind,options,background,automatic,retry] of [['chat',{},false,false,false],['cognitive-reflection',{automatic:true,background:true},true,true,false],['cognitive-reflection',{},false,false,false],['social-auto-reply',{},true,true,false],['call-summary',{},true,false,true]]){
+ for(const [kind,options,background,automatic,retry] of [['chat',{},false,false,false],['cognitive-reflection',{automatic:true,background:true},true,true,false],['cognitive-reflection',{},false,false,false],['social-auto-reply',{},true,true,false],['call-summary',{},true,false,true],['couple-meal',{},true,false,true],['couple-autonomy',{background:true,automatic:true},true,true,false]]){
   const args=ctx.request(p,messages,kind,1,null,options);assert.equal(args[1],messages);assert.equal(args[2],kind);
   const o=calls.at(-1);assert.equal(o.background,background);assert.equal(o.automatic,automatic);assert.equal(o.retryOnPreempt,retry);
  }
