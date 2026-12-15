@@ -55,3 +55,41 @@ test('production library adds each preset independently, edits and deletes each 
  assert.match(html,/function beFloatingProfileEditor/);assert.match(html,/delete latest\.floatingProfiles\[id\]/);
  assert.match(html,/beFloatingProfileContext\(\)/);assert.match(html,/state\.floatingProfiles/);
 });
+test('the existing native color control is the source for the preview even if its event does not bubble',()=>{
+ const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const editor=html.slice(html.indexOf('function beFloatingProfileEditor('),html.indexOf('function beTerrariumEditor('));
+ const block=editor.slice(editor.indexOf(' const colorFields='),editor.indexOf(' for(const b of f.querySelectorAll(\'[data-pick]\')'));
+ assert.ok(block.includes('function readColors()'),'missing native color synchronization');
+ const colors=['color','textColor','signatureColor'].map(name=>({name,type:'color',value:'#000000'}));
+ const opacity={name:'opacity',type:'range',value:'1'};
+ const style={name:'style',type:'select-one',value:'double'};
+ const f={querySelectorAll(selector){return selector==='input[type=color]'?colors:[...colors,opacity,style]},querySelector(){return {hidden:false}}};
+ const preview={innerHTML:'',querySelectorAll:()=>[]};
+ const api={applyProfileStyle,floatingProfileMarkup,mountFloatingProfiles};
+ // Run the real editor's event binding with simulated native control events.
+ const run=new Function('f','p','api','beFloatingProfileContext','a',block+';sync();return {read:()=>a,readColors}');
+ const controls=run(f,preview,api,()=>({}),normalizeFloatingProfile({style:'double',opacity:1}));
+ assert.equal(colors[0].defaultValue,'#e3dae1');
+ assert.equal(colors[0].value,'#e3dae1');
+ assert.match(preview.innerHTML,/--fp-color:#e3dae1;.*?--fp-opacity:1;/);
+ // The native picker changes the control value; no event bubbles to the form.
+ colors[0].value='#ffffff';colors[0].onchange();
+ assert.equal(controls.read().color,'#ffffff');
+ assert.match(preview.innerHTML,/--fp-color:#ffffff;.*?--fp-opacity:1;/);
+ colors[0].value='#ff0000';colors[0].oninput();
+ assert.match(preview.innerHTML,/--fp-color:#ff0000;/);
+ // A delayed/silent picker value is read on the next render, not lost.
+ colors[0].value='#ffffff';f.oninput({target:opacity,type:'input'});
+ assert.match(preview.innerHTML,/--fp-color:#ffffff;.*?--fp-opacity:1;/);
+ // A no-op preset change must not reapply the pink defaults.
+ f.onchange({target:style,type:'change'});
+ assert.equal(controls.read().color,'#ffffff');
+ // Even if no event occurred, the same read runs immediately before persistence.
+ colors[0].value='#000000';controls.readColors();
+ const saved=normalizeDesktop({pages:[['floatingprofile-color']],floatingProfiles:{'floatingprofile-color':controls.read()}});
+ assert.equal(saved.floatingProfiles['floatingprofile-color'].color,'#000000');
+ assert.equal(saved.floatingProfiles['floatingprofile-color'].opacity,1);
+ assert.match(editor,/if\(!remove\)readColors\(\);/);
+ assert.match(editor,/colorspace="limited-srgb"/);
+ assert.doesNotMatch(editor,/data-fp-hex/);
+});
