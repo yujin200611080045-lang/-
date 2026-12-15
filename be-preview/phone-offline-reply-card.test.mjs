@@ -24,7 +24,9 @@ test('all assistant chapter text sits in one white card with exactly one literar
  assert.match(legacy.className,/beOfflineReplyCard/);assert.equal(legacy.children[0].className,'beOfflineProse');assert.equal(bound[0].row,rows[1]);assert.equal(bound[1].row,rows[2]);
  assert.match(css,/\.beOfflineMessage\.beOfflineReplyCard\{[^}]*background:#fff;color:#222;[^}]*border-radius:16px/);
  assert.match(css,/\.beOfflineHeading::before\{[^}]*linear-gradient\(to right,#fff 0%[^}]*rgba\(255,255,255,0\) 100%/);
- assert.match(css,/\.beOfflineReplyCard \.beOfflineHeading\{top:-8px/);
+ assert.match(css,/\.beOfflineReplyCard\{[^}]*padding:20px var\(--reply-gutter\) 24px/);
+ assert.doesNotMatch(css,/\.beOfflineHasTitle\{[^}]*padding-top:0/);
+ assert.match(css,/\.beOfflineReplyCard \.beOfflineHeading\{width:100%;min-width:0;top:0;margin:0 0 18px\}/);
 });
 test('heading photo and reading wallpaper stay independent for each role and mask, with safe image reset',async()=>{
  const a={id:'a',offlineWallpapers:{r1:'wall'},offlineHeadingImages:{r2:'other'}},b={id:'b',offlineHeadingImages:{r1:'private'}},r1={id:'r1'},r2={id:'r2'};
