@@ -1,3 +1,5 @@
+import {normalizeTimeSlit,normalizeFoldedLetter} from './phone-light-paper-widgets.mjs?v=1';
+export {normalizeTimeSlit,timeSlitFields,timeSlitMarkup,paintTimeSlit,normalizeFoldedLetter,foldedLetterMarkup} from './phone-light-paper-widgets.mjs?v=1';
 export {pageCalendarFields,pageCalendarMarkup,paintPageCalendar} from './phone-page-calendar.mjs?v=1';
 import {normalizeDualClock} from './phone-dual-clock.mjs?v=1';
 export {normalizeDualClock,dualClockFields,dualClockMarkup,paintDualClock} from './phone-dual-clock.mjs?v=1';
@@ -35,6 +37,8 @@ export const widgets=[
  {id:'floatingtime',name:'浮空时光',description:'悬浮玻璃胶囊与实时钟表。'},
  {id:'dualclock',name:'黑白双城时钟',description:'显示本机与角色时区的实时钟表。'},
  {id:'pagecalendar',name:'切页日历',description:'显示当天日期、星期与未完成的待办。'},
+ {id:'timeslit',name:'时间光缝',description:'光点随本机或角色时间移动。'},
+ {id:'foldedletter',name:'折叠信纸',description:'黑白纸折痕与双面自定义文字。'},
 ];
 export const styles=[
  {id:'paper',name:'撕纸',description:'原来的纸片和手绘图标'},
@@ -88,6 +92,8 @@ export function desktopGridMetrics(width,height,ids,gap=10){
  return {gap,cell,rows:Math.max(minRows,Math.floor((height+gap)/(cell+gap)+1e-6))};
 }
 export function desktopSpan(id){
+ if(id==='timeslit')return [1,2];
+ if(id==='foldedletter')return [4,1];
  const fold=typeof id==='string'&&id.match(/^fold-([whtvs])-/);
  if(fold)return [...foldFormats[fold[1]].span];
  const photo=typeof id==='string'&&id.match(/^photo-([hvwts])-/);
@@ -329,6 +335,8 @@ export function normalizeDesktop(input){
  return {
   pages,
   dualClock:normalizeDualClock(input?.dualClock),
+  timeSlit:normalizeTimeSlit(input?.timeSlit),
+  foldedLetter:normalizeFoldedLetter(input?.foldedLetter),
   foldWidgets:Object.fromEntries(foldIds.map(id=>[id,normalizeFoldWidget(input.foldWidgets[id],id.split('-')[1])])),
   lyricWidgets:Object.fromEntries(lyricIds.map(id=>[id,normalizeLyricWidget(input.lyricWidgets[id])])),
   widgetAngles:Object.fromEntries([...keys].filter(id=>!appIds.includes(id)&&normalizeWidgetAngle(input?.widgetAngles?.[id])).map(id=>[id,normalizeWidgetAngle(input.widgetAngles[id])])),

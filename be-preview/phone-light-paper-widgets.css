@@ -1,0 +1,28 @@
+/* Transparent silver time slit. Two low-opacity ellipses dissolve before the
+   edges; no rectangular blur filter, hard background, or frame. */
+#shell :is(.beDesktop,.beWidgetPreview,.beArtWidgetEditorPreview) :is(.beTimeSlitTile,.beFoldedLetterTile){position:relative;display:grid;place-items:center;width:100%;height:100%;min-width:0;min-height:0;padding:0;margin:0;border:0;box-shadow:none;background:none;box-sizing:border-box;container-type:inline-size}
+.beTimeSlitTile{--slit-rgb:248,248,248;color:#fafafa}
+html[data-be-tone="white"] #shell .beDesktop .beTimeSlitTile{--slit-rgb:30,30,30;color:#1e1e1e}
+.beTimeSlitTrack{position:absolute;inset:9% 0;overflow:visible;pointer-events:none}
+.beTimeSlitAura{position:absolute;inset:-9% 0;opacity:var(--slit-glow,.65);background:radial-gradient(ellipse 32% 45% at 36% 49%,rgba(var(--slit-rgb),.10) 0%,rgba(var(--slit-rgb),.04) 52%,transparent 100%),radial-gradient(ellipse 11% 43% at 36% 50%,rgba(var(--slit-rgb),.18) 0%,rgba(var(--slit-rgb),.065) 50%,transparent 100%);pointer-events:none}
+.beTimeSlitLine{position:absolute;left:36%;top:0;bottom:0;width:1px;transform:translateX(-50%);background:linear-gradient(to bottom,transparent 0%,rgba(var(--slit-rgb),.28) 8%,rgba(var(--slit-rgb),.74) 25%,rgba(var(--slit-rgb),.74) 75%,rgba(var(--slit-rgb),.28) 92%,transparent 100%)}
+.beTimeSlitMarker{position:absolute;top:var(--slit-position,0%);left:36%;right:0;height:0;transition:top .4s ease;pointer-events:none}
+.beTimeSlitMarker i{position:absolute;left:0;top:0;width:4px;height:4px;transform:translate(-50%,-50%);border-radius:50%;background:rgb(var(--slit-rgb))}
+.beTimeSlitMarker i::before{content:"";position:absolute;width:28px;height:28px;left:50%;top:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(var(--slit-rgb),.32) 0%,rgba(var(--slit-rgb),.10) 36%,transparent 70%);opacity:var(--slit-glow,.65)}
+.beTimeSlitMarker time{position:absolute;left:8px;top:0;transform:translateY(-50%);font-family:Georgia,'Times New Roman',serif;font-size:clamp(8px,12cqi,14px);line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.035em;white-space:nowrap;color:inherit}
+.beTimeSlitTrack[data-slit-missing] .beTimeSlitMarker{top:50%}
+.beTimeSlitTrack[data-slit-missing] .beTimeSlitMarker i{display:none}
+@media(prefers-reduced-motion:reduce){.beTimeSlitMarker{transition:none}}
+/* Two matte sheets share a crisp fold, with shading across the paper itself. */
+.beFoldedLetterTile{--letter-left:linear-gradient(90deg,#d5d5d5 0%,#f9f9f9 30%,#fff 77%,#bcbcbc 100%);--letter-right:linear-gradient(90deg,#b6b6b6 0%,#e5e5e5 12%,#f4f4f4 52%,#cbcbcb 100%);--letter-ink:#262626}
+.beFoldedLetterTile[data-letter-tone="dark"]{--letter-left:linear-gradient(90deg,#171717,#353535 37%,#393939 84%,#161616);--letter-right:linear-gradient(90deg,#151515,#292929 15%,#303030 54%,#222);--letter-ink:#f5f5f5}
+.beFoldedLetterPaper{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;height:83%;isolation:isolate}
+.beLetterLeaf{display:grid;place-items:center;box-sizing:border-box;min-width:0;min-height:0;padding:0 11%;color:var(--letter-ink);font-family:Georgia,'Times New Roman','Noto Serif SC',serif;font-size:clamp(9px,4.2cqi,18px);line-height:1.18;text-align:center;overflow:hidden}
+.beLetterLeft{background:var(--letter-left);clip-path:polygon(0 13%,100% 0,100% 100%,0 87%)}
+.beLetterRight{background:var(--letter-right);clip-path:polygon(0 0,100% 13%,100% 87%,0 100%)}
+.beLetterLeaf span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+#shell .beWidgetPreview .beTimeSlitTile,#shell .beArtWidgetEditorPreview .beTimeSlitTile{height:auto;width:min(36%,72px);aspect-ratio:1/2.1;justify-self:center}
+#shell .beArtWidgetEditorPreview .beTimeSlitTile{width:min(47%,88px)}
+#shell .beWidgetPreview .beFoldedLetterTile,#shell .beArtWidgetEditorPreview .beFoldedLetterTile{height:auto;aspect-ratio:4/1}
+#shell .beArtWidgetEditorPreview{display:grid;place-items:center;min-height:98px;padding:14px;background:#080808;border-radius:10px;margin:10px 0 16px}
+#shell .beArtWidgetEditor textarea{box-sizing:border-box;resize:vertical;min-height:58px;max-height:160px;width:100%;border-radius:8px;padding:8px;background:#222;color:#fff;border:1px solid #444;font:inherit}
