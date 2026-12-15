@@ -31,3 +31,20 @@ test('other weather conditions still keep their particle and cloud effects',()=>
  }
  assert.match(html,/data-weather-effect=snow[^}]+beWeatherParticles i/);
 });
+
+test('atmosphere cloud can extend under weather copy without an artificial middle clipping edge',()=>{
+ const preview=context.beWeatherArt('atmosphere',a,true,'snow');
+ assert.match(preview,/beWeatherArtVisual[^>]*>[\s\S]+beWeatherCloud[\s\S]+beWeatherArtCopy/);
+ assert.match(html,/\.beWeatherAtmosphere \.beWeatherArtVisual\{inset:0;z-index:0\}/);
+ assert.doesNotMatch(html,/\.beWeatherAtmosphere \.beWeatherArtVisual\{[^}]*right:\s*44%/);
+ assert.match(html,/\.beWeatherAtmosphere \.beWeatherCloud\{left:3%;right:38%\}/);
+ assert.match(html,/\.beWeatherArtCopy\{position:relative;z-index:1/);
+ assert.match(html,/\.beWeatherAtmosphere \.beWeatherArtCopy\{margin-left:47%\}/);
+});
+test('full-width cloud layer does not move the atmosphere sun, moon or precipitation into the copy',()=>{
+ assert.match(html,/\.beWeatherAtmosphere \.beWeatherArtButton\[data-weather-effect=sun\] \.beWeatherSun\{left:11\.2%;right:55\.2%\}/);
+ assert.match(html,/\.beWeatherAtmosphere \.beWeatherArtButton\[data-weather-effect=night\] \.beWeatherSun\{left:28%;width:min\(19\.04%,46px\)\}/);
+ assert.match(html,/\.beWeatherAtmosphere \.beWeatherParticles\{right:44%\}/);
+ assert.match(html,/\.beWeatherAtmosphere \[data-weather-effect=fog\] \.beWeatherCloud\{left:-11%;right:30%\}/);
+ assert.match(html,/\.beWeatherOrb \.beWeatherArtVisual\{mask-image:radial-gradient\(circle,#000 47%,transparent 72%\)\}/);
+});
