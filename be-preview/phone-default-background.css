@@ -1,0 +1,138 @@
+/* Defaults are page surfaces, not a filter on images, widgets, or games. */
+html[data-be-tone] {
+ --be-page-bg:#000;
+ --be-page-ink:#fff;
+ --be-page-muted:#aaa;
+ --be-page-wash:#ffffff12;
+ --be-page-wash-active:#ffffff24;
+ --be-page-line:#ffffff28;
+ color-scheme:dark;
+}
+html[data-be-tone="white"] {
+ --be-page-bg:#fff;
+ --be-page-ink:#111;
+ --be-page-muted:#666;
+ --be-page-wash:#0000000b;
+ --be-page-wash-active:#00000016;
+ --be-page-line:#00000025;
+ color-scheme:light;
+}
+html:is([data-be-tone="black"],[data-be-tone="white"]):not(:has(#beMazeOverlay,#beParkOverlay,#beGomokuDialog[open])),
+html:is([data-be-tone="black"],[data-be-tone="white"]) body,
+html:is([data-be-tone="black"],[data-be-tone="white"]) #shell {
+ background:var(--be-page-bg);
+ color:var(--be-page-ink);
+}
+html:is([data-be-tone="black"],[data-be-tone="white"]) #shell :is(
+ .chatpage,.socialpage,.socialpage[data-tab="me"],.beDesktop,
+ .beCouplePage,.beCoupleBackdrop,.beRolePage,.beAnonymousPage,.beOfflineEntrance,
+ .beMusicPage,.beProfilePage,.beCognitiveHub
+) {
+ background:var(--be-page-bg);
+ color:var(--be-page-ink);
+}
+html:is([data-be-tone="black"],[data-be-tone="white"]) #shell :is(.socialhead,.chathead,.mesubbody,.chatsettings-body,.flatsettings,.mebackdrop) {
+ background:transparent;
+}
+html:is([data-be-tone="black"],[data-be-tone="white"]) #shell .mebackdrop::after {background:none}
+/* Photo backgrounds keep their existing image and shade, with a neutral base. */
+html[data-be-tone="custom"] #shell .beCouplePage {background:#000}
+html[data-be-tone] .beCoupleBackdrop {background-color:var(--be-page-bg,#000);background-image:none}
+html[data-be-tone="custom"] #shell .beCoupleBackdrop {background-color:#000}
+html[data-be-tone] #shell .beProfilePage {background-image:none}
+/* The old paper texture and tinted music/reading gradients are not defaults anymore. */
+html:is([data-be-tone="black"],[data-be-tone="white"]) #shell :is(.beOfflineChat,.beOfflineSettings):not(.beOfflineCustomPaper) {
+ --offline-ink:var(--be-page-ink);
+ --offline-paper:var(--be-page-bg);
+ background:var(--offline-paper);
+ color:var(--offline-ink);
+}
+html:is([data-be-tone="black"],[data-be-tone="white"]) #shell .beOfflineComposer {
+ background:var(--be-page-bg);
+}
+html:is([data-be-tone="black"],[data-be-tone="white"]) #shell :is(.beOfflineComposer textarea,.beOfflineComposer button,.beOfflineSettingsBody input,.beOfflineSettingsBody button,.beOfflinePresetPanel button,.beOfflinePresetPanel input,.beOfflinePresetPanel select,.beOfflinePresetPanel textarea) {
+ background:var(--be-page-wash);
+ color:inherit;
+}
+#shell > .beReadPage:is([data-theme="black"],[data-theme="white"]) {
+ --read-bg:#000;
+ --read-ink:#f5f5f5;
+ --read-soft:#aaa;
+ --read-glass:#ffffff12;
+ --read-active:#ffffff24;
+ color-scheme:dark;
+}
+#shell > .beReadPage[data-theme="white"] {
+ --read-bg:#fff;
+ --read-ink:#111;
+ --read-soft:#666;
+ --read-glass:#0000000b;
+ --read-active:#00000016;
+ color-scheme:light;
+}
+#shell .beReadPage[data-theme="black"] .beReadBackdrop {background:linear-gradient(#0007,#0009),var(--read-image) center/cover}
+#shell .beReadPage[data-theme="white"] .beReadBackdrop {background:linear-gradient(#fffc,#fffd),var(--read-image) center/cover}
+#shell .beReadPage[data-theme="black"] .beReadPanel {background:#181818}
+#shell .beReadPage[data-theme="white"] .beReadPanel {background:#fff}
+/* Light mode uses dark ink on transparent page surfaces. Intentional content
+   colors (album art, avatar images, game boards, custom widget art) stay intact. */
+html[data-be-tone="white"] #shell {
+ --be-nav-ink:#111;
+}
+html[data-be-tone="white"] #shell :is(button,input:not([type="color"]),textarea,select) {
+ color:var(--be-page-ink);
+ background-color:var(--be-page-wash);
+ border-color:var(--be-page-line);
+}
+html[data-be-tone="white"] #shell input[type=range] {accent-color:#111}
+html[data-be-tone="white"] #shell :is(label,.meta,.socialrow small,.socialrow p,.beSettingsFoot,.beOfflinePicker .meta) {color:var(--be-page-muted)}
+html[data-be-tone="white"] #shell :is(.beDesktop,.beDesktop .beApp,.beDesktop .beAppName,.beOfflinePicker,.beRolePage .chathead,.beRolePage .chathead button,.beCoupleHero,.beCoupleDays,.beCouplePage .beCoupleSnow,.beCouplePage button,.beCouplePage select,.beCouplePage input:not([type=checkbox]),.individual,.beCognitiveHub,.beCogPickers label,.beCogHero p) {
+ color:var(--be-page-ink);
+}
+html[data-be-tone="white"] #shell .beDesktop .beApp {background:transparent}
+html[data-be-tone="white"] #shell :is(.beDesktop .beAppName,.socialnav span,.socialnav svg) {text-shadow:none;filter:none}
+html[data-be-tone="white"] #shell :is(.beDesktop .beDock,.socialnav) {background:var(--be-page-wash);box-shadow:none}
+html[data-be-tone="white"] #shell .socialnav button {background:transparent;color:#333}
+html[data-be-tone="white"] #shell .socialnav button[aria-current="page"] {background:var(--be-page-wash-active);color:#111}
+html[data-be-tone="white"] #shell :is(.beCoupleHero>small,.beCoupleHero p,.beCouplePanel p,.beCoupleDate small,.beCoupleModules small,.beCouplePanel summary,.beCoupleInvite>small,.beCoupleInviteHead small,.beCoupleChooserIntro,.beCoupleHeading small,.beCoupleRole small,.beCoupleScroll small,.beCoupleRoleArrow) {color:var(--be-page-muted)}
+html[data-be-tone="white"] #shell :is(.beCouplePanel,.beCoupleModules>div,.beCoupleInvite,.beCouplePage button:not(.beCoupleSnow),.beCouplePage select,.beCouplePage input:not([type=checkbox]):not([type=range]),.beCoupleRole) {background:var(--be-page-wash);color:var(--be-page-ink)}
+html[data-be-tone="white"] #shell :is(.beCoupleNav,.beCoupleTabs,.beCoupleBottomNav,.beCoupleNav button,.beCoupleTabs button) {color:var(--be-page-ink)}
+html[data-be-tone="white"] #shell :is(.beOfflineRole,.beMusicPage button,.beMusicPage select,.beMusicSearch input,.beMusicNow,.beCogLinks button,.beCogCard,.beCogReflection,.individual .idhero,.individual .idtabs button,.beDesktopPresetRow,.beBeautify .beWallpaperEntry,.beMomentsLayoutOption,.meglasslinks,.meidentitycard,.beRoleChat) {
+ background:var(--be-page-wash);
+ color:var(--be-page-ink);
+}
+html[data-be-tone="white"] #shell :is(.individual .idtabs button[aria-pressed=true],.beCogLinks button[aria-current=true]) {background:var(--be-page-wash-active)}
+html[data-be-tone="white"] #shell :is(.beCogLinks button span:first-child,.beCogReflectionStats,.beCogOrb) {color:#333}
+html[data-be-tone="white"] #shell :is(.beCogEntry small,.beCogReflectionLast small,.individual .idmuted,.individual pre,.individual .idrow span:last-child,.individual .idscope>summary) {color:var(--be-page-muted)}
+html[data-be-tone="white"] #shell .beProfilePage {
+ --archive-ink:#111;
+ --archive-muted:#666;
+ --archive-accent:#555;
+}
+html[data-be-tone="white"] #shell .beProfileChoice[aria-current="true"] {color:#111;background:var(--be-page-wash-active)}
+html[data-be-tone="white"] #shell :is(.beProfileLibrary,.beProfileFields,.beProfileManage,.beProfileAppearance,.beProfileNav button,.beProfileFields input[type=text],.beProfileFields textarea) {background:var(--be-page-wash)}
+html[data-be-tone="white"] #shell .beProfilePage .beProfileSave {background:#111;color:#fff}
+html[data-be-tone="white"] #shell :is(.beChatMorePanel,.beChatMoreGrid button,.beChatMoreGrid button span svg,.beChatMoreGrid small) {color:#111}
+html[data-be-tone="white"] #shell .beChatMorePanel::before {background:none}
+html[data-be-tone="white"] #shell .beChatMoreGrid button span {background:radial-gradient(circle,#0000000e,transparent 74%)}
+html[data-be-tone="white"] #shell :is(.beDesktopPresetInfo small,.bePresetCurrent small,.beDesktopPresetStatus,.beDesktopPresetEmpty) {color:var(--be-page-muted)}
+html[data-be-tone="white"] #shell .beDesktopPresetActions button {background:var(--be-page-wash);color:#222}
+html[data-be-tone="white"] #shell .beDesktopPresetActions button:first-child:not(:disabled) {background:#111;color:#fff}
+html[data-be-tone="white"] #shell .beMusicQr {background:white}
+html[data-be-tone="white"] #shell .beReadPage button {color:inherit;background:transparent}
+html[data-be-tone="white"] #shell .beReadPage :is(button,.beReadFile):is(:hover,:focus-visible) {background:var(--read-glass)}
+/* The actual palette choices and thumbnails show exact sRGB black/white. */
+[data-be-solid-background="black"] {background-color:#000!important;background-image:none!important}
+[data-be-solid-background="white"] {background-color:#fff!important;background-image:none!important}
+.beBackgroundChoices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.beBackgroundChoices button {display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;white-space:nowrap}
+.beBackgroundChoices button[aria-pressed="true"] {outline:2px solid currentColor;outline-offset:-2px}
+.beBackgroundChoices i {display:block;width:19px;height:19px;border-radius:50%;border:1px solid #888}
+.beBackgroundChoices i[data-tone="black"] {background:#000}
+.beBackgroundChoices i[data-tone="white"] {background:#fff}
+html[data-be-tone="white"] #shell .beCouplePage.beCoupleChooser button.beCoupleRole {background:var(--be-page-wash)}
+html[data-be-tone="white"] #shell .beCouplePage :is(.beCoupleHeart,.beCoupleCategoryMenu button,.beCoupleMenuUtilities button) {background:none;color:#222}
+html[data-be-tone="white"] #shell .beCouplePage :is(.beCoupleHeart,.beCoupleCategoryMenu button)::before {background:radial-gradient(ellipse,#00000012,transparent 78%)}
+html[data-be-tone="white"] #shell .beCouplePage :is(.beMealWallHead small,.beMealRowTitle small,.beMealAchievements>small,.beMealWallHead p,.beCoupleMealEntrance p,.beMealEntranceRow small) {color:var(--be-page-muted)}
+html[data-be-tone="white"] #shell .bePetPage :is(input,select,textarea,button) {background:var(--be-page-wash);color:inherit}
+html[data-be-tone="white"] #shell .bePetPage select option {background:#fff;color:#111}

@@ -1,7 +1,7 @@
 import {decodeReadingText, readingOffset, readingSections} from './reading-text.mjs?v=1';
 
 const wallpaperPattern = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
-const themes = [['glass', '暮蓝'], ['paper', '暖纸'], ['night', '深夜']];
+const themes = [['black', '纯黑'], ['white', '纯白']];
 const textFileLimit = 3_000_000;
 
 function element(tag, className, text) {
@@ -54,7 +54,7 @@ function range(label, value, min, max, step, preview, commit) {
  return wrapper;
 }
 
-export function createReadingApp({shell, read, save, createId, close}) {
+export function createReadingApp({shell, read, save, createId, close, defaultTone = () => 'black', onTheme = () => {}}) {
  let bookId = null, sections = [], sectionIndex = 0;
  let page, panel, body, footer, status, bookmarkButton;
  let positionTimer, lastPosition = null, pending = Promise.resolve(), active = false;
@@ -162,7 +162,8 @@ export function createReadingApp({shell, read, save, createId, close}) {
  }
 
  function settingsToPage(settings) {
-  const theme = settings.theme || (settings.light ? 'paper' : 'glass');
+  const theme = settings.theme === 'white' || settings.theme === 'paper' || (!settings.theme && settings.light) ? 'white' : ['black','night'].includes(settings.theme) ? 'black' : defaultTone();
+  onTheme(theme);
   page.dataset.theme = theme;
   page.style.setProperty('--read-font', (Number(settings.font) || 18) + 'px');
   page.style.setProperty('--read-line', Number(settings.line) || 1.9);

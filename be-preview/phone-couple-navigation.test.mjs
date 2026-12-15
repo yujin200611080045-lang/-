@@ -5,7 +5,8 @@ import vm from 'node:vm';
 
 const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
 const css=readFileSync(new URL('./phone-couple-meals.css',import.meta.url),'utf8');
-const source=html.slice(html.indexOf('const coupleCategories='),html.indexOf('function beLoadOptionalPage'));
+const backgroundSource=html.slice(html.indexOf('const beSolidWallpapers='),html.indexOf('function beDefaultBackgroundSettings'));
+const source=backgroundSource+html.slice(html.indexOf('const coupleCategories='),html.indexOf('function beLoadOptionalPage'));
 function fixture(active=true){
  const state={status:active?'active':'pending',inviter:'assistant',startDate:'2026-12-01',dates:[{id:'d',title:'相遇',date:'2026-12-01'}], gifts:[{id:'gift1',name:'手工围巾',date:'2026-12-02',giver:'assistant',photo:'data:image/png;base64,abc='}], mealBook:{unlocks:{first:'2026-12-01'}},posts:[{id:'p',photo:'data:image/png;base64,abc=',caption:'第一次约会'}]};
  const nodes=new Map();
@@ -13,7 +14,7 @@ function fixture(active=true){
  const shell={innerHTML:'',querySelector:node,querySelectorAll:()=>[]};
  const c={id:'c',name:'角色'},m={id:'m',name:'面具'};
  let rendered='';
- const ctx=vm.createContext({shell,coupleSelection:{cid:c.id,mid:m.id},coupleSection:'home',db:{cards:[c],masks:[m],mid:m.id,coupleSpaces:{}},mask:()=>m,coupleScope:()=>({c,m,s:state}),pair:()=> 'c-m',esc:String,coupleDays:()=>14,coupleNextDate:x=>x,coupleValidDate:x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!isNaN(Date.parse(x)),coupleDay:()=> '2026-12-14',coupleLabels:{pending:'待确认'},avatarMarkup:()=>'',coupleSnowMarkup:()=>'',coupleSaveDetails(){},coupleAddDate(){},coupleRemoveDate(){},document:{createElement:()=>({style:{}})},window:{__beCoupleSpace:{unread:()=>2,posts:s=>s.posts||[]},__beCoupleMeals:{mealRewardsMarkup:()=> '实际成就',mealWallet:()=>5,mealAchievements:[['first','初次同桌'],['seven','未解锁的成就']]}},beMountCoupleMealWall(){rendered=ctx.coupleSection},coupleBindPets(){rendered=ctx.coupleSection},coupleRenderExtra(){rendered=ctx.coupleSection},coupleShowSection(section){ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx)}});
+ const ctx=vm.createContext({shell,coupleSelection:{cid:c.id,mid:m.id},coupleSection:'home',db:{cards:[c],masks:[m],mid:m.id,coupleSpaces:{}},mask:()=>m,coupleScope:()=>({c,m,s:state}),pair:()=> 'c-m',esc:String,coupleDays:()=>14,coupleNextDate:x=>x,coupleValidDate:x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!isNaN(Date.parse(x)),coupleDay:()=> '2026-12-14',coupleLabels:{pending:'待确认'},avatarMarkup:()=>'',coupleSnowMarkup:()=>'',coupleSaveDetails(){},coupleAddDate(){},coupleRemoveDate(){},document:{documentElement:{dataset:{}},querySelector:()=>null,createElement:()=>({style:{}})},window:{__beCoupleSpace:{unread:()=>2,posts:s=>s.posts||[]},__beCoupleMeals:{mealRewardsMarkup:()=> '实际成就',mealWallet:()=>5,mealAchievements:[['first','初次同桌'],['seven','未解锁的成就']]}},beMountCoupleMealWall(){rendered=ctx.coupleSection},coupleBindPets(){rendered=ctx.coupleSection},coupleRenderExtra(){rendered=ctx.coupleSection},coupleShowSection(section){ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx)}});
  vm.runInContext(source,ctx);
  return {ctx,shell,node,state,open:section=>{ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx);return shell.innerHTML},rendered:()=>rendered};
 }

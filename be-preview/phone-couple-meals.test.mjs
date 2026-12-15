@@ -56,8 +56,8 @@ test('role chooser prioritizes active spaces and opens selected role without swi
  const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),start=html.indexOf('function coupleSnowMarkup()'),end=html.indexOf('function beMountCoupleMealWall',start),els=new Map();
  const shell={innerHTML:'',scrollTop:5,querySelector:k=>els.get(k)||els.set(k,{}).get(k),querySelectorAll:()=>[]};
  const m={id:'m1',name:'我'},m2={id:'m2',name:'另一面具'},db={cards:[{id:'c1',name:'未开通'},{id:'c2',name:'已开通'}],masks:[m,m2],cid:'c1',mid:'m1'};
- const ctx=vm.createContext({db,shell,mask:()=>db.masks.find(x=>x.id===db.mid),coupleSelection:null,coupleSection:'home',card:()=>db.cards[0],coupleState:c=>c.id==='c2'?{status:'active',startDate:today}:null,coupleDays:()=>1,coupleLabels:{},avatarMarkup:c=>c.name,esc:String,beWallpaperImage:()=>'',beWallpaperTarget:()=>'',beCouplePage:()=>{}});
- vm.runInContext(html.slice(start,end),ctx);vm.runInContext('beCoupleChooser()',ctx);
+ const ctx=vm.createContext({db,shell,mask:()=>db.masks.find(x=>x.id===db.mid),coupleSelection:null,coupleSection:'home',card:()=>db.cards[0],coupleState:c=>c.id==='c2'?{status:'active',startDate:today}:null,coupleDays:()=>1,coupleLabels:{},avatarMarkup:c=>c.name,esc:String,beWallpaperImage:()=>'',beWallpaperTarget:()=>'',beCouplePage:()=>{},document:{documentElement:{dataset:{}},querySelector:()=>null}});
+ vm.runInContext(html.slice(html.indexOf('const beSolidWallpapers='),html.indexOf('function beDefaultBackgroundSettings'))+html.slice(start,end),ctx);vm.runInContext('beCoupleChooser()',ctx);
  assert.ok(shell.innerHTML.indexOf('data-couple-role="c2"')<shell.innerHTML.indexOf('data-couple-role="c1"'));
  vm.runInContext("coupleChooseRole('c2')",ctx);assert.equal(ctx.coupleSelection.cid,'c2');assert.equal(db.cid,'c1');assert.equal(ctx.coupleSelection.mid,'m1');
  assert.doesNotMatch(shell.innerHTML,/beCouplePickMask|选择面具|当前面具/);

@@ -67,7 +67,7 @@ window.__beApplyPageLayout=applyPageLayout;
 window.__beRequestIslandMotion=requestIslandMotion;
 // Load optional apps only on first open; failed imports may be retried.
 function lazyApp(load,install){let job;return ()=>job??=(load().then(install).catch(error=>{job=null;throw error}))}
-window.__beLoadReading=lazyApp(()=>import('./reading-app.mjs?v=2'),m=>window.__beCreateReadingApp=m.createReadingApp);
+window.__beLoadReading=lazyApp(()=>import('./reading-app.mjs?v=3'),m=>window.__beCreateReadingApp=m.createReadingApp);
 window.__beLoadMusic=lazyApp(()=>import('./music-app.mjs?v=15'),m=>window.__beCreateMusicApp=m.createMusicApp);
 
 const main=document.querySelector('main'),shell=document.getElementById('shell');
