@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mountCognitiveHub} from './cognitive-hub.mjs';
+import {CognitiveCore as core,StateStore} from './cognitive-core.mjs';
+class Element{
+ constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.classList={add:()=>{}};this.textContent='';this.isConnected=true}
+ append(...children){this.children.push(...children)}
+ prepend(...children){this.children.unshift(...children)}
+ replaceChildren(...children){this.children=children}
+ setAttribute(key,value){this.attrs[key]=value}
+ add(child){this.append(child)}
+ closest(){return null}
+ querySelectorAll(){return flatten(this).filter(el=>['button','select','input','textarea'].includes(el.tag))}
+}
+const flatten=e=>[e,...e.children.flatMap(flatten)];
+const content=e=>e.textContent+e.children.map(content).join('');
+test('default archive is read only; edit saves then displays correction, logs are management-only',async()=>{
+ const savedDoc=global.document,savedOption=global.Option,savedInterval=global.setInterval;
+ global.document={createElement:tag=>new Element(tag)};
+ global.Option=class extends Element{constructor(name,id){super('option');this.textContent=name;this.value=id}};
+ global.setInterval=()=>0;
+ try{
+  const root=new Element('section'),scope={roleId:'r',maskId:'m',branchId:'b'},selected={roleId:'r',maskId:'m'};
+  let hub=core.enable(null,scope,true);
+  const b=StateStore.read(hub,scope);
+  hub=StateStore.write(hub,scope,{...b,state:{...b.state,personality:[{eventId:'init',text:'安静',kind:'subjective'}]}});
+  mountCognitiveHub(root,{roles:[{id:'r',name:'角色',prompt:'设定'}],masks:[{id:'m',name:'面具'}],selected,scopeFor:()=>scope,read:()=>hub,legacy:()=>[],pending:()=>0,reviseRecord:async(s,k,e,v)=>{hub=core.reviseRecord(hub,s,k,e,v)},editMemory:()=>{},reflectionStatus:()=>null});
+  const click=label=>{const item=flatten(root).find(e=>e.tag==='button'&&content(e)===label);assert.ok(item,label);return item.onclick()};
+  assert.equal(selected.layer,'display');assert.ok(!content(root).includes('认知日志'));assert.ok(!content(root).includes('立即反思'));
+  click('◈人格›');assert.ok(content(root).includes('安静'));assert.equal(flatten(root).filter(e=>e.tag==='textarea').length,0);
+  click('编辑');assert.ok(content(root).includes('认知日志'));
+  click('人格1 项›');const input=flatten(root).find(e=>e.tag==='textarea');input.value='活泼';await click('保存修订');
+  assert.ok(content(root).includes('活泼'));click('认知档案');click('◈人格›');assert.ok(content(root).includes('玩家修订'));assert.ok(content(root).includes('活泼'));assert.ok(content(root).includes('查看原始记录'));
+ }finally{global.document=savedDoc;global.Option=savedOption;global.setInterval=savedInterval}
+});

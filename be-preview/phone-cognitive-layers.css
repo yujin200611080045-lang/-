@@ -1,0 +1,58 @@
+/* Readable dual-layer cognitive archive. Existing wallpaper tone is inherited. */
+#shell .beCogLayers{box-sizing:border-box;padding:16px 20px 46px;display:flex;flex-direction:column;gap:18px;min-width:0;color:inherit}
+#shell .beCogLayers :is(button,input,select,textarea){font:inherit;color:inherit;box-sizing:border-box;min-width:0}
+#shell .beCogLayers button{border:0;border-radius:12px;background:var(--be-page-wash,#ffffff13);padding:10px 13px;cursor:pointer}
+#shell .beCogLayers button:disabled{opacity:.45;cursor:default}
+#shell .beCogLayers :is(select,input,textarea){border:0;border-radius:10px;background:var(--be-page-wash,#ffffff13);padding:10px 12px;outline-offset:2px}
+#shell .beCogLayers select{width:100%;margin-top:6px}
+#shell .beCogLayers textarea{width:100%;min-height:110px;resize:vertical;line-height:1.65}
+#shell .beCogPickers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#shell .beCogPickers label{min-width:0;font-size:12px;color:var(--be-page-muted,#ffffffa0)}
+#shell .beCogPickers select{font-size:16px;color:var(--be-page-ink,#fff)}
+#shell .beCogTabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;background:var(--be-page-wash,#ffffff12);border-radius:15px;padding:4px}
+#shell .beCogTabs button{font-size:15px;background:transparent;color:var(--be-page-muted,#ffffffa0)}
+#shell .beCogTabs button[aria-pressed=true]{background:var(--be-page-ink,#fff);color:var(--be-page-base,#000)}
+html[data-be-tone="white"] #shell .beCogTabs button[aria-pressed=true]{background:#111;color:white}
+html:not([data-be-tone="white"]) #shell .beCogTabs button[aria-pressed=true]{background:white;color:#111}
+#shell .beCogOverview{padding:23px 4px 9px}
+#shell .beCogOverview h1{font-size:35px;line-height:1.2;font-weight:400;margin:0 0 7px}
+#shell .beCogOverview p{margin:0;color:var(--be-page-muted,#ffffffa0);font-size:14px}
+#shell .beCogOverview>small{display:block;font-size:11px;color:var(--be-page-muted,#ffffffa0);margin-top:17px}
+#shell .beCogMetrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:25px 0 0}
+#shell .beCogMetrics>div{display:flex;flex-direction:column;gap:6px}
+#shell .beCogMetrics strong{font:400 29px/1.1 Georgia,serif;font-variant-numeric:tabular-nums}
+#shell .beCogMetrics small{font-size:12px;color:var(--be-page-muted,#ffffffa0)}
+#shell .beCogModuleGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#shell .beCogModuleGrid button{display:flex;align-items:center;gap:9px;min-height:53px;text-align:left;font-size:14px;padding:10px 13px}
+#shell .beCogGlyph{font-size:23px;font-weight:400;width:23px;text-align:center;flex:none}
+#shell .beCogChevron{margin-left:auto;opacity:.44;font-size:20px;line-height:1}
+#shell .beCogLayers .beCogCard{padding:17px 16px;border:none!important;box-shadow:none;background:var(--be-page-wash,#ffffff12);border-radius:15px;min-width:0;margin:0}
+#shell .beCogLayers .beCogCard h3{font-weight:400;font-size:17px;margin:0 0 12px}
+#shell .beCogLayers .beCogCard :is(p,pre){white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin:8px 0}
+#shell .beCogLayers small{font-size:12px;color:var(--be-page-muted,#ffffff99);line-height:1.5}
+#shell .beCogReadingEntry{padding:9px 0;overflow-wrap:anywhere;display:flow-root}
+#shell .beCogReadingEntry p{font-size:14px;margin:0 0 5px!important}
+#shell .beCogReadingEntry details{font-size:12px;margin-top:7px;opacity:.83}
+#shell .beCogReadingEntry details p{font-size:13px;margin-top:8px!important}
+#shell .beCogAxisNumber{float:right;margin-left:10px;font-weight:400;font-size:22px}
+#shell .beCogDetailHead{display:flex;align-items:center;gap:13px;margin:2px 0 0}
+#shell .beCogDetailHead h2{font-size:24px;font-weight:400;margin:0}
+#shell .beCogDetailHead button{font-size:13px;padding:8px 11px}
+#shell .beCogEditList{display:flex;flex-direction:column;gap:5px}
+#shell .beCogEditList button{display:flex;align-items:center;gap:9px;text-align:left;background:transparent;padding:12px 0;border-radius:8px}
+#shell .beCogEditList button small{margin-left:auto}
+#shell .beCogEditList button .beCogChevron{margin-left:0}
+#shell .beCogEditor{display:flex;flex-direction:column;gap:10px}
+#shell .beCogEditRecord{padding:15px;background:var(--be-page-wash,#ffffff12);border-radius:12px;overflow-wrap:anywhere}
+#shell .beCogEditRecord[hidden]{display:none}
+#shell .beCogEditRecord summary{font-size:15px;line-height:1.55;cursor:pointer;white-space:pre-wrap}
+#shell .beCogEditRecord[open] summary{margin-bottom:12px}
+#shell .beCogEditRecord>small{display:block;margin-bottom:8px}
+#shell .beCogEditActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#shell .beCogEditActions button:first-child{background:var(--be-page-ink,#fff);color:#111}
+html[data-be-tone="white"] #shell .beCogEditActions button:first-child{color:white;background:#111}
+#shell .beCogMaintenance{padding:16px;border-radius:15px;background:var(--be-page-wash,#ffffff12)}
+#shell .beCogMaintenance>summary{cursor:pointer;font-size:16px}
+#shell .beCogMaintenance[open]>*:not(summary){margin-top:14px}
+#shell .beCogLayers .beCogStatus:empty{display:none}
+#shell .beCogLayers .beCogRaw{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-width:100%;overflow:auto}

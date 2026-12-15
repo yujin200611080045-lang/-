@@ -1,3 +1,4 @@
+import {editableRecords,reviseCognitiveRecord,cognitiveCorrectionContext} from './cognitive-editor.mjs?v=1';
 import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from './cognitive-life.mjs?v=3';
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
@@ -404,6 +405,8 @@ export const CognitiveContextBuilder={
    beliefs:[...new Map([...relevant(availableBeliefs,query,4),...availableBeliefs.slice(-2).reverse()].map(row=>[row.id,row])).values()].slice(0,5).map(row=>({id:row.id,text:row.text,scope:row.scope,confidence:row.confidence,basis:row.evidence.at(-1)?.basis,status:row.status,kind:row.kind,originLatentId:row.originLatentId})),
    subconscious:latentContext(current.subconscious),
   };
+  const corrections=cognitiveCorrectionContext(branch,query,when,sections);
+  if(corrections)sections.playerCorrections=corrections;
   const context={version:branch.version,asOf:when,...(clock?{clock}:{}),dimensionPolicy:1,dimensionRegistry:dimensionRegistry(current),previous:{updatedAt:state.updatedAt,eventId:prior?.eventId??branch.initialization?.id??null},
    time,modules:Object.keys(sections).filter(key=>Array.isArray(sections[key])?sections[key].length:key==='personalLife'||Object.values(sections[key]).some(value=>value?.length)),...sections};
   const initialChars=JSON.stringify(context).length;
@@ -831,6 +834,8 @@ export const CognitiveCore={
   const protocolBlock=prepared.instruction.slice(0,at)+notice,stateBlock=marker+JSON.stringify(projection.context);
   return {instruction:protocolBlock+stateBlock,protocolBlock,stateBlock,stats:{...projection.stats,baseVariant:coverage?.baseVariant??'unspecified',budget:prepared.context.contextBudget,history:coverage?.historyBudget}};
  },
+ editableRecords(hub,scope,when){return editableRecords(StateStore.read(hub,scope),when)},
+ reviseRecord(hub,scope,key,expected,replacement,time){const branch=StateStore.read(hub,scope);return StateStore.write(hub,scope,reviseCognitiveRecord(branch,key,expected,replacement,time))},
  memoryArchive(hub,scope,when){return archivedMemory(StateStore.read(hub,scope),when,{includeConsolidated:true})},
  roleFoundationMessages,
  initializeRoleFoundation(hub,roleId,{persona,raw,time,id}){return putRoleFoundation(hub,roleId,persona,raw,time,id)},
