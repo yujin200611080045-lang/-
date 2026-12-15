@@ -9,10 +9,11 @@ const make=({provider='dmx',fetcher,polls=2,config={}}={})=>{
  const clipStore={keys:async()=>[...clips.keys()],get:async k=>clips.get(k),put:async(k,v)=>clips.set(k,v)};
  const factory=()=>createVideoService({accountId:'test',storage,clipStore,fetcher,polls,wait:async()=>{}});
  const service=factory();
- service.save({enabled:true,provider,url:'https://relay.example/v1',key:'secret',model:'model',seconds:'5',size:provider==='openai'?'720x1280':provider==='dashscope'?'480P':'720P',ratio:'1:1',...(provider==='minimax'?VIDEO_PROVIDERS.minimax:{}),...config});
+ service.save({enabled:true,provider,url:'https://relay.example/v1',key:'secret',model:'model',seconds:'5',size:provider==='openai'?'720x1280':provider==='dashscope'?'480P':'720P',ratio:'1:1',...(provider==='minimax'?{...VIDEO_PROVIDERS.minimax,size:'768P'}:{}),...config});
  return {service,factory,storage,clips};
 };
 const task={scope:'pair',petId:'pet',age:0,action:'idle',photo,prompt:'同一只宠物',loop:true};
+const oneShot={...task,action:'eat',loop:false};
 const json=x=>Response.json(x);
 const video=()=>new Response(new Blob(['mp4'],{type:'video/mp4'}));
 test('core clips are seven for other species and eight for dogs at every age; optional paid IDs remain available',()=>{
@@ -44,7 +45,7 @@ test('daily and first-person templates are available at every age',()=>{
  assert.deepEqual([0,1,2].map(a=>petVideoActions(a).length),[12,14,15]);
  for(const age of [0,1,2])for(const action of petVideoActions(age)){
   const p=petVideoPrompt({name:'星星',species:'银狐',features:'左耳黑色'},age,action.id);
-  assert.match(p,/固定机位/);if(action.loop){assert.match(p,/外观及构图完全保持参考照/)}else{assert.match(p,/银狐/);assert.match(p,/左耳黑色/);assert.match(p,/年龄和体型/)}
+  assert.match(p,/固定机位/);if(action.loop){assert.match(p,/保持参考照片里的(?:姿势|睡姿)不动/)}else{assert.match(p,/银狐/);assert.match(p,/左耳黑色/);assert.match(p,/年龄和体型/)}
  }
  assert.throws(()=>petVideoPrompt({name:'X'},0,'work'));
 });
@@ -99,11 +100,11 @@ test('unknown request result locks against duplicate submission and permits expl
 });
 test('DashScope uses original photo and async polling endpoint',async()=>{
  const {service}=make({provider:'dashscope',fetcher:async(u,o)=>{if(o.method==='POST'){assert.match(u,/\/api\/v1\/services\/aigc\/video-generation\/video-synthesis$/);assert.equal(o.headers['X-DashScope-Async'],'enable');assert.equal(JSON.parse(o.body).input.img_url,photo);return json({output:{task_id:'id',task_status:'PENDING'}})}if(u.endsWith('/tasks/id'))return json({output:{task_id:'id',task_status:'SUCCEEDED',video_url:'https://cdn.example/v.mp4'}});return video()}});
- assert.equal((await service.generate(task)).status,'completed');
+ assert.equal((await service.generate(oneShot)).status,'completed');
 });
 test('OpenAI compatible uploads reference and downloads authenticated content',async()=>{
  const {service}=make({provider:'openai',fetcher:async(u,o)=>{if(o.method==='POST'){assert.equal(o.body.get('input_reference').type,'image/jpeg');assert.equal(o.body.get('prompt'),task.prompt);return json({id:'vid',status:'queued'})}if(u.endsWith('/vid'))return json({id:'vid',status:'completed'});assert.match(u,/\/vid\/content$/);assert.equal(o.headers.Authorization,'Bearer secret');return video()}});
- assert.equal((await service.generate(task)).status,'completed');
+ assert.equal((await service.generate(oneShot)).status,'completed');
 });
 test('missing photo prevents charge; failed regeneration preserves existing clip',async()=>{
  let fail=false,posts=0;const {service}=make({fetcher:async(u,o)=>{if(o.method==='POST'){posts++;return json({id:'task_4',status:fail?'failed':'completed',url:fail?undefined:'https://cdn.example/v.mp4'})}return video()}});
@@ -113,21 +114,21 @@ test('missing photo prevents charge; failed regeneration preserves existing clip
 
 test('DashScope 403 balance rejection displays provider code and does not leave paid task locked',async()=>{
  let posts=0;const {service}=make({provider:'dashscope',fetcher:async(u,o)=>{posts++;return Response.json({code:'Arrearage',message:'Access denied, please make sure your account is in good standing.'},{status:403})}});
- await assert.rejects(service.generate(task),e=>e.http===403&&/Arrearage/.test(e.message)&&/余额不足/.test(e.message));
+ await assert.rejects(service.generate(oneShot),e=>e.http===403&&/Arrearage/.test(e.message)&&/余额不足/.test(e.message));
  assert.equal(service.pending(),null);assert.equal(posts,1);
 });
 test('restricted model error describes permissions and redacts credentials',async()=>{
  const {service}=make({provider:'dashscope',fetcher:async()=>Response.json({error:{code:'access_denied',message:'Access denied by API-Key restrictions. Bearer secret sk-ws-ABC.DEF-GHIJK123'}},{status:403})});
- await assert.rejects(service.generate(task),e=>/模型/.test(e.message)&&!/secret|ABC\.DEF/.test(e.message));
+ await assert.rejects(service.generate(oneShot),e=>/模型/.test(e.message)&&!/secret|ABC\.DEF/.test(e.message));
  assert.equal(service.pending(),null);
 });
 test('non-JSON error retains status and helpful hint without displaying HTML',async()=>{
  const {service}=make({provider:'dashscope',fetcher:async()=>new Response('<html>denied</html>',{status:403})});
- await assert.rejects(service.generate(task),/HTTP 403.*余额.*模型权限/);
+ await assert.rejects(service.generate(oneShot),/HTTP 403.*余额.*模型权限/);
 });
 
 test('MiniMax defaults use the inexpensive 512P model; validates duration before saving',()=>{
- const {service}=make({provider:'minimax'});
+ const {service}=make({provider:'minimax',config:{size:'512P'}});
  assert.match(VIDEO_PROVIDERS.minimax.label,/海螺/);
  const cfg=service.getConfig();
  assert.equal(cfg.url,'https://api.minimax.cn');
@@ -142,7 +143,7 @@ test('MiniMax defaults use the inexpensive 512P model; validates duration before
 
 test('MiniMax submits once, queries by task ID, retrieves file, downloads without key',async()=>{
  const seen=[];
- const {service}=make({provider:'minimax',polls:3,config:{url:'https://api.minimax.cn/v1/video_generation'},fetcher:async(u,o)=>{
+ const {service}=make({provider:'minimax',polls:3,config:{url:'https://api.minimax.cn/v1/video_generation',size:'512P'},fetcher:async(u,o)=>{
   seen.push([u,o]);
   if(o.method==='POST'){
    assert.equal(u,'https://api.minimax.cn/v1/video_generation');
@@ -161,9 +162,9 @@ test('MiniMax submits once, queries by task ID, retrieves file, downloads withou
   }
   assert.equal(u,'https://cdn.example/clip.mp4');assert.equal(o.headers.Authorization,undefined);return video();
  }});
- assert.equal((await service.generate(task)).status,'completed');assert.equal(service.pending(),null);
+ assert.equal((await service.generate(oneShot)).status,'completed');assert.equal(service.pending(),null);
  assert.equal(seen.filter(([,o])=>o.method==='POST').length,1);
- assert.equal((await service.get('pair','pet',0,'idle')).blob.size,3);
+ assert.equal((await service.get('pair','pet',0,'eat')).blob.size,3);
 });
 
 test('MiniMax HTTP-200 balance refusal is surfaced and does not mark a submitted job',async()=>{
@@ -238,7 +239,7 @@ test('room video clips are isolated from original clips and other rooms',async()
  assert.equal((await service.keys()).length,3);
  assert.equal(service.taskKey('pair','pet',0,'idle'),JSON.stringify(['pair','pet',0,'idle']));
  assert.equal(posts,3);
- assert.match(petVideoPrompt({name:'团子',species:'边牧',features:'白鼻'},0,'idle','奶油客厅'),/背景、光影全部静止/);
+ assert.match(petVideoPrompt({name:'团子',species:'边牧',features:'白鼻'},0,'idle','奶油客厅'),/小狗保持参考照片里的姿势不动。固定机位。/);
 });
 
 test('first-person prompts distinguish daily care from hands and toys',()=>{
@@ -250,7 +251,7 @@ test('first-person prompts distinguish daily care from hands and toys',()=>{
   for(const action of actions){
    const prompt=petVideoPrompt(p,age,action.id,'木质窗边');
    assert.match(prompt,/固定机位/);
-   if(action.loop){assert.match(prompt,/外观及构图完全保持参考照/);assert.doesNotMatch(prompt,/手与前臂|玩具|第一人称/);continue}
+   if(action.loop){assert.match(prompt,/保持参考照片里的(?:姿势|睡姿)不动/);assert.doesNotMatch(prompt,/手与前臂|玩具|第一人称/);continue}
    assert.match(prompt,/镜头就是我的眼睛/);assert.match(prompt,action.id==='wake_call'?/保持睡姿参考照的初始构图和姿势/:/第一帧完全沿用参考照/);assert.match(prompt,/鼻尖白斑/);
    assert.match(prompt,/所有固定物件保持位置/);
    if(action.prop)assert.match(prompt,/我的一只自然真实的手/);
@@ -319,16 +320,14 @@ test('hand appearance is account-local, survives reload, and does not mutate API
  assert.equal(requests,0);
 });
 
-test('idle clips request subtle breathing and light natural blinks, matched seamless loop without distinctive motions',()=>{
+test('idle prompts request only a stationary pose and static camera; no movement or breathing terms',()=>{
  for(const species of ['边牧','虎皮鹦鹉','锦鲤','玉米蛇']){
   const pet={name:'团团',species,features:'固定花纹'};
   for(const age of [0,1,2]){
-   const idle=petVideoActions(age,pet).find(a=>a.id==='idle');
-   assert.equal(idle.loop,true);
-   const prompt=petVideoPrompt(pet,age,'idle','木质窗边');
-   for(const text of ['固定机位的照片微动','安静停在原地','完全相同的身体姿势','嘴部形态','极轻微、均匀呼吸','中段可轻眨一次','其余时间眼睛保持原样','第一帧与最后一帧相同','呼吸相位','光影全部静止'])assert.ok(prompt.includes(text),text);
-   assert.doesNotMatch(prompt,/舔嘴|舔舐|走动|跑|起身|摇尾|抖耳|张嘴|转头|玩具|人类手|睡觉/);
-   assert.ok(prompt.length<260);
+   const idle=petVideoActions(age,pet).find(a=>a.id==='idle');assert.equal(idle.loop,true);
+   const subject=species==='边牧'?'小狗':'宠物';
+   assert.equal(petVideoPrompt(pet,age,'idle','木质窗边'),subject+'保持参考照片里的姿势不动。固定机位。');
+   assert.equal(petVideoPrompt(pet,age,'sleep_idle','木质窗边'),subject+'保持参考照片里的睡姿不动。固定机位。');
    assert.match(petVideoPrompt(pet,age,'eat','木质窗边'),/完整动作一次/);
   }
  }
@@ -441,7 +440,7 @@ test('MiniMax direct download failure falls back to in-app signed video without 
  };
  const factory=()=>createVideoService({accountId:'inapp',storage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},clipStore:{keys:async()=>[...clips.keys()],get:async k=>clips.get(k),put:async(k,v)=>clips.set(k,v)},fetcher,wait:async()=>{},downloadProxy:url=>downloadPetVideoInApp(url,{fetcher,getToken:()=> 'phone-session',mode:'authorized'})});
  const service=factory();
- service.save({...VIDEO_PROVIDERS.minimax,provider:'minimax',enabled:true,key:'secret'});
+ service.save({...VIDEO_PROVIDERS.minimax,provider:'minimax',enabled:true,key:'secret',size:'768P'});
  assert.equal((await service.generate(task)).status,'completed');assert.equal(submissions,1);assert.equal(proxyParts,2);assert.equal(service.pending(),null);
  assert.equal((await factory().get('pair','pet',0,'idle')).blob.size,bytes.length);
 });
@@ -524,13 +523,13 @@ test('sleeping in the existing bed allows natural side or back poses without cha
 test('only compatible Hailuo models lock endpoint images, with no automatic resolution upgrades',async()=>{
  const awake='data:image/jpeg;base64,ZGVm';
  for(const [model,size,action,loop,endPhoto,expected] of [
-  ['MiniMax-Hailuo-02','512P','idle',true,undefined,undefined],
+  ['MiniMax-Hailuo-02','512P','eat',false,undefined,undefined],
   ['MiniMax-Hailuo-02','768P','idle',true,undefined,photo],
   ['MiniMax-Hailuo-02','1080P','wake_call',false,awake,awake],
   ['MiniMax-Hailuo-02','768P','sleep_idle',true,undefined,photo],
   ['MiniMax-Hailuo-02','768P','sleep',false,undefined,undefined],
-  ['MiniMax-Hailuo-2.3','768P','idle',true,awake,undefined],
-  ['MiniMax-Hailuo-2.3-Fast','768P','idle',true,awake,undefined]
+  ['MiniMax-Hailuo-2.3','768P','eat',false,awake,undefined],
+  ['MiniMax-Hailuo-2.3-Fast','768P','eat',false,awake,undefined]
  ]){
   let posts=0;const {service}=make({provider:'minimax',config:{model,size},fetcher:async(u,o)=>{
    if(o.method==='POST'){posts++;const payload=JSON.parse(o.body);assert.equal(payload.model,model);assert.equal(payload.resolution,size);assert.equal(payload.duration,6);assert.equal(payload.first_frame_image,photo);assert.equal(payload.last_frame_image,expected);assert.equal(payload.prompt,'[Static shot] '+task.prompt);assert.equal(payload.prompt_optimizer,false);return json({task_id:'123',status:'Preparing'})}
@@ -574,7 +573,7 @@ test('regeneration is only confirmed after new bytes and task identity are saved
  assert.equal(saved.taskId,'task-2');assert.equal(saved.fileId,'file-task-2');
  assert.equal(factory().history()[0].id,'task-2');assert.equal(factory().history()[0].status,'saved');
  assert.equal(factory().history()[1].id,'task-1');
- assert.deepEqual(await factory().usableKeys(),[service.taskKey(task.scope,task.petId,task.age,task.action)]);
+ assert.deepEqual(await factory().usableKeys(),[]); // A newly downloaded loop must be reviewed before playback.
  assert.equal(service.pending(),null);assert.equal(posts,2);
 });
 test('silent failed replacement leaves old clip and paid task recoverable; GET-only retry replaces exactly once',async()=>{
@@ -659,4 +658,38 @@ test('action panel labels old saved clip separately while replacement task remai
  const svc={keys:async()=>[key],pending:()=>({clipKey:key,scope:'pair',petId:'pet',age:0,action:'idle',id:'new-task',status:'processing'}),busy:()=>false,readiness:()=>({ready:true,reason:''}),getHandAppearance:()=>DEFAULT_PET_HAND_APPEARANCE,taskKey:(s,p,a,x,k)=>JSON.stringify(k?[s,p,a,x,k]:[s,p,a,x]),history:()=>[]};
  const dispose=mountPetVideos(root,{pet:{id:'pet',name:'连木',species:'边牧',features:'黑白',photos:{0:photo}},age:0,service:svc,scope:'pair',state:{},esc:s=>String(s??''),context:'original'});
  try{await new Promise(setImmediate);assert.match(html,/正在替换 · 生成中/);assert.match(html,/下方是旧视频/);assert.match(html,/任务编号：new-task/)}finally{dispose();globalThis.MutationObserver=oldObserver;globalThis.document=oldDocument}
+});
+
+test('unsupported rest loops stop before POST, do not change the paid configuration, and one-shot actions stay available',async()=>{
+ for(const [provider,config] of [['minimax',{size:'512P'}],['minimax',{size:'768P',model:'MiniMax-Hailuo-2.3'}],['openai',{}],['dashscope',{}]]){
+  let posts=0;
+  const {service}=make({provider,config,fetcher:async(u,o)=>{if(o.method==='POST'){posts++;return json({id:'single',status:'completed',url:'https://cdn.example/single.mp4'})}return video()}});
+  const original=service.getConfig();
+  for(const action of ['idle','sleep_idle'])await assert.rejects(service.generate({...task,action,loop:false}),/阻止待机循环/);
+  assert.equal(posts,0);assert.equal(service.pending(),null);assert.deepEqual(service.getConfig(),original);
+  await service.generate(oneShot);assert.equal(posts,1);
+ }
+});
+test('rest loops always send actual identical endpoints, even if the caller supplies a different end frame',async()=>{
+ let posts=0;
+ const {service}=make({provider:'minimax',fetcher:async(u,o)=>{if(o.method==='POST'){posts++;const p=JSON.parse(o.body);assert.equal(p.first_frame_image,photo);assert.equal(p.last_frame_image,photo);return json({id:'same',status:'completed',url:'https://cdn.example/same.mp4'})}return video()}});
+ await service.generate({...task,loop:false,endPhoto:'data:image/jpeg;base64,ZGVm'});assert.equal(posts,1);
+});
+test('unreviewed loops are held out of autoplay; approval is revision-specific and costs no API requests',async()=>{
+ let posts=0;
+ const {service,factory}=make({fetcher:async(u,o)=>{if(o.method==='POST'){posts++;return json({id:'review-'+posts,status:'completed',url:'https://cdn.example/'+posts+'.mp4'})}return new Response(new Blob([u],{type:'video/mp4'}))}});
+ await service.generate(task);
+ const key=service.taskKey(task.scope,task.petId,task.age,task.action),clip=await service.get(task.scope,task.petId,task.age,task.action),token=service.reviewToken(clip);
+ assert.deepEqual(await service.keys(),[key]);assert.deepEqual(await service.usableKeys(),[]);
+ await service.approveLoop(key,token);assert.deepEqual(await factory().usableKeys(),[key]);assert.equal(posts,1);
+ await service.generate(task);assert.deepEqual(await factory().usableKeys(),[]);
+ await assert.rejects(service.approveLoop(key,token),/已经改变/);assert.equal(posts,2);
+});
+test('local sampled-frame comparison flags seam jumps and large mid-clip movement even when endpoints match',async()=>{
+ const {assessLoopFrames}=await import('./phone-pet-loop-review.mjs');
+ const width=64,height=64,base=new Uint8ClampedArray(width*height*4).fill(100),changed=base.slice(),small=base.slice();
+ for(let y=24;y<32;y++)for(let x=24;x<32;x++){const i=(y*width+x)*4;changed.fill(230,i,i+3);small.fill(105,i,i+3)}
+ assert.equal(assessLoopFrames([base,small,base],width,height).ok,true);
+ assert.equal(assessLoopFrames([base,base,changed],width,height).seamOK,false);
+ const result=assessLoopFrames([base,changed,base],width,height);assert.equal(result.seamOK,true);assert.equal(result.motionOK,false);assert.equal(result.ok,false);
 });

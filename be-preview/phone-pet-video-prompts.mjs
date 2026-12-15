@@ -16,10 +16,10 @@ export function updatePetHandAppearancePrompt(prompt,previous,next){
 }
 // Keep the original identifiers so already-paid clips stay accessible.
 const actions=[
- ['idle','待机呼吸','宠物始终安静停在原地，保持参考照中完全相同的身体姿势、头部角度、视线、嘴部形态、身体各部位位置。仅有符合物种习性的极轻微、均匀呼吸。有活动眼睑且参考照睁眼时，中段可轻眨一次，随后恢复原视线；其余时间眼睛保持原样。原有环境、背景、光影全部静止。首尾姿势和呼吸相位一致，适合无缝循环。',true,'daily'],
+ ['idle','待机呼吸','保持参考照片里的姿势不动。',true,'daily'],
  ['eat','吃食','从参考照的待机位置开始，就近转向原有的食盆或固定取食区，自然吃少量食物，随后抬头，沿原路回到原待机位置和姿势。完整动作一次。',false,'daily'],
  ['sleep','睡觉','从原待机姿势开始，沿短距离路径进入原有的固定宠物窝或休息区，自然躺下或采用该物种的睡姿。安静在窝内入睡，侧脸或背影自然可见。最后保持睡姿，平稳呼吸。',false,'daily'],
- ['sleep_idle','睡眠呼吸','宠物从参考照中的睡姿开始，始终安静睡在原窝里。保持完全相同的睡姿、朝向、头部、身体各部位及眼睛状态；全程只有符合物种习性的极轻微、均匀睡眠呼吸。原有环境、背景和光影静止。首尾睡姿及呼吸相位一致，适合无缝循环。',true,'daily'],
+ ['sleep_idle','睡眠呼吸','保持参考照片里的睡姿不动。',true,'daily'],
  ['drink','喝水','从原待机位置就近到原有水碗或补水区，自然喝少量水，随后沿原路回到原待机位置和姿势。按该物种真实习性表现。',false,'daily'],
  ['observe','呼唤它','宠物感知到熟悉照料者的呼唤，自然抬眼或轻微转动耳朵回应，保持原地，随后恢复原视线与放松姿势。',false,'interactive'],
  ['name_call','叫名字','听见熟悉照料者在镜头后轻声叫自己的名字，宠物保持原地，作一次自然辨认反应，轻微转动耳朵或头部，随后恢复原来的视线和待机姿势。',false,'interactive'],
@@ -54,7 +54,9 @@ export function petVideoPrompt(pet,age,actionId,room=null,handAppearance=DEFAULT
  if(!action)throw Error('此成长阶段没有该动作');
  const identity='参考照中同一只'+petVideoStages[age]+'阶段的'+pet.species+'「'+pet.name+'」（'+pet.features+'），始终保持原有脸部、眼色、花纹、年龄和体型。';
  const camera='固定机位、固定焦距，保持参考照的构图、透视、光线和原房间布置。单只真实动物。';
- if(action.loop)return '固定机位的照片微动。'+action.motion+' 同一只宠物，外观及构图完全保持参考照。第一帧与最后一帧相同，真实摄影。';
+ // For rest clips, the supplied reference carries appearance and environment.
+ // Do not introduce any requested body movement or extra descriptive vocabulary.
+ if(action.loop)return (isDogPet(pet)?'小狗':'宠物')+action.motion+'固定机位。';
  const scene=room?'原有「'+room+'」内所有固定物件保持位置。':'保持原栖息环境和设施。';
  const start=action.id==='wake_call'?'保持睡姿参考照的初始构图和姿势。':'第一帧完全沿用参考照的位置、朝向、姿势和构图。';
  const call=['name_call','wake_call'].includes(action.id)?' 熟悉照料者叫一次「'+pet.name+'」，用动物反应表现。':'';

@@ -8,7 +8,7 @@ test('sleep idle and wake call start from sleeping input, name call is a separat
  for(const age of [0,1,2]){
   assert.equal(needsSleepingReference('sleep_idle'),true);assert.equal(needsSleepingReference('wake_call'),true);assert.equal(needsSleepingReference('name_call'),false);
   const sleep=petVideoPrompt(pet,age,'sleep_idle','奶油客厅'),wake=petVideoPrompt(pet,age,'wake_call','奶油客厅'),name=petVideoPrompt(pet,age,'name_call','奶油客厅');
-  assert.match(sleep,/眼睛状态/);assert.match(sleep,/无缝循环/);
+  assert.equal(sleep,'小狗保持参考照片里的睡姿不动。固定机位。');
   assert.match(wake,/第一帧是它在原窝里的原有睡姿/);assert.match(wake,/先自然清醒/);assert.match(wake,/叫一次「连木」/);assert.doesNotMatch(wake,/初始尽量正面/);
   assert.match(name,/叫一次「连木」/);assert.match(name,/保持原地/);
   assert.equal(petVideoActions(age,pet).find(a=>a.id==='sleep_idle').loop,true);

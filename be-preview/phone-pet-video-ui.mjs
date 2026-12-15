@@ -1,15 +1,17 @@
-import {videoTaskStatus,supportsPetVideoEndFrame} from './phone-video-api.mjs?v=15';
+import {videoTaskStatus,supportsPetVideoEndFrame,petLoopGenerationBlock} from './phone-video-api.mjs?v=18';
+import {inspectPetLoop} from './phone-pet-loop-review.mjs?v=1';
 import {mountPetMediaZoom} from './phone-pet-media-zoom.mjs?v=1';
 import {extractSleepFrame} from './phone-pet-sleep.mjs?v=1';
-import {needsSleepingReference,DEFAULT_PET_HAND_APPEARANCE,PET_HAND_APPEARANCE_LIMIT,petVideoActions,petVideoGroups,petVideoPrompt,petVideoStages,updatePetHandAppearancePrompt} from './phone-pet-video-prompts.mjs?v=11';
+import {needsSleepingReference,DEFAULT_PET_HAND_APPEARANCE,PET_HAND_APPEARANCE_LIMIT,petVideoActions,petVideoGroups,petVideoPrompt,petVideoStages,updatePetHandAppearancePrompt} from './phone-pet-video-prompts.mjs?v=13';
 // Explain the current block without releasing the task lock or submitting another job.
-export function petVideoGate({working,job,ref,readiness,homeMode,stageLabel,selectedAge,currentAge,sleepRequired=false,hasSleep=false}){
+export function petVideoGate({working,job,ref,readiness,homeMode,stageLabel,selectedAge,currentAge,sleepRequired=false,hasSleep=false,loopBlock=''}){
  if(working)return {kind:'working',label:'处理中…',reason:'正在处理视频，请稍候。'};
  if(job?.status==='completed')return {kind:'save',label:'保存上一段已生成视频',reason:'上一段视频已生成，但尚未保存到本机。点保存直接取回原视频，成功后即可生成下一段，无需重新生成。'};
  if(job)return {kind:'pending',label:job.id||job.resultUrl?'查询上一段任务':'核对上一段任务',reason:'原任务已锁定，'+videoTaskStatus(job).label+'。可继续查询，不会重新提交或重复生成。'};
  if(!ref)return {kind:'reference',label:'准备参考照',reason:selectedAge>currentAge?'宠物还未成长到'+stageLabel+'阶段，请选择已有照片的阶段。':'请先确认'+stageLabel+(homeMode?'的居家参考照，也可切换原场景使用已有照片。':'的参考照片。')};
  if(sleepRequired&&!hasSleep)return {kind:'sleep-reference',label:'先准备睡觉视频',reason:'先生成并保存同一房间、同一成长阶段的「睡觉」视频。这段动作会使用睡觉视频末帧，不会从正坐照片开始。'};
  if(!readiness?.ready)return {kind:'settings',label:'配置视频接口',reason:readiness?.reason||'请先启用并保存视频接口。'};
+ if(loopBlock)return {kind:'loop-settings',label:'查看首尾帧配置',reason:loopBlock};
  return {kind:'generate',label:'生成这一段',reason:''};
 }
 export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSettings,context="original",referenceForAge,onSaved,onPanelActive}){
@@ -35,35 +37,36 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
  async function render(message=''){
   const token=++serial;clearTimeout(timer);clearTimeout(autoTimer);clean();disposeViews();
   const a=active();state.action=a.id;
-  let keys=[];try{keys=await service.keys()}catch(e){message=message||e.message}
+  let keys=[],usableKeys=[];try{keys=await service.keys();usableKeys=service.usableKeys?await service.usableKeys():keys.filter(k=>!service.isClipDisabled?.(k))}catch(e){message=message||e.message}
   if(closed||token!==serial||!root.isConnected)return;
   const job=service.pending(),working=service.busy(),scene=sceneForAge(state.age),ref=scene?.photo;
   const sceneKey=scene?.key??(context.startsWith('home:')?'unavailable:'+context:undefined);
   const key=id=>service.taskKey(scope,pet.id,state.age,id,sceneKey);
   const has=id=>keys.includes(key(id));
-  const usable=id=>has(id)&&!service.isClipDisabled?.(key(id));
+  const usable=id=>usableKeys.includes(key(id));
+  const disabled=id=>!!service.isClipDisabled?.(key(id));
   const config=service.getConfig?.();
-  const frameNote=a.id==='sleep'?'':supportsPetVideoEndFrame(config)?(a.id==='wake_call'?'首帧使用实际睡姿，末帧使用清醒参考照。':'起止使用同一参考照，锁定首尾帧。'):config?.provider==='minimax'?'当前海螺模型或分辨率仅支持首帧；Hailuo-02 的 768P / 1080P 可锁首尾帧（可能影响费用）。':'';
+  const frameNote=a.id==='sleep'?'':supportsPetVideoEndFrame(config)?(a.id==='wake_call'?'首帧使用实际睡姿，末帧使用清醒参考照。':'起止使用同一参考照，锁定首尾帧。'):config?.provider==='minimax'?'当前海螺模型或分辨率只支持首帧；待机循环必须使用支持首尾帧的配置（费用可能不同）。':'';
   const sleepRequired=needsSleepingReference(a.id);let sleepPhoto=null,preparing=false;
   const allActions=petVideoActions(state.age,pet);
   const coreActions=allActions.filter(x=>x.core),optionalActions=allActions.filter(x=>!x.core);
   const readyCount=coreActions.filter(x=>usable(x.id)).length;
-  const actionButtons=choices=>'<div class="bePetVideoActions">'+choices.map(x=>'<button type="button" data-video-action="'+x.id+'" aria-pressed="'+(x.id===a.id)+'">'+x.label+(has(x.id)?(usable(x.id)?' ✓':' · 停用'):'')+'</button>').join('')+'</div>';
+  const actionButtons=choices=>'<div class="bePetVideoActions">'+choices.map(x=>'<button type="button" data-video-action="'+x.id+'" aria-pressed="'+(x.id===a.id)+'">'+x.label+(has(x.id)?(usable(x.id)?' ✓':disabled(x.id)?' · 停用':' · 待验收'):'')+'</button>').join('')+'</div>';
   const coreGroups=petVideoGroups.map(group=>{const choices=coreActions.filter(x=>x.group===group.id);return choices.length?'<div class="bePetVideoGroup"><small>'+group.label+'</small>'+actionButtons(choices)+'</div>':''}).join('');
   const optionalPanel=optionalActions.length?'<details class="bePetVideoOptional" data-video-optional '+(state.optionalOpen||!a.core?'open':'')+'><summary>选配动作 <span>已保存 '+optionalActions.filter(x=>has(x.id)).length+' 段</span></summary>'+actionButtons(optionalActions)+'</details>':'';
-  const getGate=()=>petVideoGate({working:service.busy()||preparing,job:service.pending(),ref,readiness:service.readiness(),homeMode:context.startsWith('home:'),stageLabel:petVideoStages[state.age],selectedAge:state.age,currentAge:age,sleepRequired,hasSleep:usable('sleep')});
+  const getGate=()=>petVideoGate({working:service.busy()||preparing,job:service.pending(),ref,readiness:service.readiness(),homeMode:context.startsWith('home:'),stageLabel:petVideoStages[state.age],selectedAge:state.age,currentAge:age,sleepRequired,hasSleep:usable('sleep'),loopBlock:petLoopGenerationBlock(service.getConfig?.(),a.id)});
   const gate=getGate(),confirming=!sleepRequired&&gate.kind==='generate'&&state.confirmKey===key(a.id);
   const primaryLabel=gate.kind==='generate'?(has(a.id)?'重新生成':'生成这一段'):gate.label;
   const same=job?.clipKey===key(a.id);
   const replacing=same&&has(a.id);
-  const savedStatus=has(a.id)?(usable(a.id)?'已保存':'已保存 · 已停用'):'未生成';
+  const savedStatus=has(a.id)?(usable(a.id)?'已保存':disabled(a.id)?'已保存 · 已停用':'已保存 · 待验收'):'未生成';
   const records=(service.history?.()||[]).filter(x=>x.scope===scope&&x.petId===pet.id).slice(0,8);
   const knownForAction=records.find(x=>x.clipKey===key(a.id));
   const retrieval=!!ref&&!job&&!working&&(service.recoverExisting||service.importSavedClip);
   const jobInfo=videoTaskStatus(job);
   const pendingLabel=job?(job.scope===scope&&job.petId===pet.id?petVideoStages[job.age]+' · '+(petVideoActions(job.age,pet).find(x=>x.id===job.action)?.label||job.action)+(job.sceneLabel?' · '+job.sceneLabel:' · 原场景'):'另一只宠物的视频'):'';
   root.innerHTML='<details '+(state.open?'open':'')+' data-video-panel><summary>动作视频 <span>核心 '+readyCount+' / '+coreActions.length+'</span></summary><div class="bePetVideoPanel"><div class="bePetVideoStages">'+petVideoStages.map((name,i)=>'<button type="button" data-video-stage="'+i+'" '+' aria-pressed="'+(i===state.age)+'">'+name+'</button>').join('')+'</div>'+coreGroups+optionalPanel+'<div class="bePetVideoTitle"><strong>'+a.label+'</strong><span>'+(replacing?'正在替换 · '+esc(jobInfo.label):same?esc(jobInfo.label):savedStatus)+'</span></div>'+
-   (has(a.id)?(replacing?'<p class="bePetSceneCaption">下方是旧视频；新任务尚未确认保存，不会把旧视频误标成新视频。</p>':'')+'<p class="bePetSceneCaption" data-video-revision>'+ (replacing?'旧版本':'当前保存版本')+'</p><div class="bePetMediaFrame bePetVideoFrame"><video class="bePetVideo" data-video-preview controls playsinline webkit-playsinline muted '+(a.loop?'loop':'')+' preload="metadata"></video></div>'+(service.setClipEnabled?'<button type="button" data-video-toggle-clip>'+(usable(a.id)?'停用此视频':'恢复使用')+'</button>':''):'')+
+   (has(a.id)?(replacing?'<p class="bePetSceneCaption">下方是旧视频；新任务尚未确认保存，不会把旧视频误标成新视频。</p>':'')+'<p class="bePetSceneCaption" data-video-revision>'+ (replacing?'旧版本':'当前保存版本')+'</p><div class="bePetMediaFrame bePetVideoFrame"><video class="bePetVideo" data-video-preview controls playsinline webkit-playsinline muted '+(a.loop?'loop':'')+' preload="metadata"></video></div>'+(service.setClipEnabled?'<button type="button" data-video-toggle-clip>'+(disabled(a.id)?'恢复使用':'停用此视频')+'</button>':'')+(a.loop&&service.approveLoop&&!usable(a.id)&&!disabled(a.id)?'<button type="button" data-video-review>检查本机视频并确认循环</button><p class="bePetSceneCaption" data-video-review-status role="status">未验收的循环只保留预览，主画面暂时显示参考照或睡姿。不会重新生成。</p>':''):'')+
    '<details class="bePetVideoPrompt" data-hand-appearance-panel '+(state.handOpen?'open':'')+'><summary>手与前臂外观</summary><textarea data-hand-appearance rows="4" maxlength="'+PET_HAND_APPEARANCE_LIMIT+'" aria-label="手与前臂外观提示词">'+esc(service.getHandAppearance())+'</textarea><div><button type="button" data-hand-appearance-save>保存外观</button> <button type="button" data-hand-appearance-reset>恢复预设</button></div><p class="bePetSceneCaption" data-hand-appearance-status role="status">应用于之后所有露手互动</p></details>'+
    '<details class="bePetVideoPrompt"><summary>视频提示词</summary><textarea data-video-prompt rows="6">'+esc(state.prompt??promptFor(state.age,a.id))+'</textarea><button type="button" data-video-reset>恢复默认</button></details>'+
    (sleepRequired?'<p class="bePetSceneCaption">起始画面来自已保存的睡觉视频末帧，生成前会显示实际睡姿供确认。</p>':'')+
@@ -93,7 +96,20 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
   for(const b of root.querySelectorAll('[data-video-stage]'))b.onclick=()=>{state.age=Number(b.dataset.videoStage);state.action='idle';state.prompt=null;state.confirmKey=null;state.open=true;void render()};
   for(const b of root.querySelectorAll('[data-video-action]'))b.onclick=()=>{state.action=b.dataset.videoAction;state.prompt=null;state.confirmKey=null;state.open=true;void render()};
   root.querySelector('[data-video-prompt]').oninput=remember;
-  bind('[data-video-toggle-clip]',async()=>{try{const enable=!usable(a.id);await service.setClipEnabled(key(a.id),enable);onSaved?.();if(!closed)void render(enable?'已恢复使用':'已停用，原视频仍可预览；不会自动重新生成。')}catch(e){root.querySelector('[data-video-status]').textContent=e.message}});
+  bind('[data-video-toggle-clip]',async()=>{try{const enable=disabled(a.id);await service.setClipEnabled(key(a.id),enable);onSaved?.();if(!closed)void render(enable?(a.loop&&!await service.isLoopApproved?.(key(a.id))?'已解除停用，仍需确认循环':'已恢复使用'):'已停用，原视频仍可预览；不会自动重新生成。')}catch(e){root.querySelector('[data-video-status]').textContent=e.message}});
+  bind('[data-video-review]',async()=>{
+   const button=root.querySelector('[data-video-review]'),status=root.querySelector('[data-video-review-status]');
+   button.disabled=true;status.textContent='本机读取首尾和中间画面，不消耗额度…';
+   try{
+    const clip=await service.get(scope,pet.id,state.age,a.id,sceneKey),revision=service.reviewToken(clip);
+    const result=await inspectPetLoop(clip?.blob);
+    if(closed||token!==serial||!root.isConnected)return;
+    if(!result.ok){status.textContent=(result.seamOK?'首尾变化较小。':'首尾画面差异明显。')+(result.motionOK?'':'中间画面也有较明显变化。')+' 未启用循环；原视频保留，可继续预览。';return}
+    status.textContent='抽样画面未发现明显跳变；这不是动作识别，请先观看完整视频。';
+    if(!window.confirm('你是否已经看完原视频和循环接缝，确认没有扭头、吐舌、位移或明显跳变？确认后才启用这段待机视频。'))return;
+    await service.approveLoop(key(a.id),revision);onSaved?.();if(!closed&&token===serial)void render('已确认当前版本可以循环播放。');
+   }catch(e){if(!closed&&token===serial)status.textContent=e.message+'；原视频仍保留。'}finally{button.disabled=false}
+  });
   bind('[data-video-reset]',()=>{state.prompt=null;root.querySelector('[data-video-prompt]').value=promptFor(state.age,a.id)});
   const appearancePanel=root.querySelector('[data-hand-appearance-panel]'),appearanceInput=root.querySelector('[data-hand-appearance]'),appearanceStatus=root.querySelector('[data-hand-appearance-status]');
   appearancePanel.ontoggle=()=>{state.handOpen=appearancePanel.open};
@@ -112,7 +128,7 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
    }catch(e){appearanceStatus.textContent=e.message}
   });
   bind('[data-video-settings]',openSettings);
-  const savedMessage=result=>result?.replaced?'新视频已保存并替换旧视频'+(result.taskId?' · 任务 '+result.taskId:''):'视频已保存'+(result?.taskId?' · 任务 '+result.taskId:'');
+  const savedMessage=result=>result?.requiresReview?'原视频已保存 · 待循环验收'+(result.taskId?' · 任务 '+result.taskId:''):result?.replaced?'新视频已保存并替换旧视频'+(result.taskId?' · 任务 '+result.taskId:''):'视频已保存'+(result?.taskId?' · 任务 '+result.taskId:'');
   const task=async fn=>{if(service.busy()){root.querySelector('[data-video-status]').textContent=service.progress?.()||'正在查询原任务，请稍候';return}clearTimeout(autoTimer);remember();clean();for(const b of root.querySelectorAll('button'))b.disabled=true;
    const status=root.querySelector('[data-video-status]');status.textContent='处理中…';
    clearTimeout(timer);
@@ -127,7 +143,7 @@ export function mountPetVideos(root,{pet,age,service,scope,esc,state,openSetting
     const queued=service.pending();
     if(queued&&(queued.id||queued.resultUrl)){void task(()=>service.resume({once:true}));return}
     root.querySelector('[data-video-job]')?.scrollIntoView({block:'center',behavior:'smooth'});
-   }else if(blocking.kind==='sleep-reference'){state.action='sleep';state.prompt=null;state.open=true;void render(blocking.reason)}else if(blocking.kind==='settings')openSettings?.();
+   }else if(blocking.kind==='sleep-reference'){state.action='sleep';state.prompt=null;state.open=true;void render(blocking.reason)}else if(blocking.kind==='settings'||blocking.kind==='loop-settings')openSettings?.();
    else if(blocking.kind==='reference'){
     if(state.age>age){state.age=age;state.action='idle';state.prompt=null;void render(blocking.reason);return}
     const parent=root.parentElement,selector=context.startsWith('home:')?'[data-pet-home-confirm],[data-pet-home-generate],[data-pet-grow],[data-pet-location="original"]':'[data-pet-grow],[data-pet-location="home"]';
