@@ -164,11 +164,11 @@ const noSample=C.originalLanguageMaterial({profile:{simulated:[{reply:'AI 造的
 assert.match(noSample,/完整阅读并理解全部原始角色人设/);
 assert.match(noSample,/明确规定的语言表达要求.*必须落实/);
 assert.ok(!noSample.includes('AI 造的台词'));
-assert.ok(!noSample.includes('【角色专属语言资料 · 玩家原文】'));
+assert.ok(!noSample.includes('【补充身份资料与例句 · 玩家原文】'));
 const rawLanguage='  不使用句末句号。\n例句：嗯……等我一下\n\n'+('生活场景原始要求与例句\n'.repeat(1600))+'\n生气时不使用感叹号。\n例句：随你  ';
 const sample=C.originalLanguageMaterial({persona:'角色：你先去吧',examples:rawLanguage,profile:{original:[{reply:'你先去吧'},{reply:'不存在的台词'}],simulated:[{reply:'AI 造的台词'}]},query:'等我'});
 assert.ok(rawLanguage.length>3000);
-assert.equal(sample.split('【角色专属语言资料 · 玩家原文】\n')[1],rawLanguage);
+assert.equal(sample.split('【补充身份资料与例句 · 玩家原文】\n')[1],rawLanguage);
 assert.ok(!sample.includes('不存在的台词'));
 assert.ok(!sample.includes('AI 造的台词'));
 assert.ok(!sample.includes('（节选）'));

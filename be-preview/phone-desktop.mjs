@@ -448,11 +448,11 @@ export function importWorldBookFile(raw,name='',time=new Date().toISOString()){
   const keywords=r.constant===true?'':(Array.isArray(rawKeys)?rawKeys.filter(k=>typeof k==='string').join('，'):String(rawKeys??'')).trim();
   if(keywords.length>8000)throw Error('第 '+(i+1)+' 项关键词过长');
   const title=String(r.title??r.comment??r.name??fallback+' '+(i+1)).trim().slice(0,80)||fallback;
-  return {title,body:body.trim(),keywords,enabled:r.enabled!==false&&r.disable!==true,position:['before',0,'0','before_char'].includes(r.position)?'before':'after',createdAt:time};
+  return {title,body,scope:r.scope==='global'?'global':'role',keywords,enabled:r.enabled!==false&&r.disable!==true,position:['before',0,'0','before_char'].includes(r.position)?'before':'after',createdAt:time};
  });
 }
 export function appendWorldBookImports(existing,imported){
- const key=r=>JSON.stringify([r.title,r.body,r.keywords??'',worldBookPosition(r)]);
+ const key=r=>JSON.stringify([r.scope==='global'?'global':'role',r.title,r.body,r.keywords??'',worldBookPosition(r)]);
  const seen=new Set(existing.map(key)),added=[];
  for(const r of imported){const k=key(r);if(!seen.has(k)){seen.add(k);added.push(r)}}
  return {entries:[...existing,...added],added};
@@ -471,39 +471,35 @@ export function splitWorldBookEntries(entries){
  const counts={before:0,after:0};
  for(const {sharedBefore,...entry} of entries){
   const position=worldBookPosition(entry);
-  if(worldBookAlwaysOn(entry)){
-   shared.push(entry);
+  if(entry.scope==='global'){
+   shared.push({...entry,scope:'global'});
    counts[position]++;
   }else{
-   personal.push({...entry,sharedBefore:counts[position]});
+   personal.push({...entry,scope:'role',sharedBefore:counts[position]});
   }
  }
  return {shared,personal};
 }
 
-// Older saves stored all entries on the role. Keep its existing relative order
-// while moving the permanent entries to the account.
+// Ownership and activation are independent. Preserve stored ownership; older
+// account-level entries cannot reliably be attributed to their original role.
 export function migrateSharedWorldBook(data){
- if(!Array.isArray(data.sharedWorldBook))data.sharedWorldBook=[];
+ const normalize=(entries,scope)=>Array.isArray(entries)?entries.every(entry=>entry&&entry.scope===scope)?entries:entries.filter(Boolean).map(entry=>({...entry,scope})):[];
+ data.sharedWorldBook=normalize(data.sharedWorldBook,'global');
  for(const role of data.cards){
-  if(!Array.isArray(role.worldBook))continue;
-  const entries=role.worldBook.filter(Boolean);
-  if(entries.every(entry=>!worldBookAlwaysOn(entry)&&Number.isInteger(entry.sharedBefore)))continue;
-  const {shared,personal}=splitWorldBookEntries([...data.sharedWorldBook,...entries]);
-  data.sharedWorldBook=shared;
-  role.worldBook=personal;
+  if(Array.isArray(role.worldBook))role.worldBook=normalize(role.worldBook,'role');
  }
 }
 
 export function orderedWorldBookEntries(shared,personal){
  const entries=[];
  for(const position of ['before','after']){
-  const common=shared.filter(entry=>worldBookPosition(entry)===position);
+  const common=(Array.isArray(shared)?shared:[]).filter(entry=>entry&&worldBookPosition(entry)===position).map(entry=>entry.scope==='global'?entry:{...entry,scope:'global'});
   const slots=Array.from({length:common.length+1},()=>[]);
   for(const entry of Array.isArray(personal)?personal:[]){
    if(!entry||worldBookPosition(entry)!==position)continue;
    const slot=Number.isInteger(entry.sharedBefore)?Math.max(0,Math.min(common.length,entry.sharedBefore)):common.length;
-   slots[slot].push(entry);
+   slots[slot].push(entry.scope==='role'?entry:{...entry,scope:'role'});
   }
   for(const [i,slot] of slots.entries()){
    entries.push(...slot);
@@ -513,10 +509,11 @@ export function orderedWorldBookEntries(shared,personal){
  return entries;
 }
 
-export function worldBookContext(entries,message){
+export function worldBookContext(entries,message,{raw=false}={}){
  const context={before:'',after:''};
- if(!Array.isArray(entries))return context;
- const text=message.toLowerCase();
+ let count=0;
+ if(!Array.isArray(entries))return raw?{...context,count}:context;
+ const text=String(message??'').toLowerCase();
  let remainingMatches=8;
  for(const position of Object.keys(context)){
   const references=[];
@@ -527,11 +524,12 @@ export function worldBookContext(entries,message){
     if(!remainingMatches||!keywords.split(/[,，、]+/).some(key=>key.trim()&&text.includes(key.trim().toLowerCase())))continue;
     remainingMatches--;
    }
-   references.push({title:entry.title,content:entry.body});
+   count++;
+   references.push(raw?{title:entry.title,content:entry.body,scope:entry.scope==='global'?'global':'role'}:{title:entry.title,content:entry.body});
   }
-  if(references.length)context[position]=JSON.stringify(references);
+  if(references.length)context[position]=raw?references.map(entry=>'【'+(entry.scope==='global'?'全局世界书':'当前角色世界书')+'：'+entry.title+'】\n'+entry.content).join('\n\n'):JSON.stringify(references);
  }
- return context;
+ return raw?{...context,count}:context;
 }
 
 export function calendarMarkup(now=new Date()){

@@ -8,9 +8,32 @@ test('import native array, SillyTavern keyed entries and plain text; append with
  const st=world.importWorldBookFile(JSON.stringify({entries:{0:{comment:'背景',content:'世界背景',constant:true,key:['ignored'],position:0},1:{comment:'猫',content:'有只猫',key:['猫','宠物'],disable:true,position:1}}}),'world.json');
  assert.deepEqual(st.map(r=>[r.keywords,r.position,r.enabled]),[['','before',true],['猫，宠物','after',false]]);
  const txt=world.importWorldBookFile('[作息]\n每天早上七点起床','日常.txt');assert.equal(txt[0].title,'日常');assert.equal(txt[0].body,'[作息]\n每天早上七点起床');
- const merge=world.appendWorldBookImports(native,[...native,...st,...txt]);assert.equal(merge.added.length,3);assert.equal(merge.entries[0],native[0]);assert.equal(world.splitWorldBookEntries(merge.entries).shared.length,3);
+ const merge=world.appendWorldBookImports(native,[...native,...st,...txt]);assert.equal(merge.added.length,3);assert.equal(merge.entries[0],native[0]);assert.equal(world.splitWorldBookEntries(merge.entries).shared.length,0);assert.equal(world.splitWorldBookEntries(merge.entries).personal.length,4);
  assert.throws(()=>world.importWorldBookFile('{bad','error.json'));
  assert.throws(()=>world.importWorldBookFile('[{"title":"空"}]','invalid.json'));
+});
+test('worldbook scope is independent of activation, keeps legacy saved ownership and original order',()=>{
+ const row=(title,keywords='',position='after')=>({title,body:'  '+title+'\n例句：原文  ',keywords,position,enabled:true});
+ const data={sharedWorldBook:[row('原共享'),row('全局关键词','咖啡')],cards:[{worldBook:[{...row('甲常驻'),sharedBefore:1},row('甲关键词','咖啡')]},{worldBook:[row('乙常驻')]}]};
+ world.migrateSharedWorldBook(data);
+ assert.equal(data.sharedWorldBook.length,2);assert.equal(data.cards[0].worldBook.length,2);
+ assert.equal(data.cards[0].worldBook[0].scope,'role');assert.equal(data.sharedWorldBook[0].scope,'global');
+ const saved=data.cards[0].worldBook;world.migrateSharedWorldBook(data);assert.equal(data.cards[0].worldBook,saved);
+ const a=world.orderedWorldBookEntries(data.sharedWorldBook,data.cards[0].worldBook),b=world.orderedWorldBookEntries(data.sharedWorldBook,data.cards[1].worldBook);
+ assert.deepEqual(a.map(e=>e.title),['原共享','甲常驻','全局关键词','甲关键词']);
+ const constant=world.worldBookContext(a,'你好',{raw:true});
+ assert.equal(constant.count,2);assert.ok(constant.after.includes(saved[0].body));assert.doesNotMatch(constant.after,/乙常驻|全局关键词|甲关键词/);
+ assert.match(world.worldBookContext(a,'咖啡',{raw:true}).after,/全局关键词[\s\S]*甲关键词/);
+ assert.doesNotMatch(world.worldBookContext(b,'咖啡',{raw:true}).after,/甲常驻|甲关键词/);
+ assert.match(world.worldBookContext(b,'咖啡',{raw:true}).after,/乙常驻/);
+ const split=world.splitWorldBookEntries(a);
+ assert.deepEqual(split.shared.map(e=>e.title),['原共享','全局关键词']);assert.deepEqual(split.personal.map(e=>e.title),['甲常驻','甲关键词']);
+ assert.deepEqual(world.orderedWorldBookEntries(split.shared,split.personal).map(e=>e.title),a.map(e=>e.title));
+ const imported=world.importWorldBookFile(JSON.stringify([{title:'语言',body:'  原文\n例句  ',constant:true}]),'world.json');
+ assert.equal(imported[0].body,'  原文\n例句  ');assert.equal(imported[0].scope,'role');
+ assert.equal(world.appendWorldBookImports(imported,[{...imported[0],scope:'global'}]).added.length,1);
+ const many=[...Array.from({length:12},(_,i)=>row('关键词'+i,'咖啡','before')),...Array.from({length:15},(_,i)=>row('常驻'+i))];
+ assert.equal(world.worldBookContext(many,'咖啡',{raw:true}).count,23);
 });
 const messages=Array.from({length:41},(_,i)=>[{role:'user',id:'u'+i,content:'去公园 '+i},{role:'assistant',id:'a'+i,content:'在公园散步 '+i,time:new Date(2026,0,i+1).toISOString()}]).flat();
 test('20 complete rounds counted, worldbook included, source-bound summaries and invalidation',()=>{

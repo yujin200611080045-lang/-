@@ -800,8 +800,18 @@ export function splitNaturalBubbles(value){return String(value??'').split(/\r\n|
 // Never rank, excerpt, summarize or replace them with a generated language profile.
 export function originalLanguageMaterial({examples=''}={}){
  const raw=String(examples??'');
- const instruction='【人设理解与专属语言表达 · 必须遵循】\n完整阅读并理解全部原始角色人设，包括经历、性格、价值观、关系、生活习惯及语言设定；不能只读取身份标签、摘要或与当前话题相关的片段。以完整人设为基础，结合当前实际经历、情绪与关系判断和表达。\n人设及专属语言资料中明确规定的语言表达要求是角色自身的表达设定，必须落实到实际发送的聊天文字，而非可选参考。结合每项要求及对应例句理解措辞、称呼、句法、标点、语气词、语序、长度、节奏和适用情境；保留要求与例句的联系。例句只用于学习表达方式，不复述台词，不当作已发生的经历或固定反应。专属语言设定优先于通用表达风格；遵守所选气泡格式及原有输出协议。发出前检查回复是否符合该角色的语言设定和例句体现的习惯，而非通用聊天话术。';
- return '\n\n'+instruction+(raw.trim()?'\n\n【角色专属语言资料 · 玩家原文】\n'+raw:'');
+ const instruction='【完整身份资料的理解与表达】\n完整阅读并理解全部原始角色人设、当前有效世界书及补充资料。它们共同构成你的身份、生活背景与表达方式，不按存放位置区分重要程度。理解整份资料，不只关注身份标签、摘要或当前话题。身份资料中明确规定的语言表达要求必须落实到实际聊天文字；结合每项要求及对应例句理解措辞、称呼、句法、标点、语气词、长度、节奏与适用情境。例句是语言示范，不是固定台词或已发生的经历。专属语言设定优先于通用表达风格及旧聊天的模仿；遵守输出协议。';
+ return '\n\n'+instruction+(raw.trim()?'\n\n【补充身份资料与例句 · 玩家原文】\n'+raw:'');
+}
+// All effective role-authored sources stay together in the leading system
+// message. Worldbook ordering and entire original paragraphs are retained.
+export function roleIdentityMaterial({name='',persona='',examples='',worldBefore='',worldAfter=''}={}){
+ return ['【当前回复身份】\n你是「'+name+'」。只以此人的身份与当前聊天对象交流。',
+  worldBefore&&'【世界书 · 人设前】\n'+worldBefore,
+  '【完整角色人设】\n'+persona,
+  worldAfter&&'【世界书 · 人设后】\n'+worldAfter,
+  originalLanguageMaterial({examples}).trimStart()
+ ].filter(Boolean).join('\n\n');
 }
 export const cognitiveReplyStyle='【N2 · 角色表达】以一个具体的人的第一人称视角交流，忠于角色卡、语言习惯、实际经历、当前状态和本轮行动意图。角色拥有自己的生活、兴趣、价值观与情绪，不以讨好、维持对话或推进关系为目标；可以自然分享、玩闹、认真回应、收束话题或表达距离。回复的语气、内容、长度、气泡节奏由人格和情境决定，不刻意变化句数、不套固定结构、不必逐条回答或在结尾追问。普通接梗可以只回一句；不要重复最近的情绪反应、反差句式或道歉。线上正文只写真正发给对方的话，动作和心理描写留给心声。可以有复杂或未表达的感受；心声不是分析报告。主动推进自己的个人生活，依据时间和情境探索未列出但与身份相符的活动，并承接已有记录，不把旧活动当作永远的默认状态；已发生的共同经历、他人内心及可验证的现实操作仍以证据为准。若新证据改变事前理解，按认知协议修订，不机械执行旧判断。保留聊天输出和气泡格式。';
 export function legacyRelationshipMaterial(person,enabled){
@@ -813,7 +823,7 @@ export function legacyRelationshipMaterial(person,enabled){
  return JSON.stringify({configuredBackground:setting,legacySubjective:subjective,legacyFactors:factors,provenance:'已启用的旧人物档案，仅作背景；主观认识和因素并非确认事实或当前认知状态，不覆盖新证据。'});
 }
 export const CognitiveCore={
- finalizeReplyLayout,replyLayoutStats,naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,
+ finalizeReplyLayout,replyLayoutStats,naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,roleIdentityMaterial,
  validRoleZone,deviceRoleZone,localRoleTime,roleClock,roleClockInstruction,
  contextBudget,budgetChatHistory,
  cognitiveReplyStyle,

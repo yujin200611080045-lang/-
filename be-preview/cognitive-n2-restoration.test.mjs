@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 import {CognitiveCore as C} from './cognitive-core.mjs';
+import * as desktop from './phone-desktop.mjs';
 import {behaviorMessages,behaviorInstruction,parseBehaviorFeedback} from './cognitive-behavior.mjs';
 import {recordMotivationIntentions} from './cognitive-continuity.mjs';
 const lab=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
@@ -24,7 +25,7 @@ assert.doesNotMatch(conversation,/No two bubbles|count must vary/);
 const body=lab.slice(lab.indexOf('function beHistoryBeforePending('),lab.indexOf('function historyAfterReplies('))+lab.split('\n').find(l=>l.startsWith('function buildChatInput('));
 let cognition=false;
 const engine={...C,view:()=>({enabled:cognition}),contextBudget:()=>({summaryCount:4,summaryChars:1000}),budgetChatHistory:rows=>({recent:rows,older:[],stats:{}})};
-const world={__beCognitive:{CognitiveCore:engine},__beDesktop:{orderedWorldBookEntries:()=>[],worldBookContext:()=>({before:'世界书前置',after:'世界书后置'})},__beMemorySummary:{selectSummaries:()=>[]}};
+const world={__beCognitive:{CognitiveCore:engine},__beDesktop:desktop,__beMemorySummary:{selectSummaries:()=>[]}};
 const no=()=>false,empty=()=>'',history=[{role:'user',content:'近况如何'}];
 const box={
  window:world,db:{sharedWorldBook:[],cognitiveHub:null},basePrompt:'旧气泡格式',
@@ -91,6 +92,13 @@ for(const replyLanguageMode of ['natural','legacy']){
 const roleA=formal({id:'a',timeEnabled:false,name:'甲角色',prompt:'甲角色原始人设：只用短句。\n末尾独有设定 A_MARK',languageExamples:'A_STYLE：绝不使用句号。\n例：知道啦',promptLayout:'layered-v1'}).c;
 const roleB=formal({id:'b',timeEnabled:false,name:'乙角色',prompt:'乙角色原始人设：用正式称呼。\n末尾独有设定 B_MARK',languageExamples:'B_STYLE：保留句号与逗号。\n例：好的，我知道了。',promptLayout:'single-v1'}).c;
 const sharedMask={id:'m'};
+const entry=(title,body,position='after',keywords='',scope='role')=>({title,body,position,keywords,scope,enabled:true});
+const worldA='A_WORLD：每次回复都不用句号。\n例句：行吧';
+const worldB='B_WORLD：保持完整标点。\n例句：嗯，好的。';
+roleA.worldBook=[entry('甲语言',worldA,'before'),entry('甲生活','A_PRIVATE')];
+roleB.worldBook=[entry('乙语言',worldB),entry('乙活动','B_PRIVATE','before'),entry('条件','B_MATCH','after','想你'),entry('不触发','B_UNMATCHED','after','雪山')];
+box.db.sharedWorldBook=[entry('背景','GLOBAL_WORLD','before','','global')];
+
 const prepareRole=c=>build(c,sharedMask,'想你了啊',new Date(),1,'off',false,{}, {enabled:false},false,false,false,'off',[{role:'user',content:'想你了啊'}],null);
 const ia=prepareRole(roleA),ib=prepareRole(roleB),metricsA={},metricsB={};
 const cogFor=(c,parts)=>({scope:{roleId:c.id,maskId:'m',branchId:JSON.stringify([c.id,'m'])},messages:parts.messages,replyCoverage:parts.replyCoverage,cognitiveState:'当前认知参考',behavior:'当前行为参考',unpack:x=>x});
@@ -102,12 +110,26 @@ for(const payload of sent.splice(0)){
  assert.ok(system.includes(own.prompt));assert.ok(system.includes(own.languageExamples));
  assert.ok(system.includes('你是「'+own.name+'」'));
  assert.ok(!system.includes(other.prompt));assert.ok(!system.includes(other.languageExamples));
+ assert.ok(system.includes(isA?worldA:worldB));assert.ok(!system.includes(isA?worldB:worldA));
+ assert.ok(system.includes('GLOBAL_WORLD'));assert.ok(!system.includes(isA?'B_PRIVATE':'A_PRIVATE'));
+ assert.equal(system.includes('B_MATCH'),!isA);assert.ok(!system.includes('B_UNMATCHED'));
+ assert.equal(system.split(isA?worldA:worldB).length,2);
+ assert.ok(system.indexOf(isA?worldA:worldB)!==-1);
  assert.equal(payload.at(-1).role,'user');
 }
 assert.equal(metricsA.promptLayout.roleSource.roleId,'a');
 assert.equal(metricsB.promptLayout.roleSource.roleId,'b');
 assert.equal(metricsB.promptLayout.roleSource.model,'model-b');
 assert.equal(metricsB.promptLayout.roleSource.languageChars,roleB.languageExamples.length);
+assert.equal(metricsA.promptLayout.roleSource.worldBookCount,3);
+assert.equal(metricsB.promptLayout.roleSource.worldBookCount,4);
+assert.ok(ia.messages[0].content.indexOf(worldA)<ia.messages[0].content.indexOf(roleA.prompt));
+assert.ok(ib.messages[0].content.indexOf(worldB)>ib.messages[0].content.indexOf(roleB.prompt));
+const worldOnly={...roleB,languageExamples:''};
+const worldOnlyInput=prepareRole(worldOnly);
+assert.ok(worldOnlyInput.messages[0].content.includes(worldB));
+assert.match(worldOnlyInput.messages[0].content,/当前有效世界书及补充资料/);
+await assert.rejects(guarded({model:'model-b'},{...cb,messages:cb.messages.map(r=>({...r,content:r.content.replace(worldB,'丢失世界书')}))},1,null,{},history,'想你了啊'),/资料不完整/);
 await assert.rejects(guarded({model:'model-b'},{...cb,scope:ca.scope},1,null,{},history,'想你了啊'),/会话与角色资料不匹配/);
 await assert.rejects(guarded({model:'model-b'},{...cb,messages:cb.messages.map(r=>({...r,content:r.content.replace(roleB.languageExamples,'丢失')}))},1,null,{},history,'想你了啊'),/资料不完整/);
 assert.equal(sent.length,0);
@@ -119,7 +141,7 @@ assert.match(rerollPath,/beGuardedChatRequest\(/);
 assert.match(lab,/const \{messages,prior,sections,relSnap,dyn,beforeState,replyCoverage\}=buildChatInput\(c,m,msg/);
 // Autonomous private chat shares the same source material without changing send/wait scheduling.
 const initiativeSource=lab.slice(lab.indexOf('window.__beInitiative={'),lab.indexOf('function beRoleMessageSettings()'));
-const initiativeCard={id:'r',name:'角色',prompt:persona,languageExamples:language,personaMode:'network'};
+const initiativeCard={id:'r',name:'角色',prompt:persona,languageExamples:language,personaMode:'network',worldBook:[entry('语言',worldA)]};
 const initiativeMask={id:'m'};
 const initiativeScope={roleId:'r',maskId:'m',branchId:'r/m'};
 const proactiveRequests=[];
@@ -129,14 +151,18 @@ const initiativeWindow={
  __beCoupleMeals:{mealCognitiveContext:()=>({})},
 };
 vm.runInNewContext(initiativeSource,{
- window:initiativeWindow,db:{cards:[initiativeCard],masks:[initiativeMask]},beCognitiveScope:()=>initiativeScope,beCognitivePreset:()=>({url:'https://example.invalid',model:'mock'}),
+ window:initiativeWindow,db:{cards:[initiativeCard],masks:[initiativeMask],sharedWorldBook:box.db.sharedWorldBook},beCognitiveScope:()=>initiativeScope,beCognitivePreset:()=>({url:'https://example.invalid',model:'mock'}),
  historyFor:()=>[],view:'home',beHasUnansweredBubble:no,chatModelHistory:r=>r,beRoleClock:()=>null,beCognitiveMaterials:()=>({}),beOnlineExperienceContext:empty,
  chatPersonaContext:c=>{assert.equal(c.personaMode,'original');return c.prompt;},languageOriginal:c=>c.languageExamples,publicChatIdentity:empty,timeContext:empty,
  beCognitiveExperiment:()=>1,request:async(p,messages)=>{proactiveRequests.push(messages);return '{"action":"wait","nextMinutes":60}';},
 });
 const initiative=initiativeWindow.__beInitiative.prepare('r','m');
 assert.equal(await initiative.request(), '{"action":"wait","nextMinutes":60}');
-assert.equal(JSON.parse(proactiveRequests[0][1].content).persona,persona);
+assert.ok(proactiveRequests[0][0].content.includes(persona));
+assert.ok(proactiveRequests[0][0].content.includes(worldA));
+assert.ok(proactiveRequests[0][0].content.includes('GLOBAL_WORLD'));
+assert.ok(!proactiveRequests[0][0].content.includes(worldB));
+assert.equal(JSON.parse(proactiveRequests[0][1].content).persona,undefined);
 assert.ok(proactiveRequests[0][0].content.includes(language));
 assert.match(proactiveRequests[0][0].content,/下次考虑不等于一定发消息/);
 const ctx={clock:{roleLocal:{}},motivation:[{label:'好奇'}]};
