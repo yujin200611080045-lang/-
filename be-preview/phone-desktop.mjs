@@ -39,6 +39,12 @@ export const styles=[
  {id:'vellum',name:'半透硫酸纸',description:'轻薄半透明纸底与细墨线'},
  {id:'whitefog',name:'白雾磨砂',description:'半透明白雾底板与白色细线'},
  {id:'milkygel',name:'奶白软胶',description:'乳白半透明凝胶与柔和曲面高光'},
+ {id:'obsidian',name:'黑曜石陶瓷',description:'暗黑釉面，微弱的柔光与冷银线条'},
+ {id:'paperfold',name:'折面纸雕',description:'两片黑白纸面在中央折合，呈几何光影'},
+ {id:'negativefilm',name:'黑白负片',description:'左右黑白反相，符号随底色切换'},
+ {id:'silverthread',name:'浮空银丝',description:'无实体底板，纤细银白线条悬浮'},
+ {id:'darkengraved',name:'暗纹凹雕',description:'墨黑哑光底与同色系细凹纹'},
+ {id:'moonfade',name:'月光溶边',description:'上方柔光自然渐隐，边缘融入壁纸'},
 ];
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
@@ -776,6 +782,15 @@ const tabler={
  calendar:"<path d=\"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12\" /><path d=\"M16 3v4\" /><path d=\"M8 3v4\" /><path d=\"M4 11h16\" />",
  note:"<path d=\"M13 20l7 -7\" /><path d=\"M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7\" />",
 };
-export function tablerSvg(name){
- return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(tabler[name]||'')+'</svg>';
+let iconPaintSequence=0;
+export function tablerSvg(name,style){
+ // Only the two-tone negative material changes the stroke paint. The same
+ // original glyph is kept on both halves; the gradient uses its full viewBox.
+ let paint='currentColor',defs='';
+ if(style==='negativefilm'){
+  const id='beIconNegative-'+(++iconPaintSequence);
+  paint='url(#'+id+')';
+  defs='<defs><linearGradient id="'+id+'" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="24" y2="0"><stop offset="50%" stop-color="#f5f5f5"/><stop offset="50%" stop-color="#181818"/></linearGradient></defs>';
+ }
+ return '<svg viewBox="0 0 24 24" fill="none" stroke="'+paint+'" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+defs+(tabler[name]||'')+'</svg>';
 }
