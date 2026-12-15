@@ -1,4 +1,4 @@
-import {editableRecords,reviseCognitiveRecord,cognitiveCorrectionContext} from './cognitive-editor.mjs?v=1';
+import {editableRecords,reviseCognitiveRecord,cognitiveCorrectionContext} from './cognitive-editor.mjs?v=2';
 import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from './cognitive-life.mjs?v=3';
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';

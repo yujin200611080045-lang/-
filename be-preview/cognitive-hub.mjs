@@ -1,11 +1,11 @@
 import {lifeContext} from './cognitive-life.mjs?v=3';
 import {otherCategories} from './cognitive-other.mjs?v=5';
-import {editableCollections} from './cognitive-editor.mjs?v=1';
-import {CognitiveCore} from './cognitive-core.mjs?v=54';
+import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=2';
+import {CognitiveCore} from './cognitive-core.mjs?v=55';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
- ['life','个人生活','☼'],['motivation','动机','↗'],['self','自我认知','◎'],['subconscious','潜在认知','◐'],['log','认知日志','≡'],
+ ['life','个人生活','☼'],['motivation','动机','↗'],['self','自我认知','◎'],['subconscious','潜在认知','◐'],['corrections','修订历史','↺'],['log','认知日志','≡'],
 ];
 const titles={fast:'快速认知',consolidate:'经历整合候选',reflect:'深层反思候选'};
 const kinds={fact:'已确认事实',subjective:'角色主观认知',inference:'推测',unknown:'未知'};
@@ -128,13 +128,15 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    const tab=button(label,()=>navigate(key));tab.setAttribute('aria-pressed',String(selected.layer===key));tabs.append(tab);
   }
   const records=CognitiveCore.editableRecords(read(),scope),summaries=legacy(scope);
-  if(selected.module==='log'&&selected.layer==='display')selected.module='';
+  if(['log','corrections'].includes(selected.module)&&selected.layer==='display')selected.module='';
   if(selected.module){
    const label=modules.find(([key])=>key===selected.module)?.[1]??'认知管理';
    const bar=node('div',null,'beCogDetailHead');
    bar.append(button('‹ 返回',()=>navigate(selected.layer)),node('h2',label));
    if(selected.layer==='display'){
     root.replaceChildren(head,tabs,bar,...displaySections(selected.module,view,mask,records,summaries));
+   }else if(selected.module==='corrections'){
+    root.replaceChildren(head,tabs,bar,correctionHistoryPanel(view,records));
    }else if(selected.module==='log'){
     root.replaceChildren(head,tabs,bar,...sections('log',view,role,mask,scope));
    }else{
@@ -151,7 +153,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    }
    hero.append(metrics,node('small',view.state.updatedAt?'最近认知更新 · '+date(view.state.updatedAt):'尚未形成认知状态'));
    const links=node('nav',null,'beCogModuleGrid');
-   for(const [key,label,icon] of modules.filter(([key])=>key!=='log')){
+   for(const [key,label,icon] of modules.filter(([key])=>!['log','corrections'].includes(key))){
     const item=button('',()=>navigate('display',key));
     item.append(node('span',icon,'beCogGlyph'),node('span',label),node('span','›','beCogChevron'));links.append(item);
    }
@@ -217,10 +219,10 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   };
   reflectionRefresh();
   const links=node('nav',null,'beCogEditList');
-  for(const [key,label] of modules.filter(([key])=>['personality','memory','relationships','other','self','subconscious','log'].includes(key))){
+  for(const [key,label] of modules.filter(([key])=>['personality','memory','relationships','other','self','subconscious','corrections','log'].includes(key))){
    const count=key==='memory'?records.filter(r=>r.collection==='memory').length+summaries.length:records.filter(r=>(moduleCollections[key]??[]).includes(r.collection)).length;
    const item=button('',()=>navigate('edit',key));
-   item.append(node('span',label),node('small',key==='log'?'请求记录及补算':count+' 项'),node('span','›','beCogChevron'));links.append(item);
+   item.append(node('span',label),node('small',key==='log'?'请求记录及补算':key==='corrections'?(view.userCorrections??[]).length+' 项':count+' 项'),node('span','›','beCogChevron'));links.append(item);
   }
   const foundation=view.roleFoundation;
   const foundationStatus=statusLine();
@@ -229,6 +231,28 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   const fashion=block('生活审美',aesthetic?[node('p','控制方式：'+({auto:'自主',recommend:'推荐',manual:'手动'}[aesthetic.mode]??'手动')),node('p','常用搭配：'+Object.entries(aesthetic.frequency??{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([id,n])=>id+' × '+n).join('、')),...(aesthetic.history??[]).slice(-3).reverse().map(r=>node('p',r.reason)),...(aesthetic.sharedExperiences??[]).slice(-3).reverse().map(e=>node('p','共同经历 · '+e.action+' · '+new Date(e.ended).toLocaleString()))]:[node('p','角色卡展柜中可设置穿搭控制方式；生活偏好不影响面具。')]);
   const maintenance=node('details',null,'beCogMaintenance');maintenance.append(node('summary','认知运行与维护'),foundationPanel,reflection,setting,fashion,download);
   root.replaceChildren(head,tabs,block('认知与记忆编辑',[node('p','修订内容与原始经历分开保存；数值、原始事件与证据不直接修改。'),links]),maintenance);
+ }
+ function correctionHistoryPanel(view,records){
+  const history=correctionHistory(view,new Date().toISOString(),records);
+  const wrap=node('section',null,'beCogEditor');
+  const search=node('input');search.type='search';search.placeholder='搜索修订历史';search.setAttribute('aria-label','搜索修订历史');
+  const list=node('div',null,'beCogEditor'),more=button('加载更多',()=>{limit+=30;render()});
+  const count=node('small');let limit=30;
+  const labels={active:'当前有效',restored:'已恢复原文',superseded:'已被后续修订替换',unavailable:'原记录已失效'};
+  function render(){
+   const q=search.value?.trim().toLowerCase()??'';
+   const matching=history.filter(r=>!q||[r.original,r.text,editableCollections[r.collection],labels[r.status]].join(' ').toLowerCase().includes(q));
+   count.textContent=matching.length+' 条修订';
+   const shown=matching.slice(0,limit).map(r=>{
+    const item=node('details',null,'beCogEditRecord');
+    item.append(node('summary',r.text??'恢复原始认知'),node('small',[editableCollections[r.collection]??r.collection,labels[r.status],date(r.time)].join(' · ')),node('p','原始记录：'+r.original));
+    return item;
+   });
+   list.replaceChildren(...(shown.length?shown:[node('p',history.length?'没有符合条件的修订':'还没有修订记录')]));
+   more.hidden=matching.length<=limit;
+  }
+  search.oninput=()=>{limit=30;render()};
+  wrap.append(search,count,list,more);render();return wrap;
  }
  function editorSections(module,view,scope,records,summaries){
   const status=statusLine(),wrap=node('div',null,'beCogEditor');

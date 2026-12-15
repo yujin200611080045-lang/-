@@ -77,6 +77,7 @@ export function buildCognitiveExport(data,scope,{traces=[],traceError,exportedAt
   initialization:initial?{...initial,actualRequest:traceById.has(initial.traceId)?requestRecord(traceById.get(initial.traceId)):unrecorded,
    snapshot:recorded(initial.snapshot)}:unrecorded,
   currentState:recorded(branch?.state),
+  playerCorrections:branch?array(branch.userCorrections):unrecorded,
   currentVersion:recorded(branch?.version),
   enabled:recorded(branch?.enabled),
   stateVersions:Array.isArray(branch?.history)?versions:unrecorded,
@@ -107,6 +108,7 @@ export function buildCognitiveExport(data,scope,{traces=[],traceError,exportedAt
   },
   recordingNotes:{
    missing:unrecorded,
+   playerCorrections:'玩家修订及恢复记录独立保存，不属于角色原始证据。修订内容为 null 表示恢复原始认知；当前有效性取决于原记录是否仍有效。',
    stateVersions:'保留全部事件与版本；新版本约每十个有效提交保存完整检查点，中间版本可由程序重放事件恢复。本导出不伪造未存储的完整快照。',
    actualRequest:'实际请求取自已保存且能按 ID 确认的请求档案。普通 N2 历史通常只保存认知上下文，不能据此还原完整提示词。',
   },
@@ -165,7 +167,7 @@ export function compactCognitiveExport(doc){
 }
 const deltaLists=[
  ['messages',r=>r.id],['chatTurns',r=>r.messageId],['stateVersions',r=>r.version],
- ['events',r=>r.id],['memory.summaries',r=>r.start],['memory.experiences',r=>r.id],
+ ['events',r=>r.id],['playerCorrections',r=>JSON.stringify([r.key,r.time])],['memory.summaries',r=>r.start],['memory.experiences',r=>r.id],
  ['memory.candidates',r=>r.eventId],['subconscious.candidates',r=>r.eventId],
  ['selfCognition.changes',r=>r.eventId],['requests.usage',r=>r.traceId],
  ['logs.attempts',r=>r.id],['logs.rollbacks',r=>r.eventId]

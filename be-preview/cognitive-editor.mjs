@@ -22,6 +22,14 @@ export function editableRecords(branch,when=new Date().toISOString()){
   return {...record,text:edit?.text??record.original,correction:edit?.text?edit:null};
  });
 }
+// Audit is independent of the editable record pool: superseded or invalidated
+// original evidence must not make a player's previous revision disappear.
+export function correctionHistory(branch,when=new Date().toISOString(),records=editableRecords(branch,when)){
+ const availableKeys=new Set(records.map(r=>r.key)),latest=new Map(),cutoff=Date.parse(when);
+ const history=(branch.userCorrections??[]).flatMap((r,index)=>Date.parse(r.time)<=cutoff?[{...r,index}]:[]);
+ for(const r of history)latest.set(r.key,r.index);
+ return history.map(r=>({...r,status:latest.get(r.key)!==r.index?'superseded':r.text===null?'restored':availableKeys.has(r.key)?'active':'unavailable'})).reverse();
+}
 export function reviseCognitiveRecord(branch,key,expected,replacement,time=new Date().toISOString()){
  const record=editableRecords(branch,time).find(row=>row.key===key);
  if(!record||record.text!==expected)throw Error('认知记录已变化，请重新打开');
