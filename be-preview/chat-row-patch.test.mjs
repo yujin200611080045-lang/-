@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {patchChatRows} from './chat-row-patch.mjs';
+import {createChatImageSources,patchChatRows} from './chat-row-patch.mjs';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createHistoryIndex} from './phone-history-index.mjs';
@@ -71,4 +71,25 @@ test('real transcript renderer preserves timestamps, edits, cards and avatar cha
  c.name='new avatar';assert.match(draw()[1],/new avatar/);assert.equal(builds,6);
  history.unshift({id:'older',role:'user',content:'older',time:'2024-12-31T10:00:00Z'});
  assert.match(draw()[2],/openChatVoice\(2,this\)/);
+});
+
+test('transcript image URLs reuse decoded sources and release images when removed',async()=>{
+ const media=createChatImageSources();
+ const avatar='data:image/jpeg;base64,AAEC',stamp='data:image/png;base64,AwQF';
+ try{
+  media.begin();
+  const avatarUrl=media.get(avatar),stampUrl=media.get(stamp);
+  assert.equal(media.get(avatar),avatarUrl);
+  media.prune();
+  const response=await fetch(avatarUrl);
+  assert.equal(response.headers.get('content-type'),'image/jpeg');
+  assert.deepEqual([...new Uint8Array(await response.arrayBuffer())],[0,1,2]);
+  media.begin();
+  assert.equal(media.get(avatar),avatarUrl);
+  media.prune();
+  await assert.rejects(fetch(stampUrl));
+  assert.ok((await fetch(avatarUrl)).ok);
+  media.dispose();
+  await assert.rejects(fetch(avatarUrl));
+ }finally{media.dispose()}
 });

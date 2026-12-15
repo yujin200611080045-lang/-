@@ -46,3 +46,31 @@ export function createChatRowMemo(limit=120){
   }
  };
 }
+
+// Use one short-lived image URL per source in the mounted transcript.
+export function createChatImageSources(){
+ const urls=new Map(),used=new Set();
+ return {
+  begin(){used.clear()},
+  get(source){
+   used.add(source);
+   if(urls.has(source))return urls.get(source);
+   try{
+    const comma=source.indexOf(',');
+    const encoded=source.slice(comma+1);
+    const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(encoded):Uint8Array.from(atob(encoded),char=>char.charCodeAt(0));
+    const url=URL.createObjectURL(new Blob([bytes],{type:source.slice(5,comma-7)}));
+    urls.set(source,url);
+    return url;
+   }catch{return source}
+  },
+  prune(){
+   for(const [source,url] of urls)if(!used.has(source)){URL.revokeObjectURL(url);urls.delete(source)}
+   used.clear();
+  },
+  dispose(){
+   for(const url of urls.values())URL.revokeObjectURL(url);
+   urls.clear();used.clear();
+  }
+ };
+}

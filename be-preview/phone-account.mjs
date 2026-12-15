@@ -10,7 +10,7 @@ export async function startPhoneAccount(shell) {
  const key=()=>mode==='legacy'?legacyKey:authorizedKey;
  let token=localStorage.getItem(key());
  let registering=!!sharedCode;
- async function api(path,{method='GET',payload,raw,revision}={}){
+ async function api(path,{method='GET',payload,raw,revision,timeout=path==='/snapshot'?90000:35000}={}){
   const headers={};if(token)headers.Authorization='Bearer '+token;
   if(payload||raw!==undefined)headers['Content-Type']='application/json';
   if(revision!==undefined)headers['X-Be-Revision']=String(revision);
@@ -18,7 +18,7 @@ export async function startPhoneAccount(shell) {
   if(mode==='authorized'&&!['/register','/login','/session','/logout','/health','/account/legacy-link'].includes(path)&&!path.startsWith('/social/'))throw Error('当前账号暂未开放此接口');
   let response;
   try{response=await fetch((mode==='legacy'?legacyEndpoint:authorizedEndpoint)+path,{
-   method,headers,credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(path==='/snapshot'?90000:35000),
+   method,headers,credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(timeout),
    body:raw??(payload?JSON.stringify(payload):undefined),
   });}catch(err){
    const message=err?.name==='TimeoutError'||err?.name==='AbortError'?'账号服务响应超时，存档仍在本机':'账号服务连接失败，可能是服务端或连接线路异常';

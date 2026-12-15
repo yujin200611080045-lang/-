@@ -571,7 +571,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  let dockIds=[...dock.children].map(t=>t.dataset.desktopItem);
  const initial=grids.map(g=>[...g.children].map(t=>t.dataset.desktopItem));
  let layout=[],rows=1,cell=1,gap=10,active=0,press=null,suppress=0,settling=false,rotationPanel=null;
- let widgetAngles={...angles};
+ let widgetAngles={...angles},lastFitWidth=0,lastFitHeight=0;
  function applyAngle(id){const tile=tiles.get(id);if(tile){const angle=appIds.includes(id)?0:normalizeWidgetAngle(widgetAngles[id]);tile.style.rotate=angle?angle+'deg':'';tile.style.transformOrigin='50% 50%'}}
  function openRotation(id){
   if(rotationPanel||!onRotate||appIds.includes(id))return;
@@ -627,9 +627,13 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   while(pages.length<=Math.max(1,...layout.map(p=>p.page)))addPage();
   for(const g of grids){g.style.setProperty('--be-grid-cell',cell+'px');g.style.setProperty('--be-grid-gap',gap+'px')}
   for(const p of layout){
+   const tile=tiles.get(p.id),grid=grids[p.page];
+   if(tile&&tile.parentElement!==grid)grid.append(tile);
+  }
+  const columnSteps=grids.map(grid=>(grid.clientWidth+gap)/4),step=cell+gap;
+  for(const p of layout){
    const t=tiles.get(p.id);if(!t)continue;
-   if(t.parentElement!==grids[p.page])grids[p.page].append(t);
-   const baseCol=Math.max(0,Math.min(4-p.cols,Math.floor(p.col+1e-8))),baseRow=Math.max(0,Math.min(rows-p.rows,Math.floor(p.row+1e-8))),colStep=(grids[p.page].clientWidth+gap)/4,step=cell+gap;
+   const baseCol=Math.max(0,Math.min(4-p.cols,Math.floor(p.col+1e-8))),baseRow=Math.max(0,Math.min(rows-p.rows,Math.floor(p.row+1e-8))),colStep=columnSteps[p.page];
    const {x,y,scale}=stackPixelRect(layout,p.id,colStep,step,gap),w=p.cols*colStep-gap,h=p.rows*step-gap;
    t.style.gridColumn=(baseCol+1)+' / span '+p.cols;t.style.gridRow=(baseRow+1)+' / span '+p.rows;
    t.style.translate=p.stackOn?(x-baseCol*colStep-(1-scale)*w/2)+'px '+(y-baseRow*step-(1-scale)*h/2)+'px':'';
@@ -641,7 +645,9 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
   dock.dataset.empty=String(!dockIds.length);
  }
  function fit(source){
-  const width=grids[0].clientWidth,height=viewport.clientHeight;if(!width||!height)return;
+  const width=grids[0].clientWidth,height=viewport.clientHeight;
+  if(!width||!height||width===lastFitWidth&&height===lastFitHeight)return;
+  lastFitWidth=width;lastFitHeight=height;
   // The tallest installed component must fit at least one page, even on short screens.
   ({gap,cell,rows}=desktopGridMetrics(width,height,[...tiles.keys()]));
   source=normalizeStackGrid(source,new Set([...tiles.keys()].filter(id=>!dockIds.includes(id))));
@@ -759,6 +765,12 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  viewport.addEventListener('be-widget-page',e=>{if(!rotationPanel&&!press?.ghost&&!settling&&[-1,1].includes(e.detail))turn(active+e.detail)});
  viewport.addEventListener('be-widget-swipe',()=>{if(press&&!press.ghost)finish(false)});
  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&rotationPanel){e.preventDefault();rotationPanel.cancel()}else if(e.key==='Escape'&&press){e.preventDefault();finish(false)}});
+ return {dispose(){
+  observer.disconnect();
+  clearTimeout(press?.timer);
+  cancelAnimationFrame(press?.frame);
+  press=null;
+ }};
 }
 
 // Tabler Icons by Paweł Kuna, MIT. See tabler-icons-LICENSE.txt.

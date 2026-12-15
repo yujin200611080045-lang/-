@@ -2,7 +2,7 @@ import {createModelTasks} from './phone-model-tasks.mjs?v=4';
 import {createHistoryIndex} from './phone-history-index.mjs?v=2';
 import {createImageValidator} from './phone-image-cache.mjs?v=1';
 import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=1';
-import {patchChatRows,createChatRowMemo} from './chat-row-patch.mjs?v=2';
+import {patchChatRows,createChatRowMemo,createChatImageSources} from './chat-row-patch.mjs?v=3';
 import {backupLimit,createBackup,readBackup,readArchives,restoreArchives,portableMain} from './phone-backup.mjs?v=1';
 import {createSnapshotPacker} from './phone-save-pack.mjs?v=4';
 import * as chatRepeat from './chat-repeat-guard.mjs?v=2';
@@ -37,13 +37,13 @@ import {mountCognitiveHub} from './cognitive-hub.mjs?v=48';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=62';
+import * as desktop from './phone-desktop.mjs?v=64';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=4';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=4';
 import { openCourseEditor } from './phone-course-editor.mjs?v=3';
 import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=3';
 import { createPhoneWeather } from './phone-weather.mjs?v=04';
-import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=11';
+import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=12';
 
 import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=8';
 
@@ -53,6 +53,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__be
 window.__beImageValid=createImageValidator();
 window.__bePatchChatRows=patchChatRows;
 window.__beCreateChatRowMemo=createChatRowMemo;
+window.__beChatImageSources=createChatImageSources();
 window.__beCoupleMeals=coupleMeals;
 window.__beCoupleSpace=coupleSpace;
 window.__beCouplePets={...couplePets,...petFrameFit,mountPets};
@@ -347,8 +348,9 @@ try {
  
  if(localOnly){if(preservedOwner&&!row.raw)report('新版账号已登录，此设备没有迁移主存档。可从旧账号导入；不要覆盖原设备存档。');else report('购买授权有效 · 私人存档仅保存在本机')}else{
  let remote;
- try{remote=await api('/snapshot')}
- catch(e){if(e.status===401||!row.raw)throw e;report('云存档暂时无法读取，已保留本机存档。可稍后同步')}
+ // An existing local save can open even when fetching the cloud copy is slow.
+ try{remote=await api('/snapshot',row.raw?{timeout:4000}:undefined)}
+ catch(e){if(e.status===401&&!e.transient||!row.raw)throw e;report('云存档暂时无法读取，已保留本机存档。可稍后同步')}
  if(!remote){/* Wait for the next successful sync; keep the local revision. */}
  else if(row.dirty&&remote.revision!==row.cloudRev){
   report('两台设备都有更新。请先选择保留哪份存档',true);
@@ -445,7 +447,7 @@ try {
    document.body.appendChild(node);
    if(scriptError)throw scriptError;
   }
- }finally{window.removeEventListener('error',onError)}
+ }finally{delete window.__beLoadedRaw;window.removeEventListener('error',onError)}
  window.__beRoleMessages=createRoleMessages({accountId:user.id,accept:window.__beAcceptRoleMessage,onOpen:window.__beOpenRoleMessage});
  window.__beRoleMessages.parse=roleMessageRequest;
  window.__beRoleMessages.wake();
