@@ -36,20 +36,20 @@ const formal=vm.runInNewContext(lab.slice(lab.indexOf('function formalChatConfig
 const persona='起始身份、性格和经历\n'+('完整独立生活设定\n'.repeat(3500))+'末尾语言要求：只在熟人面前说方言。\n例句：晓得了';
 const language='第一组规则：不使用句末句号\n例句：嗯，晓得了\n\n'+('保留原始段落和例句\n'.repeat(2200))+'\n末尾规则：生气时不用感叹号\n例句：随你';
 assert.ok(persona.length>30000&&language.length>3000);
-const guardedSource=lab.slice(lab.indexOf('async function beGuardedChatRequest('),lab.indexOf('async function beLogCognitiveFailure('));
+const guardedSource=lab.slice(lab.indexOf('function beFormalReplyPayload('),lab.indexOf('async function beLogCognitiveFailure('));
 const requestBodySource=lab.slice(lab.indexOf('function styleLabRequestBody('),lab.indexOf('function styleLabUsage('));
 const sent=[];
 const guarded=vm.runInNewContext(guardedSource+'\n'+requestBodySource+'\nbeGuardedChatRequest',{
  ...box,
  window:{...world,__beChatRepeat:{generateDistinctChatReply:async({generate})=>{await generate();return generate('重复回复重试要求');}}},
- request:async(p,messages)=>{sent.push(JSON.parse(JSON.stringify(messages)));return '{}';},
+ request:async(p,messages)=>{sent.push(JSON.parse(JSON.stringify(messages)));return '{}';},beOnlineMemoryTraces:new Map(),
 });
 const requestBody=vm.runInNewContext(requestBodySource+'\nstyleLabRequestBody');
 
 for(const replyLanguageMode of ['natural','legacy']){
  for(const promptLayout of ['layered-v1','single-v1']){
   for(cognition of [true,false]){
-   const c=formal({prompt:persona,languageExamples:language,timeEnabled:false,replyLanguageMode,promptLayout,personaMode:'network'}).c;
+   const c=formal({id:'long-role',name:'长人设角色',prompt:persona,languageExamples:language,timeEnabled:false,replyLanguageMode,promptLayout,personaMode:'network'}).c;
    assert.equal(c.personaMode,'original');
    const res=build(c,{},'近况如何',new Date(),1,'off',false,{}, {enabled:false},false,false,false,'off',history,null);
    assert.ok(res.messages[0].content.startsWith(n2+'\n\n'));
@@ -71,6 +71,8 @@ for(const replyLanguageMode of ['natural','legacy']){
    await guarded({model:'mock'},{messages:res.messages,replyCoverage:res.replyCoverage,cognitiveState:cognition?'【认知上下文】资料':'',behavior:'',unpack:x=>x},1,null,{},history,'近况如何');
    for(const payload of sent.splice(0)){
     const body=requestBody({model:'mock'},payload);
+    assert.equal(body.messages.filter(m=>m.role==='system').length,1);
+    assert.equal(body.messages.at(-1).role,'user');
     const systems=body.messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
     assert.equal(systems.split(persona).length,2);
     assert.equal(systems.split(language).length,2);
@@ -84,6 +86,31 @@ for(const replyLanguageMode of ['natural','legacy']){
   }
  }
 }
+// Real assembly + transport with two distinct characters, opposite language habits,
+// long raw source, and an interleaved pair of final API calls.
+const roleA=formal({id:'a',timeEnabled:false,name:'甲角色',prompt:'甲角色原始人设：只用短句。\n末尾独有设定 A_MARK',languageExamples:'A_STYLE：绝不使用句号。\n例：知道啦',promptLayout:'layered-v1'}).c;
+const roleB=formal({id:'b',timeEnabled:false,name:'乙角色',prompt:'乙角色原始人设：用正式称呼。\n末尾独有设定 B_MARK',languageExamples:'B_STYLE：保留句号与逗号。\n例：好的，我知道了。',promptLayout:'single-v1'}).c;
+const sharedMask={id:'m'};
+const prepareRole=c=>build(c,sharedMask,'想你了啊',new Date(),1,'off',false,{}, {enabled:false},false,false,false,'off',[{role:'user',content:'想你了啊'}],null);
+const ia=prepareRole(roleA),ib=prepareRole(roleB),metricsA={},metricsB={};
+const cogFor=(c,parts)=>({scope:{roleId:c.id,maskId:'m',branchId:JSON.stringify([c.id,'m'])},messages:parts.messages,replyCoverage:parts.replyCoverage,cognitiveState:'当前认知参考',behavior:'当前行为参考',unpack:x=>x});
+const ca=cogFor(roleA,ia),cb=cogFor(roleB,ib);
+await Promise.all([guarded({model:'model-a'},ca,1,null,metricsA,history,'想你了啊'),guarded({model:'model-b'},cb,2,null,metricsB,history,'想你了啊')]);
+for(const payload of sent.splice(0)){
+ const system=payload[0].content,isA=system.includes('A_MARK'),own=isA?roleA:roleB,other=isA?roleB:roleA;
+ assert.equal(payload.filter(r=>r.role==='system').length,1);
+ assert.ok(system.includes(own.prompt));assert.ok(system.includes(own.languageExamples));
+ assert.ok(system.includes('你是「'+own.name+'」'));
+ assert.ok(!system.includes(other.prompt));assert.ok(!system.includes(other.languageExamples));
+ assert.equal(payload.at(-1).role,'user');
+}
+assert.equal(metricsA.promptLayout.roleSource.roleId,'a');
+assert.equal(metricsB.promptLayout.roleSource.roleId,'b');
+assert.equal(metricsB.promptLayout.roleSource.model,'model-b');
+assert.equal(metricsB.promptLayout.roleSource.languageChars,roleB.languageExamples.length);
+await assert.rejects(guarded({model:'model-b'},{...cb,scope:ca.scope},1,null,{},history,'想你了啊'),/会话与角色资料不匹配/);
+await assert.rejects(guarded({model:'model-b'},{...cb,messages:cb.messages.map(r=>({...r,content:r.content.replace(roleB.languageExamples,'丢失')}))},1,null,{},history,'想你了啊'),/资料不完整/);
+assert.equal(sent.length,0);
 // Ordinary send and manual reroll both rebuild and route through the same final request path.
 const rerollPath=lab.slice(lab.indexOf('async function rerollChatReply('),lab.indexOf('async function rerollChatReply(')+4500);
 assert.match(rerollPath,/formalChatConfig\(source\)/);

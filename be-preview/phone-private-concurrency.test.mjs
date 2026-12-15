@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {createModelTasks} from './phone-model-tasks.mjs';
 const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
 const source=html.slice(html.indexOf("let pending=false,view='home'"),html.indexOf('window.__beDesktop.migrateSharedWorldBook(db);'))+
+ html.slice(html.indexOf('function restoreRoleSession('),html.indexOf('function storeExperiment('))+
  html.slice(html.indexOf('function experimentBusy('),html.indexOf('function clearChat('))+
  html.slice(html.indexOf('let socialOpenSerial='),html.indexOf('async function socialChangeIdentity('))+
  html.slice(html.indexOf('async function sendUserBubble('),html.indexOf('window.__beInitiative='))+
@@ -53,4 +54,10 @@ test('failed A save does not roll back successful B reply, memory, or current ch
  const f=fixture({failA:true}),A=f.send();await turn();f.show('social');await f.open('b');f.input.value='B 的问题';await f.sendBubble();
  const B=f.send();await turn();f.b.resolve();await B;f.a.resolve();await A;
  assert.deepEqual(f.db.history.filter(r=>r.role==='assistant').map(r=>r.cid),['b']);assert.deepEqual(Object.values(f.db.cognitiveHub.branches),['回复 b']);assert.match(f.status('a'),/回复失败/);assert.doesNotMatch(f.status('b'),/回复失败/);assert.deepEqual(f.alerts,[]);
+});
+
+test('legacy role session cannot overwrite selected role or the card list',async()=>{
+ const f=fixture();f.db.cards[1].session={...f.db.cards[1].session,cid:'a',cards:[],history:[]};
+ f.show('social');await f.open('b');
+ assert.equal(f.db.cid,'b');assert.equal(f.db.cards.length,2);assert.equal(f.db.history.length,1);assert.equal(f.db.pid,'pb');
 });
