@@ -4,7 +4,7 @@ import {createModelTasks} from './phone-model-tasks.mjs';
 const turn=()=>new Promise(r=>setImmediate(r));
 function gate(){let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}}
 function interrupted(signal){return new Promise((_,reject)=>{if(signal.aborted)reject(signal.reason);else signal.addEventListener('abort',()=>reject(signal.reason),{once:true})})}
-test('only one foreground model call at a time, with FIFO and cleanup before next request',async()=>{
+test('unscoped foreground model calls remain exclusive with FIFO and cleanup',async()=>{
  const s=createModelTasks(),order=[],g=gate();
  const a=s.run(async()=>{order.push('a start');await g.promise;order.push('a end');return 1});
  const b=s.run(async()=>{order.push('b start');return 2});
@@ -54,4 +54,25 @@ test('central request wrapper classifies reflection, call summary, social and fo
   const args=ctx.request(p,messages,kind,1,null,options);assert.equal(args[1],messages);assert.equal(args[2],kind);
   const o=calls.at(-1);assert.equal(o.background,background);assert.equal(o.automatic,automatic);assert.equal(o.retryOnPreempt,retry);
  }
+ ctx.request(p,messages,'chat',1,null,{chatScope:'["a","m"]'});assert.equal(calls.at(-1).chatScope,'["a","m"]');
+});
+
+test('two distinct private chats run concurrently; same-scope requests and third chat wait',async()=>{
+ const s=createModelTasks(),order=[],a=gate(),b=gate(),c=gate();
+ const run=(key,name,g)=>s.run(async()=>{order.push(name);await g.promise;return name},{chatScope:key});
+ const a1=run('a','a1',a),a2=run('a','a2',c),b1=run('b','b1',b),c1=run('c','c1',c);
+ await turn();assert.deepEqual(order,['a1','b1']);assert.equal(s.foregroundBusy({ignorePrivateChats:true}),false);assert.equal(s.foregroundBusy(),true);
+ b.resolve();assert.equal(await b1,'b1');await turn();assert.deepEqual(order,['a1','b1','c1']);
+ c.resolve();assert.equal(await c1,'c1');await turn();assert.deepEqual(order,['a1','b1','c1']);
+ a.resolve();assert.equal(await a1,'a1');assert.equal(await a2,'a2');assert.deepEqual(order,['a1','b1','c1','a2']);
+});
+test('unscoped jobs remain exclusive and private-chat concurrency never bypasses queued exclusive work',async()=>{
+ const s=createModelTasks(),order=[],a=gate(),b=gate();
+ const x=s.run(async()=>{order.push('a');await a.promise},{chatScope:'a'});
+ const y=s.run(async()=>{order.push('b');await b.promise},{chatScope:'b'});
+ const exclusive=s.run(async()=>order.push('exclusive'));
+ const z=s.run(async()=>order.push('c'),{chatScope:'c'});
+ await turn();assert.deepEqual(order,['a','b']);assert.equal(s.foregroundBusy({ignorePrivateChats:true}),true);
+ a.resolve();await x;await turn();assert.deepEqual(order,['a','b']);
+ b.resolve();await y;await exclusive;await z;assert.deepEqual(order,['a','b','exclusive','c']);
 });

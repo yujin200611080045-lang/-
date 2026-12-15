@@ -9,7 +9,7 @@ function fixture(){
  const rows=[{id:'c1'},{id:'c2'},{id:'c3'}],db={cards:rows,masks:[{id:'m'}],cid:'c1',mid:'m',pid:'p',presets:[{id:'p'}]};
  let busy='',backup=false,saveCount=0,waitCount=0,saveHook=async()=>{},waitHook=async()=>{};
  const alerts=[],opened=[];
- const ctx=vm.createContext({db,view:'social',window:{__beBackupBusy:()=>backup,__beWaitForStore:async()=>{waitCount++;await waitHook()}},experimentBusy:()=>busy,card:()=>rows.find(r=>r.id===db.cid),storeExperiment:()=>{rows.find(r=>r.id===db.cid).session={pid:db.pid,mid:db.mid}},save:async()=>{saveCount++;await saveHook()},alert:x=>alerts.push(x),openApp:v=>{ctx.view=v;opened.push([v,db.cid,db.mid])}});
+ const ctx=vm.createContext({db,view:'social',chatStatus:'',beChatWriteTail:Promise.resolve(),beChatMutation:async fn=>fn(),window:{__beBackupBusy:()=>backup,__beWaitForStore:async()=>{waitCount++;await waitHook()}},experimentBusy:()=>busy,card:()=>rows.find(r=>r.id===db.cid),storeExperiment:()=>{rows.find(r=>r.id===db.cid).session={pid:db.pid,mid:db.mid}},save:async()=>{saveCount++;await saveHook()},alert:x=>alerts.push(x),openApp:v=>{ctx.view=v;opened.push([v,db.cid,db.mid])}});
  vm.runInContext(source,ctx);
  return {ctx,db,opened,alerts,open:(id,mid='m')=>ctx.socialOpenChat(id,mid),busy:x=>busy=x,backup:x=>backup=x,waitHook:f=>waitHook=f,saveHook:f=>saveHook=f,counts:()=>[saveCount,waitCount]};
 }
@@ -22,7 +22,7 @@ test('can reenter current conversation while background data saves or reply gene
 });
 test('other chat waits for a local save and then switches exactly once',async()=>{
  const f=fixture(),g=gate();f.busy('本地数据保存');f.waitHook(()=>g.promise);
- const task=f.open('c2');assert.deepEqual(f.counts(),[0,1]);assert.equal(f.db.cid,'c1');
+ const task=f.open('c2');await new Promise(r=>setImmediate(r));assert.deepEqual(f.counts(),[0,1]);assert.equal(f.db.cid,'c1');
  f.busy('');g.resolve();await task;assert.deepEqual(f.opened,[['chat','c2','m']]);assert.deepEqual(f.counts(),[1,1]);
 });
 test('newer click replaces older deferred navigation; do not auto-switch if user leaves the message list',async()=>{
