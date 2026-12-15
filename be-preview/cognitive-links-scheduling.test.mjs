@@ -160,13 +160,20 @@ assert.ok(compactReplyContext({clock},{}).context.clock);
 // Natural format and source-only language samples.
 assert.deepEqual(C.splitNaturalBubbles('等等，你刚才说什么？\n我没听清。\n\n嗯……'),['等等，你刚才说什么？','我没听清。','嗯……']);
 assert.deepEqual(C.splitNaturalBubbles('3.14，OK\r\n真的吗？！'),['3.14，OK','真的吗？！']);
-assert.equal(C.originalLanguageMaterial({persona:'没有示例',profile:{simulated:[{reply:'AI 造的台词'}]}}),'');
-const sample=C.originalLanguageMaterial({persona:'角色：你先去吧',examples:'原始例子：嗯，等我一下。',profile:{original:[{reply:'你先去吧'},{reply:'不存在的台词'}],simulated:[{reply:'AI 造的台词'}]},query:'等我'});
-assert.ok(sample.includes('嗯，等我一下。'));
-assert.ok(sample.includes('你先去吧'));
+const noSample=C.originalLanguageMaterial({profile:{simulated:[{reply:'AI 造的台词'}]}});
+assert.match(noSample,/完整阅读并理解全部原始角色人设/);
+assert.match(noSample,/明确规定的语言表达要求.*必须落实/);
+assert.ok(!noSample.includes('AI 造的台词'));
+assert.ok(!noSample.includes('【角色专属语言资料 · 玩家原文】'));
+const rawLanguage='  不使用句末句号。\n例句：嗯……等我一下\n\n'+('生活场景原始要求与例句\n'.repeat(1600))+'\n生气时不使用感叹号。\n例句：随你  ';
+const sample=C.originalLanguageMaterial({persona:'角色：你先去吧',examples:rawLanguage,profile:{original:[{reply:'你先去吧'},{reply:'不存在的台词'}],simulated:[{reply:'AI 造的台词'}]},query:'等我'});
+assert.ok(rawLanguage.length>3000);
+assert.equal(sample.split('【角色专属语言资料 · 玩家原文】\n')[1],rawLanguage);
 assert.ok(!sample.includes('不存在的台词'));
 assert.ok(!sample.includes('AI 造的台词'));
-assert.ok(C.originalLanguageMaterial({examples:'原始语言'}).includes('原始语言'));
+assert.ok(!sample.includes('（节选）'));
+assert.equal(sample,C.originalLanguageMaterial({examples:rawLanguage,query:'另一话题'}));
+assert.match(sample,/专属语言设定优先于通用表达风格/);
 
 // Layout is an ordering experiment, not a rewrite of cognition or history.
 const layoutHistory=[{role:'system',content:'稳定设定与协议'},{role:'user',content:'旧消息'},{role:'assistant',content:'原回复'},{role:'user',content:'本轮'}];

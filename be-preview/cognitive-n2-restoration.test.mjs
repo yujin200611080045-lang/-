@@ -24,15 +24,31 @@ const no=()=>false,empty=()=>'',history=[{role:'user',content:'近况如何'}];
 const box={
  window:world,db:{sharedWorldBook:[],cognitiveHub:null},basePrompt:'旧气泡格式',
  beSharedOfflineRows:()=>[],memoryWindow:()=>({recentHistory:history,summaries:[]}),publicChatIdentity:empty,relationInput:()=>null,relationSnapshot:()=>null,chatPersonaContext:c=>c.prompt,chatModelHistory:h=>h,beCognitiveScope:()=>({roleId:'r'}),dynamicsEnabled:no,languageEnabled:no,
- unansweredBubbles:()=>[],chatMessageModelContent:r=>r.content,languageOriginal:empty,languageProfile:()=>null,beOnlineExperienceContext:empty,beCurrentVisitState:()=>null,memoryContext:()=> '【长期记忆】原有信息',timeContext:()=> '【时间】当前时间',formalSubjectMessages:m=>m,styleLabAppend:(m,s)=>m.map((r,i)=>i===0?{...r,content:r.content+'\n\n'+s}:r),chatVoiceInstructions:()=> '【输出】JSON'
+ unansweredBubbles:()=>[],chatMessageModelContent:r=>r.content,languageOriginal:c=>c.languageExamples??'',languageProfile:()=>null,beOnlineExperienceContext:empty,beCurrentVisitState:()=>null,memoryContext:()=> '【长期记忆】原有信息',timeContext:()=> '【时间】当前时间',formalSubjectMessages:m=>m,styleLabAppend:(m,s)=>m.map((r,i)=>i===0?{...r,content:r.content+'\n\n'+s}:r),chatVoiceInstructions:()=> '【输出】JSON'
 };
 const build=vm.runInNewContext(source+'\n'+body+'\nbuildChatInput',box);
+const formal=vm.runInNewContext(lab.slice(lab.indexOf('function formalChatConfig('),lab.indexOf('function basicChatPanel('))+'\nformalChatConfig',{relationData:()=>({enabled:false}),diaConfig:c=>c.dia});
+const persona='起始身份、性格和经历\n'+('完整独立生活设定\n'.repeat(3500))+'末尾语言要求：只在熟人面前说方言。\n例句：晓得了';
+const language='第一组规则：不使用句末句号\n例句：嗯，晓得了\n\n'+('保留原始段落和例句\n'.repeat(2200))+'\n末尾规则：生气时不用感叹号\n例句：随你';
+assert.ok(persona.length>30000&&language.length>3000);
+const guardedSource=lab.slice(lab.indexOf('async function beGuardedChatRequest('),lab.indexOf('async function beLogCognitiveFailure('));
+const requestBodySource=lab.slice(lab.indexOf('function styleLabRequestBody('),lab.indexOf('function styleLabUsage('));
+const sent=[];
+const guarded=vm.runInNewContext(guardedSource+'\n'+requestBodySource+'\nbeGuardedChatRequest',{
+ ...box,
+ window:{...world,__beChatRepeat:{generateDistinctChatReply:async({generate})=>{await generate();return generate('重复回复重试要求');}}},
+ request:async(p,messages)=>{sent.push(JSON.parse(JSON.stringify(messages)));return '{}';},
+});
+const requestBody=vm.runInNewContext(requestBodySource+'\nstyleLabRequestBody');
+
 for(const replyLanguageMode of ['natural','legacy']){
  for(const promptLayout of ['layered-v1','single-v1']){
   for(cognition of [true,false]){
-   const res=build({prompt:'人物卡内容',timeEnabled:false,formalLanguageMode:replyLanguageMode,formalPromptLayout:promptLayout},{},'近况如何',new Date(),1,'off',false,{}, {enabled:false},false,false,false,'off',history,null);
+   const c=formal({prompt:persona,languageExamples:language,timeEnabled:false,replyLanguageMode,promptLayout,personaMode:'network'}).c;
+   assert.equal(c.personaMode,'original');
+   const res=build(c,{},'近况如何',new Date(),1,'off',false,{}, {enabled:false},false,false,false,'off',history,null);
    assert.ok(res.messages[0].content.startsWith(n2+'\n\n'));
-   assert.ok(res.messages[0].content.includes('人物卡内容'));
+   assert.ok(res.messages[0].content.includes('【完整角色人设】\n'+persona));
    assert.equal(res.replyCoverage.baseVariant,'N2-cn-v1');
    const final=C.finalizeReplyLayout(res.messages,res.replyCoverage,cognition?'【认知上下文】资料':'','');
    const joined=final.map(x=>x.content).join('\n');
@@ -41,9 +57,56 @@ for(const replyLanguageMode of ['natural','legacy']){
    assert.ok(joined.includes('【长期记忆】原有信息'));
    assert.ok(joined.includes('【时间】当前时间'));
    assert.ok(joined.includes('近况如何'));
+   assert.equal(joined.split(persona).length,2);
+   assert.equal(joined.split(language).length,2);
+   assert.match(joined,/完整阅读并理解全部原始角色人设/);
+   assert.match(joined,/专属语言设定优先于通用表达风格/);
+   assert.doesNotMatch(joined,/（节选）/);
+   // Exercise the actual final outgoing-request path, including automatic repetition retries.
+   await guarded({model:'mock'},{messages:res.messages,replyCoverage:res.replyCoverage,cognitiveState:cognition?'【认知上下文】资料':'',behavior:'',unpack:x=>x},1,null,{},history,'近况如何');
+   for(const payload of sent.splice(0)){
+    const body=requestBody({model:'mock'},payload);
+    const systems=body.messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
+    assert.equal(systems.split(persona).length,2);
+    assert.equal(systems.split(language).length,2);
+    assert.match(systems,/每轮必填.*innerVoice/);
+   }
+   // Rebuild using the current card during a manual reroll, not stale historical role settings.
+   const updated={...c,languageExamples:language+'\n更新后的最新规则：不使用反问。'};
+   const rerolled=build(updated,{},'近况如何',new Date(),1,'off',false,{}, {enabled:false},false,false,false,'off',history,null);
+   assert.ok(C.finalizeReplyLayout(rerolled.messages,rerolled.replyCoverage).some(m=>m.content.includes(updated.languageExamples)));
+
   }
  }
 }
+// Ordinary send and manual reroll both rebuild and route through the same final request path.
+const rerollPath=lab.slice(lab.indexOf('async function rerollChatReply('),lab.indexOf('async function rerollChatReply(')+4500);
+assert.match(rerollPath,/formalChatConfig\(source\)/);
+assert.match(rerollPath,/buildChatInput\(c,m,/);
+assert.match(rerollPath,/beGuardedChatRequest\(/);
+assert.match(lab,/const \{messages,prior,sections,relSnap,dyn,beforeState,replyCoverage\}=buildChatInput\(c,m,msg/);
+// Autonomous private chat shares the same source material without changing send/wait scheduling.
+const initiativeSource=lab.slice(lab.indexOf('window.__beInitiative={'),lab.indexOf('function beRoleMessageSettings()'));
+const initiativeCard={id:'r',name:'角色',prompt:persona,languageExamples:language,personaMode:'network'};
+const initiativeMask={id:'m'};
+const initiativeScope={roleId:'r',maskId:'m',branchId:'r/m'};
+const proactiveRequests=[];
+const initiativeWindow={
+ __beCognitive:{CognitiveCore:{...C,view:()=>({enabled:true}),prepare:()=>({context:{}})}},
+ __beDesktop:world.__beDesktop,
+ __beCoupleMeals:{mealCognitiveContext:()=>({})},
+};
+vm.runInNewContext(initiativeSource,{
+ window:initiativeWindow,db:{cards:[initiativeCard],masks:[initiativeMask]},beCognitiveScope:()=>initiativeScope,beCognitivePreset:()=>({url:'https://example.invalid',model:'mock'}),
+ historyFor:()=>[],view:'home',beHasUnansweredBubble:no,chatModelHistory:r=>r,beRoleClock:()=>null,beCognitiveMaterials:()=>({}),beOnlineExperienceContext:empty,
+ chatPersonaContext:c=>{assert.equal(c.personaMode,'original');return c.prompt;},languageOriginal:c=>c.languageExamples,publicChatIdentity:empty,timeContext:empty,
+ beCognitiveExperiment:()=>1,request:async(p,messages)=>{proactiveRequests.push(messages);return '{"action":"wait","nextMinutes":60}';},
+});
+const initiative=initiativeWindow.__beInitiative.prepare('r','m');
+assert.equal(await initiative.request(), '{"action":"wait","nextMinutes":60}');
+assert.equal(JSON.parse(proactiveRequests[0][1].content).persona,persona);
+assert.ok(proactiveRequests[0][0].content.includes(language));
+assert.match(proactiveRequests[0][0].content,/下次考虑不等于一定发消息/);
 const ctx={clock:{roleLocal:{}},motivation:[{label:'好奇'}]};
 const advisory=behaviorMessages(ctx,'你好',[],{advisoryOnly:true})[0].content;
 assert.match(advisory,/不制定行动计划/);
@@ -56,4 +119,4 @@ assert.doesNotMatch(prompt,/强制意图测试|强制策略测试|指定行为�
 assert.deepEqual(recordMotivationIntentions([],{id:'1',behaviorDecision:planned,observed:[{actor:'role',text:'你好'}]}),[]);
 assert.deepEqual(parseBehaviorFeedback([{sourceEventId:'1',assessment:'aligned',observation:'符合',quote:'你好'}],[{id:'1',behaviorDecision:planned,observed:[{actor:'role',text:'你好'}]}]),[]);
 assert.match(lab,/api\.behaviorMessages\(prepared\.context,msg,recent,\{advisoryOnly:true\}\)/);
-console.log('PASS: exact revised Chinese N2 in all eight online assembly combinations; no style replacement; non-directive evidence and state analysis');
+console.log('PASS: exact revised Chinese N2 in all eight online assembly combinations; full persona and ordered language across both formats, layouts and cognitive states; final request and retry; latest language on rebuild');
