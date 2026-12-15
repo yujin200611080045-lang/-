@@ -402,13 +402,13 @@ export function mealCalendarMarkup(book,month,today){
  const cells=mealCalendarDays(book,month,today),[year,num]=month.split('-'),week=['一','二','三','四','五','六','日'];
  return '<div class="beMealCalendarMonth"><button type="button" data-meal-month="-1" aria-label="上个月">'+journalIcon('m15 18-6-6 6-6')+'</button><strong>'+esc(year)+' 年 '+Number(num)+' 月</strong><button type="button" data-meal-month="1" aria-label="下个月" '+(month>=today.slice(0,7)?'disabled':'')+'>'+journalIcon('m9 18 6-6-6-6')+'</button></div><div class="beMealCalendarGrid">'+week.map(x=>'<span class="beMealCalendarWeek">'+x+'</span>').join('')+cells.map(cell=>cell?'<button type="button" class="beMealCalendarDay" data-shared="'+cell.shared+'"'+(cell.shared?' data-jump-date="'+cell.day+'"':' disabled')+' aria-label="'+cell.day+(cell.shared?'，'+cell.count+' 条分享':'，无分享')+'"><span>'+cell.number+'</span></button>':'<span class="beMealCalendarBlank" aria-hidden="true"></span>').join('')+'</div>';
 }
-export function mealToolbarMarkup(job=false){
+export function mealToolbarMarkup(job=false,manageOnly=false){
  const shareIcon=journalIcon('M12 5v14 M5 12h14'),inviteIcon=journalIcon('M12 20.5S3 15.2 3 9.2C3 4.5 8.9 3.2 12 7.6 15.1 3.2 21 4.5 21 9.2c0 6-9 11.3-9 11.3z'),searchIcon=journalIcon('M5 5h14v15H5z M5 10h14 M8 3v4 M16 3v4 M10 13h4 M10 16h4');
  const shareButton='<button type="button" data-user-meal class="beMealJournalControl" aria-label="分享照片">'+shareIcon+'<span>分享</span></button>';
  const inviteButton='<button type="button" data-role-meal class="beMealJournalControl" aria-label="邀请对方分享" '+(job?'disabled':'')+'>'+inviteIcon+'<span>'+(job?'等待中':'邀请')+'</span></button>';
- return '<header class="beMealTimelineToolbar"><h2>餐桌</h2><div class="beMealJournalTools">'+shareButton+inviteButton+'<button type="button" data-meal-search class="beMealJournalControl" aria-label="日期检索">'+searchIcon+'</button></div></header>';
+ return '<header class="beMealTimelineToolbar"><h2>'+(manageOnly?'餐桌记录管理':'餐桌')+'</h2><div class="beMealJournalTools">'+(manageOnly?'':shareButton+inviteButton)+'<button type="button" data-meal-search class="beMealJournalControl" aria-label="日期检索">'+searchIcon+'</button></div></header>';
 }
-export function mealJournalMarkup({book={},day,today,days,moreBefore=false,moreAfter=false,roleName,maskName,job=false,status='',photoBusy=()=>false,includeToolbar=true}){
+export function mealJournalMarkup({book={},day,today,days,moreBefore=false,moreAfter=false,roleName,maskName,job=false,status='',photoBusy=()=>false,includeToolbar=true,management=true,manageOnly=false}){
  const dates=days||[day||today];
  const card=({id,r,actor,row})=>{
   const k=id.split('|')[2],role=actor==='assistant',busy=photoBusy(id),name=role?roleName:maskName;
@@ -416,17 +416,17 @@ export function mealJournalMarkup({book={},day,today,days,moreBefore=false,moreA
   const photo=r.photo?'<div class="beMealPicture"'+((!r.contour?.length||r.cutout===false)?' data-flat="true"':'')+'>'+mealPhotoMarkup(r)+'</div>':'';
   const caption=mealComicMarkup(r.caption);
   const food=r.food?'<small class="beMealFood">'+esc(r.food)+'</small>':'';
-  const meta='<div class="beMealJournalMeta"><div class="beMealPerson"><strong>'+esc(name)+'</strong><small>'+esc(time)+'</small></div><details class="beMealEntryMenu"><summary aria-label="餐食操作">···</summary><div class="beMealEntryActions">'+(!role?'<button type="button" data-edit-meal="'+esc(id)+'">编辑</button>':'')+'<button type="button" data-remove-meal="'+esc(id)+'">移除</button></div></details></div>';
-  const retry=!r.photo&&role?'<div class="beMealPhotoState"><small>'+esc(busy?'正在生成照片…':r.imageError||'暂无照片')+'</small><button type="button" data-retry-photo="'+esc(id)+'" '+(busy?'disabled':'')+'>'+(busy?'生成中':'补图')+'</button></div>':'';
+  const meta='<div class="beMealJournalMeta"><div class="beMealPerson"><strong>'+esc(name)+'</strong><small>'+esc(time)+'</small></div>'+(management?'<details class="beMealEntryMenu"><summary aria-label="餐食操作">···</summary><div class="beMealEntryActions">'+(!role?'<button type="button" data-edit-meal="'+esc(id)+'">编辑</button>':'')+'<button type="button" data-remove-meal="'+esc(id)+'">移除</button></div></details>':'')+'</div>';
+  const retry=!r.photo&&role?'<div class="beMealPhotoState"><small>'+esc(busy?'正在生成照片…':r.imageError||'暂无照片')+'</small>'+(management?'<button type="button" data-retry-photo="'+esc(id)+'" '+(busy?'disabled':'')+'>'+(busy?'生成中':'补图')+'</button>':'')+'</div>':'';
   return '<article class="beMealEntry shared" data-actor="'+actor+'" style="grid-row:'+row+'"'+(!r.photo?' data-text-only="true"':'')+'><div class="beMealPhotoNote">'+photo+caption+'</div>'+food+meta+retry+'</article>';
  };
  const sections=dates.map(d=>{
   const entries=mealDayEntries(book,d),week=['日','一','二','三','四','五','六'][new Date(d+'T12:00:00Z').getUTCDay()];
   return '<section class="beMealDaySection" data-meal-date="'+esc(d)+'"><div class="beMealJournalDate"><span class="beMealDateLabel"><span class="beMealDateNumerals">'+esc(d.slice(5).replace('-','.'))+'</span><span class="beMealDateAside"><small>'+esc(d.slice(0,4))+'</small><small>星期'+week+'</small></span></span></div><div class="beMealScrapbook" data-entries="'+(entries.length===0?'empty':entries.length===1?'single':'many')+'">'+(entries.length?mealEntryPositions(entries).map(card).join(''):'<span class="beMealQuietDay">—</span>')+'</div></section>';
  }).join('');
- return (includeToolbar?mealToolbarMarkup(job):'')+'<p class="beMealStatus" role="status">'+esc(status)+'</p><div class="beMealTimeline">'+(moreBefore?'<button type="button" class="beMealMore" data-meal-more="before">更早的记录 ↑</button>':'')+sections+(moreAfter?'<button type="button" class="beMealMore" data-meal-more="after">后续记录 ↓</button>':'')+'</div>';
+ return (includeToolbar?mealToolbarMarkup(job,manageOnly):'')+'<p class="beMealStatus" role="status">'+esc(status)+'</p><div class="beMealTimeline">'+(moreBefore?'<button type="button" class="beMealMore" data-meal-more="before">更早的记录 ↑</button>':'')+sections+(moreAfter?'<button type="button" class="beMealMore" data-meal-more="after">后续记录 ↓</button>':'')+'</div>';
 }
-export function mountMealWall({host,toolbarHost,scopeKey,roleName,maskName,read,write,remove,requestRole,requestPhoto,readPhoto,dayNow,allPoints,onBack}){
+export function mountMealWall({host,toolbarHost,scopeKey,roleName,maskName,read,write,remove,requestRole,requestPhoto,readPhoto,dayNow,allPoints,onBack,management=true,manageOnly=false}){
  let status='',range=null,observer=null;const today=()=>dayNow(),active=()=>host.isConnected;
  const mealLabel=k=>meals.find(x=>x[0]===k)?.[1]||'餐食分享',jobId=d=>scopeKey+'|'+d;
  const scroller=()=>host.closest?.('.beCoupleScroll')||host;
@@ -451,8 +451,8 @@ export function mountMealWall({host,toolbarHost,scopeKey,roleName,maskName,read,
   if(range.to>=yesterday)range.to=all.at(-1);
   const visible=all.filter(d=>d>=range.from&&d<=range.to);if(!visible.length){range=windowAround(all,yesterday);return render({date:yesterday,delta:0})}
   range.from=visible[0];range.to=visible.at(-1);
-  host.innerHTML=mealJournalMarkup({book,days:visible,today:today(),moreBefore:all[0]<range.from,moreAfter:all.at(-1)>range.to,roleName,maskName,job:roleJobs.has(jobId(today())),status,photoBusy:id=>isMealPhotoBusy(scopeKey,id),includeToolbar:!toolbarHost});
-  if(toolbarHost)toolbarHost.innerHTML=mealToolbarMarkup(roleJobs.has(jobId(today())));
+  host.innerHTML=mealJournalMarkup({book,days:visible,today:today(),moreBefore:all[0]<range.from,moreAfter:all.at(-1)>range.to,roleName,maskName,job:roleJobs.has(jobId(today())),status,photoBusy:id=>isMealPhotoBusy(scopeKey,id),includeToolbar:!toolbarHost,management,manageOnly});
+  if(toolbarHost)toolbarHost.innerHTML=mealToolbarMarkup(roleJobs.has(jobId(today())),manageOnly);
   const controls=toolbarHost||host,share=controls.querySelector('[data-user-meal]'),invite=controls.querySelector('[data-role-meal]'),search=controls.querySelector('[data-meal-search]');
   if(share)share.onclick=()=>openEditor(today(),'other');if(invite)invite.onclick=()=>generateRole(today());if(search)search.onclick=openSearch;
   for(const btn of host.querySelectorAll('[data-meal-more]'))btn.onclick=()=>more(btn.dataset.mealMore);

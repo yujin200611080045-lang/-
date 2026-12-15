@@ -56,7 +56,7 @@ function paintPhotoFrames(root){
  return ()=>views.forEach(v=>v.dispose());
 }
 
-export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,videoService,scopeKey,openVideoSettings}){
+export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,videoService,scopeKey,openVideoSettings,management=true}){
  let selected=pets(read())[0]?.id,draft=null,preview=null,homePreview=null,location='home',busy=false,timer;
  const failedJobs=new Set(),videoState={};let disposeVideos=()=>{},disposeModel=()=>{},disposeMedia=()=>{},disposeViews=()=>{},modelTicket=0;
  const date=ms=>new Date(ms).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
@@ -95,7 +95,7 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    const missing=!useModel&&age>0&&!p.photos?.[age];
    const indoor=location==='home',mediaPhoto=indoor&&room?room.photo:shownAge!==undefined?p.photos[shownAge]:null;
    const homeCandidate=homePreview?.id===p.id&&homePreview.age===age&&homePreview.style===style?homePreview:null;
-   const homeControls=indoor?'<details class="bePetHomeLayout" '+(!room||homeCandidate?'open':'')+'><summary>布置房间 <span>'+esc(petHomePresets[style].label)+'</span></summary>'+roomChoices(p)+
+   const homeControls=management&&indoor?'<details class="bePetHomeLayout" '+(!room||homeCandidate?'open':'')+'><summary>布置房间 <span>'+esc(petHomePresets[style].label)+'</span></summary>'+roomChoices(p)+
     (room&&!homeCandidate?'<button type="button" class="bePetHomeGenerate" data-pet-home-reframe>向左右扩展取景</button><button type="button" class="bePetHomeGenerate" data-pet-home-vertical>向上下扩展取景</button><button type="button" class="bePetHomeGenerate" data-pet-home-compact>窝与食盆靠近</button>':'')+
     (room&&petHomeVersions(p,age,style).length>1?'<label class="bePetHomeVersions">房间参考照<select data-pet-home-version>'+petHomeVersions(p,age,style).map((version,i)=>'<option value="'+esc(version.id)+'"'+(version.active?' selected':'')+'>'+(version.active?'当前参考照':'历史参考照 '+i)+'</option>').join('')+'</select></label>':'')+
     (!room&&!missing&&p.photos?.[age]&&!homeCandidate?'<button type="button" class="bePetHomeGenerate" data-pet-home-generate>生成居家参考照</button>':'')+
@@ -108,11 +108,11 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    const roleReady=careContext(read(),now).find(x=>x.id===p.id)?.canRoleFeed;
    body.innerHTML='<div class="bePetSelect"><select aria-label="切换宠物">'+animals.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===selected?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><button type="button" data-pet-add>领养新宠物</button></div>'+
     (useModel?'<div class="bePetModelPreview" data-pet-model></div>':photoPane)+'<h3>'+esc(p.name)+'</h3><p>'+esc(p.species)+' · '+stageNames[age]+'</p><details><summary>外观档案</summary><p>'+esc(p.features)+'</p></details>'+
-    (missing?'<button type="button" data-pet-grow>生成'+stageNames[age]+'照</button>':'')+
-    (preview?.id===p.id&&preview.age===age?photoFrame(preview.photo,'成长候选照片',esc)+'<button type="button" data-pet-confirm>确认是同一只</button><button type="button" data-pet-reject>放弃此照片</button>':'')+
-    (age<2?'<section><h3>共同喂养</h3><progress max="6" value="'+rounds+'"></progress><p>已完成 '+rounds+'／6 轮。每轮你和'+esc(roleName)+'各喂一次，每人间隔至少 8 小时。</p><button type="button" data-pet-feed '+(userReady?'':'disabled')+'>喂养</button><p>'+(!userReady?(p.feeds.user.count>p.feeds.assistant.count?'等'+esc(roleName)+'喂完这一轮。':'下次可喂养 '+date(nextFeed(p,'user'))+'。'):'你可以喂养了。')+(roleReady?' '+esc(roleName)+'可以在聊天中或自主照顾它。':'')+'</p></section>':
-     '<section><h3>任务</h3>'+(p.job?'<p>'+esc(p.job.label)+(now>=p.job.endsAt?' · 已完成':' · 预计 '+date(p.job.endsAt)+' 完成')+'</p>'+(now>=p.job.endsAt?'<button type="button" data-pet-collect>领取 '+p.job.coins+' 金币</button>':''):jobs.map(job=>'<button type="button" data-pet-job="'+job.id+'">'+job.label+' · '+job.hours+' 小时 · '+job.coins+' 金币</button>').join(''))+'</section>')+
-    (p.log.length?'<details><summary>照料与任务记录</summary><ul>'+p.log.slice(-8).reverse().map(e=>'<li>'+date(e.at)+' · '+(e.kind==='feed'?esc(e.actor==='user'?'你':roleName)+'喂养了它':esc(e.label)+' · 获得 '+e.coins+' 金币')+'</li>').join('')+'</ul></details>':'');
+    (management&&missing?'<button type="button" data-pet-grow>生成'+stageNames[age]+'照</button>':'')+
+    (management&&preview?.id===p.id&&preview.age===age?photoFrame(preview.photo,'成长候选照片',esc)+'<button type="button" data-pet-confirm>确认是同一只</button><button type="button" data-pet-reject>放弃此照片</button>':'')+
+    (!management?(age<2?'<section><h3>共同喂养</h3><progress max="6" value="'+rounds+'"></progress><p>已完成 '+rounds+'／6 轮。每轮你和'+esc(roleName)+'各喂一次，每人间隔至少 8 小时。</p><button type="button" data-pet-feed '+(userReady?'':'disabled')+'>喂养</button><p>'+(!userReady?(p.feeds.user.count>p.feeds.assistant.count?'等'+esc(roleName)+'喂完这一轮。':'下次可喂养 '+date(nextFeed(p,'user'))+'。'):'你可以喂养了。')+(roleReady?' '+esc(roleName)+'可以在聊天中或自主照顾它。':'')+'</p></section>':
+     '<section><h3>任务</h3>'+(p.job?'<p>'+esc(p.job.label)+(now>=p.job.endsAt?' · 已完成':' · 预计 '+date(p.job.endsAt)+' 完成')+'</p>'+(now>=p.job.endsAt?'<button type="button" data-pet-collect>领取 '+p.job.coins+' 金币</button>':''):jobs.map(job=>'<button type="button" data-pet-job="'+job.id+'">'+job.label+' · '+job.hours+' 小时 · '+job.coins+' 金币</button>').join(''))+'</section>'):'')+
+    (!management&&p.log.length?'<details><summary>照料与任务记录</summary><ul>'+p.log.slice(-8).reverse().map(e=>'<li>'+date(e.at)+' · '+(e.kind==='feed'?esc(e.actor==='user'?'你':roleName)+'喂养了它':esc(e.label)+' · 获得 '+e.coins+' 金币')+'</li>').join('')+'</ul></details>':'');
 
   }else{
    body.innerHTML='<p>从幼崽开始，一起养大它。</p><button type="button" data-pet-add>领养宠物</button>';
@@ -131,7 +131,7 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
    let sleeping=isPetSleeping(sleepKey);
    const setSleep=value=>{sleeping=value;setPetSleeping(sleepKey,value)};
    const drawQuick=()=>{
-    if(!hero?.isConnected||!canPlay)return;
+    if(management||!hero?.isConnected||!canPlay)return;
     quick?.remove();quick=null;
     const available=petVideoActions(sceneAge,p).filter(a=>a.group!=='extra'&&petActionAvailable(a.id,sleeping)&&has(a.id));
     if(!available.length&&!sleeping)return;
@@ -179,12 +179,12 @@ export function mountPets(root,{read,commit,generate,edit,newId,roleName,esc,vid
     }).catch(()=>{});
    };
    refreshMedia();
-   const videoRoot=document.createElement('div');videoRoot.className='bePetVideoRoot';body.append(videoRoot);disposeVideos=mountPetVideos(videoRoot,{pet:p,age,service:videoService,scope:scopeKey,esc,state:videoState,openSettings:openVideoSettings,context:homeMode?'home:'+style+':'+(room?.id||'missing'):'original',referenceForAge:a=>homeMode?petHomeScene(p,a,style):{photo:p.photos?.[a],key:null,label:'原场景'},onSaved:refreshMedia,onPanelActive:open=>{
+   if(management){const videoRoot=document.createElement('div');videoRoot.className='bePetVideoRoot';body.append(videoRoot);disposeVideos=mountPetVideos(videoRoot,{pet:p,age,service:videoService,scope:scopeKey,esc,state:videoState,openSettings:openVideoSettings,context:homeMode?'home:'+style+':'+(room?.id||'missing'):'original',referenceForAge:a=>homeMode?petHomeScene(p,a,style):{photo:p.photos?.[a],key:null,label:'原场景'},onSaved:refreshMedia,onPanelActive:open=>{
     if(panelActive===open)return;
     panelActive=open;if(quick)quick.hidden=open;
     if(open){playbackVersion++;playing=null;disposeMedia();disposeMedia=()=>{}}
     else refreshMedia();
-   }})}
+   }})}}
   const bind=(selector,callback)=>body.querySelector(selector)?.addEventListener('click',callback);
   body.querySelector('.bePetSelect select')?.addEventListener('change',e=>{selected=e.target.value;preview=null;homePreview=null;location='home';render()});
   bind('[data-pet-add]',()=>{draft={mode:'local',name:'',model:'shiba',species:'',features:'',homeStyle:'window'};preview=null;homePreview=null;render()});

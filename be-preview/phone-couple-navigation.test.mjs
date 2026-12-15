@@ -13,7 +13,7 @@ function fixture(active=true){
  const shell={innerHTML:'',querySelector:node,querySelectorAll:()=>[]};
  const c={id:'c',name:'角色'},m={id:'m',name:'面具'};
  let rendered='';
- const ctx=vm.createContext({shell,coupleSelection:{cid:c.id,mid:m.id},coupleSection:'home',db:{cards:[c],masks:[m],coupleSpaces:{}},coupleScope:()=>({c,m,s:state}),pair:()=> 'c-m',esc:String,coupleDays:()=>14,coupleNextDate:x=>x,coupleValidDate:x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!isNaN(Date.parse(x)),coupleDay:()=> '2026-12-14',coupleLabels:{pending:'待确认'},avatarMarkup:()=>'',coupleSnowMarkup:()=>'',coupleSaveDetails(){},coupleAddDate(){},coupleRemoveDate(){},document:{createElement:()=>({style:{}})},window:{__beCoupleSpace:{unread:()=>2,posts:s=>s.posts||[]},__beCoupleMeals:{mealRewardsMarkup:()=> '实际成就',mealWallet:()=>5,mealAchievements:[['first','初次同桌'],['seven','未解锁的成就']]}},beMountCoupleMealWall(){rendered='meals'},coupleRenderExtra(){rendered=ctx.coupleSection},coupleShowSection(section){ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx)}});
+ const ctx=vm.createContext({shell,coupleSelection:{cid:c.id,mid:m.id},coupleSection:'home',db:{cards:[c],masks:[m],mid:m.id,coupleSpaces:{}},mask:()=>m,coupleScope:()=>({c,m,s:state}),pair:()=> 'c-m',esc:String,coupleDays:()=>14,coupleNextDate:x=>x,coupleValidDate:x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!isNaN(Date.parse(x)),coupleDay:()=> '2026-12-14',coupleLabels:{pending:'待确认'},avatarMarkup:()=>'',coupleSnowMarkup:()=>'',coupleSaveDetails(){},coupleAddDate(){},coupleRemoveDate(){},document:{createElement:()=>({style:{}})},window:{__beCoupleSpace:{unread:()=>2,posts:s=>s.posts||[]},__beCoupleMeals:{mealRewardsMarkup:()=> '实际成就',mealWallet:()=>5,mealAchievements:[['first','初次同桌'],['seven','未解锁的成就']]}},beMountCoupleMealWall(){rendered=ctx.coupleSection},coupleBindPets(){rendered=ctx.coupleSection},coupleRenderExtra(){rendered=ctx.coupleSection},coupleShowSection(section){ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx)}});
  vm.runInContext(source,ctx);
  return {ctx,shell,node,state,open:section=>{ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx);return shell.innerHTML},rendered:()=>rendered};
 }
@@ -43,7 +43,7 @@ test('all five independently rendered pages retain real feature links and select
  }
  assert.match(f.open('life'),/data-couple-link="meals"/);
  assert.match(f.open('memories'),/data-couple-link="daily"/);
- assert.match(f.open('future'),/id="coupleDetails"/);assert.match(f.shell.innerHTML,/相遇/);
+ assert.doesNotMatch(f.open('future'),/id="coupleDetails"|data-remove=/);assert.match(f.shell.innerHTML,/相遇/);
  assert.match(f.open('collection'),/data-couple-link="rewards"/);
  assert.doesNotMatch(f.open('meals'),/beCoupleBackLink/);assert.equal(f.rendered(),'meals');
  assert.doesNotMatch(f.open('daily'),/beCoupleBackLink/);assert.equal(f.rendered(),'daily');
@@ -75,8 +75,11 @@ test('home displays existing dates, gifts, unlocked achievements and photos but 
  for(const label of ['值得纪念的日子','相遇','礼物展示','手工围巾','初次同桌','第一次约会'])assert.ok(markup.includes(label),label);
  assert.doesNotMatch(markup,/<form|data-gift-form|data-gift-remove|data-remove=|未解锁的成就|beCoupleHeading|beCoupleBackLink|beCoupleNoticeLink|beCoupleAppearance/);
  assert.match(markup,/data-couple-link="home" aria-current="page"/);
- assert.match(f.open('future'),/id="coupleDetails"/);
- assert.match(f.open('gifts'),/data-gift-form/);
+ assert.doesNotMatch(f.open('future'),/id="coupleDetails"|id="coupleDateForm"|data-remove=/);
+ assert.doesNotMatch(f.open('gifts'),/data-gift-form|data-gift-remove/);
+ assert.match(f.open('settings-dates'),/id="coupleDetails"/);
+ assert.match(f.shell.innerHTML,/id="coupleDateForm"|data-remove="d"/);
+ assert.match(f.open('settings-gifts'),/data-gift-form/);
  assert.match(f.shell.innerHTML,/data-gift-remove="gift1"/);
  assert.match(f.open('appearance'),/id="coupleAlpha"/);
  for(const section of ['life','future','gifts','appearance','daily','meals','rewards'])assert.doesNotMatch(f.open(section),/beCoupleHeading|beCoupleBackLink|beCoupleNoticeLink/);
@@ -94,4 +97,45 @@ test('gift edit preserves other scope data, keeps original image unless removed,
  assert.throws(()=>update({...original,status:'pending'},record,'gift1'),/尚未开通/);
  assert.throws(()=>update(original,{...record,date:'2026-12-15'},'gift1'),/有效/);
  assert.throws(()=>update(original,record,'does-not-exist'),/不存在/);
+});
+
+
+test('settings is one utility and owns all existing management routes',()=>{
+ const f=fixture(),home=f.open('home');
+ assert.match(home,/data-couple-link="settings"[^>]*>设置<\/button>/);
+ assert.doesNotMatch(home,/data-couple-link="appearance"|>空间美化<\/button>/);
+ const settings=f.open('settings');
+ for(const section of ['appearance','settings-dates','settings-gifts','settings-daily','settings-meals','settings-pets'])assert.match(settings,new RegExp('data-couple-link="'+section+'"'));
+ assert.match(settings,/data-couple-autonomy/);
+ assert.match(settings,/data-couple-link="settings" aria-current="page"/);
+ assert.doesNotMatch(f.open('activity'),/data-couple-autonomy/);
+ assert.match(f.open('appearance'),/data-couple-link="settings"/);
+ assert.match(f.shell.innerHTML,/id="coupleAlpha"/);
+ for(const section of ['settings-daily','settings-meals','settings-pets']){
+  f.open(section);assert.equal(f.rendered(),section);
+ }
+ const pending=fixture(false);
+ assert.match(pending.open('settings'),/data-couple-link="appearance"/);
+ assert.doesNotMatch(pending.shell.innerHTML,/data-couple-autonomy|data-couple-link="settings-gifts"/);
+});
+test('a stale selected mask goes back to chooser instead of rendering old private data',()=>{
+ const f=fixture();f.ctx.coupleSelection.mid='other-mask';f.ctx.beCoupleChooser=()=>{f.shell.innerHTML='chooser'};
+ assert.equal(f.open('home'),'chooser');assert.equal(f.ctx.coupleSelection,null);
+});
+
+test('couple scope reads current chat mask, stale scope cannot access another pair, and activity cannot change it',()=>{
+ const c={id:'c'},m1={id:'m1'},m2={id:'m2'};
+ const db={cards:[c],masks:[m1,m2],cid:c.id,mid:m1.id,coupleSpaces:{'c:m1':{status:'active',name:'first'},'c:m2':{status:'active',name:'second'}}};
+ const pair=(a,b)=>a.id+':'+b.id,mask=()=>db.masks.find(x=>x.id===db.mid);
+ let routed=0;
+ const ctx=vm.createContext({db,mask,card:()=>c,coupleState:(a,b)=>db.coupleSpaces[pair(a,b)],view:'home',shell:{},openApp:()=>routed++,beCouplePage:()=>routed++});
+ const scopeSource=html.slice(html.indexOf('let coupleSelection=null'),html.indexOf('function coupleDays('));
+ const eventSource=html.slice(html.indexOf('function coupleOpenActivity('),html.indexOf('function coupleNotify('));
+ vm.runInContext(scopeSource+'\n'+eventSource,ctx);
+ vm.runInContext("coupleSelection={cid:'c',mid:'m1'}",ctx);
+ assert.equal(ctx.coupleScope().s.name,'first');
+ db.mid='m2';assert.equal(ctx.coupleScope().m.id,'m2');assert.equal(ctx.coupleScope().s,null);
+ ctx.coupleOpenActivity(c,m1);assert.equal(routed,0);assert.equal(db.mid,'m2');
+ ctx.coupleOpenActivity(c,m2);assert.equal(routed,1);assert.equal(ctx.coupleScope().s.name,'second');assert.equal(db.mid,'m2');
+ assert.doesNotMatch(html,/coupleMaskId/);
 });

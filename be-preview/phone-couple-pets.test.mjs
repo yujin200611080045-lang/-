@@ -199,3 +199,21 @@ test('wide home reframe is a single reference-image edit without modifying globa
  assert.ok(requests[0][1].body.get('image') instanceof Blob);
  assert.equal(service.getConfig().size,'1024x1024');
 });
+
+test('pet care keeps real feeding while room and paid media editing move to management',async()=>{
+ const {mountPets}=await import('./phone-couple-pet-ui.mjs');
+ const photo='data:image/jpeg;base64,/9j/';
+ const state=pet.adopt({status:'active'},{name:'连木',species:'边牧',features:'黑白毛色'},photo,'p',Date.now());
+ function render(management){
+  const body={innerHTML:'',querySelector:()=>null,querySelectorAll:()=>[]};
+  const root={innerHTML:'',isConnected:false,querySelector:s=>s==='[data-pet-body]'?body:null,querySelectorAll:()=>[]};
+  mountPets(root,{read:()=>state,commit:()=>{throw Error('no mutation during rendering')},roleName:'陈',esc:String,management});
+  return body.innerHTML;
+ }
+ const care=render(false),manage=render(true);
+ assert.match(care,/data-pet-feed/);
+ assert.doesNotMatch(care,/布置房间|data-pet-home-generate|data-pet-grow/);
+ assert.match(manage,/布置房间|data-pet-home-generate/);
+ assert.doesNotMatch(manage,/data-pet-feed|data-pet-job/);
+ assert.match(care,/连木/);assert.match(manage,/连木/);
+});
