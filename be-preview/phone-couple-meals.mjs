@@ -374,7 +374,8 @@ export function mealEntryPositions(entries){
  // Each side has its own row counter. The first shares of either person
  // share a row even if the user posted first; chronology within each side is retained.
  const counts={assistant:0,user:0};
- return entries.map(([id,r])=>{const actor=id.split('|')[1];return {id,r,actor,row:++counts[actor]}});
+ const positioned=entries.map(([id,r])=>{const actor=id.split('|')[1];return {id,r,actor,row:++counts[actor]}});
+ return positioned.map(entry=>({...entry,paired:entry.row<=Math.min(counts.assistant,counts.user)}));
 }
 const comicPaths={
  oval:'M40 18 L26 3 Q24 12 25 23 C10 27 4 39 5 54 C5 78 26 95 62 95 L139 95 C177 95 195 79 195 55 C195 30 171 14 139 14 L58 14 Q48 14 40 18 Z',
@@ -410,7 +411,7 @@ export function mealToolbarMarkup(job=false,manageOnly=false){
 }
 export function mealJournalMarkup({book={},day,today,days,moreBefore=false,moreAfter=false,roleName,maskName,job=false,status='',photoBusy=()=>false,includeToolbar=true,management=true,manageOnly=false}){
  const dates=days||[day||today];
- const card=({id,r,actor,row})=>{
+ const card=({id,r,actor,row,paired})=>{
   const k=id.split('|')[2],role=actor==='assistant',busy=photoBusy(id),name=role?roleName:maskName;
   const time=Number.isFinite(Date.parse(r.time))?new Date(r.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):meals.find(x=>x[0]===k)?.[1]||'餐食';
   const photo=r.photo?'<div class="beMealPicture"'+((!r.contour?.length||r.cutout===false)?' data-flat="true"':'')+'>'+mealPhotoMarkup(r)+'</div>':'';
@@ -418,7 +419,7 @@ export function mealJournalMarkup({book={},day,today,days,moreBefore=false,moreA
   const food=r.food?'<small class="beMealFood">'+esc(r.food)+'</small>':'';
   const meta='<div class="beMealJournalMeta"><div class="beMealPerson"><strong>'+esc(name)+'</strong><small>'+esc(time)+'</small></div>'+(management?'<details class="beMealEntryMenu"><summary aria-label="餐食操作">···</summary><div class="beMealEntryActions">'+(!role?'<button type="button" data-edit-meal="'+esc(id)+'">编辑</button>':'')+'<button type="button" data-remove-meal="'+esc(id)+'">移除</button></div></details>':'')+'</div>';
   const retry=!r.photo&&role?'<div class="beMealPhotoState"><small>'+esc(busy?'正在生成照片…':r.imageError||'暂无照片')+'</small>'+(management?'<button type="button" data-retry-photo="'+esc(id)+'" '+(busy?'disabled':'')+'>'+(busy?'生成中':'补图')+'</button>':'')+'</div>':'';
-  return '<article class="beMealEntry shared" data-actor="'+actor+'" style="grid-row:'+row+'"'+(!r.photo?' data-text-only="true"':'')+'><div class="beMealPhotoNote">'+photo+caption+'</div>'+food+meta+retry+'</article>';
+  return '<article class="beMealEntry shared" data-actor="'+actor+'"'+(paired?' data-paired="true"':'')+' style="grid-row:'+row+'"'+(!r.photo?' data-text-only="true"':'')+'><div class="beMealPhotoNote">'+photo+caption+'</div>'+food+meta+retry+'</article>';
  };
  const sections=dates.map(d=>{
   const entries=mealDayEntries(book,d),week=['日','一','二','三','四','五','六'][new Date(d+'T12:00:00Z').getUTCDay()];

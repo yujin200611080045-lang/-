@@ -10,7 +10,7 @@ import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v
 import {mountImageSettings} from './phone-image-settings.mjs?v=3';
 import {createVideoService,downloadPetVideoInApp} from './phone-video-api.mjs?v=18';
 import {mountVideoSettings} from './phone-video-settings.mjs?v=12';
-import * as coupleMeals from './phone-couple-meals.mjs?v=14';
+import * as coupleMeals from './phone-couple-meals.mjs?v=15';
 import * as couplePets from './phone-couple-pets.mjs?v=7';
 import * as petFrameFit from './phone-pet-frame-fit.mjs?v=1';
 import {mountPets} from './phone-couple-pet-ui.mjs?v=26';

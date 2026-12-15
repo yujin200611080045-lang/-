@@ -224,7 +224,7 @@
 #shell .beCouplePage .beCoupleCategoryMenu .beCoupleMenuUtilities button[aria-current="page"]{color:#fff;background:none}
 #shell .beCouplePage .beCoupleCategoryMenu .beCoupleMenuUtilities button::before{display:none}
 
-/* Two sides of one shared album: a small stagger, original comic annotation stickers. */
+/* Two sides of one shared album: stagger paired meals with compact date boundaries. */
 #shell .beCouplePage[data-couple-section="meals"] .beMealWall{gap:6px;min-width:0}
 #shell .beCouplePage[data-couple-section="meals"] #coupleMealToolbar{position:absolute;z-index:8;top:calc(max(44px,var(--be-safe-top,0px)) + 4px);left:18px;right:62px}
 #shell .beCouplePage[data-couple-section="meals"] .beCoupleScroll{position:absolute;inset:calc(max(44px,var(--be-safe-top,0px)) + 58px) 0 0;height:auto;box-sizing:border-box;padding:8px 18px calc(max(24px,var(--be-safe-bottom,0px)) + 82px)}
@@ -234,18 +234,19 @@
 .beMealTimelineToolbar .beMealJournalTools{gap:1px}
 #shell .beCouplePage .beMealTimelineToolbar .beMealJournalControl{background:radial-gradient(ellipse,#24364a70,transparent 76%);min-height:44px;padding:0 6px;gap:4px;font-size:11px}
 #shell .beCouplePage .beMealTimelineToolbar [data-meal-search]{width:42px;min-width:42px}
-.beMealTimeline{display:grid;gap:22px;min-width:0}
-.beMealDaySection{min-width:0;scroll-margin-top:0;padding:7px 0 6px;display:grid;gap:10px}
+.beMealTimeline{display:grid;gap:8px;min-width:0}
+.beMealDaySection{min-width:0;scroll-margin-top:0;padding:4px 0 2px;display:grid;gap:8px}
 .beMealDaySection .beMealJournalDate{align-items:start;padding:0 3px}
 .beMealDaySection .beMealDateLabel{cursor:default;align-items:flex-end}
 .beMealDaySection .beMealDateNumerals{font-size:clamp(38px,11vw,49px)}
 .beMealDaySection:last-of-type{min-height:42vh;align-content:start}
-.beMealDaySection .beMealScrapbook,.beMealDaySection .beMealScrapbook[data-entries="single"],.beMealDaySection .beMealScrapbook[data-entries="many"]{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 11px;align-items:start;padding:12px 1px 18px;min-height:0}
+.beMealDaySection .beMealScrapbook,.beMealDaySection .beMealScrapbook[data-entries="single"],.beMealDaySection .beMealScrapbook[data-entries="many"]{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 11px;align-items:start;padding:8px 1px 4px;min-height:0}
 .beMealDaySection .beMealScrapbook[data-entries="empty"]{display:block;min-height:35px;padding:0 0 7px}
 .beMealQuietDay{display:block;color:#ffffff75;font-size:13px;padding-left:5px}
 .beMealDaySection .beMealScrapbook .beMealEntry[data-actor]{width:100%;max-width:none;justify-self:stretch;align-self:start;margin:0;gap:2px}
 .beMealDaySection .beMealScrapbook .beMealEntry[data-actor="assistant"]{grid-column:1}
-.beMealDaySection .beMealScrapbook .beMealEntry[data-actor="user"]{grid-column:2;margin-top:12px}
+.beMealDaySection .beMealScrapbook .beMealEntry[data-actor="user"]{grid-column:2;margin-top:0}
+.beMealDaySection .beMealScrapbook .beMealEntry[data-actor="user"][data-paired="true"]{margin-top:32px}
 .beMealDaySection .beMealScrapbook .beMealPhoto{max-height:220px}
 .beMealPhotoNote{display:grid;min-width:0;position:relative;gap:0}
 .beMealComic{display:grid;position:relative;isolation:isolate;z-index:1;min-width:0;max-width:96%;width:fit-content;box-sizing:border-box;min-height:50px;margin-top:-14px;justify-self:end}

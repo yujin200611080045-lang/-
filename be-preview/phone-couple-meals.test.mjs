@@ -256,11 +256,22 @@ test('photo-only partner wish requires a successfully observed source and drops 
  assert.equal(mealImpressionMaterials(edited).length,0);assert.equal(mealPhotoObservation(edited,marked).id,r.recordKey);
 });
 
-test('paired left/right meal stickers have only a small vertical offset and original comic speech shapes',()=>{
+test('paired left/right meal stickers stagger more, with compact date boundaries and original comic speech shapes',()=>{
  const rows=[['2026-12-11|user|other|1',{}],['2026-12-11|user|other|2',{}],['2026-12-11|assistant|other|3',{}],['2026-12-11|assistant|other|4',{}]];
  assert.deepEqual(mealEntryPositions(rows).map(x=>x.row),[1,2,1,2]);
  const css=readFileSync(new URL('./phone-couple-meals.css',import.meta.url),'utf8');
- assert.match(css,/data-actor="user"\]\{grid-column:2;margin-top:12px\}/);
+ assert.match(css,/data-actor="user"\]\{grid-column:2;margin-top:0\}/);
+ assert.match(css,/data-actor="user"\]\[data-paired="true"\]\{margin-top:32px\}/);
+ assert.match(css,/\.beMealTimeline\{display:grid;gap:8px/);
+ assert.match(css,/\.beMealDaySection\{[^}]*padding:4px 0 2px/);
+ assert.match(css,/gap:17px 11px;align-items:start;padding:8px 1px 4px/);
+ assert.deepEqual(mealEntryPositions(rows).map(x=>x.paired),[true,true,true,true]);
+ assert.deepEqual(mealEntryPositions(rows.slice(0,3)).map(x=>x.paired),[true,false,true]);
+ assert.equal(mealEntryPositions(rows.slice(0,1))[0].paired,false);
+ let pairedBook=add(undefined,'other','assistant',today,{photo}).book;
+ pairedBook=add(pairedBook,'other','user',today,{photo}).book;
+ const pairedMarkup=mealJournalMarkup({book:pairedBook,day:today,today,roleName:'A',maskName:'M'});
+ assert.match(pairedMarkup,/data-actor="user" data-paired="true"/);
  assert.match(css,/\.beMealComic\{[^}]*margin-top:-14px/);
  assert.match(mealComicMarkup('好吃！'),/data-comic-shape="burst"/);
  assert.match(mealComicMarkup('刚煮好的汤，锅里还温着你的份。'),/data-comic-shape="cloud"/);
