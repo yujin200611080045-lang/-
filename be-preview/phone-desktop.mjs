@@ -1,3 +1,5 @@
+import {normalizeDualClock} from './phone-dual-clock.mjs?v=1';
+export {normalizeDualClock,dualClockFields,dualClockMarkup,paintDualClock} from './phone-dual-clock.mjs?v=1';
 import {foldFormats,normalizeFoldWidget} from './phone-fold-widget.mjs?v=5';
 export {foldFormats,normalizeFoldWidget,foldWidgetMarkup} from './phone-fold-widget.mjs?v=5';
 import {normalizeWidgetFont,widgetFontFamily,widgetFontOptions} from './phone-widget-fonts.mjs?v=1';
@@ -30,6 +32,7 @@ export const widgets=[
  {id:'todo',name:'待办事项',description:'显示日程 App 的待办，可在桌面勾选。'},
  {id:'portraitfade',name:'渐隐写真',description:'照片渐隐融入水晶玻璃。'},
  {id:'floatingtime',name:'浮空时光',description:'悬浮玻璃胶囊与实时钟表。'},
+ {id:'dualclock',name:'黑白双城时钟',description:'显示本机与角色时区的实时钟表。'},
 ];
 export const styles=[
  {id:'paper',name:'撕纸',description:'原来的纸片和手绘图标'},
@@ -323,6 +326,7 @@ export function normalizeDesktop(input){
  for(const id of appIds)if(!assigned.has(id))pages[Number(secondPageApps.has(id))].push(id);
  return {
   pages,
+  dualClock:normalizeDualClock(input?.dualClock),
   foldWidgets:Object.fromEntries(foldIds.map(id=>[id,normalizeFoldWidget(input.foldWidgets[id],id.split('-')[1])])),
   lyricWidgets:Object.fromEntries(lyricIds.map(id=>[id,normalizeLyricWidget(input.lyricWidgets[id])])),
   widgetAngles:Object.fromEntries([...keys].filter(id=>!appIds.includes(id)&&normalizeWidgetAngle(input?.widgetAngles?.[id])).map(id=>[id,normalizeWidgetAngle(input.widgetAngles[id])])),
