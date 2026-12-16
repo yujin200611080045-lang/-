@@ -1,9 +1,9 @@
 // Scoped tasks have independent foreground/background capacity; only legacy
 // unscoped operations are exclusive. Scope keys serialize conflicting requests.
 export const taskDeferred=message=>Object.assign(Error(message||'后台任务已让位，稍后可继续'),{code:'BE_TASK_DEFERRED',name:'AbortError'});
-export function createModelTasks({backgroundReady=()=>true,visible=()=>true,setTimer=setTimeout,clearTimer=clearTimeout,maxPrivateChats=2,maxBackgroundTasks=3}={}){
- const bounded=(n,fallback)=>Math.max(1,Math.min(8,Math.floor(Number(n)||fallback)));
- let limit=bounded(maxPrivateChats,2),backgroundLimit=bounded(maxBackgroundTasks,3);
+export function createModelTasks({backgroundReady=()=>true,visible=()=>true,setTimer=setTimeout,clearTimer=clearTimeout,maxPrivateChats=Infinity,maxBackgroundTasks=Infinity}={}){
+ const bounded=(n,fallback)=>n===Infinity?Infinity:Number.isFinite(Number(n))&&Number(n)>0?Math.max(1,Math.floor(Number(n))):fallback;
+ let limit=bounded(maxPrivateChats,Infinity),backgroundLimit=bounded(maxBackgroundTasks,Infinity);
  const active=new Set();let queue=[],timer=0,scheduled=false;
  function clearWake(){if(timer){clearTimer(timer);timer=0}}
  function settle(job,ok,value){
