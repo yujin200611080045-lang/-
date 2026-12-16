@@ -6,7 +6,7 @@ import {eventMemoryCandidates} from './cognitive-memory.mjs?v=9';
 import {lifeContext} from './cognitive-life.mjs?v=5';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=74';
+import {CognitiveCore} from './cognitive-core.mjs?v=75';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -119,8 +119,9 @@ function relationshipOverview(view,role,mask){
  const r=CognitiveCore.relationshipSummary(view.state),formatter=archiveFormatter(role.timeZone),wrap=block('我与 '+mask.name+' · 现在',[]);
  wrap.classList.add('beCogRelationshipOverview');
  const header=node('div',null,'beCogRelationshipStage');
- header.append(node('small','关系发展阶段'),node('strong',r.developmentView.phase));
- if(r.development?.direction&&r.development.direction!=='unknown')header.append(node('small',r.developmentView.direction));
+ header.append(node('small','当前关系身份'),node('strong',r.confirmed?.stage||'尚未确认'));
+ if(r.confirmed)header.append(node('small',r.confirmed.origin==='seed'?'起始设定':r.confirmed.origin==='turn'?'双方本轮确认':'双方表达 · '+formatter.full(r.confirmed.time)));
+ if(r.development?.phase&&r.development.phase!=='unknown')header.append(node('small','相处深度 · '+r.developmentView.phase+(r.development?.direction&&r.development.direction!=='unknown'?' · '+r.developmentView.direction:'')));else header.append(node('small','相处深度尚未评估，不代表关系身份未确认'));
  if(r.development?.origin==='seed')header.append(node('small','起始相处设定'));
  else if(r.development?.time)header.append(node('small','根据相处经历整理 · '+formatter.full(r.development.time)));
  wrap.append(header);
@@ -130,10 +131,8 @@ function relationshipOverview(view,role,mask){
  if(r.feeling){wrap.append(node('p',r.feeling,'beCogRelationshipFeeling'));wrap.append(node('small',(r.feelingOrigin==='seed'?'起始感受 · 玩家设定':'感受记录')+(r.feelingTime?' · '+formatter.full(r.feelingTime):'')))}
  else {wrap.append(node('p','尚未记录角色当前的感受。后续相处中会逐渐形成。'));const recent=(view.state.relationships??[]).filter(a=>a.eventId!==view.relationshipSeed?.id&&a.reason).at(-1);if(recent)wrap.append(node('small','最近的已有关系记录'),node('p',voiceText(view,'relationship',recent.eventId+':'+recent.label,recent.reason)))}
  const confirmed=node('div',null,'beCogRelationshipConfirmed');
- confirmed.append(node('small','已确认的关系身份'),node('strong',r.confirmed?.stage||'尚未确认'));
- if(r.confirmed)confirmed.append(node('small',r.confirmed.origin==='seed'?'起始设定':'双方表达 · '+formatter.full(r.confirmed.time)));
  if(r.confirmed?.evidence?.length){const details=node('details');details.append(node('summary','确认依据'),...r.confirmed.evidence.map(e=>node('p',(e.actor==='role'?role.name:mask.name)+'：“'+e.quote+'”')));confirmed.append(details)}
- wrap.append(confirmed);
+ if(r.confirmed?.evidence?.length)wrap.append(confirmed);
  const facets=r.developmentView.facets;
  if(facets.length){
   const section=node('div',null,'beCogRelationshipQualities');section.append(node('h3','相处中的变化'));
@@ -151,7 +150,7 @@ function peerArchive(view,role,mask,records,summaries){
  const timing=archiveChronology(view),state=view.state,activeIds=new Set(view.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
  const rows=[...readingRows(peerRecords(records,view.initialization),view),
   ...(view.events??[]).filter(e=>activeIds.has(e.id)&&e.relationshipDevelopment?.insight).map(e=>{const d=e.relationshipDevelopment;return {text:d.insight,time:d.time??e.time,meta:'关系转折',title:[CognitiveCore.relationshipPhases.find(p=>p.id===d.phase)?.label,CognitiveCore.relationshipDirections.find(p=>p.id===d.direction)?.label].filter(Boolean).join(' · '),details:(d.evidence??[]).map(p=>'原话：'+p.quote)}}),
-  ...(view.events??[]).filter(e=>activeIds.has(e.id)).flatMap(e=>(e.relationshipSnapshot?.perceivedStage||e.relationshipStage)?[{text:e.relationshipSnapshot?.feeling||e.relationshipFeeling||e.relationshipSnapshot?.perceivedStage||e.relationshipStage,meta:'我对关系的认识',title:e.relationshipSnapshot?.perceivedStage||e.relationshipStage,time:e.relationshipSnapshot?.time??e.time,...(e.relationshipSnapshot?.confirmed?{details:['双方确认：'+e.relationshipSnapshot.confirmed.stage]}:{})}]:[]),
+  ...(view.events??[]).filter(e=>activeIds.has(e.id)).flatMap(e=>(e.relationshipSnapshot?.perceivedStage||e.relationshipStage||e.relationshipSnapshot?.confirmed)?[{text:e.relationshipSnapshot?.feeling||e.relationshipFeeling||e.relationshipSnapshot?.perceivedStage||e.relationshipStage||'双方确认了关系身份：'+e.relationshipSnapshot.confirmed.stage,meta:e.relationshipSnapshot?.confirmed?'关系确认':'我对关系的认识',title:e.relationshipSnapshot?.perceivedStage||e.relationshipStage||e.relationshipSnapshot?.confirmed?.stage,time:e.relationshipSnapshot?.time??e.time,...(e.relationshipSnapshot?.confirmed?{details:['双方确认：'+e.relationshipSnapshot.confirmed.stage]}:{})}]:[]),
   ...(state.explicitSignals??[]).map(r=>({text:'“'+r.quote+'”',meta:'对方原话 · '+(({relationship:'关系表达',boundary:'边界',preference:'偏好',uncertainty:'待确认'})[r.kind]??''),...timing(r)})),
   ...(state.relationships??[]).filter(r=>r.eventId!==view.relationshipSeed?.id&&(r.eventId!==view.initialization?.id||!view.initialization?.id)).filter(r=>r.reason||r.text).map(r=>({text:voiceText(view,'relationship',r.eventId+':'+r.label,r.reason??r.text),original:voiceOriginal(view,'relationship',r.eventId+':'+r.label,r.reason??r.text),meta:'关系变化 · '+r.label,value:r.value,...timing(r)})),
   ...archiveMemoryRows([],summaries,timing,view)];
@@ -284,7 +283,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    for(const m of (locked?[mask]:masks)){
     const target=scopeFor(role,m),branch=hub?.branches?.[JSON.stringify([target.roleId,target.maskId,target.branchId])];
     if(m.id!==mask.id&&!branch?.history?.length&&!branch?.initialization&&!branch?.relationshipSeed&&!readMemoryVersion(target)?.length)continue;
-    addPeer(m.name,(CognitiveCore.relationshipPhases.find(p=>p.id===branch?.state?.relationshipSnapshot?.development?.phase&&p.id!=='unknown')?.label||branch?.state?.relationshipSnapshot?.confirmed?.stage||'私密交流')+' · '+(branch?.state?.updatedAt?archiveFormatter(role.timeZone).day(branch.state.updatedAt):'尚未形成认知'),()=>{selected.maskId=m.id;selected.peer={type:'mask',id:m.id};paint()},m);
+    addPeer(m.name,(branch?.state?.relationshipSnapshot?.confirmed?.stage||CognitiveCore.relationshipPhases.find(p=>p.id===branch?.state?.relationshipSnapshot?.development?.phase&&p.id!=='unknown')?.label||'私密交流')+' · '+(branch?.state?.updatedAt?archiveFormatter(role.timeZone).day(branch.state.updatedAt):'尚未形成认知'),()=>{selected.maskId=m.id;selected.peer={type:'mask',id:m.id};paint()},m);
    }
    for(const r of peers)addPeer(r.name,'本分支涉及的人物 · '+r.records.length+' 条经历',()=>{selected.peer={type:'named',id:r.name};paint()});
    for(const r of linkedPeers)addPeer(r.peerName||'交谈对象','联机 · '+r.rooms.length+' 个会话 · '+(r.updatedAt?archiveFormatter(role.timeZone).day(r.updatedAt):'独立会话'),()=>{selected.peer={type:'linked',id:r.key};paint()});
