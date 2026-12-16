@@ -37,3 +37,13 @@ export async function generateDistinctChatReply({generate,history=[],latest='',m
  metrics.repeatGuard.status='recovered';
  return result;
 }
+
+export async function generateSingleChatReply({generate,history=[],latest='',metrics={}}){
+ const check=!intentionalRepeat(latest);
+ const result=await generate(check?freshnessInstruction:'');
+ if(check&&metrics.finishReason!=='length'){
+  const duplicate=duplicateChatReply(visibleChatReply(result.reply),history);
+  if(duplicate)metrics.repeatGuard={attempts:1,originalReplyId:duplicate.id??null,status:'detected-no-retry'};
+ }
+ return result;
+}

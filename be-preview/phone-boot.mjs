@@ -7,7 +7,7 @@ import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry
 import {patchChatRows,createChatRowMemo,createChatImageSources} from './chat-row-patch.mjs?v=3';
 import {backupLimit,createBackup,readBackup,readArchives,restoreArchives,portableMain} from './phone-backup.mjs?v=2';
 import {createSnapshotPacker} from './phone-save-pack.mjs?v=4';
-import * as chatRepeat from './chat-repeat-guard.mjs?v=2';
+import * as chatRepeat from './chat-repeat-guard.mjs?v=3';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=4';
 import {mountImageSettings} from './phone-image-settings.mjs?v=3';
 import {createVideoService,downloadPetVideoInApp} from './phone-video-api.mjs?v=18';
@@ -32,14 +32,14 @@ import * as roleLife from './role-life.mjs?v=3';
 
 
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=8';
-import * as memorySummary from './memory-summary.mjs?v=6';
+import * as memorySummary from './memory-summary.mjs?v=7';
 import {initializationMessages} from './cognitive-initialization.mjs?v=7';
-import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=72';
+import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=73';
 import {mountCognitiveHub} from './cognitive-hub.mjs?v=61';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=65';
+import * as desktop from './phone-desktop.mjs?v=66';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=4';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=4';
 import { openCourseEditor } from './phone-course-editor.mjs?v=3';
