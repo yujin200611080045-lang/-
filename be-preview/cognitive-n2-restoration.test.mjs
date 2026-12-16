@@ -7,7 +7,7 @@ import * as desktop from './phone-desktop.mjs';
 import {behaviorMessages,behaviorInstruction,parseBehaviorFeedback} from './cognitive-behavior.mjs';
 import {recordMotivationIntentions} from './cognitive-continuity.mjs';
 const lab=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
-const source=lab.slice(lab.indexOf('const naturalPromptIdentity='),lab.indexOf('function naturalExperimentPanel'));
+const source=lab.slice(lab.indexOf('const naturalPromptIdentity='),lab.indexOf('function formalChatConfig('));
 const n2=vm.runInNewContext(source+'\nnaturalPromptV2');
 assert.equal(createHash('sha256').update(n2).digest('hex'),'89ac9bb70d13b336cd1bb3ffeee6acd69865c46ed2480ac5b86b5e0e1edd0dc1');
 const identity=vm.runInNewContext(source+'\nnaturalPromptIdentity');
@@ -33,7 +33,7 @@ const box={
  unansweredBubbles:()=>[],chatMessageModelContent:r=>r.content,languageOriginal:c=>c.languageExamples??'',languageProfile:()=>null,beOnlineExperienceContext:empty,beCurrentVisitState:()=>null,memoryContext:()=> '【长期记忆】原有信息',timeContext:()=> '【时间】当前时间',formalSubjectMessages:m=>m,styleLabAppend:(m,s)=>m.map((r,i)=>i===0?{...r,content:r.content+'\n\n'+s}:r),chatVoiceInstructions:()=> '【输出】JSON'
 };
 const build=vm.runInNewContext(source+'\n'+body+'\nbuildChatInput',box);
-const formal=vm.runInNewContext(lab.slice(lab.indexOf('function formalChatConfig('),lab.indexOf('function basicChatPanel('))+'\nformalChatConfig',{relationData:()=>({enabled:false}),diaConfig:c=>c.dia});
+const formal=vm.runInNewContext(lab.slice(lab.indexOf('function formalChatConfig('),lab.indexOf('const chatInnerVoicePrompt='))+'\nformalChatConfig',{relationData:()=>({enabled:false}),diaConfig:c=>c.dia});
 const persona='起始身份、性格和经历\n'+('完整独立生活设定\n'.repeat(3500))+'末尾语言要求：只在熟人面前说方言。\n例句：晓得了';
 const language='第一组规则：不使用句末句号\n例句：嗯，晓得了\n\n'+('保留原始段落和例句\n'.repeat(2200))+'\n末尾规则：生气时不用感叹号\n例句：随你';
 assert.ok(persona.length>30000&&language.length>3000);
@@ -52,7 +52,7 @@ for(const replyLanguageMode of ['natural','legacy']){
   for(cognition of [true,false]){
    const c=formal({id:'long-role',name:'长人设角色',prompt:persona,languageExamples:language,timeEnabled:false,replyLanguageMode,promptLayout,personaMode:'network'}).c;
    assert.equal(c.personaMode,'original');
-   const res=build(c,{},'近况如何',new Date(),1,'off',false,{}, {enabled:false},false,false,false,'off',history,null);
+   const res=build(c,{},'近况如何',new Date(),history,null);
    assert.ok(res.messages[0].content.startsWith(n2+'\n\n'));
    assert.ok(res.messages[0].content.includes('【完整角色人设】\n'+persona));
    assert.equal(res.replyCoverage.baseVariant,'N2-cn-v1');
@@ -82,7 +82,7 @@ for(const replyLanguageMode of ['natural','legacy']){
    }
    // Rebuild using the current card during a manual reroll, not stale historical role settings.
    const updated={...c,languageExamples:language+'\n更新后的最新规则：不使用反问。'};
-   const rerolled=build(updated,{},'近况如何',new Date(),1,'off',false,{}, {enabled:false},false,false,false,'off',history,null);
+   const rerolled=build(updated,{},'近况如何',new Date(),history,null);
    assert.ok(C.finalizeReplyLayout(rerolled.messages,rerolled.replyCoverage).some(m=>m.content.includes(updated.languageExamples)));
 
   }
@@ -100,7 +100,7 @@ roleA.worldBook=[entry('甲语言',worldA,'before'),entry('甲生活','A_PRIVATE
 roleB.worldBook=[entry('乙语言',worldB),entry('乙活动','B_PRIVATE','before'),entry('条件','B_MATCH','after','想你'),entry('不触发','B_UNMATCHED','after','雪山')];
 box.db.sharedWorldBook=[entry('背景','GLOBAL_WORLD','before','','global')];
 
-const prepareRole=c=>build(c,sharedMask,'想你了啊',new Date(),1,'off',false,{}, {enabled:false},false,false,false,'off',[{role:'user',content:'想你了啊'}],null);
+const prepareRole=c=>build(c,sharedMask,'想你了啊',new Date(),[{role:'user',content:'想你了啊'}],null);
 const ia=prepareRole(roleA),ib=prepareRole(roleB),metricsA={},metricsB={};
 const cogFor=(c,parts)=>({scope:{roleId:c.id,maskId:'m',branchId:JSON.stringify([c.id,'m'])},messages:parts.messages,replyCoverage:parts.replyCoverage,cognitiveState:'当前认知参考',behavior:'当前行为参考',unpack:x=>x});
 const ca=cogFor(roleA,ia),cb=cogFor(roleB,ib);
@@ -140,7 +140,7 @@ const rerollPath=lab.slice(lab.indexOf('async function rerollChatReply('),lab.in
 assert.match(rerollPath,/formalChatConfig\(source\)/);
 assert.match(rerollPath,/buildChatInput\(c,m,/);
 assert.match(rerollPath,/beGuardedChatRequest\(/);
-assert.match(lab,/const \{messages,prior,sections,relSnap,dyn,beforeState,replyCoverage\}=buildChatInput\(c,m,msg/);
+assert.match(lab,/const \{messages,relSnap,replyCoverage\}=buildChatInput\(c,m,msg/);
 // Autonomous private chat shares the same source material without changing send/wait scheduling.
 const initiativeSource=lab.slice(lab.indexOf('window.__beInitiative={'),lab.indexOf('function beRoleMessageSettings()'));
 const initiativeCard={id:'r',name:'角色',prompt:persona,languageExamples:language,personaMode:'network',worldBook:[entry('语言',worldA)]};
