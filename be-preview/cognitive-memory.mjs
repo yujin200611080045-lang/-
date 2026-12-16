@@ -5,6 +5,12 @@ const clip=(x,n=160)=>typeof x==='string'?x.trim().slice(0,n):'';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const hash=x=>{let h=2166136261;for(const c of String(x)){h=Math.imul(h^c.charCodeAt(0),16777619)}return (h>>>0).toString(36)};
 export const memoryKey=row=>'mem:'+String(row.eventId??row.id??'legacy')+':'+hash(row.text);
+// An event may now store several independently sourced memories. Old archives use the single field.
+export const eventMemoryCandidates=event=>Array.isArray(event?.memoryCandidates)?event.memoryCandidates.filter(r=>r?.text):event?.memoryCandidate?.text?[event.memoryCandidate]:[];
+export function memoryOccurrence(events,ids){
+ const times=events.filter(e=>ids.includes(e.id)&&Number.isFinite(Date.parse(e.time))).map(e=>e.time).sort((a,b)=>Date.parse(a)-Date.parse(b));
+ return times.length?{occurredFrom:times[0],occurredAt:times.at(-1)}:{};
+}
 export function memoryMetadata(raw,events,ids){
  const chosen=events.filter(e=>ids.includes(e.id)),importance=chosen.map(e=>e.importance).filter(Number.isFinite);
  const emotions=[...new Set(chosen.flatMap(e=>(e.emotion??[]).filter(r=>Number.isFinite(r.delta)&&Math.abs(r.delta)>=5).map(r=>r.label)))].slice(0,6);
@@ -46,7 +52,7 @@ export function directMemory(ranked,max=4){
  return selected;
 }
 export function memoryCard(r){
- return {id:r.memoryId,...(/^summary:\d+:\d+$/.test(r.id??'')?{summaryRef:r.id}:{}),text:summaryExcerpt(r.text,r.recallQuery,180),kind:r.kind??'subjective',basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
+ return {id:r.memoryId,...(/^summary:\d+:\d+$/.test(r.id??'')?{summaryRef:r.id}:{}),text:summaryExcerpt(r.text,r.recallQuery,180),...(r.occurredAt?{occurredFrom:r.occurredFrom??r.occurredAt,occurredAt:r.occurredAt}:{}),kind:r.kind??'subjective',basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
   ...(r.memoryMeta.subjectiveFeeling?{subjectiveFeeling:clip(r.memoryMeta.subjectiveFeeling,120)}:{}),...(r.memoryMeta.whyRemembered?{whyRemembered:clip(r.memoryMeta.whyRemembered,100)}:{}),
   recall:{match:r.match,emotional:r.emotional>0,unresolved:r.unresolved,topics:r.topics}};
 }
@@ -126,8 +132,9 @@ export function archivedMemory(branch,when,{includeConsolidated=false}={}){
  const live=new Set(branch.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
  const events=branch.events.filter(e=>live.has(e.id)&&e.audit?.commit!=='skipped'&&Date.parse(e.time)<=cutoff);
  const covered=new Map();
- for(const e of events)if(e.source==='reflection'&&e.memoryCandidate?.text)for(const id of e.memoryCandidate.sourceIds??[]){
+ for(const e of events)if(e.source==='reflection')for(const candidate of eventMemoryCandidates(e))for(const id of candidate.sourceIds??[]){
   const refs=covered.get(id)??[];refs.push(e.id);covered.set(id,refs);
  }
- return events.filter(e=>e.memoryCandidate?.text&&(includeConsolidated||!covered.has(e.id))).map(e=>({kind:'subjective',...e.memoryCandidate,eventId:e.id,time:e.time,...(covered.has(e.id)?{consolidatedInto:covered.get(e.id)}:{})}));
+ const byId=new Map(events.map(e=>[e.id,e]));
+ return events.filter(e=>includeConsolidated||!covered.has(e.id)).flatMap(e=>eventMemoryCandidates(e).map(candidate=>({kind:'subjective',...candidate,...memoryOccurrence((candidate.sourceIds??(e.source==='reflection'?[]:[e.id])).map(id=>byId.get(id)).filter(Boolean),candidate.sourceIds??(e.source==='reflection'?[]:[e.id])),eventId:e.id,time:e.time,...(covered.has(e.id)?{consolidatedInto:[...new Set(covered.get(e.id))]}:{})})));
 }

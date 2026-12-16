@@ -1,4 +1,5 @@
 import {readRoleFoundation,scopeDescription} from './cognitive-ownership.mjs?v=1';
+import {eventMemoryCandidates} from './cognitive-memory.mjs?v=8';
 const unrecorded='未记录';
 const recorded=value=>value??unrecorded;
 const array=value=>Array.isArray(value)?value:[];
@@ -83,7 +84,7 @@ export function buildCognitiveExport(data,scope,{traces=[],traceError,exportedAt
   stateVersions:Array.isArray(branch?.history)?versions:unrecorded,
   events:recorded(branch?.events),
   memory:{summaries:recorded(memories),experiences:recorded(experiences),current:recorded(branch?.state?.memory),
-   candidates:Array.isArray(branch?.events)?candidates('memoryCandidate'):unrecorded},
+   candidates:Array.isArray(branch?.events)?events.flatMap(event=>eventMemoryCandidates(event).map(candidate=>({eventId:event.id,time:event.time,candidate}))):unrecorded},
   motivation:{current:recorded(branch?.state?.motivation),intentions:recorded(branch?.state?.motivationIntentions),feedback:events.flatMap(event=>(event.motivationFeedback??[]).map(row=>({...row,reflectionId:event.id})))},
   subconscious:{current:recorded(branch?.state?.subconscious),operations:events.flatMap(event=>(event.latentOps??[]).map(row=>({...row,reflectionId:event.id}))),
    candidates:Array.isArray(branch?.events)?candidates('subconscious'):unrecorded},

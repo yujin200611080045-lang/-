@@ -59,3 +59,16 @@
 .beCogReflectionStats{color:#dcdfed;font-variant-numeric:tabular-nums}
 .beCogReflectionLast{margin-top:9px;padding-top:8px;border-top:1px solid #ffffff26}
 .beCogReflectionLast small{color:#c6c9da;font-size:11px}
+
+/* Archive chronology: quiet separated entries, not a continuous text wall. */
+.beCogArchiveList{display:flex;flex-direction:column;gap:10px;min-width:0}
+.beCogArchiveDay{display:flex;flex-direction:column;gap:7px;min-width:0}
+.beCogArchiveDay h4{font-size:12px;font-weight:600;opacity:.66;margin:12px 2px 1px;font-variant-numeric:tabular-nums}
+.beCogArchiveDay .beCogReadingEntry{padding:12px;margin:0;border:0;border-radius:13px;background:rgba(160,160,160,.09);box-shadow:none;min-width:0}
+.beCogArchiveDay .beCogReadingEntry p{margin:5px 0;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.beCogArchiveDay .beCogReadingEntry small{display:block;font-size:11px;line-height:1.5;opacity:.72;overflow-wrap:anywhere}
+.beCogArchiveTime{font-size:11px;opacity:.66;font-variant-numeric:tabular-nums}
+.beCogArchiveTools{display:flex;gap:8px;align-items:center;margin:0 0 6px}
+.beCogArchiveTools input{min-width:0;flex:1;border-radius:12px}
+.beCogArchiveTools small{white-space:nowrap;opacity:.65;font-size:11px}
+#shell .beCogArchiveMore{width:100%;margin:9px 0 0;min-height:38px}

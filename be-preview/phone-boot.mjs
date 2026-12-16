@@ -29,11 +29,11 @@ import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cogn
 import * as roleLife from './role-life.mjs?v=3';
 
 
-import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=6';
+import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=7';
 import * as memorySummary from './memory-summary.mjs?v=5';
-import {initializationMessages} from './cognitive-initialization.mjs?v=5';
-import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=59';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=50';
+import {initializationMessages} from './cognitive-initialization.mjs?v=6';
+import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=60';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=51';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
