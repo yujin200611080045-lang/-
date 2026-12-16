@@ -5956,7 +5956,7 @@ async function beReflectCognition(scope,force=true){
    if(rows)db.memorySummaries={...previousMemory,[key]:rows};
    try{await save()}catch(e){db.cognitiveHub=oldHub;db.memorySummaries=previousMemory;throw e}
   });
-  if(failures.length){beReflectionBatchLimit.set(key,Math.max(1,Math.floor(batchLimit/2)));beReflectionRuntime.set(key,{state:'failed',time:new Date().toISOString(),error:failures.join('；')});return true}
+  if(failures.length){beReflectionBatchLimit.set(key,Math.max(1,Math.floor(batchLimit/2)));beReflectionRuntime.set(key,{state:'failed',time:new Date().toISOString(),error:failures.join('；')});if(force)throw Error(failures.join('；'));return false}
   beReflectionBatchLimit.set(key,Math.min(10,batchLimit+1));
   beReflectionRuntime.set(key,{state:'completed',time:new Date().toISOString()});
   return true;
