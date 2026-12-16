@@ -57,7 +57,7 @@ export function evolveNetwork(graph,event){
   for(const p of op.people??[])if(!people.has(p.id))people.set(p.id,{...p,firstAt:evidence.time});
   const line={id:op.id,from:op.from,to:op.to,type:op.type,label:op.label,note:op.note,kind:op.kind,status:op.action==='end'?'ended':op.action==='challenge'?'contested':'active',updatedAt:evidence.time,firstAt:old?.firstAt??evidence.time};
   // Retain every edge and original evidence; earlier observations cannot override newer conclusions.
-  edges.set(op.id,{...(old&&(Date.parse(old.updatedAt)>Date.parse(evidence.time)||op.kind==='configured'&&old.kind!=='configured')?old:line),evidence:[...(old?.evidence??[]),evidence],revisions:old&&old.status!==line.status?[...(old.revisions??[]),{status:old.status,note:old.note,time:old.updatedAt}]:old?.revisions??[]});
+  edges.set(op.id,{...(old&&(Date.parse(old.updatedAt)>Date.parse(evidence.time)||op.kind==='configured'&&old.kind!=='configured')?old:line),evidence:[...(old?.evidence??[]),evidence],revisions:old&&Date.parse(old.updatedAt)<=Date.parse(evidence.time)&&!(op.kind==='configured'&&old.kind!=='configured')&&(old.status!==line.status||old.note!==line.note||old.label!==line.label||old.kind!==line.kind)?[...(old.revisions??[]),{status:old.status,note:old.note,label:old.label,kind:old.kind,time:old.updatedAt}]:old?.revisions??[]});
  }
  return {people:[...people.values()],edges:[...edges.values()]};
 }
