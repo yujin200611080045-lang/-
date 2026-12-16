@@ -39,3 +39,15 @@ assert.equal(scopedLife(h,a,later,{historical:true}).preferences,undefined);
 assert.deepEqual(C.prepare(h,b,'今天',later,0,{rolePersona:persona}).context.aesthetic.sharedExperiences.map(x=>x.id),['bb']);
 assert.equal(C.view(C.remove(h,'r','a'),b,persona).roleFoundation.status,'ready');
 assert.equal(C.view(C.remove(h,'r'),b,persona).roleFoundation.status,'missing');
+
+const compactPersona='我喜欢画画。我的姐姐陈姐与小李是同事。';
+const compact=roleFoundationMessages(compactPersona,{networkOnly:true});
+assert.ok(compact[0].content.includes('[from,to,type,label,quote'));
+assert.ok(!compact[0].content.includes('personality'));
+assert.equal(JSON.parse(compact[1].content).persona,compactPersona);
+let compactHub=C.initializeRoleFoundation(null,'r',{persona:compactPersona,time:t,id:'original',raw:JSON.stringify({interests:[{text:'画画',quote:'我喜欢画画'}]})});
+compactHub=C.initializeRoleFoundation(compactHub,'r',{persona:compactPersona,time:later,id:'compact',raw:JSON.stringify({social_edges:[['陈姐','小李','work','同事','我的姐姐陈姐与小李是同事。'],['self','陈姐','family','姐姐','我的姐姐陈姐与小李是同事。']]})});
+const compactView=C.view(compactHub,a,compactPersona).roleFoundation;
+assert.equal(compactView.socialNetwork.edges.length,2);assert.equal(compactView.data.interests[0].text,'画画');assert.equal(compactView.selfExtracted,true);
+const graphOnly=C.initializeRoleFoundation(null,'r',{persona:compactPersona,time:t,id:'graph-only',raw:'{"social_edges":[]}'});
+assert.equal(C.view(graphOnly,a,compactPersona).roleFoundation.selfExtracted,false);
