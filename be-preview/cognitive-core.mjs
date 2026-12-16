@@ -169,6 +169,7 @@ export function validateFastDelta(raw){
  const feeling=parseRelationshipFeeling(raw.relationship_feeling);if(feeling)result.relationship_feeling=feeling;const stage=parseRelationshipStage(raw.relationship_stage);if(stage)result.relationship_stage=stage;
  const experiences=normalizeExperienceCandidates(raw.experience_candidates);if(experiences.length)result.experience_candidates=experiences;
  const life=normalizeLifeUpdate(raw.life_update);if(life)result.life_update=life;
+ if(Array.isArray(raw.used_memory_ids))result.used_memory_ids=[...new Set(raw.used_memory_ids.filter(id=>typeof id==='string'&&id.length<=160))].slice(0,8);
  return result;
 }
 const open='<be_cognitive_v1>',close='</be_cognitive_v1>';
@@ -906,7 +907,7 @@ export const CognitiveCore={
   const at=prepared.instruction.lastIndexOf(marker);
   if(at<0)return {instruction:prepared.instruction,stats:null};
   const notice=projection.stats.references.length?'上文 Ref 字段指向同一请求中已提供的资料，不是新增证据；按对应来源理解，不重复计分。\n':'';
-  const protocolBlock=prepared.instruction.slice(0,at)+notice,stateBlock=marker+JSON.stringify(projection.context);
+  const protocolBlock=prepared.instruction.slice(0,at)+notice+'认知数据块可以包含 used_memory_ids 字符串数组：只列本轮确实帮助形成理解或回复的 memory 中的 id，没用到填空数组，不因已注入资料而标记使用。\n',stateBlock=marker+JSON.stringify(projection.context);
   return {instruction:protocolBlock+stateBlock,protocolBlock,stateBlock,stats:{...projection.stats,baseVariant:coverage?.baseVariant??'unspecified',budget:prepared.context.contextBudget,history:coverage?.historyBudget}};
  },
  editableRecords(hub,scope,when){return editableRecords(StateStore.read(hub,scope),when)},
@@ -1099,7 +1100,12 @@ export const CognitiveCore={
    subconscious:validated.subconscious_candidate??null,importance:validated.event_update?.importance??null,
    closed:validated.event_update?.closed??true,establishedEnd:validated.event_update?.closed===true,
    visibility:input.source==='chat'?'participated':input.access,audit};
-  if(applied&&input.source==='chat'&&!input.replay&&observed.some(r=>r.actor==='role')&&event.behaviorDecision)event.memorySelection=memorySelection(audit.context,event.behaviorDecision);
+  if(applied&&input.source==='chat'&&!input.replay&&observed.some(r=>r.actor==='role')){
+   if(Array.isArray(validated.used_memory_ids)){
+    const shown=new Set((audit?.context?.memory??[]).map(r=>r.id));
+    event.memorySelection=validated.used_memory_ids.filter(id=>shown.has(id)).map(id=>({id,mode:'same-call',reportedInfluence:true}));
+   }else if(event.behaviorDecision?.status==='planned')event.memorySelection=memorySelection(audit.context,event.behaviorDecision);
+  }
   if(branch.state.unresolved.includes(validated.event_update?.resolveEventId))event.resolves=validated.event_update.resolveEventId;
   const events=EventStore.append(branch,event);
   if(!events)return hub;
