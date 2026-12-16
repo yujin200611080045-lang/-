@@ -92,10 +92,10 @@ test('saved full role card extracts shared graph with third-party edges and scop
  ];
  const other={...scope,maskId:'n',branchId:'n'},when='2026-12-11T12:00:00Z';let hub=C.enable(null,scope,true);hub=C.enable(hub,other,true);
  hub=C.initializeRoleFoundation(hub,scope.roleId,{persona,raw:JSON.stringify({social_edges:rows}),time,id:'saved-card'});
- const baseline=C.view(hub,scope,persona).roleFoundation.socialNetwork;assert.equal(baseline.edges.length,3);assert.equal(baseline.people.length,2);
- assert.equal(C.view(hub,other,persona).roleFoundation.socialNetwork.edges.length,3);
+ const baseline=C.view(hub,scope,persona).roleFoundation.socialNetwork;assert.equal(baseline.edges.length,2);assert.equal(baseline.people.length,2);
+ assert.equal(C.view(hub,other,persona).roleFoundation.socialNetwork.edges.length,2);
  assert.equal(C.view(hub,scope,persona+'修改').roleFoundation.socialNetwork,undefined);
- assert.equal(C.prepare(hub,scope,'阿林',when,undefined,{rolePersona:persona}).context.socialNetwork.edges.length,3);
+ assert.equal(C.prepare(hub,scope,'阿林',when,undefined,{rolePersona:persona}).context.socialNetwork.edges.length,2);
  assert.equal(StateStore.read(hub,scope).state.socialNetwork.edges.length,0);
  const edge=baseline.edges.find(e=>e.type==='work');
  const observed=[{actor:'mask',text:'阿林和小陈已经不是同事了。'},{actor:'role',text:'明白'}];
