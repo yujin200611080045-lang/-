@@ -3,7 +3,7 @@ import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
 import {createModelTasks} from './phone-model-tasks.mjs?v=6';
 import {createHistoryIndex} from './phone-history-index.mjs?v=2';
 import {createImageValidator} from './phone-image-cache.mjs?v=1';
-import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=1';
+import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,replyJournalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=2';
 import {patchChatRows,createChatRowMemo,createChatImageSources} from './chat-row-patch.mjs?v=3';
 import {backupLimit,createBackup,readBackup,readArchives,restoreArchives,portableMain} from './phone-backup.mjs?v=2';
 import {createSnapshotPacker} from './phone-save-pack.mjs?v=4';
@@ -93,7 +93,7 @@ try {
  shell.textContent='正在读取存档…';
  const id='account:'+user.id;
  const conn=await new Promise((resolve,reject)=>{
-  const req=indexedDB.open('be-main-state',2);let blocked=false;
+  const req=indexedDB.open('be-main-state',3);let blocked=false;
   req.onupgradeneeded=()=>{for(const name of ['state','journal'])if(!req.result.objectStoreNames.contains(name))req.result.createObjectStore(name,{keyPath:'id'})};
   req.onsuccess=()=>{if(blocked)req.result.close();else resolve(req.result)};
   req.onerror=()=>reject(req.error);
@@ -409,8 +409,8 @@ try {
   const job=dataTail.then(async()=>{await window.__bePersist(await packed,count);journalBase={data,history,count}}).catch(e=>{journalBase=null;throw e}).finally(()=>{dataPending--});
   dataTail=job.catch(()=>{});return job;
  };
- window.__bePersistChatAppend=(data,entry)=>{
-  const raw=journalEntry(entry),base=journalBase;
+ window.__bePersistChatAppend=(data,entry,replyOptions)=>{
+  const raw=replyOptions?replyJournalEntry(entry,replyOptions):journalEntry(entry),base=journalBase;
   if(!localOnly||backupBusy||!raw||!base||dataPending||pending||syncJob||base.data!==data||base.history!==data.history||base.count!==data.history.length-1||data.history.at(-1)!==entry||journal.historyLength!==base.count||!journal.baseRevision||journal.entries.length>=JOURNAL_MAX||journal.bytes+raw.length>JOURNAL_BYTES)return window.__bePersistData(data);
   dataPending++;
   const job=dataTail.then(async()=>{
