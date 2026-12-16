@@ -37,8 +37,8 @@ export function memoryMetadata(raw,events,ids){
  const why=clip(raw?.whyRemembered,200),feeling=clip(raw?.feeling,200);
  return {importance:importance.length?Math.max(...importance):null,emotionTags:emotions,...(why?{whyRemembered:why}:{}),...(feeling?{subjectiveFeeling:feeling}:{})};
 }
-export function rankMemory(pool,branch,current,query,when){
- const now=Date.parse(when),events=new Map(branch.events.map(e=>[e.id,e]));
+export function rankMemory(pool,branch,current,query,when,events=new Map(branch.events.map(e=>[e.id,e]))){
+ const now=Date.parse(when);
  const active=new Set(branch.state.unresolved??[]),usage=new Map((branch.state.memoryRecall??[]).map(r=>[r.id,r]));
  const emotionLabels=new Set([...(current.emotion??[]),...(current.mood??[])].filter(r=>Number.isFinite(r.value)&&Math.abs(r.value)>=20).map(r=>r.label));
  const seen=new Set();
@@ -114,16 +114,16 @@ export function memoryCandidates(ranked,direct,seed,branch,when){
  const taken=new Set(direct.map(r=>r.memoryId)),out=[];
  function pick(r,reason,link){if(!r||taken.has(r.memoryId))return;taken.add(r.memoryId);out.push({id:'candidate:memory:'+r.memoryId,sourceId:r.memoryId,category:'memory',details:memoryCard(r),relevance:'undetermined',reason,...(link?{association:link}:{})});}
  const remaining=()=>ranked.filter(r=>!taken.has(r.memoryId));
- pick(remaining().find(r=>r.unresolved),'unfinished');
+ pick(ranked.find(r=>!taken.has(r.memoryId)&&(r.unresolved)),'unfinished');
  const link=branch?relatedMemory(ranked,direct.slice(0,2),branch,when).find(x=>!taken.has(x.row.memoryId)):null;
  if(link)pick(link.row,'linked',{anchorId:link.anchorId,type:link.type,count:link.count});
- pick(remaining().find(r=>r.pinned===true),'pinned');
- pick(remaining().find(r=>r.emotional>0),'emotional');
- pick(remaining().find(r=>r.lexicalScore>0),'topic');
- if(out.length<3)pick(remaining().find(r=>r.importance>=70),'important');
+ pick(ranked.find(r=>!taken.has(r.memoryId)&&(r.pinned===true)),'pinned');
+ pick(ranked.find(r=>!taken.has(r.memoryId)&&(r.emotional>0)),'emotional');
+ pick(ranked.find(r=>!taken.has(r.memoryId)&&(r.lexicalScore>0)),'topic');
+ if(out.length<3)pick(ranked.find(r=>!taken.has(r.memoryId)&&(r.importance>=70)),'important');
  // At most one deterministic associative candidate, not automatic memory injection.
  if(out.length<3){const pool=remaining();if(pool.length&&parseInt(hash(seed),36)%5===0)pick(pool[parseInt(hash(seed+':association'),36)%pool.length],'association');}
- if(out.length<3)pick(remaining().find(r=>r.recent>=.5),'recent');
+ if(out.length<3)pick(ranked.find(r=>!taken.has(r.memoryId)&&(r.recent>=.5)),'recent');
  return out.slice(0,3);
 }
 export function memorySelection(context,decision){

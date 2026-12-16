@@ -47,3 +47,16 @@ test('large history preserves ranges, pending round count, recent suffix and unf
  assert.equal(w.available.length,19996);assert.equal(w.available[0],20000);assert.equal(w.available.at(-1),39999);
  assert.equal(w.available,w.available);
 });
+
+// Reverse scan must preserve the legacy chronological last-three result, including historical cutoffs.
+test('recent cognitive situations retain the exact legacy selection',async()=>{
+ const {readFileSync}=await import('node:fs'),vm=await import('node:vm');
+ const source=readFileSync(new URL('./cognitive-core.mjs',import.meta.url),'utf8');
+ const start=source.indexOf('function recentSituations('),end=source.indexOf('// Local resource allocation',start);
+ const deps="const text=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';const admissibleOfflineEvidence=e=>!!e&&(!(e.source==='offline'&&e.offlineChapterId)||e.audit?.perceptionVersion===1);";
+ const before=vm.runInNewContext(deps+"function recentSituations(branch,when){\n const events=new Map(branch.events.map(e=>[e.id,e]));\n return branch.history.filter(row=>!row.invalidated&&!row.discarded).flatMap(row=>{\n  const e=events.get(row.eventId);if(!admissibleOfflineEvidence(e)||!e.observed?.length||!(e.source==='chat'||e.source==='offline'&&row.offlineChapterId)||Date.parse(e.time)>Date.parse(when))return [];\n  const situation=e.behaviorDecision?.situation;\n  return [{id:e.id,time:e.time,...(e.source==='offline'?{source:'offline'}:{}),elapsedMinutes:Math.max(0,Math.round((Date.parse(when)-Date.parse(e.time))/60000)),\n   user:text(e.observed.filter(r=>r.actor==='mask').map(r=>r.text).join('\\n'),220),role:text(e.observed.filter(r=>r.actor==='role').map(r=>r.text).join('\\n'),220),\n   fastAnalysis:row.applied===false?'missing':'applied',interpretation:situation?.status==='observed'?text(situation.interpretation,150):'',uncertainty:text(situation?.uncertainty,120),\n   finalAppraisal:row.applied===false?'':text(e.understanding,150),revision:row.applied===false?'':text(e.appraisalRevision,120)}];\n }).slice(-3);\n}\n"+';recentSituations');
+ const after=vm.runInNewContext(deps+source.slice(start,end)+';recentSituations');
+ const events=Array.from({length:10000},(_,i)=>({id:'e'+i,time:new Date(1700000000000+i*60000).toISOString(),source:i%5?'chat':'offline',offlineChapterId:i%5?undefined:'c',audit:{perceptionVersion:i%2},observed:[{actor:'mask',text:'user '+i},{actor:'role',text:'reply '+i}],understanding:'u'}));
+ const history=events.map((e,i)=>({eventId:e.id,offlineChapterId:e.offlineChapterId,invalidated:i%7===0,discarded:i%13===0,applied:i%3!==0}));history.push({eventId:'missing'});
+ for(const n of [0,1,2,3,13,100,1000,9999,10000]){const branch={events,history:history.slice(0,n+1)},when=events[Math.min(n,9999)].time;assert.equal(JSON.stringify(after(branch,when)),JSON.stringify(before(branch,when)))}
+});

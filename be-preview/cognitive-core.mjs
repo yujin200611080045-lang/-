@@ -8,7 +8,7 @@ import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
 import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=4';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
-import {rankMemory,directMemory,memoryCard,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey} from './cognitive-memory.mjs?v=9';
+import {rankMemory,directMemory,memoryCard,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey} from './cognitive-memory.mjs?v=10';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=6';
@@ -318,16 +318,18 @@ function experienceCandidates(state,pool,sections,query,memoryExtras=[]){
 const admissibleOfflineEvidence=e=>!!e&&(!(e.source==='offline'&&e.offlineChapterId)||e.audit?.perceptionVersion===1);
 // A short, scoped continuity window uses live history only, including observed
 // turns whose fast analysis was missing. Prior interpretations remain subjective.
-function recentSituations(branch,when){
- const events=new Map(branch.events.map(e=>[e.id,e]));
- return branch.history.filter(row=>!row.invalidated&&!row.discarded).flatMap(row=>{
-  const e=events.get(row.eventId);if(!admissibleOfflineEvidence(e)||!e.observed?.length||!(e.source==='chat'||e.source==='offline'&&row.offlineChapterId)||Date.parse(e.time)>Date.parse(when))return [];
+function recentSituations(branch,when,events=new Map(branch.events.map(e=>[e.id,e]))){
+ const out=[];
+ for(let i=branch.history.length-1;i>=0&&out.length<3;i--){
+  const row=branch.history[i];if(row.invalidated||row.discarded)continue;
+  const e=events.get(row.eventId);if(!admissibleOfflineEvidence(e)||!e.observed?.length||!(e.source==='chat'||e.source==='offline'&&row.offlineChapterId)||Date.parse(e.time)>Date.parse(when))continue;
   const situation=e.behaviorDecision?.situation;
-  return [{id:e.id,time:e.time,...(e.source==='offline'?{source:'offline'}:{}),elapsedMinutes:Math.max(0,Math.round((Date.parse(when)-Date.parse(e.time))/60000)),
+  out.push({id:e.id,time:e.time,...(e.source==='offline'?{source:'offline'}:{}),elapsedMinutes:Math.max(0,Math.round((Date.parse(when)-Date.parse(e.time))/60000)),
    user:text(e.observed.filter(r=>r.actor==='mask').map(r=>r.text).join('\n'),220),role:text(e.observed.filter(r=>r.actor==='role').map(r=>r.text).join('\n'),220),
    fastAnalysis:row.applied===false?'missing':'applied',interpretation:situation?.status==='observed'?text(situation.interpretation,150):'',uncertainty:text(situation?.uncertainty,120),
-   finalAppraisal:row.applied===false?'':text(e.understanding,150),revision:row.applied===false?'':text(e.appraisalRevision,120)}];
- }).slice(-3);
+   finalAppraisal:row.applied===false?'':text(e.understanding,150),revision:row.applied===false?'':text(e.appraisalRevision,120)});
+ }
+ return out.reverse();
 }
 // Local resource allocation only: cues do not determine what a user meant.
 // Ambiguous short input defaults to ordinary depth, not lightweight.
@@ -376,21 +378,22 @@ export function budgetChatHistory(history,query,profile){
 export const CognitiveContextBuilder={
  build(branch,query,when,{persona,relationship,memory=[],budgetProfile,clock,offlineElapsedMinutes}={}){
   const {state}=branch;
+  const events=new Map(branch.events.map(e=>[e.id,e]));
   const time={...TimeEngine.at(state,when,branch.settings.emotionHalfLife),evolutionVersion:branch.settings.evolutionVersion,motivationHalfLife:MOTIVATION_HALF_LIFE,latentHalfLife:LATENT_HALF_LIFE};
   if(Number.isFinite(offlineElapsedMinutes)&&offlineElapsedMinutes>=0){time.elapsedMinutes=offlineElapsedMinutes;time.sceneTime=true}
   const current=TimeEngine.evolve(withBaselines(state,branch.initialization),time);
   const pending=state.unresolved.slice(-4).map(id=>{
    const first=state.initialEvents.find(row=>row.id===id);
    if(first)return {...compact(first),id};
-   const event=branch.events.find(row=>row.id===id);
+   const event=events.get(id);
    return admissibleOfflineEvidence(event)?{id,kind:'subjective',text:text(event.understanding??event.observed.map(row=>row.text).join(' '),235)}:null;
   }).filter(Boolean);
   
   const archive=archivedMemory(branch,when,{includeConsolidated:true}),archivedIds=new Set(archive.map(r=>r.eventId));
   const covered=new Set(archive.flatMap(r=>r.sourceIds??[]));
   const pool=[...memory,...archive,...state.memory.filter(r=>!archivedIds.has(r.eventId)&&!covered.has(r.eventId))].filter(row=>row.kind!=='unknown'&&text(row.text));
-  const ranked=rankMemory(pool,branch,current,query,when);
-  const situations=recentSituations(branch,when),budget=budgetProfile?.policy===1&&budgetProfiles[budgetProfile.tier]?{policy:1,tier:budgetProfile.tier,...budgetProfiles[budgetProfile.tier]}:contextBudget(query,situations);
+  const ranked=rankMemory(pool,branch,current,query,when,events);
+  const situations=recentSituations(branch,when,events),budget=budgetProfile?.policy===1&&budgetProfiles[budgetProfile.tier]?{policy:1,tier:budgetProfile.tier,...budgetProfiles[budgetProfile.tier]}:contextBudget(query,situations);
   const recalled=directMemory(ranked,budget.directMemory);
   const prior=branch.history.findLast(row=>!row.invalidated&&row.version>(branch.initialization?.version??0)&&row.applied!==false);
   const beliefs=state.beliefs??[];
@@ -553,12 +556,12 @@ function reflectionCoverage(branch){
 }
 function reflectionPlan(branch,force=false,now=null,maxBatch=10,requestedRepair=false){
  const batchLimit=Number.isInteger(maxBatch)?limit(maxBatch,1,10):10;
- const {events,live,reflections,integrated,selfReviewed,pending,repair,needsBehavior}=reflectionCoverage(branch);
  if(!branch.enabled||branch.history.some(row=>row.needsRecompute))return null;
+ const {events,live,reflections,integrated,selfReviewed,pending,repair,needsBehavior}=reflectionCoverage(branch);
  const history=live.filter(row=>events.get(row.eventId)?.source==='chat'&&Number.isInteger(row.chatIndex)||events.get(row.eventId)?.source==='offline'&&row.offlineChapterId&&admissibleOfflineEvidence(events.get(row.eventId)));
  const lastChatIndex=history.findLast(row=>Number.isInteger(row.chatIndex))?.chatIndex??null;
  const sampleHistory=rows=>rows.length<=18?rows:Array.from({length:18},(_,i)=>rows[Math.floor(i*(rows.length-1)/17)]);
- const reviewed=new Set(branch.state.otherReviewedEventIds??[]),unreviewed=history.filter(row=>!reviewed.has(row.eventId)&&otherEvidence([events.get(row.eventId)]).length);
+ const reviewed=new Set(branch.state.otherReviewedEventIds??[]),unreviewedRows=()=>history.filter(row=>!reviewed.has(row.eventId)&&otherEvidence([events.get(row.eventId)]).length);
  const repairIdle=now!=null&&history.length&&now-Date.parse(events.get(history.at(-1).eventId).time)>=10*60000;
  const oldestRepair=repair.length?Date.parse(repair[0].e.time):Infinity;
  // Alternate successful integration and repair under pressure, never change a submitted plan's type.
@@ -578,7 +581,8 @@ function reflectionPlan(branch,force=false,now=null,maxBatch=10,requestedRepair=
     chatIndex:lastChatIndex,lastTime:history.length?events.get(history.at(-1).eventId).time:batch.at(-1).e.time,
     events:batch.map(({e})=>reflectionMaterial(e))};
   }
-  if(pending.length||requestedRepair||(!force&&!repairIdle)||!unreviewed.length)return null;
+  if(pending.length||requestedRepair||(!force&&!repairIdle))return null;
+  const unreviewed=unreviewedRows();if(!unreviewed.length)return null;
   const materials=otherEvidence(unreviewed.slice(0,Math.min(18,batchLimit*2)).map(row=>events.get(row.eventId)));
   if(!materials.length)return null;
   return {otherOnly:true,batchLimit,version:branch.version,sourceEventIds:[],events:[],otherEvidence:materials,otherProfile:(branch.state.otherProfile??[]).filter(row=>row.status!=='resolved').map(({id,category,topic,text,kind,confidence,status})=>({id,category,topic,text,kind,confidence,status})),chatIndex:lastChatIndex,lastTime:events.get(history.at(-1).eventId).time,beliefs:[],prior:{}};
@@ -592,7 +596,7 @@ function reflectionPlan(branch,force=false,now=null,maxBatch=10,requestedRepair=
  // Idle short batches and the tail of a split episode must not wait for ten more turns.
  const ready=pending.length>=10||batch.length<pending.length||idle||batch.some(({e})=>e.importance>=85&&e.closed);
  if(!force&&!ready)return null;
- const old=unreviewed.map(row=>events.get(row.eventId)).filter(e=>!batch.some(({e:b})=>b.id===e.id));
+ const old=unreviewedRows().map(row=>events.get(row.eventId)).filter(e=>!batch.some(({e:b})=>b.id===e.id));
  const sample=sampleHistory(old);
  const otherMaterials=otherEvidence([...sample,...batch.map(({e})=>e).filter(e=>['chat','offline'].includes(e.source)&&!reviewed.has(e.id))]);
  return {version:branch.version,batchLimit,sourceEventIds:batch.map(({e})=>e.id),otherEvidence:otherMaterials,otherProfile:(branch.state.otherProfile??[]).filter(row=>row.status!=='resolved').slice(-100).map(({id,category,topic,text,kind,confidence,status})=>({id,category,topic,text,kind,confidence,status})),
