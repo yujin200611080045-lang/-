@@ -63,3 +63,19 @@ test('automatic reflection timer cancels on background and resumes without repla
  const [id,job]=[...c.tasks.entries()][0];c.tasks.delete(id);job.fn();
  await new Promise(resolve=>setImmediate(resolve));assert.equal(ctx.autoCalls,1);assert.equal(ctx.calls,1);assert.equal(c.tasks.size,1);
 });
+
+// Ordinary chat commits request logs together with the accepted reply; unrelated
+// calls still retain their previous durable start/end saves.
+test('scoped normal chat defers only its usage log snapshots',async()=>{
+ const source=slice(html,'async function requestDirect(','\nconst schema=');
+ for(const [kind,defer,fail,expected] of [['chat',true,false,0],['cognitive-decision',true,false,0],['chat',false,false,2],['reflection',true,false,2],['chat',true,true,0]]){
+  let saves=0,calls=0;const logs=[];
+  const ctx=vm.createContext({URL,AbortController,DOMException,Date,JSON,setTimeout:()=>0,clearTimeout(){},keys:{},view:'home',pair:()=> 'p',beChatMutation:fn=>fn(),usageFor:()=>logs,save:async()=>{saves++},fetch:async()=>{calls++;if(fail)throw Error('network');return {ok:true,json:async()=>({choices:[{message:{content:'reply'},finish_reason:'stop'}],usage:{prompt_tokens:11,completion_tokens:3}})}},styleLabRequestBody:()=>({}),styleLabUsage:()=>({}),showGeneration(){},finishGeneration(){},requestLabel:()=>'',diaTracePut:async()=>{}});
+  vm.runInContext(source,ctx);
+  const result=vm.runInContext('requestDirect({url:"https://example.com",model:"test",id:"p"},[],'+JSON.stringify(kind)+',1,null,{chatScope:"p",deferUsageSave:'+defer+',silent:true})',ctx);
+  if(fail)await assert.rejects(result,/network/);else assert.equal(await result,'reply');
+  assert.equal(saves,expected);assert.equal(calls,1);assert.equal(logs.length,1);assert.equal(logs[0].status,fail?'failed':'ok');
+ }
+ assert.match(html,/replyCoverage\.deferUsageSave=true;cog=await beCognitiveChat/);
+ assert.match(html,/if\(!committed\)try\{await beChatMutation\(\(\)=>save\(\)\)/);
+});
