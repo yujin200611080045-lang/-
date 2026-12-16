@@ -1,3 +1,4 @@
+import {cognitivePerspective} from './cognitive-perspective.mjs?v=1';
 import {needParameters} from './cognitive-needs.mjs?v=1';
 const fields={
  personality:'核心人格与价值观',habits:'深层认知与行为习惯',emotion:'即时情绪',mood:'持续心境',
@@ -17,7 +18,7 @@ const instructions=`基于这个人已有资料建立本次对话的初始认知
 emotion、mood、relationships、motivation 项可另含 label（短标签）和 value（-100 至 100 的整数或 null）；motivation 项可额外提供 horizon：immediate 即时冲动、sustained 持续需求、goal 长期目标、need 基础需求。仅当角色原始设定或明确长期自我描述支持时使用 need，提供 needBaseline（0–100平衡强度）、needHalfLife（120–10080分钟回归半衰期），value 为0–100。不要为每个角色强行填入相同需求；参数为模拟估计，不是生理事实。用 null 表示无依据量化，避免统一填 50。subconscious 项只能是 inference，另含强度 strength、置信 confidence、自我察觉 awareness，均为 0 至 100 的整数或 null，保持为未证实的候选。每组最多八条。不要把一般人格习惯当成当前情绪，不要把潜在认知写成角色已经察觉的事实。不得虚构共同经历。只初始化状态，不生成聊天或行动。`;
 
 export function initializationMessages(sources,when){
- return [{role:'system',content:instructions},{role:'user',content:JSON.stringify({初始化时间:when,资料:sources.map(({id,type,time,text})=>({id,type,time,text}))})}];
+ return [{role:'system',content:instructions+'\n'+cognitivePerspective},{role:'user',content:JSON.stringify({初始化时间:when,资料:sources.map(({id,type,time,text})=>({id,type,time,text}))})}];
 }
 
 export function parseInitialization(raw,sources){

@@ -1,7 +1,7 @@
 import {lifeContext} from './cognitive-life.mjs?v=3';
 import {otherCategories} from './cognitive-other.mjs?v=5';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=2';
-import {CognitiveCore} from './cognitive-core.mjs?v=57';
+import {CognitiveCore} from './cognitive-core.mjs?v=59';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],

@@ -1,3 +1,4 @@
+import {cognitivePerspective} from './cognitive-perspective.mjs?v=1';
 import {parseNeedConflict} from './cognitive-needs.mjs?v=1';
 import {influenceCatalog,projectAppraisal} from './cognitive-appraisal.mjs?v=5';
 // Behavior planning is a separate pre-reply stage. It proposes intentions, never executes actions.
@@ -32,7 +33,7 @@ export function behaviorMessages(context,input,recent=[],{advisoryOnly=false}={}
  '依据：仅引用实际相关的 allowedEvidenceIds，最多3个额外 experienceCandidates。保留相关的已知经历、主观认识和候选关联；没有依据填[]。不要为了分析输出量而创造历史事实。',
  '输出 JSON：{provisional:{emotion:[],motivation:[]},situation:{observations:[{quote}],interpretation,alternatives:[],uncertainty,currentIntent:{kind:"explicit|ambiguous|unknown",quote,description},emotionalMeaning},motivationLabels:[],action:"respond",intention:"仅供参考",tension:"",strategy:"仅供参考",evidenceIds:[]}。action、intention、strategy 是兼容旧数据格式的占位字段，不表示行动意图，不制定行动计划。'
  ].join('\n'):behaviorRules;
- return [{role:'system',content:rules+(context?.clock?'\n时间：角色今天、早晚与作息以 clock.roleLocal 为准；playerDeviceLocal 仅为玩家设备时间。elapsedMinutes 是绝对时间差，不是两地时差；'+(advisoryOnly?'时间仅用于定位现有资料，不据此认定活动已经完成，也不代替本人决定新的活动。':'结合当下时间和个人生活状态判断自己的活动是否该继续、结束或转换；这属于本轮新的个人生活选择，不代表时钟证明过去发生过什么。'):'')},
+ return [{role:'system',content:rules+'\n'+cognitivePerspective+(context?.clock?'\n时间：角色今天、早晚与作息以 clock.roleLocal 为准；playerDeviceLocal 仅为玩家设备时间。elapsedMinutes 是绝对时间差，不是两地时差；'+(advisoryOnly?'时间仅用于定位现有资料，不据此认定活动已经完成，也不代替本人决定新的活动。':'结合当下时间和个人生活状态判断自己的活动是否该继续、结束或转换；这属于本轮新的个人生活选择，不代表时钟证明过去发生过什么。'):'')},
  {role:'user',content:JSON.stringify({context:labeled,influenceSources:influenceCatalog(context),allowedEvidenceIds:[...byAlias.keys()],allowedMotivationLabels:(context?.motivation??[]).map(r=>r.label).filter(Boolean),input:txt(input,2400),recent:recent.slice(-6).map(x=>({role:x.role,content:txt(x.content,400)}))})}];
 }
 // Only the quoted observation is mechanically verifiable. All interpretation remains subjective.
