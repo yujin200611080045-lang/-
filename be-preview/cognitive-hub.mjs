@@ -1,10 +1,10 @@
 import {archiveVoiceKey,archiveVoiceText,archiveVoiceEntries} from './cognitive-archive-voice.mjs?v=1';
-import {archiveChronology,archiveFormatter,groupArchiveRows,socialArchiveGroups,growthRecords,peerRecords} from './cognitive-archive-view.mjs?v=2';
+import {archiveChronology,archiveFormatter,groupArchiveRows,socialArchiveGroups,growthRecords,peerRecords,linkedSocialPeerGroups} from './cognitive-archive-view.mjs?v=3';
 import {eventMemoryCandidates} from './cognitive-memory.mjs?v=9';
 import {lifeContext} from './cognitive-life.mjs?v=3';
-import {otherCategories} from './cognitive-other.mjs?v=5';
+import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=64';
+import {CognitiveCore} from './cognitive-core.mjs?v=67';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -161,6 +161,13 @@ function linkedPeerArchive(row,role){
   ...(row.events??[]).flatMap(e=>(e.changes??[]).map(c=>({text:c.reason,meta:'关系变化 · '+(c.axis==='trust'?'信任':'好感'),time:e.time,details:c.quote?['原话：'+c.quote]:[]})))];
  return archiveList('我与 '+(row.peerName||'交谈对象'),rows,archiveFormatter(role.timeZone),{searchable:true});
 }
+function linkedPersonArchive(group,role){
+ const root=node('section');root.append(node('h2',group.peerName||'交谈对象'),node('p','同一联机身份 · '+group.rooms.length+' 个会话。各会话的原始依据与关系认知独立保留，不跨会话发送给模型。'));
+ for(const [index,entry] of group.rooms.entries()){
+  const room=node('section');room.append(node('h3','会话 '+(index+1)),node('small','会话编号：'+(entry.row.roomId??'未记录')),linkedPeerArchive(entry.row,role));root.append(room);
+ }
+ return root;
+}
 function displaySections(module,view,role,mask,records,summaries){
  const state=view.state,timing=archiveChronology(view),formatter=archiveFormatter(role.timeZone);
  const from=(collection,filter=()=>true)=>records.filter(r=>r.collection===collection&&filter(r.row)).map(r=>({text:r.text,meta:[r.correction?'玩家修订':({reported:'对方自述',observed:'可观察表达',inferred:'暂时推测'})[r.row.kind]??kinds[r.row.kind],r.row.topic,r.row.status==='contested'?'待确认':''].filter(Boolean).join(' · '),original:r.correction?r.original:'',...timing(r.row,{correction:r.correction})}));
@@ -254,13 +261,13 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    if(selected.module==='memory'||selected.module==='timeline'){
     root.replaceChildren(head,tabs,...displaySections(selected.module,view,role,mask,records,summaries),button(selected.module==='memory'?'查看认知时间线':'查看全部记忆',()=>navigate('display',selected.module==='memory'?'timeline':'memory')));return;
    }
-   const peers=socialArchiveGroups(records),rooms=Object.entries(lastSocial?.branches??{}).filter(([,r])=>String(r.roleId)===String(role.id));
+   const peers=socialArchiveGroups(records),linkedPeers=linkedSocialPeerGroups(lastSocial,role.id);
    if(selected.peer){
     const bar=node('div',null,'beCogDetailHead');bar.append(button('‹ 社交',()=>navigate('display','social')));
     if(previewArchiveVoice&&selected.peer.type!=='linked')bar.append(button('整理旧记录表达',()=>navigate('edit','voice')));
     const peer=selected.peer;
-    const item=peer.type==='named'?peers.find(x=>x.name===peer.id):peer.type==='linked'?rooms.find(([key])=>key===peer.id)?.[1]:null;
-    const section=peer.type==='mask'?peerArchive(view,role,mask,records,summaries):peer.type==='named'&&item?archiveList('我对 '+item.name+' 的认识与经历',readingRows(item.records,view),archiveFormatter(role.timeZone),{searchable:true}):peer.type==='linked'&&item?linkedPeerArchive(item,role):block('暂无档案',empty);
+    const item=peer.type==='named'?peers.find(x=>x.name===peer.id):peer.type==='linked'?linkedPeers.find(g=>g.key===peer.id||g.rooms.some(r=>r.sourceKey===peer.id)):null;
+    const section=peer.type==='mask'?peerArchive(view,role,mask,records,summaries):peer.type==='named'&&item?archiveList('我对 '+item.name+' 的认识与经历',readingRows(item.records,view),archiveFormatter(role.timeZone),{searchable:true}):peer.type==='linked'&&item?linkedPersonArchive(item,role):block('暂无档案',empty);
     root.replaceChildren(head,tabs,bar,...(peer.type==='mask'?[relationshipOverview(view,role,mask)]:[]),section);return;
    }
    const list=node('div',null,'beCogSocialList');
@@ -271,8 +278,8 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
     addPeer(m.name,(CognitiveCore.relationshipPhases.find(p=>p.id===branch?.state?.relationshipSnapshot?.development?.phase&&p.id!=='unknown')?.label||branch?.state?.relationshipSnapshot?.confirmed?.stage||'私密交流')+' · '+(branch?.state?.updatedAt?archiveFormatter(role.timeZone).day(branch.state.updatedAt):'尚未形成认知'),()=>{selected.maskId=m.id;selected.peer={type:'mask',id:m.id};paint()});
    }
    for(const r of peers)addPeer(r.name,'本分支涉及的人物 · '+r.records.length+' 条经历',()=>{selected.peer={type:'named',id:r.name};paint()});
-   for(const [key,r] of rooms)addPeer(r.peerName||'交谈对象','联机 · '+(r.updatedAt?archiveFormatter(role.timeZone).day(r.updatedAt):'独立会话'),()=>{selected.peer={type:'linked',id:key};paint()});
-   root.replaceChildren(head,tabs,hero,block('社会关系', [list]),...(openSocial&&rooms.length?[button('管理联机认知',()=>openSocial(role.id))]:[]));return;
+   for(const r of linkedPeers)addPeer(r.peerName||'交谈对象','联机 · '+r.rooms.length+' 个会话 · '+(r.updatedAt?archiveFormatter(role.timeZone).day(r.updatedAt):'独立会话'),()=>{selected.peer={type:'linked',id:r.key};paint()});
+   root.replaceChildren(head,tabs,hero,block('社会关系', [list]),...(openSocial&&linkedPeers.length?[button('管理联机认知',()=>openSocial(role.id))]:[]));return;
   }
   if(selected.module){
    const label=selected.module==='voice'?'整理旧记录表达':selected.module==='all'?'全部记录':selected.module==='timeline'?'认知时间线':modules.find(([key])=>key===selected.module)?.[1]??'认知管理';

@@ -68,3 +68,21 @@ export function peerRecords(records,initialization){
   r.collection==='memory'&&!r.row.person&&r.row.focus!=='self'&&!r.row.consolidatedInto?.length
  );
 }
+
+
+// Stable public identity groups are a reader projection, never a cross-room
+// model context. Preserve every room and its own evidence and relationship.
+export function linkedSocialPeerGroups(store,roleId){
+ const groups=new Map();
+ for(const [sourceKey,row] of Object.entries(store?.branches??{})){
+  if(!row||String(row.roleId)!==String(roleId))continue;
+  const identified=typeof row.peerId==='string'&&row.peerId.length>0;
+  const key=JSON.stringify(identified?['linked-peer',String(roleId),row.peerId]:['legacy-room',sourceKey]);
+  let group=groups.get(key);
+  if(!group){group={key,peerId:identified?row.peerId:null,peerName:row.peerName||'交谈对象',updatedAt:row.updatedAt,rooms:[]};groups.set(key,group)}
+  group.rooms.push({sourceKey,row});
+  if(String(row.updatedAt??'')>String(group.updatedAt??'')){group.updatedAt=row.updatedAt;group.peerName=row.peerName||group.peerName}
+ }
+ for(const group of groups.values())group.rooms.sort((a,b)=>String(b.row.updatedAt??'').localeCompare(String(a.row.updatedAt??'')));
+ return [...groups.values()].sort((a,b)=>String(b.updatedAt??'').localeCompare(String(a.updatedAt??'')));
+}

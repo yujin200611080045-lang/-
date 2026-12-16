@@ -3,6 +3,7 @@ import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
 export const otherCategories={interest:'兴趣爱好',habits:'生活习惯',life:'生活与经历',values:'价值观与思维方式',personality:'性格',communication:'交流与表达习惯',needs:'需求与偏好',boundaries:'界限与相处方式'};
 const clip=(x,n=240)=>typeof x==='string'?x.trim().slice(0,n):'';
 const normalized=x=>clip(x,50).replace(/\s+/g,'').toLowerCase();
+const normalizedClaim=x=>clip(x,240).replace(/\s+/g,'').toLowerCase();
 const kinds=['reported','observed','inferred'];
 const cap=kind=>kind==='inferred'?60:kind==='reported'?85:90;
 const confidence=(kind,n)=>Math.max(0,Math.min(cap(kind),Number.isFinite(n)?Math.round(n):kind==='inferred'?40:65));
@@ -16,6 +17,14 @@ export function parseOtherOps(raw,plan){
  const events=new Map((plan.otherEvidence??[]).map(e=>[e.id,e])),existing=new Map((plan.otherProfile??[]).map(row=>[row.id,row])),used=new Set();
  return (Array.isArray(raw)?raw.slice(0,8):[]).flatMap(row=>{
   if(!row||!['create','support','revise','challenge','resolve'].includes(row.action))return [];
+  // Only exact equivalent claims with the same evidence kind are promoted to
+  // support. Similar wording, conflict and a resolved claim are not merged.
+  if(row.action==='create'&&clip(row.text)&&kinds.includes(row.kind)){
+   const matches=[...existing.values()].filter(x=>x.status!=='resolved'&&x.category===row.category&&x.kind===row.kind&&normalizedClaim(x.text)===normalizedClaim(row.text));
+   const exact=matches.filter(x=>normalized(x.topic)===normalized(row.topic));
+   const target=exact.length===1?exact[0]:!exact.length&&matches.length===1?matches[0]:null;
+   if(target)row={...row,action:'support',id:target.id};
+  }
   const old=existing.get(row.id);
   const category=row.action==='create'?row.category:old?.category;
   if(!Object.hasOwn(otherCategories,category)||row.action!=='create'&&(!old||old.status==='resolved'))return [];
@@ -31,7 +40,9 @@ export function parseOtherOps(raw,plan){
   if(!topic||used.has(key))return [];
   const claim=clip(row.text,240),basis=clip(row.basis,240),kind=kinds.includes(row.kind)?row.kind:null;
   if(!basis||(['create','revise'].includes(row.action)&&(!claim||!kind)))return [];
-  used.add(key);
+  const claimKey=row.action==='create'?'claim:'+JSON.stringify([category,kind,normalizedClaim(claim)]):null;
+  if(claimKey&&used.has(claimKey))return [];
+  used.add(key);if(claimKey)used.add(claimKey);
   return [{action:row.action,id:row.id,category,topic,text:claim,kind:kind??old?.kind,basis,confidence:Math.min(confidence(kind??old?.kind,row.confidence),category==='communication'&&row.action==='create'&&evidence.length===1&&kind!=='reported'?60:100),evidence}];
  });
 }

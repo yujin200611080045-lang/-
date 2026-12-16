@@ -61,3 +61,16 @@ const joke=parseOtherOps([jokeOp],jokePlan)[0];
 assert.equal(joke.confidence,60);
 assert.equal(joke.evidence.length,1);
 assert.equal(joke.category,'communication');
+
+
+// Equivalent new claims reinforce evidence without inventing a second impression.
+const prior={id:'prior',category:'interest',topic:'绘画',text:'我知道她喜欢画画',kind:'reported',confidence:65,status:'active',evidence:[{eventId:'old',quote:'喜欢画画'}],revisions:[]};
+const plan2={otherProfile:[prior],otherEvidence:[{id:'new',messages:['我还是很喜欢画画']}]};
+const same={action:'create',category:'interest',topic:'画画',text:'我知道她喜欢画画',kind:'reported',basis:'新的自述',confidence:80,evidence:[{eventId:'new',quote:'喜欢画画'}]};
+const supported=parseOtherOps([same],plan2);
+assert.equal(supported[0].action,'support');assert.equal(supported[0].id,'prior');
+assert.equal(parseOtherOps([same,{...same,topic:'绘画'}],plan2).length,1);
+assert.equal(parseOtherOps([{...same,text:'她不喜欢画画'}],plan2)[0].action,'create');
+assert.equal(parseOtherOps([{...same,kind:'inferred'}],plan2)[0].action,'create');
+assert.equal(parseOtherOps([same],{...plan2,otherProfile:[{...prior,status:'resolved'}]})[0].action,'create');
+assert.equal(parseOtherOps([same,{...same,topic:'美术'}],{...plan2,otherProfile:[]}).length,1);

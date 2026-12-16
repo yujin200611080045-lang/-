@@ -15,7 +15,7 @@ import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallB
 import {evolveContinuity,motivationContext,recordMotivationIntentions,parseContinuityReflection,applyMotivationFeedback,applyLatentOps,applyLatentPromotions,latentEligibility,latentRows,latentContext,MOTIVATION_HALF_LIFE,LATENT_HALF_LIFE} from './cognitive-continuity.mjs?v=7';
 import {parseInitialization} from './cognitive-initialization.mjs?v=7';
 import {parseBehaviorFeedback,verifiedOfflineBehavior} from './cognitive-behavior.mjs?v=22';
-import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=5';
+import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=6';
 
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const text=(value,max=600)=>typeof value==='string'?value.trim().slice(0,max):'';
