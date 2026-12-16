@@ -20,7 +20,7 @@ export const apps=[
  ['social','聊天'],['outing','外出'],['game','游戏'],['album','相册'],
  ['cards','角色卡'],['masks','面具'],['individual','个体档案'],['research','实验室'],
  ['settings','设置'],['beautify','美化'],['worldbook','世界书'],['presets','预设'],
- ['inspectphone','查手机'],['diary','日记'],['memorybucket','记忆桶'],['homestead','家园'],['schedule','日程'],['offline','线下'],['health','健康'],['cognitivehub','认知中枢'],
+ ['inspectphone','查手机'],['diary','日记'],['homestead','家园'],['schedule','日程'],['offline','线下'],['health','健康'],['cognitivehub','认知中枢'],
  ['reading','阅读'],['music','音乐'],['studyroom','自习室'],['pointshop','积分商店'],['shopping','购物'],['couplespace','情侣空间'],['multiplayer','联机大厅'],['appstore','应用商店'],
 ];
 export const dockApps=apps.filter(([id])=>id!=='album');
@@ -57,7 +57,7 @@ export const styles=[
 ];
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
-const secondPageApps=new Set(['inspectphone','diary','memorybucket','homestead','schedule','offline','health','cognitivehub','reading','music','studyroom','pointshop','shopping','couplespace','multiplayer','appstore']);
+const secondPageApps=new Set(['inspectphone','diary','homestead','schedule','offline','health','cognitivehub','reading','music','studyroom','pointshop','shopping','couplespace','multiplayer','appstore']);
 const original=['weather',...appIds.filter(id=>!secondPageApps.has(id))];
 
 export const mountainLayers=[
