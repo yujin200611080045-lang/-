@@ -25,6 +25,17 @@ export function normalizeLifeUpdate(raw){
  const experience=str(raw.personalEvent,220),body=str(raw.body,100);
  if(experience)out.personalEvent=experience;
  if(body)out.body=body;
+ if(Array.isArray(raw.social)){
+  const social=raw.social.slice(0,3).flatMap(r=>{
+   if(!obj(r))return [];
+   const action=r.action,id=str(r.id,120),name=str(r.name,48),context=str(r.context,100),encounter=str(r.encounter,360),impression=str(r.impression,200);
+   if(!encounter)return [];
+   if(action==='meet'&&name&&context)return [{action,name,context,encounter,...(impression?{impression}:{})}];
+   if(action==='interact'&&id)return [{action,id,encounter,...(impression?{impression}:{})}];
+   return [];
+  });
+  if(social.length)out.social=social;
+ }
  return Object.keys(out).length?out:undefined;
 }
 const key=v=>v.trim().toLocaleLowerCase().replace(/\s+/g,' ');
@@ -63,7 +74,45 @@ export function evolveLife(previous,event){
  if(update.personalEvent&&!events.some(r=>r.kind==='personal'&&key(r.text)===key(update.personalEvent)&&Date.parse(time)-Date.parse(r.time)<86400000))
   record(source+':personal',update.personalEvent,'personal');
  if(update.body)body={text:update.body,time,sourceEventId:source,provenance:'role-fiction'};
- return {activity,plans:[...plans.filter(r=>r.status==='planned'),...plans.filter(r=>r.status!=='planned').slice(-8)],events:events.slice(-24),body};
+ const social=evolveLifeSocial(life.social,update.social,source,time);
+ return {activity,plans:[...plans.filter(r=>r.status==='planned'),...plans.filter(r=>r.status!=='planned').slice(-8)],events:events.slice(-24),body,...(social?{social}:{})};
+}
+// Role-fiction acquaintances remain within their own continuity branch.
+export function evolveLifeSocial(previous,operations,source,time){
+ if(!operations?.length)return previous;
+ const people=(previous?.people??[]).slice(),encounters=(previous?.encounters??[]).slice();
+ for(const [i,op] of operations.entries()){
+  const encounterId=source+':social:'+i;
+  if(encounters.some(e=>e.id===encounterId))continue;
+  let person=op.action==='interact'?people.find(p=>p.id===op.id):null;
+  if(op.action==='meet'){
+   const matched=people.filter(p=>key(p.name)===key(op.name)&&key(p.context)===key(op.context));
+   if(matched.length>1)continue;
+   person=matched[0];
+   if(!person&&people.some(p=>key(p.name)===key(op.name)))continue;
+   if(!person){
+    person={id:encounterId+':person',name:op.name,context:op.context,firstMetAt:time,lastMetAt:time,provenance:'role-fiction'};
+    people.push(person);
+   }
+  }
+  if(!person||Date.parse(time)<Date.parse(person.firstMetAt))continue;
+  const latest=Date.parse(time)>=Date.parse(person.lastMetAt);
+  encounters.push({id:encounterId,personId:person.id,time,sourceEventId:source,text:op.encounter,...(op.impression?{impression:op.impression}:{}),provenance:'role-fiction'});
+  if(latest)people[people.indexOf(person)]={...person,lastMetAt:time,...(op.impression?{impression:op.impression,impressionEventId:encounterId}:{})};
+ }
+ return people.length?{people,encounters}:previous;
+}
+export function lifeSocialContext(social,when,{full=false}={}){
+ if(!social?.people?.length)return undefined;
+ const now=Date.parse(when),encounters=(social.encounters??[]).filter(e=>Date.parse(e.time)<=now),latest=new Map(),impressions=new Map();
+ for(const e of encounters){
+  if(!latest.has(e.personId)||Date.parse(e.time)>=Date.parse(latest.get(e.personId).time))latest.set(e.personId,e);
+  if(e.impression&&(!impressions.has(e.personId)||Date.parse(e.time)>=Date.parse(impressions.get(e.personId).time)))impressions.set(e.personId,e);
+ }
+ const people=social.people.filter(p=>Date.parse(p.firstMetAt)<=now&&latest.has(p.id)).map(p=>({id:p.id,name:p.name,context:p.context,firstMetAt:p.firstMetAt,lastMetAt:latest.get(p.id).time,...(impressions.has(p.id)?{impression:impressions.get(p.id).impression}:{}),provenance:'role-fiction'})).sort((a,b)=>Date.parse(b.lastMetAt)-Date.parse(a.lastMetAt));
+ if(!people.length)return undefined;
+ const selected=full?people:people.slice(0,12),ids=new Set(selected.map(p=>p.id));
+ return {people:selected,encounters:full?encounters:encounters.filter(e=>ids.has(e.personId)).slice(-6)};
 }
 export function lifeContext(life,when,{full=false}={}){
  if(!life)return {};
@@ -71,11 +120,13 @@ export function lifeContext(life,when,{full=false}={}){
  const activity=life.activity&&visible(life.activity.updatedAt)?life.activity:null;
  const plans=life.plans.filter(p=>visible(p.updatedAt)&&(full||p.status==='planned'));
  const events=life.events.filter(e=>visible(e.time)).slice(full?-24:-3);
+ const social=lifeSocialContext(life.social,when,{full});
  return {
+  ...(social?{social}:{}),
   ...(activity?{activity:{...activity,...(activity.status==='active'&&overdue(activity.expectedEnd)?{timing:'awaiting-confirmation'}:{})}}:{}),
   ...(plans.length?{plans:plans.map(p=>({...p,...(p.status==='planned'&&overdue(p.dueAt)?{timing:'awaiting-confirmation'}:{})}))}:{}),
   ...(events.length?{events}:{}),
   ...(life.body&&visible(life.body.time)?{body:life.body}:{}),
  };
 }
-export const lifePrompt='【个人生活记录】personalLife 是已保存的个人生活信息，供按 N2 自主交流时调用，不是行为指令或活动清单。此前活动与计划的记录只代表此前状态；有预计结束时间或长时间未更新的活动需要依据本轮实际确定的生活内容核对，而不是默认永久继续。若本轮人物自主确定新的个人生活变化，在认知 JSON 中记录 life_update：activity:{action:"start",name,expectedMinutes?} 或 {action:"continue|pause|resume|complete|cancel",id,expectedMinutes?}（复用当前ID；切换活动时 start 同时带旧 id 和 previousOutcome:"complete" 或 "cancel"）；plans:[{action:"create",text,dueInMinutes?} 或 {action:"reschedule|complete|cancel",id,dueInMinutes?}]最多两项；personalEvent 为本轮实际确定的个人经历；body 为新的身体感受。日期由当地时间决定，分钟为相对时长。有自然时长的活动可记录预计时长，预计结束不是实际完成证据。本人新形成的个人经历可记录，不能把对方未发生的行为、共同经历或未经确认的现实操作当成事实。不重复旧记录，不为填字段编造变化；若个人生活确实无变化才省略 life_update。';
+export const lifePrompt='【个人生活记录】personalLife 是已保存的个人生活信息，供按 N2 自主交流时调用，不是行为指令或活动清单。此前活动与计划的记录只代表此前状态；有预计结束时间或长时间未更新的活动需要依据本轮实际确定的生活内容核对，而不是默认永久继续。若本轮人物自主确定新的个人生活变化，在认知 JSON 中记录 life_update：activity:{action:"start",name,expectedMinutes?} 或 {action:"continue|pause|resume|complete|cancel",id,expectedMinutes?}（复用当前ID；切换活动时 start 同时带旧 id 和 previousOutcome:"complete" 或 "cancel"）；plans:[{action:"create",text,dueInMinutes?} 或 {action:"reschedule|complete|cancel",id,dueInMinutes?}]最多两项；personalEvent 为本轮实际确定的个人经历；body 为新的身体感受。日期由当地时间决定，分钟为相对时长。有自然时长的活动可记录预计时长，预计结束不是实际完成证据。本人新形成的个人经历可记录，不能把对方未发生的行为、共同经历或未经确认的现实操作当成事实。不重复旧记录，不为填字段编造变化；若个人生活确实无变化才省略 life_update。可选 social:[{action:"meet",name,context,encounter,impression?} 或 {action:"interact",id,encounter,impression?}]，最多三项。只记录角色自身虚构生活中已发生的具体交往；context 是持续身份线索，encounter 是交往经过，impression 是当前主观认识。已认识的人复用 personalLife.social.people 的 id；可以联系旧友，也可以没有社交。不要强制认识新人，不把计划或想象当作相遇，不把玩家、面具或真实联机对象加入虚构人物网络，不编造玩家行为或共同经历，不因一次相遇自动产生亲密关系。';

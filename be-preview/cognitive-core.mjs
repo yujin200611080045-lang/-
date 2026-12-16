@@ -2,7 +2,7 @@ import {relationshipPhases,relationshipDirections,relationshipDevelopmentRule,pa
 import {relationshipStages,relationshipAxes,normalizeRelationshipSeed,seedRelationshipState,parseRelationshipFeeling,parseRelationshipStage,parseRelationshipSnapshot,evolveRelationshipSnapshot,relationshipSummary} from './cognitive-relationship.mjs?v=2';
 import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
 import {editableRecords,reviseCognitiveRecord,cognitiveCorrectionContext} from './cognitive-editor.mjs?v=4';
-import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from './cognitive-life.mjs?v=3';
+import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from './cognitive-life.mjs?v=4';
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
