@@ -14,7 +14,7 @@ import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=6';
 import {evolveContinuity,motivationContext,recordMotivationIntentions,parseContinuityReflection,applyMotivationFeedback,applyLatentOps,applyLatentPromotions,latentEligibility,latentRows,latentContext,MOTIVATION_HALF_LIFE,LATENT_HALF_LIFE} from './cognitive-continuity.mjs?v=7';
 import {parseInitialization} from './cognitive-initialization.mjs?v=7';
-import {parseBehaviorFeedback,verifiedOfflineBehavior} from './cognitive-behavior.mjs?v=22';
+import {parseBehaviorFeedback,verifiedOfflineBehavior} from './cognitive-behavior.mjs?v=23';
 import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=6';
 
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -318,13 +318,34 @@ function experienceCandidates(state,pool,sections,query,memoryExtras=[]){
 const admissibleOfflineEvidence=e=>!!e&&(!(e.source==='offline'&&e.offlineChapterId)||e.audit?.perceptionVersion===1);
 // A short, scoped continuity window uses live history only, including observed
 // turns whose fast analysis was missing. Prior interpretations remain subjective.
+export const subjectiveContinuityRule='近期主观经历中的 pastInnerVoice 是角色当时已经记录的心声，不是当前想法、对方的内心、事实证明或待执行指令；它与同轮收到的消息及实际回复对应。保留当时的判断、犹豫和表达理由，新信息可以改变现在的认识，但不要为了顺应对方的评价而事后改写自己原先的想法。此前已经怀疑某种解释与此前完全相信另一解释并不相同；可以承认误判、改变主意、玩笑、自嘲或有意不说实话，不必复述旧心声或解释自己的判断。事前辅助分析不是角色实际心声。';
+export function recentSubjectiveExperiences(history,when,covered=[]){
+ const rows=Array.isArray(history)?history:[],now=Date.parse(when),out=[],known=new Set(covered.filter(Boolean));
+ if(!Number.isFinite(now))return out;
+ let rounds=0;
+ for(let i=rows.length-1;i>=0&&rounds<3;i--){
+  const row=rows[i];
+  if(row?.role!=='assistant'||row.chatHidden||!Number.isFinite(Date.parse(row.time))||Date.parse(row.time)>now)continue;
+  rounds++;
+  const voice=text(row.innerVoice,1800);
+  if(!voice||known.has(row.id))continue;
+  const inputs=[];
+  for(let k=i-1;k>=0&&rows[k]?.role==='user';k--){
+   const r=rows[k];
+   if(!r.chatHidden&&Number.isFinite(Date.parse(r.time))&&Date.parse(r.time)<=Date.parse(row.time))inputs.unshift(text(r.content,600));
+   if(inputs.length>=6)break;
+  }
+  out.push({replyId:row.id??null,time:row.time,received:text(inputs.join('\n'),1200),sent:row.action==='silent'?'':text(row.content,1000),pastInnerVoice:voice,provenance:'recorded-role-subjective-experience',...(row.action==='silent'?{silent:true}:{})});
+ }
+ return out.reverse();
+}
 function recentSituations(branch,when,events=new Map(branch.events.map(e=>[e.id,e]))){
  const out=[];
  for(let i=branch.history.length-1;i>=0&&out.length<3;i--){
   const row=branch.history[i];if(row.invalidated||row.discarded)continue;
   const e=events.get(row.eventId);if(!admissibleOfflineEvidence(e)||!e.observed?.length||!(e.source==='chat'||e.source==='offline'&&row.offlineChapterId)||Date.parse(e.time)>Date.parse(when))continue;
-  const situation=e.behaviorDecision?.situation;
-  out.push({id:e.id,time:e.time,...(e.source==='offline'?{source:'offline'}:{}),elapsedMinutes:Math.max(0,Math.round((Date.parse(when)-Date.parse(e.time))/60000)),
+  const situation=e.behaviorDecision?.situation,voice=e.source==='chat'?text(e.audit?.innerVoice,1800):'';
+  out.push({id:e.id,time:e.time,...(voice?{pastInnerVoice:voice,replyId:row.replyId??null,voiceProvenance:'recorded-role-subjective-experience'}:{}),...(e.behaviorDecision?.advisoryOnly?{interpretationProvenance:'advisory-analysis'}:{}),...(e.source==='offline'?{source:'offline'}:{}),elapsedMinutes:Math.max(0,Math.round((Date.parse(when)-Date.parse(e.time))/60000)),
    user:text(e.observed.filter(r=>r.actor==='mask').map(r=>r.text).join('\n'),220),role:text(e.observed.filter(r=>r.actor==='role').map(r=>r.text).join('\n'),220),
    fastAnalysis:row.applied===false?'missing':'applied',interpretation:situation?.status==='observed'?text(situation.interpretation,150):'',uncertainty:text(situation?.uncertainty,120),
    finalAppraisal:row.applied===false?'':text(e.understanding,150),revision:row.applied===false?'':text(e.appraisalRevision,120)});
@@ -864,7 +885,7 @@ export function legacyRelationshipMaterial(person,enabled){
 export const CognitiveCore={
  finalizeReplyLayout,replyLayoutStats,naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,roleIdentityMaterial,
  validRoleZone,deviceRoleZone,localRoleTime,roleClock,roleClockInstruction,
- contextBudget,budgetChatHistory,
+ contextBudget,budgetChatHistory,recentSubjectiveExperiences,subjectiveContinuityRule,
  cognitiveReplyStyle,
  legacyRelationshipMaterial,
  recentBeforeInput,
@@ -944,7 +965,7 @@ export const CognitiveCore={
   const aesthetic=scopedLife(hub,scope,when);if(aesthetic)context.aesthetic=aesthetic;
   if(foundation.status==='ready')context.ownership=scopeDescription(scope);
   context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
-  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nroleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
+  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nroleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
   const context=CognitiveContextBuilder.build(StateStore.read(hub,scope),query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
