@@ -25,10 +25,10 @@ assert.doesNotMatch(conversation,/No two bubbles|count must vary/);
 const body=lab.slice(lab.indexOf('function beHistoryBeforePending('),lab.indexOf('function historyAfterReplies('))+lab.split('\n').find(l=>l.startsWith('function buildChatInput('));
 let cognition=false;
 const engine={...C,view:()=>({enabled:cognition}),contextBudget:()=>({summaryCount:4,summaryChars:1000}),budgetChatHistory:rows=>({recent:rows,older:[],stats:{}})};
-const world={__beCognitive:{CognitiveCore:engine},__beDesktop:desktop,__beMemorySummary:{selectSummaries:()=>[]}};
+const world={__beCognitive:{CognitiveCore:engine},__beDesktop:desktop,__beMemorySummary:{hybridHistory:()=>({recent:history,older:[],summaries:[],recentStart:0,stats:{}})}};
 const no=()=>false,empty=()=>'',history=[{role:'user',content:'近况如何'}];
 const box={
- window:world,db:{sharedWorldBook:[],cognitiveHub:null},basePrompt:'旧气泡格式',
+ window:world,pair:()=> 'scope',db:{sharedWorldBook:[],cognitiveHub:null},basePrompt:'旧气泡格式',
  beSharedOfflineRows:()=>[],memoryWindow:()=>({recentHistory:history,summaries:[]}),publicChatIdentity:empty,relationInput:()=>null,relationSnapshot:()=>null,chatPersonaContext:c=>c.prompt,chatModelHistory:h=>h,beCognitiveScope:()=>({roleId:'r'}),dynamicsEnabled:no,languageEnabled:no,
  unansweredBubbles:()=>[],chatMessageModelContent:r=>r.content,languageOriginal:c=>c.languageExamples??'',languageProfile:()=>null,beOnlineExperienceContext:empty,beCurrentVisitState:()=>null,memoryContext:()=> '【长期记忆】原有信息',timeContext:()=> '【时间】当前时间',formalSubjectMessages:m=>m,styleLabAppend:(m,s)=>m.map((r,i)=>i===0?{...r,content:r.content+'\n\n'+s}:r),chatVoiceInstructions:()=> '【输出】JSON'
 };
@@ -42,7 +42,7 @@ const requestBodySource=lab.slice(lab.indexOf('function styleLabRequestBody('),l
 const sent=[];
 const guarded=vm.runInNewContext(guardedSource+'\n'+requestBodySource+'\nbeGuardedChatRequest',{
  ...box,
- window:{...world,__beChatRepeat:{generateDistinctChatReply:async({generate})=>{await generate();return generate('重复回复重试要求');}}},
+ window:{...world,__beChatRepeat:{generateSingleChatReply:async({generate})=>generate('避免重复回复')}},
  request:async(p,messages)=>{sent.push(JSON.parse(JSON.stringify(messages)));return '{}';},beOnlineMemoryTraces:new Map(),
 });
 const requestBody=vm.runInNewContext(requestBodySource+'\nstyleLabRequestBody');
@@ -68,8 +68,9 @@ for(const replyLanguageMode of ['natural','legacy']){
    assert.match(joined,/完整阅读并理解全部原始角色人设/);
    assert.match(joined,/专属语言设定优先于通用表达风格/);
    assert.doesNotMatch(joined,/（节选）/);
-   // Exercise the actual final outgoing-request path, including automatic repetition retries.
+   // Exercise the actual final outgoing-request path, with exactly one API invocation.
    await guarded({model:'mock'},{messages:res.messages,replyCoverage:res.replyCoverage,cognitiveState:cognition?'【认知上下文】资料':'',behavior:'',unpack:x=>x},1,null,{},history,'近况如何');
+   assert.equal(sent.length,1);
    for(const payload of sent.splice(0)){
     const body=requestBody({model:'mock'},payload);
     assert.equal(body.messages.filter(m=>m.role==='system').length,1);
@@ -104,6 +105,7 @@ const ia=prepareRole(roleA),ib=prepareRole(roleB),metricsA={},metricsB={};
 const cogFor=(c,parts)=>({scope:{roleId:c.id,maskId:'m',branchId:JSON.stringify([c.id,'m'])},messages:parts.messages,replyCoverage:parts.replyCoverage,cognitiveState:'当前认知参考',behavior:'当前行为参考',unpack:x=>x});
 const ca=cogFor(roleA,ia),cb=cogFor(roleB,ib);
 await Promise.all([guarded({model:'model-a'},ca,1,null,metricsA,history,'想你了啊'),guarded({model:'model-b'},cb,2,null,metricsB,history,'想你了啊')]);
+assert.equal(sent.length,2);
 for(const payload of sent.splice(0)){
  const system=payload[0].content,isA=system.includes('A_MARK'),own=isA?roleA:roleB,other=isA?roleB:roleA;
  assert.equal(payload.filter(r=>r.role==='system').length,1);
@@ -176,8 +178,8 @@ assert.match(prompt,/此前经历/);
 assert.doesNotMatch(prompt,/强制意图测试|强制策略测试|指定行为测试|"action"|"strategy"|"intention"/);
 assert.deepEqual(recordMotivationIntentions([],{id:'1',behaviorDecision:planned,observed:[{actor:'role',text:'你好'}]}),[]);
 assert.deepEqual(parseBehaviorFeedback([{sourceEventId:'1',assessment:'aligned',observation:'符合',quote:'你好'}],[{id:'1',behaviorDecision:planned,observed:[{actor:'role',text:'你好'}]}]),[]);
-assert.match(lab,/api\.behaviorMessages\(prepared\.context,msg,recent,\{advisoryOnly:true\}\)/);
-console.log('PASS: exact revised Chinese N2 in all eight online assembly combinations; full persona and ordered language across both formats, layouts and cognitive states; final request and retry; latest language on rebuild');
+assert.doesNotMatch(lab.slice(lab.indexOf('async function beCognitiveChat('),lab.indexOf('function beFormalReplyPayload(')),/await request\(/);
+console.log('PASS: exact revised Chinese N2 in all eight online assembly combinations; full persona and ordered language across both formats, layouts and cognitive states; single final request; latest language on rebuild');
 
 // Lightweight advisory routing: never bypass complex, historical or unresolved input.
 for(const q of ['早安','哈哈哈','嗯','hello'])assert.equal(C.skipAdvisoryForChat(q,C.contextBudget(q),{}),true);
