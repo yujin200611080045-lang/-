@@ -74,3 +74,76 @@
 #shell .beCogArchiveMore{width:100%;margin:9px 0 0;min-height:38px}
 
 .beNetwork{min-width:0}.beNetworkHead{display:flex;align-items:center;justify-content:space-between;gap:8px}.beNetworkHead h3{margin:0}.beNetworkHead small,.beNetwork>small,.beNetworkDetails small{opacity:.62;font-size:11px}.beNetworkControls{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:8px 0}.beNetworkControls select{min-width:70px;max-width:45%;flex:1;font:inherit;color:inherit;background:transparent;border:0}.beNetworkControls button,.beNetworkConnection{background:rgba(140,140,150,.1);color:inherit;border:0;padding:7px 10px;border-radius:10px;font:inherit;font-size:12px}.beNetworkSurface{overflow:hidden;background:rgba(140,140,150,.04);border-radius:18px;max-height:440px}.beNetworkSurface svg{display:block;width:100%;max-height:440px;touch-action:none;overflow:hidden}.beNetworkSurface svg [role=button]{cursor:pointer}.beNetworkDetails{display:flex;flex-direction:column;gap:7px;padding:10px 2px 0}.beNetworkDetails p{margin:0;line-height:1.55}.beNetworkConnection{text-align:left;white-space:normal}.beNetworkDetails details p{margin-top:7px}.beNetwork>small{display:block;padding-top:8px}
+
+
+/* Cognitive archive — two-level navigation, restrained glass, theme-aware. */
+#shell > .beCogPage .beCognitiveHub.beCogModern{
+ --cog-wash:color-mix(in srgb,currentColor 5.5%,transparent);
+ --cog-wash-strong:color-mix(in srgb,currentColor 9%,transparent);
+ --cog-muted:var(--be-page-muted,#ffffff99);
+ max-width:600px;margin-inline:auto;padding:15px max(20px,var(--be-page-safe-right,0px)) 36px max(20px,var(--be-page-safe-left,0px));gap:22px;
+}
+#shell .beCogModern .beCogChooserIntro{padding:19px 2px 0}
+#shell .beCogModern .beCogChooserIntro h1{font-size:30px;line-height:1.3;font-weight:400;margin:0 0 9px;letter-spacing:.025em}
+#shell .beCogModern .beCogChooserIntro p{font-size:13px;color:var(--cog-muted);margin:0;line-height:1.6}
+#shell .beCogModern .beCogRoleGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
+#shell .beCogModern .beCogRoleCard{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;min-height:154px;text-align:left;position:relative;border:0;border-radius:23px;padding:17px 15px;background:radial-gradient(ellipse at 4% 0%,color-mix(in srgb,currentColor 7%,transparent),transparent 72%),var(--cog-wash);box-shadow:none;gap:13px;overflow:hidden}
+#shell .beCogModern .beCogRoleCard strong{font-size:18px;font-weight:400;max-width:100%;overflow-wrap:anywhere;padding-right:16px}
+#shell .beCogModern .beCogRoleCard .beCogChevron{position:absolute;bottom:20px;right:15px}
+#shell .beCogModern .beCogAvatar,#shell .beCogModern .beCogPeerAvatar{display:grid;place-items:center;border-radius:50%;overflow:hidden;flex:none;background:radial-gradient(circle at 28% 25%,color-mix(in srgb,currentColor 15%,transparent),color-mix(in srgb,currentColor 5%,transparent));font-weight:400;aspect-ratio:1}
+#shell .beCogModern .beCogAvatar{width:64px;height:64px;font-size:26px}
+#shell .beCogModern :is(.beCogAvatar,.beCogPeerAvatar) img{width:100%;height:100%;display:block;object-fit:cover}
+#shell .beCogModern .beCogProfile{display:grid;gap:15px;padding:8px 0 2px}
+#shell .beCogModern .beCogProfileRow{display:flex;align-items:center;gap:16px;min-width:0}
+#shell .beCogModern .beCogProfileRow>.beCogAvatar{width:72px;height:72px;font-size:29px}
+#shell .beCogModern .beCogIdentity{display:grid;gap:6px;min-width:0}
+#shell .beCogModern .beCogIdentity h1{font-size:27px;line-height:1.25;font-weight:400;letter-spacing:.025em;margin:0;overflow-wrap:anywhere}
+#shell .beCogModern .beCogIdentity small{font-size:11px}
+#shell .beCogModern .beCogMaskLine{display:flex;align-items:center;gap:7px;align-self:flex-start;width:fit-content;max-width:100%;border-radius:999px;background:var(--cog-wash);padding:5px 12px 5px 6px;font-size:12px;color:var(--cog-muted);line-height:1.5}
+#shell .beCogModern .beCogMaskLine .beCogAvatar{width:22px;height:22px;font-size:11px}
+#shell .beCogModern .beCogTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:0;background:transparent;border-radius:0}
+#shell .beCogModern .beCogReaderTabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+html #shell .beCogModern .beCogTabs button{position:relative;border:0;border-radius:0;min-height:43px;margin:0;padding:8px 2px 11px;background:transparent;box-shadow:none;white-space:nowrap;font-size:14px;color:var(--cog-muted)}
+html #shell .beCogModern .beCogTabs button[aria-pressed=true]{color:var(--be-page-ink,#fff);background:none}
+#shell .beCogModern .beCogTabs button[aria-pressed=true]::after{content:'';position:absolute;bottom:0;left:calc(50% - 13px);width:26px;height:2px;background:currentColor;border-radius:2px}
+#shell .beCogModern .beCogCard{padding:17px 16px;border:0;background:var(--cog-wash);border-radius:22px;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+#shell .beCogModern .beCogCard h3{font-size:17px;font-weight:450;margin:0 0 13px;letter-spacing:.015em}
+#shell > .beCogPage .beCogModern .beCogArchivePanel{background:transparent;padding:0;border-radius:0}
+#shell .beCogModern .beCogArchiveTools{gap:10px;margin:3px 0 10px}
+#shell .beCogModern .beCogArchiveTools input{font-size:13px;padding:11px 13px;border-radius:14px;background:var(--cog-wash);min-height:42px}
+#shell .beCogModern .beCogArchiveDay{gap:10px}
+#shell .beCogModern .beCogArchiveDay h4{font-size:12px;opacity:.7;font-weight:400;margin:9px 2px 2px}
+#shell > .beCogPage .beCogModern .beCogArchiveDay .beCogReadingEntry{border-radius:19px;padding:15px 16px;background:var(--cog-wash);box-shadow:none}
+#shell .beCogModern .beCogReadingEntry p{font-size:15px;line-height:1.8}
+#shell .beCogModern .beCogArchiveTime{font-size:11px;margin-bottom:7px}
+#shell .beCogModern .beCogEmpty{display:grid;justify-items:center;text-align:center;gap:13px;padding:40px 19px;border-radius:24px;background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,currentColor 7%,transparent),transparent 58%),var(--cog-wash)}
+#shell .beCogModern .beCogEmptyMark{display:grid;place-items:center;width:55px;height:55px;border-radius:50%;font-size:30px;font-weight:300;color:var(--cog-muted);background:radial-gradient(circle,color-mix(in srgb,currentColor 12%,transparent),transparent 75%)}
+#shell .beCogModern .beCogEmpty p{max-width:260px;color:var(--cog-muted);font-size:13px;line-height:1.8;margin:0}
+#shell .beCogModern .beCogSocialList{gap:2px}
+#shell .beCogModern .beCogSocialList>button{background:transparent;border-radius:15px;padding:8px 2px;min-height:58px}
+#shell .beCogModern .beCogSocialList strong{font-size:16px}
+#shell .beCogModern .beCogSocialList small{font-size:11px}
+#shell .beCogModern .beCogRelationshipOverview{gap:14px}
+#shell .beCogModern .beCogRelationshipStage{padding:14px 15px;border-radius:16px;background:var(--cog-wash-strong)}
+#shell .beCogModern .beCogRelationshipStage strong{font-size:23px}
+#shell .beCogModern .beCogEditRecord,#shell .beCogModern .beCogMaintenance{background:var(--cog-wash);border-radius:20px;padding:16px}
+#shell .beCogModern .beCogEditList button{padding:13px 2px;background:transparent}
+#shell .beCogModern .beCogDetailHead button{background:var(--cog-wash);border-radius:30px;font-size:12px}
+#shell .beCogModern .beNetwork{padding:17px 12px 12px;overflow:hidden}
+#shell .beCogModern .beNetworkHead{padding:0 5px;align-items:baseline}
+#shell .beCogModern .beNetworkHead h3{margin:0}
+#shell .beCogModern .beNetworkHead small{white-space:nowrap;font-size:11px}
+#shell .beCogModern .beNetworkControls{display:flex;flex-wrap:nowrap;gap:5px;margin:13px 3px 5px}
+#shell .beCogModern .beNetworkControls select{flex:1;max-width:none;margin:0;padding:8px 5px;min-height:36px;border-radius:11px;font-size:12px;background:var(--cog-wash)}
+#shell .beCogModern .beNetworkControls button{min-width:34px;min-height:36px;width:auto;margin:0;padding:6px 8px;font-size:12px;white-space:nowrap;background:var(--cog-wash);border-radius:11px}
+#shell .beCogModern .beNetworkSurface{border-radius:18px;background:radial-gradient(ellipse at 50% 49%,color-mix(in srgb,currentColor 5%,transparent),transparent 70%);max-height:430px}
+#shell .beCogModern .beNetworkSurface svg{max-height:430px;width:100%;height:auto;aspect-ratio:360/390}
+#shell .beCogModern .beNetworkSurface .beNetworkName{font-family:inherit;font-weight:500;paint-order:stroke;stroke:var(--be-page-bg,#000);stroke-width:2;stroke-opacity:.5;stroke-linejoin:round}
+#shell .beCogModern .beNetworkEdgeLabel{paint-order:stroke;stroke:var(--be-page-bg,#000);stroke-width:3;stroke-opacity:.68;stroke-linejoin:round}
+#shell .beCogModern .beNetwork>small{padding:0 5px 13px;text-align:center;font-size:10px}
+#shell .beCogModern .beNetworkDetails{margin:0;padding:14px;border-radius:17px;background:var(--cog-wash);gap:7px}
+#shell .beCogModern .beNetworkDetails>strong{font-weight:500;font-size:18px}
+#shell .beCogModern .beNetworkDetails>small{font-size:11px}
+#shell .beCogModern .beNetworkDetails .beNetworkControls{margin:3px 0;flex-wrap:wrap}
+#shell .beCogModern .beNetworkConnection{width:100%;background:var(--cog-wash);font-size:13px;min-height:37px;padding:9px 11px;text-align:left;border-radius:11px}
+@media(max-width:350px){#shell > .beCogPage .beCognitiveHub.beCogModern{padding-inline:12px}#shell .beCogModern .beCogRoleCard{min-height:137px}#shell .beCogModern .beCogTabs button{font-size:13px}#shell .beCogModern .beNetwork{padding-inline:8px}}
