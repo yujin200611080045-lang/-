@@ -10,6 +10,7 @@ class Element{
  setAttribute(key,value){this.attrs[key]=value}
  add(child){this.append(child)}
  closest(){return null}
+ addEventListener(){}
  querySelectorAll(){return flatten(this).filter(el=>['button','select','input','textarea'].includes(el.tag))}
 }
 const flatten=e=>[e,...e.children.flatMap(flatten)];
@@ -52,4 +53,25 @@ test('social peer overview presents current first-person feeling, stage and iden
   mountCognitiveHub(root,{roles:[{id:'r',name:'角色',prompt:'设定'}],masks:[{id:'m',name:'面具'}],selected,scopeFor:()=>scope,read:()=>hub,legacy:()=>[],pending:()=>0,reflectionStatus:()=>null});
   const t=content(root);assert.ok(t.includes('关系发展阶段'));assert.ok(t.includes('已确认的关系身份'));assert.ok(t.includes('普通朋友'));assert.ok(t.includes('我和她相处很放松。'));assert.ok(!t.includes('好感浓度'));assert.ok(!t.includes('60'));
  }finally{global.document=doc;global.Option=option;global.setInterval=interval}
+});
+
+test('role chooser follows only the live chat mask and renders relationship graph without changing chat selection',()=>{
+ const doc=global.document,interval=global.setInterval,option=global.Option;
+ global.document={createElement:tag=>new Element(tag),createElementNS:(_ns,tag)=>new Element(tag)};
+ global.Option=class extends Element{constructor(name,id){super('option');this.value=id;this.textContent=name}};
+ let tick;global.setInterval=fn=>{tick=fn;return 0};
+ try{
+  const root=new Element('section'),selected={roleId:null,maskId:'m2'},roles=[{id:'r',name:'角色甲',prompt:'设定'},{id:'s',name:'角色乙',prompt:'设定'}],masks=[{id:'m',name:'正在聊天的面具'},{id:'m2',name:'其他面具'}];
+  let activeMask='m',shown=null;const scopeFor=(r,m)=>({roleId:r.id,maskId:m.id,branchId:r.id+m.id});
+  const hub=core.seedRelationship(null,scopeFor(roles[0],masks[1]),{id:'seed',time:'2026-12-16T00:00:00Z',stage:'恋人',values:{familiarity:25,trust:40,affection:60}});
+  mountCognitiveHub(root,{roles,masks,selected,scopeFor,read:()=>hub,legacy:()=>[],readMaskId:()=>activeMask,onRoleView:r=>{shown=r?.id??null}});
+  assert.equal(shown,null);assert.equal(selected.roleId,null);assert.equal(selected.maskId,'m');assert.ok(content(root).includes('选择角色'));assert.ok(content(root).includes('角色乙'));
+  flatten(root).find(e=>e.attrs['aria-label']==='查看 角色甲 的认知').onclick();
+  assert.equal(shown,'r');assert.equal(selected.maskId,'m');assert.equal(flatten(root).filter(e=>e.tag==='select').length,0);
+  flatten(root).find(e=>e.tag==='button'&&content(e)==='社交').onclick();
+  assert.ok(flatten(root).some(e=>e.attrs['aria-label']==='角色社会关系图'));
+  assert.ok(!content(root).includes('其他面具'));assert.ok(!content(root).includes('恋人'));
+  activeMask='m2';tick();assert.equal(selected.maskId,'m2');assert.ok(content(root).includes('其他面具'));
+  assert.ok(!content(root).includes('正在聊天的面具'));assert.equal(activeMask,'m2');
+ }finally{global.document=doc;global.setInterval=interval;global.Option=option}
 });
