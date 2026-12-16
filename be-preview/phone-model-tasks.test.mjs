@@ -58,11 +58,11 @@ test('central request wrapper classifies reflection, call summary, social and fo
  ctx.request(p,messages,'cognitive-reflection',1,null,{background:true,taskScope:'reflection:a'});assert.equal(calls.at(-1).taskScope,'reflection:a');
 });
 
-test('two distinct private chats run concurrently; same-scope requests and third chat wait',async()=>{
+test('distinct private chats have no default ceiling; same-scope requests still wait',async()=>{
  const s=createModelTasks(),order=[],a=gate(),b=gate(),c=gate();
  const run=(key,name,g)=>s.run(async()=>{order.push(name);await g.promise;return name},{chatScope:key});
  const a1=run('a','a1',a),a2=run('a','a2',c),b1=run('b','b1',b),c1=run('c','c1',c);
- await turn();assert.deepEqual(order,['a1','b1']);assert.equal(s.foregroundBusy({ignorePrivateChats:true}),false);assert.equal(s.foregroundBusy(),true);
+ await turn();assert.deepEqual(order,['a1','b1','c1']);assert.equal(s.foregroundBusy({ignorePrivateChats:true}),false);assert.equal(s.foregroundBusy(),true);
  b.resolve();assert.equal(await b1,'b1');await turn();assert.deepEqual(order,['a1','b1','c1']);
  c.resolve();assert.equal(await c1,'c1');await turn();assert.deepEqual(order,['a1','b1','c1']);
  a.resolve();assert.equal(await a1,'a1');assert.equal(await a2,'a2');assert.deepEqual(order,['a1','b1','c1','a2']);
@@ -127,4 +127,12 @@ test('role network requests keep a five-minute fetch deadline and report local t
  assert.equal(logs.at(-1).failureKind,'BE_REQUEST_INTERRUPTED');
  mode='success';assert.equal(await call(preset,[],'cognitive-role-foundation',1,null,{}),'{"social_edges":[]}');
  assert.equal(count,3);
+});
+
+test('unlimited independent foreground and background scopes, including same-role chat and archive',async()=>{
+ const s=createModelTasks(),g=gate(),started=[];
+ const jobs=Array.from({length:24},(_,i)=>s.run(async()=>{started.push('chat:'+i);await g.promise},{chatScope:String(i)}));
+ const archives=Array.from({length:24},(_,i)=>s.run(async()=>{started.push('archive:'+i);await g.promise},{background:true,automatic:true,taskScope:'reflection:'+i}));
+ await turn();assert.equal(started.length,48);assert.equal(s.status().foreground,24);assert.equal(s.status().background,24);
+ g.resolve();await Promise.all([...jobs,...archives]);assert.equal(s.active(),false);
 });
