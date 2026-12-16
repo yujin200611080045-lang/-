@@ -1,4 +1,4 @@
-import {emptyNetwork,parseNetworkOps,socialPersonId,isRelationshipIdentity} from './cognitive-social-network.mjs?v=4';
+import {emptyNetwork,parseNetworkOps,socialPersonId,isRelationshipIdentity} from './cognitive-social-network.mjs?v=5';
 const clip=(v,n=180)=>typeof v==='string'?v.trim().slice(0,n):'';
 const norm=v=>clip(v,100).normalize('NFKC').toLowerCase().replace(/\s+/g,'');
 const validName=v=>v&&v.length<=48&&!/[<>\{\}\r\n]/.test(v)&&!['self','peer','role','contact','我','你','用户','玩家'].includes(v);

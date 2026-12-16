@@ -81,17 +81,18 @@ test('background reflection integrates missed third-party links without rewritin
  assert.equal(StateHistory.rewind(branch,0,'2026-12-12T12:00:00.000Z').state.socialNetwork.edges.length,0);
 });
 
-test('saved full role card extracts shared graph with third-party edges and scoped placeholder template, not invented or private people',()=>{
- const persona='我和阿林是朋友。阿林和小陈是同事。我和{{user}}刚认识。';
+test('saved full role card extracts only third-party connections',()=>{
+ const persona='我和阿林是朋友。阿林和小陈是同事。我和{{user}}是同事。我和晴晴是朋友。';
  const rows=[
   {from:'self',to:'阿林',type:'friend',label:'朋友',note:'阿林是我的朋友',quote:'我和阿林是朋友。'},
   {from:'阿林',to:'小陈',type:'work',label:'同事',note:'他们是同事',quote:'阿林和小陈是同事。'},
-  {from:'self',to:'peer',type:'acquaintance',label:'刚认识',note:'我们刚认识',quote:'我和{{user}}刚认识。'},
+  {from:'self',to:'peer',type:'work',label:'同事',quote:'我和{{user}}是同事。'},
+  {from:'self',to:'晴晴',type:'friend',label:'朋友',quote:'我和晴晴是朋友。'},
   {from:'self',to:'虚构人',type:'family',label:'妹妹',note:'虚构',quote:'无原文'},
   {from:'self',to:'peer',type:'romance',label:'恋人',note:'不应保存',quote:'我和阿林是朋友。'}
  ];
  const other={...scope,maskId:'n',branchId:'n'},when='2026-12-11T12:00:00Z';let hub=C.enable(null,scope,true);hub=C.enable(hub,other,true);
- hub=C.initializeRoleFoundation(hub,scope.roleId,{persona,raw:JSON.stringify({social_edges:rows}),time,id:'saved-card'});
+ hub=C.initializeRoleFoundation(hub,scope.roleId,{persona,raw:JSON.stringify({social_edges:rows}),time,id:'saved-card',peerName:'晴晴'});
  const baseline=C.view(hub,scope,persona).roleFoundation.socialNetwork;assert.equal(baseline.edges.length,2);assert.equal(baseline.people.length,2);
  assert.equal(C.view(hub,other,persona).roleFoundation.socialNetwork.edges.length,2);
  assert.equal(C.view(hub,scope,persona+'修改').roleFoundation.socialNetwork,undefined);
@@ -102,7 +103,17 @@ test('saved full role card extracts shared graph with third-party edges and scop
  hub=C.commit(hub,scope,{id:'change',source:'chat',time:when,chatIndex:0,replyId:'a',messageIds:['u','a'],observed,rolePersona:persona,audit:{parse:'ok',context:{}}},{event_update:{importance:40},social_edges:[op(edge.from,edge.to,'work','同事',{action:'end',edgeId:edge.id,eventId:'change',quote:observed[0].text})]});
  assert.equal(mergeRoleSocialNetwork(baseline,StateStore.read(hub,scope).state.socialNetwork).edges.find(e=>e.id===edge.id).status,'ended');
  assert.equal(mergeRoleSocialNetwork(baseline,StateStore.read(hub,other).state.socialNetwork).edges.find(e=>e.id===edge.id).status,'active');
- assert.ok(!mergeRoleSocialNetwork(baseline,emptyNetwork(),{skipPeerIdentity:true}).edges.some(e=>e.to==='peer'));
+ const oldPeer={id:'old-peer',from:'self',to:'peer',label:'同事',kind:'configured'};
+ const oldName={id:'old-name',from:'self',to:'named-pair',label:'朋友',kind:'configured'};
+ const confirmedPeer={id:'observed-peer',from:'self',to:'peer',label:'恋人',kind:'observed'};
+ const stored={people:[...baseline.people,{id:'named-pair',name:'晴晴'}],edges:[...baseline.edges,oldPeer,oldName]};
+ const combined=mergeRoleSocialNetwork(stored,{people:[],edges:[oldPeer,confirmedPeer]},{peerName:'晴晴'});
+ assert.equal(combined.edges.some(e=>e.id==='old-peer'||e.id==='old-name'),false);
+ assert.ok(combined.edges.includes(confirmedPeer));
+ const initialRelationship='认识三年的同学';
+ assert.equal(C.prepare(hub,scope,'你好',when,undefined,{rolePersona:persona,peerName:'晴晴',initialRelationship}).context.relationships.initialSetting,initialRelationship);
+ const shown=networkView(combined,{initialRelationship,relationship:{confirmed:{stage:'恋人',origin:'turn'}}});
+ assert.ok(shown.edges.some(e=>e.id==='current-identity'&&e.label==='恋人'));
  const plan=C.reflectionPlan(hub,scope,true,null,10,persona);assert.equal(plan.roleNetworkId,'saved-card');
  assert.ok(plan.socialNetwork.edges.some(e=>e.id===edge.id&&e.status==='ended'));
  const changedPersona='我没有其他朋友。';hub=C.initializeRoleFoundation(hub,scope.roleId,{persona:changedPersona,raw:'{"social_edges":[]}',time:when,id:'updated'});

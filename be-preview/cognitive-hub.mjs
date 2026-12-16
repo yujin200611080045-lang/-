@@ -1,12 +1,12 @@
-import {networkView,mergeRoleSocialNetwork} from './cognitive-social-network.mjs?v=4';
-import {mountRelationshipNetwork} from './cognitive-network-view.mjs?v=3';
+import {networkView,mergeRoleSocialNetwork} from './cognitive-social-network.mjs?v=5';
+import {mountRelationshipNetwork} from './cognitive-network-view.mjs?v=4';
 import {archiveVoiceKey,archiveVoiceText,archiveVoiceEntries} from './cognitive-archive-voice.mjs?v=1';
 import {archiveChronology,archiveFormatter,groupArchiveRows,socialArchiveGroups,growthRecords,peerRecords,linkedSocialPeerGroups} from './cognitive-archive-view.mjs?v=3';
 import {eventMemoryCandidates} from './cognitive-memory.mjs?v=9';
 import {lifeContext} from './cognitive-life.mjs?v=5';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=78';
+import {CognitiveCore} from './cognitive-core.mjs?v=79';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -116,11 +116,12 @@ function selfArchive(view,role,records){
  return archiveList('我的成长与经历',rows,formatter,{searchable:true,emptyText:'还没有形成新的自我认识或个人经历。原始设定保留在角色卡。'});
 }
 function relationshipOverview(view,role,mask){
- const r=CognitiveCore.relationshipSummary(view.state),formatter=archiveFormatter(role.timeZone),wrap=block('我与 '+mask.name+' · 现在',[]);
+ const r=CognitiveCore.relationshipSummary(view.state),initialSetting=role.initialRelationships?.[mask.id]?.trim(),confirmed=r.confirmed?.origin==='seed'?null:r.confirmed,formatter=archiveFormatter(role.timeZone),wrap=block('我与 '+mask.name+' · 现在',[]);
  wrap.classList.add('beCogRelationshipOverview');
  const header=node('div',null,'beCogRelationshipStage');
- header.append(node('small','当前关系身份'),node('strong',r.confirmed?.stage||'尚未确认'));
- if(r.confirmed)header.append(node('small',r.confirmed.origin==='seed'?'起始设定':r.confirmed.origin==='turn'?'双方本轮确认':'双方表达 · '+formatter.full(r.confirmed.time)));
+ header.append(node('small','当前关系身份'),node('strong',confirmed?.stage||(initialSetting?'按角色卡设定起步':'尚未确认')));
+ if(confirmed)header.append(node('small',confirmed.origin==='seed'?'起始设定':confirmed.origin==='turn'?'双方本轮确认':'双方表达 · '+formatter.full(confirmed.time)));
+ if(initialSetting)header.append(node('p',initialSetting),node('small','角色卡 · 起始关系'));
  if(r.development?.phase&&r.development.phase!=='unknown')header.append(node('small','相处深度 · '+r.developmentView.phase+(r.development?.direction&&r.development.direction!=='unknown'?' · '+r.developmentView.direction:'')));else header.append(node('small','相处深度尚未评估，不代表关系身份未确认'));
  if(r.development?.origin==='seed')header.append(node('small','起始相处设定'));
  else if(r.development?.time)header.append(node('small','根据相处经历整理 · '+formatter.full(r.development.time)));
@@ -130,9 +131,9 @@ function relationshipOverview(view,role,mask){
  if(r.perceivedStage)wrap.append(node('small','我最近对这段关系的想法'),node('p',r.perceivedStage));
  if(r.feeling){wrap.append(node('p',r.feeling,'beCogRelationshipFeeling'));wrap.append(node('small',(r.feelingOrigin==='seed'?'起始感受 · 玩家设定':'感受记录')+(r.feelingTime?' · '+formatter.full(r.feelingTime):'')))}
  else {wrap.append(node('p','尚未记录角色当前的感受。后续相处中会逐渐形成。'));const recent=(view.state.relationships??[]).filter(a=>a.eventId!==view.relationshipSeed?.id&&a.reason).at(-1);if(recent)wrap.append(node('small','最近的已有关系记录'),node('p',voiceText(view,'relationship',recent.eventId+':'+recent.label,recent.reason)))}
- const confirmed=node('div',null,'beCogRelationshipConfirmed');
- if(r.confirmed?.evidence?.length){const details=node('details');details.append(node('summary','确认依据'),...r.confirmed.evidence.map(e=>node('p',(e.actor==='role'?role.name:mask.name)+'：“'+e.quote+'”')));confirmed.append(details)}
- if(r.confirmed?.evidence?.length)wrap.append(confirmed);
+ const confirmation=node('div',null,'beCogRelationshipConfirmed');
+ if(confirmed?.evidence?.length){const details=node('details');details.append(node('summary','确认依据'),...confirmed.evidence.map(e=>node('p',(e.actor==='role'?role.name:mask.name)+'：“'+e.quote+'”')));confirmation.append(details)}
+ if(confirmed?.evidence?.length)wrap.append(confirmation);
  const facets=r.developmentView.facets;
  if(facets.length){
   const section=node('div',null,'beCogRelationshipQualities');section.append(node('h3','相处中的变化'));
@@ -270,7 +271,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    }
    const peers=socialArchiveGroups(records),linkedPeers=linkedSocialPeerGroups(lastSocial,role.id),lifeSocial=lifeContext(view.state.personalLife,new Date().toISOString(),{full:true}).social;
    const lifePeers=lifeSocial?.people??[];
-   const graph=networkView(mergeRoleSocialNetwork(view.roleFoundation?.socialNetwork,view.state.socialNetwork,{skipPeerIdentity:!!(view.state.relationshipSnapshot?.confirmed||role.initialRelationships?.[mask.id])}),{role,mask,named:peers,life:lifePeers,linked:linkedPeers,relationship:CognitiveCore.relationshipSummary(view.state),initialRelationship:role.initialRelationships?.[mask.id]});
+   const graph=networkView(mergeRoleSocialNetwork(view.roleFoundation?.socialNetwork,view.state.socialNetwork,{peerName:mask.name}),{role,mask,named:peers,life:lifePeers,linked:linkedPeers,relationship:CognitiveCore.relationshipSummary(view.state),initialRelationship:role.initialRelationships?.[mask.id]??''});
    const phoneThreads=CognitiveCore.phoneSocialThreads(hub,scope);
    const personArchive=p=>{
     const edges=graph.edges.filter(e=>e.from===p.id||e.to===p.id),rows=[],seen=new Set();

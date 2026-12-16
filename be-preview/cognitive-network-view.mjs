@@ -1,4 +1,4 @@
-import {networkTypes,networkKinds} from './cognitive-social-network.mjs?v=4';
+import {networkTypes,networkKinds} from './cognitive-social-network.mjs?v=5';
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
 const svg=(tag,attrs={})=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));return e};
 const control=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b};
