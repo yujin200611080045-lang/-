@@ -22,7 +22,7 @@ assert.match(conversation,/也不必重复已经告知对方的状态/);
 assert.match(conversation,/语言的丰富程度和消息的多少由你自己的表达欲望决定/);
 assert.doesNotMatch(conversation,/你必须结合自己的身份资料，适当分享|尽可能多地表达自己的感受/);
 assert.doesNotMatch(conversation,/No two bubbles|count must vary/);
-const body=lab.slice(lab.indexOf('function beHistoryBeforePending('),lab.indexOf('function historyAfterReplies('))+lab.split('\n').find(l=>l.startsWith('function buildChatInput('));
+const body=lab.slice(lab.indexOf('function beHistoryBeforePending('),lab.indexOf('function chatModelHistory('))+lab.split('\n').find(l=>l.startsWith('function buildChatInput('));
 let cognition=false;
 const engine={...C,view:()=>({enabled:cognition}),contextBudget:()=>({summaryCount:4,summaryChars:1000}),budgetChatHistory:rows=>({recent:rows,older:[],stats:{}})};
 const world={__beCognitive:{CognitiveCore:engine},__beDesktop:desktop,__beMemorySummary:{hybridHistory:()=>({recent:history,older:[],summaries:[],recentStart:0,stats:{}})}};
