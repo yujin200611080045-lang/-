@@ -60,3 +60,17 @@ test('recent cognitive situations retain the exact legacy selection',async()=>{
  const history=events.map((e,i)=>({eventId:e.id,offlineChapterId:e.offlineChapterId,invalidated:i%7===0,discarded:i%13===0,applied:i%3!==0}));history.push({eventId:'missing'});
  for(const n of [0,1,2,3,13,100,1000,9999,10000]){const branch={events,history:history.slice(0,n+1)},when=events[Math.min(n,9999)].time;assert.equal(JSON.stringify(after(branch,when)),JSON.stringify(before(branch,when)))}
 });
+
+test('indexed memory ranking and selected summaries equal full scans, including edits and historical corpora',()=>{
+ const data=Array.from({length:80},(_,i)=>({start:i*2,end:i*2+2,text:['练琴与肖邦','party artist','睡眠 sleep','学习考试','我想我们','甲乙'.repeat(1500)+'later piano',''][i%7],pinned:i===3}));
+ for(const q of ['练琴','钢琴','art','artist','sleep','piano','学习','我想','无关','','甲乙',null]){
+  assert.deepEqual(rankSummaryText(data,q,undefined,{scope:'test:A'}),rankSummaryText(data,q));
+  assert.deepEqual(selectSummaries(data,q,{scope:'test:A'}),selectSummaries(data,q));
+ }
+ data[0].text='修改后去旅行';data.splice(1,1);data.push({start:200,end:202,text:'new piano'});
+ for(const q of ['练琴','旅行','art','piano'])assert.deepEqual(rankSummaryText(data,q,undefined,{scope:'test:A'}),rankSummaryText(data,q));
+ const historical=data.slice(0,3);
+ assert.deepEqual(rankSummaryText(historical,'piano',undefined,{scope:'test:A'}),rankSummaryText(historical,'piano'));
+ assert.deepEqual(rankSummaryText(data,'piano',undefined,{scope:'test:A'}),rankSummaryText(data,'piano'));
+ assert.deepEqual(rankSummaryText([{text:'unrelated'}],'piano',undefined,{scope:'test:B'}),rankSummaryText([{text:'unrelated'}],'piano'));
+});

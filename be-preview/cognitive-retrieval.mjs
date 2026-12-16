@@ -45,3 +45,58 @@ export function rankCognitiveRecords(rows,query,contentFor,max=Infinity,{include
  });
  return ranked.sort((a,b)=>b.score-a.score||b.index-a.index).slice(0,max);
 }
+
+// Runtime-only inverted index. Candidate keys are deliberately a superset:
+// English matching was substring-based (e.g. "art" in "party"), not whole-word.
+function postingKeys(value){
+ const body=clip(value,3000),keys=new Set();
+ for(let i=0;i<body.length-1;i++){
+  const pair=body.slice(i,i+2);
+  if(/^[\u3400-\u9fff]{2}$/.test(pair)&&!generic.has(pair))keys.add('w:'+pair);
+ }
+ for(const run of body.match(/[a-z0-9]{3,}/g)??[])for(let i=0;i<=run.length-3;i++)keys.add('g:'+run.slice(i,i+3));
+ for(const tag of retrievalTopics(body))keys.add('t:'+tag);
+ return keys;
+}
+function queryPostingKeys(query){
+ return [...[...terms(query)].map(t=>/^[a-z0-9]+$/.test(t)?'g:'+t.slice(0,3):'w:'+t),...retrievalTopics(query).map(t=>'t:'+t)];
+}
+export function createSummaryPostingIndex({maxKeys=150000,maxChars=1500000}={}){
+ const records=new Map(),postings=new Map();let keyCount=0,charCount=0;
+ function clear(){records.clear();postings.clear();keyCount=0;charCount=0}
+ function remove(value,keys){
+  for(const key of keys){const set=postings.get(key);set.delete(value);if(!set.size)postings.delete(key)}
+  records.delete(value);keyCount-=keys.size;charCount-=value.length;
+ }
+ function candidates(values,query){
+  const wanted=new Set(values);
+  // Reconcile against actual text, not row identity, count, or version alone.
+  // Duplicate text shares postings but each caller row retains its own rank.
+  for(const [value,keys] of records)if(!wanted.has(value))remove(value,keys);
+  for(const value of wanted){
+   if(records.has(value))continue;
+   if(charCount+value.length>maxChars){clear();return null}
+   const keys=new Set();
+   for(let i=0;i<value.length;i+=2800){
+    for(const key of postingKeys(value.slice(i,i+3000)))keys.add(key);
+    if(keyCount+keys.size>maxKeys){clear();return null}
+   }
+   records.set(value,keys);keyCount+=keys.size;charCount+=value.length;
+   for(const key of keys){let set=postings.get(key);if(!set)postings.set(key,set=new Set());set.add(value)}
+  }
+  const matches=new Set();
+  for(const key of queryPostingKeys(query))for(const value of postings.get(key)??[])matches.add(value);
+  return matches;
+ }
+ return {candidates,clear};
+}
+// Bounded per-scope caches; never use indexed text outside the supplied live corpus.
+const scopedSummaryIndexes=new Map();
+export function summaryPostingIndex(scope){
+ if(typeof scope!=='string'||!scope)return null;
+ let index=scopedSummaryIndexes.get(scope);
+ if(index)scopedSummaryIndexes.delete(scope);else index=createSummaryPostingIndex();
+ scopedSummaryIndexes.set(scope,index);
+ if(scopedSummaryIndexes.size>4){const first=scopedSummaryIndexes.keys().next().value;scopedSummaryIndexes.get(first).clear();scopedSummaryIndexes.delete(first)}
+ return index;
+}

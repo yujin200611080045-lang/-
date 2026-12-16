@@ -1,4 +1,4 @@
-import {rankCognitiveRecords,prepareRetrieval} from './cognitive-retrieval.mjs?v=3';
+import {rankCognitiveRecords,prepareRetrieval,summaryPostingIndex} from './cognitive-retrieval.mjs?v=4';
 // Boundaries are half-open message indexes, not bubble counts or turn counts.
 export function memoryRanges(history,entries=[],recentLimit=500){
  const starts=[];let start=-1,completedEnd=0;
@@ -56,10 +56,12 @@ export function summaryExcerpt(value,query='',max=900){
  const best=rankCognitiveRecords(pieces,query,r=>r.text,1)[0]?.row;
  return best&&best.i>0?'…'+best.text.slice(0,max-2)+'…':s.slice(0,max-1)+'…';
 }
-export function rankSummaryText(entries,query,content=r=>r.text){
- const score=prepareRetrieval(query);
+export function rankSummaryText(entries,query,content=r=>r.text,{scope}={}){
+ const score=prepareRetrieval(query),values=entries.map(row=>String(content(row)??''));
+ const candidates=summaryPostingIndex(scope)?.candidates(values,query)??null;
  return entries.map((row,index)=>{
-  const s=String(content(row)??'');let best;
+  const s=values[index];let best;
+  if(candidates&&!candidates.has(s))return {row,index,score:0,match:'candidate',topics:[],lexical:0};
   for(let i=0;i<s.length;i+=2800){
    const part=score(null,i,s.slice(i,i+3000));
    if(!best||part.score>=best.score)best=part;
@@ -67,8 +69,8 @@ export function rankSummaryText(entries,query,content=r=>r.text){
   return {row,index,score:best?.score??0,match:best?.match??'candidate',topics:best?.topics??[],lexical:best?.lexical??0};
  }).sort((a,b)=>b.score-a.score||b.index-a.index);
 }
-export function selectSummaries(entries,query,{max=10,budget=12000}={}){
- const ranked=rankSummaryText(entries,query).filter(x=>x.score>0),picked=[],seen=new Set();
+export function selectSummaries(entries,query,{max=10,budget=12000,scope}={}){
+ const ranked=rankSummaryText(entries,query,undefined,{scope}).filter(x=>x.score>0),picked=[],seen=new Set();
  function add(r){if(!r||seen.has(summaryId(r))||picked.length>=max)return;seen.add(summaryId(r));picked.push(r)}
  entries.filter(r=>r.pinned===true).slice(-3).forEach(add);
  ranked.slice(0,5).forEach(x=>add(x.row));
