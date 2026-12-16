@@ -112,7 +112,7 @@ test('a cancelled request cannot resolve successfully if its implementation igno
 test('role network requests keep a five-minute fetch deadline and report local timeout separately from interrupted connection',async()=>{
  const {readFileSync}=await import('node:fs');
  const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
- const start=html.indexOf('async function requestDirect('),end=html.indexOf('\nconst schema=',start);
+ const start=html.indexOf('async function requestDirect('),end=html.indexOf('\nasync function sendMessage(',start);
  assert.ok(start>=0&&end>start);
  const code=html.slice(start,end),logs=[],messages=[],order=[];let wait,fire,count=0,mode='timeout';
  const deps={
