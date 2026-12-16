@@ -56,3 +56,37 @@ html[data-be-tone="white"] #shell .beCogEditActions button:first-child{color:whi
 #shell .beCogMaintenance[open]>*:not(summary){margin-top:14px}
 #shell .beCogLayers .beCogStatus:empty{display:none}
 #shell .beCogLayers .beCogRaw{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-width:100%;overflow:auto}
+
+/* Full-screen cognitive app: the background fills the device, only the inner
+   content scrolls. The top navigation and home indicator stay outside it. */
+#shell > .beCogPage {
+ position:absolute;inset:0;display:flex;flex-direction:column;
+ box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;
+ padding-block-start:max(var(--be-page-safe-top,44px),env(safe-area-inset-top,0px));
+ padding-block-end:max(var(--be-page-safe-bottom,0px),env(safe-area-inset-bottom,0px));
+ overflow:hidden;background-color:var(--be-page-bg,#000);color:var(--be-page-ink,#fff);
+}
+#shell > .beCogPage > .bar {
+ flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+ align-items:center;gap:6px;margin:0;padding:6px max(12px,var(--be-page-safe-right,0px),env(safe-area-inset-right,0px)) 8px max(12px,var(--be-page-safe-left,0px),env(safe-area-inset-left,0px));
+ min-height:44px;background:transparent;
+}
+#shell > .beCogPage > .bar > button {
+ justify-self:start;min-height:44px;padding:6px 4px;color:inherit;background:transparent;border:0;box-shadow:none;white-space:nowrap;
+}
+#shell > .beCogPage > .bar > span {font-weight:500}
+#shell > .beCogPage .beCognitiveHub.beCogLayers {
+ flex:1 1 auto;width:100%;max-width:none;min-width:0;min-height:0;height:auto;
+ margin:0;border-radius:0;background:transparent;color:inherit;
+ padding:8px max(12px,var(--be-page-safe-right,0px),env(safe-area-inset-right,0px)) 20px max(12px,var(--be-page-safe-left,0px),env(safe-area-inset-left,0px));
+ overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
+}
+#shell > .beCogPage .beCognitiveHub.beCogLayers > * {flex-shrink:0}
+#shell > .beCogPage .beCogLayers .beCogArchivePanel {
+ padding:0;background:transparent;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+#shell > .beCogPage .beCogArchiveDay .beCogReadingEntry {
+ padding:12px 14px;background:var(--be-page-wash,#ffffff13);border:0;box-shadow:none;
+}
+#shell > .beCogPage .beCogArchivePanel h3 {margin:0 2px 10px}
+#shell > .beCogPage .beCogArchiveTools input {margin:0}

@@ -74,7 +74,7 @@ function humanEntry(value,meta='',original=''){
 }
 function archiveList(label,rows,formatter,{searchable=false}={}){
  const list=node('div',null,'beCogArchiveList'),wrap=block(label,[]),count=node('small'),more=button('加载更多',()=>{limit+=30;render()});
- more.className='beCogArchiveMore';let limit=30;
+ wrap.classList.add('beCogArchivePanel');more.className='beCogArchiveMore';let limit=30;
  const search=node('input');search.type='search';search.placeholder='搜索记录';search.setAttribute('aria-label','搜索'+label);
  function render(){
   const q=(search.value??'').trim().toLowerCase(),matching=rows.filter(r=>!q||[r.text,r.meta,r.original,formatter.full(r.time)].join(' ').toLowerCase().includes(q));
@@ -134,7 +134,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   if(!running&&selected.layer==='display'){
    const role=roles.find(r=>r.id===selected.roleId),mask=masks.find(r=>r.id===selected.maskId);
    if(role&&mask){const scope=scopeFor(role,mask),hub=read(),branch=hub?.branches?.[JSON.stringify([scope.roleId,scope.maskId,scope.branchId])],foundation=hub?.roleFoundations?.[scope.roleId],memory=readMemoryVersion(scope);
-    if(branch!==lastBranch||foundation!==lastFoundation||memory!==lastMemory){const shell=root.closest('#shell'),top=shell?.scrollTop;paint();if(shell&&typeof top==='number')shell.scrollTop=top;return}}
+    if(branch!==lastBranch||foundation!==lastFoundation||memory!==lastMemory){const top=root.scrollTop;paint();if(typeof top==='number')root.scrollTop=top;return}}
   }
   reflectionRefresh?.();
  },3000);
@@ -157,7 +157,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   lastBranch=hub?.branches?.[JSON.stringify([scope.roleId,scope.maskId,scope.branchId])];lastFoundation=hub?.roleFoundations?.[scope.roleId];lastMemory=readMemoryVersion(scope);
   root.classList.add('beCogLayers');
   selected.layer=selected.layer==='edit'?'edit':'display';
-  const navigate=(layer,module='')=>{selected.layer=layer;selected.module=module;paint();root.closest('#shell')?.scrollTo?.({top:0,behavior:'instant'})};
+  const navigate=(layer,module='')=>{selected.layer=layer;selected.module=module;paint();root.scrollTo?.({top:0,behavior:'instant'})};
   const head=node('div',null,'beCogPickers');
   head.append(picker('角色',roles,role.id,id=>{selected.roleId=id;selected.module='';paint()}),
    picker('对话对象',masks,mask.id,id=>{selected.maskId=id;selected.module='';paint()}));
