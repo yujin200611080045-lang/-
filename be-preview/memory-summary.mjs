@@ -118,7 +118,7 @@ export function archivePlan(w,recentStart,{force=false,maxRounds=20,maxChars=180
  const ends=w.starts.filter(i=>i>oldest&&i<=Math.min(endBoundary,recentStart));
  const last=Math.min(w.completedEnd,endBoundary,recentStart);
  if(last>oldest&&!ends.includes(last))ends.push(last);
- if(!force&&ends.length<maxRounds)return null;
+ if(!force&&ends.length<maxRounds&&endBoundary===recentStart)return null;
  let end=oldest,chars=0;
  for(const boundary of ends.slice(0,maxRounds)){
   const n=w.history.slice(end,boundary).reduce((t,r)=>t+String(r.content??'').length+String(r.innerVoice??'').length+80,0);
