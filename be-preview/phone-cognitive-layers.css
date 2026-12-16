@@ -128,3 +128,8 @@ html[data-be-tone="white"] #shell .beCogEditActions button:first-child{color:whi
 .beStartingRelationship select,.beStartingRelationship textarea{width:100%;box-sizing:border-box;font:inherit}
 .beStartingRelationship .beStartingActions{display:flex;gap:10px}
 .beStartingRelationship .beStartingActions button{flex:1}
+
+.beCogRelationshipQualities{display:grid;gap:12px;padding-top:8px}
+.beCogRelationshipQuality{display:grid;gap:4px}
+.beCogRelationshipQuality strong{font-weight:400;font-size:1rem}
+#shell .beCogLayers .beCogRelationshipQuality p{margin:0}

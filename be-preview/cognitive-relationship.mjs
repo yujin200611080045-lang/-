@@ -1,3 +1,4 @@
+import {normalizeDevelopmentSeed,developmentFromSeed,developmentLabel,evolveRelationshipDevelopment} from './cognitive-relationship-development.mjs?v=1';
 // The configured starting point, current private feeling and mutually confirmed
 // identity are distinct. An emotional score never decides a relationship identity.
 export const relationshipStages=['未设定','陌生人','刚认识','普通朋友','亲近的朋友','暧昧中','恋人','伴侣','家人','已分开','其他'];
@@ -9,22 +10,24 @@ export const relationshipAxes=[
 const clean=(v,max=240)=>typeof v==='string'?v.trim().slice(0,max):'';
 export function normalizeRelationshipSeed(input){
  if(!input||!relationshipStages.includes(input.stage)||!clean(input.id,100)||!Number.isFinite(Date.parse(input.time)))throw Error('起始关系设置无效');
+ const development=input.development?normalizeDevelopmentSeed(input.development):null;
  const values={};
- for(const axis of relationshipAxes){
+ if(!development||input.values)for(const axis of relationshipAxes){
   const v=input.values?.[axis.key];if(typeof v!=='number'||!Number.isFinite(v)||v<axis.min||v>axis.max)throw Error(axis.label+'超出范围');
   values[axis.key]=Math.round(v);
  }
  const custom=clean(input.custom,32);if(input.stage==='其他'&&!custom)throw Error('请填写起始关系');
- return {id:input.id,time:input.time,stage:input.stage,custom,values,feeling:clean(input.feeling)};
+ return {id:input.id,time:input.time,stage:input.stage,custom,...(Object.keys(values).length?{values}:{}),...(development?{development}:{}),feeling:clean(input.feeling)};
 }
 export function seedRelationshipState(state,seed){
  if(!seed)return state;
  // During initial establishment only, the player's explicitly entered values
  // win over guessed values on these three axes. Preserve all other dimensions.
  const defined=new Set(relationshipAxes.flatMap(axis=>axis.aliases));
- const relationships=[...state.relationships.filter(r=>!defined.has(r.label)),
-  ...relationshipAxes.map(axis=>({label:axis.label,value:seed.values[axis.key],kind:'subjective',eventId:seed.id,reason:'玩家设定的起始值'}))];
+ const relationships=seed.values?[...state.relationships.filter(r=>!defined.has(r.label)),
+  ...relationshipAxes.map(axis=>({label:axis.label,value:seed.values[axis.key],kind:'subjective',eventId:seed.id,reason:'玩家设定的起始值'}))]:state.relationships;
  return {...state,relationships,relationshipSnapshot:{
+  ...(seed.development?{development:developmentFromSeed(seed.development,seed.time,seed.id)}:{}),
   ...(seed.feeling?{feeling:seed.feeling,feelingTime:seed.time,feelingEventId:seed.id,feelingOrigin:'seed'}:{}),
   ...(seed.stage!=='未设定'?{confirmed:{stage:seed.stage==='其他'?seed.custom:seed.stage,time:seed.time,origin:'seed'}}:{})
  },updatedAt:state.updatedAt??seed.time};
@@ -60,6 +63,7 @@ export function evolveRelationshipSnapshot(state,event){
   Object.assign(next,{feeling:event.relationshipFeeling,feelingTime:event.time,feelingEventId:event.id,feelingOrigin:'turn'});
  }
  if(event.relationshipStage&&(!previous.stageTime||Date.parse(event.time)>=Date.parse(previous.stageTime)))Object.assign(next,{perceivedStage:event.relationshipStage,stageTime:event.time,stageEventId:event.id});
+ if(event.relationshipDevelopment)next.development=evolveRelationshipDevelopment(previous.development,event.relationshipDevelopment,event.id);
  if(r){
   if(r.feeling&&(!previous.feelingTime||Date.parse(r.time)>=Date.parse(previous.feelingTime)))Object.assign(next,{feeling:r.feeling,feelingTime:r.time,feelingEventId:event.id,feelingOrigin:'reflection'});
   if(r.perceivedStage&&(!previous.stageTime||Date.parse(r.time)>=Date.parse(previous.stageTime)))Object.assign(next,{perceivedStage:r.perceivedStage,stageTime:r.time,stageEventId:event.id});
@@ -69,5 +73,5 @@ export function evolveRelationshipSnapshot(state,event){
 }
 export function relationshipSummary(state){
  const snapshot=state?.relationshipSnapshot??{};
- return {feeling:snapshot.feeling??'',feelingTime:snapshot.feelingTime,feelingOrigin:snapshot.feelingOrigin,perceivedStage:snapshot.perceivedStage??'',stageTime:snapshot.stageTime,confirmed:snapshot.confirmed??null,axes:relationshipAxes.map(axis=>({...axis,value:(state?.relationships??[]).find(r=>axis.aliases.includes(r.label))?.value}))};
+ return {development:snapshot.development??null,developmentView:developmentLabel(snapshot.development),feeling:snapshot.feeling??'',feelingTime:snapshot.feelingTime,feelingOrigin:snapshot.feelingOrigin,perceivedStage:snapshot.perceivedStage??'',stageTime:snapshot.stageTime,confirmed:snapshot.confirmed??null,axes:relationshipAxes.map(axis=>({...axis,value:(state?.relationships??[]).find(r=>axis.aliases.includes(r.label))?.value}))};
 }
