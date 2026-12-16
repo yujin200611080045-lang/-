@@ -1,4 +1,4 @@
-import {cognitivePerspective} from './cognitive-perspective.mjs?v=1';
+import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
 import {rankSummaryText,summaryExcerpt} from './memory-summary.mjs?v=5';
 // Offline transcripts remain independent; cross-mode memory is scoped to one person and identity.
 export const DEFAULT_OFFLINE_RANGE=Object.freeze({min:800,max:1500});

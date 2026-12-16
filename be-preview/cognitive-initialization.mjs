@@ -1,4 +1,4 @@
-import {cognitivePerspective} from './cognitive-perspective.mjs?v=1';
+import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
 import {needParameters} from './cognitive-needs.mjs?v=1';
 const fields={
  personality:'核心人格与价值观',habits:'深层认知与行为习惯',emotion:'即时情绪',mood:'持续心境',

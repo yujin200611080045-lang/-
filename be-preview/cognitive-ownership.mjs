@@ -1,4 +1,4 @@
-import {cognitivePerspective} from './cognitive-perspective.mjs?v=1';
+import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
 // Original scope policy. A role-card id is one continuity, including forked experiments.
 const text=(x,n=300)=>typeof x==='string'?x.trim().slice(0,n):'';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x);

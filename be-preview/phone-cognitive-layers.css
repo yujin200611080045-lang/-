@@ -104,3 +104,7 @@ html[data-be-tone="white"] #shell .beCogEditActions button:first-child{color:whi
 #shell .beCogRecordTitle{font-size:15px;font-weight:500;display:block;margin-bottom:7px}
 #shell .beCogLayers .beCogOverview{padding:7px 2px 3px}
 #shell .beCogLayers .beCogOverview>small{margin-top:8px}
+/* Reading is the character's note; diagnostics stay in disclosure details. */
+#shell > .beCogPage .beCogArchiveDay .beCogReadingEntry > details {color:var(--be-page-muted,#ffffff99);font-size:12px;margin-top:10px}
+#shell > .beCogPage .beCogArchiveDay .beCogReadingEntry > p {line-height:1.8;margin-top:4px!important}
+#shell > .beCogPage .beCogDetailHead {flex-wrap:wrap;justify-content:space-between}

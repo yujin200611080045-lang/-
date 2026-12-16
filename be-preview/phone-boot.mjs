@@ -1,3 +1,5 @@
+import * as archiveVoice from './cognitive-archive-voice.mjs?v=1';
+import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
 import {createModelTasks} from './phone-model-tasks.mjs?v=5';
 import {createHistoryIndex} from './phone-history-index.mjs?v=2';
 import {createImageValidator} from './phone-image-cache.mjs?v=1';
@@ -22,18 +24,18 @@ import * as snowflake from './phone-snowflake.mjs?v=1';
 
 import * as socialCognition from './phone-social-cognition.mjs?v=2';
 import {startSocialNotices} from './phone-social-notices.mjs?v=3';
-import * as offline from './phone-offline.mjs?v=35';
+import * as offline from './phone-offline.mjs?v=36';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=3';
-import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=21';
+import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=22';
 import * as roleLife from './role-life.mjs?v=3';
 
 
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=8';
 import * as memorySummary from './memory-summary.mjs?v=5';
-import {initializationMessages} from './cognitive-initialization.mjs?v=6';
-import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=61';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=53';
+import {initializationMessages} from './cognitive-initialization.mjs?v=7';
+import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=62';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=54';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
@@ -378,7 +380,7 @@ try {
  }:undefined;
  window.__beLoadMultiplayer=lazyApp(()=>import('./phone-multiplayer.mjs?v=11'),m=>window.__beCreateMultiplayer=options=>m.createMultiplayer({...options,api,uidMode:localOnly,onUnauthorized:localOnly?revokeLocalSession:undefined,onInboxChange:socialNotices?.update,onConsentChange:socialNotices?.setConsent,connectOwnerTest}));
  window.__beLife=roleLife;
- window.__beCognitive={behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
+ window.__beCognitive={archiveVoice,cognitivePerspective,behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
  window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport};
  window.__beMemorySummary=memorySummary;
  window.__beTodo={mountTodoWidget,todoTileMarkup,openTodoAppearance};

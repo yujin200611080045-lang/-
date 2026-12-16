@@ -1,9 +1,10 @@
+import {archiveVoiceKey,archiveVoiceText,archiveVoiceEntries} from './cognitive-archive-voice.mjs?v=1';
 import {archiveChronology,archiveFormatter,groupArchiveRows,socialArchiveGroups,growthRecords,peerRecords} from './cognitive-archive-view.mjs?v=2';
 import {eventMemoryCandidates} from './cognitive-memory.mjs?v=9';
 import {lifeContext} from './cognitive-life.mjs?v=3';
 import {otherCategories} from './cognitive-other.mjs?v=5';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=61';
+import {CognitiveCore} from './cognitive-core.mjs?v=62';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -77,14 +78,13 @@ function archiveList(label,rows,formatter,{searchable=false,emptyText=empty}={})
  wrap.classList.add('beCogArchivePanel');more.className='beCogArchiveMore';let limit=30;
  const search=node('input');search.type='search';search.placeholder='搜索记录';search.setAttribute('aria-label','搜索'+label);
  function render(){
-  const q=(search.value??'').trim().toLowerCase(),matching=rows.filter(r=>!q||[r.text,r.meta,r.original,formatter.full(r.time)].join(' ').toLowerCase().includes(q));
+  const q=(search.value??'').trim().toLowerCase(),matching=rows.filter(r=>!q||[r.text,r.title,r.meta,r.original,formatter.full(r.time)].join(' ').toLowerCase().includes(q));
   const {groups,total}=groupArchiveRows(matching,formatter,limit);count.textContent=total+' 条记录';
   list.replaceChildren(...(groups.length?groups.map(g=>{const day=node('section',null,'beCogArchiveDay');day.append(node('h4',g.day));for(const r of g.rows){
    const meta=[r.meta,r.occurredFrom&&r.occurredFrom!==r.occurredAt?'经历范围 '+formatter.full(r.occurredFrom)+' — '+formatter.full(r.occurredAt):'',r.occurredAt&&r.recorded&&r.recorded!==r.occurredAt?'整理于 '+formatter.full(r.recorded):'',r.corrected?'修订于 '+formatter.full(r.corrected):''].filter(Boolean).join(' · ');
-   const entry=humanEntry(r.text,meta,r.original);if(r.time)entry.prepend(node('div',(r.occurredAt?'经历 ':r.timeLabel??'记录 ')+formatter.hour(r.time),'beCogArchiveTime'));
-   if(r.title)entry.prepend(node('strong',r.title,'beCogRecordTitle'));
-   if(r.details?.length){const details=node('details');details.append(node('summary','形成依据与历史'),...r.details.map(t=>node('p',t)));entry.append(details)}
-   if(typeof r.value==='number')entry.prepend(node('strong',String(r.value),'beCogAxisNumber'));
+   const entry=humanEntry(r.text,meta.includes('待确认')?'此认识尚待确认':r.meta?.startsWith('对方原话')?'对方原话':'',r.original);if(r.time)entry.prepend(node('div',(r.occurredAt?'经历 ':r.timeLabel??'记录 ')+formatter.hour(r.time),'beCogArchiveTime'));
+   const extras=[r.title?'主题：'+r.title:'',meta,typeof r.value==='number'?'状态数值：'+r.value:'',...(r.details??[])].filter(Boolean);
+   if(extras.length){const details=node('details');details.append(node('summary','细节与来源'),...extras.map(t=>node('p',t)));entry.append(details)}
    day.append(entry);
   }return day}):[node('p',rows.length?'没有符合条件的记录':emptyText)]));more.hidden=total<=limit;
  }
@@ -92,31 +92,33 @@ function archiveList(label,rows,formatter,{searchable=false,emptyText=empty}={})
  if(searchable||rows.length>30){const tools=node('div',null,'beCogArchiveTools');tools.append(search,count);wrap.append(tools)}
  wrap.append(list,more);render();return wrap;
 }
-function archiveMemoryRows(records,summaries,timing){
- return [...records.filter(r=>r.collection==='memory').map(r=>({text:r.text,meta:[r.correction?'玩家修订':kinds[r.row.kind],'经历记忆',r.row.consolidatedInto?.length?'原始经历 · 已整合':''].filter(Boolean).join(' · '),original:r.correction?r.original:'',...timing(r.row,{experience:true,correction:r.correction})})),...summaries.map(r=>({text:r.text,meta:[r.pinned?'已置顶':'','长期记忆摘要',r.basis].filter(Boolean).join(' · '),...timing(r,{experience:true})}))];
+const voiceText=(view,type,id,text)=>archiveVoiceText(view?.archiveVoice,archiveVoiceKey(type,id,text),text);
+const voiceOriginal=(view,type,id,text)=>voiceText(view,type,id,text)!==text?text:'';
+function archiveMemoryRows(records,summaries,timing,view){
+ return [...records.filter(r=>r.collection==='memory').map(r=>({text:r.correction?r.text:voiceText(view,'record',r.key,r.text),meta:[r.correction?'玩家修订':kinds[r.row.kind],'经历记忆',r.row.consolidatedInto?.length?'原始经历 · 已整合':''].filter(Boolean).join(' · '),original:r.correction?r.original:voiceOriginal(view,'record',r.key,r.text),...timing(r.row,{experience:true,correction:r.correction})})),...summaries.map(r=>({text:voiceText(view,'summary',r.id,r.text),original:voiceOriginal(view,'summary',r.id,r.text),meta:[r.pinned?'已置顶':'','长期记忆摘要',r.basis].filter(Boolean).join(' · '),...timing(r,{experience:true})}))];
 }
 function readingRows(records,view){
  const timing=archiveChronology(view);
  return records.map(r=>{
   const row=r.row,details=[row.basis?'依据：'+row.basis:'',...(row.evidence??[]).flatMap(e=>typeof e==='object'&&e?.quote?['原话：'+e.quote]:[]),...(row.revisions??[]).map(v=>'此前的认识：'+v.text)].filter(Boolean);
   const kind=({reported:'对方自述',observed:'可观察表达',inferred:'暂时推测'})[row.kind]??kinds[row.kind];
-  return {text:r.text,title:row.topic??'',meta:[r.collection==='memory'?'经历记忆':'',r.correction?'玩家修订':'',kind,row.status==='contested'?'待确认':''].filter(Boolean).join(' · '),original:r.correction?r.original:'',details,...timing(row,{experience:r.collection==='memory',correction:r.correction})};
+  return {text:r.correction?r.text:voiceText(view,'record',r.key,r.text),title:row.topic??'',meta:[r.collection==='memory'?'经历记忆':'',r.correction?'玩家修订':'',kind,row.status==='contested'?'待确认':''].filter(Boolean).join(' · '),original:r.correction?r.original:voiceOriginal(view,'record',r.key,r.text),details,...timing(row,{experience:r.collection==='memory',correction:r.correction})};
  });
 }
 function selfArchive(view,role,records){
  const state=view.state,timing=archiveChronology(view),formatter=archiveFormatter(role.timeZone),life=lifeContext(state.personalLife,new Date().toISOString(),{full:true});
  const rows=[...readingRows(growthRecords(records,view.initialization),view),
-  ...(state.selfReviews??[]).filter(r=>['learning','conflict'].includes(r.assessment)).map(r=>({text:r.insight,meta:'自我反思',details:r.nextAction?['接下来：'+r.nextAction]:[],...timing(r)})),
-  ...(life.events??[]).map(r=>({text:r.text,meta:'个人经历',...timing(r,{experience:true})})),
+  ...(state.selfReviews??[]).filter(r=>['learning','conflict'].includes(r.assessment)).map(r=>({text:voiceText(view,'review',r.eventId,r.insight),original:voiceOriginal(view,'review',r.eventId,r.insight),meta:'自我反思',details:r.nextAction?['接下来：'+r.nextAction]:[],...timing(r)})),
+  ...(life.events??[]).map(r=>({text:voiceText(view,'life',r.id??r.eventId,r.text),original:voiceOriginal(view,'life',r.id??r.eventId,r.text),meta:'个人经历',...timing(r,{experience:true})})),
   ...(life.plans??[]).filter(r=>r.status!=='cancelled').map(r=>({text:r.text,meta:({active:'进行中',planned:'计划中',completed:'已完成',paused:'暂缓'})[r.status]??'个人计划',...timing(r)}))];
  return archiveList('我的成长与经历',rows,formatter,{searchable:true,emptyText:'还没有形成新的自我认识或个人经历。原始设定保留在角色卡。'});
 }
 function peerArchive(view,role,mask,records,summaries){
  const timing=archiveChronology(view),state=view.state;
  const rows=[...readingRows(peerRecords(records,view.initialization),view),
-  ...(state.explicitSignals??[]).map(r=>({text:r.quote,meta:'对方原话 · '+(({relationship:'关系表达',boundary:'边界',preference:'偏好',uncertainty:'待确认'})[r.kind]??''),...timing(r)})),
-  ...(state.relationships??[]).filter(r=>r.eventId!==view.initialization?.id||!view.initialization?.id).filter(r=>r.reason||r.text).map(r=>({text:r.reason??r.text,meta:'关系变化 · '+r.label,value:r.value,...timing(r)})),
-  ...archiveMemoryRows([],summaries,timing)];
+  ...(state.explicitSignals??[]).map(r=>({text:'“'+r.quote+'”',meta:'对方原话 · '+(({relationship:'关系表达',boundary:'边界',preference:'偏好',uncertainty:'待确认'})[r.kind]??''),...timing(r)})),
+  ...(state.relationships??[]).filter(r=>r.eventId!==view.initialization?.id||!view.initialization?.id).filter(r=>r.reason||r.text).map(r=>({text:voiceText(view,'relationship',r.eventId+':'+r.label,r.reason??r.text),original:voiceOriginal(view,'relationship',r.eventId+':'+r.label,r.reason??r.text),meta:'关系变化 · '+r.label,value:r.value,...timing(r)})),
+  ...archiveMemoryRows([],summaries,timing,view)];
  return archiveList('我与 '+mask.name,rows,archiveFormatter(role.timeZone),{searchable:true,emptyText:'尚未形成有依据的相处记录。'});
 }
 function linkedPeerArchive(row,role){
@@ -144,7 +146,7 @@ function displaySections(module,view,role,mask,records,summaries){
   const labels={personality:'人格',values:'价值观',interests:'兴趣',personalNeeds:'需求',personalGoals:'目标',self:'自我认知'};
   return [show('核心人格',from('personality')),show('深层认知与行为习惯',from('habits')),...Object.entries(foundation).map(([key,rows])=>show(labels[key]??key,rows.map(r=>entry({...r,time:view.roleFoundation.time},r.text,'原始设定整理')))),block('原始角色设定',view.personality||empty)];
  }
- if(module==='memory')return [show('记忆档案',archiveMemoryRows(records.filter(r=>!r.row.consolidatedInto?.length),summaries,timing),{searchable:true})];
+ if(module==='memory')return [show('记忆档案',archiveMemoryRows(records.filter(r=>!r.row.consolidatedInto?.length),summaries,timing,view),{searchable:true})];
  if(module==='emotion')return [numbers('即时情绪',state.emotion),numbers('持续心境',state.mood),block('身体状态',typeof state.body==='string'?state.body:state.body?.text??empty)];
  if(module==='relationships')return [show('对 '+mask.name+' 的关系认知',from('relationshipProfile')),numbers('关系状态',state.relationships),show('对方明确表达',(state.explicitSignals??[]).map(r=>entry(r,r.quote,({relationship:'关系身份',boundary:'边界',preference:'偏好',uncertainty:'待确认'})[r.kind])))];
  if(module==='other')return Object.entries(otherCategories).map(([key,label])=>show(label,from('otherProfile',r=>r.category===key)));
@@ -158,7 +160,8 @@ function displaySections(module,view,role,mask,records,summaries){
  return [];
 }
 
-export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation,reviseRecord,editMemory,openSocial,readMemoryVersion=()=>null,readSocial=()=>null}){
+export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation,reviseRecord,editMemory,openSocial,readMemoryVersion=()=>null,readSocial=()=>null,previewArchiveVoice,saveArchiveVoice,clearArchiveVoice}){
+ let voicePreview=null,voicePreviewScope=null;
  let running=false,reflectionRefresh=null,lastBranch,lastMemory,lastFoundation,lastSocial,lastHub;
  const timer=setInterval(()=>{
   if(!root.isConnected){clearInterval(timer);return}
@@ -186,6 +189,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   const mask=masks.find(item=>item.id===selected.maskId)??masks[0];
   if(!role||!mask){root.replaceChildren(block('认知中枢','尚无可查看的角色或面具。'));return}
   const scope=scopeFor(role,mask),hub=read(),view=CognitiveCore.view(hub,scope,role.prompt);
+  const scopeId=JSON.stringify(scope);if(voicePreviewScope!==scopeId){voicePreview=null;voicePreviewScope=scopeId}
   lastBranch=hub?.branches?.[JSON.stringify([scope.roleId,scope.maskId,scope.branchId])];lastFoundation=hub?.roleFoundations?.[scope.roleId];lastMemory=readMemoryVersion(scope);lastSocial=readSocial();lastHub=hub;
   root.classList.add('beCogLayers');
   selected.layer=selected.layer==='edit'?'edit':'display';
@@ -219,6 +223,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    const peers=socialArchiveGroups(records),rooms=Object.entries(lastSocial?.branches??{}).filter(([,r])=>String(r.roleId)===String(role.id));
    if(selected.peer){
     const bar=node('div',null,'beCogDetailHead');bar.append(button('‹ 社交',()=>navigate('display','social')));
+    if(previewArchiveVoice&&selected.peer.type!=='linked')bar.append(button('整理旧记录表达',()=>navigate('edit','voice')));
     const peer=selected.peer;
     const item=peer.type==='named'?peers.find(x=>x.name===peer.id):peer.type==='linked'?rooms.find(([key])=>key===peer.id)?.[1]:null;
     const section=peer.type==='mask'?peerArchive(view,role,mask,records,summaries):peer.type==='named'&&item?archiveList('我对 '+item.name+' 的认识与经历',readingRows(item.records,view),archiveFormatter(role.timeZone),{searchable:true}):peer.type==='linked'&&item?linkedPeerArchive(item,role):block('暂无档案',empty);
@@ -236,10 +241,22 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    root.replaceChildren(head,tabs,hero,block('社会关系', [list]),...(openSocial&&rooms.length?[button('管理联机认知',()=>openSocial(role.id))]:[]));return;
   }
   if(selected.module){
-   const label=selected.module==='all'?'全部记录':selected.module==='timeline'?'认知时间线':modules.find(([key])=>key===selected.module)?.[1]??'认知管理';
+   const label=selected.module==='voice'?'整理旧记录表达':selected.module==='all'?'全部记录':selected.module==='timeline'?'认知时间线':modules.find(([key])=>key===selected.module)?.[1]??'认知管理';
    const bar=node('div',null,'beCogDetailHead');
    bar.append(button('‹ 返回',()=>navigate(selected.layer)),node('h2',label));
-   if(selected.module==='corrections'){
+   if(selected.module==='voice'&&previewArchiveVoice&&saveArchiveVoice){
+    const status=statusLine(),count=archiveVoiceEntries(view,records,summaries).length;
+    const items=[node('p','只整理当前角色及私密经历分支的旧记录文风，每次最多12条，使用当前角色的模型。原始记录、情感数值和模型记忆不变。先预览，再确认保存。已手动修订或过长的摘要不自动改写。'),node('small','待整理 '+count+' 条')];
+    if(voicePreview){
+     const checks=[];
+     for(const row of voicePreview){const d=node('details',null,'beCogEditRecord');d.open=true;const check=node('input');check.type='checkbox';check.checked=true;const label=node('label',' 使用此版本');label.prepend(check);checks.push({row,check});d.append(node('summary',row.text),node('small','原始记录'),node('p',row.original),label);items.push(d)}
+     items.push(button('应用选中阅读文风',()=>action(async()=>{const chosen=checks.filter(x=>x.check.checked).map(x=>x.row);if(!chosen.length)throw Error('至少选择一条记录');await saveArchiveVoice(scope,chosen);voicePreview=null},status)),button('放弃本批',()=>{voicePreview=null;paint()}));
+    }else{
+     const run=button('生成预览（最多12条）',()=>action(async()=>{voicePreview=await previewArchiveVoice(scope);if(!voicePreview.length){voicePreview=null;throw Error('没有有效整理结果')}} ,status));run.disabled=!count;items.push(run);
+     if(clearArchiveVoice&&Object.keys(view.archiveVoice??{}).length)items.push(button('恢复原始展示',()=>{if(confirm('恢复本分支原始文本展示？已生成的阅读版本将清除，原始认知不受影响。'))return action(()=>clearArchiveVoice(scope),status)}));
+    }
+    root.replaceChildren(head,tabs,bar,block('文风整理',items),status);return;
+   }else if(selected.module==='corrections'){
     root.replaceChildren(head,tabs,bar,correctionHistoryPanel(view,records));
    }else if(selected.module==='log'){
     root.replaceChildren(head,tabs,bar,...sections('log',view,role,mask,scope));
@@ -306,7 +323,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   };
   reflectionRefresh();
   const links=node('nav',null,'beCogEditList');
-  const all=button('全部记录 · 搜索与管理',()=>navigate('edit','all'));links.append(all);
+  const all=button('全部记录 · 搜索与管理',()=>navigate('edit','all'));links.append(all);if(previewArchiveVoice&&saveArchiveVoice)links.append(button('整理旧记录表达',()=>navigate('edit','voice')));
   for(const [key,label] of modules.filter(([key])=>['personality','memory','relationships','other','self','subconscious','corrections','log'].includes(key))){
    const count=key==='memory'?records.filter(r=>r.collection==='memory').length+summaries.length:records.filter(r=>(moduleCollections[key]??[]).includes(r.collection)).length;
    const item=button('',()=>navigate('edit',key));

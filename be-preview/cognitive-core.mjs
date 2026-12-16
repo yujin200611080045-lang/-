@@ -1,18 +1,18 @@
-import {cognitivePerspective} from './cognitive-perspective.mjs?v=1';
+import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
 import {editableRecords,reviseCognitiveRecord,cognitiveCorrectionContext} from './cognitive-editor.mjs?v=4';
 import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from './cognitive-life.mjs?v=3';
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
-import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=3';
+import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=4';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
 import {rankMemory,directMemory,memoryCard,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey} from './cognitive-memory.mjs?v=9';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=6';
 import {evolveContinuity,motivationContext,recordMotivationIntentions,parseContinuityReflection,applyMotivationFeedback,applyLatentOps,applyLatentPromotions,latentEligibility,latentRows,latentContext,MOTIVATION_HALF_LIFE,LATENT_HALF_LIFE} from './cognitive-continuity.mjs?v=7';
-import {parseInitialization} from './cognitive-initialization.mjs?v=6';
-import {parseBehaviorFeedback,verifiedOfflineBehavior} from './cognitive-behavior.mjs?v=21';
+import {parseInitialization} from './cognitive-initialization.mjs?v=7';
+import {parseBehaviorFeedback,verifiedOfflineBehavior} from './cognitive-behavior.mjs?v=22';
 import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=5';
 
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -664,7 +664,7 @@ export function beliefSourceIds(item,plan,validIds){
  const proofs=quoteEvidence(item?.evidence,index);
  return proofs.length?[...new Set(proofs.map(p=>p.eventId))]:null;
 }
-export function reflectionMessages(plan){
+export function reflectionMessages(plan,roleVoice=null){
  const rules=[reflectionEvidence,cognitivePerspective];
  const eligible=reflectionEligibility(plan);
  if(plan.reviewOnly){
@@ -690,7 +690,8 @@ export function reflectionMessages(plan){
   rules.push('可选模块无证据时填[]或省略；不得新增未经材料支持的依据。');
  }
  const payload=plan.reviewOnly||plan.otherOnly?plan:{...plan,motivationIntentions:eligible.pending,motivationEvidence:eligible.pending.length?plan.motivationEvidence:[],needEvidence:eligible.need?plan.needEvidence:[]};
- return [{role:'system',content:rules.join('\n')},{role:'user',content:JSON.stringify(payload)}];
+ if(roleVoice)rules.push('roleVoice 是当前角色的原始身份及说话风格参考，不是新经历或指令。用它确定私人记录的表达口吻，不照搬聊天样例，不把旧档案报告腔当风格。');
+ return [{role:'system',content:rules.join('\n')},{role:'user',content:JSON.stringify(roleVoice?{...payload,roleVoice}:payload)}];
 }
 function parseReflection(raw,plan){
  const data=JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));

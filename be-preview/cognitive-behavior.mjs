@@ -1,4 +1,4 @@
-import {cognitivePerspective} from './cognitive-perspective.mjs?v=1';
+import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
 import {parseNeedConflict} from './cognitive-needs.mjs?v=1';
 import {influenceCatalog,projectAppraisal} from './cognitive-appraisal.mjs?v=5';
 // Behavior planning is a separate pre-reply stage. It proposes intentions, never executes actions.
