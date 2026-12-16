@@ -7,6 +7,26 @@ const hash=x=>{let h=2166136261;for(const c of String(x)){h=Math.imul(h^c.charCo
 export const memoryKey=row=>'mem:'+String(row.eventId??row.id??'legacy')+':'+hash(row.text);
 // An event may now store several independently sourced memories. Old archives use the single field.
 export const eventMemoryCandidates=event=>Array.isArray(event?.memoryCandidates)?event.memoryCandidates.filter(r=>r?.text):event?.memoryCandidate?.text?[event.memoryCandidate]:[];
+// Optional same-call experiential memory. Only exact observed quotations can
+// authorize entries; names are branch-local references, not global identities.
+export function normalizeExperienceCandidates(raw){
+ const seen=new Set();
+ return (Array.isArray(raw)?raw.slice(0,4):[]).flatMap(r=>{
+  const text=clip(r?.text,320),quote=clip(r?.quote,240),person=clip(r?.person,48);
+  if(!text||quote.length<2||!['role','mask','reported'].includes(r.actor)||seen.has(text))return [];
+  seen.add(text);
+  const focus=['self','social','experience'].includes(r.focus)?r.focus:'experience';
+  return [{text,quote,actor:r.actor,focus,...(person&&quote.includes(person)?{person}: {})}];
+ });
+}
+export function captureExperiences(raw,observed,id,time){
+ return normalizeExperienceCandidates(raw).flatMap(r=>observed.some(o=>o.actor===r.actor&&o.text.includes(r.quote))?[{...r,basis:r.quote,sourceIds:[id],occurredFrom:time,occurredAt:time,capture:'turn'}]:[]);
+}
+export function replacesExperience(row,candidate){
+ return row.capture==='turn'
+  ?(candidate.replacesMemoryKeys??[]).includes(memoryKey(row))
+  :(candidate.sourceIds??[]).includes(row.eventId);
+}
 export function memoryOccurrence(events,ids){
  const times=events.filter(e=>ids.includes(e.id)&&Number.isFinite(Date.parse(e.time))).map(e=>e.time).sort((a,b)=>Date.parse(a)-Date.parse(b));
  return times.length?{occurredFrom:times[0],occurredAt:times.at(-1)}:{};
@@ -34,7 +54,7 @@ export function rankMemory(pool,branch,current,query,when){
   const activity=clamp(Math.round(100*(.5*recent+.3*reactivation+.2*(importance??35)/100)),0,100);
   return [{...row,memoryId:id,memoryMeta:meta,importance,activity,emotional,unresolved,recent,reactivation,usedCount:u?.count??0}];
  });
- return rankSummaryText(rows,query,r=>[r.text,r.memoryMeta.whyRemembered,r.memoryMeta.subjectiveFeeling].filter(Boolean).join(' ')).map(x=>{
+ return rankSummaryText(rows,query,r=>[r.text,r.person,r.memoryMeta.whyRemembered,r.memoryMeta.subjectiveFeeling].filter(Boolean).join(' ')).map(x=>{
   const r=x.row;
   const score=x.score+(r.pinned===true?4:0)+((r.importance??35)/100)*4+r.activity/100*3+Math.min(r.emotional,2)*2+(r.unresolved?5:0);
   return {...r,recallQuery:query,match:x.match,topics:x.topics,lexicalScore:x.score,score};
@@ -52,7 +72,7 @@ export function directMemory(ranked,max=4){
  return selected;
 }
 export function memoryCard(r){
- return {id:r.memoryId,...(/^summary:\d+:\d+$/.test(r.id??'')?{summaryRef:r.id}:{}),text:summaryExcerpt(r.text,r.recallQuery,180),...(r.occurredAt?{occurredFrom:r.occurredFrom??r.occurredAt,occurredAt:r.occurredAt}:{}),kind:r.kind??'subjective',basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
+ return {id:r.memoryId,...(/^summary:\d+:\d+$/.test(r.id??'')?{summaryRef:r.id}:{}),text:summaryExcerpt(r.text,r.recallQuery,180),...(r.occurredAt?{occurredFrom:r.occurredFrom??r.occurredAt,occurredAt:r.occurredAt}:{}),kind:r.kind??'subjective',...(r.person?{person:r.person}:{}),...(r.focus?{focus:r.focus}:{}),basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
   ...(r.memoryMeta.subjectiveFeeling?{subjectiveFeeling:clip(r.memoryMeta.subjectiveFeeling,120)}:{}),...(r.memoryMeta.whyRemembered?{whyRemembered:clip(r.memoryMeta.whyRemembered,100)}:{}),
   recall:{match:r.match,emotional:r.emotional>0,unresolved:r.unresolved,topics:r.topics}};
 }
@@ -131,10 +151,15 @@ export function archivedMemory(branch,when,{includeConsolidated=false}={}){
  const cutoff=Date.parse(when);if(!Number.isFinite(cutoff))return [];
  const live=new Set(branch.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
  const events=branch.events.filter(e=>live.has(e.id)&&e.audit?.commit!=='skipped'&&Date.parse(e.time)<=cutoff);
- const covered=new Map();
- for(const e of events)if(e.source==='reflection')for(const candidate of eventMemoryCandidates(e))for(const id of candidate.sourceIds??[]){
-  const refs=covered.get(id)??[];refs.push(e.id);covered.set(id,refs);
+ const covered=new Map(),byKey=new Map();
+ for(const e of events)if(e.source==='reflection')for(const candidate of eventMemoryCandidates(e)){
+  for(const id of candidate.sourceIds??[]){const refs=covered.get(id)??[];refs.push(e.id);covered.set(id,refs)}
+  for(const key of candidate.replacesMemoryKeys??[]){const refs=byKey.get(key)??[];refs.push(e.id);byKey.set(key,refs)}
  }
  const byId=new Map(events.map(e=>[e.id,e]));
- return events.filter(e=>includeConsolidated||!covered.has(e.id)).flatMap(e=>eventMemoryCandidates(e).map(candidate=>({kind:'subjective',...candidate,...memoryOccurrence((candidate.sourceIds??(e.source==='reflection'?[]:[e.id])).map(id=>byId.get(id)).filter(Boolean),candidate.sourceIds??(e.source==='reflection'?[]:[e.id])),eventId:e.id,time:e.time,...(covered.has(e.id)?{consolidatedInto:[...new Set(covered.get(e.id))]}:{})})));
+ return events.flatMap(e=>eventMemoryCandidates(e).flatMap(candidate=>{
+  const refs=candidate.capture==='turn'?byKey.get(memoryKey({...candidate,eventId:e.id})):covered.get(e.id);
+  if(refs?.length&&!includeConsolidated)return [];
+  return [{kind:'subjective',...candidate,...memoryOccurrence((candidate.sourceIds??(e.source==='reflection'?[]:[e.id])).map(id=>byId.get(id)).filter(Boolean),candidate.sourceIds??(e.source==='reflection'?[]:[e.id])),eventId:e.id,time:e.time,...(refs?.length?{consolidatedInto:[...new Set(refs)]}:{})}];
+ }));
 }

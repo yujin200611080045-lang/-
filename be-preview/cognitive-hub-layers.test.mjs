@@ -26,16 +26,16 @@ test('default archive is read only; edit saves then displays correction, logs ar
   hub=StateStore.write(hub,scope,{...b,state:{...b.state,personality:[{eventId:'init',text:'安静',kind:'subjective'}]}});
   mountCognitiveHub(root,{roles:[{id:'r',name:'角色',prompt:'设定'}],masks:[{id:'m',name:'面具'}],selected,scopeFor:()=>scope,read:()=>hub,legacy:()=>[],pending:()=>0,reviseRecord:async(s,k,e,v)=>{hub=core.reviseRecord(hub,s,k,e,v)},editMemory:()=>{},reflectionStatus:()=>null});
   const click=label=>{const item=flatten(root).find(e=>e.tag==='button'&&content(e)===label);assert.ok(item,label);return item.onclick()};
-  assert.equal(selected.layer,'display');assert.ok(!content(root).includes('认知日志'));assert.ok(!content(root).includes('立即反思'));
-  click('◈人格›');assert.ok(content(root).includes('安静'));assert.equal(flatten(root).filter(e=>e.tag==='textarea').length,0);
+  assert.equal(selected.layer,'display');assert.ok(content(root).includes('自我'));assert.ok(content(root).includes('社交'));assert.ok(!content(root).includes('核心人格'));assert.ok(!content(root).includes('认知日志'));assert.ok(!content(root).includes('立即反思'));
+  click('自我');assert.ok(content(root).includes('安静'));assert.equal(flatten(root).filter(e=>e.tag==='textarea').length,0);
   click('编辑');assert.ok(content(root).includes('认知日志'));
   click('人格1 项›');const input=flatten(root).find(e=>e.tag==='textarea');input.value='活泼';await click('保存修订');
-  assert.ok(content(root).includes('活泼'));click('认知档案');click('◈人格›');assert.ok(content(root).includes('玩家修订'));assert.ok(content(root).includes('活泼'));assert.ok(content(root).includes('查看原始记录'));
+  assert.ok(content(root).includes('活泼'));click('认知档案');click('自我');assert.ok(content(root).includes('玩家修订'));assert.ok(content(root).includes('活泼'));assert.ok(content(root).includes('查看原始记录'));
   click('编辑');click('修订历史1 项›');assert.ok(content(root).includes('活泼'));assert.ok(content(root).includes('原始记录：安静'));assert.ok(content(root).includes('当前有效'));
   const search=flatten(root).find(e=>e.attrs['aria-label']==='搜索修订历史');search.value='不存在';search.oninput();assert.ok(content(root).includes('没有符合条件的修订'));
   click('认知档案');assert.ok(!content(root).includes('修订历史'));
   const before=StateStore.read(hub,scope);hub=StateStore.write(hub,scope,{...before,state:{...before.state,personality:[{eventId:'new',text:'自信'}]}});
-  click('◈人格›');assert.ok(content(root).includes('自信'));
+  click('自我');assert.ok(content(root).includes('自信'));
   const changed=StateStore.read(hub,scope);hub=StateStore.write(hub,scope,{...changed,state:{...changed.state,personality:[{eventId:'newer',text:'沉稳'}]}});
   tick();assert.ok(content(root).includes('沉稳'));assert.ok(!content(root).includes('自信'));
 

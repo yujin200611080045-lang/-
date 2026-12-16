@@ -1,5 +1,5 @@
 import {readRoleFoundation,scopeDescription} from './cognitive-ownership.mjs?v=1';
-import {eventMemoryCandidates} from './cognitive-memory.mjs?v=8';
+import {eventMemoryCandidates} from './cognitive-memory.mjs?v=9';
 const unrecorded='未记录';
 const recorded=value=>value??unrecorded;
 const array=value=>Array.isArray(value)?value:[];

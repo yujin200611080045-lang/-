@@ -36,3 +36,35 @@ export function groupArchiveRows(rows,formatter=archiveFormatter(),limit=30){
  }
  return {groups,total:sorted.length};
 }
+
+// Reader-only projection. Branches are never merged into a model's context;
+// the current mask remains an explicit private continuity.
+export function socialArchiveGroups(records){
+ const named=new Map();
+ for(const r of records){
+  const person=r.row?.person;
+  if(r.collection!=='memory'||!person||r.row.consolidatedInto?.length)continue;
+  if(!named.has(person))named.set(person,[]);
+  named.get(person).push(r);
+ }
+ return [...named].map(([name,records])=>({name,records}));
+}
+const learnedFromExperience=(r,initialization)=>{
+ if(!initialization?.id||r.row.eventId!==initialization.id)return true;
+ const lived=new Set((initialization.sources??[]).filter(x=>!x.invalidated&&!['角色原始设定','公开面具设定','现有关系设定'].includes(x.type)).map(x=>x.id));
+ return (r.row.evidence??[]).some(id=>lived.has(id));
+};
+export function growthRecords(records,initialization){
+ return records.filter(r=>learnedFromExperience(r,initialization)).filter(r=>
+  ['personality','habits','self'].includes(r.collection)||
+  r.collection==='beliefs'&&['self','general'].includes(r.row.scope)||
+  r.collection==='memory'&&r.row.focus==='self'&&!r.row.person&&!r.row.consolidatedInto?.length
+ );
+}
+export function peerRecords(records,initialization){
+ return records.filter(r=>learnedFromExperience(r,initialization)).filter(r=>
+  ['otherProfile','relationshipProfile'].includes(r.collection)||
+  r.collection==='beliefs'&&['person','relationship'].includes(r.row.scope)||
+  r.collection==='memory'&&!r.row.person&&r.row.focus!=='self'&&!r.row.consolidatedInto?.length
+ );
+}
