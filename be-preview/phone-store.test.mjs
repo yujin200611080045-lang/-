@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,replayJournal,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs';
+import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,replyJournalEntry,replayJournal,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs';
 import {serializePhoneSnapshot} from './phone-save-pack.mjs';
 // Simulate IndexedDB request ordering and commit/abort, including injected write failure.
 function fixture(){
@@ -83,4 +83,42 @@ test('real boot bridge falls back to full checkpoint, then appends; failed appen
  const four=msg(4);app.history.push(four);await ctx.window.__bePersistChatAppend(app,four);
  assert.equal(packs,2);assert.equal(ctx.journal.entries.length,0);
  assert.deepEqual(root((await readPhoneRow(f.conn,id)).raw).history,app.history);
+});
+
+test('assistant reply and scoped cognition are atomic journal updates without rewriting the snapshot',async()=>{
+ const f=fixture(),scope=JSON.stringify(['c','m']),key=JSON.stringify(['c','m',scope]),otherKey='other-branch';
+ const oldHub={version:1,branches:{[key]:{version:4,events:[{id:'old'}],history:[{eventId:'old'}],state:{mood:1}},[otherKey]:{version:2,state:{mood:9}}}};
+ const before=oldHub.branches[key],event={id:'ev',branchId:scope},entry={...msg(7),role:'assistant'};
+ const after={...before,version:5,state:{mood:2},events:[...before.events,event],history:[...before.history,{replyId:entry.id,eventId:event.id}]};
+ const nextHub={...oldHub,branches:{...oldHub.branches,[key]:after}};
+ const raw=JSON.stringify({...full,cognitiveHub:oldHub});f.tables.state.set(id,{id,raw,localRevision:3});
+ await loadPhoneRow(f.conn,id);
+ const delta=replyJournalEntry(entry,{scope,number:1,counter:1,oldHub,nextHub,usage:[{status:'ok'}],archive:{entries:[]},personalEvents:[]});
+ assert.ok(delta);f.operations.length=0;
+ f.fail('journal');await assert.rejects(appendPhoneRow(f.conn,id,3,1,delta),/QuotaExceededError/);
+ assert.equal(root((await readPhoneRow(f.conn,id)).raw).cognitiveHub.branches[key].version,4);
+ f.operations.length=0;await appendPhoneRow(f.conn,id,3,1,delta);
+ assert.ok(f.operations.every(o=>o[1]==='journal'));
+ assert.equal(f.tables.state.get(id).raw,raw);
+ const restored=root((await readPhoneRow(f.conn,id)).raw);
+ assert.deepEqual(restored.history.at(-1),entry);assert.deepEqual(restored.cognitiveHub,nextHub);
+ assert.equal(restored.usage[1][0].status,'ok');
+ const compacted=await loadPhoneRow(f.conn,id);assert.equal(compacted.meta.entries.length,0);
+ assert.deepEqual(root(compacted.row.raw),restored);
+ assert.equal(replyJournalEntry(entry,{scope,number:1,counter:1,oldHub,nextHub:{...nextHub,branches:{...nextHub.branches,[otherKey]:{version:3}}},usage:[],archive:{},personalEvents:[]}),null);
+});
+
+test('packed snapshot replay retains pooled raw values and unrelated data',()=>{
+ const scope=JSON.stringify(['c','m']),key=JSON.stringify(['c','m',scope]);
+ const event={id:'old',audit:{raw:'large raw '.repeat(300)}};
+ const before={version:1,events:[event],history:[{eventId:'old'}],state:{}};
+ const oldHub={version:1,branches:{[key]:before}},entry={...msg(8),role:'assistant'},added={id:'new',branchId:scope};
+ const nextHub={version:1,branches:{[key]:{...before,version:2,events:[event,added],history:[...before.history,{eventId:'new',replyId:entry.id}]}}};
+ const raw=serializePhoneSnapshot({...full,cognitiveHub:oldHub});
+ const delta=replyJournalEntry(entry,{scope,number:1,counter:1,oldHub,nextHub,usage:[],archive:{},personalEvents:[]});
+ const row={raw,localRevision:1};const meta={baseRevision:1,revision:2,historyLength:2,entries:[delta],bytes:delta.length};
+ const restored=JSON.parse(replayJournal(row,meta).raw),original=JSON.parse(raw);
+ assert.deepEqual((restored.data??restored).cards,(original.data??original).cards);
+ assert.deepEqual(restored.pool,original.pool);
+ assert.deepEqual((restored.data??restored).cognitiveHub.branches[key].events[0],(original.data??original).cognitiveHub.branches[key].events[0]);
 });

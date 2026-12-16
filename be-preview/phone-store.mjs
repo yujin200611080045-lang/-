@@ -17,6 +17,41 @@ export function journalEntry(entry){
  const raw=JSON.stringify(entry);
  return raw.length<=JOURNAL_BYTES?raw:null;
 }
+// A reply transaction contains one message, one scoped cognitive append and
+// the small per-conversation metadata. Existing user journal records remain readable.
+export function replyJournalEntry(entry,{scope,number,oldHub,nextHub,usage,archive,personalEvents,counter}){
+ if(entry?.role!=='assistant'||!['id','cid','mid','content','time'].every(k=>typeof entry[k]==='string')||!entry.id||!entry.cid||!entry.mid||scope!==JSON.stringify([entry.cid,entry.mid])||!Number.isSafeInteger(number)||number<1||!Number.isSafeInteger(counter)||counter<number)return null;
+ const key=JSON.stringify([entry.cid,entry.mid,scope]),before=oldHub?.branches?.[key],after=nextHub?.branches?.[key];
+ let cognitive=null;
+ if(oldHub!==nextHub){
+  if(!before||!after||oldHub.version!==1||nextHub.version!==1||after.version!==before.version+1||after.events.length!==before.events.length+1||after.history.length!==before.history.length+1||!before.events.every((r,i)=>r===after.events[i])||!before.history.every((r,i)=>r===after.history[i])||after.history.at(-1).replyId!==entry.id||after.history.at(-1).eventId!==after.events.at(-1).id)return null;
+  if(Object.keys(nextHub).some(k=>k!=='branches'&&nextHub[k]!==oldHub[k])||Object.keys(nextHub.branches).some(k=>k!==key&&nextHub.branches[k]!==oldHub.branches[k]))return null;
+  const {events,history,...fields}=after;
+  cognitive={key,version:before.version,event:events.at(-1),row:history.at(-1),fields};
+ }
+ const value={kind:'reply-v1',entry,scope,number,counter,usage,archive,personalEvents,cognitive};
+ const raw=JSON.stringify(value);
+ return raw.length<=JOURNAL_BYTES?raw:null;
+}
+function decodeJournal(raw){
+ const v=JSON.parse(raw);
+ if(v?.kind!=='reply-v1'){if(journalEntry(v)!==raw)bad('聊天增量格式无效');return {entry:v}}
+ const {entry:e,scope,number,counter,cognitive:c}=v;
+ if(e?.role!=='assistant'||!['id','cid','mid','content','time'].every(k=>typeof e[k]==='string')||!e.id||!e.cid||!e.mid||scope!==JSON.stringify([e.cid,e.mid])||!Number.isSafeInteger(number)||number<1||!Number.isSafeInteger(counter)||counter<number||!Array.isArray(v.usage)||!Array.isArray(v.personalEvents)||!v.archive||typeof v.archive!=='object')bad('回复增量格式无效');
+ if(c!==null&&(!c||c.key!==JSON.stringify([e.cid,e.mid,scope])||!Number.isSafeInteger(c.version)||c.fields?.version!==c.version+1||c.row?.replyId!==e.id||c.row?.eventId!==c.event?.id||typeof c.event?.id!=='string'||c.event.branchId!==scope||Object.hasOwn(c.fields,'events')||Object.hasOwn(c.fields,'history')))bad('认知增量格式无效');
+ return v;
+}
+function applyReply(data,v){
+ const {scope,number,counter,cognitive:c}=v;
+ if(data.experimentNumbers?.[scope]!==undefined&&data.experimentNumbers[scope]!==number)bad('回复实验编号不一致');
+ if(c){
+  const old=data.cognitiveHub?.branches?.[c.key];
+  if(!old||old.version!==c.version||!Array.isArray(old.events)||!Array.isArray(old.history)||old.events.some(e=>e.id===c.event.id))bad('认知增量版本不一致');
+  data.cognitiveHub.branches[c.key]={...c.fields,events:[...old.events,c.event],history:[...old.history,c.row]};
+ }
+ (data.experimentNumbers??={})[scope]=number;data.experimentCounter=Math.max(data.experimentCounter??0,counter);
+ (data.usage??={})[number]=v.usage;(data.cognition??={})[scope]=v.archive;(data.personalEvents??={})[number]=v.personalEvents;
+}
 function initialMeta(id,row,count=historyLength(row.raw)){
  const revision=row.localRevision||0;
  return {id,baseRevision:revision,revision,historyLength:count,entries:[],bytes:0};
@@ -36,8 +71,9 @@ export function replayJournal(row,meta){
  if(!Array.isArray(data?.history)||data.history.length+meta.entries.length!==meta.historyLength)bad('聊天增量与主存档长度不一致');
  const ids=new Set(data.history.map(x=>x?.id).filter(Boolean));
  for(const raw of meta.entries){
-  const entry=JSON.parse(raw);
-  if(journalEntry(entry)!==raw||ids.has(entry.id))bad('聊天增量记录损坏或重复，原始存档已保留');
+  const record=decodeJournal(raw),entry=record.entry;
+  if(ids.has(entry.id))bad('聊天增量记录损坏或重复，原始存档已保留');
+  if(record.kind==='reply-v1')applyReply(data,record);
   ids.add(entry.id);data.history.push(entry);
  }
  return {...row,raw:JSON.stringify(value),localRevision:meta.revision,dirty:true};
@@ -45,7 +81,7 @@ export function replayJournal(row,meta){
 export function nextJournal(meta,expectedRevision,expectedLength,raw){
  if(!meta||meta.revision!==expectedRevision||meta.historyLength!==expectedLength)bad('另一个窗口已保存更新，请重新打开小手机');
  validateJournal({localRevision:meta.baseRevision},meta);
- if(typeof raw!=='string'||journalEntry(JSON.parse(raw))!==raw)bad('聊天增量格式无效');
+ if(typeof raw!=='string')bad('聊天增量格式无效');decodeJournal(raw);
  if(!meta.baseRevision||meta.entries.length>=JOURNAL_MAX||meta.bytes+raw.length>JOURNAL_BYTES)return null;
  return {...meta,revision:meta.revision+1,historyLength:meta.historyLength+1,entries:[...meta.entries,raw],bytes:meta.bytes+raw.length};
 }
