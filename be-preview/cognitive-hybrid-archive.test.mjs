@@ -35,3 +35,28 @@ test('duplicate and missing cognition do not produce another chat API request',a
  }
  assert.match(html,/generateSingleChatReply/);assert.match(html,/memory-summary':'cognitive-reflection/);
 });
+
+
+import vm from 'node:vm';
+import * as M from './memory-summary.mjs';
+const reflectionSource=()=>{const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');return html.slice(html.indexOf('async function beReflectCognition('),html.indexOf('// Fair and bounded discovery'))};
+function jointFixture({badMemory=false,badReflection=false,badSave=false}={}){
+ const c={id:'r',prompt:'角色'},m={id:'m',prompt:''},key=JSON.stringify(['r','m']),scope={roleId:'r',maskId:'m',branchId:key};
+ const db={cards:[c],masks:[m],memorySummaries:{},cognitiveHub:{branches:{},version:0}};
+ let calls=0,saves=0;
+ const core={...C,reflectionPlan:hub=>hub.version===0?{sourceEventIds:['e'],version:0}:null,commitReflection:(hub,scope,plan,{raw})=>{if(!JSON.parse(raw).summary)throw Error('反思格式无效');return {...hub,version:1}}};
+ const box={db,window:{__beCognitive:{CognitiveCore:core,reflectionMessages:()=>[{role:'system',content:'反思 JSON'}]},__beMemorySummary:M,__beModelTasks:{wake(){}}},experimentBusy:()=>false,beReflectionActive:new Map(),beChatJobs:new Map(),beChatSending:new Set(),beOfflineSending:null,beReflectionLastAttempt:new Map(),beReflectionBatchLimit:new Map(),beMemorySummaryJobs:new Set(),beReflectionRuntime:new Map(),beReflectionRunning:false,beReflectionManual:false,beCognitiveTarget:()=>({c,m}),beCognitivePreset:()=>({url:'https://example.test',model:'mock'}),memoryWindow:()=>memoryRanges(rows,db.memorySummaries[key]??[],500),chatMessageModelContent:r=>r.content,chatModelHistory:modelHistory,historyFor:()=>rows,beCognitiveVoiceGuide:()=>'',beCognitiveExperiment:()=>1,uid:()=> 'id',beLogCognitiveFailure:async()=>{},beChatMutation:fn=>fn(),save:async()=>{saves++;if(badSave)throw Error('storage')},request:async(p,messages,kind,n,meta,opts)=>{
+  calls++;opts.beforeStart();opts.metrics.apiCalls=1;
+  const input=JSON.parse(messages.at(-1).content),[start,end]=input.范围;
+  assert.equal(messages.filter(r=>r.role==='system').length,1);
+  return JSON.stringify({...(!badReflection?{summary:'成功'}:{}),memory_archive:[{start:badMemory?start+1:start,end,text:'我记得我们的日常。'}]});
+ },console};
+ const run=vm.runInNewContext(reflectionSource()+'\nbeReflectCognition',box);
+ return {run:()=>run(scope,true),db,key,get calls(){return calls},get saves(){return saves}};
+}
+test('joint archive invokes one API, commits both or only independently valid side',async()=>{
+ const both=jointFixture();await both.run();assert.equal(both.calls,1);assert.equal(both.saves,1);assert.equal(both.db.cognitiveHub.version,1);assert.ok(both.db.memorySummaries[both.key].length);
+ const memoryFailed=jointFixture({badMemory:true});await assert.rejects(memoryFailed.run(),/归档/);assert.equal(memoryFailed.calls,1);assert.equal(memoryFailed.db.cognitiveHub.version,1);assert.equal(memoryFailed.db.memorySummaries[memoryFailed.key],undefined);
+ const cogFailed=jointFixture({badReflection:true});await assert.rejects(cogFailed.run(),/认知/);assert.equal(cogFailed.calls,1);assert.equal(cogFailed.db.cognitiveHub.version,0);assert.ok(cogFailed.db.memorySummaries[cogFailed.key].length);
+ const quota=jointFixture({badSave:true});await assert.rejects(quota.run(),/storage/);assert.equal(quota.db.cognitiveHub.version,0);assert.equal(quota.db.memorySummaries[quota.key],undefined);
+});
