@@ -89,6 +89,8 @@ export const StateHistory={
   if(baseline?.sources.some(row=>!row.invalidated&&row.end>index)){
    baseline={...baseline,sources:baseline.sources.map(row=>!row.invalidated&&row.end>index?{...row,invalidated:time}:row)};
   }
+  // Normal forward preparation has no rows to invalidate; avoid allocating a full history copy.
+  if(first<0&&baseline===branch.initialization&&!removed.size)return branch;
   const history=branch.history.map((row,i)=>{
    if(removed.has(row.replyId)&&(!row.invalidated||row.needsRecompute))
     return {...row,invalidated:row.invalidated??time,needsRecompute:false,discarded:true};
@@ -369,6 +371,14 @@ export function contextBudget(query,recent=[]){
 }
 // Keep a contiguous suffix of whole exchanges and all unresponded input.
 // Older relevant raw exchanges are separate read-only retrieval material.
+// Only bypass the advisory call for clearly lightweight turns. Unknown or
+// sensitive inputs, unfinished events and relevant memory retain analysis.
+export function skipAdvisoryForChat(query,profile,context){
+ const q=String(query??'').trim();
+ if(!['light','standard'].includes(profile?.tier)||!q||q.length>24)return false;
+ if(!/^(?:你好|您好|早安|早上好|午安|下午好|晚安|晚上好|嗨|哈喽|hello|hi|hey|嗯+|好[的呀啊哦啦]?|收到|哈哈+|嘿嘿+|喵+|谢谢|谢啦)[！!。．.～~\s]*$/i.test(q))return false;
+ return !(context?.unresolved?.length||context?.memory?.length||context?.explicitSignals?.some(r=>r.kind==='boundary'||r.kind==='uncertainty'));
+}
 export function budgetChatHistory(history,query,profile){
  const rows=Array.isArray(history)?history:[],groups=[];let group=[];
  for(const row of rows){
@@ -887,7 +897,7 @@ export function legacyRelationshipMaterial(person,enabled){
 export const CognitiveCore={
  finalizeReplyLayout,replyLayoutStats,naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,roleIdentityMaterial,
  validRoleZone,deviceRoleZone,localRoleTime,roleClock,roleClockInstruction,
- contextBudget,budgetChatHistory,recentSubjectiveExperiences,subjectiveContinuityRule,
+ contextBudget,budgetChatHistory,skipAdvisoryForChat,recentSubjectiveExperiences,subjectiveContinuityRule,
  cognitiveReplyStyle,
  legacyRelationshipMaterial,
  recentBeforeInput,
