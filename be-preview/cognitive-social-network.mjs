@@ -14,9 +14,9 @@ export function normalizeNetworkOps(raw,limit=8){
   return op.quote.length>=2&&op.label&&op.note&&op.from&&op.to?[op]:[];
  });
 }
-export function parseNetworkOps(raw,graph,events,{setting='',allowSetting=false}={}){
+export function parseNetworkOps(raw,graph,events,{setting='',allowSetting=false,maxOps=8}={}){
  const prior=graph??emptyNetwork(),known=new Map(prior.people.map(p=>[p.id,p])),edges=new Map(prior.edges.map(e=>[e.id,e])),out=[],used=new Set();
- for(const r of normalizeNetworkOps(raw)){
+ for(const r of normalizeNetworkOps(raw,maxOps)){
   const configured=r.kind==='configured';
   const event=configured?null:events.find(e=>(r.eventId?e.id===r.eventId:events.length===1)&&e.observed?.some(o=>o.actor===r.actor&&o.text.includes(r.quote)));
   const claim=event?.observed?.find(o=>o.actor===r.actor&&o.text.includes(r.quote));
@@ -58,6 +58,30 @@ export function evolveNetwork(graph,event){
   const line={id:op.id,from:op.from,to:op.to,type:op.type,label:op.label,note:op.note,kind:op.kind,status:op.action==='end'?'ended':op.action==='challenge'?'contested':'active',updatedAt:evidence.time,firstAt:old?.firstAt??evidence.time};
   // Retain every edge and original evidence; earlier observations cannot override newer conclusions.
   edges.set(op.id,{...(old&&(Date.parse(old.updatedAt)>Date.parse(evidence.time)||op.kind==='configured'&&old.kind!=='configured')?old:line),evidence:[...(old?.evidence??[]),evidence],revisions:old&&Date.parse(old.updatedAt)<=Date.parse(evidence.time)&&!(op.kind==='configured'&&old.kind!=='configured')&&(old.status!==line.status||old.note!==line.note||old.label!==line.label||old.kind!==line.kind)?[...(old.revisions??[]),{status:old.status,note:old.note,label:old.label,kind:old.kind,time:old.updatedAt}]:old?.revisions??[]});
+ }
+ return {people:[...people.values()],edges:[...edges.values()]};
+}
+// The baseline is role-card evidence, not a private experience. A model may
+// only select literal names/identifiers and quotations from the saved persona.
+export function roleNetworkFromSetting(persona,raw,time,id){
+ if(!Array.isArray(raw))throw Error('人设关系提取结果缺少人物关系数组');
+ const safe=raw.filter(r=>{if(!r||/\{\{|<user>|<char>/i.test([r.from,r.to].join(' ')))return false;const peer=r.from==='peer'||r.to==='peer';return peer?/\{\{\s*user\s*\}\}|<user>/i.test(r.quote??''):!/\{\{\s*user\s*\}\}|<user>/i.test(r.quote??'')}).map(r=>({...r,action:'record',kind:'configured',actor:'setting',edgeId:''}));
+ const ops=parseNetworkOps(safe,emptyNetwork(),[],{setting:persona,allowSetting:true,maxOps:64});
+ if(safe.length&&!ops.length)throw Error('没有人物关系通过人设原文校验');
+ return evolveNetwork(emptyNetwork(),{id,time,networkOps:ops.map(op=>({...op,evidence:{...op.evidence,sourceId:id}}))});
+}
+// Branch-specific observations (including ended/challenged edges) take
+// precedence. The baseline remains immutable and never receives private data.
+export function mergeRoleSocialNetwork(baseline,branch,{skipPeerIdentity=false}={}){
+ const base=baseline??emptyNetwork(),local=branch??emptyNetwork();
+ const people=new Map(base.people.map(p=>[p.id,{...p,external:true}]));
+ for(const p of local.people)people.set(p.id,p);
+ const edges=new Map(base.edges.filter(e=>!skipPeerIdentity||!((e.from==='self'&&e.to==='peer')||(e.to==='self'&&e.from==='peer'))).map(e=>[e.id,e]));
+ for(const e of local.edges){const old=edges.get(e.id);
+  if(!old){edges.set(e.id,e);continue}
+  if(e.kind==='configured')continue;
+  const evidence=[...(old.evidence??[]),...(e.evidence??[])].filter((p,i,a)=>a.findIndex(q=>q.sourceId===p.sourceId&&q.quote===p.quote&&q.actor===p.actor)===i);
+  edges.set(e.id,{...e,evidence});
  }
  return {people:[...people.values()],edges:[...edges.values()]};
 }
