@@ -48,3 +48,22 @@ test('optional fast feeling fields do not turn into scores or identity mutations
  const d=validateFastDelta({relationship_feeling:'我有些犹豫',relationship_stage:'尚在了解',relationship_delta:[{label:'好感浓度',delta:20,reason:'不应写入'}],confirmed:{stage:'恋人'},event_update:{importance:20}});
  assert.equal(d.relationship_feeling,'我有些犹豫');assert.equal(d.relationship_stage,'尚在了解');assert.equal(d.relationship_delta,undefined);assert.equal(d.confirmed,undefined);
 });
+
+test('explicit mutual confirmation is saved with normal reply and rewinds cleanly',()=>{
+ let h=C.seedRelationship(null,scope,seed);
+ const observed=[{actor:'mask',text:'我们正式成为恋人好吗？'},{actor:'role',text:'好，我们正式成为恋人。'}];
+ h=turn(h,1,{relationship_confirmation:{stage:'恋人',maskQuote:'我们正式成为恋人好吗？',roleQuote:'好，我们正式成为恋人。'}},observed);
+ let r=C.relationshipSummary(S.read(h,scope).state);assert.equal(r.confirmed.stage,'恋人');assert.equal(r.confirmed.origin,'turn');assert.equal(r.development,null);
+ assert.equal(C.prepare(h,scope,'早上好',time(2),2).context.relationships.current.confirmedIdentity,'恋人');
+ assert.equal(C.relationshipSummary(S.read(h,other).state).confirmed,null);
+ h=turn(h,2,{relationship_confirmation:{stage:'已分开',maskQuote:'分手',roleQuote:'不存在的回复'}},[{actor:'mask',text:'分手'},{actor:'role',text:'我没听清楚'}]);
+ assert.equal(C.relationshipSummary(S.read(h,scope).state).confirmed.stage,'恋人');
+ h=C.rewind(h,scope,1);assert.equal(C.relationshipSummary(S.read(h,scope).state).confirmed.stage,'刚认识');
+});
+test('historical explicit agreement can be recovered during existing reflection without overriding more recent identity',()=>{
+ const old={id:'old',time:time(1),source:'chat',observed:[{actor:'mask',text:'我们正式成为恋人好吗？'},{actor:'role',text:'好，我们正式成为恋人。'}]};
+ const plan={sourceEventIds:['new'],events:[{id:'new',time:time(5),source:'chat',observed:[{actor:'mask',text:'早上好'}]}],relationshipEvidence:[old],prior:{}};
+ const proposal={sourceIds:['new'],confirmed:{stage:'恋人',evidence:[{actor:'mask',eventId:'old',quote:'我们正式成为恋人好吗？'},{actor:'role',eventId:'old',quote:'好，我们正式成为恋人。'}]}};
+ const result=parseRelationshipSnapshot(proposal,plan);assert.equal(result.confirmed.stage,'恋人');assert.equal(result.confirmed.time,old.time);
+ assert.equal(parseRelationshipSnapshot(proposal,{...plan,prior:{relationshipSnapshot:{confirmed:{stage:'已分开',time:time(3)}}}}),null);
+});
