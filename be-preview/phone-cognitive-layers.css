@@ -108,3 +108,23 @@ html[data-be-tone="white"] #shell .beCogEditActions button:first-child{color:whi
 #shell > .beCogPage .beCogArchiveDay .beCogReadingEntry > details {color:var(--be-page-muted,#ffffff99);font-size:12px;margin-top:10px}
 #shell > .beCogPage .beCogArchiveDay .beCogReadingEntry > p {line-height:1.8;margin-top:4px!important}
 #shell > .beCogPage .beCogDetailHead {flex-wrap:wrap;justify-content:space-between}
+
+/* Social reader: a quiet, current relationship overview above the archive. */
+#shell .beCogLayers .beCogRelationshipOverview{display:flex;flex-direction:column;gap:10px}
+#shell .beCogLayers .beCogRelationshipOverview h3{margin-bottom:0}
+.beCogRelationshipStage,.beCogRelationshipConfirmed{display:flex;flex-direction:column;gap:5px}
+.beCogRelationshipStage strong{font-size:1.3rem;font-weight:400;line-height:1.4;overflow-wrap:anywhere}
+.beCogRelationshipConfirmed strong{font-weight:400;font-size:1rem}
+#shell .beCogLayers .beCogRelationshipFeeling{font-size:1.02rem;white-space:pre-wrap}
+.beCogRelationshipMetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding:8px 0}
+.beCogRelationshipMetrics>div{display:flex;flex-direction:column;gap:4px}
+.beCogRelationshipMetrics strong{font-size:1.25rem;font-weight:400;font-variant-numeric:tabular-nums}
+.beStartingRelationship{max-height:calc(100dvh - 32px);overflow:auto}
+.beStartingRelationship form{display:grid;gap:12px;padding:12px}
+.beStartingRelationship form label{display:grid;gap:5px}
+.beStartingRelationship form label[hidden]{display:none}
+.beStartingRelationship .beStartingAxis{grid-template-columns:minmax(0,1fr) minmax(66px,90px) 70px;align-items:center}
+.beStartingRelationship .beStartingAxis input{width:100%;min-width:0;box-sizing:border-box}
+.beStartingRelationship select,.beStartingRelationship textarea{width:100%;box-sizing:border-box;font:inherit}
+.beStartingRelationship .beStartingActions{display:flex;gap:10px}
+.beStartingRelationship .beStartingActions button{flex:1}

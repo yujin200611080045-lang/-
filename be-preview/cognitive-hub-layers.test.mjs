@@ -41,3 +41,15 @@ test('default archive is read only; edit saves then displays correction, logs ar
 
  }finally{global.document=savedDoc;global.Option=savedOption;global.setInterval=savedInterval}
 });
+test('social peer overview presents current first-person feeling, stage and identity separately',()=>{
+ const doc=global.document,option=global.Option,interval=global.setInterval;
+ global.document={createElement:tag=>new Element(tag)};
+ global.Option=class extends Element{constructor(name,id){super('option');this.value=id;this.textContent=name}};
+ global.setInterval=()=>0;
+ try{
+  const root=new Element('section'),scope={roleId:'r',maskId:'m',branchId:'b'},selected={roleId:'r',maskId:'m',module:'social',layer:'display',peer:{type:'mask',id:'m'}};
+  const hub=core.seedRelationship(null,scope,{id:'seed',time:'2026-12-16T00:00:00Z',stage:'普通朋友',values:{familiarity:25,trust:40,affection:60},feeling:'我和她相处很放松。'});
+  mountCognitiveHub(root,{roles:[{id:'r',name:'角色',prompt:'设定'}],masks:[{id:'m',name:'面具'}],selected,scopeFor:()=>scope,read:()=>hub,legacy:()=>[],pending:()=>0,reflectionStatus:()=>null});
+  const t=content(root);assert.ok(t.includes('我觉得我们的关系'));assert.ok(t.includes('已确认的关系身份'));assert.ok(t.includes('普通朋友'));assert.ok(t.includes('我和她相处很放松。'));assert.ok(t.includes('好感浓度'));assert.ok(t.includes('60'));
+ }finally{global.document=doc;global.Option=option;global.setInterval=interval}
+});

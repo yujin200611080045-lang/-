@@ -1,0 +1,73 @@
+// The configured starting point, current private feeling and mutually confirmed
+// identity are distinct. An emotional score never decides a relationship identity.
+export const relationshipStages=['未设定','陌生人','刚认识','普通朋友','亲近的朋友','暧昧中','恋人','伴侣','家人','已分开','其他'];
+export const relationshipAxes=[
+ {key:'familiarity',label:'熟悉程度',aliases:['熟悉程度','熟悉度'],min:0,max:100},
+ {key:'trust',label:'信任',aliases:['信任','信任度'],min:-100,max:100},
+ {key:'affection',label:'好感浓度',aliases:['好感浓度','好感','好感度'],min:-100,max:100},
+];
+const clean=(v,max=240)=>typeof v==='string'?v.trim().slice(0,max):'';
+export function normalizeRelationshipSeed(input){
+ if(!input||!relationshipStages.includes(input.stage)||!clean(input.id,100)||!Number.isFinite(Date.parse(input.time)))throw Error('起始关系设置无效');
+ const values={};
+ for(const axis of relationshipAxes){
+  const v=input.values?.[axis.key];if(typeof v!=='number'||!Number.isFinite(v)||v<axis.min||v>axis.max)throw Error(axis.label+'超出范围');
+  values[axis.key]=Math.round(v);
+ }
+ const custom=clean(input.custom,32);if(input.stage==='其他'&&!custom)throw Error('请填写起始关系');
+ return {id:input.id,time:input.time,stage:input.stage,custom,values,feeling:clean(input.feeling)};
+}
+export function seedRelationshipState(state,seed){
+ if(!seed)return state;
+ // During initial establishment only, the player's explicitly entered values
+ // win over guessed values on these three axes. Preserve all other dimensions.
+ const defined=new Set(relationshipAxes.flatMap(axis=>axis.aliases));
+ const relationships=[...state.relationships.filter(r=>!defined.has(r.label)),
+  ...relationshipAxes.map(axis=>({label:axis.label,value:seed.values[axis.key],kind:'subjective',eventId:seed.id,reason:'玩家设定的起始值'}))];
+ return {...state,relationships,relationshipSnapshot:{
+  ...(seed.feeling?{feeling:seed.feeling,feelingTime:seed.time,feelingEventId:seed.id,feelingOrigin:'seed'}:{}),
+  ...(seed.stage!=='未设定'?{confirmed:{stage:seed.stage==='其他'?seed.custom:seed.stage,time:seed.time,origin:'seed'}}:{})
+ },updatedAt:state.updatedAt??seed.time};
+}
+export function parseRelationshipStage(value){return clean(value,40)||null;}
+export function parseRelationshipFeeling(value){
+ const feeling=clean(value,240);return feeling||null;
+}
+export function parseRelationshipSnapshot(value,plan){
+ if(!value||plan.reviewOnly||plan.otherOnly)return null;
+ const allowed=new Set(plan.sourceEventIds??[]),events=(plan.events??[]).filter(e=>allowed.has(e.id)&&['chat','offline'].includes(e.source));
+ const sourceIds=Array.isArray(value.sourceIds)?[...new Set(value.sourceIds)]:[];
+ if(!sourceIds.length||!sourceIds.every(id=>events.some(e=>e.id===id)))return null;
+ const feeling=parseRelationshipFeeling(value.feeling),perceivedStage=clean(value.perceivedStage,40);
+ const confirmed=value.confirmed;let accepted=null;
+ // Quotes must be actual participant expressions, from this batch, and not
+ // merely the model's appraisal. The model assesses explicit mutual agreement.
+ if(confirmed&&relationshipStages.includes(confirmed.stage)&&!['未设定','其他','暧昧中','陌生人','刚认识'].includes(confirmed.stage)){
+  const proofs=['mask','role'].map(actor=>{
+   const p=Array.isArray(confirmed.evidence)?confirmed.evidence.find(r=>r?.actor===actor):null,quote=clean(p?.quote,200);
+   return quote&&sourceIds.includes(p.eventId)&&events.some(e=>e.id===p.eventId&&e.observed?.some(o=>o.actor===actor&&o.text.includes(quote)))?{actor,eventId:p.eventId,quote}:null;
+  });
+  if(proofs.every(Boolean))accepted={stage:confirmed.stage,evidence:proofs,origin:'reflection'};
+ }
+ if(!feeling&&!perceivedStage&&!accepted)return null;
+ const time=events.filter(e=>sourceIds.includes(e.id)).map(e=>e.time).sort().at(-1);
+ return {feeling,perceivedStage,confirmed:accepted,sourceIds,time};
+}
+export function evolveRelationshipSnapshot(state,event){
+ const previous=state.relationshipSnapshot??{},r=event.relationshipSnapshot;
+ const next={...previous};
+ if(event.relationshipFeeling&&(!previous.feelingTime||Date.parse(event.time)>=Date.parse(previous.feelingTime))){
+  Object.assign(next,{feeling:event.relationshipFeeling,feelingTime:event.time,feelingEventId:event.id,feelingOrigin:'turn'});
+ }
+ if(event.relationshipStage&&(!previous.stageTime||Date.parse(event.time)>=Date.parse(previous.stageTime)))Object.assign(next,{perceivedStage:event.relationshipStage,stageTime:event.time,stageEventId:event.id});
+ if(r){
+  if(r.feeling&&(!previous.feelingTime||Date.parse(r.time)>=Date.parse(previous.feelingTime)))Object.assign(next,{feeling:r.feeling,feelingTime:r.time,feelingEventId:event.id,feelingOrigin:'reflection'});
+  if(r.perceivedStage&&(!previous.stageTime||Date.parse(r.time)>=Date.parse(previous.stageTime)))Object.assign(next,{perceivedStage:r.perceivedStage,stageTime:r.time,stageEventId:event.id});
+  if(r.confirmed&&(!previous.confirmed?.time||Date.parse(r.time)>=Date.parse(previous.confirmed.time)))next.confirmed={...r.confirmed,time:r.time,eventId:event.id};
+ }
+ return Object.keys(next).length?next:null;
+}
+export function relationshipSummary(state){
+ const snapshot=state?.relationshipSnapshot??{};
+ return {feeling:snapshot.feeling??'',feelingTime:snapshot.feelingTime,feelingOrigin:snapshot.feelingOrigin,perceivedStage:snapshot.perceivedStage??'',stageTime:snapshot.stageTime,confirmed:snapshot.confirmed??null,axes:relationshipAxes.map(axis=>({...axis,value:(state?.relationships??[]).find(r=>axis.aliases.includes(r.label))?.value}))};
+}
