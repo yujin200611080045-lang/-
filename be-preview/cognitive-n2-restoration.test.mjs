@@ -178,3 +178,11 @@ assert.deepEqual(recordMotivationIntentions([],{id:'1',behaviorDecision:planned,
 assert.deepEqual(parseBehaviorFeedback([{sourceEventId:'1',assessment:'aligned',observation:'符合',quote:'你好'}],[{id:'1',behaviorDecision:planned,observed:[{actor:'role',text:'你好'}]}]),[]);
 assert.match(lab,/api\.behaviorMessages\(prepared\.context,msg,recent,\{advisoryOnly:true\}\)/);
 console.log('PASS: exact revised Chinese N2 in all eight online assembly combinations; full persona and ordered language across both formats, layouts and cognitive states; final request and retry; latest language on rebuild');
+
+// Lightweight advisory routing: never bypass complex, historical or unresolved input.
+for(const q of ['早安','哈哈哈','嗯','hello'])assert.equal(C.skipAdvisoryForChat(q,C.contextBudget(q),{}),true);
+for(const q of ['你还记得吗','我不愿意','刚才是在开玩笑','我很难过'])assert.equal(C.skipAdvisoryForChat(q,C.contextBudget(q),{}),false);
+assert.equal(C.skipAdvisoryForChat('早安',C.contextBudget('早安'),{memory:[{}]}),false);
+assert.equal(C.skipAdvisoryForChat('早安',C.contextBudget('早安'),{unresolved:[{}]}),false);
+assert.equal(C.skipAdvisoryForChat('早安',C.contextBudget('早安'),{explicitSignals:[{kind:'boundary'}]}),false);
+assert.doesNotMatch(lab,/budgetProfile=modern\?window\.__beCognitive/);
