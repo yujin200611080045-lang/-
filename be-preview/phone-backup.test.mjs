@@ -42,3 +42,13 @@ test('production boot never invokes personal cleanup; historical research requir
  assert.match(html,/if\(!manual\|\|!beDeveloperMode\(\)\)return/);
  assert.match(boot,/await restoreArchives\(data.archives,auxName\);\s*await enqueue\(current=>\(\{\.\.\.current,raw,dirty:true\}\),\{backup:true\}\)/);
 });
+
+test('portable backup removes known secrets and credential fields from packed data and archives',async()=>{
+ const secret='custom-secret-123456';
+ const raw=JSON.stringify({format:'be-pool-v1',data:{...main,presets:[{id:'p1',url:'https://example.test',savedKey:secret,rememberKey:true}],history:[{raw:{$bePoolRefV1:0}}]},pool:[{text:'error '+secret,authorization:'Bearer abcdefghijk',note:'preserve me'}]});
+ const backup=await createBackup({accountId:'A',main:raw,archives:{'be-dia-trace':[{id:1,text:secret}]}});
+ assert.ok(!backup.includes(secret));assert.ok(!backup.includes('abcdefghijk'));
+ const restored=JSON.parse((await readBackup(backup,'A')).main);
+ assert.equal(restored.pool[0].note,'preserve me');assert.equal(restored.pool[0].text,'error [已移除]');assert.equal(restored.data.history[0].raw.$bePoolRefV1,0);
+ assert.equal(JSON.parse(portableMain(JSON.stringify(restored),raw)).data.presets[0].savedKey,secret);
+});

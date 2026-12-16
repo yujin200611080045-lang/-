@@ -97,3 +97,14 @@ test('scoped background work waits only for its own readiness, not unrelated for
  assert.equal(await s.run(async()=>42,{background:true,taskScope:'reflect:b'}),42);
  assert.deepEqual(ready,[true]);g.resolve();await chat;
 });
+
+test('explicit cancellation never retries an automatic task even if retryOnPreempt is set',async()=>{
+ const s=createModelTasks();let tries=0;
+ const p=s.run(async signal=>{tries++;if(tries===1)await interrupted(signal);return 1},{background:true,automatic:true,retryOnPreempt:true});
+ const rejected=assert.rejects(p,{code:'BE_TASK_DEFERRED'});await turn();s.cancelAutomatic('cancel');await rejected;await turn();assert.equal(tries,1);assert.equal(s.active(),false);
+});
+test('a cancelled request cannot resolve successfully if its implementation ignores abort',async()=>{
+ const s=createModelTasks(),g=gate(),ctrl=new AbortController();
+ const p=s.run(async()=>{await g.promise;return 'stale'},{signal:ctrl.signal});
+ const rejected=assert.rejects(p);await turn();ctrl.abort();g.resolve();await rejected;
+});

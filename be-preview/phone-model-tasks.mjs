@@ -16,28 +16,28 @@ export function createModelTasks({backgroundReady=()=>true,visible=()=>true,setT
  function cancelAutomatic(reason='后台自动任务已暂停',keepHidden=false,{legacyOnly=false}={}){
   const cancel=job=>job.automatic&&!(keepHidden&&job.allowHidden)&&(!legacyOnly||!job.scope);
   for(const job of [...queue])if(cancel(job)){queue=queue.filter(x=>x!==job);settle(job,false,taskDeferred(reason))}
-  for(const job of active)if(cancel(job))job.controller.abort(taskDeferred(reason));
+  for(const job of active)if(cancel(job)){job.cancelled=true;job.controller.abort(taskDeferred(reason))}
   schedule();
  }
  function interruptForForeground(){
   cancelAutomatic('用户操作优先，独占自动任务已暂停',false,{legacyOnly:true});
-  for(const job of active)if(!job.scope&&job.retryOnPreempt&&!job.controller.signal.aborted)job.controller.abort(taskDeferred('用户操作优先，后台任务稍后继续'));
+  for(const job of active)if(!job.scope&&job.background&&job.retryOnPreempt&&!job.controller.signal.aborted){job.preempted=true;job.controller.abort(taskDeferred('用户操作优先，后台任务稍后继续'))}
  }
  function start(i){
-  const job=queue.splice(i,1)[0];active.add(job);job.controller=new AbortController();
+  const job=queue.splice(i,1)[0];active.add(job);job.preempted=false;job.controller=new AbortController();
   if(job.signal?.aborted)job.controller.abort(job.signal.reason);
   Promise.resolve().then(()=>{
    if(job.controller.signal.aborted)throw job.controller.signal.reason??Error('请求已取消');
    return job.fn(job.controller.signal);
   }).then(value=>{
    const reason=job.controller.signal.reason;active.delete(job);
-   if(job.signal?.aborted||(job.automatic&&reason?.code==='BE_TASK_DEFERRED'))settle(job,false,reason??Error('请求已取消'));
+   if(job.signal?.aborted||job.cancelled||job.controller.signal.aborted)settle(job,false,reason??Error('请求已取消'));
    else settle(job,true,value);
    schedule();
   },error=>{
    const reason=job.controller.signal.reason;active.delete(job);
-   if(reason?.code==='BE_TASK_DEFERRED'&&job.retryOnPreempt&&job.retries===0&&!job.signal?.aborted){job.retries++;queue.push(job)}
-   else settle(job,false,reason?.code==='BE_TASK_DEFERRED'?reason:error);
+   if(reason?.code==='BE_TASK_DEFERRED'&&job.preempted&&!job.cancelled&&job.retryOnPreempt&&job.retries===0&&!job.signal?.aborted){job.retries++;queue.push(job)}
+   else settle(job,false,job.signal?.aborted?job.signal.reason??error:reason?.code==='BE_TASK_DEFERRED'?reason:error);
    schedule();
   });
  }

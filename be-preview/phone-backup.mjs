@@ -33,15 +33,17 @@ export function validateMain(raw){
  if(value.format==='be-pool-v1'&&!Array.isArray(value.pool))fail('存档索引损坏');
  visit(data);return value;
 }
-export function portableMain(raw,deviceRaw){
- const value=validateMain(raw),data=root(value);
+export function portableMain(raw,deviceRaw,secrets=[]){
+ const original=validateMain(raw),source=root(original);
+ const known=[...secrets,...source.presets.map(p=>p.savedKey)].filter(x=>typeof x==='string'&&x.length>=8);
+ const value=stripExportCredentials(original,known),data=root(value);
  const old=deviceRaw?root(validateMain(deviceRaw)):null;
  for(const p of data.presets){
   delete p.savedKey;delete p.rememberKey;
   const prior=old?.presets.find(r=>r.id===p.id&&r.url===p.url);
   if(prior?.rememberKey&&prior.savedKey){p.savedKey=prior.savedKey;p.rememberKey=true}
  }
- return JSON.stringify(value);
+ const result=JSON.stringify(value);validateMain(result);return result;
 }
 function cleanArchive(name,rows,secrets=[]){
  const spec=own(archiveStores,name)?archiveStores[name]:null;
@@ -60,8 +62,9 @@ async function digest(s){
 }
 export async function createBackup({accountId,main,archives={},secrets=[],createdAt=new Date().toISOString()}){
  if(typeof accountId!=='string'||!accountId)fail('账号标识缺失');
- const cleanMain=portableMain(main);
- const payload={accountId,createdAt,main:cleanMain,archives:Object.fromEntries(Object.keys(archiveStores).map(n=>[n,cleanArchive(n,archives[n]??[],secrets)]))};
+ const known=[...secrets,...root(validateMain(main)).presets.map(p=>p.savedKey)].filter(x=>typeof x==='string'&&x.length>=8);
+ const cleanMain=portableMain(main,undefined,known);
+ const payload={accountId,createdAt,main:cleanMain,archives:Object.fromEntries(Object.keys(archiveStores).map(n=>[n,cleanArchive(n,archives[n]??[],known)]))};
  const body=JSON.stringify(payload);if(body.length>backupLimit)fail('备份过大，请先使用主存档备份');
  const result=JSON.stringify({format:backupFormat,checksum:await digest(body),payload});
  if(new TextEncoder().encode(result).byteLength>backupLimit)fail('备份超过128MB，请先使用主存档备份');
