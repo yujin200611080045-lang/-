@@ -102,7 +102,14 @@ export function evolveLifeSocial(previous,operations,source,time){
  }
  return people.length?{people,encounters}:previous;
 }
-export function lifeSocialContext(social,when,{full=false}={}){
+// Recall is a bounded read-only projection, not a relationship score.
+const recallText=v=>typeof v==='string'?v.toLocaleLowerCase().replace(/[\p{P}\p{S}\s]+/gu,' '):'';
+function recallTokens(v){
+ const s=recallText(v),out=new Set(s.match(/[a-z0-9]{3,}/g)??[]);
+ for(const run of s.match(/\p{Script=Han}+/gu)??[])for(let i=0;i+1<run.length;i++)out.add(run.slice(i,i+2));
+ return out;
+}
+export function lifeSocialContext(social,when,{full=false,query='',activity='',plans=[]}={}){
  if(!social?.people?.length)return undefined;
  const now=Date.parse(when),encounters=(social.encounters??[]).filter(e=>Date.parse(e.time)<=now),latest=new Map(),impressions=new Map();
  for(const e of encounters){
@@ -111,16 +118,32 @@ export function lifeSocialContext(social,when,{full=false}={}){
  }
  const people=social.people.filter(p=>Date.parse(p.firstMetAt)<=now&&latest.has(p.id)).map(p=>({id:p.id,name:p.name,context:p.context,firstMetAt:p.firstMetAt,lastMetAt:latest.get(p.id).time,...(impressions.has(p.id)?{impression:impressions.get(p.id).impression}:{}),provenance:'role-fiction'})).sort((a,b)=>Date.parse(b.lastMetAt)-Date.parse(a.lastMetAt));
  if(!people.length)return undefined;
- const selected=full?people:people.slice(0,12),ids=new Set(selected.map(p=>p.id));
- return {people:selected,encounters:full?encounters:encounters.filter(e=>ids.has(e.personId)).slice(-6)};
+ if(full)return {people,encounters};
+ const q=recallText(query),active=recallText([activity,...plans].filter(Boolean).join(' ')),qt=recallTokens(q),at=recallTokens(active);
+ const overlap=(s,t)=>{let n=0;for(const token of recallTokens(s))if(t.has(token))n++;return Math.min(n,12)};
+ const nameMatch=p=>{const name=recallText(p.name).trim();return name.length>=2&&q.includes(name)};
+ const evidence=new Map(),byPerson=new Map();
+ for(const e of encounters){
+  const score=overlap([e.text,e.impression].filter(Boolean).join(' '),qt)*3+overlap(e.text,at);
+  const old=evidence.get(e.personId);
+  if(score>0&&(!old||score>old.score||score===old.score&&Date.parse(e.time)>Date.parse(old.row.time)))evidence.set(e.personId,{score,row:e});
+  const last=byPerson.get(e.personId);if(!last||Date.parse(e.time)>=Date.parse(last.time))byPerson.set(e.personId,e);
+ }
+ const ranked=people.map((p,i)=>({p,i,score:(nameMatch(p)?100:0)+overlap([p.context,p.impression].filter(Boolean).join(' '),qt)*4+overlap(p.context,at)*2+(evidence.get(p.id)?.score??0)})).filter(r=>r.score>0).sort((a,b)=>b.score-a.score||a.i-b.i);
+ // Up to eight context-relevant people, remaining places for recent continuity.
+ const selected=[...new Map([...ranked.slice(0,8).map(r=>r.p),...people].map(p=>[p.id,p])).values()].slice(0,12),ids=new Set(selected.map(p=>p.id));
+ const relevant=ranked.filter(r=>ids.has(r.p.id)).slice(0,4).map(r=>evidence.get(r.p.id)?.row??byPerson.get(r.p.id)).filter(Boolean);
+ const recent=encounters.filter(e=>ids.has(e.personId)).slice().sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
+ const recalled=[...new Map([...relevant,...recent].map(e=>[e.id,e])).values()].slice(0,6).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+ return {people:selected,encounters:recalled};
 }
-export function lifeContext(life,when,{full=false}={}){
+export function lifeContext(life,when,{full=false,query=''}={}){
  if(!life)return {};
  const now=Date.parse(when),visible=t=>Date.parse(t)<=now,overdue=t=>t&&Date.parse(t)<=now;
  const activity=life.activity&&visible(life.activity.updatedAt)?life.activity:null;
  const plans=life.plans.filter(p=>visible(p.updatedAt)&&(full||p.status==='planned'));
  const events=life.events.filter(e=>visible(e.time)).slice(full?-24:-3);
- const social=lifeSocialContext(life.social,when,{full});
+ const social=lifeSocialContext(life.social,when,{full,query,activity:activity?.status==='active'?activity.name:'',plans:plans.filter(p=>p.status==='planned').map(p=>p.text)});
  return {
   ...(social?{social}:{}),
   ...(activity?{activity:{...activity,...(activity.status==='active'&&overdue(activity.expectedEnd)?{timing:'awaiting-confirmation'}:{})}}:{}),
