@@ -108,3 +108,23 @@ test('a cancelled request cannot resolve successfully if its implementation igno
  const p=s.run(async()=>{await g.promise;return 'stale'},{signal:ctrl.signal});
  const rejected=assert.rejects(p);await turn();ctrl.abort();g.resolve();await rejected;
 });
+
+test('role network requests keep a five-minute fetch deadline and report local timeout separately from interrupted connection',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const start=html.indexOf('async function requestDirect('),end=html.indexOf('\nconst schema=',start);
+ assert.ok(start>=0&&end>start);
+ const code=html.slice(start,end),logs=[],messages=[],order=[];let wait,fire,count=0,mode='timeout';
+ const deps={
+  keys:{},usageFor:()=>logs,save:async()=>{order.push('save')},showGeneration:()=>{},requestLabel:x=>x,
+  finishGeneration:(_state,detail)=>messages.push(detail),styleLabRequestBody:()=>({}),styleLabUsage:()=>({}),setTimeout:(fn,ms)=>{order.push('timer');wait=ms;fire=fn;return 1},clearTimeout:()=>{},
+  fetch:async()=>{count++;if(mode==='timeout')fire();if(mode!=='success')throw new DOMException('Fetch is aborted','AbortError');return {ok:true,json:async()=>({choices:[{message:{content:'{"social_edges":[]}'},finish_reason:'stop'}]})}}
+ };
+ const call=new Function(...Object.keys(deps),code+';return requestDirect')(...Object.values(deps)),preset={id:'p',url:'https://example.com',model:'test'},metrics={};
+ await assert.rejects(()=>call(preset,[],'cognitive-role-foundation',1,null,{metrics}),e=>e.code==='BE_REQUEST_TIMEOUT'&&e.message.includes('5 分钟'));
+ assert.equal(wait,300000);assert.deepEqual(order.slice(0,2),['save','timer']);assert.equal(count,1);assert.equal(metrics.apiCalls,1);
+ mode='abort';await assert.rejects(()=>call(preset,[],'cognitive-role-foundation',1,null,{}),e=>e.code==='BE_REQUEST_INTERRUPTED');
+ assert.equal(logs.at(-1).failureKind,'BE_REQUEST_INTERRUPTED');
+ mode='success';assert.equal(await call(preset,[],'cognitive-role-foundation',1,null,{}),'{"social_edges":[]}');
+ assert.equal(count,3);
+});
