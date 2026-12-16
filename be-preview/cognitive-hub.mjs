@@ -1,12 +1,12 @@
-import {networkView,mergeRoleSocialNetwork} from './cognitive-social-network.mjs?v=3';
-import {mountRelationshipNetwork} from './cognitive-network-view.mjs?v=2';
+import {networkView,mergeRoleSocialNetwork} from './cognitive-social-network.mjs?v=4';
+import {mountRelationshipNetwork} from './cognitive-network-view.mjs?v=3';
 import {archiveVoiceKey,archiveVoiceText,archiveVoiceEntries} from './cognitive-archive-voice.mjs?v=1';
 import {archiveChronology,archiveFormatter,groupArchiveRows,socialArchiveGroups,growthRecords,peerRecords,linkedSocialPeerGroups} from './cognitive-archive-view.mjs?v=3';
 import {eventMemoryCandidates} from './cognitive-memory.mjs?v=9';
 import {lifeContext} from './cognitive-life.mjs?v=5';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=77';
+import {CognitiveCore} from './cognitive-core.mjs?v=78';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -270,10 +270,29 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    }
    const peers=socialArchiveGroups(records),linkedPeers=linkedSocialPeerGroups(lastSocial,role.id),lifeSocial=lifeContext(view.state.personalLife,new Date().toISOString(),{full:true}).social;
    const lifePeers=lifeSocial?.people??[];
+   const graph=networkView(mergeRoleSocialNetwork(view.roleFoundation?.socialNetwork,view.state.socialNetwork,{skipPeerIdentity:!!(view.state.relationshipSnapshot?.confirmed||role.initialRelationships?.[mask.id])}),{role,mask,named:peers,life:lifePeers,linked:linkedPeers,relationship:CognitiveCore.relationshipSummary(view.state),initialRelationship:role.initialRelationships?.[mask.id]});
+   const phoneThreads=CognitiveCore.phoneSocialThreads(hub,scope);
+   const personArchive=p=>{
+    const edges=graph.edges.filter(e=>e.from===p.id||e.to===p.id),rows=[],seen=new Set();
+    const named=peers.find(x=>x.name===(p.archive??(p.kind==='named'?p.detail:null)));
+    if(named)rows.push(...readingRows(named.records,view));
+    for(const t of phoneThreads.filter(t=>t.personId===p.id))for(const m of t.messages)rows.push({text:(m.sender==='role'?'我':t.name)+'：'+m.text,time:m.time,meta:'查手机 · 已保存的社交消息'});
+    for(const e of (lifeSocial?.encounters??[]).filter(e=>e.personId===(p.lifeId??(p.kind==='life'?p.detail:null))))rows.push({text:e.text,time:e.time,meta:'自主生活',details:e.impression?['当时的认识：'+e.impression]:[]});
+    for(const e of edges)for(const proof of e.evidence??[]){const key=proof.sourceId+'|'+proof.quote;if(!proof.quote||seen.has(key))continue;seen.add(key);
+     if(proof.actor==='phone'&&phoneThreads.some(t=>t.personId===p.id&&t.messages.some(m=>m.eventId===proof.sourceId)))continue;
+     rows.push({text:proof.quote,time:proof.time??e.updatedAt,meta:proof.actor==='setting'?'原始人设':proof.actor==='phone'?'查手机 · 关系依据':proof.actor==='life'?'自主生活':proof.actor==='role'?'角色聊天中分享':'聊天中获知',title:e.label,details:e.note&&e.note!==proof.quote?[e.note]:[]});
+    }
+    const active=new Set((view.history??[]).filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
+    if(p.name.length>1&&graph.nodes.filter(n=>n.name===p.name).length===1)for(const event of view.events??[]){if(!active.has(event.id)||event.source==='inspectphone')continue;for(const o of event.observed??[]){if(o.actor!=='role'||!o.text?.includes(p.name)||rows.some(r=>r.text===o.text&&r.time===event.time))continue;rows.push({text:o.text,time:event.time,meta:'角色聊天中分享'});}}
+    const current=edges.filter(e=>e.status!=='ended'),top=block(p.name,[...(p.context?[node('small',p.context)]:[]),...current.map(e=>{const other=graph.nodes.find(n=>n.id===(e.from===p.id?e.to:e.from));return node('p',(other?.name??'其他人物')+' · '+e.label+(e.status==='contested'?'（待核实）':''))})]);
+    const linked=p.kind==='linked'?linkedPeers.find(x=>x.key===p.detail):null;
+    return [top,archiveList('认识与经历',rows,archiveFormatter(role.timeZone),{searchable:true,emptyText:'已有人物档案，尚无查手机、聊天分享或自主生活记录。'}),...(linked?[linkedPersonArchive(linked,role)]:[])];
+   };
    if(selected.peer){
     const bar=node('div',null,'beCogDetailHead');bar.append(button('‹ 社交',()=>navigate('display','social')));
     if(previewArchiveVoice&&selected.peer.type!=='linked')bar.append(button('整理旧记录表达',()=>navigate('edit','voice')));
     const peer=selected.peer;
+    if(peer.type==='graph'){const person=graph.nodes.find(n=>n.id===peer.id);root.replaceChildren(head,tabs,bar,...(person?personArchive(person):[block('暂无档案',empty)]));return}
     const item=peer.type==='named'?peers.find(x=>x.name===peer.id):peer.type==='linked'?linkedPeers.find(g=>g.key===peer.id||g.rooms.some(r=>r.sourceKey===peer.id)):peer.type==='life'?lifePeers.find(p=>p.id===peer.id):null;
     const section=peer.type==='mask'?peerArchive(view,role,mask,records,summaries):peer.type==='named'&&item?archiveList('我对 '+item.name+' 的认识与经历',readingRows(item.records,view),archiveFormatter(role.timeZone),{searchable:true}):peer.type==='linked'&&item?linkedPersonArchive(item,role):peer.type==='life'&&item?archiveList('我与 '+item.name+' · 模拟社交经历',(lifeSocial.encounters??[]).filter(e=>e.personId===item.id).map(e=>({text:e.text,time:e.time,meta:'角色自主生活 · 虚构经历',details:e.impression?['当时的认识：'+e.impression]:[]})),archiveFormatter(role.timeZone),{searchable:true}):block('暂无档案',empty);
     root.replaceChildren(head,tabs,bar,...(peer.type==='mask'?[relationshipOverview(view,role,mask)]:peer.type==='life'&&item?[block('我对 '+item.name+' 的认识',[node('p',item.context),node('p',item.impression||'尚未形成明确印象'),node('small','角色自主生活 · 虚构人物 · 当前经历分支')])]:[]),section);return;
@@ -283,13 +302,10 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    for(const m of (locked?[mask]:masks)){
     const target=scopeFor(role,m),branch=hub?.branches?.[JSON.stringify([target.roleId,target.maskId,target.branchId])];
     if(m.id!==mask.id&&!branch?.history?.length&&!branch?.initialization&&!branch?.relationshipSeed&&!readMemoryVersion(target)?.length)continue;
-    addPeer(m.name,(branch?.state?.relationshipSnapshot?.confirmed?.stage||CognitiveCore.relationshipPhases.find(p=>p.id===branch?.state?.relationshipSnapshot?.development?.phase&&p.id!=='unknown')?.label||'私密交流')+' · '+(branch?.state?.updatedAt?archiveFormatter(role.timeZone).day(branch.state.updatedAt):'尚未形成认知'),()=>{selected.maskId=m.id;selected.peer={type:'mask',id:m.id};paint()},m);
+    addPeer(m.name,(graph.edges.find(e=>e.from==='self'&&e.to==='peer')?.label||'联系人')+' · '+(branch?.state?.updatedAt?archiveFormatter(role.timeZone).day(branch.state.updatedAt):'尚未形成认知'),()=>{selected.maskId=m.id;selected.peer={type:'mask',id:m.id};paint()},m);
    }
-   for(const r of peers)addPeer(r.name,'本分支涉及的人物 · '+r.records.length+' 条经历',()=>{selected.peer={type:'named',id:r.name};paint()});
-   for(const r of linkedPeers)addPeer(r.peerName||'交谈对象','联机 · '+r.rooms.length+' 个会话 · '+(r.updatedAt?archiveFormatter(role.timeZone).day(r.updatedAt):'独立会话'),()=>{selected.peer={type:'linked',id:r.key};paint()});
-   for(const r of lifePeers)addPeer(r.name,'自主生活 · '+r.context+' · '+archiveFormatter(role.timeZone).day(r.lastMetAt),()=>{selected.peer={type:'life',id:r.id};paint()});
-   const graph=networkView(mergeRoleSocialNetwork(view.roleFoundation?.socialNetwork,view.state.socialNetwork,{skipPeerIdentity:!!(view.state.relationshipSnapshot?.confirmed||role.initialRelationships?.[mask.id])}),{role,mask,named:peers,life:lifePeers,linked:linkedPeers,relationship:CognitiveCore.relationshipSummary(view.state),initialRelationship:role.initialRelationships?.[mask.id]});
-   const network=mountRelationshipNetwork(graph,{avatarFor:n=>n.id==='self'?avatarFor(role):n.id==='peer'?avatarFor(mask):null,onPerson:n=>{if(n.kind==='mask'){selected.peer={type:'mask',id:mask.id};paint()}else if(n.archive||n.kind==='named'){selected.peer={type:'named',id:n.archive??n.detail};paint()}else if(['life','linked'].includes(n.kind)){selected.peer={type:n.kind,id:n.detail};paint()}}});
+   for(const p of graph.nodes.filter(n=>n.id!=='self'&&n.id!=='peer')){const e=graph.edges.find(e=>e.status!=='ended'&&((e.from==='self'&&e.to===p.id)||(e.to==='self'&&e.from===p.id)));const thread=phoneThreads.find(t=>t.personId===p.id);addPeer(p.name,[e?.label??p.context??'人物档案',thread?'查手机 · '+thread.messages.length+' 条消息':p.lifeId?'自主生活':p.archive?'聊天经历':p.kind==='linked'?'联机':'原始关系'].filter(Boolean).join(' · '),()=>{selected.peer={type:'graph',id:p.id};paint()})}
+   const network=mountRelationshipNetwork(graph,{avatarFor:n=>n.id==='self'?avatarFor(role):n.id==='peer'?avatarFor(mask):null,onPerson:n=>{if(n.kind==='mask'){selected.peer={type:'mask',id:mask.id};paint()}else {selected.peer={type:'graph',id:n.id};paint()}}});
    const seedStatus=statusLine(),seedTools=node('div',null,'beCogMaskLine');const ready=!!view.roleFoundation?.socialNetwork;
    if(ready)seedTools.append(node('span','人设关系 · '+view.roleFoundation.socialNetwork.edges.length+' 条联系'));else if(initializeRoleFoundation&&role.prompt?.trim()){seedTools.className='beCogDetailHead';seedTools.append(button('提取人设关系',()=>action(()=>initializeRoleFoundation(scope,{networkOnly:true}),seedStatus)))}
    root.replaceChildren(head,tabs,...(locked?[]:[hero]),...(seedTools.children.length?[seedTools,seedStatus]:[]),network,block('人物档案', [list]),...(openSocial&&linkedPeers.length?[button('管理联机认知',()=>openSocial(role.id))]:[]));return;
