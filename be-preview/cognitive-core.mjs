@@ -1,4 +1,4 @@
-import {emptyNetwork,networkContext,mergeRoleSocialNetwork,networkRule,networkSeedRule,normalizeNetworkOps,parseNetworkOps,evolveNetwork,networkWithLife} from './cognitive-social-network.mjs?v=2';
+import {emptyNetwork,networkContext,mergeRoleSocialNetwork,networkRule,networkSeedRule,normalizeNetworkOps,parseNetworkOps,evolveNetwork,networkWithLife} from './cognitive-social-network.mjs?v=3';
 import {relationshipPhases,relationshipDirections,relationshipDevelopmentRule,parseRelationshipDevelopment,developmentContext} from './cognitive-relationship-development.mjs?v=1';
 import {relationshipStages,relationshipAxes,normalizeRelationshipSeed,seedRelationshipState,parseRelationshipFeeling,parseRelationshipStage,parseRelationshipSnapshot,evolveRelationshipSnapshot,relationshipSummary,normalizeTurnConfirmation,turnRelationshipSnapshot} from './cognitive-relationship.mjs?v=3';
 import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
@@ -7,7 +7,7 @@ import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from '.
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
-import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=5';
+import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=6';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
 import {rankMemory,directMemory,memoryCard,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey} from './cognitive-memory.mjs?v=12';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';

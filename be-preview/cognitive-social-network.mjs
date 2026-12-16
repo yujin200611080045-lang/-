@@ -65,7 +65,7 @@ export function evolveNetwork(graph,event){
 // only select literal names/identifiers and quotations from the saved persona.
 export function roleNetworkFromSetting(persona,raw,time,id){
  if(!Array.isArray(raw))throw Error('人设关系提取结果缺少人物关系数组');
- const safe=raw.filter(r=>{if(!r||/\{\{|<user>|<char>/i.test([r.from,r.to].join(' ')))return false;const peer=r.from==='peer'||r.to==='peer';return peer?/\{\{\s*user\s*\}\}|<user>/i.test(r.quote??''):!/\{\{\s*user\s*\}\}|<user>/i.test(r.quote??'')}).map(r=>({...r,action:'record',kind:'configured',actor:'setting',edgeId:''}));
+ const safe=raw.map(r=>Array.isArray(r)?{from:r[0],to:r[1],type:r[2],label:r[3],quote:r[4],fromContext:r[5],toContext:r[6]}:r).filter(r=>{if(!r||/\{\{|<user>|<char>/i.test([r.from,r.to].join(' ')))return false;const peer=r.from==='peer'||r.to==='peer';return peer?/\{\{\s*user\s*\}\}|<user>/i.test(r.quote??''):!/\{\{\s*user\s*\}\}|<user>/i.test(r.quote??'')}).map(r=>({...r,note:clip(r.note,300)||clip(r.quote,300),action:'record',kind:'configured',actor:'setting',edgeId:''}));
  const ops=parseNetworkOps(safe,emptyNetwork(),[],{setting:persona,allowSetting:true,maxOps:64});
  if(safe.length&&!ops.length)throw Error('没有人物关系通过人设原文校验');
  return evolveNetwork(emptyNetwork(),{id,time,networkOps:ops.map(op=>({...op,evidence:{...op.evidence,sourceId:id}}))});
