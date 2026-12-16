@@ -1,10 +1,12 @@
+import {networkView} from './cognitive-social-network.mjs?v=1';
+import {mountRelationshipNetwork} from './cognitive-network-view.mjs?v=1';
 import {archiveVoiceKey,archiveVoiceText,archiveVoiceEntries} from './cognitive-archive-voice.mjs?v=1';
 import {archiveChronology,archiveFormatter,groupArchiveRows,socialArchiveGroups,growthRecords,peerRecords,linkedSocialPeerGroups} from './cognitive-archive-view.mjs?v=3';
 import {eventMemoryCandidates} from './cognitive-memory.mjs?v=9';
 import {lifeContext} from './cognitive-life.mjs?v=5';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=71';
+import {CognitiveCore} from './cognitive-core.mjs?v=74';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -281,7 +283,9 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    for(const r of peers)addPeer(r.name,'本分支涉及的人物 · '+r.records.length+' 条经历',()=>{selected.peer={type:'named',id:r.name};paint()});
    for(const r of linkedPeers)addPeer(r.peerName||'交谈对象','联机 · '+r.rooms.length+' 个会话 · '+(r.updatedAt?archiveFormatter(role.timeZone).day(r.updatedAt):'独立会话'),()=>{selected.peer={type:'linked',id:r.key};paint()});
    for(const r of lifePeers)addPeer(r.name,'自主生活 · '+r.context+' · '+archiveFormatter(role.timeZone).day(r.lastMetAt),()=>{selected.peer={type:'life',id:r.id};paint()});
-   root.replaceChildren(head,tabs,hero,block('社会关系', [list]),...(openSocial&&linkedPeers.length?[button('管理联机认知',()=>openSocial(role.id))]:[]));return;
+   const graph=networkView(view.state.socialNetwork,{role,mask,named:peers,life:lifePeers,linked:linkedPeers,relationship:CognitiveCore.relationshipSummary(view.state),initialRelationship:role.initialRelationships?.[mask.id]});
+   const network=mountRelationshipNetwork(graph,{onPerson:n=>{if(n.kind==='mask'){selected.peer={type:'mask',id:mask.id};paint()}else if(n.archive||n.kind==='named'){selected.peer={type:'named',id:n.archive??n.detail};paint()}else if(['life','linked'].includes(n.kind)){selected.peer={type:n.kind,id:n.detail};paint()}}});
+   root.replaceChildren(head,tabs,hero,network,block('人物档案', [list]),...(openSocial&&linkedPeers.length?[button('管理联机认知',()=>openSocial(role.id))]:[]));return;
   }
   if(selected.module){
    const label=selected.module==='voice'?'整理旧记录表达':selected.module==='all'?'全部记录':selected.module==='timeline'?'认知时间线':modules.find(([key])=>key===selected.module)?.[1]??'认知管理';
