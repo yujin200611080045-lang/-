@@ -98,9 +98,18 @@ function displaySections(module,view,mask,records,summaries){
  return [];
 }
 
-export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation,reviseRecord,editMemory,openSocial}){
- let running=false,reflectionRefresh=null;
- const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}if(!document.hidden)reflectionRefresh?.()},3000);
+export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation,reviseRecord,editMemory,openSocial,readMemoryVersion=()=>null}){
+ let running=false,reflectionRefresh=null,lastBranch,lastMemory,lastFoundation;
+ const timer=setInterval(()=>{
+  if(!root.isConnected){clearInterval(timer);return}
+  if(document.hidden)return;
+  if(!running&&selected.layer==='display'){
+   const role=roles.find(r=>r.id===selected.roleId),mask=masks.find(r=>r.id===selected.maskId);
+   if(role&&mask){const scope=scopeFor(role,mask),hub=read(),branch=hub?.branches?.[JSON.stringify([scope.roleId,scope.maskId,scope.branchId])],foundation=hub?.roleFoundations?.[scope.roleId],memory=readMemoryVersion(scope);
+    if(branch!==lastBranch||foundation!==lastFoundation||memory!==lastMemory){const shell=root.closest('#shell'),top=shell?.scrollTop;paint();if(shell&&typeof top==='number')shell.scrollTop=top;return}}
+  }
+  reflectionRefresh?.();
+ },3000);
  async function action(work,status){
   if(running)return;
   running=true;
@@ -116,7 +125,8 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   const role=roles.find(item=>item.id===selected.roleId)??roles[0];
   const mask=masks.find(item=>item.id===selected.maskId)??masks[0];
   if(!role||!mask){root.replaceChildren(block('认知中枢','尚无可查看的角色或面具。'));return}
-  const scope=scopeFor(role,mask),view=CognitiveCore.view(read(),scope,role.prompt);
+  const scope=scopeFor(role,mask),hub=read(),view=CognitiveCore.view(hub,scope,role.prompt);
+  lastBranch=hub?.branches?.[JSON.stringify([scope.roleId,scope.maskId,scope.branchId])];lastFoundation=hub?.roleFoundations?.[scope.roleId];lastMemory=readMemoryVersion(scope);
   root.classList.add('beCogLayers');
   selected.layer=selected.layer==='edit'?'edit':'display';
   const navigate=(layer,module='')=>{selected.layer=layer;selected.module=module;paint();root.closest('#shell')?.scrollTo?.({top:0,behavior:'instant'})};

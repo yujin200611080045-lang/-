@@ -55,7 +55,7 @@ test('local saves remain immediate; repeated snapshots coalesce and identical sa
 });
 test('automatic reflection timer cancels on background and resumes without replaying missed ticks',async()=>{
  const c=clock(),events=new Map();
- const ctx=vm.createContext({...c,document:{hidden:false,addEventListener:(n,f)=>events.set(n,f)},window:{__beCognitive:true},beReflectionRunning:false,coupleAutoRunning:false,beOfflineRecoveryRunning:false,beOfflineSceneRunning:false,beOfflineEndRunning:false,beOfflineCognitionPending:()=>[],coupleAutoTick:async()=>{ctx.autoCalls++;return false},autoCalls:0,experimentBusy:()=>false,view:'home',card:()=>({id:'r'}),mask:()=>({id:'m'}),beCognitiveScope:()=>({}),beOfflineMaybeSummarize:()=>false,beReflectCognition:async()=>{ctx.calls++},calls:0,console});
+ const ctx=vm.createContext({...c,document:{hidden:false,addEventListener:(n,f)=>events.set(n,f)},window:{__beCognitive:true},beReflectionRunning:false,coupleAutoRunning:false,beOfflineRecoveryRunning:false,beOfflineSceneRunning:false,beOfflineEndRunning:false,beOfflineCognitionPending:()=>[],coupleAutoTick:async()=>{ctx.autoCalls++;return false},autoCalls:0,experimentBusy:()=>false,view:'home',card:()=>({id:'r'}),mask:()=>({id:'m'}),beCognitiveScope:()=>({}),beRunDueOfflineSummaries:()=>false,beRunDueReflections:()=>{ctx.calls++},calls:0,console});
  vm.runInContext(slice(html,'let beReflectionTimer=0;','function beCognitivePage(){'),ctx);
  assert.equal(c.tasks.size,1);
  ctx.document.hidden=true;events.get('visibilitychange')();assert.equal(c.tasks.size,0);

@@ -152,7 +152,7 @@ const initiativeWindow={
 };
 vm.runInNewContext(initiativeSource,{
  window:initiativeWindow,db:{cards:[initiativeCard],masks:[initiativeMask],sharedWorldBook:box.db.sharedWorldBook},beCognitiveScope:()=>initiativeScope,beCognitivePreset:()=>({url:'https://example.invalid',model:'mock'}),
- historyFor:()=>[],view:'home',beHasUnansweredBubble:no,chatModelHistory:r=>r,beRoleClock:()=>null,beCognitiveMaterials:()=>({}),beOnlineExperienceContext:empty,
+ historyFor:()=>[],view:'home',beChatJobs:new Map(),beChatSending:new Set(),beHasUnansweredBubble:no,chatModelHistory:r=>r,beRoleClock:()=>null,beCognitiveMaterials:()=>({}),beOnlineExperienceContext:empty,
  chatPersonaContext:c=>{assert.equal(c.personaMode,'original');return c.prompt;},languageOriginal:c=>c.languageExamples,publicChatIdentity:empty,timeContext:empty,
  beCognitiveExperiment:()=>1,request:async(p,messages)=>{proactiveRequests.push(messages);return '{"action":"wait","nextMinutes":60}';},
 });

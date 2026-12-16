@@ -18,7 +18,7 @@ test('default archive is read only; edit saves then displays correction, logs ar
  const savedDoc=global.document,savedOption=global.Option,savedInterval=global.setInterval;
  global.document={createElement:tag=>new Element(tag)};
  global.Option=class extends Element{constructor(name,id){super('option');this.textContent=name;this.value=id}};
- global.setInterval=()=>0;
+ let tick;global.setInterval=fn=>{tick=fn;return 0};
  try{
   const root=new Element('section'),scope={roleId:'r',maskId:'m',branchId:'b'},selected={roleId:'r',maskId:'m'};
   let hub=core.enable(null,scope,true);
@@ -34,5 +34,10 @@ test('default archive is read only; edit saves then displays correction, logs ar
   click('编辑');click('修订历史1 项›');assert.ok(content(root).includes('活泼'));assert.ok(content(root).includes('原始记录：安静'));assert.ok(content(root).includes('当前有效'));
   const search=flatten(root).find(e=>e.attrs['aria-label']==='搜索修订历史');search.value='不存在';search.oninput();assert.ok(content(root).includes('没有符合条件的修订'));
   click('认知档案');assert.ok(!content(root).includes('修订历史'));
+  const before=StateStore.read(hub,scope);hub=StateStore.write(hub,scope,{...before,state:{...before.state,personality:[{eventId:'new',text:'自信'}]}});
+  click('◈人格›');assert.ok(content(root).includes('自信'));
+  const changed=StateStore.read(hub,scope);hub=StateStore.write(hub,scope,{...changed,state:{...changed.state,personality:[{eventId:'newer',text:'沉稳'}]}});
+  tick();assert.ok(content(root).includes('沉稳'));assert.ok(!content(root).includes('自信'));
+
  }finally{global.document=savedDoc;global.Option=savedOption;global.setInterval=savedInterval}
 });

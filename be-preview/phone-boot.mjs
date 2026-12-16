@@ -1,4 +1,4 @@
-import {createModelTasks} from './phone-model-tasks.mjs?v=4';
+import {createModelTasks} from './phone-model-tasks.mjs?v=5';
 import {createHistoryIndex} from './phone-history-index.mjs?v=2';
 import {createImageValidator} from './phone-image-cache.mjs?v=1';
 import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=1';
@@ -33,7 +33,7 @@ import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCogni
 import * as memorySummary from './memory-summary.mjs?v=5';
 import {initializationMessages} from './cognitive-initialization.mjs?v=4';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=58';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=48';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=49';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
@@ -48,8 +48,8 @@ import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, reques
 import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=8';
 
 window.__beHistoryIndex=createHistoryIndex();
-window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundReady:allowHidden=>window.__beModelBackgroundReady?.(allowHidden)??true});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__beModelTasks.cancelAutomatic('页面已进入后台',true);else window.__beModelTasks.wake()});
+window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundReady:(allowHidden,scoped)=>window.__beModelBackgroundReady?.(allowHidden,scoped)??true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__beModelTasks.cancelAutomatic('页面已进入后台',true,{legacyOnly:true});else window.__beModelTasks.wake()});
 window.__beImageValid=createImageValidator();
 window.__bePatchChatRows=patchChatRows;
 window.__beCreateChatRowMemo=createChatRowMemo;

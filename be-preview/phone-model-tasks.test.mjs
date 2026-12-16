@@ -55,6 +55,7 @@ test('central request wrapper classifies reflection, call summary, social and fo
   const o=calls.at(-1);assert.equal(o.background,background);assert.equal(o.automatic,automatic);assert.equal(o.retryOnPreempt,retry);
  }
  ctx.request(p,messages,'chat',1,null,{chatScope:'["a","m"]'});assert.equal(calls.at(-1).chatScope,'["a","m"]');
+ ctx.request(p,messages,'cognitive-reflection',1,null,{background:true,taskScope:'reflection:a'});assert.equal(calls.at(-1).taskScope,'reflection:a');
 });
 
 test('two distinct private chats run concurrently; same-scope requests and third chat wait',async()=>{
@@ -75,4 +76,24 @@ test('unscoped jobs remain exclusive and private-chat concurrency never bypasses
  await turn();assert.deepEqual(order,['a','b']);assert.equal(s.foregroundBusy({ignorePrivateChats:true}),true);
  a.resolve();await x;await turn();assert.deepEqual(order,['a','b']);
  b.resolve();await y;await exclusive;await z;assert.deepEqual(order,['a','b','exclusive','c']);
+});
+
+test('independent model lanes overlap with chat, preserve same-scope FIFO and support live concurrency settings',async()=>{
+ const s=createModelTasks({maxPrivateChats:2,maxBackgroundTasks:2}),order=[],a=gate(),b=gate(),c=gate(),d=gate(),other=gate();
+ const background=(scope,name,g)=>s.run(async signal=>{order.push(name);assert.equal(signal.aborted,false);await g.promise;assert.equal(signal.aborted,false);return name},{taskScope:scope,background:true,automatic:true});
+ const first=background('reflection:a','A',a),second=background('reflection:b','B',b),same=background('reflection:a','A2',d),summary=background('summary:c','summary',c);
+ await turn();assert.deepEqual(order,['A','B']);
+ const chat=s.run(async()=>{order.push('chat');await other.promise;return 'chat'},{chatScope:'c'});
+ await turn();assert.deepEqual(order,['A','B','chat']);assert.equal(s.status().background,2);assert.equal(s.status().foreground,1);
+ s.cancelAutomatic('typing',false,{legacyOnly:true});
+ s.configure({background:3,foreground:3});await turn();assert.deepEqual(order,['A','B','chat','summary']);
+ b.resolve();assert.equal(await second,'B');await turn();assert.ok(!order.includes('A2'));
+ a.resolve();await first;await turn();assert.ok(order.includes('A2'));
+ c.resolve();d.resolve();other.resolve();await Promise.all([chat,same,summary]);assert.equal(s.active(),false);
+});
+test('scoped background work waits only for its own readiness, not unrelated foreground activity',async()=>{
+ const ready=[],s=createModelTasks({backgroundReady:(hidden,scoped)=>{ready.push(scoped);return scoped}}),g=gate();
+ const chat=s.run(async()=>g.promise,{chatScope:'a'});
+ assert.equal(await s.run(async()=>42,{background:true,taskScope:'reflect:b'}),42);
+ assert.deepEqual(ready,[true]);g.resolve();await chat;
 });
