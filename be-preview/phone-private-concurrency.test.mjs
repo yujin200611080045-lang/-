@@ -14,13 +14,13 @@ const turn=()=>new Promise(r=>setImmediate(r));
 const gate=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
 function fixture({failA=false}={}){
  const roleA={id:'a',name:'A',session:{mid:'m',pid:'pa',cogInterval:20}},roleB={id:'b',name:'B',session:{mid:'m',pid:'pb',cogInterval:20}};
- const mask={id:'m',name:'我'},db={cid:'a',mid:'m',pid:'pa',cards:[roleA,roleB],masks:[mask],presets:[{id:'pa',model:'model-a'},{id:'pb',model:'model-b'}],history:[{id:'u-a',cid:'a',mid:'m',role:'user',content:'A 的问题'}],cognitiveHub:{branches:{}},cogInterval:20,experimentNumbers:{}};
+ const mask={id:'m',name:'我'},db={cid:'a',mid:'m',pid:'pa',cards:[roleA,roleB],masks:[mask],presets:[{id:'pa',model:'model-a'},{id:'pb',model:'model-b'}],history:[{id:'u-a',cid:'a',mid:'m',role:'user',content:'A 的问题'}],cognitiveHub:{branches:{}},cogInterval:20,experimentNumbers:{},experimentCounter:2,usage:{}};
  const model=createModelTasks(),a=gate(),b=gate(),started=[],commits=[],notices=[],alerts=[],eventMap={},input={value:'',isConnected:true,focus(){}};
  let ids=0,failed=false;
  const card=()=>db.cards.find(r=>r.id===db.cid),pair=(c=card(),m=mask)=>JSON.stringify([c.id,m.id]),scope=(c,m)=>({roleId:c.id,maskId:m.id,branchId:pair(c,m)});
  const context=vm.createContext({
-  db,window:{__beModelTasks:model,__beSavePending:()=>false,__beWaitForStore:async()=>{},__bePersistChatAppend:async()=>{},__beHistoryIndex:{invalidate(){}},__beRoleMessages:{parse:()=>null,notifyChatReply:(msg)=>notices.push(msg.cid),wake(){}}},
-  document:{hidden:false},$:_=>input,card,mask:()=>mask,pair,preset:()=>db.presets.find(p=>p.id===db.pid),sendingBubble:false,chatReplyActive:false,chatStatus:'',beReflectionManual:false,beGroupBusy:new Set(),reviewing:false,building:false,chatSelection:null,chatQuote:null,beBackgroundReply:null,socialTab:'messages',
+  db,window:{__beModelTasks:model,__beSavePending:()=>false,__beWaitForStore:async()=>{},__bePersistChatAppend:async(data,entry,options)=>{if(options)await context.save()},__beHistoryIndex:{invalidate(){}},__beRoleMessages:{parse:()=>null,notifyChatReply:(msg)=>notices.push(msg.cid),wake(){}}},
+  performance:{now:()=>Date.now()},document:{hidden:false},$:_=>input,card,mask:()=>mask,pair,preset:()=>db.presets.find(p=>p.id===db.pid),sendingBubble:false,chatReplyActive:false,chatStatus:'',beReflectionManual:false,beGroupBusy:new Set(),reviewing:false,building:false,chatSelection:null,chatQuote:null,beBackgroundReply:null,socialTab:'messages',
   storeExperiment:()=>{card().session={...card().session,mid:db.mid,pid:db.pid}},
   openApp:v=>vm.runInContext('view='+JSON.stringify(v),context),alert:x=>alerts.push(x),updateChatControls(){},refreshChatTranscript(){},beContactRefresh(){},beStartBackgroundReply(){},stickersFor:()=>[],chatMessageModelContent:r=>r.content,uid:()=>String(++ids),
   save:async()=>{const last=db.history.at(-1);if(failA&&!failed&&last?.cid==='a'&&last.role==='assistant'){failed=true;throw Error('A 保存失败')}},
