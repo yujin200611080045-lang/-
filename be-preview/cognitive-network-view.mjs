@@ -1,4 +1,4 @@
-import {networkTypes,networkKinds} from './cognitive-social-network.mjs?v=1';
+import {networkTypes,networkKinds} from './cognitive-social-network.mjs?v=4';
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
 const svg=(tag,attrs={})=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));return e};
 const control=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b};
@@ -29,7 +29,7 @@ export function mountRelationshipNetwork(graph,{onPerson=()=>{},avatarFor=()=>nu
    const n=people.get(selection.node);if(!n)return;
    const connections=graph.edges.filter(e=>e.from===n.id||e.to===n.id);
    details.append(el('strong',n.name),el('small',n.id==='self'?'角色自身':n.context||connections.length+' 条关系'));
-   if(n.id!=='self'){const actions=el('div',null,'beNetworkControls');actions.append(control('以此人为中心',()=>{center=n.id;zoom=1;pan={x:0,y:0};paint()}));if(n.kind!=='person'||n.archive)actions.append(control('查看人物档案',()=>onPerson(n)));details.append(actions)}
+   if(n.id!=='self'){const actions=el('div',null,'beNetworkControls');actions.append(control('以此人为中心',()=>{center=n.id;zoom=1;pan={x:0,y:0};paint()}));actions.append(control('查看人物档案',()=>onPerson(n)));details.append(actions)}
    for(const e of connections){const other=people.get(e.from===n.id?e.to:e.from);const b=control((e.from===n.id?'→ ':'← ')+(other?.name??'未知')+' · '+e.label+(e.status==='ended'?'（已结束）':e.status==='contested'?'（待核实）':''),()=>{selection={edge:e.id};paint()});b.className='beNetworkConnection';details.append(b)}
    if(!connections.length)details.append(el('p','尚无已记录的关系。'));
   }
