@@ -89,20 +89,25 @@ export function relatedMemory(ranked,anchors,branch,when){
  const live=new Set(branch.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
  const co=new Map();
  for(const event of branch.events){
-  if(!live.has(event.id)||event.audit?.commit==='skipped'||!Number.isFinite(Date.parse(event.time))||Date.parse(event.time)>now)continue;
-  const used=[...new Set((event.memorySelection??[]).map(r=>r.id))];
+  // Most events have no recorded recall. Skip before parsing dates or allocating sets.
+  if(!event.memorySelection?.length||!live.has(event.id)||event.audit?.commit==='skipped')continue;
+  const at=Date.parse(event.time);if(!Number.isFinite(at)||at>now)continue;
+  const used=[...new Set(event.memorySelection.map(r=>r.id))];
   for(const anchor of anchors)if(used.includes(anchor.memoryId))for(const id of used){
    if(ids.has(id)||!available.has(id))continue;
-   const key=JSON.stringify([anchor.memoryId,id]),times=co.get(key)??[];times.push(Date.parse(event.time));co.set(key,times);
+   const key=JSON.stringify([anchor.memoryId,id]),times=co.get(key)??[];times.push(at);co.set(key,times);
   }
  }
  for(const anchor of anchors){
   const sourceIds=new Set(anchor.sourceIds??[anchor.eventId].filter(Boolean));
   for(const row of ranked){
    if((row.sourceIds??[row.eventId].filter(Boolean)).some(id=>sourceIds.has(id)))record(anchor,row,'shared-source');
-   const times=(co.get(JSON.stringify([anchor.memoryId,row.memoryId]))??[]).sort((a,b)=>a-b);
-   let episodes=0,last=-Infinity;for(const t of times){if(t-last>30*60000)episodes++;last=t}
-   if(episodes>=2)record(anchor,row,'co-recalled',episodes);
+   const times=co.get(JSON.stringify([anchor.memoryId,row.memoryId]));
+   if(times?.length>=2){
+    times.sort((a,b)=>a-b);let episodes=0,last=-Infinity;
+    for(const t of times){if(t-last>30*60000)episodes++;last=t}
+    if(episodes>=2)record(anchor,row,'co-recalled',episodes);
+   }
   }
   // Lexical + topic overlap is only a possible association, never an observed link.
   const hints=rankCognitiveRecords(ranked,summaryExcerpt(anchor.text,anchor.recallQuery,180),row=>row.text,8);
