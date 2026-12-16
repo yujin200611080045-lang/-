@@ -70,3 +70,13 @@ test('interactive graph mounts, selects nodes and exposes all people via picker'
   assert.ok(flatten(root).some(e=>e.tag==='button'&&e.textContent.includes('小陈')));
  }finally{global.document=prev}
 });
+
+test('background reflection integrates missed third-party links without rewriting immediate replies',()=>{
+ let hub=C.enable(null,scope,true);
+ hub=C.commit(hub,scope,{id:'evt',source:'chat',time,chatIndex:0,replyId:'a',messageIds:['u','a'],observed:[{actor:'mask',text:quote,messageId:'u'}],audit:{parse:'ok',context:{}}},{event_update:{importance:60,closed:true}});
+ const plan=C.reflectionPlan(hub,scope,true);assert.ok(plan);
+ const raw=JSON.stringify({summary:'我得知两个人是同事',self_review:{assessment:'insufficient',insight:'没有自我评价变化',sourceIds:[]},belief_ops:[],social_edges:[op('阿林','小陈','work','同事')]});
+ const next=C.commitReflection(hub,scope,plan,{id:'reflection',time:'2026-12-11T12:00:00.000Z',raw});
+ const branch=StateStore.read(next,scope);assert.equal(branch.state.socialNetwork.edges.length,1);assert.equal(branch.events.at(-1).networkOps[0].evidence.sourceId,'evt');assert.equal(branch.events[0].observed[0].text,quote);
+ assert.equal(StateHistory.rewind(branch,0,'2026-12-12T12:00:00.000Z').state.socialNetwork.edges.length,0);
+});
