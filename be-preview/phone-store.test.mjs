@@ -107,3 +107,18 @@ test('assistant reply and scoped cognition are atomic journal updates without re
  assert.deepEqual(root(compacted.row.raw),restored);
  assert.equal(replyJournalEntry(entry,{scope,number:1,counter:1,oldHub,nextHub:{...nextHub,branches:{...nextHub.branches,[otherKey]:{version:3}}},usage:[],archive:{},personalEvents:[]}),null);
 });
+
+test('packed snapshot replay retains pooled raw values and unrelated data',()=>{
+ const scope=JSON.stringify(['c','m']),key=JSON.stringify(['c','m',scope]);
+ const event={id:'old',audit:{raw:'large raw '.repeat(300)}};
+ const before={version:1,events:[event],history:[{eventId:'old'}],state:{}};
+ const oldHub={version:1,branches:{[key]:before}},entry={...msg(8),role:'assistant'},added={id:'new',branchId:scope};
+ const nextHub={version:1,branches:{[key]:{...before,version:2,events:[event,added],history:[...before.history,{eventId:'new',replyId:entry.id}]}}};
+ const raw=serializePhoneSnapshot({...full,cognitiveHub:oldHub});
+ const delta=replyJournalEntry(entry,{scope,number:1,counter:1,oldHub,nextHub,usage:[],archive:{},personalEvents:[]});
+ const row={raw,localRevision:1};const meta={baseRevision:1,revision:2,historyLength:2,entries:[delta],bytes:delta.length};
+ const restored=JSON.parse(replayJournal(row,meta).raw),original=JSON.parse(raw);
+ assert.deepEqual((restored.data??restored).cards,(original.data??original).cards);
+ assert.deepEqual(restored.pool,original.pool);
+ assert.deepEqual((restored.data??restored).cognitiveHub.branches[key].events[0],(original.data??original).cognitiveHub.branches[key].events[0]);
+});
