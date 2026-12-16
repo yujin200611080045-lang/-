@@ -36,21 +36,37 @@ export function parseRelationshipStage(value){return clean(value,40)||null;}
 export function parseRelationshipFeeling(value){
  const feeling=clean(value,240);return feeling||null;
 }
+// Exact participant quotes are required; the model proposes meaning, never scores.
+const confirmable=stage=>relationshipStages.includes(stage)&&!['未设定','其他','暧昧中','陌生人','刚认识'].includes(stage);
+export function normalizeTurnConfirmation(value){
+ if(!confirmable(value?.stage))return null;
+ const maskQuote=clean(value.maskQuote,200),roleQuote=clean(value.roleQuote,200);
+ return maskQuote&&roleQuote?{stage:value.stage,maskQuote,roleQuote}:null;
+}
+export function turnRelationshipSnapshot(value,event){
+ const c=normalizeTurnConfirmation(value);if(!c)return null;
+ const evidence=['mask','role'].map(actor=>{
+  const quote=c[actor+'Quote'];return event.observed?.some(o=>o.actor===actor&&o.text.includes(quote))?{actor,eventId:event.id,quote}:null;
+ });
+ return evidence.every(Boolean)?{sourceIds:[event.id],time:event.time,confirmed:{stage:c.stage,evidence,origin:'turn'}}:null;
+}
 export function parseRelationshipSnapshot(value,plan){
  if(!value||plan.reviewOnly||plan.otherOnly)return null;
  const allowed=new Set(plan.sourceEventIds??[]),events=(plan.events??[]).filter(e=>allowed.has(e.id)&&['chat','offline'].includes(e.source));
  const sourceIds=Array.isArray(value.sourceIds)?[...new Set(value.sourceIds)]:[];
  if(!sourceIds.length||!sourceIds.every(id=>events.some(e=>e.id===id)))return null;
  const feeling=parseRelationshipFeeling(value.feeling),perceivedStage=clean(value.perceivedStage,40);
- const confirmed=value.confirmed;let accepted=null;
+ const confirmed=value.confirmed;let accepted=null,confirmedTime=null;
+ const historical=(plan.relationshipEvidence??[]).filter(e=>['chat','offline'].includes(e.source));
+ const identityEvents=[...historical,...events];
  // Quotes must be actual participant expressions, from this batch, and not
  // merely the model's appraisal. The model assesses explicit mutual agreement.
- if(confirmed&&relationshipStages.includes(confirmed.stage)&&!['未设定','其他','暧昧中','陌生人','刚认识'].includes(confirmed.stage)){
+ if(confirmed&&confirmable(confirmed.stage)){
   const proofs=['mask','role'].map(actor=>{
    const p=Array.isArray(confirmed.evidence)?confirmed.evidence.find(r=>r?.actor===actor):null,quote=clean(p?.quote,200);
-   return quote&&sourceIds.includes(p.eventId)&&events.some(e=>e.id===p.eventId&&e.observed?.some(o=>o.actor===actor&&o.text.includes(quote)))?{actor,eventId:p.eventId,quote}:null;
+   return quote&&identityEvents.some(e=>e.id===p.eventId&&(sourceIds.includes(e.id)||historical.some(h=>h.id===e.id))&&e.observed?.some(o=>o.actor===actor&&o.text.includes(quote)))?{actor,eventId:p.eventId,quote}:null;
   });
-  if(proofs.every(Boolean))accepted={stage:confirmed.stage,evidence:proofs,origin:'reflection'};
+  if(proofs.every(Boolean)){confirmedTime=identityEvents.filter(e=>proofs.some(p=>p.eventId===e.id)).map(e=>e.time).sort().at(-1);const previous=plan.prior?.relationshipSnapshot?.confirmed;if(!previous?.time||Date.parse(confirmedTime)>=Date.parse(previous.time))accepted={stage:confirmed.stage,evidence:proofs,origin:'reflection',time:confirmedTime};}
  }
  if(!feeling&&!perceivedStage&&!accepted)return null;
  const time=events.filter(e=>sourceIds.includes(e.id)).map(e=>e.time).sort().at(-1);
@@ -67,7 +83,7 @@ export function evolveRelationshipSnapshot(state,event){
  if(r){
   if(r.feeling&&(!previous.feelingTime||Date.parse(r.time)>=Date.parse(previous.feelingTime)))Object.assign(next,{feeling:r.feeling,feelingTime:r.time,feelingEventId:event.id,feelingOrigin:'reflection'});
   if(r.perceivedStage&&(!previous.stageTime||Date.parse(r.time)>=Date.parse(previous.stageTime)))Object.assign(next,{perceivedStage:r.perceivedStage,stageTime:r.time,stageEventId:event.id});
-  if(r.confirmed&&(!previous.confirmed?.time||Date.parse(r.time)>=Date.parse(previous.confirmed.time)))next.confirmed={...r.confirmed,time:r.time,eventId:event.id};
+  if(r.confirmed&&(!previous.confirmed?.time||Date.parse(r.confirmed.time??r.time)>=Date.parse(previous.confirmed.time)))next.confirmed={...r.confirmed,time:r.confirmed.time??r.time,eventId:event.id};
  }
  return Object.keys(next).length?next:null;
 }
