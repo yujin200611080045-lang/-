@@ -141,3 +141,34 @@ test('editing a summary keeps its source range; deleting holds just that range f
  const dropped=offline.changeOfflineSummary(archived,archived.summaries[0],'delete');
  assert.equal(dropped.summaries.length,0);assert.equal(offline.offlineSummaryBatch(dropped),null);assert.equal(dropped.remembered,archived.remembered);
 });
+
+test('targeted worldbook entries have one stored source and cannot leak to other roles',()=>{
+ const row={title:'指定关键词',body:'独立资料',keywords:'咖啡',position:'before',enabled:true};
+ const targeted=world.bindWorldBookEntry(row,'roles',['a','b','a'],'a');
+ assert.deepEqual(targeted.roleIds,['a','b']);assert.equal(targeted.scope,'roles');
+ const data={sharedWorldBook:[targeted,{...row,title:'全局',scope:'global'}],cards:[{id:'a',worldBook:[{...row,title:'本地',scope:'role',sharedBefore:1}]},{id:'b',worldBook:[]},{id:'c',worldBook:[]}]};
+ const original=data.sharedWorldBook;world.migrateSharedWorldBook(data);assert.equal(data.sharedWorldBook,original);
+ const a=world.orderedWorldBookEntries(data.sharedWorldBook,data.cards[0].worldBook,'a');
+ const b=world.orderedWorldBookEntries(data.sharedWorldBook,[],'b');
+ const c=world.orderedWorldBookEntries(data.sharedWorldBook,[],'c');
+ assert.deepEqual(a.map(e=>e.title),['指定关键词','本地','全局']);
+ assert.deepEqual(b.map(e=>e.title),['指定关键词','全局']);
+ assert.deepEqual(c.map(e=>e.title),['全局']);
+ assert.equal(world.worldBookContext(b,'咖啡',{raw:true}).count,2);
+ assert.equal(world.worldBookContext(c,'咖啡',{raw:true}).count,1);
+ assert.equal(world.worldBookContext(b,'你好',{raw:true}).count,0);
+ assert.deepEqual(world.orderedWorldBookEntries(data.sharedWorldBook,[]).map(x=>x.title),['全局']);
+ const editable=world.orderedWorldBookEntries(data.sharedWorldBook,[],'c',{includeUnbound:true});
+ assert.equal(world.splitWorldBookEntries(editable).shared.length,2);
+ assert.equal(world.splitWorldBookEntries(editable).shared[0].scope,'roles');
+ assert.throws(()=>world.bindWorldBookEntry(row,'roles',[],'a'));
+ assert.equal(world.bindWorldBookEntry(row,'roles',['a'],'a').scope,'role');
+ assert.equal(world.bindWorldBookEntry(row,'roles',['b'],'a').scope,'roles');
+ assert.equal(world.worldBookAppliesToRole({scope:'roles',roleIds:[]},'a'),false);
+ const rebound=world.bindWorldBookEntry(targeted,'roles',['b','c'],'a');
+ assert.equal(world.worldBookAppliesToRole(rebound,'a'),false);
+ assert.equal(world.worldBookAppliesToRole(rebound,'c'),true);
+ const constant={...targeted,keywords:''};
+ assert.equal(world.worldBookContext(world.orderedWorldBookEntries([constant],[],'b'),'你好',{raw:true}).count,1);
+ assert.equal(world.worldBookContext(world.orderedWorldBookEntries([constant],[],'c'),'你好',{raw:true}).count,0);
+});

@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.485</title><link rel="manifest" href="./role-message.webmanifest"><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.486</title><link rel="manifest" href="./role-message.webmanifest"><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -1735,7 +1735,7 @@ function parsePlainChatVoice(raw){
  if(typeof result.reply!=='string'||!result.reply.trim())throw Error('本轮输出缺少正式回复');
  return result;
 }
-function buildChatInput(c,m,msg,sentAt,history=historyFor(c,m),recordedClock){const rawClock=c.timeEnabled===false?null:recordedClock??beRoleClock(c,sentAt,history);const hasOffline=!!beSharedOfflineRows(c,m,sentAt.getTime()).length;const clock=hasOffline&&rawClock?{...rawClock,playerDeviceLocal:undefined,differentCalendarDay:undefined}:rawClock;const memory=memoryWindow(c,m,history),identity=publicChatIdentity(c,m);const context=identity?'\n\n【当前聊天对象】'+identity:'';const worldBook=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook,c.worldBook),[...beHistoryBeforePending(history).slice(-4).map(row=>chatMessageModelContent(row)),msg].join('\n'),{raw:true});const relSnap=relationSnapshot(c,m),personaBlock=chatPersonaContext(c,m);const budgetProfile=window.__beCognitive.CognitiveCore.contextBudget(msg,beHistoryBeforePending(history).slice(-4).map(row=>chatMessageModelContent(row))),historySelection=window.__beMemorySummary.hybridHistory(memory,msg,budgetProfile,window.__beCognitive.CognitiveCore,chatModelHistory,pair(c,m),{includeSummaries:!window.__beCognitive.CognitiveCore.view(db.cognitiveHub,beCognitiveScope(c,m)).enabled}),prior=historySelection.recent,selectedMemory=historySelection.summaries;const olderHistory=historySelection.older.length?'\n\n【相关旧聊天原文检索 · 不属于本轮新消息】\n'+JSON.stringify(historySelection.older):'';const rawLanguage=languageOriginal(c),identityMaterial=window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name??'',persona:personaBlock,examples:rawLanguage,worldBefore:worldBook.before,worldAfter:worldBook.after,purpose:'online-chat'});const languageBase=naturalPromptV2,layout=c.formalPromptLayout==='layered-v1'?'layered-v1':'single-v1';const stableBody=identityMaterial+context;const sharedOffline=[beOnlineExperienceContext(c,m,msg,sentAt,prior,history.slice(historySelection.recentStart),history),m.offlineThreads?.[c.id]?.messages?.some(r=>r.role==='assistant'&&!r.truncated)?'【交流方式不决定所在地点】此前篇章归档或改用手机交流不是分别；最新明确的实际地点与是否同处优先，除非有实际移动证据，否则不推定任何一方离开、返程或变成异地。':''].filter(Boolean).join('\n\n');const visitState=hasOffline?beCurrentVisitState(c,m,history,sentAt):null;const locationPriority=hasOffline?[window.__beOffline.offlinePresenceInstruction(visitState),'【当前地点优先级】以已有线下实际所在地及后来明确移动为准。认知判断、人设中的常住地、线上旧回复与设备时钟不是对方已离开的证据。没有实际分别依据时，不使用暗示双方异地的措辞及关于时差的推断，也不必刻意谈论地点；自然回应当前话题。最新明确的实际地点优先。'].filter(Boolean).join('\n\n'):'';const live=memoryContext(c,m,memory,msg,selectedMemory)+olderHistory+timeContext(c,m,sentAt,history,clock)+(sharedOffline?'\n\n'+sharedOffline:'');const system=languageBase+'\n\n'+stableBody+(layout==='layered-v1'?'':live);const messages=[{role:'system',content:system},...prior];return {messages:styleLabAppend(messages,chatVoiceInstructions()),prior,relSnap,replyCoverage:{baseVariant:'N2-cn-v1',languageMode:'natural',layout,live,sharedOffline,locationPriority,languageMaterial:'',languageBase:'',budgetProfile,historyBudget:historySelection?.stats,recentStart:historySelection.recentStart,rawRecall:historySelection.older.map(r=>({start:r.start,end:r.end})),clock,persona:personaBlock,roleSource:{roleId:c.id,maskId:m.id,roleName:c.name??'',persona:personaBlock,language:rawLanguage,identityMaterial,worldBookCount:worldBook.count??0,worldBefore:worldBook.before??'',worldAfter:worldBook.after??''},relationship:'',memory:selectedMemory.map(e=>({id:window.__beMemorySummary.summaryId(e),start:e.start,end:e.end,text:e.text}))}}}
+function buildChatInput(c,m,msg,sentAt,history=historyFor(c,m),recordedClock){const rawClock=c.timeEnabled===false?null:recordedClock??beRoleClock(c,sentAt,history);const hasOffline=!!beSharedOfflineRows(c,m,sentAt.getTime()).length;const clock=hasOffline&&rawClock?{...rawClock,playerDeviceLocal:undefined,differentCalendarDay:undefined}:rawClock;const memory=memoryWindow(c,m,history),identity=publicChatIdentity(c,m);const context=identity?'\n\n【当前聊天对象】'+identity:'';const worldBook=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook,c.worldBook,c.id),[...beHistoryBeforePending(history).slice(-4).map(row=>chatMessageModelContent(row)),msg].join('\n'),{raw:true});const relSnap=relationSnapshot(c,m),personaBlock=chatPersonaContext(c,m);const budgetProfile=window.__beCognitive.CognitiveCore.contextBudget(msg,beHistoryBeforePending(history).slice(-4).map(row=>chatMessageModelContent(row))),historySelection=window.__beMemorySummary.hybridHistory(memory,msg,budgetProfile,window.__beCognitive.CognitiveCore,chatModelHistory,pair(c,m),{includeSummaries:!window.__beCognitive.CognitiveCore.view(db.cognitiveHub,beCognitiveScope(c,m)).enabled}),prior=historySelection.recent,selectedMemory=historySelection.summaries;const olderHistory=historySelection.older.length?'\n\n【相关旧聊天原文检索 · 不属于本轮新消息】\n'+JSON.stringify(historySelection.older):'';const rawLanguage=languageOriginal(c),identityMaterial=window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name??'',persona:personaBlock,examples:rawLanguage,worldBefore:worldBook.before,worldAfter:worldBook.after,purpose:'online-chat'});const languageBase=naturalPromptV2,layout=c.formalPromptLayout==='layered-v1'?'layered-v1':'single-v1';const stableBody=identityMaterial+context;const sharedOffline=[beOnlineExperienceContext(c,m,msg,sentAt,prior,history.slice(historySelection.recentStart),history),m.offlineThreads?.[c.id]?.messages?.some(r=>r.role==='assistant'&&!r.truncated)?'【交流方式不决定所在地点】此前篇章归档或改用手机交流不是分别；最新明确的实际地点与是否同处优先，除非有实际移动证据，否则不推定任何一方离开、返程或变成异地。':''].filter(Boolean).join('\n\n');const visitState=hasOffline?beCurrentVisitState(c,m,history,sentAt):null;const locationPriority=hasOffline?[window.__beOffline.offlinePresenceInstruction(visitState),'【当前地点优先级】以已有线下实际所在地及后来明确移动为准。认知判断、人设中的常住地、线上旧回复与设备时钟不是对方已离开的证据。没有实际分别依据时，不使用暗示双方异地的措辞及关于时差的推断，也不必刻意谈论地点；自然回应当前话题。最新明确的实际地点优先。'].filter(Boolean).join('\n\n'):'';const live=memoryContext(c,m,memory,msg,selectedMemory)+olderHistory+timeContext(c,m,sentAt,history,clock)+(sharedOffline?'\n\n'+sharedOffline:'');const system=languageBase+'\n\n'+stableBody+(layout==='layered-v1'?'':live);const messages=[{role:'system',content:system},...prior];return {messages:styleLabAppend(messages,chatVoiceInstructions()),prior,relSnap,replyCoverage:{baseVariant:'N2-cn-v1',languageMode:'natural',layout,live,sharedOffline,locationPriority,languageMaterial:'',languageBase:'',budgetProfile,historyBudget:historySelection?.stats,recentStart:historySelection.recentStart,rawRecall:historySelection.older.map(r=>({start:r.start,end:r.end})),clock,persona:personaBlock,roleSource:{roleId:c.id,maskId:m.id,roleName:c.name??'',persona:personaBlock,language:rawLanguage,identityMaterial,worldBookCount:worldBook.count??0,worldBefore:worldBook.before??'',worldAfter:worldBook.after??''},relationship:'',memory:selectedMemory.map(e=>({id:window.__beMemorySummary.summaryId(e),start:e.start,end:e.end,text:e.text}))}}}
 
 // One completed round includes all consecutive user bubbles and one assistant reply.
 function completedRoundStarts(history){
@@ -1768,7 +1768,7 @@ function memoryWindow(c=card(),m=mask(),history=historyFor(c,m)){
  return window.__beMemorySummary.memoryRanges(history,db.memorySummaries?.[pair(c,m)]||[],MEMORY_RECENT_ROUNDS);
 }
 function memoryContext(c,m,w=memoryWindow(c,m),query='',selected=window.__beMemorySummary.selectSummaries(w.summaries,query,{scope:'chat:'+pair(c,m)})){return selected.length?'\n\n【按当前话题检索的长期记忆（主观感受不等于客观事实；未显示的经历不代表不存在）】\n'+selected.map(e=>'【原聊天第 '+(e.start+1)+'–'+e.end+' 条'+(e.excerpt?' · 摘录':'')+'】\n'+e.text).join('\n\n'):''}
-function memoryWorldEntries(c){return window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook).filter(e=>typeof e?.body==='string'&&e.body.trim())}
+function memoryWorldEntries(c){return window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id).filter(e=>typeof e?.body==='string'&&e.body.trim())}
 function memorySettingsPage(){
  const c=card(),m=mask(),w=memoryWindow(c,m),k=pair(c,m);
  const fromDesktop=false,api=window.__beMemorySummary,roundRange=api.defaultRoundRange(w),mode=roundRange?'round':'message',range=roundRange??api.defaultSummaryRange(w),entries=memoryWorldEntries(c);
@@ -2059,7 +2059,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.485',
+      '导航栏位置检测 · V0.10.1.486',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -4439,124 +4439,85 @@ async function beSaveWorldBook(owner,sharedAtOpen,personalAtOpen,entries){
  }
 }
 
-function beNotebookPage(index=null){
- const world=view==='worldbook',name=world?'世界书':'日记';
- const owner=world?card():mask(),key=world?'worldBook':'diary';
- const {worldBookPosition,worldBookAlwaysOn,orderedWorldBookEntries}=window.__beDesktop;
- const original=owner[key],shared=db.sharedWorldBook;
- const entries=world?orderedWorldBookEntries(shared,original):Array.isArray(original)?original:[];
- const saveEntries=next=>world?beSaveWorldBook(owner,shared,original,next):beSaveAppValue(owner,key,next);
- const entry=entries[index];
- const positions=[['before','角色设定前'],['after','角色设定后']];
- const itemMarkup=({item,i,canDrag=false})=>'<article'+(world?' data-world-entry="'+i+'"':'')+'><h2>'+esc(item.title)+'</h2>'+
-  (canDrag?'<button type="button" data-world-handle aria-label="排序：'+esc(item.title)+'">↕</button>':'')+
-  (world?'<p class="meta">'+esc((item.enabled?'已启用 · ':'已停用 · ')+(item.scope==='global'?'全局共享':'仅当前角色')+' · '+(worldBookAlwaysOn(item)?'常驻':item.keywords))+'</p>':'<time>'+esc(localTime(item.createdAt))+'</time>')+
-  '<p'+(world?' class="beWorldEntryText"':'')+'>'+esc(item.body)+'</p><button type="button" data-notebook-edit="'+i+'">编辑</button></article>';
- const items=entries.map((item,i)=>({item,i}));
- const lists=world?positions.map(([position,label])=>{
-  const group=items.filter(({item})=>worldBookPosition(item)===position);
-  return '<h2 class="beWorldPosition">'+label+'</h2>'+
-   (group.length?'<div data-world-group>'+group.map(item=>itemMarkup({...item,canDrag:index===null&&group.length>1})).join('')+'</div>':
-    '<p class="meta">还没有条目。</p>');
- }).join(''):items.length?items.map(itemMarkup).join(''):'<p class="meta">还没有日记。</p>';
- shell.innerHTML=header(name)+'<section class="beNotebook"><p class="meta">'+esc(owner.name)+'</p>'+
-  (world?'<p class="meta">归属决定哪个角色可用，关键词决定何时注入。当前角色与全局的启用常驻条目每轮完整发送；关键词条目每轮最多匹配 8 条。旧共享条目保留，可编辑归属。拖动 ↕ 调整同组顺序。</p>':'')+
-  '<button type="button" data-notebook-new>'+(world?'新建条目':'写日记')+'</button>'+
-  (world&&index===null?'<label>导入归属<select data-world-import-scope><option value="role">仅当前角色</option><option value="global">全局共享</option></select></label><button type="button" data-world-import>从文件导入</button><input type="file" data-world-file accept=".json,.txt,.md,application/json,text/plain" hidden><p data-world-import-status class="meta" role="status"></p>':'')+
-  (index===null?'':'<form><label>标题<input name="title" required maxlength="80" value="'+esc(entry?.title??'')+'"></label>'+
-   (world?'<label>归属<select name="scope"><option value="role" '+(entry?.scope!=='global'?'selected':'')+'>仅当前角色</option><option value="global" '+(entry?.scope==='global'?'selected':'')+'>全局共享</option></select></label><label>关键词（留空即常驻）<input name="keywords" placeholder="多个关键词用逗号分隔" maxlength="8000" value="'+esc(entry?.keywords??'')+'"></label>'+
-    '<label>插入位置<select name="position">'+positions.map(([value,label])=>
-     '<option value="'+value+'" '+(value===worldBookPosition(entry)?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
-    '<label><input name="enabled" type="checkbox" '+(entry?.enabled!==false?'checked':'')+'> 启用条目</label>':'')+
-   '<label>正文<textarea name="body" rows="6" required maxlength="'+(world?100000:8000)+'">'+esc(entry?.body??'')+'</textarea></label>'+
-   '<button type="submit">保存</button><button type="button" data-notebook-cancel>取消</button>'+
-   (entry?'<button type="button" data-notebook-delete>删除</button>':'')+'</form>')+lists+'</section>';
- const q=selector=>shell.querySelector(selector);
- q('[data-notebook-new]').onclick=()=>beNotebookPage(-1);
- if(world&&index===null){
-  const input=q('[data-world-file]'),button=q('[data-world-import]'),status=q('[data-world-import-status]');
-  button.onclick=()=>input.click();
-  input.onchange=async()=>{
-   const file=input.files[0];input.value='';if(!file)return;
-   button.disabled=true;
-   try{
-    if(file.size>8000000)throw Error('请选择8 MB以内的 JSON 或文本文件');
-    const api=window.__beDesktop,imported=api.importWorldBookFile(await file.text(),file.name).map(item=>({...item,scope:q('[data-world-import-scope]').value})),{entries:next,added}=api.appendWorldBookImports(entries,imported);
-    if(!added.length){status.textContent='所有条目均已存在，未重复导入。';return}
-    const sharedCount=added.filter(item=>item.scope==='global').length;
-    if(!confirm('导入 '+added.length+' 条（其中 '+sharedCount+' 条全局共享；重复 '+(imported.length-added.length)+' 条已跳过）？现有条目不会被覆盖。'))return;
-    await saveEntries(next);
-    if(button.isConnected){beNotebookPage();q('[data-world-import-status]').textContent='已导入 '+added.length+' 条'}
-   }catch(error){status.textContent='导入失败：'+error.message}
-   finally{button.disabled=false}
-  };
- }
-
- for(const button of shell.querySelectorAll('[data-notebook-edit]')){
-  button.onclick=()=>beNotebookPage(Number(button.dataset.notebookEdit));
- }
- if(world&&index===null){
-  const notebook=q('.beNotebook');
-  for(const group of notebook.querySelectorAll('[data-world-group]')){
-   if(!group.querySelector('[data-world-handle]'))continue;
-   beDragWorldBook(group,async(before,after,moved)=>{
+let beWorldRoleId=null,beWorldFilter='all',beWorldSearch='',beWorldShowUnbound=false;
+function beWorldBookPage(index=null){
+ const api=window.__beDesktop,owner=db.cards.find(c=>String(c.id)===beWorldRoleId)??card()??db.cards[0];
+ if(!owner){shell.innerHTML=header('世界书')+'<p class="meta">请先创建角色。</p>';return}
+ beWorldRoleId=String(owner.id);
+ const shared=db.sharedWorldBook,personal=owner.worldBook;
+ const entries=api.orderedWorldBookEntries(shared,personal,owner.id,{includeUnbound:true}),entry=entries[index];
+ const saveEntries=next=>beSaveWorldBook(owner,shared,personal,next);
+ const positions=[['before','人设前'],['after','人设后']],roleOptions=db.cards.map(c=>'<option value="'+esc(String(c.id))+'" '+(String(c.id)===beWorldRoleId?'selected':'')+'>'+esc(c.name)+'</option>').join('');
+ const theme=beDefaultBackground()==='white'?'light':'dark';
+ const styles='<style>#shell .beWorldLibrary{--wb-line:#ddd;--wb-sub:#666;--wb-card:#f7f7f6;--wb-bg:#fff;--wb-ink:#161616;max-width:560px;margin:0 auto;padding:18px 16px calc(30px + var(--be-safe-bottom,0px));color:var(--wb-ink);box-sizing:border-box}#shell .beWorldLibrary[data-theme=dark]{--wb-line:#353535;--wb-sub:#a7a7a7;--wb-card:#171717;--wb-bg:#080808;--wb-ink:#f0f0f0}#shell .beWorldLibrary *{box-sizing:border-box}#shell .beWorldLibrary h1{font-size:30px;line-height:1.25;font-weight:500;letter-spacing:-.05em;margin:8px 0 5px}#shell .beWorldLibrary h2{font-size:15px;font-weight:500;margin:0;overflow-wrap:anywhere}#shell .beWorldLibrary p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}#shell .beWorldLibrary small,#shell .beWorldLibrary .wbMeta{font-size:11px;color:var(--wb-sub);line-height:1.6}#shell .beWorldLibrary .wbTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}#shell .beWorldLibrary .wbTop button{flex:none;width:auto;white-space:nowrap}#shell .beWorldLibrary button,#shell .beWorldLibrary select,#shell .beWorldLibrary input:not([type=checkbox]),#shell .beWorldLibrary textarea{font:inherit;color:var(--wb-ink);background:var(--wb-card);border:1px solid var(--wb-line);border-radius:10px;margin:0;min-width:0;padding:10px 12px;box-shadow:none}#shell .beWorldLibrary button{width:auto;cursor:pointer;min-height:40px}#shell .beWorldLibrary button.wbPrimary{color:var(--wb-bg);background:var(--wb-ink);border-color:var(--wb-ink)}#shell .beWorldLibrary .wbControls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}#shell .beWorldLibrary .wbSearch{width:100%;margin:12px 0!important}#shell .beWorldLibrary .wbFilters{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}#shell .beWorldLibrary .wbFilters button{border-radius:30px;font-size:12px;min-height:32px;padding:5px 11px}#shell .beWorldLibrary .wbFilters button[aria-pressed=true]{background:var(--wb-ink);color:var(--wb-bg)}#shell .beWorldLibrary .wbGroupTitle{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--wb-line);padding:14px 0 8px;margin-bottom:9px}#shell .beWorldLibrary .wbCard{position:relative;border:1px solid var(--wb-line);border-radius:13px;background:var(--wb-card);padding:14px 13px;margin:0 0 8px;display:grid;gap:8px}#shell .beWorldLibrary .wbCard[data-world-dragging]{outline:1px solid var(--wb-ink)}#shell .beWorldLibrary .wbCard h2{padding-right:42px}#shell .beWorldLibrary .wbCard .wbPreview{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;color:var(--wb-sub)}#shell .beWorldLibrary .wbTags{display:flex;gap:5px;flex-wrap:wrap}#shell .beWorldLibrary .wbTag{font-size:11px;padding:2px 7px;border:1px solid var(--wb-line);border-radius:20px;max-width:100%;overflow-wrap:anywhere}#shell .beWorldLibrary .wbCard button[data-world-handle]{position:absolute;top:8px;right:8px;width:34px;height:36px;min-height:36px;padding:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}#shell .beWorldLibrary .wbEdit{font-size:12px;justify-self:start;border:0;background:transparent;padding:2px 0;min-height:30px;text-decoration:underline;text-underline-offset:4px}#shell .beWorldLibrary form{display:grid;gap:14px}#shell .beWorldLibrary .wbField{display:grid;gap:7px;padding:14px;border:1px solid var(--wb-line);border-radius:12px;background:var(--wb-card)}#shell .beWorldLibrary .wbField label{display:grid;gap:7px;font-size:13px;margin:0}#shell .beWorldLibrary .wbField input:not([type=checkbox]),#shell .beWorldLibrary .wbField select,#shell .beWorldLibrary textarea{width:100%;background:var(--wb-bg);font-size:16px}#shell .beWorldLibrary textarea{resize:vertical;min-height:180px;line-height:1.6}#shell .beWorldLibrary .wbRole{display:flex!important;align-items:center;gap:10px!important;min-height:40px;padding:5px 0;border-bottom:1px solid var(--wb-line)}#shell .beWorldLibrary input[type=checkbox]{width:17px;height:17px;flex:none;accent-color:var(--wb-ink);margin:0}#shell .beWorldLibrary .wbActions{display:flex;gap:8px;flex-wrap:wrap}#shell .beWorldLibrary .wbActions button{flex:1}#shell .beWorldLibrary [hidden]{display:none!important}#shell .beWorldLibrary .wbEmpty{padding:22px 0;color:var(--wb-sub);font-size:13px}#shell .beWorldLibrary .wbImport{margin:14px 0;padding:12px;border:1px solid var(--wb-line);border-radius:12px}#shell .beWorldLibrary .wbImport summary{font-size:13px;cursor:pointer}#shell .beWorldLibrary .wbImport .wbControls{margin-top:10px}</style>';
+ const headerMarkup=index===null?'<div class="wbTop"><div><small>WORLD BOOK / ARCHIVE</small><h1>世界书</h1><p class="wbMeta">角色资料与世界设定</p></div><button class="wbPrimary" type="button" data-wb-new>＋ 新建</button></div>':'<div class="wbTop"><div><small>WORLD BOOK / ENTRY</small><h1>'+(entry?'编辑条目':'新建条目')+'</h1></div><button type="button" data-wb-cancel>返回</button></div>';
+ const wrapper='<section class="beWorldLibrary" data-theme="'+theme+'">'+styles+headerMarkup;
+ if(index===null){
+  shell.innerHTML=header('世界书')+wrapper+'<div class="wbControls"><select data-wb-role aria-label="选择查看角色">'+roleOptions+'</select><button data-wb-unbound type="button" aria-pressed="'+beWorldShowUnbound+'">'+(beWorldShowUnbound?'全部共享条目':'当前角色范围')+'</button></div><input class="wbSearch" data-wb-search type="search" placeholder="搜索标题、正文或关键词" aria-label="搜索世界书" value="'+esc(beWorldSearch)+'"><div class="wbFilters">'+[['all','全部'],['always','常驻'],['keyword','关键词'],['global','全局'],['roles','角色绑定'],['disabled','停用']].map(([id,label])=>'<button type="button" data-wb-filter="'+id+'" aria-pressed="'+(beWorldFilter===id)+'">'+label+'</button>').join('')+'</div><p class="wbMeta" data-wb-count></p><div data-wb-list></div><details class="wbImport"><summary>从文件导入</summary><div class="wbControls"><select data-world-import-scope aria-label="导入范围"><option value="role">仅 '+esc(owner.name)+'</option><option value="global">全局共享</option></select><button type="button" data-world-import>选择文件</button></div><input type="file" data-world-file accept=".json,.txt,.md,application/json,text/plain" hidden><p data-world-import-status class="wbMeta" role="status"></p></details><p class="wbMeta">常驻与角色绑定独立设置。同一位置可拖动排序；关键词每次最多匹配 8 条。</p></section>';
+  const q=s=>shell.querySelector(s),list=q('[data-wb-list]');
+  const bindingLabel=e=>e.scope==='global'?'全角色共享':e.scope==='roles'?(api.worldBookRoleIds(e).map(id=>db.cards.find(c=>String(c.id)===id)?.name).filter(Boolean).join('、')||'未绑定有效角色'):owner.name;
+  function paintList(){
+   const query=beWorldSearch.trim().toLowerCase(),items=entries.map((item,i)=>({item,i})).filter(({item})=>{
+    if(!beWorldShowUnbound&&!api.worldBookAppliesToRole(item,owner.id))return false;
+    if(beWorldFilter==='always'&&!api.worldBookAlwaysOn(item)||beWorldFilter==='keyword'&&api.worldBookAlwaysOn(item)||beWorldFilter==='global'&&item.scope!=='global'||beWorldFilter==='roles'&&item.scope==='global'||beWorldFilter==='disabled'&&item.enabled!==false)return false;
+    return !query||[item.title,item.body,item.keywords,bindingLabel(item)].some(x=>String(x??'').toLowerCase().includes(query));
+   });
+   q('[data-wb-count]').textContent=items.length+' 条 · '+esc(owner.name)+' · '+(beWorldShowUnbound?'含其他角色绑定的共享条目':'当前可用范围');
+   list.innerHTML=positions.map(([pos,label])=>{
+    const rows=items.filter(({item})=>api.worldBookPosition(item)===pos);
+    return '<div class="wbGroupTitle"><h2>'+label+'</h2><small>'+rows.length+' 条</small></div>'+(rows.length?'<div data-world-group>'+rows.map(({item,i})=>'<article class="wbCard" data-world-entry="'+i+'"><h2>'+esc(item.title)+'</h2>'+(rows.length>1?'<button type="button" data-world-handle aria-label="排序：'+esc(item.title)+'">↕</button>':'')+'<div class="wbTags"><span class="wbTag">'+(item.enabled?'启用':'停用')+'</span><span class="wbTag">'+(api.worldBookAlwaysOn(item)?'常驻':'关键词')+'</span><span class="wbTag">'+esc(bindingLabel(item))+'</span></div><p class="wbPreview">'+esc(item.body)+'</p>'+(!api.worldBookAlwaysOn(item)?'<p class="wbMeta">触发 · '+esc(item.keywords)+'</p>':'')+'<button class="wbEdit" type="button" data-wb-edit="'+i+'">编辑条目</button></article>').join('')+'</div>':'<p class="wbEmpty">暂无条目</p>');
+   }).join('');
+   for(const b of list.querySelectorAll('[data-wb-edit]'))b.onclick=()=>beWorldBookPage(Number(b.dataset.wbEdit));
+   for(const group of list.querySelectorAll('[data-world-group]'))if(group.querySelector('[data-world-handle]'))beDragWorldBook(group,async(before,after,moved)=>{
     if(before.every((id,i)=>id===after[i]))return;
-    const slots=before.slice().sort((a,b)=>a-b);
-    const next=entries.slice();
-    slots.forEach((slot,i)=>{next[slot]=entries[after[i]]});
-    const keepFocus=document.activeElement?.hasAttribute('data-world-handle');
-    const scrollTop=shell.scrollTop;
-    let focusIndex=moved;
-    notebook.inert=true;
-    try{
-     await saveEntries(next);
-     focusIndex=slots[after.indexOf(moved)];
-    }catch(error){alert('排序未保存：'+error.message)}
-    if(notebook.isConnected){
-     beNotebookPage();
-     shell.scrollTop=scrollTop;
-     if(keepFocus)q('[data-world-entry="'+focusIndex+'"] [data-world-handle]')?.focus({preventScroll:true});
-    }
+    const slots=before.slice().sort((a,b)=>a-b),next=entries.slice();slots.forEach((slot,i)=>{next[slot]=entries[after[i]]});
+    const root=q('.beWorldLibrary'),scroll=shell.scrollTop,focus=document.activeElement?.hasAttribute('data-world-handle');root.inert=true;
+    try{await saveEntries(next)}catch(e){alert('排序未保存：'+e.message)}
+    if(root.isConnected){beWorldBookPage();shell.scrollTop=scroll;if(focus)q('[data-world-entry="'+slots[after.indexOf(moved)]+'"] [data-world-handle]')?.focus({preventScroll:true})}
    });
   }
+  q('[data-wb-new]').onclick=()=>beWorldBookPage(-1);
+  q('[data-wb-role]').onchange=e=>{beWorldRoleId=e.target.value;beWorldBookPage()};
+  q('[data-wb-unbound]').onclick=()=>{beWorldShowUnbound=!beWorldShowUnbound;beWorldBookPage()};
+  q('[data-wb-search]').oninput=e=>{beWorldSearch=e.target.value;paintList()};
+  for(const b of shell.querySelectorAll('[data-wb-filter]'))b.onclick=()=>{beWorldFilter=b.dataset.wbFilter;for(const x of shell.querySelectorAll('[data-wb-filter]'))x.setAttribute('aria-pressed',String(x===b));paintList()};
+  const input=q('[data-world-file]'),button=q('[data-world-import]'),status=q('[data-world-import-status]');
+  button.onclick=()=>input.click();input.onchange=async()=>{
+   const file=input.files[0];input.value='';if(!file)return;button.disabled=true;
+   try{if(file.size>8000000)throw Error('请选择8 MB以内的 JSON 或文本文件');const imported=api.importWorldBookFile(await file.text(),file.name).map(item=>api.bindWorldBookEntry(item,q('[data-world-import-scope]').value==='global'?'global':'roles',[String(owner.id)],owner.id)),{entries:next,added}=api.appendWorldBookImports(entries,imported);
+    if(!added.length){status.textContent='所有条目均已存在，未重复导入。';return}
+    if(!confirm('导入 '+added.length+' 条？重复条目会跳过，现有条目不会被覆盖。'))return;
+    await saveEntries(next);if(button.isConnected){beWorldBookPage();q('[data-world-import-status]').textContent='已导入 '+added.length+' 条'}
+   }catch(e){status.textContent='导入失败：'+e.message}finally{button.disabled=false}
+  };
+  paintList();return;
  }
- const form=q('.beNotebook form');
- if(!form)return;
- q('[data-notebook-cancel]').onclick=()=>beNotebookPage();
- async function commit(next){
-  for(const button of form.querySelectorAll('button'))button.disabled=true;
-  try{
-   await saveEntries(next);
-   if(form.isConnected)beNotebookPage();
-  }catch(error){
-   if(form.isConnected)for(const button of form.querySelectorAll('button'))button.disabled=false;
-   alert('保存失败：'+error.message);
-  }
- }
- form.onsubmit=event=>{
-  event.preventDefault();
-  const {title,body,keywords,enabled,position,scope}=form.elements;
-  const nextEntry={title:title.value.trim(),body:world?body.value:body.value.trim(),createdAt:entry?.createdAt??new Date().toISOString()};
-  if(world)Object.assign(nextEntry,{scope:scope.value==='global'?'global':'role',keywords:keywords.value.trim(),enabled:enabled.checked,position:worldBookPosition({position:position.value})});
-  if(!nextEntry.title||!nextEntry.body.trim()){
-   alert('请填写标题和正文。');
-   return;
-  }
-  if(world&&nextEntry.keywords&&!nextEntry.keywords.split(/[,，、]+/).some(word=>word.trim())){
-   alert('请输入有效的关键词，或留空设为常驻。');
-   return;
-  }
-  if(world&&entry&&entry.scope!==nextEntry.scope&&!confirm(nextEntry.scope==='global'?'改为全局共享？其他角色也会收到本条资料。':'改为当前角色专属？其他角色将不再收到此条资料。'))return;
-  const next=entries.slice();
-  if(entry)next[index]=nextEntry;
-  else next.unshift(nextEntry);
-  commit(next);
+ const binding=api.worldBookBinding(entry,owner.id),selected=new Set(binding.roleIds),isGlobal=binding.scope==='global';
+ shell.innerHTML=header('世界书')+wrapper+'<form><div class="wbField"><label>条目标题<input name="title" required maxlength="80" value="'+esc(entry?.title??'')+'"></label><label>正文<textarea name="body" rows="9" required maxlength="100000">'+esc(entry?.body??'')+'</textarea></label></div><div class="wbField"><h2>触发方式</h2><label><select name="mode"><option value="always" '+(api.worldBookAlwaysOn(entry??{})?'selected':'')+'>常驻 · 每轮注入</option><option value="keyword" '+(!api.worldBookAlwaysOn(entry??{})?'selected':'')+'>关键词触发</option></select></label><label data-wb-keywords>关键词<input name="keywords" maxlength="8000" placeholder="多个关键词用逗号分隔" value="'+esc(entry?.keywords??'')+'"></label></div><div class="wbField"><h2>角色绑定</h2><p class="wbMeta">绑定范围决定哪些角色有权使用，与触发方式无关。</p><label><select name="scope"><option value="roles" '+(!isGlobal?'selected':'')+'>指定角色（可多选）</option><option value="global" '+(isGlobal?'selected':'')+'>全角色共享</option></select></label><div data-wb-roles>'+db.cards.map(c=>'<label class="wbRole"><input type="checkbox" name="roleIds" value="'+esc(String(c.id))+'" '+(selected.has(String(c.id))?'checked':'')+'><span>'+esc(c.name)+'</span></label>').join('')+'<p class="wbMeta" data-wb-selected></p></div></div><div class="wbField"><h2>注入设置</h2><label>插入位置<select name="position">'+positions.map(([value,label])=>'<option value="'+value+'" '+(value===api.worldBookPosition(entry)?'selected':'')+'>'+label+'</option>').join('')+'</select></label><label class="wbRole"><input name="enabled" type="checkbox" '+(entry?.enabled!==false?'checked':'')+'> 启用条目</label></div><div class="wbActions"><button class="wbPrimary" type="submit">保存</button><button type="button" data-wb-cancel-bottom>取消</button>'+(entry?'<button type="button" data-wb-delete>删除</button>':'')+'</div></form></section>';
+ const q=s=>shell.querySelector(s),form=q('.beWorldLibrary form'),chosen=()=>Array.from(form.querySelectorAll('input[name=roleIds]:checked')).map(x=>x.value);
+ if(isGlobal&&db.cards.length){const initial=form.querySelector('input[name=roleIds][value="'+CSS.escape(String(owner.id))+'"]');if(initial)initial.checked=true}
+ function update(){const keyword=form.elements.mode.value==='keyword',scoped=form.elements.scope.value==='roles';q('[data-wb-keywords]').hidden=!keyword;form.elements.keywords.required=keyword;q('[data-wb-roles]').hidden=!scoped;q('[data-wb-selected]').textContent='已选择 '+chosen().length+' 位角色'}
+ form.onchange=update;update();
+ q('[data-wb-cancel]').onclick=q('[data-wb-cancel-bottom]').onclick=()=>beWorldBookPage();
+ async function commit(next){for(const b of form.querySelectorAll('button'))b.disabled=true;try{await saveEntries(next);if(form.isConnected)beWorldBookPage()}catch(e){for(const b of form.querySelectorAll('button'))b.disabled=false;alert('保存失败：'+e.message)}}
+ form.onsubmit=e=>{e.preventDefault();const f=form.elements,keywords=f.mode.value==='keyword'?f.keywords.value.trim():'';if(!f.title.value.trim()||!f.body.value.trim()){alert('请填写标题和正文。');return}if(f.mode.value==='keyword'&&!keywords.split(/[,，、]+/).some(s=>s.trim())){alert('请填写有效关键词。');return}
+  let nextEntry;try{nextEntry=api.bindWorldBookEntry({...entry,title:f.title.value.trim(),body:f.body.value,createdAt:entry?.createdAt??new Date().toISOString(),keywords,position:api.worldBookPosition({position:f.position.value}),enabled:f.enabled.checked},f.scope.value,chosen(),owner.id)}catch(error){alert(error.message);return}
+  if(entry&&entry.scope!=='global'&&nextEntry.scope==='global'&&!confirm('改为全角色共享？所有角色均可使用此条目。'))return;
+  const next=entries.slice();if(entry)next[index]=nextEntry;else next.unshift(nextEntry);commit(next);
  };
- const remove=q('[data-notebook-delete]');
- if(remove)remove.onclick=()=>{
-  const scope=world&&entry.scope==='global'?'（所有角色共用）':'';
-  if(confirm('删除「'+entry.title+'」'+scope+'？'))commit(entries.filter((_,i)=>i!==index));
- };
+ const del=q('[data-wb-delete]');if(del)del.onclick=()=>{if(confirm('删除「'+entry.title+'」？该条目将从所有已绑定角色移除。'))commit(entries.filter((_,i)=>i!==index))};
+}
+function beNotebookPage(index=null){
+ if(view==='worldbook'){beWorldBookPage(index);return}
+ const owner=mask(),entries=Array.isArray(owner.diary)?owner.diary:[],entry=entries[index];
+ const lists=entries.length?entries.map((item,i)=>'<article><h2>'+esc(item.title)+'</h2><time>'+esc(localTime(item.createdAt))+'</time><p>'+esc(item.body)+'</p><button type="button" data-notebook-edit="'+i+'">编辑</button></article>').join(''):'<p class="meta">还没有日记。</p>';
+ shell.innerHTML=header('日记')+'<section class="beNotebook"><p class="meta">'+esc(owner.name)+'</p><button type="button" data-notebook-new>写日记</button>'+(index===null?'':'<form><label>标题<input name="title" required maxlength="80" value="'+esc(entry?.title??'')+'"></label><label>正文<textarea name="body" rows="6" required maxlength="8000">'+esc(entry?.body??'')+'</textarea></label><button type="submit">保存</button><button type="button" data-notebook-cancel>取消</button>'+(entry?'<button type="button" data-notebook-delete>删除</button>':'')+'</form>')+lists+'</section>';
+ const q=s=>shell.querySelector(s);q('[data-notebook-new]').onclick=()=>beNotebookPage(-1);
+ for(const b of shell.querySelectorAll('[data-notebook-edit]'))b.onclick=()=>beNotebookPage(Number(b.dataset.notebookEdit));
+ const form=q('.beNotebook form');if(!form)return;q('[data-notebook-cancel]').onclick=()=>beNotebookPage();
+ async function commit(next){for(const b of form.querySelectorAll('button'))b.disabled=true;try{await beSaveAppValue(owner,'diary',next);if(form.isConnected)beNotebookPage()}catch(e){for(const b of form.querySelectorAll('button'))b.disabled=false;alert('保存失败：'+e.message)}}
+ form.onsubmit=e=>{e.preventDefault();const nextEntry={title:form.elements.title.value.trim(),body:form.elements.body.value.trim(),createdAt:entry?.createdAt??new Date().toISOString()};if(!nextEntry.title||!nextEntry.body){alert('请填写标题和正文。');return}const next=entries.slice();if(entry)next[index]=nextEntry;else next.unshift(nextEntry);commit(next)};
+ const remove=q('[data-notebook-delete]');if(remove)remove.onclick=()=>{if(confirm('删除「'+entry.title+'」？'))commit(entries.filter((_,i)=>i!==index))};
 }
 
 let beInspectThread=null,beInspectScopeKey=null,beInspectCommissionOpen=false;
@@ -4579,7 +4540,7 @@ async function beRolePhoneSaveCatalog(t,edit,{generated=false}={}){
 }
 function beRolePhoneContext(t,query){
  const {c,m,scope}=t,core=window.__beCognitive.CognitiveCore,now=new Date(),history=historyFor(c,m),clock=beRoleClock(c,now,history);
- const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),query,{raw:true});
+ const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),query,{raw:true});
  const persona=chatPersonaContext({...c,personaMode:'original'},m),state=core.view(db.cognitiveHub,scope,c.prompt??'').state;
  const ctx=core.prepareApp(db.cognitiveHub,scope,query,now.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock})?.context;
  const roleSchedule=window.__beRoleSchedule.scheduleContext(beRoleScheduleRead(t.p),now.toISOString(),beRoleScheduleZone(c));
@@ -4822,7 +4783,7 @@ async function beGenerateRoleSchedule(p,{replace=false,signal}={}){
   const core=window.__beCognitive.CognitiveCore,api=window.__beRoleSchedule,preset=beCognitivePreset(c),scope=beRoleScheduleScope(p);
   if(!preset?.url||!preset.model)throw Error('请先配置角色文字模型');
   const persona=c.prompt??'',zone=beRoleScheduleZone(c),local=api.roleLocalDate(new Date().toISOString(),zone),metrics={};
-  const desktop=window.__beDesktop,world=desktop.worldBookContext(desktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),[chatPersonaContext(c,m),...(old?.entries??[]).map(r=>r.title+' '+r.location+' '+r.note)].join('\n'),{raw:true});
+  const desktop=window.__beDesktop,world=desktop.worldBookContext(desktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),[chatPersonaContext(c,m),...(old?.entries??[]).map(r=>r.title+' '+r.location+' '+r.note)].join('\n'),{raw:true});
   const worldSnapshot=JSON.stringify([db.sharedWorldBook??[],c.worldBook??[]]);
   const messages=api.scheduleMessages({persona,name:c.name,local,zone,previous:old});
   messages[0].content+='\n\n'+core.roleIdentityMaterial({name:c.name,persona:chatPersonaContext(c,m),worldBefore:world.before,worldAfter:world.after,purpose:'schedule'});
@@ -5040,7 +5001,7 @@ async function beOfflineSummarize(c,m,manual=false,closedOnly=false){
  if(!manual&&thread.summaryAutoPaused)return false;
  const shared=db.sharedWorldBook,personal=c.worldBook;
  const query=batch.map(r=>r.inputs.map(x=>x.content).join('\n')+'\n'+r.chapter.content).join('\n');
- const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(shared??[],personal),query);
+ const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(shared??[],personal,c.id),query);
  const prompt=api.offlineSummaryMessages(batch,{persona:chatPersonaContext(c,m),identity:publicChatIdentity(c,m),worldBefore:world.before,worldAfter:world.after,previous:api.validOfflineSummaries({...thread,messages:thread.messages.slice(0,batch[0].endIndex-batch[0].inputs.length-1)}).slice(-2).map(r=>r.text.slice(0,2000))});
  beOfflineSummaryActive.add(key);beOfflineSummaryRunning=true;beOfflineSummaryAttempts.set(key,Date.now());beOfflineSummaryErrors.delete(key);
  if(view==='offlinesettings'&&beOfflineTarget()?.key===key)beOfflineSummaryPanel(c,m);
@@ -5617,7 +5578,7 @@ async function beOfflineChangeReply(index,expected,action,fields={}){
 function beOfflineBuildPrompt(c,m,thread,{presetOverride,reroll=false,chapterId,chapterTime,captureCognition}={}){
  const api=window.__beOffline,scope=beCognitiveScope(c,m),sceneMessages=api.offlineActiveMessages(thread),latest=sceneMessages.at(-1)?.content??'';
  const preceding=sceneMessages.slice(-3,-1).map(r=>r.content.slice(-1200)).join('\n'),query=[preceding,latest].filter(Boolean).join('\n');
- const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),query);
+ const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),query);
  const core=window.__beCognitive.CognitiveCore,enabled=core.view(db.cognitiveHub,scope).enabled;
  const historyWindow=api.offlinePromptHistoryWindow(sceneMessages,thread.range),sceneElapsed=api.offlineElapsedTimeline(sceneMessages);
  const anchor=api.offlineSceneAnchor(sceneMessages,new Date()),ongoing=sceneMessages.some(r=>r.role==='assistant');
@@ -6595,7 +6556,7 @@ async function coupleAutoTick(){
   const when=new Date(),history=historyFor(c,m),lastId=history.at(-1)?.id,clock=beRoleClock(c,when,history);
   const recent=chatModelHistory(history).slice(-10).map(r=>({role:r.role,content:String(r.content||'').slice(0,600)}));
   const query='日常生活 当前活动 约定 作息 工作 学业 忙碌 休息 外出 兴趣 伴侣 分享 '+meal.MEAL_HABIT_QUERY+'\n'+recent.map(r=>r.content).join('\n');
-  const desktop=window.__beDesktop,world=desktop.worldBookContext(desktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),query);
+  const desktop=window.__beDesktop,world=desktop.worldBookContext(desktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),query);
   const w=memoryWindow(c,m,history),selected=window.__beMemorySummary.selectSummaries(w.summaries,query,{max:4,budget:2600});
   const scope=beCognitiveScope(c,m),prepared=window.__beCognitive.CognitiveCore.prepareApp(db.cognitiveHub,scope,query,when.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock});
   const cognition=meal.mealCognitiveContext(prepared?.context),memory=cognition?'':memoryContext(c,m,w,query,selected);
@@ -6673,7 +6634,7 @@ function beMountCoupleMealWall(scope){
   if(!p.url||!p.model)throw Error('请先在预设中配置角色的文字模型');
   const now=new Date(),history=historyFor(c,m),recent=chatModelHistory(history).slice(-8).map(r=>({role:r.role,content:String(r.content||'').slice(0,500)}));
   const query=[c.name,label,api.MEAL_HABIT_QUERY,...recent.map(r=>r.content)].join('\n');
-  const desktop=window.__beDesktop,world=desktop.worldBookContext(desktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),query);
+  const desktop=window.__beDesktop,world=desktop.worldBookContext(desktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),query);
   const w=memoryWindow(c,m,history),selected=window.__beMemorySummary.selectSummaries(w.summaries,query,{max:4,budget:2600});
   const scope=beCognitiveScope(c,m),core=window.__beCognitive.CognitiveCore;
   const prepared=core.prepareApp(db.cognitiveHub,scope,query,now.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock:beRoleClock(c,now,history)});
@@ -6935,7 +6896,7 @@ function renderBeSettings(){
  const service=window.__beImageService,c=service?.getConfig()||{},p=preset();
  const icons={text:'<path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-6 5 7"/>',account:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',storage:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18m-13 3h1"/>',update:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>'};
  const row=(icon,title,detail,action)=>'<button class="beSettingsRow" onclick="'+action+'"><span class="beSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[icon]+'</svg></span><span class="beSettingsText"><strong>'+title+'</strong><small>'+esc(detail)+'</small></span><span class="beSettingsArrow">›</span></button>';
- shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>外观</h2><div class="beSettingsGroup">'+row('image','默认背景',beDefaultBackground()==='white'?'纯白':'纯黑','beDefaultBackgroundSettings()')+'</div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('text','模型并行任务','自动并行 · 无应用数量上限','beModelParallelismSettings()')+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+row('image','视频生成接口',window.__beVideoService?.ready()?'已启用 · '+window.__beVideoService.getConfig().model:'未启用',"openApp('video-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+(window.__beRoleMessages?row('account','后台消息','静音循环、个人后端与系统通知','beRoleMessageSettings()'):'')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.485</p></section>';
+ shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>外观</h2><div class="beSettingsGroup">'+row('image','默认背景',beDefaultBackground()==='white'?'纯白':'纯黑','beDefaultBackgroundSettings()')+'</div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('text','模型并行任务','自动并行 · 无应用数量上限','beModelParallelismSettings()')+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+row('image','视频生成接口',window.__beVideoService?.ready()?'已启用 · '+window.__beVideoService.getConfig().model:'未启用',"openApp('video-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+(window.__beRoleMessages?row('account','后台消息','静音循环、个人后端与系统通知','beRoleMessageSettings()'):'')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.486</p></section>';
  window.checkBeUpdate?.();
 }
 function renderApp(){window.__beChatImageSources.dispose();beClearWallpaper(document.documentElement);beSetBackgroundTone();if(view!=='home'){beDesktopDrag?.dispose();beDesktopDrag=undefined;beLyricWidgetController?.dispose();beLyricWidgetController=undefined}if(view!=='chat'){beChatMemoPage=null;beChatRowMemo.clear()}if(view!=='home'){clearTimeout(beHomeClockTimer);beHomeClockTimer=0;window.__beWeather?.unmountAll()}beWindObserver?.disconnect();beWindObserver=undefined;paintGeneration();window.__beApplyPageLayout(shell,view);if(view!=='multiplayer')beMultiplayer?.unmount();if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
@@ -7070,7 +7031,7 @@ window.__beInitiative={
   const recent=chatModelHistory(tail).map(x=>({role:x.role,content:String(x.content).slice(0,600)}));
   const query='主动联系 想分享的事情 未完成的话题 约定 日常活动 作息 近况 关系边界\n'+recent.map(x=>x.content).join('\n');
   const clock=beRoleClock(c,when,history),desktop=window.__beDesktop;
-  const world=desktop.worldBookContext(desktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),query,{raw:true});
+  const world=desktop.worldBookContext(desktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),query,{raw:true});
   const context=window.__beCognitive.CognitiveCore.prepareApp(db.cognitiveHub,scope,query,when.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock}).context;
   const cognition={...window.__beCoupleMeals.mealCognitiveContext(context),unresolved:context.unresolved,otherProfile:context.otherProfile,explicitSignals:context.explicitSignals,subconscious:context.subconscious};
   const timeline=beOnlineExperienceContext(c,m,query,when,recent,history,history);
@@ -7224,7 +7185,7 @@ window.__beStartOffstage=accountId=>{
    if(!context)return null;
    const roleSchedule=window.__beRoleSchedule.scheduleContext(beRoleScheduleRead(p),now.toISOString(),beRoleScheduleZone(c)),previous=beOffstageArticles(p).slice(0,6).map(({title,summary,thread,time,tags,kind})=>({title,summary,thread,time,tags,kind}));
    const worldQuery=[director?.text,life.activity?.name,...(life.plans??[]).filter(r=>r.status==='planned').map(r=>r.text),...roleSchedule.today.map(r=>[r.title,r.location,r.note].filter(Boolean).join(' ')),...beHistoryBeforePending(history).slice(-4).map(chatMessageModelContent),...previous.slice(0,3).map(r=>r.title+' '+r.summary+' '+r.thread)].filter(Boolean).join('\n');
-   const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),worldQuery,{raw:true});
+   const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),worldQuery,{raw:true});
    const identity=core.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after,purpose:'offstage'});
    const writing=beHereWriting(p),writingPreset=window.__beOffline.resolveOfflinePreset(db.offlinePresets,writing.presetId);
    const messages=window.__beOffstage.offstageMessages({
@@ -7310,7 +7271,7 @@ async function beCommissionRun(c,m,manual=false){
   const when=new Date(),history=historyFor(c,m),clock=beRoleClock(c,when,history),query='对方明确表达的喜好 共同记忆 约定 恋爱关系 个人生活';
   const context=core.prepareApp(db.cognitiveHub,scope,query,when.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock})?.context;if(!context)return;
   const latest=()=>JSON.stringify([c.prompt,m.prompt,c.worldBook??[],db.sharedWorldBook??[],historyFor(c,m).at(-1)?.id,beCommissionChapters(c,m).at(-1)?.id]);
-  const snapshot=latest(),world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),query,{raw:true});
+  const snapshot=latest(),world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),query,{raw:true});
   const pairInfo=beOffstagePairs().find(x=>x.id===key),roleSchedule=window.__beRoleSchedule.scheduleContext(pairInfo?beRoleScheduleRead(pairInfo):null,when.toISOString(),beRoleScheduleZone(c));
   const facts={role:core.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after}),peer:publicChatIdentity(c,m),relationship:core.relationshipSummary(core.view(db.cognitiveHub,scope).state),memories:(context.memory??[]).slice(0,10),otherProfile:context.otherProfile,personalLife:context.personalLife,roleSchedule,clock:timeContext(c,m,when,history,clock)};
   const call=async(messages,kind)=>{const metrics={},raw=await request(p,messages,kind,beCognitiveExperiment(scope),null,{metrics,silent:true,automatic:true,taskScope:'commission:'+key});if(metrics.finishReason==='length')throw Error('委托内容输出被截断');return raw};
@@ -7832,4 +7793,4 @@ document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.t
 </script><script type="text/plain" id="beVersionScript">
 (()=>{const release=document.title.match(/V(\d+\.\d+\.\d+\.\d+)$/)[1],version=String(Number(release.replace(/\./g,'')));let checking=false,last='',latest='',deferred=false,offered='',lastCheck=0,retryTimer=0;function busy(){try{return !!(view==='presets'||pending||beChatJobs.size||beChatSending.size||beChatWrites||reviewing||building||beCall||beCallSummaryJobs.size||window.__beSavePending()||window.__beBackupBusy?.()||window.__beModelTasks?.active()||window.__beVideoService?.busy()||beReflectionManual)}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');const value='当前 V'+release+' · 最新编号 '+(latest||'未知')+' · '+last+(navigator.serviceWorker?.controller?' · Service Worker 正在控制此页':'');if(el&&el.textContent!==value)el.textContent=value}function retry(){clearTimeout(retryTimer);if(deferred&&!document.hidden)retryTimer=setTimeout(()=>check(false,true),3000)}async function check(manual=false,force=false){if(last)status(last);if(checking||(!manual&&document.hidden))return;if(!manual&&!force&&!deferred&&Date.now()-lastCheck<15000)return;if(busy()){deferred=true;status('生成结束后检查');retry();return}clearTimeout(retryTimer);lastCheck=Date.now();checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(!manual&&offered===latest)return;if(busy()){deferred=true;return}const probe=new URL('./lab.html',location.href);probe.searchParams.set('v',latest);probe.searchParams.set('_verify',String(Date.now()));const page=await fetch(probe,{cache:'no-store'});if(!page.ok)throw Error('新版页面 HTTP '+page.status);const html=await page.text();const deployed=html.match(/<title>[^<]*V(\d+\.\d+\.\d+\.\d+)<\/title>/i);if(!deployed||String(Number(deployed[1].replace(/\./g,'')))!==latest){status('新版页面尚在部署同步，稍后重试');return}if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);target.searchParams.set('_update',String(Date.now()));if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(Number(latest)<Number(version))status('版本文件仍在部署同步，稍后重试');else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false;if(deferred)retry()}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),60000)})();
 </script>
-<script type="module" src="./phone-boot.mjs?v=485"></script></body></html>
+<script type="module" src="./phone-boot.mjs?v=486"></script></body></html>
