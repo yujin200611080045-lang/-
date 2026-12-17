@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readRolePhoneJSON,parseRolePhoneCatalog,mergeRolePhoneCatalog,visibleRolePhoneApps,parseRolePhoneContent,rolePhoneContentMessages,normalizeRolePhoneApps,rolePhoneDesktopLayout,rolePhoneRecordIds,rolePhoneIconKey} from './phone-role-device.mjs';
+import {readRolePhoneJSON,parseRolePhoneCatalog,mergeRolePhoneCatalog,visibleRolePhoneApps,parseRolePhoneContent,rolePhoneContentMessages,normalizeRolePhoneApps,rolePhoneDesktopLayout,rolePhoneRecordIds,rolePhoneIconKey,rolePhoneContentProtocol} from './phone-role-device.mjs';
 test('generated catalog preserves the message app and gates romance commissions',()=>{
  const apps=parseRolePhoneCatalog(JSON.stringify({apps:[{name:'琴谱',kind:'collection',description:'收藏琴谱'},{name:'恋爱委托所',kind:'other',description:'不可绕过条件'}]}));
  assert.equal(apps[0].id,'messages');assert.equal(apps[0].name,'微信');assert.ok(apps.some(a=>a.name==='相册'));
@@ -44,4 +44,31 @@ test('existing screenshot catalog migrates into actual apps without dropping old
  assert.ok(rolePhoneDesktopLayout(old,true).apps.some(a=>a.kind==='commission'));
  assert.ok(rolePhoneContentMessages(normalized.find(a=>a.kind==='groups'),{},[])[0].content.includes('微信内部的群聊'));
  assert.equal(rolePhoneIconKey(layout.dock[0]),'phone');
+});
+
+test('SMS native fields normalize to cognitive records and deduplicate',()=>{
+ const app={kind:'sms'},rows=[{sender:'航空公司',text:'您的行程已更新'},{发件人:'服务通知',短信内容:'请查阅通知'},{from:'+33 000',message:'Bonjour'}];
+ const parsed=parseRolePhoneContent(JSON.stringify({entries:rows}),[],app);
+ assert.deepEqual(parsed,[{title:'航空公司',body:'您的行程已更新'},{title:'服务通知',body:'请查阅通知'},{title:'+33 000',body:'Bonjour'}]);
+ assert.deepEqual(parseRolePhoneContent(JSON.stringify({messages:rows}),parsed,app),[]);
+ assert.deepEqual(parseRolePhoneContent('{"entries":[{"text":"测试短信"}]}',[],app),[{title:'未知发件人',body:'测试短信'}]);
+ assert.match(rolePhoneContentProtocol(app),/sender/);
+});
+test('native record schemas preserve useful app fields instead of demanding literary titles',()=>{
+ const fixtures=[
+ ['phone',{calls:[{contact:'朋友',direction:'未接',time:'08:30',duration:'0秒'}]},'朋友','未接 · 08:30 · 0秒'],
+ ['browser',{searches:[{query:'巴黎天气'}]},'巴黎天气','巴黎天气'],
+ ['music',{tracks:[{song:'练习曲',artist:'演奏者'}]},'练习曲','演奏者'],
+ ['notes',{notes:[{content:'带上乐谱'}]},'带上乐谱','带上乐谱'],
+ ['wallet',{transactions:[{merchant:'咖啡店',amount:5}]},'咖啡店','5'],
+ ['shopping',{items:[{product:'围巾',status:'收藏'}]},'围巾','收藏'],
+ ['groups',{groups:[{groupName:'工作群',messages:[{speaker:'同事',text:'收到'}]}]},'工作群','同事：收到']
+ ];
+ for(const [kind,data,title,body] of fixtures)assert.deepEqual(parseRolePhoneContent(JSON.stringify(data),[],{kind}),[{title,body}]);
+});
+test('empty updates are legitimate but invalid and ambiguous records are not saved',()=>{
+ assert.deepEqual(parseRolePhoneContent('{"entries":[]}',[],{kind:'sms'}),[]);
+ assert.throws(()=>parseRolePhoneContent('{"entries":[{"sender":"某人"}]}',[],{kind:'sms'}),/没有有效内容/);
+ assert.throws(()=>parseRolePhoneContent('{"entries":[],"messages":[]}',[],{kind:'sms'}),/多个记录列表/);
+ assert.deepEqual(parseRolePhoneContent('{"entries":[{"title":"旧记录","body":"旧正文"}]}',[],{kind:'sms'}),[{title:'旧记录',body:'旧正文'}]);
 });
