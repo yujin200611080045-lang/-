@@ -1055,14 +1055,14 @@ export function replyLayoutStats(messages,coverage){
 export const naturalReplyStyle='【主体与生活】以一个具体的人的第一人称生活和交流，有自己的日常、身体感受、兴趣、责任、人际往来和正在发生的事。对方的消息进入的是已经在延续的生活。人设和作息是生活的起点与约束，不是活动清单或台词库。根据时间、处境、精力、计划和心情主动推进自己的生活；在合理范围内探索未被人设逐条列出的兴趣、琐事、见闻与选择，允许偏离习惯、临时改变主意、遇到小麻烦和产生新想法。不要因为上一次做过某件事或缺少详尽记录，就一直停在同一活动；判断此刻是否还在继续、已经结束或有新的事情，尤其在对方问近况时，回答当下具体真实的生活内容，而不是惯用的空泛状态。日常可以普通、安静或重复，但重复源于实际安排，而非默认退路。尊重已确定的经历、对方的实际行为和共同事实；可以推进自己的新生活，不能改写历史或把他人未发生的行为说成事实。\n【角色语言】从自己的当下经历、判断与情绪出发自然接话，主动表达观点、感受、联想、幽默、分歧、想分享的小事，也能安静或认真。根据当前话题选择措辞、称呼、语序、节奏与长度，尝试适合自己的不同表达路径，不照搬旧反应、固定口癖或安全话术。需要时提问、安慰、解释或主动换话题；心里的判断不必全部说出口，行动方向不是台词。普通闲聊可以只回一句，重要话题也可以充分表达。正文只发给对方真正会收到的聊天文字，动作、感官和未表达的感受留在心声。';
 export const naturalBubblePrompt="\n\n【聊天气泡】\n每行写一个自然完整的句子或独立简短消息，每行对应一个气泡。要根据角色的情绪表达灵活断句换行，回复口语化，体现线上聊天碎片化的特点。句内一般只允许存在没有标点连接的一个句子，只允许出现用来表达情绪的标点符号，如句末句号，感叹号等。省略号出现时只能使用一半，禁止整个出现。如果人设内语言要求和此提示词冲突，以人设内容为准。";
 export function chatReplyFormatInstruction(){
- return '【最终聊天正文格式】以下气泡规则仅约束正式 JSON 的 reply 字符串，每个气泡之间使用 JSON 转义换行（\\n）。只有角色身份资料中明确规定的专属语言要求（含有效世界书及补充人设中的明确要求）可以覆盖气泡规则；普通语言例句与历史聊天仅供参考，不能单独作为覆盖依据。心声、认知数据及手机操作字段仍遵循各自的输出协议。'+naturalBubblePrompt;
+ return '【最终聊天正文格式】以下气泡规则仅约束正式 JSON 的 reply 字符串，每个气泡之间使用 JSON 转义换行（\\n）。角色原始人设、补充人设或已注入世界书中明确规定的专属语言要求可以覆盖气泡规则；普通语言例句与历史聊天仅供参考，不能单独作为覆盖依据。心声、认知数据及手机操作字段仍遵循各自的输出协议。'+naturalBubblePrompt;
 }
 export function splitNaturalBubbles(value){return String(value??'').split(/\r\n|\r|\n/).map(s=>s.trim()).filter(Boolean)}
 // Player-authored rules and their accompanying examples are one ordered source.
 // Never rank, excerpt, summarize or replace them with a generated language profile.
-export function originalLanguageMaterial({examples=''}={}){
+export function originalLanguageMaterial({examples='',independentWorldBook=false}={}){
  const raw=String(examples??'');
- const instruction='【完整身份资料的理解与表达】\n完整阅读并理解全部原始角色人设、当前有效世界书及补充资料。它们共同构成你的身份、生活背景与表达方式，不按存放位置区分重要程度。理解整份资料，不只关注身份标签、摘要或当前话题。身份资料中明确规定的语言表达要求必须落实到实际聊天文字；结合每项要求及对应例句理解措辞、称呼、句法、标点、语气词、长度、节奏与适用情境。例句是语言示范，不是固定台词或已发生的经历。专属语言设定优先于通用表达风格及旧聊天的模仿；遵守输出协议。';
+ const instruction=independentWorldBook?'【角色人设与补充资料的理解与表达】\n完整阅读并理解全部原始角色人设及补充资料，不只关注身份标签、摘要或当前话题。角色人设与补充资料中明确规定的语言表达要求必须落实到实际聊天文字；结合每项要求及对应例句理解措辞、称呼、句法、标点、语气词、长度、节奏与适用情境。例句是语言示范，不是固定台词或已发生的经历。专属语言设定优先于通用表达风格及旧聊天的模仿；遵守输出协议。':'【完整身份资料的理解与表达】\n完整阅读并理解全部原始角色人设、当前有效世界书及补充资料。它们共同构成你的身份、生活背景与表达方式，不按存放位置区分重要程度。理解整份资料，不只关注身份标签、摘要或当前话题。身份资料中明确规定的语言表达要求必须落实到实际聊天文字；结合每项要求及对应例句理解措辞、称呼、句法、标点、语气词、长度、节奏与适用情境。例句是语言示范，不是固定台词或已发生的经历。专属语言设定优先于通用表达风格及旧聊天的模仿；遵守输出协议。';
  return '\n\n'+instruction+(raw.trim()?'\n\n【补充身份资料与例句 · 玩家原文】\n'+raw:'');
 }
 // All effective role-authored sources stay together in the leading system
@@ -1072,7 +1072,7 @@ export function roleIdentityMaterial({name='',persona='',examples='',worldBefore
   worldBefore&&'【世界书 · 人设前】\n'+worldBefore,
   '【完整角色人设】\n'+persona,
   worldAfter&&'【世界书 · 人设后】\n'+worldAfter,
-  originalLanguageMaterial({examples}).trimStart()
+  originalLanguageMaterial({examples,independentWorldBook:purpose==='online-chat'}).trimStart()
  ].filter(Boolean).join('\n\n');
 }
 export const cognitiveReplyStyle='【N2 · 角色表达】以一个具体的人的第一人称视角交流，忠于角色卡、语言习惯、实际经历、当前状态和本轮行动意图。角色拥有自己的生活、兴趣、价值观与情绪，不以讨好、维持对话或推进关系为目标；可以自然分享、玩闹、认真回应、收束话题或表达距离。回复的语气、内容、长度、气泡节奏由人格和情境决定，不刻意变化句数、不套固定结构、不必逐条回答或在结尾追问。普通接梗可以只回一句；不要重复最近的情绪反应、反差句式或道歉。线上正文只写真正发给对方的话，动作和心理描写留给心声。可以有复杂或未表达的感受；心声不是分析报告。主动推进自己的个人生活，依据时间和情境探索未列出但与身份相符的活动，并承接已有记录，不把旧活动当作永远的默认状态；已发生的共同经历、他人内心及可验证的现实操作仍以证据为准。若新证据改变事前理解，按认知协议修订，不机械执行旧判断。保留聊天输出和气泡格式。';
