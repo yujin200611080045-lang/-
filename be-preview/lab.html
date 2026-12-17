@@ -4598,8 +4598,8 @@ async function beRolePhoneGenerate(t,app=null){
    if(window.__beLoveCommission.pendingCommission(beCommissionRow(c,m).records,beCommissionChapters(c,m)))throw Error('已有尚未揭晓的委托');
    await beCommissionRun(c,m,true);beRolePhoneStatus.set(t.p.id,'已完成委托判断；只有实际揭晓的委托才会显示。');return;
   }
-  const query=app?app.name+' '+app.description+' 角色近期生活 计划 人际交往':'角色职业 兴趣 日常习惯 使用的手机软件';
-  const context=beRolePhoneContext(t,query),metrics={},previous=app?core.rolePhoneRecords(db.cognitiveHub,scope,app.id).slice(0,20):[];
+  const previous=app?core.rolePhoneRecords(db.cognitiveHub,scope,app.id).slice(0,20):[],query=[c.name,app?app.name+' '+app.description+' 角色近期生活 计划 人际交往':'角色职业 兴趣 日常习惯 使用的手机软件',...previous.slice(0,4).map(x=>x.title+' '+x.body.slice(0,180)),...beHistoryBeforePending(historyFor(c,m)).slice(-4).map(chatMessageModelContent)].join('\n');
+  const context=beRolePhoneContext(t,query),metrics={};
   let messages;
   if(app?.kind==='messages'){
    const threads=core.phoneSocialThreads(db.cognitiveHub,scope).slice(0,8).map(x=>({...x,messages:x.messages.slice(-6)}));
