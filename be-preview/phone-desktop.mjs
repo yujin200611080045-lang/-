@@ -463,8 +463,25 @@ export function importWorldBookFile(raw,name='',time=new Date().toISOString()){
   return {title,body,scope:r.scope==='global'?'global':'role',keywords,enabled:r.enabled!==false&&r.disable!==true,position:['before',0,'0','before_char'].includes(r.position)?'before':'after',createdAt:time};
  });
 }
+export function worldBookRoleIds(entry){
+ return Array.isArray(entry?.roleIds)?[...new Set(entry.roleIds.filter(id=>typeof id==='string'&&id.trim()))]:[];
+}
+export function worldBookAppliesToRole(entry,roleId){
+ return entry?.scope!=='roles'||worldBookRoleIds(entry).includes(String(roleId??''));
+}
+export function worldBookBinding(entry,roleId,allRoleIds=[]){
+ if(entry?.scope==='global')return {scope:'global',roleIds:[]};
+ return {scope:'roles',roleIds:entry?.scope==='roles'?worldBookRoleIds(entry):roleId==null?[]:[String(roleId)]};
+}
+export function bindWorldBookEntry(entry,scope,roleIds,ownerId){
+ const {roleIds:oldIds,sharedBefore,...rest}=entry;
+ if(scope==='global')return {...rest,scope:'global'};
+ const ids=worldBookRoleIds({roleIds});
+ if(!ids.length)throw Error('请至少绑定一个角色');
+ return ids.length===1&&ids[0]===String(ownerId)?{...rest,scope:'role'}:{...rest,scope:'roles',roleIds:ids};
+}
 export function appendWorldBookImports(existing,imported){
- const key=r=>JSON.stringify([r.scope==='global'?'global':'role',r.title,r.body,r.keywords??'',worldBookPosition(r)]);
+ const key=r=>JSON.stringify([r.scope==='global'?'global':r.scope==='roles'?'roles':'role',worldBookRoleIds(r).slice().sort(),r.title,r.body,r.keywords??'',worldBookPosition(r)]);
  const seen=new Set(existing.map(key)),added=[];
  for(const r of imported){const k=key(r);if(!seen.has(k)){seen.add(k);added.push(r)}}
  return {entries:[...existing,...added],added};
@@ -483,8 +500,8 @@ export function splitWorldBookEntries(entries){
  const counts={before:0,after:0};
  for(const {sharedBefore,...entry} of entries){
   const position=worldBookPosition(entry);
-  if(entry.scope==='global'){
-   shared.push({...entry,scope:'global'});
+  if(entry.scope==='global'||entry.scope==='roles'){
+   shared.push(entry.scope==='roles'?{...entry,scope:'roles',roleIds:worldBookRoleIds(entry)}:{...entry,scope:'global'});
    counts[position]++;
   }else{
    personal.push({...entry,scope:'role',sharedBefore:counts[position]});
@@ -497,16 +514,16 @@ export function splitWorldBookEntries(entries){
 // account-level entries cannot reliably be attributed to their original role.
 export function migrateSharedWorldBook(data){
  const normalize=(entries,scope)=>Array.isArray(entries)?entries.every(entry=>entry&&entry.scope===scope)?entries:entries.filter(Boolean).map(entry=>({...entry,scope})):[];
- data.sharedWorldBook=normalize(data.sharedWorldBook,'global');
+ data.sharedWorldBook=Array.isArray(data.sharedWorldBook)?data.sharedWorldBook.every(e=>e&&['global','roles'].includes(e.scope))?data.sharedWorldBook:data.sharedWorldBook.filter(Boolean).map(e=>e.scope==='roles'?{...e,roleIds:worldBookRoleIds(e)}:{...e,scope:'global'}):[];
  for(const role of data.cards){
   if(Array.isArray(role.worldBook))role.worldBook=normalize(role.worldBook,'role');
  }
 }
 
-export function orderedWorldBookEntries(shared,personal){
+export function orderedWorldBookEntries(shared,personal,roleId,{includeUnbound=false}={}){
  const entries=[];
  for(const position of ['before','after']){
-  const common=(Array.isArray(shared)?shared:[]).filter(entry=>entry&&worldBookPosition(entry)===position).map(entry=>entry.scope==='global'?entry:{...entry,scope:'global'});
+  const common=(Array.isArray(shared)?shared:[]).filter(entry=>entry&&worldBookPosition(entry)===position).map(entry=>entry.scope==='global'||entry.scope==='roles'?entry:{...entry,scope:'global'});
   const slots=Array.from({length:common.length+1},()=>[]);
   for(const entry of Array.isArray(personal)?personal:[]){
    if(!entry||worldBookPosition(entry)!==position)continue;
@@ -515,7 +532,7 @@ export function orderedWorldBookEntries(shared,personal){
   }
   for(const [i,slot] of slots.entries()){
    entries.push(...slot);
-   if(i<common.length)entries.push(common[i]);
+   if(i<common.length&&(includeUnbound||worldBookAppliesToRole(common[i],roleId)))entries.push(common[i]);
   }
  }
  return entries;
