@@ -4597,7 +4597,7 @@ async function beGenerateInspectMessages(c,m){
  const viewState=core.view(db.cognitiveHub,scope,persona),life=viewState.state.personalLife??{},graph=core.phoneSocialGraph(db.cognitiveHub,scope,persona,m.name);
  const previous=core.phoneSocialThreads(db.cognitiveHub,scope).slice(0,8).map(t=>({...t,messages:t.messages.slice(-6)}));
  const clock=beRoleClock(c,now,historyFor(c,m)),query=['第三方社交 日常生活 当前活动 未完成事项',...previous.map(t=>t.name+' '+t.messages.slice(-2).map(x=>x.text).join(' '))].join('\n');
- const cognition=core.roleCognitionContext(core.prepare(db.cognitiveHub,scope,query,time,undefined,{...beCognitiveMaterials(c,m),clock})?.context,['personalLife','socialNetwork','phoneSocial','recentSituations']);
+ const cognition=core.roleCognitionContext(core.prepareApp(db.cognitiveHub,scope,query,time,undefined,{...beCognitiveMaterials(c,m),clock})?.context,['personalLife','socialNetwork','phoneSocial','recentSituations']);
  const active=()=>view==='inspectphone'&&db.cid===c.id&&db.mid===m.id;
  const status=message=>{if(active()&&$('beInspectStatus'))$('beInspectStatus').textContent=message};
  pending=true;if($('beInspectGenerate'))$('beInspectGenerate').disabled=true;status('正在生成角色其他联系人的新消息…');
@@ -5842,7 +5842,7 @@ async function beReflectCognition(scope,force=true){
  };
  const assertReflectionCurrent=()=>{
   assertIdentityCurrent();
-  if(db.cognitiveHub?.branches?.[branchKey]!==branchBefore||chatting())throw deferred('认知状态已变化，状态反思稍后重新计算');
+  if(!core.canContinueReflection(db.cognitiveHub,scope,plan,branchBefore))throw deferred('原始认知证据或角色配置已变化，反思需要重新计算');
  };
  const currentArchiveRows=()=>{
   assertIdentityCurrent();
@@ -5872,8 +5872,8 @@ async function beReflectCognition(scope,force=true){
    let next=oldHub,rows=null;
    if(plan)try{
     assertReflectionCurrent();
-    next=core.commitReflection(oldHub,scope,plan,{id:uid(),time:new Date().toISOString(),raw,apiCalls:metrics.apiCalls??1});
-    if(next===oldHub)throw Error('认知反思未应用');
+    next=core.commitReflection(oldHub,scope,plan,{id:uid(),time:new Date().toISOString(),raw,apiCalls:metrics.apiCalls??1,allowAppendOnlyRebase:true,compactAudit:true});
+    if(next===oldHub){if(oldHub?.branches?.[branchKey]?.version!==plan.version)throw deferred('新增聊天与本次反思的状态更新冲突，保留原始经历并重新安排反思');throw Error('认知反思未应用');}
    }catch(e){if(e.code==='BE_TASK_DEFERRED')reflectionDeferred=true;else failures.push('认知：'+e.message);next=oldHub}
    if(archivePlan)try{
     rows=[...currentArchiveRows(),...window.__beMemorySummary.parseEpisodeArchive(raw,archivePlan)].sort((a,b)=>a.start-b.start);
@@ -6067,10 +6067,12 @@ function beCommitCognitiveChat(hub,cog,result,metrics,queued,reply,history,index
 async function beReceiveCognitiveEvent(scope,event,delta={}){
  if(event?.source==='chat'||!db.cards.some(c=>c.id===scope.roleId)||!db.masks.some(m=>m.id===scope.maskId)
   ||scope.branchId!==pair({id:scope.roleId},{id:scope.maskId}))return false;
- const next=window.__beCognitive.CognitiveCore.commit(db.cognitiveHub,scope,event,delta);
- if(next===db.cognitiveHub)return false;
- await beSaveAppValue(db,'cognitiveHub',next);
- return true;
+ return beChatMutation(async()=>{
+  const old=db.cognitiveHub,next=window.__beCognitive.CognitiveCore.commit(old,scope,event,delta);
+  if(next===old)return false;
+  await beSaveScopedValue(db,'cognitiveHub',next);
+  return true;
+ });
 }
 
 function coupleState(c=card(),m=mask()){return db.coupleSpaces?.[pair(c,m)]||null}
@@ -6319,7 +6321,7 @@ async function coupleAutoTick(){
   const query='日常生活 当前活动 约定 作息 工作 学业 忙碌 休息 外出 兴趣 伴侣 分享 '+meal.MEAL_HABIT_QUERY+'\n'+recent.map(r=>r.content).join('\n');
   const desktop=window.__beDesktop,world=desktop.worldBookContext(desktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),query);
   const w=memoryWindow(c,m,history),selected=window.__beMemorySummary.selectSummaries(w.summaries,query,{max:4,budget:2600});
-  const scope=beCognitiveScope(c,m),prepared=window.__beCognitive.CognitiveCore.prepare(db.cognitiveHub,scope,query,when.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock});
+  const scope=beCognitiveScope(c,m),prepared=window.__beCognitive.CognitiveCore.prepareApp(db.cognitiveHub,scope,query,when.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock});
   const cognition=meal.mealCognitiveContext(prepared?.context),memory=cognition?'':memoryContext(c,m,w,query,selected);
   const timeline=beOnlineExperienceContext(c,m,query,when,recent,history,history);
   const messages=[{role:'system',content:'你是 '+c.name+'，以自己的生活、意愿和与 '+m.name+' 的实际关系决定此刻是否在共同情侣空间分享或操作。不要把定时检查当成必须执行的任务，也不要为了积分、填充日程或讨好对方分享。只在确有分享意愿和相符情境时分享；允许长时间没有动态、忙完才分享、隔一段时间分享此前发生的事。不要把时钟当作已吃饭的证据，不编造未发生的共同经历，不机械安排或推断漏餐；在已有生活设定的基础上自然延续自己的独立生活，具体内容应符合你的真实习惯、环境和当前情况。可以分享好吃或难吃的食物、兴趣、见闻、生活细节等，不要局限于饮食或重复上次活动。分享照片时写自然随手拍的具体画面，符合人物生活条件与场景，不写水印和文字。禁止根据钟点直接生成固定三餐；分享时间和实际经历时间不同，若是忙完后才分享，延续已知安排，不把旧动态当作此刻活动。区分角色和对方的口味、兴趣与经历。不要提供对方的减重、热量或饮食限制建议。'+api.actionGuide+api.petActionGuide(s)+' 只返回 JSON 对象 {"action":null,"nextCheckMinutes":90}，或 action 为一个操作对象。下一次可在45–240分钟之间再考虑，无需固定钟点；不输出对话，不必给原因。'},
@@ -6397,7 +6399,7 @@ function beMountCoupleMealWall(scope){
   const desktop=window.__beDesktop,world=desktop.worldBookContext(desktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),query);
   const w=memoryWindow(c,m,history),selected=window.__beMemorySummary.selectSummaries(w.summaries,query,{max:4,budget:2600});
   const scope=beCognitiveScope(c,m),core=window.__beCognitive.CognitiveCore;
-  const prepared=core.prepare(db.cognitiveHub,scope,query,now.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock:beRoleClock(c,now,history)});
+  const prepared=core.prepareApp(db.cognitiveHub,scope,query,now.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock:beRoleClock(c,now,history)});
   const cognition=api.mealCognitiveContext(prepared?.context);
   const memory=cognition?'':memoryContext(c,m,w,query,selected);
   const sharedExperience=beOnlineExperienceContext(c,m,query,now,recent,history,history);
@@ -6792,7 +6794,7 @@ window.__beInitiative={
   const query='主动联系 想分享的事情 未完成的话题 约定 日常活动 作息 近况 关系边界\n'+recent.map(x=>x.content).join('\n');
   const clock=beRoleClock(c,when,history),desktop=window.__beDesktop;
   const world=desktop.worldBookContext(desktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),query,{raw:true});
-  const context=window.__beCognitive.CognitiveCore.prepare(db.cognitiveHub,scope,query,when.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock}).context;
+  const context=window.__beCognitive.CognitiveCore.prepareApp(db.cognitiveHub,scope,query,when.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock}).context;
   const cognition={...window.__beCoupleMeals.mealCognitiveContext(context),unresolved:context.unresolved,otherProfile:context.otherProfile,explicitSignals:context.explicitSignals,subconscious:context.subconscious};
   const timeline=beOnlineExperienceContext(c,m,query,when,recent,history,history);
   const messages=[{role:'system',content:'你是'+c.name+'。此刻没有收到新消息。根据自己的人格、情绪、动机、与对方的实际关系、未完的事和生活安排，自主决定此刻是否想发起私聊，以及过多久才想再次考虑。按角色所在地时间生活，区分真实经历、自己的推测与尚未确认的印象，睡觉或忙碌可以等到有空，尊重对方的休息和不愿被打扰的表达。没有想说的可以沉默很久。历史仅作背景，不重复回复，不催促，不把猜想当事实，不虚构共同经历，不重复定时提醒。若想联系，用自己平常的口吻直接发一条具体自然的聊天消息，不写动作、分析或系统说明。仅输出 JSON，action 为 send 或 wait，message 仅 send 时填写，nextMinutes 是距离下次考虑的分钟数，15 到 10080，结合你下一件事结束的时间自己选择。下次考虑不等于一定发消息。'+'\n\n'+window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name??'',persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after})},
@@ -6857,7 +6859,7 @@ window.__beStartOffstage=accountId=>{
    if(busy(p))return null;
    const c=db.cards.find(x=>x.id===p.cid),m=db.masks.find(x=>x.id===p.mid),scope=beCognitiveScope(c,m),now=new Date(),history=historyFor(c,m),preset=beCognitivePreset(c),snapshot=revision(c,m);
    const query='角色独自生活 已发生的经历 社交关系 未完成的事情 人生发展 共同经历';
-   const clock=beRoleClock(c,now,history),context=core.prepare(db.cognitiveHub,scope,query,now.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock})?.context;
+   const clock=beRoleClock(c,now,history),context=core.prepareApp(db.cognitiveHub,scope,query,now.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock})?.context;
    if(!context)return null;
    const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),query,{raw:true});
    const messages=window.__beOffstage.offstageMessages({
@@ -6928,7 +6930,7 @@ async function beCommissionRun(c,m){
  beCommissionActive.add(key);beCommissionRetry.set(key,Date.now()+30*60000);
  try{
   const when=new Date(),history=historyFor(c,m),clock=beRoleClock(c,when,history),query='对方明确表达的喜好 共同记忆 约定 恋爱关系 个人生活';
-  const context=core.prepare(db.cognitiveHub,scope,query,when.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock})?.context;if(!context)return;
+  const context=core.prepareApp(db.cognitiveHub,scope,query,when.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock})?.context;if(!context)return;
   const latest=()=>JSON.stringify([c.prompt,m.prompt,historyFor(c,m).at(-1)?.id,beCommissionChapters(c,m).at(-1)?.id]);
   const snapshot=latest(),world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),query,{raw:true});
   const facts={role:core.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after}),peer:publicChatIdentity(c,m),relationship:core.relationshipSummary(core.view(db.cognitiveHub,scope).state),memories:(context.memory??[]).slice(0,10),otherProfile:context.otherProfile,personalLife:context.personalLife,clock:timeContext(c,m,when,history,clock)};
@@ -7043,7 +7045,7 @@ async function beLinkedGenerate(p){
  beLinkedRunning.add(p.id);beLinkedDue.set(p.id,Date.now()+30*60000);
  try{
   const clock=beRoleClock(c,now,historyFor(c,m)),query=['第三方社交 日常生活 当前活动 未完成事项',...previous.map(t=>t.name+' '+t.messages.slice(-2).map(x=>x.text).join(' '))].join('\n');
-  const cognition=core.roleCognitionContext(core.prepare(db.cognitiveHub,scope,query,now.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock})?.context,['personalLife','socialNetwork','phoneSocial','recentSituations']);
+  const cognition=core.roleCognitionContext(core.prepareApp(db.cognitiveHub,scope,query,now.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock})?.context,['personalLife','socialNetwork','phoneSocial','recentSituations']);
   const messages=core.phoneSocialMessages({roleName:c.name,persona:c.prompt,graph,life:{activity:life.activity,plans:life.plans?.slice(-6),events:life.events?.slice(-8),social:{people:life.social?.people?.slice(-20),encounters:life.social?.encounters?.slice(-8)}},previous,clock,cognition});
   messages[0].content+='\n这是自主来信判断，不是强制生成聊天。如果此刻没有合理的新联系人来信，返回 {"threads":[],"nextMinutes":180}。有自然理由才生成，至少有一条 contact 发来的新消息，角色可回复或暂不回复，不重复过去消息，不安排或泄露任何未公开秘密。另返回 nextMinutes 表示下次合理判断时间，60 至 10080 分钟。';
   const metrics={},raw=await request(preset,messages,'linked-phone-social',beCognitiveExperiment(scope),null,{metrics,silent:true,automatic:true,taskScope:'linked-phone:'+p.id});
