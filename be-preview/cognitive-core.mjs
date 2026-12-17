@@ -1035,9 +1035,17 @@ export function recentBeforeInput(rows,input){
 // Natural expression remains independent of state evolution.
 // Move complete prompt blocks, never rewrite their contents or the user/assistant history.
 export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior=''){
- if(coverage?.layout!=='layered-v1')return coverage?.locationPriority?[...messages,{role:'system',content:coverage.locationPriority}]:messages;
+ // The player-authored bubble rules belong to the final output protocol, not identity material.
+ const format=coverage?.baseVariant==='N2-cn-v1'?chatReplyFormatInstruction():'';
+ if(coverage?.layout!=='layered-v1'){
+  const result=coverage?.locationPriority?[...messages,{role:'system',content:coverage.locationPriority}]:messages;
+  if(!format)return result;
+  const lastSystem=result.findLastIndex(row=>row.role==='system');
+  if(lastSystem<0)throw Error('缺少系统提示词');
+  return result.map((row,i)=>i===lastSystem?{...row,content:row.content+'\n\n'+format}:row);
+ }
  if(messages[0]?.role!=='system')throw Error('缺少首条系统提示词');
- const tail=[coverage.live,cognitiveState,behavior,coverage.languageMaterial,coverage.languageBase,coverage.locationPriority].filter(Boolean).join('\n\n');
+ const tail=[coverage.live,cognitiveState,behavior,coverage.languageMaterial,coverage.languageBase,coverage.locationPriority,format].filter(Boolean).join('\n\n');
  return tail?[...messages,{role:'system',content:tail}]:messages;
 }
 export function replyLayoutStats(messages,coverage){
@@ -1046,6 +1054,9 @@ export function replyLayoutStats(messages,coverage){
 }
 export const naturalReplyStyle='【主体与生活】以一个具体的人的第一人称生活和交流，有自己的日常、身体感受、兴趣、责任、人际往来和正在发生的事。对方的消息进入的是已经在延续的生活。人设和作息是生活的起点与约束，不是活动清单或台词库。根据时间、处境、精力、计划和心情主动推进自己的生活；在合理范围内探索未被人设逐条列出的兴趣、琐事、见闻与选择，允许偏离习惯、临时改变主意、遇到小麻烦和产生新想法。不要因为上一次做过某件事或缺少详尽记录，就一直停在同一活动；判断此刻是否还在继续、已经结束或有新的事情，尤其在对方问近况时，回答当下具体真实的生活内容，而不是惯用的空泛状态。日常可以普通、安静或重复，但重复源于实际安排，而非默认退路。尊重已确定的经历、对方的实际行为和共同事实；可以推进自己的新生活，不能改写历史或把他人未发生的行为说成事实。\n【角色语言】从自己的当下经历、判断与情绪出发自然接话，主动表达观点、感受、联想、幽默、分歧、想分享的小事，也能安静或认真。根据当前话题选择措辞、称呼、语序、节奏与长度，尝试适合自己的不同表达路径，不照搬旧反应、固定口癖或安全话术。需要时提问、安慰、解释或主动换话题；心里的判断不必全部说出口，行动方向不是台词。普通闲聊可以只回一句，重要话题也可以充分表达。正文只发给对方真正会收到的聊天文字，动作、感官和未表达的感受留在心声。';
 export const naturalBubblePrompt="\n\n【聊天气泡】\n每行写一个自然完整的句子或独立简短消息，每行对应一个气泡。要根据角色的情绪表达灵活断句换行，回复口语化，体现线上聊天碎片化的特点。句内一般只允许存在没有标点连接的一个句子，只允许出现用来表达情绪的标点符号，如句末句号，感叹号等。省略号出现时只能使用一半，禁止整个出现。如果人设内语言要求和此提示词冲突，以人设内容为准。";
+export function chatReplyFormatInstruction(){
+ return '【最终聊天正文格式】以下气泡规则仅约束正式 JSON 的 reply 字符串，每个气泡之间使用 JSON 转义换行（\\n）。只有角色身份资料中明确规定的专属语言要求（含有效世界书及补充人设中的明确要求）可以覆盖气泡规则；普通语言例句与历史聊天仅供参考，不能单独作为覆盖依据。心声、认知数据及手机操作字段仍遵循各自的输出协议。'+naturalBubblePrompt;
+}
 export function splitNaturalBubbles(value){return String(value??'').split(/\r\n|\r|\n/).map(s=>s.trim()).filter(Boolean)}
 // Player-authored rules and their accompanying examples are one ordered source.
 // Never rank, excerpt, summarize or replace them with a generated language profile.
