@@ -57,6 +57,6 @@ export function rankDevelopmentMatches(rows,query,contextQuery=''){
 export function relatedDevelopmentIds(development,state){
  const active=new Set(list(state.beliefs).filter(r=>r.status==='active'&&['self','general'].includes(r.scope)).map(r=>r.id));
  const habits=new Set(list(state.behaviorHabits).map(r=>r.id));
- const matched=list(development).filter(r=>r.retrieval?.match&&r.retrieval.match!=='stable-background');
+ const matched=list(development).filter(r=>r.retrieval?.match&&!['stable-background','memory-evidence'].includes(r.retrieval.match));
  return {beliefIds:[...new Set(matched.flatMap(r=>list(r.relatedBeliefs)).filter(id=>active.has(id)))].slice(0,1),habitIds:[...new Set(matched.flatMap(r=>list(r.relatedHabits)).filter(id=>habits.has(id)))].slice(0,1)};
 }

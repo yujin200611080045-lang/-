@@ -1,6 +1,6 @@
 // A branch-local, event-derived view of the role's learned tendencies.
 // Evidence is drawn only from saved role-visible episodes; no extra model request.
-import {normalizeDevelopmentCues,mergeDevelopmentCues,rankDevelopmentMatches} from './cognitive-development-recall.mjs?v=1';
+import {normalizeDevelopmentCues,mergeDevelopmentCues,rankDevelopmentMatches} from './cognitive-development-recall.mjs?v=2';
 const clean=(s,n=240)=>typeof s==='string'?s.trim().slice(0,n):'';
 const list=v=>Array.isArray(v)?v:[];
 const norm=s=>clean(s,500).replace(/\s+/g,'').toLowerCase();
@@ -80,16 +80,21 @@ export function developmentNeedsReview(row,state){
  const beliefs=new Map(list(state.beliefs).map(r=>[r.id,r]));
  return list(row.beliefIds).some(id=>['contested','resolved'].includes(beliefs.get(id)?.status))||developmentVerificationSummary(row).needsReview;
 }
-export function recallSelfDevelopment(state,query,contextQuery=''){
- const rows=list(state.selfDevelopment).filter(r=>!['retired','contested'].includes(r.stage)&&!developmentNeedsReview(r,state));
+export function eligibleSelfDevelopment(state){
+ return list(state.selfDevelopment).filter(r=>!['retired','contested'].includes(r.stage)&&!developmentNeedsReview(r,state));
+}
+export function recallSelfDevelopment(state,query,contextQuery='',memoryLink=null){
+ const rows=eligibleSelfDevelopment(state);
  const stable=rows.filter(r=>r.stage==='stable').sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
  const ranked=rankDevelopmentMatches(rows,query,contextQuery),matches=new Map(ranked.map(r=>[r.row.id,r.match]));
  // Reserve two contextually relevant slots before filling the stable
  // background. Keep stable rows first so budget pruning cannot evict them
  // in favor of an unformed tendency. No unmatched tentative fallback.
- const selected=[...new Map([...ranked.slice(0,2).map(r=>r.row),...stable.filter(r=>!ranked.slice(0,2).some(x=>x.row.id===r.id)).slice(0,4),...ranked.map(r=>r.row)].map(r=>[r.id,r])).values()].slice(0,6).sort((a,b)=>Number(b.stage==='stable')-Number(a.stage==='stable'));
+ const reverse=memoryLink?rows.find(r=>r.id===memoryLink.id):null;
+ const preferred=[...ranked.slice(0,2).map(r=>r.row),...(reverse?[reverse]:[])];
+ const selected=[...new Map([...preferred,...stable.filter(r=>!preferred.some(x=>x.id===r.id)).slice(0,4),...ranked.map(r=>r.row)].map(r=>[r.id,r])).values()].slice(0,6).sort((a,b)=>Number(b.stage==='stable')-Number(a.stage==='stable'));
  const beliefs=new Map(list(state.beliefs).map(r=>[r.id,r])),habits=new Set(list(state.behaviorHabits).map(r=>r.id));
- return selected.map(r=>({id:r.id,category:developmentLabels[r.category],stage:developmentStages[r.stage],current:r.current,reason:r.reason,retrieval:{match:matches.get(r.id)??'stable-background'},meaning:r.stage==='stable'?'目前较稳定的后天倾向，补充原始人格而非固定行为指令':'正在形成的自我认识，不是稳定人格或行动要求',relatedBeliefs:list(r.beliefIds).filter(id=>beliefs.get(id)?.status==='active'),relatedHabits:list(r.habitIds).filter(id=>habits.has(id))}));
+ return selected.map(r=>({id:r.id,category:developmentLabels[r.category],stage:developmentStages[r.stage],current:r.current,reason:r.reason,retrieval:{match:matches.get(r.id)??(reverse?.id===r.id?'memory-evidence':'stable-background'),...(reverse?.id===r.id?{memoryId:memoryLink.memoryId}:{})},meaning:r.stage==='stable'?'目前较稳定的后天倾向，补充原始人格而非固定行为指令':'正在形成的自我认识，不是稳定人格或行动要求',relatedBeliefs:list(r.beliefIds).filter(id=>beliefs.get(id)?.status==='active'),relatedHabits:list(r.habitIds).filter(id=>habits.has(id))}));
 }
 
 // Subsequent behavior checks are not a second source of maturity points.
