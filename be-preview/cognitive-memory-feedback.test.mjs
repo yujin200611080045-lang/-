@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {CognitiveCore as C,StateStore as S,validateFastDelta} from './cognitive-core.mjs';
+import {normalizeMemoryUses,verifyMemoryUses,evolveMemoryRecall,relatedMemory} from './cognitive-memory.mjs';
+import {memoryFeedbackRows} from './cognitive-hub.mjs';
+const time='2026-12-17T01:00:00Z',context={memory:[{id:'a',text:'曾经演出失败'},{id:'b',text:'后来接受不完美'},{id:'c',text:'其他'}]};
+const observed=[{actor:'role',text:'我现在能接受不完美。',messageId:'r1'},{actor:'mask',text:'只有用户说过的话',messageId:'u1'}];
+const voice='想起那次演出';
+const use={id:'a',effect:'choice',channel:'reply',quote:'接受不完美',reason:'以前的经历改变了选择'};
+const verify=rows=>verifyMemoryUses(rows,context,observed,voice);
+test('only supplied memories with actual role reply or inner voice quotes are accepted',()=>{
+ assert.equal(verify([use])[0].mode,'same-call-evidenced');
+ assert.equal(verify([{...use,id:'unknown'}]).length,0);
+ assert.equal(verify([{...use,quote:'只有用户说过的话'}]).length,0);
+ assert.equal(verify([{...use,channel:'innerVoice'}]).length,0);
+ assert.equal(verify([{...use,channel:'innerVoice',quote:voice}]).length,1);
+ assert.equal(verify([use,use]).length,1);
+ assert.equal(verify([use,{...use,id:'b'},{...use,id:'c'}]).length,2);
+ assert.equal(normalizeMemoryUses([{...use,effect:'fake'}]).length,0);
+ assert.equal(normalizeMemoryUses([{...use,reason:''}]).length,0);
+});
+test('live commit records verified self-report; invalidation removes reinforcement',()=>{
+ const scope={roleId:'r',maskId:'m',branchId:JSON.stringify(['r','m'])};
+ let hub=C.enable(null,scope,true);
+ const input={id:'e',source:'chat',time,chatIndex:1,replyId:'r1',messageIds:['u1','r1'],observed,audit:{parse:'ok',context,innerVoice:voice}};
+ const delta=validateFastDelta({event_update:{importance:20},memory_use:[use,{...use,id:'wrong'}]});
+ hub=C.commit(hub,scope,input,delta);
+ const branch=S.read(hub,scope);
+ assert.equal(branch.events.at(-1).memorySelection.length,1);
+ assert.equal(branch.events.at(-1).audit.memoryFeedback.status,'evidenced-report');
+ assert.equal(branch.state.memoryRecall.find(r=>r.id==='a').count,1);
+ assert.equal(S.read(C.rewind(hub,scope,1,'2026-12-17T02:00:00Z'),scope).state.memoryRecall.length,0);
+});
+test('unverified ID-only output does not reinforce memory; supplied is not used',()=>{
+ const good=verify([use]),event={id:'e',source:'chat',time,memorySelection:good,audit:{context,commit:'applied'}};
+ assert.equal(evolveMemoryRecall([],event)[0].count,1);
+ assert.equal(evolveMemoryRecall([],{...event,memorySelection:[{id:'a',mode:'same-call-unverified'}]}).length,0);
+ const view={events:[event],history:[{eventId:'e',applied:true}]};
+ const row=memoryFeedbackRows(view)[0];
+ assert.ok(row.details[0].includes('接受不完美'));
+ assert.ok(row.details[1].includes('未报告使用'));
+ assert.equal(memoryFeedbackRows({...view,history:[{eventId:'e',invalidated:true}]}).length,0);
+});
+test('co-recall requires repeated evidenced reports in separate episodes',()=>{
+ const anchor={memoryId:'a',text:'a',sourceIds:['a']},other={memoryId:'b',text:'b',sourceIds:['b']};
+ const times=[time,'2026-12-17T02:00:00Z'];
+ const branch=mode=>({events:times.map((time,i)=>({id:'e'+i,time,memorySelection:[{id:'a',mode,reportedInfluence:true},{id:'b',mode,reportedInfluence:true}]})),history:times.map((_,i)=>({eventId:'e'+i,applied:true}))});
+ const rank=b=>relatedMemory([anchor,other],[anchor],b,'2026-12-17T03:00:00Z');
+ assert.equal(rank(branch('same-call-evidenced'))[0].type,'co-recalled');
+ assert.equal(rank(branch('same-call')).length,0);
+ const invalid=branch('same-call-evidenced');invalid.history[1].invalidated=true;
+ assert.equal(rank(invalid).length,0);
+});

@@ -7,7 +7,7 @@ import {eventMemoryCandidates} from './cognitive-memory.mjs?v=9';
 import {lifeContext} from './cognitive-life.mjs?v=5';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=82';
+import {CognitiveCore} from './cognitive-core.mjs?v=83';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -174,6 +174,27 @@ function linkedPersonArchive(group,role){
  }
  return root;
 }
+// Use the original prompt projection, not today's edited memory content.
+export function memoryFeedbackRows(view){
+ const live=new Set((view.history??[]).filter(r=>!r.invalidated&&!r.discarded&&r.applied!==false).map(r=>r.eventId));
+ const labels={understanding:'理解',feeling:'感受',choice:'选择',expression:'表达'};
+ const out=[];
+ for(let i=(view.events??[]).length-1;i>=0&&out.length<12;i--){
+  const e=view.events[i];
+  if(e.source!=='chat'||!live.has(e.id)||e.audit?.commit==='skipped'||e.audit?.replay)continue;
+  const memory=e.audit?.context?.memory??[];
+  if(!memory.length&&!e.memorySelection?.length)continue;
+  const selected=new Map((e.memorySelection??[]).map(r=>[r.id,r]));
+  const verified=memory.filter(r=>selected.get(r.id)?.mode==='same-call-evidenced');
+  const details=memory.map(r=>{
+   const use=selected.get(r.id),description=r.text||r.textRef||'旧记录';
+   return (use?.mode==='same-call-evidenced'?'有对应原句的自述':use?'旧式/未核验报告':'仅提供，未报告使用')+'：'+description+
+    (use?.mode==='same-call-evidenced'?'\n影响 '+(labels[use.effect]??use.effect)+' · '+use.reason+'\n'+(use.channel==='innerVoice'?'心声':'回复')+'原句：“'+use.quote+'”':'');
+  });
+  out.push({text:verified.length?'角色报告了 '+verified.length+' 条记忆的影响':'没有可核验的使用报告',time:e.time,meta:'提供 '+memory.length+' 条 · 原句匹配 '+verified.length+' 条 · 模型自述，非因果证明',details});
+ }
+ return out;
+}
 function displaySections(module,view,role,mask,records,summaries){
  const state=view.state,timing=archiveChronology(view),formatter=archiveFormatter(role.timeZone);
  const from=(collection,filter=()=>true)=>records.filter(r=>r.collection===collection&&filter(r.row)).map(r=>({text:r.text,meta:[r.correction?'玩家修订':({reported:'对方自述',observed:'可观察表达',inferred:'暂时推测'})[r.row.kind]??kinds[r.row.kind],r.row.topic,r.row.status==='contested'?'待确认':''].filter(Boolean).join(' · '),original:r.correction?r.original:'',...timing(r.row,{correction:r.correction})}));
@@ -193,7 +214,7 @@ function displaySections(module,view,role,mask,records,summaries){
   const labels={personality:'人格',values:'价值观',interests:'兴趣',personalNeeds:'需求',personalGoals:'目标',self:'自我认知'};
   return [show('核心人格',from('personality')),show('深层认知与行为习惯',from('habits')),...Object.entries(foundation).map(([key,rows])=>show(labels[key]??key,rows.map(r=>entry({...r,time:view.roleFoundation.time},r.text,'原始设定整理')))),block('原始角色设定',view.personality||empty)];
  }
- if(module==='memory')return [show('记忆档案',archiveMemoryRows(records.filter(r=>!r.row.consolidatedInto?.length),summaries,timing,view),{searchable:true})];
+ if(module==='memory')return [show('近期记忆调用反馈',memoryFeedbackRows(view),{emptyText:'暂时没有记忆调用反馈。未报告不代表未使用。'}),show('记忆档案',archiveMemoryRows(records.filter(r=>!r.row.consolidatedInto?.length),summaries,timing,view),{searchable:true})];
  if(module==='emotion')return [numbers('即时情绪',state.emotion),numbers('持续心境',state.mood),block('身体状态',typeof state.body==='string'?state.body:state.body?.text??empty)];
  if(module==='relationships')return [show('对 '+mask.name+' 的关系认知',from('relationshipProfile')),numbers('关系状态',state.relationships),show('对方明确表达',(state.explicitSignals??[]).map(r=>entry(r,r.quote,({relationship:'关系身份',boundary:'边界',preference:'偏好',uncertainty:'待确认'})[r.kind])))];
  if(module==='other')return Object.entries(otherCategories).map(([key,label])=>show(label,from('otherProfile',r=>r.category===key)));
