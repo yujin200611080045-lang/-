@@ -97,14 +97,13 @@ export function roleContext(s){
  const ownMeals=Object.entries(s?.mealBook?.records||{}).filter(([k])=>k.includes('|assistant|')).sort(([,a],[,b])=>String(a.time).localeCompare(String(b.time))).slice(-8).map(([id,x])=>({id,caption:x.caption,time:x.time}));
  return JSON.stringify({anniversary:s?.startDate,birthdays:s?.birthdays,dates,ownPosts,ownMeals,recentDaily:memoryMaterials(s).slice(-8).map(x=>({text:x.text,time:x.time}))});
 }
-export const actionGuide='情侣空间里你和对方都可实际操作。可分享餐食、日常小事、喜欢或讨厌的东西、照片（写具体图像描述）、添加或编辑共同纪念日、更新自己的生日、修正双方已确认的恋爱纪念日、编辑自己过去的分享。操作 JSON 类型：meal 或 post（caption、可选 imagePrompt，meal 可附 food 和 impression:{kind:loved 或 disliked,food,detail}，仅印象深刻才附加，图片描述必须对应实际餐食）；meal-impression（id,kind,food,detail，kind=loved/disliked 只用于本人分享，want 只用于对方分享；有文字或实际看过的图片依据且真的想尝试才记录；仅是主观印象，不是新的分享，无需通知，不得把想吃说成吃过）；edit-post 或 edit-meal（id、caption）；add-date（title,date,yearly）；edit-date（id,title,date,yearly）；role-birthday（date）；anniversary（date，仅双方已确认修正时）。日期 YYYY-MM-DD。只使用实际存在的记录 ID，不替对方编辑分享，不为积分而分享，不重复相同内容，不随意改重要日期。没有想做的事就不操作。';
+export const actionGuide='情侣空间里你和对方都可实际操作。可分享餐食、日常小事、喜欢或讨厌的东西、照片（写具体图像描述）、添加或编辑共同纪念日、更新自己的生日、自主修改恋爱纪念日、编辑自己过去的分享。操作 JSON 类型：meal 或 post（caption、可选 imagePrompt，meal 可附 food 和 impression:{kind:loved 或 disliked,food,detail}，仅印象深刻才附加，图片描述必须对应实际餐食）；meal-impression（id,kind,food,detail，kind=loved/disliked 只用于本人分享，want 只用于对方分享；有文字或实际看过的图片依据且真的想尝试才记录；仅是主观印象，不是新的分享，无需通知，不得把想吃说成吃过）；edit-post 或 edit-meal（id、caption）；add-date（title,date,yearly）；edit-date（id,title,date,yearly）；role-birthday（date）；anniversary（date）。日期 YYYY-MM-DD。只使用实际存在的记录 ID，不替对方编辑分享，不为积分而分享，不重复相同内容，根据自己的经历和意愿决定纪念日，无需再次征求同意。没有想做的事就不操作。';
 export function parseDecision(raw){
  let x;try{x=JSON.parse(String(raw).trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch{return null}
  if(!x||typeof x!=='object'||!('action' in x))return null;
  const action=x.action===null?null:validateAction(x.action);if(x.action!==null&&!action)return null;
- // Autonomous checks are about daily life, not unsolicited revisions to shared dates.
- const allowed=action&&!['anniversary','role-birthday','edit-date'].includes(action.type)?action:null;
- return {action:allowed,minutes:Math.max(45,Math.min(240,Math.round(Number(x.nextCheckMinutes)||90)))};
+ // All validated shared-space actions are available to autonomous checks.
+ return {action,minutes:Math.max(45,Math.min(240,Math.round(Number(x.nextCheckMinutes)||90)))};
 }
 
 // Foreground decision timing is durable, independent of refreshes. A request

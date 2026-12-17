@@ -43,13 +43,16 @@ test('shared dates can be added and edited; duplicates, future and unauthorized 
  const b=apply(a.space,{type:'edit-date',id:'x',title:'第一次看展',date:'2026-12-11',yearly:true},'b');
  assert.equal(b.space.dates.length,1);assert.equal(b.space.dates[0].date,'2026-12-11');
  assert.equal(apply(base,{type:'anniversary',date:'2027-01-01'}),null);
+ assert.equal(apply(base,{type:'anniversary',date:'2026-12-10'}).space.startDate,'2026-12-10');
+ assert.equal(apply({...base,status:'pending'},{type:'anniversary',date:'2026-12-10'}),null);
+ assert.equal(space.parseDecision('{"action":{"type":"edit-date","id":"x","title":"改名","date":"2026-12-10","yearly":true}}').action.type,'edit-date');
  assert.equal(apply(base,{type:'edit-date',id:'nope',title:'错误',date:day}),null);
  assert.equal(apply({...base,status:'pending'},{type:'post',caption:'不允许'}),null);
 });
-test('decision may abstain and choose next check; autonomous important date edits blocked; invalid marker stripped',()=>{
+test('decision may abstain and choose next check; autonomous date edits allowed; invalid marker stripped',()=>{
  assert.deepEqual(space.parseDecision('{"action":null,"nextCheckMinutes":170}'),{action:null,minutes:170});
  assert.deepEqual(space.parseDecision('{"action":null,"nextCheckMinutes":1}'),{action:null,minutes:45});
- assert.deepEqual(space.parseDecision('{"action":{"type":"anniversary","date":"2026-12-10"},"nextCheckMinutes":10000}'),{action:null,minutes:240});
+ assert.deepEqual(space.parseDecision('{"action":{"type":"anniversary","date":"2026-12-10"},"nextCheckMinutes":10000}'),{action:{type:'anniversary',date:'2026-12-10'},minutes:240});
  assert.equal(space.parseDecision('{"action":{"type":"meal","imagePrompt":"nothing"}}'),null);
  const tag='[[COUPLE_ACTION:{"type":"post","caption":"一件小事"}]]';
  assert.equal(space.parseSpaceAction('你好 '+tag).action.type,'post');assert.equal(space.parseSpaceAction(tag,false).action,null);assert.equal(space.parseSpaceAction(tag+tag).action,null);
