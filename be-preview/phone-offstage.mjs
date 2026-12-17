@@ -176,9 +176,9 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,l
   root.append(header,scroll);
   if(!p){
    const appearance=btn('外观',()=>{ui.homeAppearance=!ui.homeAppearance;draw()},'beOffstageTextButton');appearance.setAttribute('aria-expanded',String(!!ui.homeAppearance));header.append(appearance);
-   const cover=el('div',null,'beHereHomeHero'),heroText=el('div',null,'beHereHeroText'),art=el('div',null,'beHereHeroArt');
+   const cover=el('div',null,'beHereHomeHero'),heroText=el('div',null,'beHereHeroText');
    heroText.append(el('small','LIFE IN PROGRESS','beOffstageKicker'),el('h1','此间','beHereHeroTitle'),el('p','时间经过每一个人。','beHereHeroCaption'),el('small','THE DAYS WE LIVE','beOffstageKicker'));
-   art.setAttribute('aria-hidden','true');art.append(el('i',null,'beHereHeroDisc'),el('i',null,'beHereHeroCut'),el('i',null,'beHereHeroRain'));cover.append(heroText,art);scroll.append(cover);
+   cover.append(heroText);scroll.append(cover);
    if(ui.homeAppearance){
     const panel=el('section',null,'beHereHomeAppearance'),choices=el('div',null,'beHereThemeChoices');panel.append(el('strong','外观'));
     for(const [value,label] of [['black','黑色'],['white','白色'],['system','跟随系统']]){const b=btn(label,()=>{runtime.setTheme?.(value);draw()},'beOffstageFilter');b.setAttribute('aria-pressed',String((runtime.getTheme?.()??'system')===value));choices.append(b)}panel.append(choices);scroll.append(panel);
@@ -186,12 +186,9 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,l
    const label=el('div',null,'beOffstageSectionHead');label.append(el('h2','生活中的人'),el('small',String(list.length).padStart(2,'0')+' / PERSONS','beOffstageMeta'));scroll.append(label);
    const grid=el('div',null,'beHereRoleList');
    function showCover(item,prefs){
-    const portrait=el('div',null,'beHereRoleCover');portrait.dataset.color=hereCoverColors.includes(prefs.color)?prefs.color:'neutral';
+    const portrait=el('div',null,'beHereRoleCover');
     if(prefs.image){const img=el('img');img.src=prefs.image;img.alt='';portrait.append(img)}
-    else{
-     const image=avatar(item);if(image){image.className='beHereCoverAvatar';portrait.append(image)}else portrait.append(el('span',item.roleName?.slice(0,1)??'?','beHereCoverInitial'));
-     portrait.append(el('small','HERE / LIFE','beHereCoverMark'),el('span',prefs.title||item.roleName||item.label,'beHereCoverName'));
-    }
+    else{portrait.dataset.empty='true';portrait.append(el('span','未设置封面','beHereCoverEmpty'))}
     return portrait;
    }
    function openEditor(item){
@@ -201,11 +198,8 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,l
     const head=el('div',null,'beHereEditorHead');head.append(el('strong','编辑封面'),btn('关闭 ×',close,'beOffstageTextButton'));panel.append(head);
     const preview=el('div',null,'beHereCoverPreview');const refresh=()=>preview.replaceChildren(showCover(item,draft));refresh();panel.append(preview);
     const titleLabel=el('label','名称'),title=el('input');title.type='text';title.maxLength=60;title.placeholder=item.roleName??item.label;title.value=draft.title;title.oninput=()=>{draft.title=title.value;refresh()};titleLabel.append(title);panel.append(titleLabel);
-    const colors=el('div',null,'beHereCoverColors');
-    const colorLabels={neutral:'黑白',slate:'灰',blue:'蓝',rose:'粉',green:'绿'};
-    for(const color of hereCoverColors){const b=btn(colorLabels[color],()=>{draft.color=color;for(const node of colors.children)node.setAttribute('aria-pressed',String(node.dataset.color===color));refresh()},'beHereColorChoice');b.dataset.color=color;b.setAttribute('aria-pressed',String(draft.color===color));colors.append(b)}panel.append(colors);
     const input=el('input');input.type='file';input.accept='image/*';input.hidden=true;
-    const actions=el('div',null,'beHereCoverActions'),upload=btn('上传封面',()=>input.click(),'beOffstageOutline'),remove=btn('恢复默认封面',()=>{draft.image='';refresh()},'beOffstageOutline');
+    const actions=el('div',null,'beHereCoverActions'),upload=btn('上传封面',()=>input.click(),'beOffstageOutline'),remove=btn('移除封面',()=>{draft.image='';refresh()},'beOffstageOutline');
     const status=el('p','','beOffstageMeta');status.setAttribute('role','status');
     const save=btn('保存',async()=>{if(pending)return;pending=true;save.disabled=true;upload.disabled=true;remove.disabled=true;status.textContent='正在保存…';try{await saveRoleCover(item,{...draft,title:draft.title.trim()});pending=false;close();draw()}catch(e){status.textContent=e.message??String(e)}finally{pending=false;save.disabled=false;upload.disabled=false;remove.disabled=false}},'beOffstagePrimary');
     input.onchange=async()=>{const file=input.files?.[0];input.value='';if(!file||pending)return;pending=true;save.disabled=true;upload.disabled=true;remove.disabled=true;status.textContent='正在读取图片…';try{const image=await readCoverImage(file);if(!closed){draft.image=image;refresh();status.textContent=''}}catch(e){status.textContent=e.message??String(e)}finally{pending=false;save.disabled=false;upload.disabled=false;remove.disabled=false}};
