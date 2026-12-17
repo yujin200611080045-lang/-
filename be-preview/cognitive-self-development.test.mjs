@@ -41,7 +41,15 @@ test('real reflection stores a developmental event, exposes it to context and re
  const ctx=C.prepare(hub,scope,'摄影兴趣',later,1,{liveReply:true}).context;
  assert.ok(ctx.selfDevelopment.some(r=>r.current.includes('摄影')));
  assert.ok(roleCognitionContext(ctx).selfDevelopment.length);
- assert.equal(S.read(C.rewind(hub,scope,0,later),scope).state.selfDevelopment.length,0);
+ const nextTime='2026-12-15T11:00:00Z',checkedAt='2026-12-15T11:05:00Z',id=state.selfDevelopment[0].id;
+ hub=C.commit(hub,scope,{id:'later-event',source:'chat',time:nextTime,chatIndex:1,replyId:'a2',messageIds:['u2','a2'],observed:[{actor:'mask',text:'你最近还喜欢摄影吗'},{actor:'role',text:'我还是很喜欢摄影。'}],audit:{parse:'ok',context:ctx}},{appraisal:'仍然感兴趣',event_update:{importance:40,closed:true}});
+ const follow=C.reflectionPlan(hub,scope,true);assert.ok(follow);assert.match(reflectionMessages(follow)[0].content,/self_development_checks/);
+ hub=C.commitReflection(hub,scope,follow,{id:'follow-ref',time:checkedAt,raw:JSON.stringify({summary:'兴趣自述',belief_ops:[],self_review:{assessment:'insufficient',insight:'仍需观察实际行为',sourceIds:[]},relationship_delta:[],mood_delta:[],self_development_checks:[{id,eventId:'later-event',quote:'我还是很喜欢摄影。',situationQuote:'你最近还喜欢摄影吗',kind:'expression',result:'consistent',context:'creation',reason:'在后续交流中仍明确表达兴趣'}]})});
+ const updated=S.read(hub,scope).state.selfDevelopment[0];
+ assert.equal(updated.verification[0].presented,true);assert.equal(developmentVerificationSummary(updated).expressions,1);assert.equal(updated.stage,'emerging');
+ const rewound=S.read(C.rewind(hub,scope,1,checkedAt),scope).state.selfDevelopment[0];
+ assert.equal(rewound.verification.length,0);
+ assert.equal(S.read(C.rewind(hub,scope,0,checkedAt),scope).state.selfDevelopment.length,0);
 });
 
 test('later behavior checks separate actual performance, self-report, and provision of context',()=>{
