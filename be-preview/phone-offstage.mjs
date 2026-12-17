@@ -13,10 +13,13 @@ export function parseOffstage(raw){
  const tags=offstageTags(a);
  return {minutes,article:{title,body,summary,thread,reason,kind:tags[0]??a.kind,...(tags.length?{tags}:{}),social,...(typeof a.experience?.evidence==='string'&&a.experience.evidence.trim().length>=4&&a.experience.evidence.trim().length<=500&&body.includes(a.experience.evidence.trim())?{experience:{evidence:a.experience.evidence.trim()}}:{}),lifeUpdate:a.lifeUpdate&&typeof a.lifeUpdate==='object'?a.lifeUpdate:undefined,...(a.director&&typeof a.director==='object'?{director:a.director}:{})}};
 }
-export function offstageMessages(context){
+export function offstageMessages(context,{identity='',layout='layered-v1'}={}){
  const prompt='你是独立的虚构故事导演，负责角色在用户不在场时自然延续的生活。依据原始身份、角色当地时间、认知中枢中的真实已保存经历、个人活动和计划、外部社交网络以及尚未解决的事情，写出当下实际发展的一段第三人称生活长文。角色有自己的生活，故事不总围绕用户，也不需要每次发生大事。平凡但有具体细节、有感受或有意义的日常也可发布；没有值得呈现的变化则 wait。分类是故事发生后的描述，不是分配给角色的任务：daily 日常生活（起居、兴趣、身体感受）；affection 情感世界（亲密关系及真实感情变化）；social 社会交往（家人、朋友、同学、同事及外部交往）；growth 个人成长（学习、工作、创作、目标）；inner 内在世界（自我认识、价值观、回忆与思考）；unexpected 意外事件（突发、偶遇、计划改变）。tags 按相关程度填写一项或多项，不要求各类平均分布，不为凑分类强行制造事件或新人。roleSchedule 是日程 App 持久保存的当地时间课表与生活安排，今天和明天的实际时间段以它为基础；区分预计时段和已经发生的经历，允许临时变化、缺席或延后，绝不因时间经过就宣布活动完成。结合已有经历避免重复演绎同一时段。计划是安排，不是完成证据；根据时间、现实条件与自主决定自然推进，可推迟、取消或改变安排，不能重复演绎已发生的事。不捏造用户参与、行为、话语、感情或同意，不强行改变双方关系。可延续原 thread。正文有场景、动作、自然对话和叙事节奏，通常约800至1800字，不写日程总结或读者指令；标题不泄露高潮。summary 是角色自己亲历的具体经过及有依据的主观感受，供认知中枢使用，不写角色未知的秘密。reason 简述推送依据。若本篇有值得长期反思的角色亲历（包括普通日常中的真实领悟、感受、选择、挫折），可添加 article.experience:{evidence:"正文逐字摘录4至500字"}。只选角色本人实际感知、亲自实施或明确想到的段落，不选全知旁白、他人隐藏的想法、导演指令或未发生的假设。普通无长期影响的篇章省略。不能虚构用户行为或同意。若正文确实出现个人活动或计划变化，可用 lifeUpdate（复用 personalLife 中的实际 ID）：activity:{action:"start",name,expectedMinutes?,id?,previousOutcome?,evidence} 或 {action:"continue|pause|resume|complete|cancel",id,expectedMinutes?,evidence}，plans:[{action:"create",text,dueInMinutes?,evidence} 或 {action:"complete|cancel|reschedule",id,dueInMinutes?,evidence}]，body:{text,evidence}。每项 evidence 必须逐字摘录正文至少4字且支持变化，不为填字段编造安排。只有明确新认识的人使用 social meet（name,context,encounter,impression,evidence），已在 personalLife.social.people 中的人复用 id，使用 interact（id,encounter,impression,evidence）；已认识但不在列表的人不重复创建。social evidence 必须逐字摘录正文至少4字。仅返回 JSON：{"action":"wait","nextMinutes":120} 或 {"action":"publish","nextMinutes":180,"article":{"title":"...","body":"...","summary":"...","thread":"...","tags":["daily","inner"],"reason":"...","social":[],"lifeUpdate":{}}}。nextMinutes 是下次合理判断时间（15至10080分钟），不是固定更新配额。';
  const directing=context.director?'\n【当前待演绎的导演安排】director 是用户明确提交的虚构剧情安排，不是已发生的经历或角色收到的消息。只处理当前这个 ID：possibility 为提供机会，角色自行选择是否接受；event 为明确发生的外部事件，角色反应自主；outcome 为用户指定的虚构结果，在保持时间连续和角色其他自主性的前提下演绎指定结果。不得据此代写玩家未实际表达的现实行为或同意。若时间或情境仍不适合，可以 wait 或先铺垫，不必强行完成。只有正文真正实现了该安排（possibility 也可明确拒绝该机会），才添加 article.director:{id:"当前 director.id",status:"applied|declined",evidence:"逐字摘录正文至少4字且能证明结果"}；event 和 outcome 不能用 declined。仅铺垫时省略 director，安排仍待处理。不要把导演指令、ID 或操作说明写进正文。关联篇章只是背景，不重写既有记录。':'';
- return [{role:'system',content:prompt+directing},{role:'user',content:JSON.stringify(context)}];
+ const stable=[prompt,identity].filter(Boolean).join('\n\n');
+ const live='【当前角色生活与认知上下文】\n'+JSON.stringify(context)+directing;
+ const task={role:'user',content:'依据本轮资料判断是否有值得记录的角色生活经历，仅返回指定 JSON。此请求不是角色收到的消息。'};
+ return layout==='single-v1'?[{role:'system',content:stable+'\n\n'+live},task]:[{role:'system',content:stable},{role:'system',content:live},task];
 }
 export function createOffstage({accountId,pairs,validate,ready,prepare,notify,onChange=()=>{},nextDirectorAt=()=>null,storage=globalThis.localStorage,now=Date.now}){
  const key='be-offstage:'+accountId+':v1',active=new Map();let timer;
@@ -67,7 +70,7 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
  const list=pairs(),selection=getSelection(),p=list.find(x=>x.id===selection.role)??null;
  const header=el('header',null,'beOffstageTop'),scroll=el('div',null,'beOffstageScroll'),nav=el('nav',null,'beOffstageNav');
  const draw=()=>{
-  root.replaceChildren();header.replaceChildren();scroll.replaceChildren();nav.replaceChildren();
+  const offset=scroll.scrollTop??0;root.replaceChildren();header.replaceChildren();scroll.replaceChildren();nav.replaceChildren();
   header.append(btn('‹ 桌面',exit,'beOffstageTextButton'),el('span','O F F S T A G E','beOffstageWordmark'));
   root.append(header,scroll);
   if(!p){
@@ -97,7 +100,8 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
    article.append(el('small',date(current.time,zone)+'  /  '+offstageLabels(current).join(' · '),'beOffstageMeta'),el('h1',current.title,'beOffstageArticleTitle'),el('p',current.thread,'beOffstageThread'),el('article',current.body,'beOffstageProse'),el('div','＊','beOffstageEnd'),el('small','幕外虚构叙事 · 读者知道的内容不等于角色在故事中知道的内容。','beOffstageMeta'));
    article.append(btn('介入后续 ↗',()=>{draft.anchor=current.id;ui.tab='director';ui.settings=false;select(p.id,null)},'beOffstageOutline'));scroll.append(article);return;
   }
-  header.replaceChildren(btn('‹ 角色',()=>select(null,null),'beOffstageTextButton'),el('span','O F F S T A G E','beOffstageWordmark'),btn(ui.settings?'关闭':'设置',()=>{ui.settings=!ui.settings;draw()},'beOffstageTextButton'));
+  const settingsButton=btn('设置',()=>{ui.settings=!ui.settings;draw()},'beOffstageTextButton');settingsButton.setAttribute('aria-expanded',String(!!ui.settings));settingsButton.setAttribute('aria-controls','beOffstageDrawer');
+  header.replaceChildren(btn('‹ 角色',()=>{ui.settings=false;select(null,null)},'beOffstageTextButton'),el('span','O F F S T A G E','beOffstageWordmark'),settingsButton);
   const intro=el('div',null,'beOffstageIntro');
   intro.append(el('small',ui.tab==='archive'?'T H E  A R C H I V E':ui.tab==='director'?'T H E  D I R E C T O R':'T H E  L I F E  O U T S I D E','beOffstageKicker'),el('h1',topTitle,'beOffstageTitle'));
   const identity=el('div',null,'beOffstageIdentity'),portrait=el('div',null,'beOffstageMiniPortrait'),pic=avatar(p),who=el('div',null,'beOffstageWho');
@@ -105,18 +109,20 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
   who.append(el('strong',p.roleName??p.label),el('small',timeline.date?timeline.date.replaceAll('-','.')+' · '+(timeline.time??''):'角色生活记录','beOffstageMeta'));
   identity.append(portrait,who,el('span',settings.enabled?'观测中':'未开启','beOffstageLive'));identity.dataset.live=String(settings.enabled);intro.append(identity);scroll.append(intro);
   if(ui.settings){
-   const panel=el('section',null,'beOffstageSettings');
-   panel.append(el('small','PREFERENCES','beOffstageKicker'),el('h2','生活推送'),el('p',settings.status,'beOffstageMeta'));
+   const overlay=el('div',null,'beOffstageDrawerOverlay'),panel=el('aside',null,'beOffstageSettings beOffstageDrawer');panel.id='beOffstageDrawer';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','幕外设置');
+   const close=()=>{ui.settings=false;draw();settingsButton.focus?.()};overlay.onclick=e=>{if(e.target===overlay)close()};overlay.onkeydown=e=>{if(e.key==='Escape')close()};
+   const drawerHead=el('div',null,'beOffstageDrawerHead');drawerHead.append(el('small','PREFERENCES','beOffstageKicker'),btn('关闭 ×',close,'beOffstageTextButton'));
+   panel.append(drawerHead,el('h2','生活推送'),el('p',settings.status,'beOffstageMeta'));
    const toggle=btn(settings.enabled?'关闭自动推送':'开启自动推送',()=>{try{runtime.toggle(p)}catch(e){error.textContent=e.message}},'beOffstagePrimary');
    const manual=btn('现在观察一次',async()=>{manual.disabled=true;try{await runtime.run(p,true)}finally{manual.disabled=false}},'beOffstageOutline');
    const error=el('p','','beOffstageMeta');error.setAttribute('role','status');
    panel.append(toggle,manual,error);
    if(settings.enabled&&settings.next)panel.append(el('small','下次判断 '+date(settings.next,zone),'beOffstageMeta'));
-   panel.append(el('small','使用角色文字模型，有实际内容才更新；网页关闭后不能保证继续生成。','beOffstageMeta'));scroll.append(panel);
+   panel.append(el('small','使用角色文字模型，有实际内容才更新；网页关闭后不能保证继续生成。','beOffstageMeta'));overlay.append(panel);root.append(overlay);
   }
   const renderNav=()=>{
    for(const [key,label] of [['observe','观测'],['director','导演'],['archive','档案']]){const b=btn(label,()=>{ui.tab=key;ui.category='all';ui.settings=false;draw()},'beOffstageNavItem');b.setAttribute('aria-current',(ui.tab??'observe')===key?'page':'false');nav.append(b)}
-   root.append(nav);
+   root.append(nav);scroll.scrollTop=offset;
   };
   if(ui.tab==='director'){
    const section=el('section',null,'beOffstageDirector');
@@ -151,7 +157,7 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
   if(ui.tab!=='archive'){
    const signal=el('div',null,'beOffstageSignal'),status=el('div',null,'beOffstageSignalText');
    status.append(el('small','OBSERVATION','beOffstageKicker'),el('strong',settings.status),el('small',settings.enabled&&settings.next?'下次判断 '+date(settings.next,zone):'生活会依照角色的时间与日程发展。','beOffstageMeta'));
-   signal.append(status,btn('观察一次',async()=>{await runtime.run(p,true)},'beOffstageOutline'));scroll.append(signal);
+   const observe=btn('观察一次',async()=>{observe.disabled=true;try{await runtime.run(p,true)}finally{observe.disabled=false}},'beOffstageOutline');signal.append(status,observe);scroll.append(signal);
    const section=el('section',null,'beOffstageSchedule'),label=el('div',null,'beOffstageSectionHead');
    label.append(el('h2','今日时间线'),el('small',timeline.zone?'角色当地时间':'记录时间','beOffstageMeta'));section.append(label);
    if(!timeline.rows?.length)section.append(el('p',timeline.configured?'今天没有固定安排。':'尚未生成基础角色日程，可在日程 App 中生成，或开启幕外后自动建立。','beOffstageMeta'));
