@@ -8,7 +8,7 @@ import {lifeContext} from './cognitive-life.mjs?v=5';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
 import {CognitiveCore} from './cognitive-core.mjs?v=100';
-import {developmentLabels,developmentStages} from './cognitive-self-development.mjs?v=1';
+import {developmentLabels,developmentStages,developmentNeedsReview} from './cognitive-self-development.mjs?v=1';
 
 const modules=[
  ['personality','人格','◈'],['memory','记忆','◇'],['emotion','情绪','∿'],['relationships','关系','∞'],['other','他人认知','◉'],
@@ -135,7 +135,7 @@ function readingRows(records,view){
 function selfArchive(view,role,records){
  const state=view.state,timing=archiveChronology(view),formatter=archiveFormatter(role.timeZone);
  const growth=growthRecords(records,view.initialization);
- const rows=[...(state.selfDevelopment??[]).map(r=>({text:r.current,title:r.topic,meta:[developmentLabels[r.category],developmentStages[r.stage]].filter(Boolean).join(' · '),details:[r.before?'此前的倾向：'+r.before:'',r.reason?'变化的意义：'+r.reason:'',...(r.evidence??[]).map(p=>'经历依据：'+formatter.full(p.time)+' · '+p.quote),...(r.counterEvidence??[]).map(p=>'反向依据：'+formatter.full(p.time)+' · '+p.quote),...(r.revisions??[]).map(v=>'曾经：'+v.current+' · '+(developmentStages[v.stage]??v.stage))].filter(Boolean),...timing(r)})),...readingRows(growth,view).map((r,i)=>({...r,meta:[({personality:'人格演化',habits:'认知与习惯变化',self:'自我认识',beliefs:'经验信念'})[growth[i].collection],r.meta].filter(Boolean).join(' · ')})),
+ const rows=[...(state.selfDevelopment??[]).map(r=>({text:r.current,title:r.topic,meta:[developmentLabels[r.category],developmentStages[r.stage],developmentNeedsReview(r,state)?'关联信念待重新评估':''].filter(Boolean).join(' · '),details:[r.before?'此前倾向（角色整理）：'+r.before:'',r.reason?'变化的意义：'+r.reason:'',...(r.evidence??[]).map(p=>'经历依据：'+formatter.full(p.time)+' · '+p.quote),...(r.counterEvidence??[]).map(p=>'反向依据：'+formatter.full(p.time)+' · '+p.quote),...(r.revisions??[]).map(v=>'曾经：'+v.current+' · '+(developmentStages[v.stage]??v.stage))].filter(Boolean),...timing(r)})),...readingRows(growth,view).map((r,i)=>({...r,meta:[({personality:'人格演化',habits:'认知与习惯变化',self:'自我认识',beliefs:'经验信念'})[growth[i].collection],r.meta].filter(Boolean).join(' · ')})),
   ...(state.selfReviews??[]).filter(r=>['learning','conflict'].includes(r.assessment)&&r.insight).map(r=>({text:voiceText(view,'review',r.eventId,r.insight),original:voiceOriginal(view,'review',r.eventId,r.insight),meta:'自我反思',details:r.nextAction?['接下来：'+r.nextAction]:[],...timing(r)})),
   ...(state.behaviorHabits??[]).filter(r=>r.episodes>=3&&r.trigger).map(r=>({text:r.trigger,meta:'行为习惯演化 · 多次经历形成',details:[...(r.strategies??[]).map(s=>'已记录的应对方式：'+s.label),r.nextAdjustment?'后续调整：'+r.nextAdjustment:'',...(r.attempts??[]).slice(-3).flatMap(a=>[a.userQuote?'交流原话：'+a.userQuote:'',a.roleQuote?'角色原话：'+a.roleQuote:''])].filter(Boolean),...timing(r)}))];
  return archiveList('我的成长与变化',rows,formatter,{searchable:true,emptyText:'尚未形成有经历依据的自我成长记录。日常经历请查看全部记忆；原始人格设定保留在角色卡。'});
