@@ -2,7 +2,7 @@
 const clean=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
 const forbidden=/恋爱委托|情侣委托|love\s*commission/i;
 export const messageApp={id:'messages',name:'微信',kind:'messages',description:'私聊、联系人和群聊'};
-export const commissionApp={id:'commission',name:'恋爱委托所',kind:'commission',description:'已揭晓的恋爱委托'};
+export const commissionApp={id:'commission',name:'恋爱委托所',kind:'commission',description:'私人惊喜策划与专人咨询'};
 export const groupApp={id:'app-chat-groups',name:'微信群聊',kind:'groups',description:'实际群聊中的新增消息；按群名归档，不是工作台或工作总结'};
 const definitions={
  sms:['短信','短信收件箱和发送记录','offline'],phone:['电话','通话记录及联系人','phone'],browser:['浏览器','搜索与网页浏览历史','browser'],notes:['备忘录','个人笔记、清单和灵感','note'],calendar:['日历','日程与提醒','calendar'],music:['音乐','歌单与收听记录','music'],shopping:['购物','商品浏览、收藏及有依据的订单','shopping'],collection:['相册','已有照片的文字记录','album'],diary:['日记','私人日记','diary'],wallet:['钱包','账单及已发生的消费记录','wallet'],maps:['地图','地点搜索与路线','maps'],travel:['航旅纵横','机票与航班信息','outing'],reading:['阅读','读书记录与书架','reading'],mail:['邮件','收件箱和发件记录','mail'],files:['文件','文档与文件管理','individual'],other:['应用','个人软件记录','appstore']
@@ -188,10 +188,11 @@ export function mountRolePhone(root,{roles,selected,apps,app,entries=[],busy=fal
   if(status.startsWith('生成未完成')){const note=el('p',status,'beRolePhoneHomeStatus beRolePhoneMeta');root.insertBefore(note,nav);if(diagnostics){const detail=el('details',null,'beRolePhoneHomeStatus');detail.append(el('summary','查看模型返回'),el('pre',diagnostics));root.insertBefore(detail,nav)}}
   return;
  }else{
+  if(app.kind==='commission'){body.style.cssText='display:flex;flex-direction:column;flex:1;min-height:0;padding:0;overflow:hidden';renderSpecial(body,app);return}
   body.append(el('h1',app.name),el('p',app.description,'beRolePhoneMeta'));
   const action=button(busy?'正在生成…':app.kind==='messages'?'生成新消息':'生成新内容',generate,'beRolePhoneAction');action.disabled=busy;body.append(action);
   if(app.custom)body.append(button('移除此 APP',remove,'beRolePhoneBack'));
-  if(app.kind==='messages'||app.kind==='commission')renderSpecial(body,app);
+  if(app.kind==='messages')renderSpecial(body,app);
   else{const list=el('div',null,'beRolePhoneRecords');for(const item of entries){const card=el('article',null,'beRolePhoneRecord');card.append(el('small',item.time?new Date(item.time).toLocaleString('zh-CN'):'','beRolePhoneMeta'),el('h2',item.title),el('p',item.body));list.append(card)}body.append(list);if(!entries.length)body.append(el('p','还没有记录，点上方生成。','beRolePhoneMeta'))}
  }
  const note=el('p',status,'beRolePhoneMeta');note.setAttribute('role','status');body.append(note);
