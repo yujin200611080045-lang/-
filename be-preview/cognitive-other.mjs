@@ -70,7 +70,8 @@ export function recallOtherProfile(rows,query,max=5,contextQuery='',{liveReply=f
  const active=rows.filter(r=>r.status!=='resolved'&&(!liveReply||r.status!=='contested'));
  const doubt=liveReply?rankCognitiveRecords(rows.filter(r=>r.status==='contested'),query,r=>r.topic+' '+r.text,1,{contextQuery})[0]?.row:null;
  const capacity=Math.max(0,max-(doubt?1:0));
- const ranked=rankCognitiveRecords(active,query,r=>r.topic+' '+r.text,Infinity,{includeUnmatched:true,contextQuery}).map(x=>x.row);
+ const matches=rankCognitiveRecords(active,query,r=>r.topic+' '+r.text,Infinity,{includeUnmatched:!liveReply,contextQuery}).map(x=>x.row);
+ const ranked=liveReply?[...new Set([...matches,...active.slice(-1)])]:matches;
  const chosen=[],categories=new Set();
  for(const r of ranked)if(!categories.has(r.category)&&chosen.length<capacity){chosen.push(r);categories.add(r.category)}
  for(const r of ranked)if(!chosen.includes(r)&&chosen.length<capacity)chosen.push(r);
