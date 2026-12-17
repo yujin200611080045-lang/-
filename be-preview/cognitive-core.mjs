@@ -1,4 +1,4 @@
-import {phoneSocialThreads,phoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=2';
+import {phoneSocialThreads,phoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=3';
 import {emptyNetwork,networkContext,mergeRoleSocialNetwork,networkRule,networkSeedRule,normalizeNetworkOps,parseNetworkOps,evolveNetwork,networkWithLife} from './cognitive-social-network.mjs?v=5';
 import {relationshipPhases,relationshipDirections,relationshipDevelopmentRule,parseRelationshipDevelopment,developmentContext} from './cognitive-relationship-development.mjs?v=1';
 import {relationshipStages,relationshipAxes,normalizeRelationshipSeed,seedRelationshipState,parseRelationshipFeeling,parseRelationshipStage,parseRelationshipSnapshot,evolveRelationshipSnapshot,relationshipSummary,normalizeTurnConfirmation,turnRelationshipSnapshot} from './cognitive-relationship.mjs?v=3';
