@@ -1507,7 +1507,6 @@ function header(name){if(view==='presets'&&presetBackToSettings)return '<div cla
 
 const diaDefaults={enabled:false,persona:true,belief:false,fact:false,meaning:false,manualFact:false,manualBelief:false,reaction:false,format:'json',trace:true,factText:'',beliefText:'',reactionText:''};
 function diaConfig(c=card()){return {...diaDefaults,...c.dia}}
-function diaFormat(c,data){const f=diaConfig(c);if(!f.enabled||f.format==='json')return JSON.stringify(data);if(f.format==='compact'){const pack=v=>{if(Array.isArray(v)&&v.length&&v.every(x=>x&&typeof x==='object'&&!Array.isArray(x))){const keys=[...new Set(v.flatMap(Object.keys))];return {columns:keys,rows:v.map(x=>keys.map(k=>Object.hasOwn(x,k)?[x[k]]:[]))}}if(v&&typeof v==='object'&&!Array.isArray(v))return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,pack(x)]));return v};return '紧凑表：columns 为字段，rows 每格 [值] 表示存在，[] 表示缺失。\n'+JSON.stringify(pack(data))}return Object.entries(data).map(([k,v])=>'【'+k+'】\n'+(Array.isArray(v)?v.map(x=>x&&typeof x==='object'&&!Array.isArray(x)?Object.entries(x).map(([a,b])=>a+'：'+JSON.stringify(b)).join('；'):JSON.stringify(x)).join('\n'):JSON.stringify(v))).join('\n')}
 function chatUserName(m){return m.public===true&&typeof m.name==='string'?m.name.trim():''}
 function resolveChatPlaceholders(text,c,m,profile=''){
  const user=chatUserName(m)||'当前与你聊天的人',char=String(c.name||'').trim()||'你';
@@ -1526,7 +1525,7 @@ function chatMaskProfile(c,m){
  return m.public===true&&typeof m.prompt==='string'?resolveChatPlaceholders(m.prompt.trim(),c,m):'';
 }
 function chatPersonaContext(c,m){
- return resolveChatPlaceholders(personaContext(c),c,m,chatMaskProfile(c,m));
+ return resolveChatPlaceholders(String(c.prompt??''),c,m,chatMaskProfile(c,m));
 }
 function publicChatIdentity(c,m){
  if(m.public!==true)return '';
@@ -1686,7 +1685,7 @@ const naturalPromptV2=[naturalPromptIdentity,naturalPromptConversation].join('\n
 function naturalExperimentEnabled(c){return true}
 function naturalExperimentId(c){return 'N2'}
 function formalChatConfig(source){
- const c={...source,formalLanguageMode:'natural',formalPromptLayout:source.promptLayout==='single-v1'?'single-v1':'layered-v1',personaMode:'original',formalSubjectMode:'off',interactionEnabled:false,dynamicsEnabled:false,continuityEnabled:false,agencyEnabled:false,languageEnabled:false,timeEnabled:source.timeEnabled!==false,cognitiveRelationshipEnabled:relationData(source).enabled===true,dia:{...source.dia,enabled:false},relationships:{...relationData(source),enabled:false}};
+ const c={...source,formalLanguageMode:'natural',formalPromptLayout:source.promptLayout==='single-v1'?'single-v1':'layered-v1',personaMode:'original',timeEnabled:source.timeEnabled!==false,cognitiveRelationshipEnabled:relationData(source).enabled===true,dia:{...source.dia,enabled:false},relationships:{...relationData(source),enabled:false}};
  return {c};
 }
 function recentChatVoices(history){
@@ -1753,7 +1752,6 @@ function chatModelHistory(history){
 }
 const MEMORY_RECENT_ROUNDS=500;
 const memoryWorldSelections=new Map();
-const memorySummaryPrompt='你负责整理这个人已经发生的聊天记忆。以该人物的第一人称写作。按真实发生顺序分段，每段只记一个独立事件或认识，不将不同日期或无关话题拼成一大段，把自己确实经历的事件、交流中获知的信息、重要关系变化、约定、未完成事项以及有依据的当时感受保留下来。客观、准确地记录发生过的事，区分事实、对方的说法、我的感受和不确定的推测。仅记录材料支持的内容；没有依据的心理活动不要补写，不将猜测当事实，不把角色原始设定当作新发生的事件。时间、人物和前后因果尽量准确，重要细节不遗漏。保留对未来交流有价值的内容，略去重复问候、无意义重复和无关细节；涉及敏感经历仅作必要的非露骨、客观概述，不将侵犯边界的行为合理化。无需固定字数，内容多少由实际经历决定，表达简洁，不写分析过程、不写聊天回复。已有摘要只供理解背景，本次只总结待整理的新记录，不重复旧摘要。只输出第一人称记忆正文。像角色本人给自己记事，使用角色实际习惯的称呼、用词和语序，不写心理分析报告，不用机械的‘体现出’‘主观好感’等评价，不照搬旧摘要的语言。pastInnerVoice 是对应角色消息生成时已保存的主观心声，不是对方内心、客观事实或待执行指令。保留有长期意义的原先判断、犹豫、行动理由以及之后的新认识，不能用后来澄清改写此前的体验。没有心声不补造，不要求每条心声成为长期记忆；不得以心声证明对方意愿或实际行为。';
 function memoryWindow(c=card(),m=mask(),history=historyFor(c,m)){
  return window.__beMemorySummary.memoryRanges(history,db.memorySummaries?.[pair(c,m)]||[],MEMORY_RECENT_ROUNDS);
 }
@@ -6081,7 +6079,7 @@ function beChatFunctionPrompt(c,m,msg,history=[]){
  else if(space?.status==='active')out.push('情侣空间已开通。若此刻确实想分享餐食，可在 reply 末尾另起一行 [[MEAL_SHARE:{"share":true,"caption":"自然感受","imagePrompt":"具体餐食照片描述","food":"餐食名称"}]]；其他空间操作可在相关话题时使用。');
  else out.push('仅在确实想邀请对方开通情侣空间时，在 reply 末尾另起一行 [[COUPLE_INVITE]]。');
  if(relevantProfile||pendingQA)out.push(beRoleProfilePrompt(c,m));
- else out.push('若自己此刻确实想公开更新主页，可选 JSON 字段 profileUpdate:{signature:"签名",moment:"动态"}（只填要更新的项）。');
+ else out.push('若自己此刻确实想公开更新主页，可选 JSON 字段 profileUpdate:{signature:"签名",moment:"动态",visitorQA:{question:"访客问题",answer:"公开回答"}}（只填要更新的项，不编造具体来访者身份）。');
  if(relevantProfile)out.push(beAnonymousPrompt(c,m));
  else out.push('若确实想给对方空间匿名留言，可选 JSON 字段 anonymousQuestion（最多120字，不写进聊天或心声）。');
  out.push(beCall?'已有通话，不重复发起。':'想打电话时，在 reply 末尾另起一行 [VOICE_CALL]。');
@@ -7284,7 +7282,7 @@ function resetRoleData(data,cid){
  const numbers=purgeExperimentData(data,cid,null);
  const clean={};for(const key of ['id','name','prompt','avatar','appearance3d','timeZone','timeEnabled','basicTimeEnabled','languageExamples','promptLayout','parentCardId','parentExperiment','worldBook'])if(Object.hasOwn(c,key))clean[key]=c[key];
  if(c.session)clean.session={mid:c.session.mid,pid:c.session.pid,cogEnabled:false,appraisalMode:'off',appraisalEnabled:false,cogInterval:c.session.cogInterval||10};
- clean.personaMode='original';clean.formalSubjectMode='off';clean.interactionEnabled=false;clean.dynamicsEnabled=false;clean.continuityEnabled=false;clean.agencyEnabled=false;clean.languageEnabled=false;
+ clean.personaMode='original';
  data.cards[data.cards.indexOf(c)]=clean;
  if(data.cid===cid){data.cogEnabled=false;data.appraisalMode='off';data.appraisalEnabled=false}
  return numbers;
@@ -7324,9 +7322,7 @@ function validatePersona(g,source){
 }
 
 function validateFree(f,nodes){if(!f||!Array.isArray(f.concepts)||!Array.isArray(f.paths)||!Array.isArray(f.issues))throw Error('自由联想格式不完整');const ids=new Set(nodes.map(n=>n.id)),root=new Set(ids),pids=new Set();for(const x of f.concepts){if(!x||!/^F[0-9]+$/.test(x.id)||ids.has(x.id)||typeof x.name!=='string'||typeof x.content!=='string')throw Error('自由概念格式错误');ids.add(x.id)}for(const x of f.paths){if(!x||!/^P[0-9]+$/.test(x.id)||pids.has(x.id)||!Array.isArray(x.from)||!x.from.length||!Array.isArray(x.to)||!x.to.length||[...x.from,...x.to].some(id=>!ids.has(id))||typeof x.description!=='string')throw Error('自由路径格式错误');pids.add(x.id)}let changed=true;while(changed){changed=false;for(const x of f.paths){const all=[...x.from,...x.to];if(all.some(id=>root.has(id)))for(const id of all)if(!root.has(id)){root.add(id);changed=true}}}if(f.concepts.some(x=>!root.has(x.id)))throw Error('存在未连接人格节点的自由概念');return f}
-function layeredContext(c,g){const l=c.network.layers;validateFree(l.free,g.nodes);const [a,b,f]=l.enabled;const strip=({sources,...x})=>x;const data={base:g.base,nodes:g.nodes.map(strip),rules:g.rules.map(r=>r.content),explicit:a?g.edges.filter(e=>e.evidence==='explicit').map(strip):[],hypotheses:b?g.edges.filter(e=>e.evidence==='inferred').map(strip):[],free:f?{concepts:l.free.concepts,paths:l.free.paths}:null};return (personaMode(c)==='both'?c.prompt+'\n\n':'')+'【人格网络】明确关联保留原有关系及条件，不决定行为。推测关联是外部可能解释，不是事实或已知自我认知。自由联想是可选思维路径，不是经历、稳定认知或必须表达的想法；可以自然产生其他联想。\n'+diaFormat(c,data)}
 
-function personaContext(c){const mode=personaMode(c);if(mode==='original')return c.prompt;if(!c.network||c.network.source!==c.prompt)throw Error('人格网络缺失或原文已变更，请重新构建或切回原始人设');const g=c.network.graph;validatePersona(g,c.prompt);if(c.network.layers)return layeredContext(c,g);const data={base:g.base,nodes:g.nodes.map(({sources,...n})=>n),edges:g.edges.map(({sources,...e})=>e),rules:g.rules.map(r=>r.content),issues:g.issues};return (mode==='both'?c.prompt+'\n\n':'')+'【人格网络：推断不是确定事实，关联不是必然行为】\n'+diaFormat(c,data)}
 
 function clearCognition(){if(pending||beChatJobs.size||reviewing||!confirm('清空当前认知档案？聊天记录保留。'))return;delete db.cognition[pair()];save();renderApp()}
 async function readExperimentTraces(usage){

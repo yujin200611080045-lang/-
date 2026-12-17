@@ -25,3 +25,9 @@ test('chat capability schemas are contextual, but normal chats retain voluntary 
  state={status:'active'};waiting=true;assert.match(fn({}, {}, '嗯', []),/FULL_PROFILE/);
  linked={status:'pending'};assert.match(fn({}, {}, '嗯', []),/FULL_SPACE/);
 });
+
+test('all apps use raw role identity instead of retired network prompt',()=>{
+ assert.doesNotMatch(html,/function (?:personaContext|layeredContext|diaFormat)\(|const memorySummaryPrompt=/);
+ const persona=Function('resolveChatPlaceholders','chatMaskProfile',take('function chatPersonaContext(','function publicChatIdentity(')+'\nreturn chatPersonaContext;')(x=>x,()=>'');
+ assert.equal(persona({prompt:'原始人设',personaMode:'network',network:{graph:'old'}},{}),'原始人设');
+});
