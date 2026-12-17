@@ -91,7 +91,18 @@ export function desktopGridMetrics(width,height,ids,gap=10){
  const cell=minRows>2?Math.min(nominal,Math.max(1,(height-gap*(minRows-1))/minRows)):nominal;
  return {gap,cell,rows:Math.max(minRows,Math.floor((height+gap)/(cell+gap)+1e-6))};
 }
+export const stripFormats=Object.freeze({
+ wide:{label:'横向 · 4 × 1',span:[4,1]},
+ h3:{label:'横向 · 3 × 1',span:[3,1]},
+ v3:{label:'竖向 · 1 × 3',span:[1,3]},
+ s1:{label:'方形 · 1 × 1',span:[1,1]},
+});
+export function stripFormat(id){
+ const match=typeof id==='string'&&id.match(/^strip-(h3|v3|s1)-[a-z0-9]+$/);
+ return match?match[1]:'wide';
+}
 export function desktopSpan(id){
+ if(typeof id==='string'&&id.startsWith('strip-'))return [...stripFormats[stripFormat(id)].span];
  if(id==='timeslit')return [1,2];
  if(id==='foldedletter')return [4,1];
  const fold=typeof id==='string'&&id.match(/^fold-([whtvs])-/);
@@ -315,7 +326,7 @@ export function migrateRetiredRingWidgets(data){
 }
 export function normalizeDesktop(input){
  const candyIds=Object.keys(input?.candies||{}).filter(id=>/^candy-[a-z0-9]+$/.test(id));
- const stripIds=Object.keys(input?.strips||{}).filter(id=>/^strip-[a-z0-9]+$/.test(id));
+ const stripIds=Object.keys(input?.strips||{}).filter(id=>/^strip-(?:(?:h3|v3|s1)-)?[a-z0-9]+$/.test(id));
  const photoIds=Object.keys(input?.photos||{}).filter(id=>/^photo-[hvwts]-[a-z0-9]+$/.test(id));
  const snowflakeIds=Object.keys(input?.snowflakes||{}).filter(id=>/^snowflake-[a-z0-9]+$/.test(id));
  const appleIds=Object.keys(input?.peaceApples||{}).filter(id=>/^peaceapple-[a-z0-9]+$/.test(id));
