@@ -154,7 +154,7 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
    header.replaceChildren(btn('‹ 返回',()=>select(p.id,null),'beOffstageTextButton'),el('span','C H A P T E R','beOffstageWordmark'));
    const star=btn(settings.favorites.includes(current.id)?'已收藏':'收藏',()=>{runtime.favorite(p.id,current.id);star.textContent=runtime.get(p.id).favorites.includes(current.id)?'已收藏':'收藏'},'beOffstageTextButton');header.append(star);
    const article=el('section',null,'beOffstageReading');
-   article.append(el('small',date(current.time,zone)+'  /  '+offstageLabels(current).join(' · '),'beOffstageMeta'),el('h1',current.title,'beOffstageArticleTitle'),el('p',current.thread,'beOffstageThread'),el('article',current.body,'beOffstageProse'),el('div','＊','beOffstageEnd'),el('small','幕外虚构叙事 · 读者知道的内容不等于角色在故事中知道的内容。','beOffstageMeta'));
+   article.append(el('small',date(current.time,zone)+'  /  '+offstageLabels(current).join(' · '),'beOffstageMeta'),el('h1',current.title,'beOffstageArticleTitle'),el('p',current.thread,'beOffstageThread'),el('article',current.body,'beOffstageProse'),el('div','＊','beOffstageEnd'));
    article.append(btn('介入后续 ↗',()=>{draft.anchor=current.id;ui.tab='director';ui.settings=false;select(p.id,null)},'beOffstageOutline'));scroll.append(article);return;
   }
   const settingsButton=btn('设置',()=>{ui.settings=!ui.settings;draw()},'beOffstageTextButton');settingsButton.setAttribute('aria-expanded',String(!!ui.settings));settingsButton.setAttribute('aria-controls','beOffstageDrawer');
@@ -186,7 +186,7 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
    const section=el('section',null,'beOffstageDirector');
    section.append(el('h2','接下来，希望发生什么？','beOffstageDirectorTitle'));
    const modes=el('div',null,'beOffstageDirectorModes'),description=el('p','','beOffstageMeta');
-   const hints={possibility:'提供一个机会，角色可以接受、拒绝或选择别的方向。',event:'确定外部事件会发生，角色如何反应由自己决定。',outcome:'指定接下来虚构情节的结果，不改写已经保存的篇章。'};
+   const hints={possibility:'提供一个机会，角色可以接受、拒绝或选择别的方向。',event:'确定外部事件会发生，角色如何反应由自己决定。',outcome:'指定接下来情节的发展结果，不改写已经保存的篇章。'};
    const updateMode=()=>{description.textContent=hints[draft.mode];for(const b of modes.children)b.setAttribute('aria-pressed',String(b.dataset.mode===draft.mode))};
    for(const [key,label] of Object.entries(directorModes)){const b=btn(label,()=>{draft.mode=key;updateMode()},'beOffstageFilter');b.dataset.mode=key;modes.append(b)}
    updateMode();section.append(modes,description);
