@@ -1,4 +1,4 @@
-import {archivedMemory} from './cognitive-memory.mjs?v=9';
+import {archivedMemory} from './cognitive-memory.mjs?v=18';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
 
 // Player revisions are scoped to a branch, never event evidence or replay snapshots.
