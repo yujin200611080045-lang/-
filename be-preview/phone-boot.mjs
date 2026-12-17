@@ -32,10 +32,10 @@ import * as roleLife from './role-life.mjs?v=3';
 
 
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=8';
-import * as memorySummary from './memory-summary.mjs?v=7';
+import * as memorySummary from './memory-summary.mjs?v=8';
 import {initializationMessages} from './cognitive-initialization.mjs?v=8';
-import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=81';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=71';
+import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=82';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=72';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
