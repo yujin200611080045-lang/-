@@ -187,7 +187,7 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
    label.append(headingText,currentClock);section.append(label);
    const layout=timelineLayout(timeline.rows),viewport=el('div',null,'beOffstageRulerViewport'),track=el('div',null,'beOffstageRuler');
    viewport.setAttribute('aria-label','今日24小时日程，左右滑动浏览');viewport.tabIndex=0;
-   const px=72/60,pad=32,width=1440*px+pad*2;
+   const px=72/60,pad=48,width=1440*px+pad*2;
    track.style.width=width+'px';track.style.height=(76+layout.laneCount*63)+'px';
    const x=minute=>pad+minute*px;
    for(let h=0;h<=24;h++){
@@ -195,13 +195,14 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
     tick.append(el('span',String(h).padStart(2,'0')+':00'));track.append(tick);
    }
    const axis=el('div',null,'beOffstageRulerAxis');axis.style.left=pad+'px';axis.style.width=(1440*px)+'px';track.append(axis);
+   const eventNodes=new Map();
    for(const r of layout.events){
     const node=el('div',null,'beOffstageRulerEvent');node.dataset.status=r.status;node.dataset.kind=r.kind??'';
     node.style.left=x(r.startMinute)+'px';node.style.top=(70+r.lane*63)+'px';
     const duration=r.endMinute===null?0:r.endMinute-r.startMinute;
     node.style.width=Math.min(Math.max(85,duration*px),width-x(r.startMinute)-3)+'px';
     const bar=el('div',null,'beOffstageEventBar');bar.style.width=(duration?duration*px:5)+'px';node.append(bar,el('strong',r.title),el('small',r.time+' · '+r.status));
-    node.title=r.title+' / '+r.time+' / '+r.status;track.append(node);
+    node.title=r.title+' / '+r.time+' / '+r.status;eventNodes.set(r.id,node);track.append(node);
    }
    const marker=el('div',null,'beOffstageNow'),markerLabel=el('span',null,'beOffstageNowLabel');marker.append(markerLabel);track.append(marker);viewport.append(track);
    const placeNow=value=>{const m=timelineMinute(value);marker.hidden=m===null;if(m!==null){marker.style.left=x(m)+'px';markerLabel.textContent='NOW '+value}currentClock.textContent=value||'--:--'};
@@ -214,7 +215,7 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
    scroll.append(section,signal);
    const key=p.id+'@'+timeline.date,positions=ui.rulerPositions??(ui.rulerPositions={});
    requestAnimationFrame(()=>{if(!viewport.isConnected)return;if(Number.isFinite(positions[key]))viewport.scrollLeft=positions[key];else centerNow();viewport.onscroll=()=>{positions[key]=viewport.scrollLeft}});
-   const tickNow=()=>{if(!root.isConnected||!viewport.isConnected)return;const t=schedule(p);if(t.date!==timeline.date){draw();return}placeNow(t.time);clockTimer=setTimeout(tickNow,15000)};
+   const tickNow=()=>{if(!root.isConnected||!viewport.isConnected)return;const t=schedule(p);if(t.date!==timeline.date){draw();return}placeNow(t.time);for(const r of t.rows??[]){const n=eventNodes.get(r.id);if(n){n.dataset.status=r.status;n.lastElementChild.textContent=r.time+' · '+r.status;n.title=r.title+' / '+r.time+' / '+r.status}}if(who.lastElementChild)who.lastElementChild.textContent=t.date.replaceAll('-','.')+' · '+t.time;clockTimer=setTimeout(tickNow,15000)};
    clockTimer=setTimeout(tickNow,15000);
    const heading=el('div',null,'beOffstageSectionHead');heading.append(el('h2','生活篇章'),el('small',rows.filter(a=>!settings.readIds.includes(a.id)).length+' 篇未读','beOffstageMeta'));scroll.append(heading);
   }else{
