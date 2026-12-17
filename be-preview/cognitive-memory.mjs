@@ -6,7 +6,20 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const hash=x=>{let h=2166136261;for(const c of String(x)){h=Math.imul(h^c.charCodeAt(0),16777619)}return (h>>>0).toString(36)};
 export const memoryKey=row=>'mem:'+String(row.eventId??row.id??'legacy')+':'+hash(row.text);
 // An event may now store several independently sourced memories. Old archives use the single field.
-export const eventMemoryCandidates=event=>Array.isArray(event?.memoryCandidates)?event.memoryCandidates.filter(r=>r?.text):event?.memoryCandidate?.text?[event.memoryCandidate]:[];
+export function eventMemoryCandidates(event){
+ if(Array.isArray(event?.memoryCandidates))return event.memoryCandidates.filter(r=>r?.text);
+ if(event?.memoryCandidate?.text)return [event.memoryCandidate];
+ // Derive recall views from accepted app records, including old records.
+ // No second store, no invented feelings, no reader-only narrative or future plans.
+ if(event?.source==='offstage'&&event.offstage?.summary&&event.observed?.some(o=>o.actor==='role'&&o.text===event.offstage.summary))
+  return [{text:clip(event.offstage.summary,220),kind:'subjective',focus:'experience',basis:'幕外已保存的角色亲历摘要',sourceIds:[event.id],source:'offstage'}];
+ if(event?.source==='inspectphone')return (event.phoneThreads??[]).flatMap(t=>{
+  const messages=(t.messages??[]).filter(m=>['role','contact'].includes(m.sender)&&clip(m.text,500));
+  if(!messages.length||!clip(t.name,48))return [];
+  return [{text:clip('与'+t.name+'的已保存手机对话：'+messages.map(m=>(m.sender==='role'?'我：':t.name+'：')+m.text).join('；'),650),kind:'reported',focus:'social',person:t.name,basis:'实际保存的角色手机消息；对方说过不等于事实',sourceIds:[event.id],source:'inspectphone'}];
+ });
+ return [];
+}
 // Optional same-call experiential memory. Only exact observed quotations can
 // authorize entries; names are branch-local references, not global identities.
 export function normalizeExperienceCandidates(raw){
@@ -72,7 +85,7 @@ export function directMemory(ranked,max=4){
  return selected;
 }
 export function memoryCard(r){
- return {id:r.memoryId,...(/^summary:\d+:\d+$/.test(r.id??'')?{summaryRef:r.id}:{}),text:summaryExcerpt(r.text,r.recallQuery,180),...(r.occurredAt?{occurredFrom:r.occurredFrom??r.occurredAt,occurredAt:r.occurredAt}:{}),kind:r.kind??'subjective',...(r.person?{person:r.person}:{}),...(r.focus?{focus:r.focus}:{}),basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
+ return {id:r.memoryId,...(/^summary:\d+:\d+$/.test(r.id??'')?{summaryRef:r.id}:{}),text:summaryExcerpt(r.text,r.recallQuery,180),...(r.occurredAt?{occurredFrom:r.occurredFrom??r.occurredAt,occurredAt:r.occurredAt}:{}),kind:r.kind??'subjective',...(r.source?{source:r.source}:{}),...(r.person?{person:r.person}:{}),...(r.focus?{focus:r.focus}:{}),basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
   ...(r.memoryMeta.subjectiveFeeling?{subjectiveFeeling:clip(r.memoryMeta.subjectiveFeeling,120)}:{}),...(r.memoryMeta.whyRemembered?{whyRemembered:clip(r.memoryMeta.whyRemembered,100)}:{}),
   recall:{match:r.match,emotional:r.emotional>0,unresolved:r.unresolved,topics:r.topics}};
 }
