@@ -103,7 +103,7 @@ export function editSummary(entries,id,patch){
 
 
 // Long-term archives are source-backed episode indexes; original messages are never removed.
-export function hybridHistory(w,query,profile,core,modelHistory,scope){
+export function hybridHistory(w,query,profile,core,modelHistory,scope,{includeSummaries=true}={}){
  const recentRaw=w.history.slice(w.cutoff);
  const selection=core.budgetChatHistory(modelHistory(recentRaw),query,profile);
  const pending=w.history.slice(w.completedEnd).some(r=>r.role==='user')?1:0;
@@ -117,7 +117,7 @@ export function hybridHistory(w,query,profile,core,modelHistory,scope){
   old.push({start:a,end:b,text:rows.map(r=>String(r.content??'')).join('\n'),rows});
  }
  const raw=query.trim()?rankSummaryText(old,query,undefined,{scope:scope?'raw:'+scope:undefined}).filter(x=>x.score>0).slice(0,profile.olderRounds).map(({row})=>row):[];
- const summaries=selectSummaries(w.summaries.filter(r=>r.end<=recentStart&&!raw.some(x=>x.start<r.end&&x.end>r.start)),query,{max:profile.summaryCount,budget:profile.summaryChars,scope:scope?'archive:'+scope:undefined});
+ const summaries=includeSummaries?selectSummaries(w.summaries.filter(r=>r.end<=recentStart&&!raw.some(x=>x.start<r.end&&x.end>r.start)),query,{max:profile.summaryCount,budget:profile.summaryChars,scope:scope?'archive:'+scope:undefined}):[];
  return {...selection,recentStart,summaries,older:raw.sort((a,b)=>a.start-b.start).map(r=>({start:r.start,end:r.end,messages:(r.rows.length<=8?r.rows:[...r.rows.slice(0,4),...r.rows.slice(-4)]).map(h=>({id:h.id,role:h.role,time:h.time,content:summaryExcerpt(h.content,query,1000)}))}))};
 }
 // Trigger from material leaving the actual contiguous prompt window, not a periodic
