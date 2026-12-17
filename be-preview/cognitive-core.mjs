@@ -3,7 +3,7 @@ import {emptyNetwork,networkContext,mergeRoleSocialNetwork,networkRule,networkSe
 import {relationshipPhases,relationshipDirections,relationshipDevelopmentRule,parseRelationshipDevelopment,developmentContext} from './cognitive-relationship-development.mjs?v=1';
 import {relationshipStages,relationshipAxes,normalizeRelationshipSeed,seedRelationshipState,parseRelationshipFeeling,parseRelationshipStage,parseRelationshipSnapshot,evolveRelationshipSnapshot,relationshipSummary,normalizeTurnConfirmation,turnRelationshipSnapshot} from './cognitive-relationship.mjs?v=3';
 import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
-import {editableRecords,reviseCognitiveRecord,cognitiveCorrectionContext,projectRevisedMemory} from './cognitive-editor.mjs?v=5';
+import {editableRecords,reviseCognitiveRecord,cognitiveCorrectionContext,projectRevisedMemory} from './cognitive-editor.mjs?v=6';
 import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from './cognitive-life.mjs?v=6';
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
@@ -536,7 +536,7 @@ export const CognitiveContextBuilder={
    time,cognitionUse:cognitionUseRule,modules:Object.keys(sections).filter(key=>Array.isArray(sections[key])?sections[key].length:key==='personalLife'||Object.values(sections[key]).some(value=>value?.length)),...sections};
   const initialChars=JSON.stringify(context).length;
   // Recent observations, explicit signals, pending events and core axes remain intact.
-  const trimOrder=[sections.behaviorHabits,sections.behaviorFeedback,sections.selfReviews,sections.self,sections.personality.habits,sections.otherProfile,sections.beliefs,sections.relationships.profile,sections.subconscious,sections.memory];
+  const trimOrder=[sections.behaviorHabits,sections.behaviorFeedback,sections.selfReviews,sections.self,sections.personality.habits,sections.otherProfile,sections.beliefs,sections.relationships.profile,sections.subconscious,...(liveReply?[]:[sections.memory])];
   for(const group of trimOrder)while(group.length>1&&JSON.stringify(context).length>budget.contextChars)group.pop();
   const retainedChars=JSON.stringify(context).length;
   if(liveReply)context.liveRecallCue=roleCue;
@@ -1196,7 +1196,7 @@ export const CognitiveCore={
   if(foundation.status==='ready')context.ownership=scopeDescription(scope);
   if(!materials?.liveReply)context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
   else context.liveReply=true;
-  if(materials?.appAccess)finalizeLiveCognitionBudget(context);
+  if(materials?.appAccess){finalizeLiveCognitionBudget(context);delete context.liveReply;return {context};}
   return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nphoneSocial 是角色手机内已经保存的第三方虚构消息与亲历交流，按角色自身经历理解，不是玩家看过或说过的内容，不推断玩家知道这些。roleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
@@ -1210,7 +1210,11 @@ export const CognitiveCore={
    // Do not translate a pause in reading or typing into scene time. A different online encounter still uses ordinary time.
    return event?.source==='offline'&&sceneChapterIds.includes(event.offlineChapterId)?{...materials,offlineElapsedMinutes:sceneElapsedByChapter[event.offlineChapterId]??sceneElapsedMinutes}:materials;
   };
-  if(!historical)return this.replayContext(hub,scope,query,when,sceneMaterials(StateStore.read(hub,scope)));
+  if(!historical){
+   const result=this.prepareApp(hub,scope,query,when,undefined,sceneMaterials(StateStore.read(hub,scope)))?.context;
+   if(result){const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)result.aesthetic=aesthetic;else delete result.aesthetic;}
+   return result??this.replayContext(hub,scope,query,when,sceneMaterials(StateStore.read(hub,scope)));
+  }
   const branch=StateStore.read(hub,scope),cutoff=Date.parse(when),byId=new Map(branch.events.map(e=>[e.id,e]));
   const first=chapterId?branch.history.findIndex(r=>!r.invalidated&&r.offlineChapterId===chapterId):-1;
   const history=branch.history.filter((r,i)=>(first<0||i<first)&&Date.parse(byId.get(r.eventId)?.time)<=cutoff);
