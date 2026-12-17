@@ -27,8 +27,11 @@ export function parseDevelopmentOps(raw,plan){
    const e=events.get(r?.eventId),quote=clean(r?.quote,500);
    if(!e||used.has(e.id)||quote.length<4||quotes.has(norm(quote))||!Number.isFinite(Date.parse(e.time))||!contexts.has(r.context)||!['expression','behavior'].includes(r.kind)||!e.observed?.some(o=>o.actor==='role'&&o.text.includes(quote)))continue;
    // Online text is observed speech, not independent evidence of non-chat acts.
-   const kind=e.source==='chat'&&!['relationship','social'].includes(r.context)?'expression':r.kind;
-   proofs.push({eventId:e.id,time:e.time,source:e.source,quote,kind,context:r.context});used.add(e.id);quotes.add(norm(quote));
+   const kind=e.source==='chat'&&(!['relationship','social'].includes(r.context)||['interest','goal'].includes(category))?'expression':r.kind;
+   // Chat with the current partner is one interpersonal setting, even when
+   // the discussion concerns a different subject.
+   const context=e.source==='chat'&&kind==='behavior'?'relationship':r.context;
+   proofs.push({eventId:e.id,time:e.time,source:e.source,quote,kind,context});used.add(e.id);quotes.add(norm(quote));
   }
   if(!proofs.length)continue;
   seen.add(key);result.push({action:item.action,...(create?{category,topic,before,current}:{id:prior.id,...(item.action==='revise'?{current}:{})}),reason,evidence:proofs,beliefIds:[...new Set(list(item.beliefIds).filter(id=>beliefIds.has(id)))].slice(0,4),habitIds:[...new Set(list(item.habitIds).filter(id=>habitIds.has(id)))].slice(0,4)});
@@ -67,10 +70,16 @@ export function evolveSelfDevelopment(rows=[],event){
  return next;
 }
 export function developmentPlan(state){
- return list(state.selfDevelopment).filter(r=>r.stage!=='retired').map(r=>({id:r.id,category:r.category,topic:r.topic,current:r.current,stage:r.stage,usedSourceIds:r.usedSourceIds,usedQuotes:r.usedQuotes,beliefIds:r.beliefIds,habitIds:r.habitIds}));
+ return list(state.selfDevelopment).filter(r=>r.stage!=='retired').map(r=>({id:r.id,category:r.category,topic:r.topic,current:r.current,stage:r.stage,reason:r.reason,usedSourceIds:r.usedSourceIds,usedQuotes:r.usedQuotes,beliefIds:r.beliefIds,habitIds:r.habitIds}));
+}
+// A challenged linked self-belief is not treated as settled guidance. The
+// original developmental evidence remains visible for later reconsideration.
+export function developmentNeedsReview(row,state){
+ const beliefs=new Map(list(state.beliefs).map(r=>[r.id,r]));
+ return list(row.beliefIds).some(id=>['contested','resolved'].includes(beliefs.get(id)?.status));
 }
 export function recallSelfDevelopment(state,query,contextQuery=''){
- const rows=list(state.selfDevelopment).filter(r=>!['retired','contested'].includes(r.stage));
+ const rows=list(state.selfDevelopment).filter(r=>!['retired','contested'].includes(r.stage)&&!developmentNeedsReview(r,state));
  const stable=rows.filter(r=>r.stage==='stable').sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
  const ranked=rankCognitiveRecords(rows,query,r=>[r.topic,r.current,r.reason].join(' '),6,{contextQuery}).filter(x=>x.lexical>=2||x.lexical>=1&&x.topics.length||x.match==='context'&&x.score>=3).map(x=>x.row);
  const selected=[...new Map([...stable.slice(0,4),...ranked].map(r=>[r.id,r])).values()].slice(0,6);
