@@ -1095,6 +1095,29 @@ export const CognitiveCore={
  roleCognitionContext,
  phoneSocialMessages,
  phoneSocialThreads(hub,scope){return phoneSocialThreads(StateStore.read(hub,scope))},
+ lifeArchive(hub,scope){
+  const branch=StateStore.read(hub,scope),events=new Map(branch.events.map(e=>[e.id,e])),records=new Map();
+  let life=emptyLife();
+  for(const row of branch.history){
+   if(row.invalidated||row.discarded||row.applied===false||row.version<=(branch.initialization?.version??0))continue;
+   const e=events.get(row.eventId);
+   if(!e?.lifeUpdate||e.source==='reflection'||e.source==='inspectphone'||e.audit&&e.audit.commit!=='applied')continue;
+   const source=e.lifeSourceId??e.id,before=life;
+   // Social encounters are already retained by the accepted branch state; replay only the bounded life log.
+   const {social,...lifeUpdate}=e.lifeUpdate;
+   life=evolveLife(life,{...e,lifeUpdate});
+   if(life.activity?.id!==before.activity?.id&&life.activity?.status==='active'){
+    records.set(source+':started',{id:source+':started',time:e.time,text:life.activity.name,kind:'activity-started',sourceEventId:source});
+   }
+   for(const item of life.events)if(!records.has(item.id))records.set(item.id,{id:item.id,time:item.time,text:item.text,kind:item.kind,sourceEventId:item.sourceEventId});
+  }
+  const social=branch.state.personalLife?.social,people=new Map((social?.people??[]).map(p=>[p.id,p]));
+  for(const e of social?.encounters??[]){
+   const person=people.get(e.personId);
+   records.set(e.id,{id:e.id,time:e.time,text:e.text,kind:'social',name:person?.name??'',impression:e.impression??'',sourceEventId:e.sourceEventId});
+  }
+  return [...records.values()].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+ },
  offstageArticles(hub,scope){
   const branch=StateStore.read(hub,scope),live=new Set(branch.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
   return branch.events.filter(e=>e.source==='offstage'&&e.offstage&&live.has(e.id)).map(e=>({id:e.id,time:e.time,...e.offstage})).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
