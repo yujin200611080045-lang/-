@@ -10,7 +10,7 @@ import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
 import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=8';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
-import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey} from './cognitive-memory.mjs?v=14';
+import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=15';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=6';
@@ -174,6 +174,7 @@ export function validateFastDelta(raw){
  const life=normalizeLifeUpdate(raw.life_update);if(life)result.life_update=life;
  const networkOps=normalizeNetworkOps(raw.social_edges??raw.networkOps);if(networkOps.length)result.networkOps=networkOps;
  if(Array.isArray(raw.used_memory_ids))result.used_memory_ids=[...new Set(raw.used_memory_ids.filter(id=>typeof id==='string'&&id.length<=160))].slice(0,8);
+ if(Object.hasOwn(raw,'memory_use'))result.memory_use=normalizeMemoryUses(raw.memory_use);
  return result;
 }
 const open='<be_cognitive_v1>',close='</be_cognitive_v1>';
@@ -616,7 +617,7 @@ function stateChanges(before,after,event){
    rows.push({key,before:summary(before[key]),after:summary(after[key])});
   }else if(key==='memoryRecall'){
    const ids=new Set((event.memorySelection??[]).map(r=>r.id));
-   rows.push({key,before:(before[key]??[]).filter(r=>ids.has(r.id)),after:(after[key]??[]).filter(r=>ids.has(r.id)),reason:'本轮已提交的模型记忆调用记录'});
+   rows.push({key,before:(before[key]??[]).filter(r=>ids.has(r.id)),after:(after[key]??[]).filter(r=>ids.has(r.id)),reason:'本轮通过原句校验的模型自述记忆反馈，非因果证明'});
   }else if(key==='memory'&&eventMemoryCandidates(event).length>1)rows.push({key,before:before.memory.filter(r=>eventMemoryCandidates(event).some(c=>(c.sourceIds??[]).includes(r.eventId))),after:after.memory.filter(r=>r.eventId===event.id),reason:'分条整理经历记忆'});
   else if(event.evolutionVersion>=12&&key==='self')rows.push({key,before:before[key],after:after[key],reason:'同步已核验的自我信念及修订状态'});
   else if(['unresolved','beliefs','selfReviews','explicitSignals','behaviorFeedback','otherProfile','motivationIntentions','subconscious'].includes(key))rows.push({key,before:before[key],after:after[key]});
@@ -969,7 +970,7 @@ export const CognitiveCore={
   const at=prepared.instruction.lastIndexOf(marker);
   if(at<0)return {instruction:prepared.instruction,stats:null};
   const notice=projection.stats.references.length?'上文 Ref 字段指向同一请求中已提供的资料，不是新增证据；按对应来源理解，不重复计分。\n':'';
-  const protocolBlock=prepared.instruction.slice(0,at)+notice+(prepared.context.networkSeedAllowed?networkSeedRule+'\n':'')+'认知数据块可以包含 used_memory_ids 字符串数组：只列本轮确实帮助形成理解或回复的 memory 中的 id，没用到填空数组，不因已注入资料而标记使用。\n',stateBlock=marker+JSON.stringify(projection.context);
+  const protocolBlock=prepared.instruction.slice(0,at)+notice+(prepared.context.networkSeedAllowed?networkSeedRule+'\n':'')+'认知数据块可选 memory_use:[{id,effect,channel,quote,reason}]，最多2条；仅记录本轮确实参考的 memory ID，effect 为 understanding/feeling/choice/expression（理解/感受/选择/表达），channel 为 reply/innerVoice，quote 必须逐字引用本轮正式回复或心声里与该影响对应的短句，reason 简短说明关联。没有可明确指出的影响就省略；不要为了记录而修改回复或心声，不因注入资料就标记使用。\n',stateBlock=marker+JSON.stringify(projection.context);
   return {instruction:protocolBlock+stateBlock,protocolBlock,stateBlock,stats:{...projection.stats,baseVariant:coverage?.baseVariant??'unspecified',budget:prepared.context.contextBudget,history:coverage?.historyBudget}};
  },
  editableRecords(hub,scope,when){return editableRecords(StateStore.read(hub,scope),when)},
@@ -1200,10 +1201,16 @@ export const CognitiveCore={
    closed:validated.event_update?.closed??true,establishedEnd:validated.event_update?.closed===true,
    visibility:input.source==='chat'?'participated':input.access,audit};
   if(applied&&input.source==='chat'&&!input.replay&&observed.some(r=>r.actor==='role')){
-   if(Array.isArray(validated.used_memory_ids)){
-    const shown=new Set((audit?.context?.memory??[]).map(r=>r.id));
-    event.memorySelection=validated.used_memory_ids.filter(id=>shown.has(id)).map(id=>({id,mode:'same-call',reportedInfluence:true}));
-   }else if(event.behaviorDecision?.status==='planned')event.memorySelection=memorySelection(audit.context,event.behaviorDecision);
+   if(audit?.context){
+    const shown=new Set((audit.context.memory??[]).map(r=>r.id));
+    if(Array.isArray(validated.memory_use)){
+     event.memorySelection=verifyMemoryUses(validated.memory_use,audit.context,observed,audit.innerVoice);
+     audit.memoryFeedback={status:event.memorySelection.length?'evidenced-report':validated.memory_use.length?'unmatched-report':'no-report',supplied:shown.size,accepted:event.memorySelection.length};
+    }else if(Array.isArray(validated.used_memory_ids)){
+     event.memorySelection=validated.used_memory_ids.filter(id=>shown.has(id)).map(id=>({id,mode:'same-call-unverified',reportedInfluence:false}));
+     audit.memoryFeedback={status:'id-only',supplied:shown.size,accepted:0};
+    }else if(event.behaviorDecision?.status==='planned')event.memorySelection=memorySelection(audit.context,event.behaviorDecision);
+   }
   }
   if(branch.state.unresolved.includes(validated.event_update?.resolveEventId))event.resolves=validated.event_update.resolveEventId;
   const events=EventStore.append(branch,event);
