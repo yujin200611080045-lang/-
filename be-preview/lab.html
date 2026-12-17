@@ -5825,7 +5825,7 @@ function beCognitiveRelationship(c,m){
 function beCognitiveMaterials(c,m,index){
  const scope=beCognitiveScope(c,m);
  return {rolePersona:c.prompt??'',peerName:m.name,initialRelationship:c.initialRelationships?.[m.id]??'',persona:resolveChatPlaceholders(c.prompt??'',c,m,chatMaskProfile(c,m)),relationship:beCognitiveRelationship(c,m),
-  memory:[...beCognitiveMemory(scope,index),...(window.__beCoupleMeals?.mealMemoryMaterials(db.coupleSpaces?.[scope.branchId]?.mealBook)??[]),...(window.__beCoupleSpace?.memoryMaterials(db.coupleSpaces?.[scope.branchId])??[])]};
+  memory:[...beCognitiveMemory(scope,index),...(window.__beCoupleMeals?.mealMemoryMaterials(db.coupleSpaces?.[scope.branchId]?.mealBook)??[]),...(window.__beCoupleSpace?.memoryMaterials(db.coupleSpaces?.[scope.branchId])??[]),...(index===undefined?window.__beLoveCommission.commissionMemoryMaterials(beCommissionRow(c,m).records,beCommissionEvidenceRows(c,m)):[])]};
 }
 function beCognitiveSources(c,m,scope){
  const history=historyFor(c,m),sources=[];
@@ -7264,8 +7264,8 @@ window.__beStartOffstage=accountId=>{
 const beCommissionActive=new Set(),beCommissionRetry=new Map();
 function beCommissionRow(c,m){const row=db.loveCommissions?.[pair(c,m)];return {enabled:row?.enabled===true,next:Number(row?.next)||0,records:Array.isArray(row?.records)?row.records:[]}}
 function beCommissionChapters(c,m){return window.__beOffline.offlineThread(m.offlineThreads,c.id).messages}
-function beCommissionEvidenceRows(c,m){const scope=beCognitiveScope(c,m),core=window.__beCognitive.CognitiveCore;return [...beCommissionChapters(c,m).map(r=>({...r,channel:'offline'})),...historyFor(c,m).filter(r=>r.role==='assistant'&&r.action!=='silent').map(r=>({...r,channel:'chat'})),...core.offstageArticles(db.cognitiveHub,scope).map(r=>({...r,role:'assistant',channel:'offstage',content:r.body})),...core.rolePhoneRecords(db.cognitiveHub,scope,'app-notes').map(r=>({...r,role:'assistant',channel:'notes',content:r.body}))]}
-function beCommissionClue(c,m,channel){const row=beCommissionRow(c,m);if(!row.enabled||!beRolePhoneTogether(c,m))return '';const evidence=beCommissionEvidenceRows(c,m),api=window.__beLoveCommission;return api.commissionClueInstruction(api.pendingCommission(row.records,evidence),channel,evidence)}
+function beCommissionEvidenceRows(c,m){const records=beCommissionRow(c,m).records;if(!records.length)return [];const scope=beCognitiveScope(c,m),core=window.__beCognitive.CognitiveCore,start=Math.min(...records.map(r=>Date.parse(r.createdAt)).filter(Number.isFinite)),recent=r=>Date.parse(r.time)>=start;return [...beCommissionChapters(c,m).filter(recent).map(r=>({...r,channel:'offline'})),...historyFor(c,m).filter(r=>recent(r)&&r.role==='assistant'&&r.action!=='silent').map(r=>({...r,channel:'chat'})),...core.offstageArticles(db.cognitiveHub,scope).filter(recent).map(r=>({...r,role:'assistant',channel:'offstage',content:r.body})),...core.rolePhoneRecords(db.cognitiveHub,scope,'app-notes').filter(recent).map(r=>({...r,role:'assistant',channel:'notes',content:r.body}))]}
+function beCommissionClue(c,m,channel){const row=beCommissionRow(c,m);if(!row.enabled||!beRolePhoneTogether(c,m)||!row.records.some(r=>!r.cancelledAt&&r.version===2&&r.clues?.some(x=>x.channel===channel)))return '';const evidence=beCommissionEvidenceRows(c,m),api=window.__beLoveCommission;return api.commissionClueInstruction(api.pendingCommission(row.records,evidence),channel,evidence)}
 function beCommissionArchive(c,m){return window.__beLoveCommission.revealedCommissions(beCommissionRow(c,m).records,beCommissionEvidenceRows(c,m))}
 function beCommissionInstruction(c,m,thread){
  const row=beCommissionRow(c,m),api=window.__beLoveCommission;
@@ -7290,7 +7290,7 @@ function beCommissionTick(){
   const row=beCommissionRow(c,m);
   if(!row.enabled||row.next>now||beCommissionActive.has(p.id)||(beCommissionRetry.get(p.id)??0)>now||beChatJobs.has(p.id)||beChatSending.has(p.id)||beOfflineSending===p.id)continue;
   if(!beRolePhoneTogether(c,m))continue;
-  const pending=window.__beLoveCommission.pendingCommission(row.records,beCommissionEvidenceRows(c,m));if(pending&&(pending.version!==2||pending.phase==='ready'))continue;
+  const pending=window.__beLoveCommission.pendingCommission(row.records,beCommissionEvidenceRows(c,m));if(pending&&pending.version!==2)continue;
   void beCommissionRun(c,m).catch(e=>console.warn('恋爱委托判断未完成',e.message));
  }
 }
@@ -7305,11 +7305,12 @@ async function beCommissionRun(c,m,manual=false){
   const context=core.prepareApp(db.cognitiveHub,scope,query,when.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock})?.context;if(!context)return;
   const latest=()=>JSON.stringify([c.prompt,m.prompt,historyFor(c,m).at(-1)?.id,beCommissionChapters(c,m).at(-1)?.id]);
   const snapshot=latest(),world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),query,{raw:true});
-  const facts={role:core.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after}),peer:publicChatIdentity(c,m),relationship:core.relationshipSummary(core.view(db.cognitiveHub,scope).state),memories:(context.memory??[]).slice(0,10),otherProfile:context.otherProfile,personalLife:context.personalLife,clock:timeContext(c,m,when,history,clock)};
+  const pairInfo=beOffstagePairs().find(x=>x.id===key),roleSchedule=window.__beRoleSchedule.scheduleContext(pairInfo?beRoleScheduleRead(pairInfo):null,when.toISOString(),beRoleScheduleZone(c));
+  const facts={role:core.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after}),peer:publicChatIdentity(c,m),relationship:core.relationshipSummary(core.view(db.cognitiveHub,scope).state),memories:(context.memory??[]).slice(0,10),otherProfile:context.otherProfile,personalLife:context.personalLife,roleSchedule,clock:timeContext(c,m,when,history,clock)};
   const call=async(messages,kind)=>{const metrics={},raw=await request(p,messages,kind,beCognitiveExperiment(scope),null,{metrics,silent:true,automatic:true,taskScope:'commission:'+key});if(metrics.finishReason==='length')throw Error('委托内容输出被截断');return raw};
   const active=api.pendingCommission(beCommissionRow(c,m).records,beCommissionEvidenceRows(c,m));
   if(active){
-   if(active.version!==2||active.phase==='ready')return;
+   if(active.version!==2)return;
    const raw=await call(api.commissionStepMessages({...facts,cognition:core.roleCognitionContext(context,['personalLife','relationships','memory','otherProfile','phoneSocial','socialNetwork'])},active),'commission-step');
    const time=new Date().toISOString(),step=api.parseCommissionStep(raw,active,time);
    await beChatMutation(async()=>{
