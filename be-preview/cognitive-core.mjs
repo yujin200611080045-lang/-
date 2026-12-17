@@ -435,7 +435,7 @@ export function budgetChatHistory(history,query,profile){
 // topic. They are search cues only, never factual evidence or current intent.
 export function buildRecallCue(query,situations=[],state={}){
  const q=text(query,900);
- if(!q||/^(?:你好|您好|早安|早上好|午安|下午好|晚安|晚上好|嗨|哈喽|hello|hi|hey)[！!。．.～~\s]*$/i.test(q))return '';
+ if(String(query??'').length>900||!q||/^(?:你好|您好|早安|早上好|午安|下午好|晚安|晚上好|嗨|哈喽|hello|hi|hey)[！!。．.～~\s]*$/i.test(q))return '';
  const last=situations.at(-1);
  if(!last)return '';
  const received=text(last.received??last.user,110),sent=text(last.sent??last.role,130),voice=text(last.pastInnerVoice,180);
