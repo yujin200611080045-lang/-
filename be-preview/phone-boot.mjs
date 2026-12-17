@@ -53,7 +53,7 @@ import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v
 import * as offstage from './phone-offstage.mjs?v=16';
 import * as rolePhone from './phone-role-device.mjs?v=7';
 window.__beRolePhone=rolePhone;
-import * as loveCommission from './phone-love-commission.mjs?v=4';
+import * as loveCommission from './phone-love-commission.mjs?v=5';
 import * as linkedAccounts from './phone-linked-accounts.mjs?v=3';
 window.__beLinkedAccounts=linkedAccounts;
 window.__beLoveCommission=loveCommission;

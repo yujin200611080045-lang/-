@@ -21,17 +21,23 @@ export function commissionAdvisorFor(scope,records=[]){
  const hash=Array.from(String(scope??'')).reduce((n,c)=>(Math.imul(n,31)+c.codePointAt(0))>>>0,0);
  return {...advisorRoster[hash%advisorRoster.length]};
 }
+const deliveryChannels=['offline','chat','space'];
+const cueChannels=[...deliveryChannels,'offstage'];
+const cueChannel=plan=>cueChannels.includes(plan?.cueChannel)?plan.cueChannel:'offline';
+const revealChannel=plan=>deliveryChannels.includes(plan?.revealChannel)?plan.revealChannel:'offline';
+const baseClue=record=>({channel:cueChannel(record.plan),text:record.plan.cue,createdAt:record.createdAt});
 export function parseCommissionPlan(raw,assignedAdvisor=null){
  const v=json(raw),title=clean(v.title,80),reply=clean(v.reply,2400),setup=clean(v.setup,1000),cue=clean(v.cue,160),reveal=clean(v.reveal,160),conditions=clean(v.conditions,500);
  if(!title||!reply||!setup||!conditions||cue.length<8||reveal.length<8||cue.includes(reveal)||reveal.includes(cue))throw Error('导演计划缺少可验证的伏笔或揭晓依据');
- return {title,reply,setup,cue,reveal,conditions,advisor:assignedAdvisor?.name||clean(v.advisor,40)||'专属策划师',...(assignedAdvisor?{advisorProfile:{...assignedAdvisor}}:{})};
+ if(v.cueChannel!=null&&!cueChannels.includes(v.cueChannel)||v.revealChannel!=null&&!deliveryChannels.includes(v.revealChannel))throw Error('不支持的委托渠道');
+ return {title,reply,setup,cue,reveal,conditions,cueChannel:cueChannel(v),revealChannel:revealChannel(v),advisor:assignedAdvisor?.name||clean(v.advisor,40)||'专属策划师',...(assignedAdvisor?{advisorProfile:{...assignedAdvisor}}:{})};
 }
 export function commissionRequestMessages(context){
  return [{role:'system',content:'你是角色本人，独立决定是否想委托一家虚构的恋爱委托所，为与你相处的对象准备一个惊喜。根据真实积累的虚构关系、对方公开表达过的喜好、共同记忆与自身生活决定。不要把对方的推测当成事实，不要假定对方同意任何行为，不安排危险或强迫内容，不要为了生成而生成。没有自然动机就等待。若要委托，用第一人称写给第三方的真实需求、原因、限制与自己愿意做的事；不要直接对用户讲话。只输出 JSON：{"action":"wait","nextMinutes":720} 或 {"action":"commission","nextMinutes":1440,"brief":"委托请求"}。'},
  {role:'user',content:JSON.stringify(context)}];
 }
 export function commissionDirectorMessages(context,brief,advisor=null){
- return [{role:'system',content:'你是虚构恋爱委托所的第三方导演，不是角色本人。根据角色实际提交的委托设计一个可由现有线下RP自然呈现的惊喜。先设计伏笔，再设计揭晓，用户不知道剧本且保留行动权。伏笔是用户能看到的自然小细节，必须真实出现在更早的已保存篇章；揭晓必须发生于之后不同篇章。不要假装计划已执行，不虚构用户说过的话，不要求用户必须接受，不安排危险、强迫或不可逆人生改变。计划应与现有场景兼容，若不合适可以一直等。reply 是初次咨询回复，不是已经完成的服务；方案是草稿，后续另行讨论与执行。advisor 是本次专属策划师的姓名；如果输入已分配策划师，严格沿用该姓名、专业和交流习惯，不擅自更换身份。cue 和 reveal 各为一条不同、自然且可逐字写入正文的角色动作或物件描写（至少8个字，不含标记），reveal 必须明确实际展示惊喜，而非仅意图或预告。reply 是给角色的第三方回信，setup 是筹备方案，conditions 是合适的实际触发条件。只输出 JSON：{"title":"...","advisor":"...","reply":"...","setup":"...","cue":"...","reveal":"...","conditions":"..."}。'},
+ return [{role:'system',content:'你是虚构恋爱委托所的第三方导演，不是角色本人。根据角色实际提交的委托设计一个能在现有功能中实际实现的惊喜。按角色生活处境及双方交流方式选择揭晓渠道：offline 线下共同剧情、chat 直接发给对方的文字（如实际信件正文、原创短诗）、space 情侣空间新发布的文字动态（如专属纪念文字）。线上不声称已经发送现实物品、文件、图片或完成现实行动；不把未来计划当作已经交付的惊喜。先设计伏笔，再设计揭晓，用户不知道剧本且保留行动权。伏笔是用户能看到的自然小细节，必须真实出现在更早的已保存篇章；揭晓必须发生于之后不同篇章。不要假装计划已执行，不虚构用户说过的话，不要求用户必须接受，不安排危险、强迫或不可逆人生改变。计划应与现有场景兼容，若不合适可以一直等。reply 是初次咨询回复，不是已经完成的服务；方案是草稿，后续另行讨论与执行。advisor 是本次专属策划师的姓名；如果输入已分配策划师，严格沿用该姓名、专业和交流习惯，不擅自更换身份。cueChannel 可为 offline、chat、space、offstage（此间），revealChannel 只能为 offline、chat、space。cue 和 reveal 各为至少8字的不同自然原文，不含标记；线上必须是角色自然发送的文字或真实发布的动态正文片段，而非动作旁白，且 reveal 本身应展示惊喜的一部分而非仅预告。reply 是给角色的第三方回信，setup 是筹备方案，conditions 是合适的实际触发条件。只输出 JSON：{"title":"...","advisor":"...","reply":"...","setup":"...","cueChannel":"chat","cue":"...","revealChannel":"chat","reveal":"...","conditions":"..."}。'},
  {role:'user',content:JSON.stringify({context,brief,advisor})}];
 }
 const stamp=v=>Number.isFinite(Date.parse(v))?Date.parse(v):null;
@@ -42,14 +48,14 @@ export function startCommission(record){
 }
 // Planned clues are not experiences until matching, saved evidence exists.
 export function commissionClueStatus(record,chapters=[]){
- const clues=[{channel:'offline',text:record.plan.cue,createdAt:record.createdAt},...(record.clues??[])];
+ const clues=[baseClue(record),...(record.clues??[])];
  return clues.map(clue=>{
   const hit=chapters.filter(c=>c?.role==='assistant'&&!c.truncated&&c.id&&(c.channel??'offline')===clue.channel&&stamp(c.time)!==null&&stamp(c.time)>=stamp(clue.createdAt)&&typeof c.content==='string'&&c.content.includes(clue.text)&&!c.content.includes(record.plan.reveal)).sort((a,b)=>stamp(a.time)-stamp(b.time))[0];
   return {channel:clue.channel,text:clue.text,createdAt:clue.createdAt,status:hit?'observed':'planned',...(hit?{evidenceId:hit.id,observedAt:hit.time}:{})};
  });
 }
 export function commissionStepMessages(facts,record,chapters=[]){
- return [{role:'system',content:'延续一个真实时间跨度的虚构恋爱策划委托。你同时模拟角色本人和其专属客服的本次实际往来，客服沿用 record.plan 中原有的姓名与专业风格，不更换身份，不替角色作决定；角色具有独立判断，可以拒绝、吐槽、改变主意或取消。只推进当前一次联系，不生成未来对话、不补写过往记录。阶段依次为 consultation 初次咨询、design 讨论方案、preparing 实际筹备、ready 等待实现，每次最多前进一阶段。可以用 discuss 留在当前阶段继续真实往来、修订方案或筹备细节；只有本阶段实际完成才 advance。ready 后只能 discuss、wait 或 cancel，不必重复宣布准备完毕。没有动机或实际时间就 wait。clueStatus 中 observed 才是已保存的实际生活线索，planned 不代表出现过；不要重复安排同一线索，不为推进而假定对方看见过某件事。根据日程、已保存经历与双方关系安排，未发生的事不能写成已发生。note 是角色当时自己的私人思考、理解、吐槽或评价，可空。若 discuss 或 advance 的讨论后确实修改设计，返回 revision:{title,setup,conditions}，仅填写修改的字段；不修改则省略。已保存的聊天与伏笔不可改写。clue 可选，为这一阶段自然留下的一个隐晦线索：channel 为 notes（真实新增备忘录）、chat（下次自然聊天可能提及）、offstage（此间可能自然写入）；title 为备忘录标题或空，text 为自然原文8至160字，不包含揭晓、委托所名称或导演说明。不要要求用户必须参加。只输出 JSON：{"action":"advance|discuss|wait|cancel","nextMinutes":1440,"messages":[{"sender":"role|advisor","text":"..."}],"note":"...","clue":{"channel":"notes|chat|offstage","title":"...","text":"..."}}。advance 与 discuss 需双方实际往来；wait 可以不写消息且不改变方案；cancel 说明角色真实原因。阶段推进后至少隔一天再联系，阶段内讨论或等待可依实际安排设定下次联系时间，不能凭空补写中间经历。不提前揭晓。'},
+ return [{role:'system',content:'延续一个真实时间跨度的虚构恋爱策划委托。你同时模拟角色本人和其专属客服的本次实际往来，客服沿用 record.plan 中原有的姓名与专业风格，不更换身份，不替角色作决定；角色具有独立判断，可以拒绝、吐槽、改变主意或取消。只推进当前一次联系，不生成未来对话、不补写过往记录。阶段依次为 consultation 初次咨询、design 讨论方案、preparing 实际筹备、ready 等待实现，每次最多前进一阶段。可以用 discuss 留在当前阶段继续真实往来、修订方案或筹备细节；只有本阶段实际完成才 advance。ready 后只能 discuss、wait 或 cancel，不必重复宣布准备完毕。没有动机或实际时间就 wait。clueStatus 中 observed 才是已保存的实际生活线索，planned 不代表出现过；不要重复安排同一线索，不为推进而假定对方看见过某件事。根据日程、已保存经历与双方关系安排，未发生的事不能写成已发生。note 是角色当时自己的私人思考、理解、吐槽或评价，可空。若 discuss 或 advance 的讨论后确实修改设计，返回 revision:{title,setup,conditions}，仅填写修改的字段；不修改则省略。已保存的聊天与伏笔不可改写。clue 可选，为这一阶段自然留下的一个隐晦线索：channel 为 notes（真实新增备忘录）、chat（下次自然聊天可能提及）、offstage（此间可能自然写入）、space（实际发布的情侣空间文字动态）；title 为备忘录标题或空，text 为自然原文8至160字，不包含揭晓、委托所名称或导演说明。不要要求用户必须参加。只输出 JSON：{"action":"advance|discuss|wait|cancel","nextMinutes":1440,"messages":[{"sender":"role|advisor","text":"..."}],"note":"...","clue":{"channel":"notes|chat|offstage|space","title":"...","text":"..."}}。advance 与 discuss 需双方实际往来；wait 可以不写消息且不改变方案；cancel 说明角色真实原因。阶段推进后至少隔一天再联系，阶段内讨论或等待可依实际安排设定下次联系时间，不能凭空补写中间经历。不提前揭晓。'},
  {role:'user',content:JSON.stringify({facts,record,clueStatus:commissionClueStatus(record,chapters)})}];
 }
 export function parseCommissionStep(raw,record,time){
@@ -62,7 +68,7 @@ export function parseCommissionStep(raw,record,time){
  if(discussing&&(!messages.some(m=>m.sender==='role')||!messages.some(m=>m.sender==='advisor')))throw Error('缺少实际双方咨询记录');
  const note=clean(v.note,1200);
  const rawClue=v.clue,quote=clean(rawClue?.text,160);
- const clue=discussing&&['notes','chat','offstage'].includes(rawClue?.channel)&&quote.length>=8&&![record.plan.cue,...(record.clues??[]).map(c=>c.text)].includes(quote)&&!quote.includes(record.plan.reveal)&&!/委托所|导演安排|伏笔|揭晓/.test(quote)?{channel:rawClue.channel,title:clean(rawClue.title,100)||'随手记',text:quote,createdAt:time}:null;
+ const clue=discussing&&['notes','chat','offstage','space'].includes(rawClue?.channel)&&quote.length>=8&&![record.plan.cue,...(record.clues??[]).map(c=>c.text)].includes(quote)&&!quote.includes(record.plan.reveal)&&!/委托所|导演安排|伏笔|揭晓/.test(quote)?{channel:rawClue.channel,title:clean(rawClue.title,100)||'随手记',text:quote,createdAt:time}:null;
  const revision=discussing&&v.revision&&typeof v.revision==='object'?Object.fromEntries(['title','setup','conditions'].map(k=>[k,clean(v.revision[k],k==='title'?80:k==='setup'?1000:500)]).filter(([,v])=>v)):{};
  return {action,minutes,messages,note,clue,revision:Object.keys(revision).length?revision:null};
 }
@@ -77,17 +83,17 @@ export function commissionEvidence(record,chapters=[]){
  if(!record?.plan||record.cancelledAt||stamp(record.createdAt)===null)return {cue:null,reveal:null};
  const v2=record.version===2;
  const eligible=chapters.filter(c=>c?.role==='assistant'&&c.id&&!c.truncated&&typeof c.content==='string'&&stamp(c.time)!==null&&stamp(c.time)>=stamp(record.createdAt)).slice().sort((a,b)=>stamp(a.time)-stamp(b.time));
- const clues=[{channel:'offline',text:record.plan.cue,createdAt:record.createdAt},...(v2?record.clues??[]:[])];
+ const clues=[baseClue(record),...(v2?record.clues??[]:[])];
  let cue=null,reveal=null;
  for(const chapter of eligible){
   const channel=chapter.channel??'offline';
   if(!cue){const match=clues.find(x=>x.channel===channel&&stamp(chapter.time)>=stamp(x.createdAt)&&chapter.content.includes(x.text)&&!chapter.content.includes(record.plan.reveal));if(match){cue={...chapter,quote:match.text};continue}}
-  if(cue&&channel==='offline'&&chapter.id!==cue.id&&stamp(chapter.time)>stamp(cue.time)&&chapter.content.includes(record.plan.reveal)&&(!v2||record.phase==='ready'&&stamp(chapter.time)>=stamp(record.createdAt)+86400000&&stamp(chapter.time)>=stamp(record.readyAt??record.updatedAt??record.createdAt))){reveal=chapter;break}
+  if(cue&&channel===revealChannel(record.plan)&&(chapter.id!==cue.id||channel!==(cue.channel??'offline'))&&stamp(chapter.time)>stamp(cue.time)&&chapter.content.includes(record.plan.reveal)&&(!v2||record.phase==='ready'&&stamp(chapter.time)>=stamp(record.createdAt)+86400000&&stamp(chapter.time)>=stamp(record.readyAt??record.updatedAt??record.createdAt))){reveal=chapter;break}
  }
  return {cue,reveal};
 }
 export function revealedCommissions(records=[],chapters=[]){
- return records.flatMap(r=>{const e=commissionEvidence(r,chapters);if(!e.reveal)return [];const clues=[{channel:'offline',text:r.plan.cue,createdAt:r.createdAt},...(r.clues??[])].flatMap(clue=>{const hit=chapters.find(x=>x.role==='assistant'&&!x.truncated&&(x.channel??'offline')===clue.channel&&stamp(x.time)>=stamp(clue.createdAt)&&stamp(x.time)<stamp(e.reveal.time)&&x.content?.includes(clue.text));return hit?[{id:hit.id,time:hit.time,channel:clue.channel,title:hit.title,quote:clue.text}]:[]});return [{id:r.id,createdAt:r.createdAt,requestedAt:r.requestedAt,brief:r.brief,plan:r.plan,timeline:r.timeline??[{sender:'role',time:r.requestedAt,text:r.brief},{sender:'advisor',time:r.createdAt,text:r.plan.reply}],notes:r.notes??[],revisions:r.revisions??[{time:r.createdAt,title:r.plan.title,setup:r.plan.setup}],clues,cue:{id:e.cue.id,time:e.cue.time,title:e.cue.title,channel:e.cue.channel??'offline',quote:e.cue.quote},reveal:{id:e.reveal.id,time:e.reveal.time,title:e.reveal.title,quote:r.plan.reveal}}]}).reverse();
+ return records.flatMap(r=>{const e=commissionEvidence(r,chapters);if(!e.reveal)return [];const clues=[baseClue(r),...(r.clues??[])].flatMap(clue=>{const hit=chapters.find(x=>x.role==='assistant'&&!x.truncated&&(x.channel??'offline')===clue.channel&&stamp(x.time)>=stamp(clue.createdAt)&&stamp(x.time)<stamp(e.reveal.time)&&x.content?.includes(clue.text));return hit?[{id:hit.id,time:hit.time,channel:clue.channel,title:hit.title,quote:clue.text}]:[]});return [{id:r.id,createdAt:r.createdAt,requestedAt:r.requestedAt,brief:r.brief,plan:r.plan,timeline:r.timeline??[{sender:'role',time:r.requestedAt,text:r.brief},{sender:'advisor',time:r.createdAt,text:r.plan.reply}],notes:r.notes??[],revisions:r.revisions??[{time:r.createdAt,title:r.plan.title,setup:r.plan.setup}],clues,cue:{id:e.cue.id,time:e.cue.time,title:e.cue.title,channel:e.cue.channel??'offline',quote:e.cue.quote},reveal:{id:e.reveal.id,time:e.reveal.time,title:e.reveal.title,channel:e.reveal.channel??'offline',quote:r.plan.reveal}}]}).reverse();
 }
 export function commissionMemoryMaterials(records=[],chapters=[]){
  return revealedCommissions(records,chapters).map(row=>({id:'commission-memory-'+row.id,kind:'subjective',basis:'已揭晓的角色委托原始记录与实际篇章证据，不是对方的内心或同意',time:row.reveal.time,occurredAt:row.reveal.time,text:('我为对方委托了'+row.plan.title+'，初衷：'+row.brief+'；与'+(row.plan.advisor||'专属策划师')+'讨论后完成的实际惊喜：'+row.reveal.quote+'；我当时的私人想法：'+row.notes.slice(-3).map(n=>n.text).join('；')).slice(0,1200)}));
@@ -101,14 +107,23 @@ export function commissionClueInstruction(record,channel,chapters=[]){
  if(!clue)return '';
  return '【角色私人生活线索】你近期确有一项尚未公开的私人安排。只有话题或实际生活情境自然合适时才使用以下已安排的小细节，不需要主动转移话题，不解释其目的，不制造对方行为，不暗示存在隐藏剧情。若实际出现，请保留原文：“'+clue.text+'”。不合适则略过。';
 }
+// Confirm delivery using persisted user-facing evidence, not a plan or tool intent.
+export function commissionDeliveryInstruction(record,channel,chapters=[],now=Date.now()){
+ if(!record?.plan||record.cancelledAt)return '';
+ const {cue,reveal}=commissionEvidence(record,chapters);if(reveal)return '';
+ const p=record.plan,v2=record.version===2;
+ if(v2&&!['preparing','ready'].includes(record.phase))return commissionClueInstruction(record,channel,chapters);
+ const format=channel==='chat'?'用自己的口吻直接发送实际内容，不写动作旁白、系统提示或计划说明。':channel==='space'?'只有实际发布新的情侣空间日常动态才算实现：使用现有 post 操作，caption 必须包含原文并且本身就是用户能阅读的惊喜。不要使用编辑旧动态、餐食、图片描述或口头承诺代替发布。':'用自然的第三人称正文呈现，不代写用户反应。';
+ if(cue&&channel===revealChannel(p)&&(!v2||record.phase==='ready'&&now>=Math.max(stamp(record.createdAt)+86400000,stamp(record.readyAt??record.updatedAt??record.createdAt)))){
+  return '【私密导演安排，不向用户解释】此前已经实际留下生活线索。仅在当前真实情境符合触发条件（'+p.conditions+'）、不侵犯对方选择且你确实愿意时，按方案自然实现：'+p.setup+'。实际交付时才逐字使用“'+p.reveal+'”。'+format+'不合适就正常交流或等待，不提前解释剧本，不宣称未执行的行为已完成。';
+ }
+ if(!cue&&channel===cueChannel(p)){
+  return '【角色私人生活线索】当前仅允许自然留下一个小细节。若符合实际情境，可在当前渠道逐字使用“'+p.cue+'”。'+(channel==='space'?'仅可通过新的 post 文字动态发布。':channel==='chat'?'只作为自然聊天内容，不写动作旁白。':'')+'不要说明目的，不提前揭晓，不合适则略过。';
+ }
+ return commissionClueInstruction(record,channel,chapters);
+}
 export function commissionSceneInstruction(record,chapters=[]){
- if(!record)return '';
- const {cue,reveal}=commissionEvidence(record,chapters);if(reveal||record.cancelledAt)return '';
- const p=record.plan;
- if(record.version===2&&!['preparing','ready'].includes(record.phase))return '';
- if(record.version===2&&cue&&(record.phase!=='ready'||Date.now()<Math.max(stamp(record.createdAt)+86400000,stamp(record.readyAt??record.updatedAt??record.createdAt))))return '';
- return cue?'【私密导演安排，不向用户解释】此前已经实际埋下生活线索。仅在符合当前场景与触发条件（'+p.conditions+'）、用户的行动允许时，自然演绎惊喜：'+p.setup+'。只有实际揭晓时才在正文逐字写入“'+p.reveal+'”。不要代写用户反应，不合适就继续普通剧情，不提前解释剧本。':
- '【私密导演安排，不向用户解释】当前仅允许埋伏笔。若符合当前情境（'+p.conditions+'），让角色自然做出小细节，并在正文逐字写入“'+p.cue+'”。本篇绝对不要揭晓惊喜，不要说明这是伏笔。不适合就继续普通剧情。';
+ return commissionDeliveryInstruction(record,'offline',chapters);
 }
 // Only the already-revealed archive DTO may be used here; do not accept pending records.
 export function commissionArchiveTimeline(row){
@@ -123,10 +138,10 @@ export function commissionArchiveTimeline(row){
  for(const m of row.timeline??[])add('message',m.time,m.sender==='role'?'委托人':'策划师',m.text,{sender:m.sender});
  for(const [i,p] of (row.revisions??[]).entries())add('revision',p.time,i?'方案修订 · '+p.title:'初版方案 · '+p.title,p.setup+(p.conditions?'\n实施条件：'+p.conditions:''));
  for(const n of row.notes??[])add('note',n.time,'私人手记',n.text);
- const channels={offline:'线下',chat:'聊天',offstage:'此间',notes:'备忘录'};
+ const channels={offline:'线下',chat:'聊天',offstage:'此间',notes:'备忘录',space:'情侣空间'};
  const seen=new Set();
  for(const c of [...(row.clues??[]),row.cue]){if(!c?.id||seen.has(c.id+'|'+c.quote))continue;seen.add(c.id+'|'+c.quote);add('clue',c.time,'生活线索 · '+(channels[c.channel]||'线下'),c.quote,{evidenceId:c.id});}
- add('reveal',row.reveal.time,'惊喜实现',row.reveal.quote,{evidenceId:row.reveal.id});
+ add('reveal',row.reveal.time,'惊喜实现 · '+(channels[row.reveal.channel]||'线下'),row.reveal.quote,{evidenceId:row.reveal.id});
  return items.sort((a,b)=>stamp(a.time)-stamp(b.time)||(a.kind==='reveal'?1:0)-(b.kind==='reveal'?1:0));
 }
 export function mountCommissionArchive(root,records,{roleName='我的账户',back=()=>{}}={}){
