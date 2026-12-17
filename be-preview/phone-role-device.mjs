@@ -158,6 +158,7 @@ export function parseRolePhoneContent(raw,previous=[],app={}){
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,fn,cls)=>{const n=el('button',text,cls);n.type='button';n.onclick=fn;return n};
 export function mountRolePhone(root,{roles,selected,apps,app,entries=[],busy=false,status='',together=false,catalogPending=false,diagnostics='',desktopStyle='paper',desktop,choose,back,open,initialize,generate,add,remove,avatar,renderSpecial}){
+ if(selected&&app?.kind==='commission'){root.replaceChildren();renderSpecial(root,app);return}
  const top=el('header',null,'beRolePhoneTop'),body=el('div',null,'beRolePhoneBody');root.replaceChildren(top,body);
  top.append(button('‹ 返回',back,'beRolePhoneBack'),el('span',selected?selected.name+' 的手机':'查手机'));
  if(!selected){
@@ -188,7 +189,6 @@ export function mountRolePhone(root,{roles,selected,apps,app,entries=[],busy=fal
   if(status.startsWith('生成未完成')){const note=el('p',status,'beRolePhoneHomeStatus beRolePhoneMeta');root.insertBefore(note,nav);if(diagnostics){const detail=el('details',null,'beRolePhoneHomeStatus');detail.append(el('summary','查看模型返回'),el('pre',diagnostics));root.insertBefore(detail,nav)}}
   return;
  }else{
-  if(app.kind==='commission'){body.style.cssText='display:flex;flex-direction:column;flex:1;min-height:0;padding:0;overflow:hidden';renderSpecial(body,app);return}
   body.append(el('h1',app.name),el('p',app.description,'beRolePhoneMeta'));
   const action=button(busy?'正在生成…':app.kind==='messages'?'生成新消息':'生成新内容',generate,'beRolePhoneAction');action.disabled=busy;body.append(action);
   if(app.custom)body.append(button('移除此 APP',remove,'beRolePhoneBack'));
