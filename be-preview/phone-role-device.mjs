@@ -96,7 +96,7 @@ export function rolePhoneCatalogMessages(context){
  return [{role:'system',content:'为虚构角色选择真正的手机应用软件，而不是将职业、兴趣或生活事项变成独立功能入口。电话、短信、微信、浏览器、备忘录是系统基础应用，不需要生成。根据人设、地区、职业和习惯，另外选择适合该角色的真实应用，例如日历、音乐、相册、钱包、地图、邮件、阅读、文件，或真实软件名称如 Spotify、Pinterest、携程、小红书、Notion。不要生成工作台、工作与采购、账单与消费、近期通讯录消息、练琴日程、角色专属功能入口；工作沟通属于微信或其他真实聊天软件的群聊，工作笔记属于备忘录或文件，消费记录属于钱包，行程属于日历或真实出行软件。APP 名称应简短、可识别，不能包含角色姓名或职业任务。恋爱委托所由系统按关系状态管理。仅返回 JSON，例如 {"apps":[{"name":"音乐","kind":"music"},{"name":"日历","kind":"calendar"}]}。以上为格式示例，不是固定目录。不得编造已发生的生活事件。'},{role:'user',content:JSON.stringify(context)}];
 }
 export function rolePhoneContentMessages(app,context,previous=[]){
- return [{role:'system',content:(app.kind==='groups'?'这是微信内部的群聊，不是独立 APP。根据人设和已知人际网络生成自然的新群聊消息，只有合适的工作、同学、朋友群才出现。每条 title 是稳定的群名，body 是多人实际发送的新消息，每行写“发言人：消息”，不要替面具用户发言，不捏造已确认的人际关系，不重复旧消息。':app.kind==='sms'?'只生成手机短信，包括合理的通知或私人短信，不复制微信对话，不代替面具用户发消息。':app.kind==='phone'?'仅生成有已知生活依据的虚构通话记录（联系人、来电/去电/未接、时间），不要生成通话内容或冒充真实通话。':'')+'为虚构角色自己的手机APP生成本次新增的实际可见记录，依据人设、世界书、角色当地时间、现有生活和认知。遵循APP用途及类型，不把用户未做的事情写成事实，不写他人私想，不将搜索结果、收藏、待办或愿望当成已完成的行为。不能把私人认知擅自告知外人。沿用已建立的事实和人物，和旧记录衔接，不重复，不为制造剧情而生成重大变故；可返回空数组表示没有新内容。最多6条。按本应用的专用输出格式返回。浏览器用真实感的搜索词或浏览记录文字，不声称访问现实网站；音乐只写曲目或歌单文字，不生成音频；日程为计划，不代表完成；收藏可描述图片，不声称已生成真实照片。条目均为虚构角色实际保存或看到的手机内容，不是用户的发言。\n'+rolePhoneContentProtocol(app)},{role:'user',content:JSON.stringify({app,context,previous})}];
+ return [{role:'system',content:(app.kind==='groups'?'这是微信内部的群聊，不是独立 APP。根据人设和已知人际网络生成自然的新群聊消息，只有合适的工作、同学、朋友群才出现。每条 title 是稳定的群名，text 是多人实际发送的新消息，每行写“发言人：消息”，不要替面具用户发言，不捏造已确认的人际关系，不重复旧消息。':app.kind==='sms'?'只生成手机短信，包括合理的通知或私人短信，不复制微信对话，不代替面具用户发消息。':app.kind==='phone'?'仅生成有已知生活依据的虚构通话记录（联系人、来电/去电/未接、时间），不要生成通话内容或冒充真实通话。':'')+'为虚构角色自己的手机APP生成本次新增的实际可见记录，依据人设、世界书、角色当地时间、现有生活和认知。遵循APP用途及类型，不把用户未做的事情写成事实，不写他人私想，不将搜索结果、收藏、待办或愿望当成已完成的行为。不能把私人认知擅自告知外人。沿用已建立的事实和人物，和旧记录衔接，不重复，不为制造剧情而生成重大变故；可返回空数组表示没有新内容。最多6条。按本应用的专用输出格式返回。浏览器用真实感的搜索词或浏览记录文字，不声称访问现实网站；音乐只写曲目或歌单文字，不生成音频；日程为计划，不代表完成；收藏可描述图片，不声称已生成真实照片。条目均为虚构角色实际保存或看到的手机内容，不是用户的发言。\n'+rolePhoneContentProtocol(app)},{role:'user',content:JSON.stringify({app,context,previous})}];
 }
 // Normalize actual app-shaped records to the existing cognitive-event storage contract.
 const recordSchemas={
@@ -135,7 +135,7 @@ function recordBody(item,schema,kind){
  return clean(values.join('\n'),1800);
 }
 export function parseRolePhoneContent(raw,previous=[],app={}){
- const schema=schemaFor(app),keys=['entries','records','items','data','记录','列表',...schema.arrays],data=readRolePhoneJSON(raw,keys);
+ const schema=schemaFor(app),keys=[...new Set(['entries','records','items','data','记录','列表',...schema.arrays])],data=readRolePhoneJSON(raw,keys);
  const arrays=keys.filter(k=>Array.isArray(data[k]));
  if(arrays.length!==1)throw Object.assign(Error('APP 返回了多个记录列表，无法确认使用哪一个'),{code:'ROLE_PHONE_FORMAT'});
  const rows=data[arrays[0]],seen=new Set(previous.map(a=>a.title+'\n'+a.body)),entries=[];let valid=0;
