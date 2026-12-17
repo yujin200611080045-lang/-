@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseOffstage,offstageMessages,offstageSchedule,timelineMinute,timelineLayout} from './phone-offstage.mjs';
+import {parseOffstage,offstageMessages,offstageSchedule,timelineMinute,timelineLayout,hereDayKey,hereCalendarMonth,hereShiftMonth,hereHistoryDays} from './phone-offstage.mjs';
 import {CognitiveCore as core} from './cognitive-core.mjs';
 const scope={roleId:'r',maskId:'m',branchId:'b'},time='2026-12-17T08:00:00Z';
 const article={title:'一个新的朋友',thread:'工作室',kind:'dramatic',reason:'意外相遇',summary:'我在工作室认识了小提琴手林岚。',body:'他在工作室遇到了小提琴手林岚，交换了姓名。'+'他们谈论音乐，决定下次共同排练。'.repeat(18),social:[{action:'meet',name:'林岚',context:'小提琴手',encounter:'在工作室相识',impression:'专业',evidence:'遇到了小提琴手林岚'}]};
@@ -131,4 +131,16 @@ test('offstage accepts harmless format deviations without inventing a fictional 
   assert.throws(()=>parseOffstage(raw),{code:'OFFSTAGE_FORMAT'});
  }
  assert.match(offstageMessages({},{identity:'只返回聊天气泡'}).at(-1).content,/优先于资料中的聊天格式/);
+});
+
+test('life calendar groups accepted records by role-local date and does not display future days',()=>{
+ const r={id:'r',time:'2026-12-17T00:30:00Z',text:'练琴',kind:'personal'};
+ const a={id:'a',time:'2026-12-17T12:00:00Z',title:'日常'};
+ assert.equal(hereDayKey(r.time,'America/Los_Angeles'),'2026-12-16');
+ assert.equal(hereCalendarMonth('2028-02').filter(Boolean).length,29);
+ assert.equal(hereShiftMonth('2026-12',1),'2027-01');
+ const days=hereHistoryDays([r],[a],'America/Los_Angeles','2026-12-16');
+ assert.equal(days.size,1);
+ assert.equal(days.get('2026-12-16').records[0],r);
+ assert.equal(days.has('2026-12-17'),false);
 });
