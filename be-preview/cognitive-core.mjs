@@ -21,8 +21,9 @@ import {parseInitialization} from './cognitive-initialization.mjs?v=8';
 import {parseBehaviorFeedback,verifiedOfflineBehavior} from './cognitive-behavior.mjs?v=24';
 import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=9';
 
-import {developmentRule,parseDevelopmentOps,evolveSelfDevelopment,developmentPlan,recallSelfDevelopment,developmentVerificationRule,parseDevelopmentChecks,applyDevelopmentChecks} from './cognitive-self-development.mjs?v=3';
-import {relatedDevelopmentIds} from './cognitive-development-recall.mjs?v=1';
+import {developmentRule,parseDevelopmentOps,evolveSelfDevelopment,developmentPlan,recallSelfDevelopment,developmentVerificationRule,parseDevelopmentChecks,applyDevelopmentChecks,eligibleSelfDevelopment} from './cognitive-self-development.mjs?v=4';
+import {relatedDevelopmentIds} from './cognitive-development-recall.mjs?v=2';
+import {createCognitionMemoryLinks,developmentFromMemory,memoryFromCognition} from './cognitive-memory-links.mjs?v=1';
 
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const text=(value,max=600)=>typeof value==='string'?value.trim().slice(0,max):'';
@@ -514,12 +515,19 @@ export const CognitiveContextBuilder={
   const associations=relatedMemory(ranked,recalled.slice(0,2),branch,when,{includeTopicOverlap:!liveReply,excludeIds:recalled.map(r=>r.memoryId)});
   const linked=associations.find(x=>
    ['shared-source','co-recalled'].includes(x.type)&&!recalled.some(r=>(r.consolidatedInto??[]).includes(x.row.eventId)||(x.row.consolidatedInto??[]).includes(r.eventId)));
-  const linkedCard=linked?{...memoryCard(linked.row),association:{anchorId:linked.anchorId,type:linked.type,count:linked.count}}:null;
+  let linkedCard=linked?{...memoryCard(linked.row),association:{anchorId:linked.anchorId,type:linked.type,count:linked.count}}:null;
   const prior=branch.history.findLast(row=>!row.invalidated&&row.version>(branch.initialization?.version??0)&&row.applied!==false);
   const beliefs=state.beliefs??[];
   const availableBeliefs=beliefs.filter(row=>row.status!=='resolved');
   const life=lifeContext(state.personalLife,when,{query});
-  const development=recallSelfDevelopment(state,query,roleCue);
+  const cognitiveLinks=createCognitionMemoryLinks(ranked,branch,when);
+   const memoryLink=developmentFromMemory(cognitiveLinks,eligibleSelfDevelopment(state),recalled);
+   const development=recallSelfDevelopment(state,query,roleCue,memoryLink);
+   // Share the existing single supplemental memory slot; no extra retrieval
+   // calls or recursive expansion. Keep original direct/pinned memories.
+   const sourceMemory=memoryFromCognition(cognitiveLinks,state,development,recalled,query,roleCue);
+   if(sourceMemory)linkedCard={...memoryCard(sourceMemory.row,{summaryChars:180}),association:{type:'cognition-evidence',anchorId:sourceMemory.anchorId,module:sourceMemory.module,match:sourceMemory.match}};
+
    const developmentLinks=relatedDevelopmentIds(development,state);
    const sections={
     ...(development.length?{selfDevelopment:development}:{}),
@@ -558,14 +566,14 @@ export const CognitiveContextBuilder={
    const corrections=cognitiveCorrectionContext(branch,query,when,sections,{liveReply});
   if(corrections)sections.playerCorrections=corrections;
   const context={version:branch.version,asOf:when,...(clock?{clock}:{}),dimensionPolicy:1,dimensionRegistry:dimensionRegistry(current),previous:{updatedAt:state.updatedAt,eventId:prior?.eventId??branch.initialization?.id??null},
-   time,cognitionUse:cognitionUseRule+(development.length?' selfDevelopment 中相对稳定的是原始设定之后形成的倾向，在相关处境补充相应旧倾向，不改变身份事实或玩家明确的规则；未稳定的认识不是固定人格，也不是行为命令。检索标记仅说明关联线索，不能据此判断他人的意图；关联信念与习惯也只在本轮实际相关时自然参考。':''),modules:Object.keys(sections).filter(key=>Array.isArray(sections[key])?sections[key].length:key==='personalLife'||Object.values(sections[key]).some(value=>value?.length)),...sections};
+   time,cognitionUse:cognitionUseRule+(development.length?' selfDevelopment 中相对稳定的是原始设定之后形成的倾向，在相关处境补充相应旧倾向，不改变身份事实或玩家明确的规则；未稳定的认识不是固定人格，也不是行为命令。检索标记仅说明关联线索，不能据此判断他人的意图；关联信念与习惯也只在本轮实际相关时自然参考。cognition-evidence 是已有经历来源关联，memory-evidence 是从本轮直接召回经历找到的既有倾向；关联不证明因果，也不代表当前状态。':''),modules:Object.keys(sections).filter(key=>Array.isArray(sections[key])?sections[key].length:key==='personalLife'||Object.values(sections[key]).some(value=>value?.length)),...sections};
   const initialChars=JSON.stringify(context).length;
   // Recent observations, explicit signals, pending events and core axes remain intact.
   const trimOrder=[sections.behaviorHabits,sections.behaviorFeedback,sections.selfReviews,sections.self,sections.personality.habits,sections.otherProfile,sections.beliefs,sections.relationships.profile,sections.subconscious,...(liveReply?[]:[sections.memory])];
   for(const group of trimOrder)while(group.length>1&&JSON.stringify(context).length>budget.contextChars)group.pop();
   const retainedChars=JSON.stringify(context).length;
   if(liveReply)context.liveRecallCue=roleCue;
-  const candidates=liveReply?[]:experienceCandidates(state,pool,sections,query,memoryCandidates(ranked,[...recalled,...(linked?[linked.row]:[])].filter(r=>sections.memory.some(x=>x.id===r.memoryId)),branch.version+':'+query,branch,when,associations));
+  const candidates=liveReply?[]:experienceCandidates(state,pool,sections,query,memoryCandidates(ranked,[...recalled,...(sourceMemory?[sourceMemory.row]:linked?[linked.row]:[])].filter(r=>sections.memory.some(x=>x.id===r.memoryId)),branch.version+':'+query,branch,when,associations));
   // Keep memory retrieval ahead of unconfirmed non-memory alternatives when light.
   context.experienceCandidates=(budget.tier==='light'?[...candidates.filter(r=>r.category==='memory'),...candidates.filter(r=>r.category!=='memory')]:candidates).slice(0,budget.candidates);
   context.contextBudget={tier:budget.tier,policy:1,initialChars,retainedChars,targetChars:budget.contextChars,softLimitExceeded:retainedChars>budget.contextChars,candidates:context.experienceCandidates.length};
