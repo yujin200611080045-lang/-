@@ -170,7 +170,7 @@ export function createRoleMessages({accountId,accept,onOpen}){
  }
  async function notifyOffstage(id,roleName,title){
   if(globalThis.Notification?.permission!=='granted')return;
-  try{const reg=await registration();await reg.showNotification(roleName+' · 幕外',{body:title,tag:id,data:{id:'reply-'+id}})}catch{}
+  try{const reg=await registration();await reg.showNotification(roleName+' · 此间',{body:title,tag:id,data:{id:'reply-'+id}})}catch{}
  }
  async function openTarget(){
   const id=target;
