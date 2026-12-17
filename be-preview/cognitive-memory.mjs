@@ -1,4 +1,4 @@
-import {summaryExcerpt,rankSummaryText} from './memory-summary.mjs?v=6';
+import {summaryExcerpt,rankSummaryText} from './memory-summary.mjs?v=8';
 // Original bounded memory retrieval. Scores are engineering heuristics, not psychology.
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
 const clip=(x,n=160)=>typeof x==='string'?x.trim().slice(0,n):'';
@@ -50,7 +50,7 @@ export function memoryMetadata(raw,events,ids){
  const why=clip(raw?.whyRemembered,200),feeling=clip(raw?.feeling,200);
  return {importance:importance.length?Math.max(...importance):null,emotionTags:emotions,...(why?{whyRemembered:why}:{}),...(feeling?{subjectiveFeeling:feeling}:{})};
 }
-export function rankMemory(pool,branch,current,query,when,events=new Map(branch.events.map(e=>[e.id,e])),scope){
+export function rankMemory(pool,branch,current,query,when,events=new Map(branch.events.map(e=>[e.id,e])),scope,contextQuery=''){
  const now=Date.parse(when);
  const active=new Set(branch.state.unresolved??[]),usage=new Map((branch.state.memoryRecall??[]).map(r=>[r.id,r]));
  const emotionLabels=new Set([...(current.emotion??[]),...(current.mood??[])].filter(r=>Number.isFinite(r.value)&&Math.abs(r.value)>=20).map(r=>r.label));
@@ -67,20 +67,22 @@ export function rankMemory(pool,branch,current,query,when,events=new Map(branch.
   const activity=clamp(Math.round(100*(.5*recent+.3*reactivation+.2*(importance??35)/100)),0,100);
   return [{...row,memoryId:id,memoryMeta:meta,importance,activity,emotional,unresolved,recent,reactivation,usedCount:u?.count??0}];
  });
- return rankSummaryText(rows,query,r=>[r.text,r.person,r.memoryMeta.whyRemembered,r.memoryMeta.subjectiveFeeling].filter(Boolean).join(' '),{scope}).map(x=>{
+ return rankSummaryText(rows,query,r=>[r.text,r.person,r.memoryMeta.whyRemembered,r.memoryMeta.subjectiveFeeling].filter(Boolean).join(' '),{scope,contextQuery}).map(x=>{
   const r=x.row;
   const score=x.score+(r.pinned===true?4:0)+((r.importance??35)/100)*4+r.activity/100*3+Math.min(r.emotional,2)*2+(r.unresolved?5:0);
-  return {...r,recallQuery:query,match:x.match,topics:x.topics,lexicalScore:x.score,score};
+  return {...r,recallQuery:x.match==='context'?contextQuery:query,match:x.match,topics:x.topics,lexicalScore:x.score,primaryScore:x.primaryScore??x.score,score};
  }).sort((a,b)=>b.score-a.score||a.memoryId.localeCompare(b.memoryId));
 }
 // The highest ranked representation wins a direct slot; an original detail can
 // still be selected separately as a linked candidate, not independent evidence.
 export function directMemory(ranked,max=4){
- const selected=[];
- for(const row of ranked){
-  if(!(row.lexicalScore>0))continue;
+ const selected=[];let contextual=0;
+ // Preserve direct matches first; a single supplemental continuity-only slot may fill unused space.
+ const ordered=ranked.some(r=>r.match==='context')?[...ranked.filter(r=>r.match!=='context'),...ranked.filter(r=>r.match==='context')]:ranked;
+ for(const row of ordered){
+  if(!(row.lexicalScore>0)||row.match==='context'&&contextual>=1)continue;
   if(selected.some(other=>(row.consolidatedInto??[]).includes(other.eventId)||(other.consolidatedInto??[]).includes(row.eventId)))continue;
-  selected.push(row);if(selected.length>=max)break;
+  selected.push(row);if(row.match==='context')contextual++;if(selected.length>=max)break;
  }
  return selected;
 }
