@@ -93,9 +93,9 @@ export function memoryCard(r){
 }
 // Derive links on demand from live, scoped records. No second memory database.
 // Co-selection is a retrieval hint; shared source is provenance, not independent corroboration.
-export function relatedMemory(ranked,anchors,branch,when){
+export function relatedMemory(ranked,anchors,branch,when,{includeTopicOverlap=true,excludeIds=[]}={}){
  const now=Date.parse(when);if(!Number.isFinite(now)||!anchors.length)return [];
- const ids=new Set(anchors.map(r=>r.memoryId)),available=new Map(ranked.map(r=>[r.memoryId,r])),out=new Map();
+ const ids=new Set([...anchors.map(r=>r.memoryId),...excludeIds]),available=new Map(ranked.map(r=>[r.memoryId,r])),out=new Map();
  const record=(anchor,row,type,count=1)=>{
   if(!row||ids.has(row.memoryId))return;
   const score=type==='shared-source'?100:type==='co-recalled'?50+count:10+count;
@@ -126,8 +126,10 @@ export function relatedMemory(ranked,anchors,branch,when){
    }
   }
   // Lexical + topic overlap is only a possible association, never an observed link.
-  const hints=rankCognitiveRecords(ranked,summaryExcerpt(anchor.text,anchor.recallQuery,180),row=>row.text,8);
-  for(const hint of hints)if(hint.lexical>=2&&hint.topics.length)record(anchor,hint.row,'topic-overlap',hint.lexical);
+  if(includeTopicOverlap){
+   const hints=rankCognitiveRecords(ranked,summaryExcerpt(anchor.text,anchor.recallQuery,180),row=>row.text,8);
+   for(const hint of hints)if(hint.lexical>=2&&hint.topics.length)record(anchor,hint.row,'topic-overlap',hint.lexical);
+  }
  }
  return [...out.values()].sort((a,b)=>b.score-a.score||b.row.score-a.row.score||a.row.memoryId.localeCompare(b.row.memoryId)).slice(0,3);
 }
