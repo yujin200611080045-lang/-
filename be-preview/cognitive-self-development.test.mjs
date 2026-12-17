@@ -4,7 +4,7 @@ import {parseDevelopmentOps,evolveSelfDevelopment,developmentPlan,recallSelfDeve
 import {CognitiveCore as C,StateStore as S,reflectionMessages,roleCognitionContext} from './cognitive-core.mjs';
 const event=(id,day,quote,source='offstage')=>({id,source,time:new Date(Date.UTC(2026,11,1+day)).toISOString(),observed:[{actor:'role',text:quote}]});
 const plan=(rows,e)=>({developmentPolicy:1,sourceEventIds:[e.id],events:[e],selfDevelopment:developmentPlan({selfDevelopment:rows}),beliefs:[]});
-const proof=e=>({eventId:e.id,quote:e.observed[0].text,kind:'behavior',context:'creation'});
+const proof=e=>({eventId:e.id,quote:e.observed.find(o=>o.actor==='role').text,kind:'behavior',context:'creation'});
 const apply=(rows,e,op)=>evolveSelfDevelopment(rows,{id:'ref-'+e.id,time:e.time,developmentOps:parseDevelopmentOps([{reason:'新的经历',...op,evidence:[proof(e)]}],plan(rows,e))});
 test('personal interest grows from independent role experiences, without user affirmation',()=>{
  const a=event('a',0,'我开始拍摄街头照片'),b=event('b',1,'我完成了一组黑白摄影'),c=event('c',3,'我独自去公园拍照'),d=event('d',4,'我发现自己不再喜欢摄影');
