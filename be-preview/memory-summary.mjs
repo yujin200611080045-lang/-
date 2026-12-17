@@ -56,17 +56,26 @@ export function summaryExcerpt(value,query='',max=900){
  const best=rankCognitiveRecords(pieces,query,r=>r.text,1)[0]?.row;
  return best&&best.i>0?'…'+best.text.slice(0,max-2)+'…':s.slice(0,max-1)+'…';
 }
-export function rankSummaryText(entries,query,content=r=>r.text,{scope}={}){
- const score=prepareRetrieval(query),values=entries.map(row=>String(content(row)??''));
- const candidates=summaryPostingIndex(scope)?.candidates(values,query)??null;
+export function rankSummaryText(entries,query,content=r=>r.text,{scope,contextQuery=''}={}){
+ const score=prepareRetrieval(query),contextScore=contextQuery?prepareRetrieval(contextQuery):null,values=entries.map(row=>String(content(row)??''));
+ // One posting-index lookup for the bounded union. Rank the fresh input separately.
+ const candidates=summaryPostingIndex(scope)?.candidates(values,contextQuery?String(query??'').slice(0,900)+'\n'+contextQuery.slice(0,650):query)??null;
  return entries.map((row,index)=>{
   const s=values[index];let best;
-  if(candidates&&!candidates.has(s))return {row,index,score:0,match:'candidate',topics:[],lexical:0};
+  if(candidates&&!candidates.has(s))return {row,index,score:0,match:'candidate',topics:[],lexical:0,...(contextScore?{primaryScore:0}: {})};
   for(let i=0;i<s.length;i+=2800){
-   const part=score(null,i,s.slice(i,i+3000));
+   const body=s.slice(i,i+3000),part=score(null,i,body);
+   if(contextScore){
+    const cue=contextScore(null,i,body),primaryScore=part.score;
+    // Secondary cues cannot win purely through a shared broad category.
+    const support=cue.lexical>=2||cue.lexical>=1&&cue.topics.length?Math.min(6,cue.score/2):0;
+    part.primaryScore=primaryScore;
+    part.score=primaryScore?primaryScore+support: support;
+    if(!primaryScore&&support){part.match='context';part.topics=cue.topics;}
+   }
    if(!best||part.score>=best.score)best=part;
   }
-  return {row,index,score:best?.score??0,match:best?.match??'candidate',topics:best?.topics??[],lexical:best?.lexical??0};
+  return {row,index,score:best?.score??0,match:best?.match??'candidate',topics:best?.topics??[],lexical:best?.lexical??0,...(contextScore?{primaryScore:best?.primaryScore??0}: {})};
  }).sort((a,b)=>b.score-a.score||b.index-a.index);
 }
 export function selectSummaries(entries,query,{max=10,budget=12000,scope}={}){
