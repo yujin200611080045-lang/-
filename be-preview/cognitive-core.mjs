@@ -521,6 +521,7 @@ export function integrateSelfUnderstanding(state){
 function updateState(state,event){
  if(event.networkOps?.length||event.networkPeople?.length)state={...state,socialNetwork:evolveNetwork(state.socialNetwork,event)};
  if(event.source==='inspectphone')return state;
+ if(event.source==='offstage')return {...state,personalLife:evolveLife(state.personalLife,event),updatedAt:Date.parse(state.updatedAt)>Date.parse(event.time)?state.updatedAt:event.time};
  if(event.source==='reflection'){
   if(event.evolutionVersion>=8&&!event.otherOnly&&!event.reviewOnly){
    state=TimeEngine.evolve(state,event.audit?.time);
@@ -930,6 +931,22 @@ export const CognitiveCore={
  memoryArchive(hub,scope,when){return archivedMemory(StateStore.read(hub,scope),when,{includeConsolidated:true})},
  phoneSocialMessages,
  phoneSocialThreads(hub,scope){return phoneSocialThreads(StateStore.read(hub,scope))},
+ offstageArticles(hub,scope){
+  const branch=StateStore.read(hub,scope),live=new Set(branch.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
+  return branch.events.filter(e=>e.source==='offstage'&&e.offstage&&live.has(e.id)).map(e=>({id:e.id,time:e.time,...e.offstage})).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
+ },
+ recordOffstage(hub,scope,{id,time,article}){
+  const branch=StateStore.read(hub,scope);
+  if(!branch.enabled||!text(id,100)||!Number.isFinite(Date.parse(time))||branch.events.some(e=>e.id===id)||!object(article))return hub;
+  const title=text(article.title,80),body=text(article.body,16000),summary=text(article.summary,220),thread=text(article.thread,48),reason=text(article.reason,180);
+  if(!title||body.length<180||!summary||!thread||!reason||!['related','milestone','dramatic'].includes(article.kind))throw Error('幕外文章不完整');
+  const known=new Set((branch.state.personalLife?.social?.people??[]).map(p=>p.id));
+  const social=(Array.isArray(article.social)?article.social:[]).filter(op=>object(op)&&typeof op.evidence==='string'&&op.evidence.trim().length>=4&&body.includes(op.evidence.trim())&&(op.action==='meet'&&typeof op.name==='string'&&body.includes(op.name.trim())||op.action==='interact'&&known.has(op.id)));
+  const lifeUpdate=normalizeLifeUpdate({personalEvent:summary,social});
+  const event={id,time,source:'offstage',evolutionVersion:branch.settings.evolutionVersion,participants:[scope.roleId],branchId:scope.branchId,observed:[{actor:'role',text:summary}],messageIds:[],closed:true,visibility:'role-fiction',lifeUpdate,offstage:{title,body,summary,thread,kind:article.kind,reason},audit:{parse:'ok',commit:'applied',apiCalls:1}};
+  const events=EventStore.append(branch,event),state=updateState(branch.state,event),version=branch.version+1;
+  return StateStore.write(hub,scope,{...branch,events,state,version,history:[...branch.history,{eventId:id,version,applied:true,chatIndex:null,replyId:null,...checkpointFor(branch,state)}]});
+ },
  phoneSocialGraph(hub,scope,persona,peerName){const b=StateStore.read(hub,scope),f=readRoleFoundation(hub,scope.roleId,persona);const g=networkWithLife(mergeRoleSocialNetwork(f.socialNetwork,b.state.socialNetwork,{peerName}),b.state.personalLife);return {people:g.people.slice(0,80).map(({id,name,context})=>({id,name,context})),edges:g.edges.slice(-100).map(({id,from,to,type,label,note,status})=>({id,from,to,type,label,note,status}))}},
  recordPhoneSocial(hub,scope,{id,time,raw,rolePersona,roleName,maskName}){
   if(!text(id,100)||!Number.isFinite(Date.parse(time)))throw Error('查手机记录无效');
