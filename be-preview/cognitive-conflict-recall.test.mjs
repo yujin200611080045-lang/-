@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {CognitiveCore as C,recallLiveBeliefs} from './cognitive-core.mjs';
+import {projectRevisedMemory} from './cognitive-editor.mjs';
+import {recallOtherProfile} from './cognitive-other.mjs';
+import {rankMemory,memoryCard,memoryKey} from './cognitive-memory.mjs';
+const time='2026-12-17T00:00:00Z',when='2026-12-17T01:00:00Z';
+const rows=[{id:'a',text:'不喜欢钢琴',basis:'旧证据',memoryMeta:{whyRemembered:'旧感受'},sourceIds:['old']},{id:'b',text:'不喜欢钢琴'}];
+const edit={collection:'memory',key:JSON.stringify(['memory','a','不喜欢钢琴']),text:'喜欢钢琴',time};
+test('revisions project the exact live record without altering the original or inheriting evidence',()=>{
+ const revised=projectRevisedMemory(rows,{userCorrections:[edit]},when);
+ assert.equal(revised[0].text,'喜欢钢琴');
+ assert.equal(revised[0].kind,'player-revision');
+ assert.deepEqual(revised[0].sourceIds,[]);
+ assert.equal(revised[0].memoryMeta.whyRemembered,undefined);
+ assert.equal(rows[0].text,'不喜欢钢琴');
+ assert.equal(revised[1],rows[1]);
+ assert.equal(projectRevisedMemory(rows,{userCorrections:[edit]},'2026-12-16T00:00:00Z')[0],rows[0]);
+ assert.equal(projectRevisedMemory(rows,{userCorrections:[edit,{...edit,text:null,time:when}]},when)[0],rows[0]);
+ const ranked=rankMemory(revised,{state:{unresolved:[],memoryRecall:[]},events:[]},{emotion:[],mood:[]},'喜欢钢琴',when);
+ const card=memoryCard(ranked.find(r=>r.kind==='player-revision'));
+ assert.equal(card.text,'喜欢钢琴');
+ assert.notEqual(card.id,memoryKey(rows[0]));
+ assert.equal(card.playerRevision.time,time);
+});
+const beliefs=[{id:'active',text:'喜欢钢琴排练',status:'active',evidence:[]},{id:'doubt',text:'钢琴排练必须完美',status:'contested',evidence:[{action:'challenge',basis:'后来接受了失误'}]},{id:'irrelevant',text:'讨厌水果',status:'contested',evidence:[]},{id:'closed',text:'钢琴排练不重要',status:'resolved'}];
+test('relevant contested beliefs and other-person impressions retain challenge provenance, never appear as settled claims',()=>{
+ const b=recallLiveBeliefs(beliefs,'钢琴排练');
+ assert.deepEqual(b.map(r=>r.id),['active','doubt']);
+ assert.equal(b[1].challenge,'后来接受了失误');
+ assert.deepEqual(recallLiveBeliefs(beliefs,'吃饭').map(r=>r.id),['active']);
+ const others=beliefs.map(x=>({...x,topic:x.text,category:'interest'}));
+ const o=recallOtherProfile(others,'钢琴排练',5,'',{liveReply:true});
+ assert.deepEqual(o.map(r=>r.id),['active','doubt']);
+ assert.equal(o[1].challenge,'后来接受了失误');
+ assert.equal(recallOtherProfile(others,'吃饭',5,'',{liveReply:true}).length,1);
+});

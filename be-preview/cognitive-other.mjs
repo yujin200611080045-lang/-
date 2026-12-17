@@ -66,11 +66,14 @@ export function evolveOtherProfile(rows,event){
  }
  return next.slice(-100);
 }
-export function recallOtherProfile(rows,query,max=5,contextQuery=''){
- const active=rows.filter(r=>r.status!=='resolved');
+export function recallOtherProfile(rows,query,max=5,contextQuery='',{liveReply=false}={}){
+ const active=rows.filter(r=>r.status!=='resolved'&&(!liveReply||r.status!=='contested'));
+ const doubt=liveReply?rankCognitiveRecords(rows.filter(r=>r.status==='contested'),query,r=>r.topic+' '+r.text,1,{contextQuery})[0]?.row:null;
+ const capacity=Math.max(0,max-(doubt?1:0));
  const ranked=rankCognitiveRecords(active,query,r=>r.topic+' '+r.text,Infinity,{includeUnmatched:true,contextQuery}).map(x=>x.row);
  const chosen=[],categories=new Set();
- for(const r of ranked)if(!categories.has(r.category)&&chosen.length<max){chosen.push(r);categories.add(r.category)}
- for(const r of ranked)if(!chosen.includes(r)&&chosen.length<max)chosen.push(r);
- return chosen.map(r=>({id:r.id,category:r.category,topic:r.topic,text:r.text,kind:r.kind,confidence:r.confidence,status:r.status}));
+ for(const r of ranked)if(!categories.has(r.category)&&chosen.length<capacity){chosen.push(r);categories.add(r.category)}
+ for(const r of ranked)if(!chosen.includes(r)&&chosen.length<capacity)chosen.push(r);
+ if(doubt&&max>0)chosen.push(doubt);
+ return chosen.map(r=>({id:r.id,category:r.category,topic:r.topic,text:r.text,kind:r.kind,confidence:r.confidence,status:r.status,...(liveReply&&r.status==='contested'?{challenge:clip((r.evidence??[]).findLast(e=>e.action==='challenge')?.basis,140)}:{})}));
 }
