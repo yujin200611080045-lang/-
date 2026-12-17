@@ -1,4 +1,4 @@
-import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
+import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=5';
 // Learned interaction strategies. All observations are bound to actual role/user messages.
 // This is scoped experience, not a rewrite of the original personality or a reward model.
 const clip=(v,n=160)=>typeof v==='string'?v.trim().slice(0,n):'';
@@ -110,7 +110,7 @@ export function habitRecallCandidate(p){
  return {id:p.id,trigger:p.trigger,cues:p.cues.slice(-3),episodes:p.episodes,stage:p.episodes>=3?'repeated':'tentative',
   strategies:p.strategies.slice().sort((a,b)=>b.episodes-a.episodes).slice(0,4).map(({id,label,uses,episodes,soundEpisodes,misreadEpisodes,supported,blocked})=>({id,label,uses,episodes,soundEpisodes,misreadEpisodes,supported,blocked})),nextAdjustment:p.nextAdjustment};
 }
-export function recallBehaviorHabits(rows=[],query,max=3){
- return rankCognitiveRecords(rows,query,p=>[p.trigger,...p.cues,...p.attempts.slice(-4).map(a=>a.userQuote)].join(' '),max)
+export function recallBehaviorHabits(rows=[],query,max=3,contextQuery=''){
+ return rankCognitiveRecords(rows,query,p=>[p.trigger,...p.cues,...p.attempts.slice(-4).map(a=>a.userQuote)].join(' '),max,{contextQuery})
   .map(({row,match,topics})=>({...habitRecallCandidate(row),retrieval:{match,topics}}));
 }
