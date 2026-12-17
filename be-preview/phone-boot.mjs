@@ -50,6 +50,8 @@ import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, reques
 import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=9';
 
 import * as offstage from './phone-offstage.mjs?v=1';
+import * as loveCommission from './phone-love-commission.mjs?v=1';
+window.__beLoveCommission=loveCommission;
 window.__beOffstage=offstage;
 window.__beHistoryIndex=createHistoryIndex();
 window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundReady:(allowHidden,scoped)=>window.__beModelBackgroundReady?.(allowHidden,scoped)??true});
