@@ -51,7 +51,8 @@ export function readRolePhoneJSON(raw,key){
  const fail=()=>Object.assign(Error('模型未返回唯一有效的 '+key+' JSON 对象'),{code:'ROLE_PHONE_FORMAT'});
  if(typeof raw!=='string'||raw.length>65000)throw fail();
  const input=raw.replace(/<(think|thinking|reasoning)\b[^>]*>[\s\S]*?<\/\1>/gi,'').trim();
- const matches=value=>value&&typeof value==='object'&&!Array.isArray(value)&&Array.isArray(value[key]);
+ const keys=Array.isArray(key)?key:[key];
+ const matches=value=>value&&typeof value==='object'&&!Array.isArray(value)&&keys.some(k=>Array.isArray(value[k]));
  try{const value=JSON.parse(input);if(matches(value))return value}catch{}
  const candidates=[];
  // Only parse complete top-level objects, never stitch text or invent missing fields.
@@ -95,15 +96,64 @@ export function rolePhoneCatalogMessages(context){
  return [{role:'system',content:'为虚构角色选择真正的手机应用软件，而不是将职业、兴趣或生活事项变成独立功能入口。电话、短信、微信、浏览器、备忘录是系统基础应用，不需要生成。根据人设、地区、职业和习惯，另外选择适合该角色的真实应用，例如日历、音乐、相册、钱包、地图、邮件、阅读、文件，或真实软件名称如 Spotify、Pinterest、携程、小红书、Notion。不要生成工作台、工作与采购、账单与消费、近期通讯录消息、练琴日程、角色专属功能入口；工作沟通属于微信或其他真实聊天软件的群聊，工作笔记属于备忘录或文件，消费记录属于钱包，行程属于日历或真实出行软件。APP 名称应简短、可识别，不能包含角色姓名或职业任务。恋爱委托所由系统按关系状态管理。仅返回 JSON，例如 {"apps":[{"name":"音乐","kind":"music"},{"name":"日历","kind":"calendar"}]}。以上为格式示例，不是固定目录。不得编造已发生的生活事件。'},{role:'user',content:JSON.stringify(context)}];
 }
 export function rolePhoneContentMessages(app,context,previous=[]){
- return [{role:'system',content:(app.kind==='groups'?'这是微信内部的群聊，不是独立 APP。根据人设和已知人际网络生成自然的新群聊消息，只有合适的工作、同学、朋友群才出现。每条 title 是稳定的群名，body 是多人实际发送的新消息，每行写“发言人：消息”，不要替面具用户发言，不捏造已确认的人际关系，不重复旧消息。':app.kind==='sms'?'只生成手机短信，包括合理的通知或私人短信，不复制微信对话，不代替面具用户发消息。':app.kind==='phone'?'仅生成有已知生活依据的虚构通话记录（联系人、来电/去电/未接、时间），不要生成通话内容或冒充真实通话。':'')+'为虚构角色自己的手机APP生成本次新增的实际可见记录，依据人设、世界书、角色当地时间、现有生活和认知。遵循APP用途及类型，不把用户未做的事情写成事实，不写他人私想，不将搜索结果、收藏、待办或愿望当成已完成的行为。不能把私人认知擅自告知外人。沿用已建立的事实和人物，和旧记录衔接，不重复，不为制造剧情而生成重大变故；可返回空数组表示没有新内容。仅输出 JSON：{"entries":[{"title":"短标题","body":"实际显示的文字内容"}]}，最多6条。浏览器用真实感的搜索词或浏览记录文字，不声称访问现实网站；音乐只写曲目或歌单文字，不生成音频；日程为计划，不代表完成；收藏可描述图片，不声称已生成真实照片。条目均为虚构角色实际保存或看到的手机内容，不是用户的发言。'},{role:'user',content:JSON.stringify({app,context,previous})}];
+ return [{role:'system',content:(app.kind==='groups'?'这是微信内部的群聊，不是独立 APP。根据人设和已知人际网络生成自然的新群聊消息，只有合适的工作、同学、朋友群才出现。每条 title 是稳定的群名，body 是多人实际发送的新消息，每行写“发言人：消息”，不要替面具用户发言，不捏造已确认的人际关系，不重复旧消息。':app.kind==='sms'?'只生成手机短信，包括合理的通知或私人短信，不复制微信对话，不代替面具用户发消息。':app.kind==='phone'?'仅生成有已知生活依据的虚构通话记录（联系人、来电/去电/未接、时间），不要生成通话内容或冒充真实通话。':'')+'为虚构角色自己的手机APP生成本次新增的实际可见记录，依据人设、世界书、角色当地时间、现有生活和认知。遵循APP用途及类型，不把用户未做的事情写成事实，不写他人私想，不将搜索结果、收藏、待办或愿望当成已完成的行为。不能把私人认知擅自告知外人。沿用已建立的事实和人物，和旧记录衔接，不重复，不为制造剧情而生成重大变故；可返回空数组表示没有新内容。最多6条。按本应用的专用输出格式返回。浏览器用真实感的搜索词或浏览记录文字，不声称访问现实网站；音乐只写曲目或歌单文字，不生成音频；日程为计划，不代表完成；收藏可描述图片，不声称已生成真实照片。条目均为虚构角色实际保存或看到的手机内容，不是用户的发言。\n'+rolePhoneContentProtocol(app)},{role:'user',content:JSON.stringify({app,context,previous})}];
 }
-export function parseRolePhoneContent(raw,previous=[]){
- const data=readRolePhoneJSON(raw,'entries');
- const seen=new Set(previous.map(a=>a.title+'\n'+a.body)),entries=[];
- for(const item of data.entries.slice(0,6)){
-  const title=clean(item?.title,100),body=clean(item?.body,1800),key=title+'\n'+body;
-  if(!title||!body||seen.has(key))continue;seen.add(key);entries.push({title,body});
- }if(data.entries.length&&!entries.length&&!data.entries.some(e=>typeof e?.title==='string'&&typeof e?.body==='string'&&seen.has(clean(e.title,100)+'\n'+clean(e.body,1800))))throw Object.assign(Error('APP 记录缺少有效标题或正文'),{code:'ROLE_PHONE_FORMAT'});return entries;
+// Normalize actual app-shaped records to the existing cognitive-event storage contract.
+const recordSchemas={
+ sms:{arrays:['messages','sms','短信','短信列表'],title:['sender','from','recipient','to','contact','phone','number','发件人','发送者','收件人','联系人','号码','短信来源'],body:['message','sms','text','短信内容','短信','消息'],example:{sender:'发件人或号码',text:'短信原文'}},
+ phone:{arrays:['calls','callLogs','call_logs','通话记录'],title:['contact','caller','callee','name','number','phone','from','to','联系人','号码','来电人'],body:['detail','status','type','direction','通话类型','状态','方向'],example:{contact:'联系人或号码',direction:'来电或去电或未接',time:'记录时间',duration:'时长（如有）'}},
+ browser:{arrays:['history','searches','浏览记录','搜索记录'],title:['query','keyword','pageTitle','url','search','搜索词','关键词','网页标题'],body:['url','snippet','description','搜索内容','网址','摘要'],example:{query:'真实感的搜索词',text:'浏览记录或网页标题'}},
+ notes:{arrays:['notes','备忘录','笔记'],title:['subject','noteTitle','名称','主题'],body:['note','memo','description','笔记','备忘录'],example:{title:'笔记标题（可省略）',text:'笔记正文'}},
+ diary:{arrays:['diary','journals','日记'],title:['date','日期'],body:['diary','journal','日记'],example:{date:'日期',text:'日记正文'}},
+ calendar:{arrays:['events','appointments','日程'],title:['event','summary','subject','日程名称','事项'],body:['description','location','detail','安排','地点','详情'],example:{title:'日程名称',time:'计划时间',text:'安排详情'}},
+ music:{arrays:['songs','tracks','playlist','音乐','歌单'],title:['song','track','songName','trackName','曲名','歌曲','歌名'],body:['artist','album','description','歌手','专辑'],example:{song:'曲名',artist:'演奏者或歌手',album:'专辑（如有）'}},
+ shopping:{arrays:['items','products','orders','商品','订单'],title:['product','item','商品名','商品'],body:['description','price','status','详情','价格','状态'],example:{title:'商品名称',text:'浏览或收藏记录；有依据才记录订单'}},
+ wallet:{arrays:['transactions','bills','账单','交易记录'],title:['merchant','payee','category','商户','收款方','类别'],body:['amount','price','description','金额','详情'],example:{merchant:'商户',amount:'金额与币种',text:'已有依据的消费说明'}},
+ maps:{arrays:['places','routes','地点','路线'],title:['place','destination','query','地点','目的地'],body:['address','route','description','地址','路线'],example:{place:'地点',text:'地点搜索或路线记录'}},
+ travel:{arrays:['flights','trips','bookings','航班','行程'],title:['flight','flightNumber','destination','route','航班号','目的地'],body:['description','status','detail','行程','状态'],example:{title:'航班或行程名称',text:'已知行程资料'}},
+ collection:{arrays:['photos','collections','相册','收藏'],title:['caption','name','名称'],body:['description','caption','描述'],example:{title:'记录名称',text:'已有照片或收藏的文字描述'}},
+ reading:{arrays:['books','书籍','阅读记录'],title:['book','bookTitle','书名'],body:['author','progress','description','作者','进度'],example:{title:'书名',text:'阅读记录'}},
+ mail:{arrays:['emails','mail','邮件'],title:['subject','sender','from','主题','发件人'],body:['message','email','邮件正文'],example:{subject:'邮件主题',sender:'发件人',text:'邮件正文'}},
+ files:{arrays:['files','文件'],title:['filename','fileName','文件名'],body:['description','detail','描述'],example:{title:'文件名',text:'文件记录'}},
+ groups:{arrays:['groups','群聊','群聊记录'],title:['group','groupName','群名','群名称'],body:['messages','聊天记录','群消息'],example:{title:'稳定群名',text:'发言人：消息\n发言人：消息'}}
+};
+const defaultSchema={arrays:[],title:[],body:[],example:{title:'记录名称（可省略）',text:'真实可见的记录正文'}};
+const schemaFor=app=>recordSchemas[app?.kind]??defaultSchema;
+export function rolePhoneContentProtocol(app){
+ const schema=schemaFor(app);
+ return '【该APP的输出格式】只输出一个 JSON 对象，entries 为数组。按照实际应用字段填写，例如 '+JSON.stringify({entries:[schema.example]})+'。示例仅说明字段，不得照抄或输出占位符。无新记录返回 {"entries":[]}。不要另写小说标题或解释。';
+}
+const fieldText=(row,keys,max)=>{for(const k of keys){const v=row?.[k];if(typeof v==='string'&&v.trim())return clean(v,max);if(typeof v==='number'&&Number.isFinite(v))return String(v)}return ''};
+function recordBody(item,schema,kind){
+ const direct=fieldText(item,['body','text','content','正文','内容','文本','消息内容','record','value'],1800);
+ if(direct)return direct;
+ if(kind==='groups'){
+  const messages=item.messages??item['群消息']??item['聊天记录'];
+  if(Array.isArray(messages))return clean(messages.map(m=>{if(typeof m==='string')return m;const speaker=fieldText(m,['sender','speaker','name','发言人'],100),text=fieldText(m,['text','body','content','message','内容'],1000);return speaker&&text?speaker+'：'+text:''}).filter(Boolean).join('\n'),1800);
+ }
+ const values=[...new Set(schema.body.map(k=>fieldText(item,[k],1800)).filter(Boolean))];
+ return clean(values.join('\n'),1800);
+}
+export function parseRolePhoneContent(raw,previous=[],app={}){
+ const schema=schemaFor(app),keys=['entries','records','items','data','记录','列表',...schema.arrays],data=readRolePhoneJSON(raw,keys);
+ const arrays=keys.filter(k=>Array.isArray(data[k]));
+ if(arrays.length!==1)throw Object.assign(Error('APP 返回了多个记录列表，无法确认使用哪一个'),{code:'ROLE_PHONE_FORMAT'});
+ const rows=data[arrays[0]],seen=new Set(previous.map(a=>a.title+'\n'+a.body)),entries=[];let valid=0;
+ for(const item of rows.slice(0,6)){
+  if(typeof item!=='string'&&(!item||typeof item!=='object'||Array.isArray(item)))continue;
+  let title=fieldText(item,['title',...schema.title,'name','标题','名称'],100);
+  let body=typeof item==='string'?clean(item,1800):recordBody(item,schema,app.kind);
+  if(app.kind==='phone'&&typeof item==='object'&&item){
+   const details=[body,fieldText(item,['time','date','timestamp','时间','日期'],120),fieldText(item,['duration','时长'],80)].filter(Boolean);body=clean([...new Set(details)].join(' · '),1800);
+  }
+  if(!body&&title&&['browser','music','reading','collection','maps','files'].includes(app.kind))body=title;
+  if(!body||/^(正文|内容|实际显示的文字内容|短信原文|笔记正文|短标题|消息内容|示例)$/i.test(body))continue;
+  if(!title)title=app.kind==='sms'?'未知发件人':clean(body.split('\n')[0],32);
+  if(!title)continue;
+  valid++;const key=title+'\n'+body;if(seen.has(key))continue;seen.add(key);entries.push({title,body});
+ }
+ if(rows.length&&!valid){const fields=[...new Set(rows.slice(0,6).flatMap(row=>row&&typeof row==='object'?Object.keys(row):[]))].slice(0,15).join('、');throw Object.assign(Error('模型返回 '+rows.length+' 条记录，但没有有效内容'+(fields?'（字段：'+fields+'）':'')),{code:'ROLE_PHONE_FORMAT'})}
+ return entries;
 }
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,fn,cls)=>{const n=el('button',text,cls);n.type='button';n.onclick=fn;return n};
