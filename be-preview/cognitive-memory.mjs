@@ -107,7 +107,8 @@ export function relatedMemory(ranked,anchors,branch,when){
   // Most events have no recorded recall. Skip before parsing dates or allocating sets.
   if(!event.memorySelection?.length||!live.has(event.id)||event.audit?.commit==='skipped')continue;
   const at=Date.parse(event.time);if(!Number.isFinite(at)||at>now)continue;
-  const used=[...new Set(event.memorySelection.map(r=>r.id))];
+  // Old ID-only and advisory selections do not establish an evidenced co-use link.
+  const used=[...new Set(event.memorySelection.filter(r=>r.mode==='same-call-evidenced'&&r.reportedInfluence===true).map(r=>r.id))];
   for(const anchor of anchors)if(used.includes(anchor.memoryId))for(const id of used){
    if(ids.has(id)||!available.has(id))continue;
    const key=JSON.stringify([anchor.memoryId,id]),times=co.get(key)??[];times.push(at);co.set(key,times);
@@ -156,10 +157,36 @@ export function memorySelection(context,decision){
  }
  return [...out.values()].slice(0,8);
 }
+// Same-call self-report, with a verifiable quote from the actual saved role output.
+const useEffects=new Set(['understanding','feeling','choice','expression']);
+export function normalizeMemoryUses(raw){
+ if(!Array.isArray(raw))return [];
+ return raw.slice(0,8).flatMap(r=>{
+  if(!r||typeof r.id!=='string'||!r.id||r.id.length>160||!useEffects.has(r.effect)||!['reply','innerVoice'].includes(r.channel))return [];
+  if(typeof r.quote!=='string'||r.quote.trim().length<3||r.quote.length>120||typeof r.reason!=='string'||!r.reason.trim()||r.reason.length>120)return [];
+  return [{id:r.id,effect:r.effect,channel:r.channel,quote:r.quote.trim(),reason:r.reason.trim()}];
+ });
+}
+export function verifyMemoryUses(raw,context,observed,innerVoice){
+ const shown=new Map((context?.memory??[]).filter(r=>typeof r.id==='string').map(r=>[r.id,r]));
+ const roleWords=(observed??[]).filter(r=>r.actor==='role').map(r=>r.text);
+ const out=[],seen=new Set();
+ for(const use of normalizeMemoryUses(raw)){
+  if(seen.has(use.id)||!shown.has(use.id))continue;
+  const words=use.channel==='innerVoice'?[innerVoice]:roleWords;
+  if(!words.some(v=>typeof v==='string'&&v.includes(use.quote)))continue;
+  seen.add(use.id);
+  out.push({...use,mode:'same-call-evidenced',reportedInfluence:true});
+  if(out.length>=2)break;
+ }
+ return out;
+}
 export function evolveMemoryRecall(rows,event){
  if(!event.memorySelection?.length)return rows??[];
  let next=[...(rows??[])];
  for(const use of event.memorySelection){
+  // Keep old saved events readable; new unsupported ID-only reports never reinforce recall.
+  if(use.mode==='same-call-unverified')continue;
   const old=next.find(r=>r.id===use.id);
   next=[...next.filter(r=>r.id!==use.id),{id:use.id,count:(old?.count??0)+1,lastAt:event.time,lastEventId:event.id,reportedInfluence:use.reportedInfluence}];
  }
