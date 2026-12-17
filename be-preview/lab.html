@@ -6794,8 +6794,8 @@ window.__beInitiative={
   const cognition={...window.__beCoupleMeals.mealCognitiveContext(context),unresolved:context.unresolved,otherProfile:context.otherProfile,explicitSignals:context.explicitSignals,subconscious:context.subconscious};
   const timeline=beOnlineExperienceContext(c,m,query,when,recent,history,history);
   const messages=[{role:'system',content:'你是'+c.name+'。此刻没有收到新消息。根据自己的人格、情绪、动机、与对方的实际关系、未完的事和生活安排，自主决定此刻是否想发起私聊，以及过多久才想再次考虑。按角色所在地时间生活，区分真实经历、自己的推测与尚未确认的印象，睡觉或忙碌可以等到有空，尊重对方的休息和不愿被打扰的表达。没有想说的可以沉默很久。历史仅作背景，不重复回复，不催促，不把猜想当事实，不虚构共同经历，不重复定时提醒。若想联系，用自己平常的口吻直接发一条具体自然的聊天消息，不写动作、分析或系统说明。仅输出 JSON，action 为 send 或 wait，message 仅 send 时填写，nextMinutes 是距离下次考虑的分钟数，15 到 10080，结合你下一件事结束的时间自己选择。下次考虑不等于一定发消息。'+'\n\n'+window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name??'',persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after})},
-   {role:'user',content:JSON.stringify({other:publicChatIdentity(c,m),clock:timeContext(c,m,when,history,clock),timeline,cognition,recent})}];
-  const fingerprint=()=>JSON.stringify(historyFor(c,m).slice(-12).map(x=>[x.id,x.time,x.content]));
+   {role:'user',content:JSON.stringify({other:publicChatIdentity(c,m),clock:timeContext(c,m,when,history,clock),timeline,cognition,recent,linkedAccount:beLinkedRolePrompt(c,m,false)||undefined})}];
+  const fingerprint=()=>JSON.stringify([historyFor(c,m).slice(-12).map(x=>[x.id,x.time,x.content]),window.__beLinkedAccounts.linkedState(coupleState(c,m)),beLinkedRolePrompt(c,m,false)]);
   const saved=fingerprint(),metrics={};
   return {recent,request:async signal=>{
    const raw=await request(p,messages,'role-initiative',beCognitiveExperiment(scope),null,{metrics,signal,silent:true,automatic:true,allowHidden:true,taskScope:'initiative:'+scope.branchId});
@@ -6961,12 +6961,13 @@ function beLinkedOpen(cid,mid){
 function beLinkedReturn(){beLinkedTarget=null;beInspectThread=null;beInspectCommissionOpen=false;socialTab='messages';socialQuery='';openApp('social')}
 function beLinkedSettingsMarkup(c,m,s){
  const r=window.__beLinkedAccounts.linkedState(s),status=beLinkedStatus(s);
- return '<div class="beCouplePanel"><h2>情侣账号互通</h2><div class="beCoupleAvatars">'+avatarMarkup(m)+'<span>⇄</span>'+avatarMarkup(c)+'</div><p><strong>'+esc(m.name)+' &amp; '+esc(c.name)+'</strong></p><p>'+esc(status)+'</p><p class="meta">仅共享双方的虚构手机消息。双方确认后可以切换账号、接收对方的新消息提醒。不会访问真实账号或其他面具；当前仅支持查看消息，不代发。关联后角色手机可独立生成新联系人消息，可能产生额外文字模型消耗。</p>'+
+ return '<div class="beCouplePanel"><h2>情侣账号互通</h2><div class="beCoupleAvatars">'+avatarMarkup(m)+'<span>⇄</span>'+avatarMarkup(c)+'</div><p><strong>'+esc(m.name)+' &amp; '+esc(c.name)+'</strong></p><p>'+esc(status)+'</p><p class="meta">仅共享双方的虚构手机消息。双方确认后可以切换账号、查看已有消息（角色可读取本面具最近的其他会话记录），接收对方的新消息提醒。不会访问真实账号或其他面具；当前仅支持查看消息，不代发。关联后角色手机可独立生成新联系人消息，可能产生额外文字模型消耗。</p>'+
  (r?.status==='active'?'<button onclick="beLinkedOpenCouple()">登录对方账号</button><p class="meta">'+(r.roleOpen?'角色已切换到你的虚构消息账号':'角色目前使用自己的账号')+'</p><button onclick="beLinkedUserAction(\'revoke\')">解除关联</button>':r?.status==='pending'?'<button onclick="coupleGoChat()">去聊天，等待角色确认</button><button onclick="beLinkedUserAction(\'revoke\')">撤回申请</button>':'<button onclick="beLinkedUserAction(\'invite\')">申请双向关联</button>')+'</div>';
 }
 function beLinkedOpenCouple(){const {c,m}=coupleScope();beLinkedOpen(c.id,m.id)}
 async function beLinkedUserAction(action){
  const {c,m,s}=coupleScope(),key=pair(c,m),api=window.__beLinkedAccounts;
+ if(action==='invite'&&!beOffstagePairs().some(p=>p.id===key))return alert('该角色未绑定到当前面具，请在聊天设置中确认身份后再申请');
  if(action==='revoke'&&!confirm('解除虚构账号关联？双方将不能再通过关联读取新消息。'))return;
  if(beChatJobs.has(key)||beChatSending.has(key)||beOfflineSending===key)return alert('当前会话正在保存，请稍后操作');
  try{
@@ -6993,11 +6994,12 @@ function beLinkedMountSwitcher(){
  };
  bar.lastElementChild?.replaceWith(b);
 }
-function beLinkedRolePrompt(c,m){
+function beLinkedRolePrompt(c,m,controls=true){
  const api=window.__beLinkedAccounts,s=coupleState(c,m),r=api.linkedState(s);
- if(!r||r.status!=='active')return api.linkedRolePrompt(s);
- const inbox=db.cards.filter(other=>other.id!==c.id).flatMap(other=>historyFor(other,m).slice(-8).filter(x=>x.role==='assistant'&&x.action!=='silent'&&x.content).slice(-3).map(x=>({name:other.name,time:x.time,text:String(x.content).slice(0,280)}))).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
- return api.linkedRolePrompt(s,inbox);
+ if(!r||!beOffstagePairs().some(p=>p.cid===c.id&&p.mid===m.id))return '';
+ if(r.status!=='active')return api.linkedRolePrompt(s,[],controls);
+ const inbox=db.cards.filter(other=>other.id!==c.id).flatMap(other=>historyFor(other,m).slice(-8).filter(x=>(x.role==='assistant'||r.roleOpen&&x.role==='user')&&x.action!=='silent'&&x.content).slice(-4).map(x=>({name:other.name,direction:x.role==='user'?'out':'in',time:x.time,text:String(x.content).slice(0,280)}))).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+ return api.linkedRolePrompt(s,inbox,controls);
 }
 function beLinkedThreads(p){return window.__beCognitive.CognitiveCore.phoneSocialThreads(db.cognitiveHub,beCognitiveScope(p.c,p.m))}
 function beLinkedSeenKey(p){return 'be-linked-notices:'+window.__beLinkedAccountId+':'+p.id+':'+p.r.id}
