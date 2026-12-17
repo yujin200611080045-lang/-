@@ -155,7 +155,17 @@ export function hereHistoryDays(records=[],articles=[],zone,today){
  for(const d of days.values()){d.records.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));d.articles.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time))}
  return days;
 }
-export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,lifeArchive=()=>[],schedule=()=>({rows:[]}),exit=()=>{},ui={},avatar=()=>null,director={records:()=>[],add:async()=>{},cancel:async()=>{}}}){
+export const hereCoverColors=['neutral','slate','blue','rose','green'];
+// Count Han characters individually; other alphabetic words and numbers as units.
+export function hereWordCount(body){
+ const value=String(body??'');
+ return (value.match(/\p{Script=Han}/gu)?.length??0)+(value.replace(/\p{Script=Han}/gu,' ').match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu)?.length??0);
+}
+export function hereRoleStats(articles=[]){
+ const unique=[...new Map(articles.filter(a=>a&&a.id).map(a=>[a.id,a])).values()];
+ return {words:unique.reduce((n,a)=>n+hereWordCount(a.body),0),count:unique.length,last:unique.map(a=>a.time).filter(t=>Number.isFinite(Date.parse(t))).sort((a,b)=>Date.parse(b)-Date.parse(a))[0]??null};
+}
+export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,lifeArchive=()=>[],schedule=()=>({rows:[]}),exit=()=>{},ui={},avatar=()=>null,roleCover=()=>({}),saveRoleCover=async()=>{},readCoverImage=async()=>'',director={records:()=>[],add:async()=>{},cancel:async()=>{}}}){
  const list=pairs(),selection=getSelection(),p=list.find(x=>x.id===selection.role)??null;
  const header=el('header',null,'beOffstageTop'),scroll=el('div',null,'beOffstageScroll'),nav=el('nav',null,'beOffstageNav');
  let clockTimer=null;
@@ -165,16 +175,49 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,l
   header.append(btn('‹ 桌面',exit,'beOffstageTextButton'),el('span','H E R E','beOffstageWordmark'));
   root.append(header,scroll);
   if(!p){
-   header.append(el('span',''));
-   const cover=el('div',null,'beOffstageCover');cover.append(el('small','LIFE BEYOND THE CONVERSATION','beOffstageKicker'),el('h1','此间','beOffstageTitle'),el('p','在对话之外，生活仍在继续。','beOffstageCoverLine'));scroll.append(cover);
-   const label=el('div',null,'beOffstageSectionHead');label.append(el('h2','选择角色'),el('small',String(list.length).padStart(2,'0')+' / CHARACTERS','beOffstageMeta'));scroll.append(label);
-   const grid=el('div',null,'beOffstageRoles');
+   const appearance=btn('外观',()=>{ui.homeAppearance=!ui.homeAppearance;draw()},'beOffstageTextButton');appearance.setAttribute('aria-expanded',String(!!ui.homeAppearance));header.append(appearance);
+   const cover=el('div',null,'beHereHomeHero'),heroText=el('div',null,'beHereHeroText'),art=el('div',null,'beHereHeroArt');
+   heroText.append(el('small','LIFE IN PROGRESS','beOffstageKicker'),el('h1','此间','beHereHeroTitle'),el('p','时间经过每一个人。','beHereHeroCaption'),el('small','THE DAYS WE LIVE','beOffstageKicker'));
+   art.setAttribute('aria-hidden','true');art.append(el('i',null,'beHereHeroDisc'),el('i',null,'beHereHeroCut'),el('i',null,'beHereHeroRain'));cover.append(heroText,art);scroll.append(cover);
+   if(ui.homeAppearance){
+    const panel=el('section',null,'beHereHomeAppearance'),choices=el('div',null,'beHereThemeChoices');panel.append(el('strong','外观'));
+    for(const [value,label] of [['black','黑色'],['white','白色'],['system','跟随系统']]){const b=btn(label,()=>{runtime.setTheme?.(value);draw()},'beOffstageFilter');b.setAttribute('aria-pressed',String((runtime.getTheme?.()??'system')===value));choices.append(b)}panel.append(choices);scroll.append(panel);
+   }
+   const label=el('div',null,'beOffstageSectionHead');label.append(el('h2','生活中的人'),el('small',String(list.length).padStart(2,'0')+' / PERSONS','beOffstageMeta'));scroll.append(label);
+   const grid=el('div',null,'beHereRoleList');
+   function showCover(item,prefs){
+    const portrait=el('div',null,'beHereRoleCover');portrait.dataset.color=hereCoverColors.includes(prefs.color)?prefs.color:'neutral';
+    if(prefs.image){const img=el('img');img.src=prefs.image;img.alt='';portrait.append(img)}
+    else{
+     const image=avatar(item);if(image){image.className='beHereCoverAvatar';portrait.append(image)}else portrait.append(el('span',item.roleName?.slice(0,1)??'?','beHereCoverInitial'));
+     portrait.append(el('small','HERE / LIFE','beHereCoverMark'),el('span',prefs.title||item.roleName||item.label,'beHereCoverName'));
+    }
+    return portrait;
+   }
+   function openEditor(item){
+    const prefs=roleCover(item)??{},draft={title:prefs.title??'',image:prefs.image??'',color:hereCoverColors.includes(prefs.color)?prefs.color:'neutral'};
+    const overlay=el('div',null,'beHereCoverOverlay'),panel=el('section',null,'beHereCoverEditor');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','编辑角色封面');
+    let pending=false,closed=false;const close=()=>{if(pending)return;closed=true;overlay.remove()};overlay.onclick=e=>{if(e.target===overlay)close()};overlay.onkeydown=e=>{if(e.key==='Escape')close()};
+    const head=el('div',null,'beHereEditorHead');head.append(el('strong','编辑封面'),btn('关闭 ×',close,'beOffstageTextButton'));panel.append(head);
+    const preview=el('div',null,'beHereCoverPreview');const refresh=()=>preview.replaceChildren(showCover(item,draft));refresh();panel.append(preview);
+    const titleLabel=el('label','名称'),title=el('input');title.type='text';title.maxLength=60;title.placeholder=item.roleName??item.label;title.value=draft.title;title.oninput=()=>{draft.title=title.value;refresh()};titleLabel.append(title);panel.append(titleLabel);
+    const colors=el('div',null,'beHereCoverColors');
+    const colorLabels={neutral:'黑白',slate:'灰',blue:'蓝',rose:'粉',green:'绿'};
+    for(const color of hereCoverColors){const b=btn(colorLabels[color],()=>{draft.color=color;for(const node of colors.children)node.setAttribute('aria-pressed',String(node.dataset.color===color));refresh()},'beHereColorChoice');b.dataset.color=color;b.setAttribute('aria-pressed',String(draft.color===color));colors.append(b)}panel.append(colors);
+    const input=el('input');input.type='file';input.accept='image/*';input.hidden=true;
+    const actions=el('div',null,'beHereCoverActions'),upload=btn('上传封面',()=>input.click(),'beOffstageOutline'),remove=btn('恢复默认封面',()=>{draft.image='';refresh()},'beOffstageOutline');
+    const status=el('p','','beOffstageMeta');status.setAttribute('role','status');
+    const save=btn('保存',async()=>{if(pending)return;pending=true;save.disabled=true;upload.disabled=true;remove.disabled=true;status.textContent='正在保存…';try{await saveRoleCover(item,{...draft,title:draft.title.trim()});pending=false;close();draw()}catch(e){status.textContent=e.message??String(e)}finally{pending=false;save.disabled=false;upload.disabled=false;remove.disabled=false}},'beOffstagePrimary');
+    input.onchange=async()=>{const file=input.files?.[0];input.value='';if(!file||pending)return;pending=true;save.disabled=true;upload.disabled=true;remove.disabled=true;status.textContent='正在读取图片…';try{const image=await readCoverImage(file);if(!closed){draft.image=image;refresh();status.textContent=''}}catch(e){status.textContent=e.message??String(e)}finally{pending=false;save.disabled=false;upload.disabled=false;remove.disabled=false}};
+    actions.append(upload,remove);panel.append(input,actions,status,save);overlay.append(panel);root.append(overlay);title.focus?.();
+   }
    for(const item of list){
-    const state=runtime.get(item.id),all=articles(item),unread=all.filter(a=>!state.readIds.includes(a.id)).length;
-    const card=btn(null,()=>{Object.assign(ui,{tab:'observe',category:'all',settings:false,query:'',thread:'',favorite:false,rulerPositions:{}});select(item.id,null)},'beOffstageRoleCard');
-    const portrait=el('div',null,'beOffstagePortrait'),image=avatar(item);if(image)portrait.append(image);else portrait.append(el('span',item.roleName?.slice(0,1)??'?'));
-    const info=el('div',null,'beOffstageRoleInfo');info.append(el('strong',item.roleName??item.label),el('small',state.enabled?'生活观测中':'尚未开启观测','beOffstageMeta'));
-    const bottom=el('div',null,'beOffstageRoleBottom');bottom.append(el('small',unread?unread+' 篇未读':all.length+' 篇记录','beOffstageMeta'),el('span','↗'));card.append(portrait,info,bottom);grid.append(card);
+    const state=runtime.get(item.id),all=articles(item),stats=hereRoleStats(all),unread=all.filter(a=>!state.readIds.includes(a.id)).length,prefs=roleCover(item)??{};
+    const row=el('div',null,'beHereRoleCard'),enter=btn(null,()=>{Object.assign(ui,{tab:'observe',category:'all',settings:false,query:'',thread:'',favorite:false,rulerPositions:{}});select(item.id,null)},'beHereRoleEnter');
+    const info=el('div',null,'beHereRoleText');info.append(el('strong',prefs.title||item.roleName||item.label,'beHereRoleTitle'),el('small',item.roleName??item.label,'beOffstageMeta'));
+    const words=el('div',null,'beHereRoleWords');words.append(el('strong',stats.words.toLocaleString('zh-CN')),el('small','字','beOffstageMeta'));info.append(words);
+    const meta=el('div',null,'beHereRoleMeta');meta.append(el('small',stats.count+' 篇 · '+(stats.last?date(stats.last,schedule(item).zone??undefined):'暂无更新'),'beOffstageMeta'),el('small',unread?unread+' 篇未读':state.enabled?'持续记录中':'未开启记录','beOffstageMeta'));info.append(meta);enter.append(showCover(item,prefs),info);
+    const edit=btn('···',()=>openEditor(item),'beHereRoleEdit');edit.setAttribute('aria-label','编辑 '+(item.roleName??item.label)+' 的封面和名称');row.append(enter,edit);grid.append(row);
    }
    if(!list.length)scroll.append(el('p','当前面具没有可用角色。','beOffstageEmpty'));else scroll.append(grid);
    return;
