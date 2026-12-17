@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CognitiveCore as core,StateStore,parseCognitivePayload,reflectionMessages} from './cognitive-core.mjs';
 import {archivedMemory,memoryKey} from './cognitive-memory.mjs';
-import {growthRecords,peerRecords,socialArchiveGroups} from './cognitive-archive-view.mjs';
+import {growthRecords,peerRecords,socialArchiveGroups,mergeExperienceRows} from './cognitive-archive-view.mjs';
 const scope={roleId:'r',maskId:'m',branchId:'b'},time='2026-12-16T00:00:00Z',later='2026-12-16T00:10:00Z';
 test('same API can persist independent evidence-backed memories; reflection only supersedes an explicitly selected item',()=>{
  let h=core.enable(null,scope,true);
@@ -18,7 +18,7 @@ test('same API can persist independent evidence-backed memories; reflection only
  assert.equal(branch.state.memory.length,2);
  const records=core.editableRecords(h,scope,later);
  assert.equal(records.filter(r=>r.collection==='memory').length,2);
- assert.equal(growthRecords(records).length,1);
+ assert.equal(growthRecords(records).length,0); // A self-focused experience is still a memory, not a growth record.
  assert.deepEqual(socialArchiveGroups(records).map(r=>r.name),['小林']);
  assert.equal(peerRecords(records).length,0);
  assert.ok(core.prepare(h,scope,'小林借书',later,1).context.memory.some(r=>r.person==='小林'));
@@ -38,4 +38,16 @@ test('initial persona only is excluded; social impressions and relationship beli
  const list=[rec('personality',{text:'静态人设',eventId:'init'}),rec('self',{text:'我的改变',eventId:'new'}),rec('beliefs',{text:'对我们的理解',scope:'relationship'}),rec('otherProfile',{text:'对她的印象'})];
  assert.deepEqual(growthRecords(list,{id:'init'}).map(r=>r.text),['我的改变']);
  assert.deepEqual(peerRecords(list,{id:'init'}).map(r=>r.text),['对我们的理解','对她的印象']);
+});
+
+test('reader deduplicates identical life and cognitive records by common source without losing revisions or distinct events',()=>{
+ const cognitive=[{text:'修订后的经历',rawText:'去上钢琴课',sourceIds:['one'],details:['当时感受：平静']}];
+ const life=[{id:'one:personal',text:'去上钢琴课',sourceIds:['one'],meta:'个人生活经历'},{id:'two:personal',text:'去上钢琴课',sourceIds:['two']},{id:'one:other',text:'课后思考',sourceIds:['one']}];
+ const rows=mergeExperienceRows(cognitive,life);
+ assert.equal(rows.length,3);
+ assert.equal(rows[0].text,'修订后的经历');
+ assert.deepEqual(rows[0].details,['当时感受：平静','个人生活经历']);
+ assert.equal(cognitive[0].details.length,1);
+ assert.ok(rows.some(r=>r.id==='two:personal'));
+ assert.ok(rows.some(r=>r.id==='one:other'));
 });
