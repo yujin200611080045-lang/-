@@ -284,7 +284,7 @@ export function parseMealShareAction(reply,allow=true){
 }
 export function mealCognitiveContext(context){
  if(!context)return null;
- const keys=['asOf','clock','roleFoundation','personalLife','personality','behaviorHabits','emotion','mood','motivation','self','memory','recentSituations','beliefs','relationships'];
+ const keys=['asOf','clock','cognitionUse','roleFoundation','personalLife','personality','behaviorHabits','emotion','mood','motivation','self','memory','recentSituations','beliefs','relationships','selfReviews','unresolved','explicitSignals','playerCorrections'];
  return Object.fromEntries(keys.filter(k=>context[k]!==undefined).map(k=>[k,context[k]]));
 }
 // Retrieve bounded original chat evidence about food habits, even outside the recent window.
