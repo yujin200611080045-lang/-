@@ -48,3 +48,15 @@ test('all apps use raw role identity instead of retired network prompt',()=>{
  const persona=Function('resolveChatPlaceholders','chatMaskProfile',take('function chatPersonaContext(','function publicChatIdentity(')+'\nreturn chatPersonaContext;')(x=>x,()=>'');
  assert.equal(persona({prompt:'原始人设',personaMode:'network',network:{graph:'old'}},{}),'原始人设');
 });
+
+test('accepting either space invitation grants virtual linking in the same transition',()=>{
+ const transition=Function(take('function coupleTransition(','const coupleLabels=')+'\nreturn coupleTransition;')();
+ const time='2026-12-17T01:00:00Z';
+ for(const actor of ['user','assistant']){
+  const pending=transition(null,actor,'invite','invite-1',time,'2026-12-17');
+  assert.equal(pending.linkedPhone,undefined);
+  const active=transition(pending,actor==='user'?'assistant':'user','accept','accept-1',time,'2026-12-17');
+  assert.equal(active.linkedPhone.status,'active');assert.equal(active.linkedPhone.id,'space:invite-1');assert.equal(active.linkedPhone.roleOpen,false);
+ }
+ assert.doesNotMatch(html,/function beLinkedUserAction\(|申请双向关联|等待角色确认/);
+});

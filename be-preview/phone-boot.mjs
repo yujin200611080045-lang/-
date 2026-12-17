@@ -16,7 +16,7 @@ import * as coupleMeals from './phone-couple-meals.mjs?v=16';
 import * as couplePets from './phone-couple-pets.mjs?v=7';
 import * as petFrameFit from './phone-pet-frame-fit.mjs?v=1';
 import {mountPets} from './phone-couple-pet-ui.mjs?v=26';
-import * as coupleSpace from './phone-couple-space.mjs?v=8';
+import * as coupleSpace from './phone-couple-space.mjs?v=9';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as floatingProfile from './phone-floating-profile.mjs?v=2';
 import * as terrarium from './phone-terrarium.mjs?v=1';
@@ -51,7 +51,7 @@ import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v
 
 import * as offstage from './phone-offstage.mjs?v=1';
 import * as loveCommission from './phone-love-commission.mjs?v=1';
-import * as linkedAccounts from './phone-linked-accounts.mjs?v=1';
+import * as linkedAccounts from './phone-linked-accounts.mjs?v=2';
 window.__beLinkedAccounts=linkedAccounts;
 window.__beLoveCommission=loveCommission;
 window.__beOffstage=offstage;
