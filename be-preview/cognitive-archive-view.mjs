@@ -57,8 +57,7 @@ const learnedFromExperience=(r,initialization)=>{
 export function growthRecords(records,initialization){
  return records.filter(r=>learnedFromExperience(r,initialization)).filter(r=>
   ['personality','habits','self'].includes(r.collection)||
-  r.collection==='beliefs'&&['self','general'].includes(r.row.scope)||
-  r.collection==='memory'&&r.row.focus==='self'&&!r.row.person&&!r.row.consolidatedInto?.length
+  r.collection==='beliefs'&&['self','general'].includes(r.row.scope)
  );
 }
 export function peerRecords(records,initialization){
@@ -85,4 +84,30 @@ export function linkedSocialPeerGroups(store,roleId){
  }
  for(const group of groups.values())group.rooms.sort((a,b)=>String(b.row.updatedAt??'').localeCompare(String(a.row.updatedAt??'')));
  return [...groups.values()].sort((a,b)=>String(b.updatedAt??'').localeCompare(String(a.updatedAt??'')));
+}
+
+// Reader-only union: never create new memories or alter model retrieval.
+// Collapse only identical text from a common saved event; keep distinct
+// subjective interpretations, original/merged records and player revisions.
+const experienceText=value=>String(value??'').trim().replace(/\s+/g,' ');
+export function mergeExperienceRows(memoryRows,lifeRows){
+ const rows=memoryRows.slice(),bySource=new Map(),lifeSeen=new Set();
+ for(const [i,row] of rows.entries())for(const source of row.sourceIds??[]){
+  const key=JSON.stringify([source,experienceText(row.rawText??row.text)]);
+  if(!bySource.has(key))bySource.set(key,i);
+ }
+ for(const row of lifeRows){
+  const raw=experienceText(row.text);
+  if(!raw)continue;
+  const sources=row.sourceIds??[],key=JSON.stringify([row.id??null,sources,raw]);
+  if(lifeSeen.has(key))continue;lifeSeen.add(key);
+  const match=sources.map(source=>bySource.get(JSON.stringify([source,raw]))).find(i=>i!==undefined);
+  if(match!==undefined){
+   const existing=rows[match];
+   rows[match]={...existing,details:[...new Set([...(existing.details??[]),...(row.details??[]),row.meta].filter(Boolean))]};
+   continue;
+  }
+  rows.push(row);
+ }
+ return rows;
 }
