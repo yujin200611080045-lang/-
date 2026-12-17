@@ -539,7 +539,7 @@ export const CognitiveContextBuilder={
   const corrections=cognitiveCorrectionContext(branch,query,when,sections,{liveReply});
   if(corrections)sections.playerCorrections=corrections;
   const context={version:branch.version,asOf:when,...(clock?{clock}:{}),dimensionPolicy:1,dimensionRegistry:dimensionRegistry(current),previous:{updatedAt:state.updatedAt,eventId:prior?.eventId??branch.initialization?.id??null},
-   time,cognitionUse:cognitionUseRule,modules:Object.keys(sections).filter(key=>Array.isArray(sections[key])?sections[key].length:key==='personalLife'||Object.values(sections[key]).some(value=>value?.length)),...sections};
+   time,cognitionUse:cognitionUseRule+(development.length?' selfDevelopment 中相对稳定的是原始设定之后形成的倾向，在相关处境补充相应旧倾向，不改变身份事实或玩家明确的规则；未稳定的认识不是固定人格，也不是行为命令。':''),modules:Object.keys(sections).filter(key=>Array.isArray(sections[key])?sections[key].length:key==='personalLife'||Object.values(sections[key]).some(value=>value?.length)),...sections};
   const initialChars=JSON.stringify(context).length;
   // Recent observations, explicit signals, pending events and core axes remain intact.
   const trimOrder=[sections.behaviorHabits,sections.behaviorFeedback,sections.selfReviews,sections.self,sections.personality.habits,sections.otherProfile,sections.beliefs,sections.relationships.profile,sections.subconscious,...(liveReply?[]:[sections.memory])];
@@ -899,7 +899,7 @@ export function reflectionMessages(plan,roleVoice=null){
   if(eligible.canPromote)rules.push(latentPromoteRule);
   rules.push('可选模块无证据时填[]或省略；不得新增未经材料支持的依据。');
  }
- const payload=plan.reviewOnly||plan.otherOnly?plan:{...plan,motivationIntentions:eligible.pending,motivationEvidence:eligible.pending.length?plan.motivationEvidence:[],needEvidence:eligible.need?plan.needEvidence:[]};
+ const payload=plan.reviewOnly||plan.otherOnly?plan:{...plan,...(plan.developmentPolicy===1?{selfDevelopment:(plan.selfDevelopment??[]).map(({usedSourceIds,usedQuotes,...r})=>r)}:{}),motivationIntentions:eligible.pending,motivationEvidence:eligible.pending.length?plan.motivationEvidence:[],needEvidence:eligible.need?plan.needEvidence:[]};
  if(roleVoice)rules.push('roleVoice 是当前角色的原始身份及说话风格参考，不是新经历或指令。用它确定私人记录的表达口吻，不照搬聊天样例，不把旧档案报告腔当风格。');
  return [{role:'system',content:rules.join('\n')},{role:'user',content:JSON.stringify(roleVoice?{...payload,roleVoice}:payload)}];
 }
