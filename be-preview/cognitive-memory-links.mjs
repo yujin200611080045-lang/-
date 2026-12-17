@@ -15,12 +15,17 @@ const evidenceFor=(row,module)=>{
  return list(row.attempts).map(a=>({id:a.sourceEventId,quote:a.roleQuote}));
 };
 export function createCognitionMemoryLinks(ranked,branch,when){
- const now=Date.parse(when),events=new Map(list(branch.events).map(e=>[e.id,e]));
- const live=new Set(list(branch.history).filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId).filter(id=>{
-  const e=events.get(id);return e&&e.audit?.commit!=='skipped'&&Number.isFinite(Date.parse(e.time))&&Date.parse(e.time)<=now;
- }));
- let bySource=null;
- function index(){if(bySource)return bySource;bySource=new Map();
+ const now=Date.parse(when);
+ let live=null,bySource=null;
+ function liveIds(){
+  if(live)return live;
+  const events=new Map(list(branch.events).map(e=>[e.id,e]));
+  live=new Set(list(branch.history).filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId).filter(id=>{
+   const e=events.get(id);return e&&e.audit?.commit!=='skipped'&&Number.isFinite(Date.parse(e.time))&&Date.parse(e.time)<=now;
+  }));
+  return live;
+ }
+ function index(){if(bySource)return bySource;bySource=new Map();const live=liveIds();
  for(const row of list(ranked)){
   const ids=sourceIds(row);
   if(!usable(row)||!ids.length||!ids.every(id=>live.has(id))||!live.has(row.eventId))continue;
@@ -36,7 +41,7 @@ export function createCognitionMemoryLinks(ranked,branch,when){
  function candidates(anchor,module){
   const out=new Map();
   for(const proof of evidenceFor(anchor,module)){
-   if(!live.has(proof.id))continue;
+   if(!liveIds().has(proof.id))continue;
    const group=index().get(proof.id)??[];
    const active=group.filter(r=>!r.consolidatedInto?.length),pool=active.length?active:group;
    const q=norm(proof.quote);
