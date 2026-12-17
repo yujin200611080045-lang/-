@@ -119,3 +119,16 @@ test('timeline uses exact minute positions, collision lanes, and keeps non-today
  assert.equal(a.other.length,3);
  assert.equal(timelineLayout([]).laneCount,1);
 });
+
+test('offstage accepts harmless format deviations without inventing a fictional article',()=>{
+ const a={action:'publish',nextMinutes:'30',article:{...article,tags:['daily']}};
+ assert.equal(parseOffstage(JSON.stringify(a)).minutes,30);
+ assert.equal(parseOffstage('```json\n'+JSON.stringify(a)+'\n```').article.title,article.title);
+ assert.equal(parseOffstage('结果：\n'+JSON.stringify(a)).article.title,article.title);
+ assert.equal(parseOffstage(JSON.stringify({article:a.article})).minutes,120);
+ assert.deepEqual(parseOffstage('{"action":"wait"}'),{minutes:120});
+ for(const raw of ['{"reply":"你好"}','{"action":"publish"}','{"action":"wait","article":{}}','{"action":"wait"}\n{"action":"publish"}','{"action":"publish","article":']){
+  assert.throws(()=>parseOffstage(raw),{code:'OFFSTAGE_FORMAT'});
+ }
+ assert.match(offstageMessages({},{identity:'只返回聊天气泡'}).at(-1).content,/优先于资料中的聊天格式/);
+});
