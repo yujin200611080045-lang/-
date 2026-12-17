@@ -1,5 +1,6 @@
 // Opt-in asynchronous fictional serial; no forced daily article or shared chat request.
-const kinds={related:'与你有关',milestone:'人生大事',dramatic:'戏剧事件'};
+import {offstageCategories,offstageTags,offstageLabels,validOffstageKind,offstageSchedule} from './offstage-data.mjs?v=1';
+export {offstageSchedule};
 const clean=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
 export function parseOffstage(raw){
  const v=JSON.parse(String(raw).trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/gi,''));
@@ -7,13 +8,14 @@ export function parseOffstage(raw){
  const minutes=Math.max(15,Math.min(10080,Math.round(v.nextMinutes)));
  if(v.action==='wait')return {minutes};
  const a=v.article??{},title=clean(a.title,80),body=clean(a.body,16000),summary=clean(a.summary,220),thread=clean(a.thread,48),reason=clean(a.reason,180);
- if(!Object.hasOwn(kinds,a.kind)||!title||body.length<180||!summary||!thread||!reason)throw Error('幕外文章缺少标题、正文或推送依据');
+ if(!validOffstageKind(a)||!title||body.length<180||!summary||!thread||!reason)throw Error('幕外文章缺少标题、正文或推送依据');
  const social=(Array.isArray(a.social)?a.social:[]).slice(0,3).filter(s=>s&&typeof s==='object'&&['meet','interact'].includes(s.action)&&clean(s.evidence,500).length>=4&&body.includes(clean(s.evidence,500))).map(s=>({...s,evidence:clean(s.evidence,500)}));
- return {minutes,article:{title,body,summary,thread,reason,kind:a.kind,social}};
+ const tags=offstageTags(a);
+ return {minutes,article:{title,body,summary,thread,reason,kind:tags[0]??a.kind,...(tags.length?{tags}:{}),social,lifeUpdate:a.lifeUpdate&&typeof a.lifeUpdate==='object'?a.lifeUpdate:undefined}};
 }
 export function offstageMessages(context){
- return [{role:'system',content:'你是独立的虚构故事导演。负责角色在用户不在场时的生活连载，不是聊天机器人，也不是日记作者。以角色的人设、当地时间、实际已保存经历、未完成事件和社交网络为基础。只在确实有阅读价值时发布：related=与用户有实质关联，例如和别人谈起用户、受到用户过去真实表达的影响；milestone=角色自身重要人生事件；dramatic=有趣、有戏剧性或值得追更的进展。否则返回 wait。普通上课吃饭不写，不能每次都写朋友调侃恋爱，不用强行安排新人，不捏造用户参与、行为、话语、感情或同意，不强行改变关系。已发生事件不重演为新事件，不泄露尚未公开的秘密计划。允许延续同一故事线，使用以前的 thread 名称。正文是具有场景、动作、自然对话、叙事节奏的完整第三人称小说片段，通常约800至1800字，不总结日程，不写读者指令，角色生活并不总围绕用户。标题不直接泄露高潮。summary 是角色亲身经历的具体事实，供角色以后记忆使用，不能写旁观者未知的秘密。reason 简述为何值得推送。新人物确实在正文中认识才用 meet（name,context,encounter,impression,evidence），已在 personalLife.social.people 中的人复用 id，用 interact（id,encounter,impression,evidence）；已知但不在该列表的人不重复创建。evidence 必须逐字摘录正文至少4字以证明相遇。每次判断可不发布。仅输出 JSON：{"action":"wait","nextMinutes":120} 或 {"action":"publish","nextMinutes":180,"article":{"title":"...","body":"...","summary":"...","thread":"...","kind":"related|milestone|dramatic","reason":"...","social":[]}}。nextMinutes 是下次合理判断的时间，不是强制更新频率，15至10080分钟。不要把未来计划当成已经发生的经历。'},
- {role:'user',content:JSON.stringify(context)}];
+ const prompt='你是独立的虚构故事导演，负责角色在用户不在场时自然延续的生活。依据原始身份、角色当地时间、认知中枢中的真实已保存经历、个人活动和计划、外部社交网络以及尚未解决的事情，写出当下实际发展的一段第三人称生活长文。角色有自己的生活，故事不总围绕用户，也不需要每次发生大事。平凡但有具体细节、有感受或有意义的日常也可发布；没有值得呈现的变化则 wait。分类是故事发生后的描述，不是分配给角色的任务：daily 日常生活（起居、兴趣、身体感受）；affection 情感世界（亲密关系及真实感情变化）；social 社会交往（家人、朋友、同学、同事及外部交往）；growth 个人成长（学习、工作、创作、目标）；inner 内在世界（自我认识、价值观、回忆与思考）；unexpected 意外事件（突发、偶遇、计划改变）。tags 按相关程度填写一项或多项，不要求各类平均分布，不为凑分类强行制造事件或新人。计划是安排，不是完成证据；根据时间、现实条件与自主决定自然推进，可推迟、取消或改变安排，不能重复演绎已发生的事。不捏造用户参与、行为、话语、感情或同意，不强行改变双方关系。可延续原 thread。正文有场景、动作、自然对话和叙事节奏，通常约800至1800字，不写日程总结或读者指令；标题不泄露高潮。summary 是角色自己亲历的具体经过及有依据的主观感受，供认知中枢使用，不写角色未知的秘密。reason 简述推送依据。若正文确实出现个人活动或计划变化，可用 lifeUpdate（复用 personalLife 中的实际 ID）：activity:{action:"start",name,expectedMinutes?,id?,previousOutcome?,evidence} 或 {action:"continue|pause|resume|complete|cancel",id,expectedMinutes?,evidence}，plans:[{action:"create",text,dueInMinutes?,evidence} 或 {action:"complete|cancel|reschedule",id,dueInMinutes?,evidence}]，body:{text,evidence}。每项 evidence 必须逐字摘录正文至少4字且支持变化，不为填字段编造安排。只有明确新认识的人使用 social meet（name,context,encounter,impression,evidence），已在 personalLife.social.people 中的人复用 id，使用 interact（id,encounter,impression,evidence）；已认识但不在列表的人不重复创建。social evidence 必须逐字摘录正文至少4字。仅返回 JSON：{"action":"wait","nextMinutes":120} 或 {"action":"publish","nextMinutes":180,"article":{"title":"...","body":"...","summary":"...","thread":"...","tags":["daily","inner"],"reason":"...","social":[],"lifeUpdate":{}}}。nextMinutes 是下次合理判断时间（15至10080分钟），不是固定更新配额。';
+ return [{role:'system',content:prompt},{role:'user',content:JSON.stringify(context)}];
 }
 export function createOffstage({accountId,pairs,validate,ready,prepare,notify,onChange=()=>{},storage=globalThis.localStorage,now=Date.now}){
  const key='be-offstage:'+accountId+':v1',active=new Map();let timer;
@@ -54,38 +56,87 @@ export function createOffstage({accountId,pairs,validate,ready,prepare,notify,on
  document.addEventListener('visibilitychange',wake);window.addEventListener('pageshow',wake);
  return {get,toggle,mark,favorite,run,wake};
 }
-const el=(tag,value,cls)=>{const e=document.createElement(tag);if(value)e.textContent=value;if(cls)e.className=cls;return e};
-const btn=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b};
-const date=t=>new Date(t).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
-export function mountOffstage(root,{pairs,getSelection,select,articles,runtime}){
+const el=(tag,value,cls)=>{const e=document.createElement(tag);if(value!==undefined&&value!==null)e.textContent=value;if(cls)e.className=cls;return e};
+const btn=(label,fn,cls)=>{const b=el('button',label,cls);b.type='button';b.onclick=fn;return b};
+const date=(t,zone,withDay=true)=>new Date(t).toLocaleString('zh-CN',{...(zone?{timeZone:zone}:{}),...(withDay?{month:'numeric',day:'numeric'}:{}),hour:'2-digit',minute:'2-digit',hour12:false});
+const prettyDay=(t,zone)=>new Date(t).toLocaleDateString('zh-CN',{...(zone?{timeZone:zone}:{}),year:'numeric',month:'long',day:'numeric'});
+export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,schedule=()=>({rows:[]}),exit=()=>{},ui={}}){
  const list=pairs(),selection=getSelection(),p=list.find(x=>x.id===selection.role)??list[0];
- if(!p){root.append(el('h1','幕外'),el('p','当前面具没有可用角色。'));return}
- const rows=articles(p),settings=runtime.get(p.id),current=rows.find(a=>a.id===selection.article);
- if(current){
-  runtime.mark(p.id,current.id);
-  const bar=el('div',null,'beOffstageBar');
-  const star=btn(settings.favorites.includes(current.id)?'已收藏':'收藏',()=>{runtime.favorite(p.id,current.id);star.textContent=runtime.get(p.id).favorites.includes(current.id)?'已收藏':'收藏'});
-  bar.append(btn('‹ 连载',()=>select(p.id,null)),star);
-  root.append(bar,el('small',date(current.time)+' · '+current.thread+' · '+kinds[current.kind]),el('h1',current.title),el('article',current.body,'beOffstageProse'),el('small','虚构幕外剧情 · 读者视角，不代表 RP 中的你知道此事。'));return;
- }
- const intro=el('div',null,'beOffstageIntro');intro.append(el('small','OFFSTAGE / PRIVATE SERIAL'),el('h1','幕外.'),el('p','你不在场时，故事也在继续。'));root.append(intro);
- const role=el('select');role.setAttribute('aria-label','选择角色');for(const item of list){const o=el('option',item.label);o.value=item.id;role.append(o)}role.value=p.id;role.onchange=()=>select(role.value,null);root.append(role);
- const tools=el('div',null,'beOffstageBar'),status=el('p',settings.status,'beOffstageStatus');
- tools.append(btn(settings.enabled?'关闭自动连载':'开启自动连载',()=>{try{runtime.toggle(p)}catch(e){status.textContent=e.message}}),btn('现在判断一次',async()=>{await runtime.run(p,true)}));root.append(tools,status);
- if(settings.enabled)root.append(el('small','下次判断 '+date(settings.next)+' · 有值得演绎的情节才更新'));
- root.append(el('small','调用角色文字模型；网页关闭后不能保证继续生成。文章完成后即通知。'));
- const search=el('input');search.type='search';search.placeholder='搜索标题、故事线或正文';search.setAttribute('aria-label','搜索幕外文章');
- const filter=el('select');filter.setAttribute('aria-label','筛选幕外故事线');
- for(const v of ['全部故事线','仅收藏',...new Set(rows.map(a=>a.thread))]){const o=el('option',v);o.value=v;filter.append(o)}
- const content=el('div',null,'beOffstageList');root.append(search,filter,content);
- function paint(){
-  const q=search.value.trim().toLowerCase(),f=filter.value;
-  const visible=rows.filter(a=>(f==='全部故事线'||f==='仅收藏'&&settings.favorites.includes(a.id)||f===a.thread)&&(!q||[a.title,a.thread,a.body].join(' ').toLowerCase().includes(q)));
-  content.replaceChildren();if(!visible.length){content.append(el('p',rows.length?'没有符合条件的故事。':'尚未更新，等待角色生活中的第一篇故事。'));return}
-  let last='';
-  for(const a of visible){const day=new Date(a.time).toLocaleDateString('zh-CN');if(day!==last){content.append(el('h3',day));last=day}
-   const card=btn('',()=>select(p.id,a.id));card.className='beOffstageStory';
-   card.append(el('small',date(a.time)+' · '+a.thread+' · '+kinds[a.kind]+(settings.readIds.includes(a.id)?'':' · 未读')),el('strong',a.title),el('p',a.body.replace(/\s+/g,' ').slice(0,80)+'…'));content.append(card)}
- }
- search.oninput=paint;filter.onchange=paint;paint();
+ const header=el('header',null,'beOffstageTop'),scroll=el('div',null,'beOffstageScroll'),nav=el('nav',null,'beOffstageNav');
+ const draw=()=>{
+  root.replaceChildren();header.replaceChildren();scroll.replaceChildren();nav.replaceChildren();
+  header.append(btn('‹ 桌面',exit,'beOffstageTextButton'),el('span','O F F S T A G E','beOffstageWordmark'));
+  root.append(header,scroll);
+  if(!p){header.append(el('span',''));scroll.append(el('h1','幕外.','beOffstageTitle'),el('p','当前面具没有可用角色。','beOffstageEmpty'));return}
+  const rows=articles(p),settings=runtime.get(p.id),timeline=schedule(p),zone=timeline.zone??undefined;
+  const current=rows.find(a=>a.id===selection.article);
+  const topTitle=ui.tab==='archive'?'档案.':'幕外.';
+  if(current){
+   runtime.mark(p.id,current.id);
+   header.replaceChildren(btn('‹ 返回',()=>select(p.id,null),'beOffstageTextButton'),el('span','C H A P T E R','beOffstageWordmark'));
+   const star=btn(settings.favorites.includes(current.id)?'已收藏':'收藏',()=>{runtime.favorite(p.id,current.id);star.textContent=runtime.get(p.id).favorites.includes(current.id)?'已收藏':'收藏'},'beOffstageTextButton');header.append(star);
+   const article=el('section',null,'beOffstageReading');
+   article.append(el('small',date(current.time,zone)+'  /  '+offstageLabels(current).join(' · '),'beOffstageMeta'),el('h1',current.title,'beOffstageArticleTitle'),el('p',current.thread,'beOffstageThread'),el('article',current.body,'beOffstageProse'),el('div','＊','beOffstageEnd'),el('small','幕外虚构叙事 · 读者知道的内容不等于角色在故事中知道的内容。','beOffstageMeta'));
+   scroll.append(article);return;
+  }
+  header.append(btn(ui.settings?'关闭':'设置',()=>{ui.settings=!ui.settings;draw()},'beOffstageTextButton'));
+  const intro=el('div',null,'beOffstageIntro');
+  intro.append(el('small',ui.tab==='archive'?'T H E  A R C H I V E':'T H E  L I F E  O U T S I D E','beOffstageKicker'),el('h1',topTitle,'beOffstageTitle'));
+  const identity=el('div',null,'beOffstageIdentity'),role=el('select');role.setAttribute('aria-label','选择角色');
+  for(const item of list){const o=el('option',item.label);o.value=item.id;role.append(o)}role.value=p.id;role.onchange=()=>{ui.category='all';ui.query='';ui.thread='';ui.favorite=false;select(role.value,null)};
+  identity.append(role,el('small',timeline.date?(timeline.date.replaceAll('-','.'))+(timeline.time?'  '+timeline.time:''):'角色生活记录','beOffstageMeta'));intro.append(identity);scroll.append(intro);
+  if(ui.settings){
+   const panel=el('section',null,'beOffstageSettings');
+   panel.append(el('small','PREFERENCES','beOffstageKicker'),el('h2','生活推送'),el('p',settings.status,'beOffstageMeta'));
+   const toggle=btn(settings.enabled?'关闭自动推送':'开启自动推送',()=>{try{runtime.toggle(p)}catch(e){error.textContent=e.message}},'beOffstagePrimary');
+   const manual=btn('现在观察一次',async()=>{manual.disabled=true;try{await runtime.run(p,true)}finally{manual.disabled=false}},'beOffstageOutline');
+   const error=el('p','','beOffstageMeta');error.setAttribute('role','status');
+   panel.append(toggle,manual,error);
+   if(settings.enabled&&settings.next)panel.append(el('small','下次判断 '+date(settings.next,zone),'beOffstageMeta'));
+   panel.append(el('small','使用角色文字模型，有实际内容才更新；网页关闭后不能保证继续生成。','beOffstageMeta'));scroll.append(panel);
+  }
+  if(ui.tab!=='archive'){
+   const section=el('section',null,'beOffstageSchedule'),label=el('div',null,'beOffstageSectionHead');
+   label.append(el('h2','生活轨迹'),el('small',timeline.zone?'角色当地时间':'记录时间','beOffstageMeta'));section.append(label);
+   if(!timeline.rows?.length)section.append(el('p','暂未记录活动或计划。','beOffstageMeta'));
+   else{
+    const track=el('div',null,'beOffstageTrack');
+    for(const r of timeline.rows){const node=el('div',null,'beOffstageTrackNode');node.dataset.status=r.status;node.append(el('small',r.time??'未定','beOffstageMeta'),el('span',r.title,'beOffstageTrackTitle'),el('small',r.status,'beOffstageTrackStatus'));track.append(node)}
+    section.append(track);
+   }
+   scroll.append(section);
+   const heading=el('div',null,'beOffstageSectionHead');heading.append(el('h2','生活推送'),el('small',settings.enabled?'自动观测已开启':'自动观测未开启','beOffstageMeta'));scroll.append(heading);
+  }else{
+   const search=el('input');search.type='search';search.placeholder='搜索篇章、故事线或正文';search.value=ui.query??'';search.setAttribute('aria-label','搜索幕外篇章');
+   const filter=el('select');filter.setAttribute('aria-label','故事线筛选');
+   for(const v of ['',...new Set(rows.map(a=>a.thread).filter(Boolean))]){const o=el('option',v||'全部故事线');o.value=v;filter.append(o)}filter.value=ui.thread??'';
+   const archiveTools=el('div',null,'beOffstageArchiveTools');const fav=btn(ui.favorite?'仅收藏 · 已选':'仅收藏',()=>{ui.favorite=!ui.favorite;draw()},'beOffstageOutline');fav.setAttribute('aria-pressed',String(!!ui.favorite));archiveTools.append(filter,fav);
+   scroll.append(search,archiveTools);
+   search.oninput=()=>{ui.query=search.value;paint()};filter.onchange=()=>{ui.thread=filter.value;paint()};
+  }
+  const filters=el('div',null,'beOffstageFilters');
+  const options=[['all','全部'],...Object.entries(offstageCategories),...(rows.some(a=>!offstageTags(a).length)?[['legacy','旧篇章']]:[])];
+  for(const [key,label] of options){const b=btn(label,()=>{ui.category=key;for(const child of filters.children)child.setAttribute('aria-pressed',String(child.dataset.category===key));paint()},'beOffstageFilter');b.dataset.category=key;b.setAttribute('aria-pressed',String((ui.category??'all')===key));filters.append(b)}scroll.append(filters);
+  const content=el('div',null,'beOffstageList');scroll.append(content);
+  function paint(){
+   const category=ui.category??'all',archive=ui.tab==='archive',q=archive?String(ui.query??'').toLowerCase():'';
+   const visible=rows.filter(a=>(category==='all'||category==='legacy'&&!offstageTags(a).length||offstageTags(a).includes(category))&&(!archive||(!ui.thread||ui.thread===a.thread)&&(!ui.favorite||settings.favorites.includes(a.id))&&(!q||[a.title,a.thread,a.body].join(' ').toLowerCase().includes(q))));
+   content.replaceChildren();
+   if(!visible.length){content.append(el('p',rows.length?'这里暂时没有符合条件的篇章。':'尚未收到生活长文。可在右上角设置开启自动推送。','beOffstageEmpty'));return}
+   let last='';
+   for(const a of visible){
+    const day=prettyDay(a.time,zone);
+    if(last!==day){content.append(el('h3',day,'beOffstageDay'));last=day}
+    const card=btn(null,()=>select(p.id,a.id),'beOffstageStory'),meta=el('div',null,'beOffstageStoryMeta');
+    meta.append(el('small',date(a.time,zone,false),'beOffstageMeta'),el('small',offstageLabels(a).join(' / '),'beOffstageMeta'));
+    const excerpt=String(a.body??'').replace(/\s+/g,' ').slice(0,118);
+    const foot=el('div',null,'beOffstageStoryMeta');foot.append(el('small',a.thread??'','beOffstageMeta'),el('span',settings.readIds.includes(a.id)?'阅读全文 ↗':'未读 · 阅读 ↗','beOffstageReadLink'));
+    card.append(meta,el('strong',a.title),el('p',excerpt+(String(a.body??'').length>118?'…':'')),foot);content.append(card);
+   }
+  }
+  paint();
+  for(const [key,label] of [['observe','观测'],['archive','档案']]){const b=btn(label,()=>{ui.tab=key;ui.category='all';ui.settings=false;draw()},'beOffstageNavItem');b.setAttribute('aria-current',(ui.tab??'observe')===key?'page':'false');nav.append(b)}
+  root.append(nav);
+ };
+ draw();
 }
