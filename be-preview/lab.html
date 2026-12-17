@@ -5824,7 +5824,7 @@ async function beReflectCognition(scope,force=true){
  const p=beCognitivePreset(c);if(!p?.url||!p.model){if(force)throw Error('该角色尚未配置文字模型');return false}
  const batchLimit=beReflectionBatchLimit.get(key)??10;
  const chatting=()=>beChatJobs.has(key)||beChatSending.has(key)||beOfflineSending===key;
- const plan=chatting()?null:core.reflectionPlan(db.cognitiveHub,scope,force,Date.now(),batchLimit,db.cards.find(c=>c.id===scope.roleId)?.prompt,db.masks.find(m=>m.id===scope.maskId)?.name);
+ const plan=core.reflectionPlan(db.cognitiveHub,scope,force,Date.now(),batchLimit,db.cards.find(c=>c.id===scope.roleId)?.prompt,db.masks.find(m=>m.id===scope.maskId)?.name);
  const w=memoryWindow(c,m),historyProfile=core.contextBudget(w.history.at(-1)?.content??'',w.history.slice(-4).map(r=>chatMessageModelContent(r))),recent=window.__beMemorySummary.hybridHistory(w,'',historyProfile,core,chatModelHistory);
  const archivePlan=window.__beMemorySummary.archivePlan(w,recent.recentStart,{force,maxRounds:20,maxChars:batchLimit<10?Math.max(1000,batchLimit*1800):18000});
  if(!plan&&!archivePlan)return false;
