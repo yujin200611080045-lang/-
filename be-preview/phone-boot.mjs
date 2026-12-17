@@ -1,3 +1,4 @@
+import * as roleSchedule from './role-schedule.mjs?v=1';
 import * as archiveVoice from './cognitive-archive-voice.mjs?v=1';
 import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
 import {createModelTasks} from './phone-model-tasks.mjs?v=7';
@@ -34,7 +35,7 @@ import * as roleLife from './role-life.mjs?v=3';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=9';
 import * as memorySummary from './memory-summary.mjs?v=9';
 import {initializationMessages} from './cognitive-initialization.mjs?v=8';
-import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=91';
+import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=92';
 import {mountCognitiveHub} from './cognitive-hub.mjs?v=77';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
@@ -49,12 +50,13 @@ import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, reques
 
 import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=10';
 
-import * as offstage from './phone-offstage.mjs?v=4';
+import * as offstage from './phone-offstage.mjs?v=5';
 import * as loveCommission from './phone-love-commission.mjs?v=1';
 import * as linkedAccounts from './phone-linked-accounts.mjs?v=2';
 window.__beLinkedAccounts=linkedAccounts;
 window.__beLoveCommission=loveCommission;
 window.__beOffstage=offstage;
+window.__beRoleSchedule=roleSchedule;
 window.__beHistoryIndex=createHistoryIndex();
 window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundReady:(allowHidden,scoped)=>window.__beModelBackgroundReady?.(allowHidden,scoped)??true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__beModelTasks.cancelAutomatic('页面已进入后台',true,{legacyOnly:true});else window.__beModelTasks.wake()});
