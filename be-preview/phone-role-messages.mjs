@@ -164,6 +164,10 @@ export function createRoleMessages({accountId,accept,onOpen}){
   }catch{}
  }
 
+ async function notifyLinked(id,roleName,sender,content){
+  if(globalThis.Notification?.permission!=='granted')return;
+  try{const reg=await registration();await reg.showNotification(roleName+' · 关联账号',{body:sender+' 发来新消息：'+String(content).slice(0,70),tag:id,data:{id:'reply-'+id}})}catch{}
+ }
  async function notifyOffstage(id,roleName,title){
   if(globalThis.Notification?.permission!=='granted')return;
   try{const reg=await registration();await reg.showNotification(roleName+' · 幕外',{body:title,tag:id,data:{id:'reply-'+id}})}catch{}
@@ -423,5 +427,5 @@ export function createRoleMessages({accountId,accept,onOpen}){
   void paint().catch(e=>{status.textContent=e.message});
  }
 
- return {schedule,wake,openSettings,disablePush,available,notifyChatReply,notifyOffstage,backgroundActive:()=>audio.active(),restoreAudio:audio.restore};
+ return {schedule,wake,openSettings,disablePush,available,notifyChatReply,notifyOffstage,notifyLinked,backgroundActive:()=>audio.active(),restoreAudio:audio.restore};
 }
