@@ -12,20 +12,37 @@ test('retired N1 and legacy prompt paths are removed',()=>{
  const voice=Function(take('function chatVoiceInstructions(','function parsePlainChatVoice(')+'\nreturn chatVoiceInstructions;')();
  assert.match(voice(),/innerVoice 必须是非空/);
 });
-test('chat capability schemas are contextual, but normal chats retain voluntary action entry points',()=>{
- let state=null,waiting=false,linked=null,calls=[];
- const fn=Function('coupleState','window','beRoleProfileQuestions','couplePrompt','beRoleProfilePrompt','beAnonymousPrompt','beCall',take('function beChatFunctionPrompt(','function couplePrompt(')+'\nreturn beChatFunctionPrompt;')(()=>state,{__beLinkedAccounts:{linkedState:()=>linked}},()=>waiting?[{}]:[],()=>{calls.push('space');return 'FULL_SPACE'},()=>{calls.push('profile');return 'FULL_PROFILE'},()=>{calls.push('anon');return 'FULL_ANON'},null);
- const quiet=fn({}, {}, '起床了吗', []);
- for(const token of ['COUPLE_INVITE','profileUpdate','anonymousQuestion','VOICE_CALL'])assert.ok(quiet.includes(token));
- assert.deepEqual(calls,[]);
- state={status:'active'};assert.match(fn({}, {}, '嗯', []),/MEAL_SHARE/);assert.deepEqual(calls,[]);
- assert.match(fn({}, {}, '分享晚餐照片', []),/FULL_SPACE/);
- assert.match(fn({}, {}, '发个朋友圈', []),/FULL_PROFILE/);
- state={status:'pending'};assert.match(fn({}, {}, '嗯', []),/FULL_SPACE/);
- state={status:'active'};waiting=true;assert.match(fn({}, {}, '嗯', []),/FULL_PROFILE/);
- linked={status:'pending'};assert.match(fn({}, {}, '嗯', []),/FULL_SPACE/);
+test('chat offers every available capability independent of user words, loads details only on voluntary intent',async()=>{
+ let space={status:'active'},linked={status:'active'},pendingQA=[{id:'q'}],calls=[],response='{"marker":"[[COUPLE_ACTION:{\"type\":\"pet-feed\",\"id\":\"pet1\"}]]"}',fail=false,stale=false;
+ const db={roleProfiles:{key:{}},anonymousQA:{m:[]}};
+ const api=Function('coupleState','window','beOffstagePairs','beRoleProfileQuestions','beRoleProfilePrompt','beAnonymousPrompt','couplePrompt','beLinkedRolePrompt','beCall','db','pair','beCognitiveScope','request',take('function beChatFunctionPrompt(','function couplePrompt(')+'\nreturn {beChatFunctionPrompt,beChatResolvePhoneAction,bePhoneActionOutput};')(()=>space,{__beLinkedAccounts:{linkedState:()=>linked}},()=>[{cid:'r',mid:'m'}],()=>pendingQA,()=> 'FULL_PROFILE',()=> 'FULL_ANON',()=> 'FULL_SPACE',()=> 'FULL_LINKED',null,db,()=> 'key',()=>({branchId:'key'}),async(p,msg,kind,n,t,o)=>{calls.push({msg,kind,o});o.metrics.apiCalls=1;if(fail)throw Error('network');if(stale)space={...space};return response});
+ const c={id:'r',prompt:'原始人设'},m={id:'m'},cog={scope:{branchId:'key'},replyCoverage:{roleSource:{identityMaterial:'原始人设'}}},base={reply:'醒了',innerVoice:'想去喂猫'},metrics={apiCalls:1};
+ const menu=api.beChatFunctionPrompt(c,m,'起床了吗',[]);
+ for(const token of ['phoneAction','宠物','profile','anonymous','linked','VOICE_CALL'])assert.ok(menu.includes(token));
+ assert.doesNotMatch(menu,/FULL_/);
+ assert.equal(menu,api.beChatFunctionPrompt(c,m,'发个朋友圈',[]));
+ assert.equal(await api.beChatResolvePhoneAction({},c,m,cog,1,metrics,[],'起床了吗',base),base);
+ assert.equal(calls.length,0);assert.equal(metrics.apiCalls,1);
+ const intent=app=>({...base,phoneAction:{app,intent:'自己确实想做这件事'}});
+ let r=await api.beChatResolvePhoneAction({},c,m,cog,1,metrics,[],'起床了吗',intent('space'));
+ assert.match(r.reply,/^醒了\n\[\[COUPLE_ACTION:/);assert.equal(metrics.apiCalls,2);
+ assert.match(calls.at(-1).msg[0].content,/FULL_SPACE/);assert.doesNotMatch(calls.at(-1).msg[0].content,/FULL_PROFILE/);
+ response='{"profileUpdate":{"answer":{"id":"q","answer":"你好"}},"reply":"错误覆盖"}';
+ r=await api.beChatResolvePhoneAction({},c,m,cog,1,{},[],'嗯',intent('profile'));assert.equal(r.reply,'醒了');assert.equal(r.profileUpdate.answer.id,'q');
+ response='{"anonymousQuestion":"今天看到什么书？"}';
+ r=await api.beChatResolvePhoneAction({},c,m,cog,1,{},[],'嗯',intent('anonymous'));assert.equal(r.reply,'醒了');assert.ok(r.anonymousQuestion);
+ response='{"marker":"[[LINK_OPEN]]"}';
+ r=await api.beChatResolvePhoneAction({},c,m,cog,1,{},[],'嗯',intent('linked'));assert.match(r.reply,/\[\[LINK_OPEN\]\]$/);
+ const x=intent('space');
+ assert.equal(await api.beChatResolvePhoneAction({},c,m,cog,1,{},[],'嗯',x),x);
+ response='{"marker":"[[COUPLE_ACTION:{\"type\":\"pet-feed\",\"id\":\"pet1\"}]]"}';
+ stale=true;assert.equal(await api.beChatResolvePhoneAction({},c,m,cog,1,{},[],'嗯',x),x);
+ stale=false;fail=true;assert.equal(await api.beChatResolvePhoneAction({},c,m,cog,1,{},[],'嗯',x),x);
+ fail=false;const n=calls.length;
+ await api.beChatResolvePhoneAction({},c,m,cog,1,{},[],'嗯',{...x,reply:'好\n[[MEAL_SHARE:{}]]'});assert.equal(calls.length,n);
+ space=null;assert.equal(await api.beChatResolvePhoneAction({},c,m,cog,1,{},[],'嗯',x),x);assert.equal(calls.length,n);
+ assert.match(api.beChatFunctionPrompt(c,m),/COUPLE_INVITE/);
 });
-
 test('all apps use raw role identity instead of retired network prompt',()=>{
  assert.doesNotMatch(html,/function (?:personaContext|layeredContext|diaFormat)\(|const memorySummaryPrompt=/);
  const persona=Function('resolveChatPlaceholders','chatMaskProfile',take('function chatPersonaContext(','function publicChatIdentity(')+'\nreturn chatPersonaContext;')(x=>x,()=>'');
