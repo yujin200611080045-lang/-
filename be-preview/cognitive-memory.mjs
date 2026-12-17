@@ -115,12 +115,12 @@ export function relatedMemory(ranked,anchors,branch,when){
  }
  return [...out.values()].sort((a,b)=>b.score-a.score||b.row.score-a.row.score||a.row.memoryId.localeCompare(b.row.memoryId)).slice(0,3);
 }
-export function memoryCandidates(ranked,direct,seed,branch,when){
+export function memoryCandidates(ranked,direct,seed,branch,when,associations){
  const taken=new Set(direct.map(r=>r.memoryId)),out=[];
  function pick(r,reason,link){if(!r||taken.has(r.memoryId))return;taken.add(r.memoryId);out.push({id:'candidate:memory:'+r.memoryId,sourceId:r.memoryId,category:'memory',details:memoryCard(r),relevance:'undetermined',reason,...(link?{association:link}:{})});}
  const remaining=()=>ranked.filter(r=>!taken.has(r.memoryId));
  pick(ranked.find(r=>!taken.has(r.memoryId)&&(r.unresolved)),'unfinished');
- const link=branch?relatedMemory(ranked,direct.slice(0,2),branch,when).find(x=>!taken.has(x.row.memoryId)):null;
+ const link=branch?(associations??relatedMemory(ranked,direct.slice(0,2),branch,when)).find(x=>taken.has(x.anchorId)&&!taken.has(x.row.memoryId)):null;
  if(link)pick(link.row,'linked',{anchorId:link.anchorId,type:link.type,count:link.count});
  pick(ranked.find(r=>!taken.has(r.memoryId)&&(r.pinned===true)),'pinned');
  pick(ranked.find(r=>!taken.has(r.memoryId)&&(r.emotional>0)),'emotional');
