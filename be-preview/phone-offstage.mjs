@@ -133,7 +133,29 @@ const el=(tag,value,cls)=>{const e=document.createElement(tag);if(value!==undefi
 const btn=(label,fn,cls)=>{const b=el('button',label,cls);b.type='button';b.onclick=fn;return b};
 const date=(t,zone,withDay=true)=>new Date(t).toLocaleString('zh-CN',{...(zone?{timeZone:zone}:{}),...(withDay?{month:'numeric',day:'numeric'}:{}),hour:'2-digit',minute:'2-digit',hour12:false});
 const prettyDay=(t,zone)=>new Date(t).toLocaleDateString('zh-CN',{...(zone?{timeZone:zone}:{}),year:'numeric',month:'long',day:'numeric'});
-export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,schedule=()=>({rows:[]}),exit=()=>{},ui={},avatar=()=>null,director={records:()=>[],add:async()=>{},cancel:async()=>{}}}){
+// Civil-date calendar uses the role's local zone, never the device's UTC date.
+export function hereDayKey(time,zone){
+ if(!Number.isFinite(Date.parse(time)))return '';
+ const parts=new Intl.DateTimeFormat('en-CA',{...(zone?{timeZone:zone}:{}),year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(time));
+ const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;
+}
+export function hereCalendarMonth(month){
+ const [y,m]=month.split('-').map(Number),first=new Date(Date.UTC(y,m-1,1)),days=new Date(Date.UTC(y,m,0)).getUTCDate();
+ const offset=(first.getUTCDay()+6)%7;
+ return [...Array(offset).fill(null),...Array.from({length:days},(_,i)=>month+'-'+String(i+1).padStart(2,'0'))];
+}
+export function hereShiftMonth(month,delta){
+ const [y,m]=month.split('-').map(Number);return new Date(Date.UTC(y,m-1+delta,1)).toISOString().slice(0,7);
+}
+export function hereHistoryDays(records=[],articles=[],zone,today){
+ const days=new Map();
+ const add=(row,key)=>{const day=hereDayKey(row.time,zone);if(!day||today&&day>today)return;const entry=days.get(day)??{records:[],articles:[]};entry[key].push(row);days.set(day,entry)};
+ for(const r of records)add(r,'records');
+ for(const a of articles)add(a,'articles');
+ for(const d of days.values()){d.records.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));d.articles.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time))}
+ return days;
+}
+export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,lifeArchive=()=>[],schedule=()=>({rows:[]}),exit=()=>{},ui={},avatar=()=>null,director={records:()=>[],add:async()=>{},cancel:async()=>{}}}){
  const list=pairs(),selection=getSelection(),p=list.find(x=>x.id===selection.role)??null;
  const header=el('header',null,'beOffstageTop'),scroll=el('div',null,'beOffstageScroll'),nav=el('nav',null,'beOffstageNav');
  let clockTimer=null;
@@ -199,6 +221,60 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
    for(const [key,label] of [['observe','此刻'],['director','介入'],['archive','往日']]){const b=btn(label,()=>{ui.tab=key;ui.category='all';ui.settings=false;draw()},'beOffstageNavItem');b.setAttribute('aria-current',(ui.tab??'observe')===key?'page':'false');b.dataset.tab=key;nav.append(b)}
    root.append(nav);scroll.scrollTop=offset;
   };
+  function chapterCard(a){
+   const card=btn(null,()=>select(p.id,a.id),'beOffstageStory'),meta=el('div',null,'beOffstageStoryMeta');
+   meta.append(el('small',date(a.time,zone,false),'beOffstageMeta'),el('small',offstageLabels(a).join(' / '),'beOffstageMeta'));
+   const subtitle=chapterSubtitle(a),unread=!settings.readIds.includes(a.id);
+   card.dataset.unread=String(unread);card.append(meta,el('strong',a.title));if(subtitle)card.append(el('p',subtitle,'beHereSubtitle'));
+   card.append(el('span',unread?'未读 · 阅读 ↗':'阅读 ↗','beOffstageReadLink'));return card;
+  }
+  if(ui.tab==='archive'){
+   const today=timeline.date||hereDayKey(new Date().toISOString(),zone),days=hereHistoryDays(lifeArchive(p),rows,zone,today),available=[...days.keys()].sort();
+   const state=(ui.pastDays??(ui.pastDays={}))[p.id]??((ui.pastDays[p.id])={day:available.at(-1)??today,month:(available.at(-1)??today).slice(0,7),query:'',favorite:false});
+   if(state.day>today){state.day=today;state.month=today.slice(0,7)}
+   const calendar=el('section',null,'beHereCalendar'),head=el('div',null,'beHereCalendarHead');
+   const move=delta=>{const month=hereShiftMonth(state.month,delta);if(month>today.slice(0,7))return;state.month=month;state.day=available.filter(d=>d.startsWith(month)).at(-1)??(month===today.slice(0,7)?today:month+'-01');draw()};
+   const prev=btn('‹',()=>move(-1),'beHereMonthArrow'),next=btn('›',()=>move(1),'beHereMonthArrow');
+   prev.setAttribute('aria-label','上一个月');next.setAttribute('aria-label','下一个月');next.disabled=state.month>=today.slice(0,7);
+   const monthTitle=el('div',null,'beHereMonthTitle');monthTitle.append(el('small','LIFE ARCHIVE','beOffstageKicker'),el('strong',state.month.slice(0,4)+' / '+state.month.slice(5)));
+   head.append(prev,monthTitle,next);calendar.append(head);
+   const grid=el('div',null,'beHereCalendarGrid');
+   for(const d of ['一','二','三','四','五','六','日'])grid.append(el('span',d,'beHereWeekday'));
+   for(const day of hereCalendarMonth(state.month)){
+    if(!day){grid.append(el('span'));continue}
+    const cell=btn(null,()=>{state.day=day;state.query='';draw()},'beHereCalendarDay');
+    cell.disabled=day>today;cell.dataset.recorded=String(days.has(day));cell.dataset.today=String(day===today);cell.setAttribute('aria-pressed',String(day===state.day));cell.setAttribute('aria-label',day+(days.has(day)?' 有生活记录':' 无生活记录'));
+    cell.append(el('span',String(Number(day.slice(-2)))),el('i',null,'beHereDayDot'));grid.append(cell);
+   }
+   calendar.append(grid);
+   const legend=el('div',null,'beHereCalendarLegend');legend.append(el('small','● 有生活记录','beOffstageMeta'),btn('回到今天',()=>{state.day=today;state.month=today.slice(0,7);state.query='';draw()},'beOffstageTextButton'));calendar.append(legend);scroll.append(calendar);
+   const entry=days.get(state.day)??{records:[],articles:[]},dayHead=el('div',null,'beOffstageSectionHead'),dayTitle=el('div',null,'beHereArchiveDate');
+   dayTitle.append(el('small',state.day.replaceAll('-','.'),'beOffstageMeta'),el('h2','这一天'));dayHead.append(dayTitle,el('small',entry.records.length+' 条经历 · '+entry.articles.length+' 篇','beOffstageMeta'));scroll.append(dayHead);
+   const track=el('section',null,'beHereHistoryTrack'),chapterById=new Map(entry.articles.map(a=>[a.id,a]));
+   const labels={'personal':'个人经历','activity-started':'开始活动','activity-completed':'完成活动','plan-completed':'完成安排','social':'社交经历'};
+   if(!entry.records.length&&!entry.articles.length)track.append(el('p','这一天没有留下生活记录。','beOffstageEmpty'));
+   else{
+    const items=entry.records.map(r=>({...r,chapter:chapterById.get(r.sourceEventId)}));
+    const linked=new Set(items.map(r=>r.chapter?.id).filter(Boolean));
+    for(const a of entry.articles)if(!linked.has(a.id))items.push({id:a.id,time:a.time,text:a.title,kind:'chapter',chapter:a});
+    items.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+    for(const r of items){
+     const node=el('div',null,'beHereHistoryRow'),when=el('time',date(r.time,zone,false),'beHereHistoryTime'),detail=el('div',null,'beHereHistoryDetail');
+     detail.append(el('small',labels[r.kind]??'生活篇章','beOffstageMeta'),el('strong',r.name?r.name+' · '+r.text:r.text));
+     if(r.impression)detail.append(el('p','当时的印象：'+r.impression,'beOffstageMeta'));
+     if(r.chapter)detail.append(btn('查看相关篇章 ↗',()=>select(p.id,r.chapter.id),'beOffstageTextButton'));
+     node.append(when,detail);track.append(node);
+    }
+   }
+   scroll.append(track);
+   const chapterHead=el('div',null,'beOffstageSectionHead');chapterHead.append(el('h2','这一天的篇章'),el('small','记录时间 · 角色当地','beOffstageMeta'));scroll.append(chapterHead);
+   const search=el('input');search.type='search';search.placeholder='搜索当日篇章';search.value=state.query;search.setAttribute('aria-label','搜索当日篇章');
+   const fav=btn(state.favorite?'已选收藏':'仅收藏',()=>{state.favorite=!state.favorite;draw()},'beOffstageOutline');fav.setAttribute('aria-pressed',String(state.favorite));
+   const tools=el('div',null,'beHereArchiveTools');tools.append(search,fav);scroll.append(tools);
+   const content=el('div',null,'beOffstageList');scroll.append(content);
+   function paintDay(){const q=state.query.trim().toLowerCase();content.replaceChildren();const visible=entry.articles.filter(a=>(!state.favorite||settings.favorites.includes(a.id))&&(!q||[a.title,a.thread,a.body,...offstageLabels(a)].join(' ').toLowerCase().includes(q)));for(const a of visible)content.append(chapterCard(a));if(!visible.length)content.append(el('p',entry.articles.length?'没有符合条件的篇章。':'当天尚无篇章。','beOffstageEmpty'))}
+   search.oninput=()=>{state.query=search.value;paintDay()};paintDay();renderNav();return;
+  }
   if(ui.tab==='director'){
    const section=el('section',null,'beOffstageDirector');
    section.append(el('h2','接下来，希望发生什么？','beOffstageDirectorTitle'));
@@ -270,33 +346,17 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
    const tickNow=()=>{if(!root.isConnected||!viewport.isConnected)return;const t=schedule(p);if(t.date!==timeline.date){draw();return}placeNow(t.time);for(const r of t.rows??[]){const n=eventNodes.get(r.id);if(n){n.dataset.status=r.status;n.lastElementChild.textContent=r.time+' · '+r.status;n.title=r.title+' / '+r.time+' / '+r.status}}if(who.lastElementChild)who.lastElementChild.textContent=t.date.replaceAll('-','.')+' · '+t.time;clockTimer=setTimeout(tickNow,15000)};
    clockTimer=setTimeout(tickNow,15000);
    const heading=el('div',null,'beOffstageSectionHead');heading.append(el('h2','生活篇章'),el('small',rows.filter(a=>!settings.readIds.includes(a.id)).length+' 篇未读','beOffstageMeta'));scroll.append(heading);
-  }else{
-   const search=el('input');search.type='search';search.placeholder='搜索篇章、故事线或正文';search.value=ui.query??'';search.setAttribute('aria-label','搜索生活篇章');
-   const filter=el('select');filter.setAttribute('aria-label','故事线筛选');
-   for(const v of ['',...new Set(rows.map(a=>a.thread).filter(Boolean))]){const o=el('option',v||'全部故事线');o.value=v;filter.append(o)}filter.value=ui.thread??'';
-   const archiveTools=el('div',null,'beOffstageArchiveTools');const fav=btn(ui.favorite?'仅收藏 · 已选':'仅收藏',()=>{ui.favorite=!ui.favorite;draw()},'beOffstageOutline');fav.setAttribute('aria-pressed',String(!!ui.favorite));archiveTools.append(filter,fav);
-   scroll.append(search,archiveTools);
-   search.oninput=()=>{ui.query=search.value;paint()};filter.onchange=()=>{ui.thread=filter.value;paint()};
   }
   const filters=el('div',null,'beOffstageFilters');
   const options=[['all','全部'],...Object.entries(offstageCategories),...(rows.some(a=>!offstageTags(a).length)?[['legacy','旧篇章']]:[])];
   for(const [key,label] of options){const b=btn(label,()=>{ui.category=key;for(const child of filters.children)child.setAttribute('aria-pressed',String(child.dataset.category===key));paint()},'beOffstageFilter');b.dataset.category=key;b.setAttribute('aria-pressed',String((ui.category??'all')===key));filters.append(b)}scroll.append(filters);
   const content=el('div',null,'beOffstageList');scroll.append(content);
   function paint(){
-   const category=ui.category??'all',archive=ui.tab==='archive',q=archive?String(ui.query??'').toLowerCase():'';
-   const visible=rows.filter(a=>(category==='all'||category==='legacy'&&!offstageTags(a).length||offstageTags(a).includes(category))&&(!archive||(!ui.thread||ui.thread===a.thread)&&(!ui.favorite||settings.favorites.includes(a.id))&&(!q||[a.title,a.thread,a.body].join(' ').toLowerCase().includes(q))));
+   const category=ui.category??'all',today=timeline.date||hereDayKey(new Date().toISOString(),zone);
+   const visible=rows.filter(a=>hereDayKey(a.time,zone)===today&&(category==='all'||category==='legacy'&&!offstageTags(a).length||offstageTags(a).includes(category)));
    content.replaceChildren();
-   if(!visible.length){content.append(el('p',rows.length?'这里暂时没有符合条件的篇章。':'尚未收到生活长文。可在右上角设置开启自动推送。','beOffstageEmpty'));return}
-   let last='';
-   for(const [index,a] of visible.entries()){
-    const day=prettyDay(a.time,zone);
-    if(last!==day){content.append(el('h3',day,'beOffstageDay'));last=day}
-    const card=btn(null,()=>select(p.id,a.id),'beOffstageStory'),meta=el('div',null,'beOffstageStoryMeta');card.dataset.featured=String(!archive&&index===0);
-    meta.append(el('small',date(a.time,zone,false),'beOffstageMeta'),el('small',offstageLabels(a).join(' / '),'beOffstageMeta'));
-    const subtitle=chapterSubtitle(a);const unread=!settings.readIds.includes(a.id);
-    card.dataset.unread=String(unread);const mark=el('span',unread?'未读 · 阅读 ↗':'阅读 ↗','beOffstageReadLink');
-    card.append(meta,el('strong',a.title));if(subtitle)card.append(el('p',subtitle,'beHereSubtitle'));card.append(mark);content.append(card);
-   }
+   if(!visible.length){content.append(el('p',rows.length?'今日暂时没有符合条件的篇章。':'尚未收到生活长文。可在右上角设置开启自动推送。','beOffstageEmpty'));if(rows.length)content.append(btn('查看往日记录 ↗',()=>{ui.tab='archive';draw()},'beOffstageTextButton'));return}
+   for(const a of visible)content.append(chapterCard(a));
   }
   paint();
   renderNav();
