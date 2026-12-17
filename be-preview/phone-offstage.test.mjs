@@ -65,7 +65,7 @@ test('scheduled and cancelled directives cannot be realized early or after cance
  const cancelled=core.cancelDirectorEntry(pending,scope,'d2',time);
  assert.equal(core.directorRecords(cancelled,scope)[0].status,'cancelled');
  assert.equal(core.recordOffstage(cancelled,scope,{id:'late',time:'2026-12-17T09:00:00Z',article:a,directorId:'d2'}),cancelled);
- assert.match(offstageMessages({director:{id:'d2'}})[0].content,/不是已发生的经历/);
+ assert.match(offstageMessages({director:{id:'d2'}}).map(m=>m.content).join('\n'),/不是已发生的经历/);
  assert.doesNotMatch(offstageMessages({})[0].content,/当前待演绎的导演安排/);
 });
 
@@ -85,4 +85,22 @@ test('only evidenced new offstage experiences enter slow reflection, with no use
  assert.equal(plan.events[0].offstagePerception.notDialogue,true);
  assert.equal(core.reflectionProgress(next,{...scope,maskId:'other'}).pending,0);
  assert.equal(core.recordOffstage(next,scope,{id:'new',time,article:parsed}),next);
+});
+
+test('offstage uses ordered system identity layers and a separate live context, or one compatible system',()=>{
+ const identity=core.roleIdentityMaterial({name:'角色',persona:'原始人设',examples:'语言例句',worldBefore:'前置世界书',worldAfter:'后置世界书',purpose:'offstage'});
+ const ctx={roleName:'角色',personalLife:{activity:'练琴'},director:{id:'d'}};
+ for(const layout of ['layered-v1','single-v1']){
+  const m=offstageMessages(ctx,{identity,layout});
+  assert.equal(m.filter(r=>r.role==='system').length,layout==='layered-v1'?2:1);
+  assert.equal(m.at(-1).role,'user');
+  const stable=m[0].content;
+  assert.ok(stable.indexOf('前置世界书')<stable.indexOf('原始人设'));
+  assert.ok(stable.indexOf('原始人设')<stable.indexOf('后置世界书'));
+  assert.match(stable,/语言例句/);assert.match(stable,/叙事主体/);
+  assert.doesNotMatch(stable,/只以此人的身份与当前聊天对象交流/);
+  assert.match(m.at(-2).content,/练琴/);
+  assert.match(m.at(-2).content,/当前待演绎的导演安排/);
+ }
+ assert.match(core.roleIdentityMaterial({name:'角色'}),/当前回复身份/);
 });

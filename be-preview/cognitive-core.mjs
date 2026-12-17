@@ -1056,8 +1056,8 @@ export function originalLanguageMaterial({examples=''}={}){
 }
 // All effective role-authored sources stay together in the leading system
 // message. Worldbook ordering and entire original paragraphs are retained.
-export function roleIdentityMaterial({name='',persona='',examples='',worldBefore='',worldAfter=''}={}){
- return ['【当前回复身份】\n你是「'+name+'」。只以此人的身份与当前聊天对象交流。',
+export function roleIdentityMaterial({name='',persona='',examples='',worldBefore='',worldAfter='',purpose='chat'}={}){
+ return [purpose==='offstage'?'【叙事主体】\n以「'+name+'」为生活叙事主体，忠于其原始身份与真实已保存经历。以下角色语言资料仅用于描写人物，不改变本任务第三人称叙事及 JSON 输出格式。':purpose==='schedule'?'【日程主体】\n为「'+name+'」建立基础生活日程。以下资料作为角色设定，不是已发生经历。':'【当前回复身份】\n你是「'+name+'」。只以此人的身份与当前聊天对象交流。',
   worldBefore&&'【世界书 · 人设前】\n'+worldBefore,
   '【完整角色人设】\n'+persona,
   worldAfter&&'【世界书 · 人设后】\n'+worldAfter,
