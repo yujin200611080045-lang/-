@@ -1,5 +1,6 @@
 import {networkView,mergeRoleSocialNetwork} from './cognitive-social-network.mjs?v=5';
 import {mountRelationshipNetwork} from './cognitive-network-view.mjs?v=4';
+import {mountRelationshipGrowth} from './relationship-growth.mjs?v=1';
 import {archiveVoiceKey,archiveVoiceText,archiveVoiceEntries} from './cognitive-archive-voice.mjs?v=1';
 import {archiveChronology,archiveFormatter,groupArchiveRows,socialArchiveGroups,growthRecords,peerRecords,linkedSocialPeerGroups} from './cognitive-archive-view.mjs?v=3';
 import {eventMemoryCandidates} from './cognitive-memory.mjs?v=9';
@@ -147,7 +148,7 @@ function relationshipOverview(view,role,mask){
  if(r.stageTime)wrap.append(node('small','主观想法更新 · '+formatter.full(r.stageTime)));
  return wrap;
 }
-function peerArchive(view,role,mask,records,summaries){
+function peerArchiveRows(view,role,records,summaries){
  const timing=archiveChronology(view),state=view.state,activeIds=new Set(view.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
  const rows=[...readingRows(peerRecords(records,view.initialization),view),
   ...(view.events??[]).filter(e=>activeIds.has(e.id)&&e.relationshipDevelopment?.insight).map(e=>{const d=e.relationshipDevelopment;return {text:d.insight,time:d.time??e.time,meta:'关系转折',title:[CognitiveCore.relationshipPhases.find(p=>p.id===d.phase)?.label,CognitiveCore.relationshipDirections.find(p=>p.id===d.direction)?.label].filter(Boolean).join(' · '),details:(d.evidence??[]).map(p=>'原话：'+p.quote)}}),
@@ -155,7 +156,10 @@ function peerArchive(view,role,mask,records,summaries){
   ...(state.explicitSignals??[]).map(r=>({text:'“'+r.quote+'”',meta:'对方原话 · '+(({relationship:'关系表达',boundary:'边界',preference:'偏好',uncertainty:'待确认'})[r.kind]??''),...timing(r)})),
   ...(state.relationships??[]).filter(r=>r.eventId!==view.relationshipSeed?.id&&(r.eventId!==view.initialization?.id||!view.initialization?.id)).filter(r=>r.reason||r.text).map(r=>({text:voiceText(view,'relationship',r.eventId+':'+r.label,r.reason??r.text),original:voiceOriginal(view,'relationship',r.eventId+':'+r.label,r.reason??r.text),meta:'关系变化 · '+r.label,value:r.value,...timing(r)})),
   ...archiveMemoryRows([],summaries,timing,view)];
- return archiveList('我与 '+mask.name,rows,archiveFormatter(role.timeZone),{searchable:true,emptyText:'尚未形成有依据的相处记录。'});
+ return rows;
+}
+function peerArchive(view,role,mask,records,summaries){
+ return archiveList('我与 '+mask.name,peerArchiveRows(view,role,records,summaries),archiveFormatter(role.timeZone),{searchable:true,emptyText:'尚未形成有依据的相处记录。'});
 }
 function linkedPeerArchive(row,role){
  const rows=[...(row.otherProfile??[]).filter(r=>r.status!=='resolved').map(r=>({title:r.topic,text:r.text,meta:({reported:'对方自述',observed:'可观察表达',inferred:'暂时推测'})[r.kind],time:r.updatedAt??r.createdAt,details:[...(r.evidence??[]).map(e=>'原话：'+e.quote),...(r.revisions??[]).map(v=>'此前的认识：'+v.text)]})),
@@ -248,10 +252,10 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   const head=node('div',null,'beCogPickers');
   if(locked){head.className='beCogProfile';const identity=node('div',null,'beCogIdentity');identity.append(node('h1',role.name),node('small',view.state.updatedAt?'更新于 '+archiveFormatter(role.timeZone).full(view.state.updatedAt):'尚未形成新的认知'));const row=node('div',null,'beCogProfileRow');row.append(avatar(role),identity);const maskLine=node('div',null,'beCogMaskLine');maskLine.append(avatar(mask),node('span','当前聊天面具 · '+mask.name));head.append(row,maskLine)}else head.append(picker('角色',roles,role.id,id=>{selected.roleId=id;selected.module='';selected.peer=null;paint()}),picker('私密经历分支',masks,mask.id,id=>{selected.maskId=id;selected.peer=null;paint()}));
   const tabs=node('nav',null,'beCogTabs');tabs.setAttribute('aria-label','认知中枢视图');
-  if(selected.layer==='display'&&!['self','social','memory','timeline'].includes(selected.module))selected.module='self';
+  if(selected.layer==='display'&&!['self','social','growth','memory','timeline'].includes(selected.module))selected.module='self';
   if(selected.layer==='display'){
    tabs.classList.add('beCogReaderTabs');
-   for(const [key,label] of (locked?[['self','自我'],['social','社交'],['memory','全部记忆']]:[['self','自我'],['social','社交']])){
+   for(const [key,label] of (locked?[['self','自我'],['social','社交'],['growth','关系图谱'],['memory','全部记忆']]:[['self','自我'],['social','社交'],['growth','关系图谱']])){
     const tab=button(label,()=>navigate('display',key));tab.setAttribute('aria-pressed',String(selected.module===key||(key==='memory'&&selected.module==='timeline')));tabs.append(tab);
    }
    const tools=node('div',null,'beCogReaderTools');
@@ -266,6 +270,9 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    const hero=node('section',null,'beCogOverview');
    hero.append(node('h1',role.name),node('small',view.state.updatedAt?'最近更新 · '+archiveFormatter(role.timeZone).full(view.state.updatedAt):'尚未形成新的认知'));
    if(selected.module==='self'){root.replaceChildren(head,tabs,...(locked?[]:[hero]),selfArchive(view,role,records));return}
+   if(selected.module==='growth'){
+    root.replaceChildren(head,tabs,mountRelationshipGrowth(peerArchiveRows(view,role,records,summaries),{roleName:role.name,peerName:mask.name,formatTime:archiveFormatter(role.timeZone).full}),relationshipOverview(view,role,mask));return;
+   }
    if(selected.module==='memory'||selected.module==='timeline'){
     root.replaceChildren(head,tabs,...displaySections(selected.module,view,role,mask,records,summaries),button(selected.module==='memory'?'查看认知时间线':'查看全部记忆',()=>navigate('display',selected.module==='memory'?'timeline':'memory')));return;
    }
