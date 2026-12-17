@@ -785,6 +785,11 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
 
 // Tabler Icons by Paweł Kuna, MIT. See tabler-icons-LICENSE.txt.
 const tabler={
+ phone:'<path d="M5 4h4l2 5-3 2a14 14 0 0 0 5 5l2-3 5 2v4c0 1-1 2-2 2C9 20 4 15 3 6c0-1 1-2 2-2Z"/>',
+ browser:'<circle cx="12" cy="12" r="9"/><path d="m15 9-2 4-4 2 2-4 4-2Z"/>',
+ wallet:'<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 8V5l14-3v3m4 6h-6v5h6m-4-2h.01"/>',
+ maps:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/>',
+ mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/>',
  music:'<path d="M9 18V5l12-2v13M9 8l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="18" cy="16" rx="3" ry="2"/>',
  multiplayer:'<circle cx="12" cy="7" r="3"/><path d="M6 20v-2a6 6 0 0 1 12 0v2M3 8a3 3 0 0 0 1 6m17-6a3 3 0 0 1-1 6M2 20v-2a4 4 0 0 1 3-4m17 6v-2a4 4 0 0 0-3-4"/>',
  appstore:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M7 16 12 6l5 10M8.5 13h7"/>',
