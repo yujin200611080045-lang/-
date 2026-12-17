@@ -23,7 +23,7 @@ import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from 
 
 import {developmentRule,parseDevelopmentOps,evolveSelfDevelopment,developmentPlan,recallSelfDevelopment,developmentVerificationRule,parseDevelopmentChecks,applyDevelopmentChecks,eligibleSelfDevelopment} from './cognitive-self-development.mjs?v=4';
 import {relatedDevelopmentIds} from './cognitive-development-recall.mjs?v=2';
-import {createCognitionMemoryLinks,developmentFromMemory,memoryFromCognition} from './cognitive-memory-links.mjs?v=1';
+import {createCognitionMemoryLinks,developmentFromMemory,memoryFromCognition,pruneOrphanCognitionMemory} from './cognitive-memory-links.mjs?v=1';
 
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const text=(value,max=600)=>typeof value==='string'?value.trim().slice(0,max):'';
@@ -525,8 +525,7 @@ export const CognitiveContextBuilder={
    const development=recallSelfDevelopment(state,query,roleCue,memoryLink);
    // Share the existing single supplemental memory slot; no extra retrieval
    // calls or recursive expansion. Keep original direct/pinned memories.
-   const sourceMemory=memoryFromCognition(cognitiveLinks,state,development,recalled,query,roleCue);
-   if(sourceMemory)linkedCard={...memoryCard(sourceMemory.row,{summaryChars:180}),association:{type:'cognition-evidence',anchorId:sourceMemory.anchorId,module:sourceMemory.module,match:sourceMemory.match}};
+   let sourceMemory=null;
 
    const developmentLinks=relatedDevelopmentIds(development,state);
    const sections={
@@ -563,6 +562,8 @@ export const CognitiveContextBuilder={
      if(sections.behaviorHabits.length>3)sections.behaviorHabits.pop();
     }
    }
+   sourceMemory=memoryFromCognition(cognitiveLinks,state,development,recalled,query,roleCue,sections);
+   if(sourceMemory){if(linkedCard)sections.memory.pop();sections.memory.push({...memoryCard(sourceMemory.row,{summaryChars:180}),association:{type:'cognition-evidence',anchorId:sourceMemory.anchorId,module:sourceMemory.module,match:sourceMemory.match}});}
    const corrections=cognitiveCorrectionContext(branch,query,when,sections,{liveReply});
   if(corrections)sections.playerCorrections=corrections;
   const context={version:branch.version,asOf:when,...(clock?{clock}:{}),dimensionPolicy:1,dimensionRegistry:dimensionRegistry(current),previous:{updatedAt:state.updatedAt,eventId:prior?.eventId??branch.initialization?.id??null},
@@ -571,6 +572,7 @@ export const CognitiveContextBuilder={
   // Recent observations, explicit signals, pending events and core axes remain intact.
   const trimOrder=[sections.behaviorHabits,sections.behaviorFeedback,sections.selfReviews,sections.self,sections.personality.habits,sections.otherProfile,sections.beliefs,sections.relationships.profile,sections.subconscious,...(liveReply?[]:[sections.memory])];
   for(const group of trimOrder)while(group.length>1&&JSON.stringify(context).length>budget.contextChars)group.pop();
+  pruneOrphanCognitionMemory(context);
   const retainedChars=JSON.stringify(context).length;
   if(liveReply)context.liveRecallCue=roleCue;
   const candidates=liveReply?[]:experienceCandidates(state,pool,sections,query,memoryCandidates(ranked,[...recalled,...(sourceMemory?[sourceMemory.row]:linked?[linked.row]:[])].filter(r=>sections.memory.some(x=>x.id===r.memoryId)),branch.version+':'+query,branch,when,associations));
@@ -1023,7 +1025,8 @@ export function finalizeLiveCognitionBudget(context){
  if(context.roleFoundation?.data)for(const key of ['interests','values','personalGoals','personalNeeds','self','personality'])drop('foundation.'+key,context.roleFoundation.data[key],1);
  if(size()>limit&&context.aesthetic){const shared=context.aesthetic.sharedExperiences??[];context.aesthetic=shared.length?{sharedExperiences:shared}:undefined;omitted.push({key:'aestheticAggregates',count:1});}
  // Never erase current identity, boundaries, personal activity/plans or direct memories just to meet a soft character target.
- context.modules=(context.modules??[]).filter(k=>Array.isArray(context[k])?context[k].length:context[k]!==undefined);
+ pruneOrphanCognitionMemory(context);
+  context.modules=(context.modules??[]).filter(k=>Array.isArray(context[k])?context[k].length:context[k]!==undefined);
  const final=size();context.contextBudget={...budget,finalInitialChars:initial,finalRetainedChars:final,finalSoftLimitExceeded:final>limit,finalOmitted:omitted};
  return context;
 }
