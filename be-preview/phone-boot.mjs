@@ -26,7 +26,7 @@ import * as socialCognition from './phone-social-cognition.mjs?v=3';
 import {startSocialNotices} from './phone-social-notices.mjs?v=3';
 import * as offline from './phone-offline.mjs?v=36';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
-import {applyPageLayout} from './phone-page-layout.mjs?v=3';
+import {applyPageLayout} from './phone-page-layout.mjs?v=4';
 import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=23';
 import * as roleLife from './role-life.mjs?v=3';
 
@@ -47,10 +47,12 @@ import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=3';
 import { createPhoneWeather } from './phone-weather.mjs?v=04';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=12';
 
-import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=9';
+import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=10';
 
 import * as offstage from './phone-offstage.mjs?v=1';
 import * as loveCommission from './phone-love-commission.mjs?v=1';
+import * as linkedAccounts from './phone-linked-accounts.mjs?v=1';
+window.__beLinkedAccounts=linkedAccounts;
 window.__beLoveCommission=loveCommission;
 window.__beOffstage=offstage;
 window.__beHistoryIndex=createHistoryIndex();
@@ -454,6 +456,7 @@ try {
    if(scriptError)throw scriptError;
   }
  }finally{delete window.__beLoadedRaw;window.removeEventListener('error',onError)}
+ window.__beLinkedAccountId=String(user.id);
  window.__beRoleMessages=createRoleMessages({accountId:user.id,accept:window.__beAcceptRoleMessage,onOpen:window.__beOpenRoleMessage});
  window.__beRoleMessages.parse=roleMessageRequest;
  window.__beRoleMessages.wake();

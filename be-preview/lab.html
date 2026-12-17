@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.433</title><link rel="manifest" href="./role-message.webmanifest"><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.434</title><link rel="manifest" href="./role-message.webmanifest"><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -1502,7 +1502,7 @@ async function toggleTime(){const busy=experimentBusy();if(busy)return alert('�
 async function setRoleZone(){const busy=experimentBusy();if(busy)return alert('请等待：'+busy);const c=card(),core=window.__beCognitive.CognitiveCore,z=prompt('角色时区（例如 Asia/Shanghai、America/Los_Angeles；留空跟随设备）',c.timeZone||'');if(z===null)return;const value=z.trim(),valid=value?core.validRoleZone(value):'';if(value&&!valid)return alert('无效时区');const old=c.timeZone;c.timeZone=valid;try{await save();renderApp()}catch(e){if(old===undefined)delete c.timeZone;else c.timeZone=old;alert('时间设置保存失败：'+e.message)}}
 let presetBackToSettings=false;
 function beDeveloperMode(){return false}
-function openApp(v){if(v==='inspectphone'&&view!=='inspectphone')beInspectCommissionOpen=false;if((v==='cognitivehub'||v==='memorybucket')&&view!=='cognitivehub')beCognitiveSelection=null;if(v==='presets')window.__beModelTasks?.cancelAutomatic('正在编辑 API 预设',false,{legacyOnly:true});if(['research','researchdetail','dia','persona','corpus'].includes(v))v='cognitivehub';if(v==='chat'&&v!==view){beChatWindowKey='';beChatWindowLimit=60}if(v!==view)presetBackToSettings=v==='presets'&&view==='settings';if(v==='couplespace'&&view!=='couplespace'&&!coupleDirectEntry){coupleSelection=null;coupleSection='home'}if(v==='homestead')void window.__beRequestIslandMotion?.();cancelBubbleHold();chatSelection=null;if(chatQuote&&chatQuote.pair!==pair())chatQuote=null;if(v==='masks')maskEditorId=db.mid;if(v==='individual'){Object.assign(individualSelection,{root:null,cid:db.cid,mid:db.mid,tab:'identity',query:''});relationEditing=null}if(v==='cognition'){v='individual';Object.assign(individualSelection,{root:null,cid:db.cid,mid:db.mid,tab:'belief',query:''})}view=v;if(v==='chat')$('generationNotice').hidden=true;shell.style.display='block';document.querySelector('main').style.display='none';try{renderApp()}catch(e){window.__beApplyPageLayout(shell,'error');shell.innerHTML=header('页面错误')+'<p class="error">'+esc(e.name+': '+e.message)+'</p><p>请保留本地数据并反馈此错误。</p>'}}
+function openApp(v){if((v==='inspectphone'||v==='linkedphone')&&view!==v){beInspectCommissionOpen=false;beInspectThread=null}if((v==='cognitivehub'||v==='memorybucket')&&view!=='cognitivehub')beCognitiveSelection=null;if(v==='presets')window.__beModelTasks?.cancelAutomatic('正在编辑 API 预设',false,{legacyOnly:true});if(['research','researchdetail','dia','persona','corpus'].includes(v))v='cognitivehub';if(v==='chat'&&v!==view){beChatWindowKey='';beChatWindowLimit=60}if(v!==view)presetBackToSettings=v==='presets'&&view==='settings';if(v==='couplespace'&&view!=='couplespace'&&!coupleDirectEntry){coupleSelection=null;coupleSection='home'}if(v==='homestead')void window.__beRequestIslandMotion?.();cancelBubbleHold();chatSelection=null;if(chatQuote&&chatQuote.pair!==pair())chatQuote=null;if(v==='masks')maskEditorId=db.mid;if(v==='individual'){Object.assign(individualSelection,{root:null,cid:db.cid,mid:db.mid,tab:'identity',query:''});relationEditing=null}if(v==='cognition'){v='individual';Object.assign(individualSelection,{root:null,cid:db.cid,mid:db.mid,tab:'belief',query:''})}view=v;if(v==='chat')$('generationNotice').hidden=true;shell.style.display='block';document.querySelector('main').style.display='none';try{renderApp()}catch(e){window.__beApplyPageLayout(shell,'error');shell.innerHTML=header('页面错误')+'<p class="error">'+esc(e.name+': '+e.message)+'</p><p>请保留本地数据并反馈此错误。</p>'}}
 function header(name){if(view==='presets'&&presetBackToSettings)return '<div class="bar"><button onclick="openApp(\'settings\')">‹ 设置</button><span>'+name+'</span><span></span></div>';const settings=view==='usage';return '<div class="bar"><button onclick="openApp(\''+(settings?'settings':'home')+'\')">‹ '+(settings?'设置':'桌面')+'</button><span>'+name+'</span><span></span></div>'}
 
 const diaDefaults={enabled:false,persona:true,belief:false,fact:false,meaning:false,manualFact:false,manualBelief:false,reaction:false,format:'json',trace:true,factText:'',beliefText:'',reactionText:''};
@@ -2063,7 +2063,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.433',
+      '导航栏位置检测 · V0.10.1.434',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -2978,6 +2978,7 @@ function walletPage(){
  }).join(''):'<p class="meempty">暂无往来记录</p>'));
 }
 function socialPage(){const m=mask(),label=socialTabs.find(([k])=>k===socialTab)?.[1]||'消息';let body='';if(socialTab==='messages'||socialTab==='contacts')body='<div class="socialsearch"><input type="search" aria-label="搜索" placeholder="搜索" value="'+esc(socialQuery)+'" oninput="socialSearch(this.value)"></div><div id="socialRows"'+(socialTab==='messages'?' class="socialmessage-list"':'')+'>'+socialRows()+'</div>';else if(socialTab==='moments')body=momentsCover(m)+'<div class="beMomentsContent">'+beMixedMomentsFeed(m)+'</div>';else body=mePageBody();shell.innerHTML='<div class="socialpage'+(socialTab==='messages'?'':' social-under-dock')+'" data-tab="'+esc(socialTab)+'">'+(['me','moments'].includes(socialTab)?'':'<header class="socialhead">'+(socialTab==='messages'?'<button onclick="openApp(\'home\')" aria-label="返回桌面">‹</button>':'<span aria-hidden="true"></span>')+'<strong>'+label+'</strong>'+(socialTab==='contacts'?'<button onclick="beContactPlus()" aria-label="添加联系人或群聊">＋</button>':'<span></span>')+'</header>')+'<div class="socialbody">'+body+'</div><nav class="socialnav" aria-label="聊天导航">'+socialTabs.map(([k,t,i])=>'<button aria-current="'+(socialTab===k?'page':'false')+'" onclick="socialChoose(\''+k+'\')">'+window.__beDesktop.tablerSvg(i)+'<span>'+t+'</span></button>').join('')+'</nav></div>';positionSocialDock();
+ if(socialTab==='messages')beLinkedMountSwitcher();
  if(socialTab==='me'){
   const image=beWallpaperImage(beWallpaperTarget('me'));
   beApplyFullWallpaper(shell.querySelector('.socialpage'),image,'me');positionMeCard();
@@ -4562,16 +4563,18 @@ function beNotebookPage(index=null){
 }
 
 let beInspectThread=null,beInspectScopeKey=null,beInspectCommissionOpen=false;
-function beInspectPhonePage(){
- const c=card(),m=mask(),scope=beCognitiveScope(c,m),core=window.__beCognitive.CognitiveCore,threads=core.phoneSocialThreads(db.cognitiveHub,scope),key=scope.branchId;
+function beInspectPhonePage(linked=false){
+ const target=linked?beLinkedPhoneScope():null;if(linked&&!target){beLinkedTarget=null;openApp('social');return}
+ const c=target?.c??card(),m=target?.m??mask(),scope=beCognitiveScope(c,m),core=window.__beCognitive.CognitiveCore,threads=core.phoneSocialThreads(db.cognitiveHub,scope),key=scope.branchId;
  if(beInspectScopeKey!==key){beInspectScopeKey=key;beInspectThread=null;beInspectCommissionOpen=false}
  const current=beInspectThread==='peer'?{name:m.name,messages:historyFor(c,m).filter(item=>['assistant','user'].includes(item.role)&&item.action!=='silent'&&item.content).slice(-60).map(item=>({sender:item.role==='assistant'?'role':'contact',text:chatMessageParts(item).join('\n')||item.content,time:item.time}))}:threads.find(t=>t.personId===beInspectThread);
  const contact=(id,name,preview,time)=>'<button class="beInspectContact" data-person="'+esc(id)+'"><span class="beInspectAvatar">'+esc(name.slice(0,1))+'</span><span class="beInspectContactText"><strong>'+esc(name)+'</strong><small>'+esc(preview||'暂无消息')+'</small></span><small>'+esc(time?localTime(time):'')+'</small></button>';
  const own=historyFor(c,m).filter(x=>x.content&&x.action!=='silent').at(-1);
- shell.innerHTML=header('查手机')+'<section class="beNotebook beInspectPhone"><h1>'+esc(c.name)+'的手机</h1>'+(current?'<button id="beInspectBack" type="button">‹ 联系人</button><h2>'+esc(current.name)+'</h2><div class="beInspectMessages">'+current.messages.slice(-100).map(item=>'<article class="beInspectBubble '+(item.sender==='role'?'out':'in')+'"><time>'+esc(localTime(item.time))+'</time><p>'+esc(item.text)+'</p></article>').join('')+'</div>':'<div class="beInspectHeader"><h2>消息</h2><button id="beInspectGenerate" type="button">生成新消息</button></div><div class="beInspectContacts">'+contact('peer',m.name,own?.content,own?.time)+threads.map(t=>contact(t.personId,t.name,t.messages.at(-1)?.text,t.lastAt)).join('')+'</div>'+(threads.length?'':'<p class="meta">尚无其他联系人消息。生成后，内容将同步至角色的人际关系与人物档案。</p>')+'<p id="beInspectStatus" class="meta" role="status"></p>')+'</section>';
+ shell.innerHTML=(linked?'<div class="bar"><button onclick="beLinkedReturn()">‹ 切回我的账号</button><span>关联账号</span><span></span></div>':header('查手机'))+'<section class="beNotebook beInspectPhone"><h1>'+esc(c.name)+'的手机</h1>'+(current?'<button id="beInspectBack" type="button">‹ 联系人</button><h2>'+esc(current.name)+'</h2><div class="beInspectMessages">'+current.messages.slice(-100).map(item=>'<article class="beInspectBubble '+(item.sender==='role'?'out':'in')+'"><time>'+esc(localTime(item.time))+'</time><p>'+esc(item.text)+'</p></article>').join('')+'</div>':'<div class="beInspectHeader"><h2>消息</h2><button id="beInspectGenerate" type="button">生成新消息</button></div><div class="beInspectContacts">'+contact('peer',m.name,own?.content,own?.time)+threads.map(t=>contact(t.personId,t.name,t.messages.at(-1)?.text,t.lastAt)).join('')+'</div>'+(threads.length?'':'<p class="meta">尚无其他联系人消息。生成后，内容将同步至角色的人际关系与人物档案。</p>')+'<p id="beInspectStatus" class="meta" role="status"></p>')+'</section>';
  const archive=beCommissionArchive(c,m),section=shell.querySelector('.beInspectPhone');
+ if(linked){const label=document.createElement('p');label.className='meta';label.textContent='已登录 '+c.name+' 的虚构消息账号 · 只读';section.prepend(label);$('beInspectGenerate')?.remove()}
  if(beInspectCommissionOpen&&archive.length){
-  const back=document.createElement('button');back.type='button';back.textContent='‹ 角色手机';back.onclick=()=>{beInspectCommissionOpen=false;beInspectPhonePage()};
+  const back=document.createElement('button');back.type='button';back.textContent='‹ 角色手机';back.onclick=()=>{beInspectCommissionOpen=false;beInspectPhonePage(linked)};
   const content=document.createElement('div');content.className='beCommissionArchive';window.__beLoveCommission.mountCommissionArchive(content,archive);section.replaceChildren(back,content);return;
  }
  beInspectCommissionOpen=false;
@@ -4581,11 +4584,11 @@ function beInspectPhonePage(){
   const icon=document.createElement('span');icon.className='beInspectAvatar';icon.textContent='♡';
   const label=document.createElement('span');label.className='beInspectContactText';
   const title=document.createElement('strong');title.textContent='恋爱委托所';const sub=document.createElement('small');sub.textContent=archive.length?'查看已揭晓的委托':'私人应用 · 已锁定';label.append(title,sub);
-  entry.append(icon,label);entry.onclick=()=>{if(!beCommissionArchive(c,m).length)return;beInspectCommissionOpen=true;beInspectPhonePage()};
+  entry.append(icon,label);entry.onclick=()=>{if(!beCommissionArchive(c,m).length)return;beInspectCommissionOpen=true;beInspectPhonePage(linked)};
   section.querySelector('.beInspectHeader')?.before(entry);
  }
- shell.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>{beInspectThread=b.dataset.person;beInspectPhonePage()});
- if($('beInspectBack'))$('beInspectBack').onclick=()=>{beInspectThread=null;beInspectPhonePage()};
+ shell.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>{beInspectThread=b.dataset.person;beInspectPhonePage(linked)});
+ if($('beInspectBack'))$('beInspectBack').onclick=()=>{beInspectThread=null;beInspectPhonePage(linked)};
  if($('beInspectGenerate'))$('beInspectGenerate').onclick=()=>beGenerateInspectMessages(c,m);
 }
 async function beGenerateInspectMessages(c,m){
@@ -4601,6 +4604,7 @@ async function beGenerateInspectMessages(c,m){
   if(metrics.finishReason==='length')throw Error('消息生成输出被截断');
   if(db.cards.find(r=>r.id===c.id)?.prompt!==persona||!db.masks.some(r=>r.id===m.id))throw Error('角色设定或面具已改变，请重新生成');
   await beSaveCognitiveHub(core.recordPhoneSocial(db.cognitiveHub,scope,{id:uid(),time,raw,rolePersona:persona,roleName:c.name,maskName:m.name}));
+  beLinkedScan();
   finishGeneration('ok');if(active()){beInspectThread=null;beInspectPhonePage();status('新消息已保存，并同步到认知中枢。')}
  }catch(e){finishGeneration('failed',e.message);status('生成未完成：'+e.message+'。原有记录保留。')}
  finally{pending=false;if(active()&&$('beInspectGenerate'))$('beInspectGenerate').disabled=false}
@@ -5916,6 +5920,7 @@ function beReflectionTick(){
  if(document.hidden||!window.__beCognitive)return;
  beRunDueReflections();
  beCommissionTick();
+ beLinkedScan();beLinkedPhoneTick();
  // Legacy repair operations still have global transaction requirements; they
  // are independent of the scoped reflection lane and never gate its dispatch.
  if(beOfflineRecoveryRunning||beOfflineSceneRunning||beOfflineEndRunning||experimentBusy({allowPrivateChats:true,ignoreManualReflection:true,ignoreStorage:true})||window.__beModelBackgroundReady?.(false,true)===false)return;
@@ -6085,9 +6090,11 @@ function couplePrompt(c,m){
  const core='\n【情侣空间操作】当前聊天双方的空间状态：'+state+'。这是双方的共享收藏空间，不代表必须发展恋爱关系。根据自身意愿和实际关系主动决定是否邀请、回应或暂不操作。仅在真实想发出邀请时，在 reply 末尾单独一行写 [[COUPLE_INVITE]]；若对方的邀请仍待回应，明确同意写 [[COUPLE_ACCEPT]]，明确拒绝写 [[COUPLE_DECLINE]]，不确定则不写。若你自己发出的邀请想撤回可写 [[COUPLE_CANCEL]]。每轮最多一个操作标记，不要把标记当聊天文字，不要模仿历史标记；已开通时不要再邀请。正常回复仍遵循原有 JSON 格式。';
  if(s?.status!=='active')return core;
  const extra=window.__beCoupleSpace;
- return core+'\n【我们空间的餐桌】'+window.__beCoupleMeals.mealChatContext(s.mealBook,coupleDay())+' 当对方让你去情侣空间分享饭菜，理解是实际使用这个功能，而不是只口头答应。你也可以因自己想分享而主动使用。如果确实愿意现在分享，在正常 reply 末尾单独加一行 [[MEAL_SHARE:{"share":true,"caption":"你对这道餐食的自然感受","imagePrompt":"具体餐食及随手拍环境","food":"餐食名称","impression":{"kind":"loved 或 disliked","food":"实际印象深刻的餐食","detail":"自然的感受或原因"}}]]，系统会将留言保存到你们的餐桌并尝试生成照片。food 与 impression 为可选；只有自己确实特别好吃或难吃的经历才附 impression，普通分享省略。餐食应与自己的已知经历、口味和当下情境相符，不虚报已经发出的照片；没吃、没有想分享的东西、不愿意时可以自然回应而不加标记。不要为积分分享；同一道食物可以再次分享不同感受，不要把过去的记录当成现在正在发生的事；共享记录是曾经实际发布的内容，能在聊天里自然回忆，并不等于此刻仍在吃饭或做同一件事。其他情况下不要输出该标记。'+(extra?'\n【空间其他操作】'+extra.actionGuide+' 如果想实际操作，在 reply 末尾单独一行写 [[COUPLE_ACTION:{"type":"post","caption":"实际想分享的话","imagePrompt":"可选的具体照片描述"}]]（根据操作类型替换字段）。与 MEAL_SHARE 互斥，每轮只允许一个操作，不要仅口头承诺已编辑或上传。当前共享记录与可用 ID：'+extra.roleContext(s)+extra.petActionGuide(s):'');
+ return core+beLinkedRolePrompt(c,m)+'\n【我们空间的餐桌】'+window.__beCoupleMeals.mealChatContext(s.mealBook,coupleDay())+' 当对方让你去情侣空间分享饭菜，理解是实际使用这个功能，而不是只口头答应。你也可以因自己想分享而主动使用。如果确实愿意现在分享，在正常 reply 末尾单独加一行 [[MEAL_SHARE:{"share":true,"caption":"你对这道餐食的自然感受","imagePrompt":"具体餐食及随手拍环境","food":"餐食名称","impression":{"kind":"loved 或 disliked","food":"实际印象深刻的餐食","detail":"自然的感受或原因"}}]]，系统会将留言保存到你们的餐桌并尝试生成照片。food 与 impression 为可选；只有自己确实特别好吃或难吃的经历才附 impression，普通分享省略。餐食应与自己的已知经历、口味和当下情境相符，不虚报已经发出的照片；没吃、没有想分享的东西、不愿意时可以自然回应而不加标记。不要为积分分享；同一道食物可以再次分享不同感受，不要把过去的记录当成现在正在发生的事；共享记录是曾经实际发布的内容，能在聊天里自然回忆，并不等于此刻仍在吃饭或做同一件事。其他情况下不要输出该标记。'+(extra?'\n【空间其他操作】'+extra.actionGuide+' 如果想实际操作，在 reply 末尾单独一行写 [[COUPLE_ACTION:{"type":"post","caption":"实际想分享的话","imagePrompt":"可选的具体照片描述"}]]（根据操作类型替换字段）。与 MEAL_SHARE 互斥，每轮只允许一个操作，不要仅口头承诺已编辑或上传。当前共享记录与可用 ID：'+extra.roleContext(s)+extra.petActionGuide(s):'');
 }
 function coupleParseReply(reply,c,m,time,allow=true){
+ const link=window.__beLinkedAccounts.parseLinkedAction(reply,coupleState(c,m),allow);reply=link.content;
+ if(link.action&&!/\[\[(?:COUPLE_|MEAL_SHARE)/.test(reply))return {content:reply||({accept:'[接受账号关联]',decline:'[拒绝账号关联]',revoke:'[解除账号关联]',open:'[切换至对方账号]',close:'[切回自己的账号]'}[link.action]),linkedAction:link};
  const old=coupleState(c,m),space=window.__beCoupleSpace?.parseSpaceAction(reply,allow&&old?.status==='active')||{content:String(reply),count:0},parsed=window.__beCoupleMeals?.parseMealShareAction(space.content,allow&&old?.status==='active'&&!space.count)||{content:space.content};
  const hits=[...String(parsed.content).matchAll(/\[\[COUPLE_(INVITE|ACCEPT|DECLINE|CANCEL)\]\]/g)],clean=String(parsed.content).replace(/\[\[COUPLE_(INVITE|ACCEPT|DECLINE|CANCEL)\]\]/g,'').trim();
  if(space.action&&!hits.length&&!/\[\[MEAL_SHARE/.test(String(reply)))return {content:clean||'…',spaceAction:space.action};
@@ -6410,6 +6417,7 @@ const coupleParent={meals:'life',pets:'life',daily:'memories',rewards:'collectio
 function coupleIsSettings(section){return section==='settings'||section==='appearance'||section.startsWith('settings-')}
 function coupleSettingsBody(active,s){
  const features=[['空间美化','背景、透明度与模糊','appearance'],...(active?[
+  ['情侣账号互通','关联虚构手机、切换账号与消息提醒','settings-linked'],
   ['纪念日与生日','修改恋爱日期、生日与特别的日子','settings-dates'],
   ['礼物管理','添加、编辑或移除收藏','settings-gifts'],
   ['回忆管理','移除分享或补生成照片','settings-daily'],
@@ -6441,7 +6449,7 @@ function coupleFeatureRows(rows){
 // Each feature has one owning category. Existing routes and all stored records stay intact.
 function coupleCategoryBody(section,dates){
  if(section==='life')return coupleFeatureRows([['两个人的餐桌','饭菜分享 · 食物手账与照片墙','meals'],['领养宠物','一起养育和照顾宠物','pets'],['生活清单','购物、家务与共同待办']]);
- if(section==='intimacy')return coupleFeatureRows([['双向信箱','互写信件、悄悄话与心事'],['情侣问答','通过问答与默契测试了解彼此'],['情侣小游戏','一起玩有互动性的游戏']]);
+ if(section==='intimacy')return coupleFeatureRows([['情侣账号互通','互相查看虚构手机，接收关联消息','settings-linked'],['双向信箱','互写信件、悄悄话与心事'],['情侣问答','通过问答与默契测试了解彼此'],['情侣小游戏','一起玩有互动性的游戏']]);
  if(section==='memories')return coupleFeatureRows([['照片与回忆','保存共同片段、文字和照片','daily'],['旅行冰箱贴','收藏一起去过的地方与旅行票根']]);
  if(section==='future')return dates+coupleFeatureRows([['愿望清单','记录想一起实现的愿望'],['共同计划','共享日历、旅行与约会安排']]);
  if(section==='collection')return coupleFeatureRows([['积分与成就','累计积分与解锁记录','rewards'],['礼物收藏','彼此赠送的礼物与专属纪念物','gifts']]);
@@ -6497,7 +6505,7 @@ function coupleHomeShowcase(c,m,s){
  const gifts=coupleGiftRows(s).slice(0,4);
  const api=window.__beCoupleMeals,unlocked=(api?.mealAchievements||[]).filter(([key])=>s.mealBook?.unlocks?.[key]);
  const photos=(window.__beCoupleSpace?.posts?.(s)||[]).filter(x=>coupleDisplayPhoto(x.photo)).slice(-3).reverse();
- return '<div class="beCoupleShowcase"><section class="beCoupleDisplayGroup"><h2>值得纪念的日子</h2><div class="beCoupleDisplayDates">'+(dateMarkup||'<p class="beCoupleEmptyShowcase">还没有设置纪念日。</p>')+'</div></section><section class="beCoupleDisplayGroup"><h2>礼物展示</h2><div class="beCoupleGiftGrid">'+(gifts.length?coupleGiftCards(gifts,c,m):'<p class="beCoupleEmptyShowcase">等你们收藏第一件礼物。</p>')+'</div></section>'+(unlocked.length?'<section class="beCoupleDisplayGroup"><h2>共同成就</h2><div class="beCoupleDisplayMedals">'+unlocked.map(([key,name])=>'<article><span aria-hidden="true">✧</span><small>'+esc(name)+'</small></article>').join('')+'</div></section>':'')+(photos.length?'<section class="beCoupleDisplayGroup"><h2>最近的回忆</h2><div class="beCoupleDisplayPhotos">'+photos.map(r=>'<img loading="lazy" src="'+r.photo+'" alt="'+esc(String(r.caption||'共同回忆').slice(0,80))+'">').join('')+'</div></section>':'')+'</div>';
+ return '<div class="beCoupleShowcase">'+coupleFeatureRows([['情侣账号互通',beLinkedStatus(s),'settings-linked']])+'<section class="beCoupleDisplayGroup"><h2>值得纪念的日子</h2><div class="beCoupleDisplayDates">'+(dateMarkup||'<p class="beCoupleEmptyShowcase">还没有设置纪念日。</p>')+'</div></section><section class="beCoupleDisplayGroup"><h2>礼物展示</h2><div class="beCoupleGiftGrid">'+(gifts.length?coupleGiftCards(gifts,c,m):'<p class="beCoupleEmptyShowcase">等你们收藏第一件礼物。</p>')+'</div></section>'+(unlocked.length?'<section class="beCoupleDisplayGroup"><h2>共同成就</h2><div class="beCoupleDisplayMedals">'+unlocked.map(([key,name])=>'<article><span aria-hidden="true">✧</span><small>'+esc(name)+'</small></article>').join('')+'</div></section>':'')+(photos.length?'<section class="beCoupleDisplayGroup"><h2>最近的回忆</h2><div class="beCoupleDisplayPhotos">'+photos.map(r=>'<img loading="lazy" src="'+r.photo+'" alt="'+esc(String(r.caption||'共同回忆').slice(0,80))+'">').join('')+'</div></section>':'')+'</div>';
 }
 function beCouplePage(){
  if(!coupleSelection||!db.cards.some(x=>x.id===coupleSelection.cid)||coupleSelection.mid!==mask().id){coupleSelection=null;beCoupleChooser();return}
@@ -6511,7 +6519,7 @@ function beCouplePage(){
  (editDates?'<details><summary>编辑恋爱日与生日</summary><form id="coupleDetails"><label>恋爱纪念日<input type="date" name="start" required value="'+esc(s.startDate)+'"></label><label>角色生日<input type="date" name="roleBirthday" value="'+esc(s.birthdays?.role||'')+'"></label><label>面具生日<input type="date" name="maskBirthday" value="'+esc(s.birthdays?.mask||'')+'"></label><button type="submit">保存</button></form></details><details><summary>添加特别的日子</summary><form id="coupleDateForm"><label>名称<input name="title" required maxlength="60"></label><label>日期<input name="date" type="date" required></label><label><input type="checkbox" name="yearly" checked style="width:auto"> 每年纪念</label><button type="submit">添加</button></form></details>':'')+'</div>': '';
  const hero='<div class="beCoupleHero"><small>OUR PRIVATE SPACE</small><div class="beCoupleAvatars">'+avatarMarkup(c)+'<span>♡</span>'+avatarMarkup(m)+'</div><h2>'+esc(c.name)+' & '+esc(m.name)+'</h2>'+(active?'<p>在一起的第</p><strong class="beCoupleDays">'+coupleDays(s.startDate)+'</strong><p>天</p>':'<p>'+esc(s?coupleLabels[s.status]:'尚未开通情侣空间')+'</p>')+'</div>';
  const settingsRoute=coupleIsSettings(coupleSection);
- const body=coupleSection==='settings'?coupleSettingsBody(active,s):coupleSection==='appearance'?'<h2 class="beCoupleCategoryTitle">空间美化</h2>':active&&editDates?'<h2 class="beCoupleCategoryTitle">纪念日设置</h2>'+dates:active&&coupleSection==='settings-gifts'?coupleGiftPage(s,c,m,true):active&&coupleSection==='settings-daily'?'<div id="coupleExtra"></div>':active&&coupleSection==='settings-meals'?'<div id="coupleMealWall" class="beMealWall"></div>':active&&coupleSection==='settings-pets'?'<article class="bePetPage" id="couplePets"></article>':!active?'<div class="beCouplePanel"><h2>属于两个人的空间</h2><p>从聊天发送邀请，双方确认后即可建立共同纪念册。</p>'+(s?.status==='pending'?(s.inviter==='assistant'?'<div class="beCoupleInviteActions"><button onclick="couplePageAction(\'accept\')">接受邀请</button><button onclick="couplePageAction(\'decline\')">拒绝邀请</button></div>':'<button onclick="couplePageAction(\'cancel\')">撤回邀请</button>'):'')+'<button onclick="coupleGoChat()">去聊天 '+(s?.status==='pending'?'查看邀请':'发送邀请')+' ›</button></div>':active&&coupleSection==='pets'?'<article class="bePetPage" id="couplePets"></article>':active&&coupleSection==='gifts'?coupleGiftPage(s,c,m):active&&coupleSection==='meals'?'<div id="coupleMealWall" class="beMealWall"></div>':active&&coupleSection==='rewards'?'<div class="beMealWall beMealRewardsPage">'+window.__beCoupleMeals.mealRewardsMarkup(s.mealBook,window.__beCoupleMeals.mealWallet(db.coupleSpaces),coupleDay())+'</div>':active&&['daily','activity'].includes(coupleSection)?'<div id="coupleExtra"></div>':isCategory?'<h2 class="beCoupleCategoryTitle">'+category[1]+'</h2>'+coupleCategoryBody(coupleSection,dates):hero+'<div id="coupleHomeDisplay">'+coupleHomeShowcase(c,m,s)+'</div>';
+ const body=coupleSection==='settings'?coupleSettingsBody(active,s):active&&coupleSection==='settings-linked'?beLinkedSettingsMarkup(c,m,s):coupleSection==='appearance'?'<h2 class="beCoupleCategoryTitle">空间美化</h2>':active&&editDates?'<h2 class="beCoupleCategoryTitle">纪念日设置</h2>'+dates:active&&coupleSection==='settings-gifts'?coupleGiftPage(s,c,m,true):active&&coupleSection==='settings-daily'?'<div id="coupleExtra"></div>':active&&coupleSection==='settings-meals'?'<div id="coupleMealWall" class="beMealWall"></div>':active&&coupleSection==='settings-pets'?'<article class="bePetPage" id="couplePets"></article>':!active?'<div class="beCouplePanel"><h2>属于两个人的空间</h2><p>从聊天发送邀请，双方确认后即可建立共同纪念册。</p>'+(s?.status==='pending'?(s.inviter==='assistant'?'<div class="beCoupleInviteActions"><button onclick="couplePageAction(\'accept\')">接受邀请</button><button onclick="couplePageAction(\'decline\')">拒绝邀请</button></div>':'<button onclick="couplePageAction(\'cancel\')">撤回邀请</button>'):'')+'<button onclick="coupleGoChat()">去聊天 '+(s?.status==='pending'?'查看邀请':'发送邀请')+' ›</button></div>':active&&coupleSection==='pets'?'<article class="bePetPage" id="couplePets"></article>':active&&coupleSection==='gifts'?coupleGiftPage(s,c,m):active&&coupleSection==='meals'?'<div id="coupleMealWall" class="beMealWall"></div>':active&&coupleSection==='rewards'?'<div class="beMealWall beMealRewardsPage">'+window.__beCoupleMeals.mealRewardsMarkup(s.mealBook,window.__beCoupleMeals.mealWallet(db.coupleSpaces),coupleDay())+'</div>':active&&['daily','activity'].includes(coupleSection)?'<div id="coupleExtra"></div>':isCategory?'<h2 class="beCoupleCategoryTitle">'+category[1]+'</h2>'+coupleCategoryBody(coupleSection,dates):hero+'<div id="coupleHomeDisplay">'+coupleHomeShowcase(c,m,s)+'</div>';
  const appearanceUI=coupleSection==='appearance'?'<details class="beCoupleAppearance" open><summary>背景设置</summary>'+beBackgroundChoices('data-couple-tone',beSolidTone((db.coupleAppearance||{})[pair(c,m)]?.image)||(!(db.coupleAppearance||{})[pair(c,m)]?.image?beDefaultBackground():''))+'<label>更换背景<input type="file" accept="image/png,image/jpeg,image/webp" onchange="coupleWallpaper(this)" hidden></label><label>背景透明度<input type="range" min="0" max="100" id="coupleAlpha"></label><label>背景模糊<input type="range" min="0" max="20" id="coupleBlur"></label><button id="coupleReset">恢复默认背景</button></details>':'';
  const settingsBack=settingsRoute?'<button type="button" class="beCoupleSettingsBack" data-couple-link="'+(coupleSection==='settings'?'home':'settings')+'">‹ '+(coupleSection==='settings'?'空间首页':'设置')+'</button>':'';
  const pendingSettings=!active&&!settingsRoute?'<button type="button" data-couple-link="settings" class="beCoupleSettingsBack">设置 ›</button>':'';
@@ -6646,10 +6654,10 @@ function renderBeSettings(){
  const service=window.__beImageService,c=service?.getConfig()||{},p=preset();
  const icons={text:'<path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-6 5 7"/>',account:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',storage:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18m-13 3h1"/>',update:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>'};
  const row=(icon,title,detail,action)=>'<button class="beSettingsRow" onclick="'+action+'"><span class="beSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[icon]+'</svg></span><span class="beSettingsText"><strong>'+title+'</strong><small>'+esc(detail)+'</small></span><span class="beSettingsArrow">›</span></button>';
- shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>外观</h2><div class="beSettingsGroup">'+row('image','默认背景',beDefaultBackground()==='white'?'纯白':'纯黑','beDefaultBackgroundSettings()')+'</div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('text','模型并行任务','自动并行 · 无应用数量上限','beModelParallelismSettings()')+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+row('image','视频生成接口',window.__beVideoService?.ready()?'已启用 · '+window.__beVideoService.getConfig().model:'未启用',"openApp('video-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+(window.__beRoleMessages?row('account','后台消息','静音循环、个人后端与系统通知','beRoleMessageSettings()'):'')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.433</p></section>';
+ shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>外观</h2><div class="beSettingsGroup">'+row('image','默认背景',beDefaultBackground()==='white'?'纯白':'纯黑','beDefaultBackgroundSettings()')+'</div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('text','模型并行任务','自动并行 · 无应用数量上限','beModelParallelismSettings()')+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+row('image','视频生成接口',window.__beVideoService?.ready()?'已启用 · '+window.__beVideoService.getConfig().model:'未启用',"openApp('video-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+(window.__beRoleMessages?row('account','后台消息','静音循环、个人后端与系统通知','beRoleMessageSettings()'):'')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.434</p></section>';
  window.checkBeUpdate?.();
 }
-function renderApp(){window.__beChatImageSources.dispose();beClearWallpaper(document.documentElement);beSetBackgroundTone();if(view!=='home'){beDesktopDrag?.dispose();beDesktopDrag=undefined;beLyricWidgetController?.dispose();beLyricWidgetController=undefined}if(view!=='chat'){beChatMemoPage=null;beChatRowMemo.clear()}if(view!=='home'){clearTimeout(beHomeClockTimer);beHomeClockTimer=0;window.__beWeather?.unmountAll()}beWindObserver?.disconnect();beWindObserver=undefined;paintGeneration();window.__beApplyPageLayout(shell,view);if(view!=='multiplayer')beMultiplayer?.unmount();if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
+function renderApp(){window.__beChatImageSources.dispose();beClearWallpaper(document.documentElement);beSetBackgroundTone();if(view!=='home'){beDesktopDrag?.dispose();beDesktopDrag=undefined;beLyricWidgetController?.dispose();beLyricWidgetController=undefined}if(view!=='chat'){beChatMemoPage=null;beChatRowMemo.clear()}if(view!=='home'){clearTimeout(beHomeClockTimer);beHomeClockTimer=0;window.__beWeather?.unmountAll()}beWindObserver?.disconnect();beWindObserver=undefined;paintGeneration();window.__beApplyPageLayout(shell,view);if(view!=='multiplayer')beMultiplayer?.unmount();if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beInspectPhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
 if(view==='image-settings'){window.__beMountImageSettings(shell,window.__beImageService,{back:()=>openApp('settings')});return}
 if(view==='video-settings'){window.__beMountVideoSettings(shell,window.__beVideoService,{back:()=>openApp('settings')});return}
@@ -6786,8 +6794,8 @@ window.__beInitiative={
   const cognition={...window.__beCoupleMeals.mealCognitiveContext(context),unresolved:context.unresolved,otherProfile:context.otherProfile,explicitSignals:context.explicitSignals,subconscious:context.subconscious};
   const timeline=beOnlineExperienceContext(c,m,query,when,recent,history,history);
   const messages=[{role:'system',content:'你是'+c.name+'。此刻没有收到新消息。根据自己的人格、情绪、动机、与对方的实际关系、未完的事和生活安排，自主决定此刻是否想发起私聊，以及过多久才想再次考虑。按角色所在地时间生活，区分真实经历、自己的推测与尚未确认的印象，睡觉或忙碌可以等到有空，尊重对方的休息和不愿被打扰的表达。没有想说的可以沉默很久。历史仅作背景，不重复回复，不催促，不把猜想当事实，不虚构共同经历，不重复定时提醒。若想联系，用自己平常的口吻直接发一条具体自然的聊天消息，不写动作、分析或系统说明。仅输出 JSON，action 为 send 或 wait，message 仅 send 时填写，nextMinutes 是距离下次考虑的分钟数，15 到 10080，结合你下一件事结束的时间自己选择。下次考虑不等于一定发消息。'+'\n\n'+window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name??'',persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after})},
-   {role:'user',content:JSON.stringify({other:publicChatIdentity(c,m),clock:timeContext(c,m,when,history,clock),timeline,cognition,recent})}];
-  const fingerprint=()=>JSON.stringify(historyFor(c,m).slice(-12).map(x=>[x.id,x.time,x.content]));
+   {role:'user',content:JSON.stringify({other:publicChatIdentity(c,m),clock:timeContext(c,m,when,history,clock),timeline,cognition,recent,linkedAccount:beLinkedRolePrompt(c,m,false)||undefined})}];
+  const fingerprint=()=>JSON.stringify([historyFor(c,m).slice(-12).map(x=>[x.id,x.time,x.content]),window.__beLinkedAccounts.linkedState(coupleState(c,m)),beLinkedRolePrompt(c,m,false)]);
   const saved=fingerprint(),metrics={};
   return {recent,request:async signal=>{
    const raw=await request(p,messages,'role-initiative',beCognitiveExperiment(scope),null,{metrics,signal,silent:true,automatic:true,allowHidden:true,taskScope:'initiative:'+scope.branchId});
@@ -6933,6 +6941,121 @@ async function beCommissionRun(c,m){
   });
  }finally{beCommissionActive.delete(key)}
 }
+let beLinkedTarget=null;
+const beLinkedRunning=new Set(),beLinkedDue=new Map(),beLinkedSeen=new Map();
+function beLinkedStatus(s){
+ const r=window.__beLinkedAccounts.linkedState(s);
+ return r?.status==='active'?'已关联 · 可切换账号':r?.status==='pending'?'等待角色确认':r?.status==='declined'?'角色未同意关联':'尚未关联';
+}
+function beLinkedPairs(){
+ return beOffstagePairs().flatMap(p=>{
+  const c=db.cards.find(x=>x.id===p.cid),m=db.masks.find(x=>x.id===p.mid),s=c&&m?coupleState(c,m):null,r=window.__beLinkedAccounts.linkedState(s);
+  return s?.status==='active'&&r?.status==='active'?[{...p,c,m,r}]:[];
+ });
+}
+function beLinkedPhoneScope(){return beLinkedPairs().find(p=>p.cid===beLinkedTarget?.cid&&p.mid===beLinkedTarget?.mid&&p.mid===db.mid)}
+function beLinkedOpen(cid,mid){
+ const target=beLinkedPairs().find(p=>p.cid===cid&&p.mid===mid&&p.mid===db.mid);if(!target)return false;
+ beLinkedTarget={cid,mid};beInspectThread=null;beInspectCommissionOpen=false;openApp('linkedphone');return true;
+}
+function beLinkedReturn(){beLinkedTarget=null;beInspectThread=null;beInspectCommissionOpen=false;socialTab='messages';socialQuery='';openApp('social')}
+function beLinkedSettingsMarkup(c,m,s){
+ const r=window.__beLinkedAccounts.linkedState(s),status=beLinkedStatus(s);
+ return '<div class="beCouplePanel"><h2>情侣账号互通</h2><div class="beCoupleAvatars">'+avatarMarkup(m)+'<span>⇄</span>'+avatarMarkup(c)+'</div><p><strong>'+esc(m.name)+' &amp; '+esc(c.name)+'</strong></p><p>'+esc(status)+'</p><p class="meta">仅共享双方的虚构手机消息。双方确认后可以切换账号、查看已有消息（角色可读取本面具最近的其他会话记录），接收对方的新消息提醒。不会访问真实账号或其他面具；当前仅支持查看消息，不代发。关联后角色手机可独立生成新联系人消息，可能产生额外文字模型消耗。</p>'+
+ (r?.status==='active'?'<button onclick="beLinkedOpenCouple()">登录对方账号</button><p class="meta">'+(r.roleOpen?'角色已切换到你的虚构消息账号':'角色目前使用自己的账号')+'</p><button onclick="beLinkedUserAction(\'revoke\')">解除关联</button>':r?.status==='pending'?'<button onclick="coupleGoChat()">去聊天，等待角色确认</button><button onclick="beLinkedUserAction(\'revoke\')">撤回申请</button>':'<button onclick="beLinkedUserAction(\'invite\')">申请双向关联</button>')+'</div>';
+}
+function beLinkedOpenCouple(){const {c,m}=coupleScope();beLinkedOpen(c.id,m.id)}
+async function beLinkedUserAction(action){
+ const {c,m,s}=coupleScope(),key=pair(c,m),api=window.__beLinkedAccounts;
+ if(action==='invite'&&!beOffstagePairs().some(p=>p.id===key))return alert('该角色未绑定到当前面具，请在聊天设置中确认身份后再申请');
+ if(action==='revoke'&&!confirm('解除虚构账号关联？双方将不能再通过关联读取新消息。'))return;
+ if(beChatJobs.has(key)||beChatSending.has(key)||beOfflineSending===key)return alert('当前会话正在保存，请稍后操作');
+ try{
+  await beChatMutation(async()=>{
+   const time=new Date().toISOString(),next=api.linkedTransition(coupleState(c,m),'user',action,{id:uid(),time});
+   if(!next)throw Error('当前无法执行此操作');
+   const old=db.coupleSpaces,history=db.history;
+   db.coupleSpaces={...old,[key]:next};
+   if(action==='invite')db.history=[...history,{id:uid(),cid:c.id,mid:m.id,role:'user',time,content:'[申请双向关联虚构手机账号]'}];
+   try{await save()}catch(e){db.coupleSpaces=old;db.history=history;window.__beHistoryIndex.invalidate();throw e}
+  });
+  if(view==='couplespace')beCouplePage();
+ }catch(e){alert(e.message)}
+}
+function beLinkedMountSwitcher(){
+ const list=beLinkedPairs().filter(p=>p.mid===db.mid);if(!list.length)return;
+ const bar=shell.querySelector('.socialhead');if(!bar)return;
+ const b=document.createElement('button');b.type='button';b.textContent='切换';b.setAttribute('aria-label','切换关联虚构账号');
+ b.onclick=()=>{
+  const dialog=document.createElement('dialog'),title=document.createElement('h3');title.textContent='切换虚构账号';dialog.append(title);
+  const me=document.createElement('p');me.textContent=mask().name+' · 当前账号';dialog.append(me);
+  for(const p of list){const btn=document.createElement('button');btn.type='button';btn.textContent=p.c.name+' · 已关联';btn.onclick=()=>{dialog.close();beLinkedOpen(p.cid,p.mid)};dialog.append(btn)}
+  const close=document.createElement('button');close.type='button';close.textContent='取消';close.onclick=()=>dialog.close();dialog.append(close);dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+ };
+ bar.lastElementChild?.replaceWith(b);
+}
+function beLinkedRolePrompt(c,m,controls=true){
+ const api=window.__beLinkedAccounts,s=coupleState(c,m),r=api.linkedState(s);
+ if(!r||!beOffstagePairs().some(p=>p.cid===c.id&&p.mid===m.id))return '';
+ if(r.status!=='active')return api.linkedRolePrompt(s,[],controls);
+ const inbox=db.cards.filter(other=>other.id!==c.id).flatMap(other=>historyFor(other,m).slice(-8).filter(x=>(x.role==='assistant'||r.roleOpen&&x.role==='user')&&x.action!=='silent'&&x.content).slice(-4).map(x=>({name:other.name,direction:x.role==='user'?'out':'in',time:x.time,text:String(x.content).slice(0,280)}))).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+ return api.linkedRolePrompt(s,inbox,controls);
+}
+function beLinkedThreads(p){return window.__beCognitive.CognitiveCore.phoneSocialThreads(db.cognitiveHub,beCognitiveScope(p.c,p.m))}
+function beLinkedSeenKey(p){return 'be-linked-notices:'+window.__beLinkedAccountId+':'+p.id+':'+p.r.id}
+function beLinkedScan(){
+ if(!window.__beLinkedAccountId)return;
+ for(const p of beLinkedPairs()){
+  if(p.mid!==db.mid)continue;
+  const key=beLinkedSeenKey(p);
+  let seen=beLinkedSeen.get(key);if(!seen){try{seen=JSON.parse(localStorage.getItem(key)||'[]')}catch{seen=[]}if(!Array.isArray(seen))seen=[]}
+  const incoming=window.__beLinkedAccounts.linkedIncoming(beLinkedThreads(p),p.r.linkedAt,seen);if(!incoming.length)continue;
+  seen=[...new Set([...seen,...incoming.map(x=>x.id)])];beLinkedSeen.set(key,seen);try{localStorage.setItem(key,JSON.stringify(seen))}catch{}
+  if(view==='linkedphone'&&beLinkedPhoneScope()?.id===p.id){if(!beInspectCommissionOpen)beInspectPhonePage(true);continue}
+  const latest=incoming.at(-1),id='linked-'+latest.eventId;
+  if(document.hidden){void window.__beRoleMessages?.notifyLinked(id,p.c.name,latest.name,latest.text);continue}
+  const b=document.createElement('button');b.className='beCoupleToast';b.textContent=p.c.name+' 的关联账号 · '+latest.name+'：'+latest.text.slice(0,70)+(incoming.length>1?'（另有 '+(incoming.length-1)+' 条）':'');
+  b.onclick=()=>{b.remove();beOpenLinkedNotice(id)};document.body.append(b);setTimeout(()=>b.remove(),9000);
+ }
+}
+function beOpenLinkedNotice(id){
+ const eventId=id.slice('linked-'.length),p=beLinkedPairs().find(p=>p.mid===db.mid&&beLinkedThreads(p).some(t=>t.messages.some(m=>m.eventId===eventId)));
+ if(!p||!beLinkedOpen(p.cid,p.mid))return false;
+ const thread=beLinkedThreads(p).find(t=>t.messages.some(m=>m.eventId===eventId));if(thread){beInspectThread=thread.personId;beInspectPhonePage(true)}return true;
+}
+function beLinkedPhoneTick(){
+ if(document.hidden||!window.__beModelBackgroundReady?.(false,true))return;
+ const now=Date.now();
+ for(const p of beLinkedPairs()){
+  if(beLinkedRunning.has(p.id)||(beLinkedDue.get(p.id)??0)>now||beChatJobs.has(p.id)||beChatSending.has(p.id)||beOfflineSending===p.id)continue;
+  void beLinkedGenerate(p).catch(e=>console.warn('关联账号消息判断',e.message));
+ }
+}
+async function beLinkedGenerate(p){
+ const {c,m}=p,core=window.__beCognitive.CognitiveCore,scope=beCognitiveScope(c,m),preset=beCognitivePreset(c);
+ if(!preset?.url||!preset.model||beLinkedRunning.has(p.id)||!core.view(db.cognitiveHub,scope).enabled)return;
+ const valid=()=>beLinkedPairs().some(x=>x.id===p.id&&x.r.id===p.r.id);
+ const fingerprint=()=>JSON.stringify([c.prompt,m.prompt,historyFor(c,m).at(-1)?.id,beLinkedThreads(p)[0]?.messages.at(-1)?.id]);
+ const initial=fingerprint(),now=new Date(),state=core.view(db.cognitiveHub,scope,c.prompt).state,life=state.personalLife??{},graph=core.phoneSocialGraph(db.cognitiveHub,scope,c.prompt,m.name),previous=beLinkedThreads(p).slice(0,8).map(t=>({...t,messages:t.messages.slice(-6)}));
+ beLinkedRunning.add(p.id);beLinkedDue.set(p.id,Date.now()+30*60000);
+ try{
+  const messages=core.phoneSocialMessages({roleName:c.name,persona:c.prompt,graph,life:{activity:life.activity,plans:life.plans?.slice(-6),events:life.events?.slice(-8),social:{people:life.social?.people?.slice(-20),encounters:life.social?.encounters?.slice(-8)}},previous,clock:beRoleClock(c,now,historyFor(c,m))});
+  messages[0].content+='\n这是自主来信判断，不是强制生成聊天。如果此刻没有合理的新联系人来信，返回 {"threads":[],"nextMinutes":180}。有自然理由才生成，至少有一条 contact 发来的新消息，角色可回复或暂不回复，不重复过去消息，不安排或泄露任何未公开秘密。另返回 nextMinutes 表示下次合理判断时间，60 至 10080 分钟。';
+  const metrics={},raw=await request(preset,messages,'linked-phone-social',beCognitiveExperiment(scope),null,{metrics,silent:true,automatic:true,taskScope:'linked-phone:'+p.id});
+  if(metrics.finishReason==='length')throw Error('关联消息输出被截断');
+  const data=JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/gi,''));
+  if(!Array.isArray(data.threads))throw Error('关联消息格式无效');
+  const mins=Number.isFinite(data.nextMinutes)?Math.max(60,Math.min(10080,Math.round(data.nextMinutes))):180;
+  beLinkedDue.set(p.id,Date.now()+mins*60000);
+  if(!data.threads.some(t=>Array.isArray(t?.messages)&&t.messages.some(x=>(Array.isArray(x)?x[0]:x?.sender)==='contact')))return;
+  await beChatMutation(async()=>{
+   if(!valid()||initial!==fingerprint()){beLinkedDue.set(p.id,Date.now()+10*60000);return}
+   const old=db.cognitiveHub,next=core.recordPhoneSocial(old,scope,{id:uid(),time:new Date().toISOString(),raw:JSON.stringify(data),rolePersona:c.prompt,roleName:c.name,maskName:m.name});
+   if(next!==old)await beSaveScopedValue(db,'cognitiveHub',next);
+  });
+  beLinkedScan();
+ }finally{beLinkedRunning.delete(p.id)}
+}
 function beRoleMessageSettings(){
  window.__beRoleMessages?.openSettings(id=>db.cards.find(c=>c.id===id)?.name,()=>({cid:card()?.id,mid:mask()?.id}),()=>card());
 }
@@ -6963,6 +7086,7 @@ window.__beAcceptRoleMessage=async entry=>{
  return accepted;
 };
 window.__beOpenRoleMessage=async id=>{
+ if(id.startsWith('linked-'))return beOpenLinkedNotice(id);
  if(id.startsWith('offstage-'))return beOpenOffstageArticle(id);
  if(experimentBusy({allowPrivateChats:true,ignoreManualReflection:true,ignoreStorage:true}))return false;
  const entry=db.history.find(item=>item.id===id);
@@ -7286,7 +7410,7 @@ function showGeneration(label,state='running',detail=''){generationNotice={label
 let beGenerationTimer=0;
 function paintGeneration(){clearTimeout(beGenerationTimer);beGenerationTimer=0;const el=document.getElementById('generationNotice');if(!el||!generationNotice||document.hidden)return;if(generationNotice.state==='running'&&view!=='chat')beGenerationTimer=setTimeout(paintGeneration,1000);if(view==='chat'){el.hidden=true;return}const g=generationNotice;el.hidden=false;el.dataset.state=g.state;el.querySelector('span').textContent=g.label+' · '+(g.state==='running'?'等待 API 返回 · 已用 '+Math.floor((Date.now()-g.start)/1000)+' 秒':g.state==='received'?'API 已返回，结果待处理':g.state==='ok'?'生成完成':g.state==='failed'?'生成失败':'处理中')+(g.detail?' · '+g.detail:'');el.querySelector('button').hidden=g.state==='running'}
 function finishGeneration(state,detail=''){if(!generationNotice)return;generationNotice.state=state;generationNotice.detail=detail;paintGeneration()}
-function requestLabel(kind){if(kind==='commission-request'||kind==='commission-director')return '角色自主剧情';if(kind==='role-offstage')return '幕外剧情';if(kind==='inspect-phone-social')return '生成角色手机消息';if(kind==='cognitive-role-foundation')return '人设关系提取';if(kind==='cognitive-archive-voice')return '认知文风整理';if(kind==='role-initiative')return '主动消息判断';if(kind==='offline-scene-recovery')return '线下场景补算';if(kind==='offline-cognitive-immediate')return '线下即时认知';if(kind==='offline-cognitive-recovery')return '线下认知补算';if(kind==='offline-summary')return '线下剧情总结';if(kind==='offline-longform')return '线下长文生成';if(kind==='cognitive-init')return '认知初始化';if(kind==='cognitive-decision')return '行为决策';if(kind==='cognitive-replay')return '重新分析历史认知';if(kind==='memory-summary')return '长期记忆总结';if(kind.startsWith('identitytrial-'))return '身份与思维视角实验';if(kind.startsWith('stylelab-'))return '语言实验 '+kind.slice(-1);if(kind==='language')return '语言档案构建';if(kind==='persona'){const c=card();if(c.layeredTrial?.status==='pending'&&building){const a=c.layeredTrial;return '三层关联 '+Math.min(2,a.parts.length+1)+'/2 '+(a.parts.length?'自由联想':'明确与推测')}if(c.nodeTrial?.status==='pending'&&building)return '节点细化';if(c.associationTrial?.status==='pending'&&building)return '关联构建';if(building&&c.personaDraft?.stages?.length<3)return '分阶段构建 '+(c.personaDraft.stages.length+1)+'/3';return '人格网络构建'}return ({chat:'聊天回复',init:'认知初始化',review:'认知回顾'})[kind]||'API 请求'}
+function requestLabel(kind){if(kind==='linked-phone-social')return '关联账号消息';if(kind==='commission-request'||kind==='commission-director')return '角色自主剧情';if(kind==='role-offstage')return '幕外剧情';if(kind==='inspect-phone-social')return '生成角色手机消息';if(kind==='cognitive-role-foundation')return '人设关系提取';if(kind==='cognitive-archive-voice')return '认知文风整理';if(kind==='role-initiative')return '主动消息判断';if(kind==='offline-scene-recovery')return '线下场景补算';if(kind==='offline-cognitive-immediate')return '线下即时认知';if(kind==='offline-cognitive-recovery')return '线下认知补算';if(kind==='offline-summary')return '线下剧情总结';if(kind==='offline-longform')return '线下长文生成';if(kind==='cognitive-init')return '认知初始化';if(kind==='cognitive-decision')return '行为决策';if(kind==='cognitive-replay')return '重新分析历史认知';if(kind==='memory-summary')return '长期记忆总结';if(kind.startsWith('identitytrial-'))return '身份与思维视角实验';if(kind.startsWith('stylelab-'))return '语言实验 '+kind.slice(-1);if(kind==='language')return '语言档案构建';if(kind==='persona'){const c=card();if(c.layeredTrial?.status==='pending'&&building){const a=c.layeredTrial;return '三层关联 '+Math.min(2,a.parts.length+1)+'/2 '+(a.parts.length?'自由联想':'明确与推测')}if(c.nodeTrial?.status==='pending'&&building)return '节点细化';if(c.associationTrial?.status==='pending'&&building)return '关联构建';if(building&&c.personaDraft?.stages?.length<3)return '分阶段构建 '+(c.personaDraft.stages.length+1)+'/3';return '人格网络构建'}return ({chat:'聊天回复',init:'认知初始化',review:'认知回顾'})[kind]||'API 请求'}
 document.addEventListener('visibilitychange',paintGeneration);
 
 
@@ -7302,6 +7426,7 @@ async function sendMessage({background=false}={}){const busy=experimentBusy({all
  const anonymous=metrics.finishReason!=='length'?beAnonymousNew(c,m,envelope?.anonymousQuestion,now,message.id):null;
  if(anonymous)db.anonymousQA={...oldAnonymous,[m.id]:[...beAnonymousRows(m),anonymous]};
  if(coupleResult.next)db.coupleSpaces={...oldCouple,[pair(c,m)]:coupleResult.next};
+ if(coupleResult.linkedAction){const action=coupleResult.linkedAction,next=window.__beLinkedAccounts.linkedTransition(coupleState(c,m),'role',action.action,{time:now,expectedId:action.expectedId});if(next)db.coupleSpaces={...db.coupleSpaces,[pair(c,m)]:next}}
  if(coupleResult.mealShare){const scopeKey=pair(c,m),space=db.coupleSpaces?.[scopeKey],api=window.__beCoupleMeals,day=coupleDay(new Date(now));if(space?.status==='active'){const entry=coupleResult.mealShare,result=api.putMeal(space.mealBook,{day,actor:'assistant',meal:'other',entry,today:day,now});const eventId='meal-share:'+result.recordKey;db.coupleSpaces={...db.coupleSpaces,[scopeKey]:window.__beCoupleSpace.notice({...space,mealBook:result.book},{id:eventId,kind:'meal-shared',section:'meals',recordId:result.recordKey,time:now,label:'分享了一份餐食'})};coupleActivity={scopeKey,eventId};message.mealShareId=result.recordKey;mealPhotoJob={scopeKey,roleId:c.id,day,entry,recordKey:result.recordKey}}}
 
  if(coupleResult.spaceAction){const scopeKey=pair(c,m),out=window.__beCoupleSpace.applyAction(db.coupleSpaces?.[scopeKey],coupleResult.spaceAction,{id:uid(),time:now,day:coupleDay(new Date(now)),putMeal:window.__beCoupleMeals.putMeal,putMealImpression:window.__beCoupleMeals.putMealImpression});if(out){db.coupleSpaces={...db.coupleSpaces,[scopeKey]:out.space};if(out.eventId)coupleActivity={scopeKey,eventId:out.eventId};if(out.photoJob)spacePhotoJob={scopeKey,roleId:c.id,job:out.photoJob}}}
@@ -7315,4 +7440,4 @@ document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.t
 </script><script type="text/plain" id="beVersionScript">
 (()=>{const release=document.title.match(/V(\d+\.\d+\.\d+\.\d+)$/)[1],version=String(Number(release.replace(/\./g,'')));let checking=false,last='',latest='',deferred=false,offered='',lastCheck=0,retryTimer=0;function busy(){try{return !!(view==='presets'||pending||beChatJobs.size||beChatSending.size||beChatWrites||reviewing||building||beCall||beCallSummaryJobs.size||window.__beSavePending()||window.__beBackupBusy?.()||window.__beModelTasks?.active()||window.__beVideoService?.busy()||beReflectionManual)}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');const value='当前 V'+release+' · 最新编号 '+(latest||'未知')+' · '+last+(navigator.serviceWorker?.controller?' · Service Worker 正在控制此页':'');if(el&&el.textContent!==value)el.textContent=value}function retry(){clearTimeout(retryTimer);if(deferred&&!document.hidden)retryTimer=setTimeout(()=>check(false,true),3000)}async function check(manual=false,force=false){if(last)status(last);if(checking||(!manual&&document.hidden))return;if(!manual&&!force&&!deferred&&Date.now()-lastCheck<15000)return;if(busy()){deferred=true;status('生成结束后检查');retry();return}clearTimeout(retryTimer);lastCheck=Date.now();checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(!manual&&offered===latest)return;if(busy()){deferred=true;return}const probe=new URL('./lab.html',location.href);probe.searchParams.set('v',latest);probe.searchParams.set('_verify',String(Date.now()));const page=await fetch(probe,{cache:'no-store'});if(!page.ok)throw Error('新版页面 HTTP '+page.status);const html=await page.text();const deployed=html.match(/<title>[^<]*V(\d+\.\d+\.\d+\.\d+)<\/title>/i);if(!deployed||String(Number(deployed[1].replace(/\./g,'')))!==latest){status('新版页面尚在部署同步，稍后重试');return}if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);target.searchParams.set('_update',String(Date.now()));if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(Number(latest)<Number(version))status('版本文件仍在部署同步，稍后重试');else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false;if(deferred)retry()}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),60000)})();
 </script>
-<script type="module" src="./phone-boot.mjs?v=433"></script></body></html>
+<script type="module" src="./phone-boot.mjs?v=434"></script></body></html>
