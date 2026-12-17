@@ -62,21 +62,22 @@ export function evolveSelfDevelopment(rows=[],event){
   const evidence=negative?(old?.evidence??[]):[...(revise?[]:old?.evidence??[]),...fresh];
   const stage=negative?(op.action==='retire'?'retired':'contested'):developmentStage(op.category??old.category,evidence);
   const row={...old,id:old?.id??event.id+':development:'+i,category:op.category??old.category,topic:op.topic??old.topic,before:old?.before??op.before??'',current:op.current??old.current,reason:op.reason,stage,evidence,
+   verification:revise?[]:list(old?.verification),verificationSince:revise||create?event.time:old.verificationSince??old.updatedAt,
    counterEvidence:revise?[]:[...(old?.counterEvidence??[]),...(negative?fresh:[])],usedSourceIds:[...new Set([...(old?.usedSourceIds??[]),...fresh.map(p=>p.eventId)])],usedQuotes:[...new Set([...(old?.usedQuotes??[]),...fresh.map(p=>norm(p.quote))])],
    beliefIds:[...new Set([...(revise?[]:old?.beliefIds??[]),...list(op.beliefIds)])],habitIds:[...new Set([...(revise?[]:old?.habitIds??[]),...list(op.habitIds)])],
-   revisions:[...(old?.revisions??[]),...(old&&(revise||negative||stage!==old.stage)?[{current:old.current,stage:old.stage,reason:old.reason,eventId:old.eventId,time:old.updatedAt,evidenceIds:old.evidence.map(p=>p.eventId),counterEvidenceIds:list(old.counterEvidence).map(p=>p.eventId)}]:[])],eventId:event.id,updatedAt:event.time};
+   revisions:[...(old?.revisions??[]),...(old&&(revise||negative||stage!==old.stage)?[{current:old.current,stage:old.stage,reason:old.reason,eventId:old.eventId,time:old.updatedAt,evidenceIds:old.evidence.map(p=>p.eventId),counterEvidenceIds:list(old.counterEvidence).map(p=>p.eventId),verificationIds:list(old.verification).map(p=>p.eventId)}]:[])],eventId:event.id,updatedAt:event.time};
   if(create)next.push(row);else next[index]=row;
  }
  return next;
 }
 export function developmentPlan(state){
- return list(state.selfDevelopment).filter(r=>r.stage!=='retired').map(r=>({id:r.id,category:r.category,topic:r.topic,current:r.current,stage:r.stage,reason:r.reason,usedSourceIds:r.usedSourceIds,usedQuotes:r.usedQuotes,beliefIds:r.beliefIds,habitIds:r.habitIds}));
+ return list(state.selfDevelopment).filter(r=>r.stage!=='retired').map(r=>({id:r.id,category:r.category,topic:r.topic,current:r.current,stage:r.stage,reason:r.reason,usedSourceIds:r.usedSourceIds,usedQuotes:r.usedQuotes,beliefIds:r.beliefIds,habitIds:r.habitIds,verificationSince:r.verificationSince??r.updatedAt,verificationUsedIds:list(r.verification).map(v=>v.eventId),verificationUsedQuotes:list(r.verification).map(v=>norm(v.quote)),verificationSummary:developmentVerificationSummary(r)}));
 }
 // A challenged linked self-belief is not treated as settled guidance. The
 // original developmental evidence remains visible for later reconsideration.
 export function developmentNeedsReview(row,state){
  const beliefs=new Map(list(state.beliefs).map(r=>[r.id,r]));
- return list(row.beliefIds).some(id=>['contested','resolved'].includes(beliefs.get(id)?.status));
+ return list(row.beliefIds).some(id=>['contested','resolved'].includes(beliefs.get(id)?.status))||developmentVerificationSummary(row).needsReview;
 }
 export function recallSelfDevelopment(state,query,contextQuery=''){
  const rows=list(state.selfDevelopment).filter(r=>!['retired','contested'].includes(r.stage)&&!developmentNeedsReview(r,state));
@@ -85,4 +86,52 @@ export function recallSelfDevelopment(state,query,contextQuery=''){
  const selected=[...new Map([...stable.slice(0,4),...ranked].map(r=>[r.id,r])).values()].slice(0,6);
  const beliefs=new Map(list(state.beliefs).map(r=>[r.id,r])),habits=new Set(list(state.behaviorHabits).map(r=>r.id));
  return selected.map(r=>({id:r.id,category:developmentLabels[r.category],stage:developmentStages[r.stage],current:r.current,reason:r.reason,meaning:r.stage==='stable'?'目前较稳定的后天倾向，补充原始人格而非固定行为指令':'正在形成的自我认识，不是稳定人格或行动要求',relatedBeliefs:list(r.beliefIds).filter(id=>beliefs.get(id)?.status==='active'),relatedHabits:list(r.habitIds).filter(id=>habits.has(id))}));
+}
+
+// Subsequent behavior checks are not a second source of maturity points.
+// They test an already recorded tendency against later observed choices.
+export const developmentVerificationRule='self_development_checks 可选：[{id,eventId,quote,situationQuote,kind:behavior/expression,result:consistent/inconsistent/mixed,context,reason}]。仅检查 selfDevelopment 中已经存在的倾向在后续实际情境中如何表现；没有真正相关的机会就不输出。须引用本批 observed 中角色 role 的原句；线上还须逐字引用同事件 mask 的情境原话 situationQuote。kind=behavior 只限实际发生的行为（线上是实际交流行为，不把自述做过或想做当行动），expression 是自述或意愿。context 同 self_development_ops。result 说明与当前倾向一致、相反或混合，reason 解释具体情境和实际选择，不将情境例外、沉默、对方满意程度或未表现视为人格反例；无证据省略。该检查只记录行为表现，不证明旧认知导致行为，不要求角色迎合任何倾向；有明确改变才另外提交 self_development_ops。';
+export function parseDevelopmentChecks(raw,plan){
+ if(plan.reviewOnly||plan.otherOnly||plan.developmentPolicy!==1)return [];
+ const records=new Map(list(plan.selfDevelopment).filter(r=>r.stage!=='retired').map(r=>[r.id,r]));
+ const eligible=new Set(list(plan.sourceEventIds));
+ const events=new Map(list(plan.events).filter(e=>eligible.has(e.id)&&['chat','offline','offstage'].includes(e.source)&&e.fastAnalysis!=='missing').map(e=>[e.id,e]));
+ const seen=new Set(),quotes=new Set(),out=[];
+ for(const item of list(raw).slice(0,12)){
+  const r=records.get(item?.id),e=events.get(item?.eventId),quote=clean(item?.quote,500),reason=clean(item?.reason),situation=clean(item?.situationQuote,500);
+  if(!r||!e||!reason||quote.length<4||!Number.isFinite(Date.parse(r.verificationSince))||!(Date.parse(e.time)>Date.parse(r.verificationSince))||!contexts.has(item.context)||!['behavior','expression'].includes(item.kind)||!['consistent','inconsistent','mixed'].includes(item.result)||!e.observed?.some(o=>o.actor==='role'&&o.text.includes(quote)))continue;
+  if(e.source==='chat'&&(situation.length<2||!e.observed.some(o=>o.actor==='mask'&&o.text.includes(situation))))continue;
+  const key=r.id+'|'+e.id,qkey=r.id+'|'+norm(quote);
+  if(seen.has(key)||quotes.has(qkey)||list(r.verificationUsedIds).includes(e.id)||list(r.verificationUsedQuotes).includes(norm(quote)))continue;
+  const kind=e.source==='chat'&&(!['relationship','social'].includes(item.context)||['interest','goal'].includes(r.category))?'expression':item.kind;
+  const context=e.source==='chat'&&kind==='behavior'?'relationship':item.context;
+  const presented=list(e.presentedSelfDevelopment).some(p=>p.id===r.id&&p.current===r.current);
+  seen.add(key);quotes.add(qkey);out.push({id:r.id,current:r.current,since:r.verificationSince,eventId:e.id,time:e.time,source:e.source,quote,...(situation?{situationQuote:situation}:{}),reason,kind,context,result:item.result,presented});
+ }
+ return out;
+}
+export function developmentVerificationSummary(row){
+ const checks=list(row.verification).filter(p=>p.kind==='behavior').slice().sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)),groups=[];
+ for(const p of checks){const g=groups.at(-1);if(!g||Date.parse(p.time)-Date.parse(g.at(-1).time)>30*60000)groups.push([p]);else g.push(p);}
+ const results=groups.map(g=>g.every(p=>p.result==='consistent')?'consistent':g.every(p=>p.result==='inconsistent')?'inconsistent':'mixed');
+ let needsReview=false,negativeRun=0,positiveRun=0;
+ for(const r of results){
+  negativeRun=r==='inconsistent'?negativeRun+1:0;positiveRun=r==='consistent'?positiveRun+1:0;
+  if(negativeRun>=2)needsReview=true;
+  if(positiveRun>=2)needsReview=false;
+ }
+ return {consistent:results.filter(r=>r==='consistent').length,inconsistent:results.filter(r=>r==='inconsistent').length,mixed:results.filter(r=>r==='mixed').length,expressions:list(row.verification).filter(p=>p.kind==='expression').length,provided:list(row.verification).filter(p=>p.presented).length,needsReview};
+}
+export function applyDevelopmentChecks(rows=[],event){
+ if(!event.developmentChecks?.length)return rows;
+ const next=rows.slice();
+ for(const check of event.developmentChecks){
+  const i=next.findIndex(r=>r.id===check.id),r=next[i];
+  // A revision in the same reflection supersedes the previous tendency.
+  if(!r||r.stage==='retired'||r.current!==check.current||(r.verificationSince??r.updatedAt)!==check.since)continue;
+  const old=list(r.verification);
+  if(old.some(p=>p.eventId===check.eventId||norm(p.quote)===norm(check.quote)))continue;
+  next[i]={...r,verification:[...old,check]};
+ }
+ return next;
 }
