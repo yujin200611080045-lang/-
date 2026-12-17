@@ -554,7 +554,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
       node('p','唤起的记忆：'+((context?.memory??[]).map(row=>row.text).join(' · ')||'无')),
       node('p','API '+audit.apiCalls+' 次 · 解析 '+(audit.parse==='ok'?'成功':audit.error||'失败')+' · 提交 '+(audit.commit==='applied'?'已保存':'保留上一有效状态')),
       ...(audit.replay?[node('small','历史认知重新分析 · '+date(audit.recordedAt))]:[]),
-      rawDetails('本轮实际读取的认知上下文',context),rawDetails('原始结构化数据、提交及状态差异',audit));
+      rawDetails(audit.contextProjection?'本轮认知资料摘要（保留选中记忆，非完整请求）':'本轮实际读取的认知上下文',context),rawDetails('原始结构化数据、提交及状态差异',audit));
     }
     return item;
    }))];
