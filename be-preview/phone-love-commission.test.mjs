@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseCommissionRequest,parseCommissionPlan,revealedCommissions,commissionSceneInstruction,startCommission,parseCommissionStep,applyCommissionStep,commissionClueInstruction,pendingCommission,commissionMemoryMaterials,mountCommissionArchive} from './phone-love-commission.mjs';
+import {parseCommissionRequest,parseCommissionPlan,revealedCommissions,commissionSceneInstruction,startCommission,parseCommissionStep,applyCommissionStep,commissionClueInstruction,pendingCommission,commissionMemoryMaterials,mountCommissionArchive,commissionClueStatus,commissionStepMessages,commissionAdvisorFor,commissionDirectorMessages,commissionArchiveTimeline} from './phone-love-commission.mjs';
 const plan=parseCommissionPlan(JSON.stringify({title:'惊喜',reply:'准备回信',setup:'准备礼物',cue:'他把一张蓝色纸片收进抽屉',reveal:'他取出亲手装订的画册送给她',conditions:'一起在家时'}));
 const record={id:'p1',createdAt:'2026-12-17T01:00:00Z',requestedAt:'2026-12-17T00:59:00Z',brief:'秘密委托',plan};
 const ch=(id,time,content,role='assistant',truncated=false)=>({id,time,content,role,truncated});
@@ -53,4 +53,54 @@ test('commission mounts an isolated scroll region, bottom navigation and working
   assert.equal(nav.children[0].attrs['aria-current'],'page');nav.children[1].onclick();assert.equal(nav.children[1].attrs['aria-current'],'page');nav.children[2].onclick();assert.equal(nav.children[2].attrs['aria-current'],'page');
   assert.equal(heart.attrs['aria-label'],'返回角色手机桌面');heart.onclick();assert.equal(backs,1);assert.ok(style.textContent.includes('grid-template-rows:minmax(0,1fr) auto'));
  }finally{globalThis.document=old}
+});
+
+test('consultation can continue in the same phase and cannot repeat a planned clue',()=>{
+ const t='2026-12-18T02:00:00Z';
+ const initial=startCommission(record);
+ const raw={action:'discuss',nextMinutes:120,messages:[{sender:'role',text:'我还想再考虑一下'},{sender:'advisor',text:'可以，我们先不确定方案'}],revision:{setup:'新方案'},clue:{channel:'chat',text:'你最近有没有想听的曲子'}};
+ const step=parseCommissionStep(JSON.stringify(raw),initial,t),r=applyCommissionStep(initial,step,t);
+ assert.equal(step.minutes,120);assert.equal(r.phase,'consultation');assert.equal(r.plan.setup,'新方案');assert.equal(r.timeline.length,4);
+ assert.equal(parseCommissionStep(JSON.stringify(raw),r,t).clue,null);
+ assert.throws(()=>parseCommissionStep(JSON.stringify({...raw,messages:[]}),r,t));
+ assert.equal(commissionClueStatus(r,[])[1].status,'planned');
+ const evidence={id:'chat-1',time:'2026-12-18T03:00:00Z',channel:'chat',role:'assistant',content:raw.clue.text};
+ assert.equal(commissionClueStatus(r,[{...evidence,role:'user'}])[1].status,'planned');
+ assert.equal(commissionClueStatus(r,[{...evidence,truncated:true}])[1].status,'planned');
+ assert.equal(commissionClueStatus(r,[evidence])[1].evidenceId,'chat-1');
+ assert.equal(JSON.parse(commissionStepMessages({},r,[evidence])[1].content).clueStatus[1].status,'observed');
+});
+test('ready timestamp survives waiting and legacy ready records keep their original gate',()=>{
+ const ready={...startCommission(record),phase:'ready',updatedAt:'2026-12-20T02:00:00Z'};
+ const wait=parseCommissionStep('{"action":"wait","nextMinutes":90}',ready,'2026-12-22T02:00:00Z');
+ const r=applyCommissionStep(ready,wait,'2026-12-22T02:00:00Z');
+ assert.equal(r.readyAt,ready.updatedAt);assert.equal(r.phase,'ready');
+ const later={...reveal,time:'2026-12-21T03:00:00Z'};
+ assert.equal(revealedCommissions([r],[cue,later]).length,1);
+ assert.equal(revealedCommissions([r],[cue,{...later,time:'2026-12-19T03:00:00Z'}]).length,0);
+ const repeated=parseCommissionStep(JSON.stringify({action:'advance',nextMinutes:120,messages:[{sender:'role',text:'再等几天'},{sender:'advisor',text:'好'}]}),r,'2026-12-23T02:00:00Z');
+ assert.equal(repeated.action,'discuss');assert.equal(applyCommissionStep(r,repeated,'2026-12-23T02:00:00Z').readyAt,r.readyAt);
+});
+
+test('advisor is stable per scope, assigned name cannot be changed by model, legacy keeps name',()=>{
+ const a=commissionAdvisorFor('role/mask'),b=commissionAdvisorFor('role/mask');
+ assert.deepEqual(a,b);
+ const assigned=parseCommissionPlan(JSON.stringify({...plan,advisor:'临时名字'}),a);
+ assert.equal(assigned.advisor,a.name);assert.deepEqual(assigned.advisorProfile,a);
+ assert.equal(commissionAdvisorFor('different-scope',[{plan:assigned}]).id,a.id);
+ assert.equal(JSON.parse(commissionDirectorMessages({},'测试',a)[1].content).advisor.id,a.id);
+ assert.equal(parseCommissionPlan(JSON.stringify({...plan,advisor:'原策划师'})).advisor,'原策划师');
+});
+test('archive chronologically merges actual conversations, revisions, notes and evidence, with no future or duplicate clue',()=>{
+ const r={...startCommission(record),phase:'ready',readyAt:'2026-12-20T02:00:00Z'};
+ const later={...reveal,time:'2026-12-21T03:00:00Z'};
+ const row=revealedCommissions([r],[cue,later])[0];
+ row.notes=[{time:'2026-12-22T02:00:00Z',text:'未来不能显示'},{time:'2026-12-18T02:00:00Z',text:'当时的手记'}];
+ const timeline=commissionArchiveTimeline(row);
+ assert.equal(timeline.filter(x=>x.kind==='clue').length,1);
+ assert.equal(timeline.filter(x=>x.kind==='message').length,2);
+ assert.equal(timeline.at(-1).kind,'reveal');
+ assert.ok(!timeline.some(x=>x.text==='未来不能显示'));
+ assert.deepEqual(commissionArchiveTimeline(r),[]);
+ assert.ok(timeline.every((x,i)=>!i||Date.parse(x.time)>=Date.parse(timeline[i-1].time)));
 });

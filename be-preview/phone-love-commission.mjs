@@ -9,18 +9,30 @@ export function parseCommissionRequest(raw){
  const brief=clean(v.brief,1200);if(brief.length<20)throw Error('委托内容不完整');
  return {minutes,brief};
 }
-export function parseCommissionPlan(raw){
+const advisorRoster=[
+ {id:'atelier-lin',name:'林序',specialty:'叙事与纪念企划',style:'细致、克制，擅长从真实共同经历中提炼设计，不催促客户，注重隐私和可执行性。'},
+ {id:'atelier-wen',name:'温予',specialty:'私人礼物与生活美学',style:'亲切而有分寸，善于讨论材质、气氛和日常细节，尊重客户自己的审美与预算。'},
+ {id:'atelier-shen',name:'沈舟',specialty:'行程与现场体验',style:'务实、耐心，注重时间、场地和备用方案，主动指出不切实际的设想。'}
+];
+export function commissionAdvisorFor(scope,records=[]){
+ // Reuse a recorded assignment; legacy commissions retain their original display names.
+ const saved=records.find(r=>r?.plan?.advisorProfile?.id)?.plan.advisorProfile;
+ if(saved&&advisorRoster.some(a=>a.id===saved.id))return {...advisorRoster.find(a=>a.id===saved.id)};
+ const hash=Array.from(String(scope??'')).reduce((n,c)=>(Math.imul(n,31)+c.codePointAt(0))>>>0,0);
+ return {...advisorRoster[hash%advisorRoster.length]};
+}
+export function parseCommissionPlan(raw,assignedAdvisor=null){
  const v=json(raw),title=clean(v.title,80),reply=clean(v.reply,2400),setup=clean(v.setup,1000),cue=clean(v.cue,160),reveal=clean(v.reveal,160),conditions=clean(v.conditions,500);
  if(!title||!reply||!setup||!conditions||cue.length<8||reveal.length<8||cue.includes(reveal)||reveal.includes(cue))throw Error('导演计划缺少可验证的伏笔或揭晓依据');
- return {title,reply,setup,cue,reveal,conditions,advisor:clean(v.advisor,40)||'专属策划师'};
+ return {title,reply,setup,cue,reveal,conditions,advisor:assignedAdvisor?.name||clean(v.advisor,40)||'专属策划师',...(assignedAdvisor?{advisorProfile:{...assignedAdvisor}}:{})};
 }
 export function commissionRequestMessages(context){
  return [{role:'system',content:'你是角色本人，独立决定是否想委托一家虚构的恋爱委托所，为与你相处的对象准备一个惊喜。根据真实积累的虚构关系、对方公开表达过的喜好、共同记忆与自身生活决定。不要把对方的推测当成事实，不要假定对方同意任何行为，不安排危险或强迫内容，不要为了生成而生成。没有自然动机就等待。若要委托，用第一人称写给第三方的真实需求、原因、限制与自己愿意做的事；不要直接对用户讲话。只输出 JSON：{"action":"wait","nextMinutes":720} 或 {"action":"commission","nextMinutes":1440,"brief":"委托请求"}。'},
  {role:'user',content:JSON.stringify(context)}];
 }
-export function commissionDirectorMessages(context,brief){
- return [{role:'system',content:'你是虚构恋爱委托所的第三方导演，不是角色本人。根据角色实际提交的委托设计一个可由现有线下RP自然呈现的惊喜。先设计伏笔，再设计揭晓，用户不知道剧本且保留行动权。伏笔是用户能看到的自然小细节，必须真实出现在更早的已保存篇章；揭晓必须发生于之后不同篇章。不要假装计划已执行，不虚构用户说过的话，不要求用户必须接受，不安排危险、强迫或不可逆人生改变。计划应与现有场景兼容，若不合适可以一直等。reply 是初次咨询回复，不是已经完成的服务；方案是草稿，后续另行讨论与执行。advisor 是本次专属策划师的姓名。cue 和 reveal 各为一条不同、自然且可逐字写入正文的角色动作或物件描写（至少8个字，不含标记），reveal 必须明确实际展示惊喜，而非仅意图或预告。reply 是给角色的第三方回信，setup 是筹备方案，conditions 是合适的实际触发条件。只输出 JSON：{"title":"...","advisor":"...","reply":"...","setup":"...","cue":"...","reveal":"...","conditions":"..."}。'},
- {role:'user',content:JSON.stringify({context,brief})}];
+export function commissionDirectorMessages(context,brief,advisor=null){
+ return [{role:'system',content:'你是虚构恋爱委托所的第三方导演，不是角色本人。根据角色实际提交的委托设计一个可由现有线下RP自然呈现的惊喜。先设计伏笔，再设计揭晓，用户不知道剧本且保留行动权。伏笔是用户能看到的自然小细节，必须真实出现在更早的已保存篇章；揭晓必须发生于之后不同篇章。不要假装计划已执行，不虚构用户说过的话，不要求用户必须接受，不安排危险、强迫或不可逆人生改变。计划应与现有场景兼容，若不合适可以一直等。reply 是初次咨询回复，不是已经完成的服务；方案是草稿，后续另行讨论与执行。advisor 是本次专属策划师的姓名；如果输入已分配策划师，严格沿用该姓名、专业和交流习惯，不擅自更换身份。cue 和 reveal 各为一条不同、自然且可逐字写入正文的角色动作或物件描写（至少8个字，不含标记），reveal 必须明确实际展示惊喜，而非仅意图或预告。reply 是给角色的第三方回信，setup 是筹备方案，conditions 是合适的实际触发条件。只输出 JSON：{"title":"...","advisor":"...","reply":"...","setup":"...","cue":"...","reveal":"...","conditions":"..."}。'},
+ {role:'user',content:JSON.stringify({context,brief,advisor})}];
 }
 const stamp=v=>Number.isFinite(Date.parse(v))?Date.parse(v):null;
 export const commissionStages=['consultation','design','preparing','ready'];
@@ -28,24 +40,38 @@ export const commissionStageLabels={consultation:'初次咨询',design:'方案�
 export function startCommission(record){
  return {...record,version:2,phase:'consultation',timeline:[{sender:'role',time:record.requestedAt,text:record.brief},{sender:'advisor',time:record.createdAt,text:record.plan.reply}],notes:[],clues:[],revisions:[{time:record.createdAt,title:record.plan.title,setup:record.plan.setup}]};
 }
-export function commissionStepMessages(facts,record){
- return [{role:'system',content:'延续一个真实时间跨度的虚构恋爱策划委托。你同时模拟角色本人和其专属客服的本次实际往来，角色具有独立判断，可以拒绝、吐槽、改变主意或取消。只推进当前一次联系，不生成未来对话、不补写过往记录。阶段依次为 consultation 初次咨询、design 讨论方案、preparing 实际筹备、ready 等待实现，每次最多前进一阶段；没有动机或实际时间就等待。根据日程、已保存经历与双方关系安排，未发生的事不能写成已发生。note 是角色当时自己的私人思考、理解、吐槽或评价，可空。若讨论后确实修改设计，返回 revision:{title,setup,conditions}，仅填写修改的字段；不修改则省略。已保存的聊天与伏笔不可改写。clue 可选，为这一阶段自然留下的一个隐晦线索：channel 为 notes（真实新增备忘录）、chat（下次自然聊天可能提及）、offstage（此间可能自然写入）；title 为备忘录标题或空，text 为自然原文8至160字，不包含揭晓、委托所名称或导演说明。不要要求用户必须参加。只输出 JSON：{"action":"advance|wait|cancel","nextMinutes":1440,"messages":[{"sender":"role|advisor","text":"..."}],"note":"...","clue":{"channel":"notes|chat|offstage","title":"...","text":"..."}}。advance 需双方实际往来；wait 可以不写消息；cancel 说明角色真实原因。不提前揭晓。'},
- {role:'user',content:JSON.stringify({facts,record})}];
+// Planned clues are not experiences until matching, saved evidence exists.
+export function commissionClueStatus(record,chapters=[]){
+ const clues=[{channel:'offline',text:record.plan.cue,createdAt:record.createdAt},...(record.clues??[])];
+ return clues.map(clue=>{
+  const hit=chapters.filter(c=>c?.role==='assistant'&&!c.truncated&&c.id&&(c.channel??'offline')===clue.channel&&stamp(c.time)!==null&&stamp(c.time)>=stamp(clue.createdAt)&&typeof c.content==='string'&&c.content.includes(clue.text)&&!c.content.includes(record.plan.reveal)).sort((a,b)=>stamp(a.time)-stamp(b.time))[0];
+  return {channel:clue.channel,text:clue.text,createdAt:clue.createdAt,status:hit?'observed':'planned',...(hit?{evidenceId:hit.id,observedAt:hit.time}:{})};
+ });
+}
+export function commissionStepMessages(facts,record,chapters=[]){
+ return [{role:'system',content:'延续一个真实时间跨度的虚构恋爱策划委托。你同时模拟角色本人和其专属客服的本次实际往来，客服沿用 record.plan 中原有的姓名与专业风格，不更换身份，不替角色作决定；角色具有独立判断，可以拒绝、吐槽、改变主意或取消。只推进当前一次联系，不生成未来对话、不补写过往记录。阶段依次为 consultation 初次咨询、design 讨论方案、preparing 实际筹备、ready 等待实现，每次最多前进一阶段。可以用 discuss 留在当前阶段继续真实往来、修订方案或筹备细节；只有本阶段实际完成才 advance。ready 后只能 discuss、wait 或 cancel，不必重复宣布准备完毕。没有动机或实际时间就 wait。clueStatus 中 observed 才是已保存的实际生活线索，planned 不代表出现过；不要重复安排同一线索，不为推进而假定对方看见过某件事。根据日程、已保存经历与双方关系安排，未发生的事不能写成已发生。note 是角色当时自己的私人思考、理解、吐槽或评价，可空。若 discuss 或 advance 的讨论后确实修改设计，返回 revision:{title,setup,conditions}，仅填写修改的字段；不修改则省略。已保存的聊天与伏笔不可改写。clue 可选，为这一阶段自然留下的一个隐晦线索：channel 为 notes（真实新增备忘录）、chat（下次自然聊天可能提及）、offstage（此间可能自然写入）；title 为备忘录标题或空，text 为自然原文8至160字，不包含揭晓、委托所名称或导演说明。不要要求用户必须参加。只输出 JSON：{"action":"advance|discuss|wait|cancel","nextMinutes":1440,"messages":[{"sender":"role|advisor","text":"..."}],"note":"...","clue":{"channel":"notes|chat|offstage","title":"...","text":"..."}}。advance 与 discuss 需双方实际往来；wait 可以不写消息且不改变方案；cancel 说明角色真实原因。阶段推进后至少隔一天再联系，阶段内讨论或等待可依实际安排设定下次联系时间，不能凭空补写中间经历。不提前揭晓。'},
+ {role:'user',content:JSON.stringify({facts,record,clueStatus:commissionClueStatus(record,chapters)})}];
 }
 export function parseCommissionStep(raw,record,time){
- const v=json(raw);if(!['advance','wait','cancel'].includes(v?.action))throw Error('委托进展格式无效');
- const minutes=Number.isFinite(v.nextMinutes)?Math.max(1440,Math.min(10080,Math.round(v.nextMinutes))):1440;
+ const v=json(raw);if(!['advance','discuss','wait','cancel'].includes(v?.action))throw Error('委托进展格式无效');
+ const action=record.phase==='ready'&&v.action==='advance'?'discuss':v.action;
+ const minimum=action==='advance'?1440:60;
+ const minutes=Number.isFinite(v.nextMinutes)?Math.max(minimum,Math.min(10080,Math.round(v.nextMinutes))):1440;
  const messages=(Array.isArray(v.messages)?v.messages:[]).slice(0,12).flatMap(x=>['role','advisor'].includes(x?.sender)&&clean(x.text,1800)?[{sender:x.sender,time,text:clean(x.text,1800)}]:[]);
- if(v.action==='advance'&&(!messages.some(m=>m.sender==='role')||!messages.some(m=>m.sender==='advisor')))throw Error('缺少实际双方咨询记录');
+ const discussing=['advance','discuss'].includes(action);
+ if(discussing&&(!messages.some(m=>m.sender==='role')||!messages.some(m=>m.sender==='advisor')))throw Error('缺少实际双方咨询记录');
  const note=clean(v.note,1200);
  const rawClue=v.clue,quote=clean(rawClue?.text,160);
- const clue=v.action==='advance'&&['notes','chat','offstage'].includes(rawClue?.channel)&&quote.length>=8&&!quote.includes(record.plan.reveal)&&!/委托所|导演安排|伏笔|揭晓/.test(quote)?{channel:rawClue.channel,title:clean(rawClue.title,100)||'随手记',text:quote,createdAt:time}:null;
- const revision=v.action==='advance'&&v.revision&&typeof v.revision==='object'?Object.fromEntries(['title','setup','conditions'].map(k=>[k,clean(v.revision[k],k==='title'?80:k==='setup'?1000:500)]).filter(([,v])=>v)):{};
- return {action:v.action,minutes,messages,note,clue,revision:Object.keys(revision).length?revision:null};
+ const clue=discussing&&['notes','chat','offstage'].includes(rawClue?.channel)&&quote.length>=8&&![record.plan.cue,...(record.clues??[]).map(c=>c.text)].includes(quote)&&!quote.includes(record.plan.reveal)&&!/委托所|导演安排|伏笔|揭晓/.test(quote)?{channel:rawClue.channel,title:clean(rawClue.title,100)||'随手记',text:quote,createdAt:time}:null;
+ const revision=discussing&&v.revision&&typeof v.revision==='object'?Object.fromEntries(['title','setup','conditions'].map(k=>[k,clean(v.revision[k],k==='title'?80:k==='setup'?1000:500)]).filter(([,v])=>v)):{};
+ return {action,minutes,messages,note,clue,revision:Object.keys(revision).length?revision:null};
 }
 export function applyCommissionStep(record,step,time){
  const index=commissionStages.indexOf(record.phase),plan=step.revision?{...record.plan,...step.revision}:record.plan;
- return {...record,plan,revisions:[...(record.revisions??[]),...(step.revision?[{time,title:plan.title,setup:plan.setup,conditions:plan.conditions}]:[])],phase:step.action==='advance'?commissionStages[Math.min(index+1,3)]:record.phase,...(step.action==='cancel'?{cancelledAt:time}:{}),timeline:[...(record.timeline??[]),...step.messages],notes:[...(record.notes??[]),...(step.note?[{time,text:step.note}]:[])],clues:[...(record.clues??[]),...(step.clue?[step.clue]:[])],updatedAt:time};
+ const phase=step.action==='advance'?commissionStages[Math.min(index+1,3)]:record.phase;
+ // Preserve the moment preparation became ready, including legacy ready records.
+ const readyAt=phase==='ready'?(record.readyAt??(record.phase==='ready'?record.updatedAt??record.createdAt:time)):undefined;
+ return {...record,plan,...(readyAt?{readyAt}:{}),revisions:[...(record.revisions??[]),...(step.revision?[{time,title:plan.title,setup:plan.setup,conditions:plan.conditions}]:[])],phase,...(step.action==='cancel'?{cancelledAt:time}:{}),timeline:[...(record.timeline??[]),...step.messages],notes:[...(record.notes??[]),...(step.note?[{time,text:step.note}]:[])],clues:[...(record.clues??[]),...(step.clue?[step.clue]:[])],updatedAt:time};
 }
 export function commissionEvidence(record,chapters=[]){
  if(!record?.plan||record.cancelledAt||stamp(record.createdAt)===null)return {cue:null,reveal:null};
@@ -56,7 +82,7 @@ export function commissionEvidence(record,chapters=[]){
  for(const chapter of eligible){
   const channel=chapter.channel??'offline';
   if(!cue){const match=clues.find(x=>x.channel===channel&&stamp(chapter.time)>=stamp(x.createdAt)&&chapter.content.includes(x.text)&&!chapter.content.includes(record.plan.reveal));if(match){cue={...chapter,quote:match.text};continue}}
-  if(cue&&channel==='offline'&&chapter.id!==cue.id&&stamp(chapter.time)>stamp(cue.time)&&chapter.content.includes(record.plan.reveal)&&(!v2||record.phase==='ready'&&stamp(chapter.time)>=stamp(record.createdAt)+86400000&&stamp(chapter.time)>=stamp(record.updatedAt??record.createdAt))){reveal=chapter;break}
+  if(cue&&channel==='offline'&&chapter.id!==cue.id&&stamp(chapter.time)>stamp(cue.time)&&chapter.content.includes(record.plan.reveal)&&(!v2||record.phase==='ready'&&stamp(chapter.time)>=stamp(record.createdAt)+86400000&&stamp(chapter.time)>=stamp(record.readyAt??record.updatedAt??record.createdAt))){reveal=chapter;break}
  }
  return {cue,reveal};
 }
@@ -80,14 +106,33 @@ export function commissionSceneInstruction(record,chapters=[]){
  const {cue,reveal}=commissionEvidence(record,chapters);if(reveal||record.cancelledAt)return '';
  const p=record.plan;
  if(record.version===2&&!['preparing','ready'].includes(record.phase))return '';
- if(record.version===2&&cue&&(record.phase!=='ready'||Date.now()<stamp(record.createdAt)+86400000))return '';
+ if(record.version===2&&cue&&(record.phase!=='ready'||Date.now()<Math.max(stamp(record.createdAt)+86400000,stamp(record.readyAt??record.updatedAt??record.createdAt))))return '';
  return cue?'【私密导演安排，不向用户解释】此前已经实际埋下生活线索。仅在符合当前场景与触发条件（'+p.conditions+'）、用户的行动允许时，自然演绎惊喜：'+p.setup+'。只有实际揭晓时才在正文逐字写入“'+p.reveal+'”。不要代写用户反应，不合适就继续普通剧情，不提前解释剧本。':
  '【私密导演安排，不向用户解释】当前仅允许埋伏笔。若符合当前情境（'+p.conditions+'），让角色自然做出小细节，并在正文逐字写入“'+p.cue+'”。本篇绝对不要揭晓惊喜，不要说明这是伏笔。不适合就继续普通剧情。';
 }
+// Only the already-revealed archive DTO may be used here; do not accept pending records.
+export function commissionArchiveTimeline(row){
+ if(!row?.reveal?.id||!row?.reveal?.time||!row?.cue?.id)return [];
+ const end=stamp(row.reveal.time);
+ if(end===null)return [];
+ const items=[];
+ const add=(kind,time,title,text,extra={})=>{
+  if(stamp(time)===null||stamp(time)>end||typeof text!=='string'||!text.trim())return;
+  items.push({kind,time,title,text,...extra});
+ };
+ for(const m of row.timeline??[])add('message',m.time,m.sender==='role'?'委托人':'策划师',m.text,{sender:m.sender});
+ for(const [i,p] of (row.revisions??[]).entries())add('revision',p.time,i?'方案修订 · '+p.title:'初版方案 · '+p.title,p.setup+(p.conditions?'\n实施条件：'+p.conditions:''));
+ for(const n of row.notes??[])add('note',n.time,'私人手记',n.text);
+ const channels={offline:'线下',chat:'聊天',offstage:'此间',notes:'备忘录'};
+ const seen=new Set();
+ for(const c of [...(row.clues??[]),row.cue]){if(!c?.id||seen.has(c.id+'|'+c.quote))continue;seen.add(c.id+'|'+c.quote);add('clue',c.time,'生活线索 · '+(channels[c.channel]||'线下'),c.quote,{evidenceId:c.id});}
+ add('reveal',row.reveal.time,'惊喜实现',row.reveal.quote,{evidenceId:row.reveal.id});
+ return items.sort((a,b)=>stamp(a.time)-stamp(b.time)||(a.kind==='reveal'?1:0)-(b.kind==='reveal'?1:0));
+}
 export function mountCommissionArchive(root,records,{roleName='我的账户',back=()=>{}}={}){
+ records=(Array.isArray(records)?records:[]).filter(row=>row?.reveal?.id&&row?.reveal?.time&&row?.cue?.id);
  const el=(tag,value,cls)=>{const e=document.createElement(tag);if(value!=null)e.textContent=value;if(cls)e.className=cls;return e};
  const time=v=>v?new Date(v).toLocaleString('zh-CN'):'时间未记录';
- const names={offline:'线下',chat:'聊天',offstage:'此间',notes:'备忘录'};
  const catalog=[['01','纪念日企划','把属于两个人的日子重新设计。'],['02','秘密旅行','一段只属于你们的路线。'],['03','私人演出与展览','音乐、作品与独一份的邀请。'],['04','寻宝与叙事礼物','让一个故事沿着生活慢慢展开。'],['05','远距离心意','让时间和距离成为设计的一部分。'],['06','全流程私人委托','从构想到实际筹备，专人协助。']];
  root.replaceChildren();root.className='commissionStudio';
  const style=el('style');style.textContent=`
@@ -104,21 +149,25 @@ export function mountCommissionArchive(root,records,{roleName='我的账户',bac
  #shell .commissionStudio .csNav button small{color:inherit;font-size:11px;opacity:1}#shell .commissionStudio .csNav button[aria-current=page]{color:var(--accent)}#shell .commissionStudio .csIcon{display:block;width:23px;height:23px;max-width:none;flex:none}
  #shell .commissionStudio button.csBack{position:absolute;z-index:4;bottom:calc(var(--cs-nav-height) + var(--cs-safe-bottom) + 12px);right:max(18px,calc(var(--be-safe-right,0px) + 12px));width:54px;height:54px;display:grid;place-items:center;margin:0;padding:0;appearance:none;-webkit-appearance:none;border:1px solid #c7a5a955;border-radius:50%;background:#f7f2eac9;color:var(--accent);box-shadow:0 5px 18px #50302b14;backdrop-filter:blur(13px) saturate(130%);-webkit-backdrop-filter:blur(13px) saturate(130%);cursor:pointer}
  #shell .commissionStudio button.csBack .csIcon{width:30px;height:30px}
+ .commissionStudio .csAdvisor{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid #ded2c8}.commissionStudio .csAvatar{display:grid;place-items:center;width:46px;height:46px;flex:0 0 46px;border-radius:50%;background:#e6cdd0;color:#914c53;font-size:21px}.commissionStudio .csAdvisor h2{margin:0 0 4px}.commissionStudio .csDate{text-align:center!important;font-size:11px;color:#786c67;margin:20px 0 9px!important}.commissionStudio .csTimeline{margin-top:15px;padding-left:9px;border-left:1px solid #d9ccc1}.commissionStudio .csTimeline .csSection{position:relative;border:0;margin:0;padding:12px 8px 20px 15px}.commissionStudio .csTimeline .csSection:before{content:'';position:absolute;left:-13px;top:21px;width:7px;height:7px;border-radius:50%;background:#914c53}.commissionStudio .csTimeline .csSection h2{font-size:15px;margin-top:0}.commissionStudio .csTimeline .csSection p{font-size:14px}.commissionStudio .csMeta{font-size:12px;color:#786c67}
  .commissionStudio details{border-top:1px solid #d9ccc1;padding:15px 0}.commissionStudio summary{cursor:pointer;font-size:16px}.commissionStudio .csBubble{padding:11px 13px;border-radius:14px;background:#e9ddd2;max-width:86%;margin:9px auto 9px 0;overflow-wrap:anywhere}.commissionStudio .csBubble.role{background:#e6cdd0;margin-left:auto;margin-right:0}.commissionStudio .csBubble p{font-size:14px;margin:4px 0}.commissionStudio .csSection{border-left:1px solid #ceb6af;padding:4px 12px;margin:14px 0}.commissionStudio .csAccount{padding:15px 0 22px;border-bottom:1px solid #ded2c8}.commissionStudio .csEmpty{color:#786c67;font-size:13px;padding:25px 0}
  `;root.append(style);
  const scroll=el('div',null,'csBody'),body=el('div',null,'csBodyInner'),nav=el('div',null,'csNav');scroll.append(body);nav.setAttribute('role','navigation');nav.setAttribute('aria-label','恋爱委托所导航');root.append(scroll,nav);
  const icon=path=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','csIcon');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.65');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',path);svg.append(p);return svg};
  const exit=el('button',null,'csBack');exit.type='button';exit.setAttribute('aria-label','返回角色手机桌面');exit.append(icon('M12 20.5S3 15.2 3 9.2C3 4.5 8.9 3.2 12 7.6 15.1 3.2 21 4.5 21 9.2c0 6-9 11.3-9 11.3z'));exit.onclick=back;root.append(exit);
  const heading=(k,title,sub)=>{body.append(el('small',k),el('h1',title),el('p',sub))};
- const empty=()=>body.append(el('p','暂无历史记录。','csEmpty'));
+ const empty=()=>body.append(el('p','暂无已完成的历史记录。','csEmpty'));
  const detail=(row)=>{const d=el('details'),s=el('summary',row.plan.title+' · '+time(row.reveal.time));d.append(s);return d};
- const section=(root,title,when,value)=>{const s=el('section',null,'csSection');s.append(el('h2',title),el('small',time(when)),el('p',value));root.append(s)};
+ const section=(root,title,when,value)=>{const s=el('section',null,'csSection');s.append(el('small',time(when)),el('h2',title),el('p',value));root.append(s)};
+ const advisorCard=row=>{const a=el('div',null,'csAdvisor'),meta=el('div'),name=row.plan.advisor||'专属策划师';a.append(el('span',name.slice(0,1),'csAvatar'),meta);meta.append(el('h2',name),el('small',row.plan.advisorProfile?.specialty||'专属策划师'));return a};
+ const day=v=>new Date(v).toLocaleDateString('zh-CN');
+ const messageBubble=(row,m)=>{const b=el('article',null,'csBubble '+m.sender);b.append(el('small',(m.sender==='role'?roleName:row.plan.advisor||'专属策划师')+' · '+time(m.time)),el('p',m.text));return b};
  function render(tab){
   body.replaceChildren();scroll.scrollTop=0;nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
   if(tab==='home'){heading('LOVE ATELIER / 私人策划','恋爱委托所','让特别的时刻，拥有自己的故事。');const hero=el('div',null,'csHero');hero.append(el('small','PRIVATE COMMISSION'),el('b','为爱设计的时刻'),el('p','从一份心意开始，到每一个细节落地。'));body.append(hero,el('h2','服务目录'));const grid=el('div',null,'csCatalog');for(const [n,t,d] of catalog){const c=el('article',null,'csCard');c.append(el('small',n),el('h2',t),el('p',d));grid.append(c)}body.append(grid);return}
-  if(tab==='service'){heading('CONCIERGE / 专属服务','专人咨询','一对一 · 全流程私人惊喜设计');if(!records.length){empty();return}for(const row of records){const d=detail(row);d.append(el('h2',row.plan.advisor||'专属策划师'));for(const m of row.timeline){const b=el('article',null,'csBubble '+m.sender);b.append(el('small',(m.sender==='role'?roleName:row.plan.advisor||'专属策划师')+' · '+time(m.time)),el('p',m.text));d.append(b)}body.append(d)}return}
+  if(tab==='service'){heading('CONCIERGE / 专属服务','专人咨询','一对一 · 全流程私人惊喜设计');if(!records.length){empty();return}for(const row of records){const d=detail(row);d.append(advisorCard(row));let lastDay='';for(const m of commissionArchiveTimeline(row).filter(x=>x.kind==='message')){const date=day(m.time);if(date!==lastDay){d.append(el('p',date,'csDate'));lastDay=date}d.append(messageBubble(row,m))}body.append(d)}return}
   heading('MY ACCOUNT / 私人账户',roleName,'我的委托与私人记录');const a=el('div',null,'csAccount');a.append(el('h2','历史设计方案'),el('small','已完成的委托及当时的真实记录'));body.append(a);if(!records.length){empty();return}
-  for(const row of records){const d=detail(row);section(d,'委托初衷',row.requestedAt,row.brief);for(const [i,p] of row.revisions.entries())section(d,i?'方案修订 · '+p.title:'最初的设计草稿 · '+p.title,p.time,p.setup+(p.conditions?'\n实施条件：'+p.conditions:''));for(const n of row.notes)section(d,'私人手记 / 想法与评价',n.time,n.text);for(const c of row.clues)section(d,'当时的生活记录 · '+(names[c.channel]||c.channel),c.time,c.quote);section(d,'惊喜实现',row.reveal.time,row.reveal.quote);body.append(d)}
+  for(const row of records){const d=detail(row),timeline=el('div',null,'csTimeline'),days=Math.max(1,Math.floor((stamp(row.reveal.time)-stamp(row.requestedAt??row.createdAt))/86400000)+1);d.append(advisorCard(row),el('p','筹备历时 '+days+' 天 · '+(row.revisions?.length??0)+' 版方案','csMeta'));for(const item of commissionArchiveTimeline(row)){const title=item.kind==='message'?(item.sender==='role'?roleName:row.plan.advisor||'专属策划师')+' · 咨询记录':item.title;section(timeline,title,item.time,item.text)}d.append(timeline);body.append(d)}
  }
  for(const [id,path,label] of [['home','M3 10l9-7 9 7v10h-6v-6H9v6H3z','首页'],['service','M3 13v-2a9 9 0 0 1 18 0v2m-18 0v4a2 2 0 0 0 2 2h2v-8H5a2 2 0 0 0-2 2zm18 0v4a2 2 0 0 1-2 2h-2v-8h2a2 2 0 0 1 2 2zM17 19c0 2-2 3-5 3','专人咨询'],['me','M20 21v-2a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8','我']]){const b=el('button');b.type='button';b.dataset.tab=id;b.append(icon(path),el('small',label));b.onclick=()=>render(id);nav.append(b)}render('home');
 }
