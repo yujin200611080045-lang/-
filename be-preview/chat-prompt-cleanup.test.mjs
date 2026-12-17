@@ -13,7 +13,7 @@ test('retired N1 and legacy prompt paths are removed',()=>{
  assert.match(voice(),/innerVoice 必须是非空/);
 });
 test('chat offers every available capability independent of user words, loads details only on voluntary intent',async()=>{
- let space={status:'active'},linked={status:'active'},pendingQA=[{id:'q'}],calls=[],response='{"marker":"[[COUPLE_ACTION:{\"type\":\"pet-feed\",\"id\":\"pet1\"}]]"}',fail=false,stale=false;
+ let space={status:'active'},linked={status:'active'},pendingQA=[{id:'q'}],calls=[],response=JSON.stringify({marker:'[[COUPLE_ACTION:{"type":"pet-feed","id":"pet1"}]]'}),fail=false,stale=false;
  const db={roleProfiles:{key:{}},anonymousQA:{m:[]}};
  const api=Function('coupleState','window','beOffstagePairs','beRoleProfileQuestions','beRoleProfilePrompt','beAnonymousPrompt','couplePrompt','beLinkedRolePrompt','beCall','db','pair','beCognitiveScope','request',take('function beChatFunctionPrompt(','function couplePrompt(')+'\nreturn {beChatFunctionPrompt,beChatResolvePhoneAction,bePhoneActionOutput};')(()=>space,{__beLinkedAccounts:{linkedState:()=>linked}},()=>[{cid:'r',mid:'m'}],()=>pendingQA,()=> 'FULL_PROFILE',()=> 'FULL_ANON',()=> 'FULL_SPACE',()=> 'FULL_LINKED',null,db,()=> 'key',()=>({branchId:'key'}),async(p,msg,kind,n,t,o)=>{calls.push({msg,kind,o});o.metrics.apiCalls=1;if(fail)throw Error('network');if(stale)space={...space};return response});
  const c={id:'r',prompt:'原始人设'},m={id:'m'},cog={scope:{branchId:'key'},replyCoverage:{roleSource:{identityMaterial:'原始人设'}}},base={reply:'醒了',innerVoice:'想去喂猫'},metrics={apiCalls:1};
@@ -35,7 +35,7 @@ test('chat offers every available capability independent of user words, loads de
  r=await api.beChatResolvePhoneAction({},c,m,cog,1,{},[],'嗯',intent('linked'));assert.match(r.reply,/\[\[LINK_OPEN\]\]$/);
  const x=intent('space');
  assert.equal(await api.beChatResolvePhoneAction({},c,m,cog,1,{},[],'嗯',x),x);
- response='{"marker":"[[COUPLE_ACTION:{\"type\":\"pet-feed\",\"id\":\"pet1\"}]]"}';
+ response=JSON.stringify({marker:'[[COUPLE_ACTION:{"type":"pet-feed","id":"pet1"}]]'});
  stale=true;assert.equal(await api.beChatResolvePhoneAction({},c,m,cog,1,{},[],'嗯',x),x);
  stale=false;fail=true;assert.equal(await api.beChatResolvePhoneAction({},c,m,cog,1,{},[],'嗯',x),x);
  fail=false;const n=calls.length;

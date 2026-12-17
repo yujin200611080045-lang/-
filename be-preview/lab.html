@@ -6076,7 +6076,7 @@ function beChatFunctionPrompt(c,m){
  else out.push('确实想邀请对方开通情侣空间，可在 reply 末尾另起一行 [[COUPLE_INVITE]]。');
  if(availableLinked)out.push(linked.status==='pending'?'手机账号关联申请待回应，可选择 linked 自主查看并决定。':'已关联虚构手机账号，可选择 linked 查看状态、切换、退出或解除关联。');
  const pendingQA=beRoleProfileQuestions(c,m).filter(q=>!q.answer).length;
- out.push('个人主页：可发朋友圈、改签名、访问问答；简单更新可填 profileUpdate:{signature:"签名",moment:"动态"}。需要记录或详细操作时选 profile。'+(pendingQA?'有 '+pendingQA+' 个待回答匿名问题，可自行选择是否查看。':''));
+ out.push('个人主页：可发朋友圈、改签名、访问问答；简单更新可填 profileUpdate:{signature:"签名",moment:"动态"}；不公开私人聊天、心声或隐私。需要记录或详细操作时选 profile。'+(pendingQA?'有 '+pendingQA+' 个待回答匿名问题，可自行选择是否查看。':''));
  out.push('对方个人空间：可直接用 anonymousQuestion 留下自己的匿名问题，或选 anonymous 查阅公开问答及自己已经问过的问题；不在聊天中透露匿名身份。');
  out.push(beCall?'已有通话，不重复发起。':'想打电话时，在 reply 末尾另起一行 [VOICE_CALL]。');
  return '\n【可选手机操作】你有下列能力，但不必使用或考虑每项。是否想操作只由你自己的处境、意愿决定，与对方是否提到关键词无关。需要某个 APP 的详细资料或操作方法时，可在正式 JSON 顶层加 phoneAction:{app:"space|linked|profile|anonymous",intent:"自己现在具体想做什么"}，app 只选一个真实可用的名称。该字段只申请打开功能，尚未执行；不要声称已完成。无意愿则省略。已直接输出操作时不重复申请同一功能。\n'+out.join('\n');
