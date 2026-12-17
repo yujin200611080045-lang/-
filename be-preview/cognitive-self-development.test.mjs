@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseDevelopmentOps,evolveSelfDevelopment,developmentPlan,recallSelfDevelopment,developmentStage} from './cognitive-self-development.mjs';
+import {parseDevelopmentOps,evolveSelfDevelopment,developmentPlan,recallSelfDevelopment,developmentStage,parseDevelopmentChecks,applyDevelopmentChecks,developmentVerificationSummary} from './cognitive-self-development.mjs';
 import {CognitiveCore as C,StateStore as S,reflectionMessages,roleCognitionContext} from './cognitive-core.mjs';
 const event=(id,day,quote,source='offstage')=>({id,source,time:new Date(Date.UTC(2026,11,1+day)).toISOString(),observed:[{actor:'role',text:quote}]});
 const plan=(rows,e)=>({developmentPolicy:1,sourceEventIds:[e.id],events:[e],selfDevelopment:developmentPlan({selfDevelopment:rows}),beliefs:[]});
@@ -42,4 +42,36 @@ test('real reflection stores a developmental event, exposes it to context and re
  assert.ok(ctx.selfDevelopment.some(r=>r.current.includes('摄影')));
  assert.ok(roleCognitionContext(ctx).selfDevelopment.length);
  assert.equal(S.read(C.rewind(hub,scope,0,later),scope).state.selfDevelopment.length,0);
+});
+
+test('later behavior checks separate actual performance, self-report, and provision of context',()=>{
+ const a=event('start',0,'我想试着表达自己的想法');
+ let rows=apply([],a,{action:'create',category:'trait',topic:'表达分歧',current:'更愿意直接表达不同意见'});
+ const row=rows[0],id=row.id;
+ const make=(eid,day,quote,source='chat')=>({...event(eid,day,quote,source),observed:[{actor:'mask',text:'都听我的安排就好'},{actor:'role',text:quote}],presentedSelfDevelopment:[{id,current:row.current}]});
+ const check=(state,e,result,kind='behavior',context='relationship')=>{
+  const p=plan(state,e),v={id,eventId:e.id,quote:e.observed.at(-1).text,situationQuote:'都听我的安排就好',kind,result,context,reason:'与当前倾向对照'};
+  return applyDevelopmentChecks(state,{developmentChecks:parseDevelopmentChecks([v],p)});
+ };
+ const b=make('b',1,'算了我还是不说了'),c=make('c',2,'你决定就行我不想争'),d=make('d',3,'我已经决定要勇敢一点'),e=make('e',4,'我不太同意这个安排'),f=make('f',5,'我希望这次我们一起决定');
+ rows=check(rows,b,'inconsistent');assert.equal(developmentVerificationSummary(rows[0]).needsReview,false);
+ rows=check(rows,c,'inconsistent');assert.equal(developmentVerificationSummary(rows[0]).needsReview,true);
+ assert.equal(recallSelfDevelopment({selfDevelopment:rows},'表达分歧').length,0);
+ rows=check(rows,d,'consistent','expression');assert.equal(developmentVerificationSummary(rows[0]).expressions,1);assert.equal(developmentVerificationSummary(rows[0]).needsReview,true);
+ rows=check(rows,e,'consistent');rows=check(rows,f,'consistent');assert.equal(developmentVerificationSummary(rows[0]).needsReview,false);
+ assert.equal(developmentVerificationSummary(rows[0]).provided,5);
+ assert.equal(rows[0].stage,row.stage); // validation cannot independently raise maturity
+ const repeated=check(rows,f,'consistent');assert.equal(repeated[0].verification.length,5);
+ const before=make('older',0,'我不愿意表达');assert.equal(check(rows,before,'inconsistent')[0].verification.length,5);
+ const g=make('g',6,'我想换一种方式面对分歧');
+ const revised=apply(rows,g,{action:'revise',id,current:'我会先考虑情境再表达不同意见'});assert.equal(revised[0].verification.length,0);assert.equal(revised[0].revisions.at(-1).verificationIds.length,5);
+});
+test('only actual role quotes and a genuine online situation can be checked',()=>{
+ const a=event('a',0,'我最近喜欢上摄影'),rows=apply([],a,{action:'create',category:'interest',topic:'摄影',current:'逐渐喜欢摄影'});
+ const id=rows[0].id,e={...event('b',1,'我今天去拍照了','chat'),observed:[{actor:'mask',text:'今天做了什么'},{actor:'role',text:'我今天去拍照了'}]};
+ const p=plan(rows,e),v={id,eventId:e.id,quote:'我今天去拍照了',situationQuote:'今天做了什么',kind:'behavior',result:'consistent',context:'social',reason:'自述活动'};
+ assert.equal(parseDevelopmentChecks([v],p)[0].kind,'expression');
+ assert.equal(parseDevelopmentChecks([{...v,situationQuote:'不存在的情境'}],p).length,0);
+ assert.equal(parseDevelopmentChecks([{...v,quote:'今天做了什么'}],p).length,0);
+ assert.equal(parseDevelopmentChecks([v],{...p,reviewOnly:true}).length,0);
 });
