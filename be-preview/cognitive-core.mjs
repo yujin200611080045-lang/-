@@ -10,7 +10,7 @@ import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
 import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=8';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
-import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey} from './cognitive-memory.mjs?v=13';
+import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey} from './cognitive-memory.mjs?v=14';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=6';
@@ -431,8 +431,26 @@ export function budgetChatHistory(history,query,profile){
  return {recent,older,stats:{tier:profile.tier,originalChars:chars(rows),recentChars:chars(recent),retainedGroups:groups.length-start,omittedGroups:start,retrievedOlderGroups:older.length,softLimitExceeded:used>profile.historyChars}};
 }
 
+// The role's previous actual words and subjective experience may continue the
+// topic. They are search cues only, never factual evidence or current intent.
+export function buildRecallCue(query,situations=[],state={}){
+ const q=text(query,900);
+ if(!q||/^(?:你好|您好|早安|早上好|午安|下午好|晚安|晚上好|嗨|哈喽|hello|hi|hey)[！!。．.～~\s]*$/i.test(q))return '';
+ const last=situations.at(-1);
+ if(!last)return '';
+ const received=text(last.received??last.user,110),sent=text(last.sent??last.role,130),voice=text(last.pastInnerVoice,180);
+ const previous=[received,sent,voice].filter(Boolean).join('\n');
+ if(!previous)return '';
+ const continuation=/^(?:嗯+|然后(?:呢)?|为什么|怎么了|后来呢|所以呢|那(?:后来|现在|你呢|然后|为什么|怎么)|是吗|真的吗|什么意思|继续|还有呢|好[的呀啊哦啦]?)[？?！!。．.～~\s]*$/i.test(q);
+ const relevance=rankCognitiveRecords([{text:previous}],q,r=>r.text,1)[0];
+ if(!continuation&&!(relevance&&(relevance.lexical>=2||relevance.lexical>=1&&relevance.topics.length)))return '';
+ // Only a relevant, accepted self-understanding contributes another cue.
+ const active=new Set((state.beliefs??[]).filter(r=>r.status==='active').map(r=>r.id));
+ const self=rankCognitiveRecords((state.self??[]).filter(r=>r.kind!=='unknown'&&(!r.originBeliefId||active.has(r.originBeliefId))),q+' '+previous,r=>r.text,1)[0];
+ return [received,sent,voice,self?.lexical>=2?text(self.row.text,120):''].filter(Boolean).join('\n').slice(0,580);
+}
 export const CognitiveContextBuilder={
- build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope}={}){
+ build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations}={}){
   const {state}=branch;
   const initialSetting=text(initialRelationship,500),confirmed=state.relationshipSnapshot?.confirmed;
   const currentIdentity=initialRelationship!==undefined&&confirmed?.origin==='seed'?null:confirmed;
@@ -450,8 +468,10 @@ export const CognitiveContextBuilder={
   const archive=archivedMemory(branch,when,{includeConsolidated:true}),archivedIds=new Set(archive.map(r=>r.eventId));
   const covered=new Set(archive.flatMap(r=>r.sourceIds??[]));
   const pool=[...memory,...archive,...state.memory.filter(r=>!archivedIds.has(r.eventId)&&!covered.has(r.eventId))].filter(row=>row.kind!=='unknown'&&text(row.text));
-  const ranked=rankMemory(pool,branch,current,query,when,events,memoryIndexScope);
-  const situations=recentSituations(branch,when,events),budget=budgetProfile?.policy===1&&budgetProfiles[budgetProfile.tier]?{policy:1,tier:budgetProfile.tier,...budgetProfiles[budgetProfile.tier]}:contextBudget(query,situations);
+  const situations=recentSituations(branch,when,events);
+  const cue=Array.isArray(recallSituations)?buildRecallCue(query,recallSituations.length?recallSituations:situations,state):'';
+  const ranked=rankMemory(pool,branch,current,query,when,events,memoryIndexScope,cue);
+  const budget=budgetProfile?.policy===1&&budgetProfiles[budgetProfile.tier]?{policy:1,tier:budgetProfile.tier,...budgetProfiles[budgetProfile.tier]}:contextBudget(query,situations);
   const recalled=directMemory(ranked,budget.directMemory);
   // Reuse the existing evidence-linked retrieval, not the retired planning request.
   // Only shared provenance or repeated co-recall is eligible; topical overlap alone
