@@ -599,7 +599,7 @@ export function integrateSelfUnderstanding(state){
 }
 function updateState(state,event){
  if(event.networkOps?.length||event.networkPeople?.length)state={...state,socialNetwork:evolveNetwork(state.socialNetwork,event)};
- if(event.source==='inspectphone')return state;
+ if(event.source==='inspectphone')return event.phoneApp?{...state,memory:eventMemoryCandidates(event).reduce((rows,r)=>remember(rows,r,event.id,80),state.memory)}:state;
  if(event.source==='offstage')return {...state,personalLife:evolveLife(state.personalLife,event),updatedAt:Date.parse(state.updatedAt)>Date.parse(event.time)?state.updatedAt:event.time};
  if(event.source==='reflection'){
   if(event.evolutionVersion>=8&&!event.otherOnly&&!event.reviewOnly){
@@ -1158,6 +1158,24 @@ export const CognitiveCore={
   return StateStore.write(hub,scope,{...branch,events,state,version,history:[...branch.history,{eventId:id,version,applied:true,chatIndex:null,replyId:null,...checkpointFor(branch,state)}]});
  },
  phoneSocialGraph(hub,scope,persona,peerName){const b=StateStore.read(hub,scope),f=readRoleFoundation(hub,scope.roleId,persona);const g=networkWithLife(mergeRoleSocialNetwork(f.socialNetwork,b.state.socialNetwork,{peerName}),b.state.personalLife);return {people:g.people.slice(0,80).map(({id,name,context})=>({id,name,context})),edges:g.edges.slice(-100).map(({id,from,to,type,label,note,status})=>({id,from,to,type,label,note,status}))}},
+ rolePhoneRecords(hub,scope,appId=null){
+  const branch=StateStore.read(hub,scope),live=new Set(branch.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
+  return branch.events.filter(e=>e.source==='inspectphone'&&e.phoneApp&&live.has(e.id)&&(!appId||e.phoneApp.id===appId)).flatMap(e=>(e.phoneApp.entries??[]).map((item,i)=>({...item,id:e.id+':'+i,eventId:e.id,time:e.time,appId:e.phoneApp.id,appName:e.phoneApp.name}))).reverse();
+ },
+ recordRolePhoneApp(hub,scope,{id,time,app,entries}){
+  const branch=StateStore.read(hub,scope);
+  if(!branch.enabled||!text(id,100)||!Number.isFinite(Date.parse(time))||branch.events.some(e=>e.id===id))return hub;
+  const appId=text(app?.id,80),name=text(app?.name,18),kind=text(app?.kind,30);
+  if(!/^app-[a-z0-9-]+$/.test(appId)||!name)throw Error('角色手机 APP 无效');
+  const existing=new Set(this.rolePhoneRecords(hub,scope,appId).map(e=>e.title+'\n'+e.body)),records=[];
+  for(const item of Array.isArray(entries)?entries.slice(0,6):[]){const title=text(item?.title,100),body=text(item?.body,1800),key=title+'\n'+body;if(!title||!body||existing.has(key))continue;existing.add(key);records.push({title,body})}
+  if(!records.length)return hub;
+  const observed=records.map(e=>({actor:'phone',text:'【角色手机 · '+name+'】'+e.title+'：'+e.body}));
+  const memoryCandidates=records.map(e=>({text:('我手机的'+name+'里保存的记录：'+e.title+'；'+e.body).slice(0,650),kind:'reported',focus:'experience',basis:'已保存的虚构手机记录；内容不等于现实事件已经完成，不是用户发言',sourceIds:[id],source:'inspectphone'}));
+  const event={id,time,source:'inspectphone',evolutionVersion:branch.settings.evolutionVersion,participants:[scope.roleId],branchId:scope.branchId,observed,messageIds:[],phoneApp:{id:appId,name,kind,entries:records},memoryCandidates,closed:true,visibility:'role-fiction',audit:{parse:'ok',commit:'applied',apiCalls:1}};
+  const events=EventStore.append(branch,event),state=updateState(branch.state,event),version=branch.version+1;
+  return StateStore.write(hub,scope,{...branch,events,state,version,history:[...branch.history,{eventId:id,version,applied:true,chatIndex:null,replyId:null,...checkpointFor(branch,state)}]});
+ },
  recordPhoneSocial(hub,scope,{id,time,raw,rolePersona,roleName,maskName}){
   if(!text(id,100)||!Number.isFinite(Date.parse(time)))throw Error('查手机记录无效');
   const branch=StateStore.read(hub,scope);if(branch.events.some(e=>e.id===id))return hub;
