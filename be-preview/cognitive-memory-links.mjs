@@ -9,9 +9,9 @@ const usable=row=>row?.memoryId&&row.text&&!row.playerRevision&&!row.userEdited&
 const sourceIds=row=>Array.isArray(row.sourceIds)?row.sourceIds:[row.eventId].filter(Boolean);
 const evidenceFor=(row,module)=>{
  if(module==='development')return list(row.evidence).map(p=>({id:p.eventId,quote:p.quote}));
- if(module==='belief')return list(row.evidence).filter(e=>e.action!=='challenge'&&e.action!=='resolve').flatMap(e=>{
+ if(module==='belief'){const history=list(row.evidence),latestRevision=history.findLastIndex(e=>e.action==='revise');return history.slice(Math.max(0,latestRevision)).filter(e=>e.action!=='challenge'&&e.action!=='resolve').flatMap(e=>{
   const quotes=list(e.quotes);return list(e.sourceIds).map(id=>({id,quote:quotes.find(q=>q.eventId===id)?.quote??''}));
- });
+ });}
  return list(row.attempts).map(a=>({id:a.sourceEventId,quote:a.roleQuote}));
 };
 export function createCognitionMemoryLinks(ranked,branch,when){
@@ -19,7 +19,8 @@ export function createCognitionMemoryLinks(ranked,branch,when){
  const live=new Set(list(branch.history).filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId).filter(id=>{
   const e=events.get(id);return e&&e.audit?.commit!=='skipped'&&Number.isFinite(Date.parse(e.time))&&Date.parse(e.time)<=now;
  }));
- const bySource=new Map();
+ let bySource=null;
+ function index(){if(bySource)return bySource;bySource=new Map();
  for(const row of list(ranked)){
   const ids=sourceIds(row);
   if(!usable(row)||!ids.length||!ids.every(id=>live.has(id))||!live.has(row.eventId))continue;
@@ -27,6 +28,7 @@ export function createCognitionMemoryLinks(ranked,branch,when){
    const group=bySource.get(id)??[];group.push(row);bySource.set(id,group);
   }
  }
+ return bySource;}
  // Multiple distinct memories can be extracted from one turn. Don't pick an
  // arbitrary one simply because they share an event ID. Exact provenance
  // plus matching saved quotation/basis wins; a sole unambiguous row is a
@@ -35,7 +37,7 @@ export function createCognitionMemoryLinks(ranked,branch,when){
   const out=new Map();
   for(const proof of evidenceFor(anchor,module)){
    if(!live.has(proof.id))continue;
-   const group=bySource.get(proof.id)??[];
+   const group=index().get(proof.id)??[];
    const active=group.filter(r=>!r.consolidatedInto?.length),pool=active.length?active:group;
    const q=norm(proof.quote);
    for(const row of pool){
@@ -63,7 +65,7 @@ export function developmentFromMemory(links,selected,direct){
 }
 // A directly relevant tendency, self-belief or habit -> one source memory.
 // No expansion from memory-derived tendencies or unrelated background.
-export function memoryFromCognition(links,state,development,direct,query,contextQuery=''){
+export function memoryFromCognition(links,state,development,direct,query,contextQuery='',visible=null){
  const sources=[];
  for(const item of list(development)){
   if(!['direct','concept','learned-cue','continuity'].includes(item.retrieval?.match))continue;
@@ -72,9 +74,9 @@ export function memoryFromCognition(links,state,development,direct,query,context
  }
  const strong=r=>r.lexical>=2||r.lexical>=1&&r.topics.length>0;
  const belief=rankCognitiveRecords(list(state.beliefs).filter(r=>r.status==='active'&&['self','general'].includes(r.scope)),query,r=>r.text,2,{contextQuery}).find(strong)?.row;
- if(belief)sources.push({row:belief,module:'belief',priority:2});
+ if(belief&&(!visible||visible.beliefs?.some(r=>r.id===belief.id)))sources.push({row:belief,module:'belief',priority:2});
  const habit=rankCognitiveRecords(list(state.behaviorHabits),query,r=>[r.trigger,...list(r.cues)].join(' '),2,{contextQuery}).find(strong)?.row;
- if(habit)sources.push({row:habit,module:'habit',priority:1});
+ if(habit&&(!visible||visible.behaviorHabits?.some(r=>r.id===habit.id)))sources.push({row:habit,module:'habit',priority:1});
  const options=[];
  for(const {row,module,priority} of sources){
   for(const match of links.candidates(row,module)){
@@ -86,4 +88,13 @@ export function memoryFromCognition(links,state,development,direct,query,context
   }
  }
  return options.sort((a,b)=>b.score-a.score||b.priority-a.priority||(b.row.score??0)-(a.row.score??0)||a.row.memoryId.localeCompare(b.row.memoryId))[0]??null;
+}
+
+export function pruneOrphanCognitionMemory(context){
+ if(!Array.isArray(context.memory))return;
+ const keys={development:'selfDevelopment',belief:'beliefs',habit:'behaviorHabits'};
+ for(let i=context.memory.length-1;i>=0;i--){
+  const a=context.memory[i].association;
+  if(a?.type==='cognition-evidence'&&!list(context[keys[a.module]]).some(r=>r.id===a.anchorId))context.memory.splice(i,1);
+ }
 }
