@@ -116,9 +116,9 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
    const timing=el('label',null,'beOffstageDirectorTiming');timing.append(el('span','最早生效时间'));
    const delay=el('select');for(const [value,label] of [[0,'现在'],[30,'30 分钟后'],[120,'2 小时后'],[1440,'24 小时后']]){const o=el('option',label);o.value=String(value);delay.append(o)}delay.value=String(draft.delay);delay.onchange=()=>{draft.delay=Number(delay.value)};timing.append(delay);section.append(timing);
    const error=el('p','','beOffstageMeta');error.setAttribute('role','status');
-   const submit=btn('置入世界',async()=>{submit.disabled=true;try{await director.add(p,{...draft});draft.text='';draft.anchor=null;draw()}catch(e){error.textContent=e.message}finally{submit.disabled=false}},'beOffstagePrimary');
-   section.append(submit,error,el('small','保存安排不等于事件已发生。自动观测开启时按时参与生成，也可手动演绎；角色只记得已经演绎的经历。','beOffstageMeta'));scroll.append(section);
-   const records=director.records(p),heading=el('div',null,'beOffstageSectionHead');heading.append(el('h2','剧情安排'),el('small',records.filter(r=>r.status==='pending').length+' 项待演绎','beOffstageMeta'));scroll.append(heading);
+   const submit=btn('置入世界',async()=>{submit.disabled=true;try{await director.add(p,{...draft});draft.text='';draft.anchor=null;select(p.id,null)}catch(e){error.textContent=e.message}finally{submit.disabled=false}},'beOffstagePrimary');
+   section.append(submit,error,el('small','保存安排不等于事件已发生。开启自动观测后，安排最早于指定时间参与生成；也可手动演绎。角色只记得已经演绎的经历。','beOffstageMeta'));scroll.append(section);
+   const records=director.records(p),due=records.filter(r=>r.status==='pending'&&Date.parse(r.dueAt)<=Date.now()).sort((a,b)=>Date.parse(a.dueAt)-Date.parse(b.dueAt)||Date.parse(a.createdAt)-Date.parse(b.createdAt))[0],heading=el('div',null,'beOffstageSectionHead');heading.append(el('h2','剧情安排'),el('small',records.filter(r=>r.status==='pending').length+' 项待演绎','beOffstageMeta'));scroll.append(heading);
    if(!records.length)scroll.append(el('p','尚无导演安排。','beOffstageEmpty'));
    const labels={pending:'待演绎',applied:'已发生',declined:'角色未接受',cancelled:'已撤回'};
    for(const r of records.slice().reverse()){
@@ -126,8 +126,8 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
     meta.append(el('small',directorModes[r.mode]+' · '+date(r.dueAt,zone),'beOffstageMeta'),el('small',labels[r.status]??r.status,'beOffstageMeta'));
     item.append(meta,el('p',r.text));const actions=el('div',null,'beOffstageDirectorActions');
     if(r.status==='pending'){
-     const cancel=btn('撤回',async()=>{cancel.disabled=true;try{await director.cancel(p,r.id);draw()}catch(e){error.textContent=e.message}finally{cancel.disabled=false}},'beOffstageTextButton');actions.append(cancel);
-     if(Date.parse(r.dueAt)<=Date.now()){const run=btn('现在演绎',async()=>{run.disabled=true;try{await runtime.run(p,true)}finally{run.disabled=false}},'beOffstageTextButton');actions.append(run)}
+     const cancel=btn('撤回',async()=>{cancel.disabled=true;try{await director.cancel(p,r.id);select(p.id,null)}catch(e){error.textContent=e.message}finally{cancel.disabled=false}},'beOffstageTextButton');actions.append(cancel);
+     if(due?.id===r.id){const run=btn('现在演绎',async()=>{run.disabled=true;try{await runtime.run(p,true)}finally{run.disabled=false}},'beOffstageTextButton');actions.append(run)}
     }else if(r.articleId)actions.append(btn('查看篇章 ↗',()=>select(p.id,r.articleId),'beOffstageTextButton'));
     item.append(actions);scroll.append(item);
    }

@@ -6960,7 +6960,7 @@ window.__beStartOffstage=accountId=>{
    const button=document.createElement('button');button.className='beCoupleToast';button.textContent=p.roleName+' · 幕外更新：'+a.title;
    button.onclick=()=>{button.remove();beOpenOffstageArticle(a.id)};document.body.append(button);setTimeout(()=>button.remove(),8000);
   },
-  onChange:()=>{if(view==='offstage'&&!beOffstageArticle&&beOffstageUI.tab!=='director')beOffstagePage();else if(view==='offstage'&&!beOffstageArticle&&beOffstageUI.tab==='director'&&!shell.querySelector('textarea:focus'))beOffstagePage()}
+  onChange:()=>{if(view==='offstage'&&!beOffstageArticle&&!shell.querySelector('.beOffstageDirector :focus'))beOffstagePage()}
  });
  beOffstageRuntime.wake();
 };

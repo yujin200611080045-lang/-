@@ -55,7 +55,7 @@ html[data-be-tone="white"] #shell .beOffstageApp{--os-paper:#f6f5f0;--os-ink:#29
 #shell .beOffstageDirectorTitle{font-size:23px;font-weight:400;line-height:1.55;margin:0 0 4px}
 #shell .beOffstageDirectorModes{display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--os-line)}
 #shell .beOffstageDirector p{margin:0}
-#shell .beOffstageDirector textarea{display:block;width:100%;resize:vertical;min-height:150px;max-height:340px;background:transparent;color:var(--os-ink);font:16px/1.8 inherit;font-family:inherit;font-size:16px;line-height:1.8;padding:12px;border:1px solid var(--os-line);border-radius:0;outline:none}
+#shell .beOffstageDirector textarea{display:block;width:100%;resize:vertical;min-height:150px;max-height:340px;background:transparent;color:var(--os-ink);font-family:inherit;font-size:16px;line-height:1.8;padding:12px;border:1px solid var(--os-line);border-radius:0;outline:none}
 #shell .beOffstageDirector textarea:focus{border-color:var(--os-muted)}
 #shell .beOffstageDirectorTiming,#shell .beOffstageAnchor{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--os-muted)}
 #shell .beOffstageDirective{padding:16px 0;border-bottom:1px solid var(--os-line)}
