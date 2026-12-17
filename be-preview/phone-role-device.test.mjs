@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readRolePhoneJSON,parseRolePhoneCatalog,visibleRolePhoneApps,parseRolePhoneContent,rolePhoneContentMessages} from './phone-role-device.mjs';
+import {readRolePhoneJSON,parseRolePhoneCatalog,mergeRolePhoneCatalog,visibleRolePhoneApps,parseRolePhoneContent,rolePhoneContentMessages} from './phone-role-device.mjs';
 test('generated catalog preserves the message app and gates romance commissions',()=>{
  const apps=parseRolePhoneCatalog(JSON.stringify({apps:[{name:'琴谱',kind:'collection',description:'收藏琴谱'},{name:'恋爱委托所',kind:'other',description:'不可绕过条件'}]}));
  assert.equal(apps.length,2);assert.equal(apps[0].id,'messages');
@@ -22,4 +22,14 @@ test('prefaced and fenced JSON is recovered without accepting ambiguous or broke
  assert.throws(()=>readRolePhoneJSON('后续说明','apps'),/唯一有效/);
  assert.throws(()=>readRolePhoneJSON('{"apps":[','apps'),/唯一有效/);
  assert.deepEqual(readRolePhoneJSON('好的\n{"entries":[{"title":"花括号","body":"a { b }"}]}','entries').entries[0].body,'a { b }');
+});
+
+test('catalog accepts names-only, Chinese fields and missing descriptions without inventing apps',()=>{
+ const apps=parseRolePhoneCatalog(JSON.stringify({apps:['琴谱',{名称:'练琴日程',类型:'日程'},{title:'音乐',type:'music'},{appName:'服装灵感',purpose:'保存设计灵感'},{name:'恋爱委托所'}]}));
+ assert.deepEqual(apps.map(a=>a.name),['消息','琴谱','练琴日程','音乐','服装灵感']);
+ assert.equal(apps[2].kind,'calendar');assert.equal(apps[4].description,'保存设计灵感');
+ assert.throws(()=>parseRolePhoneCatalog('{"apps":[]}'),/返回 0 项/);
+ assert.throws(()=>parseRolePhoneCatalog('{"apps":[{"description":"无名称"}]}'),/description/);
+ const merged=mergeRolePhoneCatalog([{id:'app-custom-x',name:'自己的备忘录',kind:'notes',description:'记录',custom:true}],apps);
+ assert.equal(merged[1].id,'app-custom-x');assert.equal(merged.length,6);
 });
