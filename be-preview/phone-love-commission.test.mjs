@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseCommissionRequest,parseCommissionPlan,revealedCommissions,commissionSceneInstruction,startCommission,parseCommissionStep,applyCommissionStep,commissionClueInstruction,pendingCommission,commissionMemoryMaterials,mountCommissionArchive,commissionClueStatus,commissionStepMessages,commissionAdvisorFor,commissionDirectorMessages,commissionArchiveTimeline,commissionDeliveryInstruction,commissionEvidence} from './phone-love-commission.mjs';
+import {parseCommissionRequest,parseCommissionPlan,revealedCommissions,commissionSceneInstruction,startCommission,parseCommissionStep,applyCommissionStep,commissionClueInstruction,pendingCommission,commissionMemoryMaterials,mountCommissionArchive,commissionClueStatus,commissionStepMessages,commissionAdvisorFor,commissionDirectorMessages,commissionArchiveTimeline,commissionDeliveryInstruction,commissionEvidence,commissionWorkText} from './phone-love-commission.mjs';
 const plan=parseCommissionPlan(JSON.stringify({title:'惊喜',reply:'准备回信',setup:'准备礼物',cue:'他把一张蓝色纸片收进抽屉',reveal:'他取出亲手装订的画册送给她',conditions:'一起在家时'}));
 const record={id:'p1',createdAt:'2026-12-17T01:00:00Z',requestedAt:'2026-12-17T00:59:00Z',brief:'秘密委托',plan};
 const ch=(id,time,content,role='assistant',truncated=false)=>({id,time,content,role,truncated});
@@ -125,4 +125,30 @@ test('chat and space delivery require prior clue, ready time, distinct saved evi
   assert.equal(commissionDeliveryInstruction(r,channel,[clue,later],now),'');
  }
  assert.throws(()=>parseCommissionPlan(JSON.stringify({...plan,revealChannel:'offstage'})));
+});
+
+test('commission works are authored before delivery, freeze on ready, and never unlock from a draft',()=>{
+ const p=parseCommissionPlan(JSON.stringify({...plan,workKind:'letter',cueChannel:'chat',revealChannel:'chat'}));
+ let r={...startCommission({...record,plan:p}),phase:'preparing'};
+ const t='2026-12-20T02:00:00Z',messages=[{sender:'role',text:'这一版可以'},{sender:'advisor',text:'确认完成'}];
+ assert.throws(()=>parseCommissionStep(JSON.stringify({action:'advance',messages}),r,t));
+ const w={title:'给你的信',dedication:'给你',sections:[{heading:'',body:'这是我们在漫长的冬日中写下的许多文字之一。我想把这些真切的感受认真地留给你。'}]};
+ const first=parseCommissionStep(JSON.stringify({action:'discuss',messages,workDraft:w}),r,'2026-12-19T02:00:00Z');
+ r=applyCommissionStep(r,first,'2026-12-19T02:00:00Z');
+ assert.equal(r.phase,'preparing');assert.equal(r.workDrafts.length,1);
+ assert.equal(revealedCommissions([r],[]).length,0);
+ const ready=parseCommissionStep(JSON.stringify({action:'advance',messages}),r,t);
+ r=applyCommissionStep(r,ready,t);
+ assert.equal(r.phase,'ready');assert.equal(r.finalWork.title,w.title);
+ const changed=parseCommissionStep(JSON.stringify({action:'discuss',messages,workDraft:{...w,title:'不能更改'}}),r,'2026-12-20T03:00:00Z');
+ r=applyCommissionStep(r,changed,'2026-12-20T03:00:00Z');
+ assert.equal(r.finalWork.title,w.title);assert.equal(r.workDrafts.length,1);
+ const prior={...cue,channel:'chat'},later={...reveal,channel:'chat',time:'2026-12-21T03:00:00Z'};
+ assert.equal(revealedCommissions([r],[later]).length,0);
+ assert.equal(revealedCommissions([{...r,finalWork:null}],[prior,later]).length,0);
+ const archive=revealedCommissions([r],[prior,later])[0];
+ assert.equal(archive.work.title,w.title);assert.ok(commissionWorkText(archive.work).includes(w.sections[0].body));
+ assert.ok(commissionArchiveTimeline(archive).some(x=>x.kind==='work'));
+ assert.ok(commissionDeliveryInstruction(r,'chat',[prior],Date.parse(later.time)).includes(w.title));
+ assert.ok(!commissionDeliveryInstruction(r,'chat',[],Date.parse(later.time)).includes(w.title));
 });
