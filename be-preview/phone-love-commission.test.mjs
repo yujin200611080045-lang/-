@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseCommissionRequest,parseCommissionPlan,revealedCommissions,commissionSceneInstruction,startCommission,parseCommissionStep,applyCommissionStep,commissionClueInstruction,pendingCommission,commissionMemoryMaterials} from './phone-love-commission.mjs';
+import {parseCommissionRequest,parseCommissionPlan,revealedCommissions,commissionSceneInstruction,startCommission,parseCommissionStep,applyCommissionStep,commissionClueInstruction,pendingCommission,commissionMemoryMaterials,mountCommissionArchive} from './phone-love-commission.mjs';
 const plan=parseCommissionPlan(JSON.stringify({title:'惊喜',reply:'准备回信',setup:'准备礼物',cue:'他把一张蓝色纸片收进抽屉',reveal:'他取出亲手装订的画册送给她',conditions:'一起在家时'}));
 const record={id:'p1',createdAt:'2026-12-17T01:00:00Z',requestedAt:'2026-12-17T00:59:00Z',brief:'秘密委托',plan};
 const ch=(id,time,content,role='assistant',truncated=false)=>({id,time,content,role,truncated});
@@ -39,4 +39,18 @@ test('staged commissions require actual consultation history and never expose pe
  const later={...reveal,time:'2026-12-21T03:00:00Z'};
  const archive=revealedCommissions([r],[clueRow,later]);assert.equal(archive.length,1);assert.equal(archive[0].cue.channel,'chat');assert.equal(archive[0].timeline.length,4);
  assert.equal(pendingCommission([r],[clueRow,later]),null);assert.equal(commissionMemoryMaterials([r],[clueRow]).length,0);assert.equal(commissionMemoryMaterials([r],[clueRow,later]).length,1);
+});
+
+test('commission mounts an isolated scroll region, bottom navigation and working heart back',()=>{
+ const old=globalThis.document;
+ const node=tag=>({tag,children:[],dataset:{},attrs:{},setAttribute(k,v){this.attrs[k]=v},append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v},querySelectorAll(t){return this.children.filter(c=>c.tag===t)}});
+ globalThis.document={createElement:node,createElementNS:(ns,tag)=>node(tag)};
+ try{
+  const root=node('section');let backs=0;mountCommissionArchive(root,[],{roleName:'角色',back:()=>backs++});
+  assert.equal(root.className,'commissionStudio');
+  const [style,scroll,nav,heart]=root.children;
+  assert.equal(scroll.tag,'div');assert.equal(scroll.className,'csBody');assert.equal(nav.className,'csNav');assert.equal(nav.children.length,3);
+  assert.equal(nav.children[0].attrs['aria-current'],'page');nav.children[1].onclick();assert.equal(nav.children[1].attrs['aria-current'],'page');nav.children[2].onclick();assert.equal(nav.children[2].attrs['aria-current'],'page');
+  assert.equal(heart.attrs['aria-label'],'返回角色手机桌面');heart.onclick();assert.equal(backs,1);assert.ok(style.textContent.includes('grid-template-rows:minmax(0,1fr) auto'));
+ }finally{globalThis.document=old}
 });
