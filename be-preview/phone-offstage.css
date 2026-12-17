@@ -62,3 +62,64 @@ html[data-be-tone="white"] #shell .beOffstageApp{--os-paper:#f6f5f0;--os-ink:#29
 #shell .beOffstageDirective p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8;margin:10px 0}
 #shell .beOffstageDirectorActions{display:flex;gap:22px;justify-content:flex-end}
 #shell .beOffstageReading>.beOffstageOutline{display:block;margin:26px 0 0 auto}
+
+/* Editorial redesign: quiet ink, warm paper, structured whitespace. */
+#shell .beOffstageApp{--os-accent:#b8a78c;--os-raised:#1d1d1b;--os-inset:#191917}
+html[data-be-tone="white"] #shell .beOffstageApp{--os-accent:#806d51;--os-raised:#fffdf8;--os-inset:#eeece5}
+#shell .beOffstageScroll{box-sizing:border-box;padding-top:20px;padding-bottom:32px}
+#shell .beOffstageTop{border:0;padding-bottom:8px}
+#shell .beOffstageCover{padding:30px 0 36px;margin-bottom:26px;border-bottom:1px solid var(--os-line);position:relative}
+#shell .beOffstageCover .beOffstageTitle{font-size:clamp(60px,18vw,88px);line-height:1;margin:18px 0 16px;letter-spacing:.04em}
+#shell .beOffstageCoverLine{font-size:14px;line-height:1.8;color:var(--os-muted);margin:0}
+#shell .beOffstageRoles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+#shell .beOffstageApp .beOffstageRoleCard{display:flex;flex-direction:column;text-align:left;padding:10px;gap:12px;min-width:0;width:100%;border:1px solid var(--os-line);border-radius:15px;background:var(--os-raised);overflow:hidden}
+#shell .beOffstagePortrait{aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden;background:var(--os-soft);border-radius:9px;width:100%;font-size:42px;color:var(--os-muted)}
+#shell .beOffstagePortrait img,#shell .beOffstageMiniPortrait img{display:block;width:100%;height:100%;object-fit:cover}
+#shell .beOffstageRoleInfo{display:grid;gap:5px;padding:0 4px;min-width:0}
+#shell .beOffstageRoleInfo strong{font-size:17px;font-weight:500;overflow-wrap:anywhere}
+#shell .beOffstageRoleBottom{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--os-line);padding:9px 4px 2px;width:100%;box-sizing:border-box}
+#shell .beOffstageIntro{margin-bottom:20px;padding:6px 0 20px}
+#shell .beOffstageIntro .beOffstageTitle{font-size:clamp(29px,8vw,42px);margin:10px 0 18px;line-height:1.35}
+#shell .beOffstageIdentity{justify-content:flex-start;gap:11px}
+#shell .beOffstageMiniPortrait{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:50%;overflow:hidden;background:var(--os-soft)}
+#shell .beOffstageWho{display:grid;gap:3px;flex:1;min-width:0}
+#shell .beOffstageWho strong{font-weight:500;font-size:15px}
+#shell .beOffstageLive{font-size:11px;color:var(--os-muted);white-space:nowrap}
+#shell .beOffstageLive:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--os-muted);margin-right:6px}
+#shell .beOffstageIdentity[data-live="true"] .beOffstageLive:before{background:var(--os-accent);box-shadow:0 0 8px var(--os-accent)}
+#shell .beOffstageSignal{display:flex;align-items:center;gap:12px;justify-content:space-between;background:var(--os-raised);border:1px solid var(--os-line);border-radius:14px;padding:16px;margin-bottom:24px}
+#shell .beOffstageSignalText{display:grid;gap:5px;flex:1;min-width:0}
+#shell .beOffstageSignalText strong{font-size:14px;font-weight:500;overflow-wrap:anywhere}
+#shell .beOffstageSignal .beOffstageOutline{flex:none;white-space:nowrap;padding:9px 11px}
+#shell .beOffstageSchedule{padding:18px 16px 14px;background:var(--os-inset);border:1px solid var(--os-line);border-radius:14px;margin-bottom:30px}
+#shell .beOffstageTrack{display:flex;flex-direction:column;overflow:visible;gap:0;padding:0}
+#shell .beOffstageTrackNode{flex:none;display:grid;grid-template-columns:76px 13px minmax(0,1fr);gap:10px;align-items:start;padding:13px 0;position:relative;min-height:42px}
+#shell .beOffstageTrackNode:before{width:1px;left:92px;top:0;bottom:0;height:auto}
+#shell .beOffstageTrackNode:first-child:before{top:19px}
+#shell .beOffstageTrackNode:last-child:before{bottom:auto;height:19px}
+#shell .beOffstageTrackDot{position:relative;width:7px;height:7px;justify-self:center;margin-top:6px;border:1px solid var(--os-muted);border-radius:50%;background:var(--os-inset)}
+#shell .beOffstageTrackNode[data-status="预计时段"] .beOffstageTrackDot,#shell .beOffstageTrackNode[data-status="进行中"] .beOffstageTrackDot{background:var(--os-accent);border-color:var(--os-accent)}
+#shell .beOffstageTrackNode[data-status="已完成"] .beOffstageTrackDot{background:var(--os-ink)}
+#shell .beOffstageTrackTime{font-variant-numeric:tabular-nums;font-size:10px;color:var(--os-muted);padding-top:4px;overflow-wrap:anywhere}
+#shell .beOffstageTrackDetail{display:grid;gap:4px}
+#shell .beOffstageTrackTitle{padding:0;font-size:14px}
+#shell .beOffstageTrackTitle:before{display:none}
+#shell .beOffstageApp .beOffstageStory[data-featured="true"]{background:var(--os-raised);border:1px solid var(--os-line);border-radius:14px;padding:18px;margin:4px 0 12px}
+#shell .beOffstageStory[data-featured="true"]>.beOffstageKicker{display:block;margin-bottom:17px;color:var(--os-accent)}
+#shell .beOffstageStory[data-featured="true"] strong{font-size:26px;margin:12px 0}
+#shell .beOffstageApp .beOffstagePrimary,#shell .beOffstageApp .beOffstageOutline{border-radius:8px;min-height:38px}
+#shell .beOffstageDirector{padding:19px 16px;background:var(--os-raised);border:1px solid var(--os-line);border-radius:14px}
+#shell .beOffstageDirectorTitle{font-size:20px}
+#shell .beOffstageDirectorModes{gap:9px;border:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#shell .beOffstageDirectorModes .beOffstageFilter{white-space:normal;border:1px solid var(--os-line);border-radius:8px;padding:10px 4px;font-size:12px}
+#shell .beOffstageDirectorModes .beOffstageFilter[aria-pressed="true"]{border-color:var(--os-accent);background:var(--os-soft);color:var(--os-ink)}
+#shell .beOffstageDirector textarea{border-radius:9px;background:var(--os-inset);box-sizing:border-box}
+#shell .beOffstageDirective{padding:15px;border:1px solid var(--os-line);border-radius:10px;margin:0 0 10px;background:var(--os-raised)}
+#shell .beOffstageSettings{padding:16px;background:var(--os-raised);border:1px solid var(--os-line);border-radius:14px}
+#shell .beOffstageNav{gap:0;justify-content:space-around;padding-top:9px}
+#shell .beOffstageApp .beOffstageNavItem{flex:1;text-align:center}
+#shell .beOffstageNavItem[aria-current="page"]:after{height:3px;width:16px;border-radius:8px;background:var(--os-accent)}
+#shell .beOffstageReading{padding-top:40px}
+#shell .beOffstageArticleTitle{font-size:clamp(28px,8vw,38px);line-height:1.4}
+#shell .beOffstageProse{line-height:2.05;letter-spacing:.025em}
+@media(max-width:340px){#shell .beOffstageScroll{padding-left:16px;padding-right:16px}#shell .beOffstageTrackNode{grid-template-columns:64px 13px minmax(0,1fr)}#shell .beOffstageTrackNode:before{left:80px}#shell .beOffstageSignal{padding:12px;gap:8px}}
