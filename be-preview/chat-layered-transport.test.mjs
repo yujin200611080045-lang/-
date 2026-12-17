@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {finalizeReplyLayout,replyLayoutStats} from './cognitive-core.mjs';
+const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const pack=Function(html.slice(html.indexOf('function beFormalReplyPayload('),html.indexOf('async function beGuardedChatRequest('))+'\nreturn beFormalReplyPayload;')();
+const roleSource={roleId:'r',maskId:'m',persona:'完整原始人设',language:'语言示例',worldBefore:'世界书前',worldAfter:'世界书后',worldBookCount:2};
+roleSource.identityMaterial='【完整角色人设】\n'+roleSource.persona+'\n'+roleSource.language+'\n'+roleSource.worldBefore+'\n'+roleSource.worldAfter;
+const scope={roleId:'r',maskId:'m'};
+const rows=[{role:'system',content:'N2\n'+roleSource.identityMaterial},{role:'user',content:'你好'},{role:'assistant',content:'嗯'},{role:'user',content:'在做什么'}];
+const layered={roleSource,layout:'layered-v1',live:'当前生活',locationPriority:'当前地点'};
+test('layered transport preserves original identity and history positions; live state follows history',()=>{
+ const result=pack(finalizeReplyLayout(rows,layered,'认知状态'),layered,scope,'model');
+ assert.equal(result.transport,'layered-system');
+ assert.deepEqual(result.messages.map(r=>r.role),['system','user','assistant','user','system']);
+ assert.equal(result.messages[0].content,rows[0].content);
+ assert.deepEqual(result.messages.slice(1,-1),rows.slice(1));
+ assert.ok(result.messages.at(-1).content.includes('认知状态'));
+ assert.ok(result.messages.at(-1).content.includes('当前地点'));
+ assert.equal(replyLayoutStats(result.messages,layered).systemChars.length,2);
+ assert.ok(result.audit.complete);
+});
+test('single-system compatibility retains data; missing identity or wrong scope is blocked',()=>{
+ const single={...layered,layout:'single-v1'};
+ const result=pack(finalizeReplyLayout(rows,single),single,scope,'model');
+ assert.equal(result.transport,'single-system');
+ assert.deepEqual(result.messages.map(r=>r.role),['system','user','assistant','user']);
+ assert.ok(result.messages[0].content.includes('当前地点'));
+ assert.throws(()=>pack(rows,layered,{...scope,roleId:'other'},'model'));
+ assert.throws(()=>pack([{role:'system',content:'N2'},...rows.slice(1)],layered,scope,'model'));
+ assert.equal(rows.length,4);
+});
