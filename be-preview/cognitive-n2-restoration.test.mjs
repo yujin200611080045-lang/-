@@ -181,3 +181,6 @@ assert.equal(C.skipAdvisoryForChat('早安',C.contextBudget('早安'),{memory:[{
 assert.equal(C.skipAdvisoryForChat('早安',C.contextBudget('早安'),{unresolved:[{}]}),false);
 assert.equal(C.skipAdvisoryForChat('早安',C.contextBudget('早安'),{explicitSignals:[{kind:'boundary'}]}),false);
 assert.doesNotMatch(lab,/budgetProfile=modern\?window\.__beCognitive/);
+
+// The player-authored bubble instructions must be preserved verbatim.
+assert.equal(C.naturalBubblePrompt,"\n\n【聊天气泡】\n每行写一个自然完整的句子或独立简短消息，每行对应一个气泡。要根据角色的情绪表达灵活断句换行，回复口语化，体现线上聊天碎片化的特点。句内一般只允许存在没有标点连接的一个句子，只允许出现用来表达情绪的标点符号，如句末句号，感叹号等。省略号出现时只能使用一半，禁止整个出现。如果人设内语言要求和此提示词冲突，以人设内容为准。");
