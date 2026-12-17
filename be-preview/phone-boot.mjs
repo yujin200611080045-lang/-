@@ -51,9 +51,9 @@ import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, reques
 import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=11';
 
 import * as offstage from './phone-offstage.mjs?v=16';
-import * as rolePhone from './phone-role-device.mjs?v=5';
+import * as rolePhone from './phone-role-device.mjs?v=6';
 window.__beRolePhone=rolePhone;
-import * as loveCommission from './phone-love-commission.mjs?v=1';
+import * as loveCommission from './phone-love-commission.mjs?v=2';
 import * as linkedAccounts from './phone-linked-accounts.mjs?v=3';
 window.__beLinkedAccounts=linkedAccounts;
 window.__beLoveCommission=loveCommission;
