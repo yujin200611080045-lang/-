@@ -59,7 +59,8 @@ for(const replyLanguageMode of ['natural','legacy']){
    assert.ok(joined.includes('近况如何'));
    assert.equal(joined.split(persona).length,2);
    assert.equal(joined.split(language).length,2);
-   assert.match(joined,/完整阅读并理解全部原始角色人设/);
+   assert.match(joined,/完整阅读并理解全部原始角色人设及补充资料/);
+    assert.doesNotMatch(joined,/当前有效世界书及补充资料|不按存放位置区分重要程度/);
    assert.match(joined,/专属语言设定优先于通用表达风格/);
    assert.doesNotMatch(joined,/（节选）/);
    // Exercise the actual final outgoing-request path, with exactly one API invocation.
@@ -129,7 +130,13 @@ assert.ok(ib.messages[0].content.indexOf(worldB)>ib.messages[0].content.indexOf(
 const worldOnly={...roleB,languageExamples:''};
 const worldOnlyInput=prepareRole(worldOnly);
 assert.ok(worldOnlyInput.messages[0].content.includes(worldB));
-assert.match(worldOnlyInput.messages[0].content,/当前有效世界书及补充资料/);
+assert.match(worldOnlyInput.messages[0].content,/【角色人设与补充资料的理解与表达】/);
+assert.doesNotMatch(worldOnlyInput.messages[0].content,/当前有效世界书及补充资料|不按存放位置区分重要程度|它们共同构成你的身份/);
+const independentEntry=entry('独立交互规则','独立规则：本条仅规定交互方式，不属于角色身份。','after');
+const independentInput=prepareRole({...roleB,worldBook:[independentEntry]});
+assert.ok(independentInput.messages[0].content.includes(independentEntry.body));
+assert.ok(independentInput.messages[0].content.indexOf(independentEntry.body)>independentInput.messages[0].content.indexOf(roleB.prompt));
+assert.equal(independentInput.messages[0].content.split(independentEntry.body).length,2);
 await assert.rejects(guarded({model:'model-b'},{...cb,messages:cb.messages.map(r=>({...r,content:r.content.replace(worldB,'丢失世界书')}))},1,null,{},history,'想你了啊'),/资料不完整/);
 await assert.rejects(guarded({model:'model-b'},{...cb,scope:ca.scope},1,null,{},history,'想你了啊'),/会话与角色资料不匹配/);
 await assert.rejects(guarded({model:'model-b'},{...cb,messages:cb.messages.map(r=>({...r,content:r.content.replace(roleB.languageExamples,'丢失')}))},1,null,{},history,'想你了啊'),/资料不完整/);
@@ -165,6 +172,7 @@ assert.ok(proactiveRequests[0][0].content.includes('GLOBAL_WORLD'));
 assert.ok(!proactiveRequests[0][0].content.includes(worldB));
 assert.equal(JSON.parse(proactiveRequests[0][1].content).persona,undefined);
 assert.ok(proactiveRequests[0][0].content.includes(language));
+assert.doesNotMatch(proactiveRequests[0][0].content,/当前有效世界书及补充资料|不按存放位置区分重要程度/);
 assert.match(proactiveRequests[0][0].content,/下次考虑不等于一定发消息/);
 const ctx={clock:{roleLocal:{}},motivation:[{label:'好奇'}]};
 const advisory=behaviorMessages(ctx,'你好',[],{advisoryOnly:true})[0].content;
