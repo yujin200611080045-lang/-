@@ -34,12 +34,12 @@ import * as roleLife from './role-life.mjs?v=3';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=8';
 import * as memorySummary from './memory-summary.mjs?v=7';
 import {initializationMessages} from './cognitive-initialization.mjs?v=8';
-import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=79';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=69';
+import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=80';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=70';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=67';
+import * as desktop from './phone-desktop.mjs?v=68';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=4';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=4';
 import { openCourseEditor } from './phone-course-editor.mjs?v=3';
@@ -47,8 +47,10 @@ import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=3';
 import { createPhoneWeather } from './phone-weather.mjs?v=04';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=12';
 
-import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=8';
+import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=9';
 
+import * as offstage from './phone-offstage.mjs?v=1';
+window.__beOffstage=offstage;
 window.__beHistoryIndex=createHistoryIndex();
 window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundReady:(allowHidden,scoped)=>window.__beModelBackgroundReady?.(allowHidden,scoped)??true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__beModelTasks.cancelAutomatic('页面已进入后台',true,{legacyOnly:true});else window.__beModelTasks.wake()});
@@ -454,6 +456,7 @@ try {
  window.__beRoleMessages.parse=roleMessageRequest;
  window.__beRoleMessages.wake();
  window.__beRoleMessages.restoreAudio();
+ window.__beStartOffstage?.(String(user.id));
  // No automatic personal-name cleanup on startup.
  main.hidden=false;
  window.__beInitOpening();
