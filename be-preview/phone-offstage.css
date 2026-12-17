@@ -282,3 +282,47 @@ html[data-be-tone] #shell .beOffstageApp[data-here-theme="black"]{--here-card:li
 #shell .beHereArchiveTools input{flex:1;min-width:0}
 #shell .beHereArchiveTools button{flex:none;white-space:nowrap}
 #shell .beHereArchiveTools button[aria-pressed="true"]{background:var(--os-ink);color:var(--os-paper)}
+
+/* HERE / person index: editorial banner and horizontal personal covers. */
+#shell .beHereHomeHero{position:relative;isolation:isolate;min-height:154px;overflow:hidden;border-radius:15px;background:var(--here-card);box-shadow:var(--here-shadow);margin:2px 0 24px;padding:17px 18px;box-sizing:border-box}
+#shell .beHereHeroText{position:relative;z-index:1;display:grid;gap:9px;justify-items:start}
+#shell .beHereHeroTitle{font-size:36px;font-weight:400;letter-spacing:.16em;margin:3px 0 0}
+#shell .beHereHeroCaption{font-size:12px;color:var(--os-muted);margin:0 0 8px;letter-spacing:.04em}
+#shell .beHereHeroArt{position:absolute;inset:0 0 0 46%;overflow:hidden;pointer-events:none;color:var(--os-accent)}
+#shell .beHereHeroDisc{position:absolute;right:8%;top:17%;width:106px;aspect-ratio:1;border-radius:50%;background:currentColor;opacity:.26}
+#shell .beHereHeroCut{position:absolute;right:4%;top:34%;width:118px;height:57px;transform:rotate(-23deg);border-radius:100% 100% 8% 8%;background:currentColor;opacity:.62}
+#shell .beHereHeroRain{position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 19px,currentColor 20px 21px,transparent 22px 34px);opacity:.12;mask-image:linear-gradient(90deg,transparent,#000)}
+#shell .beHereHomeAppearance{padding:14px;background:var(--here-card);border-radius:15px;margin:0 0 18px}
+#shell .beHereHomeAppearance strong{display:block;font-size:14px;margin-bottom:10px;font-weight:500}
+#shell .beHereRoleList{display:grid;gap:12px}
+#shell .beHereRoleCard{position:relative;background:var(--here-card);box-shadow:var(--here-shadow);border:1px solid var(--os-line);border-radius:15px;padding:12px;min-width:0}
+#shell .beOffstageApp .beHereRoleEnter{display:flex;align-items:center;text-align:left;gap:14px;width:100%;min-width:0;padding:0;border:0;border-radius:0;background:none;color:inherit;box-sizing:border-box}
+#shell .beHereRoleCover{--cover-bg:#737880;--cover-ink:#f2f3f5;position:relative;isolation:isolate;flex:0 0 86px;width:86px;aspect-ratio:3/4;overflow:hidden;border-radius:4px 6px 6px 4px;background:linear-gradient(150deg,var(--cover-bg),#22252c);color:var(--cover-ink);box-shadow:2px 3px 9px #0003}
+#shell .beHereRoleCover[data-color="slate"]{--cover-bg:#8d9399}
+#shell .beHereRoleCover[data-color="blue"]{--cover-bg:#526a87}
+#shell .beHereRoleCover[data-color="rose"]{--cover-bg:#947e8b}
+#shell .beHereRoleCover[data-color="green"]{--cover-bg:#73877f}
+#shell .beHereRoleCover>img{width:100%;height:100%;object-fit:cover;display:block}
+#shell .beHereRoleCover>img.beHereCoverAvatar{position:absolute;right:8%;top:26%;width:67%;height:auto;aspect-ratio:1;object-fit:cover;opacity:.83;box-shadow:0 0 0 3px #ffffff44}
+#shell .beHereCoverInitial{position:absolute;right:10%;top:23%;font-size:37px;font-weight:300;opacity:.55}
+#shell .beHereCoverMark{position:absolute;top:7%;left:8%;font-family:ui-monospace,monospace;font-size:6px;letter-spacing:.1em}
+#shell .beHereCoverName{position:absolute;bottom:9%;left:8%;right:6%;font-size:11px;line-height:1.45;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#shell .beHereRoleText{min-width:0;flex:1;display:grid;gap:5px;padding:1px 20px 1px 0}
+#shell .beHereRoleTitle{font-size:16px;font-weight:500;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#shell .beHereRoleWords{display:flex;align-items:baseline;gap:5px;margin-top:5px}
+#shell .beHereRoleWords strong{font:400 24px/1.25 ui-monospace,SFMono-Regular,monospace;letter-spacing:-.05em;color:var(--os-ink);overflow-wrap:anywhere}
+#shell .beHereRoleMeta{display:grid;gap:3px}
+#shell .beOffstageApp .beHereRoleEdit{position:absolute;right:8px;top:7px;width:36px;height:36px;padding:0;border:0;background:transparent;color:var(--os-muted);font:600 21px/1 sans-serif;letter-spacing:1px}
+#shell .beHereCoverOverlay{position:absolute;z-index:30;inset:0;background:#0007;display:flex;justify-content:center;align-items:flex-end}
+#shell .beHereCoverEditor{width:100%;max-width:480px;max-height:88%;overflow-y:auto;box-sizing:border-box;border-radius:22px 22px 0 0;background:var(--os-raised);color:var(--os-ink);padding:20px 22px calc(22px + env(safe-area-inset-bottom,0px));display:grid;gap:13px;box-shadow:0 -12px 40px #0002}
+#shell .beHereEditorHead{display:flex;align-items:center;justify-content:space-between}
+#shell .beHereCoverPreview{display:flex;justify-content:center;padding:5px}
+#shell .beHereCoverPreview .beHereRoleCover{width:106px;flex-basis:106px}
+#shell .beHereCoverEditor label{display:grid;gap:6px;font-size:12px;color:var(--os-muted)}
+#shell .beHereCoverEditor input[type="text"]{width:100%;min-width:0;box-sizing:border-box;border-radius:9px;border:1px solid var(--os-line);background:var(--os-paper);color:var(--os-ink);padding:10px 12px;font:inherit;font-size:16px}
+#shell .beHereCoverColors,#shell .beHereCoverActions{display:flex;gap:8px;flex-wrap:wrap}
+#shell .beOffstageApp .beHereColorChoice{padding:7px 11px;border-radius:20px;background:var(--os-soft);border:0;color:var(--os-muted);font-size:12px}
+#shell .beOffstageApp .beHereColorChoice[aria-pressed="true"]{background:var(--os-ink);color:var(--os-paper)}
+#shell .beHereCoverActions>*{flex:1}
+#shell .beHereCoverEditor>p{margin:0}
+@media(max-width:340px){#shell .beHereRoleCover{width:70px;flex-basis:70px}#shell .beOffstageApp .beHereRoleEnter{gap:10px}#shell .beHereRoleWords strong{font-size:20px}}
