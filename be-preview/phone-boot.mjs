@@ -40,7 +40,7 @@ import {mountCognitiveHub} from './cognitive-hub.mjs?v=78';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=71';
+import * as desktop from './phone-desktop.mjs?v=72';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=4';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=4';
 import { openCourseEditor } from './phone-course-editor.mjs?v=3';
@@ -51,7 +51,7 @@ import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, reques
 import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=11';
 
 import * as offstage from './phone-offstage.mjs?v=16';
-import * as rolePhone from './phone-role-device.mjs?v=3';
+import * as rolePhone from './phone-role-device.mjs?v=4';
 window.__beRolePhone=rolePhone;
 import * as loveCommission from './phone-love-commission.mjs?v=1';
 import * as linkedAccounts from './phone-linked-accounts.mjs?v=3';
