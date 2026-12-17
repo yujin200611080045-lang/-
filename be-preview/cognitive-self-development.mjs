@@ -1,0 +1,79 @@
+// A branch-local, event-derived view of the role's learned tendencies.
+// Evidence is drawn only from saved role-visible episodes; no extra model request.
+import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=5';
+const clean=(s,n=240)=>typeof s==='string'?s.trim().slice(0,n):'';
+const list=v=>Array.isArray(v)?v:[];
+const norm=s=>clean(s,500).replace(/\s+/g,'').toLowerCase();
+export const developmentLabels={interest:'兴趣',value:'价值观',goal:'长期目标',trait:'人格倾向',identity:'自我认同'};
+export const developmentStages={emerging:'萌芽',exploring:'探索',forming:'形成中',stable:'相对稳定',contested:'动摇',retired:'已消退'};
+const contexts=new Set(['study','work','creation','personal-life','social','relationship','other']);
+export const developmentRule='self_development_ops 可省略或填[]：[{action:create/support/challenge/revise/retire,id,category:interest/value/goal/trait/identity,topic,before,current,reason,evidence:[{eventId,quote,kind:expression/behavior,context:study/work/creation/personal-life/social/relationship/other}],beliefIds,habitIds}]。只记录角色自身在经历中形成的具体变化，不重复原始人设、普通经历、短时情绪、讨好或一时愿望。before 无依据留空，current 描述自身倾向而非指令，reason 说明主观意义。必须逐字引用本批 observed 中 role 的原句；expression 是自述或意愿，behavior 是实际保存的行为（线上仅实际交流行为，声称做过某事不是独立行动；线下/此间仅角色实际经历的正文）。独处、兴趣、创作等不需要用户评价；不能用他人评价替代角色自身证据。相同主题使用已有 id，支持须新证据，反例用 challenge，明确形成新倾向才 revise，明确不再持有才 retire。beliefIds/habitIds 仅引用提供的ID，可省略。不要自行指定稳定阶段或人格分数。';
+export function parseDevelopmentOps(raw,plan){
+ if(plan.reviewOnly||plan.otherOnly||plan.developmentPolicy!==1)return [];
+ const old=new Map(list(plan.selfDevelopment).map(r=>[r.id,r])),eligible=new Set(list(plan.sourceEventIds));
+ const events=new Map(list(plan.events).filter(e=>eligible.has(e.id)&&['chat','offline','offstage'].includes(e.source)).map(e=>[e.id,e]));
+ const beliefIds=new Set(list(plan.beliefs).filter(r=>['self','general'].includes(r.scope)&&r.status==='active').map(r=>r.id)),habitIds=new Set(list(plan.developmentHabitIds));
+ const seen=new Set(),result=[];
+ for(const item of list(raw).slice(0,4)){
+  if(!item||!['create','support','challenge','revise','retire'].includes(item.action))continue;
+  const prior=old.get(item.id),create=item.action==='create',category=create?item.category:prior?.category,topic=create?clean(item.topic,80):prior?.topic;
+  if(!Object.hasOwn(developmentLabels,category)||!topic||!create&&(!prior||prior.stage==='retired'))continue;
+  const key=category+'|'+norm(topic);
+  if(seen.has(key)||create&&[...old.values()].some(r=>r.category===category&&norm(r.topic)===norm(topic)&&r.stage!=='retired'))continue;
+  const current=clean(item.current),reason=clean(item.reason),before=clean(item.before);
+  if(!reason||((create||item.action==='revise')&&!current)||item.action==='revise'&&norm(current)===norm(prior.current)||item.action==='support'&&prior.stage==='contested')continue;
+  const used=new Set(prior?.usedSourceIds??[]),quotes=new Set(prior?.usedQuotes??[]),proofs=[];
+  for(const r of list(item.evidence).slice(0,6)){
+   const e=events.get(r?.eventId),quote=clean(r?.quote,500);
+   if(!e||used.has(e.id)||quote.length<4||quotes.has(norm(quote))||!Number.isFinite(Date.parse(e.time))||!contexts.has(r.context)||!['expression','behavior'].includes(r.kind)||!e.observed?.some(o=>o.actor==='role'&&o.text.includes(quote)))continue;
+   // Online text is observed speech, not independent evidence of non-chat acts.
+   const kind=e.source==='chat'&&!['relationship','social'].includes(r.context)?'expression':r.kind;
+   proofs.push({eventId:e.id,time:e.time,source:e.source,quote,kind,context:r.context});used.add(e.id);quotes.add(norm(quote));
+  }
+  if(!proofs.length)continue;
+  seen.add(key);result.push({action:item.action,...(create?{category,topic,before,current}:{id:prior.id,...(item.action==='revise'?{current}:{})}),reason,evidence:proofs,beliefIds:[...new Set(list(item.beliefIds).filter(id=>beliefIds.has(id)))].slice(0,4),habitIds:[...new Set(list(item.habitIds).filter(id=>habitIds.has(id)))].slice(0,4)});
+ }
+ return result;
+}
+// Engineering guardrails, not validated psychological thresholds.
+export function developmentStage(category,evidence){
+ const sorted=evidence.slice().sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)),groups=[];
+ for(const p of sorted){const g=groups.at(-1);if(!g||Date.parse(p.time)-Date.parse(g.at(-1).time)>30*60000)groups.push([p]);else g.push(p);}
+ const behavior=groups.filter(g=>g.some(p=>p.kind==='behavior')).length;
+ if(!behavior)return 'emerging';
+ const span=groups.length>1?Date.parse(groups.at(-1)[0].time)-Date.parse(groups[0][0].time):0,core=['trait','value','identity'].includes(category);
+ const contextCount=new Set(evidence.filter(p=>p.kind==='behavior').map(p=>p.context)).size;
+ if(groups.length>=(core?4:3)&&behavior>=(core?3:2)&&span>=(core?7:2)*86400000&&(!core||contextCount>=2))return 'stable';
+ return groups.length>=2&&behavior>=2?'forming':'exploring';
+}
+export function evolveSelfDevelopment(rows=[],event){
+ if(!event.developmentOps?.length)return rows;
+ const next=rows.slice();
+ for(const [i,op] of event.developmentOps.entries()){
+  const create=op.action==='create',index=create?-1:next.findIndex(r=>r.id===op.id),old=next[index];
+  if(!create&&!old||old?.stage==='retired'||create&&next.some(r=>r.category===op.category&&norm(r.topic)===norm(op.topic)&&r.stage!=='retired'))continue;
+  const used=new Set(old?.usedSourceIds??[]),quotes=new Set(old?.usedQuotes??[]);
+  const fresh=list(op.evidence).filter(p=>!used.has(p.eventId)&&!quotes.has(norm(p.quote)));
+  if(!fresh.length||op.action==='support'&&old?.stage==='contested')continue;
+  const revise=op.action==='revise',negative=['challenge','retire'].includes(op.action);
+  const evidence=negative?(old?.evidence??[]):[...(revise?[]:old?.evidence??[]),...fresh];
+  const stage=negative?(op.action==='retire'?'retired':'contested'):developmentStage(op.category??old.category,evidence);
+  const row={...old,id:old?.id??event.id+':development:'+i,category:op.category??old.category,topic:op.topic??old.topic,before:old?.before??op.before??'',current:op.current??old.current,reason:op.reason,stage,evidence,
+   counterEvidence:revise?[]:[...(old?.counterEvidence??[]),...(negative?fresh:[])],usedSourceIds:[...new Set([...(old?.usedSourceIds??[]),...fresh.map(p=>p.eventId)])],usedQuotes:[...new Set([...(old?.usedQuotes??[]),...fresh.map(p=>norm(p.quote))])],
+   beliefIds:[...new Set([...(revise?[]:old?.beliefIds??[]),...list(op.beliefIds)])],habitIds:[...new Set([...(revise?[]:old?.habitIds??[]),...list(op.habitIds)])],
+   revisions:[...(old?.revisions??[]),...(old&&(revise||negative||stage!==old.stage)?[{current:old.current,stage:old.stage,reason:old.reason,eventId:old.eventId,time:old.updatedAt,evidenceIds:old.evidence.map(p=>p.eventId),counterEvidenceIds:list(old.counterEvidence).map(p=>p.eventId)}]:[])],eventId:event.id,updatedAt:event.time};
+  if(create)next.push(row);else next[index]=row;
+ }
+ return next;
+}
+export function developmentPlan(state){
+ return list(state.selfDevelopment).filter(r=>r.stage!=='retired').map(r=>({id:r.id,category:r.category,topic:r.topic,current:r.current,stage:r.stage,usedSourceIds:r.usedSourceIds,usedQuotes:r.usedQuotes,beliefIds:r.beliefIds,habitIds:r.habitIds}));
+}
+export function recallSelfDevelopment(state,query,contextQuery=''){
+ const rows=list(state.selfDevelopment).filter(r=>!['retired','contested'].includes(r.stage));
+ const stable=rows.filter(r=>r.stage==='stable').sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
+ const ranked=rankCognitiveRecords(rows,query,r=>[r.topic,r.current,r.reason].join(' '),6,{contextQuery}).filter(x=>x.lexical>=2||x.lexical>=1&&x.topics.length||x.match==='context'&&x.score>=3).map(x=>x.row);
+ const selected=[...new Map([...stable.slice(0,4),...ranked].map(r=>[r.id,r])).values()].slice(0,6);
+ const beliefs=new Map(list(state.beliefs).map(r=>[r.id,r])),habits=new Set(list(state.behaviorHabits).map(r=>r.id));
+ return selected.map(r=>({id:r.id,category:developmentLabels[r.category],stage:developmentStages[r.stage],current:r.current,reason:r.reason,meaning:r.stage==='stable'?'目前较稳定的后天倾向，补充原始人格而非固定行为指令':'正在形成的自我认识，不是稳定人格或行动要求',relatedBeliefs:list(r.beliefIds).filter(id=>beliefs.get(id)?.status==='active'),relatedHabits:list(r.habitIds).filter(id=>habits.has(id))}));
+}
