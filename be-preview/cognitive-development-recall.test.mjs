@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {rankDevelopmentMatches,normalizeDevelopmentCues,relatedDevelopmentIds} from './cognitive-development-recall.mjs';
 import {recallSelfDevelopment,parseDevelopmentOps,evolveSelfDevelopment,developmentPlan} from './cognitive-self-development.mjs';
+import {CognitiveCore as C,StateStore as S,roleCognitionContext} from './cognitive-core.mjs';
 const row=(id,extra={})=>({id,category:'trait',topic:'自主决定',current:'我不喜欢别人替我决定事情',reason:'重视自己的选择',stage:'forming',updatedAt:'2026-12-15T10:00:00Z',...extra});
 test('psychological meaning can retrieve a tendency across different literal topics without deciding intent',()=>{
  const a=row('a'),b=row('b',{topic:'钢琴',current:'我最近喜欢练琴',reason:'音乐有趣'});
@@ -39,4 +40,22 @@ test('relevant older stable and tentative tendencies keep a slot; inactive links
  assert.equal(relatedDevelopmentIds(recallSelfDevelopment(state,'晚安'),state).beliefIds.length,0);
  const cleared={...state,selfDevelopment:[...stable,{...older,beliefIds:['b1']},recent]};
  assert.ok(recallSelfDevelopment(cleared,'机票我替你订好了').some(r=>r.id==='old'));
+});
+
+test('real context builder retrieves relevant development and a bounded active belief/habit link',()=>{
+ const scope={roleId:'r',maskId:'m',branchId:'b'},time='2026-12-17T10:00:00Z';
+ let hub=C.enable(null,scope,true);const branch=S.read(hub,scope);
+ const learned=row('learned',{beliefIds:['belief'],habitIds:['habit']});
+ const belief={id:'belief',text:'我需要给重要选择留一点考虑时间',scope:'self',confidence:65,status:'active',evidence:[{eventId:'e',basis:'旧经历'}]};
+ const habit={id:'habit',trigger:'需要表达自己的判断',cues:['先考虑再回应'],episodes:3,strategies:[{id:'s',label:'先考虑再回应',uses:3,episodes:3}],attempts:[],nextAdjustment:'按当前情境决定'};
+ hub=S.write(hub,scope,{...branch,state:{...branch.state,selfDevelopment:[learned],beliefs:[belief],behaviorHabits:[habit]}});
+ const prepared=C.prepare(hub,scope,'机票我替你订好了，你就按照我的安排来吧',time,undefined,{liveReply:true});
+ assert.equal(prepared.context.selfDevelopment[0].id,'learned');
+ assert.equal(prepared.context.selfDevelopment[0].retrieval.match,'concept');
+ assert.ok(prepared.context.beliefs.some(r=>r.id==='belief'));
+ assert.ok(prepared.context.behaviorHabits.some(r=>r.id==='habit'));
+ assert.ok(roleCognitionContext(prepared.context).selfDevelopment.length);
+ const unrelated=C.prepare(hub,scope,'晚安',time,undefined,{liveReply:true}).context;
+ assert.equal(unrelated.selfDevelopment,undefined);
+ assert.ok(!unrelated.behaviorHabits.some(r=>r.retrieval?.match==='development-link'));
 });
