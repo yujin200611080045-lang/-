@@ -32,3 +32,12 @@ test('only post-link incoming records generate notices, never seen records or ou
  const threads=[{personId:'a',name:'同学',messages:[{id:'old',sender:'contact',time:'2026-12-16T01:00:00Z',text:'旧'},{id:'1',sender:'contact',time:'2026-12-17T02:00:00Z',text:'新'},{id:'2',sender:'role',time:'2026-12-17T02:00:00Z',text:'回复'}]}];
  assert.deepEqual(linkedIncoming(threads,time).map(x=>x.id),['1']);assert.deepEqual(linkedIncoming(threads,time,['1']),[]);
 });
+
+test('bound chat account data is injected only when the role has switched into it',()=>{
+ const account={profile:{name:'绑定面具'},contacts:[{name:'联系人甲'}],groups:[{name:'群聊甲',recent:[{text:'群消息正文'}]}],moments:[{text:'朋友圈正文'}],recentMessages:[{text:'私聊正文'}]};
+ const open=linkedTransition(space,'role','open',{time});
+ assert.ok(!linkedRolePrompt(space,[],true,account).includes('群消息正文'));
+ const prompt=linkedRolePrompt(open,[],true,account);
+ for(const word of ['绑定面具','联系人甲','群消息正文','朋友圈正文','私聊正文'])assert.ok(prompt.includes(word));
+ assert.equal(linkedRolePrompt({...open,status:'cancelled'},[],true,account),'');
+});
