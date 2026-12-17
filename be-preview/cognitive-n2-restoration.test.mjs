@@ -49,6 +49,7 @@ for(const replyLanguageMode of ['natural','legacy']){
    assert.ok(res.messages[0].content.startsWith(n2+'\n\n'));
    assert.ok(res.messages[0].content.includes('【完整角色人设】\n'+persona));
    assert.equal(res.replyCoverage.baseVariant,'N2-cn-v1');
+   assert.ok(!res.messages[0].content.includes(C.naturalBubblePrompt));
    const final=C.finalizeReplyLayout(res.messages,res.replyCoverage,cognition?'【认知上下文】资料':'','');
    const joined=final.map(x=>x.content).join('\n');
    assert.equal(joined.split(n2).length,2);
@@ -71,6 +72,11 @@ for(const replyLanguageMode of ['natural','legacy']){
     const systems=body.messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
     assert.equal(systems.split(persona).length,2);
     assert.equal(systems.split(language).length,2);
+    assert.equal(systems.split(C.naturalBubblePrompt).length,2);
+    assert.ok(systems.endsWith(C.naturalBubblePrompt));
+    assert.match(systems,/仅约束正式 JSON 的 reply 字符串/);
+    assert.match(systems,/普通语言例句与历史聊天仅供参考，不能单独作为覆盖依据/);
+    if(promptLayout==='layered-v1')assert.ok(!body.messages[0].content.includes(C.naturalBubblePrompt));
     assert.doesNotMatch(systems,/每轮必填|发送前核对/);
    }
    // Rebuild using the current card during a manual reroll, not stale historical role settings.
