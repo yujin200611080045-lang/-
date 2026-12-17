@@ -6879,7 +6879,7 @@ function beOpenOffstageArticle(id){
 }
 function beOffstagePage(){
  shell.innerHTML='<section class="beOffstageApp"></section>';
- if(!beOffstageRuntime){shell.querySelector('.beOffstageApp').textContent='幕外尚未初始化';return}
+ if(!beOffstageRuntime){shell.innerHTML=header('幕外')+'<p>幕外尚未初始化</p>';return}
  window.__beOffstage.mountOffstage(shell.querySelector('.beOffstageApp'),{
   pairs:()=>beOffstagePairs().filter(p=>p.mid===db.mid),
   getSelection:()=>({role:beOffstageRole,article:beOffstageArticle}),

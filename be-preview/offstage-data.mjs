@@ -27,7 +27,7 @@ export function offstageSchedule(life,instant,zone){
  const today=parts(instant),rows=[],a=life?.activity;
  if(a&&['active','paused'].includes(a.status)&&Date.parse(a.updatedAt)<=now){
   const expired=a.expectedEnd&&Date.parse(a.expectedEnd)<=now;
-  rows.push({id:a.id,title:a.name,status:expired?'待确认':a.status==='paused'?'已暂停':'进行中',at:a.startedAt,time:parts(a.startedAt)?.time,kind:'activity',expectedEnd:a.expectedEnd??null});
+  rows.push({id:a.id,title:a.name,status:expired?'待确认':a.status==='paused'?'已暂停':'进行中',at:a.startedAt,time:parts(a.startedAt)?parts(a.startedAt).day===today?.day?parts(a.startedAt).time:parts(a.startedAt).day.slice(5)+' '+parts(a.startedAt).time:'未定',kind:'activity',expectedEnd:a.expectedEnd??null});
  }else if(a&&['completed','cancelled'].includes(a.status)&&parts(a.updatedAt)?.day===today?.day&&Date.parse(a.updatedAt)<=now){
   rows.push({id:a.id,title:a.name,status:a.status==='completed'?'已完成':'已取消',at:a.updatedAt,time:parts(a.updatedAt)?.time,kind:'activity'});
  }

@@ -30,7 +30,7 @@ test('multi-tag daily articles persist, with old classifications still accepted'
 });
 test('only evidenced changes in offstage update existing cognitive schedule',()=>{
  const hub=core.enable(null,scope,true);
- const a={...article,tags:['daily'],body:article.body+'他决定明天去图书馆。',lifeUpdate:{plans:[{action:'create',text:'去图书馆',dueInMinutes:60,evidence:'决定明天去图书馆'},{action:'create',text:'假的计划',evidence:'不存在'}]}};
+ const a={...article,tags:['daily'],body:article.body+'他决定一小时后去图书馆。',lifeUpdate:{plans:[{action:'create',text:'去图书馆',dueInMinutes:60,evidence:'决定一小时后去图书馆'},{action:'create',text:'假的计划',evidence:'不存在'}]}};
  const next=core.recordOffstage(hub,scope,{id:'plan-1',time,article:a}),life=core.view(next,scope).state.personalLife;
  assert.equal(life.plans.length,1);assert.equal(life.plans[0].text,'去图书馆');
  const after=offstageSchedule(life,'2026-12-17T10:00:00Z','UTC');assert.equal(after.rows[0].status,'待确认');
