@@ -1430,7 +1430,7 @@ html body dialog.bePresetPreview select{width:100%;padding:10px;background:#eee9
 #shell .beInspectBubble.in{align-self:flex-start}
 #shell .beInspectBubble p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0}
  .beCommissionArchive details{border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);padding:16px 0}.beCommissionArchive section{padding:12px 0}.beCommissionArchive p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}.beCommissionArchive small{opacity:.65}.beInspectContact:disabled{opacity:.6;cursor:default}
-</style><link rel="stylesheet" href="./phone-offstage.css?v=9"></head><body><main hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-label="be 原创手绘字形锁屏"><rect width="390" height="844" fill="#000"/><g id="mark" fill="#fff" transform="translate(0 35) translate(195 422) scale(1.08) translate(-195 -422) translate(0 -40)"><g transform="translate(-5 101)"><path d="M239 -4 C175 57 89 132 25 198 C-23 246 -63 290 -47 307 C-29 329 72 316 155 294 C261 265 370 218 400 174 C417 150 402 130 378 119 C304 84 112 139 -66 258 C112 143 303 88 377 122 C399 132 413 150 396 172 C363 211 255 257 151 285 C72 307 -22 326 -39 305 C-54 285 -14 244 32 198 C94 131 176 58 239 -4 Z"/></g><g transform="translate(-5 436)"><path d="M399 37 C309 -3 168 56 69 143 C15 190 -12 235 2 267 C21 312 120 325 246 309 C322 300 382 280 410 260 C420 251 395 243 367 246 C350 247 339 250 327 254 C355 249 383 253 400 259 C371 277 317 292 245 300 C120 316 28 309 15 268 C3 235 30 191 76 145 C172 55 309 1 399 39 Z"/><path d="M404 99 C344 145 254 171 191 178 C145 183 125 176 136 151 C119 177 145 186 191 181 C266 174 349 146 404 101 Z"/></g></g><g id="threads" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round"></g><text id="word" x="195" y="422" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="76" font-weight="700" fill="white" opacity="0">be</text></svg></main><script>document.querySelector("main").addEventListener("touchmove",e=>e.preventDefault(),{passive:false});document.querySelector("main").addEventListener("wheel",e=>e.preventDefault(),{passive:false});</script><script>
+</style><link rel="stylesheet" href="./phone-offstage.css?v=10"></head><body><main hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-label="be 原创手绘字形锁屏"><rect width="390" height="844" fill="#000"/><g id="mark" fill="#fff" transform="translate(0 35) translate(195 422) scale(1.08) translate(-195 -422) translate(0 -40)"><g transform="translate(-5 101)"><path d="M239 -4 C175 57 89 132 25 198 C-23 246 -63 290 -47 307 C-29 329 72 316 155 294 C261 265 370 218 400 174 C417 150 402 130 378 119 C304 84 112 139 -66 258 C112 143 303 88 377 122 C399 132 413 150 396 172 C363 211 255 257 151 285 C72 307 -22 326 -39 305 C-54 285 -14 244 32 198 C94 131 176 58 239 -4 Z"/></g><g transform="translate(-5 436)"><path d="M399 37 C309 -3 168 56 69 143 C15 190 -12 235 2 267 C21 312 120 325 246 309 C322 300 382 280 410 260 C420 251 395 243 367 246 C350 247 339 250 327 254 C355 249 383 253 400 259 C371 277 317 292 245 300 C120 316 28 309 15 268 C3 235 30 191 76 145 C172 55 309 1 399 39 Z"/><path d="M404 99 C344 145 254 171 191 178 C145 183 125 176 136 151 C119 177 145 186 191 181 C266 174 349 146 404 101 Z"/></g></g><g id="threads" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round"></g><text id="word" x="195" y="422" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="76" font-weight="700" fill="white" opacity="0">be</text></svg></main><script>document.querySelector("main").addEventListener("touchmove",e=>e.preventDefault(),{passive:false});document.querySelector("main").addEventListener("wheel",e=>e.preventDefault(),{passive:false});</script><script>
 window.__beInitOpening=()=>{
  const lock=document.querySelector('main');
  lock.addEventListener('click',()=>openApp('home'));
@@ -6985,12 +6985,30 @@ async function beDirectorEdit(p,input,id=null){
  });
  if(!id)beOffstageRuntime.nudge(p,Date.now()+Number(input.delay??0)*60000);
 }
+function beHereCoverImageValid(src){return typeof src==='string'&&src.length<=180000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(src)}
+async function beReadHereCover(file){
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('无法读取封面图片'));img.src=url});
+  if(!img.naturalWidth||!img.naturalHeight)throw Error('无效图片');
+  let scale=Math.min(1,800/Math.max(img.naturalWidth,img.naturalHeight));
+  const cv=document.createElement('canvas'),ctx=cv.getContext('2d');if(!ctx)throw Error('无法处理图片');
+  const mime=file.type==='image/jpeg'?'image/jpeg':'image/png';
+  for(let attempt=0;attempt<8;attempt++){
+   cv.width=Math.max(1,Math.round(img.naturalWidth*scale));cv.height=Math.max(1,Math.round(img.naturalHeight*scale));
+   ctx.drawImage(img,0,0,cv.width,cv.height);
+   const src=cv.toDataURL(mime,.83);if(beHereCoverImageValid(src))return src;
+   scale*=Math.min(.84,Math.sqrt(180000/src.length)*.92);
+  }
+  throw Error('封面图片过大');
+ }finally{URL.revokeObjectURL(url)}
+}
 function beHereRoleCover(p){
  const c=db.cards.find(x=>x.id===p.cid),v=c?.hereCover??{};
- return {title:typeof v.title==='string'?v.title.slice(0,60):'',image:momentImageValid(v.image)?v.image:'',color:window.__beOffstage.hereCoverColors.includes(v.color)?v.color:'neutral'};
+ return {title:typeof v.title==='string'?v.title.slice(0,60):'',image:beHereCoverImageValid(v.image)?v.image:'',color:window.__beOffstage.hereCoverColors.includes(v.color)?v.color:'neutral'};
 }
 async function beSaveHereRoleCover(p,input){
- const cover={title:String(input.title??'').trim().slice(0,60),image:momentImageValid(input.image)?input.image:'',color:window.__beOffstage.hereCoverColors.includes(input.color)?input.color:'neutral'};
+ const cover={title:String(input.title??'').trim().slice(0,60),image:beHereCoverImageValid(input.image)?input.image:'',color:window.__beOffstage.hereCoverColors.includes(input.color)?input.color:'neutral'};
  if(cover.image.length>180000)throw Error('封面图片过大');
  return beChatMutation(async()=>{
   const c=db.cards.find(x=>x.id===p.cid);
@@ -7007,7 +7025,7 @@ function beOffstagePage(){
   pairs:()=>beOffstagePairs().filter(p=>p.mid===db.mid),
   getSelection:()=>({role:beOffstageRole,article:beOffstageArticle}),
   select:(role,article)=>{beOffstageRole=role;beOffstageArticle=article;beOffstagePage()},
-  articles:beOffstageArticles,runtime:beOffstageRuntime,roleCover:beHereRoleCover,saveRoleCover:beSaveHereRoleCover,readCoverImage:file=>readMomentPhoto(file,{maxSide:800,quality:.83,maxLength:180000}),lifeArchive:p=>window.__beCognitive.CognitiveCore.lifeArchive(db.cognitiveHub,{roleId:p.cid,maskId:p.mid,branchId:p.id}),ui:beOffstageUI,avatar:p=>{const c=db.cards.find(x=>x.id===p.cid);if(!momentImageValid(c?.avatar))return null;const img=document.createElement('img');img.src=c.avatar;img.alt='';return img},exit:()=>openApp('home'),director:{records:beDirectorRecords,add:(p,input)=>beDirectorEdit(p,input),cancel:(p,id)=>beDirectorEdit(p,null,id)},schedule:p=>{
+  articles:beOffstageArticles,runtime:beOffstageRuntime,roleCover:beHereRoleCover,saveRoleCover:beSaveHereRoleCover,readCoverImage:beReadHereCover,lifeArchive:p=>window.__beCognitive.CognitiveCore.lifeArchive(db.cognitiveHub,{roleId:p.cid,maskId:p.mid,branchId:p.id}),ui:beOffstageUI,avatar:p=>{const c=db.cards.find(x=>x.id===p.cid);if(!momentImageValid(c?.avatar))return null;const img=document.createElement('img');img.src=c.avatar;img.alt='';return img},exit:()=>openApp('home'),director:{records:beDirectorRecords,add:(p,input)=>beDirectorEdit(p,input),cancel:(p,id)=>beDirectorEdit(p,null,id)},schedule:p=>{
    const c=db.cards.find(x=>x.id===p.cid),core=window.__beCognitive.CognitiveCore,scope={roleId:p.cid,maskId:p.mid,branchId:p.id};
    const zone=c?.timeEnabled===false?undefined:core.validRoleZone(c?.timeZone)||core.deviceRoleZone();
    const now=new Date().toISOString(),timeline=window.__beOffstage.offstageSchedule(core.view(db.cognitiveHub,scope).state.personalLife,now,zone),schedule=window.__beRoleSchedule.scheduleContext(beRoleScheduleRead(p),now,zone);
