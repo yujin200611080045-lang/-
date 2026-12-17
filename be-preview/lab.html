@@ -7305,7 +7305,7 @@ async function beCommissionRun(c,m,manual=false){
  try{
   const when=new Date(),history=historyFor(c,m),clock=beRoleClock(c,when,history),query='对方明确表达的喜好 共同记忆 约定 恋爱关系 个人生活';
   const context=core.prepareApp(db.cognitiveHub,scope,query,when.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock})?.context;if(!context)return;
-  const latest=()=>JSON.stringify([c.prompt,m.prompt,historyFor(c,m).at(-1)?.id,beCommissionChapters(c,m).at(-1)?.id]);
+  const latest=()=>JSON.stringify([c.prompt,m.prompt,c.worldBook??[],db.sharedWorldBook??[],historyFor(c,m).at(-1)?.id,beCommissionChapters(c,m).at(-1)?.id]);
   const snapshot=latest(),world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook),query,{raw:true});
   const pairInfo=beOffstagePairs().find(x=>x.id===key),roleSchedule=window.__beRoleSchedule.scheduleContext(pairInfo?beRoleScheduleRead(pairInfo):null,when.toISOString(),beRoleScheduleZone(c));
   const facts={role:core.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after}),peer:publicChatIdentity(c,m),relationship:core.relationshipSummary(core.view(db.cognitiveHub,scope).state),memories:(context.memory??[]).slice(0,10),otherProfile:context.otherProfile,personalLife:context.personalLife,roleSchedule,clock:timeContext(c,m,when,history,clock)};
@@ -7313,7 +7313,7 @@ async function beCommissionRun(c,m,manual=false){
   const active=api.pendingCommission(beCommissionRow(c,m).records,beCommissionEvidenceRows(c,m));
   if(active){
    if(active.version!==2)return;
-   const raw=await call(api.commissionStepMessages({...facts,cognition:core.roleCognitionContext(context,['personalLife','relationships','memory','otherProfile','phoneSocial','socialNetwork'])},active),'commission-step');
+   const raw=await call(api.commissionStepMessages({...facts,cognition:core.roleCognitionContext(context,['personalLife','relationships','memory','otherProfile','phoneSocial','socialNetwork'])},active,beCommissionEvidenceRows(c,m)),'commission-step');
    const time=new Date().toISOString(),step=api.parseCommissionStep(raw,active,time);
    await beChatMutation(async()=>{
     if(!valid()||snapshot!==latest())return;
