@@ -5975,15 +5975,15 @@ async function beCognitiveChat(c,m,messages,msg,when,index,p,number,replyCoverag
  const scope=beCognitiveScope(c,m),api=window.__beCognitive,core=api.CognitiveCore;
  const history=historyFor(c,m).slice(0,Number.isInteger(index)?index:undefined);
  messages=styleLabAppend(messages,beInitialRelationshipPrompt(c,m));
- const priorVoices=()=>core.recentSubjectiveExperiences(history,when.toISOString());
- if(!core.view(db.cognitiveHub,scope).enabled){const voices=priorVoices();return {scope,messages:voices.length?styleLabAppend(messages,core.subjectiveContinuityRule+'\n【近期主观经历】\n'+JSON.stringify(voices)):messages,replyCoverage,unpack:raw=>({reply:raw,delta:null})};}
+ const priorVoices=core.recentSubjectiveExperiences(history,when.toISOString());
+ if(!core.view(db.cognitiveHub,scope).enabled){const voices=priorVoices;return {scope,messages:voices.length?styleLabAppend(messages,core.subjectiveContinuityRule+'\n【近期主观经历】\n'+JSON.stringify(voices)):messages,replyCoverage,unpack:raw=>({reply:raw,delta:null})};}
  const materials=beCognitiveMaterials(c,m,index);
  if(Number.isInteger(replyCoverage?.recentStart))materials.memory=materials.memory.filter(r=>!Number.isInteger(r.start)||r.end<=replyCoverage.recentStart&&!(replyCoverage.rawRecall??[]).some(x=>x.start<r.end&&x.end>r.start));
- const prepared=api.CognitiveCore.prepare(db.cognitiveHub,scope,msg,when.toISOString(),index,{...materials,budgetProfile:replyCoverage?.budgetProfile,clock:replyCoverage?.clock,recallSituations:priorVoices()});
+ const prepared=api.CognitiveCore.prepare(db.cognitiveHub,scope,msg,when.toISOString(),index,{...materials,budgetProfile:replyCoverage?.budgetProfile,clock:replyCoverage?.clock,recallSituations:priorVoices});
  let decision=null;
  if(prepared){
   const covered=(prepared.context.recentSituations??[]).filter(r=>r.pastInnerVoice).map(r=>r.replyId);
-  const missingVoices=core.recentSubjectiveExperiences(history,when.toISOString(),covered);
+  const missingVoices=priorVoices.filter(r=>!covered.includes(r.replyId));
   if(missingVoices.length)prepared.context.recentSubjectiveExperiences=missingVoices;
   decision={status:'skipped',reason:'single-request-chat',apiCalls:0};
   prepared.context.behaviorDecision=decision;
