@@ -75,3 +75,31 @@ test('role chooser follows only the live chat mask and renders relationship grap
   assert.ok(!content(root).includes('正在聊天的面具'));assert.equal(activeMask,'m2');
  }finally{global.document=doc;global.setInterval=interval;global.Option=option}
 });
+
+test('reader separates growth and memories, restores older life events and keeps feedback in management',()=>{
+ const doc=global.document,option=global.Option,interval=global.setInterval;
+ global.document={createElement:tag=>new Element(tag)};
+ global.Option=class extends Element{constructor(name,id){super('option');this.value=id;this.textContent=name}};
+ global.setInterval=()=>0;
+ try{
+  const root=new Element('section'),scope={roleId:'r',maskId:'m',branchId:'b'},selected={roleId:'r',maskId:'m',module:'self',layer:'display'};
+  let hub=core.enable(null,scope,true);const branch=StateStore.read(hub,scope);
+  const time='2026-12-15T00:00:00Z';
+  const events=Array.from({length:30},(_,i)=>({id:'life'+i,time:new Date(Date.parse(time)+i*86400000/60).toISOString(),source:'offstage',lifeUpdate:{personalEvent:'生活经历编号'+i},audit:{commit:'applied'}}));
+  const duplicate={id:'duplicate',time,source:'offstage',offstage:{summary:'钢琴课亲历'},observed:[{actor:'role',text:'钢琴课亲历'}],lifeUpdate:{personalEvent:'钢琴课亲历'},audit:{commit:'applied'}};
+  const feedback={id:'feedback',time,source:'chat',audit:{commit:'applied',context:{memory:[{id:'old',text:'提供过的记忆'}]}}};
+  const invalid={id:'invalid',time,source:'offstage',lifeUpdate:{personalEvent:'无效经历'},audit:{commit:'applied'}};
+  const all=[...events,duplicate,feedback,invalid];
+  hub=StateStore.write(hub,scope,{...branch,events:all,history:all.map((e,i)=>({eventId:e.id,version:i+1,applied:true,...(e.id==='invalid'?{invalidated:true}:{})})),state:{...branch.state,self:[{eventId:'growth',text:'新的自我认识'}],memory:[{eventId:'growth',text:'自身主题的普通记忆',focus:'self'}],personalLife:{...branch.state.personalLife,plans:[{id:'plan',text:'尚未实现的计划',status:'planned',updatedAt:time}]}}});
+  mountCognitiveHub(root,{roles:[{id:'r',name:'角色',prompt:'设定'}],masks:[{id:'m',name:'面具'}],selected,scopeFor:()=>scope,read:()=>hub,legacy:()=>[{id:'legacy',text:'过去的线上摘要',createdAt:time}],reflectionStatus:()=>null});
+  const click=label=>{const item=flatten(root).find(e=>e.tag==='button'&&content(e)===label);assert.ok(item,label);return item.onclick()};
+  assert.ok(content(root).includes('我的成长与变化'));assert.ok(content(root).includes('新的自我认识'));
+  assert.ok(!content(root).includes('自身主题的普通记忆'));assert.ok(!content(root).includes('生活经历编号'));assert.ok(!content(root).includes('尚未实现的计划'));
+  click('全部记忆');assert.ok(content(root).includes('记忆档案'));assert.ok(!content(root).includes('近期记忆调用反馈'));assert.ok(!content(root).includes('无效经历'));assert.ok(!content(root).includes('尚未实现的计划'));
+  const search=flatten(root).find(e=>e.attrs['aria-label']==='搜索记忆档案');
+  search.value='生活经历编号0';search.oninput();assert.ok(content(root).includes('生活经历编号0'));
+  search.value='钢琴课亲历';search.oninput();assert.equal(flatten(root).filter(e=>e.tag==='p'&&e.textContent==='钢琴课亲历').length,1);
+  search.value='自身主题的普通记忆';search.oninput();assert.ok(content(root).includes('自身主题的普通记忆'));
+  click('编辑');click('记忆调用诊断');assert.ok(content(root).includes('近期记忆调用反馈'));assert.ok(content(root).includes('没有可核验的使用报告'));
+ }finally{global.document=doc;global.Option=option;global.setInterval=interval}
+});
