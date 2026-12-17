@@ -63,17 +63,31 @@ const el=(tag,value,cls)=>{const e=document.createElement(tag);if(value!==undefi
 const btn=(label,fn,cls)=>{const b=el('button',label,cls);b.type='button';b.onclick=fn;return b};
 const date=(t,zone,withDay=true)=>new Date(t).toLocaleString('zh-CN',{...(zone?{timeZone:zone}:{}),...(withDay?{month:'numeric',day:'numeric'}:{}),hour:'2-digit',minute:'2-digit',hour12:false});
 const prettyDay=(t,zone)=>new Date(t).toLocaleDateString('zh-CN',{...(zone?{timeZone:zone}:{}),year:'numeric',month:'long',day:'numeric'});
-export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,schedule=()=>({rows:[]}),exit=()=>{},ui={},director={records:()=>[],add:async()=>{},cancel:async()=>{}}}){
- const list=pairs(),selection=getSelection(),p=list.find(x=>x.id===selection.role)??list[0];
+export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,schedule=()=>({rows:[]}),exit=()=>{},ui={},avatar=()=>null,director={records:()=>[],add:async()=>{},cancel:async()=>{}}}){
+ const list=pairs(),selection=getSelection(),p=list.find(x=>x.id===selection.role)??null;
  const header=el('header',null,'beOffstageTop'),scroll=el('div',null,'beOffstageScroll'),nav=el('nav',null,'beOffstageNav');
  const draw=()=>{
   root.replaceChildren();header.replaceChildren();scroll.replaceChildren();nav.replaceChildren();
   header.append(btn('‹ 桌面',exit,'beOffstageTextButton'),el('span','O F F S T A G E','beOffstageWordmark'));
   root.append(header,scroll);
-  if(!p){header.append(el('span',''));scroll.append(el('h1','幕外.','beOffstageTitle'),el('p','当前面具没有可用角色。','beOffstageEmpty'));return}
+  if(!p){
+   header.append(el('span',''));
+   const cover=el('div',null,'beOffstageCover');cover.append(el('small','LIFE BEYOND THE CONVERSATION','beOffstageKicker'),el('h1','幕外','beOffstageTitle'),el('p','在对话之外，生活仍在继续。','beOffstageCoverLine'));scroll.append(cover);
+   const label=el('div',null,'beOffstageSectionHead');label.append(el('h2','选择角色'),el('small',String(list.length).padStart(2,'0')+' / CHARACTERS','beOffstageMeta'));scroll.append(label);
+   const grid=el('div',null,'beOffstageRoles');
+   for(const item of list){
+    const state=runtime.get(item.id),all=articles(item),unread=all.filter(a=>!state.readIds.includes(a.id)).length;
+    const card=btn(null,()=>{Object.assign(ui,{tab:'observe',category:'all',settings:false,query:'',thread:'',favorite:false});select(item.id,null)},'beOffstageRoleCard');
+    const portrait=el('div',null,'beOffstagePortrait'),image=avatar(item);if(image)portrait.append(image);else portrait.append(el('span',item.roleName?.slice(0,1)??'?'));
+    const info=el('div',null,'beOffstageRoleInfo');info.append(el('strong',item.roleName??item.label),el('small',state.enabled?'生活观测中':'尚未开启观测','beOffstageMeta'));
+    const bottom=el('div',null,'beOffstageRoleBottom');bottom.append(el('small',unread?unread+' 篇未读':all.length+' 篇记录','beOffstageMeta'),el('span','↗'));card.append(portrait,info,bottom);grid.append(card);
+   }
+   if(!list.length)scroll.append(el('p','当前面具没有可用角色。','beOffstageEmpty'));else scroll.append(grid);
+   return;
+  }
   const rows=articles(p),settings=runtime.get(p.id),timeline=schedule(p),zone=timeline.zone??undefined;
   const current=rows.find(a=>a.id===selection.article);
-  const topTitle=ui.tab==='archive'?'档案.':ui.tab==='director'?'导演.':'幕外.';
+  const topTitle=ui.tab==='archive'?'生活档案':ui.tab==='director'?'导演室':'生活观测';
   const drafts=ui.directorDrafts??(ui.directorDrafts={}),draft=drafts[p.id]??(drafts[p.id]={text:'',mode:'event',delay:0,anchor:null});
   if(current){
    runtime.mark(p.id,current.id);
@@ -83,12 +97,13 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
    article.append(el('small',date(current.time,zone)+'  /  '+offstageLabels(current).join(' · '),'beOffstageMeta'),el('h1',current.title,'beOffstageArticleTitle'),el('p',current.thread,'beOffstageThread'),el('article',current.body,'beOffstageProse'),el('div','＊','beOffstageEnd'),el('small','幕外虚构叙事 · 读者知道的内容不等于角色在故事中知道的内容。','beOffstageMeta'));
    article.append(btn('介入后续 ↗',()=>{draft.anchor=current.id;ui.tab='director';ui.settings=false;select(p.id,null)},'beOffstageOutline'));scroll.append(article);return;
   }
-  header.append(btn(ui.settings?'关闭':'设置',()=>{ui.settings=!ui.settings;draw()},'beOffstageTextButton'));
+  header.replaceChildren(btn('‹ 角色',()=>select(null,null),'beOffstageTextButton'),el('span','O F F S T A G E','beOffstageWordmark'),btn(ui.settings?'关闭':'设置',()=>{ui.settings=!ui.settings;draw()},'beOffstageTextButton'));
   const intro=el('div',null,'beOffstageIntro');
   intro.append(el('small',ui.tab==='archive'?'T H E  A R C H I V E':ui.tab==='director'?'T H E  D I R E C T O R':'T H E  L I F E  O U T S I D E','beOffstageKicker'),el('h1',topTitle,'beOffstageTitle'));
-  const identity=el('div',null,'beOffstageIdentity'),role=el('select');role.setAttribute('aria-label','选择角色');
-  for(const item of list){const o=el('option',item.label);o.value=item.id;role.append(o)}role.value=p.id;role.onchange=()=>{ui.category='all';ui.query='';ui.thread='';ui.favorite=false;select(role.value,null)};
-  identity.append(role,el('small',timeline.date?(timeline.date.replaceAll('-','.'))+(timeline.time?'  '+timeline.time:''):'角色生活记录','beOffstageMeta'));intro.append(identity);scroll.append(intro);
+  const identity=el('div',null,'beOffstageIdentity'),portrait=el('div',null,'beOffstageMiniPortrait'),pic=avatar(p),who=el('div',null,'beOffstageWho');
+  if(pic)portrait.append(pic);else portrait.textContent=p.roleName?.slice(0,1)??'?';
+  who.append(el('strong',p.roleName??p.label),el('small',timeline.date?timeline.date.replaceAll('-','.')+' · '+(timeline.time??''):'角色生活记录','beOffstageMeta'));
+  identity.append(portrait,who,el('span',settings.enabled?'观测中':'未开启','beOffstageLive'));identity.dataset.live=String(settings.enabled);intro.append(identity);scroll.append(intro);
   if(ui.settings){
    const panel=el('section',null,'beOffstageSettings');
    panel.append(el('small','PREFERENCES','beOffstageKicker'),el('h2','生活推送'),el('p',settings.status,'beOffstageMeta'));
@@ -134,16 +149,19 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
    scroll.append(el('p',settings.status,'beOffstageMeta'));renderNav();return;
   }
   if(ui.tab!=='archive'){
+   const signal=el('div',null,'beOffstageSignal'),status=el('div',null,'beOffstageSignalText');
+   status.append(el('small','OBSERVATION','beOffstageKicker'),el('strong',settings.status),el('small',settings.enabled&&settings.next?'下次判断 '+date(settings.next,zone):'生活会依照角色的时间与日程发展。','beOffstageMeta'));
+   signal.append(status,btn('观察一次',async()=>{await runtime.run(p,true)},'beOffstageOutline'));scroll.append(signal);
    const section=el('section',null,'beOffstageSchedule'),label=el('div',null,'beOffstageSectionHead');
-   label.append(el('h2','生活轨迹'),el('small',timeline.zone?'角色当地时间':'记录时间','beOffstageMeta'));section.append(label);
+   label.append(el('h2','今日时间线'),el('small',timeline.zone?'角色当地时间':'记录时间','beOffstageMeta'));section.append(label);
    if(!timeline.rows?.length)section.append(el('p',timeline.configured?'今天没有固定安排。':'尚未生成基础角色日程，可在日程 App 中生成，或开启幕外后自动建立。','beOffstageMeta'));
    else{
     const track=el('div',null,'beOffstageTrack');
-    for(const r of timeline.rows){const node=el('div',null,'beOffstageTrackNode');node.dataset.status=r.status;node.append(el('small',r.time??'未定','beOffstageMeta'),el('span',r.title,'beOffstageTrackTitle'),el('small',r.status,'beOffstageTrackStatus'));track.append(node)}
+    for(const r of timeline.rows){const node=el('div',null,'beOffstageTrackNode');node.dataset.status=r.status;const detail=el('div',null,'beOffstageTrackDetail');detail.append(el('span',r.title,'beOffstageTrackTitle'),el('small',r.status,'beOffstageTrackStatus'));node.append(el('small',r.time??'未定','beOffstageTrackTime'),el('span',null,'beOffstageTrackDot'),detail);track.append(node)}
     section.append(track);
    }
    scroll.append(section);
-   const heading=el('div',null,'beOffstageSectionHead');heading.append(el('h2','生活推送'),el('small',settings.enabled?'自动观测已开启':'自动观测未开启','beOffstageMeta'));scroll.append(heading);
+   const heading=el('div',null,'beOffstageSectionHead');heading.append(el('h2','生活篇章'),el('small',rows.filter(a=>!settings.readIds.includes(a.id)).length+' 篇未读','beOffstageMeta'));scroll.append(heading);
   }else{
    const search=el('input');search.type='search';search.placeholder='搜索篇章、故事线或正文';search.value=ui.query??'';search.setAttribute('aria-label','搜索幕外篇章');
    const filter=el('select');filter.setAttribute('aria-label','故事线筛选');
@@ -162,14 +180,14 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
    content.replaceChildren();
    if(!visible.length){content.append(el('p',rows.length?'这里暂时没有符合条件的篇章。':'尚未收到生活长文。可在右上角设置开启自动推送。','beOffstageEmpty'));return}
    let last='';
-   for(const a of visible){
+   for(const [index,a] of visible.entries()){
     const day=prettyDay(a.time,zone);
     if(last!==day){content.append(el('h3',day,'beOffstageDay'));last=day}
-    const card=btn(null,()=>select(p.id,a.id),'beOffstageStory'),meta=el('div',null,'beOffstageStoryMeta');
+    const card=btn(null,()=>select(p.id,a.id),'beOffstageStory'),meta=el('div',null,'beOffstageStoryMeta');card.dataset.featured=String(!archive&&index===0);
     meta.append(el('small',date(a.time,zone,false),'beOffstageMeta'),el('small',offstageLabels(a).join(' / '),'beOffstageMeta'));
     const excerpt=String(a.body??'').replace(/\s+/g,' ').slice(0,118);
     const foot=el('div',null,'beOffstageStoryMeta');foot.append(el('small',a.thread??'','beOffstageMeta'),el('span',settings.readIds.includes(a.id)?'阅读全文 ↗':'未读 · 阅读 ↗','beOffstageReadLink'));
-    card.append(meta,el('strong',a.title),el('p',excerpt+(String(a.body??'').length>118?'…':'')),foot);content.append(card);
+    if(!archive&&index===0)card.append(el('small','LATEST CHAPTER','beOffstageKicker'));card.append(meta,el('strong',a.title),el('p',excerpt+(String(a.body??'').length>118?'…':'')),foot);content.append(card);
    }
   }
   paint();
