@@ -4715,7 +4715,7 @@ function beMountRoleSchedule(root){
  if(!p){root.textContent='当前面具还没有角色';return}
  beRoleScheduleSelection=p.id;
  const c=db.cards.find(x=>x.id===p.cid),zone=beRoleScheduleZone(c),today=api.roleLocalDate(new Date().toISOString(),zone).date;
- root.innerHTML='<div class="beCourseEditorPair"><label>角色<select data-role></select></label><label>日期<input data-date type="date"></label></div><p data-profile></p><div class="beCourseEditorActions"><button type="button" data-generate></button></div><p role="status"></p><h3>当日时间线</h3><ul class="beCourseList" data-day></ul><h3>固定周课表 / 周安排</h3><ul class="beCourseList" data-week></ul>';
+ root.innerHTML='<div class="beCourseEditorPair"><label>角色<select data-role></select></label><label>日期<input data-date type="date"></label></div><p data-profile></p><div class="beCourseEditorActions"><button type="button" data-generate></button></div><p role="status"></p><h3>当日时间线</h3><ul class="beCourseList" data-day></ul><div data-courses><h3>固定课表</h3><ul class="beCourseList" data-course-week></ul></div><h3>固定周日程</h3><ul class="beCourseList" data-week></ul>';
  const select=root.querySelector('[data-role]'),date=root.querySelector('[data-date]'),status=root.querySelector('[role=status]'),generate=root.querySelector('[data-generate]');
  for(const role of roles){const option=document.createElement('option');option.value=role.id;option.textContent=role.roleName;select.append(option)}
  select.value=p.id;date.value=today;
@@ -4726,9 +4726,12 @@ function beMountRoleSchedule(root){
   const plan=beRoleScheduleRead(p),day=root.querySelector('[data-day]'),week=root.querySelector('[data-week]');
   root.querySelector('[data-profile]').textContent=plan?[(plan.student?'学生':'生活日程'),plan.profile,zone].filter(Boolean).join(' · '):'尚未生成角色基础日程。根据人设生成，独立于你的课表和待办。';
   generate.textContent=plan?'重新生成日程':'根据人设生成日程';
-  day.replaceChildren();week.replaceChildren();
+  const coursePanel=root.querySelector('[data-courses]'),courseWeek=root.querySelector('[data-course-week]');
+  coursePanel.hidden=!plan?.student;
+  day.replaceChildren();week.replaceChildren();courseWeek.replaceChildren();
   for(const r of api.scheduleDay(plan,date.value))item(day,r,'计划');
-  for(const r of (plan?.entries??[]).filter(r=>!r.date).slice().sort((a,b)=>a.start.localeCompare(b.start)))item(week,r,r.days.map(d=>weekdays[d]).join('、'));
+  for(const r of (plan?.entries??[]).filter(r=>!r.date).slice().sort((a,b)=>a.start.localeCompare(b.start)))item(r.kind==='course'?courseWeek:week,r,r.days.map(d=>weekdays[d]).join('、'));
+  if(!courseWeek.children.length)courseWeek.textContent='暂无固定课程（可能处于假期或无固定上课安排）。';
   if(!day.children.length)day.textContent='这一天没有固定安排。';
   if(!week.children.length)week.textContent='暂无固定周安排。';
  }
