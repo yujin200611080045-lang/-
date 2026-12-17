@@ -52,7 +52,7 @@ export function buildCognitiveExport(data,scope,{traces=[],traceError,exportedAt
   const reply=!row.invalidated&&!audit?.replay&&event?.source==='chat'?messagesById.get(row.replyId):null;
   const trace=traceById.get(audit?.traceId??row.traceId??reply?.traceId);
   return {...row,snapshot:recorded(row.snapshot),
-   context:recorded(audit?.context),rawCognitiveResult:recorded(audit?.raw),
+   context:recorded(audit?.context),contextProjection:recorded(audit?.contextProjection),rawCognitiveResult:recorded(audit?.raw),
    changeLog:recorded(audit?.changes),validatedDelta:recorded(audit?.normalized),
    timeEvolution:recorded(audit?.time),innerVoice:recorded(audit?.innerVoice),
    parsing:recorded(audit?.parse),submission:recorded(audit?.commit),

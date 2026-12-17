@@ -86,15 +86,15 @@ export function verifiedOfflineBehavior(event){
  return event?.source==='offline'&&b?.status==='quoted-self-report'&&typeof b.quote==='string'&&b.quote.length>=2&&event.observed?.some(r=>r.actor==='role'&&r.text.includes(b.quote))?b:null;
 }
 export function parseBehaviorFeedback(raw,events){
- const index=new Map((events??[]).filter(e=>e.behaviorDecision?.status==='planned'&&e.behaviorDecision?.advisoryOnly!==true||verifiedOfflineBehavior(e)).map(e=>[e.id,e]));
+ const index=new Map((events??[]).filter(e=>e.behaviorObservation==='observed-reply'||e.behaviorDecision?.status==='planned'&&e.behaviorDecision?.advisoryOnly!==true||verifiedOfflineBehavior(e)).map(e=>[e.id,e]));
  const seen=new Set();
  return (Array.isArray(raw)?raw.slice(0,20):[]).flatMap(row=>{
   const e=index.get(row?.sourceEventId),quote=txt(row?.quote,180),observation=txt(row?.observation,320);
   if(!e||seen.has(e.id)||!['aligned','partial','diverged','unclear'].includes(row.assessment)||!observation)return [];
-  if(row.assessment!=='unclear'&&(!quote||!e.observed.some(x=>x.actor==='role'&&x.text.includes(quote))))return [];
+  if((e.behaviorObservation==='observed-reply'||row.assessment!=='unclear')&&(!quote||!e.observed.some(x=>x.actor==='role'&&x.text.includes(quote))))return [];
   const userQuote=txt(row.userQuote,180),strategyReason=txt(row.strategyReason,320);
   const strategyAssessment=['sound','misread','unclear'].includes(row.strategyAssessment)&&strategyReason&&userQuote&&e.observed.some(x=>x.actor==='mask'&&x.text.includes(userQuote))?row.strategyAssessment:null;
   seen.add(e.id);
-  return [{sourceEventId:e.id,...(verifiedOfflineBehavior(e)?{source:'offline'}:{}),assessment:row.assessment,observation,quote,nextAdjustment:txt(row.nextAdjustment,240),...(strategyAssessment?{strategyAssessment,userQuote,strategyReason}:{})}];
+  return [{sourceEventId:e.id,...(verifiedOfflineBehavior(e)?{source:'offline'}:{}),assessment:e.behaviorObservation==='observed-reply'?'unclear':row.assessment,observation,quote,nextAdjustment:txt(row.nextAdjustment,240),...(strategyAssessment?{strategyAssessment,userQuote,strategyReason}:{})}];
  });
 }

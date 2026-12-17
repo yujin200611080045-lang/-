@@ -1,4 +1,4 @@
-import {summaryExcerpt,rankSummaryText} from './memory-summary.mjs?v=8';
+import {summaryExcerpt,rankSummaryText} from './memory-summary.mjs?v=9';
 // Original bounded memory retrieval. Scores are engineering heuristics, not psychology.
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
 const clip=(x,n=160)=>typeof x==='string'?x.trim().slice(0,n):'';
@@ -75,19 +75,23 @@ export function rankMemory(pool,branch,current,query,when,events=new Map(branch.
 }
 // The highest ranked representation wins a direct slot; an original detail can
 // still be selected separately as a linked candidate, not independent evidence.
-export function directMemory(ranked,max=4){
+export function directMemory(ranked,max=4,{includePinned=false}={}){
  const selected=[];let contextual=0;
+ if(max<=0)return selected;
+ // Keep explicitly pinned summaries, but reserve a direct relevance slot where possible.
+ if(includePinned){const cap=Math.min(3,max>1?max-1:max);for(const row of ranked){if(row.pinned===true&&!selected.some(other=>(row.consolidatedInto??[]).includes(other.eventId)||(other.consolidatedInto??[]).includes(row.eventId))){selected.push(row);if(selected.length>=cap)break;}}}
  // Preserve direct matches first; a single supplemental continuity-only slot may fill unused space.
  const ordered=ranked.some(r=>r.match==='context')?[...ranked.filter(r=>r.match!=='context'),...ranked.filter(r=>r.match==='context')]:ranked;
  for(const row of ordered){
-  if(!(row.lexicalScore>0)||row.match==='context'&&contextual>=1)continue;
+  if(selected.length>=max)break;
+  if(selected.includes(row)||!(row.lexicalScore>0)||row.match==='context'&&contextual>=1)continue;
   if(selected.some(other=>(row.consolidatedInto??[]).includes(other.eventId)||(other.consolidatedInto??[]).includes(row.eventId)))continue;
   selected.push(row);if(row.match==='context')contextual++;if(selected.length>=max)break;
  }
  return selected;
 }
-export function memoryCard(r){
- return {id:r.memoryId,...(/^summary:\d+:\d+$/.test(r.id??'')?{summaryRef:r.id}:{}),text:summaryExcerpt(r.text,r.recallQuery,180),...(r.occurredAt?{occurredFrom:r.occurredFrom??r.occurredAt,occurredAt:r.occurredAt}:{}),kind:r.kind??'subjective',...(r.playerRevision?{playerRevision:r.playerRevision}:{}),...(r.source?{source:r.source}:{}),...(r.person?{person:r.person}:{}),...(r.focus?{focus:r.focus}:{}),basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
+export function memoryCard(r,{summaryChars=180}={}){
+ return {id:r.memoryId,...(/^summary:\d+:\d+$/.test(r.id??'')?{summaryRef:r.id}:{}),text:summaryExcerpt(r.text,r.recallQuery,/^summary:\d+:\d+$/.test(r.id??'')?summaryChars:180),...(r.occurredAt?{occurredFrom:r.occurredFrom??r.occurredAt,occurredAt:r.occurredAt}:{}),kind:r.kind??'subjective',...(r.playerRevision?{playerRevision:r.playerRevision}:{}),...(r.source?{source:r.source}:{}),...(r.person?{person:r.person}:{}),...(r.focus?{focus:r.focus}:{}),basis:clip(r.basis,100),importance:r.importance,activity:r.activity,...(r.consolidatedInto?.length?{consolidatedInto:r.consolidatedInto}:{}),
   ...(r.memoryMeta.subjectiveFeeling?{subjectiveFeeling:clip(r.memoryMeta.subjectiveFeeling,120)}:{}),...(r.memoryMeta.whyRemembered?{whyRemembered:clip(r.memoryMeta.whyRemembered,100)}:{}),
   recall:{match:r.match,emotional:r.emotional>0,unresolved:r.unresolved,topics:r.topics}};
 }
