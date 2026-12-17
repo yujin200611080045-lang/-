@@ -1,3 +1,4 @@
+import {normalizeRoleSchedule} from './role-schedule.mjs?v=1';
 import {offstageTags,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=2';
 import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=4';
 import {emptyNetwork,networkContext,mergeRoleSocialNetwork,networkRule,networkSeedRule,normalizeNetworkOps,parseNetworkOps,evolveNetwork,networkWithLife} from './cognitive-social-network.mjs?v=5';
@@ -1097,6 +1098,11 @@ export const CognitiveCore={
  offstageArticles(hub,scope){
   const branch=StateStore.read(hub,scope),live=new Set(branch.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
   return branch.events.filter(e=>e.source==='offstage'&&e.offstage&&live.has(e.id)).map(e=>({id:e.id,time:e.time,...e.offstage})).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
+ },
+ roleSchedule(hub,scope){return StateStore.read(hub,scope).roleSchedule??null},
+ setRoleSchedule(hub,scope,raw,meta){
+  const branch=StateStore.read(hub,scope),schedule=normalizeRoleSchedule(raw,meta);
+  return StateStore.write(hub,scope,{...branch,roleSchedule:schedule});
  },
  directorRecords(hub,scope){
   const branch=StateStore.read(hub,scope);return directorRecords(branch.directorEntries,this.offstageArticles(hub,scope));
