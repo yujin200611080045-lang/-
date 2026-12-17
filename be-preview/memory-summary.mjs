@@ -57,6 +57,8 @@ export function summaryExcerpt(value,query='',max=900){
  return best&&best.i>0?'…'+best.text.slice(0,max-2)+'…':s.slice(0,max-1)+'…';
 }
 export function rankSummaryText(entries,query,content=r=>r.text,{scope,contextQuery=''}={}){
+ // The index clips query text at 1600 characters; never drop original terms to fit a cue.
+ if(String(query??'').length>900)contextQuery='';
  const score=prepareRetrieval(query),contextScore=contextQuery?prepareRetrieval(contextQuery):null,values=entries.map(row=>String(content(row)??''));
  // One posting-index lookup for the bounded union. Rank the fresh input separately.
  const candidates=summaryPostingIndex(scope)?.candidates(values,contextQuery?String(query??'').slice(0,900)+'\n'+contextQuery.slice(0,650):query)??null;
@@ -73,7 +75,7 @@ export function rankSummaryText(entries,query,content=r=>r.text,{scope,contextQu
     part.score=primaryScore?primaryScore+support: support;
     if(!primaryScore&&support){part.match='context';part.topics=cue.topics;}
    }
-   if(!best||part.score>=best.score)best=part;
+   if(!best||(contextScore&&Boolean(part.primaryScore)!==Boolean(best.primaryScore)?Boolean(part.primaryScore):part.score>=best.score))best=part;
   }
   return {row,index,score:best?.score??0,match:best?.match??'candidate',topics:best?.topics??[],lexical:best?.lexical??0,...(contextScore?{primaryScore:best?.primaryScore??0}: {})};
  }).sort((a,b)=>b.score-a.score||b.index-a.index);
