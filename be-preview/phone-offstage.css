@@ -314,3 +314,8 @@ html[data-be-tone] #shell .beOffstageApp[data-here-theme="black"]{--here-card:li
 #shell .beHereCoverActions>*{flex:1}
 #shell .beHereCoverEditor>p{margin:0}
 @media(max-width:340px){#shell .beHereRoleCover{width:70px;flex-basis:70px}#shell .beOffstageApp .beHereRoleEnter{gap:10px}#shell .beHereRoleWords strong{font-size:20px}}
+
+/* Reuse the offline heading card itself; the chapter body and home cover are unchanged. */
+#shell .beOffstageReading>.beHereChapterHeading{width:100%;min-width:0;margin:10px 0 18px}
+#shell .beHereHeadingPreview{padding:10px 0 15px;min-width:0}
+#shell .beHereHeadingPreview>.beHereChapterHeading{width:100%;min-width:0}

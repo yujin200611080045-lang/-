@@ -165,7 +165,18 @@ export function hereRoleStats(articles=[]){
  const unique=[...new Map(articles.filter(a=>a&&a.id).map(a=>[a.id,a])).values()];
  return {words:unique.reduce((n,a)=>n+hereWordCount(a.body),0),count:unique.length,last:unique.map(a=>a.time).filter(t=>Number.isFinite(Date.parse(t))).sort((a,b)=>Date.parse(b)-Date.parse(a))[0]??null};
 }
-export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,lifeArchive=()=>[],schedule=()=>({rows:[]}),exit=()=>{},ui={},avatar=()=>null,roleCover=()=>({}),saveRoleCover=async()=>{},readCoverImage=async()=>'',director={records:()=>[],add:async()=>{},cancel:async()=>{}}}){
+// The same heading card as offline reading; a custom image takes precedence over the role avatar.
+export function hereHeadingSource(custom,avatar){
+ const valid=v=>typeof v==='string'&&/^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(v);
+ return valid(custom)?custom:valid(avatar)?avatar:'';
+}
+export function hereChapterHeading(title,custom,avatar){
+ const heading=el('header',null,'beOfflineHeading beHereChapterHeading'),image=hereHeadingSource(custom,avatar);
+ if(image){heading.setAttribute('data-offline-heading-image','');heading.style.setProperty('--offline-heading-image','url("'+image+'")')}
+ heading.append(el('h1',title,'beOfflineArticleTitle'));
+ return heading;
+}
+export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,lifeArchive=()=>[],schedule=()=>({rows:[]}),exit=()=>{},ui={},avatar=()=>null,roleCover=()=>({}),saveRoleCover=async()=>{},readCoverImage=async()=>'',headingImage=()=>'',saveHeadingImage=async()=>{},director={records:()=>[],add:async()=>{},cancel:async()=>{}}}){
  const list=pairs(),selection=getSelection(),p=list.find(x=>x.id===selection.role)??null;
  const header=el('header',null,'beOffstageTop'),scroll=el('div',null,'beOffstageScroll'),nav=el('nav',null,'beOffstageNav');
  let clockTimer=null;
@@ -225,7 +236,7 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,l
    header.replaceChildren(btn('‹ 返回',()=>select(p.id,null),'beOffstageTextButton'),el('span','C H A P T E R','beOffstageWordmark'));
    const star=btn(settings.favorites.includes(current.id)?'已收藏':'收藏',()=>{runtime.favorite(p.id,current.id);star.textContent=runtime.get(p.id).favorites.includes(current.id)?'已收藏':'收藏'},'beOffstageTextButton');header.append(star);
    const article=el('section',null,'beOffstageReading');
-   article.append(el('small',date(current.time,zone)+'  /  '+offstageLabels(current).join(' · '),'beOffstageMeta'),el('h1',current.title,'beOffstageArticleTitle'));
+   article.append(el('small',date(current.time,zone)+'  /  '+offstageLabels(current).join(' · '),'beOffstageMeta'),hereChapterHeading(current.title,headingImage(p),avatar(p)?.getAttribute('src')));
    const subtitle=chapterSubtitle(current);if(subtitle)article.append(el('p',subtitle,'beHereEpigraph'));
    const prose=el('article',null,'beOffstageProse');for(const line of String(current.body??'').split(/\n\s*\n|\n/).filter(v=>v.trim()))prose.append(el('p',line.trim()));article.append(prose,el('div','＊','beOffstageEnd'));
    const actions=el('div',null,'beHereReadingActions');actions.append(btn('介入后续 ↗',()=>{draft.anchor=current.id;ui.tab='director';ui.settings=false;select(p.id,null)},'beOffstageOutline'));article.append(actions);scroll.append(article);return;
@@ -246,7 +257,24 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,l
    panel.append(drawerHead,el('h2','外观'));
    const themeRow=el('div',null,'beHereThemeChoices');
    for(const [value,label] of [['black','黑色'],['white','白色'],['system','跟随系统']]){const b=btn(label,()=>{runtime.setTheme?.(value);draw()},'beOffstageFilter');b.dataset.theme=value;b.setAttribute('aria-pressed',String((runtime.getTheme?.()??'system')===value));themeRow.append(b)}
-   panel.append(themeRow,el('h2','生活推送'),el('p',settings.status,'beOffstageMeta'));
+   panel.append(themeRow,el('h2','篇章题头'));
+   const headingButton=btn(headingImage(p)?'更换题头图片 · 自选图片 ›':'更换题头图片 · 角色头像 ›',openHeadingEditor,'beOffstageOutline');panel.append(headingButton);
+   function openHeadingEditor(){
+    const original=headingImage(p)||'',roleImage=avatar(p)?.getAttribute('src')||'';let image=original,pending=false,closed=false;
+    const layer=el('div',null,'beHereCoverOverlay'),editor=el('section',null,'beHereCoverEditor beHereHeadingEditor');
+    editor.setAttribute('role','dialog');editor.setAttribute('aria-modal','true');editor.setAttribute('aria-label','篇章题头图片');
+    const dismiss=()=>{if(pending)return;closed=true;layer.remove();headingButton.focus?.()};layer.onclick=e=>{if(e.target===layer)dismiss()};layer.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();dismiss()}};
+    const top=el('div',null,'beHereEditorHead');top.append(el('strong','篇章题头图片'),btn('关闭 ×',dismiss,'beOffstageTextButton'));
+    const preview=el('div',null,'beHereHeadingPreview'),refresh=()=>preview.replaceChildren(hereChapterHeading(rows[0]?.title||'题目预览',image,roleImage));refresh();
+    const input=el('input');input.type='file';input.accept='image/*';input.hidden=true;
+    const status=el('p','','beOffstageMeta');status.setAttribute('role','status');
+    const actions=el('div',null,'beHereCoverActions'),upload=btn('选择图片',()=>input.click(),'beOffstageOutline'),reset=btn('恢复角色头像',()=>{image='';refresh();status.textContent=''},'beOffstageOutline');
+    const save=btn('保存',async()=>{if(pending)return;busy(true);status.textContent='正在保存…';try{await saveHeadingImage(p,image);busy(false);dismiss();draw()}catch(e){status.textContent=e.message??String(e)}finally{busy(false)}},'beOffstagePrimary');
+    function busy(value){pending=value;save.disabled=upload.disabled=reset.disabled=value}
+    input.onchange=async()=>{const file=input.files?.[0];input.value='';if(!file||pending)return;busy(true);status.textContent='正在读取图片…';try{const src=await readCoverImage(file);if(!closed){image=src;refresh();status.textContent=''}}catch(e){status.textContent=e.message??String(e)}finally{busy(false)}};
+    actions.append(upload,reset);editor.append(top,preview,el('p','默认使用当前角色头像。自选图片仅用于此间篇章题头。','beOffstageMeta'),input,actions,status,save);layer.append(editor);root.append(layer);
+   }
+   panel.append(el('h2','生活推送'),el('p',settings.status,'beOffstageMeta'));
    const toggle=btn(settings.enabled?'关闭自动推送':'开启自动推送',()=>{try{runtime.toggle(p)}catch(e){error.textContent=e.message}},'beOffstagePrimary');
    const manual=btn('现在观察一次',async()=>{manual.disabled=true;try{await runtime.run(p,true)}finally{manual.disabled=false}},'beOffstageOutline');
    const error=el('p','','beOffstageMeta');error.setAttribute('role','status');
