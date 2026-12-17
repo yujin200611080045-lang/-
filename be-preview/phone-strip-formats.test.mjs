@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import * as desktop from './phone-desktop.mjs';
-const formats={'strip-legacy':[4,1],'strip-h3-a':[3,1],'strip-v3-b':[1,3],'strip-s1-c':[1,1]};
+const formats={'strip-legacy':[4,1],'strip-h3-a':[3,1],'strip-h2-d':[2,1],'strip-v3-b':[1,3],'strip-s1-c':[1,1]};
 test('strip dimensions, legacy compatibility, and short-screen placement',()=>{
  for(const [id,span] of Object.entries(formats)){
   assert.deepEqual(desktop.desktopSpan(id),span);
@@ -11,6 +11,9 @@ test('strip dimensions, legacy compatibility, and short-screen placement',()=>{
  }
  const tall=desktop.gridFirst([],'strip-v3-b',3),wide=desktop.gridFirst([tall],'strip-h3-a',3);
  assert.equal(wide.col,1);
+ const two=desktop.gridFirst([],'strip-h2-d',1);
+ assert.deepEqual(two,{id:'strip-h2-d',row:0,col:0,cols:2,rows:1});
+ assert.equal(desktop.gridFirst([two],'strip-h2-e',1).col,2);
  const metrics=desktop.desktopGridMetrics(390,180,['strip-v3-b']);
  assert.ok(metrics.rows>=3);
  assert.ok(metrics.cell*3+metrics.gap*2<=180+1e-6);
