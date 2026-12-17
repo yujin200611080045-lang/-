@@ -319,3 +319,8 @@ html[data-be-tone] #shell .beOffstageApp[data-here-theme="black"]{--here-card:li
 #shell .beOffstageReading>.beHereChapterHeading{width:100%;min-width:0;margin:10px 0 18px}
 #shell .beHereHeadingPreview{padding:10px 0 15px;min-width:0}
 #shell .beHereHeadingPreview>.beHereChapterHeading{width:100%;min-width:0}
+
+#shell .beHereWritingSettings{display:grid;gap:10px;min-width:0}
+#shell .beHereWritingSettings label{display:grid;gap:6px;min-width:0;font-size:12px;color:var(--os-muted)}
+#shell .beHereWritingSettings select,#shell .beHereWritingSettings input{box-sizing:border-box;width:100%;max-width:none;border:1px solid var(--os-line);border-radius:9px;padding:9px;background:var(--os-raised);font-size:16px;color:var(--os-ink)}
+#shell .beHereWritingRange{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
