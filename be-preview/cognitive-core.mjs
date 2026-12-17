@@ -10,7 +10,7 @@ import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
 import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=8';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
-import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey} from './cognitive-memory.mjs?v=12';
+import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey} from './cognitive-memory.mjs?v=13';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=6';
@@ -456,7 +456,8 @@ export const CognitiveContextBuilder={
   // Reuse the existing evidence-linked retrieval, not the retired planning request.
   // Only shared provenance or repeated co-recall is eligible; topical overlap alone
   // is too weak. At most one supplemental memory, removed first under pressure.
-  const linked=relatedMemory(ranked,recalled.slice(0,2),branch,when).find(x=>
+  const associations=relatedMemory(ranked,recalled.slice(0,2),branch,when);
+  const linked=associations.find(x=>
    ['shared-source','co-recalled'].includes(x.type)&&!recalled.some(r=>(r.consolidatedInto??[]).includes(x.row.eventId)||(x.row.consolidatedInto??[]).includes(r.eventId)));
   const linkedCard=linked?{...memoryCard(linked.row),association:{anchorId:linked.anchorId,type:linked.type,count:linked.count}}:null;
   const prior=branch.history.findLast(row=>!row.invalidated&&row.version>(branch.initialization?.version??0)&&row.applied!==false);
@@ -488,7 +489,7 @@ export const CognitiveContextBuilder={
   const trimOrder=[sections.behaviorHabits,sections.behaviorFeedback,sections.selfReviews,sections.self,sections.personality.habits,sections.otherProfile,sections.beliefs,sections.relationships.profile,sections.subconscious,sections.memory];
   for(const group of trimOrder)while(group.length>1&&JSON.stringify(context).length>budget.contextChars)group.pop();
   const retainedChars=JSON.stringify(context).length;
-  const candidates=experienceCandidates(state,pool,sections,query,memoryCandidates(ranked,[...recalled,...(linked?[linked.row]:[])].filter(r=>sections.memory.some(x=>x.id===r.memoryId)),branch.version+':'+query,branch,when));
+  const candidates=experienceCandidates(state,pool,sections,query,memoryCandidates(ranked,[...recalled,...(linked?[linked.row]:[])].filter(r=>sections.memory.some(x=>x.id===r.memoryId)),branch.version+':'+query,branch,when,associations));
   // Keep memory retrieval ahead of unconfirmed non-memory alternatives when light.
   context.experienceCandidates=(budget.tier==='light'?[...candidates.filter(r=>r.category==='memory'),...candidates.filter(r=>r.category!=='memory')]:candidates).slice(0,budget.candidates);
   context.contextBudget={tier:budget.tier,policy:1,initialChars,retainedChars,targetChars:budget.contextChars,softLimitExceeded:retainedChars>budget.contextChars,candidates:context.experienceCandidates.length};
