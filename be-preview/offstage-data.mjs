@@ -43,3 +43,26 @@ export function offstageSchedule(life,instant,zone){
  }
  return {date:today?.day??'',time:today?.time??'',zone:zone??null,rows:rows.sort((a,b)=>(a.kind==='activity'?-1:0)-(b.kind==='activity'?-1:0)||(Date.parse(a.at)||Infinity)-(Date.parse(b.at)||Infinity))};
 }
+
+// Director instructions are private authoring metadata, never character memories.
+export const directorModes=Object.freeze({possibility:'引入可能',event:'指定事件',outcome:'指定走向'});
+export function directorEntry(input,{id,time}={}){
+ const text=typeof input?.text==='string'?input.text.trim():'',mode=input?.mode;
+ const delay=Number(input?.delay??0);
+ if(!id||!Number.isFinite(Date.parse(time))||!Object.hasOwn(directorModes,mode)||!text||text.length>2000||![0,30,120,1440].includes(delay))throw Error('请填写有效的剧情安排');
+ return {id,mode,text,createdAt:time,dueAt:new Date(Date.parse(time)+delay*60000).toISOString(),...(typeof input.anchor==='string'&&input.anchor?{anchor:input.anchor.slice(0,100)}:{})};
+}
+export function directorRecords(entries,articles){
+ const applied=new Map();
+ for(const a of articles??[])if(a.director?.id&&['applied','declined'].includes(a.director.status)&&!applied.has(a.director.id))applied.set(a.director.id,a);
+ return (Array.isArray(entries)?entries:[]).map(e=>{const a=applied.get(e.id);return {...e,status:a?a.director.status:e.cancelledAt?'cancelled':'pending',...(a?{articleId:a.id, resolvedAt:a.time}:{})}});
+}
+export function dueDirector(rows,instant){
+ const now=Date.parse(instant);
+ return rows.filter(r=>r.status==='pending'&&Date.parse(r.dueAt)<=now).sort((a,b)=>Date.parse(a.dueAt)-Date.parse(b.dueAt)||Date.parse(a.createdAt)-Date.parse(b.createdAt))[0]??null;
+}
+export function directorResolution(article,entry){
+ const d=article?.director,body=String(article?.body??''),evidence=typeof d?.evidence==='string'?d.evidence.trim():'';
+ if(!entry||d?.id!==entry.id||!['applied','declined'].includes(d.status)||d.status==='declined'&&entry.mode!=='possibility'||evidence.length<4||evidence.length>500||!body.includes(evidence))return null;
+ return {id:entry.id,status:d.status,evidence};
+}

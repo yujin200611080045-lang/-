@@ -35,7 +35,7 @@ html[data-be-tone="white"] #shell .beOffstageApp{--os-paper:#f6f5f0;--os-ink:#29
 #shell .beOffstageStory p{margin:0 0 13px;font-size:14px;line-height:1.9;color:var(--os-muted);font-weight:400;overflow-wrap:anywhere}
 #shell .beOffstageReadLink{font-size:11px;color:var(--os-ink);white-space:nowrap}
 #shell .beOffstageEmpty{color:var(--os-muted);font-size:13px;line-height:1.9;padding:24px 0}
-#shell .beOffstageNav{flex:none;display:flex;justify-content:center;gap:75px;align-items:center;border-top:1px solid var(--os-line);padding:9px 24px calc(max(12px,var(--be-page-safe-bottom,0px)) + 4px);background:var(--os-paper)}
+#shell .beOffstageNav{flex:none;display:flex;justify-content:center;gap:clamp(30px,14vw,75px);align-items:center;border-top:1px solid var(--os-line);padding:9px 24px calc(max(12px,var(--be-page-safe-bottom,0px)) + 4px);background:var(--os-paper)}
 #shell .beOffstageApp .beOffstageNavItem{width:auto;min-width:48px;padding:7px 0 5px;background:none;border:0;border-radius:0;color:var(--os-muted);font-size:13px;letter-spacing:.10em}
 #shell .beOffstageApp .beOffstageNavItem[aria-current="page"]{color:var(--os-ink);font-weight:600}
 #shell .beOffstageNavItem[aria-current="page"]:after{content:"";display:block;height:1px;background:var(--os-ink);width:14px;margin:6px auto 0}
@@ -50,3 +50,15 @@ html[data-be-tone="white"] #shell .beOffstageApp{--os-paper:#f6f5f0;--os-ink:#29
 #shell .beOffstageThread{font-size:12px;color:var(--os-muted);margin:0 0 30px;padding-bottom:22px;border-bottom:1px solid var(--os-line)}
 #shell .beOffstageProse{white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px;line-height:2.1;letter-spacing:.035em;margin:20px 0 30px;text-align:left;font-weight:400}
 #shell .beOffstageEnd{font-size:16px;color:var(--os-muted);text-align:center;margin:30px 0}
+
+#shell .beOffstageDirector{display:grid;gap:14px;padding-bottom:28px;margin-bottom:26px;border-bottom:1px solid var(--os-line)}
+#shell .beOffstageDirectorTitle{font-size:23px;font-weight:400;line-height:1.55;margin:0 0 4px}
+#shell .beOffstageDirectorModes{display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--os-line)}
+#shell .beOffstageDirector p{margin:0}
+#shell .beOffstageDirector textarea{display:block;width:100%;resize:vertical;min-height:150px;max-height:340px;background:transparent;color:var(--os-ink);font:16px/1.8 inherit;font-family:inherit;font-size:16px;line-height:1.8;padding:12px;border:1px solid var(--os-line);border-radius:0;outline:none}
+#shell .beOffstageDirector textarea:focus{border-color:var(--os-muted)}
+#shell .beOffstageDirectorTiming,#shell .beOffstageAnchor{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--os-muted)}
+#shell .beOffstageDirective{padding:16px 0;border-bottom:1px solid var(--os-line)}
+#shell .beOffstageDirective p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8;margin:10px 0}
+#shell .beOffstageDirectorActions{display:flex;gap:22px;justify-content:flex-end}
+#shell .beOffstageReading>.beOffstageOutline{display:block;margin:26px 0 0 auto}
