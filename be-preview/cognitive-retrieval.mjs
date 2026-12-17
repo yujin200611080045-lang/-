@@ -37,13 +37,20 @@ export function prepareRetrieval(query){
   return {row,index,score:Math.min(lexical,12)*2+shared.length*3,lexical,topics:shared,match:lexical?'wording':shared.length?'topic':'candidate'};
  };
 }
-export function rankCognitiveRecords(rows,query,contentFor,max=Infinity,{includeUnmatched=false}={}){
- const score=prepareRetrieval(query),ranked=[];
+export function rankCognitiveRecords(rows,query,contentFor,max=Infinity,{includeUnmatched=false,contextQuery=''}={}){
+ const score=prepareRetrieval(query),secondary=contextQuery?prepareRetrieval(contextQuery):null,ranked=[];
  rows.forEach((row,index)=>{
-  const result=score(row,index,contentFor(row));
+  const content=contentFor(row),result=score(row,index,content);
+  if(secondary){
+   const cue=secondary(row,index,content);
+   const support=cue.lexical>=2||cue.lexical>=1&&cue.topics.length?Math.min(6,cue.score/2):0;
+   result.primaryScore=result.score;
+   if(!result.score&&support){result.match='context';result.topics=cue.topics;}
+   result.score+=support;
+  }
   if(includeUnmatched||result.score>0)ranked.push(result);
  });
- return ranked.sort((a,b)=>b.score-a.score||b.index-a.index).slice(0,max);
+ return ranked.sort((a,b)=>(secondary?Number(b.primaryScore>0)-Number(a.primaryScore>0):0)||b.score-a.score||b.index-a.index).slice(0,max);
 }
 
 // Runtime-only inverted index. Candidate keys are deliberately a superset:
