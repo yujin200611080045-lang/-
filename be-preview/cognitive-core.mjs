@@ -1,4 +1,4 @@
-import {offstageTags,validOffstageKind,offstageLifeUpdate} from './offstage-data.mjs?v=1';
+import {offstageTags,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=2';
 import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=4';
 import {emptyNetwork,networkContext,mergeRoleSocialNetwork,networkRule,networkSeedRule,normalizeNetworkOps,parseNetworkOps,evolveNetwork,networkWithLife} from './cognitive-social-network.mjs?v=5';
 import {relationshipPhases,relationshipDirections,relationshipDevelopmentRule,parseRelationshipDevelopment,developmentContext} from './cognitive-relationship-development.mjs?v=1';
@@ -1093,15 +1093,33 @@ export const CognitiveCore={
   const branch=StateStore.read(hub,scope),live=new Set(branch.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
   return branch.events.filter(e=>e.source==='offstage'&&e.offstage&&live.has(e.id)).map(e=>({id:e.id,time:e.time,...e.offstage})).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
  },
- recordOffstage(hub,scope,{id,time,article}){
+ directorRecords(hub,scope){
+  const branch=StateStore.read(hub,scope);return directorRecords(branch.directorEntries,this.offstageArticles(hub,scope));
+ },
+ addDirectorEntry(hub,scope,input,{id,time}){
+  const branch=StateStore.read(hub,scope);if(!branch.enabled)throw Error('请先开启角色认知中枢');
+  const rows=branch.directorEntries??[];if(rows.some(e=>e.id===id))return hub;
+  if(input.anchor&&!this.offstageArticles(hub,scope).some(a=>a.id===input.anchor))throw Error('关联篇章已不存在');
+  return StateStore.write(hub,scope,{...branch,directorEntries:[...rows,directorEntry(input,{id,time})]});
+ },
+ cancelDirectorEntry(hub,scope,id,time){
+  const branch=StateStore.read(hub,scope),entry=this.directorRecords(hub,scope).find(e=>e.id===id);
+  if(!entry||entry.status!=='pending'||!Number.isFinite(Date.parse(time)))return hub;
+  return StateStore.write(hub,scope,{...branch,directorEntries:branch.directorEntries.map(e=>e.id===id?{...e,cancelledAt:time}:e)});
+ },
+ recordOffstage(hub,scope,{id,time,article,directorId=null}){
   const branch=StateStore.read(hub,scope);
   if(!branch.enabled||!text(id,100)||!Number.isFinite(Date.parse(time))||branch.events.some(e=>e.id===id)||!object(article))return hub;
   const title=text(article.title,80),body=text(article.body,16000),summary=text(article.summary,220),thread=text(article.thread,48),reason=text(article.reason,180);
   if(!title||body.length<180||!summary||!thread||!reason||!validOffstageKind(article))throw Error('幕外文章不完整');
   const known=new Set((branch.state.personalLife?.social?.people??[]).map(p=>p.id));
   const social=(Array.isArray(article.social)?article.social:[]).filter(op=>object(op)&&typeof op.evidence==='string'&&op.evidence.trim().length>=4&&body.includes(op.evidence.trim())&&(op.action==='meet'&&typeof op.name==='string'&&body.includes(op.name.trim())||op.action==='interact'&&known.has(op.id)));
+  const entry=directorId?dueDirector(this.directorRecords(hub,scope),time):null;
+  if(directorId&&entry?.id!==directorId)return hub;
+  const director=directorResolution(article,entry);
+  if(article.director&&!director)return hub;
   const tags=offstageTags(article),lifeUpdate=normalizeLifeUpdate({...offstageLifeUpdate(article,body),personalEvent:summary,social});
-  const event={id,time,source:'offstage',evolutionVersion:branch.settings.evolutionVersion,participants:[scope.roleId],branchId:scope.branchId,observed:[{actor:'role',text:summary}],messageIds:[],closed:true,visibility:'role-fiction',lifeUpdate,offstage:{title,body,summary,thread,kind:tags[0]??article.kind,...(tags.length?{tags}:{}),reason},audit:{parse:'ok',commit:'applied',apiCalls:1}};
+  const event={id,time,source:'offstage',evolutionVersion:branch.settings.evolutionVersion,participants:[scope.roleId],branchId:scope.branchId,observed:[{actor:'role',text:summary}],messageIds:[],closed:true,visibility:'role-fiction',lifeUpdate,offstage:{title,body,summary,thread,kind:tags[0]??article.kind,...(tags.length?{tags}:{}),reason,...(director?{director}:{})},audit:{parse:'ok',commit:'applied',apiCalls:1}};
   const events=EventStore.append(branch,event),state=updateState(branch.state,event),version=branch.version+1;
   return StateStore.write(hub,scope,{...branch,events,state,version,history:[...branch.history,{eventId:id,version,applied:true,chatIndex:null,replyId:null,...checkpointFor(branch,state)}]});
  },

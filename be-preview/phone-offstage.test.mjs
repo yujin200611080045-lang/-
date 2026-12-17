@@ -42,3 +42,29 @@ test('schedule shows actual plans and overdue activities without inventing compl
  assert.equal(rows[0].status,'待确认');assert.equal(rows[1].time,'11:00');assert.equal(rows[1].status,'计划');
  assert.deepEqual(offstageSchedule({},time,'UTC').rows,[]);
 });
+
+test('director arrangements are private pending metadata until a supported article is saved',()=>{
+ const h=core.enable(null,scope,true);
+ const pending=core.addDirectorEntry(h,scope,{mode:'event',text:'遇见小提琴手',delay:0},{id:'d1',time});
+ assert.equal(core.directorRecords(pending,scope)[0].status,'pending');
+ assert.deepEqual(core.view(pending,scope).state.personalLife,core.view(h,scope).state.personalLife);
+ assert.deepEqual(core.directorRecords(pending,{...scope,maskId:'other'}),[]);
+ const bad={...article,director:{id:'d1',status:'declined',evidence:'遇到了小提琴手林岚'}};
+ assert.equal(core.recordOffstage(pending,scope,{id:'bad',time,article:bad,directorId:'d1'}),pending);
+ const good={...article,director:{id:'d1',status:'applied',evidence:'遇到了小提琴手林岚'}};
+ const next=core.recordOffstage(pending,scope,{id:'realized',time,article:good,directorId:'d1'});
+ assert.equal(core.directorRecords(next,scope)[0].status,'applied');assert.equal(core.directorRecords(next,scope)[0].articleId,'realized');
+ assert.equal(core.recordOffstage(next,scope,{id:'duplicate',time,article:good,directorId:'d1'}),next);
+ assert.equal(core.cancelDirectorEntry(next,scope,'d1',time),next);
+});
+test('scheduled and cancelled directives cannot be realized early or after cancellation',()=>{
+ const h=core.enable(null,scope,true);
+ const pending=core.addDirectorEntry(h,scope,{mode:'possibility',text:'认识一位新朋友',delay:30},{id:'d2',time});
+ const a={...article,director:{id:'d2',status:'declined',evidence:'遇到了小提琴手林岚'}};
+ assert.equal(core.recordOffstage(pending,scope,{id:'early',time,article:a,directorId:'d2'}),pending);
+ const cancelled=core.cancelDirectorEntry(pending,scope,'d2',time);
+ assert.equal(core.directorRecords(cancelled,scope)[0].status,'cancelled');
+ assert.equal(core.recordOffstage(cancelled,scope,{id:'late',time:'2026-12-17T09:00:00Z',article:a,directorId:'d2'}),cancelled);
+ assert.match(offstageMessages({director:{id:'d2'}})[0].content,/不是已发生的经历/);
+ assert.doesNotMatch(offstageMessages({})[0].content,/当前待演绎的导演安排/);
+});
