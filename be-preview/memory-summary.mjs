@@ -109,10 +109,14 @@ export function hybridHistory(w,query,profile,core,modelHistory,scope,{includeSu
  const pending=w.history.slice(w.completedEnd).some(r=>r.role==='user')?1:0;
  const start=w.starts[Math.max(0,w.starts.length-Math.max(0,selection.stats.retainedGroups-pending))]??w.completedEnd;
  const recentStart=Math.max(w.cutoff,start);
- const old=[];
+ const old=[],exactQuote=/原话|原文|逐字|一字不差|具体说了什么|怎么说的|exact words|verbatim|quote/i.test(String(query??''));
+ let archiveIndex=0;
  if(query.trim())for(let i=0;i<w.starts.length&&w.starts[i]<recentStart;i++){
   const a=w.starts[i],b=w.starts[i+1]??w.completedEnd;
   if(b>recentStart)break;
+  while(archiveIndex<w.summaries.length&&w.summaries[archiveIndex].end<=a)archiveIndex++;
+  const covered=w.summaries[archiveIndex];
+  if(!includeSummaries&&!exactQuote&&covered&&covered.start<=a&&covered.end>=b)continue;
   const rows=w.history.slice(a,b);
   old.push({start:a,end:b,text:rows.map(r=>String(r.content??'')).join('\n'),rows});
  }
