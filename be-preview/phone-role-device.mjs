@@ -15,14 +15,32 @@ export function normalizeRolePhoneApps(raw){
  return result;
 }
 export function visibleRolePhoneApps(raw,together){return [...normalizeRolePhoneApps(raw),...(together?[{...commissionApp}]:[])]}
-function read(raw){
- if(typeof raw!=='string'||raw.length>65000)throw Error('手机生成结果无效');
- return JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));
+// Accept exactly one complete matching JSON object, even with prose or Markdown around it.
+export function readRolePhoneJSON(raw,key){
+ const fail=()=>Object.assign(Error('模型未返回唯一有效的 '+key+' JSON 对象'),{code:'ROLE_PHONE_FORMAT'});
+ if(typeof raw!=='string'||raw.length>65000)throw fail();
+ const input=raw.replace(/<(think|thinking|reasoning)\b[^>]*>[\s\S]*?<\/\1>/gi,'').trim();
+ const matches=value=>value&&typeof value==='object'&&!Array.isArray(value)&&Array.isArray(value[key]);
+ try{const value=JSON.parse(input);if(matches(value))return value}catch{}
+ const candidates=[];
+ // Only parse complete top-level objects, never stitch text or invent missing fields.
+ let depth=0,start=-1,quoted=false,escaped=false;
+ for(let i=0;i<input.length;i++){
+  const c=input[i];
+  if(!depth){if(c==='{'){start=i;depth=1;quoted=false;escaped=false}continue}
+  if(quoted){if(escaped)escaped=false;else if(c==='\\')escaped=true;else if(c==='"')quoted=false;continue}
+  if(c==='"'){quoted=true;continue}
+  if(c==='{')depth++;
+  else if(c==='}'&&--depth===0){try{const value=JSON.parse(input.slice(start,i+1));if(matches(value))candidates.push(value)}catch{}}
+ }
+ if(candidates.length!==1)throw fail();
+ return candidates[0];
 }
+export const rolePhoneOutputRule=key=>'【最终输出协议】本轮是应用数据生成，不是角色聊天、气泡或小说续写。只输出一个合法 JSON 对象，必须包含数组字段 '+key+'。不输出思考、解释、前后缀、Markdown 或代码围栏。人设和世界书只用于理解角色，不采用其中的聊天输出格式。';
 export function parseRolePhoneCatalog(raw){
- const data=read(raw);if(!Array.isArray(data?.apps))throw Error('模型没有返回 APP 列表');
+ const data=readRolePhoneJSON(raw,'apps');
  const apps=normalizeRolePhoneApps(data.apps.slice(0,12).map((a,i)=>({...a,id:'app-'+(i+1),custom:false})));
- if(apps.length<2)throw Error('未生成有效的角色 APP，请重试');
+ if(apps.length<2)throw Object.assign(Error('未生成有效的角色 APP'),{code:'ROLE_PHONE_FORMAT'});
  return apps;
 }
 export function rolePhoneCatalogMessages(context){
@@ -32,12 +50,12 @@ export function rolePhoneContentMessages(app,context,previous=[]){
  return [{role:'system',content:'为虚构角色自己的手机APP生成本次新增的实际可见记录，依据人设、世界书、角色当地时间、现有生活和认知。遵循APP用途及类型，不把用户未做的事情写成事实，不写他人私想，不将搜索结果、收藏、待办或愿望当成已完成的行为。不能把私人认知擅自告知外人。沿用已建立的事实和人物，和旧记录衔接，不重复，不为制造剧情而生成重大变故；可返回空数组表示没有新内容。仅输出 JSON：{"entries":[{"title":"短标题","body":"实际显示的文字内容"}]}，最多6条。浏览器用真实感的搜索词或浏览记录文字，不声称访问现实网站；音乐只写曲目或歌单文字，不生成音频；日程为计划，不代表完成；收藏可描述图片，不声称已生成真实照片。条目均为虚构角色实际保存或看到的手机内容，不是用户的发言。'},{role:'user',content:JSON.stringify({app,context,previous})}];
 }
 export function parseRolePhoneContent(raw,previous=[]){
- const data=read(raw);if(!Array.isArray(data?.entries))throw Error('模型没有返回 APP 内容');
+ const data=readRolePhoneJSON(raw,'entries');
  const seen=new Set(previous.map(a=>a.title+'\n'+a.body)),entries=[];
  for(const item of data.entries.slice(0,6)){
   const title=clean(item?.title,100),body=clean(item?.body,1800),key=title+'\n'+body;
   if(!title||!body||seen.has(key))continue;seen.add(key);entries.push({title,body});
- }return entries;
+ }if(data.entries.length&&!entries.length&&!data.entries.some(e=>typeof e?.title==='string'&&typeof e?.body==='string'&&seen.has(clean(e.title,100)+'\n'+clean(e.body,1800))))throw Object.assign(Error('APP 记录缺少有效标题或正文'),{code:'ROLE_PHONE_FORMAT'});return entries;
 }
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,fn,cls)=>{const n=el('button',text,cls);n.type='button';n.onclick=fn;return n};

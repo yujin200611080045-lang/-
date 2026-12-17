@@ -27,7 +27,7 @@ import * as socialCognition from './phone-social-cognition.mjs?v=3';
 import {startSocialNotices} from './phone-social-notices.mjs?v=3';
 import * as offline from './phone-offline.mjs?v=37';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
-import {applyPageLayout} from './phone-page-layout.mjs?v=4';
+import {applyPageLayout} from './phone-page-layout.mjs?v=5';
 import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=24';
 import * as roleLife from './role-life.mjs?v=3';
 
@@ -51,7 +51,7 @@ import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, reques
 import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=11';
 
 import * as offstage from './phone-offstage.mjs?v=16';
-import * as rolePhone from './phone-role-device.mjs?v=1';
+import * as rolePhone from './phone-role-device.mjs?v=2';
 window.__beRolePhone=rolePhone;
 import * as loveCommission from './phone-love-commission.mjs?v=1';
 import * as linkedAccounts from './phone-linked-accounts.mjs?v=2';

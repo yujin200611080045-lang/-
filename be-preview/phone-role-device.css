@@ -1,6 +1,7 @@
-#shell .beRolePhone{height:100%;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;color:inherit;background:var(--be-page-bg,transparent)}
-#shell .beRolePhoneTop{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(var(--be-page-safe-top,44px) + 8px) 18px 12px;flex:none;font-size:13px}
-#shell .beRolePhoneBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:22px 22px calc(24px + env(safe-area-inset-bottom,0px));width:100%;max-width:650px;align-self:center}
+#shell:has(>.beRolePhone){padding:0;overflow:hidden}
+#shell .beRolePhone{position:absolute;inset:0;width:100%;max-width:none;height:100%;margin:0;padding:0;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;color:inherit;background:var(--be-page-bg,transparent)}
+#shell .beRolePhoneTop{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(max(var(--be-safe-top,0px),env(safe-area-inset-top,0px)) + 8px) max(16px,var(--be-safe-right,0px)) 12px max(16px,var(--be-safe-left,0px));flex:none;font-size:13px}
+#shell .beRolePhoneBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:14px max(16px,var(--be-safe-right,0px)) calc(24px + max(var(--be-safe-bottom,0px),env(safe-area-inset-bottom,0px))) max(16px,var(--be-safe-left,0px));width:100%;max-width:650px;align-self:center}
 #shell .beRolePhone h1{font-size:29px;font-weight:400;line-height:1.4;margin:6px 0 20px}
 #shell .beRolePhone button{margin:0;color:inherit;box-shadow:none;font:inherit;min-width:0}
 #shell .beRolePhoneBack,#shell .beRolePhoneAction{background:var(--be-page-wash,#8881);border:0;border-radius:12px;padding:10px 14px;width:auto;font-size:13px}
