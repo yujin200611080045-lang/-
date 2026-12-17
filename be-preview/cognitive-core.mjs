@@ -10,14 +10,14 @@ import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
 import {roleFoundationMessages,readRoleFoundation,compactRoleFoundation,putRoleFoundation,scopeDescription,scopedLife} from './cognitive-ownership.mjs?v=8';
 import {parseNeedProfiles,applyNeedProfiles} from './cognitive-needs.mjs?v=2';
-import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=15';
+import {rankMemory,directMemory,memoryCard,relatedMemory,memoryCandidates,memoryMetadata,memorySelection,evolveMemoryRecall,archivedMemory,eventMemoryCandidates,memoryOccurrence,normalizeExperienceCandidates,captureExperiences,replacesExperience,memoryKey,normalizeMemoryUses,verifyMemoryUses} from './cognitive-memory.mjs?v=16';
 import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.mjs?v=5';
-import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=3';
-import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=6';
+import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=5';
+import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=7';
 import {evolveContinuity,motivationContext,recordMotivationIntentions,parseContinuityReflection,applyMotivationFeedback,applyLatentOps,applyLatentPromotions,latentEligibility,latentRows,latentContext,MOTIVATION_HALF_LIFE,LATENT_HALF_LIFE} from './cognitive-continuity.mjs?v=7';
 import {parseInitialization} from './cognitive-initialization.mjs?v=8';
 import {parseBehaviorFeedback,verifiedOfflineBehavior} from './cognitive-behavior.mjs?v=23';
-import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=6';
+import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=7';
 
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const text=(value,max=600)=>typeof value==='string'?value.trim().slice(0,max):'';
@@ -275,8 +275,8 @@ function accumulate(current,rows,eventId,version=2,axis='emotion'){
  },current);
 }
 const remember=(rows,candidate,id,max,kind='subjective')=>candidate?append(rows,{kind,...candidate,eventId:id},max):rows;
-function relevant(rows,query,max){
- return rankCognitiveRecords(rows,query,row=>row.text??'',max).map(r=>r.row);
+function relevant(rows,query,max,contextQuery=''){
+ return rankCognitiveRecords(rows,query,row=>row.text??'',max,{contextQuery}).map(r=>r.row);
 }
 export const Reflection={
  plan(event){return ['fast',...(event.resolves||event.establishedEnd||event.importance>=65?['consolidate']:[]),...(event.importance>=90?['reflect']:[])]},
@@ -288,10 +288,10 @@ const compact=row=>({
 const recent=(rows,count)=>rows.slice(-count).reverse().map(compact);
 // Relevant older self-understanding must not be displaced just because a new entry arrived.
 // Contested/resolved belief-derived self records are not available as settled knowledge.
-export function recallSelfUnderstanding(state,query,max=3){
+export function recallSelfUnderstanding(state,query,max=3,contextQuery=''){
  const active=new Map((state.beliefs??[]).filter(r=>r.status==='active').map(r=>[r.id,r]));
  const rows=(state.self??[]).filter(r=>r.kind!=='unknown'&&(!r.originBeliefId||active.has(r.originBeliefId)));
- const ranked=relevant(rows,query,max),selected=[...new Set([...ranked,...rows.slice().reverse()])].slice(0,max);
+ const ranked=relevant(rows,query,max,contextQuery),selected=[...new Set([...ranked,...rows.slice().reverse()])].slice(0,max);
  return selected.map(r=>({...compact(r),...(r.originBeliefId?{kind:'inference',confidence:active.get(r.originBeliefId)?.confidence}: {})}));
 }
 // Shared model-facing projection, not a new store. Only role-accessible material;
@@ -450,8 +450,20 @@ export function buildRecallCue(query,situations=[],state={}){
  const self=rankCognitiveRecords((state.self??[]).filter(r=>r.kind!=='unknown'&&(!r.originBeliefId||active.has(r.originBeliefId))),q+' '+previous,r=>r.text,1)[0];
  return [received,sent,voice,self?.lexical>=2?text(self.row.text,120):''].filter(Boolean).join('\n').slice(0,580);
 }
+// A strongly matched memory can cue another cognitive module, not establish a fact.
+// No recursive expansion and no unverified inferred memories as search anchors.
+export function roleCognitionCue(query,continuity,recall){
+ if(String(query??'').length>900)return '';
+ const anchor=recall.find(r=>r.match==='wording'&&r.primaryScore>=6&&r.kind!=='unknown'&&r.kind!=='inferred'&&r.kind!=='inference');
+ const excerpt=anchor?text(memoryCard(anchor).text,160):'';
+ return [text(continuity,400),excerpt].filter(Boolean).join('\n');
+}
+export function selectRoleRecords(rows,query,max,contextQuery='',baseline=0){
+ const fixed=rows.slice(0,baseline),rest=rows.slice(baseline);
+ return [...fixed,...new Set([...relevant(rest,query,max,contextQuery),...(baseline?rest:rest.slice().reverse())])].slice(0,max).map(compact);
+}
 export const CognitiveContextBuilder={
- build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations}={}){
+ build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations,liveReply=false}={}){
   const {state}=branch;
   const initialSetting=text(initialRelationship,500),confirmed=state.relationshipSnapshot?.confirmed;
   const currentIdentity=initialRelationship!==undefined&&confirmed?.origin==='seed'?null:confirmed;
@@ -474,10 +486,11 @@ export const CognitiveContextBuilder={
   const ranked=rankMemory(pool,branch,current,query,when,events,memoryIndexScope,cue);
   const budget=budgetProfile?.policy===1&&budgetProfiles[budgetProfile.tier]?{policy:1,tier:budgetProfile.tier,...budgetProfiles[budgetProfile.tier]}:contextBudget(query,situations);
   const recalled=directMemory(ranked,budget.directMemory);
+  const roleCue=liveReply?roleCognitionCue(query,cue,recalled):'';
   // Reuse the existing evidence-linked retrieval, not the retired planning request.
   // Only shared provenance or repeated co-recall is eligible; topical overlap alone
   // is too weak. At most one supplemental memory, removed first under pressure.
-  const associations=relatedMemory(ranked,recalled.slice(0,2),branch,when);
+  const associations=relatedMemory(ranked,recalled.slice(0,2),branch,when,{includeTopicOverlap:!liveReply,excludeIds:recalled.map(r=>r.memoryId)});
   const linked=associations.find(x=>
    ['shared-source','co-recalled'].includes(x.type)&&!recalled.some(r=>(r.consolidatedInto??[]).includes(x.row.eventId)||(x.row.consolidatedInto??[]).includes(r.eventId)));
   const linkedCard=linked?{...memoryCard(linked.row),association:{anchorId:linked.anchorId,type:linked.type,count:linked.count}}:null;
@@ -490,15 +503,15 @@ export const CognitiveContextBuilder={
    recentSituations:situations,
    explicitSignals:(state.explicitSignals??[]).slice(-6).reverse(),
    selfReviews:recallReviews(state.selfReviews??[]),
-   otherProfile:recallOtherProfile(state.otherProfile??[],query),
+   otherProfile:recallOtherProfile(state.otherProfile??[],query,5,roleCue),
    behaviorFeedback:recallBehaviorFeedback(state.behaviorFeedback??[]),
-   behaviorHabits:recallBehaviorHabits(state.behaviorHabits??[],query),
-   personality:{core:state.personality.slice(0,4).map(compact),habits:state.habits.slice(0,3).map(compact),original:text(persona,660)},
+   behaviorHabits:recallBehaviorHabits(state.behaviorHabits??[],query,3,roleCue),
+   personality:{core:liveReply?selectRoleRecords(state.personality,query,4,roleCue,2):state.personality.slice(0,4).map(compact),habits:liveReply?selectRoleRecords(state.habits,query,3,roleCue,1):state.habits.slice(0,3).map(compact),original:text(persona,660)},
    emotion:recent(current.emotion,4),mood:recent(state.mood,4),
-   relationships:{confirmedSetting:text(relationship,660),...(initialSetting?{initialSetting}:{}),...(state.relationshipSnapshot?{current:{feeling:state.relationshipSnapshot.feeling,perceivedStage:state.relationshipSnapshot.perceivedStage,confirmedIdentity:currentIdentity?.stage,identitySource:currentIdentity?.origin,development:developmentContext(state.relationshipSnapshot.development)}}:{}),profile:recent(state.relationshipProfile,4),axes:recent(state.relationships,4)},
-   motivation:motivationContext(current.motivation,state.motivationIntentions),self:recallSelfUnderstanding(state,query,3),
+   relationships:{confirmedSetting:text(relationship,660),...(initialSetting?{initialSetting}:{}),...(state.relationshipSnapshot?{current:{feeling:state.relationshipSnapshot.feeling,perceivedStage:state.relationshipSnapshot.perceivedStage,confirmedIdentity:currentIdentity?.stage,identitySource:currentIdentity?.origin,development:developmentContext(state.relationshipSnapshot.development)}}:{}),profile:liveReply?selectRoleRecords(state.relationshipProfile,query,4,roleCue):recent(state.relationshipProfile,4),axes:recent(state.relationships,4)},
+   motivation:motivationContext(current.motivation,state.motivationIntentions),self:recallSelfUnderstanding(state,query,3,roleCue),
    memory:[...recalled.map(memoryCard),...(linkedCard?[linkedCard]:[])],unresolved:pending.reverse(),
-   beliefs:[...new Map([...relevant(availableBeliefs,query,4),...availableBeliefs.slice(-2).reverse()].map(row=>[row.id,row])).values()].slice(0,5).map(row=>({id:row.id,text:row.text,scope:row.scope,confidence:row.confidence,basis:row.evidence.at(-1)?.basis,status:row.status,kind:row.kind,originLatentId:row.originLatentId})),
+   beliefs:[...new Map([...relevant(availableBeliefs,query,4,roleCue),...availableBeliefs.slice(-2).reverse()].map(row=>[row.id,row])).values()].slice(0,5).map(row=>({id:row.id,text:row.text,scope:row.scope,confidence:row.confidence,basis:row.evidence.at(-1)?.basis,status:row.status,kind:row.kind,originLatentId:row.originLatentId})),
    subconscious:latentContext(current.subconscious),
   };
   const corrections=cognitiveCorrectionContext(branch,query,when,sections);
@@ -510,7 +523,7 @@ export const CognitiveContextBuilder={
   const trimOrder=[sections.behaviorHabits,sections.behaviorFeedback,sections.selfReviews,sections.self,sections.personality.habits,sections.otherProfile,sections.beliefs,sections.relationships.profile,sections.subconscious,sections.memory];
   for(const group of trimOrder)while(group.length>1&&JSON.stringify(context).length>budget.contextChars)group.pop();
   const retainedChars=JSON.stringify(context).length;
-  const candidates=experienceCandidates(state,pool,sections,query,memoryCandidates(ranked,[...recalled,...(linked?[linked.row]:[])].filter(r=>sections.memory.some(x=>x.id===r.memoryId)),branch.version+':'+query,branch,when,associations));
+  const candidates=liveReply?[]:experienceCandidates(state,pool,sections,query,memoryCandidates(ranked,[...recalled,...(linked?[linked.row]:[])].filter(r=>sections.memory.some(x=>x.id===r.memoryId)),branch.version+':'+query,branch,when,associations));
   // Keep memory retrieval ahead of unconfirmed non-memory alternatives when light.
   context.experienceCandidates=(budget.tier==='light'?[...candidates.filter(r=>r.category==='memory'),...candidates.filter(r=>r.category!=='memory')]:candidates).slice(0,budget.candidates);
   context.contextBudget={tier:budget.tier,policy:1,initialChars,retainedChars,targetChars:budget.contextChars,softLimitExceeded:retainedChars>budget.contextChars,candidates:context.experienceCandidates.length};
@@ -1072,7 +1085,7 @@ export const CognitiveCore={
   context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);context.networkSeedAllowed=!(branch.state.socialNetwork?.edges??[]).some(e=>e.kind==='configured');if(foundation.status==='ready')context.roleFoundation=compactRoleFoundation(foundation);
   const aesthetic=scopedLife(hub,scope,when);if(aesthetic)context.aesthetic=aesthetic;
   if(foundation.status==='ready')context.ownership=scopeDescription(scope);
-  context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
+  if(!materials?.liveReply)context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
   return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nphoneSocial 是角色手机内已经保存的第三方虚构消息与亲历交流，按角色自身经历理解，不是玩家看过或说过的内容，不推断玩家知道这些。roleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
