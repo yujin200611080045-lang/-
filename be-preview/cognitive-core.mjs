@@ -1144,8 +1144,8 @@ export const CognitiveCore={
  recordOffstage(hub,scope,{id,time,article,directorId=null}){
   const branch=StateStore.read(hub,scope);
   if(!branch.enabled||!text(id,100)||!Number.isFinite(Date.parse(time))||branch.events.some(e=>e.id===id)||!object(article))return hub;
-  const title=text(article.title,80),body=text(article.body,16000),summary=text(article.summary,220),thread=text(article.thread,48),reason=text(article.reason,180);
-  if(!title||body.length<180||!summary||!thread||!reason||!validOffstageKind(article))throw Error('幕外文章不完整');
+  const title=text(article.title,80),body=text(article.body,48000),summary=text(article.summary,220),thread=text(article.thread,48),reason=text(article.reason,180);
+  if(!title||body.length<100||!summary||!thread||!reason||!validOffstageKind(article))throw Error('幕外文章不完整');
   const known=new Set((branch.state.personalLife?.social?.people??[]).map(p=>p.id));
   const social=(Array.isArray(article.social)?article.social:[]).filter(op=>object(op)&&typeof op.evidence==='string'&&op.evidence.trim().length>=4&&body.includes(op.evidence.trim())&&(op.action==='meet'&&typeof op.name==='string'&&body.includes(op.name.trim())||op.action==='interact'&&known.has(op.id)));
   const entry=directorId?dueDirector(this.directorRecords(hub,scope),time):null;
@@ -1153,7 +1153,7 @@ export const CognitiveCore={
   const director=directorResolution(article,entry);
   if(article.director&&!director)return hub;
   const perception=offstagePerception(article,body),tags=offstageTags(article),lifeUpdate=normalizeLifeUpdate({...offstageLifeUpdate(article,body),personalEvent:summary,social});
-  const event={id,time,source:'offstage',evolutionVersion:branch.settings.evolutionVersion,participants:[scope.roleId],branchId:scope.branchId,observed:[{actor:'role',text:summary},...(perception?[{actor:'role',kind:'offstage-perception',text:perception}]:[])],messageIds:[],closed:true,visibility:'role-fiction',lifeUpdate,offstage:{title,body,summary,thread,...(typeof article.subtitle==='string'&&article.subtitle.trim().length>=8&&article.subtitle.trim().length<=72&&!/[\r\n]/.test(article.subtitle.trim())&&body.includes(article.subtitle.trim())?{subtitle:article.subtitle.trim()}:{}),kind:tags[0]??article.kind,...(tags.length?{tags}:{}),reason,...(perception?{perception,perceptionVersion:1}:{}),...(director?{director}:{})},audit:{parse:'ok',commit:'applied',apiCalls:1}};
+  const event={id,time,source:'offstage',evolutionVersion:branch.settings.evolutionVersion,participants:[scope.roleId],branchId:scope.branchId,observed:[{actor:'role',text:summary},...(perception?[{actor:'role',kind:'offstage-perception',text:perception}]:[])],messageIds:[],closed:true,visibility:'role-fiction',lifeUpdate,offstage:{title,body,summary,thread,...(typeof article.subtitle==='string'&&article.subtitle.trim().length>=8&&article.subtitle.trim().length<=72&&!/[\r\n]/.test(article.subtitle.trim())&&(article.subtitleMode==='original'||body.includes(article.subtitle.trim()))?{subtitle:article.subtitle.trim(),...(article.subtitleMode==='original'?{subtitleMode:'original'}:{})}:{}),kind:tags[0]??article.kind,...(tags.length?{tags}:{}),reason,...(perception?{perception,perceptionVersion:1}:{}),...(director?{director}:{})},audit:{parse:'ok',commit:'applied',apiCalls:1}};
   const events=EventStore.append(branch,event),state=updateState(branch.state,event),version=branch.version+1;
   return StateStore.write(hub,scope,{...branch,events,state,version,history:[...branch.history,{eventId:id,version,applied:true,chatIndex:null,replyId:null,...checkpointFor(branch,state)}]});
  },
