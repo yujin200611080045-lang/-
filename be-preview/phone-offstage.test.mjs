@@ -68,3 +68,21 @@ test('scheduled and cancelled directives cannot be realized early or after cance
  assert.match(offstageMessages({director:{id:'d2'}})[0].content,/不是已发生的经历/);
  assert.doesNotMatch(offstageMessages({})[0].content,/当前待演绎的导演安排/);
 });
+
+test('only evidenced new offstage experiences enter slow reflection, with no user utterance',()=>{
+ const h=core.enable(null,scope,true),quote='他在工作室遇到了小提琴手林岚';
+ const parsed=parseOffstage(JSON.stringify({action:'publish',nextMinutes:60,article:{...article,experience:{evidence:quote}}})).article;
+ assert.equal(parsed.experience.evidence,quote);
+ const bad=parseOffstage(JSON.stringify({action:'publish',nextMinutes:60,article:{...article,experience:{evidence:'不存在的正文'}}})).article;
+ assert.equal(bad.experience,undefined);
+ const old=core.recordOffstage(h,scope,{id:'old',time,article:bad});
+ assert.equal(core.reflectionProgress(old,scope).pending,0);
+ const next=core.recordOffstage(old,scope,{id:'new',time,article:parsed});
+ assert.equal(core.reflectionProgress(next,scope).pending,1);
+ const plan=core.reflectionPlan(next,scope,true);
+ assert.deepEqual(plan.sourceEventIds,['new']);
+ assert.deepEqual(plan.events[0].observed,[{actor:'role',text:quote,kind:'offstage-perception'}]);
+ assert.equal(plan.events[0].offstagePerception.notDialogue,true);
+ assert.equal(core.reflectionProgress(next,{...scope,maskId:'other'}).pending,0);
+ assert.equal(core.recordOffstage(next,scope,{id:'new',time,article:parsed}),next);
+});
