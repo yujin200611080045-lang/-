@@ -729,7 +729,7 @@ export function moveOfflineEntry(entries,id,toId){
 export function offlineCognition(context){
  if(!context||typeof context!=='object')return null;
  const out={};
- for(const key of ['recentSituations','explicitSignals','selfReviews','otherProfile','behaviorFeedback','behaviorHabits','emotion','mood','motivation','self','memory','unresolved','beliefs','subconscious','aesthetic','playerCorrections'])
+ for(const key of ['cognitionUse','personalLife','socialNetwork','phoneSocial','recentSituations','explicitSignals','selfReviews','otherProfile','behaviorFeedback','behaviorHabits','emotion','mood','motivation','self','memory','unresolved','beliefs','subconscious','aesthetic','playerCorrections'])
   if(context[key]!==undefined)out[key]=context[key];
  if(Array.isArray(out.recentSituations))out.recentSituations=out.recentSituations.map(({elapsedMinutes,...row})=>row);
  if(context.roleFoundation?.status==='ready'&&context.roleFoundation.data)out.roleFoundation=context.roleFoundation;
