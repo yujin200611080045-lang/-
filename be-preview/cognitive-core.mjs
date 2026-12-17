@@ -21,7 +21,8 @@ import {parseInitialization} from './cognitive-initialization.mjs?v=8';
 import {parseBehaviorFeedback,verifiedOfflineBehavior} from './cognitive-behavior.mjs?v=24';
 import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=9';
 
-import {developmentRule,parseDevelopmentOps,evolveSelfDevelopment,developmentPlan,recallSelfDevelopment,developmentVerificationRule,parseDevelopmentChecks,applyDevelopmentChecks} from './cognitive-self-development.mjs?v=2';
+import {developmentRule,parseDevelopmentOps,evolveSelfDevelopment,developmentPlan,recallSelfDevelopment,developmentVerificationRule,parseDevelopmentChecks,applyDevelopmentChecks} from './cognitive-self-development.mjs?v=3';
+import {relatedDevelopmentIds} from './cognitive-development-recall.mjs?v=1';
 
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const text=(value,max=600)=>typeof value==='string'?value.trim().slice(0,max):'';
@@ -519,6 +520,7 @@ export const CognitiveContextBuilder={
   const availableBeliefs=beliefs.filter(row=>row.status!=='resolved');
   const life=lifeContext(state.personalLife,when,{query});
   const development=recallSelfDevelopment(state,query,roleCue);
+   const developmentLinks=relatedDevelopmentIds(development,state);
    const sections={
     ...(development.length?{selfDevelopment:development}:{}),
     ...(Object.keys(life).length?{personalLife:life}:{}),
@@ -536,10 +538,27 @@ export const CognitiveContextBuilder={
    beliefs:liveReply?recallLiveBeliefs(availableBeliefs,query,roleCue):[...new Map([...relevant(availableBeliefs,query,4,roleCue),...availableBeliefs.slice(-2).reverse()].map(row=>[row.id,row])).values()].slice(0,5).map(row=>({id:row.id,text:row.text,scope:row.scope,confidence:row.confidence,basis:row.evidence.at(-1)?.basis,status:row.status,kind:row.kind,originLatentId:row.originLatentId})),
    subconscious:latentContext(current.subconscious),
   };
-  const corrections=cognitiveCorrectionContext(branch,query,when,sections,{liveReply});
+  // One-hop retrieval of directly linked, still-active records. Preserve the
+   // strongest independent result and the existing per-module limits.
+   if(developmentLinks.beliefIds.length){
+    const linked=state.beliefs.find(r=>r.id===developmentLinks.beliefIds[0]&&r.status==='active');
+    if(linked&&!sections.beliefs.some(r=>r.id===linked.id)){
+     const last=linked.evidence?.at(-1);
+     sections.beliefs.splice(Math.min(1,sections.beliefs.length),0,{id:linked.id,text:linked.text,scope:linked.scope,confidence:linked.confidence,basis:last?.basis,status:linked.status,kind:linked.kind,retrieval:{match:'development-link'}});
+     if(sections.beliefs.length>5)sections.beliefs.pop();
+    }
+   }
+   if(developmentLinks.habitIds.length){
+    const linked=state.behaviorHabits.find(r=>r.id===developmentLinks.habitIds[0]);
+    if(linked&&!sections.behaviorHabits.some(r=>r.id===linked.id)){
+     sections.behaviorHabits.splice(Math.min(1,sections.behaviorHabits.length),0,{...habitRecallCandidate(linked),retrieval:{match:'development-link'}});
+     if(sections.behaviorHabits.length>3)sections.behaviorHabits.pop();
+    }
+   }
+   const corrections=cognitiveCorrectionContext(branch,query,when,sections,{liveReply});
   if(corrections)sections.playerCorrections=corrections;
   const context={version:branch.version,asOf:when,...(clock?{clock}:{}),dimensionPolicy:1,dimensionRegistry:dimensionRegistry(current),previous:{updatedAt:state.updatedAt,eventId:prior?.eventId??branch.initialization?.id??null},
-   time,cognitionUse:cognitionUseRule+(development.length?' selfDevelopment 中相对稳定的是原始设定之后形成的倾向，在相关处境补充相应旧倾向，不改变身份事实或玩家明确的规则；未稳定的认识不是固定人格，也不是行为命令。':''),modules:Object.keys(sections).filter(key=>Array.isArray(sections[key])?sections[key].length:key==='personalLife'||Object.values(sections[key]).some(value=>value?.length)),...sections};
+   time,cognitionUse:cognitionUseRule+(development.length?' selfDevelopment 中相对稳定的是原始设定之后形成的倾向，在相关处境补充相应旧倾向，不改变身份事实或玩家明确的规则；未稳定的认识不是固定人格，也不是行为命令。检索标记仅说明关联线索，不能据此判断他人的意图；关联信念与习惯也只在本轮实际相关时自然参考。':''),modules:Object.keys(sections).filter(key=>Array.isArray(sections[key])?sections[key].length:key==='personalLife'||Object.values(sections[key]).some(value=>value?.length)),...sections};
   const initialChars=JSON.stringify(context).length;
   // Recent observations, explicit signals, pending events and core axes remain intact.
   const trimOrder=[sections.behaviorHabits,sections.behaviorFeedback,sections.selfReviews,sections.self,sections.personality.habits,sections.otherProfile,sections.beliefs,sections.relationships.profile,sections.subconscious,...(liveReply?[]:[sections.memory])];
