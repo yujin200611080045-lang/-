@@ -62,6 +62,26 @@ export function createOffstage({accountId,pairs,validate,ready,prepare,notify,on
  document.addEventListener('visibilitychange',wake);window.addEventListener('pageshow',wake);
  return {get,toggle,mark,favorite,run,wake,nudge};
 }
+// Project civil-day times onto a real proportional ruler. Unscheduled and other-day rows stay separate.
+export function timelineMinute(value){
+ const m=/^(\d{2}):(\d{2})$/.exec(String(value??''));
+ if(!m)return null;const h=Number(m[1]),min=Number(m[2]);return h<24&&min<60?h*60+min:null;
+}
+export function timelineLayout(rows=[]){
+ const events=[],other=[],lanes=[];
+ for(const r of rows){
+  const [a,b]=String(r.time??'').split('–'),start=timelineMinute(r.start??a),end=timelineMinute(r.end??b);
+  if(start===null||r.sameDay===false){other.push(r);continue}
+  events.push({...r,startMinute:start,endMinute:end!==null&&end>start?end:null});
+ }
+ events.sort((a,b)=>a.startMinute-b.startMinute||(a.endMinute??a.startMinute)-(b.endMinute??b.startMinute));
+ for(const r of events){
+  // Reserve 75 minutes of label width so adjacent short events remain readable.
+  const limit=Math.max(r.startMinute+75,r.endMinute??r.startMinute),i=lanes.findIndex(e=>e<=r.startMinute);
+  r.lane=i<0?lanes.length:i;lanes[r.lane]=limit;
+ }
+ return {events,other,laneCount:Math.max(1,lanes.length)};
+}
 const el=(tag,value,cls)=>{const e=document.createElement(tag);if(value!==undefined&&value!==null)e.textContent=value;if(cls)e.className=cls;return e};
 const btn=(label,fn,cls)=>{const b=el('button',label,cls);b.type='button';b.onclick=fn;return b};
 const date=(t,zone,withDay=true)=>new Date(t).toLocaleString('zh-CN',{...(zone?{timeZone:zone}:{}),...(withDay?{month:'numeric',day:'numeric'}:{}),hour:'2-digit',minute:'2-digit',hour12:false});
@@ -69,7 +89,9 @@ const prettyDay=(t,zone)=>new Date(t).toLocaleDateString('zh-CN',{...(zone?{time
 export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,schedule=()=>({rows:[]}),exit=()=>{},ui={},avatar=()=>null,director={records:()=>[],add:async()=>{},cancel:async()=>{}}}){
  const list=pairs(),selection=getSelection(),p=list.find(x=>x.id===selection.role)??null;
  const header=el('header',null,'beOffstageTop'),scroll=el('div',null,'beOffstageScroll'),nav=el('nav',null,'beOffstageNav');
+ let clockTimer=null;
  const draw=()=>{
+  if(clockTimer!==null){clearTimeout(clockTimer);clockTimer=null}
   const offset=scroll.scrollTop??0;root.replaceChildren();header.replaceChildren();scroll.replaceChildren();nav.replaceChildren();
   header.append(btn('‹ 桌面',exit,'beOffstageTextButton'),el('span','O F F S T A G E','beOffstageWordmark'));
   root.append(header,scroll);
@@ -103,7 +125,8 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
   const settingsButton=btn('设置',()=>{ui.settings=!ui.settings;draw()},'beOffstageTextButton');settingsButton.setAttribute('aria-expanded',String(!!ui.settings));settingsButton.setAttribute('aria-controls','beOffstageDrawer');
   header.replaceChildren(btn('‹ 角色',()=>{ui.settings=false;select(null,null)},'beOffstageTextButton'),el('span','O F F S T A G E','beOffstageWordmark'),settingsButton);
   const intro=el('div',null,'beOffstageIntro');
-  intro.append(el('small',ui.tab==='archive'?'T H E  A R C H I V E':ui.tab==='director'?'T H E  D I R E C T O R':'T H E  L I F E  O U T S I D E','beOffstageKicker'),el('h1',topTitle,'beOffstageTitle'));
+  const introLabel=el('div',null,'beOffstageIntroLabel');
+  introLabel.append(el('small',ui.tab==='archive'?'03 / ARCHIVE':ui.tab==='director'?'02 / DIRECTOR':'01 / OBSERVATION','beOffstageKicker'),el('h1',topTitle,'beOffstageTitle'));intro.append(introLabel);
   const identity=el('div',null,'beOffstageIdentity'),portrait=el('div',null,'beOffstageMiniPortrait'),pic=avatar(p),who=el('div',null,'beOffstageWho');
   if(pic)portrait.append(pic);else portrait.textContent=p.roleName?.slice(0,1)??'?';
   who.append(el('strong',p.roleName??p.label),el('small',timeline.date?timeline.date.replaceAll('-','.')+' · '+(timeline.time??''):'角色生活记录','beOffstageMeta'));
@@ -121,7 +144,7 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
    panel.append(el('small','使用角色文字模型，有实际内容才更新；网页关闭后不能保证继续生成。','beOffstageMeta'));overlay.append(panel);root.append(overlay);
   }
   const renderNav=()=>{
-   for(const [key,label] of [['observe','观测'],['director','导演'],['archive','档案']]){const b=btn(label,()=>{ui.tab=key;ui.category='all';ui.settings=false;draw()},'beOffstageNavItem');b.setAttribute('aria-current',(ui.tab??'observe')===key?'page':'false');nav.append(b)}
+   for(const [key,label] of [['observe','观测'],['director','导演'],['archive','档案']]){const b=btn(label,()=>{ui.tab=key;ui.category='all';ui.settings=false;draw()},'beOffstageNavItem');b.setAttribute('aria-current',(ui.tab??'observe')===key?'page':'false');b.dataset.tab=key;nav.append(b)}
    root.append(nav);scroll.scrollTop=offset;
   };
   if(ui.tab==='director'){
@@ -157,16 +180,43 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
   if(ui.tab!=='archive'){
    const signal=el('div',null,'beOffstageSignal'),status=el('div',null,'beOffstageSignalText');
    status.append(el('small','OBSERVATION','beOffstageKicker'),el('strong',settings.status),el('small',settings.enabled&&settings.next?'下次判断 '+date(settings.next,zone):'生活会依照角色的时间与日程发展。','beOffstageMeta'));
-   const observe=btn('观察一次',async()=>{observe.disabled=true;try{await runtime.run(p,true)}finally{observe.disabled=false}},'beOffstageOutline');signal.append(status,observe);scroll.append(signal);
-   const section=el('section',null,'beOffstageSchedule'),label=el('div',null,'beOffstageSectionHead');
-   label.append(el('h2','今日时间线'),el('small',timeline.zone?'角色当地时间':'记录时间','beOffstageMeta'));section.append(label);
-   if(!timeline.rows?.length)section.append(el('p',timeline.configured?'今天没有固定安排。':'尚未生成基础角色日程，可在日程 App 中生成，或开启幕外后自动建立。','beOffstageMeta'));
-   else{
-    const track=el('div',null,'beOffstageTrack');
-    for(const r of timeline.rows){const node=el('div',null,'beOffstageTrackNode');node.dataset.status=r.status;const detail=el('div',null,'beOffstageTrackDetail');detail.append(el('span',r.title,'beOffstageTrackTitle'),el('small',r.status,'beOffstageTrackStatus'));node.append(el('small',r.time??'未定','beOffstageTrackTime'),el('span',null,'beOffstageTrackDot'),detail);track.append(node)}
-    section.append(track);
+   const observe=btn('观察一次 ↗',async()=>{observe.disabled=true;try{await runtime.run(p,true)}finally{observe.disabled=false}},'beOffstageTextButton');signal.append(status,observe);
+   const section=el('section',null,'beOffstageSchedule'),label=el('div',null,'beOffstageSectionHead'),headingText=el('div',null,'beOffstageTimelineHeading');
+   headingText.append(el('small','THE PASSAGE OF TIME','beOffstageKicker'),el('h2','今日时间线'));
+   const currentClock=el('strong',timeline.time??'--:--','beOffstageClock');
+   label.append(headingText,currentClock);section.append(label);
+   const layout=timelineLayout(timeline.rows),viewport=el('div',null,'beOffstageRulerViewport'),track=el('div',null,'beOffstageRuler');
+   viewport.setAttribute('aria-label','今日24小时日程，左右滑动浏览');viewport.tabIndex=0;
+   const px=72/60,pad=48,width=1440*px+pad*2;
+   track.style.width=width+'px';track.style.height=(76+layout.laneCount*63)+'px';
+   const x=minute=>pad+minute*px;
+   for(let h=0;h<=24;h++){
+    const tick=el('div',null,'beOffstageHour');tick.style.left=x(h*60)+'px';
+    tick.append(el('span',String(h).padStart(2,'0')+':00'));track.append(tick);
    }
-   scroll.append(section);
+   const axis=el('div',null,'beOffstageRulerAxis');axis.style.left=pad+'px';axis.style.width=(1440*px)+'px';track.append(axis);
+   const eventNodes=new Map();
+   for(const r of layout.events){
+    const node=el('div',null,'beOffstageRulerEvent');node.dataset.status=r.status;node.dataset.kind=r.kind??'';
+    node.style.left=x(r.startMinute)+'px';node.style.top=(70+r.lane*63)+'px';
+    const duration=r.endMinute===null?0:r.endMinute-r.startMinute;
+    node.style.width=Math.min(Math.max(85,duration*px),width-x(r.startMinute)-3)+'px';
+    const bar=el('div',null,'beOffstageEventBar');bar.style.width=(duration?duration*px:5)+'px';node.append(bar,el('strong',r.title),el('small',r.time+' · '+r.status));
+    node.title=r.title+' / '+r.time+' / '+r.status;eventNodes.set(r.id,node);track.append(node);
+   }
+   const marker=el('div',null,'beOffstageNow'),markerLabel=el('span',null,'beOffstageNowLabel');marker.append(markerLabel);track.append(marker);viewport.append(track);
+   const placeNow=value=>{const m=timelineMinute(value);marker.hidden=m===null;if(m!==null){marker.style.left=x(m)+'px';markerLabel.textContent='NOW '+value}currentClock.textContent=value||'--:--'};
+   placeNow(timeline.time);
+   const centerNow=()=>{const m=timelineMinute(timeline.time);if(m!==null)viewport.scrollLeft=Math.max(0,x(m)-viewport.clientWidth*.4)};
+   const tools=el('div',null,'beOffstageRulerTools');tools.append(el('small',(timeline.zone?'角色当地时间':'记录时间')+' · 左右滑动','beOffstageMeta'),btn('回到现在 ↗',()=>{const t=schedule(p);const m=timelineMinute(t.time);if(m!==null)viewport.scrollLeft=Math.max(0,x(m)-viewport.clientWidth*.4)},'beOffstageTextButton'));
+   section.append(viewport,tools);
+   if(!layout.events.length)section.append(el('p',timeline.configured?'今日暂无定时安排。':'尚未生成基础角色日程，可在日程 App 中生成，或开启幕外后自动建立。','beOffstageMeta'));
+   if(layout.other.length){const other=el('div',null,'beOffstageUnscheduled');other.append(el('small','其他安排','beOffstageKicker'));for(const r of layout.other){const line=el('div');line.append(el('span',r.title),el('small',(r.time??'未定')+' · '+r.status,'beOffstageMeta'));other.append(line)}section.append(other)}
+   scroll.append(section,signal);
+   const key=p.id+'@'+timeline.date,positions=ui.rulerPositions??(ui.rulerPositions={});
+   requestAnimationFrame(()=>{if(!viewport.isConnected)return;if(Number.isFinite(positions[key]))viewport.scrollLeft=positions[key];else centerNow();viewport.onscroll=()=>{positions[key]=viewport.scrollLeft}});
+   const tickNow=()=>{if(!root.isConnected||!viewport.isConnected)return;const t=schedule(p);if(t.date!==timeline.date){draw();return}placeNow(t.time);for(const r of t.rows??[]){const n=eventNodes.get(r.id);if(n){n.dataset.status=r.status;n.lastElementChild.textContent=r.time+' · '+r.status;n.title=r.title+' / '+r.time+' / '+r.status}}if(who.lastElementChild)who.lastElementChild.textContent=t.date.replaceAll('-','.')+' · '+t.time;clockTimer=setTimeout(tickNow,15000)};
+   clockTimer=setTimeout(tickNow,15000);
    const heading=el('div',null,'beOffstageSectionHead');heading.append(el('h2','生活篇章'),el('small',rows.filter(a=>!settings.readIds.includes(a.id)).length+' 篇未读','beOffstageMeta'));scroll.append(heading);
   }else{
    const search=el('input');search.type='search';search.placeholder='搜索篇章、故事线或正文';search.value=ui.query??'';search.setAttribute('aria-label','搜索幕外篇章');
@@ -193,7 +243,7 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,s
     meta.append(el('small',date(a.time,zone,false),'beOffstageMeta'),el('small',offstageLabels(a).join(' / '),'beOffstageMeta'));
     const excerpt=String(a.body??'').replace(/\s+/g,' ').slice(0,118);
     const foot=el('div',null,'beOffstageStoryMeta');foot.append(el('small',a.thread??'','beOffstageMeta'),el('span',settings.readIds.includes(a.id)?'阅读全文 ↗':'未读 · 阅读 ↗','beOffstageReadLink'));
-    if(!archive&&index===0)card.append(el('small','LATEST CHAPTER','beOffstageKicker'));card.append(meta,el('strong',a.title),el('p',excerpt+(String(a.body??'').length>118?'…':'')),foot);content.append(card);
+    if(!archive&&index===0){const mast=el('div',null,'beOffstageChapterMast');mast.append(el('small','LATEST CHAPTER','beOffstageKicker'),el('span',String(rows.length).padStart(2,'0'),'beOffstageChapterNo'));card.append(mast)}card.append(meta,el('strong',a.title),el('p',excerpt+(String(a.body??'').length>118?'…':'')),foot);content.append(card);
    }
   }
   paint();

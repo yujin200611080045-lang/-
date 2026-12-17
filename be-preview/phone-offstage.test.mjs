@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseOffstage,offstageMessages,offstageSchedule} from './phone-offstage.mjs';
+import {parseOffstage,offstageMessages,offstageSchedule,timelineMinute,timelineLayout} from './phone-offstage.mjs';
 import {CognitiveCore as core} from './cognitive-core.mjs';
 const scope={roleId:'r',maskId:'m',branchId:'b'},time='2026-12-17T08:00:00Z';
 const article={title:'一个新的朋友',thread:'工作室',kind:'dramatic',reason:'意外相遇',summary:'我在工作室认识了小提琴手林岚。',body:'他在工作室遇到了小提琴手林岚，交换了姓名。'+'他们谈论音乐，决定下次共同排练。'.repeat(18),social:[{action:'meet',name:'林岚',context:'小提琴手',encounter:'在工作室相识',impression:'专业',evidence:'遇到了小提琴手林岚'}]};
@@ -103,4 +103,19 @@ test('offstage uses ordered system identity layers and a separate live context, 
   assert.match(m.at(-2).content,/当前待演绎的导演安排/);
  }
  assert.match(core.roleIdentityMaterial({name:'角色'}),/当前回复身份/);
+});
+
+test('timeline uses exact minute positions, collision lanes, and keeps non-today or undated events separate',()=>{
+ assert.equal(timelineMinute('08:18'),498);
+ assert.equal(timelineMinute('00:00'),0);
+ assert.equal(timelineMinute('23:59'),1439);
+ assert.equal(timelineMinute('24:00'),null);
+ assert.equal(timelineMinute('12-18 09:00'),null);
+ const a=timelineLayout([
+  {id:'a',time:'08:00–09:00'},{id:'b',time:'08:30–09:30'},{id:'c',time:'11:00'},
+  {id:'d',time:'未定'},{id:'e',time:'12-18 09:00'},{id:'f',time:'09:00',sameDay:false}]);
+ assert.deepEqual(a.events.map(r=>[r.id,r.startMinute,r.endMinute,r.lane]),[['a',480,540,0],['b',510,570,1],['c',660,null,0]]);
+ assert.equal(a.laneCount,2);
+ assert.equal(a.other.length,3);
+ assert.equal(timelineLayout([]).laneCount,1);
 });

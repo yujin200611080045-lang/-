@@ -50,7 +50,7 @@ import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, reques
 
 import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=10';
 
-import * as offstage from './phone-offstage.mjs?v=7';
+import * as offstage from './phone-offstage.mjs?v=8';
 import * as loveCommission from './phone-love-commission.mjs?v=1';
 import * as linkedAccounts from './phone-linked-accounts.mjs?v=2';
 window.__beLinkedAccounts=linkedAccounts;
