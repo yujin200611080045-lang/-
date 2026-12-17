@@ -36,7 +36,7 @@ export function normalizeRolePhoneApps(raw){
   if(a.custom===true){if(!description||byName.has(name))continue;add({id,name,kind:Object.hasOwn(definitions,a.kind)?a.kind:'other',description,custom:true},id,a.legacyIds??[]);continue}
   const {kind,brand}=classify(name,a.kind);
   if(kind==='groups'){add(groupApp,id,a.legacyIds??[]);continue}
-  if(kind==='messages'){add(messageApp,id,a.legacyIds??[]);continue}
+  if(kind==='messages'){add(messageApp,id,a.legacyIds??[]);if(id!=='messages')add(groupApp,id,a.legacyIds??[]);continue}
   const canonical=brand?{id:'app-brand-'+Object.keys(realApps).indexOf(brand),name:brand,kind,description:definitions[kind]?.[1]??'聊天记录'}:builtin(kind);
   add(canonical,id,a.legacyIds??[]);
  }
@@ -88,7 +88,7 @@ export function parseRolePhoneCatalog(raw){
   const fields=[...new Set(data.apps.slice(0,5).flatMap(a=>a&&typeof a==='object'&&!Array.isArray(a)?Object.keys(a):[]))].slice(0,12).join('、');
   throw Object.assign(Error('模型返回 '+data.apps.length+' 项，但没有可用的 APP 名称'+(fields?'（字段：'+fields+'）':'')),{code:'ROLE_PHONE_FORMAT'});
  }
- return apps;
+ return apps.map(({legacyIds,...app})=>app);
 }
 export function mergeRolePhoneCatalog(existing,generated){return normalizeRolePhoneApps([...(existing??[]),...(generated??[])])}
 export function rolePhoneCatalogMessages(context){
@@ -139,7 +139,7 @@ export function mountRolePhone(root,{roles,selected,apps,app,entries=[],busy=fal
   return;
  }else{
   body.append(el('h1',app.name),el('p',app.description,'beRolePhoneMeta'));
-  const action=button(busy?'正在生成…':'生成新内容',generate,'beRolePhoneAction');action.disabled=busy;body.append(action);
+  const action=button(busy?'正在生成…':app.kind==='messages'?'生成新消息':'生成新内容',generate,'beRolePhoneAction');action.disabled=busy;body.append(action);
   if(app.custom)body.append(button('移除此 APP',remove,'beRolePhoneBack'));
   if(app.kind==='messages'||app.kind==='commission')renderSpecial(body,app);
   else{const list=el('div',null,'beRolePhoneRecords');for(const item of entries){const card=el('article',null,'beRolePhoneRecord');card.append(el('small',item.time?new Date(item.time).toLocaleString('zh-CN'):'','beRolePhoneMeta'),el('h2',item.title),el('p',item.body));list.append(card)}body.append(list);if(!entries.length)body.append(el('p','还没有记录，点上方生成。','beRolePhoneMeta'))}
