@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseDevelopmentOps,evolveSelfDevelopment,developmentPlan,recallSelfDevelopment,developmentStage} from './cognitive-self-development.mjs';
+import {CognitiveCore as C,StateStore as S,reflectionMessages,roleCognitionContext} from './cognitive-core.mjs';
+const event=(id,day,quote,source='offstage')=>({id,source,time:new Date(Date.UTC(2026,11,1+day)).toISOString(),observed:[{actor:'role',text:quote}]});
+const plan=(rows,e)=>({developmentPolicy:1,sourceEventIds:[e.id],events:[e],selfDevelopment:developmentPlan({selfDevelopment:rows}),beliefs:[]});
+const proof=e=>({eventId:e.id,quote:e.observed[0].text,kind:'behavior',context:'creation'});
+const apply=(rows,e,op)=>evolveSelfDevelopment(rows,{id:'ref-'+e.id,time:e.time,developmentOps:parseDevelopmentOps([{reason:'新的经历',...op,evidence:[proof(e)]}],plan(rows,e))});
+test('personal interest grows from independent role experiences, without user affirmation',()=>{
+ const a=event('a',0,'我开始拍摄街头照片'),b=event('b',1,'我完成了一组黑白摄影'),c=event('c',3,'我独自去公园拍照'),d=event('d',4,'我发现自己不再喜欢摄影');
+ let rows=apply([],a,{action:'create',category:'interest',topic:'摄影',current:'逐渐喜欢摄影'});
+ assert.equal(rows[0].stage,'exploring');
+ const id=rows[0].id;rows=apply(rows,b,{action:'support',id});assert.equal(rows[0].stage,'forming');
+ rows=apply(rows,c,{action:'support',id});assert.equal(rows[0].stage,'stable');
+ assert.equal(recallSelfDevelopment({selfDevelopment:rows},'晚安')[0].id,id);
+ assert.equal(recallSelfDevelopment({selfDevelopment:[{...rows[0],beliefIds:['belief']}],beliefs:[{id:'belief',status:'contested'}]},'摄影').length,0);
+ rows=apply(rows,d,{action:'challenge',id});assert.equal(rows[0].stage,'contested');assert.equal(recallSelfDevelopment({selfDevelopment:rows},'摄影').length,0);
+ const e=event('e',6,'我开始把摄影当成记录工作而非爱好');
+ rows=apply(rows,e,{action:'revise',id,current:'摄影是记录工作的工具'});assert.equal(rows[0].stage,'exploring');assert.equal(rows[0].evidence.length,1);assert.ok(rows[0].revisions.some(r=>r.stage==='contested'));
+});
+test('reject invented evidence, user-only praise, repeated event and repair-only growth',()=>{
+ const a=event('a',0,'我今天去拍照了'),item={action:'create',category:'interest',topic:'摄影',current:'喜欢摄影',reason:'实际选择',evidence:[proof(a)]};
+ assert.equal(parseDevelopmentOps([{...item,evidence:[{...proof(a),quote:'从未说过'}]}],plan([],a)).length,0);
+ assert.equal(parseDevelopmentOps([item],{...plan([],a),reviewOnly:true}).length,0);
+ assert.equal(parseDevelopmentOps([item],{...plan([],a),events:[{...a,observed:[{actor:'mask',text:a.observed[0].text}]}]}).length,0);
+ const rows=apply([],a,item),id=rows[0].id;
+ assert.equal(parseDevelopmentOps([{action:'support',id,reason:'重复',evidence:[proof(a)]}],plan(rows,a)).length,0);
+ assert.equal(developmentStage('trait',Array.from({length:5},()=>({...proof(a),time:a.time}))), 'exploring');
+ assert.equal(developmentStage('interest',[0,2,4].map((day,i)=>({...proof(a),kind:'expression',time:event('x'+i,day,'自述').time}))), 'emerging');
+ const chat={...a,source:'chat'};
+ assert.equal(parseDevelopmentOps([item],plan([],chat))[0].evidence[0].kind,'expression');
+});
+test('real reflection stores a developmental event, exposes it to context and rewinds it with original evidence',()=>{
+ const scope={roleId:'r',maskId:'m',branchId:'b'},time='2026-12-15T10:00:00Z',later='2026-12-15T10:05:00Z';
+ let hub=C.enable(null,scope,true);
+ const context=C.prepare(hub,scope,'摄影',time,0).context;
+ hub=C.commit(hub,scope,{id:'event',source:'chat',time,chatIndex:0,replyId:'a',messageIds:['u','a'],observed:[{actor:'mask',text:'最近有什么新爱好？'},{actor:'role',text:'我最近对摄影产生了兴趣。'}],audit:{parse:'ok',context}},{appraisal:'我发现自己有了新兴趣',event_update:{importance:40,closed:true}});
+ const p=C.reflectionPlan(hub,scope,true);assert.ok(p);assert.match(reflectionMessages(p)[0].content,/self_development_ops/);
+ hub=C.commitReflection(hub,scope,p,{id:'ref',time:later,raw:JSON.stringify({summary:'新兴趣',belief_ops:[],self_review:{assessment:'insufficient',insight:'尚需继续观察',sourceIds:[]},relationship_delta:[],mood_delta:[],self_development_ops:[{action:'create',category:'interest',topic:'摄影',current:'我最近对摄影产生了兴趣',reason:'新兴趣',evidence:[{eventId:'event',quote:'我最近对摄影产生了兴趣。',kind:'expression',context:'creation'}]}]})});
+ const state=S.read(hub,scope).state;assert.equal(state.selfDevelopment[0].stage,'emerging');
+ const ctx=C.prepare(hub,scope,'摄影兴趣',later,1,{liveReply:true}).context;
+ assert.ok(ctx.selfDevelopment.some(r=>r.current.includes('摄影')));
+ assert.ok(roleCognitionContext(ctx).selfDevelopment.length);
+ assert.equal(S.read(C.rewind(hub,scope,0,later),scope).state.selfDevelopment.length,0);
+});
