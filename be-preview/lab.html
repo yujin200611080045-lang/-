@@ -4677,12 +4677,72 @@ function beHomesteadPage(entryPoint=null,enterScene=false){
  });
 }
 
+const beRoleScheduleJobs=new Map();
+function beRoleScheduleScope(p){return {roleId:p.cid,maskId:p.mid,branchId:p.id}}
+function beRoleScheduleZone(c){const core=window.__beCognitive.CognitiveCore;return c?.timeEnabled===false?undefined:core.validRoleZone(c?.timeZone)||core.deviceRoleZone()}
+function beRoleScheduleRead(p){return window.__beCognitive.CognitiveCore.roleSchedule(db.cognitiveHub,beRoleScheduleScope(p))}
+async function beGenerateRoleSchedule(p,{replace=false,signal}={}){
+ const old=beRoleScheduleRead(p);if(old&&!replace)return old;
+ if(beRoleScheduleJobs.has(p.id))return beRoleScheduleJobs.get(p.id);
+ const job=(async()=>{
+  const c=db.cards.find(x=>x.id===p.cid),m=db.masks.find(x=>x.id===p.mid);
+  if(!c||!m||!beOffstagePairs().some(x=>x.id===p.id))throw Error('角色或面具已变更');
+  const core=window.__beCognitive.CognitiveCore,api=window.__beRoleSchedule,preset=beCognitivePreset(c),scope=beRoleScheduleScope(p);
+  if(!preset?.url||!preset.model)throw Error('请先配置角色文字模型');
+  const persona=c.prompt??'',zone=beRoleScheduleZone(c),local=api.roleLocalDate(new Date().toISOString(),zone),metrics={};
+  const messages=api.scheduleMessages({persona,name:c.name,local,zone,previous:old});
+  const raw=await request(preset,messages,'role-schedule',beCognitiveExperiment(scope),null,{metrics,signal,silent:true,automatic:!!signal,allowHidden:!!signal,taskScope:'schedule:'+p.id});
+  if(signal?.aborted)throw Error('日程生成已取消');
+  if(metrics.finishReason==='length')throw Error('日程生成被截断');
+  const meta={id:'schedule-'+uid(),time:new Date().toISOString()},parsed=api.parseRoleSchedule(raw,meta);
+  return beChatMutation(async()=>{
+   const current=db.cards.find(x=>x.id===p.cid);
+   if(signal?.aborted||!current||current.prompt!==persona||beRoleScheduleZone(current)!==zone||!beOffstagePairs().some(x=>x.id===p.id))throw Error('角色设定已变化，请重新生成');
+   const latest=beRoleScheduleRead(p);if(latest?.id!==old?.id){if(!replace&&latest)return latest;throw Error('日程已被修改，请刷新后重试')}
+   const previous=db.cognitiveHub;
+   db.cognitiveHub=core.setRoleSchedule(previous,scope,parsed,meta);
+   try{await save()}catch(e){db.cognitiveHub=previous;throw e}
+   return beRoleScheduleRead(p);
+  });
+ })();
+ beRoleScheduleJobs.set(p.id,job);
+ try{return await job}finally{if(beRoleScheduleJobs.get(p.id)===job)beRoleScheduleJobs.delete(p.id)}
+}
+let beRoleScheduleSelection=null;
+function beMountRoleSchedule(root){
+ const api=window.__beRoleSchedule,roles=beOffstagePairs().filter(p=>p.mid===db.mid);
+ const p=roles.find(p=>p.id===beRoleScheduleSelection)??roles[0];
+ if(!p){root.textContent='当前面具还没有角色';return}
+ beRoleScheduleSelection=p.id;
+ const c=db.cards.find(x=>x.id===p.cid),zone=beRoleScheduleZone(c),today=api.roleLocalDate(new Date().toISOString(),zone).date;
+ root.innerHTML='<div class="beCourseEditorPair"><label>角色<select data-role></select></label><label>日期<input data-date type="date"></label></div><p data-profile></p><div class="beCourseEditorActions"><button type="button" data-generate></button></div><p role="status"></p><h3>当日时间线</h3><ul class="beCourseList" data-day></ul><h3>固定周课表 / 周安排</h3><ul class="beCourseList" data-week></ul>';
+ const select=root.querySelector('[data-role]'),date=root.querySelector('[data-date]'),status=root.querySelector('[role=status]'),generate=root.querySelector('[data-generate]');
+ for(const role of roles){const option=document.createElement('option');option.value=role.id;option.textContent=role.roleName;select.append(option)}
+ select.value=p.id;date.value=today;
+ const labels={course:'课程',work:'工作',routine:'作息',personal:'个人安排',appointment:'预约'};
+ const weekdays=['','周一','周二','周三','周四','周五','周六','周日'];
+ const item=(list,r,detail)=>{const li=document.createElement('li'),body=document.createElement('div'),title=document.createElement('strong'),small=document.createElement('small');title.textContent=r.title;small.textContent=[r.start+'–'+r.end,labels[r.kind],detail,r.location,r.note].filter(Boolean).join(' · ');body.append(title,small);li.append(body);list.append(li)};
+ function draw(){
+  const plan=beRoleScheduleRead(p),day=root.querySelector('[data-day]'),week=root.querySelector('[data-week]');
+  root.querySelector('[data-profile]').textContent=plan?[(plan.student?'学生':'生活日程'),plan.profile,zone].filter(Boolean).join(' · '):'尚未生成角色基础日程。根据人设生成，独立于你的课表和待办。';
+  generate.textContent=plan?'重新生成日程':'根据人设生成日程';
+  day.replaceChildren();week.replaceChildren();
+  for(const r of api.scheduleDay(plan,date.value))item(day,r,'计划');
+  for(const r of (plan?.entries??[]).filter(r=>!r.date).slice().sort((a,b)=>a.start.localeCompare(b.start)))item(week,r,r.days.map(d=>weekdays[d]).join('、'));
+  if(!day.children.length)day.textContent='这一天没有固定安排。';
+  if(!week.children.length)week.textContent='暂无固定周安排。';
+ }
+ select.onchange=()=>{beRoleScheduleSelection=select.value;beMountRoleSchedule(root)};
+ date.onchange=draw;
+ generate.onclick=async()=>{const replace=!!beRoleScheduleRead(p);if(replace&&!confirm('重新生成会替换该角色已有基础周日程，不会删除其已发生的经历。继续？'))return;generate.disabled=true;status.textContent='正在生成角色日程…';try{await beGenerateRoleSchedule(p,{replace});if(root.isConnected&&select.isConnected){draw();status.textContent='已保存，幕外会读取同一份日程。'}}catch(e){if(select.isConnected)status.textContent='生成失败：'+e.message}finally{generate.disabled=false}};
+ draw();
+}
 function beSchedulePage(){
  shell.innerHTML=header('日程')+
   '<nav class="beScheduleSections" aria-label="日程分类"><button type="button" data-schedule="courses" aria-pressed="true">课程</button>'+
-  '<button type="button" data-schedule="todos" aria-pressed="false">待办</button></nav>'+
+  '<button type="button" data-schedule="todos" aria-pressed="false">待办</button><button type="button" data-schedule="roles" aria-pressed="false">角色日程</button></nav>'+
   '<section class="beScheduleApp" aria-label="课程日程" data-schedule-panel="courses"></section>'+
-  '<section class="beScheduleApp beScheduleTodos" aria-label="待办事项" data-schedule-panel="todos" hidden></section>';
+  '<section class="beScheduleApp beScheduleTodos" aria-label="待办事项" data-schedule-panel="todos" hidden></section><section class="beScheduleApp" aria-label="角色日程" data-schedule-panel="roles" hidden></section>';
  const panels=[...shell.querySelectorAll('[data-schedule-panel]')],tabs=[...shell.querySelectorAll('[data-schedule]')];
  window.__beCourses.mountSchedule(panels[0],{
   courses:db.courseSchedule,save:courses=>beSaveAppValue(db,'courseSchedule',courses),createId:uid,
@@ -4694,6 +4754,7 @@ function beSchedulePage(){
   for(const button of tabs)button.setAttribute('aria-pressed',String(button===tab));
   for(const panel of panels)panel.hidden=panel.dataset.schedulePanel!==tab.dataset.schedule;
   if(tab.dataset.schedule==='todos')refreshTodos();
+  if(tab.dataset.schedule==='roles')beMountRoleSchedule(panels[2]);
  };
 }
 
@@ -6899,7 +6960,9 @@ function beOffstagePage(){
   articles:beOffstageArticles,runtime:beOffstageRuntime,ui:beOffstageUI,exit:()=>openApp('home'),director:{records:beDirectorRecords,add:(p,input)=>beDirectorEdit(p,input),cancel:(p,id)=>beDirectorEdit(p,null,id)},schedule:p=>{
    const c=db.cards.find(x=>x.id===p.cid),core=window.__beCognitive.CognitiveCore,scope={roleId:p.cid,maskId:p.mid,branchId:p.id};
    const zone=c?.timeEnabled===false?undefined:core.validRoleZone(c?.timeZone)||core.deviceRoleZone();
-   return window.__beOffstage.offstageSchedule(core.view(db.cognitiveHub,scope).state.personalLife,new Date().toISOString(),zone);
+   const now=new Date().toISOString(),timeline=window.__beOffstage.offstageSchedule(core.view(db.cognitiveHub,scope).state.personalLife,now,zone),schedule=window.__beRoleSchedule.scheduleContext(beRoleScheduleRead(p),now,zone);
+   const rows=schedule.today.map(r=>({id:r.occurrenceId,title:r.title,time:r.start+'–'+r.end,status:r.status,kind:r.kind}));
+   return {...timeline,configured:schedule.configured,rows:[...rows,...timeline.rows]};
   }
  });
 }
@@ -6920,13 +6983,15 @@ window.__beStartOffstage=accountId=>{
  };
  const revision=(c,m)=>{
   const scope=beCognitiveScope(c,m),b=core.view(db.cognitiveHub,scope),live=new Set(b.history.filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
-  return JSON.stringify([c.prompt,m.prompt,historyFor(c,m).at(-1)?.id,b.events.findLast(e=>live.has(e.id)&&e.source!=='reflection')?.id,scope.branchId]);
+  return JSON.stringify([c.prompt,m.prompt,historyFor(c,m).at(-1)?.id,b.events.findLast(e=>live.has(e.id)&&e.source!=='reflection')?.id,scope.branchId,core.roleSchedule(db.cognitiveHub,scope)?.id]);
  };
  beOffstageRuntime=window.__beOffstage.createOffstage({
-  accountId,pairs:beOffstagePairs,validate,nextDirectorAt:p=>{const future=beDirectorRecords(p).filter(r=>r.status==='pending'&&Date.parse(r.dueAt)>Date.now()).map(r=>Date.parse(r.dueAt));return future.length?Math.min(...future):null},
+  accountId,pairs:beOffstagePairs,validate,nextDirectorAt:p=>{const future=beDirectorRecords(p).filter(r=>r.status==='pending'&&Date.parse(r.dueAt)>Date.now()).map(r=>Date.parse(r.dueAt));const c=db.cards.find(x=>x.id===p.cid),boundary=window.__beRoleSchedule.nextScheduleAt(beRoleScheduleRead(p),new Date().toISOString(),beRoleScheduleZone(c));if(Number.isFinite(boundary))future.push(boundary);return future.length?Math.min(...future):null},
   ready:()=>window.__beModelBackgroundReady?.(true,true)!==false&&(!document.hidden||window.__beRoleMessages?.backgroundActive()),
-  prepare:p=>{
+  prepare:async(p,signal)=>{
    if(busy(p))return null;
+   if(!beRoleScheduleRead(p))await beGenerateRoleSchedule(p,{signal});
+   if(signal?.aborted||validate(p)||busy(p))return null;
    const c=db.cards.find(x=>x.id===p.cid),m=db.masks.find(x=>x.id===p.mid),scope=beCognitiveScope(c,m),now=new Date(),history=historyFor(c,m),preset=beCognitivePreset(c),snapshot=revision(c,m);
    const directorRows=beDirectorRecords(p),director=directorRows.filter(r=>r.status==='pending'&&Date.parse(r.dueAt)<=now.getTime()).sort((a,b)=>Date.parse(a.dueAt)-Date.parse(b.dueAt)||Date.parse(a.createdAt)-Date.parse(b.createdAt))[0]??null;
    const directorFingerprint=JSON.stringify(directorRows),life=core.view(db.cognitiveHub,scope).state.personalLife??{},query=[director?.text,'角色独自生活 日常 情感 外部社交 学习工作 创作 内在感受 突发事件 已发生的经历 未完成的安排',life.activity?.name,...(life.plans??[]).filter(p=>p.status==='planned').map(p=>p.text)].filter(Boolean).join(' ');
@@ -6936,7 +7001,7 @@ window.__beStartOffstage=accountId=>{
    const messages=window.__beOffstage.offstageMessages({
     role:core.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after}),
     peer:publicChatIdentity(c,m),clock:timeContext(c,m,now,history,clock),
-    personalLife:context.personalLife,socialNetwork:context.socialNetwork,relationship:core.relationshipSummary(core.view(db.cognitiveHub,scope).state),memories:(context.memory??[]).slice(0,8),
+    roleSchedule:window.__beRoleSchedule.scheduleContext(beRoleScheduleRead(p),now.toISOString(),beRoleScheduleZone(c)),personalLife:context.personalLife,socialNetwork:context.socialNetwork,relationship:core.relationshipSummary(core.view(db.cognitiveHub,scope).state),memories:(context.memory??[]).slice(0,8),
     cognition:core.roleCognitionContext(context,['personalLife','socialNetwork','relationships','memory','phoneSocial']),
     director:director?{id:director.id,mode:director.mode,text:director.text,dueAt:director.dueAt,anchor:director.anchor?beOffstageArticles(p).filter(a=>a.id===director.anchor).map(({title,summary,thread})=>({title,summary,thread}))[0]:undefined}:undefined,
     previous:beOffstageArticles(p).slice(0,6).map(({title,summary,thread,time,tags,kind})=>({title,summary,thread,time,tags,kind}))
@@ -7498,4 +7563,4 @@ document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.t
 </script><script type="text/plain" id="beVersionScript">
 (()=>{const release=document.title.match(/V(\d+\.\d+\.\d+\.\d+)$/)[1],version=String(Number(release.replace(/\./g,'')));let checking=false,last='',latest='',deferred=false,offered='',lastCheck=0,retryTimer=0;function busy(){try{return !!(view==='presets'||pending||beChatJobs.size||beChatSending.size||beChatWrites||reviewing||building||beCall||beCallSummaryJobs.size||window.__beSavePending()||window.__beBackupBusy?.()||window.__beModelTasks?.active()||window.__beVideoService?.busy()||beReflectionManual)}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');const value='当前 V'+release+' · 最新编号 '+(latest||'未知')+' · '+last+(navigator.serviceWorker?.controller?' · Service Worker 正在控制此页':'');if(el&&el.textContent!==value)el.textContent=value}function retry(){clearTimeout(retryTimer);if(deferred&&!document.hidden)retryTimer=setTimeout(()=>check(false,true),3000)}async function check(manual=false,force=false){if(last)status(last);if(checking||(!manual&&document.hidden))return;if(!manual&&!force&&!deferred&&Date.now()-lastCheck<15000)return;if(busy()){deferred=true;status('生成结束后检查');retry();return}clearTimeout(retryTimer);lastCheck=Date.now();checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(!manual&&offered===latest)return;if(busy()){deferred=true;return}const probe=new URL('./lab.html',location.href);probe.searchParams.set('v',latest);probe.searchParams.set('_verify',String(Date.now()));const page=await fetch(probe,{cache:'no-store'});if(!page.ok)throw Error('新版页面 HTTP '+page.status);const html=await page.text();const deployed=html.match(/<title>[^<]*V(\d+\.\d+\.\d+\.\d+)<\/title>/i);if(!deployed||String(Number(deployed[1].replace(/\./g,'')))!==latest){status('新版页面尚在部署同步，稍后重试');return}if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);target.searchParams.set('_update',String(Date.now()));if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(Number(latest)<Number(version))status('版本文件仍在部署同步，稍后重试');else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false;if(deferred)retry()}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),60000)})();
 </script>
-<script type="module" src="./phone-boot.mjs?v=452"></script></body></html>
+<script type="module" src="./phone-boot.mjs?v=453"></script></body></html>
