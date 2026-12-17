@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseCommissionRequest,parseCommissionPlan,revealedCommissions,commissionSceneInstruction,startCommission,parseCommissionStep,applyCommissionStep,commissionClueInstruction,pendingCommission,commissionMemoryMaterials,mountCommissionArchive,commissionClueStatus,commissionStepMessages,commissionAdvisorFor,commissionDirectorMessages,commissionArchiveTimeline} from './phone-love-commission.mjs';
+import {parseCommissionRequest,parseCommissionPlan,revealedCommissions,commissionSceneInstruction,startCommission,parseCommissionStep,applyCommissionStep,commissionClueInstruction,pendingCommission,commissionMemoryMaterials,mountCommissionArchive,commissionClueStatus,commissionStepMessages,commissionAdvisorFor,commissionDirectorMessages,commissionArchiveTimeline,commissionDeliveryInstruction,commissionEvidence} from './phone-love-commission.mjs';
 const plan=parseCommissionPlan(JSON.stringify({title:'惊喜',reply:'准备回信',setup:'准备礼物',cue:'他把一张蓝色纸片收进抽屉',reveal:'他取出亲手装订的画册送给她',conditions:'一起在家时'}));
 const record={id:'p1',createdAt:'2026-12-17T01:00:00Z',requestedAt:'2026-12-17T00:59:00Z',brief:'秘密委托',plan};
 const ch=(id,time,content,role='assistant',truncated=false)=>({id,time,content,role,truncated});
@@ -103,4 +103,26 @@ test('archive chronologically merges actual conversations, revisions, notes and 
  assert.ok(!timeline.some(x=>x.text==='未来不能显示'));
  assert.deepEqual(commissionArchiveTimeline(r),[]);
  assert.ok(timeline.every((x,i)=>!i||Date.parse(x.time)>=Date.parse(timeline[i-1].time)));
+});
+
+test('chat and space delivery require prior clue, ready time, distinct saved evidence and correct channel',()=>{
+ for(const channel of ['chat','space']){
+  const p=parseCommissionPlan(JSON.stringify({...plan,cueChannel:'chat',revealChannel:channel,cue:'你最近有没有想听的曲子',reveal:'这是我专门为你写的一首诗'}));
+  const r={...startCommission({...record,plan:p}),phase:'ready',readyAt:'2026-12-20T02:00:00Z'};
+  const clue={...cue,channel:'chat',content:p.cue};
+  const later={...reveal,channel,time:'2026-12-21T03:00:00Z',content:p.reveal};
+  const now=Date.parse(later.time);
+  assert.ok(!commissionDeliveryInstruction(r,channel,[],now).includes(p.reveal));
+  assert.ok(!commissionDeliveryInstruction(r,'offline',[clue],now).includes(p.reveal));
+  assert.ok(commissionDeliveryInstruction(r,channel,[clue],now).includes(p.reveal));
+  assert.equal(revealedCommissions([r],[later]).length,0);
+  assert.equal(revealedCommissions([r],[clue,{...later,channel:'offline'}]).length,0);
+  assert.equal(revealedCommissions([r],[clue,{...later,role:'user'}]).length,0);
+  assert.equal(revealedCommissions([r],[clue,{...later,truncated:true}]).length,0);
+  assert.equal(revealedCommissions([r],[clue,{...later,time:'2026-12-19T03:00:00Z'}]).length,0);
+  const archive=revealedCommissions([r],[clue,later]);
+  assert.equal(archive.length,1);assert.equal(archive[0].reveal.channel,channel);
+  assert.equal(commissionDeliveryInstruction(r,channel,[clue,later],now),'');
+ }
+ assert.throws(()=>parseCommissionPlan(JSON.stringify({...plan,revealChannel:'offstage'})));
 });
