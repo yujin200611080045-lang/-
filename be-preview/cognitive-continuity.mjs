@@ -27,15 +27,29 @@ export function motivationContext(rows,intentions=[]){
   recentOutcomeReason:clip(intentions.findLast(i=>i.label===r.label&&i.outcome)?.reason,120),
  }));
 }
+export function normalizeTurnIntentions(raw){
+ const seen=new Set();
+ return (Array.isArray(raw)?raw.slice(0,3):[]).flatMap(r=>{
+  const label=clip(r?.label,80),quote=clip(r?.quote,180),intention=clip(r?.intention,180);
+  if(!label||quote.length<2||!intention||seen.has(label))return [];
+  seen.add(label);return [{label,quote,intention}];
+ });
+}
+export function captureTurnIntentions(raw,observed,axes){
+ const labels=new Set((axes??[]).map(r=>r.label));
+ return normalizeTurnIntentions(raw).filter(r=>labels.has(r.label)&&(observed??[]).some(o=>o.actor==='role'&&o.text.includes(r.quote)));
+}
 export function recordMotivationIntentions(rows,event){
- const d=event.behaviorDecision;
- if(d?.status!=='planned'||d.advisoryOnly===true||!Array.isArray(d.motivationLabels))return rows;
- const reply=event.observed.find(r=>r.actor==='role'&&clip(r.text));
+ const d=event.behaviorDecision,reply=event.observed.find(r=>r.actor==='role'&&clip(r.text));
  if(!reply)return rows;
- const next=[...rows,...d.motivationLabels.slice(0,3).map((label,i)=>({
+ const actual=event.actionIntentions??[];
+ const additions=actual.length?actual.map((r,i)=>({id:event.id+'-intent-'+i,label:r.label,eventId:event.id,time:event.time,action:'reply',intention:r.intention,reply:r.quote,status:'pending',feedbackEvents:[],provenance:'same-call-reported-action'})):
+ d?.status==='planned'&&d.advisoryOnly!==true&&Array.isArray(d.motivationLabels)?d.motivationLabels.slice(0,3).map((label,i)=>({
   id:event.id+'-intent-'+i,label,eventId:event.id,time:event.time,action:d.action,intention:clip(d.intention),
   reply:clip(reply.text,300),status:d.action==='wait'?'deferred':'pending',feedbackEvents:[],
- }))];
+ })): [];
+ if(!additions.length)return rows;
+ const next=[...rows,...additions.filter(r=>!rows.some(old=>old.id===r.id))];
  if((event.evolutionVersion??8)<12)return next.slice(-60);
  const active=next.filter(r=>['pending','deferred'].includes(r.status));
  const terminal=next.filter(r=>!['pending','deferred'].includes(r.status));
