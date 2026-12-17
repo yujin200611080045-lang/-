@@ -688,7 +688,7 @@ const behaviorEligible=e=>e?.source==='chat'&&(e.behaviorObservation==='observed
 const hasUser=e=>e?.observed?.some(r=>r.actor==='mask'&&text(r.text));
 // Only a saved chapter's explicitly character-perceived passage may enter slow reflection.
 // This is generated fictional experience, not a mask utterance or independent corroboration.
-const offstagePerception=(article,body)=>{const p=text(article?.experience?.evidence,500);return p.length>=4&&body.includes(p)?p:null};
+const offstagePerception=(article,body)=>{const p=typeof article?.experience?.evidence==='string'?article.experience.evidence.trim():'';return p.length>=4&&p.length<=500&&body.includes(p)?p:null};
 const eligibleOffstage=e=>e?.source==='offstage'&&e.offstage?.perceptionVersion===1&&typeof e.offstage?.perception==='string'&&e.observed?.some(r=>r.actor==='role'&&r.kind==='offstage-perception'&&r.text===e.offstage.perception);
 function reflectionCoverage(branch){
  const events=new Map(branch.events.map(e=>[e.id,e]));
@@ -918,7 +918,7 @@ function parseReflection(raw,plan){
  const memoryCandidates=(Array.isArray(data.memory_candidates)?data.memory_candidates.slice(0,6):[data.memory_candidate]).flatMap(row=>{
   const ids=sources(row);
   if(!ids||!text(row?.text)||!text(row?.basis))return [];
-  const value=candidate(row);if(seenMemories.has(value.text))return [];
+  const value=candidate(row);if(seenMemories.has(value.text)||plan.events.some(e=>ids.includes(e.id)&&e.source==='offstage'&&value.text===e.offstagePerception?.summary))return [];
   const originals=plan.events.filter(e=>ids.includes(e.id)).flatMap(e=>e.experienceCandidates??[]);
   const requested=new Set(Array.isArray(row.replacesMemoryKeys)?row.replacesMemoryKeys:[]);
   const selected=originals.filter(r=>r.capture==='turn'&&(requested.has(r.memoryKey)||r.text===value.text));
