@@ -4619,7 +4619,7 @@ async function beRolePhoneGenerate(t,app=null){
    try{if(metrics.finishReason==='length')throw Object.assign(Error('生成结果被截断'),{code:'ROLE_PHONE_FORMAT'});const obj=api.readRolePhoneJSON(raw,key);raw=JSON.stringify(obj);parsed=!app?api.parseRolePhoneCatalog(raw):app.kind==='messages'?null:api.parseRolePhoneContent(raw,previous);break}catch(e){formatError=e.message;if(e.code!=='ROLE_PHONE_FORMAT'||attempt)throw e;beRolePhoneStatus.set(t.p.id,'模型输出格式不符，正在自动修正一次…');if(beRolePhoneCurrent(t))beRolePhonePage()}
   }
   if(!app){await beRolePhoneSaveCatalog(t,existing=>beRolePhoneCatalogReady(c)?null:api.mergeRolePhoneCatalog(existing,parsed),{generated:true});beRolePhoneDiagnostics.delete(t.p.id);beRolePhoneStatus.set(t.p.id,'专属桌面已生成');return}
-  if(app.kind!=='messages'&&!beRolePhoneCatalog(c)?.some(a=>a.id===app.id))throw Error('APP 已移除');
+  if(app.kind!=='messages'&&!api.normalizeRolePhoneApps(beRolePhoneCatalog(c)).some(a=>a.id===app.id))throw Error('APP 已移除');
   const entries=parsed;
   if(entries&&!entries.length){beRolePhoneStatus.set(t.p.id,'暂时没有新的内容。');return}
   await beChatMutation(async()=>{
@@ -4671,10 +4671,11 @@ function beLinkedAccountPage(){
  const contact=t=>'<button class="beInspectContact" data-linked-person="'+esc(t.personId)+'"><span class="beInspectAvatar">'+esc(t.name.slice(0,1))+'</span><span class="beInspectContactText"><strong>'+esc(t.name)+'</strong><small>'+esc(t.messages.at(-1)?.text??'暂无消息')+'</small></span></button>';
  let content='';
  if(current)content='<button data-linked-back type="button">‹ 返回列表</button><h2>'+esc(current.name)+'</h2><div class="beInspectMessages">'+current.messages.map(x=>'<article class="beInspectBubble '+(x.sender==='role'?'out':'in')+'"><time>'+esc(localTime(x.time))+'</time><p>'+esc(x.text)+'</p></article>').join('')+'</div>';
+ else if(beLinkedTab==='groups'){const records=window.__beCognitive.CognitiveCore.rolePhoneRecords(db.cognitiveHub,beCognitiveScope(c,m),'app-chat-groups');content=records.map(x=>'<article class="beRolePhoneRecord"><h2>'+esc(x.title)+'</h2><p>'+esc(x.body)+'</p><small>'+esc(localTime(x.time))+'</small></article>').join('')||'<p class="meta">暂无群聊记录</p>'}
  else if(beLinkedTab==='moments'){const posts=beRoleProfileMoments(c,m);content=posts.map(x=>'<article class="momentpost"><div class="momentpostbody"><div class="momentauthor">'+esc(c.name)+'</div><p class="momenttext">'+esc(x.text??'')+'</p>'+momentPhotoMarkup(x)+'<div class="momentmeta">'+esc(momentDate(x.createdAt))+'</div></div></article>').join('')||'<p class="meta">暂无朋友圈动态</p>'}
  else if(beLinkedTab==='me')content=avatarMarkup(c)+'<h2>'+esc(c.name)+'</h2><p>'+esc(profile.signature??c.signature??'')+'</p>';
  else content='<div class="beInspectContacts">'+all.map(contact).join('')+'</div>';
- shell.innerHTML='<div class="bar"><button onclick="beLinkedReturn()">‹ 切回我的账号</button><span>聊天账号</span><span></span></div><section class="beNotebook beInspectPhone"><h1>'+esc(c.name)+'</h1><p class="meta">关联聊天账号 · 只读</p><div class="beLinkedTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin:14px 0">'+[['messages','消息'],['contacts','联系人'],['moments','朋友圈'],['me','我']].map(([id,label])=>'<button type="button" data-linked-tab="'+id+'" aria-pressed="'+(id===beLinkedTab)+'">'+label+'</button>').join('')+'</div>'+content+'</section>';
+ shell.innerHTML='<div class="bar"><button onclick="beLinkedReturn()">‹ 切回我的账号</button><span>聊天账号</span><span></span></div><section class="beNotebook beInspectPhone"><h1>'+esc(c.name)+'</h1><p class="meta">关联聊天账号 · 只读</p><div class="beLinkedTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin:14px 0">'+[['messages','消息'],['contacts','联系人'],['groups','群聊'],['moments','朋友圈'],['me','我']].map(([id,label])=>'<button type="button" data-linked-tab="'+id+'" aria-pressed="'+(id===beLinkedTab)+'">'+label+'</button>').join('')+'</div>'+content+'</section>';
  shell.querySelectorAll('[data-linked-tab]').forEach(b=>b.onclick=()=>{beLinkedTab=b.dataset.linkedTab;beInspectThread=null;beLinkedAccountPage()});
  shell.querySelectorAll('[data-linked-person]').forEach(b=>b.onclick=()=>{beInspectThread=b.dataset.linkedPerson;beLinkedAccountPage()});
  const back=shell.querySelector('[data-linked-back]');if(back)back.onclick=()=>{beInspectThread=null;beLinkedAccountPage()};
