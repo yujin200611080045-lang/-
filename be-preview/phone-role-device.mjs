@@ -235,32 +235,36 @@ export function normalizeRolePhoneAppearance(raw={}){
 }
 // The screen stays a live DOM surface. CSS perspective provides a lightweight
 // physical shell without an idle WebGL loop or a duplicated screen texture.
+export function rolePhoneFaceAngle(yaw,face){const offset=face==='rear'?180:0;return Math.round((yaw-offset)/360)*360+offset}
 export function mountRolePhoneShell(screen,{appearance,saveAppearance,readImage,back}={}){
  const a=normalizeRolePhoneAppearance(appearance),parent=screen.parentElement;if(!parent)return;
  const stage=el('div',null,'rp3Stage'),device=el('div',null,'rp3Device'),rear=el('div',null,'rp3Rear'),camera=el('div',null,'rp3Camera'),controls=el('div',null,'rp3Controls');
  parent.insertBefore(stage,screen);stage.append(device);device.append(rear,screen);
- for(let i=0;i<3;i++)camera.append(el('i'));camera.append(el('b'));rear.append(camera);
+ for(let i=0;i<3;i++)camera.append(el('i'));camera.append(el('b'),el('em'));rear.append(camera);const island=el('div',null,'rp3Island');screen.append(island);
  const mark=el('div','♡','rp3RearMark');rear.append(mark);
- for(const side of ['left','right']){const edge=el('div',null,'rp3Edge rp3Edge-'+side);device.append(edge)}
- const charm=el('div',null,'rp3Charm');charm.append(el('i'),el('span'));device.append(charm);
+ for(const side of ['left','right','top','bottom']){const edge=el('div',null,'rp3Edge rp3Edge-'+side);if(side==='left'||side==='right'){edge.append(el('i'),el('b'));if(side==='right')edge.append(el('em'))}device.append(edge)}
+ for(let i=0;i<9;i++){const layer=el('div',null,'rp3BodyLayer');layer.style.transform='translateZ('+(-12+i*3)+'px)';device.prepend(layer)}
+ const anchor=el('div',null,'rp3Anchor');anchor.append(el('i'),el('i'));device.append(anchor);
+ const charm=el('div',null,'rp3Charm'),cord=el('div',null,'rp3Cord'),ring=el('div',null,'rp3Ring'),pendant=el('div',null,'rp3Pendant');charm.append(cord,ring,pendant);for(let i=0;i<6;i++){const face=el('span');face.style.transform='translateZ('+((i-2.5)*1.8)+'px)';pendant.append(face)}device.append(charm);
  screen.classList.add('rp3Screen');stage.append(controls);
- let yaw=0,drag=null;
+ let yaw=0,drag=null,locked=false;
  function paint(next){
   const p=normalizeRolePhoneAppearance(next),c=rolePhoneCases[p.caseId],w=rolePhoneWallpapers[p.wallpaperId];
   stage.style.setProperty('--rp3-case',c[1]);stage.style.setProperty('--rp3-edge',c[2]);stage.style.setProperty('--rp3-wall',w[1]);stage.dataset.charm=p.charmId;stage.dataset.case=p.caseId;
-  charm.querySelector('span').textContent=({flower:'✿',star:'★',rabbit:'',pearl:'',none:''})[p.charmId];
+  pendant.querySelectorAll('span').forEach(face=>{face.textContent=''});
   if(screen.classList.contains('beRolePhoneHome')){screen.dataset.iconStyle=p.iconStyle;screen.style.backgroundColor=w[1];screen.style.backgroundImage=p.wallpaperImage?'url("'+p.wallpaperImage+'")':'';screen.style.color=p.wallpaperId==='ink'&&!p.wallpaperImage?'#fff':'#514941'}
  }
  function turn(value,instant=false){
-  yaw=value;device.classList.toggle('rp3Dragging',instant);device.style.transform='rotateY('+yaw+'deg)';
+  const delta=value-yaw;yaw=value;device.classList.toggle('rp3Dragging',instant);device.style.transform='rotateY('+yaw+'deg)';charm.style.setProperty('--rp3-swing',instant?Math.max(-18,Math.min(18,-delta*1.6))+'deg':'0deg');
   const angle=((yaw%360)+360)%360,front=angle<.5||angle>359.5;
   screen.inert=!front;stage.dataset.front=String(front);rear.setAttribute('aria-hidden',String(front));
  }
- function nearestFront(){return Math.round(yaw/360)*360}
- const spin=button('↻',()=>{const angle=((yaw%360)+360)%360;turn(angle>90&&angle<270?nearestFront():nearestFront()+180)},'rp3Tool');spin.setAttribute('aria-label','翻转手机');
- const straight=button('⌂',()=>turn(nearestFront()),'rp3Tool');straight.setAttribute('aria-label','手机回正');
+ function lockFace(face){locked=true;stage.dataset.locked='true';free.setAttribute('aria-pressed','false');turn(rolePhoneFaceAngle(yaw,face))}
+ const spin=button('正面',()=>lockFace('front'),'rp3Tool rp3FaceTool');spin.setAttribute('aria-label','固定正面');
+ const straight=button('背面',()=>lockFace('rear'),'rp3Tool rp3FaceTool');straight.setAttribute('aria-label','固定背面');
+ const free=button('↻',()=>{locked=false;delete stage.dataset.locked;free.setAttribute('aria-pressed','true')},'rp3Tool');free.setAttribute('aria-label','自由旋转');free.setAttribute('aria-pressed','true');
  const exit=button('×',()=>back?.(),'rp3Tool');exit.setAttribute('aria-label','返回上一级');
- controls.append(spin,straight,exit);
+ controls.append(spin,straight,free,exit);
  if(saveAppearance){
   const edit=button('✧',()=>{
    const dialog=el('dialog',null,'rp3Editor'),form=el('form'),title=el('h2','手机外观');form.append(title);
@@ -272,7 +276,7 @@ export function mountRolePhoneShell(screen,{appearance,saveAppearance,readImage,
  }
  // Only the frame/side handles and back face rotate the device. Screen gestures remain native.
  const handles=[rear];for(const side of ['left','right']){const h=el('div',null,'rp3Handle rp3Handle-'+side);h.setAttribute('aria-hidden','true');stage.append(h);handles.push(h)}
- for(const h of handles){h.addEventListener('pointerdown',e=>{if(e.button!==0)return;drag={id:e.pointerId,x:e.clientX,yaw};h.setPointerCapture?.(e.pointerId);e.preventDefault()});h.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId)turn(drag.yaw+(e.clientX-drag.x)*1.4,true)});const end=e=>{if(drag?.id!==e.pointerId)return;drag=null;turn(Math.round(yaw/180)*180)};h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);h.addEventListener('lostpointercapture',end)}
+ for(const h of handles){h.addEventListener('pointerdown',e=>{if(e.button!==0||locked)return;drag={id:e.pointerId,x:e.clientX,yaw};h.setPointerCapture?.(e.pointerId);e.preventDefault()});h.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId)turn(drag.yaw+(e.clientX-drag.x)*1.4,true)});const end=e=>{if(drag?.id!==e.pointerId)return;drag=null;turn(yaw)};h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);h.addEventListener('lostpointercapture',end)}
  paint(a);turn(0);return stage;
 }
 

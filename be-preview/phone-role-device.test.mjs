@@ -88,3 +88,5 @@ test('role phone appearance has safe independent defaults and preserves selected
  assert.equal(normalizeRolePhoneAppearance({caseId:'rose',charmId:'rabbit',wallpaperId:'sage'}).charmId,'rabbit');
  assert.equal(normalizeRolePhoneAppearance({wallpaperImage:'javascript:bad',caseId:'unknown'}).wallpaperImage,'');
 });
+
+test('fixed face angles preserve continuous rotation and select nearest equivalent face',async()=>{const {rolePhoneFaceAngle}=await import('./phone-role-device.mjs');assert.equal(rolePhoneFaceAngle(725,'front'),720);assert.equal(rolePhoneFaceAngle(-175,'rear'),-180);assert.equal(rolePhoneFaceAngle(250,'rear'),180)});

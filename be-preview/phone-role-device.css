@@ -153,3 +153,43 @@
 #shell .rp3Editor select,#shell .rp3Editor input,#shell .rp3Editor button{max-width:100%;border:0;background:#fff9;border-radius:9px;padding:10px;color:inherit}
 #shell .rp3Editor button{width:auto;height:auto;font-size:14px}
 @media(prefers-reduced-motion:reduce){#shell .rp3Device{transition:none}}
+
+/* Rounded solid body with a raised full-width Pro camera plateau. */
+#shell .rp3Device{--rp3-half:13px;width:min(calc(100% - 52px),390px);border-radius:35px;box-shadow:none}
+#shell .rp3BodyLayer{position:absolute;inset:0;border-radius:35px;background:var(--rp3-edge);border:1px solid color-mix(in srgb,var(--rp3-edge) 75%,#6e6258);pointer-events:none}
+#shell .rp3Device>.beRolePhone.rp3Screen{transform:translateZ(var(--rp3-half));border:6px solid var(--rp3-case);outline:1px solid var(--rp3-edge)}
+#shell .rp3Rear{transform:rotateY(180deg) translateZ(var(--rp3-half));box-shadow:inset 0 0 0 5px #fff3;transform-style:preserve-3d}
+#shell .rp3Camera{top:12px;left:10px;right:10px;width:auto;height:99px;border-radius:26px;background:linear-gradient(140deg,#fff4,transparent 60%),var(--rp3-case);transform:translateZ(7px);box-shadow:0 5px 0 var(--rp3-edge),0 7px 5px #55433733,inset 1px 1px 2px #fff7}
+#shell .rp3Camera i{width:37px;height:37px;border-width:4px;box-shadow:0 3px 0 #8f827a,0 5px 5px #493b3540}
+#shell .rp3Camera i:nth-child(1){top:8px;left:10px}#shell .rp3Camera i:nth-child(2){bottom:8px;left:10px}#shell .rp3Camera i:nth-child(3){top:30px;left:55px;right:auto}
+#shell .rp3Camera b{right:17px;top:13px;width:13px;height:13px}
+#shell .rp3Camera em{position:absolute;right:19px;bottom:16px;width:12px;height:12px;border-radius:50%;background:#4d4b4a;border:2px solid var(--rp3-edge)}
+#shell .rp3Island{position:absolute;top:8px;left:50%;width:55px;height:14px;transform:translateX(-50%);border-radius:12px;background:#242329;z-index:19;pointer-events:none}
+#shell .rp3Device>.rpNativeApp>.beRolePhoneTop{padding-top:29px}
+#shell .rp3Device .rpMenu{top:20px}
+#shell .rp3Edge{width:26px;top:30px;bottom:30px;background:linear-gradient(90deg,var(--rp3-edge),var(--rp3-case) 40%,var(--rp3-edge));border-radius:4px;transform-style:preserve-3d}
+#shell .rp3Edge-left{left:-13px;transform:rotateY(-90deg)}#shell .rp3Edge-right{right:-13px;transform:rotateY(90deg)}
+#shell .rp3Edge-top,#shell .rp3Edge-bottom{width:auto;height:26px;left:30px;right:30px;bottom:auto;top:-13px;transform:rotateX(90deg)}
+#shell .rp3Edge-bottom{top:auto;bottom:-13px;transform:rotateX(-90deg)}
+#shell .rp3Edge-bottom::after{content:'';position:absolute;left:50%;top:50%;width:30px;height:9px;border-radius:4px;background:#5c5553;transform:translate(-50%,-50%);box-shadow:-42px 0 0 -3px #6e6258,42px 0 0 -3px #6e6258}
+#shell .rp3Edge i,#shell .rp3Edge b,#shell .rp3Edge em{position:absolute;left:8px;width:9px;height:43px;border-radius:5px;background:var(--rp3-case);border:1px solid var(--rp3-edge);box-shadow:1px 0 2px #76635455}
+#shell .rp3Edge i{top:19%}#shell .rp3Edge b{top:30%}#shell .rp3Edge-right b{display:none}#shell .rp3Edge em{top:59%;height:32px}
+#shell .rp3Anchor{position:absolute;right:-2px;bottom:68px;width:10px;height:22px;transform:translateZ(7px);display:flex;flex-direction:column;gap:4px;pointer-events:none}
+#shell .rp3Anchor i{display:block;width:7px;height:7px;border-radius:50%;background:#635951;border:1px solid #fff8}
+#shell .rp3Stage[data-charm=none] .rp3Anchor{display:none}
+#shell .rp3Charm{right:-24px;top:auto;bottom:-8px;width:48px;height:100px;transform:translateZ(4px) rotateZ(var(--rp3-swing,0deg));transform-origin:12px 7px;transform-style:preserve-3d;transition:transform .35s ease-out;gap:0}
+#shell .rp3Dragging .rp3Charm{transition:none}
+#shell .rp3Cord{width:24px;height:34px;border:2px solid #b39a82;border-top-color:#8a7967;border-radius:50%;transform:rotate(-25deg);margin-left:-8px;box-shadow:inset 0 0 0 1px #fff4}
+#shell .rp3Ring{width:12px;height:14px;border:3px solid #c5a979;border-radius:50%;margin-top:-4px;background:transparent;box-shadow:0 1px 2px #77614b44}
+#shell .rp3Pendant{position:relative;width:32px;height:34px;transform-style:preserve-3d}
+#shell .rp3Charm .rp3Pendant span{position:absolute;inset:0;width:100%;height:100%;border:1px solid #b79a83;background:#efd9b2;border-radius:45%;box-shadow:none}
+#shell .rp3Stage[data-charm=flower] .rp3Pendant span{clip-path:polygon(50% 0,65% 18%,88% 11%,100% 35%,84% 50%,100% 70%,78% 94%,58% 83%,38% 100%,22% 80%,0 77%,10% 50%,0 27%,28% 18%);background:radial-gradient(circle,#cfa75f 0 23%,#f9e8c7 25% 100%)}
+#shell .rp3Stage[data-charm=star] .rp3Pendant span{clip-path:polygon(50% 0,65% 32%,100% 38%,75% 63%,82% 100%,50% 80%,18% 100%,25% 63%,0 38%,35% 32%);background:#efd28e}
+#shell .rp3Stage[data-charm=rabbit] .rp3Pendant span{background:#e9c5c8;border-radius:44%;position:absolute}
+#shell .rp3Stage[data-charm=rabbit] .rp3Pendant span::before,#shell .rp3Stage[data-charm=rabbit] .rp3Pendant span::after{top:-10px;height:15px}
+#shell .rp3Stage[data-charm=pearl] .rp3Pendant span{background:radial-gradient(circle at 30% 20%,#fff,#e6d5c2 75%);border-radius:50%}
+#shell .rp3Controls{gap:6px}
+#shell .rp3FaceTool{font-size:11px;width:40px;border-radius:14px}
+#shell .rp3Tool[aria-pressed=true]{background:#cbb9a5;color:#fff}
+#shell .rp3Stage[data-locked] .rp3Handle{pointer-events:none}
+#shell .rp3Stage[data-front=false] .rp3Handle{width:32%}
