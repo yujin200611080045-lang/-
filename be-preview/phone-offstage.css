@@ -324,3 +324,22 @@ html[data-be-tone] #shell .beOffstageApp[data-here-theme="black"]{--here-card:li
 #shell .beHereWritingSettings label{display:grid;gap:6px;min-width:0;font-size:12px;color:var(--os-muted)}
 #shell .beHereWritingSettings select,#shell .beHereWritingSettings input{box-sizing:border-box;width:100%;max-width:none;border:1px solid var(--os-line);border-radius:9px;padding:9px;background:var(--os-raised);font-size:16px;color:var(--os-ink)}
 #shell .beHereWritingRange{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+
+/* BLUE HOUR — independent Here theme, from the five reference swatches. */
+html[data-be-tone] #shell .beOffstageApp[data-here-theme="bluehour"],#shell .beOffstageApp[data-here-theme="bluehour"]{
+ --bh-warm:#F2EEE8;--bh-mist:#C3D6DE;--bh-off:#E9E6E0;--bh-blue:#2E4A6B;--bh-crystal:#DDE2E1;
+ --os-paper:var(--bh-off);--os-ink:var(--bh-blue);--os-muted:#526778;--os-line:#2E4A6B10;--os-soft:var(--bh-mist);--os-raised:var(--bh-warm);--os-inset:var(--bh-crystal);--os-accent:var(--bh-blue);--os-now:var(--bh-blue);
+ --here-card:linear-gradient(155deg,var(--bh-warm),var(--bh-off));--here-shadow:0 3px 14px #2E4A6B0a;--here-grain:none;
+ color-scheme:light;background:var(--os-paper);color:var(--os-ink);
+}
+html:has(#shell>.beOffstageApp[data-here-theme="bluehour"]) body,html:has(#shell>.beOffstageApp[data-here-theme="bluehour"]) #shell{background:#E9E6E0;color:#2E4A6B}
+#shell .beOffstageApp[data-here-theme="bluehour"] :is(.beOffstageHead,.beOffstageNav){background:var(--os-paper);color:var(--os-ink)}
+#shell .beOffstageApp[data-here-theme="bluehour"] .beOffstageSchedule{background:linear-gradient(150deg,var(--bh-warm),var(--bh-crystal))}
+#shell .beOffstageApp[data-here-theme="bluehour"] .beOffstageReading{background:var(--bh-warm);box-shadow:none;border-color:transparent}
+#shell .beOffstageApp[data-here-theme="bluehour"] :is(.beOffstageStory,.beHereRoleCard,.beOffstageIdentity,.beOffstageSignal,.beHereCalendar,.beHereHistoryTrack,.beOffstageDirector,.beOffstageDirective){border-color:transparent}
+#shell .beOffstageApp[data-here-theme="bluehour"] .beOffstageNavItem[aria-current="page"]{background:var(--bh-mist);color:var(--bh-blue)}
+#shell .beOffstageApp[data-here-theme="bluehour"] :is(.beOffstageFilter,.beHereMonthArrow,.beHereCalendarDay)[aria-pressed="true"]{background:var(--bh-blue);color:var(--bh-warm)}
+#shell .beOffstageApp[data-here-theme="bluehour"] :is(input,textarea,select){color:var(--os-ink);accent-color:var(--bh-blue)}
+#shell .beOffstageApp[data-here-theme="bluehour"] :is(.beOffstageProse,.beOffstageArticleTitle){color:var(--bh-blue)}
+#shell .beHereThemeChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#shell .beHereThemeChoices .beOffstageFilter{white-space:nowrap;min-width:0}

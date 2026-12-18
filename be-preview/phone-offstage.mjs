@@ -121,8 +121,8 @@ export function createOffstage({accountId,pairs,validate,ready,prepare,notify,on
   for(const p of pairs())if(get(p.id).enabled&&get(p.id).next<=now()&&!active.has(p.id))void run(p);
  }
  document.addEventListener('visibilitychange',wake);window.addEventListener('pageshow',wake);
- function getTheme(){try{const v=storage.getItem(key+':theme');return ['black','white'].includes(v)?v:'system'}catch{return 'system'}}
- function setTheme(value){if(!['black','white','system'].includes(value))return;try{storage.setItem(key+':theme',value)}catch{}}
+ function getTheme(){try{const v=storage.getItem(key+':theme');return ['black','white','bluehour'].includes(v)?v:'system'}catch{return 'system'}}
+ function setTheme(value){if(!['black','white','system','bluehour'].includes(value))return;try{storage.setItem(key+':theme',value)}catch{}}
  return {get,toggle,mark,favorite,run,wake,nudge,getTheme,setTheme};
 }
 // Project civil-day times onto a real proportional ruler. Unscheduled and other-day rows stay separate.
@@ -208,7 +208,7 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,l
    cover.append(heroText);scroll.append(cover);
    if(ui.homeAppearance){
     const panel=el('section',null,'beHereHomeAppearance'),choices=el('div',null,'beHereThemeChoices');panel.append(el('strong','外观'));
-    for(const [value,label] of [['black','黑色'],['white','白色'],['system','跟随系统']]){const b=btn(label,()=>{runtime.setTheme?.(value);draw()},'beOffstageFilter');b.setAttribute('aria-pressed',String((runtime.getTheme?.()??'system')===value));choices.append(b)}panel.append(choices);scroll.append(panel);
+    for(const [value,label] of [['black','黑色'],['white','白色'],['bluehour','雾蓝晶石'],['system','跟随系统']]){const b=btn(label,()=>{runtime.setTheme?.(value);draw()},'beOffstageFilter');b.setAttribute('aria-pressed',String((runtime.getTheme?.()??'system')===value));choices.append(b)}panel.append(choices);scroll.append(panel);
    }
    const label=el('div',null,'beOffstageSectionHead');label.append(el('h2','生活中的人'),el('small',String(list.length).padStart(2,'0')+' / PERSONS','beOffstageMeta'));scroll.append(label);
    const grid=el('div',null,'beHereRoleList');
@@ -272,7 +272,7 @@ export function mountOffstage(root,{pairs,getSelection,select,articles,runtime,l
    const drawerHead=el('div',null,'beOffstageDrawerHead');drawerHead.append(el('small','PREFERENCES','beOffstageKicker'),btn('关闭 ×',close,'beOffstageTextButton'));
    panel.append(drawerHead,el('h2','外观'));
    const themeRow=el('div',null,'beHereThemeChoices');
-   for(const [value,label] of [['black','黑色'],['white','白色'],['system','跟随系统']]){const b=btn(label,()=>{runtime.setTheme?.(value);draw()},'beOffstageFilter');b.dataset.theme=value;b.setAttribute('aria-pressed',String((runtime.getTheme?.()??'system')===value));themeRow.append(b)}
+   for(const [value,label] of [['black','黑色'],['white','白色'],['bluehour','雾蓝晶石'],['system','跟随系统']]){const b=btn(label,()=>{runtime.setTheme?.(value);draw()},'beOffstageFilter');b.dataset.theme=value;b.setAttribute('aria-pressed',String((runtime.getTheme?.()??'system')===value));themeRow.append(b)}
    panel.append(themeRow,el('h2','篇章题头'));
    const headingButton=btn(headingImage(p)?'更换题头图片 · 自选图片 ›':'更换题头图片 · 角色头像 ›',openHeadingEditor,'beOffstageOutline');panel.append(headingButton);
    function openHeadingEditor(){
