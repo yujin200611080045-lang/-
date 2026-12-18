@@ -17,7 +17,7 @@ import {todoAppearance} from './phone-todo-state.mjs?v=3';
 import {courseAppearance} from './phone-courses.mjs?v=2';
 
 export const apps=[
- ['social','聊天'],['outing','外出'],['game','游戏'],['album','相册'],
+ ['social','聊天'],['outing','外出'],['game','游戏'],['creation','造物'],['album','相册'],
  ['cards','角色卡'],['masks','面具'],['individual','个体档案'],
  ['settings','设置'],['beautify','美化'],['worldbook','世界书'],['presets','预设'],
  ['inspectphone','查手机'],['diary','日记'],['homestead','家园'],['schedule','日程'],['offline','线下'],['offstage','此间'],['health','健康'],['cognitivehub','认知中枢'],
@@ -57,7 +57,7 @@ export const styles=[
 ];
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
-const secondPageApps=new Set(['inspectphone','diary','homestead','schedule','offline','offstage','health','cognitivehub','reading','music','studyroom','pointshop','shopping','couplespace','multiplayer','appstore']);
+const secondPageApps=new Set(['creation','inspectphone','diary','homestead','schedule','offline','offstage','health','cognitivehub','reading','music','studyroom','pointshop','shopping','couplespace','multiplayer','appstore']);
 const original=['weather',...appIds.filter(id=>!secondPageApps.has(id))];
 
 export const mountainLayers=[
@@ -828,6 +828,7 @@ const tabler={
  user:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/>',
  social:"<path d=\"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1\" />",
  outing:"<path d=\"M3 21a5.55 5.55 0 0 0 5.265 -3.795l.735 -2.205a8.775 8.775 0 0 1 8.325 -6h3.675\" /><path d=\"M20 9v12\" /><path d=\"M8 21v-3\" /><path d=\"M12 21v-10\" /><path d=\"M16 9.5v11.5\" /><path d=\"M15 3h5v3h-5l0 -3\" /><path d=\"M6 8l4 -3l2 2.5l-4 3l-1.8 -.5l-.2 -2\" />",
+ creation:"<path d=\"m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z\"/><path d=\"m4 7.5 8 4.5 8-4.5M12 12v9M8 5.2l8 4.5\"/>",
  game:"<path d=\"M12 5h3.5a5 5 0 0 1 0 10h-5.5l-4.015 4.227a2.3 2.3 0 0 1 -3.923 -2.035l1.634 -8.173a5 5 0 0 1 4.904 -4.019h3.4\" /><path d=\"M14 15l4.07 4.284a2.3 2.3 0 0 0 3.925 -2.023l-1.6 -8.232\" /><path d=\"M8 9v2\" /><path d=\"M7 10h2\" /><path d=\"M14 10h2\" />",
  album:"<path d=\"M15 8h.01\" /><path d=\"M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12\" /><path d=\"M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5\" /><path d=\"M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3\" />",
  cards:"<path d=\"M3 7a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3l0 -10\" /><path d=\"M7 10a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /><path d=\"M15 8l2 0\" /><path d=\"M15 12l2 0\" /><path d=\"M7 16l10 0\" />",
