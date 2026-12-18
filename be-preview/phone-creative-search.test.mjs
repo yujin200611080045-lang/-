@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {creativeSearchMatch} from './phone-creative.mjs';
+test('sealed titles and descriptions cannot be found by search before opening',()=>{const w={id:'x',author:'A',title:'secret',description:'hidden',unlock:{type:'time',at:1000}};assert.equal(creativeSearchMatch(w,[w],'secret',0),false);assert.equal(creativeSearchMatch(w,[w],'hidden',0),false);assert.equal(creativeSearchMatch(w,[w],'A',0),true);assert.equal(creativeSearchMatch(w,[w],'secret',1000),true)});
