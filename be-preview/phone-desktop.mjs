@@ -605,7 +605,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  let dockIds=[...dock.children].map(t=>t.dataset.desktopItem);
  const initial=grids.map(g=>[...g.children].map(t=>t.dataset.desktopItem));
  let layout=[],rows=1,cell=1,gap=10,active=0,press=null,suppress=0,settling=false,rotationPanel=null;
- let widgetAngles={...angles},lastFitWidth=0,lastFitHeight=0;
+ let widgetAngles={...angles},lastFitWidth=0,lastFitHeight=0,shown=-1,scrollTimer=0;
  function applyAngle(id){const tile=tiles.get(id);if(tile){const angle=appIds.includes(id)?0:normalizeWidgetAngle(widgetAngles[id]);tile.style.rotate=angle?angle+'deg':'';tile.style.transformOrigin='50% 50%'}}
  function openRotation(id){
   if(rotationPanel||!onRotate||appIds.includes(id))return;
@@ -653,8 +653,8 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  }
  function show(i){
   active=Math.max(0,Math.min(i,pages.length-1));
-  pages.forEach((p,j)=>p.inert=j!==active);
-  onPage(active,layout.find(p=>p.page===active)?.id);
+  pages.forEach((p,j)=>{const inactive=j!==active;if(p.inert!==inactive)p.inert=inactive});
+  if(shown!==active){shown=active;onPage(active,layout.find(p=>p.page===active)?.id)}
  }
  function turn(i,smooth=false){i=Math.max(0,Math.min(i,pages.length-1));viewport.scrollTo({left:i*viewport.clientWidth,behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});show(i)}
  function render(){
@@ -703,7 +703,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  fit(savedGrid);turn(initialPage);
  const observer=new ResizeObserver(()=>{if(!root.isConnected){observer.disconnect();return}if(!press&&!settling&&!rotationPanel)fit(layout)});
  observer.observe(viewport);
- viewport.addEventListener('scroll',()=>{if(!press?.ghost&&viewport.clientWidth)show(Math.round(viewport.scrollLeft/viewport.clientWidth))},{passive:true});
+ viewport.addEventListener('scroll',()=>{if(press?.ghost||!viewport.clientWidth)return;clearTimeout(scrollTimer);root.dataset.bePaging='true';scrollTimer=setTimeout(()=>{delete root.dataset.bePaging;if(root.isConnected&&viewport.clientWidth)show(Math.round(viewport.scrollLeft/viewport.clientWidth))},140)},{passive:true});
  const tileOf=t=>t?.closest?.('[data-desktop-item]');
  function begin(t,x,y,id,mouse){
   if(!t||press||settling||rotationPanel)return;
@@ -801,6 +801,7 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&rotationPanel){e.preventDefault();rotationPanel.cancel()}else if(e.key==='Escape'&&press){e.preventDefault();finish(false)}});
  return {dispose(){
   observer.disconnect();
+  clearTimeout(scrollTimer);delete root.dataset.bePaging;
   clearTimeout(press?.timer);
   cancelAnimationFrame(press?.frame);
   press=null;

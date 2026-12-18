@@ -25,7 +25,7 @@ import * as terrarium from './phone-terrarium.mjs?v=1';
 import * as snowflake from './phone-snowflake.mjs?v=1';
 
 import * as socialCognition from './phone-social-cognition.mjs?v=3';
-import {startSocialNotices} from './phone-social-notices.mjs?v=3';
+import {startSocialNotices} from './phone-social-notices.mjs?v=4';
 import * as offline from './phone-offline.mjs?v=45';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=5';
@@ -41,8 +41,8 @@ import {mountCognitiveHub} from './cognitive-hub.mjs?v=84';
 import * as chatContrast from './chat-contrast.mjs?v=16';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=73';
-import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=4';
+import * as desktop from './phone-desktop.mjs?v=74';
+import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=5';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=4';
 import { openCourseEditor } from './phone-course-editor.mjs?v=3';
 import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=3';
@@ -378,6 +378,7 @@ try {
  window.__beMusicAccount={accountId:deviceIdentity,getToken:()=>localOnly?null:localStorage.getItem('be-phone-session-v1')};
  const revokeLocalSession=()=>{void waitAll().then(()=>{setToken(null);location.reload()})};
  const socialNotices=localOnly?startSocialNotices({shell,api,onUnauthorized:revokeLocalSession}):null;
+ window.__beSocialNoticeVisit=value=>socialNotices?.visit(value);
  window.__beSocialCognition=socialCognition;
  const connectOwnerTest=!localOnly&&user.owner===true?async()=>{
   const endpoint='https://be-account-service-test.yujinai.workers.dev';

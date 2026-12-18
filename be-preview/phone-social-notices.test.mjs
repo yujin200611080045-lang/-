@@ -21,3 +21,12 @@ test('notice polling only runs on the visible desktop and respects opt-out',asyn
   notices.setConsent(null);assert.equal(timers.size,0);
  }finally{notices?.stop();Object.assign(global,saved)}
 });
+
+test('visiting multiplayer dismisses desktop notification without changing server inbox',()=>{
+ const saved={document:global.document,MutationObserver:global.MutationObserver};
+ let badge=null;const tile={querySelector:()=>badge,append:b=>{badge=b}};
+ global.document={hidden:false,createElement:()=>({remove(){badge=null},setAttribute(){}}),head:{append(){}},addEventListener(){},removeEventListener(){}};
+ global.MutationObserver=class{observe(){}disconnect(){}};
+ const shell={querySelector:()=>null,querySelectorAll:()=>[tile]};let notices;
+ try{notices=startSocialNotices({shell,api:async()=>({})});notices.setConsent({enabled:true,allowed:true});notices.update({total:2});assert.equal(badge.textContent,'2');notices.visit(true);assert.equal(badge,null);notices.visit(false);notices.update({total:2});assert.equal(badge,null);notices.update({total:3});assert.equal(badge.textContent,'3')}finally{notices?.stop();Object.assign(global,saved)}
+});

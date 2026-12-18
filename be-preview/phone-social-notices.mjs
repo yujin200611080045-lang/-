@@ -1,6 +1,6 @@
 // Only foreground desktop reminders. No push, model requests or persistent background polling.
 export function startSocialNotices({shell,api,onUnauthorized}){
- let count=0,busy=false,last=0,stopped=false,timer=0,consent=null,consentEpoch=0;
+ let count=0,busy=false,last=0,stopped=false,timer=0,consent=null,consentEpoch=0,signature='',seenSignature='',inside=false;
  const style=document.createElement('style');
  style.textContent='#shell .beDesktop [data-be-app="multiplayer"] .beTile{position:relative}#shell .beSocialUnread{position:absolute;right:2px;top:2px;min-width:17px;height:17px;border-radius:20px;padding:0 4px;background:#b44c57;color:#fff;font:10px/17px system-ui;text-align:center;pointer-events:none;z-index:3}';
  document.head.append(style);
@@ -14,7 +14,8 @@ export function startSocialNotices({shell,api,onUnauthorized}){
    badge.setAttribute('aria-label',count+' 条联机待处理提醒');
   }
  }
- function update(inbox){if(consent!==true)inbox=null;count=Math.max(0,Number(inbox?.total)||0);paint()}
+ function update(inbox){if(consent!==true)inbox=null;signature=inbox?JSON.stringify(inbox):'';if(inside)seenSignature=signature;count=signature===seenSignature?0:Math.max(0,Number(inbox?.total)||0);paint()}
+ function visit(value){inside=!!value;if(inside){seenSignature=signature;count=0;paint()}}
  function setConsent(value){consent=!!(value?.enabled&&value?.allowed);consentEpoch++;last=0;if(!consent)update(null);reschedule()}
  async function refresh(){
   if(stopped||busy||consent===false||document.hidden||!shell.querySelector('.beDesktop'))return;
@@ -36,5 +37,5 @@ export function startSocialNotices({shell,api,onUnauthorized}){
  observer.observe(shell,{childList:true});
  document.addEventListener('visibilitychange',reschedule);
  reschedule();
- return {update,paint,setConsent,stop(){stopped=true;clearTimeout(timer);observer.disconnect();document.removeEventListener('visibilitychange',reschedule);style.remove()}};
+ return {update,paint,setConsent,visit,stop(){stopped=true;clearTimeout(timer);observer.disconnect();document.removeEventListener('visibilitychange',reschedule);style.remove()}};
 }

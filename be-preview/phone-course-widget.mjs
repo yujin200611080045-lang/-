@@ -167,7 +167,7 @@ export function mountCourseWidget(root,{courses,appearance,wallpaper='',preview=
  }
  function setActive(value){
   if(active===value)return;
-  active=value;reset();
+  active=value;cancelMotion();clearTimeout(timer);if(active){tick();scheduleTone()}
  }
  function setAppearance(value){
   applySettings(value);reset();
