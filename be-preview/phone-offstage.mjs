@@ -48,7 +48,7 @@ export function parseHereCreative(value){
  if(!value||typeof value!=='object'||Array.isArray(value))return null;
  const action=value.action,id=clean(value.id,80),brief=clean(value.brief,300);
  if(action==='draft'&&brief)return {action,brief};
- if(action==='revise'&&id&&brief)return {action,id,brief};
+ if(['revise','sequel','edition'].includes(action)&&id&&brief)return {action,id,brief};
  if(action==='share'&&id)return {action,id};
  return null;
 }

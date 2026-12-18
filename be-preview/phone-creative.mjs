@@ -10,6 +10,12 @@ export function parseCreativeWork(raw){
  if(/<\s*(?:base|iframe|frame|object|embed|meta|link|form)\b/i.test(x.html)||/<\s*script\b[^>]*\bsrc\s*=/i.test(x.html))throw Error('作品含不允许的外部资源或导航元素');
  return {title:x.title.trim().slice(0,40),description:String(x.description??'').slice(0,160),html:x.html};
 }
+// A published installment is immutable. A follow-up receives its own ID and save slot.
+export function creativeFollowup(parent,kind){
+ if(!parent||typeof parent.id!=='string'||!['sequel','edition'].includes(kind))throw Error('无效的续作来源');
+ return {parentWorkId:parent.id,seriesId:parent.seriesId||parent.id,seriesTitle:parent.seriesTitle||parent.title,chapter:(Number.isSafeInteger(parent.chapter)&&parent.chapter>0?parent.chapter:1)+(kind==='sequel'?1:0),edition:kind==='edition'?(Number.isSafeInteger(parent.edition)&&parent.edition>0?parent.edition:1)+1:1};
+}
+export function creativeLabel(w){return w.seriesId?'第 '+w.chapter+' 篇 · 第 '+w.edition+' 版':''}
 export function progressValue(value){const encoded=JSON.stringify(value);if(typeof encoded!=='string'||encoded.length>MAX_PROGRESS)throw Error('进度超过限制');return JSON.parse(encoded)}
 export function creativeDocument(html,token){
  // CSP precedes all untrusted markup; opaque iframe origin and no same-origin permission.
@@ -42,7 +48,7 @@ export function playCreativeWork(work,{load,save,feedback}){
  d.addEventListener('close',()=>{active=false;window.removeEventListener('message',receive);frame.remove();d.remove()},{once:true});
  frame.srcdoc=creativeDocument(work.html,token);let loads=0;frame.addEventListener('load',()=>{if(++loads>1&&active){frame.remove();status.textContent='作品尝试离开离线页面，已停止运行。'}});d.showModal();
 }
-export function mountCreativeWorkshop(root,{roles,works,create,update,remove,play,back}){
+export function mountCreativeWorkshop(root,{roles,works,create,update,remove,play,back,followup}){
  root.replaceChildren();root.className='beCreativeWorkshop';
  const head=el('header');head.append(button('‹ 游戏',back),el('span','CREATIVE / 01'));root.append(head,el('h1','创作工坊'),el('p','由角色亲手制作的互动作品。'));
  const form=el('section',null,'beCreativeCompose'),select=el('select'),brief=el('textarea'),status=el('p','','beCreativeStatus');
@@ -50,5 +56,5 @@ export function mountCreativeWorkshop(root,{roles,works,create,update,remove,pla
  brief.placeholder='邀请他创作什么？留空由角色决定。';brief.maxLength=600;
  const make=button('邀请创作',async()=>{make.disabled=true;status.textContent='角色正在创作…';try{await create(select.value,brief.value);if(root.isConnected){brief.value='';status.textContent='作品已保存';draw()}}catch(e){status.textContent='创作未完成：'+e.message}finally{make.disabled=!roles.length}});make.disabled=!roles.length;
  form.append(select,brief,make,status);root.append(form,el('h2','作品收藏'));let onlyFavorites=false;const filter=button('仅收藏',()=>{onlyFavorites=!onlyFavorites;filter.setAttribute('aria-pressed',String(onlyFavorites));draw()});filter.setAttribute('aria-pressed','false');root.append(filter);const list=el('div',null,'beCreativeList');root.append(list);
- function draw(){list.replaceChildren();const rows=works().filter(w=>!onlyFavorites||w.favorite);if(!rows.length)list.append(el('p','还没有作品。'));for(const w of rows){const card=el('article'),actions=el('div',null,'beCreativeActions');card.append(el('small',w.author+' · HTML'+(w.progress!=null?' · 已有存档':'')),el('h3',w.title),el('p',w.description));const favorite=button(w.favorite?'已收藏':'收藏',async()=>{favorite.disabled=true;try{await update(w.id,{favorite:!w.favorite});if(root.isConnected)draw()}catch(e){status.textContent=e.message;favorite.disabled=false}});const del=button('删除',async()=>{if(!confirm('删除作品及进度？聊天中的作品入口将失效。'))return;del.disabled=true;try{await remove(w.id);if(root.isConnected)draw()}catch(e){status.textContent=e.message;del.disabled=false}});actions.append(button(w.progress!=null?'继续体验':'打开作品',()=>play(w)),favorite,del);card.append(actions);list.append(card)}}draw();
+ function draw(){list.replaceChildren();const rows=works().filter(w=>!onlyFavorites||w.favorite);if(!rows.length)list.append(el('p','还没有作品。'));for(const w of rows){const card=el('article'),actions=el('div',null,'beCreativeActions');card.append(el('small',w.author+' · HTML'+(creativeLabel(w)?' · '+creativeLabel(w):'')+(w.progress!=null?' · 已有存档':'')),el('h3',w.title),el('p',w.description));const favorite=button(w.favorite?'已收藏':'收藏',async()=>{favorite.disabled=true;try{await update(w.id,{favorite:!w.favorite});if(root.isConnected)draw()}catch(e){status.textContent=e.message;favorite.disabled=false}});const del=button('删除',async()=>{if(!confirm('删除作品及进度？聊天中的作品入口将失效。'))return;del.disabled=true;try{await remove(w.id);if(root.isConnected)draw()}catch(e){status.textContent=e.message;del.disabled=false}});actions.append(button(w.progress!=null?'继续体验':'打开作品',()=>play(w)),favorite,del);if(typeof followup==='function')actions.append(button('邀请续作',()=>{if(list.querySelector('.beCreativeFollowup'))return;const panel=el('section',null,'beCreativeFollowup'),kind=el('select'),input=el('textarea'),note=el('p','新作品会独立保存，旧版与进度不变。');for(const [v,t] of [['sequel','创作下一篇'],['edition','制作新版本']]){const o=el('option',t);o.value=v;kind.append(o)}input.placeholder='想法（可留空）';input.maxLength=600;const go=button('邀请',async()=>{go.disabled=true;try{await followup(w.id,kind.value,input.value);if(root.isConnected)draw()}catch(e){note.textContent=e.message;go.disabled=false}});panel.append(kind,input,note,go,button('取消',()=>panel.remove()));card.append(panel)}));card.append(actions);list.append(card)}}draw();
 }
