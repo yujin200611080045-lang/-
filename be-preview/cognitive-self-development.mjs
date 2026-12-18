@@ -31,7 +31,7 @@ export function parseDevelopmentOps(raw,plan){
    // Chat with the current partner is one interpersonal setting, even when
    // the discussion concerns a different subject.
    const context=e.source==='chat'&&kind==='behavior'?'relationship':r.context;
-   proofs.push({eventId:e.id,time:e.time,source:e.source,quote,kind,context});used.add(e.id);quotes.add(norm(quote));
+   proofs.push({eventId:e.id,time:e.time,source:e.source,...(e.source==='offline'&&e.offlineSceneId?{offlineSceneId:e.offlineSceneId}:{}),quote,kind,context});used.add(e.id);quotes.add(norm(quote));
   }
   if(!proofs.length)continue;
   seen.add(key);result.push({action:item.action,...(create?{category,topic,before,current}:{id:prior.id,...(item.action==='revise'?{current}:{})}),reason,evidence:proofs,recallCues:['challenge','retire'].includes(item.action)?[]:normalizeDevelopmentCues(item.recallCues),beliefIds:[...new Set(list(item.beliefIds).filter(id=>beliefIds.has(id)))].slice(0,4),habitIds:[...new Set(list(item.habitIds).filter(id=>habitIds.has(id)))].slice(0,4)});
@@ -39,9 +39,19 @@ export function parseDevelopmentOps(raw,plan){
  return result;
 }
 // Engineering guardrails, not validated psychological thresholds.
+// A saved offline scene is one independent experience, across reflection batches and wall-clock gaps.
+function independentDevelopmentGroups(evidence){
+ const sorted=evidence.slice().sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)),groups=[],scenes=new Map();
+ let lastOrdinary=null;
+ for(const p of sorted){
+  const scene=p.source==='offline'&&p.offlineSceneId;
+  if(scene){let g=scenes.get(scene);if(!g){g=[];scenes.set(scene,g);groups.push(g)}g.push(p);lastOrdinary=null;continue;}
+  if(!lastOrdinary||Date.parse(p.time)-Date.parse(lastOrdinary.at(-1).time)>30*60000){lastOrdinary=[];groups.push(lastOrdinary)}lastOrdinary.push(p);
+ }
+ return groups;
+}
 export function developmentStage(category,evidence){
- const sorted=evidence.slice().sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)),groups=[];
- for(const p of sorted){const g=groups.at(-1);if(!g||Date.parse(p.time)-Date.parse(g.at(-1).time)>30*60000)groups.push([p]);else g.push(p);}
+ const groups=independentDevelopmentGroups(evidence);
  const behavior=groups.filter(g=>g.some(p=>p.kind==='behavior')).length;
  if(!behavior)return 'emerging';
  const span=groups.length>1?Date.parse(groups.at(-1)[0].time)-Date.parse(groups[0][0].time):0,core=['trait','value','identity'].includes(category);
@@ -115,13 +125,12 @@ export function parseDevelopmentChecks(raw,plan){
   const kind=e.source==='chat'&&(!['relationship','social'].includes(item.context)||['interest','goal'].includes(r.category))?'expression':item.kind;
   const context=e.source==='chat'&&kind==='behavior'?'relationship':item.context;
   const presented=list(e.presentedSelfDevelopment).some(p=>p.id===r.id&&p.current===r.current);
-  seen.add(key);quotes.add(qkey);out.push({id:r.id,current:r.current,since:r.verificationSince,eventId:e.id,time:e.time,source:e.source,quote,...(situation?{situationQuote:situation}:{}),reason,kind,context,result:item.result,presented});
+  seen.add(key);quotes.add(qkey);out.push({id:r.id,current:r.current,since:r.verificationSince,eventId:e.id,time:e.time,source:e.source,...(e.source==='offline'&&e.offlineSceneId?{offlineSceneId:e.offlineSceneId}:{}),quote,...(situation?{situationQuote:situation}:{}),reason,kind,context,result:item.result,presented});
  }
  return out;
 }
 export function developmentVerificationSummary(row){
- const checks=list(row.verification).filter(p=>p.kind==='behavior').slice().sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)),groups=[];
- for(const p of checks){const g=groups.at(-1);if(!g||Date.parse(p.time)-Date.parse(g.at(-1).time)>30*60000)groups.push([p]);else g.push(p);}
+ const checks=list(row.verification).filter(p=>p.kind==='behavior'),groups=independentDevelopmentGroups(checks);
  const results=groups.map(g=>g.every(p=>p.result==='consistent')?'consistent':g.every(p=>p.result==='inconsistent')?'inconsistent':'mixed');
  let needsReview=false,negativeRun=0,positiveRun=0;
  for(const r of results){
