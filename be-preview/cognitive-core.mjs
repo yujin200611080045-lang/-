@@ -376,6 +376,19 @@ export function recentSubjectiveExperiences(history,when,covered=[]){
  }
  return out.reverse();
 }
+// Merge only matching recorded reply IDs from the current scoped chat history.
+export function mergeRecentSubjectiveExperiences(context,priorVoices){
+ const covered=(context.recentSituations??[]).filter(r=>r.pastInnerVoice&&r.replyId);
+ const byId=new Map(priorVoices.filter(r=>r.replyId).map(r=>[r.replyId,r]));
+ for(const situation of covered){
+  const prior=byId.get(situation.replyId);
+  if(prior?.pastUnspokenWords&&prior.time===situation.time)situation.pastUnspokenWords=prior.pastUnspokenWords;
+ }
+ const missing=priorVoices.filter(r=>!r.replyId||!covered.some(s=>s.replyId===r.replyId&&s.time===r.time));
+ if(missing.length)context.recentSubjectiveExperiences=missing;
+ else delete context.recentSubjectiveExperiences;
+ return context;
+}
 function recentSituations(branch,when,events=new Map(branch.events.map(e=>[e.id,e]))){
  const out=[];
  for(let i=branch.history.length-1;i>=0&&out.length<3;i--){
@@ -1145,7 +1158,7 @@ export function legacyRelationshipMaterial(person,enabled){
 export const CognitiveCore={
  finalizeReplyLayout,replyLayoutStats,naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,roleIdentityMaterial,
  validRoleZone,deviceRoleZone,localRoleTime,roleClock,roleClockInstruction,
- contextBudget,budgetChatHistory,skipAdvisoryForChat,recentSubjectiveExperiences,subjectiveContinuityRule,
+ contextBudget,budgetChatHistory,skipAdvisoryForChat,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,subjectiveContinuityRule,
  cognitiveReplyStyle,
  legacyRelationshipMaterial,
  recentBeforeInput,
