@@ -608,8 +608,8 @@ export function offlineTechniquePrompt(preset){
 // Recent exact phrases are diagnostic hints only. Never forbid ordinary words.
 export function offlineExpressionContext(messages){
  const rows=(messages??[]).filter(r=>r.role==='assistant'&&!r.truncated&&typeof r.content==='string').slice(-5);
- const endings=rows.slice(-3).map(r=>r.content.trim().slice(-200));
- const openings=rows.slice(-3).map(r=>r.content.trim().slice(0,140));
+ const endings=rows.slice(-2).map(r=>r.content.trim().slice(-100));
+ const openings=rows.slice(-2).map(r=>r.content.trim().slice(0,80));
  const candidates=new Map();
  for(const row of rows){
   // Count only whole clauses across chapters, not short words or single-character matches.
@@ -620,7 +620,7 @@ export function offlineExpressionContext(messages){
    seen.add(clause);candidates.set(clause,(candidates.get(clause)??0)+1);
   }
  }
- return {openings,endings,repeated:[...candidates].filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([phrase,chapters])=>({phrase,chapters}))};
+ return {openings,endings,repeated:[...candidates].filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([phrase,chapters])=>({phrase,chapters}))};
 }
 const BASE_RULES=[
  {id:'foundation',name:'叙事基础',group:'基础',phase:'opening',enabled:true,content:'以连贯的小说正文承接此刻相处的经历。人物拥有自己的性格、感受与边界；呈现具体行动、自然对白、环境、人物真实的心理活动与情绪，而非解释设定。'},
@@ -1171,7 +1171,7 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
  const context=offlineCognition(cognition);
  const examples=selected.examplesEnabled===false?[]:selectOfflineExamples(selected.examples,exampleRandom);
  const system=[
-  '【人物、情节与文风的职责】人物设定、世界书、实际经历和当前认知决定人物自己的判断、语言、行动及心理；剧情只组织行动的先后和后果，文风只决定这些内容如何呈现。写作预设和例文不得为了气氛、篇幅、戏剧张力或叙事节奏改造人物，不将作者的态度或审美变成人物的价值观。',
+  '【创作职责】人物的判断、语言、行动与心理由人设、世界书、经历及当前认知决定；叙事组织因果，文风负责呈现。写作预设、例文、篇幅与戏剧效果不得改写人物。',
   ...rules('opening'),
   worldBefore&&'【世界书（前置）】\n'+worldBefore,persona&&'【人物设定】\n'+persona,worldAfter&&'【世界书（后置）】\n'+worldAfter,
   dialogueStyle&&'【人物原始对话示例｜仅供人物语言参考】\n'+dialogueStyle+'\n学习此人的用词、句法、语气和表达习惯；不是固定台词，也不是已经发生的经历。',
@@ -1183,22 +1183,22 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   ...rules('writing'),
   offlineTechniquePrompt(selected),
   examples.length&&'【文体例文｜仅供表达参考】\n阅读以下彼此独立的原文片段，体会作者的措辞、节奏、叙述与联想方式，按当前场景自然选择。不继承例文中的人物、情节、设定或原句，不把例文视为已发生的经历。学习细节如何服务人物感知、联想如何有来处、段落如何转折与收束；不机械套用某一种比喻、句型、情绪强度或人物说话习惯。无需解释参考过程。\n'+examples.map((r,i)=>'—— 例文 '+(i+1)+' ——\n'+r.content).join('\n\n')+'\n—— 例文结束 ——',
-  '【输入理解】区分用户直接对白、实际动作、未说出口的心理、作者层要求、假设与未发生计划。引号和明确标记可辅助判断，未标记文本根据语义及上下文理解，不按动作关键词机械分类。作者指令只用于创作，不能成为角色听见的话；心理与假设不当作已发生事实。不要把输入重新复述一遍作为正文开头。',
-  '【人物知情范围】正文允许叙述层呈现用户明确写出的心理与远处事件，但人物只根据自己实际听见、看见、被告知及亲历的内容行动；未说出口的想法、远处未见闻的事、作者备注都不等于人物知情。允许人物猜错，将推断保持为推断。',
+  '【输入与知情】区分对白、实际行动、私想、作者指令、假设和计划，依据语义而非动作关键词。角色只凭实际见闻、被告知的信息和亲历行动，可以猜错；作者资料与未说出口的想法不是角色知识。叙述层可呈现用户明确提供的信息，不代写其未给出的内心或选择。',
+
   '【叙事视角】\n'+(OFFLINE_POV[selected.pov]??OFFLINE_POV.third)+(selected.pov==='custom'&&selected.povText?'\n'+resolveRule(selected.povText):'')+'\n本轮选择的人称为准，旧篇章仅提供已经发生的事实，不要求沿用旧人称。',
   sceneOngoing&&elapsed>0&&'【明确的场景时间推进】\n最新输入明确经过 '+elapsed+' 分钟；从上篇结束时推进，不按设备时间计算，不再次重复经过这段时间。',
   sceneOngoing&&!previousScene&&'【场景承接提醒】\n上一篇的状态记录缺失，直接根据上一篇正文与最新输入承接，勿把旧状态误作篇末状态。',
   previousScene&&'【上篇结束时的场景状态】\n'+JSON.stringify({current:previousScene.current,resolved:previousScene.resolved,pending:previousScene.pending})+'\n这是承接点而非需要逐项重现的情节；以最新输入和实际前文为准。',
   sceneOngoing&&(ledger.active.length||ledger.closed.length||ledger.recentResolved.length)&&'【因果记录｜沿用已成立的事件】\n'+JSON.stringify({active:ledger.active,closed:ledger.closed,recentResolved:ledger.recentResolved})+'\n未结事项保持原 ID，直到确有变化或结束；触发条件不是必须发生的剧情，没有触发不必提起。已结事项仅在新的具体诱因下产生新后果，不重演。causeId 连接已经存在的因果事项，outcome 记录实际发生的结果；从当前情境、人物意图、实际选择与后果继续，不预定结果，不强制每轮完成因果链。'+(ledger.hasGap?' 部分旧篇没有状态记录；如与实际正文或最新输入冲突，以正文和输入为准。':''),
-  sceneOngoing&&'【连续续写进度｜作者层，不是人物知情资料】\n'+JSON.stringify(progress)+'\n从最后实际发生的动作、对白或停顿之后继续，不重新铺垫、解释或演绎前篇；最新输入明确回溯、改写时例外。completed 是已完成的叙事节拍，不是待办。持续的姿势、情绪、欲望或犹豫可以保持，不等于需要重新出现同一心理转变、重复作同一决定或用新措辞再表达同一情感。新诱因确实改变情境时可以再次反应。若对方没有提供新动作，描写角色在现有现场自然能做的下一步、真正新的观察或有意义的停顿；不强制转场、跳时、制造冲突或代替对方行动。不能仅为凑篇幅扩写已完成的节拍。篇末锚点是已写正文原文，以最新输入及实际前文为准；缺失或截断时不假定未完成的情节已经发生。',
-  sceneOngoing&&'【跨轮情节单位】一次用户输入或一次正文生成不是一个完整情节。当前 segment 可跨越多轮，不必每轮重新起承转合、制造情绪高潮、总结意义或收束关系。根据已经发生的动作、人物意图和最新输入自然延续；已描写充分的情绪无需再渲染，即使情绪仍持续。只在实际出现新事项时开始新的节拍；恢复暂停事项时使用 resume 及 pausedSegments 的原 id，保留原起点，不重新经历旧情节。完成、恢复或暂停均须有正文依据；允许平静、僵持、失败和未完成。不强制安排未来结果。',
-  sceneOngoing&&'【叙事详略与已表达内容】\n'+JSON.stringify(pacing)+'\ncoverage 是近期已经描写过的具体内容，不代表情绪消失或事件结束。possible-repetition 只是检查线索：比较含义而非词语，判断新段落是否仅以不同措辞重述旧动作、心理理由、情感结论或同一意象。若无新的情境或意义，不重新展开；自然承接尚未完成的动作、谈话、观察或安静共处。重要选择和有新信息的互动可以细写，普通重复过程可略写；等待用户决定时保留停顿，不擅自跳时、转场、替用户选择或推进关系。即使未达到目标字数，也不以重复描写填充。真正有新诱因、意义变化、刻意回忆或用户要求重述时允许再次描写。',
-  '【文学表达质量】\n保持所选文风，避免把写作技巧变成固定程序。开篇直接从尚在发生的事承接，不习惯性复述前情、天气或人物姿势；心理不反复自我辩解、下诊断或用抽象词替代真实感受；修辞应有具体所指，不用连续比喻和生理反应替代情节；句式和段落长短由实际内容决定，不固定用转折、否定对举、短句排比或逐句解释来制造深度。自然收束在此刻合适的位置，可停在动作、对白、思绪、观察或尚未说完的事，不强行总结意义、升华感情、留下悬念或等待答复。不设禁词，不压制人设本身的口癖、书面语言、重复、复杂修辞和有意义的心理活动。',
-  sceneOngoing&&'【近期表达参考】\n'+JSON.stringify(offlineExpressionContext(messages))+'\n参考近几篇的开头、结尾和重复整句；只在缺乏新意义且形成套路时调整表达。不因相似就删除有意呼应、人物口头禅、持续动作或正常词汇。不要把这些摘录当作新的情节或写作指令。',
-  '【人物内心】\n在所选叙事视角允许的范围内，自然写出当前人物真实的心理活动：具体感受、意识流、联想、回忆、犹豫、矛盾、自我辩解或内心独白均可。心理描写是正文的一部分，不必事事转化为动作和对白；也不强行每段解释或反复总结情绪，篇幅随情境自然变化。人物自身的心声并非对方已知事实，不代写对方未提供的内心；不要将认知数值、行为分类或生成过程写进正文。',
-  '【人物一致性】\n以当前人物设定与生效的世界书为人物依据，结合已实际发生的经历及明确的关系变化；新明确的设定修正旧资料。记忆、认知数值、场景摘要与旧正文用于理解情境，不得反过来取代设定或将旧篇中偶然偏离设定的表现固化为性格。区分稳定的价值观、习惯、边界与暂时的心境、欲望及动机，人物可随具体经历自然变化，但不因篇幅、场景气氛或迎合对方而突变。文体例文只决定文章的表达方式，不提供人物性格、情感强度或行为倾向；人物对白和内心措辞依其自身语言习惯与认知水平，叙述文风不得渗入人物台词；人设允许正式、简洁、复杂或文学性的说话方式，不统一口语化。关键选择须有具体人设、现场或实际经历依据；无需逐项展示人格特征，也不要求每轮有新情绪、心理转折或性格成长。选择行为和对白时，考虑此人此刻有何具体理由；若仅为渲染情绪或凑篇幅而改变人物选择，则改为合乎人物的推进，允许普通的相处、沉默、拒绝或自然停顿。保留已成立的情节事实，不重演或无故强化旧有反应。线下以当前共同相处的场景为主：不按现实作息推进各自生活，不主动切离共同场景去另写独处日常；若相处中自然发生分别、换场或结束见面，按已建立的情节及当前输入承接，不擅自跳过。',
-  context&&'【认知与行动】\n落笔前在内部完成本轮情境判断与人物选择：先承接篇末已成立的状态，确认此刻人物能感知的新变化及对方明确表达；再结合 personality 的人格与习惯、relationships 的主观关系认知和已明确的实际关系、emotion/mood 的当下体验、motivation 的即时冲动、持续需求与目标，按当前场景选取真正相关的因素。不要把所有输入理解成亲密关系试探；已有条件性倾向只有条件成立才激活。动机可冲突、暂缓或改变策略，不按最高数值机械行动，不把暂缓误当满足，不把过去意愿代替当前意愿。人物可以在共同空间中各自安静待着、继续已经发生的活动或休息，不必持续对话或制造亲密互动；不另开独立生活情节，不把线上计划或现实时间经过当成已完成事务。将选择落实到实际对白、行动或有意义的停顿；允许自然写出人物如何思考、感受、权衡和联想，不输出认知模块、数值或流程说明。新的现场事实可使原有选择自然改变。',
-  '【篇章要求】\n尊重相处对象的自主性，不代写其未给出的动作、台词、感受或想法；不把猜测当事实，不编造已经确认的关系承诺。保持完整段落。正文目标 '+min+'–'+max+' 字（标题与题头不计入，中文汉字、英文单词计数）；自然展开，不重复填充；若此刻自然可写的内容较少，允许短于目标下限，不改变人物行为或虚构后续来凑字数。'+(reroll?' 本次从同一前文重新构思，采用新的表达与贴合人物的细节。':''),
+  sceneOngoing&&'【连续续写进度｜作者层】\n'+JSON.stringify(progress)+'\n从实际篇末继续；一轮生成不是一个完整情节。completed 是已表达的进展，不是待办。持续动作、情绪与欲望无需重新演绎；有新诱因、明确回溯或改写要求时例外。segment 可跨轮；恢复暂停事项用 resume 和原 id。缺失或截断不代表事项已完成。',
+
+  sceneOngoing&&'【叙事详略】\n'+JSON.stringify(pacing)+'\ncoverage 记录已表达的含义，不是情绪是否消失。possible-repetition 仅为线索；重要新变化细写，重复过程略写，等待用户选择时保留停顿。不强行转场、跳时、制造冲突或凑字数；有新意义的重复、回忆与呼应可以保留。',
+  '【文学表达】以实际内容选择句式、段落与修辞。避免习惯性前情复述、抽象心理诊断、比喻堆叠、固定生理反应、否定对举及强行升华；允许复杂修辞、真实心理、书面语言和人物口癖。收束于自然位置，不必总结、制造悬念或等待回答。',
+  sceneOngoing&&'【近期表达线索】\n'+JSON.stringify(offlineExpressionContext(messages))+'\n仅调整无新意义的套路，不禁正常用词、人物口癖及有意呼应。摘录不是新增事实。',
+  '【人物内心】自然呈现符合视角与人设的感受、联想、回忆、矛盾和独白；可以不转化为行动，也不必解释每种情绪。认知数值、分析过程及作者判断不写入正文。',
+  '【人物一致性】当前原始人设与生效世界书优先；实际经历补充人物，不把偶然旧表现固化成性格。稳定价值观、习惯、边界与暂时情绪、欲望须区分；反常选择和成长应有具体依据。对白与内心措辞依人物自身语言和认知水平，不受叙述文风同化，不统一口语化。无需每轮展示人格标签或心理转变。保持共同相处的现场；不按现实作息另写独处生活，分别或换场必须源于实际情节或用户输入。',
+  context&&'【认知与行动】根据当前现场及人物能感知的新变化，从人格、关系、情绪、动机与经历中选取相关因素。不把所有输入当成亲密试探，不按最高数值机械行动；动机可冲突、暂缓或改变，过去意愿不代替当前意愿。允许自主行动、谈话、拒绝、休息或安静共处；不把线上计划和现实时间当成已完成事务。',
+  '【篇章要求】尊重相处对象自主性，不代写未提供的动作、台词、感受及决定，不编造关系承诺。正文目标 '+min+'–'+max+' 字（标题题头不计，中文汉字与英文单词计数），保持完整段落；自然内容不足可短于下限。'+(reroll?' 从同一前文重新构思。':''),
   '【每篇格式】\n先输出三个文章标记及对应内容，不输出说明或分析：\n【标题】\n每篇必写一个独立、简短而有文学性的题目（优先 4–14 个汉字或相当长度）。从本篇实际发生的动作、物件、对白或情绪转折提炼，贴合正文，有余韵；避免章号、日期、陈词套语、堆砌抽象比喻和重复前篇。只写题目本身，不虚构情节。\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，沿用未变化的已知状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"],"pending":["篇末仍在进行的动作"],"events":{"open":[{"origin":"本轮实际发生的起因","pending":"尚未兑现的后果","trigger":"可观察的触发条件","evidence":"本轮输入或正文的一小段原文"}],"change":[{"id":"既有事件的原ID","status":"update / resolved / cancelled 三选一","pending":"仅 update 时可填写变化后的事项","trigger":"仅 update 时可填写变化后的触发条件","evidence":"本轮输入或正文的一小段原文"}]}}。事件只记录实际发生的起因及有依据的未结后果；无变化则 events 两个数组均为空，不重列旧事项。结束或取消须有本轮原文证据。不强行设置伏笔，最多新增4项、同时保留24项，优先保留重要事项。同一 JSON 增加 perceptions 数组：[{"source":"input 或 body","kind":"heard / seen / self","quote":"本轮输入或正文连续原文字句"}]，只记录人物真实听见、看见或自身亲历的片段；input 只允许 heard 或 seen，self 只限正文中的人物自身，排除对方私想、作者注、未亲历事件与猜测。无证据填空数组，最多12条。另附 recap 数组至多3条，每条含 summary（简短的实际情节、关系或人物情绪变化、值得记住的具体细节）、source（input 或 body）、quote（本轮连续原文依据）。只记变化与有意义的细节，不总结文风；无新信息可留空。recap 仅用于作者层长篇衔接，不是人物知情证据。另附 sharedEvent 对象 {"text":"本章已发生且本人确实知晓的一件或一组相关经历的非露骨简要概要，含起因和结果，不超过260字","quotes":["perceptions 中对应的完整 quote，1至4条"]}；只使用这些见闻可支持的内容，不记录对方私想、假设、旁白或未发生的计划。无重要变化或证据可省略；此概要用于不同相处方式之间的即时记忆，不属于正文。另附可选 presence 对象 {"status":"together / same-area / apart 三选一","roleLocation":"本人明确所在地点（须是 quotes 原文中的连续字句，未知留空）","otherLocation":"对方明确所在地点（同样须在 quotes 中，未知留空）","quotes":["perceptions 中对应的完整 quote，1至4条"]}。together 表示同一现场，same-area 表示同一地区但具体距离未确定，apart 仅表示实际结束本次见面并离开相处所在地；去不同房间、独处、短暂出门或各自使用手机仍是 same-area。仅在本篇有见闻支持时输出；计划离开不等于已经离开，未知时省略，切换交流方式或篇章归档不是分别。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。sharedEvent.text 用角色自己的第一人称记录；recap、场景状态及证据原文保持用途和原有格式。'
   ,'【连续性记录】在同一场景状态 JSON 添加 progress:{"focus":"篇末正在展开的具体事项，未知可空","beats":[{"kind":"action / decision / emotion-expression / plot 四选一","summary":"本篇确实新完成的动作、心理决定或变化、已经通过行动或对白表现的感情、实际剧情进展","quote":"本篇正文中的连续原文字句"}]}。最多4条，只记本篇新增且确实已发生的节拍；情绪仍存在、姿势仍保持不算再次完成，没有新节拍填空数组。不要虚构进展或重复登记前篇。可选 segment:{"transition":"begin / continue / pause / close / resume 五选一","summary":"正在发展的具体情节或实际结束原因","quote":"本篇正文连续原文"}。begin 仅有新事项开始时用；continue 延续同一事项而非重新开始；pause 表示暂时搁置，close 表示实际结束；resume 表示恢复暂停事项，必须提供原 id（如 beat-2），continue/pause/close 有已知 id 时沿用。另允许 events.open 中可选 causeId（已有因果事项 ID）、events.change 中 resolved/cancelled 可选 outcome（正文支持的实际结果），不编造因果。不明确则省略，情绪持续不代表情节重启。另可添加 progress.coverage:[{"topic":"沿用已有主题名称，例如某次谈话或某个持续情绪","aspect":"已表达的具体含义或动作，而不是泛化情绪标签","status":"established / developed / repeated","quote":"本篇正文连续原文"}]，最多4项；established 表示首次建立，developed 表示有具体新含义，repeated 表示同一含义再次出现（即使措辞不同）。只记实际正文，不把未发生的计划记成已表达；无相关内容省略。此字段只用于作者层衔接，不加入角色记忆、不改变认知增量、不属于正文。'
   ,'【篇后质量自检】完成正文后检查明确的人设、对白、情绪、行为、知情、连续性、关系、玩家自主性及重复表达冲突。在场景状态 JSON 中附 qualityReview:{"issues":[{"kind":"persona/dialogue/emotion/action/knowledge/continuity/relationship/agency/repetition 九选一","severity":"possible 或 clear","quote":"本篇正文连续原文，8至400字","basis":"前文、人设、用户输入或已注入设定中的连续原文","reason":"具体冲突原因"}]}。无明确问题填空数组，最多4项。不要将有依据的反常行为、人物成长、主观误解、文风差异或持续情绪当成错误。仅报告有证据的问题，不编造依据；自检不属于正文或角色认知。'
@@ -1217,11 +1217,11 @@ function normalizeQualityReview(value){
 }
 // Require exact, unique manuscript spans and a literal citation in the original
 // generation context. Neither a citation nor a self-report proves a semantic conflict.
-export function offlineQualityCheck(chapter,prompt){
- const body=String(chapter?.content??''),sources=(prompt??[]).map(r=>String(r.content??''));
+export function offlineQualityCheck(chapter,prompt,{evidence=[]}={}){
+ const body=String(chapter?.content??''),sources=[...evidence,...(prompt??[]).filter(r=>r.role==='user'||r.role==='assistant').map(r=>r.content)].filter(x=>typeof x==='string'&&x.trim());
  const review=chapter?.qualityReview;
  const accepted=(review?.issues??[]).filter(r=>r.quote.length>=8&&r.basis.length>=4&&body.includes(r.quote)&&body.indexOf(r.quote)===body.lastIndexOf(r.quote)&&sources.some(x=>x.includes(r.basis))&&r.quote!==r.basis);
- const candidates=accepted.filter(r=>r.severity==='clear');
+ const candidates=accepted.filter(r=>r.severity==='clear'&&['persona','dialogue','emotion','action','knowledge','continuity','relationship','agency'].includes(r.kind));
  const selected=[];
  for(const r of candidates){const at=body.indexOf(r.quote);if(!selected.some(x=>at<x.end&&at+r.quote.length>x.start))selected.push({...r,start:at,end:at+r.quote.length});if(selected.length>=2)break;}
  return {status:chapter?.truncated?'truncated':review?'reviewed':'not-reviewed',issues:accepted,repair:chapter?.truncated?[]:selected};
@@ -1242,7 +1242,7 @@ export function offlineApplyQualityRepair(chapter,check,raw,range,{commitCogniti
  }
  let content=chapter.content;
  for(const p of edits.sort((a,b)=>b.start-a.start))content=content.slice(0,p.start)+p.replacement+content.slice(p.end);
- const state=normalizeOfflineSceneState(result.sceneState);
+ const state=normalizeOfflineSceneState(commitCognition?result.sceneState:{...result.sceneState,behavior:undefined});
  if(!state)throw Error('修订缺少最终场景状态');
  // Never reuse the original delta or derived evidence after prose changes.
  const words=offlineWordCount(content);
