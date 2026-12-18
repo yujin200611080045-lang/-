@@ -44,6 +44,14 @@ export function chapterSubtitle(article){
  const phrase=(body.match(/[^。！？!?，、；;\n]+[，、；;。！？!?]?/g)??[]).map(v=>v.trim()).find(v=>v.length>=8&&v.length<=48);
  return phrase??'';
 }
+export function parseHereCreative(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return null;
+ const action=value.action,id=clean(value.id,80),brief=clean(value.brief,300);
+ if(action==='draft'&&brief)return {action,brief};
+ if(action==='revise'&&id&&brief)return {action,id,brief};
+ if(action==='share'&&id)return {action,id};
+ return null;
+}
 export function parseOffstage(raw,range){
  const v=readOffstageObject(raw);
  const a=v.article??(v.title&&v.body?v:null);
@@ -64,7 +72,7 @@ export function parseOffstage(raw,range){
  const originalSubtitle=range?true:a.subtitleMode==='original';
  const social=(Array.isArray(a.social)?a.social:[]).slice(0,3).filter(s=>s&&typeof s==='object'&&['meet','interact'].includes(s.action)&&clean(s.evidence,500).length>=4&&body.includes(clean(s.evidence,500))).map(s=>({...s,evidence:clean(s.evidence,500)}));
  const tags=offstageTags(a);
- return {minutes,article:{title,body,summary,thread,reason,subtitle:chapterSubtitle({...a,body,subtitleMode:originalSubtitle?'original':a.subtitleMode}),...(originalSubtitle?{subtitleMode:'original'}:{}),kind:tags[0]??a.kind,...(tags.length?{tags}:{}),social,...(typeof a.experience?.evidence==='string'&&a.experience.evidence.trim().length>=4&&a.experience.evidence.trim().length<=500&&body.includes(a.experience.evidence.trim())?{experience:{evidence:a.experience.evidence.trim()}}:{}),lifeUpdate:a.lifeUpdate&&typeof a.lifeUpdate==='object'?a.lifeUpdate:undefined,...(a.director&&typeof a.director==='object'?{director:a.director}:{})}};
+ return {minutes,creative:parseHereCreative(v.creative),article:{title,body,summary,thread,reason,subtitle:chapterSubtitle({...a,body,subtitleMode:originalSubtitle?'original':a.subtitleMode}),...(originalSubtitle?{subtitleMode:'original'}:{}),kind:tags[0]??a.kind,...(tags.length?{tags}:{}),social,...(typeof a.experience?.evidence==='string'&&a.experience.evidence.trim().length>=4&&a.experience.evidence.trim().length<=500&&body.includes(a.experience.evidence.trim())?{experience:{evidence:a.experience.evidence.trim()}}:{}),lifeUpdate:a.lifeUpdate&&typeof a.lifeUpdate==='object'?a.lifeUpdate:undefined,...(a.director&&typeof a.director==='object'?{director:a.director}:{})}};
 }
 export const offstageOutputContract='【本轮最终输出协议，优先于资料中的聊天格式】本轮是第三人称幕外生活观测，不是聊天回复、心声或气泡。人设、语言资料和世界书只用于理解人物与世界；不得用其中的聊天输出格式替代本协议。只输出一个合法 JSON 对象，不加 Markdown、解释、思考过程或其他字段包装。若无值得记录的内容，输出 {"action":"wait","nextMinutes":120}。若有，输出 {"action":"publish","nextMinutes":180,"article":{"title":"文学性题目","subtitle":"原创题记","subtitleMode":"original","body":"完整第三人称正文（遵守本轮字数设置）","summary":"角色亲历摘要","thread":"故事线名称","tags":["daily"],"reason":"推送理由","social":[],"lifeUpdate":{}}}。action 必填且只能为 wait 或 publish；nextMinutes 为数字；publish 的 article 六个核心字段 title/body/summary/thread/tags/reason 必填。所有正文换行须用合法 JSON 转义。article.subtitle 必填：原创题记，8至72字，subtitleMode 固定为 original；题记只用于阅读，不作为认知事实或亲历证据；可按正文证据增加其他可选字段，不编造证据。';
 export function offstageMessages(context,{identity='',layout='layered-v1',writing={}}={}){
@@ -111,7 +119,7 @@ export function createOffstage({accountId,pairs,validate,ready,prepare,notify,on
    if(!article){patch(p.id,{status:'情境已变化，稍后重新判断',next:now()+5*60000});return false}
    const words=offlineWordCount(plan.article.body),range=hereWritingRange(ctx.range);
    patch(p.id,{status:'已更新一篇生活篇章 · '+words+' 字'+(words<range.min||words>range.max?'（偏离目标范围）':''),next:nextAt(p,plan.minutes)});
-   notify(p,article);return true;
+   notify(p,article);if(plan.creative&&ctx.afterCommit)await ctx.afterCommit(plan.creative,article,controller.signal);return true;
   }catch(e){if(!controller.signal.aborted)patch(p.id,{status:'生活记录失败：'+String(e.message??e).slice(0,140),next:now()+30*60000});return false}
   finally{active.delete(p.id);wake()}
  }
