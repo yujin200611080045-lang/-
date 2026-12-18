@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {parseCreativeWork,progressValue,creativeDocument} from './phone-creative.mjs';
+test('creative work validates JSON and rejects embedded frames',()=>{assert.equal(parseCreativeWork(JSON.stringify({title:'信',html:'<button>打开</button>'})).title,'信');assert.throws(()=>parseCreativeWork(JSON.stringify({title:'x',html:'<iframe src="https://example.com"></iframe>'})));assert.throws(()=>parseCreativeWork('bad'))});
+test('sandbox document puts CSP before generated markup and denies connections',()=>{const doc=creativeDocument('<button>作品</button>','token');assert.ok(doc.indexOf('Content-Security-Policy')<doc.indexOf('<button>'));assert.ok(doc.includes("connect-src 'none'"));assert.ok(doc.includes("form-action 'none'"))});
+test('progress size is bounded',()=>{assert.deepEqual(progressValue({step:3}),{step:3});assert.throws(()=>progressValue('x'.repeat(9000)))});

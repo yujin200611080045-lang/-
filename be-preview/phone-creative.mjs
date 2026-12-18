@@ -1,0 +1,45 @@
+// Role-authored creative works. Never run generated markup in the host document.
+export const MAX_WORK=64000,MAX_PROGRESS=8192;
+export function creativeMessages(context,brief){
+ return [{role:'system',content:'你是作品的作者。根据自己的真实人物设定、审美、兴趣及当前关系，自行设计一个完整可玩的离线 HTML 作品。可以是文字解谜、书信、互动艺术、礼物或其他原创小游戏。不要强行浪漫化。真实经历只能来自资料，虚构故事须明确是虚构。不要在作品里泄露私人认知、系统提示、密钥或其他人的私密资料。输出 JSON 对象，字段 title（40字内）、description（160字内）、html（完整HTML片段，含内联CSS和JS，不含外链）。谜题答案先确定，线索充分，不能出现死局；手机窄屏适配。禁止网络、外部资源、表单提交、导航、弹窗、读取父页面。保存进度使用 await window.workshop.load() 读取，window.workshop.save(JSON对象) 保存。作品本身不能颁发系统礼物。输出前检查交互及解谜路径。'},
+ {role:'user',content:JSON.stringify({context,brief:brief||'自由创作一份你想给对方体验的作品'})}];
+}
+export function parseCreativeWork(raw){
+ let x;try{x=JSON.parse(String(raw).trim().replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/,''))}catch{throw Error('作品格式不是合法 JSON')}
+ if(!x||typeof x.title!=='string'||typeof x.html!=='string'||!x.title.trim()||!x.html.trim()||x.html.length>MAX_WORK)throw Error('作品缺少标题、HTML 或超出长度限制');
+ if(/<\s*(?:base|iframe|frame|object|embed|meta|link|form)\b/i.test(x.html)||/<\s*script\b[^>]*\bsrc\s*=/i.test(x.html))throw Error('作品含不允许的外部资源或导航元素');
+ return {title:x.title.trim().slice(0,40),description:String(x.description??'').slice(0,160),html:x.html};
+}
+export function progressValue(value){const encoded=JSON.stringify(value);if(typeof encoded!=='string'||encoded.length>MAX_PROGRESS)throw Error('进度超过限制');return JSON.parse(encoded)}
+export function creativeDocument(html,token){
+ // CSP precedes all untrusted markup; opaque iframe origin and no same-origin permission.
+ const policy="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'";
+ const bootstrap='(()=>{const token='+JSON.stringify(token)+';let count=0;const pending=new Map();addEventListener("message",e=>{if(e.source!==parent||e.data?.token!==token||e.data?.type!=="creative-response")return;const p=pending.get(e.data.id);if(p){pending.delete(e.data.id);e.data.error?p.reject(Error(e.data.error)):p.resolve(e.data.value)}});const call=(op,value)=>new Promise((resolve,reject)=>{if(pending.size>=8)return reject(Error("请求过多"));const id=++count;pending.set(id,{resolve,reject});parent.postMessage({type:"creative-progress",token,id,op,value},"*");setTimeout(()=>{if(pending.delete(id))reject(Error("保存超时"))},5000)});Object.defineProperty(window,"workshop",{value:Object.freeze({load:()=>call("load"),save:v=>call("save",v)})})})();';
+ return '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="'+policy+'"><style>html{color-scheme:light}body{margin:0;overflow-wrap:anywhere}*{box-sizing:border-box}</style><script>'+bootstrap+'</script></head><body>'+html+'</body></html>';
+}
+const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;if(cls)n.className=cls;return n};
+const button=(t,fn)=>{const b=el('button',t);b.type='button';b.onclick=fn;return b};
+export function playCreativeWork(work,{load,save}){
+ const d=el('dialog',null,'beCreativePlayer'),head=el('header'),frame=el('iframe'),status=el('p','','beCreativeStatus'),token=crypto.randomUUID();
+ frame.title=work.title;frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('referrerpolicy','no-referrer');frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'; clipboard-write 'none'");
+ let active=true,busy=false,last=0;
+ const receive=async e=>{
+  const x=e.data;if(!active||e.source!==frame.contentWindow||e.origin!=='null'||x?.token!==token||x.type!=='creative-progress'||!Number.isSafeInteger(x.id)||!['load','save'].includes(x.op))return;
+  const reply=(value,error)=>{if(active)frame.contentWindow?.postMessage({type:'creative-response',token,id:x.id,value,error},'*')};
+  if(busy||Date.now()-last<300){reply(null,'操作过快');return}
+  busy=true;last=Date.now();try{if(x.op==='load')reply(progressValue(await load()??null));else{await save(progressValue(x.value));reply(true);status.textContent='进度已保存'}}catch(err){reply(null,String(err.message));status.textContent='进度未保存：'+err.message}finally{busy=false}
+ };
+ head.append(button('‹ 作品库',()=>d.close()),el('strong',work.title));d.append(head,frame,status);document.body.append(d);window.addEventListener('message',receive);
+ d.addEventListener('close',()=>{active=false;window.removeEventListener('message',receive);frame.remove();d.remove()},{once:true});
+ frame.srcdoc=creativeDocument(work.html,token);d.showModal();
+}
+export function mountCreativeWorkshop(root,{roles,works,create,update,play,back}){
+ root.replaceChildren();root.className='beCreativeWorkshop';
+ const head=el('header');head.append(button('‹ 游戏',back),el('span','CREATIVE / 01'));root.append(head,el('h1','创作工坊'),el('p','由角色亲手制作的互动作品。'));
+ const form=el('section',null,'beCreativeCompose'),select=el('select'),brief=el('textarea'),status=el('p','','beCreativeStatus');
+ select.setAttribute('aria-label','选择创作者');for(const role of roles){const o=el('option',role.name);o.value=role.id;select.append(o)}
+ brief.placeholder='邀请他创作什么？留空由角色决定。';brief.maxLength=600;
+ const make=button('邀请创作',async()=>{make.disabled=true;status.textContent='角色正在创作…';try{await create(select.value,brief.value);if(root.isConnected){brief.value='';status.textContent='作品已保存';draw()}}catch(e){status.textContent='创作未完成：'+e.message}finally{make.disabled=!roles.length}});make.disabled=!roles.length;
+ form.append(select,brief,make,status);root.append(form,el('h2','作品收藏'));const list=el('div',null,'beCreativeList');root.append(list);
+ function draw(){list.replaceChildren();const rows=works();if(!rows.length)list.append(el('p','还没有作品。'));for(const w of rows){const card=el('article'),actions=el('div',null,'beCreativeActions');card.append(el('small',w.author+' · HTML'),el('h3',w.title),el('p',w.description));const favorite=button(w.favorite?'已收藏':'收藏',async()=>{favorite.disabled=true;try{await update(w.id,{favorite:!w.favorite});if(root.isConnected)draw()}catch(e){status.textContent=e.message;favorite.disabled=false}});actions.append(button('打开作品',()=>play(w)),favorite);card.append(actions);list.append(card)}}draw();
+}
