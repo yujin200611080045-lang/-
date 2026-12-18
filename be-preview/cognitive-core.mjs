@@ -299,7 +299,7 @@ export function recallSelfUnderstanding(state,query,max=3,contextQuery=''){
  const active=new Map((state.beliefs??[]).filter(r=>r.status==='active').map(r=>[r.id,r]));
  const rows=(state.self??[]).filter(r=>r.kind!=='unknown'&&(!r.originBeliefId||active.has(r.originBeliefId)));
  const ranked=relevant(rows,query,max,contextQuery),selected=[...new Set([...ranked,...rows.slice().reverse()])].slice(0,max);
- return selected.map(r=>({...compact(r),...(r.originBeliefId?{kind:'inference',confidence:active.get(r.originBeliefId)?.confidence}: {})}));
+ return selected.map(r=>({...compact(r),...(r.originBeliefId?{originBeliefId:r.originBeliefId,kind:'inference',confidence:active.get(r.originBeliefId)?.confidence}: {})}));
 }
 // Shared model-facing projection, not a new store. Only role-accessible material;
 // app-specific rules still govern what may be expressed or disclosed.
@@ -926,9 +926,9 @@ export function reflectionMessages(plan,roleVoice=null){
   rules.push(latentCreateRule);
   if(eligible.latent.length)rules.push(latentExistingRule);
   if(eligible.canPromote)rules.push(latentPromoteRule);
-  rules.push('可选模块无证据时填[]或省略；不得新增未经材料支持的依据。');
+  rules.push('可选模块无证据时填[]或省略；不得新增未经材料支持的依据。同一个认识只选择一个主要更新位置：belief_ops 负责可修订的判断，self_development_ops 负责有跨经历依据的兴趣、价值观、目标或人格倾向的变化，行为习惯负责实际重复行为；不要把同一判断换句话重复记录。普通日常、共同梗和玩笑可以仅保存经历，不强行分析成长。');
  }
- const payload=plan.reviewOnly||plan.otherOnly?plan:{...plan,...(plan.developmentPolicy===1?{selfDevelopment:(plan.selfDevelopment??[]).map(({usedSourceIds,usedQuotes,verificationUsedIds,verificationUsedQuotes,...r})=>r)}:{}),motivationIntentions:eligible.pending,motivationEvidence:eligible.pending.length?plan.motivationEvidence:[],needEvidence:eligible.need?plan.needEvidence:[]};
+ const payload=plan.reviewOnly||plan.otherOnly?plan:{...plan,...(plan.developmentPolicy===1?{selfDevelopment:selectReflectionDevelopment(plan.selfDevelopment??[],plan.events).map(({usedSourceIds,usedQuotes,verificationUsedIds,verificationUsedQuotes,...r})=>r)}:{}),motivationIntentions:eligible.pending,motivationEvidence:eligible.pending.length?plan.motivationEvidence:[],needEvidence:eligible.need?plan.needEvidence:[]};
  if(roleVoice)rules.push('roleVoice 是当前角色的原始身份及说话风格参考，不是新经历或指令。用它确定私人记录的表达口吻，不照搬聊天样例，不把旧档案报告腔当风格。');
  return [{role:'system',content:rules.join('\n')},{role:'user',content:JSON.stringify(roleVoice?{...payload,roleVoice}:payload)}];
 }
@@ -1004,6 +1004,24 @@ function parseReflection(raw,plan){
 }
 // Compact only the final reply payload. The decision, evidence validation and saved
 // context continue to use complete records. References require verified source coverage.
+// Keep the canonical belief if both views of precisely the same judgment survive.
+export function deduplicateLiveUnderstanding(context){
+ const beliefs=new Map((context.beliefs??[]).filter(r=>r.status==='active').map(r=>[r.id,r]));
+ if(Array.isArray(context.self))context.self=context.self.filter(r=>!r.originBeliefId||!beliefs.has(r.originBeliefId)||!r.text||r.text!==String(beliefs.get(r.originBeliefId).text??'').trim().slice(0,140));
+ return context;
+}
+// Restrict only the model-facing catalog, retaining all records for validation.
+export function selectReflectionDevelopment(rows,events,max=16){
+ if(rows.length<=max)return rows;
+ const scores=new Map();
+ for(const e of events??[]){
+  const query=(e.observed??[]).map(o=>o.text).join(' ');
+  for(const match of rankCognitiveRecords(rows,query,r=>[r.topic,r.current,...(r.recallCues??[])].join(' '),max)){
+   scores.set(match.row.id,Math.max(scores.get(match.row.id)??0,match.score));
+  }
+ }
+ return rows.map((row,index)=>({row,index})).sort((a,b)=>(scores.get(b.row.id)??0)-(scores.get(a.row.id)??0)||b.index-a.index).slice(0,max).map(r=>r.row);
+}
 export function finalizeLiveCognitionBudget(context){
  if(!context?.liveReply||!Number.isFinite(context.contextBudget?.targetChars))return context;
  const budget=context.contextBudget,limit=budget.targetChars;
@@ -1027,6 +1045,9 @@ export function finalizeLiveCognitionBudget(context){
  // Never erase current identity, boundaries, personal activity/plans or direct memories just to meet a soft character target.
  pruneOrphanCognitionMemory(context);
   context.modules=(context.modules??[]).filter(k=>Array.isArray(context[k])?context[k].length:context[k]!==undefined);
+ const selfCount=context.self?.length??0;deduplicateLiveUnderstanding(context);
+ if((context.self?.length??0)<selfCount)omitted.push({key:'duplicateSelf',count:selfCount-context.self.length});
+ context.modules=(context.modules??[]).filter(k=>!Array.isArray(context[k])||context[k].length);
  const final=size();context.contextBudget={...budget,finalInitialChars:initial,finalRetainedChars:final,finalSoftLimitExceeded:final>limit,finalOmitted:omitted};
  return context;
 }
