@@ -21,3 +21,18 @@ jobs:
           find be-preview -maxdepth 1 -name '*.mjs' -print0 | xargs -0 -r -n 1 node --check
       - name: Run phone regression suite
         run: node --test be-preview/*.test.mjs
+
+  baseline:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run unchanged base regression suite
+        run: node --test be-preview/*.test.mjs
