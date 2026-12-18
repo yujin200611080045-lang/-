@@ -81,3 +81,10 @@ test('native role-phone views filter real records without fabricating data',asyn
  assert.deepEqual(rolePhoneVisibleRecords(rows,'phone','最近通话','同事'),[rows[1]]);
  assert.deepEqual(rolePhoneVisibleRecords(rows,'phone'),[rows[1],rows[0]]);
 });
+
+test('role phone appearance has safe independent defaults and preserves selected accessories',async()=>{
+ const {normalizeRolePhoneAppearance}=await import('./phone-role-device.mjs');
+ assert.deepEqual(normalizeRolePhoneAppearance(null),{caseId:'cream',charmId:'none',wallpaperId:'cream',iconStyle:'paper',wallpaperImage:''});
+ assert.equal(normalizeRolePhoneAppearance({caseId:'rose',charmId:'rabbit',wallpaperId:'sage'}).charmId,'rabbit');
+ assert.equal(normalizeRolePhoneAppearance({wallpaperImage:'javascript:bad',caseId:'unknown'}).wallpaperImage,'');
+});
