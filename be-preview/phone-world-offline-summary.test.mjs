@@ -172,3 +172,16 @@ test('targeted worldbook entries have one stored source and cannot leak to other
  assert.equal(world.worldBookContext(world.orderedWorldBookEntries([constant],[],'b'),'你好',{raw:true}).count,1);
  assert.equal(world.worldBookContext(world.orderedWorldBookEntries([constant],[],'c'),'你好',{raw:true}).count,0);
 });
+
+test('offline worldbook reads full recent prose, preserves raw order and does not starve after entries',()=>{
+ const entries=[...Array.from({length:10},(_,i)=>({title:'前'+i,body:'原始\n正文 '+i,enabled:true,position:'before',keywords:'书房'})),{title:'后置',body:'  特殊设定\n原文  ',enabled:true,position:'after',keywords:'书房'},{title:'常驻',body:'独立世界背景',enabled:true,position:'after',keywords:''},{title:'关闭',body:'不注入',enabled:false,position:'after',keywords:''}];
+ const result=world.offlineWorldBookContext(entries,[{role:'assistant',content:'书房'+'甲'.repeat(3000)},{role:'user',content:'继续'}]);
+ assert.equal(result.count,12);
+ assert.ok(result.after.includes(entries[10].body));
+ assert.doesNotMatch(result.after,/不注入/);
+ assert.ok(result.before.indexOf('前0')<result.before.indexOf('前9'));
+ const prompt=offline.offlinePrompt({worldBefore:result.before,worldAfter:result.after,persona:'独立人物'});
+ assert.doesNotThrow(()=>offline.assertOfflineWorldBookDelivery(prompt,result));
+ assert.throws(()=>offline.assertOfflineWorldBookDelivery([{role:'system',content:'缺失'}],result),/注入不完整/);
+ assert.equal(world.offlineWorldBookContext(entries,Array.from({length:8},(_,i)=>({content:i===0?'书房':'别处'}))).count,1);
+});

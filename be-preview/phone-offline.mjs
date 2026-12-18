@@ -1164,11 +1164,20 @@ export function invalidateOfflineSceneStates(messages,from){
 }
 export const OFFLINE_PRE_OUTPUT_REVIEW=[
  '【交付前自检｜常驻】在开始输出标题和正文之前，先检查拟写的内容，有问题先调整；不输出检查报告、评分、草稿或分析过程。',
- '人物：关键注意、理解、心理、对白和选择是否属于此人？是否有实际动机、能力、资源与现场条件，是否越过知情、关系或玩家自主性边界？不把合理矛盾、误判、成长和沉默当成错误。',
+ '人物：对照本轮已注入的具体人设与世界书中相关事实和约束，检查是否漏用或违背；无关资料不强行写入正文。关键注意、理解、心理、对白和选择是否属于此人？是否有实际动机、能力、资源与现场条件，是否越过知情、关系或玩家自主性边界？不把合理矛盾、误判、成长和沉默当成错误。',
  '叙事：对照最新输入、篇末状态、未结事项、已表达进度；是否承接而非重演，因果与行动结果是否成立，是否凭空跳时、重置情绪或为篇幅制造进展？保留真实余绪及未完成事项。',
  '八股：结合近期表达线索和正文，检查重复含义、固定开头结尾、句式排比与否定对举、空泛心理解释、无作用动作、修辞堆叠、模板化调情或关怀、职业性别刻板人格和环境套式。若没有新意义，直接删去填充或调整叙述重点，不用近义词或另一套动作替代；保留符合人设、文风和情境的口癖、反复、修辞与心理活动。',
  '交付：遵循当前启用的写作设置、文章格式和场景状态协议，只从最终正文及实际输入提取状态与认知。无需强行找到问题或展示检查结果；篇后 qualityReview 仅记录仍存在且有依据的疑点。'
 ].join('\n');
+// Verify literal delivery before the request; this is not model comprehension.
+export function assertOfflineWorldBookDelivery(messages,world){
+ const system=messages?.[0];
+ if(system?.role!=='system')throw Error('线下系统提示词缺失');
+ for(const [position,label] of [['before','前置'],['after','后置']]){
+  const body=world?.[position];
+  if(body&&!system.content.includes('【世界书（'+label+'）】\n'+body))throw Error('线下'+label+'世界书注入不完整，已阻止请求');
+ }
+}
 export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',identity='',worldBefore='',worldAfter='',relationship='',memory='',sharedMemory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,commitCognition=false,historyWindow,resolveRule=v=>v,exampleRandom=Math.random}){
  const {min,max}=validateOfflineRange(range.min,range.max);
  const selected=preset??offlineBuiltinPresets()[0],entries=selected.entries??[];
@@ -1203,7 +1212,7 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   '【文学表达】按实际内容和所选文风组织句式、段落、修辞与自然收束；不设统一禁词或固定技巧。',
   sceneOngoing&&'【近期表达线索】\n'+JSON.stringify(offlineExpressionContext(messages))+'\n仅调整无新意义的套路，不禁正常用词、人物口癖及有意呼应。摘录不是新增事实。',
   '【人物内心】自然呈现符合视角与人设的感受、联想、回忆、矛盾和独白；可以不转化为行动，也不必解释每种情绪。认知数值、分析过程及作者判断不写入正文。',
-  '【人物一致性】当前原始人设与生效世界书优先；实际经历补充人物，不把偶然旧表现固化成性格。稳定价值观、习惯、边界与暂时情绪、欲望须区分；反常选择和成长应有具体依据。对白与内心措辞依人物自身语言和认知水平，不受叙述文风同化，不统一口语化。无需每轮展示人格标签或心理转变。保持共同相处的现场；不按现实作息另写独处生活，分别或换场必须源于实际情节或用户输入。',
+  '【人物一致性】当前原始人设与生效世界书优先；世界书可能是人物、地点、社会、世界规则或其他背景，不因角色绑定就视为人格或角色已知事实。实际经历补充人物，不把偶然旧表现固化成性格。稳定价值观、习惯、边界与暂时情绪、欲望须区分；反常选择和成长应有具体依据。对白与内心措辞依人物自身语言和认知水平，不受叙述文风同化，不统一口语化。无需每轮展示人格标签或心理转变。保持共同相处的现场；不按现实作息另写独处生活，分别或换场必须源于实际情节或用户输入。',
   context&&'【认知与行动】根据当前现场及人物能感知的新变化，从人格、关系、情绪、动机与经历中选取相关因素。不把所有输入当成亲密试探，不按最高数值机械行动；动机可冲突、暂缓或改变，过去意愿不代替当前意愿。允许自主行动、谈话、拒绝、休息或安静共处；不把线上计划和现实时间当成已完成事务。',
   '【篇章要求】尊重相处对象自主性，不代写未提供的动作、台词、感受及决定，不编造关系承诺。正文目标 '+min+'–'+max+' 字（标题题头不计，中文汉字与英文单词计数），保持完整段落；自然内容不足可短于下限。'+(reroll?' 从同一前文重新构思。':''),
   '【每篇格式】\n先输出三个文章标记及对应内容，不输出说明或分析：\n【标题】\n每篇必写一个独立、简短而有文学性的题目（优先 4–14 个汉字或相当长度）。从本篇实际发生的动作、物件、对白或情绪转折提炼，贴合正文，有余韵；避免章号、日期、陈词套语、堆砌抽象比喻和重复前篇。只写题目本身，不虚构情节。\n【题头】\n一至三句呼应本篇的文字，可为自创短句、意象、感受或确有出处的引用，不强制引用。\n【正文】\n完整正文，段落之间空行。实际说出口的直接对白统一用中文双引号“……”包裹；叙述、动作与内心描写不使用双引号。正文结束后另起一行输出【场景状态】，下一行给出简短 JSON：{"current":"篇末的时间、地点、动作、角色实际状态，沿用未变化的已知状态，未知可省略","resolved":["本篇已经完成、发生变化或结束的反应"],"pending":["篇末仍在进行的动作"],"events":{"open":[{"origin":"本轮实际发生的起因","pending":"尚未兑现的后果","trigger":"可观察的触发条件","evidence":"本轮输入或正文的一小段原文"}],"change":[{"id":"既有事件的原ID","status":"update / resolved / cancelled 三选一","pending":"仅 update 时可填写变化后的事项","trigger":"仅 update 时可填写变化后的触发条件","evidence":"本轮输入或正文的一小段原文"}]}}。事件只记录实际发生的起因及有依据的未结后果；无变化则 events 两个数组均为空，不重列旧事项。结束或取消须有本轮原文证据。不强行设置伏笔，最多新增4项、同时保留24项，优先保留重要事项。同一 JSON 增加 perceptions 数组：[{"source":"input 或 body","kind":"heard / seen / self","quote":"本轮输入或正文连续原文字句"}]，只记录人物真实听见、看见或自身亲历的片段；input 只允许 heard 或 seen，self 只限正文中的人物自身，排除对方私想、作者注、未亲历事件与猜测。无证据填空数组，最多12条。另附 recap 数组至多3条，每条含 summary（简短的实际情节、关系或人物情绪变化、值得记住的具体细节）、source（input 或 body）、quote（本轮连续原文依据）。只记变化与有意义的细节，不总结文风；无新信息可留空。recap 仅用于作者层长篇衔接，不是人物知情证据。另附 sharedEvent 对象 {"text":"本章已发生且本人确实知晓的一件或一组相关经历的非露骨简要概要，含起因和结果，不超过260字","quotes":["perceptions 中对应的完整 quote，1至4条"]}；只使用这些见闻可支持的内容，不记录对方私想、假设、旁白或未发生的计划。无重要变化或证据可省略；此概要用于不同相处方式之间的即时记忆，不属于正文。另附可选 presence 对象 {"status":"together / same-area / apart 三选一","roleLocation":"本人明确所在地点（须是 quotes 原文中的连续字句，未知留空）","otherLocation":"对方明确所在地点（同样须在 quotes 中，未知留空）","quotes":["perceptions 中对应的完整 quote，1至4条"]}。together 表示同一现场，same-area 表示同一地区但具体距离未确定，apart 仅表示实际结束本次见面并离开相处所在地；去不同房间、独处、短暂出门或各自使用手机仍是 same-area。仅在本篇有见闻支持时输出；计划离开不等于已经离开，未知时省略，切换交流方式或篇章归档不是分别。只根据本篇与前文已有依据记录，不新增事件、不分析文风，不替对方补写未表露的感受；该记录不属于文章正文。sharedEvent.text 用角色自己的第一人称记录；recap、场景状态及证据原文保持用途和原有格式。'

@@ -538,12 +538,19 @@ export function orderedWorldBookEntries(shared,personal,roleId,{includeUnbound=f
  return entries;
 }
 
-export function worldBookContext(entries,message,{raw=false}={}){
+// Offline prose scans complete recent chapters; preserve saved order and scope.
+export function offlineWorldBookContext(entries,messages){
+ const rows=Array.isArray(messages)?messages:[];
+ const query=rows.slice(-7).map(r=>typeof r==='string'?r:String(r?.content??'')).join('\n');
+ return worldBookContext(entries,query,{raw:true,keywordLimit:Infinity});
+}
+
+export function worldBookContext(entries,message,{raw=false,keywordLimit=8}={}){
  const context={before:'',after:''};
  let count=0;
  if(!Array.isArray(entries))return raw?{...context,count}:context;
  const text=String(message??'').toLowerCase();
- let remainingMatches=8;
+ let remainingMatches=keywordLimit;
  for(const position of Object.keys(context)){
   const references=[];
   for(const entry of entries){
