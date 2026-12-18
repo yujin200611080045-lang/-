@@ -42,3 +42,11 @@
 #shell dialog.beMonoGiftDialog :is(button,input){color:#222!important;background:#eee!important;border:0!important;box-shadow:none}
 #shell dialog.beMonoGiftDialog .chatCrystalDetails .beMonoEnvelope{margin:auto}
 #shell .normalchat[data-chat-theme="monochrome"] [data-chat-message][aria-checked="true"]{outline:2px solid #888;outline-offset:2px}
+
+/* Adjacent messages from the same sender form one visual turn; stamps and sender changes start a new group. Keep individual message nodes and hit targets intact. */
+#shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.self+.chatcluster.self>:is(.avatar,.chatvoice-trigger),
+#shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.other+.chatcluster.other>:is(.avatar,.chatvoice-trigger){display:none}
+#shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.self+.chatcluster.self::before,
+#shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.other+.chatcluster.other::before{content:none}
+#shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.self:has(+.chatcluster.self),
+#shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.other:has(+.chatcluster.other){margin-bottom:4px}
