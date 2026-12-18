@@ -16,6 +16,30 @@ export function creativeFollowup(parent,kind){
  return {parentWorkId:parent.id,seriesId:parent.seriesId||parent.id,seriesTitle:parent.seriesTitle||parent.title,chapter:(Number.isSafeInteger(parent.chapter)&&parent.chapter>0?parent.chapter:1)+(kind==='sequel'?1:0),edition:kind==='edition'?(Number.isSafeInteger(parent.edition)&&parent.edition>0?parent.edition:1)+1:1};
 }
 export function creativeLabel(w){return w.seriesId?'第 '+w.chapter+' 篇 · 第 '+w.edition+' 版':''}
+// Unlock decisions are made in the trusted host, never by generated HTML.
+export function creativeUnlockRule(input,work,rows,now=Date.now()){
+ if(input==null)return null;
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('无效解锁条件');
+ if(input.type==='time'){
+  const minutes=input.minutes;if(!Number.isSafeInteger(minutes)||minutes<1||minutes>525600)throw Error('定时范围为1分钟至365天');
+  return {type:'time',at:now+minutes*60000};
+ }
+ if(input.type==='previous'){
+  const parent=rows.find(w=>w.id===work.parentWorkId&&w.cid===work.cid);
+  if(!parent)throw Error('前篇不存在');
+  return {type:'previous',id:parent.id};
+ }
+ throw Error('未知解锁条件');
+}
+export function creativeGate(work,rows,now=Date.now()){
+ const rule=work.unlock;if(!rule)return {open:true};
+ if(rule.type==='time'&&Number.isFinite(rule.at))return now>=rule.at?{open:true}:{open:false,reason:'将于 '+new Date(rule.at).toLocaleString()+' 开启'};
+ if(rule.type==='previous'){
+  const parent=rows.find(w=>w.id===rule.id&&w.cid===work.cid);
+  return parent?.completedAt?{open:true}:{open:false,reason:parent?'请先完成前篇，并在反馈中确认完成':'前篇已不存在，暂时无法解锁'};
+ }
+ return {open:false,reason:'解锁条件无效'};
+}
 export function progressValue(value){const encoded=JSON.stringify(value);if(typeof encoded!=='string'||encoded.length>MAX_PROGRESS)throw Error('进度超过限制');return JSON.parse(encoded)}
 export function creativeDocument(html,token){
  // CSP precedes all untrusted markup; opaque iframe origin and no same-origin permission.
@@ -56,5 +80,5 @@ export function mountCreativeWorkshop(root,{roles,works,create,update,remove,pla
  brief.placeholder='邀请他创作什么？留空由角色决定。';brief.maxLength=600;
  const make=button('邀请创作',async()=>{make.disabled=true;status.textContent='角色正在创作…';try{await create(select.value,brief.value);if(root.isConnected){brief.value='';status.textContent='作品已保存';draw()}}catch(e){status.textContent='创作未完成：'+e.message}finally{make.disabled=!roles.length}});make.disabled=!roles.length;
  form.append(select,brief,make,status);root.append(form,el('h2','作品收藏'));let onlyFavorites=false;const filter=button('仅收藏',()=>{onlyFavorites=!onlyFavorites;filter.setAttribute('aria-pressed',String(onlyFavorites));draw()});filter.setAttribute('aria-pressed','false');root.append(filter);const list=el('div',null,'beCreativeList');root.append(list);
- function draw(){list.replaceChildren();const rows=works().filter(w=>!onlyFavorites||w.favorite);if(!rows.length)list.append(el('p','还没有作品。'));for(const w of rows){const card=el('article'),actions=el('div',null,'beCreativeActions');card.append(el('small',w.author+' · HTML'+(creativeLabel(w)?' · '+creativeLabel(w):'')+(w.progress!=null?' · 已有存档':'')),el('h3',w.title),el('p',w.description));const favorite=button(w.favorite?'已收藏':'收藏',async()=>{favorite.disabled=true;try{await update(w.id,{favorite:!w.favorite});if(root.isConnected)draw()}catch(e){status.textContent=e.message;favorite.disabled=false}});const del=button('删除',async()=>{if(!confirm('删除作品及进度？聊天中的作品入口将失效。'))return;del.disabled=true;try{await remove(w.id);if(root.isConnected)draw()}catch(e){status.textContent=e.message;del.disabled=false}});actions.append(button(w.progress!=null?'继续体验':'打开作品',()=>play(w)),favorite,del);if(typeof followup==='function')actions.append(button('邀请续作',()=>{if(list.querySelector('.beCreativeFollowup'))return;const panel=el('section',null,'beCreativeFollowup'),kind=el('select'),input=el('textarea'),note=el('p','新作品会独立保存，旧版与进度不变。');for(const [v,t] of [['sequel','创作下一篇'],['edition','制作新版本']]){const o=el('option',t);o.value=v;kind.append(o)}input.placeholder='想法（可留空）';input.maxLength=600;const go=button('邀请',async()=>{go.disabled=true;try{await followup(w.id,kind.value,input.value);if(root.isConnected)draw()}catch(e){note.textContent=e.message;go.disabled=false}});panel.append(kind,input,note,go,button('取消',()=>panel.remove()));card.append(panel)}));card.append(actions);list.append(card)}}draw();
+ function draw(){list.replaceChildren();const rows=works().filter(w=>!onlyFavorites||w.favorite);if(!rows.length)list.append(el('p','还没有作品。'));for(const w of rows){const card=el('article'),actions=el('div',null,'beCreativeActions'),gate=creativeGate(w,works());card.append(el('small',w.author+' · HTML'+(creativeLabel(w)?' · '+creativeLabel(w):'')+(w.completedAt?' · 已完成':w.progress!=null?' · 已有存档':'')),el('h3',gate.open?w.title:'尚未开启的作品'),el('p',gate.open?w.description:gate.reason));const favorite=button(w.favorite?'已收藏':'收藏',async()=>{favorite.disabled=true;try{await update(w.id,{favorite:!w.favorite});if(root.isConnected)draw()}catch(e){status.textContent=e.message;favorite.disabled=false}});const del=button('删除',async()=>{if(!confirm('删除作品及进度？聊天中的作品入口将失效。'))return;del.disabled=true;try{await remove(w.id);if(root.isConnected)draw()}catch(e){status.textContent=e.message;del.disabled=false}});actions.append(button(gate.open?(w.progress!=null?'继续体验':'打开作品'):'查看解锁条件',()=>play(w)),favorite,del);if(gate.open&&typeof followup==='function')actions.append(button('邀请续作',()=>{if(list.querySelector('.beCreativeFollowup'))return;const panel=el('section',null,'beCreativeFollowup'),kind=el('select'),input=el('textarea'),note=el('p','新作品会独立保存，旧版与进度不变。');for(const [v,t] of [['sequel','创作下一篇'],['edition','制作新版本']]){const o=el('option',t);o.value=v;kind.append(o)}input.placeholder='想法（可留空）';input.maxLength=600;const go=button('邀请',async()=>{go.disabled=true;try{await followup(w.id,kind.value,input.value);if(root.isConnected)draw()}catch(e){note.textContent=e.message;go.disabled=false}});panel.append(kind,input,note,go,button('取消',()=>panel.remove()));card.append(panel)}));card.append(actions);list.append(card)}}draw();
 }

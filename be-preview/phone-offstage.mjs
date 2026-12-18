@@ -49,7 +49,13 @@ export function parseHereCreative(value){
  const action=value.action,id=clean(value.id,80),brief=clean(value.brief,300);
  if(action==='draft'&&brief)return {action,brief};
  if(['revise','sequel','edition'].includes(action)&&id&&brief)return {action,id,brief};
- if(action==='share'&&id)return {action,id};
+ if(action==='share'&&id){
+  if(value.unlock==null)return {action,id};
+  const u=value.unlock;
+  if(u?.type==='previous')return {action,id,unlock:{type:'previous'}};
+  if(u?.type==='time'&&Number.isSafeInteger(u.minutes)&&u.minutes>=1&&u.minutes<=525600)return {action,id,unlock:{type:'time',minutes:u.minutes}};
+  return null;
+ }
  return null;
 }
 export function parseOffstage(raw,range){
