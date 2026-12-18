@@ -34,6 +34,21 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:var(--ratio,1.2);border
  main{--screen-h:100dvw;--top:max(9px,var(--be-safe-right));--right:max(12px,var(--be-safe-bottom));--bottom:max(9px,var(--be-safe-left));--left:max(12px,var(--be-safe-top));
   inset:auto;left:50%;top:50%;width:calc(100dvh + var(--be-bottom-extension));height:100dvw;transform:translate(-50%,-50%) rotate(90deg)}
 }
+
+:root{background:#111315}
+main{grid-template-columns:minmax(0,1fr) clamp(160px,27%,250px);gap:18px}
+.tools{padding:8px;scrollbar-width:none}header{flex-wrap:wrap}h1{font-size:21px;letter-spacing:.02em;font-weight:500}
+button,#level{border:0;border-radius:24px;background:#25282c;padding:10px 15px;-webkit-tap-highlight-color:transparent}
+#back{background:#25282c;padding:8px 13px;font-size:13px}
+#level{min-height:40px}.controls{gap:7px}.controls button{min-height:42px}
+.case{border:0;border-radius:17px;padding:3px;box-shadow:0 2px 0 #6c7278;background:linear-gradient(135deg,#e0e3e5,#92989e)}
+#rule,#hint{color:#9da4aa;font-size:12px}#hint{min-height:1.5em}
+@media (orientation:portrait){
+ main{--screen-h:100dvh;--top:max(8px,var(--be-safe-top));--right:max(12px,var(--be-safe-right));--bottom:max(10px,var(--be-safe-bottom));--left:max(12px,var(--be-safe-left));inset:0;width:auto;height:auto;transform:none;display:flex;flex-direction:column;justify-content:center;gap:14px;overflow:auto}
+ .case{order:1;--board-height:min(55dvh,calc(100dvh - 245px));width:min(100%,calc(var(--board-height) * var(--ratio,1.2) + 6px));flex:none}
+ .tools{order:0;max-height:none;overflow:visible;width:min(100%,520px);padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
+ header{grid-column:1/-1;flex-wrap:nowrap}.board-heading{margin:0;grid-column:1/-1}.controls{grid-column:1/-1;margin:0;justify-content:flex-start}#rule,#hint{grid-column:1/-1;margin:0;text-align:left}
+}
 </style>
 </head>
 <body>
@@ -54,6 +69,6 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:var(--ratio,1.2);border
 <p id="hint" role="status">按住迷宫面板，往想让钢珠滚动的方向拖。</p>
 </section>
 </main>
-<script type="module" src="./tilt-maze.mjs?v=06"></script>
+<script type="module" src="./tilt-maze.mjs?v=07"></script>
 </body>
 </html>

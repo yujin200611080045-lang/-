@@ -5,7 +5,7 @@ const get = id => document.getElementById(id);
 const board = get('board');
 const ctx = board.getContext('2d');
 const center = {x:0,y:0};
-const turned = matchMedia('(orientation: portrait)');
+const orientation = matchMedia('(orientation: portrait)');
 const inset = .19;
 const keys = new Set();
 const directions = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
@@ -29,7 +29,7 @@ function disk(x,y,r,color) {
 function paintCase() {
   const {cols,rows} = maze;
   const gradient = ctx.createLinearGradient(0,0,cols,rows);
-  gradient.addColorStop(0,'#f2f1f3');
+  gradient.addColorStop(0,'#e5e7e9');
   gradient.addColorStop(.4,'#cfd0d6');
   gradient.addColorStop(1,'#a7a9b3');
   ctx.fillStyle=gradient;
@@ -38,7 +38,7 @@ function paintCase() {
   pill(.015,.015,cols-.03,rows-.03,.13);
   const bed=ctx.createLinearGradient(0,0,cols,rows);
   bed.addColorStop(0,'#c8c9cf');
-  bed.addColorStop(.53,'#e0e0e4');
+  bed.addColorStop(.53,'#d8dcdf');
   bed.addColorStop(1,'#c3c5ce');
   ctx.fillStyle=bed;
   ctx.fill();
@@ -50,7 +50,7 @@ function paintCase() {
     const edge=vertical?ctx.createLinearGradient(left,top,right,top):ctx.createLinearGradient(left,top,left,bottom);
     edge.addColorStop(0,'#fcfcfc');
     edge.addColorStop(.28,'#e8e8ec');
-    edge.addColorStop(.72,'#a8aab4');
+    edge.addColorStop(.72,'#b7bdc3');
     edge.addColorStop(1,'#747785');
     pill(left,top,w,h,.043);ctx.fillStyle=edge;ctx.fill();
   }
@@ -194,7 +194,7 @@ function status(message,pending=false) {
   say(message);
 }
 function receiveSample(input) {
-  const next={...input,angle:(input.angle+(turned.matches?90:0)+360)%360};
+  const next={...input,angle:(input.angle+360)%360};
   const changed = !sample || sample.kind!==next.kind || sample.angle!==next.angle;
   sample=next;
   if(changed||!neutral)neutral=sample;
@@ -251,7 +251,7 @@ board.onpointerdown=event=>{
 board.onpointermove=event=>{
   if(pointer?.id!==event.pointerId)return;
   const dx=event.clientX-pointer.x,dy=event.clientY-pointer.y;
-  const x=turned.matches?dy:dx,y=turned.matches?-dx:dy;
+  const x=dx,y=dy;
   const scale=Math.max(34,Math.hypot(x,y));
   pointer.gravity={x:x/scale,y:y/scale};
   schedule();
@@ -265,7 +265,7 @@ window.addEventListener('keydown',event=>{
 });
 window.addEventListener('keyup',event=>keys.delete(event.key));
 window.addEventListener('blur',()=>{keys.clear();pointer=undefined;});
-turned.addEventListener('change',()=>{pointer=undefined;tilt=center;showTilt();resize();});
+orientation.addEventListener('change',()=>{pointer=undefined;tilt=center;neutral=sample=undefined;showTilt();resize();});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){cancelAnimationFrame(frame);frame=previous=undefined;keys.clear();pointer=undefined;}
   else schedule();
