@@ -500,7 +500,7 @@ export const CognitiveContextBuilder={
  build(branch,query,when,{persona,relationship,initialRelationship,memory=[],budgetProfile,clock,offlineElapsedMinutes,memoryIndexScope,recallSituations,liveReply=false}={}){
   const {state}=branch;
   const initialSetting=text(initialRelationship,500),confirmed=state.relationshipSnapshot?.confirmed;
-  const currentIdentity=initialRelationship!==undefined&&confirmed?.origin==='seed'?null:confirmed;
+  const currentIdentity=confirmed;
   const events=new Map(branch.events.map(e=>[e.id,e]));
   const time={...TimeEngine.at(state,when,branch.settings.emotionHalfLife),evolutionVersion:branch.settings.evolutionVersion,motivationHalfLife:MOTIVATION_HALF_LIFE,latentHalfLife:LATENT_HALF_LIFE};
   if(Number.isFinite(offlineElapsedMinutes)&&offlineElapsedMinutes>=0){time.elapsedMinutes=offlineElapsedMinutes;time.sceneTime=true}
