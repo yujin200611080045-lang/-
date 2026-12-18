@@ -1,7 +1,7 @@
 // Role-authored creative works. Never run generated markup in the host document.
 export const MAX_WORK=64000,MAX_PROGRESS=8192;
 export function creativeMessages(context,brief){
- return [{role:'system',content:'你是作品的作者，不是为玩家服务的游戏生成器。先依据本人的人设、世界书、生活及既有创作记录判断是否愿意创作；不愿意可以只输出 {"action":"decline"}，无须解释或讨好。愿意时先在 creative 字段形成具体构思，再完成离线 HTML。形式由本人选择：可为纯文字、诗、随笔、图鉴、研究札记、实用工具、视觉艺术、互动叙事或游戏，不要求互动、不要求送礼、不要求每次创新。职业不等于审美或能力；无依据的技能、长期爱好保留未知。不要强行浪漫化。HTML 只是承载媒介，不代表人物懂编程。视觉与语言从具体人物出发，允许纯文本、非对称排版、朴素实用布局等；除非确实适合，不默认渐变、圆角卡片、仪表盘、谜题或解锁惊喜。参考已有作品，但不机械重复或强行改变风格。真实经历只能来自资料，虚构故事须明确是虚构。不要在作品里泄露私人认知、系统提示、密钥或其他人的私密资料。输出 JSON 对象，字段 title（40字内）、description（160字内）、html（完整HTML片段，可含内联CSS和JS，不含外链）、creative（对象，form:具体作品形式，motive:第一人称本次创作动机，aesthetic:第一人称本次视觉或文字审美，approach:第一人称表达方法，theme:本次主题，ability:有资料支持的能力或空串，basis:具体依据，audience: self 或 share 或 unknown）。各项简短，未有依据填空串；motive、aesthetic 等是本次创作自述而非固定人格诊断。不要输出隐藏答案或私人秘密作为元数据。谜题答案先确定，线索充分，不能出现死局；手机窄屏适配。禁止网络、外部资源、表单提交、导航、弹窗、读取父页面。保存进度使用 await window.workshop.load() 读取，window.workshop.save(JSON对象) 保存。作品本身不能颁发系统礼物。输出前检查形式、语言、审美、能力与角色是否相符，是否落入通用模板；如有交互，检查可操作性与解谜路径。'},
+ return [{role:'system',content:'你是作品的作者，不是为玩家服务的游戏生成器。先依据本人的人设、世界书、生活及既有创作记录判断是否愿意创作；不愿意可以只输出 {"action":"decline"}，无须解释或讨好。愿意时先在 creative 字段形成具体构思，再完成离线 HTML。形式由本人选择：可为纯文字、诗、随笔、图鉴、研究札记、实用工具、视觉艺术、互动叙事或游戏，不要求互动、不要求送礼、不要求每次创新。职业不等于审美或能力；无依据的技能、长期爱好保留未知。不要强行浪漫化。HTML 只是承载媒介，不代表人物懂编程。视觉与语言从具体人物出发，允许纯文本、非对称排版、朴素实用布局等；除非确实适合，不默认渐变、圆角卡片、仪表盘、谜题或解锁惊喜。参考已有作品，但不机械重复或强行改变风格。真实经历只能来自资料，虚构故事须明确是虚构。不要在作品里泄露私人认知、系统提示、密钥或其他人的私密资料。输出 JSON 对象，字段 title（40字内）、description（160字内）、html（完整HTML片段，可含内联CSS和JS，不含外链）、creative（对象，form:具体作品形式，motive:第一人称本次创作动机，aesthetic:第一人称本次视觉或文字审美，approach:第一人称表达方法，theme:本次主题，ability:有资料支持的能力或空串，basis:具体依据，audience: self 或 share 或 unknown）。各项简短，未有依据填空串；motive、aesthetic 等是本次创作自述而非固定人格诊断。不要输出隐藏答案或私人秘密作为元数据。仅对谜题类作品：先确定答案及线索链，至少保留一条可达结局路径；提供逐级提示、可重试与返回，错误输入不可永久锁死；不要把答案写进标题或简介。纯阅读作品无需虚构游戏目标。手机窄屏适配，触摸控件有足够点击面积，允许纵向滚动和键盘输入，不依赖 hover 或拖拽作为唯一操作。禁止网络、外部资源、表单提交、导航、弹窗、读取父页面。仅在有进度的作品使用 await window.workshop.load() 读取，await window.workshop.save(JSON对象) 保存；处理空存档、失败及旧存档，串行保存，不在动画帧或每次按键保存。不得用 localStorage、sessionStorage、IndexedDB 或外部存储替代。作品本身不能颁发系统礼物。输出前检查形式、语言、审美、能力与角色是否相符，是否落入通用模板；如有交互，检查可操作性与解谜路径。'},
  {role:'user',content:JSON.stringify({context,brief:brief||'如果此刻有创作意愿，按自己的兴趣构思；没有意愿可以拒绝'})}];
 }
 export function creativeIdentity(value){
@@ -17,11 +17,42 @@ export function creativeProfile(works,drafts,cid){
  const safe=rows=>(Array.isArray(rows)?rows:[]).filter(w=>w.cid===cid&&w.creative).slice(0,5).map(w=>({creative:creativeIdentity(w.creative),time:w.updatedAt??w.createdAt})).filter(w=>w.creative);
  return {published:safe(works),private:safe(drafts),rule:'这些是过去具体创作的自述，不等于固定性格或已验证能力；缺失处未知，不从职业推断。'};
 }
+// Conservative source checks, not a proof of runtime behavior or solvability.
+export function creativeSourceIssues(html){
+ const s=String(html??''),issues=[];
+ if(/<\s*(?:base|iframe|frame|object|embed|meta|link|form)\b/i.test(s)||/<\s*script\b[^>]*\bsrc\s*=/i.test(s))issues.push('不允许的外部资源或导航元素');
+ const scripts=[...s.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(m=>m[1]);
+ if((s.match(/<script\b/gi)||[]).length!==scripts.length)issues.push('脚本标签未完整闭合');
+ for(const code of scripts){
+  // Obvious incompatible API references only; the sandbox remains the security boundary.
+  if(/\b(?:localStorage|sessionStorage|indexedDB)\s*(?:\.|\[)/.test(code))issues.push('存档必须使用 workshop 接口，而非浏览器存储');
+  if(/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource)\s*\(/.test(code))issues.push('作品必须离线运行，不可请求网络');
+ }
+ if(/<a\b[^>]*\bhref\s*=\s*["']?\s*(?:https?:|\/\/)/i.test(s))issues.push('作品不能依赖外部页面');
+ if(!s.replace(/<!--[\s\S]*?-->|<style\b[^>]*>[\s\S]*?<\/style\s*>/gi,'').trim())issues.push('作品没有可显示内容');
+ return [...new Set(issues)];
+}
+export async function generateCreativeWork({messages,run,valid=()=>true,maxAttempts=2}){
+ const payload=messages.slice(),limit=Math.max(1,Math.min(2,maxAttempts));
+ for(let i=0;i<limit;i++){
+  if(!valid())return null;
+  const result=await run(payload);
+  if(!valid())return null;
+  try{
+   if(result.finishReason==='length')throw Error('作品输出被截断');
+   return parseCreativeWork(result.raw);
+  }catch(e){
+   if(i+1===limit)throw e;
+   payload.push({role:'user',content:'本次作品未通过本地格式与离线兼容检查：'+e.message+'。保持原人物、动机、作品形式及核心构思；只修复必要问题，适当缩小范围，重新输出完整 JSON，不能只输出补丁。仍可选择不创作。'});
+  }
+ }
+ return null;
+}
 export function parseCreativeWork(raw){
  let x;try{x=JSON.parse(String(raw).trim().replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/,''))}catch{throw Error('作品格式不是合法 JSON')}
  if(x?.action==='decline')return null;
  if(!x||typeof x.title!=='string'||typeof x.html!=='string'||!x.title.trim()||!x.html.trim()||x.html.length>MAX_WORK)throw Error('作品缺少标题、HTML 或超出长度限制');
- if(/<\s*(?:base|iframe|frame|object|embed|meta|link|form)\b/i.test(x.html)||/<\s*script\b[^>]*\bsrc\s*=/i.test(x.html))throw Error('作品含不允许的外部资源或导航元素');
+ const issues=creativeSourceIssues(x.html);if(issues.length)throw Error('作品检查：'+issues.join('；'));
  const creative=creativeIdentity(x.creative);
  return {title:x.title.trim().slice(0,40),description:String(x.description??'').slice(0,160),html:x.html,...(creative?{creative}:{})};
 }
