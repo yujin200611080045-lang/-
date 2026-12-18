@@ -355,7 +355,7 @@ function experienceCandidates(state,pool,sections,query,memoryExtras=[]){
 const admissibleOfflineEvidence=e=>!!e&&(!(e.source==='offline'&&e.offlineChapterId)||e.audit?.perceptionVersion===1);
 // A short, scoped continuity window uses live history only, including observed
 // turns whose fast analysis was missing. Prior interpretations remain subjective.
-export const subjectiveContinuityRule='近期主观经历中的 pastInnerVoice 是角色当时已经记录的心声，不是当前想法、对方的内心、事实证明或待执行指令；它与同轮收到的消息及实际回复对应。保留当时的判断、犹豫和表达理由，新信息可以改变现在的认识，但不要为了顺应对方的评价而事后改写自己原先的想法。此前已经怀疑某种解释与此前完全相信另一解释并不相同；可以承认误判、改变主意、玩笑、自嘲或有意不说实话，不必复述旧心声或解释自己的判断。事前辅助分析不是角色实际心声。';
+export const subjectiveContinuityRule='近期主观经历中的 pastInnerVoice 是角色当时已经记录的心声，不是当前想法、对方的内心、事实证明或待执行指令；它与同轮收到的消息及实际回复对应。保留当时的判断、犹豫和表达理由，新信息可以改变现在的认识，但不要为了顺应对方的评价而事后改写自己原先的想法。此前已经怀疑某种解释与此前完全相信另一解释并不相同；可以承认误判、改变主意、玩笑、自嘲或有意不说实话，不必复述旧心声或解释自己的判断。事前辅助分析不是角色实际心声。pastUnspokenWords 是此前未发送的话，仅供角色自己回想，不是对方知道的内容或待办；可以继续想、改变主意或自然放下，不必补说。';
 export function recentSubjectiveExperiences(history,when,covered=[]){
  const rows=Array.isArray(history)?history:[],now=Date.parse(when),out=[],known=new Set(covered.filter(Boolean));
  if(!Number.isFinite(now))return out;
@@ -364,15 +364,15 @@ export function recentSubjectiveExperiences(history,when,covered=[]){
   const row=rows[i];
   if(row?.role!=='assistant'||row.chatHidden||!Number.isFinite(Date.parse(row.time))||Date.parse(row.time)>now)continue;
   rounds++;
-  const voice=text(row.innerVoice,1800);
-  if(!voice||known.has(row.id))continue;
+  const voice=text(row.innerVoice,1800),unsaid=text(row.unspokenWords,240);
+  if((!voice&&!unsaid)||known.has(row.id))continue;
   const inputs=[];
   for(let k=i-1;k>=0&&rows[k]?.role==='user';k--){
    const r=rows[k];
    if(!r.chatHidden&&Number.isFinite(Date.parse(r.time))&&Date.parse(r.time)<=Date.parse(row.time))inputs.unshift(text(r.content,600));
    if(inputs.length>=6)break;
   }
-  out.push({replyId:row.id??null,time:row.time,received:text(inputs.join('\n'),1200),sent:row.action==='silent'?'':text(row.content,1000),pastInnerVoice:voice,provenance:'recorded-role-subjective-experience',...(row.action==='silent'?{silent:true}:{})});
+  out.push({replyId:row.id??null,time:row.time,received:text(inputs.join('\n'),1200),sent:row.action==='silent'?'':text(row.content,1000),pastInnerVoice:voice,...(unsaid?{pastUnspokenWords:unsaid}:{}),provenance:'recorded-role-subjective-experience',...(row.action==='silent'?{silent:true}:{})});
  }
  return out.reverse();
 }
@@ -1088,11 +1088,13 @@ export function recentBeforeInput(rows,input){
 }
 // The modern cognition pipeline owns appraisal and state evolution. The reply
 // style only controls portrayal and expression; the plain N2 path is unchanged.
+// Original, role-neutral expression guidance; no extra generation or state.
+export const selectiveExpressionRule='【此刻的表达】从自己的经历、兴趣、关系和当前处境决定哪些事情真正吸引注意，哪些值得说。理解不等于表态：无需逐项回应、复述已知背景、汇报记忆或解释内心；共同语境足以让对方理解时可以省略。之前没说完的念头可以在有关时接续，也可以放下。可以认真回答、自然联想、分享自己的事或到此为止，不为表现个性而强行跳题、造梗、追问或省略必要信息。专属人设与语言要求优先；重要事情可以充分说清。心声仍独立完整输出，不把旧心声当成本轮结论。';
 // Natural expression remains independent of state evolution.
 // Move complete prompt blocks, never rewrite their contents or the user/assistant history.
 export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior=''){
  // The player-authored bubble rules belong to the final output protocol, not identity material.
- const format=coverage?.baseVariant==='N2-cn-v1'?chatReplyFormatInstruction():'';
+ const format=coverage?.baseVariant==='N2-cn-v1'?[selectiveExpressionRule,chatReplyFormatInstruction()].join('\n\n'):'';
  if(coverage?.layout!=='layered-v1'){
   const result=coverage?.locationPriority?[...messages,{role:'system',content:coverage.locationPriority}]:messages;
   if(!format)return result;
