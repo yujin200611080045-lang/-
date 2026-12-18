@@ -26,20 +26,20 @@ export function playCreativeWork(work,{load,save}){
  const receive=async e=>{
   const x=e.data;if(!active||e.source!==frame.contentWindow||e.origin!=='null'||x?.token!==token||x.type!=='creative-progress'||!Number.isSafeInteger(x.id)||!['load','save'].includes(x.op))return;
   const reply=(value,error)=>{if(active)frame.contentWindow?.postMessage({type:'creative-response',token,id:x.id,value,error},'*')};
-  if(busy||Date.now()-last<300){reply(null,'操作过快');return}
-  busy=true;last=Date.now();try{if(x.op==='load')reply(progressValue(await load()??null));else{await save(progressValue(x.value));reply(true);status.textContent='进度已保存'}}catch(err){reply(null,String(err.message));status.textContent='进度未保存：'+err.message}finally{busy=false}
+  if(busy||(x.op==='save'&&Date.now()-last<300)){reply(null,'操作过快');return}
+  busy=true;if(x.op==='save')last=Date.now();try{if(x.op==='load')reply(progressValue(await load()??null));else{await save(progressValue(x.value));reply(true);status.textContent='进度已保存'}}catch(err){reply(null,String(err.message));status.textContent='进度未保存：'+err.message}finally{busy=false}
  };
  head.append(button('‹ 作品库',()=>d.close()),el('strong',work.title));d.append(head,frame,status);document.body.append(d);window.addEventListener('message',receive);
  d.addEventListener('close',()=>{active=false;window.removeEventListener('message',receive);frame.remove();d.remove()},{once:true});
- frame.srcdoc=creativeDocument(work.html,token);d.showModal();
+ frame.srcdoc=creativeDocument(work.html,token);let loads=0;frame.addEventListener('load',()=>{if(++loads>1&&active){frame.remove();status.textContent='作品尝试离开离线页面，已停止运行。'}});d.showModal();
 }
-export function mountCreativeWorkshop(root,{roles,works,create,update,play,back}){
+export function mountCreativeWorkshop(root,{roles,works,create,update,remove,play,back}){
  root.replaceChildren();root.className='beCreativeWorkshop';
  const head=el('header');head.append(button('‹ 游戏',back),el('span','CREATIVE / 01'));root.append(head,el('h1','创作工坊'),el('p','由角色亲手制作的互动作品。'));
  const form=el('section',null,'beCreativeCompose'),select=el('select'),brief=el('textarea'),status=el('p','','beCreativeStatus');
  select.setAttribute('aria-label','选择创作者');for(const role of roles){const o=el('option',role.name);o.value=role.id;select.append(o)}
  brief.placeholder='邀请他创作什么？留空由角色决定。';brief.maxLength=600;
  const make=button('邀请创作',async()=>{make.disabled=true;status.textContent='角色正在创作…';try{await create(select.value,brief.value);if(root.isConnected){brief.value='';status.textContent='作品已保存';draw()}}catch(e){status.textContent='创作未完成：'+e.message}finally{make.disabled=!roles.length}});make.disabled=!roles.length;
- form.append(select,brief,make,status);root.append(form,el('h2','作品收藏'));const list=el('div',null,'beCreativeList');root.append(list);
- function draw(){list.replaceChildren();const rows=works();if(!rows.length)list.append(el('p','还没有作品。'));for(const w of rows){const card=el('article'),actions=el('div',null,'beCreativeActions');card.append(el('small',w.author+' · HTML'),el('h3',w.title),el('p',w.description));const favorite=button(w.favorite?'已收藏':'收藏',async()=>{favorite.disabled=true;try{await update(w.id,{favorite:!w.favorite});if(root.isConnected)draw()}catch(e){status.textContent=e.message;favorite.disabled=false}});actions.append(button('打开作品',()=>play(w)),favorite);card.append(actions);list.append(card)}}draw();
+ form.append(select,brief,make,status);root.append(form,el('h2','作品收藏'));let onlyFavorites=false;const filter=button('仅收藏',()=>{onlyFavorites=!onlyFavorites;filter.setAttribute('aria-pressed',String(onlyFavorites));draw()});filter.setAttribute('aria-pressed','false');root.append(filter);const list=el('div',null,'beCreativeList');root.append(list);
+ function draw(){list.replaceChildren();const rows=works().filter(w=>!onlyFavorites||w.favorite);if(!rows.length)list.append(el('p','还没有作品。'));for(const w of rows){const card=el('article'),actions=el('div',null,'beCreativeActions');card.append(el('small',w.author+' · HTML'),el('h3',w.title),el('p',w.description));const favorite=button(w.favorite?'已收藏':'收藏',async()=>{favorite.disabled=true;try{await update(w.id,{favorite:!w.favorite});if(root.isConnected)draw()}catch(e){status.textContent=e.message;favorite.disabled=false}});const del=button('删除',async()=>{if(!confirm('删除作品及进度？聊天中的作品入口将失效。'))return;del.disabled=true;try{await remove(w.id);if(root.isConnected)draw()}catch(e){status.textContent=e.message;del.disabled=false}});actions.append(button('打开作品',()=>play(w)),favorite,del);card.append(actions);list.append(card)}}draw();
 }
