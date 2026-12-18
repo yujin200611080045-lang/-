@@ -589,7 +589,7 @@ ${lifePrompt}
 ${networkRule}
 ${cognitivePerspective}`;
 export function replayMessages(context,observed,innerVoice){
- return [{role:'system',content:'根据重新计算后的认知上下文整理这条已发生的旧对话。旧正文及自然语言心声已经确定，不生成新的回复、心声或个人生活记录。明确区分实际原文、角色此前判断与当前澄清；玩笑的澄清只修订相关情境，不自动证明所有拒绝都是玩笑。只输出认知 JSON 对象；只处理本轮即时变化，不重算或重复累计长期认识。'+networkRule+' 若有 clock，角色日期与作息使用 roleLocal，玩家设备时间不是角色时间；绝对时间差不受时区影响。'+fastSchema+'\n'+cognitivePerspective},
+ return [{role:'system',content:'根据重新计算后的认知上下文整理这条已发生的旧对话。旧正文及自然语言心声已经确定，不生成新的回复、心声或个人生活记录。明确区分实际原文、角色此前判断与当前澄清；玩笑的澄清只修订相关情境，不自动证明所有拒绝都是玩笑。只输出认知 JSON 对象；只处理本轮即时变化，不重算或重复累计长期认识。'+networkRule.replace('；若是同轮已填写 life_update.social 的具体 encounter，可用 actor=life，quote 必须逐字来自该 encounter，标为自主生活记录。','。历史补算只使用已保存对话原文，不输出新的生活交往。')+' 若有 clock，角色日期与作息使用 roleLocal，玩家设备时间不是角色时间；绝对时间差不受时区影响。'+fastSchema+'\n'+cognitivePerspective},
   {role:'user',content:JSON.stringify({context:{...context,experienceCandidates:undefined},observed,innerVoice})}];
 }
 const approvedSources=new Set(['homestead','offline','music','game','schedule','health']);
