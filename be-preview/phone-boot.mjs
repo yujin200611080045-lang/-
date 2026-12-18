@@ -1,3 +1,4 @@
+import * as promptRegistry from './phone-prompt-registry.mjs?v=1';
 import * as roleSchedule from './role-schedule.mjs?v=1';
 import * as archiveVoice from './cognitive-archive-voice.mjs?v=1';
 import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
@@ -393,6 +394,7 @@ try {
  window.__beCognitive={archiveVoice,cognitivePerspective,behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
  window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport};
  window.__beMemorySummary=memorySummary;
+ window.__bePromptRegistry=promptRegistry;
  window.__beTodo={mountTodoWidget,todoTileMarkup,openTodoAppearance};
  window.__beCourses={mountCourseWidget,courseTileMarkup,openCourseEditor,mountSchedule,mountScheduleTodos};
  window.__beChatContrast=chatContrast;
