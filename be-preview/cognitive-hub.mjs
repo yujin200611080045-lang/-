@@ -7,7 +7,7 @@ import {eventMemoryCandidates} from './cognitive-memory.mjs?v=18';
 import {lifeContext} from './cognitive-life.mjs?v=5';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=103';
+import {CognitiveCore} from './cognitive-core.mjs?v=104';
 import {developmentLabels,developmentStages,developmentNeedsReview,developmentVerificationSummary} from './cognitive-self-development.mjs?v=4';
 
 const modules=[
