@@ -591,6 +591,37 @@ export const OFFLINE_POV=Object.freeze({
  third:'采用第三人称有限视角，跟随当前人物的感知与行动；对方使用已知姓名或自然称谓，不代写其尚未表露的心理。',
  custom:'遵循预设条目中指定的视角；如未指定，延续本篇已有的叙述视角。'
 });
+export const OFFLINE_WRITING_TECHNIQUES=Object.freeze({
+ observation:{name:'具体观察',content:'从人物此刻注意到的物件、声音、空间或细节展开，选择有意义的观察，不按感官清单逐项描写。普通物件不必承担象征意义。'},
+ interior:{name:'心理与联想',content:'心理活动可短促、跳跃、矛盾或延展，联想来自人物经历与当前刺激；不强求动作代替心理，也不把人物写成总能解释自己的心理咨询师。'},
+ dialogue:{name:'对白与潜台词',content:'对白依人设，允许省略、误解、话题转移与未说尽的话。只有需要时才附动作或心理，不为每句对白配同样的反应，不把潜台词逐句解释。'},
+ imagery:{name:'意象与节奏',content:'比喻、意象、反复和通感按实际语境选用。允许富有表现力的语言，也允许直接陈述；避免一层比喻再叠一层解释，避免每段结尾都提炼抽象意义。'},
+ restraint:{name:'白描与留白',content:'以具体事件、动作和恰当的细节呈现，不把所有平常瞬间变成情感高潮。已经让读者理解的内容不再补一句结论；留白不等于删掉真实心理。'}
+});
+export function normalizeOfflineTechniques(raw){
+ return Array.isArray(raw)?[...new Set(raw.filter(id=>typeof id==='string'&&Object.hasOwn(OFFLINE_WRITING_TECHNIQUES,id)))].slice(0,5):[];
+}
+export function offlineTechniquePrompt(preset){
+ const selected=normalizeOfflineTechniques(preset?.techniques);
+ return selected.length?'【可选文学技法】\n'+selected.map(id=>OFFLINE_WRITING_TECHNIQUES[id].name+'：'+OFFLINE_WRITING_TECHNIQUES[id].content).join('\n')+'\n仅在情境适合时使用，不要求每篇覆盖所有技法，不改变人物语言、心理、选择或情节。':'';
+}
+// Recent exact phrases are diagnostic hints only. Never forbid ordinary words.
+export function offlineExpressionContext(messages){
+ const rows=(messages??[]).filter(r=>r.role==='assistant'&&!r.truncated&&typeof r.content==='string').slice(-5);
+ const endings=rows.slice(-3).map(r=>r.content.trim().slice(-200));
+ const openings=rows.slice(-3).map(r=>r.content.trim().slice(0,140));
+ const candidates=new Map();
+ for(const row of rows){
+  // Count only whole clauses across chapters, not short words or single-character matches.
+  const seen=new Set();
+  for(const part of row.content.split(/[。！？；\n]/u)){
+   const clause=part.trim().replace(/^[“”「」]+|[“”「」]+$/g,'').trim();
+   if(clause.length<10||clause.length>80||seen.has(clause))continue;
+   seen.add(clause);candidates.set(clause,(candidates.get(clause)??0)+1);
+  }
+ }
+ return {openings,endings,repeated:[...candidates].filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([phrase,chapters])=>({phrase,chapters}))};
+}
 const BASE_RULES=[
  {id:'foundation',name:'叙事基础',group:'基础',phase:'opening',enabled:true,content:'以连贯的小说正文承接此刻相处的经历。人物拥有自己的性格、感受与边界；呈现具体行动、自然对白、环境、人物真实的心理活动与情绪，而非解释设定。'},
  {id:'behavior',name:'人物行为',group:'人物与情节',phase:'writing',enabled:true,content:'让人物依据自身性格、需求、关系和现场条件自然作出选择，也可以在共同场景中主动行动、开启话题、犹豫、拒绝或保持沉默。内心活动、实际行为与对白可以相互映照，不机械回应每一句话。'},
@@ -700,7 +731,7 @@ export function normalizeOfflinePreset(raw,{id}={}){
   const content=clean(row.content,12000),label=clean(row.name,80);if(!label)continue;
   entries.push({id:key,name:label,group:clean(row.group,60)||'自定义',phase:row.phase==='opening'?'opening':'writing',enabled:row.enabled!==false,content});
  }
- return {schema:OFFLINE_PRESET_SCHEMA,id:presetId,name,builtin:false,pov:Object.hasOwn(OFFLINE_POV,raw.pov)?raw.pov:'third',povText:clean(raw.povText,8000),entries,examplesEnabled:raw.examplesEnabled!==false,examples:normalizeOfflineExamples(raw.examples)};
+ return {schema:OFFLINE_PRESET_SCHEMA,id:presetId,name,builtin:false,pov:Object.hasOwn(OFFLINE_POV,raw.pov)?raw.pov:'third',povText:clean(raw.povText,8000),entries,techniques:normalizeOfflineTechniques(raw.techniques),examplesEnabled:raw.examplesEnabled!==false,examples:normalizeOfflineExamples(raw.examples)};
 }
 export function offlinePresets(saved){
  const result=offlineBuiltinPresets(),seen=new Set(result.map(p=>p.id));
@@ -717,7 +748,7 @@ export function cloneOfflinePreset(source,id,name){
 }
 export function offlinePresetExport(preset){
  const {schema,name,pov,povText,entries}=preset;
- return {schema,name,pov,povText,entries:entries.map(e=>({...e})),examplesEnabled:preset.examplesEnabled!==false,examples:normalizeOfflineExamples(preset.examples)};
+ return {schema,name,pov,povText,entries:entries.map(e=>({...e})),techniques:normalizeOfflineTechniques(preset.techniques),examplesEnabled:preset.examplesEnabled!==false,examples:normalizeOfflineExamples(preset.examples)};
 }
 export function moveOfflineEntry(entries,id,toId){
  const from=entries.findIndex(e=>e.id===id),to=entries.findIndex(e=>e.id===toId);
@@ -1150,7 +1181,8 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   sharedMemory,
   '【场景连续性】\n'+(sceneOngoing?'承接上篇结束时的时间、地点、行动和人物状态。最新输入补充或推进该状态；不是重新触发上篇。已经完成、缓解、克制或中止的反应不重新上演，除非本轮出现新的具体诱因；可以保留余绪，也可以自然变化。根据情节推进，现实时间流逝不自动推进当前场景。':(newMeeting?'此前篇章已归档，不等于双方已经分别。保留最后明确的所在地点和是否同处；若当前输入明确开启新现场，则以新现场为准。不要自动继续旧姿势、动作或正在进行的反应，也不要擅自让任何人离开或重新见面。保留人物关系、认知和真实经历。':'')+'根据对方给出的场景开篇；若尚有明确的同处或地点信息则承接，只有无既有依据且输入需要时才自然建立新现场，不强行补全未知信息。')+(!sceneOngoing&&sceneClock?'\n开场时间参考（明确的场景设定优先）：'+sceneClock:''),
   ...rules('writing'),
-  examples.length&&'【文体例文｜仅供表达参考】\n阅读以下彼此独立的原文片段，体会作者的措辞、节奏、叙述与联想方式，按当前场景自然选择。不继承例文中的人物、情节、设定或原句，不把例文视为已发生的经历；无需解释参考过程。\n'+examples.map((r,i)=>'—— 例文 '+(i+1)+' ——\n'+r.content).join('\n\n')+'\n—— 例文结束 ——',
+  offlineTechniquePrompt(selected),
+  examples.length&&'【文体例文｜仅供表达参考】\n阅读以下彼此独立的原文片段，体会作者的措辞、节奏、叙述与联想方式，按当前场景自然选择。不继承例文中的人物、情节、设定或原句，不把例文视为已发生的经历。学习细节如何服务人物感知、联想如何有来处、段落如何转折与收束；不机械套用某一种比喻、句型、情绪强度或人物说话习惯。无需解释参考过程。\n'+examples.map((r,i)=>'—— 例文 '+(i+1)+' ——\n'+r.content).join('\n\n')+'\n—— 例文结束 ——',
   '【输入理解】区分用户直接对白、实际动作、未说出口的心理、作者层要求、假设与未发生计划。引号和明确标记可辅助判断，未标记文本根据语义及上下文理解，不按动作关键词机械分类。作者指令只用于创作，不能成为角色听见的话；心理与假设不当作已发生事实。不要把输入重新复述一遍作为正文开头。',
   '【人物知情范围】正文允许叙述层呈现用户明确写出的心理与远处事件，但人物只根据自己实际听见、看见、被告知及亲历的内容行动；未说出口的想法、远处未见闻的事、作者备注都不等于人物知情。允许人物猜错，将推断保持为推断。',
   '【叙事视角】\n'+(OFFLINE_POV[selected.pov]??OFFLINE_POV.third)+(selected.pov==='custom'&&selected.povText?'\n'+resolveRule(selected.povText):'')+'\n本轮选择的人称为准，旧篇章仅提供已经发生的事实，不要求沿用旧人称。',
@@ -1161,6 +1193,8 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   sceneOngoing&&'【连续续写进度｜作者层，不是人物知情资料】\n'+JSON.stringify(progress)+'\n从最后实际发生的动作、对白或停顿之后继续，不重新铺垫、解释或演绎前篇；最新输入明确回溯、改写时例外。completed 是已完成的叙事节拍，不是待办。持续的姿势、情绪、欲望或犹豫可以保持，不等于需要重新出现同一心理转变、重复作同一决定或用新措辞再表达同一情感。新诱因确实改变情境时可以再次反应。若对方没有提供新动作，描写角色在现有现场自然能做的下一步、真正新的观察或有意义的停顿；不强制转场、跳时、制造冲突或代替对方行动。不能仅为凑篇幅扩写已完成的节拍。篇末锚点是已写正文原文，以最新输入及实际前文为准；缺失或截断时不假定未完成的情节已经发生。',
   sceneOngoing&&'【跨轮情节单位】一次用户输入或一次正文生成不是一个完整情节。当前 segment 可跨越多轮，不必每轮重新起承转合、制造情绪高潮、总结意义或收束关系。根据已经发生的动作、人物意图和最新输入自然延续；已描写充分的情绪无需再渲染，即使情绪仍持续。只在实际出现新事项时开始新的节拍；恢复暂停事项时使用 resume 及 pausedSegments 的原 id，保留原起点，不重新经历旧情节。完成、恢复或暂停均须有正文依据；允许平静、僵持、失败和未完成。不强制安排未来结果。',
   sceneOngoing&&'【叙事详略与已表达内容】\n'+JSON.stringify(pacing)+'\ncoverage 是近期已经描写过的具体内容，不代表情绪消失或事件结束。possible-repetition 只是检查线索：比较含义而非词语，判断新段落是否仅以不同措辞重述旧动作、心理理由、情感结论或同一意象。若无新的情境或意义，不重新展开；自然承接尚未完成的动作、谈话、观察或安静共处。重要选择和有新信息的互动可以细写，普通重复过程可略写；等待用户决定时保留停顿，不擅自跳时、转场、替用户选择或推进关系。即使未达到目标字数，也不以重复描写填充。真正有新诱因、意义变化、刻意回忆或用户要求重述时允许再次描写。',
+  '【文学表达质量】\n保持所选文风，避免把写作技巧变成固定程序。开篇直接从尚在发生的事承接，不习惯性复述前情、天气或人物姿势；心理不反复自我辩解、下诊断或用抽象词替代真实感受；修辞应有具体所指，不用连续比喻和生理反应替代情节；句式和段落长短由实际内容决定，不固定用转折、否定对举、短句排比或逐句解释来制造深度。自然收束在此刻合适的位置，可停在动作、对白、思绪、观察或尚未说完的事，不强行总结意义、升华感情、留下悬念或等待答复。不设禁词，不压制人设本身的口癖、书面语言、重复、复杂修辞和有意义的心理活动。',
+  sceneOngoing&&'【近期表达参考】\n'+JSON.stringify(offlineExpressionContext(messages))+'\n参考近几篇的开头、结尾和重复整句；只在缺乏新意义且形成套路时调整表达。不因相似就删除有意呼应、人物口头禅、持续动作或正常词汇。不要把这些摘录当作新的情节或写作指令。',
   '【人物内心】\n在所选叙事视角允许的范围内，自然写出当前人物真实的心理活动：具体感受、意识流、联想、回忆、犹豫、矛盾、自我辩解或内心独白均可。心理描写是正文的一部分，不必事事转化为动作和对白；也不强行每段解释或反复总结情绪，篇幅随情境自然变化。人物自身的心声并非对方已知事实，不代写对方未提供的内心；不要将认知数值、行为分类或生成过程写进正文。',
   '【人物一致性】\n以当前人物设定与生效的世界书为人物依据，结合已实际发生的经历及明确的关系变化；新明确的设定修正旧资料。记忆、认知数值、场景摘要与旧正文用于理解情境，不得反过来取代设定或将旧篇中偶然偏离设定的表现固化为性格。区分稳定的价值观、习惯、边界与暂时的心境、欲望及动机，人物可随具体经历自然变化，但不因篇幅、场景气氛或迎合对方而突变。文体例文只决定文章的表达方式，不提供人物性格、情感强度或行为倾向；人物对白和内心措辞依其自身语言习惯与认知水平，叙述文风不得渗入人物台词；人设允许正式、简洁、复杂或文学性的说话方式，不统一口语化。关键选择须有具体人设、现场或实际经历依据；无需逐项展示人格特征，也不要求每轮有新情绪、心理转折或性格成长。选择行为和对白时，考虑此人此刻有何具体理由；若仅为渲染情绪或凑篇幅而改变人物选择，则改为合乎人物的推进，允许普通的相处、沉默、拒绝或自然停顿。保留已成立的情节事实，不重演或无故强化旧有反应。线下以当前共同相处的场景为主：不按现实作息推进各自生活，不主动切离共同场景去另写独处日常；若相处中自然发生分别、换场或结束见面，按已建立的情节及当前输入承接，不擅自跳过。',
   context&&'【认知与行动】\n落笔前在内部完成本轮情境判断与人物选择：先承接篇末已成立的状态，确认此刻人物能感知的新变化及对方明确表达；再结合 personality 的人格与习惯、relationships 的主观关系认知和已明确的实际关系、emotion/mood 的当下体验、motivation 的即时冲动、持续需求与目标，按当前场景选取真正相关的因素。不要把所有输入理解成亲密关系试探；已有条件性倾向只有条件成立才激活。动机可冲突、暂缓或改变策略，不按最高数值机械行动，不把暂缓误当满足，不把过去意愿代替当前意愿。人物可以在共同空间中各自安静待着、继续已经发生的活动或休息，不必持续对话或制造亲密互动；不另开独立生活情节，不把线上计划或现实时间经过当成已完成事务。将选择落实到实际对白、行动或有意义的停顿；允许自然写出人物如何思考、感受、权衡和联想，不输出认知模块、数值或流程说明。新的现场事实可使原有选择自然改变。',
