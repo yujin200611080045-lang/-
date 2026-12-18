@@ -23,7 +23,7 @@ const scope2={roleId:'r',maskId:'m',branchId:'slow'};
 let h=core.enable(null,scope2,true);
 const time='2026-01-01T00:00:00Z';
 const initRow=(label,value)=>({text:label,label,value,kind:'subjective',basis:'fixture',evidence:['persona']});
-h=core.initialize(h,scope2,{id:'initial',time,sources:[{id:'persona',type:'角色原始设定'}],raw:JSON.stringify({relationships:[initRow('熟悉程度',15),initRow('好感浓度',45)],mood:[initRow('平静',20)]})});
+h=core.initialize(h,scope2,{id:'initial',time,sources:[{id:'persona',type:'角色卡初始关系',text:'起始熟悉程度15，好感浓度45，平静心境20'}],raw:JSON.stringify({relationships:[initRow('熟悉程度',15),initRow('好感浓度',45)],mood:[initRow('平静',20)]})});
 const ctx=core.prepare(h,scope2,'交流','2026-01-01T00:01:00Z',0).context;
 h=core.commit(h,scope2,{id:'observed',source:'chat',time:'2026-01-01T00:01:00Z',chatIndex:0,replyId:'a',messageIds:['u','a'],observed:[{actor:'mask',text:'我叫小雨',messageId:'u'}],audit:{parse:'ok',context:ctx}},{appraisal:'互通姓名',event_update:{importance:60,closed:true}});
 const plan2=core.reflectionPlan(h,scope2,true);
