@@ -6147,12 +6147,7 @@ async function beCognitiveChat(c,m,messages,msg,when,index,p,number,replyCoverag
  const prepared=api.CognitiveCore.prepare(db.cognitiveHub,scope,msg,when.toISOString(),index,{...materials,budgetProfile:replyCoverage?.budgetProfile,clock:replyCoverage?.clock,recallSituations:priorVoices,liveReply:true});
  let decision=null;
  if(prepared){
-  const covered=(prepared.context.recentSituations??[]).filter(r=>r.pastInnerVoice&&r.replyId);
-  const priorById=new Map(priorVoices.filter(r=>r.replyId).map(r=>[r.replyId,r]));
-  for(const situation of covered){const prior=priorById.get(situation.replyId);if(prior?.pastUnspokenWords)situation.pastUnspokenWords=prior.pastUnspokenWords;}
-  const coveredIds=new Set(covered.map(r=>r.replyId));
-  const missingVoices=priorVoices.filter(r=>!r.replyId||!coveredIds.has(r.replyId));
-  if(missingVoices.length)prepared.context.recentSubjectiveExperiences=missingVoices;
+  core.mergeRecentSubjectiveExperiences(prepared.context,priorVoices);
   decision={status:'skipped',reason:'single-request-chat',apiCalls:0};
   prepared.context.behaviorDecision=decision;
  }
