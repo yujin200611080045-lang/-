@@ -21,7 +21,7 @@ import {parseInitialization} from './cognitive-initialization.mjs?v=8';
 import {parseBehaviorFeedback,verifiedOfflineBehavior} from './cognitive-behavior.mjs?v=24';
 import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=9';
 
-import {developmentRule,parseDevelopmentOps,evolveSelfDevelopment,developmentPlan,recallSelfDevelopment,developmentVerificationRule,parseDevelopmentChecks,applyDevelopmentChecks,eligibleSelfDevelopment} from './cognitive-self-development.mjs?v=4';
+import {developmentRule,parseDevelopmentOps,evolveSelfDevelopment,developmentPlan,recallSelfDevelopment,developmentVerificationRule,parseDevelopmentChecks,applyDevelopmentChecks,eligibleSelfDevelopment} from './cognitive-self-development.mjs?v=5';
 import {relatedDevelopmentIds} from './cognitive-development-recall.mjs?v=2';
 import {createCognitionMemoryLinks,developmentFromMemory,memoryFromCognition,pruneOrphanCognitionMemory} from './cognitive-memory-links.mjs?v=1';
 
@@ -914,6 +914,7 @@ export function beliefSourceIds(item,plan,validIds){
 }
 export function reflectionMessages(plan,roleVoice=null){
  const rules=[reflectionEvidence,cognitivePerspective];
+ if(plan.events?.some(e=>e.source==='offline'))rules.push('同一 offlineSceneId 属于同一次连续相处，不能因多篇正文、不同写作手法或实际生成时间间隔就视为多次独立人格证据。保留已经发生的经历和当时感受，但不把一次反常表现、作者修辞或重复情绪描写升级为稳定人格、价值观或行为习惯；明确的真实变化仍可作为待验证的自我认识。');
  if(!plan.otherOnly)rules.push('pastInnerVoice 是已保存的当时主观体验，只用于理解自己的感受、判断、犹豫和行动理由，不是新增可观察对话，不证明他人意愿、行为或客观事实；引用证据仍须使用 observed 原文。保留此前判断与后来修订的区别，不用后来澄清倒推过去的心声。缺少心声不补写，有心声也不强制形成长期记忆、信念或人格变化。');
  if(plan.events?.some(e=>e.source==='offstage'))rules.push('offstagePerception 是已保存的虚构亲历，observed 中 kind=offstage-perception 是角色实际感知、行动或思绪的正文摘录，不是角色对用户说的话。summary 仅作线索；不以旁白、导演安排、角色未知秘密或虚构用户行为为证据。可反思个人经验、自我认识、持续心境和有实际依据的长期记忆，不强制成长。原亲历摘要已保存，不重复建同一记忆；只有新的整合价值才生成。独处时的想法不能改变双方确认身份、他人意愿或关系数值。');
  const eligible=reflectionEligibility(plan);
