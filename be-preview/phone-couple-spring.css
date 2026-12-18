@@ -1,0 +1,61 @@
+/* Independent couple-space palette, intentionally not inherited from the desktop. */
+#shell .beCouplePage[data-couplePalette],#shell .beCouplePage[data-couple-palette]{
+ --cp-pink:#F5AFBB;--cp-rose:#F6C9CC;--cp-blush:#F3D7DA;--cp-paper:#F9EDEB;--cp-blue:#88B9E6;--cp-sky:#D0E1F1;--cp-mint:#E1EBE6;
+ --cp-ink:#514B58;--cp-muted:#736775;--cp-accent:#96546A;--cp-surface:#fff9;--cp-wash:#F3D7DA88;--cp-active:#D0E1F1;
+ --be-page-ink:var(--cp-ink);--be-page-muted:var(--cp-muted);--be-page-wash:var(--cp-wash);--be-page-bg:var(--cp-paper);--be-page-line:transparent;--be-page-wash-active:var(--cp-active);
+ background:var(--cp-paper);color:var(--cp-ink);color-scheme:light;
+}
+html[data-be-tone] #shell .beCouplePage[data-couple-palette] .beCoupleBackdrop{
+ background:radial-gradient(ellipse at 4% 12%,#F5AFBB80,transparent 48%),radial-gradient(ellipse at 95% 33%,#88B9E66b,transparent 50%),radial-gradient(ellipse at 16% 80%,#E1EBE6,transparent 65%),linear-gradient(165deg,#F9EDEB,#F3D7DA 46%,#D0E1F1 100%);background-size:cover;background-position:center; color:inherit;
+}
+#shell .beCouplePage[data-couple-palette="night"]{--cp-paper:#16131f;--cp-ink:#f9edeb;--cp-muted:#d0c3d3;--cp-accent:#f5afbb;--cp-surface:#403644e8;--cp-wash:#ffffff14;--cp-active:#534658;color-scheme:dark}
+html:has(#shell>.beCouplePage[data-couple-palette]) body,html:has(#shell>.beCouplePage[data-couple-palette]) #shell{background:#F9EDEB}
+html:has(#shell>.beCouplePage[data-couple-palette="night"]) body,html:has(#shell>.beCouplePage[data-couple-palette="night"]) #shell{background:#16131f}
+#shell .beCouplePage[data-couple-palette] :is(h1,h2,h3,strong,.beCoupleHero,.beCoupleDays,.beCoupleSnow,.beMealDateNumerals,.beMealTimelineToolbar,.beMealTimelineToolbar h2,.beMealJournalTop h2){color:var(--cp-ink)}
+#shell .beCouplePage[data-couple-palette] :is(p,small,label,summary,.meta,.beCoupleRoleArrow,.beCoupleDateCount,.beMealPerson,.beMealStatus,.beMealCaption,.beMealEmpty,.beMealTextOnly){color:var(--cp-muted)}
+#shell .beCouplePage[data-couple-palette] :is(button,input:not([type=range]),textarea,select){color:var(--cp-ink);background:var(--cp-surface);border:0;box-shadow:none}
+#shell .beCouplePage[data-couple-palette] :is(button[aria-pressed=true],button[aria-current=page]){background:var(--cp-active);color:var(--cp-ink)}
+#shell .beCouplePage[data-couple-palette] select option{background:var(--cp-paper);color:var(--cp-ink)}
+#shell .beCouplePage[data-couple-palette] :is(input[type=range],progress,input[type=checkbox]){accent-color:var(--cp-blue)}
+#shell .beCouplePage[data-couple-palette] button.beCoupleSnow{background:transparent;color:var(--cp-accent)}
+#shell .beCouplePage[data-couple-palette] .beCoupleHeading h1{font-size:32px;letter-spacing:.12em;margin:12px 0;font-weight:500}
+#shell .beCouplePage[data-couple-palette] .beCoupleRoleList{gap:12px}
+#shell .beCouplePage[data-couple-palette].beCoupleChooser button.beCoupleRole{background:linear-gradient(105deg,var(--cp-surface),var(--cp-wash));border-radius:22px;backdrop-filter:none}
+#shell .beCouplePage[data-couple-palette] .beCoupleHero{padding:24px 12px 28px;background:linear-gradient(150deg,var(--cp-surface),var(--cp-wash));border-radius:30px;box-shadow:none;backdrop-filter:none}
+#shell .beCouplePage[data-couple-palette] .beCoupleDays{font-size:76px;color:var(--cp-accent);letter-spacing:-.03em}
+#shell .beCouplePage[data-couple-palette] .beCoupleAvatars{color:var(--cp-accent);gap:12px}
+#shell .beCouplePage[data-couple-palette] .beCoupleAvatars .socialavatar{width:66px;height:66px;border:0}
+#shell .beCouplePage[data-couple-palette] :is(.beCouplePanel,.beCoupleModules>div,.beCoupleDisplayGroup,.bePetPage section){background:var(--cp-surface);border:0;border-radius:24px;padding:18px;box-shadow:none;backdrop-filter:none}
+#shell .beCouplePage[data-couple-palette] .beCoupleShowcase{display:grid;gap:14px}
+#shell .beCouplePage[data-couple-palette] .beCoupleDisplayGroup:nth-of-type(2){background:linear-gradient(145deg,var(--cp-surface),var(--cp-wash))}
+#shell .beCouplePage[data-couple-palette] :is(.beCoupleDisplayDate,.beCoupleDate){background:transparent;border:0}
+#shell .beCouplePage[data-couple-palette] .beCoupleDateCount{color:var(--cp-accent);white-space:nowrap;font-size:12px}
+#shell .beCouplePage[data-couple-palette] .beCoupleGiftMark{background:radial-gradient(ellipse,var(--cp-active),transparent 76%)}
+#shell .beCouplePage[data-couple-palette] .beCoupleGiftMark svg{color:var(--cp-accent)}
+#shell .beCouplePage[data-couple-palette] :is(button.beCoupleFeature,div.beCoupleFeature,button.beCoupleMealEntrance){background:linear-gradient(105deg,var(--cp-surface),var(--cp-wash));color:var(--cp-ink);border:0;min-height:70px;border-radius:20px}
+#shell .beCouplePage[data-couple-palette] .beCoupleFeature>span:last-child{color:var(--cp-muted)}
+#shell .beCouplePage[data-couple-palette] .beCouplePlanned{opacity:.6}
+#shell .beCouplePage[data-couple-palette] button.beCoupleHeart{background:radial-gradient(circle at 35% 25%,#F9EDEB,#F5AFBB 85%);color:#96546A;box-shadow:0 4px 16px #9d738425}
+#shell .beCouplePage[data-couple-palette] .beCoupleHeart::before,#shell .beCouplePage[data-couple-palette] .beCoupleCategoryMenu button::before{display:none}
+#shell .beCouplePage[data-couple-palette] .beCoupleCategoryMenu:not([hidden]){background:var(--cp-surface);border-radius:28px;padding:9px 7px;backdrop-filter:blur(10px)}
+#shell .beCouplePage[data-couple-palette] .beCoupleCategoryMenu button{background:transparent;color:var(--cp-ink)}
+#shell .beCouplePage[data-couple-palette] .beCoupleCategoryMenu button[aria-current=page]{background:var(--cp-active);color:var(--cp-ink)}
+#shell .beCouplePage[data-couple-palette] :is(.beMealRewards,.beMealAchievementGrid article){background:var(--cp-surface);border-radius:20px}
+#shell .beCouplePage[data-couple-palette] .beMealMedal{border-color:var(--cp-pink);color:var(--cp-accent)}
+#shell .beCouplePage[data-couple-palette] .beMealJournalControl,#shell .beCouplePage[data-couple-palette] .beMealTimelineToolbar .beMealJournalControl{background:transparent;color:var(--cp-ink)}
+#shell .beCouplePage[data-couple-palette] .beMealJournalEmpty{background:radial-gradient(ellipse,var(--cp-wash),transparent 76%);color:var(--cp-muted)}
+#shell .beCouplePage[data-couple-palette] .beMealComic>svg{fill:#F9EDEB;stroke:#B68A98}
+#shell .beCouplePage[data-couple-palette] .beMealComic[data-comic-shape=speech]{background:#F9EDEB;border-color:#B68A98}
+#shell .beCouplePage[data-couple-palette] .beMealDaySection .beMealScrapbook .beMealComic .beMealCaption{color:#514B58}
+#shell .beCouplePage[data-couple-palette] .beMealEntry[data-actor=user] .beMealComic>svg{fill:#D0E1F1;stroke:#789DBE}
+#shell .beCouplePage[data-couple-palette] .beMealEntry[data-actor=user] .beMealComic[data-comic-shape=speech]{background:#D0E1F1;border-color:#789DBE}
+#shell .beCouplePage[data-couple-palette] .beMealPicture .beMealPhoto{filter:drop-shadow(0 3px 4px #8a737324)}
+#shell .beCouplePage[data-couple-palette] .beMealDate input{color-scheme:inherit}
+#shell:has(.beCouplePage[data-couple-palette]) :is(dialog.beMealSearch,dialog.beMealEditor){background:#F9EDEB;color:#514B58;border:0;box-shadow:none;color-scheme:light}
+#shell:has(.beCouplePage[data-couple-palette]) :is(dialog.beMealSearch,dialog.beMealEditor) :is(p,small,label,summary,button,input,select,textarea){color:#514B58}
+#shell:has(.beCouplePage[data-couple-palette]) dialog.beMealSearch button.beMealCalendarDay{color:#a29aa2}
+#shell:has(.beCouplePage[data-couple-palette]) dialog.beMealSearch button.beMealCalendarDay[data-shared=true]{background:#D0E1F1;color:#514B58}
+#shell:has(.beCouplePage[data-couple-palette]) dialog.beMealSearch button.beMealCalendarDay:disabled{opacity:.5}
+#shell:has(.beCouplePage[data-couple-palette]) dialog.beMealEditor .beMealEditorButtons button{background:#F3D7DA;color:#514B58}
+#shell:has(.beCouplePage[data-couple-palette]) dialog.beMealEditor .beMealEditorButtons button[aria-pressed=true]{background:#D0E1F1}
+#shell .beCouplePage[data-couple-palette] .bePetPage .bePetMediaFrame>.bePetZoomReset,#shell .beCouplePage[data-couple-palette] .bePetPage .bePetMediaFrame>.bePetZoomPlayback{background:#514B58b8;color:#fff}
