@@ -4,7 +4,7 @@ const scope={roleId:'r',maskId:'m',branchId:'integrity'},t=n=>new Date(Date.UTC(
 const review={assessment:'insufficient',insight:'没有足够新证据改变自我认识',sourceIds:[]};
 let h=core.enable(null,scope,true);
 const init={label:'信任',value:20,text:'当前信任',basis:'初始设定',kind:'subjective',evidence:['p']};
-h=core.initialize(h,scope,{id:'init',time:t(0),sources:[{id:'p',type:'角色原始设定'}],raw:JSON.stringify({relationships:[init]})});
+h=core.initialize(h,scope,{id:'init',time:t(0),sources:[{id:'p',type:'角色卡初始关系',text:'起始信任值为20'}],raw:JSON.stringify({relationships:[init]})});
 function chat(id,index,time,parse,delta){
  const context=core.prepare(h,scope,'我想休息',time,index).context;
  context.behaviorDecision={status:'planned',action:'respond',intention:'给对方空间',strategy:'不追问',evidenceIds:[]};

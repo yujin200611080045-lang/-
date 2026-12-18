@@ -1,0 +1,38 @@
+name: Phone regression
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, cognitive-dedup-487]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check
+        run: |
+          find be-preview -maxdepth 1 -name '*.mjs' -print0 | xargs -0 -r -n 1 node --check
+      - name: Run phone regression suite
+        run: node --test be-preview/*.test.mjs
+
+  baseline:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/cognitive-dedup-487'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || 'main' }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run unchanged base regression suite
+        run: node --test be-preview/*.test.mjs

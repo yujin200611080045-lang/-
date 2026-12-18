@@ -42,7 +42,10 @@ import * as M from './memory-summary.mjs';
 const reflectionSource=()=>{const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');return html.slice(html.indexOf('async function beReflectCognition('),html.indexOf('// Fair and bounded discovery'))};
 function jointFixture({badMemory=false,badReflection=false,badSave=false,chatDuring=false,chatBefore=false,editSource=false}={}){
  const c={id:'r',prompt:'角色'},m={id:'m',prompt:''},key=JSON.stringify(['r','m']),scope={roleId:'r',maskId:'m',branchId:key};
- const db={cards:[c],masks:[m],memorySummaries:{},cognitiveHub:{branches:{},version:0}};
+ const branchKey=JSON.stringify(['r','m',key]);
+ const event={id:'e',source:'chat'};
+ const initialBranch={enabled:true,version:0,events:[event],history:[{eventId:'e',version:0}],settings:{}};
+ const db={cards:[c],masks:[m],memorySummaries:{},cognitiveHub:{branches:{[branchKey]:initialBranch},version:0}};
  let calls=0,saves=0;
  const core={...C,reflectionPlan:hub=>hub.version===0?{sourceEventIds:['e'],version:0}:null,commitReflection:(hub,scope,plan,{raw})=>{if(!JSON.parse(raw).summary)throw Error('反思格式无效');return {...hub,version:1}}};
  const localRows=rows.map(r=>({...r}));
@@ -50,7 +53,7 @@ function jointFixture({badMemory=false,badReflection=false,badSave=false,chatDur
   calls++;opts.beforeStart();opts.metrics.apiCalls=1;
   const input=JSON.parse(messages.at(-1).content),[start,end]=input.范围;
   assert.equal(messages.filter(r=>r.role==='system').length,1);
-  if(chatDuring){box.beChatJobs.set(key,{});db.cognitiveHub={...db.cognitiveHub,version:2,branches:{[JSON.stringify(['r','m',key])]:{version:2}}};localRows.push({id:'new-user',role:'user',content:'新消息'})}
+  if(chatDuring){box.beChatJobs.set(key,{});db.cognitiveHub={...db.cognitiveHub,version:2,branches:{[branchKey]:{...initialBranch,version:2}}};localRows.push({id:'new-user',role:'user',content:'新消息'})}
   if(editSource)localRows[0].content='已修改原文';
   return JSON.stringify({...(!badReflection?{summary:'成功'}:{}),memory_archive:[{start:badMemory?start+1:start,end,text:'我记得我们的日常。'}]});
  },console};
@@ -67,6 +70,6 @@ test('joint archive invokes one API, commits both or only independently valid si
 
 test('same-role chat before and during archive does not discard unchanged historical source',async()=>{
  const inFlight=jointFixture({chatDuring:true});await inFlight.run();assert.equal(inFlight.db.cognitiveHub.version,2);assert.ok(inFlight.db.memorySummaries[inFlight.key].length);assert.equal(inFlight.calls,1);
- const before=jointFixture({chatBefore:true});await before.run();assert.equal(before.db.cognitiveHub.version,0);assert.ok(before.db.memorySummaries[before.key].length);
+ const before=jointFixture({chatBefore:true});await before.run();assert.equal(before.db.cognitiveHub.version,1); // An active chat alone does not invalidate unchanged evidence.assert.ok(before.db.memorySummaries[before.key].length);
  const edited=jointFixture({editSource:true});await edited.run();assert.equal(edited.db.memorySummaries[edited.key],undefined);assert.equal(edited.db.cognitiveHub.version,1);
 });
