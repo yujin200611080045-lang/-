@@ -157,17 +157,85 @@ export function parseRolePhoneContent(raw,previous=[],app={}){
 }
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,fn,cls)=>{const n=el('button',text,cls);n.type='button';n.onclick=fn;return n};
+
+const appViews={
+ sms:{title:'信息',tabs:['所有信息','未知发件人'],search:'搜索信息',empty:'没有信息',icon:'message',group:true},
+ phone:{title:'最近通话',tabs:['最近通话','未接来电'],search:'搜索通话',empty:'没有通话记录',icon:'phone'},
+ browser:{title:'历史记录',tabs:['历史记录'],search:'搜索历史记录',empty:'没有浏览记录',icon:'globe'},
+ notes:{title:'备忘录',tabs:['备忘录'],search:'搜索',empty:'没有备忘录',icon:'note'},
+ calendar:{title:'日历',tabs:['日程列表'],search:'搜索日程',empty:'没有日程',icon:'calendar'},
+ music:{title:'资料库',tabs:['最近收听','曲目'],search:'搜索歌曲',empty:'没有音乐记录',icon:'music'},
+ shopping:{title:'我的',tabs:['全部记录','收藏','订单'],search:'搜索商品',empty:'没有商品记录',icon:'bag'},
+ collection:{title:'相册',tabs:['图库'],search:'搜索照片描述',empty:'没有照片记录',icon:'image',grid:true},
+ diary:{title:'日记',tabs:['所有日记'],search:'搜索日记',empty:'没有日记',icon:'note'},
+ wallet:{title:'账单',tabs:['全部账单'],search:'搜索账单',empty:'没有账单',icon:'wallet'},
+ maps:{title:'最近搜索',tabs:['最近搜索'],search:'搜索地点',empty:'没有地点记录',icon:'pin'},
+ travel:{title:'我的行程',tabs:['全部行程'],search:'搜索行程',empty:'没有行程记录',icon:'plane'},
+ reading:{title:'书架',tabs:['全部书籍'],search:'搜索书籍',empty:'没有阅读记录',icon:'book',grid:true},
+ mail:{title:'收件箱',tabs:['所有邮件'],search:'搜索邮件',empty:'没有邮件',icon:'mail'},
+ files:{title:'浏览',tabs:['最近项目'],search:'搜索文件',empty:'没有文件',icon:'folder',grid:true},
+ other:{title:'资料',tabs:['全部记录'],search:'搜索记录',empty:'没有记录',icon:'folder'}
+};
+export function rolePhoneView(app){return appViews[app?.kind]??appViews.other}
+export function rolePhoneVisibleRecords(entries,kind,tab='',query=''){
+ const q=String(query).trim().toLowerCase();
+ return [...entries].filter(r=>{
+  const title=String(r.title??''),body=String(r.body??'');
+  if(q&&!(title+'\n'+body).toLowerCase().includes(q))return false;
+  if(kind==='phone'&&tab==='未接来电')return /未接|missed/i.test(body);
+  if(kind==='sms'&&tab==='未知发件人')return /未知|^\+?\d[\d\s-]+$/.test(title);
+  if(kind==='shopping'&&tab==='收藏')return /收藏|wishlist|favorite/i.test(body);
+  if(kind==='shopping'&&tab==='订单')return /已下单|已付款|已支付|已签收|已发货|订单号|订单[:：]|order\s*#/i.test(body);
+  return true;
+ }).sort((a,b)=>(Date.parse(b.time)||0)-(Date.parse(a.time)||0));
+}
+const symbols={message:'◌',phone:'☎',globe:'◎',note:'≡',calendar:'▦',music:'♫',bag:'◇',image:'▧',wallet:'▤',pin:'⌖',plane:'✈',book:'▥',mail:'✉',folder:'▱'};
+function stamp(value){const n=new Date(value);return Number.isFinite(n.getTime())?n.toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'}):''}
+function mountRecordApp(body,app,entries){
+ const view=rolePhoneView(app),kind=app.kind;
+ let tab=view.tabs[0],query='';
+ const header=el('div',null,'rpAppHeading');header.append(el('h1',view.title));
+ const search=el('input',null,'rpSearch');search.type='search';search.placeholder=view.search;search.setAttribute('aria-label',view.search);
+ const tabs=el('nav',null,'rpTabs'),list=el('div',null,'rpRows'),detail=el('section',null,'rpDetail');detail.hidden=true;
+ body.append(header,search,tabs,list,detail);
+ function showDetail(item,group){
+  header.hidden=search.hidden=tabs.hidden=list.hidden=true;detail.hidden=false;detail.replaceChildren();
+  const nav=el('div',null,'rpDetailNav');nav.append(button('‹ '+view.title,()=>{detail.hidden=true;header.hidden=search.hidden=tabs.hidden=list.hidden=false;},'rpTextButton'));detail.append(nav,el('h2',item.title),el('small',stamp(item.time),'rpMuted'));
+  if(kind==='sms'){const chat=el('div',null,'rpSmsThread');for(const row of [...group].reverse()){const bubble=el('div',null,'rpSmsBubble');bubble.append(el('small',stamp(row.time),'rpMuted'),el('p',row.body));chat.append(bubble)}detail.append(chat)}
+  else detail.append(el('p',item.body,'rpFullText'));
+ }
+ function render(){
+  tabs.replaceChildren();for(const name of view.tabs){const b=button(name,()=>{tab=name;render()},'rpTab');b.setAttribute('aria-pressed',String(tab===name));tabs.append(b)}tabs.hidden=view.tabs.length<2;
+  list.replaceChildren();list.className='rpRows'+(view.grid?' rpGrid':'')+' rpRows-'+kind;
+  let rows=rolePhoneVisibleRecords(entries,kind,tab,query),groups=new Map();
+  if(view.group){for(const r of rows){if(!groups.has(r.title))groups.set(r.title,[]);groups.get(r.title).push(r)}rows=[...groups.values()].map(g=>g[0])}
+  if(!rows.length){const empty=el('div',null,'rpEmpty');empty.append(el('span',symbols[view.icon]??'◇'),el('p',query?'没有匹配结果':view.empty));list.append(empty);return}
+  for(const item of rows){
+   const row=button(null,()=>showDetail(item,groups.get(item.title)??[item]),'rpRow');
+   const glyph=el('span',kind==='sms'?String(item.title??'').slice(0,1):symbols[view.icon]??'◇','rpRowGlyph');
+   const text=el('span',null,'rpRowText');text.append(el('strong',item.title),el('small',item.body));
+   if(kind==='collection')glyph.setAttribute('aria-label','仅有文字描述，未生成照片');
+   row.append(glyph,text,el('time',stamp(item.time),'rpRowTime'));list.append(row);
+  }
+ }
+ search.oninput=()=>{query=search.value;render()};render();
+}
+function rolePhoneMenu(root,items){
+ const menu=el('details',null,'rpMenu'),trigger=el('summary','···');trigger.setAttribute('aria-label','手机管理');menu.append(trigger);
+ const panel=el('div',null,'rpMenuPanel');for(const [label,fn,disabled] of items){const b=button(label,()=>{menu.open=false;fn()},'rpMenuItem');b.disabled=!!disabled;panel.append(b)}menu.append(panel);root.append(menu);
+}
+
 export function mountRolePhone(root,{roles,selected,apps,app,entries=[],busy=false,status='',together=false,catalogPending=false,diagnostics='',desktopStyle='paper',desktop,choose,back,open,initialize,generate,add,remove,avatar,renderSpecial}){
  if(selected&&app?.kind==='commission'){root.replaceChildren();renderSpecial(root,app);return}
  const top=el('header',null,'beRolePhoneTop'),body=el('div',null,'beRolePhoneBody');root.replaceChildren(top,body);
- top.append(button('‹ 返回',back,'beRolePhoneBack'),el('span',selected?selected.name+' 的手机':'查手机'));
+ root.classList.toggle('rpInside',!!selected);top.append(button('‹ 返回',back,'beRolePhoneBack'),el('span','查手机'));
  if(!selected){
   body.append(el('small','PRIVATE / PHONE','beRolePhoneKicker'),el('h1','查手机'));
   const list=el('div',null,'beRolePhoneList');for(const role of roles){const b=button(null,()=>choose(role.id),'beRolePhoneRole'),pic=avatar(role);if(pic)b.append(pic);b.append(el('strong',role.name),el('span','›'));list.append(b)}body.append(list);if(!roles.length)body.append(el('p','当前面具没有绑定角色。','beRolePhoneMeta'));return;
  }
  if(!app){
   root.classList.add('beDesktop','beRolePhoneHome');root.dataset.iconStyle=desktopStyle;
-  top.replaceChildren(button('‹',back,'beRolePhoneHomeBack'),el('span',selected.name+' 的手机','beRolePhoneHomeLabel'));
+  top.replaceChildren();top.hidden=true;
   const addApp=()=>{
    const dialog=el('dialog',null,'beRolePhoneAddDialog'),form=el('form',null,'beRolePhoneAdd'),name=el('input'),desc=el('textarea'),type=el('select');
    name.placeholder='APP 名称';name.maxLength=18;name.required=true;desc.placeholder='用途、希望生成的内容';desc.maxLength=240;desc.required=true;
@@ -176,25 +244,26 @@ export function mountRolePhone(root,{roles,selected,apps,app,entries=[],busy=fal
    form.append(name,type,desc,save,button('取消',()=>dialog.close(),'beRolePhoneBack'),note);dialog.append(form);root.append(dialog);dialog.onclose=()=>dialog.remove();
    form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{await add({name:name.value,kind:type.value,description:desc.value});if(dialog.isConnected)dialog.close()}catch(err){save.disabled=false;note.textContent=err.message}};dialog.showModal();
   };
-  const plus=button('＋',addApp,'beRolePhoneHomeBack');plus.setAttribute('aria-label','添加自定义 APP');plus.disabled=busy;top.append(plus);
+  rolePhoneMenu(root,[['添加应用',addApp,busy],['刷新应用目录',initialize,busy]]);const home=button('',back,'rpHomeIndicator');home.setAttribute('aria-label','退出角色手机');root.append(home);
   body.className='beDesktopPages beRolePhoneHomePages';
   const {apps:tiles,dock}=rolePhoneDesktopLayout(apps,together);
   const tile=(a,inDock=false)=>{const b=button(null,()=>open(a.id),'beApp');b.setAttribute('aria-label',a.name);if(!inDock)b.dataset.desktopItem=a.id;const glyph=el('span',null,'beTile bePaper');glyph.innerHTML=desktop?.tablerSvg(rolePhoneIconKey(a),desktopStyle)??'';b.append(glyph);if(!inDock)b.append(el('span',a.name,'beAppName'));return b};
   const pageSize=16;
   for(let i=0;i<Math.max(1,Math.ceil(tiles.length/pageSize));i++){const page=el('section',null,'beDesktopPage'),grid=el('div',null,'beApps');page.setAttribute('aria-label','桌面第 '+(i+1)+' 页');for(const a of tiles.slice(i*pageSize,(i+1)*pageSize))grid.append(tile(a));page.append(grid);body.append(page)}
   const nav=el('nav',null,'beDock');nav.setAttribute('aria-label','常用 APP');for(const a of dock)nav.append(tile(a,true));root.append(nav);
-  if(catalogPending){const init=button(busy?'正在生成 APP…':'生成专属 APP',initialize,'beRolePhoneAction');init.disabled=busy;top.after(init)}
+  if(catalogPending&&!busy){const init=button('重新加载应用',initialize,'rpCatalogRetry');top.after(init)}
   const update=()=>{if(!root.isConnected)return;const page=body.firstElementChild;if(!page)return;const width=Math.max(1,page.clientWidth-30),height=Math.max(1,page.clientHeight);const m=desktop?.desktopGridMetrics(width,height,tiles.map(a=>a.id));if(m){root.style.setProperty('--be-grid-cell',m.cell+'px');root.style.setProperty('--be-grid-gap',m.gap+'px')}};
   update();if(typeof requestAnimationFrame==='function')requestAnimationFrame(update);
   if(status.startsWith('生成未完成')){const note=el('p',status,'beRolePhoneHomeStatus beRolePhoneMeta');root.insertBefore(note,nav);if(diagnostics){const detail=el('details',null,'beRolePhoneHomeStatus');detail.append(el('summary','查看模型返回'),el('pre',diagnostics));root.insertBefore(detail,nav)}}
   return;
  }else{
-  body.append(el('h1',app.name),el('p',app.description,'beRolePhoneMeta'));
-  const action=button(busy?'正在生成…':app.kind==='messages'?'生成新消息':'生成新内容',generate,'beRolePhoneAction');action.disabled=busy;body.append(action);
-  if(app.custom)body.append(button('移除此 APP',remove,'beRolePhoneBack'));
+  root.dataset.roleApp=app.kind;root.classList.add('rpNativeApp');
+  top.replaceChildren(el('span',app.kind==='messages'?'微信':app.name,'rpNavTitle'));
+  const home=button('',back,'rpHomeIndicator');home.setAttribute('aria-label','返回上一级');root.append(home);
+  rolePhoneMenu(root,[[busy?'正在同步…':'更新记录',generate,busy],...(app.custom?[['移除此应用',remove,busy]]:[])]);
   if(app.kind==='messages')renderSpecial(body,app);
-  else{const list=el('div',null,'beRolePhoneRecords');for(const item of entries){const card=el('article',null,'beRolePhoneRecord');card.append(el('small',item.time?new Date(item.time).toLocaleString('zh-CN'):'','beRolePhoneMeta'),el('h2',item.title),el('p',item.body));list.append(card)}body.append(list);if(!entries.length)body.append(el('p','还没有记录，点上方生成。','beRolePhoneMeta'))}
+  else mountRecordApp(body,app,entries);
  }
- const note=el('p',status,'beRolePhoneMeta');note.setAttribute('role','status');body.append(note);
+ const note=el('p',status,'rpStatus');note.setAttribute('role','status');if(status.startsWith('生成未完成'))body.append(note);
  if(diagnostics&&status.startsWith('生成未完成')){const detail=el('details',null,'beRolePhoneMeta');detail.append(el('summary','查看本次模型返回原文'),el('pre',diagnostics));detail.lastChild.style.whiteSpace='pre-wrap';detail.lastChild.style.overflowWrap='anywhere';body.append(detail)}
 }

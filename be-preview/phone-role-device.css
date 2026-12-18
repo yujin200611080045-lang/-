@@ -39,3 +39,74 @@
 #shell .beRolePhoneAddDialog .beRolePhoneAdd{margin:0;border:0}
 #shell .beRolePhoneGroupNav{display:flex;gap:8px;margin:12px 0}
 #shell .beRolePhone .beRolePhoneGroupNav button{border:0;background:var(--be-page-wash,#8881);padding:8px 13px;font-size:13px}
+
+/* Immersive role-owned device: controls sit outside the simulated app chrome. */
+#shell .beRolePhone.rpInside{--rp-bg:#f5f5f7;--rp-fg:#202125;--rp-line:#d7d7dc;--rp-accent:#007aff}
+#shell .beRolePhoneHome>.beRolePhoneTop[hidden]{display:none}
+#shell .beRolePhoneHome{padding-top:max(56px,calc(var(--be-safe-top,0px) + 24px));padding-bottom:calc(26px + var(--be-safe-bottom,0px))}
+#shell .rpHomeIndicator{position:absolute;z-index:20;bottom:max(3px,var(--be-safe-bottom,0px));left:50%;transform:translateX(-50%);width:116px;height:24px;background:transparent;border:0;padding:0;display:grid;place-items:center}
+#shell .rpHomeIndicator::after{content:'';width:92px;height:4px;background:currentColor;opacity:.6;border-radius:8px}
+#shell .rpMenu{position:absolute;z-index:25;top:max(9px,calc(var(--be-safe-top,0px) + 4px));right:max(12px,var(--be-safe-right,0px));font-size:14px}
+#shell .rpMenu summary{list-style:none;cursor:pointer;width:36px;height:34px;display:grid;place-items:center;border:0;background:#8882;border-radius:50%;font-weight:700;letter-spacing:2px}
+#shell .rpMenu summary::-webkit-details-marker{display:none}
+#shell .rpMenuPanel{position:absolute;right:0;top:42px;width:165px;background:var(--rp-bg,#f5f5f7);color:var(--rp-fg,#222);border-radius:14px;padding:5px;box-shadow:0 6px 22px #0002}
+#shell .rpMenuItem{display:block;width:100%;text-align:left;padding:13px 12px;background:transparent;border:0;border-radius:9px}
+#shell .rpCatalogRetry{align-self:center;background:#8882;border:0;border-radius:20px;padding:9px 14px}
+#shell .rpNativeApp{background:var(--rp-bg);color:var(--rp-fg)}
+#shell .rpNativeApp>.beRolePhoneTop{justify-content:center;background:var(--rp-bg);padding-top:calc(max(var(--be-safe-top,0px),env(safe-area-inset-top,0px)) + 13px);min-height:52px;padding-bottom:11px}
+#shell .rpNavTitle{font-weight:600;font-size:15px}
+#shell .rpNativeApp>.beRolePhoneBody{max-width:100%;padding:0 16px calc(42px + var(--be-safe-bottom,0px))}
+#shell .rpAppHeading h1{font-size:32px;font-weight:720;margin:14px 0 12px;letter-spacing:-.035em}
+#shell .rpSearch{width:100%;background:#8882;border:0;border-radius:12px;color:inherit;padding:11px 14px;font-size:16px;outline-offset:3px;margin-bottom:15px}
+#shell .rpTabs{display:flex;gap:4px;padding:3px;background:#8882;border-radius:10px;margin:0 0 14px}
+#shell .rpTab{flex:1;background:transparent;border:0;border-radius:8px;padding:8px;font-size:12px;white-space:nowrap}
+#shell .rpTab[aria-pressed=true]{background:#fff;color:#222;font-weight:600}
+#shell .rpRows{display:flex;flex-direction:column;background:#fff;border-radius:13px;overflow:hidden}
+#shell .rpRow{width:100%;display:flex;align-items:center;text-align:left;background:none;border:0;border-radius:0;padding:13px 12px;gap:12px;min-height:66px;position:relative}
+#shell .rpRow+.rpRow::before{content:'';position:absolute;left:65px;right:0;top:0;height:1px;background:#8882}
+#shell .rpRowGlyph{width:40px;height:40px;flex:none;display:grid;place-items:center;background:#e9edf3;color:#65748b;border-radius:10px;font-size:23px}
+#shell .rpRowText{display:flex;flex-direction:column;min-width:0;flex:1;gap:5px}
+#shell .rpRowText strong{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#shell .rpRowText small{font-size:13px;line-height:1.35;color:#777b82;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+#shell .rpRowTime,#shell .rpMuted{font-size:11px;color:#8b8c92;flex:none}
+#shell .rpEmpty{text-align:center;color:#8b8c92;padding:60px 15px;background:var(--rp-bg)}
+#shell .rpEmpty span{font-size:42px}
+#shell .rpGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:transparent;border-radius:0}
+#shell .rpGrid .rpRow{display:flex;flex-direction:column;align-items:stretch;background:#fff;border-radius:12px;padding:10px;gap:8px}
+#shell .rpGrid .rpRow::before{display:none}
+#shell .rpGrid .rpRowGlyph{width:100%;height:auto;aspect-ratio:1.35;border-radius:8px;font-size:40px}
+#shell .rpRows-reading .rpRowGlyph{aspect-ratio:.8;background:#dfe5e0;color:#52715e}
+#shell .rpRows-files .rpRowGlyph{aspect-ratio:1.8;background:#e6f2ff;color:#1681d8}
+#shell .rpRows-sms .rpRowGlyph{border-radius:50%;background:#d5d8de;color:#fff;font-weight:600}
+#shell .rpRows-notes .rpRowGlyph,#shell .rpRows-diary .rpRowGlyph{background:#fff4ce;color:#bc9009}
+#shell .rpRows-music .rpRowGlyph{background:#fce3e8;color:#d8325e}
+#shell .rpRows-wallet .rpRowGlyph{background:#e5f5e9;color:#159449}
+#shell .rpRows-mail .rpRowGlyph{background:#e3eeff;color:#2876cf}
+#shell .rpNativeApp[data-role-app=notes]{--rp-accent:#b58a00;--rp-bg:#fffdf6}
+#shell .rpNativeApp[data-role-app=music]{--rp-accent:#e13b63;--rp-bg:#fff}
+#shell .rpNativeApp[data-role-app=messages]{--rp-accent:#07c160;--rp-bg:#ededed}
+#shell .rpNativeApp[data-role-app=wallet]{--rp-accent:#159449}
+#shell .rpNativeApp[data-role-app=shopping]{--rp-accent:#fa6920}
+#shell .rpDetail h2{font-size:26px;line-height:1.3;margin:24px 0 10px;font-weight:650}
+#shell .rpDetailNav{display:flex;padding:10px 0}
+#shell .rpTextButton{color:var(--rp-accent);background:transparent;border:0;text-align:left;padding:8px 0}
+#shell .rpFullText{font-size:16px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 0}
+#shell .rpSmsThread{display:flex;flex-direction:column;gap:12px;margin:20px 0}
+#shell .rpSmsBubble{align-self:flex-start;max-width:83%;padding:11px 14px;background:#e2e3e8;border-radius:17px}
+#shell .rpSmsBubble p{margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#shell .rpStatus{font-size:12px;color:#b54a38;padding:10px}
+#shell .rpNativeApp[data-role-app=messages] .beInspectContact{background:#fff;border-radius:0;border-bottom:1px solid #eee;padding:13px 10px}
+#shell .rpNativeApp[data-role-app=messages] .beInspectContacts{gap:0;margin-top:0;border-radius:9px;overflow:hidden}
+#shell .rpNativeApp[data-role-app=messages] .beInspectAvatar{border-radius:7px;background:#d4e6db;color:#426a50}
+#shell .rpNativeApp[data-role-app=messages] .beInspectBubble.in{background:white;border-radius:7px}
+#shell .rpNativeApp[data-role-app=messages] .beInspectBubble.out{background:#95ec69;color:#152010;border-radius:7px}
+#shell .rpNativeApp[data-role-app=messages] .beRolePhoneGroupNav{margin:0 0 12px}
+#shell .rpNativeApp[data-role-app=messages] .beRolePhoneGroupNav button[aria-pressed=true]{color:#079a52;font-weight:600}
+#shell .rpNativeApp [hidden]{display:none!important}
+@media(prefers-color-scheme:dark){
+ #shell .beRolePhone.rpInside{--rp-bg:#19191c;--rp-fg:#f1f1f3;--rp-line:#444;--rp-accent:#58aaff}
+ #shell .rpNativeApp[data-role-app=notes],#shell .rpNativeApp[data-role-app=music],#shell .rpNativeApp[data-role-app=messages]{--rp-bg:#19191c}
+ #shell .rpRows,#shell .rpGrid .rpRow,#shell .rpTab[aria-pressed=true],#shell .rpNativeApp[data-role-app=messages] .beInspectContact,#shell .rpNativeApp[data-role-app=messages] .beInspectBubble.in{background:#29292d;color:#eee}
+ #shell .rpSmsBubble{background:#333}
+ #shell .rpRowText small{color:#aaa}
+}

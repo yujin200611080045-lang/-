@@ -72,3 +72,12 @@ test('empty updates are legitimate but invalid and ambiguous records are not sav
  assert.throws(()=>parseRolePhoneContent('{"entries":[],"messages":[]}',[],{kind:'sms'}),/多个记录列表/);
  assert.deepEqual(parseRolePhoneContent('{"entries":[{"title":"旧记录","body":"旧正文"}]}',[],{kind:'sms'}),[{title:'旧记录',body:'旧正文'}]);
 });
+
+test('native role-phone views filter real records without fabricating data',async()=>{
+ const {rolePhoneView,rolePhoneVisibleRecords}=await import('./phone-role-device.mjs');
+ for(const kind of ['sms','phone','browser','notes','calendar','music','shopping','collection','diary','wallet','maps','travel','reading','mail','files'])assert.ok(rolePhoneView({kind}).title);
+ const rows=[{title:'朋友',body:'未接',time:'2026-01-01'},{title:'同事',body:'去电',time:'2026-01-02'}];
+ assert.deepEqual(rolePhoneVisibleRecords(rows,'phone','未接来电'),[rows[0]]);
+ assert.deepEqual(rolePhoneVisibleRecords(rows,'phone','最近通话','同事'),[rows[1]]);
+ assert.deepEqual(rolePhoneVisibleRecords(rows,'phone'),[rows[1],rows[0]]);
+});
