@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {validateArchive,compileArchive,refreshArchiveHTML} from './phone-creative-archive.mjs';
+import {validateArchive,compileArchive,refreshArchiveHTML,validateNarrativeArchive} from './phone-creative-archive.mjs';
 import {parseCreativeWork,creativeMessages,creativeSourceIssues} from './phone-creative.mjs';
 const puzzle=()=>({version:1,intro:'检索规则：使用日期和地点，空格连接。',label:'日期 地点',records:[
  {id:'a',key:'起点',title:'起点',body:'约定日期为十二月三日。地点记录在另一份通知。',requires:[],hints:[],evidence:[]},
@@ -20,9 +20,9 @@ test('structured author output compiles to valid offline HTML while free HTML re
  const html=compileArchive(p);assert.deepEqual(creativeSourceIssues(html),[]);
  assert.equal((html.match(/<\/script>/g)||[]).length,1);
  const script=html.match(/<script>([\s\S]*)<\/script>/)[1];assert.doesNotThrow(()=>new vm.Script(script));
- const w=parseCreativeWork(JSON.stringify({title:'失物',archive:p,creative:{form:'档案推理'}}));assert.equal(w.html,html);
+ assert.throws(()=>parseCreativeWork(JSON.stringify({title:'失物',archive:p,creative:{form:'档案推理'}})),/version 2/);
  assert.equal(parseCreativeWork('{"title":"诗","html":"<p>文字</p>"}').html,'<p>文字</p>');
- assert.match(creativeMessages({},'')[0].content,/可选档案推理引擎/);
+ assert.match(creativeMessages({},'')[0].content,/内置叙事推理引擎/);
 });
 test('offline player discovers archives, rejects wrong conclusion, saves and restores',async()=>{
  const html=compileArchive(puzzle()),script=html.match(/<script>([\s\S]*)<\/script>/)[1];
@@ -60,4 +60,19 @@ test('archive remains interactive while save is pending and reuses list nodes',a
  assert.equal(get('archive-search').disabled,false);assert.equal(get('archive-list').children[0],first);
  get('archive-tab-notes').click();assert.equal(get('archive-pane-notes').hidden,false);
  release();await saving;assert.equal(stored.found.length,3);
+});
+
+const narrative=()=>({version:2,intro:'使用时间、地点及所有在场人编号组合地址。',people:[{id:'A',name:'阿远'},{id:'B',name:'小林'},{id:'C',name:'小宁'}],places:[{id:'ST',name:'车站'},{id:'BK',name:'书店'}],scenes:[
+{id:'a',time:'01',place:'ST',cast:['A'],title:'车站',body:'明天去书店。',requires:[],hints:[],evidence:[]},
+{id:'b',time:'01',place:'BK',cast:['B'],title:'书店',body:'明天阿远会和我见面。',requires:[],hints:[],evidence:[]},
+{id:'c',time:'02',place:'BK',cast:['B','A'],title:'会面',body:'我把信留给小宁。',requires:['a','b'],hints:['结合两份记录','确认见面地点与人物'],evidence:[{from:'a',quote:'明天去书店'},{from:'b',quote:'阿远会和我见面'}]},
+{id:'d',time:'03',place:'ST',cast:['C'],title:'取信',body:'我拿到信了。',requires:['c'],hints:['考虑小宁','寻找取信记录'],evidence:[{from:'c',quote:'信留给小宁'}]},
+{id:'e',time:'04',place:'BK',cast:['C'],title:'读信',body:'信上写着约定。',requires:['d'],hints:['跟踪信件','阅读下一段'],evidence:[{from:'d',quote:'拿到信'}]},
+{id:'f',time:'05',place:'ST',cast:['A','C'],title:'重逢',body:'我来赴约了。',requires:['e'],hints:['考虑约定','寻找结局'],evidence:[{from:'e',quote:'约定'}]}],final:{question:'小宁收到了什么？',answers:['信'],requires:['f'],ending:'约定完成。'}});
+test('narrative archive derives addresses and rejects impossible occupancy or disclosed addresses',()=>{
+ const n=narrative(),v=validateNarrativeArchive(n);assert.equal(v.records[2].key,'02-BK-A-B');assert.equal(v.version,2);
+ assert.ok(parseCreativeWork(JSON.stringify({title:'约定',archive:n})).html.includes('02-BK-A-B'));
+ const bad=narrative();bad.scenes[2].time='01';assert.throws(()=>validateNarrativeArchive(bad),/同一人物/);
+ const leak=narrative();leak.scenes[0].body+=' 02-BK-A-B';assert.throws(()=>validateNarrativeArchive(leak),/完整文件名/);
+ const single=narrative();single.scenes[2].requires=['a'];single.scenes[2].evidence=[{from:'a',quote:'明天去书店'}];assert.throws(()=>validateNarrativeArchive(single),/交叉推理/);
 });
