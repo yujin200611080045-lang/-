@@ -1,5 +1,5 @@
 // Role-authored creative works. Never run generated markup in the host document.
-import {compileArchive,refreshArchiveHTML,ARCHIVE_GUIDE} from './phone-creative-archive.mjs?v=2';
+import {compileArchive,refreshArchiveHTML,ARCHIVE_GUIDE} from './phone-creative-archive.mjs?v=3';
 export const MAX_WORK=64000,MAX_PROGRESS=8192;
 export function creativeMessages(context,brief){
  // Explicit author choice of the built-in engine, never inferred from player keywords.
