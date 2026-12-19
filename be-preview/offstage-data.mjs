@@ -1,15 +1,18 @@
 // Shared classification and evidence rules for new and historical offstage articles.
-export const offstageCategories=Object.freeze({daily:'日常',affection:'情感',social:'社交',growth:'成长',inner:'内在',unexpected:'意外'});
-const legacy=Object.freeze({related:'与你有关',milestone:'人生大事',dramatic:'戏剧事件'});
+export const offstageCategories=Object.freeze({daily:'生活',growth:'学业与事业',social:'人际关系',affection:'情感',creative:'兴趣与创造',inner:'内心世界'});
+const legacy=Object.freeze({related:'与你有关',milestone:'人生大事',dramatic:'戏剧事件',unexpected:'意外事件'});
+export const offstageQualifiers=Object.freeze({unexpected:'意外',encounter:'偶遇',milestone:'人生转折'});
+export function offstagePrimary(article){return offstageTags(article)[0]??null;}
+export function offstageQualities(article){const values=[...(Array.isArray(article?.qualities)?article.qualities:[]),...(Array.isArray(article?.tags)?article.tags:[]),article?.kind];return [...new Set(values.filter(v=>typeof v==='string'&&Object.hasOwn(offstageQualifiers,v)))];}
 export function offstageTags(article){
  const values=[...(Array.isArray(article?.tags)?article.tags:[]),article?.kind];
  return [...new Set(values.filter(v=>typeof v==='string'&&Object.hasOwn(offstageCategories,v)))];
 }
 export function offstageLabels(article){
  const tags=offstageTags(article);
- return tags.length?tags.map(k=>offstageCategories[k]):[legacy[article?.kind]??'旧篇章'];
+ return [...(tags.length?[offstageCategories[tags[0]]]:[legacy[article?.kind]??'旧篇章']),...offstageQualities(article).map(k=>offstageQualifiers[k]).filter(label=>label!==legacy[article?.kind])];
 }
-export function validOffstageKind(article){return offstageTags(article).length>0||Object.hasOwn(legacy,article?.kind)}
+export function validOffstageKind(article){return offstageTags(article).length>0||Object.hasOwn(legacy,article?.kind)||offstageQualities(article).includes('unexpected')}
 export function offstageLifeUpdate(article,body=String(article?.body??'')){
  const raw=article?.lifeUpdate;
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return {};
