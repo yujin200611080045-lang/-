@@ -144,3 +144,26 @@ test('life calendar groups accepted records by role-local date and does not disp
  assert.equal(days.get('2026-12-16').records[0],r);
  assert.equal(days.has('2026-12-17'),false);
 });
+
+test('primary domain is exclusive for filtering while historical tags remain intact',async()=>{
+ const {offstageCategories,offstagePrimary,offstageLabels,offstageTags,offstageQualities}=await import('./offstage-data.mjs');
+ assert.deepEqual(Object.values(offstageCategories),['生活','学业与事业','人际关系','情感','兴趣与创造','内心世界']);
+ const old={kind:'daily',tags:['daily','social','unexpected']};
+ assert.equal(offstagePrimary(old),'daily');assert.deepEqual(offstageTags(old),['daily','social']);
+ assert.deepEqual(offstageLabels(old),['生活','意外']);
+ assert.deepEqual(offstageQualities({kind:'unexpected'}),['unexpected']);
+ const fresh=parseOffstage(JSON.stringify({action:'publish',article:{...article,kind:undefined,tags:['social'],qualities:['encounter']}})).article;
+ const h=core.enable(null,scope,true),next=core.recordOffstage(h,scope,{id:'quality-1',time,article:fresh});
+ assert.deepEqual(core.offstageArticles(next,scope)[0].qualities,['encounter']);
+ assert.deepEqual(offstageLabels(core.offstageArticles(next,scope)[0]),['人际关系','偶遇']);
+});
+test('routine push cooldown is per role and never suppresses important, social, director or manual notifications',async()=>{
+ const {offstageNotificationPolicy}=await import('./phone-offstage.mjs');
+ const now=Date.parse(time),lastRoutinePushAt=now-60*60000,opts={now,lastRoutinePushAt};
+ assert.equal(offstageNotificationPolicy({kind:'daily'},opts).notify,false);
+ assert.equal(offstageNotificationPolicy({kind:'daily'},{now,lastRoutinePushAt:now-720*60000}).notify,true);
+ assert.equal(offstageNotificationPolicy({kind:'daily'},{now}).notify,true);
+ for(const a of [{kind:'social'},{kind:'daily',qualities:['unexpected']},{kind:'daily',social:[{action:'interact'}]},{kind:'creative'}])assert.equal(offstageNotificationPolicy(a,opts).notify,true);
+ assert.equal(offstageNotificationPolicy({kind:'daily'},{...opts,manual:true}).notify,true);
+ assert.equal(offstageNotificationPolicy({kind:'daily'},{...opts,director:true}).notify,true);
+});
