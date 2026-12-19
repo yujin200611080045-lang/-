@@ -18,3 +18,16 @@ test('live reply receives independent affect and appraisal guidance without forc
  assert.ok(prompt.includes(affectContinuityRule));assert.match(prompt,/安慰别人也不证明自己的情绪已经恢复/);assert.match(prompt,/若有依据自然快速恢复也可以/);assert.match(prompt,/不要强制冲突/);
  const emotion=[{label:'失落',value:40,basis:'见面落空'}];assert.deepEqual(compactReplyContext({emotion,liveReply:true}).context.emotion,emotion);
 });
+
+test('unresolved commitment retains original observations and body state has elapsed time',()=>{
+ const scope={roleId:'r',maskId:'m',branchId:'b'};
+ let h=core.enable(null,scope,true);
+ const time='2026-12-19T08:00:00Z',later='2026-12-19T09:00:00Z';
+ h=core.commit(h,scope,{id:'promise',source:'chat',time,chatIndex:1,replyId:'a',messageIds:['u','a'],observed:[{actor:'mask',text:'我明天去接你',messageId:'u'},{actor:'role',text:'好，我等你',messageId:'a'}],audit:{parse:'ok'}},{appraisal:'约好明天见面',event_update:{importance:70,closed:false},life_update:{body:'旅途疲惫'}});
+ const p=core.prepare(h,scope,'我睡过头了',later,undefined,{liveReply:true});
+ const pending=p.context.unresolved.find(r=>r.id==='promise');
+ assert.equal(pending.status,'awaiting-confirmation');
+ assert.equal(pending.time,time);assert.ok(pending.observed.some(r=>r.text==='我明天去接你'));
+ assert.equal(p.context.personalLife.body.elapsedMinutes,60);
+ assert.match(core.replyPrompt(p,{}).instruction,/道歉、解释、重新安排不等于原约定已经兑现/);
+});
