@@ -76,3 +76,15 @@ test('vision sends actual data URI rather than claiming to have seen a text plac
 test('direct unverified completed-search claims trigger a retry or block rather than a fabricated result',()=>{
  const {ctx}=fixture();assert.equal(ctx.beFreshSearchClaim({reply:'搜完了\n是个恐怖游戏'}),true);assert.equal(ctx.beFreshSearchClaim({reply:'我刚刚搜了一下'}),true);assert.equal(ctx.beFreshSearchClaim({reply:'我还没搜到'}),false);assert.equal(ctx.beFreshSearchClaim({reply:'搜完了吗？'}),false);assert.equal(ctx.beFreshSearchClaim({reply:'明天再搜'}),false);
 });
+
+test('search planning catches public lookup requests and follow-ups without forcing ordinary chat',()=>{
+ const {ctx}=fixture();
+ assert.equal(ctx.beSearchIntentHint('你搜一下这个游戏',[]),true);
+ assert.equal(ctx.beSearchIntentHint('你听过 Type Help 吗',[]),true);
+ assert.equal(ctx.beSearchIntentHint('搜到了吗',[{role:'assistant',content:'我等会去搜'}]),true);
+ assert.equal(ctx.beSearchIntentHint('晚安',[]),false);
+ assert.equal(ctx.beSearchPlan('{"webSearchQuery":"Type Help gameplay"}'),'Type Help gameplay');
+ assert.equal(ctx.beSearchPlan('{"webSearchQuery":""}'),'');
+ assert.equal(ctx.beSearchPlan('随便编的'),'');
+ assert.equal(ctx.beSearchAvailable({webMode:'auto'},{webSearchEnabled:false}),false);
+});
