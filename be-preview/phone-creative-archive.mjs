@@ -117,7 +117,12 @@ export function validateNarrativeArchive(input){
   if(!/^\d{2,4}$/.test(time)||!placeIds.has(place)||new Set(cast).size!==cast.length||cast.some(p=>!personIds.has(p)))throw Error('无效的场景时间、地点或人物');
   for(const p of cast){const k=time+':'+p;if(occupied.has(k))throw Error('同一人物不能在同一时间出现在两个场景');occupied.add(k)}
   const key=[time,place,...cast].join('-');
-  return {id:r.id,key,title:r.title,body:r.body,requires:r.requires,hints:r.hints,evidence:r.evidence,time,place,cast};
+  // Hints are presentation aids, not proof of solvability. Preserve author hints
+  // when usable, and fall back to non-answer guidance derived from the evidence.
+  const requires=r.requires;
+  const supplied=(Array.isArray(r.hints)?r.hints:typeof r.hints==='string'?[r.hints]:[]).filter(h=>typeof h==='string'&&h.trim()).map(h=>h.trim().slice(0,240)).filter(h=>!h.toUpperCase().includes(key)).slice(0,3);
+  const hints=Array.isArray(requires)&&requires.length?supplied.length>=2?supplied:[...supplied,...['重新阅读已经发现的相关场景，注意人物的约定和行动。','分别确定时间、地点及所有在场人物，再按编号规则组合文件名。'].slice(0,2-supplied.length)]:[];
+  return {id:r.id,key,title:r.title,body:r.body,requires,hints,evidence:r.evidence,time,place,cast};
  });
  const game=validateArchive({version:1,intro:input.intro,label:'时间-地点-人物（按编号排序）',records,final:input.final,palette:input.palette});
  if(game.starters.length<2||!game.records.some(r=>r.requires.length>=2))throw Error('需要两个起始场景和至少一处交叉推理');
@@ -125,4 +130,4 @@ export function validateNarrativeArchive(input){
  for(const target of hidden){if(game.records.some(r=>r.id!==target.id&&r.body.toUpperCase().includes(target.key)))throw Error('正文不得直接给出隐藏场景的完整文件名');}
  return {...game,version:2,people,places,scenes:records.map(r=>({id:r.id,time:r.time,place:r.place,cast:r.cast}))};
 }
-export const ARCHIVE_GUIDE='内置叙事推理引擎：新作品只能使用 archive.version=2，不再使用关键词寻宝。先写完整因果故事及人物行动时间线，再拆成独立现场记录。每个文件的地址由引擎从时间编号、地点编号、在场人物编号（排序）推导；不能自行指定 key，也不能在正文直接给出隐藏文件完整地址或用【关键词】让玩家照抄。玩家依据不同现场的对话、约定、行动、缺席、时间差和矛盾交叉推断下一份记录。输出 title、description、creative、archive={version:2,intro:开场及如何使用编号规则,people:[{id:"A",name:"人物名称"}],places:[{id:"ST",name:"地点名称"}],scenes:[{id:"唯一内部ID",time:"01",place:"ST",cast:["A","B"],title:"档案标题",body:"现场对话或原始记录",requires:["前置场景ID"],hints:["方向提示","进一步提示"],evidence:[{from:"前置场景ID",quote:"该场景中真实的逐字线索"}]}],final:{question:"需要综合事件的最终问题",answers:["可接受答案"],requires:["结局所需场景ID"],ending:"结局正文"},palette:{background:"#f6f3ed",ink:"#242727",accent:"#53685e",font:"serif"}}。6至24个场景，至少两个起始场景，至少一个隐藏场景必须结合多个前置场景；每个前置引用真实原文。相同时间人物不能同时出现在不同地点。引擎自动生成文件地址，例如 01-ST-A-B。开场提供人物和地点编号规则，不公开隐藏场景组合。隐藏场景要能从原始对话推导出时间、地点、在场人物，而非随机猜测。逐步揭露故事，不把剧情写成提示词清单。自由HTML作品仍可用，但选择此引擎就必须输出 version 2。题材、人物、审美和难度由创作者决定。';
+export const ARCHIVE_GUIDE='内置叙事推理引擎：新作品只能使用 archive.version=2，不再使用关键词寻宝。先写完整因果故事及人物行动时间线，再拆成独立现场记录。每个文件的地址由引擎从时间编号、地点编号、在场人物编号（排序）推导；不能自行指定 key，也不能在正文直接给出隐藏文件完整地址或用【关键词】让玩家照抄。玩家依据不同现场的对话、约定、行动、缺席、时间差和矛盾交叉推断下一份记录。输出 title、description、creative、archive={version:2,intro:开场及如何使用编号规则,people:[{id:"A",name:"人物名称"}],places:[{id:"ST",name:"地点名称"}],scenes:[{id:"唯一内部ID",time:"01",place:"ST",cast:["A","B"],title:"档案标题",body:"现场对话或原始记录",requires:["前置场景ID"],hints:["方向提示","进一步提示"],evidence:[{from:"前置场景ID",quote:"该场景中真实的逐字线索"}]}],final:{question:"需要综合事件的最终问题",answers:["可接受答案"],requires:["结局所需场景ID"],ending:"结局正文"},palette:{background:"#f6f3ed",ink:"#242727",accent:"#53685e",font:"serif"}}。6至24个场景。起始场景 requires:[]、hints:[]、evidence:[]；隐藏场景必须提供全部前置的原文证据，hints 建议两条不直接揭露文件名的提示，缺少提示由引擎补充。至少两个起始场景，至少一个隐藏场景必须结合多个前置场景；每个前置引用真实原文。相同时间人物不能同时出现在不同地点。引擎自动生成文件地址，例如 01-ST-A-B。开场提供人物和地点编号规则，不公开隐藏场景组合。隐藏场景要能从原始对话推导出时间、地点、在场人物，而非随机猜测。逐步揭露故事，不把剧情写成提示词清单。自由HTML作品仍可用，但选择此引擎就必须输出 version 2。题材、人物、审美和难度由创作者决定。';
