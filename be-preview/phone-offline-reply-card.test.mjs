@@ -31,8 +31,8 @@ test('all assistant chapter text sits in one white card with exactly one literar
 test('heading photo and reading wallpaper stay independent for each role and mask, with safe image reset',async()=>{
  const a={id:'a',offlineWallpapers:{r1:'wall'},offlineHeadingImages:{r2:'other'}},b={id:'b',offlineHeadingImages:{r1:'private'}},r1={id:'r1'},r2={id:'r2'};
  let target={m:a,c:r1};const db={masks:[a,b],cards:[r1,r2]};
- const context=vm.createContext({db,beOfflineTarget:()=>target,mask:()=>a,beSaveAppValue:async(owner,key,value)=>owner[key]=value,momentImageValid:v=>typeof v==='string'&&v.startsWith('data:image/jpeg;base64,')});
- vm.runInContext(section('function beWallpaperTarget(kind){','function beApplyWallpaper(')+section('async function beSaveWallpaper(target,image){','async function beToggleChatHeaderWeather')+section('function beOfflineApplyHeadingImage(page,image){','function beOfflinePaper('),context);
+ const context=vm.createContext({db,beOfflineTarget:()=>target,mask:()=>a,window:{__beBackupBusy:()=>false},beChatMutation:async fn=>fn(),save:async()=>{},momentImageValid:v=>typeof v==='string'&&v.startsWith('data:image/jpeg;base64,')});
+ vm.runInContext(section('async function beSaveScopedValue(','async function beSaveAppValue(')+section('function beWallpaperTarget(kind){','function beApplyWallpaper(')+section('async function beSaveWallpaper(target,image){','async function beToggleChatHeaderWeather')+section('function beOfflineApplyHeadingImage(page,image){','function beOfflinePaper('),context);
  const image='data:image/jpeg;base64,YWJj';const header=context.beWallpaperTarget('offlineheading');
  assert.equal(header.key,'offlineHeadingImages');assert.equal(context.beWallpaperTarget('offline').key,'offlineWallpapers');
  await context.beSaveWallpaper(header,image);assert.equal(a.offlineHeadingImages.r1,image);assert.equal(a.offlineWallpapers.r1,'wall');assert.equal(a.offlineHeadingImages.r2,'other');assert.equal(b.offlineHeadingImages.r1,'private');
