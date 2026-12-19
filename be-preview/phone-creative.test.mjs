@@ -56,7 +56,7 @@ test('creative tools are optional and available in ordinary chat and private dra
 
 test('creative intent fallback distinguishes offers from refusals and future plans; existing IDs are validated',async()=>{
  const {readFileSync}=await import('node:fs'),vm=await import('node:vm'),html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),ctx=vm.createContext({});
- vm.runInContext(html.slice(html.indexOf('function beStripSimulatedAttachment'),html.indexOf('function chatMessageParts'))+'\n'+html.slice(html.indexOf('function beCreativeShareHint('),html.indexOf('async function bePlanCreativeShare(')),ctx);
+ vm.runInContext(html.slice(html.indexOf('function beStripSimulatedAttachment'),html.indexOf('function chatMessageParts'))+'\n'+html.slice(html.indexOf('function beCreativeFacts('),html.indexOf('function beCreativeMemory('))+'\n'+html.slice(html.indexOf('function beCreativeShareHint('),html.indexOf('async function bePlanCreativeShare(')),ctx);
  assert.equal(ctx.beCreativeShareHint('我把刚做的demo发给你'),true);
  assert.equal(ctx.beCreativeShareHint('给你听听我写的歌'),true);
  assert.equal(ctx.beCreativeShareHint('明天再发你demo'),false);
@@ -86,4 +86,20 @@ test('simulated attachment placeholders are stripped without removing normal fil
  assert.match(html,/!entry.creativeWorkId\?beSafeAttachmentReply\(entry.content\)/);
  assert.match(html,/reply=beSafeAttachmentReply\(coupleResult.content/);
  assert.match(html,/content=beSafeAttachmentReply\(parsedContent\)/);
+});
+
+test('saved music facts distinguish written lyrics from vocal recording and remain available after sharing',async()=>{
+ const {readFileSync}=await import('node:fs'),vm=await import('node:vm');const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const song={id:'song',cid:'c',title:'Demo',media:{kind:'music',music:{tempo:120,lyrics:'窗外的雨',tracks:[{name:'钢琴',instrument:'piano',notes:[{start:0,duration:2}]}]}}},other={...song,id:'other',cid:'other'};
+ const mask={id:'m',creativeWorks:[song,other]},ctx=vm.createContext({db:{masks:[mask]},beCreativeChatGate:w=>({open:!w.unlock})});
+ vm.runInContext(html.slice(html.indexOf('function beCreativeFacts('),html.indexOf('function beCreativeMemory(')),ctx);
+ assert.equal(ctx.beCreativeFacts(song).hasLyrics,true);assert.match(ctx.beCreativeFacts(song).lyricsStatus,/不含真人演唱/);assert.equal(ctx.beCreativeFacts(song).durationSeconds,1);
+ assert.equal(ctx.beCreativeFacts({...song,media:{kind:'music',music:{...song.media.music,lyrics:''}}}).hasLyrics,false);
+ assert.match(ctx.beCreativeAttachmentEvidence({creativeWorkId:'song',cid:'c',mid:'m'}),/窗外的雨/);
+ assert.doesNotMatch(ctx.beCreativeAttachmentEvidence({creativeWorkId:'other',cid:'c',mid:'m'}),/窗外的雨/);
+ assert.match(ctx.beCreativeFactsPrompt({id:'c'},mask,[{creativeWorkId:'song'}]),/不得说没有填词/);
+ assert.equal(ctx.beCreativeFactsPrompt({id:'c'},mask,[]),'');
+ song.unlock={type:'time'};assert.doesNotMatch(ctx.beCreativeAttachmentEvidence({creativeWorkId:'song',cid:'c',mid:'m'}),/窗外的雨/);
+ assert.equal(ctx.beCreativeFactsPrompt({id:'c'},mask,[{creativeWorkId:'song'}]),'');
+ assert.match(html,/实际作品内容：/);assert.match(html,/workFacts=role&&owner\?beCreativeFactsPrompt/);
 });
