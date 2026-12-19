@@ -7562,7 +7562,7 @@ window.__beStartOffstage=accountId=>{
     const currentRole=db.cards.find(x=>x.id===p.cid),currentMask=db.masks.find(x=>x.id===p.mid);
     if(signal?.aborted||validate(p)||busy(p)||currentRole!==c||currentMask!==m||snapshot!==revision(currentRole,currentMask)||directorFingerprint!==JSON.stringify(beDirectorRecords(p)))return null;
     const id='offstage-'+uid(),time=new Date().toISOString(),old=db.cognitiveHub;
-    const next=core.recordOffstage(old,scope,{id,time,article,directorId:director?.id??null});if(next===old)return null;
+    const next=core.recordOffstage(old,scope,{id,time,article,directorId:director?.id??null,rolePersona:c.prompt,peerName:m.name});if(next===old)return null;
     db.cognitiveHub=next;
     try{await save()}catch(error){db.cognitiveHub=old;throw error}
     return {id,time,title:article.title};
