@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {validateArchive,compileArchive} from './phone-creative-archive.mjs';
+import {validateArchive,compileArchive,refreshArchiveHTML} from './phone-creative-archive.mjs';
 import {parseCreativeWork,creativeMessages,creativeSourceIssues} from './phone-creative.mjs';
 const puzzle=()=>({version:1,intro:'检索规则：使用日期和地点，空格连接。',label:'日期 地点',records:[
  {id:'a',key:'起点',title:'起点',body:'约定日期为十二月三日。地点记录在另一份通知。',requires:[],hints:[],evidence:[]},
@@ -39,4 +39,25 @@ test('offline player discovers archives, rejects wrong conclusion, saves and res
  get('archive-answer').value='错误';await get('archive-submit').click();assert.equal(stored.done,false);
  get('archive-answer').value='信';await get('archive-submit').click();assert.equal(stored.done,true);
  get=await boot();assert.equal(get('archive-ending').textContent,'找到了失物。');assert.equal(get('archive-submit').disabled,true);
+});
+
+test('legacy compiled archive upgrades without changing story or progress schema',()=>{
+ const game=validateArchive(puzzle());
+ const old='<style>body{background:#fff}</style><main><article id="archive-intro"></article></main><script>(function archiveRuntime(game){} )('+JSON.stringify(game)+');</script>';
+ const exact=old.replace('{} )','{})');
+ const fresh=refreshArchiveHTML(exact);
+ assert.ok(fresh);assert.match(fresh,/archive-pane-notes/);assert.match(fresh,/archive-pane-final/);
+ assert.match(fresh,/未寄出的信/);assert.equal(refreshArchiveHTML('<p>free work</p>'),null);
+});
+test('archive remains interactive while save is pending and reuses list nodes',async()=>{
+ const html=compileArchive(puzzle()),script=html.match(/<script>([\s\S]*)<\/script>/)[1];
+ let release,stored;const nodes=new Map(),node=()=>({value:'',textContent:'',disabled:false,hidden:false,children:[],append(b){this.children.push(b)},setAttribute(){},click(){return this.onclick?.()}});
+ const get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)};
+ const ctx={document:{getElementById:get,createElement:node},window:{workshop:{load:async()=>null,save:async v=>{stored=v;await new Promise(r=>{release=r})}}}};
+ vm.runInNewContext(script,ctx);await new Promise(r=>setImmediate(r));
+ const first=get('archive-list').children[0];
+ get('archive-search').value='十二月三日 旧书店';const saving=get('archive-find').click();
+ assert.equal(get('archive-search').disabled,false);assert.equal(get('archive-list').children[0],first);
+ get('archive-tab-notes').click();assert.equal(get('archive-pane-notes').hidden,false);
+ release();await saving;assert.equal(stored.found.length,3);
 });
