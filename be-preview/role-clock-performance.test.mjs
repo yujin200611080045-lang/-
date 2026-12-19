@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {roleClock,localRoleTime,validRoleZone} from './cognitive-core.mjs';
+import {roleClock,localRoleTime,validRoleZone,contactRhythm} from './cognitive-core.mjs';
 function legacy(history,when,roleZone,deviceZone){
  const now=new Date(when),configured=validRoleZone(roleZone),device=validRoleZone(deviceZone)||'UTC',zone=configured||device;
  const valid=history.filter(r=>r.time&&Number.isFinite(Date.parse(r.time))&&Date.parse(r.time)<=now.getTime());
@@ -8,7 +8,7 @@ function legacy(history,when,roleZone,deviceZone){
  const queued=valid.slice(tail),prior=valid.slice(0,tail),last=prior.at(-1),lastRole=prior.findLast(r=>r.role==='assistant');
  const point=r=>r?{actor:r.role==='assistant'?'role':'player',instant:new Date(r.time).toISOString(),roleLocal:localRoleTime(r.time,zone),elapsedMinutes:Math.floor((now.getTime()-Date.parse(r.time))/60000)}:null;
  const roleLocal=localRoleTime(now,zone),deviceLocal=localRoleTime(now,device);
- return {policy:1,instant:now.toISOString(),roleLocal,playerDeviceLocal:deviceLocal,roleZoneMode:configured?'fixed':roleZone?'invalid-fallback':'follow-device',differentCalendarDay:roleLocal.date!==deviceLocal.date,historical:false,lastCompletedMessage:point(last),lastRoleReply:point(lastRole),currentInputFirst:point(queued[0]),currentInputLast:point(queued.at(-1)),recentTimeline:valid.slice(-6).map(point)};
+ return {policy:1,instant:now.toISOString(),roleLocal,playerDeviceLocal:deviceLocal,roleZoneMode:configured?'fixed':roleZone?'invalid-fallback':'follow-device',differentCalendarDay:roleLocal.date!==deviceLocal.date,historical:false,lastCompletedMessage:point(last),lastRoleReply:point(lastRole),currentInputFirst:point(queued[0]),currentInputLast:point(queued.at(-1)),recentTimeline:valid.slice(-6).map(point),...(contactRhythm(history,now.toISOString())?{contactRhythm:contactRhythm(history,now.toISOString())}:{})};
 }
 test('backward time scan matches full-history computation for queued, future, invalid and out-of-order messages',()=>{
  const when='2026-03-08T10:02:00Z',roleZone='America/Los_Angeles',deviceZone='Asia/Shanghai';
