@@ -1904,7 +1904,7 @@ function requestReasoningSummary(data){
 function chatDayLabel(t){const d=new Date(t);if(!t||!Number.isFinite(d.getTime()))return '';const n=new Date();return d.toDateString()===n.toDateString()?'今天':d.toLocaleDateString('zh-CN',{month:'long',day:'numeric'})}
 function avatarMarkup(o,cls='socialavatar'){const src=o?.avatar;return '<span class="'+cls+'">'+(momentImageValid(src)?'<img src="'+esc(cls==='avatar'?window.__beChatImageSources.get(src):src)+'" alt="">':esc(o?.name?.slice(0,1)||'?'))+'</span>'}
 function avatarEditor(o,kind){return '<div class="avatarEditor"><div id="avatarPreview">'+avatarMarkup(o)+'</div><div><button type="button" onclick="document.getElementById(\'avatarFile\').click()">从相册选择头像</button><button type="button" onclick="changeAvatar(\''+kind+'\',null)">移除头像</button></div><input id="avatarFile" type="file" accept="image/*" hidden onchange="changeAvatar(\''+kind+'\',this.files[0])"></div>'}
-async function changeAvatar(kind,file){if(file===undefined)return;const busy=experimentBusy();if(busy)return alert('请等待当前操作完成');const o=kind==='card'?card():maskEditor(),old=o.avatar;let result;try{if(file){const url=URL.createObjectURL(file);try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('无法读取图片，请选择 JPG 或 PNG'));img.src=url});const size=Math.min(img.naturalWidth,img.naturalHeight);if(!size)throw Error('无效图片');const cv=document.createElement('canvas');cv.width=cv.height=256;const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,256,256);ctx.drawImage(img,(img.naturalWidth-size)/2,(img.naturalHeight-size)/2,size,size,0,0,256,256);result=cv.toDataURL('image/jpeg',0.86)}finally{URL.revokeObjectURL(url)}}if(!(kind==='card'?db.cards:db.masks).includes(o))return;if(file)o.avatar=result;else delete o.avatar;try{await save()}catch(e){if(old===undefined)delete o.avatar;else o.avatar=old;throw e}if((kind==='card'?card():maskEditor())===o&&document.getElementById('avatarPreview'))document.getElementById('avatarPreview').innerHTML=avatarMarkup(o)}catch(e){alert('头像保存失败：'+e.message)}finally{const input=document.getElementById('avatarFile');if(input)input.value=''}}
+async function changeAvatar(kind,file){if(file===undefined)return;const busy=beUserEditBusy();if(busy)return alert(busy);const o=kind==='card'?card():maskEditor(),old=o.avatar;let result;try{if(file){const url=URL.createObjectURL(file);try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('无法读取图片，请选择 JPG 或 PNG'));img.src=url});const size=Math.min(img.naturalWidth,img.naturalHeight);if(!size)throw Error('无效图片');const cv=document.createElement('canvas');cv.width=cv.height=256;const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,256,256);ctx.drawImage(img,(img.naturalWidth-size)/2,(img.naturalHeight-size)/2,size,size,0,0,256,256);result=cv.toDataURL('image/jpeg',0.86)}finally{URL.revokeObjectURL(url)}}await beUserEditMutation(async()=>{if(!(kind==='card'?db.cards:db.masks).includes(o))throw Error('记录已移除');if(o.avatar!==old)throw Error('头像已更新，请重新选择');if(file)o.avatar=result;else delete o.avatar;try{await save()}catch(e){if(old===undefined)delete o.avatar;else o.avatar=old;throw e}});if((kind==='card'?card():maskEditor())===o&&document.getElementById('avatarPreview'))document.getElementById('avatarPreview').innerHTML=avatarMarkup(o)}catch(e){alert('头像保存失败：'+e.message)}finally{const input=document.getElementById('avatarFile');if(input)input.value=''}}
 function openChatVoice(index,trigger){
  const message=historyFor().filter(x=>x.role!=='assistant'||x.action!=='silent')[index];
  if(message?.role!=='assistant')return;
@@ -1946,7 +1946,7 @@ function beOpenChatStampAppearance(){
  f.querySelector('[data-reset]').onclick=()=>{a=beStampAppearance({enabled:false});sync()};
  f.querySelector('[data-close]').onclick=()=>{if(!busy)d.close()};
  d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});
- f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;saveBtn.disabled=true;try{await beSaveAppValue(owner,'chatStampStyles',{...owner.chatStampStyles,[slot]:beStampAppearance(a)});d.close()}catch(e){status.textContent='保存失败：'+e.message;busy=false;saveBtn.disabled=false}};
+ f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;saveBtn.disabled=true;try{await beSaveUserValue(owner,'chatStampStyles',{...owner.chatStampStyles,[slot]:beStampAppearance(a)});d.close()}catch(e){status.textContent='保存失败：'+e.message;busy=false;saveBtn.disabled=false}};
  document.body.append(d);sync();d.showModal();
 }
 
@@ -2269,7 +2269,7 @@ async function toggleMomentPin(id){
  finally{momentSaving=false}
 }
 function openMomentEditor(id=null){
- if(momentSaving||momentImageBusy||experimentBusy())return alert('请等待当前操作完成');
+ if(momentSaving||momentImageBusy)return alert('朋友圈正在保存');
  const m=mask(),p=id?momentsFor(m).find(x=>x.id===id):null;if(id&&!p)return;
  momentDraft={mid:m.id,id:p?.id||null,text:p?.text||'',images:p?momentImages(p).slice():[],dirty:false,returnView:view==='mymoments'?'mymoments':'social'};
  openApp('momenteditor');
@@ -2496,7 +2496,7 @@ function beEditWindAvatar(id){
  const form=dialog.querySelector('form'),input=form.querySelector('textarea'),status=form.querySelector('[role=status]');
  input.value=typeof m.windAvatarText==='string'?m.windAvatarText:m.signature||'';
  let busy=false;
- async function commit(value){if(busy)return;busy=true;form.querySelectorAll('button').forEach(b=>b.disabled=true);try{await beSaveAppValue(m,'windAvatarText',value);dialog.close();if(view==='social'&&socialTab==='me')socialPage()}catch(e){status.textContent=e.message;busy=false;form.querySelectorAll('button').forEach(b=>b.disabled=false)}}
+ async function commit(value){if(busy)return;busy=true;form.querySelectorAll('button').forEach(b=>b.disabled=true);try{await beSaveUserValue(m,'windAvatarText',value);dialog.close();if(view==='social'&&socialTab==='me')socialPage()}catch(e){status.textContent=e.message;busy=false;form.querySelectorAll('button').forEach(b=>b.disabled=false)}}
  form.onsubmit=e=>{e.preventDefault();commit(input.value.trim())};
  form.querySelector('[data-reset]').onclick=()=>commit(null);
  form.querySelector('[data-close]').onclick=()=>{if(!busy)dialog.close()};
@@ -4025,8 +4025,7 @@ function beMountCourse(widget,state,preview=false){
  return beCourseWidget;
 }
 async function beSaveTodoTasks(tasks){
- if(window.__beSavePending())await window.__beWaitForStore();
- const result=await beSaveAppValue(db,'todoTasks',tasks);
+ const result=await beSaveUserValue(db,'todoTasks',tasks);
  beRefreshPageCalendar();
  return result;
 }
@@ -4041,13 +4040,14 @@ function beMountTodo(widget,state,preview=false){
 }
 let beDesktopPresetBusy=false;
 async function bePersistDesktopPreset(patch){
- const busy=experimentBusy();if(busy)throw Error('请等待：'+busy);
+ return beUserEditMutation(async()=>{
  const previous=Object.keys(patch).map(key=>[key,Object.hasOwn(db,key),db[key]]);
  Object.assign(db,patch);
  try{await save()}catch(error){
   for(const [key,had,value] of previous)if(db[key]===patch[key]){if(had)db[key]=value;else delete db[key]}
   throw error;
  }
+ });
 }
 function beDesktopPresetName(initial='',title='新建桌面预设'){
  return new Promise(resolve=>{
@@ -4395,6 +4395,22 @@ async function beSaveScopedValue(owner,key,value){
  const previous=owner[key];owner[key]=value;
  try{await save()}catch(error){if(previous===undefined)delete owner[key];else owner[key]=previous;throw error}
 }
+// Ordinary user edits wait for the write queue, not for unrelated model requests.
+// Keep the legacy busy guard for cognitive/history mutations until their callers
+// can provide scoped conflict checks. Never bypass a whole-store restore.
+function beUserEditBusy(){return window.__beBackupBusy?.()?'存档备份或恢复':''}
+async function beUserEditMutation(task){
+ const blocked=beUserEditBusy();if(blocked)throw Error(blocked);
+ return beChatMutation(async()=>{const busy=beUserEditBusy();if(busy)throw Error(busy);return task()});
+}
+async function beSaveUserValue(owner,key,value){
+ const atOpen=owner[key];
+ return beUserEditMutation(async()=>{
+  if(owner!==db&&!db.cards.includes(owner)&&!db.masks.includes(owner))throw Error('记录已移除');
+  if(owner[key]!==atOpen)throw Error('该设置已更新，请重新打开后修改');
+  await beSaveScopedValue(owner,key,value);
+ });
+}
 async function beSaveAppValue(owner,key,value){
  const busy=experimentBusy();
  if(busy)throw Error('请等待：'+busy);
@@ -4436,7 +4452,7 @@ function beDefaultBackgroundSettings(){
  let saving=false;
  buttons.forEach(b=>b.onclick=async()=>{
   if(saving)return;saving=true;buttons.forEach(x=>x.disabled=true);close.disabled=true;
-  try{await beSaveAppValue(db,'defaultBackgroundTone',b.dataset.defaultTone);beSetBackgroundTone();renderApp();buttons.forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.defaultTone===beDefaultBackground())));d.querySelector('[role=status]').textContent='已保存'}
+  try{await beSaveUserValue(db,'defaultBackgroundTone',b.dataset.defaultTone);beSetBackgroundTone();renderApp();buttons.forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.defaultTone===beDefaultBackground())));d.querySelector('[role=status]').textContent='已保存'}
   catch(error){d.querySelector('[role=status]').textContent='保存失败：'+error.message}
   finally{saving=false;buttons.forEach(x=>x.disabled=false);close.disabled=false}
  });
@@ -4515,10 +4531,14 @@ async function beSaveWallpaper(target,image){
  const {owner,key,slot,card:chatCard}=target;
  if(owner===db&&key==='desktopWallpaper'&&beDesktopPresetBusy)throw Error('请等待桌面预设操作完成');
  if((owner!==db&&!db.masks.includes(owner))||(chatCard&&!db.cards.includes(chatCard)))throw Error('这个聊天或身份已经移除');
- if(slot===undefined)return beSaveAppValue(owner,key,image);
- const wallpapers={...owner[key],[slot]:image};
- if(!image)delete wallpapers[slot];
- await beSaveAppValue(owner,key,wallpapers);
+ return beUserEditMutation(async()=>{
+  if((owner!==db&&!db.masks.includes(owner))||(chatCard&&!db.cards.includes(chatCard)))throw Error('这个聊天或身份已经移除');
+  if(owner===db&&key==='desktopWallpaper'&&beDesktopPresetBusy)throw Error('桌面预设正在更新');
+  if(slot===undefined)return beSaveScopedValue(owner,key,image);
+  const wallpapers={...owner[key],[slot]:image};
+  if(!image)delete wallpapers[slot];
+  await beSaveScopedValue(owner,key,wallpapers);
+ });
 }
 
 function beChatTheme(c=card(),m=mask()){return m.chatThemes?.[c.id]==='monochrome'?'monochrome':'my-dearest'}
@@ -4563,9 +4583,9 @@ function beOpenChatAppearancePresets(){
  const valid=()=>db.masks.includes(owner)&&db.cards.includes(role)&&mask()===owner&&card()===role;
  const update=()=>d.querySelectorAll('[data-theme]').forEach(b=>{b.textContent=b.dataset.theme===beChatTheme(role,owner)?'当前使用':'应用';b.disabled=b.dataset.theme===beChatTheme(role,owner)});
  async function commit(theme,restore){
-  if(busy||!valid())return;const waiting=experimentBusy();if(waiting){status.textContent='请等待：'+waiting;return}
+  if(busy||!valid())return;const waiting=beUserEditBusy();if(waiting){status.textContent=waiting;return}
   busy=true;buttons.forEach(b=>b.disabled=true);
-  try{await beChatMutation(async()=>{if(!valid())throw Error('会话已切换');const old=Object.fromEntries([...api.appearanceKeys,'chatAppearancePresets'].map(k=>[k,owner[k]]));try{Object.assign(owner,api.switchAppearance(owner,slot,theme,restore));await save()}catch(e){for(const [k,v] of Object.entries(old)){if(v===undefined)delete owner[k];else owner[k]=v}throw e}});status.textContent='已应用 '+themes.find(t=>t[0]===theme)[1];if(view==='chatsettings'&&valid())renderApp()}
+  try{await beUserEditMutation(async()=>{if(!valid())throw Error('会话已切换');const old=Object.fromEntries([...api.appearanceKeys,'chatAppearancePresets'].map(k=>[k,owner[k]]));try{Object.assign(owner,api.switchAppearance(owner,slot,theme,restore));await save()}catch(e){for(const [k,v] of Object.entries(old)){if(v===undefined)delete owner[k];else owner[k]=v}throw e}});status.textContent='已应用 '+themes.find(t=>t[0]===theme)[1];if(view==='chatsettings'&&valid())renderApp()}
   catch(e){status.textContent='保存失败：'+e.message}
   finally{busy=false;buttons.forEach(b=>b.disabled=false);update()}
  }
@@ -4577,7 +4597,7 @@ async function beToggleChatHeaderWeather(trigger){
  const owner=mask(),slot=card().id,enabled=owner.chatHeaderWeather?.[slot]===false;
  trigger.disabled=true;
  try{
-  await beSaveAppValue(owner,'chatHeaderWeather',{...owner.chatHeaderWeather,[slot]:enabled});
+  await beSaveUserValue(owner,'chatHeaderWeather',{...owner.chatHeaderWeather,[slot]:enabled});
   trigger.setAttribute('aria-checked',String(enabled));
   trigger.querySelector('.settingswitch').classList.toggle('on',enabled);
  }catch(error){alert('保存失败：'+error.message)}
@@ -4589,7 +4609,7 @@ async function beToggleChatBubbleAdaptive(trigger){
  const appearance=chatBubbleAppearance(owner.chatBubbleStyles?.[slot]),adaptive=!appearance.adaptive;
  trigger.disabled=true;
  try{
-  await beSaveAppValue(owner,'chatBubbleStyles',{...owner.chatBubbleStyles,[slot]:{...appearance,adaptive}});
+  await beSaveUserValue(owner,'chatBubbleStyles',{...owner.chatBubbleStyles,[slot]:{...appearance,adaptive}});
   trigger.setAttribute('aria-checked',String(adaptive));
   trigger.querySelector('.settingswitch').classList.toggle('on',adaptive);
  }catch(error){alert('保存失败：'+error.message)}
@@ -4618,10 +4638,10 @@ function beOpenChatBubbleAppearance(){
  opacity.oninput=()=>{output.value=opacity.value+'%'};
  form.onsubmit=async event=>{
   event.preventDefault();if(saving)return;
-  const busy=experimentBusy();if(busy){status.textContent='请等待：'+busy;return}
+  const busy=beUserEditBusy();if(busy){status.textContent=busy;return}
   saving=true;buttons.forEach(button=>{button.disabled=true});
   const styles={...owner.chatBubbleStyles,[slot]:chatBubbleAppearance({...appearance,color:color.value,opacity:Number(opacity.value)/100})};
-  try{await beSaveAppValue(owner,'chatBubbleStyles',styles);dialog.close()}
+  try{await beSaveUserValue(owner,'chatBubbleStyles',styles);dialog.close()}
   catch(error){status.textContent='保存失败：'+error.message}
   finally{saving=false;buttons.forEach(button=>{button.disabled=false})}
  };
@@ -4704,7 +4724,7 @@ function beMomentsLayoutPage(){
   if(bg)preview.style.setProperty('--layout-wall','url("'+bg+'")');
   if(cover)preview.style.setProperty('--layout-cover','url("'+cover+'")');
   if(avatar)preview.style.setProperty('--layout-avatar','url("'+avatar+'")');
-  button.onclick=async()=>{if(beMomentsLayout(m)===button.dataset.layout)return;buttons.forEach(b=>b.disabled=true);try{await beSaveAppValue(m,'momentsLayout',button.dataset.layout);buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layout===beMomentsLayout(m))))}catch(e){alert('布局保存失败：'+e.message)}finally{buttons.forEach(b=>b.disabled=false)}};
+  button.onclick=async()=>{if(beMomentsLayout(m)===button.dataset.layout)return;buttons.forEach(b=>b.disabled=true);try{await beSaveUserValue(m,'momentsLayout',button.dataset.layout);buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layout===beMomentsLayout(m))))}catch(e){alert('布局保存失败：'+e.message)}finally{buttons.forEach(b=>b.disabled=false)}};
  }
 }
 
@@ -4775,8 +4795,7 @@ function beDragWorldBook(group,saveOrder){
 }
 
 async function beSaveWorldBook(owner,sharedAtOpen,personalAtOpen,entries){
- const busy=experimentBusy();
- if(busy)throw Error('请等待：'+busy);
+ return beUserEditMutation(async()=>{
  if(!db.cards.includes(owner)||db.sharedWorldBook!==sharedAtOpen||owner.worldBook!==personalAtOpen){
   throw Error('世界书已更新，请重新打开后再修改。');
  }
@@ -4790,6 +4809,7 @@ async function beSaveWorldBook(owner,sharedAtOpen,personalAtOpen,entries){
   else owner.worldBook=personalAtOpen;
   throw error;
  }
+ });
 }
 
 let beWorldRoleId=null,beWorldFilter='all',beWorldSearch='',beWorldShowUnbound=false;
