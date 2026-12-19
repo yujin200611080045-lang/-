@@ -144,3 +144,78 @@ test('life calendar groups accepted records by role-local date and does not disp
  assert.equal(days.get('2026-12-16').records[0],r);
  assert.equal(days.has('2026-12-17'),false);
 });
+
+test('primary domain is exclusive for filtering while historical tags remain intact',async()=>{
+ const {offstageCategories,offstagePrimary,offstageLabels,offstageTags,offstageQualities}=await import('./offstage-data.mjs');
+ assert.deepEqual(Object.values(offstageCategories),['生活','学业与事业','人际关系','情感','兴趣与创造','内心世界']);
+ const old={kind:'daily',tags:['daily','social','unexpected']};
+ assert.equal(offstagePrimary(old),'daily');assert.deepEqual(offstageTags(old),['daily','social']);
+ assert.deepEqual(offstageLabels(old),['生活','意外']);
+ assert.deepEqual(offstageQualities({kind:'unexpected'}),['unexpected']);
+ const fresh=parseOffstage(JSON.stringify({action:'publish',article:{...article,kind:undefined,tags:['social'],qualities:['encounter']}})).article;
+ const h=core.enable(null,scope,true),next=core.recordOffstage(h,scope,{id:'quality-1',time,article:fresh});
+ assert.deepEqual(core.offstageArticles(next,scope)[0].qualities,['encounter']);
+ assert.deepEqual(offstageLabels(core.offstageArticles(next,scope)[0]),['人际关系','偶遇']);
+});
+test('routine push cooldown is per role and never suppresses important, social, director or manual notifications',async()=>{
+ const {offstageNotificationPolicy}=await import('./phone-offstage.mjs');
+ const now=Date.parse(time),lastRoutinePushAt=now-60*60000,opts={now,lastRoutinePushAt};
+ assert.equal(offstageNotificationPolicy({kind:'daily'},opts).notify,false);
+ assert.equal(offstageNotificationPolicy({kind:'daily'},{now,lastRoutinePushAt:now-720*60000}).notify,true);
+ assert.equal(offstageNotificationPolicy({kind:'daily'},{now}).notify,true);
+ for(const a of [{kind:'social'},{kind:'daily',qualities:['unexpected']},{kind:'daily',social:[{action:'interact'}]},{kind:'creative'}])assert.equal(offstageNotificationPolicy(a,opts).notify,true);
+ assert.equal(offstageNotificationPolicy({kind:'daily'},{...opts,manual:true}).notify,true);
+ assert.equal(offstageNotificationPolicy({kind:'daily'},{...opts,director:true}).notify,true);
+});
+
+test('Here reuses configured acquaintance identity across encounters without inventing first meeting',()=>{
+ const persona='林岚是我的小提琴手朋友。';
+ let hub=core.enable(null,scope,true);
+ hub=core.initializeRoleFoundation(hub,scope.roleId,{persona,raw:JSON.stringify({social_edges:[{from:'self',to:'林岚',type:'friend',label:'朋友',quote:persona,note:'我的朋友'}]}),time,id:'card'});
+ const id=core.phoneSocialGraph(hub,scope,persona,'玩家').people.find(p=>p.name==='林岚').id;
+ const a={...article,tags:['social'],social:[{action:'interact',id,encounter:'和林岚讨论音乐',impression:'专业',evidence:'遇到了小提琴手林岚'}]};
+ hub=core.recordOffstage(hub,scope,{id:'known-1',time,article:a,rolePersona:persona,peerName:'玩家'});
+ let life=core.view(hub,scope).state.personalLife.social;
+ assert.equal(life.people.length,1);assert.equal(life.people[0].networkId,id);assert.equal(life.people[0].firstMetAt,null);assert.equal(life.people[0].firstRecordedAt,time);
+ hub=core.recordOffstage(hub,scope,{id:'known-2',time:'2026-12-18T08:00:00Z',article:a,rolePersona:persona,peerName:'玩家'});
+ life=core.view(hub,scope).state.personalLife.social;
+ assert.equal(life.people.length,1);assert.equal(life.encounters.length,2);
+ assert.equal(core.phoneSocialGraph(hub,scope,persona,'玩家').people.filter(p=>p.name==='林岚').length,1);
+ const bad={...a,social:[{...a.social[0],id:'unknown'}]};
+ hub=core.recordOffstage(hub,scope,{id:'known-3',time:'2026-12-19T08:00:00Z',article:bad,rolePersona:persona,peerName:'玩家'});
+ assert.equal(core.view(hub,scope).state.personalLife.social.encounters.length,2);
+});
+test('social opportunity context measures recorded contact and not invented first meetings',async()=>{
+ const {hereSocialContext}=await import('./phone-offstage.mjs');
+ const ctx=hereSocialContext({instant:time,personalLife:{social:{people:[{id:'p',name:'林岚',networkId:'known',firstMetAt:null,firstRecordedAt:time,lastMetAt:time}],encounters:[{personId:'p',time}]}},socialNetwork:{people:[{id:'known',name:'林岚'}]},roleSchedule:{today:[{title:'排练'}]},previous:[{time,kind:'social'}]});
+ assert.equal(ctx.people[0].visibleEncounterCount,1);assert.equal(ctx.recentNewContacts,0);assert.equal(ctx.recordedSocialChaptersLast7Days,1);assert.equal(ctx.opportunities[0].title,'排练');
+ assert.match(offstageMessages({instant:time})[0].content,/不按天数或固定概率创造新人/);
+});
+
+test('quiet checks back off, ordinary schedule does not override, director remains exact',async()=>{
+ const {hereNextCheck}=await import('./phone-offstage.mjs'),now=Date.parse(time),min=60000;
+ assert.equal(hereNextCheck(now,15),now+90*min);
+ assert.equal(hereNextCheck(now,15,{quiet:1}),now+120*min);
+ assert.equal(hereNextCheck(now,15,{quiet:2}),now+240*min);
+ assert.equal(hereNextCheck(now,15,{quiet:3}),now+360*min);
+ assert.equal(hereNextCheck(now,15,{quiet:3,nextDirectorAt:now+10*min}),now+10*min);
+ assert.equal(hereNextCheck(now,15,{quiet:3,nextImportantAt:now+15*min}),now+30*min);
+});
+test('only appointments and dated exceptions wake Here at schedule boundaries',async()=>{
+ const {nextScheduleAt}=await import('./role-schedule.mjs');
+ const entries=[{id:'routine',kind:'routine',start:'09:00',end:'09:30',days:[4],date:null},{id:'meeting',kind:'appointment',start:'11:00',end:'12:00',days:[4],date:null}];
+ assert.equal(nextScheduleAt({entries},time,'UTC'),Date.parse('2026-12-17T09:00:00Z'));
+ assert.equal(nextScheduleAt({entries},time,'UTC',{offstage:true}),Date.parse('2026-12-17T11:00:00Z'));
+ assert.equal(nextScheduleAt({entries:entries.slice(0,1)},time,'UTC',{offstage:true}),null);
+});
+test('Here sends bounded social projection while counting entire local history',async()=>{
+ const {hereModelContext}=await import('./phone-offstage.mjs');
+ const people=Array.from({length:60},(_,i)=>({id:'p'+i,name:'人物'+i,context:'同事',firstMetAt:time,lastMetAt:time}));
+ const encounters=people.map(p=>({personId:p.id,time,text:'LOCAL_RAW_HISTORY'}));
+ const history=Array.from({length:30},()=>({time,kind:'social',body:'LOCAL_RAW_CHAPTER'}));
+ const ctx=hereModelContext({instant:time,personalLife:{activity:{name:'人物59'}},socialHistory:{people,encounters},chapterHistory:history,fullSocialGraph:{people},previous:history.slice(0,6).map(({body,...p})=>p)});
+ assert.equal(ctx.socialContext.people.length,12);assert.equal(ctx.socialContext.known.length,20);
+ assert.equal(ctx.socialContext.people[0].name,'人物59');assert.equal(ctx.socialContext.recentNewContacts,60);assert.equal(ctx.socialContext.recordedSocialChaptersLast7Days,30);
+ assert.equal(ctx.socialHistory,undefined);assert.equal(ctx.chapterHistory,undefined);assert.equal(ctx.fullSocialGraph,undefined);
+ assert.doesNotMatch(JSON.stringify(ctx),/LOCAL_RAW_CHAPTER/);
+});

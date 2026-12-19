@@ -38,13 +38,13 @@ export function scheduleContext(schedule,instant,zone){
  const row=(r,date)=>({...r,occurrenceId:r.id+'@'+date,date,status:date!==local.date||local.time<r.start?'计划':local.time<r.end?'预计时段':'待确认'});
  return {local,zone:zone??null,profile:schedule?.profile??'',student:schedule?.student??false,configured:!!schedule,today:scheduleDay(schedule,local.date).map(r=>row(r,local.date)),tomorrow:scheduleDay(schedule,tomorrow).map(r=>row(r,tomorrow))};
 }
-export function nextScheduleAt(schedule,instant,zone){
+export function nextScheduleAt(schedule,instant,zone,{offstage=false}={}){
  if(!schedule)return null;
  const now=Date.parse(instant),local=roleLocalDate(instant,zone);
  const candidates=[];
  for(let n=0;n<8;n++){
   const date=shift(local.date,n);
-  for(const r of scheduleDay(schedule,date))for(const t of [r.start,r.end]){
+  for(const r of scheduleDay(schedule,date))for(const t of (offstage?(r.kind==='appointment'||r.date?[r.start,r.end]:[]):[r.start,r.end])){
    let at=Date.parse(date+'T'+t+':00Z');
    // Invert the zone's civil time; skip a nonexistent DST time.
    for(let i=0;i<3;i++){const p=roleLocalDate(at,zone);const diff=Date.parse(date+'T'+t+':00Z')-Date.parse(p.date+'T'+p.time+':00Z');if(!diff)break;at+=diff}
