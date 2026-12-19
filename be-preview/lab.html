@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.542</title><link rel="manifest" href="./role-message.webmanifest"><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="be"><meta name="theme-color" content="#000000"><title>be V0.10.1.543</title><link rel="manifest" href="./role-message.webmanifest"><link rel="stylesheet" href="./phone-safe-area.css?v=1"><link rel="stylesheet" href="./phone-page-layout.css?v=1"><script src="./phone-safe-area.js?v=1" defer></script><style>*{box-sizing:border-box}html,body{margin:0;background:#000;height:100%;overflow:hidden}main{width:100%;height:100%;display:grid;place-items:center}svg{width:100%;height:100%;display:block;max-width:calc(100dvh * .58)}@media(min-width:600px){svg{max-width:calc(100dvh * 390 / 844)}}html,body{overscroll-behavior:none;touch-action:auto}main{touch-action:none}main{position:absolute;inset:0;overflow:hidden;overscroll-behavior:none}@media (orientation:portrait){#beMazeOverlay dialog{transform:rotate(90deg)}}
 
 #shell .beDesktop .beApps{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,64px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
 #shell .beDesktop .beApps>[data-desktop-item]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;margin:0;justify-self:stretch;align-self:stretch;overflow:hidden}
@@ -2093,7 +2093,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.542',
+      '导航栏位置检测 · V0.10.1.543',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -2705,7 +2705,7 @@ async function rerollChatReply(source,m,entry){
   const raw=result.reply;
   if(metrics.finishReason==='length')throw Error('回复被截断');
   let envelope=parsePlainChatVoice(raw);
-  if(latestEligible&&bePhoneActionIntent(envelope)?.app==='creative')envelope=await beChatResolvePhoneAction(p,c,m,cog,number,metrics,before,queued.map(chatMessageModelContent).join('\n'),envelope);
+  if(latestEligible&&(bePhoneActionIntent(envelope)?.app==='creative'||!bePhoneActionIntent(envelope)&&beCreativeShareHint(envelope?.reply)))envelope=await beChatResolvePhoneAction(p,c,m,cog,number,metrics,before,queued.map(chatMessageModelContent).join('\n'),envelope);
  const content=coupleParseReply(envelope?envelope.reply:raw,c,m,new Date().toISOString(),false).content;
   if(typeof content!=='string'||!splitBubbles(content).length)throw Error('角色这轮没有生成可替换的文字');
   if(!db.history.includes(entry))throw Error('原消息已变更');
@@ -3259,7 +3259,10 @@ async function beRunHereCreative(c,m,action,sourceId,signal){
 }
 async function beCreativeFromChat(cid,mid,intent,sourceId){
  const c=db.cards.find(x=>x.id===cid),m=db.masks.find(x=>x.id===mid),key=c&&m?pair(c,m):'';
- if(!key||!beRoleCreativeEnabled(c)||beCreativeBusy||beCreativeAutoJobs.has(key)||(m.creativeWorks||[]).length>=30)return;
+ if(!key||!beRoleCreativeEnabled(c)||beCreativeBusy||beCreativeAutoJobs.has(key))return;
+ if(intent?.action==='share'){try{if(!await beShareExistingCreative(c,m,intent,sourceId))beSetPrivateChatStatus(key,'作品未分享：原作品不可用')}catch(e){beSetPrivateChatStatus(key,'作品未分享：'+String(e.message||e).slice(0,100))}return}
+ intent=typeof intent==='string'?intent:intent?.action==='create'?intent.intent:'';
+ if(!intent||(m.creativeWorks||[]).length>=30)return;
  const valid=()=>beRoleCreativeEnabled(c)&&db.cards.includes(c)&&db.masks.includes(m)&&db.history.some(x=>x.id===sourceId&&x.cid===cid&&x.mid===mid);
  if(!valid()||(m.creativeWorks||[]).some(w=>w.sourceId===sourceId))return;
  const p=beCognitivePreset(c);if(!p?.url||!p.model)return;
@@ -6605,11 +6608,47 @@ function beChatFunctionPrompt(c,m){
  const pendingQA=beRoleProfileQuestions(c,m).filter(q=>!q.answer).length;
  out.push('个人主页：可发朋友圈、改签名、访问问答；简单更新可填 profileUpdate:{signature:"签名",moment:"动态"}；不公开私人聊天、心声或隐私。需要记录或详细操作时选 profile。'+(pendingQA?'有 '+pendingQA+' 个待回答匿名问题，可自行选择是否查看。':''));
  out.push('对方个人空间：可直接用 anonymousQuestion 留下自己的匿名问题，或选 anonymous 查阅公开问答及自己已经问过的问题；不在聊天中透露匿名身份。');
- const canCreate=beRoleCreativeEnabled(c)&&(m.creativeWorks||[]).length<30&&!beCreativeBusy;
- if(canCreate)out.push(beCreativeCapabilityGuide()+' 如果你此刻想创作、想让对方听自己写的 Demo、看自己的手稿或收到真实文件，或愿意响应对方制作独立作品的邀请，请在最终 JSON 顶层实际输出 phoneAction:{app:"creative",intent:"自己的具体创作构思"}，若选档案推理，可在 intent 明写使用内置档案推理引擎及故事构思。reply 保持你自然的聊天语气，只表达意愿或筹备，不在气泡中直接冒充成品、不粘贴代码或谜底。作品另行生成，真实保存后才发送可点击卡片。若你主动提议发自己的歌、Demo、文稿或文件，且确实愿意现在分享，应实际申请创作操作，不要只口头承诺或编造已发送。可以拒绝，不强制每轮创作。');
+ const canCreate=beRoleCreativeEnabled(c)&&((m.creativeWorks||[]).length<30||beCreativeShareCatalog(c,m).length>0)&&!beCreativeBusy;
+ if(canCreate)out.push(beCreativeCapabilityGuide()+' 如果你此刻想创作、想让对方听自己写的 Demo、看自己的手稿或收到真实文件，或愿意响应对方制作独立作品的邀请，请在最终 JSON 顶层实际输出 phoneAction:{app:"creative",intent:"自己的具体创作构思"}，若选档案推理，可在 intent 明写使用内置档案推理引擎及故事构思。reply 保持你自然的聊天语气，只表达意愿或筹备，不在气泡中直接冒充成品、不粘贴代码或谜底。作品另行生成，真实保存后才发送可点击卡片。若你主动提议发自己的歌、Demo、文稿或文件，且确实愿意现在分享，应实际申请创作操作，不要只口头承诺或编造已发送。可以拒绝，不强制每轮创作。已有作品优先分享原作，不能虚构已发送；目录仅供本人参考，私人草稿不主动泄露。当前真实作品目录：'+JSON.stringify(beCreativeShareCatalog(c,m)));
  else out.push('造物当前不可调用（创作开关关闭、已有任务或作品库已满）；不要承诺已制作或发送独立作品。');
  out.push(beCall?'已有通话，不重复发起。':'想打电话时，在 reply 末尾另起一行 [VOICE_CALL]。');
  return '\n【可选手机操作】你有下列能力，但不必使用或考虑每项。是否想操作只由你自己的处境、意愿决定，与对方是否提到关键词无关。需要某个 APP 的详细资料或操作方法时，可在正式 JSON 顶层加 phoneAction:{app:"space|linked|profile|anonymous'+(canCreate?'|creative':'')+'",intent:"自己现在具体想做什么"}，app 只选一个真实可用的名称。该字段只申请打开功能，尚未执行；不要声称已完成。无意愿则省略。已直接输出操作时不重复申请同一功能。\n'+out.join('\n');
+}
+function beCreativeShareHint(reply){
+ const lines=String(reply??'').split(/[\n。！？!?；]/).map(x=>x.trim()).filter(Boolean);
+ return lines.some(s=>{
+  if(/不想|不打算|不准备|不愿|不能|不方便|不发|不给|没写|没做|还没|尚未|下次|改天|明天|以后|等.{0,22}(?:再|完|好)|有空|如果|假如|你(?:想|要|能|可以).{0,12}(?:发|传|给我)/i.test(s))return false;
+  return /(?:发|传|分享|放|给).{0,24}(?:demo|小样|手稿|文稿|文件|乐谱|歌词|曲子|旋律|歌|小说|诗|作品|网页|html|游戏)|(?:demo|小样|手稿|文稿|文件|乐谱|歌词|曲子|旋律|歌|小说|诗|作品|网页|html|游戏).{0,20}(?:发给你|给你听|给你看|给你玩|传给你|分享给你)|(?:给你|让你).{0,8}(?:听听|看看|读读|试玩).{0,22}(?:我写|我做|我录|我编|我的|刚写|刚做|刚录)/i.test(s);
+ });
+}
+function beCreativeShareCatalog(c,m){
+ const row=(w,kind)=>({id:w.id,kind,title:String(w.title||'').slice(0,40),description:String(w.description||'').slice(0,160),form:w.creative?.form||w.media?.kind||''});
+ return [...beHereCreativeDrafts(c,m).slice(0,8).map(w=>row(w,'draft')),...(m.creativeWorks||[]).filter(w=>w.cid===c.id&&beCreativeChatGate(w,m.creativeWorks||[]).open).slice(0,12).map(w=>row(w,'published'))];
+}
+function beParseCreativePlan(raw,catalog,allowCreate){
+ try{const x=JSON.parse(String(raw||'').trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));if(x?.action==='share'&&typeof x.id==='string'&&catalog.some(w=>w.id===x.id))return {action:'share',id:x.id};if(allowCreate&&x?.action==='create'&&typeof x.intent==='string'&&x.intent.trim()&&x.intent.trim().length<=300)return {action:'create',intent:x.intent.trim()}}catch{}return null;
+}
+async function bePlanCreativeShare(p,c,m,cog,number,metrics,history,latest,envelope,explicit){
+ if(!beRoleCreativeEnabled(c)||beCreativeBusy||!db.masks.some(x=>x.id===m.id))return null;
+ const catalog=beCreativeShareCatalog(c,m),allowCreate=(m.creativeWorks||[]).length<30,reply=String(envelope?.reply||'');
+ if(!explicit&&!beCreativeShareHint(reply))return null;
+ if(!catalog.length&&explicit&&allowCreate)return {action:'create',intent:explicit};
+ const am={};try{
+ const raw=await request(p,[{role:'system',content:'你是当前角色的作品操作判断器。只执行角色本人本轮已经明确表达的立即创作或分享意愿，不替角色答应邀请，不根据玩家单方面请求强行创作。仅提到兴趣、谈论作品、未来约定、犹豫、询问许可、拒绝、引用他人、分享他人的音乐或作品，都返回 {"action":"none"}。若角色想立即发送自己已有的作品，优先从真实目录选择确切对应的 ID，输出 {"action":"share","id":"目录ID"}；未匹配且本人确实愿意现在创作并分享，输出 {"action":"create","intent":"具体创作构思"}。若声称已经制作但没有对应记录，只能在本人明确愿意分享时创建新作品，不得捏造已有文件。禁止泄露私人草稿内容，只有明确愿意分享才选择草稿。只输出 JSON。'},{role:'user',content:JSON.stringify({role:c.name,reply,explicit:explicit||null,latest:String(latest||'').slice(0,600),recent:history.slice(-4).map(x=>({role:x.role,content:String(x.content||'').slice(0,400)})),catalog,allowCreate})}],'chat-phone-action',number,null,{metrics:am,chatScope:cog.scope?.branchId,silent:true,deferUsageSave:true});
+ if(am.finishReason==='length')return null;return beParseCreativePlan(raw,catalog,allowCreate);
+ }catch{return null}finally{metrics.apiCalls=(metrics.apiCalls??0)+(am.apiCalls??0)}
+}
+async function beShareExistingCreative(c,m,plan,sourceId){
+ const key=pair(c,m);let entry;
+ await beChatMutation(async()=>{
+  if(!beRoleCreativeEnabled(c)||!db.cards.includes(c)||!db.masks.includes(m)||!db.history.some(x=>x.id===sourceId&&x.cid===c.id&&x.mid===m.id)||db.history.some(x=>x.creativeSourceId===sourceId))return;
+  const works=m.creativeWorks||[],drafts=m.creativeDrafts||[],existing=works.find(w=>w.id===plan.id&&w.cid===c.id),draft=drafts.find(w=>w.id===plan.id&&w.cid===c.id);
+  if(!existing&&(!draft||works.length>=30)||existing&&!beCreativeChatGate(existing,works).open)return;
+  const time=new Date().toISOString(),record=existing||{...draft,id:'creative-'+uid(),sourceId,createdAt:time,favorite:false,progress:null},oldWorks=m.creativeWorks,oldDrafts=m.creativeDrafts,oldHistory=db.history;
+  entry={id:uid(),cid:c.id,mid:m.id,role:'assistant',content:'[原创作品] '+record.title,creativeWorkId:record.id,creativeSourceId:sourceId,time};
+  if(!existing){m.creativeWorks=[record,...works];m.creativeDrafts=drafts.filter(w=>w!==draft)}db.history=[...oldHistory,entry];window.__beHistoryIndex.invalidate();
+  try{await save()}catch(e){if(oldWorks===undefined)delete m.creativeWorks;else m.creativeWorks=oldWorks;if(oldDrafts===undefined)delete m.creativeDrafts;else m.creativeDrafts=oldDrafts;db.history=oldHistory;window.__beHistoryIndex.invalidate();entry=null;throw e}
+ });if(entry){beRefreshPrivateChat(key);if(document.hidden||view!=='chat'||pair()!==key)void window.__beRoleMessages?.notifyChatReply(entry,c.name,[entry.content])}return !!entry;
 }
 function bePhoneActionIntent(envelope){
  const x=envelope?.phoneAction;
@@ -6648,7 +6687,11 @@ function bePhoneActionOutput(raw,app){
 }
 async function beChatResolvePhoneAction(p,c,m,cog,number,metrics,history,latest,envelope){
  const choice=bePhoneActionIntent(envelope);
- if(!choice)return envelope;
+ if(!choice||choice.app==='creative'){
+  const plan=await bePlanCreativeShare(p,c,m,cog,number,metrics,history,latest,envelope,choice?.intent);
+  if(plan){metrics.phoneAction={app:'creative',status:'creative-intent',apiCalls:0};return {...envelope,creativeIntent:plan}}
+  return envelope;
+ }
  const {app,intent}=choice,rawReply=String(envelope.reply??'');
  // A completed direct choice takes precedence; never execute it twice.
  if((app==='space'||app==='linked')&&/\[\[(?:COUPLE_|MEAL_SHARE|LINK_)/.test(rawReply)||app==='profile'&&envelope.profileUpdate||app==='anonymous'&&envelope.anonymousQuestion)return envelope;
@@ -7262,7 +7305,7 @@ function renderBeSettings(){
  const service=window.__beImageService,c=service?.getConfig()||{},p=preset();
  const icons={text:'<path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-6 5 7"/>',account:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',storage:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18m-13 3h1"/>',update:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>'};
  const row=(icon,title,detail,action)=>'<button class="beSettingsRow" onclick="'+action+'"><span class="beSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[icon]+'</svg></span><span class="beSettingsText"><strong>'+title+'</strong><small>'+esc(detail)+'</small></span><span class="beSettingsArrow">›</span></button>';
- shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>外观</h2><div class="beSettingsGroup">'+row('image','默认背景',beDefaultBackground()==='white'?'纯白':'纯黑','beDefaultBackgroundSettings()')+'</div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('text','模型并行任务','自动并行 · 无应用数量上限','beModelParallelismSettings()')+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+row('image','视频生成接口',window.__beVideoService?.ready()?'已启用 · '+window.__beVideoService.getConfig().model:'未启用',"openApp('video-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+(window.__beRoleMessages?row('account','后台消息','静音循环、个人后端与系统通知','beRoleMessageSettings()'):'')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.542</p></section>';
+ shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>外观</h2><div class="beSettingsGroup">'+row('image','默认背景',beDefaultBackground()==='white'?'纯白':'纯黑','beDefaultBackgroundSettings()')+'</div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('text','模型并行任务','自动并行 · 无应用数量上限','beModelParallelismSettings()')+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+row('image','视频生成接口',window.__beVideoService?.ready()?'已启用 · '+window.__beVideoService.getConfig().model:'未启用',"openApp('video-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+(window.__beRoleMessages?row('account','后台消息','静音循环、个人后端与系统通知','beRoleMessageSettings()'):'')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.543</p></section>';
  window.checkBeUpdate?.();
 }
 function renderApp(){window.__beChatImageSources.dispose();beClearWallpaper(document.documentElement);beSetBackgroundTone();if(view!=='home'){beDesktopDrag?.dispose();beDesktopDrag=undefined;beLyricWidgetController?.dispose();beLyricWidgetController=undefined}if(view!=='chat'){beChatMemoPage=null;beChatRowMemo.clear()}if(view!=='home'){clearTimeout(beHomeClockTimer);beHomeClockTimer=0;window.__beWeather?.unmountAll()}beWindObserver?.disconnect();beWindObserver=undefined;paintGeneration();window.__beApplyPageLayout(shell,view);if(view!=='multiplayer')beMultiplayer?.unmount();if(view!=='music')window.__beMusic?.unmount();if(view!=='reading')beReader?.unmount();beTodoWidget?.dispose();beTodoWidget=undefined;beCourseWidget?.dispose();beCourseWidget=undefined;activeHomestead?.abort();activeHomestead=null;activeChatContrast?.dispose();activeChatContrast=null;activeChatWeather?.dispose();activeChatWeather=null;if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
@@ -8214,4 +8257,4 @@ document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.t
 </script><script type="text/plain" id="beVersionScript">
 (()=>{const release=document.title.match(/V(\d+\.\d+\.\d+\.\d+)$/)[1],version=String(Number(release.replace(/\./g,'')));let checking=false,last='',latest='',deferred=false,offered='',lastCheck=0,retryTimer=0;function busy(){try{return !!(view==='presets'||pending||beChatJobs.size||beChatSending.size||beChatWrites||reviewing||building||beCall||beCallSummaryJobs.size||window.__beSavePending()||window.__beBackupBusy?.()||window.__beModelTasks?.active()||window.__beVideoService?.busy()||beReflectionManual)}catch{return false}}function status(msg){last=msg;const el=document.getElementById('updateInfo');const value='当前 V'+release+' · 最新编号 '+(latest||'未知')+' · '+last+(navigator.serviceWorker?.controller?' · Service Worker 正在控制此页':'');if(el&&el.textContent!==value)el.textContent=value}function retry(){clearTimeout(retryTimer);if(deferred&&!document.hidden)retryTimer=setTimeout(()=>check(false,true),3000)}async function check(manual=false,force=false){if(last)status(last);if(checking||(!manual&&document.hidden))return;if(!manual&&!force&&!deferred&&Date.now()-lastCheck<15000)return;if(busy()){deferred=true;status('生成结束后检查');retry();return}clearTimeout(retryTimer);lastCheck=Date.now();checking=true;deferred=false;try{const r=await fetch('./lab-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(typeof v.version!=='string'||!/^\d+$/.test(v.version))throw Error('版本文件无效');latest=v.version;status('检查于 '+new Date().toLocaleTimeString());if(Number(latest)>Number(version)){if(!manual&&offered===latest)return;if(busy()){deferred=true;return}const probe=new URL('./lab.html',location.href);probe.searchParams.set('v',latest);probe.searchParams.set('_verify',String(Date.now()));const page=await fetch(probe,{cache:'no-store'});if(!page.ok)throw Error('新版页面 HTTP '+page.status);const html=await page.text();const deployed=html.match(/<title>[^<]*V(\d+\.\d+\.\d+\.\d+)<\/title>/i);if(!deployed||String(Number(deployed[1].replace(/\./g,'')))!==latest){status('新版页面尚在部署同步，稍后重试');return}if(busy()){deferred=true;return}if((manual||offered!==latest)&&confirm('发现新版本 '+latest+'。现在更新？保留本地聊天和角色卡。')){const target=new URL('./lab.html',location.href);target.searchParams.set('v',latest);target.searchParams.set('_update',String(Date.now()));if(new URLSearchParams(location.search).get('dock')==='solid')target.searchParams.set('dock','solid');location.replace(target.href)}else offered=latest}else if(Number(latest)<Number(version))status('版本文件仍在部署同步，稍后重试');else if(manual)alert('当前已是最新版本')}catch(e){status('检查失败：'+e.message)}finally{checking=false;if(deferred)retry()}}window.checkBeUpdate=check;document.addEventListener('visibilitychange',()=>check());window.addEventListener('pageshow',()=>check());window.addEventListener('focus',()=>check());check();setInterval(()=>check(),60000)})();
 </script>
-<script type="module" src="./phone-boot.mjs?v=542"></script></body></html>
+<script type="module" src="./phone-boot.mjs?v=543"></script></body></html>
