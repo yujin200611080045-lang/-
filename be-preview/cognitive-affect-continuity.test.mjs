@@ -42,3 +42,12 @@ test('coping retrieval uses current affect as a bounded self cue, not a fixed pe
  const p=core.prepare(h,scope,'今天怎么办','2026-12-19T08:00:00Z',undefined,{liveReply:true});
  assert.ok(core.replyPrompt(p,{}).instruction.includes(affectRegulationRule));
 });
+
+test('reply and reflection evaluate the role own purpose without equating reassurance with satisfaction',async()=>{
+ const {reflectionMessages}=await import('./cognitive-core.mjs');
+ const scope={roleId:'r',maskId:'m',branchId:'b'},h=core.enable(null,scope,true);
+ const p=core.prepare(h,scope,'抱歉，我没赶上','2026-12-19T08:00:00Z',undefined,{liveReply:true});
+ const prompt=core.replyPrompt(p,{}).instruction;
+ assert.match(prompt,/不要默认放弃自己的需要/);
+ assert.match(prompt,/只有心里想过、没有实施则不填/);
+});
