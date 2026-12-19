@@ -167,3 +167,27 @@ test('routine push cooldown is per role and never suppresses important, social, 
  assert.equal(offstageNotificationPolicy({kind:'daily'},{...opts,manual:true}).notify,true);
  assert.equal(offstageNotificationPolicy({kind:'daily'},{...opts,director:true}).notify,true);
 });
+
+test('Here reuses configured acquaintance identity across encounters without inventing first meeting',()=>{
+ const persona='林岚是我的小提琴手朋友。';
+ let hub=core.enable(null,scope,true);
+ hub=core.initializeRoleFoundation(hub,scope.roleId,{persona,raw:JSON.stringify({social_edges:[{from:'self',to:'林岚',type:'friend',label:'朋友',quote:persona,note:'我的朋友'}]}),time,id:'card'});
+ const id=core.phoneSocialGraph(hub,scope,persona,'玩家').people.find(p=>p.name==='林岚').id;
+ const a={...article,tags:['social'],social:[{action:'interact',id,encounter:'和林岚讨论音乐',impression:'专业',evidence:'遇到了小提琴手林岚'}]};
+ hub=core.recordOffstage(hub,scope,{id:'known-1',time,article:a,rolePersona:persona,peerName:'玩家'});
+ let life=core.view(hub,scope).state.personalLife.social;
+ assert.equal(life.people.length,1);assert.equal(life.people[0].networkId,id);assert.equal(life.people[0].firstMetAt,null);assert.equal(life.people[0].firstRecordedAt,time);
+ hub=core.recordOffstage(hub,scope,{id:'known-2',time:'2026-12-18T08:00:00Z',article:a,rolePersona:persona,peerName:'玩家'});
+ life=core.view(hub,scope).state.personalLife.social;
+ assert.equal(life.people.length,1);assert.equal(life.encounters.length,2);
+ assert.equal(core.phoneSocialGraph(hub,scope,persona,'玩家').people.filter(p=>p.name==='林岚').length,1);
+ const bad={...a,social:[{...a.social[0],id:'unknown'}]};
+ hub=core.recordOffstage(hub,scope,{id:'known-3',time:'2026-12-19T08:00:00Z',article:bad,rolePersona:persona,peerName:'玩家'});
+ assert.equal(core.view(hub,scope).state.personalLife.social.encounters.length,2);
+});
+test('social opportunity context measures recorded contact and not invented first meetings',async()=>{
+ const {hereSocialContext}=await import('./phone-offstage.mjs');
+ const ctx=hereSocialContext({instant:time,personalLife:{social:{people:[{id:'p',name:'林岚',networkId:'known',firstMetAt:null,firstRecordedAt:time,lastMetAt:time}],encounters:[{personId:'p',time}]}},socialNetwork:{people:[{id:'known',name:'林岚'}]},roleSchedule:{today:[{title:'排练'}]},previous:[{time,kind:'social'}]});
+ assert.equal(ctx.people[0].visibleEncounterCount,1);assert.equal(ctx.recentNewContacts,0);assert.equal(ctx.recordedSocialChaptersLast7Days,1);assert.equal(ctx.opportunities[0].title,'排练');
+ assert.match(offstageMessages({instant:time})[0].content,/不按天数或固定概率创造新人/);
+});
