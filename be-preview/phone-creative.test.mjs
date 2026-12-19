@@ -32,9 +32,9 @@ test('latest reroll uses real creative action after successful replacement only'
  const {readFileSync}=await import('node:fs');
  const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
  const code=html.slice(html.indexOf('async function rerollChatReply'),html.indexOf('function favoriteParts'));
- assert.match(code,/latestEligible=index===history.length-1/);
+ assert.match(code,/latestEligible=beCreativeRerollEligible\(history,index\)/);
  assert.match(code,/beChatFunctionPrompt\(c,m\)/);
- assert.match(code,/bePhoneActionIntent\(envelope\)\?\.app==='creative'/);
+ assert.match(code,/bePhoneActionIntent\(candidate\)\?\.app==='creative'/);
  assert.ok(code.indexOf('await saveChatMessageEdit')<code.indexOf('creativeJob={'));
  assert.match(code,/if\(edited\)\{if\(creativeJob\)void beCreativeFromChat/);
  assert.match(code,/entry.coupleAction\|\|entry.creativeWorkId/);
@@ -67,4 +67,12 @@ test('creative intent fallback distinguishes offers from refusals and future pla
  assert.equal(ctx.beParseCreativePlan('{"action":"create","intent":"原创钢琴demo"}',[],false),null);
  assert.match(html,/beShareExistingCreative\(c,m,intent,sourceId\)/);
  assert.match(html,/creativeSourceId:sourceId/);
+});
+
+test('latest conversational reply can reroll after attached work cards, but later dialogue blocks side effects',async()=>{
+ const {readFileSync}=await import('node:fs'),vm=await import('node:vm');const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),ctx=vm.createContext({});
+ vm.runInContext(html.slice(html.indexOf('function beCreativeRerollEligible'),html.indexOf('async function rerollChatReply')),ctx);
+ const reply={role:'assistant',content:'发你我的demo'},attachment={role:'assistant',creativeWorkId:'w'},user={role:'user',content:'谢谢'};
+ assert.equal(ctx.beCreativeRerollEligible([reply],0),true);assert.equal(ctx.beCreativeRerollEligible([reply,attachment],0),true);assert.equal(ctx.beCreativeRerollEligible([reply,attachment,user],0),false);assert.equal(ctx.beCreativeRerollEligible([reply,{role:'assistant',content:'后续聊天'}],0),false);
+ const reroll=html.slice(html.indexOf('async function rerollChatReply'),html.indexOf('function favoriteParts'));assert.match(reroll,/envelope\?\?\{reply:raw\}/);assert.match(reroll,/latestEligible&&!alreadyShared/);assert.match(reroll,/作品意图判断未完成/);assert.match(html,/envelope\|\|beCreativeShareHint\(raw\)/);
 });
