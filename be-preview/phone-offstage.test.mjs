@@ -191,3 +191,31 @@ test('social opportunity context measures recorded contact and not invented firs
  assert.equal(ctx.people[0].visibleEncounterCount,1);assert.equal(ctx.recentNewContacts,0);assert.equal(ctx.recordedSocialChaptersLast7Days,1);assert.equal(ctx.opportunities[0].title,'排练');
  assert.match(offstageMessages({instant:time})[0].content,/不按天数或固定概率创造新人/);
 });
+
+test('quiet checks back off, ordinary schedule does not override, director remains exact',async()=>{
+ const {hereNextCheck}=await import('./phone-offstage.mjs'),now=Date.parse(time),min=60000;
+ assert.equal(hereNextCheck(now,15),now+90*min);
+ assert.equal(hereNextCheck(now,15,{quiet:1}),now+120*min);
+ assert.equal(hereNextCheck(now,15,{quiet:2}),now+240*min);
+ assert.equal(hereNextCheck(now,15,{quiet:3}),now+360*min);
+ assert.equal(hereNextCheck(now,15,{quiet:3,nextDirectorAt:now+10*min}),now+10*min);
+ assert.equal(hereNextCheck(now,15,{quiet:3,nextImportantAt:now+15*min}),now+30*min);
+});
+test('only appointments and dated exceptions wake Here at schedule boundaries',async()=>{
+ const {nextScheduleAt}=await import('./role-schedule.mjs');
+ const entries=[{id:'routine',kind:'routine',start:'09:00',end:'09:30',days:[4],date:null},{id:'meeting',kind:'appointment',start:'11:00',end:'12:00',days:[4],date:null}];
+ assert.equal(nextScheduleAt({entries},time,'UTC'),Date.parse('2026-12-17T09:00:00Z'));
+ assert.equal(nextScheduleAt({entries},time,'UTC',{offstage:true}),Date.parse('2026-12-17T11:00:00Z'));
+ assert.equal(nextScheduleAt({entries:entries.slice(0,1)},time,'UTC',{offstage:true}),null);
+});
+test('Here sends bounded social projection while counting entire local history',async()=>{
+ const {hereModelContext}=await import('./phone-offstage.mjs');
+ const people=Array.from({length:60},(_,i)=>({id:'p'+i,name:'人物'+i,context:'同事',firstMetAt:time,lastMetAt:time}));
+ const encounters=people.map(p=>({personId:p.id,time,text:'LOCAL_RAW_HISTORY'}));
+ const history=Array.from({length:30},()=>({time,kind:'social',body:'LOCAL_RAW_CHAPTER'}));
+ const ctx=hereModelContext({instant:time,personalLife:{activity:{name:'人物59'}},socialHistory:{people,encounters},chapterHistory:history,fullSocialGraph:{people},previous:history.slice(0,6).map(({body,...p})=>p)});
+ assert.equal(ctx.socialContext.people.length,12);assert.equal(ctx.socialContext.known.length,20);
+ assert.equal(ctx.socialContext.people[0].name,'人物59');assert.equal(ctx.socialContext.recentNewContacts,60);assert.equal(ctx.socialContext.recordedSocialChaptersLast7Days,30);
+ assert.equal(ctx.socialHistory,undefined);assert.equal(ctx.chapterHistory,undefined);assert.equal(ctx.fullSocialGraph,undefined);
+ assert.doesNotMatch(JSON.stringify(ctx),/LOCAL_RAW_CHAPTER/);
+});
