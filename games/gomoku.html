@@ -1,227 +1,22 @@
-<!DOCTYPE html>
-<html lang="zh">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#f5f0e8">
-<link rel="stylesheet" href="../be-preview/phone-safe-area.css?v=1">
-<script src="../be-preview/phone-safe-area.js?v=1" defer></script>
-<title>五子棋</title>
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#fff"><title>五子棋</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html { background: #f5f0e8; }
-  body {
-    background: #f5f0e8;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 100%;
-    padding: var(--be-safe-top) var(--be-safe-right) var(--be-safe-bottom) var(--be-safe-left);
-    font-family: -apple-system, sans-serif;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-  h1 { font-size: 18px; font-weight: 500; letter-spacing: 4px; color: #333; margin-bottom: 12px; }
-  #status { font-size: 14px; color: #666; margin-bottom: 10px; height: 20px; letter-spacing: 1px; }
-  #mode-btns { display: flex; gap: 8px; margin-bottom: 12px; }
-  #mode-btns button { padding: 6px 16px; font-size: 12px; letter-spacing: 1px; }
-  #mode-btns button.active { background: #333; color: #f5f0e8; }
-  #board-wrap { position: relative; background: #d4a96a; box-shadow: 0 4px 20px rgba(0,0,0,0.15); border-radius: 4px; }
-  canvas { display: block; border-radius: 4px; }
-  #controls { margin-top: 16px; display: flex; gap: 12px; }
-  button {
-    padding: 10px 20px;
-    border: 1px solid #333;
-    background: transparent;
-    color: #333;
-    font-size: 13px;
-    letter-spacing: 2px;
-    border-radius: 2px;
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-  button:active { background: #333; color: #f5f0e8; }
-  #winner-mask {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.5);
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    gap: 20px;
-  }
-  #winner-mask.show { display: flex; }
-  #winner-text { font-size: 28px; color: #fff; letter-spacing: 4px; font-weight: 300; }
-  #winner-mask button { border-color: #fff; color: #fff; }
-  #winner-mask button:active { background: #fff; color: #333; }
-
-html,body{background:#f5f0e8;color:#38352f}
-body{min-height:100dvh;justify-content:center;gap:12px;padding:max(8px,var(--be-safe-top)) max(12px,var(--be-safe-right)) max(12px,var(--be-safe-bottom)) max(12px,var(--be-safe-left));overflow:auto}
-h1{font-size:24px;letter-spacing:.12em;margin:0;font-weight:500}
-#mode-btns{background:#e8e3da;padding:4px;border-radius:28px;gap:3px;margin:0}
-#mode-btns button{border:0;border-radius:24px;padding:9px 18px;letter-spacing:0;color:#716a60;min-height:38px}
-#mode-btns button.active{background:#fffdf8;color:#35312a}
-#status{margin:0;height:auto;min-height:20px;font-size:13px;letter-spacing:.04em;color:#736b5d}
-#board-wrap{background:#d7c5a7;border-radius:14px;box-shadow:0 3px 0 #b5a184;overflow:hidden}
-canvas{border-radius:14px;touch-action:none}
-#controls{margin:4px 0 0;gap:12px}
-button{border:0;border-radius:24px;background:#e8e3da;color:#4d453a;letter-spacing:0;min-height:44px;padding:10px 22px;-webkit-tap-highlight-color:transparent}
-button:focus-visible{outline:2px solid #8a7960;outline-offset:2px}
-button:active{background:#d8cdbb;color:#38352f}
-#players{display:flex;justify-content:space-between;align-items:center;width:min(100%,480px);padding:0 3px;font-size:13px;color:#534b40}
-#players span{display:flex;align-items:center;gap:8px}#players i{width:19px;height:19px;border-radius:50%;background:radial-gradient(circle at 32% 25%,#777,#171717 75%)}#players span:last-child i{background:radial-gradient(circle at 32% 25%,white,#c9c4b9 80%)}
-#winner-mask{background:#29251c88;backdrop-filter:blur(5px)}#winner-mask button{background:#faf5e9;color:#393329}
-@media(orientation:landscape) and (max-height:600px){body{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,30%);grid-template-rows:repeat(5,auto);align-content:center;justify-items:center;gap:8px 14px}#board-wrap{grid-column:1;grid-row:1/6}h1,#mode-btns,#players,#status,#controls{grid-column:2}#players{font-size:11px}#controls{gap:5px}#controls button{padding:7px 12px}#mode-btns button{padding:7px 10px}}
-</style>
-</head>
-<body>
-<h1>五 子 棋</h1>
-<div id="mode-btns">
-  <button id="btn-ai" class="active" onclick="setMode('ai')">对战小克</button>
-  <button id="btn-pvp" onclick="setMode('pvp')">双人对战</button>
-</div>
-<div id="players"><span><i></i><b id="black-name">我 · 黑棋</b></span><span><b id="white-name">小克 · 白棋</b><i></i></span></div><div id="status" role="status">您先行（黑）</div>
-<div id="board-wrap"><canvas id="board"></canvas></div>
-<div id="controls">
-  <button onclick="resetGame()">重新开始</button>
-  <button onclick="undoMove()">悔棋</button>
-</div>
-<div id="winner-mask">
-  <div id="winner-text"></div>
-  <button onclick="resetGame()">再来一局</button>
-</div>
-<script>
-const GRID = 15;
-const canvas = document.getElementById('board');
-const ctx = canvas.getContext('2d');
-let SIZE, CELL, PAD;
-let board, current, history, gameOver;
-let mode = 'ai'; // 'ai' | 'pvp'
-let aiThinking = false, aiTimer, winLine = null;
-
-function setMode(m) {
-  mode = m;
-  document.getElementById('btn-ai').classList.toggle('active', m === 'ai');
-  document.getElementById('btn-pvp').classList.toggle('active', m === 'pvp');
-  document.getElementById('black-name').textContent=m==='ai'?'我 · 黑棋':'黑方';
-  document.getElementById('white-name').textContent=m==='ai'?'小克 · 白棋':'白方';
-  resetGame();
-}
-
-function resize() {
-  const landscape=matchMedia("(orientation:landscape) and (max-height:600px)").matches;
-  const max = Math.max(100,Math.floor(Math.min(landscape?window.innerWidth*.64-32:window.innerWidth-32, window.innerHeight-(landscape?32:245),480)));
-  SIZE = max;
-  CELL = SIZE / (GRID + 1);
-  PAD = CELL;
-  const dpr=Math.min(window.devicePixelRatio||1,3);
-  canvas.width = Math.round(SIZE*dpr);
-  canvas.height = Math.round(SIZE*dpr);
-  ctx.setTransform(canvas.width/SIZE,0,0,canvas.height/SIZE,0,0);
-  canvas.style.width = SIZE + 'px';
-  canvas.style.height = SIZE + 'px';
-  if(board) draw();
-}
-
-function initBoard() {
-  clearTimeout(aiTimer); winLine=null;
-  board = Array.from({length: GRID}, () => Array(GRID).fill(0));
-  current = 1;
-  history = [];
-  gameOver = false;
-  aiThinking = false;
-  const statusEl = document.getElementById('status');
-  statusEl.textContent = mode === 'ai' ? '您先行（黑）' : '黑方先行';
-  document.getElementById('winner-mask').classList.remove('show');
-  draw();
-}
-
-function draw() {
-  ctx.clearRect(0, 0, SIZE, SIZE);
-  const wood=ctx.createLinearGradient(0,0,SIZE,SIZE);wood.addColorStop(0,'#e7d9bf');wood.addColorStop(1,'#cbb594');ctx.fillStyle=wood;
-  ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.strokeStyle = '#79694f99';
-  ctx.lineWidth = 0.8;
-  for (let i = 0; i < GRID; i++) {
-    ctx.beginPath(); ctx.moveTo(PAD + i*CELL, PAD); ctx.lineTo(PAD + i*CELL, PAD + (GRID-1)*CELL); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(PAD, PAD + i*CELL); ctx.lineTo(PAD + (GRID-1)*CELL, PAD + i*CELL); ctx.stroke();
-  }
-  const stars = [3,7,11];
-  ctx.fillStyle = 'rgba(0,0,0,0.5)';
-  for (let r of stars) for (let c of stars) {
-    ctx.beginPath(); ctx.arc(PAD+c*CELL, PAD+r*CELL, 3, 0, Math.PI*2); ctx.fill();
-  }
-  for (let r = 0; r < GRID; r++)
-    for (let c = 0; c < GRID; c++)
-      if (board[r][c]) drawPiece(r, c, board[r][c]);
-  if (history.length > 0) {
-    const last = history[history.length-1];
-    const x = PAD + last.c*CELL, y = PAD + last.r*CELL;
-    ctx.strokeStyle = last.player===1 ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.4)';
-    ctx.lineWidth = 1.5;
-    const s = CELL*0.2;
-    ctx.beginPath();ctx.arc(x,y,Math.max(1.7,CELL*.10),0,Math.PI*2);ctx.fillStyle=last.player===1?'#d8ba8a':'#847052';ctx.fill();
-  }
-}
-
-function drawPiece(r, c, player) {
-  const x = PAD+c*CELL, y = PAD+r*CELL, radius = CELL*0.45;
-  ctx.beginPath();ctx.arc(x+radius*.09,y+radius*.16,radius,0,Math.PI*2);ctx.fillStyle='#594b353a';ctx.fill();
-  const grad = ctx.createRadialGradient(x-radius*0.3, y-radius*0.3, radius*0.1, x, y, radius);
-  if (player===1) { grad.addColorStop(0,'#666'); grad.addColorStop(1,'#111'); }
-  else { grad.addColorStop(0,'#fff'); grad.addColorStop(1,'#ccc'); }
-  ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI*2);
-  ctx.fillStyle = grad; ctx.fill();
-}
-
-function getPos(e) {
-  const rect = canvas.getBoundingClientRect();
-  const scaleX = SIZE/rect.width, scaleY = SIZE/rect.height;
-  const touch = e.changedTouches ? e.changedTouches[0] : null;
-  const cx = touch ? (touch.clientX-rect.left)*scaleX : (e.clientX-rect.left)*scaleX;
-  const cy = touch ? (touch.clientY-rect.top)*scaleY : (e.clientY-rect.top)*scaleY;
-  return { r: Math.round((cy-PAD)/CELL), c: Math.round((cx-PAD)/CELL) };
-}
-
-function placeStone(e) {
-  e.preventDefault();
-  if (gameOver || aiThinking) return;
-  if (mode === 'ai' && current === 2) return;
-  const {r, c} = getPos(e);
-  if (r<0||r>=GRID||c<0||c>=GRID||board[r][c]) return;
-  doPlace(r, c, current);
-  if (!gameOver && mode === 'ai') {
-    aiThinking = true;
-    document.getElementById('status').textContent = '小克思考中…';
-    aiTimer=setTimeout(()=>{if(mode==='ai'&&!gameOver&&current===2)aiMove()},300);
-  }
-}
-
-function doPlace(r, c, player) {
-  board[r][c] = player;
-  history.push({r, c, player});
-  draw();
-  if (checkWin(r, c, player)) {
-    gameOver = true;
-    let name;
-    if (mode === 'ai') name = player===1 ? '您胜了！' : '小克胜了！';
-    else name = player===1 ? '黑方胜利' : '白方胜利';
-    document.getElementById('winner-text').textContent = name;
-    document.getElementById('winner-mask').classList.add('show');
-    return;
-  }
-  if(history.length===GRID*GRID){gameOver=true;document.getElementById('winner-text').textContent='平局';document.getElementById('winner-mask').classList.add('show');return;}
-  current = current===1 ? 2 : 1;
-  if (!gameOver) {
-    const s = document.getElementById('status');
-    if (mode === 'ai') s.textContent = current===1 ? '轮到您了' : '';
-    else s.textContent = current===1 ? '黑方落子' : '白方落子';
-  }
-}
-
-// AI评分
+*{box-sizing:border-box}html,body{margin:0;background:#fff;color:#202020;font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}body{min-height:100dvh;padding:12px 18px 24px;display:flex;align-items:center;justify-content:center}main{width:min(100%,460px);display:grid;gap:16px}h1{font:400 28px/1.2 Georgia,"Songti SC",serif;letter-spacing:.18em;margin:0}header{display:flex;align-items:center;justify-content:space-between}small{font-size:10px;color:#888;letter-spacing:.17em}.players{display:flex;justify-content:space-between;gap:12px;align-items:center}.player{display:flex;align-items:center;gap:9px;min-width:0}.player:last-child{flex-direction:row-reverse;text-align:right}.avatar{width:38px;height:38px;border-radius:50%;background:#f1f1f1;display:grid;place-items:center;overflow:hidden;flex:none;color:#777}.avatar img{width:100%;height:100%;object-fit:cover}.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:120px;font-size:14px}.color{display:flex;align-items:center;gap:5px;font-size:11px;color:#888}.player:last-child .color{justify-content:flex-end}.dot{width:9px;height:9px;border-radius:50%;background:#202020;display:inline-block}.white{background:#fff;border:1px solid #aaa}.turn{font-size:12px;color:#666;display:flex;justify-content:space-between;align-items:center}.turn strong{font-weight:500;color:#222}.board{background:#f5f5f5;aspect-ratio:1;display:grid;place-items:center;border-radius:5px;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:manipulation}footer{display:flex;justify-content:center;gap:16px}button{font:inherit;border:0;background:#f2f2f2;color:#222;border-radius:30px;min-height:44px;padding:9px 22px;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}button:disabled{opacity:.35;cursor:default}button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}#status{min-height:18px}button:focus-visible{outline:2px solid #777;outline-offset:3px}@media(orientation:landscape) and (max-height:600px){body{padding:8px}main{width:100%;max-width:760px;grid-template-columns:minmax(0,1fr) minmax(150px,35%);gap:8px 20px;align-items:center}.board{grid-column:1;grid-row:1/5;width:min(100%,calc(100dvh - 20px));justify-self:center}header,.players,.turn,footer{grid-column:2}header h1{font-size:22px}.avatar{width:28px;height:28px}.name{max-width:85px}footer{gap:5px}button{padding:8px 12px}}
+</style></head><body><main><header><h1>五子棋</h1><small>15 × 15</small></header><div class="players"><div class="player"><div class="avatar" id="selfAvatar">我</div><div><div class="name" id="selfName">我</div><div class="color"><i class="dot"></i>黑棋</div></div></div><div class="player"><div class="avatar" id="roleAvatar">·</div><div><div class="name" id="roleName">请选择角色</div><div class="color"><i class="dot white"></i>白棋</div></div></div></div><div class="turn"><strong id="status" role="status">等待选择角色</strong><span id="count">00 手</span></div><div class="board"><canvas id="board" aria-label="十五路五子棋棋盘"></canvas></div><footer><button id="undo" disabled><svg viewBox="0 0 24 24"><path d="M9 6 3 12l6 6M3 12h11a6 6 0 0 1 0 12" transform="translate(0 -2)"/></svg>悔棋</button><button id="reset" disabled><svg viewBox="0 0 24 24"><path d="M20 8a8 8 0 1 0 0 8M20 3v5h-5"/></svg>重开</button></footer></main><script>
+const GRID=15,canvas=document.getElementById('board'),ctx=canvas.getContext('2d'),$=id=>document.getElementById(id);
+let SIZE=0,CELL=0,PAD=0,board,history=[],gameOver=false,aiThinking=false,aiTimer,ready=false,roleName='',gameId='',resultSent=false,winLine=null;
+function profile(id,name,avatar){$(id+'Name').textContent=name;const node=$(id+'Avatar');node.textContent=name.slice(0,1)||'·';if(typeof avatar==='string'&&/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(avatar)){const img=document.createElement('img');img.alt='';img.src=avatar;node.replaceChildren(img)}}
+function status(text){$('status').textContent=text;$('count').textContent=String(history.length).padStart(2,'0')+' 手';$('undo').disabled=!ready||gameOver||aiThinking||history.length<2;$('reset').disabled=!ready}
+function resize(){SIZE=Math.max(100,canvas.parentElement.clientWidth);CELL=SIZE/16;PAD=CELL;const dpr=Math.min(devicePixelRatio||1,3);canvas.width=Math.round(SIZE*dpr);canvas.height=Math.round(SIZE*dpr);ctx.setTransform(canvas.width/SIZE,0,0,canvas.height/SIZE,0,0);draw()}
+function draw(){if(!board||!SIZE)return;ctx.clearRect(0,0,SIZE,SIZE);ctx.strokeStyle='#bdbdbd';ctx.lineWidth=.65;for(let i=0;i<GRID;i++){ctx.beginPath();ctx.moveTo(PAD+i*CELL,PAD);ctx.lineTo(PAD+i*CELL,PAD+14*CELL);ctx.stroke();ctx.beginPath();ctx.moveTo(PAD,PAD+i*CELL);ctx.lineTo(PAD+14*CELL,PAD+i*CELL);ctx.stroke()}ctx.fillStyle='#999';for(const r of [3,7,11])for(const c of [3,7,11]){ctx.beginPath();ctx.arc(PAD+c*CELL,PAD+r*CELL,1.65,0,Math.PI*2);ctx.fill()}for(let r=0;r<GRID;r++)for(let c=0;c<GRID;c++)if(board[r][c]){ctx.beginPath();ctx.arc(PAD+c*CELL,PAD+r*CELL,CELL*.43,0,Math.PI*2);ctx.fillStyle=board[r][c]===1?'#202020':'#fff';ctx.fill();if(board[r][c]===2){ctx.strokeStyle='#aaa';ctx.lineWidth=.75;ctx.stroke()}}const last=history.at(-1);if(last){ctx.beginPath();ctx.arc(PAD+last.c*CELL,PAD+last.r*CELL,Math.max(1.4,CELL*.075),0,Math.PI*2);ctx.fillStyle=last.player===1?'#fff':'#777';ctx.fill()}if(winLine){ctx.beginPath();ctx.moveTo(PAD+winLine[0][1]*CELL,PAD+winLine[0][0]*CELL);ctx.lineTo(PAD+winLine[1][1]*CELL,PAD+winLine[1][0]*CELL);ctx.strokeStyle='#8d8d8d';ctx.lineWidth=2;ctx.stroke()}}
+function resetGame(){clearTimeout(aiTimer);board=Array.from({length:GRID},()=>Array(GRID).fill(0));history=[];gameOver=false;aiThinking=false;resultSent=false;winLine=null;gameId=crypto.randomUUID?.()||String(Date.now())+Math.random();status(ready?'轮到你落子':'等待选择角色');draw()}
+function finish(result,r,c,player){gameOver=true;aiThinking=false;if(result!=='draw')for(const [dr,dc] of [[0,1],[1,0],[1,1],[1,-1]]){let a=0,b=0;while(board[r-dr*(a+1)]?.[c-dc*(a+1)]===player)a++;while(board[r+dr*(b+1)]?.[c+dc*(b+1)]===player)b++;if(a+b>=4){winLine=[[r-dr*a,c-dc*a],[r+dr*b,c+dc*b]];break}}status(result==='draw'?'平局':result==='user'?'你赢了':roleName+' 赢了');draw();if(!resultSent){resultSent=true;parent.postMessage({type:'be-gomoku-result',gameId,result,moves:history.map(x=>({...x}))},location.origin)}}
+function doPlace(r,c,player){if(gameOver||board[r]?.[c]!==0)return;board[r][c]=player;history.push({r,c,player});if(checkWin(r,c,player)){finish(player===1?'user':'role',r,c,player);return}if(history.length===GRID*GRID){finish('draw');return}draw()}
+function aiMove(){if(!ready||gameOver||!aiThinking)return;let best=-Infinity,br=-1,bc=-1;for(let r=0;r<GRID;r++)for(let c=0;c<GRID;c++){if(board[r][c]||!hasNeighbor(r,c))continue;const attack=score(r,c,2),defend=score(r,c,1),value=attack*1.1+defend+(14-Math.abs(r-7)-Math.abs(c-7))*.01;if(value>best){best=value;br=r;bc=c}}if(br<0){for(let r=0;r<GRID&&br<0;r++)for(let c=0;c<GRID;c++)if(!board[r][c]){br=r;bc=c;break}}if(br>=0)doPlace(br,bc,2);aiThinking=false;if(!gameOver)status('轮到你落子')}
+canvas.addEventListener('pointerup',e=>{if(!ready||gameOver||aiThinking)return;const rect=canvas.getBoundingClientRect(),r=Math.round(((e.clientY-rect.top)*SIZE/rect.height-PAD)/CELL),c=Math.round(((e.clientX-rect.left)*SIZE/rect.width-PAD)/CELL);if(r<0||r>=GRID||c<0||c>=GRID||board[r][c])return;doPlace(r,c,1);if(!gameOver){aiThinking=true;status(roleName+' 正在落子');aiTimer=setTimeout(aiMove,180)}});
+$('undo').onclick=()=>{if(!ready||gameOver||aiThinking||history.length<2)return;for(let i=0;i<2;i++){const x=history.pop();board[x.r][x.c]=0}status('轮到你落子');draw()};$('reset').onclick=resetGame;
+addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='be-gomoku-init'||ready)return;const x=e.data;if(!x.role?.name)return;roleName=String(x.role.name).slice(0,60);profile('self',String(x.self?.name||'我').slice(0,60),x.self?.avatar);profile('role',roleName,x.role.avatar);ready=true;resetGame();resize()});
+addEventListener('resize',resize);resetGame();resize();
 function score(r, c, player) {
   let total = 0;
   const dirs = [[0,1],[1,0],[1,1],[1,-1]];
@@ -245,24 +40,6 @@ function score(r, c, player) {
   return total;
 }
 
-function aiMove() {
-  let best = -1, br = -1, bc = -1;
-  const center = Math.floor(GRID/2);
-  if (history.length === 0) { doPlace(center, center, 2); aiThinking=false; return; }
-  for (let r=0;r<GRID;r++) for (let c=0;c<GRID;c++) {
-    if (board[r][c]) continue;
-    if (!hasNeighbor(r,c)) continue;
-    const attack = score(r,c,2);
-    const defend = score(r,c,1);
-    const v = attack*1.1 + defend;
-    if (v > best) { best=v; br=r; bc=c; }
-  }
-  if (br===-1) { aiThinking=false; return; }
-  doPlace(br, bc, 2);
-  aiThinking = false;
-  if (!gameOver) document.getElementById('status').textContent = '轮到您了';
-}
-
 function hasNeighbor(r, c) {
   for (let dr=-2;dr<=2;dr++) for (let dc=-2;dc<=2;dc++) {
     if (!dr&&!dc) continue;
@@ -283,30 +60,5 @@ function checkWin(r, c, player) {
   return false;
 }
 
-function undoMove() {
-  if (gameOver || aiThinking) return;
-  if (mode==='ai') {
-    if (history.length<2) return;
-    const m2=history.pop(); board[m2.r][m2.c]=0;
-    const m1=history.pop(); board[m1.r][m1.c]=0;
-    current=1;
-    document.getElementById('status').textContent='轮到您了';
-  } else {
-    if (!history.length) return;
-    const last=history.pop(); board[last.r][last.c]=0;
-    current=last.player;
-    document.getElementById('status').textContent=current===1?'黑方落子':'白方落子';
-  }
-  draw();
-}
 
-function resetGame() { initBoard(); }
-
-canvas.addEventListener('touchend', placeStone, {passive:false});
-canvas.addEventListener('click', placeStone);
-window.addEventListener('resize', resize);
-resize();
-initBoard();
-</script>
-</body>
-</html>
+</script></body></html>
