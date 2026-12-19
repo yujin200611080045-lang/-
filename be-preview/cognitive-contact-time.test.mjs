@@ -39,3 +39,31 @@ test('contact rhythm learns completed intervals across days and excludes current
  assert.deepEqual(roleClock({history,when}).contactRhythm,rhythm);
  assert.match(roleClockInstruction(roleClock({history,when})),/不是回复期限或情绪阈值/);
 });
+
+test('interval affect keeps old experience separate from time-only value',async()=>{
+ const {intervalAffectTrace}=await import('./cognitive-core.mjs');
+ const previous=[{label:'期待',value:80,eventId:'old',reason:'约好见面'}],current=[{label:'期待',value:20}];
+ assert.deepEqual(intervalAffectTrace(previous,current,new Map([['old',{}]])),[{label:'期待',before:80,timeOnlyValue:20,basis:'约好见面',sourceEventId:'old',provenance:'time-projection-not-observed-experience'}]);
+ assert.equal(previous[0].value,80);
+});
+test('personal life projection marks elapsed activity and plan timing without completing either',()=>{
+ const scope={roleId:'r',maskId:'m',branchId:'b'},time='2026-12-19T08:00:00Z',later='2026-12-19T12:00:00Z';
+ let h=core.enable(null,scope,true);
+ h=core.commit(h,scope,{id:'life',source:'chat',time,chatIndex:1,replyId:'a',messageIds:['u','a'],observed:[{actor:'mask',text:'早呀',messageId:'u'},{actor:'role',text:'我在吃早餐',messageId:'a'}],audit:{parse:'ok'}},{event_update:{importance:20},life_update:{activity:{action:'start',name:'早餐',expectedMinutes:30},plans:[{action:'create',text:'读书',dueInMinutes:60}]}});
+ const clock=roleClock({when:later,history:[t('assistant',time),t('user',later)]});
+ const p=core.prepare(h,scope,'下午好',later,undefined,{liveReply:true,clock});
+ assert.equal(p.context.personalLife.activity.minutesPastExpectedEnd,210);
+ assert.equal(p.context.personalLife.activity.status,'active');
+ assert.equal(p.context.personalLife.plans[0].minutesUntilDue,-180);
+ assert.equal(p.context.personalLife.plans[0].status,'planned');
+});
+test('future expectation is tied to observed quotation and reaching time does not resolve event',()=>{
+ const scope={roleId:'r',maskId:'m',branchId:'b'},time='2026-12-19T08:00:00Z',later='2026-12-19T12:00:00Z';
+ let h=core.enable(null,scope,true);
+ const make=(id,quote)=>core.commit(h,scope,{id,source:'chat',time,chatIndex:1,replyId:'a',messageIds:['u','a'],observed:[{actor:'mask',text:'两小时后见',messageId:'u'},{actor:'role',text:'好',messageId:'a'}],audit:{parse:'ok'}},{appraisal:'约好见面',event_update:{importance:70,closed:false,anticipation:{dueInMinutes:120,actor:'mask',quote}}});
+ const clock=roleClock({when:later,history:[t('assistant',time),t('user',later)]});
+ const p=core.prepare(make('valid','两小时后见'),scope,'你好',later,undefined,{liveReply:true,clock});
+ assert.equal(p.context.unresolved[0].anticipation.minutesUntilExpected,-120);
+ assert.equal(p.context.unresolved[0].anticipation.timing,'time-reached-outcome-unknown');
+ assert.equal(core.prepare(make('invalid','虚构引文'),scope,'你好',later,undefined,{liveReply:true,clock}).context.unresolved[0].anticipation,undefined);
+});
