@@ -31,3 +31,14 @@ test('unresolved commitment retains original observations and body state has ela
  assert.equal(p.context.personalLife.body.elapsedMinutes,60);
  assert.match(core.replyPrompt(p,{}).instruction,/道歉、解释、重新安排不等于原约定已经兑现/);
 });
+
+test('coping retrieval uses current affect as a bounded self cue, not a fixed personality type',async()=>{
+ const {affectSelfRecallCue,affectRegulationRule}=await import('./cognitive-core.mjs');
+ const rows=[{label:'失落',value:50,baseline:0,reason:'期待落空',eventId:'e'},{label:'平静',value:50,baseline:50,reason:'无关资料'}];
+ const cue=affectSelfRecallCue(rows,new Map([['e',{source:'chat',understanding:'原定见面没有发生'}]]));
+ assert.match(cue,/期待落空/);assert.match(cue,/原定见面没有发生/);assert.doesNotMatch(cue,/无关资料/);
+ assert.equal(affectSelfRecallCue([{label:'失落',value:2,baseline:0}]),'');
+ const scope={roleId:'r',maskId:'m',branchId:'b'},h=core.enable(null,scope,true);
+ const p=core.prepare(h,scope,'今天怎么办','2026-12-19T08:00:00Z',undefined,{liveReply:true});
+ assert.ok(core.replyPrompt(p,{}).instruction.includes(affectRegulationRule));
+});
