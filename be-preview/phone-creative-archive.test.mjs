@@ -76,3 +76,10 @@ test('narrative archive derives addresses and rejects impossible occupancy or di
  const leak=narrative();leak.scenes[0].body+=' 02-BK-A-B';assert.throws(()=>validateNarrativeArchive(leak),/完整文件名/);
  const single=narrative();single.scenes[2].requires=['a'];single.scenes[2].evidence=[{from:'a',quote:'明天去书店'}];assert.throws(()=>validateNarrativeArchive(single),/交叉推理/);
 });
+
+test('narrative hint omissions and malformed counts no longer reject valid scenes',()=>{
+ const n=narrative();delete n.scenes[2].hints;n.scenes[3].hints=['留意约定'];n.scenes[4].hints=['a','b','c','d'];n.scenes[5].hints='留意人物';
+ const v=validateNarrativeArchive(n);assert.equal(v.records[2].hints.length,2);assert.equal(v.records[3].hints.length,2);assert.equal(v.records[4].hints.length,3);assert.equal(v.records[5].hints.length,2);
+ assert.ok(parseCreativeWork(JSON.stringify({title:'约定',archive:n})).html);
+ n.scenes[2].evidence=[];assert.throws(()=>validateNarrativeArchive(n),/推理依据/);
+});
