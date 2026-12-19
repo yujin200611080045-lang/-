@@ -255,9 +255,19 @@ export function roleClock({when,roleZone,deviceZone=deviceRoleZone(),history=[],
   lastCompletedMessage:point(last),lastRoleReply:point(lastRole),currentInputFirst:point(firstQueued),currentInputLast:point(lastQueued),
   recentTimeline:recent.reverse().map(r=>point(r))};
 }
+// Derive contact intervals from recorded message instants, not generation latency or timezone differences.
+// This is a read-only projection, not a claim that either person was waiting.
+export function contactInterval(clock){
+ if(!clock?.currentInputFirst||!clock?.lastRoleReply)return null;
+ const first=Date.parse(clock.currentInputFirst.instant),last=Date.parse(clock.lastRoleReply.instant),now=Date.parse(clock.instant),end=Date.parse(clock.currentInputLast?.instant??clock.currentInputFirst.instant);
+ if(![first,last,now,end].every(Number.isFinite)||last>first||first>end||end>now)return null;
+ const mins=(a,b)=>Math.floor((a-b)/60000);
+ return {sinceRoleReplyMinutes:mins(first,last),inputBatchMinutes:mins(end,first),sinceLatestInputMinutes:mins(now,end),crossedRoleCalendarDay:clock.currentInputFirst.roleLocal?.date!==clock.lastRoleReply.roleLocal?.date,meaning:'observed-message-interval-only'};
+}
+export const contactTimeRule='消息间隔不是等待时长。contactInterval.sinceRoleReplyMinutes 是上一条角色消息到本批第一条用户消息的实际间隔；inputBatchMinutes 是本批用户输入跨度，sinceLatestInputMinutes 是最后一条用户消息到当前请求的时间，后两者不能当作用户迟迟不回。结合上一轮实际话题、心声、未完成约定、双方已经了解的联系习惯和自身生活，判断这段间隔对自己有没有意义；此前没有期待回复，就不默认等待、冷落或关系受损。曾经期待回复也不表示整段时间都在等，期间可以继续工作、休息或其他自己的生活。时间越过约定节点时核对实际结果，而非自动判断失约。睡觉、忙碌等原因只有已知依据才当作事实。自然更新当前处境、情绪或计划，不强制提到时长，不套用久别重逢或质问话术；有意义才体现，不在每轮重复感叹同一段间隔。';
 export function roleClockInstruction(clock){
  if(!clock)return '';
- return '\n\n【客观时间 · 同一真实时刻的时钟】\n'+JSON.stringify(clock)+'\n角色自身的今天、早晚、作息以 roleLocal 为准；playerDeviceLocal 仅是玩家设备显示时区，不证明玩家所在地。时钟设置可以不同，不表示双方分处两地；时差不等于经过时长。lastCompletedMessage 是本批输入之前的最后消息，currentInputFirst/Last 是实际发送时间；elapsedMinutes 按绝对时间计算。历史记录按其发生时刻理解，historical 表示历史重算且未保存原快照时使用当前配置回算，不冒充历史实际时区。自然使用时间，时钟与经过时长供本人按 N2 理解当前处境；时钟本身不证明某件事已完成，也不证明对方做过什么。';
+ return '\n\n【客观时间 · 同一真实时刻的时钟】\n'+JSON.stringify(clock)+'\n'+(contactInterval(clock)?'【实际消息间隔】'+JSON.stringify(contactInterval(clock))+'\n'+contactTimeRule+'\n':'')+'角色自身的今天、早晚、作息以 roleLocal 为准；playerDeviceLocal 仅是玩家设备显示时区，不证明玩家所在地。时钟设置可以不同，不表示双方分处两地；时差不等于经过时长。lastCompletedMessage 是本批输入之前的最后消息，currentInputFirst/Last 是实际发送时间；elapsedMinutes 按绝对时间计算。历史记录按其发生时刻理解，historical 表示历史重算且未保存原快照时使用当前配置回算，不冒充历史实际时区。自然使用时间，时钟与经过时长供本人按 N2 理解当前处境；时钟本身不证明某件事已完成，也不证明对方做过什么。';
 }
 export const TimeEngine={
  at(state,when,emotionHalfLife=0){
@@ -1368,7 +1378,7 @@ export const CognitiveCore={
   if(!materials?.liveReply)context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
   else context.liveReply=true;
   if(materials?.appAccess){finalizeLiveCognitionBudget(context);delete context.liveReply;return {context};}
-  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nphoneSocial 是角色手机内已经保存的第三方虚构消息与亲历交流，按角色自身经历理解，不是玩家看过或说过的内容，不推断玩家知道这些。roleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
+  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nphoneSocial 是角色手机内已经保存的第三方虚构消息与亲历交流，按角色自身经历理解，不是玩家看过或说过的内容，不推断玩家知道这些。roleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
   const branch=StateStore.read(hub,scope),context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
