@@ -7517,7 +7517,7 @@ window.__beStartOffstage=accountId=>{
   return JSON.stringify([c.prompt,m.prompt,historyFor(c,m).at(-1)?.id,b.events.findLast(e=>live.has(e.id)&&e.source!=='reflection')?.id,scope.branchId,core.roleSchedule(db.cognitiveHub,scope)?.id,c.promptLayout,languageOriginal(c),db.sharedWorldBook??[],c.worldBook??[]]);
  };
  beOffstageRuntime=window.__beOffstage.createOffstage({
-  accountId,pairs:beOffstagePairs,validate,nextDirectorAt:p=>{const future=beDirectorRecords(p).filter(r=>r.status==='pending'&&Date.parse(r.dueAt)>Date.now()).map(r=>Date.parse(r.dueAt));const c=db.cards.find(x=>x.id===p.cid),boundary=window.__beRoleSchedule.nextScheduleAt(beRoleScheduleRead(p),new Date().toISOString(),beRoleScheduleZone(c));if(Number.isFinite(boundary))future.push(boundary);return future.length?Math.min(...future):null},
+  accountId,pairs:beOffstagePairs,validate,nextDirectorAt:p=>{const future=beDirectorRecords(p).filter(r=>r.status==='pending'&&Date.parse(r.dueAt)>Date.now()).map(r=>Date.parse(r.dueAt));return future.length?Math.min(...future):null},nextImportantAt:p=>{const c=db.cards.find(x=>x.id===p.cid);return window.__beRoleSchedule.nextScheduleAt(beRoleScheduleRead(p),new Date().toISOString(),beRoleScheduleZone(c),{offstage:true})},
   ready:()=>window.__beModelBackgroundReady?.(true,true)!==false&&(!document.hidden||window.__beRoleMessages?.backgroundActive()),
   prepare:async(p,signal)=>{
    if(busy(p))return null;
@@ -7528,7 +7528,7 @@ window.__beStartOffstage=accountId=>{
    const directorFingerprint=JSON.stringify(directorRows),life=core.view(db.cognitiveHub,scope).state.personalLife??{},query=[director?.text,'角色独自生活 日常 情感 外部社交 学习工作 创作 内在感受 突发事件 已发生的经历 未完成的安排',life.activity?.name,...(life.plans??[]).filter(p=>p.status==='planned').map(p=>p.text)].filter(Boolean).join(' ');
    const clock=beRoleClock(c,now,history),context=core.prepareApp(db.cognitiveHub,scope,query,now.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock})?.context;
    if(!context)return null;
-   const roleSchedule=window.__beRoleSchedule.scheduleContext(beRoleScheduleRead(p),now.toISOString(),beRoleScheduleZone(c)),previous=beOffstageArticles(p).slice(0,6).map(({title,summary,thread,time,tags,kind})=>({title,summary,thread,time,tags,kind}));
+   const roleSchedule=window.__beRoleSchedule.scheduleContext(beRoleScheduleRead(p),now.toISOString(),beRoleScheduleZone(c)),chapterHistory=beOffstageArticles(p),previous=chapterHistory.slice(0,6).map(({title,summary,thread,time,tags,kind})=>({title,summary,thread,time,tags,kind}));
    const worldQuery=[director?.text,life.activity?.name,...(life.plans??[]).filter(r=>r.status==='planned').map(r=>r.text),...roleSchedule.today.map(r=>[r.title,r.location,r.note].filter(Boolean).join(' ')),...beHistoryBeforePending(history).slice(-4).map(chatMessageModelContent),...previous.slice(0,3).map(r=>r.title+' '+r.summary+' '+r.thread)].filter(Boolean).join('\n');
    const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),worldQuery,{raw:true});
    const identity=core.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after,purpose:'offstage'});
@@ -7536,7 +7536,7 @@ window.__beStartOffstage=accountId=>{
    const messages=window.__beOffstage.offstageMessages({
     roleName:c.name,instant:now.toISOString(),
     peer:publicChatIdentity(c,m),clock:timeContext(c,m,now,history,clock),
-    roleSchedule,personalLife:{...context.personalLife,social:life.social},socialNetwork:core.phoneSocialGraph(db.cognitiveHub,scope,c.prompt,m.name),relationship:core.relationshipSummary(core.view(db.cognitiveHub,scope).state),memories:(context.memory??[]).slice(0,8),
+    roleSchedule,personalLife:context.personalLife,socialHistory:life.social,chapterHistory,socialNetwork:context.socialNetwork,fullSocialGraph:core.phoneSocialGraph(db.cognitiveHub,scope,c.prompt,m.name),relationship:core.relationshipSummary(core.view(db.cognitiveHub,scope).state),memories:(context.memory??[]).slice(0,8),
     cognition:core.roleCognitionContext(context,['personalLife','socialNetwork','relationships','memory','phoneSocial']),
     director:director?{id:director.id,mode:director.mode,text:director.text,dueAt:director.dueAt,anchor:director.anchor?beOffstageArticles(p).filter(a=>a.id===director.anchor).map(({title,summary,thread})=>({title,summary,thread}))[0]:undefined}:undefined,
     previous
