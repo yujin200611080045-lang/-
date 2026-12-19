@@ -55,7 +55,7 @@ export function parseCreativeWork(raw){
  let x;try{x=JSON.parse(String(raw).trim().replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/,''))}catch{throw Error('作品格式不是合法 JSON')}
  if(x?.action==='decline')return null;
  if(!x||typeof x.title!=='string'||!x.title.trim())throw Error('作品缺少标题');
- if(x.archive!=null)x.html=compileArchive(x.archive);
+ if(x.archive!=null){if(x.archive.version!==2)throw Error('新档案作品必须使用叙事推理引擎 version 2');x.html=compileArchive(x.archive);}
  if(typeof x.html!=='string'||!x.html.trim()||x.html.length>MAX_WORK)throw Error('作品缺少 HTML 或超出长度限制');
  const issues=creativeSourceIssues(x.html);if(issues.length)throw Error('作品检查：'+issues.join('；'));
  const creative=creativeIdentity(x.creative);
