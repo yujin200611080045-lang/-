@@ -235,6 +235,23 @@ export function localRoleTime(instant,zone){
  const h=Number(hour),period=h<5?'凌晨':h<9?'清晨':h<12?'上午':h<14?'中午':h<18?'下午':h<22?'晚上':'深夜';
  return {zone:z,date:year+'-'+month+'-'+day,weekday,time:hour+':'+minute,offset:'UTC'+sign+pad(Math.floor(abs/60))+':'+pad(abs%60),period};
 }
+// Bounded, pair-local history statistic. Exclude the currently queued user batch,
+// hidden/silent/system rows, malformed times, and nonmonotonic intervals.
+export function contactRhythm(history=[],when){
+ const now=Date.parse(when);if(!Number.isFinite(now))return null;
+ const rows=history.slice(-600),valid=[];
+ for(const r of rows){const at=Date.parse(r?.time);if(!['user','assistant'].includes(r?.role)||r.chatHidden||r.action==='silent'||!Number.isFinite(at)||at>now)continue;valid.push({role:r.role,at});}
+ while(valid.at(-1)?.role==='user')valid.pop();
+ const samples=[];
+ for(let i=valid.length-2;i>=0&&samples.length<48;i--){
+  const a=valid[i],b=valid[i+1];if(a.role!=='assistant'||b.role!=='user'||b.at<a.at||now-b.at>30*86400000)continue;
+  samples.push({minutes:Math.floor((b.at-a.at)/60000),day:new Date(b.at).toISOString().slice(0,10)});
+ }
+ const days=new Set(samples.map(s=>s.day)).size;
+ if(samples.length<8||days<3)return null;
+ const sorted=samples.map(s=>s.minutes).sort((a,b)=>a-b),quantile=p=>sorted[Math.floor((sorted.length-1)*p)];
+ return {sampleCount:sorted.length,observedUtcDays:days,medianMinutes:quantile(.5),upperQuartileMinutes:quantile(.75),longGapMinutes:quantile(.9),meaning:'recent-observed-contact-pattern-not-reply-obligation'};
+}
 export function roleClock({when,roleZone,deviceZone=deviceRoleZone(),history=[],historical=false}={}){
  const now=new Date(when);if(when==null||!Number.isFinite(now.getTime()))return null;
  const device=validRoleZone(deviceZone)||'UTC',configured=validRoleZone(roleZone),zone=configured||device;
@@ -250,10 +267,10 @@ export function roleClock({when,roleZone,deviceZone=deviceRoleZone(),history=[],
   if(last&&lastRole&&recent.length===6)break;
  }
  const point=r=>r?{actor:r.role==='assistant'?'role':'player',instant:new Date(r.time).toISOString(),roleLocal:localRoleTime(r.time,zone),elapsedMinutes:Math.floor((now.getTime()-Date.parse(r.time))/60000)}:null;
- const roleLocal=localRoleTime(now,zone),deviceLocal=localRoleTime(now,device);
+ const roleLocal=localRoleTime(now,zone),deviceLocal=localRoleTime(now,device),rhythm=contactRhythm(history,now.toISOString());
  return {policy:1,instant:now.toISOString(),roleLocal,playerDeviceLocal:deviceLocal,roleZoneMode:configured?'fixed':roleZone?'invalid-fallback':'follow-device',differentCalendarDay:roleLocal.date!==deviceLocal.date,historical:!!historical,
   lastCompletedMessage:point(last),lastRoleReply:point(lastRole),currentInputFirst:point(firstQueued),currentInputLast:point(lastQueued),
-  recentTimeline:recent.reverse().map(r=>point(r))};
+  recentTimeline:recent.reverse().map(r=>point(r)),...(rhythm?{contactRhythm:rhythm}:{})};
 }
 // Derive contact intervals from recorded message instants, not generation latency or timezone differences.
 // This is a read-only projection, not a claim that either person was waiting.
@@ -264,7 +281,7 @@ export function contactInterval(clock){
  const mins=(a,b)=>Math.floor((a-b)/60000);
  return {sinceRoleReplyMinutes:mins(first,last),inputBatchMinutes:mins(end,first),sinceLatestInputMinutes:mins(now,end),crossedRoleCalendarDay:clock.currentInputFirst.roleLocal?.date!==clock.lastRoleReply.roleLocal?.date,meaning:'observed-message-interval-only'};
 }
-export const contactTimeRule='消息间隔不是等待时长。contactInterval.sinceRoleReplyMinutes 是上一条角色消息到本批第一条用户消息的实际间隔；inputBatchMinutes 是本批用户输入跨度，sinceLatestInputMinutes 是最后一条用户消息到当前请求的时间，后两者不能当作用户迟迟不回。结合上一轮实际话题、心声、未完成约定、双方已经了解的联系习惯和自身生活，判断这段间隔对自己有没有意义；此前没有期待回复，就不默认等待、冷落或关系受损。曾经期待回复也不表示整段时间都在等，期间可以继续工作、休息或其他自己的生活。时间越过约定节点时核对实际结果，而非自动判断失约。睡觉、忙碌等原因只有已知依据才当作事实。自然更新当前处境、情绪或计划，不强制提到时长，不套用久别重逢或质问话术；有意义才体现，不在每轮重复感叹同一段间隔。';
+export const contactTimeRule='消息间隔不是等待时长。contactInterval.sinceRoleReplyMinutes 是上一条角色消息到本批第一条用户消息的实际间隔；inputBatchMinutes 是本批用户输入跨度，sinceLatestInputMinutes 是最后一条用户消息到当前请求的时间，后两者不能当作用户迟迟不回。结合上一轮实际话题、心声、未完成约定、双方已经了解的联系习惯和自身生活，判断这段间隔对自己有没有意义；此前没有期待回复，就不默认等待、冷落或关系受损。 contactRhythm 仅统计这段关系近期已完成的实际联系间隔，样本数和覆盖日期有限；medianMinutes、upperQuartileMinutes、longGapMinutes 是历史分布，不是回复期限或情绪阈值。当前间隔明显不同于过去时，可以结合具体情境留意，但不据此断定对方异常、故意冷落或一贯如此；没有足够样本就不推断习惯。曾经期待回复也不表示整段时间都在等，期间可以继续工作、休息或其他自己的生活。时间越过约定节点时核对实际结果，而非自动判断失约。睡觉、忙碌等原因只有已知依据才当作事实。自然更新当前处境、情绪或计划，不强制提到时长，不套用久别重逢或质问话术；有意义才体现，不在每轮重复感叹同一段间隔。';
 export function roleClockInstruction(clock){
  if(!clock)return '';
  return '\n\n【客观时间 · 同一真实时刻的时钟】\n'+JSON.stringify(clock)+'\n'+(contactInterval(clock)?'【实际消息间隔】'+JSON.stringify(contactInterval(clock))+'\n'+contactTimeRule+'\n':'')+'角色自身的今天、早晚、作息以 roleLocal 为准；playerDeviceLocal 仅是玩家设备显示时区，不证明玩家所在地。时钟设置可以不同，不表示双方分处两地；时差不等于经过时长。lastCompletedMessage 是本批输入之前的最后消息，currentInputFirst/Last 是实际发送时间；elapsedMinutes 按绝对时间计算。历史记录按其发生时刻理解，historical 表示历史重算且未保存原快照时使用当前配置回算，不冒充历史实际时区。自然使用时间，时钟与经过时长供本人按 N2 理解当前处境；时钟本身不证明某件事已完成，也不证明对方做过什么。';
