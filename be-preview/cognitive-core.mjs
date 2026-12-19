@@ -489,6 +489,12 @@ export function roleCognitionCue(query,continuity,recall){
  const excerpt=anchor?text(memoryCard(anchor).text,160):'';
  return [text(continuity,400),excerpt].filter(Boolean).join('\n');
 }
+// Affect is a retrieval cue for the role's own coping experience, never evidence about another person.
+export function affectSelfRecallCue(rows=[],events=new Map()){
+ const active=activeAffect(rows,3).filter(r=>Math.abs(r.value-(r.baseline??0))>=15);
+ return active.map(r=>{const e=events.get(r.id);const basis=e&&admissibleOfflineEvidence(e)?text(e.understanding,100):'';return [r.label,text(r.basis,100),basis].filter(Boolean).join(' ')}).join('\n').slice(0,360);
+}
+export const affectRegulationRule='【自身的情绪调节】在相关时参考人格、价值观、自我认识、已有行为习惯及过往反思，判断这件事触及本人的什么期待、需要或原则，以及本人通常如何处理这种体验；既有习惯只是经验，不是必须重复的行为。区分内心变化、外在表达和为照顾他人而暂时搁置的自身需求。角色可以自行调整注意、重新理解事件、表达感受、采取实际行动、休息或暂时不处理；也可以自然恢复。具体方式由人物和处境决定，不套用心理学标签，不为体现主体性而故意制造冲突，不把用户满意作为调节成功的标准。不要求展示分析步骤或解释情绪调节过程。';
 export function selectRoleRecords(rows,query,max,contextQuery='',baseline=0){
  const fixed=rows.slice(0,baseline),rest=rows.slice(baseline);
  return [...fixed,...new Set([...relevant(rest,query,max,contextQuery),...(baseline?rest:rest.slice().reverse())])].slice(0,max).map(compact);
@@ -531,6 +537,7 @@ export const CognitiveContextBuilder={
   const budget=budgetProfile?.policy===1&&budgetProfiles[budgetProfile.tier]?{policy:1,tier:budgetProfile.tier,...budgetProfiles[budgetProfile.tier]}:contextBudget(query,situations);
   const recalled=directMemory(ranked,budget.directMemory,{includePinned:liveReply});
   const roleCue=liveReply?roleCognitionCue(query,cue,recalled):'';
+  const selfCue=liveReply?[roleCue,affectSelfRecallCue(current.emotion,events)].filter(Boolean).join('\n').slice(0,760):roleCue;
   // Reuse the existing evidence-linked retrieval, not the retired planning request.
   // Only shared provenance or repeated co-recall is eligible; topical overlap alone
   // is too weak. At most one supplemental memory, removed first under pressure.
@@ -556,14 +563,14 @@ export const CognitiveContextBuilder={
     ...(Object.keys(life).length?{personalLife:life}:{}),
    recentSituations:situations,
    explicitSignals:(state.explicitSignals??[]).slice(-6).reverse(),
-   selfReviews:recallReviews(state.selfReviews??[],query,roleCue,liveReply),
+   selfReviews:recallReviews(state.selfReviews??[],query,selfCue,liveReply),
    otherProfile:recallOtherProfile(state.otherProfile??[],query,5,roleCue,{liveReply}),
    behaviorFeedback:recallBehaviorFeedback(state.behaviorFeedback??[],query,roleCue,liveReply),
-   behaviorHabits:recallBehaviorHabits(state.behaviorHabits??[],query,3,roleCue),
-   personality:{core:liveReply?selectRoleRecords(state.personality,query,4,roleCue,2):state.personality.slice(0,4).map(compact),habits:liveReply?selectRoleRecords(state.habits,query,3,roleCue,1):state.habits.slice(0,3).map(compact),original:text(persona,660)},
+   behaviorHabits:recallBehaviorHabits(state.behaviorHabits??[],query,3,selfCue),
+   personality:{core:liveReply?selectRoleRecords(state.personality,query,4,selfCue,2):state.personality.slice(0,4).map(compact),habits:liveReply?selectRoleRecords(state.habits,query,3,selfCue,1):state.habits.slice(0,3).map(compact),original:text(persona,660)},
    emotion:liveReply?activeAffect(current.emotion):recent(current.emotion,4),mood:liveReply?activeAffect(state.mood):recent(state.mood,4),
    relationships:{confirmedSetting:text(relationship,660),...(initialSetting?{initialSetting}:{}),...(state.relationshipSnapshot?{current:{feeling:state.relationshipSnapshot.feeling,perceivedStage:state.relationshipSnapshot.perceivedStage,confirmedIdentity:currentIdentity?.stage,identitySource:currentIdentity?.origin,development:developmentContext(state.relationshipSnapshot.development)}}:{}),profile:liveReply?selectRoleRecords(state.relationshipProfile,query,4,roleCue):recent(state.relationshipProfile,4),axes:recent(state.relationships,4)},
-   motivation:motivationContext(current.motivation,state.motivationIntentions),self:recallSelfUnderstanding(state,query,3,roleCue),
+   motivation:motivationContext(current.motivation,state.motivationIntentions),self:recallSelfUnderstanding(state,query,3,selfCue),
    memory:[...recalled.map(r=>memoryCard(r,{summaryChars:liveReply?600:180})),...(linkedCard?[linkedCard]:[])],unresolved:pending.reverse(),
    beliefs:liveReply?recallLiveBeliefs(availableBeliefs,query,roleCue):[...new Map([...relevant(availableBeliefs,query,4,roleCue),...availableBeliefs.slice(-2).reverse()].map(row=>[row.id,row])).values()].slice(0,5).map(row=>({id:row.id,text:row.text,scope:row.scope,confidence:row.confidence,basis:row.evidence.at(-1)?.basis,status:row.status,kind:row.kind,originLatentId:row.originLatentId})),
    subconscious:latentContext(current.subconscious),
@@ -1361,7 +1368,7 @@ export const CognitiveCore={
   if(!materials?.liveReply)context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
   else context.liveReply=true;
   if(materials?.appAccess){finalizeLiveCognitionBudget(context);delete context.liveReply;return {context};}
-  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nphoneSocial 是角色手机内已经保存的第三方虚构消息与亲历交流，按角色自身经历理解，不是玩家看过或说过的内容，不推断玩家知道这些。roleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
+  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nphoneSocial 是角色手机内已经保存的第三方虚构消息与亲历交流，按角色自身经历理解，不是玩家看过或说过的内容，不推断玩家知道这些。roleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
   const branch=StateStore.read(hub,scope),context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
