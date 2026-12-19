@@ -293,6 +293,15 @@ const compact=row=>({
  ...(row.kind?{kind:row.kind}:{}),basis:text(row.reason??row.basis,70),id:row.eventId??row.id,
 });
 const recent=(rows,count)=>rows.slice(-count).reverse().map(compact);
+// Live affect recall retains substantial ongoing feelings even when several new axes were appended.
+// No fixed valence dictionary or personality-independent emotion floor; time evolution remains authoritative.
+export function activeAffect(rows=[],count=6){
+ const valid=rows.filter(r=>Number.isFinite(r.value));
+ const ranked=valid.slice().reverse().sort((a,b)=>Math.abs(b.value-(b.baseline??0))-Math.abs(a.value-(a.baseline??0)));
+ const selected=[...new Set([...ranked.slice(0,Math.max(0,count-2)),...valid.slice(-2).reverse(),...ranked])].slice(0,count);
+ return selected.map(r=>({...compact(r),...(Number.isFinite(r.baseline)?{baseline:r.baseline}:{}),...(Number.isFinite(r.lastDelta)?{lastDelta:r.lastDelta}:{}),basis:text(r.reason??r.basis,180)}));
+}
+export const affectContinuityRule='【连续的主观体验】本轮不是从零开始。将最近经历、当时心声、时间演化后的 emotion/mood、动机及尚未完成的事情合起来理解，区分事件事实、对此的评价、仍在体验的感受和准备采取的行为。新的解释可以改变评价，但不等于弥补实际落空的期待、消除身体疲惫或完成未满足的需求；同情、理解、喜欢、失落等可以并存。对方的在意、道歉或自责不是自动和解的指令，安慰别人也不证明自己的情绪已经恢复。按角色自身的性格、经历、在意程度、真实经过的时间及发生的变化决定感受是否减弱、持续、增强或已经消失；若有依据自然快速恢复也可以。不要强制冲突、负面情绪、冷淡或索取补偿，也不强制把感受说出口。心声写实际此刻的体验，不为了表现深情反复用瞬间释怀、疲惫全消等转折抹平自身经历。不要把过去的心声当作当前事实，也不要为了符合数值硬造感受。认知增量以时间演化后的状态为起点；只有相应体验确实改变时才更新对应维度，不能用另一个维度的变化代替，也不重复累计旧事件。';
 // Relevant older self-understanding must not be displaced just because a new entry arrived.
 // Contested/resolved belief-derived self records are not available as settled knowledge.
 export function recallSelfUnderstanding(state,query,max=3,contextQuery=''){
@@ -551,7 +560,7 @@ export const CognitiveContextBuilder={
    behaviorFeedback:recallBehaviorFeedback(state.behaviorFeedback??[],query,roleCue,liveReply),
    behaviorHabits:recallBehaviorHabits(state.behaviorHabits??[],query,3,roleCue),
    personality:{core:liveReply?selectRoleRecords(state.personality,query,4,roleCue,2):state.personality.slice(0,4).map(compact),habits:liveReply?selectRoleRecords(state.habits,query,3,roleCue,1):state.habits.slice(0,3).map(compact),original:text(persona,660)},
-   emotion:recent(current.emotion,4),mood:recent(state.mood,4),
+   emotion:liveReply?activeAffect(current.emotion):recent(current.emotion,4),mood:liveReply?activeAffect(state.mood):recent(state.mood,4),
    relationships:{confirmedSetting:text(relationship,660),...(initialSetting?{initialSetting}:{}),...(state.relationshipSnapshot?{current:{feeling:state.relationshipSnapshot.feeling,perceivedStage:state.relationshipSnapshot.perceivedStage,confirmedIdentity:currentIdentity?.stage,identitySource:currentIdentity?.origin,development:developmentContext(state.relationshipSnapshot.development)}}:{}),profile:liveReply?selectRoleRecords(state.relationshipProfile,query,4,roleCue):recent(state.relationshipProfile,4),axes:recent(state.relationships,4)},
    motivation:motivationContext(current.motivation,state.motivationIntentions),self:recallSelfUnderstanding(state,query,3,roleCue),
    memory:[...recalled.map(r=>memoryCard(r,{summaryChars:liveReply?600:180})),...(linkedCard?[linkedCard]:[])],unresolved:pending.reverse(),
@@ -1159,7 +1168,7 @@ export function legacyRelationshipMaterial(person,enabled){
 export const CognitiveCore={
  finalizeReplyLayout,replyLayoutStats,naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,roleIdentityMaterial,
  validRoleZone,deviceRoleZone,localRoleTime,roleClock,roleClockInstruction,
- contextBudget,budgetChatHistory,skipAdvisoryForChat,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,subjectiveContinuityRule,
+ contextBudget,budgetChatHistory,skipAdvisoryForChat,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,subjectiveContinuityRule,affectContinuityRule,
  cognitiveReplyStyle,
  legacyRelationshipMaterial,
  recentBeforeInput,
@@ -1351,7 +1360,7 @@ export const CognitiveCore={
   if(!materials?.liveReply)context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
   else context.liveReply=true;
   if(materials?.appAccess){finalizeLiveCognitionBudget(context);delete context.liveReply;return {context};}
-  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nphoneSocial 是角色手机内已经保存的第三方虚构消息与亲历交流，按角色自身经历理解，不是玩家看过或说过的内容，不推断玩家知道这些。roleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
+  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nphoneSocial 是角色手机内已经保存的第三方虚构消息与亲历交流，按角色自身经历理解，不是玩家看过或说过的内容，不推断玩家知道这些。roleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
   const branch=StateStore.read(hub,scope),context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
