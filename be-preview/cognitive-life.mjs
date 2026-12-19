@@ -30,9 +30,9 @@ export function normalizeLifeUpdate(raw){
    if(!obj(r))return [];
    const action=r.action,id=str(r.id,120),name=str(r.name,48),context=str(r.context,100),encounter=str(r.encounter,360),impression=str(r.impression,200);
    if(!encounter)return [];
-   if(action==='meet'&&name&&context)return [{action,name,context,encounter,...(impression?{impression}:{})}];
-   if(action==='interact'&&id)return [{action,id,encounter,...(impression?{impression}:{})}];
-   if(action==='known-contact'&&id&&name&&context)return [{action,id,name,context,encounter,...(impression?{impression}:{})}];
+   if(action==='meet'&&name&&context)return [{action,name,context,encounter,...(impression?{impression}:{}),...(str(r.evidence,500)?{evidence:str(r.evidence,500)}:{})}];
+   if(action==='interact'&&id)return [{action,id,encounter,...(impression?{impression}:{}),...(str(r.evidence,500)?{evidence:str(r.evidence,500)}:{})}];
+   if(action==='known-contact'&&id&&name&&context)return [{action,id,name,context,encounter,...(impression?{impression}:{}),...(str(r.evidence,500)?{evidence:str(r.evidence,500)}:{})}];
    return [];
   });
   if(social.length)out.social=social;
@@ -103,7 +103,7 @@ export function evolveLifeSocial(previous,operations,source,time){
   }
   if(!person||Date.parse(time)<Date.parse(person.firstMetAt??person.firstRecordedAt))continue;
   const latest=Date.parse(time)>=Date.parse(person.lastMetAt);
-  encounters.push({id:encounterId,personId:person.id,time,sourceEventId:source,text:op.encounter,...(op.impression?{impression:op.impression}:{}),provenance:'role-fiction'});
+  encounters.push({id:encounterId,personId:person.id,time,sourceEventId:source,text:op.encounter,...(op.evidence?{evidence:op.evidence}:{}),...(op.impression?{impression:op.impression}:{}),provenance:'role-fiction'});
   if(latest)people[people.indexOf(person)]={...person,lastMetAt:time,...(op.impression?{impression:op.impression,impressionEventId:encounterId}:{})};
  }
  return people.length?{people,encounters}:previous;
@@ -125,7 +125,7 @@ export function lifeSocialContext(social,when,{full=false,query='',activity='',p
    if(!impressions.has(e.personId)||Date.parse(e.time)>=Date.parse(impressions.get(e.personId).time))impressions.set(e.personId,e);
   }
  }
- const people=social.people.filter(p=>Date.parse(p.firstMetAt??p.firstRecordedAt)<=now&&latest.has(p.id)).map(p=>({id:p.id,name:p.name,context:p.context,firstMetAt:p.firstMetAt,...(p.networkId?{networkId:p.networkId,firstRecordedAt:p.firstRecordedAt??p.firstMetAt}:{}),lastMetAt:latest.get(p.id).time,...(impressions.has(p.id)?{impression:impressions.get(p.id).impression,impressionHistory:(histories.get(p.id)??[]).slice().sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).slice(full?0:-4).map(e=>({text:e.impression,time:e.time,encounterId:e.id,sourceEventId:e.sourceEventId,encounter:e.text}))}:{}),provenance:'role-fiction'})).sort((a,b)=>Date.parse(b.lastMetAt)-Date.parse(a.lastMetAt));
+ const people=social.people.filter(p=>Date.parse(p.firstMetAt??p.firstRecordedAt)<=now&&latest.has(p.id)).map(p=>({id:p.id,name:p.name,context:p.context,firstMetAt:p.firstMetAt,...(p.networkId?{networkId:p.networkId,firstRecordedAt:p.firstRecordedAt??p.firstMetAt}:{}),lastMetAt:latest.get(p.id).time,...(p.socialReflections?.length?{socialReflections:p.socialReflections.filter(r=>Date.parse(r.time)<=now).slice(full?0:-3)}:{}),...(impressions.has(p.id)?{impression:impressions.get(p.id).impression,impressionHistory:(histories.get(p.id)??[]).slice().sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).slice(full?0:-4).map(e=>({text:e.impression,time:e.time,encounterId:e.id,sourceEventId:e.sourceEventId,encounter:e.text}))}:{}),provenance:'role-fiction'})).sort((a,b)=>Date.parse(b.lastMetAt)-Date.parse(a.lastMetAt));
  if(!people.length)return undefined;
  if(full)return {people,encounters};
  const q=recallText(query),active=recallText([activity,...plans].filter(Boolean).join(' ')),qt=recallTokens(q),at=recallTokens(active);
@@ -145,6 +145,41 @@ export function lifeSocialContext(social,when,{full=false,query='',activity='',p
  const recent=encounters.filter(e=>ids.has(e.personId)).slice().sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
  const recalled=[...new Map([...relevant,...recent].map(e=>[e.id,e])).values()].slice(0,6).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
  return {people:selected,encounters:recalled};
+}
+// Reflection is a separate subjective interpretation of saved encounters.
+// Never changes identity, first meeting, relationship labels or original impressions.
+export function socialReflectionMaterial(social,batch,when){
+ const cutoff=Date.parse(when),events=new Set(batch.map(e=>e.id)),people=social?.people??[];
+ const all=(social?.encounters??[]).filter(e=>Date.parse(e.time)<=cutoff),current=all.filter(e=>events.has(e.sourceEventId)&&e.evidence);
+ const ids=[...new Set(current.map(e=>e.personId))].slice(0,8);
+ return ids.flatMap(id=>{const p=people.find(x=>x.id===id);if(!p)return [];
+  const rows=all.filter(e=>e.personId===id).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+  const old=rows.filter(e=>!events.has(e.sourceEventId)),chosen=[...new Map([old[0],...old.slice(-3)].filter(Boolean).map(e=>[e.id,e])).values()];
+  const project=e=>({id:e.id,sourceEventId:e.sourceEventId,time:e.time,text:str(e.text,240),impression:str(e.impression,160),...(e.evidence?{evidence:str(e.evidence,500)}:{})});
+  return [{id,name:p.name,context:p.context,prior:(p.socialReflections??[]).filter(r=>Date.parse(r.time)<=cutoff).slice(-3),history:chosen.map(project),current:current.filter(e=>e.personId===id).slice(-3).map(project)}];
+ });
+}
+export function parseSocialReflections(raw,plan){
+ if(plan.reviewOnly||plan.otherOnly)return [];
+ const seen=new Set(),out=[];
+ for(const row of Array.isArray(raw)?raw.slice(0,8):[]){
+  const person=plan.socialReflection?.find(p=>p.id===row?.personId),kind=row?.kind,thought=str(row?.thought,300);
+  if(!person||seen.has(person.id)||!['support','extend','revise','uncertain'].includes(kind)||!thought)continue;
+  const proof=person.current.find(e=>e.id===row.encounterId&&e.evidence===row.quote&&e.evidence.length>=4);
+  if(!proof||!(plan.sourceEventIds??[]).includes(proof.sourceEventId))continue;
+  const prior=person.prior??[];
+  if(['support','revise'].includes(kind)&&(!row.priorId||!prior.some(p=>p.id===row.priorId)))continue;
+  seen.add(person.id);out.push({personId:person.id,kind,thought,encounterId:proof.id,sourceEventId:proof.sourceEventId,quote:proof.evidence,...(prior.some(p=>p.id===row.priorId)?{priorId:row.priorId}:{})});
+ }
+ return out;
+}
+export function evolveSocialReflections(life,event){
+ if(!event.socialReflections?.length||!life?.social)return life;
+ const {people,encounters}=life.social;
+ return {...life,social:{...life.social,people:people.map(p=>{
+  const history=p.socialReflections??[],rows=event.socialReflections.filter(r=>r.personId===p.id&&encounters.some(e=>e.id===r.encounterId&&e.personId===p.id&&e.evidence===r.quote)&&!history.some(h=>h.encounterId===r.encounterId));
+  return rows.length?{...p,socialReflections:[...history,...rows.map((r,i)=>({...r,id:event.id+':social-reflection:'+p.id+':'+i,time:event.time}))]}:p;
+ })}};
 }
 export function lifeContext(life,when,{full=false,query=''}={}){
  if(!life)return {};
