@@ -8,7 +8,7 @@
 #shell .normalchat[data-chat-theme="monochrome"] #status{font-size:10px;letter-spacing:.04em;color:#777!important;text-shadow:none!important;line-height:1.4}
 #shell .normalchat[data-chat-theme="monochrome"] .chatheading #status:not(:empty)::before{content:"";display:inline-block;vertical-align:middle;width:4px;height:4px;margin-right:5px;border-radius:50%;background:#999}
 #shell .normalchat[data-chat-theme="monochrome"] .chatRows{padding:20px 16px 8px}
-#shell .normalchat[data-chat-theme="monochrome"] .chatcluster{position:relative;flex-direction:column;align-items:flex-start;gap:19px;margin:0 0 24px;--mono-bubble:#eee;--mono-text:#222;--mono-bead:#bbb;--mono-envelope:#d8d8d8;--mono-fold:#e2e2e2}
+#shell .normalchat[data-chat-theme="monochrome"] .chatcluster{position:relative;flex-direction:column;align-items:flex-start;gap:19px;margin:0;--mono-bubble:#eee;--mono-text:#222;--mono-bead:#bbb;--mono-envelope:#d8d8d8;--mono-fold:#e2e2e2}
 #shell .normalchat[data-chat-theme="monochrome"] .chatcluster.self{align-items:flex-end;--mono-bubble:#252525;--mono-text:#fff;--mono-bead:#555;--mono-envelope:#444;--mono-fold:#555}
 #shell .normalchat[data-chat-theme="monochrome"] .chatcluster>:is(.avatar,.chatvoice-trigger){position:relative;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;margin:0;border:0;border-radius:50%;box-shadow:none;background:#ccc;color:#222;overflow:visible;flex:none}
 #shell .normalchat[data-chat-theme="monochrome"] .chatcluster .avatar{width:28px;height:28px;border:0;border-radius:50%;box-shadow:none;background:#ccc;color:#222}
@@ -43,10 +43,12 @@
 #shell dialog.beMonoGiftDialog .chatCrystalDetails .beMonoEnvelope{margin:auto}
 #shell .normalchat[data-chat-theme="monochrome"] [data-chat-message][aria-checked="true"]{outline:2px solid #888;outline-offset:2px}
 
-/* Adjacent messages from the same sender form one visual turn; stamps and sender changes start a new group. Keep individual message nodes and hit targets intact. */
+/* Group by adjacent sender, using only forward sibling selectors. A timestamp interrupts the group. No trailing margin on each message. */
+#shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster{margin:0}
+#shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster+.chatcluster{margin-top:24px}
+#shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.self+.chatcluster.self,
+#shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.other+.chatcluster.other{margin-top:4px}
 #shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.self+.chatcluster.self>:is(.avatar,.chatvoice-trigger),
 #shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.other+.chatcluster.other>:is(.avatar,.chatvoice-trigger){display:none}
 #shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.self+.chatcluster.self::before,
 #shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.other+.chatcluster.other::before{content:none}
-#shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.self:has(+.chatcluster.self),
-#shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.other:has(+.chatcluster.other){margin-bottom:4px}
