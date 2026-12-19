@@ -53,3 +53,18 @@ test('creative requests run separately and release task status on failure',async
 test('structured music compiles into a safe preview and real WAV and MIDI bytes',async()=>{const api=await import('./phone-creative.mjs');const work=api.parseCreativeWork(JSON.stringify({title:'夜曲',music:{tempo:100,tracks:[{name:'琴',instrument:'piano',notes:[{pitch:60,start:0,duration:1,velocity:.7},{pitch:64,start:1,duration:1,velocity:.7}]}],lyrics:'原创歌词'}}));assert.equal(work.media.kind,'music');assert.match(work.html,/100 BPM/);const wav=api.creativeExport(work,'wav'),mid=api.creativeExport(work,'mid');assert.equal(wav.name,'夜曲.wav');assert.equal(Buffer.from(wav.data.slice(0,4)).toString(),'RIFF');assert.equal(Buffer.from(wav.data.slice(8,12)).toString(),'WAVE');assert.ok(wav.data.slice(44).some(x=>x!==0));assert.equal(Buffer.from(mid.data.slice(0,4)).toString(),'MThd');assert.equal(api.creativeExport(work,'txt').data,'原创歌词');assert.throws(()=>api.normalizeMusic({tempo:1,tracks:[]}));assert.throws(()=>api.normalizeMusic({tempo:100,tracks:[{instrument:'piano',notes:[{pitch:60,start:64,duration:1,velocity:.7}]}]}))});
 test('document preview escapes markup and exports original contents without executing it',async()=>{const api=await import('./phone-creative.mjs');const body='# 原创文稿\n<script>alert(1)</script>';const work=api.parseCreativeWork(JSON.stringify({title:'手稿',document:{format:'md',body}}));assert.equal(work.media.kind,'document');assert.ok(work.html.includes('&lt;script&gt;'));assert.ok(!work.html.includes('<script>'));assert.equal(api.creativeExport(work,'md').data,body);assert.throws(()=>api.parseCreativeWork(JSON.stringify({title:'x',document:{format:'exe',body:'x'}})));assert.throws(()=>api.parseCreativeWork(JSON.stringify({title:'x',document:{format:'txt',body:'x'},html:'<p>x</p>'})))});
 test('creative tools are optional and available in ordinary chat and private drafts',async()=>{const api=await import('./phone-creative.mjs');const {readFileSync}=await import('node:fs');const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');assert.match(api.creativeMessages({},'写歌')[0].content,/music:\{/);assert.match(api.creativeMessages({},'写小说')[0].content,/document:\{/);assert.match(html,/真实 WAV\/MIDI/);assert.match(html,/current.media\?\{media:current.media\}/);assert.match(html,/source.media\?\{media:source.media\}/);});
+
+test('creative intent fallback distinguishes offers from refusals and future plans; existing IDs are validated',async()=>{
+ const {readFileSync}=await import('node:fs'),vm=await import('node:vm'),html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),ctx=vm.createContext({});
+ vm.runInContext(html.slice(html.indexOf('function beCreativeShareHint('),html.indexOf('async function bePlanCreativeShare(')),ctx);
+ assert.equal(ctx.beCreativeShareHint('我把刚做的demo发给你'),true);
+ assert.equal(ctx.beCreativeShareHint('给你听听我写的歌'),true);
+ assert.equal(ctx.beCreativeShareHint('明天再发你demo'),false);
+ assert.equal(ctx.beCreativeShareHint('我不想发我的手稿'),false);
+ assert.equal(ctx.beCreativeShareHint('今天听了很多音乐'),false);
+ assert.equal(ctx.beParseCreativePlan('{"action":"share","id":"real"}',[{id:'real'}],true).id,'real');
+ assert.equal(ctx.beParseCreativePlan('{"action":"share","id":"fake"}',[{id:'real'}],true),null);
+ assert.equal(ctx.beParseCreativePlan('{"action":"create","intent":"原创钢琴demo"}',[],false),null);
+ assert.match(html,/beShareExistingCreative\(c,m,intent,sourceId\)/);
+ assert.match(html,/creativeSourceId:sourceId/);
+});
