@@ -1,12 +1,12 @@
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=1';
-import {offstageTags,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=2';
+import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
 import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=4';
-import {emptyNetwork,networkContext,mergeRoleSocialNetwork,networkRule,networkSeedRule,normalizeNetworkOps,parseNetworkOps,evolveNetwork,networkWithLife} from './cognitive-social-network.mjs?v=5';
+import {emptyNetwork,networkContext,mergeRoleSocialNetwork,networkRule,networkSeedRule,normalizeNetworkOps,parseNetworkOps,evolveNetwork,networkWithLife} from './cognitive-social-network.mjs?v=6';
 import {relationshipPhases,relationshipDirections,relationshipDevelopmentRule,parseRelationshipDevelopment,developmentContext} from './cognitive-relationship-development.mjs?v=1';
 import {relationshipStages,relationshipAxes,normalizeRelationshipSeed,seedRelationshipState,parseRelationshipFeeling,parseRelationshipStage,parseRelationshipSnapshot,evolveRelationshipSnapshot,relationshipSummary,normalizeTurnConfirmation,turnRelationshipSnapshot} from './cognitive-relationship.mjs?v=3';
 import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
 import {editableRecords,reviseCognitiveRecord,cognitiveCorrectionContext,projectRevisedMemory} from './cognitive-editor.mjs?v=6';
-import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from './cognitive-life.mjs?v=6';
+import {emptyLife,normalizeLifeUpdate,evolveLife,lifeContext,lifePrompt} from './cognitive-life.mjs?v=7';
 import {dimensionRegistry,normalizeDimensions,resolveDimension} from './cognitive-dimensions.mjs?v=1';
 import {recallInfluencePaths} from './cognitive-influence.mjs?v=3';
 import {assessBeliefOperation,quoteEvidence,evidenceEpisodes} from './cognitive-evidence.mjs?v=1';
@@ -1290,19 +1290,41 @@ export const CognitiveCore={
   if(!entry||entry.status!=='pending'||!Number.isFinite(Date.parse(time)))return hub;
   return StateStore.write(hub,scope,{...branch,directorEntries:branch.directorEntries.map(e=>e.id===id?{...e,cancelledAt:time}:e)});
  },
- recordOffstage(hub,scope,{id,time,article,directorId=null}){
+ recordOffstage(hub,scope,{id,time,article,directorId=null,rolePersona,peerName=''}){
   const branch=StateStore.read(hub,scope);
   if(!branch.enabled||!text(id,100)||!Number.isFinite(Date.parse(time))||branch.events.some(e=>e.id===id)||!object(article))return hub;
   const title=text(article.title,80),body=text(article.body,48000),summary=text(article.summary,220),thread=text(article.thread,48),reason=text(article.reason,180);
   if(!title||body.length<100||!summary||!thread||!reason||!validOffstageKind(article))throw Error('幕外文章不完整');
-  const known=new Set((branch.state.personalLife?.social?.people??[]).map(p=>p.id));
-  const social=(Array.isArray(article.social)?article.social:[]).filter(op=>object(op)&&typeof op.evidence==='string'&&op.evidence.trim().length>=4&&body.includes(op.evidence.trim())&&(op.action==='meet'&&typeof op.name==='string'&&body.includes(op.name.trim())||op.action==='interact'&&known.has(op.id)));
+  const lifePeople=branch.state.personalLife?.social?.people??[],known=new Map(lifePeople.map(p=>[p.id,p]));
+  const graph=this.phoneSocialGraph(hub,scope,rolePersona,peerName),network=new Map(graph.people.map(p=>[p.id,p]));
+  const norm=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+  const social=(Array.isArray(article.social)?article.social:[]).slice(0,3).flatMap(op=>{
+   if(!object(op)||typeof op.evidence!=='string'||op.evidence.trim().length<4||!body.includes(op.evidence.trim()))return [];
+   const quote=op.evidence.trim();
+   if(op.action==='interact'){
+    const person=known.get(op.id);
+    if(person)return quote.includes(person.name)?[op]:[];
+    const linked=lifePeople.find(p=>'life:'+p.id===op.id);
+    if(linked)return quote.includes(linked.name)?[{...op,id:linked.id}]:[];
+    const p=network.get(op.id);
+    if(!p||['self','peer'].includes(p.id)||!p.name||!quote.includes(p.name)||peerName&&norm(p.name)===norm(peerName))return [];
+    return [{...op,action:'known-contact',id:p.id,name:p.name,context:p.context||'既有联系人'}];
+   }
+   if(op.action!=='meet'||!text(op.name,48)||!quote.includes(op.name.trim())||peerName&&norm(op.name)===norm(peerName))return [];
+   const matches=lifePeople.filter(p=>norm(p.name)===norm(op.name)&&norm(p.context)===norm(op.context));
+   if(matches.length===1)return [{...op,action:'interact',id:matches[0].id}];
+   const same=graph.people.filter(p=>norm(p.name)===norm(op.name));
+   const exact=same.filter(p=>p.context&&norm(p.context)===norm(op.context));
+   if(exact.length===1)return [{...op,action:'known-contact',id:exact[0].id,name:exact[0].name,context:exact[0].context}];
+   if(matches.length||same.length)return [];
+   return [op];
+  });
   const entry=directorId?dueDirector(this.directorRecords(hub,scope),time):null;
   if(directorId&&entry?.id!==directorId)return hub;
   const director=directorResolution(article,entry);
   if(article.director&&!director)return hub;
-  const perception=offstagePerception(article,body),tags=offstageTags(article),lifeUpdate=normalizeLifeUpdate({...offstageLifeUpdate(article,body),personalEvent:summary,social});
-  const event={id,time,source:'offstage',evolutionVersion:branch.settings.evolutionVersion,participants:[scope.roleId],branchId:scope.branchId,observed:[{actor:'role',text:summary},...(perception?[{actor:'role',kind:'offstage-perception',text:perception}]:[])],messageIds:[],closed:true,visibility:'role-fiction',lifeUpdate,offstage:{title,body,summary,thread,...(typeof article.subtitle==='string'&&article.subtitle.trim().length>=8&&article.subtitle.trim().length<=72&&!/[\r\n]/.test(article.subtitle.trim())&&(article.subtitleMode==='original'||body.includes(article.subtitle.trim()))?{subtitle:article.subtitle.trim(),...(article.subtitleMode==='original'?{subtitleMode:'original'}:{})}:{}),kind:tags[0]??article.kind,...(tags.length?{tags}:{}),reason,...(perception?{perception,perceptionVersion:1}:{}),...(director?{director}:{})},audit:{parse:'ok',commit:'applied',apiCalls:1}};
+  const perception=offstagePerception(article,body),tags=offstageTags(article),qualities=offstageQualities(article),lifeUpdate=normalizeLifeUpdate({...offstageLifeUpdate(article,body),personalEvent:summary,social});
+  const event={id,time,source:'offstage',evolutionVersion:branch.settings.evolutionVersion,participants:[scope.roleId],branchId:scope.branchId,observed:[{actor:'role',text:summary},...(perception?[{actor:'role',kind:'offstage-perception',text:perception}]:[])],messageIds:[],closed:true,visibility:'role-fiction',lifeUpdate,offstage:{title,body,summary,thread,...(typeof article.subtitle==='string'&&article.subtitle.trim().length>=8&&article.subtitle.trim().length<=72&&!/[\r\n]/.test(article.subtitle.trim())&&(article.subtitleMode==='original'||body.includes(article.subtitle.trim()))?{subtitle:article.subtitle.trim(),...(article.subtitleMode==='original'?{subtitleMode:'original'}:{})}:{}),kind:tags[0]??article.kind,...(tags.length?{tags}:{}),...(qualities.length?{qualities}:{}),reason,...(perception?{perception,perceptionVersion:1}:{}),...(director?{director}:{})},audit:{parse:'ok',commit:'applied',apiCalls:1}};
   const events=EventStore.append(branch,event),state=updateState(branch.state,event),version=branch.version+1;
   return StateStore.write(hub,scope,{...branch,events,state,version,history:[...branch.history,{eventId:id,version,applied:true,chatIndex:null,replyId:null,...checkpointFor(branch,state)}]});
  },
