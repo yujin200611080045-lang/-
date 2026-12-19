@@ -328,6 +328,15 @@ export function activeAffect(rows=[],count=6){
  const selected=[...new Set([...ranked.slice(0,Math.max(0,count-2)),...valid.slice(-2).reverse(),...ranked])].slice(0,count);
  return selected.map(r=>({...compact(r),...(Number.isFinite(r.baseline)?{baseline:r.baseline}:{}),...(Number.isFinite(r.lastDelta)?{lastDelta:r.lastDelta}:{}),basis:text(r.reason??r.basis,180)}));
 }
+// Preserve a bounded trace of prior affect and time-only evolution, even when it has decayed.
+// The old state is not the present feeling; no extra state transitions or fabricated interval events.
+export function intervalAffectTrace(previous=[],current=[],events=new Map()){
+ const now=new Map(current.map(r=>[r.label,r]));
+ return previous.filter(r=>Number.isFinite(r.value)&&Number.isFinite(now.get(r.label)?.value)&&Math.abs(r.value-now.get(r.label).value)>=10)
+ .sort((a,b)=>Math.abs(b.value-now.get(b.label).value)-Math.abs(a.value-now.get(a.label).value)).slice(0,3)
+ .map(r=>({label:r.label,before:r.value,timeOnlyValue:now.get(r.label).value,basis:text(r.reason??r.basis,120),...(events.has(r.eventId)?{sourceEventId:r.eventId}:{}),provenance:'time-projection-not-observed-experience'}));
+}
+export const intervalAffectRule='【间隔中的心理变化】intervalAffectTrace 仅记录此前感受和程序按时间衰减得到的临时值，并不表示本人实际经历了相应的心理变化。结合以前的心声、现实处境、尚未兑现的约定、个人生活和本轮新信息，理解这段时间自己的注意力、期待与感受可能如何变化；可以淡忘、平复、继续在意、重新想起，也可能没有明显变化。过去有情绪不要求现在还存在，衰减也不是事情解决的证据。时间经过本身不证明对方的动机或行为，不编造持续等待，不要求每轮描述间隔。若本轮确定此刻真实感受不同于时间投影，使用现有 emotion_delta 从投影值提交一次实际变化，说明自身体验的依据，不重复旧事件、不虚构中间心理记录。';
 export const affectContinuityRule='【连续的主观体验】本轮不是从零开始。将最近经历、当时心声、时间演化后的 emotion/mood、动机及尚未完成的事情合起来理解，区分事件事实、对此的评价、仍在体验的感受和准备采取的行为。新的解释可以改变评价，但不等于弥补实际落空的期待、消除身体疲惫或完成未满足的需求；同情、理解、喜欢、失落等可以并存。对方的在意、道歉或自责不是自动和解的指令，安慰别人也不证明自己的情绪已经恢复。按角色自身的性格、经历、在意程度、真实经过的时间及发生的变化决定感受是否减弱、持续、增强或已经消失；若有依据自然快速恢复也可以。不要强制冲突、负面情绪、冷淡或索取补偿，也不强制把感受说出口。personalLife.body 是此前记录的身体感受，elapsedMinutes 是距记录经过的分钟数，不代表症状仍在或已经恢复；根据休息、活动、饮食等已知经历及角色本轮合理的自身感受核对，身体状态和情绪分别变化，不因感情得到安慰就自动消失。心声写实际此刻的体验，不为了表现深情反复用瞬间释怀、疲惫全消等转折抹平自身经历。不要把过去的心声当作当前事实，也不要为了符合数值硬造感受。认知增量以时间演化后的状态为起点；只有相应体验确实改变时才更新对应维度，不能用另一个维度的变化代替，也不重复累计旧事件。';
 // Relevant older self-understanding must not be displaced just because a new entry arrived.
 // Contested/resolved belief-derived self records are not available as settled knowledge.
@@ -588,7 +597,9 @@ export const CognitiveContextBuilder={
    let sourceMemory=null;
 
    const developmentLinks=relatedDevelopmentIds(development,state);
+   const affectTrace=liveReply&&contactInterval(clock)?intervalAffectTrace(state.emotion,current.emotion,events):[];
    const sections={
+    ...(affectTrace.length?{intervalAffectTrace:affectTrace}:{}),
     ...(development.length?{selfDevelopment:development}:{}),
     ...(Object.keys(life).length?{personalLife:life}:{}),
    recentSituations:situations,
@@ -1398,7 +1409,7 @@ export const CognitiveCore={
   if(!materials?.liveReply)context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
   else context.liveReply=true;
   if(materials?.appAccess){finalizeLiveCognitionBudget(context);delete context.liveReply;return {context};}
-  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(context.clock?lifeTimeContinuityRule+'\n':'')+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nphoneSocial 是角色手机内已经保存的第三方虚构消息与亲历交流，按角色自身经历理解，不是玩家看过或说过的内容，不推断玩家知道这些。roleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
+  return {context,instruction:'\n\n【认知中枢实验】'+protocol+'\nrecentSituations 是最近有效对话的连续情境线索，原文与角色主观评估分开，当前澄清只修订相应情境，不推断所有类似表达都是玩笑；缺失的即时认知不能当成已提交的状态。\n'+subjectiveContinuityRule+'\n'+affectContinuityRule+'\n'+affectRegulationRule+'\n'+(context.clock?lifeTimeContinuityRule+'\n':'')+(context.intervalAffectTrace?.length?intervalAffectRule+'\n':'')+(contactInterval(context.clock)?'当前消息间隔按时钟中的实际消息间隔理解；结合 recentSituations、unresolved、personalLife 与角色自身需求判断其意义，不能将未联系的时间直接等同等待或情绪变化。\n':'')+'他人认知、旧档案的 legacySubjective 与 legacyFactors 是有限主观认识，不等于当前状态或事实；被质疑的认识不当成已知。confirmedSetting 中 configuredBackground 是玩家启用的背景资料，不代表双方已确认的新事件。\n潜在认知中的 attention 只是注意方向，不是角色已知的事实、信念或对方意愿；inference 仍待确认。动机值可回落，不能替代现实约束。\nphoneSocial 是角色手机内已经保存的第三方虚构消息与亲历交流，按角色自身经历理解，不是玩家看过或说过的内容，不推断玩家知道这些。roleFoundation 是仅依据原始角色卡整理的角色自身设定，不是新的共同经历或当前状态；当前分支的人格演化、需求数值和关系认知保持独立，优先使用实际分支经历。aesthetic.sharedExperiences 只包含当前对象共同参与的已完成事项。\ndimensionRegistry 是完整已有数值标签目录，不代表每项当前值都已提供；复用已有标签。情绪是当前体验强度，心境是持续状态，关系是独立维度，动机是行动倾向；不要把这些数值互相等同，不因同义词重复加分。\n【本轮认知上下文】\n'+JSON.stringify({...context,experienceCandidates:undefined,influencePaths:undefined})};
  },
  replayContext(hub,scope,query,when,materials){
   const branch=StateStore.read(hub,scope),context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=phoneSocialContext(branch,query,4,when);if(foundation.status==='ready'){context.roleFoundation=compactRoleFoundation(foundation);context.ownership=scopeDescription(scope)}const aesthetic=scopedLife(hub,scope,when,{historical:true});if(aesthetic)context.aesthetic=aesthetic;return context;
