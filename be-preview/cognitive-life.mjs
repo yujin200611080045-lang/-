@@ -32,6 +32,7 @@ export function normalizeLifeUpdate(raw){
    if(!encounter)return [];
    if(action==='meet'&&name&&context)return [{action,name,context,encounter,...(impression?{impression}:{})}];
    if(action==='interact'&&id)return [{action,id,encounter,...(impression?{impression}:{})}];
+   if(action==='known-contact'&&id&&name&&context)return [{action,id,name,context,encounter,...(impression?{impression}:{})}];
    return [];
   });
   if(social.length)out.social=social;
@@ -85,6 +86,10 @@ export function evolveLifeSocial(previous,operations,source,time){
   const encounterId=source+':social:'+i;
   if(encounters.some(e=>e.id===encounterId))continue;
   let person=op.action==='interact'?people.find(p=>p.id===op.id):null;
+  if(op.action==='known-contact'){
+   person=people.find(p=>p.networkId===op.id);
+   if(!person){const matches=people.filter(p=>!p.networkId&&key(p.name)===key(op.name)&&key(p.context)===key(op.context));if(matches.length>1)continue;person=matches[0];if(person){const linked={...person,networkId:op.id};people[people.indexOf(person)]=linked;person=linked}else{person={id:encounterId+':person',networkId:op.id,name:op.name,context:op.context,firstMetAt:null,firstRecordedAt:time,lastMetAt:time,provenance:'role-fiction'};people.push(person)}}
+  }
   if(op.action==='meet'){
    const matched=people.filter(p=>key(p.name)===key(op.name)&&key(p.context)===key(op.context));
    if(matched.length>1)continue;
@@ -96,7 +101,7 @@ export function evolveLifeSocial(previous,operations,source,time){
     people.push(person);
    }
   }
-  if(!person||Date.parse(time)<Date.parse(person.firstMetAt))continue;
+  if(!person||Date.parse(time)<Date.parse(person.firstMetAt??person.firstRecordedAt))continue;
   const latest=Date.parse(time)>=Date.parse(person.lastMetAt);
   encounters.push({id:encounterId,personId:person.id,time,sourceEventId:source,text:op.encounter,...(op.impression?{impression:op.impression}:{}),provenance:'role-fiction'});
   if(latest)people[people.indexOf(person)]={...person,lastMetAt:time,...(op.impression?{impression:op.impression,impressionEventId:encounterId}:{})};
@@ -120,7 +125,7 @@ export function lifeSocialContext(social,when,{full=false,query='',activity='',p
    if(!impressions.has(e.personId)||Date.parse(e.time)>=Date.parse(impressions.get(e.personId).time))impressions.set(e.personId,e);
   }
  }
- const people=social.people.filter(p=>Date.parse(p.firstMetAt)<=now&&latest.has(p.id)).map(p=>({id:p.id,name:p.name,context:p.context,firstMetAt:p.firstMetAt,lastMetAt:latest.get(p.id).time,...(impressions.has(p.id)?{impression:impressions.get(p.id).impression,impressionHistory:(histories.get(p.id)??[]).slice().sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).slice(full?0:-4).map(e=>({text:e.impression,time:e.time,encounterId:e.id,sourceEventId:e.sourceEventId,encounter:e.text}))}:{}),provenance:'role-fiction'})).sort((a,b)=>Date.parse(b.lastMetAt)-Date.parse(a.lastMetAt));
+ const people=social.people.filter(p=>Date.parse(p.firstMetAt??p.firstRecordedAt)<=now&&latest.has(p.id)).map(p=>({id:p.id,name:p.name,context:p.context,firstMetAt:p.firstMetAt,...(p.networkId?{networkId:p.networkId,firstRecordedAt:p.firstRecordedAt??p.firstMetAt}:{}),lastMetAt:latest.get(p.id).time,...(impressions.has(p.id)?{impression:impressions.get(p.id).impression,impressionHistory:(histories.get(p.id)??[]).slice().sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).slice(full?0:-4).map(e=>({text:e.impression,time:e.time,encounterId:e.id,sourceEventId:e.sourceEventId,encounter:e.text}))}:{}),provenance:'role-fiction'})).sort((a,b)=>Date.parse(b.lastMetAt)-Date.parse(a.lastMetAt));
  if(!people.length)return undefined;
  if(full)return {people,encounters};
  const q=recallText(query),active=recallText([activity,...plans].filter(Boolean).join(' ')),qt=recallTokens(q),at=recallTokens(active);
