@@ -1,4 +1,4 @@
-import {normalizeRoleSchedule} from './role-schedule.mjs?v=1';
+import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
 import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=4';
 import {emptyNetwork,networkContext,mergeRoleSocialNetwork,networkRule,networkSeedRule,normalizeNetworkOps,parseNetworkOps,evolveNetwork,networkWithLife} from './cognitive-social-network.mjs?v=6';
