@@ -56,7 +56,7 @@ test('creative tools are optional and available in ordinary chat and private dra
 
 test('creative intent fallback distinguishes offers from refusals and future plans; existing IDs are validated',async()=>{
  const {readFileSync}=await import('node:fs'),vm=await import('node:vm'),html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),ctx=vm.createContext({});
- vm.runInContext(html.slice(html.indexOf('function beCreativeShareHint('),html.indexOf('async function bePlanCreativeShare(')),ctx);
+ vm.runInContext(html.slice(html.indexOf('function beStripSimulatedAttachment'),html.indexOf('function chatMessageParts'))+'\n'+html.slice(html.indexOf('function beCreativeShareHint('),html.indexOf('async function bePlanCreativeShare(')),ctx);
  assert.equal(ctx.beCreativeShareHint('我把刚做的demo发给你'),true);
  assert.equal(ctx.beCreativeShareHint('给你听听我写的歌'),true);
  assert.equal(ctx.beCreativeShareHint('明天再发你demo'),false);
@@ -75,4 +75,15 @@ test('latest conversational reply can reroll after attached work cards, but late
  const reply={role:'assistant',content:'发你我的demo'},attachment={role:'assistant',creativeWorkId:'w'},user={role:'user',content:'谢谢'};
  assert.equal(ctx.beCreativeRerollEligible([reply],0),true);assert.equal(ctx.beCreativeRerollEligible([reply,attachment],0),true);assert.equal(ctx.beCreativeRerollEligible([reply,attachment,user],0),false);assert.equal(ctx.beCreativeRerollEligible([reply,{role:'assistant',content:'后续聊天'}],0),false);
  const reroll=html.slice(html.indexOf('async function rerollChatReply'),html.indexOf('function favoriteParts'));assert.match(reroll,/envelope\?\?\{reply:raw\}/);assert.match(reroll,/latestEligible&&!alreadyShared/);assert.match(reroll,/作品意图判断未完成/);assert.match(html,/envelope\|\|beCreativeShareHint\(raw\)/);
+});
+
+test('simulated attachment placeholders are stripped without removing normal filenames or real tool markers',async()=>{
+ const {readFileSync}=await import('node:fs'),vm=await import('node:vm');const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),ctx=vm.createContext({});
+ vm.runInContext(html.slice(html.indexOf('function beStripSimulatedAttachment'),html.indexOf('function chatMessageParts')),ctx);
+ for(const input of ['【音频文件：未命名Demo_03.wav】','[文件: song.mp3]','【文档：手稿.pdf】','[图片]','📎 demo.wav','附件：demo.wav']){assert.equal(ctx.beSafeAttachmentReply(input),'',input);assert.equal(ctx.beStripSimulatedAttachment(input).removed,true,input)}
+ assert.equal(ctx.beSafeAttachmentReply('来了来了\n【音频文件：未命名Demo_03.wav】\n一定要戴耳机听！'),'来了来了\n一定要戴耳机听！');
+ for(const input of ['我把文件命名为demo.wav','这个文件：demo.wav 是我的小样','[[MEAL_SHARE:{"share":true}]]','[VOICE_CALL]'])assert.equal(ctx.beSafeAttachmentReply(input),input);
+ assert.match(html,/!entry.creativeWorkId\?beSafeAttachmentReply\(entry.content\)/);
+ assert.match(html,/reply=beSafeAttachmentReply\(coupleResult.content/);
+ assert.match(html,/content=beSafeAttachmentReply\(parsedContent\)/);
 });
