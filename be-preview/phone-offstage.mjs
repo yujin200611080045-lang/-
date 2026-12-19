@@ -99,8 +99,8 @@ export function hereSocialContext({personalLife={},socialNetwork={},roleSchedule
  return {known,people,recordedSocialChaptersLast7Days:recentChapters.filter(p=>offstagePrimary(p)==='social').length,recentNewContacts:all.filter(p=>!p.networkId&&valid(p.firstMetAt)&&now-Date.parse(p.firstMetAt)<=days).length,opportunities:(roleSchedule.today??[]).slice(0,16).map(r=>({title:clean(r.title,80),location:clean(r.location,100),note:clean(r.note,120),kind:r.kind,start:r.start,end:r.end,status:r.status})),coverage:'partial-records-not-complete-social-life'};
 }
 export function hereModelContext(context){
- const {socialHistory,chapterHistory,...bounded}=context;
- const socialContext=hereSocialContext({...bounded,personalLife:socialHistory?{...bounded.personalLife,social:socialHistory}:bounded.personalLife,previous:chapterHistory??bounded.previous,query:[bounded.director?.text,bounded.personalLife?.activity?.name,...(bounded.personalLife?.plans??[]).map(p=>p.text)].filter(Boolean).join(' ')});
+ const {socialHistory,chapterHistory,fullSocialGraph,...bounded}=context;
+ const socialContext=hereSocialContext({...bounded,socialNetwork:fullSocialGraph??bounded.socialNetwork,personalLife:socialHistory?{...bounded.personalLife,social:socialHistory}:bounded.personalLife,previous:chapterHistory??bounded.previous,query:[bounded.director?.text,bounded.personalLife?.activity?.name,...(bounded.personalLife?.plans??[]).map(p=>p.text)].filter(Boolean).join(' ')});
  return {...bounded,socialContext};
 }
 export const hereSocialRule='【社会生活与机会】根据完整原始人设、有效世界书、年龄阶段、职业、居住与活动环境、个人意愿和日程理解社交机会。已有家人、朋友、同学、同事和熟人优先自然延续：共事、偶尔联络、共同活动、意见分歧或重新联系；有社交机会不等于必然交往。只有符合具体场景且确实开始有意义的接触时才认识新人，陌生人擦肩、普通交易不等于建立关系。进入新环境或参加新团体可能增加机会，稳定生活圈可能较少；不按天数或固定概率创造新人，不把内向等于孤立。重复接触与共同经历逐渐累积认识，首次相遇不自动建立友谊或信任；关系可以维持、发展、疏远，不按固定时数升级。socialContext 是有限记录而非完整生活，未记录不等于未接触，距离上次记录的天数不是催促联系的期限。优先从 known 和 people 中选择真正相关的已知人物，依据原有身份关系；人物缺少记录时不编造过去交往。社交篇章要有具体互动或关系进展，而非仅仅出现另一人。当前情境没有值得呈现的变化则 wait，不用社交填补日常推送冷却。';
