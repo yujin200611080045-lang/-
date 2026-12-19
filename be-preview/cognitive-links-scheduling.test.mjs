@@ -3,10 +3,12 @@ import {relatedMemory,memoryCandidates,archivedMemory,directMemory} from './cogn
 import {CognitiveCore as C,StateStore as S,reflectionMessages,compactReplyContext,recentBeforeInput,reflectionEligibility,beliefSourceIds,contextBudget,budgetChatHistory} from './cognitive-core.mjs';
 const t=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString(),scope={roleId:'r',maskId:'m',branchId:'b'};
 const a={memoryId:'a',text:'一起画画',score:10,sourceIds:['e'],memoryMeta:{}},b={memoryId:'b',text:'一起看书',score:3,sourceIds:['e'],memoryMeta:{}},c={memoryId:'c',text:'旧约定',score:5,memoryMeta:{}};
-const events=[0,60].map((n,i)=>({id:'co'+i,time:t(n),memorySelection:[{id:'a'},{id:'c'}]})),history=events.map(e=>({eventId:e.id,applied:true}));
+const events=[0,60].map((n,i)=>({id:'co'+i,time:t(n),memorySelection:[{id:'a',mode:'same-call-evidenced',reportedInfluence:true},{id:'c',mode:'same-call-evidenced',reportedInfluence:true}]})),history=events.map(e=>({eventId:e.id,applied:true}));
 let branch={events,history};
 assert.equal(relatedMemory([a,b,c],[a],branch,t(120))[0].type,'shared-source');
 assert.equal(relatedMemory([a,c],[a],branch,t(120))[0].type,'co-recalled');
+const legacyBranch={...branch,events:events.map(e=>({...e,memorySelection:[{id:'a'},{id:'c'}]}))};
+assert.equal(relatedMemory([a,c],[a],legacyBranch,t(120)).length,0,'legacy ID-only selections are not evidence');
 assert.equal(relatedMemory([a,c],[a],branch,t(30)).length,0);
 assert.equal(relatedMemory([a,c],[a],{...branch,history:[history[0],{...history[1],invalidated:true}]},t(120)).length,0);
 assert.equal(relatedMemory([a],[a],branch,t(120)).length,0);
