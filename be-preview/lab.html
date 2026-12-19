@@ -2687,7 +2687,7 @@ async function deleteChatMessages(selected){
 }
 async function rerollChatReply(source,m,entry){
  if(experimentBusy()||entry.role!=='assistant')return;
- if(entry.coupleAction)return alert('情侣空间操作已记录，不能重 roll 此消息');
+ if(entry.coupleAction||entry.creativeWorkId)return alert('此消息包含已保存的操作或作品，不能重 roll');
  const history=historyFor(source,m),index=history.indexOf(entry);
  if(index<0)return;
  const before=history.slice(0,index),queued=unansweredBubbles(before);
@@ -2695,15 +2695,17 @@ async function rerollChatReply(source,m,entry){
  const sentAt=new Date(window.__beOffline.offlineChatRerollInstant(window.__beOffline.offlineThread(m.offlineThreads,c.id),history,index));
  const movedToCurrent=Number.isFinite(Date.parse(entry.time))&&sentAt.getTime()!==Date.parse(entry.time);
  pending=true;beBackgroundReply=null;chatReplyActive=pair(c,m);chatStatus='';beChatStatuses.delete(pair(c,m));updateChatControls();
- let cog,result,edited=false;const metrics={};
+ let cog,result,edited=false,creativeJob=null;const metrics={};
  try{
   const input=buildChatInput(c,m,queued.map(chatMessageModelContent).join('\n'),sentAt,before,movedToCurrent?beRoleClock(c,sentAt,before):entry.roleClock??beRoleClock(c,sentAt,before,true));
-  const messages=styleLabAppend(input.messages,movedToCurrent?'重新回应最后一条消息；此后已发生的新共同经历属于当前事实，按当前相处状态交流，只输出新回复。':'为以上历史对话重新生成该轮角色回复，沿用原有角色设定及输出格式，只输出新回复。');
+  const latestEligible=index===history.length-1&&!(m.creativeWorks||[]).some(w=>w.sourceId===entry.id);
+  const messages=styleLabAppend(latestEligible?styleLabAppend(input.messages,beChatFunctionPrompt(c,m)):input.messages,movedToCurrent?'重新回应最后一条消息；此后已发生的新共同经历属于当前事实，按当前相处状态交流，只输出新回复。':'为以上历史对话重新生成该轮角色回复，沿用原有角色设定及输出格式，只输出新回复。');
   cog=await beCognitiveChat(c,m,messages,queued.map(chatMessageModelContent).join('\n'),sentAt,index,p,number,input.replyCoverage);
   result=await beGuardedChatRequest(p,cog,number,null,metrics,[...before,entry],queued.map(chatMessageModelContent).join('\n'));
   const raw=result.reply;
   if(metrics.finishReason==='length')throw Error('回复被截断');
-  const envelope=parsePlainChatVoice(raw);
+  let envelope=parsePlainChatVoice(raw);
+  if(latestEligible&&bePhoneActionIntent(envelope)?.app==='creative')envelope=await beChatResolvePhoneAction(p,c,m,cog,number,metrics,before,queued.map(chatMessageModelContent).join('\n'),envelope);
  const content=coupleParseReply(envelope?envelope.reply:raw,c,m,new Date().toISOString(),false).content;
   if(typeof content!=='string'||!splitBubbles(content).length)throw Error('角色这轮没有生成可替换的文字');
   if(!db.history.includes(entry))throw Error('原消息已变更');
@@ -2716,14 +2718,14 @@ async function rerollChatReply(source,m,entry){
    await saveChatMessageEdit(c,m,db.history.map(item=>item===entry?replacement:item),index,[],
     hub=>beCommitCognitiveChat(hub,cog,result,metrics,queued,replacement,before,index));
   });
-  edited=true;
+  edited=true;if(envelope?.creativeIntent&&beRoleCreativeEnabled(c))creativeJob={cid:c.id,mid:m.id,intent:envelope.creativeIntent,sourceId:replacement.id};
   beRefreshPrivateChat(pair(c,m),false);
  }catch(e){
   if(cog?.context)await beLogCognitiveFailure(cog.scope,'重 roll',metrics,e,{context:cog.context,raw:result?.raw,replyId:entry.id});
   if(view==='chat'&&pair()===pair(c,m))alert('重 roll 未完成，原回复已保留：'+e.message);else beChatStatuses.set(pair(c,m),'重新生成失败，原回复已保留');
  }
  finally{pending=false;chatReplyActive=false;if(edited)beChatStatuses.delete(pair(c,m));beRefreshPrivateChat(pair(c,m));updateChatControls()}
- if(edited)await beResumeEditedCognition(c,m);
+ if(edited){if(creativeJob)void beCreativeFromChat(creativeJob.cid,creativeJob.mid,creativeJob.intent,creativeJob.sourceId);await beResumeEditedCognition(c,m)}
 }
 function favoriteParts(c,m,hi,bi,whole=false){
  const h=socialVisibleHistory(c,m),entry=h[hi];if(!entry)return [];
@@ -3261,14 +3263,14 @@ async function beCreativeFromChat(cid,mid,intent,sourceId){
  const valid=()=>beRoleCreativeEnabled(c)&&db.cards.includes(c)&&db.masks.includes(m)&&db.history.some(x=>x.id===sourceId&&x.cid===cid&&x.mid===mid);
  if(!valid()||(m.creativeWorks||[]).some(w=>w.sourceId===sourceId))return;
  const p=beCognitivePreset(c);if(!p?.url||!p.model)return;
- beCreativeAutoJobs.add(key);beCreativeBusy=true;
+ beCreativeAutoJobs.add(key);beCreativeBusy=true;beSetPrivateChatStatus(key,'正在制作作品，可继续聊天');
  try{
   const api=await import('./phone-creative.mjs?v=14'),scope=beCognitiveScope(c,m),target=beOffstagePairs().find(x=>x.cid===cid&&x.mid===mid);
   const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),intent,{raw:true});
   const context=target?beRolePhoneContext({p:target,c,m,scope},intent):{persona:window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after})};
   const messages=api.creativeMessages({persona:context.persona,relationship:context.relationship,personalLife:context.personalLife,clock:context.clock,creativeHistory:api.creativeProfile(m.creativeWorks,m.creativeDrafts,c.id),recent:historyFor(c,m).slice(-6).map(x=>({role:x.role,content:String(x.content??'').slice(0,500)}))},intent);
-  const metrics={};const work=await api.generateCreativeWork({messages,valid,run:async payload=>{const raw=await request(p,payload,'creative-work',beCognitiveExperiment(scope),null,{metrics,silent:true,beforeStart:()=>beRequireRoleCreative(c),taskScope:'creative:'+key});return {raw,finishReason:metrics.finishReason}}});
-  if(!work)return;
+  const metrics={};const work=await api.generateCreativeWork({messages,valid,run:async payload=>{const raw=await request(p,payload,'creative-work',beCognitiveExperiment(scope),null,{metrics,silent:true,background:true,beforeStart:()=>beRequireRoleCreative(c),taskScope:'creative:'+key});return {raw,finishReason:metrics.finishReason}}});
+  if(!work){if(valid())beSetPrivateChatStatus(key,'本次没有完成作品');return}
   let entry;
   await beChatMutation(async()=>{
    if(!valid()||(m.creativeWorks||[]).length>=30||(m.creativeWorks||[]).some(w=>w.sourceId===sourceId))return;
@@ -3278,7 +3280,7 @@ async function beCreativeFromChat(cid,mid,intent,sourceId){
    try{await save()}catch(e){if(old===undefined)delete m.creativeWorks;else m.creativeWorks=old;db.history=history;window.__beHistoryIndex.invalidate();entry=null;throw e}
   });
   if(entry){beRefreshPrivateChat(key);if(document.hidden||view!=='chat'||pair()!==key)void window.__beRoleMessages?.notifyChatReply(entry,c.name,[entry.content])}
- }catch(e){console.warn('角色作品未完成',e)}finally{beCreativeAutoJobs.delete(key);beCreativeBusy=false}
+ }catch(e){console.warn('角色作品未完成',e);beSetPrivateChatStatus(key,'作品未完成：'+String(e?.message??e).slice(0,100))}finally{beCreativeAutoJobs.delete(key);beCreativeBusy=false;if(beChatStatuses.get(key)==='正在制作作品，可继续聊天')beSetPrivateChatStatus(key,'');window.__beModelTasks.wake();updateChatControls()}
 }
 async function beCreativeFeedback(m,id,feedback){
  const type=feedback?.type,message=String(feedback?.message??'').trim().slice(0,500);
@@ -7255,7 +7257,7 @@ if(view==='masks'){beProfilePage('mask');return}
 
 if(view==='usage'){const u=usageFor(),sum=k=>u.reduce((a,v)=>a+(v[k]||0),0),known=u.filter(v=>v.input!==null&&v.output!==null).length;shell.innerHTML=header('消耗统计')+'<h1>实验 '+experimentNumber()+'</h1><p>已发起请求：'+u.length+'</p><p>聊天：'+u.filter(v=>v.kind==='chat').length+' · 初始化：'+u.filter(v=>v.kind==='init').length+' · 回顾：'+u.filter(v=>v.kind==='review').length+'</p><p>失败或未确认：'+u.filter(v=>v.status!=='ok').length+'</p><p>已返回 token 数据：'+known+'/'+u.length+'</p><p>输入：'+sum('input')+' · 输出：'+sum('output')+'</p><label>每次请求单价（元，估算）</label><input type="number" min="0" step="0.001" value="'+esc(db.unitPrice??'')+'" onchange="db.unitPrice=this.value;save();renderApp()"><p>估算费用：'+(db.unitPrice==null||db.unitPrice===''?'未填写':(u.length*Number(db.unitPrice)).toFixed(3)+' 元')+'</p><p class="meta">仅统计更新后发起的请求；失败请求可能不收费，实际账单以服务商为准。</p>';return}
 if(view==='cards'){beProfilePage('card');return}
-const p=preset(),c=card(),theme=beChatTheme(c,mask()),mono=theme==='monochrome';experimentNumber();shell.innerHTML='<div class="chatpage normalchat" data-chat-theme="'+theme+'"><div class="chatTop"><header class="chathead"><button type="button" class="chatHeadWord" aria-label="返回消息" onclick="socialTab=\'messages\';socialQuery=\'\';openApp(\'social\')">forever</button><div class="chatheading"><strong>'+esc(c.name)+'</strong><small id="status" role="status" aria-live="polite">'+esc(bePrivateChatStatus())+'</small></div><button type="button" class="chatHeadWord" aria-label="聊天设置" onclick="openChatSettings()">always</button></header><div id="memoryWarningArea">'+memoryWarning(c,mask())+'</div></div><div id="messages"><div id="chatRows" class="chatRows"></div></div><footer class="composer"><div class="chatQuoteDraft" id="chatQuoteDraft" hidden><span></span><button type="button" aria-label="取消引用" onclick="clearChatQuote()">×</button></div><div class="chatSelectionBar" id="chatSelectionBar" hidden><button type="button" onclick="cancelChatSelection()">取消</button><span role="status"></span><button type="button" data-delete onclick="deleteChatMessages(chatSelection)">删除</button></div><button type="button" class="chatComposerAction" id="chatMore" aria-label="更多功能" aria-haspopup="dialog" onclick="openChatMorePicker(this)">'+chatComposerIcon('more')+'</button><textarea id="message" rows="1" aria-label="输入消息" enterkeyhint="send" placeholder="My dearest，" oncompositionstart="composerComposing=true" oncompositionend="composerComposing=false" onkeydown="chatComposerKey(event)" onbeforeinput="chatComposerBeforeInput(event)"></textarea><button type="button" class="chatComposerAction" id="chatStickers" aria-label="表情包" title="表情包" aria-haspopup="dialog" onclick="openChatStickerPicker(this)">'+chatComposerIcon('sticker')+'</button><button type="button" class="chatComposerAction" id="reply" aria-label="让角色回复" title="让角色回复" onclick="sendMessage()">'+chatComposerIcon('reply')+'</button></footer></div>';const page=shell.querySelector('.normalchat');
+const p=preset(),c=card(),theme=beChatTheme(c,mask()),mono=theme==='monochrome';experimentNumber();shell.innerHTML='<div class="chatpage normalchat" data-chat-theme="'+theme+'"><div class="chatTop"><header class="chathead"><button type="button" class="chatHeadWord" aria-label="返回消息" onclick="socialTab=\'messages\';socialQuery=\'\';openApp(\'social\')">forever</button><div class="chatheading"><strong>'+esc(c.name)+'</strong><small id="status" role="status" aria-live="polite">'+esc(bePrivateChatStatus())+'</small></div><button type="button" class="chatHeadWord" aria-label="聊天设置" onclick="openChatSettings()">always</button></header><div id="memoryWarningArea">'+memoryWarning(c,mask())+'</div></div><div id="messages"><div id="chatRows" class="chatRows"></div></div><footer class="composer"><div class="chatQuoteDraft" id="chatQuoteDraft" hidden><span></span><button type="button" aria-label="取消引用" onclick="clearChatQuote()">×</button></div><div class="chatSelectionBar" id="chatSelectionBar" hidden><button type="button" onclick="cancelChatSelection()">取消</button><span role="status"></span><button type="button" data-delete onclick="deleteChatMessages(chatSelection)">删除</button></div><button type="button" class="chatComposerAction" id="chatMore" aria-label="更多功能" aria-haspopup="dialog" onclick="openChatMorePicker(this)">'+chatComposerIcon('more')+'</button><textarea id="message" rows="1" aria-label="输入消息" enterkeyhint="send" placeholder="My dearest，" oncompositionstart="composerComposing=true" oncompositionend="composerComposing=false" onkeydown="chatComposerKey(event)" onbeforeinput="chatComposerBeforeInput(event)"></textarea><button type="button" class="chatComposerAction" id="chatStickers" aria-label="表情包" title="表情包" aria-haspopup="dialog" onclick="openChatStickerPicker(this)">'+chatComposerIcon('sticker')+'</button><button type="button" class="chatComposerAction" id="reply" aria-label="让角色回复" title="让角色回复" onclick="beChatComposerSubmit()">'+chatComposerIcon('reply')+'</button></footer></div>';const page=shell.querySelector('.normalchat');
 if(mono){const heads=page.querySelectorAll('.chatHeadWord');heads[0].innerHTML=beMonoIcon('back');heads[1].innerHTML=beMonoIcon('settings');page.querySelector('#message').placeholder='Message...';for(const [id,name] of [['chatMore','more'],['chatStickers','sticker'],['reply','reply']])page.querySelector('#'+id).innerHTML=beMonoIcon(name);page.querySelector('#status').textContent=bePrivateChatStatus()||beMonoTime(c)}
 bePatchPrivateChatRows(page.querySelector('#chatRows'),c,mask());
 if(!mono&&mask().chatHeaderWeather?.[c.id]!==false)activeChatWeather=window.__beAttachChatWeather(page);
@@ -7268,11 +7270,13 @@ requestAnimationFrame(()=>{
  if(messages.scrollHeight>messages.clientHeight+1)messages.scrollTop=messages.scrollHeight;
 })}
 function beHasUnansweredBubble(c=card(),m=mask()){return window.__beHistoryIndex.hasUnanswered(db.history,c.id,m.id)}
+function beChatComposerSubmit(){return $('message')?.value.trim()?sendUserBubble():sendMessage()}
 function updateChatControls(){
  if(view!=='chat')return;
  const stickers=$('chatStickers'),reply=$('reply'),status=$('status');
  if(stickers)stickers.disabled=bePrivateChatBusy();
- if(reply)reply.disabled=bePrivateChatBusy()||!beHasUnansweredBubble();
+ const composer=$('message');if(composer&&!composer.dataset.submitWatch){composer.dataset.submitWatch='1';composer.addEventListener('input',updateChatControls);composer.addEventListener('compositionend',updateChatControls)}
+ if(reply)reply.disabled=bePrivateChatBusy()||(!$('message')?.value.trim()&&!beHasUnansweredBubble());
  if(status)status.textContent=bePrivateChatStatus()||(beChatTheme()==='monochrome'?beMonoTime():'');
 }
 function bePatchPrivateChatRows(rows,c,m){
@@ -7313,7 +7317,7 @@ async function sendUserBubble(stickerId){
  if(stickerId!==undefined&&!chatStickerImage(sticker))return;
  const content=sticker?'[表情包'+(sticker.name?'：'+sticker.name:'')+']':value.trim();
  if(!content)return;
- const busy=experimentBusy({allowPrivateChats:true,ignoreStorage:true});if(busy){beSetPrivateChatStatus(key,'请等待：'+busy);return}
+ const busy=experimentBusy({allowPrivateChats:true,ignoreStorage:true,navigationOnly:true});if(busy){beSetPrivateChatStatus(key,'请等待：'+busy);return}
  window.__beModelTasks.cancelAutomatic('用户正在发送消息',false,{legacyOnly:true});
  const quote=chatQuote?.pair===pair(c,m)?chatQuote:null;
  const plan=!sticker&&!quote?window.__beRoleMessages?.parse(content):null;
