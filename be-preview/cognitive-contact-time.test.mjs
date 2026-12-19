@@ -28,3 +28,14 @@ test('live cognition references current time gap and preserves independent goals
  const p=core.prepare(h,scope,'早呀',when,undefined,{liveReply:true,clock});
  assert.match(core.replyPrompt(p,{clock}).instruction,/不能将未联系的时间直接等同等待或情绪变化/);
 });
+
+test('contact rhythm learns completed intervals across days and excludes current batch',async()=>{
+ const {contactRhythm}=await import('./cognitive-core.mjs');
+ const history=[];for(let d=1;d<=4;d++)for(let h=8;h<=10;h++){const start=Date.UTC(2026,11,d,h);history.push(t('assistant',new Date(start).toISOString()),t('user',new Date(start+10*60000).toISOString()));}
+ history.push(t('assistant','2026-12-04T11:00:00Z'),t('user','2026-12-04T20:00:00Z'));
+ const when='2026-12-04T20:01:00Z',rhythm=contactRhythm(history,when);
+ assert.equal(rhythm.sampleCount,12);assert.equal(rhythm.medianMinutes,10);assert.equal(rhythm.longGapMinutes,10);assert.equal(rhythm.observedUtcDays,4);
+ assert.equal(contactRhythm(history.slice(0,4),when),null);
+ assert.deepEqual(roleClock({history,when}).contactRhythm,rhythm);
+ assert.match(roleClockInstruction(roleClock({history,when})),/不是回复期限或情绪阈值/);
+});
