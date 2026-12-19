@@ -98,7 +98,7 @@ export function mergeRoleSocialNetwork(baseline,branch,{peerName=''}={}){
 }
 export function networkWithLife(graph,life){
  const g=graph??emptyNetwork(),people=new Map(g.people.map(p=>[p.id,p]));
- for(const p of life?.social?.people??[]){const id='life:'+p.id;if(!people.has(id))people.set(id,{id,name:p.name,context:p.context,external:true,kind:'life',detail:p.id})}
+ for(const p of life?.social?.people??[]){const id=p.networkId&&people.has(p.networkId)?p.networkId:'life:'+p.id;const existing=people.get(id);if(existing)people.set(id,{...existing,lifeId:p.id});else people.set(id,{id,name:p.name,context:p.context,external:true,kind:'life',detail:p.id,lifeId:p.id})}
  return {...g,people:[...people.values()]};
 }
 export function networkContext(graph,query='',max=10){
@@ -119,7 +119,7 @@ export function networkView(graph,{role,mask,named=[],life=[],linked=[],relation
  else if(initialRelationship&&!edges.some(e=>e.from==='self'&&e.to==='peer'||e.from==='peer'&&e.to==='self'))edges.push({id:'initial-peer',from:'self',to:'peer',type:'other',label:'起始设定',kind:'configured',status:'active',note:initialRelationship,evidence:[]});
  else if(!edges.some(e=>e.from==='self'&&e.to==='peer'||e.from==='peer'&&e.to==='self'))edges.push({id:'current-peer',from:'self',to:'peer',type:'acquaintance',label:'联系人',status:'active',kind:'scope',note:'尚未确认关系身份',evidence:[]});
  for(const p of named){const id='archive:'+p.name;const match=g.people.filter(n=>norm(n.name)===norm(p.name));if(match.length===1){const n=nodes.find(n=>n.id===match[0].id);if(n)n.archive=p.name;continue}nodes.push({id,name:p.name,kind:'named',detail:p.name});edges.push({id:'archive-edge:'+id,from:'self',to:id,type:'other',label:'认识的人',kind:'archive',status:'active',note:'原有记忆中提到的人物，关系尚未确定',evidence:[]})}
- for(const p of life){const id='life:'+p.id,existing=nodes.filter(n=>n.id!=='self'&&n.id!=='peer'&&norm(n.name)===norm(p.name)&&!!n.context&&norm(n.context)===norm(p.context)),same=nodes.find(n=>n.id===id)??(existing.length===1?existing[0]:null);if(same){same.lifeId=p.id;continue}nodes.push({id,name:p.name,kind:'life',detail:p.id,lifeId:p.id,context:p.context});edges.push({id:'life-edge:'+id,from:'self',to:id,type:'acquaintance',label:isRelationshipIdentity(p.context)?p.context:'认识的人',kind:'life',status:'active',note:p.impression??'角色自主生活记录',evidence:[]})}
+ for(const p of life){const id='life:'+p.id,existing=nodes.filter(n=>n.id!=='self'&&n.id!=='peer'&&norm(n.name)===norm(p.name)&&!!n.context&&norm(n.context)===norm(p.context)),same=nodes.find(n=>n.id===p.networkId)??nodes.find(n=>n.id===id)??(existing.length===1?existing[0]:null);if(same){same.lifeId=p.id;continue}nodes.push({id,name:p.name,kind:'life',detail:p.id,lifeId:p.id,context:p.context});edges.push({id:'life-edge:'+id,from:'self',to:id,type:'acquaintance',label:isRelationshipIdentity(p.context)?p.context:'认识的人',kind:'life',status:'active',note:p.impression??'角色自主生活记录',evidence:[]})}
  for(const p of linked){const id='linked:'+p.key;nodes.push({id,name:p.peerName||'交谈对象',kind:'linked',detail:p.key});edges.push({id:'linked-edge:'+id,from:'self',to:id,type:'acquaintance',label:'联机交流',kind:'linked',status:'active',note:'独立联机档案，不推定私人关系',evidence:[]})}
  return {nodes,edges};
 }
