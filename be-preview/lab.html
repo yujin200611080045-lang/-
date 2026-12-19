@@ -7534,9 +7534,9 @@ window.__beStartOffstage=accountId=>{
    const identity=core.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after,purpose:'offstage'});
    const writing=beHereWriting(p),writingPreset=window.__beOffline.resolveOfflinePreset(db.offlinePresets,writing.presetId);
    const messages=window.__beOffstage.offstageMessages({
-    roleName:c.name,
+    roleName:c.name,instant:now.toISOString(),
     peer:publicChatIdentity(c,m),clock:timeContext(c,m,now,history,clock),
-    roleSchedule,personalLife:context.personalLife,socialNetwork:context.socialNetwork,relationship:core.relationshipSummary(core.view(db.cognitiveHub,scope).state),memories:(context.memory??[]).slice(0,8),
+    roleSchedule,personalLife:{...context.personalLife,social:life.social},socialNetwork:core.phoneSocialGraph(db.cognitiveHub,scope,c.prompt,m.name),relationship:core.relationshipSummary(core.view(db.cognitiveHub,scope).state),memories:(context.memory??[]).slice(0,8),
     cognition:core.roleCognitionContext(context,['personalLife','socialNetwork','relationships','memory','phoneSocial']),
     director:director?{id:director.id,mode:director.mode,text:director.text,dueAt:director.dueAt,anchor:director.anchor?beOffstageArticles(p).filter(a=>a.id===director.anchor).map(({title,summary,thread})=>({title,summary,thread}))[0]:undefined}:undefined,
     previous
