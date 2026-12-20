@@ -35,7 +35,7 @@ function archiveRuntime(game){
  const $=id=>document.getElementById(id),by=new Map(game.records.map(r=>[r.id,r])),buttons=new Map();
  let found=new Set(game.starters),active=game.starters[0],done=false,hintLevel=0,ready=false,saving=null,dirty=false,tab='read';
  const questions=game.final.questions??[],answers=[];
- if(questions.length){$('archive-answer').hidden=true;const host=$('archive-question');host.textContent=game.final.question;for(const q of questions){const label=document.createElement('label'),input=document.createElement('input');label.textContent=q.question;input.setAttribute('aria-label',q.question);input.autocomplete='off';label.append(input);$('archive-questions').append(label);answers.push(input)}}
+ if(questions.length){$('archive-answer').hidden=true;const host=$('archive-question');host.textContent=game.final.question;for(const q of questions){const label=document.createElement('label'),input=document.createElement('input');label.textContent=q.question;input.setAttribute('aria-label',q.question);input.autocomplete='off';input.maxLength=160;input.onchange=()=>{if(ready)void save()};input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('archive-submit').click()};label.append(input);$('archive-questions').append(label);answers.push(input)}}
  const status=t=>{$('archive-status').textContent=t};
  function switchTab(next){
   tab=next;for(const name of ['read','notes','final']){$('archive-pane-'+name).hidden=name!==next;$('archive-tab-'+name).setAttribute('aria-pressed',String(name===next))}
@@ -145,9 +145,10 @@ export function validateNarrativeArchive(input){
 export function validateArchiveDepth(input,game){
  if(input.depth!==1)return game;
  if(game.records.length<10)throw Error('深度档案至少需要10份记录');
+ if(new Set(game.records.map(r=>r.body.trim())).size!==game.records.length)throw Error('不同档案不得重复同一份正文');
  const by=new Map(game.records.map(r=>[r.id,r])),raw=new Map(input.scenes.map(r=>[r.id,r]));
  const times=array(input.times,4,24,'时间表').map(t=>({id:field(t.id,12,'时间编号'),label:field(t.label,80,'明确时间')}));
- if(new Set(times.map(t=>t.id)).size!==times.length||new Set(times.map(t=>t.label)).size!==times.length||game.scenes.some(r=>!times.some(t=>t.id===r.time)))throw Error('时间表必须唯一并覆盖全部场景');
+ if(times.some(t=>!/^\d{2,4}$/.test(t.id))||new Set(times.map(t=>t.id)).size!==times.length||new Set(times.map(t=>t.label)).size!==times.length||game.scenes.some(r=>!times.some(t=>t.id===r.time)))throw Error('时间表必须唯一并覆盖全部场景');
  const timeMap=new Map(times.map(t=>[t.id,t.label])),places=new Map(game.places.map(p=>[p.id,p.name])),people=new Map(game.people.map(p=>[p.id,p.name]));
  const scenes=game.scenes.map(scene=>{
   const source=raw.get(scene.id),record=by.get(scene.id);
