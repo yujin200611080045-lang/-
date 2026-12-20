@@ -197,6 +197,66 @@ export function offlinePresenceState(thread,onlineMessages=[],cutoff=Infinity){
  }
  return state;
 }
+
+// Geographic time is independent of visit/room status. Use confirmed arrival
+// evidence, never a plan, a farewell alone, a device change, or chapter closure.
+const clockCities=[
+ ['Asia/Shanghai','北京 上海 广州 深圳 杭州 成都 重庆 南京 武汉 西安 天津 苏州 长沙 郑州 青岛 厦门 福州 昆明 大连 沈阳 哈尔滨 中国大陆 Beijing Shanghai Guangzhou Shenzhen Chengdu'],
+ ['Asia/Hong_Kong','香港 Hong-Kong'],['Asia/Macau','澳门 Macau'],['Asia/Taipei','台北 台湾 Taipei'],['Asia/Tokyo','东京 大阪 京都 日本 Tokyo Osaka Kyoto'],['Asia/Seoul','首尔 韩国 Seoul'],['Asia/Singapore','新加坡 Singapore'],['Asia/Bangkok','曼谷 Bangkok'],['Asia/Kolkata','新德里 孟买 Delhi Mumbai'],['Asia/Dubai','迪拜 Dubai'],
+ ['Europe/Paris','巴黎 法国 Paris Lyon 里昂'],['Europe/London','伦敦 英国 London'],['Europe/Berlin','柏林 德国 Berlin'],['Europe/Rome','罗马 Rome'],['Europe/Madrid','马德里 Madrid'],['Europe/Amsterdam','阿姆斯特丹 Amsterdam'],['Europe/Moscow','莫斯科 Moscow'],
+ ['America/Los_Angeles','洛杉矶 旧金山 西雅图 Los-Angeles San-Francisco Seattle'],['America/Vancouver','温哥华 Vancouver'],['America/New_York','纽约 波士顿 华盛顿 New-York Boston'],['America/Toronto','多伦多 Toronto'],['America/Chicago','芝加哥 Chicago'],['America/Denver','丹佛 Denver'],['America/Sao_Paulo','圣保罗 Sao-Paulo'],['Australia/Sydney','悉尼 Sydney'],['Australia/Melbourne','墨尔本 Melbourne'],['Pacific/Auckland','奥克兰 Auckland']
+];
+export function geographicClockZone(value){
+ const raw=String(value??'').trim();if(!raw)return '';
+ const zones=new Set();
+ for(const match of raw.matchAll(/\b[A-Za-z_]+(?:\/[A-Za-z_+-]+){1,2}\b/g)){try{new Intl.DateTimeFormat('en',{timeZone:match[0]});zones.add(match[0])}catch{}}
+ for(const [zone,names] of clockCities)for(const name of names.split(' ')){const term=name.replace(/-/g,' ');if(/^[A-Za-z]/.test(term)?new RegExp('\\b'+term+'\\b','i').test(raw):raw.includes(term))zones.add(zone)}
+ return zones.size===1?[...zones][0]:'';
+}
+export function roleGeographicClock(thread,history=[],cutoff=Infinity,{homeZone='',deviceZone=''}={}){
+ const rows=[];
+ for(const row of offlineExperienceArchive(thread??{})){
+  const stamp=Date.parse(row.time);if(!Number.isFinite(stamp)||stamp>cutoff)continue;
+  const p=row.presence;
+  if(p)rows.push({stamp,kind:'presence',p});
+  for(const line of String(row.knownText??'').split('\n')){
+   const m=line.match(/^(自己|对方)（(听见|看见|自身经历)）：(.+)$/);
+   if(m)rows.push({stamp,kind:'speech',actor:m[1]==='自己'?'role':'user',text:m[3]});
+  }
+ }
+ for(const row of history){const stamp=Date.parse(row?.time);if(!Number.isFinite(stamp)||stamp>cutoff||row.truncated||row.action==='silent'||!['assistant','user'].includes(row.role))continue;rows.push({stamp,kind:'speech',actor:row.role==='assistant'?'role':'user',text:row.content})}
+ rows.sort((a,b)=>a.stamp-b.stamp);
+ let state={zone:homeZone||deviceZone,source:'home',location:'',time:null};
+ const apply=(zone,source,location,stamp)=>{if(zone)state={zone,source,location,time:new Date(stamp).toISOString()}};
+ const uncertain=(stamp)=>{state={...state,source:'last-confirmed',time:new Date(stamp).toISOString()}};
+ for(const row of rows){
+  if(row.kind==='presence'){
+   const {p,stamp}=row;
+   // A validated role location is more specific than merely being together.
+   const zone=geographicClockZone(p.roleLocation);
+   if(zone&&p.quotes.some(q=>q.includes(p.roleLocation)&&!presenceHypothesis.test(q)))apply(zone,'location',p.roleLocation,stamp);
+   else if(p.status!=='apart'&&/^(?:对方|用户|玩家)(?:的)?(?:家|所在地|城市|住处)$/.test(p.roleLocation))apply(deviceZone,'visit-user',p.roleLocation,stamp);
+   continue;
+  }
+  for(const clause of String(row.text??'').split(/[。！？!?；\n]/)){
+   const t=clause.trim().replace(/^[“”"'‘’]+|[“”"'‘’]+$/g,'');if(!t||t.length>240||presenceHypothesis.test(t)||privateCue.test(t)||/曾经|以前|上次|去年|回忆|本来|差点|没到|还在路上|还在飞机|即将|快到|快回|马上|等我|等你|想去|去过|假装|梦见/.test(t))continue;
+   // The speaker's arrival is unambiguous; a user's arrival at the role's
+   // home never moves the role to the user's device zone.
+   const roleText=row.actor==='role'?t.replace(/^我(?!们)/,'角色'):t.replace(/^你(?!们)/,'角色');
+   const m=roleText.match(/^角色(?:现在|已经|刚刚|刚|终于|今天)?(?:抵达|到达|来到|到了|回到了|回到|搬到了|搬到|现在在|正在|在)([^，,。]{1,45})/);
+   const home=/^角色(?:已经|刚刚|刚|终于|现在)?(?:回到(?:了)?(?:自己家|自己的家|常住地|原来的城市|家乡)|回家了|到自己家了)/.test(roleText);
+   if(home){apply(homeZone||deviceZone,'returned-home','常住地',row.stamp);continue}
+   if(!m)continue;
+   const dest=m[1];if(/^(?:去|往|飞往|前往|路上|赶往|准备|计划|考虑|想|等|看|读|写|听|研究|搜索|订|买|查|联系|问|聊|说)/.test(dest)||/航班上|飞机上|火车上|途中|路上/.test(dest))continue;const zone=geographicClockZone(dest);
+   if(zone){apply(zone,'location',dest,row.stamp);continue}
+   const userPlace=row.actor==='role'?/^(?:你家|你那边|你那里|你这边|你这里|你身边|你的所在地|你的城市)/:/^(?:我家|我这边|我这里|我那里|我身边|我的所在地|我的城市)/;
+   if(userPlace.test(dest)){apply(deviceZone,'visit-user','用户所在地',row.stamp);continue}
+   if(/机场|车站|飞机|火车|酒店|公寓|客厅|卧室|厨房|楼下|附近/.test(dest))continue;
+   if(/^(?:抵达|到达|来到|到了|回到|搬到)/.test(roleText.replace(/^角色(?:现在|已经|刚刚|刚|终于|今天)?/,'')))uncertain(row.stamp);
+  }
+ }
+ return state;
+}
 export function offlineChatRerollInstant(thread,history,index,now=Date.now()){
  const original=Date.parse(history?.[index]?.time),base=Number.isFinite(original)?original:now;
  if(index!==history?.length-1)return base;
