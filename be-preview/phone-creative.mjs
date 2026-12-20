@@ -1,5 +1,5 @@
 // Role-authored creative works. Never run generated markup in the host document.
-import {compileArchive,refreshArchiveHTML,ARCHIVE_GUIDE} from './phone-creative-archive.mjs?v=5';
+import {compileArchive,refreshArchiveHTML,ARCHIVE_GUIDE} from './phone-creative-archive.mjs?v=6';
 export const MAX_WORK=64000,MAX_PROGRESS=8192;
 
 export const MEDIA_GUIDE='【专项创作媒介】音乐小样可输出 music:{tempo:90,tracks:[{name:"主旋律",instrument:"piano",notes:[{pitch:60,start:0,duration:1,velocity:0.8}]}],lyrics:"可选原创歌词"}，pitch 为 MIDI 音高整数 24–96，start/duration 单位为拍，velocity 为0.1–1，instrument 可为 piano、sine、bass、pluck、pad、drum。最多6轨、每轨最多256音符、总长最多64拍。由内置引擎合成可试听音频与 MIDI，不要自己编写播放器，不假称真人演唱。文学与文档可输出 document:{format:"txt|md|csv",body:"完整原创正文"}，提供真实文件和阅读预览；CSV 必须为实际表格文本。选择 music、document、archive 或 html 中的一种；不要求角色每次创作，也不强行将职业映射为作品。新版本应读取上次 media 结构，保留原作有意义的部分。';
@@ -81,7 +81,7 @@ export async function generateCreativeWork({messages,run,valid=()=>true,maxAttem
   if(!valid())return null;
   try{
    if(result.finishReason==='length')throw Error('作品输出被截断');
-   return parseCreativeWork(result.raw);
+   const work=parseCreativeWork(result.raw);if(work&&work.html.includes('<script>(function archiveRuntime(game){')){const raw=JSON.parse(String(result.raw).trim().replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/,''));if(raw.archive?.depth!==1)throw Error('新档案必须使用 depth:1 深度协议');}return work;
   }catch(e){
    if(i+1===limit)throw e;
    payload.push({role:'user',content:'本次作品未通过本地格式与离线兼容检查：'+e.message+'。保持原人物、动机、作品形式及核心构思；只修复必要问题，适当缩小范围，重新输出完整 JSON，不能只输出补丁。仍可选择不创作。'});
