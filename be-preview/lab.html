@@ -6211,8 +6211,8 @@ function beCognitiveMaterialBoundary(rows,cutoff=Infinity,strict=true){
  return rows.filter(row=>{const t=Date.parse(row.occurredAt??row.time),written=Date.parse(row.editedAt??row.time);return (Number.isFinite(t)?t<=cutoff:!strict)&&(!Number.isFinite(written)||written<=cutoff)});
 }
 function beCognitiveMaterials(c,m,index,when,replay=false){
- const scope=beCognitiveScope(c,m),historical=Number.isInteger(index),candidate=when??(historical?historyFor(c,m)[index]?.time:undefined),stamp=candidate instanceof Date?candidate.getTime():typeof candidate==='number'?candidate:Date.parse(candidate),cutoff=Number.isFinite(stamp)?stamp:historical?-Infinity:Infinity;
- const summaries=beCognitiveMemory(scope,index);
+ const scope=beCognitiveScope(c,m),historical=Number.isInteger(index),candidate=when??(historical?historyFor(c,m)[index]?.time:undefined),stamp=candidate instanceof Date?candidate.getTime():typeof candidate==='number'?candidate:Date.parse(candidate),cutoff=Number.isFinite(stamp)?stamp:historical||replay?-Infinity:Infinity;
+ const summaries=beCognitiveMemory(scope,index).filter(row=>{if(!historical&&!replay)return true;const occurrence=Date.parse(row.occurredAt),edited=Date.parse(row.editedAt);return (!Number.isFinite(occurrence)||occurrence<=cutoff)&&(!Number.isFinite(edited)||edited<=cutoff)});
  // Live requests retain untimed legacy material; historical requests require a known occurrence.
  const strictBoundary=historical||replay;
  const shared=[...beCreativeMemory(c,m,cutoff),...beGomokuMemory(c,m,cutoff),...(window.__beCoupleMeals?.mealMemoryMaterials(db.coupleSpaces?.[scope.branchId]?.mealBook)??[]),...(window.__beCoupleSpace?.memoryMaterials(db.coupleSpaces?.[scope.branchId])??[]),...window.__beLoveCommission.commissionMemoryMaterials(beCommissionRow(c,m).records,beCommissionEvidenceRows(c,m))];
