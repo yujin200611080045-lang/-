@@ -20,3 +20,11 @@ test('white social background uses readable muted ink and minimal list has no gr
 });
 
 test('social preset reaches scoped role pages, my moments, editors, subpages and overlays',()=>{for(const fn of ['beRoleFrame','beMyMomentsPage','meSubpage','momentEditorPage','momentOverlay','beOpenMeDrawer','beAnonymousAnswer']){const a=html.indexOf('function '+fn+'(');assert.ok(a>=0,fn);assert.ok(html.slice(a,a+3000).includes('beSocialAppearance('),fn)}assert.match(css,/\[data-social-appearance="glass"\][^\n]*\.beRoleEntry/);assert.match(css,/\[data-social-appearance="minimal"\][^\n]*\.beRoleEntry/);assert.ok(html.includes("beSocialAppearance(m)+'"));});
+
+test('both social presets remove selection blocks and use a four-position underline',()=>{
+ assert.match(css,/\.socialpage\[data-social-appearance="minimal"\] \.socialnav\{background:transparent;border:0/);
+ assert.match(css,/\.socialpage\[data-social-appearance="glass"\] \.socialnav button\[aria-current="page"\]\{background:transparent/);
+ assert.match(css,/\.socialnav::after\{left:0;width:25%;height:2px/);
+ for(const [tab,i] of [['contacts',1],['moments',2],['me',3]])assert.ok(css.includes('.socialpage[data-tab="'+tab+'"] .socialnav{--nav-index:'+i+'}'));
+ assert.match(css,/translateX\(calc\(var\(--nav-index\) \* 100%\)\)/);
+});

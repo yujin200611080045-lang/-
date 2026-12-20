@@ -142,13 +142,13 @@ html[data-be-tone="white"] #shell .bePetPage select option {background:#fff;colo
 html[data-be-tone="white"] #shell [data-social-appearance]{--social-ink:#171717;--social-muted:#666;--social-line:#00000010;--social-surface:#f5f5f5;--social-dock:#fffffff0;--social-selected:#0000000a}
 #shell .socialpage[data-social-appearance] :is(.socialpreview,.socialtime,.socialcount,.socialempty){color:var(--social-muted);opacity:1;text-shadow:none}
 #shell .socialpage[data-social-appearance] .socialname{color:var(--social-ink)}
-#shell .socialpage[data-social-appearance="minimal"] .socialnav{background:var(--social-dock);border:1px solid var(--social-line);box-shadow:none;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+#shell .socialpage[data-social-appearance="minimal"] .socialnav{background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 #shell .socialpage[data-social-appearance="minimal"] .socialnav button{color:var(--social-muted);background:transparent}
-#shell .socialpage[data-social-appearance="minimal"] .socialnav button[aria-current="page"]{color:var(--social-ink);background:var(--social-selected)}
+#shell .socialpage[data-social-appearance="minimal"] .socialnav button[aria-current="page"]{color:var(--social-ink);background:transparent}
 #shell .socialpage[data-social-appearance="minimal"] .socialnav :is(svg,span){filter:none;text-shadow:none}
-#shell .socialpage[data-social-appearance="glass"] .socialnav{background:linear-gradient(155deg,#ffffff24,#ffffff09 38%,#ffffff05 68%,#ffffff17);-webkit-backdrop-filter:blur(5px) saturate(1.22);backdrop-filter:blur(5px) saturate(1.22);box-shadow:0 5px 16px #0002}
+#shell .socialpage[data-social-appearance="glass"] .socialnav{background:linear-gradient(0deg,var(--social-surface),transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:none;border:0}
 #shell .socialpage[data-social-appearance="glass"] .socialnav button{color:var(--social-ink)}
-#shell .socialpage[data-social-appearance="glass"] .socialnav button[aria-current="page"]{background:var(--social-selected)}
+#shell .socialpage[data-social-appearance="glass"] .socialnav button[aria-current="page"]{background:transparent;color:var(--social-ink)}
 html[data-be-tone="white"] #shell .socialpage[data-social-appearance="glass"] .socialsearch input{color:var(--social-ink);text-shadow:none;color-scheme:light;background:#00000009}
 #shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialhead{height:52px;min-height:52px;background:transparent;border:0;grid-template-columns:44px 1fr 44px;padding:0 14px;color:var(--social-ink)}
 #shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialhead button{width:40px;height:40px;padding:0;margin:0;display:grid;place-items:center;background:transparent;border:0;color:var(--social-ink);box-shadow:none}
@@ -254,3 +254,19 @@ html:not([data-be-tone="white"]) .beAnonymousDialog[data-social-appearance]{--so
 #shell .beReceivedSource{border:0;background:transparent;flex:none;padding:8px 2px}
 #shell [data-social-appearance="glass"] .beReceivedRow{padding:8px 10px;margin:6px 0;border:1px solid var(--social-glass-line);border-radius:12px;background:var(--social-glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 #shell .beArcadeCreation .beArcadeInfo{min-height:80px}
+
+/* Four equal navigation targets, with a single moving underline. */
+#shell .socialpage[data-social-appearance] .socialnav{--nav-index:0;gap:0;padding:0 0 6px;border:0;border-radius:0;box-shadow:none}
+#shell .socialpage[data-social-appearance] .socialnav button{position:relative;gap:4px;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--social-muted);padding:0 2px 5px;min-height:44px}
+#shell .socialpage[data-social-appearance] .socialnav button[aria-current="page"]{background:transparent;color:var(--social-ink);box-shadow:none}
+#shell .socialpage[data-social-appearance] .socialnav svg{width:20px;height:20px;stroke-width:1.5;filter:none}
+#shell .socialpage[data-social-appearance] .socialnav button[aria-current="page"] svg{stroke-width:1.7}
+#shell .socialpage[data-social-appearance] .socialnav span{text-shadow:none;font-size:11px;line-height:14px}
+#shell .socialpage[data-social-appearance] .socialnav::after{content:"";position:absolute;bottom:5px;left:calc((100% / 4) * .5 - 10px);width:20px;height:1.5px;border-radius:1px;background:var(--social-ink);pointer-events:none;transform:translateX(calc(var(--nav-index) * var(--nav-step,0px)));transition:transform .22s ease}
+#shell .socialpage[data-tab="contacts"] .socialnav{--nav-index:1}
+#shell .socialpage[data-tab="moments"] .socialnav{--nav-index:2}
+#shell .socialpage[data-tab="me"] .socialnav{--nav-index:3}
+/* Percent translation is relative to the indicator's own track, not its short line. */
+#shell .socialpage[data-social-appearance] .socialnav::after{left:0;width:25%;height:2px;background:linear-gradient(var(--social-ink),var(--social-ink)) center / 20px 1.5px no-repeat;transform:translateX(calc(var(--nav-index) * 100%))}
+@media(prefers-reduced-motion:reduce){#shell .socialpage[data-social-appearance] .socialnav::after{transition:none}}
+@media(prefers-reduced-transparency:reduce){#shell .socialpage[data-social-appearance="minimal"] .socialnav{background:transparent}#shell .socialpage[data-social-appearance="glass"] .socialnav{background:var(--social-dock);backdrop-filter:none;-webkit-backdrop-filter:none}}
