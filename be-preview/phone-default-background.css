@@ -204,14 +204,14 @@ html[data-be-tone="white"] #shell [data-social-appearance],html[data-be-tone="wh
 #shell [data-social-appearance] :is(.beAnonymousCard button,.beRoleFeed form button,.momentphotoadd,.momentpublish){color:var(--social-ink);border-color:var(--social-line)}
 #shell [data-social-appearance] .momentscover,#shell [data-social-appearance] .momentscoverphoto{background:transparent}
 #shell [data-social-appearance] .beMyMomentsBack{color:var(--social-ink);text-shadow:none}
-#shell [data-social-appearance] .momentdetailpanel,#shell [data-social-appearance] .momentmenupanel{color:var(--social-ink)}
+#shell [data-social-appearance] .momentdetailpanel,#shell [data-social-appearance] .momentmenu{color:var(--social-ink)}
 #shell [data-social-appearance="glass"] :is(.beRoleChat,.beAnonymousCard,.beAnonymousEmpty,.meidentitycard,.meglasslinks,.favoriteentry,.beRoleFeed form textarea){
  background:var(--social-glass);border:1px solid var(--social-glass-line);box-shadow:var(--social-glass-shadow);-webkit-backdrop-filter:blur(14px) saturate(1.22);backdrop-filter:blur(14px) saturate(1.22);color:var(--social-ink)
 }
 #shell [data-social-appearance="glass"] :is(.beRoleEntry,.beAnonymousEntry .beAnonymousTitle){background:transparent;color:var(--social-ink)}
 #shell [data-social-appearance="glass"] .beRoleEntry{padding:14px 16px;background:var(--social-glass);border:1px solid var(--social-glass-line);border-radius:18px;box-shadow:var(--social-glass-shadow);-webkit-backdrop-filter:blur(14px) saturate(1.22);backdrop-filter:blur(14px) saturate(1.22)}
 #shell [data-social-appearance="glass"] :is(.beRoleFeed form button,.momentphotoadd,.momentpublish){background:var(--social-glass);border:1px solid var(--social-glass-line)}
-#shell .beMeDrawer[data-social-appearance="glass"],#shell .momentoverlay[data-social-appearance="glass"] :is(.momentdetailpanel,.momentmenupanel),.beAnonymousDialog[data-social-appearance="glass"]{background:var(--social-dialog-glass);color:var(--social-ink,var(--be-page-ink));-webkit-backdrop-filter:blur(24px) saturate(1.2);backdrop-filter:blur(24px) saturate(1.2)}
+#shell .beMeDrawer[data-social-appearance="glass"],#shell .momentoverlay[data-social-appearance="glass"] :is(.momentdetailpanel,.momentmenu),.beAnonymousDialog[data-social-appearance="glass"]{background:var(--social-dialog-glass);color:var(--social-ink,var(--be-page-ink));-webkit-backdrop-filter:blur(24px) saturate(1.2);backdrop-filter:blur(24px) saturate(1.2)}
 #shell [data-social-appearance="minimal"] :is(.beRoleChat,.beRoleEntry,.beAnonymousCard,.beAnonymousEmpty,.meidentitycard,.meglasslinks,.favoriteentry,.beRoleFeed form textarea){background:transparent;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--social-ink)}
 #shell [data-social-appearance="minimal"] :is(.beRoleEntry,.beAnonymousCard,.favoriteentry){padding:15px 0;border-bottom:1px solid var(--social-line)}
 #shell [data-social-appearance="minimal"] .beRoleLinks{gap:0}
@@ -221,10 +221,16 @@ html[data-be-tone="white"] #shell [data-social-appearance],html[data-be-tone="wh
 #shell [data-social-appearance="minimal"][data-tab="contacts"] :is(.socialrow,.socialsearch input){background:transparent;color:var(--social-ink);border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 #shell [data-social-appearance="minimal"][data-tab="contacts"] .socialrow{border-radius:0;border-bottom:1px solid var(--social-line)}
 #shell [data-social-appearance="minimal"][data-tab="contacts"] .socialsearch input{background:var(--social-surface);border-radius:12px}
-#shell .beMeDrawer[data-social-appearance="minimal"],#shell .momentoverlay[data-social-appearance="minimal"] :is(.momentdetailpanel,.momentmenupanel),.beAnonymousDialog[data-social-appearance="minimal"]{background:var(--social-panel);color:var(--social-ink,var(--be-page-ink));box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#shell .beMeDrawer[data-social-appearance="minimal"],#shell .momentoverlay[data-social-appearance="minimal"] :is(.momentdetailpanel,.momentmenu),.beAnonymousDialog[data-social-appearance="minimal"]{background:var(--social-panel);color:var(--social-ink,var(--be-page-ink));box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 #shell .beMeDrawer[data-social-appearance] :is(small,.beMeDrawerIdentity small){color:var(--social-muted)}
 #shell .beMeDrawer[data-social-appearance] .beMeDrawerIdentity{border-color:var(--social-line)}
 #shell .beMeDrawer[data-social-appearance] button{color:var(--social-ink)}
 .beAnonymousDialog[data-social-appearance] :is(label,small){color:var(--be-page-muted)}
 .beAnonymousDialog[data-social-appearance] textarea{background:var(--be-page-wash);color:var(--be-page-ink)}
 @media(prefers-reduced-transparency:reduce){#shell [data-social-appearance="glass"] :is(.beRoleChat,.beRoleEntry,.beAnonymousCard,.beAnonymousEmpty,.meidentitycard,.meglasslinks,.favoriteentry){background:var(--social-panel);-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+#shell .momentoverlay[data-social-appearance] :is(.momentdetailpanel,.momentmenu){border-color:var(--social-line)}
+#shell .momentoverlay[data-social-appearance] :is(.momentdetailhead button,.momentmenu button,.momentmore){color:var(--social-ink);background:transparent;border-color:var(--social-line)}
+html[data-be-tone="white"] .beAnonymousDialog[data-social-appearance]{--social-ink:#171717;--social-muted:#666}
+html:not([data-be-tone="white"]) .beAnonymousDialog[data-social-appearance]{--social-ink:#f5f5f5;--social-muted:#b8b8b8}
+.beAnonymousDialog[data-social-appearance] button{color:var(--social-ink);border-color:var(--be-page-line)}
