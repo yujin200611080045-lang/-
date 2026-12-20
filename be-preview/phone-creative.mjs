@@ -1,5 +1,5 @@
 // Role-authored creative works. Never run generated markup in the host document.
-import {compileArchive,refreshArchiveHTML,ARCHIVE_GUIDE} from './phone-creative-archive.mjs?v=4';
+import {compileArchive,refreshArchiveHTML,ARCHIVE_GUIDE} from './phone-creative-archive.mjs?v=5';
 export const MAX_WORK=64000,MAX_PROGRESS=8192;
 
 export const MEDIA_GUIDE='【专项创作媒介】音乐小样可输出 music:{tempo:90,tracks:[{name:"主旋律",instrument:"piano",notes:[{pitch:60,start:0,duration:1,velocity:0.8}]}],lyrics:"可选原创歌词"}，pitch 为 MIDI 音高整数 24–96，start/duration 单位为拍，velocity 为0.1–1，instrument 可为 piano、sine、bass、pluck、pad、drum。最多6轨、每轨最多256音符、总长最多64拍。由内置引擎合成可试听音频与 MIDI，不要自己编写播放器，不假称真人演唱。文学与文档可输出 document:{format:"txt|md|csv",body:"完整原创正文"}，提供真实文件和阅读预览；CSV 必须为实际表格文本。选择 music、document、archive 或 html 中的一种；不要求角色每次创作，也不强行将职业映射为作品。新版本应读取上次 media 结构，保留原作有意义的部分。';
@@ -170,7 +170,7 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
   if(busy||(!archive&&x.op==='save'&&Date.now()-last<300)){reply(null,'操作过快');return}
   busy=true;if(x.op==='save')last=Date.now();try{if(x.op==='load')reply(progressValue(await load()??null));else{await save(progressValue(x.value));reply(true);status.textContent=structured?'进度已保存':''}}catch(err){reply(null,String(err.message));status.textContent='进度未保存：'+err.message}finally{busy=false;finish()}
  };
- const back=button('',exit);back.setAttribute('aria-label','返回');back.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>';back.className='beCreativeBack';head.append(back,el('strong',work.title));
+ const back=button('',exit);back.setAttribute('aria-label','返回');back.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>';back.className='beCreativeBack';head.append(back,el('strong',work.title));
  let audioURL='',audio=null;const structured=work.media?.kind==='music'||work.media?.kind==='document';
  const mediaPanel=el('div',null,structured?'beMediaReader':'beMediaExports');
  if(!structured){d.classList.add('beCreativeImmersive');const match=archive&&/html\{background:(#[0-9a-f]{6});color:(#[0-9a-f]{6})/i.exec(updatedArchive??work.html);if(match){d.style.setProperty('--be-game-bg',match[1]);d.style.setProperty('--be-game-ink',match[2])}else{d.style.setProperty('--be-game-bg','#171717');d.style.setProperty('--be-game-ink','#eeeeee')}if(archive)d.classList.add('beArchiveImmersive');}

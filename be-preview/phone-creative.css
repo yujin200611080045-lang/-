@@ -59,7 +59,7 @@
 
 /* Immersive games: the game canvas, not a cream-colored document shell, owns the viewport. */
 html:has(.beCreativePlayer.beCreativeImmersive[open]),html:has(.beCreativePlayer.beCreativeImmersive[open]) body{background:#171717!important}
-html:has(.beCreativePlayer.beArchiveImmersive[open]),html:has(.beCreativePlayer.beArchiveImmersive[open]) body{background:#1d2226!important}
+html:has(.beCreativePlayer.beArchiveImmersive[open]),html:has(.beCreativePlayer.beArchiveImmersive[open]) body{background:#181818!important}
 .beCreativePlayer.beCreativeImmersive[open]{padding:max(env(safe-area-inset-top,0px),var(--be-safe-top,0px)) 0 0;background:var(--be-game-bg,#171717);color:var(--be-game-ink,#eee);isolation:isolate}
 .beCreativePlayer.beCreativeImmersive>header{position:relative;z-index:2;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;min-height:44px;padding:0 12px;gap:6px;background:var(--be-game-bg);border-bottom:1px solid #8883}
 .beCreativePlayer.beCreativeImmersive>header strong{font:500 13px/1.4 system-ui,sans-serif;letter-spacing:.03em}
@@ -71,3 +71,11 @@ html:has(.beCreativePlayer.beArchiveImmersive[open]),html:has(.beCreativePlayer.
 .beCreativePlayer button:focus{outline:0;box-shadow:none}
 .beCreativePlayer button:focus-visible{outline:1px solid currentColor;outline-offset:-3px}
 .beCreativePlayer.beCreativeImmersive .beCreativeFeedback{background:var(--be-game-bg);color:var(--be-game-ink)}
+
+/* Match native chat/game navigation: small glyph inside an accessible hit area. */
+.beCreativePlayer.beCreativeImmersive>header .beCreativeBack{width:40px;height:40px;min-height:40px;padding:0;border:0;outline:none;box-shadow:none;background:transparent;display:grid;place-items:center}
+.beCreativePlayer.beCreativeImmersive>header .beCreativeBack svg{display:block;width:18px!important;height:18px!important;max-width:18px;max-height:18px;flex:none;stroke-width:1.5}
+.beCreativePlayer.beCreativeImmersive>header .beCreativeBack:focus,.beCreativePlayer.beCreativeImmersive>header .beCreativeBack:focus-visible{outline:none;box-shadow:none}
+.beCreativePlayer.beCreativeImmersive>header .beCreativeBack:active{opacity:.55}
+@media(any-hover:hover) and (any-pointer:fine){.beCreativePlayer.beCreativeImmersive>header .beCreativeBack:focus-visible{outline:1px solid #888;outline-offset:-4px;border-radius:50%}}
+.beCreativePlayer.beArchiveImmersive[open]{background:#181818;color:#ededed;--be-game-bg:#181818!important;--be-game-ink:#ededed!important}
