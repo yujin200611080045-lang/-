@@ -89,3 +89,21 @@ test('saved narrative games refresh to the immersive interface without changing 
 const deep=()=>{const times=Array.from({length:10},(_,i)=>({id:String(i+1).padStart(2,'0'),label:'23:'+String(i*5).padStart(2,'0')}));const people=[{id:'A',name:'阿远'},{id:'B',name:'小林'}],places=[{id:'ST',name:'车站'},{id:'BK',name:'书店'}];const scenes=times.map((t,i)=>({id:'s'+i,time:t.id,place:i%2?'BK':'ST',cast:['A','B'],title:'记录'+i,body:'测试记录 '+i+'\n'+times.map(t=>t.label+' 车站 书店 阿远 小林').join('\n')+'\n'+'记录员核对了当班登记，确认现场记录没有遗漏。'.repeat(8),requires:i<2?[]:['s'+(i-2),'s'+(i-1)],hints:i<2?[]:['核对时间','确认到场人员'],evidence:i<2?[]:[{from:'s'+(i-2),quote:t.label},{from:'s'+(i-1),quote:'阿远'}],proof:i<2?[]:[{axis:'time',value:t.id,from:'s'+(i-2),quote:t.label,reason:'时间表'},{axis:'place',value:i%2?'BK':'ST',from:'s'+(i-1),quote:i%2?'书店':'车站',reason:'地点登记'},{axis:'person',value:'A',from:'s'+(i-1),quote:'阿远',reason:'人员登记'},{axis:'person',value:'B',from:'s'+(i-1),quote:'小林',reason:'人员登记'}]}));return {version:2,depth:1,intro:'按时间地点人员检索',people,places,times,scenes,final:{question:'调查结论',answers:['完成'],requires:['s8','s9'],ending:'调查结论依据两份记录核对事件发生的先后顺序。'.repeat(15),questions:['人物','时间','地点'].map(question=>({question,answers:['答案'],evidence:[{from:'s8',quote:'阿远'},{from:'s9',quote:'小林'}]}))}}};
 test('deep archive enforces distinct lengthy records, all address axes and multipart conclusion evidence',()=>{const g=deep(),html=compileArchive(g);assert.equal(refreshArchiveHTML(html),html);assert.equal(validateNarrativeArchive(g).final.questions.length,3);let bad=deep();bad.scenes[2].proof.pop();assert.throws(()=>compileArchive(bad),/全部在场人物/);bad=deep();bad.scenes[2].body='短';assert.throws(()=>compileArchive(bad),/正文过短/);bad=deep();bad.scenes[2].body=bad.scenes[1].body;assert.throws(()=>compileArchive(bad),/重复/);bad=deep();bad.final.questions[0].evidence[0].quote='不存在';assert.throws(()=>compileArchive(bad),/真实原文/)});
 test('deep archive can be discovered and solved with multipart answers',async()=>{const html=compileArchive(deep()),script=html.match(/<script>([\s\S]*)<\/script>/)[1];let stored=null;const nodes=new Map(),node=()=>({value:'',textContent:'',children:[],setAttribute(){},append(b){this.children.push(b)},click(){return this.onclick?.()}}),get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)};vm.runInNewContext(script,{document:{getElementById:get,createElement:node},window:{workshop:{load:async()=>null,save:async v=>{stored=v}}}});await new Promise(r=>setImmediate(r));for(let i=2;i<10;i++){get('archive-search').value=String(i+1).padStart(2,'0')+'-'+(i%2?'BK':'ST')+'-A-B';await get('archive-find').click()}for(const label of get('archive-questions').children)label.children[0].value='答案';await get('archive-submit').click();assert.equal(stored.done,true);assert.equal(stored.found.length,10);assert.equal(stored.answers.length,3)});
+
+test('open narrative modes preserve the archive graph without mandatory quiz or ending',async()=>{
+ for(const mode of ['open','reveal','quiz']){
+  const g=deep();g.depth=2;
+  g.final=mode==='open'?{mode}:mode==='reveal'?{mode,requires:['s9'],ending:'最后一页。'}:{...g.final,mode,questions:[]};
+  const html=compileArchive(g);assert.equal(refreshArchiveHTML(html),html);
+  const nodes=new Map(),node=()=>({value:'',textContent:'',children:[],setAttribute(){},append(b){this.children.push(b)},click(){return this.onclick?.()}}),get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)};
+  let stored=null;
+  vm.runInNewContext(html.match(/<script>([\s\S]*)<\/script>/)[1],{document:{getElementById:get,createElement:node},window:{workshop:{load:async()=>null,save:async v=>{stored=v}}}});
+  await new Promise(r=>setImmediate(r));
+  if(mode==='open')assert.equal(get('archive-tab-final').hidden,true);
+  if(mode==='reveal')assert.equal(get('archive-ending').textContent,'');
+  for(let i=2;i<10;i++){get('archive-search').value=String(i+1).padStart(2,'0')+'-'+(i%2?'BK':'ST')+'-A-B';await get('archive-find').click()}
+  if(mode==='quiz'){get('archive-answer').value='完成';await get('archive-submit').click()}
+  assert.equal(stored.found.length,10);assert.equal(stored.done,mode!=='open');
+  if(mode==='reveal')assert.equal(get('archive-ending').textContent,'最后一页。');
+ }
+});
