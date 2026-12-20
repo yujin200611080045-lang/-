@@ -34,6 +34,8 @@ function archiveRuntime(game){
  const norm=v=>String(v??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
  const $=id=>document.getElementById(id),by=new Map(game.records.map(r=>[r.id,r])),buttons=new Map();
  let found=new Set(game.starters),active=game.starters[0],done=false,hintLevel=0,ready=false,saving=null,dirty=false,tab='read';
+ const questions=game.final.questions??[],answers=[];
+ if(questions.length){$('archive-answer').hidden=true;const host=$('archive-question');host.textContent=game.final.question;for(const q of questions){const label=document.createElement('label'),input=document.createElement('input');label.textContent=q.question;input.setAttribute('aria-label',q.question);input.autocomplete='off';input.maxLength=160;input.onchange=()=>{if(ready)void save()};input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('archive-submit').click()};label.append(input);$('archive-questions').append(label);answers.push(input)}}
  const status=t=>{$('archive-status').textContent=t};
  function switchTab(next){
   tab=next;for(const name of ['read','notes','final']){$('archive-pane-'+name).hidden=name!==next;$('archive-tab-'+name).setAttribute('aria-pressed',String(name===next))}
@@ -48,16 +50,16 @@ function archiveRuntime(game){
   $('archive-count').textContent='已发现 '+found.size+' / '+game.records.length;
   $('archive-ending').textContent=done?game.final.ending:'';
   $('archive-question').textContent=game.final.question;
-  $('archive-answer').disabled=!ready||done;$('archive-submit').disabled=!ready||done;
+  $('archive-answer').disabled=!ready||done;for(const input of answers)input.disabled=!ready||done;$('archive-submit').disabled=!ready||done;
   for(const id of ['archive-search','archive-find','archive-hint','archive-save'])$(id).disabled=!ready;
  }
  function save(){
   if(!ready)return Promise.resolve();dirty=true;
   if(saving)return saving;
-  saving=(async()=>{while(dirty){dirty=false;try{await window.workshop.save({v:1,found:[...found],done,notes:$('archive-notes').value.slice(0,1000)});$('archive-save-state').textContent='已保存'}catch{$('archive-save-state').textContent='未保存 · 请在笔记页重试';break}}})().finally(()=>{saving=null});
+  saving=(async()=>{while(dirty){dirty=false;try{await window.workshop.save({v:1,found:[...found],done,notes:$('archive-notes').value.slice(0,1000),...(questions.length?{answers:answers.map(a=>String(a.value).slice(0,160))}:{})});$('archive-save-state').textContent='已保存'}catch{$('archive-save-state').textContent='未保存 · 请在笔记页重试';break}}})().finally(()=>{saving=null});
   return saving;
  }
- $('archive-intro').textContent=game.intro+(game.version===2?'\n\n人物：'+game.people.map(p=>p.id+' '+p.name).join(' · ')+'\n地点：'+game.places.map(p=>p.id+' '+p.name).join(' · '):'');$('archive-search').placeholder=game.label;
+ $('archive-intro').textContent=game.intro+(game.version===2?'\n\n人物：'+game.people.map(p=>p.id+' '+p.name).join(' · ')+'\n地点：'+game.places.map(p=>p.id+' '+p.name).join(' · ')+(game.times?'\n时间：'+game.times.map(t=>t.id+' '+t.label).join(' · '):''):'');$('archive-search').placeholder=game.label;
  for(const name of ['read','notes','final'])$('archive-tab-'+name).onclick=()=>switchTab(name);
  $('archive-find').onclick=async()=>{
   if(!ready)return;const q=norm($('archive-search').value);
@@ -74,7 +76,7 @@ function archiveRuntime(game){
  $('archive-submit').onclick=async()=>{
   if(!ready||done)return;
   if(!game.final.requires.every(id=>found.has(id))){$('archive-verdict').textContent='目前掌握的档案还不足以得出结论。';return}
-  if(!game.final.answers.some(a=>norm(a)===norm($('archive-answer').value))){$('archive-verdict').textContent='结论尚不正确，可以继续调查。';return}
+  if(questions.length?questions.some((q,i)=>!q.answers.some(a=>norm(a)===norm(answers[i].value))):!game.final.answers.some(a=>norm(a)===norm($('archive-answer').value))){$('archive-verdict').textContent='结论尚不正确，可以继续调查。';return}
   done=true;$('archive-verdict').textContent='调查完成';render();await save();
  };
  $('archive-answer').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('archive-submit').click()};
@@ -85,7 +87,7 @@ function archiveRuntime(game){
    if(s?.v===1&&Array.isArray(s.found)){
     const wanted=new Set(s.found);let more=true;
     while(more){more=false;for(const r of game.records)if(wanted.has(r.id)&&!found.has(r.id)&&r.requires.every(id=>found.has(id))){found.add(r.id);more=true}}
-    done=s.done===true&&game.final.requires.every(id=>found.has(id));$('archive-notes').value=typeof s.notes==='string'?s.notes.slice(0,1000):'';
+    done=s.done===true&&game.final.requires.every(id=>found.has(id));if(Array.isArray(s.answers))answers.forEach((a,i)=>a.value=typeof s.answers[i]==='string'?s.answers[i].slice(0,160):'');$('archive-notes').value=typeof s.notes==='string'?s.notes.slice(0,1000):'';
    }
    ready=true;$('archive-retry').hidden=true;status('');render();
   }catch{status('读取存档失败。请重试，避免覆盖原进度。');$('archive-retry').hidden=false}
@@ -96,8 +98,8 @@ const archiveInterfaceCSS="/* Compact terminal layout. The author's validated pa
 export function compileArchive(input){
  const game=input?.version===2?validateNarrativeArchive(input):validateArchive(input),t={...game.theme,background:'#181818',ink:'#ededed',accent:'#dedede'};
  const data=JSON.stringify(game).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
- return '<style>html{background:'+t.background+';color:'+t.ink+'}body{--accent:'+t.accent+';background:'+t.background+';color:'+t.ink+';font:16px/1.75 '+t.font+';padding:22px 22px 32px;max-width:720px;margin:auto}*{box-sizing:border-box}[hidden]{display:none!important}button,input,textarea{font:inherit;color:inherit;border:0;background:transparent;min-height:44px}button{cursor:pointer;padding:8px 12px}button:disabled{opacity:.4}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}input,textarea{width:100%;min-width:0;padding:12px 14px;border-radius:12px;background:rgba(127,127,127,.09);font-size:16px}textarea{min-height:180px;resize:vertical}article{white-space:pre-wrap;overflow-wrap:anywhere}h2{font-size:23px;line-height:1.35;font-weight:500;margin:10px 0 20px}small,.archive-kicker{font:11px/1.5 system-ui,sans-serif;letter-spacing:.12em;opacity:.65}.archive-mast{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}.archive-mast b{font-weight:500;letter-spacing:.18em}.archive-intro{margin:0 0 18px;opacity:.8;font-size:14px;line-height:1.75}.archive-intro summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:13px}.archive-row{display:flex;gap:8px;align-items:center}.archive-row button,.archive-primary{flex:none;background:var(--accent);color:#fff;border-radius:12px;font:500 14px system-ui;padding:12px 18px}.archive-status{font-size:12px;opacity:.7;min-height:18px;margin:6px 0}.archive-nav{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:4px -22px 18px;padding:0 22px 5px}.archive-nav button{flex:none;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:13px system-ui;border-radius:18px;background:rgba(127,127,127,.07);min-height:40px}.archive-nav button[aria-pressed=true]{background:var(--accent);color:#fff}.archive-tabs{display:flex;gap:4px;justify-content:space-between;margin:14px 0 22px}.archive-tabs button{flex:1;font:13px system-ui;opacity:.6;border-radius:10px}.archive-tabs button[aria-pressed=true]{opacity:1;background:rgba(127,127,127,.1);font-weight:600}.archive-paper{padding:18px 0 26px;min-height:180px}.archive-paper article{line-height:1.95;font-size:16px}.archive-hint{font:13px system-ui;opacity:.8;padding-left:0}.archive-note{font-size:12px;opacity:.7}.archive-end{margin-top:20px;white-space:pre-wrap}.archive-save{display:flex;align-items:center;gap:12px;margin-top:10px}#archive-hinttext{font-size:14px;opacity:.8;white-space:pre-wrap}'+archiveInterfaceCSS+'</style>'+
- '<main><div class="archive-mast"><b class="archive-kicker">ARCHIVE / 档案室</b><small id="archive-count"></small></div><details class="archive-intro"><summary>调查说明</summary><article id="archive-intro"></article></details><div class="archive-row"><input id="archive-search" aria-label="档案检索" autocomplete="off"><button id="archive-find">检索</button></div><p class="archive-status" id="archive-status" role="status"></p><button id="archive-retry" hidden>重试读取存档</button><nav class="archive-nav" id="archive-list" aria-label="已发现档案"></nav><nav class="archive-tabs" aria-label="调查工具"><button id="archive-tab-read">档案阅读</button><button id="archive-tab-notes">调查笔记</button><button id="archive-tab-final">最终推理</button></nav><section id="archive-pane-read" class="archive-paper"><small>DOCUMENT / 阅读记录</small><h2 id="archive-title"></h2><article id="archive-body"></article><button class="archive-hint" id="archive-hint">查看线索提示 ↗</button><p id="archive-hinttext"></p></section><section id="archive-pane-notes" hidden><h2>调查笔记</h2><textarea id="archive-notes" aria-label="调查笔记" maxlength="1000" placeholder="记下日期、人物和线索…"></textarea><div class="archive-save"><button class="archive-primary" id="archive-save">保存笔记</button><small id="archive-save-state"></small></div></section><section id="archive-pane-final" hidden><small>CONCLUSION / 结论</small><h2 id="archive-question"></h2><div class="archive-row"><input id="archive-answer" aria-label="最终结论" autocomplete="off"><button id="archive-submit">提交</button></div><p id="archive-verdict" role="status"></p><article class="archive-end" id="archive-ending"></article></section></main>'+
+ return '<style>html{background:'+t.background+';color:'+t.ink+'}body{--accent:'+t.accent+';background:'+t.background+';color:'+t.ink+';font:16px/1.75 '+t.font+';padding:22px 22px 32px;max-width:720px;margin:auto}*{box-sizing:border-box}[hidden]{display:none!important}button,input,textarea{font:inherit;color:inherit;border:0;background:transparent;min-height:44px}button{cursor:pointer;padding:8px 12px}button:disabled{opacity:.4}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}input,textarea{width:100%;min-width:0;padding:12px 14px;border-radius:12px;background:rgba(127,127,127,.09);font-size:16px}textarea{min-height:180px;resize:vertical}article{white-space:pre-wrap;overflow-wrap:anywhere}h2{font-size:23px;line-height:1.35;font-weight:500;margin:10px 0 20px}small,.archive-kicker{font:11px/1.5 system-ui,sans-serif;letter-spacing:.12em;opacity:.65}.archive-mast{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}.archive-mast b{font-weight:500;letter-spacing:.18em}.archive-intro{margin:0 0 18px;opacity:.8;font-size:14px;line-height:1.75}.archive-intro summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:13px}.archive-row{display:flex;gap:8px;align-items:center}.archive-row button,.archive-primary{flex:none;background:var(--accent);color:#fff;border-radius:12px;font:500 14px system-ui;padding:12px 18px}.archive-status{font-size:12px;opacity:.7;min-height:18px;margin:6px 0}.archive-nav{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:4px -22px 18px;padding:0 22px 5px}.archive-nav button{flex:none;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:13px system-ui;border-radius:18px;background:rgba(127,127,127,.07);min-height:40px}.archive-nav button[aria-pressed=true]{background:var(--accent);color:#fff}.archive-tabs{display:flex;gap:4px;justify-content:space-between;margin:14px 0 22px}.archive-tabs button{flex:1;font:13px system-ui;opacity:.6;border-radius:10px}.archive-tabs button[aria-pressed=true]{opacity:1;background:rgba(127,127,127,.1);font-weight:600}.archive-paper{padding:18px 0 26px;min-height:180px}.archive-paper article{line-height:1.95;font-size:16px}.archive-hint{font:13px system-ui;opacity:.8;padding-left:0}.archive-note{font-size:12px;opacity:.7}.archive-end{margin-top:20px;white-space:pre-wrap}.archive-save{display:flex;align-items:center;gap:12px;margin-top:10px}#archive-hinttext{font-size:14px;opacity:.8;white-space:pre-wrap}'+archiveInterfaceCSS+'#archive-questions label{display:grid;gap:8px;margin:16px 0;font-size:14px}#archive-questions input{border:1px solid #8885;border-radius:4px}#archive-questions:empty{display:none}</style>'+
+ '<main><div class="archive-mast"><b class="archive-kicker">ARCHIVE / 档案室</b><small id="archive-count"></small></div><details class="archive-intro"><summary>调查说明</summary><article id="archive-intro"></article></details><div class="archive-row"><input id="archive-search" aria-label="档案检索" autocomplete="off"><button id="archive-find">检索</button></div><p class="archive-status" id="archive-status" role="status"></p><button id="archive-retry" hidden>重试读取存档</button><nav class="archive-nav" id="archive-list" aria-label="已发现档案"></nav><nav class="archive-tabs" aria-label="调查工具"><button id="archive-tab-read">档案阅读</button><button id="archive-tab-notes">调查笔记</button><button id="archive-tab-final">最终推理</button></nav><section id="archive-pane-read" class="archive-paper"><small>DOCUMENT / 阅读记录</small><h2 id="archive-title"></h2><article id="archive-body"></article><button class="archive-hint" id="archive-hint">查看线索提示 ↗</button><p id="archive-hinttext"></p></section><section id="archive-pane-notes" hidden><h2>调查笔记</h2><textarea id="archive-notes" aria-label="调查笔记" maxlength="1000" placeholder="记下日期、人物和线索…"></textarea><div class="archive-save"><button class="archive-primary" id="archive-save">保存笔记</button><small id="archive-save-state"></small></div></section><section id="archive-pane-final" hidden><small>CONCLUSION / 结论</small><h2 id="archive-question"></h2><div id="archive-questions"></div><div class="archive-row"><input id="archive-answer" aria-label="最终结论" autocomplete="off"><button id="archive-submit">提交</button></div><p id="archive-verdict" role="status"></p><article class="archive-end" id="archive-ending"></article></section></main>'+
  '<script>('+archiveRuntime.toString()+')('+data+');</script>';
 }
 // Only recognize the original engine's exact structural markers; never execute saved code.
@@ -135,6 +137,47 @@ export function validateNarrativeArchive(input){
  if(game.starters.length<2||!game.records.some(r=>r.requires.length>=2))throw Error('需要两个起始场景和至少一处交叉推理');
  const hidden=game.records.filter(r=>r.requires.length);
  for(const target of hidden){if(game.records.some(r=>r.id!==target.id&&r.body.toUpperCase().includes(target.key)))throw Error('正文不得直接给出隐藏场景的完整文件名');}
- return {...game,version:2,people,places,scenes:records.map(r=>({id:r.id,time:r.time,place:r.place,cast:r.cast}))};
+ return validateArchiveDepth(input,{...game,version:2,people,places,scenes:records.map(r=>({id:r.id,time:r.time,place:r.place,cast:r.cast}))});
 }
-export const ARCHIVE_GUIDE='内置叙事推理引擎：新作品只能使用 archive.version=2，不再使用关键词寻宝。先写完整因果故事及人物行动时间线，再拆成独立现场记录。每个文件的地址由引擎从时间编号、地点编号、在场人物编号（排序）推导；不能自行指定 key，也不能在正文直接给出隐藏文件完整地址或用【关键词】让玩家照抄。玩家依据不同现场的对话、约定、行动、缺席、时间差和矛盾交叉推断下一份记录。输出 title、description、creative、archive={version:2,intro:开场及如何使用编号规则,people:[{id:"A",name:"人物名称"}],places:[{id:"ST",name:"地点名称"}],scenes:[{id:"唯一内部ID",time:"01",place:"ST",cast:["A","B"],title:"档案标题",body:"现场对话或原始记录",requires:["前置场景ID"],hints:["方向提示","进一步提示"],evidence:[{from:"前置场景ID",quote:"该场景中真实的逐字线索"}]}],final:{question:"需要综合事件的最终问题",answers:["可接受答案"],requires:["结局所需场景ID"],ending:"结局正文"},palette:{background:"#f6f3ed",ink:"#242727",accent:"#53685e",font:"serif"}}。6至24个场景。起始场景 requires:[]、hints:[]、evidence:[]；隐藏场景必须提供全部前置的原文证据，hints 建议两条不直接揭露文件名的提示，缺少提示由引擎补充。至少两个起始场景，至少一个隐藏场景必须结合多个前置场景；每个前置引用真实原文。相同时间人物不能同时出现在不同地点。引擎自动生成文件地址，例如 01-ST-A-B。开场提供人物和地点编号规则，不公开隐藏场景组合。隐藏场景要能从原始对话推导出时间、地点、在场人物，而非随机猜测。逐步揭露故事，不把剧情写成提示词清单。自由HTML作品仍可用，但选择此引擎就必须输出 version 2。题材、人物、审美和难度由创作者决定。';
+
+// Enhanced content contract is opt-in for stored v2 archives; newly generated
+// archives request it explicitly. Keep the old save schema and scene IDs.
+export function validateArchiveDepth(input,game){
+ if(input.depth!==1)return game;
+ if(game.records.length<10)throw Error('深度档案至少需要10份记录');
+ if(new Set(game.records.map(r=>r.body.trim())).size!==game.records.length)throw Error('不同档案不得重复同一份正文');
+ const by=new Map(game.records.map(r=>[r.id,r])),raw=new Map(input.scenes.map(r=>[r.id,r]));
+ const times=array(input.times,4,24,'时间表').map(t=>({id:field(t.id,12,'时间编号'),label:field(t.label,80,'明确时间')}));
+ if(times.some(t=>!/^\d{2,4}$/.test(t.id))||new Set(times.map(t=>t.id)).size!==times.length||new Set(times.map(t=>t.label)).size!==times.length||game.scenes.some(r=>!times.some(t=>t.id===r.time)))throw Error('时间表必须唯一并覆盖全部场景');
+ const timeMap=new Map(times.map(t=>[t.id,t.label])),places=new Map(game.places.map(p=>[p.id,p.name])),people=new Map(game.people.map(p=>[p.id,p.name]));
+ const scenes=game.scenes.map(scene=>{
+  const source=raw.get(scene.id),record=by.get(scene.id);
+  const length=record.body.replace(/\s/g,'').length;
+  if(length<120)throw Error('档案 '+scene.id+' 正文过短（至少120字）');
+  if(!record.body.includes('\n'))throw Error('档案 '+scene.id+' 需要分段原始记录');
+  if(!record.requires.length)return {...scene,proof:[]};
+  const proof=array(source.proof,3,16,'地址证据').map(p=>{
+   const axis=field(p.axis,12,'证据维度'),value=field(p.value,12,'证据值'),from=field(p.from,32,'证据来源'),quote=field(p.quote,240,'证据原文'),reason=field(p.reason,200,'推导理由');
+   const expected=axis==='time'?timeMap.get(value):axis==='place'?places.get(value):axis==='person'?people.get(value):null;
+   if(!expected||!record.requires.includes(from)||!by.get(from)?.body.includes(quote))throw Error('档案 '+scene.id+' 地址证据引用无效');
+   // Require literal grounding for the declared address component. This is
+   // deliberately conservative, not a semantic proof of the story.
+   if(!quote.includes(expected))throw Error('档案 '+scene.id+' 地址证据须包含明确的时间、地点或人物名称');
+   if(axis==='time'&&value!==scene.time||axis==='place'&&value!==scene.place||axis==='person'&&!scene.cast.includes(value))throw Error('档案 '+scene.id+' 地址证据与目标不符');
+   return {axis,value,from,quote,reason};
+  });
+  if(!proof.some(p=>p.axis==='time'&&p.value===scene.time)||!proof.some(p=>p.axis==='place'&&p.value===scene.place)||scene.cast.some(id=>!proof.some(p=>p.axis==='person'&&p.value===id)))throw Error('档案 '+scene.id+' 必须覆盖时间、地点和全部在场人物');
+  return {...scene,proof};
+ });
+ if(scenes.filter(s=>new Set(s.proof.map(p=>p.from)).size>=2).length<3)throw Error('至少三份隐藏档案需要跨档案地址证据');
+ const questions=array(input.final.questions,3,6,'最终推理分项').map(q=>{
+  const question=field(q.question,400,'分项问题'),answers=array(q.answers,1,8,'分项答案').map(a=>field(a,160,'答案'));
+  const evidence=array(q.evidence,2,8,'结论证据').map(e=>({from:field(e.from,32,'来源'),quote:field(e.quote,240,'原文')}));
+  if(new Set(evidence.map(e=>e.from)).size<2||evidence.some(e=>!by.get(e.from)?.body.includes(e.quote)||!game.final.requires.includes(e.from)))throw Error('每项最终推理至少引用两份结局所需档案的真实原文');
+  return {question,answers,evidence};
+ });
+ if(new Set(questions.map(q=>q.question)).size!==questions.length)throw Error('最终推理问题不得重复');
+ if(game.final.ending.replace(/\s/g,'').length<240)throw Error('结局需要至少240字的完整因果复盘');
+ return {...game,depth:1,times,scenes,final:{...game.final,questions}};
+}
+export const ARCHIVE_GUIDE= "内置叙事推理引擎：新作品只能使用 archive.version=2，不再使用关键词寻宝。先写完整因果故事及人物行动时间线，再拆成独立现场记录。每个文件的地址由引擎从时间编号、地点编号、在场人物编号（排序）推导；不能自行指定 key，也不能在正文直接给出隐藏文件完整地址或用【关键词】让玩家照抄。玩家依据不同现场的对话、约定、行动、缺席、时间差和矛盾交叉推断下一份记录。输出 title、description、creative、archive={version:2,intro:开场及如何使用编号规则,people:[{id:\"A\",name:\"人物名称\"}],places:[{id:\"ST\",name:\"地点名称\"}],scenes:[{id:\"唯一内部ID\",time:\"01\",place:\"ST\",cast:[\"A\",\"B\"],title:\"档案标题\",body:\"现场对话或原始记录\",requires:[\"前置场景ID\"],hints:[\"方向提示\",\"进一步提示\"],evidence:[{from:\"前置场景ID\",quote:\"该场景中真实的逐字线索\"}]}],final:{question:\"需要综合事件的最终问题\",answers:[\"可接受答案\"],requires:[\"结局所需场景ID\"],ending:\"结局正文\"},palette:{background:\"#f6f3ed\",ink:\"#242727\",accent:\"#53685e\",font:\"serif\"}}。旧版6至24个场景仅供兼容。新作必须额外输出 archive.depth:1，建议12至18个场景，至少10个。每份正文至少120个非空白字符并换行分段，核心档案建议300至600字，包含多轮对话或有时间戳的原始记录、人物各自语气、动作与物证；避免摘要式旁白及无意义凑字。先在本次生成内部确定唯一真相、逐时人物行动和物件流转、知情范围、证词可信度，检查时间顺序与因果，人物不得知道未见未闻之事。允许有依据的谎言、误会和红鲱鱼，结局必须解释矛盾。archive.times:[{id:\"01\",label:\"23:00\"}]，列出所有时间编号及唯一明确时间，跨日写明日期；玩家可见。每个隐藏场景额外提供 proof:[{axis:\"time|place|person\",value:\"对应编号\",from:\"前置ID\",quote:\"逐字原文\",reason:\"如何推导\"}]，覆盖时间、地点、每一个在场人物；引用必须包含时间表 label、地点名或人物名，且在前置正文中真实出现。起始场景 proof:[]。至少三份隐藏档案的地址证据来自两份以上前置档案。不要直接拼出完整地址；通过分散线索、行动约定与实际到场证据推断，不以猜编号代替推理。final 保留 question、answers、requires、ending，额外 questions:[{question:\"具体问题\",answers:[\"简明标准答案\",\"等价说法\"],evidence:[{from:\"档案ID\",quote:\"真实原文\"}]}]，3至6个不同问题，分别覆盖人物、时间、过程、动机或关键矛盾（依题材选择），每项引用至少两份 final.requires 中的档案；ending 至少240字，详细解释因果与误导。最终输出前在同一次请求内模拟从起点到结局的调查，确认每步地址唯一可推、没有未公开线索和无解释矛盾。起始场景 requires:[]、hints:[]、evidence:[]；隐藏场景必须提供全部前置的原文证据，hints 建议两条不直接揭露文件名的提示，缺少提示由引擎补充。至少两个起始场景，至少一个隐藏场景必须结合多个前置场景；每个前置引用真实原文。相同时间人物不能同时出现在不同地点。引擎自动生成文件地址，例如 01-ST-A-B。开场提供人物和地点编号规则，不公开隐藏场景组合。隐藏场景要能从原始对话推导出时间、地点、在场人物，而非随机猜测。逐步揭露故事，不把剧情写成提示词清单。自由HTML作品仍可用，但选择此引擎就必须输出 version 2。题材、人物、审美和难度由创作者决定。";
