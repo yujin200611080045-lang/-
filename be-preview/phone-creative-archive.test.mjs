@@ -83,3 +83,5 @@ test('narrative hint omissions and malformed counts no longer reject valid scene
  assert.ok(parseCreativeWork(JSON.stringify({title:'约定',archive:n})).html);
  n.scenes[2].evidence=[];assert.throws(()=>validateNarrativeArchive(n),/推理依据/);
 });
+
+test('saved narrative games refresh to the immersive interface without changing compiled data',()=>{const html=compileArchive(narrative());assert.equal(refreshArchiveHTML(html),html);assert.match(html,/archiveInterfaceCSS|Compact terminal layout/);assert.match(html,/class="archive-intro">/);assert.equal(refreshArchiveHTML('<p>unrelated</p>'),null)});

@@ -56,3 +56,18 @@
 .beCreativePlayer.beStructuredMedia button{-webkit-tap-highlight-color:transparent}
 .beCreativePlayer.beDocumentReader .beMediaContent{max-width:640px}
 @media(max-width:360px){.beCreativePlayer .beMediaContent{padding:18px 18px 28px}.beCreativePlayer .beMusicArt{width:min(100%,220px)}}
+
+/* Immersive games: the game canvas, not a cream-colored document shell, owns the viewport. */
+html:has(.beCreativePlayer.beCreativeImmersive[open]),html:has(.beCreativePlayer.beCreativeImmersive[open]) body{background:#171717!important}
+html:has(.beCreativePlayer.beArchiveImmersive[open]),html:has(.beCreativePlayer.beArchiveImmersive[open]) body{background:#1d2226!important}
+.beCreativePlayer.beCreativeImmersive[open]{padding:max(env(safe-area-inset-top,0px),var(--be-safe-top,0px)) 0 0;background:var(--be-game-bg,#171717);color:var(--be-game-ink,#eee);isolation:isolate}
+.beCreativePlayer.beCreativeImmersive>header{position:relative;z-index:2;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;min-height:44px;padding:0 12px;gap:6px;background:var(--be-game-bg);border-bottom:1px solid #8883}
+.beCreativePlayer.beCreativeImmersive>header strong{font:500 13px/1.4 system-ui,sans-serif;letter-spacing:.03em}
+.beCreativePlayer .beCreativeBack{display:grid;place-items:center;width:44px;height:44px;padding:0;background:transparent;border:0}
+.beCreativePlayer.beCreativeImmersive>iframe{flex:1 1 0;min-height:0;width:100%;height:0;background:var(--be-game-bg)}
+.beCreativePlayer.beCreativeImmersive>.beCreativeStatus{background:var(--be-game-bg);color:var(--be-game-ink);min-height:0;padding:6px 16px max(6px,env(safe-area-inset-bottom,0px))}
+.beCreativePlayer.beCreativeImmersive>.beCreativeStatus:empty{display:none}
+.beCreativePlayer button{-webkit-tap-highlight-color:transparent}
+.beCreativePlayer button:focus{outline:0;box-shadow:none}
+.beCreativePlayer button:focus-visible{outline:1px solid currentColor;outline-offset:-3px}
+.beCreativePlayer.beCreativeImmersive .beCreativeFeedback{background:var(--be-game-bg);color:var(--be-game-ink)}
