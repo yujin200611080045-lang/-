@@ -136,3 +136,48 @@ html[data-be-tone="white"] #shell .beCouplePage :is(.beCoupleHeart,.beCoupleCate
 html[data-be-tone="white"] #shell .beCouplePage :is(.beMealWallHead small,.beMealRowTitle small,.beMealAchievements>small,.beMealWallHead p,.beCoupleMealEntrance p,.beMealEntranceRow small) {color:var(--be-page-muted)}
 html[data-be-tone="white"] #shell .bePetPage :is(input,select,textarea,button) {background:var(--be-page-wash);color:inherit}
 html[data-be-tone="white"] #shell .bePetPage select option {background:#fff;color:#111}
+
+/* Social app appearance: scope the palette to all four tabs, never change saved wallpapers. */
+#shell .socialpage[data-social-appearance]{--social-ink:#f5f5f5;--social-muted:#b8b8b8;--social-line:#ffffff19;--social-surface:#ffffff12;--social-dock:#181818e8;--social-selected:#ffffff16}
+html[data-be-tone="white"] #shell .socialpage[data-social-appearance]{--social-ink:#171717;--social-muted:#666;--social-line:#00000010;--social-surface:#f5f5f5;--social-dock:#fffffff0;--social-selected:#0000000a}
+#shell .socialpage[data-social-appearance] :is(.socialpreview,.socialtime,.socialcount,.socialempty){color:var(--social-muted);opacity:1;text-shadow:none}
+#shell .socialpage[data-social-appearance] .socialname{color:var(--social-ink)}
+#shell .socialpage[data-social-appearance="minimal"] .socialnav{background:var(--social-dock);border:1px solid var(--social-line);box-shadow:none;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+#shell .socialpage[data-social-appearance="minimal"] .socialnav button{color:var(--social-muted);background:transparent}
+#shell .socialpage[data-social-appearance="minimal"] .socialnav button[aria-current="page"]{color:var(--social-ink);background:var(--social-selected)}
+#shell .socialpage[data-social-appearance="minimal"] .socialnav :is(svg,span){filter:none;text-shadow:none}
+#shell .socialpage[data-social-appearance="glass"] .socialnav{background:linear-gradient(155deg,#ffffff24,#ffffff09 38%,#ffffff05 68%,#ffffff17);-webkit-backdrop-filter:blur(5px) saturate(1.22);backdrop-filter:blur(5px) saturate(1.22);box-shadow:0 5px 16px #0002}
+#shell .socialpage[data-social-appearance="glass"] .socialnav button{color:var(--social-ink)}
+#shell .socialpage[data-social-appearance="glass"] .socialnav button[aria-current="page"]{background:var(--social-selected)}
+html[data-be-tone="white"] #shell .socialpage[data-social-appearance="glass"] .socialsearch input{color:var(--social-ink);text-shadow:none;color-scheme:light;background:#00000009}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialhead{height:52px;min-height:52px;background:transparent;border:0;grid-template-columns:44px 1fr 44px;padding:0 14px;color:var(--social-ink)}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialhead button{width:40px;height:40px;padding:0;margin:0;display:grid;place-items:center;background:transparent;border:0;color:var(--social-ink);box-shadow:none}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialhead strong{display:block;visibility:visible;color:var(--social-ink);font-size:17px;font-weight:500}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialsearch{padding:8px 18px 12px}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialsearch input{height:44px;min-height:44px;padding:0 15px;border:0;border-radius:12px;background:var(--social-surface);color:var(--social-ink);text-shadow:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color-scheme:inherit}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialsearch input::placeholder{color:var(--social-muted);text-shadow:none;opacity:1}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialmessage-list{padding:0 18px;background:transparent}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialrow{position:relative;min-height:76px;padding:12px 0;gap:12px;background:transparent;border:0;border-radius:0;box-shadow:none;color:var(--social-ink)}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialrow+.socialrow::before{content:"";position:absolute;top:0;left:60px;right:0;height:1px;background:var(--social-line)}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialrowmain{gap:5px}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialname{font-size:16px;font-weight:500}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialpreview{font-size:13px;color:var(--social-muted)}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialtime{font-size:11px;color:var(--social-muted);margin-top:3px}
+#shell .socialpage[data-social-appearance="minimal"][data-tab="messages"] .socialrow :is(.socialavatar,.beGroupAvatar){width:48px;height:48px;flex:0 0 48px;border-radius:50%}
+#shell .socialpage[data-social-appearance="minimal"] :is(.meglasslinks,.meidentitycard){box-shadow:none}
+#shell .socialpage[data-social-appearance="minimal"] .meglasslinks{background:var(--social-surface)}
+html[data-be-tone="white"] #shell .socialpage[data-social-appearance] .meidentitytext small{color:#444;text-shadow:none}
+html[data-be-tone="white"] #shell .socialpage[data-social-appearance] .meidentitytext strong{text-shadow:none}
+#shell .beSocialPresetEntry{padding:12px 18px}
+#shell .beSocialPresetEntry button{width:100%;display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:12px 0;border:0;border-bottom:1px solid var(--social-line);border-radius:0;background:transparent;color:var(--social-ink);font-size:14px}
+#shell .beSocialPresetEntry button span{color:var(--social-muted);font-size:12px}
+#shell .beSocialPresetList{padding:8px 4px}
+#shell .beSocialPresetList>p{color:var(--be-page-muted);font-size:13px;line-height:1.7}
+#shell .beSocialPresetList>button{display:grid;grid-template-columns:94px 1fr 24px;gap:14px;align-items:center;width:100%;text-align:left;background:transparent;color:inherit;border:0;border-bottom:1px solid var(--be-page-line);border-radius:0;padding:16px 0}
+#shell .beSocialPresetList strong,#shell .beSocialPresetList small{display:block}
+#shell .beSocialPresetList small{font-size:12px;color:var(--be-page-muted);margin-top:6px;line-height:1.5}
+.beSocialPresetPreview{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;height:50px;padding:5px;background:#ececec;border-radius:6px}
+.beSocialPresetPreview i{display:block;background:repeating-linear-gradient(#fff 0 7px,#bbb 7px 8px,#fff 8px 13px);border-radius:2px}
+.beSocialPresetPreview[data-preview="glass"]{background:#393939}
+.beSocialPresetPreview[data-preview="glass"] i{background:repeating-linear-gradient(#ffffff20 0 7px,#ffffff50 7px 8px,#ffffff20 8px 13px)}
+@media(prefers-reduced-transparency:reduce){#shell .socialpage[data-social-appearance] .socialnav{background:var(--social-dock);-webkit-backdrop-filter:none;backdrop-filter:none}}
