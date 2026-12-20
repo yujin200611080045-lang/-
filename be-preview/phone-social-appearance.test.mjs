@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=n=>readFileSync(new URL(n,import.meta.url),'utf8'),html=read('./lab.html'),css=read('./phone-default-background.css');
+test('social appearance is per-mask and applied to every social tab without overwriting backgrounds',()=>{
+ const start=html.indexOf('function beSocialAppearance(m=mask())'),end=html.indexOf('function socialPage()',start);
+ const appearance=Function(html.slice(start,end)+';return beSocialAppearance')();
+ assert.equal(appearance({}),'minimal');assert.equal(appearance({socialAppearance:'glass'}),'glass');assert.equal(appearance({socialAppearance:'unknown'}),'minimal');
+ assert.ok(html.includes('data-social-appearance='));
+ assert.ok(html.includes("beSaveUserValue(owner,'socialAppearance',b.dataset.socialPreset)"));
+ assert.ok(html.includes("['socialappearance','wallpaper','聊天美化预设']"));
+ assert.ok(html.includes("if(view==='socialappearance'){beSocialAppearancePage();return}"));
+ assert.ok(html.includes("保留各自背景"));
+});
+test('white social background uses readable muted ink and minimal list has no gray row blocks',()=>{
+ assert.match(css,/html\[data-be-tone="white"\] #shell \.socialpage\[data-social-appearance\]\{[^}]*--social-muted:#666/);
+ assert.match(css,/\.socialpage\[data-social-appearance\] :is\(\.socialpreview,\.socialtime,\.socialcount,\.socialempty\)\{color:var\(--social-muted\)/);
+ assert.match(css,/\.socialpage\[data-social-appearance="minimal"\]\[data-tab="messages"\] \.socialrow\{[^}]*background:transparent/);
+ assert.match(css,/\.socialpage\[data-social-appearance="glass"\] \.socialnav\{[^}]*backdrop-filter:blur/);
+});
