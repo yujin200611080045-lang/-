@@ -234,3 +234,23 @@ html[data-be-tone="white"] #shell [data-social-appearance],html[data-be-tone="wh
 html[data-be-tone="white"] .beAnonymousDialog[data-social-appearance]{--social-ink:#171717;--social-muted:#666}
 html:not([data-be-tone="white"]) .beAnonymousDialog[data-social-appearance]{--social-ink:#f5f5f5;--social-muted:#b8b8b8}
 .beAnonymousDialog[data-social-appearance] button{color:var(--social-ink);border-color:var(--be-page-line)}
+
+/* Received files share the mask's social appearance, not the game gallery. */
+#shell .beReceivedFilesEntry{margin-top:18px}
+#shell .beReceivedTools{display:flex;gap:10px;margin:4px 0 10px}
+#shell .beReceivedTools :is(input,select){min-width:0;padding:9px 10px;min-height:42px;border:1px solid var(--social-line);border-radius:9px;background:var(--social-surface);color:var(--social-ink);font:14px system-ui}
+#shell .beReceivedTools input{flex:1;width:0;font-size:16px}
+#shell .beReceivedTools select{max-width:42%}
+#shell .beReceivedTabs{display:flex;gap:12px;justify-content:space-between;border-bottom:1px solid var(--social-line)}
+#shell .beReceivedTabs button{border:0;border-radius:0;background:transparent;color:var(--social-muted);font-size:13px;padding:12px 0}
+#shell .beReceivedTabs button[aria-pressed=true]{color:var(--social-ink);box-shadow:inset 0 -2px currentColor}
+#shell .beReceivedList h3{font:12px system-ui;color:var(--social-muted);margin:22px 0 8px}
+#shell .beReceivedRow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--social-line);padding:8px 0}
+#shell .beReceivedOpen{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:62px;text-align:left;border:0;background:transparent;color:var(--social-ink);padding:6px 0}
+#shell .beReceivedIcon{display:grid;place-items:center;width:42px;height:48px;flex:none;border:1px solid var(--social-line);border-radius:6px;background:var(--social-surface);font:11px system-ui}
+#shell .beReceivedCopy{flex:1;min-width:0;display:grid;gap:5px}
+#shell .beReceivedCopy strong{font-size:14px;font-weight:500;overflow-wrap:anywhere}
+#shell .beReceivedCopy small,#shell .beReceivedSource{font:11px/1.5 system-ui;color:var(--social-muted)}
+#shell .beReceivedSource{border:0;background:transparent;flex:none;padding:8px 2px}
+#shell [data-social-appearance="glass"] .beReceivedRow{padding:8px 10px;margin:6px 0;border:1px solid var(--social-glass-line);border-radius:12px;background:var(--social-glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#shell .beArcadeCreation .beArcadeInfo{min-height:80px}
