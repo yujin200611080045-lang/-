@@ -11,8 +11,12 @@ export function normalizeMusic(m){
  if(total>768||end*60/m.tempo>65)throw Error('音乐小样过长，请缩短至65秒及768音符以内');return {tempo:m.tempo,tracks,lyrics:String(m.lyrics??'').slice(0,4000)};
 }
 export function normalizeDocument(d){if(!d||!['txt','md','csv'].includes(d.format)||typeof d.body!=='string'||!d.body.trim()||d.body.length>24000)throw Error('文稿格式或正文长度无效');return {format:d.format,body:d.body}}
-function musicPreview(title,m){return '<style>body{background:#f5f4f0;color:#252525;padding:30px;font:15px/1.8 system-ui}h1{font:400 32px Georgia,serif}small{color:#777}li{margin:10px 0}pre{white-space:pre-wrap;font:inherit}</style><small>ORIGINAL RECORDING / SCORE</small><h1>'+mediaEscape(title)+'</h1><p>'+m.tempo+' BPM · '+m.tracks.length+' 轨 · 合成音色小样</p><ul>'+m.tracks.map(t=>'<li>'+mediaEscape(t.name)+' · '+mediaEscape(t.instrument)+'</li>').join('')+'</ul>'+(m.lyrics?'<h2>歌词</h2><pre>'+mediaEscape(m.lyrics)+'</pre>':'')}
-function documentPreview(title,d){return '<style>body{background:#faf9f6;color:#302e29;padding:30px 25px;font:16px/1.95 Georgia,"Songti SC",serif}h1{font-size:27px;font-weight:400;line-height:1.4}article{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#888;font:12px system-ui}</style><small>'+mediaEscape(d.format.toUpperCase())+'</small><h1>'+mediaEscape(title)+'</h1><article>'+mediaEscape(d.body)+'</article>'}
+// Structured media is rendered from its validated source, including existing saved works.
+const mediaTitle=title=>String(title??'').trim();
+const musicDuration=m=>Math.max(...m.tracks.flatMap(t=>t.notes.map(n=>n.start+n.duration)))*60/m.tempo+.18;
+const mediaTime=seconds=>{const n=Math.max(0,Math.floor(Number(seconds)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
+function musicPreview(title,m){return '<style>body{background:#fff;color:#252525;padding:24px;font:15px/1.8 system-ui}h1{font:400 24px Georgia,serif}pre{white-space:pre-wrap;font:inherit}</style><h1>'+mediaEscape(title)+'</h1><p>'+m.tempo+' BPM · '+m.tracks.length+' 轨 · 合成音色小样</p>'+(m.lyrics?'<pre>'+mediaEscape(m.lyrics)+'</pre>':'')}
+function documentPreview(title,d){return '<style>body{background:#fff;color:#222;padding:24px;font:16px/1.95 Georgia,"Songti SC",serif}h1{font-size:24px;font-weight:400;line-height:1.4}article{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#888;font:12px system-ui}</style><small>'+mediaEscape(d.format.toUpperCase())+'</small><h1>'+mediaEscape(title)+'</h1><article>'+mediaEscape(d.body)+'</article>'}
 export function musicMidi(input){
  const m=normalizeMusic(input),be16=n=>[(n>>8)&255,n&255],be32=n=>[(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255],ascii=s=>Array.from(s,c=>c.charCodeAt(0)),vlq=n=>{const b=[n&127];for(n>>=7;n;n>>=7)b.unshift((n&127)|128);return b},chunk=(name,data)=>[...ascii(name),...be32(data.length),...data],tracks=[];
  const tempo=Math.round(60000000/m.tempo);tracks.push(chunk('MTrk',[0,255,81,3,(tempo>>16)&255,(tempo>>8)&255,tempo&255,0,255,47,0]));
@@ -161,13 +165,46 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
   busy=true;if(x.op==='save')last=Date.now();try{if(x.op==='load')reply(progressValue(await load()??null));else{await save(progressValue(x.value));reply(true);status.textContent='进度已保存'}}catch(err){reply(null,String(err.message));status.textContent='进度未保存：'+err.message}finally{busy=false;finish()}
  };
  head.append(button('‹ 返回',exit),el('strong',work.title));
- let audioURL='',audio=null;const mediaPanel=el('section');mediaPanel.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 14px;flex:none';
- if(work.media?.kind==='music'){
-  const listen=button('试听 Demo',async()=>{try{if(!audio){audio=el('audio');audio.controls=true;audio.style.width='100%';audioURL=URL.createObjectURL(new Blob([musicWav(work.media.music)],{type:'audio/wav'}));audio.src=audioURL;mediaPanel.append(audio)}await audio.play()}catch(e){status.textContent='试听失败：'+e.message}});
-  mediaPanel.append(listen,button('WAV',()=>{try{downloadCreative(work,'wav')}catch(e){status.textContent=e.message}}),button('MIDI',()=>{try{downloadCreative(work,'mid')}catch(e){status.textContent=e.message}}));
-  if(work.media.music.lyrics)mediaPanel.append(button('歌词',()=>downloadCreative(work,'txt')));
- }else if(work.media?.kind==='document')mediaPanel.append(button('导出 '+work.media.document.format.toUpperCase(),()=>{try{downloadCreative(work,work.media.document.format)}catch(e){status.textContent=e.message}}));
- else mediaPanel.append(button('导出 HTML',()=>{try{downloadCreative(work,'html')}catch(e){status.textContent=e.message}}));
+ let audioURL='',audio=null;const structured=work.media?.kind==='music'||work.media?.kind==='document';
+ const mediaPanel=el('section',null,structured?'beMediaReader':'beMediaExports');
+ const exportFile=(format)=>{try{downloadCreative(work,format)}catch(e){status.textContent=e.message}};
+ if(structured){
+  d.classList.add('beStructuredMedia');const content=el('main',null,'beMediaContent'),meta=el('div',null,'beMediaMeta'),exports=el('div',null,'beMediaDownload');
+  const fileButton=(label,format)=>{const b=button(label+' ↓',()=>exportFile(format));b.className='beMediaFile';return b};
+  if(work.media.kind==='music'){
+   const m=normalizeMusic(work.media.music),duration=musicDuration(m);
+   d.classList.add('beMusicReader');
+   const art=el('div',null,'beMusicArt'),disc=el('div',null,'beMusicDisc');disc.setAttribute('aria-hidden','true');
+   art.append(el('span','SIDE A / DEMO','beMusicArtLabel'),disc,el('span',String(m.tempo)+' BPM','beMusicArtTempo'));
+   const title=el('h1',mediaTitle(work.title)),author=el('p',[work.author,'合成音色小样'].filter(Boolean).join(' · '),'beMediaByline');
+   const controls=el('section',null,'beMusicControls'),seek=el('input'),timeRow=el('div',null,'beMusicTime'),elapsed=el('span','0:00'),total=el('span',mediaTime(duration)),play=button('▶',async()=>{
+    try{if(!audio){audio=el('audio');audio.preload='metadata';audioURL=URL.createObjectURL(new Blob([musicWav(m)],{type:'audio/wav'}));audio.src=audioURL;audio.hidden=true;controls.append(audio);
+      audio.addEventListener('timeupdate',paint);audio.addEventListener('loadedmetadata',paint);audio.addEventListener('play',paint);audio.addEventListener('pause',paint);audio.addEventListener('ended',paint);audio.addEventListener('error',()=>{status.textContent='试听失败，请重试';paint()});}
+     if(audio.paused)await audio.play();else audio.pause();paint();
+    }catch(e){status.textContent='试听失败：'+e.message;paint()}
+   });
+   function paint(){const length=Number.isFinite(audio?.duration)?audio.duration:duration,at=audio?.currentTime||0;seek.max=String(length);seek.value=String(at);elapsed.textContent=mediaTime(at);total.textContent=mediaTime(length);play.textContent=audio&&!audio.paused?'Ⅱ':'▶';play.setAttribute('aria-label',audio&&!audio.paused?'暂停试听':'播放试听');seek.style.setProperty('--played',String(length?at/length*100:0)+'%')}
+   seek.type='range';seek.min='0';seek.max=String(duration);seek.step='.01';seek.value='0';seek.setAttribute('aria-label','试听进度');seek.addEventListener('input',()=>{if(audio){audio.currentTime=Number(seek.value);paint()}else seek.value='0'});
+   play.className='beMusicPlay';play.setAttribute('aria-label','播放试听');timeRow.append(elapsed,total);controls.append(seek,timeRow,play);
+   meta.append(el('span',m.tempo+' BPM'),el('span',m.tracks.length+' 音轨'),el('span',mediaTime(duration)));
+   exports.append(fileButton('WAV','wav'),fileButton('MIDI','mid'));if(m.lyrics)exports.append(fileButton('歌词','txt'));
+   content.append(art,title,author,controls,meta,exports);
+   if(m.lyrics){const lyrics=el('section',null,'beMusicLyrics');lyrics.append(el('h2','歌词'),el('p',m.lyrics));content.append(lyrics)}
+   const tracks=el('details',null,'beMusicTracks');tracks.append(el('summary','音轨与编曲 · '+m.tracks.length));
+   for(const [i,t] of m.tracks.entries()){const row=el('div',null,'beMusicTrack');row.append(el('small',String(i+1).padStart(2,'0')),el('span',t.name),el('small',t.instrument));tracks.append(row)}content.append(tracks);
+  }else{
+   const doc=normalizeDocument(work.media.document);d.classList.add('beDocumentReader');
+   meta.append(el('span',doc.format.toUpperCase()),el('span',doc.body.length.toLocaleString('zh-CN')+' 字符'));
+   content.append(meta,el('h1',mediaTitle(work.title)),el('p',work.author||'','beMediaByline'));
+   exports.append(fileButton('保存原文件',doc.format));content.append(exports);
+   const paper=el('article',null,'beDocumentPaper');
+   // Never execute or inject model-authored markup into the host.
+   if(doc.format==='md')for(const line of doc.body.split(/\\r?\\n/)){const h=/^(#{1,6})\\s+(.+)$/.exec(line);paper.append(h?el('h'+Math.min(6,h[1].length+1),h[2]):el('p',line||'\\u00a0'))}
+   else paper.append(el('pre',doc.body));
+   content.append(paper);
+  }
+  mediaPanel.append(content);
+ }else mediaPanel.append(button('导出 HTML',()=>exportFile('html')));
  if(typeof feedback==='function')head.append(button('反馈',()=>{
   if(!active||d.querySelector('.beCreativeFeedback'))return;
   const panel=el('section',null,'beCreativeFeedback'),input=el('textarea'),kind=el('select'),note=el('p','仅发送你主动填写的内容，不会读取或发送游戏存档。');
@@ -176,10 +213,10 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
   kind.setAttribute('aria-label','反馈类型');const include=el('input');include.type='checkbox';const consent=el('label');consent.append(include,document.createTextNode('附上本次运行错误类别和行号（不含存档）'));consent.hidden=true;kind.onchange=()=>{const fixing=kind.value==='repair';consent.hidden=!fixing;note.textContent=fixing?'将调用创作者模型生成独立修复版，原作及存档保留。请描述遇到的问题。':'仅发送你主动填写的内容，不会读取或发送游戏存档。'};
   const send=button('发送给创作者',async()=>{const message=input.value.trim(),type=kind.value;if((type==='note'||type==='repair')&&!message){note.textContent='请先填写具体内容。';return}send.disabled=true;feedbackBusy=true;try{if(type==='repair'){note.textContent='正在请求修复…';const result=await repair({message,diagnostics:include.checked?diagnostics.slice():[]});if(result===false){note.textContent='创作者暂未生成修复版。';send.disabled=false;return}if(active){panel.remove();status.textContent='已保存独立修复版，返回作品库查看。'}}else{await feedback({type,message});if(active){panel.remove();status.textContent='体验反馈已加入与创作者的聊天'}}}catch(e){note.textContent='反馈未发送：'+e.message;send.disabled=false}finally{feedbackBusy=false;finish()}});
   panel.append(kind,input,consent,note,send,button('取消',()=>{if(!feedbackBusy)panel.remove()}));head.after(panel);input.focus();
- }));d.append(head,mediaPanel,frame,status);document.body.append(d);window.addEventListener('message',receive);
+ }));d.append(head,mediaPanel,...(structured?[]:[frame]),status);document.body.append(d);window.addEventListener('message',receive);
  d.addEventListener('cancel',e=>{e.preventDefault();exit()});
  d.addEventListener('close',()=>{active=false;audio?.pause();if(audioURL)URL.revokeObjectURL(audioURL);window.removeEventListener('message',receive);frame.remove();d.remove();resolveClosed(true)},{once:true});
- frame.srcdoc=creativeDocument(updatedArchive??work.html,token);let loads=0;frame.addEventListener('load',()=>{if(++loads>1&&active){addDiagnostic({kind:'navigation',line:0});frame.remove();status.textContent='作品尝试离开离线页面，已停止运行。'}});try{d.showModal()}catch(e){active=false;window.removeEventListener('message',receive);d.remove();throw e}return closed;
+ if(!structured)frame.srcdoc=creativeDocument(updatedArchive??work.html,token);let loads=0;frame.addEventListener('load',()=>{if(++loads>1&&active){addDiagnostic({kind:'navigation',line:0});frame.remove();status.textContent='作品尝试离开离线页面，已停止运行。'}});try{d.showModal()}catch(e){active=false;window.removeEventListener('message',receive);d.remove();throw e}return closed;
 }
 export function creativeSearchMatch(w,rows,query,now=Date.now()){
  const q=String(query??'').trim().toLocaleLowerCase();if(!q)return true;
