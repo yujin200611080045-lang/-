@@ -237,47 +237,47 @@ export function creativeGallery(rows,tab='all',author='',now=Date.now()){
  return all.filter(w=>(!author||w.cid===author)&&(tab==='sealed'?!creativeGate(w,all,now).open:tab==='active'?creativeGate(w,all,now).open&&w.progress!=null&&!w.completedAt:tab==='favorite'?w.favorite:tab==='series'?series.has(JSON.stringify([w.cid,w.seriesId||w.id])):true));
 }
 export function mountCreativeWorkshop(root,{roles,works,create,update,remove,play,back,followup,benchmark}){
- root.replaceChildren();root.className='beCreationGallery';const style=el('style');style.textContent=`.beCreationGallery{height:100%;overflow:auto;overscroll-behavior:contain;padding:env(safe-area-inset-top,0px) 20px calc(env(safe-area-inset-bottom,0px) + 30px);background:#fafafa;color:#222;box-sizing:border-box;font:14px/1.5 system-ui,-apple-system,sans-serif}
+ root.replaceChildren();root.className='beCreationGallery';const style=el('style');style.textContent=`.beCreationGallery{height:100%;overflow:auto;overscroll-behavior:contain;padding:env(safe-area-inset-top,0px) 20px calc(env(safe-area-inset-bottom,0px) + 30px);background:#ffffff;color:#171717;box-sizing:border-box;font:14px/1.5 system-ui,-apple-system,sans-serif}
 .beCreationGallery *{box-sizing:border-box}
 #shell .beCreationGallery button,.beCreationGallery button,#shell .beCreationGallery select,#shell .beCreationGallery textarea,#shell .beCreationGallery input{font:inherit;color:inherit;border:0;box-shadow:none;background:transparent;border-radius:0}
 #shell .beCreationGallery button,.beCreationGallery button{cursor:pointer;min-height:40px;padding:8px 4px}
 .beCreationGallery button:disabled{opacity:.45}
-.beCreationGallery>header{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid #ddd}
-.beCreationGallery>header h1{margin:0 auto 0 0;font:400 24px/1.2 "Songti SC",Georgia,serif;color:#222;letter-spacing:1px}
+.beCreationGallery>header{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid #e8e8e8}
+.beCreationGallery>header h1{margin:0 auto 0 0;font:400 24px/1.2 "Songti SC",Georgia,serif;color:#171717;letter-spacing:1px}
 .beCreationGallery>header button{flex:none}
 .beCreationGallery svg{display:block}
 .beCreationTabs{display:flex;justify-content:space-between;gap:16px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;border-bottom:1px solid #eee;margin:0}
-#shell .beCreationTabs button,.beCreationTabs button{font-size:12px;color:#777;flex:none;position:relative;padding:12px 0;min-height:44px}
-#shell .beCreationTabs button[aria-pressed=true],.beCreationTabs button[aria-pressed=true]{color:#222;font-weight:600}
-.beCreationTabs button[aria-pressed=true]:after{content:"";position:absolute;bottom:0;left:0;width:22px;height:1.5px;background:#222}
+#shell .beCreationTabs button,.beCreationTabs button{font-size:12px;color:#626262;flex:none;position:relative;padding:12px 0;min-height:44px}
+#shell .beCreationTabs button[aria-pressed=true],.beCreationTabs button[aria-pressed=true]{color:#171717;font-weight:600}
+.beCreationTabs button[aria-pressed=true]:after{content:"";position:absolute;bottom:0;left:0;width:22px;height:1.5px;background:#171717}
 .beCreationGallery .beCreativeList{display:block}
-.beCreationGallery .beCreativeList article{display:block;background:transparent;border-radius:0;border-bottom:1px solid #ddd;padding:22px 0 16px;margin:0;overflow-wrap:anywhere;min-width:0}
-.beCreationGallery .beCreationMeta{display:flex;justify-content:space-between;align-items:baseline;gap:10px;color:#777;font-size:11px}
+.beCreationGallery .beCreativeList article{display:block;background:transparent;border-radius:0;border-bottom:1px solid #e8e8e8;padding:22px 0 16px;margin:0;overflow-wrap:anywhere;min-width:0}
+.beCreationGallery .beCreationMeta{display:flex;justify-content:space-between;align-items:baseline;gap:10px;color:#626262;font-size:11px}
 .beCreationGallery .beCreationMeta span:last-child{text-align:right}
-.beCreationGallery article h3{font:400 23px/1.4 "Songti SC",Georgia,serif;margin:15px 0 13px;color:#222}
-.beCreationGallery article p{font-size:13px;color:#777;line-height:1.7;margin:0 0 12px}
+.beCreationGallery article h3{font:400 23px/1.4 "Songti SC",Georgia,serif;margin:15px 0 13px;color:#171717}
+.beCreationGallery article p{font-size:13px;color:#626262;line-height:1.7;margin:0 0 12px}
 .beCreationGallery .beCreativeActions{display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:flex-end;min-height:34px}
-.beCreationGallery .beCreationKind{margin-right:auto;color:#777;font-size:11px}
+.beCreationGallery .beCreationKind{margin-right:auto;color:#626262;font-size:11px}
 #shell .beCreationGallery .beCreativeActions button,.beCreationGallery .beCreativeActions button{font-size:12px;color:#555}
-#shell .beCreationGallery .beCreationOpen,.beCreationGallery .beCreationOpen{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;background:#eee;color:#222;border-radius:4px;padding:12px;min-height:44px;text-align:left;margin:0 0 8px}
-.beCreationOpen small{font-size:11px;color:#777;flex:none}
-.beCreationWave{width:100%;height:42px;min-width:0;color:#777}
-.beCreationPlay{display:grid;place-items:center;width:30px;height:30px;background:#222;color:white;border-radius:50%;flex:none;font-size:12px}
-.beCreationGallery .beCreativeCompose,.beCreationGallery .beCreativeFollowup{padding:14px;background:#eee;margin:10px 0 20px;display:grid;gap:10px}
+#shell .beCreationGallery .beCreationOpen,.beCreationGallery .beCreationOpen{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;background:#f5f5f5;color:#171717;border-radius:4px;padding:12px;min-height:44px;text-align:left;margin:0 0 8px}
+.beCreationOpen small{font-size:11px;color:#626262;flex:none}
+.beCreationWave{width:100%;height:42px;min-width:0;color:#626262}
+.beCreationPlay{display:grid;place-items:center;width:30px;height:30px;background:#171717;color:white;border-radius:50%;flex:none;font-size:12px}
+.beCreationGallery .beCreativeCompose,.beCreationGallery .beCreativeFollowup{padding:14px;background:#f5f5f5;margin:10px 0 20px;display:grid;gap:10px}
 .beCreationGallery .beCreativeCompose[hidden],.beCreationGallery .beCreationTools[hidden]{display:none}
 #shell .beCreationGallery textarea,#shell .beCreationGallery select,.beCreationGallery textarea,.beCreationGallery select{width:100%;background:#fff;padding:10px;min-height:40px;border:1px solid #ddd}
 .beCreationGallery textarea{resize:vertical;min-height:70px}
 .beCreationGallery .beCreativeStatus{font-size:12px;color:#666}
 .beCreationGallery .beCreativeStatus:empty{display:none}
-.beCreationGroup{font-size:12px;font-weight:500;color:#777;border-bottom:1px solid #ddd;margin:20px 0 0;padding-bottom:8px}
-.beCreationGallery .beCreationAuthor{display:flex;justify-content:space-between;align-items:center;width:100%;border-bottom:1px solid #ddd;padding:18px 0;min-height:65px;text-align:left}
-.beCreationGallery .beCreationAuthor small{color:#777}
-.beCreationStyle{padding:16px;background:#eee;color:#555;margin:0 0 16px}
+.beCreationGroup{font-size:12px;font-weight:500;color:#626262;border-bottom:1px solid #e8e8e8;margin:20px 0 0;padding-bottom:8px}
+.beCreationGallery .beCreationAuthor{display:flex;justify-content:space-between;align-items:center;width:100%;border-bottom:1px solid #e8e8e8;padding:18px 0;min-height:65px;text-align:left}
+.beCreationGallery .beCreationAuthor small{color:#626262}
+.beCreationStyle{padding:16px;background:#f5f5f5;color:#555;margin:0 0 16px}
 .beCreationStyle p{margin:6px 0;font-size:13px}
-.beCreationTools{display:flex;align-items:center;gap:10px;margin:8px 0;border-bottom:1px solid #ddd}
-#shell .beCreationTools input,.beCreationTools input{flex:1;min-width:0;background:transparent;border:0;padding:10px 0;font-size:16px;color:#222}
-.beCreationFooter{display:flex;justify-content:space-between;align-items:center;padding:16px 0;color:#777}
-#shell .beCreationGallery .beCreationHome,.beCreationGallery .beCreationHome{border:1px solid #ddd;border-radius:50%;width:38px;height:38px;min-height:38px;background:white;color:#222;font-size:21px;display:grid;place-items:center;padding:0}
+.beCreationTools{display:flex;align-items:center;gap:10px;margin:8px 0;border-bottom:1px solid #e8e8e8}
+#shell .beCreationTools input,.beCreationTools input{flex:1;min-width:0;background:transparent;border:0;padding:10px 0;font-size:16px;color:#171717}
+.beCreationFooter{display:flex;justify-content:space-between;align-items:center;padding:16px 0;color:#626262}
+#shell .beCreationGallery .beCreationHome,.beCreationGallery .beCreationHome{border:1px solid #ddd;border-radius:50%;width:38px;height:38px;min-height:38px;background:white;color:#171717;font-size:21px;display:grid;place-items:center;padding:0}
 .beCreationGallery .beCreationMore summary{font-size:16px;cursor:pointer;padding:8px;list-style:none;color:#555}
 .beCreationGallery .beCreationMore summary::-webkit-details-marker{display:none}
 .beCreationGallery .beCreationMore[open]{display:grid;gap:4px}
