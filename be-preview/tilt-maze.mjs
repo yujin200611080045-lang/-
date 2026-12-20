@@ -1,4 +1,4 @@
-import {BALL_RADIUS,boards,makeMaze,newGame,advance,tiltGravity,motionGravity,filterTilt} from './tilt-maze-physics.mjs?v=06';
+import {BALL_RADIUS,boards,makeMaze,newGame,advance,tiltGravity,motionGravity,filterTilt} from './tilt-maze-physics.mjs?v=07';
 import {createMotionSource} from './tilt-maze-motion.mjs?v=04';
 
 const get = id => document.getElementById(id);
@@ -12,6 +12,13 @@ const directions = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[
 let level = 0, maze, ball, frame, previous, fallStart;
 let mode = 'touch', pointer, tilt = center, sample, neutral, waiting=false;
 let background;
+let theme='metal',collected=new Set();const letterDialog=get('letterDialog');const palette={metal:['#e5e7e9','#cfd0d6','#a7a9b3','#c8c9cf','#d8dcdf','#c3c5ce','#fcfcfc','#e8e8ec','#b7bdc3','#747785'],paper:['#f4f0e9','#ded9d0','#bab2a5','#eeeae2','#f5f2eb','#e1dbd0','#faf8f4','#ebe6dd','#c5bcad','#9b9181'],wood:['#d3b69a','#ab886c','#86674e','#b99576','#cfad8d','#a8886c','#ead3b9','#c9a98c','#a48061','#785b46']};
+try{const v=localStorage.getItem('be-maze-theme-v1');if(palette[v])theme=v}catch{}get('theme').value=theme;document.documentElement.dataset.theme=theme;
+get('theme').onchange=()=>{theme=get('theme').value;document.documentElement.dataset.theme=theme;try{localStorage.setItem('be-maze-theme-v1',theme)}catch{}resize()};
+const builtinLetters=['这里藏着一张空白信纸。你可以把它留给下一次想写的话。','你走到了地图上一个不必经过的角落。','这是一枚留在岔路上的小小书签。'];
+function updateLetters(){get('letters').textContent='信件 '+collected.size+'/'+maze.letters.length}
+function showLetters(id){pointer=undefined;keys.clear();ball.vx=ball.vy=0;get('letterList').replaceChildren();get('letterTitle').textContent='拾取的信件';get('letterBody').textContent=id?builtinLetters[id-1]:'选择一封已经拾取的信件。';for(const n of [...collected].sort()){const b=document.createElement('button');b.type='button';b.textContent='信件 '+n;b.onclick=()=>{get('letterBody').textContent=builtinLetters[n-1]};get('letterList').append(b)}if(!collected.size)get('letterBody').textContent='还没有拾取信件。';if(!letterDialog.open)letterDialog.showModal()}
+get('letters').onclick=()=>showLetters();get('letterClose').onclick=()=>letterDialog.close();letterDialog.addEventListener('close',()=>{previous=undefined;pointer=undefined;keys.clear();tilt=center;schedule()});
 
 get('level').replaceChildren(...boards.map(({name},i) => new Option(name,String(i))));
 function say(text) { get('hint').textContent=text; }
@@ -29,17 +36,17 @@ function disk(x,y,r,color) {
 function paintCase() {
   const {cols,rows} = maze;
   const gradient = ctx.createLinearGradient(0,0,cols,rows);
-  gradient.addColorStop(0,'#e5e7e9');
-  gradient.addColorStop(.4,'#cfd0d6');
-  gradient.addColorStop(1,'#a7a9b3');
+  gradient.addColorStop(0,palette[theme][0]);
+  gradient.addColorStop(.4,palette[theme][1]);
+  gradient.addColorStop(1,palette[theme][2]);
   ctx.fillStyle=gradient;
   ctx.fillRect(-inset,-inset,cols+2*inset,rows+2*inset);
 
   pill(.015,.015,cols-.03,rows-.03,.13);
   const bed=ctx.createLinearGradient(0,0,cols,rows);
-  bed.addColorStop(0,'#c8c9cf');
-  bed.addColorStop(.53,'#d8dcdf');
-  bed.addColorStop(1,'#c3c5ce');
+  bed.addColorStop(0,palette[theme][3]);
+  bed.addColorStop(.53,palette[theme][4]);
+  bed.addColorStop(1,palette[theme][5]);
   ctx.fillStyle=bed;
   ctx.fill();
 
@@ -48,10 +55,10 @@ function paintCase() {
     ctx.fillStyle='#41455231';
     pill(left+.035,top+.055,w+.035,h+.055,.040);ctx.fill();
     const edge=vertical?ctx.createLinearGradient(left,top,right,top):ctx.createLinearGradient(left,top,left,bottom);
-    edge.addColorStop(0,'#fcfcfc');
-    edge.addColorStop(.28,'#e8e8ec');
-    edge.addColorStop(.72,'#b7bdc3');
-    edge.addColorStop(1,'#747785');
+    edge.addColorStop(0,palette[theme][6]);
+    edge.addColorStop(.28,palette[theme][7]);
+    edge.addColorStop(.72,palette[theme][8]);
+    edge.addColorStop(1,palette[theme][9]);
     pill(left,top,w,h,.043);ctx.fillStyle=edge;ctx.fill();
   }
 
@@ -103,6 +110,7 @@ function resize() {
 function draw(progress=ball.won||ball.fell?1:0) {
   if (!background) return;
   ctx.save();ctx.resetTransform();ctx.drawImage(background,0,0);ctx.restore();
+  for(const p of maze.letters){if(collected.has(p.id))continue;ctx.save();ctx.translate(p.x,p.y);ctx.fillStyle='#fffaf2';ctx.strokeStyle='#71685c';ctx.lineWidth=.035;ctx.beginPath();ctx.roundRect(-.27,-.18,.54,.36,.035);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-.25,-.16);ctx.lineTo(0,.035);ctx.lineTo(.25,-.16);ctx.stroke();ctx.restore()}
   if (progress>=1) return;
   const {x,y}=ball;
   const r=BALL_RADIUS*(1-progress*.62);
@@ -119,10 +127,10 @@ function draw(progress=ball.won||ball.fell?1:0) {
   disk(x,y,r,steel);
   ctx.restore();
 }
-function launch(index) {
-  level=index;
+function launch(index,keep=false) {
+  if(!keep)collected=new Set();level=index;
   maze=makeMaze(boards[level]);
-  ball=newGame(maze);
+  ball=newGame(maze);updateLetters();
   previous=fallStart=undefined;
   get('level').value=String(level);
   get('next').hidden=true;
@@ -148,14 +156,16 @@ function activeInput() {
   return mode==='tilt'?tilt:center;
 }
 function schedule() {
-  if (!frame && !document.hidden) frame=requestAnimationFrame(tick);
+  if (!frame && !document.hidden&&!letterDialog.open) frame=requestAnimationFrame(tick);
 }
 function tick(now) {
   frame=undefined;
   const before=previous??now;
   previous=now;
   const input=activeInput();
+  if(letterDialog.open){previous=undefined;return}
   if (!ball.won&&!ball.fell) advance(ball,maze,input,(now-before)/1000);
+  if(!ball.won&&!ball.fell){const found=maze.letters.find(p=>!collected.has(p.id)&&Math.hypot(ball.x-p.x,ball.y-p.y)<.34);if(found){collected.add(found.id);updateLetters();draw();showLetters(found.id);return}}
   if (ball.won||ball.fell) {
     fallStart??=now;
     const fraction=Math.min(1,(now-fallStart)/240);
@@ -164,7 +174,7 @@ function tick(now) {
     else if (ball.fell) {
       pointer=undefined;
       keys.clear();
-      launch(level);
+      launch(level,true);
       say('掉进陷阱，已回到起点。');
     } else {
       get('next').hidden=level===boards.length-1;
@@ -260,7 +270,7 @@ board.onpointerup=board.onpointercancel=board.onlostpointercapture=event=>{
   if(pointer?.id===event.pointerId)pointer=undefined;
 };
 window.addEventListener('keydown',event=>{
-  if(!Object.hasOwn(directions,event.key)||event.target instanceof HTMLSelectElement)return;
+  if(letterDialog.open||!Object.hasOwn(directions,event.key)||event.target instanceof HTMLSelectElement)return;
   event.preventDefault();keys.add(event.key);schedule();
 });
 window.addEventListener('keyup',event=>keys.delete(event.key));
