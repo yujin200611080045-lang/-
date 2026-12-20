@@ -10,11 +10,13 @@ test('social appearance is per-mask and applied to every social tab without over
  assert.ok(html.includes("beSaveUserValue(owner,'socialAppearance',b.dataset.socialPreset)"));
  assert.ok(html.includes("['socialappearance','wallpaper','聊天美化预设']"));
  assert.ok(html.includes("if(view==='socialappearance'){beSocialAppearancePage();return}"));
- assert.ok(html.includes("保留各自背景"));
+ assert.ok(html.includes("切换不修改壁纸、封面、头像"));
 });
 test('white social background uses readable muted ink and minimal list has no gray row blocks',()=>{
- assert.match(css,/html\[data-be-tone="white"\] #shell \.socialpage\[data-social-appearance\]\{[^}]*--social-muted:#666/);
+ assert.match(css,/html\[data-be-tone="white"\] #shell \[data-social-appearance\]\{[^}]*--social-muted:#666/);
  assert.match(css,/\.socialpage\[data-social-appearance\] :is\(\.socialpreview,\.socialtime,\.socialcount,\.socialempty\)\{color:var\(--social-muted\)/);
  assert.match(css,/\.socialpage\[data-social-appearance="minimal"\]\[data-tab="messages"\] \.socialrow\{[^}]*background:transparent/);
  assert.match(css,/\.socialpage\[data-social-appearance="glass"\] \.socialnav\{[^}]*backdrop-filter:blur/);
 });
+
+test('social preset reaches scoped role pages, my moments, editors, subpages and overlays',()=>{for(const fn of ['beRoleFrame','beMyMomentsPage','meSubpage','momentEditorPage','momentOverlay','beOpenMeDrawer','beAnonymousAnswer']){const a=html.indexOf('function '+fn+'(');assert.ok(a>=0,fn);assert.ok(html.slice(a,a+3000).includes('beSocialAppearance('),fn)}assert.match(css,/\[data-social-appearance="glass"\][^\n]*\.beRoleEntry/);assert.match(css,/\[data-social-appearance="minimal"\][^\n]*\.beRoleEntry/);assert.ok(html.includes("beSocialAppearance(m)+'"));});
