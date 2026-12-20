@@ -2005,7 +2005,7 @@ async function beReceivedFilesPage(){
    const info=beCreativeAttachmentInfo(w),icon=make('span',gate.open?(category(w)==='audio'?'♫':info.format.toUpperCase()):'锁','beReceivedIcon'),copy=make('span',null,'beReceivedCopy');
    copy.append(make('strong',gate.open?info.name:'尚未开启的文件'),make('small',[w.author||'角色',gate.open?info.meta:gate.reason].filter(Boolean).join(' · ')));open.append(icon,copy,make('span','›'));
    open.onclick=async()=>{if(mask()!==m)return;const current=(m.creativeWorks||[]).find(x=>x.id===w.id&&x.cid===w.cid);if(!current)return alert('文件已不存在');const g=api.creativeGate(current,m.creativeWorks||[]);if(!g.open)return alert(g.reason);try{await api.playCreativeWork(current,{load:()=>{if(mask()!==m)throw Error('面具已切换');return (m.creativeWorks||[]).find(x=>x.id===w.id)?.progress??null},save:value=>beCreativeChange(m,w.id,{progress:value}),feedback:value=>beCreativeFeedback(m,w.id,value),repair:report=>beRepairCreativeWork(m,w.id,report)});if(view==='receivedfiles'&&mask()===m)draw()}catch(e){alert(e.message)}};
-   row.append(open);if(message&&db.cards.some(c=>c.id===w.cid)){const chat=make('button','原聊天','beReceivedSource');chat.type='button';chat.onclick=()=>socialOpenChat(w.cid,m.id);row.append(chat)}list.append(row);
+   row.append(open);if(message&&db.cards.some(c=>c.id===w.cid)){const chat=make('button','原聊天','beReceivedSource');chat.type='button';chat.onclick=async()=>{await socialOpenChat(w.cid,m.id);if(view!=='chat'||card().id!==w.cid||mask()!==m)return;const h=socialVisibleHistory(card(),m),index=h.findIndex(x=>x.id===message.id&&x.creativeWorkId===w.id);if(index<0)return;beChatWindowLimit=Math.max(beChatWindowLimit,h.length-index);refreshChatTranscript(false);const start=beChatWindowStart(h,card(),m),target=[...shell.querySelectorAll('.beCreativeChatCard')].find(b=>b.getAttribute('onclick')==='bePlayCreativeMessage('+index+')');if(index>=start&&target)target.scrollIntoView({block:'center'});};row.append(chat)}list.append(row);
   }
  }
  search.oninput=draw;sender.onchange=draw;draw();
@@ -6739,7 +6739,7 @@ function coupleTransition(old,actor,action,id,time,day){
 }
 const coupleLabels={pending:'等待回应',active:'已开通',declined:'已拒绝',cancelled:'已撤回'};
 // The character chooses a capability; message keywords never decide which app can be used.
-function beCreativeCapabilityGuide(){return '造物：你可以创作真正独立运行、可保存进度的作品，完成后以可点击的作品卡片分享。可选专项音乐引擎：根据自己的旋律、和弦、节奏和编曲构思创作可播放的原创 Demo（真实 WAV/MIDI，非真人演唱）；可制作歌词、诗歌、小说连载、随笔、研究笔记和 TXT、Markdown、CSV 文稿文件；自由HTML支持书信、工具、图鉴、互动叙事和原创小游戏；另有内置档案推理引擎（Type Help 式）：玩家从起始档案里的日期、编号、名字等线索交叉推理，主动输入组合检索词，逐步发现隐藏档案并提交最终结论。引擎负责检索、解锁、提示、存档和答案验证，你决定原创故事、线索、规则、审美和难度。它不等于聊天中出题让对方选ABC，也不需要你亲自编写引擎代码。仅在有创作意愿时选用，其他作品形式同样可用，不默认解谜或送礼。';}
+function beCreativeCapabilityGuide(){return '文件与造物：你可以发送普通生活资料（成绩单、课表、清单、工作文件等），也可以创作真正独立运行、可保存进度的游戏。实际保存后以可点击附件分享，普通文件进入接收文件，游戏进入游戏 APP 的造物分类。生活文件无需艺术创作动机，未知事实不要编造。可选专项音乐引擎：根据自己的旋律、和弦、节奏和编曲构思创作可播放的原创 Demo（真实 WAV/MIDI，非真人演唱）；可制作歌词、诗歌、小说连载、随笔、研究笔记和 TXT、Markdown、CSV 文稿文件；自由HTML支持书信、工具、图鉴、互动叙事和原创小游戏；另有内置档案推理引擎（Type Help 式）：玩家从起始档案里的日期、编号、名字等线索交叉推理，主动输入组合检索词，逐步发现隐藏档案并提交最终结论。引擎负责检索、解锁、提示、存档和答案验证，你决定原创故事、线索、规则、审美和难度。它不等于聊天中出题让对方选ABC，也不需要你亲自编写引擎代码。仅在有创作意愿时选用，其他作品形式同样可用，不默认解谜或送礼。';}
 function beChatFunctionPrompt(c,m){
  const clue=beCommissionDelivery(c,m,'chat');
  const space=coupleState(c,m),linked=window.__beLinkedAccounts?.linkedState(space);
