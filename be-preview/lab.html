@@ -5518,7 +5518,7 @@ async function beOfflineRecoverCognition(c,m,manual=true,progress=()=>{}){
    const requestOptions={metrics,silent:true,background:!manual,automatic:!manual};
    const retryNotice=()=>progress('认知补算 '+(i+1)+' / '+tasks.length+' · 接口暂时异常，正在重试');
    const stillCurrent=()=>m.offlineThreads?.[c.id]===original&&db.cognitiveHub===oldHub;
-   const materials={...beCognitiveMaterials(c,m,task.mode==='chat'?task.index:undefined,task.time),clock:null};
+   const materials={...beCognitiveMaterials(c,m,task.mode==='chat'?task.index:undefined,task.time,true),clock:null};
    if(Array.isArray(materials.memory))materials.memory=materials.memory.filter(r=>!Number.isFinite(Date.parse(r.time))||Date.parse(r.time)<=Date.parse(task.time));
    if(task.mode==='offline'){
     const {chapter,inputs,index,sceneChapterIds,sceneId}=task;
@@ -6206,16 +6206,18 @@ function beCognitiveRelationship(c,m){
  const enabled=c.cognitiveRelationshipEnabled??relationData(c).enabled;
  return window.__beCognitive.CognitiveCore.legacyRelationshipMaterial(relationPerson(c,m),enabled);
 }
-function beCognitiveMaterialBoundary(rows,cutoff=Infinity){
+function beCognitiveMaterialBoundary(rows,cutoff=Infinity,strict=true){
  if(cutoff===Infinity)return rows;
- return rows.filter(row=>{const t=Date.parse(row.occurredAt??row.time),written=Date.parse(row.editedAt??row.time);return Number.isFinite(t)&&t<=cutoff&&(!Number.isFinite(written)||written<=cutoff)});
+ return rows.filter(row=>{const t=Date.parse(row.occurredAt??row.time),written=Date.parse(row.editedAt??row.time);return (Number.isFinite(t)?t<=cutoff:!strict)&&(!Number.isFinite(written)||written<=cutoff)});
 }
-function beCognitiveMaterials(c,m,index,when){
+function beCognitiveMaterials(c,m,index,when,replay=false){
  const scope=beCognitiveScope(c,m),historical=Number.isInteger(index),candidate=when??(historical?historyFor(c,m)[index]?.time:undefined),stamp=candidate instanceof Date?candidate.getTime():typeof candidate==='number'?candidate:Date.parse(candidate),cutoff=Number.isFinite(stamp)?stamp:historical?-Infinity:Infinity;
  const summaries=beCognitiveMemory(scope,index);
+ // Live requests retain untimed legacy material; historical requests require a known occurrence.
+ const strictBoundary=historical||replay;
  const shared=[...beCreativeMemory(c,m,cutoff),...beGomokuMemory(c,m,cutoff),...(window.__beCoupleMeals?.mealMemoryMaterials(db.coupleSpaces?.[scope.branchId]?.mealBook)??[]),...(window.__beCoupleSpace?.memoryMaterials(db.coupleSpaces?.[scope.branchId])??[]),...window.__beLoveCommission.commissionMemoryMaterials(beCommissionRow(c,m).records,beCommissionEvidenceRows(c,m))];
  return {rolePersona:c.prompt??'',peerName:m.name,initialRelationship:c.initialRelationships?.[m.id]??'',persona:resolveChatPlaceholders(c.prompt??'',c,m,chatMaskProfile(c,m)),relationship:beCognitiveRelationship(c,m),
-  memory:[...summaries,...beCognitiveMaterialBoundary(shared,cutoff)]};
+  memory:[...summaries,...beCognitiveMaterialBoundary(shared,cutoff,strictBoundary)]};
 }
 function beCognitiveSources(c,m,scope){
  const history=historyFor(c,m),sources=[];
