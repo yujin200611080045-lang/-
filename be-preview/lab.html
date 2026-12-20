@@ -1982,7 +1982,7 @@ function beReceivedFilesEntry(){
 }
 async function beReceivedFilesPage(){
  const m=mask();meSubpage('接收文件','<div class="beReceivedFiles"><p class="meta">读取文件…</p></div>');
- const api=await import('./phone-creative.mjs?v=27');
+ const api=await import('./phone-creative.mjs?v=28');
  if(view!=='receivedfiles'||mask()!==m)return;
  const panel=shell.querySelector('.beReceivedFiles'),rows=()=>api.receivedCreativeFiles(m.creativeWorks,db.history,m.id);
  panel.innerHTML='<div class="beReceivedTools"><input type="search" placeholder="搜索文件或发送者" aria-label="搜索文件"><select aria-label="发送者"><option value="">所有发送者</option></select></div><nav class="beReceivedTabs" aria-label="文件类型"></nav><div class="beReceivedList"></div>';
@@ -3318,7 +3318,7 @@ async function beRunHereCreative(c,m,action,sourceId,signal){
  beCreativeBusy=true;
  try{
   let work;
-  const api=await import('./phone-creative.mjs?v=27');
+  const api=await import('./phone-creative.mjs?v=28');
   if(action.action!=='share'){
    const preset=beCognitivePreset(c),target=beOffstagePairs().find(p=>p.id===key);
    if(!preset?.url||!preset.model||!target)return;
@@ -3365,7 +3365,7 @@ async function beCreativeFromChat(cid,mid,intent,sourceId){
  const p=beCognitivePreset(c);if(!p?.url||!p.model){beSetPrivateChatStatus(key,'作品未完成：请先配置角色文字模型');return}
  beCreativeAutoJobs.add(key);beCreativeBusy=true;beSetPrivateChatStatus(key,'正在制作作品，可继续聊天');
  try{
-  const api=await import('./phone-creative.mjs?v=27'),scope=beCognitiveScope(c,m),target=beOffstagePairs().find(x=>x.cid===cid&&x.mid===mid);
+  const api=await import('./phone-creative.mjs?v=28'),scope=beCognitiveScope(c,m),target=beOffstagePairs().find(x=>x.cid===cid&&x.mid===mid);
   const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),intent,{raw:true});
   const context=target?beRolePhoneContext({p:target,c,m,scope},intent):{persona:window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after})};
   const messages=api.creativeMessages({persona:context.persona,relationship:context.relationship,personalLife:context.personalLife,clock:context.clock,creativeHistory:api.creativeProfile(m.creativeWorks,m.creativeDrafts,c.id),recent:historyFor(c,m).slice(-6).map(x=>({role:x.role,content:String(x.content??'').slice(0,500)}))},intent,{committed:true});
@@ -3412,7 +3412,7 @@ async function beRepairCreativeWork(m,id,report){
  const preset=beCognitivePreset(c);if(!preset?.url||!preset.model)throw Error('请先配置角色文字模型');
  beCreativeBusy=true;
  try{
-  const api=await import('./phone-creative.mjs?v=27'),scope=beCognitiveScope(c,m),target=beOffstagePairs().find(x=>x.cid===c.id&&x.mid===m.id),brief=api.creativeRepairBrief(report),metrics={};
+  const api=await import('./phone-creative.mjs?v=28'),scope=beCognitiveScope(c,m),target=beOffstagePairs().find(x=>x.cid===c.id&&x.mid===m.id),brief=api.creativeRepairBrief(report),metrics={};
   const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),brief,{raw:true});
   const context=target?beRolePhoneContext({p:target,c,m,scope},brief):{persona:window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after})};
   const messages=api.creativeMessages({persona:context.persona,creativeHistory:api.creativeProfile(m.creativeWorks,m.creativeDrafts,c.id),previousWork:{title:source.title,description:source.description,...(source.media?{media:source.media}:{html:source.html})}},brief);
@@ -3430,7 +3430,7 @@ async function beRepairCreativeWork(m,id,report){
 async function bePlayCreativeMessage(index){
  const m=mask(),c=card(),entry=socialVisibleHistory(c,m)[index],w=(m.creativeWorks||[]).find(x=>x.id===entry?.creativeWorkId&&x.cid===c.id);
  if(!w)return alert('此作品已删除或不属于当前会话');
- const api=await import('./phone-creative.mjs?v=27');
+ const api=await import('./phone-creative.mjs?v=28');
  if(mask()!==m||card()!==c)return;
  const current=(m.creativeWorks||[]).find(x=>x.id===w.id&&x.cid===c.id);if(!current)return alert('作品已删除');const gate=api.creativeGate(current,m.creativeWorks||[]);if(!gate.open)return alert(gate.reason);
  await api.playCreativeWork(current,{load:()=>{if(mask()!==m)throw Error('面具已切换');return (m.creativeWorks||[]).find(x=>x.id===w.id)?.progress??null},save:value=>beCreativeChange(m,w.id,{progress:value}),feedback:value=>beCreativeFeedback(m,w.id,value),repair:report=>beRepairCreativeWork(m,w.id,report)});
@@ -3458,7 +3458,7 @@ async function beOpenCreativeBenchmark(root,m){
  }});
 }
 async function beOpenCreativeWorkshop(){
- const api=await import('./phone-creative.mjs?v=27');if(view!=='creation')return;
+ const api=await import('./phone-creative.mjs?v=28');if(view!=='creation')return;
  const m=mask(),root=document.createElement('section');shell.replaceChildren(root);
  const valid=()=>db.masks.includes(m)&&mask()===m;
  const works=()=>Array.isArray(m.creativeWorks)?m.creativeWorks:[];
