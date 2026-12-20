@@ -274,3 +274,16 @@ html:not([data-be-tone="white"]) .beAnonymousDialog[data-social-appearance]{--so
 /* Navigation is ink only, even on white canvas and in the glass preset. */
 html[data-be-tone] #shell .socialpage[data-social-appearance] .socialnav,#shell .socialpage[data-social-appearance] .socialnav{background:none;border:0;box-shadow:none;filter:none;backdrop-filter:none;-webkit-backdrop-filter:none;opacity:1}
 html[data-be-tone] #shell .socialpage[data-social-appearance] .socialnav button{background:none;box-shadow:none;border:0;filter:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* Personal tab: no inherited card washes or automatic avatar atmosphere.
+   Explicitly selected page wallpapers remain intact. */
+html[data-be-tone] #shell .socialpage[data-tab="me"][data-social-appearance] :is(.mepage,.meidentityviewport,.meidentitycard,.beAnonymousEntry,.beAnonymousTitle,.beSocialPresetEntry,.beSocialPresetEntry button,.beMeSnow,.meglasslinks,.meglasslinks button){
+ background:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;filter:none;text-shadow:none;color:var(--social-ink)
+}
+#shell .socialpage[data-tab="me"] .mebackdrop{display:none}
+html[data-be-tone] #shell .socialpage[data-tab="me"] :is(.meidentitytext strong,.meidentitytext small,.beAnonymousTitle h2,.beAnonymousTitle small,.beAnonymousTitle span,.beSocialPresetEntry span){text-shadow:none;color:var(--social-ink)}
+html[data-be-tone] #shell .socialpage[data-tab="me"] :is(.meidentitytext small,.beAnonymousTitle small,.beAnonymousTitle span,.beSocialPresetEntry span){color:var(--social-muted)}
+html[data-be-tone] #shell .socialpage[data-tab="me"][data-social-appearance] :is(.beAnonymousTitle,.beSocialPresetEntry button){border-bottom:1px solid var(--social-line)}
+html[data-be-tone] #shell .socialpage[data-tab="me"] .beAnonymousEntry{margin-top:0}
+html[data-be-tone] #shell .socialpage[data-tab="me"] .beSocialPresetEntry{padding:0}
+html[data-be-tone] #shell .socialpage[data-tab="me"] .meidentitycard .meavatar{background:none;box-shadow:none;border:0}
