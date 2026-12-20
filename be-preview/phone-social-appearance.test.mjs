@@ -30,3 +30,12 @@ test('both social presets remove selection blocks and use a four-position underl
 });
 
 test('white canvas and glass preset do not paint a navigation panel',()=>{assert.ok(!css.includes(':is(.beDesktop .beDock,.socialnav)'));assert.match(css,/html\[data-be-tone\] #shell \.socialpage\[data-social-appearance\] \.socialnav,#shell \.socialpage\[data-social-appearance\] \.socialnav\{background:none;border:0;box-shadow:none;filter:none;backdrop-filter:none/)});
+
+test('personal tab does not derive a backdrop from avatars or inherit glass cards',()=>{
+ const start=html.indexOf('function mePageBody()'),end=html.indexOf('function beOpenMeDrawer()',start);
+ assert.ok(start>=0&&end>start);
+ assert.ok(!html.slice(start,end).includes('mebackdrop'));
+ assert.ok(!html.includes("const backdrop=$('meBackdropPhoto')"));
+ assert.match(css,/\.socialpage\[data-tab="me"\]\[data-social-appearance\] :is\(\.mepage,\.meidentityviewport,\.meidentitycard,\.beAnonymousEntry,\.beAnonymousTitle,[^}]*background:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none/);
+ assert.ok(html.includes("beApplyFullWallpaper(shell.querySelector('.socialpage'),image,'me')"));
+});
