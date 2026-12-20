@@ -17,7 +17,7 @@ import {todoAppearance} from './phone-todo-state.mjs?v=3';
 import {courseAppearance} from './phone-courses.mjs?v=2';
 
 export const apps=[
- ['social','聊天'],['outing','外出'],['game','游戏'],['creation','造物'],['album','相册'],
+ ['social','聊天'],['outing','外出'],['game','游戏'],['album','相册'],
  ['cards','角色卡'],['masks','面具'],['individual','个体档案'],
  ['settings','设置'],['beautify','美化'],['worldbook','世界书'],['presets','预设'],
  ['inspectphone','查手机'],['diary','日记'],['homestead','家园'],['schedule','日程'],['offline','线下'],['offstage','此间'],['health','健康'],['cognitivehub','认知中枢'],
@@ -57,7 +57,7 @@ export const styles=[
 ];
 const appIds=apps.map(([id])=>id);
 const widgetIds=widgets.map(({id})=>id);
-const secondPageApps=new Set(['creation','inspectphone','diary','homestead','schedule','offline','offstage','health','cognitivehub','reading','music','studyroom','pointshop','shopping','couplespace','multiplayer','appstore']);
+const secondPageApps=new Set(['inspectphone','diary','homestead','schedule','offline','offstage','health','cognitivehub','reading','music','studyroom','pointshop','shopping','couplespace','multiplayer','appstore']);
 const original=['weather',...appIds.filter(id=>!secondPageApps.has(id))];
 
 export const mountainLayers=[
