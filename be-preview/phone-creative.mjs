@@ -172,10 +172,10 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
  };
  head.append(button('‹ 返回',exit),el('strong',work.title));
  let audioURL='',audio=null;const structured=work.media?.kind==='music'||work.media?.kind==='document';
- const mediaPanel=el('section',null,structured?'beMediaReader':'beMediaExports');
+ const mediaPanel=el('div',null,structured?'beMediaReader':'beMediaExports');
  const exportFile=(format)=>{try{downloadCreative(work,format)}catch(e){status.textContent=e.message}};
  if(structured){
-  d.classList.add('beStructuredMedia');const content=el('main',null,'beMediaContent'),meta=el('div',null,'beMediaMeta'),exports=el('div',null,'beMediaDownload');
+  d.classList.add('beStructuredMedia');const content=el('div',null,'beMediaContent'),meta=el('div',null,'beMediaMeta'),exports=el('div',null,'beMediaDownload');
   const fileButton=(label,format)=>{const b=button(label+' ↓',()=>exportFile(format));b.className='beMediaFile';return b};
   if(work.media.kind==='music'){
    const m=normalizeMusic(work.media.music),duration=musicDuration(m);
@@ -183,7 +183,7 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
    const art=el('div',null,'beMusicArt'),disc=el('div',null,'beMusicDisc');disc.setAttribute('aria-hidden','true');
    art.append(el('span','SIDE A / DEMO','beMusicArtLabel'),disc,el('span',String(m.tempo)+' BPM','beMusicArtTempo'));
    const title=el('h1',mediaTitle(work.title).replace(/\.(?:wav|midi?|mp3)$/i,'')),author=el('p',[work.author,'合成音色小样'].filter(Boolean).join(' · '),'beMediaByline');
-   const controls=el('section',null,'beMusicControls'),seek=el('input'),timeRow=el('div',null,'beMusicTime'),elapsed=el('span','0:00'),total=el('span',mediaTime(duration)),play=button('▶',async()=>{
+   const controls=el('div',null,'beMusicControls'),seek=el('input'),timeRow=el('div',null,'beMusicTime'),elapsed=el('span','0:00'),total=el('span',mediaTime(duration)),play=button('▶',async()=>{
     try{if(!audio){audio=el('audio');audio.preload='metadata';audioURL=URL.createObjectURL(new Blob([musicWav(m)],{type:'audio/wav'}));audio.src=audioURL;audio.hidden=true;controls.append(audio);
       audio.addEventListener('timeupdate',paint);audio.addEventListener('loadedmetadata',paint);audio.addEventListener('play',paint);audio.addEventListener('pause',paint);audio.addEventListener('ended',paint);audio.addEventListener('error',()=>{status.textContent='试听失败，请重试';paint()});}
      if(audio.paused)await audio.play();else audio.pause();paint();
@@ -225,7 +225,7 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
  }));d.append(head,mediaPanel,...(structured?[]:[frame]),status);document.body.append(d);window.addEventListener('message',receive);
  d.addEventListener('cancel',e=>{e.preventDefault();exit()});
  d.addEventListener('close',()=>{active=false;audio?.pause();if(audioURL)URL.revokeObjectURL(audioURL);window.removeEventListener('message',receive);frame.remove();d.remove();resolveClosed(true)},{once:true});
- if(!structured)frame.srcdoc=creativeDocument(updatedArchive??work.html,token);let loads=0;frame.addEventListener('load',()=>{if(++loads>1&&active){addDiagnostic({kind:'navigation',line:0});frame.remove();status.textContent='作品尝试离开离线页面，已停止运行。'}});try{d.showModal()}catch(e){active=false;window.removeEventListener('message',receive);d.remove();throw e}return closed;
+ if(!structured)frame.srcdoc=creativeDocument(updatedArchive??work.html,token);let loads=0;frame.addEventListener('load',()=>{if(++loads>1&&active){addDiagnostic({kind:'navigation',line:0});frame.remove();status.textContent='作品尝试离开离线页面，已停止运行。'}});try{d.showModal();if(structured)mediaPanel.scrollTop=0}catch(e){active=false;window.removeEventListener('message',receive);d.remove();throw e}return closed;
 }
 export function creativeSearchMatch(w,rows,query,now=Date.now()){
  const q=String(query??'').trim().toLocaleLowerCase();if(!q)return true;
