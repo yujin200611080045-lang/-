@@ -1,2 +1,44 @@
 .beCreativeWorkshop{max-width:540px;margin:auto;padding:calc(max(44px,var(--be-safe-top,0px)) + 12px) 20px 40px;color:inherit}.beCreativeWorkshop header{display:flex;align-items:center;justify-content:space-between}.beCreativeWorkshop header span{font-size:10px;letter-spacing:.15em;opacity:.65}#shell .beCreativeWorkshop h1{font-size:32px;letter-spacing:.08em;margin:24px 0 8px}.beCreativeWorkshop p{font-size:13px;line-height:1.6;opacity:.75;overflow-wrap:anywhere}.beCreativeCompose,.beCreativeList article{padding:16px;border-radius:20px;background:#8881;margin:16px 0}.beCreativeList h3{font-size:19px;margin:8px 0;font-weight:500}.beCreativeList small{font-size:11px;opacity:.65}.beCreativeActions{display:flex;gap:8px}.beCreativeStatus:empty{display:none}#shell .beCreativeWorkshop button{border:0;background:#8882;color:inherit;border-radius:12px}#shell .beCreativeWorkshop textarea{min-height:90px;color:inherit;background:#8881;border:0}#shell .beCreativeWorkshop select{color:inherit;background:#8881;border:0}.beCreativePlayer{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;background:#f5f2ed;color:#34343a;box-sizing:border-box}.beCreativePlayer[open]{display:flex;flex-direction:column}.beCreativePlayer header{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px}.beCreativePlayer header button{border:0;background:transparent;color:inherit;padding:10px;white-space:nowrap}.beCreativePlayer header strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.beCreativePlayer iframe{flex:1;min-height:0;width:100%;border:0;background:white}.beCreativePlayer .beCreativeStatus{font-size:11px;margin:0;padding:5px 12px calc(env(safe-area-inset-bottom,0px) + 5px)}.beCreativePlayer::backdrop{background:#222}.beArcadeCreative .beArcadeArtwork{background:linear-gradient(135deg,#dce4e5,#9aaeba);color:#30465d;display:grid;place-items:center}.beArcadeCreative .beArcadeArtwork svg{width:50%;height:90%}
 #shell .beCreativeChatCard{display:grid;gap:7px;text-align:left;min-width:170px;max-width:240px;padding:15px 16px;border-radius:17px;white-space:normal;overflow-wrap:anywhere}#shell .beCreativeChatCard strong{font-size:16px;font-weight:500}#shell .beCreativeChatCard small{font-size:10px;opacity:.7}#shell .beCreativeChatCard span{font-size:12px;line-height:1.5}#shell .beCreativeWorkshop button[aria-pressed=true]{background:#8885}.beCreativeActions{flex-wrap:wrap}
+
+/* Structured attachments: editorial monochrome, independent of generated HTML. */
+.beCreativePlayer.beStructuredMedia[open]{background:#fff;color:#242424;font:14px/1.5 system-ui,-apple-system,sans-serif}
+.beCreativePlayer.beStructuredMedia>header{padding:8px 20px;min-height:52px;border-bottom:1px solid #eee}
+.beCreativePlayer.beStructuredMedia>header strong{font:500 12px/1.3 system-ui;color:#777}
+.beCreativePlayer.beStructuredMedia>header button{font:500 13px/1.2 system-ui}
+.beCreativePlayer .beMediaReader{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.beMediaContent{box-sizing:border-box;max-width:520px;margin:0 auto;padding:24px 25px 36px}
+.beMediaContent h1{margin:18px 0 5px;font:500 clamp(22px,6vw,31px)/1.3 Georgia,"Songti SC",serif;overflow-wrap:anywhere;letter-spacing:-.025em}
+.beMediaByline{font-size:12px;color:#777;margin:0 0 22px;overflow-wrap:anywhere}
+.beMusicArt{position:relative;width:min(100%,280px);aspect-ratio:1;margin:0 auto 24px;overflow:hidden;background:#e6e6e6;color:#444;display:grid;place-items:center;isolation:isolate}
+.beMusicArt::before{content:"";position:absolute;inset:12px;border:1px solid #fff9}
+.beMusicDisc{width:72%;aspect-ratio:1;border-radius:50%;background:repeating-radial-gradient(circle at center,#292929 0 2px,#333 3px 4px,#222 5px 6px);box-shadow:0 12px 26px #0003;display:grid;place-items:center}
+.beMusicDisc::before{content:"";width:34%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#222 0 4%,#eaeaea 5% 13%,#ccc 14% 15%,#eee 16% 100%)}
+.beMusicArtLabel,.beMusicArtTempo{position:absolute;font:500 9px/1.3 system-ui;letter-spacing:.16em;bottom:17px;left:18px}.beMusicArtTempo{left:auto;right:18px}
+.beMusicReader .beMediaContent{text-align:center}
+.beMusicControls{padding:0 0 15px;display:grid;justify-items:center;gap:5px}
+.beMusicControls input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:4px;min-height:4px;margin:10px 0 4px;padding:0;border:0;border-radius:4px;background:linear-gradient(to right,#222 0 var(--played,0%),#dedede var(--played,0%) 100%);touch-action:pan-y}
+.beMusicControls input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#222;border:0}
+.beMusicControls input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#222;border:0}
+.beMusicTime{display:flex;justify-content:space-between;width:100%;color:#888;font:11px/1.4 system-ui;font-variant-numeric:tabular-nums}
+.beCreativePlayer .beMusicPlay{width:58px;height:58px;min-height:58px;margin:5px auto;border-radius:50%;background:#242424;color:#fff;font:19px system-ui;display:grid;place-items:center}
+.beMediaMeta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:#777;font:11px/1.4 system-ui;letter-spacing:.05em}
+.beMusicReader .beMediaMeta,.beMusicReader .beMediaDownload{justify-content:center}
+.beMediaDownload{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0 22px}
+.beCreativePlayer .beMediaFile{border:1px solid #ddd;border-radius:24px;padding:7px 15px;min-height:36px;font:12px/1.4 system-ui;background:white}
+.beMusicLyrics,.beMusicTracks{border-top:1px solid #eee;padding:20px 0;text-align:left}
+.beMusicLyrics h2{font:500 12px system-ui;letter-spacing:.12em;color:#777;margin:0 0 20px}
+.beMusicLyrics p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:400 16px/2.2 "Songti SC",Georgia,serif;text-align:center}
+.beMusicTracks summary{font-size:12px;color:#777;cursor:pointer;padding:5px 0}
+.beMusicTrack{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid #f1f1f1;text-align:left;font-size:13px;overflow-wrap:anywhere}
+.beMusicTrack small{font:11px system-ui;color:#888}
+.beDocumentReader .beMediaContent{max-width:640px;padding-top:32px}
+.beDocumentPaper{border-top:1px solid #ddd;padding-top:26px;font:400 16px/2 "Songti SC",Georgia,serif;overflow-wrap:anywhere}
+.beDocumentPaper pre{font:inherit;white-space:pre-wrap;margin:0}
+.beDocumentPaper p{white-space:pre-wrap;margin:0 0 .65em}
+.beDocumentPaper h2,.beDocumentPaper h3,.beDocumentPaper h4,.beDocumentPaper h5,.beDocumentPaper h6{font:500 19px/1.5 "Songti SC",Georgia,serif;margin:1.3em 0 .6em}
+.beCreativePlayer .beMediaExports{display:flex;flex-wrap:wrap;gap:8px;padding:6px 14px;flex:none}
+.beCreativePlayer.beStructuredMedia>.beCreativeStatus:empty{display:none}
+@media(max-width:360px){.beMediaContent{padding:20px 18px 30px}.beMusicArt{width:min(100%,235px)}}
+
+.beDocumentTableWrap{overflow:auto;max-width:100%}.beDocumentTable{border-collapse:collapse;font:13px/1.6 system-ui;min-width:100%;text-align:left}.beDocumentTable th,.beDocumentTable td{padding:10px 12px;border-bottom:1px solid #e8e8e8;white-space:pre-wrap;min-width:70px}.beDocumentTable th{background:#f4f4f4;font-weight:600}
