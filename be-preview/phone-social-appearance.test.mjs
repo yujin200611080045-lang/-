@@ -16,7 +16,7 @@ test('white social background uses readable muted ink and minimal list has no gr
  assert.match(css,/html\[data-be-tone="white"\] #shell \[data-social-appearance\]\{[^}]*--social-muted:#666/);
  assert.match(css,/\.socialpage\[data-social-appearance\] :is\(\.socialpreview,\.socialtime,\.socialcount,\.socialempty\)\{color:var\(--social-muted\)/);
  assert.match(css,/\.socialpage\[data-social-appearance="minimal"\]\[data-tab="messages"\] \.socialrow\{[^}]*background:transparent/);
- assert.match(css,/\.socialpage\[data-social-appearance="glass"\] \.socialnav\{[^}]*backdrop-filter:blur/);
+ assert.match(css,/\.socialpage\[data-social-appearance="glass"\] \.socialnav\{background:transparent;[^}]*backdrop-filter:none/);
 });
 
 test('social preset reaches scoped role pages, my moments, editors, subpages and overlays',()=>{for(const fn of ['beRoleFrame','beMyMomentsPage','meSubpage','momentEditorPage','momentOverlay','beOpenMeDrawer','beAnonymousAnswer']){const a=html.indexOf('function '+fn+'(');assert.ok(a>=0,fn);assert.ok(html.slice(a,a+3000).includes('beSocialAppearance('),fn)}assert.match(css,/\[data-social-appearance="glass"\][^\n]*\.beRoleEntry/);assert.match(css,/\[data-social-appearance="minimal"\][^\n]*\.beRoleEntry/);assert.ok(html.includes("beSocialAppearance(m)+'"));});
@@ -28,3 +28,5 @@ test('both social presets remove selection blocks and use a four-position underl
  for(const [tab,i] of [['contacts',1],['moments',2],['me',3]])assert.ok(css.includes('.socialpage[data-tab="'+tab+'"] .socialnav{--nav-index:'+i+'}'));
  assert.match(css,/translateX\(calc\(var\(--nav-index\) \* 100%\)\)/);
 });
+
+test('white canvas and glass preset do not paint a navigation panel',()=>{assert.ok(!css.includes(':is(.beDesktop .beDock,.socialnav)'));assert.match(css,/html\[data-be-tone\] #shell \.socialpage\[data-social-appearance\] \.socialnav,#shell \.socialpage\[data-social-appearance\] \.socialnav\{background:none;border:0;box-shadow:none;filter:none;backdrop-filter:none/)});
