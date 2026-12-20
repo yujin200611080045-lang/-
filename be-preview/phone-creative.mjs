@@ -1,5 +1,5 @@
 // Role-authored creative works. Never run generated markup in the host document.
-import {compileArchive,refreshArchiveHTML,ARCHIVE_GUIDE} from './phone-creative-archive.mjs?v=3';
+import {compileArchive,refreshArchiveHTML,ARCHIVE_GUIDE} from './phone-creative-archive.mjs?v=4';
 export const MAX_WORK=64000,MAX_PROGRESS=8192;
 
 export const MEDIA_GUIDE='【专项创作媒介】音乐小样可输出 music:{tempo:90,tracks:[{name:"主旋律",instrument:"piano",notes:[{pitch:60,start:0,duration:1,velocity:0.8}]}],lyrics:"可选原创歌词"}，pitch 为 MIDI 音高整数 24–96，start/duration 单位为拍，velocity 为0.1–1，instrument 可为 piano、sine、bass、pluck、pad、drum。最多6轨、每轨最多256音符、总长最多64拍。由内置引擎合成可试听音频与 MIDI，不要自己编写播放器，不假称真人演唱。文学与文档可输出 document:{format:"txt|md|csv",body:"完整原创正文"}，提供真实文件和阅读预览；CSV 必须为实际表格文本。选择 music、document、archive 或 html 中的一种；不要求角色每次创作，也不强行将职业映射为作品。新版本应读取上次 media 结构，保留原作有意义的部分。';
@@ -157,7 +157,7 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
  const d=el('dialog',null,'beCreativePlayer'),head=el('header'),frame=el('iframe'),status=el('p','','beCreativeStatus'),token=crypto.randomUUID();
  const updatedArchive=refreshArchiveHTML(work.html),archive=!!updatedArchive||work.html.startsWith('<style>html{background:')&&work.html.includes('id="archive-pane-read"');
  frame.title=work.title;frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('referrerpolicy','no-referrer');frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'; clipboard-write 'none'");
- let active=true,busy=false,last=0,feedbackBusy=false,closeRequested=false;const diagnostics=[];const addDiagnostic=value=>{const item=creativeDiagnostic(value);if(item&&diagnostics.length<8&&!diagnostics.some(x=>x.kind===item.kind&&x.line===item.line)){diagnostics.push(item);status.textContent='作品运行可能存在异常，可通过反馈请求修复。'}};
+ let active=true,busy=false,last=0,feedbackBusy=false,closeRequested=false;const diagnostics=[];const addDiagnostic=value=>{const item=creativeDiagnostic(value);if(item&&diagnostics.length<8&&!diagnostics.some(x=>x.kind===item.kind&&x.line===item.line)){diagnostics.push(item);status.textContent='作品运行可能存在异常，可通过菜单请求修复。'}};
  const exit=()=>{if(busy||feedbackBusy){closeRequested=true;status.textContent='正在保存，完成后返回';return}d.close()};
  const finish=()=>{if(closeRequested&&!busy&&!feedbackBusy&&active)d.close()};
  d.setAttribute('aria-label',work.title);status.setAttribute('role','status');
@@ -168,11 +168,12 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
   if(x.type!=='creative-progress'||!Number.isSafeInteger(x.id)||!['load','save'].includes(x.op))return;
   const reply=(value,error)=>{if(active)frame.contentWindow?.postMessage({type:'creative-response',token,id:x.id,value,error},'*')};
   if(busy||(!archive&&x.op==='save'&&Date.now()-last<300)){reply(null,'操作过快');return}
-  busy=true;if(x.op==='save')last=Date.now();try{if(x.op==='load')reply(progressValue(await load()??null));else{await save(progressValue(x.value));reply(true);status.textContent='进度已保存'}}catch(err){reply(null,String(err.message));status.textContent='进度未保存：'+err.message}finally{busy=false;finish()}
+  busy=true;if(x.op==='save')last=Date.now();try{if(x.op==='load')reply(progressValue(await load()??null));else{await save(progressValue(x.value));reply(true);status.textContent=structured?'进度已保存':''}}catch(err){reply(null,String(err.message));status.textContent='进度未保存：'+err.message}finally{busy=false;finish()}
  };
- head.append(button('‹ 返回',exit),el('strong',work.title));
+ const back=button('',exit);back.setAttribute('aria-label','返回');back.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>';back.className='beCreativeBack';head.append(back,el('strong',work.title));
  let audioURL='',audio=null;const structured=work.media?.kind==='music'||work.media?.kind==='document';
  const mediaPanel=el('div',null,structured?'beMediaReader':'beMediaExports');
+ if(!structured){d.classList.add('beCreativeImmersive');const match=archive&&/html\{background:(#[0-9a-f]{6});color:(#[0-9a-f]{6})/i.exec(updatedArchive??work.html);if(match){d.style.setProperty('--be-game-bg',match[1]);d.style.setProperty('--be-game-ink',match[2])}else{d.style.setProperty('--be-game-bg','#171717');d.style.setProperty('--be-game-ink','#eeeeee')}if(archive)d.classList.add('beArchiveImmersive');}
  const exportFile=(format)=>{try{downloadCreative(work,format)}catch(e){status.textContent=e.message}};
  if(structured){
   d.classList.add('beStructuredMedia');const content=el('div',null,'beMediaContent'),meta=el('div',null,'beMediaMeta'),exports=el('div',null,'beMediaDownload');
@@ -213,8 +214,8 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
    content.append(paper);
   }
   mediaPanel.append(content);
- }else mediaPanel.append(button('导出 HTML',()=>exportFile('html')));
- if(typeof feedback==='function')head.append(button('反馈',()=>{
+ }
+ if(typeof feedback==='function')head.append(button(structured?'反馈':'···',()=>{
   if(!active||d.querySelector('.beCreativeFeedback'))return;
   const panel=el('section',null,'beCreativeFeedback'),input=el('textarea'),kind=el('select'),note=el('p','仅发送你主动填写的内容，不会读取或发送游戏存档。');
   input.placeholder='想对创作者说什么？';input.maxLength=500;input.setAttribute('aria-label','体验反馈');
@@ -222,7 +223,7 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
   kind.setAttribute('aria-label','反馈类型');const include=el('input');include.type='checkbox';const consent=el('label');consent.append(include,document.createTextNode('附上本次运行错误类别和行号（不含存档）'));consent.hidden=true;kind.onchange=()=>{const fixing=kind.value==='repair';consent.hidden=!fixing;note.textContent=fixing?'将调用创作者模型生成独立修复版，原作及存档保留。请描述遇到的问题。':'仅发送你主动填写的内容，不会读取或发送游戏存档。'};
   const send=button('发送给创作者',async()=>{const message=input.value.trim(),type=kind.value;if((type==='note'||type==='repair')&&!message){note.textContent='请先填写具体内容。';return}send.disabled=true;feedbackBusy=true;try{if(type==='repair'){note.textContent='正在请求修复…';const result=await repair({message,diagnostics:include.checked?diagnostics.slice():[]});if(result===false){note.textContent='创作者暂未生成修复版。';send.disabled=false;return}if(active){panel.remove();status.textContent='已保存独立修复版，返回作品库查看。'}}else{await feedback({type,message});if(active){panel.remove();status.textContent='体验反馈已加入与创作者的聊天'}}}catch(e){note.textContent='反馈未发送：'+e.message;send.disabled=false}finally{feedbackBusy=false;finish()}});
   panel.append(kind,input,consent,note,send,button('取消',()=>{if(!feedbackBusy)panel.remove()}));head.after(panel);input.focus();
- }));d.append(head,mediaPanel,...(structured?[]:[frame]),status);document.body.append(d);window.addEventListener('message',receive);
+ }));if(!structured){head.lastElementChild?.setAttribute('aria-label',typeof feedback==='function'?'作品菜单':work.title);status.setAttribute('aria-live','polite')}d.append(head,...(structured?[mediaPanel]:[frame]),status);document.body.append(d);window.addEventListener('message',receive);
  d.addEventListener('cancel',e=>{e.preventDefault();exit()});
  d.addEventListener('close',()=>{active=false;audio?.pause();if(audioURL)URL.revokeObjectURL(audioURL);window.removeEventListener('message',receive);frame.remove();d.remove();resolveClosed(true)},{once:true});
  if(!structured)frame.srcdoc=creativeDocument(updatedArchive??work.html,token);let loads=0;frame.addEventListener('load',()=>{if(++loads>1&&active){addDiagnostic({kind:'navigation',line:0});frame.remove();status.textContent='作品尝试离开离线页面，已停止运行。'}});try{d.showModal();if(structured)mediaPanel.scrollTop=0}catch(e){active=false;window.removeEventListener('message',receive);d.remove();throw e}return closed;
