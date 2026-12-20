@@ -40,3 +40,5 @@
 .beCreativePlayer .beMediaExports{display:flex;flex-wrap:wrap;gap:8px;padding:6px 14px;flex:none}
 .beCreativePlayer.beStructuredMedia>.beCreativeStatus:empty{display:none}
 @media(max-width:360px){.beMediaContent{padding:20px 18px 30px}.beMusicArt{width:min(100%,235px)}}
+
+.beDocumentTableWrap{overflow:auto;max-width:100%}.beDocumentTable{border-collapse:collapse;font:13px/1.6 system-ui;min-width:100%;text-align:left}.beDocumentTable th,.beDocumentTable td{padding:10px 12px;border-bottom:1px solid #e8e8e8;white-space:pre-wrap;min-width:70px}.beDocumentTable th{background:#f4f4f4;font-weight:600}
