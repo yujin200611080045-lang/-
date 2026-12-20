@@ -14,6 +14,12 @@ export function normalizeDocument(d){if(!d||!['txt','md','csv'].includes(d.forma
 // Structured media is rendered from its validated source, including existing saved works.
 const mediaTitle=title=>String(title??'').trim();
 const musicDuration=m=>Math.max(...m.tracks.flatMap(t=>t.notes.map(n=>n.start+n.duration)))*60/m.tempo+.18;
+export function parseCreativeCsv(text){
+ const rows=[];let row=[],field='',quoted=false,started=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){field+='"';i++}else if(ch==='"')quoted=false;else field+=ch}
+  else if(ch==='"'&&!started){quoted=true;started=true}else if(ch===','){row.push(field);field='';started=false}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(field);rows.push(row);row=[];field='';started=false}else{field+=ch;started=true}
+ }if(started||row.length){row.push(field);rows.push(row)}return rows;
+}
 const mediaTime=seconds=>{const n=Math.max(0,Math.floor(Number(seconds)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
 function musicPreview(title,m){return '<style>body{background:#fff;color:#252525;padding:24px;font:15px/1.8 system-ui}h1{font:400 24px Georgia,serif}pre{white-space:pre-wrap;font:inherit}</style><h1>'+mediaEscape(title)+'</h1><p>'+m.tempo+' BPM · '+m.tracks.length+' 轨 · 合成音色小样</p>'+(m.lyrics?'<pre>'+mediaEscape(m.lyrics)+'</pre>':'')}
 function documentPreview(title,d){return '<style>body{background:#fff;color:#222;padding:24px;font:16px/1.95 Georgia,"Songti SC",serif}h1{font-size:24px;font-weight:400;line-height:1.4}article{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#888;font:12px system-ui}</style><small>'+mediaEscape(d.format.toUpperCase())+'</small><h1>'+mediaEscape(title)+'</h1><article>'+mediaEscape(d.body)+'</article>'}
@@ -157,7 +163,7 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
  d.setAttribute('aria-label',work.title);status.setAttribute('role','status');
  const css=el('style');css.textContent='.beCreativePlayer[open]{position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;border:0;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);display:flex;flex-direction:column;box-sizing:border-box;background:#f3f1eb;color:#30312d;overflow:hidden;box-shadow:none}.beCreativePlayer>header{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:8px 14px;flex:none;min-height:48px}.beCreativePlayer>header strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:center;font-size:13px}.beCreativePlayer button{font:inherit;color:inherit;border:0;background:transparent;box-shadow:none;min-height:36px;padding:6px} .beCreativePlayer>iframe{display:block;width:100%;height:0;flex:1 1 0;min-height:0;border:0;background:transparent}.beCreativePlayer>.beCreativeStatus{font-size:11px;margin:0;padding:4px 14px;flex:none;min-height:20px;color:#65675d}.beCreativePlayer .beCreativeFeedback{padding:12px 16px;display:grid;gap:8px;max-height:45%;overflow:auto;flex:none;background:#e8e6df}.beCreativePlayer .beCreativeFeedback textarea,.beCreativePlayer .beCreativeFeedback select{width:100%;box-sizing:border-box;font:16px system-ui;color:#30312d;background:white;border:0;padding:8px}.beCreativePlayer .beCreativeFeedback p{font-size:12px;margin:0}.beCreativePlayer::backdrop{background:#000}';d.append(css);
  const receive=async e=>{
-  const x=e.data;if(!active||e.source!==frame.contentWindow||e.origin!=='null'||x?.token!==token)return;
+  if(structured)return;const x=e.data;if(!active||e.source!==frame.contentWindow||e.origin!=='null'||x?.token!==token)return;
   if(x.type==='creative-diagnostic'){addDiagnostic(x);return}
   if(x.type!=='creative-progress'||!Number.isSafeInteger(x.id)||!['load','save'].includes(x.op))return;
   const reply=(value,error)=>{if(active)frame.contentWindow?.postMessage({type:'creative-response',token,id:x.id,value,error},'*')};
@@ -176,7 +182,7 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
    d.classList.add('beMusicReader');
    const art=el('div',null,'beMusicArt'),disc=el('div',null,'beMusicDisc');disc.setAttribute('aria-hidden','true');
    art.append(el('span','SIDE A / DEMO','beMusicArtLabel'),disc,el('span',String(m.tempo)+' BPM','beMusicArtTempo'));
-   const title=el('h1',mediaTitle(work.title)),author=el('p',[work.author,'合成音色小样'].filter(Boolean).join(' · '),'beMediaByline');
+   const title=el('h1',mediaTitle(work.title).replace(/\.(?:wav|midi?|mp3)$/i,'')),author=el('p',[work.author,'合成音色小样'].filter(Boolean).join(' · '),'beMediaByline');
    const controls=el('section',null,'beMusicControls'),seek=el('input'),timeRow=el('div',null,'beMusicTime'),elapsed=el('span','0:00'),total=el('span',mediaTime(duration)),play=button('▶',async()=>{
     try{if(!audio){audio=el('audio');audio.preload='metadata';audioURL=URL.createObjectURL(new Blob([musicWav(m)],{type:'audio/wav'}));audio.src=audioURL;audio.hidden=true;controls.append(audio);
       audio.addEventListener('timeupdate',paint);audio.addEventListener('loadedmetadata',paint);audio.addEventListener('play',paint);audio.addEventListener('pause',paint);audio.addEventListener('ended',paint);audio.addEventListener('error',()=>{status.textContent='试听失败，请重试';paint()});}
@@ -199,8 +205,11 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
    exports.append(fileButton('保存原文件',doc.format));content.append(exports);
    const paper=el('article',null,'beDocumentPaper');
    // Never execute or inject model-authored markup into the host.
-   if(doc.format==='md')for(const line of doc.body.split(/\\r?\\n/)){const h=/^(#{1,6})\\s+(.+)$/.exec(line);paper.append(h?el('h'+Math.min(6,h[1].length+1),h[2]):el('p',line||'\\u00a0'))}
-   else paper.append(el('pre',doc.body));
+   if(doc.format==='md')for(const line of doc.body.split(/\r?\n/)){const h=/^(#{1,6})\s+(.+)$/.exec(line);paper.append(h?el('h'+Math.min(6,h[1].length+1),h[2]):el('p',line||'\u00a0'))}
+   else if(doc.format==='csv'){
+    const table=el('table',null,'beDocumentTable'),wrap=el('div',null,'beDocumentTableWrap');
+    const rows=parseCreativeCsv(doc.body);for(const [i,cols] of rows.entries()){const tr=el('tr');for(const value of cols)tr.append(el(i===0?'th':'td',value));table.append(tr)}wrap.append(table);paper.append(wrap);
+   }else paper.append(el('pre',doc.body));
    content.append(paper);
   }
   mediaPanel.append(content);
