@@ -49,6 +49,7 @@ button,#level{border:0;border-radius:24px;background:#25282c;padding:10px 15px;-
  .tools{order:0;max-height:none;overflow:visible;width:min(100%,520px);padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
  header{grid-column:1/-1;flex-wrap:nowrap}.board-heading{margin:0;grid-column:1/-1}.controls{grid-column:1/-1;margin:0;justify-content:flex-start}#rule,#hint{grid-column:1/-1;margin:0;text-align:left}
 }
+html[data-theme=paper]{background:#f3f0ea;color:#343434;color-scheme:light}html[data-theme=paper] button,html[data-theme=paper] #level,html[data-theme=paper] #theme{background:#e4dfd7;color:#343434}html[data-theme=paper] #rule,html[data-theme=paper] #hint,html[data-theme=paper] .board-heading{color:#666}html[data-theme=wood]{background:#292522;color:#eee6db}html[data-theme=wood] .case{background:#9b8169;box-shadow:0 2px 0 #5e4b3e}html[data-theme=paper] .case{background:#d9d2c7;box-shadow:0 2px 0 #a69d90}#theme{min-height:36px;font:inherit;color:inherit;background:#25282c;border:0;border-radius:10px;padding:6px}#letters{font-size:12px}#letterDialog{width:min(88vw,370px);max-height:80dvh;overflow:auto;border:1px solid #8885;border-radius:8px;background:#f8f6f1;color:#262626;padding:24px;box-shadow:0 10px 35px #0004}#letterDialog::backdrop{background:#0007}#letterDialog h2{font-size:19px;font-weight:500;margin:0 0 14px}#letterDialog article{white-space:pre-wrap;line-height:1.8;margin:12px 0 20px}#letterDialog button{background:transparent;color:#333;border:1px solid #ccc}#letterList{display:grid;gap:6px}#letterList button{text-align:left}
 </style>
 </head>
 <body>
@@ -56,19 +57,19 @@ button,#level{border:0;border-radius:24px;background:#25282c;padding:10px 15px;-
 <div class="case"><canvas id="board" width="700" height="540" tabindex="0" aria-label="滚珠迷宫。拖动或用方向键让钢珠滚到蓝圈终点。"></canvas></div>
 <section class="tools" aria-label="游戏操作">
 <header><button type="button" id="back">‹ 返回</button><h1>滚珠迷宫</h1></header>
-<div class="board-heading"><label for="level">迷宫</label><select id="level"></select></div>
+<div class="board-heading"><label for="level">迷宫</label><select id="level"></select><select id="theme" aria-label="迷宫美化"><option value="metal">银色</option><option value="paper">纸面</option><option value="wood">木质</option></select></div>
 <div class="controls" aria-label="操作方式">
 <button type="button" id="restart">重来</button>
 <button type="button" id="touch" aria-pressed="true">触屏</button>
 <button type="button" id="tilt" aria-pressed="false">倾斜手机</button>
 <button type="button" id="calibrate" hidden>校准</button>
 <span id="tilt-meter" role="img" aria-label="当前倾斜方向" hidden><i id="tilt-dot"></i></span>
-<button type="button" id="next" hidden>下一关</button>
+<button type="button" id="next" hidden>下一关</button><button type="button" id="letters">信件 0/3</button>
 </div>
 <p id="rule">滚进蓝圈就过关。</p>
 <p id="hint" role="status">按住迷宫面板，往想让钢珠滚动的方向拖。</p>
 </section>
-</main>
-<script type="module" src="./tilt-maze.mjs?v=07"></script>
+</main><dialog id="letterDialog"><h2 id="letterTitle">拾取的信件</h2><div id="letterList"></div><article id="letterBody"></article><button type="button" id="letterClose">收好</button></dialog>
+<script type="module" src="./tilt-maze.mjs?v=08"></script>
 </body>
 </html>
