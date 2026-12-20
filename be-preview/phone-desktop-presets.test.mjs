@@ -59,10 +59,10 @@ test('rename, update, delete, invalid inputs and old save',()=>{
 });
 test('production persistence is one atomic save, rollback preserves existing state and actual app data',async()=>{
  const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
- const source=html.slice(html.indexOf('async function bePersistDesktopPreset('),html.indexOf('function beDesktopPresetName('));
+ const source=html.slice(html.indexOf('async function beSaveScopedValue('),html.indexOf('async function beSaveAppValue('))+html.slice(html.indexOf('async function bePersistDesktopPreset('),html.indexOf('function beDesktopPresetName('));
  const db={desktop:base(),desktopWallpaper:image,courseSchedule:[{id:'course'}],todoTasks:[{id:'todo'}],history:[{id:'chat'}]};
  let fail=true,calls=0;
- const ctx=vm.createContext({db,experimentBusy:()=>'',save:async()=>{calls++;if(fail)throw Error('save failed')}});
+ const ctx=vm.createContext({db,window:{__beBackupBusy:()=>false},beChatMutation:async fn=>fn(),save:async()=>{calls++;if(fail)throw Error('save failed')}});
  vm.runInContext(source,ctx);const original=db.desktop;
  const state=api.editDesktopPreset(undefined,'create',{id:'other',name:'另一套',desktop:{style:'stamp'},wallpaper:''});
  const patch=api.restoreDesktopPreset(state,'other',db.desktop);
