@@ -156,7 +156,7 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
  if(document.querySelector('.beCreativePlayer[open]'))return Promise.resolve(false);
  let resolveClosed;const closed=new Promise(resolve=>{resolveClosed=resolve});
  const d=el('dialog',null,'beCreativePlayer'),head=el('header'),frame=el('iframe'),status=el('p','','beCreativeStatus'),token=crypto.randomUUID();
- const updatedArchive=refreshArchiveHTML(work.html),archive=!!updatedArchive||work.html.startsWith('<style>html{background:')&&work.html.includes('id="archive-pane-read"');
+ const game=creativeIsGame(work),updatedArchive=refreshArchiveHTML(work.html),archive=!!updatedArchive||work.html.startsWith('<style>html{background:')&&work.html.includes('id="archive-pane-read"');
  frame.title=work.title;frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('referrerpolicy','no-referrer');frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'; clipboard-write 'none'");
  let active=true,busy=false,last=0,feedbackBusy=false,closeRequested=false;const diagnostics=[];const addDiagnostic=value=>{const item=creativeDiagnostic(value);if(item&&diagnostics.length<8&&!diagnostics.some(x=>x.kind===item.kind&&x.line===item.line)){diagnostics.push(item);status.textContent='作品运行可能存在异常，可通过菜单请求修复。'}};
  const exit=()=>{if(busy||feedbackBusy){closeRequested=true;status.textContent='正在保存，完成后返回';return}d.close()};
@@ -220,7 +220,7 @@ export function playCreativeWork(work,{load,save,feedback,repair}){
   if(!active||d.querySelector('.beCreativeFeedback'))return;
   const panel=el('section',null,'beCreativeFeedback'),input=el('textarea'),kind=el('select'),note=el('p','仅发送你主动填写的内容，不会读取或发送游戏存档。');
   input.placeholder='想对创作者说什么？';input.maxLength=500;input.setAttribute('aria-label','体验反馈');
-  for(const [value,label] of [['note','分享感想'],['finished','我已完成作品'],...(typeof repair==='function'?[['repair','请求修复作品']]:[])]){const option=el('option',label);option.value=value;kind.append(option)}
+  for(const [value,label] of [['note','分享感想'],['finished',game?'我已完成作品':'确认已查看'],...(typeof repair==='function'?[['repair','请求修复作品']]:[])]){const option=el('option',label);option.value=value;kind.append(option)}
   kind.setAttribute('aria-label','反馈类型');const include=el('input');include.type='checkbox';const consent=el('label');consent.append(include,document.createTextNode('附上本次运行错误类别和行号（不含存档）'));consent.hidden=true;kind.onchange=()=>{const fixing=kind.value==='repair';consent.hidden=!fixing;note.textContent=fixing?'将调用创作者模型生成独立修复版，原作及存档保留。请描述遇到的问题。':'仅发送你主动填写的内容，不会读取或发送游戏存档。'};
   const send=button('发送给创作者',async()=>{const message=input.value.trim(),type=kind.value;if((type==='note'||type==='repair')&&!message){note.textContent='请先填写具体内容。';return}send.disabled=true;feedbackBusy=true;try{if(type==='repair'){note.textContent='正在请求修复…';const result=await repair({message,diagnostics:include.checked?diagnostics.slice():[]});if(result===false){note.textContent='创作者暂未生成修复版。';send.disabled=false;return}if(active){panel.remove();status.textContent='已保存独立修复版，返回作品库查看。'}}else{await feedback({type,message});if(active){panel.remove();status.textContent='体验反馈已加入与创作者的聊天'}}}catch(e){note.textContent='反馈未发送：'+e.message;send.disabled=false}finally{feedbackBusy=false;finish()}});
   panel.append(kind,input,consent,note,send,button('取消',()=>{if(!feedbackBusy)panel.remove()}));head.after(panel);input.focus();
