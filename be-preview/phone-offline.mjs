@@ -74,17 +74,15 @@ export function offlineExperienceArchive(thread){
 // transcripts. Source IDs link back to the accepted original records. Both
 // modes use this same snapshot, regardless of each mode's summary window.
 const experienceStamp=r=>Number.isFinite(Date.parse(r.time))?Date.parse(r.time):-Infinity;
-// Freshness controls automatic prompt placement, not the validity or retention of memories.
-const ONLINE_FRESH_MS=24*60*60*1000;
-const onlineFresh=(r,cutoff)=>Number.isFinite(cutoff)&&Number.isFinite(experienceStamp(r))&&experienceStamp(r)<=cutoff&&cutoff-experienceStamp(r)<=ONLINE_FRESH_MS;
+// Record timestamps order accepted experiences and enforce historical cutoffs only.
+// They never measure elapsed story time. Automatic context follows the shared event sequence.
 const recallStop=new Set('我们 你们 他们 自己 对方 这个 那个 什么 怎么 现在 之前 以前 今天 昨天 时候 可以 还是 已经 没有 不是 真的 一起 然后 这样 那样 觉得 喜欢 想要 记得 想起 那次 上次'.split(' '));
 const recallTerms=value=>new Set([...memoryTokens(value)].filter(t=>!recallStop.has(t)));
 const recallScore=(value,tokens)=>[...recallTerms(value)].filter(t=>tokens.has(t)).length;
 function recordedTime(row,cutoff){
  const stamp=experienceStamp(row);
  if(!Number.isFinite(stamp))return '原记录时间未知';
- const age=Number.isFinite(cutoff)&&cutoff>=stamp?Math.floor((cutoff-stamp)/60000):null;
- return '记录于 '+row.time+(age===null?'':age>=1440?' · 距本轮约 '+Math.floor(age/1440)+' 天':age>=60?' · 距本轮约 '+Math.floor(age/60)+' 小时':' · 距本轮约 '+age+' 分钟');
+ return '原记录于 '+row.time+'（非剧情时间）';
 }
 export function experienceTimelineSnapshot(thread,onlineMessages=[],{cutoff=Infinity,strictCutoff=false,sharedRecords=[]}={}){
  const inRange=r=>experienceStamp(r)<=cutoff&&(!strictCutoff||Number.isFinite(experienceStamp(r)));
@@ -104,9 +102,9 @@ export function sharedExperienceTimeline(thread,onlineMessages=[],{cutoff=Infini
 export function timelineContextWindow(snapshot,query,{mode='online',anchorIds=[],max=8,budget=3000}={}){
  const rows=snapshot.rows.filter(r=>r.source==='online'||r.knownText);
  const anchors=new Set(anchorIds),cross=mode==='online'?'offline':'online';
- const online=mode==='online'&&Number.isFinite(snapshot.cutoff),recentRows=rows.slice(-8);
- const priority=rows.filter(r=>r.source===cross&&(!online||onlineFresh(r,snapshot.cutoff)&&recentRows.includes(r))).slice(-4).map(r=>r.id);
- const queryTerms=online?recallTerms(query):memoryTokens(query),recentIds=new Set([...priority,...recentRows.filter(r=>!online||r.source==='online'||onlineFresh(r,snapshot.cutoff)).map(r=>r.id)]);
+ const online=mode==='online',recentRows=rows.slice(-8);
+ const priority=(online?recentRows:rows).filter(r=>r.source===cross).slice(-4).map(r=>r.id);
+ const queryTerms=online?recallTerms(query):memoryTokens(query),recentIds=new Set([...priority,...recentRows.map(r=>r.id)]);
  const visible=rows.filter(r=>recentIds.has(r.id)||(online?recallScore((r.projection??'')+'\n'+(r.knownText??r.text),queryTerms)>=2:[...memoryTokens((r.projection??'')+'\n'+(r.knownText??r.text))].some(t=>queryTerms.has(t)))).map(r=>{
   if(anchors.has(r.id))return {...r,text:'（原文已包含在本轮历史中）',knownText:r.source==='offline'?'（原文已包含在本轮历史中）':undefined,projection:undefined};
   return r;
@@ -114,7 +112,7 @@ export function timelineContextWindow(snapshot,query,{mode='online',anchorIds=[]
  const picked=selectSharedExperiences(visible.map(r=>r.source==='offline'?{...r,text:r.knownText}:r),query,{max,budget,recentCount:6,priorityIds:priority,reserveSources:!online,relevantOnly:online,eligibleRecentIds:online?[...recentIds]:undefined});
  // Selection is bounded but ordering is always shared. No author-only
  // material or unfinished input becomes dialogue memory.
- const text=picked.length?'【统一近期经历时间线】\n以下是同一角色与对方已完成的经历，按记录顺序排列；记录时间不是场景内时间。历史场景中的动作、当时的情绪与所在房间不代表此刻正在发生；只在当前话题相关时使用。已包含在本轮历史中的原文仅作时间锚点，不重复视为新消息。线上与线下只是交流方式，切换不重置人物、地点或关系。\n'+picked.map(r=>'【'+(r.source==='online'?'此前线上交流':r.source==='couple'?'此前情侣空间分享':'此前线下相处')+' · '+recordedTime(r,snapshot.cutoff)+'】\n'+r.text).join('\n\n'):'';
+ const text=picked.length?'【统一经历时间线】\n以下是同一角色与对方已完成的经历，按记录顺序排列；记录时间仅标记先后，不代表场景内经过的时长。历史场景中的动作、当时的情绪与所在房间不代表此刻正在发生；只在当前话题相关时使用。已包含在本轮历史中的原文仅作时间锚点，不重复视为新消息。线上与线下只是交流方式，切换不重置人物、地点或关系。\n'+picked.map(r=>'【'+(r.source==='online'?'此前线上交流':r.source==='couple'?'此前情侣空间分享':'此前线下相处')+' · '+recordedTime(r,snapshot.cutoff)+'】\n'+r.text).join('\n\n'):'';
  return {text,ids:picked.map(r=>r.id)};
 }
 // Spatial continuity is independent of the current interaction medium and
@@ -206,8 +204,8 @@ export function offlineChatRerollInstant(thread,history,index,now=Date.now()){
 }
 export function offlinePresenceInstruction(state,cutoff=Infinity){
  if(!state)return '';
- const fresh=!Number.isFinite(cutoff)||onlineFresh(state,cutoff);
- const details=state.visit==='ongoing'&&!fresh?'此前最后确认处于一次线下见面中，未记录实际分别；但当前地点和是否仍同处未经近期确认，不把旧场景、动作或房间当成此刻事实，也不自行假定已经分别或异地。':state.visit==='ongoing'?'双方的线下相处仍在持续，仍处于同一地区的此次见面中；不保证在同一个房间，也不保证此刻面对面。不是异地相处。绝不能把使用手机、关闭篇章、睡觉或各自行动视作已经返回各自常住地。':state.visit==='ended'?'此次见面已有实际结束依据；双方是否仍在同一城市或何处只能根据实际地点信息判断，不自动推断为异地。':'双方当前位置未知，不自行编造。';
+ const online=Number.isFinite(cutoff);
+ const details=state.visit==='ongoing'&&online?'此前的见面没有明确结束依据；最后确认的地点与见面连续性应保留，但不能由此断定此刻正在同一个房间、重演旧动作或延续旧情绪。若当前具体所在位置未知，保持未知；不自行假定已经分别或异地。':state.visit==='ongoing'?'双方的线下相处仍在持续，仍处于同一地区的此次见面中；不保证在同一个房间，也不保证此刻面对面。不是异地相处。绝不能把使用手机、关闭篇章、睡觉或各自行动视作已经返回各自常住地。':state.visit==='ended'?'此次见面已有实际结束依据；双方是否仍在同一城市或何处只能根据实际地点信息判断，不自动推断为异地。':'双方当前位置未知，不自行编造。';
  return '【当前相处状态 · 独立于记忆总结】\n'+details+' 本状态由已接受的现场经历和明确的移动事实计算，不是角色的主观猜测。以本轮明确的新移动为准；人设常住地、旧聊天中的猜测、时间设置和篇章状态均无权改写它。角色正常回答本轮消息，不必特意解释地点。'+(Number.isFinite(cutoff)?' 最后依据'+recordedTime(state,cutoff)+'。':'')+(state.roleLocation?' 角色最后明确地点：'+state.roleLocation+'。':'')+(state.otherLocation?' 对方最后明确地点：'+state.otherLocation+'。':'');
 }
 export function offlinePresenceBlock(thread,onlineMessages=[],cutoff=Infinity,{online=false}={}){
@@ -427,7 +425,7 @@ export function offlineOnlineMemory(thread,query,cutoff=Infinity,timeline=shared
   const score=[...remaining.map(r=>r.knownText),...usableEvents.map(e=>e.text)].reduce((max,t)=>Math.max(max,recallScore(t,tokens)),0);
   return [{summary,known:remaining,score,events:usableEvents}];
  });
- const latest=groups.at(-1),recent=groups.filter(g=>g.known.some(r=>onlineFresh(r,cutoff))).slice(-1),related=groups.slice().sort((a,b)=>b.score-a.score||groups.indexOf(b)-groups.indexOf(a)).find(g=>g.score>=2&&!recent.includes(g)),chosen=[...recent,...(related?[related]:[])];
+ const latest=groups.at(-1),related=groups.slice().sort((a,b)=>b.score-a.score||groups.indexOf(b)-groups.indexOf(a)).find(g=>g.score>=2),chosen=related?[related]:[];
  let budget=2400;const used=new Set(),sections=[];
  for(const group of chosen){
   const list=group.known,cap=Math.min(budget,group===latest?1300:1000);
@@ -451,9 +449,9 @@ export function offlineOnlineMemory(thread,query,cutoff=Infinity,timeline=shared
  }
  const covered=new Set(groups.flatMap(g=>g.summary.sourceIds));
  const fresh=rows.filter(r=>r.knownText&&!covered.has(r.id));
- const directRows=[...fresh,...rows.filter(r=>covered.has(r.id)&&!used.has(r.id))].filter(r=>!excluded.has(r.id)&&!used.has(r.id)&&r.knownText&&(onlineFresh(r,cutoff)||recallScore((r.projection??'')+'\n'+r.knownText,tokens)>=2));
- const direct=sharedExperienceBlock(directRows,query,{max:3,budget:1000,recentCount:2,priorityIds:directRows.filter(r=>onlineFresh(r,cutoff)).slice(-2).map(r=>r.id),reserveSources:false,relevantOnly:true,eligibleRecentIds:directRows.filter(r=>onlineFresh(r,cutoff)).map(r=>r.id),cutoff});
- return [sections.length?'【已总结的共同记忆｜线上可回忆】\n以下为先前亲历的相处片段，按原文核实，已发生而非本轮消息。旧场景不是当前活动；以当前消息和有明确时效的状态为准。这些是同一段人生时间线中的既往相处，不是另一个世界或一次关系重置。承接已经发生的事件、确认的约定、称呼与实际关系进展；角色卡中的初始关系不覆盖后来已发生的事实，认知状态未整理完也不撤销事实。个人感受可以变化，不推断未明确的关系身份。结合当前对话自然体现过去的影响，不必主动复述；概述和原文冲突时以原文为准。\n'+sections.join('\n\n'):'',direct].filter(Boolean).join('\n\n');
+ const directRows=[...fresh,...rows.filter(r=>covered.has(r.id)&&!used.has(r.id))].filter(r=>!excluded.has(r.id)&&!used.has(r.id)&&r.knownText&&recallScore((r.projection??'')+'\n'+r.knownText,tokens)>=2);
+ const direct=sharedExperienceBlock(directRows,query,{max:3,budget:1000,recentCount:0,priorityIds:[],reserveSources:false,relevantOnly:true,eligibleRecentIds:[],cutoff});
+ return [sections.length?'【已总结的共同记忆｜线上可回忆】\n以下为先前亲历的相处片段，按原文核实，已发生而非本轮消息。旧场景不是当前活动；以当前消息、实际情境变化与明确的剧情时间为准。这些是同一段人生时间线中的既往相处，不是另一个世界或一次关系重置。承接已经发生的事件、确认的约定、称呼与实际关系进展；角色卡中的初始关系不覆盖后来已发生的事实，认知状态未整理完也不撤销事实。个人感受可以变化，不推断未明确的关系身份。结合当前对话自然体现过去的影响，不必主动复述；概述和原文冲突时以原文为准。\n'+sections.join('\n\n'):'',direct].filter(Boolean).join('\n\n');
 }
 export function offlineSummaryBlock(thread,query,{recentIds=[]}={}){
  const recent=new Set(recentIds);
