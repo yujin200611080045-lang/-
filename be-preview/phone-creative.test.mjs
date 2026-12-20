@@ -103,3 +103,5 @@ test('saved music facts distinguish written lyrics from vocal recording and rema
  assert.equal(ctx.beCreativeFactsPrompt({id:'c'},mask,[{creativeWorkId:'song'}]),'');
  assert.match(html,/实际作品内容：/);assert.match(html,/workFacts=role&&owner\?beCreativeFactsPrompt/);
 });
+
+test('committed creative requests keep the author decision and distinguish decline from invalid output',async()=>{const {creativeMessages,generateCreativeWork}=await import('./phone-creative.mjs');assert.match(creativeMessages({},'制作游戏',{committed:true})[0].content,/已确认的创作操作/);let count=0,outcome;const work=await generateCreativeWork({messages:[],committed:true,onOutcome:v=>outcome=v,run:async payload=>{if(++count===1)return {raw:'{"title":"test"}'};assert.ok(payload.some(x=>x.role==='assistant'&&x.content==='{"title":"test"}'));return {raw:'{"title":"test","html":"<p>ok</p>"}'}}});assert.equal(work.title,'test');assert.equal(outcome,'completed');assert.equal(await generateCreativeWork({messages:[],onOutcome:v=>outcome=v,run:async()=>({raw:'{"action":"decline"}'})}),null);assert.equal(outcome,'declined')});
