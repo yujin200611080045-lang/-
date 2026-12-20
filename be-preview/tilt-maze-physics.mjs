@@ -77,7 +77,11 @@ export function makeMaze({cols,rows,seed,goalCell=cols*rows-1,loops=[],holes=[]}
     if (x === cols-1) addWall(x+1,y,true);
   }
   const center=cell=>({x:cell%cols+.5,y:Math.floor(cell/cols)+.5});
-  return {cols,rows,passages,walls,start:{x:1,y:1},goal:center(goalCell),holes:holeCells.map(center)};
+  // Select reachable dead ends first, excluding traps and the start/goal.
+  const safe=new Set([0]),queue=[0];for(let i=0;i<queue.length;i++)for(const n of passages[queue[i]])if(!safe.has(n)&&!holeCells.includes(n)){safe.add(n);queue.push(n)}
+  const candidates=[...safe].filter(n=>n!==goalCell&&n>cols+1&&!holeCells.includes(n)).sort((a,b)=>passages[a].size-passages[b].size||a-b);
+  const letters=candidates.slice(0,3).map((cell,i)=>({...center(cell),id:i+1,cell}));
+  return {cols,rows,passages,walls,start:{x:1,y:1},goal:center(goalCell),holes:holeCells.map(center),letters};
 
 }
 
