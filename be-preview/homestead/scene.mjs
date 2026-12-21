@@ -34,13 +34,13 @@ import {createWorld} from './world.mjs?v=14';
 import {qualityProfiles} from './state.mjs?v=34';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=18';
+import {createSiteBuildings} from './build-geometry.mjs?v=19';
 import {coveredPlants} from './build-site.mjs?v=10';
 import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=12';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=8';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {createFurnitureView} from './furniture-view.mjs?v=14';
+import {createFurnitureView} from './furniture-view.mjs?v=15';
 import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=33';
 import {createAnimals} from './animals-view.mjs?v=6';
 import {createOutdoorView} from './outdoor-view.mjs?v=8';
@@ -135,7 +135,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   const built=createSiteBuildings(scene,world,{mobile,recovery:options.recovery===true});resources.push(built.dispose);
   built.sync(state.buildings);
   options.startupStage?.('furniture');
-  const furnishing=createFurnitureView(scene,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(furnishing.dispose);
+  const furnishing=createFurnitureView(scene,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},{mobile});resources.push(furnishing.dispose);
   const outdoor=createOutdoorView(scene,world,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(outdoor.dispose);
   let outside=outdoorOf(state).objects;
   outdoor.sync(outside);outdoor.farm(outdoorOf(state).farm);
@@ -201,12 +201,12 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    return actor.activity(id,name,{...details,spots:freeSpots(key,id,details)});
  }
 
-  if(!options.recovery)furnishing.sync(furniture,buildings);
+  if(!options.deferFurniture&&!options.recovery)furnishing.sync(furniture,buildings);
   loop=createFrameLoop(render,()=>dirty||active?profile.activeFps:profile.idleFps);
   function resize(){
    const width=canvas.clientWidth,height=canvas.clientHeight;
    if(!width||!height||captureInFlight)return;
-   const ratio=Math.min(options.recovery?.85:Infinity,fixedPhoto()?Math.max(1.4,devicePixelRatio||1):devicePixelRatio||1,profile.pixelRatio,mobile?profile.mobileRatio:Infinity,Math.sqrt(profile.dprPixels/(width*height)))*(fixedPhoto()?1:renderScale);
+   const ratio=Math.min(options.recovery||mobile?.85:Infinity,fixedPhoto()?Math.max(1.4,devicePixelRatio||1):devicePixelRatio||1,profile.pixelRatio,mobile?profile.mobileRatio:Infinity,Math.sqrt(profile.dprPixels/(width*height)))*(fixedPhoto()?1:renderScale);
    if(ratio!==currentRatio){renderer.setPixelRatio(ratio);currentRatio=ratio}
    if(width!==currentWidth||height!==currentHeight)renderer.setSize(width,height,false);
    if(width!==currentWidth||height!==currentHeight){
@@ -218,7 +218,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   }
   function applyQuality(next){
    const quality=next;
-   const normal=qualityProfiles[options.recovery?'low':quality==='auto'?autoTiers[autoIndex]:quality];profile=powerProfile(normal,{mobile,saving:powerSaving,fixedPhoto:fixedPhoto(),pressure:photoPressure});
+   const normal=qualityProfiles[options.recovery||mobile?'low':quality==='auto'?autoTiers[autoIndex]:quality];profile=powerProfile(normal,{mobile,saving:powerSaving,fixedPhoto:fixedPhoto(),pressure:photoPressure});
    environment.setProfile(profile,renderer);
    lastPlants=undefined;
    resize();
@@ -401,6 +401,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    configureRehearsal(config){if(!rehearsal)return;const old=rehearsal.config;rehearsal.config={...config};if(old.pose!==config.pose)rehearsal.time=0;if(Number.isFinite(config.seek)&&config.seek!==old.seek)rehearsal.time=config.seek;frameTrial()},
    endRehearsal(){endTrial();if(photo)applyQuality(quality)},
    loadDeferredFurniture(){if(disposed||lost)return false;furnishing.sync(furniture,buildings);dirty=true;resume();return true},
+   furnitureReady(){return furnishing.whenLoaded()},
    readyFrame(){if(disposed)return false;initialReady=true;if(lost)return false;const p=character.snapshot();if(viewMode!=='overview'&&p.ready){walk.setMode(viewMode,{...p.at,yaw:Math.PI-p.yaw});camera.update(1)}else camera.update(1);initialReady=true;dirty=true;lastPlants=undefined;render(performance.now());resume();return true},
    standingPose(key){const a=actorFor(key),s=a?.snapshot();if(!s?.ready)return null;return safeActorPose(world,[{...s.at,yaw:s.yaw},spawnPoint],a.dimensions())},
    world,pick,ground,setQuality,setPowerSaving(value){if(powerSaving!==!!value)setQuality(quality,value)},prepareScenario,sampleContext,watersideStats:()=>shores?.stats()??{},

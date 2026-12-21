@@ -70,11 +70,11 @@ function createTexture(kind){
  }
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
 }
-export function createBuildAssets(){
+export function createBuildAssets({mobile=false}={}){
  const textures=new Map(),surfaces=new Map();
  const box=new THREE.BoxGeometry(1,1,1);
- const roundPost=new THREE.CylinderGeometry(.5,.5,1,8,1,false);
- const roundCourse=roundPost.clone().rotateZ(Math.PI/2);
+ const roundPost=mobile?box:new THREE.CylinderGeometry(.5,.5,1,8,1,false);
+ const roundCourse=mobile?box:roundPost.clone().rotateZ(Math.PI/2);
  // Chamfered box with broad faces and narrow edges, low-poly and bounded.
  function bevelBlock(){
   const shape=new THREE.Shape(),p=[[-.44,-.5],[.44,-.5],[.5,-.44],[.5,.44],[.44,.5],[-.44,.5],[-.5,.44],[-.5,-.44]];
@@ -83,7 +83,7 @@ export function createBuildAssets(){
   g.translate(0,0,-.44);g.computeBoundingBox();
   const b=g.boundingBox;g.scale(1/(b.max.x-b.min.x),1/(b.max.y-b.min.y),1/(b.max.z-b.min.z));return g;
  }
- const bevelCourse=bevelBlock();
+ const bevelCourse=mobile?box:bevelBlock();
  // A tapered prism closes each sloped roof at its ends.
  const wedge=new THREE.BufferGeometry();
  const a=[-.5,0,-.5],b=[.5,0,-.5],c=[.5,1,-.5],d=[-.5,0,.5],e=[.5,0,.5],f=[.5,1,.5];
@@ -109,22 +109,23 @@ export function createBuildAssets(){
  const sashHit=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
  const good=new THREE.MeshStandardMaterial({color:'#8ecaa3',transparent:true,opacity:.56,depthWrite:false});
  const bad=new THREE.MeshStandardMaterial({color:'#df957f',transparent:true,opacity:.54,depthWrite:false});
- function surface(id,color){
-  const key=makeKey(id,color);
+ function surface(id,color,instanced=false){
+  const entry=islandSurfaces[id]??islandSurfaces.pine;
+  const shared=mobile&&instanced;
+  const kind=shared?(color?'smooth':entry.kind):entry.kind;
+  const key=shared?'instance:'+kind:makeKey(id,color);
   if(!surfaces.has(key)){
-   const entry=islandSurfaces[id]??islandSurfaces.pine;
-   const kind=entry.kind;
-   if(!textures.has(kind))textures.set(kind,createTexture(kind));
-   surfaces.set(key,new THREE.MeshStandardMaterial({color:color??entry.color,map:textures.get(kind),roughness:.96,metalness:0,side:THREE.DoubleSide}));
+   if(!textures.has(kind)&&!(shared&&kind==='smooth'))textures.set(kind,createTexture(kind));
+   surfaces.set(key,new THREE.MeshStandardMaterial({color:shared?'#ffffff':color??entry.color,map:textures.get(kind)??null,roughness:.96,metalness:0,side:THREE.DoubleSide}));
   }
   return surfaces.get(key);
  }
  function dispose(){
-  box.dispose();roundPost.dispose();roundCourse.dispose();bevelCourse.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();
+  for(const g of new Set([box,roundPost,roundCourse,bevelCourse]))g.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();
   for(const item of surfaces.values())item.dispose();
   for(const item of textures.values())item.dispose();
  }
- return {box,roundPost,roundCourse,bevelCourse,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,surface,dispose};
+ return {mobile,box,roundPost,roundCourse,bevelCourse,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,surface,dispose};
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost,detailBudget=createDetailBudget()}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
@@ -192,12 +193,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  let levelIndex=0;
  function block(stage,material,cx,y,cz,w,h,d,{color,rz=0,ry=0,shape='box',occluding=false,side=''}={}){
   if(![cx,y,cz,w,h,d].every(Number.isFinite)||w===0||h===0||d===0)return;
-  const surface=ghost??assets.surface(material,color);
+  const instanceTint=!ghost&&assets.mobile?new THREE.Color(color??(islandSurfaces[material]??islandSurfaces.pine).color):null;
+  const surface=ghost??assets.surface(material,color,true);
   const tag=[levelIndex,stage,shape,surface.id,occluding,side].join(':');
-  if(!batches.has(tag))batches.set(tag,{levelIndex,stage,shape,surface,occluding,side,items:[]});
+  if(!batches.has(tag))batches.set(tag,{levelIndex,stage,shape,surface,occluding,side,items:[],colors:[]});
   dummy.position.set(cx,y,cz);dummy.rotation.set(0,ry,rz,'YXZ');dummy.scale.set(w,h,d);
   dummy.updateMatrix();
-  batches.get(tag).items.push(dummy.matrix.clone());
+  const batch=batches.get(tag);batch.items.push(dummy.matrix.clone());if(instanceTint)batch.colors.push(instanceTint);
  }
  function across(stage,mat,edge,y,w,h,d,shift=0,color,occluding=true){
   const [axis,x,z]=edgePoint(edge),isX=axis==='h';
@@ -404,10 +406,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
  }
  for(const batch of batches.values()){
-  const {stage,levelIndex,shape,surface,occluding,side,items}=batch;
+  const {stage,levelIndex,shape,surface,occluding,side,items,colors}=batch;
   const mesh=new THREE.InstancedMesh(assets[shape],surface,items.length);
-  for(let i=0;i<items.length;i++)mesh.setMatrixAt(i,items[i]);
-  mesh.castShadow=!ghost;mesh.receiveShadow=!ghost;
+  for(let i=0;i<items.length;i++){mesh.setMatrixAt(i,items[i]);if(colors[i])mesh.setColorAt(i,colors[i])}
+  mesh.castShadow=!ghost&&(!assets.mobile||stage===2||stage===4);mesh.receiveShadow=!ghost;
   mesh.computeBoundingSphere();
   root.add(mesh);sections.push({stage,levelIndex,occluding,mesh,side});meshes.push(mesh);
  }
@@ -465,7 +467,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  };
 }
 export function createSiteBuildings(scene,world,{mobile=false,recovery=false}={}){
- const assets=createBuildAssets(),models=new Map();
+ const assets=createBuildAssets({mobile}),models=new Map();
  let ghost,clock=0,needsShadow=false,movingId;
  function sync(buildings,animateId){
   lastFurniture=null;

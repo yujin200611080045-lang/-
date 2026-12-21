@@ -1,6 +1,6 @@
 import {localPoint} from './island-orientation.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
-import {createBuildAssets,createHouse} from './build-geometry.mjs?v=18';
+import {createBuildAssets,createHouse} from './build-geometry.mjs?v=19';
 import {createDetailBudget} from './build-render-budget.mjs?v=1';
 import {orthographicBounds} from './interior-camera.mjs?v=1';
 import {describePlan} from './build-plan.mjs?v=8';
@@ -15,7 +15,7 @@ function createPreviewRenderer(canvas,preserveDrawingBuffer=false){
  const sun=new THREE.DirectionalLight('#fff3dc',2.03);
  sun.position.set(-52,86,-22);scene.add(hemi,sun);
  const camera=new THREE.PerspectiveCamera(39,1,.065,500),ortho=new THREE.OrthographicCamera(-1,1,1,-1,.065,500);
- const assets=createBuildAssets();
+ const assets=createBuildAssets({mobile:matchMedia('(pointer:coarse)').matches});
  const outward=new THREE.Vector3(),right=new THREE.Vector3(),up=new THREE.Vector3();
  let house,focus,corners,view={floor:-1,roof:true,walls:true,cutaway:true,style:'natural',projection:'perspective'};
  function usePlan(plan,description=describePlan(plan)){
