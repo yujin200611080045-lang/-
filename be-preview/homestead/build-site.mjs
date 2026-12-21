@@ -3,7 +3,7 @@ import {planSiteClear,spendMaterials} from './harvest.mjs?v=12';
 import {canClearPlant,intersectVolumes,localVolumes,objectsInVolumes,siteVolumes,entryStepsOf,entryProfile} from './build-space.mjs?v=12';
 import {poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {furnitureOf,reconcileFurniture} from './furniture-state.mjs?v=32';
+import {furnitureOf,reconcileFurniture} from './furniture-state.mjs?v=33';
 import {furnitureCatalog} from './furniture-catalog.mjs?v=8';
 const priorGeometry=new WeakMap();
 // Reuse the actual reconciliation path without committing any state. Report

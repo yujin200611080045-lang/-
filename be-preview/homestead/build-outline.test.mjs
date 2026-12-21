@@ -58,3 +58,12 @@ test('custom axis widths survive save and move collision boundaries',()=>{
  assert(Math.abs(houseBounds(d).center[0]-2.575)<1e-8);
  assert(blocksHouse(d,{x:0,y:0,z:0},5.15,1,0,1.7,()=>0));
 });
+
+import {roofProfile} from './build-roof-profile.mjs';
+test('roof ridge follows physical long axis, shared height profile',()=>{
+ const spec={type:'gable',pitch:30},metric={x:{0:3,1:3},z:{0:2}};
+ const p=roofProfile({x:0,z:0,w:2,d:1,spec},metric);
+ assert(p.rotate);assert(Math.abs(p.rise-Math.tan(Math.PI/6))<1e-8);
+ assert(Math.abs(p.heightAt(3,1)-p.rise)<1e-8);assert.equal(p.heightAt(3,0),0);
+ const q=roofProfile({x:0,z:0,w:1,d:2,spec},{});assert(!q.rotate);
+});

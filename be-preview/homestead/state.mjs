@@ -7,7 +7,7 @@ import {readInventory,readTools} from './harvest.mjs?v=12';
 import {readBuildingData} from './build-plan.mjs?v=8';
 import {readWalkSettings} from './walk-settings.mjs?v=2';
 
-import {readFurniture} from './furniture-state.mjs?v=32';
+import {readFurniture} from './furniture-state.mjs?v=33';
 
 export const defaultSeed=2751832;
 export const qualityProfiles={

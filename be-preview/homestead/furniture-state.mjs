@@ -144,6 +144,7 @@ export function snappedFloor(slot,spec,p){
  const {face}=faces,d=spec.depth/2+wallDepth/2+.012;
  return {...p,x:round((face.dx?face.x+face.dx*d:p.x)),z:round((face.dz?face.z+face.dz*d:p.z)),angle:normalizeAngle(face.angle)};
 }
+import {roofProfile} from './build-roof-profile.mjs?v=1';
 export function ceilingHeight(layout,slot,spec,placement){
  const upstairs=layout.levels[layout.levels.indexOf(slot)+1];
  const heights=pointCloud(spec,placement).map(([x,z])=>{
@@ -154,9 +155,7 @@ export function ceilingHeight(layout,slot,spec,placement){
   const {type,pitch}=rect.spec,top=slot.y+slot.level.height+floorSlab*.35;
   if(type==='terrace')return top-.0525;
   if(type==='flat')return top-.1145;
-  const slope=pitch*Math.PI/180,run=x-axisAt(slot.metric,'x',rect.x);
-  const rise=type==='gable'?Math.min(run,axisAt(slot.metric,'x',rect.x+rect.w)-axisAt(slot.metric,'x',rect.x)-run):run;
-  return top+rise*Math.tan(slope)-.0535/Math.cos(slope);
+  const profile=roofProfile(rect,slot.metric);return top+profile.heightAt(x,z)-.0535/Math.cos(pitch*Math.PI/180);
  });
  return heights.every(Number.isFinite)?Math.min(...heights):null;
 }

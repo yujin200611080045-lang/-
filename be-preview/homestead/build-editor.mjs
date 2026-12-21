@@ -3,7 +3,7 @@ import {localPoint} from './island-orientation.mjs?v=3';
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit,openingDimensions} from './build-plan.mjs?v=8';
 import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls,wallRun} from './build-edit-model.mjs?v=10';
-import {mountBuildingPreview} from './build-preview.mjs?v=11';
+import {mountBuildingPreview} from './build-preview.mjs?v=12';
 import {areaText,floorArea,roomAreas,wallMeasure,metricFloorArea,metricAreaText} from './build-measure.mjs?v=6';
 
 import {snapVertex,outlineCells,applyOutline,partitionRoom,layoutWarnings} from './build-outline.mjs?v=4';
@@ -155,7 +155,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
    }else{
     ctx.lineWidth=1.25;ctx.strokeStyle='#5d735d';
     const [a,b]=point(lo),[px,py]=worldPoint(a,b),open=axis==='h'?0:Math.PI/2;
-    segment(a,b,a-dz*(hi-lo),b+dx*(hi-lo));
+    ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px-dz*dim.width/cellSize*scale,py+dx*dim.width/cellSize*scale);ctx.stroke();
     ctx.beginPath();ctx.arc(px,py,scale*dim.width/cellSize,open,open+Math.PI/2);ctx.stroke();
    }
    ctx.lineWidth=3.1;ctx.strokeStyle='#3a5948';

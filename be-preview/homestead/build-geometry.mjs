@@ -1,6 +1,6 @@
 import {roomComponents,duskIntensity,lampSettings} from './light-budget.mjs?v=1';
 import {furnitureCatalog} from './furniture-catalog.mjs?v=8';
-import {resolvedPlacement} from './furniture-state.mjs?v=31';
+import {resolvedPlacement} from './furniture-state.mjs?v=33';
 import * as THREE from '../park-vendor/three.module.js';
 import {gothicParts} from './build-heritage-mesh.mjs?v=1';
 import {materials} from './build-materials.mjs?v=2';
@@ -10,6 +10,7 @@ import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=12';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=1';
+import {roofProfile} from './build-roof-profile.mjs?v=1';
 const trim='#92765b',cutWood='#d7bd97';
 const width=wallDepth;
 const half=cellSize/2;
@@ -70,10 +71,12 @@ export function createBuildAssets(){
  const box=new THREE.BoxGeometry(1,1,1);
  // A tapered prism closes each sloped roof at its ends.
  const wedge=new THREE.BufferGeometry();
- wedge.setAttribute('position',new THREE.Float32BufferAttribute([
-  -.5,0,-.5,.5,0,-.5,.5,1,-.5,
-  -.5,0,.5,.5,1,.5,.5,0,.5,
- ],3));wedge.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,0,1,1,1,0],2));wedge.computeVertexNormals();
+ const a=[-.5,0,-.5],b=[.5,0,-.5],c=[.5,1,-.5],d=[-.5,0,.5],e=[.5,0,.5],f=[.5,1,.5];
+ const vertices=[],uv=[];
+ for(const face of [[a,c,b],[d,e,f],[a,b,e],[a,e,d],[a,d,f],[a,f,c],[b,c,f],[b,f,e]]){
+  for(const p of face){vertices.push(...p);uv.push(p[0]+.5,p[1]||p[2]+.5)}
+ }
+ wedge.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));wedge.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));wedge.computeVertexNormals();
  const oppositeWedge=wedge.clone().scale(-1,1,1);
  // Roof geometry is shared across preset/user-built houses. Unit mesh, y=0 at eaves.
  function roofShape(kind){
@@ -95,7 +98,7 @@ export function createBuildAssets(){
   const key=makeKey(id,color);
   if(!surfaces.has(key)){
    const entry=islandSurfaces[id]??islandSurfaces.pine;
-   const kind=color?'smooth':entry.kind;
+   const kind=entry.kind;
    if(!textures.has(kind))textures.set(kind,createTexture(kind));
    surfaces.set(key,new THREE.MeshStandardMaterial({color:color??entry.color,map:textures.get(kind),roughness:.96,metalness:0,side:THREE.DoubleSide}));
   }
@@ -322,25 +325,30 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     for(const dx of [-1,1])block(4,'pine',cx+(east-west)/2+dx*a/2,top-.045,ez,.10,.095,b,{color:trim});
     continue;
    }
-   const run=spec.type==='gable'?length/2:length;
-   const rise=run*Math.tan(slope);
-   function pane(start,base,run,sign,eave,outer){
-    const actual=run+eave+outer;
-    const mid=start+(run-eave+outer)*.5;
-    block(4,spec.material,mid,base+Math.tan(slope)*sign*(run-eave+outer)*.5,ez,actual/Math.cos(slope),.107,ed,{color:spec.color,rz:sign*slope});
-    for(const end of [z0-north,z0+depth+south]){
-     block(4,'pine',mid,base+Math.tan(slope)*sign*(run-eave+outer)*.5-.072,end,actual/Math.cos(slope)+.025,.095,.095,{color:trim,rz:sign*slope});
-    }
+   const profile=roofProfile({x,z,w,d,spec},metric),rot=profile.rotate,short=profile.short,long=profile.long;
+   const acrossEave=rot?[north,south]:[west,east],alongEave=rot?[west,east]:[north,south];
+   const acrossStart=rot?z0:x0,alongStart=rot?x0:z0;
+   const alongCenter=alongStart+long/2+(alongEave[1]-alongEave[0])/2,alongLength=long+alongEave[0]+alongEave[1];
+   const rotation=rot?-Math.PI/2:0;
+   function roofBlock(u,v,y0,w0,h0,d0,opts={}){
+    block(4,opts.mat??spec.material,rot?v:u,y0,rot?u:v,w0,h0,d0,{...opts,ry:rotation+(opts.ry??0)});
    }
-   pane(x0,top,run,1,west,spec.type==='shed'?east:0);
-   if(spec.type==='gable')pane(x0+run,top+rise,run,-1,0,east);
-   // The gable triangles sit under the roof instead of the wall above floor height.
-   for(const end of [z0+.038,z0+depth-.038]){
-    block(4,level.wall,x0+run/2,top,end,run,rise,.080,{shape:'wedge'});
-    if(spec.type==='gable')block(4,level.wall,x0+run+run/2,top,end,run,rise,.080,{shape:'oppositeWedge'});
+   const run=spec.type==='gable'?short/2:short,rise=run*Math.tan(slope);
+   function pane(a,b,yA,yB){
+    const u=(a+b)/2,dy=yB-yA,angle=Math.atan2(dy,b-a),span=Math.hypot(b-a,dy);
+    roofBlock(u,alongCenter,top+(yA+yB)/2,span,.107,alongLength,{color:spec.color,rz:angle});
+    for(const v of [alongStart-alongEave[0],alongStart+long+alongEave[1]])
+     roofBlock(u,v,top+(yA+yB)/2-.072,span+.025,.095,.095,{mat:'pine',color:trim,rz:angle});
    }
-   if(spec.type==='shed')block(4,level.wall,x0+length-.041,top+rise/2,cz,.082,rise,depth);
-   if(spec.type==='gable')block(4,spec.material,x0+run,top+rise+.009,ez,.103,.11,ed,{color:spec.color});
+   pane(acrossStart-acrossEave[0],acrossStart+run+(spec.type==='shed'?acrossEave[1]:0),-acrossEave[0]*Math.tan(slope),rise+(spec.type==='shed'?acrossEave[1]*Math.tan(slope):0));
+   if(spec.type==='gable')pane(acrossStart+run,acrossStart+short+acrossEave[1],rise,-acrossEave[1]*Math.tan(slope));
+   for(const v of [alongStart+.038,alongStart+long-.038]){
+    roofBlock(acrossStart+run/2,v,top,run,rise,.080,{mat:level.wall,shape:'wedge'});
+    if(spec.type==='gable')roofBlock(acrossStart+run*1.5,v,top,run,rise,.080,{mat:level.wall,shape:'oppositeWedge'});
+   }
+   if(spec.type==='shed')roofBlock(acrossStart+short-.041,alongStart+long/2,top+rise/2,.082,rise,long,{mat:level.wall});
+   if(spec.type==='gable')roofBlock(acrossStart+run,alongCenter,top+rise+.009,.103,.11,alongLength,{color:spec.color});
+
   }
  }
  for(const batch of batches.values()){
