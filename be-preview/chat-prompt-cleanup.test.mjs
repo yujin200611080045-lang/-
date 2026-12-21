@@ -10,7 +10,8 @@ test('retired N1 and legacy prompt paths are removed',()=>{
  assert.equal(formal({promptLayout:'single-v1'}).c.formalPromptLayout,'single-v1');
  assert.match(html,/const splitBubbles=/);
  const voice=Function(take('function chatVoiceInstructions(','function parsePlainChatVoice(')+'\nreturn chatVoiceInstructions;')();
- assert.match(voice(),/innerVoice 必须是非空/);
+ assert.match(voice(),/innerVoice 必须是非空字符串，不限制字数/);
+ assert.match(voice(),/用你平时说话的语气和措辞/);
 });
 test('chat offers every available capability independent of user words, loads details only on voluntary intent',async()=>{
  let space={status:'active'},linked={status:'active'},pendingQA=[{id:'q'}],calls=[],response=JSON.stringify({marker:'[[COUPLE_ACTION:{"type":"pet-feed","id":"pet1"}]]'}),fail=false,stale=false;
@@ -59,4 +60,15 @@ test('accepting either space invitation grants virtual linking in the same trans
   assert.equal(active.linkedPhone.status,'active');assert.equal(active.linkedPhone.id,'space:invite-1');assert.equal(active.linkedPhone.roleOpen,false);
  }
  assert.doesNotMatch(html,/function beLinkedUserAction\(|申请双向关联|等待角色确认/);
+});
+
+test('inner voice accepts natural short and repeated thoughts, rejects missing voice without cognitive fallback',async()=>{
+ const {bePickChatVoice,beEnsureChatVoice}=Function(take('function bePickChatVoice(','function chatVoiceInstructions(')+'\nreturn {bePickChatVoice,beEnsureChatVoice};')();
+ for(const value of ['嗯。','……','好吧','很长的心声'.repeat(1000)])assert.equal(bePickChatVoice([value]),value);
+ assert.equal(bePickChatVoice(['  ']),'');
+ const args=[null,null,null,0,{innerVoice:'好吧'},{delta:{inner_voice:'心理分析'}},[{role:'assistant',innerVoice:'好吧'}],'','好吧'];
+ assert.equal(await beEnsureChatVoice(...args),'好吧');
+ args[4]={innerVoice:' '};await assert.rejects(beEnsureChatVoice(...args),/缺少心声/);
+ const core=readFileSync(new URL('./cognitive-core.mjs',import.meta.url),'utf8');
+ assert.doesNotMatch(core,/动作和心理描写留给心声|动作、感官和未表达的感受留在心声|心声仍独立完整输出/);
 });
