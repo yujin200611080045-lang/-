@@ -95,3 +95,6 @@ test('optional interior shader composes existing callbacks and restores natural 
  assert(s.fragmentShader.includes('// prior'));assert(s.fragmentShader.includes('stylized'));assert.equal(s.uniforms.interiorSoft.value,1);
  setInteriorMaterial(m,'natural');assert.equal(s.uniforms.interiorSoft.value,0);assert.equal(normalizeInteriorStyle('other'),'natural');
 });
+
+import {orthographicBounds} from './interior-camera.mjs';
+test('orthographic framing preserves target-plane scale and aspect',()=>{const b=orthographicBounds(10,39,2);assert(Math.abs(b.top-10*Math.tan(39*Math.PI/360))<1e-9);assert.equal(b.right,b.top*2);assert.equal(b.left,-b.right);assert.equal(b.bottom,-b.top)});

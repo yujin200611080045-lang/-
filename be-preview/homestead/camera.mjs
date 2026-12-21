@@ -2,6 +2,7 @@ import {localPoint} from './island-orientation.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
 import {clamp,exploreRadius,overviewSpan} from './terrain.mjs?v=6';
 
+import {orthographicBounds} from './interior-camera.mjs?v=1';
 const defaultElevation=.98;
 const fov=39;
 const tanFov=Math.tan(fov*Math.PI/360);
@@ -13,6 +14,7 @@ const shortAngle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export function createCamera(canvas,terrain,reduced,signal,allowSingle,onTwist){
  const span=terrain.overviewSpan??overviewSpan,radiusLimit=terrain.exploreRadius??exploreRadius;
  const camera=new THREE.PerspectiveCamera(fov,1,.32,terrain.experimental?1500:1100);
+ const ortho=new THREE.OrthographicCamera(-1,1,1,-1,.08,camera.far);let projection='perspective';
  const pose={x:0,z:0,radius:165,angle:startAngle,elevation:defaultElevation,focusY:null};
  const goal={...pose};
  const pointers=new Map();
@@ -63,6 +65,7 @@ export function createCamera(canvas,terrain,reduced,signal,allowSingle,onTwist){
   const arm=Math.cos(pose.elevation)*pose.radius;
   camera.position.set(pose.x+Math.sin(pose.angle)*arm,y+Math.sin(pose.elevation)*pose.radius,pose.z+Math.cos(pose.angle)*arm);
   camera.lookAt(pose.x,y,pose.z);
+  if(projection==='orthographic'){Object.assign(ortho,orthographicBounds(pose.radius,camera.fov,camera.aspect));ortho.position.copy(camera.position);ortho.quaternion.copy(camera.quaternion);ortho.updateProjectionMatrix();ortho.updateMatrixWorld(true)}
   return changed||Math.abs(difference)>.001;
  }
  function placement(){
@@ -131,18 +134,19 @@ export function createCamera(canvas,terrain,reduced,signal,allowSingle,onTwist){
   goal.x=x;goal.z=z;radius(distance);constrain();Object.assign(pose,goal);update(1);
  }
  function tilt(value){goal.elevation=clamp(value,.10,1.48)}
- function focusInterior(x,y,z,distance,keepZoom=false){
+ function focusInterior(x,y,z,distance,keepZoom=false,mode='perspective'){
+  projection=mode==='orthographic'?'orthographic':'perspective';
   if(actorFocus)exitActorFocus();
   inside=true;goal.x=x;goal.z=z;goal.focusY=y;
   if(!keepZoom){radius(distance);tilt(.88)}
-  camera.near=.08;camera.updateProjectionMatrix();
+  camera.near=.08;camera.updateProjectionMatrix();update(0);
  }
  function exitInterior(){
-  inside=false;goal.focusY=null;radius(goal.radius);
+  inside=false;projection='perspective';goal.focusY=null;radius(goal.radius);
   camera.near=.32;camera.updateProjectionMatrix();
  }
- function focusActor(x,y,z,distance,angle,elevation){actorFocus=true;goal.x=x;goal.z=z;goal.focusY=y;goal.angle=angle;goal.elevation=elevation;radius(distance);camera.near=.075;camera.updateProjectionMatrix();Object.assign(pose,goal);update(1)}
+ function focusActor(x,y,z,distance,angle,elevation){projection='perspective';actorFocus=true;goal.x=x;goal.z=z;goal.focusY=y;goal.angle=angle;goal.elevation=elevation;radius(distance);camera.near=.075;camera.updateProjectionMatrix();Object.assign(pose,goal);update(1)}
  function exitActorFocus(){if(!actorFocus)return;actorFocus=false;goal.focusY=null;camera.near=.32;camera.updateProjectionMatrix();radius(goal.radius)}
  function setActive(value){active=value;pointers.clear()}
- return {camera,resize,update,placement,reset,setActive,focusPoint,focusInterior,exitInterior,focusActor,exitActorFocus,tilt};
+ return {camera,get renderCamera(){return projection==='orthographic'?ortho:camera},resize,update,placement,reset,setActive,focusPoint,focusInterior,exitInterior,focusActor,exitActorFocus,tilt};
 }

@@ -3,7 +3,7 @@ import {localPoint} from './island-orientation.mjs?v=3';
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit,openingDimensions} from './build-plan.mjs?v=8';
 import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls,wallRun} from './build-edit-model.mjs?v=10';
-import {mountBuildingPreview} from './build-preview.mjs?v=15';
+import {mountBuildingPreview} from './build-preview.mjs?v=16';
 import {areaText,floorArea,roomAreas,wallMeasure,metricFloorArea,metricAreaText} from './build-measure.mjs?v=6';
 
 import {snapVertex,outlineCells,applyOutline,partitionRoom,layoutWarnings} from './build-outline.mjs?v=4';
@@ -68,7 +68,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   '</div><div class="beBuildControl" data-preview-tools hidden><div class="beBuildRow">'+
   (observe?'':'<button type="button" data-layout-view>返回平面</button>')+
   '<select data-view-floor aria-label="观察楼层"></select>'+
-  '<label><input type="checkbox" data-view-roof checked>屋顶</label><label><input type="checkbox" data-view-walls checked>墙体</label><label><input type="checkbox" data-view-cutaway checked>近侧剖切</label><label>画风 <select data-view-style><option value="natural">岛屿原生</option><option value="soft">柔和3渲2</option></select></label></div></div>'+
+  '<label><input type="checkbox" data-view-roof checked>屋顶</label><label><input type="checkbox" data-view-walls checked>墙体</label><label><input type="checkbox" data-view-cutaway checked>近侧剖切</label><label>画风 <select data-view-style><option value="natural">岛屿原生</option><option value="soft">柔和3渲2</option></select></label><label>镜头 <select data-view-projection><option value="perspective">透视</option><option value="orthographic">正交</option></select></label></div></div>'+
   (guide?'<div class="beBuildGuide" data-plan-guide>先依次点击建筑外轮廓顶点，闭合后划分房间，再放置入口门。双指可移动或缩放。<button type="button" data-hide-guide>知道了</button></div>':'')+
   '<div class="beBuildCanvasWrap"><canvas data-plan-canvas aria-label="二维建筑图纸"></canvas><canvas data-house-canvas aria-label="可旋转缩放的三维建筑" hidden></canvas></div>'+
   (readOnly?'':'<div class="beBuildDrawBar" data-draw-bar aria-label="绘图工具">'+quickTools()+
@@ -340,7 +340,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   }else resize();
  }
  function renderView(){
-  preview?.setView({floor:Number(q('view-floor').value),roof:q('view-roof').checked,walls:q('view-walls').checked,cutaway:q('view-cutaway').checked,style:q('view-style').value});
+  preview?.setView({floor:Number(q('view-floor').value),roof:q('view-roof').checked,walls:q('view-walls').checked,cutaway:q('view-cutaway').checked,style:q('view-style').value,projection:q('view-projection').value});
  }
  function settings(key){
   const next=structuredClone(plan),level=next.levels[levelIndex];
@@ -512,7 +512,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
    case 'level':axisSelection=null;openingSelection=null;if(!readOnly){q('axis-apply').disabled=true;q('opening-apply').disabled=true}vertices=[];levelIndex=Number(q('level').value);deleteLevel=false;measured=null;refresh();break;
    case 'tool':vertices=[];tool=q('tool').value;measured=null;syncTool();draw();break;
    case 'showDim':case 'showSpace':draw();break;
-   case 'viewFloor':case 'viewRoof':case 'viewWalls':case 'viewCutaway':case 'viewStyle':renderView();break;
+   case 'viewFloor':case 'viewRoof':case 'viewWalls':case 'viewCutaway':case 'viewStyle':case 'viewProjection':renderView();break;
    case 'height':case 'attic':case 'wall':case 'floor':case 'frame':case 'roof':case 'pitch':settings(key);break;
    case 'roofMat':settings('roof-mat');break;
    case 'roofColor':settings('roof-color');break;
