@@ -201,12 +201,12 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    return actor.activity(id,name,{...details,spots:freeSpots(key,id,details)});
  }
 
-  furnishing.sync(furniture,buildings);
+  if(!options.recovery)furnishing.sync(furniture,buildings);
   loop=createFrameLoop(render,()=>dirty||active?profile.activeFps:profile.idleFps);
   function resize(){
    const width=canvas.clientWidth,height=canvas.clientHeight;
    if(!width||!height||captureInFlight)return;
-   const ratio=Math.min(options.recovery?1:Infinity,fixedPhoto()?Math.max(1.4,devicePixelRatio||1):devicePixelRatio||1,profile.pixelRatio,mobile?profile.mobileRatio:Infinity,Math.sqrt(profile.dprPixels/(width*height)))*(fixedPhoto()?1:renderScale);
+   const ratio=Math.min(options.recovery?.85:Infinity,fixedPhoto()?Math.max(1.4,devicePixelRatio||1):devicePixelRatio||1,profile.pixelRatio,mobile?profile.mobileRatio:Infinity,Math.sqrt(profile.dprPixels/(width*height)))*(fixedPhoto()?1:renderScale);
    if(ratio!==currentRatio){renderer.setPixelRatio(ratio);currentRatio=ratio}
    if(width!==currentWidth||height!==currentHeight)renderer.setSize(width,height,false);
    if(width!==currentWidth||height!==currentHeight){
@@ -400,6 +400,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
     }catch(e){if(token===trialRequest)endTrial();throw e}},
    configureRehearsal(config){if(!rehearsal)return;const old=rehearsal.config;rehearsal.config={...config};if(old.pose!==config.pose)rehearsal.time=0;if(Number.isFinite(config.seek)&&config.seek!==old.seek)rehearsal.time=config.seek;frameTrial()},
    endRehearsal(){endTrial();if(photo)applyQuality(quality)},
+   loadDeferredFurniture(){if(disposed||lost)return false;furnishing.sync(furniture,buildings);dirty=true;resume();return true},
    readyFrame(){if(disposed)return false;initialReady=true;if(lost)return false;const p=character.snapshot();if(viewMode!=='overview'&&p.ready){walk.setMode(viewMode,{...p.at,yaw:Math.PI-p.yaw});camera.update(1)}else camera.update(1);initialReady=true;dirty=true;lastPlants=undefined;render(performance.now());resume();return true},
    standingPose(key){const a=actorFor(key),s=a?.snapshot();if(!s?.ready)return null;return safeActorPose(world,[{...s.at,yaw:s.yaw},spawnPoint],a.dimensions())},
    world,pick,ground,setQuality,setPowerSaving(value){if(powerSaving!==!!value)setQuality(quality,value)},prepareScenario,sampleContext,watersideStats:()=>shores?.stats()??{},
