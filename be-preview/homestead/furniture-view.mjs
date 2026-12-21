@@ -65,7 +65,7 @@ export function createFurnitureView(scene,changed){
  const root=new THREE.Group(),ghostRoot=new THREE.Group();scene.add(root,ghostRoot);
  const packages=new Map(),objects=new Map(),patterns=new Map(),lightPool=[];
  let furniture={items:[]},buildings=[],interior=null,movingId=null,disposed=false,ghost=null,lastModels=null,lastBuildings=null;
- let frame=0,lastClock,pendingLoads=0;
+ let frame=0,lastClock;
  let flameMap;
  for(let i=0;i<3;i++){
   const light=new THREE.PointLight('#ffd89d',0,4,2);light.visible=false;scene.add(light);lightPool.push(light);
@@ -74,12 +74,12 @@ export function createFurnitureView(scene,changed){
  function cached(id){
   if(packages.has(id))return packages.get(id);
   const record={asset:null,error:null,last:now()};
-  pendingLoads++;markHome('furniture-model-request',{pending:pendingLoads,cached:packages.size});record.promise=loader.loadAsync(modelUrl(id)).then(gltf=>{
+  markHome('furniture-model-request',{pending:packages.size});record.promise=loader.loadAsync(modelUrl(id)).then(gltf=>{
+   markHome('furniture-model-loaded',{pending:packages.size});
    if(disposed){disposeTemplates(gltf.scene);return null}
-   markHome('furniture-model-loaded',{pending:pendingLoads-1,cached:packages.size});
    record.asset=gltf.scene;
    return record.asset;
-  }).catch(error=>{record.error=error;if(!disposed){markHome('furniture-model-error',{pending:pendingLoads-1});if(packages.get(id)===record)packages.delete(id)}return null}).finally(()=>{pendingLoads--});
+  }).catch(error=>{markHome('furniture-model-error');record.error=error;packages.delete(id);return null});
   packages.set(id,record);return record;
  }
  function texture(name){
@@ -87,14 +87,11 @@ export function createFurnitureView(scene,changed){
   return patterns.get(name);
  }
  function destroy(model){
-  if(!model||model.destroyed)return;
-  model.destroyed=true;
+  if(!model)return;
   model.root.removeFromParent();
   for(const material of model.materials)material.dispose();
   for(const cover of model.covers)cover.part.geometry.dispose();
   for(const item of model.flames)item.material.dispose();
-  model.root.clear();
-  for(const list of [model.materials,model.covers,model.flames,model.doors,model.curtains])list.length=0;
  }
  function mount(group,row,house,local,isGhost=false){
   const spec=furnitureCatalog[row.modelId];
@@ -103,7 +100,7 @@ export function createFurnitureView(scene,changed){
   const model={root:anchor,row,house,local,spec,materials:[],doors:[],flames:[],curtains:[],covers:[],blanket:row.interaction.blanket==='open'?1:0,drape:0,amount:row.interaction.on?1:0,ready:false};
   const source=cached(row.modelId);source.last=now();
   void source.promise.then(template=>{
-   if(model.destroyed||!anchor.parent||disposed)return;
+   if(!anchor.parent||disposed)return;
    if(!template){model.failed=true;changed();return}
    const shape=template.clone(true);const asset=furnitureCatalog[row.modelId].asset;
    const [x,y,z,X,,Z]=asset.bounds;
@@ -307,12 +304,9 @@ export function createFurnitureView(scene,changed){
    light.intensity=item.strength;light.color.set(item.color);light.distance=item.range;
    light.position.set(item.x,item.y,item.z);
   }
-  if(++frame%240===0&&packages.size){
+  if(++frame%240===0&&packages.size>28){
    const used=new Set([...objects.values()].map(model=>model.row.modelId));if(ghost)used.add(ghost.row.modelId);
-   for(const [id,record] of packages)if(record.asset){
-    if(used.has(id)){record.last=now();continue}
-    if(now()-record.last>30000){disposeTemplates(record.asset);record.asset=null;packages.delete(id)}
-   }
+   for(const [id,record] of packages)if(record.asset&&!used.has(id)&&now()-record.last>30000){disposeTemplates(record.asset);packages.delete(id)}
   }
   return dirty;
  }
@@ -345,13 +339,11 @@ export function createFurnitureView(scene,changed){
   cutaway(value){interior=value;visibility();changed()},
   moving(id){movingId=id;visibility();changed()},
   dispose(){
-   if(disposed)return;
    disposed=true;
    for(const model of objects.values())destroy(model);
    destroy(ghost);
-   for(const record of packages.values())if(record.asset){disposeTemplates(record.asset);record.asset=null}
-   objects.clear();packages.clear();ghost=null;lastModels=null;lastBuildings=null;furniture={items:[]};buildings=[];
-   flameMap?.dispose();flameMap=null;for(const map of patterns.values())map.dispose();patterns.clear();
+   for(const record of packages.values())if(record.asset)disposeTemplates(record.asset);
+   flameMap?.dispose();for(const map of patterns.values())map.dispose();
    for(const light of lightPool)light.removeFromParent();root.removeFromParent();ghostRoot.removeFromParent();
   },
  };
