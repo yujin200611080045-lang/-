@@ -12,6 +12,7 @@ import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,do
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=1';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
 import {wallCourses} from './build-wall-profile.mjs?v=1';
+import {createDetailBudget} from './build-render-budget.mjs?v=1';
 import {makeInteriorStyler,normalizeInteriorStyle} from './interior-style.mjs?v=1';
 import {floorFinish,foundationCourses,roofBattens} from './build-surface-profile.mjs?v=1';
 const trim='#92765b',cutWood='#d7bd97';
@@ -125,7 +126,7 @@ export function createBuildAssets(){
  }
  return {box,roundPost,roundCourse,bevelCourse,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,surface,dispose};
 }
-export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
+export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost,detailBudget=createDetailBudget()}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
  const roomMaps=description.levels.map(slot=>roomComponents(slot.level.cells,slot.walls));
  const windowMaterial=new THREE.MeshBasicMaterial({color:"#ffc98b",transparent:true,opacity:.68,depthWrite:false});
@@ -206,7 +207,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  }
  function wallPanel(mat,edge,y,w,h,d,shift=0){
   if(w<=0||h<=0)return;
-  const parts=ghost?null:wallCourses(mat,w,h,d);
+  const candidate=!ghost&&detailBudget.remaining>0?wallCourses(mat,w,h,d):null;
+  const parts=candidate&&detailBudget.take(candidate.length,mat==='fieldstone'||mat==='masonry'?4:2)?candidate:null;
   if(!parts){across(2,mat,edge,y,w,h,d,shift);return}
   // A continuous narrow backing avoids see-through cracks; relief is
   // confined to the same wall thickness used by character/furniture collision.
@@ -241,9 +243,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      }else{
      block(0,'fieldstone',cx,floorY-height/2-.09,cz,w+.008,height,d+.008);
      // Only exposed foundation sides receive raised courses.
-     if(!ghost)for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]){
+     if(!ghost&&detailBudget.remaining>0)for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]){
       if(Object.hasOwn(level.cells,cellKey(x+dx,z+dz)))continue;
-      for(const p of foundationCourses(dx?d:w,Math.min(height,.84))){
+      const courses=foundationCourses(dx?d:w,Math.min(height,.84));if(!detailBudget.take(courses.length,4))continue;
+      for(const p of courses){
        const sideX=cx+dx*(w/2-.018),sideZ=cz+dz*(d/2-.018);
        block(0,'fieldstone',sideX+(dz?p.x:0),floorY-.09-Math.min(height,.84)/2+p.y,sideZ+(dx?p.x:0),p.w,p.h,.036,{color:p.color,shape:'bevelCourse',ry:dx?Math.PI/2:0});
       }
@@ -251,7 +254,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     }
    }
    if(!holes.has(key)){
-    const mat=material||level.floor,finish=ghost?null:floorFinish(mat,w,d);
+    const mat=material||level.floor,candidate=!ghost&&detailBudget.remaining>0?floorFinish(mat,w,d):null,finish=candidate&&detailBudget.take(candidate.length)?candidate:null;
     if(!finish)block(1,mat,cx,floorY-.055,cz,w+.016,.13,d+.016);
     else{
      block(1,mat,cx,floorY-.065,cz,w+.008,.11,d+.008);
@@ -382,7 +385,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    function pane(a,b,yA,yB){
     const u=(a+b)/2,dy=yB-yA,angle=Math.atan2(dy,b-a),span=Math.hypot(b-a,dy);
     roofBlock(u,alongCenter,top+(yA+yB)/2,span,.107,alongLength,{color:spec.color,rz:angle});
-    if(!ghost)for(const p of roofBattens(spec.material,span,alongLength)){
+    const battens=!ghost&&detailBudget.remaining>0?roofBattens(spec.material,span,alongLength):[];
+    if(detailBudget.take(battens.length))for(const p of battens){
      roofBlock(u+p.x*Math.cos(angle)-.06*Math.sin(angle),alongCenter,top+(yA+yB)/2+p.x*Math.sin(angle)+.06*Math.cos(angle),p.w,p.h,p.d,{color:spec.color,rz:angle});
     }
     for(const v of [alongStart-alongEave[0],alongStart+long+alongEave[1]])
@@ -460,11 +464,12 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   setGhost(valid){for(const mesh of meshes)mesh.material=valid?assets.good:assets.bad},
  };
 }
-export function createSiteBuildings(scene,world){
+export function createSiteBuildings(scene,world,{mobile=false,recovery=false}={}){
  const assets=createBuildAssets(),models=new Map();
  let ghost,clock=0,needsShadow=false,movingId;
  function sync(buildings,animateId){
   lastFurniture=null;
+  const detailBudget=createDetailBudget({mobile,recovery});
   const ids=new Set(buildings.map(item=>item.id));
   for(const [id,old] of models){
    if(!ids.has(id)){old.house.dispose();models.delete(id);needsShadow=true}
@@ -477,7 +482,7 @@ export function createSiteBuildings(scene,world){
    }
    old?.house.dispose();if(inside===building.id)lastView='';
    const pose=building;
-   const house=createHouse(assets,building.plan,{terrain:world.terrain,pose});
+   const house=createHouse(assets,building.plan,{terrain:world.terrain,pose,detailBudget});
    scene.add(house.root);
    house.root.visible=building.id!==movingId;
    const animating=building.id===animateId;

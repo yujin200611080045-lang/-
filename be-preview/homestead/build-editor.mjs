@@ -3,7 +3,7 @@ import {localPoint} from './island-orientation.mjs?v=3';
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit,openingDimensions} from './build-plan.mjs?v=8';
 import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls,wallRun} from './build-edit-model.mjs?v=10';
-import {mountBuildingPreview} from './build-preview.mjs?v=16';
+import {mountBuildingPreview} from './build-preview.mjs?v=17';
 import {areaText,floorArea,roomAreas,wallMeasure,metricFloorArea,metricAreaText} from './build-measure.mjs?v=6';
 
 import {snapVertex,outlineCells,applyOutline,partitionRoom,layoutWarnings} from './build-outline.mjs?v=4';

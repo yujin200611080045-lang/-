@@ -98,3 +98,6 @@ test('optional interior shader composes existing callbacks and restores natural 
 
 import {orthographicBounds} from './interior-camera.mjs';
 test('orthographic framing preserves target-plane scale and aspect',()=>{const b=orthographicBounds(10,39,2);assert(Math.abs(b.top-10*Math.tan(39*Math.PI/360))<1e-9);assert.equal(b.right,b.top*2);assert.equal(b.left,-b.right);assert.equal(b.bottom,-b.top)});
+
+import {createDetailBudget} from './build-render-budget.mjs';
+test('mobile and recovery omit costly decorative geometry without changing structural data',()=>{const b=createDetailBudget({mobile:true});assert.equal(b.remaining,0);assert(!b.take(1));const p=createDetailBudget({mobile:true,preview:true});assert(p.take(100,4));assert(!p.take(100,4));assert.equal(p.remaining,300);assert(!createDetailBudget({recovery:true}).take(1));});

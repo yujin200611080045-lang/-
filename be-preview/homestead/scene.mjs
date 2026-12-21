@@ -34,7 +34,7 @@ import {createWorld} from './world.mjs?v=14';
 import {qualityProfiles} from './state.mjs?v=34';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=17';
+import {createSiteBuildings} from './build-geometry.mjs?v=18';
 import {coveredPlants} from './build-site.mjs?v=10';
 import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=12';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=8';
@@ -76,6 +76,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
  signal.addEventListener('abort',dispose,{once:true});
  try{
   if(options.experimental&&(state.buildings.length||Object.keys(state.objects??{}).length||outdoorOf(state).objects.length||outdoorOf(state).animals.length||Object.keys(outdoorOf(state).farm.plants??{}).length||furnitureOf(state).items.some(f=>f.placement)))throw Error('原创测试岛不可载入已有建设存档');
+  options.startupStage?.('terrain');
   const world=createWorld(state,{experimental:options.experimental===true}),scene=new THREE.Scene();
   const extent=world.terrain.extent??118,segments=world.terrain.segments??166;
   const {mesh,elevations}=terrainGeometry(THREE,world.terrain,world.shade);
@@ -126,11 +127,14 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    shores=createWaterside(world,covered);scene.add(shores.root);
   }
   rebuildShores(buildings,outdoorOf(state).objects);resources.push(()=>shores?.dispose());
+  options.startupStage?.('vegetation');
   const plants=options.externalNature?createNatureVegetation(world,time,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},message=>onStatus(message,true),{chunkSize:options.chunkSize,disableTrim:options.disableTrim}):createVegetation(world,time);resources.push(plants.dispose);
   const environment=createEnvironment(scene,state.seed,world.terrain.experimental===true);resources.push(environment.dispose);
   landChunks.root.visible=false;scene.add(landDisplay,landChunks.root,water.root,plants.root);
-  const built=createSiteBuildings(scene,world);resources.push(built.dispose);
+  options.startupStage?.('buildings');
+  const built=createSiteBuildings(scene,world,{mobile,recovery:options.recovery===true});resources.push(built.dispose);
   built.sync(state.buildings);
+  options.startupStage?.('furniture');
   const furnishing=createFurnitureView(scene,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(furnishing.dispose);
   const outdoor=createOutdoorView(scene,world,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(outdoor.dispose);
   let outside=outdoorOf(state).objects;
@@ -202,7 +206,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   function resize(){
    const width=canvas.clientWidth,height=canvas.clientHeight;
    if(!width||!height||captureInFlight)return;
-   const ratio=Math.min(fixedPhoto()?Math.max(1.4,devicePixelRatio||1):devicePixelRatio||1,profile.pixelRatio,mobile?profile.mobileRatio:Infinity,Math.sqrt(profile.dprPixels/(width*height)))*(fixedPhoto()?1:renderScale);
+   const ratio=Math.min(options.recovery?1:Infinity,fixedPhoto()?Math.max(1.4,devicePixelRatio||1):devicePixelRatio||1,profile.pixelRatio,mobile?profile.mobileRatio:Infinity,Math.sqrt(profile.dprPixels/(width*height)))*(fixedPhoto()?1:renderScale);
    if(ratio!==currentRatio){renderer.setPixelRatio(ratio);currentRatio=ratio}
    if(width!==currentWidth||height!==currentHeight)renderer.setSize(width,height,false);
    if(width!==currentWidth||height!==currentHeight){
@@ -214,7 +218,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   }
   function applyQuality(next){
    const quality=next;
-   const normal=qualityProfiles[quality==='auto'?autoTiers[autoIndex]:quality];profile=powerProfile(normal,{mobile,saving:powerSaving,fixedPhoto:fixedPhoto(),pressure:photoPressure});
+   const normal=qualityProfiles[options.recovery?'low':quality==='auto'?autoTiers[autoIndex]:quality];profile=powerProfile(normal,{mobile,saving:powerSaving,fixedPhoto:fixedPhoto(),pressure:photoPressure});
    environment.setProfile(profile,renderer);
    lastPlants=undefined;
    resize();
@@ -316,7 +320,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   window.addEventListener('pageshow',resume,{signal});
   observer=new ResizeObserver(resize);
   observer.observe(stage);observer.observe(canvas);
-  setQuality(state.quality);
+  setQuality(state.quality,options.recovery?true:state.powerSaving);
   camera.update(1);
   resume();
   function terrainRay(clientX,clientY){
