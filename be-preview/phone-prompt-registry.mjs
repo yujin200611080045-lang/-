@@ -1,5 +1,6 @@
 // Prompt registry v1: classify existing requests without changing their payload.
 const rows=[
+ ['chat.translation','chat-translation','聊天','中文译文','generation','lab.html'],
  ['chat.private','chat','聊天','线上私聊','chat','lab.html / cognitive-core.mjs'],
  ['chat.group','chat','聊天','群聊','chat','lab.html'],
  ['chat.call.decision','chat','聊天','接听判断','chat','lab.html'],
