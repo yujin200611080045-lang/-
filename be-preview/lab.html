@@ -1759,7 +1759,7 @@ async function beEnsureChatVoice(p,c,m,number,envelope,result,history,latest,rep
  return bePickChatVoice([envelope?.innerVoice,result.delta?.inner_voice],history,reply);
 }
 function chatVoiceInstructions(){
- return '【心声与输出】输出一个合法 JSON 对象，包含字符串 reply、innerVoice、unspokenWords。reply 是实际发送的聊天文字，换行使用 JSON 转义。innerVoice 必须是非空、非占位的简短心声，即使角色少说话也需填写；让当下处境自然引出想法，可以是联想、感官、情绪、犹豫或日常琐事，不必分析对方。unspokenWords 仅在确实有想说却没说的话时填写，否则为空字符串。不要将心声或认知分析念给对方。';
+ return '【心声与输出】输出一个合法 JSON 对象，包含字符串 reply、innerVoice、unspokenWords。reply 是实际发送的聊天文字，换行使用 JSON 转义。innerVoice 是你在当下自然产生的内心话语。使用你平时说话的语言习惯、措辞和口吻，就像在心里和自己说话一样。不要采用叙事性、文学性或书面化的表达，不要以旁观者的视角描写、解释自己的心理活动和情绪变化。直接表达当下的所思所想。不必考虑他人能否理解，也不必补充自己已经知道的前因后果。心声的长度和完整程度由你自身的思考习惯及当下状态自然决定。unspokenWords 仅在确实有想说却没说的话时填写，否则为空字符串。不要将心声或认知分析念给对方。';
 }
 function parsePlainChatVoice(raw){
  const text=raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'');
