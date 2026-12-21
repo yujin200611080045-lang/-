@@ -2,7 +2,7 @@ import {localPoint} from './island-orientation.mjs?v=3';
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit} from './build-plan.mjs?v=6';
 import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls,wallRun} from './build-edit-model.mjs?v=8';
-import {mountBuildingPreview} from './build-preview.mjs?v=8';
+import {mountBuildingPreview} from './build-preview.mjs?v=9';
 import {areaText,floorArea,roomAreas,wallMeasure} from './build-measure.mjs?v=5';
 
 const toolLabels={
@@ -61,7 +61,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   '</div><div class="beBuildControl" data-preview-tools hidden><div class="beBuildRow">'+
   (observe?'':'<button type="button" data-layout-view>返回平面</button>')+
   '<select data-view-floor aria-label="观察楼层"></select>'+
-  '<label><input type="checkbox" data-view-roof checked>屋顶</label><label><input type="checkbox" data-view-walls checked>墙体</label></div></div>'+
+  '<label><input type="checkbox" data-view-roof checked>屋顶</label><label><input type="checkbox" data-view-walls checked>墙体</label><label><input type="checkbox" data-view-cutaway checked>近侧剖切</label></div></div>'+
   (guide?'<div class="beBuildGuide" data-plan-guide>拖出房间，再沿墙放一扇入口门。双指可以移动或缩放图纸。<button type="button" data-hide-guide>知道了</button></div>':'')+
   '<div class="beBuildCanvasWrap"><canvas data-plan-canvas aria-label="二维建筑图纸"></canvas><canvas data-house-canvas aria-label="可旋转缩放的三维建筑" hidden></canvas></div>'+
   (readOnly?'':'<div class="beBuildDrawBar" data-draw-bar aria-label="绘图工具">'+quickTools()+
@@ -291,7 +291,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   }else resize();
  }
  function renderView(){
-  preview?.setView({floor:Number(q('view-floor').value),roof:q('view-roof').checked,walls:q('view-walls').checked});
+  preview?.setView({floor:Number(q('view-floor').value),roof:q('view-roof').checked,walls:q('view-walls').checked,cutaway:q('view-cutaway').checked});
  }
  function settings(key){
   const next=structuredClone(plan),level=next.levels[levelIndex];
@@ -416,7 +416,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   switch(key){
    case 'level':levelIndex=Number(q('level').value);deleteLevel=false;measured=null;refresh();break;
    case 'tool':tool=q('tool').value;measured=null;syncTool();draw();break;
-   case 'viewFloor':case 'viewRoof':case 'viewWalls':renderView();break;
+   case 'viewFloor':case 'viewRoof':case 'viewWalls':case 'viewCutaway':renderView();break;
    case 'height':case 'attic':case 'wall':case 'floor':case 'frame':case 'roof':case 'pitch':settings(key);break;
    case 'roofMat':settings('roof-mat');break;
    case 'roofColor':settings('roof-color');break;

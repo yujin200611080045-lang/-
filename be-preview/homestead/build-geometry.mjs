@@ -9,43 +9,60 @@ import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,descr
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=10';
 
-const trim='#876344',cutWood='#e2b989';
+const trim='#92765b',cutWood='#d7bd97';
 const width=wallDepth;
 const half=cellSize/2;
 const makeKey=(id,color)=>id+'|'+(color??'');
+// Neutral, gently patterned surfaces receive the same daylight as the island.
+// Material IDs, inventory rates and collision geometry are intentionally unchanged.
+const islandSurfaces={
+ log:{kind:'logs',color:'#a58060'},pine:{kind:'planks',color:'#bf9b72'},
+ fieldstone:{kind:'stone',color:'#a4a294'},thatch:{kind:'weave',color:'#b8a16b'},
+ twig:{kind:'twigs',color:'#ab8963'},masonry:{kind:'brick',color:'#b79783'},
+ hardwood:{kind:'planks',color:'#94775d'},marble:{kind:'marble',color:'#ddd9cc'},
+ ceramic:{kind:'tile',color:'#e1d4bf'},tile:{kind:'roofTile',color:'#aa765c'},
+ glass:{kind:'smooth',color:'#bdd4d5'},stained:{kind:'smooth',color:'#9dbfc0'},
+ metal:{kind:'smooth',color:'#a7a9a1'}
+};
 function createTexture(kind){
- const canvas=document.createElement('canvas');
- canvas.width=canvas.height=96;
- const ctx=canvas.getContext('2d');
- let seed=17;
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+ const ctx=canvas.getContext('2d');let seed=17;
  const next=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
- ctx.fillStyle='#eee6d7';ctx.fillRect(0,0,96,96);
- if(kind==='logs'||kind==='brick'){
-  const rows=kind==='logs'?6:5,step=96/rows;
-  for(let row=0;row<rows;row++){
-   ctx.fillStyle=kind==='logs'?'#d4b698':'#e2cdb9';ctx.fillRect(0,row*step,96,step);
-   ctx.fillStyle='#816d5b55';ctx.fillRect(0,row*step,96,1.5);
-   if(kind==='logs'){const g=ctx.createLinearGradient(0,row*step,0,(row+1)*step);g.addColorStop(0,'#5d483835');g.addColorStop(.45,'#fff9e85c');g.addColorStop(1,'#66503c55');ctx.fillStyle=g;ctx.fillRect(0,row*step,96,step)}
-   else for(let x=(row%2)*24-48;x<96;x+=48){ctx.fillStyle='#8a756642';ctx.fillRect(x,row*step,1.6,step)}
+ const tone=(v,a=1)=>'rgba('+v+','+v+','+v+','+a+')';
+ ctx.fillStyle='#f4f4f4';ctx.fillRect(0,0,128,128);
+ if(kind==='logs'||kind==='planks'||kind==='twigs'||kind==='weave'||kind==='roofTile'){
+  const rows={logs:8,planks:5,twigs:15,weave:16,roofTile:6}[kind],step=128/rows;
+  for(let i=0;i<rows;i++){
+   const y=i*step,base=225+Math.floor(next()*20);
+   ctx.fillStyle=tone(base);ctx.fillRect(0,y,128,step);
+   const grad=ctx.createLinearGradient(0,y,0,y+step);
+   grad.addColorStop(0,tone(140,.18));grad.addColorStop(.33,tone(255,.45));grad.addColorStop(1,tone(135,.12));
+   ctx.fillStyle=grad;ctx.fillRect(0,y,128,step);
+   ctx.fillStyle=tone(120,kind==='logs'?.32:.18);ctx.fillRect(0,y,128,kind==='logs'?1.2:.8);
+   if(kind==='weave'||kind==='twigs')for(let x=0;x<128;x+=5){ctx.fillStyle=tone(125,.12+next()*.1);ctx.fillRect(x+(i%2)*2,y,1.2,step)}
+   if(kind==='roofTile')for(let x=(i%2)*16-32;x<128;x+=32){ctx.fillStyle=tone(125,.22);ctx.fillRect(x,y,1.1,step)}
+   if(kind==='planks'||kind==='logs')for(let j=0;j<4;j++){
+    const x=next()*128,cy=y+step*(.2+next()*.65);
+    ctx.strokeStyle=tone(j%2?130:255,.13);ctx.lineWidth=.7;
+    ctx.beginPath();ctx.moveTo(x-25,cy);ctx.bezierCurveTo(x-4,cy-1,x+14,cy+1,x+42,cy);ctx.stroke();
+   }
   }
- }else if(kind==='grain'||kind==='weave'){
-  for(let i=0;i<92;i++){
-   const y=next()*96,x=next()*96;
-   ctx.strokeStyle=i%3===0?'#fff6e872':'#9a786232';ctx.lineWidth=.4+next()*1.6;
-   ctx.beginPath();ctx.moveTo(x-32,y);
-   ctx.bezierCurveTo(x-10,y-4*next(),x+16,y+5*next(),x+58,y-5*next());
-   ctx.stroke();
+ }else if(kind==='stone'||kind==='brick'||kind==='tile'){
+  const rows=kind==='brick'?5:kind==='tile'?4:4,step=128/rows;
+  ctx.fillStyle='#d8d8d8';ctx.fillRect(0,0,128,128);
+  for(let i=0;i<rows;i++){
+   const span=kind==='stone'?42:kind==='brick'?64:32;
+   for(let x=(i%2&&kind!=='tile'?-span/2:0);x<128;x+=span){
+    const gap=kind==='stone'?2.4:1.5,y=i*step;
+    ctx.fillStyle=tone(219+Math.floor(next()*30));
+    ctx.beginPath();ctx.roundRect(x+gap,y+gap,span-gap*2,step-gap*2,kind==='stone'?4:1);ctx.fill();
+    ctx.fillStyle=tone(255,.45);ctx.fillRect(x+gap+3,y+gap+2,span-gap*2-6,.8);
+   }
   }
-  for(let i=0;i<4;i++) {ctx.fillStyle='#89705a44';ctx.fillRect(0,i*24,96,1)}
- }else{
-  for(let i=0;i<220;i++){
-   ctx.fillStyle=i%5===0?'#ffffff58':'#797b681b';
-   ctx.beginPath();ctx.ellipse(next()*96,next()*96,1+next()*9,1+next()*5,next()*4,0,Math.PI*2);ctx.fill();
-  }
+ }else if(kind==='marble'){
+  for(let i=0;i<5;i++){const x=next()*128;ctx.strokeStyle=tone(130,.11);ctx.lineWidth=1+next();ctx.beginPath();ctx.moveTo(x-30,0);ctx.bezierCurveTo(x+20,35,x-25,90,x+35,128);ctx.stroke()}
  }
- const texture=new THREE.CanvasTexture(canvas);
- texture.colorSpace=THREE.SRGBColorSpace;
- return texture;
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
 }
 export function createBuildAssets(){
  const textures=new Map(),surfaces=new Map();
@@ -55,7 +72,7 @@ export function createBuildAssets(){
  wedge.setAttribute('position',new THREE.Float32BufferAttribute([
   -.5,0,-.5,.5,0,-.5,.5,1,-.5,
   -.5,0,.5,.5,1,.5,.5,0,.5,
- ],3));wedge.computeVertexNormals();
+ ],3));wedge.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,0,1,1,1,0],2));wedge.computeVertexNormals();
  const oppositeWedge=wedge.clone().scale(-1,1,1);
  // Roof geometry is shared across preset/user-built houses. Unit mesh, y=0 at eaves.
  function roofShape(kind){
@@ -76,9 +93,10 @@ export function createBuildAssets(){
  function surface(id,color){
   const key=makeKey(id,color);
   if(!surfaces.has(key)){
-   const entry=materials[id]??materials.pine;
-   if(!textures.has(entry.texture))textures.set(entry.texture,createTexture(entry.texture));
-   surfaces.set(key,new THREE.MeshStandardMaterial({color:color??entry.color,map:textures.get(entry.texture),roughness:.92,side:THREE.DoubleSide}));
+   const entry=islandSurfaces[id]??islandSurfaces.pine;
+   const kind=color?'smooth':entry.kind;
+   if(!textures.has(kind))textures.set(kind,createTexture(kind));
+   surfaces.set(key,new THREE.MeshStandardMaterial({color:color??entry.color,map:textures.get(kind),roughness:.96,metalness:0,side:THREE.DoubleSide}));
   }
   return surfaces.get(key);
  }
@@ -250,8 +268,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      }
     }
    }
-   across(2,'pine',edge,y+wallHeight-.075,cellSize+.033,.135,.179,0,trim);
-   if(wall.type!=='door')across(2,'pine',edge,y+.068,cellSize+.022,.092,.168,0,trim);
+   across(2,'pine',edge,y+wallHeight-.055,cellSize+.025,.10,.164,0,trim);
+   if(wall.type!=='door')across(2,'pine',edge,y+.048,cellSize+.018,.070,.154,0,trim);
   }
   for(const edge of rails)rail(edge,y);
   for(const stair of walks){
@@ -283,10 +301,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
    // Small eaves stay on the exterior edges; neighboring roof zones meet at their base edges.
    const exterior=(side)=>side.every(key=>!Object.hasOwn(level.cells,key));
-   const west=exterior(Array.from({length:d},(_,i)=>cellKey(x-1,z+i)))?.09:0;
-   const east=exterior(Array.from({length:d},(_,i)=>cellKey(x+w,z+i)))?.09:0;
-   const north=exterior(Array.from({length:w},(_,i)=>cellKey(x+i,z-1)))?.10:0;
-   const south=exterior(Array.from({length:w},(_,i)=>cellKey(x+i,z+d)))?.10:0;
+   const west=exterior(Array.from({length:d},(_,i)=>cellKey(x-1,z+i)))?.19:0;
+   const east=exterior(Array.from({length:d},(_,i)=>cellKey(x+w,z+i)))?.19:0;
+   const north=exterior(Array.from({length:w},(_,i)=>cellKey(x+i,z-1)))?.20:0;
+   const south=exterior(Array.from({length:w},(_,i)=>cellKey(x+i,z+d)))?.20:0;
    const ez=cz+(south-north)/2,ed=depth+north+south;
    if(spec.type==='flat'){
     block(4,spec.material,cx+(east-west)/2,top,ez,length+west+east,.16,ed,{color:spec.color});

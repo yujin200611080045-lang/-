@@ -1,21 +1,21 @@
 import {localPoint} from './island-orientation.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
-import {createBuildAssets,createHouse} from './build-geometry.mjs?v=8';
+import {createBuildAssets,createHouse} from './build-geometry.mjs?v=11';
 import {describePlan} from './build-plan.mjs?v=5';
 
 function createPreviewRenderer(canvas,preserveDrawingBuffer=false){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer});
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.02;
+ renderer.toneMappingExposure=1.07;
  const scene=new THREE.Scene();
- scene.background=new THREE.Color('#e3e7d6');
- const hemi=new THREE.HemisphereLight('#fff8e5','#a6a296',2.20);
- const sun=new THREE.DirectionalLight('#fff1dc',2.15);
- sun.position.set(-20,28,15);scene.add(hemi,sun);
- const camera=new THREE.PerspectiveCamera(43,1,.065,500);
+ scene.background=new THREE.Color('#b5dbe0');
+ const hemi=new THREE.HemisphereLight('#eef5e3','#a8a284',1.92);
+ const sun=new THREE.DirectionalLight('#fff3dc',2.03);
+ sun.position.set(-52,86,-22);scene.add(hemi,sun);
+ const camera=new THREE.PerspectiveCamera(39,1,.065,500);
  const assets=createBuildAssets();
  const outward=new THREE.Vector3(),right=new THREE.Vector3(),up=new THREE.Vector3();
- let house,focus,corners;
+ let house,focus,corners,view={floor:-1,roof:true,walls:true,cutaway:true};
  function usePlan(plan,description=describePlan(plan)){
   house?.dispose();
   house=createHouse(assets,plan,{description});
@@ -39,11 +39,18 @@ function createPreviewRenderer(canvas,preserveDrawingBuffer=false){
   const horizontal=vertical*camera.aspect;
   const fit=Math.max(3,...corners.map(point=>point.dot(outward)+Math.max(Math.abs(point.dot(right))/horizontal,Math.abs(point.dot(up))/vertical)));
   camera.position.copy(focus).addScaledVector(outward,fit*magnification);
-  camera.lookAt(focus);renderer.render(scene,camera);
+  camera.lookAt(focus);
+  const near=new Set();
+  if(view.floor>=0&&view.cutaway){
+   if(Math.abs(outward.x)>.12)near.add(outward.x>0?'east':'west');
+   if(Math.abs(outward.z)>.12)near.add(outward.z>0?'south':'north');
+  }
+  house.setView({...view,near,cut:near.size?'cut':'full'});
+  renderer.render(scene,camera);
  }
  return {
   usePlan,render,
-  setView(options){house.setView(options)},
+  setView(options){view={...view,...options}},
   dispose(){house?.dispose();assets.dispose();renderer.dispose();renderer.forceContextLoss()},
  };
 }

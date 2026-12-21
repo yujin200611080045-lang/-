@@ -2,9 +2,9 @@ import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=3';
 import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalog.mjs?v=1';
 import {items,planConstructionMaterials} from './harvest.mjs?v=13';
 import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=6';
-import {openBuildingEditor} from './build-editor.mjs?v=13';
+import {openBuildingEditor} from './build-editor.mjs?v=14';
 import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=8';
-import {renderBuildingThumbnails} from './build-preview.mjs?v=8';
+import {renderBuildingThumbnails} from './build-preview.mjs?v=9';
 import {areaText,floorArea} from './build-measure.mjs?v=5';
 
 import {placementReport,planConstruction} from './build-site.mjs?v=8';
