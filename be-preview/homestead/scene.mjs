@@ -199,7 +199,32 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
  }
 
   markHome('furniture-sync');furnishing.sync(furniture,buildings);markHome('furniture-sync-return');
-  let traceFrame=0,traceLast=0;
+  let traceFrame=0,traceLast=0,traceResourcesAt=-Infinity;
+  // Estimate unique visible/hidden scene allocations without reading pixels or GPU buffers.
+  // This is a lower-bound inventory, not process memory or exact GPU residency.
+  function traceResourceBytes(){
+   const textures=new Set(),geometries=new Set(),attributes=new Set(),materials=new Set();
+   let geometryBytes=0,textureBytes=0,unknownTextures=0,maxTextureSide=0;
+   function addAttribute(a){const data=a?.data?.array??a?.array;if(data&&!attributes.has(data)){attributes.add(data);geometryBytes+=data.byteLength??0}}
+   function addTexture(t){if(!t?.isTexture||textures.has(t))return;textures.add(t);
+    const images=Array.isArray(t.image)?t.image:[t.image];
+    let bytes=0,known=true;
+    for(const im of images){const w=im?.width??im?.videoWidth,h=im?.height??im?.videoHeight;if(!(w>0&&h>0)){known=false;continue}maxTextureSide=Math.max(maxTextureSide,w,h);
+     if(t.isCompressedTexture||t.isCompressedArrayTexture||t.isData3DTexture||t.isDataArrayTexture||t.isDepthTexture||t.isRenderTargetTexture){known=false;continue}
+     if(im.data?.byteLength)bytes+=im.data.byteLength;else if(t.type===THREE.UnsignedByteType)bytes+=w*h*4;else {known=false;continue}
+    }
+    if(!known)unknownTextures++;
+    textureBytes+=bytes*(t.generateMipmaps?4/3:1);
+   }
+   scene.traverse(o=>{
+    const g=o.geometry;if(g&&!geometries.has(g)){geometries.add(g);addAttribute(g.index);for(const a of Object.values(g.attributes??{}))addAttribute(a);for(const list of Object.values(g.morphAttributes??{}))for(const a of list)addAttribute(a)}
+    if(o.isInstancedMesh){addAttribute(o.instanceMatrix);addAttribute(o.instanceColor)}
+    addTexture(o.skeleton?.boneTexture);
+    for(const m of [].concat(o.material??[])){if(!m||materials.has(m))continue;materials.add(m);for(const v of Object.values(m))addTexture(v);for(const u of Object.values(m.uniforms??{}))addTexture(u?.value)}
+   });
+   addTexture(scene.background);addTexture(scene.environment);
+   return {sceneTextures:textures.size,sceneMaterials:materials.size,geometryMiB:geometryBytes/1048576,estimatedTextureMiB:textureBytes/1048576,unknownTextures,maxTextureSide};
+  }
   loop=createFrameLoop(render,()=>dirty||active?profile.activeFps:profile.idleFps);
   function resize(){
    const width=canvas.clientWidth,height=canvas.clientHeight;
@@ -277,6 +302,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
     if(traceSample)markHome('frame-submit',{frame:traceFrame,width:canvas.width,height:canvas.height});
     measure("renderSubmit",()=>renderer.render(scene,camera.camera));
     if(traceSample){traceLast=now;markHome('frame-done',{frame:traceFrame,ms:performance.now()-traceStart,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,programs:renderer.info.programs?.length??0})}
+    if(traceSample&&now-traceResourcesAt>=10000){traceResourcesAt=now;try{markHome('resource-estimate',traceResourceBytes())}catch{markHome('resource-estimate-error')}}
     traceFrame++;
     profiler?.record("cpuFrame",performance.now()-cpuStart);
     profiler?.endGPU();
