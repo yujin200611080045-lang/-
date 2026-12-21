@@ -36,3 +36,12 @@ test('custom door width and height persist and determine hinge geometry',()=>{
  assert.equal(openingDimensions(w,l.height).top,2.5);
  assert(Math.abs(doorHinge('h:1,0',l.height,w).span-1.296)<1e-8);
 });
+
+import {roomSpaceReport,boundaryRuns} from './build-spatial-audit.mjs';
+test('net clearance considers walls and columns rather than gross room area',()=>{
+ let p=applyOutline(newPlan(),0,points([0,0],[3,0],[3,3],[0,3]));
+ let slot=describePlan(p).levels[0];
+ assert(roomSpaceReport(slot,slot.rooms[0]).pair);assert(roomSpaceReport(slot,slot.rooms[0]).bed);
+ assert.equal(boundaryRuns(slot).length,4);assert(boundaryRuns(slot).every(r=>Math.abs(r.length-4.95)<1e-8));
+ p=applyOutline(newPlan(),0,points([0,0],[1,0],[1,1],[0,1]));p.levels[0].columns['0,0']='pine';slot=describePlan(p).levels[0];assert.equal(roomSpaceReport(slot,slot.rooms[0]).pair,null);
+});

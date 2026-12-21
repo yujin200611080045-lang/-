@@ -2,10 +2,11 @@ import {localPoint} from './island-orientation.mjs?v=3';
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit,openingDimensions} from './build-plan.mjs?v=7';
 import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls,wallRun} from './build-edit-model.mjs?v=9';
-import {mountBuildingPreview} from './build-preview.mjs?v=9';
+import {mountBuildingPreview} from './build-preview.mjs?v=10';
 import {areaText,floorArea,roomAreas,wallMeasure} from './build-measure.mjs?v=5';
 
-import {snapVertex,outlineCells,applyOutline,partitionRoom,layoutWarnings} from './build-outline.mjs?v=1';
+import {snapVertex,outlineCells,applyOutline,partitionRoom,layoutWarnings} from './build-outline.mjs?v=3';
+import {boundaryRuns} from './build-spatial-audit.mjs?v=1';
 
 const toolLabels={
  measure:'测量',outline:'绘制建筑轮廓',partition:'划分独立房间',room:'增补地板',wall:'画墙',door:'门',window:'窗',stairs:'楼梯',moveStairs:'移动楼梯',eraseStairs:'移除楼梯',
@@ -52,7 +53,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   (readOnly?'':'<button type="button" data-level-add>加楼层</button><button type="button" data-level-copy>复制楼层</button><button type="button" data-level-remove>删楼层</button>')+'</div>'+
   '<div class="beBuildRow">'+
   (readOnly?'':'<button type="button" data-undo>撤销</button><button type="button" data-redo>重做</button>')+
-  '<button type="button" data-layout-view>3D 预览</button></div>'+
+  '<button type="button" data-layout-view>3D 预览</button><label><input type="checkbox" data-show-dim checked>尺寸</label><label><input type="checkbox" data-show-space>双人净空</label></div>'+
   (readOnly?'':'<div class="beBuildRow beBuildToolInputs">'+
   '<span data-outline-opt hidden><button type="button" data-outline-close>闭合轮廓</button><button type="button" data-outline-undo>撤销顶点</button><button type="button" data-outline-clear>清空顶点</button></span>'+
   '<label data-label-opt>房间名称<input maxlength="30" data-room-label placeholder="可选"></label>'+
@@ -205,6 +206,25 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
    for(const p of vertices){const [x,z]=worldPoint(p.x,p.z);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,z,4,0,Math.PI*2);ctx.fill();ctx.stroke()}
    if(vertices.length>=4){try{const cells=outlineCells(vertices);ctx.fillStyle='#7ba38d40';for(const k of cells)ctx.fillRect(...cellBox(k))}catch{}}
   }
+  if(q('show-dim').checked){
+   ctx.save();ctx.strokeStyle='#65776b';ctx.fillStyle='#40554a';ctx.lineWidth=.9;ctx.font='10px system-ui';ctx.textAlign='center';
+   for(const run of boundaryRuns(slot)){
+    const [x,z]=run.first,[u,v]=run.last,offset=.28,key=run.axis==='h'?Math.floor((x+u)/2)+','+z:x+','+Math.floor((z+v)/2);
+    const sign=Object.hasOwn(slot.level.cells,key)?-1:1,dx=run.axis==='v'?offset*sign:0,dz=run.axis==='h'?offset*sign:0;
+    segment(x+dx,z+dz,u+dx,v+dz);segment(x,z,x+dx*1.25,z+dz*1.25);segment(u,v,u+dx*1.25,v+dz*1.25);
+    const [a,b]=worldPoint((x+u)/2+dx,(z+v)/2+dz);ctx.fillText(run.length.toFixed(2)+'m',a,b-4);
+   }ctx.restore();
+  }
+  if(q('show-space').checked){
+   ctx.save();ctx.strokeStyle='#527b6b';ctx.lineWidth=1.2;
+   for(const room of slot.rooms){
+    const p=audit.space.get(room.id)?.pair;if(!p)continue;
+    const [a,b]=worldPoint((p.x-p.width/2)/cellSize,(p.z-p.depth/2)/cellSize),w=p.width/cellSize*scale,d=p.depth/cellSize*scale;
+    ctx.fillStyle='#7ca99b45';ctx.fillRect(a,b,w,d);ctx.setLineDash([3,2]);ctx.strokeRect(a,b,w,d);ctx.setLineDash([]);
+    for(const side of [-1,1]){ctx.beginPath();ctx.arc(a+w/2+side*.34/cellSize*scale,b+d/2,.31/cellSize*scale,0,Math.PI*2);ctx.fillStyle='#e8efe4';ctx.fill();ctx.stroke();}
+    ctx.fillStyle='#40554a';ctx.font='9px system-ui';ctx.textAlign='center';ctx.fillText('双人',a+w/2,b+d+10);
+   }ctx.restore();
+  }
   if(measured){
    ctx.strokeStyle='#b37c42';ctx.lineWidth=4;segment(...measured.line);
   }
@@ -286,7 +306,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   q('plan-area').textContent='本层 '+areaText(floorArea(description.levels[levelIndex]))+' · '+description.levels[levelIndex].rooms.length+' 个空间';
   const warnings=q('layout-warnings');warnings.replaceChildren();
   for(const message of [...description.errors,...audit.warnings]){const line=document.createElement('div');line.textContent=message;warnings.append(line)}
-  if(!warnings.childElementCount)warnings.textContent='未发现布局问题（未计算家具占地）';
+  if(!warnings.childElementCount)warnings.textContent='未发现布局问题（净空为未摆家具的参考值）';
   setMessage(description.errors[0]??audit.warnings[0]??'');
   q('edit-place')?.toggleAttribute('disabled',!!description.errors.length||busy);
   draw();
@@ -445,6 +465,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   switch(key){
    case 'level':vertices=[];levelIndex=Number(q('level').value);deleteLevel=false;measured=null;refresh();break;
    case 'tool':vertices=[];tool=q('tool').value;measured=null;syncTool();draw();break;
+   case 'showDim':case 'showSpace':draw();break;
    case 'viewFloor':case 'viewRoof':case 'viewWalls':case 'viewCutaway':renderView();break;
    case 'height':case 'attic':case 'wall':case 'floor':case 'frame':case 'roof':case 'pitch':settings(key);break;
    case 'roofMat':settings('roof-mat');break;

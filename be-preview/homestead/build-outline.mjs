@@ -1,6 +1,7 @@
 
 import {cellSize,gridLimit,cellKey,cellPoint,cellEdges,edgeCells,floorWalls,refreshRoomRecords} from './build-plan.mjs?v=7';
 
+import {roomSpaceReport} from './build-spatial-audit.mjs?v=1';
 const has=(o,k)=>Object.hasOwn(o,k);
 const same=(a,b)=>a.x===b.x&&a.z===b.z;
 export const snapVertex=p=>({x:Math.max(-gridLimit,Math.min(gridLimit+1,Math.round(p.x))),z:Math.max(-gridLimit,Math.min(gridLimit+1,Math.round(p.z)))});
@@ -62,13 +63,13 @@ export function partitionRoom(plan,index,start,end,label=''){
  // longest open connection, avoiding replacing windows and existing walls.
  if(!access.some(e=>existing.get(e)?.type==='door')){
   const possible=[...new Set(access)].filter(e=>!existing.has(e));
-  if(possible.length){const e=possible[Math.floor(possible.length/2)];l.walls[e]={type:'door',material:'',frame:'',mode:'swing',hinge:'left',swing:'normal',opening:90}}
+  if(possible.length){const e=possible[Math.floor(possible.length/2)];l.walls[e]={type:'door',material:'',frame:'',mode:'swing',hinge:'left',swing:'normal',opening:90,width:1.4,openingHeight:2.5}}
  }
  if(label){for(const k of selected)delete l.rooms[k];l.rooms[[...selected][0]]=label.slice(0,30)}
  next.levels[index]=refreshRoomRecords(l);return next;
 }
 export function layoutWarnings(description){
- const graph=new Map(),seeds=[],unreachable=new Map(),warnings=[];
+ const graph=new Map(),seeds=[],unreachable=new Map(),warnings=[],space=new Map();
  const node=(i,k)=>i+'/'+k;
  const link=(a,b)=>{if(graph.has(a)&&graph.has(b)){graph.get(a).add(b);graph.get(b).add(a)}};
  for(const [i,slot] of description.levels.entries()){
@@ -92,9 +93,12 @@ export function layoutWarnings(description){
   for(const room of slot.rooms??[]){
    const label=(i+1)+'楼 '+(room.name||'未命名空间');
    if(room.cells.some(k=>bad.has(k)))warnings.push(label+'：没有从入口到达的路线');
-   if(room.area<8||Math.min(room.width,room.depth)<cellSize*1.5)warnings.push(label+'：空间较小，建议检查双人活动和家具通道');
+   const report=roomSpaceReport(slot,room);space.set(room.id,report);
+   if(!report.pair)warnings.push(label+'：未找到 1.5 × 1.5 米的双人活动净空');
+   else if(room.area<8||Math.min(room.width,room.depth)<cellSize*1.5)warnings.push(label+'：空间较小，建议检查家具通道');
+   if(/卧室|寝室|主卧|次卧/.test(room.name)&&!report.bed)warnings.push(label+'：未找到双人床及通行参考空间');
   }
   if(slot.level.height<2.5&&!slot.level.attic)warnings.push((i+1)+'楼：层高偏低');
  }
- return {warnings,unreachable};
+ return {warnings,unreachable,space};
 }
