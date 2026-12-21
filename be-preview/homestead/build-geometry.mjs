@@ -1,3 +1,4 @@
+import {markHome} from './startup-diagnostics.mjs?v=1';
 import {roomComponents,duskIntensity,lampSettings} from './light-budget.mjs?v=1';
 import {furnitureCatalog} from './furniture-catalog.mjs?v=8';
 import {resolvedPlacement} from './furniture-state.mjs?v=33';
@@ -428,7 +429,8 @@ export function createSiteBuildings(scene,world){
    }
    old?.house.dispose();
    const pose=building;
-   const house=createHouse(assets,building.plan,{terrain:world.terrain,pose});
+   markHome('house-create',{levels:building.plan.levels.length,cells:building.plan.levels.reduce((n,l)=>n+Object.keys(l.cells).length,0)});
+   const house=createHouse(assets,building.plan,{terrain:world.terrain,pose});markHome('house-done',{children:house.root.children.length});
    scene.add(house.root);
    house.root.visible=building.id!==movingId;
    const animating=building.id===animateId;

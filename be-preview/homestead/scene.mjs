@@ -1,4 +1,5 @@
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
+import {markHome} from './startup-diagnostics.mjs?v=1';
 import {releaseSceneResources} from './resource-cleanup.mjs?v=1';
 import {outdoorActivityPoints} from './outdoor-life.mjs?v=1';
 import {powerProfile,createCadence} from './power-policy.mjs?v=1';
@@ -34,13 +35,13 @@ import {createWorld} from './world.mjs?v=14';
 import {qualityProfiles} from './state.mjs?v=36';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=21';
+import {createSiteBuildings} from './build-geometry.mjs?v=22';
 import {coveredPlants} from './build-site.mjs?v=10';
 import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=12';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=8';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {createFurnitureView} from './furniture-view.mjs?v=16';
+import {createFurnitureView} from './furniture-view.mjs?v=18';
 import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=33';
 import {createAnimals} from './animals-view.mjs?v=6';
 import {createOutdoorView} from './outdoor-view.mjs?v=8';
@@ -52,11 +53,11 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
  const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
  let renderer;
  try{
-  renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance',alpha:false});
+  markHome('webgl-create');renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance',alpha:false});
  }catch{
   throw new Error('无法启用实时 3D，请确认浏览器支持 WebGL 后再试。');
  }
- renderer.toneMapping=THREE.ACESFilmicToneMapping;
+ markHome('webgl-ready');renderer.toneMapping=THREE.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.07;
  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  renderer.shadowMap.autoUpdate=false;
@@ -76,9 +77,9 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
  signal.addEventListener('abort',dispose,{once:true});
  try{
   if(options.experimental&&(state.buildings.length||Object.keys(state.objects??{}).length||outdoorOf(state).objects.length||outdoorOf(state).animals.length||Object.keys(outdoorOf(state).farm.plants??{}).length||furnitureOf(state).items.some(f=>f.placement)))throw Error('原创测试岛不可载入已有建设存档');
-  const world=createWorld(state,{experimental:options.experimental===true}),scene=new THREE.Scene();
+  markHome('world-create');const world=createWorld(state,{experimental:options.experimental===true}),scene=new THREE.Scene();
   const extent=world.terrain.extent??118,segments=world.terrain.segments??166;
-  const {mesh,elevations}=terrainGeometry(THREE,world.terrain,world.shade);
+  markHome('terrain-geometry',{segments});const {mesh,elevations}=terrainGeometry(THREE,world.terrain,world.shade);
   world.terrain.surfaceY=(x,z)=>{
    const ix=(x+extent)/(2*extent)*segments,iz=(z+extent)/(2*extent)*segments;
    const a=Math.floor(ix),b=Math.floor(iz);
@@ -114,7 +115,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   resources.push(()=>{landChunks.dispose();mesh.dispose();landMaterial.dispose();groundTexture.dispose()});
   let buildings=state.buildings,furniture=furnitureOf(state),furnitureBlocks=furnitureCollider(furniture,buildings);
   const coverFor=(houses,facilities)=>new Set([...coveredPlants(world,houses),...objectsInVolumes(world,facilities.flatMap(outdoorBoxes),{covered:true}).map(o=>o.id)]);
-  world.setCover(coverFor(buildings,outdoorOf(state).objects));
+  markHome('cover-build');world.setCover(coverFor(buildings,outdoorOf(state).objects));markHome('cover-done');
   const time={value:0};
   const water=createWater(world,elevations,time);resources.push(water.dispose);
   let shores=null;
@@ -126,12 +127,12 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    shores=createWaterside(world,covered);scene.add(shores.root);
   }
   rebuildShores(buildings,outdoorOf(state).objects);resources.push(()=>shores?.dispose());
-  const plants=options.externalNature?createNatureVegetation(world,time,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},message=>onStatus(message,true),{chunkSize:options.chunkSize,disableTrim:options.disableTrim}):createVegetation(world,time);resources.push(plants.dispose);
+  markHome('vegetation-create');const plants=options.externalNature?createNatureVegetation(world,time,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},message=>onStatus(message,true),{chunkSize:options.chunkSize,disableTrim:options.disableTrim}):createVegetation(world,time);resources.push(plants.dispose);
   const environment=createEnvironment(scene,state.seed,world.terrain.experimental===true);resources.push(environment.dispose);
   landChunks.root.visible=false;scene.add(landDisplay,landChunks.root,water.root,plants.root);
-  const built=createSiteBuildings(scene,world);resources.push(built.dispose);
-  built.sync(state.buildings);
-  const furnishing=createFurnitureView(scene,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(furnishing.dispose);
+  markHome('buildings-create');const built=createSiteBuildings(scene,world);resources.push(built.dispose);
+  built.sync(state.buildings);markHome('buildings-done');
+  markHome('furniture-view-create');const furnishing=createFurnitureView(scene,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(furnishing.dispose);
   const outdoor=createOutdoorView(scene,world,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(outdoor.dispose);
   let outside=outdoorOf(state).objects;
   outdoor.sync(outside);outdoor.farm(outdoorOf(state).farm);
@@ -141,7 +142,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   world.petBeds=furnishing.petBeds;
   world.homeEntrances=()=>buildings.map(house=>built.entry(house.id)).filter(Boolean);
   world.outdoorObstacles=boxes=>outside.some(row=>outdoorBoxes(row).some(b=>boxes.some(a=>intersectVolumes(a,b))));
-  const animals=createAnimals(scene,world);resources.push(animals.dispose);
+  markHome('animals-create');const animals=createAnimals(scene,world);resources.push(animals.dispose);
   animals.sync(outdoorOf(state));
   const wildlife=createWildlife(scene,world,()=>{dirty=true});resources.push(wildlife.dispose);
   const ambience=createAmbience(world,state.ambience,signal);resources.push(ambience.dispose);
@@ -168,7 +169,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
  let primaryKey='primary';
  const allActors=()=>[[primaryKey,character],...guests.entries()];
  const blocked=(key,x,z,feet,from=null)=>allActors().some(([k,a])=>{if(k===key)return false;const p=a.snapshot();if(!p.ready)return false;const q=p.activity?.phase==='active'&&p.activity?.spot?.mode!=='stand'?p.activity.spot:p.at;return q&&peerBlocksStep(q,{x,z,feet},pair.clearance(key,k),from)});
- const character=createCharacter3D(scene,world,()=>{dirty=true;resume()},{player:true,peerBlocked:(x,z,feet,from)=>blocked(primaryKey,x,z,feet,from)});
+ markHome('character-create');const character=createCharacter3D(scene,world,()=>{dirty=true;resume()},{player:true,peerBlocked:(x,z,feet,from)=>blocked(primaryKey,x,z,feet,from)});
  resources.push(()=>{endTrial();character.dispose();for(const actor of guests.values())actor.dispose();guests.clear();guestRequests.clear()});
  const playerBinding={snapshot:character.snapshot,dimensions:character.dimensions,drive:character.drive,endDrive:character.endDrive,begin:()=>{character.stopActivity(true);if(pair.includes(primaryKey))pair.cancel();options.onManualMove?.()}};if(options.playerControl)walk.bindActor(playerBinding);
  const actorFor=key=>key===primaryKey?character:guests.get(key);
@@ -197,7 +198,8 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    return actor.activity(id,name,{...details,spots:freeSpots(key,id,details)});
  }
 
-  furnishing.sync(furniture,buildings);
+  markHome('furniture-sync');furnishing.sync(furniture,buildings);markHome('furniture-sync-return');
+  let traceFrame=0,traceLast=0;
   loop=createFrameLoop(render,()=>dirty||active?profile.activeFps:profile.idleFps);
   function resize(){
    const width=canvas.clientWidth,height=canvas.clientHeight;
@@ -270,7 +272,12 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
     profiler?.begin(now);
     profiler?.record("cpuUpdate",performance.now()-cpuStart);
     profiler?.beginGPU();
+    const traceSample=traceFrame<3||now-traceLast>=3000;
+    const traceStart=traceSample?performance.now():0;
+    if(traceSample)markHome('frame-submit',{frame:traceFrame,width:canvas.width,height:canvas.height});
     measure("renderSubmit",()=>renderer.render(scene,camera.camera));
+    if(traceSample){traceLast=now;markHome('frame-done',{frame:traceFrame,ms:performance.now()-traceStart,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,programs:renderer.info.programs?.length??0})}
+    traceFrame++;
     profiler?.record("cpuFrame",performance.now()-cpuStart);
     profiler?.endGPU();
     if(profiler){for(const [k,v] of Object.entries({drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,width:canvas.width,height:canvas.height,dpr:currentRatio}))profiler.record(k,v)}
@@ -302,9 +309,11 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    stage.addEventListener(event,()=>{dirty=true;loop.wake()},{signal,passive:true});
   }
   canvas.addEventListener('webglcontextlost',event=>{
+   markHome('webgl-context-lost',{width:canvas.width,height:canvas.height});
    event.preventDefault();photoJournal.event('context-lost',{width:canvas.width,height:canvas.height});if(sample)sample.contextLost=true;lost=true;photoPressure=true;stop();onStatus('3D 画面已暂停，正在等待浏览器恢复。',true);
   },{signal});
   canvas.addEventListener('webglcontextrestored',()=>{
+   markHome('webgl-context-restored');
    lost=false;dirty=true;applyQuality(quality);renderer.shadowMap.needsUpdate=true;onStatus('');resume();
   },{signal});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){if(sample)sample.interrupted=true;walk.stop();stop()}else resume()},{signal});
@@ -672,7 +681,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
 
   };
  }catch(error){
-  dispose();
+  markHome('scene-error');dispose();
   throw error;
  }
 }

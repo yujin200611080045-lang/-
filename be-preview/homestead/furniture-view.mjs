@@ -1,3 +1,4 @@
+import {markHome} from './startup-diagnostics.mjs?v=1';
 import {fixtureLight,rankLights,lampSettings,lampColor} from './light-budget.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
@@ -73,11 +74,12 @@ export function createFurnitureView(scene,changed){
  function cached(id){
   if(packages.has(id))return packages.get(id);
   const record={asset:null,error:null,last:now()};
-  record.promise=loader.loadAsync(modelUrl(id)).then(gltf=>{
+  markHome('furniture-model-request',{pending:packages.size});record.promise=loader.loadAsync(modelUrl(id)).then(gltf=>{
+   markHome('furniture-model-loaded',{pending:packages.size});
    if(disposed){disposeTemplates(gltf.scene);return null}
    record.asset=gltf.scene;
    return record.asset;
-  }).catch(error=>{record.error=error;packages.delete(id);return null});
+  }).catch(error=>{markHome('furniture-model-error');record.error=error;packages.delete(id);return null});
   packages.set(id,record);return record;
  }
  function texture(name){
