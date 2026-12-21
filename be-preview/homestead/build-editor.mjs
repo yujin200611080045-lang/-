@@ -1,7 +1,7 @@
 import {localPoint} from './island-orientation.mjs?v=3';
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
-import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit} from './build-plan.mjs?v=5';
-import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls} from './build-edit-model.mjs?v=6';
+import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit} from './build-plan.mjs?v=6';
+import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls} from './build-edit-model.mjs?v=7';
 import {mountBuildingPreview} from './build-preview.mjs?v=8';
 import {areaText,floorArea,roomAreas,wallMeasure} from './build-measure.mjs?v=5';
 
@@ -261,7 +261,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   q('roof').value=level.roof.type;q('roof-mat').value=level.roof.material;
   q('pitch').value=level.roof.pitch;q('roof-color').value=level.roof.color;
   areas=description.levels.map(roomAreas);
-  q('plan-area').textContent='本层 '+areaText(floorArea(description.levels[levelIndex]));
+  q('plan-area').textContent='本层 '+areaText(floorArea(description.levels[levelIndex]))+' · '+description.levels[levelIndex].rooms.length+' 个空间';
   setMessage(description.errors[0]??'');
   q('edit-place')?.toggleAttribute('disabled',!!description.errors.length||busy);
   draw();
@@ -341,7 +341,8 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
     const near=Math.abs(axis==='h'?at.z-z:at.x-x)<.22;
     measured=near?wallMeasure(slot.walls,edge):null;
     const count=areas[levelIndex].get(key);
-    setMessage(measured?'墙长 '+measured.length.toFixed(2)+' m':count?'房间 '+areaText(count):'点墙面或室内测量');
+    const room=slot.rooms.find(row=>row.cells.includes(key));
+    setMessage(measured?'墙长 '+measured.length.toFixed(2)+' m':room?(room.name||'房间')+' '+room.area.toFixed(1)+' m² · 外接尺寸 '+room.width.toFixed(2)+' × '+room.depth.toFixed(2)+' m':count?'房间 '+areaText(count):'点墙面或室内测量');
    }else if(commit&&!pinch&&!readOnly){
     const value={label:q('room-label').value.trim().slice(0,30),direction:Number(q('direction').value),material:q('paint').value,roofType:q('zone').value,frame:q('local-frame').value,mode:q('door-mode').value,hinge:q('hinge').value,swing:q('swing').value,opening:Number(q('opening').value)};
     try{changed(changeGrid(plan,levelIndex,tool,a,coordinate(event),value))}
