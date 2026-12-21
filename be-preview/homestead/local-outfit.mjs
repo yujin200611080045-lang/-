@@ -1,3 +1,4 @@
+import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 
@@ -21,7 +22,7 @@ function release(mesh){
  mesh.removeFromParent();mesh.skeleton?.dispose();mesh.geometry.dispose();
  for(const m of [].concat(mesh.material??[])){for(const v of Object.values(m))if(v?.isTexture){v.dispose();v.source?.data?.close?.()}m.dispose()}
 }
-export async function fitLocalPig(file,avatar){
+async function fitLocalPigInternal(file,avatar){
  if(!file||file.size>16*1024*1024)throw Error('请选择已适配的本地小猪卫衣 GLB');
  const bytes=await file.arrayBuffer(),urls=new Set(),manager=new T.LoadingManager();
  manager.setURLModifier(url=>{if(!url.startsWith('blob:'))throw Error('服装禁止加载外部资源');urls.add(url);return url});
@@ -50,3 +51,5 @@ export async function fitLocalPig(file,avatar){
   return {mesh:sourceMesh,dispose(){if(removed)return;removed=true;unmask();release(sourceMesh)}};
  }catch(e){release(sourceMesh);throw e}
 }
+
+export function fitLocalPig(file,avatar){return modelDecodeQueue.run(()=>fitLocalPigInternal(file,avatar),{priority:5})}
