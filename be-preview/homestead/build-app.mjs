@@ -1,14 +1,14 @@
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=3';
 import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalog.mjs?v=1';
 import {items,planConstructionMaterials} from './harvest.mjs?v=13';
-import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=7';
-import {openBuildingEditor} from './build-editor.mjs?v=17';
+import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=8';
+import {openBuildingEditor} from './build-editor.mjs?v=18';
 import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=8';
-import {renderBuildingThumbnails} from './build-preview.mjs?v=10';
-import {areaText,floorArea} from './build-measure.mjs?v=5';
+import {renderBuildingThumbnails} from './build-preview.mjs?v=11';
+import {areaText,floorArea,metricFloorArea,metricAreaText} from './build-measure.mjs?v=6';
 
-import {placementReport,planConstruction} from './build-site.mjs?v=9';
-import {houseCenter} from './build-space.mjs?v=11';
+import {placementReport,planConstruction} from './build-site.mjs?v=10';
+import {houseCenter} from './build-space.mjs?v=12';
 import {normalizeAngle,poseAngle,rotateXZ} from './build-transform.mjs?v=1';
 
 const radians=Math.PI/180;
@@ -85,7 +85,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
     const thumb=document.createElement('canvas');thumb.width=320;thumb.height=192;thumb.hidden=true;thumb.setAttribute('aria-hidden','true');
     box.append(thumb);pictures.set(item.id,thumb);
     const rooms=item.plan.levels.reduce((n,level)=>n+Object.keys(level.rooms).length,0);
-    const area=areaText(item.layout.levels.reduce((n,slot)=>n+floorArea(slot),0));
+    const area=metricAreaText(item.layout.levels.reduce((n,slot)=>n+metricFloorArea(slot),0));
     const enough=hasMaterials(item.cost);
     const summary=line(enough?'材料齐全':'还缺材料','span');
     summary.dataset.ready=String(enough);

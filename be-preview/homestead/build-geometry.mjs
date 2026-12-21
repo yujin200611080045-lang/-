@@ -4,11 +4,12 @@ import {resolvedPlacement} from './furniture-state.mjs?v=31';
 import * as THREE from '../park-vendor/three.module.js';
 import {gothicParts} from './build-heritage-mesh.mjs?v=1';
 import {materials} from './build-materials.mjs?v=2';
-import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=7';
+import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=8';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=11';
+import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=12';
 
+import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=1';
 const trim='#92765b',cutWood='#d7bd97';
 const width=wallDepth;
 const half=cellSize/2;
@@ -111,14 +112,14 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
  const roomMaps=description.levels.map(slot=>roomComponents(slot.level.cells,slot.walls));
  const windowMaterial=new THREE.MeshBasicMaterial({color:"#ffc98b",transparent:true,opacity:.68,depthWrite:false});
- const center=houseCenter(description);
+ const center=houseCenter(description),metric=description.metric;
  function wallSide(edge){
-  const [x,z]=edgeCenter(edge);
+  const [x,z]=edgeCenter(edge,metric);
   return edge.startsWith('h:')?(z<center[1]?'north':'south'):(x<center[0]?'west':'east');
  }
  function makeOpening(edge,level,y,low,high,isDoor){
-  const hinge=doorHinge(edge,level.height,isDoor?level.walls[edge]:{}),span=isDoor?hinge.span:openingDimensions({...level.walls[edge],type:'window'},level.height).width-.10;
-  const [cx,cz]=edgeCenter(edge),h=edge.startsWith('h:');
+  const hinge=doorHinge(edge,level.height,isDoor?level.walls[edge]:{},metric),span=isDoor?hinge.span:openingDimensions({...level.walls[edge],type:'window'},level.height,edgeAt(metric,edge).length).width-.10;
+  const [cx,cz]=edgeCenter(edge,metric),h=edge.startsWith('h:');
   const anchor=new THREE.Group(),pivot=new THREE.Group();
   const bottom=y+low+.019,openingHeight=isDoor?hinge.height:high-low-.045;
   anchor.position.set(isDoor?hinge.x:cx-(h?span/2:0),bottom,isDoor?hinge.z:cz-(h?0:span/2));
@@ -182,19 +183,21 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  }
  function across(stage,mat,edge,y,w,h,d,shift=0,color,occluding=true){
   const [axis,x,z]=edgePoint(edge),isX=axis==='h';
-  block(stage,mat,x*cellSize+(isX?half+shift:0),y,z*cellSize+(isX?0:half+shift),
+  const p=edgeAt(metric,edge);
+  block(stage,mat,p.x+(isX?shift:0),y,p.z+(isX?0:shift),
    isX?w:d,h,isX?d:w,{color,occluding,side:occluding?wallSide(edge):''});
  }
  function rail(edge,y){
-  across(2,'pine',edge,y+.75,cellSize,.09,.09,0,trim,false);
-  for(const offset of [-.70,-.35,0,.35,.70])across(2,'pine',edge,y+.36,.065,.74,.065,offset,trim,false);
+  const length=edgeAt(metric,edge).length;
+  across(2,'pine',edge,y+.75,length,.09,.09,0,trim,false);
+  for(const offset of Array.from({length:Math.max(2,Math.ceil(length/.35))},(_,i)=>-length/2+.08+i*(length-.16)/(Math.max(2,Math.ceil(length/.35))-1)))across(2,'pine',edge,y+.36,.065,.74,.065,offset,trim,false);
  }
  for(const [index,slot] of description.levels.entries()){
   levelIndex=index;
   const {level,y,walls,holes,walks,roof,rails}=slot;
   const floorY=y;
   for(const [key,material] of Object.entries(level.cells)){
-   const [x,z]=cellPoint(key),cx=(x+.5)*cellSize,cz=(z+.5)*cellSize;
+   const [x,z]=cellPoint(key),{x:cx,z:cz,w,d}=rectAt(metric,x,z);
    if(index===0){
     let height=.38;
     if(terrain&&pose){
@@ -204,12 +207,12 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(terrain?.experimental&&pose?.foundation==='stilts'){
      block(0,'pine',cx,floorY-height/2-.09,cz,.31,height,.31);
      block(0,'fieldstone',cx,floorY-height+.06,cz,.47,.26,.47);
-    }else block(0,'fieldstone',cx,floorY-height/2-.09,cz,cellSize+.008,height,cellSize+.008);
+    }else block(0,'fieldstone',cx,floorY-height/2-.09,cz,w+.008,height,d+.008);
    }
-   if(!holes.has(key))block(1,material||level.floor,cx,floorY-.055,cz,cellSize+.016,.13,cellSize+.016);
+   if(!holes.has(key))block(1,material||level.floor,cx,floorY-.055,cz,w+.016,.13,d+.016);
   }
   for(const [key,material] of Object.entries(level.columns)){
-   const [x,z]=cellPoint(key),cx=(x+.5)*cellSize,cz=(z+.5)*cellSize;
+   const [x,z]=cellPoint(key),[cx,cz]=pointAt(metric,x+.5,z+.5);
    if(!index&&!Object.hasOwn(level.cells,key)){
     const [wx,wz]=worldPoint(pose??{x:0,z:0},cx,cz);
     const h=terrain&&pose?Math.max(.21,pose.y-terrain.sample(wx,wz).y+.1):.30;
@@ -220,19 +223,19 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   const wallHeight=level.height;
   for(const [edge,wall] of walls){
-   const mat=wall.material||level.wall,style=wall.frame||level.frame;
+   const mat=wall.material||level.wall,style=wall.frame||level.frame,wallLength=edgeAt(metric,edge).length;
    if(style==='timber'&&wall.type==='wall'){
-    for(const i of [-1,1])across(3,'pine',edge,y+wallHeight/2,.10,wallHeight,.19,i*.70,trim);
-    const [cx,cz]=edgeCenter(edge),h=edge.startsWith('h:'),height=wallHeight*.87,run=cellSize*.82;
+    for(const i of [-1,1])across(3,'pine',edge,y+wallHeight/2,.10,wallHeight,.19,i*(wallLength/2-.12),trim);
+    const [cx,cz]=edgeCenter(edge,metric),h=edge.startsWith('h:'),height=wallHeight*.87,run=wallLength*.82;
     block(3,'pine',cx,y+wallHeight/2,cz,Math.hypot(height,run),.095,.195,{rz:Math.atan2(height,run),ry:h?0:-Math.PI/2,color:trim,occluding:true,side:wallSide(edge)});
    }
-   if(wall.type==='wall')across(2,mat,edge,y+wallHeight/2,cellSize+.016,wallHeight,width);
+   if(wall.type==='wall')across(2,mat,edge,y+wallHeight/2,wallLength+.016,wallHeight,width);
    else{
     const door=wall.type==='door';
-    const dimensions=openingDimensions(wall,wallHeight),span=dimensions.width;
+    const dimensions=openingDimensions(wall,wallHeight,wallLength),span=dimensions.width;
     const openingLow=dimensions.low,openingHigh=dimensions.top;
     if(!ghost)makeOpening(edge,level,y,openingLow,openingHigh,door);
-    const remainder=(cellSize-span)/2;
+    const remainder=(wallLength-span)/2;
     for(const side of [-1,1]){
      across(2,mat,edge,y+wallHeight/2,remainder+.014,wallHeight,width,side*(span/2+remainder/2));
      across(3,'pine',edge,y+(openingHigh+openingLow)/2,style==='trim'?.11:.077,openingHigh-openingLow+.04,.182,side*(span/2-.038),trim);
@@ -245,7 +248,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      const outward=doorOutward(level,edge);
      if(outward){
       const [axis,gx,gz]=edgePoint(edge),isX=axis==='h';
-      const sx=gx*cellSize+(isX?half:0),sz=gz*cellSize+(isX?0:half);
+      const [sx,sz]=edgeCenter(edge,metric);
       const profile=terrain&&pose?entryProfile(terrain,pose,sx,sz,...outward):{depth:entryDepth,steps:entrySteps,tread:entryTread,height:-.33};
       const diff=terrain&&pose?Math.max(.08,pose.y-profile.height):.33;
       for(let step=0;step<profile.steps;step++){
@@ -267,16 +270,16 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      }
     }
    }
-   across(2,'pine',edge,y+wallHeight-.055,cellSize+.025,.10,.164,0,trim);
-   if(wall.type!=='door')across(2,'pine',edge,y+.048,cellSize+.018,.070,.154,0,trim);
+   across(2,'pine',edge,y+wallHeight-.055,wallLength+.025,.10,.164,0,trim);
+   if(wall.type!=='door')across(2,'pine',edge,y+.048,wallLength+.018,.070,.154,0,trim);
   }
   for(const edge of rails)rail(edge,y);
   for(const stair of walks){
-   const steps=stair.steps,run=stair.length*cellSize;
+   const steps=stair.steps,{x:sx,z:sz,run}=stairAt(metric,stair);
    const rise=(wallHeight+floorSlab)/steps;
    for(let n=0;n<steps;n++){
-    const distance=(n+.5)*run/steps-.5*cellSize;
-    const cx=(stair.x+.5)*cellSize+stair.dx*distance,cz=(stair.z+.5)*cellSize+stair.dz*distance;
+    const distance=(n+.5)*run/steps;
+    const cx=sx+stair.dx*distance,cz=sz+stair.dz*distance;
     const top=y+rise*(n+1);
     block(2,'pine',cx,top-.064,cz,stair.dx?run/steps+.016:treadWidth,.126,stair.dz?run/steps+.016:treadWidth);
     // Thin risers and side posts keep the stair readable in the cutaway.
@@ -286,7 +289,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   const top=y+wallHeight+floorSlab*.35;
   for(const {x,z,w,d,spec} of roofRectangles(roof)){
-   const x0=x*cellSize,z0=z*cellSize,length=w*cellSize,depth=d*cellSize;
+   const [x0,z0]=pointAt(metric,x,z),[x1,z1]=pointAt(metric,x+w,z+d),length=x1-x0,depth=z1-z0;
    const cx=x0+length/2,cz=z0+depth/2;
    if(spec.type==='terrace'){
     block(4,spec.material,cx,top,cz,length+.012,.105,depth+.012,{color:spec.color});
@@ -386,7 +389,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    if(!error)continue;
    const progress=Math.abs(error)<.004?target:current+error*(1-Math.exp(-dt*15));
    pivot.userData.progress=progress;
-   if(wall?.mode==='slide'){pivot.rotation.y=0;pivot.position.x=doorHinge(edge,plan.levels[levelIndex].height,wall).span*Math.min(1,Math.abs(progress)*2/Math.PI)}else pivot.rotation.y=progress;
+   if(wall?.mode==='slide'){pivot.rotation.y=0;pivot.position.x=doorHinge(edge,plan.levels[levelIndex].height,wall,metric).span*Math.min(1,Math.abs(progress)*2/Math.PI)}else pivot.rotation.y=progress;
    changed=true;
   }
   return changed;
@@ -499,7 +502,7 @@ export function createSiteBuildings(scene,world){
    if(wall.type!=='door')continue;
    const out=doorOutward(slot.level,edge);
    if(!out)continue;
-   const [x,z]=edgeCenter(edge),run=entryProfile(world.terrain,building,x,z,...out).depth+.35,[px,pz]=worldPoint(building,x+out[0]*run,z+out[1]*run);
+   const [x,z]=edgeCenter(edge,house.description.metric),run=entryProfile(world.terrain,building,x,z,...out).depth+.35,[px,pz]=worldPoint(building,x+out[0]*run,z+out[1]*run);
    const [tx,tz]=worldPoint(building,x,z);
    return {x:px,z:pz,yaw:Math.atan2(tx-px,pz-tz)};
   }
@@ -523,7 +526,7 @@ export function createSiteBuildings(scene,world){
    if(!row.interaction.on||furnitureCatalog[row.modelId]?.switch!=='lamp'||lampSettings(row.interaction).brightness<=0)continue;
    const p=resolvedPlacement(row,furniture.items),model=models.get(p?.buildingId);if(!model)continue;
    const index=model.building.plan.levels.findIndex(l=>l.id===p.levelId);if(index<0)continue;
-   const room=model.house.roomMaps[index].get(cellKey(Math.floor(p.x/cellSize),Math.floor(p.z/cellSize)));if(room!==undefined)lampRooms.add(p.buildingId+':'+index+':'+room);
+   const room=model.house.roomMaps[index].get(cellAt(model.house.description.metric,p.x,p.z));if(room!==undefined)lampRooms.add(p.buildingId+':'+index+':'+room);
   }
   let changed=false;
   for(const {building,house} of models.values())for(const {pane,edge,levelIndex} of house.openings.values()){

@@ -1,11 +1,12 @@
+import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {lampSettings} from './light-budget.mjs?v=1';
-import {cellPoint,cellSize} from './build-plan.mjs?v=7';
+import {cellPoint,cellSize} from './build-plan.mjs?v=8';
 import {localPoint} from './build-transform.mjs?v=1';
 import {items as resourceItems} from './harvest.mjs?v=12';
 import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=8';
-import {canUseFurniture} from './furniture-view.mjs?v=11';
+import {canUseFurniture} from './furniture-view.mjs?v=12';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
- resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=31';
+ resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=32';
 
 const rad=Math.PI/180;
 const round=value=>Math.round(value*10000)/10000;
@@ -33,7 +34,7 @@ function plane(ray,height){
 function defaultAnchor(house,slot){
  const cells=Object.keys(slot.level.cells).filter(key=>!slot.holes.has(key)&&!slot.level.decks[key]).map(cellPoint);
  if(!cells.length)return {x:0,z:0};
- const [a,b]=[0,1].map(axis=>cells.reduce((sum,cell)=>sum+cell[axis]+.5,0)*cellSize/cells.length);
+ const [a,b]=[0,1].map(axis=>cells.reduce((sum,cell)=>sum+axisAt(slot.metric,axis?'z':'x',cell[axis]+.5),0)/cells.length);
  return {x:a,z:b};
 }
 
@@ -120,7 +121,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    const y=ray.y+ray.dy*t;
    const x=ray.x+ray.dx*t,z=ray.z+ray.dz*t;
    const offset=horizontal?x-face.x:z-face.z;
-   if(Math.abs(offset)>cellSize/2+.05||y<slot.y-.10||y>slot.y+slot.level.height+.13)continue;
+   if(Math.abs(offset)>(face.length??cellSize)/2+.05||y<slot.y-.10||y>slot.y+slot.level.height+.13)continue;
    rays.push({face,t,offset,y});
   }
   const hit=rays.sort((a,b)=>a.t-b.t)[0];

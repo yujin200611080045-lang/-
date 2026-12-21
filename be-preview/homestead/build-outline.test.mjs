@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {newPlan,describePlan,readPlan,openingDimensions} from './build-plan.mjs?v=7';
+import {newPlan,describePlan,readPlan,openingDimensions} from './build-plan.mjs?v=8';
 import {outlineCells,applyOutline,partitionRoom,layoutWarnings} from './build-outline.mjs';
 const points=(...p)=>p.map(([x,z])=>({x,z}));
 test('L-shaped orthogonal footprint compiles exactly, diagonals rejected',()=>{
@@ -44,4 +44,17 @@ test('net clearance considers walls and columns rather than gross room area',()=
  assert(roomSpaceReport(slot,slot.rooms[0]).pair);assert(roomSpaceReport(slot,slot.rooms[0]).bed);
  assert.equal(boundaryRuns(slot).length,4);assert(boundaryRuns(slot).every(r=>Math.abs(r.length-4.95)<1e-8));
  p=applyOutline(newPlan(),0,points([0,0],[1,0],[1,1],[0,1]));p.levels[0].columns['0,0']='pine';slot=describePlan(p).levels[0];assert.equal(roomSpaceReport(slot,slot.rooms[0]).pair,null);
+});
+
+import {axisAt,axisIndex,edgeAt,cellAt} from './build-metric.mjs';
+import {houseBounds,blocksHouse} from './build-space.mjs';
+test('custom axis widths survive save and move collision boundaries',()=>{
+ let p=applyOutline(newPlan(),0,points([0,0],[3,0],[3,2],[0,2]));
+ p.metric={x:{0:2.4,1:1.1},z:{0:2.0}};
+ p=readPlan(p);const d=describePlan(p),room=d.levels[0].rooms[0];
+ assert(Math.abs(room.width-5.15)<1e-8);assert(Math.abs(room.depth-3.65)<1e-8);
+ assert.equal(cellAt(p.metric,2.6,1),'1,0');assert(Math.abs(axisIndex(p.metric,'x',axisAt(p.metric,'x',1.5))-1.5)<1e-8);
+ assert.equal(edgeAt(p.metric,'h:0,0').length,2.4);
+ assert(Math.abs(houseBounds(d).center[0]-2.575)<1e-8);
+ assert(blocksHouse(d,{x:0,y:0,z:0},5.15,1,0,1.7,()=>0));
 });

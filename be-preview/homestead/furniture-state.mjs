@@ -1,6 +1,7 @@
+import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {lampSettings} from './light-budget.mjs?v=1';
-import {cellKey,cellPoint,cellSize,describePlan,edgeCells,edgeKey,floorSlab,makeId,openingDimensions} from './build-plan.mjs?v=7';
-import {doorSpan,doorHinge,doorTarget,edgeCenter,halfCell,intersectVolumes,roofRectangles,wallDepth} from './build-space.mjs?v=11';
+import {cellKey,cellPoint,cellSize,describePlan,edgeCells,edgeKey,floorSlab,makeId,openingDimensions} from './build-plan.mjs?v=8';
+import {doorSpan,doorHinge,doorTarget,edgeCenter,halfCell,intersectVolumes,roofRectangles,wallDepth} from './build-space.mjs?v=12';
 import {localPoint,normalizeAngle,worldPoint} from './build-transform.mjs?v=1';
 import {spendMaterials} from './harvest.mjs?v=12';
 import {furnitureCatalog,furnitureMaterials} from './furniture-catalog.mjs?v=8';
@@ -9,8 +10,8 @@ const empty=()=>({version:1,items:[]});
 export const furnitureOf=state=>state.furniture??empty();
 const catalog=id=>furnitureCatalog[id];
 const scope=(a,b)=>a?.buildingId===b?.buildingId&&a?.levelId===b?.levelId;
-const inside=(slot,x,z)=>Object.hasOwn(slot.level.cells,cellKey(Math.floor(x/cellSize),Math.floor(z/cellSize)));
-const surface=(slot,x,z)=>inside(slot,x,z)&&!slot.holes.has(cellKey(Math.floor(x/cellSize),Math.floor(z/cellSize)));
+const inside=(slot,x,z)=>Object.hasOwn(slot.level.cells,cellAt(slot.metric,x,z));
+const surface=(slot,x,z)=>inside(slot,x,z)&&!slot.holes.has(cellAt(slot.metric,x,z));
 const round=value=>Math.round(value*10000)/10000;
 export const itemsFor=(furniture,id,levelId)=>furniture.items.filter(row=>row.placement?.buildingId===id&&(!levelId||row.placement.levelId===levelId));
 export const inWarehouse=(furniture,id)=>furniture.items.filter(row=>row.modelId===id&&!row.placement);
@@ -68,12 +69,12 @@ const pointCloud=(spec,p)=>{
 function collisionFeatures(slot,lower){
  const walls=[],access=[],columns=[];
  for(const [edge,wall] of slot.walls){
-  const [x,z]=edgeCenter(edge),h=edge.startsWith('h:');
-  walls.push({edge,...box(x,z,h?halfCell:wallDepth/2,h?wallDepth/2:halfCell,slot.y,slot.y+slot.level.height*2)});
+  const {x,z,h,length}=edgeAt(slot.metric,edge);
+  walls.push({edge,...box(x,z,h?length/2:wallDepth/2,h?wallDepth/2:length/2,slot.y,slot.y+slot.level.height*2)});
   if(wall.type==='door'){
-   const dim=openingDimensions(wall,slot.level.height),width=dim.width/2+.02,clearance=.65;
+   const dim=openingDimensions(wall,slot.level.height,length),width=dim.width/2+.02,clearance=.65;
    access.push(box(x,z,h?width:clearance,h?clearance:width,slot.y+.045,slot.y+dim.top));
-   const hinge=doorHinge(edge,slot.level.height,wall);
+   const hinge=doorHinge(edge,slot.level.height,wall,slot.metric);
    for(let i=0;i<=12;i++){
     const progress=doorTarget(wall)*i/12,slide=wall.mode==='slide';
     const pose={...hinge,angle:hinge.base+(slide?0:progress)};
@@ -83,18 +84,18 @@ function collisionFeatures(slot,lower){
   }
  }
  for(const key of slot.rails){
-  const [x,z]=edgeCenter(key),h=key.startsWith('h:');
-  walls.push({edge:key,...box(x,z,h?halfCell:.055,h?.055:halfCell,slot.y,slot.y+.8)});
+  const {x,z,h,length}=edgeAt(slot.metric,key);
+  walls.push({edge:key,...box(x,z,h?length/2:.055,h?.055:length/2,slot.y,slot.y+.8)});
  }
  for(const key of Object.keys(slot.level.columns)){
   const [x,z]=cellPoint(key);
-  columns.push(box((x+.5)*cellSize,(z+.5)*cellSize,.125,.125,slot.y,slot.y+slot.level.height-.17));
-  columns.push(box((x+.5)*cellSize,(z+.5)*cellSize,.17,.17,slot.y+slot.level.height-.17,slot.y+slot.level.height));
+  columns.push(box(...pointAt(slot.metric,x+.5,z+.5),.125,.125,slot.y,slot.y+slot.level.height-.17));
+  columns.push(box(...pointAt(slot.metric,x+.5,z+.5),.17,.17,slot.y+slot.level.height-.17,slot.y+slot.level.height));
  }
  const stairs=new Set([...slot.walks.flatMap(walk=>[walk.enter,...walk.cells]),...(lower?.walks??[]).map(walk=>walk.exit)]);
  for(const key of stairs){
   const [x,z]=cellPoint(key);
-  access.push(box((x+.5)*cellSize,(z+.5)*cellSize,halfCell-.03,halfCell-.03,slot.y+.045,slot.y+slot.level.height));
+  access.push(box(...pointAt(slot.metric,x+.5,z+.5),bay(slot.metric,'x',x)/2-.03,bay(slot.metric,'z',z)/2-.03,slot.y+.045,slot.y+slot.level.height));
  }
  return {walls,access,columns};
 }
@@ -112,20 +113,20 @@ export function wallFaces(slot,{windows=false}={}){
  const choices=[];
  for(const [edge,wall] of slot.walls){
   if(windows?wall.type!=='window':wall.type==='door')continue;
-  const [x,z]=edgeCenter(edge),h=edge.startsWith('h:');
+  const {x,z,h,length}=edgeAt(slot.metric,edge);
   edgeCells(edge).forEach((key,i)=>{
    if(!Object.hasOwn(slot.level.cells,key)||slot.holes.has(key))return;
    const side=i?-1:1;
    // The model's +Z faces into the room.
    const dx=h?0:-side,dz=h?-side:0,angle=Math.atan2(dx,dz);
-   choices.push({edge,side,x,z,dx,dz,angle});
+   choices.push({edge,side,x,z,dx,dz,angle,length});
   });
  }
  return choices;
 }
 export function wallPlacement(face,spec,slot,along,height){
  const h=face.edge.startsWith('h:');
- const margin=Math.max(0,halfCell-.035-spec.width/2);
+ const margin=Math.max(0,(face.length??cellSize)/2-.035-spec.width/2);
  const offset=Math.max(-margin,Math.min(margin,along));
  const depth=spec.depth/2+wallDepth/2+.006;
  const y=spec.placement==='window'?slot.y+.88:Math.max(slot.y+.24,Math.min(slot.y+slot.level.height-spec.height-.035,height));
@@ -138,7 +139,7 @@ export function snappedFloor(slot,spec,p){
   const d=(p.x-face.x)*face.dx+(p.z-face.z)*face.dz;
   const target=spec.depth/2+wallDepth/2+.02;
   return {face,along,delta:Math.abs(d-target),d};
- }).filter(item=>Math.abs(item.along)<halfCell+.02&&item.d>0&&item.delta<.32).sort((a,b)=>a.delta-b.delta)[0];
+ }).filter(item=>Math.abs(item.along)<(item.face.length??cellSize)/2+.02&&item.d>0&&item.delta<.32).sort((a,b)=>a.delta-b.delta)[0];
  if(!faces)return p;
  const {face}=faces,d=spec.depth/2+wallDepth/2+.012;
  return {...p,x:round((face.dx?face.x+face.dx*d:p.x)),z:round((face.dz?face.z+face.dz*d:p.z)),angle:normalizeAngle(face.angle)};
@@ -146,15 +147,15 @@ export function snappedFloor(slot,spec,p){
 export function ceilingHeight(layout,slot,spec,placement){
  const upstairs=layout.levels[layout.levels.indexOf(slot)+1];
  const heights=pointCloud(spec,placement).map(([x,z])=>{
-  const key=cellKey(Math.floor(x/cellSize),Math.floor(z/cellSize));
+  const key=cellAt(slot.metric,x,z);
   if(upstairs&&Object.hasOwn(upstairs.level.cells,key)&&!upstairs.holes.has(key))return upstairs.y-.12;
-  const rect=slot.furniture.roofRects.find(r=>x>=r.x*cellSize&&x<(r.x+r.w)*cellSize&&z>=r.z*cellSize&&z<(r.z+r.d)*cellSize);
+  const rect=slot.furniture.roofRects.find(r=>x>=axisAt(slot.metric,'x',r.x)&&x<axisAt(slot.metric,'x',r.x+r.w)&&z>=axisAt(slot.metric,'z',r.z)&&z<axisAt(slot.metric,'z',r.z+r.d));
   if(!rect)return null;
   const {type,pitch}=rect.spec,top=slot.y+slot.level.height+floorSlab*.35;
   if(type==='terrace')return top-.0525;
   if(type==='flat')return top-.1145;
-  const slope=pitch*Math.PI/180,run=x-rect.x*cellSize;
-  const rise=type==='gable'?Math.min(run,rect.w*cellSize-run):run;
+  const slope=pitch*Math.PI/180,run=x-axisAt(slot.metric,'x',rect.x);
+  const rise=type==='gable'?Math.min(run,axisAt(slot.metric,'x',rect.x+rect.w)-axisAt(slot.metric,'x',rect.x)-run):run;
   return top+rise*Math.tan(slope)-.0535/Math.cos(slope);
  });
  return heights.every(Number.isFinite)?Math.min(...heights):null;
@@ -180,7 +181,7 @@ export function placementError(row,building,rows){
  }else if(kind==='wall'||kind==='window'){
   const available=wallFaces(slot,{windows:kind==='window'}).find(face=>face.edge===candidate.edge&&face.side===candidate.side);
   if(!available||kind==='wall'&&slot.walls.get(candidate.edge)?.type==='window')return '请选择可用的墙面或窗户';
-  if(spec.width>cellSize-.064)return '该悬挂物超出墙面';
+  if(spec.width>available.length-.064)return '该悬挂物超出墙面';
   const horizontal=available.edge.startsWith('h:');
   const anchored=wallPlacement(available,spec,slot,horizontal?local.x-available.x:local.z-available.z,local.y);
   if(Math.hypot(anchored.x-local.x,anchored.z-local.z,anchored.y-local.y)>.025||
@@ -276,10 +277,10 @@ function roomCells(slot){
  return rooms.sort((a,b)=>b.length-a.length);
 }
 function fitRoom(furniture,house,slot,scheme,coordinates,available){
- const [lx,lz]=[0,1].map(i=>Math.min(...coordinates.map(point=>point[i]))*cellSize);
- const [hx,hz]=[0,1].map(i=>(Math.max(...coordinates.map(point=>point[i]))+1)*cellSize);
+ const [lx,lz]=[0,1].map(i=>axisAt(slot.metric,i?'z':'x',Math.min(...coordinates.map(point=>point[i]))));
+ const [hx,hz]=[0,1].map(i=>axisAt(slot.metric,i?'z':'x',Math.max(...coordinates.map(point=>point[i]))+1));
  const selected=[],room=new Set(coordinates.map(([x,z])=>cellKey(x,z)));
- const points=coordinates.flatMap(([x,z])=>[.19,.5,.81].flatMap(u=>[.19,.5,.81].map(v=>[(x+u)*cellSize,(z+v)*cellSize])));
+ const points=coordinates.flatMap(([x,z])=>[.19,.5,.81].flatMap(u=>[.19,.5,.81].map(v=>pointAt(slot.metric,x+u,z+v))));
  let rows=furniture.items;
  for(const [index,[modelId,u,v,angle,hostIndex]] of scheme.items.entries()){
   const spec=catalog(modelId),row=available[index];
@@ -290,7 +291,7 @@ function fitRoom(furniture,house,slot,scheme,coordinates,available){
   let match;
   for(const [px,pz] of options){
    const candidate={...row,placement:{...basis,x:round(px),z:round(pz),...(host?{parentId:host.id}:{})}};
-   if(!host&&!pointCloud(spec,candidate.placement).every(([x,z])=>room.has(cellKey(Math.floor(x/cellSize),Math.floor(z/cellSize)))))continue;
+   if(!host&&!pointCloud(spec,candidate.placement).every(([x,z])=>room.has(cellAt(slot.metric,x,z))))continue;
    if(!placementError(candidate,house,rows)){match=candidate;break}
   }
   if(!match)return null;

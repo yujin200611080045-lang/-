@@ -1,21 +1,22 @@
 import {materialFor,materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
 import {poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
+import {cleanMetric,bay,axisAt,rectAt,edgeAt,pointAt,stairAt,cellAt} from './build-metric.mjs?v=1';
 export const cellSize=1.65;
 export const editorLevelLimit=5;
 export const gridLimit=18;
 export const floorSlab=.16;
 const clampOpening=(v,a,b)=>Math.min(b,Math.max(a,v));
-export function openingDimensions(wall={},height=2.7){
+export function openingDimensions(wall={},height=2.7,span=cellSize){
  const door=wall.type==='door';
- const width=Number.isFinite(wall.width)?clampOpening(wall.width,door?.80:.45,cellSize-.20):door?1.28:.93;
+ const width=Math.min(span-.20,Number.isFinite(wall.width)?clampOpening(wall.width,door?.80:.45,3.8):door?1.28:.93);
  const low=door?0:Math.min(.76,height*.38);
  const top=door?Math.min(Number.isFinite(wall.openingHeight)?clampOpening(wall.openingHeight,1.85,2.8):2.25,height-.18):Math.min(low+(Number.isFinite(wall.openingHeight)?clampOpening(wall.openingHeight,.45,1.45):.86),height-.18);
  return {width,low,top,height:Math.max(0,top-low)};
 }
 export function openingSizeFields(wall){
  if(!['door','window'].includes(wall?.type))return {};
- return {...(Number.isFinite(wall.width)?{width:Math.round(clampOpening(wall.width,wall.type==='door'?.8:.45,cellSize-.20)*100)/100}:{}),...(Number.isFinite(wall.openingHeight)?{openingHeight:Math.round(clampOpening(wall.openingHeight,wall.type==='door'?1.85:.45,wall.type==='door'?2.8:1.45)*100)/100}:{})};
+ return {...(Number.isFinite(wall.width)?{width:Math.round(clampOpening(wall.width,wall.type==='door'?.8:.45,3.8)*100)/100}:{}),...(Number.isFinite(wall.openingHeight)?{openingHeight:Math.round(clampOpening(wall.openingHeight,wall.type==='door'?1.85:.45,wall.type==='door'?2.8:1.45)*100)/100}:{})};
 }
 export const directions=[[1,0],[0,1],[-1,0],[0,-1]];
 const rounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,Math.round(value*10)/10)):fallback;
@@ -98,7 +99,7 @@ export function readPlan(raw){
   level.roomRecords=rawRecords.slice(0,1500).filter(r=>typeof r?.id==='string'&&r.id.length<=180&&Array.isArray(r.cells)).map(r=>({id:r.id,name:text(r.name,30),cells:[...new Set(r.cells.filter(k=>typeof k==='string'&&keyPattern.test(k)))].slice(0,1400)}));
   return refreshRoomRecords(level);
  });
- return {id:text(raw.id,100),name:text(raw.name,60)||'未命名图纸',levels};
+ const metric=cleanMetric(raw.metric);return {id:text(raw.id,100),name:text(raw.name,60)||'未命名图纸',metric,levels};
 }
 function placed(raw){
  const plan=readPlan(raw?.plan);
@@ -136,7 +137,7 @@ export function floorWalls(level){
 // Stable room identities are metadata over the legacy geometry. A split retains
 // the identity only on the largest overlapping component; a merge retains one.
 // Other components receive new IDs, never aliases of a deleted room.
-export function reconcileRooms(level,holes=new Set(Object.keys(level.holes||{}))){
+export function reconcileRooms(level,holes=new Set(Object.keys(level.holes||{})),metric){
  const walls=floorWalls(level),pending=new Set(Object.keys(level.cells).filter(k=>!holes.has(k)&&!level.decks[k])),parts=[];
  while(pending.size){
   const first=pending.values().next().value,queue=[first];pending.delete(first);
@@ -158,9 +159,9 @@ export function reconcileRooms(level,holes=new Set(Object.keys(level.holes||{}))
   const old=assigned.get(i),label=cells.map(k=>level.rooms?.[k]).find(Boolean);
   const points=cells.map(cellPoint);
   return {id:old?.id||level.id+':room:'+cells[0],name:label||old?.name||'',cells,
-   area:Math.round(cells.length*cellSize*cellSize*100)/100,
-   width:(Math.max(...points.map(p=>p[0]))-Math.min(...points.map(p=>p[0]))+1)*cellSize,
-   depth:(Math.max(...points.map(p=>p[1]))-Math.min(...points.map(p=>p[1]))+1)*cellSize};
+   area:Math.round(points.reduce((sum,[x,z])=>sum+bay(metric,'x',x)*bay(metric,'z',z),0)*100)/100,
+   width:axisAt(metric,'x',Math.max(...points.map(p=>p[0]))+1)-axisAt(metric,'x',Math.min(...points.map(p=>p[0]))),
+   depth:axisAt(metric,'z',Math.max(...points.map(p=>p[1]))+1)-axisAt(metric,'z',Math.min(...points.map(p=>p[1])))};
  });
 }
 export function refreshRoomRecords(level){
@@ -180,10 +181,10 @@ export function floorStair(stair,height){
  return {...stair,dx,dz,cells,enter,exit,length,steps};
 }
 export function describePlan(plan){
- let y=0;
+ let y=0;const metric=cleanMetric(plan.metric);
  const levels=plan.levels.map(level=>{
   const walks=level.stairs.map(stair=>floorStair(stair,level.height+floorSlab));
-  const entry={level,y,walls:floorWalls(level),holes:new Set(Object.keys(level.holes)),walks,roof:new Map(),rails:new Set()};
+  const entry={level,y,metric,walls:floorWalls(level),holes:new Set(Object.keys(level.holes)),walks,roof:new Map(),rails:new Set()};
   y+=level.height+floorSlab;
   return entry;
  });
@@ -221,6 +222,7 @@ export function describePlan(plan){
    upperLandings.add(walk.exit);
    for(const key of walk.cells){
     ensure(Object.hasOwn(level.cells,key)&&Object.hasOwn(upstairs.level.cells,key),name+'楼梯范围需要上下两层轮廓');
+    ensure(stairAt(metric,walk).run>=walk.steps*.20,name+'楼梯进深不足');
     ensure(!holes.has(key)&&!level.columns[key]&&!upstairs.level.columns[key]&&!occupiedStairs.has(key),name+'楼梯与楼板开口、立柱或其他楼梯冲突');
     occupiedStairs.add(key);upstairs.holes.add(key);
    }
@@ -241,7 +243,7 @@ export function describePlan(plan){
   for(const [edge,wall] of walls){
    const links=edgeCells(edge);
    ensure(links.some(key=>Object.hasOwn(level.cells,key)),name+'有脱离楼层的墙体');
-   if(wall.type!=='wall')ensure(links.some(key=>Object.hasOwn(level.cells,key)&&!holes.has(key)),name+'有脱离地板的门窗');
+   if(wall.type!=='wall'){ensure(links.some(key=>Object.hasOwn(level.cells,key)&&!holes.has(key)),name+'有脱离地板的门窗');ensure(edgeAt(metric,edge).length>=(wall.type==='door'?1:.65),name+'门窗所在墙段过窄');}
   }
   if(i===0)ensure([...walls].some(([edge,wall])=>wall.type==='door'&&edgeCells(edge).filter(key=>Object.hasOwn(level.cells,key)&&!level.decks[key]).length===1),'一楼需要至少一扇入口门');
   for(const key of Object.keys(level.cells)){
@@ -258,8 +260,8 @@ export function describePlan(plan){
    }
   }
  }
- for(const slot of levels)slot.rooms=reconcileRooms(slot.level,slot.holes);
- return {levels,occupied,errors:[...errors]};
+ for(const slot of levels)slot.rooms=reconcileRooms(slot.level,slot.holes,metric);
+ return {levels,occupied,metric,errors:[...errors]};
 }
 function roofArea(roof){
  return roof.type==='flat'||roof.type==='terrace'?1:1/Math.cos(roof.pitch*Math.PI/180);
@@ -269,26 +271,26 @@ export function billParts(plan,description=describePlan(plan)){
  const part=(key,signature,stock,amount)=>result.set(key,{signature,stock,amount});
  const use=(key,signature,id,type,amount)=>part(key,signature+'|'+id,materials[id].stock,materials[id].rates[type]*amount);
  for(const [index,slot] of description.levels.entries()){
-  const {level,holes,roof,rails,walls,walks}=slot;
+  const {level,holes,roof,rails,walls,walks,metric}=slot;
   const tag=level.id+':';
   for(const [key,selected] of Object.entries(level.cells)){
    if(holes.has(key))continue;
    if(index===0){
-    part(tag+'base:'+key,'base','stone',.21);
+    const [x,z]=cellPoint(key),ratio=bay(metric,'x',x)*bay(metric,'z',z)/(cellSize**2);part(tag+'base:'+key,ratio.toFixed(6),'stone',.21*ratio);
    }
    const mat=selected||level.floor;
-   use(tag+'floor:'+key,'slab',mat,'floor',cellSize*cellSize*.52);
+   const [x,z]=cellPoint(key),area=bay(metric,'x',x)*bay(metric,'z',z);use(tag+'floor:'+key,'slab:'+area.toFixed(6),mat,'floor',area*.52);
   }
   for(const [edge,wall] of walls){
    const mat=wall.material||level.wall,height=level.height;
-   const custom=wall.type!=='wall'&&(Number.isFinite(wall.width)||Number.isFinite(wall.openingHeight)),dim=openingDimensions(wall,height);
-   const coverage=custom?Math.max(.1,1-dim.width*dim.height/(cellSize*height)):wall.type==='door'?.62:wall.type==='window'?.78:1;
-   use(tag+'wall:'+edge,[height,wall.type,...(custom?[dim.width,dim.height]:[])].join('/'),mat,'wall',cellSize*height*coverage);
+   const custom=wall.type!=='wall'&&(Number.isFinite(wall.width)||Number.isFinite(wall.openingHeight)),span=edgeAt(metric,edge).length,dim=openingDimensions(wall,height,span);
+   const coverage=custom?Math.max(.1,1-dim.width*dim.height/(span*height)):wall.type==='door'?.62:wall.type==='window'?.78:1;
+   use(tag+'wall:'+edge,[height,wall.type,span,...(custom?[dim.width,dim.height]:[])].join('/'),mat,'wall',span*height*coverage);
    if(wall.type!=='wall')part(tag+'frame:'+edge,wall.type+'|'+(wall.frame||level.frame)+(custom?'|'+dim.width+'|'+dim.height:''),'plank',(wall.type==='door'?1.1:.72)*(custom?(dim.width+dim.height)/(wall.type==='door'?3.53:1.79):1));
   }
   for(const [key,mat] of Object.entries(level.columns))use(tag+'column:'+key,String(level.height),mat,'column',level.height);
-  for(const [key,spec] of roof)use(tag+'roof:'+key,[spec.type,spec.pitch,spec.color].join('/'),spec.material,'roof',cellSize*cellSize*roofArea(spec)*.50);
-  for(const edge of rails)part(tag+'rail:'+edge,'guard','branch',.74);
+  for(const [key,spec] of roof){const [x,z]=cellPoint(key),area=bay(metric,'x',x)*bay(metric,'z',z);use(tag+'roof:'+key,[spec.type,spec.pitch,spec.color,area].join('/'),spec.material,'roof',area*roofArea(spec)*.50);}
+  for(const edge of rails){const span=edgeAt(metric,edge).length;part(tag+'rail:'+edge,'guard:'+span,'branch',.74*span/cellSize);}
   for(const stair of walks)part(tag+'stair:'+cellKey(stair.x,stair.z),[stair.dir,stair.steps,level.height].join('/'),'plank',stair.steps*.44);
  }
  return result;
@@ -308,7 +310,7 @@ export function rotatePoint(x,z,turn){
 export function footprint(description,pose){
  const map=new Map();
  for(const key of description.occupied){
-  const [cx,cz]=cellPoint(key),[x,z]=worldPoint(pose,(cx+.5)*cellSize,(cz+.5)*cellSize);
+  const [cx,cz]=cellPoint(key),[x,z]=worldPoint(pose,...pointAt(description.metric,cx+.5,cz+.5));
   map.set(key,{x,z,key:cellKey(Math.floor(x/cellSize+1e-6),Math.floor(z/cellSize+1e-6))});
  }
  return map;

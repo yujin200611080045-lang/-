@@ -1,6 +1,7 @@
-import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab,openingDimensions} from './build-plan.mjs?v=7';
+import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab,openingDimensions} from './build-plan.mjs?v=8';
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
+import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt,stairAt} from './build-metric.mjs?v=1';
 export function roofRectangles(entries){
  const remaining=new Map(entries),rects=[];
  const code=roof=>[roof.type,roof.material,roof.color,roof.pitch].join('|');
@@ -36,10 +37,7 @@ export const plantFootprint={
  grass:[.69,1],fern:[1.44,.70],moss:[1,.25],flower:[.64,.75],mushroom:[.59,.64],
  shrub:[1.38,1.6],tree:[3.9,10.5],stone:[1.43,1.4],stump:[.84,.70],log:[1.75,.80],fallen:[4.8,2.3],
 };
-export function edgeCenter(edge){
- const [axis,x,z]=edgePoint(edge);
- return [x*cellSize+(axis==='h'?halfCell:0),z*cellSize+(axis==='v'?halfCell:0)];
-}
+export function edgeCenter(edge,metric){const p=edgeAt(metric,edge);return [p.x,p.z]}
 export function doorOutward(level,edge){
  const [axis]=edgePoint(edge);
  const present=edgeCells(edge).map(key=>Object.hasOwn(level.cells,key));
@@ -48,14 +46,14 @@ export function doorOutward(level,edge){
  return axis==='h'?[0,sign]:[sign,0];
 }
 const entryCache=new WeakMap();
-export function entryStepsOf(level,walls){
+export function entryStepsOf(level,walls,metric){
  const known=entryCache.get(walls);
  if(known)return known;
  const entries=[];
  for(const [edge,wall] of walls){
   if(wall.type!=='door')continue;
   const outward=doorOutward(level,edge);
-  if(outward)entries.push({edge,outward,center:edgeCenter(edge)});
+  if(outward)entries.push({edge,outward,center:edgeCenter(edge,metric)});
  }
  entryCache.set(walls,entries);
  return entries;
@@ -65,20 +63,20 @@ function rectangle(x,z,hw,hd,bottom,top){
 }
 export function localVolumes(description,pose,terrain){
  const boxes=[];
- for(const [index,{level,y,walls,holes,rails}] of description.levels.entries()){
+ for(const [index,{level,y,walls,holes,rails,metric}] of description.levels.entries()){
   for(const key of Object.keys(level.cells)){
-   const [i,j]=cellPoint(key),x=(i+.5)*cellSize,z=(j+.5)*cellSize;
-   if(!holes.has(key))boxes.push(rectangle(x,z,halfCell+.012,halfCell+.012,index?y-.12:-Infinity,y+level.height));
+   const [i,j]=cellPoint(key),{x,z,w,d}=rectAt(metric,i,j);
+   if(!holes.has(key))boxes.push(rectangle(x,z,w/2+.012,d/2+.012,index?y-.12:-Infinity,y+level.height));
   }
   for(const key of Object.keys(level.columns)){
    const [i,j]=cellPoint(key);
-   boxes.push(rectangle((i+.5)*cellSize,(j+.5)*cellSize,.255,.255,index?y:-Infinity,y+level.height));
+   boxes.push(rectangle(...pointAt(metric,i+.5,j+.5),.255,.255,index?y:-Infinity,y+level.height));
   }
   for(const edge of new Set([...walls.keys(),...rails])){
-   const [x,z]=edgeCenter(edge),h=edge.startsWith('h:');
-   boxes.push(rectangle(x,z,h?halfCell+.02:.105,h?.105:halfCell+.02,index?y:-Infinity,y+level.height));
+   const {x,z,h,length}=edgeAt(metric,edge);
+   boxes.push(rectangle(x,z,h?length/2+.02:.105,h?.105:length/2+.02,index?y:-Infinity,y+level.height));
   }
-  if(index===0)for(const {center:[x,z],outward:[dx,dz]} of entryStepsOf(level,walls)){
+  if(index===0)for(const {center:[x,z],outward:[dx,dz]} of entryStepsOf(level,walls,metric)){
    const depth=pose&&terrain?entryProfile(terrain,pose,x,z,dx,dz).depth:entryDepth;
    boxes.push(rectangle(x+dx*depth/2,z+dz*depth/2,dx?depth/2:entryWidth/2,dz?depth/2:entryWidth/2,-Infinity,.01));
   }
@@ -141,23 +139,23 @@ export function houseBounds(description){
   const values=points.map(point=>point[axis]);
   return [Math.min(...values),Math.max(...values)+1];
  });
- return {center:ranges.map(([lo,hi])=>(lo+hi)*halfCell),radius:Math.hypot(...ranges.map(([lo,hi])=>(hi-lo)*halfCell))};
+ const metric=description.metric,world=ranges.map(([lo,hi],i)=>[axisAt(metric,i?'z':'x',lo),axisAt(metric,i?'z':'x',hi)]);return {center:world.map(([lo,hi])=>(lo+hi)/2),radius:Math.hypot(...world.map(([lo,hi])=>(hi-lo)/2))};
 }
 export const houseCenter=description=>houseBounds(description).center;
 
 
-function hingePosition(edge,span=doorSpan){
- const [x,z]=edgeCenter(edge);
+function hingePosition(edge,span=doorSpan,metric){
+ const [x,z]=edgeCenter(edge,metric);
  const along=edge.startsWith('h:');
  return [x-(along?span/2-.052:0),z-(along?0:span/2-.052)];
 }
-export function doorHinge(edge,height,wall={}){
- const size=openingDimensions({...wall,type:'door'},height),[x,z]=hingePosition(edge,size.width),horizontal=edge.startsWith('h:');
+export function doorHinge(edge,height,wall={},metric){
+ const size=openingDimensions({...wall,type:'door'},height,edgeAt(metric,edge).length),[x,z]=hingePosition(edge,size.width,metric),horizontal=edge.startsWith('h:');
  const reverse=wall.hinge==='right',span=size.width-.104;
  return {x:x+(reverse&&horizontal?span:0),z:z+(reverse&&!horizontal?span:0),base:(horizontal?0:-Math.PI/2)+(reverse?Math.PI:0),span,height:size.top-.066};
 }
-export function blocksDoor(edge,height,angle,x,z,radius,wall={}){
- const hinge=doorHinge(edge,height,wall);
+export function blocksDoor(edge,height,angle,x,z,radius,wall={},metric){
+ const hinge=doorHinge(edge,height,wall,metric);
  const sliding=wall.mode==='slide';
  const [u,rawAcross]=localPoint({...hinge,angle:hinge.base+(sliding?0:angle)},x,z);
  const across=rawAcross-(sliding?.105:0);
@@ -167,9 +165,8 @@ export function blocksDoor(edge,height,angle,x,z,radius,wall={}){
 export const doorOpenAngle=-Math.PI/2;
 export const doorTarget=wall=>(wall?.swing==='reverse'?1:-1)*(wall?.mode!=='slide'&&wall?.opening===180?Math.PI:Math.PI/2);
 export function stairSurface(slot,stair,x,z){
- const sx=(stair.x+.5-stair.dx*.5)*cellSize,sz=(stair.z+.5-stair.dz*.5)*cellSize;
+ const {x:sx,z:sz,run}=stairAt(slot.metric,stair);
  const dx=x-sx,dz=z-sz,along=dx*stair.dx+dz*stair.dz,across=Math.abs(dx*stair.dz-dz*stair.dx);
- const run=stair.length*cellSize;
  if(along<0||along>=run||across>treadWidth/2)return null;
  return slot.y+(slot.level.height+floorSlab)*Math.min(1,along/run);
 }
@@ -206,7 +203,7 @@ export function entryProfile(terrain,pose,x,z,dx,dz){
 export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false){
  const natural=terrain.sample(px,pz).y;
  const [x,z]=localPoint(pose,px,pz);
- const key=cellKey(Math.floor(x/cellSize),Math.floor(z/cellSize));
+ const key=cellAt(description.metric,x,z);
  const candidates=[];
  for(const slot of description.levels){
   if(Object.hasOwn(slot.level.cells,key)&&!slot.holes.has(key))candidates.push({feet:pose.y+slot.y,mode:'inside'});
@@ -216,7 +213,7 @@ export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false
   }
  }
  const first=description.levels[0];
- for(const {center:[cx,cz],outward:[dx,dz]} of entryStepsOf(first.level,first.walls)){
+ for(const {center:[cx,cz],outward:[dx,dz]} of entryStepsOf(first.level,first.walls,description.metric)){
   const lx=x-cx,lz=z-cz,along=lx*dx+lz*dz;
   const {depth,height,steps,tread}=entryProfile(terrain,pose,cx,cz,dx,dz);
   if(along<0||along>=depth||Math.abs(lx*dz-lz*dx)>=entryWidth/2)continue;
@@ -230,15 +227,15 @@ export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false
 export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.17){
  const [x,z]=localPoint(pose,px,pz);
  const y=feet-pose.y,top=head-pose.y;
- const a=Math.floor(x/cellSize),b=Math.floor(z/cellSize),key=cellKey(a,b);
+ const metric=description.metric,a=Math.floor(axisIndex(metric,'x',x)),b=Math.floor(axisIndex(metric,'z',z)),key=cellKey(a,b);
  if(pose.foundation==='stilts'&&y<-.13&&Object.hasOwn(description.levels[0].level.cells,key)){
-  if(Math.abs(x-(a+.5)*cellSize)<.16+radius&&Math.abs(z-(b+.5)*cellSize)<.16+radius)return true;
+  if(Math.abs(x-axisAt(metric,'x',a+.5))<.16+radius&&Math.abs(z-axisAt(metric,'z',b+.5))<.16+radius)return true;
  }
  const edges=new Set(cellEdges(a,b));
  const pad=radius+wallDepth/2+.02;
  for(const i of [-1,1])for(const j of [-1,1]){
-  const nearX=Math.abs(x-(a+(i===1?1:0))*cellSize)<pad;
-  const nearZ=Math.abs(z-(b+(j===1?1:0))*cellSize)<pad;
+  const nearX=Math.abs(x-axisAt(metric,'x',a+(i===1?1:0)))<pad;
+  const nearZ=Math.abs(z-axisAt(metric,'z',b+(j===1?1:0)))<pad;
   if(nearX)for(const edge of cellEdges(a+i,b))edges.add(edge);
   if(nearZ)for(const edge of cellEdges(a,b+j))edges.add(edge);
   if(nearX&&nearZ)for(const edge of cellEdges(a+i,b+j))edges.add(edge);
@@ -250,25 +247,25 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
   for(const edge of edges){
    const wall=slot.walls.get(edge);
    if(!wall)continue;
-   const [cx,cz]=edgeCenter(edge),horizontal=edge.startsWith('h:');
+   const {x:cx,z:cz,h:horizontal,length}=edgeAt(metric,edge);
    const dx=x-cx,dz=z-cz;
    const along=horizontal?dx:dz,across=horizontal?dz:dx;
-   const opening=openingDimensions(wall,slot.level.height);
+   const opening=openingDimensions(wall,slot.level.height,length);
    const inOpening=wall.type==='door'&&Math.abs(along)<opening.width/2-frameInset-radius&&top<=base+opening.top+.025;
-   if(Math.abs(along)<halfCell+radius&&Math.abs(across)<wallDepth/2+radius&&!inOpening)return true;
+   if(Math.abs(along)<length/2+radius&&Math.abs(across)<wallDepth/2+radius&&!inOpening)return true;
 
   }
   if(top>base)for(const [edge,wall] of slot.walls){
-   if(wall.type==='door'&&y<base+openingDimensions(wall,slot.level.height).top&&blocksDoor(edge,slot.level.height,doorAngle(doorKey(slot.level,edge)),x,z,radius,wall))return true;
+   if(wall.type==='door'&&y<base+openingDimensions(wall,slot.level.height,edgeAt(metric,edge).length).top&&blocksDoor(edge,slot.level.height,doorAngle(doorKey(slot.level,edge)),x,z,radius,wall,metric))return true;
   }
   for(const edge of edges){
    if(!slot.rails.has(edge))continue;
-   const [cx,cz]=edgeCenter(edge),horizontal=edge.startsWith('h:');
-   if(y<base+.77&&Math.abs(horizontal?x-cx:z-cz)<halfCell+radius&&Math.abs(horizontal?z-cz:x-cx)<.052+radius)return true;
+   const {x:cx,z:cz,h:horizontal,length}=edgeAt(metric,edge);
+   if(y<base+.77&&Math.abs(horizontal?x-cx:z-cz)<length/2+radius&&Math.abs(horizontal?z-cz:x-cx)<.052+radius)return true;
   }
   if(slot.level.columns[key]){
    const [i,j]=cellPoint(key);
-   if(Math.abs(x-(i+.5)*cellSize)<.17+radius&&Math.abs(z-(j+.5)*cellSize)<.17+radius)return true;
+   if(Math.abs(x-axisAt(metric,'x',i+.5))<.17+radius&&Math.abs(z-axisAt(metric,'z',j+.5))<.17+radius)return true;
   }
  }
  return false;

@@ -1,7 +1,7 @@
 
-import {cellSize,gridLimit,cellKey,cellPoint,cellEdges,edgeCells,floorWalls,refreshRoomRecords} from './build-plan.mjs?v=7';
+import {cellSize,gridLimit,cellKey,cellPoint,cellEdges,edgeCells,floorWalls,refreshRoomRecords} from './build-plan.mjs?v=8';
 
-import {roomSpaceReport} from './build-spatial-audit.mjs?v=1';
+import {roomSpaceReport} from './build-spatial-audit.mjs?v=2';
 const has=(o,k)=>Object.hasOwn(o,k);
 const same=(a,b)=>a.x===b.x&&a.z===b.z;
 export const snapVertex=p=>({x:Math.max(-gridLimit,Math.min(gridLimit+1,Math.round(p.x))),z:Math.max(-gridLimit,Math.min(gridLimit+1,Math.round(p.z)))});

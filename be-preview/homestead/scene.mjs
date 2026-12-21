@@ -1,3 +1,4 @@
+import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {releaseSceneResources} from './resource-cleanup.mjs?v=1';
 import {outdoorActivityPoints} from './outdoor-life.mjs?v=1';
 import {powerProfile,createCadence} from './power-policy.mjs?v=1';
@@ -33,18 +34,18 @@ import {createWorld} from './world.mjs?v=14';
 import {qualityProfiles} from './state.mjs?v=34';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=12';
-import {coveredPlants} from './build-site.mjs?v=9';
-import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=11';
-import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=7';
+import {createSiteBuildings} from './build-geometry.mjs?v=13';
+import {coveredPlants} from './build-site.mjs?v=10';
+import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=12';
+import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=8';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {createFurnitureView} from './furniture-view.mjs?v=11';
-import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=31';
+import {createFurnitureView} from './furniture-view.mjs?v=12';
+import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=32';
 import {createAnimals} from './animals-view.mjs?v=6';
 import {createOutdoorView} from './outdoor-view.mjs?v=8';
 import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=9';
-import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=11';
+import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=12';
 
 export function mountIsland(stage,state,signal,onStatus,options={}){
  const canvas=stage.querySelector('canvas');
@@ -559,7 +560,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
     if(camera!==walk)return null;
     const {x,z,feet}=walk.placement();
     for(const house of buildings){
-     const [u,v]=localPoint(house,x,z),key=cellKey(Math.floor(u/cellSize),Math.floor(v/cellSize));
+     const [u,v]=localPoint(house,x,z),key=cellAt(house.plan.metric,u,v);
      const floor=furnitureLayout(house).levels.findIndex(slot=>Math.abs(house.y+slot.y-feet)<.2&&
       Object.hasOwn(slot.level.cells,key)&&!slot.holes.has(key)&&!slot.level.decks[key]);
      if(floor>=0)return {house,floor};
@@ -574,7 +575,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
      if(slot.holes.has(key)||slot.level.decks[key])continue;
      const [i,j]=cellPoint(key);
      for(const [a,b] of [[.5,.5],[.28,.28],[.72,.28],[.28,.72],[.72,.72]]){
-      const [x,z]=worldPoint(house,(i+a)*cellSize,(j+b)*cellSize);
+      const [x,z]=worldPoint(house,...pointAt(slot.metric,i+a,j+b));
       if(world.structureFloors(x,z).some(candidate=>Math.abs(candidate.feet-desired)<.07)&&!world.blocksStructure(x,z,desired,desired+1.65))
        return {x,z,yaw,feet:desired};
      }
@@ -605,7 +606,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
      const base=building.y+opening.floor;
      const [x,z]=localPoint(building,player.x,player.z);
      if(player.feet<base+slot.height&&player.feet+1.65>base){
-      for(let i=0;i<=9;i++)if(blocksDoor(opening.edge,slot.height,doorTarget(opening.wall)*i/9,x,z,.18,opening.wall))return {blocked:true};
+      for(let i=0;i<=9;i++)if(blocksDoor(opening.edge,slot.height,doorTarget(opening.wall)*i/9,x,z,.18,opening.wall,building.plan.metric))return {blocked:true};
      }
     }
     return {field:opening.kind==='door'?'doors':'windows'};

@@ -1,15 +1,16 @@
+import {axisAt,axisIndex,bay,pointAt,rectAt,edgeAt,cleanMetric} from './build-metric.mjs?v=1';
 import {localPoint} from './island-orientation.mjs?v=3';
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
-import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit,openingDimensions} from './build-plan.mjs?v=7';
-import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls,wallRun} from './build-edit-model.mjs?v=9';
-import {mountBuildingPreview} from './build-preview.mjs?v=10';
-import {areaText,floorArea,roomAreas,wallMeasure} from './build-measure.mjs?v=5';
+import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit,openingDimensions} from './build-plan.mjs?v=8';
+import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls,wallRun} from './build-edit-model.mjs?v=10';
+import {mountBuildingPreview} from './build-preview.mjs?v=11';
+import {areaText,floorArea,roomAreas,wallMeasure,metricFloorArea,metricAreaText} from './build-measure.mjs?v=6';
 
-import {snapVertex,outlineCells,applyOutline,partitionRoom,layoutWarnings} from './build-outline.mjs?v=3';
-import {boundaryRuns} from './build-spatial-audit.mjs?v=1';
+import {snapVertex,outlineCells,applyOutline,partitionRoom,layoutWarnings} from './build-outline.mjs?v=4';
+import {boundaryRuns} from './build-spatial-audit.mjs?v=2';
 
 const toolLabels={
- measure:'测量',outline:'绘制建筑轮廓',partition:'划分独立房间',room:'增补地板',wall:'画墙',door:'门',window:'窗',stairs:'楼梯',moveStairs:'移动楼梯',eraseStairs:'移除楼梯',
+ measure:'测量',axisResize:'精确轴线间距',outline:'绘制建筑轮廓',partition:'划分独立房间',room:'增补地板',wall:'画墙',door:'门',window:'窗',stairs:'楼梯',moveStairs:'移动楼梯',eraseStairs:'移除楼梯',
  moveWallRun:'移动整面墙',moveWall:'移动单段墙',moveOpening:'移动门窗',floorPaint:'换地板材质',paintWall:'换墙面材质',
  balcony:'阳台',terrace:'露台',hole:'挑空',column:'立柱',roofZone:'分区屋顶',roomName:'房间命名',
  eraseCell:'擦除地板格',eraseWall:'擦除墙或门窗',restore:'恢复楼板及默认屋顶',
@@ -56,6 +57,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   '<button type="button" data-layout-view>3D 预览</button><label><input type="checkbox" data-show-dim checked>尺寸</label><label><input type="checkbox" data-show-space>双人净空</label></div>'+
   (readOnly?'':'<div class="beBuildRow beBuildToolInputs">'+
   '<span data-outline-opt hidden><button type="button" data-outline-close>闭合轮廓</button><button type="button" data-outline-undo>撤销顶点</button><button type="button" data-outline-clear>清空顶点</button></span>'+
+  '<label data-axis-opt hidden>轴向<select data-axis-direction><option value=x>横向</option><option value=z>纵向</option></select>间距（米）<input type=number min=0.65 max=4 step=0.05 value=1.65 data-axis-width></label>'+
   '<label data-label-opt>房间名称<input maxlength="30" data-room-label placeholder="可选"></label>'+
   '<label data-direction-opt hidden>楼梯方向<select data-direction>'+options({0:'向右',1:'向下',2:'向左',3:'向上'})+'</select></label>'+
   '<label data-paint-opt hidden>材质<select data-paint></select></label>'+
@@ -99,7 +101,8 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   if(JSON.stringify(next)===JSON.stringify(plan))return;
   remember(next);
  }
- function worldPoint(x,y){return [(x*scale)+width/2+pan.x,(y*scale)+height/2+pan.y]}
+ function metricPoint(x,z){return [x/cellSize*scale+width/2+pan.x,z/cellSize*scale+height/2+pan.y]}
+ function worldPoint(x,y){return metricPoint(...pointAt(plan.metric,x,y))}
  function segment(x,z,u,v){
   const [a,b]=worldPoint(x,z),[c,d]=worldPoint(u,v);
   ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke();
@@ -110,7 +113,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
  }
  function cellBox(key){
   const [x,z]=cellPoint(key);
-  return [...worldPoint(x,z),scale,scale];
+  return [...worldPoint(x,z),bay(plan.metric,'x',x)/cellSize*scale,bay(plan.metric,'z',z)/cellSize*scale];
  }
  function drawFloor(slot,under=false){
   if(!slot)return;
@@ -144,7 +147,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
    const [axis,x,z]=edgePoint(edge),dx=axis==='h'?1:0,dz=axis==='v'?1:0;
    const point=t=>[x+dx*t,z+dz*t];
    const part=(a,b)=>segment(...point(a),...point(b));
-   const dim=openingDimensions(item,level.height),lo=(1-dim.width/cellSize)/2,hi=1-lo;
+   const dim=openingDimensions(item,level.height,edgeAt(plan.metric,edge).length),lo=(1-dim.width/edgeAt(plan.metric,edge).length)/2,hi=1-lo;
    part(0,lo);part(hi,1);
    if(item.type==='window'){
     ctx.lineWidth=1.2;ctx.strokeStyle='#5d8e8b';
@@ -153,7 +156,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
     ctx.lineWidth=1.25;ctx.strokeStyle='#5d735d';
     const [a,b]=point(lo),[px,py]=worldPoint(a,b),open=axis==='h'?0:Math.PI/2;
     segment(a,b,a-dz*(hi-lo),b+dx*(hi-lo));
-    ctx.beginPath();ctx.arc(px,py,scale*(hi-lo),open,open+Math.PI/2);ctx.stroke();
+    ctx.beginPath();ctx.arc(px,py,scale*dim.width/cellSize,open,open+Math.PI/2);ctx.stroke();
    }
    ctx.lineWidth=3.1;ctx.strokeStyle='#3a5948';
   }
@@ -180,9 +183,9 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   for(const [key,name] of Object.entries(level.rooms)){
    const [x,z]=cellPoint(key);
    const [a,b]=worldPoint(x+.5,z+.5);
-   const count=areas[levelIndex]?.get(key);
+   const record=slot.rooms.find(r=>r.cells.includes(key)),count=record?.area;
    ctx.fillText(name,a,b-(count?6:0),Math.max(12,scale*2.2));
-   if(count){ctx.font='9px system-ui';ctx.fillText(areaText(count),a,b+7);ctx.font=Math.max(8,Math.min(13,scale*.30))+'px system-ui'}
+   if(count){ctx.font='9px system-ui';ctx.fillText(metricAreaText(count),a,b+7);ctx.font=Math.max(8,Math.min(13,scale*.30))+'px system-ui'}
 
   }
   ctx.restore();
@@ -219,7 +222,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
    ctx.save();ctx.strokeStyle='#527b6b';ctx.lineWidth=1.2;
    for(const room of slot.rooms){
     const p=audit.space.get(room.id)?.pair;if(!p)continue;
-    const [a,b]=worldPoint((p.x-p.width/2)/cellSize,(p.z-p.depth/2)/cellSize),w=p.width/cellSize*scale,d=p.depth/cellSize*scale;
+    const [a,b]=metricPoint(p.x-p.width/2,p.z-p.depth/2),w=p.width/cellSize*scale,d=p.depth/cellSize*scale;
     ctx.fillStyle='#7ca99b45';ctx.fillRect(a,b,w,d);ctx.setLineDash([3,2]);ctx.strokeRect(a,b,w,d);ctx.setLineDash([]);
     for(const side of [-1,1]){ctx.beginPath();ctx.arc(a+w/2+side*.34/cellSize*scale,b+d/2,.31/cellSize*scale,0,Math.PI*2);ctx.fillStyle='#e8efe4';ctx.fill();ctx.stroke();}
     ctx.fillStyle='#40554a';ctx.font='9px system-ui';ctx.textAlign='center';ctx.fillText('双人',a+w/2,b+d+10);
@@ -272,6 +275,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   q('tool').value=tool;
   for(const button of root.querySelectorAll('[data-use-tool]'))button.setAttribute('aria-pressed',String(button.dataset.useTool===tool));
   const paint=['floorPaint','paintWall','column','wall'].includes(tool);
+  q('axis-opt').hidden=tool!=='axisResize';
   q('label-opt').hidden=!['room','roomName','partition'].includes(tool);
   q('outline-opt').hidden=tool!=='outline';
   q('direction-opt').hidden=tool!=='stairs';
@@ -279,7 +283,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   q('door-opt').hidden=tool!=='door';
   q('frame-opt').hidden=!['door','window'].includes(tool);
   q('size-opt').hidden=!['door','window'].includes(tool);
-  if(tool==='door'||tool==='window'){const door=tool==='door';q('opening-width').min=door?'0.8':'0.45';q('opening-width').value=door?'1.4':'0.95';q('opening-height').min=door?'1.85':'0.45';q('opening-height').max=door?'2.8':'1.45';q('opening-height').value=door?'2.5':'0.9'}
+  if(tool==='door'||tool==='window'){const door=tool==='door';q('opening-width').min=door?'0.8':'0.45';q('opening-width').max='3.8';q('opening-width').value=door?'1.4':'0.95';q('opening-height').min=door?'1.85':'0.45';q('opening-height').max=door?'2.8':'1.45';q('opening-height').value=door?'2.5':'0.9'}
   q('paint-opt').hidden=!paint;
   if(paint){
    const part=tool==='floorPaint'?'floor':tool==='column'?'column':'wall';
@@ -303,7 +307,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   q('roof').value=level.roof.type;q('roof-mat').value=level.roof.material;
   q('pitch').value=level.roof.pitch;q('roof-color').value=level.roof.color;
   areas=description.levels.map(roomAreas);
-  q('plan-area').textContent='本层 '+areaText(floorArea(description.levels[levelIndex]))+' · '+description.levels[levelIndex].rooms.length+' 个空间';
+  q('plan-area').textContent='本层 '+metricAreaText(metricFloorArea(description.levels[levelIndex]))+' · '+description.levels[levelIndex].rooms.length+' 个空间';
   const warnings=q('layout-warnings');warnings.replaceChildren();
   for(const message of [...description.errors,...audit.warnings]){const line=document.createElement('div');line.textContent=message;warnings.append(line)}
   if(!warnings.childElementCount)warnings.textContent='未发现布局问题（净空为未摆家具的参考值）';
@@ -347,8 +351,8 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
  }
  function coordinate(event){
   const [x,y]=localPoint(canvas,event.clientX,event.clientY);
-  return {x:limited((x-width/2-pan.x)/scale,-gridLimit,gridLimit+.999),
-   z:limited((y-height/2-pan.y)/scale,-gridLimit,gridLimit+.999)};
+  return {x:limited(axisIndex(plan.metric,'x',(x-width/2-pan.x)/scale*cellSize),-gridLimit,gridLimit+.999),
+   z:limited(axisIndex(plan.metric,'z',(y-height/2-pan.y)/scale*cellSize),-gridLimit,gridLimit+.999)};
  }
  function midpoint(){
   const [a,b]=points.values();
@@ -390,14 +394,14 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
     const at=coordinate(event),edge=nearestEdge(at),slot=description.levels[levelIndex],key=cellKey(Math.floor(at.x),Math.floor(at.z));
     const [axis,x,z]=edgePoint(edge);
     const near=Math.abs(axis==='h'?at.z-z:at.x-x)<.22;
-    measured=near?wallMeasure(slot.walls,edge):null;
+    measured=near?wallMeasure(slot.walls,edge,plan.metric):null;
     const count=areas[levelIndex].get(key);
     const room=slot.rooms.find(row=>row.cells.includes(key));
-    const opening=slot.walls.get(edge),dim=opening&&opening.type!=='wall'?openingDimensions(opening,slot.level.height):null;
+    const opening=slot.walls.get(edge),dim=opening&&opening.type!=='wall'?openingDimensions(opening,slot.level.height,edgeAt(plan.metric,edge).length):null;
     setMessage(measured&&dim?(opening.type==='door'?'门':'窗')+' '+dim.width.toFixed(2)+' × '+dim.height.toFixed(2)+' m':measured?'墙长 '+measured.length.toFixed(2)+' m':room?(room.name||'房间')+' '+room.area.toFixed(1)+' m² · 外接尺寸 '+room.width.toFixed(2)+' × '+room.depth.toFixed(2)+' m':count?'房间 '+areaText(count):'点墙面或室内测量');
    }else if(commit&&!pinch&&!readOnly){
     const value={label:q('room-label').value.trim().slice(0,30),direction:Number(q('direction').value),material:q('paint').value,roofType:q('zone').value,frame:q('local-frame').value,mode:q('door-mode').value,hinge:q('hinge').value,swing:q('swing').value,opening:Number(q('opening').value),width:q('opening-width').valueAsNumber,openingHeight:q('opening-height').valueAsNumber};
-    try{changed(tool==='partition'?partitionRoom(plan,levelIndex,a,coordinate(event),value.label):changeGrid(plan,levelIndex,tool,a,coordinate(event),value))}
+    try{if(tool==='axisResize'){const axis=q('axis-direction').value,at=coordinate(event),i=Math.floor(at[axis]),value=q('axis-width').valueAsNumber;if(!Number.isFinite(value)||value<.65||value>4)throw Error('轴线间距须在0.65至4米之间');const next=structuredClone(plan);next.metric=cleanMetric(next.metric);next.metric[axis][i]=value;changed(next)}else changed(tool==='partition'?partitionRoom(plan,levelIndex,a,coordinate(event),value.label):changeGrid(plan,levelIndex,tool,a,coordinate(event),value))}
     catch(err){setMessage(err.message)}
    }
    draw();
