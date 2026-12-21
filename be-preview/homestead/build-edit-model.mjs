@@ -1,4 +1,4 @@
-import {gridLimit,cellKey,cellPoint,edgeKey,edgePoint,edgeCells,floorWalls,newLevel,makeId} from './build-plan.mjs?v=5';
+import {gridLimit,cellKey,cellPoint,edgeKey,edgePoint,edgeCells,floorWalls,newLevel,makeId,refreshRoomRecords} from './build-plan.mjs?v=6';
 
 const within=(x,z)=>Math.abs(x)<=gridLimit&&Math.abs(z)<=gridLimit;
 const exists=(map,key)=>Object.hasOwn(map,key);
@@ -139,11 +139,12 @@ export function changeGrid(plan,index,tool,start,end,value){
    if(value.label)level.rooms[selected]=value.label;else delete level.rooms[selected];
    break;
  }
+ next.levels[index]=refreshRoomRecords(level);
  return next;
 }
 export function insertLevel(plan,index,copy=false){
  const previous=plan.levels[index];
- const level=copy?{...structuredClone(previous),id:makeId()}:newLevel();
+ const level=copy?refreshRoomRecords({...structuredClone(previous),id:makeId(),roomRecords:[]}):newLevel();
  return [...plan.levels.slice(0,index+1),level,...plan.levels.slice(index+1)];
 }
 
