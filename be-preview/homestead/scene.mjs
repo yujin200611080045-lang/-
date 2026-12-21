@@ -34,13 +34,13 @@ import {createWorld} from './world.mjs?v=14';
 import {qualityProfiles} from './state.mjs?v=34';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=16';
+import {createSiteBuildings} from './build-geometry.mjs?v=17';
 import {coveredPlants} from './build-site.mjs?v=10';
 import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=12';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=8';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {createFurnitureView} from './furniture-view.mjs?v=12';
+import {createFurnitureView} from './furniture-view.mjs?v=14';
 import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=33';
 import {createAnimals} from './animals-view.mjs?v=6';
 import {createOutdoorView} from './outdoor-view.mjs?v=8';
@@ -239,7 +239,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    if(!flags.skipWildlife&&wildStep!==null)measure("wildlife",()=>wildlife.update(wildStep,time.value,camera===walk?{...camera.placement(),firstPerson:true}:camera.placement(),profile,reduced));
    wildlife.root.visible=!flags.hideWildlife;
    ambience.update(camera.placement());
-   const viewChanged=interior&&built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position);
+   const viewChanged=interior&&built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position,interior.style);
    const builtMoved=measure("construction",()=>built.advance(reduced?1:dt));
    if(built.windowLighting(furniture,(previewClimate??world.climate()).daylight))dirty=true;
    const characterMoved=flags.skipAnimals?false:measure("character",()=>{if(rehearsal){if(rehearsal.ready&&(!rehearsal.config.paused||dirty||!rehearsal.hasPose)){for(const [,a] of allActors())a.group.visible=false;tickTrial(dt);rehearsal.hasPose=true}return !rehearsal.config.paused}pair.step(dt);const animationBudget={economy:economy(),forcePose:fixedPhoto()||Boolean(hands||bedPair)};let moved=character.tick(dt,camera.camera,animationBudget);for(const guest of guests.values())moved=guest.tick(dt,camera.camera,animationBudget)||moved;pair.pose(camera.camera);if(bedPair){const aa=bedPair.map(actorFor);if(aa.every(a=>a?.snapshot().activity?.phase==='active'&&a.rig())){for(const a of aa){const spot=a.snapshot().activity.spot;const progress=Math.min(1,Math.abs(a.group.rotation.x)/(Math.PI/2));a.group.rotation.set(Math.PI/2*progress,spot.facing+Math.PI,0,'YXZ');a.group.position.y+=a.dimensions().height*.10*progress;a.group.updateMatrixWorld(true)}applyPairPose(aa,pairSpec('两人一起趴在床上'),photoClock,1)}else if(aa.some(a=>!a?.snapshot().activity||a.snapshot().activity.phase==='ended'))bedPair=null}
@@ -586,11 +586,11 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    setMovingBuilding(id){built.setMoving(id);furnishing.moving(id);dirty=true},
    get isHarvesting(){return harvesting},
    setTilt(value){orbit.tilt(value);dirty=true},
-   enterInterior(building,floor,cut){
+   enterInterior(building,floor,cut,style='natural'){
     const layout=describePlan(building.plan),{center,radius}=houseBounds(layout),[x,z]=worldPoint(building,...center);
     const keepZoom=interior?.id===building.id;
     orbit.focusInterior(x,building.y+layout.levels[floor].y+.92,z,Math.max(5.5,radius*.86/(Math.tan(39*Math.PI/360)*Math.min(1,orbit.camera.aspect))),keepZoom);
-    interior={id:building.id,floor,cut};furnishing.cutaway(interior);dirty=true;
+    interior={id:building.id,floor,cut,style};furnishing.cutaway(interior);dirty=true;
    },
    exitInterior(){
     if(!interior)return;

@@ -14,7 +14,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=75';
+import {mountIsland} from './scene.mjs?v=76';
 import {restoreMochi} from './mochi-device.mjs?v=7';
 import {attachOutdoor} from './outdoor-ui.mjs?v=15';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=36';
@@ -24,8 +24,8 @@ import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
 import {createFurnitureApp} from './furniture-app.mjs?v=18';
 import {reconcileFurniture} from './furniture-state.mjs?v=33';
-import {announce,createBuildingApp} from './build-app.mjs?v=88';
-import {attachBuildingInteractions} from './build-interactions.mjs?v=9';
+import {announce,createBuildingApp} from './build-app.mjs?v=89';
+import {attachBuildingInteractions} from './build-interactions.mjs?v=10';
 
 // Only retain the user-selected File reference in the current phone tab.
 // The island releases parsed geometry on exit; the separate device vault is optional.

@@ -87,3 +87,11 @@ test('material surface detail is deterministic, bounded and sparse',()=>{
  for(const a of foundationCourses(2.4,.7)){assert(Math.abs(a.x)+a.w/2<=1.2+1e-8);assert(Math.abs(a.y)+a.h/2<=.35+1e-8)}
  for(const a of roofBattens('thatch',3,4)){assert(Math.abs(a.x)+a.w/2<=1.5+1e-8);assert(a.d<=4)}
 });
+
+import {normalizeInteriorStyle,attachInteriorStyle,setInteriorMaterial} from './interior-style.mjs';
+test('optional interior shader composes existing callbacks and restores natural mode',()=>{
+ const m={isMeshStandardMaterial:true,userData:{},onBeforeCompile(s){s.fragmentShader='// prior\\n'+s.fragmentShader},customProgramCacheKey(){return 'old'}};
+ attachInteriorStyle(m);setInteriorMaterial(m,'soft');const s={uniforms:{},fragmentShader:'#include <opaque_fragment>'};m.onBeforeCompile(s);
+ assert(s.fragmentShader.includes('// prior'));assert(s.fragmentShader.includes('stylized'));assert.equal(s.uniforms.interiorSoft.value,1);
+ setInteriorMaterial(m,'natural');assert.equal(s.uniforms.interiorSoft.value,0);assert.equal(normalizeInteriorStyle('other'),'natural');
+});

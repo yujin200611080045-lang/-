@@ -12,6 +12,7 @@ import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,do
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=1';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
 import {wallCourses} from './build-wall-profile.mjs?v=1';
+import {makeInteriorStyler,normalizeInteriorStyle} from './interior-style.mjs?v=1';
 import {floorFinish,foundationCourses,roofBattens} from './build-surface-profile.mjs?v=1';
 const trim='#92765b',cutWood='#d7bd97';
 const width=wallDepth;
@@ -406,7 +407,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   mesh.computeBoundingSphere();
   root.add(mesh);sections.push({stage,levelIndex,occluding,mesh,side});meshes.push(mesh);
  }
- let maxStage=4,view={floor:-1,roof:true,walls:true,cut:'full',near:null};
+ const interiorStyler=makeInteriorStyler(root);
+ let maxStage=4,view={floor:-1,roof:true,walls:true,cut:'full',near:null,style:'natural'};
  function nearSide(side){
   return Boolean(view.near&&view.near.has(side));
  }
@@ -449,12 +451,12 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   return changed;
  }
- function dispose(){for(const mesh of meshes)mesh.dispose();windowMaterial.dispose();root.removeFromParent()}
+ function dispose(){interiorStyler.dispose();for(const mesh of meshes)mesh.dispose();windowMaterial.dispose();root.removeFromParent()}
  if(pose)setPose(pose);
  return {
   root,description,openings,roomMaps,setPose,dispose,setOpeningStates,animateOpenings,
   setStage(value){maxStage=value;visibility()},
-  setView(value){view={...view,...value};visibility()},
+  setView(value){view={...view,...value};interiorStyler.set(view.style);visibility()},
   setGhost(valid){for(const mesh of meshes)mesh.material=valid?assets.good:assets.bad},
  };
 }
@@ -473,7 +475,7 @@ export function createSiteBuildings(scene,world){
    if(old?.building.plan===building.plan&&old.building.x===building.x&&old.building.z===building.z&&old.building.y===building.y&&poseAngle(old.building)===poseAngle(building)&&old.building.foundation===building.foundation){
     old.building=building;old.house.setOpeningStates(building);needsShadow=true;continue;
    }
-   old?.house.dispose();
+   old?.house.dispose();if(inside===building.id)lastView='';
    const pose=building;
    const house=createHouse(assets,building.plan,{terrain:world.terrain,pose});
    scene.add(house.root);
@@ -531,9 +533,9 @@ export function createSiteBuildings(scene,world){
   return null;
  }
  let inside=null,lastView='';
- function cutaway(id,floor,cut,position){
+ function cutaway(id,floor,cut,position,style='natural'){
   if(inside!==id){
-   models.get(inside)?.house.setView({floor:-1,roof:true,walls:true,cut:'full',near:null});
+   models.get(inside)?.house.setView({floor:-1,roof:true,walls:true,cut:'full',near:null,style:'natural'});
    inside=id;lastView='';
   }
   const model=models.get(id);
@@ -543,10 +545,10 @@ export function createSiteBuildings(scene,world){
   const near=new Set();
   if(Math.abs(x-cx)>.12)near.add(x<cx?'west':'east');
   if(Math.abs(z-cz)>.12)near.add(z<cz?'north':'south');
-  const state=[floor,cut,...near].join(':');
+  const state=[floor,cut,normalizeInteriorStyle(style),...near].join(':');
   if(state===lastView)return false;
   lastView=state;
-  house.setView({floor,roof:false,walls:true,cut,near});
+  house.setView({floor,roof:false,walls:true,cut,near,style});
   return true;
  }
  function entry(id){
