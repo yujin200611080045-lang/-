@@ -3,7 +3,22 @@ import {planSiteClear,spendMaterials} from './harvest.mjs?v=12';
 import {canClearPlant,intersectVolumes,localVolumes,objectsInVolumes,siteVolumes,entryStepsOf,entryProfile} from './build-space.mjs?v=12';
 import {poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
+import {furnitureOf,reconcileFurniture} from './furniture-state.mjs?v=32';
+import {furnitureCatalog} from './furniture-catalog.mjs?v=8';
 const priorGeometry=new WeakMap();
+// Reuse the actual reconciliation path without committing any state. Report
+// items that would be returned to inventory, including dependent decorations.
+export function renovationConflicts(state,existing,plan){
+ if(!existing||existing.plan===plan)return [];
+ const candidate={...existing,plan};
+ const next=reconcileFurniture({...state,buildings:state.buildings.map(b=>b.id===existing.id?candidate:b)},state);
+ const placed=new Map(furnitureOf(next).items.map(row=>[row.id,row.placement]));
+ return furnitureOf(state).items.filter(row=>row.placement?.buildingId===existing.id&&!placed.get(row.id)).map(row=>({id:row.id,name:furnitureCatalog[row.modelId]?.name??row.modelId}));
+}
+export function renovationError(state,existing,plan){
+ const rows=renovationConflicts(state,existing,plan);
+ return rows.length?'改造会使 '+rows.length+' 件家具失去有效位置：'+rows.slice(0,5).map(r=>r.name).join('、')+'。请先移动或收起这些家具。':'';
+}
 function savedVolumes(building,world){
  if(!priorGeometry.has(building))priorGeometry.set(building,siteVolumes(describePlan(building.plan),building,localVolumes(describePlan(building.plan),building,world.terrain)));
  return priorGeometry.get(building);
@@ -69,6 +84,7 @@ export function planConstruction(state,world,plan,pose,{buildingId,id=makeId(),m
  if((buildingId||moving)&&!existing)throw new Error('找不到这栋房屋');
  if(existing&&!moving&&(pose.x!==existing.x||pose.z!==existing.z||Math.abs(poseAngle(pose)-poseAngle(existing))>1e-8))throw new Error('扩建沿用原建筑位置与方向');
  const description=describePlan(plan),report=placementReport(world,description,pose,state.buildings,buildingId);
+ if(existing&&!moving){const conflict=renovationError(state,existing,plan);if(conflict)report.errors.push(conflict)}
  if(existing&&!moving&&report.y>existing.y+.07)report.errors.push('扩建地面高于原地基');
  if(report.errors.length)throw new Error(report.errors[0]);
  if(report.clear.length&&!clearPlants)throw new Error('请确认同时清理小型植被');

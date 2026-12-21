@@ -24,7 +24,7 @@ import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
 import {createFurnitureApp} from './furniture-app.mjs?v=17';
 import {reconcileFurniture} from './furniture-state.mjs?v=32';
-import {announce,createBuildingApp} from './build-app.mjs?v=84';
+import {announce,createBuildingApp} from './build-app.mjs?v=85';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=9';
 
 // Only retain the user-selected File reference in the current phone tab.

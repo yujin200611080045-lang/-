@@ -44,7 +44,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
  const abort=new AbortController(),controller=abort.signal;
  let plan=structuredClone(source),levelIndex=0,tool=readOnly?'measure':Object.keys(source.levels[0].cells).length?'partition':'outline',preview,points=new Map(),stroke=null,pinch=false;
  let back=[],forward=[],description=describePlan(plan),mode=observe?'3d':'2d',busy=false,deleteLevel=false;
- let scale=33,pan={x:0,y:0},width=0,height=0,fitted=false,measured=null,areas=[],vertices=[],audit=layoutWarnings(description);
+ let scale=33,pan={x:0,y:0},width=0,height=0,fitted=false,measured=null,areas=[],vertices=[],audit=layoutWarnings(description),axisSelection=null,openingSelection=null;
  const guide=!readOnly&&!Object.keys(plan.levels[0].cells).length&&showGuide();
  root.innerHTML='<header class="beBuildHead"><button type="button" data-edit-back>返回</button>'+
   '<input data-plan-name aria-label="图纸名称" maxlength="60"><div>'+
@@ -57,13 +57,13 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   '<button type="button" data-layout-view>3D 预览</button><label><input type="checkbox" data-show-dim checked>尺寸</label><label><input type="checkbox" data-show-space>双人净空</label></div>'+
   (readOnly?'':'<div class="beBuildRow beBuildToolInputs">'+
   '<span data-outline-opt hidden><button type="button" data-outline-close>闭合轮廓</button><button type="button" data-outline-undo>撤销顶点</button><button type="button" data-outline-clear>清空顶点</button></span>'+
-  '<label data-axis-opt hidden>轴向<select data-axis-direction><option value=x>横向</option><option value=z>纵向</option></select>间距（米）<input type=number min=0.65 max=4 step=0.05 value=1.65 data-axis-width></label>'+
+  '<label data-axis-opt hidden>轴向<select data-axis-direction><option value=x>横向</option><option value=z>纵向</option></select>间距（米）<input type=number min=0.65 max=4 step=0.05 value=1.65 data-axis-width><button type=button data-axis-apply disabled>应用尺寸</button><small data-axis-note>先选择一列或一行；所有楼层共用轴线</small></label>'+
   '<label data-label-opt>房间名称<input maxlength="30" data-room-label placeholder="可选"></label>'+
   '<label data-direction-opt hidden>楼梯方向<select data-direction>'+options({0:'向右',1:'向下',2:'向左',3:'向上'})+'</select></label>'+
   '<label data-paint-opt hidden>材质<select data-paint></select></label>'+
   '<label data-zone-opt hidden>区块屋顶<select data-zone>'+options(roofTypes)+'</select></label>'+
   '<label data-door-opt hidden>门扇<select data-door-mode><option value=swing>平开门</option><option value=slide>木质推拉门</option></select><select data-hinge><option value=left>左铰链</option><option value=right>右铰链</option></select><select data-swing><option value=normal>方向 A</option><option value=reverse>方向 B</option></select><select data-opening><option value=90>90°</option><option value=180>180°</option></select></label>'+
-  '<label data-size-opt hidden>宽（米）<input type="number" data-opening-width min="0.45" max="1.45" step="0.05" value="1.4">高（米）<input type="number" data-opening-height min="0.45" max="2.8" step="0.05" value="2.5"></label>'+
+  '<label data-size-opt hidden>宽（米）<input type="number" data-opening-width min="0.45" max="1.45" step="0.05" value="1.4">高（米）<input type="number" data-opening-height min="0.45" max="2.8" step="0.05" value="2.5"><button type=button data-opening-apply disabled>应用门窗</button><small data-opening-note>先选择墙段</small></label>'+
   '<label data-frame-opt hidden>门窗样式<select data-local-frame>'+options(frameStyles)+'</select></label></div>')+
   '</div><div class="beBuildControl" data-preview-tools hidden><div class="beBuildRow">'+
   (observe?'':'<button type="button" data-layout-view>返回平面</button>')+
@@ -228,6 +228,12 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
     ctx.fillStyle='#40554a';ctx.font='9px system-ui';ctx.textAlign='center';ctx.fillText('双人',a+w/2,b+d+10);
    }ctx.restore();
   }
+  if(axisSelection&&tool==='axisResize'){
+   const {axis,i}=axisSelection;ctx.save();ctx.fillStyle='#7ba38d35';ctx.strokeStyle='#52766b';ctx.lineWidth=2;
+   const [x,z]=worldPoint(axis==='x'?i:-gridLimit,axis==='z'?i:-gridLimit),[u,v]=worldPoint(axis==='x'?i+1:gridLimit+1,axis==='z'?i+1:gridLimit+1);
+   ctx.fillRect(x,z,u-x,v-z);ctx.strokeRect(x,z,u-x,v-z);ctx.restore();
+  }
+  if(openingSelection&&['door','window'].includes(tool)){ctx.save();ctx.strokeStyle='#b37c42';ctx.lineWidth=4;lineAt(openingSelection);ctx.restore()}
   if(measured){
    ctx.strokeStyle='#b37c42';ctx.lineWidth=4;segment(...measured.line);
   }
@@ -275,7 +281,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   q('tool').value=tool;
   for(const button of root.querySelectorAll('[data-use-tool]'))button.setAttribute('aria-pressed',String(button.dataset.useTool===tool));
   const paint=['floorPaint','paintWall','column','wall'].includes(tool);
-  q('axis-opt').hidden=tool!=='axisResize';
+  q('axis-opt').hidden=tool!=='axisResize';axisSelection=null;openingSelection=null;q('axis-apply').disabled=true;q('opening-apply').disabled=true;q('axis-note').textContent='先选择一列或一行；所有楼层共用轴线';q('opening-note').textContent='先选择墙段';
   q('label-opt').hidden=!['room','roomName','partition'].includes(tool);
   q('outline-opt').hidden=tool!=='outline';
   q('direction-opt').hidden=tool!=='stairs';
@@ -401,7 +407,26 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
     setMessage(measured&&dim?(opening.type==='door'?'门':'窗')+' '+dim.width.toFixed(2)+' × '+dim.height.toFixed(2)+' m':measured?'墙长 '+measured.length.toFixed(2)+' m':room?(room.name||'房间')+' '+room.area.toFixed(1)+' m² · 外接尺寸 '+room.width.toFixed(2)+' × '+room.depth.toFixed(2)+' m':count?'房间 '+areaText(count):'点墙面或室内测量');
    }else if(commit&&!pinch&&!readOnly){
     const value={label:q('room-label').value.trim().slice(0,30),direction:Number(q('direction').value),material:q('paint').value,roofType:q('zone').value,frame:q('local-frame').value,mode:q('door-mode').value,hinge:q('hinge').value,swing:q('swing').value,opening:Number(q('opening').value),width:q('opening-width').valueAsNumber,openingHeight:q('opening-height').valueAsNumber};
-    try{if(tool==='axisResize'){const axis=q('axis-direction').value,at=coordinate(event),i=Math.floor(at[axis]),value=q('axis-width').valueAsNumber;if(!Number.isFinite(value)||value<.65||value>4)throw Error('轴线间距须在0.65至4米之间');const next=structuredClone(plan);next.metric=cleanMetric(next.metric);next.metric[axis][i]=value;changed(next)}else changed(tool==='partition'?partitionRoom(plan,levelIndex,a,coordinate(event),value.label):changeGrid(plan,levelIndex,tool,a,coordinate(event),value))}
+    try{
+     if(tool==='axisResize'){
+      const axis=q('axis-direction').value,at=coordinate(event),i=Math.floor(at[axis]);axisSelection={axis,i};
+      q('axis-width').value=bay(plan.metric,axis,i);q('axis-apply').disabled=false;
+      const affected=plan.levels.filter(l=>Object.keys(l.cells).some(k=>cellPoint(k)[axis==='x'?0:1]===i)).length;
+      q('axis-note').textContent=(axis==='x'?'横向':'纵向')+'间距 '+bay(plan.metric,axis,i).toFixed(2)+' 米 · 涉及 '+affected+' 层楼板；后续轴线同步移动';
+     }else if(['door','window'].includes(tool)){
+      const edge=nearestEdge(coordinate(event)),slot=description.levels[levelIndex],wall=slot.walls.get(edge);
+      if(!wall)throw Error('请先选择现有墙段');
+      const max=Math.floor((edgeAt(plan.metric,edge).length-.20)*100+1e-6)/100,min=tool==='door'?.8:.45;
+      if(max<min)throw Error('此墙段过窄，无法放置所选门窗');
+      openingSelection=edge;q('opening-width').max=String(max);
+      const dim=openingDimensions({...wall,type:tool},slot.level.height,edgeAt(plan.metric,edge).length);
+      q('opening-width').value=Math.min(max,wall.type===tool?dim.width:value.width);
+      const top=tool==='door'?Math.min(2.8,slot.level.height-.18):Math.min(1.45,slot.level.height-Math.min(.76,slot.level.height*.38)-.18);
+      if(top<(tool==='door'?1.85:.45)){openingSelection=null;q('opening-apply').disabled=true;throw Error('当前层高不足以安装此门窗')}
+      q('opening-height').max=String(Math.floor(top*100+1e-6)/100);q('opening-height').value=Math.min(top,wall.type===tool?dim.height:value.openingHeight);
+      q('opening-apply').disabled=false;q('opening-note').textContent='墙段 '+edgeAt(plan.metric,edge).length.toFixed(2)+' 米 · 最大洞口 '+max.toFixed(2)+' 米';
+     }else changed(tool==='partition'?partitionRoom(plan,levelIndex,a,coordinate(event),value.label):changeGrid(plan,levelIndex,tool,a,coordinate(event),value));
+    }
     catch(err){setMessage(err.message)}
    }
    draw();
@@ -437,6 +462,18 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   const id=Object.keys(button.dataset)[0];
   switch(id){
    case 'hideGuide':q('plan-guide').remove();return;
+   case 'axisApply':{
+    if(!axisSelection)return;
+    try{const {axis,i}=axisSelection,value=q('axis-width').valueAsNumber;if(!Number.isFinite(value)||value<.65||value>4)throw Error('轴线间距须在0.65至4米之间');const next=structuredClone(plan);next.metric=cleanMetric(next.metric);next.metric[axis][i]=value;changed(next);q('axis-note').textContent='当前间距 '+value.toFixed(2)+' 米 · 所有楼层共用';}catch(error){setMessage(error.message)}return;
+   }
+   case 'openingApply':{
+    if(!openingSelection)return;
+    try{const [axis,x,z]=edgePoint(openingSelection),p={x:x+(axis==='h'?.5:0),z:z+(axis==='v'?.5:0)},width=q('opening-width').valueAsNumber,openingHeight=q('opening-height').valueAsNumber;
+     if(!q('opening-width').checkValidity()||!q('opening-height').checkValidity()||!Number.isFinite(width)||!Number.isFinite(openingHeight))throw Error('门窗尺寸超出当前墙段或层高限制');
+     changed(changeGrid(plan,levelIndex,tool,p,p,{frame:q('local-frame').value,mode:q('door-mode').value,hinge:q('hinge').value,swing:q('swing').value,opening:Number(q('opening').value),width,openingHeight}));
+     setMessage('门窗尺寸已应用');
+    }catch(error){setMessage(error.message)}return;
+   }
    case 'outlineClose':try{const next=applyOutline(plan,levelIndex,vertices);vertices=[];tool='partition';changed(next);syncTool();draw()}catch(err){setMessage(err.message)}return;
    case 'outlineUndo':vertices.pop();draw();return;
    case 'outlineClear':vertices=[];draw();return;
@@ -452,14 +489,18 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
    case 'editPlace':void persist(true);return;
    case 'layoutView':doView(mode==='2d'?'3d':'2d');return;
    case 'undo':
+    axisSelection=null;openingSelection=null;q('axis-apply').disabled=true;q('opening-apply').disabled=true;
     if(back.length){forward.push(plan);plan=back.pop();refresh()}return;
    case 'redo':
+    axisSelection=null;openingSelection=null;q('axis-apply').disabled=true;q('opening-apply').disabled=true;
     if(forward.length){back.push(plan);plan=forward.pop();refresh()}return;
    case 'levelRemove':
+    axisSelection=null;openingSelection=null;q('axis-apply').disabled=true;q('opening-apply').disabled=true;
     vertices=[];    if(plan.levels.length<2)return;
     if(!deleteLevel){deleteLevel=true;refresh();return}
     deleteLevel=false;remember({...plan,levels:plan.levels.filter((_,index)=>index!==levelIndex)});return;
    case 'levelAdd':case 'levelCopy':
+    axisSelection=null;openingSelection=null;q('axis-apply').disabled=true;q('opening-apply').disabled=true;
     vertices=[];    if(plan.levels.length>=editorLevelLimit)return;
     {const levels=insertLevel(plan,levelIndex,id==='levelCopy');levelIndex++;remember({...plan,levels});return}
   }
@@ -467,7 +508,8 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
  listen(root,'change',event=>{
   const key=Object.keys(event.target.dataset)[0];
   switch(key){
-   case 'level':vertices=[];levelIndex=Number(q('level').value);deleteLevel=false;measured=null;refresh();break;
+   case 'axisDirection':axisSelection=null;q('axis-apply').disabled=true;q('axis-note').textContent='请选择新的轴线间距';draw();break;
+   case 'level':axisSelection=null;openingSelection=null;if(!readOnly){q('axis-apply').disabled=true;q('opening-apply').disabled=true}vertices=[];levelIndex=Number(q('level').value);deleteLevel=false;measured=null;refresh();break;
    case 'tool':vertices=[];tool=q('tool').value;measured=null;syncTool();draw();break;
    case 'showDim':case 'showSpace':draw();break;
    case 'viewFloor':case 'viewRoof':case 'viewWalls':case 'viewCutaway':renderView();break;

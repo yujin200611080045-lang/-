@@ -2,12 +2,12 @@ import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=3';
 import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalog.mjs?v=1';
 import {items,planConstructionMaterials} from './harvest.mjs?v=13';
 import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=8';
-import {openBuildingEditor} from './build-editor.mjs?v=18';
+import {openBuildingEditor} from './build-editor.mjs?v=19';
 import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=8';
 import {renderBuildingThumbnails} from './build-preview.mjs?v=11';
 import {areaText,floorArea,metricFloorArea,metricAreaText} from './build-measure.mjs?v=6';
 
-import {placementReport,planConstruction} from './build-site.mjs?v=10';
+import {placementReport,planConstruction,renovationError} from './build-site.mjs?v=11';
 import {houseCenter} from './build-space.mjs?v=12';
 import {normalizeAngle,poseAngle,rotateXZ} from './build-transform.mjs?v=1';
 
@@ -255,6 +255,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
    const {pose}=placement;
    const inventory=state().inventory;
    const report=placementReport(scene.world,layout,pose,state().buildings,existing?.id);
+   if(existing&&!moving){const conflict=renovationError(state(),existing,plan);if(conflict)report.errors.push(conflict)}
    if(existing&&!moving&&report.y>existing.y+.07)report.errors.push('扩建地面高于原地基');
    const missing=!hasMaterials(cost);
    scene.previewHouse(plan,layout,{...pose,y:existing&&!moving?existing.y:report.y},!report.errors.length);
