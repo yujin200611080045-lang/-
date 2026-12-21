@@ -1,13 +1,14 @@
+import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {attachHairAtHead} from './local-hair.mjs?v=9';
+import {attachHairAtHead} from './local-hair.mjs?v=10';
 const hashes={"base":"4a411c9ab844df158c295eb85e9ed128cca9b4ec9ab73dd417d0aedd84dde7dd","sailor":"960a35f18aa2c54a7dd8a7e6110a5517578d3780c6b0ad50896da53f9a0bee54","pig":"25fdcb15150f71c23482734ba02aec0b57da615ba8a5b21fc377625176f51f7b"};
 function release(root){
  root?.removeFromParent();const gs=new Set(),ms=new Set(),ts=new Set(),ss=new Set();
  root?.traverse(n=>{if(n.isMesh){gs.add(n.geometry);for(const m of [].concat(n.material)){ms.add(m);for(const t of Object.values(m))if(t?.isTexture)ts.add(t)}}if(n.isSkinnedMesh)ss.add(n.skeleton)});
  for(const s of ss)s.dispose();for(const g of gs)g.dispose();for(const m of ms)m.dispose();for(const t of ts){t.dispose();t.source?.data?.close?.()}
 }
-export async function fitLocalMuffler(file,avatar,anchor,kind){
+async function fitLocalMufflerInternal(file,avatar,anchor,kind){
  if(!hashes[kind]||!file||file.size>1024*1024)throw Error('无效围巾资源');
  const bytes=await file.arrayBuffer(),manager=new T.LoadingManager(),urls=new Set();let root,pivot;
  manager.setURLModifier(url=>{if(!url.startsWith('blob:'))throw Error('配饰禁止外部资源');urls.add(url);return url});
@@ -27,3 +28,5 @@ export async function fitLocalMuffler(file,avatar,anchor,kind){
   return {setVisible(v){pivot.visible=Boolean(v)},setLook(look){for(const m of fur){if(look.mochiMufflerColor==='#686363')m.color.copy(original.get(m));else if(/^#[0-9a-f]{6}$/i.test(look.mochiMufflerColor))m.color.set(look.mochiMufflerColor)}for(const n of paw)n.visible=look.mochiMufflerPaw!==false;for(const n of fish)n.visible=look.mochiMufflerFish!==false},tick(dt,moving){time+=Math.max(0,Math.min(.1,dt));energy=T.MathUtils.lerp(energy,moving?1:0,Math.min(1,dt*5));for(const {b,rest,phase} of swing)b.quaternion.copy(rest).multiply(q.setFromAxisAngle(axis,Math.sin(time*4+phase)*(.003+energy*.012)))},dispose(){release(root);pivot.removeFromParent()}};
  }catch(e){release(root);pivot?.removeFromParent();throw e}
 }
+
+export function fitLocalMuffler(file,avatar,anchor,kind){return modelDecodeQueue.run(()=>fitLocalMufflerInternal(file,avatar,anchor,kind),{priority:5})}

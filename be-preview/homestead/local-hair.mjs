@@ -1,3 +1,4 @@
+import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 
@@ -28,7 +29,7 @@ export function attachHairAtHead(root,avatar,head){
  head.add(pivot);pivot.add(root);
  return pivot;
 }
-export async function fitLocalHair(file,avatar,head,style='platinum'){
+async function fitLocalHairInternal(file,avatar,head,style='platinum'){
  if(!file||file.size>8*1024*1024)throw Error('请选择已适配的麻薯发型 GLB');
  const bytes=await file.arrayBuffer(),urls=new Set(),manager=new T.LoadingManager();
  manager.setURLModifier(url=>{if(!url.startsWith('blob:'))throw Error('发型禁止请求外部资源');urls.add(url);return url});
@@ -64,3 +65,5 @@ export async function fitLocalHair(file,avatar,head,style='platinum'){
   };
  }catch(e){release(root);for(const t of palettes.values())t.dispose();pivot?.removeFromParent();throw e}
 }
+
+export function fitLocalHair(file,avatar,head,style){return modelDecodeQueue.run(()=>fitLocalHairInternal(file,avatar,head,style),{priority:5})}
