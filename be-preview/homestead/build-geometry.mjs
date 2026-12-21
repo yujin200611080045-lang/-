@@ -4,12 +4,12 @@ import {resolvedPlacement} from './furniture-state.mjs?v=33';
 import * as THREE from '../park-vendor/three.module.js';
 import {gothicParts} from './build-heritage-mesh.mjs?v=1';
 import {materials} from './build-materials.mjs?v=2';
-import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=8';
+import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=9';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=12';
+import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=13';
 
-import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=1';
+import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
 const trim='#92765b',cutWood='#d7bd97';
 const width=wallDepth;

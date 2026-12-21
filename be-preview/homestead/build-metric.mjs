@@ -9,14 +9,32 @@ export function cleanMetric(raw){
 }
 export const bay=(metric,axis,i)=>metric?.[axis]?.[Math.floor(i)]??legacyBay;
 export function axisAt(metric,axis,n){
- const i=Math.floor(n);let a=0;
- if(i>=0)for(let k=0;k<i;k++)a+=bay(metric,axis,k);else for(let k=i;k<0;k++)a-=bay(metric,axis,k);
- return a+(n-i)*bay(metric,axis,i);
+ if(!Number.isFinite(n))return NaN;
+ const i=Math.floor(n),row=metric?.[axis];let a=n*legacyBay;
+ if(!row)return a;
+ for(const key in row){
+  const k=Number(key),delta=row[key]-legacyBay;
+  if(i>=0&&k>=0&&k<i)a+=delta;
+  else if(i<0&&k>=i&&k<0)a-=delta;
+  if(k===i)a+=(n-i)*delta;
+ }
+ return a;
 }
 export function axisIndex(metric,axis,n){
- let i=0,a=0;if(n>=0){while(a+bay(metric,axis,i)<=n&&i<1000){a+=bay(metric,axis,i);i++}}
- else while(a>n&&i> -1000){i--;a-=bay(metric,axis,i)}
- return i+(n-a)/bay(metric,axis,i);
+ if(!Number.isFinite(n))return NaN;
+ const row=metric?.[axis];let index=n/legacyBay;
+ if(row&&Object.keys(row).length){
+  const lo=axisAt(metric,axis,-18),hi=axisAt(metric,axis,19);
+  if(n<=lo)index=-18+(n-lo)/legacyBay;
+  else if(n>=hi)index=19+(n-hi)/legacyBay;
+  else{
+   let left=-18,right=19;
+   while(right-left>1){const mid=Math.floor((left+right)/2);if(axisAt(metric,axis,mid)<=n)left=mid;else right=mid}
+   index=left+(n-axisAt(metric,axis,left))/bay(metric,axis,left);
+  }
+ }
+ const rounded=Math.round(index);
+ return Math.abs(index-rounded)<1e-9?rounded:index;
 }
 export const pointAt=(m,x,z)=>[axisAt(m,'x',x),axisAt(m,'z',z)];
 export const cellAt=(m,x,z)=>Math.floor(axisIndex(m,'x',x))+','+Math.floor(axisIndex(m,'z',z));

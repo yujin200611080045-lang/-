@@ -1,7 +1,7 @@
 import {materialFor,materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
 import {poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {cleanMetric,bay,axisAt,rectAt,edgeAt,pointAt,stairAt,cellAt} from './build-metric.mjs?v=1';
+import {cleanMetric,bay,axisAt,rectAt,edgeAt,pointAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 export const cellSize=1.65;
 export const editorLevelLimit=5;
 export const gridLimit=18;
@@ -91,15 +91,15 @@ function readLevel(raw,index){
 }
 export function readPlan(raw){
  if(!raw||typeof raw!=='object'||!text(raw.id,100)||!Array.isArray(raw.levels)||!raw.levels.length)return null;
- const ids=new Set(),levels=raw.levels.map((rawLevel,index)=>{
+ const metric=cleanMetric(raw.metric),ids=new Set(),levels=raw.levels.map((rawLevel,index)=>{
   let level=readLevel(rawLevel,index);
   if(ids.has(level.id))level.id='level-'+index+'-'+level.id;
   ids.add(level.id);
   const rawRecords=Array.isArray(rawLevel?.roomRecords)?rawLevel.roomRecords:[];
   level.roomRecords=rawRecords.slice(0,1500).filter(r=>typeof r?.id==='string'&&r.id.length<=180&&Array.isArray(r.cells)).map(r=>({id:r.id,name:text(r.name,30),cells:[...new Set(r.cells.filter(k=>typeof k==='string'&&keyPattern.test(k)))].slice(0,1400)}));
-  return refreshRoomRecords(level);
+  return refreshRoomRecords(level,metric);
  });
- const metric=cleanMetric(raw.metric);return {id:text(raw.id,100),name:text(raw.name,60)||'未命名图纸',metric,levels};
+ return {id:text(raw.id,100),name:text(raw.name,60)||'未命名图纸',metric,levels};
 }
 function placed(raw){
  const plan=readPlan(raw?.plan);
@@ -148,10 +148,9 @@ export function reconcileRooms(level,holes=new Set(Object.keys(level.holes||{}))
   parts.push(queue.sort());
  }
  const previous=(Array.isArray(level.roomRecords)?level.roomRecords:[]).filter(r=>r&&typeof r.id==='string'&&Array.isArray(r.cells));
- const candidates=[];
- for(let i=0;i<parts.length;i++){const set=new Set(parts[i]);for(let j=0;j<previous.length;j++){
-  const overlap=previous[j].cells.filter(k=>set.has(k)).length;if(overlap)candidates.push({i,j,overlap});
- }}
+ const candidates=[],priorByCell=new Map();
+ for(let j=0;j<previous.length;j++)for(const key of previous[j].cells){let list=priorByCell.get(key);if(!list)priorByCell.set(key,list=[]);list.push(j)}
+ for(let i=0;i<parts.length;i++){const counts=new Map();for(const key of parts[i])for(const j of priorByCell.get(key)??[])counts.set(j,(counts.get(j)??0)+1);for(const [j,overlap] of counts)candidates.push({i,j,overlap})}
  candidates.sort((a,b)=>b.overlap-a.overlap||a.i-b.i||a.j-b.j);
  const assigned=new Map(),used=new Set();
  for(const c of candidates)if(!assigned.has(c.i)&&!used.has(previous[c.j].id)){assigned.set(c.i,previous[c.j]);used.add(previous[c.j].id)}
@@ -164,8 +163,8 @@ export function reconcileRooms(level,holes=new Set(Object.keys(level.holes||{}))
    depth:axisAt(metric,'z',Math.max(...points.map(p=>p[1]))+1)-axisAt(metric,'z',Math.min(...points.map(p=>p[1])))};
  });
 }
-export function refreshRoomRecords(level){
- const records=reconcileRooms(level),seen=new Set();
+export function refreshRoomRecords(level,metric){
+ const records=reconcileRooms(level,undefined,metric),seen=new Set();
  // Prevent an old retained ID from colliding with a newly created anchor ID.
  for(const row of records){if(seen.has(row.id))row.id=makeId();seen.add(row.id)}
  return {...level,roomRecords:records};

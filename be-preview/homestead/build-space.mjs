@@ -1,7 +1,7 @@
 import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab,openingDimensions} from './build-plan.mjs?v=8';
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt,stairAt} from './build-metric.mjs?v=1';
+import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt,stairAt} from './build-metric.mjs?v=2';
 export function roofRectangles(entries){
  const remaining=new Map(entries),rects=[];
  const code=roof=>[roof.type,roof.material,roof.color,roof.pitch].join('|');
@@ -200,9 +200,16 @@ export function entryProfile(terrain,pose,x,z,dx,dz){
  const steps=Math.max(entrySteps,Math.ceil(Math.max(0,pose.y-height)/.18));
  return {depth,height,steps,tread:depth/steps};
 }
+const boundsCache=new WeakMap();
+export function nearStructure(description,x,z,padding=0){
+ let bounds=boundsCache.get(description);
+ if(!bounds){bounds=houseBounds(description);boundsCache.set(description,bounds)}
+ return Math.hypot(x-bounds.center[0],z-bounds.center[1])<=bounds.radius+padding;
+}
 export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false){
- const natural=terrain.sample(px,pz).y;
  const [x,z]=localPoint(pose,px,pz);
+ if(!nearStructure(description,x,z,32))return [];
+ const natural=terrain.sample(px,pz).y;
  const key=cellAt(description.metric,x,z);
  const candidates=[];
  for(const slot of description.levels){
@@ -226,6 +233,7 @@ export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false
 
 export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.17){
  const [x,z]=localPoint(pose,px,pz);
+ if(!nearStructure(description,x,z,2+radius))return false;
  const y=feet-pose.y,top=head-pose.y;
  const metric=description.metric,a=Math.floor(axisIndex(metric,'x',x)),b=Math.floor(axisIndex(metric,'z',z)),key=cellKey(a,b);
  if(pose.foundation==='stilts'&&y<-.13&&Object.hasOwn(description.levels[0].level.cells,key)){

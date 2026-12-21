@@ -101,3 +101,7 @@ test('orthographic framing preserves target-plane scale and aspect',()=>{const b
 
 import {createDetailBudget} from './build-render-budget.mjs';
 test('mobile and recovery omit costly decorative geometry without changing structural data',()=>{const b=createDetailBudget({mobile:true});assert.equal(b.remaining,0);assert(!b.take(1));const p=createDetailBudget({mobile:true,preview:true});assert(p.take(100,4));assert(!p.take(100,4));assert.equal(p.remaining,300);assert(!createDetailBudget({recovery:true}).take(1));});
+
+test('metric conversion round trips legacy and custom axes including distant positions',()=>{
+ for(const m of [undefined,{x:{},z:{}},{x:{'-18':.65,'-2':2.8,'0':4,'18':.7},z:{'-1':3}}])for(const axis of ['x','z'])for(const n of [-10000,-19,-18,-2,-1.5,-1,0,.4,1,18,19,10000]){const world=axisAt(m,axis,n);assert(Math.abs(axisIndex(m,axis,world)-n)<1e-7)}
+});
