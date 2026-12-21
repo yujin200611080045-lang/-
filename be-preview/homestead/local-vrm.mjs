@@ -1,3 +1,4 @@
+import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import {normalizeSkinMaterials} from './skin-material.mjs';
 import {createFaceController} from './face-texture.mjs?v=3';
 import {actorWalkSpeed,gaitAdvance,gaitStride} from './locomotion.mjs?v=3';
@@ -59,7 +60,7 @@ async function decodeSource(file){
 const localSources=new WeakMap();
 async function acquireSource(file){
  let entry=localSources.get(file);
- if(!entry){entry={users:0,promise:decodeSource(file)};localSources.set(file,entry)}
+ if(!entry){entry={users:0,promise:modelDecodeQueue.run(()=>decodeSource(file),{priority:10})};localSources.set(file,entry)}
  entry.users++;
  let source;
  try{source=await entry.promise}catch(e){entry.users--;if(localSources.get(file)===entry)localSources.delete(file);throw e}
