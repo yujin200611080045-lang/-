@@ -70,6 +70,68 @@ function moveEdge(level,from,to){
  delete level.walls[from];
  if(walls.get(from).type!=='wall'||walls.get(from).material)level.walls[destination]=walls.get(from);
 }
+
+ // Select a continuous straight run with the same interior/exterior relation.
+ // Stop at junctions so dragging one wall cannot silently move a different room.
+ export function wallRun(level,from){
+ const walls=floorWalls(level);if(!walls.has(from))return [];
+ const [axis,x,z]=edgePoint(from),dx=axis==='h'?1:0,dz=1-dx;
+ const side=key=>edgeCells(key).map(k=>exists(level.cells,k)&&!level.decks[k]).join('/');
+ const signature=side(from),result=[from];
+ for(const dir of [-1,1])for(let i=1;i<=gridLimit*2+2;i++){
+  const a=x+dx*dir*i,b=z+dz*dir*i,key=edgeKey(axis,a,b);
+  const vx=dir>0?a:a+dx,vz=dir>0?b:b+dz;
+  const cross=axis==='h'?[edgeKey('v',vx,vz-1),edgeKey('v',vx,vz)]:[edgeKey('h',vx-1,vz),edgeKey('h',vx,vz)];
+  if(cross.some(k=>walls.has(k))||!walls.has(key)||side(key)!==signature)break;
+  if(dir<0)result.unshift(key);else result.push(key);
+ }
+ return result;
+}
+function moveWallRun(level,from,to){
+ const run=wallRun(level,from);if(!run.length)throw Error('请从墙面开始拖动');
+ const [axis,x,z]=edgePoint(from),shift=axis==='h'?Math.round(to.z)-z:Math.round(to.x)-x;
+ if(!shift)return;
+ const walls=floorWalls(level),inside=edgeCells(from).filter(k=>exists(level.cells,k));
+ if(inside.length!==1&&inside.length!==2)throw Error('请选择普通室内墙或外墙');
+ // A straight partition may move only between parallel boundary walls. Reject
+ // crossings rather than silently erase perpendicular walls or their openings.
+ if(inside.length===2){
+  for(const key of run){
+   const [,a,b]=edgePoint(key);
+   for(let i=1;i<=Math.abs(shift);i++){
+    const d=Math.sign(shift)*i,target=edgeKey(axis,a+(axis==='v'?d:0),b+(axis==='h'?d:0));
+    if(walls.has(target)||!edgeCells(target).every(k=>exists(level.cells,k)&&!level.decks[k]&&!level.holes[k]))throw Error('移动范围与其他墙体或楼板边界冲突');
+    const crossed=edgeCells(target);if(crossed.some(k=>level.columns[k]||level.stairs.some(t=>cellKey(t.x,t.z)===k)))throw Error('移动范围内有立柱或楼梯');
+   }
+  }
+  const [,a,b]=edgePoint(run[0]),[,u,v]=edgePoint(run.at(-1)),crossAt=(x,z)=>axis==='h'?[edgeKey('v',x,z-1),edgeKey('v',x,z)]:[edgeKey('h',x-1,z),edgeKey('h',x,z)];
+  const endpoints=[[a,b],[u+(axis==='h'?1:0),v+(axis==='v'?1:0)]];
+  for(const [ex,ez] of endpoints){
+   for(let i=0;i<=Math.abs(shift);i++){
+    const d=Math.sign(shift)*i,edges=crossAt(ex+(axis==='v'?d:0),ez+(axis==='h'?d:0));
+    if(!edges.some(k=>walls.has(k)))throw Error('整面隔墙移动需要连续的两侧墙体');
+   }
+  }
+ }else{
+  // Exterior shifts with attached interior partitions need topology editing.
+  // Keep those cases on the original single-segment tool.
+  for(const key of run){
+   const [,a,b]=edgePoint(key),cells=edgeCells(key),inner=cells.find(k=>exists(level.cells,k)),outer=cells.find(k=>!exists(level.cells,k));
+   if(!inner||!outer)throw Error('外墙边缘不连续');
+   const [ix,iz]=cellPoint(inner),[ox,oz]=cellPoint(outer),nx=ox-ix,nz=oz-iz,outward=shift*(nx+nz)>0;
+   for(let i=0;i<Math.abs(shift);i++){
+    const k=cellKey(ix+nx*(outward?i+1:-i),iz+nz*(outward?i+1:-i));
+    if(level.columns[k]||level.holes[k]||level.decks[k]||level.rooms[k]||level.zones[k]||level.stairs.some(t=>cellKey(t.x,t.z)===k))throw Error('移动会影响楼梯、立柱、命名或特殊地板，请先调整这些构件');
+    if(!outward){const [cx,cz]=cellPoint(k);for(const e of [edgeKey('h',cx,cz),edgeKey('h',cx,cz+1),edgeKey('v',cx,cz),edgeKey('v',cx+1,cz)])if(!run.includes(e)&&Object.hasOwn(level.walls,e)&&level.walls[e])throw Error('缩小房间会移除已有墙体或门窗')}
+   }
+  }
+ }
+ for(const key of run){
+  const [,a,b]=edgePoint(key);
+  moveEdge(level,key,{x:a+(axis==='v'?shift:0),z:b+(axis==='h'?shift:0)});
+ }
+}
+
 export function changeGrid(plan,index,tool,start,end,value){
  const next=structuredClone(plan),level=next.levels[index],a={x:Math.floor(start.x),z:Math.floor(start.z)},b={x:Math.floor(end.x),z:Math.floor(end.z)};
  const selected=cellKey(b.x,b.z),edge=nearestEdge(end);
@@ -108,6 +170,7 @@ export function changeGrid(plan,index,tool,start,end,value){
    if(wall?.type==='door'||wall?.type==='window')level.walls[edge]={type:'wall',material:wall.material,frame:''};
    else if(wall)level.walls[edge]=null;
    break;
+  case 'moveWallRun':moveWallRun(level,nearestEdge(start),end);break;
   case 'moveWall':moveEdge(level,nearestEdge(start),end);break;
   case 'moveOpening':{
    const from=nearestEdge(start),opening=floorWalls(level).get(from);
