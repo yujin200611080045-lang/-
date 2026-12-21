@@ -1,3 +1,4 @@
+import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import {markHome} from './startup-diagnostics.mjs?v=1';
 import {fixtureLight,rankLights,lampSettings,lampColor} from './light-budget.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
@@ -74,7 +75,7 @@ export function createFurnitureView(scene,changed){
  function cached(id){
   if(packages.has(id))return packages.get(id);
   const record={asset:null,error:null,last:now()};
-  pendingLoads++;markHome('furniture-model-request',{pending:pendingLoads,cached:packages.size});record.promise=loader.loadAsync(modelUrl(id)).then(gltf=>{
+  pendingLoads++;markHome('furniture-model-request',{pending:pendingLoads,cached:packages.size});record.promise=modelDecodeQueue.run(()=>loader.loadAsync(modelUrl(id)),{cancelled:()=>disposed}).then(gltf=>{
    if(disposed){disposeTemplates(gltf.scene);return null}
    markHome('furniture-model-loaded',{pending:pendingLoads-1,cached:packages.size});
    record.asset=gltf.scene;
