@@ -1,8 +1,8 @@
-import {announce} from './build-app.mjs?v=92';
+import {announce} from './build-app.mjs?v=93';
 
 export function attachBuildingInteractions(stage,{scene,state,commit,building,signal,firstPerson,approach,decorate}){
  const canvas=stage.querySelector('canvas');
- let subject=null,mode='',busy=false,press=null,floor=0,cut='cut',style='natural',projection='perspective';
+ let subject=null,mode='',busy=false,press=null,floor=0,cut='cut';
  const contacts=new Set();
  const panel=document.createElement('section');
  panel.className='beHouseActions';panel.hidden=true;
@@ -26,11 +26,11 @@ export function attachBuildingInteractions(stage,{scene,state,commit,building,si
   mode='inside';floor=0;cut='cut';stage.dataset.inHouse='true';
   cameraControl.querySelector('input').value='50';
   panel.innerHTML='<div><label>楼层 <select data-house-floor></select></label>'+
-   '<label>墙体 <select data-house-cut><option value="cut">隐藏遮挡墙</option><option value="half">半高墙</option><option value="full">完整墙</option></select></label><label>画风 <select data-house-style><option value="natural">岛屿原生</option><option value="soft">柔和3渲2</option></select></label><label>镜头 <select data-house-projection><option value="perspective">透视</option><option value="orthographic">正交</option></select></label></div>'+
+   '<label>墙体 <select data-house-cut><option value="cut">隐藏遮挡墙</option><option value="half">半高墙</option><option value="full">完整墙</option></select></label></div>'+
    '<button type="button" data-house-decorate>装修</button><button type="button" data-house-close>退出室内</button>';
   const levels=panel.querySelector('[data-house-floor]');
   subject.plan.levels.forEach((level,i)=>levels.add(new Option((i+1)+' 楼'+(level.attic?' · 阁楼':''),i)));
-  panel.querySelector('[data-house-style]').value=style;panel.querySelector('[data-house-projection]').value=projection;scene.enterInterior(subject,floor,cut,style,projection);
+  scene.enterInterior(subject,floor,cut);
  }
  async function toggle(hit){
   if(busy||!hit.key)return;
@@ -67,9 +67,7 @@ export function attachBuildingInteractions(stage,{scene,state,commit,building,si
   if(mode!=='inside')return;
   if(event.target.hasAttribute('data-house-floor'))floor=Number(event.target.value);
   if(event.target.hasAttribute('data-house-cut'))cut=event.target.value;
-  if(event.target.hasAttribute('data-house-style'))style=event.target.value;
-  if(event.target.hasAttribute('data-house-projection'))projection=event.target.value;
-  scene.enterInterior(subject,floor,cut,style,projection);
+  scene.enterInterior(subject,floor,cut);
  });
  listen(canvas,'pointerdown',event=>{
   if(event.button!==0)return;

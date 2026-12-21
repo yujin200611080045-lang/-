@@ -11,10 +11,6 @@ import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,do
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=1';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
-import {wallCourses} from './build-wall-profile.mjs?v=1';
-import {createDetailBudget} from './build-render-budget.mjs?v=1';
-import {makeInteriorStyler,normalizeInteriorStyle} from './interior-style.mjs?v=1';
-import {floorFinish,foundationCourses,roofBattens} from './build-surface-profile.mjs?v=1';
 const trim='#92765b',cutWood='#d7bd97';
 const width=wallDepth;
 const half=cellSize/2;
@@ -70,20 +66,9 @@ function createTexture(kind){
  }
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
 }
-export function createBuildAssets({mobile=false}={}){
+export function createBuildAssets(){
  const textures=new Map(),surfaces=new Map();
  const box=new THREE.BoxGeometry(1,1,1);
- const roundPost=mobile?box:new THREE.CylinderGeometry(.5,.5,1,8,1,false);
- const roundCourse=mobile?box:roundPost.clone().rotateZ(Math.PI/2);
- // Chamfered box with broad faces and narrow edges, low-poly and bounded.
- function bevelBlock(){
-  const shape=new THREE.Shape(),p=[[-.44,-.5],[.44,-.5],[.5,-.44],[.5,.44],[.44,.5],[-.44,.5],[-.5,.44],[-.5,-.44]];
-  shape.moveTo(...p[0]);for(const point of p.slice(1))shape.lineTo(...point);shape.closePath();
-  const g=new THREE.ExtrudeGeometry(shape,{depth:.88,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.025,bevelThickness:.06});
-  g.translate(0,0,-.44);g.computeBoundingBox();
-  const b=g.boundingBox;g.scale(1/(b.max.x-b.min.x),1/(b.max.y-b.min.y),1/(b.max.z-b.min.z));return g;
- }
- const bevelCourse=mobile?box:bevelBlock();
  // A tapered prism closes each sloped roof at its ends.
  const wedge=new THREE.BufferGeometry();
  const a=[-.5,0,-.5],b=[.5,0,-.5],c=[.5,1,-.5],d=[-.5,0,.5],e=[.5,0,.5],f=[.5,1,.5];
@@ -109,25 +94,24 @@ export function createBuildAssets({mobile=false}={}){
  const sashHit=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
  const good=new THREE.MeshStandardMaterial({color:'#8ecaa3',transparent:true,opacity:.56,depthWrite:false});
  const bad=new THREE.MeshStandardMaterial({color:'#df957f',transparent:true,opacity:.54,depthWrite:false});
- function surface(id,color,instanced=false){
-  const entry=islandSurfaces[id]??islandSurfaces.pine;
-  const shared=mobile&&instanced;
-  const kind=shared?(color?'smooth':entry.kind):entry.kind;
-  const key=shared?'instance:'+kind:makeKey(id,color);
+ function surface(id,color){
+  const key=makeKey(id,color);
   if(!surfaces.has(key)){
-   if(!textures.has(kind)&&!(shared&&kind==='smooth'))textures.set(kind,createTexture(kind));
-   surfaces.set(key,new THREE.MeshStandardMaterial({color:shared?'#ffffff':color??entry.color,map:textures.get(kind)??null,roughness:.96,metalness:0,side:THREE.DoubleSide}));
+   const entry=islandSurfaces[id]??islandSurfaces.pine;
+   const kind=entry.kind;
+   if(!textures.has(kind))textures.set(kind,createTexture(kind));
+   surfaces.set(key,new THREE.MeshStandardMaterial({color:color??entry.color,map:textures.get(kind),roughness:.96,metalness:0,side:THREE.DoubleSide}));
   }
   return surfaces.get(key);
  }
  function dispose(){
-  for(const g of new Set([box,roundPost,roundCourse,bevelCourse]))g.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();
+  box.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();
   for(const item of surfaces.values())item.dispose();
   for(const item of textures.values())item.dispose();
  }
- return {mobile,box,roundPost,roundCourse,bevelCourse,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,surface,dispose};
+ return {box,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,surface,dispose};
 }
-export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost,detailBudget=createDetailBudget()}={}){
+export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
  const roomMaps=description.levels.map(slot=>roomComponents(slot.level.cells,slot.walls));
  const windowMaterial=new THREE.MeshBasicMaterial({color:"#ffc98b",transparent:true,opacity:.68,depthWrite:false});
@@ -193,34 +177,18 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  let levelIndex=0;
  function block(stage,material,cx,y,cz,w,h,d,{color,rz=0,ry=0,shape='box',occluding=false,side=''}={}){
   if(![cx,y,cz,w,h,d].every(Number.isFinite)||w===0||h===0||d===0)return;
-  const instanceTint=!ghost&&assets.mobile?new THREE.Color(color??(islandSurfaces[material]??islandSurfaces.pine).color):null;
-  const surface=ghost??assets.surface(material,color,true);
+  const surface=ghost??assets.surface(material,color);
   const tag=[levelIndex,stage,shape,surface.id,occluding,side].join(':');
-  if(!batches.has(tag))batches.set(tag,{levelIndex,stage,shape,surface,occluding,side,items:[],colors:[]});
+  if(!batches.has(tag))batches.set(tag,{levelIndex,stage,shape,surface,occluding,side,items:[]});
   dummy.position.set(cx,y,cz);dummy.rotation.set(0,ry,rz,'YXZ');dummy.scale.set(w,h,d);
   dummy.updateMatrix();
-  const batch=batches.get(tag);batch.items.push(dummy.matrix.clone());if(instanceTint)batch.colors.push(instanceTint);
+  batches.get(tag).items.push(dummy.matrix.clone());
  }
  function across(stage,mat,edge,y,w,h,d,shift=0,color,occluding=true){
   const [axis,x,z]=edgePoint(edge),isX=axis==='h';
   const p=edgeAt(metric,edge);
   block(stage,mat,p.x+(isX?shift:0),y,p.z+(isX?0:shift),
    isX?w:d,h,isX?d:w,{color,occluding,side:occluding?wallSide(edge):''});
- }
- function wallPanel(mat,edge,y,w,h,d,shift=0){
-  if(w<=0||h<=0)return;
-  const candidate=!ghost&&detailBudget.remaining>0?wallCourses(mat,w,h,d):null;
-  const parts=candidate&&detailBudget.take(candidate.length,mat==='fieldstone'||mat==='masonry'?4:2)?candidate:null;
-  if(!parts){across(2,mat,edge,y,w,h,d,shift);return}
-  // A continuous narrow backing avoids see-through cracks; relief is
-  // confined to the same wall thickness used by character/furniture collision.
-  across(2,mat,edge,y,w,h,d*.58,shift);
-  const p=edgeAt(metric,edge),isX=p.h,side=wallSide(edge);
-  for(const item of parts){
-   const along=shift+item.x;
-   block(2,mat,p.x+(isX?along:0),y+item.y,p.z+(isX?0:along),item.w,item.h,item.d,
-    {color:item.color,shape:item.shape,ry:isX?0:-Math.PI/2,occluding:true,side});
-  }
  }
  function rail(edge,y){
   const length=edgeAt(metric,edge).length;
@@ -242,27 +210,9 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(terrain?.experimental&&pose?.foundation==='stilts'){
      block(0,'pine',cx,floorY-height/2-.09,cz,.31,height,.31);
      block(0,'fieldstone',cx,floorY-height+.06,cz,.47,.26,.47);
-     }else{
-     block(0,'fieldstone',cx,floorY-height/2-.09,cz,w+.008,height,d+.008);
-     // Only exposed foundation sides receive raised courses.
-     if(!ghost&&detailBudget.remaining>0)for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]){
-      if(Object.hasOwn(level.cells,cellKey(x+dx,z+dz)))continue;
-      const courses=foundationCourses(dx?d:w,Math.min(height,.84));if(!detailBudget.take(courses.length,4))continue;
-      for(const p of courses){
-       const sideX=cx+dx*(w/2-.018),sideZ=cz+dz*(d/2-.018);
-       block(0,'fieldstone',sideX+(dz?p.x:0),floorY-.09-Math.min(height,.84)/2+p.y,sideZ+(dx?p.x:0),p.w,p.h,.036,{color:p.color,shape:'bevelCourse',ry:dx?Math.PI/2:0});
-      }
-     }
-    }
+    }else block(0,'fieldstone',cx,floorY-height/2-.09,cz,w+.008,height,d+.008);
    }
-   if(!holes.has(key)){
-    const mat=material||level.floor,candidate=!ghost&&detailBudget.remaining>0?floorFinish(mat,w,d):null,finish=candidate&&detailBudget.take(candidate.length)?candidate:null;
-    if(!finish)block(1,mat,cx,floorY-.055,cz,w+.016,.13,d+.016);
-    else{
-     block(1,mat,cx,floorY-.065,cz,w+.008,.11,d+.008);
-     for(const p of finish)block(1,mat,cx+p.x,floorY-.009,cz+p.z,p.w,.036,p.d,{color:p.color,shape:'box'});
-    }
-   }
+   if(!holes.has(key))block(1,material||level.floor,cx,floorY-.055,cz,w+.016,.13,d+.016);
   }
   for(const [key,material] of Object.entries(level.columns)){
    const [x,z]=cellPoint(key),[cx,cz]=pointAt(metric,x+.5,z+.5);
@@ -271,7 +221,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const h=terrain&&pose?Math.max(.21,pose.y-terrain.sample(wx,wz).y+.1):.30;
     block(0,'fieldstone',cx,y-h/2,cz,.51,h,.51);
    }
-   block(2,material,cx,y+level.height/2,cz,.25,level.height,.25,{shape:material==='log'||material==='twig'?'roundPost':'box'});
+   block(2,material,cx,y+level.height/2,cz,.25,level.height,.25);
    block(2,material,cx,y+level.height-.09,cz,.34,.16,.34);
   }
   const wallHeight=level.height;
@@ -282,7 +232,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const [cx,cz]=edgeCenter(edge,metric),h=edge.startsWith('h:'),height=wallHeight*.87,run=wallLength*.82;
     block(3,'pine',cx,y+wallHeight/2,cz,Math.hypot(height,run),.095,.195,{rz:Math.atan2(height,run),ry:h?0:-Math.PI/2,color:trim,occluding:true,side:wallSide(edge)});
    }
-   if(wall.type==='wall')wallPanel(mat,edge,y+wallHeight/2,wallLength+.016,wallHeight,width);
+   if(wall.type==='wall')across(2,mat,edge,y+wallHeight/2,wallLength+.016,wallHeight,width);
    else{
     const door=wall.type==='door';
     const dimensions=openingDimensions(wall,wallHeight,wallLength),span=dimensions.width;
@@ -290,12 +240,12 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(!ghost)makeOpening(edge,level,y,openingLow,openingHigh,door);
     const remainder=(wallLength-span)/2;
     for(const side of [-1,1]){
-     wallPanel(mat,edge,y+wallHeight/2,remainder+.014,wallHeight,width,side*(span/2+remainder/2));
+     across(2,mat,edge,y+wallHeight/2,remainder+.014,wallHeight,width,side*(span/2+remainder/2));
      across(3,'pine',edge,y+(openingHigh+openingLow)/2,style==='trim'?.11:.077,openingHigh-openingLow+.04,.182,side*(span/2-.038),trim);
     }
-    if(openingLow>0)wallPanel(mat,edge,y+openingLow/2,span+.014,openingLow,width);
+    if(openingLow>0)across(2,mat,edge,y+openingLow/2,span+.014,openingLow,width);
     const crown=wallHeight-openingHigh;
-    wallPanel(mat,edge,y+openingHigh+crown/2,span+.014,crown,width);
+    across(2,mat,edge,y+openingHigh+crown/2,span+.014,crown,width);
     across(3,'pine',edge,y+openingHigh-.025,span+.09,style==='trim'?.115:.078,.194,0,trim);
     if(door&&index===0){
      const outward=doorOutward(level,edge);
@@ -387,10 +337,6 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    function pane(a,b,yA,yB){
     const u=(a+b)/2,dy=yB-yA,angle=Math.atan2(dy,b-a),span=Math.hypot(b-a,dy);
     roofBlock(u,alongCenter,top+(yA+yB)/2,span,.107,alongLength,{color:spec.color,rz:angle});
-    const battens=!ghost&&detailBudget.remaining>0?roofBattens(spec.material,span,alongLength):[];
-    if(detailBudget.take(battens.length))for(const p of battens){
-     roofBlock(u+p.x*Math.cos(angle)-.06*Math.sin(angle),alongCenter,top+(yA+yB)/2+p.x*Math.sin(angle)+.06*Math.cos(angle),p.w,p.h,p.d,{color:spec.color,rz:angle});
-    }
     for(const v of [alongStart-alongEave[0],alongStart+long+alongEave[1]])
      roofBlock(u,v,top+(yA+yB)/2-.072,span+.025,.095,.095,{mat:'pine',color:trim,rz:angle});
    }
@@ -406,15 +352,14 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
  }
  for(const batch of batches.values()){
-  const {stage,levelIndex,shape,surface,occluding,side,items,colors}=batch;
+  const {stage,levelIndex,shape,surface,occluding,side,items}=batch;
   const mesh=new THREE.InstancedMesh(assets[shape],surface,items.length);
-  for(let i=0;i<items.length;i++){mesh.setMatrixAt(i,items[i]);if(colors[i])mesh.setColorAt(i,colors[i])}
-  mesh.castShadow=!ghost&&(!assets.mobile||stage===2||stage===4);mesh.receiveShadow=!ghost;
+  for(let i=0;i<items.length;i++)mesh.setMatrixAt(i,items[i]);
+  mesh.castShadow=!ghost;mesh.receiveShadow=!ghost;
   mesh.computeBoundingSphere();
   root.add(mesh);sections.push({stage,levelIndex,occluding,mesh,side});meshes.push(mesh);
  }
- const interiorStyler=makeInteriorStyler(root);
- let maxStage=4,view={floor:-1,roof:true,walls:true,cut:'full',near:null,style:'natural'};
+ let maxStage=4,view={floor:-1,roof:true,walls:true,cut:'full',near:null};
  function nearSide(side){
   return Boolean(view.near&&view.near.has(side));
  }
@@ -457,21 +402,20 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   return changed;
  }
- function dispose(){interiorStyler.dispose();for(const mesh of meshes)mesh.dispose();windowMaterial.dispose();root.removeFromParent()}
+ function dispose(){for(const mesh of meshes)mesh.dispose();windowMaterial.dispose();root.removeFromParent()}
  if(pose)setPose(pose);
  return {
   root,description,openings,roomMaps,setPose,dispose,setOpeningStates,animateOpenings,
   setStage(value){maxStage=value;visibility()},
-  setView(value){view={...view,...value};interiorStyler.set(view.style);visibility()},
+  setView(value){view={...view,...value};visibility()},
   setGhost(valid){for(const mesh of meshes)mesh.material=valid?assets.good:assets.bad},
  };
 }
-export function createSiteBuildings(scene,world,{mobile=false,recovery=false}={}){
- const assets=createBuildAssets({mobile}),models=new Map();
+export function createSiteBuildings(scene,world){
+ const assets=createBuildAssets(),models=new Map();
  let ghost,clock=0,needsShadow=false,movingId;
  function sync(buildings,animateId){
   lastFurniture=null;
-  const detailBudget=createDetailBudget({mobile,recovery});
   const ids=new Set(buildings.map(item=>item.id));
   for(const [id,old] of models){
    if(!ids.has(id)){old.house.dispose();models.delete(id);needsShadow=true}
@@ -482,9 +426,9 @@ export function createSiteBuildings(scene,world,{mobile=false,recovery=false}={}
    if(old?.building.plan===building.plan&&old.building.x===building.x&&old.building.z===building.z&&old.building.y===building.y&&poseAngle(old.building)===poseAngle(building)&&old.building.foundation===building.foundation){
     old.building=building;old.house.setOpeningStates(building);needsShadow=true;continue;
    }
-   old?.house.dispose();if(inside===building.id)lastView='';
+   old?.house.dispose();
    const pose=building;
-   const house=createHouse(assets,building.plan,{terrain:world.terrain,pose,detailBudget});
+   const house=createHouse(assets,building.plan,{terrain:world.terrain,pose});
    scene.add(house.root);
    house.root.visible=building.id!==movingId;
    const animating=building.id===animateId;
@@ -540,9 +484,9 @@ export function createSiteBuildings(scene,world,{mobile=false,recovery=false}={}
   return null;
  }
  let inside=null,lastView='';
- function cutaway(id,floor,cut,position,style='natural'){
+ function cutaway(id,floor,cut,position){
   if(inside!==id){
-   models.get(inside)?.house.setView({floor:-1,roof:true,walls:true,cut:'full',near:null,style:'natural'});
+   models.get(inside)?.house.setView({floor:-1,roof:true,walls:true,cut:'full',near:null});
    inside=id;lastView='';
   }
   const model=models.get(id);
@@ -552,10 +496,10 @@ export function createSiteBuildings(scene,world,{mobile=false,recovery=false}={}
   const near=new Set();
   if(Math.abs(x-cx)>.12)near.add(x<cx?'west':'east');
   if(Math.abs(z-cz)>.12)near.add(z<cz?'north':'south');
-  const state=[floor,cut,normalizeInteriorStyle(style),...near].join(':');
+  const state=[floor,cut,...near].join(':');
   if(state===lastView)return false;
   lastView=state;
-  house.setView({floor,roof:false,walls:true,cut,near,style});
+  house.setView({floor,roof:false,walls:true,cut,near});
   return true;
  }
  function entry(id){

@@ -60,8 +60,7 @@ const doorName=/^door(?:Left|Right)?$/i;
 function ownsDoors(spec){return spec.doors&&spec.asset.nodes.some(n=>doorName.test(n)||/^drawer/i.test(n))}
 export function canUseFurniture(spec){return !!spec&&(!!spec.switch||ownsDoors(spec))}
 
-import {setInteriorMaterial,normalizeInteriorStyle} from './interior-style.mjs?v=1';
-export function createFurnitureView(scene,changed,{mobile=false}={}){
+export function createFurnitureView(scene,changed){
  const root=new THREE.Group(),ghostRoot=new THREE.Group();scene.add(root,ghostRoot);
  const packages=new Map(),objects=new Map(),patterns=new Map(),lightPool=[];
  let furniture={items:[]},buildings=[],interior=null,movingId=null,disposed=false,ghost=null,lastModels=null,lastBuildings=null;
@@ -70,18 +69,16 @@ export function createFurnitureView(scene,changed,{mobile=false}={}){
  for(let i=0;i<3;i++){
   const light=new THREE.PointLight('#ffd89d',0,4,2);light.visible=false;scene.add(light);lightPool.push(light);
  }
- const materialVariant=new THREE.Color();let loadTail=Promise.resolve();
- function loadModel(id){if(disposed)throw Error('场景已关闭');return loader.loadAsync(modelUrl(id))}
+ const materialVariant=new THREE.Color();
  function cached(id){
   if(packages.has(id))return packages.get(id);
   const record={asset:null,error:null,last:now()};
-  const task=mobile?loadTail.then(()=>loadModel(id)):Promise.resolve().then(()=>loadModel(id));
-  record.promise=task.then(gltf=>{
+  record.promise=loader.loadAsync(modelUrl(id)).then(gltf=>{
    if(disposed){disposeTemplates(gltf.scene);return null}
    record.asset=gltf.scene;
    return record.asset;
   }).catch(error=>{record.error=error;packages.delete(id);return null});
-  if(mobile)loadTail=record.promise.then(()=>new Promise(resolve=>setTimeout(resolve,90)));packages.set(id,record);return record;
+  packages.set(id,record);return record;
  }
  function texture(name){
   if(!patterns.has(name))patterns.set(name,pattern(name));
@@ -178,7 +175,7 @@ export function createFurnitureView(scene,changed,{mobile=false}={}){
      anchor.add(sprite);model.flames.push(sprite);
     }
    }
-   model.ready=true;if(!isGhost)styleModel(model);appearance(model,true);blanketAppearance(model);if(isGhost)previewAppearance(model);changed();
+   model.ready=true;appearance(model,true);blanketAppearance(model);if(isGhost)previewAppearance(model);changed();
   });
   pose(model);return model;
  }
@@ -216,10 +213,8 @@ export function createFurnitureView(scene,changed,{mobile=false}={}){
    pos.needsUpdate=true;part.geometry.computeVertexNormals();part.geometry.computeBoundingSphere();
   }
  }
- function styleModel(model){const style=interior?.id===model.local.buildingId?normalizeInteriorStyle(interior.style):'natural';for(const material of model.materials){if(style==='soft'||material.userData?.interiorStyleControl)setInteriorMaterial(material,style)}}
  function visibility(){
   for(const model of objects.values()){
-   styleModel(model);
    const {buildingId,levelId}=model.local;
    const floor=model.house.plan.levels.findIndex(level=>level.id===levelId);
    const attached=ghost&&model.row.placement.parentId===ghost.row.id?resolvedPlacement(model.row,[ghost.row]):null;
@@ -338,7 +333,7 @@ export function createFurnitureView(scene,changed,{mobile=false}={}){
    return [{id:row.id,x,z,y:house.y+p.y,restY:house.y+p.y+spec.height*.27,entry:{x:entryX,z:entryZ,y:house.y+p.y},houseId:house.id}];
   });
  }
- return {sync,preview,tick,whenLoaded:()=>Promise.allSettled([...packages.values()].map(record=>record.promise)),activeMotion:()=>activeMotion,pick,petBeds,ready:()=>!!ghost?.ready,
+ return {sync,preview,tick,activeMotion:()=>activeMotion,pick,petBeds,ready:()=>!!ghost?.ready,
   cutaway(value){interior=value;visibility();changed()},
   moving(id){movingId=id;visibility();changed()},
   dispose(){

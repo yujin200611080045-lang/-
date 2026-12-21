@@ -1,8 +1,6 @@
 import {localPoint} from './island-orientation.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
-import {createBuildAssets,createHouse} from './build-geometry.mjs?v=19';
-import {createDetailBudget} from './build-render-budget.mjs?v=1';
-import {orthographicBounds} from './interior-camera.mjs?v=1';
+import {createBuildAssets,createHouse} from './build-geometry.mjs?v=20';
 import {describePlan} from './build-plan.mjs?v=8';
 
 function createPreviewRenderer(canvas,preserveDrawingBuffer=false){
@@ -14,13 +12,13 @@ function createPreviewRenderer(canvas,preserveDrawingBuffer=false){
  const hemi=new THREE.HemisphereLight('#eef5e3','#a8a284',1.92);
  const sun=new THREE.DirectionalLight('#fff3dc',2.03);
  sun.position.set(-52,86,-22);scene.add(hemi,sun);
- const camera=new THREE.PerspectiveCamera(39,1,.065,500),ortho=new THREE.OrthographicCamera(-1,1,1,-1,.065,500);
- const assets=createBuildAssets({mobile:matchMedia('(pointer:coarse)').matches});
+ const camera=new THREE.PerspectiveCamera(39,1,.065,500);
+ const assets=createBuildAssets();
  const outward=new THREE.Vector3(),right=new THREE.Vector3(),up=new THREE.Vector3();
- let house,focus,corners,view={floor:-1,roof:true,walls:true,cutaway:true,style:'natural',projection:'perspective'};
+ let house,focus,corners,view={floor:-1,roof:true,walls:true,cutaway:true};
  function usePlan(plan,description=describePlan(plan)){
   house?.dispose();
-  house=createHouse(assets,plan,{description,detailBudget:createDetailBudget({mobile:matchMedia('(pointer:coarse)').matches,preview:true})});
+  house=createHouse(assets,plan,{description});
   scene.add(house.root);
   const bounds=new THREE.Box3().setFromObject(house.root);
   if(bounds.isEmpty())bounds.set(new THREE.Vector3(-1,0,-1),new THREE.Vector3(1,1,1));
@@ -48,7 +46,7 @@ function createPreviewRenderer(canvas,preserveDrawingBuffer=false){
    if(Math.abs(outward.z)>.12)near.add(outward.z>0?'south':'north');
   }
   house.setView({...view,near,cut:near.size?'cut':'full'});
-  if(view.projection==='orthographic'){Object.assign(ortho,orthographicBounds(fit*magnification,camera.fov,camera.aspect));ortho.position.copy(camera.position);ortho.quaternion.copy(camera.quaternion);ortho.updateProjectionMatrix();renderer.render(scene,ortho)}else renderer.render(scene,camera);
+  renderer.render(scene,camera);
  }
  return {
   usePlan,render,
