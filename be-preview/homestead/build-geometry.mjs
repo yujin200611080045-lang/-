@@ -12,6 +12,7 @@ import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,do
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=1';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
 import {wallCourses} from './build-wall-profile.mjs?v=1';
+import {floorFinish,foundationCourses,roofBattens} from './build-surface-profile.mjs?v=1';
 const trim='#92765b',cutWood='#d7bd97';
 const width=wallDepth;
 const half=cellSize/2;
@@ -236,9 +237,26 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(terrain?.experimental&&pose?.foundation==='stilts'){
      block(0,'pine',cx,floorY-height/2-.09,cz,.31,height,.31);
      block(0,'fieldstone',cx,floorY-height+.06,cz,.47,.26,.47);
-    }else block(0,'fieldstone',cx,floorY-height/2-.09,cz,w+.008,height,d+.008);
+     }else{
+     block(0,'fieldstone',cx,floorY-height/2-.09,cz,w+.008,height,d+.008);
+     // Only exposed foundation sides receive raised courses.
+     if(!ghost)for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]){
+      if(Object.hasOwn(level.cells,cellKey(x+dx,z+dz)))continue;
+      for(const p of foundationCourses(dx?d:w,Math.min(height,.84))){
+       const sideX=cx+dx*(w/2-.018),sideZ=cz+dz*(d/2-.018);
+       block(0,'fieldstone',sideX+(dz?p.x:0),floorY-.09-Math.min(height,.84)/2+p.y,sideZ+(dx?p.x:0),p.w,p.h,.036,{color:p.color,shape:'bevelCourse',ry:dx?Math.PI/2:0});
+      }
+     }
+    }
    }
-   if(!holes.has(key))block(1,material||level.floor,cx,floorY-.055,cz,w+.016,.13,d+.016);
+   if(!holes.has(key)){
+    const mat=material||level.floor,finish=ghost?null:floorFinish(mat,w,d);
+    if(!finish)block(1,mat,cx,floorY-.055,cz,w+.016,.13,d+.016);
+    else{
+     block(1,mat,cx,floorY-.065,cz,w+.008,.11,d+.008);
+     for(const p of finish)block(1,mat,cx+p.x,floorY-.009,cz+p.z,p.w,.036,p.d,{color:p.color,shape:'box'});
+    }
+   }
   }
   for(const [key,material] of Object.entries(level.columns)){
    const [x,z]=cellPoint(key),[cx,cz]=pointAt(metric,x+.5,z+.5);
@@ -363,6 +381,9 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    function pane(a,b,yA,yB){
     const u=(a+b)/2,dy=yB-yA,angle=Math.atan2(dy,b-a),span=Math.hypot(b-a,dy);
     roofBlock(u,alongCenter,top+(yA+yB)/2,span,.107,alongLength,{color:spec.color,rz:angle});
+    if(!ghost)for(const p of roofBattens(spec.material,span,alongLength)){
+     roofBlock(u+p.x*Math.cos(angle)-.06*Math.sin(angle),alongCenter,top+(yA+yB)/2+p.x*Math.sin(angle)+.06*Math.cos(angle),p.w,p.h,p.d,{color:spec.color,rz:angle});
+    }
     for(const v of [alongStart-alongEave[0],alongStart+long+alongEave[1]])
      roofBlock(u,v,top+(yA+yB)/2-.072,span+.025,.095,.095,{mat:'pine',color:trim,rz:angle});
    }

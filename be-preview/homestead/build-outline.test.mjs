@@ -77,3 +77,13 @@ test('material geometry is deterministic and fits panel bounds',()=>{
  assert.equal(wallCourses('marble',2,2,.132),null);
  assert(wallCourses('log',2,2,.132).every(p=>p.shape==='roundCourse'));
 });
+
+import {floorFinish,foundationCourses,roofBattens} from './build-surface-profile.mjs';
+test('material surface detail is deterministic, bounded and sparse',()=>{
+ for(const mat of ['pine','twig','thatch','fieldstone','masonry']){
+  const p=floorFinish(mat,2.4,1.1);assert(p.length>1&&p.length<200);assert.deepEqual(p,floorFinish(mat,2.4,1.1));
+  for(const a of p){assert(a.w>0&&a.d>0);assert(Math.abs(a.x)+a.w/2<=1.2+1e-8);assert(Math.abs(a.z)+a.d/2<=.55+1e-8)}
+ }
+ for(const a of foundationCourses(2.4,.7)){assert(Math.abs(a.x)+a.w/2<=1.2+1e-8);assert(Math.abs(a.y)+a.h/2<=.35+1e-8)}
+ for(const a of roofBattens('thatch',3,4)){assert(Math.abs(a.x)+a.w/2<=1.5+1e-8);assert(a.d<=4)}
+});
