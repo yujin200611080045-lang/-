@@ -120,24 +120,29 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   let buildings=state.buildings,furniture=furnitureOf(state),furnitureBlocks=furnitureCollider(furniture,buildings);
   const coverFor=(houses,facilities)=>new Set([...coveredPlants(world,houses),...objectsInVolumes(world,facilities.flatMap(outdoorBoxes),{covered:true}).map(o=>o.id)]);
   markHome('cover-build');world.setCover(coverFor(buildings,outdoorOf(state).objects));markHome('cover-done');
+  const resourceOwners=new WeakMap();
+  const labelRoot=(root,name)=>{if(root)resourceOwners.set(root,name)};
+  const labelAdded=(before,name)=>{for(const root of scene.children)if(!before.has(root))labelRoot(root,name)};
+  labelRoot(landDisplay,'terrain');labelRoot(landChunks.root,'terrain');
   const time={value:0};
-  const water=createWater(world,elevations,time);resources.push(water.dispose);
+  const water=createWater(world,elevations,time);labelRoot(water.root,'water');resources.push(water.dispose);
   let shores=null;
   function rebuildShores(houses,facilities){
    if(!world.terrain.experimental)return;
    if(shores){shores.dispose();shores.root.removeFromParent()}
    const volumes=[...houses.flatMap(h=>siteVolumes(describePlan(h.plan),h,localVolumes(describePlan(h.plan),h,world.terrain))),...facilities.flatMap(outdoorBoxes)];
    const covered=p=>volumes.some(v=>{const [x,z]=localPoint(v,p.x,p.z);return Math.abs(x)<v.hw+.35&&Math.abs(z)<v.hd+.35});
-   shores=createWaterside(world,covered);scene.add(shores.root);
+   shores=createWaterside(world,covered);labelRoot(shores.root,'vegetation');scene.add(shores.root);
   }
   rebuildShores(buildings,outdoorOf(state).objects);resources.push(()=>shores?.dispose());
-  markHome('vegetation-create');const plants=options.externalNature?createNatureVegetation(world,time,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},message=>onStatus(message,true),{chunkSize:options.chunkSize,disableTrim:options.disableTrim}):createVegetation(world,time);resources.push(plants.dispose);
-  const environment=createEnvironment(scene,state.seed,world.terrain.experimental===true);resources.push(environment.dispose);
+  markHome('vegetation-create');const plants=options.externalNature?createNatureVegetation(world,time,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},message=>onStatus(message,true),{chunkSize:options.chunkSize,disableTrim:options.disableTrim}):createVegetation(world,time);resources.push(plants.dispose);labelRoot(plants.root,'vegetation');
+  const beforeEnvironment=new Set(scene.children);
+  const environment=createEnvironment(scene,state.seed,world.terrain.experimental===true);resources.push(environment.dispose);labelAdded(beforeEnvironment,'environment');
   landChunks.root.visible=false;scene.add(landDisplay,landChunks.root,water.root,plants.root);
   markHome('buildings-create');const built=createSiteBuildings(scene,world);resources.push(built.dispose);
-  built.sync(state.buildings);markHome('buildings-done');
-  markHome('furniture-view-create');const furnishing=createFurnitureView(scene,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(furnishing.dispose);
-  const outdoor=createOutdoorView(scene,world,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(outdoor.dispose);
+  const beforeBuildings=new Set(scene.children);built.sync(state.buildings);labelAdded(beforeBuildings,'buildings');markHome('buildings-done');
+  markHome('furniture-view-create');const beforeFurniture=new Set(scene.children);const furnishing=createFurnitureView(scene,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(furnishing.dispose);labelAdded(beforeFurniture,'furniture');
+  const beforeOutdoor=new Set(scene.children);const outdoor=createOutdoorView(scene,world,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(outdoor.dispose);labelAdded(beforeOutdoor,'outdoor');
   let outside=outdoorOf(state).objects;
   outdoor.sync(outside);outdoor.farm(outdoorOf(state).farm);
   world.structureFloors=(x,z)=>[...built.floors(x,z),...outdoorContact(world,outside,x,z)];
@@ -146,14 +151,14 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   world.petBeds=furnishing.petBeds;
   world.homeEntrances=()=>buildings.map(house=>built.entry(house.id)).filter(Boolean);
   world.outdoorObstacles=boxes=>outside.some(row=>outdoorBoxes(row).some(b=>boxes.some(a=>intersectVolumes(a,b))));
-  markHome('animals-create');const animals=createAnimals(scene,world);resources.push(animals.dispose);
+  markHome('animals-create');const beforeAnimals=new Set(scene.children);const animals=createAnimals(scene,world);resources.push(animals.dispose);labelAdded(beforeAnimals,'animals');
   animals.sync(outdoorOf(state));
-  const wildlife=createWildlife(scene,world,()=>{dirty=true});resources.push(wildlife.dispose);
+  const wildlife=createWildlife(scene,world,()=>{dirty=true});resources.push(wildlife.dispose);labelRoot(wildlife.root,'wildlife');
   const ambience=createAmbience(world,state.ambience,signal);resources.push(ambience.dispose);
   stage.addEventListener('pointerdown',ambience.start,{signal,passive:true});
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const effects=createHarvestEffects(plants,reduced,()=>{renderer.shadowMap.needsUpdate=true});resources.push(effects.dispose);
-  scene.add(effects.points);
+  scene.add(effects.points);labelRoot(effects.points,'effects');
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),anchor=new THREE.Vector3();
   const brushGeometry=new THREE.BufferGeometry(),brushMaterial=new THREE.LineBasicMaterial({color:'#fff0b2',depthTest:false,transparent:true,opacity:.95});
   const brush=new THREE.LineLoop(brushGeometry,brushMaterial);brush.visible=false;brush.renderOrder=20;scene.add(brush);resources.push(()=>{brushGeometry.dispose();brushMaterial.dispose()});
@@ -209,8 +214,10 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   function traceResourceBytes(){
    const textures=new Set(),geometries=new Set(),attributes=new Set(),materials=new Set();
    let geometryBytes=0,textureBytes=0,unknownTextures=0,maxTextureSide=0;
-   function addAttribute(a){const data=a?.data?.array??a?.array;if(data&&!attributes.has(data)){attributes.add(data);geometryBytes+=data.byteLength??0}}
-   function addTexture(t){if(!t?.isTexture||textures.has(t))return;textures.add(t);
+   const usage=Object.create(null),textureOwners=new Map(),attributeOwners=new Map();let category='other';
+   function record(map,key,bytes){let item=map.get(key);if(!item){item={bytes,owners:new Set()};map.set(key,item)}item.owners.add(category)}
+   function addAttribute(a){const data=a?.data?.array??a?.array;if(!data)return;record(attributeOwners,data,data.byteLength??0);if(!attributes.has(data)){attributes.add(data);geometryBytes+=data.byteLength??0}}
+   function addTexture(t){if(!t?.isTexture)return;if(textures.has(t)){record(textureOwners,t,0);return}textures.add(t);
     const images=Array.isArray(t.image)?t.image:[t.image];
     let bytes=0,known=true;
     for(const im of images){const w=im?.width??im?.videoWidth,h=im?.height??im?.videoHeight;if(!(w>0&&h>0)){known=false;continue}maxTextureSide=Math.max(maxTextureSide,w,h);
@@ -218,16 +225,19 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
      if(im.data?.byteLength)bytes+=im.data.byteLength;else if(t.type===THREE.UnsignedByteType)bytes+=w*h*4;else {known=false;continue}
     }
     if(!known)unknownTextures++;
-    textureBytes+=bytes*(t.generateMipmaps?4/3:1);
+    const estimate=bytes*(t.generateMipmaps?4/3:1);textureBytes+=estimate;record(textureOwners,t,estimate);
    }
+   const actorRoots=new Set(allActors().map(([,a])=>a.group));
    scene.traverse(o=>{
-    const g=o.geometry;if(g&&!geometries.has(g)){geometries.add(g);addAttribute(g.index);for(const a of Object.values(g.attributes??{}))addAttribute(a);for(const list of Object.values(g.morphAttributes??{}))for(const a of list)addAttribute(a)}
+    category='other';for(let n=o;n&&n!==scene;n=n.parent){if(actorRoots.has(n)){category='characters';break}if(resourceOwners.has(n)){category=resourceOwners.get(n);break}}
+    const g=o.geometry;if(g){geometries.add(g);addAttribute(g.index);for(const a of Object.values(g.attributes??{}))addAttribute(a);for(const list of Object.values(g.morphAttributes??{}))for(const a of list)addAttribute(a)}
     if(o.isInstancedMesh){addAttribute(o.instanceMatrix);addAttribute(o.instanceColor)}
     addTexture(o.skeleton?.boneTexture);
-    for(const m of [].concat(o.material??[])){if(!m||materials.has(m))continue;materials.add(m);for(const v of Object.values(m))addTexture(v);for(const u of Object.values(m.uniforms??{}))addTexture(u?.value)}
+    for(const m of [].concat(o.material??[])){if(!m)continue;materials.add(m);for(const v of Object.values(m))addTexture(v);for(const u of Object.values(m.uniforms??{}))addTexture(u?.value)}
    });
-   addTexture(scene.background);addTexture(scene.environment);
-   return {sceneTextures:textures.size,sceneMaterials:materials.size,geometryMiB:geometryBytes/1048576,estimatedTextureMiB:textureBytes/1048576,unknownTextures,maxTextureSide};
+   category='environment';addTexture(scene.background);addTexture(scene.environment);
+   for(const [map,suffix] of [[attributeOwners,'GeometryMiB'],[textureOwners,'TextureMiB']])for(const {bytes,owners} of map.values()){const key=(owners.size===1?[...owners][0]:'shared')+suffix;usage[key]=(usage[key]??0)+bytes/1048576}
+   return {...usage,sceneTextures:textures.size,sceneMaterials:materials.size,geometryMiB:geometryBytes/1048576,estimatedTextureMiB:textureBytes/1048576,unknownTextures,maxTextureSide};
   }
   loop=createFrameLoop(render,()=>dirty||active?profile.activeFps:profile.idleFps);
   function resize(){
