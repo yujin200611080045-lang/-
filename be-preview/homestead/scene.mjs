@@ -48,7 +48,9 @@ import {createOutdoorView} from './outdoor-view.mjs?v=8';
 import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=9';
 import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=12';
 
-export function mountIsland(stage,state,signal,onStatus,options={}){
+export function mountIsland(stage,state,parentSignal,onStatus,options={}){
+ if(parentSignal.aborted)throw new DOMException('Island startup aborted','AbortError');
+ const lifetime=new AbortController(),signal=lifetime.signal;
  const canvas=stage.querySelector('canvas');
  const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
  let renderer;
@@ -71,10 +73,12 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
  function dispose(){
   if(disposed)return;
   disposed=true;
-  signal.removeEventListener('abort',dispose);
+  parentSignal.removeEventListener('abort',dispose);
+  lifetime.abort();
   releaseSceneResources(resources,renderer,{stop,observer});
+  canvas.width=canvas.height=1;
  }
- signal.addEventListener('abort',dispose,{once:true});
+ parentSignal.addEventListener('abort',dispose,{once:true});
  try{
   if(options.experimental&&(state.buildings.length||Object.keys(state.objects??{}).length||outdoorOf(state).objects.length||outdoorOf(state).animals.length||Object.keys(outdoorOf(state).farm.plants??{}).length||furnitureOf(state).items.some(f=>f.placement)))throw Error('原创测试岛不可载入已有建设存档');
   markHome('world-create');const world=createWorld(state,{experimental:options.experimental===true}),scene=new THREE.Scene();
@@ -227,6 +231,7 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
   }
   loop=createFrameLoop(render,()=>dirty||active?profile.activeFps:profile.idleFps);
   function resize(){
+   if(disposed||lost)return;
    const width=canvas.clientWidth,height=canvas.clientHeight;
    if(!width||!height||captureInFlight)return;
    const ratio=Math.min(fixedPhoto()?Math.max(1.4,devicePixelRatio||1):devicePixelRatio||1,profile.pixelRatio,mobile?profile.mobileRatio:Infinity,Math.sqrt(profile.dprPixels/(width*height)))*(fixedPhoto()?1:renderScale);
@@ -335,10 +340,12 @@ export function mountIsland(stage,state,signal,onStatus,options={}){
    stage.addEventListener(event,()=>{dirty=true;loop.wake()},{signal,passive:true});
   }
   canvas.addEventListener('webglcontextlost',event=>{
+   if(disposed)return;
    markHome('webgl-context-lost',{width:canvas.width,height:canvas.height});
    event.preventDefault();photoJournal.event('context-lost',{width:canvas.width,height:canvas.height});if(sample)sample.contextLost=true;lost=true;photoPressure=true;stop();onStatus('3D 画面已暂停，正在等待浏览器恢复。',true);
   },{signal});
   canvas.addEventListener('webglcontextrestored',()=>{
+   if(disposed)return;
    markHome('webgl-context-restored');
    lost=false;dirty=true;applyQuality(quality);renderer.shadowMap.needsUpdate=true;onStatus('');resume();
   },{signal});
