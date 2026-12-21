@@ -8,10 +8,10 @@ import {createMotionRig,expressionFor,ease} from './motion-rig.mjs?v=10';
 import {propPose} from './hand-props.mjs';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {fitLocalMuffler} from './local-muffler.mjs?v=2';
-import {fitLocalHair} from './local-hair.mjs?v=9';
-import {fitLocalPig} from './local-outfit.mjs?v=1';
-import {fitLocalSailor} from './local-sailor.mjs?v=2';
+import {fitLocalMuffler} from './local-muffler.mjs?v=3';
+import {fitLocalHair} from './local-hair.mjs?v=10';
+import {fitLocalPig} from './local-outfit.mjs?v=2';
+import {fitLocalSailor} from './local-sailor.mjs?v=3';
 
 // Exact evaluated local model. Never fetch or bundle the author's model file.
 export const MOCHI_SHA256='47c1868bb9ed8e1dcea777433b601d78d084b03e8bd019a21d03ca018219753e';
