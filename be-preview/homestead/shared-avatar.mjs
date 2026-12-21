@@ -15,16 +15,17 @@ export function createSharedAvatar(local,baseFile,changed,{loadOutfits=installed
   const id=++latest,look=normalizeLook(value);requested=look.mochiOutfit;error='';
   queue=queue.catch(()=>{}).then(async()=>{
    if(closed||id!==latest)return;
-   if(!files)files=await loadOutfits(baseFile);if(closed||id!==latest)return;
+   if(!files){const restored=await loadOutfits(baseFile);if(closed||id!==latest)return false;files=restored}if(closed||id!==latest)return false;
    const choice=look.mochiOutfit;
-   if(choice!=='base'&&!files?.[choice])files=await loadOutfits(baseFile);
+   if(choice!=='base'&&!files?.[choice]){const restored=await loadOutfits(baseFile);if(closed||id!==latest)return false;files=restored}
    if(closed||id!==latest)return false;
    if(choice!=='base'&&!files?.[choice])throw Error('角色所选服装未在本机准备好：'+choice);
    // Apply the saved clothing first, before hair/face work can fail or delay it.
    if(choice!==worn){local.undress();worn='base';if(choice!=='base'){
     const ok=await (choice==='pig'?local.wear(files.pig):local.wearSailor(files.sailor,look.mochiSailorParts,look.mochiSailorColor));
-    if(!ok)throw Error('角色服装加载未完成：'+choice);worn=choice;
+    if(closed)return false;if(!ok)throw Error('角色服装加载未完成：'+choice);worn=choice;
    }}
+   if(closed||id!==latest)return false;
    local.customizeAppearance(look);
    local.setHairParts(Object.fromEntries(['Front','Middle','Back'].map(k=>[k.toLowerCase(),{enabled:look['mochiHair'+k]!=='none',style:look['mochiHair'+k],color:look['mochi'+k+'Color'],palette:look['mochi'+k+'Palette']}])));
    if(worn==='sailor'){local.setSailorParts(look.mochiSailorParts);local.setSailorColor(look.mochiSailorColor)}
@@ -34,7 +35,7 @@ export function createSharedAvatar(local,baseFile,changed,{loadOutfits=installed
      let file;
      if(style==='platinum'){file=await restoreHair().catch(()=>null);if(!file){const r=await fetch(new URL('../wardrobe-assets/platinum-mochi-parts.glb?v=7',import.meta.url));if(!r.ok)throw Error('发型未安装');file=new File([await r.blob()],'platinum-mochi-parts.glb')}}
      else file=await restoreUsagi().catch(()=>null)??await fetchUsagiTestResource(baseFile);
-     if(!closed&&await local.wearHair(file,style))loaded.add(style);
+     if(closed||id!==latest)return false;if(await local.wearHair(file,style)){if(closed)return false;loaded.add(style)}
     }catch(e){console.warn('共享发型:',e.message)}
    }
    if(closed||id!==latest)return;
@@ -43,5 +44,5 @@ export function createSharedAvatar(local,baseFile,changed,{loadOutfits=installed
   }).catch(e=>{if(id===latest&&!closed){error=String(e.message);changed()}throw e});
   return queue;
  }
- return {apply,snapshot:()=>({outfit:worn,requested,error,hair:[...loaded].filter(x=>x!=='muffler'),mufflerReady:loaded.has('muffler')}),available:async()=>Object.keys(files=await loadOutfits(baseFile)).filter(k=>files[k]),dispose(){closed=true;latest++}};
+ return {apply,snapshot:()=>({outfit:worn,requested,error,hair:[...loaded].filter(x=>x!=='muffler'),mufflerReady:loaded.has('muffler')}),available:async()=>{if(closed)return [];const restored=await loadOutfits(baseFile);if(closed)return [];files=restored;return Object.keys(files).filter(k=>files[k])},dispose(){if(closed)return;closed=true;latest++;files=null;loaded.clear();baseFile=null}};
 }
