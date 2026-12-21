@@ -29,7 +29,7 @@ const opposite=(a,b)=>{
 };
 export const makeId=()=>globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 export function newLevel(){
- return {id:makeId(),height:2.7,attic:false,floor:'pine',wall:'pine',frame:'plain',roof:{type:'gable',material:'pine',color:'#8a674f',pitch:29},cells:{},walls:{},holes:{},decks:{},columns:{},rooms:{},zones:{},stairs:[]};
+ return {id:makeId(),height:3.2,attic:false,floor:'pine',wall:'pine',frame:'plain',roof:{type:'gable',material:'pine',color:'#8a674f',pitch:29},cells:{},walls:{},holes:{},decks:{},columns:{},rooms:{},roomRecords:[],zones:{},stairs:[]};
 }
 export function newPlan(name='新图纸'){
  return {id:makeId(),name,levels:[newLevel()]};
@@ -79,10 +79,12 @@ function readLevel(raw,index){
 export function readPlan(raw){
  if(!raw||typeof raw!=='object'||!text(raw.id,100)||!Array.isArray(raw.levels)||!raw.levels.length)return null;
  const ids=new Set(),levels=raw.levels.map((rawLevel,index)=>{
-  const level=readLevel(rawLevel,index);
+  let level=readLevel(rawLevel,index);
   if(ids.has(level.id))level.id='level-'+index+'-'+level.id;
   ids.add(level.id);
-  return level;
+  const rawRecords=Array.isArray(rawLevel?.roomRecords)?rawLevel.roomRecords:[];
+  level.roomRecords=rawRecords.slice(0,1500).filter(r=>typeof r?.id==='string'&&r.id.length<=180&&Array.isArray(r.cells)).map(r=>({id:r.id,name:text(r.name,30),cells:[...new Set(r.cells.filter(k=>typeof k==='string'&&keyPattern.test(k)))].slice(0,1400)}));
+  return refreshRoomRecords(level);
  });
  return {id:text(raw.id,100),name:text(raw.name,60)||'未命名图纸',levels};
 }
@@ -118,6 +120,44 @@ export function floorWalls(level){
  }
  return walls;
 }
+
+// Stable room identities are metadata over the legacy geometry. A split retains
+// the identity only on the largest overlapping component; a merge retains one.
+// Other components receive new IDs, never aliases of a deleted room.
+export function reconcileRooms(level,holes=new Set(Object.keys(level.holes||{}))){
+ const walls=floorWalls(level),pending=new Set(Object.keys(level.cells).filter(k=>!holes.has(k)&&!level.decks[k])),parts=[];
+ while(pending.size){
+  const first=pending.values().next().value,queue=[first];pending.delete(first);
+  for(let i=0;i<queue.length;i++)for(const edge of cellEdges(...cellPoint(queue[i]))){
+   if(walls.has(edge))continue;
+   const next=edgeCells(edge).find(k=>k!==queue[i]);if(pending.delete(next))queue.push(next);
+  }
+  parts.push(queue.sort());
+ }
+ const previous=(Array.isArray(level.roomRecords)?level.roomRecords:[]).filter(r=>r&&typeof r.id==='string'&&Array.isArray(r.cells));
+ const candidates=[];
+ for(let i=0;i<parts.length;i++){const set=new Set(parts[i]);for(let j=0;j<previous.length;j++){
+  const overlap=previous[j].cells.filter(k=>set.has(k)).length;if(overlap)candidates.push({i,j,overlap});
+ }}
+ candidates.sort((a,b)=>b.overlap-a.overlap||a.i-b.i||a.j-b.j);
+ const assigned=new Map(),used=new Set();
+ for(const c of candidates)if(!assigned.has(c.i)&&!used.has(previous[c.j].id)){assigned.set(c.i,previous[c.j]);used.add(previous[c.j].id)}
+ return parts.map((cells,i)=>{
+  const old=assigned.get(i),label=cells.map(k=>level.rooms?.[k]).find(Boolean);
+  const points=cells.map(cellPoint);
+  return {id:old?.id||level.id+':room:'+cells[0],name:label||old?.name||'',cells,
+   area:Math.round(cells.length*cellSize*cellSize*100)/100,
+   width:(Math.max(...points.map(p=>p[0]))-Math.min(...points.map(p=>p[0]))+1)*cellSize,
+   depth:(Math.max(...points.map(p=>p[1]))-Math.min(...points.map(p=>p[1]))+1)*cellSize};
+ });
+}
+export function refreshRoomRecords(level){
+ const records=reconcileRooms(level),seen=new Set();
+ // Prevent an old retained ID from colliding with a newly created anchor ID.
+ for(const row of records){if(seen.has(row.id))row.id=makeId();seen.add(row.id)}
+ return {...level,roomRecords:records};
+}
+
 export function floorStair(stair,height){
  const steps=Math.ceil(height/.183);
  const length=Math.ceil(steps*.24/cellSize);
@@ -206,6 +246,7 @@ export function describePlan(plan){
    }
   }
  }
+ for(const slot of levels)slot.rooms=reconcileRooms(slot.level,slot.holes);
  return {levels,occupied,errors:[...errors]};
 }
 function roofArea(roof){
