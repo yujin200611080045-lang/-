@@ -1,3 +1,4 @@
+import {createSourcePool} from './source-pool.mjs?v=1';
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import {normalizeSkinMaterials} from './skin-material.mjs';
 import {createFaceController} from './face-texture.mjs?v=3';
@@ -33,6 +34,13 @@ function disposeScene(scene,sharedTextures=false){
 }
 let motionPromise;
 function getMotion(){return motionPromise??=fetch(new URL('./mochi-motion-v1.json?v=1',import.meta.url),{redirect:'error',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('动作文件加载失败');return r.json()}).catch(e=>{motionPromise=null;throw e})}
+const verifiedFiles=new WeakMap();
+async function verifyFile(file){
+ if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
+ let pending=verifiedFiles.get(file);
+ if(!pending){pending=modelDecodeQueue.run(async()=>{const bytes=await file.arrayBuffer();try{const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');if(hash!==MOCHI_SHA256)throw Error('文件与已验收的麻薯素体版本不一致；请使用原先的もちもち素体.vrm');return hash}finally{new Uint8Array(bytes).fill(0)}},{priority:10});verifiedFiles.set(file,pending);pending.catch(()=>{if(verifiedFiles.get(file)===pending)verifiedFiles.delete(file)})}
+ return pending;
+}
 async function decodeSource(file){
  if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
  // The file never enters FormData, save data, CacheStorage or a network request.
@@ -45,8 +53,6 @@ async function decodeSource(file){
  let scene,parser,vrm,motion;
  try{
   ({vrm}=readLocalVrm(bytes));
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-  if(hash!==MOCHI_SHA256)throw Error('文件与已验收的麻薯素体版本不一致；请使用原先的もちもち素体.vrm');
   motion=await getMotion();
   ({scene,parser}=await new GLTFLoader(manager).parseAsync(bytes,''));
  }finally{
@@ -57,14 +63,14 @@ async function decodeSource(file){
  }
  return {scene,parser,vrm,motion};
 }
-const localSources=new WeakMap();
+const localSources=createSourcePool(source=>disposeScene(source.scene));
 async function acquireSource(file){
- let entry=localSources.get(file);
- if(!entry){entry={users:0,promise:modelDecodeQueue.run(()=>decodeSource(file),{priority:10})};localSources.set(file,entry)}
- entry.users++;
- let source;
- try{source=await entry.promise}catch(e){entry.users--;if(localSources.get(file)===entry)localSources.delete(file);throw e}
- const clone=source.scene.clone(true),map=new Map(),materials=new Map(),geometry=new Map();
+ const key=await verifyFile(file);
+ const lease=await localSources.acquire(key,()=>modelDecodeQueue.run(()=>decodeSource(file),{priority:10}));
+ const source=lease.value;
+ let clone;
+ try{
+ clone=source.scene.clone(true);const map=new Map(),materials=new Map(),geometry=new Map();
  const from=[],to=[];source.scene.traverse(n=>from.push(n));clone.traverse(n=>to.push(n));
  from.forEach((n,i)=>map.set(n,to[i]));
  for(const n of from){const c=map.get(n);if(n.isMesh){
@@ -75,7 +81,9 @@ async function acquireSource(file){
    c.material=Array.isArray(n.material)?n.material.map(own):own(n.material);
    if(n.isSkinnedMesh){c.bind(new T.Skeleton(n.skeleton.bones.map(b=>map.get(b)),n.skeleton.boneInverses.map(m=>m.clone())),n.bindMatrix.clone())}
   }}
- let released=false;return {...source,scene:clone,parser:{getDependency:async(type,id)=>map.get(await source.parser.getDependency(type,id))},release(){if(released)return;released=true;disposeScene(clone,true);entry.users--;if(entry.users===0&&localSources.get(file)===entry){localSources.delete(file);disposeScene(source.scene)}}};
+ let released=false;return {...source,scene:clone,parser:{getDependency:async(type,id)=>map.get(await source.parser.getDependency(type,id))},release(){if(released)return;released=true;try{disposeScene(clone,true)}finally{lease.release()}}};
+ }catch(e){// A partially cloned scene may still refer to source materials; do not dispose it blindly.
+  clone?.removeFromParent();lease.release();throw e}
 }
 export async function loadLocalMochi(file){
  if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
