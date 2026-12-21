@@ -1,6 +1,6 @@
 import {localPoint} from './island-orientation.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
-import {createBuildAssets,createHouse} from './build-geometry.mjs?v=14';
+import {createBuildAssets,createHouse} from './build-geometry.mjs?v=15';
 import {describePlan} from './build-plan.mjs?v=8';
 
 function createPreviewRenderer(canvas,preserveDrawingBuffer=false){

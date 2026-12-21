@@ -67,3 +67,13 @@ test('roof ridge follows physical long axis, shared height profile',()=>{
  assert(Math.abs(p.heightAt(3,1)-p.rise)<1e-8);assert.equal(p.heightAt(3,0),0);
  const q=roofProfile({x:0,z:0,w:1,d:2,spec},{});assert(!q.rotate);
 });
+
+import {wallCourses} from './build-wall-profile.mjs';
+test('material geometry is deterministic and fits panel bounds',()=>{
+ for(const mat of ['log','pine','twig','thatch','fieldstone','masonry']){
+  const p=wallCourses(mat,2.4,2.7,.132);assert(p.length>1);assert.deepEqual(p,wallCourses(mat,2.4,2.7,.132));
+  for(const a of p){assert(a.w>0&&a.h>0&&a.d>0);assert(Math.abs(a.x)+a.w/2<=1.2+1e-8);assert(Math.abs(a.y)+a.h/2<=1.35+1e-8);assert(a.d<=.132+1e-8)}
+ }
+ assert.equal(wallCourses('marble',2,2,.132),null);
+ assert(wallCourses('log',2,2,.132).every(p=>p.shape==='roundCourse'));
+});

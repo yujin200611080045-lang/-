@@ -11,6 +11,7 @@ import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,do
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=1';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
+import {wallCourses} from './build-wall-profile.mjs?v=1';
 const trim='#92765b',cutWood='#d7bd97';
 const width=wallDepth;
 const half=cellSize/2;
@@ -69,6 +70,17 @@ function createTexture(kind){
 export function createBuildAssets(){
  const textures=new Map(),surfaces=new Map();
  const box=new THREE.BoxGeometry(1,1,1);
+ const roundPost=new THREE.CylinderGeometry(.5,.5,1,8,1,false);
+ const roundCourse=roundPost.clone().rotateZ(Math.PI/2);
+ // Chamfered box with broad faces and narrow edges, low-poly and bounded.
+ function bevelBlock(){
+  const shape=new THREE.Shape(),p=[[-.44,-.5],[.44,-.5],[.5,-.44],[.5,.44],[.44,.5],[-.44,.5],[-.5,.44],[-.5,-.44]];
+  shape.moveTo(...p[0]);for(const point of p.slice(1))shape.lineTo(...point);shape.closePath();
+  const g=new THREE.ExtrudeGeometry(shape,{depth:.88,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.025,bevelThickness:.06});
+  g.translate(0,0,-.44);g.computeBoundingBox();
+  const b=g.boundingBox;g.scale(1/(b.max.x-b.min.x),1/(b.max.y-b.min.y),1/(b.max.z-b.min.z));return g;
+ }
+ const bevelCourse=bevelBlock();
  // A tapered prism closes each sloped roof at its ends.
  const wedge=new THREE.BufferGeometry();
  const a=[-.5,0,-.5],b=[.5,0,-.5],c=[.5,1,-.5],d=[-.5,0,.5],e=[.5,0,.5],f=[.5,1,.5];
@@ -105,11 +117,11 @@ export function createBuildAssets(){
   return surfaces.get(key);
  }
  function dispose(){
-  box.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();
+  box.dispose();roundPost.dispose();roundCourse.dispose();bevelCourse.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();
   for(const item of surfaces.values())item.dispose();
   for(const item of textures.values())item.dispose();
  }
- return {box,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,surface,dispose};
+ return {box,roundPost,roundCourse,bevelCourse,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,surface,dispose};
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
@@ -190,6 +202,20 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   block(stage,mat,p.x+(isX?shift:0),y,p.z+(isX?0:shift),
    isX?w:d,h,isX?d:w,{color,occluding,side:occluding?wallSide(edge):''});
  }
+ function wallPanel(mat,edge,y,w,h,d,shift=0){
+  if(w<=0||h<=0)return;
+  const parts=ghost?null:wallCourses(mat,w,h,d);
+  if(!parts){across(2,mat,edge,y,w,h,d,shift);return}
+  // A continuous narrow backing avoids see-through cracks; relief is
+  // confined to the same wall thickness used by character/furniture collision.
+  across(2,mat,edge,y,w,h,d*.58,shift);
+  const p=edgeAt(metric,edge),isX=p.h,side=wallSide(edge);
+  for(const item of parts){
+   const along=shift+item.x;
+   block(2,mat,p.x+(isX?along:0),y+item.y,p.z+(isX?0:along),item.w,item.h,item.d,
+    {color:item.color,shape:item.shape,ry:isX?0:-Math.PI/2,occluding:true,side});
+  }
+ }
  function rail(edge,y){
   const length=edgeAt(metric,edge).length;
   across(2,'pine',edge,y+.75,length,.09,.09,0,trim,false);
@@ -221,7 +247,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const h=terrain&&pose?Math.max(.21,pose.y-terrain.sample(wx,wz).y+.1):.30;
     block(0,'fieldstone',cx,y-h/2,cz,.51,h,.51);
    }
-   block(2,material,cx,y+level.height/2,cz,.25,level.height,.25);
+   block(2,material,cx,y+level.height/2,cz,.25,level.height,.25,{shape:material==='log'||material==='twig'?'roundPost':'box'});
    block(2,material,cx,y+level.height-.09,cz,.34,.16,.34);
   }
   const wallHeight=level.height;
@@ -232,7 +258,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const [cx,cz]=edgeCenter(edge,metric),h=edge.startsWith('h:'),height=wallHeight*.87,run=wallLength*.82;
     block(3,'pine',cx,y+wallHeight/2,cz,Math.hypot(height,run),.095,.195,{rz:Math.atan2(height,run),ry:h?0:-Math.PI/2,color:trim,occluding:true,side:wallSide(edge)});
    }
-   if(wall.type==='wall')across(2,mat,edge,y+wallHeight/2,wallLength+.016,wallHeight,width);
+   if(wall.type==='wall')wallPanel(mat,edge,y+wallHeight/2,wallLength+.016,wallHeight,width);
    else{
     const door=wall.type==='door';
     const dimensions=openingDimensions(wall,wallHeight,wallLength),span=dimensions.width;
@@ -240,12 +266,12 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(!ghost)makeOpening(edge,level,y,openingLow,openingHigh,door);
     const remainder=(wallLength-span)/2;
     for(const side of [-1,1]){
-     across(2,mat,edge,y+wallHeight/2,remainder+.014,wallHeight,width,side*(span/2+remainder/2));
+     wallPanel(mat,edge,y+wallHeight/2,remainder+.014,wallHeight,width,side*(span/2+remainder/2));
      across(3,'pine',edge,y+(openingHigh+openingLow)/2,style==='trim'?.11:.077,openingHigh-openingLow+.04,.182,side*(span/2-.038),trim);
     }
-    if(openingLow>0)across(2,mat,edge,y+openingLow/2,span+.014,openingLow,width);
+    if(openingLow>0)wallPanel(mat,edge,y+openingLow/2,span+.014,openingLow,width);
     const crown=wallHeight-openingHigh;
-    across(2,mat,edge,y+openingHigh+crown/2,span+.014,crown,width);
+    wallPanel(mat,edge,y+openingHigh+crown/2,span+.014,crown,width);
     across(3,'pine',edge,y+openingHigh-.025,span+.09,style==='trim'?.115:.078,.194,0,trim);
     if(door&&index===0){
      const outward=doorOutward(level,edge);
