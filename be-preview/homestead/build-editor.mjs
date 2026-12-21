@@ -1,13 +1,13 @@
 import {localPoint} from './island-orientation.mjs?v=3';
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit} from './build-plan.mjs?v=6';
-import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls} from './build-edit-model.mjs?v=7';
+import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls,wallRun} from './build-edit-model.mjs?v=8';
 import {mountBuildingPreview} from './build-preview.mjs?v=8';
 import {areaText,floorArea,roomAreas,wallMeasure} from './build-measure.mjs?v=5';
 
 const toolLabels={
  measure:'测量',room:'画房间',wall:'画墙',door:'门',window:'窗',stairs:'楼梯',moveStairs:'移动楼梯',eraseStairs:'移除楼梯',
- moveWall:'拖墙改尺寸',moveOpening:'移动门窗',floorPaint:'换地板材质',paintWall:'换墙面材质',
+ moveWallRun:'移动整面墙',moveWall:'移动单段墙',moveOpening:'移动门窗',floorPaint:'换地板材质',paintWall:'换墙面材质',
  balcony:'阳台',terrace:'露台',hole:'挑空',column:'立柱',roofZone:'分区屋顶',roomName:'房间命名',
  eraseCell:'擦除地板格',eraseWall:'擦除墙或门窗',restore:'恢复楼板及默认屋顶',
 };
@@ -206,7 +206,13 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
     const point=coord=>({x:Math.floor(coord.x),z:Math.floor(coord.z)});
     for(const key of rectangle(point(stroke.a),point(stroke.b)))ctx.fillRect(...cellBox(key));
    }else if(tool==='wall')for(const key of strokeWalls(stroke.a,stroke.b))lineAt(key);
-   else if(['door','window','paintWall','eraseWall','moveWall','moveOpening'].includes(tool))lineAt(nearestEdge(stroke.b));
+   else if(tool==='moveWallRun'){
+    const run=wallRun(plan.levels[levelIndex],nearestEdge(stroke.a));
+    for(const key of run){const [axis,x,z]=edgePoint(key);const shift=axis==='h'?Math.round(stroke.b.z)-z:Math.round(stroke.b.x)-x;
+     ctx.strokeStyle='#b37c42';lineAt(key);ctx.strokeStyle='#688a75';
+     segment(x+(axis==='v'?shift:0),z+(axis==='h'?shift:0),x+(axis==='h'?1:shift),z+(axis==='v'?1:shift));
+    }
+   }else if(['door','window','paintWall','eraseWall','moveWall','moveOpening'].includes(tool))lineAt(nearestEdge(stroke.b));
    else{
     const point=stroke.b,key=cellKey(Math.floor(point.x),Math.floor(point.z));
     ctx.strokeRect(...cellBox(key));
