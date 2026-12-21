@@ -1,4 +1,4 @@
-import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab} from './build-plan.mjs?v=5';
+import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab,openingDimensions} from './build-plan.mjs?v=7';
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
 export function roofRectangles(entries){
@@ -146,15 +146,15 @@ export function houseBounds(description){
 export const houseCenter=description=>houseBounds(description).center;
 
 
-function hingePosition(edge){
+function hingePosition(edge,span=doorSpan){
  const [x,z]=edgeCenter(edge);
  const along=edge.startsWith('h:');
- return [x-(along?doorSpan/2-.052:0),z-(along?0:doorSpan/2-.052)];
+ return [x-(along?span/2-.052:0),z-(along?0:span/2-.052)];
 }
 export function doorHinge(edge,height,wall={}){
- const [x,z]=hingePosition(edge),horizontal=edge.startsWith('h:');
- const reverse=wall.hinge==='right',span=doorSpan-.104;
- return {x:x+(reverse&&horizontal?span:0),z:z+(reverse&&!horizontal?span:0),base:(horizontal?0:-Math.PI/2)+(reverse?Math.PI:0),span,height:doorTop(height)-.066};
+ const size=openingDimensions({...wall,type:'door'},height),[x,z]=hingePosition(edge,size.width),horizontal=edge.startsWith('h:');
+ const reverse=wall.hinge==='right',span=size.width-.104;
+ return {x:x+(reverse&&horizontal?span:0),z:z+(reverse&&!horizontal?span:0),base:(horizontal?0:-Math.PI/2)+(reverse?Math.PI:0),span,height:size.top-.066};
 }
 export function blocksDoor(edge,height,angle,x,z,radius,wall={}){
  const hinge=doorHinge(edge,height,wall);
@@ -253,12 +253,13 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
    const [cx,cz]=edgeCenter(edge),horizontal=edge.startsWith('h:');
    const dx=x-cx,dz=z-cz;
    const along=horizontal?dx:dz,across=horizontal?dz:dx;
-   const inOpening=wall.type==='door'&&Math.abs(along)<doorSpan/2-frameInset-radius&&top<=base+doorTop(slot.level.height)+.025;
+   const opening=openingDimensions(wall,slot.level.height);
+   const inOpening=wall.type==='door'&&Math.abs(along)<opening.width/2-frameInset-radius&&top<=base+opening.top+.025;
    if(Math.abs(along)<halfCell+radius&&Math.abs(across)<wallDepth/2+radius&&!inOpening)return true;
 
   }
-  if(y<base+doorTop(slot.level.height)&&top>base)for(const [edge,wall] of slot.walls){
-   if(wall.type==='door'&&blocksDoor(edge,slot.level.height,doorAngle(doorKey(slot.level,edge)),x,z,radius,wall))return true;
+  if(top>base)for(const [edge,wall] of slot.walls){
+   if(wall.type==='door'&&y<base+openingDimensions(wall,slot.level.height).top&&blocksDoor(edge,slot.level.height,doorAngle(doorKey(slot.level,edge)),x,z,radius,wall))return true;
   }
   for(const edge of edges){
    if(!slot.rails.has(edge))continue;

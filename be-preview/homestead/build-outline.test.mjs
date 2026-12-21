@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {newPlan,describePlan,readPlan} from './build-plan.mjs?v=6';
+import {newPlan,describePlan,readPlan,openingDimensions} from './build-plan.mjs?v=7';
 import {outlineCells,applyOutline,partitionRoom,layoutWarnings} from './build-outline.mjs';
 const points=(...p)=>p.map(([x,z])=>({x,z}));
 test('L-shaped orthogonal footprint compiles exactly, diagonals rejected',()=>{
@@ -24,4 +24,15 @@ test('sealed room highlighted by reachability check',()=>{
  plan=partitionRoom(plan,0,{x:0,z:0},{x:2,z:3},'卧室');
  for(const [k,w] of Object.entries(plan.levels[0].walls))if(w?.type==='door'&&k!=='h:4,0')w.type='wall';
  assert.equal(layoutWarnings(describePlan(plan)).unreachable.get(0).size,12);
+});
+
+import {doorHinge} from './build-space.mjs';
+import {changeGrid} from './build-edit-model.mjs';
+test('custom door width and height persist and determine hinge geometry',()=>{
+ let p=applyOutline(newPlan(),0,points([0,0],[4,0],[4,4],[0,4]));
+ p=changeGrid(p,0,'door',{x:1.5,z:0},{x:1.5,z:0},{frame:'plain',width:1.4,openingHeight:2.5});
+ const l=readPlan(p).levels[0],w=l.walls['h:1,0'];
+ assert.equal(w.width,1.4);assert.equal(w.openingHeight,2.5);
+ assert.equal(openingDimensions(w,l.height).top,2.5);
+ assert(Math.abs(doorHinge('h:1,0',l.height,w).span-1.296)<1e-8);
 });

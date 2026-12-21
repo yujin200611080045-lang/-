@@ -1,7 +1,7 @@
 import {localPoint} from './island-orientation.mjs?v=3';
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
-import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit} from './build-plan.mjs?v=6';
-import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls,wallRun} from './build-edit-model.mjs?v=8';
+import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit,openingDimensions} from './build-plan.mjs?v=7';
+import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls,wallRun} from './build-edit-model.mjs?v=9';
 import {mountBuildingPreview} from './build-preview.mjs?v=9';
 import {areaText,floorArea,roomAreas,wallMeasure} from './build-measure.mjs?v=5';
 
@@ -60,6 +60,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   '<label data-paint-opt hidden>材质<select data-paint></select></label>'+
   '<label data-zone-opt hidden>区块屋顶<select data-zone>'+options(roofTypes)+'</select></label>'+
   '<label data-door-opt hidden>门扇<select data-door-mode><option value=swing>平开门</option><option value=slide>木质推拉门</option></select><select data-hinge><option value=left>左铰链</option><option value=right>右铰链</option></select><select data-swing><option value=normal>方向 A</option><option value=reverse>方向 B</option></select><select data-opening><option value=90>90°</option><option value=180>180°</option></select></label>'+
+  '<label data-size-opt hidden>宽（米）<input type="number" data-opening-width min="0.45" max="1.45" step="0.05" value="1.4">高（米）<input type="number" data-opening-height min="0.45" max="2.8" step="0.05" value="2.5"></label>'+
   '<label data-frame-opt hidden>门窗样式<select data-local-frame>'+options(frameStyles)+'</select></label></div>')+
   '</div><div class="beBuildControl" data-preview-tools hidden><div class="beBuildRow">'+
   (observe?'':'<button type="button" data-layout-view>返回平面</button>')+
@@ -142,15 +143,16 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
    const [axis,x,z]=edgePoint(edge),dx=axis==='h'?1:0,dz=axis==='v'?1:0;
    const point=t=>[x+dx*t,z+dz*t];
    const part=(a,b)=>segment(...point(a),...point(b));
-   part(0,.21);part(.79,1);
+   const dim=openingDimensions(item,level.height),lo=(1-dim.width/cellSize)/2,hi=1-lo;
+   part(0,lo);part(hi,1);
    if(item.type==='window'){
     ctx.lineWidth=1.2;ctx.strokeStyle='#5d8e8b';
-    for(const s of [-.063,.063])segment(x+dx*.2+dz*s,z+dz*.2+dx*s,x+dx*.8+dz*s,z+dz*.8+dx*s);
+    for(const s of [-.063,.063])segment(x+dx*lo+dz*s,z+dz*lo+dx*s,x+dx*hi+dz*s,z+dz*hi+dx*s);
    }else{
     ctx.lineWidth=1.25;ctx.strokeStyle='#5d735d';
-    const [a,b]=point(.22),[px,py]=worldPoint(a,b),open=axis==='h'?0:Math.PI/2;
-    segment(a,b,a-dz*.55,b+dx*.55);
-    ctx.beginPath();ctx.arc(px,py,scale*.55,open,open+Math.PI/2);ctx.stroke();
+    const [a,b]=point(lo),[px,py]=worldPoint(a,b),open=axis==='h'?0:Math.PI/2;
+    segment(a,b,a-dz*(hi-lo),b+dx*(hi-lo));
+    ctx.beginPath();ctx.arc(px,py,scale*(hi-lo),open,open+Math.PI/2);ctx.stroke();
    }
    ctx.lineWidth=3.1;ctx.strokeStyle='#3a5948';
   }
@@ -256,6 +258,8 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   q('zone-opt').hidden=tool!=='roofZone';
   q('door-opt').hidden=tool!=='door';
   q('frame-opt').hidden=!['door','window'].includes(tool);
+  q('size-opt').hidden=!['door','window'].includes(tool);
+  if(tool==='door'||tool==='window'){const door=tool==='door';q('opening-width').min=door?'0.8':'0.45';q('opening-width').value=door?'1.4':'0.95';q('opening-height').min=door?'1.85':'0.45';q('opening-height').max=door?'2.8':'1.45';q('opening-height').value=door?'2.5':'0.9'}
   q('paint-opt').hidden=!paint;
   if(paint){
    const part=tool==='floorPaint'?'floor':tool==='column'?'column':'wall';
@@ -369,9 +373,10 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
     measured=near?wallMeasure(slot.walls,edge):null;
     const count=areas[levelIndex].get(key);
     const room=slot.rooms.find(row=>row.cells.includes(key));
-    setMessage(measured?'墙长 '+measured.length.toFixed(2)+' m':room?(room.name||'房间')+' '+room.area.toFixed(1)+' m² · 外接尺寸 '+room.width.toFixed(2)+' × '+room.depth.toFixed(2)+' m':count?'房间 '+areaText(count):'点墙面或室内测量');
+    const opening=slot.walls.get(edge),dim=opening&&opening.type!=='wall'?openingDimensions(opening,slot.level.height):null;
+    setMessage(measured&&dim?(opening.type==='door'?'门':'窗')+' '+dim.width.toFixed(2)+' × '+dim.height.toFixed(2)+' m':measured?'墙长 '+measured.length.toFixed(2)+' m':room?(room.name||'房间')+' '+room.area.toFixed(1)+' m² · 外接尺寸 '+room.width.toFixed(2)+' × '+room.depth.toFixed(2)+' m':count?'房间 '+areaText(count):'点墙面或室内测量');
    }else if(commit&&!pinch&&!readOnly){
-    const value={label:q('room-label').value.trim().slice(0,30),direction:Number(q('direction').value),material:q('paint').value,roofType:q('zone').value,frame:q('local-frame').value,mode:q('door-mode').value,hinge:q('hinge').value,swing:q('swing').value,opening:Number(q('opening').value)};
+    const value={label:q('room-label').value.trim().slice(0,30),direction:Number(q('direction').value),material:q('paint').value,roofType:q('zone').value,frame:q('local-frame').value,mode:q('door-mode').value,hinge:q('hinge').value,swing:q('swing').value,opening:Number(q('opening').value),width:q('opening-width').valueAsNumber,openingHeight:q('opening-height').valueAsNumber};
     try{changed(tool==='partition'?partitionRoom(plan,levelIndex,a,coordinate(event),value.label):changeGrid(plan,levelIndex,tool,a,coordinate(event),value))}
     catch(err){setMessage(err.message)}
    }

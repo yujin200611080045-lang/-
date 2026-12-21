@@ -5,6 +5,18 @@ export const cellSize=1.65;
 export const editorLevelLimit=5;
 export const gridLimit=18;
 export const floorSlab=.16;
+const clampOpening=(v,a,b)=>Math.min(b,Math.max(a,v));
+export function openingDimensions(wall={},height=2.7){
+ const door=wall.type==='door';
+ const width=Number.isFinite(wall.width)?clampOpening(wall.width,door?.80:.45,cellSize-.20):door?1.28:.93;
+ const low=door?0:Math.min(.76,height*.38);
+ const top=door?Math.min(Number.isFinite(wall.openingHeight)?clampOpening(wall.openingHeight,1.85,2.8):2.25,height-.18):Math.min(low+(Number.isFinite(wall.openingHeight)?clampOpening(wall.openingHeight,.45,1.45):.86),height-.18);
+ return {width,low,top,height:Math.max(0,top-low)};
+}
+export function openingSizeFields(wall){
+ if(!['door','window'].includes(wall?.type))return {};
+ return {...(Number.isFinite(wall.width)?{width:Math.round(clampOpening(wall.width,wall.type==='door'?.8:.45,cellSize-.20)*100)/100}:{}),...(Number.isFinite(wall.openingHeight)?{openingHeight:Math.round(clampOpening(wall.openingHeight,wall.type==='door'?1.85:.45,wall.type==='door'?2.8:1.45)*100)/100}:{})};
+}
 export const directions=[[1,0],[0,1],[-1,0],[0,-1]];
 const rounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,Math.round(value*10)/10)):fallback;
 const keyPattern=/^(-?\d+),(-?\d+)$/;
@@ -66,7 +78,7 @@ function readLevel(raw,index){
   walls:cleanDictionary(raw?.walls,value=>{
    if(value===null)return null;
    if(!value||typeof value!=='object')return;
-   return {type:['wall','door','window'].includes(value.type)?value.type:'wall',material:value.material?materialFor(value.material,'wall'):'',frame:Object.hasOwn(frameStyles,value.frame)?value.frame:'',...(value.type==='door'?{mode:value.mode==='slide'?'slide':'swing',hinge:value.hinge==='right'?'right':'left',swing:value.swing==='reverse'?'reverse':'normal',opening:value.opening===180?180:90}:{})};
+   return {type:['wall','door','window'].includes(value.type)?value.type:'wall',material:value.material?materialFor(value.material,'wall'):'',frame:Object.hasOwn(frameStyles,value.frame)?value.frame:'',...openingSizeFields(value),...(value.type==='door'?{mode:value.mode==='slide'?'slide':'swing',hinge:value.hinge==='right'?'right':'left',swing:value.swing==='reverse'?'reverse':'normal',opening:value.opening===180?180:90}:{})};
   },edgePattern),
   holes:cleanDictionary(raw?.holes,(value,key)=>value&&Object.hasOwn(cells,key)?true:undefined),
   decks:cleanDictionary(raw?.decks,(value,key)=>Object.hasOwn(cells,key)&&['balcony','terrace'].includes(value)?value:undefined),
@@ -269,9 +281,10 @@ export function billParts(plan,description=describePlan(plan)){
   }
   for(const [edge,wall] of walls){
    const mat=wall.material||level.wall,height=level.height;
-   const coverage=wall.type==='door'?.62:wall.type==='window'?.78:1;
-   use(tag+'wall:'+edge,[height,wall.type].join('/'),mat,'wall',cellSize*height*coverage);
-   if(wall.type!=='wall')part(tag+'frame:'+edge,wall.type+'|'+(wall.frame||level.frame),'plank',wall.type==='door'?1.1:.72);
+   const custom=wall.type!=='wall'&&(Number.isFinite(wall.width)||Number.isFinite(wall.openingHeight)),dim=openingDimensions(wall,height);
+   const coverage=custom?Math.max(.1,1-dim.width*dim.height/(cellSize*height)):wall.type==='door'?.62:wall.type==='window'?.78:1;
+   use(tag+'wall:'+edge,[height,wall.type,...(custom?[dim.width,dim.height]:[])].join('/'),mat,'wall',cellSize*height*coverage);
+   if(wall.type!=='wall')part(tag+'frame:'+edge,wall.type+'|'+(wall.frame||level.frame)+(custom?'|'+dim.width+'|'+dim.height:''),'plank',(wall.type==='door'?1.1:.72)*(custom?(dim.width+dim.height)/(wall.type==='door'?3.53:1.79):1));
   }
   for(const [key,mat] of Object.entries(level.columns))use(tag+'column:'+key,String(level.height),mat,'column',level.height);
   for(const [key,spec] of roof)use(tag+'roof:'+key,[spec.type,spec.pitch,spec.color].join('/'),spec.material,'roof',cellSize*cellSize*roofArea(spec)*.50);

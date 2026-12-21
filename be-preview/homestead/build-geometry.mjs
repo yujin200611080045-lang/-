@@ -1,13 +1,13 @@
 import {roomComponents,duskIntensity,lampSettings} from './light-budget.mjs?v=1';
 import {furnitureCatalog} from './furniture-catalog.mjs?v=8';
-import {resolvedPlacement} from './furniture-state.mjs?v=30';
+import {resolvedPlacement} from './furniture-state.mjs?v=31';
 import * as THREE from '../park-vendor/three.module.js';
 import {gothicParts} from './build-heritage-mesh.mjs?v=1';
 import {materials} from './build-materials.mjs?v=2';
-import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan} from './build-plan.mjs?v=5';
+import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=7';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=10';
+import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=11';
 
 const trim='#92765b',cutWood='#d7bd97';
 const width=wallDepth;
@@ -117,7 +117,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   return edge.startsWith('h:')?(z<center[1]?'north':'south'):(x<center[0]?'west':'east');
  }
  function makeOpening(edge,level,y,low,high,isDoor){
-  const hinge=doorHinge(edge,level.height,isDoor?level.walls[edge]:{}),span=isDoor?hinge.span:.83;
+  const hinge=doorHinge(edge,level.height,isDoor?level.walls[edge]:{}),span=isDoor?hinge.span:openingDimensions({...level.walls[edge],type:'window'},level.height).width-.10;
   const [cx,cz]=edgeCenter(edge),h=edge.startsWith('h:');
   const anchor=new THREE.Group(),pivot=new THREE.Group();
   const bottom=y+low+.019,openingHeight=isDoor?hinge.height:high-low-.045;
@@ -229,9 +229,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    if(wall.type==='wall')across(2,mat,edge,y+wallHeight/2,cellSize+.016,wallHeight,width);
    else{
     const door=wall.type==='door';
-    const span=door?doorSpan:.93;
-    const openingLow=door?0:Math.min(.76,wallHeight*.38);
-    const openingHigh=door?doorTop(wallHeight):Math.min(openingLow+.86,wallHeight-.18);
+    const dimensions=openingDimensions(wall,wallHeight),span=dimensions.width;
+    const openingLow=dimensions.low,openingHigh=dimensions.top;
     if(!ghost)makeOpening(edge,level,y,openingLow,openingHigh,door);
     const remainder=(cellSize-span)/2;
     for(const side of [-1,1]){
