@@ -1,3 +1,4 @@
+import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {SAILOR_COLORS,recolorPixels,hasSailorPalette} from './sailor-palette.mjs?v=1';
@@ -27,7 +28,7 @@ function maskFeet(bodyMeshes){
  }
  return ()=>{for(const [g,idx] of saved)g.setIndex(idx)};
 }
-export async function fitLocalSailor(file,avatar){
+async function fitLocalSailorInternal(file,avatar){
  if(!file||file.size>8*1024*1024)throw Error('请选择适配后的糖果水手服');
  const bytes=await file.arrayBuffer(),manager=new T.LoadingManager(),urls=new Set();
  manager.setURLModifier(url=>{if(!url.startsWith('blob:'))throw Error('服装禁止请求外部资源');urls.add(url);return url});
@@ -107,8 +108,12 @@ export async function fitLocalSailor(file,avatar){
    }
    for(const [mat,original] of originalMaps){mat.map=maps?.get(mat)??original;mat.needsUpdate=true}
    currentColor=color;
+   // Retain only the active generated palette. Original maps remain available.
+   for(const [key,oldMaps] of colorMaps)if(key!==color){for(const t of oldMaps.values())t.dispose();colorMaps.delete(key)};
   }
   setParts();
   return {hideHair:false,setParts,setColor,dispose,info:{meshCount:meshes.length,addedBones:extras.length}};
  }catch(e){dispose();throw e}
 }
+
+export function fitLocalSailor(file,avatar){return modelDecodeQueue.run(()=>fitLocalSailorInternal(file,avatar),{priority:5})}
