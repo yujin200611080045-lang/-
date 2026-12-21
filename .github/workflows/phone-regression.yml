@@ -22,6 +22,21 @@ jobs:
       - name: Run phone regression suite
         run: node --test be-preview/*.test.mjs
 
+  homestead-blueprints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check blueprint modules
+        run: |
+          node --check be-preview/homestead/build-editor.mjs
+          node --check be-preview/homestead/build-outline.mjs
+      - name: Test outline, room partition and connectivity
+        run: node --test be-preview/homestead/build-outline.test.mjs
+
   baseline:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/cognitive-dedup-487'
     runs-on: ubuntu-latest
