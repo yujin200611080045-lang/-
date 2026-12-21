@@ -7,24 +7,24 @@ import {attachIslandOrientation,localPoint,requestIslandMotion} from './island-o
 import {readActorPose} from './avatar-navigation.mjs';
 import {readHousehold,invite,leave,guestActions,planFromChat,enteredHousehold,residenceEvent} from './household.mjs?v=8';
 import {createPartyRuntime} from './party-runtime.mjs?v=21';
-import {useAnimal,species} from './animals-state.mjs?v=26';
+import {useAnimal,species} from './animals-state.mjs?v=34';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
 import {lifeContext,activityPlan} from '../role-life.mjs?v=3';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=70';
+import {mountIsland} from './scene.mjs?v=71';
 import {restoreMochi} from './mochi-device.mjs?v=7';
 import {attachOutdoor} from './outdoor-ui.mjs?v=15';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=33';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=34';
 import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=5';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=2';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
-import {createFurnitureApp} from './furniture-app.mjs?v=15';
-import {reconcileFurniture} from './furniture-state.mjs?v=30';
-import {announce,createBuildingApp} from './build-app.mjs?v=22';
+import {createFurnitureApp} from './furniture-app.mjs?v=82';
+import {reconcileFurniture} from './furniture-state.mjs?v=31';
+import {announce,createBuildingApp} from './build-app.mjs?v=82';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=9';
 
 // Only retain the user-selected File reference in the current phone tab.

@@ -1,14 +1,14 @@
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=3';
 import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalog.mjs?v=1';
 import {items,planConstructionMaterials} from './harvest.mjs?v=13';
-import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=6';
-import {openBuildingEditor} from './build-editor.mjs?v=15';
+import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=7';
+import {openBuildingEditor} from './build-editor.mjs?v=16';
 import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=8';
-import {renderBuildingThumbnails} from './build-preview.mjs?v=9';
+import {renderBuildingThumbnails} from './build-preview.mjs?v=10';
 import {areaText,floorArea} from './build-measure.mjs?v=5';
 
-import {placementReport,planConstruction} from './build-site.mjs?v=8';
-import {houseCenter} from './build-space.mjs?v=9';
+import {placementReport,planConstruction} from './build-site.mjs?v=9';
+import {houseCenter} from './build-space.mjs?v=11';
 import {normalizeAngle,poseAngle,rotateXZ} from './build-transform.mjs?v=1';
 
 const radians=Math.PI/180;

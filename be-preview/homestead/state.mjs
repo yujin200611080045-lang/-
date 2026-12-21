@@ -4,10 +4,10 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience} from './ambience.mjs?v=3';
 import {readOutdoor} from './outdoor-site.mjs?v=9';
 import {readInventory,readTools} from './harvest.mjs?v=12';
-import {readBuildingData} from './build-plan.mjs?v=5';
+import {readBuildingData} from './build-plan.mjs?v=7';
 import {readWalkSettings} from './walk-settings.mjs?v=2';
 
-import {readFurniture} from './furniture-state.mjs?v=30';
+import {readFurniture} from './furniture-state.mjs?v=31';
 
 export const defaultSeed=2751832;
 export const qualityProfiles={

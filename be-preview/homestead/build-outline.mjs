@@ -1,5 +1,5 @@
 
-import {cellSize,gridLimit,cellKey,cellPoint,cellEdges,edgeCells,floorWalls,refreshRoomRecords} from './build-plan.mjs?v=6';
+import {cellSize,gridLimit,cellKey,cellPoint,cellEdges,edgeCells,floorWalls,refreshRoomRecords} from './build-plan.mjs?v=7';
 
 const has=(o,k)=>Object.hasOwn(o,k);
 const same=(a,b)=>a.x===b.x&&a.z===b.z;
