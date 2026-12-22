@@ -1,6 +1,8 @@
+import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
+import {disposeModelTemplate} from './model-template-disposal.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {createPetResources} from './pet-resources.mjs?v=2';
+import {createPetResources} from './pet-resources.mjs?v=3';
 import {hash,pond,pondDistance,channelAt,stream} from './terrain.mjs?v=6';
 
 const models=new GLTFLoader();
@@ -86,11 +88,11 @@ export function createWildlife(scene,world,changed=()=>{}){
  const fireflyMat=new THREE.PointsMaterial({color:'#edff94',size:.10,transparent:true,opacity:.7,depthWrite:false});
  const fireflies=new THREE.Points(fireflyGeo,fireflyMat);fireflies.visible=false;fireflies.frustumCulled=false;root.add(fireflies);
  async function meshAsset(kind){
-  if(!assets.has(kind))assets.set(kind,models.loadAsync(resource(kind+'.glb')).then(asset=>{
-   if(closed){asset.scene.traverse(n=>{if(n.isMesh){n.geometry.dispose();n.material.dispose()}});return null}
+  if(!assets.has(kind))assets.set(kind,modelDecodeQueue.run(()=>models.loadAsync(resource(kind+'.glb')),{priority:-5,cancelled:()=>closed}).then(asset=>{
+   if(closed){disposeModelTemplate(asset.scene);return null}
    const box=new THREE.Box3().setFromObject(asset.scene,true),s=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
    owned.add(asset.scene);return {...asset,scale:(kind==='frog'?.27:kind==='koi'?.23:.3)/s.y,center:c,bottom:box.min.y};
-  }).catch(error=>{console.warn('Wildlife asset missing',kind,error);return null}));
+  }).catch(error=>{if(!closed&&error.name!=='AbortError')console.warn('Wildlife asset missing',kind,error);return null}));
   return assets.get(kind);
  }
  function bind(actor){
@@ -232,10 +234,10 @@ export function createWildlife(scene,world,changed=()=>{}){
   }
  }
  function dispose(){
-  closed=true;pets.dispose();
-  for(const actor of actors){actor.mixer?.stopAllAction();actor.body?.traverse(n=>{if(n.skeleton)n.skeleton.dispose()})}
-  for(const source of owned)source.traverse(n=>{if(n.isMesh){n.geometry.dispose();n.material.dispose();for(const v of Object.values(n.material))if(v?.isTexture)v.dispose()}});
-  atlas.dispose();spriteMaterial.dispose();fireflyGeo.dispose();fireflyMat.dispose();root.removeFromParent();
+  if(closed)return;closed=true;pets.dispose();
+  for(const actor of actors){actor.mixer?.stopAllAction();if(actor.body)actor.mixer?.uncacheRoot(actor.body);actor.body?.traverse(n=>{if(n.skeleton)n.skeleton.dispose()})}
+  for(const source of owned)disposeModelTemplate(source);owned.clear();assets.clear();
+  atlas.dispose();spriteMaterial.dispose();fireflyGeo.dispose();fireflyMat.dispose();root.removeFromParent();root.clear();
  }
  return {root,update,dispose,stats:()=>({wildlife:actors.length,butterflies:butterflies.length,visibleWildlife:actors.filter(a=>a.node.visible).length,experimentalDucks:actors.filter(a=>a.kind==='duck').length,fireflies:fireflyCount})};
 }
