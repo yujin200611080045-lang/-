@@ -88,9 +88,9 @@ flowchart TD
 31. [ ] literary titles are required every generation without changing the strict format, body length or state protocol
 32. [ ] be-preview/phone-offline.test.mjs
 33. [ ] production opens real todo list, updates before clock early return and immediately after successful save
-34. [ ] local saves remain immediate; repeated snapshots coalesce and identical saved data does not upload twice
-35. [ ] automatic reflection timer cancels on background and resumes without replaying missed ticks
-36. [ ] scoped normal chat defers only its usage log snapshots
+34. [x] local saves remain immediate; repeated snapshots coalesce and identical saved data does not upload twice
+35. [x] automatic reflection timer cancels on background and resumes without replaying missed ticks
+36. [x] scoped normal chat defers only its usage log snapshots
 37. [ ] real private chat pipeline switches to B, sends, and completes B before A without mixing model, history, or cognition
 38. [ ] failed A save does not roll back successful B reply, memory, or current chat status
 39. [ ] saving an edited role with history uses same identity and preserves chat, memory and cognition
@@ -104,3 +104,6 @@ flowchart TD
 
 - 阶段01验收通过：Engineering audit run 51121750193 success。阶段02第一批经 Phone regression run 51121750261 验证，673/711 通过、38 失败，无新增失败；项目1、2恢复。
 - 阶段02第二批：修复 phone-performance 测试的缺失依赖（视频任务忙碌状态、委托所/关联账号定时任务）及 requestDirect 截取边界；截取工具新增明确边界断言，保留原业务断言。待 CI 验证，未改正式逻辑。
+
+- 阶段02第二批已通过 CI 51122139868：676/711 通过，35 失败，无新增失败。项目34–36恢复。
+- 阶段02第三批：并行聊天测试补齐新手机操作及翻译接口；并行反思测试补齐记忆归档计划、状态校验及现行保存接口。独立测试场景明确无长期记忆待归档；保留原并发、隔离、回滚和过期结果断言。待 CI 验证，不代表正式缺陷已修复。

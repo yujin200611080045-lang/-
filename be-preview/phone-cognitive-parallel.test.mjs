@@ -11,14 +11,14 @@ const scope=id=>({roleId:id,maskId:'m',branchId:JSON.stringify([id,'m'])});
 const key=s=>JSON.stringify([s.roleId,s.maskId,s.branchId]);
 function fixture(){
  const roles=['a','b','c'].map(id=>({id,prompt:id,url:'https://api.example.test',model:'model-'+id})),m={id:'m',prompt:'mask'};
- const db={cards:roles,masks:[m],cognitiveHub:{version:1,branches:Object.fromEntries(roles.map(r=>[key(scope(r.id)),{enabled:r.id!=='c',version:0,state:r.id}]))}};
+ const db={cards:roles,masks:[m],memorySummaries:{},cognitiveHub:{version:1,branches:Object.fromEntries(roles.map(r=>[key(scope(r.id)),{enabled:r.id!=='c',version:0,state:r.id}]))}};
  const voices=[];
  const tasks=createModelTasks({maxBackgroundTasks:3}),jobs=new Map(),chatJobs=new Map(),commits=[],models=[],failures=[],gates={a:gate(),b:gate()};
  let writes=Promise.resolve(),id=0;
- const core={reflectionPlan(h,s){const b=h.branches[key(s)];return b?.enabled&&b.version===0?{sourceEventIds:[s.roleId],version:b.version}:null},commitReflection(h,s,plan,{raw}){const old=h.branches[key(s)];if(old.version!==plan.version)return h;commits.push(s.roleId);return {...h,branches:{...h.branches,[key(s)]:{...old,version:1,state:raw}}}}};
- const ctx=vm.createContext({db,window:{__beModelTasks:tasks,__beCognitive:{CognitiveCore:core,reflectionMessages:(p,voice)=>{voices.push(voice);return p}}},document:{hidden:false},view:'home',pending:false,sendingBubble:false,beChatJobs:chatJobs,beChatSending:new Set(),beChatWrites:0,reviewing:false,building:false,beGroupBusy:new Set(),beCall:null,beOfflineSending:null,
+ const core={contextBudget:()=>({}),canContinueReflection(h,s,plan){return h.branches[key(s)]?.version===plan.version},reflectionPlan(h,s){const b=h.branches[key(s)];return b?.enabled&&b.version===0?{sourceEventIds:[s.roleId],version:b.version}:null},commitReflection(h,s,plan,{raw}){const old=h.branches[key(s)];if(old.version!==plan.version)return h;commits.push(s.roleId);return {...h,branches:{...h.branches,[key(s)]:{...old,version:1,state:raw}}}}};
+ const ctx=vm.createContext({db,window:{__beModelTasks:tasks,__beMemorySummary:{hybridHistory:()=>({recentStart:0}),archivePlan:()=>null},__beCognitive:{CognitiveCore:core,reflectionMessages:(p,voice)=>{voices.push(voice);return p}}},document:{hidden:false},view:'home',pending:false,sendingBubble:false,beChatJobs:chatJobs,beChatSending:new Set(),beChatWrites:0,reviewing:false,building:false,beGroupBusy:new Set(),beCall:null,beOfflineSending:null,
   languageProfile:()=>null,languageEnabled:()=>true,languageFresh:()=>false,languageOriginal:c=>'sample-'+c.id,chatMaskProfile:()=>'',resolveChatPlaceholders:v=>v,memoryWorldEntries:c=>[{title:'语言习惯',body:'voice-'+c.id}],
-  experimentBusy:()=>'',beCognitiveTarget:s=>({c:roles.find(r=>r.id===s.roleId),m}),beCognitivePreset:c=>({url:c.url,model:c.model}),beCognitiveExperiment:s=>s.roleId,
+  memoryWindow:()=>({history:[]}),chatMessageModelContent:r=>r.content,chatModelHistory:rows=>rows,beMemorySummaryJobs:new Set(),save:async()=>{},experimentBusy:()=>'',beCognitiveTarget:s=>({c:roles.find(r=>r.id===s.roleId),m}),beCognitivePreset:c=>({url:c.url,model:c.model}),beCognitiveExperiment:s=>s.roleId,
   request:(p,messages,k,n,t,opts)=>tasks.run(async()=>{models.push(p.model);await gates[n].promise;return 'reflected-'+n},{background:opts.background,automatic:opts.automatic,taskScope:opts.taskScope}),
   beChatMutation:f=>{const q=writes.then(f);writes=q.catch(()=>{});return q},beSaveCognitiveHub:async h=>{db.cognitiveHub=h},beLogCognitiveFailure:async(...args)=>failures.push(args),uid:()=>String(++id),console});
  vm.runInContext(source,ctx);

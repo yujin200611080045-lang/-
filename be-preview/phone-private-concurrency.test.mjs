@@ -29,12 +29,12 @@ function fixture({failA=false}={}){
   beCognitiveScope:scope,beCognitiveExperiment:s=>db.experimentNumbers[s.branchId]??(db.experimentNumbers[s.branchId]=Object.keys(db.experimentNumbers).length+1),archive:()=>({}),
   buildChatInput:(c,m,msg)=>({messages:[{role:'system',content:c.name},{role:'user',content:msg}],replyCoverage:{languageMode:'natural'}}),
   beCognitiveChat:async(c,m,messages)=>({scope:scope(c,m),context:{},messages}),
-  styleLabAppend:m=>m,couplePrompt:()=>'',beAnonymousPrompt:()=>'',beRoleProfilePrompt:()=>'',beCall:null,
+  styleLabAppend:m=>m,beChatFunctionPrompt:()=>'',beChatResolvePhoneAction:async(p,c,m,cog,n,metrics,history,msg,envelope)=>envelope,coupleState:()=>null,beSafeAttachmentReply:r=>r,beAttachGeneratedTranslations(){},couplePrompt:()=>'',beAnonymousPrompt:()=>'',beRoleProfilePrompt:()=>'',beCall:null,
   beGuardedChatRequest:async(p,cog,number,meta,metrics,history,msg)=>model.run(async()=>{started.push({role:cog.scope.roleId,model:p.model,number,msg});await (cog.scope.roleId==='a'?a.promise:b.promise);return {reply:'回复 '+cog.scope.roleId,delta:{}}},{chatScope:cog.scope.branchId}),
   agencyEnabled:()=>false,parsePlainChatVoice:raw=>({reply:raw,innerVoice:'心声 '+raw}),coupleParseReply:r=>({content:r}),beEnsureChatVoice:async(p,c,m,n,e)=>e.innerVoice,beRecoverFastCognition:async(cog,result)=>result,
   eventsFor:n=>eventMap[n]??(eventMap[n]=[]),naturalExperimentId:()=> 'N2',personaMode:()=> 'original',formalSubjectMode:()=> 'off',
   beRoleProfileUpdate:()=>null,beAnonymousNew:()=>null,beCommitCognitiveChat:(hub,cog,result,metrics,queued,msg)=>{commits.push([cog.scope.roleId,msg.cid]);return {branches:{...hub.branches,[cog.scope.branchId]:msg.content}}},
-  beLogCognitiveFailure:async()=>{},chatMessageParts:r=>[r.content],beIncomingCall(){},console,
+  beLogCognitiveFailure:async(scope,kind,metrics,error)=>{if(error.message!=='A 保存失败')console.error('Unexpected chat fixture failure',error)},chatMessageParts:r=>[r.content],beIncomingCall(){},console,
  });
  vm.runInContext(source+"\nview='chat';",context);
  return {db,context,a,b,started,commits,notices,alerts,input,pair,send:()=>context.sendMessage(),open:id=>context.socialOpenChat(id,'m'),show:v=>vm.runInContext('view='+JSON.stringify(v),context),sendBubble:()=>context.sendUserBubble(),busy:()=>context.experimentBusy(),status:id=>context.bePrivateChatStatus(pair({id},mask)),jobActive:id=>vm.runInContext('beChatJobs.has('+JSON.stringify(pair({id},mask))+')',context)};
