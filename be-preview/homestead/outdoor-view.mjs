@@ -218,6 +218,12 @@ export function createOutdoorView(scene,world,changed=()=>{}){
      b('#94805f',0,h+.14,side*d*.27,w+.24,.13,d*.61,0,pitch);
     }
     if(row.kind!=='kennel')b(straw,-w*.18,.17,-d*.24,w*.48,.14,d*.42);
+   }else if(entry.canopyRadius){
+    const h=entry.height,cr=entry.canopyRadius,pine=row.kind==='villa-pine';
+    c('#827460',0,h*.42,0,pine?.37:.55,h*.84,pine?.37:.55);
+    for(let i=0;i<3;i++){const a=i*2.094,dx=Math.cos(a),dz=Math.sin(a);rail({x:0,z:0},{x:dx*cr*.48,z:dz*cr*.48},h*.48,h*.73,'#827460',.16,.16,-1)}
+    s(color,0,h*.76,0,cr*1.65,h*.39,cr*1.65);
+    for(let i=0;i<4;i++){const a=i*2.399,rad=cr*(pine?.26:.48);s(['#72946a','#63845d','#8ba47a','#597b56'][i],Math.cos(a)*rad,h*(.69+i*.045),Math.sin(a)*rad,cr*(pine?1.1:1.25),h*(pine?.30:.24),cr*1.15)}
    }else if(row.kind==='reflection-pool'){
     b('#dfdbcf',0,.12,0,w,.24,d);
     b('#769b98',0,.247,0,w-.32,.012,d-.32);
@@ -272,7 +278,7 @@ export function createOutdoorView(scene,world,changed=()=>{}){
   for(const {geo,color:shade,segment,transforms} of batches.values()){
    const mesh=new THREE.InstancedMesh(geo,preview?ghostMaterials[Number(valid)]:material(shade),transforms.length);
    transforms.forEach((m,i)=>mesh.setMatrixAt(i,m));
-   mesh.userData={id:row.id,segment};mesh.receiveShadow=true;mesh.castShadow=!preview;
+   mesh.userData={id:row.id,segment};mesh.receiveShadow=true;mesh.castShadow=!preview&&!entry.canopyRadius;
    group.add(mesh);
   }
   const glow=row.kind==='lantern'&&!preview?addGlow(group,1.64):null;

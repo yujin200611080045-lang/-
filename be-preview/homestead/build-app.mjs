@@ -1,4 +1,4 @@
-import {isCanopyVilla,villaCourtyardCost,planVillaCourtyard} from './villa-courtyard.mjs';
+import {isCanopyVilla,villaCourtyardCost,planVillaCourtyard} from './villa-courtyard.mjs?v=2';
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=4';
 import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalog.mjs?v=1';
 import {items,planConstructionMaterials} from './harvest.mjs?v=13';

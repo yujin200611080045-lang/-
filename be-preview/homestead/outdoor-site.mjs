@@ -93,6 +93,7 @@ export function outdoorReport(world,state,row,skipId){
  const boxes=outdoorBoxes(row);
  const profile=category==='bridge'?bridgeProfile(world.terrain,row):null;
  const exact=boxes.map(shape=>({...shape,top:groundHeight(world.terrain,shape.x,shape.z)+(entry.size?2:1)}));
+ if(entry.canopyRadius){const p=row.points[0],ground=groundHeight(world.terrain,p.x,p.z),canopy={x:p.x,z:p.z,hw:entry.canopyRadius,hd:entry.canopyRadius,angle:row.angle,bottom:ground+entry.height*.48,top:ground+entry.height};if((state.buildings??[]).some(h=>bakedHouse(h).some(b=>intersectVolumes(canopy,b))))return {error:'树冠与建筑重叠，请远离外墙',clear:[]};}
  const house=(state.buildings??[]).some(h=>bakedHouse(h).some(b=>boxes.some(a=>intersectVolumes(a,b))));
  if(house)return {error:'这里与房屋或入口台阶重叠',clear:[]};
  for(const other of outdoorOf(state).objects){

@@ -1,5 +1,8 @@
 export const outdoorCategories={road:'道路',bridge:'桥梁',fence:'围栏',farm:'农业设施',ranch:'牧场设施',garden:'庭院装饰',leisure:'休闲',lighting:'照明'};
 export const outdoorCatalog={
+ 'villa-maple':{name:'庭院阔叶乔木',category:'garden',size:[.85,.85],height:8.5,color:'#63845d',cost:{branch:12,wood:8},canopyRadius:2.8},
+ 'villa-pine':{name:'庭院常绿乔木',category:'garden',size:[.75,.75],height:10,color:'#55765c',cost:{branch:12,wood:8},canopyRadius:2.3},
+
  'reflection-pool':{name:'现代静水景池',category:'garden',size:[4.8,2.4],height:.36,color:'#d8d3c4',cost:{stone:26}},
  'villa-planter':{name:'现代长形花坛',category:'garden',size:[2.4,.8],height:.65,color:'#d8d3c4',cost:{stone:8,flower:3}},
  'villa-seat':{name:'现代庭院长椅',category:'garden',size:[2,.75],height:.65,color:'#6d5140',cost:{plank:8,stone:4}},
