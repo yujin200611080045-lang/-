@@ -51,6 +51,7 @@ jobs:
         run: >-
           node --test
           be-preview/homestead/island-scale.test.mjs
+          be-preview/homestead/landscape-tree-scale.test.mjs
           be-preview/homestead/expanded-island-save.test.mjs
           be-preview/homestead/island-view-scale.test.mjs
           be-preview/homestead/island-ecology-policy.test.mjs

@@ -1,4 +1,4 @@
-import {groundPlantHeight,crownLeafFactor} from './plant-scale.mjs';
+import {groundPlantHeight,crownLeafFactor,treeLandscapeScale} from './plant-scale.mjs?v=2';
 import {fruitSeason} from './temperate.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {hash} from './terrain.mjs?v=6';
@@ -274,7 +274,8 @@ export function createVegetation(world,time,dropsOnly=false){
  }
  function plant(o){
   plantId=o.id;
-  const {kind,x,y,z,variant,scale:s,angle:a}=o;
+  const {kind,x,y,z,variant,scale:baseScale,angle:a}=o;
+  const s=kind==='tree'&&world.terrain.horizontal?baseScale*treeLandscapeScale(variant):baseScale;
   const rand=n=>hash(Math.round(x*225),Math.round(z*225),world.seed+n);
   switch(kind){
    case 'tree':{

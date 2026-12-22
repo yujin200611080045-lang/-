@@ -14,3 +14,7 @@ export function crownLeafFactor(climate,species,x,y,z){
  const t=Math.max(0,Math.min(1,(climate.leafiness-threshold+.13)/.26));
  return Math.max(.001,t*t*(3-2*t));
 }
+
+// Expanded-island mature tree scale. Other plants and saved IDs are unchanged.
+export function treeLandscapeScale(variant=0){return variant===2?1.85:variant===4?1.65:variant===3?1.45:1.7}
+export function landscapeTreeHeight(variant=0,scale=1){return 6.1*scale*treeLandscapeScale(variant)}

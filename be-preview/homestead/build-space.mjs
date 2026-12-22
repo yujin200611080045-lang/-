@@ -93,7 +93,7 @@ export function siteVolumes(description,pose,boxes=localVolumes(description)){
 export function objectIntersects(box,object){
  const [radius,height]=plantFootprint[object.kind]??[0,0];
  if(!radius)return false;
- const scale=object.scale??1;
+ const scale=(object.scale??1)*(object.kind==='tree'?(object.landscapeScale??1):1);
  if(Number.isFinite(object.y)&&(object.y+height*scale<box.bottom||object.y>box.top+.2))return false;
  const [x,z]=localPoint(box,object.x,object.z);
  // Trunks and crowns are considered when they touch a wall or floor. Long fallen logs

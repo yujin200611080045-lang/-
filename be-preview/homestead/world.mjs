@@ -1,3 +1,4 @@
+import {treeLandscapeScale} from './plant-scale.mjs?v=2';
 import {habitatWeights,speciesFor} from './temperate.mjs?v=1';
 import {ecologyClimate,plantPhenology} from './ecology.mjs?v=4';
 import {createOriginalTerrain,createScaledTerrainCandidate} from './original-terrain.mjs?v=4';
@@ -28,7 +29,7 @@ export function createWorld(state,options={}){
  }
  const put=(kind,i,j,x,z,y,variant,scale,angle)=>{
   const id=kind+':'+i+':'+j;
-  place({id,kind,x,y,z,variant,scale,angle});
+  place({id,kind,x,y,z,variant,scale,angle,...(kind==='tree'&&terrain.horizontal?{landscapeScale:treeLandscapeScale(variant)}:{})});
  };
  const grove=(x,z)=>(
   noise(x*.051,z*.051,seed+3)*.66+noise(x*.15,z*.15,seed+19)*.34+
@@ -69,7 +70,7 @@ export function createWorld(state,options={}){
   for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
    for(const tree of treeBins.get(a+':'+b)??[]){
     if(live&&!isActive(tree))continue;
-    const reach=tree.scale*3.9;
+    const reach=tree.scale*3.9*(tree.landscapeScale??1);
     const d=((tree.x+.6-x)**2+(tree.z+.8-z)**2)/(reach*reach);
     result=Math.max(result,1-clamp(d));
    }
@@ -121,7 +122,7 @@ export function createWorld(state,options={}){
   const i=Math.floor(x/cellSize),j=Math.floor(z/cellSize);
   for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
    for(const tree of treeBins.get(a+':'+b)??[]){
-    if(isActive(tree)&&(x-tree.x)**2+(z-tree.z)**2<(.38*tree.scale+.30)**2)return true;
+    if(isActive(tree)&&(x-tree.x)**2+(z-tree.z)**2<(.38*tree.scale*(tree.landscapeScale??1)+.30)**2)return true;
    }
   }
   return false;
@@ -132,7 +133,7 @@ export function createWorld(state,options={}){
   for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
    for(const object of chunks.get(a+':'+b)?.objects??[]){
     const radius=footprints[object.kind];
-    if(radius&&isActive(object)&&(x-object.x)**2+(z-object.z)**2<(object.scale*radius+.37)**2)return true;
+    if(radius&&isActive(object)&&(x-object.x)**2+(z-object.z)**2<(object.scale*radius*(object.kind==='tree'?(object.landscapeScale??1):1)+.37)**2)return true;
    }
   }
   return false;
@@ -189,7 +190,7 @@ export function createWorld(state,options={}){
     if(t.waterLevel!==null||t.shore<3||t.slope>(kind==='moss'?1.85:kind==='shrub'?1.38:1.25))continue;
     const h=habitatWeights(t,shade(x,z)),data=placeAt(t,h,r,x,z);if(!data)continue;
     const id=kind+':temperate:'+i+':'+j, o={id,kind,x,z,y:terrain.sample(x,z).y,variant:data[0],scale:data[1],angle:r(9)*Math.PI*2};
-    o.species=speciesFor(o,r(7));place(o);if(protectedAt(x,z,kind==='tree'?3.4:1.65))supplementBlocked.add(id);
+    o.species=speciesFor(o,r(7));if(kind==='tree'&&terrain.horizontal)o.landscapeScale=treeLandscapeScale(o.variant);place(o);if(protectedAt(x,z,kind==='tree'?3.4:1.65))supplementBlocked.add(id);
     if(kind==='tree'){
      const bin=Math.floor(x/cellSize)+':'+Math.floor(z/cellSize);if(!treeBins.has(bin))treeBins.set(bin,[]);treeBins.get(bin).push(o);
      const dx=Math.cos(o.angle),dz=Math.sin(o.angle),a=x+.62*o.scale*dx,b=z+.62*o.scale*dz;
