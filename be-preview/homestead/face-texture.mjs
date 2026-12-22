@@ -1,6 +1,7 @@
 // Original hand-painted style atlas layers for the exact evaluated Mochi UV.
 // No third-party artwork or original model texture is included in the build.
 import * as T from '../park-vendor/three.module.js';
+import {eyeNeedsGeometry} from './avatar-memory-policy.mjs?v=1';
 import {normalizeFace,eyeShapeScale} from '../face-look.mjs?v=2';
 import {restoreFaceTexture} from './mochi-device.mjs?v=7';
 const slots={iris:/EyeIris/,highlight:/EyeHighlight/,white:/EyeWhite/,line:/FaceEyeline/,brow:/FaceBrow/,skin:/Face_00_SKIN/,mouth:/FaceMouth/};
@@ -121,7 +122,7 @@ export function createFaceController(scene){
   for(const [k,fn] of [['iris',drawIris],['highlight',drawHighlight],['line',drawLine],['white',drawWhite]])if(components[k])active?update(k,fn(components[k].m,face,images)):resetMap(k);
   if(components.brow)face.brow.style==='original'?resetMap('brow'):update('brow',drawBrow(components.brow.m,face,images));
   if(components.skin){const changed=face.cheek.style!=='original'||face.cheek.decoration!=='none'||face.nose!=='original';changed?update('skin',drawSkin(components.skin.m,face)):resetMap('skin')}
-  const gsig=JSON.stringify(sideNames.map(k=>{const e=face[k];return [e.style,e.source,e.shape,e.size,e.width,e.height,e.spacing,e.tilt]}));if((active||geo.size)&&gsig!==geomSignature){eyeGeometry(components,face,geo);geomSignature=gsig}
+  const gsig=JSON.stringify(sideNames.map(k=>{const e=face[k];return [e.style,e.source,e.shape,e.size,e.width,e.height,e.spacing,e.tilt]}));if((sideNames.some(k=>eyeNeedsGeometry(face[k]))||geo.size)&&gsig!==geomSignature){eyeGeometry(components,face,geo);geomSignature=gsig;if(!sideNames.some(k=>eyeNeedsGeometry(face[k])))geo.clear()}
  }
  // Always read immutable source maps, not a preceding paint pass.
  
