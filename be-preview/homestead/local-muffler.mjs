@@ -1,7 +1,7 @@
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {attachHairAtHead} from './local-hair.mjs?v=10';
+import {attachHairAtHead} from './local-hair.mjs?v=11';
 const hashes={"base":"4a411c9ab844df158c295eb85e9ed128cca9b4ec9ab73dd417d0aedd84dde7dd","sailor":"960a35f18aa2c54a7dd8a7e6110a5517578d3780c6b0ad50896da53f9a0bee54","pig":"25fdcb15150f71c23482734ba02aec0b57da615ba8a5b21fc377625176f51f7b"};
 function release(root){
  root?.removeFromParent();const gs=new Set(),ms=new Set(),ts=new Set(),ss=new Set();
