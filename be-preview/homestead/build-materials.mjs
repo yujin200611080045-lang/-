@@ -18,4 +18,4 @@ export function materialFor(id,part,fallback='pine'){
  return candidate&&!candidate.locked&&candidate.parts.includes(part)?id:fallback;
 }
 export const roofTypes={flat:'平屋顶',gable:'双坡屋顶',shed:'单坡屋顶',hip:'四坡屋顶',mansard:'曼萨尔屋顶',terrace:'露台'};
-export const frameStyles={plain:'简木框',trim:'加厚框',lattice:'格栅框',timber:'半木构架',heritage:'哥特窗框（外部组件）'};
+export const frameStyles={plain:'简木框',trim:'加厚框',lattice:'格栅框',timber:'半木构架',heritage:'哥特窗框（外部组件）',panoramic:'现代落地窗'};

@@ -1,7 +1,7 @@
 import {axisAt,axisIndex,bay,pointAt,rectAt,edgeAt,cleanMetric} from './build-metric.mjs?v=1';
 import {localPoint} from './island-orientation.mjs?v=3';
-import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=2';
-import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit,openingDimensions} from './build-plan.mjs?v=8';
+import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=3';
+import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit,openingDimensions} from './build-plan.mjs?v=10';
 import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls,wallRun} from './build-edit-model.mjs?v=10';
 import {mountBuildingPreview} from './build-preview.mjs?v=19';
 import {areaText,floorArea,roomAreas,wallMeasure,metricFloorArea,metricAreaText} from './build-measure.mjs?v=6';
@@ -419,9 +419,9 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
       const max=Math.floor((edgeAt(plan.metric,edge).length-.20)*100+1e-6)/100,min=tool==='door'?.8:.45;
       if(max<min)throw Error('此墙段过窄，无法放置所选门窗');
       openingSelection=edge;q('opening-width').max=String(max);
-      const dim=openingDimensions({...wall,type:tool},slot.level.height,edgeAt(plan.metric,edge).length);
+      const dim=openingDimensions({...wall,type:tool,frame:value.frame||wall.frame},slot.level.height,edgeAt(plan.metric,edge).length);
       q('opening-width').value=Math.min(max,wall.type===tool?dim.width:value.width);
-      const top=tool==='door'?Math.min(2.8,slot.level.height-.18):Math.min(1.45,slot.level.height-Math.min(.76,slot.level.height*.38)-.18);
+      const top=tool==='door'?Math.min(2.8,slot.level.height-.18):value.frame==='panoramic'?Math.min(3.8,slot.level.height-.24):Math.min(1.45,slot.level.height-Math.min(.76,slot.level.height*.38)-.18);
       if(top<(tool==='door'?1.85:.45)){openingSelection=null;q('opening-apply').disabled=true;throw Error('当前层高不足以安装此门窗')}
       q('opening-height').max=String(Math.floor(top*100+1e-6)/100);q('opening-height').value=Math.min(top,wall.type===tool?dim.height:value.openingHeight);
       q('opening-apply').disabled=false;q('opening-note').textContent='墙段 '+edgeAt(plan.metric,edge).length.toFixed(2)+' 米 · 最大洞口 '+max.toFixed(2)+' 米';

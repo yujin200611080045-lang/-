@@ -36,7 +36,7 @@ import {createWorld} from './world.mjs?v=16';
 import {qualityProfiles} from './state.mjs?v=36';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=23';
+import {createSiteBuildings} from './build-geometry.mjs?v=24';
 import {coveredPlants} from './build-site.mjs?v=10';
 import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=12';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=8';
@@ -309,7 +309,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    if(builtMoved)renderer.shadowMap.needsUpdate=true;
    active=Boolean(outdoorMotion||moved||effectsMoved||builtMoved||furnishing.activeMotion()||characterMoved||fixedPhoto()&&!rehearsal&&!photo?.freeze);
    if(dirty||outdoorMotion||characterMoved||moved||growing||animalMoved||viewChanged||effectsMoved||builtMoved||furnitureMoved||!reduced){
-    if(!lastPlants||position.firstPerson!==lastPlants.firstPerson||
+    if(!lastPlants||position.firstPerson!==lastPlants.firstPerson||position.thirdPerson!==lastPlants.thirdPerson||
      Math.hypot(position.x-lastPlants.x,position.z-lastPlants.z,position.zoom-lastPlants.zoom)>.35){
      measure("vegetationLOD",()=>plants.update(ecologyPosition,profile));lastPlants=position;
     }

@@ -5,7 +5,7 @@ import {resolvedPlacement} from './furniture-state.mjs?v=33';
 import * as THREE from '../park-vendor/three.module.js';
 import {gothicParts} from './build-heritage-mesh.mjs?v=1';
 import {materials} from './build-materials.mjs?v=2';
-import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=9';
+import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=10';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=13';
@@ -92,6 +92,7 @@ export function createBuildAssets(){
  }
  const hipRoof=roofShape('hip'),mansardRoof=roofShape('mansard');
  const gothic=gothicParts.map(part=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(part.position,3));g.setIndex(part.index);g.computeVertexNormals();return {geometry:g,glass:/Glass/i.test(part.name)}});
+ const clearGlass=new THREE.MeshBasicMaterial({color:'#dcece7',transparent:true,opacity:.075,depthWrite:false,side:THREE.FrontSide});
  const sashHit=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
  const good=new THREE.MeshStandardMaterial({color:'#8ecaa3',transparent:true,opacity:.56,depthWrite:false});
  const bad=new THREE.MeshStandardMaterial({color:'#df957f',transparent:true,opacity:.54,depthWrite:false});
@@ -106,12 +107,12 @@ export function createBuildAssets(){
   return surfaces.get(key);
  }
  function dispose(){
-  box.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();
+  box.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();clearGlass.dispose();
   for(const item of surfaces.values())item.dispose();
   for(const item of textures.values()){item.dispose();const canvas=item.image;if(canvas){canvas.width=canvas.height=1}}
   textures.clear();surfaces.clear();
  }
- return {box,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,surface,dispose};
+ return {box,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,clearGlass,surface,dispose};
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
@@ -149,19 +150,23 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    for(const y of [.23,openingHeight*.72])piece(span*.5,y,.034,span-.045,.092,.035);
    for(const z of [-.054,.054])piece(span-.105,Math.min(1.03,openingHeight*.55),z,.076,.051,.07,'#d4ac57');
   }else{
-   const heritage=(level.walls[edge]?.frame||level.frame)==='heritage';
+   const frame=level.walls[edge]?.frame||level.frame,heritage=frame==='heritage',panoramic=frame==='panoramic';
    if(heritage){
     for(const part of assets.gothic){
      const mesh=new THREE.Mesh(part.geometry,assets.surface('pine',part.glass?'#96bbc1':'#765a43'));
      mesh.position.set(span/2,openingHeight/2,0);mesh.scale.set(span,openingHeight,.068);mesh.userData.opening=key;pivot.add(mesh);
     }
+   }else if(panoramic){
+    for(const x of [.022,span-.022])piece(x,openingHeight/2,0,.044,openingHeight,.055,'#424846');
+    for(const y of [.022,openingHeight-.022])piece(span/2,y,0,span,.044,.055,'#424846');
+    const glass=new THREE.Mesh(assets.box,assets.clearGlass);glass.position.set(span/2,openingHeight/2,0);glass.scale.set(span-.048,openingHeight-.048,.008);glass.raycast=()=>{};pivot.add(glass);
    }else{
    for(const x of [.029,span-.029])piece(x,openingHeight/2,0,.058,openingHeight,.068);
    for(const y of [.035,openingHeight-.035])piece(span/2,y,0,span,.07,.066);
    piece(span/2,openingHeight/2,0,.041,openingHeight,.07);
    piece(span/2,openingHeight/2,0,span,.045,.068);
    }
-   if(!ghost){
+   if(!ghost&&!panoramic){
     pane=new THREE.Group();
     if(heritage){for(const part of assets.gothic)if(part.glass){const glow=new THREE.Mesh(part.geometry,windowMaterial);glow.position.set(span/2,openingHeight/2,0);glow.scale.set(span,openingHeight,.071);pane.add(glow)}}
     else{const glow=new THREE.Mesh(assets.box,windowMaterial);glow.position.set(span/2,openingHeight/2,0);glow.scale.set(span-.09,openingHeight-.1,.01);pane.add(glow)}
