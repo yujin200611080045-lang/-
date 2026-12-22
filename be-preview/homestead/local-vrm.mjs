@@ -1,5 +1,6 @@
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {avatarDiagnostic,stripDiagnosticMorphs} from './avatar-diagnostic-policy.mjs?v=1';
+import {compactIndexedMorphs} from './avatar-index-compact.mjs?v=1';
 import {pruneZeroNormalMorphs} from './avatar-zero-normal-morph.mjs?v=1';
 import {collectAvatarNodes} from './avatar-node-dependencies.mjs?v=1';
 import {verifyMochiFile} from './verified-model-file.mjs?v=1';
@@ -57,6 +58,7 @@ async function decodeSource(file){
   const gltf=await new GLTFLoader(manager).parseAsync(bytes,'');scene=gltf.scene;
   // Inspect exact decoded values before cloning or the first GPU upload.
   markHome('avatar-zero-normal-prune',pruneZeroNormalMorphs(scene));
+  markHome('avatar-index-compact',compactIndexedMorphs(scene,(array,itemSize,normalized)=>new T.BufferAttribute(array,itemSize,normalized)));
   nodes=await collectAvatarNodes(gltf.parser,vrm);
   markHome('avatar-decode-ready',{nodes:nodes.size});
  }catch(error){if(scene)disposeScene(scene);throw error}finally{
