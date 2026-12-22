@@ -23,7 +23,7 @@ test('composer can submit draft without unanswered history and keeps existing ap
  const {readFileSync}=await import('node:fs'),vm=await import('node:vm');
  const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
  const code=html.slice(html.indexOf('function beChatComposerSubmit()'),html.indexOf('function bePatchPrivateChatRows'));
- let sent=0,replied=0;const input={value:'新消息',dataset:{},addEventListener(){}},reply={},status={},context={view:'chat',$:id=>({message:input,reply,status}[id]),bePrivateChatBusy:()=>false,beHasUnansweredBubble:()=>false,bePrivateChatStatus:()=>'',beChatTheme:()=> 'monochrome',beMonoTime:()=>'',sendUserBubble:()=>++sent,sendMessage:()=>++replied};
+ let sent=0,replied=0;const input={value:'新消息',dataset:{},addEventListener(){}},reply={},status={},context={view:'chat',socialSwitchSaving:false,$:id=>({message:input,reply,status}[id]),bePrivateChatBusy:()=>false,beHasUnansweredBubble:()=>false,bePrivateChatStatus:()=>'',beChatTheme:()=> 'monochrome',beMonoTime:()=>'',sendUserBubble:()=>++sent,sendMessage:()=>++replied};
  vm.runInNewContext(code+';updateChatControls();beChatComposerSubmit();',context);
  assert.equal(reply.disabled,false);assert.equal(sent,1);assert.equal(replied,0);
  input.value='';vm.runInNewContext('updateChatControls();beChatComposerSubmit()',context);assert.equal(reply.disabled,true);assert.equal(replied,1);
