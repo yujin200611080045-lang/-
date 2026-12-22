@@ -6,7 +6,7 @@ import {createSourcePool} from './source-pool.mjs?v=1';
 import {avatarGeometryPolicy} from './avatar-geometry-policy.mjs?v=1';
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import {normalizeSkinMaterials} from './skin-material.mjs';
-import {createFaceController} from './face-texture.mjs?v=5';
+import {createFaceController} from './face-texture.mjs?v=6';
 import {actorWalkSpeed,gaitAdvance,gaitStride} from './locomotion.mjs?v=3';
 import {seatedRig,activityArms} from './activity-pose.mjs';
 import {createMotionRig,expressionFor,ease} from './motion-rig.mjs?v=10';
@@ -16,7 +16,7 @@ import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {fitLocalMuffler} from './local-muffler.mjs?v=3';
 import {fitLocalHair} from './local-hair.mjs?v=10';
 import {fitLocalPig} from './local-outfit.mjs?v=2';
-import {fitLocalSailor} from './local-sailor.mjs?v=3';
+import {fitLocalSailor} from './local-sailor.mjs?v=4';
 
 // Exact evaluated local model. Never fetch or bundle the author's model file.
 export {MOCHI_SHA256} from './verified-model-file.mjs?v=1';
