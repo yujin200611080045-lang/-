@@ -1,3 +1,5 @@
+import {shareIdenticalImageSources} from './avatar-identical-images.mjs?v=1';
+import {markHome} from './startup-diagnostics.mjs?v=3';
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
@@ -36,7 +38,7 @@ async function fitLocalSailorInternal(file,avatar){
  try{
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
   if(hash!==SAILOR_SHA256)throw Error('文件不是已验收的糖果水手服适配版');
-  ({scene:source}=await new GLTFLoader(manager).parseAsync(bytes,''));
+  ({scene:source}=await shareIdenticalImageSources(new GLTFLoader(manager),bytes,count=>markHome('avatar-identical-images',{resource:'sailor',count})).parseAsync(bytes,''));
  }finally{new Uint8Array(bytes).fill(0);for(const url of urls)URL.revokeObjectURL(url)}
  const meshes=[],bodyMeshes=[],extras=[],buckets=new Map(SAILOR_PARTS.map(p=>[p,[]]));
  source.traverse(n=>{if(n.isSkinnedMesh)meshes.push(n)});

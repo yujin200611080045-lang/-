@@ -1,5 +1,6 @@
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {avatarDiagnostic,stripDiagnosticMorphs} from './avatar-diagnostic-policy.mjs?v=1';
+import {shareIdenticalImageSources} from './avatar-identical-images.mjs?v=1';
 import {compactIndexedMorphs} from './avatar-index-compact.mjs?v=1';
 import {pruneZeroNormalMorphs} from './avatar-zero-normal-morph.mjs?v=1';
 import {collectAvatarNodes} from './avatar-node-dependencies.mjs?v=1';
@@ -18,7 +19,7 @@ import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {fitLocalMuffler} from './local-muffler.mjs?v=3';
 import {fitLocalHair} from './local-hair.mjs?v=10';
 import {fitLocalPig} from './local-outfit.mjs?v=2';
-import {fitLocalSailor} from './local-sailor.mjs?v=3';
+import {fitLocalSailor} from './local-sailor.mjs?v=4';
 
 // Exact evaluated local model. Never fetch or bundle the author's model file.
 export {MOCHI_SHA256} from './verified-model-file.mjs?v=1';
@@ -55,7 +56,7 @@ async function decodeSource(file){
  try{
   ({vrm}=readLocalVrm(bytes));
   motion=await getMotion();
-  const gltf=await new GLTFLoader(manager).parseAsync(bytes,'');scene=gltf.scene;
+  const gltf=await shareIdenticalImageSources(new GLTFLoader(manager),bytes,count=>markHome('avatar-identical-images',{resource:'body',count})).parseAsync(bytes,'');scene=gltf.scene;
   // Inspect exact decoded values before cloning or the first GPU upload.
   markHome('avatar-zero-normal-prune',pruneZeroNormalMorphs(scene));
   markHome('avatar-index-compact',compactIndexedMorphs(scene,(array,itemSize,normalized)=>new T.BufferAttribute(array,itemSize,normalized)));
