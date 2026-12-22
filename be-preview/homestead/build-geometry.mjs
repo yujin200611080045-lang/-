@@ -1,3 +1,4 @@
+import {roomDaylight} from './window-daylight.mjs';
 import {markHome} from './startup-diagnostics.mjs?v=1';
 import {roomComponents,duskIntensity,lampSettings} from './light-budget.mjs?v=1';
 import {furnitureCatalog} from './furniture-catalog.mjs?v=8';
@@ -487,6 +488,7 @@ export function createSiteBuildings(scene,world){
   const changed=needsShadow;needsShadow=false;
   return changed;
  }
+ function daylightAt(position){for(const {building,house} of models.values()){if(Math.hypot(position.x-building.x,position.z-building.z)>65)continue;const result=roomDaylight(house.description,house.roomMaps,building,position);if(result)return result}return null}
  function floors(x,z){
   return [...models.values()].flatMap(({building,house})=>surfaceCandidates(house.description,building,world.terrain,x,z,true));
  }
@@ -577,6 +579,6 @@ export function createSiteBuildings(scene,world){
   ghost?.house.dispose();ghost=undefined;for(const value of models.values())value.house.dispose();
   models.clear();assets.dispose();
  }
- return {sync,preview,advance,floors,collision,pick,cutaway,entry,opening,setMoving,windowLighting,dispose};
+ return {sync,preview,advance,floors,collision,pick,cutaway,entry,opening,setMoving,windowLighting,daylightAt,dispose};
 }
 

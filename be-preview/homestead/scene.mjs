@@ -317,7 +317,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
      shadowX=position.x;shadowZ=position.z;
      renderer.shadowMap.needsUpdate=true;
     }
-    if(environmentCadence(dt,economy()?.08:0,dirty)!==null){measure("environment",()=>environment.update(time.value,world.terrain,profile,reduced,{...ecologyPosition,climate:previewClimate,inside:camera===walk&&world.structureFloors(position.x,position.z).length>0,photoTarget:fixedPhoto()?(rehearsal?.origin??character.snapshot().at):null}));
+    if(environmentCadence(dt,economy()?.08:0,dirty)!==null){const room=camera===walk?built.daylightAt(position):null;measure("environment",()=>environment.update(time.value,world.terrain,profile,reduced,{...ecologyPosition,climate:previewClimate,inside:!!room,windowExposure:room?.exposure,photoTarget:fixedPhoto()?(rehearsal?.origin??character.snapshot().at):null}));
     measure('water',()=>water.update?.(ecologyPosition,profile,reduced,previewClimate));}
     if(shores){measure('waterside',()=>shores.update(ecologyPosition,profile));shores.root.visible=!flags.hidePlants&&!flags.hideWaterside}
     plants.root.visible=!flags.hidePlants;water.root.visible=!flags.hideWater;landDisplay.visible=!flags.hideLand&&camera!==walk;landChunks.root.visible=!flags.hideLand&&camera===walk;
