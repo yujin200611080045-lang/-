@@ -1,31 +1,34 @@
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {markHome} from './startup-diagnostics.mjs?v=3';
-import {installPreparedResources} from './prepared-resources.mjs?v=2';
+import {installPreparedResources} from './prepared-resources.mjs?v=3';
 // Use precisely the same private installed resources as the wardrobe; no upload.
-import {restorePig,restoreSailor,restoreUsagi,restoreHair} from './mochi-device.mjs?v=7';
+import {createOutfitResourceAccess} from './outfit-resource-access.mjs?v=1';
+import {hasPig,hasSailor,restorePig,restoreSailor,restoreUsagi,restoreHair} from './mochi-device.mjs?v=8';
 import {normalizeLook} from '../avatar-look.mjs?v=8';
 import {fetchMufflerTestResource} from './muffler-test-resource.mjs?v=3';
 import {fetchUsagiTestResource} from './usagi-test-resource.mjs?v=2';
-export async function installedOutfits(baseFile){
- if(baseFile)await installPreparedResources(baseFile);
- const [pig,sailor]=await Promise.all([restorePig().catch(()=>null),restoreSailor().catch(()=>null)]);
- return {base:true,pig,sailor};
-}
-export function createSharedAvatar(local,baseFile,changed,{loadOutfits=installedOutfits,diagnosticMode=''}={}){
+const outfitResources=createOutfitResourceAccess({prepare:installPreparedResources,hasPig,hasSailor,restorePig,restoreSailor});
+export const installedOutfits=outfitResources.available;
+export function createSharedAvatar(local,baseFile,changed,{loadOutfits=installedOutfits,loadSelectedOutfit=outfitResources.selected,prepare=installPreparedResources,diagnosticMode=''}={}){
  const policy=avatarDiagnostic(diagnosticMode);
- let files,loaded=new Set(),mufflerFit=null,worn='base',closed=false,queue=Promise.resolve(),latest=0,requested='base',error='';
+ let prepared=false,loaded=new Set(),mufflerFit=null,worn='base',closed=false,queue=Promise.resolve(),latest=0,requested='base',error='';
  async function apply(value){
   const id=++latest,look=normalizeLook(value);if(!policy.clothes){look.mochiOutfit='base';look.mochiHairFront=look.mochiHairMiddle=look.mochiHairBack='none';look.mochiMuffler=false}requested=look.mochiOutfit;error='';
   queue=queue.catch(()=>{}).then(async()=>{
    if(closed||id!==latest)return;
-   if(!files){const restored=policy.clothes?await loadOutfits(baseFile):{base:true};if(closed||id!==latest)return false;files=restored}if(closed||id!==latest)return false;
+   // Preserve automatic provisioning (including face assets), but only check
+   // keys for resources already installed. Diagnostic body-only mode skips it.
+   if(policy.clothes&&!prepared){prepared=Boolean(await prepare(baseFile));if(closed||id!==latest)return false}
    const choice=look.mochiOutfit;
-   if(choice!=='base'&&!files?.[choice]){const restored=await loadOutfits(baseFile);if(closed||id!==latest)return false;files=restored}
-   if(closed||id!==latest)return false;
-   if(choice!=='base'&&!files?.[choice])throw Error('角色所选服装未在本机准备好：'+choice);
    // Apply the saved clothing first, before hair/face work can fail or delay it.
-   if(choice!==worn){local.undress();worn='base';if(choice!=='base'){
-    markHome('avatar-clothes-begin');const ok=await (choice==='pig'?local.wear(files.pig):local.wearSailor(files.sailor,look.mochiSailorParts,look.mochiSailorColor));
+   if(choice!==worn){
+    // Resolve only the chosen file, before removing the currently worn outfit.
+    let file=choice==='base'?null:await loadSelectedOutfit(baseFile,choice);
+    if(closed||id!==latest)return false;
+    if(choice!=='base'&&!file)throw Error('角色所选服装未在本机准备好：'+choice);
+    local.undress();worn='base';if(choice!=='base'){
+    markHome('avatar-clothes-begin',{bytes:file.size});let ok;
+    try{ok=await (choice==='pig'?local.wear(file):local.wearSailor(file,look.mochiSailorParts,look.mochiSailorColor))}finally{file=null}
     if(closed)return false;if(!ok)throw Error('角色服装加载未完成：'+choice);worn=choice;markHome('avatar-clothes-end');
    }}
    if(closed||id!==latest)return false;
@@ -52,5 +55,5 @@ export function createSharedAvatar(local,baseFile,changed,{loadOutfits=installed
   }).catch(e=>{if(id===latest&&!closed){error=String(e.message);changed()}throw e});
   return queue;
  }
- return {apply,snapshot:()=>({outfit:worn,requested,error,hair:[...loaded],mufflerReady:mufflerFit!==null}),available:async()=>{if(closed)return [];const restored=await loadOutfits(baseFile);if(closed)return [];files=restored;return Object.keys(files).filter(k=>files[k])},dispose(){if(closed)return;closed=true;latest++;files=null;loaded.clear();mufflerFit=null;baseFile=null}};
+ return {apply,snapshot:()=>({outfit:worn,requested,error,hair:[...loaded],mufflerReady:mufflerFit!==null}),available:async()=>{if(closed)return [];const restored=await loadOutfits(baseFile);if(closed)return [];return Object.keys(restored).filter(k=>restored[k])},dispose(){if(closed)return;closed=true;latest++;prepared=false;loaded.clear();mufflerFit=null;baseFile=null}};
 }

@@ -2,7 +2,7 @@ import {verifyMochiFile,preparedKey} from './verified-model-file.mjs?v=1';
 // Automatically provision previously fitted resources for the exact user's private
 // exported Mochi file, using the existing device vault. No public key or source
 // asset is shipped. Browser-side encryption is not DRM.
-import {rememberPig,rememberSailor,restorePig,restoreSailor,rememberFaceTexture,restoreFaceTexture} from './mochi-device.mjs?v=7';
+import {rememberPig,rememberSailor,hasPig,hasSailor,rememberFaceTexture,hasFaceTexture} from './mochi-device.mjs?v=8';
 const heartKey='be-face-heart-v1';
 const spec={heart:{sizes:[376514],keys:['left-irisFile','left-highlightFile','right-irisFile','right-highlightFile']},outfits:{sizes:[460000,460000,460000,460000,460000,460000,231040],keys:['pig','sailor']}};
 const encode=s=>new TextEncoder().encode(s);
@@ -29,8 +29,8 @@ export function installPreparedResources(baseFile){
  const pending=(async()=>{
   await verifyMochiFile(baseFile);
   if(installPending)return installPending;installPending=(async()=>{
-  const oldHeart=preparedHeartIds(),hasHeart=oldHeart&&await Promise.all(['left','right'].flatMap(s=>['irisFile','highlightFile'].map(k=>restoreFaceTexture(oldHeart[s][k]).catch(()=>null)))).then(v=>v.every(Boolean));
-  const [pig,sailor]=await Promise.all([restorePig().catch(()=>null),restoreSailor().catch(()=>null)]);
+  const oldHeart=preparedHeartIds(),hasHeart=oldHeart&&await Promise.all(['left','right'].flatMap(s=>['irisFile','highlightFile'].map(k=>hasFaceTexture(oldHeart[s][k]).catch(()=>false)))).then(v=>v.every(Boolean));
+  const [pig,sailor]=await Promise.all([hasPig().catch(()=>false),hasSailor().catch(()=>false)]);
   const work=[];
   if(!hasHeart)work.push((async()=>{const files=await fetchPrepared(baseFile,'heart'),ids={left:{},right:{}};for(const s of ['left','right'])for(const k of ['irisFile','highlightFile'])ids[s][k]=await rememberFaceTexture(files[s+'-'+k]);localStorage.setItem(heartKey,JSON.stringify(ids))})());
   if(!pig||!sailor)work.push((async()=>{const files=await fetchPrepared(baseFile,'outfits');if(!pig)await rememberPig(files.pig);if(!sailor)await rememberSailor(files.sailor)})());
