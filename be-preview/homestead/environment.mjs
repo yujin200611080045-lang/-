@@ -12,13 +12,17 @@ export function createEnvironment(scene,seed,experimental=false){
  sun.shadow.camera.far=188;sun.shadow.bias=-.00018;sun.shadow.normalBias=.22;sun.shadow.blurSamples=5;
  scene.add(ambient,sun,sun.target);
  const rainGeo=new THREE.BufferGeometry(),rainData=new Float32Array(96*6);
- rainGeo.setAttribute('position',new THREE.BufferAttribute(rainData,3));
+ rainGeo.setAttribute('position',new THREE.BufferAttribute(rainData,3).setUsage(THREE.DynamicDrawUsage));
  const rainMat=new THREE.LineBasicMaterial({color:'#d9e6e8',transparent:true,opacity:.30,depthWrite:false});
  const rain=new THREE.LineSegments(rainGeo,rainMat);rain.visible=false;rain.frustumCulled=false;scene.add(rain);
  const snowGeo=new THREE.BufferGeometry(),snowData=new Float32Array(80*3);
- snowGeo.setAttribute('position',new THREE.BufferAttribute(snowData,3));
+ snowGeo.setAttribute('position',new THREE.BufferAttribute(snowData,3).setUsage(THREE.DynamicDrawUsage));
  const snowMat=new THREE.PointsMaterial({color:'#f0f6f8',size:.10,opacity:.80,transparent:true,depthWrite:false});
  const flakes=new THREE.Points(snowGeo,snowMat);flakes.frustumCulled=false;flakes.visible=false;scene.add(flakes);
+ // Particle seed offsets never change; keep them outside the frame loop.
+ const rainSeeds=Array.from({length:96},(_,i)=>[(hash(i,1,seed)-.5)*24,(hash(i,2,seed)-.5)*24,hash(i,3,seed)*10]);
+ const snowSeeds=Array.from({length:80},(_,i)=>[(hash(i,4,seed)-.5)*23,(hash(i,5,seed)-.5)*23,hash(i,6,seed)*10]);
+ function uploadPositions(geometry,count){const attribute=geometry.attributes.position;if(!count)return;attribute.clearUpdateRanges();attribute.addUpdateRange(0,count*3);attribute.needsUpdate=true}
  const sky=new THREE.Color(),sunColor=new THREE.Color(),ambientColor=new THREE.Color(),tmp=new THREE.Color(),fog=new THREE.Color();
  let priorPhotoTarget=null;let priorPreview=null;let weather=ecologyClimate(seed),weatherAt=0,walking=false,frameTime=0,first=true,amb=1.9,light=2;
  function update(time,terrain,profile,reduced,position){
@@ -52,16 +56,16 @@ export function createEnvironment(scene,seed,experimental=false){
   if(rain.visible){
    const count=Math.round(96*profile.density*(profile.idleFps<=12?.72:1));
    for(let i=0;i<count;i++){
-    const x=position.x+(hash(i,1,seed)-.5)*24,z=position.z+(hash(i,2,seed)-.5)*24,base=terrain.sample(x,z).y+((hash(i,3,seed)*10-time*8)%10+10)%10;
-    rainData.set([x,base,z,x+.06*weather.wind,base-.65,z+.025],i*6);
+    const offsets=rainSeeds[i],x=position.x+offsets[0],z=position.z+offsets[1],base=terrain.sample(x,z).y+((offsets[2]-time*8)%10+10)%10;
+    const j=i*6;rainData[j]=x;rainData[j+1]=base;rainData[j+2]=z;rainData[j+3]=x+.06*weather.wind;rainData[j+4]=base-.65;rainData[j+5]=z+.025;
    }
-   rainGeo.setDrawRange(0,count*2);rainGeo.attributes.position.needsUpdate=true;
+   rainGeo.setDrawRange(0,count*2);uploadPositions(rainGeo,count*2);
   }
   if(flakes.visible){
    const count=Math.round(80*profile.density*(profile.idleFps<=12?.72:1));
-   for(let i=0;i<count;i++){const x=position.x+(hash(i,4,seed)-.5)*23+Math.sin(time*.7+i)*.45,z=position.z+(hash(i,5,seed)-.5)*23;
-    const y=terrain.sample(x,z).y+((hash(i,6,seed)*10-time*1.15)%10+10)%10;snowData.set([x,y,z],i*3)}
-   snowGeo.setDrawRange(0,count);snowGeo.attributes.position.needsUpdate=true;
+   for(let i=0;i<count;i++){const offsets=snowSeeds[i],x=position.x+offsets[0]+Math.sin(time*.7+i)*.45,z=position.z+offsets[1];
+    const y=terrain.sample(x,z).y+((offsets[2]-time*1.15)%10+10)%10,j=i*3;snowData[j]=x;snowData[j+1]=y;snowData[j+2]=z}
+   snowGeo.setDrawRange(0,count);uploadPositions(snowGeo,count);
   }
  }
  function setProfile(profile,renderer){
