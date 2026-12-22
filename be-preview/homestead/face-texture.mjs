@@ -55,7 +55,8 @@ function shine(ctx,e,images){
  ctx.restore();
 }
 function createMap(m,c){const t=new T.CanvasTexture(c);t.flipY=m.map.flipY;t.colorSpace=m.map.colorSpace;t.wrapS=m.map.wrapS;t.wrapT=m.map.wrapT;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=2;return t}
-function imageCopy(m){const im=original(m),c=canvas(im.width,im.height),ctx=c.getContext('2d');ctx.drawImage(im,0,0);return [c,ctx]}
+const redrawCanvases=new WeakMap();
+function imageCopy(m){const im=original(m);let c=redrawCanvases.get(m);if(!c||c.width!==im.width||c.height!==im.height)c=canvas(im.width,im.height);const ctx=c.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(im,0,0);return [c,ctx]}
 function drawIris(m,face,images){
  const [c,ctx]=imageCopy(m);for(let i=0;i<2;i++){const e=face[sideNames[i]];if(e.style==='original')continue;const cx=i===0?257:765,cy=260;
   ctx.clearRect(i*512,0,512,512);ctx.save();ctx.translate(cx,cy);
@@ -112,9 +113,9 @@ function eyeGeometry(components,face,geo){
  }
 }
 export function createFaceController(scene){
- const components=meshSlots(scene),textures=new Map(),images={},imagePromises=new Map(),geo=new Map();let face=normalizeFace(),signature='',geomSignature='',generation=0,disposed=false;
- function resetMap(k){const slot=components[k];if(!slot)return;const old=textures.get(k);if(old){const image=old.image;old.dispose();if(image?.tagName==='CANVAS')image.width=image.height=1}textures.delete(k);slot.m.map=slot.originalMap;slot.m.needsUpdate=true}
- function update(k,c){const slot=components[k];if(!slot)return;let t=textures.get(k);if(t){const old=t.image;t.image=c;t.needsUpdate=true;if(old!==c&&old?.tagName==='CANVAS')old.width=old.height=1}else{t=createMap(slot.m,c);textures.set(k,t)}slot.m.map=t;slot.m.toneMapped=false;slot.m.needsUpdate=true}
+ const components=meshSlots(scene),textures=new Map(),images={},imagePromises=new Map(),geo=new Map();let face=normalizeFace(),signature='',geomSignature='',generation=0,disposed=false,redrawTimer=null;
+ function resetMap(k){const slot=components[k];if(!slot)return;const old=textures.get(k);if(old){const image=old.image;old.dispose();if(image?.tagName==='CANVAS')image.width=image.height=1}textures.delete(k);redrawCanvases.delete(slot.m);slot.m.map=slot.originalMap;slot.m.needsUpdate=true}
+ function update(k,c){const slot=components[k];if(!slot)return;let t=textures.get(k);if(t){const old=t.image;t.image=c;t.needsUpdate=true;if(old!==c&&old?.tagName==='CANVAS')old.width=old.height=1}else{t=createMap(slot.m,c);textures.set(k,t)}redrawCanvases.set(slot.m,c);slot.m.map=t;slot.m.toneMapped=false;slot.m.needsUpdate=true}
  function draw(){if(disposed)return;
   const active=sideNames.some(side=>face[side].style!=='original');
   for(const [k,fn] of [['iris',drawIris],['highlight',drawHighlight],['line',drawLine],['white',drawWhite]])if(components[k])active?update(k,fn(components[k].m,face,images)):resetMap(k);
@@ -125,11 +126,12 @@ export function createFaceController(scene){
  // Always read immutable source maps, not a preceding paint pass.
  
  function redraw(){for(const s of Object.values(components))s.m.map=s.originalMap;const actual=face;face={...face};for(const k of sideNames)if(face[k].style==='local'&&!images[face[k].irisFile])face[k]={...face[k],style:'original'};draw();face=actual}
+ function scheduleRedraw(){if(disposed||redrawTimer!==null)return;redrawTimer=setTimeout(()=>{redrawTimer=null;if(!disposed)redraw()},0)}
  function apply(value){const next=normalizeFace(value),key=JSON.stringify(next);if(key===signature)return;signature=key;face=next;const id=++generation;
   // Geometry/texture default is strictly untouched for old saves.
   redraw();const refs=new Set([...sideNames.flatMap(s=>['irisFile','nuanceFile','pupilFile','highlightFile','lineFile'].map(k=>face[s][k])),face.brow.file].filter(Boolean));
   for(const ref of Object.keys(images))if(!refs.has(ref)){images[ref].close?.();delete images[ref]}
-  for(const ref of refs)if(!images[ref]&&!imagePromises.has(ref)){const p=restoreFaceTexture(ref).then(f=>f?createImageBitmap(f):null).then(img=>{imagePromises.delete(ref);if(disposed||!JSON.stringify(face).includes(ref)){img?.close();return}if(img)images[ref]=img;if(generation===id||JSON.stringify(face).includes(ref))redraw()}).catch(()=>imagePromises.delete(ref));imagePromises.set(ref,p)}
+  for(const ref of refs)if(!images[ref]&&!imagePromises.has(ref)){const p=restoreFaceTexture(ref).then(f=>f?createImageBitmap(f):null).then(img=>{imagePromises.delete(ref);if(disposed||!JSON.stringify(face).includes(ref)){img?.close();return}if(img)images[ref]=img;if(generation===id||JSON.stringify(face).includes(ref))scheduleRedraw()}).catch(()=>imagePromises.delete(ref));imagePromises.set(ref,p)}
  }
  function morph(options={}){
   // Use the source rig's per-eye/mouth morphs rather than detached overlays.
@@ -144,5 +146,5 @@ export function createFaceController(scene){
   }
  }
  function clearMorph(){for(const {n} of Object.values(components)){const d=n.morphTargetDictionary??{},a=n.morphTargetInfluences;if(a)for(const k of ['Fcl_EYE_Close_L','Fcl_EYE_Close_R','Fcl_EYE_Joy_L','Fcl_EYE_Joy_R','Fcl_MTH_Up','Fcl_MTH_Down','Fcl_MTH_Small'])if(d[k]!==undefined)a[d[k]]=0}}
- return {apply,morph,clearMorph,dispose(){if(disposed)return;disposed=true;for(const [k] of textures)resetMap(k);for(const [key,img] of Object.entries(images)){img.close?.();delete images[key]}imagePromises.clear();geo.clear()}};
+ return {apply,morph,clearMorph,dispose(){if(disposed)return;disposed=true;if(redrawTimer!==null)clearTimeout(redrawTimer);redrawTimer=null;for(const [k] of textures)resetMap(k);for(const [key,img] of Object.entries(images)){img.close?.();delete images[key]}imagePromises.clear();geo.clear()}};
 }

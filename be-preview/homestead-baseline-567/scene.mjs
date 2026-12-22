@@ -1,4 +1,4 @@
-import {markHome} from '../homestead/startup-diagnostics.mjs?v=2';
+import {markHome} from '../homestead/startup-diagnostics.mjs?v=3';
 import {releaseSceneResources} from './resource-cleanup.mjs?v=1';
 import {outdoorActivityPoints} from './outdoor-life.mjs?v=1';
 import {powerProfile,createCadence} from './power-policy.mjs?v=1';
