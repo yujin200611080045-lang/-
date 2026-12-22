@@ -1,0 +1,101 @@
+# be 全系统工程治理 / 2026-12-23
+
+## 目标与边界
+保留现有功能、数据、美化及角色设定；逐步降低耦合与技术债务。不得通过删除、跳过或弱化关键测试掩盖失败。与家园美术更新独立；数据安全及闪退可优先处理。每次更新前核实最新 main，原子提交且不得覆盖并行窗口的改动。代码提交、部署完成和实机验证分别记录。
+
+## 阶段
+| 阶段 | 内容 | 验收 |
+|---|---|---|
+| 01 | 系统基线和模块依赖 | 可重复审计，保留失败名单 |
+| 02 | 恢复回归测试 | 逐项查证，修复真实缺陷及过时测试；无新增失败 |
+| 03 | 技术债务 | 依据调用关系及测试清理，不盲删 |
+| 04 | 状态与持久化 | 统一事务、角色与面具隔离 |
+| 05 | 主程序拆分 | 小步迁移，保持行为及旧接口 |
+| 06 | 认知中枢 | 明确归档、检索、APP接口及作用域 |
+| 07 | 异步治理 | 任务、取消、定时器、事件监听清晰 |
+| 08 | 家园资源 | 资源追踪、重复进出、实际 iPhone 崩溃排查 |
+| 09 | 数据安全 | 迁移、备份、恢复、隔离及安全测试 |
+| 10 | 发布门槛 | 回归、端到端、性能预算、实机验证 |
+
+## 基线
+- 版本：101634；提交：511aa7ee524fbb1d190d4867f39f86581a8c2f91
+- 历史 CI：634 / run 51116952154，711 项，671 通过，40 失败。语法、图纸、家园性能专项通过；未通过不代表全部是真实运行缺陷。
+- 632/633 实机曾闪退，单人物纹理估计 125.18 MiB，633 动态几何体 92→368；原因尚未定位。
+- lab.html：8500 行、838 个具名函数声明、69 个样式块、70 个不同全局接口引用。指标为文本统计，不是 AST 精确解析。
+
+| 目录 | 代码文件 | 字节 | 测试文件 |
+|---|---:|---:|---:|
+| .github | 1 | 3090 | 0 |
+| account-service | 4 | 40421 | 1 |
+| app | 38 | 227140 | 0 |
+| be-preview | 341 | 4161350 | 171 |
+| be-preview/homestead | 212 | 1432388 | 52 |
+| bridge | 4 | 36912 | 0 |
+| deploy.sh | 1 | 382 | 0 |
+| games | 2 | 27611 | 0 |
+| models | 1 | 8003 | 0 |
+| music-service | 5 | 34275 | 2 |
+| role-message-service | 2 | 16506 | 1 |
+| social-service | 3 | 25727 | 1 |
+| tools | 27 | 109126 | 0 |
+
+## 主要依赖关系（初步）
+```mermaid
+flowchart TD
+  Boot[phone-boot.mjs] --> Global[window.__be 接口]
+  Global --> Main[lab.html 页面与业务调度]
+  Main --> Global
+  Boot --> Store[phone-store / history index / account]
+  Boot --> Cog[cognitive-core / cognitive-hub]
+  Boot --> Apps[desktop / offline / offstage / role messages 等]
+  Main --> Home[homestead/app]
+  Home --> Scene[homestead/scene]
+  Scene --> Assets[地形、植被、人物、动物、家具]
+```
+为人工高层示意，不是完整调用图。使用 `node tools/engineering-audit.mjs` 生成基于 Git tracked 文件的静态清单及相对模块依赖、全局接口引用；不解析动态表达式或运行时调用。生成报告输出到 stdout，避免将历史版本作为现行代码重复统计。
+
+## 40 项待核实基线
+1. [ ] chat offers every available capability independent of user words, loads details only on voluntary intent
+2. [ ] real transcript renderer preserves timestamps, edits, cards and avatar changes
+3. [ ] both formal N2 layouts apply one expression rule, preserve identity, actual history and output protocol
+4. [ ] be-preview/cognitive-links-scheduling.test.mjs
+5. [ ] be-preview/cognitive-n2-restoration.test.mjs
+6. [ ] be-preview/cognitive-online-portrayal.test.mjs
+7. [ ] API fields use native mobile-safe text input and mask the token without invoking password suggestions when supported
+8. [ ] production boot never invokes personal cleanup; historical research requires opt-in
+9. [ ] automatic reflection discovers all enabled role branches and saves out-of-order results without overwriting
+10. [ ] same-role stale result is discarded while a different role still commits
+11. [ ] role chooser prioritizes active spaces and opens selected role without switching chat identity
+12. [ ] meal scene uses character-specific living conditions and world, not a fixed table template
+13. [ ] couple shares are searchable cognitive materials with scoped ownership, timestamp and no image inference
+14. [ ] chat prompts expose only current pair real meal records and real share control; invalid or rerolled actions are stripped
+15. [ ] heart is the single collapsed navigation and five equal areas put shared life in the middle
+16. [ ] all five independently rendered pages retain real feature links and selected category
+17. [ ] pending spaces keep invitation actions and cannot access category menu
+18. [ ] each active feature is owned by exactly one category; no redundant chat shortcut
+19. [ ] home displays existing dates, gifts, unlocked achievements and photos but no editing controls
+20. [ ] settings is one utility and owns all existing management routes
+21. [ ] chat space and meal markers are mutually exclusive, hidden on reroll; role context stays scoped
+22. [ ] autonomy integration persists lease first; abstains, commits only actual records and does not retry on refresh
+23. [ ] creation desktop entry
+24. [ ] structured author output compiles to valid offline HTML while free HTML remains supported
+25. [ ] deep archive enforces distinct lengthy records, all address axes and multipart conclusion evidence
+26. [ ] major built-in page surfaces and the old paper reader use neutral palette variables
+27. [ ] desktop integration activates real app and clears polling when navigating away
+28. [ ] client loads real profiles, routes friendship request with explicit identity, and reports absent backend
+29. [ ] home lobby makes explicit authenticated invitations and does not pretend 3D visits are ready
+30. [ ] be-preview/phone-offline-bridge.test.mjs
+31. [ ] literary titles are required every generation without changing the strict format, body length or state protocol
+32. [ ] be-preview/phone-offline.test.mjs
+33. [ ] production opens real todo list, updates before clock early return and immediately after successful save
+34. [ ] local saves remain immediate; repeated snapshots coalesce and identical saved data does not upload twice
+35. [ ] automatic reflection timer cancels on background and resumes without replaying missed ticks
+36. [ ] scoped normal chat defers only its usage log snapshots
+37. [ ] real private chat pipeline switches to B, sends, and completes B before A without mixing model, history, or cognition
+38. [ ] failed A save does not roll back successful B reply, memory, or current chat status
+39. [ ] saving an edited role with history uses same identity and preserves chat, memory and cognition
+40. [ ] preferences evolve, role isolation and cognition state are not replaced
+
+## 进度
+- 阶段01：已完成基线统计、风险登记，新增可重复审计工具；需验证工具实际运行。
+- 阶段02：下一步从真实聊天渲染/并行及持久化缺陷入手，核实测试夹具是否与现行代码匹配；不得直接替换原有行为。
