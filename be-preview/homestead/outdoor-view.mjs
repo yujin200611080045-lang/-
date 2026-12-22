@@ -317,11 +317,11 @@ export function createOutdoorView(scene,world,changed=()=>{}){
   return [...models.values()].flatMap(({row,group})=>{const spec=outdoorCatalog[row.kind];if(!spec.light&&row.kind!=='lantern')return [];const {x,y,z}=group.position;if(Math.hypot(x-position.x,z-position.z)>17)return [];return [{id:row.id,x,y:y+(spec.height??2)*.82,z,strength:38*strength,range:8,color:'#ffcb8e',priority:2}]});
  }
  function dispose(){
-  if(disposed)return;disposed=true;glowTexture.dispose();glowMaterial.dispose();for(const promise of assets.values())void promise.then(scene=>disposeModelTemplate(scene));assets.clear();
+  if(disposed)return;disposed=true;glowTexture.dispose();glowCanvas.width=glowCanvas.height=1;glowMaterial.dispose();for(const promise of assets.values())void promise.then(scene=>disposeModelTemplate(scene));assets.clear();
   ghost?.dispose();ghost=null;for(const model of models.values())model.dispose();models.clear();
   for(const geo of [box,round,ball,roof])geo.dispose();
   for(const mat of [...materials.values(),...ghostMaterials])mat.dispose();
-  clearCrops();root.removeFromParent();root.clear();
+  clearCrops();materials.clear();farmData=null;lastSignature='';root.removeFromParent();root.clear();
  }
  return {sync,preview,pick,farm,grow,animateActivity,lightCandidates,dispose};
 }

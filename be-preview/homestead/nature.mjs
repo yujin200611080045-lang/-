@@ -1,8 +1,10 @@
+import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
+import {disposeModelTemplate} from './model-template-disposal.mjs?v=1';
 import {groundPlantHeight} from './plant-scale.mjs';
 import {trimLeafCards} from './leaf-card-trim.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {createVegetation} from './vegetation.mjs?v=16';
+import {createVegetation} from './vegetation.mjs?v=17';
 import {hash} from './terrain.mjs?v=6';
 import {ecologyClimate} from './ecology.mjs?v=4';
 import {bounds as sourceBounds} from './assets/nature/bounds.mjs';
@@ -87,13 +89,13 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{},o
  }
  async function load(name){
   if(assetCache.has(name))return assetCache.get(name);
-  const task=loader.loadAsync(url(name)).then(gltf=>{
+  const task=modelDecodeQueue.run(()=>loader.loadAsync(url(name)),{priority:-3,cancelled:()=>disposed}).then(gltf=>{
+   if(disposed){disposeModelTemplate(gltf.scene);return null}
    gltf.scene.updateMatrixWorld(true);
    const box=sourceBounds[name.replace(/_(lod|far)$/,'')];
    const bounds=box?new THREE.Box3(new THREE.Vector3(...box[0]),new THREE.Vector3(...box[1])):new THREE.Box3().setFromObject(gltf.scene);
    const size=bounds.getSize(new THREE.Vector3());
    const center=bounds.getCenter(new THREE.Vector3());const parts=[];
-   if(disposed){gltf.scene.traverse(n=>{if(n.isMesh){n.geometry.dispose();n.material.dispose()}});return null}
    gltf.scene.traverse(node=>{
     if(!node.isMesh)return;
     sourceMaterials.add(node.material);for(const value of Object.values(node.material))if(value?.isTexture)sourceTextures.add(value);
@@ -107,7 +109,7 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{},o
    });
    if(!parts.length||!(size.y>0))throw Error('Invalid source mesh '+name);
    success++;return {parts,size};
-  }).catch(error=>{failed++;report('自然素材加载失败：'+name,error);return null});
+  }).catch(error=>{if(!disposed){failed++;report('自然素材加载失败：'+name,error)}return null});
   assetCache.set(name,task);return task;
  }
  function updateHandle(h,id){
@@ -213,11 +215,17 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{},o
   return null;
  }
  function dispose(){
-  disposed=true;drops.dispose();
+  if(disposed)return;disposed=true;drops.dispose();
   for(const geo of geometries)geo.dispose();
   for(const mat of [...materials.values(),...sourceMaterials])mat.dispose();
-  for(const tex of new Set([...textures.values(),...sourceTextures]))tex.dispose();
-  root.traverse(node=>{if(node.isInstancedMesh)node.dispose()});handles.clear();root.clear();
+  const images=new Set();
+  for(const tex of new Set([...textures.values(),...sourceTextures])){tex.dispose();for(const im of [].concat(tex.source?.data??[]))if(im&&typeof im.close==='function')images.add(im)}
+  for(const im of images)im.close();
+  root.traverse(node=>{if(node.isInstancedMesh)node.dispose()});
+  for(const region of regions.values()){region.group.clear();region.rows.clear();region.draws.length=0;region.built.clear()}
+  overhead.clear();walking.clear();root.clear();root.removeFromParent();
+  for(const index of [materials,textures,handles,poses,regions,rows,assetCache])index.clear();
+  for(const set of [geometries,sourceMaterials,sourceTextures,overviewBuilt,pending])set.clear();draws.length=0;lastCamera=null;lastProfile=null;
  }
  function renderStats(){const tiers={};let batches=0,instances=0,alphaBatches=0;root.traverseVisible(n=>{if(!n.isInstancedMesh)return;batches++;instances+=n.count;if(n.material.alphaTest>0)alphaBatches++});for(const records of [draws,...[...regions.values()].map(r=>r.draws)])for(const r of records){if(!r.mesh.visible||!r.mesh.parent.visible||!r.mesh.parent.parent.visible)continue;tiers[r.tier]=(tiers[r.tier]??0)+r.mesh.count}return {batches,instances,alphaBatches,tiers}}
  return {root,update,select,pose,restore,canPick,pick,renderStats,setDiagnostic(flags){diagnostic=flags;if(lastCamera)update(lastCamera,lastProfile)},updateDrops:drops.updateDrops,dispose,stats:()=>({loaded:success,failed,pending:pending.size,trim:{...trim},chunkSize:options.chunkSize||15})};

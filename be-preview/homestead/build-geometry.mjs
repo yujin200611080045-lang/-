@@ -108,7 +108,8 @@ export function createBuildAssets(){
  function dispose(){
   box.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();
   for(const item of surfaces.values())item.dispose();
-  for(const item of textures.values())item.dispose();
+  for(const item of textures.values()){item.dispose();const canvas=item.image;if(canvas){canvas.width=canvas.height=1}}
+  textures.clear();surfaces.clear();
  }
  return {box,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,surface,dispose};
 }
@@ -547,8 +548,8 @@ export function createSiteBuildings(scene,world){
  }
  function opening(id,key){return models.get(id)?.house.openings.get(key)}
  function dispose(){
-  ghost?.house.dispose();for(const value of models.values())value.house.dispose();
-  assets.dispose();
+  ghost?.house.dispose();ghost=undefined;for(const value of models.values())value.house.dispose();
+  models.clear();assets.dispose();
  }
  return {sync,preview,advance,floors,collision,pick,cutaway,entry,opening,setMoving,windowLighting,dispose};
 }
