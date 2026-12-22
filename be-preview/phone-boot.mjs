@@ -49,7 +49,7 @@ import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=3';
 import { createPhoneWeather } from './phone-weather.mjs?v=04';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=12';
 
-import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=11';
+import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=613';
 
 import * as offstage from './phone-offstage.mjs?v=21';
 import * as rolePhone from './phone-role-device.mjs?v=9';

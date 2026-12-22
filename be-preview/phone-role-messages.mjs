@@ -58,6 +58,28 @@ export function createRoleMessages({accountId,accept,onOpen}){
  const dataKey=(name,worker=connection)=>prefix+worker.url+':'+name;
  let refreshDialog,localTimer,delivering=false;
  const localKey=prefix+'local-reminders';
+ const bannerKey=prefix+'banner-enabled',previewKey=prefix+'banner-preview';
+ const enabled=()=>localStorage.getItem(bannerKey)!=='false';
+ const preview=()=>localStorage.getItem(previewKey)!=='false';
+ const queue=[];let banner=null,bannerTimer=0;
+ function dismissBanner(){clearTimeout(bannerTimer);const old=banner;if(!old)return;old.style.transform='translateY(-150%)';setTimeout(()=>{old.remove();if(banner===old)banner=null;nextBanner()},220)}
+ function nextBanner(){
+  if(banner||!queue.length||!enabled()||document.hidden)return;
+  const item=queue.shift();
+  const el=document.createElement('button');banner=el;el.type='button';el.setAttribute('aria-label','打开'+item.name+'的消息');
+  Object.assign(el.style,{position:'fixed',top:'calc(env(safe-area-inset-top, 0px) + 8px)',left:'12px',right:'12px',width:'calc(100% - 24px)',maxWidth:'460px',margin:'0 auto',zIndex:'2147483647',border:'1px solid rgba(128,128,128,.18)',borderRadius:'24px',padding:'12px',display:'flex',alignItems:'center',gap:'12px',textAlign:'left',fontFamily:'-apple-system,BlinkMacSystemFont,sans-serif',background:'rgba(248,248,248,.96)',color:'#161616',boxShadow:'0 6px 24px rgba(0,0,0,.18)',backdropFilter:'blur(20px)',webkitBackdropFilter:'blur(20px)',transform:'translateY(-150%)',transition:'transform .22s ease',touchAction:'pan-x'});
+  const avatar=document.createElement('span');Object.assign(avatar.style,{width:'44px',height:'44px',borderRadius:'50%',overflow:'hidden',flex:'0 0 44px',display:'grid',placeItems:'center',background:'#dedede',fontSize:'20px'});avatar.textContent=item.name.slice(0,1);
+  if(item.avatar){const img=document.createElement('img');img.src=item.avatar;img.alt='';Object.assign(img.style,{width:'100%',height:'100%',objectFit:'cover'});img.onerror=()=>img.remove();avatar.append(img)}
+  const body=document.createElement('span');Object.assign(body.style,{flex:'1',minWidth:'0',display:'block'});
+  const heading=document.createElement('span');Object.assign(heading.style,{display:'flex',justifyContent:'space-between',gap:'8px'});const name=document.createElement('strong');name.textContent=item.name;name.style.fontSize='15px';const time=document.createElement('span');time.textContent='现在';Object.assign(time.style,{fontSize:'12px',opacity:'.55',whiteSpace:'nowrap'});heading.append(name,time);
+  const content=document.createElement('span');content.textContent=preview()?item.content:'发来了一条新消息';Object.assign(content.style,{display:'-webkit-box',webkitLineClamp:'3',webkitBoxOrient:'vertical',overflow:'hidden',fontSize:'14px',lineHeight:'1.35',marginTop:'3px',overflowWrap:'anywhere'});body.append(heading,content);el.append(avatar,body);
+  let startY=0;el.addEventListener('touchstart',e=>{startY=e.touches[0].clientY},{passive:true});el.addEventListener('touchend',e=>{if(startY-e.changedTouches[0].clientY>24)dismissBanner()},{passive:true});
+  el.onclick=()=>{queue.splice(0,queue.length,...queue.filter(x=>x.id!==item.id));dismissBanner();void onOpen(item.id)};
+  document.body.append(el);requestAnimationFrame(()=>{el.style.transform='translateY(0)'});bannerTimer=setTimeout(dismissBanner,5000);
+ }
+ function showBanner(entry){if(!enabled()||document.hidden)return;const detail=window.__beRoleNoticeDetails?.(entry);if(!detail||detail.active)return;for(const content of detail.bubbles)queue.push({id:entry.id,name:detail.name||'角色',avatar:detail.avatar,content});nextBanner()}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){queue.length=0;dismissBanner()}else nextBanner()});
+
  const lockPlayer=createLockPlayer(prefix);
  let initiative;
  const audio=createBackgroundAudio(()=>{
@@ -74,12 +96,7 @@ export function createRoleMessages({accountId,accept,onOpen}){
     }
     return;
    }
-   const button=document.createElement('button');
-   button.className='beCoupleToast';
-   button.textContent=(window.__beInitiative.pairs().find(p=>p.cid===entry.cid&&p.mid===entry.mid)?.label||'角色')+' · 发来新消息';
-   button.onclick=()=>{button.remove();void onOpen(entry.id)};
-   document.body.append(button);
-   setTimeout(()=>button.remove(),6000);
+   // Foreground banners are emitted only after the inbox entry is persisted.
   }});
   initiative.wake();
  }
@@ -277,6 +294,10 @@ export function createRoleMessages({accountId,accept,onOpen}){
   dialog.className='phone-panel';
   dialog.innerHTML=`<h2>后台消息</h2>
    <section data-initiative></section>
+   <h3>主动消息通知</h3>
+   <label style="display:flex;justify-content:space-between;align-items:center">显示主动消息弹窗<input type="checkbox" data-banner-enabled></label>
+   <label style="display:flex;justify-content:space-between;align-items:center">显示消息预览<input type="checkbox" data-banner-preview></label>
+   <p>每个消息气泡独立显示，关闭预览只隐藏正文，不影响消息接收。</p>
    <h3>本机后台播放 · 实验</h3>
    <button type="button" data-loop>开启静音循环</button>
    <p data-audio></p>
@@ -313,6 +334,10 @@ export function createRoleMessages({accountId,accept,onOpen}){
   address.value=connection?.url||'';
   dialog.querySelector('[data-cloud]').href=deployUrl;
   initiative?.mount(dialog.querySelector('[data-initiative]'));
+  const bannerToggle=dialog.querySelector('[data-banner-enabled]'),previewToggle=dialog.querySelector('[data-banner-preview]');
+  bannerToggle.checked=enabled();previewToggle.checked=preview();
+  bannerToggle.onchange=()=>{localStorage.setItem(bannerKey,String(bannerToggle.checked));if(!bannerToggle.checked){queue.length=0;dismissBanner()}};
+  previewToggle.onchange=()=>{localStorage.setItem(previewKey,String(previewToggle.checked));if(!previewToggle.checked)dismissBanner()};
   const loop=dialog.querySelector('[data-loop]');
   refreshDialog=changed=>{
    loop.textContent=audio.enabled()?'关闭静音循环':'开启静音循环';
@@ -427,5 +452,5 @@ export function createRoleMessages({accountId,accept,onOpen}){
   void paint().catch(e=>{status.textContent=e.message});
  }
 
- return {schedule,wake,openSettings,disablePush,available,notifyChatReply,notifyOffstage,notifyLinked,backgroundActive:()=>audio.active(),restoreAudio:audio.restore};
+ return {showBanner,schedule,wake,openSettings,disablePush,available,notifyChatReply,notifyOffstage,notifyLinked,backgroundActive:()=>audio.active(),restoreAudio:audio.restore};
 }
