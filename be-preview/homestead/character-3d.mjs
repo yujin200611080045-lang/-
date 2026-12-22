@@ -23,17 +23,18 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
  const dimensions=()=>local?{height:local.height,radius:local.radius}:originalDimensions;
  const shadow=new T.Mesh(new T.CircleGeometry(.24,32),new T.MeshBasicMaterial({color:0x243521,transparent:true,opacity:.18,depthWrite:false}));
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.015;group.add(shadow);
+ function releaseOriginal(){if(model)disposeAvatar(model);model=null;rig=null;rigRest.clear();tracks=[];clip=null;load=null}
  function initialize(){
-  if(load)return;loadError='';
+  if(load||model)return;loadError='';const token=request;
   load=Promise.all([loadAvatarModel(),fetch(new URL('../park-assets/qq-original-walk.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('walk clip');return r.json()})]).then(([source,animation])=>{
-   if(disposed)return;
+   if(disposed||mode!=='original'||token!==request)return;
    model=instantiateAvatar(source);clip=animation;model.updateMatrixWorld(true);
    const box=new T.Box3().setFromObject(model,true),scale=originalDimensions.height/(box.max.y-box.min.y);
    model.scale.setScalar(scale);model.position.y=-box.min.y*scale;group.add(model);model.visible=mode==='original';
    const bones=new Map();model.traverse(n=>{if(n.isBone){bones.set(n.name.replaceAll(' ', '_'),n);rigRest.set(n,n.quaternion.clone())}});rig={hip:bones.get("pelvis"),arms:["R","L"].map(s=>["upper_arm","forearm","hand"].map(k=>bones.get(k+"."+s))),legs:["L","R"].map(side=>["thigh","shin","foot"].map(k=>bones.get(k+"."+side)))};
    tracks=Object.entries(clip.tracks).flatMap(([name,keys])=>{const bone=bones.get(name)||bones.get(name.replaceAll('.',''));return bone?[{bone,keys,rest:bone.quaternion.clone()}]:[]});
    applyAvatarLook(model,look);changed();
-  }).catch(error=>{console.error('Homestead avatar failed',error);loadError=error.message||'备用素体加载失败';load=null;changed()});
+  }).catch(error=>{if(disposed||mode!=='original'||token!==request)return;console.error('Homestead avatar failed',error);loadError=error.message||'备用素体加载失败';load=null;changed()});
  }
  function place(position,force=false){
   const p=safeActorPose(world,[force?null:at,position],dimensions(),peerBlocked);
@@ -164,12 +165,12 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
   const id=++request;
   const loaded=await loadLocalMochi(file,{diagnosticMode});
   if(disposed||id!==request){loaded.dispose();return null}
-  stopActivity(true);shared?.dispose();local?.dispose();local=loaded;shared=createSharedAvatar(local,file,changed,{diagnosticMode});mode='mochi';loadError='';group.add(local.group);if(model)model.visible=false;
+  stopActivity(true);shared?.dispose();local?.dispose();local=loaded;shared=createSharedAvatar(local,file,changed,{diagnosticMode});mode='mochi';loadError='';group.add(local.group);releaseOriginal();
   route=[];if(!at||!walkingContact(world,at.x,at.z,at.feet,dimensions())){at=null;place(position)}
   if(!deferLook){const applied=await shared.apply(look);if(disposed||id!==request)return null;if(!applied)throw Error('角色装扮尚未同步')}changed();return local.info;
  }
  function useOriginal(position){
-  request++;stopActivity(true);mode='original';shared?.dispose();shared=null;local?.dispose();local=null;if(model)model.visible=true;route=[];
+  request++;stopActivity(true);mode='original';shared?.dispose();shared=null;local?.dispose();local=null;if(model)model.visible=true;else load=null;route=[];
   if(at&&!walkingContact(world,at.x,at.z,at.feet,dimensions()))at=null;
   if(enabled)enable(true,position);changed();
  }
