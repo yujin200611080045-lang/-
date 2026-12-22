@@ -65,18 +65,18 @@ flowchart TD
 8. [ ] production boot never invokes personal cleanup; historical research requires opt-in
 9. [x] automatic reflection discovers all enabled role branches and saves out-of-order results without overwriting
 10. [x] same-role stale result is discarded while a different role still commits
-11. [ ] role chooser prioritizes active spaces and opens selected role without switching chat identity
-12. [ ] meal scene uses character-specific living conditions and world, not a fixed table template
-13. [ ] couple shares are searchable cognitive materials with scoped ownership, timestamp and no image inference
-14. [ ] chat prompts expose only current pair real meal records and real share control; invalid or rerolled actions are stripped
+11. [x] role chooser prioritizes active spaces and opens selected role without switching chat identity
+12. [x] meal scene uses character-specific living conditions and world, not a fixed table template
+13. [x] couple shares are searchable cognitive materials with scoped ownership, timestamp and no image inference
+14. [x] chat prompts expose only current pair real meal records and real share control; invalid or rerolled actions are stripped
 15. [ ] heart is the single collapsed navigation and five equal areas put shared life in the middle
 16. [ ] all five independently rendered pages retain real feature links and selected category
 17. [ ] pending spaces keep invitation actions and cannot access category menu
 18. [ ] each active feature is owned by exactly one category; no redundant chat shortcut
 19. [ ] home displays existing dates, gifts, unlocked achievements and photos but no editing controls
 20. [ ] settings is one utility and owns all existing management routes
-21. [ ] chat space and meal markers are mutually exclusive, hidden on reroll; role context stays scoped
-22. [ ] autonomy integration persists lease first; abstains, commits only actual records and does not retry on refresh
+21. [x] chat space and meal markers are mutually exclusive, hidden on reroll; role context stays scoped
+22. [x] autonomy integration persists lease first; abstains, commits only actual records and does not retry on refresh
 23. [ ] creation desktop entry
 24. [ ] structured author output compiles to valid offline HTML while free HTML remains supported
 25. [ ] deep archive enforces distinct lengthy records, all address axes and multipart conclusion evidence
@@ -121,3 +121,6 @@ flowchart TD
 
 - 第六批 CI 51124699464：686/711 通过，25失败；篇章标题计数恢复，线下桥接与核心测试仍需继续核实。
 - 第七批：情侣空间餐食及自主任务测试补齐现行角色世界书作用域、prepareApp、账号互通解析、主题节点及视觉授权；保持原业务断言。待CI验证，未修改生产逻辑。
+
+- 第七批 CI 51125440418：692/711 通过、19失败，无新增失败，项目11–14、21–22恢复。
+- 第八批：情侣空间导航测试加载真实主题应用、关联账号状态与设置渲染逻辑；现行账号互通入口纳入分类及管理路由检查，新增未开通空间不能登录及互通范围验证。保留原有导航、收藏、设置、角色隔离断言；待CI，未修改生产逻辑。

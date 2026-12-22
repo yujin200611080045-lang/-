@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import * as linked from './phone-linked-accounts.mjs';
 
 const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
 const css=readFileSync(new URL('./phone-couple-meals.css',import.meta.url),'utf8');
 const backgroundSource=html.slice(html.indexOf('const beSolidWallpapers='),html.indexOf('function beDefaultBackgroundSettings'));
-const source=backgroundSource+html.slice(html.indexOf('const coupleCategories='),html.indexOf('function beLoadOptionalPage'));
+const source=backgroundSource+html.slice(html.indexOf('function beApplyCouplePalette('),html.indexOf('function beCoupleChooser()'))+html.slice(html.indexOf('function beLinkedStatus('),html.indexOf('function beLinkedPairs()'))+html.slice(html.indexOf('function beLinkedSettingsMarkup('),html.indexOf('function beLinkedOpenCouple()'))+html.slice(html.indexOf('const coupleCategories='),html.indexOf('function beLoadOptionalPage'));
 function fixture(active=true){
  const state={status:active?'active':'pending',inviter:'assistant',startDate:'2026-12-01',dates:[{id:'d',title:'相遇',date:'2026-12-01'}], gifts:[{id:'gift1',name:'手工围巾',date:'2026-12-02',giver:'assistant',photo:'data:image/png;base64,abc='}], mealBook:{unlocks:{first:'2026-12-01'}},posts:[{id:'p',photo:'data:image/png;base64,abc=',caption:'第一次约会'}]};
  const nodes=new Map();
@@ -14,7 +15,7 @@ function fixture(active=true){
  const shell={innerHTML:'',querySelector:node,querySelectorAll:()=>[]};
  const c={id:'c',name:'角色'},m={id:'m',name:'面具'};
  let rendered='';
- const ctx=vm.createContext({shell,coupleSelection:{cid:c.id,mid:m.id},coupleSection:'home',db:{cards:[c],masks:[m],mid:m.id,coupleSpaces:{}},mask:()=>m,coupleScope:()=>({c,m,s:state}),pair:()=> 'c-m',esc:String,coupleDays:()=>14,coupleNextDate:x=>x,coupleValidDate:x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!isNaN(Date.parse(x)),coupleDay:()=> '2026-12-14',coupleLabels:{pending:'待确认'},avatarMarkup:()=>'',coupleSnowMarkup:()=>'',coupleSaveDetails(){},coupleAddDate(){},coupleRemoveDate(){},document:{documentElement:{dataset:{}},querySelector:()=>null,createElement:()=>({style:{}})},window:{__beCoupleSpace:{unread:()=>2,posts:s=>s.posts||[]},__beCoupleMeals:{mealRewardsMarkup:()=> '实际成就',mealWallet:()=>5,mealAchievements:[['first','初次同桌'],['seven','未解锁的成就']]}},beMountCoupleMealWall(){rendered=ctx.coupleSection},coupleBindPets(){rendered=ctx.coupleSection},coupleRenderExtra(){rendered=ctx.coupleSection},coupleShowSection(section){ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx)}});
+ const ctx=vm.createContext({shell,coupleSelection:{cid:c.id,mid:m.id},coupleSection:'home',db:{cards:[c],masks:[m],mid:m.id,coupleSpaces:{}},mask:()=>m,coupleScope:()=>({c,m,s:state}),pair:()=> 'c-m',esc:String,coupleDays:()=>14,coupleNextDate:x=>x,coupleValidDate:x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!isNaN(Date.parse(x)),coupleDay:()=> '2026-12-14',coupleLabels:{pending:'待确认'},avatarMarkup:()=>'',coupleSnowMarkup:()=>'',coupleSaveDetails(){},coupleAddDate(){},coupleRemoveDate(){},document:{documentElement:{dataset:{}},querySelector:()=>null,createElement:()=>({style:{}})},window:{__beLinkedAccounts:linked,__beCoupleSpace:{unread:()=>2,posts:s=>s.posts||[]},__beCoupleMeals:{mealRewardsMarkup:()=> '实际成就',mealWallet:()=>5,mealAchievements:[['first','初次同桌'],['seven','未解锁的成就']]}},beMountCoupleMealWall(){rendered=ctx.coupleSection},coupleBindPets(){rendered=ctx.coupleSection},coupleRenderExtra(){rendered=ctx.coupleSection},coupleShowSection(section){ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx)}});
  vm.runInContext(source,ctx);
  return {ctx,shell,node,state,open:section=>{ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx);return shell.innerHTML},rendered:()=>rendered};
 }
@@ -59,7 +60,7 @@ test('each active feature is owned by exactly one category; no redundant chat sh
  const f=fixture(),categories=['intimacy','memories','life','future','collection'];
  const markup=categories.map(k=>f.open(k));
  const featureRoutes=markup.flatMap(m=>[...m.matchAll(/class="beCoupleFeature" data-couple-link="([^"]+)"/g)].map(x=>x[1]));
- assert.deepEqual(featureRoutes.sort(),['daily','gifts','meals','pets','rewards']);
+ assert.deepEqual(featureRoutes.sort(),['daily','gifts','meals','pets','rewards','settings-linked']);
  assert.equal(new Set(featureRoutes).size,featureRoutes.length);
  assert.doesNotMatch(markup.join(''),/coupleGoChat\(\)|两个人的聊天|去找对方说说话|餐食照片墙|心事角落|关系修复|恋爱档案|专属纪念物<\/strong>|积分兑换<\/strong>/);
  assert.match(f.open('life'),/饭菜分享 · 食物手账与照片墙/);
@@ -106,8 +107,10 @@ test('settings is one utility and owns all existing management routes',()=>{
  assert.match(home,/data-couple-link="settings"[^>]*>设置<\/button>/);
  assert.doesNotMatch(home,/data-couple-link="appearance"|>空间美化<\/button>/);
  const settings=f.open('settings');
- for(const section of ['appearance','settings-dates','settings-gifts','settings-daily','settings-meals','settings-pets'])assert.match(settings,new RegExp('data-couple-link="'+section+'"'));
+ for(const section of ['appearance','settings-linked','settings-dates','settings-gifts','settings-daily','settings-meals','settings-pets'])assert.match(settings,new RegExp('data-couple-link="'+section+'"'));
  assert.match(settings,/data-couple-autonomy/);
+ assert.match(f.open('settings-linked'),/仅互通该角色绑定面具的聊天 APP 账号/);
+ assert.doesNotMatch(fixture(false).open('settings-linked'),/登录对方账号/);
  assert.match(settings,/data-couple-link="settings" aria-current="page"/);
  assert.doesNotMatch(f.open('activity'),/data-couple-autonomy/);
  assert.match(f.open('appearance'),/data-couple-link="settings"/);
