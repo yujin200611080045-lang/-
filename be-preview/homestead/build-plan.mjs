@@ -1,4 +1,4 @@
-import {materialFor,materials,roofTypes,frameStyles} from './build-materials.mjs?v=3';
+import {materialFor,materials,roofTypes,frameStyles} from './build-materials.mjs?v=4';
 import {poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
 import {cleanMetric,bay,axisAt,rectAt,edgeAt,pointAt,stairAt,cellAt} from './build-metric.mjs?v=2';
@@ -9,15 +9,16 @@ export const floorSlab=.16;
 const clampOpening=(v,a,b)=>Math.min(b,Math.max(a,v));
 export function openingDimensions(wall={},height=2.7,span=cellSize){
  const door=wall.type==='door';
- const width=Math.min(span-.20,Number.isFinite(wall.width)?clampOpening(wall.width,door?.80:.45,3.8):door?1.28:.93);
+ const glassDoor=door&&wall.frame==='panoramic';
+ const width=Math.min(span-.20,Number.isFinite(wall.width)?clampOpening(wall.width,door?.80:.45,3.8):glassDoor?span-.20:door?1.28:.93);
  const panoramic=!door&&wall.frame==='panoramic';
  const low=door?0:panoramic?.06:Math.min(.76,height*.38);
- const top=door?Math.min(Number.isFinite(wall.openingHeight)?clampOpening(wall.openingHeight,1.85,2.8):2.25,height-.18):Math.min(low+(Number.isFinite(wall.openingHeight)?clampOpening(wall.openingHeight,.45,panoramic?3.8:1.45):panoramic?height-.24:.86),height-.18);
+ const top=door?Math.min(Number.isFinite(wall.openingHeight)?clampOpening(wall.openingHeight,1.85,glassDoor?3.8:2.8):glassDoor?height-.18:2.25,height-.18):Math.min(low+(Number.isFinite(wall.openingHeight)?clampOpening(wall.openingHeight,.45,panoramic?3.8:1.45):panoramic?height-.24:.86),height-.18);
  return {width,low,top,height:Math.max(0,top-low)};
 }
 export function openingSizeFields(wall){
  if(!['door','window'].includes(wall?.type))return {};
- return {...(Number.isFinite(wall.width)?{width:Math.round(clampOpening(wall.width,wall.type==='door'?.8:.45,3.8)*100)/100}:{}),...(Number.isFinite(wall.openingHeight)?{openingHeight:Math.round(clampOpening(wall.openingHeight,wall.type==='door'?1.85:.45,wall.type==='door'?2.8:wall.frame==='panoramic'?3.8:1.45)*100)/100}:{})};
+ return {...(Number.isFinite(wall.width)?{width:Math.round(clampOpening(wall.width,wall.type==='door'?.8:.45,3.8)*100)/100}:{}),...(Number.isFinite(wall.openingHeight)?{openingHeight:Math.round(clampOpening(wall.openingHeight,wall.type==='door'?1.85:.45,wall.frame==='panoramic'?3.8:wall.type==='door'?2.8:1.45)*100)/100}:{})};
 }
 export const directions=[[1,0],[0,1],[-1,0],[0,-1]];
 const rounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,Math.round(value*10)/10)):fallback;

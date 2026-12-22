@@ -160,7 +160,7 @@ export function changeGrid(plan,index,tool,start,end,value){
    break;
   case 'door':case 'window':
    if(!wall)throw new Error('门窗须贴在现有墙线上');
-   level.walls[edge]={type:tool,material:wall.material,frame:value.frame,...openingSizeFields({type:tool,width:value.width,openingHeight:value.openingHeight}),...(tool==='door'?{mode:value.mode,hinge:value.hinge,swing:value.swing,opening:value.opening}:{})};
+   level.walls[edge]={type:tool,material:wall.material,frame:value.frame,...openingSizeFields({type:tool,frame:value.frame,width:value.width,openingHeight:value.openingHeight}),...(tool==='door'?{mode:value.mode,hinge:value.hinge,swing:value.swing,opening:value.opening}:{})};
    break;
   case 'paintWall':
    if(!wall)throw new Error('请点选要换材质的墙');

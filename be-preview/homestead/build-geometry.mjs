@@ -5,7 +5,7 @@ import {resolvedPlacement} from './furniture-state.mjs?v=33';
 import * as THREE from '../park-vendor/three.module.js';
 import {gothicParts} from './build-heritage-mesh.mjs?v=1';
 import {materials} from './build-materials.mjs?v=2';
-import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=10';
+import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=11';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=13';
@@ -19,6 +19,7 @@ const makeKey=(id,color)=>id+'|'+(color??'');
 // Neutral, gently patterned surfaces receive the same daylight as the island.
 // Material IDs, inventory rates and collision geometry are intentionally unchanged.
 const islandSurfaces={
+ limestone:{kind:'smooth',color:'#e5dfd1'},walnut:{kind:'planks',color:'#654b3d'},
  log:{kind:'logs',color:'#a58060'},pine:{kind:'planks',color:'#bf9b72'},
  fieldstone:{kind:'stone',color:'#a4a294'},thatch:{kind:'weave',color:'#b8a16b'},
  twig:{kind:'twigs',color:'#ab8963'},masonry:{kind:'brick',color:'#b79783'},
@@ -144,7 +145,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   const key=doorKey(level,edge);
   let pane=null;
-  if(isDoor){
+  if(isDoor&&level.walls[edge]?.frame==='panoramic'){
+   for(const x of [.028,span-.028])piece(x,openingHeight/2,0,.056,openingHeight,.065,'#424846');
+   for(const y of [.028,openingHeight-.028])piece(span/2,y,0,span,.056,.065,'#424846');
+   const glass=new THREE.Mesh(assets.box,assets.clearGlass);glass.position.set(span/2,openingHeight/2,0);glass.scale.set(span-.058,openingHeight-.058,.008);glass.raycast=()=>{};pivot.add(glass);
+   const hit=new THREE.Mesh(assets.box,assets.sashHit);hit.position.copy(glass.position);hit.scale.set(span,openingHeight,.015);hit.userData.opening=key;pivot.add(hit);
+   for(const z of [-.047,.047])piece(span-.12,Math.min(1.05,openingHeight*.5),z,.035,.20,.045,'#857968');
+  }else if(isDoor){
    piece(span/2,openingHeight/2,0,span,openingHeight,.055,'#af8052');
    for(const x of [span*.25,span*.5,span*.75])piece(x,openingHeight/2,.028,.018,openingHeight-.025,.012,'#c59764');
    for(const y of [.23,openingHeight*.72])piece(span*.5,y,.034,span-.045,.092,.035);
@@ -240,6 +247,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   const wallHeight=level.height;
   for(const [edge,wall] of walls){
    const mat=wall.material||level.wall,style=wall.frame||level.frame,wallLength=edgeAt(metric,edge).length;
+   if(style==='slatted'&&wall.type==='wall'){
+    const count=Math.max(2,Math.floor(wallLength/.24));
+    for(let i=0;i<count;i++)across(3,'walnut',edge,y+wallHeight/2,.075,wallHeight,.21,(i+.5)*wallLength/count-wallLength/2,'#654b3d');
+   }
    if(style==='timber'&&wall.type==='wall'){
     for(const i of [-1,1])across(3,'pine',edge,y+wallHeight/2,.10,wallHeight,.19,i*(wallLength/2-.12),trim);
     const [cx,cz]=edgeCenter(edge,metric),h=edge.startsWith('h:'),height=wallHeight*.87,run=wallLength*.82;
