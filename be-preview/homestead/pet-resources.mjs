@@ -1,3 +1,5 @@
+import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
+import {disposeModelTemplate} from './model-template-disposal.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {animalModels,mapAnimalClips,modelKey} from './animal-models.mjs?v=1';
@@ -22,28 +24,13 @@ function contactResources(){
  return contacts={map,geometry,material};
 }
 
-function releaseGLTF(scene){
- const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
- scene.traverse(object=>{
-  if(!object.isMesh)return;
-  geometries.add(object.geometry);
-  if(object.skeleton)skeletons.add(object.skeleton);
-  for(const material of [].concat(object.material)){
-   materials.add(material);
-   for(const value of Object.values(material))if(value?.isTexture)textures.add(value);
-  }
- });
- for(const skeleton of skeletons)skeleton.dispose();
- for(const geometry of geometries)geometry.dispose();
- for(const material of materials)material.dispose();
- for(const texture of textures){texture.dispose();texture.source.data?.close?.()}
-}
+function releaseGLTF(scene){disposeModelTemplate(scene)}
 
 function fetchAsset(key){
  const entry={users:0,result:null};
  const config=animalModels[key];
  const url=new URL('./assets/animals/'+key+'.glb',import.meta.url).href;
- entry.promise=loader.loadAsync(url).then(({scene,animations})=>{
+ entry.promise=modelDecodeQueue.run(()=>loader.loadAsync(url),{priority:-4,cancelled:()=>!entry.users}).then(({scene,animations})=>{
   scene.updateMatrixWorld(true);
   const clips=mapAnimalClips(animations,config),bounds=new THREE.Box3().setFromObject(scene,true);
   const size=bounds.getSize(new THREE.Vector3());
