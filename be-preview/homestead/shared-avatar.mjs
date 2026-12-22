@@ -1,9 +1,9 @@
-import {installPreparedResources} from './prepared-resources.mjs?v=1';
+import {installPreparedResources} from './prepared-resources.mjs?v=2';
 // Use precisely the same private installed resources as the wardrobe; no upload.
 import {restorePig,restoreSailor,restoreUsagi,restoreHair} from './mochi-device.mjs?v=7';
 import {normalizeLook} from '../avatar-look.mjs?v=8';
-import {fetchMufflerTestResource} from './muffler-test-resource.mjs?v=2';
-import {fetchUsagiTestResource} from './usagi-test-resource.mjs?v=1';
+import {fetchMufflerTestResource} from './muffler-test-resource.mjs?v=3';
+import {fetchUsagiTestResource} from './usagi-test-resource.mjs?v=2';
 export async function installedOutfits(baseFile){
  if(baseFile)await installPreparedResources(baseFile);
  const [pig,sailor]=await Promise.all([restorePig().catch(()=>null),restoreSailor().catch(()=>null)]);
