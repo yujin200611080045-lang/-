@@ -1,0 +1,525 @@
+import {roomComponents,duskIntensity,lampSettings} from './light-budget.mjs?v=1';
+import {furnitureCatalog} from './furniture-catalog.mjs?v=8';
+import {resolvedPlacement} from './furniture-state.mjs?v=30';
+import * as THREE from '../park-vendor/three.module.js';
+import {gothicParts} from './build-heritage-mesh.mjs?v=1';
+import {materials} from './build-materials.mjs?v=2';
+import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan} from './build-plan.mjs?v=5';
+
+import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
+import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=10';
+
+const trim='#876344',cutWood='#e2b989';
+const width=wallDepth;
+const half=cellSize/2;
+const makeKey=(id,color)=>id+'|'+(color??'');
+function createTexture(kind){
+ const canvas=document.createElement('canvas');
+ canvas.width=canvas.height=96;
+ const ctx=canvas.getContext('2d');
+ let seed=17;
+ const next=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ ctx.fillStyle='#eee6d7';ctx.fillRect(0,0,96,96);
+ if(kind==='logs'||kind==='brick'){
+  const rows=kind==='logs'?6:5,step=96/rows;
+  for(let row=0;row<rows;row++){
+   ctx.fillStyle=kind==='logs'?'#d4b698':'#e2cdb9';ctx.fillRect(0,row*step,96,step);
+   ctx.fillStyle='#816d5b55';ctx.fillRect(0,row*step,96,1.5);
+   if(kind==='logs'){const g=ctx.createLinearGradient(0,row*step,0,(row+1)*step);g.addColorStop(0,'#5d483835');g.addColorStop(.45,'#fff9e85c');g.addColorStop(1,'#66503c55');ctx.fillStyle=g;ctx.fillRect(0,row*step,96,step)}
+   else for(let x=(row%2)*24-48;x<96;x+=48){ctx.fillStyle='#8a756642';ctx.fillRect(x,row*step,1.6,step)}
+  }
+ }else if(kind==='grain'||kind==='weave'){
+  for(let i=0;i<92;i++){
+   const y=next()*96,x=next()*96;
+   ctx.strokeStyle=i%3===0?'#fff6e872':'#9a786232';ctx.lineWidth=.4+next()*1.6;
+   ctx.beginPath();ctx.moveTo(x-32,y);
+   ctx.bezierCurveTo(x-10,y-4*next(),x+16,y+5*next(),x+58,y-5*next());
+   ctx.stroke();
+  }
+  for(let i=0;i<4;i++) {ctx.fillStyle='#89705a44';ctx.fillRect(0,i*24,96,1)}
+ }else{
+  for(let i=0;i<220;i++){
+   ctx.fillStyle=i%5===0?'#ffffff58':'#797b681b';
+   ctx.beginPath();ctx.ellipse(next()*96,next()*96,1+next()*9,1+next()*5,next()*4,0,Math.PI*2);ctx.fill();
+  }
+ }
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.colorSpace=THREE.SRGBColorSpace;
+ return texture;
+}
+export function createBuildAssets(){
+ const textures=new Map(),surfaces=new Map();
+ const box=new THREE.BoxGeometry(1,1,1);
+ // A tapered prism closes each sloped roof at its ends.
+ const wedge=new THREE.BufferGeometry();
+ wedge.setAttribute('position',new THREE.Float32BufferAttribute([
+  -.5,0,-.5,.5,0,-.5,.5,1,-.5,
+  -.5,0,.5,.5,1,.5,.5,0,.5,
+ ],3));wedge.computeVertexNormals();
+ const oppositeWedge=wedge.clone().scale(-1,1,1);
+ // Roof geometry is shared across preset/user-built houses. Unit mesh, y=0 at eaves.
+ function roofShape(kind){
+  const verts=[],uvs=[];
+  const quad=(a,b,c,d)=>{for(const p of [a,b,c,a,c,d]){verts.push(...p);uvs.push(p[0]+.5,p[2]+.5)}};
+  const ring=(r,y,rz=r)=>[[-r,y,-rz],[r,y,-rz],[r,y,rz],[-r,y,rz]];
+  const bottom=ring(.5,0);
+  const levels=kind==='mansard'?[ring(.36,.68,.36),ring(.10,1,.22)]:[ring(.001,1,.22)];
+  let lower=bottom;for(const upper of levels){for(let i=0;i<4;i++)quad(lower[i],lower[(i+1)%4],upper[(i+1)%4],upper[i]);lower=upper}
+  quad(lower[0],lower[1],lower[2],lower[3]);quad(bottom[3],bottom[2],bottom[1],bottom[0]);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.computeVertexNormals();return g;
+ }
+ const hipRoof=roofShape('hip'),mansardRoof=roofShape('mansard');
+ const gothic=gothicParts.map(part=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(part.position,3));g.setIndex(part.index);g.computeVertexNormals();return {geometry:g,glass:/Glass/i.test(part.name)}});
+ const sashHit=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+ const good=new THREE.MeshStandardMaterial({color:'#8ecaa3',transparent:true,opacity:.56,depthWrite:false});
+ const bad=new THREE.MeshStandardMaterial({color:'#df957f',transparent:true,opacity:.54,depthWrite:false});
+ function surface(id,color){
+  const key=makeKey(id,color);
+  if(!surfaces.has(key)){
+   const entry=materials[id]??materials.pine;
+   if(!textures.has(entry.texture))textures.set(entry.texture,createTexture(entry.texture));
+   surfaces.set(key,new THREE.MeshStandardMaterial({color:color??entry.color,map:textures.get(entry.texture),roughness:.92,side:THREE.DoubleSide}));
+  }
+  return surfaces.get(key);
+ }
+ function dispose(){
+  box.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();
+  for(const item of surfaces.values())item.dispose();
+  for(const item of textures.values())item.dispose();
+ }
+ return {box,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,surface,dispose};
+}
+export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
+ const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
+ const roomMaps=description.levels.map(slot=>roomComponents(slot.level.cells,slot.walls));
+ const windowMaterial=new THREE.MeshBasicMaterial({color:"#ffc98b",transparent:true,opacity:.68,depthWrite:false});
+ const center=houseCenter(description);
+ function wallSide(edge){
+  const [x,z]=edgeCenter(edge);
+  return edge.startsWith('h:')?(z<center[1]?'north':'south'):(x<center[0]?'west':'east');
+ }
+ function makeOpening(edge,level,y,low,high,isDoor){
+  const hinge=doorHinge(edge,level.height,isDoor?level.walls[edge]:{}),span=isDoor?hinge.span:.83;
+  const [cx,cz]=edgeCenter(edge),h=edge.startsWith('h:');
+  const anchor=new THREE.Group(),pivot=new THREE.Group();
+  const bottom=y+low+.019,openingHeight=isDoor?hinge.height:high-low-.045;
+  anchor.position.set(isDoor?hinge.x:cx-(h?span/2:0),bottom,isDoor?hinge.z:cz-(h?0:span/2));
+  anchor.rotation.y=hinge.base;
+  if(isDoor&&level.walls[edge]?.mode==='slide')anchor.translateZ(.105);
+  anchor.add(pivot);root.add(anchor);
+  function piece(cx,cy,cz,w,height,d,color=trim){
+   const mesh=new THREE.Mesh(assets.box,assets.surface('pine',color));
+   mesh.position.set(cx,cy,cz);mesh.scale.set(w,height,d);
+   mesh.castShadow=true;mesh.receiveShadow=true;
+   mesh.userData.opening=key;
+   pivot.add(mesh);
+  }
+  const key=doorKey(level,edge);
+  let pane=null;
+  if(isDoor){
+   piece(span/2,openingHeight/2,0,span,openingHeight,.055,'#af8052');
+   for(const x of [span*.25,span*.5,span*.75])piece(x,openingHeight/2,.028,.018,openingHeight-.025,.012,'#c59764');
+   for(const y of [.23,openingHeight*.72])piece(span*.5,y,.034,span-.045,.092,.035);
+   for(const z of [-.054,.054])piece(span-.105,Math.min(1.03,openingHeight*.55),z,.076,.051,.07,'#d4ac57');
+  }else{
+   const heritage=(level.walls[edge]?.frame||level.frame)==='heritage';
+   if(heritage){
+    for(const part of assets.gothic){
+     const mesh=new THREE.Mesh(part.geometry,assets.surface('pine',part.glass?'#96bbc1':'#765a43'));
+     mesh.position.set(span/2,openingHeight/2,0);mesh.scale.set(span,openingHeight,.068);mesh.userData.opening=key;pivot.add(mesh);
+    }
+   }else{
+   for(const x of [.029,span-.029])piece(x,openingHeight/2,0,.058,openingHeight,.068);
+   for(const y of [.035,openingHeight-.035])piece(span/2,y,0,span,.07,.066);
+   piece(span/2,openingHeight/2,0,.041,openingHeight,.07);
+   piece(span/2,openingHeight/2,0,span,.045,.068);
+   }
+   if(!ghost){
+    pane=new THREE.Group();
+    if(heritage){for(const part of assets.gothic)if(part.glass){const glow=new THREE.Mesh(part.geometry,windowMaterial);glow.position.set(span/2,openingHeight/2,0);glow.scale.set(span,openingHeight,.071);pane.add(glow)}}
+    else{const glow=new THREE.Mesh(assets.box,windowMaterial);glow.position.set(span/2,openingHeight/2,0);glow.scale.set(span-.09,openingHeight-.1,.01);pane.add(glow)}
+    pane.visible=false;pane.traverse(mesh=>{if(mesh.isMesh){mesh.userData.opening=key;mesh.raycast=()=>{}}});pivot.add(pane);
+   }
+   const hit=new THREE.Mesh(assets.box,assets.sashHit);
+   hit.position.set(span/2,openingHeight/2,0);hit.scale.set(span,openingHeight,.015);
+   hit.userData.opening=key;pivot.add(hit);
+  }
+  const state=isDoor?pose?.doors:pose?.windows,target=state?.[key]?(isDoor?doorTarget(level.walls[edge]):doorOpenAngle):0;
+  pivot.userData.progress=target;
+  pivot.rotation.y=isDoor&&level.walls[edge]?.mode==='slide'?0:target;
+  if(isDoor&&level.walls[edge]?.mode==='slide')pivot.position.x=span*Math.min(1,Math.abs(target)*2/Math.PI);
+  openings.set(key,{anchor,pivot,target,kind:isDoor?'door':'window',wall:isDoor?level.walls[edge]:null,edge,levelIndex,side:wallSide(edge),floor:y,base:bottom,pane});
+ }
+
+ const dummy=new THREE.Object3D();
+ let levelIndex=0;
+ function block(stage,material,cx,y,cz,w,h,d,{color,rz=0,ry=0,shape='box',occluding=false,side=''}={}){
+  if(![cx,y,cz,w,h,d].every(Number.isFinite)||w===0||h===0||d===0)return;
+  const surface=ghost??assets.surface(material,color);
+  const tag=[levelIndex,stage,shape,surface.id,occluding,side].join(':');
+  if(!batches.has(tag))batches.set(tag,{levelIndex,stage,shape,surface,occluding,side,items:[]});
+  dummy.position.set(cx,y,cz);dummy.rotation.set(0,ry,rz,'YXZ');dummy.scale.set(w,h,d);
+  dummy.updateMatrix();
+  batches.get(tag).items.push(dummy.matrix.clone());
+ }
+ function across(stage,mat,edge,y,w,h,d,shift=0,color,occluding=true){
+  const [axis,x,z]=edgePoint(edge),isX=axis==='h';
+  block(stage,mat,x*cellSize+(isX?half+shift:0),y,z*cellSize+(isX?0:half+shift),
+   isX?w:d,h,isX?d:w,{color,occluding,side:occluding?wallSide(edge):''});
+ }
+ function rail(edge,y){
+  across(2,'pine',edge,y+.75,cellSize,.09,.09,0,trim,false);
+  for(const offset of [-.70,-.35,0,.35,.70])across(2,'pine',edge,y+.36,.065,.74,.065,offset,trim,false);
+ }
+ for(const [index,slot] of description.levels.entries()){
+  levelIndex=index;
+  const {level,y,walls,holes,walks,roof,rails}=slot;
+  const floorY=y;
+  for(const [key,material] of Object.entries(level.cells)){
+   const [x,z]=cellPoint(key),cx=(x+.5)*cellSize,cz=(z+.5)*cellSize;
+   if(index===0){
+    let height=.38;
+    if(terrain&&pose){
+     const [wx,wz]=worldPoint(pose,cx,cz);
+     height=Math.max(.16,pose.y-terrain.sample(wx,wz).y+.12);
+    }
+    if(terrain?.experimental&&pose?.foundation==='stilts'){
+     block(0,'pine',cx,floorY-height/2-.09,cz,.31,height,.31);
+     block(0,'fieldstone',cx,floorY-height+.06,cz,.47,.26,.47);
+    }else block(0,'fieldstone',cx,floorY-height/2-.09,cz,cellSize+.008,height,cellSize+.008);
+   }
+   if(!holes.has(key))block(1,material||level.floor,cx,floorY-.055,cz,cellSize+.016,.13,cellSize+.016);
+  }
+  for(const [key,material] of Object.entries(level.columns)){
+   const [x,z]=cellPoint(key),cx=(x+.5)*cellSize,cz=(z+.5)*cellSize;
+   if(!index&&!Object.hasOwn(level.cells,key)){
+    const [wx,wz]=worldPoint(pose??{x:0,z:0},cx,cz);
+    const h=terrain&&pose?Math.max(.21,pose.y-terrain.sample(wx,wz).y+.1):.30;
+    block(0,'fieldstone',cx,y-h/2,cz,.51,h,.51);
+   }
+   block(2,material,cx,y+level.height/2,cz,.25,level.height,.25);
+   block(2,material,cx,y+level.height-.09,cz,.34,.16,.34);
+  }
+  const wallHeight=level.height;
+  for(const [edge,wall] of walls){
+   const mat=wall.material||level.wall,style=wall.frame||level.frame;
+   if(style==='timber'&&wall.type==='wall'){
+    for(const i of [-1,1])across(3,'pine',edge,y+wallHeight/2,.10,wallHeight,.19,i*.70,trim);
+    const [cx,cz]=edgeCenter(edge),h=edge.startsWith('h:'),height=wallHeight*.87,run=cellSize*.82;
+    block(3,'pine',cx,y+wallHeight/2,cz,Math.hypot(height,run),.095,.195,{rz:Math.atan2(height,run),ry:h?0:-Math.PI/2,color:trim,occluding:true,side:wallSide(edge)});
+   }
+   if(wall.type==='wall')across(2,mat,edge,y+wallHeight/2,cellSize+.016,wallHeight,width);
+   else{
+    const door=wall.type==='door';
+    const span=door?doorSpan:.93;
+    const openingLow=door?0:Math.min(.76,wallHeight*.38);
+    const openingHigh=door?doorTop(wallHeight):Math.min(openingLow+.86,wallHeight-.18);
+    if(!ghost)makeOpening(edge,level,y,openingLow,openingHigh,door);
+    const remainder=(cellSize-span)/2;
+    for(const side of [-1,1]){
+     across(2,mat,edge,y+wallHeight/2,remainder+.014,wallHeight,width,side*(span/2+remainder/2));
+     across(3,'pine',edge,y+(openingHigh+openingLow)/2,style==='trim'?.11:.077,openingHigh-openingLow+.04,.182,side*(span/2-.038),trim);
+    }
+    if(openingLow>0)across(2,mat,edge,y+openingLow/2,span+.014,openingLow,width);
+    const crown=wallHeight-openingHigh;
+    across(2,mat,edge,y+openingHigh+crown/2,span+.014,crown,width);
+    across(3,'pine',edge,y+openingHigh-.025,span+.09,style==='trim'?.115:.078,.194,0,trim);
+    if(door&&index===0){
+     const outward=doorOutward(level,edge);
+     if(outward){
+      const [axis,gx,gz]=edgePoint(edge),isX=axis==='h';
+      const sx=gx*cellSize+(isX?half:0),sz=gz*cellSize+(isX?0:half);
+      const profile=terrain&&pose?entryProfile(terrain,pose,sx,sz,...outward):{depth:entryDepth,steps:entrySteps,tread:entryTread,height:-.33};
+      const diff=terrain&&pose?Math.max(.08,pose.y-profile.height):.33;
+      for(let step=0;step<profile.steps;step++){
+       const offset=(step+.5)*profile.tread;
+       const bx=sx+outward[0]*offset,bz=sz+outward[1]*offset;
+       const height=Math.max(.046,diff*(1-step/profile.steps));
+       if(terrain?.experimental&&pose?.foundation==='stilts'){
+        block(0,'pine',bx,-diff+height-.065,bz,isX?entryWidth:profile.tread+.012,.13,isX?profile.tread+.012:entryWidth);
+        if(step%4===0){const [wx,wz]=worldPoint(pose,bx,bz),bottom=terrain.sample(wx,wz).y-pose.y,top=-diff+height-.13,h=Math.max(.08,top-bottom);block(0,'pine',bx,bottom+h/2,bz,.22,h,.22)}
+       }else block(0,'fieldstone',bx,-diff+height*.5,bz,isX?entryWidth:profile.tread+.012,height,isX?profile.tread+.012:entryWidth);
+      }
+     }
+    }
+    if(!door){
+     across(3,'pine',edge,y+openingLow+.035,span+.15,.073,.226,0,cutWood);
+     if(style==='lattice'){
+      across(3,'pine',edge,y+(openingLow+openingHigh)/2,span,.046,.077,0,trim);
+      across(3,'pine',edge,y+(openingLow+openingHigh)/2,.046,openingHigh-openingLow,.077,0,trim);
+     }
+    }
+   }
+   across(2,'pine',edge,y+wallHeight-.075,cellSize+.033,.135,.179,0,trim);
+   if(wall.type!=='door')across(2,'pine',edge,y+.068,cellSize+.022,.092,.168,0,trim);
+  }
+  for(const edge of rails)rail(edge,y);
+  for(const stair of walks){
+   const steps=stair.steps,run=stair.length*cellSize;
+   const rise=(wallHeight+floorSlab)/steps;
+   for(let n=0;n<steps;n++){
+    const distance=(n+.5)*run/steps-.5*cellSize;
+    const cx=(stair.x+.5)*cellSize+stair.dx*distance,cz=(stair.z+.5)*cellSize+stair.dz*distance;
+    const top=y+rise*(n+1);
+    block(2,'pine',cx,top-.064,cz,stair.dx?run/steps+.016:treadWidth,.126,stair.dz?run/steps+.016:treadWidth);
+    // Thin risers and side posts keep the stair readable in the cutaway.
+    block(2,'pine',cx,top-.16,cz,stair.dx?.084:treadWidth-.04,.17,stair.dz?.084:treadWidth-.04,{color:trim});
+    if(n%4===0)block(2,'pine',cx+stair.dz*(treadWidth/2-.04),top+.30,cz-stair.dx*(treadWidth/2-.04),.075,.62,.075,{color:trim});
+   }
+  }
+  const top=y+wallHeight+floorSlab*.35;
+  for(const {x,z,w,d,spec} of roofRectangles(roof)){
+   const x0=x*cellSize,z0=z*cellSize,length=w*cellSize,depth=d*cellSize;
+   const cx=x0+length/2,cz=z0+depth/2;
+   if(spec.type==='terrace'){
+    block(4,spec.material,cx,top,cz,length+.012,.105,depth+.012,{color:spec.color});
+    for(let a=x;a<x+w;a++)for(let b=z;b<z+d;b++){
+     for(const edge of cellEdges(a,b)){
+      const other=edgeCells(edge).find(key=>key!==cellKey(a,b));
+      if(roof.get(other)?.type!=='terrace'&&!Object.hasOwn(description.levels[index+1]?.level.cells??{},other))rail(edge,top);
+     }
+    }
+    continue;
+   }
+   // Small eaves stay on the exterior edges; neighboring roof zones meet at their base edges.
+   const exterior=(side)=>side.every(key=>!Object.hasOwn(level.cells,key));
+   const west=exterior(Array.from({length:d},(_,i)=>cellKey(x-1,z+i)))?.09:0;
+   const east=exterior(Array.from({length:d},(_,i)=>cellKey(x+w,z+i)))?.09:0;
+   const north=exterior(Array.from({length:w},(_,i)=>cellKey(x+i,z-1)))?.10:0;
+   const south=exterior(Array.from({length:w},(_,i)=>cellKey(x+i,z+d)))?.10:0;
+   const ez=cz+(south-north)/2,ed=depth+north+south;
+   if(spec.type==='flat'){
+    block(4,spec.material,cx+(east-west)/2,top,ez,length+west+east,.16,ed,{color:spec.color});
+    block(4,'pine',cx+(east-west)/2,top-.087,ez,length+west+east,.055,ed,{color:trim});
+    continue;
+   }
+   const slope=spec.pitch*Math.PI/180;
+   if(spec.type==='hip'||spec.type==='mansard'){
+    const a=length+west+east,b=ed,rot=a>b,short=Math.min(a,b),long=Math.max(a,b);
+    const rise=Math.max(.32,short*.5*Math.tan(slope)*(spec.type==='mansard'?1.18:1));
+    block(4,spec.material,cx+(east-west)/2,top,ez,short,rise,long,{color:spec.color,shape:spec.type==='hip'?'hipRoof':'mansardRoof',ry:rot?Math.PI/2:0});
+    for(const dz of [-1,1])block(4,'pine',cx+(east-west)/2,top-.045,ez+dz*b/2,a,.095,.10,{color:trim});
+    for(const dx of [-1,1])block(4,'pine',cx+(east-west)/2+dx*a/2,top-.045,ez,.10,.095,b,{color:trim});
+    continue;
+   }
+   const run=spec.type==='gable'?length/2:length;
+   const rise=run*Math.tan(slope);
+   function pane(start,base,run,sign,eave,outer){
+    const actual=run+eave+outer;
+    const mid=start+(run-eave+outer)*.5;
+    block(4,spec.material,mid,base+Math.tan(slope)*sign*(run-eave+outer)*.5,ez,actual/Math.cos(slope),.107,ed,{color:spec.color,rz:sign*slope});
+    for(const end of [z0-north,z0+depth+south]){
+     block(4,'pine',mid,base+Math.tan(slope)*sign*(run-eave+outer)*.5-.072,end,actual/Math.cos(slope)+.025,.095,.095,{color:trim,rz:sign*slope});
+    }
+   }
+   pane(x0,top,run,1,west,spec.type==='shed'?east:0);
+   if(spec.type==='gable')pane(x0+run,top+rise,run,-1,0,east);
+   // The gable triangles sit under the roof instead of the wall above floor height.
+   for(const end of [z0+.038,z0+depth-.038]){
+    block(4,level.wall,x0+run/2,top,end,run,rise,.080,{shape:'wedge'});
+    if(spec.type==='gable')block(4,level.wall,x0+run+run/2,top,end,run,rise,.080,{shape:'oppositeWedge'});
+   }
+   if(spec.type==='shed')block(4,level.wall,x0+length-.041,top+rise/2,cz,.082,rise,depth);
+   if(spec.type==='gable')block(4,spec.material,x0+run,top+rise+.009,ez,.103,.11,ed,{color:spec.color});
+  }
+ }
+ for(const batch of batches.values()){
+  const {stage,levelIndex,shape,surface,occluding,side,items}=batch;
+  const mesh=new THREE.InstancedMesh(assets[shape],surface,items.length);
+  for(let i=0;i<items.length;i++)mesh.setMatrixAt(i,items[i]);
+  mesh.castShadow=!ghost;mesh.receiveShadow=!ghost;
+  mesh.computeBoundingSphere();
+  root.add(mesh);sections.push({stage,levelIndex,occluding,mesh,side});meshes.push(mesh);
+ }
+ let maxStage=4,view={floor:-1,roof:true,walls:true,cut:'full',near:null};
+ function nearSide(side){
+  return Boolean(view.near&&view.near.has(side));
+ }
+ function visibility(){
+  for(const {mesh,stage,levelIndex,occluding,side} of sections){
+   const levelVisible=view.floor<0||levelIndex<=view.floor;
+   const roofVisible=stage!==4||view.roof&&(view.floor<0||levelIndex<view.floor);
+   const cut=occluding&&levelIndex===view.floor&&nearSide(side);
+   const wallVisible=!occluding||view.walls&&(!cut||view.cut!=='cut');
+   const scale=cut&&view.cut==='half'?.5:1;
+   mesh.visible=stage<=maxStage&&levelVisible&&roofVisible&&wallVisible;
+   mesh.scale.y=scale;mesh.position.y=description.levels[levelIndex].y*(1-scale);
+  }
+  for(const {anchor,levelIndex,side,floor,base} of openings.values()){
+   const cut=levelIndex===view.floor&&nearSide(side);
+   const scale=cut&&view.cut==='half'?.5:1;
+   anchor.visible=maxStage>=3&&(view.floor<0||levelIndex<=view.floor)&&view.walls&&(!cut||view.cut!=='cut');
+   anchor.scale.y=scale;anchor.position.y=floor+(base-floor)*scale;
+  }
+ }
+ function setPose(value){
+  root.position.set(value.x,value.y,value.z);root.rotation.y=poseAngle(value);
+ }
+ function setOpeningStates(building){
+  for(const [key,opening] of openings){
+   const state=opening.kind==='door'?building.doors:building.windows;
+   opening.target=state?.[key]?(opening.kind==='door'?doorTarget(opening.wall):doorOpenAngle):0;
+  }
+ }
+ function animateOpenings(dt){
+  let changed=false;
+  for(const {pivot,target,wall,edge,levelIndex} of openings.values()){
+   const current=pivot.userData.progress??pivot.rotation.y;
+   const error=target-current;
+   if(!error)continue;
+   const progress=Math.abs(error)<.004?target:current+error*(1-Math.exp(-dt*15));
+   pivot.userData.progress=progress;
+   if(wall?.mode==='slide'){pivot.rotation.y=0;pivot.position.x=doorHinge(edge,plan.levels[levelIndex].height,wall).span*Math.min(1,Math.abs(progress)*2/Math.PI)}else pivot.rotation.y=progress;
+   changed=true;
+  }
+  return changed;
+ }
+ function dispose(){for(const mesh of meshes)mesh.dispose();windowMaterial.dispose();root.removeFromParent()}
+ if(pose)setPose(pose);
+ return {
+  root,description,openings,roomMaps,setPose,dispose,setOpeningStates,animateOpenings,
+  setStage(value){maxStage=value;visibility()},
+  setView(value){view={...view,...value};visibility()},
+  setGhost(valid){for(const mesh of meshes)mesh.material=valid?assets.good:assets.bad},
+ };
+}
+export function createSiteBuildings(scene,world){
+ const assets=createBuildAssets(),models=new Map();
+ let ghost,clock=0,needsShadow=false,movingId;
+ function sync(buildings,animateId){
+  lastFurniture=null;
+  const ids=new Set(buildings.map(item=>item.id));
+  for(const [id,old] of models){
+   if(!ids.has(id)){old.house.dispose();models.delete(id);needsShadow=true}
+  }
+  for(const building of buildings){
+   const old=models.get(building.id);
+   if(old?.building===building)continue;
+   if(old?.building.plan===building.plan&&old.building.x===building.x&&old.building.z===building.z&&old.building.y===building.y&&poseAngle(old.building)===poseAngle(building)&&old.building.foundation===building.foundation){
+    old.building=building;old.house.setOpeningStates(building);needsShadow=true;continue;
+   }
+   old?.house.dispose();
+   const pose=building;
+   const house=createHouse(assets,building.plan,{terrain:world.terrain,pose});
+   scene.add(house.root);
+   house.root.visible=building.id!==movingId;
+   const animating=building.id===animateId;
+   if(animating)house.setStage(0);
+   models.set(building.id,{house,building,animating,started:clock,stage:animating?0:4});
+   needsShadow=true;
+  }
+ }
+ function preview(plan,description,pose,valid){
+  if(!plan){ghost?.house.dispose();ghost=undefined;return}
+  if(ghost?.plan!==plan){
+   ghost?.house.dispose();
+   const house=createHouse(assets,plan,{description,ghost:assets.good});
+   scene.add(house.root);ghost={plan,house};
+  }
+  ghost.house.setPose(pose);ghost.house.setGhost(valid);
+ }
+ function advance(dt){
+  clock+=dt;
+  for(const value of models.values()){
+   if(value.house.animateOpenings(dt))needsShadow=true;
+   if(!value.animating)continue;
+   const stage=Math.min(4,Math.floor((clock-value.started)/.25));
+   if(stage!==value.stage){value.stage=stage;value.house.setStage(stage);needsShadow=true}
+   if(stage>=4)value.animating=false;
+  }
+  const changed=needsShadow;needsShadow=false;
+  return changed;
+ }
+ function floors(x,z){
+  return [...models.values()].flatMap(({building,house})=>surfaceCandidates(house.description,building,world.terrain,x,z,true));
+ }
+ function collision(x,z,feet,head,radius){
+  return [...models.values()].some(({building,house})=>blocksHouse(house.description,building,x,z,feet,head,
+   key=>house.openings.get(key)?.pivot.userData.progress??0,radius));
+ }
+ function pick(raycaster){
+  const targets=[];
+  for(const model of models.values()){
+   if(!model.house.root.visible)continue;
+   model.house.root.updateMatrixWorld(true);
+   model.house.root.traverseVisible(mesh=>{if(mesh.isMesh)targets.push(mesh)});
+  }
+  const hit=raycaster.intersectObjects(targets,false)[0];
+  if(!hit)return null;
+  let node=hit.object;
+  while(node&&node.parent!==scene)node=node.parent;
+  for(const {building,house} of models.values()){
+   if(house.root!==node)continue;
+   const key=hit.object.userData.opening;
+   return {building,key,point:hit.point,distance:hit.distance};
+  }
+  return null;
+ }
+ let inside=null,lastView='';
+ function cutaway(id,floor,cut,position){
+  if(inside!==id){
+   models.get(inside)?.house.setView({floor:-1,roof:true,walls:true,cut:'full',near:null});
+   inside=id;lastView='';
+  }
+  const model=models.get(id);
+  if(!model)return false;
+  const {house,building}=model,[cx,cz]=houseCenter(house.description);
+  const [x,z]=localPoint(building,position.x,position.z);
+  const near=new Set();
+  if(Math.abs(x-cx)>.12)near.add(x<cx?'west':'east');
+  if(Math.abs(z-cz)>.12)near.add(z<cz?'north':'south');
+  const state=[floor,cut,...near].join(':');
+  if(state===lastView)return false;
+  lastView=state;
+  house.setView({floor,roof:false,walls:true,cut,near});
+  return true;
+ }
+ function entry(id){
+  const model=models.get(id);
+  if(!model)return null;
+  const {building,house}=model,slot=house.description.levels[0];
+  for(const [edge,wall] of slot.walls){
+   if(wall.type!=='door')continue;
+   const out=doorOutward(slot.level,edge);
+   if(!out)continue;
+   const [x,z]=edgeCenter(edge),run=entryProfile(world.terrain,building,x,z,...out).depth+.35,[px,pz]=worldPoint(building,x+out[0]*run,z+out[1]*run);
+   const [tx,tz]=worldPoint(building,x,z);
+   return {x:px,z:pz,yaw:Math.atan2(tx-px,pz-tz)};
+  }
+  return null;
+ }
+ function setMoving(id){
+  if(movingId===id)return;
+  const prior=models.get(movingId);
+  if(prior)prior.house.root.visible=true;
+  movingId=id;
+  const current=models.get(id);
+  if(current)current.house.root.visible=false;
+  needsShadow=true;
+ }
+ let lastFurniture=null,lastNight=null,lastModelCount=-1;
+ function windowLighting(furniture,daylight){
+  const night=duskIntensity(daylight)>.05;
+  if(lastFurniture===furniture&&lastNight===night&&lastModelCount===models.size)return false;
+  lastFurniture=furniture;lastNight=night;lastModelCount=models.size;
+  const lampRooms=new Set();if(night)for(const row of furniture.items){
+   if(!row.interaction.on||furnitureCatalog[row.modelId]?.switch!=='lamp'||lampSettings(row.interaction).brightness<=0)continue;
+   const p=resolvedPlacement(row,furniture.items),model=models.get(p?.buildingId);if(!model)continue;
+   const index=model.building.plan.levels.findIndex(l=>l.id===p.levelId);if(index<0)continue;
+   const room=model.house.roomMaps[index].get(cellKey(Math.floor(p.x/cellSize),Math.floor(p.z/cellSize)));if(room!==undefined)lampRooms.add(p.buildingId+':'+index+':'+room);
+  }
+  let changed=false;
+  for(const {building,house} of models.values())for(const {pane,edge,levelIndex} of house.openings.values()){
+   if(!pane)continue;const rooms=house.roomMaps[levelIndex],visible=night&&edgeCells(edge).some(key=>lampRooms.has(building.id+':'+levelIndex+':'+rooms.get(key)));
+   if(pane.visible!==visible){pane.visible=visible;changed=true}
+  }
+  return changed;
+ }
+ function opening(id,key){return models.get(id)?.house.openings.get(key)}
+ function dispose(){
+  ghost?.house.dispose();for(const value of models.values())value.house.dispose();
+  assets.dispose();
+ }
+ return {sync,preview,advance,floors,collision,pick,cutaway,entry,opening,setMoving,windowLighting,dispose};
+}
+

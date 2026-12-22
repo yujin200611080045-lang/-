@@ -1,0 +1,275 @@
+import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab} from './build-plan.mjs?v=5';
+import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
+
+export function roofRectangles(entries){
+ const remaining=new Map(entries),rects=[];
+ const code=roof=>[roof.type,roof.material,roof.color,roof.pitch].join('|');
+ function matches(x,z,spec){
+  const point=remaining.get(cellKey(x,z));
+  return point&&code(point)===code(spec);
+ }
+ for(const [key,spec] of entries){
+  if(!remaining.has(key))continue;
+  const [x,z]=cellPoint(key);
+  let w=1,d=1;
+  while(matches(x+w,z,spec))w++;
+  while(Array.from({length:w},(_,i)=>matches(x+i,z+d,spec)).every(Boolean))d++;
+  for(let i=0;i<w;i++)for(let j=0;j<d;j++)remaining.delete(cellKey(x+i,z+j));
+  rects.push({x,z,w,d,spec});
+ }
+ return rects;
+}
+export const halfCell=cellSize/2;
+export const wallDepth=.132;
+export const doorSpan=1.28;
+export const frameInset=.065;
+export const treadWidth=1.4;
+export const entryDepth=.90;
+export const entryWidth=1.4;
+export const entrySteps=6;
+export const entryTread=entryDepth/entrySteps;
+export const doorKey=(level,edge)=>level.id+'/'+edge;
+export const doorTop=height=>Math.min(2.25,height-.18);
+export const canClearPlant=object=>['grass','fern','moss','flower','mushroom'].includes(object.kind)
+ ||object.kind==='shrub'&&object.scale<.9;
+export const plantFootprint={
+ grass:[.69,1],fern:[1.44,.70],moss:[1,.25],flower:[.64,.75],mushroom:[.59,.64],
+ shrub:[1.38,1.6],tree:[3.9,10.5],stone:[1.43,1.4],stump:[.84,.70],log:[1.75,.80],fallen:[4.8,2.3],
+};
+export function edgeCenter(edge){
+ const [axis,x,z]=edgePoint(edge);
+ return [x*cellSize+(axis==='h'?halfCell:0),z*cellSize+(axis==='v'?halfCell:0)];
+}
+export function doorOutward(level,edge){
+ const [axis]=edgePoint(edge);
+ const present=edgeCells(edge).map(key=>Object.hasOwn(level.cells,key));
+ if(present[0]===present[1])return null;
+ const sign=present[0]?1:-1;
+ return axis==='h'?[0,sign]:[sign,0];
+}
+const entryCache=new WeakMap();
+export function entryStepsOf(level,walls){
+ const known=entryCache.get(walls);
+ if(known)return known;
+ const entries=[];
+ for(const [edge,wall] of walls){
+  if(wall.type!=='door')continue;
+  const outward=doorOutward(level,edge);
+  if(outward)entries.push({edge,outward,center:edgeCenter(edge)});
+ }
+ entryCache.set(walls,entries);
+ return entries;
+}
+function rectangle(x,z,hw,hd,bottom,top){
+ return {x,z,hw,hd,bottom,top};
+}
+export function localVolumes(description,pose,terrain){
+ const boxes=[];
+ for(const [index,{level,y,walls,holes,rails}] of description.levels.entries()){
+  for(const key of Object.keys(level.cells)){
+   const [i,j]=cellPoint(key),x=(i+.5)*cellSize,z=(j+.5)*cellSize;
+   if(!holes.has(key))boxes.push(rectangle(x,z,halfCell+.012,halfCell+.012,index?y-.12:-Infinity,y+level.height));
+  }
+  for(const key of Object.keys(level.columns)){
+   const [i,j]=cellPoint(key);
+   boxes.push(rectangle((i+.5)*cellSize,(j+.5)*cellSize,.255,.255,index?y:-Infinity,y+level.height));
+  }
+  for(const edge of new Set([...walls.keys(),...rails])){
+   const [x,z]=edgeCenter(edge),h=edge.startsWith('h:');
+   boxes.push(rectangle(x,z,h?halfCell+.02:.105,h?.105:halfCell+.02,index?y:-Infinity,y+level.height));
+  }
+  if(index===0)for(const {center:[x,z],outward:[dx,dz]} of entryStepsOf(level,walls)){
+   const depth=pose&&terrain?entryProfile(terrain,pose,x,z,dx,dz).depth:entryDepth;
+   boxes.push(rectangle(x+dx*depth/2,z+dz*depth/2,dx?depth/2:entryWidth/2,dz?depth/2:entryWidth/2,-Infinity,.01));
+  }
+ }
+ return boxes;
+}
+export function siteVolumes(description,pose,boxes=localVolumes(description)){
+ const angle=poseAngle(pose);
+ return boxes.map(box=>{
+  const [x,z]=worldPoint(pose,box.x,box.z);
+  return {...box,x,z,angle,bottom:box.bottom+(pose.y??0),top:box.top+(pose.y??0)};
+ });
+}
+export function objectIntersects(box,object){
+ const [radius,height]=plantFootprint[object.kind]??[0,0];
+ if(!radius)return false;
+ const scale=object.scale??1;
+ if(Number.isFinite(object.y)&&(object.y+height*scale<box.bottom||object.y>box.top+.2))return false;
+ const [x,z]=localPoint(box,object.x,object.z);
+ // Trunks and crowns are considered when they touch a wall or floor. Long fallen logs
+ // use samples down the trunk so their far tip cannot be built through.
+ const count=object.kind==='fallen'||object.kind==='log'?Math.ceil((object.length??2)*2):0;
+ const step=object.length??(object.kind==='fallen'?4.3*scale:1.8*scale);
+ const a=(object.angle??0)+box.angle;
+ for(let i=0;i<=count;i++){
+  const distance=count?step*i/count:0;
+  const px=x+Math.cos(a)*distance,pz=z+Math.sin(a)*distance;
+  const r=count?.53*scale:radius*scale;
+  if(Math.hypot(Math.max(0,Math.abs(px)-box.hw),Math.max(0,Math.abs(pz)-box.hd))<=r)return true;
+ }
+ return false;
+}
+export function intersectVolumes(a,b){
+ if(a.bottom>=b.top||b.bottom>=a.top)return false;
+ for(const angle of [a.angle,b.angle]){
+  const origin={x:a.x,z:a.z,angle};
+  const [dx,dz]=localPoint(origin,b.x,b.z);
+  const reach=(shape,across)=>{
+   const difference=shape.angle-angle,c=Math.abs(Math.cos(difference)),s=Math.abs(Math.sin(difference));
+   return across?shape.hw*s+shape.hd*c:shape.hw*c+shape.hd*s;
+  };
+  if(Math.abs(dx)>=reach(a,false)+reach(b,false)-.005||Math.abs(dz)>=reach(a,true)+reach(b,true)-.005)return false;
+ }
+ return true;
+}
+export function objectsInVolumes(world,boxes,{covered=false}={}){
+ const found=new Map();
+ for(const box of boxes){
+  // Tree crowns extend several metres past their trunk.
+  for(const object of world.nearby(box.x,box.z,Math.hypot(box.hw,box.hd)+10,undefined,covered,covered)){
+   if(!found.has(object.id)&&objectIntersects(box,object))found.set(object.id,object);
+  }
+ }
+ return [...found.values()];
+}
+export function houseBounds(description){
+ const points=[...description.occupied].map(cellPoint);
+ if(!points.length)return {center:[0,0],radius:1};
+ const ranges=[0,1].map(axis=>{
+  const values=points.map(point=>point[axis]);
+  return [Math.min(...values),Math.max(...values)+1];
+ });
+ return {center:ranges.map(([lo,hi])=>(lo+hi)*halfCell),radius:Math.hypot(...ranges.map(([lo,hi])=>(hi-lo)*halfCell))};
+}
+export const houseCenter=description=>houseBounds(description).center;
+
+
+function hingePosition(edge){
+ const [x,z]=edgeCenter(edge);
+ const along=edge.startsWith('h:');
+ return [x-(along?doorSpan/2-.052:0),z-(along?0:doorSpan/2-.052)];
+}
+export function doorHinge(edge,height,wall={}){
+ const [x,z]=hingePosition(edge),horizontal=edge.startsWith('h:');
+ const reverse=wall.hinge==='right',span=doorSpan-.104;
+ return {x:x+(reverse&&horizontal?span:0),z:z+(reverse&&!horizontal?span:0),base:(horizontal?0:-Math.PI/2)+(reverse?Math.PI:0),span,height:doorTop(height)-.066};
+}
+export function blocksDoor(edge,height,angle,x,z,radius,wall={}){
+ const hinge=doorHinge(edge,height,wall);
+ const sliding=wall.mode==='slide';
+ const [u,rawAcross]=localPoint({...hinge,angle:hinge.base+(sliding?0:angle)},x,z);
+ const across=rawAcross-(sliding?.105:0);
+ const along=u-hinge.span*(sliding?Math.min(1,Math.abs(angle)/Math.PI*2):0);
+ return along>-radius&&along<hinge.span+radius&&Math.abs(across)<radius+.027;
+}
+export const doorOpenAngle=-Math.PI/2;
+export const doorTarget=wall=>(wall?.swing==='reverse'?1:-1)*(wall?.mode!=='slide'&&wall?.opening===180?Math.PI:Math.PI/2);
+export function stairSurface(slot,stair,x,z){
+ const sx=(stair.x+.5-stair.dx*.5)*cellSize,sz=(stair.z+.5-stair.dz*.5)*cellSize;
+ const dx=x-sx,dz=z-sz,along=dx*stair.dx+dz*stair.dz,across=Math.abs(dx*stair.dz-dz*stair.dx);
+ const run=stair.length*cellSize;
+ if(along<0||along>=run||across>treadWidth/2)return null;
+ return slot.y+(slot.level.height+floorSlab)*Math.min(1,along/run);
+}
+export function entryProfile(terrain,pose,x,z,dx,dz){
+ let depth=entryDepth,height=pose.y??0;
+ if(terrain.experimental&&pose.foundation==='stilts'){
+  // An elevated cabin must have at least one real, dry stair landing,
+  // not a stair that ends below a lake. bounded search along the door axis.
+  for(let d=entryDepth;d<=12;d+=.30){
+   const [wx,wz]=worldPoint(pose,x+dx*d,z+dz*d),s=terrain.sample(wx,wz);
+   if(s.shore<.5||s.waterLevel!==null||s.slope>.75||s.y>pose.y+.04)continue;
+   const steps=Math.max(entrySteps,Math.ceil(Math.max(0,pose.y-s.y)/.18));
+   if(d/steps<.24)continue;
+   let clear=true;
+   for(let r=.22;r<d;r+=.22){
+    const [px,pz]=worldPoint(pose,x+dx*r,z+dz*r),a=terrain.sample(px,pz),w=terrain.waterAt(px,pz),level=pose.y+(s.y-pose.y)*r/d;
+    if(a.y>level+.10||w&&(w.depth>2.4||terrain.hydrology(px,pz)?.kind==='river'||level<w.level+.10)){clear=false;break}
+   }
+   if(!clear)continue;
+   return {depth:d,height:s.y,steps,tread:d/steps,valid:true};
+  }
+  return {depth:entryDepth,height:pose.y-.25,steps:entrySteps,tread:entryTread,valid:false};
+ }
+ for(let i=0;i<5;i++){
+  const [wx,wz]=worldPoint(pose,x+dx*depth,z+dz*depth);
+  height=terrain.sample(wx,wz).y;
+  const required=Math.max(entryDepth,Math.ceil(Math.max(0,pose.y-height)/.18)*.26);
+  if(required<=depth+.001)break;
+  if(i<4)depth=required;
+ }
+ const steps=Math.max(entrySteps,Math.ceil(Math.max(0,pose.y-height)/.18));
+ return {depth,height,steps,tread:depth/steps};
+}
+export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false){
+ const natural=terrain.sample(px,pz).y;
+ const [x,z]=localPoint(pose,px,pz);
+ const key=cellKey(Math.floor(x/cellSize),Math.floor(z/cellSize));
+ const candidates=[];
+ for(const slot of description.levels){
+  if(Object.hasOwn(slot.level.cells,key)&&!slot.holes.has(key))candidates.push({feet:pose.y+slot.y,mode:'inside'});
+  for(const stair of slot.walks){
+   const value=stairSurface(slot,stair,x,z);
+   if(value!==null)candidates.push({feet:pose.y+value,mode:'stairs'});
+  }
+ }
+ const first=description.levels[0];
+ for(const {center:[cx,cz],outward:[dx,dz]} of entryStepsOf(first.level,first.walls)){
+  const lx=x-cx,lz=z-cz,along=lx*dx+lz*dz;
+  const {depth,height,steps,tread}=entryProfile(terrain,pose,cx,cz,dx,dz);
+  if(along<0||along>=depth||Math.abs(lx*dz-lz*dx)>=entryWidth/2)continue;
+  const progress=along/depth;
+  candidates.push({feet:pose.y+(height-pose.y)*progress,mode:'stairs'});
+ }
+ const available=candidates.filter(({feet})=>feet>=natural-.015);
+ return withModes?available:available.map(({feet})=>feet);
+}
+
+export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.17){
+ const [x,z]=localPoint(pose,px,pz);
+ const y=feet-pose.y,top=head-pose.y;
+ const a=Math.floor(x/cellSize),b=Math.floor(z/cellSize),key=cellKey(a,b);
+ if(pose.foundation==='stilts'&&y<-.13&&Object.hasOwn(description.levels[0].level.cells,key)){
+  if(Math.abs(x-(a+.5)*cellSize)<.16+radius&&Math.abs(z-(b+.5)*cellSize)<.16+radius)return true;
+ }
+ const edges=new Set(cellEdges(a,b));
+ const pad=radius+wallDepth/2+.02;
+ for(const i of [-1,1])for(const j of [-1,1]){
+  const nearX=Math.abs(x-(a+(i===1?1:0))*cellSize)<pad;
+  const nearZ=Math.abs(z-(b+(j===1?1:0))*cellSize)<pad;
+  if(nearX)for(const edge of cellEdges(a+i,b))edges.add(edge);
+  if(nearZ)for(const edge of cellEdges(a,b+j))edges.add(edge);
+  if(nearX&&nearZ)for(const edge of cellEdges(a+i,b+j))edges.add(edge);
+ }
+ for(const slot of description.levels){
+  const base=slot.y;
+  if(top<=base-.124||y>=base+slot.level.height+.04)continue;
+  if(Object.hasOwn(slot.level.cells,key)&&!slot.holes.has(key)&&y<base-.035&&top>base-.122)return true;
+  for(const edge of edges){
+   const wall=slot.walls.get(edge);
+   if(!wall)continue;
+   const [cx,cz]=edgeCenter(edge),horizontal=edge.startsWith('h:');
+   const dx=x-cx,dz=z-cz;
+   const along=horizontal?dx:dz,across=horizontal?dz:dx;
+   const inOpening=wall.type==='door'&&Math.abs(along)<doorSpan/2-frameInset-radius&&top<=base+doorTop(slot.level.height)+.025;
+   if(Math.abs(along)<halfCell+radius&&Math.abs(across)<wallDepth/2+radius&&!inOpening)return true;
+
+  }
+  if(y<base+doorTop(slot.level.height)&&top>base)for(const [edge,wall] of slot.walls){
+   if(wall.type==='door'&&blocksDoor(edge,slot.level.height,doorAngle(doorKey(slot.level,edge)),x,z,radius,wall))return true;
+  }
+  for(const edge of edges){
+   if(!slot.rails.has(edge))continue;
+   const [cx,cz]=edgeCenter(edge),horizontal=edge.startsWith('h:');
+   if(y<base+.77&&Math.abs(horizontal?x-cx:z-cz)<halfCell+radius&&Math.abs(horizontal?z-cz:x-cx)<.052+radius)return true;
+  }
+  if(slot.level.columns[key]){
+   const [i,j]=cellPoint(key);
+   if(Math.abs(x-(i+.5)*cellSize)<.17+radius&&Math.abs(z-(j+.5)*cellSize)<.17+radius)return true;
+  }
+ }
+ return false;
+}
+
