@@ -233,7 +233,12 @@ export function createWater(world,elevations,time){
     sprayData.set([f.b.x+Math.cos(a)*r,pool.level+.1+Math.sin(t*Math.PI)*1.2,f.b.z+Math.sin(a)*r],n*3);n++;
    }
   }
-  spray.visible=n>0;foamRings.visible=rings>0;sprayGeo.setDrawRange(0,n);sprayGeo.attributes.position.needsUpdate=true;foamRings.count=rings;foamRings.instanceMatrix.needsUpdate=true;
+  spray.visible=n>0;foamRings.visible=rings>0;
+  sprayGeo.setDrawRange(0,n);foamRings.count=rings;
+  // No waterfall in range: do not upload empty effects buffers. When visible,
+  // upload only the populated prefix, not the full island-wide allocation.
+  if(n){const attribute=sprayGeo.attributes.position;attribute.clearUpdateRanges();attribute.addUpdateRange(0,n*3);attribute.needsUpdate=true}
+  if(rings){const attribute=foamRings.instanceMatrix;attribute.clearUpdateRanges();attribute.addUpdateRange(0,rings*16);attribute.needsUpdate=true}
  }
  function dispose(){
   foamRings?.dispose();inlandChunks?.dispose();oceanChunks.dispose();ocean.dispose();oceanSurface.material.dispose();sprayGeo?.dispose();sprayMat?.dispose();
