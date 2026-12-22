@@ -64,6 +64,24 @@ async function decodeSource(file){
  return {scene,parser,vrm,motion};
 }
 const localSources=createSourcePool(source=>disposeScene(source.scene));
+// Keep independent geometry/attribute wrappers so renderer disposal and index replacement
+// are per avatar. Only facial position and position morph arrays require private copies.
+function cloneAvatarGeometry(source,mutableFace){
+ const g=new T.BufferGeometry();
+ g.name=source.name;g.morphTargetsRelative=source.morphTargetsRelative;
+ const copy=a=>{
+  if(a.isInterleavedBufferAttribute||a.isInstancedBufferAttribute)return a.clone();
+  const b=new T.BufferAttribute(a.array,a.itemSize,a.normalized);
+  b.name=a.name;b.setUsage(a.usage);b.gpuType=a.gpuType;return b;
+ };
+ if(source.index)g.setIndex(copy(source.index));
+ for(const [key,a] of Object.entries(source.attributes))g.setAttribute(key,mutableFace&&key==='position'?a.clone():copy(a));
+ for(const [key,list] of Object.entries(source.morphAttributes))g.morphAttributes[key]=list.map(a=>mutableFace&&key==='position'?a.clone():copy(a));
+ for(const group of source.groups)g.addGroup(group.start,group.count,group.materialIndex);
+ g.setDrawRange(source.drawRange.start,source.drawRange.count);
+ g.boundingBox=source.boundingBox?.clone()??null;g.boundingSphere=source.boundingSphere?.clone()??null;g.userData={...source.userData};
+ return g;
+}
 async function acquireSource(file){
  const key=await verifyFile(file);
  const lease=await localSources.acquire(key,()=>modelDecodeQueue.run(()=>decodeSource(file),{priority:10}));
@@ -71,12 +89,12 @@ async function acquireSource(file){
  let clone;
  try{
  clone=source.scene.clone(true);const map=new Map(),materials=new Map(),geometry=new Map();
- const from=[],to=[];source.scene.traverse(n=>from.push(n));clone.traverse(n=>to.push(n));
+ const from=[],to=[],mutableFace=new Set();source.scene.traverse(n=>{from.push(n);if(n.isMesh&&[].concat(n.material??[]).some(m=>/EyeIris|EyeHighlight|EyeWhite|FaceEyeline/.test(m.name)))mutableFace.add(n.geometry)});clone.traverse(n=>to.push(n));
  from.forEach((n,i)=>map.set(n,to[i]));
  for(const n of from){const c=map.get(n);if(n.isMesh){
    // Clothing masks mutate the body index. Each avatar therefore owns geometry
    // and material state while immutable texture images and decoded source are shared.
-   if(!geometry.has(n.geometry))geometry.set(n.geometry,n.geometry.clone());c.geometry=geometry.get(n.geometry);
+   if(!geometry.has(n.geometry))geometry.set(n.geometry,cloneAvatarGeometry(n.geometry,mutableFace.has(n.geometry)));c.geometry=geometry.get(n.geometry);
    const own=m=>{if(!materials.has(m))materials.set(m,m.clone());return materials.get(m)};
    c.material=Array.isArray(n.material)?n.material.map(own):own(n.material);
    if(n.isSkinnedMesh){c.bind(new T.Skeleton(n.skeleton.bones.map(b=>map.get(b)),n.skeleton.boneInverses.map(m=>m.clone())),n.bindMatrix.clone())}
