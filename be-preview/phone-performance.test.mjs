@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const html=read('lab.html'),boot=read('phone-boot.mjs');
-const slice=(source,start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+const slice=(source,start,end)=>{const a=source.indexOf(start),b=source.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,`Missing source boundaries: ${start} / ${end}`);return source.slice(a,b)};
 function clock(){
  let next=0;const tasks=new Map();
  return {tasks,setTimeout(fn,delay){const id=++next;tasks.set(id,{fn,delay});return id},clearTimeout(id){tasks.delete(id)}};
@@ -37,7 +37,7 @@ test('generation timer is active only for visible running notice and stops immed
 });
 test('local saves remain immediate; repeated snapshots coalesce and identical saved data does not upload twice',async()=>{
  const c=clock(),uploads=[],saved=[];
- const ctx=vm.createContext({...c,window:{},row:{raw:'initial',dirty:false,cloudRev:0},pending:0,tail:Promise.resolve(),syncTimer:undefined,syncJob:undefined,bothEdited:false,lastSyncAt:0,Date,localOnly:false,dataPending:0,backupBusy:false,upgradeInProgress:false,syncTooLarge:false,journal:{entries:[]},
+ const ctx=vm.createContext({...c,window:{},row:{raw:'initial',dirty:false,cloudRev:0},pending:0,tail:Promise.resolve(),syncTimer:undefined,syncJob:undefined,bothEdited:false,lastSyncAt:0,Date,localOnly:false,dataPending:0,backupBusy:false,upgradeInProgress:false,syncTooLarge:false,videoService:{busy:()=>false},journal:{entries:[]},
   saveRow:async row=>{saved.push(row.raw);return row},cloudCopy:x=>x,api:async(path,o)=>{if(o?.method==='PUT')uploads.push(o.raw);return {revision:uploads.length}},report(){},location:{},setToken(){}});
  vm.runInContext(slice(boot,'async function enqueue(','async function resolveConflict'),ctx);
  vm.runInContext(slice(boot,'window.__bePersist=','window.addEventListener(\'storage\''),ctx);
@@ -55,7 +55,7 @@ test('local saves remain immediate; repeated snapshots coalesce and identical sa
 });
 test('automatic reflection timer cancels on background and resumes without replaying missed ticks',async()=>{
  const c=clock(),events=new Map();
- const ctx=vm.createContext({...c,document:{hidden:false,addEventListener:(n,f)=>events.set(n,f)},window:{__beCognitive:true},beReflectionRunning:false,coupleAutoRunning:false,beOfflineRecoveryRunning:false,beOfflineSceneRunning:false,beOfflineEndRunning:false,beOfflineCognitionPending:()=>[],coupleAutoTick:async()=>{ctx.autoCalls++;return false},autoCalls:0,experimentBusy:()=>false,view:'home',card:()=>({id:'r'}),mask:()=>({id:'m'}),beCognitiveScope:()=>({}),beRunDueOfflineSummaries:()=>false,beRunDueReflections:()=>{ctx.calls++},calls:0,console});
+ const ctx=vm.createContext({...c,document:{hidden:false,addEventListener:(n,f)=>events.set(n,f)},window:{__beCognitive:true},beReflectionRunning:false,coupleAutoRunning:false,beOfflineRecoveryRunning:false,beOfflineSceneRunning:false,beOfflineEndRunning:false,beOfflineCognitionPending:()=>[],coupleAutoTick:async()=>{ctx.autoCalls++;return false},autoCalls:0,experimentBusy:()=>false,view:'home',card:()=>({id:'r'}),mask:()=>({id:'m'}),beCognitiveScope:()=>({}),beRunDueOfflineSummaries:()=>false,beRunDueReflections:()=>{ctx.calls++},beCommissionTick(){},beLinkedScan(){},beLinkedPhoneTick(){},calls:0,console});
  vm.runInContext(slice(html,'let beReflectionTimer=0;','function beCognitivePage(){'),ctx);
  assert.equal(c.tasks.size,1);
  ctx.document.hidden=true;events.get('visibilitychange')();assert.equal(c.tasks.size,0);
@@ -67,7 +67,7 @@ test('automatic reflection timer cancels on background and resumes without repla
 // Ordinary chat commits request logs together with the accepted reply; unrelated
 // calls still retain their previous durable start/end saves.
 test('scoped normal chat defers only its usage log snapshots',async()=>{
- const source=slice(html,'async function requestDirect(','\nconst schema=');
+ const source=slice(html,'async function requestDirect(','async function sendMessage(');
  for(const [kind,defer,fail,expected] of [['chat',true,false,0],['cognitive-decision',true,false,0],['chat',false,false,2],['reflection',true,false,2],['chat',true,true,0]]){
   let saves=0,calls=0;const logs=[];
   const ctx=vm.createContext({URL,AbortController,DOMException,Date,JSON,setTimeout:()=>0,clearTimeout(){},keys:{},view:'home',pair:()=> 'p',beChatMutation:fn=>fn(),usageFor:()=>logs,save:async()=>{saves++},fetch:async()=>{calls++;if(fail)throw Error('network');return {ok:true,json:async()=>({choices:[{message:{content:'reply'},finish_reason:'stop'}],usage:{prompt_tokens:11,completion_tokens:3}})}},styleLabRequestBody:()=>({}),styleLabUsage:()=>({}),showGeneration(){},finishGeneration(){},requestLabel:()=>'',diaTracePut:async()=>{}});

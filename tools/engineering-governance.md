@@ -55,8 +55,8 @@ flowchart TD
 为人工高层示意，不是完整调用图。使用 `node tools/engineering-audit.mjs` 生成基于 Git tracked 文件的静态清单及相对模块依赖、全局接口引用；不解析动态表达式或运行时调用。生成报告输出到 stdout，避免将历史版本作为现行代码重复统计。
 
 ## 40 项待核实基线
-1. [ ] chat offers every available capability independent of user words, loads details only on voluntary intent
-2. [ ] real transcript renderer preserves timestamps, edits, cards and avatar changes
+1. [x] chat offers every available capability independent of user words, loads details only on voluntary intent
+2. [x] real transcript renderer preserves timestamps, edits, cards and avatar changes
 3. [ ] both formal N2 layouts apply one expression rule, preserve identity, actual history and output protocol
 4. [ ] be-preview/cognitive-links-scheduling.test.mjs
 5. [ ] be-preview/cognitive-n2-restoration.test.mjs
@@ -101,3 +101,6 @@ flowchart TD
 - 阶段02：下一步从真实聊天渲染/并行及持久化缺陷入手，核实测试夹具是否与现行代码匹配；不得直接替换原有行为。
 
 - 阶段02第一批：补齐 chat-prompt-cleanup 测试中委托所未启用及创作未启用的依赖，补齐 chat-row-patch 中普通主题、无翻译的测试环境。保留原断言，未改变正式代码；等待 CI 确认两项是否恢复。审计工具独立测试工作流已新增，等待运行。
+
+- 阶段01验收通过：Engineering audit run 51121750193 success。阶段02第一批经 Phone regression run 51121750261 验证，673/711 通过、38 失败，无新增失败；项目1、2恢复。
+- 阶段02第二批：修复 phone-performance 测试的缺失依赖（视频任务忙碌状态、委托所/关联账号定时任务）及 requestDirect 截取边界；截取工具新增明确边界断言，保留原业务断言。待 CI 验证，未改正式逻辑。
