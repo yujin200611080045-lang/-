@@ -14,12 +14,12 @@ export function memoryRanges(history,entries=[],recentLimit=500){
  }
  const coverage=new Uint8Array(completedEnd);for(const e of summaries)coverage.fill(1,e.start,e.end);
  const covered=i=>coverage[i]===1;
- let available;
+ let available,recentHistory;
  let pendingRounds=0;for(let j=0;j<starts.length&&starts[j]<cutoff;j++){for(let i=starts[j];i<(starts[j+1]??completedEnd);i++)if(!covered(i)){pendingRounds++;break}}
  return {history,starts,cutoff,summaries,completedEnd,
   get available(){if(!available){available=[];for(let i=0;i<completedEnd;i++)if(!covered(i))available.push(i)}return available},
   pendingRounds,totalRounds:starts.length,recentRounds:Math.min(starts.length,recentLimit),
-  recentHistory:history.slice(cutoff).filter((_,i)=>!covered(cutoff+i))};
+  get recentHistory(){return recentHistory??=history.slice(cutoff).filter((_,i)=>!covered(cutoff+i))}};
 }
 export function summaryRange(w,first,last){
  if(!Number.isInteger(first)||!Number.isInteger(last)||first<1||last<first||last>w.completedEnd)throw Error('请选择有效的消息起止范围（仅已完成的聊天）');
