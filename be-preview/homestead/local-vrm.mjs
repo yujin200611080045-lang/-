@@ -1,3 +1,4 @@
+import {verifyMochiFile} from './verified-model-file.mjs?v=1';
 import {createSourcePool} from './source-pool.mjs?v=1';
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import {normalizeSkinMaterials} from './skin-material.mjs';
@@ -14,7 +15,7 @@ import {fitLocalPig} from './local-outfit.mjs?v=2';
 import {fitLocalSailor} from './local-sailor.mjs?v=3';
 
 // Exact evaluated local model. Never fetch or bundle the author's model file.
-export const MOCHI_SHA256='47c1868bb9ed8e1dcea777433b601d78d084b03e8bd019a21d03ca018219753e';
+export {MOCHI_SHA256} from './verified-model-file.mjs?v=1';
 export function readLocalVrm(bytes){
  const v=new DataView(bytes);
  if(bytes.byteLength<20||v.getUint32(0,true)!==0x46546c67||v.getUint32(4,true)!==2||v.getUint32(8,true)!==bytes.byteLength||v.getUint32(16,true)!==0x4e4f534a)throw Error('需要完整的 VRM 1.0 文件');
@@ -34,13 +35,6 @@ function disposeScene(scene,sharedTextures=false){
 }
 let motionPromise;
 function getMotion(){return motionPromise??=fetch(new URL('./mochi-motion-v1.json?v=1',import.meta.url),{redirect:'error',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('动作文件加载失败');return r.json()}).catch(e=>{motionPromise=null;throw e})}
-const verifiedFiles=new WeakMap();
-async function verifyFile(file){
- if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
- let pending=verifiedFiles.get(file);
- if(!pending){pending=modelDecodeQueue.run(async()=>{const bytes=await file.arrayBuffer();try{const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');if(hash!==MOCHI_SHA256)throw Error('文件与已验收的麻薯素体版本不一致；请使用原先的もちもち素体.vrm');return hash}finally{new Uint8Array(bytes).fill(0)}},{priority:10});verifiedFiles.set(file,pending);pending.catch(()=>{if(verifiedFiles.get(file)===pending)verifiedFiles.delete(file)})}
- return pending;
-}
 async function decodeSource(file){
  if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
  // The file never enters FormData, save data, CacheStorage or a network request.
@@ -83,7 +77,7 @@ function cloneAvatarGeometry(source,mutableFace){
  return g;
 }
 async function acquireSource(file){
- const key=await verifyFile(file);
+ const key=await verifyMochiFile(file);
  const lease=await localSources.acquire(key,()=>modelDecodeQueue.run(()=>decodeSource(file),{priority:10}));
  const source=lease.value;
  let clone;
