@@ -93,8 +93,8 @@ flowchart TD
 36. [x] scoped normal chat defers only its usage log snapshots
 37. [x] real private chat pipeline switches to B, sends, and completes B before A without mixing model, history, or cognition
 38. [x] failed A save does not roll back successful B reply, memory, or current chat status
-39. [ ] saving an edited role with history uses same identity and preserves chat, memory and cognition
-40. [ ] preferences evolve, role isolation and cognition state are not replaced
+39. [x] saving an edited role with history uses same identity and preserves chat, memory and cognition
+40. [x] preferences evolve, role isolation and cognition state are not replaced
 
 ## 进度
 - 阶段01：已完成基线统计、风险登记，新增可重复审计工具；需验证工具实际运行。
@@ -115,3 +115,6 @@ flowchart TD
 
 - 第四批第二步 CI 51123616792：683/711 通过、28失败；N2测试恢复，无新增失败。
 - 第五批：角色编辑测试补齐现行面具及关系网初始化依赖，新增初始化网络失败仍保留已保存角色卡及历史数据的回归断言。穿搭测试区分角色私有完整穿搭记录和认知中枢有限聚合视图，新增不暴露完整穿搭及其他角色隔离断言。未改变生产逻辑，待CI验证。
+
+- 第五批 CI 51124184044：685/711 通过、26失败，无新增失败；项目39、40恢复，新增角色保存后关系初始化失败及私有穿搭隔离断言通过。
+- 第六批：线下桥接测试接入真实 offlineWorldBookContext 并补齐未启用的初始关系/委托所接口；篇章标题计数和人物一致性测试对齐现行文本，保留人设优先、文风不得改写人物、对白与叙述分离等约束。待CI，未改变正式逻辑。

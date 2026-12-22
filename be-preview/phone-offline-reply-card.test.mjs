@@ -45,7 +45,7 @@ test('heading photo and reading wallpaper stay independent for each role and mas
 test('literary titles are required every generation without changing the strict format, body length or state protocol',()=>{
  const p=offlinePrompt({range:DEFAULT_OFFLINE_RANGE,messages:[]})[0].content;
  assert.match(p,/【标题】\n每篇必写一个独立、简短而有文学性的题目/);assert.match(p,/避免章号、日期、陈词套语/);
- assert.match(p,/标题与题头不计入/);assert.match(p,/【题头】\n一至三句/);assert.match(p,/【正文】\n完整正文/);
+ assert.match(p,/标题题头不计/);assert.match(p,/【题头】\n一至三句/);assert.match(p,/【正文】\n完整正文/);
  const article=offlineResult('【标题】\n雨落在窗沿\n【题头】\n屋里慢慢静下来。\n【正文】\n他合上了书。',DEFAULT_OFFLINE_RANGE);
  assert.equal(article.title,'雨落在窗沿');assert.equal(article.content,'他合上了书。');
  assert.throws(()=>offlineResult('【标题】\n \n【题头】\n题记。\n【正文】\n正文。',DEFAULT_OFFLINE_RANGE),/缺少标题/);

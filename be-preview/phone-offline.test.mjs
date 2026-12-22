@@ -218,9 +218,10 @@ console.log('PASS: 100-chapter bounded plot stages, middle-passage retrieval, ar
 for(const preset of builtins){
  const content=offlinePrompt({preset,persona:'不擅长主动表达好感',dialogueStyle:'先等等。',messages,exampleRandom:()=>0})[0].content;
  assert.match(content,/【人物原始对话示例｜仅供人物语言参考】\n先等等。/);
- assert.match(content,/【人物一致性】[\s\S]*不得反过来取代设定/);
- assert.match(content,/区分稳定的价值观、习惯、边界与暂时的心境/);
- assert.match(content,/文体例文只决定文章的表达方式/);
+ assert.match(content,/【创作职责】[^\n]*写作预设、例文、篇幅与戏剧效果不得改写人物/);
+ assert.match(content,/【人物一致性】[^\n]*当前原始人设与生效世界书优先/);
+ assert.match(content,/稳定价值观、习惯、边界与暂时情绪、欲望须区分/);
+ assert.match(content,/对白与内心措辞依人物自身语言和认知水平，不受叙述文风同化/);
  assert.ok(content.indexOf('【人物一致性】')<content.indexOf('【篇章要求】'));
 }
 assert.doesNotMatch(offlinePrompt({})[0].content,/【人物原始对话示例/);
