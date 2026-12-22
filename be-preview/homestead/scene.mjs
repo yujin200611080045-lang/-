@@ -1,5 +1,6 @@
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {markHome} from './startup-diagnostics.mjs?v=2';
+import {morphTextureBytes} from './morph-resource-estimate.mjs?v=1';
 import {releaseSceneResources} from './resource-cleanup.mjs?v=1';
 import {outdoorActivityPoints} from './outdoor-life.mjs?v=1';
 import {powerProfile,createCadence} from './power-policy.mjs?v=1';
@@ -218,8 +219,8 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   // This is a lower-bound inventory, not process memory or exact GPU residency.
   function traceResourceBytes(){
    const textures=new Set(),geometries=new Set(),attributes=new Set(),materials=new Set();
-   let geometryBytes=0,textureBytes=0,unknownTextures=0,maxTextureSide=0;
-   const usage=Object.create(null),textureOwners=new Map(),attributeOwners=new Map();let category='other';
+   let geometryBytes=0,textureBytes=0,unknownTextures=0,maxTextureSide=0,morphBytes=0,morphGeometries=0;
+   const usage=Object.create(null),textureOwners=new Map(),attributeOwners=new Map(),morphOwners=new Map();let category='other';
    function record(map,key,bytes){let item=map.get(key);if(!item){item={bytes,owners:new Set()};map.set(key,item)}item.owners.add(category)}
    function addAttribute(a){const data=a?.data?.array??a?.array;if(!data)return;record(attributeOwners,data,data.byteLength??0);if(!attributes.has(data)){attributes.add(data);geometryBytes+=data.byteLength??0}}
    function addTexture(t){if(!t?.isTexture)return;if(textures.has(t)){record(textureOwners,t,0);return}textures.add(t);
@@ -235,14 +236,14 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    const actorRoots=new Set(allActors().map(([,a])=>a.group));
    scene.traverse(o=>{
     category='other';for(let n=o;n&&n!==scene;n=n.parent){if(actorRoots.has(n)){category='characters';break}if(resourceOwners.has(n)){category=resourceOwners.get(n);break}}
-    const g=o.geometry;if(g){geometries.add(g);addAttribute(g.index);for(const a of Object.values(g.attributes??{}))addAttribute(a);for(const list of Object.values(g.morphAttributes??{}))for(const a of list)addAttribute(a)}
+    const g=o.geometry;if(g){if(!geometries.has(g)){geometries.add(g);const bytes=morphTextureBytes(g,renderer.capabilities.maxTextureSize,renderer.capabilities.isWebGL2);if(bytes){morphBytes+=bytes;morphGeometries++;record(morphOwners,g,bytes)}}else if(morphOwners.has(g))record(morphOwners,g,0);addAttribute(g.index);for(const a of Object.values(g.attributes??{}))addAttribute(a);for(const list of Object.values(g.morphAttributes??{}))for(const a of list)addAttribute(a)}
     if(o.isInstancedMesh){addAttribute(o.instanceMatrix);addAttribute(o.instanceColor)}
     addTexture(o.skeleton?.boneTexture);
     for(const m of [].concat(o.material??[])){if(!m)continue;materials.add(m);for(const v of Object.values(m))addTexture(v);for(const u of Object.values(m.uniforms??{}))addTexture(u?.value)}
    });
    category='environment';addTexture(scene.background);addTexture(scene.environment);
-   for(const [map,suffix] of [[attributeOwners,'GeometryMiB'],[textureOwners,'TextureMiB']])for(const {bytes,owners} of map.values()){const key=(owners.size===1?[...owners][0]:'shared')+suffix;usage[key]=(usage[key]??0)+bytes/1048576}
-   return {...usage,sceneTextures:textures.size,sceneMaterials:materials.size,geometryMiB:geometryBytes/1048576,estimatedTextureMiB:textureBytes/1048576,unknownTextures,maxTextureSide};
+   for(const [map,suffix] of [[attributeOwners,'GeometryMiB'],[textureOwners,'TextureMiB'],[morphOwners,'PotentialMorphTextureMiB']])for(const {bytes,owners} of map.values()){const key=(owners.size===1?[...owners][0]:'shared')+suffix;usage[key]=(usage[key]??0)+bytes/1048576}
+   return {...usage,sceneTextures:textures.size,sceneMaterials:materials.size,geometryMiB:geometryBytes/1048576,estimatedTextureMiB:textureBytes/1048576,potentialMorphTextureMiB:morphBytes/1048576,potentialMorphStagingMiB:morphBytes/1048576,morphGeometries,unknownTextures,maxTextureSide};
   }
   loop=createFrameLoop(render,()=>dirty||active?profile.activeFps:profile.idleFps);
   function resize(){
