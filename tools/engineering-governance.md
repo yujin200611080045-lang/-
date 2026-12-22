@@ -59,7 +59,7 @@ flowchart TD
 2. [x] real transcript renderer preserves timestamps, edits, cards and avatar changes
 3. [x] both formal N2 layouts apply one expression rule, preserve identity, actual history and output protocol
 4. [x] be-preview/cognitive-links-scheduling.test.mjs
-5. [ ] be-preview/cognitive-n2-restoration.test.mjs
+5. [x] be-preview/cognitive-n2-restoration.test.mjs
 6. [ ] be-preview/cognitive-online-portrayal.test.mjs
 7. [ ] API fields use native mobile-safe text input and mask the token without invoking password suggestions when supported
 8. [ ] production boot never invokes personal cleanup; historical research requires opt-in
@@ -112,3 +112,6 @@ flowchart TD
 - 第四批第一步：表达规则测试对齐当前独立心声/认知/操作协议；共同回忆测试使用当前有证据的引用记录，并增加旧ID及无影响证据不建立共同回忆链接的负向检查。未修改正式提示词或记忆算法。待 CI。N2迁移与旧生活用语仍待单独核实。
 
 - 第四批第一步 CI 51123198908：682/711 通过，29失败，无新增失败；项目3、4恢复。第二步更新 N2 测试入口至 onlinePresetBlocks/renderOnlinePreset，验证角色名替换、现行聊天规则；补充真实请求路径中未启用的搜索、视觉、创作、关联账号及自主请求依赖。保留完整角色资料、世界书顺序、隔离及API调用断言。待 CI；未改变正式提示词。
+
+- 第四批第二步 CI 51123616792：683/711 通过、28失败；N2测试恢复，无新增失败。
+- 第五批：角色编辑测试补齐现行面具及关系网初始化依赖，新增初始化网络失败仍保留已保存角色卡及历史数据的回归断言。穿搭测试区分角色私有完整穿搭记录和认知中枢有限聚合视图，新增不暴露完整穿搭及其他角色隔离断言。未改变生产逻辑，待CI验证。

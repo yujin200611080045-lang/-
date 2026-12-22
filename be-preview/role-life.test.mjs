@@ -23,9 +23,10 @@ test('preferences evolve, role isolation and cognition state are not replaced',(
  let hub=putLife(null,'r',rememberCombination(recordLook(readLife(null,'r',look),look,{source:'manual',reason:'选择了粉色'}),look));
  const scope={roleId:'r',maskId:'m',branchId:'r-m'};
  hub=core.enable(hub,scope,true);
- const view=core.view(hub,scope);assert.equal(view.aesthetic.preferences['sailor:pink'],.5);assert.deepEqual(view.aesthetic.saved[0],look);
+ const view=core.view(hub,scope);assert.equal(view.aesthetic.preferences['sailor:pink'],.5);assert.deepEqual(readLife(hub,'r',look).saved[0],look);assert.equal(view.aesthetic.saved,undefined);
  assert.equal(readLife(hub,'another',{}).history.length,0);
- assert.equal(core.prepare(hub,scope,'衣服',new Date().toISOString()).context.aesthetic.preferences['sailor:pink'],.5);
+ const prepared=core.prepare(hub,scope,'衣服',new Date().toISOString()).context.aesthetic;assert.equal(prepared.preferences['sailor:pink'],.5);assert.equal(prepared.saved,undefined);
+ assert.equal(core.view(hub,{roleId:'another',maskId:'m',branchId:'another-m'}).aesthetic,null);
  assert.deepEqual(core.remove(hub,'r','m').lifeProfiles,hub.lifeProfiles);
  assert.equal(core.remove(hub,'r',null).lifeProfiles.r,undefined);
  assert.deepEqual(activityPlan({...ctx,phase:'sleep'}),['睡觉']);
