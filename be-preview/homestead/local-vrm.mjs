@@ -9,7 +9,7 @@ import {createSourcePool} from './source-pool.mjs?v=1';
 import {avatarGeometryPolicy} from './avatar-geometry-policy.mjs?v=1';
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import {normalizeSkinMaterials} from './skin-material.mjs';
-import {createFaceController} from './face-texture.mjs?v=5';
+import {createFaceController} from './face-texture.mjs?v=6';
 import {actorWalkSpeed,gaitAdvance,gaitStride} from './locomotion.mjs?v=3';
 import {seatedRig,activityArms} from './activity-pose.mjs';
 import {createMotionRig,expressionFor,ease} from './motion-rig.mjs?v=10';
@@ -19,7 +19,7 @@ import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {fitLocalMuffler} from './local-muffler.mjs?v=4';
 import {fitLocalHair} from './local-hair.mjs?v=11';
 import {fitLocalPig} from './local-outfit.mjs?v=2';
-import {fitLocalSailor} from './local-sailor.mjs?v=4';
+import {fitLocalSailor} from './local-sailor.mjs?v=5';
 
 // Exact evaluated local model. Never fetch or bundle the author's model file.
 export {MOCHI_SHA256} from './verified-model-file.mjs?v=1';
@@ -107,13 +107,14 @@ async function acquireSource(file){
    if(n.isSkinnedMesh){const skeleton=new T.Skeleton(n.skeleton.bones.map(b=>map.get(b)),n.skeleton.boneInverses.map(m=>m.clone()));skeletons.add(skeleton);c.bind(skeleton,n.bindMatrix.clone())}
   }}
  const nodes=new Map([...source.nodes].map(([id,node])=>[id,map.get(node)]));
- let released=false;return {scene:clone,nodes,vrm:source.vrm,motion:source.motion,release(){if(released)return;released=true;try{disposeScene(clone,true,sourceGeometry)}finally{nodes.clear();map.clear();materials.clear();geometry.clear();skeletons.clear();lease.release()}}};
+ const sourceGeometries=new Map([...geometry].filter(([g])=>mutableFace.has(g)).map(([g,own])=>[own,g]));
+ let released=false;return {scene:clone,nodes,vrm:source.vrm,motion:source.motion,sourceGeometries,release(){if(released)return;released=true;try{disposeScene(clone,true,sourceGeometry)}finally{nodes.clear();map.clear();materials.clear();geometry.clear();sourceGeometries.clear();skeletons.clear();lease.release()}}};
  }catch(e){// Dispose only allocations we actually own; unprocessed clone meshes may still alias the source.
   clone?.removeFromParent();try{for(const g of geometry.values())g.dispose();for(const m of materials.values())m.dispose();for(const skeleton of skeletons)skeleton.dispose()}finally{lease.release()}throw e}
 }
 export async function loadLocalMochi(file,{diagnosticMode=''}={}){
  if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
- const {scene,nodes,vrm,motion,release:releaseSource}=await acquireSource(file);
+ const {scene,nodes,vrm,motion,sourceGeometries,release:releaseSource}=await acquireSource(file);
  const policy=avatarDiagnostic(diagnosticMode);let stripped=null;
  // Restore original geometry references before releasing the source lease.
  const originalGeometries=new Map();
@@ -195,7 +196,7 @@ export async function loadLocalMochi(file,{diagnosticMode=''}={}){
   function undress(){outfitRequest++;outfit?.dispose();outfit=null;showHair(true)}
   const poseRest=new Map([...bones].map(([n,b])=>[b,rest.get(n)])),seatRig={hip,legs:[['leftUpperLeg','leftLowerLeg','leftFoot'],['rightUpperLeg','rightLowerLeg','rightFoot']].map(names=>names.map(n=>bones.get(n)))};
   const motionRig=createMotionRig(group,bones,rest);
-  const faceController=createFaceController(scene);let facePreview='auto',reaction=0,reactionWeight=0,walkLook=0;
+  const faceController=createFaceController(scene,{sourceGeometries});let facePreview='auto',reaction=0,reactionWeight=0,walkLook=0;
   function tick(dt,moving,distance=0,options={}){
    if(released)return;
    for(const asset of hairs.values())asset.tick(dt,moving);mufflers.get(mufflerKind)?.tick(dt,moving);

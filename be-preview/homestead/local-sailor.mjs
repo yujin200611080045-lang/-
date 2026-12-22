@@ -1,3 +1,4 @@
+import {releaseGeneratedTexture} from './face-resource-policy.mjs?v=1';
 import {shareIdenticalImageSources} from './avatar-identical-images.mjs?v=1';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
@@ -52,7 +53,7 @@ async function fitLocalSailorInternal(file,avatar){
  function dispose(){
   if(disposed)return;disposed=true;unmask?.();unmask=null;for(const mesh of meshes)mesh.removeFromParent();
   for(const bone of extras)bone.removeFromParent();
-  for(const maps of colorMaps.values())for(const t of maps.values())t.dispose();colorMaps.clear();
+  for(const maps of colorMaps.values())for(const t of maps.values())releaseGeneratedTexture(t);colorMaps.clear();
   for(const s of skeletons)s.dispose();for(const g of geometry)g.dispose();for(const m of materials)m.dispose();for(const t of textures){t.dispose();t.source?.data?.close?.()}
  }
  try{
@@ -106,12 +107,12 @@ async function fitLocalSailorInternal(file,avatar){
      }
      if(maps.size!==8)throw Error('水手服配色材质不完整');
      colorMaps.set(color,maps);
-    }catch(e){for(const t of maps.values())t.dispose();throw e}
+    }catch(e){for(const t of maps.values())releaseGeneratedTexture(t);throw e}
    }
    for(const [mat,original] of originalMaps){mat.map=maps?.get(mat)??original;mat.needsUpdate=true}
    currentColor=color;
    // Retain only the active generated palette. Original maps remain available.
-   for(const [key,oldMaps] of colorMaps)if(key!==color){for(const t of oldMaps.values())t.dispose();colorMaps.delete(key)};
+   for(const [key,oldMaps] of colorMaps)if(key!==color){for(const t of oldMaps.values())releaseGeneratedTexture(t);colorMaps.delete(key)};
   }
   setParts();
   return {hideHair:false,setParts,setColor,dispose,info:{meshCount:meshes.length,addedBones:extras.length}};
