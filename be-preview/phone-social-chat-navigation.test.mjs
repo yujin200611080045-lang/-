@@ -9,7 +9,7 @@ function fixture(){
  const rows=[{id:'c1'},{id:'c2'},{id:'c3'}],db={cards:rows,masks:[{id:'m'}],cid:'c1',mid:'m',pid:'p',presets:[{id:'p'}]};
  let busy='',backup=false,saveCount=0,waitCount=0,saveHook=async()=>{},waitHook=async()=>{};
  const alerts=[],opened=[];
- const ctx=vm.createContext({db,view:'social',chatStatus:'',beChatWriteTail:Promise.resolve(),beChatMutation:async fn=>fn(),window:{__beBackupBusy:()=>backup,__beSavePending:()=>busy.includes('本地数据保存'),__beModelTasks:{foregroundBusy:()=>busy.includes('模型请求')},__beWaitForStore:async()=>{waitCount++;await waitHook()}},get pending(){return busy.includes('聊天生成')},get reviewing(){return busy.includes('认知回顾')},get building(){return busy.includes('人格构建')},beChatWrites:0,sendingBubble:false,beReflectionManual:false,beGroupBusy:new Set(),beChatSending:new Set(),beChatJobs:new Map(),card:()=>rows.find(r=>r.id===db.cid),storeExperiment:()=>{rows.find(r=>r.id===db.cid).session={pid:db.pid,mid:db.mid}},save:async()=>{saveCount++;await saveHook()},alert:x=>alerts.push(x),openApp:v=>{ctx.view=v;opened.push([v,db.cid,db.mid])}});
+ const ctx=vm.createContext({db,view:'social',socialTab:'messages',document:{hidden:true},updateChatControls(){},beContactRefresh(){},chatStatus:'',beChatWriteTail:Promise.resolve(),beChatMutation:async fn=>fn(),window:{__beBackupBusy:()=>backup,__beSavePending:()=>busy.includes('本地数据保存'),__beModelTasks:{foregroundBusy:()=>busy.includes('模型请求')},__beWaitForStore:async()=>{waitCount++;await waitHook()}},get pending(){return busy.includes('聊天生成')},get reviewing(){return busy.includes('认知回顾')},get building(){return busy.includes('人格构建')},beChatWrites:0,sendingBubble:false,beReflectionManual:false,beGroupBusy:new Set(),beChatSending:new Set(),beChatJobs:new Map(),card:()=>rows.find(r=>r.id===db.cid),storeExperiment:()=>{rows.find(r=>r.id===db.cid).session={pid:db.pid,mid:db.mid}},save:async()=>{saveCount++;await saveHook()},alert:x=>alerts.push(x),openApp:v=>{ctx.view=v;opened.push([v,db.cid,db.mid])}});
  vm.runInContext(source,ctx);
  return {ctx,db,opened,alerts,open:(id,mid='m')=>ctx.socialOpenChat(id,mid),busy:x=>busy=x,backup:x=>backup=x,waitHook:f=>waitHook=f,saveHook:f=>saveHook=f,counts:()=>[saveCount,waitCount]};
 }
@@ -36,9 +36,17 @@ test('generation and model requests do not block conversation navigation; restor
 });
 test('a failed conversation switch restores the old identity and session',async()=>{
  const f=fixture();f.saveHook(async()=>{throw Error('模拟写入失败')});await f.open('c2');
- assert.equal(f.db.cid,'c1');assert.equal(f.db.cards[0].session,undefined);assert.match(f.alerts[0],/模拟写入失败/);assert.deepEqual(f.opened,[]);
+ assert.equal(f.db.cid,'c1');assert.equal(f.db.cards[0].session,undefined);assert.match(f.alerts[0],/模拟写入失败/);assert.deepEqual(f.opened,[['chat','c2','m'],['social','c1','m']]);
 });
 
+test('selected chat mounts before delayed durable save and stays guarded',async()=>{
+ const f=fixture(),g=gate();f.saveHook(()=>g.promise);
+ const task=f.open('c2');await new Promise(r=>setImmediate(r));
+ assert.deepEqual(f.opened,[['chat','c2','m']]);assert.equal(f.db.cid,'c2');
+ assert.equal(vm.runInContext('socialSwitchSaving',f.ctx),true);
+ g.resolve();await task;assert.equal(vm.runInContext('socialSwitchSaving',f.ctx),false);
+ assert.deepEqual(f.opened,[['chat','c2','m']]);assert.deepEqual(f.alerts,[]);
+});
 test('role meal generated in background waits for active chat, saves to the original space, and notifies only after commit',async()=>{
  const source=html.slice(html.indexOf('function beMountCoupleMealWall('),html.indexOf('const coupleCategories='));
  const c={id:'c1',name:'原角色'},m={id:'m1',name:'原面具'},key='c1/m1';
