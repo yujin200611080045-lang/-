@@ -1,4 +1,4 @@
-import {createPetResources} from './pet-resources.mjs?v=2';
+import {createPetResources} from './pet-resources.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
 import {animalMood,species} from './animals-state.mjs?v=26';
 import {insideRegion,fenceRegions} from './outdoor-regions.mjs?v=6';
