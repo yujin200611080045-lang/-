@@ -85,7 +85,7 @@ flowchart TD
 28. [ ] client loads real profiles, routes friendship request with explicit identity, and reports absent backend
 29. [ ] home lobby makes explicit authenticated invitations and does not pretend 3D visits are ready
 30. [ ] be-preview/phone-offline-bridge.test.mjs
-31. [ ] literary titles are required every generation without changing the strict format, body length or state protocol
+31. [x] literary titles are required every generation without changing the strict format, body length or state protocol
 32. [ ] be-preview/phone-offline.test.mjs
 33. [ ] production opens real todo list, updates before clock early return and immediately after successful save
 34. [x] local saves remain immediate; repeated snapshots coalesce and identical saved data does not upload twice
@@ -118,3 +118,6 @@ flowchart TD
 
 - 第五批 CI 51124184044：685/711 通过、26失败，无新增失败；项目39、40恢复，新增角色保存后关系初始化失败及私有穿搭隔离断言通过。
 - 第六批：线下桥接测试接入真实 offlineWorldBookContext 并补齐未启用的初始关系/委托所接口；篇章标题计数和人物一致性测试对齐现行文本，保留人设优先、文风不得改写人物、对白与叙述分离等约束。待CI，未改变正式逻辑。
+
+- 第六批 CI 51124699464：686/711 通过，25失败；篇章标题计数恢复，线下桥接与核心测试仍需继续核实。
+- 第七批：情侣空间餐食及自主任务测试补齐现行角色世界书作用域、prepareApp、账号互通解析、主题节点及视觉授权；保持原业务断言。待CI验证，未修改生产逻辑。

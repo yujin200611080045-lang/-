@@ -1,4 +1,5 @@
 import test from 'node:test';
+import * as linked from './phone-linked-accounts.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -61,7 +62,7 @@ test('decision may abstain and choose next check; autonomous date edits allowed;
 test('chat space and meal markers are mutually exclusive, hidden on reroll; role context stays scoped',()=>{
  const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),a=html.indexOf('function coupleState('),b=html.indexOf('function coupleCardMarkup',a);
  const x=apply(base,{type:'post',caption:'只属于A的日常'},'a').space;
- const ctx=vm.createContext({window:{__beCoupleMeals:meal,__beCoupleSpace:space},db:{coupleSpaces:{'a-m':x,'b-m':apply(base,{type:'post',caption:'只属于B的日常'},'b').space}},pair:(c,m)=>c.id+'-'+m.id,card:()=>({id:'a'}),mask:()=>({id:'m'}),uid:()=> 'id',Date});
+ const ctx=vm.createContext({beLinkedRolePrompt:()=>'',window:{__beCoupleMeals:meal,__beCoupleSpace:space,__beLinkedAccounts:linked},db:{coupleSpaces:{'a-m':x,'b-m':apply(base,{type:'post',caption:'只属于B的日常'},'b').space}},pair:(c,m)=>c.id+'-'+m.id,card:()=>({id:'a'}),mask:()=>({id:'m'}),uid:()=> 'id',Date});
  vm.runInContext(html.slice(a,b),ctx);
  assert.match(vm.runInContext("couplePrompt({id:'a'},{id:'m'})",ctx),/只属于A的日常/);
  assert.doesNotMatch(vm.runInContext("couplePrompt({id:'a'},{id:'m'})",ctx),/只属于B的日常/);
@@ -126,7 +127,7 @@ test('autonomy integration persists lease first; abstains, commits only actual r
  const saved=[],notices=[],calls=[];
  const c={id:'a',name:'A',prompt:'爱看书'},m={id:'m',name:'M'},key='a-m';
  const db={cards:[c],masks:[m],coupleSpaces:{[key]:base}};
- const context=vm.createContext({Date:Clock,db,window:{__beCoupleSpace:space,__beCoupleMeals:meal,__beDesktop:{worldBookContext:()=>({}),orderedWorldBookEntries:()=>[]},__beMemorySummary:{selectSummaries:()=>[]},__beCognitive:{CognitiveCore:{prepare:()=>null}}},document:{hidden:false},coupleAutoRunning:false,beReflectionRunning:false,beOfflineRecoveryRunning:false,beOfflineSceneRunning:false,beOfflineEndRunning:false,experimentBusy:()=>false,view:'home',pair:(c,m)=>c.id+'-'+m.id,beCognitivePreset:()=>({url:'x',model:'x'}),uid:()=> 'id'+saved.length,historyFor:()=>[],chatModelHistory:()=>[],beRoleClock:()=>null,timeContext:()=>'',memoryWindow:()=>({summaries:[]}),beCognitiveScope:()=>({}),beCognitiveMaterials:()=>({}),memoryContext:()=>'',beOnlineExperienceContext:()=>'',resolveChatPlaceholders:x=>x,chatMaskProfile:()=>({}),beCognitiveExperiment:()=>null,coupleDay:()=>day,coupleMealMutation:f=>f(),beChatMutation:f=>f(),beChatJobs:new Map(),beChatSending:new Set(),beSaveScopedValue:async(o,k,v)=>{o[k]=v;saved.push(v)},beSaveAppValue:async(o,k,v)=>{o[k]=v;saved.push(v)},request:async(p,messages)=>{assert.ok(saved.length%2===1);assert.ok(db.coupleSpaces[key].autonomy.attemptId);calls.push(messages);return context.result},result:'{"action":{"type":"post","caption":"买了本书"},"nextCheckMinutes":90}',coupleNotify:(k,id)=>notices.push([k,id]),coupleCompleteActionPhoto:()=>{},console});
+ const context=vm.createContext({Date:Clock,db,window:{__beCoupleSpace:space,__beCoupleMeals:meal,__beDesktop:{worldBookContext:()=>({}),orderedWorldBookEntries:()=>[]},__beMemorySummary:{selectSummaries:()=>[]},__beCognitive:{CognitiveCore:{prepareApp:()=>null}}},document:{hidden:false},coupleAutoRunning:false,beReflectionRunning:false,beOfflineRecoveryRunning:false,beOfflineSceneRunning:false,beOfflineEndRunning:false,experimentBusy:()=>false,view:'home',pair:(c,m)=>c.id+'-'+m.id,beCognitivePreset:()=>({url:'x',model:'x',visionEnabled:true}),beCommissionDelivery:()=>'',uid:()=> 'id'+saved.length,historyFor:()=>[],chatModelHistory:()=>[],beRoleClock:()=>null,timeContext:()=>'',memoryWindow:()=>({summaries:[]}),beCognitiveScope:()=>({}),beCognitiveMaterials:()=>({}),memoryContext:()=>'',beOnlineExperienceContext:()=>'',resolveChatPlaceholders:x=>x,chatMaskProfile:()=>({}),beCognitiveExperiment:()=>null,coupleDay:()=>day,coupleMealMutation:f=>f(),beChatMutation:f=>f(),beChatJobs:new Map(),beChatSending:new Set(),beSaveScopedValue:async(o,k,v)=>{o[k]=v;saved.push(v)},beSaveAppValue:async(o,k,v)=>{o[k]=v;saved.push(v)},request:async(p,messages)=>{assert.ok(saved.length%2===1);assert.ok(db.coupleSpaces[key].autonomy.attemptId);calls.push(messages);return context.result},result:'{"action":{"type":"post","caption":"买了本书"},"nextCheckMinutes":90}',coupleNotify:(k,id)=>notices.push([k,id]),coupleCompleteActionPhoto:()=>{},console});
  vm.runInContext(code,context);
  assert.equal(await vm.runInContext('coupleAutoTick()',context),true);
  assert.equal(saved.length,2);assert.equal(calls.length,1);assert.equal(notices.length,1);
