@@ -220,10 +220,10 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   function traceResourceBytes(){
    const textures=new Set(),geometries=new Set(),attributes=new Set(),materials=new Set();
    let geometryBytes=0,textureBytes=0,unknownTextures=0,maxTextureSide=0,morphBytes=0,morphGeometries=0;
-   const usage=Object.create(null),textureOwners=new Map(),attributeOwners=new Map(),morphOwners=new Map();let category='other';
+   const usage=Object.create(null),textureOwners=new Map(),attributeOwners=new Map(),morphOwners=new Map(),avatarTextures=new Map();let category='other',avatarPart='other';
    function record(map,key,bytes){let item=map.get(key);if(!item){item={bytes,owners:new Set()};map.set(key,item)}item.owners.add(category)}
    function addAttribute(a){const data=a?.data?.array??a?.array;if(!data)return;record(attributeOwners,data,data.byteLength??0);if(!attributes.has(data)){attributes.add(data);geometryBytes+=data.byteLength??0}}
-   function addTexture(t){if(!t?.isTexture)return;if(textures.has(t)){record(textureOwners,t,0);return}textures.add(t);
+   function addTexture(t){if(!t?.isTexture)return;if(textures.has(t)){record(textureOwners,t,0);if(category==='characters'){const item=avatarTextures.get(t);if(item)item.parts.add(avatarPart)}return}textures.add(t);
     const images=Array.isArray(t.image)?t.image:[t.image];
     let bytes=0,known=true;
     for(const im of images){const w=im?.width??im?.videoWidth,h=im?.height??im?.videoHeight;if(!(w>0&&h>0)){known=false;continue}maxTextureSide=Math.max(maxTextureSide,w,h);
@@ -231,12 +231,12 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
      if(im.data?.byteLength)bytes+=im.data.byteLength;else if(t.type===THREE.UnsignedByteType)bytes+=w*h*4;else {known=false;continue}
     }
     if(!known)unknownTextures++;
-    const estimate=bytes*(t.generateMipmaps?4/3:1);textureBytes+=estimate;record(textureOwners,t,estimate);
+    const estimate=bytes*(t.generateMipmaps?4/3:1);textureBytes+=estimate;record(textureOwners,t,estimate);if(category==='characters')avatarTextures.set(t,{bytes:estimate,parts:new Set([avatarPart]),canvas:t.image?.tagName==='CANVAS',source:t.source});
    }
    const actorRoots=new Set(allActors().map(([,a])=>a.group));
-   const actorCount=allActors().filter(([,a])=>a.snapshot().ready).length,detail=new Map();
+   const actorCount=allActors().filter(([,a])=>a.snapshot().ready).length;
    scene.traverse(o=>{
-    category='other';for(let n=o;n&&n!==scene;n=n.parent){if(actorRoots.has(n)){category='characters';break}if(resourceOwners.has(n)){category=resourceOwners.get(n);break}}
+    category='other';avatarPart='other';for(let n=o;n&&n!==scene;n=n.parent){if(avatarPart==='other'&&n.userData?.beAvatarResource)avatarPart=n.userData.beAvatarResource;if(actorRoots.has(n)){category='characters';break}if(resourceOwners.has(n)){category=resourceOwners.get(n);break}}
     const g=o.geometry;if(g){if(!geometries.has(g)){geometries.add(g);const bytes=morphTextureBytes(g,renderer.capabilities.maxTextureSize,renderer.capabilities.isWebGL2);if(bytes){morphBytes+=bytes;morphGeometries++;record(morphOwners,g,bytes)}}else if(morphOwners.has(g))record(morphOwners,g,0);addAttribute(g.index);for(const a of Object.values(g.attributes??{}))addAttribute(a);for(const list of Object.values(g.morphAttributes??{}))for(const a of list)addAttribute(a)}
     if(o.isInstancedMesh){addAttribute(o.instanceMatrix);addAttribute(o.instanceColor)}
     addTexture(o.skeleton?.boneTexture);
@@ -244,7 +244,8 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    });
    category='environment';addTexture(scene.background);addTexture(scene.environment);
    for(const [map,suffix] of [[attributeOwners,'GeometryMiB'],[textureOwners,'TextureMiB'],[morphOwners,'PotentialMorphTextureMiB']])for(const {bytes,owners} of map.values()){const key=(owners.size===1?[...owners][0]:'shared')+suffix;usage[key]=(usage[key]??0)+bytes/1048576}
-   return {...usage,actorCount,sceneTextures:textures.size,sceneMaterials:materials.size,geometryMiB:geometryBytes/1048576,estimatedTextureMiB:textureBytes/1048576,potentialMorphTextureMiB:morphBytes/1048576,potentialMorphStagingMiB:morphBytes/1048576,morphGeometries,unknownTextures,maxTextureSide};
+   let avatarCanvasBytes=0;const avatarSources=new Set();for(const item of avatarTextures.values()){const part=item.parts.size===1?[...item.parts][0]:'shared';const key='avatar_'+part+'_textureMiB';usage[key]=(usage[key]??0)+item.bytes/1048576;if(item.canvas)avatarCanvasBytes+=item.bytes;if(item.source)avatarSources.add(item.source)}
+   return {...usage,actorCount,avatarCanvasTextureMiB:avatarCanvasBytes/1048576,avatarTextureObjects:avatarTextures.size,avatarTextureSources:avatarSources.size,sceneTextures:textures.size,sceneMaterials:materials.size,geometryMiB:geometryBytes/1048576,estimatedTextureMiB:textureBytes/1048576,potentialMorphTextureMiB:morphBytes/1048576,potentialMorphStagingMiB:morphBytes/1048576,morphGeometries,unknownTextures,maxTextureSide};
   }
   loop=createFrameLoop(render,()=>dirty||active?profile.activeFps:profile.idleFps);
   function resize(){

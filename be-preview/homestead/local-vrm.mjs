@@ -127,7 +127,7 @@ export async function loadLocalMochi(file,{diagnosticMode=''}={}){
   // Pose bounds change during playback; keep this one small character visible.
   scene.traverse(n=>{if(n.isSkinnedMesh)n.frustumCulled=false});
   const hip=bones.get('hips'),hipRest=hip.position.clone();
-  const group=new T.Group();group.add(scene);
+  const group=new T.Group();group.add(scene);scene.userData.beAvatarResource='body';
   // Source model is already metre-scaled. Do not stretch the body to the original avatar height.
   const height=1.063,radius=.24;
   const r=new T.Quaternion(),a=new T.Quaternion(),b=new T.Quaternion();
@@ -145,7 +145,7 @@ export async function loadLocalMochi(file,{diagnosticMode=''}={}){
   function showHair(visible){for(const asset of hairs.values())asset.setVisible(visible)}
   async function wearHair(file,style='platinum'){
    if(released)throw Error("请先加载麻薯");
-   const id=++hairRequest;const candidate=await fitLocalHair(file,group,bones.get("head"),style);
+   const id=++hairRequest;const existing=new Set(group.children);const head=bones.get('head'),headChildren=new Set(head.children);const candidate=await fitLocalHair(file,group,head,style);for(const n of group.children)if(!existing.has(n))n.userData.beAvatarResource='hair';for(const n of head.children)if(!headChildren.has(n))n.userData.beAvatarResource='hair';
    if(released||id!==hairRequest){candidate.dispose();return false}
    hairs.get(style)?.dispose();hairs.set(style,candidate);candidate.setColor(hairColor);updateHairParts(style,candidate);candidate.setVisible(!outfit?.hideHair);return true;
   }
@@ -154,14 +154,14 @@ export async function loadLocalMochi(file,{diagnosticMode=''}={}){
   function setHairParts(value){hairParts=value;for(const [style,asset] of hairs)updateHairParts(style,asset)}
   const mufflers=new Map();let mufflerLook={},mufflerKind='base';
   function setMufflerLook(value,kind='base'){mufflerLook=value;mufflerKind=kind;for(const [k,asset] of mufflers){asset.setLook(value);asset.setVisible(Boolean(value.mochiMuffler)&&k===kind)}}
-  async function wearMuffler(file,kind){if(released)return false;const asset=await fitLocalMuffler(file,group,bones.get('upperChest')||bones.get('chest'),kind);if(released){asset.dispose();return false}mufflers.get(kind)?.dispose();mufflers.set(kind,asset);setMufflerLook(mufflerLook,mufflerKind);return true}
+  async function wearMuffler(file,kind){if(released)return false;const existing=new Set(group.children),chest=bones.get('upperChest')||bones.get('chest'),chestChildren=new Set(chest.children);const asset=await fitLocalMuffler(file,group,chest,kind);for(const n of group.children)if(!existing.has(n))n.userData.beAvatarResource='muffler';for(const n of chest.children)if(!chestChildren.has(n))n.userData.beAvatarResource='muffler';if(released){asset.dispose();return false}mufflers.get(kind)?.dispose();mufflers.set(kind,asset);setMufflerLook(mufflerLook,mufflerKind);return true}
   function removeMufflers(){for(const asset of mufflers.values())asset.dispose();mufflers.clear()}
   function customizeAppearance(value){
    scene.traverse(n=>{if(!n.isMesh)return;for(const m of [].concat(n.material??[])){
     if(/_SKIN/.test(m.name)||/Onepiece_00_CLOTH/.test(m.name)&&(!value.mochiClothColor||value.mochiClothColor.toLowerCase()==='#ffffff'))m.color.set(value.mochiSkin);
     else if(/EyeIris/.test(m.name))m.color.set(value.mochiFace?.left?.style!=='original'&&value.mochiFace?.left?.style||value.mochiFace?.right?.style!=='original'&&value.mochiFace?.right?.style?'#ffffff':value.mochiIris);
     else if(/_CLOTH/.test(m.name))m.color.set(value.mochiClothColor);
-   }});if(policy.face&&policy.morph)faceController.apply(value.mochiFace);else if(policy.face){/* Keep custom face textures but avoid eye morph edits on stripped geometry. */faceController.apply(value.mochiFace)}
+   }});if(policy.face)faceController.apply(value.mochiFace);
   }
   async function wear(file){
    if(released)throw Error('请先载入麻薯');
@@ -169,7 +169,7 @@ export async function loadLocalMochi(file,{diagnosticMode=''}={}){
    if(fitting)throw Error('衣服正在加载，请稍候');
    const id=++outfitRequest;fitting=true;
    try{
-    const candidate=await fitLocalPig(file,group);
+    const existing=new Set(group.children);const candidate=await fitLocalPig(file,group);for(const n of group.children)if(!existing.has(n))n.userData.beAvatarResource='clothes';
     if(released||id!==outfitRequest){candidate.dispose();return false}
     outfit=candidate;outfit.hideHair=true;showHair(false);return true;
    }finally{fitting=false}
@@ -177,7 +177,7 @@ export async function loadLocalMochi(file,{diagnosticMode=''}={}){
   async function wearSailor(file,parts={},color='white'){
    if(released||fitting)throw Error("服装正在加载或角色已卸载");
    undress();const id=++outfitRequest;fitting=true;
-   try{const candidate=await fitLocalSailor(file,group);if(released||id!==outfitRequest){candidate.dispose();return false}try{candidate.setParts(parts);candidate.setColor(color)}catch(e){candidate.dispose();throw e}outfit=candidate;showHair(true);return true}finally{fitting=false}
+   try{const existing=new Set(group.children);const candidate=await fitLocalSailor(file,group);for(const n of group.children)if(!existing.has(n))n.userData.beAvatarResource='clothes';if(released||id!==outfitRequest){candidate.dispose();return false}try{candidate.setParts(parts);candidate.setColor(color)}catch(e){candidate.dispose();throw e}outfit=candidate;showHair(true);return true}finally{fitting=false}
   }
   function setSailorParts(parts){outfit?.setParts?.(parts)}
   function setSailorColor(color){outfit?.setColor?.(color)}
