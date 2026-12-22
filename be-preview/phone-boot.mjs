@@ -34,7 +34,7 @@ import * as roleLife from './role-life.mjs?v=3';
 
 
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=9';
-import * as memorySummary from './memory-summary.mjs?v=9';
+import * as memorySummary from './memory-summary.mjs?v=10';
 import {initializationMessages} from './cognitive-initialization.mjs?v=8';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=110';
 import {mountCognitiveHub} from './cognitive-hub.mjs?v=84';
