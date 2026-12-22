@@ -61,6 +61,8 @@ export function createFurnitureView(scene,changed){
   const light=new THREE.PointLight('#ffd89d',0,4,2);light.visible=false;scene.add(light);lightPool.push(light);
  }
  const materialVariant=new THREE.Color();
+ // Local transforms of fixed furniture nodes never change between placement edits.
+ function freezeLocal(node){node.updateMatrix();node.matrixAutoUpdate=false;return node}
  function cached(id){
   if(packages.has(id))return packages.get(id);
   const record={asset:null,error:null,last:now()};
@@ -170,6 +172,10 @@ export function createFurnitureView(scene,changed){
      anchor.add(sprite);model.flames.push(sprite);
     }
    }
+   // Door/drawer transforms remain animated; blanket geometry and curtain uniforms
+   // are independent of the fixed nodes' local matrices.
+   const movingParts=new Set(model.doors.map(({part})=>part));
+   normalized.traverse(part=>{if(!movingParts.has(part)&&!part.isSkinnedMesh&&!part.isBone)freezeLocal(part)});
    model.ready=true;appearance(model,true);blanketAppearance(model);if(isGhost)previewAppearance(model);changed();
   });
   pose(model);return model;
@@ -177,9 +183,11 @@ export function createFurnitureView(scene,changed){
  function pose(model,house=model.house,local=model.local){
   const {spec}=model;
   const [x,z]=worldPoint(house,local.x,local.z);
-  model.root.position.set(x,house.y+local.y+(spec.placement==='rug'?.008:0),z);
-  model.root.rotation.y=poseAngle(house)+local.angle;
-  model.root.updateMatrixWorld(true);
+  const y=house.y+local.y+(spec.placement==='rug'?.008:0),angle=poseAngle(house)+local.angle;
+  const anchor=model.root;
+  if(anchor.matrixAutoUpdate===false&&anchor.position.x===x&&anchor.position.y===y&&anchor.position.z===z&&anchor.rotation.y===angle)return;
+  anchor.position.set(x,y,z);anchor.rotation.y=angle;
+  freezeLocal(anchor);anchor.updateMatrixWorld(true);
  }
  function appearance(model,immediate=false){
   const {row,doors,curtains}=model;
@@ -270,8 +278,10 @@ export function createFurnitureView(scene,changed){
     }
    }
    const enabled=model.row.interaction.on;
+   const emitsLight=['lamp','fire','flame'].includes(model.spec.switch);
+   if(!emitsLight&&!model.flames.length)continue;
    const distance=Math.hypot(position.x-model.root.position.x,position.z-model.root.position.z);
-   if(enabled&&distance<17&&['lamp','fire','flame'].includes(model.spec.switch)){
+   if(enabled&&distance<17&&emitsLight){
     const {height,depth,switch:kind}=model.spec,{x,y,z}=model.root.position;
     const [dx,dz]=rotateXZ(0,kind==='fire'?depth*.41:model.spec.placement==='wall'?depth*.6:0,model.root.rotation.y);
     const altitude=model.spec.placement==='ceiling'?-.08:height*(kind==='fire'?.29:.87);
