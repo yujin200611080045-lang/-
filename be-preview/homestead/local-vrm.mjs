@@ -147,7 +147,7 @@ export async function loadLocalMochi(file){
    if(released||id!==hairRequest){candidate.dispose();return false}
    hairs.get(style)?.dispose();hairs.set(style,candidate);candidate.setColor(hairColor);updateHairParts(style,candidate);candidate.setVisible(!outfit?.hideHair);return true;
   }
-  function removeHair(){hairRequest++;for(const asset of hairs.values())asset.dispose();hairs.clear()}
+  function removeHair(style){hairRequest++;if(style!==undefined){hairs.get(style)?.dispose();hairs.delete(style);return}for(const asset of hairs.values())asset.dispose();hairs.clear()}
   function tintHair(color){hairColor=color;for(const asset of hairs.values())asset.setColor(color)}
   function setHairParts(value){hairParts=value;for(const [style,asset] of hairs)updateHairParts(style,asset)}
   const mufflers=new Map();let mufflerLook={},mufflerKind='base';
@@ -226,6 +226,6 @@ export async function loadLocalMochi(file){
    const blink=facePreview==='blink'?1:Math.max(naturalBlink,.40*reactionWeight);faceController.morph({blink,speaking:facePreview==='talk'||options.gesture==='聊天'});
   }
   tick(0,false);
-  return {group,height,radius,speed:actorWalkSpeed,tick,rig:motionRig,prop(name,t,weight=1){return propPose(motionRig,group,name,t,weight)},gesture(name,t,weight=1){motionRig.gesture(name,t,weight)},arms(name,t){return activityArms(group,[['rightUpperArm','rightLowerArm','rightHand'],['leftUpperArm','leftLowerArm','leftHand']].map(row=>row.map(k=>bones.get(k))),name,t)},seat(weight=1,ground=false){return seatedRig(group,seatRig,poseRest,weight,ground)},wear,wearSailor,setSailorParts,setSailorColor,wearMuffler,setMufflerLook,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,setFacePreview(value){facePreview=value},setPairReaction(value){reaction=Math.max(0,Math.min(1,value||0))},dispose(){if(released)return;released=true;faceController.dispose();removeHair();removeMufflers();undress();release();group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
+  return {group,height,radius,speed:actorWalkSpeed,tick,rig:motionRig,prop(name,t,weight=1){return propPose(motionRig,group,name,t,weight)},gesture(name,t,weight=1){motionRig.gesture(name,t,weight)},arms(name,t){return activityArms(group,[['rightUpperArm','rightLowerArm','rightHand'],['leftUpperArm','leftLowerArm','leftHand']].map(row=>row.map(k=>bones.get(k))),name,t)},seat(weight=1,ground=false){return seatedRig(group,seatRig,poseRest,weight,ground)},wear,wearSailor,setSailorParts,setSailorColor,wearMuffler,setMufflerLook,removeMufflers,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,setFacePreview(value){facePreview=value},setPairReaction(value){reaction=Math.max(0,Math.min(1,value||0))},dispose(){if(released)return;released=true;faceController.dispose();removeHair();removeMufflers();undress();release();group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
  }catch(e){release();throw e}
 }
