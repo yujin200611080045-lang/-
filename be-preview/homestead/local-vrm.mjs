@@ -16,8 +16,8 @@ import {createMotionRig,expressionFor,ease} from './motion-rig.mjs?v=10';
 import {propPose} from './hand-props.mjs';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
-import {fitLocalMuffler} from './local-muffler.mjs?v=3';
-import {fitLocalHair} from './local-hair.mjs?v=10';
+import {fitLocalMuffler} from './local-muffler.mjs?v=4';
+import {fitLocalHair} from './local-hair.mjs?v=11';
 import {fitLocalPig} from './local-outfit.mjs?v=2';
 import {fitLocalSailor} from './local-sailor.mjs?v=4';
 
@@ -152,17 +152,17 @@ export async function loadLocalMochi(file,{diagnosticMode=''}={}){
   let idleTime=0,shiftAt=15+Math.random()*15,gestureAt=45+Math.random()*45,idleAction=null,lastIdle='';
   let released=false,outfit=null,fitting=false,outfitRequest=0;
   let hairRequest=0,hairColor="#ffffff",hairParts={};const hairs=new Map();
-  function updateHairParts(style,asset){asset.setParts(Object.fromEntries(Object.entries(hairParts).map(([part,choice])=>[part,{...choice,enabled:choice.enabled!==false&&(!choice.style||choice.style===style)}])))}
+  function updateHairParts(style,asset){return asset.setParts(Object.fromEntries(Object.entries(hairParts).map(([part,choice])=>[part,{...choice,enabled:choice.enabled!==false&&(!choice.style||choice.style===style)}])))}
   function showHair(visible){for(const asset of hairs.values())asset.setVisible(visible)}
   async function wearHair(file,style='platinum'){
    if(released)throw Error("请先加载麻薯");
    const id=++hairRequest;const existing=new Set(group.children);const head=bones.get('head'),headChildren=new Set(head.children);const candidate=await fitLocalHair(file,group,head,style);for(const n of group.children)if(!existing.has(n))n.userData.beAvatarResource='hair';for(const n of head.children)if(!headChildren.has(n))n.userData.beAvatarResource='hair';
    if(released||id!==hairRequest){candidate.dispose();return false}
-   hairs.get(style)?.dispose();hairs.set(style,candidate);candidate.setColor(hairColor);updateHairParts(style,candidate);candidate.setVisible(!outfit?.hideHair);return true;
+   hairs.get(style)?.dispose();hairs.set(style,candidate);candidate.setColor(hairColor);try{await updateHairParts(style,candidate)}catch(e){if(hairs.get(style)===candidate)hairs.delete(style);candidate.dispose();throw e}if(released||id!==hairRequest){if(hairs.get(style)===candidate){hairs.delete(style);candidate.dispose()}return false}candidate.setVisible(!outfit?.hideHair);return true;
   }
   function removeHair(style){hairRequest++;if(style!==undefined){hairs.get(style)?.dispose();hairs.delete(style);return}for(const asset of hairs.values())asset.dispose();hairs.clear()}
   function tintHair(color){hairColor=color;for(const asset of hairs.values())asset.setColor(color)}
-  function setHairParts(value){hairParts=value;for(const [style,asset] of hairs)updateHairParts(style,asset)}
+  function setHairParts(value){hairParts=value;return Promise.all([...hairs].map(([style,asset])=>updateHairParts(style,asset)))}
   const mufflers=new Map();let mufflerLook={},mufflerKind='base';
   function setMufflerLook(value,kind='base'){mufflerLook=value;mufflerKind=kind;for(const [k,asset] of mufflers){asset.setLook(value);asset.setVisible(Boolean(value.mochiMuffler)&&k===kind)}}
   async function wearMuffler(file,kind){if(released)return false;const existing=new Set(group.children),chest=bones.get('upperChest')||bones.get('chest'),chestChildren=new Set(chest.children);const asset=await fitLocalMuffler(file,group,chest,kind);for(const n of group.children)if(!existing.has(n))n.userData.beAvatarResource='muffler';for(const n of chest.children)if(!chestChildren.has(n))n.userData.beAvatarResource='muffler';if(released){asset.dispose();return false}mufflers.get(kind)?.dispose();mufflers.set(kind,asset);setMufflerLook(mufflerLook,mufflerKind);return true}

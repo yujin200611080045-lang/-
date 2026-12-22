@@ -5,7 +5,7 @@ import * as T from './park-vendor/three.module.js';
 import {fetchMufflerTestResource} from './homestead/muffler-test-resource.mjs?v=2';
 import {fetchUsagiTestResource} from './homestead/usagi-test-resource.mjs?v=1';
 import {normalizeLook} from './avatar-look.mjs?v=8';
-import {loadLocalMochi} from './homestead/local-vrm.mjs?v=48';
+import {loadLocalMochi} from './homestead/local-vrm.mjs?v=49';
 import {rememberMochi,restoreMochi,restorePig,restoreSailor,rememberSailor,restoreUsagi,rememberUsagi} from './homestead/mochi-device.mjs?v=7';
 
 const get=id=>document.getElementById(id),preview=get('preview');
@@ -57,7 +57,7 @@ function sync(){
  get('back').disabled=Boolean(pending);
  get('add').disabled=disabled;get('remove').disabled=disabled||!draft;
  get('add').textContent=draft?'更换草稿':'从相册添加草稿';
- if(model){model.customizeAppearance(look);model.setHairParts(Object.fromEntries(['Front','Middle','Back'].map(k=>[k.toLowerCase(),{enabled:look['mochiHair'+k]!=='none',style:look['mochiHair'+k],color:look['mochi'+k+'Color'],palette:look['mochi'+k+'Palette']}])));}
+ if(model){model.customizeAppearance(look);model.setHairParts(Object.fromEntries(['Front','Middle','Back'].map(k=>[k.toLowerCase(),{enabled:look['mochiHair'+k]!=='none',style:look['mochiHair'+k],color:look['mochi'+k+'Color'],palette:look['mochi'+k+'Palette']}]))).catch(e=>{if(!closed)get('skinStatus').textContent='发型配色加载失败：'+e.message});}
 }
 async function applyOutfit(){
  if(!model||pigLoading)return;

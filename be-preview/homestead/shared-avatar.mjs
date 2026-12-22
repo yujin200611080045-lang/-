@@ -30,7 +30,8 @@ export function createSharedAvatar(local,baseFile,changed,{loadOutfits=installed
    }}
    if(closed||id!==latest)return false;
    markHome('avatar-face-begin');local.customizeAppearance(look);markHome('avatar-face-end');
-   local.setHairParts(Object.fromEntries(['Front','Middle','Back'].map(k=>[k.toLowerCase(),{enabled:look['mochiHair'+k]!=='none',style:look['mochiHair'+k],color:look['mochi'+k+'Color'],palette:look['mochi'+k+'Palette']}])));
+   await local.setHairParts(Object.fromEntries(['Front','Middle','Back'].map(k=>[k.toLowerCase(),{enabled:look['mochiHair'+k]!=='none',style:look['mochiHair'+k],color:look['mochi'+k+'Color'],palette:look['mochi'+k+'Palette']}])));
+   if(closed||id!==latest)return false;
    if(worn==='sailor'){local.setSailorParts(look.mochiSailorParts);local.setSailorColor(look.mochiSailorColor)}
    const wantedHair=new Set(['Front','Middle','Back'].map(k=>look['mochiHair'+k]).filter(s=>s!=='none'));
    for(const style of loaded)if(!wantedHair.has(style)){local.removeHair(style);loaded.delete(style)}
