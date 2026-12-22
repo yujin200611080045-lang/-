@@ -1,5 +1,6 @@
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
-import {markHome} from './startup-diagnostics.mjs?v=1';
+import {markHome} from './startup-diagnostics.mjs?v=3';
+import {disposeModelTemplate} from './model-template-disposal.mjs?v=1';
 import {fixtureLight,rankLights,lampSettings,lampColor} from './light-budget.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
@@ -8,18 +9,6 @@ import {localPoint,poseAngle,rotateXZ,worldPoint} from './build-transform.mjs?v=
 import {resolvedPlacement} from './furniture-state.mjs?v=33';
 
 const loader=new GLTFLoader(),now=()=>performance.now();
-function disposeTemplates(scene){
- const geometry=new Set(),materials=new Set(),textures=new Set();
- scene.traverse(mesh=>{
-  if(!mesh.isMesh)return;
-  geometry.add(mesh.geometry);
-  for(const material of [].concat(mesh.material)){
-   materials.add(material);
-   for(const value of Object.values(material))if(value?.isTexture)textures.add(value);
-  }
- });
- for(const value of [...geometry,...materials,...textures])value.dispose();
-}
 function pattern(kind){
  const size=64,data=new Uint8Array(size*size*4);
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -76,7 +65,7 @@ export function createFurnitureView(scene,changed){
   if(packages.has(id))return packages.get(id);
   const record={asset:null,error:null,last:now()};
   pendingLoads++;markHome('furniture-model-request',{pending:pendingLoads,cached:packages.size});record.promise=modelDecodeQueue.run(()=>loader.loadAsync(modelUrl(id)),{cancelled:()=>disposed}).then(gltf=>{
-   if(disposed){disposeTemplates(gltf.scene);return null}
+   if(disposed){disposeModelTemplate(gltf.scene);return null}
    markHome('furniture-model-loaded',{pending:pendingLoads-1,cached:packages.size});
    record.asset=gltf.scene;
    return record.asset;
@@ -312,7 +301,7 @@ export function createFurnitureView(scene,changed){
    const used=new Set([...objects.values()].map(model=>model.row.modelId));if(ghost)used.add(ghost.row.modelId);
    for(const [id,record] of packages)if(record.asset){
     if(used.has(id)){record.last=now();continue}
-    if(now()-record.last>30000){disposeTemplates(record.asset);record.asset=null;packages.delete(id)}
+    if(now()-record.last>30000){disposeModelTemplate(record.asset);record.asset=null;packages.delete(id)}
    }
   }
   return dirty;
@@ -350,9 +339,9 @@ export function createFurnitureView(scene,changed){
    disposed=true;
    for(const model of objects.values())destroy(model);
    destroy(ghost);
-   for(const record of packages.values())if(record.asset){disposeTemplates(record.asset);record.asset=null}
+   for(const record of packages.values())if(record.asset){disposeModelTemplate(record.asset);record.asset=null}
    objects.clear();packages.clear();ghost=null;lastModels=null;lastBuildings=null;furniture={items:[]};buildings=[];
-   flameMap?.dispose();flameMap=null;for(const map of patterns.values())map.dispose();patterns.clear();
+   if(flameMap){flameMap.dispose();const canvas=flameMap.image;if(canvas){canvas.width=canvas.height=1}flameMap=null;}for(const map of patterns.values())map.dispose();patterns.clear();
    for(const light of lightPool)light.removeFromParent();root.removeFromParent();ghostRoot.removeFromParent();
   },
  };

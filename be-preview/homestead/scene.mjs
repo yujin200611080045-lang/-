@@ -42,7 +42,7 @@ import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=8';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {createFurnitureView} from './furniture-view.mjs?v=21';
+import {createFurnitureView} from './furniture-view.mjs?v=22';
 import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=33';
 import {createAnimals} from './animals-view.mjs?v=7';
 import {createOutdoorView} from './outdoor-view.mjs?v=9';
