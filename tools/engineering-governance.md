@@ -63,8 +63,8 @@ flowchart TD
 6. [ ] be-preview/cognitive-online-portrayal.test.mjs
 7. [ ] API fields use native mobile-safe text input and mask the token without invoking password suggestions when supported
 8. [ ] production boot never invokes personal cleanup; historical research requires opt-in
-9. [ ] automatic reflection discovers all enabled role branches and saves out-of-order results without overwriting
-10. [ ] same-role stale result is discarded while a different role still commits
+9. [x] automatic reflection discovers all enabled role branches and saves out-of-order results without overwriting
+10. [x] same-role stale result is discarded while a different role still commits
 11. [ ] role chooser prioritizes active spaces and opens selected role without switching chat identity
 12. [ ] meal scene uses character-specific living conditions and world, not a fixed table template
 13. [ ] couple shares are searchable cognitive materials with scoped ownership, timestamp and no image inference
@@ -91,8 +91,8 @@ flowchart TD
 34. [x] local saves remain immediate; repeated snapshots coalesce and identical saved data does not upload twice
 35. [x] automatic reflection timer cancels on background and resumes without replaying missed ticks
 36. [x] scoped normal chat defers only its usage log snapshots
-37. [ ] real private chat pipeline switches to B, sends, and completes B before A without mixing model, history, or cognition
-38. [ ] failed A save does not roll back successful B reply, memory, or current chat status
+37. [x] real private chat pipeline switches to B, sends, and completes B before A without mixing model, history, or cognition
+38. [x] failed A save does not roll back successful B reply, memory, or current chat status
 39. [ ] saving an edited role with history uses same identity and preserves chat, memory and cognition
 40. [ ] preferences evolve, role isolation and cognition state are not replaced
 
@@ -107,3 +107,6 @@ flowchart TD
 
 - 阶段02第二批已通过 CI 51122139868：676/711 通过，35 失败，无新增失败。项目34–36恢复。
 - 阶段02第三批：并行聊天测试补齐新手机操作及翻译接口；并行反思测试补齐记忆归档计划、状态校验及现行保存接口。独立测试场景明确无长期记忆待归档；保留原并发、隔离、回滚和过期结果断言。待 CI 验证，不代表正式缺陷已修复。
+
+- 阶段02第三批 CI 51122673814：680/711 通过、31 失败，无新增失败；项目9、10、37、38恢复。
+- 第四批第一步：表达规则测试对齐当前独立心声/认知/操作协议；共同回忆测试使用当前有证据的引用记录，并增加旧ID及无影响证据不建立共同回忆链接的负向检查。未修改正式提示词或记忆算法。待 CI。N2迁移与旧生活用语仍待单独核实。

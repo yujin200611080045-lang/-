@@ -44,7 +44,8 @@ test('both formal N2 layouts apply one expression rule, preserve identity, actua
   assert.ok(system.includes(base[0].content));
   assert.match(system,/最终聊天正文格式/);
   assert.match(system,/专属人设与语言要求优先/);
-  assert.match(system,/心声仍独立完整输出/);
+  assert.match(system,/心声遵循正式聊天的心声规则/);
+  assert.match(system,/心声、认知数据及手机操作字段仍遵循各自的输出协议/);
  }
  assert.deepEqual(finalizeReplyLayout(base,{}),base);
 });
