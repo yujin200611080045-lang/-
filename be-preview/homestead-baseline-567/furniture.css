@@ -1,0 +1,68 @@
+#shell .beIsland .beFurnish{
+ position:absolute;z-index:8;inset:0;display:flex;flex-direction:column;justify-content:flex-end;
+ gap:5px;padding:calc(var(--be-safe-top,0px) + 78px) 10px max(14px,calc(var(--be-safe-bottom,0px) + 8px));
+ font:13px/1.35 system-ui,-apple-system,sans-serif;color:#344735;pointer-events:none;
+}
+#shell .beIsland .beFurnish[hidden],#shell .beIsland .beFurnish [hidden]{display:none}
+#shell .beIsland .beFurnish :is(.beFurnishTools,.beFurnishDrawer,.beFurnishDraft,.beFurnishStatus){
+ pointer-events:auto;background:#f5f2e4ed;border:1px solid #fffc;border-radius:15px;
+ box-shadow:0 4px 24px #2d432824;
+}
+#shell .beIsland .beFurnishTools{
+ position:absolute;top:max(54px,calc(var(--be-safe-top,0px) + 48px));left:10px;right:10px;
+ padding:6px 8px;max-width:520px;margin-inline:auto;
+}
+#shell .beIsland .beFurnishRow{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+#shell .beIsland .beFurnishRow + .beFurnishRow{margin-top:4px}
+#shell .beIsland .beFurnishTools strong{margin-inline:4px auto;font-size:14px}
+#shell .beIsland .beFurnish :is(button,input,select){box-sizing:border-box;font:inherit;color:#314d3b;margin:0}
+#shell .beIsland .beFurnish button{
+ width:auto;min-height:31px;padding:4px 8px;border:1px solid #687d623d;border-radius:8px;background:#fbf9ec;
+}
+#shell .beIsland .beFurnish button[data-furnish-action="confirm"],#shell .beIsland .beFurnish button[aria-pressed="true"]{
+ background:#dce8cc;border-color:#91a97e;color:#294635;
+}
+#shell .beIsland .beFurnish button:disabled{opacity:.45}
+#shell .beIsland .beFurnish :is(select,input:not([type="checkbox"],[type="range"],[type="color"])){
+ width:auto;max-width:100%;min-height:31px;border:1px solid #a3ad95;border-radius:7px;background:#fffbee;padding:3px 5px;
+}
+#shell .beIsland .beFurnish label{
+ display:inline-flex;align-items:center;gap:4px;padding:0;margin:0;min-height:25px;color:#45624a;
+}
+#shell .beIsland .beFurnish input:is([type="range"],[type="checkbox"]){accent-color:#6c895f;touch-action:auto}
+#shell .beIsland .beFurnish input[type="range"]{width:clamp(84px,30vw,148px)}
+#shell .beIsland .beFurnish input[type="checkbox"]{width:.94rem;height:.94rem}
+#shell .beIsland .beFurnish input[type="color"]{width:29px;height:24px;padding:1px;border-radius:5px;border:1px solid #758c72}
+#shell .beIsland .beFurnishDraft{display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;padding:7px 8px;max-height:26vh;overflow:auto}
+#shell .beIsland .beFurnishDraft strong{margin-inline:0 3px}
+#shell .beIsland .beFurnishMaterials{flex-basis:100%}
+#shell .beIsland .beFurnishMaterials label{margin:2px 5px}
+#shell .beIsland .beFurnish summary{padding:6px 8px;cursor:pointer;color:#446048}
+#shell .beIsland .beFurnishStatus{padding:5px 9px;margin:0;min-height:0}
+#shell .beIsland .beFurnishStatus:empty{display:none}
+#shell .beIsland .beFurnishInvalid .beFurnishStatus{color:#963d2f;background:#f8e9d9}
+#shell .beIsland .beFurnishCatalog{padding:0 6px 7px}
+#shell .beIsland .beFurnishFilter input{flex:1;min-width:95px}
+#shell .beIsland .beFurnishCards{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));align-items:start;
+ max-height:min(34vh,285px);overflow:auto;overscroll-behavior:contain;gap:5px;margin-top:6px;
+}
+#shell .beIsland .beFurnishCard,#shell .beIsland .beFurnishPreset{
+ min-width:0;background:#fff9;border:1px solid #83966d38;border-radius:10px;overflow:hidden;
+}
+#shell .beIsland .beFurnishCard button{width:100%;border:0;border-radius:0;background:transparent;padding:4px;display:grid;place-items:center}
+#shell .beIsland .beFurnishCard img{width:100%;height:66px;object-fit:contain;background:#ebe9d7;border-radius:7px}
+#shell .beIsland .beFurnishCard span,#shell .beIsland .beFurnishPreset small{color:#577053;font-size:11px}
+#shell .beIsland .beFurnishCard dl{
+ margin:3px;display:grid;grid-template-columns:1fr auto;gap:2px;font-size:11px;
+}
+#shell .beIsland .beFurnishCard dd{margin:0}
+#shell .beIsland .beFurnishCard input{width:calc(100% - 8px);margin:3px 4px}
+#shell .beIsland .beFurnishPreset{padding:7px;display:grid;gap:6px}
+#shell .beIsland[data-build-mode="furniture"] .beHarvestHUD,
+#shell .beIsland[data-build-mode="furniture"] .beHouseActions,
+#shell .beIsland[data-build-mode="furniture"] .beHouseCamera{display:none}
+@media(min-width:700px){
+ #shell .beIsland .beFurnishDrawer,#shell .beIsland .beFurnishDraft,#shell .beIsland .beFurnishStatus{width:min(640px,100%);margin-inline:auto}
+ #shell .beIsland .beFurnishCards{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+}

@@ -1,0 +1,204 @@
+import {normalizeSkinMaterials} from './skin-material.mjs';
+import {createFaceController} from './face-texture.mjs?v=3';
+import {actorWalkSpeed,gaitAdvance,gaitStride} from './locomotion.mjs?v=3';
+import {seatedRig,activityArms} from './activity-pose.mjs';
+import {createMotionRig,expressionFor,ease} from './motion-rig.mjs?v=10';
+import {propPose} from './hand-props.mjs';
+import * as T from '../park-vendor/three.module.js';
+import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
+import {fitLocalMuffler} from './local-muffler.mjs?v=2';
+import {fitLocalHair} from './local-hair.mjs?v=9';
+import {fitLocalPig} from './local-outfit.mjs?v=1';
+import {fitLocalSailor} from './local-sailor.mjs?v=2';
+
+// Exact evaluated local model. Never fetch or bundle the author's model file.
+export const MOCHI_SHA256='47c1868bb9ed8e1dcea777433b601d78d084b03e8bd019a21d03ca018219753e';
+export function readLocalVrm(bytes){
+ const v=new DataView(bytes);
+ if(bytes.byteLength<20||v.getUint32(0,true)!==0x46546c67||v.getUint32(4,true)!==2||v.getUint32(8,true)!==bytes.byteLength||v.getUint32(16,true)!==0x4e4f534a)throw Error('需要完整的 VRM 1.0 文件');
+ const size=v.getUint32(12,true);if(size>bytes.byteLength-20)throw Error('VRM 文件损坏');
+ const json=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,size)));
+ const vrm=json.extensions?.VRMC_vrm;
+ if(vrm?.specVersion!=='1.0'||!vrm.humanoid?.humanBones)throw Error('需要 VRM 1.0 人形模型');
+ if([...json.buffers??[],...json.images??[]].some(x=>x.uri!==undefined))throw Error('仅支持内嵌贴图的本地 VRM，不加载外部资源');
+ return {json,vrm};
+}
+function disposeScene(scene,sharedTextures=false){
+ if(!scene)return;
+ scene.removeFromParent();
+ const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
+ scene.traverse(n=>{if(n.isMesh){geometries.add(n.geometry);for(const m of [].concat(n.material??[])){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}}if(n.isSkinnedMesh)skeletons.add(n.skeleton)});
+ for(const s of skeletons)s.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();if(!sharedTextures)for(const t of textures){t.dispose();t.source?.data?.close?.()}
+}
+let motionPromise;
+function getMotion(){return motionPromise??=fetch(new URL('./mochi-motion-v1.json?v=1',import.meta.url),{redirect:'error',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('动作文件加载失败');return r.json()}).catch(e=>{motionPromise=null;throw e})}
+async function decodeSource(file){
+ if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
+ // The file never enters FormData, save data, CacheStorage or a network request.
+ const bytes=await file.arrayBuffer();
+ const blobUrls=new Set(),manager=new T.LoadingManager();
+ manager.setURLModifier(url=>{
+  if(!url.startsWith('blob:'))throw Error('本地模型禁止请求外部资源');
+  blobUrls.add(url);return url;
+ });
+ let scene,parser,vrm,motion;
+ try{
+  ({vrm}=readLocalVrm(bytes));
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(hash!==MOCHI_SHA256)throw Error('文件与已验收的麻薯素体版本不一致；请使用原先的もちもち素体.vrm');
+  motion=await getMotion();
+  ({scene,parser}=await new GLTFLoader(manager).parseAsync(bytes,''));
+ }finally{
+  // Release the temporary input buffer and all observed decoder URLs. This is
+  // best-effort cleanup, not guaranteed secure deletion of browser memory.
+  new Uint8Array(bytes).fill(0);
+  for(const url of blobUrls)URL.revokeObjectURL(url);
+ }
+ return {scene,parser,vrm,motion};
+}
+const localSources=new WeakMap();
+async function acquireSource(file){
+ let entry=localSources.get(file);
+ if(!entry){entry={users:0,promise:decodeSource(file)};localSources.set(file,entry)}
+ entry.users++;
+ let source;
+ try{source=await entry.promise}catch(e){entry.users--;if(localSources.get(file)===entry)localSources.delete(file);throw e}
+ const clone=source.scene.clone(true),map=new Map(),materials=new Map(),geometry=new Map();
+ const from=[],to=[];source.scene.traverse(n=>from.push(n));clone.traverse(n=>to.push(n));
+ from.forEach((n,i)=>map.set(n,to[i]));
+ for(const n of from){const c=map.get(n);if(n.isMesh){
+   // Clothing masks mutate the body index. Each avatar therefore owns geometry
+   // and material state while immutable texture images and decoded source are shared.
+   if(!geometry.has(n.geometry))geometry.set(n.geometry,n.geometry.clone());c.geometry=geometry.get(n.geometry);
+   const own=m=>{if(!materials.has(m))materials.set(m,m.clone());return materials.get(m)};
+   c.material=Array.isArray(n.material)?n.material.map(own):own(n.material);
+   if(n.isSkinnedMesh){c.bind(new T.Skeleton(n.skeleton.bones.map(b=>map.get(b)),n.skeleton.boneInverses.map(m=>m.clone())),n.bindMatrix.clone())}
+  }}
+ let released=false;return {...source,scene:clone,parser:{getDependency:async(type,id)=>map.get(await source.parser.getDependency(type,id))},release(){if(released)return;released=true;disposeScene(clone,true);entry.users--;if(entry.users===0&&localSources.get(file)===entry){localSources.delete(file);disposeScene(source.scene)}}};
+}
+export async function loadLocalMochi(file){
+ if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
+ const {scene,parser,vrm,motion,release}=await acquireSource(file);
+ try{
+  normalizeSkinMaterials(scene);
+  const bones=new Map(),rest=new Map(),expr=new Map();
+  for(const [name,{node}] of Object.entries(vrm.humanoid.humanBones)){
+   const bone=await parser.getDependency('node',node);
+   if(!bone?.isBone)throw Error('缺少骨骼 '+name);
+   bones.set(name,bone);rest.set(name,bone.quaternion.clone());
+  }
+  for(const [name,expression] of Object.entries(vrm.expressions?.preset??{})){
+   const binds=[];
+   for(const bind of expression.morphTargetBinds??[]){
+    const node=await parser.getDependency('node',bind.node);
+    node.traverse(n=>{if(n.isMesh&&n.morphTargetInfluences&&bind.index<n.morphTargetInfluences.length)binds.push({mesh:n,index:bind.index,weight:bind.weight})});
+   }
+   expr.set(name,binds);
+  }
+  // Pose bounds change during playback; keep this one small character visible.
+  scene.traverse(n=>{if(n.isSkinnedMesh)n.frustumCulled=false});
+  const hip=bones.get('hips'),hipRest=hip.position.clone();
+  const group=new T.Group();group.add(scene);
+  // Source model is already metre-scaled. Do not stretch the body to the original avatar height.
+  const height=1.063,radius=.24;
+  const r=new T.Quaternion(),a=new T.Quaternion(),b=new T.Quaternion();
+  const zero=[0,0,0,1],p2=new T.Vector3();
+  let current='idle',target='idle',clock=0,oldClock=0,blend=1,mood={},moodTarget={},expressionTime=0,gestureClock=0;
+  function frames(name,t){const c=motion.clips[name],n=c.samples.length-1;const f=((t%c.duration+c.duration)%c.duration)/c.duration*n,i=Math.floor(f);return [c.samples[i],c.samples[i+1]??c.samples[n],f-i]}
+  function delta(pair,name,out){return out.fromArray(pair[0].rotations[name]??zero).slerp(r.fromArray(pair[1].rotations[name]??zero),pair[2])}
+  function translation(pair,out){return out.fromArray(pair[0].hipsLocalTranslationDelta).lerp(p2.fromArray(pair[1].hipsLocalTranslationDelta),pair[2])}
+  const old=new T.Vector3(),next=new T.Vector3();
+  const expressionWeight=(pair,name)=>T.MathUtils.lerp(pair[0].expressions[name]??0,pair[1].expressions[name]??0,pair[2]);
+  let idleTime=0,shiftAt=15+Math.random()*15,gestureAt=45+Math.random()*45,idleAction=null,lastIdle='';
+  let released=false,outfit=null,fitting=false,outfitRequest=0;
+  let hairRequest=0,hairColor="#ffffff",hairParts={};const hairs=new Map();
+  function updateHairParts(style,asset){asset.setParts(Object.fromEntries(Object.entries(hairParts).map(([part,choice])=>[part,{...choice,enabled:choice.enabled!==false&&(!choice.style||choice.style===style)}])))}
+  function showHair(visible){for(const asset of hairs.values())asset.setVisible(visible)}
+  async function wearHair(file,style='platinum'){
+   if(released)throw Error("请先加载麻薯");
+   const id=++hairRequest;const candidate=await fitLocalHair(file,group,bones.get("head"),style);
+   if(released||id!==hairRequest){candidate.dispose();return false}
+   hairs.get(style)?.dispose();hairs.set(style,candidate);candidate.setColor(hairColor);updateHairParts(style,candidate);candidate.setVisible(!outfit?.hideHair);return true;
+  }
+  function removeHair(){hairRequest++;for(const asset of hairs.values())asset.dispose();hairs.clear()}
+  function tintHair(color){hairColor=color;for(const asset of hairs.values())asset.setColor(color)}
+  function setHairParts(value){hairParts=value;for(const [style,asset] of hairs)updateHairParts(style,asset)}
+  const mufflers=new Map();let mufflerLook={},mufflerKind='base';
+  function setMufflerLook(value,kind='base'){mufflerLook=value;mufflerKind=kind;for(const [k,asset] of mufflers){asset.setLook(value);asset.setVisible(Boolean(value.mochiMuffler)&&k===kind)}}
+  async function wearMuffler(file,kind){if(released)return false;const asset=await fitLocalMuffler(file,group,bones.get('upperChest')||bones.get('chest'),kind);if(released){asset.dispose();return false}mufflers.get(kind)?.dispose();mufflers.set(kind,asset);setMufflerLook(mufflerLook,mufflerKind);return true}
+  function removeMufflers(){for(const asset of mufflers.values())asset.dispose();mufflers.clear()}
+  function customizeAppearance(value){
+   scene.traverse(n=>{if(!n.isMesh)return;for(const m of [].concat(n.material??[])){
+    if(/_SKIN/.test(m.name)||/Onepiece_00_CLOTH/.test(m.name)&&(!value.mochiClothColor||value.mochiClothColor.toLowerCase()==='#ffffff'))m.color.set(value.mochiSkin);
+    else if(/EyeIris/.test(m.name))m.color.set(value.mochiFace?.left?.style!=='original'&&value.mochiFace?.left?.style||value.mochiFace?.right?.style!=='original'&&value.mochiFace?.right?.style?'#ffffff':value.mochiIris);
+    else if(/_CLOTH/.test(m.name))m.color.set(value.mochiClothColor);
+   }});faceController.apply(value.mochiFace);
+  }
+  async function wear(file){
+   if(released)throw Error('请先载入麻薯');
+   if(outfit)return true;
+   if(fitting)throw Error('衣服正在加载，请稍候');
+   const id=++outfitRequest;fitting=true;
+   try{
+    const candidate=await fitLocalPig(file,group);
+    if(released||id!==outfitRequest){candidate.dispose();return false}
+    outfit=candidate;outfit.hideHair=true;showHair(false);return true;
+   }finally{fitting=false}
+  }
+  async function wearSailor(file,parts={},color='white'){
+   if(released||fitting)throw Error("服装正在加载或角色已卸载");
+   undress();const id=++outfitRequest;fitting=true;
+   try{const candidate=await fitLocalSailor(file,group);if(released||id!==outfitRequest){candidate.dispose();return false}try{candidate.setParts(parts);candidate.setColor(color)}catch(e){candidate.dispose();throw e}outfit=candidate;showHair(true);return true}finally{fitting=false}
+  }
+  function setSailorParts(parts){outfit?.setParts?.(parts)}
+  function setSailorColor(color){outfit?.setColor?.(color)}
+  function undress(){outfitRequest++;outfit?.dispose();outfit=null;showHair(true)}
+  const poseRest=new Map([...bones].map(([n,b])=>[b,rest.get(n)])),seatRig={hip,legs:[['leftUpperLeg','leftLowerLeg','leftFoot'],['rightUpperLeg','rightLowerLeg','rightFoot']].map(names=>names.map(n=>bones.get(n)))};
+  const motionRig=createMotionRig(group,bones,rest);
+  const faceController=createFaceController(scene);let facePreview='auto',reaction=0,reactionWeight=0,walkLook=0;
+  function tick(dt,moving,distance=0,options={}){
+   if(released)return;
+   for(const asset of hairs.values())asset.tick(dt,moving);mufflers.get(mufflerKind)?.tick(dt,moving);
+   const mode=moving?'walk':'idle';
+   if(mode!==target){current=target;oldClock=clock;target=mode;clock=moving?motion.clips.walk.duration*(options.gaitPhase??0):0;blend=0}
+   const running=options.running&&moving;
+   clock+=moving?gaitAdvance(dt,distance,motion.clips.walk.duration,running)/(options.gaitStrideScale??1):0;
+   if(current==='walk')oldClock+=dt;blend=Math.min(1,blend+dt/.25);
+   const A=frames(current,oldClock),B=frames(target,clock),mix=ease(blend);
+   for(const [name,bone] of bones)bone.quaternion.copy(rest.get(name)).multiply(delta(A,name,a).slerp(delta(B,name,b),mix));
+   hip.position.copy(hipRest).add(translation(A,old).lerp(translation(B,next),mix));
+   if(running){motionRig.rotate('spine',.1,0,0);motionRig.rotate('leftUpperArm',-.12,0,0);motionRig.rotate('rightUpperArm',-.12,0,0)}
+   gestureClock+=dt;
+   const free=!moving&&!options.activity&&!options.gesture&&!options.poseLocked;
+   if(!free){idleTime=0;idleAction=null;shiftAt=15+Math.random()*15;gestureAt=45+Math.random()*45}
+   else{
+    idleTime+=dt;
+    motionRig.rotate('spine',Math.sin(gestureClock*1.5)*.003,0,0);
+    if(!idleAction&&idleTime>=gestureAt){
+     const tired=expressionFor(options.state).relaxed>.4;
+     const choices=(tired?['打哈欠','揉眼睛','伸懒腰']:['伸懒腰','整理头发']).filter(n=>n!==lastIdle);
+     lastIdle=choices[Math.floor(Math.random()*choices.length)];
+     idleAction={name:lastIdle,t:0,duration:3.2};gestureAt=idleTime+45+Math.random()*45;
+    }else if(!idleAction&&idleTime>=shiftAt){idleAction={name:'shift',t:0,duration:3};shiftAt=idleTime+15+Math.random()*15}
+    if(idleAction){const s=idleAction;s.t+=dt;const w=ease(Math.min(s.t/.8,(s.duration-s.t)/.8));
+     if(s.name==='shift')motionRig.rotate('spine',0,0,.025*w);
+     else if(s.name==='整理头发')motionRig.localHand('right',-.22,.89,.12,w*.55);
+     else motionRig.gesture(s.name,s.t,w*.65);
+     if(s.t>=s.duration)idleAction=null;
+    }
+   }
+   if(options.ground&&!options.activity&&!options.gesture)motionRig.footContacts({moving,clock,ground:options.ground,weight:options.running?.30:.62,dt,gaitWeight:moving?mix:0,stride:moving?gaitStride(distance/Math.max(dt,.001),running)*(options.gaitStrideScale??1):0,cycle:clock/motion.clips.walk.duration,run:running});else motionRig.resetFeet();
+   const look=options.walkGaze&&moving?group.worldToLocal(options.walkGaze.clone()):null;const wanted=look?T.MathUtils.clamp(Math.atan2(look.x,look.z),-.34,.34):0;walkLook=T.MathUtils.lerp(walkLook,wanted,Math.min(1,dt*3));if(moving)motionRig.rotate('head',0,walkLook,0);
+   reactionWeight=T.MathUtils.lerp(reactionWeight,reaction,dt===0?1:Math.min(1,dt*5));
+   const blinkPhase=gestureClock%5.3;const naturalBlink=Math.max(0,1-Math.abs(blinkPhase-4.9)/.12);
+   expressionTime+=dt;
+   if(expressionTime>.18){expressionTime=0;moodTarget=expressionFor(options.state,options.activity??options.gesture??'')}
+   for(const key of Object.keys({...mood,...moodTarget}))mood[key]=T.MathUtils.lerp(mood[key]??0,moodTarget[key]??0,Math.min(1,dt*2.7));
+   faceController.clearMorph();for(const [name,binds] of expr)for(const x of binds)x.mesh.morphTargetInfluences[x.index]=0;
+   for(const [name,binds] of expr){const previewMap={happy:{happy:.86},laugh:{happy:.95,aa:.35},shy:{happy:.32,sad:.16},angry:{angry:.86},sad:{sad:.83},sleepy:{relaxed:.7,blink:.55},surprised:{surprised:.88,oh:.32},blank:{relaxed:.65},blink:{blink:1},talk:{aa:.5+.42*Math.sin(gestureClock*8)},neutral:{}};const natural=(name==='blink'?naturalBlink:T.MathUtils.lerp(expressionWeight(A,name),expressionWeight(B,name),mix))+(mood[name]??0)+(name==='aa'&&options.gesture==='聊天'?.08*(1+Math.sin(gestureClock*8)):0);const weight=T.MathUtils.clamp(facePreview==='auto'?natural:(previewMap[facePreview]?.[name]??0)+(name==='blink'&&facePreview!=='blink'?naturalBlink:0),0,1);const reacted=T.MathUtils.lerp(weight,name==='happy'?.82:name==='relaxed'?.48:name==='blink'?.40:weight,reactionWeight);for(const x of binds)x.mesh.morphTargetInfluences[x.index]+=reacted*x.weight}
+   const blink=facePreview==='blink'?1:Math.max(naturalBlink,.40*reactionWeight);faceController.morph({blink,speaking:facePreview==='talk'||options.gesture==='聊天'});
+  }
+  tick(0,false);
+  return {group,height,radius,speed:actorWalkSpeed,tick,rig:motionRig,prop(name,t,weight=1){return propPose(motionRig,group,name,t,weight)},gesture(name,t,weight=1){motionRig.gesture(name,t,weight)},arms(name,t){return activityArms(group,[['rightUpperArm','rightLowerArm','rightHand'],['leftUpperArm','leftLowerArm','leftHand']].map(row=>row.map(k=>bones.get(k))),name,t)},seat(weight=1,ground=false){return seatedRig(group,seatRig,poseRest,weight,ground)},wear,wearSailor,setSailorParts,setSailorColor,wearMuffler,setMufflerLook,undress,wearHair,removeHair,tintHair,setHairParts,customizeAppearance,setFacePreview(value){facePreview=value},setPairReaction(value){reaction=Math.max(0,Math.min(1,value||0))},dispose(){if(released)return;released=true;faceController.dispose();removeHair();removeMufflers();undress();release();group.removeFromParent();bones.clear();rest.clear();expr.clear();group.clear()},info:{boneCount:bones.size,expressionCount:expr.size,author:'うさぎごや月支店',name:vrm.meta?.name??'麻薯素体'}};
+ }catch(e){release();throw e}
+}
