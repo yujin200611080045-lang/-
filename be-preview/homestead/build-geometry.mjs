@@ -115,6 +115,9 @@ export function createBuildAssets(){
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
+ // Cache local transforms; explicitly refresh nodes whenever their pose changes.
+ function cacheLocal(node){node.updateMatrix();node.matrixAutoUpdate=false;return node}
+ cacheLocal(root);
  const roomMaps=description.levels.map(slot=>roomComponents(slot.level.cells,slot.walls));
  const windowMaterial=new THREE.MeshBasicMaterial({color:"#ffc98b",transparent:true,opacity:.68,depthWrite:false});
  const center=houseCenter(description),metric=description.metric;
@@ -172,6 +175,9 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   pivot.userData.progress=target;
   pivot.rotation.y=isDoor&&level.walls[edge]?.mode==='slide'?0:target;
   if(isDoor&&level.walls[edge]?.mode==='slide')pivot.position.x=span*Math.min(1,Math.abs(target)*2/Math.PI);
+  // The pivot remains live for opening animation; its children are fixed.
+  pivot.traverse(node=>{if(node!==pivot)cacheLocal(node)});
+  cacheLocal(anchor);
   openings.set(key,{anchor,pivot,target,kind:isDoor?'door':'window',wall:isDoor?level.walls[edge]:null,edge,levelIndex,side:wallSide(edge),floor:y,base:bottom,pane});
  }
 
@@ -359,7 +365,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   for(let i=0;i<items.length;i++)mesh.setMatrixAt(i,items[i]);
   mesh.castShadow=!ghost;mesh.receiveShadow=!ghost;
   mesh.computeBoundingSphere();
-  root.add(mesh);sections.push({stage,levelIndex,occluding,mesh,side});meshes.push(mesh);
+  root.add(cacheLocal(mesh));sections.push({stage,levelIndex,occluding,mesh,side});meshes.push(mesh);
  }
  let maxStage=4,view={floor:-1,roof:true,walls:true,cut:'full',near:null};
  function nearSide(side){
@@ -373,17 +379,21 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const wallVisible=!occluding||view.walls&&(!cut||view.cut!=='cut');
    const scale=cut&&view.cut==='half'?.5:1;
    mesh.visible=stage<=maxStage&&levelVisible&&roofVisible&&wallVisible;
-   mesh.scale.y=scale;mesh.position.y=description.levels[levelIndex].y*(1-scale);
+   const y=description.levels[levelIndex].y*(1-scale);
+   if(mesh.scale.y!==scale||mesh.position.y!==y){mesh.scale.y=scale;mesh.position.y=y;mesh.updateMatrix()}
   }
   for(const {anchor,levelIndex,side,floor,base} of openings.values()){
    const cut=levelIndex===view.floor&&nearSide(side);
    const scale=cut&&view.cut==='half'?.5:1;
    anchor.visible=maxStage>=3&&(view.floor<0||levelIndex<=view.floor)&&view.walls&&(!cut||view.cut!=='cut');
-   anchor.scale.y=scale;anchor.position.y=floor+(base-floor)*scale;
+   const y=floor+(base-floor)*scale;
+   if(anchor.scale.y!==scale||anchor.position.y!==y){anchor.scale.y=scale;anchor.position.y=y;anchor.updateMatrix()}
   }
  }
  function setPose(value){
-  root.position.set(value.x,value.y,value.z);root.rotation.y=poseAngle(value);
+  const angle=poseAngle(value);
+  if(root.position.x===value.x&&root.position.y===value.y&&root.position.z===value.z&&root.rotation.y===angle)return;
+  root.position.set(value.x,value.y,value.z);root.rotation.y=angle;root.updateMatrix();
  }
  function setOpeningStates(building){
   for(const [key,opening] of openings){

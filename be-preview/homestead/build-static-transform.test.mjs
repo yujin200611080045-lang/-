@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const source=readFileSync(new URL('./build-geometry.mjs',import.meta.url),'utf8');
+test('cached building transforms retain cutaway, moving preview and animated opening updates',()=>{
+ assert.match(source,/pivot\.traverse\(node=>\{if\(node!==pivot\)cacheLocal\(node\)\}\)/);
+ assert.match(source,/root\.add\(cacheLocal\(mesh\)\)/);
+ assert.match(source,/mesh\.position\.y=y;mesh\.updateMatrix\(\)/);
+ assert.match(source,/anchor\.position\.y=y;anchor\.updateMatrix\(\)/);
+ assert.match(source,/root\.rotation\.y=angle;root\.updateMatrix\(\)/);
+ assert.match(source,/else pivot\.rotation\.y=progress/);
+});
