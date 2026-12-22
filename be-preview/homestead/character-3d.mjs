@@ -1,6 +1,6 @@
 import {bedMotion} from './bed-motion.mjs';
 import {gaitAdvance} from './locomotion.mjs?v=3';
-import {createSharedAvatar} from './shared-avatar.mjs?v=11';
+import {createSharedAvatar} from './shared-avatar.mjs?v=12';
 import {seatedRig,activityArms,createActivityProp} from './activity-pose.mjs?v=4';
 import {createHandProp,propKind} from './hand-props.mjs';
 import {ease} from './motion-rig.mjs?v=10';

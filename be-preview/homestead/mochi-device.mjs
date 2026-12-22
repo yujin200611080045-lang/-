@@ -47,6 +47,11 @@ function restore(slot,filename,type='model/gltf-binary'){
   finally{new Uint8Array(bytes).fill(0)}
  });
 }
+// getKey avoids reading, cloning or decrypting the encrypted payload.
+function exists(slot){return serialize(async()=>Boolean(await access('readonly',store=>store.getKey(slot))))}
+export const hasPig=()=>exists('pig');
+export const hasSailor=()=>exists('candy-sailor');
+export const hasFaceTexture=id=>/^face:[a-f0-9]{64}$/.test(id)?exists(id):Promise.resolve(false);
 function forget(slot){
  return serialize(()=>access('readwrite',store=>store.delete(slot)));
 }
