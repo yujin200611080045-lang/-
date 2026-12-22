@@ -27,7 +27,7 @@ import {walkingContact} from './walk-contact.mjs?v=5';
 import {resourceSummary} from './diagnostic-suite.mjs?v=1';
 import {createNatureVegetation} from './nature.mjs?v=6';
 import {createVegetation} from './vegetation.mjs?v=16';
-import {createWildlife} from './wildlife.mjs?v=8';
+import {createWildlife} from './wildlife.mjs?v=9';
 import {createAmbience} from './ambience.mjs?v=3';
 import {createWater} from './water.mjs?v=13';
 import {createWaterside} from './waterside.mjs?v=2';
@@ -43,8 +43,8 @@ import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=
 
 import {createFurnitureView} from './furniture-view.mjs?v=21';
 import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=33';
-import {createAnimals} from './animals-view.mjs?v=6';
-import {createOutdoorView} from './outdoor-view.mjs?v=8';
+import {createAnimals} from './animals-view.mjs?v=7';
+import {createOutdoorView} from './outdoor-view.mjs?v=9';
 import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=9';
 import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=12';
 
