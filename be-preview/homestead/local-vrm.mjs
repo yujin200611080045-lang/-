@@ -1,3 +1,5 @@
+import {markHome} from './startup-diagnostics.mjs?v=2';
+import {avatarDiagnostic,stripDiagnosticMorphs} from './avatar-diagnostic-policy.mjs?v=1';
 import {verifyMochiFile} from './verified-model-file.mjs?v=1';
 import {createSourcePool} from './source-pool.mjs?v=1';
 import {avatarGeometryPolicy} from './avatar-geometry-policy.mjs?v=1';
@@ -98,10 +100,15 @@ async function acquireSource(file){
  }catch(e){// Dispose only allocations we actually own; unprocessed clone meshes may still alias the source.
   clone?.removeFromParent();try{for(const g of geometry.values())g.dispose();for(const m of materials.values())m.dispose();for(const skeleton of skeletons)skeleton.dispose()}finally{lease.release()}throw e}
 }
-export async function loadLocalMochi(file){
+export async function loadLocalMochi(file,{diagnosticMode=''}={}){
  if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
- const {scene,parser,vrm,motion,release}=await acquireSource(file);
+ const {scene,parser,vrm,motion,release:releaseSource}=await acquireSource(file);
+ const policy=avatarDiagnostic(diagnosticMode);let stripped=null;
+ // Restore original geometry references before releasing the source lease.
+ const originalGeometries=new Map();
+ const release=()=>{if(stripped){for(const [n,g] of originalGeometries)n.geometry=g;stripped.dispose();originalGeometries.clear();stripped=null}releaseSource()};
  try{
+  if(!policy.morph){scene.traverse(n=>{if(n.geometry)originalGeometries.set(n,n.geometry)});stripped=stripDiagnosticMorphs(scene);markHome('avatar-morph-stripped',{geometries:stripped.count})}
   normalizeSkinMaterials(scene);
   const bones=new Map(),rest=new Map(),expr=new Map();
   for(const [name,{node}] of Object.entries(vrm.humanoid.humanBones)){
@@ -154,7 +161,7 @@ export async function loadLocalMochi(file){
     if(/_SKIN/.test(m.name)||/Onepiece_00_CLOTH/.test(m.name)&&(!value.mochiClothColor||value.mochiClothColor.toLowerCase()==='#ffffff'))m.color.set(value.mochiSkin);
     else if(/EyeIris/.test(m.name))m.color.set(value.mochiFace?.left?.style!=='original'&&value.mochiFace?.left?.style||value.mochiFace?.right?.style!=='original'&&value.mochiFace?.right?.style?'#ffffff':value.mochiIris);
     else if(/_CLOTH/.test(m.name))m.color.set(value.mochiClothColor);
-   }});faceController.apply(value.mochiFace);
+   }});if(policy.face&&policy.morph)faceController.apply(value.mochiFace);else if(policy.face){/* Keep custom face textures but avoid eye morph edits on stripped geometry. */faceController.apply(value.mochiFace)}
   }
   async function wear(file){
    if(released)throw Error('请先载入麻薯');

@@ -1,6 +1,6 @@
 import {bedMotion} from './bed-motion.mjs';
 import {gaitAdvance} from './locomotion.mjs?v=3';
-import {createSharedAvatar} from './shared-avatar.mjs?v=8';
+import {createSharedAvatar} from './shared-avatar.mjs?v=9';
 import {seatedRig,activityArms,createActivityProp} from './activity-pose.mjs?v=4';
 import {createHandProp,propKind} from './hand-props.mjs';
 import {ease} from './motion-rig.mjs?v=10';
@@ -9,10 +9,10 @@ import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '.
 import {characterPath} from './character-path.mjs?v=5';
 import {safeActorPose} from './avatar-navigation.mjs?v=4';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {loadLocalMochi} from './local-vrm.mjs?v=43';
+import {loadLocalMochi} from './local-vrm.mjs?v=44';
 const originalDimensions={height:1.70,radius:.24};
 const seatedPoint=(spot,mochi)=>{const front=mochi?Math.min(.25,Math.max(0,(spot.depth??.5)*.31)):0;return {x:spot.x+Math.sin(spot.facing)*front,z:spot.z+Math.cos(spot.facing)*front}};
-export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,player=false}={}){
+export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,player=false,diagnosticMode=''}={}){
  const group=new T.Group();group.visible=false;group.rotation.order='YXZ';scene.add(group);
  let local,shared,action=null,actionResult=null,afterExit=null,rig,rigRest=new Map(),request=0,mode='mochi';
  let paceFactor=1;
@@ -162,9 +162,9 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
  async function useLocal(file,position,{deferLook=false}={}){
   if(disposed)return null;
   const id=++request;
-  const loaded=await loadLocalMochi(file);
+  const loaded=await loadLocalMochi(file,{diagnosticMode});
   if(disposed||id!==request){loaded.dispose();return null}
-  stopActivity(true);shared?.dispose();local?.dispose();local=loaded;shared=createSharedAvatar(local,file,changed);mode='mochi';loadError='';group.add(local.group);if(model)model.visible=false;
+  stopActivity(true);shared?.dispose();local?.dispose();local=loaded;shared=createSharedAvatar(local,file,changed,{diagnosticMode});mode='mochi';loadError='';group.add(local.group);if(model)model.visible=false;
   route=[];if(!at||!walkingContact(world,at.x,at.z,at.feet,dimensions())){at=null;place(position)}
   if(!deferLook){const applied=await shared.apply(look);if(disposed||id!==request)return null;if(!applied)throw Error('角色装扮尚未同步')}changed();return local.info;
  }

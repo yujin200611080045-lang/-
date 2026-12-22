@@ -15,7 +15,8 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=99';
+import {mountIsland} from './scene.mjs?v=100';
+import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=7';
 import {attachOutdoor} from './outdoor-ui.mjs?v=15';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=36';
@@ -33,6 +34,7 @@ import {attachBuildingInteractions} from './build-interactions.mjs?v=14';
 let sessionMochiFile=null;
 
 export async function startHomestead(stage,{home,save,signal,restart=()=>location.reload(),identity=null,entryPoint=null,returnToAtlas=()=>{},diagnosticMode=''}){
+ const avatarTest=avatarDiagnostic(diagnosticMode);
  const diagnostic=Boolean(diagnosticMode),journal=diagnostic?{getItem:key=>localStorage.getItem(key),setItem:()=>{}}:localStorage;
  if(!diagnostic)try{localStorage.removeItem('be-home-startup-v1')}catch{}
  markHome('app-start');
@@ -364,7 +366,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    markHome('avatar-model-load');const info=await world.characterLocal(file);markHome('avatar-model-done',{ok:!!info});
    if(signal.aborted||!info)return;
    sessionMochiFile=file;localSelected=true;
-   markHome('avatar-prepared-start');void installPreparedResources(file).then(ok=>markHome('avatar-prepared-done',{ok:!!ok}),()=>markHome('avatar-prepared-error'));
+   if(avatarTest.clothes){markHome('avatar-prepared-start');void installPreparedResources(file).then(ok=>markHome('avatar-prepared-done',{ok:!!ok}),()=>markHome('avatar-prepared-error'))}
    characterLook=normalizeLook(currentIdentity()?.look??island.characterLook,currentIdentity()?.kind);
    markHome('avatar-look');await world.characterLook(characterLook);markHome('avatar-look-done');
    if(signal.aborted)return;
@@ -377,7 +379,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   markHome('mount-scene',{buildings:island.buildings.length,blueprints:island.blueprints.length,furniture:island.furniture.items.length});
   world=mountIsland(stage,island,signal,showStatus,{playerControl:true,deferFirstFrame:true,diagnosticMode,onManualMove:()=>party?.interrupt()});
   markHome('mount-scene-done');
-  if(identity&&diagnosticMode!=='no-life')party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>localSelected,asset:()=>sessionMochiFile,mode:()=> 'mochi',signal,offer:(...args)=>hud?.offer(...args),
+  if(identity&&diagnosticMode!=='no-life'&&!avatarTest.single)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>localSelected,asset:()=>sessionMochiFile,mode:()=> 'mochi',signal,offer:(...args)=>hud?.offer(...args),
    freePhoto:()=>stage.classList.contains('bePhotoTravel'),onExpired:expireVisits,canRun:()=>!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!document.getElementById('beWardrobeOverlay')&&(!stage.classList.contains('beIslandPhotoMode')||stage.classList.contains('bePhotoTravel'))});
   hud=installHomeHUD({stage,identity,primary:()=>primaryKey,world:()=>world,party:()=>party,roster:()=>readHousehold(island.household).members,notice:m=>announce(stage,m),closePanels:()=>{closeTerrain();harvest?.clear();furniture?.close();interactions?.close();outdoor?.close();roleActions.hidden=true},viewMode:()=>viewMode,chooseView,settings,reset,decorate,pace:runButton,openAtlas:()=>{world.stopWalking();world.setPaused(true);showIslandAtlas(stage,{state:island,world:world.world,current:currentPose(),storageKey:primaryKey,signal,initial:'detail',onExit:()=>world.setPaused(false),onSeaExit:returnToAtlas,onTravel:p=>{party?.interrupt();if(!world.travelPoint(p))return false;persistPose(true);return true},onEnter:()=>true})},photoBar,signal,
    invite:updateResidence,asset:()=>sessionMochiFile,look:()=>characterLook});
@@ -451,7 +453,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
     }
    }catch(e){console.warn('生活调度',e.message)}finally{lifeBusy=false}
   }
-  const lifeTimer=diagnosticMode==='no-life'?0:setInterval(tickLife,1000);signal.addEventListener('abort',()=>clearInterval(lifeTimer),{once:true});
+  const lifeTimer=diagnosticMode==='no-life'||avatarTest.single?0:setInterval(tickLife,1000);signal.addEventListener('abort',()=>clearInterval(lifeTimer),{once:true});
   building=createBuildingApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,
    openOutdoor:(category,kind)=>outdoor.open(category,kind),openFurniture:()=>furniture.open()});
   decorate.onclick=()=>{

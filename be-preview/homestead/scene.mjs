@@ -13,7 +13,7 @@ import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=3';
 import {safeActorPose,readActorPose,cameraArm,peerBlocksStep} from './avatar-navigation.mjs?v=4';
-import {createCharacter3D} from './character-3d.mjs?v=122';
+import {createCharacter3D} from './character-3d.mjs?v=123';
 import {createPairAnimator} from './pair-animation.mjs?v=15';
 import {applyPairPose,patReaction} from './pair-pose.mjs?v=14';
 import {pairSpec} from './pair-catalog.mjs?v=5';
@@ -184,7 +184,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
  let primaryKey='primary';
  const allActors=()=>[[primaryKey,character],...guests.entries()];
  const blocked=(key,x,z,feet,from=null)=>allActors().some(([k,a])=>{if(k===key)return false;const p=a.snapshot();if(!p.ready)return false;const q=p.activity?.phase==='active'&&p.activity?.spot?.mode!=='stand'?p.activity.spot:p.at;return q&&peerBlocksStep(q,{x,z,feet},pair.clearance(key,k),from)});
- markHome('character-create');const character=createCharacter3D(scene,world,()=>{dirty=true;resume()},{player:true,peerBlocked:(x,z,feet,from)=>blocked(primaryKey,x,z,feet,from)});
+ markHome('character-create');const character=createCharacter3D(scene,world,()=>{dirty=true;resume()},{player:true,diagnosticMode:options.diagnosticMode,peerBlocked:(x,z,feet,from)=>blocked(primaryKey,x,z,feet,from)});
  resources.push(()=>{endTrial();character.dispose();for(const actor of guests.values())actor.dispose();guests.clear();guestRequests.clear()});
  const playerBinding={snapshot:character.snapshot,dimensions:character.dimensions,drive:character.drive,endDrive:character.endDrive,begin:()=>{character.stopActivity(true);if(pair.includes(primaryKey))pair.cancel();options.onManualMove?.()}};if(options.playerControl)walk.bindActor(playerBinding);
  const actorFor=key=>key===primaryKey?character:guests.get(key);
@@ -234,6 +234,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     const estimate=bytes*(t.generateMipmaps?4/3:1);textureBytes+=estimate;record(textureOwners,t,estimate);
    }
    const actorRoots=new Set(allActors().map(([,a])=>a.group));
+   const actorCount=allActors().filter(([,a])=>a.snapshot().ready).length,detail=new Map();
    scene.traverse(o=>{
     category='other';for(let n=o;n&&n!==scene;n=n.parent){if(actorRoots.has(n)){category='characters';break}if(resourceOwners.has(n)){category=resourceOwners.get(n);break}}
     const g=o.geometry;if(g){if(!geometries.has(g)){geometries.add(g);const bytes=morphTextureBytes(g,renderer.capabilities.maxTextureSize,renderer.capabilities.isWebGL2);if(bytes){morphBytes+=bytes;morphGeometries++;record(morphOwners,g,bytes)}}else if(morphOwners.has(g))record(morphOwners,g,0);addAttribute(g.index);for(const a of Object.values(g.attributes??{}))addAttribute(a);for(const list of Object.values(g.morphAttributes??{}))for(const a of list)addAttribute(a)}
@@ -243,7 +244,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    });
    category='environment';addTexture(scene.background);addTexture(scene.environment);
    for(const [map,suffix] of [[attributeOwners,'GeometryMiB'],[textureOwners,'TextureMiB'],[morphOwners,'PotentialMorphTextureMiB']])for(const {bytes,owners} of map.values()){const key=(owners.size===1?[...owners][0]:'shared')+suffix;usage[key]=(usage[key]??0)+bytes/1048576}
-   return {...usage,sceneTextures:textures.size,sceneMaterials:materials.size,geometryMiB:geometryBytes/1048576,estimatedTextureMiB:textureBytes/1048576,potentialMorphTextureMiB:morphBytes/1048576,potentialMorphStagingMiB:morphBytes/1048576,morphGeometries,unknownTextures,maxTextureSide};
+   return {...usage,actorCount,sceneTextures:textures.size,sceneMaterials:materials.size,geometryMiB:geometryBytes/1048576,estimatedTextureMiB:textureBytes/1048576,potentialMorphTextureMiB:morphBytes/1048576,potentialMorphStagingMiB:morphBytes/1048576,morphGeometries,unknownTextures,maxTextureSide};
   }
   loop=createFrameLoop(render,()=>dirty||active?profile.activeFps:profile.idleFps);
   function resize(){
@@ -325,7 +326,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     if(traceSample)markHome('frame-submit',{frame:traceFrame,width:canvas.width,height:canvas.height});
     measure("renderSubmit",()=>renderer.render(scene,camera.camera));
     if(traceSample){traceLast=now;markHome('frame-done',{frame:traceFrame,ms:performance.now()-traceStart,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,programs:renderer.info.programs?.length??0})}
-    if(traceSample&&now-traceResourcesAt>=10000){traceResourcesAt=now;try{markHome('resource-estimate',traceResourceBytes())}catch{markHome('resource-estimate-error')}}
+    if(traceSample&&now-traceResourcesAt>=(options.diagnosticMode?.startsWith('avatar-')?3000:10000)){traceResourcesAt=now;try{markHome('resource-estimate',traceResourceBytes())}catch{markHome('resource-estimate-error')}}
     traceFrame++;
     profiler?.record("cpuFrame",performance.now()-cpuStart);
     profiler?.endGPU();
@@ -505,7 +506,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    async addResident(key,look,file,position,mode='mochi'){
     if(disposed||key===primaryKey||guests.has(key)||guestRequests.has(key))return false;
     const token={};guestRequests.set(key,token);const pos=usablePosition(key,position);if(!pos){guestRequests.delete(key);return false}
-    const actor=createCharacter3D(scene,world,()=>{dirty=true},{peerBlocked:(x,z,feet,from)=>blocked(key,x,z,feet,from)});
+    const actor=createCharacter3D(scene,world,()=>{dirty=true},{diagnosticMode:options.diagnosticMode,peerBlocked:(x,z,feet,from)=>blocked(key,x,z,feet,from)});
     guests.set(key,actor);await actor.setLook(look);try{
      if(mode==='original'){actor.useOriginal(pos);actor.enable(true,pos)}else{if(!file)throw Error('本机人物素体尚未准备好');await actor.useLocal(file,pos,{deferLook:true});if(disposed||guestRequests.get(key)!==token)return false;if(!await actor.setLook(look,{strict:true}))throw Error('角色服装未同步');if(disposed||guestRequests.get(key)!==token)return false;actor.enable(true,pos)}
      return true;
