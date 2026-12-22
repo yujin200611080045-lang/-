@@ -1,3 +1,4 @@
+import {islandCameraLimits} from './island-view-scale.mjs';
 import {localPoint} from './island-orientation.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
 import {clamp,exploreRadius,overviewSpan} from './terrain.mjs?v=6';
@@ -12,7 +13,8 @@ const shortAngle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 
 export function createCamera(canvas,terrain,reduced,signal,allowSingle,onTwist){
  const span=terrain.overviewSpan??overviewSpan,radiusLimit=terrain.exploreRadius??exploreRadius;
- const camera=new THREE.PerspectiveCamera(fov,1,.32,terrain.experimental?1500:1100);
+ const limits=islandCameraLimits(terrain);
+ const camera=new THREE.PerspectiveCamera(fov,1,.32,limits.far);
  const pose={x:0,z:0,radius:165,angle:startAngle,elevation:defaultElevation,focusY:null};
  const goal={...pose};
  const pointers=new Map();
@@ -55,7 +57,7 @@ export function createCamera(canvas,terrain,reduced,signal,allowSingle,onTwist){
   pose.angle+=angle*t;
   pose.elevation=damp(pose.elevation,goal.elevation,t);
   const focus=clamp((105-pose.radius)/75);
-  const natural=1.5+clamp(terrain.sample(pose.x,pose.z).y,-1,terrain.experimental?60:14)*focus;
+  const natural=1.5+clamp(terrain.sample(pose.x,pose.z).y,-1,limits.maxFocusHeight)*focus;
   const target=goal.focusY??natural;
   const difference=target-(pose.focusY??natural);
   pose.focusY=(pose.focusY??natural)+difference*t;

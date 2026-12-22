@@ -1,3 +1,4 @@
+import {atlasZoomLimit,atlasScaleMeters} from './island-view-scale.mjs';
 import {createOriginalTerrain} from './original-terrain.mjs?v=3';
 import {createTerrain} from './terrain.mjs?v=6';
 import {createWorld} from './world.mjs?v=14';
@@ -32,7 +33,7 @@ export function atlasTransform(width,height,zoom=1,center={x:0,z:0},span=133){
 }
 export function atlasScreen(p,v){return [v.width/2+(p.x-v.center.x)*v.scale,v.height/2+(p.z-v.center.z)*v.scale]}
 export function atlasHit(x,y,v){return {x:v.center.x+(x-v.width/2)/v.scale,z:v.center.z+(y-v.height/2)/v.scale}}
-export function zoomAtlas(v,zoom,x,y){const p=atlasHit(x,y,v),next=atlasTransform(v.width,v.height,clamp(zoom,1,12),v.center,v.span);return {...next,center:{x:p.x-(x-next.width/2)/next.scale,z:p.z-(y-next.height/2)/next.scale}}}
+export function zoomAtlas(v,zoom,x,y){const p=atlasHit(x,y,v),next=atlasTransform(v.width,v.height,clamp(zoom,1,atlasZoomLimit(v.span)),v.center,v.span);return {...next,center:{x:p.x-(x-next.width/2)/next.scale,z:p.z-(y-next.height/2)/next.scale}}}
 function bound(v){const a=v.span+v.width*.28/v.scale,b=v.span+v.height*.28/v.scale;v.center={x:clamp(v.center.x,-a,a),z:clamp(v.center.z,-b,b)};return v}
 function readFavorites(key){try{const raw=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(raw)?raw.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z)&&typeof p.name==='string').slice(0,60):[]}catch{return []}}
 export function showIslandAtlas(stage,{state,world=null,current=null,signal,initial='sea',onExit,onSeaExit,onTravel,onEnter,storageKey='primary'}){
@@ -76,7 +77,7 @@ export function showIslandAtlas(stage,{state,world=null,current=null,signal,init
   function refreshFavorites(){favPanel.replaceChildren(make('strong','','收藏地点'));if(!favorites.length)favPanel.append(make('small','','选好落点后可收藏'));for(const [i,p] of favorites.entries()){const row=make('div','beAtlasFavoriteRow');row.append(btn(p.name,()=>{v=bound(atlasTransform(v.width,v.height,Math.max(5,v.zoom),{x:p.x,z:p.z},detail.span));select(p);favPanel.hidden=true}),btn('×',()=>{favorites.splice(i,1);saveFavorites();refreshFavorites();schedule()},'beAtlasRound'));favPanel.append(row)}}
   function toggleFavorites(){favPanel.hidden=!favPanel.hidden;if(!favPanel.hidden)refreshFavorites()}
   function addFavorite(){if(!landing)return;const n=prompt('收藏地点名称','我的地点 '+(favorites.length+1));if(!n?.trim())return;favorites.push({x:landing.x,z:landing.z,name:n.trim().slice(0,40)});favorites=favorites.slice(-60);saveFavorites();status.textContent='已收藏 · '+n.trim();schedule()}
-  function update(){confirm.disabled=!landing;favorite.hidden=!landing;zoomIn.disabled=v.zoom>=12;zoomOut.disabled=v.zoom<=1;schedule()}
+  function update(){confirm.disabled=!landing;favorite.hidden=!landing;zoomIn.disabled=v.zoom>=atlasZoomLimit(v.span);zoomOut.disabled=v.zoom<=1;schedule()}
   function select(p){selected=p;landing=atlasLanding(world.terrain,world,p);status.textContent=landing?(Math.hypot(landing.x-p.x,landing.z-p.z)>.15?'已调整到旁边安全落点':'落点已选定 · 可拖动调整'):'这里不适合降落 · 请选择平坦陆地';update()}
   function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint()})}
   function resize(){
@@ -91,13 +92,13 @@ export function showIslandAtlas(stage,{state,world=null,current=null,signal,init
    function pin(p,color,small=false){const [a,b]=atlasScreen(p,v);ctx.save();ctx.translate(a,b);ctx.fillStyle=color;ctx.strokeStyle='#faffef';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,small?4:9,0,Math.PI*2);ctx.fill();ctx.stroke();if(!small){ctx.beginPath();ctx.moveTo(0,15);ctx.lineTo(-5,6);ctx.lineTo(5,6);ctx.closePath();ctx.fill();ctx.fillStyle='#faffef';ctx.beginPath();ctx.arc(0,0,2.2,0,Math.PI*2);ctx.fill()}ctx.restore()}
    if(current)pin(current,'#2c678e',true);for(const p of favorites)pin(p,'#d6a55c',true);
    if(selected){pin(landing??selected,landing?'#305f4c':'#b36b5c')}
-   const meters=v.zoom>5?5:v.zoom>2?10:25;scaleLabel.textContent=meters+' m';scaleLabel.style.width=meters*v.scale+'px';
+   const meters=atlasScaleMeters(v.span,v.zoom);scaleLabel.textContent=meters+' m';scaleLabel.style.width=meters*v.scale+'px';
   }
   function pos(e){return localPoint(canvas,e.clientX,e.clientY)}
   function startGesture(){const list=[...points.values()];if(list.length<2)return;const [a,b]=list;gesture={distance:Math.max(8,Math.hypot(a[0]-b[0],a[1]-b[1])),zoom:v.zoom,anchor:atlasHit((a[0]+b[0])/2,(a[1]+b[1])/2,v)};moved=true;markerDrag=false}
   canvas.addEventListener('pointerdown',e=>{if(!v||e.button>0)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);const p=pos(e);points.set(e.pointerId,p);if(points.size===1){moved=false;startPoint=p;gesture=null;const a=selected?atlasScreen(landing??selected,v):null;markerDrag=!!a&&Math.hypot(p[0]-a[0],p[1]-a[1])<23}else startGesture()});
   canvas.addEventListener('pointermove',e=>{if(!points.has(e.pointerId)||!v)return;e.preventDefault();const old=points.get(e.pointerId),p=pos(e);points.set(e.pointerId,p);
-   if(points.size>=2){if(!gesture)startGesture();const [a,b]=[...points.values()],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2],z=clamp(gesture.zoom*Math.hypot(a[0]-b[0],a[1]-b[1])/gesture.distance,1,12);const next=atlasTransform(v.width,v.height,z,v.center,v.span);next.center={x:gesture.anchor.x-(mid[0]-next.width/2)/next.scale,z:gesture.anchor.z-(mid[1]-next.height/2)/next.scale};v=bound(next);update();return}
+   if(points.size>=2){if(!gesture)startGesture();const [a,b]=[...points.values()],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2],z=clamp(gesture.zoom*Math.hypot(a[0]-b[0],a[1]-b[1])/gesture.distance,1,atlasZoomLimit(v.span));const next=atlasTransform(v.width,v.height,z,v.center,v.span);next.center={x:gesture.anchor.x-(mid[0]-next.width/2)/next.scale,z:gesture.anchor.z-(mid[1]-next.height/2)/next.scale};v=bound(next);update();return}
    const dx=p[0]-old[0],dy=p[1]-old[1];if(startPoint&&Math.hypot(p[0]-startPoint[0],p[1]-startPoint[1])>4)moved=true;if(!moved)return;if(markerDrag){select(atlasHit(...p,v));return}v=bound({...v,center:{x:v.center.x-dx/v.scale,z:v.center.z-dy/v.scale}});schedule()
   });
   function end(e,cancel=false){if(!points.has(e.pointerId))return;const p=pos(e);points.delete(e.pointerId);if(!cancel&&!points.size&&!moved)select(atlasHit(...p,v));if(!points.size){gesture=null;markerDrag=false}else{gesture=null;moved=true;markerDrag=false}}

@@ -21,7 +21,7 @@ import {renderPhotoDepth} from './photo-depth.mjs?v=2';
 import {applyPhotoPose} from './photo-poses.mjs?v=14';
 import {createFrameLoop} from './frame-loop.mjs?v=2';
 import * as THREE from '../park-vendor/three.module.js';
-import {createCamera} from './camera.mjs?v=13';
+import {createCamera} from './camera.mjs?v=14';
 import {createEnvironment} from './environment.mjs?v=14';
 import {terrainGeometry,pondDistance,channelAt,overviewSpan} from './terrain.mjs?v=11';
 import {walkingContact} from './walk-contact.mjs?v=5';
