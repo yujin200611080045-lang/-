@@ -1,4 +1,5 @@
 import {markHome} from './startup-diagnostics.mjs?v=3';
+import {createLiveSample} from './live-performance-sample.mjs?v=1';
 import {showIslandAtlas} from './island-atlas.mjs?v=2';
 import {poseChanged} from './power-policy.mjs?v=1';
 import {actionLabel} from './pair-catalog.mjs?v=5';
@@ -15,7 +16,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=107';
+import {mountIsland} from './scene.mjs?v=108';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=7';
 import {attachOutdoor} from './outdoor-ui.mjs?v=15';
@@ -184,6 +185,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   if(saving)return;
   closeTerrain();harvest?.clear();furniture?.close();interactions?.close();
   formStatus.textContent='';
+  liveSample.finish('settings');
   dialog.showModal();
   world?.stopWalking();
   world?.setPaused(true);
@@ -205,6 +207,15 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   canvas.focus({preventScroll:true});
  }
  view.onclick=()=>chooseView(viewMode==='overview'?'first':viewMode==='first'&&localSelected?'third':'overview');
+ const performancePanel=document.createElement('details');performancePanel.innerHTML='<summary>帧率诊断</summary><p>保持当前画质，采样15秒。启动后正常行走和转动镜头。</p><button type="button" data-sample-start>开始性能采样</button><button type="button" data-sample-copy>复制最近性能报告</button><textarea data-sample-report readonly hidden rows="5" aria-label="性能报告"></textarea><p data-sample-status role="status"></p>';
+ formStatus.before(performancePanel);
+ const sampleStatus=performancePanel.querySelector('[data-sample-status]'),sampleArea=performancePanel.querySelector('[data-sample-report]');
+ const liveSample=createLiveSample({getWorld:()=>world,store:localStorage,notify:message=>{sampleStatus.textContent=message;if(!signal.aborted)announce(stage,message)}});
+ let sampleStartPending=false;
+ performancePanel.querySelector('[data-sample-start]').onclick=()=>{if(!world||saving||liveSample.running)return;sampleStartPending=true;dialog.close()};
+ performancePanel.querySelector('[data-sample-copy]').onclick=async()=>{const report=liveSample.report();if(!report){sampleStatus.textContent='尚无性能报告，请先采样。';return}sampleArea.value=JSON.stringify(report,null,2);sampleArea.hidden=false;try{await navigator.clipboard.writeText(sampleArea.value);sampleStatus.textContent='已复制性能报告。'}catch{sampleArea.focus();sampleArea.select();sampleStatus.textContent='请全选并复制文本。'}};
+ signal.addEventListener('abort',()=>liveSample.dispose(),{once:true});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)liveSample.finish('hidden')},{signal});
  const reforestButton=document.createElement('button');reforestButton.type='button';reforestButton.textContent='恢复附近森林';formStatus.before(reforestButton);
  reforestButton.onclick=async()=>{if(saving||!world)return;try{const result=planReforest(island,world.world,world.cameraLocation());if(!result.count){formStatus.textContent='附近 12 米没有可恢复树木（需清除树桩与倒木，并避开设施）';return}await commitIsland(result.state,result.events,{landClear:true});formStatus.textContent='已种下 '+result.count+' 棵幼树，会随时间慢慢长成森林。'}catch(error){formStatus.textContent=error.message}};
  const travel=document.createElement('details');travel.innerHTML='<summary>岛屿地图与出行</summary><canvas width="240" height="240" aria-label="岛屿地图" style="width:100%;max-width:300px;touch-action:manipulation"></canvas><p data-travel-status></p><button type="button" data-home>返回住宅</button><button type="button" data-save>记录当前位置</button><select aria-label="传送点"></select><button type="button" data-jump>前往传送点</button><button type="button" data-delete>删除传送点</button>';formStatus.before(travel);
@@ -299,6 +310,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    loadWalk(island.walk);
    world?.setPaused(Boolean(document.getElementById('beWardrobeOverlay')));
    if(firstPerson)canvas.focus({preventScroll:true});
+   if(sampleStartPending){sampleStartPending=false;try{if(!liveSample.start())sampleStatus.textContent='无法开始采样'}catch(e){sampleStatus.textContent='采样失败：'+e.message}}
   }
  },{signal});
  form.onsubmit=async event=>{
