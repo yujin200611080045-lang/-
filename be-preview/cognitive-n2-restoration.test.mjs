@@ -6,13 +6,16 @@ import * as desktop from './phone-desktop.mjs';
 import {behaviorMessages,behaviorInstruction,parseBehaviorFeedback} from './cognitive-behavior.mjs';
 import {recordMotivationIntentions} from './cognitive-continuity.mjs';
 const lab=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
-const source=lab.slice(lab.indexOf('const naturalPromptIdentity='),lab.indexOf('function formalChatConfig('));
-const n2=vm.runInNewContext(source+'\nnaturalPromptV2');
-const identity=vm.runInNewContext(source+'\nnaturalPromptIdentity');
-const conversation=vm.runInNewContext(source+'\nnaturalPromptConversation');
-assert.match(conversation,/消息的长度由你本身的说话习惯决定/);
-assert.match(conversation,/禁止将其理解为真实发生的行为/);
-assert.match(conversation,/单轮对话可以只回应对方刚刚说的话/);
+const start=lab.indexOf('const onlinePresetBlocks='),end=lab.indexOf('function formalChatConfig(',start);
+assert.ok(start>=0&&end>start);
+const source=lab.slice(start,end);
+const renderPreset=vm.runInNewContext(source+'\nrenderOnlinePreset');
+const conversation=renderPreset({name:'甲'},{name:'乙'});
+assert.match(conversation,/你是 甲，正在与 乙 进行线上交流/);
+assert.match(conversation,/根据交流内容决定消息长度与数量，不固定回复规模/);
+assert.match(conversation,/不理解为实际发生的行为/);
+assert.match(conversation,/根据自身关注点选择回应对象/);
+assert.doesNotMatch(conversation,/\{\{(?:char|user)\}\}/);
 assert.doesNotMatch(conversation,/你必须结合自己的身份资料，适当分享|尽可能多地表达自己的感受/);
 assert.doesNotMatch(conversation,/No two bubbles|count must vary/);
 const body=lab.slice(lab.indexOf('function beHistoryBeforePending('),lab.indexOf('function chatModelHistory('))+lab.split('\n').find(l=>l.startsWith('function buildChatInput('));
@@ -21,8 +24,8 @@ const engine={...C,view:()=>({enabled:cognition}),contextBudget:()=>({summaryCou
 const world={__beCognitive:{CognitiveCore:engine},__beDesktop:desktop,__beMemorySummary:{hybridHistory:()=>({recent:history,older:[],summaries:[],recentStart:0,stats:{}})}};
 const no=()=>false,empty=()=>'',history=[{role:'user',content:'近况如何'}];
 const box={
- window:world,pair:()=> 'scope',db:{sharedWorldBook:[],cognitiveHub:null},basePrompt:'旧气泡格式',
- beSharedOfflineRows:()=>[],memoryWindow:()=>({recentHistory:history,summaries:[]}),publicChatIdentity:empty,relationInput:()=>null,relationSnapshot:()=>null,chatPersonaContext:c=>c.prompt,chatModelHistory:h=>h,beCognitiveScope:()=>({roleId:'r'}),dynamicsEnabled:no,languageEnabled:no,
+ window:world,pair:()=> 'scope',db:{sharedWorldBook:[],cognitiveHub:null,cards:[],masks:[]},basePrompt:'旧气泡格式',
+ beSharedOfflineRows:()=>[],memoryWindow:()=>({recentHistory:history,summaries:[]}),publicChatIdentity:empty,bePersonaPeerIdentity:empty,beCreativeMemory:()=>[],relationInput:()=>null,relationSnapshot:()=>null,chatPersonaContext:c=>c.prompt,chatModelHistory:h=>h,beCognitiveScope:()=>({roleId:'r'}),dynamicsEnabled:no,languageEnabled:no,
  unansweredBubbles:()=>[],chatMessageModelContent:r=>r.content,languageOriginal:c=>c.languageExamples??'',languageProfile:()=>null,beOnlineExperienceContext:empty,beCurrentVisitState:()=>null,memoryContext:()=> '【长期记忆】原有信息',timeContext:()=> '【时间】当前时间',formalSubjectMessages:m=>m,styleLabAppend:(m,s)=>m.map((r,i)=>i===0?{...r,content:r.content+'\n\n'+s}:r),chatVoiceInstructions:()=> '【输出】JSON'
 };
 const build=vm.runInNewContext(source+'\n'+body+'\nbuildChatInput',box);
@@ -36,6 +39,7 @@ const sent=[];
 const guarded=vm.runInNewContext(guardedSource+'\n'+requestBodySource+'\nbeGuardedChatRequest',{
  ...box,
  window:{...world,__beChatRepeat:{generateSingleChatReply:async({generate})=>generate('避免重复回复')}},
+ beSearchRoleRule:empty,beChatVisionEvidence:async()=>'',beSearchAvailable:no,beCreativeFactsPrompt:empty,beSearchQuery:empty,beFreshSearchClaim:no,
  request:async(p,messages)=>{sent.push(JSON.parse(JSON.stringify(messages)));return '{}';},beOnlineMemoryTraces:new Map(),
 });
 const requestBody=vm.runInNewContext(requestBodySource+'\nstyleLabRequestBody');
@@ -46,6 +50,7 @@ for(const replyLanguageMode of ['natural','legacy']){
    const c=formal({id:'long-role',name:'长人设角色',prompt:persona,languageExamples:language,timeEnabled:false,replyLanguageMode,promptLayout,personaMode:'network'}).c;
    assert.equal(c.personaMode,'original');
    const res=build(c,{},'近况如何',new Date(),history,null);
+   const n2=renderPreset(c,{});
    assert.ok(res.messages[0].content.startsWith(n2+'\n\n'));
    assert.ok(res.messages[0].content.includes('【完整角色人设】\n'+persona));
    assert.equal(res.replyCoverage.baseVariant,'N2-cn-v1');
@@ -154,15 +159,15 @@ const initiativeMask={id:'m'};
 const initiativeScope={roleId:'r',maskId:'m',branchId:'r/m'};
 const proactiveRequests=[];
 const initiativeWindow={
- __beCognitive:{CognitiveCore:{...C,view:()=>({enabled:true}),prepare:()=>({context:{}})}},
+ __beCognitive:{CognitiveCore:{...C,view:()=>({enabled:true}),prepare:()=>({context:{}}),prepareApp:()=>({context:{}})}},
  __beDesktop:world.__beDesktop,
- __beCoupleMeals:{mealCognitiveContext:()=>({})},
+ __beCoupleMeals:{mealCognitiveContext:()=>({})},__beLinkedAccounts:{linkedState:()=>null},
 };
 vm.runInNewContext(initiativeSource,{
  window:initiativeWindow,db:{cards:[initiativeCard],masks:[initiativeMask],sharedWorldBook:box.db.sharedWorldBook},beCognitiveScope:()=>initiativeScope,beCognitivePreset:()=>({url:'https://example.invalid',model:'mock'}),
  historyFor:()=>[],view:'home',beChatJobs:new Map(),beChatSending:new Set(),beHasUnansweredBubble:no,chatModelHistory:r=>r,beRoleClock:()=>null,beCognitiveMaterials:()=>({}),beOnlineExperienceContext:empty,
  chatPersonaContext:c=>{assert.equal(c.personaMode,'original');return c.prompt;},languageOriginal:c=>c.languageExamples,publicChatIdentity:empty,timeContext:empty,
- beCognitiveExperiment:()=>1,request:async(p,messages)=>{proactiveRequests.push(messages);return '{"action":"wait","nextMinutes":60}';},
+ beLinkedRolePrompt:empty,beCommissionDelivery:empty,coupleState:()=>null,beCognitiveExperiment:()=>1,beAutonomousSearchRequest:async(p,c,scope,messages)=>{proactiveRequests.push(messages);return '{"action":"wait","nextMinutes":60}';},
 });
 const initiative=initiativeWindow.__beInitiative.prepare('r','m');
 assert.equal(await initiative.request(), '{"action":"wait","nextMinutes":60}');
