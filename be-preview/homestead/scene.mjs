@@ -290,16 +290,16 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    const animalMoved=flags.skipAnimals||petStep===null?false:measure("pets",()=>animals.update(camera.placement()));
    if(!flags.skipWildlife&&wildStep!==null)measure("wildlife",()=>wildlife.update(wildStep,time.value,camera===walk?{...camera.placement(),firstPerson:true}:camera.placement(),profile,reduced));
    wildlife.root.visible=!flags.hideWildlife;
-   ambience.update(camera.placement());
-   const viewChanged=interior&&built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position);
+   measure('ambience',()=>ambience.update(camera.placement()));
+   const viewChanged=interior&&measure('cutaway',()=>built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position));
    const builtMoved=measure("construction",()=>built.advance(reduced?1:dt));
-   if(built.windowLighting(furniture,(previewClimate??world.climate()).daylight))dirty=true;
+   if(measure('windowLighting',()=>built.windowLighting(furniture,(previewClimate??world.climate()).daylight)))dirty=true;
    const characterMoved=flags.skipAnimals?false:measure("character",()=>{if(rehearsal){if(rehearsal.ready&&(!rehearsal.config.paused||dirty||!rehearsal.hasPose)){for(const [,a] of allActors())a.group.visible=false;tickTrial(dt);rehearsal.hasPose=true}return !rehearsal.config.paused}pair.step(dt);const animationBudget={economy:economy(),forcePose:fixedPhoto()||Boolean(hands||bedPair)};let moved=character.tick(dt,camera.camera,animationBudget);for(const guest of guests.values())moved=guest.tick(dt,camera.camera,animationBudget)||moved;pair.pose(camera.camera);if(bedPair){const aa=bedPair.map(actorFor);if(aa.every(a=>a?.snapshot().activity?.phase==='active'&&a.rig())){for(const a of aa){const spot=a.snapshot().activity.spot;const progress=Math.min(1,Math.abs(a.group.rotation.x)/(Math.PI/2));a.group.rotation.set(Math.PI/2*progress,spot.facing+Math.PI,0,'YXZ');a.group.position.y+=a.dimensions().height*.10*progress;a.group.updateMatrixWorld(true)}applyPairPose(aa,pairSpec('两人一起趴在床上'),photoClock,1)}else if(aa.some(a=>!a?.snapshot().activity||a.snapshot().activity.phase==='ended'))bedPair=null}
     if(hands){if(photo?.travel||!photo)photoClock+=dt;const aa=hands.map(actorFor);if(aa.every(a=>a?.rig()&&a.group.visible)){const near=Math.abs(aa[0].group.position.y-aa[1].group.position.y)<.22&&aa[0].group.position.distanceTo(aa[1].group.position)<1.0;handBlend+=(Number(near)-handBlend)*Math.min(1,dt*5);if(handBlend>.02)applyPairPose(aa,pairSpec('牵手看镜头'),photoClock,handBlend,true)}}
     
     if(photo&&!photo.free&&!photo.travel){photoClock=photo.freeze?Math.min(1.25,photoClock+dt):photoClock+dt;const list=photo.keys.map(actorFor).filter(Boolean);for(const [i,a] of list.entries()){a.setPhotoExpression(photo.expressions[i]||'auto');const gaze=Array.isArray(photo.gaze)?photo.gaze[i]:photo.gaze;if(gaze!=='natural')a.setGaze(gaze==='partner'&&list[1-i]?list[1-i].rig()?.head():camera.camera.position);if(list.length===1)applyPhotoPose(a,null,photo.pose,i,photoClock,Math.min(1,photoClock/.55),camera.camera,gaze)}}
     if(viewMode==='first'&&options.playerControl)character.group.visible=false;else if(viewMode==='third'&&walk.arm()<.28)character.group.visible=false;return moved});
-   const outdoorMotion=outdoor.animateActivity(allActors(),dt);
+   const outdoorMotion=measure('outdoorActivity',()=>outdoor.animateActivity(allActors(),dt));
    const furnitureMoved=measure("furniture",()=>furnishing.tick(reduced?1:dt,camera.placement(),time.value,new Set(allActors().map(([,actor])=>actor.snapshot().activity).filter(a=>a?.phase==='active'&&a.spot?.bed).map(a=>a.id)),outdoor.lightCandidates((previewClimate??world.climate()).daylight,camera.placement()),interior));
    if(builtMoved)renderer.shadowMap.needsUpdate=true;
    active=Boolean(outdoorMotion||moved||effectsMoved||builtMoved||furnishing.activeMotion()||characterMoved||fixedPhoto()&&!rehearsal&&!photo?.freeze);
@@ -324,10 +324,10 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     profiler?.beginGPU();
     const traceSample=traceFrame<3||now-traceLast>=(options.diagnosticMode?1000:3000);
     const traceStart=traceSample?performance.now():0;
-    if(traceSample)markHome('frame-submit',{frame:traceFrame,width:canvas.width,height:canvas.height});
+    if(traceSample)measure('traceStorage',()=>markHome('frame-submit',{frame:traceFrame,width:canvas.width,height:canvas.height}));
     measure("renderSubmit",()=>renderer.render(scene,camera.camera));
     if(traceSample){traceLast=now;markHome('frame-done',{frame:traceFrame,ms:performance.now()-traceStart,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,programs:renderer.info.programs?.length??0})}
-    if(traceSample&&now-traceResourcesAt>=(options.diagnosticMode?.startsWith('avatar-')?3000:10000)){traceResourcesAt=now;try{markHome('resource-estimate',traceResourceBytes())}catch{markHome('resource-estimate-error')}}
+    if(traceSample&&now-traceResourcesAt>=(options.diagnosticMode?.startsWith('avatar-')?3000:10000)){traceResourcesAt=now;try{measure('resourceAudit',()=>markHome('resource-estimate',traceResourceBytes()))}catch{markHome('resource-estimate-error')}}
     traceFrame++;
     profiler?.record("cpuFrame",performance.now()-cpuStart);
     profiler?.endGPU();
@@ -348,7 +348,9 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
       else if(next.scale!==renderScale){renderScale=next.scale;resize()}
      }
     }
-    overlay?.(project);
+    measure('overlay',()=>overlay?.(project));
+    profiler?.record('cpuFrameWithOverlay',performance.now()-cpuStart);
+    if(profiler)profiler.record('scheduledFps',active?profile.activeFps:profile.idleFps);
     dirty=false;
    }
   }
@@ -464,7 +466,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    qualityState:()=>({quality,autoIndex,renderScale,adaptation:{...adaptation}}),
    restoreQualityState(saved){if(!saved)return;({quality,autoIndex,renderScale,adaptation}=saved);adaptation={...adaptation,last:performance.now()};applyQuality(quality)},
    startPerformanceSample(){if(sample)return false;if(profiler)profiler.dispose();profiler=createRenderProfiler(renderer,true);const start=sampleContext();sample={start,at:performance.now(),camera:0,avatar:0,rotation:0,lastRotation:camera.camera.quaternion.clone(),last:camera.placement(),avatarLast:character.snapshot().at};profiler.reset();return true},
-   finishPerformanceSample(){if(!profiler||!sample)return null;const end=sampleContext(),p=profiler.stats();const result={...p,start:sample.start,end,motion:{camera:sample.camera,avatar:sample.avatar,rotationRadians:sample.rotation},interrupted:!!sample.interrupted,contextLost:!!sample.contextLost,resources:resourceSummary(sample.at,performance.now(),performance.getEntriesByType('resource')),...plants.renderStats(),buffer:[canvas.width,canvas.height],quality,ratio:currentRatio,nativeDpr:devicePixelRatio||1,renderScale,shadows:renderer.shadowMap.enabled,fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles};sample=null;if(options.playerControl)walk.bindActor(playerBinding);if(!options.diagnostics){profiler.dispose();profiler=null}return result},
+   finishPerformanceSample(){if(!profiler||!sample)return null;const end=sampleContext(),p=profiler.stats();const result={...p,start:sample.start,end,powerSaving,resourceEstimate:(()=>{try{return traceResourceBytes()}catch{return null}})(),motion:{camera:sample.camera,avatar:sample.avatar,rotationRadians:sample.rotation},interrupted:!!sample.interrupted,contextLost:!!sample.contextLost,resources:resourceSummary(sample.at,performance.now(),performance.getEntriesByType('resource')),...plants.renderStats(),buffer:[canvas.width,canvas.height],quality,ratio:currentRatio,nativeDpr:devicePixelRatio||1,renderScale,shadows:renderer.shadowMap.enabled,fps:measuredFps,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles};sample=null;if(options.playerControl)walk.bindActor(playerBinding);if(!options.diagnostics){profiler.dispose();profiler=null}return result},
    diagnostics:profiler?{avatarTarget:point=>character.go(point),stats:()=>({...profiler.stats(),...plants.renderStats(),buffer:[canvas.width,canvas.height],quality,ratio:currentRatio,renderScale,shadows:renderer.shadowMap.enabled}),set(flags={}){profiler.reset(flags);renderScale=flags.resolutionScale??1;resize();plants.setDiagnostic(flags);environment.setProfile({...profile,shadow:flags.hideShadows?0:profile.shadow},renderer);lastPlants=undefined;dirty=true;frames=0;windowStart=0},}:undefined,setAmbience:ambience.apply,async capturePhoto(){if(captureInFlight||photoEncoding)throw Error('正在保存上一张照片');if(disposed||lost||rehearsal)throw Error('当前画面不可拍摄，请稍候');if(!mobile)resize();if(photo)camera.update(.05);
     const budget=photoBudget({width:currentWidth,height:currentHeight,mobile,memory:navigator.deviceMemory,depth:photo?.depth,maxTexture:renderer.capabilities.maxTextureSize,pressure:photoPressure});captureInFlight=true;photoEncoding=true;let still;
     try{
