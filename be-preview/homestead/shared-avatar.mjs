@@ -1,5 +1,5 @@
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
-import {markHome} from './startup-diagnostics.mjs?v=2';
+import {markHome} from './startup-diagnostics.mjs?v=3';
 import {installPreparedResources} from './prepared-resources.mjs?v=2';
 // Use precisely the same private installed resources as the wardrobe; no upload.
 import {restorePig,restoreSailor,restoreUsagi,restoreHair} from './mochi-device.mjs?v=7';

@@ -1,11 +1,12 @@
-import {markHome} from './startup-diagnostics.mjs?v=2';
+import {markHome} from './startup-diagnostics.mjs?v=3';
 import {avatarDiagnostic,stripDiagnosticMorphs} from './avatar-diagnostic-policy.mjs?v=1';
+import {collectAvatarNodes} from './avatar-node-dependencies.mjs?v=1';
 import {verifyMochiFile} from './verified-model-file.mjs?v=1';
 import {createSourcePool} from './source-pool.mjs?v=1';
 import {avatarGeometryPolicy} from './avatar-geometry-policy.mjs?v=1';
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import {normalizeSkinMaterials} from './skin-material.mjs';
-import {createFaceController} from './face-texture.mjs?v=4';
+import {createFaceController} from './face-texture.mjs?v=5';
 import {actorWalkSpeed,gaitAdvance,gaitStride} from './locomotion.mjs?v=3';
 import {seatedRig,activityArms} from './activity-pose.mjs';
 import {createMotionRig,expressionFor,ease} from './motion-rig.mjs?v=10';
@@ -47,18 +48,21 @@ async function decodeSource(file){
   if(!url.startsWith('blob:'))throw Error('本地模型禁止请求外部资源');
   blobUrls.add(url);return url;
  });
- let scene,parser,vrm,motion;
+ let scene,vrm,motion,nodes;
+ markHome('avatar-decode-begin',{bytes:file.size});
  try{
   ({vrm}=readLocalVrm(bytes));
   motion=await getMotion();
-  ({scene,parser}=await new GLTFLoader(manager).parseAsync(bytes,''));
- }finally{
+  const gltf=await new GLTFLoader(manager).parseAsync(bytes,'');scene=gltf.scene;
+  nodes=await collectAvatarNodes(gltf.parser,vrm);
+  markHome('avatar-decode-ready',{nodes:nodes.size});
+ }catch(error){if(scene)disposeScene(scene);throw error}finally{
   // Release the temporary input buffer and all observed decoder URLs. This is
   // best-effort cleanup, not guaranteed secure deletion of browser memory.
   new Uint8Array(bytes).fill(0);
   for(const url of blobUrls)URL.revokeObjectURL(url);
  }
- return {scene,parser,vrm,motion};
+ return {scene,nodes,vrm,motion};
 }
 const localSources=createSourcePool(source=>disposeScene(source.scene));
 // Mutable geometry retains independent wrappers. Face vertex edits also need private arrays.
@@ -96,13 +100,14 @@ async function acquireSource(file){
    c.material=Array.isArray(n.material)?n.material.map(own):own(n.material);
    if(n.isSkinnedMesh){const skeleton=new T.Skeleton(n.skeleton.bones.map(b=>map.get(b)),n.skeleton.boneInverses.map(m=>m.clone()));skeletons.add(skeleton);c.bind(skeleton,n.bindMatrix.clone())}
   }}
- let released=false;return {...source,scene:clone,parser:{getDependency:async(type,id)=>map.get(await source.parser.getDependency(type,id))},release(){if(released)return;released=true;try{disposeScene(clone,true,sourceGeometry)}finally{lease.release()}}};
+ const nodes=new Map([...source.nodes].map(([id,node])=>[id,map.get(node)]));
+ let released=false;return {scene:clone,nodes,vrm:source.vrm,motion:source.motion,release(){if(released)return;released=true;try{disposeScene(clone,true,sourceGeometry)}finally{nodes.clear();map.clear();materials.clear();geometry.clear();skeletons.clear();lease.release()}}};
  }catch(e){// Dispose only allocations we actually own; unprocessed clone meshes may still alias the source.
   clone?.removeFromParent();try{for(const g of geometry.values())g.dispose();for(const m of materials.values())m.dispose();for(const skeleton of skeletons)skeleton.dispose()}finally{lease.release()}throw e}
 }
 export async function loadLocalMochi(file,{diagnosticMode=''}={}){
  if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
- const {scene,parser,vrm,motion,release:releaseSource}=await acquireSource(file);
+ const {scene,nodes,vrm,motion,release:releaseSource}=await acquireSource(file);
  const policy=avatarDiagnostic(diagnosticMode);let stripped=null;
  // Restore original geometry references before releasing the source lease.
  const originalGeometries=new Map();
@@ -112,15 +117,15 @@ export async function loadLocalMochi(file,{diagnosticMode=''}={}){
   normalizeSkinMaterials(scene);
   const bones=new Map(),rest=new Map(),expr=new Map();
   for(const [name,{node}] of Object.entries(vrm.humanoid.humanBones)){
-   const bone=await parser.getDependency('node',node);
+   const bone=nodes.get(node);
    if(!bone?.isBone)throw Error('缺少骨骼 '+name);
    bones.set(name,bone);rest.set(name,bone.quaternion.clone());
   }
   for(const [name,expression] of Object.entries(vrm.expressions?.preset??{})){
    const binds=[];
    for(const bind of expression.morphTargetBinds??[]){
-    const node=await parser.getDependency('node',bind.node);
-    node.traverse(n=>{if(n.isMesh&&n.morphTargetInfluences&&bind.index<n.morphTargetInfluences.length)binds.push({mesh:n,index:bind.index,weight:bind.weight})});
+    const node=nodes.get(bind.node);
+    if(!node)continue;node.traverse(n=>{if(n.isMesh&&n.morphTargetInfluences&&bind.index<n.morphTargetInfluences.length)binds.push({mesh:n,index:bind.index,weight:bind.weight})});
    }
    expr.set(name,binds);
   }

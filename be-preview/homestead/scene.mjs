@@ -1,5 +1,5 @@
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
-import {markHome} from './startup-diagnostics.mjs?v=2';
+import {markHome} from './startup-diagnostics.mjs?v=3';
 import {morphTextureBytes} from './morph-resource-estimate.mjs?v=1';
 import {releaseSceneResources} from './resource-cleanup.mjs?v=1';
 import {outdoorActivityPoints} from './outdoor-life.mjs?v=1';
@@ -13,7 +13,7 @@ import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=3';
 import {safeActorPose,readActorPose,cameraArm,peerBlocksStep} from './avatar-navigation.mjs?v=4';
-import {createCharacter3D} from './character-3d.mjs?v=123';
+import {createCharacter3D} from './character-3d.mjs?v=124';
 import {createPairAnimator} from './pair-animation.mjs?v=15';
 import {applyPairPose,patReaction} from './pair-pose.mjs?v=14';
 import {pairSpec} from './pair-catalog.mjs?v=5';
@@ -275,7 +275,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    if(disposed||lost||paused||document.hidden||captureInFlight||options.deferFirstFrame&&!initialReady){stop();return}
    const cpuStart=profiler?performance.now():0;
 
-   diagnosticCheckpoint=Boolean(options.diagnosticMode)&&now-diagnosticAt>=1500;if(diagnosticCheckpoint)diagnosticAt=now;
+   diagnosticCheckpoint=false; // sampled frame checkpoints are sufficient; avoid per-step storage churn
    const flags=options.diagnosticMode==='no-wildlife'?{...profiler?.flags,skipWildlife:true,hideWildlife:true}:profiler?.flags??{};
    const elapsed=last?Math.max(0,(now-last)/1000):0;
    const dt=Math.min(.25,elapsed);
