@@ -1,3 +1,4 @@
+import {islandScaleTarget,scaledIslandDimensions,surveyBuildableGround} from './island-scale.mjs';
 import {applyTerrainEdits} from './terrain-edit.mjs?v=3';
 // Experimental island v2. Deterministic authored watershed, no third-party island
 // mesh and no access to player saves. All distances/heights in metres.
@@ -152,4 +153,20 @@ export function createOriginalTerrain(seed,edits=[]){
   return {waterRatio:wet/land,landArea:land*step*step,waterArea:wet*step*step,maxElevation:high,biomes,lakes:lakes.length,streams:routes.length,waterfalls:falls.length};
  }
  return {...islandSize,experimental:true,platforms,sample,baseSample:(x,z)=>sample(x,z,baseYs),waterAt,hydrology,waterDistance:(x,z)=>Math.min(Math.abs(hydrology(x,z)?.edge??999),Math.abs(sample(x,z).shore)),lakes,falls,routes,grid:{ys,shores,levels,edges,flows,side,step},survey};
+}
+
+// Candidate generator is intentionally not selected by production world/state.
+// Preserve topology and water levels relative to terrain; maintain the original
+// grid vertex budget. Physical actor/furniture dimensions remain unchanged.
+export function createScaledTerrainCandidate(seed,scale=islandScaleTarget){
+ const source=createOriginalTerrain(seed),size=scaledIslandDimensions(islandSize,scale),{horizontal:h,vertical:v}=size;
+ const point=p=>({...p,x:p.x*h,z:p.z*h});
+ const water=w=>w?{...w,level:w.level*v,depth:w.depth*v,edge:w.edge*h,...(Number.isFinite(w.flow)?{flow:w.flow*h}:{})}:null;
+ const sample=(x,z)=>{const s=source.sample(x/h,z/h);return {...s,y:s.y*v,shore:s.shore*h,wet:s.wet*h,slope:s.slope*v/h,normalSlope:(s.normalSlope??s.slope)*v/h,ridge:clamp((s.normalSlope??s.slope)*v/h/1.5),waterLevel:s.waterLevel==null?null:s.waterLevel*v}};
+ const grid=source.grid,scaled=(array,factor)=>Float32Array.from(array,n=>n*factor);
+ const lakes=source.lakes.map(l=>({...point(l),rx:l.rx*h,rz:l.rz*h,level:l.level*v,depth:l.depth*v}));
+ const falls=source.falls.map(f=>({...point(f),top:f.top*v,bottom:f.bottom*v,width:f.width*h,a:point(f.a),b:point(f.b),upstream:point(f.upstream),downstream:point(f.downstream)}));
+ const routes=source.routes.map(r=>({...r,nodes:r.nodes.map(([x,z,y,w])=>[x*h,z*h,y*v,w*h])}));
+ const platforms=source.platforms.map(p=>({...point(p),rx:p.rx*h,rz:p.rz*h,level:p.level*v}));
+ return {...size,experimental:true,platforms,lakes,falls,routes,sample,baseSample:sample,waterAt:(x,z)=>water(source.waterAt(x/h,z/h)),hydrology:(x,z)=>water(source.hydrology(x/h,z/h)),waterDistance:(x,z)=>source.waterDistance(x/h,z/h)*h,grid:{...grid,step:grid.step*h,ys:scaled(grid.ys,v),shores:scaled(grid.shores,h),levels:scaled(grid.levels,v),edges:scaled(grid.edges,h),flows:scaled(grid.flows,h)},survey(){const s=source.survey();return {...s,landArea:s.landArea*h*h,waterArea:s.waterArea*h*h,maxElevation:s.maxElevation*v,...surveyBuildableGround(this)}}};
 }
