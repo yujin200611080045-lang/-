@@ -1,9 +1,12 @@
 // Original water-edge decorative community. No external downloads, no save writes.
 import {hash,noise} from './terrain.mjs?v=11';
+import {islandEcologyPolicy} from './island-ecology-policy.mjs';
 export function watersidePlacements(terrain,seed){
  if(!terrain.experimental)return [];
- const placements=[],step=2.15;
- for(let i=-57;i<=57;i++)for(let j=-57;j<=57;j++){
+ const horizontal=terrain.horizontal??1;
+ const placements=[],step=2.15*islandEcologyPolicy(horizontal).shoreSpacing;
+ const bound=horizontal===1?57:Math.ceil(57*horizontal/Math.sqrt(horizontal));
+ for(let i=-bound;i<=bound;i++)for(let j=-bound;j<=bound;j++){
   const r=n=>hash(i,j,seed+1971+n),x=(i+.12+r(1)*.75)*step,z=(j+.12+r(2)*.75)*step,s=terrain.sample(x,z);
   if(s.shore<.7||s.slope>.88||s.wet>2.8)continue;
   const w=terrain.waterAt(x,z),h=terrain.hydrology(x,z),patch=noise(x*.19,z*.19,seed+327);

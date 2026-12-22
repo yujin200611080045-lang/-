@@ -1,12 +1,16 @@
 import {habitatWeights,speciesFor} from './temperate.mjs?v=1';
 import {ecologyClimate,plantPhenology} from './ecology.mjs?v=4';
-import {createOriginalTerrain} from './original-terrain.mjs?v=3';
+import {createOriginalTerrain,createScaledTerrainCandidate} from './original-terrain.mjs?v=4';
+import {islandEcologyPolicy,ecologyRegionKeys} from './island-ecology-policy.mjs';
 import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=6';
 
 const cellSize=15;
 export function createWorld(state,options={}){
  const {seed}=state;
- const terrain=options.experimental||state.map==='original-v137'?createOriginalTerrain(seed,state.terrainEdits??[]):createTerrain(seed);
+ // Opt-in diagnostic world only: never reinterpret a saved V137 map.
+ if(options.scaledCandidate&&(Object.keys(state.objects??{}).length||state.terrainEdits?.length||state.buildings?.length||state.outdoor?.objects?.length||state.outdoor?.animals?.length||state.furniture?.items?.some(row=>row.placement)))throw new Error('Expanded candidate requires an isolated empty island');
+ const terrain=options.scaledCandidate?createScaledTerrainCandidate(seed,options.scale,options.gridTier):options.experimental||state.map==='original-v137'?createOriginalTerrain(seed,state.terrainEdits??[]):createTerrain(seed);
+ const ecologyBudget=islandEcologyPolicy(terrain.horizontal??1);
  const experimental=terrain.experimental===true,mapExtent=terrain.extent??extent;
  const objects=new Map(),chunks=new Map();
  let edits=state.objects??{},cover=new Set(),supplementBlocked=new Set(),ecologyNow=Date.now(),phenologyAt=ecologyNow,climate=experimental?ecologyClimate(seed,ecologyNow):null;
@@ -32,6 +36,7 @@ export function createWorld(state,options={}){
  );
  // Plot size fixes IDs independently of quality, visibility, and save edits.
  function scatter(kind,spacing,salt,visit){
+  spacing*=ecologyBudget.spacing(kind);
   const size=Math.ceil((mapExtent-8)/spacing);
   for(let i=-size;i<=size;i++)for(let j=-size;j<=size;j++){
    const random=offset=>hash(i,j,seed+salt+offset);
@@ -176,6 +181,7 @@ export function createWorld(state,options={}){
   const protectedAt=(x,z,r)=>{for(let i=Math.floor((x-r)/5);i<=Math.floor((x+r)/5);i++)for(let j=Math.floor((z-r)/5);j<=Math.floor((z+r)/5);j++)if((removedBins.get(i+':'+j)??[]).some(o=>Math.hypot(o.x-x,o.z-z)<r))return true;return false};
   for(const o of objects.values())if(!o.parent)o.species=speciesFor(o,hash(Math.round(o.x*17),Math.round(o.z*17),seed+771));
   const supplement=(kind,spacing,salt,placeAt)=>{
+   spacing*=ecologyBudget.spacing(kind);
    const count=Math.ceil(mapExtent/spacing);
    for(let i=-count;i<=count;i++)for(let j=-count;j<=count;j++){
     const r=n=>hash(i,j,seed+salt+n),x=(i+.16+r(0)*.68)*spacing,z=(j+.16+r(1)*.68)*spacing,t=terrain.baseSample(x,z);
@@ -209,7 +215,7 @@ export function createWorld(state,options={}){
   const occupied=nearby(x,z,Math.hypot(width,depth)/2+.8).filter(o=>Math.abs(o.x-x)<=width/2+.5&&Math.abs(o.z-z)<=depth/2+.5);
   return {dry,minHeight,maxHeight,occupied:occupied.map(o=>o.id)};
  }
- return {seed,terrain,objects,chunks,shade,liveShade:(x,z)=>shade(x,z,true),habitat:(x,z)=>habitatWeights(terrain.sample(x,z),shade(x,z)),climate:()=>climate??ecologyClimate(seed),isCovered:id=>cover.has(id)||supplementBlocked.has(id),plantGrowth(id,visualClimate){const start=edits[id]?.plantedAt;return Number.isFinite(start)?clamp(.18+.82*(ecologyNow-start)/(21*86400000),.18,1):experimental?plantPhenology(seed,objects.get(id),phenologyAt,visualClimate??climate).scale:1},blocksWalking,obstructsView,nearby,surveyFootprint,isActive,setEdits(value){edits=value},
+ return {seed,terrain,objects,chunks,ecologyBudget,regionsNear(x,z,radius){return ecologyRegionKeys(x,z,radius,cellSize).map(key=>chunks.get(key)).filter(Boolean)},shade,liveShade:(x,z)=>shade(x,z,true),habitat:(x,z)=>habitatWeights(terrain.sample(x,z),shade(x,z)),climate:()=>climate??ecologyClimate(seed),isCovered:id=>cover.has(id)||supplementBlocked.has(id),plantGrowth(id,visualClimate){const start=edits[id]?.plantedAt;return Number.isFinite(start)?clamp(.18+.82*(ecologyNow-start)/(21*86400000),.18,1):experimental?plantPhenology(seed,objects.get(id),phenologyAt,visualClimate??climate).scale:1},blocksWalking,obstructsView,nearby,surveyFootprint,isActive,setEdits(value){edits=value},
   phenology(now=phenologyAt){if(!experimental)return null;const counts={},c=ecologyClimate(seed,now);for(const o of objects.values())if(!o.parent&&isActive(o)){const p=plantPhenology(seed,o,now,c);counts[p.stage]=(counts[p.stage]??0)+1}return counts},
   regrowth(now=Date.now()){const old=ecologyNow;ecologyNow=Math.max(old,now);const changed=Object.entries(edits).filter(([id,e])=>!cover.has(id)&&(regrows(objects.get(id)?.kind)&&e.removed&&Number.isFinite(e.regrowAt)&&e.regrowAt>old&&e.regrowAt<=ecologyNow||!e.removed&&Number.isFinite(e.plantedAt)&&ecologyNow-e.plantedAt<21*86400000)).map(([id])=>id);
    if(experimental&&now-phenologyAt>=600000){const nextClimate=ecologyClimate(seed,now);for(const o of objects.values())if(!o.parent&&['tree','flower','mushroom','shrub','fern'].includes(o.kind)&&isActive(o)&&plantPhenology(seed,o,phenologyAt,climate).scale!==plantPhenology(seed,o,now,nextClimate).scale)changed.push(o.id);phenologyAt=now;climate=nextClimate}
