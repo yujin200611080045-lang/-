@@ -28,3 +28,5 @@ test('new component options persist in the normal plan format',()=>{
  assert(roofTypes.hip&&roofTypes.mansard&&frameStyles.heritage&&frameStyles.timber);
  for(const p of presets)assert.deepEqual(readPlan(p.plan).levels.map(l=>[l.wall,l.frame,l.roof]),p.plan.levels.map(l=>[l.wall,l.frame,l.roof]));
 });
+
+test('modern canopy villa is an editable tall two-storey dwelling with panoramic glazing',()=>{const p=presets.find(p=>p.id==='modern-canopy-villa');assert.equal(p.rank,5);assert.equal(p.plan.levels.length,2);assert.equal(p.plan.levels[0].height,3.8);assert.equal(p.plan.levels[1].height,3.5);assert.ok(p.plan.levels.every(l=>l.roof.type==='flat'));const parsed=readPlan(JSON.parse(JSON.stringify(p.plan))),layout=describePlan(parsed);assert.deepEqual(layout.errors,[]);assert.deepEqual(auditPresetAccess(layout),[]);assert.ok(p.area>250);assert.ok(parsed.levels.flatMap(l=>Object.values(l.walls)).filter(w=>w.frame==='panoramic').length>=10);assert.ok(parsed.levels[0].walls['h:0,5'].mode==='slide');assert.deepEqual(constructionCost(parsed,null,layout),p.cost)});

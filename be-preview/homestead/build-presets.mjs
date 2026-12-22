@@ -1,4 +1,4 @@
-import {cellKey,cellPoint,cellEdges,edgeCells,cellSize,floorStair,floorSlab,newLevel,makeId,describePlan,constructionCost} from './build-plan.mjs?v=5';
+import {cellKey,cellPoint,cellEdges,edgeCells,cellSize,floorStair,floorSlab,newLevel,makeId,describePlan,constructionCost} from './build-plan.mjs?v=11';
 
 const area=(name,x,z,w,d)=>({name,x,z,w,d});
 const cottage=['pine','pine','#916149',32];
@@ -6,6 +6,15 @@ const stone=['fieldstone','pine','#826654',31];
 const green=['pine','thatch','#788050',34];
 const slate=['pine','fieldstone','#647778',25];
 const specifications=[
+ {id:'modern-canopy-villa',rank:5,source:'原创游戏图纸',name:'绿境 · 双层现代别墅',metric:{x:{0:2,1:2,2:2,3:2,4:2,5:2,6:2,7:2},z:{0:2,1:2,2:2,3:2,4:2,5:2,6:2}},levels:[
+  {style:['limestone','limestone','#e5dfd1',10],roof:'flat',height:3.8,entry:'h:4,7',stair:{x:1,z:0,dir:0},rooms:[
+   area('楼梯厅',0,0,6,2),area('开放客餐厨',0,2,6,3),area('客房',6,0,2,3),area('卫浴',6,3,2,2),area('门厅',2,5,4,2)
+  ],doors:[['楼梯厅','开放客餐厨'],['楼梯厅','客房'],['开放客餐厨','卫浴'],['开放客餐厨','门厅']],
+  glazing:['h:0,5','h:1,5','v:0,2','v:0,3','v:0,4','v:8,0','v:8,1'],glassDoors:['h:0,5'],slats:['h:2,7','h:5,7'],terrace:[6,0,2,3]},
+  {style:['limestone','limestone','#e5dfd1',10],roof:'flat',height:3.5,rooms:[
+   area('楼梯厅',0,0,6,2),area('楼梯厅',2,2,2,3),area('主卧',0,2,2,3),area('书房',4,2,2,3)
+  ],doors:[['楼梯厅','主卧'],['楼梯厅','书房']],glazing:['v:0,2','v:0,3','v:0,4','h:0,5','h:1,5','h:4,5','h:5,5'],slats:['h:2,5','h:3,5']}
+ ]},
  {id:'forest-cabin',name:'林间小屋',levels:[{style:cottage,entry:'h:2,7',rooms:[
   area('卧室',0,0,3,3),area('卫浴',3,0,2,3),area('开放客餐厨',0,3,5,4)
  ],doors:[['开放客餐厨','卧室'],['开放客餐厨','卫浴']]}]},
@@ -49,7 +58,7 @@ const specifications=[
 const wall=(type='wall')=>({type,material:'',frame:''});
 function makeLevel(spec,index,id,opened){
  const [material,roofMaterial,color,pitch]=spec.style;
- const level={...newLevel(),id:id+'-floor-'+index,height:spec.attic?2.6:3.3,attic:!!spec.attic,
+ const level={...newLevel(),id:id+'-floor-'+index,height:spec.height??(spec.attic?2.6:3.3),attic:!!spec.attic,
   wall:material,frame:spec.frame??(material==='fieldstone'?'trim':'plain'),
   roof:{type:spec.roof??'gable',material:roofMaterial,color,pitch},
  };
@@ -97,6 +106,9 @@ function makeLevel(spec,index,id,opened){
   const count=Math.min(available.length,rooms.get(name).length>=6?2:1);
   for(let i=0;i<count;i++)level.walls[available[Math.floor((i+.5)*available.length/count)]]=wall('window');
  }
+ for(const edge of spec.glazing??[])level.walls[edge]={...wall('window'),frame:'panoramic',width:1.8,openingHeight:level.height-.24};
+ for(const edge of spec.glassDoors??[])level.walls[edge]={...wall('door'),frame:'panoramic',mode:'slide',width:1.8,openingHeight:level.height-.18};
+ for(const edge of spec.slats??[])level.walls[edge]={...wall(),frame:'slatted',material:'walnut'};
  if(spec.stair)level.stairs=[spec.stair];
  if(spec.terrace){
   const [x,z,w,d]=spec.terrace;
@@ -136,10 +148,10 @@ function buildPreset(spec){
   opened=new Set(next.stairs.flatMap(stair=>floorStair(stair,next.height+floorSlab).cells));
   return next;
  });
- const plan={id:'official:'+spec.id,name:spec.name,levels};
+ const plan={id:'official:'+spec.id,name:spec.name,levels,...(spec.metric?{metric:spec.metric}:{})};
  const layout=describePlan(plan);
  if(layout.errors.length)throw new Error(spec.name+'：'+layout.errors.join('，'));
- const area=layout.levels.reduce((n,l)=>n+Object.keys(l.level.cells).length-l.holes.size,0)*cellSize**2;
+ const area=layout.levels.reduce((n,l)=>n+Object.keys(l.level.cells).filter(k=>!l.holes.has(k)).reduce((sum,k)=>{const [x,z]=cellPoint(k);return sum+(layout.metric.x[x]??cellSize)*(layout.metric.z[z]??cellSize)},0),0);
  const rank=spec.rank??(area<=40?1:area<=100?2:area<=180?3:area<=350?4:5);
  if(spec.rank||!spec.source){const unreachable=auditPresetAccess(layout);if(unreachable.length)throw new Error(spec.name+'：存在不可到达的区域 '+unreachable.join(' '))}
  return {id:spec.id,rank,source:spec.source??'原有家园图纸',legacy:!spec.rank,area,plan,layout,cost:constructionCost(plan,null,layout)};
