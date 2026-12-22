@@ -1,5 +1,5 @@
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
-import {markHome} from './startup-diagnostics.mjs?v=1';
+import {markHome} from './startup-diagnostics.mjs?v=2';
 import {releaseSceneResources} from './resource-cleanup.mjs?v=1';
 import {outdoorActivityPoints} from './outdoor-life.mjs?v=1';
 import {powerProfile,createCadence} from './power-policy.mjs?v=1';
@@ -67,7 +67,12 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
  let sample=null;
  let profiler=createRenderProfiler(renderer,options.diagnostics===true);
  resources.push(()=>profiler?.dispose());
- const measure=(name,fn)=>profiler?profiler.measure(name,fn):fn();
+ let diagnosticCheckpoint=false;
+ const measure=(name,fn)=>{
+  if(!diagnosticCheckpoint)return profiler?profiler.measure(name,fn):fn();
+  markHome('step:'+name+':begin');
+  try{const value=profiler?profiler.measure(name,fn):fn();markHome('step:'+name+':end');return value}catch(e){markHome('step:'+name+':error');throw e}
+ };
  let observer,loop,disposed=false;
  function stop(){loop?.stop()}
  function dispose(){
@@ -262,11 +267,13 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    resize();
   }
   function setQuality(next,saving=powerSaving){quality=next;powerSaving=!!saving;autoIndex=mobile?0:1;renderScale=1;adaptation=createAdaptation();applyQuality(next);loop?.wake()}
+  let diagnosticAt=-Infinity;
   function render(now){
    if(disposed||lost||paused||document.hidden||captureInFlight||options.deferFirstFrame&&!initialReady){stop();return}
    const cpuStart=profiler?performance.now():0;
 
-   const flags=profiler?.flags??{};
+   diagnosticCheckpoint=Boolean(options.diagnosticMode)&&now-diagnosticAt>=1500;if(diagnosticCheckpoint)diagnosticAt=now;
+   const flags=options.diagnosticMode==='no-wildlife'?{...profiler?.flags,skipWildlife:true,hideWildlife:true}:profiler?.flags??{};
    const elapsed=last?Math.max(0,(now-last)/1000):0;
    const dt=Math.min(.25,elapsed);
    last=now;
@@ -312,7 +319,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     profiler?.begin(now);
     profiler?.record("cpuUpdate",performance.now()-cpuStart);
     profiler?.beginGPU();
-    const traceSample=traceFrame<3||now-traceLast>=3000;
+    const traceSample=traceFrame<3||now-traceLast>=(options.diagnosticMode?1000:3000);
     const traceStart=traceSample?performance.now():0;
     if(traceSample)markHome('frame-submit',{frame:traceFrame,width:canvas.width,height:canvas.height});
     measure("renderSubmit",()=>renderer.render(scene,camera.camera));
@@ -332,7 +339,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     if(!windowStart)windowStart=now;frames++;if(active)activeFrames++;
     if(now-windowStart>=2000){
      measuredFps=frames*1000/(now-windowStart);const activeWindow=activeFrames>=frames*.85;frames=activeFrames=0;windowStart=now;
-     if(activeWindow&&!photo&&!rehearsal&&!options.fixedResolution&&(quality==='auto'||mobile&&(quality==='low'||quality==='medium'))&&!plants.stats().pending){
+     if(activeWindow&&!photo&&!rehearsal&&!options.fixedResolution&&options.diagnosticMode!=='fixed-quality'&&(quality==='auto'||mobile&&(quality==='low'||quality==='medium'))&&!plants.stats().pending){
       const next=adaptResolution(adaptation,now,measuredFps,renderScale,{target:profile.activeFps,allowTier:quality==='auto'&&!economy(),tier:autoIndex,maxTier:mobile?1:2});
       if(next.tier!==autoIndex){autoIndex=next.tier;renderScale=next.scale;applyQuality(quality)}
       else if(next.scale!==renderScale){renderScale=next.scale;resize()}
