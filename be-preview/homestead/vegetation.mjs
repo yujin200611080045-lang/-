@@ -504,11 +504,17 @@ export function createVegetation(world,time,dropsOnly=false){
    mesh.count=Math.max(1,Math.round(size*profile.density*(close?1:distance<profile.far?.69:.39)));
   }
  }
+ let disposed=false;
  function dispose(){
+  if(disposed)return;disposed=true;
   // One shared geometry per variant, including the currently inactive grass tier.
   root.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()});
   new Set([grassNear,grassFar,...Object.values(meshByName).flatMap(([geo,,far])=>far?[geo,far]:[geo])]).forEach(geo=>geo.dispose());
   new Set([grassMaterial,...Object.values(meshByName).map(([,surface])=>surface),...farMats.values()]).forEach(surface=>surface.dispose());
+  overheadGroup.clear();walkGroup.clear();root.clear();root.removeFromParent();
+  for(const index of [allBatches,regions,handles,dropBatches,poses,farMats])index.clear();
+  for(const list of [grassChunks,scenery,overviewGrass,dropMeshes])list.length=0;
+  grassOverview=null;
  }
  function renderStats(){
   let batches=0,instances=0;const tiers={};
