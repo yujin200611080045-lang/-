@@ -26,10 +26,11 @@ export function loadWallpaper(source) {
   const raster = new Promise(resolve => {
     const image = new Image();
     image.onload = () => {
+      let canvas;
       try {
         // Cache a small color map once. Scrolling never reads canvas pixels.
         const scale = 144 / Math.max(image.naturalWidth, image.naturalHeight);
-        const canvas = document.createElement('canvas');
+        canvas = document.createElement('canvas');
         const width = canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
         const height = canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
         const context = canvas.getContext('2d', {willReadFrequently: true});
@@ -37,9 +38,12 @@ export function loadWallpaper(source) {
         resolve({width, height, ratio: image.naturalWidth / image.naturalHeight, pixels: context.getImageData(0, 0, width, height).data});
       } catch {
         resolve(null);
+      } finally {
+        if(canvas)canvas.width=canvas.height=1;
+        image.onload=image.onerror=null;
       }
     };
-    image.onerror = () => resolve(null);
+    image.onerror = () => {image.onload=image.onerror=null;resolve(null)};
     image.src = source;
   });
   if(source.length<=wallpaperCacheChars){
@@ -308,6 +312,7 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
   }
   scroller.addEventListener('scroll', schedule, {passive: true});
   if (wallpaper) loadWallpaper(wallpaper).then(map => {
+    if(disposed)return;
     raster = map;
     samplingReady = true;
     schedule();
@@ -332,7 +337,9 @@ export function attachChatContrast(page, wallpaper, appearance, cloudAlpha) {
   return {
     refresh,
     dispose() {
+      if(disposed)return;
       disposed = true;
+      raster=null;visible.clear();transcript=[];
       clearTimeout(timer);
       cancelAnimationFrame(frame);
       resize.disconnect();
