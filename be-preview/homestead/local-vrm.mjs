@@ -1,5 +1,6 @@
 import {verifyMochiFile} from './verified-model-file.mjs?v=1';
 import {createSourcePool} from './source-pool.mjs?v=1';
+import {avatarGeometryPolicy} from './avatar-geometry-policy.mjs?v=1';
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import {normalizeSkinMaterials} from './skin-material.mjs';
 import {createFaceController} from './face-texture.mjs?v=4';
@@ -26,12 +27,12 @@ export function readLocalVrm(bytes){
  if([...json.buffers??[],...json.images??[]].some(x=>x.uri!==undefined))throw Error('仅支持内嵌贴图的本地 VRM，不加载外部资源');
  return {json,vrm};
 }
-function disposeScene(scene,sharedTextures=false){
+function disposeScene(scene,sharedTextures=false,sourceGeometry=null){
  if(!scene)return;
  scene.removeFromParent();
  const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
  scene.traverse(n=>{if(n.isMesh){geometries.add(n.geometry);for(const m of [].concat(n.material??[])){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}}if(n.isSkinnedMesh)skeletons.add(n.skeleton)});
- for(const s of skeletons)s.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();if(!sharedTextures)for(const t of textures){t.dispose();t.source?.data?.close?.()}
+ for(const s of skeletons)s.dispose();for(const g of geometries)if(!sourceGeometry?.has(g))g.dispose();for(const m of materials)m.dispose();if(!sharedTextures)for(const t of textures){t.dispose();t.source?.data?.close?.()}
 }
 let motionPromise;
 function getMotion(){return motionPromise??=fetch(new URL('./mochi-motion-v1.json?v=1',import.meta.url),{redirect:'error',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('动作文件加载失败');return r.json()}).catch(e=>{motionPromise=null;throw e})}
@@ -58,8 +59,7 @@ async function decodeSource(file){
  return {scene,parser,vrm,motion};
 }
 const localSources=createSourcePool(source=>disposeScene(source.scene));
-// Keep independent geometry/attribute wrappers so renderer disposal and index replacement
-// are per avatar. Only facial position and position morph arrays require private copies.
+// Mutable geometry retains independent wrappers. Face vertex edits also need private arrays.
 function cloneAvatarGeometry(source,mutableFace){
  const g=new T.BufferGeometry();
  g.name=source.name;g.morphTargetsRelative=source.morphTargetsRelative;
@@ -80,22 +80,23 @@ async function acquireSource(file){
  const key=await verifyMochiFile(file);
  const lease=await localSources.acquire(key,()=>modelDecodeQueue.run(()=>decodeSource(file),{priority:10}));
  const source=lease.value;
- let clone;
+ let clone;const map=new Map(),materials=new Map(),geometry=new Map(),skeletons=new Set();
+ const {privateGeometry,mutableFace,sourceGeometry}=avatarGeometryPolicy(source.scene);
  try{
- clone=source.scene.clone(true);const map=new Map(),materials=new Map(),geometry=new Map();
- const from=[],to=[],mutableFace=new Set();source.scene.traverse(n=>{from.push(n);if(n.isMesh&&[].concat(n.material??[]).some(m=>/EyeIris|EyeHighlight|EyeWhite|FaceEyeline/.test(m.name)))mutableFace.add(n.geometry)});clone.traverse(n=>to.push(n));
+ clone=source.scene.clone(true);
+ const from=[],to=[];source.scene.traverse(n=>from.push(n));clone.traverse(n=>to.push(n));
  from.forEach((n,i)=>map.set(n,to[i]));
  for(const n of from){const c=map.get(n);if(n.isMesh){
-   // Clothing masks mutate the body index. Each avatar therefore owns geometry
-   // and material state while immutable texture images and decoded source are shared.
-   if(!geometry.has(n.geometry))geometry.set(n.geometry,cloneAvatarGeometry(n.geometry,mutableFace.has(n.geometry)));c.geometry=geometry.get(n.geometry);
+   // Immutable geometry is leased from the verified source. Body/face aliases
+   // stay private even when another mesh using the same geometry is immutable.
+   if(privateGeometry.has(n.geometry)){if(!geometry.has(n.geometry))geometry.set(n.geometry,cloneAvatarGeometry(n.geometry,mutableFace.has(n.geometry)));c.geometry=geometry.get(n.geometry)}else c.geometry=n.geometry;
    const own=m=>{if(!materials.has(m))materials.set(m,m.clone());return materials.get(m)};
    c.material=Array.isArray(n.material)?n.material.map(own):own(n.material);
-   if(n.isSkinnedMesh){c.bind(new T.Skeleton(n.skeleton.bones.map(b=>map.get(b)),n.skeleton.boneInverses.map(m=>m.clone())),n.bindMatrix.clone())}
+   if(n.isSkinnedMesh){const skeleton=new T.Skeleton(n.skeleton.bones.map(b=>map.get(b)),n.skeleton.boneInverses.map(m=>m.clone()));skeletons.add(skeleton);c.bind(skeleton,n.bindMatrix.clone())}
   }}
- let released=false;return {...source,scene:clone,parser:{getDependency:async(type,id)=>map.get(await source.parser.getDependency(type,id))},release(){if(released)return;released=true;try{disposeScene(clone,true)}finally{lease.release()}}};
- }catch(e){// A partially cloned scene may still refer to source materials; do not dispose it blindly.
-  clone?.removeFromParent();lease.release();throw e}
+ let released=false;return {...source,scene:clone,parser:{getDependency:async(type,id)=>map.get(await source.parser.getDependency(type,id))},release(){if(released)return;released=true;try{disposeScene(clone,true,sourceGeometry)}finally{lease.release()}}};
+ }catch(e){// Dispose only allocations we actually own; unprocessed clone meshes may still alias the source.
+  clone?.removeFromParent();try{for(const g of geometry.values())g.dispose();for(const m of materials.values())m.dispose();for(const skeleton of skeletons)skeleton.dispose()}finally{lease.release()}throw e}
 }
 export async function loadLocalMochi(file){
  if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
