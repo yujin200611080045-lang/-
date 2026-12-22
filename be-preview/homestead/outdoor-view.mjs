@@ -1,3 +1,5 @@
+import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
+import {disposeModelTemplate} from './model-template-disposal.mjs?v=1';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {expansionAssets} from './furniture-expansion-assets.mjs?v=1';
 import {duskIntensity} from './light-budget.mjs?v=1';
@@ -82,7 +84,7 @@ export function createOutdoorView(scene,world,changed=()=>{}){
    const p=row.points[0],bounds=expansionAssets[entry.asset].bounds;
    group.position.set(p.x,ground(p.x,p.z),p.z);group.rotation.y=row.angle;let alive=true;
    const motion={part:null,phase:0,angle:0};
-   if(!assets.has(entry.asset))assets.set(entry.asset,loader.loadAsync(new URL('./assets/furniture/'+entry.asset+'.glb',import.meta.url).href).then(g=>{if(disposed){g.scene.traverse(mesh=>{if(mesh.isMesh){mesh.geometry.dispose();for(const m of [].concat(mesh.material)){m.map?.dispose();m.dispose()}}});return null}return g.scene}).catch(()=>{assets.delete(entry.asset);return null}));
+   if(!assets.has(entry.asset))assets.set(entry.asset,modelDecodeQueue.run(()=>loader.loadAsync(new URL('./assets/furniture/'+entry.asset+'.glb',import.meta.url).href),{cancelled:()=>disposed}).then(g=>{if(disposed){disposeModelTemplate(g.scene);return null}return g.scene}).catch(()=>{assets.delete(entry.asset);return null}));
    assets.get(entry.asset).then(template=>{
     if(!alive||!template||disposed)return;
     const shape=template.clone(true),normalized=new THREE.Group();normalized.scale.setScalar(entry.scale);
@@ -315,11 +317,11 @@ export function createOutdoorView(scene,world,changed=()=>{}){
   return [...models.values()].flatMap(({row,group})=>{const spec=outdoorCatalog[row.kind];if(!spec.light&&row.kind!=='lantern')return [];const {x,y,z}=group.position;if(Math.hypot(x-position.x,z-position.z)>17)return [];return [{id:row.id,x,y:y+(spec.height??2)*.82,z,strength:38*strength,range:8,color:'#ffcb8e',priority:2}]});
  }
  function dispose(){
-  disposed=true;glowTexture.dispose();glowMaterial.dispose();for(const promise of assets.values())promise.then(scene=>scene?.traverse(mesh=>{if(mesh.isMesh){mesh.geometry.dispose();for(const m of [].concat(mesh.material)){m.map?.dispose();m.dispose()}}}));assets.clear();
-  ghost?.dispose();for(const model of models.values())model.dispose();
+  if(disposed)return;disposed=true;glowTexture.dispose();glowMaterial.dispose();for(const promise of assets.values())void promise.then(scene=>disposeModelTemplate(scene));assets.clear();
+  ghost?.dispose();ghost=null;for(const model of models.values())model.dispose();models.clear();
   for(const geo of [box,round,ball,roof])geo.dispose();
   for(const mat of [...materials.values(),...ghostMaterials])mat.dispose();
-  clearCrops();root.removeFromParent();
+  clearCrops();root.removeFromParent();root.clear();
  }
  return {sync,preview,pick,farm,grow,animateActivity,lightCandidates,dispose};
 }
