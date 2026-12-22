@@ -32,6 +32,8 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{},o
  root.add(drops.root,overhead,walking);
  const loader=new GLTFLoader(),materials=new Map(),textures=new Map(),geometries=new Set(),sourceMaterials=new Set(),sourceTextures=new Set(),handles=new Map(),poses=new Map(),pending=new Set();
  const regions=new Map(),rows=new Map(),assetCache=new Map(),draws=[];
+ const resident=new Set();let evictions=0;
+ const regionEpoch=new WeakMap();
  const dummy=new THREE.Object3D(),matrix=new THREE.Matrix4(),growthScale=new THREE.Vector3(),climate=ecologyClimate(world.seed),tint=new THREE.Color(),warm=new THREE.Color('#ffe8a0');
  let trim={cards:0,areaBefore:0,areaAfter:0};
  let diagnostic={},disposed=false,selection=null,lastCamera,lastProfile,success=0,failed=0;
@@ -158,12 +160,22 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{},o
  function loadInto(group,records,built,name,items,wanted){
   const tier=tierFor(name,wanted),key=name+':'+tier;
   if(built.has(key))return;built.add(key);
+  const epoch=regionEpoch.get(group)??0;
   const job=load(tier==='low'?name+'_lod':tier==='far'?name+'_far':name).then(asset=>{
-   if(disposed)return;createBatch(name,asset,items,group,records,tier);if(lastCamera)update(lastCamera,lastProfile);changed();
+   if(disposed||(regionEpoch.get(group)??0)!==epoch)return;createBatch(name,asset,items,group,records,tier);if(lastCamera)update(lastCamera,lastProfile);changed();
   });
   pending.add(job);job.finally(()=>pending.delete(job));
  }
  const overviewBuilt=new Set();
+ function releaseRegion(region){
+  regionEpoch.set(region.group,(regionEpoch.get(region.group)??0)+1);
+  for(const {mesh} of region.draws){
+   for(const id of mesh.userData.ids){const prior=handles.get(id);if(!prior)continue;const keep=prior.filter(h=>h.mesh!==mesh);if(keep.length)handles.set(id,keep);else handles.delete(id)}
+   mesh.removeFromParent();mesh.dispose();
+  }
+  // Geometry, material and texture templates belong to the shared asset cache.
+  region.draws.length=0;region.built.clear();region.detail=false;region.medium=false;region.group.visible=false;resident.delete(region);evictions++;
+ }
  function applyQuality(records,distance,profile,walk,wanted){
   const available=new Map();
   for(const r of records){if(!available.has(r.name))available.set(r.name,new Set());available.get(r.name).add(r.tier)}
@@ -187,10 +199,16 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{},o
    }
    applyQuality(draws,camera.zoom*.48,profile,false,wanted);
   }else{
-   const ordered=[...regions.values()].map(region=>[region,Math.hypot(camera.x-region.x,camera.z-region.z)]).sort((a,b)=>a[1]-b[1]);
+   const cell=options.chunkSize||15,loadRadius=profile.far+8,releaseRadius=loadRadius+Math.max(24,cell*2);
+   const ordered=[];
+   // Only enumerate cells inside the current view radius, not the entire island.
+   for(let i=Math.floor((camera.x-loadRadius)/cell);i<=Math.floor((camera.x+loadRadius)/cell);i++)for(let j=Math.floor((camera.z-loadRadius)/cell);j<=Math.floor((camera.z+loadRadius)/cell);j++){
+    const region=regions.get(i+':'+j);if(!region)continue;const d=Math.hypot(camera.x-region.x,camera.z-region.z);if(d<loadRadius)ordered.push([region,d]);
+   }
+   for(const region of resident){const d=Math.hypot(camera.x-region.x,camera.z-region.z);region.group.visible=d<loadRadius;if(d>releaseRadius)releaseRegion(region)}
+   ordered.sort((a,b)=>a[1]-b[1]);
    for(const [region,d] of ordered){
-    region.group.visible=d<profile.far+8;
-    if(!region.group.visible)continue;
+    region.group.visible=true;resident.add(region);
     const detail=d<(region.detail?17:12)||profile.density>.65&&d<(region.detail?25:20);region.detail=detail;
     const medium=d<(region.medium?35:28);region.medium=medium;
     const wanted=new Map();
@@ -223,10 +241,10 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{},o
   for(const im of images)im.close();
   root.traverse(node=>{if(node.isInstancedMesh)node.dispose()});
   for(const region of regions.values()){region.group.clear();region.rows.clear();region.draws.length=0;region.built.clear()}
-  overhead.clear();walking.clear();root.clear();root.removeFromParent();
+  resident.clear();overhead.clear();walking.clear();root.clear();root.removeFromParent();
   for(const index of [materials,textures,handles,poses,regions,rows,assetCache])index.clear();
   for(const set of [geometries,sourceMaterials,sourceTextures,overviewBuilt,pending])set.clear();draws.length=0;lastCamera=null;lastProfile=null;
  }
  function renderStats(){const tiers={};let batches=0,instances=0,alphaBatches=0;root.traverseVisible(n=>{if(!n.isInstancedMesh)return;batches++;instances+=n.count;if(n.material.alphaTest>0)alphaBatches++});for(const records of [draws,...[...regions.values()].map(r=>r.draws)])for(const r of records){if(!r.mesh.visible||!r.mesh.parent.visible||!r.mesh.parent.parent.visible)continue;tiers[r.tier]=(tiers[r.tier]??0)+r.mesh.count}return {batches,instances,alphaBatches,tiers}}
- return {root,update,select,pose,restore,canPick,pick,renderStats,setDiagnostic(flags){diagnostic=flags;if(lastCamera)update(lastCamera,lastProfile)},updateDrops:drops.updateDrops,dispose,stats:()=>({loaded:success,failed,pending:pending.size,trim:{...trim},chunkSize:options.chunkSize||15})};
+ return {root,update,select,pose,restore,canPick,pick,renderStats,setDiagnostic(flags){diagnostic=flags;if(lastCamera)update(lastCamera,lastProfile)},updateDrops:drops.updateDrops,dispose,stats:()=>({loaded:success,failed,pending:pending.size,trim:{...trim},chunkSize:options.chunkSize||15,residentRegions:resident.size,evictedRegions:evictions})};
 }
