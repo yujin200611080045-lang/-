@@ -1,3 +1,4 @@
+import {landscapeView,landscapeLayerVisible} from './landscape-view.mjs';
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import {disposeModelTemplate} from './model-template-disposal.mjs?v=1';
 import {groundPlantHeight,landscapeTreeHeight} from './plant-scale.mjs?v=2';
@@ -183,13 +184,13 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{},o
    const near=distance<15,desired=tierFor(name,wanted.get(name)??'low'),options=available.get(name);
    const use=options.has(desired)?desired:['both','low','far','high'].find(t=>options.has(t));
    mesh.castShadow=Boolean(profile.shadow&&kind==='tree'&&walk&&near);
-   mesh.visible=!(diagnostic.hideFoliage&&mesh.material.alphaTest>0&&!/Bark/i.test(mesh.material.name))&&tier===use&&(!small.has(kind)||distance<profile.far);
+   mesh.visible=!(diagnostic.hideFoliage&&mesh.material.alphaTest>0&&!/Bark/i.test(mesh.material.name))&&tier===use&&(!small.has(kind)||distance<(world.terrain.horizontal?Math.min(profile.far,32):profile.far));
    const ratio=small.has(kind)?(walk&&near?1:walk&&distance<29?Math.max(kind==='fern'||kind==='flower'||kind==='moss'?.82:.72,profile.density):profile.density*(distance<36?.55:.18)):1;
    mesh.count=Math.min(size,Math.ceil(size*ratio));
   }
  }
  function update(camera,profile){
-  if(disposed)return;lastCamera=camera;lastProfile=profile;const walk=Boolean(camera.firstPerson);
+  if(disposed)return;lastCamera=camera;lastProfile=profile;const expanded=Boolean(world.terrain.horizontal),view=landscapeView(camera,profile),walk=expanded?view.local:Boolean(camera.firstPerson);
   drops.update(camera,profile);overhead.visible=!walk;walking.visible=walk;
   if(!walk){
    const wanted=new Map();
@@ -213,6 +214,7 @@ export function createNatureVegetation(world,time,changed=()=>{},report=()=>{},o
     const medium=d<(region.medium?35:28);region.medium=medium;
     const wanted=new Map();
     for(const [name,items] of region.rows){
+     if(expanded&&!landscapeLayerVisible(items[0].kind,d,view))continue;
      const tier=detail&&(!small.has(items[0].kind)||profile.density>.6)?'high':medium?'low':'far';
      wanted.set(name,tier);loadInto(region.group,region.draws,region.built,name,items,tier);
     }

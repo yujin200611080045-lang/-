@@ -1,3 +1,4 @@
+import {landscapeCanopyWidth,landscapeView,landscapeLayerVisible} from './landscape-view.mjs';
 import {groundPlantHeight,crownLeafFactor,treeLandscapeScale} from './plant-scale.mjs?v=2';
 import {fruitSeason} from './temperate.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
@@ -292,12 +293,13 @@ export function createVegetation(world,time,dropsOnly=false){
       for(const sign of [-1,1]){const d=b+sign*.66;limb('smallWood',bx,by,bz,Math.cos(d)*1.05*s,height*.15,Math.sin(d)*1.05*s,.075*s,variant===4?'#c6bcac':'#867254')}
      }
     }
-    const crown=2.23*s*narrow;
+    const width=world.terrain.horizontal?landscapeCanopyWidth(variant):1;
+    const crown=2.23*s*narrow*width;
     stamp('crown',x+lean,y+height*.87,z+drift,crown,2.05*s,crown*.91,palette[1],a,.10);
     for(let i=0;i<4;i++){
-     const b=a+i*2.29,rad=(1.2+.45*rand(i))*s*narrow;
+     const b=a+i*2.29,rad=(1.2+.45*rand(i))*s*narrow*width;
      const cx=x+lean+Math.cos(b)*rad,cz=z+drift+Math.sin(b)*rad;
-     const lobe=1.62*s*narrow*(.83+.27*rand(10+i));
+     const lobe=1.62*s*narrow*width*(.83+.27*rand(10+i));
      stamp('crown',cx,y+height*(i===3?1.075:.72+i*.087),cz,lobe,lobe*(variant===2?1.56:variant===4?1.14:.86),lobe*.84,palette[i===3?2:i%2],b,.13);
     }
     break;
@@ -465,11 +467,12 @@ export function createVegetation(world,time,dropsOnly=false){
  const small=new Set(['fern','mushroom','smallWood','bloom','ground','fruit']);
  function update(camera,profile){
   lastCamera=camera;lastProfile=profile;
-  const walking=Boolean(camera.firstPerson);
+  const expanded=Boolean(world.terrain.horizontal),view=landscapeView(camera,profile);
+  const walking=expanded?view.walking:Boolean(camera.firstPerson);
   // The experimental island is much larger than the legacy map: a zoomed-in
   // orbit must not switch every tree on the entire island to full detail.
   const chunked=walking||world.terrain.experimental&&camera.zoom<105;
-  const visibleRange=walking?profile.far+12:Math.max(profile.far+12,camera.zoom*.76+18);
+  const visibleRange=expanded?view.range:walking?profile.far+12:Math.max(profile.far+12,camera.zoom*.76+18);
   overheadGroup.visible=!chunked;
   walkGroup.visible=chunked;
   if(chunked){
@@ -482,8 +485,8 @@ export function createVegetation(world,time,dropsOnly=false){
      const near=Math.hypot(distance,walking?0:camera.zoom*.42)<(mesh.geometry===geometry?20:16);
      if(far)mesh.geometry=near&&profile.density>.5?geometry:far;
      mesh.material=near?surface:farSurface;
-     mesh.castShadow=!!profile.shadow&&near&&(key==='crown'||key==='branches');
-     mesh.visible=(!small.has(key)||distance<profile.far)&&!(diagnostic.hideFoliage&&['crown','bush','fern','bloom'].includes(key));
+     mesh.castShadow=!!profile.shadow&&near&&(!expanded||distance<view.shadowRange)&&(key==='crown'||key==='branches');
+     mesh.visible=(expanded?landscapeLayerVisible(key,distance,view):!small.has(key)||distance<profile.far)&&!(diagnostic.hideFoliage&&['crown','bush','fern','bloom'].includes(key));
     }
    }
   }else{
@@ -505,7 +508,7 @@ export function createVegetation(world,time,dropsOnly=false){
   for(const {mesh,x,z,size} of grassChunks){
    const distance=Math.hypot(x-camera.x,z-camera.z,camera.zoom*.45);
    const close=distance<27&&camera.zoom<57;
-   mesh.visible=chunked&&!diagnostic.hideFoliage&&distance<(walking?profile.far+9:visibleRange);
+   mesh.visible=chunked&&!diagnostic.hideFoliage&&distance<(expanded?view.groundRange:walking?profile.far+9:visibleRange);
    if(!mesh.visible)continue;
    mesh.geometry=close?grassNear:grassFar;mesh.material=close?grassMaterial:distantMaterial(grassMaterial);
    mesh.count=Math.max(1,Math.round(size*profile.density*(close?1:distance<profile.far?.69:.39)));

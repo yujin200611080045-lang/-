@@ -50,5 +50,5 @@ export function enterExpandedIsland(home){
  if(home.islandArchive?.[expandedMap])return swapIsland(home,expandedMap);
  const source=home.island,fresh=readIsland(null,source.quality);
  const island={...fresh,seed:source.seed||defaultSeed,map:expandedMap,terrainEdits:[],powerSaving:source.powerSaving??fresh.powerSaving,walk:clone(source.walk??fresh.walk),ambience:clone(source.ambience??fresh.ambience),characterLook:source.characterLook?clone(source.characterLook):undefined,characterIdentity:source.characterIdentity,characterEnabled:true,orientationPreference:source.orientationPreference};
- return {...home,island,islandArchive:{...home.islandArchive,[mapOf(source)]:clone(source)}};
+ return {...home,island:clone(island),islandArchive:{...home.islandArchive,[mapOf(source)]:clone(source)}};
 }
