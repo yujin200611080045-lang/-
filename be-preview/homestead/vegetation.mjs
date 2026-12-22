@@ -136,6 +136,9 @@ function blossoms(detail=true){
 
 export function createVegetation(world,time,dropsOnly=false){
  const root=new THREE.Group(),overheadGroup=new THREE.Group(),walkGroup=new THREE.Group();
+ // Batch nodes are stationary; instance transforms remain independently mutable.
+ function freezeLocal(node){node.updateMatrix();node.matrixAutoUpdate=false;return node}
+ freezeLocal(overheadGroup);freezeLocal(walkGroup);
  const allBatches=new Map(),regions=new Map(),grassChunks=[],scenery=[],overviewGrass=[];
  const handles=new Map(),dropBatches=new Map(),dropMeshes=[];
  let batches,plantId,selected,lastCamera,lastProfile,diagnostic={};
@@ -384,7 +387,7 @@ export function createVegetation(world,time,dropsOnly=false){
   mesh.userData.ids=[];mesh.userData.seasonKey="grass";
   grass.forEach((o,i)=>register(o.id,mesh,i));
   grassChunks.push({mesh,x:chunk.x,z:chunk.z,size:grass.length});
-  root.add(mesh);
+  root.add(freezeLocal(mesh));
  }
  // Full-island view has one shared grass batch rather than hundreds of
  // tiny draw submissions. Actual world objects and walking batches stay intact.
@@ -395,7 +398,7 @@ export function createVegetation(world,time,dropsOnly=false){
   for(let i=0;i<overviewGrass.length;i++){
    const o=overviewGrass[i];dummy.position.set(o.x,o.y,o.z);dummy.rotation.set(0,o.angle,0);dummy.scale.set(.48*o.scale,groundPlantHeight('grass',o.scale,o.variant),.48*o.scale);dummy.updateMatrix();grassOverview.setMatrixAt(i,dummy.matrix);grassOverview.setColorAt(i,color.set(pigments.grass[o.variant]));register(o.id,grassOverview,i);
   }
-  grassOverview.computeBoundingSphere();overheadGroup.add(grassOverview);
+  grassOverview.computeBoundingSphere();overheadGroup.add(freezeLocal(grassOverview));
  }
  function instance(key,items,group){
   const [geometry,surface,far,shadows]=meshByName[key];
@@ -409,7 +412,7 @@ export function createVegetation(world,time,dropsOnly=false){
   mesh.computeBoundingSphere();
   mesh.userData.ids=[];mesh.userData.seasonKey=key;
   items.forEach(([, ,id],i)=>register(id,mesh,i));
-  group.add(mesh);
+  group.add(freezeLocal(mesh));
   return {key,mesh,geometry,far,surface,farSurface:distantMaterial(surface)};
  }
  for(const region of regions.values()){
@@ -427,7 +430,7 @@ export function createVegetation(world,time,dropsOnly=false){
   const mesh=new THREE.InstancedMesh(geometry,surface,items.length);
   mesh.receiveShadow=true;
   dropMeshes.push({mesh,items});
-  root.add(mesh);
+  root.add(freezeLocal(mesh));
  }
  function updateDrops(){
   for(const object of world.objects.values())if(object.parent)handles.delete(object.id);
@@ -451,7 +454,7 @@ export function createVegetation(world,time,dropsOnly=false){
  let walkBuilt=false;
  function buildWalk(){
   for(const region of regions.values()){
-   region.group=new THREE.Group();
+   region.group=freezeLocal(new THREE.Group());
    for(const [key,items] of region.batches)region.meshes.push(instance(key,items,region.group));
    region.batches.clear();
    walkGroup.add(region.group);
@@ -492,14 +495,17 @@ export function createVegetation(world,time,dropsOnly=false){
    }
   }
   if(grassOverview){
-   grassOverview.geometry=camera.zoom<55?grassNear:grassFar;grassOverview.material=camera.zoom<55?grassMaterial:distantMaterial(grassMaterial);
    grassOverview.visible=!chunked&&!diagnostic.hideFoliage;
-   grassOverview.count=Math.max(1,Math.round(overviewGrass.length*profile.density*(camera.zoom<55?1:.39)));
+   if(grassOverview.visible){
+    grassOverview.geometry=camera.zoom<55?grassNear:grassFar;grassOverview.material=camera.zoom<55?grassMaterial:distantMaterial(grassMaterial);
+    grassOverview.count=Math.max(1,Math.round(overviewGrass.length*profile.density*(camera.zoom<55?1:.39)));
+   }
   }
   for(const {mesh,x,z,size} of grassChunks){
    const distance=Math.hypot(x-camera.x,z-camera.z,camera.zoom*.45);
    const close=distance<27&&camera.zoom<57;
    mesh.visible=chunked&&!diagnostic.hideFoliage&&distance<(walking?profile.far+9:visibleRange);
+   if(!mesh.visible)continue;
    mesh.geometry=close?grassNear:grassFar;mesh.material=close?grassMaterial:distantMaterial(grassMaterial);
    mesh.count=Math.max(1,Math.round(size*profile.density*(close?1:distance<profile.far?.69:.39)));
   }
