@@ -1,6 +1,7 @@
 // Original hand-painted style atlas layers for the exact evaluated Mochi UV.
 // No third-party artwork or original model texture is included in the build.
 import * as T from '../park-vendor/three.module.js';
+import {originalFaceGeometry,fullyClearedHighlight} from './face-resource-policy.mjs?v=1';
 import {normalizeFace,eyeShapeScale} from '../face-look.mjs?v=2';
 import {restoreFaceTexture} from './mochi-device.mjs?v=7';
 const slots={iris:/EyeIris/,highlight:/EyeHighlight/,white:/EyeWhite/,line:/FaceEyeline/,brow:/FaceBrow/,skin:/Face_00_SKIN/,mouth:/FaceMouth/};
@@ -69,7 +70,7 @@ function drawIris(m,face,images){
   ctx.restore()
  }return c
 }
-function drawHighlight(m,face,images){const [c,ctx]=imageCopy(m);for(let i=0;i<2;i++){let e=face[sideNames[i]];if(e.style==='jelly'||e.style==='local'&&images[e.irisFile])ctx.clearRect(i*512,0,512,512)}return c}
+function drawHighlight(m,face,images){const im=original(m);if(fullyClearedHighlight(im.width,im.height,sideNames.map(s=>face[s]),images)){const old=redrawCanvases.get(m);return old?.width===1&&old?.height===1?old:canvas(1,1)}const [c,ctx]=imageCopy(m);for(let i=0;i<2;i++){let e=face[sideNames[i]];if(e.style==='jelly'||e.style==='local'&&images[e.irisFile])ctx.clearRect(i*512,0,512,512)}return c}
 function tintHalf(ctx,im,i,color,scale=1,cy=100,lashes='soft',image=null,e=null){
  const w=im.width/2,h=im.height,tmp=canvas(w,h),t=tmp.getContext('2d');
  if(image&&e)localCrop(t,image,e,0,0,w,h);else{t.translate(0,cy);t.scale(1,scale);t.translate(0,-cy);t.drawImage(im,i*w,0,w,h,0,0,w,h)}
@@ -100,9 +101,9 @@ function drawSkin(m,face){
 
 function meshSlots(scene){const out={};scene.traverse(n=>{if(!n.isMesh)return;for(const m of [].concat(n.material??[])){for(const [k,re] of Object.entries(slots))if(re.test(m.name)&&m.map?.image)out[k]={m,n,originalMap:m.map}}});return out}
 function getReferenced(geometry){const idx=geometry.index,ids=new Set();if(idx)for(let i=0;i<idx.count;i++)ids.add(idx.getX(i));else for(let i=0;i<geometry.attributes.position.count;i++)ids.add(i);return [...ids]}
-function eyeGeometry(components,face,geo){
+function eyeGeometry(components,face,geo,sourceGeometries){
  for(const name of ['iris','highlight','white','line']){
-  const n=components[name]?.n;if(!n)continue;const g=n.geometry;if(!geo.has(g)){const base=g.attributes.position.clone(),morph=(g.morphAttributes.position??[]).map(a=>a.clone());geo.set(g,{base,morph,ids:getReferenced(g)})}
+  const n=components[name]?.n;if(!n)continue;const g=n.geometry;if(!geo.has(g)){const {base,morph}=originalFaceGeometry(g,sourceGeometries?.get(g));geo.set(g,{base,morph,ids:getReferenced(g)})}
   const {base,morph,ids}=geo.get(g),positions=g.attributes.position;
   for(const i of ids){const x=base.getX(i),y=base.getY(i),z=base.getZ(i);const e=face[x<0?'right':'left'],dir=x<0?-1:1,cx=dir*.063,cy=.865;
    const {x:baseX,y:sy}=eyeShapeScale(e),sx=baseX*(e.style==='local'&&e.source==='heart'&&['iris','highlight'].includes(name)?1.12:1),a=e.style==='original'?0:e.tilt*Math.PI/180*dir,cs=Math.cos(a),sn=Math.sin(a),dx=(x-cx)*sx,dy=(y-cy)*sy;
@@ -112,7 +113,7 @@ function eyeGeometry(components,face,geo){
   positions.needsUpdate=true;for(const p of g.morphAttributes.position??[])p.needsUpdate=true;
  }
 }
-export function createFaceController(scene){
+export function createFaceController(scene,{sourceGeometries}={}){
  const components=meshSlots(scene),textures=new Map(),images={},imagePromises=new Map(),geo=new Map();let face=normalizeFace(),signature='',geomSignature='',generation=0,disposed=false,redrawTimer=null;
  function resetMap(k){const slot=components[k];if(!slot)return;const old=textures.get(k);if(old){const image=old.image;old.dispose();if(image?.tagName==='CANVAS')image.width=image.height=1}textures.delete(k);redrawCanvases.delete(slot.m);slot.m.map=slot.originalMap;slot.m.needsUpdate=true}
  function update(k,c){const slot=components[k];if(!slot)return;let t=textures.get(k);if(t){const old=t.image;t.image=c;t.needsUpdate=true;if(old!==c&&old?.tagName==='CANVAS')old.width=old.height=1}else{t=createMap(slot.m,c);textures.set(k,t)}redrawCanvases.set(slot.m,c);slot.m.map=t;slot.m.toneMapped=false;slot.m.needsUpdate=true}
@@ -121,7 +122,7 @@ export function createFaceController(scene){
   for(const [k,fn] of [['iris',drawIris],['highlight',drawHighlight],['line',drawLine],['white',drawWhite]])if(components[k])active?update(k,fn(components[k].m,face,images)):resetMap(k);
   if(components.brow)face.brow.style==='original'?resetMap('brow'):update('brow',drawBrow(components.brow.m,face,images));
   if(components.skin){const changed=face.cheek.style!=='original'||face.cheek.decoration!=='none'||face.nose!=='original';changed?update('skin',drawSkin(components.skin.m,face)):resetMap('skin')}
-  const gsig=JSON.stringify(sideNames.map(k=>{const e=face[k];return [e.style,e.source,e.shape,e.size,e.width,e.height,e.spacing,e.tilt]}));if((active||geo.size)&&gsig!==geomSignature){eyeGeometry(components,face,geo);geomSignature=gsig}
+  const gsig=JSON.stringify(sideNames.map(k=>{const e=face[k];return [e.style,e.source,e.shape,e.size,e.width,e.height,e.spacing,e.tilt]}));if((active||geo.size)&&gsig!==geomSignature){eyeGeometry(components,face,geo,sourceGeometries);geomSignature=gsig}
  }
  // Always read immutable source maps, not a preceding paint pass.
  
