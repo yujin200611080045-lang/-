@@ -1,6 +1,6 @@
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {createLiveSample} from './live-performance-sample.mjs?v=1';
-import {showIslandAtlas} from './island-atlas.mjs?v=2';
+import {showIslandAtlas} from './island-atlas.mjs?v=3';
 import {poseChanged} from './power-policy.mjs?v=1';
 import {actionLabel} from './pair-catalog.mjs?v=5';
 import {installHomeHUD} from './home-hud.mjs?v=19';
@@ -16,12 +16,12 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=111';
+import {mountIsland} from './scene.mjs?v=112';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
 import {attachOutdoor} from './outdoor-ui.mjs?v=15';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=36';
-import {prepareIslandHome,swapIsland,originalMap,legacyMap} from './island-migration.mjs?v=5';
+import {prepareIslandHome,swapIsland,enterExpandedIsland,originalMap,legacyMap,expandedMap} from './island-migration.mjs?v=6';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=2';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
@@ -66,7 +66,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  const rawHousehold=home?.island?.household;
  const entry=enteredHousehold(rawHousehold);island={...island,household:entry.household};
  try{const cached=JSON.parse(journal.getItem(poseKey+':residents')||'{}');for(const [k,m] of Object.entries(island.household.members))if(cached[k]?.kind===m.kind&&cached[k]?.joined===m.joined&&cached[k]?.updated>=m.updated)island.household.members[k]={...m,position:cached[k].position,activity:cached[k].activity,updated:cached[k].updated}}catch{}
- const eventKey='be-home-residence-events:'+primaryKey+':'+island.seed;
+ const eventKey='be-home-residence-events:'+primaryKey+':'+island.seed+(island.map===expandedMap?':'+expandedMap:'');
  let pendingResidence=[];try{pendingResidence=JSON.parse(journal.getItem(eventKey)||'[]')}catch{}
  const remembered=island.characterPositions?.[primaryKey];if(remembered&&readActorPose(remembered.at))island={...island,characterPosition:remembered.at,characterPositionAt:remembered.savedAt};
  else if(island.characterIdentity&&island.characterIdentity!==primaryKey)island={...island,characterPosition:null,characterPositionAt:0};
@@ -236,8 +236,11 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  travel.querySelector('[data-home]').onclick=()=>{const p=currentPose();if(!p||!world)return;const entries=world.world.homeEntrances().slice().sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));if(entries.length)jumpTo(entries[0]);else travelStatus.textContent='尚未建造住宅'};
  const mapPanel=document.createElement('details');mapPanel.innerHTML='<summary>岛屿与存档</summary><p data-map-status></p><button type="button" data-map-swap></button><button type="button" data-map-backup>导出完整岛屿备份 JSON</button>';formStatus.before(mapPanel);
  const swap=mapPanel.querySelector('[data-map-swap]'),targetMap=island.map===originalMap?legacyMap:originalMap;
- mapPanel.querySelector('[data-map-status]').textContent=island.map===originalMap?(home.islandArchive?.[legacyMap]?'当前：原创正式岛屿（28.4%水域）。旧岛完整保留在备份中；可携带用品与能安全落地的宠物已迁移，旧建筑、牧场及坐标记录留在旧岛。':'当前：原创正式岛屿（28.4%水域），没有旧岛备份。'):'当前：已恢复旧岛。原创岛的建设进度独立保存。';
- swap.textContent=targetMap===legacyMap?'恢复旧岛（保留新版进度）':'返回原创新版岛屿';swap.hidden=!home.islandArchive?.[targetMap];
+ const names={[originalMap]:'原创岛',[legacyMap]:'旧岛',[expandedMap]:'扩展岛（测试版）'};
+ mapPanel.querySelector('[data-map-status]').textContent='当前：'+(names[island.map]??'岛屿')+'。各岛建设与物品独立保存。扩展岛暂不支持地形编辑。';
+ swap.textContent='返回'+names[targetMap];swap.hidden=!home.islandArchive?.[targetMap];
+ const expandedButton=document.createElement('button');expandedButton.type='button';expandedButton.textContent=home.islandArchive?.[expandedMap]?'返回扩展岛（测试版）':'进入扩展岛（测试版）';expandedButton.hidden=island.map===expandedMap;mapPanel.insertBefore(expandedButton,mapPanel.querySelector('[data-map-backup]'));
+ const legacyReturn=document.createElement('button');legacyReturn.type='button';legacyReturn.textContent='返回旧岛';legacyReturn.hidden=island.map!==expandedMap||!home.islandArchive?.[legacyMap];mapPanel.insertBefore(legacyReturn,mapPanel.querySelector('[data-map-backup]'));
  async function saveAndRestart(nextHome){
   if(saving)return;
   saving=true;
@@ -247,9 +250,11 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   if(saving||!world)return;
   try{const current={...home,island:world.snapshotAnimals(island)};await saveAndRestart(swapIsland(current,targetMap))}catch(e){formStatus.textContent=e.message}
  };
+ expandedButton.onclick=async()=>{if(saving||!world)return;if(!home.islandArchive?.[expandedMap]&&!confirm('扩展岛开启独立存档。原岛完整保留，建筑、物品及宠物不自动迁移。继续？'))return;try{await saveAndRestart(enterExpandedIsland({...home,island:{...world.snapshotAnimals(island),characterPosition:currentPose()??island.characterPosition,characterPositions:positionMap(island),characterPositionAt:Date.now()}}))}catch(e){formStatus.textContent=e.message}};
+ legacyReturn.onclick=async()=>{if(saving||!world)return;try{await saveAndRestart(swapIsland({...home,island:world.snapshotAnimals(island)},legacyMap))}catch(e){formStatus.textContent=e.message}};
  mapPanel.querySelector('[data-map-backup]').onclick=()=>{
   const payload={...home,island:world?.snapshotAnimals(island)??island},url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
-  const a=document.createElement('a');a.href=url;a.download='家园双岛备份-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  const a=document.createElement('a');a.href=url;a.download='家园全岛备份-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
  };
  const terrainPanel=document.createElement('button');terrainPanel.type='button';terrainPanel.textContent='地形建设';formStatus.before(terrainPanel);terrainPanel.hidden=island.map!==originalMap;
  let terrainTool=null,terrainCenter=null,terrainTap=null;

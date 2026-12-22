@@ -1,8 +1,9 @@
 import {atlasZoomLimit,atlasScaleMeters} from './island-view-scale.mjs';
-import {createOriginalTerrain} from './original-terrain.mjs?v=3';
+import {createOriginalTerrain,createScaledTerrainCandidate} from './original-terrain.mjs?v=4';
+import {expandedMap,expandedGridTier} from './island-map-ids.mjs';
 import {createTerrain} from './terrain.mjs?v=6';
-import {createWorld} from './world.mjs?v=14';
-import {prepareIslandHome,originalMap} from './island-migration.mjs?v=5';
+import {createWorld} from './world.mjs?v=15';
+import {prepareIslandHome,originalMap} from './island-migration.mjs?v=6';
 import {readIsland} from './state.mjs?v=33';
 import {coveredPlants} from './build-site.mjs?v=8';
 import {objectsInVolumes} from './build-space.mjs?v=9';
@@ -14,7 +15,7 @@ import {renderDetailedAtlas,renderMiniature} from './atlas-render.mjs?v=2';
 import {localPoint} from './island-orientation.mjs?v=3';
 
 export function atlasState(home){return readIsland(prepareIslandHome(home,'low').home,'low')}
-export function atlasTerrain(state){return state.map===originalMap?createOriginalTerrain(state.seed,state.terrainEdits):createTerrain(state.seed)}
+export function atlasTerrain(state){return state.map===expandedMap?createScaledTerrainCandidate(state.seed,undefined,expandedGridTier):state.map===originalMap?createOriginalTerrain(state.seed,state.terrainEdits):createTerrain(state.seed)}
 export function atlasWorld(state){const w=createWorld(state);w.setCover(new Set([...coveredPlants(w,state.buildings),...objectsInVolumes(w,state.outdoor.objects.flatMap(outdoorBoxes),{covered:true}).map(o=>o.id)]));// Landing from the app gate is outdoors only. Match live collision for outdoor fixtures
  // and exclude roof footprints rather than guessing an indoor floor.
  const houses=state.buildings.map(h=>({h,occupied:describePlan(h.plan).occupied}));

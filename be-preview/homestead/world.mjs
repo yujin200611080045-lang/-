@@ -1,6 +1,7 @@
 import {habitatWeights,speciesFor} from './temperate.mjs?v=1';
 import {ecologyClimate,plantPhenology} from './ecology.mjs?v=4';
 import {createOriginalTerrain,createScaledTerrainCandidate} from './original-terrain.mjs?v=4';
+import {expandedMap,expandedGridTier} from './island-map-ids.mjs';
 import {islandEcologyPolicy,ecologyRegionKeys} from './island-ecology-policy.mjs';
 import {clamp,createTerrain,extent,hash,noise,smooth} from './terrain.mjs?v=6';
 
@@ -9,7 +10,7 @@ export function createWorld(state,options={}){
  const {seed}=state;
  // Opt-in diagnostic world only: never reinterpret a saved V137 map.
  if(options.scaledCandidate&&(Object.keys(state.objects??{}).length||state.terrainEdits?.length||state.buildings?.length||state.outdoor?.objects?.length||state.outdoor?.animals?.length||state.furniture?.items?.some(row=>row.placement)))throw new Error('Expanded candidate requires an isolated empty island');
- const terrain=options.scaledCandidate?createScaledTerrainCandidate(seed,options.scale,options.gridTier):options.experimental||state.map==='original-v137'?createOriginalTerrain(seed,state.terrainEdits??[]):createTerrain(seed);
+ const terrain=state.map===expandedMap?createScaledTerrainCandidate(seed,undefined,expandedGridTier):options.scaledCandidate?createScaledTerrainCandidate(seed,options.scale,options.gridTier):options.experimental||state.map==='original-v137'?createOriginalTerrain(seed,state.terrainEdits??[]):createTerrain(seed);
  const ecologyBudget=islandEcologyPolicy(terrain.horizontal??1);
  const experimental=terrain.experimental===true,mapExtent=terrain.extent??extent;
  const objects=new Map(),chunks=new Map();

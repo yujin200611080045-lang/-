@@ -1,13 +1,14 @@
 // Two independently restorable islands. Never reinterpret legacy world IDs,
 // buildings, pens or positions against the new height map.
 import {readIsland,defaultSeed} from './state.mjs?v=33';
-import {createWorld} from './world.mjs?v=14';
+import {createWorld} from './world.mjs?v=15';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {species} from './animals-state.mjs?v=26';
 import {readOutdoor} from './outdoor-site.mjs?v=9';
-export const originalMap='original-v137',legacyMap='legacy-v1';
+import {originalMap,legacyMap,expandedMap,islandMaps} from './island-map-ids.mjs';
+export {originalMap,legacyMap,expandedMap};
 const clone=value=>JSON.parse(JSON.stringify(value));
-const mapOf=s=>s?.map===originalMap?originalMap:legacyMap;
+const mapOf=s=>islandMaps.includes(s?.map)?s.map:legacyMap;
 const fresh=(home,quality)=>{
  const s=readIsland(home,quality);
  const next={...s,seed:defaultSeed,map:originalMap,terrainEdits:[],objects:{},buildings:[],outdoor:readOutdoor(),
@@ -29,17 +30,25 @@ const fresh=(home,quality)=>{
 export function prepareIslandHome(home,quality='medium'){
  const h=home??{},old=h.island;
  if(old?.version!==1)return {home:{...h,island:fresh(h,quality)},needsSave:false,migrated:false};
- if(old.map===originalMap||old.map===legacyMap)return {home:h,needsSave:false,migrated:false};
+ if(islandMaps.includes(old.map))return {home:h,needsSave:false,migrated:false};
  // Copy the original payload verbatim, including unrecognized future fields.
  // Transfer portable supplies and blueprints, not coordinate-dependent records.
  const backup=clone(old);
  return {home:{...h,island:fresh(h,quality),islandArchive:{...h.islandArchive,[legacyMap]:backup}},needsSave:true,migrated:true};
 }
 export function swapIsland(home,target){
- if(![legacyMap,originalMap].includes(target)||!home?.island||mapOf(home.island)===target)throw Error('无效的岛屿切换');
+ if(!islandMaps.includes(target)||!home?.island||mapOf(home.island)===target)throw Error('无效的岛屿切换');
  const archived=home.islandArchive?.[target];
  if(!archived||archived.version!==1)throw Error('没有可恢复的岛屿备份');
  const current=mapOf(home.island),archive={...home.islandArchive,[current]:clone(home.island)};
  delete archive[target];
  return {...home,island:{...clone(archived),map:target},islandArchive:archive};
+}
+
+export function enterExpandedIsland(home){
+ if(!home?.island||home.island.map===expandedMap)throw Error('无效的扩展岛入口');
+ if(home.islandArchive?.[expandedMap])return swapIsland(home,expandedMap);
+ const source=home.island,fresh=readIsland(null,source.quality);
+ const island={...fresh,seed:source.seed||defaultSeed,map:expandedMap,terrainEdits:[],powerSaving:source.powerSaving??fresh.powerSaving,walk:clone(source.walk??fresh.walk),ambience:clone(source.ambience??fresh.ambience),characterLook:source.characterLook?clone(source.characterLook):undefined,characterIdentity:source.characterIdentity,characterEnabled:true,orientationPreference:source.orientationPreference};
+ return {...home,island,islandArchive:{...home.islandArchive,[mapOf(source)]:clone(source)}};
 }
