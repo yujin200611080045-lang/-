@@ -1,4 +1,5 @@
-import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=3';
+import {isCanopyVilla,villaCourtyardCost,planVillaCourtyard} from './villa-courtyard.mjs';
+import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=4';
 import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalog.mjs?v=1';
 import {items,planConstructionMaterials} from './harvest.mjs?v=13';
 import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=8';
@@ -138,7 +139,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
    }
    for(const building of current.buildings){
     existing.append(row(building.plan.name,building.plan.levels.length+' 层 · 已建成',[
-     ['查看图纸','inspect-plan'],['室内观察','look-house'],['修改或扩建','expand-house'],['移动','move-house'],[confirm==='house:'+building.id?'确认拆除':'拆除','delete-house'],
+     ['查看图纸','inspect-plan'],['室内观察','look-house'],['修改或扩建','expand-house'],['移动','move-house'],...(isCanopyVilla(building.plan)?[['建造配套庭院','villa-yard']]:[]),[confirm==='house:'+building.id?'确认拆除':'拆除','delete-house'],
     ],building.id));
    }
    if(!current.blueprints.length)drafts.append(line('还没有图纸'));
@@ -159,14 +160,15 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
     if(preset)detail(preset);
     return;
    }
-   const {openPlan,copyPlan,deletePlan,inspectPlan,lookHouse,expandHouse,deleteHouse,moveHouse}=dom.dataset;
+   const {openPlan,copyPlan,deletePlan,inspectPlan,lookHouse,expandHouse,deleteHouse,moveHouse,villaYard}=dom.dataset;
    const current=state();
    const plan=current.blueprints.find(item=>item.id===(openPlan||copyPlan||deletePlan));
-   const building=current.buildings.find(item=>item.id===(lookHouse||expandHouse||deleteHouse||inspectPlan||moveHouse));
+   const building=current.buildings.find(item=>item.id===(lookHouse||expandHouse||deleteHouse||inspectPlan||moveHouse||villaYard));
    if(plan&&openPlan){edit(plan);return}
    if(building&&inspectPlan){edit({...structuredClone(building.plan),id:makeId()});return}
    if(building&&lookHouse){edit(building.plan,building,true);return}
    if(building&&moveHouse){move(building);return}
+   if(building&&villaYard){const cost=villaCourtyardCost(building);if(!window.confirm('按房屋朝向建造配套庭院（24×28米范围）。所需：'+Object.entries(cost).map(([key,n])=>(items[key]?.name??key)+' ×'+n).join('、')+'。选址冲突时不会扣除材料。'))return;savePending=true;try{const next=planVillaCourtyard(current,scene.world,building);await commit(next.state,next.events,{landClear:true});render();status.textContent='配套庭院已建造'}catch(error){status.textContent=error.message}finally{savePending=false}return}
    if(building&&expandHouse){edit({...structuredClone(building.plan),id:makeId()},building);return}
    if(!(plan||building))return;
    if(deletePlan||deleteHouse){

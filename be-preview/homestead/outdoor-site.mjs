@@ -5,13 +5,13 @@ import {canClearPlant,intersectVolumes,objectsInVolumes,siteVolumes} from './bui
 import {planSiteClear,spendMaterials,toolAvailable} from './harvest.mjs?v=12';
 import {readAnimals} from './animals-state.mjs?v=26';
 import {readFarm,rekeyFarm} from './farm-state.mjs?v=26';
-import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=3';
+import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=4';
 
 export const landUse={pasture:'牧场',farm:'农田',flower:'花园',yard:'庭院'};
 export const tilledSize=.8;
 export const shelterRamp=.62;
 const houseBounds=new WeakMap();
-const isPoint=point=>Number.isFinite(point?.x)&&Number.isFinite(point?.z)&&Math.abs(point.x)<140&&Math.abs(point.z)<140;
+const isPoint=point=>Number.isFinite(point?.x)&&Number.isFinite(point?.z)&&Math.abs(point.x)<310&&Math.abs(point.z)<310;
 const isId=id=>typeof id==='string'&&id.length>0&&id.length<100;
 const bounded=(number,low,high,fallback)=>Number.isFinite(number)?clamp(number,low,high):fallback;
 export function readOutdoor(saved){
@@ -87,7 +87,7 @@ function bakedHouse(house){
 export function outdoorReport(world,state,row,skipId){
  const entry=outdoorCatalog[row.kind];
  if(!row.points.length)return {error:'先在岛上选择位置',clear:[]};
- if(!row.points.every(isPoint))return {error:'请在岛屿范围内放置',clear:[]};
+ if(!row.points.every(p=>isPoint(p)&&Math.abs(p.x)<(world.terrain.extent??140)&&Math.abs(p.z)<(world.terrain.extent??140)))return {error:'请在岛屿范围内放置',clear:[]};
  const category=entry.category,path=segments(row.points);
  if(!entry.size&&category!=='farm'&&!path.length)return {error:category==='bridge'?'还要选择对岸':'至少绘制一小段',clear:[]};
  const boxes=outdoorBoxes(row);

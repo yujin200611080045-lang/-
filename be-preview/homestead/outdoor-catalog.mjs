@@ -1,5 +1,9 @@
 export const outdoorCategories={road:'道路',bridge:'桥梁',fence:'围栏',farm:'农业设施',ranch:'牧场设施',garden:'庭院装饰',leisure:'休闲',lighting:'照明'};
 export const outdoorCatalog={
+ 'reflection-pool':{name:'现代静水景池',category:'garden',size:[4.8,2.4],height:.36,color:'#d8d3c4',cost:{stone:26}},
+ 'villa-planter':{name:'现代长形花坛',category:'garden',size:[2.4,.8],height:.65,color:'#d8d3c4',cost:{stone:8,flower:3}},
+ 'villa-seat':{name:'现代庭院长椅',category:'garden',size:[2,.75],height:.65,color:'#6d5140',cost:{plank:8,stone:4}},
+
  'park-bench':{"name": "公园长椅", "category": "garden", "size": [1.65, 1.0862], "height": 1.1599, "scale": 0.825, "asset": "park-bench", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
  'park-fountain':{"name": "花园喷泉", "category": "garden", "size": [2.0, 2.0], "height": 0.8, "scale": 0.5, "asset": "park-fountain", "light": false, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},
  'park-lantern':{"name": "公园路灯", "category": "lighting", "size": [0.5012, 0.5012], "height": 2.4, "scale": 0.5333333333333333, "asset": "park-lantern", "light": true, "color": "#bdab81", "cost": {"plank": 4, "stone": 2}},

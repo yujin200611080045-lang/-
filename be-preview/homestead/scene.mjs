@@ -45,8 +45,8 @@ import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=
 import {createFurnitureView} from './furniture-view.mjs?v=22';
 import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=33';
 import {createAnimals} from './animals-view.mjs?v=7';
-import {createOutdoorView} from './outdoor-view.mjs?v=10';
-import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=9';
+import {createOutdoorView} from './outdoor-view.mjs?v=11';
+import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=10';
 import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=12';
 
 export function mountIsland(stage,state,parentSignal,onStatus,options={}){

@@ -7,7 +7,7 @@ import * as THREE from '../park-vendor/three.module.js';
 import {worldPoint} from './build-transform.mjs?v=1';
 import {crops} from './farm-catalog.mjs?v=2';
 import {cropStage,tileKey} from './farm-state.mjs?v=26';
-import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=3';
+import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=4';
 import {bridgeProfile,groundHeight,sampleLine,segments,shelterRamp,tilledSize} from './outdoor-site.mjs?v=9';
 
 export function createOutdoorView(scene,world,changed=()=>{}){
@@ -218,6 +218,17 @@ export function createOutdoorView(scene,world,changed=()=>{}){
      b('#94805f',0,h+.14,side*d*.27,w+.24,.13,d*.61,0,pitch);
     }
     if(row.kind!=='kennel')b(straw,-w*.18,.17,-d*.24,w*.48,.14,d*.42);
+   }else if(row.kind==='reflection-pool'){
+    b('#dfdbcf',0,.12,0,w,.24,d);
+    b('#769b98',0,.247,0,w-.32,.012,d-.32);
+    for(const x of [-w/2+.09,w/2-.09])b(color,x,.30,0,.18,.14,d);
+    for(const z of [-d/2+.09,d/2-.09])b(color,0,.30,z,w-.32,.14,.18);
+   }else if(row.kind==='villa-planter'){
+    b(color,0,.21,0,w,.42,d);b('#625f48',0,.425,0,w-.12,.015,d-.12);
+    for(let i=0;i<7;i++){const x=(i-3)*w/8;s(green,x,.54,0,.38,.30,.48);s('#a6bd8d',x,.66,.07,.23,.24,.26)}
+   }else if(row.kind==='villa-seat'){
+    for(const x of [-w*.36,w*.36])b('#d8d3c4',x,.22,0,.22,.44,d*.9);
+    for(let i=0;i<4;i++)b(color,0,.47,(i-1.5)*d/4,w,.085,d*.22);
    }else if(['bench','picnic'].includes(row.kind)){
     const top=row.kind==='picnic'?.74:.47;
     for(const x of [-w*.34,w*.34])for(const z of [-d*.26,d*.26])b(trim,x,top/2,z,.12,top,.12);
