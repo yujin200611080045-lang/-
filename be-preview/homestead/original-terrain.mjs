@@ -1,4 +1,4 @@
-import {islandScaleTarget,scaledIslandDimensions,surveyBuildableGround} from './island-scale.mjs';
+import {islandScaleTarget,islandGridPlan,surveyBuildableGround} from './island-scale.mjs';
 import {applyTerrainEdits} from './terrain-edit.mjs?v=3';
 // Experimental island v2. Deterministic authored watershed, no third-party island
 // mesh and no access to player saves. All distances/heights in metres.
@@ -87,8 +87,12 @@ function hydrology(x,z){
  }
  return best;
 }
-export function createOriginalTerrain(seed,edits=[]){
- const {extent,segments}=islandSize,step=2*extent/segments,side=segments+1,size=side*side;
+export function createOriginalTerrain(seed,edits=[],candidateSegments=islandSize.segments){
+ // Alternate resolutions are only for unsaved terrain candidates. The V137
+ // lattice and terrain-edit replay must remain exactly as before.
+ if(!Number.isInteger(candidateSegments)||candidateSegments<islandSize.segments||candidateSegments>448)throw new RangeError('Invalid terrain grid resolution');
+ if(edits.length&&candidateSegments!==islandSize.segments)throw new RangeError('Saved edits require the original terrain grid');
+ const extent=islandSize.extent,segments=candidateSegments,step=2*extent/segments,side=segments+1,size=side*side;
  const ys=new Float32Array(size),shores=new Float32Array(size),patches=new Float32Array(size),levels=new Float32Array(size),edges=new Float32Array(size),flows=new Float32Array(size);
  levels.fill(NaN);edges.fill(999);
  const phase=hash(1,9,seed)*.55;
@@ -152,14 +156,15 @@ export function createOriginalTerrain(seed,edits=[]){
   for(let z=-extent;z<extent;z+=3)for(let x=-extent;x<extent;x+=3){const s=sample(x,z);if(s.shore>0)biomes[s.biome]=(biomes[s.biome]??0)+1}
   return {waterRatio:wet/land,landArea:land*step*step,waterArea:wet*step*step,maxElevation:high,biomes,lakes:lakes.length,streams:routes.length,waterfalls:falls.length};
  }
- return {...islandSize,experimental:true,platforms,sample,baseSample:(x,z)=>sample(x,z,baseYs),waterAt,hydrology,waterDistance:(x,z)=>Math.min(Math.abs(hydrology(x,z)?.edge??999),Math.abs(sample(x,z).shore)),lakes,falls,routes,grid:{ys,shores,levels,edges,flows,side,step},survey};
+ return {...islandSize,segments,experimental:true,platforms,sample,baseSample:(x,z)=>sample(x,z,baseYs),waterAt,hydrology,waterDistance:(x,z)=>Math.min(Math.abs(hydrology(x,z)?.edge??999),Math.abs(sample(x,z).shore)),lakes,falls,routes,grid:{ys,shores,levels,edges,flows,side,step},survey};
 }
 
 // Candidate generator is intentionally not selected by production world/state.
 // Preserve topology and water levels relative to terrain; maintain the original
 // grid vertex budget. Physical actor/furniture dimensions remain unchanged.
-export function createScaledTerrainCandidate(seed,scale=islandScaleTarget){
- const source=createOriginalTerrain(seed),size=scaledIslandDimensions(islandSize,scale),{horizontal:h,vertical:v}=size;
+export function createScaledTerrainCandidate(seed,scale=islandScaleTarget,tier='overview'){
+ const size=islandGridPlan(islandSize,scale,tier),{horizontal:h,vertical:v}=size;
+ const source=createOriginalTerrain(seed,[],size.segments);
  const point=p=>({...p,x:p.x*h,z:p.z*h});
  const water=w=>w?{...w,level:w.level*v,depth:w.depth*v,edge:w.edge*h,...(Number.isFinite(w.flow)?{flow:w.flow*h}:{})}:null;
  const sample=(x,z)=>{const s=source.sample(x/h,z/h);return {...s,y:s.y*v,shore:s.shore*h,wet:s.wet*h,slope:s.slope*v/h,normalSlope:(s.normalSlope??s.slope)*v/h,ridge:clamp((s.normalSlope??s.slope)*v/h/1.5),waterLevel:s.waterLevel==null?null:s.waterLevel*v}};

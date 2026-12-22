@@ -37,6 +37,29 @@ jobs:
       - name: Test outline, room partition and connectivity
         run: node --test be-preview/homestead/build-outline.test.mjs
 
+  homestead-performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check homestead modules
+        run: find be-preview/homestead -maxdepth 1 -name '*.mjs' -print0 | xargs -0 -r -n 1 node --check
+      - name: Test island scale and recent rendering optimizations
+        run: >-
+          node --test
+          be-preview/homestead/island-scale.test.mjs
+          be-preview/homestead/original-terrain.test.mjs
+          be-preview/homestead/performance.test.mjs
+          be-preview/homestead/furniture-static-transform.test.mjs
+          be-preview/homestead/build-static-transform.test.mjs
+          be-preview/homestead/scene-frame-snapshot.test.mjs
+          be-preview/homestead/water-upload.test.mjs
+          be-preview/homestead/weather-particle-upload.test.mjs
+          be-preview/homestead/gpu-sampling.test.mjs
+
   baseline:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/cognitive-dedup-487'
     runs-on: ubuntu-latest

@@ -4,6 +4,19 @@ export function scaledIslandDimensions(size,{horizontal,vertical}=islandScaleTar
  if(!Number.isFinite(horizontal)||horizontal<1||!Number.isFinite(vertical)||vertical<=0||vertical>horizontal)throw new RangeError('Invalid island scale');
  return {...size,extent:size.extent*horizontal,overviewSpan:size.overviewSpan*horizontal,exploreRadius:size.exploreRadius*horizontal,segments:size.segments,horizontal,vertical};
 }
+// Overview retains the original vertex budget; balanced and detail are opt-in
+// candidate grids, not production quality settings. Count the source arrays
+// (including the retained ecology patch field) plus scaled grid arrays.
+export const islandGridTiers=Object.freeze({overview:224,balanced:320,detail:448});
+export function islandGridPlan(size,scale=islandScaleTarget,tier='overview'){
+ const dimensions=scaledIslandDimensions(size,scale);
+ if(!Object.hasOwn(islandGridTiers,tier))throw new RangeError('Unknown island grid tier');
+ const segments=tier==='overview'?size.segments:islandGridTiers[tier];
+ const vertices=(segments+1)**2,step=2*dimensions.extent/segments;
+ return {...dimensions,tier,segments,vertices,step,triangles:segments*segments*2,
+  sourceGridBytes:vertices*6*4,scaledGridBytes:vertices*5*4,
+  retainedGridBytes:vertices*11*4};
+}
 // Measure continuous dry, gentle ground on the actual triangulated surface.
 // Fixed-size samples avoid counting water and make results comparable in metres.
 export function surveyBuildableGround(terrain,{step=4,maxSlope=.25,shoreBuffer=4,waterBuffer=4}={}){
