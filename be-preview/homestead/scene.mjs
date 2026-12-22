@@ -11,7 +11,7 @@ import {seasonPreview} from './ecology.mjs?v=4';
 import {localPoint as screenPoint} from './island-orientation.mjs?v=3';
 import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
-import {createRenderProfiler} from './render-profiler.mjs?v=3';
+import {createRenderProfiler} from './render-profiler.mjs?v=4';
 import {safeActorPose,readActorPose,cameraArm,peerBlocksStep} from './avatar-navigation.mjs?v=4';
 import {createCharacter3D} from './character-3d.mjs?v=131';
 import {createPairAnimator} from './pair-animation.mjs?v=15';
@@ -324,16 +324,18 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     if(flags.refreshShadows||(fixedPhoto()&&profile.shadow&&(!economy()||now-lastShadow>=400))){renderer.shadowMap.needsUpdate=true;lastShadow=now}
     profiler?.begin(now);
     profiler?.record("cpuUpdate",performance.now()-cpuStart);
-    profiler?.beginGPU();
     const traceSample=traceFrame<3||now-traceLast>=(options.diagnosticMode?1000:3000);
     const traceStart=traceSample?performance.now():0;
     if(traceSample)measure('traceStorage',()=>markHome('frame-submit',{frame:traceFrame,width:canvas.width,height:canvas.height}));
-    measure("renderSubmit",()=>renderer.render(scene,camera.camera));
+    const shadowRefresh=renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate;
+    profiler?.record("shadowRefresh",Number(shadowRefresh));
+    // GPU timer encloses rendering only, not diagnostic storage or resource traversal.
+    profiler?.beginGPU();
+    try{measure("renderSubmit",()=>renderer.render(scene,camera.camera))}finally{profiler?.endGPU()}
     if(traceSample){traceLast=now;markHome('frame-done',{frame:traceFrame,ms:performance.now()-traceStart,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,programs:renderer.info.programs?.length??0})}
     if(traceSample&&now-traceResourcesAt>=(options.diagnosticMode?.startsWith('avatar-')?3000:10000)){traceResourcesAt=now;try{measure('resourceAudit',()=>markHome('resource-estimate',traceResourceBytes()))}catch{markHome('resource-estimate-error')}}
     traceFrame++;
     profiler?.record("cpuFrame",performance.now()-cpuStart);
-    profiler?.endGPU();
     if(profiler){for(const [k,v] of Object.entries({drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,width:canvas.width,height:canvas.height,dpr:currentRatio}))profiler.record(k,v)}
     if(sample){
      const pos=position,avatar=character.snapshot();
