@@ -10,7 +10,7 @@ export async function installedOutfits(baseFile){
  return {base:true,pig,sailor};
 }
 export function createSharedAvatar(local,baseFile,changed,{loadOutfits=installedOutfits}={}){
- let files,loaded=new Set(),worn='base',closed=false,queue=Promise.resolve(),latest=0,requested='base',error='';
+ let files,loaded=new Set(),mufflerFit=null,worn='base',closed=false,queue=Promise.resolve(),latest=0,requested='base',error='';
  async function apply(value){
   const id=++latest,look=normalizeLook(value);requested=look.mochiOutfit;error='';
   queue=queue.catch(()=>{}).then(async()=>{
@@ -29,7 +29,9 @@ export function createSharedAvatar(local,baseFile,changed,{loadOutfits=installed
    local.customizeAppearance(look);
    local.setHairParts(Object.fromEntries(['Front','Middle','Back'].map(k=>[k.toLowerCase(),{enabled:look['mochiHair'+k]!=='none',style:look['mochiHair'+k],color:look['mochi'+k+'Color'],palette:look['mochi'+k+'Palette']}])));
    if(worn==='sailor'){local.setSailorParts(look.mochiSailorParts);local.setSailorColor(look.mochiSailorColor)}
-   for(const style of new Set(['Front','Middle','Back'].map(k=>look['mochiHair'+k]))){
+   const wantedHair=new Set(['Front','Middle','Back'].map(k=>look['mochiHair'+k]).filter(s=>s!=='none'));
+   for(const style of loaded)if(!wantedHair.has(style)){local.removeHair(style);loaded.delete(style)}
+   for(const style of wantedHair){
     if(style==='none'||loaded.has(style)||closed||id!==latest)continue;
     try{
      let file;
@@ -39,10 +41,12 @@ export function createSharedAvatar(local,baseFile,changed,{loadOutfits=installed
     }catch(e){console.warn('共享发型:',e.message)}
    }
    if(closed||id!==latest)return;
-   if(look.mochiMuffler&&!loaded.has('muffler'))try{const m=await fetchMufflerTestResource(baseFile);for(const kind of ['base','sailor','pig']){if(closed)return;await local.wearMuffler(m[kind],kind)}loaded.add('muffler')}catch(e){console.warn('共享围巾:',e.message)}
+   const wantedMuffler=look.mochiMuffler?worn:null;
+   if(mufflerFit!==wantedMuffler){local.removeMufflers();mufflerFit=null}
+   if(wantedMuffler&&!mufflerFit)try{const m=await fetchMufflerTestResource(baseFile);if(closed||id!==latest)return false;if(await local.wearMuffler(m[wantedMuffler],wantedMuffler)){if(closed)return false;mufflerFit=wantedMuffler}}catch(e){console.warn('共享围巾:',e.message)}
    if(!closed&&id===latest){local.setMufflerLook(look,worn);changed();return worn===choice}return false
   }).catch(e=>{if(id===latest&&!closed){error=String(e.message);changed()}throw e});
   return queue;
  }
- return {apply,snapshot:()=>({outfit:worn,requested,error,hair:[...loaded].filter(x=>x!=='muffler'),mufflerReady:loaded.has('muffler')}),available:async()=>{if(closed)return [];const restored=await loadOutfits(baseFile);if(closed)return [];files=restored;return Object.keys(files).filter(k=>files[k])},dispose(){if(closed)return;closed=true;latest++;files=null;loaded.clear();baseFile=null}};
+ return {apply,snapshot:()=>({outfit:worn,requested,error,hair:[...loaded],mufflerReady:mufflerFit!==null}),available:async()=>{if(closed)return [];const restored=await loadOutfits(baseFile);if(closed)return [];files=restored;return Object.keys(files).filter(k=>files[k])},dispose(){if(closed)return;closed=true;latest++;files=null;loaded.clear();mufflerFit=null;baseFile=null}};
 }
