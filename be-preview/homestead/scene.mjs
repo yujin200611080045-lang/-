@@ -1,5 +1,5 @@
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
-import {markHome} from './startup-diagnostics.mjs?v=1';
+import {markHome} from './startup-diagnostics.mjs?v=2';
 import {releaseSceneResources} from './resource-cleanup.mjs?v=1';
 import {outdoorActivityPoints} from './outdoor-life.mjs?v=1';
 import {powerProfile,createCadence} from './power-policy.mjs?v=1';
