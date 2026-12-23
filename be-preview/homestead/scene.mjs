@@ -1,3 +1,4 @@
+import {excavationCells,excavationAt} from './basement-excavation.mjs';
 import {cutTerrainGeometry} from './basement-terrain-mesh.mjs';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {markHome} from './startup-diagnostics.mjs?v=3';
@@ -124,6 +125,8 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    resources.push(()=>baseDisplayGeometry.dispose());
   }
   const baseDisplayGeometry=displayGeometry;
+  let excavation=excavationCells(state.buildings);
+  world.excavationAt=(x,z)=>excavation.length?excavationAt(excavation,x,z):null;
   let cutGeometry=cutTerrainGeometry(THREE,mesh,state.buildings);
   land.geometry=cutGeometry;
   displayGeometry=cutGeometry===mesh?baseDisplayGeometry:cutGeometry;
@@ -140,6 +143,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   labelRoot(landDisplay,'terrain');labelRoot(landChunks.root,'terrain');
   function refreshExcavation(houses){
    const next=cutTerrainGeometry(THREE,mesh,houses);
+   excavation=excavationCells(houses);
    if(next===mesh&&cutGeometry===mesh)return;
    const previous=cutGeometry,oldChunks=landChunks;
    const nextDisplay=next===mesh?baseDisplayGeometry:next;

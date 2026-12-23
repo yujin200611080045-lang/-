@@ -228,7 +228,8 @@ export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false
   const progress=along/depth;
   candidates.push({feet:pose.y+(height-pose.y)*progress,mode:'stairs'});
  }
- const available=candidates.filter(({feet})=>feet>=natural-.015);
+ const excavated=description.grade===1&&pose.foundation!=='stilts'&&Object.hasOwn(description.levels[0].level.cells,key);
+ const available=candidates.filter(({feet})=>feet>=natural-.015||excavated&&feet>=pose.y+description.levels[0].y-.015);
  return withModes?available:available.map(({feet})=>feet);
 }
 
