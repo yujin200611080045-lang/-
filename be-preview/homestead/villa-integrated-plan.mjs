@@ -12,9 +12,10 @@ export function integratedVillaPlan(original){
  room('影音室',-2,0,2,4);room('多功能室',-2,4,2,5);
  room('卫浴',8,0,2,3);room('储藏室',8,3,2,4);
  room('开放休闲厅',0,5,2,2);room('开放休闲厅',6,5,2,2);
- room('开放休闲厅',-2,9,4,2);room('开放休闲厅',6,9,4,2);room('开放休闲厅',2,11,4,1);
- room('开放休闲厅',-2,7,4,2);room('开放休闲厅',6,7,4,2);
- room('露天庭院',2,7,4,4,true);
+ room('开放休闲厅',-2,7,4,4);room('开放休闲厅',6,7,4,4);
+ room('开放休闲厅',2,7,4,1);
+ room('露天庭院',2,8,4,3,true);
+ room('开放休闲厅',-2,11,12,1);
  // Remove the duplicated room labels on the single connected public area.
  for(const k of Object.keys(b.rooms))if(b.rooms[k]==='开放休闲厅'&&k!=='0,0')delete b.rooms[k];
  for(const [k,name] of labels)for(const edge of cellEdges(...cellPoint(k))){
@@ -24,9 +25,11 @@ export function integratedVillaPlan(original){
  // Ground floor public area has a second, independent stair, with no separate room.
  b.stairs=[{x:1,z:3,dir:0}];
  // B1 room doors and full-width court connections. Court doors are inside the excavated footprint.
- for(const edge of ['v:0,1','v:0,4','v:8,1','v:8,4','h:3,7','v:2,8','v:6,8','h:3,11'])b.walls[edge]={type:'door',mode:'slide',material:'limestone',frame:'panoramic',width:1.8,openingHeight:3.2};
+ for(const edge of ['v:0,1','v:0,4','v:8,1','v:8,4','h:3,8','v:2,9','v:6,9','h:3,11'])b.walls[edge]={type:'door',mode:'slide',material:'limestone',frame:'panoramic',width:1.8,openingHeight:3.2};
  // A direct passage between the left wing and public hall uses a shared edge.
  // Any absent ground cell over an indoor B1 room receives a flat roof, not a second house.
+ for(let x=2;x<6;x++){const k=cellKey(x,7);ground.cells[k]='limestone';ground.decks[k]='terrace';}
+ // The exterior terrace opens only at the actual entry door; courtyard edge is guarded by the shared rail system.
  plan.levels.unshift(b);
  return plan;
 }

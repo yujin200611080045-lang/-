@@ -1,3 +1,4 @@
+import {poolBlocks} from './villa-fixed-infrastructure.mjs';
 import {basementGuards,courtRailHeight} from './basement-guards.mjs';
 import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab,openingDimensions} from './build-plan.mjs?v=8';
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
@@ -238,6 +239,7 @@ function cachedCourtGuards(description){if(!courtGuardCache.has(description))cou
 export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.17){
  const [x,z]=localPoint(pose,px,pz);
  if(!nearStructure(description,x,z,2+radius))return false;
+ if(poolBlocks(description,pose,px,pz,feet,head,radius))return true;
  const y=feet-pose.y,top=head-pose.y;
  const metric=description.metric,a=Math.floor(axisIndex(metric,'x',x)),b=Math.floor(axisIndex(metric,'z',z)),key=cellKey(a,b);
  if(pose.foundation==='stilts'&&y<-.13&&Object.hasOwn(description.levels[0].level.cells,key)){

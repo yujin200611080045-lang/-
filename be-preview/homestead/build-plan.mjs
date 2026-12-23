@@ -301,6 +301,7 @@ export function billParts(plan,description=describePlan(plan)){
   for(const edge of rails){const span=edgeAt(metric,edge).length;part(tag+'rail:'+edge,'guard:'+span,'branch',.74*span/cellSize);}
   for(const stair of walks)part(tag+'stair:'+cellKey(stair.x,stair.z),[stair.dir,stair.steps,level.height].join('/'),'plank',stair.steps*.44);
  }
+ if(description.grade===1&&description.levels[0].level.id==='modern-canopy-villa-floor-b1'&&['3,9','4,9'].every(k=>description.levels[0].level.decks[k]&&!Object.hasOwn(description.levels[1].level.cells,k)))part('b1:fixed-pool','limestone-pool-v1','stone',12);
  return result;
 }
 export function constructionCost(plan,previous,description){

@@ -1,3 +1,4 @@
+import {villaPool} from './villa-fixed-infrastructure.mjs';
 import {basementGuards,courtRailHeight} from './basement-guards.mjs';
 import {roomDaylight} from './window-daylight.mjs';
 import {markHome} from './startup-diagnostics.mjs?v=1';
@@ -229,6 +230,14 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   levelIndex=index;
   const {level,y,walls,holes,walks,roof,rails}=slot;
   const floorY=y;
+  const pool=index===0?villaPool(description):null;
+  if(pool){const {x0,x1,z0,z1,depth}=pool,cx=(x0+x1)/2,cz=(z0+z1)/2,w=x1-x0,d=z1-z0;
+   block(2,'limestone',cx,y+depth/2,z0+.06,w,depth,.12);
+   block(2,'limestone',cx,y+depth/2,z1-.06,w,depth,.12);
+   block(2,'limestone',x0+.06,y+depth/2,cz,.12,depth,d);
+   block(2,'limestone',x1-.06,y+depth/2,cz,.12,depth,d);
+   block(2,'limestone',cx,y+depth-.09,cz,w-.24,.06,d-.24,{color:'#89b4bb'});
+  }
   for(const [key,material] of Object.entries(level.cells)){
    const [x,z]=cellPoint(key),{x:cx,z:cz,w,d}=rectAt(metric,x,z);
    const grade=description.grade??0;
