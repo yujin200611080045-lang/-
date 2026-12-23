@@ -1,3 +1,4 @@
+import {basementConstructionError} from './basement-contract.mjs?v=1';
 import {constructionCost,describePlan,makeId} from './build-plan.mjs?v=8';
 import {planSiteClear,spendMaterials} from './harvest.mjs?v=12';
 import {canClearPlant,intersectVolumes,localVolumes,objectsInVolumes,siteVolumes,entryStepsOf,entryProfile} from './build-space.mjs?v=12';
@@ -28,6 +29,7 @@ export function coveredPlants(world,buildings){
 }
 export function placementReport(world,description,pose,buildings,ignoreId){
  const errors=[...description.errors];
+ if(description.grade===1)errors.push(basementConstructionError({basement:true}));
  if(!pose||![pose.x,pose.z,poseAngle(pose)].every(Number.isFinite))return {errors:[...errors,'请选择施工位置'],y:0,cells:[],clear:[]};
  const local=localVolumes(description);
  let high=-Infinity,low=Infinity,water=false,invalidWater=false;
@@ -83,6 +85,7 @@ export function planConstruction(state,world,plan,pose,{buildingId,id=makeId(),m
  const existing=buildingId?state.buildings.find(item=>item.id===buildingId):null;
  if((buildingId||moving)&&!existing)throw new Error('找不到这栋房屋');
  if(existing&&!moving&&(pose.x!==existing.x||pose.z!==existing.z||Math.abs(poseAngle(pose)-poseAngle(existing))>1e-8))throw new Error('扩建沿用原建筑位置与方向');
+ const basementError=basementConstructionError(plan);if(basementError)throw Error(basementError);
  const description=describePlan(plan),report=placementReport(world,description,pose,state.buildings,buildingId);
  if(existing&&!moving){const conflict=renovationError(state,existing,plan);if(conflict)report.errors.push(conflict)}
  if(existing&&!moving&&report.y>existing.y+.07)report.errors.push('扩建地面高于原地基');

@@ -1,3 +1,4 @@
+import {gradeIndex,levelBase} from './basement-contract.mjs?v=1';
 import {materialFor,materials,roofTypes,frameStyles} from './build-materials.mjs?v=4';
 import {poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
@@ -101,7 +102,7 @@ export function readPlan(raw){
   level.roomRecords=rawRecords.slice(0,1500).filter(r=>typeof r?.id==='string'&&r.id.length<=180&&Array.isArray(r.cells)).map(r=>({id:r.id,name:text(r.name,30),cells:[...new Set(r.cells.filter(k=>typeof k==='string'&&keyPattern.test(k)))].slice(0,1400)}));
   return refreshRoomRecords(level,metric);
  });
- return {id:text(raw.id,100),name:text(raw.name,60)||'未命名图纸',metric,levels};
+ return {id:text(raw.id,100),name:text(raw.name,60)||'未命名图纸',metric,levels,...(raw.basement===true?{basement:true}:{})};
 }
 function placed(raw){
  const plan=readPlan(raw?.plan);
@@ -182,7 +183,7 @@ export function floorStair(stair,height){
  return {...stair,dx,dz,cells,enter,exit,length,steps};
 }
 export function describePlan(plan){
- let y=0;const metric=cleanMetric(plan.metric);
+ let y=levelBase(plan);const metric=cleanMetric(plan.metric),grade=gradeIndex(plan);
  const levels=plan.levels.map(level=>{
   const walks=level.stairs.map(stair=>floorStair(stair,level.height+floorSlab));
   const entry={level,y,metric,walls:floorWalls(level),holes:new Set(Object.keys(level.holes)),walks,roof:new Map(),rails:new Set()};
@@ -190,13 +191,14 @@ export function describePlan(plan){
   return entry;
  });
  const errors=new Set(),occupied=new Set();
+ if(plan.basement===true&&!grade)errors.add('地下层需要至少一层地上建筑');
  const ensure=(condition,message)=>{if(!condition)errors.add(message)};
  for(let i=0;i<levels.length;i++){
   const slot=levels[i],{level,holes,walks,walls}=slot;
   const upstairs=levels[i+1];
   const support=levels[i-1];
   const below=support?.level;
-  const name=String(i+1)+' 楼';
+  const name=i<grade?'B1':String(i-grade+1)+' 楼';
   const occupiedStairs=new Set();
   const openStairEdges=new Set();
   const landingKeys=new Set(),upperLandings=new Set();
@@ -246,7 +248,7 @@ export function describePlan(plan){
    ensure(links.some(key=>Object.hasOwn(level.cells,key)),name+'有脱离楼层的墙体');
    if(wall.type!=='wall'){ensure(links.some(key=>Object.hasOwn(level.cells,key)&&!holes.has(key)),name+'有脱离地板的门窗');ensure(edgeAt(metric,edge).length>=(wall.type==='door'?1:.65),name+'门窗所在墙段过窄');}
   }
-  if(i===0)ensure([...walls].some(([edge,wall])=>wall.type==='door'&&edgeCells(edge).filter(key=>Object.hasOwn(level.cells,key)&&!level.decks[key]).length===1),'一楼需要至少一扇入口门');
+  if(i===grade)ensure([...walls].some(([edge,wall])=>wall.type==='door'&&edgeCells(edge).filter(key=>Object.hasOwn(level.cells,key)&&!level.decks[key]).length===1),'一楼需要至少一扇入口门');
   for(const key of Object.keys(level.cells)){
    const [x,z]=cellPoint(key);
    if(!level.decks[key]&&!(upstairs&&Object.hasOwn(upstairs.level.cells,key)))slot.roof.set(key,level.zones[key]??level.roof);
@@ -262,7 +264,7 @@ export function describePlan(plan){
   }
  }
  for(const slot of levels)slot.rooms=reconcileRooms(slot.level,slot.holes,metric);
- return {levels,occupied,metric,errors:[...errors]};
+ return {levels,occupied,metric,errors:[...errors],...(plan.basement===true?{grade}: {})};
 }
 function roofArea(roof){
  return roof.type==='flat'||roof.type==='terrace'?1:1/Math.cos(roof.pitch*Math.PI/180);
