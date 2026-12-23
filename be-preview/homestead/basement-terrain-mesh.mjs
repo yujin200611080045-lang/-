@@ -1,3 +1,4 @@
+import {gradingSites,gradeElevation} from './basement-grading.mjs';
 import {excavationCells,clipTerrainTriangle} from './basement-excavation.mjs';
 // Spatial bins bound clipping work to terrain faces close to a basement.
 export function excavationIndex(cells,size=8){
@@ -14,9 +15,10 @@ export function excavationIndex(cells,size=8){
 // Source attributes and indices are never mutated.
 export function cutTerrainGeometry(THREE,source,buildings){
  const cuts=excavationCells(buildings);if(!cuts.length)return source;
- const query=excavationIndex(cuts),attrs=Object.entries(source.attributes),pos=source.attributes.position,extra=attrs.filter(([k])=>k!=='position');
+ const query=excavationIndex(cuts),attrs=Object.entries(source.attributes),pos=source.attributes.position,extra=attrs.filter(([k])=>k!=='position'),sites=gradingSites(buildings);
+ const graded=new Float32Array(pos.array);for(let i=0;i<pos.count;i++)graded[i*3+1]=gradeElevation(sites,pos.getX(i),pos.getZ(i),pos.getY(i));
  const additions=Object.fromEntries(attrs.map(([k])=>[k,[]])),indices=[];
- const read=i=>[pos.getX(i),pos.getZ(i),pos.getY(i),...extra.flatMap(([,a])=>Array.from(a.array.subarray(i*a.itemSize,(i+1)*a.itemSize)))];
+ const read=i=>[pos.getX(i),pos.getZ(i),graded[i*3+1],...extra.flatMap(([,a])=>Array.from(a.array.subarray(i*a.itemSize,(i+1)*a.itemSize)))];
  const append=p=>{const id=pos.count+additions.position.length/3;additions.position.push(p[0],p[2],p[1]);let n=3;for(const [k,a] of extra){additions[k].push(...p.slice(n,n+a.itemSize));n+=a.itemSize}return id};
  const index=source.index.array;
  for(let i=0;i<index.length;i+=3){
@@ -27,6 +29,6 @@ export function cutTerrainGeometry(THREE,source,buildings){
   for(const t of clipped)indices.push(...t.map(append));
  }
  const geometry=new THREE.BufferGeometry();
- for(const [k,a] of attrs){const data=new a.array.constructor(a.array.length+additions[k].length);data.set(a.array);data.set(additions[k],a.array.length);geometry.setAttribute(k,new THREE.BufferAttribute(data,a.itemSize,a.normalized))}
- geometry.setIndex(indices);geometry.computeBoundingBox();geometry.computeBoundingSphere();return geometry;
+ for(const [k,a] of attrs){const data=new a.array.constructor(a.array.length+additions[k].length);data.set(k==='position'?graded:a.array);data.set(additions[k],a.array.length);geometry.setAttribute(k,new THREE.BufferAttribute(data,a.itemSize,a.normalized))}
+ geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingBox();geometry.computeBoundingSphere();return geometry;
 }

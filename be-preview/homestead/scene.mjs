@@ -1,3 +1,4 @@
+import {gradingSites,gradeElevation} from './basement-grading.mjs';
 import {excavationCells,excavationAt} from './basement-excavation.mjs';
 import {cutTerrainGeometry} from './basement-terrain-mesh.mjs';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
@@ -125,7 +126,8 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    resources.push(()=>baseDisplayGeometry.dispose());
   }
   const baseDisplayGeometry=displayGeometry;
-  let excavation=excavationCells(state.buildings);
+  let excavation=excavationCells(state.buildings),grading=gradingSites(state.buildings);
+  world.gradedElevation=(x,z,natural)=>gradeElevation(grading,x,z,natural);
   const excavationSignature=cells=>JSON.stringify(cells.map(c=>[c.buildingId,c.pose.x,c.pose.z,c.pose.y,poseAngle(c.pose),c.key,c.x0,c.x1,c.z0,c.z1,c.bottom]));
   let cutSignature=excavationSignature(excavation);
   world.excavationAt=(x,z)=>excavation.length?excavationAt(excavation,x,z):null;
@@ -147,7 +149,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    const nextCells=excavationCells(houses),signature=excavationSignature(nextCells);
    if(signature===cutSignature)return;
    const next=cutTerrainGeometry(THREE,mesh,houses);
-   excavation=nextCells;cutSignature=signature;
+   excavation=nextCells;grading=gradingSites(houses);cutSignature=signature;
    if(next===mesh&&cutGeometry===mesh)return;
    const previous=cutGeometry,oldChunks=landChunks;
    const nextDisplay=next===mesh?baseDisplayGeometry:next;

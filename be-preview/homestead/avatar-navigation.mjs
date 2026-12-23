@@ -38,7 +38,8 @@ export function cameraProbe(world,target,distance){
  for(let t=.08;t<=distance+.001;t+=.09){
   const s=Math.min(t,distance),x=target.x+direction.x*s,y=target.y+direction.y*s,z=target.z+direction.z*s;
   const excavation=world.excavationAt?.(x,z);
-  const land=excavation?.bottom??world.terrain.sample(x,z).y;
+  const natural=world.terrain.sample(x,z).y;
+  const land=excavation?.bottom??(world.gradedElevation?.(x,z,natural)??natural);
   const foliage=solid(x,y,z);if(!foliage)inside=false;
   if((foliage&&!inside)||y<land+.14||world.blocksStructure?.(x,z,y-.09,y+.09,{radius:.10})||
      (!excavation&&y<land+5.5&&world.blocksWalking(x,z)))break;
