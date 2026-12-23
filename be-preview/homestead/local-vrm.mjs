@@ -36,10 +36,18 @@ export function readLocalVrm(bytes){
 }
 function disposeScene(scene,sharedTextures=false,sourceGeometry=null){
  if(!scene)return;
- scene.removeFromParent();
  const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
  scene.traverse(n=>{if(n.isMesh){geometries.add(n.geometry);for(const m of [].concat(n.material??[])){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}}if(n.isSkinnedMesh)skeletons.add(n.skeleton)});
- for(const s of skeletons)s.dispose();for(const g of geometries)if(!sourceGeometry?.has(g))g.dispose();for(const m of materials)m.dispose();if(!sharedTextures)for(const t of textures){t.dispose();t.source?.data?.close?.()}
+ const failures=[],images=new Set();const attempt=fn=>{try{fn()}catch(e){failures.push(e)}};
+ for(const s of skeletons)attempt(()=>s.dispose());
+ for(const g of geometries)if(!sourceGeometry?.has(g))attempt(()=>g.dispose());
+ for(const m of materials)attempt(()=>m.dispose());
+ if(!sharedTextures){
+  for(const t of textures){for(const im of [].concat(t.source?.data??[]))if(typeof im?.close==='function')images.add(im);attempt(()=>t.dispose())}
+  for(const im of images)attempt(()=>im.close());
+ }
+ attempt(()=>scene.removeFromParent());
+ if(failures.length)console.warn('麻薯模型资源清理异常（已继续释放）',failures);
 }
 let motionPromise;
 function getMotion(){return motionPromise??=fetch(new URL('./mochi-motion-v1.json?v=1',import.meta.url),{redirect:'error',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('动作文件加载失败');return r.json()}).catch(e=>{motionPromise=null;throw e})}
