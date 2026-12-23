@@ -12,6 +12,11 @@ test('retired N1 and legacy prompt paths are removed',()=>{
  const voice=Function(take('function chatVoiceInstructions(','function parsePlainChatVoice(')+'\nreturn chatVoiceInstructions;')();
  assert.match(voice(),/innerVoice 必须是非空字符串，不限制字数/);
  assert.match(voice(),/用你平时说话的语气和措辞/);
+ for(let i=1;i<=6;i++)assert.ok(voice().includes('I0'+i));
+ assert.match(voice(),/以下对照只用于 innerVoice/);
+ assert.match(voice(),/无明确内言语时允许使用省略号/);
+ assert.match(voice(),/unspokenWords 仅在确实有想说却没说的话时填写/);
+ assert.match(voice(),/innerVoiceZh、unspokenWordsZh/);
 });
 test('chat offers every available capability independent of user words, loads details only on voluntary intent',async()=>{
  let space={status:'active'},linked={status:'active'},pendingQA=[{id:'q'}],calls=[],response=JSON.stringify({marker:'[[COUPLE_ACTION:{"type":"pet-feed","id":"pet1"}]]'}),fail=false,stale=false;
