@@ -18,8 +18,17 @@ export async function openPreparedPacket(baseFile,name,packet){
  }finally{if(plain)new Uint8Array(plain).fill(0)}
 }
 async function fetchPrepared(baseFile,name){
- const chunks=await Promise.all(spec[name].sizes.map(async(n,i)=>{const r=await fetch(new URL('../wardrobe-assets/prepared-'+name+'-v1-'+i+'.bin',import.meta.url),{credentials:'same-origin',redirect:'error'});if(!r.ok)throw Error('已适配资源加载失败');const b=new Uint8Array(await r.arrayBuffer());if(b.length!==n)throw Error('资源长度异常');return b}));
- const packet=new Uint8Array(chunks.reduce((n,b)=>n+b.length,0));let pos=0;try{for(const b of chunks){packet.set(b,pos);pos+=b.length}return await openPreparedPacket(baseFile,name,packet.buffer)}finally{packet.fill(0);for(const b of chunks)b.fill(0)}
+ // Fill a single packet incrementally instead of retaining all chunks plus a second full copy.
+ const sizes=spec[name].sizes,packet=new Uint8Array(sizes.reduce((a,b)=>a+b,0));let pos=0;
+ try{
+  for(const [i,n] of sizes.entries()){
+   const r=await fetch(new URL('../wardrobe-assets/prepared-'+name+'-v1-'+i+'.bin',import.meta.url),{credentials:'same-origin',redirect:'error'});
+   if(!r.ok)throw Error('已适配资源加载失败');
+   const b=new Uint8Array(await r.arrayBuffer());
+   try{if(b.length!==n)throw Error('资源长度异常');packet.set(b,pos);pos+=b.length}finally{b.fill(0)}
+  }
+  return await openPreparedPacket(baseFile,name,packet.buffer);
+ }finally{packet.fill(0)}
 }
 export function preparedHeartIds(){try{const v=JSON.parse(localStorage.getItem(heartKey)||'null');return ['left','right'].every(s=>['irisFile','highlightFile'].every(k=>/^face:[a-f0-9]{64}$/.test(v?.[s]?.[k])))?v:null}catch{return null}}
 const pendingByFile=new WeakMap();let installPending=null;
