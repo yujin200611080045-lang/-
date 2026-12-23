@@ -30,7 +30,7 @@ export function coveredPlants(world,buildings){
 }
 export function placementReport(world,description,pose,buildings,ignoreId,{engineeringBasement=false}={}){
  const errors=[...description.errors];
- if(description.grade===1&&!engineeringBasement)errors.push(basementConstructionError({basement:true}));
+ if(description.grade===1&&!engineeringBasement){const allowed=description.levels.length===3&&description.levels[0].level.id==='modern-canopy-villa-floor-b1';if(!allowed)errors.push('暂仅支持绿境下沉庭院官方图纸施工');}
  if(!pose||![pose.x,pose.z,poseAngle(pose)].every(Number.isFinite))return {errors:[...errors,'请选择施工位置'],y:0,cells:[],clear:[]};
  const local=localVolumes(description);
  let high=-Infinity,low=Infinity,water=false,invalidWater=false;

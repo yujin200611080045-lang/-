@@ -74,7 +74,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   '<div class="beBuildCanvasWrap"><canvas data-plan-canvas aria-label="二维建筑图纸"></canvas><canvas data-house-canvas aria-label="可旋转缩放的三维建筑" hidden></canvas></div>'+
   (readOnly?'':'<div class="beBuildDrawBar" data-draw-bar aria-label="绘图工具">'+quickTools()+
    '<select data-tool aria-label="更多绘图工具">'+options(toolLabels)+'</select></div>')+
-  (copy&&direct?'<div class="beBuildPresetActions"><button type="button" data-copy-preset>编辑此图纸</button><button type="button" data-build-preset>直接建造</button></div>':'')+
+  (direct?'<div class="beBuildPresetActions">'+(copy?'<button type="button" data-copy-preset>编辑此图纸</button>':'')+'<button type="button" data-build-preset>直接建造</button></div>':'')+
   '<footer class="beBuildFooter"><span data-plan-area></span><span data-plan-message role="status"></span></footer><details data-layout-audit class="beBuildFinish"><summary>布局检查</summary><div data-layout-warnings></div></details>'+
   '<details class="beBuildFinish" data-floor-details><summary>楼层与外观</summary><div class="beBuildRow">'+
   '<label>层高（米）<input type="number" min="1.5" max="4.2" step="0.1" data-height></label>'+

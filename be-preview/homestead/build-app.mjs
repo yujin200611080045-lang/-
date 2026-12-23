@@ -214,7 +214,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   root.setAttribute('aria-label','预设图纸详情');
   editor=openBuildingEditor(root,{source:preset.plan,readOnly:true,close:board,signal,
    direct:preset.previewOnly?undefined:()=>place(preset.plan,undefined,()=>detail(preset)),
-   copy:preset.previewOnly?undefined:async()=>{
+   copy:preset.previewOnly||preset.plan.basement?undefined:async()=>{
     const plan=copyBuildingPreset(preset);
     await saveBlueprint(plan);
     if(!root.isConnected||signal.aborted)return;
@@ -224,7 +224,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   const materials=line('库存 / 所需','span');materials.className='beBuildDetailStock';
   materials.append(materialList(preset.cost));
   root.querySelector('.beBuildFooter').before(materials);
-  if(preset.previewOnly)materials.before(line('三层结构工程预览，施工及存档暂未开放。','small'));
+  if(preset.plan.basement)materials.before(line('地下住宅试用施工 · 仅支持官方图纸，自动局部平整地基。','small'));
   if(preset.id==='modern-canopy-villa'){const preview=document.createElement('div');mountVillaB1Preview(preview);materials.before(preview)}
  }
  function move(building){place(building.plan,building,board,true)}
@@ -241,7 +241,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   const root=makeRoot('beBuildPlacement');root.setAttribute('aria-label',moving?'移动建筑':'建筑施工选址');
   root.innerHTML='<div class="beBuildSiteTop"><strong>'+(moving?'移动建筑':'施工位置')+'</strong><button type="button" data-place-back>返回</button></div>'+
    '<div data-site-reasons role="status"></div><ul data-site-cost></ul>'+
-   (adjustable&&scene.world.terrain.experimental?'<label>地基 <select data-foundation><option value="solid">实体坡地地基</option><option value="stilts">木柱架空地基（浅水／坡地）</option></select></label>':'')+
+   (adjustable&&!plan.basement&&scene.world.terrain.experimental?'<label>地基 <select data-foundation><option value="solid">实体坡地地基</option><option value="stilts">木柱架空地基（浅水／坡地）</option></select></label>':'')+
    (adjustable?'<div class="beBuildRotation"><label>朝向 <input data-angle-slider type="range" min="0" max="360" step="0.1" aria-label="建筑朝向"></label>'+
     '<label><input data-angle-number type="number" min="0" max="360" step="any" aria-label="朝向度数">°</label></div>'+
     '<div class="beBuildRotationOptions"><label><input data-angle-snap type="checkbox">吸附 15°</label>'+
