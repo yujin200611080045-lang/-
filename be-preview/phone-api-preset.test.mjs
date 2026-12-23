@@ -24,9 +24,9 @@ test('API fields use native mobile-safe text input and mask the token without in
  const g=fixture({maskSupported:false});g.ctx.beApiPresetPage();assert.match(g.shell.innerHTML,/id="pk"[^>]*type="password"/);
  // Background work and auto-updates yield to this editor, rather than refreshing or packing a large snapshot while typing.
  assert.match(html,/__beAppBusy=\(\)=>view==='presets'\|\|/);
- assert.match(html,/__beModelBackgroundReady=\(allowHidden=false,scoped=false\)=>!pending&&view!=='presets'/);
+ assert.match(html,/__beModelBackgroundReady=\(allowHidden=false,scoped=false\)=>!window\.__beHomeSceneActive\?\.\(\)&&!pending&&view!=='presets'/);
  assert.match(html,/if\(v==='presets'\)window\.__beModelTasks\?\.cancelAutomatic/);
- assert.match(html,/function busy\(\)\{try\{return !!\(view==='presets'\|\|pending/);
+ assert.match(html,/function busy\(\)\{try\{return !!\(window\.__beHomeSceneActive\?\.\(\)\|\|view==='presets'\|\|pending/);
 });
 test('saving one preset persists exactly once without replacing focused inputs or exposing a key in status',async()=>{
  const f=fixture();f.ctx.beApiPresetPage();const before=f.shell.innerHTML;

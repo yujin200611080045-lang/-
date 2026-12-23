@@ -28,8 +28,11 @@ function setup({destination,changed=false,failWrite=false}={}){
   getToken:()=> 'verified-old-proof',id:old.id,conn,AbortSignal,
   fetch:async(url,opts)=>{calls.push({url,opts});return {ok:true,json:async()=>url.endsWith('/health')?{version:23,ownerUpgrade:true,ownerMigrationTicket:true}:{legacyStorageId:'old',id:'new',token:'a'.repeat(64),uid:'12345678'}}},
   localStorage:{setItem:(k,v)=>keys.set(k,v)},location:{reload:()=>reloads++}};
- vm.createContext(c);vm.runInContext(fn,c);
- return {c,old,records,keys,calls,reloads:()=>reloads};
+ // Run the production helper alongside the extracted migration; trace calls are tracked separately.
+ const traces=[];c.pageTrace={mark:(...args)=>traces.push(args)};
+ const reloadHelper=boot.split('\n').find(line=>line.startsWith('const reloadPage='));assert.ok(reloadHelper);
+ vm.createContext(c);vm.runInContext(reloadHelper+'\n'+fn,c);
+ return {c,old,records,keys,calls,traces,reloads:()=>reloads};
 }
 test('oversize dirty local save migrates without reading or uploading cloud, leaves original untouched',async()=>{
  const x=setup();await x.c.upgradeOwner('test','password','local');
@@ -37,7 +40,7 @@ test('oversize dirty local save migrates without reading or uploading cloud, lea
  const payload=JSON.parse(x.calls[1].opts.body);assert.deepEqual(payload,{proof:'verified-old-proof',username:'test',password:'password'});
  assert.equal(x.records.get('account:old'),x.old);
  assert.equal(x.records.get('account:new').raw,x.old.raw);
- assert.equal(x.keys.get('be-phone-account-mode-v1'),'authorized');assert.equal(x.reloads(),1);
+ assert.equal(x.keys.get('be-phone-account-mode-v1'),'authorized');assert.equal(x.reloads(),1);assert.equal(x.traces[0][0],'reload-request');
 });
 test('different destination prevents overwrite and account switch',async()=>{
  const x=setup({destination:'different'});await assert.rejects(x.c.upgradeOwner('test','password','local'),/已有不同存档/);

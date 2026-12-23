@@ -597,7 +597,7 @@ console.log('PASS: real prompt bridge retains co-presence after ending and reads
  assert.equal(visit.room,'unknown');
  assert.match(readOnline(),/不自行假定已经分别或异地/);
  assert.match(readOnline(),/若当前具体所在位置未知，保持未知/);
- assert.match(html,/locationPriority=hasOffline\?\[window\.__beOffline\.offlinePresenceInstruction\(visitState\)/);
+ assert.match(html,/locationPriority=hasOffline\?\[window\.__beOffline\.offlinePresenceInstruction\(visitState,sentAt\.getTime\(\)\)/);
 }
 
 // The real online/offline helpers read the same complete source snapshot,
