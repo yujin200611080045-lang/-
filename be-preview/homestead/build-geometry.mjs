@@ -1,3 +1,4 @@
+import {basementGuards,courtRailHeight} from './basement-guards.mjs';
 import {roomDaylight} from './window-daylight.mjs';
 import {markHome} from './startup-diagnostics.mjs?v=1';
 import {roomComponents,duskIntensity,lampSettings} from './light-budget.mjs?v=1';
@@ -216,6 +217,14 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   across(2,'pine',edge,y+.75,length,.09,.09,0,trim,false);
   for(const offset of Array.from({length:Math.max(2,Math.ceil(length/.35))},(_,i)=>-length/2+.08+i*(length-.16)/(Math.max(2,Math.ceil(length/.35))-1)))across(2,'pine',edge,y+.36,.065,.74,.065,offset,trim,false);
  }
+ const courtGuards=basementGuards(description);
+ function modernGuard(edge,y){
+  const length=edgeAt(metric,edge).length;
+  across(2,'metal',edge,y+courtRailHeight-.025,length,.05,.055,0,'#514943',false);
+  across(2,'limestone',edge,y+.08,length,.16,.12,0,'#e5dfd1',false);
+  const count=Math.max(2,Math.ceil(length/.12));
+  for(let i=0;i<count;i++)across(2,'metal',edge,y+.60,.025,.96,.035,-length/2+.045+i*(length-.09)/(count-1),'#514943',false);
+ }
  for(const [index,slot] of description.levels.entries()){
   levelIndex=index;
   const {level,y,walls,holes,walks,roof,rails}=slot;
@@ -302,7 +311,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    across(2,'pine',edge,y+wallHeight-.055,wallLength+.025,.10,.164,0,trim);
    if(wall.type!=='door')across(2,'pine',edge,y+.048,wallLength+.018,.070,.154,0,trim);
   }
-  for(const edge of rails)rail(edge,y);
+  if(description.grade===1&&index===1){for(const edge of new Set([...rails,...courtGuards]))modernGuard(edge,y);}
+  else for(const edge of rails)rail(edge,y);
   for(const stair of walks){
    const steps=stair.steps,{x:sx,z:sz,run}=stairAt(metric,stair);
    const rise=(wallHeight+floorSlab)/steps;

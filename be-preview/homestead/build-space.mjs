@@ -1,3 +1,4 @@
+import {basementGuards,courtRailHeight} from './basement-guards.mjs';
 import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab,openingDimensions} from './build-plan.mjs?v=8';
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
@@ -231,6 +232,8 @@ export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false
  return withModes?available:available.map(({feet})=>feet);
 }
 
+const courtGuardCache=new WeakMap();
+function cachedCourtGuards(description){if(!courtGuardCache.has(description))courtGuardCache.set(description,basementGuards(description));return courtGuardCache.get(description)}
 export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.17){
  const [x,z]=localPoint(pose,px,pz);
  if(!nearStructure(description,x,z,2+radius))return false;
@@ -247,6 +250,11 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
   if(nearX)for(const edge of cellEdges(a+i,b))edges.add(edge);
   if(nearZ)for(const edge of cellEdges(a,b+j))edges.add(edge);
   if(nearX&&nearZ)for(const edge of cellEdges(a+i,b+j))edges.add(edge);
+ }
+ const grade=description.grade??0;
+ const courtGuards=cachedCourtGuards(description);
+ if(grade===1&&y<description.levels[grade].y+courtRailHeight&&top>description.levels[grade].y-.05){
+  for(const edge of edges){if(!courtGuards.has(edge))continue;const {x:cx,z:cz,h,length}=edgeAt(metric,edge);if(Math.abs(h?x-cx:z-cz)<length/2+radius&&Math.abs(h?z-cz:x-cx)<.07+radius)return true;}
  }
  for(const slot of description.levels){
   const base=slot.y;
@@ -269,7 +277,7 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
   for(const edge of edges){
    if(!slot.rails.has(edge))continue;
    const {x:cx,z:cz,h:horizontal,length}=edgeAt(metric,edge);
-   if(y<base+.77&&Math.abs(horizontal?x-cx:z-cz)<length/2+radius&&Math.abs(horizontal?z-cz:x-cx)<.052+radius)return true;
+   if(y<base+(description.grade===1&&slot===description.levels[1]?courtRailHeight:.77)&&Math.abs(horizontal?x-cx:z-cz)<length/2+radius&&Math.abs(horizontal?z-cz:x-cx)<.052+radius)return true;
   }
   if(slot.level.columns[key]){
    const [i,j]=cellPoint(key);

@@ -218,6 +218,10 @@ export function describePlan(plan){
   }
   if(upstairs&&Object.keys(upstairs.level.cells).length)ensure(walks.length>0,name+'需要连接上一层的楼梯');
   for(const walk of walks){
+   if(i<grade&&upstairs){
+    ensure(!level.decks[walk.enter]&&![...walk.cells].some(k=>level.decks[k]),'地下楼梯必须位于室内');
+    ensure(!upstairs.level.decks[walk.exit]&&walk.cells.every(k=>!upstairs.level.decks[k]),'地下楼梯必须从地上一层室内进入');
+   }
    if(!upstairs){errors.add(name+'楼梯需要上层');continue}
    const path=[walk.enter,...walk.cells,walk.exit];
    ensure(Object.hasOwn(level.cells,walk.enter)&&!holes.has(walk.enter),name+'楼梯下口需要地板');
