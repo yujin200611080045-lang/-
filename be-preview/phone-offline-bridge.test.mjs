@@ -241,6 +241,7 @@ assert.equal(summaryPayload.待整理的20轮.length,20);
 assert.match(summaryPayload.世界书.设定前,/每日读书/);
 assert.match(summaryPayload.世界书.设定后,/蓝色雨伞/);
 assert.equal(db.masks[0].offlineThreads.r1.summaries.length,1);
+assert.deepEqual(Array.from(db.masks[0].offlineThreads.r1.summaries[0].worldBookTitles),['常驻生活设定','雨伞设定']);
 assert.equal(db.masks[0].offlineThreads.r1.messages.length,82);
 assert.doesNotMatch(readOnline(),/第一组二十轮/);
 const summarized=vm.runInContext('beOfflineBuildPrompt(db.cards[0],db.masks[0],beOfflineTarget().thread)',context);

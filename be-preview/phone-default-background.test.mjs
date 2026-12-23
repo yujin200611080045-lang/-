@@ -43,5 +43,5 @@ test('major built-in page surfaces and the old paper reader use neutral palette 
  for(const cls of ['beDesktop','socialpage','chatpage','beCouplePage','beOfflineChat','beMusicPage','beReadPage','beCognitiveHub','beProfilePage','beRolePage'])assert.ok(css.includes('.'+cls),cls);
  assert.match(css,/--be-page-bg:#000;/);assert.match(css,/--be-page-bg:#fff;/);
  assert.match(html,/data-couple-tone/);assert.match(html,/data-solid-tone/);
- assert.match(html,/phone-default-background\.css\?v=2/);
+ assert.match(html,/phone-default-background\.css\?v=\d+/);
 });
