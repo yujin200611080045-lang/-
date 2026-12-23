@@ -87,16 +87,28 @@ function lazyApp(load,install){let job;return ()=>job??=(load().then(install).ca
 window.__beLoadReading=lazyApp(()=>import('./reading-app.mjs?v=3'),m=>window.__beCreateReadingApp=m.createReadingApp);
 window.__beLoadMusic=lazyApp(()=>import('./music-app.mjs?v=15'),m=>window.__beCreateMusicApp=m.createMusicApp);
 
-const pageTrace=installPageTrace();
+const pageTrace=window.__bePageTrace||installPageTrace();
+pageTrace.mark('modules-ready');
 window.__bePageTrace=pageTrace;
-const reloadPage=reason=>{pageTrace.mark('reload-request',reason);location.reload()};
+const reloadPage=reason=>{
+ const manual=/^(manual-remote-sync|account-operation-\d+|sign-out|startup-retry)$/.test(reason);
+ const ok=window.__beRequestPageReload?.(reason,()=>location.reload(),{manual});
+ if(ok===false&&!manual){
+  main.hidden=true;shell.style.display='block';shell.textContent='';
+  const p=document.createElement('p');p.textContent='已阻止连续自动刷新。为保护本机存档，请确认账号状态后手动重新打开。';
+  const b=document.createElement('button');b.textContent='手动重试';b.onclick=()=>reloadPage('startup-retry');shell.append(p,b);
+ }
+ return ok;
+};
 const main=document.querySelector('main'),shell=document.getElementById('shell');
 main.hidden=true;
 shell.style.display='block';
 shell.textContent='正在检查登录…';
 
 try {
+ pageTrace.mark('account-begin');
  const {user,api,setToken,localOnly,mode,getToken}=await startPhoneAccount(shell);
+ pageTrace.mark('account-ready');
  const preservedOwner=localOnly&&typeof user.legacyStorageId==='string'&&!!user.legacyStorageId;
  const deviceIdentity=preservedOwner?user.legacyStorageId:user.id;
  let refreshImageBridge=()=>{};
@@ -117,7 +129,9 @@ try {
   req.onblocked=()=>{blocked=true;reject(Error('存档结构升级需要关闭其他小手机窗口，然后点击重试。原存档保留。'))};
  });
  function read(key=id){return readPhoneRow(conn,key)}
+ pageTrace.mark('store-open');
  let {row,meta:journal}=await loadPhoneRow(conn,id);
+ pageTrace.mark('store-ready');
  async function saveRow(next,options){
   const result=await checkpointPhoneRow(conn,id,next,options);
   journal=result.meta;
@@ -441,13 +455,20 @@ try {
   }).catch(e=>{journalBase=null;throw e}).finally(()=>{dataPending--});
   dataTail=job.catch(()=>{});return job;
  };
- window.addEventListener('storage',event=>{if(['be-phone-session-v1','be-phone-authorized-session-v1','be-phone-account-mode-v1'].includes(event.key))reloadPage('account-storage-change')});
+ const accountKey=localOnly?'be-phone-authorized-session-v1':'be-phone-session-v1';
+ const accountChanged=()=>localStorage.getItem(accountKey)!==getToken()||localStorage.getItem('be-phone-account-mode-v1')!==mode;
+ let accountReloadTimer;
+ const reconcileAccount=async()=>{try{if(!accountChanged())return;await waitAll();if(accountChanged())reloadPage('account-storage-change')}catch{pageTrace.mark('account-reconcile-error')}};
+ window.addEventListener('storage',event=>{
+  if(event.key!==null&&event.key!==accountKey&&event.key!=='be-phone-account-mode-v1')return;
+  clearTimeout(accountReloadTimer);
+  accountReloadTimer=setTimeout(reconcileAccount,250);
+ });
  // Returning from the iOS Files/share sheet may restore the page from
  // BFCache. Keep the live application, unless the account really changed.
  window.addEventListener('pageshow',event=>{
   if(!event.persisted)return;
-  const key=localOnly?'be-phone-authorized-session-v1':'be-phone-session-v1';
-  if(localStorage.getItem(key)!==getToken()||localStorage.getItem('be-phone-account-mode-v1')!==mode)reloadPage('bfcache-account-change');
+  if(accountChanged())void reconcileAccount();
   else foregroundSync();
  });
  window.addEventListener('online',()=>sync());
@@ -459,6 +480,7 @@ try {
  document.addEventListener('visibilitychange',scheduleForegroundSync);scheduleForegroundSync();
  window.addEventListener('beforeunload',e=>{if(pending||dataPending||backupBusy){e.preventDefault();e.returnValue=''}});
 
+ pageTrace.mark('core-init-begin');
  let scriptError;
  const onError=e=>{scriptError=e.error||Error(e.message)};
  window.addEventListener('error',onError);
@@ -470,6 +492,7 @@ try {
    if(scriptError)throw scriptError;
   }
  }finally{delete window.__beLoadedRaw;window.removeEventListener('error',onError)}
+ pageTrace.mark('core-init-ready');
  window.__beLinkedAccountId=String(user.id);
  window.__beRoleMessages=createRoleMessages({accountId:user.id,accept:window.__beAcceptRoleMessage,onOpen:window.__beOpenRoleMessage});
  window.__beRoleMessages.parse=roleMessageRequest;
@@ -481,9 +504,11 @@ try {
  window.__beInitOpening();
  shell.textContent='';
  shell.style.display='none';
+ pageTrace.mark('app-ready');
  lastSyncAt=Date.now();
  if(!localOnly&&!bothEdited&&row.dirty)sync();
 }catch(e){
+ pageTrace.mark('startup-error');
  main.hidden=true;
  shell.textContent='';
  const message=document.createElement('p');
