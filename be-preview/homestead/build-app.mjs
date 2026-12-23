@@ -1,3 +1,4 @@
+import {mountVillaB1Preview} from './villa-b1-design.mjs?v=1';
 import {isCanopyVilla,villaCourtyardCost,planVillaCourtyard} from './villa-courtyard.mjs?v=2';
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=4';
 import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalog.mjs?v=1';
@@ -223,6 +224,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   const materials=line('库存 / 所需','span');materials.className='beBuildDetailStock';
   materials.append(materialList(preset.cost));
   root.querySelector('.beBuildFooter').before(materials);
+  if(preset.id==='modern-canopy-villa'){const preview=document.createElement('div');mountVillaB1Preview(preview);materials.before(preview)}
  }
  function move(building){place(building.plan,building,board,true)}
  function place(plan,existing,back=()=>edit(plan,existing),moving=false){
