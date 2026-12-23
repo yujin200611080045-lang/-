@@ -45,6 +45,7 @@ test('both formal N2 layouts apply one expression rule, preserve identity, actua
   assert.ok(system.includes(base[0].content));
   assert.match(system,/最终聊天正文格式/);
   assert.match(system,/专属人设与语言要求优先/);
+  assert.match(system,/认知摘要与后天倾向不能无证据替换人格/);
   assert.match(system,/不得把人物原有的不满、私心、情绪强度或不成熟的表达润色成通用的体贴话术/);
   assert.match(system,/不为证明个性添加负面情绪/);
   assert.match(system,/检查当前情境是否触及原始人设中的具体反应条件/);

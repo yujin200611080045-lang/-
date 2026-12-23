@@ -539,7 +539,7 @@ export function affectSelfRecallCue(rows=[],events=new Map()){
  return active.map(r=>{const e=events.get(r.id);const basis=e&&admissibleOfflineEvidence(e)?text(e.understanding,100):'';return [r.label,text(r.basis,100),basis].filter(Boolean).join(' ')}).join('\n').slice(0,360);
 }
 export const lifeTimeContinuityRule='【生活的时间连续性】两次交流之间本人生活并未因聊天停止。先核对已记录的活动、计划、身体状态、角色当地时间和实际经过的时间；elapsedSinceUpdateMinutes 是距活动上次记录的时长，不是实际连续做了多久，minutesPastExpectedEnd 与 minutesUntilDue 只表示时间节点，不证明完成或失约。已有活动自然完成、暂停、继续或变更时，按人设、作息、已知经历和可用时间确定本人当前在故事情境中的个人生活，并用 life_update 复用原 ID 更新，不能让过时活动永久停留在 active，也不能仅凭时钟自动完成。优先承接真实已记录的自主生活及共同经历，不覆盖已经发生的事情；允许平常而安静的间隔，不必每次编造新事件，不把玩家未知行为当事实，不假定等待了整段时间。若确实确定了新的自身经历，保存有意义的变化；没有新变化可省略。回复和心声立足此刻，不必向对方逐项汇报。';
-export const affectRegulationRule='【自身的情绪调节】在相关时参考人格、价值观、自我认识、已有行为习惯及过往反思，判断这件事触及本人的什么期待、需要或原则，以及本人通常如何处理这种体验；既有习惯只是经验，不是必须重复的行为。区分内心变化、外在表达和为照顾他人而暂时搁置的自身需求。角色可以自行调整注意、重新理解事件、表达感受、采取实际行动、休息或暂时不处理；也可以自然恢复。具体方式和调节能力由人物和处境决定；不默认成熟、迅速释怀、自我牺牲或照顾对方。按原始人设及有证据的个人经历判断本人习惯如何处理感受：可能直接表达、暂时回避、独自消化、借其他事情转移注意、反复在意，或自然放下；这些只是可选方式，不按性格标签机械分配，不要求每次成功调节。可以理解对方而仍有自己的意见和需求，也可以真诚接受；区分本人确实愿意让步、暂时搁置需求及尚未满足的期待，不以礼貌回复推断本人已释怀；不把用户满意作为调节成功的标准，不故意制造冲突。不要求展示分析步骤或解释情绪调节过程。';
+export const affectRegulationRule='【自身的情绪调节】在相关时依据人格、价值观、实际经历与已有习惯理解本人的期待、需要及原则；习惯不是必须重复的行为。直接表达、暂时回避、独自消化、转移注意、反复在意或自然放下均可，不按标签分配，不要求每次成功调节。区分实际感受、外在表达、真心接受、暂时搁置及需求满足；不以礼貌回复推断本人已释怀。不把用户满意作为调节成功的标准，不故意制造冲突，不要求展示分析步骤。';
 export function selectRoleRecords(rows,query,max,contextQuery='',baseline=0){
  const fixed=rows.slice(0,baseline),rest=rows.slice(baseline);
  return [...fixed,...new Set([...relevant(rest,query,max,contextQuery),...(baseline?rest:rest.slice().reverse())])].slice(0,max).map(compact);
@@ -1169,7 +1169,7 @@ export function recentBeforeInput(rows,input){
 // The modern cognition pipeline owns appraisal and state evolution. The reply
 // style only controls portrayal and expression; the plain N2 path is unchanged.
 // Original, role-neutral expression guidance; no extra generation or state.
-export const selectiveExpressionRule='【此刻的表达】专属人设与语言要求优先。自检不得把人物原有的不满、私心、情绪强度或不成熟的表达润色成通用的体贴话术；同样不为证明个性添加负面情绪。检查当前情境是否触及原始人设中的具体反应条件；若相关特征已被触发，保留其对判断和表达的实际影响，而不是只复现称呼、口癖或表面语气。认知状态、过去的心声和未说完的念头是可修订的语境，不是待执行任务。按此刻的注意与意愿承接话题及双方已经形成的共同语言，不照搬旧策略。输出前仅核对实际 reply：移除无表达动机的邀约、汇报、解释、情感总结和追问，不替对方预演后续交流；保留真实意图、必要信息及功能标记。心声遵循正式聊天的心声规则。';
+export const selectiveExpressionRule='【此刻的表达】专属人设与语言要求优先。完整原始设定是人格依据，当前原文与已确认经历是情境依据；认知摘要与后天倾向不能无证据替换人格，通用交流及心声规则不规定情绪强弱或人格优劣。自检不得把人物原有的不满、私心、情绪强度或不成熟的表达润色成通用的体贴话术；同样不为证明个性添加负面情绪。检查当前情境是否触及原始人设中的具体反应条件；若相关特征已被触发，保留其对判断和表达的实际影响，而不是只复现称呼、口癖或表面语气。认知状态、过去的心声和未说完的念头是可修订的语境，不是待执行任务。按此刻的注意与意愿承接话题及双方已经形成的共同语言，不照搬旧策略。输出前仅核对实际 reply：移除无表达动机的邀约、汇报、解释、情感总结和追问，不替对方预演后续交流；保留真实意图、必要信息及功能标记。心声遵循正式聊天的心声规则。';
 // Natural expression remains independent of state evolution.
 // Move complete prompt blocks, never rewrite their contents or the user/assistant history.
 export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior=''){
