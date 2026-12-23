@@ -126,6 +126,8 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   }
   const baseDisplayGeometry=displayGeometry;
   let excavation=excavationCells(state.buildings);
+  const excavationSignature=cells=>JSON.stringify(cells.map(c=>[c.buildingId,c.pose.x,c.pose.z,c.pose.y,poseAngle(c.pose),c.key,c.x0,c.x1,c.z0,c.z1,c.bottom]));
+  let cutSignature=excavationSignature(excavation);
   world.excavationAt=(x,z)=>excavation.length?excavationAt(excavation,x,z):null;
   let cutGeometry=cutTerrainGeometry(THREE,mesh,state.buildings);
   land.geometry=cutGeometry;
@@ -142,8 +144,10 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   const labelAdded=(before,name)=>{for(const root of scene.children)if(!before.has(root))labelRoot(root,name)};
   labelRoot(landDisplay,'terrain');labelRoot(landChunks.root,'terrain');
   function refreshExcavation(houses){
+   const nextCells=excavationCells(houses),signature=excavationSignature(nextCells);
+   if(signature===cutSignature)return;
    const next=cutTerrainGeometry(THREE,mesh,houses);
-   excavation=excavationCells(houses);
+   excavation=nextCells;cutSignature=signature;
    if(next===mesh&&cutGeometry===mesh)return;
    const previous=cutGeometry,oldChunks=landChunks;
    const nextDisplay=next===mesh?baseDisplayGeometry:next;

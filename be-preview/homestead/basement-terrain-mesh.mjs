@@ -20,9 +20,9 @@ export function cutTerrainGeometry(THREE,source,buildings){
  const append=p=>{const id=pos.count+additions.position.length/3;additions.position.push(p[0],p[2],p[1]);let n=3;for(const [k,a] of extra){additions[k].push(...p.slice(n,n+a.itemSize));n+=a.itemSize}return id};
  const index=source.index.array;
  for(let i=0;i<index.length;i+=3){
-  const ids=[index[i],index[i+1],index[i+2]],triangle=ids.map(read),near=query(triangle);
+  const ids=[index[i],index[i+1],index[i+2]],near=query(ids.map(i=>[pos.getX(i),pos.getZ(i)]));
   if(!near.length){indices.push(...ids);continue}
-  const clipped=clipTerrainTriangle(triangle,near);
+  const triangle=ids.map(read),clipped=clipTerrainTriangle(triangle,near);
   if(clipped.length===1&&clipped[0]===triangle){indices.push(...ids);continue}
   for(const t of clipped)indices.push(...t.map(append));
  }
