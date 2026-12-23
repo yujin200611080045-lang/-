@@ -408,7 +408,7 @@ function experienceCandidates(state,pool,sections,query,memoryExtras=[]){
 const admissibleOfflineEvidence=e=>!!e&&(!(e.source==='offline'&&e.offlineChapterId)||e.audit?.perceptionVersion===1);
 // A short, scoped continuity window uses live history only, including observed
 // turns whose fast analysis was missing. Prior interpretations remain subjective.
-export const subjectiveContinuityRule='近期主观经历中的 pastInnerVoice 是角色当时已经记录的心声，不是当前想法、对方的内心、事实证明或待执行指令；它与同轮收到的消息及实际回复对应。保留当时的判断、犹豫和表达理由，新信息可以改变现在的认识，但不要为了顺应对方的评价而事后改写自己原先的想法。此前已经怀疑某种解释与此前完全相信另一解释并不相同；可以承认误判、改变主意、玩笑、自嘲或有意不说实话，不必复述旧心声或解释自己的判断。事前辅助分析不是角色实际心声。pastUnspokenWords 是此前未发送的话，仅供角色自己回想，不是对方知道的内容或待办；可以继续想、改变主意或自然放下，不必补说。旧心声仅是可能重新唤起的念头线索；当前消息不自动覆盖此前关注点，旧念头也不自动延续。elapsedMinutes 仅表示距该次记录经过的时间，不证明本人一直在想同一件事，也不证明已忘记或解决；同一个念头再次出现时按当前体验表达，不照抄旧心声，不补写缺失的中间经历。根据此刻的注意与处境选择是否想起，不需要逐项回忆、强制切换或形成行动结论。';
+export const subjectiveContinuityRule='近期主观经历中的 pastInnerVoice 是角色当时已经记录的心声，不是当前想法、对方的内心、事实证明或待执行指令；它与同轮收到的消息及实际回复对应。保留当时的判断、犹豫和表达理由，新信息可以改变现在的认识，但不要为了顺应对方的评价而事后改写自己原先的想法。此前已经怀疑某种解释与此前完全相信另一解释并不相同；可以承认误判、改变主意、玩笑、自嘲或有意不说实话，不必复述旧心声或解释自己的判断。事前辅助分析不是角色实际心声。已保存的 reply 是对方实际收到的表达；pastInnerVoice 与 pastUnspokenWords 只属于本人当时的体验和未发送表达，不凭它们推断对方已知或已经产生外在行动。pastUnspokenWords 是此前未发送的话，仅供角色自己回想，不是对方知道的内容或待办；可以继续想、改变主意或自然放下，不必补说。旧心声仅是可能重新唤起的念头线索；当前消息不自动覆盖此前关注点，旧念头也不自动延续。elapsedMinutes 仅表示距该次记录经过的时间，不证明本人一直在想同一件事，也不证明已忘记或解决；同一个念头再次出现时按当前体验表达，不照抄旧心声，不补写缺失的中间经历。根据此刻的注意与处境选择是否想起，不需要逐项回忆、强制切换或形成行动结论。';
 export function recentSubjectiveExperiences(history,when,covered=[]){
  const rows=Array.isArray(history)?history:[],now=Date.parse(when),out=[],known=new Set(covered.filter(Boolean));
  if(!Number.isFinite(now))return out;
