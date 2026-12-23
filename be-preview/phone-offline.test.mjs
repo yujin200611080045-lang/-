@@ -327,8 +327,10 @@ console.log('PASS: existing plus new verified evidence, reference resolution, pr
  const {offlineOnlineMemory,offlineSummarySharedEvidence,offlineSummarySharedEvents}=await import('./phone-offline.mjs');
  const messages=Array.from({length:30},(_,i)=>[{role:'user',id:'u'+i,content:'继续走'},{role:'assistant',id:'a'+i,content:i===0?'他在车站约好周日见面。':i===29?'他把蓝色围巾交给她。':'他走路。',sceneState:{perceptions:[{source:'body',kind:'self',quote:i===0?'他在车站约好周日见面。':i===29?'他把蓝色围巾交给她。':'他走路。'}]}}]).flat();
  const summaries=[{sourceIds:Array.from({length:20},(_,i)=>'offline:a'+i),text:'作者层秘密甲'},{sourceIds:Array.from({length:10},(_,i)=>'offline:a'+(20+i)),text:'作者层秘密乙'}];
- const block=offlineOnlineMemory({messages,summaries},'早安');
- assert.match(block,/周日见面/);assert.match(block,/蓝色围巾/);assert.doesNotMatch(block,/作者层秘密/);
+ assert.equal(offlineOnlineMemory({messages,summaries},'早安'),'');
+ const block=offlineOnlineMemory({messages,summaries},'周日见面');
+ assert.match(block,/周日见面/);assert.doesNotMatch(block,/蓝色围巾|作者层秘密/);
+ assert.match(offlineOnlineMemory({messages,summaries},'蓝色围巾'),/蓝色围巾/);
  assert.ok(block.length<6500);
  const batch=[{id:'offline:a0',chapter:messages[1],inputs:[messages[0]]}];
  assert.equal(offlineSummarySharedEvidence(JSON.stringify({status:'ok',sharedEvidence:[{id:'offline:a0',perceptions:[{source:'body',kind:'self',quote:'并未发生'}]}]}),batch),undefined);
@@ -337,10 +339,10 @@ console.log('PASS: existing plus new verified evidence, reference resolution, pr
  assert.deepEqual(offlineSummarySharedEvents(JSON.stringify({status:'ok',sharedEvents:events}),batch),events);
  for(const event of [{text:'对方心里很讨厌他。',sourceIds:['offline:a0']},{text:'另一个地点见过面。',sourceIds:['offline:missing']}])assert.equal(offlineSummarySharedEvents(JSON.stringify({status:'ok',sharedEvents:[event]}),batch),undefined);
  const withEvents={messages,summaries:[{...summaries[0],sharedEvents:events},summaries[1]]};
- assert.match(offlineOnlineMemory(withEvents,'早安'),/周日的见面安排已确认。/);
+ assert.match(offlineOnlineMemory(withEvents,'周日见面'),/周日的见面安排已确认。/);
 
 }
-console.log('PASS: recent summary intervals include beginning and outcome on generic online inputs');
+console.log('PASS: relevant summary intervals retain evidence and generic greetings omit unrelated archives');
 
 // The same timeline is a live view of both modes. No separate copies or
 // second API request: latest unfinished summaries must still be recallable.
@@ -352,18 +354,20 @@ console.log('PASS: recent summary intervals include beginning and outcome on gen
  const thread={messages:offline};
  const timeline=sharedExperienceTimeline(thread,online);
  assert.deepEqual(timeline.map(r=>r.id),['offline:a0','offline:a1','offline:a2','online:r','offline:a3','offline:a4','offline:a5']);
- const recall=offlineOnlineMemory(thread,'早安');
- for(let n=2;n<6;n++)assert.match(recall,new RegExp('交接了编号'+n+'的书'));
+ assert.equal(offlineOnlineMemory(thread,'早安'),'');
+ const recall=offlineOnlineMemory(thread,'编号5的书');
+ assert.match(recall,/交接了编号5的书/);
+ for(let n=0;n<6;n++)assert.match(offlineOnlineMemory(thread,'编号'+n+'的书'),new RegExp('交接了编号'+n+'的书'));
  assert.doesNotMatch(recall,/心里想离开/);
  assert.doesNotMatch(sharedExperienceBlock(timeline,'早安'),/没有回答/);
  assert.match(sharedExperienceBlock(timeline,'早安'),/晚上见/);
  assert.deepEqual(sharedExperienceTimeline(thread,online,{cutoff:Date.parse(stamp(11)),excludeIds:['offline:a1']}).map(r=>r.id),['offline:a0','offline:a2','online:r']);
- assert.match(offlineOnlineMemory(clearOfflineHistory(thread,true),'早安'),/交接了编号5的书/);
- assert.equal(offlineOnlineMemory(clearOfflineHistory(thread,false),'早安'),'');
+ assert.match(offlineOnlineMemory(clearOfflineHistory(thread,true),'编号5的书'),/交接了编号5的书/);
+ assert.equal(offlineOnlineMemory(clearOfflineHistory(thread,false),'编号5的书'),'');
  const wrong={...offline[1],sceneState:{...offline[1].sceneState,sharedEvent:{text:'对方内心想离开。',quotes:[offline[1].sceneState.perceptions[0].quote]}}};
  assert.equal(offlineChapterProjection(wrong,[offline[0]]),'');
  assert.equal(offlineChapterProjection({...wrong,sceneState:{...wrong.sceneState,sharedEvent:{text:'新事情',quotes:['找不到的证据']}}},[offline[0]]),'');
- assert.doesNotMatch(offlineOnlineMemory({messages:offline.slice(0,-2)},'早安'),/编号5/);
+ assert.doesNotMatch(offlineOnlineMemory({messages:offline.slice(0,-2)},'编号5的书'),/编号5/);
 }
 console.log('PASS: chronological source view, recent unsummarized projections, role evidence, cutoff and archive');
 

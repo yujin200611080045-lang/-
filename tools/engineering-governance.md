@@ -60,7 +60,7 @@ flowchart TD
 3. [x] both formal N2 layouts apply one expression rule, preserve identity, actual history and output protocol
 4. [x] be-preview/cognitive-links-scheduling.test.mjs
 5. [x] be-preview/cognitive-n2-restoration.test.mjs
-6. [ ] be-preview/cognitive-online-portrayal.test.mjs
+6. [x] be-preview/cognitive-online-portrayal.test.mjs
 7. [x] API fields use native mobile-safe text input and mask the token without invoking password suggestions when supported
 8. [x] production boot never invokes personal cleanup; historical research requires opt-in
 9. [x] automatic reflection discovers all enabled role branches and saves out-of-order results without overwriting
@@ -138,3 +138,6 @@ flowchart TD
 
 - 636 CI 51205974146：708/711通过，3失败，无新增失败；项目7、26恢复，线下世界书保存回归已越过原失败点。
 - V0.10.1.637：整理认知协议旧叙述用语，保留故事情境与外部现实证据边界；不修改状态计算或原始N2。线下回归验证现行常驻语言资料、去重、跨方式个人生活资料与当前场景优先规则；不恢复已退役的语言开关。同步缓存版本，待CI验收，不提前宣布阶段02结束。
+
+- 637 CI 51206990949：709/711通过，2失败；线上人物塑造已通过，项目6恢复。
+- 第十二批：线下记忆测试以相关查询验证旧总结召回，普通问候不强制注入无关旧档案；缺失元数据的篇章以明确对白验证证据捕获，保留历史清理、作者私想隔离、来源引用断言。未改生产逻辑，待CI。

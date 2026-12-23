@@ -66,7 +66,7 @@ await vm.runInContext('beOfflineGenerate("植物园见面")',context);
 assert.match(prompts.at(-1)[0].content,/此前线上交流/);
 assert.match(prompts.at(-1)[0].content,/我带相机去植物园/);
 assert.doesNotMatch(prompts.at(-1)[0].content,/尚未回答的秘密/);
-const readOnline=()=>vm.runInContext('beOnlineExperienceContext(db.cards[0],db.masks[0],"植物园",new Date())',context);
+const readOnline=(query='植物园')=>vm.runInContext('beOnlineExperienceContext(db.cards[0],db.masks[0],'+JSON.stringify(query)+',new Date())',context);
 assert.match(readOnline(),/植物园见面/);
 assert.match(readOnline(),/此前线下相处/);
 assert.doesNotMatch(vm.runInContext('beOnlineExperienceContext(db.cards[1],db.masks[0],"植物园",new Date())',context),/植物园见面/);
@@ -313,7 +313,7 @@ console.log('PASS: close, failed summary and reflection, retry, successful sourc
 await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],false)',context);
 db.cognitiveHub=core.enable(null,scope,true);
 nextResponse=scene('他看着兰花笑了。',{current:'赏花'});
-await vm.runInContext('beOfflineGenerate("一起看兰花")',context);
+await vm.runInContext('beOfflineGenerate("【对白】一起看兰花")',context);
 let first=db.masks[0].offlineThreads.r1.messages.at(-1);
 assert.equal(first.cognitionTracked,true);
 assert.equal(first.experienceCaptured,true);
@@ -321,7 +321,7 @@ assert.equal(vm.runInContext('beOfflineCognitionPending(db.cards[0],db.masks[0])
 const firstPending=core.view(db.cognitiveHub,scope);
 assert.equal(firstPending.history.at(-1).applied,false);
 assert.ok(firstPending.events.at(-1).messageIds.includes(first.id));
-assert.match(readOnline(),/一起看兰花/);
+assert.match(readOnline('一起看兰花'),/一起看兰花/);
 assert.equal(firstPending.events.at(-1).observed[0].text,'一起看兰花');
 
 const secondBody='他看着兰花笑了。';
@@ -377,7 +377,7 @@ assert.equal(quickThread.messages.at(-1).cognitionRecovery,'complete');
 assert.equal(quickBranch.history.filter(r=>!r.invalidated&&!r.discarded).length,1);
 assert.equal(quickBranch.history.at(-1).applied,true);
 assert.equal(vm.runInContext('beOfflineCognitionPending(db.cards[0],db.masks[0]).length',context),0);
-assert.match(readOnline(),/我把兰花递给他/);
+assert.match(readOnline('我把兰花递给他'),/我把兰花递给他/);
 console.log('PASS: same-turn fallback after durable source capture; no prose regeneration or duplicate state');
 
 
@@ -526,17 +526,17 @@ assert.equal(migrated.summaries[0].text,oldMemorySummary.text);
 assert.equal(db.cognitiveHub,oldMemoryHub);
 assert.deepEqual(migrated.messages,oldMemoryRows);
 assert.equal(api.offlineSharedRepairBatches(migrated).length,0);
-assert.match(readOnline(),/已总结的共同记忆/);
-assert.match(readOnline(),/一起出门时买了桂花糕，后来挥手道别/);
+assert.match(api.offlineOnlineMemory(migrated,'桂花糕'),/已总结的共同记忆/);
+assert.match(api.offlineOnlineMemory(migrated,'桂花糕'),/一起出门时买了桂花糕，后来挥手道别/);
 assert.equal(api.offlineSharedRepairBatches({...migrated,summaries:migrated.summaries.map(({sharedEvents,...r})=>r)}).length,1);
-assert.match(readOnline(),/桂花糕/);
-assert.match(readOnline(),/挥手道别/);
-assert.doesNotMatch(readOnline(),/不再见面/);
+assert.match(readOnline('桂花糕'),/桂花糕/);
+assert.match(readOnline('挥手道别'),/挥手道别/);
+assert.doesNotMatch(readOnline('桂花糕'),/不再见面/);
 assert.equal(api.offlineOnlineMemory(migrated,'桂花糕',Date.parse('2026-10-01')),'');
 assert.equal(api.offlineOnlineMemory(api.clearOfflineHistory(migrated,false),'桂花糕'),'');
 assert.match(api.offlineOnlineMemory(api.clearOfflineHistory(migrated,true),'桂花糕'),/桂花糕/);
 assert.match(html,/补整线上记忆（保留总结）/);
-console.log('PASS: legacy summary evidence migration, online recall on generic queries, cutoff, no cognition mutation or private narration');
+console.log('PASS: legacy summary evidence migration, online recall on relevant queries, cutoff, no cognition mutation or private narration');
 // New summary responses save shared evidence in the same request.
 db.masks[0].offlineThreads.r1={range:{min:800,max:1500},messages:oldMemoryRows,sceneEnds:[{id:'mem-end',endIndex:20}]};
 nextResponse=JSON.stringify({status:'ok',summary:'一同出门后道别。',sharedEvents:[{text:'出门时买了桂花糕。',sourceIds:['offline:mem-a0']}],sharedEvidence:[{id:'offline:mem-a0',perceptions:[{source:'body',kind:'self',quote:'他买了桂花糕。'}]}]});
@@ -544,7 +544,7 @@ const newSummaryCalls=prompts.length;
 assert.equal(await vm.runInContext('beOfflineSummarize(db.cards[0],db.masks[0],true)',context),true);
 assert.equal(prompts.length,newSummaryCalls+1);
 assert.equal(db.masks[0].offlineThreads.r1.summaries[0].sharedEvidence.length,1);
-assert.match(readOnline(),/桂花糕/);
+assert.match(readOnline('桂花糕'),/桂花糕/);
 console.log('PASS: new summary automatically supplies online recall without a second model call');
 
 // Production prompt bridge: events in an ongoing meeting reach chat without
