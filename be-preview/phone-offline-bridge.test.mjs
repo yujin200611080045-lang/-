@@ -595,7 +595,8 @@ console.log('PASS: real prompt bridge retains co-presence after ending and reads
  const visit=vm.runInContext('beCurrentVisitState(db.cards[0],db.masks[0],[{role:"assistant",content:"你那边已经很晚了",time:"2026-12-05T12:00:00Z"}],new Date())',context);
  assert.equal(visit.visit,'ongoing');
  assert.equal(visit.room,'unknown');
- assert.match(readOnline(),/不是异地相处/);
+ assert.match(readOnline(),/不自行假定已经分别或异地/);
+ assert.match(readOnline(),/若当前具体所在位置未知，保持未知/);
  assert.match(html,/locationPriority=hasOffline\?\[window\.__beOffline\.offlinePresenceInstruction\(visitState\)/);
 }
 
@@ -610,10 +611,10 @@ console.log('PASS: real prompt bridge retains co-presence after ending and reads
  const snapshot=vm.runInContext('beExperienceSnapshot(db.cards[0],db.masks[0])',context);
  assert.deepEqual(Array.from(snapshot.rows,r=>r.id),['online:tl-old-a','offline:tl-a','online:tl-new-a']);
  const on=vm.runInContext('beOnlineExperienceContext(db.cards[0],db.masks[0],"演出",new Date(),[{role:"assistant",content:"别忘了外套。"}])',context);
- assert.match(on,/统一近期经历时间线/);assert.match(on,/我带演出票/);assert.match(on,/他收到了那张车票/);
+ assert.match(on,/统一经历时间线/);assert.match(on,/我带演出票/);assert.match(on,/他收到了那张车票/);
  assert.doesNotMatch(on,/别忘了外套/);
  const off=vm.runInContext('beOfflineBuildPrompt(db.cards[0],db.masks[0],db.masks[0].offlineThreads.r1)',context)[0].content;
- assert.match(off,/统一近期经历时间线/);assert.match(off,/我带演出票/);assert.match(off,/别忘了外套/);
+ assert.match(off,/统一经历时间线/);assert.match(off,/我带演出票/);assert.match(off,/别忘了外套/);
  const reroll=vm.runInContext('beOnlineExperienceContext(db.cards[0],db.masks[0],"演出",new Date("2026-12-10T10:03:30Z"))',context);
  assert.doesNotMatch(reroll,/别忘了外套/);
  fullOnline=null;online=[];

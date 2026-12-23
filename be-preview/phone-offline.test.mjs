@@ -503,7 +503,7 @@ console.log('PASS: same location persists across archive, actual departure, lega
  assert.deepEqual(experienceTimelineSnapshot(clearOfflineHistory(thread,true),online).rows,shot.rows);
  assert.deepEqual(experienceTimelineSnapshot(thread,online,{cutoff:Date.parse(t(2)),strictCutoff:true}).rows.map(r=>r.id),['online:a0','offline:oa']);
  const chat=timelineContextWindow(shot,'围巾',{mode:'online',anchorIds:['online:a0']}).text;
- assert.match(chat,/统一近期经历时间线/);
+ assert.match(chat,/统一经历时间线/);
  assert.match(chat,/原文已包含在本轮历史中/);
  assert.doesNotMatch(chat,/我把钥匙放在门口|她心里|带她去花园|尚未回复|失败的半截正文/);
  assert.match(chat,/另外记得带围巾/);
