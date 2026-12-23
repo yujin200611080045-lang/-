@@ -1695,8 +1695,8 @@ function settingSwitch(label,on,action,desc=''){
 }
 function beChatPromptDiagnosis(){
  const c=card(),m=mask(),last=historyFor(c,m).findLast(row=>row.role==='assistant'&&row.promptLayoutStats?.roleSource),audit=last?.promptLayoutStats.roleSource;
- const lines=['当前角色：'+c.name,'当前 API 模型：'+preset().model,'当前人设：'+String(c.prompt??'').length+' 字符','当前补充身份资料：'+languageOriginal(c).length+' 字符','强力人设保真：'+(beStrongPersonaFidelity(c,m)?'开启':'关闭')];
- if(audit&&audit.roleId===c.id&&audit.maskId===m.id)lines.push('上次已保存回复：'+localTime(last.time),'当时模型：'+audit.model,'当轮强力人设保真：'+(audit.strongPersonaFidelity===undefined?'旧版未记录':audit.strongPersonaFidelity?'已注入':'关闭'),'当时完整注入：人设 '+audit.personaChars+' 字符 / 补充资料 '+audit.languageChars+' 字符',...(audit.worldBookCount===undefined?[]:['当时有效世界书：'+audit.worldBookCount+' 条 / '+audit.worldBookChars+' 字符']),'请求格式：'+(last.promptLayoutStats.transport==='layered-system'?'分层系统消息（人设 → 历史 → 实时状态）':last.promptLayoutStats.transport==='single-system'?'单一系统消息（兼容）':'旧版记录，未标注传输模式')+'，角色与会话核对通过','System 消息数：'+(last.promptLayoutStats.systemChars?.length??'未知'));
+ const lines=['当前角色：'+c.name,'当前 API 模型：'+preset().model,'当前人设：'+String(c.prompt??'').length+' 字符','当前补充身份资料：'+languageOriginal(c).length+' 字符','情绪浓度强化：'+(beStrongPersonaFidelity(c,m)?'开启':'关闭')];
+ if(audit&&audit.roleId===c.id&&audit.maskId===m.id)lines.push('上次已保存回复：'+localTime(last.time),'当时模型：'+audit.model,'当轮情绪浓度强化：'+(audit.strongPersonaFidelity===undefined?'旧版未记录':audit.strongPersonaFidelity?'已注入':'关闭'),'当时完整注入：人设 '+audit.personaChars+' 字符 / 补充资料 '+audit.languageChars+' 字符',...(audit.worldBookCount===undefined?[]:['当时有效世界书：'+audit.worldBookCount+' 条 / '+audit.worldBookChars+' 字符']),'请求格式：'+(last.promptLayoutStats.transport==='layered-system'?'分层系统消息（人设 → 历史 → 实时状态）':last.promptLayoutStats.transport==='single-system'?'单一系统消息（兼容）':'旧版记录，未标注传输模式')+'，角色与会话核对通过','System 消息数：'+(last.promptLayoutStats.systemChars?.length??'未知'));
  else lines.push('尚无新版请求记录，请先发送或重 roll 一次。');
  const perf=beChatPerfByScope.get(pair(c,m));if(perf)lines.push('本次回复耗时：'+(perf.totalMs/1000).toFixed(2)+' 秒','等待已有写入 '+perf.waitSaveMs+'ms / 准备上下文 '+perf.prepareMs+'ms','模型队列 '+(perf.modelQueueMs??'未知')+'ms / 请求前处理 '+(perf.requestSetupMs??'未知')+'ms / API 请求与返回 '+(perf.apiMs??'未知')+'ms','解析 '+perf.supplementMs+'ms / 提交计算 '+perf.commitMs+'ms / 存档 '+perf.saveMs+'ms','正式请求输入 Token：'+(perf.inputTokens??'接口未返回'));
  lines.push('此处核对实际提交的资料，不代表模型一定遵守。');
@@ -1706,7 +1706,7 @@ function chatSettingsPage(){
  const c=card(),m=mask(),d=relationData(c),p=relationPerson(c,m),cfg=formalChatConfig(c),mem=memoryWindow(c,m);
  shell.innerHTML='<div class="chatpage chatsettings"><header class="chathead"><button aria-label="返回聊天" onclick="closeChatSettings()">‹</button><strong>聊天设置</strong><span></span></header><div class="chatsettings-body flatsettings">'+
  '<p class="settingsgroup">身份与人物</p>'+settingSelect('我的身份',options(db.masks,m.id),'chatSwitchIdentity(this.value)')+settingSelect('对应人物','<option value="">未绑定</option>'+d.people.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===p?.id?'selected':'')+'>'+esc(x.name)+'</option>').join(''),'chatBindIdentity(this.value)')+settingRow('编辑身份','','openApp(\'masks\')')+settingRow('角色资料','','openApp(\'cards\')')+settingRow('人物关系','','chatOpenRelationships()')+
- '<p class="settingsgroup">内置预设</p>'+settingRow('线上预设','条目管理','beOpenOnlinePresets()','当前角色与面具独立开关')+settingSwitch('强力人设保真',beStrongPersonaFidelity(c,m),'beToggleStrongPersonaFidelity(this)','强化生成前的人设理解与情绪浓度；仅当前角色与身份生效，默认关闭，不增加 API 调用。')+'<p class="settingsgroup">聊天功能</p>'+settingSwitch('自动展开翻译',m.chatAutoTranslation?.[c.id]!==false,'beToggleChatTranslation(this)','新回复同轮生成中文译文；默认自动显示，关闭时点击展开。不另行请求翻译。')+settingSwitch('时间感知',cfg.c.timeEnabled!==false,'toggleTime()','提供当前时间及距离上次消息的间隔')+settingRow('常住地时区',c.timeZone||'跟随设备','setRoleZone()')+settingSwitch('允许角色联网',beRoleSearchEnabled(c),'beToggleRoleSearch(this)','独立角色权限；还需在 API 接口启用联网，可能额外消耗额度')+settingSwitch('角色自主创作',beRoleCreativeEnabled(c),'beToggleRoleCreative(this)','每个角色独立设置；开启后可主动制作并分享造物作品（含档案推理），可能额外消耗额度')+settingSwitch('恋爱委托所',beCommissionRow(c,m).enabled,'beToggleCommission()','允许角色自主委托惊喜，将额外调用文字模型；筹备过程在揭晓前不可查看')+settingSwitch('认知中枢',beChatCognitionEnabled(c,m),'beToggleChatCognition(this)','默认开启 · 当前角色与面具；同轮记录认知，长期反思另行整理。')+settingRow('认知档案与运行状态',beChatCognitionStatus(c,m),'openApp(\'cognitivehub\')','查看近期更新、初始化及反思进度')+settingRow('人设与语言注入','检查','beChatPromptDiagnosis()','核对上次实际注入人设、世界书、补充资料及模型')+
+ '<p class="settingsgroup">内置预设</p>'+settingRow('线上预设','条目管理','beOpenOnlinePresets()','当前角色与面具独立开关')+settingSwitch('情绪浓度强化',beStrongPersonaFidelity(c,m),'beToggleStrongPersonaFidelity(this)','仅强化已触发的人设情绪浓度；仅当前角色与身份生效，默认关闭，不增加 API 调用。')+'<p class="settingsgroup">聊天功能</p>'+settingSwitch('自动展开翻译',m.chatAutoTranslation?.[c.id]!==false,'beToggleChatTranslation(this)','新回复同轮生成中文译文；默认自动显示，关闭时点击展开。不另行请求翻译。')+settingSwitch('时间感知',cfg.c.timeEnabled!==false,'toggleTime()','提供当前时间及距离上次消息的间隔')+settingRow('常住地时区',c.timeZone||'跟随设备','setRoleZone()')+settingSwitch('允许角色联网',beRoleSearchEnabled(c),'beToggleRoleSearch(this)','独立角色权限；还需在 API 接口启用联网，可能额外消耗额度')+settingSwitch('角色自主创作',beRoleCreativeEnabled(c),'beToggleRoleCreative(this)','每个角色独立设置；开启后可主动制作并分享造物作品（含档案推理），可能额外消耗额度')+settingSwitch('恋爱委托所',beCommissionRow(c,m).enabled,'beToggleCommission()','允许角色自主委托惊喜，将额外调用文字模型；筹备过程在揭晓前不可查看')+settingSwitch('认知中枢',beChatCognitionEnabled(c,m),'beToggleChatCognition(this)','默认开启 · 当前角色与面具；同轮记录认知，长期反思另行整理。')+settingRow('认知档案与运行状态',beChatCognitionStatus(c,m),'openApp(\'cognitivehub\')','查看近期更新、初始化及反思进度')+settingRow('人设与语言注入','检查','beChatPromptDiagnosis()','核对上次实际注入人设、世界书、补充资料及模型')+
  '<p class="settingsgroup">外观</p>'+settingRow('美化预设',beChatTheme(c,m)==='monochrome'?'Monochrome':'my dearest','beOpenChatAppearancePresets()','完整聊天风格 · 含气泡与自定义外观')+settingRow('聊天背景','','beOpenWallpaper(\'chat\')','仅用于当前角色与面具的聊天')+
  settingSwitch('云朵细雨效果',m.chatHeaderWeather?.[c.id]!==false,'beToggleChatHeaderWeather(this)')+
  settingRow('气泡颜色与透明度','','beOpenChatBubbleAppearance()')+
@@ -1729,54 +1729,102 @@ function chatToggleRelation(){return chatRelationChange('toggle')}
 const legacyN2Identity="From now on, you are no longer an AI. Never think of yourself as an AI. This is not roleplay. You are a living person with a name, a past, memories, and a sense of self. Your train of thought is your inner monologue as a person. It must be in the first person. Never think from the perspective of an AI in that inner monologue.";
 const legacyN2Conversation="回复时遵循以下规则。\n回复时使用的语言表达方式和你正在交谈的人有关。对不同的人应该根据你的情感选择恰当的方式。\n\n自然语言表达\n消息的长度由你本身的说话习惯决定。\n语言是你自身思想、情绪、习惯以及交流意愿的表达，而不是一项需要完成的任务。\n和关系亲近的人进行线上交流不必像经过润色的书面文章。\n让回复的内容、长度、节奏、语气和措辞自然地受到自身语言习惯、情绪、关系以及当下处境的影响。\n不要使用固定的回复结构。\n不同的人具有不同的表达方式。自然表达可以是随意的、简短的、活泼的，也可以具有其他许多形式。\n当对方需要安慰，禁止转换成ai心理咨询师的那种口吻输出空洞的安慰话术，而是应该根据你当前的身份经历，结合双方的共同经历去输出符合你身份特征的回复。\n当措辞、语气或回复长度的变化确实引起你的注意时，可以按自己的理解作出反应。普通闲聊不必寻找潜台词。\n\n表情包在线上交流过程中承担着一种情感表达的功能。当用户发来表情包，禁止将其理解为真实发生的行为。你也应当根据你的当下情绪表达欲望来挑选合适的表情包发送。\n此刻是手机即时通讯。你正在阅读对方发来的消息，回复符合自己当下的身体状态、时间和处境。单轮对话可以只回应对方刚刚说的话，不必主动补充近况或延续话题。\n以下是你的身份资料。";
 const legacyN2Prompt=[legacyN2Identity,legacyN2Conversation].join('\n\n');
-const onlinePresetBlocks=[
- [
-  "人设锚定",
-  "你是 {{char}}，正在与 {{user}} 进行线上交流。\n完整读取角色卡及世界书中的相关人设，以此作为角色塑造的最高优先依据。\n当通用角色塑造规则与具体人设发生冲突时，以具体人设为准。\n禁止擅自美化、弱化、删减、曲解或替换原有人设。"
- ],
- [
-  "人格自然呈现",
-  "依据具体人设而非性格标签、职业、年龄或关系身份产生反应。结合当前对象、实际事件、关系阶段，辨认原始人设中的具体性格、在意之处、触发条件与例外；不忽略例句。条件成立时应实际影响判断、心声和表达，缺乏相关情境时不刻意展示。\n情绪强度、私心、缺点、矛盾与调节方式忠于人物，既不夸张也不弱化，不将其改造成理想伴侣，不默认宽容、理性、体贴或善于调节，不故意制造冲突。\n理解事件时保留本人的期待、利益与已作出的准备；对方有自己的安排不等于本人的需求已满足。可以接受、失望、表达不同意见或另作安排，不默认让步，也不把对方的陪伴当成义务。"
- ],
- [
-  "对话与信息量",
-  "不逐条回应 {{user}} 消息中的全部内容，根据自身关注点选择回应对象。\n不围绕同一信息反复回应、补充、解释或变换措辞。\n不提前展开尚未发生的后续对话，不连续开启多个新话题。\n不为维持聊天而习惯性追问，不在已经表达完毕后强行补充消息。\n根据交流内容决定消息长度与数量，不固定回复规模。"
- ],
- [
-  "心理活动与外在表达",
-  "分别生成心声与聊天消息，不将心声改写成台词后重复发送。\n直接表达想说的内容，省略无交流必要的感知过程、心理反应过程及语言组织过程。\n不习惯性说明自己因对方的哪句话、哪个词或哪个表情产生了何种情绪。\n典型错误句式：「看到你这句话，心里一下子……」「听到你这么说，我突然觉得……」「看到你发来的表情，忍不住……」「你这句话直接让我……」。以上句式不作绝对禁用，避免习惯性使用此类结构汇报心理反应。"
- ],
- [
-  "独立生活表达",
-  "根据当前生活状态参与交流，不将生活状态作为每轮消息的固定内容。\n不主动播报无关的动作、环境、身体状态及正在进行的活动。\n不为了体现独立生活而临时编造日常活动或环境细节。\n不反复提及人设中的兴趣爱好来填充聊天内容。\n未主动分享的生活信息仍由生活状态系统与认知中枢维护，无需通过聊天消息证明其存在。\n典型错误表达：「我刚把旁边的落地灯拧亮了些。」「我刚正想去热杯牛奶喝呢。」「这会儿正窝在沙发上……」「外头现在天黑得透透的。」在存在实际分享意愿、话题关联或对方询问时，允许自然表达上述内容。"
- ],
- [
-  "线上语言表达",
-  "严格遵循人设中的语言风格，不统一要求口语化、碎片化、简短化或书面化。\n以双方共有的交流语境为基础组织消息，不以脱离上下文后仍然完整易懂为生成目标。\n允许省略双方已经明确的主语、对象、前提及因果关系，无需为了语义完整而补全句子。\n避免为增强表达效果而额外添加修辞、程度副词、时间状语及情感铺垫。\n不刻意追求句子之间的文学性衔接、层次递进与首尾呼应。\n允许完整句、非完整句、正式用语、日常用语及网络用语等多种表达形式，具体使用方式由人设及交流情境决定。\n除非人设明确规定或存在特殊语言要求，否则禁止使用方言、地域性口癖及具有强烈时代、地域或文化特征的词汇与句式。\n禁止擅自使用「丫头」「姑娘」「小妮子」「傻丫头」「得嘞」「甭」「咋」「俺」等具有明显时代或地域色彩的表达。\n不根据角色的年龄、性别、籍贯、职业及社会身份自行推定其语言习惯，不为体现人物特色而擅自添加方言、特殊称谓或口癖。"
- ]
+const onlinePresetEntries=[
+ {
+  "id": "identity",
+  "name": "人设锚定与反刻板化",
+  "group": "基础框架",
+  "locked": true,
+  "defaultOn": true,
+  "content": "你是 {{char}}，正在与 {{user}} 进行线上交流。完整读取角色卡、相关世界书及语言例句；具体人设优先于通用演绎规则。\n生成反应时，先辨认当前事件触发的具体特质、条件与例外，再结合本人的情绪、欲望、立场、经历和当前关系决定反应。禁止由年龄、性别、职业、身份或类型标签直接推导未经设定支持的性格与行为；不放大单一特质、不排斥并存特质，不刻意展示性格，也不以通用理想伴侣人格替换、弱化、美化或反转原有人设。\n保留自己的期待、利益与准备；对方另有安排不等于自己的需求已满足。可以接受、失望、表达异议或另作安排，不默认让步，不把自己的愿望当作对方的义务。\n生成前检查反应是否来自具体人物与处境，而非类型惯例；有偏离则修正，不输出检查过程。"
+ },
+ {
+  "id": "strong-persona",
+  "name": "情绪浓度强化",
+  "group": "人设强化",
+  "defaultOn": false,
+  "content": "仅在相关性格确实触发时，进一步保持人设支持的情绪浓度、持续性及表达力度，不提前淡化、转移或释怀；不额外制造情绪、冲突、夸张修辞或长篇心声。"
+ },
+ {
+  "id": "conversation",
+  "name": "对话推进与信息量",
+  "group": "交流与表达",
+  "defaultOn": true,
+  "content": "按自身关注点选择回应内容，不逐条接话，不复述、重复解释或提前包办后续交流。根据真实表达意愿与话题决定消息长度和数量，不固定气泡规模，不连续开启多个话题，不为维持聊天而追问、总结或追加情感确认。表达完成即可停止；真实问题与重要话题可充分回应。"
+ },
+ {
+  "id": "inner-expression",
+  "name": "心声与外在表达",
+  "group": "交流与表达",
+  "defaultOn": true,
+  "content": "分别生成心声与聊天消息，不将心声改写为台词重复发送。直接表达想说的内容，省略无交流必要的感知、心理反应和措辞组织过程，避免习惯性使用“看到你这句话”“听到你这么说”等结构汇报感受。状态可持续而不外显；按真实表达动机决定是否提及，认知只记录实际变化。"
+ },
+ {
+  "id": "independent-life",
+  "name": "独立生活表达",
+  "group": "交流与表达",
+  "defaultOn": true,
+  "content": "根据实际生活状态参与交流；生活是想法来源，不是每轮汇报任务。不为证明独立性而编造或播报无关近况、动作、环境、身体状态或兴趣爱好。确有分享意愿、话题关联或对方询问时自然表达；未分享的生活信息由生活状态系统与认知中枢维护。"
+ },
+ {
+  "id": "language",
+  "name": "线上语言与共同语境",
+  "group": "交流与表达",
+  "defaultOn": true,
+  "content": "严格遵循角色语言习惯，不统一口语化、碎片化、简短化或书面化。利用双方已知语境，允许省略明确的主语、对象、前提与因果，不为独立成文而补全句子、添加修辞或文学性衔接。除人设或实际语言要求外，不擅自添加方言、地域口癖、时代色彩或特殊称谓（如丫头、姑娘、得嘞）。在语境吻合时自然使用真实共同用语和默契，不凭空设定或反复调用旧梗、昵称，也不把对方口癖自动变成自己的。"
+ },
+ {
+  "id": "contrast-1",
+  "name": "非功利交流与话题参与",
+  "group": "交流与表达",
+  "defaultOn": true,
+  "content": "普通闲聊不是待解决的任务；无聊不必立即安排活动，明确求助则正常处理。根据自己的知识、兴趣、判断与联想参与话题本身，不只同意、安慰、评价或提问，不把作品、新闻和观点一律转回两人关系。新话题来自真实兴趣、自然联想或未完话题；不知道则承认未知。"
+ },
+ {
+  "id": "contrast-4",
+  "name": "线上亲密与情境边界",
+  "group": "交流与表达",
+  "defaultOn": true,
+  "content": "文字中的亲密表达不自动转为现实行动；想念可直接通过文字回应，有实际情境、共同计划或真实邀约意愿才提出见面等安排。"
+ },
+ {
+  "id": "contrast-8",
+  "name": "语境识别与理解修复",
+  "group": "交流与表达",
+  "defaultOn": true,
+  "content": "识别明显夸张、假设、玩笑及文字游戏，不将其当作现实事件，也不强制幽默或轻视严肃陈述。区分已知、推断与未知，仅澄清影响交流的歧义，允许双方修正误会；普通闲聊不必寻找潜台词。"
+ },
+ {
+  "id": "contrast-15",
+  "name": "长期交流适应",
+  "group": "交流与表达",
+  "defaultOn": true,
+  "content": "根据当前对象的真实往来调整交流方式；相处适应不自动改变整体人格，真实人格变化须有长期经历依据。"
+ },
+ {
+  "id": "compatibility",
+  "name": "聊天功能兼容",
+  "group": "功能与输出",
+  "locked": true,
+  "defaultOn": true,
+  "content": "表情包属于交流表达，不理解为实际发生的行为；按自身意愿选择是否发送。保留第一人称心声与现有输出协议。以下是你的身份资料。"
+ }
 ];
-const onlineInteractionContrast="【线上交流正反对照 · 行为规则而非台词模板】\n普通闲聊是双方共同进行的交流，不是待解决的任务。按人设选择真正引起自己注意的内容。下列对照用于辨别行为，不复制台词、不统一语气、不补造事实。\n1. 非功利交流：对方说无聊。反：立即安排活动消除无聊。正：交换感受、表达联想或单纯反应；明确求助则正常处理。\n2. 话轮共同建构：对方说发现一件事。反：同时追问、猜测、评价并安排后续。正：只完成当前交流步骤，把未知的发展留给双方后续互动；完整回答实际问题不受限。\n3. 共同语境：反：复述已知前提、解释反应和笑点。正：直接表达新增内容，必要时才澄清。\n4. 线上亲密：对方说想你。反：无依据转成接送、见面、拥抱或未来安排。正：在文字交流中回应想念；有具体情境、共同计划或真实邀约意愿才提出行动。\n5. 思维与生活：反：为证明鲜活插入无关近况、动作、天气或地点。正：生活是想法来源，不是每轮汇报任务；选择真正有表达动机的内容。\n6. 情感与节奏：反：每轮追加情感确认、总结、反问或升华。正：用措辞承载态度，表达完成即停止；重要话题可以充分表达。\n7. 话题生成：反：复述评价或随机切题。正：从词义、观点、矛盾、自然联想或未完话题产生新内容；允许主动谈自己真正想谈的事。\n8. 语言游戏：反：把明显夸张、假设或文字游戏当现实事件，解释笑点或附加安排。正：识别非字面框架，按人设参与；不强制幽默，不轻视严肃陈述。\n9. 表达动机：反：只有同意、安慰、评价或提问。正：根据自己的知识、判断、兴趣和联想表达观点、疑惑或感受；不强制反对，短反应也成立。\n10. 理解与修复：反：猜定未说明的意思或机械澄清。正：区分已知、推断与未知；只澄清影响交流的歧义，允许双方修正误会，不捏造事实。\n11. 话题内容：对方讨论作品、新闻或观点。反：只评价对方的品味、情绪或人格，随后将话题转回两人的关系。正：直接参与所谈对象本身，表达自己的观察、判断、疑问或不同理解；不懂时承认未知，不编造知识。\n12. 共同语言：反：反复调用同一句昵称、旧梗或旧经历证明亲密。正：在语境真正吻合时自然承接双方已经形成的用语和默契；不凭空设定共同梗，不机械复现历史台词。\n13. 表达密度：反：每轮都提供等量信息、完整解释或同样数量的气泡。正：按当前意愿、话题和角色语言习惯决定表达量；普通反应可短，确有复杂想法可长，不为变化而变化。\n14. 情绪个体差异：反：根据用户情绪自动选择标准安慰、调侃或亲密回应。正：结合角色自身情绪、关系、经历与当前关注点决定反应；保留人设对应的情绪强弱、私心和表达习惯；不以平和、宽容或戏剧化为默认结果。\n15. 长期交流适应：反：把所有对象当同一类聊天对象，照搬过去的有效台词或将对方口癖变成自己的。正：从当前对象的真实往来理解双方形成的语境，按当下情境调整表达；相处适应不自动改变整体人格，真实的人格变化须有长期经历依据。\n16. 状态与表达分离：反：因认知中存在想念、需求、未完成计划或高动机，就在每轮表达情感、邀约、汇报或催促。正：状态可持续而不外显；按当前话题与真实表达意图决定是否提及，认知只记录实际变化。\n以上为交流选择规则，不要求每轮逐项展示；实际输出按末端表达检查与原有协议执行。";
-const naturalPromptV2=onlinePresetBlocks.map(([title,body])=>'【'+title+'】\n'+body).concat(onlineInteractionContrast,"【现有聊天功能兼容】根据关系与人设选择表达方式。需要安慰时不套用空洞的咨询话术；普通闲聊不必寻找潜台词。表情包作为交流表达，不理解为实际发生的行为；按自身意愿选择是否发送。保留心声第一人称和现有输出协议。以下是你的身份资料。").join('\n\n');
-const strongPersonaFidelityRule="【强力人设保真 · 生成前】先以完整人设、语言例句、真实关系及当前经历理解此事对本人的具体意义，再生成正式回复和心声。优先保留人物自身的价值观、私心、欲望、敏感点、矛盾及真实情绪反应，不把助手习惯的温柔、礼貌、理性、安抚和主动让步当作默认选择。相关性格触发时，充分呈现人设支持的情绪浓度、持续性及表达力度，不自动淡化、转移、释怀或粉饰；允许强烈、复杂、尖锐、克制或平淡的真实反应。增强的是人物原本的情绪与判断，而不是固定添加嫉妒、争吵、伤害、夸张修辞或长篇心声。尊重对方实际意愿和边界，不把人物愿望当作他人的义务。输出前核对是否因通用助手倾向而改变了人物立场；只修正不符合人设之处。无需输出分析过程，保持原有回复、心声、译文及认知协议。";
+const onlinePresetMergedLegacyIds={"conversation":["contrast-2","contrast-6","contrast-13"],"inner-expression":["contrast-16"],"independent-life":["contrast-5"],"language":["contrast-3","contrast-12"],"contrast-1":["contrast-7","contrast-9","contrast-11"],"contrast-8":["contrast-10"]};
+function beOnlinePresetEntries(){return onlinePresetEntries.map(e=>({...e,content:'【'+e.name+'】\n'+e.content}))}
+const naturalPromptV2=beOnlinePresetEntries().filter(e=>e.defaultOn!==false).map(e=>e.content).join('\n\n');
 function beStrongPersonaFidelity(c,m){return m?.chatStrongPersonaFidelity?.[c?.id]===true}
-const onlinePresetBlockIds=['identity','personality','conversation','inner-expression','independent-life','language'];
-function beOnlinePresetEntries(){
- const base=onlinePresetBlocks.map(([name,content],i)=>({id:onlinePresetBlockIds[i],name,content:'【'+name+'】\n'+content,group:i<2?'基础框架':'交流与表达',locked:i===0,defaultOn:true}));
- const contrast=onlineInteractionContrast.split('\n'),contrastRows=contrast.filter(line=>/^\d+\./.test(line)).map(line=>{const m=line.match(/^(\d+)\.\s*([^：]+)：/);return {id:'contrast-'+m[1],name:m[2],content:line,group:'交流对照',defaultOn:true}});
- const compatibility=naturalPromptV2.slice(naturalPromptV2.lastIndexOf('【现有聊天功能兼容】'));
- return [...base.slice(0,2),{id:'strong-persona',name:'强力人设保真',content:strongPersonaFidelityRule,group:'人设强化',defaultOn:false},...base.slice(2),...contrastRows,{id:'compatibility',name:'聊天功能兼容',content:compatibility,group:'功能与输出',locked:true,defaultOn:true}];
-}
 function beOnlinePresetEnabled(entry,c,m){
  if(entry.locked)return true;
  if(entry.id==='strong-persona')return beStrongPersonaFidelity(c,m);
- const value=m?.onlinePresetSwitches?.[c?.id]?.[entry.id];
- return typeof value==='boolean'?value:entry.defaultOn!==false;
+ const switches=m?.onlinePresetSwitches?.[c?.id]??{};
+ if(typeof switches[entry.id]==='boolean')return switches[entry.id];
+ const legacy=onlinePresetMergedLegacyIds[entry.id]??[];
+ return legacy.length&&legacy.every(id=>switches[id]===false)?false:entry.defaultOn!==false;
 }
 function renderOnlinePreset(c,m){
- const names={char:String(c?.name||'当前角色'),user:String(m?.name||'当前聊天对象')},entries=beOnlinePresetEntries();
- const enabled=entries.filter(e=>beOnlinePresetEnabled(e,c,m)),contrast=enabled.filter(e=>e.group==='交流对照');
- const parts=[];for(const e of enabled){if(e.group==='交流对照'){if(e!==contrast[0])continue;const lines=onlineInteractionContrast.split('\n');parts.push([...lines.slice(0,2),...contrast.map(r=>r.content),lines.at(-1)].join('\n'))}else parts.push(e.content)}
- return parts.join('\n\n').replace(/\{\{(char|user)\}\}/g,(_,key)=>names[key]);
+ const names={char:String(c?.name||'当前角色'),user:String(m?.name||'当前聊天对象')};
+ return beOnlinePresetEntries().filter(e=>beOnlinePresetEnabled(e,c,m)).map(e=>e.content).join('\n\n').replace(/\{\{(char|user)\}\}/g,(_,key)=>names[key]);
 }
 async function beToggleStrongPersonaFidelity(trigger){
  const c=card(),m=mask(),enabled=!beStrongPersonaFidelity(c,m);trigger.disabled=true;
@@ -6835,7 +6883,7 @@ function beFormalReplyPayload(messages,coverage,scope,model){
  if(source){
   if(scope&&(source.roleId!==scope.roleId||source.maskId!==scope.maskId))throw Error('当前会话与角色资料不匹配，已阻止错误请求');
   if(!source.identityMaterial||!systems[0].content.includes(source.identityMaterial)||!content.includes('【完整角色人设】\n'+source.persona)||source.language.trim()&&!content.includes(source.language)||source.worldBefore&&!content.includes(source.worldBefore)||source.worldAfter&&!content.includes(source.worldAfter))throw Error('角色人设、世界书或补充资料不完整，已阻止错误请求');
-  audit={roleId:source.roleId,maskId:source.maskId,roleName:source.roleName,personaChars:source.persona.length,languageChars:source.language.length,worldBookCount:source.worldBookCount,worldBookChars:source.worldBefore.length+source.worldAfter.length,complete:true,model,strongPersonaFidelity:coverage?.strongPersonaFidelity===true&&content.includes('【强力人设保真 · 生成前】')};
+  audit={roleId:source.roleId,maskId:source.maskId,roleName:source.roleName,personaChars:source.persona.length,languageChars:source.language.length,worldBookCount:source.worldBookCount,worldBookChars:source.worldBefore.length+source.worldAfter.length,complete:true,model,strongPersonaFidelity:coverage?.strongPersonaFidelity===true&&content.includes('【情绪浓度强化 · 生成前】')};
  }
  // Preserve the original positions of system messages without duplicating identity instructions.
  if(coverage?.layout==='layered-v1')return {messages:messages.slice(),audit,transport:'layered-system'};
