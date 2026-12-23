@@ -10,6 +10,7 @@ test('recent attention uses only three eligible completed replies in supplied hi
  const records=recentSubjectiveExperiences(history,t(6));
  assert.deepEqual(records.map(r=>r.replyId),['a','b','c']);
  assert.equal(records[2].pastUnspokenWords,'unsent c');
+ assert.deepEqual(records.map(r=>r.elapsedMinutes),[4,3,2]);
  assert.equal(records[2].sent,'sent c');
  assert.ok(!records[2].sent.includes(records[2].pastUnspokenWords));
  assert.deepEqual(recentSubjectiveExperiences([reply('other',1)],t(6)).map(r=>r.replyId),['other']);
@@ -49,3 +50,12 @@ test('both formal N2 layouts apply one expression rule, preserve identity, actua
  }
  assert.deepEqual(finalizeReplyLayout(base,{}),base);
 });
+
+ test('historical voice interval is elapsed time, not a generated intervening experience',()=>{
+ const old=reply('old',1), now=t(1441);
+ const [record]=recentSubjectiveExperiences([old],now);
+ assert.equal(record.elapsedMinutes,1440);
+ assert.equal(record.pastInnerVoice,old.innerVoice);
+ assert.match(subjectiveContinuityRule,/不证明本人一直在想同一件事/);
+ assert.equal(old.elapsedMinutes,undefined);
+ });
