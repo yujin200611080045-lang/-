@@ -19,3 +19,16 @@ test('avatar cleanup preserves leased resources and closes shared bitmap once de
  calls.length=0;vm.runInContext('disposeScene(scene)',ctx);
  assert.deepEqual(calls,['skeleton','sharedGeometry','ownedGeometry','material','textureA','textureB','bitmap','detach']);assert.equal(warnings.length,2);
 });
+
+test('obsolete avatar requests skip verification or cloning and release the shared lease',async()=>{
+ const source=readFileSync(new URL('./homestead/local-vrm.mjs',import.meta.url),'utf8');
+ const start=source.indexOf('function checkAvatarRequest('),end=source.indexOf('export async function loadLocalMochi',start);
+ assert.ok(start>=0&&end>start);
+ let cancelled=false,verifications=0,acquisitions=0,releases=0,phase='';
+ const ctx=vm.createContext({DOMException,cancelled:()=>cancelled,verifyMochiFile:async()=>{verifications++;if(phase==='verify')cancelled=true;return 'sha'},localSources:{async acquire(){acquisitions++;cancelled=true;return {release(){releases++},get value(){throw Error('obsolete source must not be cloned')}}}}});
+ vm.runInContext(source.slice(start,end),ctx);
+ const acquire=()=>vm.runInContext('acquireSource({},false,cancelled)',ctx);
+ cancelled=true;await assert.rejects(acquire(),e=>e.name==='AbortError');assert.equal(verifications,0);
+ cancelled=false;phase='verify';await assert.rejects(acquire(),e=>e.name==='AbortError');assert.equal(acquisitions,0);
+ cancelled=false;phase='lease';await assert.rejects(acquire(),e=>e.name==='AbortError');assert.equal(acquisitions,1);assert.equal(releases,1);
+});
