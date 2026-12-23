@@ -98,9 +98,13 @@ function cloneAvatarGeometry(source,mutableFace){
  g.boundingBox=source.boundingBox?.clone()??null;g.boundingSphere=source.boundingSphere?.clone()??null;g.userData={...source.userData};
  return g;
 }
-async function acquireSource(file,textureBudget){
+function checkAvatarRequest(cancelled){if(cancelled?.())throw new DOMException('Avatar load cancelled','AbortError')}
+async function acquireSource(file,textureBudget,cancelled){
+ checkAvatarRequest(cancelled);
  const key=await verifyMochiFile(file);
+ checkAvatarRequest(cancelled);
  const lease=await localSources.acquire(key+':'+(textureBudget?'compact':'original'),()=>modelDecodeQueue.run(()=>decodeSource(file,textureBudget),{priority:10}));
+ if(cancelled?.()){lease.release();checkAvatarRequest(cancelled)}
  const source=lease.value;
  let clone;const map=new Map(),materials=new Map(),geometry=new Map(),skeletons=new Set();
  const {privateGeometry,mutableFace,sourceGeometry}=avatarGeometryPolicy(source.scene);
@@ -122,9 +126,9 @@ async function acquireSource(file,textureBudget){
  }catch(e){// Dispose only allocations we actually own; unprocessed clone meshes may still alias the source.
   clone?.removeFromParent();try{for(const g of geometry.values())g.dispose();for(const m of materials.values())m.dispose();for(const skeleton of skeletons)skeleton.dispose()}finally{lease.release()}throw e}
 }
-export async function loadLocalMochi(file,{diagnosticMode='',textureBudget=false}={}){
+export async function loadLocalMochi(file,{diagnosticMode='',textureBudget=false,cancelled}={}){
  if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
- const {scene,nodes,vrm,motion,sourceGeometries,release:releaseSource}=await acquireSource(file,textureBudget);
+ const {scene,nodes,vrm,motion,sourceGeometries,release:releaseSource}=await acquireSource(file,textureBudget,cancelled);
  const policy=avatarDiagnostic(diagnosticMode);let stripped=null;
  // Restore original geometry references before releasing the source lease.
  const originalGeometries=new Map();

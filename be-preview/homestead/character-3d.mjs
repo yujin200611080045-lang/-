@@ -163,8 +163,11 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
  async function useLocal(file,position,{deferLook=false}={}){
   if(disposed)return null;
   const id=++request;
-  const loaded=await loadLocalMochi(file,{diagnosticMode,textureBudget});
-  if(disposed||id!==request){loaded.dispose();return null}
+  const cancelled=()=>disposed||id!==request;
+  let loaded;
+  try{loaded=await loadLocalMochi(file,{diagnosticMode,textureBudget,cancelled})}
+  catch(error){if(cancelled())return null;throw error}
+  if(cancelled()){loaded.dispose();return null}
   stopActivity(true);shared?.dispose();local?.dispose();local=loaded;shared=createSharedAvatar(local,file,changed,{diagnosticMode});mode='mochi';loadError='';group.add(local.group);releaseOriginal();
   route=[];if(!at||!walkingContact(world,at.x,at.z,at.feet,dimensions())){at=null;place(position)}
   if(!deferLook){const applied=await shared.apply(look);if(disposed||id!==request)return null;if(!applied)throw Error('角色装扮尚未同步')}changed();return local.info;
