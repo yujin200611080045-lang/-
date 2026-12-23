@@ -310,6 +310,13 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
     const tab=button(label,()=>navigate(key));tab.setAttribute('aria-pressed',String(selected.layer===key));tabs.append(tab);
    }
   }
+  const currentRow=view.history.findLast(r=>r.replyId&&!r.invalidated&&!r.discarded),currentEvent=currentRow&&view.events.find(e=>e.id===currentRow.eventId),rstatus=reflectionStatus?.(scope);
+  const runningStatus=node('div',null,'beCogRunStatus'),runText=node('small',!view.enabled?'认知已关闭':currentRow?.applied===false?'最近一轮认知未更新':view.state.updatedAt?'最近更新 · '+date(view.state.updatedAt):'认知已开启 · 等待新消息');
+  const toggleStatus=statusLine();runningStatus.append(runText,button(view.enabled?'关闭':'开启',()=>action(()=>toggle(scope,!view.enabled),toggleStatus)));
+  if(rstatus?.pending)runningStatus.append(node('small','待整理 '+rstatus.pending+' 个事件'));
+  if(currentRow?.applied===false)runningStatus.append(node('small',currentEvent?.audit?.error||'本轮未返回有效认知数据'));
+  if(!view.initialization&&!view.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded))runningStatus.append(button('初始化旧资料',()=>action(()=>initialize(scope),toggleStatus)));
+  runningStatus.append(toggleStatus);head.append(runningStatus);
   const records=CognitiveCore.editableRecords(read(),scope),summaries=legacy(scope);
   if(selected.layer==='display'){
    const hero=node('section',null,'beCogOverview');
@@ -395,7 +402,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   const toggleButton=button(view.enabled?'关闭认知实验':'开启认知实验',()=>action(()=>toggle(scope,!view.enabled),status));
   toggleButton.setAttribute('aria-pressed',String(view.enabled));
   const init=view.initialization;
-  const setup=init?node('p','已初始化 · '+date(init.time)):button('初始化认知',()=>action(async()=>{
+  const setup=init?node('p','已初始化 · '+date(init.time)):view.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded)?node('p','已有有效认知记录；请使用经验反思或整理自身档案。'):button('初始化认知',()=>action(async()=>{
    status.textContent='正在根据所选分支的资料初始化…';
    await initialize(scope);
   },status));

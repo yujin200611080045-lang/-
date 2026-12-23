@@ -37,7 +37,7 @@ const axes={emotion_delta:'emotion',mood_delta:'mood',relationship_delta:'relati
 const lists=['personality','habits','emotion','mood','relationshipProfile','relationships','motivation','self','subconscious','memory'];
 const emptyState=()=>({socialNetwork:emptyNetwork(),personalLife:emptyLife(),selfDevelopment:[],memoryRecall:[],selfCandidates:[],beliefs:[],explicitSignals:[],selfReviews:[],behaviorFeedback:[],behaviorHabits:[],motivationIntentions:[],otherProfile:[],otherProfileScanned:false,otherReviewedEventIds:[],...Object.fromEntries(lists.map(key=>[key,[]])),body:null,active:[],unresolved:[],initialEvents:[],updatedAt:null});
 const defaultSettings={emotionHalfLife:120,evolutionVersion:12};
-const emptyBranch=()=>({enabled:false,version:0,events:[],history:[],attempts:[],state:emptyState(),settings:defaultSettings});
+const emptyBranch=()=>({enabled:true,version:0,events:[],history:[],attempts:[],state:emptyState(),settings:defaultSettings});
 export const scopeKey=({roleId,maskId,branchId})=>JSON.stringify([roleId,maskId,branchId]);
 const read=hub=>hub?.version===1&&object(hub.branches)?hub:{version:1,branches:{}};
 export const StateStore={
@@ -1222,6 +1222,18 @@ export function legacyRelationshipMaterial(person,enabled){
  const factors=person.factors&&typeof person.factors==='object'?Object.fromEntries(Object.entries(person.factors).map(([k,v])=>[k,{label:v?.label,value:v?.value,basis:v?.basis}])):{};
  return JSON.stringify({configuredBackground:setting,legacySubjective:subjective,legacyFactors:factors,provenance:'已启用的旧人物档案，仅作背景；主观认识和因素并非确认事实或当前认知状态，不覆盖新证据。'});
 }
+function turnMetricSnapshot(state,changes=[]){
+ const read=key=>(state?.[key]??[]).filter(r=>typeof r.label==='string'&&Number.isFinite(r.value));
+ const rows=(key,limit,priority=[])=>{
+  const changed=new Map(changes.filter(r=>r.key===key&&Number.isFinite(r.after)).map(r=>[r.label,r]));
+  const rank=r=>{const p=priority.indexOf(r.label);return p<0?100:p};
+  return [...read(key)].sort((a,b)=>rank(a)-rank(b)||Number(changed.has(b.label))-Number(changed.has(a.label))||Math.abs(b.value)-Math.abs(a.value)).slice(0,limit).map(r=>{
+   const change=changed.get(r.label),before=change?.afterTime??change?.before;
+   return {label:r.label,value:r.value,...(Number.isFinite(before)?{delta:Math.round((r.value-before)*10)/10}:{})};
+  });
+ };
+ return {emotion:rows('emotion',4),relationships:rows('relationships',4,['好感度','好感','信任度','信任','熟悉度','熟悉','亲密度','亲密']),motivation:rows('motivation',3),mood:rows('mood',2)};
+}
 export const CognitiveCore={
  finalizeReplyLayout,replyLayoutStats,naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,roleIdentityMaterial,
  validRoleZone,deviceRoleZone,localRoleTime,roleClock,roleClockInstruction,
@@ -1412,7 +1424,7 @@ export const CognitiveCore={
  initialize(hub,scope,{id,time,sources,raw}){
   const branch=StateStore.read(hub,scope);
   if(branch.initialization)return hub;
-  if(branch.relationshipSeed&&branch.history.length)throw Error('已有相处记录，不能重新初始化并覆盖起始关系之后的变化；角色原始设定可单独整理。');
+  if(branch.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded))throw Error('已有有效认知记录，请使用反思或整理角色自身档案，不覆盖已有状态。');
   if(!text(id,100)||!Number.isFinite(Date.parse(time)))throw Error('认知初始化事件无效');
   const data=parseInitialization(raw,sources);
   const version=branch.version+1,initialization={id,time,version,sources,data,raw,apiCalls:1};
@@ -1422,6 +1434,16 @@ export const CognitiveCore={
   const branch=StateStore.read(hub,scope);
   const detail={...attempt,error:text(attempt.error,600),raw:text(attempt.raw,16000),commit:'skipped'};
   return StateStore.write(hub,scope,{...branch,attempts:append(branch.attempts,detail,80)});
+ },
+ turnMetrics(hub,scope,replyId){
+  const branch=StateStore.read(hub,scope),row=branch.history.findLast(r=>r.replyId===replyId&&!r.invalidated&&!r.discarded);
+  if(!row)return {status:'missing'};
+  const event=branch.events.find(e=>e.id===row.eventId);
+  if(!event||row.applied===false)return {status:'failed',reason:event?.audit?.error||'本轮认知未成功提交'};
+  if(event.audit?.turnMetrics)return {status:'applied',metrics:event.audit.turnMetrics};
+  if(row.snapshot)return {status:'applied',metrics:turnMetricSnapshot(row.snapshot,event.audit?.changes)};
+  const changes=event.audit?.changes??[],only=key=>changes.filter(r=>r.key===key&&typeof r.label==='string'&&Number.isFinite(r.after)).slice(0,4).map(r=>({label:r.label,value:r.after,...(Number.isFinite(r.afterTime??r.before)?{delta:Math.round((r.after-(r.afterTime??r.before))*10)/10}:{})}));
+  return {status:'partial',metrics:{emotion:only('emotion'),relationships:only('relationships'),motivation:only('motivation'),mood:only('mood')}};
  },
  view(hub,scope,persona){return {scope,ownership:scopeDescription(scope),roleFoundation:readRoleFoundation(hub,scope.roleId,persona),personality:text(persona,30000),...StateStore.read(hub,scope),aesthetic:scopedLife(hub,scope)}},
  prepareApp(hub,scope,query,when,index,materials){
@@ -1600,6 +1622,7 @@ export const CognitiveCore={
    }
    audit.afterUpdatedAt=state.updatedAt;
    audit.changes=stateChanges(withBaselines(branch.state,branch.initialization),state,event);
+   if(applied&&input.source==='chat')audit.turnMetrics=turnMetricSnapshot(state,audit.changes);
    audit.normalized=applied?validated:null;
    if(audit.projectionVersion)compactCognitiveAudit(audit,'chat');
   }
