@@ -349,25 +349,25 @@ console.log('PASS: relevant summary intervals retain evidence and generic greeti
 {
  const {sharedExperienceTimeline,offlineOnlineMemory,offlineChapterProjection,sharedExperienceBlock,clearOfflineHistory}=await import('./phone-offline.mjs');
  const stamp=i=>new Date(Date.UTC(2026,0,1,0,i)).toISOString();
- const offline=Array.from({length:6},(_,i)=>{const quote='他把编号'+i+'的书交给她。';return [{id:'u'+i,role:'user',content:'接着来',time:stamp(i*4)},{id:'a'+i,role:'assistant',content:quote+'她心里想离开。',time:stamp(i*4+1),sceneState:{current:'交书',perceptions:[{source:'body',kind:'self',quote}],sharedEvent:{text:'交接了编号'+i+'的书。',quotes:[quote]}}}]}).flat();
+ const offline=Array.from({length:6},(_,i)=>{const quote='他把编号'+i+'的书（'+['天文学','建筑史','植物学','古典音乐','海洋生物','雕塑艺术'][i]+'）交给她。';return [{id:'u'+i,role:'user',content:'接着来',time:stamp(i*4)},{id:'a'+i,role:'assistant',content:quote+'她心里想离开。',time:stamp(i*4+1),sceneState:{current:'交书',perceptions:[{source:'body',kind:'self',quote}],sharedEvent:{text:'交接了编号'+i+'的书。',quotes:[quote]}}}]}).flat();
  const online=[{id:'q',role:'user',content:'晚上还书',time:stamp(10)},{id:'r',role:'assistant',content:'好，晚上见',time:stamp(11)},{id:'pending',role:'user',content:'没有回答',time:stamp(30)}];
  const thread={messages:offline};
  const timeline=sharedExperienceTimeline(thread,online);
  assert.deepEqual(timeline.map(r=>r.id),['offline:a0','offline:a1','offline:a2','online:r','offline:a3','offline:a4','offline:a5']);
  assert.equal(offlineOnlineMemory(thread,'早安'),'');
- const recall=offlineOnlineMemory(thread,'编号5的书');
+ const recall=offlineOnlineMemory(thread,'雕塑艺术');
  assert.match(recall,/交接了编号5的书/);
- for(let n=0;n<6;n++)assert.match(offlineOnlineMemory(thread,'编号'+n+'的书'),new RegExp('交接了编号'+n+'的书'));
+ for(const [n,topic] of ['天文学','建筑史','植物学','古典音乐','海洋生物','雕塑艺术'].entries()){const found=offlineOnlineMemory(thread,topic);assert.match(found,new RegExp('交接了编号'+n+'的书'));assert.doesNotMatch(found,/心里想离开/);}
  assert.doesNotMatch(recall,/心里想离开/);
  assert.doesNotMatch(sharedExperienceBlock(timeline,'早安'),/没有回答/);
  assert.match(sharedExperienceBlock(timeline,'早安'),/晚上见/);
  assert.deepEqual(sharedExperienceTimeline(thread,online,{cutoff:Date.parse(stamp(11)),excludeIds:['offline:a1']}).map(r=>r.id),['offline:a0','offline:a2','online:r']);
- assert.match(offlineOnlineMemory(clearOfflineHistory(thread,true),'编号5的书'),/交接了编号5的书/);
- assert.equal(offlineOnlineMemory(clearOfflineHistory(thread,false),'编号5的书'),'');
+ assert.match(offlineOnlineMemory(clearOfflineHistory(thread,true),'雕塑艺术'),/交接了编号5的书/);
+ assert.equal(offlineOnlineMemory(clearOfflineHistory(thread,false),'雕塑艺术'),'');
  const wrong={...offline[1],sceneState:{...offline[1].sceneState,sharedEvent:{text:'对方内心想离开。',quotes:[offline[1].sceneState.perceptions[0].quote]}}};
  assert.equal(offlineChapterProjection(wrong,[offline[0]]),'');
  assert.equal(offlineChapterProjection({...wrong,sceneState:{...wrong.sceneState,sharedEvent:{text:'新事情',quotes:['找不到的证据']}}},[offline[0]]),'');
- assert.doesNotMatch(offlineOnlineMemory({messages:offline.slice(0,-2)},'编号5的书'),/编号5/);
+ assert.doesNotMatch(offlineOnlineMemory({messages:offline.slice(0,-2)},'雕塑艺术'),/编号5/);
 }
 console.log('PASS: chronological source view, recent unsummarized projections, role evidence, cutoff and archive');
 

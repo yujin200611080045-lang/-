@@ -517,7 +517,8 @@ const oldMemoryRows=Array.from({length:10},(_,i)=>[{role:'user',id:'mem-u'+i,con
 const oldMemorySummary={sourceIds:Array.from({length:10},(_,i)=>'offline:mem-a'+i),text:'一起出门；她心里想着不再见面。',endTime:oldMemoryRows.at(-1).time};
 db.masks[0].offlineThreads.r1={range:{min:800,max:1500},messages:oldMemoryRows,summaries:[oldMemorySummary],sceneEnds:[{id:'mem-end',endIndex:20}]};
 const oldMemoryHub=db.cognitiveHub;
-assert.match(readOnline(),/双方的线下相处仍在持续/);
+assert.match(readOnline(),/此前的见面没有明确结束依据/);
+assert.match(readOnline(),/不能由此断定此刻正在同一个房间/);
 assert.doesNotMatch(readOnline(),/桂花糕|心里想着不再见面/);
 nextResponse=JSON.stringify({status:'ok',sharedEvents:[{text:'一起出门时买了桂花糕，后来挥手道别。',sourceIds:['offline:mem-a0','offline:mem-a9']}],sharedEvidence:[{id:'offline:mem-a0',perceptions:[{source:'body',kind:'self',quote:'他买了桂花糕。'},{source:'body',kind:'seen',quote:'她心里想着不再见面。'}]},{id:'offline:mem-a9',perceptions:[{source:'body',kind:'self',quote:'他挥手道别。'}]}]});
 assert.equal(await vm.runInContext('beOfflineRepairSharedMemory(db.cards[0],db.masks[0])',context),true);
