@@ -14,3 +14,14 @@ test('shared resources and material arrays are disposed once per template',()=>{
 test('missing template and non-mesh nodes are safe',()=>{
  disposeModelTemplate(null);let detached=false;disposeModelTemplate({traverse(fn){fn({})},removeFromParent(){detached=true}});assert.equal(detached,true);
 });
+
+test('a failing disposer cannot prevent subsequent GPU and image cleanup',()=>{
+ const calls=[];const resource=(key,fail=false)=>({dispose(){calls.push(key);if(fail)throw Error(key)}});
+ const image={close(){calls.push('image')}};
+ const texture={...resource('texture',true),isTexture:true,source:{data:image}};
+ const material={...resource('material'),map:texture};
+ const mesh={isMesh:true,geometry:resource('geometry'),material,skeleton:resource('skeleton',true)};
+ const root={traverse(fn){fn(mesh)},removeFromParent(){calls.push('detach')}};
+ assert.throws(()=>disposeModelTemplate(root),e=>e instanceof AggregateError&&e.errors.length===2);
+ assert.deepEqual(calls,['skeleton','geometry','material','texture','image','detach']);
+});
