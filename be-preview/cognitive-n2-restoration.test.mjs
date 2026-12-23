@@ -206,3 +206,14 @@ assert.match(C.naturalBubblePrompt,/每行对应一个实际发送的气泡/);
 assert.match(C.naturalBubblePrompt,/单句或多句/);
 assert.match(C.naturalBubblePrompt,/不强制口语化或碎片化/);
 assert.doesNotMatch(C.naturalBubblePrompt,/只允许存在没有标点连接的一个句子|省略号出现时只能使用一半/);
+
+// Optional preset must not leak across roles or masks and must leave default prompt identical.
+{
+ const base=renderPreset({id:'r',name:'角色'},{id:'m',name:'用户'});
+ const off=renderPreset({id:'r',name:'角色'},{id:'m',name:'用户',chatStrongPersonaFidelity:{r:false}});
+ const on=renderPreset({id:'r',name:'角色'},{id:'m',name:'用户',chatStrongPersonaFidelity:{r:true}});
+ assert.equal(off,base);assert.ok(on.startsWith(base));assert.equal(on.split('【强力人设保真 · 生成前】').length,2);
+ assert.match(on,/充分呈现人设支持的情绪浓度/);
+ assert.equal(renderPreset({id:'r',name:'角色'},{id:'m2',name:'用户',chatStrongPersonaFidelity:{other:true}}),base);
+ assert.match(lab,/beSaveUserValue\(m,'chatStrongPersonaFidelity'/);
+}
