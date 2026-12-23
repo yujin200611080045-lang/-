@@ -11,3 +11,11 @@ test('frame consumers reuse the updated camera pose and daylight',()=>{
  assert.match(render,/outdoor\.lightCandidates\(daylight,position\)/);
  assert.match(render,/const ecologyPosition=camera===walk\?\{\.\.\.position,firstPerson:true\}:position/);
 });
+
+test('sampled frame checkpoint traverses vegetation once',()=>{
+ const render=source.slice(source.indexOf('function render(now)'),source.indexOf('function resume()'));
+ assert.equal((render.match(/plants\.renderStats\?\.\(\)/g)||[]).length,1);
+ assert.match(render,/vegetationTriangles:vegetation\?\.triangles/);
+ assert.match(render,/compactOverview:vegetation\?\.compactOverview/);
+ assert.match(render,/overviewTrees:vegetation\?\.overviewTreeCount/);
+});
