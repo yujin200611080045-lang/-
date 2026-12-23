@@ -61,7 +61,7 @@ flowchart TD
 4. [x] be-preview/cognitive-links-scheduling.test.mjs
 5. [x] be-preview/cognitive-n2-restoration.test.mjs
 6. [ ] be-preview/cognitive-online-portrayal.test.mjs
-7. [ ] API fields use native mobile-safe text input and mask the token without invoking password suggestions when supported
+7. [x] API fields use native mobile-safe text input and mask the token without invoking password suggestions when supported
 8. [x] production boot never invokes personal cleanup; historical research requires opt-in
 9. [x] automatic reflection discovers all enabled role branches and saves out-of-order results without overwriting
 10. [x] same-role stale result is discarded while a different role still commits
@@ -80,7 +80,7 @@ flowchart TD
 23. [x] creation desktop entry
 24. [x] structured author output compiles to valid offline HTML while free HTML remains supported
 25. [x] deep archive enforces distinct lengthy records, all address axes and multipart conclusion evidence
-26. [ ] major built-in page surfaces and the old paper reader use neutral palette variables
+26. [x] major built-in page surfaces and the old paper reader use neutral palette variables
 27. [x] desktop integration activates real app and clears polling when navigating away
 28. [x] client loads real profiles, routes friendship request with explicit identity, and reports absent backend
 29. [x] home lobby makes explicit authenticated invitations and does not pretend 3D visits are ready
@@ -135,3 +135,6 @@ flowchart TD
 
 - 第十批 CI 51205297011：706/711通过，5失败，无新增失败；项目8、23–25恢复。
 - V0.10.1.636 阶段性发布：修复线下总结对 raw 世界书文本错误执行 JSON.parse 导致保存失败的问题；提示词继续使用原始纯文本，标题元数据从相同作用域、相同查询的结构化结果读取。新增真实标题记录验证；同步API后台就绪保护及主题资源版本断言。线上人物塑造与线下认知边界尚需核实，不将其标记完成。待CI与部署确认。
+
+- 636 CI 51205974146：708/711通过，3失败，无新增失败；项目7、26恢复，线下世界书保存回归已越过原失败点。
+- V0.10.1.637：整理认知协议旧叙述用语，保留故事情境与外部现实证据边界；不修改状态计算或原始N2。线下回归验证现行常驻语言资料、去重、跨方式个人生活资料与当前场景优先规则；不恢复已退役的语言开关。同步缓存版本，待CI验收，不提前宣布阶段02结束。

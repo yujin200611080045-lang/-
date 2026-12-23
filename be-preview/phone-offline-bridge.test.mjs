@@ -255,17 +255,17 @@ assert.equal(db.masks[0].offlineThreads.r1.summaries.length,0);
 assert.match(html,/id="beOfflineSummaryPanel"/);
 console.log('PASS: actual offline summary bridge, worldbook, 20-round batches, memory isolation and edit invalidation');
 
-// Character-specific original speech is separate from prose examples, respects the existing switch, and is not repeated.
+// Original speech is always included with persona, independently of the retired language switch, and is not repeated.
 db.cards[0].languageExamples='{{char}}：先等等。';
 const rolePrompt=()=>vm.runInContext('beOfflineBuildPrompt(db.cards[0],db.masks[0],beOfflineTarget().thread)',context)[0].content;
 assert.match(rolePrompt(),/【人物原始对话示例｜仅供人物语言参考】\n角色甲：先等等。/);
 assert.match(rolePrompt(),/【人物一致性】/);
 db.cards[0].languageEnabled=false;
-assert.doesNotMatch(rolePrompt(),/角色甲：先等等。/);
+assert.match(rolePrompt(),/角色甲：先等等。/);
 db.cards[0].languageEnabled=true;
 context.chatPersonaContext=()=> '原始设定，角色甲：先等等。';
 assert.doesNotMatch(rolePrompt(),/【人物原始对话示例/);
-console.log('PASS: offline character voice uses enabled original samples without duplicate persona content');
+console.log('PASS: offline character voice retains original samples without duplicate persona content');
 
 // End meeting closes the scene before summary, persists failure and retries only unprocessed rounds.
 await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],false)',context);

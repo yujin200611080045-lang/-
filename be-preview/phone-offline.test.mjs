@@ -245,27 +245,29 @@ assert.equal(offlineResult(behaviorResult,DEFAULT_OFFLINE_RANGE,'stop',{commitCo
 assert.equal(offlineResult(behaviorResult,DEFAULT_OFFLINE_RANGE,'stop').sceneState.behavior,undefined);
 console.log('PASS: action-oriented context, source-bound behavioral self-report, no feedback into future story prompts');
 
-// Offline is co-present narrative; independent online life must not run alongside the scene.
+// Preserve personal-life context across modes, without treating it as a parallel active scene.
 const lifeContext={personalLife:{activity:{name:'独立线上活动哨兵'},plans:[{text:'独立线上计划哨兵'}]},motivation:[{label:'休息'}],emotion:[{label:'平静'}]};
-assert.deepEqual(offlineCognition(lifeContext),{motivation:lifeContext.motivation,emotion:lifeContext.emotion});
+assert.deepEqual(offlineCognition(lifeContext),lifeContext);
 for(const preset of [...builtins,custom]){
  const prompt=offlinePrompt({preset,cognition:lifeContext,commitCognition:true,messages,exampleRandom:()=>0})[0].content;
- assert.doesNotMatch(prompt,/独立线上活动哨兵|独立线上计划哨兵|personalLife/);
- assert.match(prompt,/线下以当前共同相处的场景为主/);
- assert.match(prompt,/不主动切离共同场景去另写独处日常/);
- assert.match(prompt,/不必持续对话或制造亲密互动/);
+ assert.match(prompt,/独立线上活动哨兵/);
+ assert.match(prompt,/独立线上计划哨兵/);
+ assert.match(prompt,/保持共同相处的现场/);
+ assert.match(prompt,/不按现实作息另写独处生活，分别或换场必须源于实际情节或用户输入/);
+ assert.match(prompt,/允许自主行动、谈话、拒绝、休息或安静共处/);
+ assert.match(prompt,/不把线上计划和现实时间当成已完成事务/);
 }
-assert.match(offlinePrompt({messages})[0].content,/不主动切离共同场景/);
+assert.match(offlinePrompt({messages})[0].content,/不按现实作息另写独处生活/);
 assert.equal(behaviorApi.offlineBehaviorReview({...behaviorChapter,sceneState:{...behaviorChapter.sceneState,behavior:{...behaviorTrace,action:'continue-own-activity'}}},behaviorObserved,behaviorContext).status,'quoted-self-report');
-console.log('PASS: shared scene boundaries across presets, no independent online-life injection, old trace compatibility');
+console.log('PASS: shared scene boundaries across presets, personal-life context without parallel scene, old trace compatibility');
 
 // Inner narration remains available under every preset, independently of cognitive diagnostics.
 for(const preset of [...builtins,custom]){
  const p=offlinePrompt({preset,messages,exampleRandom:()=>0})[0].content;
  assert.match(p,/【人物内心】/);
- assert.match(p,/心理描写是正文的一部分，不必事事转化为动作和对白/);
- assert.match(p,/不代写对方未提供的内心/);
- assert.match(p,/不强行每段解释/);
+ assert.match(p,/可以不转化为行动，也不必解释每种情绪/);
+ assert.match(p,/不代写其未给出的内心或选择/);
+ assert.match(p,/认知数值、分析过程及作者判断不写入正文/);
 }
 const innerText='他想，还是明天再问吧。';
 assert.equal(offlineResult('【标题】\n夜\n【题头】\n夜深。\n【正文】\n'+innerText,DEFAULT_OFFLINE_RANGE,'stop').content,innerText);
