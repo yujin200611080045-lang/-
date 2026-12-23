@@ -1,3 +1,4 @@
+import {resizeAvatarTextures,protectFaceAtlas} from './avatar-texture-budget.mjs';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {avatarDiagnostic,stripDiagnosticMorphs} from './avatar-diagnostic-policy.mjs?v=1';
 import {shareIdenticalImageSources} from './avatar-identical-images.mjs?v=1';
@@ -17,7 +18,7 @@ import {propPose} from './hand-props.mjs';
 import * as T from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {fitLocalMuffler} from './local-muffler.mjs?v=4';
-import {fitLocalHair} from './local-hair.mjs?v=11';
+import {fitLocalHair} from './local-hair.mjs?v=12';
 import {fitLocalPig} from './local-outfit.mjs?v=2';
 import {fitLocalSailor} from './local-sailor.mjs?v=5';
 
@@ -42,7 +43,7 @@ function disposeScene(scene,sharedTextures=false,sourceGeometry=null){
 }
 let motionPromise;
 function getMotion(){return motionPromise??=fetch(new URL('./mochi-motion-v1.json?v=1',import.meta.url),{redirect:'error',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('动作文件加载失败');return r.json()}).catch(e=>{motionPromise=null;throw e})}
-async function decodeSource(file){
+async function decodeSource(file,textureBudget){
  if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
  // The file never enters FormData, save data, CacheStorage or a network request.
  const bytes=await file.arrayBuffer();
@@ -61,6 +62,7 @@ async function decodeSource(file){
   markHome('avatar-zero-normal-prune',pruneZeroNormalMorphs(scene));
   markHome('avatar-index-compact',compactIndexedMorphs(scene,(array,itemSize,normalized)=>new T.BufferAttribute(array,itemSize,normalized)));
   nodes=await collectAvatarNodes(gltf.parser,vrm);
+  if(textureBudget)markHome('avatar-texture-budget',{resource:'body',...await resizeAvatarTextures(scene,{max:1024,protect:protectFaceAtlas})});
   markHome('avatar-decode-ready',{nodes:nodes.size});
  }catch(error){if(scene)disposeScene(scene);throw error}finally{
   // Release the temporary input buffer and all observed decoder URLs. This is
@@ -88,9 +90,9 @@ function cloneAvatarGeometry(source,mutableFace){
  g.boundingBox=source.boundingBox?.clone()??null;g.boundingSphere=source.boundingSphere?.clone()??null;g.userData={...source.userData};
  return g;
 }
-async function acquireSource(file){
+async function acquireSource(file,textureBudget){
  const key=await verifyMochiFile(file);
- const lease=await localSources.acquire(key,()=>modelDecodeQueue.run(()=>decodeSource(file),{priority:10}));
+ const lease=await localSources.acquire(key+':'+(textureBudget?'compact':'original'),()=>modelDecodeQueue.run(()=>decodeSource(file,textureBudget),{priority:10}));
  const source=lease.value;
  let clone;const map=new Map(),materials=new Map(),geometry=new Map(),skeletons=new Set();
  const {privateGeometry,mutableFace,sourceGeometry}=avatarGeometryPolicy(source.scene);
@@ -112,9 +114,9 @@ async function acquireSource(file){
  }catch(e){// Dispose only allocations we actually own; unprocessed clone meshes may still alias the source.
   clone?.removeFromParent();try{for(const g of geometry.values())g.dispose();for(const m of materials.values())m.dispose();for(const skeleton of skeletons)skeleton.dispose()}finally{lease.release()}throw e}
 }
-export async function loadLocalMochi(file,{diagnosticMode=''}={}){
+export async function loadLocalMochi(file,{diagnosticMode='',textureBudget=false}={}){
  if(!file||file.size>32*1024*1024)throw Error('请选择不超过 32 MB 的麻薯 VRM 文件');
- const {scene,nodes,vrm,motion,sourceGeometries,release:releaseSource}=await acquireSource(file);
+ const {scene,nodes,vrm,motion,sourceGeometries,release:releaseSource}=await acquireSource(file,textureBudget);
  const policy=avatarDiagnostic(diagnosticMode);let stripped=null;
  // Restore original geometry references before releasing the source lease.
  const originalGeometries=new Map();
@@ -157,7 +159,7 @@ export async function loadLocalMochi(file,{diagnosticMode=''}={}){
   function showHair(visible){for(const asset of hairs.values())asset.setVisible(visible)}
   async function wearHair(file,style='platinum'){
    if(released)throw Error("请先加载麻薯");
-   const id=++hairRequest;const existing=new Set(group.children);const head=bones.get('head'),headChildren=new Set(head.children);const candidate=await fitLocalHair(file,group,head,style);for(const n of group.children)if(!existing.has(n))n.userData.beAvatarResource='hair';for(const n of head.children)if(!headChildren.has(n))n.userData.beAvatarResource='hair';
+   const id=++hairRequest;const existing=new Set(group.children);const head=bones.get('head'),headChildren=new Set(head.children);const candidate=await fitLocalHair(file,group,head,style,{textureBudget});for(const n of group.children)if(!existing.has(n))n.userData.beAvatarResource='hair';for(const n of head.children)if(!headChildren.has(n))n.userData.beAvatarResource='hair';
    if(released||id!==hairRequest){candidate.dispose();return false}
    hairs.get(style)?.dispose();hairs.set(style,candidate);candidate.setColor(hairColor);try{await updateHairParts(style,candidate)}catch(e){if(hairs.get(style)===candidate)hairs.delete(style);candidate.dispose();throw e}if(released||id!==hairRequest){if(hairs.get(style)===candidate){hairs.delete(style);candidate.dispose()}return false}candidate.setVisible(!outfit?.hideHair);return true;
   }

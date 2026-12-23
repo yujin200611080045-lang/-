@@ -1,3 +1,4 @@
+import {resizeAvatarTextures} from './avatar-texture-budget.mjs';
 import {createHairPaletteCache} from './hair-palette-cache.mjs?v=1';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
@@ -31,7 +32,7 @@ export function attachHairAtHead(root,avatar,head){
  head.add(pivot);pivot.add(root);
  return pivot;
 }
-async function fitLocalHairInternal(file,avatar,head,style='platinum'){
+async function fitLocalHairInternal(file,avatar,head,style='platinum',{textureBudget=false}={}){
  if(!file||file.size>8*1024*1024)throw Error('请选择已适配的麻薯发型 GLB');
  const bytes=await file.arrayBuffer(),urls=new Set(),manager=new T.LoadingManager();
  manager.setURLModifier(url=>{if(!url.startsWith('blob:'))throw Error('发型禁止请求外部资源');urls.add(url);return url});
@@ -68,12 +69,14 @@ async function fitLocalHairInternal(file,avatar,head,style='platinum'){
       const decoded=await loader.loadAsync(url);const texture=white.clone();
       if(loader.isImageBitmapLoader)texture.source=new T.Source(decoded);
       else{texture.source=decoded.source;decoded.dispose()}
+      if(textureBudget)markHome('avatar-texture-budget',{resource:'hair-palette',...await resizeAvatarTextures(null,{max:1024,extra:[texture]})});
       texture.needsUpdate=true;return texture;
      }finally{URL.revokeObjectURL(url);urls.delete(url)}
     },{priority:5,cancelled});
    }else for(const name of names)if(name!=='white'){const tex=await parser.getDependency('texture',list[name]);if(!tex)throw Error('发型原色缺失');tex.colorSpace=T.SRGBColorSpace;palettes.set(name,tex);originalTextures.add(tex)}
 
   }
+  if(textureBudget)markHome('avatar-texture-budget',{resource:'hair',...await resizeAvatarTextures(root,{max:1024,extra:[...originalTextures,...palettes.values()]})});
  }catch(e){release(root,[...originalTextures,...palettes.values()]);throw e}finally{new Uint8Array(bytes).fill(0);for(const u of urls)URL.revokeObjectURL(u)}
  try{
   const rigs=new Set(),materials=new Set(),parts=new Map();let meshes=0;
@@ -94,4 +97,4 @@ async function fitLocalHairInternal(file,avatar,head,style='platinum'){
  }catch(e){paletteCache?.dispose();release(root,[...originalTextures,...palettes.values()]);pivot?.removeFromParent();throw e}
 }
 
-export function fitLocalHair(file,avatar,head,style){return modelDecodeQueue.run(()=>fitLocalHairInternal(file,avatar,head,style),{priority:5})}
+export function fitLocalHair(file,avatar,head,style,options){return modelDecodeQueue.run(()=>fitLocalHairInternal(file,avatar,head,style,options),{priority:5})}

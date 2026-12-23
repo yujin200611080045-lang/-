@@ -9,10 +9,10 @@ import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '.
 import {characterPath} from './character-path.mjs?v=5';
 import {safeActorPose} from './avatar-navigation.mjs?v=4';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {loadLocalMochi} from './local-vrm.mjs?v=50';
+import {loadLocalMochi} from './local-vrm.mjs?v=51';
 const originalDimensions={height:1.70,radius:.24};
 const seatedPoint=(spot,mochi)=>{const front=mochi?Math.min(.25,Math.max(0,(spot.depth??.5)*.31)):0;return {x:spot.x+Math.sin(spot.facing)*front,z:spot.z+Math.cos(spot.facing)*front}};
-export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,player=false,diagnosticMode=''}={}){
+export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,player=false,diagnosticMode='',textureBudget=false}={}){
  const group=new T.Group();group.visible=false;group.rotation.order='YXZ';scene.add(group);
  let local,shared,action=null,actionResult=null,afterExit=null,rig,rigRest=new Map(),request=0,mode='mochi';
  let paceFactor=1;
@@ -163,7 +163,7 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
  async function useLocal(file,position,{deferLook=false}={}){
   if(disposed)return null;
   const id=++request;
-  const loaded=await loadLocalMochi(file,{diagnosticMode});
+  const loaded=await loadLocalMochi(file,{diagnosticMode,textureBudget});
   if(disposed||id!==request){loaded.dispose();return null}
   stopActivity(true);shared?.dispose();local?.dispose();local=loaded;shared=createSharedAvatar(local,file,changed,{diagnosticMode});mode='mochi';loadError='';group.add(local.group);releaseOriginal();
   route=[];if(!at||!walkingContact(world,at.x,at.z,at.feet,dimensions())){at=null;place(position)}

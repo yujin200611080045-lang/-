@@ -16,7 +16,7 @@ import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=4';
 import {safeActorPose,readActorPose,cameraArm,peerBlocksStep} from './avatar-navigation.mjs?v=5';
-import {createCharacter3D} from './character-3d.mjs?v=131';
+import {createCharacter3D} from './character-3d.mjs?v=132';
 import {createPairAnimator} from './pair-animation.mjs?v=15';
 import {applyPairPose,patReaction} from './pair-pose.mjs?v=14';
 import {pairSpec} from './pair-catalog.mjs?v=5';
@@ -215,7 +215,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
  let primaryKey='primary';
  const allActors=()=>[[primaryKey,character],...guests.entries()];
  const blocked=(key,x,z,feet,from=null)=>allActors().some(([k,a])=>{if(k===key)return false;const p=a.snapshot();if(!p.ready)return false;const q=p.activity?.phase==='active'&&p.activity?.spot?.mode!=='stand'?p.activity.spot:p.at;return q&&peerBlocksStep(q,{x,z,feet},pair.clearance(key,k),from)});
- markHome('character-create');const character=createCharacter3D(scene,world,()=>{dirty=true;resume()},{player:true,diagnosticMode:options.diagnosticMode,peerBlocked:(x,z,feet,from)=>blocked(primaryKey,x,z,feet,from)});
+ markHome('character-create');const character=createCharacter3D(scene,world,()=>{dirty=true;resume()},{player:true,textureBudget:mobile,diagnosticMode:options.diagnosticMode,peerBlocked:(x,z,feet,from)=>blocked(primaryKey,x,z,feet,from)});
  resources.push(()=>{endTrial();character.dispose();for(const actor of guests.values())actor.dispose();guests.clear();guestRequests.clear()});
  const playerBinding={snapshot:character.snapshot,dimensions:character.dimensions,drive:character.drive,endDrive:character.endDrive,begin:()=>{character.stopActivity(true);if(pair.includes(primaryKey))pair.cancel();options.onManualMove?.()}};if(options.playerControl)walk.bindActor(playerBinding);
  const actorFor=key=>key===primaryKey?character:guests.get(key);
@@ -545,7 +545,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    async addResident(key,look,file,position,mode='mochi'){
     if(disposed||key===primaryKey||guests.has(key)||guestRequests.has(key))return false;
     const token={};guestRequests.set(key,token);const pos=usablePosition(key,position);if(!pos){guestRequests.delete(key);return false}
-    const actor=createCharacter3D(scene,world,()=>{dirty=true},{diagnosticMode:options.diagnosticMode,peerBlocked:(x,z,feet,from)=>blocked(key,x,z,feet,from)});
+    const actor=createCharacter3D(scene,world,()=>{dirty=true},{textureBudget:mobile,diagnosticMode:options.diagnosticMode,peerBlocked:(x,z,feet,from)=>blocked(key,x,z,feet,from)});
     guests.set(key,actor);await actor.setLook(look);try{
      if(mode==='original'){actor.useOriginal(pos);actor.enable(true,pos)}else{if(!file)throw Error('本机人物素体尚未准备好');await actor.useLocal(file,pos,{deferLook:true});if(disposed||guestRequests.get(key)!==token)return false;if(!await actor.setLook(look,{strict:true}))throw Error('角色服装未同步');if(disposed||guestRequests.get(key)!==token)return false;actor.enable(true,pos)}
      return true;
