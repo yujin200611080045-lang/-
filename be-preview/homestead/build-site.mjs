@@ -27,9 +27,9 @@ function savedVolumes(building,world){
 export function coveredPlants(world,buildings){
  return new Set(buildings.flatMap(building=>objectsInVolumes(world,savedVolumes(building,world),{covered:true})).map(object=>object.id));
 }
-export function placementReport(world,description,pose,buildings,ignoreId){
+export function placementReport(world,description,pose,buildings,ignoreId,{engineeringBasement=false}={}){
  const errors=[...description.errors];
- if(description.grade===1)errors.push(basementConstructionError({basement:true}));
+ if(description.grade===1&&!engineeringBasement)errors.push(basementConstructionError({basement:true}));
  if(!pose||![pose.x,pose.z,poseAngle(pose)].every(Number.isFinite))return {errors:[...errors,'请选择施工位置'],y:0,cells:[],clear:[]};
  const local=localVolumes(description);
  let high=-Infinity,low=Infinity,water=false,invalidWater=false;
@@ -87,12 +87,12 @@ export function placementReport(world,description,pose,buildings,ignoreId){
  if(['shrub','log','fallen'].some(kind=>blockers.has(kind)))errors.push('先清除大型灌木或拾起倒木');
  return {errors,y,cells,clear,foundationRise:Math.max(0,high-low)};
 }
-export function planConstruction(state,world,plan,pose,{buildingId,id=makeId(),moving=false,clearPlants=false}={}){
+export function planConstruction(state,world,plan,pose,{buildingId,id=makeId(),moving=false,clearPlants=false,engineeringBasement=false}={}){
  const existing=buildingId?state.buildings.find(item=>item.id===buildingId):null;
  if((buildingId||moving)&&!existing)throw new Error('找不到这栋房屋');
  if(existing&&!moving&&(pose.x!==existing.x||pose.z!==existing.z||Math.abs(poseAngle(pose)-poseAngle(existing))>1e-8))throw new Error('扩建沿用原建筑位置与方向');
- const basementError=basementConstructionError(plan);if(basementError)throw Error(basementError);
- const description=describePlan(plan),report=placementReport(world,description,pose,state.buildings,buildingId);
+ const basementError=basementConstructionError(plan);if(basementError&&!engineeringBasement)throw Error(basementError);
+ const description=describePlan(plan),report=placementReport(world,description,pose,state.buildings,buildingId,{engineeringBasement});
  if(existing&&!moving){const conflict=renovationError(state,existing,plan);if(conflict)report.errors.push(conflict)}
  if(existing&&!moving&&report.y>existing.y+.07)report.errors.push('扩建地面高于原地基');
  if(report.errors.length)throw new Error(report.errors[0]);

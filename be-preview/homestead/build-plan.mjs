@@ -263,7 +263,7 @@ export function describePlan(plan){
      const other=edgeCells(edge).find(k=>k!==key);
      const exposed=level.decks[key]&&!Object.hasOwn(level.cells,other);
      const atrium=holes.has(key)&&Object.hasOwn(level.cells,other)&&!holes.has(other);
-     if(exposed||atrium)slot.rails.add(edge);
+     if(exposed||atrium){const surfaceExit=grade===1&&i===grade&&level.decks[key]&&exposed&&!Object.hasOwn(below.cells,other);if(!surfaceExit)slot.rails.add(edge);}
     }
    }
   }

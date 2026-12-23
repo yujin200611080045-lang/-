@@ -68,7 +68,7 @@ export function localVolumes(description,pose,terrain){
  for(const [index,{level,y,walls,holes,rails,metric}] of description.levels.entries()){
   for(const key of Object.keys(level.cells)){
    const [i,j]=cellPoint(key),{x,z,w,d}=rectAt(metric,i,j);
-   if(!holes.has(key))boxes.push(rectangle(x,z,w/2+.012,d/2+.012,index?y-.12:-Infinity,y+level.height));
+   if(!holes.has(key))boxes.push(rectangle(x,z,w/2+.012,d/2+.012,index&&!(index===description.grade&&description.grade===1&&!Object.hasOwn(description.levels[0].level.cells,key))?y-.12:-Infinity,index===0&&description.grade===1?Math.max(0,y+level.height):y+level.height));
   }
   for(const key of Object.keys(level.columns)){
    const [i,j]=cellPoint(key);
