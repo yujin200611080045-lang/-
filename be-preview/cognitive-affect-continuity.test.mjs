@@ -54,16 +54,19 @@ test('reply and reflection evaluate the role own purpose without equating reassu
 
 test('cognitive activation defaults on only for unconfigured scopes and respects explicit off',()=>{
  const a={roleId:'r',maskId:'m',branchId:'a'},b={roleId:'r',maskId:'other',branchId:'b'};
- assert.equal(core.view(null,a).enabled,true);
+ assert.equal(core.view(null,a).enabled,false);
+ assert.equal(core.view(core.enableForChat(null,a),a).enabled,true);
  const hub=core.enable(null,a,false);
  assert.equal(core.view(hub,a).enabled,false);
- assert.equal(core.view(hub,b).enabled,true);
+ assert.equal(core.view(hub,b).enabled,false);
+ assert.equal(core.enableForChat(hub,a),hub);
+ assert.equal(core.view(core.enableForChat(hub,b),b).enabled,true);
  assert.equal(core.prepare(hub,a,'你好','2026-12-19T08:00:00Z'),null);
 });
 test('voice card metrics are committed turn-local data, not current state or fabricated values',()=>{
  const scope={roleId:'r',maskId:'m',branchId:'b'},time='2026-12-19T08:00:00Z';
  const input=(id,index)=>({id:'event-'+id,source:'chat',time,chatIndex:index,replyId:id,messageIds:[id],observed:[{actor:'role',text:'嗯',messageId:id}],audit:{parse:'ok'}});
- let hub=core.commit(null,scope,input('a',0),{emotion_delta:[{label:'失落',delta:20,reason:'期待落空'}],event_update:{importance:40,closed:true}});
+ let hub=core.commit(core.enableForChat(null,scope),scope,input('a',0),{emotion_delta:[{label:'失落',delta:20,reason:'期待落空'}],event_update:{importance:40,closed:true}});
  const first=core.turnMetrics(hub,scope,'a');assert.equal(first.status,'applied');assert.equal(first.metrics.emotion[0].label,'失落');assert.ok(Number.isFinite(first.metrics.emotion[0].value));
  hub=core.commit(hub,scope,input('b',1),{emotion_delta:[{label:'失落',delta:-10,reason:'心情缓和'}],event_update:{importance:30,closed:true}});
  assert.deepEqual(core.turnMetrics(hub,scope,'a'),first);assert.notEqual(core.turnMetrics(hub,scope,'b').metrics.emotion[0].value,first.metrics.emotion[0].value);

@@ -37,7 +37,7 @@ const axes={emotion_delta:'emotion',mood_delta:'mood',relationship_delta:'relati
 const lists=['personality','habits','emotion','mood','relationshipProfile','relationships','motivation','self','subconscious','memory'];
 const emptyState=()=>({socialNetwork:emptyNetwork(),personalLife:emptyLife(),selfDevelopment:[],memoryRecall:[],selfCandidates:[],beliefs:[],explicitSignals:[],selfReviews:[],behaviorFeedback:[],behaviorHabits:[],motivationIntentions:[],otherProfile:[],otherProfileScanned:false,otherReviewedEventIds:[],...Object.fromEntries(lists.map(key=>[key,[]])),body:null,active:[],unresolved:[],initialEvents:[],updatedAt:null});
 const defaultSettings={emotionHalfLife:120,evolutionVersion:12};
-const emptyBranch=()=>({enabled:true,version:0,events:[],history:[],attempts:[],state:emptyState(),settings:defaultSettings});
+const emptyBranch=()=>({enabled:false,version:0,events:[],history:[],attempts:[],state:emptyState(),settings:defaultSettings});
 export const scopeKey=({roleId,maskId,branchId})=>JSON.stringify([roleId,maskId,branchId]);
 const read=hub=>hub?.version===1&&object(hub.branches)?hub:{version:1,branches:{}};
 export const StateStore={
@@ -1412,6 +1412,8 @@ export const CognitiveCore={
   const seed=normalizeRelationshipSeed(input);
   return StateStore.write(hub,scope,{...branch,enabled:true,version:branch.version+1,relationshipSeed:seed,state:seedRelationshipState(branch.state,seed)});
  },
+ hasBranch(hub,scope){return Object.hasOwn(read(hub).branches,scopeKey(scope));},
+ enableForChat(hub,scope){return this.hasBranch(hub,scope)?hub:this.enable(hub,scope,true);},
  enable(hub,scope,enabled){
   const branch=StateStore.read(hub,scope);
   return StateStore.write(hub,scope,{...branch,enabled:enabled===true});
