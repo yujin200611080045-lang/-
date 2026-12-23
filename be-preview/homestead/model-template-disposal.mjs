@@ -8,10 +8,13 @@ export function disposeModelTemplate(root,{closeImages=true}={}){
   if(n.geometry)geometries.add(n.geometry);
   for(const m of [].concat(n.material??[])){if(!m)continue;materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}
  });
- for(const s of skeletons)s.dispose();
- for(const g of geometries)g.dispose();
- for(const m of materials)m.dispose();
- for(const t of textures){t.dispose();for(const im of [].concat(t.source?.data??[]))if(im&&typeof im.close==='function')images.add(im)}
- if(closeImages)for(const im of images)im.close();
- root.removeFromParent();
+ // A failing disposer must not retain every subsequent GPU/bitmap resource.
+ const failures=[];const attempt=fn=>{try{fn()}catch(error){failures.push(error)}};
+ for(const s of skeletons)attempt(()=>s.dispose());
+ for(const g of geometries)attempt(()=>g.dispose());
+ for(const m of materials)attempt(()=>m.dispose());
+ for(const t of textures){for(const im of [].concat(t.source?.data??[]))if(im&&typeof im.close==='function')images.add(im);attempt(()=>t.dispose())}
+ if(closeImages)for(const im of images)attempt(()=>im.close());
+ attempt(()=>root.removeFromParent());
+ if(failures.length)throw new AggregateError(failures,'Model template resource cleanup failed');
 }
