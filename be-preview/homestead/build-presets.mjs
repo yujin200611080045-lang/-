@@ -177,7 +177,7 @@ export function auditPresetAccess(layout){
    for(const edge of cellEdges(...cellPoint(key))){
     const other=edgeCells(edge).find(k=>k!==key),b=node(i,other),wall=walls.get(edge);
     if(graph.has(b)&&(!wall||wall.type==='door'))link(a,b);
-    if(i===(layout.grade??0)&&wall?.type==='door'&&!Object.hasOwn(level.cells,other))seeds.push(a);
+    if(i===(layout.grade??0)&&wall?.type==='door'&&(!Object.hasOwn(level.cells,other)||level.decks[other])&&!level.decks[key])seeds.push(a);
    }
   }
  }

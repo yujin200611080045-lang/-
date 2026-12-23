@@ -66,7 +66,13 @@ export function placementReport(world,description,pose,buildings,ignoreId){
  const occupants=objectsInVolumes(world,cells);
  const clear=occupants.filter(canClearPlant);
  const blockers=new Set(occupants.filter(object=>!canClearPlant(object)).map(object=>object.kind));
- if(water&&!stilts)errors.push('占地接触水域，可选择架空支撑地基');
+ if(description.grade===1){
+  if(pose.foundation==='stilts')errors.push('地下建筑必须使用实体地基');
+  if(water)errors.push('地下建筑不可接触湖泊、河道或潮湿岸线');
+  if(high-low>.65)errors.push('下沉庭院需要平整场地，高差不得超过0.65米');
+  if(y+description.levels[0].y<.35)errors.push('地下楼板过低，请选择海拔更高的干地');
+ }
+ if(water&&!stilts&&description.grade!==1)errors.push('占地接触水域，可选择架空支撑地基');
  if(stilts&&invalidWater)errors.push('架空住宅仅可伸入浅湖或近岸浅水，不得阻塞河道或进入深水');
  if(high-low>(stilts?5.5:3.5))errors.push(stilts?'架空支撑高差超过 5.5 米':'地面高差超过 3.5 米，请平整地形或使用架空支撑');
  if(stilts){

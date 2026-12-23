@@ -26,6 +26,7 @@ export function integratedVillaPlan(original){
  b.stairs=[{x:1,z:3,dir:0}];
  // B1 room doors and full-width court connections. Court doors are inside the excavated footprint.
  for(const edge of ['v:0,1','v:0,4','v:8,1','v:8,4','h:3,8','v:2,9','v:6,9','h:3,11'])b.walls[edge]={type:'door',mode:'slide',material:'limestone',frame:'panoramic',width:1.8,openingHeight:3.2};
+ for(const edge of ['h:2,8','h:4,8','h:5,8','v:2,8','v:2,10','v:6,8','v:6,10','h:2,11','h:4,11','h:5,11'])b.walls[edge]={type:'window',material:'limestone',frame:'panoramic',width:1.8,openingHeight:3.1};
  // A direct passage between the left wing and public hall uses a shared edge.
  // Any absent ground cell over an indoor B1 room receives a flat roof, not a second house.
  for(let x=2;x<6;x++){const k=cellKey(x,7);ground.cells[k]='limestone';ground.decks[k]='terrace';}

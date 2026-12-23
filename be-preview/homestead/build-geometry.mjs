@@ -571,10 +571,11 @@ export function createSiteBuildings(scene,world){
  function entry(id){
   const model=models.get(id);
   if(!model)return null;
-  const {building,house}=model,slot=house.description.levels[0];
+  const {building,house}=model,slot=house.description.levels[house.description.grade??0];
   for(const [edge,wall] of slot.walls){
    if(wall.type!=='door')continue;
-   const out=doorOutward(slot.level,edge);
+   let out=doorOutward(slot.level,edge);
+   if(!out&&house.description.grade===1){const keys=edgeCells(edge),present=keys.map(k=>Object.hasOwn(slot.level.cells,k)&&!slot.level.decks[k]);if(present[0]!==present[1]){const sign=present[0]?1:-1;out=edge.startsWith('h:')?[0,sign]:[sign,0];}}
    if(!out)continue;
    const [x,z]=edgeCenter(edge,house.description.metric),run=entryProfile(world.terrain,building,x,z,...out).depth+.35,[px,pz]=worldPoint(building,x+out[0]*run,z+out[1]*run);
    const [tx,tz]=worldPoint(building,x,z);
