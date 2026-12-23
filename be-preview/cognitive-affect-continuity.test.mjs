@@ -15,7 +15,7 @@ test('live reply receives independent affect and appraisal guidance without forc
  const scope={roleId:'r',maskId:'m',branchId:'b'},h=core.enable(null,scope,true);
  const prepared=core.prepare(h,scope,'我睡过头了','2026-12-19T08:00:00Z',undefined,{liveReply:true});
  const prompt=core.replyPrompt(prepared,{}).instruction;
- assert.ok(prompt.includes(affectContinuityRule));assert.match(prompt,/安慰别人也不证明自己的情绪已经恢复/);assert.match(prompt,/若有依据自然快速恢复也可以/);assert.match(prompt,/不要强制冲突/);assert.match(prompt,/不为保持和谐而压低人物实际感受/);assert.match(prompt,/不以礼貌回复推断本人已释怀/);assert.match(prompt,/条件已成立时不要因通用交流规则而忽略/);
+ assert.ok(prompt.includes(affectContinuityRule));assert.match(prompt,/安慰别人也不证明自己的情绪已经恢复/);assert.match(prompt,/若有依据自然快速恢复也可以/);assert.match(prompt,/不要强制冲突/);assert.match(prompt,/不为保持和谐而压低人物实际感受/);assert.match(prompt,/不以礼貌回复推断本人已释怀/);assert.match(prompt,/不要求每次成功调节/);assert.match(prompt,/条件已成立时不要因通用交流规则而忽略/);
  const emotion=[{label:'失落',value:40,basis:'见面落空'}];assert.deepEqual(compactReplyContext({emotion,liveReply:true}).context.emotion,emotion);
 });
 
