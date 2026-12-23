@@ -30,7 +30,7 @@ import {terrainGeometry,pondDistance,channelAt,overviewSpan} from './terrain.mjs
 import {walkingContact} from './walk-contact.mjs?v=6';
 import {resourceSummary} from './diagnostic-suite.mjs?v=1';
 import {createNatureVegetation} from './nature.mjs?v=9';
-import {createVegetation} from './vegetation.mjs?v=19';
+import {createVegetation} from './vegetation.mjs?v=20';
 import {createWildlife} from './wildlife.mjs?v=9';
 import {createAmbience} from './ambience.mjs?v=3';
 import {createWater} from './water.mjs?v=13';
@@ -172,7 +172,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    shores=createWaterside(world,covered);labelRoot(shores.root,'vegetation');scene.add(shores.root);
   }
   rebuildShores(buildings,outdoorOf(state).objects);resources.push(()=>shores?.dispose());
-  markHome('vegetation-create');const plants=options.externalNature?createNatureVegetation(world,time,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},message=>onStatus(message,true),{chunkSize:options.chunkSize,disableTrim:options.disableTrim}):createVegetation(world,time);resources.push(plants.dispose);labelRoot(plants.root,'vegetation');
+  markHome('vegetation-create');const plants=options.externalNature?createNatureVegetation(world,time,()=>{dirty=true;renderer.shadowMap.needsUpdate=true},message=>onStatus(message,true),{chunkSize:options.chunkSize,disableTrim:options.disableTrim}):createVegetation(world,time,false,{mobile});resources.push(plants.dispose);labelRoot(plants.root,'vegetation');
   const beforeEnvironment=new Set(scene.children);
   const environment=createEnvironment(scene,state.seed,world.terrain.experimental===true);resources.push(environment.dispose);labelAdded(beforeEnvironment,'environment');
   landChunks.root.visible=false;scene.add(landDisplay,landChunks.root,water.root,plants.root);
@@ -363,7 +363,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     // GPU timer encloses rendering only, not diagnostic storage or resource traversal.
     profiler?.beginGPU();
     try{measure("renderSubmit",()=>renderer.render(scene,camera.camera))}finally{profiler?.endGPU()}
-    if(traceSample){traceLast=now;markHome('frame-done',{frame:traceFrame,ms:performance.now()-traceStart,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,programs:renderer.info.programs?.length??0})}
+    if(traceSample){traceLast=now;markHome('frame-done',{frame:traceFrame,ms:performance.now()-traceStart,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,programs:renderer.info.programs?.length??0,vegetationTriangles:plants.renderStats?.().triangles??0,compactOverview:plants.renderStats?.().compactOverview??false})}
     if(traceSample&&now-traceResourcesAt>=(options.diagnosticMode?.startsWith('avatar-')?3000:10000)){traceResourcesAt=now;try{measure('resourceAudit',()=>markHome('resource-estimate',traceResourceBytes()))}catch{markHome('resource-estimate-error')}}
     traceFrame++;
     profiler?.record("cpuFrame",performance.now()-cpuStart);

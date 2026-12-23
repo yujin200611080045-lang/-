@@ -1,3 +1,4 @@
+import {overviewLOD,trianglesOf} from './overview-lod.mjs';
 import {landscapeCanopyWidth,landscapeView,landscapeLayerVisible} from './landscape-view.mjs';
 import {groundPlantHeight,crownLeafFactor,treeLandscapeScale} from './plant-scale.mjs?v=2';
 import {fruitSeason} from './temperate.mjs?v=1';
@@ -135,14 +136,14 @@ function blossoms(detail=true){
  return geo;
 }
 
-export function createVegetation(world,time,dropsOnly=false){
+export function createVegetation(world,time,dropsOnly=false,{mobile=false}={}){
  const root=new THREE.Group(),overheadGroup=new THREE.Group(),walkGroup=new THREE.Group();
  // Batch nodes are stationary; instance transforms remain independently mutable.
  function freezeLocal(node){node.updateMatrix();node.matrixAutoUpdate=false;return node}
  freezeLocal(overheadGroup);freezeLocal(walkGroup);
  const allBatches=new Map(),regions=new Map(),grassChunks=[],scenery=[],overviewGrass=[];
  const handles=new Map(),dropBatches=new Map(),dropMeshes=[];
- let batches,plantId,selected,lastCamera,lastProfile,diagnostic={};
+ let batches,plantId,selected,lastCamera,lastProfile,diagnostic={},compactOverview=false;
  const poses=new Map(),growthMatrix=new THREE.Matrix4(),scaleMatrix=new THREE.Matrix4();
  const hidden=new THREE.Matrix4().makeTranslation(0,-800,0);
  const transformed=new THREE.Matrix4();
@@ -239,6 +240,7 @@ export function createVegetation(world,time,dropsOnly=false){
  const foliage=organic(3,7),foliageFar=organic(1,7,true),stone=organic(2,3),shrub=organic(1,4);
  const compactRock=organic(0,3),compactLeaves=organic(0,4);
  const barkFar=new THREE.CylinderGeometry(.65,1,1,4,1);
+ const overviewCrown=organic(0,7,true),overviewBark=new THREE.CylinderGeometry(.65,1,1,3,1,true);
  const cone=new THREE.CylinderGeometry(.62,1,1,7,1);
  const twig=new THREE.CylinderGeometry(.68,1,1,5,1);
  const cap=new THREE.SphereGeometry(1,8,5,0,Math.PI*2,0,Math.PI*.56);
@@ -473,6 +475,7 @@ export function createVegetation(world,time,dropsOnly=false){
   // orbit must not switch every tree on the entire island to full detail.
   const chunked=walking||world.terrain.experimental&&camera.zoom<105;
   const visibleRange=expanded?view.range:walking?profile.far+12:Math.max(profile.far+12,camera.zoom*.76+18);
+  compactOverview=overviewLOD({mobile,chunked,zoom:camera.zoom,previous:compactOverview});
   overheadGroup.visible=!chunked;
   walkGroup.visible=chunked;
   if(chunked){
@@ -490,16 +493,16 @@ export function createVegetation(world,time,dropsOnly=false){
     }
    }
   }else{
-   const overhead=camera.zoom>105;
+   const overhead=camera.zoom>105||compactOverview;
    for(const {mesh,key,geometry,far,surface,farSurface} of scenery){
-    if(far)mesh.geometry=camera.zoom<50&&profile.density>.5?geometry:far;
+    if(far)mesh.geometry=compactOverview&&key==='crown'?overviewCrown:compactOverview&&key==='branches'?overviewBark:camera.zoom<50&&profile.density>.5?geometry:far;
     mesh.material=camera.zoom<50?surface:farSurface;
     mesh.castShadow=!!profile.shadow&&!overhead&&(key==='crown'||key==='branches');
     mesh.visible=(!(key==='fern'||key==='mushroom'||key==='smallWood'||key==='bloom'||key==='ground'||key==='fruit')||!overhead)&&!(diagnostic.hideFoliage&&['crown','bush','fern','bloom'].includes(key));
    }
   }
   if(grassOverview){
-   grassOverview.visible=!chunked&&!diagnostic.hideFoliage;
+   grassOverview.visible=!chunked&&!diagnostic.hideFoliage&&!compactOverview;
    if(grassOverview.visible){
     grassOverview.geometry=camera.zoom<55?grassNear:grassFar;grassOverview.material=camera.zoom<55?grassMaterial:distantMaterial(grassMaterial);
     grassOverview.count=Math.max(1,Math.round(overviewGrass.length*profile.density*(camera.zoom<55?1:.39)));
@@ -519,7 +522,7 @@ export function createVegetation(world,time,dropsOnly=false){
   if(disposed)return;disposed=true;
   // One shared geometry per variant, including the currently inactive grass tier.
   root.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()});
-  new Set([grassNear,grassFar,...Object.values(meshByName).flatMap(([geo,,far])=>far?[geo,far]:[geo])]).forEach(geo=>geo.dispose());
+  new Set([grassNear,grassFar,overviewCrown,overviewBark,...Object.values(meshByName).flatMap(([geo,,far])=>far?[geo,far]:[geo])]).forEach(geo=>geo.dispose());
   new Set([grassMaterial,...Object.values(meshByName).map(([,surface])=>surface),...farMats.values()]).forEach(surface=>surface.dispose());
   overheadGroup.clear();walkGroup.clear();root.clear();root.removeFromParent();
   for(const index of [allBatches,regions,handles,dropBatches,poses,farMats])index.clear();
@@ -527,10 +530,10 @@ export function createVegetation(world,time,dropsOnly=false){
   grassOverview=null;
  }
  function renderStats(){
-  let batches=0,instances=0;const tiers={};
-  root.traverseVisible(n=>{if(!n.isInstancedMesh||!n.count)return;batches++;instances+=n.count;
-   const tier=n.geometry===grassFar||Object.values(meshByName).some(([, ,far])=>far===n.geometry)?'far':'high';tiers[tier]=(tiers[tier]??0)+n.count});
-  return {batches,instances,alphaBatches:0,tiers};
+  let batches=0,instances=0,triangles=0;const tiers={};
+  root.traverseVisible(n=>{if(!n.isInstancedMesh||!n.count)return;batches++;instances+=n.count;triangles+=trianglesOf(n.geometry)*n.count;
+   const tier=n.geometry===overviewCrown||n.geometry===overviewBark?'overview':n.geometry===grassFar||Object.values(meshByName).some(([, ,far])=>far===n.geometry)?'far':'high';tiers[tier]=(tiers[tier]??0)+n.count});
+  return {batches,instances,alphaBatches:0,tiers,triangles,compactOverview};
  }
  return {root,update,dispose,setClimate,pick,canPick,select,pose,restore,updateDrops,renderStats,stats:()=>({loaded:0,failed:0,pending:0,source:'original',chunkSize:15}),setDiagnostic(flags){diagnostic=flags;if(lastCamera)update(lastCamera,lastProfile)}};
 }
