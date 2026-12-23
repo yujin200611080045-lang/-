@@ -1,3 +1,4 @@
+import {cutTerrainGeometry} from './basement-terrain-mesh.mjs';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {morphTextureBytes} from './morph-resource-estimate.mjs?v=1';
@@ -120,12 +121,16 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    const index=mesh.index.array,visible=[];
    for(let i=0;i<index.length;i+=3){const a=index[i],b=index[i+1],c=index[i+2];if(Math.max(elevations[a],elevations[b],elevations[c])>-.5)visible.push(a,b,c)}
    displayGeometry.setIndex(visible);displayGeometry.computeBoundingSphere();
-   resources.push(()=>displayGeometry.dispose());
+   resources.push(()=>baseDisplayGeometry.dispose());
   }
+  const baseDisplayGeometry=displayGeometry;
+  let cutGeometry=cutTerrainGeometry(THREE,mesh,state.buildings);
+  land.geometry=cutGeometry;
+  displayGeometry=cutGeometry===mesh?baseDisplayGeometry:cutGeometry;
   const landDisplay=world.terrain.experimental?new THREE.Mesh(displayGeometry,landMaterial):land;landDisplay.receiveShadow=true;
-  const landChunks=chunkSurface(displayGeometry,landMaterial,24);
+  let landChunks=chunkSurface(displayGeometry,landMaterial,24);
   for(const part of landChunks.root.children)part.receiveShadow=true;
-  resources.push(()=>{landChunks.dispose();mesh.dispose();landMaterial.dispose();groundTexture.dispose()});
+  resources.push(()=>{landChunks.dispose();if(cutGeometry!==mesh)cutGeometry.dispose();mesh.dispose();landMaterial.dispose();groundTexture.dispose()});
   let buildings=state.buildings,furniture=furnitureOf(state),furnitureBlocks=furnitureCollider(furniture,buildings);
   const coverFor=(houses,facilities)=>new Set([...coveredPlants(world,houses),...objectsInVolumes(world,facilities.flatMap(outdoorBoxes),{covered:true}).map(o=>o.id)]);
   markHome('cover-build');world.setCover(coverFor(buildings,outdoorOf(state).objects));markHome('cover-done');
@@ -133,6 +138,19 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   const labelRoot=(root,name)=>{if(root)resourceOwners.set(root,name)};
   const labelAdded=(before,name)=>{for(const root of scene.children)if(!before.has(root))labelRoot(root,name)};
   labelRoot(landDisplay,'terrain');labelRoot(landChunks.root,'terrain');
+  function refreshExcavation(houses){
+   const next=cutTerrainGeometry(THREE,mesh,houses);
+   if(next===mesh&&cutGeometry===mesh)return;
+   const previous=cutGeometry,oldChunks=landChunks;
+   const nextDisplay=next===mesh?baseDisplayGeometry:next;
+   const nextChunks=chunkSurface(nextDisplay,landMaterial,24);
+   nextChunks.root.visible=oldChunks.root.visible;
+   for(const part of nextChunks.root.children)part.receiveShadow=true;
+   cutGeometry=next;displayGeometry=nextDisplay;land.geometry=next;landDisplay.geometry=nextDisplay;
+   landChunks=nextChunks;labelRoot(nextChunks.root,'terrain');scene.add(nextChunks.root);
+   oldChunks.root.removeFromParent();oldChunks.dispose();if(previous!==mesh)previous.dispose();
+   renderer.shadowMap.needsUpdate=true;dirty=true;
+  }
   const time={value:0};
   const water=createWater(world,elevations,time);labelRoot(water.root,'water');resources.push(water.dispose);
   let shores=null;
@@ -710,6 +728,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
       const before=furniture.items.find(item=>item.id===row.id);
       return !before||before.modelId!==row.modelId||JSON.stringify(before.placement)!==JSON.stringify(row.placement);
      }));
+    if(changed)refreshExcavation(state.buildings);
     buildings=state.buildings;furniture=nextFurniture;
     if(changed||furnitureGeometryChanged){character.stopActivity(true);for(const a of guests.values())a.stopActivity(true);furnitureBlocks=furnitureCollider(furniture,buildings);}
     furnishing.sync(furniture,buildings);
