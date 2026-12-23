@@ -16,7 +16,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=4';
-import {mountIsland} from './scene.mjs?v=116';
+import {mountIsland} from './scene.mjs?v=117';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
 import {attachOutdoor} from './outdoor-ui.mjs?v=15';
@@ -35,6 +35,7 @@ import {attachBuildingInteractions} from './build-interactions.mjs?v=14';
 let sessionMochiFile=null;
 
 export async function startHomestead(stage,{home,save,signal,restart=()=>location.reload(),identity=null,entryPoint=null,returnToAtlas=()=>{},diagnosticMode=''}){
+ if(signal.aborted)return;
  const avatarTest=avatarDiagnostic(diagnosticMode);
  const diagnostic=Boolean(diagnosticMode),journal=diagnostic?{getItem:key=>localStorage.getItem(key),setItem:()=>{}}:localStorage;
  if(!diagnostic)try{localStorage.removeItem('be-home-startup-v1')}catch{}
@@ -391,9 +392,10 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   }catch(e){if(!signal.aborted){avatarMessage('麻薯读取失败，请在人物展柜重新准备。');prepareBody.hidden=!identity}}
   finally{localLoading=false}
  }
+ let beforeSceneDispose=()=>{};
  try{
   markHome('mount-scene',{buildings:island.buildings.length,blueprints:island.blueprints.length,furniture:island.furniture.items.length});
-  world=mountIsland(stage,island,signal,showStatus,{playerControl:true,deferFirstFrame:true,diagnosticMode,onManualMove:()=>party?.interrupt()});
+  world=mountIsland(stage,island,signal,showStatus,{playerControl:true,deferFirstFrame:true,diagnosticMode,beforeDispose:()=>beforeSceneDispose(),onManualMove:()=>party?.interrupt()});
   markHome('mount-scene-done');
   if(identity&&diagnosticMode!=='no-life'&&!avatarTest.single)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>localSelected,asset:()=>sessionMochiFile,mode:()=> 'mochi',signal,offer:(...args)=>hud?.offer(...args),
    freePhoto:()=>stage.classList.contains('bePhotoTravel'),onExpired:expireVisits,canRun:()=>!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!document.getElementById('beWardrobeOverlay')&&(!stage.classList.contains('beIslandPhotoMode')||stage.classList.contains('bePhotoTravel'))});
@@ -405,6 +407,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   const poseTimer=setInterval(()=>{if(canvas.style.visibility!=='visible'||document.hidden||wardrobeOpen)return;void flushResidence();decorate.hidden=!firstPerson||!world.indoorLocation();persistPose();const p=world?.characterSnapshot();if(p?.error)avatarMessage('人物加载失败：'+p.error+'；请在设置中重试。');},2000);
   for(const {key,member} of entry.departed)if(!pendingResidence.some(e=>e.action==='结束访问或居住'&&e.participants.includes(key)))queueResidence(key,'leave',member.until??Date.now(),member.position??island.characterPosition);
   let closedEntry=false;function closeEntry(){if(closedEntry)return;closedEntry=true;persistPose(true);for(const [key,m] of Object.entries(island.household?.members??{}))if(m.kind==='visit')queueResidence(key,'leave',Date.now(),world?.standingPose(key)??m.position);try{journal.setItem(poseKey+':residents',JSON.stringify(party?.snapshot()?.members??{}))}catch{}}
+  beforeSceneDispose=closeEntry;
   window.addEventListener('pagehide',closeEntry,{signal});signal.addEventListener('abort',()=>{clearInterval(poseTimer);closeEntry()},{once:true});document.addEventListener('visibilitychange',()=>{if(document.hidden){persistPose(true);try{journalAnimals()}catch{}}},{signal});
   if(entry.departed.length)void commitIsland(island,[]).catch(e=>console.warn('来访清理稍后保存',e.message));void flushResidence();
   const enterOverview=()=>{
@@ -523,8 +526,8 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   if(migration.changed&&island.map!==legacyMap)void commitIsland(migration.state,[],{landClear:true}).then(()=>{if(!signal.aborted)announce(stage,'已自动升级 '+migration.upgraded+' 栋旧住宅及官方图纸'+(migration.skipped?'，'+migration.skipped+' 栋因选址冲突暂保留原样':''))}).catch(error=>{if(!signal.aborted)announce(stage,'住宅升级失败：'+error.message)});
   else if(migration.skipped&&island.map!==legacyMap)announce(stage,migration.skipped+' 栋旧住宅因选址冲突暂保留原样');
  }catch(error){
-  markHome('app-error');showStatus(error.message);
-  console.error(error);
+  markHome('app-error');world?.dispose();showStatus(error.message);
+  throw error;
  }
 }
 

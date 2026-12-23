@@ -80,9 +80,12 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   if(disposed)return;
   disposed=true;
   parentSignal.removeEventListener('abort',dispose);
+  markHome('scene-dispose-begin',{geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures});
+  try{options.beforeDispose?.()}catch{markHome('scene-pose-save-error')}
   lifetime.abort();
-  releaseSceneResources(resources,renderer,{stop,observer});
+  const failures=releaseSceneResources(resources,renderer,{stop,observer});
   canvas.width=canvas.height=1;
+  markHome('scene-dispose-done',{failures:failures.length,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures});
  }
  parentSignal.addEventListener('abort',dispose,{once:true});
  try{
@@ -467,7 +470,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    endRehearsal(){endTrial();if(photo)applyQuality(quality)},
    readyFrame(){if(disposed)return false;initialReady=true;if(lost)return false;const p=character.snapshot();if(viewMode!=='overview'&&p.ready){walk.setMode(viewMode,{...p.at,yaw:Math.PI-p.yaw});camera.update(1)}else camera.update(1);initialReady=true;dirty=true;lastPlants=undefined;render(performance.now());resume();return true},
    standingPose(key){const a=actorFor(key),s=a?.snapshot();if(!s?.ready)return null;return safeActorPose(world,[{...s.at,yaw:s.yaw},spawnPoint],a.dimensions())},
-   world,pick,ground,setQuality,setPowerSaving(value){if(powerSaving!==!!value)setQuality(quality,value)},prepareScenario,sampleContext,watersideStats:()=>shores?.stats()??{},
+   dispose,world,pick,ground,setQuality,setPowerSaving(value){if(powerSaving!==!!value)setQuality(quality,value)},prepareScenario,sampleContext,watersideStats:()=>shores?.stats()??{},
    qualityState:()=>({quality,autoIndex,renderScale,adaptation:{...adaptation}}),
    restoreQualityState(saved){if(!saved)return;({quality,autoIndex,renderScale,adaptation}=saved);adaptation={...adaptation,last:performance.now()};applyQuality(quality)},
    startPerformanceSample(){if(sample)return false;if(profiler)profiler.dispose();profiler=createRenderProfiler(renderer,true);const start=sampleContext();sample={start,at:performance.now(),camera:0,avatar:0,rotation:0,lastRotation:camera.camera.quaternion.clone(),last:camera.placement(),avatarLast:character.snapshot().at};profiler.reset();return true},
