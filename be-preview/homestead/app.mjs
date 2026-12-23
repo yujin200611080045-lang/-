@@ -16,7 +16,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=5';
-import {mountIsland} from './scene.mjs?v=122';
+import {mountIsland} from './scene.mjs?v=123';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
 import {attachOutdoor} from './outdoor-ui.mjs?v=15';
@@ -34,7 +34,7 @@ import {attachBuildingInteractions} from './build-interactions.mjs?v=14';
 // The island releases parsed geometry on exit; the separate device vault is optional.
 let sessionMochiFile=null;
 
-export async function startHomestead(stage,{home,save,signal,restart=()=>location.reload(),identity=null,entryPoint=null,returnToAtlas=()=>{},diagnosticMode=''}){
+export async function startHomestead(stage,{home,save,signal,restart=()=>location.reload(),identity=null,entryPoint=null,returnToAtlas=()=>{},diagnosticMode='',recoveryMode=false}){
  if(signal.aborted)return;
  const avatarTest=avatarDiagnostic(diagnosticMode);
  const diagnostic=Boolean(diagnosticMode),journal=diagnostic?{getItem:key=>localStorage.getItem(key),setItem:()=>{}}:localStorage;
@@ -395,7 +395,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  let beforeSceneDispose=()=>{};
  try{
   markHome('mount-scene',{buildings:island.buildings.length,blueprints:island.blueprints.length,furniture:island.furniture.items.length});
-  world=mountIsland(stage,island,signal,showStatus,{playerControl:true,deferFirstFrame:true,diagnosticMode,beforeDispose:()=>beforeSceneDispose(),onManualMove:()=>party?.interrupt()});
+  world=mountIsland(stage,island,signal,showStatus,{playerControl:true,deferFirstFrame:true,diagnosticMode,recoveryMode,beforeDispose:()=>beforeSceneDispose(),onManualMove:()=>party?.interrupt()});
   markHome('mount-scene-done');
   if(identity&&diagnosticMode!=='no-life'&&!avatarTest.single)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>localSelected,asset:()=>sessionMochiFile,mode:()=> 'mochi',signal,offer:(...args)=>hud?.offer(...args),
    freePhoto:()=>stage.classList.contains('bePhotoTravel'),onExpired:expireVisits,canRun:()=>!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!document.getElementById('beWardrobeOverlay')&&(!stage.classList.contains('beIslandPhotoMode')||stage.classList.contains('bePhotoTravel'))});
@@ -520,7 +520,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   markHome('restore-avatar');if(diagnosticMode!=='no-avatar')await restoreDeviceAvatar();markHome('restore-avatar-done');if(signal.aborted)return;
   // Restore camera only after the real body dimensions and saved floor are resolved.
   if(localSelected){const deadline=performance.now()+8000;while(!signal.aborted&&!world.characterSnapshot().ready&&!world.characterSnapshot().error&&performance.now()<deadline)await new Promise(r=>setTimeout(r,80))}
-  if(signal.aborted)return;markHome('third-person');chooseView(diagnosticMode==='no-avatar'?'overview':'third');markHome('first-frame-start');world.readyFrame();markHome('first-frame-return');canvas.style.visibility='visible';showStatus('');if(entryPoint){if(world.travelPoint(entryPoint))persistPose(true);else announce(stage,'目的地附近没有安全落点，已进入上次位置。')}void party?.sync();
+  if(signal.aborted)return;markHome('third-person');chooseView(diagnosticMode==='no-avatar'?'overview':'third');markHome('first-frame-start');world.readyFrame();markHome('first-frame-return');canvas.style.visibility='visible';showStatus('');if(recoveryMode)announce(stage,'上次家园异常中断，本次以低负载模式运行；存档及画质设置不变。');if(entryPoint){if(world.travelPoint(entryPoint))persistPose(true);else announce(stage,'目的地附近没有安全落点，已进入上次位置。')}void party?.sync();
   if(migrationResult.migrated)announce(stage,'新版原创岛已启用；旧岛完整备份可在设置 → 岛屿与存档恢复');
   markHome('preset-check');const migration=upgradeOfficialPresets(island,world.world);markHome('preset-check-done',{changed:!!migration.changed});
   if(migration.changed&&island.map!==legacyMap)void commitIsland(migration.state,[],{landClear:true}).then(()=>{if(!signal.aborted)announce(stage,'已自动升级 '+migration.upgraded+' 栋旧住宅及官方图纸'+(migration.skipped?'，'+migration.skipped+' 栋因选址冲突暂保留原样':''))}).catch(error=>{if(!signal.aborted)announce(stage,'住宅升级失败：'+error.message)});

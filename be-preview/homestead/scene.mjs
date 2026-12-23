@@ -1,3 +1,4 @@
+import {recoveryProfile} from './home-recovery.mjs';
 import {gradingSites,gradeElevation} from './basement-grading.mjs';
 import {excavationCells,excavationAt} from './basement-excavation.mjs';
 import {cutTerrainGeometry} from './basement-terrain-mesh.mjs';
@@ -59,7 +60,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
  const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
  let renderer;
  try{
-  markHome('webgl-create');renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance',alpha:false});
+  markHome('webgl-create',{recovery:!!options.recoveryMode});renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,powerPreference:options.recoveryMode?'low-power':'high-performance',alpha:false});
  }catch{
   throw new Error('无法启用实时 3D，请确认浏览器支持 WebGL 后再试。');
  }
@@ -295,7 +296,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   }
   function applyQuality(next){
    const quality=next;
-   const normal=qualityProfiles[quality==='auto'?autoTiers[autoIndex]:quality];profile=powerProfile(normal,{mobile,saving:powerSaving,fixedPhoto:fixedPhoto(),pressure:photoPressure});
+   const normal=qualityProfiles[quality==='auto'?autoTiers[autoIndex]:quality];profile=recoveryProfile(powerProfile(normal,{mobile,saving:powerSaving,fixedPhoto:fixedPhoto(),pressure:photoPressure}),!!options.recoveryMode&&!fixedPhoto());
    environment.setProfile(profile,renderer);
    lastPlants=undefined;
    resize();
@@ -307,7 +308,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    const cpuStart=profiler?performance.now():0;
 
    diagnosticCheckpoint=false; // sampled frame checkpoints are sufficient; avoid per-step storage churn
-   const flags=options.diagnosticMode==='no-wildlife'?{...profiler?.flags,skipWildlife:true,hideWildlife:true}:profiler?.flags??{};
+   const flags=options.recoveryMode||options.diagnosticMode==='no-wildlife'?{...profiler?.flags,skipWildlife:true,hideWildlife:true}:profiler?.flags??{};
    const elapsed=last?Math.max(0,(now-last)/1000):0;
    const dt=Math.min(.25,elapsed);
    last=now;
