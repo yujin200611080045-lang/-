@@ -41,9 +41,9 @@ export function installPreparedResources(baseFile){
   const oldHeart=preparedHeartIds(),hasHeart=oldHeart&&await Promise.all(['left','right'].flatMap(s=>['irisFile','highlightFile'].map(k=>hasFaceTexture(oldHeart[s][k]).catch(()=>false)))).then(v=>v.every(Boolean));
   const [pig,sailor]=await Promise.all([hasPig().catch(()=>false),hasSailor().catch(()=>false)]);
   const work=[];
-  if(!hasHeart)work.push((async()=>{const files=await fetchPrepared(baseFile,'heart'),ids={left:{},right:{}};for(const s of ['left','right'])for(const k of ['irisFile','highlightFile'])ids[s][k]=await rememberFaceTexture(files[s+'-'+k]);localStorage.setItem(heartKey,JSON.stringify(ids))})());
-  if(!pig||!sailor)work.push((async()=>{const files=await fetchPrepared(baseFile,'outfits');if(!pig)await rememberPig(files.pig);if(!sailor)await rememberSailor(files.sailor)})());
-  const results=await Promise.allSettled(work);for(const r of results)if(r.status==='rejected')console.warn('自动准备资源:',r.reason?.message);return results.every(r=>r.status==='fulfilled');
+  if(!hasHeart)work.push(async()=>{const files=await fetchPrepared(baseFile,'heart'),ids={left:{},right:{}};for(const s of ['left','right'])for(const k of ['irisFile','highlightFile'])ids[s][k]=await rememberFaceTexture(files[s+'-'+k]);localStorage.setItem(heartKey,JSON.stringify(ids))});
+  if(!pig||!sailor)work.push(async()=>{const files=await fetchPrepared(baseFile,'outfits');if(!pig)await rememberPig(files.pig);if(!sailor)await rememberSailor(files.sailor)});
+  let ok=true;for(const job of work){try{await job()}catch(e){ok=false;console.warn('自动准备资源:',e?.message)}}return ok;
   })();const result=await installPending;if(!result)installPending=null;return result;
  })().catch(e=>{console.warn('自动准备资源:',e.message);return false});
  pendingByFile.set(baseFile,pending);pending.then(ok=>{if(!ok&&pendingByFile.get(baseFile)===pending)pendingByFile.delete(baseFile)});
