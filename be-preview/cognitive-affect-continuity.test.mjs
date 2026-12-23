@@ -51,3 +51,23 @@ test('reply and reflection evaluate the role own purpose without equating reassu
  assert.match(prompt,/不要默认放弃自己的需要/);
  assert.match(prompt,/只有心里想过、没有实施则不填/);
 });
+
+test('cognitive activation defaults on only for unconfigured scopes and respects explicit off',()=>{
+ const a={roleId:'r',maskId:'m',branchId:'a'},b={roleId:'r',maskId:'other',branchId:'b'};
+ assert.equal(core.view(null,a).enabled,true);
+ const hub=core.enable(null,a,false);
+ assert.equal(core.view(hub,a).enabled,false);
+ assert.equal(core.view(hub,b).enabled,true);
+ assert.equal(core.prepare(hub,a,'你好','2026-12-19T08:00:00Z'),null);
+});
+test('voice card metrics are committed turn-local data, not current state or fabricated values',()=>{
+ const scope={roleId:'r',maskId:'m',branchId:'b'},time='2026-12-19T08:00:00Z';
+ const input=(id,index)=>({id:'event-'+id,source:'chat',time,chatIndex:index,replyId:id,messageIds:[id],observed:[{actor:'role',text:'嗯',messageId:id}],audit:{parse:'ok'}});
+ let hub=core.commit(null,scope,input('a',0),{emotion_delta:[{label:'失落',delta:20,reason:'期待落空'}],event_update:{importance:40,closed:true}});
+ const first=core.turnMetrics(hub,scope,'a');assert.equal(first.status,'applied');assert.equal(first.metrics.emotion[0].label,'失落');assert.ok(Number.isFinite(first.metrics.emotion[0].value));
+ hub=core.commit(hub,scope,input('b',1),{emotion_delta:[{label:'失落',delta:-10,reason:'心情缓和'}],event_update:{importance:30,closed:true}});
+ assert.deepEqual(core.turnMetrics(hub,scope,'a'),first);assert.notEqual(core.turnMetrics(hub,scope,'b').metrics.emotion[0].value,first.metrics.emotion[0].value);
+ assert.equal(core.turnMetrics(hub,{...scope,maskId:'other'},'a').status,'missing');
+ hub=core.commit(hub,scope,{...input('c',2),audit:{parse:'missing',error:'未返回认知'}},null);
+ assert.equal(core.turnMetrics(hub,scope,'c').status,'failed');assert.equal(core.turnMetrics(hub,scope,'c').metrics,undefined);
+});
