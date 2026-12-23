@@ -15,7 +15,7 @@ import {localPoint as screenPoint} from './island-orientation.mjs?v=3';
 import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=4';
-import {safeActorPose,readActorPose,cameraArm,peerBlocksStep} from './avatar-navigation.mjs?v=4';
+import {safeActorPose,readActorPose,cameraArm,peerBlocksStep} from './avatar-navigation.mjs?v=5';
 import {createCharacter3D} from './character-3d.mjs?v=131';
 import {createPairAnimator} from './pair-animation.mjs?v=15';
 import {applyPairPose,patReaction} from './pair-pose.mjs?v=14';
@@ -27,7 +27,7 @@ import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=14';
 import {createEnvironment} from './environment.mjs?v=14';
 import {terrainGeometry,pondDistance,channelAt,overviewSpan} from './terrain.mjs?v=11';
-import {walkingContact} from './walk-contact.mjs?v=5';
+import {walkingContact} from './walk-contact.mjs?v=6';
 import {resourceSummary} from './diagnostic-suite.mjs?v=1';
 import {createNatureVegetation} from './nature.mjs?v=9';
 import {createVegetation} from './vegetation.mjs?v=19';
@@ -39,10 +39,10 @@ import {createWorld} from './world.mjs?v=16';
 import {qualityProfiles} from './state.mjs?v=36';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=26';
-import {coveredPlants} from './build-site.mjs?v=10';
-import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=12';
-import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=8';
+import {createSiteBuildings} from './build-geometry.mjs?v=27';
+import {coveredPlants} from './build-site.mjs?v=13';
+import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=20';
+import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=20';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
 import {createFurnitureView} from './furniture-view.mjs?v=22';
@@ -50,7 +50,7 @@ import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './fu
 import {createAnimals} from './animals-view.mjs?v=7';
 import {createOutdoorView} from './outdoor-view.mjs?v=11';
 import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=10';
-import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=12';
+import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=20';
 
 export function mountIsland(stage,state,parentSignal,onStatus,options={}){
  if(parentSignal.aborted)throw new DOMException('Island startup aborted','AbortError');

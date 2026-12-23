@@ -1,7 +1,7 @@
 import {localPoint} from './island-orientation.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
-import {createBuildAssets,createHouse} from './build-geometry.mjs?v=26';
-import {describePlan} from './build-plan.mjs?v=8';
+import {createBuildAssets,createHouse} from './build-geometry.mjs?v=27';
+import {describePlan} from './build-plan.mjs?v=20';
 
 function createPreviewRenderer(canvas,preserveDrawingBuffer=false){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer});

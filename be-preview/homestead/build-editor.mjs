@@ -2,9 +2,9 @@ import {levelDisplayName} from './basement-contract.mjs';
 import {axisAt,axisIndex,bay,pointAt,rectAt,edgeAt,cleanMetric} from './build-metric.mjs?v=1';
 import {localPoint} from './island-orientation.mjs?v=3';
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=4';
-import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit,openingDimensions} from './build-plan.mjs?v=11';
+import {cellSize,cellKey,cellPoint,edgePoint,describePlan,editorLevelLimit,gridLimit,openingDimensions} from './build-plan.mjs?v=20';
 import {changeGrid,insertLevel,nearestEdge,rectangle,strokeWalls,wallRun} from './build-edit-model.mjs?v=10';
-import {mountBuildingPreview} from './build-preview.mjs?v=20';
+import {mountBuildingPreview} from './build-preview.mjs?v=21';
 import {areaText,floorArea,roomAreas,wallMeasure,metricFloorArea,metricAreaText} from './build-measure.mjs?v=6';
 
 import {snapVertex,outlineCells,applyOutline,partitionRoom,layoutWarnings} from './build-outline.mjs?v=4';

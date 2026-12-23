@@ -1,16 +1,15 @@
-import {mountVillaB1Preview} from './villa-b1-design.mjs?v=1';
 import {isCanopyVilla,villaCourtyardCost,planVillaCourtyard} from './villa-courtyard.mjs?v=2';
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=4';
 import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalog.mjs?v=1';
 import {items,planConstructionMaterials} from './harvest.mjs?v=13';
-import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=8';
-import {openBuildingEditor} from './build-editor.mjs?v=28';
-import {copyBuildingPreset,listBuildingPresets,listPreviewPresets} from './build-presets.mjs?v=10';
-import {renderBuildingThumbnails} from './build-preview.mjs?v=20';
+import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=20';
+import {openBuildingEditor} from './build-editor.mjs?v=29';
+import {copyBuildingPreset,listBuildingPresets,listPreviewPresets} from './build-presets.mjs?v=11';
+import {renderBuildingThumbnails} from './build-preview.mjs?v=21';
 import {areaText,floorArea,metricFloorArea,metricAreaText} from './build-measure.mjs?v=6';
 
-import {placementReport,planConstruction,renovationError} from './build-site.mjs?v=11';
-import {houseCenter} from './build-space.mjs?v=12';
+import {placementReport,planConstruction,renovationError} from './build-site.mjs?v=13';
+import {houseCenter} from './build-space.mjs?v=20';
 import {normalizeAngle,poseAngle,rotateXZ} from './build-transform.mjs?v=1';
 
 const radians=Math.PI/180;
@@ -225,7 +224,6 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   materials.append(materialList(preset.cost));
   root.querySelector('.beBuildFooter').before(materials);
   if(preset.plan.basement)materials.before(line('地下住宅试用施工 · 仅支持官方图纸，自动局部平整地基。','small'));
-  if(preset.id==='modern-canopy-villa'){const preview=document.createElement('div');mountVillaB1Preview(preview);materials.before(preview)}
  }
  function move(building){place(building.plan,building,board,true)}
  function place(plan,existing,back=()=>edit(plan,existing),moving=false){
