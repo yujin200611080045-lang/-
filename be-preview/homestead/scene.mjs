@@ -364,7 +364,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     // GPU timer encloses rendering only, not diagnostic storage or resource traversal.
     profiler?.beginGPU();
     try{measure("renderSubmit",()=>renderer.render(scene,camera.camera))}finally{profiler?.endGPU()}
-    if(traceSample){traceLast=now;markHome('frame-done',{frame:traceFrame,ms:performance.now()-traceStart,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,programs:renderer.info.programs?.length??0,vegetationTriangles:plants.renderStats?.().triangles??0,compactOverview:plants.renderStats?.().compactOverview??false,overviewTrees:plants.renderStats?.().overviewTreeCount??0})}
+    if(traceSample){traceLast=now;const vegetation=plants.renderStats?.();markHome('frame-done',{frame:traceFrame,ms:performance.now()-traceStart,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,programs:renderer.info.programs?.length??0,vegetationTriangles:vegetation?.triangles??0,compactOverview:vegetation?.compactOverview??false,overviewTrees:vegetation?.overviewTreeCount??0})}
     if(traceSample&&now-traceResourcesAt>=(options.diagnosticMode?.startsWith('avatar-')?3000:10000)){traceResourcesAt=now;try{measure('resourceAudit',()=>markHome('resource-estimate',traceResourceBytes()))}catch{markHome('resource-estimate-error')}}
     traceFrame++;
     profiler?.record("cpuFrame",performance.now()-cpuStart);
