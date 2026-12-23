@@ -13,10 +13,10 @@ export function excavationIndex(cells,size=8){
 }
 // Keep original indexed vertices; append only vertices for clipped faces.
 // Source attributes and indices are never mutated.
-export function cutTerrainGeometry(THREE,source,buildings){
+export function cutTerrainGeometry(THREE,source,buildings,terrain){
  const cuts=excavationCells(buildings);if(!cuts.length)return source;
  const query=excavationIndex(cuts),attrs=Object.entries(source.attributes),pos=source.attributes.position,extra=attrs.filter(([k])=>k!=='position'),sites=gradingSites(buildings);
- const graded=new Float32Array(pos.array);for(let i=0;i<pos.count;i++)graded[i*3+1]=gradeElevation(sites,pos.getX(i),pos.getZ(i),pos.getY(i));
+ const graded=new Float32Array(pos.array);for(let i=0;i<pos.count;i++)graded[i*3+1]=gradeElevation(sites,pos.getX(i),pos.getZ(i),pos.getY(i),terrain);
  const additions=Object.fromEntries(attrs.map(([k])=>[k,[]])),indices=[];
  const read=i=>[pos.getX(i),pos.getZ(i),graded[i*3+1],...extra.flatMap(([,a])=>Array.from(a.array.subarray(i*a.itemSize,(i+1)*a.itemSize)))];
  const append=p=>{const id=pos.count+additions.position.length/3;additions.position.push(p[0],p[2],p[1]);let n=3;for(const [k,a] of extra){additions[k].push(...p.slice(n,n+a.itemSize));n+=a.itemSize}return id};

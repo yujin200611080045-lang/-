@@ -1,3 +1,4 @@
+import {gradeApron} from './basement-grading.mjs';
 import {basementConstructionError} from './basement-contract.mjs?v=1';
 import {constructionCost,describePlan,makeId} from './build-plan.mjs?v=8';
 import {planSiteClear,spendMaterials} from './harvest.mjs?v=12';
@@ -53,7 +54,7 @@ export function placementReport(world,description,pose,buildings,ignoreId,{engin
    inspect(sample,x,z);
   }
  }
- const y=Number.isFinite(high)?high+(stilts?.46:.14):0;
+ const y=Number.isFinite(high)?(description.grade===1?(high+low)/2+.14:high+(stilts?.46:.14)):0;
  const expanded=localVolumes(description,{...pose,y},world.terrain);
  const cells=siteVolumes(description,{...pose,y},expanded);
  for(const box of expanded.filter(box=>!stilts&&box.bottom===-Infinity&&box.top===.01)){
@@ -69,12 +70,16 @@ export function placementReport(world,description,pose,buildings,ignoreId,{engin
  if(description.grade===1){
   if(pose.foundation==='stilts')errors.push('地下建筑必须使用实体地基');
   if(water)errors.push('地下建筑不可接触湖泊、河道或潮湿岸线');
-  if(high-low>.65)errors.push('下沉庭院需要平整场地，高差不得超过0.65米');
+  if(high-low>6)errors.push('下沉庭院局部平整高差不得超过6米');
+  if(Math.max(Math.abs(high-y),Math.abs(low-y))>3.25)errors.push('地下建筑局部填挖深度超过3.25米');
+  const occupied=local.filter(b=>b.bottom===-Infinity);const x0=Math.min(...occupied.map(b=>b.x-b.hw)),x1=Math.max(...occupied.map(b=>b.x+b.hw)),z0=Math.min(...occupied.map(b=>b.z-b.hd)),z1=Math.max(...occupied.map(b=>b.z+b.hd));
+  const [gx,gz]=worldPoint(pose,(x0+x1)/2,(z0+z1)/2);const apron={x:gx,z:gz,angle:poseAngle(pose),hw:(x1-x0)/2+gradeApron,hd:(z1-z0)/2+gradeApron,bottom:-Infinity,top:Infinity};
+  if(buildings.some(b=>b.id!==ignoreId&&savedVolumes(b,world).some(box=>intersectVolumes(apron,box)))||world.outdoorObstacles?.([apron]))errors.push('局部平整范围与已有建筑或设施重叠');
   if(y+description.levels[0].y<.35)errors.push('地下楼板过低，请选择海拔更高的干地');
  }
  if(water&&!stilts&&description.grade!==1)errors.push('占地接触水域，可选择架空支撑地基');
  if(stilts&&invalidWater)errors.push('架空住宅仅可伸入浅湖或近岸浅水，不得阻塞河道或进入深水');
- if(high-low>(stilts?5.5:3.5))errors.push(stilts?'架空支撑高差超过 5.5 米':'地面高差超过 3.5 米，请平整地形或使用架空支撑');
+ if(description.grade!==1&&high-low>(stilts?5.5:3.5))errors.push(stilts?'架空支撑高差超过 5.5 米':'地面高差超过 3.5 米，请平整地形或使用架空支撑');
  if(stilts){
   const first=description.levels[description.grade??0],doors=first?entryStepsOf(first.level,first.walls,description.metric):[];
   if(!doors.length||doors.some(({center:[cx,cz],outward:[dx,dz]})=>!entryProfile(world.terrain,{...pose,y},cx,cz,dx,dz).valid))errors.push('架空住宅所有外门须有可通行的干地楼梯落点');

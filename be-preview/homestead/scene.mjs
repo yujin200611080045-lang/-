@@ -127,11 +127,11 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   }
   const baseDisplayGeometry=displayGeometry;
   let excavation=excavationCells(state.buildings),grading=gradingSites(state.buildings);
-  world.gradedElevation=(x,z,natural)=>gradeElevation(grading,x,z,natural);
+  world.gradedElevation=(x,z,natural)=>gradeElevation(grading,x,z,natural,world.terrain);
   const excavationSignature=cells=>JSON.stringify(cells.map(c=>[c.buildingId,c.pose.x,c.pose.z,c.pose.y,poseAngle(c.pose),c.key,c.x0,c.x1,c.z0,c.z1,c.bottom]));
   let cutSignature=excavationSignature(excavation);
   world.excavationAt=(x,z)=>excavation.length?excavationAt(excavation,x,z):null;
-  let cutGeometry=cutTerrainGeometry(THREE,mesh,state.buildings);
+  let cutGeometry=cutTerrainGeometry(THREE,mesh,state.buildings,world.terrain);
   land.geometry=cutGeometry;
   displayGeometry=cutGeometry===mesh?baseDisplayGeometry:cutGeometry;
   const landDisplay=world.terrain.experimental?new THREE.Mesh(displayGeometry,landMaterial):land;landDisplay.receiveShadow=true;
@@ -148,7 +148,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   function refreshExcavation(houses){
    const nextCells=excavationCells(houses),signature=excavationSignature(nextCells);
    if(signature===cutSignature)return;
-   const next=cutTerrainGeometry(THREE,mesh,houses);
+   const next=cutTerrainGeometry(THREE,mesh,houses,world.terrain);
    excavation=nextCells;grading=gradingSites(houses);cutSignature=signature;
    if(next===mesh&&cutGeometry===mesh)return;
    const previous=cutGeometry,oldChunks=landChunks;
