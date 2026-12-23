@@ -9,6 +9,9 @@ export function installPageTrace(win=window,doc=document){
  const trace=createPageTrace({getItem:k=>win.localStorage.getItem(k),setItem:(k,v)=>win.localStorage.setItem(k,v)});
  const nav=win.performance?.getEntriesByType?.('navigation')?.[0];
  trace.mark('boot',nav?.type||'unknown');
+ const release=String(doc.title??'').match(/V(\d+\.\d+\.\d+\.\d+)$/)?.[1]??'unknown';
+ let requested='none';try{const v=new URL(win.location.href).searchParams.get('v');if(v&&/^\d{1,12}$/.test(v))requested=v}catch{}
+ trace.mark('boot-version',release+' requested:'+requested);
  win.addEventListener('pagehide',e=>trace.mark('pagehide',e.persisted?'persisted':'not-persisted'));
  win.addEventListener('pageshow',e=>trace.mark('pageshow',e.persisted?'persisted':'not-persisted'));
  doc.addEventListener('visibilitychange',()=>trace.mark('visibility',doc.hidden?'hidden':'visible'));

@@ -1,4 +1,4 @@
-import {installPageTrace} from './phone-page-lifecycle.mjs?v=1';
+import {installPageTrace} from './phone-page-lifecycle.mjs?v=2';
 import * as promptRegistry from './phone-prompt-registry.mjs?v=1';
 import * as roleSchedule from './role-schedule.mjs?v=2';
 import * as archiveVoice from './cognitive-archive-voice.mjs?v=1';

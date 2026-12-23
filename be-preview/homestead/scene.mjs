@@ -278,7 +278,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    let avatarCanvasBytes=0;const avatarSources=new Set();for(const item of avatarTextures.values()){const part=item.parts.size===1?[...item.parts][0]:'shared';const key='avatar_'+part+'_textureMiB';usage[key]=(usage[key]??0)+item.bytes/1048576;if(item.canvas)avatarCanvasBytes+=item.bytes;if(item.source)avatarSources.add(item.source)}
    return {...usage,actorCount,avatarCanvasTextureMiB:avatarCanvasBytes/1048576,avatarTextureObjects:avatarTextures.size,avatarTextureSources:avatarSources.size,sceneTextures:textures.size,sceneMaterials:materials.size,geometryMiB:geometryBytes/1048576,estimatedTextureMiB:textureBytes/1048576,potentialMorphTextureMiB:morphBytes/1048576,potentialMorphStagingMiB:morphBytes/1048576,morphGeometries,unknownTextures,maxTextureSide};
   }
-  loop=createFrameLoop(render,()=>dirty||active?profile.activeFps:profile.idleFps);
+  loop=createFrameLoop(render,()=>{const fps=dirty||active?profile.activeFps:profile.idleFps;return mobile&&camera!==walk&&!fixedPhoto()&&!sample?Math.min(fps,dirty||active?24:12):fps});
   function resize(){
    if(disposed||lost)return;
    const width=canvas.clientWidth,height=canvas.clientHeight;
@@ -357,7 +357,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     profiler?.record("cpuUpdate",performance.now()-cpuStart);
     const traceSample=traceFrame<3||now-traceLast>=(options.diagnosticMode?1000:3000);
     const traceStart=traceSample?performance.now():0;
-    if(traceSample)measure('traceStorage',()=>markHome('frame-submit',{frame:traceFrame,width:canvas.width,height:canvas.height}));
+    if(traceSample)measure('traceStorage',()=>markHome('frame-submit',{frame:traceFrame,width:canvas.width,height:canvas.height,viewMode,overview:camera!==walk}));
     const shadowRefresh=renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate;
     profiler?.record("shadowRefresh",Number(shadowRefresh));
     // GPU timer encloses rendering only, not diagnostic storage or resource traversal.
