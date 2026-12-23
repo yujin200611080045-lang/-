@@ -81,13 +81,13 @@ flowchart TD
 24. [ ] structured author output compiles to valid offline HTML while free HTML remains supported
 25. [ ] deep archive enforces distinct lengthy records, all address axes and multipart conclusion evidence
 26. [ ] major built-in page surfaces and the old paper reader use neutral palette variables
-27. [ ] desktop integration activates real app and clears polling when navigating away
-28. [ ] client loads real profiles, routes friendship request with explicit identity, and reports absent backend
-29. [ ] home lobby makes explicit authenticated invitations and does not pretend 3D visits are ready
+27. [x] desktop integration activates real app and clears polling when navigating away
+28. [x] client loads real profiles, routes friendship request with explicit identity, and reports absent backend
+29. [x] home lobby makes explicit authenticated invitations and does not pretend 3D visits are ready
 30. [ ] be-preview/phone-offline-bridge.test.mjs
 31. [x] literary titles are required every generation without changing the strict format, body length or state protocol
 32. [ ] be-preview/phone-offline.test.mjs
-33. [ ] production opens real todo list, updates before clock early return and immediately after successful save
+33. [x] production opens real todo list, updates before clock early return and immediately after successful save
 34. [x] local saves remain immediate; repeated snapshots coalesce and identical saved data does not upload twice
 35. [x] automatic reflection timer cancels on background and resumes without replaying missed ticks
 36. [x] scoped normal chat defers only its usage log snapshots
@@ -129,3 +129,6 @@ flowchart TD
 
 - 第八批及635发布 CI 51126181164 / 51126395850：698/711通过，13失败，无新增失败；项目15–20恢复，家园专项通过。
 - 第九批：联机测试使用现行UID授权、发现及收件箱接口，模拟DOM样式和监听器生命周期并验证卸载清理；待办测试适配个人日程入口与用户保存接口，保留保存失败不刷新断言。待CI验证，未修改生产逻辑。
+
+- 第九批 CI 51204920621：702/711通过，9失败，项目27–29、33恢复，无新增失败。
+- 第十批：启动清理测试验证正式版本禁用开发者模式及隐藏研究入口；造物测试验证游戏APP内部入口和旧桌面布局迁移；档案引擎测试验证明确选择与自由创作的区别，短正文负例改用末章并保留被引用证据，避免先触发无关证据错误。待CI，未修改生产逻辑。

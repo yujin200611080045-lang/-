@@ -36,11 +36,11 @@ test('reject malformed archives, duplicated identities and cyclic references',as
 test('production boot never invokes personal cleanup; historical research requires opt-in',()=>{
  const boot=readFileSync(new URL('./phone-boot.mjs',import.meta.url),'utf8');
  const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
- assert.doesNotMatch(boot,/await cleanupPersonalMasks\(/);
- assert.match(html,/function beDeveloperMode\(\)\{return db\.developerMode===true\}/);
- assert.match(html,/if\(key==='research'&&!beDeveloperMode\(\)\)return ''/);
+ assert.doesNotMatch(boot,/\bcleanupPersonalMasks\s*\(/);
+ assert.match(html,/function beDeveloperMode\(\)\{return false\}/);
+ assert.match(html,/if\(key==='research'\)return ''/);
  assert.match(html,/if\(!manual\|\|!beDeveloperMode\(\)\)return/);
- assert.match(boot,/await restoreArchives\(data.archives,auxName\);\s*await enqueue\(current=>\(\{\.\.\.current,raw,dirty:true\}\),\{backup:true\}\)/);
+ assert.match(boot,/const counts=await restoreArchives\(data.archives,auxName\);\s*await enqueue\(current=>\(\{\.\.\.current,raw,dirty:true\}\),\{backup:true\}\)/);
 });
 
 test('portable backup removes known secrets and credential fields from packed data and archives',async()=>{
