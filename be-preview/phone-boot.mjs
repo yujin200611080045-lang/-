@@ -1,3 +1,4 @@
+import {installPageTrace} from './phone-page-lifecycle.mjs?v=1';
 import * as promptRegistry from './phone-prompt-registry.mjs?v=1';
 import * as roleSchedule from './role-schedule.mjs?v=2';
 import * as archiveVoice from './cognitive-archive-voice.mjs?v=1';
@@ -84,6 +85,9 @@ function lazyApp(load,install){let job;return ()=>job??=(load().then(install).ca
 window.__beLoadReading=lazyApp(()=>import('./reading-app.mjs?v=3'),m=>window.__beCreateReadingApp=m.createReadingApp);
 window.__beLoadMusic=lazyApp(()=>import('./music-app.mjs?v=15'),m=>window.__beCreateMusicApp=m.createMusicApp);
 
+const pageTrace=installPageTrace();
+window.__bePageTrace=pageTrace;
+const reloadPage=reason=>{pageTrace.mark('reload-request',reason);location.reload()};
 const main=document.querySelector('main'),shell=document.getElementById('shell');
 main.hidden=true;
 shell.style.display='block';
@@ -117,7 +121,7 @@ try {
   journal=result.meta;
   return result.row;
  }
- conn.onversionchange=()=>{conn.close();location.reload()};
+ conn.onversionchange=()=>{conn.close();reloadPage('indexeddb-versionchange')};
  // Incremental appends are enabled only after a successful full snapshot in this session.
  let journalBase=null;
  const legacy=!localOnly&&user.owner?((await read('main'))?.raw||localStorage.getItem('be-lab-v050')):null;
@@ -156,6 +160,7 @@ try {
   if(upgradeInProgress&&!duringUpgrade)return;
   if(!manual&&syncTooLarge)return;
   if(syncJob)return syncJob;
+  if(!manual&&!duringUpgrade&&window.__beHomeSceneActive?.()){if(row.dirty)schedule(5000);return}
   if(bothEdited){if(manual)report('两台设备都有更新。请先选择保留哪份存档',true);return}
   if(busy()){
    if(!manual&&row.dirty&&!bothEdited)schedule(5000);
@@ -177,7 +182,7 @@ try {
      if(remote.revision>row.cloudRev){
       if(!manual){report('另一台设备有更新。重新打开或点「立即同步」即可读取');return}
       if(busy())throw Error('当前操作还没保存，请稍后再同步');
-      location.reload();
+      reloadPage('manual-remote-sync');
       return;
      }
     }
@@ -188,7 +193,7 @@ try {
      // Only a confirmed invalid session requires signing in again.
      try{await api('/session')}
      catch(err){
-      if(err.status===401&&!err.transient){await waitAll();setToken(null);location.reload();return}
+      if(err.status===401&&!err.transient){await waitAll();setToken(null);reloadPage('session-invalid-401');return}
       report(err.message);return
      }
     }
@@ -218,14 +223,14 @@ try {
    catch(err){alert('文件导出未完成，另一份存档已保留在本机备份中。'+err.message)}
   }
   if(choice==='1'){bothEdited=false;await sync(true)}
-  else location.reload();
+  else reloadPage('account-operation-1');
  }
  async function importOldPhone(){
   if(busy()||syncJob)throw Error('当前操作还没完成，请稍后再试');
   if(!confirm('把本机旧存档载入当前账号？当前设备的账号存档会保留一份本地备份。'))return;
   cloudCopy(legacy);
   await enqueue(current=>({...current,raw:legacy,dirty:true}),{backup:true});
-  location.reload();
+  reloadPage('account-operation-2');
  }
  async function backupOperation(work){
   if(busy()||syncJob)throw Error('当前操作或同步尚未结束，请稍后再试');
@@ -256,7 +261,7 @@ try {
    const counts=await restoreArchives(data.archives,auxName);
    await enqueue(current=>({...current,raw,dirty:true}),{backup:true});
    alert('恢复成功。原主存档已保留；独立档案新增 '+counts.added+' 条，已有 '+counts.retained+' 条保留。即将重新加载。');
-   location.reload();
+   reloadPage('account-operation-3');
   });
  }
  async function exportPreviousBackup(){
@@ -293,7 +298,7 @@ try {
    if(!root||!Array.isArray(root.presets)||!Array.isArray(root.cards))throw Error('旧存档格式不受支持');
    cloudCopy(raw);
    await enqueue(current=>({...current,raw,dirty:false}),{backup:true});
-   location.reload();
+   reloadPage('account-operation-4');
   }});
  }
  async function upgradeOwner(username,password,source,ticket=''){
@@ -346,7 +351,7 @@ try {
   // Leave the previous session and cloud copy intact as a recovery route.
   localStorage.setItem('be-phone-authorized-session-v1',result.token);
   localStorage.setItem('be-phone-account-mode-v1','authorized');
-  location.reload();
+  reloadPage('account-operation-5');
   }finally{upgradeInProgress=false}
  }
  async function signOut(){
@@ -356,7 +361,7 @@ try {
   await window.__beRoleMessages?.disablePush().catch(()=>{});
   try{await api('/logout',{method:'POST'})}
   catch(e){if(e.status!==401)throw e}
-  window.__beMusic?.dispose();setToken(null);location.reload();
+  window.__beMusic?.dispose();setToken(null);reloadPage('sign-out');
  }
  
  if(localOnly){if(preservedOwner&&!row.raw)report('新版账号已登录，此设备没有迁移主存档。可从旧账号导入；不要覆盖原设备存档。');else report('购买授权有效 · 私人存档仅保存在本机')}else{
@@ -376,7 +381,7 @@ try {
  }
  window.__beDesktop=desktop;
  window.__beMusicAccount={accountId:deviceIdentity,getToken:()=>localOnly?null:localStorage.getItem('be-phone-session-v1')};
- const revokeLocalSession=()=>{void waitAll().then(()=>{setToken(null);location.reload()})};
+ const revokeLocalSession=()=>{void waitAll().then(()=>{setToken(null);reloadPage('session-revoked')})};
  const socialNotices=localOnly?startSocialNotices({shell,api,onUnauthorized:revokeLocalSession}):null;
  window.__beSocialNoticeVisit=value=>socialNotices?.visit(value);
  window.__beSocialCognition=socialCognition;
@@ -434,13 +439,13 @@ try {
   }).catch(e=>{journalBase=null;throw e}).finally(()=>{dataPending--});
   dataTail=job.catch(()=>{});return job;
  };
- window.addEventListener('storage',event=>{if(['be-phone-session-v1','be-phone-authorized-session-v1','be-phone-account-mode-v1'].includes(event.key))location.reload()});
+ window.addEventListener('storage',event=>{if(['be-phone-session-v1','be-phone-authorized-session-v1','be-phone-account-mode-v1'].includes(event.key))reloadPage('account-storage-change')});
  // Returning from the iOS Files/share sheet may restore the page from
  // BFCache. Keep the live application, unless the account really changed.
  window.addEventListener('pageshow',event=>{
   if(!event.persisted)return;
   const key=localOnly?'be-phone-authorized-session-v1':'be-phone-session-v1';
-  if(localStorage.getItem(key)!==getToken()||localStorage.getItem('be-phone-account-mode-v1')!==mode)location.reload();
+  if(localStorage.getItem(key)!==getToken()||localStorage.getItem('be-phone-account-mode-v1')!==mode)reloadPage('bfcache-account-change');
   else foregroundSync();
  });
  window.addEventListener('online',()=>sync());
@@ -483,7 +488,7 @@ try {
  message.textContent=e.message||'暂时无法打开小手机';
  const retry=document.createElement('button');
  retry.textContent='重试';
- retry.onclick=()=>location.reload();
+ retry.onclick=()=>reloadPage('startup-retry');
  shell.append(message,retry);
 }
 
