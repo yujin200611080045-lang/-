@@ -1,3 +1,4 @@
+import * as stickerLibrary from './phone-sticker-library.mjs?v=1';
 import {installPageTrace} from './phone-page-lifecycle.mjs?v=2';
 import * as promptRegistry from './phone-prompt-registry.mjs?v=1';
 import * as roleSchedule from './role-schedule.mjs?v=2';
@@ -68,6 +69,7 @@ window.__beImageValid=createImageValidator();
 window.__bePatchChatRows=patchChatRows;
 window.__beCreateChatRowMemo=createChatRowMemo;
 window.__beChatImageSources=createChatImageSources();
+window.__beStickerLibrary=stickerLibrary;
 window.__beCoupleMeals=coupleMeals;
 window.__beCoupleSpace=coupleSpace;
 window.__beCouplePets={...couplePets,...petFrameFit,mountPets};
