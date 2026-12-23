@@ -240,7 +240,8 @@ export function createVegetation(world,time,dropsOnly=false,{mobile=false}={}){
  const foliage=organic(3,7),foliageFar=organic(1,7,true),stone=organic(2,3),shrub=organic(1,4);
  const compactRock=organic(0,3),compactLeaves=organic(0,4);
  const barkFar=new THREE.CylinderGeometry(.65,1,1,4,1);
- const overviewCrown=organic(0,7,true),overviewBark=new THREE.CylinderGeometry(.65,1,1,3,1,true);
+ const overviewCrown=organic(0,7);
+ const overviewTrees=[],overviewTreeGroup=freezeLocal(new THREE.Group());overviewTreeGroup.visible=false;overheadGroup.add(overviewTreeGroup);
  const cone=new THREE.CylinderGeometry(.62,1,1,7,1);
  const twig=new THREE.CylinderGeometry(.68,1,1,5,1);
  const cap=new THREE.SphereGeometry(1,8,5,0,Math.PI*2,0,Math.PI*.56);
@@ -297,6 +298,7 @@ export function createVegetation(world,time,dropsOnly=false,{mobile=false}={}){
     }
     const width=world.terrain.horizontal?landscapeCanopyWidth(variant):1;
     const crown=2.23*s*narrow*width;
+    if(mobile)overviewTrees.push({id:o.id,x:x+lean,y:y+height*.88,z:z+drift,sx:crown*1.38,sy:Math.max(2.1*s,height*.26),sz:crown*1.30,angle:a,color:palette[1]});
     stamp('crown',x+lean,y+height*.87,z+drift,crown,2.05*s,crown*.91,palette[1],a,.10);
     for(let i=0;i<4;i++){
      const b=a+i*2.29,rad=(1.2+.45*rand(i))*s*narrow*width;
@@ -428,6 +430,12 @@ export function createVegetation(world,time,dropsOnly=false,{mobile=false}={}){
  }
  for(const [key,items] of allBatches)scenery.push(instance(key,items,overheadGroup));
  allBatches.clear();
+ let overviewTreeMesh=null;
+ if(overviewTrees.length){
+  overviewTreeMesh=new THREE.InstancedMesh(overviewCrown,distantMaterial(leaves),overviewTrees.length);overviewTreeMesh.userData.ids=[];overviewTreeMesh.userData.seasonKey='crown';
+  for(const [i,o] of overviewTrees.entries()){dummy.position.set(o.x,o.y,o.z);dummy.rotation.set(0,o.angle,0);dummy.scale.set(o.sx,o.sy,o.sz);dummy.updateMatrix();overviewTreeMesh.setMatrixAt(i,dummy.matrix);overviewTreeMesh.setColorAt(i,color.set(o.color));register(o.id,overviewTreeMesh,i)}
+  overviewTreeMesh.computeBoundingSphere();overviewTreeGroup.add(freezeLocal(overviewTreeMesh));
+ }
  batches=dropBatches;
  for(const object of world.objects.values())if(object.parent)plant(object);
  for(const [key,items] of dropBatches){
@@ -477,6 +485,7 @@ export function createVegetation(world,time,dropsOnly=false,{mobile=false}={}){
   const visibleRange=expanded?view.range:walking?profile.far+12:Math.max(profile.far+12,camera.zoom*.76+18);
   compactOverview=overviewLOD({mobile,chunked,zoom:camera.zoom,previous:compactOverview});
   overheadGroup.visible=!chunked;
+  overviewTreeGroup.visible=compactOverview&&!diagnostic.hideFoliage;
   walkGroup.visible=chunked;
   if(chunked){
    if(!walkBuilt)buildWalk();
@@ -495,10 +504,10 @@ export function createVegetation(world,time,dropsOnly=false,{mobile=false}={}){
   }else{
    const overhead=camera.zoom>105||compactOverview;
    for(const {mesh,key,geometry,far,surface,farSurface} of scenery){
-    if(far)mesh.geometry=compactOverview&&key==='crown'?overviewCrown:compactOverview&&key==='branches'?overviewBark:camera.zoom<50&&profile.density>.5?geometry:far;
+    if(far)mesh.geometry=camera.zoom<50&&profile.density>.5?geometry:far;
     mesh.material=camera.zoom<50?surface:farSurface;
     mesh.castShadow=!!profile.shadow&&!overhead&&(key==='crown'||key==='branches');
-    mesh.visible=(!(key==='fern'||key==='mushroom'||key==='smallWood'||key==='bloom'||key==='ground'||key==='fruit')||!overhead)&&!(diagnostic.hideFoliage&&['crown','bush','fern','bloom'].includes(key));
+    mesh.visible=!(compactOverview&&['crown','branches','bush'].includes(key))&&(!(key==='fern'||key==='mushroom'||key==='smallWood'||key==='bloom'||key==='ground'||key==='fruit')||!overhead)&&!(diagnostic.hideFoliage&&['crown','bush','fern','bloom'].includes(key));
    }
   }
   if(grassOverview){
@@ -522,18 +531,18 @@ export function createVegetation(world,time,dropsOnly=false,{mobile=false}={}){
   if(disposed)return;disposed=true;
   // One shared geometry per variant, including the currently inactive grass tier.
   root.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()});
-  new Set([grassNear,grassFar,overviewCrown,overviewBark,...Object.values(meshByName).flatMap(([geo,,far])=>far?[geo,far]:[geo])]).forEach(geo=>geo.dispose());
+  new Set([grassNear,grassFar,overviewCrown,...Object.values(meshByName).flatMap(([geo,,far])=>far?[geo,far]:[geo])]).forEach(geo=>geo.dispose());
   new Set([grassMaterial,...Object.values(meshByName).map(([,surface])=>surface),...farMats.values()]).forEach(surface=>surface.dispose());
   overheadGroup.clear();walkGroup.clear();root.clear();root.removeFromParent();
   for(const index of [allBatches,regions,handles,dropBatches,poses,farMats])index.clear();
-  for(const list of [grassChunks,scenery,overviewGrass,dropMeshes])list.length=0;
-  grassOverview=null;
+  for(const list of [grassChunks,scenery,overviewGrass,overviewTrees,dropMeshes])list.length=0;
+  grassOverview=null;overviewTreeMesh=null;
  }
  function renderStats(){
   let batches=0,instances=0,triangles=0;const tiers={};
   root.traverseVisible(n=>{if(!n.isInstancedMesh||!n.count)return;batches++;instances+=n.count;triangles+=trianglesOf(n.geometry)*n.count;
-   const tier=n.geometry===overviewCrown||n.geometry===overviewBark?'overview':n.geometry===grassFar||Object.values(meshByName).some(([, ,far])=>far===n.geometry)?'far':'high';tiers[tier]=(tiers[tier]??0)+n.count});
-  return {batches,instances,alphaBatches:0,tiers,triangles,compactOverview};
+   const tier=n.geometry===overviewCrown?'overview':n.geometry===grassFar||Object.values(meshByName).some(([, ,far])=>far===n.geometry)?'far':'high';tiers[tier]=(tiers[tier]??0)+n.count});
+  return {batches,instances,alphaBatches:0,tiers,triangles,compactOverview,overviewTreeCount:overviewTreeGroup.visible?overviewTreeMesh?.count??0:0};
  }
  return {root,update,dispose,setClimate,pick,canPick,select,pose,restore,updateDrops,renderStats,stats:()=>({loaded:0,failed:0,pending:0,source:'original',chunkSize:15}),setDiagnostic(flags){diagnostic=flags;if(lastCamera)update(lastCamera,lastProfile)}};
 }

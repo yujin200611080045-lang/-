@@ -31,7 +31,7 @@ import {terrainGeometry,pondDistance,channelAt,overviewSpan} from './terrain.mjs
 import {walkingContact} from './walk-contact.mjs?v=6';
 import {resourceSummary} from './diagnostic-suite.mjs?v=1';
 import {createNatureVegetation} from './nature.mjs?v=9';
-import {createVegetation} from './vegetation.mjs?v=20';
+import {createVegetation} from './vegetation.mjs?v=21';
 import {createWildlife} from './wildlife.mjs?v=9';
 import {createAmbience} from './ambience.mjs?v=3';
 import {createWater} from './water.mjs?v=13';
@@ -364,7 +364,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     // GPU timer encloses rendering only, not diagnostic storage or resource traversal.
     profiler?.beginGPU();
     try{measure("renderSubmit",()=>renderer.render(scene,camera.camera))}finally{profiler?.endGPU()}
-    if(traceSample){traceLast=now;markHome('frame-done',{frame:traceFrame,ms:performance.now()-traceStart,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,programs:renderer.info.programs?.length??0,vegetationTriangles:plants.renderStats?.().triangles??0,compactOverview:plants.renderStats?.().compactOverview??false})}
+    if(traceSample){traceLast=now;markHome('frame-done',{frame:traceFrame,ms:performance.now()-traceStart,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,programs:renderer.info.programs?.length??0,vegetationTriangles:plants.renderStats?.().triangles??0,compactOverview:plants.renderStats?.().compactOverview??false,overviewTrees:plants.renderStats?.().overviewTreeCount??0})}
     if(traceSample&&now-traceResourcesAt>=(options.diagnosticMode?.startsWith('avatar-')?3000:10000)){traceResourcesAt=now;try{measure('resourceAudit',()=>markHome('resource-estimate',traceResourceBytes()))}catch{markHome('resource-estimate-error')}}
     traceFrame++;
     profiler?.record("cpuFrame",performance.now()-cpuStart);
