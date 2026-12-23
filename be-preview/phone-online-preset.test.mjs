@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
+const h=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const source=h.slice(h.indexOf('const onlinePresetBlocks='),h.indexOf('function formalChatConfig('));
+const {entries,render,enabled}=vm.runInNewContext(source+'\n({entries:beOnlinePresetEntries,render:renderOnlinePreset,enabled:beOnlinePresetEnabled})');
+test('all original online content is enabled by default except opt-in reinforcement',()=>{const rows=entries(),c={id:'a',name:'甲'},m={};assert.equal(rows.length,24);assert.equal(rows.filter(e=>enabled(e,c,m)).length,23);assert.match(render(c,m),/16\. 状态与表达分离/);assert.doesNotMatch(render(c,m),/强力人设保真 · 生成前/)});
+test('actual outgoing preset omits disabled content, preserves locked entries and other role defaults',()=>{const c={id:'a',name:'甲'},m={onlinePresetSwitches:{a:{identity:false,personality:false,'contrast-14':false,language:false}},chatStrongPersonaFidelity:{a:true}};const a=render(c,m),b=render({id:'b',name:'乙'},m);assert.match(a,/你是 甲/);assert.doesNotMatch(a,/【人格自然呈现】|14\. 情绪个体差异|【线上语言表达】/);assert.match(a,/强力人设保真 · 生成前/);assert.match(b,/【人格自然呈现】/);assert.match(b,/14\. 情绪个体差异/);assert.doesNotMatch(b,/强力人设保真 · 生成前/)});
