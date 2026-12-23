@@ -69,12 +69,12 @@ flowchart TD
 12. [x] meal scene uses character-specific living conditions and world, not a fixed table template
 13. [x] couple shares are searchable cognitive materials with scoped ownership, timestamp and no image inference
 14. [x] chat prompts expose only current pair real meal records and real share control; invalid or rerolled actions are stripped
-15. [ ] heart is the single collapsed navigation and five equal areas put shared life in the middle
-16. [ ] all five independently rendered pages retain real feature links and selected category
-17. [ ] pending spaces keep invitation actions and cannot access category menu
-18. [ ] each active feature is owned by exactly one category; no redundant chat shortcut
-19. [ ] home displays existing dates, gifts, unlocked achievements and photos but no editing controls
-20. [ ] settings is one utility and owns all existing management routes
+15. [x] heart is the single collapsed navigation and five equal areas put shared life in the middle
+16. [x] all five independently rendered pages retain real feature links and selected category
+17. [x] pending spaces keep invitation actions and cannot access category menu
+18. [x] each active feature is owned by exactly one category; no redundant chat shortcut
+19. [x] home displays existing dates, gifts, unlocked achievements and photos but no editing controls
+20. [x] settings is one utility and owns all existing management routes
 21. [x] chat space and meal markers are mutually exclusive, hidden on reroll; role context stays scoped
 22. [x] autonomy integration persists lease first; abstains, commits only actual records and does not retry on refresh
 23. [ ] creation desktop entry
@@ -126,3 +126,6 @@ flowchart TD
 - 第八批：情侣空间导航测试加载真实主题应用、关联账号状态与设置渲染逻辑；现行账号互通入口纳入分类及管理路由检查，新增未开通空间不能登录及互通范围验证。保留原有导航、收藏、设置、角色隔离断言；待CI，未修改生产逻辑。
 
 - 第一批阶段性发布 V0.10.1.635：此前已验收692/711（原有19项失败），第八批已合并待验收。仅测试、审计及版本标识变更，正式业务逻辑不变。发布不代表阶段02完成，剩余失败继续追踪。
+
+- 第八批及635发布 CI 51126181164 / 51126395850：698/711通过，13失败，无新增失败；项目15–20恢复，家园专项通过。
+- 第九批：联机测试使用现行UID授权、发现及收件箱接口，模拟DOM样式和监听器生命周期并验证卸载清理；待办测试适配个人日程入口与用户保存接口，保留保存失败不刷新断言。待CI验证，未修改生产逻辑。

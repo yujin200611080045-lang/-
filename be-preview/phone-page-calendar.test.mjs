@@ -61,11 +61,11 @@ test('production opens real todo list, updates before clock early return and imm
  assert.ok(tick.indexOf('beRefreshPageCalendar(now)')>=0&&tick.indexOf('beRefreshPageCalendar(now)')<tick.indexOf('if(!t||!d)return'));
  assert.match(html,/pagecalendar:window\.__beDesktop\.pageCalendarMarkup\(db.todoTasks/);
  assert.match(html,/w.id==='pagecalendar'\?'4 × 1'/);
- assert.match(html,/openApp\('schedule'\);shell.querySelector\('\[data-schedule="todos"\]'\)\?\.click\(\)/);
+ assert.match(html,/openApp\('schedule'\);beRoleScheduleSelection='@self';beSchedulePersonalTab='todos';beSchedulePage\(\)/);
  const source=html.slice(html.indexOf('async function beSaveTodoTasks('),html.indexOf('let beTodoWidget;'));
  let refresh=0,fail=false;
  const db={todoTasks:[]};
- const context=vm.createContext({db,window:{__beSavePending:()=>false},beSaveAppValue:async(owner,key,value)=>{if(fail)throw Error('save error');owner[key]=value;return true},beRefreshPageCalendar:()=>refresh++});
+ const context=vm.createContext({db,window:{__beSavePending:()=>false},beSaveUserValue:async(owner,key,value)=>{if(fail)throw Error('save error');owner[key]=value;return true},beRefreshPageCalendar:()=>refresh++});
  vm.runInContext(source,context);
  const task=make('a','2026-12-15');
  await context.beSaveTodoTasks([task]);
