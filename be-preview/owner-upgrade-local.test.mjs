@@ -30,7 +30,9 @@ function setup({destination,changed=false,failWrite=false}={}){
   localStorage:{setItem:(k,v)=>keys.set(k,v)},location:{reload:()=>reloads++}};
  // Run the production helper alongside the extracted migration; trace calls are tracked separately.
  const traces=[];c.pageTrace={mark:(...args)=>traces.push(args)};
- const reloadHelper=boot.split('\n').find(line=>line.startsWith('const reloadPage='));assert.ok(reloadHelper);
+ const start=boot.indexOf('const reloadPage='),end=boot.indexOf('const main=',start);assert.ok(start>=0&&end>start);
+ const reloadHelper=boot.slice(start,end);
+ c.window={__beRequestPageReload:(reason,action,options)=>{assert.equal(options.manual,true);c.pageTrace.mark('reload-request',reason);action();return true}};
  vm.createContext(c);vm.runInContext(reloadHelper+'\n'+fn,c);
  return {c,old,records,keys,calls,traces,reloads:()=>reloads};
 }
