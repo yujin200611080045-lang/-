@@ -199,6 +199,7 @@ export function describePlan(plan){
   const support=levels[i-1];
   const below=support?.level;
   const name=i<grade?'B1':String(i-grade+1)+' 楼';
+  if(i<grade){for(const key of Object.keys(level.cells))for(const edge of cellEdges(...cellPoint(key))){const adjacent=edgeCells(edge).find(k=>k!==key);if(!Object.hasOwn(level.cells,adjacent)){const wall=walls.get(edge);if(wall&&wall.type!=='wall')errors.add('B1 外围挡土墙不能开门窗');walls.set(edge,{type:'wall',material:'limestone',frame:''});}}}
   const occupiedStairs=new Set();
   const openStairEdges=new Set();
   const landingKeys=new Set(),upperLandings=new Set();
@@ -210,7 +211,7 @@ export function describePlan(plan){
     const [x,z]=cellPoint(key);
     const carries=at=>Object.hasOwn(below.columns,at)||Object.hasOwn(below.cells,at)&&!support.holes.has(at);
     // A framed edge can bridge one adjacent bay; wider overhangs need a column below.
-    const directly=carries(key)||support.holes.has(key)&&Object.hasOwn(support.level.cells,key)&&levels[i-2]?.walks.some(w=>w.cells.includes(key));
+    const directly=(grade===1&&i===grade&&!Object.hasOwn(below.cells,key))||carries(key)||support.holes.has(key)&&Object.hasOwn(support.level.cells,key)&&levels[i-2]?.walks.some(w=>w.cells.includes(key));
     const onEdge=(level.decks[key]||holes.has(key)||support.holes.has(key))&&directions.some(([dx,dz])=>carries(cellKey(x+dx,z+dz)));
     ensure(directly||onEdge,name+'有缺少下层支撑的区域');
    }
@@ -251,7 +252,7 @@ export function describePlan(plan){
   if(i===grade)ensure([...walls].some(([edge,wall])=>wall.type==='door'&&edgeCells(edge).filter(key=>Object.hasOwn(level.cells,key)&&!level.decks[key]).length===1),'一楼需要至少一扇入口门');
   for(const key of Object.keys(level.cells)){
    const [x,z]=cellPoint(key);
-   if(!level.decks[key]&&!(upstairs&&Object.hasOwn(upstairs.level.cells,key)))slot.roof.set(key,level.zones[key]??level.roof);
+   if(!level.decks[key]&&!(upstairs&&Object.hasOwn(upstairs.level.cells,key)))slot.roof.set(key,i<grade?{...level.roof,type:'flat'}:level.zones[key]??level.roof);
    if(level.decks[key]||holes.has(key)){
     for(const edge of cellEdges(x,z)){
      if(walls.has(edge)||slot.openings?.has(edge))continue;
@@ -278,7 +279,7 @@ export function billParts(plan,description=describePlan(plan)){
   const tag=level.id+':';
   for(const [key,selected] of Object.entries(level.cells)){
    if(holes.has(key))continue;
-   if(index===0){
+   if(index===0||index===(description.grade??0)&&!Object.hasOwn(description.levels[index-1]?.level.cells??{},key)){
     const [x,z]=cellPoint(key),ratio=bay(metric,'x',x)*bay(metric,'z',z)/(cellSize**2);part(tag+'base:'+key,ratio.toFixed(6),'stone',.21*ratio);
    }
    const mat=selected||level.floor;

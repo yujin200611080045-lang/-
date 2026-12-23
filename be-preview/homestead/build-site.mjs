@@ -70,7 +70,7 @@ export function placementReport(world,description,pose,buildings,ignoreId){
  if(stilts&&invalidWater)errors.push('架空住宅仅可伸入浅湖或近岸浅水，不得阻塞河道或进入深水');
  if(high-low>(stilts?5.5:3.5))errors.push(stilts?'架空支撑高差超过 5.5 米':'地面高差超过 3.5 米，请平整地形或使用架空支撑');
  if(stilts){
-  const first=description.levels[0],doors=first?entryStepsOf(first.level,first.walls,description.metric):[];
+  const first=description.levels[description.grade??0],doors=first?entryStepsOf(first.level,first.walls,description.metric):[];
   if(!doors.length||doors.some(({center:[cx,cz],outward:[dx,dz]})=>!entryProfile(world.terrain,{...pose,y},cx,cz,dx,dz).valid))errors.push('架空住宅所有外门须有可通行的干地楼梯落点');
  }
  if(busy)errors.push('和已有建筑重叠');

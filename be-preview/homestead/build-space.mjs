@@ -76,7 +76,7 @@ export function localVolumes(description,pose,terrain){
    const {x,z,h,length}=edgeAt(metric,edge);
    boxes.push(rectangle(x,z,h?length/2+.02:.105,h?.105:length/2+.02,index?y:-Infinity,y+level.height));
   }
-  if(index===0)for(const {center:[x,z],outward:[dx,dz]} of entryStepsOf(level,walls,metric)){
+  if(index===(description.grade??0))for(const {center:[x,z],outward:[dx,dz]} of entryStepsOf(level,walls,metric)){
    const depth=pose&&terrain?entryProfile(terrain,pose,x,z,dx,dz).depth:entryDepth;
    boxes.push(rectangle(x+dx*depth/2,z+dz*depth/2,dx?depth/2:entryWidth/2,dz?depth/2:entryWidth/2,-Infinity,.01));
   }
@@ -219,7 +219,7 @@ export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false
    if(value!==null)candidates.push({feet:pose.y+value,mode:'stairs'});
   }
  }
- const first=description.levels[0];
+ const first=description.levels[description.grade??0];
  for(const {center:[cx,cz],outward:[dx,dz]} of entryStepsOf(first.level,first.walls,description.metric)){
   const lx=x-cx,lz=z-cz,along=lx*dx+lz*dz;
   const {depth,height,steps,tread}=entryProfile(terrain,pose,cx,cz,dx,dz);

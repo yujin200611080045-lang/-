@@ -222,9 +222,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   const floorY=y;
   for(const [key,material] of Object.entries(level.cells)){
    const [x,z]=cellPoint(key),{x:cx,z:cz,w,d}=rectAt(metric,x,z);
-   if(index===0){
+   const grade=description.grade??0;
+   if(index===0||index===grade&&!Object.hasOwn(description.levels[index-1]?.level.cells??{},key)){
     let height=.38;
-    if(terrain&&pose){
+    if(index>=grade&&terrain&&pose){
      const [wx,wz]=worldPoint(pose,cx,cz);
      height=Math.max(.16,pose.y-terrain.sample(wx,wz).y+.12);
     }
@@ -272,7 +273,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const crown=wallHeight-openingHigh;
     across(2,mat,edge,y+openingHigh+crown/2,span+.014,crown,width);
     across(3,'pine',edge,y+openingHigh-.025,span+.09,style==='trim'?.115:.078,.194,0,trim);
-    if(door&&index===0){
+    if(door&&index===(description.grade??0)){
      const outward=doorOutward(level,edge);
      if(outward){
       const [axis,gx,gz]=edgePoint(edge),isX=axis==='h';
@@ -305,7 +306,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   for(const stair of walks){
    const steps=stair.steps,{x:sx,z:sz,run}=stairAt(metric,stair);
    const rise=(wallHeight+floorSlab)/steps;
-   const openVillaStair=level.id.startsWith('modern-canopy-villa-floor-');
+   const openVillaStair=index<(description.grade??0)||level.id.startsWith('modern-canopy-villa-floor-');
    if(openVillaStair){
     const total=wallHeight+floorSlab,angle=Math.atan2(total,run),heading=Math.atan2(-stair.dz,stair.dx),length=Math.hypot(run,total);
     // Instanced central steel spine and continuous slim rails; no new textures or renderer.
