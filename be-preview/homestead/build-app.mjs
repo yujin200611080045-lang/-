@@ -3,9 +3,9 @@ import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=4';
 import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalog.mjs?v=1';
 import {items,planConstructionMaterials} from './harvest.mjs?v=13';
 import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=8';
-import {openBuildingEditor} from './build-editor.mjs?v=27';
-import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=9';
-import {renderBuildingThumbnails} from './build-preview.mjs?v=19';
+import {openBuildingEditor} from './build-editor.mjs?v=28';
+import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=10';
+import {renderBuildingThumbnails} from './build-preview.mjs?v=20';
 import {areaText,floorArea,metricFloorArea,metricAreaText} from './build-measure.mjs?v=6';
 
 import {placementReport,planConstruction,renovationError} from './build-site.mjs?v=11';

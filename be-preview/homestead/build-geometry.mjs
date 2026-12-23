@@ -305,10 +305,25 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   for(const stair of walks){
    const steps=stair.steps,{x:sx,z:sz,run}=stairAt(metric,stair);
    const rise=(wallHeight+floorSlab)/steps;
+   const openVillaStair=level.id.startsWith('modern-canopy-villa-floor-');
+   if(openVillaStair){
+    const total=wallHeight+floorSlab,angle=Math.atan2(total,run),heading=Math.atan2(-stair.dz,stair.dx),length=Math.hypot(run,total);
+    // Instanced central steel spine and continuous slim rails; no new textures or renderer.
+    block(2,'metal',sx+stair.dx*run/2,y+total/2-.19,sz+stair.dz*run/2,length,.18,.20,{color:'#514943',ry:heading,rz:angle});
+    for(const sign of [-1,1]){
+     const offset=sign*(treadWidth/2-.035);
+     block(2,'metal',sx+stair.dx*run/2+stair.dz*offset,y+total/2+rise/2+.84,sz+stair.dz*run/2-stair.dx*offset,length,.045,.045,{color:'#514943',ry:heading,rz:angle});
+    }
+   }
    for(let n=0;n<steps;n++){
     const distance=(n+.5)*run/steps;
     const cx=sx+stair.dx*distance,cz=sz+stair.dz*distance;
     const top=y+rise*(n+1);
+    if(openVillaStair){
+     block(2,'walnut',cx,top-.045,cz,stair.dx?run/steps+.012:treadWidth,.09,stair.dz?run/steps+.012:treadWidth,{color:'#a98b72'});
+     if(n%2===0||n===steps-1)for(const sign of [-1,1])block(2,'metal',cx+stair.dz*sign*(treadWidth/2-.035),top+.42,cz-stair.dx*sign*(treadWidth/2-.035),.035,.84,.035,{color:'#514943'});
+     continue;
+    }
     block(2,'pine',cx,top-.064,cz,stair.dx?run/steps+.016:treadWidth,.126,stair.dz?run/steps+.016:treadWidth);
     // Thin risers and side posts keep the stair readable in the cutaway.
     block(2,'pine',cx,top-.16,cz,stair.dx?.084:treadWidth-.04,.17,stair.dz?.084:treadWidth-.04,{color:trim});
