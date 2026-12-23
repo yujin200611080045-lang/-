@@ -5,7 +5,7 @@ import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalo
 import {items,planConstructionMaterials} from './harvest.mjs?v=13';
 import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=8';
 import {openBuildingEditor} from './build-editor.mjs?v=28';
-import {copyBuildingPreset,listBuildingPresets} from './build-presets.mjs?v=10';
+import {copyBuildingPreset,listBuildingPresets,listPreviewPresets} from './build-presets.mjs?v=10';
 import {renderBuildingThumbnails} from './build-preview.mjs?v=20';
 import {areaText,floorArea,metricFloorArea,metricAreaText} from './build-measure.mjs?v=6';
 
@@ -78,7 +78,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   }
   function renderPresets(){
    if(gallery.children.length)return;
-   presets??=listBuildingPresets();
+   presets??=[...listBuildingPresets(),...listPreviewPresets()];
    const visible=presets.filter(item=>activeRank==='legacy'?item.legacy:item.rank===Number(activeRank));
    for(const item of visible){
     const card=button('','preset',item.id);
@@ -89,9 +89,9 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
     const rooms=item.plan.levels.reduce((n,level)=>n+Object.keys(level.rooms).length,0);
     const area=metricAreaText(item.layout.levels.reduce((n,slot)=>n+metricFloorArea(slot),0));
     const enough=hasMaterials(item.cost);
-    const summary=line(enough?'材料齐全':'还缺材料','span');
+    const summary=line(item.previewOnly?'工程预览 · 暂不可施工':enough?'材料齐全':'还缺材料','span');
     summary.dataset.ready=String(enough);
-    card.append(box,line('Lv.'+item.rank+' · '+item.plan.name,'strong'),line(item.source,'small'),line(item.plan.levels.length+' 层 · '+area+' · '+rooms+' 个房间','small'),materialList(item.cost),summary);
+    card.append(box,line('Lv.'+item.rank+' · '+item.plan.name,'strong'),line(item.source,'small'),line((item.plan.basement?'地上2层 · 地下1层':item.plan.levels.length+' 层')+' · '+area+' · '+rooms+' 个房间','small'),materialList(item.cost),summary);
     gallery.append(card);
     if(thumbnails.has(item.id))drawThumbnail(item.id,thumbnails.get(item.id));
    }
@@ -213,8 +213,8 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   const root=makeRoot('beBuildEditor');
   root.setAttribute('aria-label','预设图纸详情');
   editor=openBuildingEditor(root,{source:preset.plan,readOnly:true,close:board,signal,
-   direct:()=>place(preset.plan,undefined,()=>detail(preset)),
-   copy:async()=>{
+   direct:preset.previewOnly?undefined:()=>place(preset.plan,undefined,()=>detail(preset)),
+   copy:preset.previewOnly?undefined:async()=>{
     const plan=copyBuildingPreset(preset);
     await saveBlueprint(plan);
     if(!root.isConnected||signal.aborted)return;
@@ -224,6 +224,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   const materials=line('库存 / 所需','span');materials.className='beBuildDetailStock';
   materials.append(materialList(preset.cost));
   root.querySelector('.beBuildFooter').before(materials);
+  if(preset.previewOnly)materials.before(line('三层结构工程预览，施工及存档暂未开放。','small'));
   if(preset.id==='modern-canopy-villa'){const preview=document.createElement('div');mountVillaB1Preview(preview);materials.before(preview)}
  }
  function move(building){place(building.plan,building,board,true)}

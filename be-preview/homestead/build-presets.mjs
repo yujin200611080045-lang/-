@@ -1,3 +1,4 @@
+import {integratedVillaCandidate} from './villa-integrated-plan.mjs';
 import {cellKey,cellPoint,cellEdges,edgeCells,cellSize,floorStair,floorSlab,newLevel,makeId,describePlan,constructionCost} from './build-plan.mjs?v=11';
 
 const area=(name,x,z,w,d)=>({name,x,z,w,d});
@@ -157,6 +158,7 @@ function buildPreset(spec){
  return {id:spec.id,rank,source:spec.source??'原有家园图纸',legacy:!spec.rank,area,plan,layout,cost:constructionCost(plan,null,layout)};
 }
 export function listBuildingPresets(){return specifications.map(buildPreset)}
+export function listPreviewPresets(){const original=buildPreset(specifications.find(s=>s.id==='modern-canopy-villa'));const candidate=integratedVillaCandidate(original.plan);return [{...candidate,id:'modern-canopy-villa-b1',rank:5,source:'三层住宅 · 工程预览',previewOnly:true,legacy:false}];}
 export function copyBuildingPreset(preset){
  return {...structuredClone(preset.plan),id:makeId()};
 }

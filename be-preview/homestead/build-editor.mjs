@@ -1,3 +1,4 @@
+import {levelDisplayName} from './basement-contract.mjs';
 import {axisAt,axisIndex,bay,pointAt,rectAt,edgeAt,cleanMetric} from './build-metric.mjs?v=1';
 import {localPoint} from './island-orientation.mjs?v=3';
 import {materials,roofTypes,frameStyles} from './build-materials.mjs?v=4';
@@ -300,7 +301,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   description=describePlan(plan);audit=layoutWarnings(description);
   levelIndex=limited(levelIndex,0,plan.levels.length-1);
   const level=plan.levels[levelIndex];
-  q('level').innerHTML=plan.levels.map((row,i)=>'<option value="'+i+'">'+(i+1)+(row.attic?' 楼 · 阁楼':' 楼')+'</option>').join('');
+  q('level').innerHTML=plan.levels.map((row,i)=>'<option value="'+i+'">'+(plan.basement?levelDisplayName(plan,i):(i+1)+' 楼')+(row.attic?' · 阁楼':'')+'</option>').join('');
   q('level').value=String(levelIndex);
   if(!readOnly){
    q('level-remove').disabled=plan.levels.length===1;
@@ -334,7 +335,7 @@ export function openBuildingEditor(root,{source,save,chooseSite,close,signal,obs
   if(show){
    try{
     preview=mountBuildingPreview(houseCanvas,plan);
-    q('view-floor').innerHTML='<option value="-1">完整外观</option>'+plan.levels.map((_,i)=>'<option value="'+i+'">观察 '+(i+1)+' 楼</option>').join('');
+    q('view-floor').innerHTML='<option value="-1">完整外观</option>'+plan.levels.map((_,i)=>'<option value="'+i+'">观察 '+(plan.basement?levelDisplayName(plan,i):(i+1)+' 楼')+'</option>').join('');
     q('view-floor').value=observe?'0':'-1';renderView();
    }catch(error){setMessage('3D 预览暂不可用，'+error.message)}
   }else resize();

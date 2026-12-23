@@ -2,7 +2,7 @@ import {newLevel,cellKey,cellEdges,edgeCells,cellPoint,describePlan,construction
 // One integrated extension, using the existing villa's datum and axes.
 // The original 2F plan remains the production preset until construction is enabled.
 export function integratedVillaPlan(original){
- const plan=structuredClone(original);plan.basement=true;plan.name='绿境 · 下沉庭院别墅';
+ const plan=structuredClone(original);plan.basement=true;plan.id='official:modern-canopy-villa-b1';plan.name='绿境 · 下沉庭院别墅';
  const metric=plan.metric;for(let i=-2;i<10;i++)metric.x[i]=2;for(let j=-2;j<12;j++)metric.z[j]=2;
  const ground=plan.levels[0],b={...newLevel(),id:'modern-canopy-villa-floor-b1',height:3.6,wall:'limestone',floor:'limestone',roof:{type:'flat',material:'limestone',color:'#e5dfd1',pitch:10}};
  const labels=new Map();
