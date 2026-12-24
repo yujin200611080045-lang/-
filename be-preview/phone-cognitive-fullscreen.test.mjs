@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -5,7 +6,7 @@ import {pageLayoutFor} from './phone-page-layout.mjs';
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 test('cognitive app owns a full-screen canvas with safe fixed navigation and an independently scrolling archive',()=>{
  assert.equal(pageLayoutFor('cognitivehub'),'canvas');
- const lab=read('lab.html'),css=read('phone-cognitive-layers.css'),hub=read('cognitive-hub.mjs');
+ const lab=readPhoneSource(),css=read('phone-cognitive-layers.css'),hub=read('cognitive-hub.mjs');
  const mount=lab.slice(lab.indexOf('function beCognitivePage()'),lab.indexOf('function beCognitivePage()')+650);
  assert.match(mount,/class="beCogPage"/);
  assert.match(mount,/beApplyWallpaper\(page,/);

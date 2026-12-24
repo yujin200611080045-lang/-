@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import * as linked from './phone-linked-accounts.mjs';
 import assert from 'node:assert/strict';
@@ -60,7 +61,7 @@ test('decision may abstain and choose next check; autonomous date edits allowed;
  assert.equal(space.parseSpaceAction('hi [[COUPLE_ACTION:{').content,'hi');
 });
 test('chat space and meal markers are mutually exclusive, hidden on reroll; role context stays scoped',()=>{
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),a=html.indexOf('function coupleState('),b=html.indexOf('function coupleCardMarkup',a);
+ const html=readPhoneSource(),a=html.indexOf('function coupleState('),b=html.indexOf('function coupleCardMarkup',a);
  const x=apply(base,{type:'post',caption:'只属于A的日常'},'a').space;
  const ctx=vm.createContext({beLinkedRolePrompt:()=>'',window:{__beCoupleMeals:meal,__beCoupleSpace:space,__beLinkedAccounts:linked},db:{coupleSpaces:{'a-m':x,'b-m':apply(base,{type:'post',caption:'只属于B的日常'},'b').space}},pair:(c,m)=>c.id+'-'+m.id,card:()=>({id:'a'}),mask:()=>({id:'m'}),uid:()=> 'id',Date});
  vm.runInContext(html.slice(a,b),ctx);
@@ -74,7 +75,7 @@ test('chat space and meal markers are mutually exclusive, hidden on reroll; role
  assert.equal(conflict.spaceAction,undefined);assert.equal(conflict.mealShare,undefined);assert.equal(conflict.content,'hello');
 });
 test('foreground auto scheduler respects role scope, cognitive/time context, action and actual commit notification',()=>{
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),auto=html.slice(html.indexOf('async function coupleAutoTick()'),html.indexOf('function coupleRenderExtra'));
+ const html=readPhoneSource(),auto=html.slice(html.indexOf('async function coupleAutoTick()'),html.indexOf('function coupleRenderExtra'));
  assert.match(auto,/document.hidden/);assert.match(auto,/autonomyDue/);assert.match(auto,/beCognitiveMaterials\(c,m\)/);assert.match(auto,/beOnlineExperienceContext/);assert.match(auto,/beRoleClock/);assert.match(auto,/background:true,automatic:true/);
  assert.match(auto,/decision.action&&!api.isRepeatedAutoShare/);assert.ok(auto.indexOf('await beSaveAppValue')<auto.indexOf('coupleNotify(key,outcome.eventId)'));
  assert.match(html,/if\(committed&&coupleActivity\)coupleNotify/);
@@ -121,7 +122,7 @@ test('reading an individual event preserves other unread notices',()=>{
  assert.equal(space.unread(b.space),2);
 });
 test('autonomy integration persists lease first; abstains, commits only actual records and does not retry on refresh',async()=>{
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const code=html.slice(html.indexOf('async function coupleAutoTick()'),html.indexOf('function coupleRenderExtra'));
  const now=Date.parse(time);class Clock extends Date{constructor(...a){super(...(a.length?a:[now]))}static now(){return now}}
  const saved=[],notices=[],calls=[];

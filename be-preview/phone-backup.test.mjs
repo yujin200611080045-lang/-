@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -35,7 +36,7 @@ test('reject malformed archives, duplicated identities and cyclic references',as
 });
 test('production boot never invokes personal cleanup; historical research requires opt-in',()=>{
  const boot=readFileSync(new URL('./phone-boot.mjs',import.meta.url),'utf8');
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  assert.doesNotMatch(boot,/\bcleanupPersonalMasks\s*\(/);
  assert.match(html,/function beDeveloperMode\(\)\{return false\}/);
  assert.match(html,/if\(key==='research'\)return ''/);

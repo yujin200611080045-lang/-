@@ -1,8 +1,9 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const html=readPhoneSource();
 const versionScript=readFileSync(new URL('./phone-version-check.js',import.meta.url),'utf8');
 const coreStyles=readFileSync(new URL('./phone-core-legacy.css',import.meta.url),'utf8');
 const source=html.slice(html.indexOf('/* Model capabilities:'),html.indexOf('async function saveMask()'));

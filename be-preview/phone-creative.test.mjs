@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {parseCreativeWork,progressValue,creativeDocument} from './phone-creative.mjs';
 test('creative work validates JSON and rejects embedded frames',()=>{assert.equal(parseCreativeWork(JSON.stringify({title:'信',html:'<button>打开</button>'})).title,'信');assert.throws(()=>parseCreativeWork(JSON.stringify({title:'x',html:'<iframe src="https://example.com"></iframe>'})));assert.throws(()=>parseCreativeWork('bad'))});
 test('sandbox document puts CSP before generated markup and denies connections',()=>{const doc=creativeDocument('<button>作品</button>','token');assert.ok(doc.indexOf('Content-Security-Policy')<doc.indexOf('<button>'));assert.ok(doc.includes("connect-src 'none'"));assert.ok(doc.includes("form-action 'none'"))});
@@ -10,7 +11,7 @@ test('explicit archive engine choice is explained to the creative model without 
 });
 test('production exposes archive engine and real creative operation only when available',async()=>{
  const {readFileSync}=await import('node:fs');
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  assert.match(html,/function beCreativeCapabilityGuide\(\)/);
  assert.match(html,/Type Help 式/);
  assert.match(html,/if\(canCreate\)out\.push\(beCreativeCapabilityGuide\(\)/);
@@ -21,7 +22,7 @@ test('production exposes archive engine and real creative operation only when av
 
 test('composer can submit draft without unanswered history and keeps existing appearance',async()=>{
  const {readFileSync}=await import('node:fs'),vm=await import('node:vm');
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const code=html.slice(html.indexOf('function beChatComposerSubmit()'),html.indexOf('function bePatchPrivateChatRows'));
  let sent=0,replied=0;const input={value:'新消息',dataset:{},addEventListener(){}},reply={},status={},context={view:'chat',socialSwitchSaving:false,$:id=>({message:input,reply,status}[id]),bePrivateChatBusy:()=>false,beHasUnansweredBubble:()=>false,bePrivateChatStatus:()=>'',beChatTheme:()=> 'monochrome',beMonoTime:()=>'',sendUserBubble:()=>++sent,sendMessage:()=>++replied};
  vm.runInNewContext(code+';updateChatControls();beChatComposerSubmit();',context);
@@ -30,7 +31,7 @@ test('composer can submit draft without unanswered history and keeps existing ap
 });
 test('latest reroll uses real creative action after successful replacement only',async()=>{
  const {readFileSync}=await import('node:fs');
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const code=html.slice(html.indexOf('async function rerollChatReply'),html.indexOf('function favoriteParts'));
  assert.match(code,/latestEligible=beCreativeRerollEligible\(history,index\)/);
  assert.match(code,/beChatFunctionPrompt\(c,m\)/);
@@ -41,7 +42,7 @@ test('latest reroll uses real creative action after successful replacement only'
 });
 test('creative requests run separately and release task status on failure',async()=>{
  const {readFileSync}=await import('node:fs');
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const code=html.slice(html.indexOf('async function beCreativeFromChat'),html.indexOf('async function beCreativeFeedback'));
  assert.match(code,/background:true,beforeStart:/);
  assert.match(code,/作品未完成/);
@@ -52,10 +53,10 @@ test('creative requests run separately and release task status on failure',async
 
 test('structured music compiles into a safe preview and real WAV and MIDI bytes',async()=>{const api=await import('./phone-creative.mjs');const work=api.parseCreativeWork(JSON.stringify({title:'夜曲',music:{tempo:100,tracks:[{name:'琴',instrument:'piano',notes:[{pitch:60,start:0,duration:1,velocity:.7},{pitch:64,start:1,duration:1,velocity:.7}]}],lyrics:'原创歌词'}}));assert.equal(work.media.kind,'music');assert.match(work.html,/100 BPM/);const wav=api.creativeExport(work,'wav'),mid=api.creativeExport(work,'mid');assert.equal(wav.name,'夜曲.wav');assert.equal(Buffer.from(wav.data.slice(0,4)).toString(),'RIFF');assert.equal(Buffer.from(wav.data.slice(8,12)).toString(),'WAVE');assert.ok(wav.data.slice(44).some(x=>x!==0));assert.equal(Buffer.from(mid.data.slice(0,4)).toString(),'MThd');assert.equal(api.creativeExport(work,'txt').data,'原创歌词');assert.throws(()=>api.normalizeMusic({tempo:1,tracks:[]}));assert.throws(()=>api.normalizeMusic({tempo:100,tracks:[{instrument:'piano',notes:[{pitch:60,start:64,duration:1,velocity:.7}]}]}))});
 test('document preview escapes markup and exports original contents without executing it',async()=>{const api=await import('./phone-creative.mjs');const body='# 原创文稿\n<script>alert(1)</script>';const work=api.parseCreativeWork(JSON.stringify({title:'手稿',document:{format:'md',body}}));assert.equal(work.media.kind,'document');assert.ok(work.html.includes('&lt;script&gt;'));assert.ok(!work.html.includes('<script>'));assert.equal(api.creativeExport(work,'md').data,body);assert.throws(()=>api.parseCreativeWork(JSON.stringify({title:'x',document:{format:'exe',body:'x'}})));assert.throws(()=>api.parseCreativeWork(JSON.stringify({title:'x',document:{format:'txt',body:'x'},html:'<p>x</p>'})))});
-test('creative tools are optional and available in ordinary chat and private drafts',async()=>{const api=await import('./phone-creative.mjs');const {readFileSync}=await import('node:fs');const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');assert.match(api.creativeMessages({},'写歌')[0].content,/music:\{/);assert.match(api.creativeMessages({},'写小说')[0].content,/document:\{/);assert.match(html,/真实 WAV\/MIDI/);assert.match(html,/current.media\?\{media:current.media\}/);assert.match(html,/source.media\?\{media:source.media\}/);});
+test('creative tools are optional and available in ordinary chat and private drafts',async()=>{const api=await import('./phone-creative.mjs');const {readFileSync}=await import('node:fs');const html=readPhoneSource();assert.match(api.creativeMessages({},'写歌')[0].content,/music:\{/);assert.match(api.creativeMessages({},'写小说')[0].content,/document:\{/);assert.match(html,/真实 WAV\/MIDI/);assert.match(html,/current.media\?\{media:current.media\}/);assert.match(html,/source.media\?\{media:source.media\}/);});
 
 test('creative intent fallback distinguishes offers from refusals and future plans; existing IDs are validated',async()=>{
- const {readFileSync}=await import('node:fs'),vm=await import('node:vm'),html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),ctx=vm.createContext({});
+ const {readFileSync}=await import('node:fs'),vm=await import('node:vm'),html=readPhoneSource(),ctx=vm.createContext({});
  vm.runInContext(html.slice(html.indexOf('function beStripSimulatedAttachment'),html.indexOf('function chatMessageParts'))+'\n'+html.slice(html.indexOf('function beCreativeFacts('),html.indexOf('function beCreativeMemory('))+'\n'+html.slice(html.indexOf('function beCreativeShareHint('),html.indexOf('async function bePlanCreativeShare(')),ctx);
  assert.equal(ctx.beCreativeShareHint('我把刚做的demo发给你'),true);
  assert.equal(ctx.beCreativeShareHint('给你听听我写的歌'),true);
@@ -70,7 +71,7 @@ test('creative intent fallback distinguishes offers from refusals and future pla
 });
 
 test('latest conversational reply can reroll after attached work cards, but later dialogue blocks side effects',async()=>{
- const {readFileSync}=await import('node:fs'),vm=await import('node:vm');const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),ctx=vm.createContext({});
+ const {readFileSync}=await import('node:fs'),vm=await import('node:vm');const html=readPhoneSource(),ctx=vm.createContext({});
  vm.runInContext(html.slice(html.indexOf('function beCreativeRerollEligible'),html.indexOf('async function rerollChatReply')),ctx);
  const reply={role:'assistant',content:'发你我的demo'},attachment={role:'assistant',creativeWorkId:'w'},user={role:'user',content:'谢谢'};
  assert.equal(ctx.beCreativeRerollEligible([reply],0),true);assert.equal(ctx.beCreativeRerollEligible([reply,attachment],0),true);assert.equal(ctx.beCreativeRerollEligible([reply,attachment,user],0),false);assert.equal(ctx.beCreativeRerollEligible([reply,{role:'assistant',content:'后续聊天'}],0),false);
@@ -78,7 +79,7 @@ test('latest conversational reply can reroll after attached work cards, but late
 });
 
 test('simulated attachment placeholders are stripped without removing normal filenames or real tool markers',async()=>{
- const {readFileSync}=await import('node:fs'),vm=await import('node:vm');const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),ctx=vm.createContext({});
+ const {readFileSync}=await import('node:fs'),vm=await import('node:vm');const html=readPhoneSource(),ctx=vm.createContext({});
  vm.runInContext(html.slice(html.indexOf('function beStripSimulatedAttachment'),html.indexOf('function chatMessageParts')),ctx);
  for(const input of ['【音频文件：未命名Demo_03.wav】','[文件: song.mp3]','【文档：手稿.pdf】','[图片]','📎 demo.wav','附件：demo.wav']){assert.equal(ctx.beSafeAttachmentReply(input),'',input);assert.equal(ctx.beStripSimulatedAttachment(input).removed,true,input)}
  assert.equal(ctx.beSafeAttachmentReply('来了来了\n【音频文件：未命名Demo_03.wav】\n一定要戴耳机听！'),'来了来了\n一定要戴耳机听！');
@@ -89,7 +90,7 @@ test('simulated attachment placeholders are stripped without removing normal fil
 });
 
 test('saved music facts distinguish written lyrics from vocal recording and remain available after sharing',async()=>{
- const {readFileSync}=await import('node:fs'),vm=await import('node:vm');const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const {readFileSync}=await import('node:fs'),vm=await import('node:vm');const html=readPhoneSource();
  const song={id:'song',cid:'c',title:'Demo',media:{kind:'music',music:{tempo:120,lyrics:'窗外的雨',tracks:[{name:'钢琴',instrument:'piano',notes:[{start:0,duration:2}]}]}}},other={...song,id:'other',cid:'other'};
  const mask={id:'m',creativeWorks:[song,other]},ctx=vm.createContext({db:{masks:[mask]},beCreativeChatGate:w=>({open:!w.unlock})});
  vm.runInContext(html.slice(html.indexOf('function beCreativeFacts('),html.indexOf('function beCreativeMemory(')),ctx);
