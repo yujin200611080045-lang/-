@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,finalizeReplyLayout,selectiveExpressionRule,subjectiveContinuityRule} from './cognitive-core.mjs';
+import {recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,finalizeReplyLayout,selectiveExpressionRule,subjectiveContinuityRule,independentAttention,finalizeLiveCognitionBudget} from './cognitive-core.mjs';
 
 const t=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString();
 const reply=(id,n,extra={})=>({id,role:'assistant',time:t(n),content:'sent '+id,innerVoice:'voice '+id,unspokenWords:'unsent '+id,...extra});
@@ -63,3 +63,28 @@ test('both formal N2 layouts apply one expression rule, preserve identity, actua
  assert.match(subjectiveContinuityRule,/不证明本人一直在想同一件事/);
  assert.equal(old.elapsedMinutes,undefined);
  });
+
+test('independent attention is grounded, bounded, query-independent and never reads future experiences',()=>{
+ const foundation={status:'ready',data:{interests:['钢琴','服装设计','电影','文学','绘画'].map(text=>({text})),personalGoals:[{text:'完成作品集'}]}};
+ const life={events:[{id:'a',kind:'personal',text:'听了一场音乐会',time:t(1)},{id:'b',kind:'activity-completed',text:'吃饭',time:t(2)},{id:'c',kind:'personal',text:'改了衣服版型',time:t(3)},{id:'future',kind:'personal',text:'未来记录',time:t(10)}]};
+ const a=independentAttention(foundation,life,t(5));
+ assert.deepEqual(a.interests,['钢琴','服装设计','电影','文学']);
+ assert.deepEqual(a.goals,['完成作品集']);
+ assert.deepEqual(a.experiences.map(r=>r.id),['a','c']);
+ assert.equal(independentAttention({...foundation,status:'stale'},life,t(5)).interests,undefined);
+ assert.deepEqual(independentAttention(null,null,t(5)),{});
+ const ctx={liveReply:true,contextBudget:{targetChars:1},independentAttention:structuredClone(a)};
+ finalizeLiveCognitionBudget(ctx);
+ assert.equal(ctx.independentAttention.interests.length,1);
+ assert.equal(ctx.independentAttention.experiences.length,1);
+ assert.equal(ctx.independentAttention.goals.length,1);
+});
+test('both chat layouts check repeated communicative purpose without forcing topic changes',()=>{
+ for(const layout of ['single-v1','layered-v1']){
+  const out=finalizeReplyLayout([{role:'system',content:'persona'},{role:'user',content:'嗯嗯'}],{layout,baseVariant:'N2-cn-v1'});
+  const system=out.filter(r=>r.role==='system').map(r=>r.content).join('\n');
+  assert.match(system,/交流行为及语义目的的重复/);
+  assert.match(system,/已有确认且无新需要时，不再寻找下一项事务/);
+  assert.match(system,/保留真正必要的关心、确认和连续讨论，不硬换话题/);
+ }
+});
