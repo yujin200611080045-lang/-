@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,7 +28,7 @@ test('all strip IDs and appearances survive desktop normalization and presets',(
  for(const id of keys)assert.equal(restored.strips[id].photo,'data:image/png;base64,YWJj');
 });
 test('vertical mask and limited-width formats use the actual renderer',()=>{
- const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const source=html.slice(html.indexOf('function beStripMarkup('),html.indexOf('function bePhotoTileMarkup('));
  const context=vm.createContext({window:{__beDesktop:desktop},esc:v=>v});
  vm.runInContext(source,context);

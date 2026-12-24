@@ -1,8 +1,9 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const html=readPhoneSource();
 const css=readFileSync(new URL('./phone-profile-editor.css',import.meta.url),'utf8');
 const code=html.slice(html.indexOf('function beProfileIcon('),html.indexOf('function renderApp(){'));
 function setup(){

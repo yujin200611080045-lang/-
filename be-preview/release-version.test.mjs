@@ -1,8 +1,9 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 test('published HTML title, settings, diagnostics and release manifest agree',()=>{
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const manifest=JSON.parse(readFileSync(new URL('./lab-version.json',import.meta.url),'utf8'));
  const release=html.match(/<title>[^<]*V(\d+\.\d+\.\d+\.\d+)<\/title>/i)?.[1];
  assert.ok(release,'missing versioned title');

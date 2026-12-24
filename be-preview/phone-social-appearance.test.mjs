@@ -1,7 +1,8 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const read=n=>readFileSync(new URL(n,import.meta.url),'utf8'),html=read('./lab.html'),css=read('./phone-default-background.css');
+const read=n=>readFileSync(new URL(n,import.meta.url),'utf8'),html=readPhoneSource(),css=read('./phone-default-background.css');
 test('social appearance is per-mask and applied to every social tab without overwriting backgrounds',()=>{
  const start=html.indexOf('function beSocialAppearance(m=mask())'),end=html.indexOf('function socialPage()',start);
  const appearance=Function(html.slice(start,end)+';return beSocialAppearance')();

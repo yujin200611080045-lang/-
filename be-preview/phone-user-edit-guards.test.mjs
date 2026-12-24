@@ -1,7 +1,8 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const html=readPhoneSource();
 const source=html.slice(html.indexOf('async function beSaveScopedValue('),html.indexOf('async function beSaveAppValue('));
 function fixture(){
  const role={id:'role',theme:'old'},db={cards:[role],masks:[]};

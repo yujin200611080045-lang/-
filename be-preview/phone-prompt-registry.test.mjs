@@ -1,8 +1,9 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {promptRegistry,resolvePromptRoute,promptRequestAudit,callSummaryRule} from './phone-prompt-registry.mjs';
-const lab=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const lab=readPhoneSource();
 test('registry stable IDs are unique and existing routes are protected during migration',()=>{
  assert.equal(new Set(promptRegistry.map(x=>x.id)).size,promptRegistry.length);
  assert.ok(promptRegistry.every(x=>x.status==='legacy'&&!x.editable));
