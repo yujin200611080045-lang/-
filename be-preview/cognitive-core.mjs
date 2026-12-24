@@ -17,7 +17,7 @@ import {axisStep,compareAppraisal,influenceCatalog} from './cognitive-appraisal.
 import {rankCognitiveRecords} from './cognitive-retrieval.mjs?v=5';
 import {habitReflectionContext,parseHabitReflection,evolveBehaviorHabits,recallBehaviorHabits,habitRecallCandidate} from './cognitive-habits.mjs?v=7';
 import {evolveContinuity,motivationContext,recordMotivationIntentions,normalizeTurnIntentions,captureTurnIntentions,parseContinuityReflection,applyMotivationFeedback,applyLatentOps,applyLatentPromotions,latentEligibility,latentRows,latentContext,MOTIVATION_HALF_LIFE,LATENT_HALF_LIFE} from './cognitive-continuity.mjs?v=8';
-import {parseInitialization} from './cognitive-initialization.mjs?v=8';
+import {parseInitialization} from './cognitive-initialization.mjs?v=9';
 import {parseBehaviorFeedback,verifiedOfflineBehavior} from './cognitive-behavior.mjs?v=24';
 import {otherEvidence,parseOtherOps,evolveOtherProfile,recallOtherProfile} from './cognitive-other.mjs?v=9';
 
