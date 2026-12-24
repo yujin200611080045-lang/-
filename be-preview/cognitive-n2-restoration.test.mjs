@@ -40,7 +40,7 @@ const sent=[];
 const guarded=vm.runInNewContext(guardedSource+'\n'+requestBodySource+'\nbeGuardedChatRequest',{
  ...box,
  window:{...world,__beChatRepeat:{generateSingleChatReply:async({generate})=>generate('避免重复回复')}},
- beSearchRoleRule:empty,beChatVisionEvidence:async()=>'',beSearchAvailable:no,beCreativeFactsPrompt:empty,beSearchQuery:empty,beFreshSearchClaim:no,
+ beSearchRoleRule:empty,beChatVisionEvidence:async()=>'',beAttachStickerImages:messages=>messages,beSearchAvailable:no,beCreativeFactsPrompt:empty,beSearchQuery:empty,beFreshSearchClaim:no,
  request:async(p,messages)=>{sent.push(JSON.parse(JSON.stringify(messages)));return '{}';},beOnlineMemoryTraces:new Map(),
 });
 const requestBody=vm.runInNewContext(requestBodySource+'\nstyleLabRequestBody');
