@@ -155,7 +155,18 @@ function relationshipOverview(view,role,mask){
  if(r.development?.background&&r.development.origin==='seed')wrap.append(node('small','已有经历'),node('p',r.development.background));
  if(r.perceivedStage)wrap.append(node('small','我最近对这段关系的想法'),node('p',r.perceivedStage));
  if(r.feeling){wrap.append(node('p',r.feeling,'beCogRelationshipFeeling'));wrap.append(node('small',(r.feelingOrigin==='seed'?'起始感受 · 玩家设定':'感受记录')+(r.feelingTime?' · '+formatter.full(r.feelingTime):'')))}
- else {wrap.append(node('p','尚未记录角色当前的感受。后续相处中会逐渐形成。'));const recent=(view.state.relationships??[]).filter(a=>a.eventId!==view.relationshipSeed?.id&&a.reason).at(-1);if(recent)wrap.append(node('small','最近的已有关系记录'),node('p',voiceText(view,'relationship',recent.eventId+':'+recent.label,recent.reason)))}
+ else if(!view.initialization){wrap.append(node('p','尚未提取初始认知，不代表角色没有感情。'));}
+ else {wrap.append(node('p','尚无独立的当前感受记录，请参考下方初始认知。'));const recent=(view.state.relationships??[]).filter(a=>a.eventId!==view.relationshipSeed?.id&&a.reason).at(-1);if(recent)wrap.append(node('small','最近的已有关系记录'),node('p',voiceText(view,'relationship',recent.eventId+':'+recent.label,recent.reason)))}
+ if(view.initialization){
+  const baseline=view.initialization.data??{},section=node('div',null,'beCogRelationshipQualities');section.append(node('h3','初始认知 · 人设与已有经历'),node('small','独立于当前关系身份；数值为模拟估计，不代表双方确认。'));
+  let count=0;
+  for(const [key,label] of [['relationshipProfile','主观感受'],['relationships','关系维度'],['emotion','初始情绪'],['mood','初始心境'],['motivation','初始动机'],['self','自我认知'],['memory','已有经历']]){
+   const rows=(baseline[key]??[]).filter(r=>r.kind!=='unknown'&&r.evidence?.length&&r.evidence.every(id=>view.initialization.sources.some(source=>source.id===id&&!source.invalidated)));
+   if(!rows.length)continue;count+=rows.length;section.append(node('small',label));for(const row of rows)section.append(node('p',(row.label&&Number.isFinite(row.value)?row.label+' · '+row.value+'　':'')+row.text));
+  }
+  if(!count)section.append(node('p','资料中尚无可确认的初始情感条目。'));
+  wrap.append(section);
+ }
  const confirmation=node('div',null,'beCogRelationshipConfirmed');
  if(confirmed?.evidence?.length){const details=node('details');details.append(node('summary','确认依据'),...confirmed.evidence.map(e=>node('p',(e.actor==='role'?role.name:mask.name)+'：“'+e.quote+'”')));confirmation.append(details)}
  if(confirmed?.evidence?.length)wrap.append(confirmation);
@@ -311,11 +322,11 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    }
   }
   const defaultChatOn=!CognitiveCore.hasBranch(hub,scope),currentRow=view.history.findLast(r=>r.replyId&&!r.invalidated&&!r.discarded),currentEvent=currentRow&&view.events.find(e=>e.id===currentRow.eventId),rstatus=reflectionStatus?.(scope);
-  const runningStatus=node('div',null,'beCogRunStatus'),runText=node('small',defaultChatOn?'待首次私聊自动启用':!view.enabled?'认知已关闭':currentRow?.applied===false?'最近一轮认知未更新':view.state.updatedAt?'最近更新 · '+date(view.state.updatedAt):'认知已开启 · 等待新消息');
+  const runningStatus=node('div',null,'beCogRunStatus'),runText=node('small',defaultChatOn?'尚未建立认知 · 可先初始化':!view.enabled?'认知已关闭':currentRow?.applied===false?'最近一轮认知未更新':view.state.updatedAt?'最近更新 · '+date(view.state.updatedAt):'认知已开启 · 等待新消息');
   const toggleStatus=statusLine();runningStatus.append(runText,button(defaultChatOn||view.enabled?'关闭':'开启',()=>action(()=>toggle(scope,!(defaultChatOn||view.enabled)),toggleStatus)));
   if(rstatus?.pending)runningStatus.append(node('small','待整理 '+rstatus.pending+' 个事件'));
   if(currentRow?.applied===false)runningStatus.append(node('small',currentEvent?.audit?.error||'本轮未返回有效认知数据'));
-  if(!view.initialization&&!view.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded))runningStatus.append(button('初始化旧资料',()=>action(()=>initialize(scope),toggleStatus)));
+  if(!view.initialization&&!view.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded))runningStatus.append(button('初始化认知',()=>action(()=>initialize(scope),toggleStatus)));
   runningStatus.append(toggleStatus);head.append(runningStatus);
   const records=CognitiveCore.editableRecords(read(),scope),summaries=legacy(scope);
   if(selected.layer==='display'){
