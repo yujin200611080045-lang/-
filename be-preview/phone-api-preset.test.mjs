@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const versionScript=readFileSync(new URL('./phone-version-check.js',import.meta.url),'utf8');
 const coreStyles=readFileSync(new URL('./phone-core-legacy.css',import.meta.url),'utf8');
 const source=html.slice(html.indexOf('/* Model capabilities:'),html.indexOf('async function saveMask()'));
 const turn=()=>new Promise(r=>setImmediate(r));
@@ -28,7 +29,7 @@ test('API fields use native mobile-safe text input and mask the token without in
  assert.match(html,/__beAppBusy=\(\)=>view==='presets'\|\|/);
  assert.match(html,/__beModelBackgroundReady=\(allowHidden=false,scoped=false\)=>!window\.__beHomeSceneActive\?\.\(\)&&!pending&&view!=='presets'/);
  assert.match(html,/if\(v==='presets'\)window\.__beModelTasks\?\.cancelAutomatic/);
- assert.match(html,/function busy\(\)\{try\{return !!\(window\.__beHomeSceneActive\?\.\(\)\|\|view==='presets'\|\|pending/);
+ assert.match(versionScript,/function busy\(\)\{try\{return !!\(window\.__beHomeSceneActive\?\.\(\)\|\|view==='presets'\|\|pending/);
 });
 test('saving one preset persists exactly once without replacing focused inputs or exposing a key in status',async()=>{
  const f=fixture();f.ctx.beApiPresetPage();const before=f.shell.innerHTML;
