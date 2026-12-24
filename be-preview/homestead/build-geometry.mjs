@@ -268,7 +268,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(terrain?.experimental&&pose?.foundation==='stilts'){
      block(0,'pine',cx,floorY-height/2-.09,cz,.31,height,.31);
      block(0,'fieldstone',cx,floorY-height+.06,cz,.47,.26,.47);
-    }else block(0,'fieldstone',cx,floorY-height/2-.09,cz,w+.008,height,d+.008);
+    }else block(0,modernVilla?'limestone':'fieldstone',cx,floorY-height/2-.09,cz,w+.008,height,d+.008,modernVilla?{color:'#d6cfc1'}:{});
    }
    if(!holes.has(key)){
     const courtPaving=modernVilla&&index===0&&description.grade===1&&level.decks[key]==='terrace';
@@ -313,6 +313,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      else across(3,'pine',edge,y+(openingHigh+openingLow)/2,style==='trim'?.11:.077,openingHigh-openingLow+.04,.182,side*(span/2-.038),trim);
     }
     if(openingLow>0)across(2,mat,edge,y+openingLow/2,span+.014,openingLow,width);
+    // Continuous narrow sill for modern glazing, inside the existing wall envelope.
+    if(modernVilla&&!door&&style==='panoramic')across(3,'metal',edge,y+openingLow+.012,span+.04,.024,.132,0,'#514943');
     const crown=wallHeight-openingHigh;
     across(2,mat,edge,y+openingHigh+crown/2,span+.014,crown,width);
     if(modernVilla)across(3,'metal',edge,y+openingHigh-.018,span+.04,.038,.146,0,'#514943');
@@ -345,7 +347,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
    if(modernVilla){
     across(2,'limestone',edge,y+wallHeight-.045,wallLength+.012,.08,.145,0,'#d6cfc1');
-    if(wall.type!=='door')across(2,'limestone',edge,y+.038,wallLength+.012,.055,.145,0,'#d6cfc1');
+    if(wall.type==='wall')across(2,'limestone',edge,y+.038,wallLength+.012,.055,.145,0,'#d6cfc1');
+    else if(wall.type==='window'){const span=openingDimensions(wall,wallHeight,wallLength).width,sideWidth=(wallLength-span)/2;for(const sign of [-1,1])across(2,'limestone',edge,y+.038,sideWidth+.006,.055,.145,sign*(span/2+sideWidth/2),'#d6cfc1');}
    }else{
     across(2,'pine',edge,y+wallHeight-.055,wallLength+.025,.10,.164,0,trim);
     if(wall.type!=='door')across(2,'pine',edge,y+.048,wallLength+.018,.070,.154,0,trim);
