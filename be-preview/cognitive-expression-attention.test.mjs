@@ -88,3 +88,12 @@ test('both chat layouts check repeated communicative purpose without forcing top
   assert.match(system,/保留真正必要的关心、确认和连续讨论，不硬换话题/);
  }
 });
+
+test('interpersonal discovery is independent of affection and commitment in both N2 layouts',()=>{
+ for(const layout of ['single-v1','layered-v1']){
+  const rows=finalizeReplyLayout([{role:'system',content:'原始人设'},{role:'user',content:'什么时候能抱到大腿'}],{layout,baseVariant:'N2-cn-v1'});
+  const p=rows.filter(r=>r.role==='system').map(r=>r.content).join('\n');
+  for(const cue of ['感情强度、实际了解、探索意愿与关系投入','好感不证明了解','普通玩笑、抱怨、撒娇或自嘲','真实出现的表达方式、幽默、选择、兴趣与价值观','不强制慢热、提问','单次表现只构成暂时印象'])assert.ok(p.includes(cue),cue);
+  assert.equal(p.split('【他人认知与探索】').length,2);
+ }
+});
