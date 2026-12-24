@@ -51,7 +51,7 @@ import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=3';
 import { createPhoneWeather } from './phone-weather.mjs?v=04';
 import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=12';
 
-import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=613';
+import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=724';
 
 import * as offstage from './phone-offstage.mjs?v=21';
 import * as rolePhone from './phone-role-device.mjs?v=9';
@@ -487,7 +487,7 @@ try {
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=723',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=724',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
