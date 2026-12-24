@@ -535,3 +535,6 @@ console.log('PASS: same location persists across archive, actual departure, lega
  assert.deepEqual(offlineCapturePerceptions({...chapter,truncated:true},[input]),[]);
  console.log('PASS: source-bound immediate capture with neutral turns, private data excluded, independent recovery');
 }
+
+// Dynamic length check applies to default, custom and reroll prompts.
+for(const range of [{min:800,max:1500},{min:2000,max:3000},{min:100,max:100}])for(const reroll of [false,true]){const p=offlinePrompt({range,reroll})[0].content;assert.ok(p.includes('【正文篇幅自检｜常驻】'));assert.ok(p.includes('正文必须为 '+range.min+'–'+range.max+' 字'));assert.ok(p.includes('若不足 '+range.min+' 字'));assert.ok(p.includes('若超过 '+range.max+' 字'));assert.ok(!p.includes('自然内容不足可短于下限'));assert.ok(p.includes('不额外调用模型'));}
