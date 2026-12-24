@@ -1107,6 +1107,19 @@ export function selectReflectionDevelopment(rows,events,max=16){
  }
  return rows.map((row,index)=>({row,index})).sort((a,b)=>(scores.get(b.row.id)??0)-(scores.get(a.row.id)??0)||b.index-a.index).slice(0,max).map(r=>r.row);
 }
+// A bounded, query-independent view of already recorded personal attention.
+// This is source material, not a claim of current thoughts or a required topic.
+export function independentAttention(foundation,life,when){
+ const now=Date.parse(when);
+ const interests=(foundation?.status==='ready'?foundation.data?.interests??[]:[]).slice(0,4)
+  .map(r=>text(r.text,120)).filter(Boolean);
+ const goals=(foundation?.status==='ready'?foundation.data?.personalGoals??[]:[]).slice(0,2)
+  .map(r=>text(r.text,120)).filter(Boolean);
+ const visible=(life?.events??[]).filter(r=>r.kind==='personal'&&Number.isFinite(now)&&Date.parse(r.time)<=now&&text(r.text));
+ const recent=visible.slice(-2);
+ const experiences=recent.map(r=>({id:r.id,time:r.time,text:text(r.text,160)}));
+ return { ...(interests.length?{interests}:{}),...(goals.length?{goals}:{}),...(experiences.length?{experiences}:{}) };
+}
 export function finalizeLiveCognitionBudget(context){
  if(!context?.liveReply||!Number.isFinite(context.contextBudget?.targetChars))return context;
  const budget=context.contextBudget,limit=budget.targetChars;
@@ -1130,6 +1143,8 @@ export function finalizeLiveCognitionBudget(context){
  // Never erase current identity, boundaries, personal activity/plans or direct memories just to meet a soft character target.
  pruneOrphanCognitionMemory(context);
   context.modules=(context.modules??[]).filter(k=>Array.isArray(context[k])?context[k].length:context[k]!==undefined);
+ // Keep at least one independent source per available category under pressure.
+ for(const key of ['experiences','goals','interests'])drop('independentAttention.'+key,context.independentAttention?.[key],1);
  const selfCount=context.self?.length??0;deduplicateLiveUnderstanding(context);
  if((context.self?.length??0)<selfCount)omitted.push({key:'duplicateSelf',count:selfCount-context.self.length});
  context.modules=(context.modules??[]).filter(k=>!Array.isArray(context[k])||context[k].length);
@@ -1174,7 +1189,7 @@ export function recentBeforeInput(rows,input){
 // The modern cognition pipeline owns appraisal and state evolution. The reply
 // style only controls portrayal and expression; the plain N2 path is unchanged.
 // Original, role-neutral expression guidance; no extra generation or state.
-export const selectiveExpressionRule='【此刻的表达】专属人设与语言要求优先。完整原始设定是人格依据，当前原文与已确认经历是情境依据；认知摘要与后天倾向不能无证据替换人格，通用交流及心声规则不规定情绪强弱或人格优劣。自检不得把人物原有的不满、私心、情绪强度或不成熟的表达润色成通用的体贴话术；同样不为证明个性添加负面情绪。检查当前情境是否触及原始人设中的具体反应条件；若相关特征已被触发，保留其对判断和表达的实际影响，而不是只复现称呼、口癖或表面语气。认知状态、过去的心声和未说完的念头是可修订的语境，不是待执行任务。按此刻的注意与意愿承接话题及双方已经形成的共同语言，不照搬旧策略。【输出前自检】在同一次生成内默默核对实际 reply 与心声，不输出自检过程。按原始人设和当前语境修正模板化句式，尤其“听到你说……”及“我心里一下子就……”，包括同义变体；直接表达而非汇报感知和情绪。检查先否后肯、拉踩邀功、债务化亲密、空洞承诺、预判对方、强行总结与无必要二选一等生成套路；有真实语义需要的正常表达不误删。移除无表达动机的邀约、汇报、解释、情感总结和追问，不替对方预演后续交流；保留真实意图、个性、必要信息及功能标记。心声遵循正式聊天的心声规则。';
+export const selectiveExpressionRule='【此刻的表达】专属人设与语言要求优先。完整原始设定是人格依据，当前原文与已确认经历是情境依据；认知摘要与后天倾向不能无证据替换人格，通用交流及心声规则不规定情绪强弱或人格优劣。自检不得把人物原有的不满、私心、情绪强度或不成熟的表达润色成通用的体贴话术；同样不为证明个性添加负面情绪。检查当前情境是否触及原始人设中的具体反应条件；若相关特征已被触发，保留其对判断和表达的实际影响，而不是只复现称呼、口癖或表面语气。认知状态、过去的心声和未说完的念头是可修订的语境，不是待执行任务。按此刻的注意与意愿承接话题及双方已经形成的共同语言，不照搬旧策略。【输出前自检】在同一次生成内默默核对实际 reply 与心声，不输出自检过程。按原始人设和当前语境修正模板化句式，尤其“听到你说……”及“我心里一下子就……”，包括同义变体；直接表达而非汇报感知和情绪。检查先否后肯、拉踩邀功、债务化亲密、空洞承诺、预判对方、强行总结与无必要二选一等生成套路；有真实语义需要的正常表达不误删。比较最近数轮实际发送的正文与本轮拟发正文，识别交流行为及语义目的的重复，而不只比较措辞。若连续把普通闲聊处理为照料、叮嘱、安慰、顺从或询问生活事项，即使换了对象或事项也属于同一表达路径；已有确认且无新需要时，不再寻找下一项事务延续它。依据自身关注、判断和实际交流意愿选择表达，或自然收束；保留真正必要的关心、确认和连续讨论，不硬换话题。independentAttention 若存在，是独立于用户当前话题保留的原始兴趣、目标及既有个人经历线索，不代表此刻正在做或想这些事，也不是必须分享的清单。移除无表达动机的邀约、汇报、解释、情感总结和追问，不替对方预演后续交流；保留真实意图、个性、必要信息及功能标记。心声遵循正式聊天的心声规则。';
 // Natural expression remains independent of state evolution.
 // Move complete prompt blocks, never rewrite their contents or the user/assistant history.
 export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior=''){
@@ -1467,6 +1482,7 @@ export const CognitiveCore={
   const context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});
   const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);
   context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=materials?.liveReply?livePhoneSocialContext(branch,query,when,context.liveRecallCue):phoneSocialContext(branch,query,4,when);delete context.liveRecallCue;context.networkSeedAllowed=!(branch.state.socialNetwork?.edges??[]).some(e=>e.kind==='configured');if(foundation.status==='ready')context.roleFoundation=compactRoleFoundation(foundation);
+  if(materials?.liveReply&&!materials?.appAccess){const attention=independentAttention(foundation,branch.state.personalLife,when);if(Object.keys(attention).length)context.independentAttention=attention;}
   const aesthetic=scopedLife(hub,scope,when);if(aesthetic)context.aesthetic=aesthetic;
   if(foundation.status==='ready')context.ownership=scopeDescription(scope);
   if(!materials?.liveReply)context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
