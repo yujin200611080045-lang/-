@@ -465,7 +465,9 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  function visibility(){
   for(const {mesh,stage,levelIndex,occluding,side} of sections){
    const levelVisible=view.floor<0||levelIndex<=view.floor;
-   const roofVisible=stage!==4||view.roof&&(view.floor<0||levelIndex<view.floor);
+   // Exposed basement ceilings form the walkable ground plaza, not an overhead roof.
+   const gradePaving=description.grade===1&&levelIndex===0&&view.floor>=1;
+   const roofVisible=stage!==4||gradePaving||view.roof&&(view.floor<0||levelIndex<view.floor);
    const cut=occluding&&levelIndex===view.floor&&nearSide(side);
    const wallVisible=!occluding||view.walls&&(!cut||view.cut!=='cut');
    const scale=cut&&view.cut==='half'?.5:1;
@@ -588,7 +590,7 @@ export function createSiteBuildings(scene,world){
   }
   return null;
  }
- let inside=null,lastView='';
+ let inside=null,lastView='',lastCutawayHouse=null;
  function cutaway(id,floor,cut,position){
   if(inside!==id){
    models.get(inside)?.house.setView({floor:-1,roof:true,walls:true,cut:'full',near:null});
@@ -602,8 +604,8 @@ export function createSiteBuildings(scene,world){
   if(Math.abs(x-cx)>.12)near.add(x<cx?'west':'east');
   if(Math.abs(z-cz)>.12)near.add(z<cz?'north':'south');
   const state=[floor,cut,...near].join(':');
-  if(state===lastView)return false;
-  lastView=state;
+  if(state===lastView&&house===lastCutawayHouse)return false;
+  lastView=state;lastCutawayHouse=house;
   house.setView({floor,roof:false,walls:true,cut,near});
   return true;
  }

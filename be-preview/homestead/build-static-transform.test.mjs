@@ -10,3 +10,5 @@ test('cached building transforms retain cutaway, moving preview and animated ope
  assert.match(source,/root\.rotation\.y=angle;root\.updateMatrix\(\)/);
  assert.match(source,/else pivot\.rotation\.y=progress/);
 });
+
+test('ground plaza stays visible above basement in cutaway and rebuilt house receives view',()=>{assert.match(source,/const gradePaving=description\.grade===1&&levelIndex===0&&view\.floor>=1/);assert.match(source,/const roofVisible=stage!==4\|\|gradePaving/);assert.match(source,/state===lastView&&house===lastCutawayHouse/);});
