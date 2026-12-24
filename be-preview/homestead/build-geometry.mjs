@@ -97,6 +97,7 @@ export function createBuildAssets(){
  const hipRoof=roofShape('hip'),mansardRoof=roofShape('mansard');
  const gothic=gothicParts.map(part=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(part.position,3));g.setIndex(part.index);g.computeVertexNormals();return {geometry:g,glass:/Glass/i.test(part.name)}});
  const clearGlass=new THREE.MeshBasicMaterial({color:'#dcece7',transparent:true,opacity:.075,depthWrite:false,side:THREE.FrontSide});
+ const privacyGlass=new THREE.MeshStandardMaterial({color:'#d7ded7',roughness:.92,metalness:0});
  const sashHit=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
  const good=new THREE.MeshStandardMaterial({color:'#8ecaa3',transparent:true,opacity:.56,depthWrite:false});
  const bad=new THREE.MeshStandardMaterial({color:'#df957f',transparent:true,opacity:.54,depthWrite:false});
@@ -111,12 +112,12 @@ export function createBuildAssets(){
   return surfaces.get(key);
  }
  function dispose(){
-  box.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();clearGlass.dispose();
+  box.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();clearGlass.dispose();privacyGlass.dispose();
   for(const item of surfaces.values())item.dispose();
   for(const item of textures.values()){item.dispose();const canvas=item.image;if(canvas){canvas.width=canvas.height=1}}
   textures.clear();surfaces.clear();
  }
- return {box,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,clearGlass,surface,dispose};
+ return {box,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,clearGlass,privacyGlass,surface,dispose};
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
@@ -174,7 +175,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }else if(panoramic){
     for(const x of [.022,span-.022])piece(x,openingHeight/2,0,.044,openingHeight,.055,'#424846');
     for(const y of [.022,openingHeight-.022])piece(span/2,y,0,span,.044,.055,'#424846');
-    const glass=new THREE.Mesh(assets.box,assets.clearGlass);glass.position.set(span/2,openingHeight/2,0);glass.scale.set(span-.048,openingHeight-.048,.008);glass.raycast=()=>{};pivot.add(glass);
+    const privateWindow=level.id.startsWith('modern-canopy-villa-floor-')&&span<.9;
+    const glass=new THREE.Mesh(assets.box,privateWindow?assets.privacyGlass:assets.clearGlass);glass.position.set(span/2,openingHeight/2,0);glass.scale.set(span-.048,openingHeight-.048,.008);glass.raycast=()=>{};pivot.add(glass);
    }else{
    for(const x of [.029,span-.029])piece(x,openingHeight/2,0,.058,openingHeight,.068);
    for(const y of [.035,openingHeight-.035])piece(span/2,y,0,span,.07,.066);
@@ -263,7 +265,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      block(0,'fieldstone',cx,floorY-height+.06,cz,.47,.26,.47);
     }else block(0,'fieldstone',cx,floorY-height/2-.09,cz,w+.008,height,d+.008);
    }
-   if(!holes.has(key))block(1,material||level.floor,cx,floorY-.055,cz,w+.016,.13,d+.016);
+   if(!holes.has(key)){
+    const courtPaving=modernVilla&&index===0&&description.grade===1&&level.decks[key]==='terrace';
+    block(1,courtPaving?'limestone':material||level.floor,cx,floorY-.055,cz,w+.016,.13,d+.016,courtPaving?{color:'#d6cfc1'}:{});
+   }
   }
   for(const [key,material] of Object.entries(level.columns)){
    const [x,z]=cellPoint(key),[cx,cz]=pointAt(metric,x+.5,z+.5);
@@ -296,12 +301,14 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const remainder=(wallLength-span)/2;
     for(const side of [-1,1]){
      across(2,mat,edge,y+wallHeight/2,remainder+.014,wallHeight,width,side*(span/2+remainder/2));
-     across(3,'pine',edge,y+(openingHigh+openingLow)/2,style==='trim'?.11:.077,openingHigh-openingLow+.04,.182,side*(span/2-.038),trim);
+     if(modernVilla)across(3,'metal',edge,y+(openingHigh+openingLow)/2,.04,openingHigh-openingLow+.025,.146,side*(span/2-.020),'#514943');
+     else across(3,'pine',edge,y+(openingHigh+openingLow)/2,style==='trim'?.11:.077,openingHigh-openingLow+.04,.182,side*(span/2-.038),trim);
     }
     if(openingLow>0)across(2,mat,edge,y+openingLow/2,span+.014,openingLow,width);
     const crown=wallHeight-openingHigh;
     across(2,mat,edge,y+openingHigh+crown/2,span+.014,crown,width);
-    across(3,'pine',edge,y+openingHigh-.025,span+.09,style==='trim'?.115:.078,.194,0,trim);
+    if(modernVilla)across(3,'metal',edge,y+openingHigh-.018,span+.04,.038,.146,0,'#514943');
+    else across(3,'pine',edge,y+openingHigh-.025,span+.09,style==='trim'?.115:.078,.194,0,trim);
     if(door&&index===(description.grade??0)){
      const outward=doorOutward(level,edge);
      if(outward){
@@ -337,7 +344,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
   }
   if(description.grade===1&&index===1){for(const edge of new Set([...rails,...courtGuards]))modernGuard(edge,y);}
-  else for(const edge of rails)rail(edge,y);
+  else for(const edge of rails){if(modernVilla&&index>(description.grade??0))modernGuard(edge,y);else rail(edge,y);}
   // Lightweight cantilever canopy: entirely above the existing entrance landing.
   if(modernVilla&&index===(description.grade??0)&&level.walls['h:4,7']?.type==='door'&&['3,7','4,7','5,7'].every(k=>level.decks[k]==='terrace')){
    const e=edgeAt(metric,'h:4,7');
@@ -362,8 +369,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const cx=sx+stair.dx*distance,cz=sz+stair.dz*distance;
     const top=y+rise*(n+1);
     if(openVillaStair){
-     block(2,'walnut',cx,top-.045,cz,stair.dx?run/steps+.012:treadWidth,.09,stair.dz?run/steps+.012:treadWidth,{color:'#a98b72'});
-     if(n%2===0||n===steps-1)for(const sign of [-1,1])block(2,'metal',cx+stair.dz*sign*(treadWidth/2-.035),top+.42,cz-stair.dx*sign*(treadWidth/2-.035),.035,.84,.035,{color:'#514943'});
+     block(2,'walnut',cx,top-.035,cz,stair.dx?run/steps+.012:treadWidth,.07,stair.dz?run/steps+.012:treadWidth,{color:'#a98b72'});
+     if(n===0||n%3===0||n===steps-1)for(const sign of [-1,1])block(2,'metal',cx+stair.dz*sign*(treadWidth/2-.035),top+.42,cz-stair.dx*sign*(treadWidth/2-.035),.035,.84,.035,{color:'#514943'});
      continue;
     }
     block(2,'pine',cx,top-.064,cz,stair.dx?run/steps+.016:treadWidth,.126,stair.dz?run/steps+.016:treadWidth);
@@ -382,7 +389,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     for(let a=x;a<x+w;a++)for(let b=z;b<z+d;b++){
      for(const edge of cellEdges(a,b)){
       const other=edgeCells(edge).find(key=>key!==cellKey(a,b));
-      if(roof.get(other)?.type!=='terrace'&&!Object.hasOwn(description.levels[index+1]?.level.cells??{},other))rail(edge,top);
+      if(roof.get(other)?.type!=='terrace'&&!Object.hasOwn(description.levels[index+1]?.level.cells??{},other)){if(modernVilla)modernGuard(edge,top);else rail(edge,top);}
      }
     }
     continue;
