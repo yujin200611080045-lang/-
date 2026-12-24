@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const coreStyles=readFileSync(new URL('./phone-core-legacy.css',import.meta.url),'utf8');
 const source=html.slice(html.indexOf('/* Model capabilities:'),html.indexOf('async function saveMask()'));
 const turn=()=>new Promise(r=>setImmediate(r));
 function fixture({maskSupported=true}={}){
@@ -19,8 +20,9 @@ test('API fields use native mobile-safe text input and mask the token without in
  assert.match(f.shell.innerHTML,/id="pu" type="url" inputmode="url"/);
  assert.match(f.shell.innerHTML,/id="pk" name="api-token"[^>]*type="text" inputmode="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"/);
  assert.match(f.shell.innerHTML,/id="pm" type="text" inputmode="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"/);
- assert.match(html,/\.beApiPresetForm input:not\(\[type=range\]\).*?font:16px/s);
- assert.match(html,/\.beApiPresetForm #pk\[type=text\]\{-webkit-text-security:disc\}/);assert.equal(f.count(),0);
+ assert.match(html,/<link rel="stylesheet" href="\.\/phone-core-legacy\.css\?v=1">/);
+ assert.match(coreStyles,/\.beApiPresetForm input:not\(\[type=range\]\).*?font:16px/s);
+ assert.match(coreStyles,/\.beApiPresetForm #pk\[type=text\]\{-webkit-text-security:disc\}/);assert.equal(f.count(),0);
  const g=fixture({maskSupported:false});g.ctx.beApiPresetPage();assert.match(g.shell.innerHTML,/id="pk"[^>]*type="password"/);
  // Background work and auto-updates yield to this editor, rather than refreshing or packing a large snapshot while typing.
  assert.match(html,/__beAppBusy=\(\)=>view==='presets'\|\|/);
