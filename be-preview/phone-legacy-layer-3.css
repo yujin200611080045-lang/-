@@ -1,0 +1,325 @@
+
+main[hidden]{display:none!important}
+.phone-login{max-width:360px;margin:12vh auto 0;padding:0 20px;color:#fff;text-align:left}
+.phone-login h1{font-size:40px;font-weight:500;margin:0 0 35px}
+.phone-login label,.phone-login button{display:block;width:100%}
+.phone-login input,.phone-panel input{width:100%;font-size:16px}
+.phone-login label[hidden],.phone-panel [hidden]{display:none!important}
+.phone-login p,.phone-panel p{font-size:14px;line-height:1.5}
+.phone-login p:empty{display:none}
+.phone-panel{max-width:min(360px,calc(100% - 28px));width:100%;color:#fff;background:#101020;border:1px solid #454545;border-radius:20px;padding:22px}
+.phone-panel::backdrop{background:#000a}
+.phone-panel button{display:block;width:100%;margin:8px 0}
+#shell .beMountainColorsEntry{width:100%;margin:0}
+#shell .beMountainEditor h2{margin:0 0 12px;font-size:19px}
+#shell .beMountainEditor .beWidgetPreview{min-height:0;margin-bottom:8px}
+#shell .beMountainEditor label{display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:12px}
+#shell .beMountainEditor input[type=color]{width:48px;height:40px;margin:0;padding:3px;cursor:pointer}
+#shell .beMountainEditor [role=status]:empty{display:none}
+.phone-panel .phone-code{margin:4px 0 10px}
+
+/* Unified desktop grid: last in cascade, independent of legacy three-column styles. */
+#shell .beDesktop .beDesktopPage>.beApps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--be-grid-cell,72px);gap:var(--be-grid-gap,10px);align-items:stretch;justify-items:stretch;align-content:start;padding:0}
+#shell .beDesktop .beDesktopPage>.beApps>[data-desktop-item]{box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;max-width:none;max-height:none;margin:0;align-self:stretch;justify-self:stretch}
+#shell .beDesktop .beDesktopPage>.beApps>.beApp{justify-content:center;gap:4px;padding:0}
+#shell .beDesktop .beDesktopPage>.beApps>.beApp .beTile{width:min(78%,62px);height:auto;aspect-ratio:1;max-height:calc(var(--be-grid-cell,72px) - 19px);flex-shrink:0}
+#shell .beDesktop .beDesktopPage>.beApps>.beWidget{overflow:visible}
+#shell .beDesktop .beDesktopPage>.beApps>.beTodoWidget[data-desktop-item]{width:100%;height:100%;max-width:none;max-height:none;justify-self:stretch;aspect-ratio:1}
+#shell .beDesktop .beDesktopPage>.beApps :is(.beHeader,.beWeather){box-sizing:border-box;height:100%;min-height:0}
+#shell .beDesktop .beDesktopPage>.beApps :is(.beHeaderWrap,.beWeatherWrap){height:100%}
+
+/* Smoked glass: material belongs to the glyph, never to its tile. */
+#shell .beDesktop[data-icon-style="smoked"] .beApp .beTile,#shell .beBeautify .beStyleSample[data-style="smoked"]{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;clip-path:none!important;border-radius:0!important;color:#b8bec5;overflow:visible}
+#shell .beDesktop[data-icon-style="smoked"] .beApp .beTile::before,#shell .beDesktop[data-icon-style="smoked"] .beApp .beTile::after{content:none!important}
+#shell .beDesktop[data-icon-style="smoked"] .beApp .beTile svg,#shell .beBeautify .beStyleSample[data-style="smoked"] svg{width:76%;height:76%;overflow:visible;filter:drop-shadow(0 -0.65px 0 rgba(247,250,255,.85)) drop-shadow(0 1px 0 rgba(15,20,27,.8)) drop-shadow(0 2px 2px rgba(0,0,0,.25));stroke:rgba(122,132,145,.64);stroke-width:2.15;fill:none}
+#shell .beDesktop[data-icon-style="smoked"] .beApp .beTile svg :is(path,circle,rect,line,polyline,polygon,ellipse),#shell .beBeautify .beStyleSample[data-style="smoked"] svg :is(path,circle,rect,line,polyline,polygon,ellipse){stroke:inherit}
+.bcTile svg,.bcLibrary svg,.bcPreview svg{width:100%;height:100%;display:block;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.bcTile{background:none!important;border:0!important;box-shadow:none!important}.bcSway{animation:bcSway var(--bc-period,4s) ease-in-out infinite alternate;transform-origin:0 0}.bcCharm{animation:bcSway var(--bc-period,5s) ease-in-out infinite alternate;animation-delay:-.4s;--bc-amp:3deg;transform-origin:0 0}@keyframes bcSway{from{transform:rotate(calc(-1 * var(--bc-amp)))}to{transform:rotate(var(--bc-amp))}}.beDesktop:not([data-be-paging]) .beDesktopPage[inert] :is(.bcSway,.bcCharm){animation-play-state:paused}@media(prefers-reduced-motion:reduce){.bcSway,.bcCharm{animation:none}}.bcEditor{box-sizing:border-box;width:min(94vw,420px);max-height:88dvh;overflow:auto;background:#202027;color:#eee;border:1px solid #555;border-radius:18px;padding:14px;font:14px system-ui}.bcEditor::backdrop{background:#0008}.bcPreview{height:180px;position:sticky;top:0;background:#202027;z-index:2}.bcFields,.bcGlobal,.bcCharms details{display:grid;gap:8px}.bcEditor label{display:flex;align-items:center;justify-content:space-between;gap:6px}.bcEditor input[type=text]{width:75px}.bcEditor input[type=range]{width:45%}.bcEditor button,.bcEditor select{background:#393943;color:#eee;border:1px solid #666;border-radius:8px;padding:7px}.bcActions{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.bcEditor button[aria-pressed=true]{background:#777}.bcLibrary{height:154px}
+/* Vellum: translucent matte paper, not polished glass. */
+#shell .beDesktop[data-icon-style="vellum"] .beApp .beTile,#shell .beBeautify .beStyleSample[data-style="vellum"]{position:relative;isolation:isolate;clip-path:none!important;border-radius:23%;background:linear-gradient(145deg,rgba(246,244,237,.72),rgba(219,222,220,.47))!important;border:0!important;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.26),0 1px 2px rgba(0,0,0,.08)!important;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);color:#45494a;overflow:hidden}
+#shell .beDesktop[data-icon-style="vellum"] .beApp .beTile::before,#shell .beBeautify .beStyleSample[data-style="vellum"]::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.17;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .16' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");mix-blend-mode:multiply}
+#shell .beDesktop[data-icon-style="vellum"] .beApp .beTile::after{content:none!important}
+#shell .beDesktop[data-icon-style="vellum"] .beApp .beTile svg,#shell .beBeautify .beStyleSample[data-style="vellum"] svg{position:relative;z-index:1;width:53%;height:53%;stroke-width:1.35;filter:none;opacity:.92}
+
+/* White fog and milky gel: distinct translucent white icon materials. */
+#shell .beDesktop:is([data-icon-style="whitefog"],[data-icon-style="milkygel"]) .beApp .beTile,#shell .beBeautify .beStyleSample:is([data-style="whitefog"],[data-style="milkygel"]){position:relative;isolation:isolate;clip-path:none!important;border:0!important;overflow:hidden;color:#fff}
+#shell .beDesktop[data-icon-style="whitefog"] .beApp .beTile,#shell .beBeautify .beStyleSample[data-style="whitefog"]{border-radius:25%;background:rgba(255,255,255,.23)!important;box-shadow:none!important;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+#shell .beDesktop[data-icon-style="milkygel"] .beApp .beTile,#shell .beBeautify .beStyleSample[data-style="milkygel"]{border-radius:30%;background:radial-gradient(ellipse at 35% 16%,rgba(255,255,255,.62),rgba(255,255,255,.32) 48%,rgba(245,245,249,.22) 78%,rgba(255,255,255,.4))!important;box-shadow:inset 0 1px 3px rgba(255,255,255,.38),inset 0 -2px 5px rgba(255,255,255,.15),0 2px 4px rgba(0,0,0,.08)!important;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#shell .beDesktop:is([data-icon-style="whitefog"],[data-icon-style="milkygel"]) .beApp .beTile::before,#shell .beDesktop:is([data-icon-style="whitefog"],[data-icon-style="milkygel"]) .beApp .beTile::after,#shell .beBeautify .beStyleSample:is([data-style="whitefog"],[data-style="milkygel"])::before,#shell .beBeautify .beStyleSample:is([data-style="whitefog"],[data-style="milkygel"])::after{content:none!important}
+#shell .beDesktop:is([data-icon-style="whitefog"],[data-icon-style="milkygel"]) .beApp .beTile svg,#shell .beBeautify .beStyleSample:is([data-style="whitefog"],[data-style="milkygel"]) svg{position:relative;z-index:1;width:52%;height:52%;stroke-width:1.55;filter:none}
+#shell .beDesktop[data-icon-style="milkygel"] .beApp .beTile svg,#shell .beBeautify .beStyleSample[data-style="milkygel"] svg{stroke-width:1.8;filter:drop-shadow(0 1px 1px rgba(80,80,90,.18))}
+
+/* Monochrome collection. All six treatments share the existing full-size
+   interactive tile; only the material layer and glyph paint are changed.
+   No live filters on wallpaper, images or widgets and no animation/timers. */
+#shell .beDesktop:is([data-icon-style="obsidian"],[data-icon-style="paperfold"],[data-icon-style="negativefilm"],[data-icon-style="silverthread"],[data-icon-style="darkengraved"],[data-icon-style="moonfade"]) .beApp .beTile,
+#shell .beBeautify .beStyleSample:is([data-style="obsidian"],[data-style="paperfold"],[data-style="negativefilm"],[data-style="silverthread"],[data-style="darkengraved"],[data-style="moonfade"]){
+ position:relative;isolation:isolate;overflow:visible;clip-path:none!important;border:0!important;box-shadow:none!important;background:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:var(--be-material-ink,#eee);border-radius:0!important;
+}
+#shell .beDesktop:is([data-icon-style="obsidian"],[data-icon-style="paperfold"],[data-icon-style="negativefilm"],[data-icon-style="silverthread"],[data-icon-style="darkengraved"],[data-icon-style="moonfade"]) .beApp .beTile::before,
+#shell .beBeautify .beStyleSample:is([data-style="obsidian"],[data-style="paperfold"],[data-style="negativefilm"],[data-style="silverthread"],[data-style="darkengraved"],[data-style="moonfade"])::before{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:0;background:var(--be-material-plate,none);border-radius:var(--be-material-radius,0);clip-path:var(--be-material-shape,none);box-shadow:var(--be-material-shadow,none);
+}
+#shell .beDesktop:is([data-icon-style="obsidian"],[data-icon-style="paperfold"],[data-icon-style="negativefilm"],[data-icon-style="silverthread"],[data-icon-style="darkengraved"],[data-icon-style="moonfade"]) .beApp .beTile>svg,
+#shell .beBeautify .beStyleSample:is([data-style="obsidian"],[data-style="paperfold"],[data-style="negativefilm"],[data-style="silverthread"],[data-style="darkengraved"],[data-style="moonfade"])>svg{
+ position:relative;z-index:1;display:block;width:var(--be-material-glyph,54%);height:var(--be-material-glyph,54%);max-width:none;stroke-width:var(--be-material-line,1.45);overflow:visible;filter:var(--be-material-filter,none);pointer-events:none;
+}
+#shell .beDesktop:is([data-icon-style="obsidian"],[data-icon-style="paperfold"],[data-icon-style="negativefilm"],[data-icon-style="silverthread"],[data-icon-style="darkengraved"],[data-icon-style="moonfade"]) .beApp .beTile>.beCoupleUnread{z-index:2}
+#shell .beDesktop[data-icon-style="obsidian"] .beApp .beTile,#shell .beBeautify .beStyleSample[data-style="obsidian"]{
+ --be-material-plate:radial-gradient(ellipse at 25% 5%,#51515155,transparent 59%),linear-gradient(145deg,#313131,#191919 53%,#101010);
+ --be-material-radius:16%;--be-material-ink:#dedede;--be-material-line:1.55;--be-material-filter:drop-shadow(0 1px .35px #0009);
+}
+#shell .beDesktop[data-icon-style="paperfold"] .beApp .beTile,#shell .beBeautify .beStyleSample[data-style="paperfold"]{
+ --be-material-plate:linear-gradient(90deg,#e9e9e9 0%,#f5f5f5 44%,#cecece 49.8%,#929292 50.2%,#b5b5b5 75%,#989898 100%);
+ --be-material-shape:polygon(0 10%,50% 0,100% 10%,100% 90%,50% 100%,0 90%);--be-material-ink:#242424;--be-material-glyph:53%;--be-material-line:1.55;
+}
+#shell .beDesktop[data-icon-style="negativefilm"] .beApp .beTile,#shell .beBeautify .beStyleSample[data-style="negativefilm"]{
+ --be-material-plate:linear-gradient(90deg,#242424 0 50%,#eeeeee 50% 100%);
+ --be-material-radius:7%;--be-material-ink:#f5f5f5;--be-material-line:1.55;
+}
+#shell .beDesktop[data-icon-style="silverthread"] .beApp .beTile,#shell .beBeautify .beStyleSample[data-style="silverthread"]{
+ --be-material-plate:radial-gradient(ellipse at center,#ffffff12 0%,#ffffff08 38%,transparent 69%);
+ --be-material-glyph:62%;--be-material-ink:#f2f2f2;--be-material-line:1.12;--be-material-filter:drop-shadow(0 .5px .6px #0008);
+}
+#shell .beDesktop[data-icon-style="darkengraved"] .beApp .beTile,#shell .beBeautify .beStyleSample[data-style="darkengraved"]{
+ --be-material-plate:linear-gradient(155deg,#303030,#232323);--be-material-radius:13%;
+ --be-material-ink:#919191;--be-material-line:1.55;--be-material-filter:drop-shadow(0 -.6px 0 #000b) drop-shadow(0 .6px 0 #ffffff23);
+}
+#shell .beDesktop[data-icon-style="moonfade"] .beApp .beTile,#shell .beBeautify .beStyleSample[data-style="moonfade"]{
+ --be-material-plate:radial-gradient(ellipse 50% 37% at 48% 37%,#e6e6e655 0%,#aaaaaa24 50%,transparent 100%),radial-gradient(ellipse 50% 48% at 50% 50%,#82828218,transparent 100%);
+ --be-material-ink:#e8e8e8;--be-material-glyph:58%;--be-material-line:1.3;--be-material-filter:drop-shadow(0 .5px .6px #0008);
+}
+
+
+
+#shell:has(.beBeautify){padding-inline:clamp(16px,5vw,26px);scroll-padding-top:14px}
+#shell .beStudioNav{max-width:540px;margin:0 auto 22px;display:grid;grid-template-columns:48px 1fr 64px;align-items:center;text-align:center;gap:8px;font-size:17px}
+#shell .beStudioNav button{width:42px;height:44px;border:0;background:#151515;border-radius:50%;padding:0;font:32px/1 Georgia,serif}
+#shell .beStudioNavLabel,#shell .beStudioKicker{font:500 10px/1.5 system-ui,sans-serif;letter-spacing:.15em;color:#aaa}
+#shell .beBeautify{max-width:540px;padding-bottom:32px}
+#shell .beStudioHero{padding:22px 0 24px;border-top:1px solid #252525;border-bottom:1px solid #252525}
+#shell .beStudioHero h1{font-size:clamp(30px,9vw,44px);line-height:1.2;margin:8px 0 7px;font-weight:400;letter-spacing:.025em}
+#shell .beStudioHero p{font-size:13px;color:#a7a7a7;margin:0}
+#shell .beStudioQuick{display:flex;gap:8px;margin-top:20px}
+#shell .beStudioQuick button{flex:1;min-height:42px;margin:0;padding:8px;border:1px solid #333;background:#111;border-radius:24px;font-size:13px}
+#shell .beStudioSection{margin:30px 0;scroll-margin-top:12px}
+#shell .beStudioHeading{display:flex;align-items:end;justify-content:space-between;gap:8px;margin:0 0 13px}
+#shell .beStudioHeading h2{font-size:23px;line-height:1.3;font-weight:400;margin:4px 0 0}
+#shell .bePresetCurrent{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0}
+#shell .bePresetCurrent>div,#shell .beDesktopPresetInfo{display:grid;min-width:0;gap:6px}
+#shell .bePresetCurrent strong,#shell .beDesktopPresetInfo strong{font-weight:400;font-size:16px;overflow-wrap:anywhere}
+#shell .bePresetCurrent small,#shell .beDesktopPresetInfo small{font:11px/1.45 system-ui,sans-serif;color:#aaa}
+#shell .bePresetCurrent button{width:auto;min-height:42px;padding:8px 14px;margin:0;flex:none;border:0;border-radius:22px;background:#e5e0d7;color:#161616;font-size:13px}
+#shell .bePresetUpdate{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;padding:6px 10px;margin:2px 0 9px;border:0;border-radius:10px;background:#ffffff0b;font-size:13px;text-align:left}
+#shell .beDesktopPresetRows{display:grid;gap:10px}
+#shell .beDesktopPresetRow{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:13px;padding:9px 10px;background:#101010;border-radius:13px}
+#shell .beDesktopPresetRow[data-active="true"]{background:#ffffff0d}
+#shell .beDesktopPresetCover{display:block;position:relative;height:88px;overflow:hidden;border-radius:9px;background:radial-gradient(ellipse at 25% 15%,#62605d,#262525 60%,#111);isolation:isolate}
+#shell .beDesktopPresetCover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#shell .beDesktopPresetMini{position:absolute;inset:11% 10%;display:grid;grid-template-columns:repeat(2,1fr);gap:5%;align-content:start}
+#shell .beDesktopPresetMini i,#shell .beDesktopPresetMini b{display:block;aspect-ratio:1;border-radius:24%;background:#ffffff35;box-shadow:0 0 5px #0002}
+#shell .beDesktopPresetMini b{grid-column:1/-1;aspect-ratio:2.4;border-radius:6px}
+#shell .beDesktopPresetActions{display:flex;flex-wrap:wrap;gap:6px}
+#shell .beDesktopPresetActions button{width:auto;min-height:34px;margin:0;padding:5px 10px;border:0;border-radius:18px;background:#ffffff0d;color:#ccc;font-size:11px}
+#shell .beDesktopPresetActions button:first-child:not(:disabled){background:#dedbd1;color:#171717}
+#shell .beDesktopPresetActions button:disabled{opacity:.45}
+#shell .beDesktopPresetEmpty,#shell .beDesktopPresetStatus{font-size:12px;color:#999;line-height:1.6;margin:7px 0 0}
+#shell .beDesktopPresetStatus:empty{display:none}
+.beDesktopPresetDialog label{display:grid;gap:8px;margin:14px 0;color:#aaa;font-size:13px}
+.beDesktopPresetDialog input{width:100%;min-height:44px;box-sizing:border-box}
+#shell .beStudioCount{color:#b8b8b8;font-size:11px;white-space:nowrap;margin-bottom:3px}
+#shell .beBeautify .beWallpaperEntry{display:flex;align-items:center;gap:14px;padding:9px;text-align:left;border:1px solid #292929;border-radius:17px;background:#101010;margin:0}
+#shell .beStudioWallpaperThumb{display:block;flex:none;width:64px;height:82px;border-radius:10px;background:radial-gradient(ellipse at 30% 20%,#515151,#242424 50%,#090909);background-size:cover;background-position:center;border:1px solid #ffffff18}
+#shell .beStudioWallpaperCopy{display:grid;gap:7px;flex:1}
+#shell .beStudioWallpaperCopy strong{font-size:16px;font-weight:400}
+#shell .beStudioWallpaperCopy small{font-size:12px;color:#999}
+#shell .beStudioArrow{font:26px Georgia,serif;color:#aaa;padding:0 9px}
+#shell .beBeautify .beWidgetLibrary{gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#shell .beBeautify .beWidgetLibrary article{display:flex;flex-direction:column;min-width:0;background:#0e0e0e;border:1px solid #272727;border-radius:16px;padding:7px;overflow:hidden}
+#shell .beBeautify .beWidgetPreview{min-height:0;height:auto;aspect-ratio:1.12;background:radial-gradient(ellipse at 45% 30%,#30302f,#1a1a1a 62%,#151515);border:0;border-radius:10px;padding:7px}
+#shell .beBeautify .beWidgetCaption{margin:4px 1px 0;min-height:49px;gap:2px}
+#shell .beWidgetIdentity{min-width:0;display:grid;gap:4px}
+#shell .beWidgetIdentity h3{font-size:clamp(12px,3.5vw,15px);line-height:1.3;font-weight:400}
+#shell .beWidgetIdentity small{font:10px/1.4 system-ui,sans-serif;color:#969696;white-space:nowrap}
+#shell .beBeautify .beStudioDetail{width:100%;display:flex;justify-content:space-between;align-items:center;min-height:36px;text-align:left;margin:auto 0 0;padding:6px 4px;border:0;border-top:1px solid #292929;border-radius:0;background:transparent;font-size:12px;color:#bcbcbc}
+#shell .beBeautify .beStudioDetail span{font:20px Georgia,serif}
+#shell .beBeautify .beWidgetCaption .beStudioAdd{width:42px;height:42px;color:#fff;font:24px/1 system-ui,sans-serif}
+#shell .beBeautify .beStyleList{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#shell .beBeautify .beStyleList button{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:8px;text-align:left;border:1px solid #292929;border-radius:14px;background:#101010;min-width:0}
+#shell .beBeautify .beStyleList button[aria-pressed=true]{border-color:#bbb;background:#181818}
+#shell .beBeautify .beStyleList button[aria-pressed=true]::after{content:"✓";position:absolute;right:12px;top:12px;border-radius:50%;width:18px;height:18px;display:grid;place-items:center;background:#eee;color:#111;font:12px system-ui,sans-serif}
+#shell .beStudioIconStage{display:flex;align-items:center;justify-content:center;gap:5px;min-height:74px;padding:12px 4px;background:linear-gradient(145deg,#454545,#232323 48%,#111);border-radius:8px}
+#shell .beBeautify .beStudioIconStage .beStyleSample{width:clamp(26px,8vw,38px);height:clamp(26px,8vw,38px);flex:none;margin:0}
+#shell .beStudioStyleTitle{font-size:14px;margin:2px 2px 0}
+#shell .beBeautify .beStyleList small{font-size:10px;line-height:1.5;color:#aaa;margin:0 2px 3px}
+#shell .beStudioDockPreview{display:grid;place-items:end center;min-height:108px;padding:12px;border-radius:16px;background-image:var(--be-studio-wallpaper,linear-gradient(150deg,#575757,#242424 60%,#111));background-size:cover;background-position:center;overflow:hidden;margin-bottom:10px}
+#shell .beStudioDockGlass{display:flex;justify-content:center;align-items:center;gap:10px;width:min(100%,290px);min-height:58px;border-radius:18px;padding:8px;border:1px solid transparent;background:linear-gradient(145deg,#ffffff24,#ffffff08 65%,#ffffff19);backdrop-filter:blur(5px) saturate(1.22);-webkit-backdrop-filter:blur(5px) saturate(1.22);box-shadow:0 4px 10px #0002}
+#shell .beBeautify .beStudioDockGlass .beStyleSample{margin:0;width:35px;height:35px}
+#shell .beBeautify .beDockChoices{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#shell .beBeautify .beDockChoices button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:62px;border:1px solid #303030;background:#111;border-radius:11px;font-size:10px;padding:6px 2px}
+#shell .beBeautify .beDockChoices button svg{width:23px;height:23px;max-width:none}
+#shell .beBeautify .beDockChoices button[aria-pressed=true]{background:#e8e7e3;color:#111;border-color:#e8e7e3}
+#shell .beStudioTip{font-size:12px;line-height:1.8;color:#aaa;border-top:1px solid #282828;padding-top:18px}
+@media(max-width:340px){#shell .beBeautify .beWidgetLibrary{grid-template-columns:minmax(0,1fr)}#shell .beBeautify .beStyleList{grid-template-columns:minmax(0,1fr)}}
+
+
+.beGlassPortrait{display:grid;place-items:center;width:100%;min-width:0;min-height:0;container-type:inline-size;--be-portrait-opacity:.12;--be-portrait-blur:5px;color:#fff}
+.beGlassPortraitPanel{position:relative;display:flex;align-items:center;width:100%;height:clamp(88px,31cqi,155px);max-height:100%;overflow:hidden;border:0;border-radius:clamp(17px,6cqi,28px);background:linear-gradient(150deg,rgba(255,255,255,var(--be-portrait-opacity)),rgba(255,255,255,0) 85%);-webkit-backdrop-filter:blur(var(--be-portrait-blur)) saturate(1.12);backdrop-filter:blur(var(--be-portrait-blur)) saturate(1.12);box-shadow:0 5px 16px #0002}
+.beGlassPortraitPhoto{position:relative;display:grid;place-items:center;overflow:hidden;min-width:0;min-height:0}
+.beGlassPortraitPhoto img{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:var(--be-portrait-fit,cover);object-position:var(--be-portrait-position) var(--be-portrait-position-y,50%);transform:scale(var(--be-portrait-zoom,1));transform-origin:var(--be-portrait-position) var(--be-portrait-position-y,50%)}
+.bePortraitInitial{display:grid;place-items:center;width:100%;height:100%;background:radial-gradient(ellipse at 35% 25%,#ffffff40,#ffffff0d);font:400 clamp(18px,12cqi,42px)/1 Georgia,serif;color:#fff}
+.bePortraitFade .beGlassPortraitPhoto{position:absolute;inset:0 auto 0 0;width:var(--be-portrait-photo-width,66%);height:100%;-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 38%,#000b 63%,transparent 100%);mask-image:linear-gradient(90deg,#000 0%,#000 38%,#000b 63%,transparent 100%)}
+.beGlassPortraitText{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:5px;min-width:0;text-shadow:0 1px 5px #0007}
+.bePortraitFade .beGlassPortraitText{width:var(--be-portrait-text-width,39%);margin-left:auto;padding:8px 12px 8px 2px;box-sizing:border-box}
+.bePortraitFade .beGlassPortraitText strong{font:400 clamp(14px,7cqi,30px)/1.2 Georgia,"Be Song",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bePortraitFade .beGlassPortraitText small{font:400 clamp(9px,3.6cqi,13px)/1.45 "Be Song",serif;color:#ffffffe0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.beFloatingTime .beGlassPortraitPanel{border-radius:999px;padding:clamp(6px,3cqi,14px);gap:clamp(6px,4cqi,16px)}
+.beFloatingTime .beGlassPortraitPhoto{width:29%;aspect-ratio:1;flex:none;border-radius:var(--be-portrait-radius);max-height:100%}
+.beFloatingTime .beGlassPortraitText{flex:1;text-align:center;gap:2px;overflow:hidden}
+.beFloatingClock{font:italic clamp(23px,13cqi,56px)/.95 Georgia,serif;letter-spacing:-.055em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.beFloatingDate,.beFloatingLabel{font:400 clamp(8px,3.5cqi,13px)/1.3 "Be Song",serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffffe0}
+#shell .beWidgetPreview .beGlassPortraitPanel{height:clamp(58px,48cqi,94px);border-radius:12px}
+#shell .beWidgetPreview .beFloatingTime .beGlassPortraitPanel{border-radius:999px}
+#shell .beWidgetPreview .bePortraitFade .beGlassPortraitText{padding-right:5px}
+/* Editorial calendar: one grid row with a short date column and black inset. */
+#shell :is(.beDesktop,.beWidgetPreview) .bePageCalendarTile{width:100%;height:100%;min-width:0;min-height:0;margin:0;padding:0;border:0;box-shadow:none;background:none;container-type:inline-size}
+#shell .beWidgetPreview .bePageCalendarTile{height:auto;aspect-ratio:3.8}
+#shell .bePageCalendarFrame{display:grid;grid-template-columns:minmax(0,.34fr) minmax(0,.66fr);gap:0;width:100%;height:100%;min-height:0;overflow:hidden;background:#f4f4f4;color:#171717;padding:clamp(2px,1.8cqw,7px);border-radius:6px;box-sizing:border-box}
+#shell :is(.bePageCalendarDate,.bePageCalendarInfo){min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:hidden;gap:clamp(1px,1.2cqw,5px);box-sizing:border-box}
+#shell .bePageCalendarDate{padding-inline:clamp(4px,3cqw,12px)}
+#shell .bePageCalendarInfo{padding-inline:clamp(4px,4cqw,16px);background:#1b1b1b;color:#fff;border-radius:3px}
+#shell :is(.bePageCalendarMonth,.bePageCalendarWeekday,.bePageCalendarSummary){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;line-height:1.2}
+#shell .bePageCalendarMonth{font-family:Georgia,'Times New Roman',serif;font-size:clamp(7px,3cqw,11px);letter-spacing:.04em}
+#shell .bePageCalendarDay{font-family:Georgia,'Times New Roman',serif;font-size:clamp(16px,11cqw,44px);font-variant-numeric:tabular-nums;font-weight:400;line-height:.93;letter-spacing:-.04em;white-space:nowrap}
+#shell .bePageCalendarWeekday{font-family:Georgia,'Times New Roman',serif;font-size:clamp(7px,3.8cqw,15px)}
+#shell .bePageCalendarSummary{font-size:clamp(7px,3cqw,12px);color:#bcbcbc}
+/* Black-and-white dual clock: independent from desktop icon material. */
+#shell :is(.beDesktop,.beWidgetPreview,.beDualClockEditorPreview) .beDualClockTile{width:100%;height:100%;min-width:0;min-height:0;padding:0;border:0;box-shadow:none;background:none;container-type:inline-size}
+#shell :is(.beWidgetPreview,.beDualClockEditorPreview) .beDualClockTile{height:auto;aspect-ratio:2}
+#shell .beDualClockSplit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;height:100%;min-height:0;overflow:hidden;border-radius:5px;box-sizing:border-box}
+#shell .beDualClockSide{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:0;padding:clamp(7px,5cqw,22px);gap:clamp(2px,2.3cqw,10px);box-sizing:border-box;background:#252525;color:#fff;overflow:hidden}
+#shell .beDualClockSide+ .beDualClockSide{background:#fff;color:#171717}
+#shell .beDualClockName,#shell .beDualClockDate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2;font-size:clamp(8px,3.5cqw,14px);font-weight:400}
+#shell .beDualClockDate{font-size:clamp(7px,3cqw,12px);opacity:.68}
+#shell .beDualClockDigits{font-family:Georgia,'Times New Roman',serif;font-variant-numeric:tabular-nums;font-size:clamp(16px,11cqw,48px);line-height:1;white-space:nowrap;letter-spacing:-.055em;font-weight:400}
+#shell .beDualClockEditorPreview{margin:10px 0 18px}
+.bePortraitEditor{width:min(92vw,420px);max-height:85dvh;overflow:auto;padding:18px;border:1px solid #444;border-radius:20px;background:#101010;color:#fff}
+.bePortraitEditor h2{font-weight:400;margin:0 0 14px}
+.bePortraitEditorPreview{display:grid;min-height:130px;padding:12px;background:linear-gradient(145deg,#50534e,#191d1a);background-size:cover;background-position:center;border-radius:14px;margin-bottom:16px}
+.bePortraitEditor label{display:grid;gap:5px;font-size:13px;color:#ddd;margin:12px 0}
+.bePortraitEditor input:not([type=file]),.bePortraitEditor select{width:100%;min-width:0;color:#fff;background:#222;border:1px solid #444;border-radius:8px;padding:8px;font:inherit}
+.bePortraitEditor input[type=range]{padding:0;accent-color:#ddd}
+/* Preserve the native color well instead of obscuring it with the generic black input surface. */
+#shell dialog.beFloatingProfileEditor input[type=color]{height:40px;padding:3px;background:transparent;cursor:pointer}
+#shell dialog.beFloatingProfileEditor input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+#shell dialog.beFloatingProfileEditor input[type=color]::-webkit-color-swatch{border:0;border-radius:5px}
+
+.bePortraitEditorActions{display:flex;gap:8px}
+.bePortraitEditorActions button{flex:1;min-height:44px;background:#222;color:#fff;border:1px solid #444;border-radius:10px;font:inherit;padding:8px}
+
+
+#shell .socialpage[data-moments-layout="fade"] .momentscover,#shell .socialpage[data-moments-layout="immersive"] .momentscover,#shell .socialpage[data-moments-layout="fade"] .momentscoverphoto,#shell .socialpage[data-moments-layout="immersive"] .momentscoverphoto{background:transparent}
+#shell .socialpage[data-moments-layout] .beMomentsContent{background:transparent}
+#shell .socialpage[data-moments-layout="fade"] .momentscoverimage{-webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.035) 6%,rgba(0,0,0,.12) 12%,rgba(0,0,0,.26) 20%,rgba(0,0,0,.46) 29%,rgba(0,0,0,.68) 39%,rgba(0,0,0,.82) 49%,rgba(0,0,0,.76) 58%,rgba(0,0,0,.56) 69%,rgba(0,0,0,.30) 80%,rgba(0,0,0,.10) 91%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.035) 6%,rgba(0,0,0,.12) 12%,rgba(0,0,0,.26) 20%,rgba(0,0,0,.46) 29%,rgba(0,0,0,.68) 39%,rgba(0,0,0,.82) 49%,rgba(0,0,0,.76) 58%,rgba(0,0,0,.56) 69%,rgba(0,0,0,.30) 80%,rgba(0,0,0,.10) 91%,transparent 100%)}
+#shell .socialpage[data-moments-layout="fade"] .momentscoverphoto{height:clamp(180px,32dvh,300px)}
+#shell .socialpage[data-moments-layout="fade"] .momentscoverprofile{margin-top:-58px;padding-bottom:12px;text-shadow:0 1px 5px #0009}
+#shell .socialpage[data-moments-layout="immersive"] .momentscover{padding:clamp(24px,6dvh,55px) 18px 30px;text-align:center}
+#shell .socialpage[data-moments-layout="immersive"] .momentscoverphoto{display:none}
+#shell .socialpage[data-moments-layout="immersive"] .momentscoverprofile{margin:0 auto;width:min(100%,250px);gap:10px;text-shadow:0 1px 6px #0008}
+#shell .socialpage[data-moments-layout="immersive"] .momentscoverprofile .socialavatar{width:clamp(82px,24vw,106px);height:clamp(82px,24vw,106px);box-shadow:0 5px 25px #0004}
+#shell .socialpage[data-moments-layout="immersive"] .momentscoverprofile strong{font-size:21px;font-weight:400}
+#shell .momentsLayoutSignature{display:none}
+#shell .socialpage[data-moments-layout="immersive"] .momentsLayoutSignature{display:block;max-width:100%;font-size:12px;line-height:1.6;color:#ffffffe0;white-space:pre-wrap;overflow-wrap:anywhere}
+#shell .beMomentsLayoutIntro{font-size:13px;color:#aaa;line-height:1.6;margin:0 0 18px}
+#shell .beMomentsLayoutOptions{display:grid;gap:14px}
+#shell .beMomentsLayoutOption{display:grid;grid-template-columns:106px minmax(0,1fr) 22px;gap:14px;align-items:center;text-align:left;width:100%;min-height:135px;background:#131313;border:1px solid #333;border-radius:16px;padding:10px}
+#shell .beMomentsLayoutOption[aria-pressed=true]{border-color:#b9b9b9;background:#1a1a1a}
+#shell .beMomentsLayoutOption .beLayoutLabel{display:grid;gap:8px}
+#shell .beMomentsLayoutOption strong{font-weight:400;font-size:17px}
+#shell .beMomentsLayoutOption small{font-size:12px;line-height:1.55;color:#aaa}
+#shell .beLayoutCheck{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid #555;color:transparent}
+#shell .beMomentsLayoutOption[aria-pressed=true] .beLayoutCheck{color:#111;background:#eee;border-color:#eee}
+#shell .beLayoutMini{position:relative;display:block;overflow:hidden;height:132px;border-radius:9px;background-image:var(--layout-wall,linear-gradient(150deg,#68746b,#242d29));background-size:cover;background-position:center}
+#shell .beLayoutMiniCover{position:absolute;inset:0 0 auto;height:58px;background-image:var(--layout-cover,linear-gradient(135deg,#111,#444));background-size:cover;background-position:center;display:block}
+#shell .beMomentsLayoutOption[data-layout="fade"] .beLayoutMiniCover{-webkit-mask-image:linear-gradient(transparent 0%,#0002 12%,#0008 30%,#000d 49%,#0008 70%,#0002 90%,transparent 100%);mask-image:linear-gradient(#000 45%,transparent)}
+#shell .beMomentsLayoutOption[data-layout="immersive"] .beLayoutMiniCover{display:none}
+#shell .beLayoutMiniAvatar{position:absolute;top:44px;right:9px;width:24px;height:24px;border-radius:50%;background:#e5e2da;background-image:var(--layout-avatar,none);background-size:cover;background-position:center;box-shadow:0 2px 7px #0005}
+#shell .beMomentsLayoutOption[data-layout="immersive"] .beLayoutMiniAvatar{top:19px;left:50%;transform:translateX(-50%);width:31px;height:31px}
+#shell .beLayoutMiniPosts{position:absolute;inset:79px 10px 13px;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#shell .beLayoutMiniPosts i{background:#ffffff50;border-radius:4px}
+#shell .beLayoutMiniPosts i:last-child{grid-column:1/-1;background:#ffffff25}
+
+
+#shell .meidentitycard{position:relative;isolation:isolate;display:grid;grid-template-columns:clamp(72px,25vw,106px) minmax(0,1fr);grid-template-rows:1fr auto;align-items:center;column-gap:clamp(17px,8vw,32px);padding:12px 15px;min-height:clamp(118px,36vw,162px);border:0;border-radius:999px;background:linear-gradient(145deg,#ffffff12,#ffffff05 75%);overflow:hidden;box-shadow:0 6px 24px #0002}
+#shell .meidentitycard .meavatar{position:relative;z-index:1;border:0;border-radius:50%;box-shadow:none;background:#ffffff14;grid-row:1/3;align-self:center}
+#shell .meidentitycard[data-wind-ready] .meavatar{opacity:0}
+#shell .meWindCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+#shell .meidentitycard .meidentitytext{position:relative;z-index:2;align-self:end;padding-right:5px;min-width:0}
+#shell .meidentitycard .meidentitytext strong{font-weight:400;font-size:clamp(20px,6.6vw,32px);text-shadow:0 1px 8px #000a}
+#shell .meidentitycard .meidentitytext small{font-size:12px;line-height:1.5;max-height:4.5em;-webkit-line-clamp:3;color:#fff;text-shadow:0 1px 5px #000c;overflow-wrap:anywhere;white-space:pre-wrap}
+#shell .meWindTools{position:relative;z-index:2;display:flex;justify-content:space-between;gap:4px;align-items:center;align-self:start}
+#shell .meWindTools .meheart{margin:0 0 0 -8px;width:40px;height:40px}
+#shell .meWindEdit{display:grid;place-items:center;width:40px;height:40px;border:0;background:transparent;padding:0;color:#ddd;border-radius:50%}
+#shell .meWindEdit svg{width:16px;height:16px;max-width:none}
+.beWindEditor{width:min(90vw,400px);padding:20px;color:#fff;background:#161616;border:1px solid #444;border-radius:18px}
+.beWindEditor h2{font-weight:400;font-size:21px;margin:0 0 12px}
+.beWindEditor label{display:grid;gap:8px;font-size:13px;color:#ccc;margin:14px 0}
+.beWindEditor textarea{width:100%;min-height:100px;padding:10px;border-radius:9px;color:#fff;background:#222;border:1px solid #555;font:inherit;resize:vertical}
+.beWindEditor .beWindActions{display:flex;gap:8px}.beWindEditor .beWindActions button{flex:1;min-height:44px;border:1px solid #555;border-radius:10px;background:#292929;color:#fff;font:inherit}
+
+
+#shell .meidentitycard{border:0;box-shadow:none;background:radial-gradient(ellipse at 40% 50%,#ffffff0b 0%,#ffffff05 50%,transparent 76%)}
+#shell .socialpage[data-tab="me"] .meglasslinks{border:0;box-shadow:0 8px 24px #0002;background:#ffffff12}
+#shell .socialpage[data-tab="me"] .meglasslinks button+button::before{background:#ffffff16}
+#shell .socialpage[data-tab="me"] .socialnav{border:0}
+html:has(#shell > .socialpage[data-tab="me"][data-wallpaper="me"]){background-color:#0c0c0e;background-image:var(--be-wallpaper-image);background-position:center;background-repeat:no-repeat;background-size:cover}
+html:has(#shell > .socialpage[data-tab="me"][data-wallpaper="me"]) body,#shell:has(> .socialpage[data-tab="me"][data-wallpaper="me"]),#shell .socialpage[data-tab="me"][data-wallpaper="me"]{background:transparent}
+#shell .socialpage[data-tab="me"][data-wallpaper="me"] .mebackdrop{display:none}
+.beWallpaperPreview[data-wallpaper="me"]{--be-wallpaper-shade:transparent}
+
+
+#shell .beLifeApp{max-width:520px;margin:auto;padding-bottom:25px}
+#shell .beLifeIntro{border-bottom:1px solid #292929;padding:18px 0 22px;margin-bottom:20px}
+#shell .beLifeKicker{font:10px/1.5 system-ui,sans-serif;letter-spacing:.18em;color:#aaa}
+#shell .beLifeIntro h1{font-size:36px;font-weight:400;margin:9px 0}
+#shell .beLifeIntro p{color:#ccc;margin:6px 0 12px}
+#shell .beLifeIntro small{color:#999;font-size:12px}
+#shell .beLifeForm{border:1px solid #292929;border-radius:16px;background:#111;padding:15px}
+#shell .beLifeForm input,#shell .beLifeForm select,#shell .beLifeForm textarea{margin:7px 0 13px;border-color:#333;background:#181818}
+#shell .beLifeForm textarea{min-height:84px}
+#shell .beLifeForm button{width:100%;background:#eee;color:#111;border:0;min-height:44px}
+#shell .beLifeForm [role=status]:empty{display:none}
+#shell .beLifeApp h2{font-size:20px;font-weight:400;margin:28px 0 12px}
+#shell .beLifeApp h2 small{font-size:12px;color:#999;margin-left:8px}
+#shell .beLifeRecords article{display:grid;gap:6px;padding:14px 0;border-bottom:1px solid #292929;overflow-wrap:anywhere}
+#shell .beLifeRecords time,#shell .beLifeRecords small,#shell .beLifeEmpty{color:#aaa;font-size:12px}
+#shell .beLifeRecords strong{font-size:16px;font-weight:400}
+#shell .beLifeRecords p{white-space:pre-wrap;margin:3px 0;line-height:1.6}
+
+
+#shell .beArcadeNav{max-width:520px;margin:0 auto 18px;display:grid;grid-template-columns:48px 1fr 48px;align-items:center;text-align:center;gap:8px}
+#shell .beArcadeNav button{width:42px;height:44px;border:0;background:#141414;border-radius:50%;padding:0;font:32px/1 Georgia,serif}
+#shell .beArcadeNav span:last-child{font:10px system-ui,sans-serif;letter-spacing:.17em;color:#aaa}
+#shell .beArcade{max-width:520px;margin:auto;padding-bottom:24px}
+#shell .beArcadeIntro{padding:12px 0 26px}
+#shell .beArcadeKicker{font:10px/1.5 system-ui,sans-serif;letter-spacing:.18em;color:#aaa}
+#shell .beArcadeIntro h1{font-size:clamp(31px,9vw,44px);font-weight:400;margin:7px 0 8px;letter-spacing:.05em}
+#shell .beArcadeIntro p{font-size:13px;color:#aaa;margin:0}
+#shell .beArcadeSection{display:flex;justify-content:space-between;align-items:center;margin:25px 0 12px;font-size:18px}
+#shell .beArcadeSection small{font:10px system-ui,sans-serif;letter-spacing:.12em;color:#aaa}
+#shell .beArcade .beGameList{gap:15px;max-width:none}
+#shell .beArcade .beGameList .beArcadeCard{position:relative;display:flex;align-items:center;flex-direction:row-reverse;overflow:hidden;border:0;border-radius:24px;background:#181a1c;padding:0;min-height:154px;box-shadow:none;transition:transform .2s ease,background .2s ease;color:#f5f2eb}#shell .beArcade .beGameList .beArcadeGomoku{background:#24211d}
+#shell .beArcade .beGameList .beArcadeCard:active{transform:scale(.982);background:#1c1c1c}
+#shell .beArcadeArtwork{position:relative;display:block;flex:0 0 48%;height:154px;overflow:hidden;background:transparent!important}
+#shell .beArcadeMaze .beArcadeArtwork{background:radial-gradient(ellipse at 90% 15%,#678187,#263b41 50%,#111b20)}
+#shell .beArcadeGomoku .beArcadeArtwork{background:radial-gradient(ellipse at 90% 15%,#b0a38b,#655744 50%,#25221e)}
+#shell .beArcadeArtwork svg{position:absolute;inset:0;width:100%;height:100%;max-width:none;overflow:visible}#shell .beArcadeArtwork .beArcadeIndex,#shell .beArcadeArtwork .beArcadeArtName{display:none}
+#shell .beArcadeIndex{position:absolute;top:14px;left:15px;font:10px system-ui,sans-serif;letter-spacing:.1em;color:#ffffffc9}
+#shell .beArcadeArtName{position:absolute;bottom:12px;left:15px;font:italic clamp(21px,7vw,36px)/1 Georgia,serif;letter-spacing:-.025em;color:#fffc;text-shadow:0 2px 12px #0009}
+#shell .beArcadeInfo{display:flex;flex:1;min-width:0;flex-direction:column;align-items:flex-start;padding:18px 0 18px 19px;gap:12px}#shell .beArcadeInfo strong{color:inherit}#shell .beArcadeCard:focus-visible,#beGomokuDialog button:focus-visible{outline:2px solid #b7a991;outline-offset:2px}
+#shell .beArcadeInfo>span:first-child{display:grid;gap:6px}
+#shell .beArcadeInfo strong{font-size:19px;font-weight:400}
+#shell .beArcadeInfo small{font-size:12px;color:#a9a9a9}
+#shell .beArcadePlay{display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:50%;background:#ffffff12;color:#fff;font:18px system-ui,sans-serif;flex:none}
+#shell .beArcadeFooter{text-align:center;font:10px system-ui,sans-serif;letter-spacing:.2em;color:#777;margin:24px 0 0}
+@media(prefers-reduced-motion:reduce){#shell .beArcade .beGameList .beArcadeCard{transition:none}}
+

@@ -1,3 +1,4 @@
+import {readLegacyStyles} from './phone-static-style-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -9,7 +10,8 @@ const collection=[
 ];
 const original=['paper','outline','stamp','smoked','vellum','whitefog','milkygel'];
 const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
-const materialCss=html.slice(html.indexOf('/* Monochrome collection.'),html.indexOf('</style>',html.indexOf('/* Monochrome collection.')));
+const stylesSource=readLegacyStyles(html);
+const materialCss=stylesSource.slice(stylesSource.indexOf('/* Monochrome collection.'),stylesSource.indexOf('#shell:has(.beBeautify){padding-inline:',stylesSource.indexOf('/* Monochrome collection.')));
 test('six independent monochrome materials are registered without changing existing choices or fallback',()=>{
  assert.deepEqual(styles.map(({id})=>id),[...original,...collection.map(([id])=>id)]);
  assert.equal(new Set(styles.map(s=>s.id)).size,styles.length);

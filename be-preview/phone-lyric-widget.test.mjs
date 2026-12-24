@@ -1,3 +1,4 @@
+import {readLegacyStyles} from './phone-static-style-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -43,5 +44,5 @@ test('production integration uses one playback state event, no extra audio or po
  const js=readFileSync(new URL('./music-app.mjs',import.meta.url),'utf8'),widget=readFileSync(new URL('./phone-lyric-widget.mjs',import.meta.url),'utf8'),html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
  assert.match(js,/line:lyrics\[lyricAt\(lyrics,player.currentTime\)\]/);assert.match(js,/key!==lastWidgetState/);assert.match(js,/CustomEvent\('be-music-lyric'/);
  assert.match(widget,/replaceChildren\(node\)/);assert.match(widget,/removeEventListener\('be-music-lyric'/);assert.doesNotMatch(widget,/new Audio|setInterval|setTimeout/);
- assert.match(html,/mountLyricWidgets\(root,state.lyricWidgets/);assert.match(html,/beLyricWidgetController\?\.dispose/);assert.match(html,/beLyricWidgetEditor\(id/);assert.match(html,/beLyricWidgetFace\[data-material=glass\]/);assert.match(html,/4 × 1 · 单行歌词/);
+ assert.match(html,/mountLyricWidgets\(root,state.lyricWidgets/);assert.match(html,/beLyricWidgetController\?\.dispose/);assert.match(html,/beLyricWidgetEditor\(id/);assert.match(readLegacyStyles(html),/beLyricWidgetFace\[data-material=glass\]/);assert.match(html,/4 × 1 · 单行歌词/);
 });

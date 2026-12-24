@@ -1,0 +1,291 @@
+
+.beStripStage{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:visible;min-width:0}
+.beStripFrame{position:relative;width:100%;height:var(--strip-height);border-radius:var(--strip-radius);box-shadow:var(--strip-shadow);overflow:hidden;isolation:isolate}
+.beStripImage{position:absolute;inset:0;overflow:hidden}.beStripImage img,.beStripImage svg{display:block;width:100%;height:100%;object-fit:cover;max-width:none;pointer-events:none}
+.beStripText{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 6%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.2;overflow:hidden}
+#shell .beDesktop .beApps>.beStripTile[data-desktop-item]{overflow:visible;background:none;border:none;padding:0;box-shadow:none}
+#shell .beDesktop .beStripStage[data-width="full"]{width:calc(100% + 30px);margin-left:-15px}
+.beStripEditorPreview{height:115px;padding:12px;background:linear-gradient(145deg,#606863,#242b28);background-size:cover;background-position:center;border-radius:10px;margin-bottom:16px}
+#shell .beWidgetPreview .beStripStage{height:60px}.beStripEditor input[type=checkbox]{width:auto}
+.beStripStage[data-format="v3"] .beStripFrame{width:var(--strip-height);height:100%}
+.beStripEditorPreview:has(.beStripStage[data-format="v3"]){height:220px;display:flex;justify-content:center}
+.beStripEditorPreview .beStripStage[data-format="v3"]{width:auto;height:100%;aspect-ratio:1/3}
+.beStripEditorPreview:has(.beStripStage[data-format="s1"]){display:flex;justify-content:center}
+.beStripEditorPreview .beStripStage[data-format="s1"]{height:100%;width:auto;aspect-ratio:1}
+.beStripEditorPreview .beStripStage[data-format="h3"]{width:min(100%,273px);height:auto;aspect-ratio:3}
+.beStripEditorPreview .beStripStage[data-format="h2"]{width:min(100%,182px);height:auto;aspect-ratio:2}
+#shell .beWidgetPreview:has(.beStripStage[data-format="v3"]){min-height:130px}
+#shell .beWidgetPreview .beStripStage[data-format="v3"]{width:43px;height:130px}
+#shell .beWidgetPreview .beStripStage[data-format="s1"]{width:60px;height:60px}
+#shell .beWidgetPreview .beStripStage[data-format="h3"]{width:min(100%,180px);height:60px}
+#shell .beWidgetPreview .beStripStage[data-format="h2"]{width:min(100%,120px);height:60px}
+
+
+#shell .mepage{padding-top:46px;align-content:start}
+#shell .mepage .meidentityviewport{overflow:hidden}
+#shell .mepage .meidentitycard{grid-template-rows:1fr}
+#shell .mepage .meavatar{grid-row:1}
+#shell .mepage .meidentitytext{align-self:center}
+#shell button.beMeSnow{position:absolute;z-index:4;right:clamp(14px,5vw,26px);top:0;width:48px;height:78px;padding:0;margin:0;border:0;background:transparent;color:#f5faff;filter:drop-shadow(0 2px 4px #0005);transform-origin:50% 0;animation:beMeSnowSway 5s ease-in-out infinite}
+#shell .beMeSnow svg{width:100%;height:100%;max-width:none;overflow:visible}
+#shell .beMeSnow:active{transform:scale(.94)}
+@keyframes beMeSnowSway{0%,100%{rotate:-3deg}50%{rotate:3deg}}
+#shell .beMeDrawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(83vw,330px);max-width:none;height:100dvh;max-height:none;padding:0;border:0;border-radius:26px 0 0 26px;background:rgb(25 27 30 / .60);color:#fff;box-shadow:-10px 0 40px #0003;backdrop-filter:blur(28px) saturate(1.25);-webkit-backdrop-filter:blur(28px) saturate(1.25);overflow:auto;overscroll-behavior:contain;animation:beMeDrawerIn .3s cubic-bezier(.2,.8,.2,1)}
+#shell .beMeDrawer::backdrop{background:#0002;animation:beMeDrawerFade .3s ease}
+@keyframes beMeDrawerIn{from{transform:translateX(100%);opacity:.55}to{transform:translateX(0);opacity:1}}
+@keyframes beMeDrawerFade{from{opacity:0}to{opacity:1}}
+#shell .beMeDrawerBody{padding:calc(env(safe-area-inset-top,0px) + 32px) 18px calc(env(safe-area-inset-bottom,0px) + 22px);display:grid;gap:24px}
+#shell .beMeDrawer header{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#shell .beMeDrawer h2{font-size:23px;font-weight:400;margin:4px 0 0}
+#shell .beMeDrawer small{display:block;font-size:10px;letter-spacing:.12em;color:#ffffffa8}
+#shell .beMeDrawer button{border:0;background:transparent;color:inherit;margin:0;font:inherit;box-shadow:none}
+#shell .beMeDrawer header button{font-size:24px;width:36px;height:36px;padding:0;border-radius:50%;background:#ffffff12}
+#shell .beMeDrawerIdentity{display:flex;align-items:center;gap:12px;padding:10px 0 15px;border-bottom:1px solid #ffffff20}
+#shell .beMeDrawerIdentity strong{font-size:17px;font-weight:400}
+#shell .beMeDrawerIdentity small{margin-top:4px}
+#shell .beMeDrawerAvatar,#shell .beMeMaskAvatar{flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#ffffff18}
+#shell .beMeMaskAvatar{width:30px;height:30px}
+#shell :is(.beMeDrawerAvatar,.beMeMaskAvatar) img{width:100%;height:100%;object-fit:cover}
+#shell .beMeDrawerGroup{display:grid;gap:3px}
+#shell .beMeDrawerGroup>small{margin:0 0 6px 6px}
+#shell .beMeDrawerGroup button{display:grid;grid-template-columns:24px minmax(0,1fr) 12px;align-items:center;gap:11px;text-align:left;padding:11px 7px;min-height:44px;width:100%;border-radius:9px}
+#shell .beMeDrawerGroup button:active{background:#ffffff20}
+#shell .beMeDrawerGroup svg{width:22px;height:22px}
+#shell .beMeDrawerGroup i{font-style:normal;opacity:.7;text-align:right}
+#shell .beMeMaskList{display:grid;gap:2px;margin:0 0 6px 6px;padding:4px;background:#ffffff0b;border-radius:10px}
+#shell .beMeMaskList[hidden]{display:none}
+#shell .beMeMaskList button{grid-template-columns:30px minmax(0,1fr) 12px;font-size:13px}
+#shell .beMeMaskList button[aria-pressed=true]{background:#ffffff16}
+@media(prefers-reduced-motion:reduce){#shell button.beMeSnow,#shell .beMeDrawer,#shell .beMeDrawer::backdrop{animation:none}}
+
+#shell .socialpage[data-tab="messages"] .socialsearch input{border-color:transparent;box-shadow:none}
+
+#shell .normalchat .chatstamp.beStampStrip,.beStampPreview .beStampStrip{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:var(--stamp-height);padding:0;margin:15px 0 20px;border:0;border-radius:0;background:none;overflow:visible;box-sizing:border-box}
+.beStampPicture{position:absolute;inset:0;z-index:-1;overflow:hidden;box-shadow:var(--stamp-shadow);pointer-events:none}
+.beStampPicture img{display:block;width:100%;height:100%;object-fit:cover;max-width:none;opacity:var(--stamp-alpha)}
+#shell .normalchat .beStampStrip .beStampInk,.beStampPreview .beStampInk{color:var(--stamp-ink)!important;background:none!important;text-shadow:0 1px 3px #0009;font-size:12px;line-height:1.4;padding:0 8px}
+.beStampPreview{height:125px;display:grid;align-items:center;overflow:hidden;background:#263543 center/cover no-repeat;border-radius:9px;margin-bottom:14px;text-align:center;color:#fff;font-size:12px}
+.beStampEditor input[type=checkbox]{width:auto}
+
+
+#shell .normalchat .composer :is(.chatComposerAction,textarea){color:#fff!important;text-shadow:none!important;-webkit-text-stroke:0!important}
+#shell .normalchat .composer textarea::placeholder,#shell .normalchat .composer textarea[data-chat-soft-edge]::placeholder{color:#fff!important;opacity:1;text-shadow:none!important;-webkit-text-stroke:0!important}
+#shell .normalchat .composer .chatComposerAction svg{color:#fff;filter:none!important}
+
+
+.bePhotoTilePic{position:relative;width:100%;height:100%;border-radius:var(--photo-radius);box-shadow:var(--photo-shadow);overflow:hidden;isolation:isolate}
+.bePhotoTilePic img,.bePhotoTilePic svg{width:100%;height:100%;display:block;object-fit:cover;opacity:var(--photo-alpha);pointer-events:none}
+#shell .beDesktop .beApps>.bePhotoTile[data-desktop-item]{overflow:visible;background:none;border:0;padding:0;box-shadow:none}
+.bePhotoTilePreview{height:190px;display:flex;align-items:center;justify-content:center;background:#303b44 center/cover no-repeat;border-radius:12px;margin-bottom:12px;padding:10px}
+.bePhotoTilePreview .bePhotoTilePic[data-orientation=h]{width:155px;height:72px}
+.bePhotoTilePreview .bePhotoTilePic[data-orientation=v]{width:72px;height:155px}
+#shell .beWidgetPreview.bePhotoTileLibrary{display:flex;align-items:center;justify-content:center;gap:6px}
+.bePhotoTileLibrary .bePhotoTilePic[data-orientation=h]{width:60%;height:auto;aspect-ratio:2.15}
+.bePhotoTileLibrary .bePhotoTilePic[data-orientation=v]{width:29%;height:auto;aspect-ratio:.465}
+.bePhotoTilePreview .bePhotoTilePic[data-orientation=w]{width:min(94%,300px);height:auto;aspect-ratio:2.1}
+.bePhotoTilePreview .bePhotoTilePic[data-orientation=t]{width:auto;height:94%;aspect-ratio:.65}
+.bePhotoTilePreview .bePhotoTilePic[data-orientation=s]{width:auto;height:91%;aspect-ratio:1}
+.bePhotoExpandedEntry .bePhotoTileLibrary .bePhotoTilePic[data-orientation=w]{width:90%;height:auto;aspect-ratio:2.1}
+.bePhotoExpandedEntry .bePhotoTileLibrary .bePhotoTilePic[data-orientation=t]{width:49%;height:auto;aspect-ratio:.65}
+.bePhotoExpandedEntry .bePhotoTileLibrary .bePhotoTilePic[data-orientation=s]{width:72%;height:auto;aspect-ratio:1}
+
+
+
+#shell .bePhotoLibraryEntry .beWidgetPreview{cursor:pointer;touch-action:pan-y}
+
+#shell .beLyricWidgetTile{display:flex;align-items:center;justify-content:center;cursor:pointer}
+#shell .beLyricWidgetFace{box-sizing:border-box;width:100%;height:var(--lyric-height);min-height:min(100%,calc(var(--lyric-size)*1.3 + 4px));min-width:0;display:flex;align-items:center;padding:0 12px;border-radius:var(--lyric-radius);background:rgb(255 255 255 / var(--lyric-opacity));color:var(--lyric-color);box-shadow:0 var(--lyric-shadow-offset) var(--lyric-shadow-blur) rgb(0 0 0 / var(--lyric-shadow));font-size:var(--lyric-size);line-height:1.15}
+#shell .beLyricWidgetFace[data-material=glass]{-webkit-backdrop-filter:blur(var(--lyric-blur)) saturate(1.15);backdrop-filter:blur(var(--lyric-blur)) saturate(1.15)}
+#shell .beLyricViewport{width:100%;min-width:0;overflow:hidden;white-space:nowrap;text-align:center;line-height:1.3}
+#shell .beLyricViewport.beLyricOverflow{text-align:left}
+#shell .beLyricLine{display:inline-block;max-width:none;white-space:nowrap;animation:beLyricAppear .3s ease-out}
+#shell .beLyricLine.beLyricMarquee{animation:beLyricMarquee var(--lyric-duration,6s) ease-in-out infinite alternate}
+@keyframes beLyricAppear{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@keyframes beLyricMarquee{0%,16%{transform:translateX(0)}84%,100%{transform:translateX(var(--lyric-distance,0px))}}
+#shell .beDesktop:not([data-be-paging]) .beDesktopPage[inert] .beLyricLine{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#shell .beLyricLine{animation:none!important}}
+#shell .beLyricLibrary,#shell .beLyricEditorPreview{box-sizing:border-box;display:flex;align-items:center;justify-content:center;height:76px;min-height:76px;padding:8px;background:linear-gradient(135deg,#64766d,#9c9188);background-size:cover;background-position:center;border-radius:12px}
+#shell .beBeautify .beLyricLibraryEntry{grid-column:1/-1}
+#shell .beBeautify .beWidgetPreview.beLyricLibrary{display:flex;aspect-ratio:auto;height:76px;min-height:76px;background:linear-gradient(135deg,#64766d,#9c9188);cursor:pointer}
+#shell .beLyricEditorPreview{height:100px;padding:10px;margin-bottom:10px}
+#shell dialog.beLyricEditor{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(92vw,420px);max-height:85dvh;overflow-y:auto;z-index:9999}
+#shell dialog.beLyricEditor .beLyricPreviewModes{display:flex;gap:8px;margin-bottom:10px}
+#shell dialog.beLyricEditor .beLyricPreviewModes button{flex:1;padding:7px;border-radius:9px;background:#222;color:#ddd;border:1px solid #444}
+#shell dialog.beLyricEditor .beLyricPreviewModes button[aria-pressed=true]{background:#eee;color:#222}
+#shell dialog.beLyricEditor output{float:right;color:#aaa;font-variant-numeric:tabular-nums}
+
+#shell dialog.bePhotoTileEditor{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(92vw,420px);max-width:92vw;max-height:85dvh;overflow-y:auto;z-index:9999}
+#shell dialog.bePhotoTileEditor[open]{display:block}
+#shell dialog.bePhotoTileEditor input[type=file][hidden]{display:none}
+#shell dialog.bePhotoTileEditor .bePortraitEditorActions button{flex:1;width:auto}
+
+
+.beWeatherArt{width:100%;height:100%;position:relative;color:var(--wx-color);isolation:isolate}
+#shell .beWeatherArtButton,.beWeatherArtEditorPreview .beWeatherArtButton{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:inherit;padding:0;margin:0;overflow:hidden;font:inherit}
+.beWeatherArtVisual{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:var(--wx-opacity)}
+/* Atmosphere is an unframed effect: neither the button nor its visual layer
+   may crop the cloud. Text remains an independent layer. */
+#shell .beWeatherAtmosphere .beWeatherArtButton,.beWeatherArtEditorPreview .beWeatherAtmosphere .beWeatherArtButton{overflow:visible}
+.beWeatherAtmosphere .beWeatherArtVisual{inset:0;z-index:0;overflow:visible}
+.beWeatherAtmosphere .beWeatherParticles{right:44%}
+.beWeatherArtCopy{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-shadow:0 1px 5px #0005;font-size:12px;min-width:0}
+.beWeatherAtmosphere .beWeatherArtCopy{margin-left:47%}.beWeatherArtCopy strong{font-weight:400;font-size:clamp(28px,12vw,47px);line-height:1;font-family:inherit;letter-spacing:-.04em}
+.beWeatherArtCopy .beWeatherRange{display:flex;gap:7px;font-size:10px;flex-wrap:wrap}
+#shell .beWeatherOrb .beWeatherArtButton,.beWeatherArtEditorPreview .beWeatherOrb .beWeatherArtButton{width:100%;aspect-ratio:1;height:auto;max-height:100%;border-radius:50%;background:radial-gradient(circle at 27% 17%,#fff4,transparent 34%),radial-gradient(circle at 48% 55%,#ffffff05 50%,#ffffff26 94%);box-shadow:inset 0 0 14px #ffffff35,0 5px 12px #0002;backdrop-filter:blur(5px)}
+.beWeatherOrb{display:grid;place-items:center}.beWeatherOrb .beWeatherArtCopy{align-items:center;text-align:center}
+.beWeatherParticles{position:absolute;inset:0;overflow:hidden}.beWeatherParticles i{position:absolute;left:var(--wx);top:var(--wy);width:var(--ws);height:var(--ws);border-radius:50%;background:var(--wx-color);opacity:0}
+:is([data-weather-effect=snow],[data-weather-effect=rain],[data-weather-effect=storm]) .beWeatherParticles i{opacity:.7;animation:beWxSnow calc(6s / var(--wx-speed,1)) linear infinite;animation-delay:var(--wd)}
+:is([data-weather-effect=rain],[data-weather-effect=storm]) .beWeatherParticles i{width:1px;height:12px;border-radius:2px;animation:beWxRain calc(1.6s / var(--wx-speed,1)) linear infinite;animation-delay:var(--wd)}
+@keyframes beWxSnow{0%{transform:translate(-10px,-35px);opacity:0}20%{opacity:.8}100%{transform:translate(20px,85px);opacity:0}}
+@keyframes beWxRain{0%{transform:translate(8px,-50px);opacity:0}20%{opacity:.6}100%{transform:translate(-25px,100px);opacity:0}}
+.beWeatherCloud,.beWeatherSun{position:absolute;pointer-events:none;opacity:0}
+:is([data-weather-effect=cloud],[data-weather-effect=fog],[data-weather-effect=snow],[data-weather-effect=rain],[data-weather-effect=storm]) .beWeatherCloud{inset:8% 5% 35%;opacity:.7;background:radial-gradient(ellipse at 32% 62%,#fff9,transparent 47%),radial-gradient(ellipse at 57% 40%,#fff9,transparent 49%),radial-gradient(ellipse at 74% 65%,#fff8,transparent 43%);filter:blur(5px);animation:beWxCloud calc(12s / var(--wx-speed,1)) ease-in-out infinite alternate}
+[data-weather-effect=fog] .beWeatherCloud{inset:30% -20% 5%;filter:blur(11px)}
+:is([data-weather-effect=sun],[data-weather-effect=night]) .beWeatherSun{inset:20% 20% 30%;opacity:.7;background:radial-gradient(circle,#fff9 0%,#fff5 24%,transparent 66%);animation:beWxCloud 8s ease-in-out infinite alternate}
+/* The night symbol belongs to each weather tile, not to the wallpaper.
+   A filled crescent silhouette avoids concentric rings and scales locally. */
+.beWeatherArtButton[data-weather-effect=night] .beWeatherSun{inset:auto;left:50%;top:43%;width:min(34%,46px);height:auto;aspect-ratio:1;transform:translate(-50%,-50%);background: center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23e8f2ff' d='M29 3A21 21 0 1 0 45 34 21 21 0 0 1 29 3Z'/%3E%3C/svg%3E");opacity:.72;filter:drop-shadow(0 0 7px #c2dcff50);animation:beWxMoon 9s ease-in-out infinite alternate}
+.beWeatherOrb .beWeatherArtButton[data-weather-effect=night] .beWeatherSun{left:50%;top:12%;width:min(17%,24px);opacity:.52}
+/* Draw directly across the entire layer, with each soft ellipse reaching
+   zero alpha before every outer edge, including at both drift extremes.
+   No cropped gradient rectangle or blur-filter raster boundary on iOS. */
+.beWeatherAtmosphere :is([data-weather-effect=cloud],[data-weather-effect=fog],[data-weather-effect=snow],[data-weather-effect=rain],[data-weather-effect=storm]) .beWeatherCloud{inset:0;filter:none;background:radial-gradient(ellipse 23% 27% at 28% 43%,#fff9 0%,#fff6 28%,#fff2 63%,transparent 100%),radial-gradient(ellipse 24% 29% at 38% 34%,#fff9 0%,#fff5 30%,#fff2 62%,transparent 100%),radial-gradient(ellipse 24% 25% at 48% 44%,#fff8 0%,#fff4 32%,#fff1 66%,transparent 100%);animation:beWxAtmosphereCloud calc(12s / var(--wx-speed,1)) ease-in-out infinite alternate}
+.beWeatherAtmosphere [data-weather-effect=fog] .beWeatherCloud{background:radial-gradient(ellipse 25% 32% at 31% 55%,#fff7 0%,#fff4 35%,#fff1 65%,transparent 100%),radial-gradient(ellipse 26% 30% at 50% 51%,#fff6 0%,#fff3 34%,#fff1 65%,transparent 100%)}
+@keyframes beWxAtmosphereCloud{from{transform:translateX(-3%)}to{transform:translateX(3%)}}
+.beWeatherAtmosphere .beWeatherArtButton[data-weather-effect=sun] .beWeatherSun{left:11.2%;right:55.2%}
+.beWeatherAtmosphere .beWeatherArtButton[data-weather-effect=night] .beWeatherSun{left:28%;width:min(19.04%,46px)}
+@keyframes beWxMoon{from{transform:translate(-50%,-50%) rotate(-5deg)}to{transform:translate(-50%,calc(-50% - 3px)) rotate(4deg)}}
+@keyframes beWxCloud{from{transform:translateX(-6%) scale(.98)}to{transform:translateX(6%) scale(1.05)}}
+.beWeatherWallpaperFx{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:calc(var(--wx-opacity)*.38);overflow:hidden}
+.beWeatherWallpaperFx .beWeatherCloud{inset:0 -15% 55%}
+/* Ambient lighting can fill the wallpaper, but must never duplicate or enlarge
+   the widget's moon/sun symbol. The desktop remains legible on every page. */
+.beDesktop[data-weather-effect=sun]>.beWeatherWallpaperFx .beWeatherSun,.beDesktop[data-weather-effect=night]>.beWeatherWallpaperFx .beWeatherSun{inset:0;opacity:.7;background:radial-gradient(ellipse 40% 34% at 77% 13%,#ffebbd35,transparent 100%);animation:beWxAmbient 14s ease-in-out infinite alternate}
+.beDesktop[data-weather-effect=night]>.beWeatherWallpaperFx .beWeatherSun{background:radial-gradient(ellipse 40% 34% at 77% 13%,#b8d8ff30,transparent 100%)}
+@keyframes beWxAmbient{from{opacity:.4}to{opacity:.7}}
+#shell .beDesktop:has(.beWeatherWallpaperFx){position:relative;isolation:isolate}
+#shell .beDesktop:has(.beWeatherWallpaperFx)>.beDesktopPages{position:relative;z-index:1}
+#shell .beDesktop:has(.beWeatherWallpaperFx)>.beDock{z-index:1}
+#shell .beWidgetPreview .beWeatherArt{height:100%;min-height:80px}
+#shell .beWidgetPreview .beWeatherArtCopy{font-size:9px}#shell .beWidgetPreview .beWeatherArtCopy strong{font-size:25px}#shell .beWidgetPreview .beWeatherRange{font-size:8px}
+.beWeatherArtEditorPreview{height:160px;background:#28343d center/cover no-repeat;padding:8px;border-radius:12px}
+.beWeatherArtEditorPreview .beWeatherOrb{width:145px;margin:auto}
+@media(prefers-reduced-motion:reduce){.beWeatherParticles i,.beWeatherCloud,.beWeatherSun{animation:none!important}}
+
+
+#shell .beWeatherOrb .beWeatherArtButton,.beWeatherArtEditorPreview .beWeatherOrb .beWeatherArtButton{width:86%;height:auto;border-radius:50%;background:radial-gradient(ellipse at 25% 17%,#ffffff0b,transparent 40%),radial-gradient(circle at 50% 50%,transparent 66%,#ffffff08 83%,#ffffff16 98%);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;overflow:hidden;isolation:isolate}
+.beWeatherOrb .beWeatherArtButton::before,.beWeatherOrb .beWeatherArtButton::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:0}
+.beWeatherOrb .beWeatherArtButton::before{background:radial-gradient(ellipse at 23% 13%,#ffffff9c 0%,#ffffff15 13%,transparent 25%),radial-gradient(ellipse at 78% 87%,#ffffff25,transparent 25%);mask-image:radial-gradient(circle,transparent 57%,#000 96%)}
+.beWeatherOrb .beWeatherArtButton::after{box-shadow:inset 1px 2px 5px #ffffff16,inset -1px -2px 5px #ffffff10;mask-image:linear-gradient(135deg,#000 0%,transparent 45%,transparent 65%,#000)}
+.beWeatherOrb .beWeatherArtCopy{gap:3px;font-size:11px;font-family:inherit;text-shadow:0 1px 4px #0006}
+.beWeatherOrb .beWeatherArtCopy strong{font-size:clamp(28px,9vw,43px);font-family:Georgia,"Times New Roman",serif;font-weight:400}
+.beWeatherOrb .beWeatherArtCopy .beWeatherRange{font-size:10px;opacity:.75}
+.beWeatherOrb .beWeatherCloud{opacity:.2!important;filter:blur(8px)!important}
+.beWeatherOrb .beWeatherArtVisual{mask-image:radial-gradient(circle,#000 47%,transparent 72%)}
+
+
+#shell .beCouplePage{max-width:540px;margin:auto;display:grid;gap:18px;padding-bottom:30px;color:#fff}
+#shell .beCoupleScope{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#shell .beCouplePage select,#shell .beCouplePage input:not([type=checkbox]){background:#ffffff0a;border:1px solid #ffffff24;color:#fff}
+#shell .beCoupleHero,#shell .beCouplePanel,#shell .beCoupleModules>div{background:linear-gradient(145deg,#ffffff19,#ffffff06);border:0;border-radius:24px;padding:22px;box-shadow:inset 0 1px 1px #ffffff24,0 8px 30px #0003;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+#shell .beCoupleHero{text-align:center;padding:30px 16px;color:#fff}
+#shell .beCoupleHero>small{letter-spacing:.22em;color:#ffffffa0;font-size:10px}
+#shell .beCoupleAvatars{display:flex;align-items:center;justify-content:center;gap:18px;margin:24px 0 18px;font-size:28px;color:#edbad0}
+#shell .beCoupleAvatars .socialavatar{width:64px;height:64px;border:0}
+#shell .beCoupleHero h2{font-size:19px;font-weight:400;margin:8px 0 22px}
+#shell .beCoupleHero p{margin:7px 0;color:#ffffffb0}
+#shell .beCoupleDays{font:300 66px Georgia,serif;letter-spacing:.05em;color:#fff}
+#shell .beCouplePanel h2{font-size:18px;font-weight:400;margin:0 0 15px}
+#shell .beCouplePanel p{line-height:1.7;color:#ffffffbf}
+#shell .beCouplePage button,#shell .beCoupleInvite button{background:#ffffff15;border:0;border-radius:12px;color:#fff;padding:10px 14px}
+#shell .beCoupleDate{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #ffffff12}
+#shell .beCoupleDate strong,#shell .beCoupleModules strong{font-weight:400}
+#shell .beCoupleDate small,#shell .beCoupleModules small{display:block;color:#ffffff99;margin-top:6px;font-size:12px}
+#shell .beCouplePanel details{margin-top:18px}
+#shell .beCouplePanel summary{cursor:pointer;color:#ddd}
+#shell .beCouplePanel form{padding-top:12px}
+#shell .beCoupleModules{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#shell .beCoupleModules>div{padding:18px;border-radius:18px}
+#shell .beCoupleInvite{width:min(248px,100%);min-width:165px;box-sizing:border-box;border-radius:16px;padding:16px;background:linear-gradient(145deg,#ffffff29,#ffffff0d);-webkit-backdrop-filter:blur(18px) saturate(135%);backdrop-filter:blur(18px) saturate(135%);box-shadow:inset 0 1px 1px #ffffff30,0 5px 18px #0003;color:#fff;display:grid;gap:8px}
+#shell .beCoupleInviteHead{display:flex;align-items:center;gap:8px;color:#f0bed0;font-size:27px}
+#shell .beCoupleInviteHead small{font-size:10px;letter-spacing:.12em;color:#ffffff9c}
+#shell .beCoupleInvite>strong{font-weight:400;font-size:16px}
+#shell .beCoupleInvite>small{font-size:12px;color:#ffffffad}
+#shell .beCoupleInviteActions{display:flex;gap:6px}
+#shell .beCoupleInviteActions button{flex:1}
+
+
+#shell .beAnonymous{position:relative;min-width:0;margin:clamp(28px,10vw,52px) 0 32px;display:grid;gap:12px;color:#fff;text-shadow:0 1px 5px #0005}
+#shell .beAnonymousTitle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px 3px}
+#shell .beAnonymousTitle small{font-size:9px;letter-spacing:.19em;color:#ffffffaa}
+#shell .beAnonymousTitle h2{font-weight:400;font-size:21px;letter-spacing:.08em;margin:5px 0 0}
+#shell .beAnonymousTitle>span{font-size:11px;color:#ffffffc0}
+#shell .beAnonymousCard,#shell .beAnonymousEmpty{border:0;border-radius:18px;padding:18px;background:linear-gradient(145deg,#ffffff17,#ffffff08);box-shadow:inset 0 1px 1px #ffffff20,0 6px 22px #0001;-webkit-backdrop-filter:blur(14px) saturate(130%);backdrop-filter:blur(14px) saturate(130%)}
+#shell .beAnonymousMeta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#ffffffb8}
+#shell .beAnonymousQuestion{font-size:16px;line-height:1.65;margin:13px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#shell .beAnonymousAnswer{padding:12px 0 0;border-top:1px solid #ffffff19}
+#shell .beAnonymousAnswer small{font-size:11px;color:#ffffffa8}
+#shell .beAnonymousAnswer p{margin:8px 0 0;line-height:1.7;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+#shell .beAnonymousWaiting{font-size:12px;color:#ffffffa0}
+#shell .beAnonymousCard footer{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+#shell .beAnonymousCard button{border:0;background:transparent;padding:6px 0;color:#fff;font-size:12px;text-shadow:inherit}
+#shell .beAnonymousCard button:last-child{color:#ffffff91}
+#shell .beAnonymousEmpty{text-align:center;padding:25px 12px;background:#ffffff08}
+#shell .beAnonymousEmpty>span{font:24px Georgia,serif;color:#ffffffb0}
+#shell .beAnonymousEmpty p{font-size:14px;margin:10px 0}
+#shell .beAnonymousEmpty small{font-size:11px;line-height:1.8;color:#ffffffa8}
+.beAnonymousDialog{box-sizing:border-box;width:min(88vw,420px);max-height:80dvh;overflow:auto;border:0;border-radius:24px;padding:24px;background:#182332e8;color:white;box-shadow:0 16px 60px #0006;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);font:inherit}
+.beAnonymousDialog::backdrop{background:#0005}
+.beAnonymousDialog h2{font-weight:400;font-size:18px;line-height:1.6;overflow-wrap:anywhere}
+.beAnonymousDialog small{letter-spacing:.15em;color:#ffffff9c;font-size:10px}
+.beAnonymousDialog label{display:block;font-size:12px;color:#ffffffcb}
+.beAnonymousDialog textarea{box-sizing:border-box;display:block;width:100%;min-height:110px;margin:10px 0;border:0;border-radius:12px;background:#ffffff14;color:#fff;padding:12px;font:inherit;font-size:16px;resize:vertical}
+.beAnonymousDialog form>div{display:flex;gap:8px}
+.beAnonymousDialog button{flex:1;padding:12px;border:0;border-radius:12px;background:#ffffff20;color:#fff;font:inherit}
+
+
+#shell .beAnonymousEntry .beAnonymousTitle{width:100%;border:0;background:transparent;color:inherit;text-align:left;padding:0 4px 3px;text-shadow:inherit;border-radius:0}
+#shell .beAnonymousEntry .beAnonymousTitle>div{min-width:0}
+#shell .beAnonymousEntry .beAnonymousTitle>span{white-space:nowrap}
+#shell .beAnonymousPage.beAnonymousWallpaper{background:var(--qa-wallpaper) center/cover no-repeat}
+#shell .beAnonymousPage.beAnonymousWallpaper .chathead,#shell .beAnonymousPage.beAnonymousWallpaper .mesubbody{background:transparent;border:0;color:#fff}
+#shell .beAnonymousPage .beAnonymous{margin:12px 0 32px}
+
+
+#shell .beRolePage{background:#0d1018;color:#fff}
+#shell .beRolePage.beRoleWallpaper{background:var(--role-wallpaper) center/cover no-repeat}
+#shell .beRolePage .chathead{background:transparent;border:0;color:#fff}
+#shell .beRolePage .chathead button{background:transparent;border:0;color:#fff}
+#shell .beRolePage .beRoleScroll{background:transparent;padding:0 20px 26px;overflow:auto}
+#shell .beRoleHome{padding:20px 0 24px;max-width:540px;gap:18px}
+#shell .beRoleHome .meidentityviewport{overflow:hidden}
+#shell .beRoleHome .meidentitycard{background:none;box-shadow:none;border:0}
+#shell .beRoleChat{display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:18px;background:#ffffff15;color:#fff;padding:14px 20px;box-shadow:inset 0 1px 1px #ffffff20;-webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px)}
+#shell .beRoleChat svg{width:19px;height:19px;max-width:none}
+#shell .beRoleLinks{display:grid;gap:22px;margin-top:18px}
+#shell .beRoleEntry{display:flex;align-items:center;justify-content:space-between;text-align:left;background:transparent;border:0;padding:5px 2px;color:#fff;text-shadow:0 1px 5px #0007}
+#shell .beRoleEntry small{display:block;font-size:10px;letter-spacing:.16em;color:#ffffffa0;margin-bottom:6px}
+#shell .beRoleEntry strong{font-size:21px;font-weight:400;letter-spacing:.05em}
+#shell .beRoleEntry>span{font-size:12px;color:#ffffffb8}
+#shell .beRoleFeed{max-width:540px;margin:12px auto;display:grid;gap:12px;color:#fff;text-shadow:0 1px 5px #0005}
+#shell .beRoleFeed .momentphotos img{max-width:100%;border-radius:8px}
+#shell .beRoleFeed textarea{margin:8px 0 12px;border:0;background:#ffffff10;color:#fff;font:inherit;min-height:80px;padding:10px;border-radius:12px}
+#shell .beRoleFeed form button{background:#ffffff15;border:0;color:#fff;padding:10px 14px;border-radius:12px}
+#shell .beRoleFeed form>small{display:block;font-size:11px;color:#ffffffb0;margin-top:9px}
+#shell .beRoleFeed form label{color:#fff}
+
+
+#shell .beMyMomentsEntry{margin-bottom:0}
+#shell .beMyMomentsEntry + .beAnonymousEntry{margin-top:18px}
+#shell .beMyMomentsPage>.socialbody{padding-bottom:max(24px,var(--be-safe-bottom))}
+#shell .beMyMomentsPage .beMyMomentsBack{position:absolute;z-index:5;top:max(44px,var(--be-safe-top));left:12px;border:0;background:transparent;color:#fff;font-size:30px;padding:5px 10px;text-shadow:0 1px 6px #0009}
+#shell .beMixedMoments .beMixedMoment{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:start}
+#shell .beMixedMoments .beMixedMoment .momentpostbody{min-width:0;display:block}
+#shell .beMixedMoments .beMixedMoment .momentauthor{line-height:1.4;margin:0 0 5px}
+#shell .beMixedMoments .beMixedMoment .momenttext{margin-top:0}
+#shell .beRoleMain .beRoleBackSnow{top:max(44px,var(--be-safe-top));right:clamp(14px,5vw,26px)}
+#shell .beRoleMain .beRoleHome{padding-top:20px}
+#shell .beMixedMoments .beMixedMoment>.socialavatar{width:44px;height:44px;border:0}
+#shell .beMixedMoments .momentauthor{font-weight:400}
+html[data-be-page-hidden] *,html[data-be-page-hidden] *::before,html[data-be-page-hidden] *::after{animation-play-state:paused!important}
+
