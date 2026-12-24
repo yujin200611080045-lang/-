@@ -1,4 +1,4 @@
-import {indoorDaylightAdjustment} from './window-daylight.mjs';
+import {indoorDaylightAdjustment} from './window-daylight.mjs?v=2';
 import * as THREE from '../park-vendor/three.module.js';
 import {hash} from './terrain.mjs?v=6';
 import {ecologyClimate} from './ecology.mjs?v=4';
@@ -44,7 +44,7 @@ export function createEnvironment(scene,seed,experimental=false){
   if(experimental){
    const k=first?1:1-Math.exp(-dt*.55);
    scene.background.lerp(sky,k);scene.fog.color.lerp(fog,k);ambient.color.lerp(ambientColor,k);sun.color.lerp(sunColor,k);
-   const adjustment=position.inside?indoorDaylightAdjustment(weather.daylight,position.windowExposure):{ambient:1,sun:1};
+   const adjustment=position.inside?indoorDaylightAdjustment(weather.daylight,position.windowExposure,position.villaInterior===true):{ambient:1,sun:1};
    ambient.intensity+=(amb*adjustment.ambient-ambient.intensity)*k;sun.intensity+=(light*adjustment.sun-sun.intensity)*k;
    const close=walking?weather.mist?14:weather.raining||weather.snowing?35:62:weather.mist?75:weather.raining?350:950;
    const far=walking?weather.mist?94:weather.raining||weather.snowing?110:150:weather.mist?420:weather.raining?750:1450;

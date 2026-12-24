@@ -1,6 +1,6 @@
 import {villaPool} from './villa-fixed-infrastructure.mjs';
 import {basementGuards,courtRailHeight} from './basement-guards.mjs';
-import {roomDaylight} from './window-daylight.mjs';
+import {roomDaylight} from './window-daylight.mjs?v=2';
 import {markHome} from './startup-diagnostics.mjs?v=1';
 import {roomComponents,duskIntensity,lampSettings} from './light-budget.mjs?v=1';
 import {furnitureCatalog} from './furniture-catalog.mjs?v=8';

@@ -26,7 +26,7 @@ import {applyPhotoPose} from './photo-poses.mjs?v=14';
 import {createFrameLoop} from './frame-loop.mjs?v=2';
 import * as THREE from '../park-vendor/three.module.js';
 import {createCamera} from './camera.mjs?v=14';
-import {createEnvironment} from './environment.mjs?v=14';
+import {createEnvironment} from './environment.mjs?v=15';
 import {terrainGeometry,pondDistance,channelAt,overviewSpan} from './terrain.mjs?v=11';
 import {walkingContact} from './walk-contact.mjs?v=6';
 import {resourceSummary} from './diagnostic-suite.mjs?v=1';
@@ -40,7 +40,7 @@ import {createWorld} from './world.mjs?v=16';
 import {qualityProfiles} from './state.mjs?v=36';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=33';
+import {createSiteBuildings} from './build-geometry.mjs?v=34';
 import {coveredPlants} from './build-site.mjs?v=13';
 import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=23';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=20';
@@ -349,7 +349,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
      shadowX=position.x;shadowZ=position.z;
      renderer.shadowMap.needsUpdate=true;
     }
-    if(environmentCadence(dt,economy()?.08:0,dirty)!==null){const room=camera===walk?built.daylightAt(position):null;measure("environment",()=>environment.update(time.value,world.terrain,profile,reduced,{...ecologyPosition,climate:previewClimate,inside:!!room,windowExposure:room?.exposure,photoTarget:fixedPhoto()?(rehearsal?.origin??character.snapshot().at):null}));
+    if(environmentCadence(dt,economy()?.08:0,dirty)!==null){const room=camera===walk?built.daylightAt(position):null;measure("environment",()=>environment.update(time.value,world.terrain,profile,reduced,{...ecologyPosition,climate:previewClimate,inside:!!room,windowExposure:room?.exposure,villaInterior:room?.villa,photoTarget:fixedPhoto()?(rehearsal?.origin??character.snapshot().at):null}));
     measure('water',()=>water.update?.(ecologyPosition,profile,reduced,previewClimate));}
     if(shores){measure('waterside',()=>shores.update(ecologyPosition,profile));shores.root.visible=!flags.hidePlants&&!flags.hideWaterside}
     plants.root.visible=!flags.hidePlants;water.root.visible=!flags.hideWater;landDisplay.visible=!flags.hideLand&&camera!==walk;landChunks.root.visible=!flags.hideLand&&camera===walk;
