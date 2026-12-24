@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,finalizeReplyLayout,selectiveExpressionRule,subjectiveContinuityRule,independentAttention,finalizeLiveCognitionBudget} from './cognitive-core.mjs';
+import {acknowledgementCue,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,finalizeReplyLayout,selectiveExpressionRule,subjectiveContinuityRule,independentAttention,finalizeLiveCognitionBudget} from './cognitive-core.mjs';
 
 const t=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString();
 const reply=(id,n,extra={})=>({id,role:'assistant',time:t(n),content:'sent '+id,innerVoice:'voice '+id,unspokenWords:'unsent '+id,...extra});
@@ -87,4 +87,24 @@ test('both chat layouts check repeated communicative purpose without forcing top
   assert.match(system,/已有确认且无新需要时，不再寻找下一项事务/);
   assert.match(system,/保留真正必要的关心、确认和连续讨论，不硬换话题/);
  }
+});
+
+test('short confirmations are contextual cues, not agreement expansion or a forced topic switch',()=>{
+ const base=[{role:'system',content:'persona'},{role:'assistant',content:'见面时能抱一下吗'}];
+ for(const content of ['嗯','知道了！','可以的','OK']){
+  const messages=[...base,{role:'user',content}];
+  assert.match(acknowledgementCue(messages),/不预判真实情绪、同意范围或话题是否结束/);
+  for(const layout of ['single-v1','layered-v1']){
+   const out=finalizeReplyLayout(messages,{layout,baseVariant:'N2-cn-v1'});
+   const system=out.filter(x=>x.role==='system').map(x=>x.content).join('\n');
+   assert.match(system,/本轮会话形式提示/);
+   assert.match(system,/不扩大亲密许可/);
+   assert.deepEqual(out.filter(x=>x.role!=='system'),messages.filter(x=>x.role!=='system'));
+  }
+ }
+ for(const content of ['嗯，我很想你','可以，但是不要太久','嗯？','[表情包：嗯]','知道了！\n还有一件事'])assert.equal(acknowledgementCue([...base,{role:'user',content}]),'');
+ assert.equal(acknowledgementCue([{role:'user',content:'嗯'}]),'');
+ assert.match(selectiveExpressionRule,/不把每次肯定当成加码机会/);
+ assert.match(selectiveExpressionRule,/不把同一期待反复扩写为更强烈的幻想/);
+ assert.match(selectiveExpressionRule,/好感不证明了解、信任、照料责任、占有欲、控制欲或承诺/);
 });
