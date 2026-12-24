@@ -412,7 +412,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    if(spec.type==='flat'){
     if(gradeRoof){block(4,spec.material,cx,top,cz,length,.16,depth,{color:spec.color});continue;}
     block(4,spec.material,cx+(east-west)/2,top,ez,length+west+east,.16,ed,{color:spec.color});
-    block(4,'pine',cx+(east-west)/2,top-.087,ez,length+west+east,.055,ed,{color:trim});
+    block(4,modernVilla?'limestone':'pine',cx+(east-west)/2,top-.087,ez,length+west+east,modernVilla?.035:.055,ed,{color:modernVilla?'#d6cfc1':trim});
     continue;
    }
    const slope=spec.pitch*Math.PI/180;

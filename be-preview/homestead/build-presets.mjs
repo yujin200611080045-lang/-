@@ -154,12 +154,28 @@ function buildPreset(spec){
   return next;
  });
  const plan={id:'official:'+spec.id,name:spec.name,levels,...(spec.metric?{metric:spec.metric}:{})};
+ if(spec.id==='modern-canopy-villa')upgradeVillaTerrace(plan);
  const layout=describePlan(plan);
  if(layout.errors.length)throw new Error(spec.name+'：'+layout.errors.join('，'));
  const area=layout.levels.reduce((n,l)=>n+Object.keys(l.level.cells).filter(k=>!l.holes.has(k)).reduce((sum,k)=>{const [x,z]=cellPoint(k);return sum+(layout.metric.x[x]??cellSize)*(layout.metric.z[z]??cellSize)},0),0);
  const rank=spec.rank??(area<=40?1:area<=100?2:area<=180?3:area<=350?4:5);
  if(spec.rank||!spec.source){const unreachable=auditPresetAccess(layout);if(unreachable.length)throw new Error(spec.name+'：存在不可到达的区域 '+unreachable.join(' '))}
  return {id:spec.id,rank,source:spec.source??'原有家园图纸',legacy:!spec.rank,area,plan,layout,cost:constructionCost(plan,null,layout)};
+}
+// Convert only the original six roof-terrace bays into supported upper-floor decking.
+export function upgradeVillaTerrace(plan){
+ const i=plan.basement?1:0,lower=plan.levels?.[i],upper=plan.levels?.[i+1];
+ if(lower?.id!=='modern-canopy-villa-floor-0'||upper?.id!=='modern-canopy-villa-floor-1')return false;
+ const keys=['6,0','7,0','6,1','7,1','6,2','7,2'];
+ if(!keys.every(k=>lower.zones?.[k]?.type==='terrace'&&Object.hasOwn(lower.cells,k)&&!Object.hasOwn(upper.cells,k)&&!upper.columns?.[k]&&!upper.holes?.[k]))return false;
+ if(!Object.hasOwn(upper.cells,'5,1')||upper.decks?.['5,1'])return false;
+ // Public family hall opens directly to the balcony, with no private room detour.
+ const edge='v:6,1',old=upper.walls[edge];
+ if(old&&old.type!=='window'&&old.type!=='wall')return false;
+ if(old?.width&&old.width!==1.55&&old.width!==1.8)return false;
+ for(const k of keys){delete lower.zones[k];upper.cells[k]='limestone';upper.decks[k]='terrace';}
+ upper.walls[edge]={type:'door',mode:'slide',frame:'panoramic',material:'limestone',width:1.8,openingHeight:upper.height-.18};
+ return true;
 }
 export function listBuildingPresets(){return specifications.map(buildPreset)}
 export function listPreviewPresets(){const original=buildPreset(specifications.find(s=>s.id==='modern-canopy-villa'));const candidate=integratedVillaCandidate(original.plan);return [{...candidate,id:'modern-canopy-villa-b1',rank:5,source:'三层住宅 · 试用施工',previewOnly:false,legacy:false}];}

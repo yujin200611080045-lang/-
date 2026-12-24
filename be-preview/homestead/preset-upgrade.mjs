@@ -1,4 +1,4 @@
-import {listBuildingPresets} from './build-presets.mjs?v=12';
+import {listBuildingPresets,upgradeVillaTerrace} from './build-presets.mjs?v=13';
 import {describePlan,readPlan} from './build-plan.mjs?v=5';
 import {placementReport} from './build-site.mjs?v=8';
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
@@ -9,6 +9,7 @@ export function upgradeOfficialPresets(state,world){
  const latest=listBuildingPresets(),bySignature=new Map();
  for(const p of latest)for(const signature of legacyLayouts[p.id]??[])bySignature.set(signature,p);
  function replacement(plan){
+  const terrace=structuredClone(plan);if(upgradeVillaTerrace(terrace)&&!describePlan(terrace).errors.length)return terrace;
   // Narrow migration for the original integrated villa, preserving custom room layout.
   if(plan.basement&&plan.levels?.[0]?.id==='modern-canopy-villa-floor-b1'){
    const next=structuredClone(plan);let changed=false;
@@ -36,7 +37,8 @@ export function upgradeOfficialPresets(state,world){
   const shape=d=>JSON.stringify(d.levels.map(s=>Object.keys(s.level.cells).sort()));
   let y=house.y;
   const onlyDeckRemoval=house.plan.basement&&house.plan.levels?.[0]?.id==='modern-canopy-villa-floor-b1'&&old.levels.length===next.levels.length&&next.levels.every((slot,i)=>Object.keys(slot.level.cells).every(k=>Object.hasOwn(old.levels[i].level.cells,k)));
-  if(shape(old)!==shape(next)&&!onlyDeckRemoval){
+  const supportedTerrace=(()=>{const probe=structuredClone(house.plan);return upgradeVillaTerrace(probe)&&layoutSignature(probe)===layoutSignature(plan)})();
+  if(shape(old)!==shape(next)&&!onlyDeckRemoval&&!supportedTerrace){
    const report=placementReport(world,next,house,buildings,house.id);
    if(report.errors.length){skipped++;continue}
    y=report.y;
