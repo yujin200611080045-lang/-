@@ -1,7 +1,8 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const html=readPhoneSource();
 const take=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 test('chat generates translation in the same response and stores it by source',()=>{
  const voice=Function(take('function chatVoiceInstructions(','function parsePlainChatVoice(')+'\nreturn chatVoiceInstructions;')();

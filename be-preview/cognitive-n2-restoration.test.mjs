@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -5,7 +6,7 @@ import {CognitiveCore as C} from './cognitive-core.mjs';
 import * as desktop from './phone-desktop.mjs';
 import {behaviorMessages,behaviorInstruction,parseBehaviorFeedback} from './cognitive-behavior.mjs';
 import {recordMotivationIntentions} from './cognitive-continuity.mjs';
-const lab=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const lab=readPhoneSource();
 const start=lab.indexOf('const onlinePresetEntries='),end=lab.indexOf('function formalChatConfig(',start);
 assert.ok(start>=0&&end>start);
 const source=lab.slice(start,end);

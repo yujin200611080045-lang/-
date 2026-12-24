@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {CognitiveCore as core,naturalReplyStyle,cognitiveReplyStyle,roleClockInstruction,replayMessages} from './cognitive-core.mjs';
@@ -32,7 +33,7 @@ assert.equal(lifeContext(initial,time).activity.timing,'awaiting-confirmation');
 const advanced=evolveLife(initial,{id:'new',time,lifeUpdate:{activity:{action:'start',name:'整理书架',id:initial.activity.id,previousOutcome:'complete',expectedMinutes:20}}});
 assert.equal(advanced.activity.name,'整理书架');
 assert.equal(advanced.events.at(-1).text,'日常练习');
-const lab=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const lab=readPhoneSource();
 assert.doesNotMatch(lab,/虚拟角色|虚构角色|虚构人物|虚构来访者|虚构餐食/);
 assert.match(lab,/按自身关注点参与交流/);
 assert.match(lab,/不为证明独立性编造已发生的事件/);

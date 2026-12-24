@@ -1,8 +1,9 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const source=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const source=readPhoneSource();
 const existing=source.slice(source.indexOf('function purgeExperimentData('),source.indexOf('function repairDeletedMask('));
 const helpers=source.slice(source.indexOf('function chenDuplicates('),source.indexOf('function resetRoleData('));
 const c=vm.createContext({window:{__beCognitive:{CognitiveCore:{remove:(hub,cid)=>Object.fromEntries(Object.entries(hub).filter(([id])=>id!==cid))}}},esc:s=>String(s)});

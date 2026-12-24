@@ -1,8 +1,9 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {finalizeReplyLayout,replyLayoutStats} from './cognitive-core.mjs';
-const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const html=readPhoneSource();
 const pack=Function(html.slice(html.indexOf('function beFormalReplyPayload('),html.indexOf('async function beGuardedChatRequest('))+'\nreturn beFormalReplyPayload;')();
 const roleSource={roleId:'r',maskId:'m',persona:'完整原始人设',language:'语言示例',worldBefore:'世界书前',worldAfter:'世界书后',worldBookCount:2};
 roleSource.identityMaterial='【完整角色人设】\n'+roleSource.persona+'\n'+roleSource.language+'\n'+roleSource.worldBefore+'\n'+roleSource.worldAfter;

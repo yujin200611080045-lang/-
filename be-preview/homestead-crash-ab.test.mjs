@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -5,7 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 test('historical homestead isolated from production save and module path',()=>{
- const lab=read('./lab.html'),app=read('./homestead-baseline-567/app.mjs'),scene=read('./homestead-baseline-567/scene.mjs');
+ const lab=readPhoneSource(),app=read('./homestead-baseline-567/app.mjs'),scene=read('./homestead-baseline-567/scene.mjs');
  assert.ok(lab.includes("diagnosticMode==='legacy-567'?import('./homestead-baseline-567/app.mjs?v=2'):import('./homestead/app.mjs"));
  assert.ok(lab.includes('home:diagnosticMode?structuredClone(home):home'));
  assert.ok(lab.includes('save:diagnosticMode?async()=>{}:'));

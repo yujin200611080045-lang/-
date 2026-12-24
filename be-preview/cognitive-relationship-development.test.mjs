@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CognitiveCore as C,StateStore as S,reflectionMessages} from './cognitive-core.mjs';
@@ -11,7 +12,7 @@ const e2={id:'e2',time:time(61),source:'chat',observed:[{actor:'mask',text:'有�
 const evidence=[{actor:'mask',eventId:'e1',quote:e1.observed[0].text},{actor:'role',eventId:'e2',quote:e2.observed[1].text}];
 const plan={sourceEventIds:['e2'],events:[e2],relationshipEvidence:[e1],prior:{}};
 test('UI is qualitative, new starting scenario has no invented numbers, old values remain backward compatible',()=>{
- const lab=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),form=lab.split('function chooseStartingRelationship(m)')[1].split('async function newCard')[0];
+ const lab=readPhoneSource(),form=lab.split('function chooseStartingRelationship(m)')[1].split('async function newCard')[0];
  assert.ok(form.includes('目前的相处程度'));assert.ok(form.includes('已有经历'));assert.ok(!form.includes('type="number"'));assert.ok(!form.includes('relationshipAxes'));
  const hub=C.seedRelationship(null,scope,seed),b=S.read(hub,scope),r=C.relationshipSummary(b.state);
  assert.equal(b.state.relationships.length,0);assert.equal(r.development.phase,'exploring');assert.equal(r.developmentView.phase,'逐渐了解');assert.equal(r.confirmed.stage,'普通朋友');
