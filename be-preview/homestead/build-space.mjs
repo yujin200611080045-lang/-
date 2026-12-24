@@ -224,7 +224,7 @@ export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false
  const first=description.levels[description.grade??0];
  // Exposed flat B1 roofs are visible grade-level paving, not an invisible pit.
  if(description.grade===1&&pose.foundation!=='stilts'&&!Object.hasOwn(first.level.cells,key)&&description.levels[0].roof.get(key)?.type==='flat'){
-  const lower=description.levels[0];candidates.push({feet:pose.y+lower.y+lower.level.height+floorSlab*.35+.08,mode:'outside'});
+  candidates.push({feet:pose.y,mode:'outside'});
  }
  for(const {center:[cx,cz],outward:[dx,dz]} of entryStepsOf(first.level,first.walls,description.metric)){
   const lx=x-cx,lz=z-cz,along=lx*dx+lz*dz;

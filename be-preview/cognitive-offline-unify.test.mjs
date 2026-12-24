@@ -26,10 +26,10 @@ test('shared state, audit, scope, reflection, historical read, deduplication',()
  assert.equal(state.events[1].observed[0].text,'回家吧');
  assert.deepEqual(core.prepare(corrected,scope,'兰花',c,2).context.recentSituations,[]);
 });
-test('missing/invalid fast data stays as evidence without altering state; chat rewind invalidates downstream chapters',()=>{
+test('invalid fast data stays as evidence without altering state; chat rewind invalidates downstream chapters',()=>{
  let hub=core.enable(null,scope,true);
  hub=core.commit(hub,scope,chat,{event_update:{importance:35,closed:true}});
- hub=core.commit(hub,scope,offline('bad',c),{appraisal:'缺少必要字段'});
+ hub=core.commit(hub,scope,offline('bad',c),{event_update:{importance:'invalid'}});
  let branch=core.view(hub,scope);
  assert.equal(branch.history[1].applied,false);
  assert.equal(branch.events[1].audit.parse,'invalid');

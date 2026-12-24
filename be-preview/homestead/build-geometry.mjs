@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=11';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=21';
+import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=22';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -355,7 +355,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(n%4===0)block(2,'pine',cx+stair.dz*(treadWidth/2-.04),top+.30,cz-stair.dx*(treadWidth/2-.04),.075,.62,.075,{color:trim});
    }
   }
-  const top=y+wallHeight+floorSlab*.35;
+  const gradeRoof=description.grade===1&&index===0;
+  const top=gradeRoof?description.levels[1].y-.08:y+wallHeight+floorSlab*.35;
   for(const {x,z,w,d,spec} of roofRectangles(roof)){
    const [x0,z0]=pointAt(metric,x,z),[x1,z1]=pointAt(metric,x+w,z+d),length=x1-x0,depth=z1-z0;
    const cx=x0+length/2,cz=z0+depth/2;
@@ -377,6 +378,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const south=exterior(Array.from({length:w},(_,i)=>cellKey(x+i,z+d)))?.20:0;
    const ez=cz+(south-north)/2,ed=depth+north+south;
    if(spec.type==='flat'){
+    if(gradeRoof){block(4,spec.material,cx,top,cz,length,.16,depth,{color:spec.color});continue;}
     block(4,spec.material,cx+(east-west)/2,top,ez,length+west+east,.16,ed,{color:spec.color});
     block(4,'pine',cx+(east-west)/2,top-.087,ez,length+west+east,.055,ed,{color:trim});
     continue;
