@@ -485,10 +485,13 @@ try {
  const onError=e=>{scriptError=e.error||Error(e.message)};
  window.addEventListener('error',onError);
  try{
-  const node=document.createElement('script');
-  node.textContent=document.getElementById('beCoreScript').textContent;
-  document.body.appendChild(node);
-  if(scriptError)throw scriptError;
+  await new Promise((resolve,reject)=>{
+   const node=document.createElement('script');
+   node.src=new URL('./phone-core-legacy.js?v=718',import.meta.url).href;
+   node.onload=()=>scriptError?reject(scriptError):resolve();
+   node.onerror=()=>reject(Error('核心业务脚本加载失败'));
+   document.body.appendChild(node);
+  });
   await new Promise((resolve,reject)=>{
    const versionScript=document.createElement('script');
    versionScript.src=new URL('./phone-version-check.js?v=1',import.meta.url).href;
