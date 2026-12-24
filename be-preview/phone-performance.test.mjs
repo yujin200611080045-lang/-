@@ -1,9 +1,10 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
-const html=read('lab.html'),boot=read('phone-boot.mjs');
+const html=readPhoneSource(),boot=read('phone-boot.mjs');
 const slice=(source,start,end)=>{const a=source.indexOf(start),b=source.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,`Missing source boundaries: ${start} / ${end}`);return source.slice(a,b)};
 function clock(){
  let next=0;const tasks=new Map();

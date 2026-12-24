@@ -1,9 +1,10 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {offlinePrompt,offlineProse,offlineResult,DEFAULT_OFFLINE_RANGE} from './phone-offline.mjs';
-const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const html=readPhoneSource();
 const css=readFileSync(new URL('./phone-offline-reply-card.css',import.meta.url),'utf8');
 const section=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
 function createElement(tag){
