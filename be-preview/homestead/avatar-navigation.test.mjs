@@ -26,3 +26,6 @@ test('third-person camera shortens before wall or tree instead of crossing it',(
 
 import {peerBlocksStep} from './avatar-navigation.mjs';
 test('close photography poses can walk apart but cannot walk deeper into another actor',()=>{const peer={x:0,z:0,feet:0},from={x:.18,z:0,feet:0};assert.equal(peerBlocksStep(peer,{x:.19,z:0,feet:0},.46,from),false);assert.equal(peerBlocksStep(peer,{x:.17,z:0,feet:0},.46,from),true);assert.equal(peerBlocksStep(peer,{x:.45,z:0,feet:0},.46,{x:.47,z:0,feet:0}),true);assert.equal(peerBlocksStep(peer,{x:.19,z:0,feet:0},.46),true);assert.equal(peerBlocksStep(peer,{x:.47,z:0,feet:0},.46,from),false)});
+
+import {characterPath} from './character-path.mjs';
+test('actor routes cannot jump over narrow furniture boundaries between search nodes',()=>{const w={terrain:{sample:()=>({y:1,shore:10})},blocksWalking:()=>false,blocksStructure:(x,z)=>x>.07&&x<.12};assert.equal(characterPath(w,{x:0,z:0,feet:1},{x:.32,z:0,feet:1},{step:.16,maxNodes:80,height:1.063,radius:.24}),null);});

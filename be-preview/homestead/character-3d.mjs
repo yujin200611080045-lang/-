@@ -6,7 +6,7 @@ import {createHandProp,propKind} from './hand-props.mjs';
 import {ease} from './motion-rig.mjs?v=10';
 import * as T from '../park-vendor/three.module.js';
 import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '../avatar-model.mjs?v=04';
-import {characterPath} from './character-path.mjs?v=5';
+import {characterPath} from './character-path.mjs?v=6';
 import {safeActorPose} from './avatar-navigation.mjs?v=4';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {loadLocalMochi} from './local-vrm.mjs?v=51';
