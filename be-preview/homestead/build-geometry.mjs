@@ -245,11 +245,16 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   const floorY=y;
   const pool=index===0?villaPool(description):null;
   if(pool){const {x0,x1,z0,z1,depth}=pool,cx=(x0+x1)/2,cz=(z0+z1)/2,w=x1-x0,d=z1-z0;
-   block(2,'limestone',cx,y+depth/2,z0+.06,w,depth,.12);
-   block(2,'limestone',cx,y+depth/2,z1-.06,w,depth,.12);
-   block(2,'limestone',x0+.06,y+depth/2,cz,.12,depth,d);
-   block(2,'limestone',x1-.06,y+depth/2,cz,.12,depth,d);
-   block(2,'limestone',cx,y+depth-.09,cz,w-.24,.06,d-.24,{color:'#89b4bb'});
+   // The coping stays entirely within the existing pool collision rectangle.
+   for(const z of [z0+.06,z1-.06]){
+    block(2,'limestone',cx,y+depth/2-.025,z,w,depth-.05,.12,{color:'#d6cfc1'});
+    block(2,'limestone',cx,y+depth-.025,z,w,.05,.12,{color:'#e5dfd1'});
+   }
+   for(const x of [x0+.06,x1-.06]){
+    block(2,'limestone',x,y+depth/2-.025,cz,.12,depth-.05,d-.24,{color:'#d6cfc1'});
+    block(2,'limestone',x,y+depth-.025,cz,.12,.05,d-.24,{color:'#e5dfd1'});
+   }
+   block(2,'limestone',cx,y+depth-.14,cz,w-.24,.025,d-.24,{color:'#89b4bb'});
   }
   for(const [key,material] of Object.entries(level.cells)){
    const [x,z]=cellPoint(key),{x:cx,z:cz,w,d}=rectAt(metric,x,z);
@@ -267,7 +272,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
    if(!holes.has(key)){
     const courtPaving=modernVilla&&index===0&&description.grade===1&&level.decks[key]==='terrace';
-    block(1,courtPaving?'limestone':material||level.floor,cx,floorY-.055,cz,w+.016,.13,d+.016,courtPaving?{color:'#d6cfc1'}:{});
+    const exteriorPaving=modernVilla&&level.decks[key];
+    const woodInterior=modernVilla&&index>=(description.grade??0)&&!exteriorPaving&&!material&&level.floor==='pine';
+    // Same floor volume and cached surface types; no new texture or raised trim.
+    block(1,courtPaving||exteriorPaving?'limestone':woodInterior?'walnut':material||level.floor,cx,floorY-.055,cz,w+.016,.13,d+.016,courtPaving?{color:'#d6cfc1'}:exteriorPaving?{color:'#e5dfd1'}:woodInterior?{color:'#a98b72'}:{});
    }
   }
   for(const [key,material] of Object.entries(level.columns)){
