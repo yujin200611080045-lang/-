@@ -172,7 +172,7 @@ export function stairSurface(slot,stair,x,z){
  if(along<0||along>=run||across>treadWidth/2)return null;
  return slot.y+(slot.level.height+floorSlab)*Math.min(1,along/run);
 }
-export function entryProfile(terrain,pose,x,z,dx,dz){
+export function entryProfile(terrain,pose,x,z,dx,dz,gradedElevation){
  let depth=entryDepth,height=pose.y??0;
  if(terrain.experimental&&pose.foundation==='stilts'){
   // An elevated cabin must have at least one real, dry stair landing,
@@ -194,7 +194,7 @@ export function entryProfile(terrain,pose,x,z,dx,dz){
  }
  for(let i=0;i<5;i++){
   const [wx,wz]=worldPoint(pose,x+dx*depth,z+dz*depth);
-  height=terrain.sample(wx,wz).y;
+  const raw=terrain.sample(wx,wz).y;height=gradedElevation?.(wx,wz,raw)??raw;
   const required=Math.max(entryDepth,Math.ceil(Math.max(0,pose.y-height)/.18)*.26);
   if(required<=depth+.001)break;
   if(i<4)depth=required;
@@ -208,10 +208,10 @@ export function nearStructure(description,x,z,padding=0){
  if(!bounds){bounds=houseBounds(description);boundsCache.set(description,bounds)}
  return Math.hypot(x-bounds.center[0],z-bounds.center[1])<=bounds.radius+padding;
 }
-export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false){
+export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false,gradedElevation){
  const [x,z]=localPoint(pose,px,pz);
  if(!nearStructure(description,x,z,32))return [];
- const natural=terrain.sample(px,pz).y;
+ const raw=terrain.sample(px,pz).y,natural=gradedElevation?.(px,pz,raw)??raw;
  const key=cellAt(description.metric,x,z);
  const candidates=[];
  for(const slot of description.levels){
@@ -228,11 +228,15 @@ export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false
  }
  for(const {center:[cx,cz],outward:[dx,dz]} of entryStepsOf(first.level,first.walls,description.metric)){
   const lx=x-cx,lz=z-cz,along=lx*dx+lz*dz;
-  const {depth,height,steps,tread}=entryProfile(terrain,pose,cx,cz,dx,dz);
-  if(along<0||along>=depth||Math.abs(lx*dz-lz*dx)>=entryWidth/2)continue;
+  if(along<0||Math.abs(lx*dz-lz*dx)>=entryWidth/2)continue;
+  const {depth,height,steps,tread}=entryProfile(terrain,pose,cx,cz,dx,dz,gradedElevation);
+  if(along>=depth)continue;
   const progress=along/depth;
-  candidates.push({feet:pose.y+(height-pose.y)*progress,mode:'stairs'});
+  // A basement roof or landing already at grade must not inherit the raw terrain slope.
+  const paved=description.grade===1&&pose.foundation!=='stilts'&&(Object.hasOwn(first.level.cells,key)&&!first.holes.has(key)||description.levels[0].roof.get(key)?.type==='flat');
+  if(!paved)candidates.push({feet:pose.y+(height-pose.y)*progress,mode:'stairs'});
  }
+ // Outside the footprint, keep the last portion of a real entrance ramp flush with the sill.
  const excavated=description.grade===1&&pose.foundation!=='stilts'&&Object.hasOwn(description.levels[0].level.cells,key);
  const available=candidates.filter(({feet})=>feet>=natural-.015||excavated&&feet>=pose.y+description.levels[0].y-.015);
  return withModes?available:available.map(({feet})=>feet);
@@ -265,6 +269,7 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
  }
  for(const slot of description.levels){
   const base=slot.y;
+  // The basement wall ends below the grade slab; it cannot block a character standing on grade.
   if(top<=base-.124||y>=base+slot.level.height+.04)continue;
   if(Object.hasOwn(slot.level.cells,key)&&!slot.holes.has(key)&&y<base-.035&&top>base-.122)return true;
   for(const edge of edges){

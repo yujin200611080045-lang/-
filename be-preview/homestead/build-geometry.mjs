@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=11';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=22';
+import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=23';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -556,7 +556,7 @@ export function createSiteBuildings(scene,world){
  }
  function daylightAt(position){for(const {building,house} of models.values()){if(Math.hypot(position.x-building.x,position.z-building.z)>65)continue;const result=roomDaylight(house.description,house.roomMaps,building,position);if(result)return result}return null}
  function floors(x,z){
-  return [...models.values()].flatMap(({building,house})=>surfaceCandidates(house.description,building,world.terrain,x,z,true));
+  return [...models.values()].flatMap(({building,house})=>surfaceCandidates(house.description,building,world.terrain,x,z,true,world.gradedElevation));
  }
  function collision(x,z,feet,head,radius){
   return [...models.values()].some(({building,house})=>blocksHouse(house.description,building,x,z,feet,head,
@@ -608,7 +608,7 @@ export function createSiteBuildings(scene,world){
    let out=doorOutward(slot.level,edge);
    if(!out&&house.description.grade===1){const keys=edgeCells(edge),present=keys.map(k=>Object.hasOwn(slot.level.cells,k)&&!slot.level.decks[k]);if(present[0]!==present[1]){const sign=present[0]?1:-1;out=edge.startsWith('h:')?[0,sign]:[sign,0];}}
    if(!out)continue;
-   const [x,z]=edgeCenter(edge,house.description.metric),run=entryProfile(world.terrain,building,x,z,...out).depth+.35,[px,pz]=worldPoint(building,x+out[0]*run,z+out[1]*run);
+   const [x,z]=edgeCenter(edge,house.description.metric),run=entryProfile(world.terrain,building,x,z,...out,world.gradedElevation).depth+.35,[px,pz]=worldPoint(building,x+out[0]*run,z+out[1]*run);
    const [tx,tz]=worldPoint(building,x,z);
    return {x:px,z:pz,yaw:Math.atan2(tx-px,pz-tz)};
   }
