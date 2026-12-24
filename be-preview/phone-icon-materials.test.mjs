@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import {readLegacyStyles} from './phone-static-style-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +10,7 @@ const collection=[
  ['silverthread','浮空银丝'],['darkengraved','暗纹凹雕'],['moonfade','月光溶边']
 ];
 const original=['paper','outline','stamp','smoked','vellum','whitefog','milkygel'];
-const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const html=readPhoneSource();
 const stylesSource=readLegacyStyles(html);
 const materialCss=stylesSource.slice(stylesSource.indexOf('/* Monochrome collection.'),stylesSource.indexOf('#shell:has(.beBeautify){padding-inline:',stylesSource.indexOf('/* Monochrome collection.')));
 test('six independent monochrome materials are registered without changing existing choices or fallback',()=>{

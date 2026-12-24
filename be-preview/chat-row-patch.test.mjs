@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createChatImageSources,patchChatRows} from './chat-row-patch.mjs';
@@ -35,7 +36,7 @@ test('editing, reordering, duplicate and empty message fragments never leave sta
  patchChatRows(c,[]);assert.deepEqual(f.text(),[]);
 });
 test('fast unanswered control exactly matches previous history filter behavior',()=>{
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const code=html.slice(html.indexOf('function beHasUnansweredBubble('),html.indexOf('function updateChatControls('));
  const ctx=vm.createContext({window:{__beHistoryIndex:createHistoryIndex()},db:{history:[]},card:()=>({id:'c'}),mask:()=>({id:'m'})});vm.runInContext(code,ctx);
  for(const latest of [{role:'assistant'},{role:'assistant',action:'silent'},{role:'assistant',callEvent:{}},{role:'assistant',chatHidden:true},{role:'assistant',content:'[语音通话 · 123]'},{role:'assistant',cid:'other'}]){
@@ -57,7 +58,7 @@ test('memo reuses unchanged markup, invalidates changes and bounds retained entr
 });
 test('real transcript renderer preserves timestamps, edits, cards and avatar changes',async()=>{
  const {createChatRowMemo}=await import('./chat-row-patch.mjs');
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const code=html.slice(html.indexOf("let beChatWindowKey="),html.indexOf("let socialTab="));
  const history=[{id:'a',role:'user',content:'first',time:'2025-01-01T10:00:00Z'},{id:'b',role:'assistant',content:'second',time:'2025-01-01T10:01:00Z'},{id:'c',role:'user',content:'gift',chatGift:{note:'before'},time:'2025-01-01T10:02:00Z'}];
  const c={id:'r',name:'role'},m={id:'m',name:'me',chatStampStyles:{r:{photo:'one'}}},page={};

@@ -1,9 +1,10 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import * as api from './phone-offline.mjs';
-const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const html=readPhoneSource();
 const hub=fs.readFileSync(new URL('./cognitive-hub.mjs',import.meta.url),'utf8');
 const section=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
 const rows=n=>Array.from({length:n},(_,i)=>[{id:'u'+i,role:'user',content:'坐一会儿'},{id:'a'+i,role:'assistant',content:'他合上书。',time:new Date(2026,11,i+1).toISOString(),sceneState:{current:'已经合上书',evidence:'他合上书。'}}]).flat();

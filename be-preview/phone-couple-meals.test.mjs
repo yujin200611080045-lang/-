@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -53,7 +54,7 @@ test('SVG wall uses genuine clipping + selected annotation; editor shows full im
  assert.equal(Object.keys(normalizeMealBook({records:{bad:{photo}},claims:{bad:true}}).records).length,0);
 });
 test('role chooser prioritizes active spaces and opens selected role without switching chat identity',()=>{
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),start=html.indexOf('function coupleSnowMarkup()'),end=html.indexOf('function beMountCoupleMealWall',start),els=new Map();
+ const html=readPhoneSource(),start=html.indexOf('function coupleSnowMarkup()'),end=html.indexOf('function beMountCoupleMealWall',start),els=new Map();
  const shell={innerHTML:'',scrollTop:5,querySelector:k=>els.get(k)||els.set(k,{dataset:{},style:{},querySelector:()=>null}).get(k),querySelectorAll:()=>[]};
  const m={id:'m1',name:'我'},m2={id:'m2',name:'另一面具'},db={cards:[{id:'c1',name:'未开通'},{id:'c2',name:'已开通'}],masks:[m,m2],cid:'c1',mid:'m1'};
  const ctx=vm.createContext({db,shell,mask:()=>db.masks.find(x=>x.id===db.mid),coupleSelection:null,coupleSection:'home',card:()=>db.cards[0],coupleState:c=>c.id==='c2'?{status:'active',startDate:today}:null,coupleDays:()=>1,coupleLabels:{},avatarMarkup:c=>c.name,esc:String,beWallpaperImage:()=>'',beWallpaperTarget:()=>'',beCouplePage:()=>{},document:{documentElement:{dataset:{}},querySelector:()=>null}});
@@ -78,7 +79,7 @@ test('all outline styles are safe, independently selectable and leave image clip
 test('rewards page uses actual scoped claims, wallet and unlock progress',()=>{
  const book=add(add().book,'other','assistant',today,{caption:'好吃'}).book,markup=mealRewardsMarkup(book,15,today);
  assert.match(markup,/<strong>5<\/strong>/);assert.match(markup,/全部空间累计 15/);assert.match(markup,/2 \/ 4/);assert.match(markup,/1 \/ 7 天/);
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  assert.match(html,/data-couple-tab/);assert.match(html,/active&&coupleSection==='rewards'/);
 });
 
@@ -87,7 +88,7 @@ test('meal scene uses character-specific living conditions and world, not a fixe
  const messages=buildRoleMealMessages(inputs);
  for(const text of [inputs.persona,inputs.world.before,inputs.world.after,inputs.clock,inputs.memory,inputs.sharedExperience,'经济条件','不要求每张都有水杯','不套用前一张照片'])assert.ok(messages[0].content.includes(text));
  assert.deepEqual(JSON.parse(messages[1].content).previousShares,inputs.previousShares);
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  assert.match(html,/api.buildRoleMealMessages/);
  assert.match(html,/orderedWorldBookEntries\(db.sharedWorldBook\?\?\[\],c.worldBook,c.id\),query\)/);
 });
@@ -114,7 +115,7 @@ test('couple shares are searchable cognitive materials with scoped ownership, ti
  const context=mealCognitiveContext({personalLife:{activity:{name:'刚买菜'}},memory:rows,behaviorHabits:[{text:'经常自炊'}],experienceCandidates:['oversized'],influencePaths:['not needed']});
  assert.equal(context.personalLife.activity.name,'刚买菜');assert.equal(context.experienceCandidates,undefined);
  assert.match(buildRoleMealMessages({cognition:context})[0].content,/认知中枢当前资料.*[\s\S]*刚买菜/);
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  assert.match(html,/mealMemoryMaterials\(db.coupleSpaces\?\.\[scope.branchId\]\?\.mealBook\)/);
  assert.match(html,/core.prepareApp\(db.cognitiveHub,scope,query,now.toISOString\(\),undefined/);
 });
@@ -168,7 +169,7 @@ test('chat prompts expose only current pair real meal records and real share con
  const api=await import('./phone-couple-meals.mjs'),entry=add(undefined,'other','assistant',today,{caption:'这碗辣面太好吃了'}),other=add(undefined,'other','assistant',today,{caption:'秘密蛋糕'});
  const linked=await import('./phone-linked-accounts.mjs');
  const ctx=vm.createContext({beLinkedRolePrompt:()=>'',window:{__beCoupleMeals:api,__beLinkedAccounts:linked},db:{coupleSpaces:{'a-m':{status:'active',startDate:today,mealBook:entry.book},'b-m':{status:'active',startDate:today,mealBook:other.book}}},pair:(c,m)=>c.id+'-'+m.id,card:()=>({id:'a'}),mask:()=>({id:'m'}),uid:()=> 'id',Date:class extends Date {constructor(...args){super(...(args.length?args:[now]))}}});
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),a=html.indexOf('function coupleState('),b=html.indexOf('function coupleCardMarkup',a);vm.runInContext(html.slice(a,b),ctx);
+ const html=readPhoneSource(),a=html.indexOf('function coupleState('),b=html.indexOf('function coupleCardMarkup',a);vm.runInContext(html.slice(a,b),ctx);
  const prompt=vm.runInContext("couplePrompt({id:'a'},{id:'m'})",ctx);for(const phrase of ['不限餐次和次数','这碗辣面太好吃了','MEAL_SHARE','纪念日','成就'])assert.ok(prompt.includes(phrase));assert.ok(!prompt.includes('秘密蛋糕'));
  const action='好的，给你看。\n[[MEAL_SHARE:{"share":true,"caption":"这碗面好吃","imagePrompt":"一碗面"}]]';
  ctx.action=action;const res=vm.runInContext("coupleParseReply(action,{id:'a'},{id:'m'},'"+now+"')",ctx);assert.equal(res.content,'好的，给你看。');assert.equal(res.mealShare.caption,'这碗面好吃');

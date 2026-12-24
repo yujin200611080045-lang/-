@@ -9,7 +9,7 @@ for(const path of files){
  const full=root+'/'+path,bytes=statSync(full).size,s=readFileSync(full,'utf8'),group=path.startsWith('be-preview/homestead/')?'be-preview/homestead':path.split('/')[0];
  const g=groups[group]??={files:0,bytes:0,tests:0};g.files++;g.bytes+=bytes;if(/\.test\./.test(path))g.tests++;
  const refs=new Set();
- for(const m of s.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*|\bsrc\s*=\s*|\bhref\s*=\s*)['"](\.{1,2}\/[^'"\n]+)['"]/g)){
+ for(const m of s.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*|\bsrc\s*=\s*|\bhref\s*=\s*|\bnew URL\(\s*)['"](\.{1,2}\/[^'"\n]+)['"]/g)){
   const target=p.normalize(p.join(p.dirname(path),m[1].split(/[?#]/)[0]));if(known.has(target))refs.add(target);
  }
  const interfaces=[...new Set([...s.matchAll(/\bwindow\.(__be\w+)/g)].map(m=>m[1]))].sort();

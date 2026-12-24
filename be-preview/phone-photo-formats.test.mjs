@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -35,7 +36,7 @@ test('old images and new formats persist in full desktop presets, deletion prese
  assert.equal(restored.photos['photo-t-a'].photo,image);assert.equal(restored.photos['photo-s-a'].radius,20);
 });
 test('the actual desktop markup is pure photo, independent corner and shadow controls, safe source validation',()=>{
- const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const source=html.slice(html.indexOf('function bePhotoTileMarkup('),html.indexOf('function bePhotoTileEditor('));
  const context=vm.createContext({window:{__beDesktop:desktop},esc:v=>v});
  vm.runInContext(source,context);

@@ -1,10 +1,11 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as linked from './phone-linked-accounts.mjs';
 
-const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const html=readPhoneSource();
 const css=readFileSync(new URL('./phone-couple-meals.css',import.meta.url),'utf8');
 const backgroundSource=html.slice(html.indexOf('const beSolidWallpapers='),html.indexOf('function beDefaultBackgroundSettings'));
 const source=backgroundSource+html.slice(html.indexOf('function beApplyCouplePalette('),html.indexOf('function beCoupleChooser()'))+html.slice(html.indexOf('function beLinkedStatus('),html.indexOf('function beLinkedPairs()'))+html.slice(html.indexOf('function beLinkedSettingsMarkup('),html.indexOf('function beLinkedOpenCouple()'))+html.slice(html.indexOf('const coupleCategories='),html.indexOf('function beLoadOptionalPage'));

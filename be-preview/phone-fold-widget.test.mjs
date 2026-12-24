@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -79,7 +80,7 @@ test('multiple formats and independent pictures persist with rotation, stacking 
  assert.equal(deleted.grid.find(q=>q.id===child).stackOn,undefined);
 });
 test('production library and editor wire both local photos, size changes and original desktop interactions',()=>{
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  assert.match(html,/Object.keys\(foldAPI.foldFormats\)/);assert.match(html,/Object.entries\(state.foldWidgets\)/);
  assert.match(html,/photo\('first','第一面/);assert.match(html,/photo\('second','第二面/);
  assert.match(html,/a\[picking\]\.photo=await readMomentPhoto/);assert.match(html,/api.renameWidgetAngle\(latest.widgetAngles,id,nextId\)/);

@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -22,6 +23,6 @@ test('desktop keeps both grid sizes, older widgets and complete visual snapshot;
  assert.ok(!after.pages.flat().includes(a));assert.ok(!after.grid.some(g=>g.id===a));
 });
 test('boot, component library, editor and desktop all connect to the new widget',()=>{
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),boot=readFileSync(new URL('./phone-boot.mjs',import.meta.url),'utf8');
+ const html=readPhoneSource(),boot=readFileSync(new URL('./phone-boot.mjs',import.meta.url),'utf8');
  assert.match(boot,/window\.__beTerrarium=terrarium/);assert.match(html,/function beTerrariumEditor/);assert.match(html,/state\.terrariums/);assert.match(html,/mountTerrarium\(t,state\.terrariums/);assert.match(html,/delete latest\.terrariums\[id\]/);
 });

@@ -1,10 +1,11 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import {readLegacyStyles} from './phone-static-style-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {widgetFontFamily} from './phone-widget-fonts.mjs';
-const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const html=readPhoneSource();
 const css=readLegacyStyles(html);
 const declaration=html.slice(html.indexOf('function beWeatherParticles('),html.indexOf('function beWeatherArtEditor('));
 const context=vm.createContext({window:{__beDesktop:{normalizeWeatherEffect:a=>a,widgetFontFamily}},esc:s=>s});

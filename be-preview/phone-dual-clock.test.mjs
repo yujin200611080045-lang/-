@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -58,7 +59,7 @@ test('registered 4x2 widget, opt-in and persisted across preset switches',()=>{
  assert.ok(restored.desktop.pages[0].includes('dualclock'));
 });
 test('production HTML integrates library, editor and existing minute timer',()=>{
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const tick=html.slice(html.indexOf('function beHomeClock()'),html.indexOf('function beScheduleHomeClock()'));
  assert.match(tick,/paintDualClock/);
  assert.ok(tick.indexOf('paintDualClock')<tick.indexOf('if(!t||!d)return'));

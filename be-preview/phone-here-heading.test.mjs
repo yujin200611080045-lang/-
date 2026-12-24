@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -23,7 +24,7 @@ test('chapter uses actual offline heading classes and only applies a valid image
  }finally{globalThis.document=old}
 });
 test('image preference is separate from offline and home covers',()=>{
- const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  assert.match(html,/headingImage:beHereHeadingImage,saveHeadingImage:beSaveHereHeadingImage/);
  assert.match(html,/if\(image\)c\.hereHeadingImage=image;else delete c\.hereHeadingImage/);
  const css=fs.readFileSync(new URL('./phone-offline-reply-card.css',import.meta.url),'utf8');

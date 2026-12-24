@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -58,7 +59,7 @@ test('rename, update, delete, invalid inputs and old save',()=>{
  assert.equal(current.style,'vellum');assert.equal(api.desktopPresetDirty(state,current,image),true);
 });
 test('production persistence is one atomic save, rollback preserves existing state and actual app data',async()=>{
- const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const source=html.slice(html.indexOf('async function beSaveScopedValue('),html.indexOf('async function beSaveAppValue('))+html.slice(html.indexOf('async function bePersistDesktopPreset('),html.indexOf('function beDesktopPresetName('));
  const db={desktop:base(),desktopWallpaper:image,courseSchedule:[{id:'course'}],todoTasks:[{id:'todo'}],history:[{id:'chat'}]};
  let fail=true,calls=0;
@@ -97,7 +98,7 @@ test('retired photo ribbons disappear from every size, live desktop, imported pr
  const restored=api.restoreDesktopPreset({presets:[{id:'old',name:'旧预设',desktop:legacy,wallpaper:image}]},'old',raw.desktop);
  assert.ok(ids.every(id=>!restored.desktop.pages.flat().includes(id)));assert.ok(restored.desktop.pages.flat().includes(photo)&&restored.desktop.pages.flat().includes(fold));
  assert.ok(!Object.hasOwn(restored.desktopPresets.presets[0].desktop,'ringWidgets'));
- const html=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  assert.doesNotMatch(html,/环形浮影|beRingWidget|phone-ring-widget/);
  assert.match(html,/migrateRetiredRingWidgets\(db\)/);
  assert.match(html,/折面双影/);

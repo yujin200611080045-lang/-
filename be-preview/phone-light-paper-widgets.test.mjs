@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -38,7 +39,7 @@ test('opt-in 1×2 and 4×1 widgets retain settings and positions across desktop 
  assert.deepEqual(restored.timeSlit,desktop.timeSlit);assert.deepEqual(restored.foldedLetter,desktop.foldedLetter);assert.deepEqual(restored.grid,desktop.grid);
 });
 test('production connects both components to library, editors and the existing minute clock',()=>{
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),css=readFileSync(new URL('./phone-light-paper-widgets.css',import.meta.url),'utf8');
+ const html=readPhoneSource(),css=readFileSync(new URL('./phone-light-paper-widgets.css',import.meta.url),'utf8');
  const tick=html.slice(html.indexOf('function beHomeClock()'),html.indexOf('function beScheduleHomeClock()'));
  assert.ok(tick.indexOf('paintTimeSlit')>=0&&tick.indexOf('paintTimeSlit')<tick.indexOf('if(!t||!d)return'));
  assert.match(html,/timeslit:window\.__beDesktop\.timeSlitMarkup/);assert.match(html,/foldedletter:window\.__beDesktop\.foldedLetterMarkup/);

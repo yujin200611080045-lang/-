@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +30,7 @@ test('duplicate and missing cognition do not produce another chat API request',a
  let calls=0;const content='这是一条重复的历史角色回复，内容足够长，应该触发重复检测而不是额外请求。',metrics={};
  const result=await generateSingleChatReply({history:[{role:'assistant',content}],latest:'继续',metrics,generate:async()=>{calls++;return {reply:content}}});
  assert.equal(calls,1);assert.equal(result.reply,content);assert.equal(metrics.repeatGuard.status,'detected-no-retry');
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  for(const [start,end] of [['async function beCognitiveChat(','function beFormalReplyPayload('],['async function beEnsureChatVoice(','function chatVoiceInstructions('],['async function beRecoverFastCognition(','function beCommitCognitiveChat(']]){
   assert.doesNotMatch(html.slice(html.indexOf(start),html.indexOf(end)),/await request\(/);
  }
@@ -39,7 +40,7 @@ test('duplicate and missing cognition do not produce another chat API request',a
 
 import vm from 'node:vm';
 import * as M from './memory-summary.mjs';
-const reflectionSource=()=>{const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');return html.slice(html.indexOf('async function beReflectCognition('),html.indexOf('// Fair and bounded discovery'))};
+const reflectionSource=()=>{const html=readPhoneSource();return html.slice(html.indexOf('async function beReflectCognition('),html.indexOf('// Fair and bounded discovery'))};
 function jointFixture({badMemory=false,badReflection=false,badSave=false,chatDuring=false,chatBefore=false,editSource=false}={}){
  const c={id:'r',prompt:'角色'},m={id:'m',prompt:''},key=JSON.stringify(['r','m']),scope={roleId:'r',maskId:'m',branchId:key};
  const branchKey=JSON.stringify(['r','m',key]);

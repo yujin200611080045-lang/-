@@ -1,7 +1,8 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const html=readPhoneSource();
 const take=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 test('retired N1 and legacy prompt paths are removed',()=>{
  assert.doesNotMatch(html,/naturalPromptV1|chatInnerVoicePrompt|originalBubblePrompt|roleLanguageMode|const requiredVoice=|【发送前核对】/);

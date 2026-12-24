@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -49,14 +50,14 @@ test('only long signatures are animated, no JS timers',()=>{
  assert.equal(short.dataset.fpOverflow,'false');assert.equal(long.dataset.fpOverflow,'true');assert.equal(long.style.values['--fp-travel'],'-80px');
 });
 test('production library adds each preset independently, edits and deletes each instance, source data is live',()=>{
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),boot=readFileSync(new URL('./phone-boot.mjs',import.meta.url),'utf8');
+ const html=readPhoneSource(),boot=readFileSync(new URL('./phone-boot.mjs',import.meta.url),'utf8');
  assert.match(boot,/window\.__beFloatingProfile=floatingProfile/);
  assert.match(html,/Object\.keys\(floatingProfileAPI\.profileStyles\)/);
  assert.match(html,/function beFloatingProfileEditor/);assert.match(html,/delete latest\.floatingProfiles\[id\]/);
  assert.match(html,/beFloatingProfileContext\(\)/);assert.match(html,/state\.floatingProfiles/);
 });
 test('the existing native color control is the source for the preview even if its event does not bubble',()=>{
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const editor=html.slice(html.indexOf('function beFloatingProfileEditor('),html.indexOf('function beTerrariumEditor('));
  const block=editor.slice(editor.indexOf(' const colorFields='),editor.indexOf(' for(const b of f.querySelectorAll(\'[data-pick]\')'));
  assert.ok(block.includes('function readColors()'),'missing native color synchronization');

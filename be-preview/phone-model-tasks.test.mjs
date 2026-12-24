@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createModelTasks} from './phone-model-tasks.mjs';
@@ -46,7 +47,7 @@ test('typing and visibility cancellations discard only automatic work, never cal
 });
 test('central request wrapper classifies reflection, call summary, social and foreground calls without changing payload',async()=>{
  const {readFileSync}=await import('node:fs'),vm=await import('node:vm');
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),code=html.slice(html.indexOf("function request(p,messages"),html.indexOf("async function requestDirect("));
+ const html=readPhoneSource(),code=html.slice(html.indexOf("function request(p,messages"),html.indexOf("async function requestDirect("));
  const calls=[],ctx=vm.createContext({window:{__beModelTasks:{run(fn,opts){calls.push(opts);return fn('signal')}}},experimentNumber:()=>1,requestDirect:(...args)=>args});
  vm.runInContext(code,ctx);
  const p={},messages=[{role:'user',content:'hi'}];
@@ -111,7 +112,7 @@ test('a cancelled request cannot resolve successfully if its implementation igno
 
 test('role network requests keep a five-minute fetch deadline and report local timeout separately from interrupted connection',async()=>{
  const {readFileSync}=await import('node:fs');
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const start=html.indexOf('async function requestDirect('),end=html.indexOf('\nasync function sendMessage(',start);
  assert.ok(start>=0&&end>start);
  const code=html.slice(start,end),logs=[],messages=[],order=[];let wait,fire,count=0,mode='timeout';

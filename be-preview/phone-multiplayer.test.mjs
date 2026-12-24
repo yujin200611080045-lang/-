@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMultiplayer} from './phone-multiplayer.mjs';
@@ -16,7 +17,7 @@ const flush=()=>new Promise(r=>setImmediate(r));
 function fakeDocument(){const listeners=new Set();return {createElement:t=>new Node(t),hidden:false,listeners,addEventListener(type,fn){if(type==='visibilitychange')listeners.add(fn)},removeEventListener(type,fn){if(type==='visibilitychange')listeners.delete(fn)}}}
 const authorized={enabled:true,allowed:true};
 test('desktop integration activates real app and clears polling when navigating away',()=>{
- const h=readFileSync(new URL('./lab.html',import.meta.url),'utf8'),boot=readFileSync(new URL('./phone-boot.mjs',import.meta.url),'utf8');
+ const h=readPhoneSource(),boot=readFileSync(new URL('./phone-boot.mjs',import.meta.url),'utf8');
  assert.match(h,/if\(view==='multiplayer'\)\{beMultiplayerPage\(\);return\}/);
  assert.match(h,/if\(view!=='multiplayer'\)beMultiplayer\?\.unmount\(\)/);
  assert.match(boot,/createMultiplayer\(\{\.\.\.options,api,uidMode:localOnly,/);

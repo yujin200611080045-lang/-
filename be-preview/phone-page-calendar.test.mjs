@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -56,7 +57,7 @@ test('fits a real 4×1 desktop slot and can be stored in an appearance preset wi
  assert.equal(restored.desktop.grid.find(p=>p.id==='pagecalendar').rows,1);
 });
 test('production opens real todo list, updates before clock early return and immediately after successful save',async()=>{
- const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const html=readPhoneSource();
  const tick=html.slice(html.indexOf('function beHomeClock()'),html.indexOf('function beScheduleHomeClock()'));
  assert.ok(tick.indexOf('beRefreshPageCalendar(now)')>=0&&tick.indexOf('beRefreshPageCalendar(now)')<tick.indexOf('if(!t||!d)return'));
  assert.match(html,/pagecalendar:window\.__beDesktop\.pageCalendarMarkup\(db.todoTasks/);

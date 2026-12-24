@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -40,7 +41,7 @@ test('stacking and moving work without inheriting or mutating angles',()=>{
  assert.deepEqual(api.normalizeDesktop({...state,grid:moved}).widgetAngles,state.widgetAngles);
 });
 test('desktop implementation includes stationary hold, continuous dial, independent rotation, save/reset/cancel and preset hint',()=>{
- const js=readFileSync(new URL('./phone-desktop.mjs',import.meta.url),'utf8'),html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const js=readFileSync(new URL('./phone-desktop.mjs',import.meta.url),'utf8'),html=readPhoneSource();
  assert.match(js,/drop&&!a\.everMoved/);assert.match(js,/Math\.atan2\(dx,-dy\)/);assert.match(js,/tile\.style\.rotate/);assert.match(js,/await onRotate\(id,value\)/);assert.match(js,/widgetGridRect\(member\)/);assert.match(js,/if\(restore\)preview\(original\)/);
  assert.match(html,/angles:state\.widgetAngles/);assert.match(html,/renameWidgetAngle\(latest\.widgetAngles,id,nextId\)/);assert.match(html,/长按组件不移动/);
 });

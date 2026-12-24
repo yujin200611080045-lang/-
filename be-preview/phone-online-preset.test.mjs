@@ -1,6 +1,7 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import {readLegacyStyles} from './phone-static-style-fixture.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
-const h=fs.readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const h=readPhoneSource();
 const start=h.indexOf('const onlinePresetEntries='),end=h.indexOf('function formalChatConfig(',start);
 assert.ok(start>=0&&end>start);
 const {entries,render,plan,enabled}=vm.runInNewContext(h.slice(start,end)+'\n({entries:beOnlinePresetEntries,render:renderOnlinePreset,plan:beOnlinePresetPlan,enabled:beOnlinePresetEnabled})');
