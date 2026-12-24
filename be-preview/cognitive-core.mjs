@@ -1638,6 +1638,28 @@ export const CognitiveCore={
    ...(applied?checkpointFor(branch,state):{}),queues:applied?Reflection.plan(event):[],invalidated:null,needsRecompute:false});
   return StateStore.write(hub,scope,{...branch,state,events,history,version});
  },
+ resetRoleToInitial(hub,roleId){
+  if(!hub)return hub;
+  const cleaned=this.remove(hub,roleId,null),branches={...cleaned.branches};
+  for(const [key,old] of Object.entries(read(hub).branches)){
+   let scope;try{scope=JSON.parse(key)}catch{continue}
+   if(!Array.isArray(scope)||scope[0]!==roleId)continue;
+   // Keep only setting-backed initialization, never preserve deleted conversation as evidence.
+   const prior=old.initialization;
+   const sources=(prior?.sources??[]).filter(row=>!row.invalidated&&!row.messageId&&row.end==null&&['角色原始设定','有效世界书','公开面具设定','当前对象身份依据','角色卡初始关系','角色卡初始情感关系（不覆盖人物身份）','现有关系设定'].includes(row.type));
+   const ids=new Set(sources.map(row=>row.id));
+   const data=prior?Object.fromEntries(Object.entries(prior.data??{}).map(([name,rows])=>[name,Array.isArray(rows)?rows.filter(row=>row.evidence?.length&&row.evidence.every(id=>ids.has(id))):[]])):null;
+   const initialization=prior&&sources.length&&Object.values(data).some(rows=>rows.length)?{id:prior.id,time:prior.time,version:1,sources,data,raw:JSON.stringify(data),apiCalls:prior.apiCalls??1}:null;
+   const seed=old.relationshipSeed;
+   if(!initialization&&!seed)continue;
+   const branch={...emptyBranch(),enabled:old.enabled!==false,version:1,...(initialization?{initialization}:{}),...(seed?{relationshipSeed:seed}:{})};
+   branch.state=presetState(initialization,seed);
+   branches[key]=branch;
+  }
+  const roleFoundations={...cleaned.roleFoundations};
+  if(hub.roleFoundations?.[roleId])roleFoundations[roleId]=hub.roleFoundations[roleId];
+  return {...cleaned,branches,roleFoundations};
+ },
  remove(hub,roleId,maskId){
   if(!hub)return hub;
   const branches=Object.fromEntries(Object.entries(read(hub).branches).filter(([key])=>{
