@@ -205,7 +205,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  let levelIndex=0;
  function block(stage,material,cx,y,cz,w,h,d,{color,rz=0,ry=0,shape='box',occluding=false,side=''}={}){
   if(![cx,y,cz,w,h,d].every(Number.isFinite)||w===0||h===0||d===0)return;
-  const surface=ghost??assets.surface(material,color);
+  const surface=ghost??(material==='guard-glass'?assets.clearGlass:assets.surface(material,color));
   const tag=[levelIndex,stage,shape,surface.id,occluding,side].join(':');
   if(!batches.has(tag))batches.set(tag,{levelIndex,stage,shape,surface,occluding,side,items:[]});
   dummy.position.set(cx,y,cz);dummy.rotation.set(0,ry,rz,'YXZ');dummy.scale.set(w,h,d);
@@ -224,12 +224,18 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   for(const offset of Array.from({length:Math.max(2,Math.ceil(length/.35))},(_,i)=>-length/2+.08+i*(length-.16)/(Math.max(2,Math.ceil(length/.35))-1)))across(2,'pine',edge,y+.36,.065,.74,.065,offset,trim,false);
  }
  const courtGuards=basementGuards(description);
+ const modernVilla=description.levels.some(s=>s.level.id.startsWith('modern-canopy-villa-floor-'));
  function modernGuard(edge,y){
   const length=edgeAt(metric,edge).length;
   across(2,'metal',edge,y+courtRailHeight-.025,length,.05,.055,0,'#514943',false);
   across(2,'limestone',edge,y+.08,length,.16,.12,0,'#e5dfd1',false);
-  const count=Math.max(2,Math.ceil(length/.12));
-  for(let i=0;i<count;i++)across(2,'metal',edge,y+.60,.025,.96,.035,-length/2+.045+i*(length-.09)/(count-1),'#514943',false);
+  if(modernVilla){
+   across(2,'guard-glass',edge,y+.60,length-.09,.86,.018,0,undefined,false);
+   for(const offset of [-length/2+.035,length/2-.035])across(2,'metal',edge,y+.59,.045,.98,.045,offset,'#514943',false);
+  }else{
+   const count=Math.max(2,Math.ceil(length/.12));
+   for(let i=0;i<count;i++)across(2,'metal',edge,y+.60,.025,.96,.035,-length/2+.045+i*(length-.09)/(count-1),'#514943',false);
+  }
  }
  for(const [index,slot] of description.levels.entries()){
   levelIndex=index;
@@ -322,11 +328,22 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      }
     }
    }
-   across(2,'pine',edge,y+wallHeight-.055,wallLength+.025,.10,.164,0,trim);
-   if(wall.type!=='door')across(2,'pine',edge,y+.048,wallLength+.018,.070,.154,0,trim);
+   if(modernVilla){
+    across(2,'limestone',edge,y+wallHeight-.045,wallLength+.012,.08,.145,0,'#d6cfc1');
+    if(wall.type!=='door')across(2,'limestone',edge,y+.038,wallLength+.012,.055,.145,0,'#d6cfc1');
+   }else{
+    across(2,'pine',edge,y+wallHeight-.055,wallLength+.025,.10,.164,0,trim);
+    if(wall.type!=='door')across(2,'pine',edge,y+.048,wallLength+.018,.070,.154,0,trim);
+   }
   }
   if(description.grade===1&&index===1){for(const edge of new Set([...rails,...courtGuards]))modernGuard(edge,y);}
   else for(const edge of rails)rail(edge,y);
+  // Lightweight cantilever canopy: entirely above the existing entrance landing.
+  if(modernVilla&&index===(description.grade??0)&&level.walls['h:4,7']?.type==='door'&&['3,7','4,7','5,7'].every(k=>level.decks[k]==='terrace')){
+   const e=edgeAt(metric,'h:4,7');
+   block(3,'limestone',e.x,y+wallHeight-.19,e.z+.65,Math.min(4.6,e.length*2.3),.18,1.3,{color:'#e5dfd1'});
+   block(3,'walnut',e.x,y+wallHeight-.30,e.z+.65,Math.min(4.5,e.length*2.25),.045,1.25,{color:'#9b8069'});
+  }
   for(const stair of walks){
    const steps=stair.steps,{x:sx,z:sz,run}=stairAt(metric,stair);
    const rise=(wallHeight+floorSlab)/steps;
@@ -422,7 +439,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   const {stage,levelIndex,shape,surface,occluding,side,items}=batch;
   const mesh=new THREE.InstancedMesh(assets[shape],surface,items.length);
   for(let i=0;i<items.length;i++)mesh.setMatrixAt(i,items[i]);
-  mesh.castShadow=!ghost;mesh.receiveShadow=!ghost;
+  mesh.castShadow=!ghost&&surface!==assets.clearGlass;mesh.receiveShadow=!ghost&&surface!==assets.clearGlass;
   mesh.computeBoundingSphere();
   root.add(cacheLocal(mesh));sections.push({stage,levelIndex,occluding,mesh,side});meshes.push(mesh);
  }
