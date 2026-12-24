@@ -29,7 +29,8 @@ export function integratedVillaPlan(original){
  for(const edge of ['h:2,8','h:4,8','h:5,8','v:2,8','v:2,10','v:6,8','v:6,10','h:2,11','h:4,11','h:5,11'])b.walls[edge]={type:'window',material:'limestone',frame:'panoramic',width:1.8,openingHeight:3.1};
  // A direct passage between the left wing and public hall uses a shared edge.
  // Any absent ground cell over an indoor B1 room receives a flat roof, not a second house.
- for(let x=-2;x<10;x++){const k=cellKey(x,7);ground.cells[k]='limestone';ground.decks[k]='terrace';}
+ // Keep a compact entrance landing instead of a twelve-bay projecting strip.
+ for(let x=3;x<=5;x++){const k=cellKey(x,7);ground.cells[k]='limestone';ground.decks[k]='terrace';}
  // The exterior terrace opens only at the actual entry door; courtyard edge is guarded by the shared rail system.
  plan.levels.unshift(b);
  return plan;

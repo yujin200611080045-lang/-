@@ -1,4 +1,4 @@
-import {integratedVillaCandidate} from './villa-integrated-plan.mjs';
+import {integratedVillaCandidate} from './villa-integrated-plan.mjs?v=2';
 import {cellKey,cellPoint,cellEdges,edgeCells,cellSize,floorStair,floorSlab,newLevel,makeId,describePlan,constructionCost} from './build-plan.mjs?v=11';
 
 const area=(name,x,z,w,d)=>({name,x,z,w,d});
@@ -109,6 +109,10 @@ function makeLevel(spec,index,id,opened){
  }
  for(const edge of spec.glazing??[])level.walls[edge]={...wall('window'),frame:'panoramic',width:1.8,openingHeight:level.height-.24};
  for(const edge of spec.glassDoors??[])level.walls[edge]={...wall('door'),frame:'panoramic',mode:'slide',width:1.8,openingHeight:level.height-.18};
+ if(id==='modern-canopy-villa')for(const [edge,w] of Object.entries(level.walls)){
+  if(w.type==='window'&&!w.frame){const privacy=edgeCells(edge).some(k=>roomByCell.get(k)==='卫浴');level.walls[edge]={...w,frame:'panoramic',width:privacy?.75:1.55,openingHeight:privacy?1.45:level.height-.30};}
+  if(w.type==='door'&&!w.frame)level.walls[edge]={...w,mode:'slide',material:'walnut',width:1.55,openingHeight:2.65};
+ }
  for(const edge of spec.slats??[])level.walls[edge]={...wall(),frame:'slatted',material:'walnut'};
  if(spec.stair)level.stairs=[spec.stair];
  if(spec.terrace){

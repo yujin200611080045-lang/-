@@ -1,4 +1,4 @@
-import {listBuildingPresets} from './build-presets.mjs?v=10';
+import {listBuildingPresets} from './build-presets.mjs?v=12';
 import {describePlan,readPlan} from './build-plan.mjs?v=5';
 import {placementReport} from './build-site.mjs?v=8';
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
@@ -9,6 +9,19 @@ export function upgradeOfficialPresets(state,world){
  const latest=listBuildingPresets(),bySignature=new Map();
  for(const p of latest)for(const signature of legacyLayouts[p.id]??[])bySignature.set(signature,p);
  function replacement(plan){
+  // Narrow migration for the original integrated villa, preserving custom room layout.
+  if(plan.basement&&plan.levels?.[0]?.id==='modern-canopy-villa-floor-b1'){
+   const next=structuredClone(plan);let changed=false;
+   const ground=next.levels[1];
+   if(Array.from({length:12},(_,i)=>String(i-2)+',7').every(k=>ground.decks?.[k]==='terrace'&&ground.cells?.[k]==='limestone')){
+    for(let x=-2;x<10;x++)if(x<3||x>5){delete ground.cells[x+',7'];delete ground.decks[x+',7'];}changed=true;
+   }
+   for(const level of next.levels.slice(1))for(const w of Object.values(level.walls??{})){
+    if(w?.type==='window'&&!w.frame&&!w.width&&!w.openingHeight){Object.assign(w,{frame:'panoramic',width:1.55,openingHeight:level.height-.30});changed=true;}
+    if(w?.type==='door'&&!w.frame&&!w.material&&!w.width&&!w.openingHeight){Object.assign(w,{mode:'slide',material:'walnut',width:1.55,openingHeight:2.65});changed=true;}
+   }
+   if(changed&&!describePlan(next).errors.length)return next;
+  }
   const preset=bySignature.get(layoutSignature(plan));
   if(!preset||layoutSignature(plan)===layoutSignature(preset.plan))return null;
   return {...structuredClone(preset.plan),id:plan.id,name:plan.name};
@@ -22,7 +35,8 @@ export function upgradeOfficialPresets(state,world){
   const old=describePlan(house.plan),next=describePlan(plan);
   const shape=d=>JSON.stringify(d.levels.map(s=>Object.keys(s.level.cells).sort()));
   let y=house.y;
-  if(shape(old)!==shape(next)){
+  const onlyDeckRemoval=house.plan.basement&&house.plan.levels?.[0]?.id==='modern-canopy-villa-floor-b1'&&old.levels.length===next.levels.length&&next.levels.every((slot,i)=>Object.keys(slot.level.cells).every(k=>Object.hasOwn(old.levels[i].level.cells,k)));
+  if(shape(old)!==shape(next)&&!onlyDeckRemoval){
    const report=placementReport(world,next,house,buildings,house.id);
    if(report.errors.length){skipped++;continue}
    y=report.y;
