@@ -1,10 +1,11 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createImageValidator} from './phone-image-cache.mjs';
 import {serializePhoneSnapshot} from './phone-save-pack.mjs';
-const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+const html=readPhoneSource();
 const css=readFileSync(new URL('./phone-default-background.css',import.meta.url),'utf8');
 const make=()=>{
  const node=()=>({dataset:{},style:{props:{},setProperty(k,v){this.props[k]=v},removeProperty(k){delete this.props[k]}}});

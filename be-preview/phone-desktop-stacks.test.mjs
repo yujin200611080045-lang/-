@@ -1,3 +1,4 @@
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -85,7 +86,7 @@ test('invalid links, duplicates and equal-size cycles never cause a circular or 
  assert.equal(api.resolveStackLayout(cycle.filter(q=>!q.stackOn),cycle).length,2);
 });
 test('production drag attaches immediately, maintains explicit z-order, group movement and the original save path',()=>{
- const module=readFileSync(new URL('./phone-desktop.mjs',import.meta.url),'utf8'),html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+ const module=readFileSync(new URL('./phone-desktop.mjs',import.meta.url),'utf8'),html=readPhoneSource();
  assert.match(module,/const ready=!!candidate;/);assert.doesNotMatch(module,/now-a\.stackAt>=480/);assert.match(module,/gridStackCandidate\(a\.original/);assert.match(module,/gridStackMove\(a\.original/);
  assert.match(module,/stackDepth\(layout,p\.id\)/);assert.match(module,/a\.group=stackSubtree/);
  assert.match(html,/data-be-stack-target=ready/);assert.match(html,/dock,todoSide,grid\}/);assert.match(html,/q\.stackOn===id\?\{stackOn:nextId\}/);
