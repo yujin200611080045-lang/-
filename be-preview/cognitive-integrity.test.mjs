@@ -79,3 +79,13 @@ assert.equal(patterns[0].attempts.at(-1).historical,true);
 patterns=evolveBehaviorHabits(patterns,{id:'next',time:t(102),habitObservations:[{...observation('nextChat',t(102)),patternId:patterns[0].id,strategyId:firstStrategy}]});
 assert.equal(patterns[0].episodes,1,'old backfill must not split current episode');
 console.log('PASS: backfilled older experiences preserve habit chronology');
+
+// A missing importance score must not erase independently valid cognition.
+const omitted=parseCognitivePayload(JSON.stringify({appraisal:'我理解了新消息',emotion_delta:[{label:'平静',delta:3,reason:'真实回应'}]}));
+assert.equal(omitted.parse,'ok');assert.equal(omitted.delta.event_update,undefined);
+assert.equal(parseCognitivePayload(JSON.stringify({event_update:{},appraisal:'理解'})).parse,'ok');
+assert.equal(parseCognitivePayload(JSON.stringify({event_update:{importance:'30'},appraisal:'理解'})).parse,'invalid');
+assert.equal(parseCognitivePayload('{"event_update":{}}').parse,'invalid');
+assert.equal(parseCognitivePayload('{"event_update":{"importance":0}}').parse,'ok');
+let partial=core.enable(null,scope,true);partial=core.commit(partial,scope,{id:'partial',source:'chat',chatIndex:0,time:t(8),replyId:'pr',messageIds:['pu','pr'],observed:[{actor:'mask',text:'回来了',messageId:'pu'},{actor:'role',text:'好',messageId:'pr'}],audit:{parse:'ok'}},omitted.delta);
+const savedPartial=StateStore.read(partial,scope);assert.equal(savedPartial.history.at(-1).applied,true);assert.equal(savedPartial.events.at(-1).importance,null);assert.equal(savedPartial.events.at(-1).audit.importanceStatus,'unknown');assert.equal(savedPartial.events.at(-1).emotion[0].delta,3);
