@@ -7029,23 +7029,31 @@ async function deleteSelectedContext(){const m=individualModel();if(m)await dele
 async function relationDelete(i){const m=individualModel();if(!relationGuard(m))return;const p=relationData(m.c).people[i];if(!p||!confirm('删除人物「'+p.name+'」及当前关系档案？解除所有绑定；历史对话及历史关系快照保留。'))return;await relationCommit(d=>{d.people=d.people.filter(x=>x.id!==p.id);for(const k of Object.keys(d.bindings))if(d.bindings[k]===p.id)delete d.bindings[k];return {type:'删除人物',personId:p.id,personName:p.name,before:clone(p),after:null,reason:'人工删除'}})}
 function deleteMask(){return deleteManaged('mask',{mid:maskEditor().id})}
 async function saveCard(){
- const busy=experimentBusy();if(busy){alert('请等待：'+busy);return false}
- const c=card(),prompt=$('cp').value,value=($('roleTimeZone')?.value??c.timeZone??'').trim(),zone=value?window.__beCognitive.CognitiveCore.validRoleZone(value):'';
+ const busy=beUserEditBusy();if(busy){if($('status'))$('status').textContent='保存失败：'+busy;return false}
+ const c=card(),m=mask(),prompt=$('cp').value,value=($('roleTimeZone')?.value??c.timeZone??'').trim(),zone=value?window.__beCognitive.CognitiveCore.validRoleZone(value):'';
  if(value&&!zone){alert('无效角色时区，请选择 IANA 时区');return false}
  const examples=$('roleLanguageExamples')?.value??languageOriginal(c);
  if(examples.length>30000){alert('语言示例最多 30000 字符');return false}
- const promptLayout=$('rolePromptLayout')?.value==='single-v1'?'single-v1':'layered-v1',old={...c};
- const changed=prompt!==c.prompt,staleNetwork=changed&&c.personaMode&&c.personaMode!=='original'&&c.network?.source!==prompt;
- let initialRelationships=c.initialRelationships;const initialField=$('roleInitialRelationship');if(initialField){initialRelationships={...initialRelationships};const initialSetting=initialField.value.trim().slice(0,500);if(initialSetting)initialRelationships[db.mid]=initialSetting;else delete initialRelationships[db.mid];}
- Object.assign(c,{name:$('cn').value.trim()||'未命名',prompt,timeZone:zone,languageExamples:examples,promptLayout,outputLanguage:($('roleOutputLanguage')?.value??c.outputLanguage??'').trim().slice(0,80),...(initialRelationships!==undefined?{initialRelationships}:{})});
- // Save on the same role ID: existing chat, memory and cognitive state remain untouched.
- // The previous network is retained for reference, but cannot override the edited original.
- if(staleNetwork)c.personaMode='original';
- try{await save()}catch(e){for(const k of Object.keys(c))delete c[k];Object.assign(c,old);if($('status'))$('status').textContent='保存失败：'+e.message;return false}
- renderApp();if($('status'))$('status').textContent=staleNetwork?'已保存 · 旧人格网络已暂停，后续使用修改后的人设':changed?'已保存 · 修改将用于后续对话，历史记录保留':'已保存';
- const m=mask(),core=window.__beCognitive.CognitiveCore,scope=m?beCognitiveScope(c,m):null;
+ const promptLayout=$('rolePromptLayout')?.value==='single-v1'?'single-v1':'layered-v1';
+ const initialField=$('roleInitialRelationship'),initialSetting=initialField?.value.trim().slice(0,500);
+ const patch={name:$('cn').value.trim()||'未命名',prompt,timeZone:zone,languageExamples:examples,promptLayout,outputLanguage:($('roleOutputLanguage')?.value??c.outputLanguage??'').trim().slice(0,80)};
+ const original=Object.fromEntries(Object.keys(patch).map(k=>[k,c[k]])),initialOriginal=c.initialRelationships?.[m?.id];
+ let changed=false,staleNetwork=false;
+ const status=message=>{if(view==='cards'&&db.cid===c.id&&$('status'))$('status').textContent=message};
+ try{await beUserEditMutation(async()=>{
+  if(!db.cards.includes(c)||!db.masks.includes(m))throw Error('角色或面具已移除');
+  if(Object.keys(original).some(k=>c[k]!==original[k])||initialField&&c.initialRelationships?.[m.id]!==initialOriginal)throw Error('设定已更新，请重新打开后保存');
+  changed=prompt!==c.prompt;staleNetwork=!!(changed&&c.personaMode&&c.personaMode!=='original'&&c.network?.source!==prompt);
+  const next={...patch};if(initialField){next.initialRelationships={...c.initialRelationships};if(initialSetting)next.initialRelationships[m.id]=initialSetting;else delete next.initialRelationships[m.id];}if(staleNetwork)next.personaMode='original';
+  const previous=Object.fromEntries(Object.keys(next).map(k=>[k,{exists:Object.hasOwn(c,k),value:c[k]}]));
+  Object.assign(c,next);
+  try{await save()}catch(error){for(const [k,old] of Object.entries(previous)){if(old.exists)c[k]=old.value;else delete c[k]}throw error}
+ });}catch(e){status('保存失败：'+e.message);return false}
+ if(view==='cards'&&db.cid===c.id){renderApp();status(staleNetwork?'已保存 · 旧人格网络已暂停，后续使用修改后的人设':changed?'已保存 · 修改将用于后续对话，历史记录保留':'已保存');}
+ const core=window.__beCognitive.CognitiveCore,scope=m?beCognitiveScope(c,m):null;
  if(scope&&prompt.trim()&&(!core.view(db.cognitiveHub,scope,prompt).roleFoundation?.socialNetwork||beCanInitializeFromSettings(core.view(db.cognitiveHub,scope,prompt),core.hasBranch(db.cognitiveHub,scope)))){
   const status=message=>{if(view==='cards'&&db.cid===c.id&&$('status'))$('status').textContent=message};
+  if(experimentBusy()){status('已保存 · 人设关系整理暂缓，可在认知中枢重试');return true}
   status('角色卡已保存 · 正在整理人设关系与初始情感…');
   try{await beInitializeRoleFoundation(scope,{networkOnly:true});status('已保存 · 人设关系与可用初始情感已整理')}catch(error){status('角色卡已保存 · 人设关系提取未完成：'+error.message+'。再次保存或前往认知中枢重试。')}
  }
@@ -7138,11 +7146,34 @@ function resetRoleData(data,cid){
  if(data.cid===cid){data.cogEnabled=false;data.appraisalMode='off';data.appraisalEnabled=false}
  return numbers;
 }
-function beResetRoleBusy(){
- const busy=experimentBusy();if(busy)return busy;
- const tasks=window.__beModelTasks?.status?.();
- if(tasks?.active||tasks?.queued||beOfflineSending||beOfflineEndRunning||beOfflineRecoveryRunning||beOfflineSceneRunning||beOfflineSummaryRunning||beReflectionRunning||beMemorySummaryJobs.size||beRolePhoneJobs.size||beRoleScheduleJobs.size||beArchiveVoiceJobs.size||beCommissionActive.size||beLinkedRunning.size||beCallSummaryJobs.size)return '后台生成或归档';
- return '';
+// Unknown legacy ownership remains a conservative guard; known pair jobs are isolated.
+function beRoleTaskOwner(key){
+ try{const ids=JSON.parse(key);return Array.isArray(ids)&&typeof ids[0]==='string'?ids[0]:null}catch{return null}
+}
+function beResetRoleBusy(cid=card().id){
+ const labels=[],add=(condition,label)=>{if(condition&&!labels.includes(label))labels.push(label)};
+ const matches=key=>{const owner=beRoleTaskOwner(key);return owner===null||owner===cid};
+ const any=collection=>[...collection.keys()].some(matches);
+ add(window.__beBackupBusy?.(),'存档备份或恢复');
+ add(window.__beSavePending()||beChatWrites||sendingBubble,'本地数据保存');
+ add(pending||reviewing||building,'独占认知或资料操作');
+ add(any(beChatJobs)||any(beChatSending),'当前角色聊天');
+ add([beOfflineSending,beOfflineEndRunning,beOfflineRecoveryRunning,beOfflineSceneRunning].some(k=>k&&matches(k))||any(beOfflineSummaryActive),'当前角色线下生成或归档');
+ add(beOfflineSummaryRepairRunning,'旧线下记忆修复');
+ add(any(beReflectionActive),'当前角色认知反思');
+ add(any(beMemorySummaryJobs),'当前角色记忆总结');
+ add(any(beRolePhoneJobs)||any(beRoleScheduleJobs)||any(beArchiveVoiceJobs),'当前角色手机、日程或档案整理');
+ add(any(beCommissionActive)||any(beLinkedRunning),'当前角色委托或联机同步');
+ add([...beCallSummaryJobs].some(id=>{const row=db.history.find(r=>r.id===id);return !row||row.cid===cid})||beCall?.c?.id===cid,'当前角色通话');
+ add([...beGroupBusy].some(id=>{const group=(db.groupChats??[]).find(g=>g.id===id);return !group||group.members?.includes(cid)}),'当前角色群聊');
+ add(window.__beSocialGenerating,'联机角色生成（作用域待确认）');
+ const tasks=window.__beModelTasks;
+ if(tasks?.scopes){for(const scope of tasks.scopes()){if(!scope){add(true,'未标记归属的模型请求');continue}const colon=scope.indexOf(':'),kind=scope.slice(0,colon),key=scope.slice(colon+1);
+  if(kind==='call-summary'){const row=db.history.find(r=>r.id===key);add(!row||row.cid===cid,'当前角色通话总结');continue}
+  if(scope==='creative-benchmark')continue;
+  const owner=beRoleTaskOwner(key);add(owner===null||owner===cid,owner===null?'未标记归属的模型请求':'当前角色模型请求');
+ }}else{const state=tasks?.status?.();add(state?.active||state?.queued,'未标记归属的模型请求')}
+ return labels.join('、');
 }
 function beResetRoleCaches(cid){
  const matches=key=>{try{const scope=JSON.parse(key);return Array.isArray(scope)&&scope[0]===cid}catch{return false}};
@@ -7151,11 +7182,16 @@ function beResetRoleCaches(cid){
  beReflectionStatusCache=undefined;
  if(beOfflineSelection?.cid===cid){beOfflineSelection=null;beOfflinePresetDraft=null;}
 }
+function beShowRoleResetBusy(cid,reason){
+ const status=$('status');if(status)status.textContent='暂不能重置：'+reason+'。原数据未改变。';
+ const dialog=beContactDialog('当前角色暂不能重置','<p class="meta">'+esc(reason)+'</p><p class="meta">为防止旧生成结果写回已删除的数据，请在相关任务结束后重试。其他已明确归属的角色任务不会阻拦。</p><button type="button" data-retry>重新检查并重置</button>',d=>{d.querySelector('[data-retry]').onclick=()=>{d.close();if(card().id===cid)resetCurrentRole()}});
+ return false;
+}
 async function resetCurrentRole(){
- const busy=beResetRoleBusy();if(busy)return alert('请等待：'+busy);const c=card(),cid=c.id;
+ const c=card(),cid=c.id;const busy=beResetRoleBusy(cid);if(busy)return beShowRoleResetBusy(cid,busy);
  if(!confirm('重置「'+c.name+'」？将删除该角色与所有聊天身份的聊天记录、后天记忆、认知变化、经历、关系变化、即时状态和旧测试记录。保留角色名称、头像、原始设定、世界书、时区、基于人设的初始认知与人设关系网。'))return;
  if(!confirm('再次确认：该角色将恢复到已有的人设初始认知，后续相处记录将被删除。此操作不可撤销。'))return;
- const busyAfterConfirm=beResetRoleBusy();if(busyAfterConfirm)return alert('请等待：'+busyAfterConfirm);
+ const busyAfterConfirm=beResetRoleBusy(cid);if(busyAfterConfirm)return beShowRoleResetBusy(cid,busyAfterConfirm);
  const old=clone(db);let numbers=[];pending=true;
  try{numbers=resetRoleData(db,cid);await save()}catch(e){db=old;pending=false;return alert('重置未保存，原数据已恢复：'+e.message)}
  beResetRoleCaches(cid);
