@@ -18,7 +18,7 @@ jobs:
           node-version: '22'
       - name: Syntax check
         run: |
-          find be-preview -maxdepth 1 -name '*.mjs' -print0 | xargs -0 -r -n 1 node --check
+          find be-preview -maxdepth 1 \( -name '*.mjs' -o -name '*.js' \) -print0 | xargs -0 -r -n 1 node --check
       - name: Run phone regression suite
         run: node --test be-preview/*.test.mjs
 
