@@ -97,6 +97,7 @@ export function createModelTasks({backgroundReady=()=>true,visible=()=>true,setT
   wake(){schedule()},
   foregroundBusy({ignorePrivateChats=false}={}){const isForeground=job=>!job.background&&(!ignorePrivateChats||!job.scope);return [...active].some(isForeground)||queue.some(isForeground)},
   active(){return active.size>0},
+  scopes(){return [...active,...queue].map(job=>job.scope)},
   configure({foreground,background}={}){limit=bounded(foreground,limit);backgroundLimit=bounded(background,backgroundLimit);schedule()},
   status(){return {active:active.size?([...active].some(job=>!job.background)?'foreground':'background'):null,queued:queue.length,foreground:[...active].filter(j=>!j.background).length,background:[...active].filter(j=>j.background).length,foregroundLimit:limit,backgroundLimit}}
  };

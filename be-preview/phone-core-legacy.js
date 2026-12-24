@@ -910,7 +910,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.722',
+      '导航栏位置检测 · V0.10.1.723',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -6317,7 +6317,7 @@ function renderBeSettings(){
  const service=window.__beImageService,c=service?.getConfig()||{},p=preset();
  const icons={text:'<path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-6 5 7"/>',account:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',storage:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18m-13 3h1"/>',update:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>'};
  const row=(icon,title,detail,action)=>'<button class="beSettingsRow" onclick="'+action+'"><span class="beSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[icon]+'</svg></span><span class="beSettingsText"><strong>'+title+'</strong><small>'+esc(detail)+'</small></span><span class="beSettingsArrow">›</span></button>';
- shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>外观</h2><div class="beSettingsGroup">'+row('image','默认背景',beDefaultBackground()==='white'?'纯白':'纯黑','beDefaultBackgroundSettings()')+'</div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('text','模型并行任务','自动并行 · 无应用数量上限','beModelParallelismSettings()')+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+row('image','视频生成接口',window.__beVideoService?.ready()?'已启用 · '+window.__beVideoService.getConfig().model:'未启用',"openApp('video-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+(window.__beRoleMessages?row('account','后台消息','静音循环、个人后端与系统通知','beRoleMessageSettings()'):'')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+row('storage','家园诊断报告','复制文本或保存最近三次启动记录','beExportHomeDiagnostics()')+row('storage','家园性能报告','最近一次帧率采样','beExportHomeDiagnostics(true)')+row('storage','家园故障隔离测试','仅诊断 · 不修改正式岛屿存档','beHomeIsolationSettings()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.722</p></section>';
+ shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>外观</h2><div class="beSettingsGroup">'+row('image','默认背景',beDefaultBackground()==='white'?'纯白':'纯黑','beDefaultBackgroundSettings()')+'</div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('text','模型并行任务','自动并行 · 无应用数量上限','beModelParallelismSettings()')+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+row('image','视频生成接口',window.__beVideoService?.ready()?'已启用 · '+window.__beVideoService.getConfig().model:'未启用',"openApp('video-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+(window.__beRoleMessages?row('account','后台消息','静音循环、个人后端与系统通知','beRoleMessageSettings()'):'')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+row('storage','家园诊断报告','复制文本或保存最近三次启动记录','beExportHomeDiagnostics()')+row('storage','家园性能报告','最近一次帧率采样','beExportHomeDiagnostics(true)')+row('storage','家园故障隔离测试','仅诊断 · 不修改正式岛屿存档','beHomeIsolationSettings()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.723</p></section>';
  window.checkBeUpdate?.();
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
@@ -7029,23 +7029,31 @@ async function deleteSelectedContext(){const m=individualModel();if(m)await dele
 async function relationDelete(i){const m=individualModel();if(!relationGuard(m))return;const p=relationData(m.c).people[i];if(!p||!confirm('删除人物「'+p.name+'」及当前关系档案？解除所有绑定；历史对话及历史关系快照保留。'))return;await relationCommit(d=>{d.people=d.people.filter(x=>x.id!==p.id);for(const k of Object.keys(d.bindings))if(d.bindings[k]===p.id)delete d.bindings[k];return {type:'删除人物',personId:p.id,personName:p.name,before:clone(p),after:null,reason:'人工删除'}})}
 function deleteMask(){return deleteManaged('mask',{mid:maskEditor().id})}
 async function saveCard(){
- const busy=experimentBusy();if(busy){alert('请等待：'+busy);return false}
- const c=card(),prompt=$('cp').value,value=($('roleTimeZone')?.value??c.timeZone??'').trim(),zone=value?window.__beCognitive.CognitiveCore.validRoleZone(value):'';
+ const busy=beUserEditBusy();if(busy){if($('status'))$('status').textContent='保存失败：'+busy;return false}
+ const c=card(),m=mask(),prompt=$('cp').value,value=($('roleTimeZone')?.value??c.timeZone??'').trim(),zone=value?window.__beCognitive.CognitiveCore.validRoleZone(value):'';
  if(value&&!zone){alert('无效角色时区，请选择 IANA 时区');return false}
  const examples=$('roleLanguageExamples')?.value??languageOriginal(c);
  if(examples.length>30000){alert('语言示例最多 30000 字符');return false}
- const promptLayout=$('rolePromptLayout')?.value==='single-v1'?'single-v1':'layered-v1',old={...c};
- const changed=prompt!==c.prompt,staleNetwork=changed&&c.personaMode&&c.personaMode!=='original'&&c.network?.source!==prompt;
- let initialRelationships=c.initialRelationships;const initialField=$('roleInitialRelationship');if(initialField){initialRelationships={...initialRelationships};const initialSetting=initialField.value.trim().slice(0,500);if(initialSetting)initialRelationships[db.mid]=initialSetting;else delete initialRelationships[db.mid];}
- Object.assign(c,{name:$('cn').value.trim()||'未命名',prompt,timeZone:zone,languageExamples:examples,promptLayout,outputLanguage:($('roleOutputLanguage')?.value??c.outputLanguage??'').trim().slice(0,80),...(initialRelationships!==undefined?{initialRelationships}:{})});
- // Save on the same role ID: existing chat, memory and cognitive state remain untouched.
- // The previous network is retained for reference, but cannot override the edited original.
- if(staleNetwork)c.personaMode='original';
- try{await save()}catch(e){for(const k of Object.keys(c))delete c[k];Object.assign(c,old);if($('status'))$('status').textContent='保存失败：'+e.message;return false}
- renderApp();if($('status'))$('status').textContent=staleNetwork?'已保存 · 旧人格网络已暂停，后续使用修改后的人设':changed?'已保存 · 修改将用于后续对话，历史记录保留':'已保存';
- const m=mask(),core=window.__beCognitive.CognitiveCore,scope=m?beCognitiveScope(c,m):null;
+ const promptLayout=$('rolePromptLayout')?.value==='single-v1'?'single-v1':'layered-v1';
+ const initialField=$('roleInitialRelationship'),initialSetting=initialField?.value.trim().slice(0,500);
+ const patch={name:$('cn').value.trim()||'未命名',prompt,timeZone:zone,languageExamples:examples,promptLayout,outputLanguage:($('roleOutputLanguage')?.value??c.outputLanguage??'').trim().slice(0,80)};
+ const original=Object.fromEntries(Object.keys(patch).map(k=>[k,c[k]])),initialOriginal=c.initialRelationships?.[m?.id];
+ let changed=false,staleNetwork=false;
+ const status=message=>{if(view==='cards'&&db.cid===c.id&&$('status'))$('status').textContent=message};
+ try{await beUserEditMutation(async()=>{
+  if(!db.cards.includes(c)||!db.masks.includes(m))throw Error('角色或面具已移除');
+  if(Object.keys(original).some(k=>c[k]!==original[k])||initialField&&c.initialRelationships?.[m.id]!==initialOriginal)throw Error('设定已更新，请重新打开后保存');
+  changed=prompt!==c.prompt;staleNetwork=!!(changed&&c.personaMode&&c.personaMode!=='original'&&c.network?.source!==prompt);
+  const next={...patch};if(initialField){next.initialRelationships={...c.initialRelationships};if(initialSetting)next.initialRelationships[m.id]=initialSetting;else delete next.initialRelationships[m.id];}if(staleNetwork)next.personaMode='original';
+  const previous=Object.fromEntries(Object.keys(next).map(k=>[k,{exists:Object.hasOwn(c,k),value:c[k]}]));
+  Object.assign(c,next);
+  try{await save()}catch(error){for(const [k,old] of Object.entries(previous)){if(old.exists)c[k]=old.value;else delete c[k]}throw error}
+ });}catch(e){status('保存失败：'+e.message);return false}
+ if(view==='cards'&&db.cid===c.id){renderApp();status(staleNetwork?'已保存 · 旧人格网络已暂停，后续使用修改后的人设':changed?'已保存 · 修改将用于后续对话，历史记录保留':'已保存');}
+ const core=window.__beCognitive.CognitiveCore,scope=m?beCognitiveScope(c,m):null;
  if(scope&&prompt.trim()&&(!core.view(db.cognitiveHub,scope,prompt).roleFoundation?.socialNetwork||beCanInitializeFromSettings(core.view(db.cognitiveHub,scope,prompt),core.hasBranch(db.cognitiveHub,scope)))){
   const status=message=>{if(view==='cards'&&db.cid===c.id&&$('status'))$('status').textContent=message};
+  if(experimentBusy()){status('已保存 · 人设关系整理暂缓，可在认知中枢重试');return true}
   status('角色卡已保存 · 正在整理人设关系与初始情感…');
   try{await beInitializeRoleFoundation(scope,{networkOnly:true});status('已保存 · 人设关系与可用初始情感已整理')}catch(error){status('角色卡已保存 · 人设关系提取未完成：'+error.message+'。再次保存或前往认知中枢重试。')}
  }
@@ -7138,11 +7146,35 @@ function resetRoleData(data,cid){
  if(data.cid===cid){data.cogEnabled=false;data.appraisalMode='off';data.appraisalEnabled=false}
  return numbers;
 }
-function beResetRoleBusy(){
- const busy=experimentBusy();if(busy)return busy;
- const tasks=window.__beModelTasks?.status?.();
- if(tasks?.active||tasks?.queued||beOfflineSending||beOfflineEndRunning||beOfflineRecoveryRunning||beOfflineSceneRunning||beOfflineSummaryRunning||beReflectionRunning||beMemorySummaryJobs.size||beRolePhoneJobs.size||beRoleScheduleJobs.size||beArchiveVoiceJobs.size||beCommissionActive.size||beLinkedRunning.size||beCallSummaryJobs.size)return '后台生成或归档';
- return '';
+// Unknown legacy ownership remains a conservative guard; known pair jobs are isolated.
+function beRoleTaskOwner(key){
+ try{const ids=JSON.parse(key);return Array.isArray(ids)&&typeof ids[0]==='string'?ids[0]:null}catch{return null}
+}
+function beResetRoleBusy(cid=card().id){
+ const labels=[],add=(condition,label)=>{if(condition&&!labels.includes(label))labels.push(label)};
+ const matches=key=>{const owner=beRoleTaskOwner(key);return owner===null||owner===cid};
+ const any=collection=>[...collection.keys()].some(matches);
+ add(window.__beBackupBusy?.(),'存档备份或恢复');
+ add(window.__beSavePending()||beChatWrites||sendingBubble,'本地数据保存');
+ add(pending||reviewing||building,'独占认知或资料操作');
+ add(any(beChatJobs)||any(beChatSending),'当前角色聊天');
+ add([beOfflineSending,beOfflineEndRunning,beOfflineRecoveryRunning,beOfflineSceneRunning].some(k=>k&&matches(k))||any(beOfflineSummaryActive),'当前角色线下生成或归档');
+ add(beOfflineSummaryRepairRunning,'旧线下记忆修复');
+ add(any(beReflectionActive),'当前角色认知反思');
+ add(any(beMemorySummaryJobs),'当前角色记忆总结');
+ add(any(beRolePhoneJobs)||any(beRoleScheduleJobs)||any(beArchiveVoiceJobs),'当前角色手机、日程或档案整理');
+ add(any(beCreativeAutoJobs)||beCreativeBusy&&!beCreativeAutoJobs.size,'当前角色或未标记归属的创作');
+ add(any(beCommissionActive)||any(beLinkedRunning),'当前角色委托或联机同步');
+ add([...beCallSummaryJobs].some(id=>{const row=db.history.find(r=>r.id===id);return !row||row.cid===cid})||beCall?.c?.id===cid,'当前角色通话');
+ add([...beGroupBusy].some(id=>{const group=(db.groupChats??[]).find(g=>g.id===id);return !group||group.members?.includes(cid)}),'当前角色群聊');
+ add(window.__beSocialGenerating,'联机角色生成（作用域待确认）');
+ const tasks=window.__beModelTasks;
+ if(tasks?.scopes){for(const scope of tasks.scopes()){if(!scope){add(true,'未标记归属的模型请求');continue}const colon=scope.indexOf(':'),kind=scope.slice(0,colon),key=scope.slice(colon+1);
+  if(kind==='call-summary'){const row=db.history.find(r=>r.id===key);add(!row||row.cid===cid,'当前角色通话总结');continue}
+  if(scope==='creative-benchmark')continue;
+  const owner=beRoleTaskOwner(key);add(owner===null||owner===cid,owner===null?'未标记归属的模型请求':'当前角色模型请求');
+ }}else{const state=tasks?.status?.();add(state?.active||state?.queued,'未标记归属的模型请求')}
+ return labels.join('、');
 }
 function beResetRoleCaches(cid){
  const matches=key=>{try{const scope=JSON.parse(key);return Array.isArray(scope)&&scope[0]===cid}catch{return false}};
@@ -7151,11 +7183,16 @@ function beResetRoleCaches(cid){
  beReflectionStatusCache=undefined;
  if(beOfflineSelection?.cid===cid){beOfflineSelection=null;beOfflinePresetDraft=null;}
 }
+function beShowRoleResetBusy(cid,reason){
+ const status=$('status');if(status)status.textContent='暂不能重置：'+reason+'。原数据未改变。';
+ const dialog=beContactDialog('当前角色暂不能重置','<p class="meta">'+esc(reason)+'</p><p class="meta">为防止旧生成结果写回已删除的数据，请在相关任务结束后重试。其他已明确归属的角色任务不会阻拦。</p><button type="button" data-retry>重新检查并重置</button>',d=>{d.querySelector('[data-retry]').onclick=()=>{d.close();if(card().id===cid)resetCurrentRole()}});
+ return false;
+}
 async function resetCurrentRole(){
- const busy=beResetRoleBusy();if(busy)return alert('请等待：'+busy);const c=card(),cid=c.id;
+ const c=card(),cid=c.id;const busy=beResetRoleBusy(cid);if(busy)return beShowRoleResetBusy(cid,busy);
  if(!confirm('重置「'+c.name+'」？将删除该角色与所有聊天身份的聊天记录、后天记忆、认知变化、经历、关系变化、即时状态和旧测试记录。保留角色名称、头像、原始设定、世界书、时区、基于人设的初始认知与人设关系网。'))return;
  if(!confirm('再次确认：该角色将恢复到已有的人设初始认知，后续相处记录将被删除。此操作不可撤销。'))return;
- const busyAfterConfirm=beResetRoleBusy();if(busyAfterConfirm)return alert('请等待：'+busyAfterConfirm);
+ const busyAfterConfirm=beResetRoleBusy(cid);if(busyAfterConfirm)return beShowRoleResetBusy(cid,busyAfterConfirm);
  const old=clone(db);let numbers=[];pending=true;
  try{numbers=resetRoleData(db,cid);await save()}catch(e){db=old;pending=false;return alert('重置未保存，原数据已恢复：'+e.message)}
  beResetRoleCaches(cid);

@@ -58,8 +58,8 @@ test('saving an edited role with history uses same identity and preserves chat, 
  const oldRecords=JSON.stringify([db.history,db.memorySummaries,db.cognitiveHub]),network=role.network;
  const fields={cn:{value:'角色'},cp:{value:'修改后的人设'},roleLanguageExamples:{value:'新语言示例'},roleLanguageMode:{value:'natural'},rolePromptLayout:{value:'layered-v1'},roleTimeZone:{value:'Asia/Shanghai'},status:{textContent:''}};
  let saves=0,fail=false,alerts=[],renders=0,busy='',networkReady=true,foundationCalls=0;
- const m={id:'m1'},scope={roleId:'c1',maskId:m.id,branchId:JSON.stringify(['c1',m.id])};db.cid=role.id;db.mid=m.id;
- const c=vm.createContext({db,view:'cards',mask:()=>m,beCognitiveScope:()=>scope,beInitializeRoleFoundation:async(s,opts)=>{foundationCalls++;assert.equal(s,scope);assert.equal(opts.networkOnly,true);throw Error('network failed')},card:()=>role,$:id=>fields[id],experimentBusy:()=>busy,languageOriginal:r=>r.languageExamples??'',window:{__beCognitive:{CognitiveCore:{validRoleZone:z=>z==='Asia/Shanghai'?z:null,hasBranch:()=>true,view:()=>({enabled:true,events:[{id:'old'}],history:[{applied:true}],roleFoundation:networkReady?{socialNetwork:{}}:{}})}}},alert:v=>alerts.push(v),save:async()=>{saves++;if(fail)throw Error('write failed')},renderApp:()=>renders++});
+ const m={id:'m1'},scope={roleId:'c1',maskId:m.id,branchId:JSON.stringify(['c1',m.id])};db.cid=role.id;db.mid=m.id;db.masks=[m];
+ const c=vm.createContext({db,view:'cards',mask:()=>m,beCognitiveScope:()=>scope,beInitializeRoleFoundation:async(s,opts)=>{foundationCalls++;assert.equal(s,scope);assert.equal(opts.networkOnly,true);throw Error('network failed')},card:()=>role,$:id=>fields[id],experimentBusy:()=>busy,beUserEditBusy:()=>'',beUserEditMutation:async task=>task(),languageOriginal:r=>r.languageExamples??'',window:{__beCognitive:{CognitiveCore:{validRoleZone:z=>z==='Asia/Shanghai'?z:null,hasBranch:()=>true,view:()=>({enabled:true,events:[{id:'old'}],history:[{applied:true}],roleFoundation:networkReady?{socialNetwork:{}}:{}})}}},alert:v=>alerts.push(v),save:async()=>{saves++;if(fail)throw Error('write failed')},renderApp:()=>renders++});
  vm.runInContext(html.slice(html.indexOf('function beCanInitializeFromSettings('),html.indexOf('function beCognitiveSources('))+'\n'+html.slice(html.indexOf('async function saveCard(){'),html.indexOf('async function newCard(){')),c);
  assert.equal(await vm.runInContext('saveCard()',c),true);
  assert.equal(role.id,'c1');assert.equal(role.prompt,'修改后的人设');assert.equal(role.personaMode,'original');assert.equal(role.network,network);
@@ -72,10 +72,10 @@ test('saving an edited role with history uses same identity and preserves chat, 
  fail=false;fields.roleTimeZone.value='invalid';
  assert.equal(await vm.runInContext('saveCard()',c),false);assert.equal(saves,2);assert.match(alerts.at(-1),/无效角色时区/);
  fields.roleTimeZone.value='Asia/Shanghai';busy='聊天生成';
- assert.equal(await vm.runInContext('saveCard()',c),false);assert.equal(saves,2);assert.match(alerts.at(-1),/聊天生成/);
+ assert.equal(await vm.runInContext('saveCard()',c),true);assert.equal(saves,3);assert.equal(role.prompt,fields.cp.value);assert.match(fields.status.textContent,/已保存/);
  busy='';networkReady=false;fields.cp.value='关系提取失败也应保留的人设';
  assert.equal(await vm.runInContext('saveCard()',c),true);
- assert.equal(foundationCalls,1);assert.equal(saves,3);assert.equal(role.prompt,fields.cp.value);assert.equal(role.id,'c1');
+ assert.equal(foundationCalls,1);assert.equal(saves,4);assert.equal(role.prompt,fields.cp.value);assert.equal(role.id,'c1');
  assert.equal(JSON.stringify([db.history,db.memorySummaries,db.cognitiveHub]),oldRecords);
  assert.match(fields.status.textContent,/角色卡已保存.*network failed/);
 });

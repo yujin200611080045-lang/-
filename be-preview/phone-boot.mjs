@@ -4,7 +4,7 @@ import * as promptRegistry from './phone-prompt-registry.mjs?v=1';
 import * as roleSchedule from './role-schedule.mjs?v=2';
 import * as archiveVoice from './cognitive-archive-voice.mjs?v=1';
 import {cognitivePerspective} from './cognitive-perspective.mjs?v=2';
-import {createModelTasks} from './phone-model-tasks.mjs?v=7';
+import {createModelTasks} from './phone-model-tasks.mjs?v=8';
 import {createHistoryIndex} from './phone-history-index.mjs?v=2';
 import {createImageValidator} from './phone-image-cache.mjs?v=1';
 import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,replyJournalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=2';
@@ -487,7 +487,7 @@ try {
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=722',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=723',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
