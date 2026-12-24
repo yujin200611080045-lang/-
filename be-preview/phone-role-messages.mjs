@@ -175,7 +175,7 @@ export function createRoleMessages({accountId,accept,onOpen}){
    const reg=await registration();
    const id='reply-'+entry.id;
    for(let index=0;index<bubbles.length;index++){
-    const body=bubbles.length===1?'发来一条消息':'发来一条消息（'+(index+1)+'/'+bubbles.length+'）';
+    const body='发来一条消息';
     await reg.showNotification(roleName||'小手机',{body,tag:id+'-'+index,data:{id}}).catch(()=>{});
    }
   }catch{}

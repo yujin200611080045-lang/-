@@ -28,3 +28,14 @@ test('stale reflection fails before rebuilding a plan',()=>{
  const h=C.enable(null,scope,true);
  assert.equal(C.commitReflection(h,scope,{version:-1},{id:'stale',time,raw:'invalid'}),h);
 });
+
+// Every bubble gets an independent notification without exposing its ordinal or total.
+{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('./phone-role-messages.mjs',import.meta.url),'utf8');
+ const start=source.indexOf('async function notifyChatReply('),end=source.indexOf('async function notifyLinked(',start);
+ const calls=[];
+ const notify=Function('globalThis','registration',source.slice(start,end)+';return notifyChatReply')({Notification:{permission:'granted'}},async()=>({showNotification:async(title,options)=>{calls.push({title,...options})}}));
+ await notify({id:'test'},'角色',['a','b','c','d']);
+ if(calls.length!==4||calls.some(c=>c.body!=='发来一条消息'||c.title!=='角色')||new Set(calls.map(c=>c.tag)).size!==4)throw Error('Notification count privacy regression');
+}
