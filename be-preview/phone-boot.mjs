@@ -485,12 +485,17 @@ try {
  const onError=e=>{scriptError=e.error||Error(e.message)};
  window.addEventListener('error',onError);
  try{
-  for(const id of ['beCoreScript','beVersionScript']){
-   const node=document.createElement('script');
-   node.textContent=document.getElementById(id).textContent;
-   document.body.appendChild(node);
-   if(scriptError)throw scriptError;
-  }
+  const node=document.createElement('script');
+  node.textContent=document.getElementById('beCoreScript').textContent;
+  document.body.appendChild(node);
+  if(scriptError)throw scriptError;
+  await new Promise((resolve,reject)=>{
+   const versionScript=document.createElement('script');
+   versionScript.src=new URL('./phone-version-check.js?v=1',import.meta.url).href;
+   versionScript.onload=()=>scriptError?reject(scriptError):resolve();
+   versionScript.onerror=()=>reject(Error('版本检查脚本加载失败'));
+   document.body.appendChild(versionScript);
+  });
  }finally{delete window.__beLoadedRaw;window.removeEventListener('error',onError)}
  pageTrace.mark('core-init-ready');
  window.__beLinkedAccountId=String(user.id);
