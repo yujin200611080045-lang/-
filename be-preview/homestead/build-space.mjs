@@ -1,5 +1,5 @@
 import {poolBlocks} from './villa-fixed-infrastructure.mjs';
-import {basementGuards,courtRailHeight} from './basement-guards.mjs';
+import {basementGuards,courtRailHeight,glassCourtCell} from './basement-guards.mjs?v=2';
 import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab,openingDimensions} from './build-plan.mjs?v=8';
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
@@ -232,7 +232,7 @@ export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false
  }
  const first=description.levels[description.grade??0];
  // Exposed flat B1 roofs are visible grade-level paving, not an invisible pit.
- if(description.grade===1&&pose.foundation!=='stilts'&&!Object.hasOwn(first.level.cells,key)&&description.levels[0].roof.get(key)?.type==='flat'){
+ if(description.grade===1&&pose.foundation!=='stilts'&&!Object.hasOwn(first.level.cells,key)&&(description.levels[0].roof.get(key)?.type==='flat'||glassCourtCell(description,key))){
   candidates.push({feet:pose.y,mode:'outside'});
  }
  for(const {center:[cx,cz],outward:[dx,dz]} of entryStepsOf(first.level,first.walls,description.metric)){
@@ -242,7 +242,7 @@ export function surfaceCandidates(description,pose,terrain,px,pz,withModes=false
   if(along>=depth)continue;
   const progress=along/depth;
   // A basement roof or landing already at grade must not inherit the raw terrain slope.
-  const paved=description.grade===1&&pose.foundation!=='stilts'&&(Object.hasOwn(first.level.cells,key)&&!first.holes.has(key)||description.levels[0].roof.get(key)?.type==='flat');
+  const paved=description.grade===1&&pose.foundation!=='stilts'&&(Object.hasOwn(first.level.cells,key)&&!first.holes.has(key)||description.levels[0].roof.get(key)?.type==='flat'||glassCourtCell(description,key));
   if(!paved)candidates.push({feet:pose.y+(height-pose.y)*progress,mode:'stairs'});
  }
  // Outside the footprint, keep the last portion of a real entrance ramp flush with the sill.
@@ -272,6 +272,7 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
   if(nearX&&nearZ)for(const edge of cellEdges(a+i,b+j))edges.add(edge);
  }
  const grade=description.grade??0;
+ if(glassCourtCell(description,key)&&y<-.035&&top>-.122)return true;
  const courtGuards=cachedCourtGuards(description);
  if(grade===1&&y<description.levels[grade].y+courtRailHeight&&top>description.levels[grade].y-.05){
   for(const edge of edges){if(!courtGuards.has(edge))continue;const {x:cx,z:cz,h,length}=edgeAt(metric,edge);if(Math.abs(h?x-cx:z-cz)<length/2+radius&&Math.abs(h?z-cz:x-cx)<.07+radius)return true;}
