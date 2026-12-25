@@ -335,7 +335,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(terrain?.experimental&&pose?.foundation==='stilts'){
      block(0,'pine',cx,floorY-height/2-.09,cz,.31,height,.31);
      block(0,'fieldstone',cx,floorY-height+.06,cz,.47,.26,.47);
-    }else block(0,modernVilla?'limestone':'fieldstone',cx,floorY-height/2-.09,cz,w+.008,height,d+.008,modernVilla?{color:'#d6cfc1'}:{});
+    }else block(0,modernVilla?'limestone':'fieldstone',cx,floorY-height/2-.09,cz,w,height,d,modernVilla?{color:'#d6cfc1'}:{});
    }
    if(!holes.has(key)){
     const courtPaving=modernVilla&&index===0&&description.grade===1&&level.decks[key]==='terrace';
@@ -345,18 +345,18 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const gardenCourt=(jiangnan||grandCourt)&&index===0&&level.decks[key]==='terrace'&&material==='fieldstone';
     const gardenWalk=jiangnan&&index===0&&material==='walnut'&&(modernJiangnan?[2,8]:[2,6]).includes(x)&&z>=3&&z<=6;
     if(gardenCourt&&(modernJiangnan&&[3,4].includes(x)&&[6,7].includes(z))){
-     block(1,'walnut',cx,floorY-.055,cz,w+.016,.13,d+.016,{color:'#92745c'});
+     block(1,'walnut',cx,floorY-.055,cz,w,.13,d,{color:'#92745c'});
      for(let i=1;i<5;i++)block(1,'walnut',cx-w/2+i*w/5,floorY+.011,cz,.014,.004,d,{color:'#67584a'});
     }else if(gardenCourt){
      const border=grandCourt?x===7:modernJiangnan?x===5:x===3||x===5;
-     block(1,'fieldstone',cx,floorY-.055,cz,w+.016,.13,d+.016,{color:border?'#818781':'#959b96'});
+     block(1,'fieldstone',cx,floorY-.055,cz,w,.13,d,{color:border?'#818781':'#959b96'});
      // Flush rectangular paving joints: no raised edges or extra collision.
      for(const dx of [-1,1])for(const dz of [-1,1])block(1,'limestone',cx+dx*w/4,floorY+.008,cz+dz*d/4,w/2-.025,.004,d/2-.025,{color:border?'#90978f':'#a5aaa4'});
     }else if(gardenWalk){
-     block(1,'walnut',cx,floorY-.055,cz,w+.016,.13,d+.016,{color:'#917965'});
+     block(1,'walnut',cx,floorY-.055,cz,w,.13,d,{color:'#917965'});
     }else
     // Same floor volume and cached surface types; no new texture or raised trim.
-    block(1,courtPaving||exteriorPaving?'limestone':woodInterior?'walnut':material||level.floor,cx,floorY-.055,cz,w+.016,.13,d+.016,courtPaving?{color:'#d6cfc1'}:exteriorPaving?{color:'#e5dfd1'}:woodInterior?{color:'#a98b72'}:{});
+    block(1,courtPaving||exteriorPaving?'limestone':woodInterior?'walnut':material||level.floor,cx,floorY-.055,cz,w,.13,d,courtPaving?{color:'#d6cfc1'}:exteriorPaving?{color:'#e5dfd1'}:woodInterior?{color:'#a98b72'}:{});
    }
   }
   for(const [key,material] of Object.entries(level.columns)){
@@ -429,7 +429,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const [cx,cz]=edgeCenter(edge,metric),h=edge.startsWith('h:'),height=wallHeight*.87,run=wallLength*.82;
     block(3,'pine',cx,y+wallHeight/2,cz,Math.hypot(height,run),.095,.195,{rz:Math.atan2(height,run),ry:h?0:-Math.PI/2,color:trim,occluding:true,side:wallSide(edge)});
    }
-   if(wall.type==='wall')across(2,mat,edge,y+wallHeight/2,wallLength+.016,wallHeight,width);
+   if(wall.type==='wall')across(2,mat,edge,y+wallHeight/2,wallLength,wallHeight,width);
    else{
     const door=wall.type==='door';
     const dimensions=openingDimensions(wall,wallHeight,wallLength),span=dimensions.width;
@@ -450,15 +450,15 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(!ghost)makeOpening(edge,level,y,openingLow,openingHigh,door);
     const remainder=(wallLength-span)/2;
     for(const side of [-1,1]){
-     across(2,mat,edge,y+wallHeight/2,remainder+.014,wallHeight,width,side*(span/2+remainder/2));
+     across(2,mat,edge,y+wallHeight/2,remainder,wallHeight,width,side*(span/2+remainder/2));
      if(modernVilla||grandCourt&&style==='panoramic')across(3,'metal',edge,y+(openingHigh+openingLow)/2,.04,openingHigh-openingLow+.025,.146,side*(span/2-.020),'#514943');
      else across(3,'pine',edge,y+(openingHigh+openingLow)/2,style==='trim'?.11:.077,openingHigh-openingLow+.04,.182,side*(span/2-.038),trim);
     }
-    if(openingLow>0)across(2,mat,edge,y+openingLow/2,span+.014,openingLow,width);
+    if(openingLow>0)across(2,mat,edge,y+openingLow/2,span,openingLow,width);
     // Continuous narrow sill for modern glazing, inside the existing wall envelope.
     if((modernVilla||grandCourt)&&!door&&style==='panoramic')across(3,'metal',edge,y+openingLow+.012,span+.04,.024,.132,0,'#514943');
     const crown=wallHeight-openingHigh;
-    across(2,mat,edge,y+openingHigh+crown/2,span+.014,crown,width);
+    across(2,mat,edge,y+openingHigh+crown/2,span,crown,width);
     if(modernVilla||grandCourt&&style==='panoramic')across(3,'metal',edge,y+openingHigh-.018,span+.04,.038,.146,0,'#514943');
     else across(3,'pine',edge,y+openingHigh-.025,span+.09,style==='trim'?.115:.078,.194,0,trim);
     if(door&&index===(description.grade??0)){
@@ -636,7 +636,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const [x0,z0]=pointAt(metric,x,z),[x1,z1]=pointAt(metric,x+w,z+d),length=x1-x0,depth=z1-z0;
    const cx=x0+length/2,cz=z0+depth/2;
    if(spec.type==='terrace'){
-    block(4,spec.material,cx,top,cz,length+.012,.105,depth+.012,{color:spec.color});
+    block(4,spec.material,cx,top,cz,length,.105,depth,{color:spec.color});
     for(let a=x;a<x+w;a++)for(let b=z;b<z+d;b++){
      for(const edge of cellEdges(a,b)){
       const other=edgeCells(edge).find(key=>key!==cellKey(a,b));
