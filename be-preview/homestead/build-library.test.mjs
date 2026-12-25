@@ -39,7 +39,19 @@ test('villa courtyard contains three independently placed tall trees',()=>{const
 test('canopy villa stair opens directly into public living spaces and upper private rooms',()=>{const p=presets.find(p=>p.id==='modern-canopy-villa'),plan=readPlan(p.plan),layout=describePlan(plan);assert.deepEqual(layout.errors,[]);assert.deepEqual(auditPresetAccess(layout),[]);const [a,b]=plan.levels;assert.ok(!Object.values(a.rooms).includes('楼梯厅'));assert.ok(!Object.values(a.rooms).includes('门厅'));assert.ok(Object.values(a.rooms).includes('开放客餐厨'));for(const name of ['家庭厅','主卧','次卧','书房','卫浴'])assert.ok(Object.values(b.rooms).includes(name),name);assert.equal(a.stairs.length,1);assert.ok(!layout.levels[0].walls.has('h:2,2'));assert.ok(!layout.levels[0].walls.has('h:4,5'));assert.deepEqual(auditPresetAccess(describePlan(readPlan(copyBuildingPreset(p)))),[])});
 
 import {listPreviewPresets} from './build-presets.mjs';
-import {preservesPlacedFurniture,upgradeOfficialPresets} from './preset-upgrade.mjs';
+import {preservesPlacedFurniture,upgradeOfficialPresets,restoreHouseUpgrade} from './preset-upgrade.mjs';
+test('restoring a house keeps current inventory and prevents immediate repeat migration',()=>{
+ const p=listPreviewPresets()[0],house={id:'restore-home',plan:structuredClone(p.plan),x:0,y:10,z:0,angle:0};
+ const backup={house:structuredClone(house),furniture:[]};
+ const state={blueprints:[],buildings:[house],inventory:{stone:10},furniture:{items:[]},houseUpgradeBackups:{'restore-home':backup}};
+ const restored=restoreHouseUpgrade(state,{},house.id);
+ assert.equal(restored.houseUpgradeBackups[house.id].restored,true);
+ assert.equal(restored.inventory,state.inventory);
+ assert.equal(restored.furniture,state.furniture);
+ assert.equal(restored.buildings[0].id,house.id);
+ assert.equal(upgradeOfficialPresets(restored,{}).changed,false);
+ assert.throws(()=>restoreHouseUpgrade(restored,{},house.id));
+});
 test('automatic migration preserves an existing first-upgrade backup across no-op launches',()=>{
  const p=listPreviewPresets()[0],house={id:'old-home',plan:structuredClone(p.plan),x:0,y:10,z:0,angle:0};
  const backup={house:structuredClone(house),furniture:[],restored:true};
