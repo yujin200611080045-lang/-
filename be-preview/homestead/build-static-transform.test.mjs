@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('./build-geometry.mjs',import.meta.url),'utf8');
+test('opening batches retain independent animation, picking and disposal',()=>{
+ assert.match(source,/const pieces=new Map\(\)/);
+ assert.match(source,/new THREE\.InstancedMesh\(assets\.box,surface,matrices\.length\)/);
+ assert.match(source,/mesh\.userData\.opening=key;\s*pivot\.add\(mesh\);meshes\.push\(mesh\)/);
+ assert.match(source,/for\(const mesh of meshes\)mesh\.dispose\(\)/);
+});
 test('cached building transforms retain cutaway, moving preview and animated opening updates',()=>{
  assert.match(source,/pivot\.traverse\(node=>\{if\(node!==pivot\)cacheLocal\(node\)\}\)/);
  assert.match(source,/root\.add\(cacheLocal\(mesh\)\)/);
