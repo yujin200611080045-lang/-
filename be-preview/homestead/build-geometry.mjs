@@ -1,4 +1,4 @@
-import {villaPool,jiangnanGardenPool} from './villa-fixed-infrastructure.mjs?v=3';
+import {villaPool,jiangnanGardenPool} from './villa-fixed-infrastructure.mjs?v=4';
 import {basementGuards,courtRailHeight,glassCourtCell} from './basement-guards.mjs?v=2';
 import {roomDaylight} from './window-daylight.mjs?v=2';
 import {markHome} from './startup-diagnostics.mjs?v=1';
@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=21';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=32';
+import {grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=33';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -282,7 +282,16 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   const {level,y,walls,holes,walks,roof,rails}=slot;
   const floorY=y;
   const pool=index===0?(villaPool(description)??jiangnanGardenPool(description)):null;
-  if(pool){const {x0,x1,z0,z1,depth}=pool,cx=(x0+x1)/2,cz=(z0+z1)/2,w=x1-x0,d=z1-z0;
+  if(pool?.deck){
+   const p=pool,deck=p.deck,depth=p.depth;
+   for(const r of p.water)block(2,'limestone',(r.x0+r.x1)/2,y+.035,(r.z0+r.z1)/2,r.x1-r.x0,.025,r.z1-r.z0,{color:'#476968'});
+   // Flush deck avoids a step at the open east approach. No coping across the dry entrance.
+   block(1,'walnut',(deck.x0+deck.x1)/2,y+.017,(deck.z0+deck.z1)/2,deck.x1-deck.x0,.04,deck.z1-deck.z0,{color:'#94765b'});
+   const rim=(x,z,w,d)=>block(2,'limestone',x,y+.065,z,w,.10,d,{color:'#b5b6ac'});
+   rim(p.x0+.055,(p.z0+p.z1)/2,.11,p.z1-p.z0);
+   for(const z of [p.z0+.055,p.z1-.055])rim((p.x0+p.x1)/2,z,p.x1-p.x0,.11);
+   for(const [a,b] of [[p.z0,deck.z0],[deck.z1,p.z1]])rim(p.x1-.055,(a+b)/2,.11,b-a);
+  }else if(pool){const {x0,x1,z0,z1,depth}=pool,cx=(x0+x1)/2,cz=(z0+z1)/2,w=x1-x0,d=z1-z0;
    // The coping stays entirely within the existing pool collision rectangle.
    for(const z of [z0+.06,z1-.06]){
     block(2,'limestone',cx,y+depth/2-.025,z,w,depth-.05,.12,{color:'#d6cfc1'});
@@ -327,7 +336,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     // Jiangnan court paving stays at the existing slab height.
     const gardenCourt=(jiangnan||grandCourt)&&index===0&&level.decks[key]==='terrace'&&material==='fieldstone';
     const gardenWalk=jiangnan&&index===0&&material==='walnut'&&(modernJiangnan?[2,8]:[2,6]).includes(x)&&z>=3&&z<=6;
-    if(gardenCourt&&(modernJiangnan&&[3,4].includes(x)&&[6,7].includes(z)||grandCourt&&[4,5].includes(x)&&[9,10].includes(z))){
+    if(gardenCourt&&(modernJiangnan&&[3,4].includes(x)&&[6,7].includes(z))){
      block(1,'walnut',cx,floorY-.055,cz,w+.016,.13,d+.016,{color:'#92745c'});
      for(let i=1;i<5;i++)block(1,'walnut',cx-w/2+i*w/5,floorY+.011,cz,.014,.004,d,{color:'#67584a'});
     }else if(gardenCourt){

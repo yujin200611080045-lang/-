@@ -11,9 +11,13 @@ export function villaPool(description){
 export function jiangnanGardenPool(description){
  const slot=description.levels[0];
  if(slot?.level.id==='jiangnan-grand-court-floor-0'){
-  if(!['4,7','5,7','4,8','5,8'].every(k=>slot.level.decks[k]==='terrace'))return null;
-  const a=rectAt(description.metric,4,7),b=rectAt(description.metric,5,8);
-  return {x0:a.x0+.18,x1:b.x0+b.w-.18,z0:a.z0+.18,z1:b.z0+b.d-.18,y:slot.y,depth:.24};
+  const keys=Array.from({length:4},(_,i)=>[4,5,6].map(x=>x+','+(8+i))).flat();
+  if(!keys.every(k=>slot.level.decks[k]==='terrace'))return null;
+  const a=rectAt(description.metric,4,8),b=rectAt(description.metric,6,11);
+  const x0=a.x0+.18,x1=b.x0+b.w-.18,z0=a.z0+.18,z1=b.z0+b.d-.18;
+  const deck={x0:x0+.85,x1:x1,z0:z0+1.35,z1:z1-1.35};
+  // Three connected water strips, with the east side opening directly onto dry paving.
+  return {x0,x1,z0,z1,y:slot.y,depth:.24,deck,water:[{x0,x1,z0,z1:deck.z0},{x0,x1:deck.x0,z0:deck.z0,z1:deck.z1},{x0,x1,z0:deck.z1,z1}]};
  }
  if(description.levels.length!==2||slot?.level.id!=='jiangnan-courtyard-floor-0'||slot.level.height!==4.2||!['3,4','3,5'].every(k=>slot.level.decks[k]==='terrace'))return null;
  const a=rectAt(description.metric,3,4),b=rectAt(description.metric,3,5);
@@ -21,5 +25,5 @@ export function jiangnanGardenPool(description){
 }
 export function poolBlocks(description,pose,x,z,feet,head,radius=.17){
  const p=villaPool(description)??jiangnanGardenPool(description);if(!p)return false;const [u,v]=localPoint(pose,x,z),base=pose.y+p.y;
- return feet<base+p.depth+.08&&head>base&&u>p.x0-radius&&u<p.x1+radius&&v>p.z0-radius&&v<p.z1+radius;
+ return feet<base+p.depth+.08&&head>base&&(p.water??[p]).some(r=>u>r.x0-radius&&u<r.x1+radius&&v>r.z0-radius&&v<r.z1+radius);
 }
