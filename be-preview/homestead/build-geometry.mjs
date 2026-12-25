@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=21';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {grandMoonPortal,grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=34';
+import {grandCourtLandscape,grandMoonPortal,grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=35';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -74,6 +74,7 @@ function createTexture(kind){
 export function createBuildAssets(){
  const textures=new Map(),surfaces=new Map();
  const box=new THREE.BoxGeometry(1,1,1);
+ const gardenStone=new THREE.IcosahedronGeometry(.5,1),gardenFoliage=new THREE.IcosahedronGeometry(.5,1),gardenBed=new THREE.CylinderGeometry(.5,.5,1,40),gardenBranch=new THREE.CylinderGeometry(.34,.5,1,7);
  // A tapered prism closes each sloped roof at its ends.
  const wedge=new THREE.BufferGeometry();
  const a=[-.5,0,-.5],b=[.5,0,-.5],c=[.5,1,-.5],d=[-.5,0,.5],e=[.5,0,.5],f=[.5,1,.5];
@@ -131,12 +132,12 @@ export function createBuildAssets(){
   return surfaces.get(key);
  }
  function dispose(){
-  box.dispose();hipRoof.dispose();mansardRoof.dispose();jiangnanRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();clearGlass.dispose();floorGlass.dispose();privacyGlass.dispose();
+  box.dispose();gardenStone.dispose();gardenFoliage.dispose();gardenBed.dispose();gardenBranch.dispose();hipRoof.dispose();mansardRoof.dispose();jiangnanRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();clearGlass.dispose();floorGlass.dispose();privacyGlass.dispose();
   for(const item of surfaces.values())item.dispose();
   for(const item of textures.values()){item.dispose();const canvas=item.image;if(canvas){canvas.width=canvas.height=1}}
   textures.clear();surfaces.clear();
  }
- return {box,wedge,oppositeWedge,hipRoof,mansardRoof,jiangnanRoof,gothic,good,bad,sashHit,clearGlass,floorGlass,privacyGlass,surface,dispose};
+ return {box,gardenStone,gardenFoliage,gardenBed,gardenBranch,wedge,oppositeWedge,hipRoof,mansardRoof,jiangnanRoof,gothic,good,bad,sashHit,clearGlass,floorGlass,privacyGlass,surface,dispose};
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
@@ -512,6 +513,33 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      const w=L*(1-i*.24),base=y+wallHeight+i*.18,shift=sign*(L-w)/2;
      across(4,'limestone',edge,base+.09,w,.18,.15,shift,'#e5dfd1');
      across(4,'pine',edge,base+.19,w+.045,.045,.21,shift,'#41494c');
+    }
+   }
+  }
+  if(grandCourt&&index===0){
+   const g=grandCourtLandscape(description);
+   if(g){
+    const {x,z,rx,rz}=g;
+    block(2,'limestone',x,y+.07,z,2*rx,.14,2*rz,{shape:'gardenBed',color:'#9d9b8b'});
+    block(2,'limestone',x,y+.15,z,2*rx-.10,.08,2*rz-.10,{shape:'gardenBed',color:'#687853'});
+    const twig=(a,b,r)=>{const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],len=Math.hypot(dx,dy,dz),horizontal=Math.hypot(dx,dz);
+     block(3,'walnut',x+(a[0]+b[0])/2,y+(a[1]+b[1])/2,z+(a[2]+b[2])/2,r,len,r,{shape:'gardenBranch',rz:-Math.atan2(horizontal,dy),ry:-Math.atan2(dz,dx),color:'#655043'});
+    };
+    twig([.12,.15,.04],[.05,1.65,.02],.22);
+    const crowns=[[-.80,2.13,-.15],[.62,2.48,-.30],[.20,2.72,.18],[-.30,2.38,.57],[.75,1.99,.48]];
+    for(const [i,c] of crowns.entries()){
+     twig([.05,1.18+i*.08,.02],c,.095);
+     for(let j=0;j<5;j++){
+      const a=j*Math.PI*2/5+i*.8;
+      block(3,'limestone',x+c[0]+Math.cos(a)*.31,y+c[1]+Math.sin(j*2.2)*.12,z+c[2]+Math.sin(a)*.28,.75,.39,.68,{shape:'gardenFoliage',color:['#a74638','#bc5340','#943d35'][ (i+j)%3]});
+     }
+    }
+    for(const [dx,dz,w,h,d] of [[-1.05,.15,.73,1.10,.62],[-.70,.59,.56,.36,.53],[.87,.60,.72,.52,.62],[.96,-.45,.44,.40,.51]]){
+     block(2,'fieldstone',x+dx,y+.17+h/2,z+dz,w,h,d,{shape:'gardenStone',color:'#93948a',ry:dx});
+    }
+    for(let i=0;i<12;i++){
+     const a=i*Math.PI/6,r=.68+(i%3)*.1;
+     block(2,'limestone',x+Math.cos(a)*rx*r,y+.31,z+Math.sin(a)*rz*r,.51+(i%2)*.13,.35,.46,{shape:'gardenFoliage',color:['#74835b','#526c45','#879264'][i%3]});
     }
    }
   }

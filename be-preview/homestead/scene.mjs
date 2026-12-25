@@ -40,9 +40,9 @@ import {createWorld} from './world.mjs?v=16';
 import {qualityProfiles} from './state.mjs?v=36';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=57';
+import {createSiteBuildings} from './build-geometry.mjs?v=58';
 import {coveredPlants} from './build-site.mjs?v=13';
-import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=34';
+import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=35';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=21';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
