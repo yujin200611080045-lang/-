@@ -140,6 +140,18 @@ function makeLevel(spec,index,id,opened){
   }
   for(const w of Object.values(level.walls))if(w?.type==='door')Object.assign(w,{material:'walnut',mode:'slide',width:w.width??1.35,openingHeight:w.openingHeight??2.65});
   for(const [k,name] of roomByCell)level.cells[k]=/卫浴/.test(name)?'fieldstone':'walnut';
+  // Distinct roof zones keep the central hall, wings and stair connector from
+  // being merged into arbitrary rectangles. All roof cells remain accounted for.
+  if(index===1)for(const k of Object.keys(level.cells)){
+   const [x,z]=cellPoint(k);
+   level.zones[k]={...level.roof,...(x>=3&&x<=7?{type:'gable',pitch:32,color:'#454b4a'}:x<=2&&z===0?{type:'flat',pitch:10,color:'#454b4a'}:{type:'gable',pitch:22,color:'#535957'})};
+  }
+  if(index===0)for(const k of Object.keys(level.cells)){
+   if(level.decks[k])continue;
+   const [x,z]=cellPoint(k);
+   if(x===0&&z===0)level.zones[k]={...level.roof,type:'flat',pitch:10};
+   else if(z>=6)level.zones[k]={...level.roof,type:'gable',pitch:20};
+  }
  }
  if(spec.stair)level.stairs=[spec.stair];
  if(spec.terrace){
