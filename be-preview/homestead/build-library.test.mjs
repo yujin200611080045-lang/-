@@ -37,3 +37,20 @@ test('villa courtyard uses normal outdoor records and follows building rotation'
 test('villa courtyard contains three independently placed tall trees',()=>{const plan=presets.find(p=>p.id==='modern-canopy-villa').plan;const rows=villaCourtyardRows({id:'villa',plan,x:0,z:0,angle:0});assert.equal(rows.filter(r=>r.kind==='villa-maple'||r.kind==='villa-pine').length,3)});
 
 test('canopy villa stair opens directly into public living spaces and upper private rooms',()=>{const p=presets.find(p=>p.id==='modern-canopy-villa'),plan=readPlan(p.plan),layout=describePlan(plan);assert.deepEqual(layout.errors,[]);assert.deepEqual(auditPresetAccess(layout),[]);const [a,b]=plan.levels;assert.ok(!Object.values(a.rooms).includes('楼梯厅'));assert.ok(!Object.values(a.rooms).includes('门厅'));assert.ok(Object.values(a.rooms).includes('开放客餐厨'));for(const name of ['家庭厅','主卧','次卧','书房','卫浴'])assert.ok(Object.values(b.rooms).includes(name),name);assert.equal(a.stairs.length,1);assert.ok(!layout.levels[0].walls.has('h:2,2'));assert.ok(!layout.levels[0].walls.has('h:4,5'));assert.deepEqual(auditPresetAccess(describePlan(readPlan(copyBuildingPreset(p)))),[])});
+
+import {listPreviewPresets} from './build-presets.mjs';
+test('all six legacy house blueprints and the Jiangnan and integrated villa candidates retain accessible layouts after save roundtrip',()=>{
+ const houses=[...listBuildingPresets().filter(p=>p.legacy||p.id==='jiangnan-courtyard'),...listPreviewPresets()];
+ assert.equal(houses.filter(p=>p.legacy).length,6);
+ for(const p of houses){
+  const plan=readPlan(JSON.parse(JSON.stringify(copyBuildingPreset(p))));
+  const layout=describePlan(plan);
+  assert.deepEqual(layout.errors,[],p.id+' geometry');
+  assert.deepEqual(auditPresetAccess(layout),[],p.id+' access');
+  assert.equal(plan.levels.length,p.plan.levels.length,p.id+' levels');
+  for(const [i,slot] of layout.levels.entries()){
+   assert.equal(slot.walks.length,p.layout.levels[i].walks.length,p.id+' stairs');
+   assert.equal(slot.walls.size,p.layout.levels[i].walls.size,p.id+' walls');
+  }
+ }
+});
