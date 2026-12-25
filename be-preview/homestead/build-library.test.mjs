@@ -39,6 +39,18 @@ test('villa courtyard contains three independently placed tall trees',()=>{const
 test('canopy villa stair opens directly into public living spaces and upper private rooms',()=>{const p=presets.find(p=>p.id==='modern-canopy-villa'),plan=readPlan(p.plan),layout=describePlan(plan);assert.deepEqual(layout.errors,[]);assert.deepEqual(auditPresetAccess(layout),[]);const [a,b]=plan.levels;assert.ok(!Object.values(a.rooms).includes('楼梯厅'));assert.ok(!Object.values(a.rooms).includes('门厅'));assert.ok(Object.values(a.rooms).includes('开放客餐厨'));for(const name of ['家庭厅','主卧','次卧','书房','卫浴'])assert.ok(Object.values(b.rooms).includes(name),name);assert.equal(a.stairs.length,1);assert.ok(!layout.levels[0].walls.has('h:2,2'));assert.ok(!layout.levels[0].walls.has('h:4,5'));assert.deepEqual(auditPresetAccess(describePlan(readPlan(copyBuildingPreset(p)))),[])});
 
 import {listPreviewPresets} from './build-presets.mjs';
+import {preservesPlacedFurniture} from './preset-upgrade.mjs';
+test('official house upgrade rejects returned or moved furniture, including surface decorations',()=>{
+ const placement={buildingId:'home',levelId:'b1',x:2,y:-3.76,z:4,angle:0};
+ const parent={id:'table',placement},child={id:'vase',placement:{...placement,parentId:'table'}};
+ const before={furniture:{items:[parent,child]}};
+ const state=items=>({furniture:{items}});
+ assert.ok(preservesPlacedFurniture(before,structuredClone(before),'home'));
+ assert.equal(preservesPlacedFurniture(before,state([parent,{...child,placement:null}]),'home'),false);
+ assert.equal(preservesPlacedFurniture(before,state([{...parent,placement:{...placement,y:-3}},child]),'home'),false);
+ assert.equal(preservesPlacedFurniture(before,state([{...parent,placement:{...placement,x:3}},child]),'home'),false);
+ assert.equal(preservesPlacedFurniture(before,state([parent]),'home'),false);
+});
 test('all six legacy house blueprints and the Jiangnan and integrated villa candidates retain accessible layouts after save roundtrip',()=>{
  const houses=[...listBuildingPresets().filter(p=>p.legacy||p.id==='jiangnan-courtyard'),...listPreviewPresets()];
  assert.equal(houses.filter(p=>p.legacy).length,6);
