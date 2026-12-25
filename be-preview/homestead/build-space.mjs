@@ -156,6 +156,15 @@ export function doorHinge(edge,height,wall={},metric){
  const reverse=wall.hinge==='right',span=size.width-.104;
  return {x:x+(reverse&&horizontal?span:0),z:z+(reverse&&!horizontal?span:0),base:(horizontal?0:-Math.PI/2)+(reverse?Math.PI:0),span,height:size.top-.066};
 }
+// The inner garden portal is an open arch; the outer wooden gate remains operable.
+export const jiangnanPortal=(level,edge,wall)=>level.id.startsWith('jiangnan-courtyard-floor-')&&edge==='h:4,3'&&wall?.type==='door'&&wall.width===1.35&&wall.openingHeight===2.5;
+export function gardenArchHalfWidth(opening,height){
+ const spring=opening.top-opening.width/2;
+ if(height<=spring)return opening.width/2;
+ const t=Math.min(1,Math.max(0,(height-spring)/(opening.top-spring)));
+ const band=Math.ceil(t*12)/12;
+ return opening.width/2*Math.sqrt(Math.max(0,1-band*band));
+}
 export function blocksDoor(edge,height,angle,x,z,radius,wall={},metric){
  const hinge=doorHinge(edge,height,wall,metric);
  const sliding=wall.mode==='slide';
@@ -279,12 +288,14 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
    const dx=x-cx,dz=z-cz;
    const along=horizontal?dx:dz,across=horizontal?dz:dx;
    const opening=openingDimensions(wall,slot.level.height,length);
-   const inOpening=wall.type==='door'&&Math.abs(along)<opening.width/2-frameInset-radius&&top<=base+opening.top+.025;
+   const portal=jiangnanPortal(slot.level,edge,wall);
+   const clearHalf=portal?gardenArchHalfWidth(opening,top-base):opening.width/2;
+   const inOpening=wall.type==='door'&&Math.abs(along)<clearHalf-frameInset-radius&&top<=base+opening.top+.025;
    if(Math.abs(along)<length/2+radius&&Math.abs(across)<wallDepth/2+radius&&!inOpening)return true;
 
   }
   if(top>base)for(const [edge,wall] of slot.walls){
-   if(wall.type==='door'&&y<base+openingDimensions(wall,slot.level.height,edgeAt(metric,edge).length).top&&blocksDoor(edge,slot.level.height,doorAngle(doorKey(slot.level,edge)),x,z,radius,wall,metric))return true;
+   if(wall.type==='door'&&!jiangnanPortal(slot.level,edge,wall)&&y<base+openingDimensions(wall,slot.level.height,edgeAt(metric,edge).length).top&&blocksDoor(edge,slot.level.height,doorAngle(doorKey(slot.level,edge)),x,z,radius,wall,metric))return true;
   }
   for(const edge of edges){
    if(!slot.rails.has(edge))continue;

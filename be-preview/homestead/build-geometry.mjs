@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=11';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=23';
+import {jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=24';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -330,6 +330,19 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const door=wall.type==='door';
     const dimensions=openingDimensions(wall,wallHeight,wallLength),span=dimensions.width;
     const openingLow=dimensions.low,openingHigh=dimensions.top;
+    if(jiangnanPortal(level,edge,wall)){
+     const spring=openingHigh-span/2,step=(openingHigh-spring)/12;
+     for(const sign of [-1,1]){
+      const pier=(wallLength-span)/2;
+      across(2,mat,edge,y+wallHeight/2,pier+.008,wallHeight,width,sign*(span/2+pier/2));
+      for(let i=0;i<12;i++){
+       const half=gardenArchHalfWidth(dimensions,spring+(i+1-.00001)*step),fill=span/2-half;
+       if(fill>.001)across(2,mat,edge,y+spring+(i+.5)*step,fill+.002,step+.002,width,sign*(half+fill/2));
+      }
+     }
+     across(2,mat,edge,y+(openingHigh+wallHeight)/2,span+.008,wallHeight-openingHigh,width);
+     continue;
+    }
     if(!ghost)makeOpening(edge,level,y,openingLow,openingHigh,door);
     const remainder=(wallLength-span)/2;
     for(const side of [-1,1]){
