@@ -177,10 +177,11 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    for(const z of [-.047,.047])piece(span-.12,Math.min(1.05,openingHeight*.5),z,.035,.20,.045,'#857968');
   }else if(isDoor&&level.walls[edge]?.material==='walnut'){
    const chinese=level.id.startsWith('jiangnan-courtyard-floor-');
-   piece(span/2,openingHeight/2,0,span,openingHeight,.055,chinese?'#593e30':'#9b8069');
+   const paleVilla=level.id.startsWith('modern-canopy-villa-floor-');
+   piece(span/2,openingHeight/2,0,span,openingHeight,.055,chinese?'#593e30':paleVilla?'#c6b9a4':'#9b8069');
    if(chinese){for(const z of [-.033,.033]){for(const y of [openingHeight*.24,openingHeight*.76])piece(span/2,y,z,span-.14,.045,.018,'#795643');piece(span*.5,openingHeight*.5,z,.045,openingHeight*.52,.018,'#795643');}}
-   for(const x of [.025,span-.025])piece(x,openingHeight/2,0,.05,openingHeight,.065,'#514943');
-   for(const y of [.025,openingHeight-.025])piece(span/2,y,0,span,.05,.065,'#514943');
+   for(const x of [.025,span-.025])piece(x,openingHeight/2,0,.05,openingHeight,.065,paleVilla?'#b6ab9b':'#514943');
+   for(const y of [.025,openingHeight-.025])piece(span/2,y,0,span,.05,.065,paleVilla?'#b6ab9b':'#514943');
    for(const z of [-.045,.045])piece(span-.15,openingHeight*.48,z,.028,.32,.04,'#514943');
   }else if(isDoor){
    piece(span/2,openingHeight/2,0,span,openingHeight,.055,'#af8052');
@@ -384,7 +385,9 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
   }
   for(const [edge,wall] of walls){
-   const mat=wall.material||level.wall,style=wall.frame||level.frame,wallLength=edgeAt(metric,edge).length;
+   const style=wall.frame||level.frame,wallLength=edgeAt(metric,edge).length;
+   // Existing villa saves keep their layout; replace heavy walnut cladding visually.
+   const mat=modernVilla&&(style==='slatted'||wall.type==='door'&&wall.material==='walnut')?'limestone':wall.material||level.wall;
    if(modernMoonPortal(level,edge,wall)){
     // Flat-bottom circular portal, with the same profile used by walking collision.
     const grandMoon=grandMoonPortal(level,edge,wall),archTop=grandMoon?2.18:1.84,step=archTop/40;
@@ -420,7 +423,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     across(2,'limestone',edge,y+gardenHeight-.045,wallLength+.04,.09,width+.09,0,'#454a49');
     continue;
    }
-   if(style==='slatted'&&wall.type==='wall'){
+   if(style==='slatted'&&wall.type==='wall'&&!modernVilla){
     const count=Math.max(2,Math.floor(wallLength/(modernVilla?.18:.24)));
     for(let i=0;i<count;i++)across(3,'walnut',edge,y+wallHeight/2,modernVilla?.09:.075,wallHeight,.21,(i+.5)*wallLength/count-wallLength/2,modernVilla?'#493e35':'#654b3d');
    }
