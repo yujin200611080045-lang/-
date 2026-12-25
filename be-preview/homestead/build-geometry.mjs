@@ -383,6 +383,22 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      }
     }
    }
+   // Garden-facing corridor timberwork: only solid window jambs and crown.
+   // Keep the existing opening and walking collision envelope unchanged.
+   if(level.id.startsWith('jiangnan-courtyard-floor-')&&wall.type==='window'&&/^v:(3|6),[46]$/.test(edge)){
+    const {width:span,top}=openingDimensions(wall,wallHeight,wallLength);
+    const jamb=(wallLength-span)/2,post=Math.min(.13,jamb*.55);
+    const crown=wallHeight-top,beam=Math.min(.16,crown*.35);
+    if(post>.025&&beam>.025){
+     for(const sign of [-1,1]){
+      const shift=sign*(span/2+jamb/2);
+      across(3,'walnut',edge,y+wallHeight/2,post,wallHeight,width+.016,shift,'#654b3d');
+      across(3,'limestone',edge,y+.065,Math.min(jamb*.85,post+.06),.13,width+.024,shift,'#d6cfc1');
+      across(3,'walnut',edge,y+wallHeight-beam*1.6,Math.min(jamb*.9,post+.10),beam*.70,width+.022,shift,'#654b3d');
+     }
+     across(3,'walnut',edge,y+wallHeight-beam/2,wallLength,beam,width+.020,0,'#654b3d');
+    }
+   }
    if(modernVilla){
     across(2,'limestone',edge,y+wallHeight-.045,wallLength+.012,.08,.145,0,'#d6cfc1');
     if(wall.type==='wall')across(2,'limestone',edge,y+.038,wallLength+.012,.055,.145,0,'#d6cfc1');
