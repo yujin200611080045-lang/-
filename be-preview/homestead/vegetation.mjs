@@ -468,15 +468,25 @@ export function createVegetation(world,time,dropsOnly=false,{mobile=false}={}){
   }
  }
  updateDrops();
- let walkBuilt=false;
- function buildWalk(){
-  for(const region of regions.values()){
-   region.group=freezeLocal(new THREE.Group());
-   for(const [key,items] of region.batches)region.meshes.push(instance(key,items,region.group));
-   region.batches.clear();
-   walkGroup.add(region.group);
+ // Keep deterministic placement rows for rebuilding; only nearby regions own
+ // walking instance buffers and handles. Shared geometry/materials stay alive.
+ const resident=new Set();let evictions=0;
+ function buildRegion(region){
+  if(resident.has(region))return;
+  region.group=freezeLocal(new THREE.Group());
+  for(const [key,items] of region.batches)region.meshes.push(instance(key,items,region.group));
+  walkGroup.add(region.group);resident.add(region);
+ }
+ function releaseRegion(region){
+  if(!resident.has(region))return;
+  for(const {mesh} of region.meshes){
+   for(const id of new Set(mesh.userData.ids)){
+    const list=handles.get(id);if(!list)continue;
+    const keep=list.filter(h=>h.mesh!==mesh);if(keep.length)handles.set(id,keep);else handles.delete(id);
+   }
+   mesh.removeFromParent();mesh.dispose();
   }
-  walkBuilt=true;
+  region.meshes.length=0;region.group.removeFromParent();region.group.clear();region.group=null;resident.delete(region);evictions++;
  }
  const small=new Set(['fern','mushroom','smallWood','bloom','ground','fruit']);
  function update(camera,profile){
@@ -492,9 +502,12 @@ export function createVegetation(world,time,dropsOnly=false,{mobile=false}={}){
   overviewTreeGroup.visible=compactOverview&&!diagnostic.hideFoliage;
   walkGroup.visible=chunked;
   if(chunked){
-   if(!walkBuilt)buildWalk();
+   const releaseRange=visibleRange+30;
+   for(const region of resident)if(Math.hypot(region.x-camera.x,region.z-camera.z)>=releaseRange)releaseRegion(region);
    for(const region of regions.values()){
     const distance=Math.hypot(region.x-camera.x,region.z-camera.z);
+    if(distance<visibleRange+15)buildRegion(region);
+    if(!resident.has(region))continue;
     region.group.visible=distance<visibleRange;
     if(!region.group.visible)continue;
     for(const {key,mesh,geometry,far,surface,farSurface} of region.meshes){
@@ -506,6 +519,7 @@ export function createVegetation(world,time,dropsOnly=false,{mobile=false}={}){
     }
    }
   }else{
+   for(const region of resident)releaseRegion(region);
    const overhead=camera.zoom>105||compactOverview;
    for(const {mesh,key,geometry,far,surface,farSurface} of scenery){
     if(far)mesh.geometry=camera.zoom<50&&profile.density>.5?geometry:far;
@@ -537,7 +551,7 @@ export function createVegetation(world,time,dropsOnly=false,{mobile=false}={}){
   root.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()});
   new Set([grassNear,grassFar,overviewCrown,...Object.values(meshByName).flatMap(([geo,,far])=>far?[geo,far]:[geo])]).forEach(geo=>geo.dispose());
   new Set([grassMaterial,...Object.values(meshByName).map(([,surface])=>surface),...farMats.values()]).forEach(surface=>surface.dispose());
-  overheadGroup.clear();walkGroup.clear();root.clear();root.removeFromParent();
+  resident.clear();overheadGroup.clear();walkGroup.clear();root.clear();root.removeFromParent();
   for(const index of [allBatches,regions,handles,dropBatches,poses,farMats])index.clear();
   for(const list of [grassChunks,scenery,overviewGrass,overviewTrees,dropMeshes])list.length=0;
   grassOverview=null;overviewTreeMesh=null;
@@ -549,5 +563,5 @@ export function createVegetation(world,time,dropsOnly=false,{mobile=false}={}){
    const tier=n.geometry===overviewCrown?'overview':farGeometries.has(n.geometry)?'far':'high';tiers[tier]=(tiers[tier]??0)+n.count});
   return {batches,instances,alphaBatches:0,tiers,triangles,compactOverview,overviewTreeCount:overviewTreeGroup.visible?overviewTreeMesh?.count??0:0};
  }
- return {root,update,dispose,setClimate,pick,canPick,select,pose,restore,updateDrops,renderStats,stats:()=>({loaded:0,failed:0,pending:0,source:'original',chunkSize:15}),setDiagnostic(flags){diagnostic=flags;if(lastCamera)update(lastCamera,lastProfile)}};
+ return {root,update,dispose,setClimate,pick,canPick,select,pose,restore,updateDrops,renderStats,stats:()=>({loaded:0,failed:0,pending:0,source:'original',chunkSize:15,residentRegions:resident.size,evictedRegions:evictions}),setDiagnostic(flags){diagnostic=flags;if(lastCamera)update(lastCamera,lastProfile)}};
 }
