@@ -15,7 +15,7 @@ const specifications=[
    glazing:['h:3,3','h:4,3','h:6,3','h:7,3','v:3,4','v:3,6','v:8,4','v:8,6'],
    glassDoors:['h:5,3','v:3,5','v:8,5']},
   {style:['limestone','limestone','#535957',26],roof:'gable',frame:'plain',height:4.2,
-   rooms:[area('观景连廊',0,0,11,1),area('观景连廊',2,1,1,5),area('观景连廊',8,1,1,5),
+   rooms:[area('观景连廊',1,0,10,1),area('观景连廊',2,1,1,5),area('观景连廊',8,1,1,5),
     area('观景连廊',3,1,5,2),area('主卧',0,1,2,3),area('衣帽间',0,4,2,2),
     area('次卧',9,1,2,3),area('卫浴',9,4,2,2)],
    voids:[[4,1],[5,1],[6,1]],
