@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=11';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=25';
+import {modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=26';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -363,6 +363,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   for(const [edge,wall] of walls){
    const mat=wall.material||level.wall,style=wall.frame||level.frame,wallLength=edgeAt(metric,edge).length;
+   const gardenHeight=modernGardenWallHeight({level},edge,wall);
+   if(gardenHeight<wallHeight){
+    across(2,'limestone',edge,y+gardenHeight/2,wallLength+.016,gardenHeight,width,0,'#e9e5dc');
+    across(2,'limestone',edge,y+.12,wallLength+.016,.24,width+.035,0,'#a3a6a1');
+    across(2,'limestone',edge,y+gardenHeight-.045,wallLength+.04,.09,width+.09,0,'#454a49');
+    continue;
+   }
    if(style==='slatted'&&wall.type==='wall'){
     const count=Math.max(2,Math.floor(wallLength/(modernVilla?.18:.24)));
     for(let i=0;i<count;i++)across(3,'walnut',edge,y+wallHeight/2,modernVilla?.09:.075,wallHeight,.21,(i+.5)*wallLength/count-wallLength/2,modernVilla?'#493e35':'#654b3d');
