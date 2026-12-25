@@ -156,7 +156,9 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const hit=new THREE.Mesh(assets.box,assets.sashHit);hit.position.copy(glass.position);hit.scale.set(span,openingHeight,.015);hit.userData.opening=key;pivot.add(hit);
    for(const z of [-.047,.047])piece(span-.12,Math.min(1.05,openingHeight*.5),z,.035,.20,.045,'#857968');
   }else if(isDoor&&level.walls[edge]?.material==='walnut'){
-   piece(span/2,openingHeight/2,0,span,openingHeight,.055,'#9b8069');
+   const chinese=level.id.startsWith('jiangnan-courtyard-floor-');
+   piece(span/2,openingHeight/2,0,span,openingHeight,.055,chinese?'#593e30':'#9b8069');
+   if(chinese){for(const z of [-.033,.033]){for(const y of [openingHeight*.22,openingHeight*.76])piece(span/2,y,z,span-.14,.055,.018,'#795643');piece(span*.5,openingHeight*.5,z,.042,openingHeight-.16,.018,'#795643');}}
    for(const x of [.025,span-.025])piece(x,openingHeight/2,0,.05,openingHeight,.065,'#514943');
    for(const y of [.025,openingHeight-.025])piece(span/2,y,0,span,.05,.065,'#514943');
    for(const z of [-.045,.045])piece(span-.15,openingHeight*.48,z,.028,.32,.04,'#514943');
@@ -182,6 +184,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    for(const y of [.035,openingHeight-.035])piece(span/2,y,0,span,.07,.066);
    piece(span/2,openingHeight/2,0,.041,openingHeight,.07);
    piece(span/2,openingHeight/2,0,span,.045,.068);
+   if(level.id.startsWith('jiangnan-courtyard-floor-')&&frame==='lattice'){
+    for(const x of [span*.25,span*.75])piece(x,openingHeight/2,0,.028,openingHeight-.07,.058,'#654635');
+    for(const y of [openingHeight*.25,openingHeight*.75])piece(span/2,y,0,span-.06,.028,.058,'#654635');
+   }
    }
    if(!ghost&&!panoramic){
     pane=new THREE.Group();
@@ -227,6 +233,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  }
  const courtGuards=basementGuards(description);
  const modernVilla=description.levels.some(s=>s.level.id.startsWith('modern-canopy-villa-floor-'));
+ const jiangnan=description.levels.some(s=>s.level.id.startsWith('jiangnan-courtyard-floor-'));
  function modernGuard(edge,y){
   const length=edgeAt(metric,edge).length;
   across(2,'metal',edge,y+courtRailHeight-.025,length,.05,.055,0,'#514943',false);
@@ -407,10 +414,11 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
    // Small eaves stay on the exterior edges; neighboring roof zones meet at their base edges.
    const exterior=(side)=>side.every(key=>!Object.hasOwn(level.cells,key));
-   const west=exterior(Array.from({length:d},(_,i)=>cellKey(x-1,z+i)))?.19:0;
-   const east=exterior(Array.from({length:d},(_,i)=>cellKey(x+w,z+i)))?.19:0;
-   const north=exterior(Array.from({length:w},(_,i)=>cellKey(x+i,z-1)))?.20:0;
-   const south=exterior(Array.from({length:w},(_,i)=>cellKey(x+i,z+d)))?.20:0;
+   const eave=(side,normal)=>exterior(side)?(jiangnan?.36:normal):jiangnan&&side.every(k=>level.decks[k])?.30:0;
+   const west=eave(Array.from({length:d},(_,i)=>cellKey(x-1,z+i)),.19);
+   const east=eave(Array.from({length:d},(_,i)=>cellKey(x+w,z+i)),.19);
+   const north=eave(Array.from({length:w},(_,i)=>cellKey(x+i,z-1)),.20);
+   const south=eave(Array.from({length:w},(_,i)=>cellKey(x+i,z+d)),.20);
    const ez=cz+(south-north)/2,ed=depth+north+south;
    if(spec.type==='flat'){
     if(gradeRoof){block(4,spec.material,cx,top,cz,length,.16,depth,{color:spec.color});continue;}
@@ -423,8 +431,16 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const a=length+west+east,b=ed,rot=a>b,short=Math.min(a,b),long=Math.max(a,b);
     const rise=Math.max(.32,short*.5*Math.tan(slope)*(spec.type==='mansard'?1.18:1));
     block(4,spec.material,cx+(east-west)/2,top,ez,short,rise,long,{color:spec.color,shape:spec.type==='hip'?'hipRoof':'mansardRoof',ry:rot?Math.PI/2:0});
-    for(const dz of [-1,1])block(4,'pine',cx+(east-west)/2,top-.045,ez+dz*b/2,a,.095,.10,{color:trim});
-    for(const dx of [-1,1])block(4,'pine',cx+(east-west)/2+dx*a/2,top-.045,ez,.10,.095,b,{color:trim});
+    for(const dz of [-1,1])block(4,'pine',cx+(east-west)/2,top-.045,ez+dz*b/2,a,.095,.10,{color:jiangnan?'#434748':trim});
+    for(const dx of [-1,1])block(4,'pine',cx+(east-west)/2+dx*a/2,top-.045,ez,.10,.095,b,{color:jiangnan?'#434748':trim});
+    if(jiangnan&&spec.type==='hip'){
+     const mx=cx+(east-west)/2,ridge=Math.max(.16,long-short);
+     block(4,spec.material,mx,top+rise+.035,ez,rot?ridge:.12,.13,rot?.12:ridge,{color:'#41494c'});
+     for(const sx of [-1,1])for(const sz of [-1,1]){
+      // Small raised corner accents stay within the eave silhouette.
+      block(4,spec.material,mx+sx*(a/2-.11),top+.055,ez+sz*(b/2-.11),.22,.10,.22,{color:'#41494c'});
+     }
+    }
     continue;
    }
    const profile=roofProfile({x,z,w,d,spec},metric),rot=profile.rotate,short=profile.short,long=profile.long;
