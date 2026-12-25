@@ -1,6 +1,8 @@
 html:has(#shell > .beIsland){background:#aecfd1}
 #shell:has(> .beIsland){padding:0!important;overflow:hidden!important;background:#aecfd1;touch-action:auto}
 #shell .beIsland .beHouseInspection{position:absolute;z-index:85;left:50%;transform:translateX(-50%);bottom:calc(var(--hud-bottom,12px) + 65px);width:min(88%,340px);padding:12px;background:#f5f6f0e8;color:#26342f;border-radius:18px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font:13px system-ui,sans-serif;backdrop-filter:blur(12px)}
+#shell .beIsland .beHouseInspection[hidden]{display:none!important}
+#shell .beIsland .beInspectionToggle{position:absolute;z-index:86;left:50%;transform:translateX(-50%);bottom:calc(var(--hud-bottom,12px) + 18px);border:0;border-radius:18px;padding:9px 16px;background:#f5f6f0e8;color:#26342f;font:13px system-ui,sans-serif}
 #shell .beIsland .beHouseInspection strong,#shell .beIsland .beHouseInspection p{width:100%;margin:0;font-size:12px}
 #shell .beIsland .beHouseInspection select{width:100%;min-height:36px;color:#26342f;background:#fff;border:0;border-radius:8px;padding:6px}
 #shell .beIsland .beHouseInspection button{flex:1;min-height:36px;border:0;background:#fff;color:#26342f;border-radius:8px;padding:6px}

@@ -553,7 +553,9 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    const place=document.createElement('button');place.type='button';place.textContent='在镜头位置试建';
    const close=document.createElement('button');close.type='button';close.textContent='退出检查';
    const note=document.createElement('p');note.textContent='俯视移动到宽阔干地，选择房型试建。切换房型沿用同一位置。';
-   panel.append(label,select,place,close,note);stage.append(panel);
+   const toggle=document.createElement('button');toggle.type='button';toggle.textContent='收起检查面板';toggle.className='beInspectionToggle';toggle.setAttribute('aria-expanded','true');
+   toggle.onclick=()=>{panel.hidden=!panel.hidden;toggle.textContent=panel.hidden?'展开建筑检查':'收起检查面板';toggle.setAttribute('aria-expanded',String(!panel.hidden))};
+   panel.append(label,select,place,close,note);stage.append(panel,toggle);
    let anchor=null;
    function buildAt(replaceAnchor=false){
     if(saving)return;
