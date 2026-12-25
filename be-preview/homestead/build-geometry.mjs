@@ -263,6 +263,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  const courtGuards=basementGuards(description);
  const modernVilla=description.levels.some(s=>s.level.id.startsWith('modern-canopy-villa-floor-'));
  const jiangnan=description.levels.some(s=>s.level.id.startsWith('jiangnan-courtyard-floor-'));
+ const modernJiangnan=jiangnan&&description.levels.length===2;
  function modernGuard(edge,y){
   const length=edgeAt(metric,edge).length;
   across(2,'metal',edge,y+courtRailHeight-.018,length+.012,modernVilla?.032:.05,.045,0,'#514943',false);
@@ -324,7 +325,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const woodInterior=modernVilla&&index>=(description.grade??0)&&!exteriorPaving&&!material&&level.floor==='pine';
     // Jiangnan court paving stays at the existing slab height.
     const gardenCourt=jiangnan&&index===0&&level.decks[key]==='terrace'&&material==='fieldstone';
-    const gardenWalk=jiangnan&&index===0&&material==='walnut'&&[2,6].includes(x)&&z>=3&&z<=6;
+    const gardenWalk=jiangnan&&index===0&&material==='walnut'&&(modernJiangnan?[2,8]:[2,6]).includes(x)&&z>=3&&z<=6;
     if(gardenCourt){
      const border=x===3||x===5;
      block(1,'fieldstone',cx,floorY-.055,cz,w+.016,.13,d+.016,{color:border?'#818781':'#959b96'});
@@ -431,7 +432,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
    // Garden-facing corridor timberwork: only solid window jambs and crown.
    // Keep the existing opening and walking collision envelope unchanged.
-   if(level.id.startsWith('jiangnan-courtyard-floor-')&&wall.type==='window'&&/^v:(3|6),[46]$/.test(edge)){
+   if(!modernJiangnan&&level.id.startsWith('jiangnan-courtyard-floor-')&&wall.type==='window'&&/^v:(3|6),[46]$/.test(edge)){
     const {width:span,top}=openingDimensions(wall,wallHeight,wallLength);
     const jamb=(wallLength-span)/2,post=Math.min(.13,jamb*.55);
     const crown=wallHeight-top,beam=Math.min(.16,crown*.35);
@@ -455,7 +456,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
   }
   // Jiangnan stepped gable parapets on the solid entry wings, never above a door.
-  if(jiangnan&&index===0){
+  if(jiangnan&&!modernJiangnan&&index===0){
    for(const edge of ['h:3,7','h:5,7']){
     if(walls.get(edge)?.type!=='wall')continue;
     const L=edgeAt(metric,edge).length,sign=edge==='h:3,7'?-1:1;
@@ -465,6 +466,12 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      across(4,'pine',edge,base+.19,w+.045,.045,.21,shift,'#41494c');
     }
    }
+  }
+  if(modernJiangnan&&index===0&&level.walls['h:5,8']?.type==='door'){
+   const e=edgeAt(metric,'h:5,8');
+   block(3,'walnut',e.x,y+2.96,e.z+.18,e.length+.42,.12,.90,{color:'#51443a'});
+   block(3,'limestone',e.x,y+3.06,e.z+.18,e.length+.50,.10,1.04,{color:'#424846'});
+   for(const sign of [-1,1])block(3,'walnut',e.x+sign*(e.length/2-.035),y+1.43,e.z,.10,2.86,.18,{color:'#54443a'});
   }
   if(description.grade===1&&index===1){for(const edge of new Set([...rails,...courtGuards]))modernGuard(edge,y);}
   else for(const edge of rails){if(modernVilla&&index>(description.grade??0))modernGuard(edge,y);else rail(edge,y);}
@@ -519,7 +526,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
    // Small eaves stay on the exterior edges; neighboring roof zones meet at their base edges.
    const exterior=(side)=>side.every(key=>!Object.hasOwn(level.cells,key));
-   const eave=(side,normal)=>exterior(side)?(jiangnan?.36:modernVilla&&index>=(description.grade??0)?.64:normal):jiangnan&&side.every(k=>level.decks[k])?.30:0;
+   const eave=(side,normal)=>exterior(side)?(modernJiangnan?.56:jiangnan?.36:modernVilla&&index>=(description.grade??0)?.64:normal):jiangnan&&side.every(k=>level.decks[k])?(modernJiangnan?.48:.30):0;
    const west=eave(Array.from({length:d},(_,i)=>cellKey(x-1,z+i)),.19);
    const east=eave(Array.from({length:d},(_,i)=>cellKey(x+w,z+i)),.19);
    const north=eave(Array.from({length:w},(_,i)=>cellKey(x+i,z-1)),.20);
@@ -556,7 +563,11 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const run=spec.type==='gable'?short/2:short,rise=run*Math.tan(slope);
    function pane(a,b,yA,yB){
     const u=(a+b)/2,dy=yB-yA,angle=Math.atan2(dy,b-a),span=Math.hypot(b-a,dy);
-    roofBlock(u,alongCenter,top+(yA+yB)/2,span,.107,alongLength,{color:spec.color,rz:angle});
+    roofBlock(u,alongCenter,top+(yA+yB)/2,span,modernJiangnan?.16:.107,alongLength,{color:spec.color,rz:angle});
+    if(modernJiangnan){
+     const count=Math.max(1,Math.ceil(alongLength/.32));
+     for(let i=0;i<count;i++)roofBlock(u,alongCenter-alongLength/2+(i+.5)*alongLength/count,top+(yA+yB)/2+.078,span,.035,.045,{color:'#434947',rz:angle});
+    }
     for(const v of [alongStart-alongEave[0],alongStart+long+alongEave[1]])
      roofBlock(u,v,top+(yA+yB)/2-.072,span+.025,.095,.095,{mat:'pine',color:trim,rz:angle});
    }
