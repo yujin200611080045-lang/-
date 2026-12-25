@@ -1,4 +1,4 @@
-import {poolBlocks} from './villa-fixed-infrastructure.mjs?v=2';
+import {poolBlocks} from './villa-fixed-infrastructure.mjs?v=3';
 import {basementGuards,courtRailHeight,glassCourtCell} from './basement-guards.mjs?v=2';
 import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab,openingDimensions} from './build-plan.mjs?v=21';
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
@@ -161,6 +161,11 @@ export const grandCourtFront=(level,edge)=>level.id==='jiangnan-grand-court-floo
 export const modernGardenWallHeight=(slot,edge,wall)=>wall?.type==='wall'&&((slot.level.id==='jiangnan-courtyard-floor-0'&&slot.level.height===4.2&&/^h:[3467],8$/.test(edge))||grandCourtFront(slot.level,edge))?1.55:slot.level.height;
 export function jiangnanTeaPavilion(description){
  const level=description.levels[0]?.level;
+ if(level?.id==='jiangnan-grand-court-floor-0'){
+  if(!['4,9','5,9','4,10','5,10'].every(k=>level.decks[k]==='terrace'))return null;
+  const [x0,z0]=pointAt(description.metric,4.10,9.10),[x1,z1]=pointAt(description.metric,5.90,10.90);
+  return {x0,z0,x1,z1,height:2.8,posts:[[x0+.12,z0+.12],[x1-.12,z0+.12],[x0+.12,z1-.12],[x1-.12,z1-.12]]};
+ }
  if(level?.id!=='jiangnan-courtyard-floor-0'||level.height!==4.2||description.levels.length!==2)return null;
  if(!['3,6','4,6','3,7','4,7'].every(k=>level.decks[k]==='terrace'))return null;
  const [x0,z0]=pointAt(description.metric,3.10,6.10),[x1,z1]=pointAt(description.metric,4.90,7.90);

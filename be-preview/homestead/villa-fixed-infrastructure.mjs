@@ -10,6 +10,11 @@ export function villaPool(description){
 }
 export function jiangnanGardenPool(description){
  const slot=description.levels[0];
+ if(slot?.level.id==='jiangnan-grand-court-floor-0'){
+  if(!['4,7','5,7','4,8','5,8'].every(k=>slot.level.decks[k]==='terrace'))return null;
+  const a=rectAt(description.metric,4,7),b=rectAt(description.metric,5,8);
+  return {x0:a.x0+.18,x1:b.x0+b.w-.18,z0:a.z0+.18,z1:b.z0+b.d-.18,y:slot.y,depth:.24};
+ }
  if(description.levels.length!==2||slot?.level.id!=='jiangnan-courtyard-floor-0'||slot.level.height!==4.2||!['3,4','3,5'].every(k=>slot.level.decks[k]==='terrace'))return null;
  const a=rectAt(description.metric,3,4),b=rectAt(description.metric,3,5);
  return {x0:a.x0+.18,x1:a.x0+a.w-.18,z0:a.z0+.18,z1:b.z0+b.d-.18,y:slot.y,depth:.24};
