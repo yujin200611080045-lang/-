@@ -7,12 +7,21 @@ const stone=['fieldstone','pine','#826654',31];
 const green=['pine','thatch','#788050',34];
 const slate=['pine','fieldstone','#647778',25];
 const specifications=[
- {id:'jiangnan-courtyard',rank:4,source:'原创游戏图纸',name:'听雨 · 江南庭院',levels:[{
-  style:['limestone','pine','#41494c',26],roof:'hip',frame:'lattice',height:3.3,entry:'h:4,0',
-  rooms:[area('正厅',0,0,9,3),area('正厅',2,3,1,4),area('正厅',6,3,1,4),
-   area('主卧',0,3,2,2),area('书房',0,5,2,2),area('餐厨',7,3,2,2),area('卫浴',7,5,2,2)],
-  doors:[['正厅','主卧'],['正厅','书房'],['正厅','餐厨'],['正厅','卫浴']]
- }]},
+ {id:'jiangnan-courtyard',rank:4,source:'原创游戏图纸',name:'听雨 · 新中式庭院',levels:[
+  {style:['limestone','limestone','#535957',26],roof:'gable',frame:'plain',height:4.2,entry:'h:5,0',stair:{x:1,z:0,dir:0},
+   rooms:[area('正厅',0,0,11,3),area('正厅',2,3,1,5),area('正厅',8,3,1,5),
+    area('客卧',0,3,2,3),area('公共卫浴',0,6,2,2),area('餐厨',9,3,2,3),area('书房',9,6,2,2)],
+   doors:[['正厅','客卧'],['正厅','公共卫浴'],['正厅','餐厨'],['正厅','书房']],
+   glazing:['h:3,3','h:4,3','h:6,3','h:7,3','v:3,4','v:3,6','v:8,4','v:8,6'],
+   glassDoors:['h:5,3','v:3,5','v:8,5']},
+  {style:['limestone','limestone','#535957',26],roof:'gable',frame:'plain',height:4.2,
+   rooms:[area('观景连廊',1,0,10,1),area('观景连廊',2,1,1,5),area('观景连廊',8,1,1,5),
+    area('观景连廊',3,1,5,2),area('主卧',0,1,2,3),area('衣帽间',0,4,2,2),
+    area('次卧',9,1,2,3),area('卫浴',9,4,2,2)],
+   voids:[[4,1],[5,1],[6,1]],
+   doors:[['观景连廊','主卧'],['观景连廊','衣帽间'],['观景连廊','次卧'],['观景连廊','卫浴']],
+   glazing:['v:3,4','v:3,5','v:8,4','v:8,5']}
+ ]},
  {id:'modern-canopy-villa',rank:5,source:'原创游戏图纸',name:'绿境 · 双层现代别墅',metric:{x:{0:2,1:2,2:2,3:2,4:2,5:2,6:2,7:2},z:{0:2,1:2,2:2,3:2,4:2,5:2,6:2}},levels:[
   {style:['limestone','limestone','#e5dfd1',10],roof:'flat',height:3.8,entry:'h:4,7',stair:{x:1,z:0,dir:0},rooms:[
    area('开放客餐厨',0,0,6,5),area('开放客餐厨',2,5,4,2),area('客房',6,0,2,3),area('卫浴',6,3,2,2)
@@ -121,14 +130,15 @@ function makeLevel(spec,index,id,opened){
  }
  for(const edge of spec.slats??[])level.walls[edge]={...wall(),frame:'slatted',material:'walnut'};
  if(id==='jiangnan-courtyard'){
-  // Open court is genuine walkable decking, not a roof or a void.
-  for(let z=3;z<=6;z++)for(let x=3;x<=5;x++){const k=cellKey(x,z);level.cells[k]='fieldstone';level.decks[k]='terrace';}
-  for(const edge of ['h:4,3','h:4,7'])level.walls[edge]={type:'door',mode:'slide',material:'walnut',width:1.35,openingHeight:2.5};
-  for(const edge of ['h:3,3','h:5,3','v:3,4','v:3,6','v:6,4','v:6,6'])level.walls[edge]={type:'window',frame:'lattice',material:'limestone',width:1.25,openingHeight:1.35};
-  // The courtyard entrance has solid flanking garden walls for future couplets.
-  for(const edge of ['h:3,7','h:5,7'])level.walls[edge]={type:'wall',material:'limestone',frame:''};
-  for(const [edge,w] of Object.entries(level.walls))if(w?.type==='door')Object.assign(w,{material:'walnut',mode:'slide',width:w.width??1.30,openingHeight:w.openingHeight??2.45});
-  for(const [k,name] of roomByCell)if(name!=='卫浴')level.cells[k]='walnut';
+  if(index===0){
+   for(let z=3;z<=7;z++)for(let x=3;x<=7;x++){const k=cellKey(x,z);level.cells[k]='fieldstone';level.decks[k]='terrace';}
+   level.walls['h:5,8']={type:'door',mode:'slide',material:'walnut',width:1.35,openingHeight:2.65};
+   for(const x of [3,4,6,7])level.walls['h:'+x+',8']={type:'wall',material:'limestone',frame:''};
+   // Remove the rear service entrance from the visual axis only after the front
+   // gate is connected; retain it as a second accessible exit in this phase.
+  }
+  for(const w of Object.values(level.walls))if(w?.type==='door')Object.assign(w,{material:'walnut',mode:'slide',width:w.width??1.35,openingHeight:w.openingHeight??2.65});
+  for(const [k,name] of roomByCell)level.cells[k]=/卫浴/.test(name)?'fieldstone':'walnut';
  }
  if(spec.stair)level.stairs=[spec.stair];
  if(spec.terrace){
