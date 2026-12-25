@@ -42,3 +42,5 @@ test('conversation saturation and cognition retain emotional autonomy without in
  assert.ok(core.includes('同一约定的反复确认不构成新经历'));
  assert.ok(core.includes('不得仅因同一事项反复得到短确认而重复增加期待'));
 });
+
+test('sticker subject is the sender and image text is pragmatic rather than a literal proposition',()=>{const p=render({id:'a',name:'甲'},{});for(const term of ['发送者借用的表情与情绪载体','默认不是独立存在的对话参与者','不必判定字面命题的真假','不能反向断定发送者没有相应意愿']){assert.ok(p.includes(term),term);assert.ok(h.includes(term),term)}assert.ok(h.includes('图中形象是发送者的情绪载体，不是独立参与者'));assert.ok(p.includes('首次线上消息、空聊天记录、重置、重新打开会话不等于刚认识或刚加好友'))});
