@@ -41,7 +41,7 @@ import {createWorld} from './world.mjs?v=16';
 import {qualityProfiles} from './state.mjs?v=36';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=63';
+import {createSiteBuildings} from './build-geometry.mjs?v=64';
 import {coveredPlants} from './build-site.mjs?v=13';
 import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=36';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=21';
@@ -340,7 +340,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     if(viewMode==='first'&&options.playerControl)character.group.visible=false;else if(viewMode==='third'&&walk.arm()<.28)character.group.visible=false;return moved});
    const outdoorMotion=measure('outdoorActivity',()=>outdoor.animateActivity(allActors(),dt));
    const furnitureMoved=measure("furniture",()=>furnishing.tick(reduced?1:dt,position,time.value,new Set(allActors().map(([,actor])=>actor.snapshot().activity).filter(a=>a?.phase==='active'&&a.spot?.bed).map(a=>a.id)),outdoor.lightCandidates(daylight,position),interior));
-   if(builtMoved)renderer.shadowMap.needsUpdate=true;
+   if(builtMoved||viewChanged)renderer.shadowMap.needsUpdate=true;
    active=Boolean(outdoorMotion||moved||effectsMoved||builtMoved||furnishing.activeMotion()||characterMoved||fixedPhoto()&&!rehearsal&&!photo?.freeze);
    if(dirty||outdoorMotion||characterMoved||moved||growing||animalMoved||viewChanged||effectsMoved||builtMoved||furnitureMoved||!reduced){
     if(!lastPlants||position.firstPerson!==lastPlants.firstPerson||position.thirdPerson!==lastPlants.thirdPerson||
