@@ -44,3 +44,5 @@ test('conversation saturation and cognition retain emotional autonomy without in
 });
 
 test('sticker subject is the sender and image text is pragmatic rather than a literal proposition',()=>{const p=render({id:'a',name:'甲'},{});for(const term of ['发送者借用的表情与情绪载体','默认不是独立存在的对话参与者','不必判定字面命题的真假','不能反向断定发送者没有相应意愿']){assert.ok(p.includes(term),term);assert.ok(h.includes(term),term)}assert.ok(h.includes('图中形象是发送者的情绪载体，不是独立参与者'));assert.ok(p.includes('首次线上消息、空聊天记录、重置、重新打开会话不等于刚认识或刚加好友'))});
+
+test('conversation preset and final self-check prohibit interview filler and loss of agency',()=>{const p=render({id:'a',name:'甲'},{}),core=fs.readFileSync(new URL('./cognitive-core.mjs',import.meta.url),'utf8');for(const term of ['禁止采访式交流','禁止无实质内容的回应','禁止主体性退让','禁止把普通日常话题自动转成健康、作息、照料或建议','不规定分享频率或提问数量']){assert.ok(p.includes(term),term);assert.ok(core.includes(term),term)}});
