@@ -4026,7 +4026,7 @@ function beHomesteadPage(entryPoint=null,enterScene=false,diagnosticMode=''){
   if(controller.signal.aborted)return;
   const {recoveryDecision}=await import('./homestead/home-recovery.mjs');let recoveryMode=false;try{recoveryMode=!diagnosticMode&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)&&recoveryDecision(JSON.parse(localStorage.getItem('be-home-diagnostics-v1')||'null')?.sessions,JSON.parse(localStorage.getItem('be-page-lifecycle-v1')||'[]'))}catch{}if(controller.signal.aborted)return;
   const id=trace.beginHomeTrace(document.title,diagnosticMode);if(recoveryMode)trace.markHome('recovery-mode',{enabled:true});stage.dataset.homeRecovery=recoveryMode?'1':'0';controller.signal.addEventListener('abort',()=>queueMicrotask(()=>trace.endHomeTrace(id)),{once:true});
-  trace.markHome('module-import');return diagnosticMode==='legacy-567'?import('./homestead-baseline-567/app.mjs?v=2'):import('./homestead/app.mjs?v=173');
+  trace.markHome('module-import');return diagnosticMode==='legacy-567'?import('./homestead-baseline-567/app.mjs?v=2'):import('./homestead/app.mjs?v=174');
  }).then(module=>{if(!module)return;const {startHomestead}=module;
   if(controller.signal.aborted)return;
   const originalIdentity=beHomesteadIdentity(owner);
