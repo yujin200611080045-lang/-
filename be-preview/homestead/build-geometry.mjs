@@ -176,7 +176,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }else if(isDoor&&level.walls[edge]?.material==='walnut'){
    const chinese=level.id.startsWith('jiangnan-courtyard-floor-');
    piece(span/2,openingHeight/2,0,span,openingHeight,.055,chinese?'#593e30':'#9b8069');
-   if(chinese){for(const z of [-.033,.033]){for(const y of [openingHeight*.22,openingHeight*.76])piece(span/2,y,z,span-.14,.055,.018,'#795643');piece(span*.5,openingHeight*.5,z,.042,openingHeight-.16,.018,'#795643');}}
+   if(chinese){for(const z of [-.033,.033]){for(const y of [openingHeight*.24,openingHeight*.76])piece(span/2,y,z,span-.14,.045,.018,'#795643');piece(span*.5,openingHeight*.5,z,.045,openingHeight*.52,.018,'#795643');}}
    for(const x of [.025,span-.025])piece(x,openingHeight/2,0,.05,openingHeight,.065,'#514943');
    for(const y of [.025,openingHeight-.025])piece(span/2,y,0,span,.05,.065,'#514943');
    for(const z of [-.045,.045])piece(span-.15,openingHeight*.48,z,.028,.32,.04,'#514943');
@@ -203,8 +203,11 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    piece(span/2,openingHeight/2,0,.041,openingHeight,.07);
    piece(span/2,openingHeight/2,0,span,.045,.068);
    if(level.id.startsWith('jiangnan-courtyard-floor-')&&frame==='lattice'){
-    for(const x of [span*.25,span*.75])piece(x,openingHeight/2,0,.028,openingHeight-.07,.058,'#654635');
-    for(const y of [openingHeight*.25,openingHeight*.75])piece(span/2,y,0,span-.06,.028,.058,'#654635');
+    // Interlocking rectangular lattice: four short bars, same mesh budget.
+    for(const sign of [-1,1]){
+     piece(span*(.5+sign*.25),openingHeight*(.5+sign*.25),0,.028,openingHeight*.5-.035,.058,'#654635');
+     piece(span*(.5-sign*.25),openingHeight*(.5+sign*.25),0,span*.5-.029,.028,.058,'#654635');
+    }
    }
    }
    if(!ghost&&!panoramic){
