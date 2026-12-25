@@ -1,4 +1,4 @@
-import {villaPool} from './villa-fixed-infrastructure.mjs';
+import {villaPool,jiangnanGardenPool} from './villa-fixed-infrastructure.mjs?v=2';
 import {basementGuards,courtRailHeight,glassCourtCell} from './basement-guards.mjs?v=2';
 import {roomDaylight} from './window-daylight.mjs?v=2';
 import {markHome} from './startup-diagnostics.mjs?v=1';
@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=11';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=28';
+import {jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=29';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -280,7 +280,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   levelIndex=index;
   const {level,y,walls,holes,walks,roof,rails}=slot;
   const floorY=y;
-  const pool=index===0?villaPool(description):null;
+  const pool=index===0?(villaPool(description)??jiangnanGardenPool(description)):null;
   if(pool){const {x0,x1,z0,z1,depth}=pool,cx=(x0+x1)/2,cz=(z0+z1)/2,w=x1-x0,d=z1-z0;
    // The coping stays entirely within the existing pool collision rectangle.
    for(const z of [z0+.06,z1-.06]){
@@ -330,7 +330,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      block(1,'walnut',cx,floorY-.055,cz,w+.016,.13,d+.016,{color:'#92745c'});
      for(let i=1;i<5;i++)block(1,'walnut',cx-w/2+i*w/5,floorY+.011,cz,.014,.004,d,{color:'#67584a'});
     }else if(gardenCourt){
-     const border=x===3||x===5;
+     const border=modernJiangnan?x===5:x===3||x===5;
      block(1,'fieldstone',cx,floorY-.055,cz,w+.016,.13,d+.016,{color:border?'#818781':'#959b96'});
      // Flush rectangular paving joints: no raised edges or extra collision.
      for(const dx of [-1,1])for(const dz of [-1,1])block(1,'limestone',cx+dx*w/4,floorY+.008,cz+dz*d/4,w/2-.025,.004,d/2-.025,{color:border?'#90978f':'#a5aaa4'});
