@@ -1,6 +1,14 @@
 import {listBuildingPresets,upgradeVillaTerrace} from './build-presets.mjs?v=14';
 import {describePlan,readPlan} from './build-plan.mjs?v=5';
 import {placementReport} from './build-site.mjs?v=8';
+import {reconcileFurniture} from './furniture-state.mjs?v=33';
+export function preservesPlacedFurniture(before,after,houseId){
+ const rows=before.furniture?.items??[],next=new Map((after.furniture?.items??[]).map(row=>[row.id,row]));
+ return rows.filter(row=>row.placement?.buildingId===houseId).every(row=>{
+  const placement=next.get(row.id)?.placement;
+  return !!placement&&Object.keys(row.placement).every(key=>key==='y'?Math.abs(placement.y-row.placement.y)<.001:placement[key]===row.placement[key]);
+ });
+}
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
 export const layoutSignature=plan=>JSON.stringify(canonical(readPlan(plan).levels));
 import {legacyLayouts} from './preset-legacy.mjs?v=1';
@@ -49,7 +57,15 @@ export function upgradeOfficialPresets(state,world){
    if(wall.type==='door'&&house.doors?.[key])doors[key]=true;
    if(wall.type==='window'&&house.windows?.[key])windows[key]=true;
   }
-  buildings[i]={...house,plan,y,doors,windows};upgraded++;
+  const candidate={...house,plan,y,doors,windows};
+  // Never silently move a furnished home or return its furnishings to inventory.
+  const previous={...state,buildings:[...buildings]};
+  const proposed={...previous,buildings:buildings.map((row,j)=>j===i?candidate:row)};
+  const furnished=(state.furniture?.items??[]).some(row=>row.placement?.buildingId===house.id);
+  if(furnished&&(Math.abs(y-house.y)>.001||!preservesPlacedFurniture(previous,reconcileFurniture(proposed,previous),house.id))){
+   skipped++;continue;
+  }
+  buildings[i]=candidate;upgraded++;
  }
  const changed=upgraded>0||blueprints.some((p,i)=>p!==state.blueprints[i]);
  return {state:changed?{...state,blueprints,buildings}:state,upgraded,skipped,changed};

@@ -15,7 +15,7 @@ import {lifeContext,activityPlan} from '../role-life.mjs?v=3';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
-import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=8';
+import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=9';
 import {mountIsland} from './scene.mjs?v=143';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
@@ -523,8 +523,8 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   if(signal.aborted)return;markHome('third-person');chooseView(diagnosticMode==='no-avatar'?'overview':'third');markHome('first-frame-start');world.readyFrame();markHome('first-frame-return');canvas.style.visibility='visible';showStatus('');if(recoveryMode)announce(stage,'上次家园异常中断，本次以低负载模式运行；存档及画质设置不变。');if(entryPoint){if(world.travelPoint(entryPoint))persistPose(true);else announce(stage,'目的地附近没有安全落点，已进入上次位置。')}void party?.sync();
   if(migrationResult.migrated)announce(stage,'新版原创岛已启用；旧岛完整备份可在设置 → 岛屿与存档恢复');
   markHome('preset-check');const migration=upgradeOfficialPresets(island,world.world);markHome('preset-check-done',{changed:!!migration.changed});
-  if(migration.changed&&island.map!==legacyMap)void commitIsland(migration.state,[],{landClear:true}).then(()=>{if(!signal.aborted)announce(stage,'已自动升级 '+migration.upgraded+' 栋旧住宅及官方图纸'+(migration.skipped?'，'+migration.skipped+' 栋因选址冲突暂保留原样':''))}).catch(error=>{if(!signal.aborted)announce(stage,'住宅升级失败：'+error.message)});
-  else if(migration.skipped&&island.map!==legacyMap)announce(stage,migration.skipped+' 栋旧住宅因选址冲突暂保留原样');
+  if(migration.changed&&island.map!==legacyMap)void commitIsland(migration.state,[],{landClear:true}).then(()=>{if(!signal.aborted)announce(stage,'已自动升级 '+migration.upgraded+' 栋旧住宅及官方图纸'+(migration.skipped?'，'+migration.skipped+' 栋为保护原有选址或家具布置暂保留原样':''))}).catch(error=>{if(!signal.aborted)announce(stage,'住宅升级失败：'+error.message)});
+  else if(migration.skipped&&island.map!==legacyMap)announce(stage,migration.skipped+' 栋旧住宅为保护原有选址或家具布置暂保留原样');
  }catch(error){
   markHome('app-error');world?.dispose();showStatus(error.message);
   throw error;
