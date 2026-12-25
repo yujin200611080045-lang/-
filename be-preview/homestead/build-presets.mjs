@@ -155,7 +155,10 @@ function makeLevel(spec,index,id,opened){
    const [x,z]=cellPoint(k);
    level.zones[k]={...level.roof,pitch:index===1&&x>=4&&x<=10?30:22,color:'#535957'};
   }
-  for(const w of Object.values(level.walls))if(w?.type==='door'&&w.frame!=='panoramic')Object.assign(w,{material:'walnut',mode:'slide',width:1.55,openingHeight:2.65});
+  for(const w of Object.values(level.walls)){
+   if(w.frame==='panoramic')Object.assign(w,{material:'limestone',width:1.88,openingHeight:level.height-.16});
+   else if(w.type==='door')Object.assign(w,{material:'walnut',mode:'slide',width:1.55,openingHeight:2.65});
+  }
  }
  if(id==='jiangnan-courtyard'){
   if(index===0){

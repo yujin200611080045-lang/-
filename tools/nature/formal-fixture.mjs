@@ -11,7 +11,7 @@ export function formalFixture(presetId){
  let state=prepareIslandHome(null,'low').home.island,world=createWorld(state);
  const clear=(x,z,r)=>{for(const o of world.objects.values())if(Math.hypot(o.x-x,o.z-z)<r)state.objects[o.id]={removed:true};world.setEdits(state.objects)};
  const plan=newPlan(),l=plan.levels[0];l.cells={};for(let x=0;x<3;x++)for(let z=0;z<3;z++)l.cells[cellKey(x,z)]='';l.walls={'h:1,3':{type:'door'}};
- const dry=(listBuildingPresets().find(p=>p.id===presetId)??listBuildingPresets()[0]).plan;
+ const dry=(listBuildingPresets().find(p=>p.id===presetId)??listBuildingPresets().find(p=>p.id==='jiangnan-courtyard')).plan;
  state.inventory=Object.fromEntries([...new Set([...Object.keys(constructionCost(plan)),...Object.keys(constructionCost(dry)),'plank','branch','stone'])].map(k=>[k,9999]));
  clear(18,18,20);state=planConstruction(state,world,plan,{x:16,z:15.6,angle:0,foundation:'stilts'},{id:'lake-house',clearPlants:true}).state;
  clear(43,27,18);state=planConstruction(state,world,dry,{x:38,z:21,angle:0,foundation:'solid'},{id:'dense-house',clearPlants:true}).state;

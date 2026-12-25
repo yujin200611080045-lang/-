@@ -262,6 +262,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  }
  const courtGuards=basementGuards(description);
  const modernVilla=description.levels.some(s=>s.level.id.startsWith('modern-canopy-villa-floor-'));
+ const grandCourt=description.levels[0]?.level.id==='jiangnan-grand-court-floor-0';
  const jiangnan=description.levels.some(s=>s.level.id.startsWith('jiangnan-courtyard-floor-'));
  const modernJiangnan=jiangnan&&description.levels.length===2;
  function modernGuard(edge,y){
@@ -432,15 +433,15 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const remainder=(wallLength-span)/2;
     for(const side of [-1,1]){
      across(2,mat,edge,y+wallHeight/2,remainder+.014,wallHeight,width,side*(span/2+remainder/2));
-     if(modernVilla)across(3,'metal',edge,y+(openingHigh+openingLow)/2,.04,openingHigh-openingLow+.025,.146,side*(span/2-.020),'#514943');
+     if(modernVilla||grandCourt&&style==='panoramic')across(3,'metal',edge,y+(openingHigh+openingLow)/2,.04,openingHigh-openingLow+.025,.146,side*(span/2-.020),'#514943');
      else across(3,'pine',edge,y+(openingHigh+openingLow)/2,style==='trim'?.11:.077,openingHigh-openingLow+.04,.182,side*(span/2-.038),trim);
     }
     if(openingLow>0)across(2,mat,edge,y+openingLow/2,span+.014,openingLow,width);
     // Continuous narrow sill for modern glazing, inside the existing wall envelope.
-    if(modernVilla&&!door&&style==='panoramic')across(3,'metal',edge,y+openingLow+.012,span+.04,.024,.132,0,'#514943');
+    if((modernVilla||grandCourt)&&!door&&style==='panoramic')across(3,'metal',edge,y+openingLow+.012,span+.04,.024,.132,0,'#514943');
     const crown=wallHeight-openingHigh;
     across(2,mat,edge,y+openingHigh+crown/2,span+.014,crown,width);
-    if(modernVilla)across(3,'metal',edge,y+openingHigh-.018,span+.04,.038,.146,0,'#514943');
+    if(modernVilla||grandCourt&&style==='panoramic')across(3,'metal',edge,y+openingHigh-.018,span+.04,.038,.146,0,'#514943');
     else across(3,'pine',edge,y+openingHigh-.025,span+.09,style==='trim'?.115:.078,.194,0,trim);
     if(door&&index===(description.grade??0)){
      const outward=doorOutward(level,edge);
@@ -578,7 +579,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
    // Small eaves stay on the exterior edges; neighboring roof zones meet at their base edges.
    const exterior=(side)=>side.every(key=>!Object.hasOwn(level.cells,key));
-   const eave=(side,normal)=>exterior(side)?(modernJiangnan?.56:jiangnan?.36:modernVilla&&index>=(description.grade??0)?.64:normal):jiangnan&&side.every(k=>level.decks[k])?(modernJiangnan?.48:.30):0;
+   const eave=(side,normal)=>exterior(side)?(grandCourt?.78:modernJiangnan?.56:jiangnan?.36:modernVilla&&index>=(description.grade??0)?.64:normal):jiangnan&&side.every(k=>level.decks[k])?(modernJiangnan?.48:.30):0;
    const west=eave(Array.from({length:d},(_,i)=>cellKey(x-1,z+i)),.19);
    const east=eave(Array.from({length:d},(_,i)=>cellKey(x+w,z+i)),.19);
    const north=eave(Array.from({length:w},(_,i)=>cellKey(x+i,z-1)),.20);
@@ -615,8 +616,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const run=spec.type==='gable'?short/2:short,rise=run*Math.tan(slope);
    function pane(a,b,yA,yB){
     const u=(a+b)/2,dy=yB-yA,angle=Math.atan2(dy,b-a),span=Math.hypot(b-a,dy);
-    roofBlock(u,alongCenter,top+(yA+yB)/2,span,modernJiangnan?.16:.107,alongLength,{color:spec.color,rz:angle});
-    if(modernJiangnan){
+    roofBlock(u,alongCenter,top+(yA+yB)/2,span,grandCourt?.13:modernJiangnan?.16:.107,alongLength,{color:spec.color,rz:angle});
+    if(modernJiangnan||grandCourt){
      const count=Math.max(1,Math.ceil(alongLength/.32));
      for(let i=0;i<count;i++)roofBlock(u,alongCenter-alongLength/2+(i+.5)*alongLength/count,top+(yA+yB)/2+.078,span,.035,.045,{color:'#434947',rz:angle});
     }
