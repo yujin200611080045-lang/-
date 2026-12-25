@@ -95,6 +95,24 @@ export function createBuildAssets(){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.computeVertexNormals();return g;
  }
  const hipRoof=roofShape('hip'),mansardRoof=roofShape('mansard');
+ // Shared low-poly curved hip: four slope bands, with the corner tips raised.
+ // The central ridge stays at the same datum as the ordinary hip roof.
+ const jiangnanRoof=(()=>{
+  const pos=[],uv=[];
+  const tri=(a,b,c)=>{for(const p of [a,b,c]){pos.push(...p);uv.push(p[0]+.5,p[2]+.5)}};
+  const quad=(a,b,c,d)=>{tri(a,b,c);tri(a,c,d)};
+  const bands=[0,.18,.42,.70,1];
+  const rings=bands.map(t=>{
+   const x=.5-.499*t,z=.5-.28*t,y=t*t*.42+t*.58;
+   const cornerLift=.075*(1-t)**3;
+   return [[-x,y+cornerLift,-z],[0,y,-z],[x,y+cornerLift,-z],[x,y,0],[x,y+cornerLift,z],[0,y,z],[-x,y+cornerLift,z],[-x,y,0]];
+  });
+  for(let j=1;j<rings.length;j++)for(let i=0;i<8;i++)quad(rings[j-1][i],rings[j-1][(i+1)%8],rings[j][(i+1)%8],rings[j][i]);
+  const ridge=rings.at(-1);for(let i=0;i<8;i++)tri([0,1,0],ridge[i],ridge[(i+1)%8]);
+  // Thin closed eave underside, matching the elevated corner contour.
+  const base=rings[0];for(let i=0;i<8;i++){const a=base[i],b=base[(i+1)%8];quad(a,b,[b[0],-.035,b[2]],[a[0],-.035,a[2]]);tri([0,-.035,0],[a[0],-.035,a[2]],[b[0],-.035,b[2]])}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;
+ })();
  const gothic=gothicParts.map(part=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(part.position,3));g.setIndex(part.index);g.computeVertexNormals();return {geometry:g,glass:/Glass/i.test(part.name)}});
  const clearGlass=new THREE.MeshBasicMaterial({color:'#dcece7',transparent:true,opacity:.075,depthWrite:false,side:THREE.FrontSide});
  const privacyGlass=new THREE.MeshStandardMaterial({color:'#d7ded7',roughness:.92,metalness:0});
@@ -112,12 +130,12 @@ export function createBuildAssets(){
   return surfaces.get(key);
  }
  function dispose(){
-  box.dispose();hipRoof.dispose();mansardRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();clearGlass.dispose();privacyGlass.dispose();
+  box.dispose();hipRoof.dispose();mansardRoof.dispose();jiangnanRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();clearGlass.dispose();privacyGlass.dispose();
   for(const item of surfaces.values())item.dispose();
   for(const item of textures.values()){item.dispose();const canvas=item.image;if(canvas){canvas.width=canvas.height=1}}
   textures.clear();surfaces.clear();
  }
- return {box,wedge,oppositeWedge,hipRoof,mansardRoof,gothic,good,bad,sashHit,clearGlass,privacyGlass,surface,dispose};
+ return {box,wedge,oppositeWedge,hipRoof,mansardRoof,jiangnanRoof,gothic,good,bad,sashHit,clearGlass,privacyGlass,surface,dispose};
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
@@ -430,16 +448,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    if(spec.type==='hip'||spec.type==='mansard'){
     const a=length+west+east,b=ed,rot=a>b,short=Math.min(a,b),long=Math.max(a,b);
     const rise=Math.max(.32,short*.5*Math.tan(slope)*(spec.type==='mansard'?1.18:1));
-    block(4,spec.material,cx+(east-west)/2,top,ez,short,rise,long,{color:spec.color,shape:spec.type==='hip'?'hipRoof':'mansardRoof',ry:rot?Math.PI/2:0});
+    block(4,spec.material,cx+(east-west)/2,top,ez,short,rise,long,{color:spec.color,shape:spec.type==='hip'?(jiangnan?'jiangnanRoof':'hipRoof'):'mansardRoof',ry:rot?Math.PI/2:0});
     for(const dz of [-1,1])block(4,'pine',cx+(east-west)/2,top-.045,ez+dz*b/2,a,.095,.10,{color:jiangnan?'#434748':trim});
     for(const dx of [-1,1])block(4,'pine',cx+(east-west)/2+dx*a/2,top-.045,ez,.10,.095,b,{color:jiangnan?'#434748':trim});
     if(jiangnan&&spec.type==='hip'){
      const mx=cx+(east-west)/2,ridge=Math.max(.16,long-short);
      block(4,spec.material,mx,top+rise+.035,ez,rot?ridge:.12,.13,rot?.12:ridge,{color:'#41494c'});
-     for(const sx of [-1,1])for(const sz of [-1,1]){
-      // Small raised corner accents stay within the eave silhouette.
-      block(4,spec.material,mx+sx*(a/2-.11),top+.055,ez+sz*(b/2-.11),.22,.10,.22,{color:'#41494c'});
-     }
+     // Corner lift is part of the shared roof mesh, not separate blocks.
     }
     continue;
    }

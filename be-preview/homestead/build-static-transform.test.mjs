@@ -14,3 +14,5 @@ test('cached building transforms retain cutaway, moving preview and animated ope
 test('ground plaza stays visible above basement in cutaway and rebuilt house receives view',()=>{assert.match(source,/const gradePaving=description\.grade===1&&levelIndex===0&&view\.floor>=1/);assert.match(source,/const roofVisible=stage!==4\|\|gradePaving/);assert.match(source,/state===lastView&&house===lastCutawayHouse/);});
 
 test('Jiangnan facade keeps dedicated courtyard eaves and lattice details',()=>{assert.match(source,/jiangnan&&side\.every\(k=>level\.decks\[k\]\)/);assert.match(source,/jiangnan&&spec\.type==='hip'/);assert.match(source,/jiangnan-courtyard-floor-'\)&&frame==='lattice'/);});
+
+test('Jiangnan roof uses a shared curved mesh with explicit disposal',()=>{assert.match(source,/const jiangnanRoof=/);assert.match(source,/cornerLift=\.075\*\(1-t\)\*\*3/);assert.match(source,/jiangnanRoof\.dispose\(\)/);assert.match(source,/jiangnan\?'jiangnanRoof':'hipRoof'/);});
