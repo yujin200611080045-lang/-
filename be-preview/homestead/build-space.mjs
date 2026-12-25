@@ -1,4 +1,4 @@
-import {poolBlocks} from './villa-fixed-infrastructure.mjs';
+import {poolBlocks} from './villa-fixed-infrastructure.mjs?v=2';
 import {basementGuards,courtRailHeight,glassCourtCell} from './basement-guards.mjs?v=2';
 import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab,openingDimensions} from './build-plan.mjs?v=8';
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
