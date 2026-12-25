@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=11';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=27';
+import {jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=28';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -326,7 +326,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     // Jiangnan court paving stays at the existing slab height.
     const gardenCourt=jiangnan&&index===0&&level.decks[key]==='terrace'&&material==='fieldstone';
     const gardenWalk=jiangnan&&index===0&&material==='walnut'&&(modernJiangnan?[2,8]:[2,6]).includes(x)&&z>=3&&z<=6;
-    if(gardenCourt){
+    if(gardenCourt&&modernJiangnan&&[3,4].includes(x)&&[6,7].includes(z)){
+     block(1,'walnut',cx,floorY-.055,cz,w+.016,.13,d+.016,{color:'#92745c'});
+     for(let i=1;i<5;i++)block(1,'walnut',cx-w/2+i*w/5,floorY+.011,cz,.014,.004,d,{color:'#67584a'});
+    }else if(gardenCourt){
      const border=x===3||x===5;
      block(1,'fieldstone',cx,floorY-.055,cz,w+.016,.13,d+.016,{color:border?'#818781':'#959b96'});
      // Flush rectangular paving joints: no raised edges or extra collision.
@@ -488,6 +491,20 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      across(4,'limestone',edge,base+.09,w,.18,.15,shift,'#e5dfd1');
      across(4,'pine',edge,base+.19,w+.045,.045,.21,shift,'#41494c');
     }
+   }
+  }
+  if(modernJiangnan&&index===0){
+   const p=jiangnanTeaPavilion(description);
+   if(p){
+    const cx=(p.x0+p.x1)/2,cz=(p.z0+p.z1)/2,w=p.x1-p.x0,d=p.z1-p.z0;
+    for(const [px,pz] of p.posts){
+     block(3,'walnut',px,y+p.height/2,pz,.14,p.height,.14,{color:'#4e4035'});
+     block(3,'limestone',px,y+.06,pz,.19,.12,.19,{color:'#9da39e'});
+    }
+    for(const z of [p.z0+.12,p.z1-.12])block(3,'walnut',cx,y+p.height-.12,z,w,.22,.16,{color:'#514338'});
+    for(const x of [p.x0+.12,p.x1-.12])block(3,'walnut',x,y+p.height-.12,cz,.16,.22,d,{color:'#514338'});
+    block(4,'walnut',cx,y+p.height+.025,cz,w+.30,.09,d+.30,{color:'#78634f'});
+    block(4,'limestone',cx,y+p.height+.12,cz,w+.44,.12,d+.44,{color:'#414745'});
    }
   }
   if(modernJiangnan&&index===0&&level.walls['h:5,8']?.type==='door'){

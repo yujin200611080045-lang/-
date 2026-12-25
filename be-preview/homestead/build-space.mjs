@@ -158,6 +158,13 @@ export function doorHinge(edge,height,wall={},metric){
 }
 // The inner garden portal is an open arch; the outer wooden gate remains operable.
 export const modernGardenWallHeight=(slot,edge,wall)=>slot.level.id==='jiangnan-courtyard-floor-0'&&slot.level.height===4.2&&/^h:[3467],8$/.test(edge)&&wall?.type==='wall'?1.55:slot.level.height;
+export function jiangnanTeaPavilion(description){
+ const level=description.levels[0]?.level;
+ if(level?.id!=='jiangnan-courtyard-floor-0'||level.height!==4.2||description.levels.length!==2)return null;
+ if(!['3,6','4,6','3,7','4,7'].every(k=>level.decks[k]==='terrace'))return null;
+ const [x0,z0]=pointAt(description.metric,3.10,6.10),[x1,z1]=pointAt(description.metric,4.90,7.90);
+ return {x0,z0,x1,z1,height:2.8,posts:[[x0+.12,z0+.12],[x1-.12,z0+.12],[x0+.12,z1-.12],[x1-.12,z1-.12]]};
+}
 export const modernMoonPortal=(level,edge,wall)=>level.id==='jiangnan-courtyard-floor-0'&&level.height===4.2&&edge==='h:7,8'&&wall?.type==='door';
 export const moonPortalHalfWidth=(height)=>Math.sqrt(Math.max(0,.72**2-(height-1.12)**2));
 export const jiangnanPortal=(level,edge,wall)=>level.id.startsWith('jiangnan-courtyard-floor-')&&edge==='h:4,3'&&wall?.type==='door'&&wall.width===1.35&&wall.openingHeight===2.5;
@@ -261,6 +268,8 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
  if(!nearStructure(description,x,z,2+radius))return false;
  if(poolBlocks(description,pose,px,pz,feet,head,radius))return true;
  const y=feet-pose.y,top=head-pose.y;
+ const pavilion=jiangnanTeaPavilion(description);
+ if(pavilion&&top>0&&y<pavilion.height&&pavilion.posts.some(([cx,cz])=>Math.abs(x-cx)<.07+radius&&Math.abs(z-cz)<.07+radius))return true;
  const metric=description.metric,a=Math.floor(axisIndex(metric,'x',x)),b=Math.floor(axisIndex(metric,'z',z)),key=cellKey(a,b);
  if(pose.foundation==='stilts'&&y<-.13&&Object.hasOwn(description.levels[0].level.cells,key)){
   if(Math.abs(x-axisAt(metric,'x',a+.5))<.16+radius&&Math.abs(z-axisAt(metric,'z',b+.5))<.16+radius)return true;
