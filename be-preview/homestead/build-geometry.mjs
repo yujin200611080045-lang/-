@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=21';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {grandCourtLandscape,grandMoonPortal,grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=35';
+import {grandCourtRoofRectangles,grandCourtLandscape,grandMoonPortal,grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=36';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -601,7 +601,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   const gradeRoof=description.grade===1&&index===0;
   const top=gradeRoof?description.levels[1].y-.08:y+wallHeight+floorSlab*.35;
-  for(const {x,z,w,d,spec} of roofRectangles(roof)){
+  for(const {x,z,w,d,spec} of (grandCourt?grandCourtRoofRectangles(slot):roofRectangles(roof))){
    const [x0,z0]=pointAt(metric,x,z),[x1,z1]=pointAt(metric,x+w,z+d),length=x1-x0,depth=z1-z0;
    const cx=x0+length/2,cz=z0+depth/2;
    if(spec.type==='terrace'){
@@ -616,7 +616,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
    // Small eaves stay on the exterior edges; neighboring roof zones meet at their base edges.
    const exterior=(side)=>side.every(key=>!Object.hasOwn(level.cells,key));
-   const eave=(side,normal)=>exterior(side)?(grandCourt?.78:modernJiangnan?.56:jiangnan?.36:modernVilla&&index>=(description.grade??0)?.64:normal):jiangnan&&side.every(k=>level.decks[k])?(modernJiangnan?.48:.30):0;
+   const eave=(side,normal)=>exterior(side)?(grandCourt?.78:modernJiangnan?.56:jiangnan?.36:modernVilla&&index>=(description.grade??0)?.64:normal):(jiangnan||grandCourt)&&side.every(k=>level.decks[k])?(grandCourt?.65:modernJiangnan?.48:.30):0;
    const west=eave(Array.from({length:d},(_,i)=>cellKey(x-1,z+i)),.19);
    const east=eave(Array.from({length:d},(_,i)=>cellKey(x+w,z+i)),.19);
    const north=eave(Array.from({length:w},(_,i)=>cellKey(x+i,z-1)),.20);
@@ -655,8 +655,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const u=(a+b)/2,dy=yB-yA,angle=Math.atan2(dy,b-a),span=Math.hypot(b-a,dy);
     roofBlock(u,alongCenter,top+(yA+yB)/2,span,grandCourt?.13:modernJiangnan?.16:.107,alongLength,{color:spec.color,rz:angle});
     if(modernJiangnan||grandCourt){
-     const count=Math.max(1,Math.ceil(alongLength/.32));
-     for(let i=0;i<count;i++)roofBlock(u,alongCenter-alongLength/2+(i+.5)*alongLength/count,top+(yA+yB)/2+.078,span,.035,.045,{color:'#434947',rz:angle});
+     const count=Math.max(1,Math.ceil(alongLength/(grandCourt?.23:.32)));
+     for(let i=0;i<count;i++)roofBlock(u,alongCenter-alongLength/2+(i+.5)*alongLength/count,top+(yA+yB)/2+.078,span,grandCourt?.045:.035,grandCourt?.065:.045,{color:'#434947',rz:angle});
     }
     for(const v of [alongStart-alongEave[0],alongStart+long+alongEave[1]])
      roofBlock(u,v,top+(yA+yB)/2-.072,span+.025,.095,.095,{mat:'pine',color:trim,rz:angle});

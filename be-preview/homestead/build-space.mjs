@@ -22,6 +22,33 @@ export function roofRectangles(entries){
  }
  return rects;
 }
+// Use a deliberate rectangle order for the grand court: main ridge first, then
+// the two wing roofs. A small stair corner receives a flush connector cap.
+export function grandCourtRoofRectangles(slot){
+ if(!slot.level.id.startsWith('jiangnan-grand-court-floor-'))return roofRectangles(slot.roof);
+ const remaining=new Map(slot.roof),out=[];
+ const upper=slot.level.id.endsWith('-1');
+ const take=(x,z,w,d,override={})=>{
+  const keys=Array.from({length:d},(_,j)=>Array.from({length:w},(_,i)=>cellKey(x+i,z+j))).flat();
+  if(!keys.every(k=>remaining.has(k)))return;
+  const spec={...remaining.get(keys[0]),...override};
+  for(const k of keys)remaining.delete(k);
+  out.push({x,z,w,d,spec});
+ };
+ // The upper footprint has a single omitted stair corner at 12,0.
+ // Cover the entire main body in one gable; the short rear recess shares
+ // that roof's slope, without adding a perpendicular ridge.
+ if(upper){
+  take(0,0,12,6);
+  take(12,1,3,5,{type:'flat',pitch:10});
+  take(13,0,2,1,{type:'flat',pitch:10});
+ }else{
+  take(0,6,4,6);
+  take(11,6,4,6);
+  take(12,0,1,1,{type:'flat',pitch:10});
+ }
+ return [...out,...roofRectangles(remaining)];
+}
 export const halfCell=cellSize/2;
 export const wallDepth=.132;
 export const doorSpan=1.28;
