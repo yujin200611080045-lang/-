@@ -1,5 +1,5 @@
 import {villaPool} from './villa-fixed-infrastructure.mjs';
-import {basementGuards,courtRailHeight} from './basement-guards.mjs';
+import {basementGuards,courtRailHeight,glassCourtCell} from './basement-guards.mjs?v=2';
 import {roomDaylight} from './window-daylight.mjs?v=2';
 import {markHome} from './startup-diagnostics.mjs?v=1';
 import {roomComponents,duskIntensity,lampSettings} from './light-budget.mjs?v=1';
@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=11';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=24';
+import {jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=25';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -114,6 +114,7 @@ export function createBuildAssets(){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;
  })();
  const gothic=gothicParts.map(part=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(part.position,3));g.setIndex(part.index);g.computeVertexNormals();return {geometry:g,glass:/Glass/i.test(part.name)}});
+ const floorGlass=new THREE.MeshBasicMaterial({color:'#b6d6d5',transparent:true,opacity:.20,depthWrite:false,side:THREE.FrontSide});
  const clearGlass=new THREE.MeshBasicMaterial({color:'#dcece7',transparent:true,opacity:.075,depthWrite:false,side:THREE.FrontSide});
  const privacyGlass=new THREE.MeshStandardMaterial({color:'#d7ded7',roughness:.92,metalness:0});
  const sashHit=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
@@ -130,12 +131,12 @@ export function createBuildAssets(){
   return surfaces.get(key);
  }
  function dispose(){
-  box.dispose();hipRoof.dispose();mansardRoof.dispose();jiangnanRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();clearGlass.dispose();privacyGlass.dispose();
+  box.dispose();hipRoof.dispose();mansardRoof.dispose();jiangnanRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();clearGlass.dispose();floorGlass.dispose();privacyGlass.dispose();
   for(const item of surfaces.values())item.dispose();
   for(const item of textures.values()){item.dispose();const canvas=item.image;if(canvas){canvas.width=canvas.height=1}}
   textures.clear();surfaces.clear();
  }
- return {box,wedge,oppositeWedge,hipRoof,mansardRoof,jiangnanRoof,gothic,good,bad,sashHit,clearGlass,privacyGlass,surface,dispose};
+ return {box,wedge,oppositeWedge,hipRoof,mansardRoof,jiangnanRoof,gothic,good,bad,sashHit,clearGlass,floorGlass,privacyGlass,surface,dispose};
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
@@ -241,7 +242,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  let levelIndex=0;
  function block(stage,material,cx,y,cz,w,h,d,{color,rz=0,ry=0,shape='box',occluding=false,side=''}={}){
   if(![cx,y,cz,w,h,d].every(Number.isFinite)||w===0||h===0||d===0)return;
-  const surface=ghost??(material==='guard-glass'?assets.clearGlass:assets.surface(material,color));
+  const surface=ghost??(material==='guard-glass'?assets.clearGlass:material==='floor-glass'?assets.floorGlass:assets.surface(material,color));
   const tag=[levelIndex,stage,shape,surface.id,occluding,side].join(':');
   if(!batches.has(tag))batches.set(tag,{levelIndex,stage,shape,surface,occluding,side,items:[]});
   dummy.position.set(cx,y,cz);dummy.rotation.set(0,ry,rz,'YXZ');dummy.scale.set(w,h,d);
@@ -290,6 +291,18 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     block(2,'limestone',x,y+depth-.025,cz,.12,.05,d-.24,{color:'#e5dfd1'});
    }
    block(2,'limestone',cx,y+depth-.14,cz,w-.24,.025,d-.24,{color:'#89b4bb'});
+  }
+  if(index===1&&description.grade===1){
+   for(const key of Object.keys(description.levels[0].level.decks)){
+    if(!glassCourtCell(description,key))continue;
+    const [a,b]=cellPoint(key),{x:cx,z:cz,w,d}=rectAt(metric,a,b);
+    // Flush, structural glass panels supported by slim metal mullions.
+    block(1,'floor-glass',cx,y-.055,cz,w-.045,.11,d-.045);
+    for(const sign of [-1,1]){
+     block(1,'metal',cx+sign*(w/2-.018),y-.06,cz,.036,.12,d,{color:'#53615e'});
+     block(1,'metal',cx,y-.06,cz+sign*(d/2-.018),w-.072,.12,.036,{color:'#53615e'});
+    }
+   }
   }
   for(const [key,material] of Object.entries(level.cells)){
    const [x,z]=cellPoint(key),{x:cx,z:cz,w,d}=rectAt(metric,x,z);
@@ -550,7 +563,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   const {stage,levelIndex,shape,surface,occluding,side,items}=batch;
   const mesh=new THREE.InstancedMesh(assets[shape],surface,items.length);
   for(let i=0;i<items.length;i++)mesh.setMatrixAt(i,items[i]);
-  mesh.castShadow=!ghost&&surface!==assets.clearGlass;mesh.receiveShadow=!ghost&&surface!==assets.clearGlass;
+  mesh.castShadow=!ghost&&surface!==assets.clearGlass&&surface!==assets.floorGlass;mesh.receiveShadow=!ghost&&surface!==assets.clearGlass&&surface!==assets.floorGlass;
   mesh.computeBoundingSphere();
   root.add(cacheLocal(mesh));sections.push({stage,levelIndex,occluding,mesh,side});meshes.push(mesh);
  }
