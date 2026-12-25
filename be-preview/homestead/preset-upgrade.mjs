@@ -1,4 +1,4 @@
-import {listBuildingPresets,upgradeVillaTerrace} from './build-presets.mjs?v=14';
+import {listBuildingPresets,listPreviewPresets,auditPresetAccess,upgradeVillaTerrace} from './build-presets.mjs?v=14';
 import {describePlan,readPlan} from './build-plan.mjs?v=5';
 import {placementReport} from './build-site.mjs?v=8';
 import {reconcileFurniture} from './furniture-state.mjs?v=33';
@@ -42,20 +42,32 @@ export function upgradeOfficialPresets(state,world){
  const latest=listBuildingPresets(),bySignature=new Map();
  for(const p of latest)for(const signature of legacyLayouts[p.id]??[])bySignature.set(signature,p);
  function replacement(plan){
-  const terrace=structuredClone(plan);if(upgradeVillaTerrace(terrace)&&!describePlan(terrace).errors.length)return terrace;
-  // Narrow migration for the original integrated villa, preserving custom room layout.
-  if(plan.basement&&plan.levels?.[0]?.id==='modern-canopy-villa-floor-b1'){
-   const next=structuredClone(plan);let changed=false;
+  // Apply compatible official changes together, retaining basement and edited rooms.
+  if(plan.basement&&plan.levels?.length===3&&plan.levels[0].id==='modern-canopy-villa-floor-b1'){
+   const next=structuredClone(plan);let changed=upgradeVillaTerrace(next);
+   const official=listPreviewPresets()[0].plan;
    const ground=next.levels[1];
    if(Array.from({length:12},(_,i)=>String(i-2)+',7').every(k=>ground.decks?.[k]==='terrace'&&ground.cells?.[k]==='limestone')){
     for(let x=-2;x<10;x++)if(x<3||x>5){delete ground.cells[x+',7'];delete ground.decks[x+',7'];}changed=true;
    }
-   for(const level of next.levels.slice(1))for(const w of Object.values(level.walls??{})){
-    if(w?.type==='window'&&!w.frame&&!w.width&&!w.openingHeight){Object.assign(w,{frame:'panoramic',width:1.55,openingHeight:level.height-.30});changed=true;}
-    if(w?.type==='door'&&!w.frame&&!w.material&&!w.width&&!w.openingHeight){Object.assign(w,{mode:'slide',material:'walnut',width:1.55,openingHeight:2.65});changed=true;}
+   for(const level of next.levels.slice(1)){
+    const reference=official.levels.find(row=>row.id===level.id);
+    for(const [edge,w] of Object.entries(level.walls??{})){
+     const target=reference?.walls?.[edge];
+     if(!target||target.type!==w?.type)continue;
+     if(w.type==='window'&&!w.frame&&!w.width&&!w.openingHeight&&target.frame==='panoramic'){
+      Object.assign(w,{frame:target.frame,width:target.width,openingHeight:target.openingHeight});changed=true;
+     }
+     if(w.type==='door'&&!w.frame&&!w.material&&!w.width&&!w.openingHeight&&target.mode==='slide'){
+      Object.assign(w,{mode:target.mode,material:target.material,frame:target.frame,width:target.width,openingHeight:target.openingHeight});changed=true;
+     }
+    }
    }
-   if(changed&&!describePlan(next).errors.length)return next;
+   const layout=describePlan(next);
+   if(changed&&!layout.errors.length&&!auditPresetAccess(layout).length)return next;
+   return null;
   }
+  const terrace=structuredClone(plan);if(upgradeVillaTerrace(terrace)&&!describePlan(terrace).errors.length)return terrace;
   const preset=bySignature.get(layoutSignature(plan));
   if(!preset||layoutSignature(plan)===layoutSignature(preset.plan))return null;
   return {...structuredClone(preset.plan),id:plan.id,name:plan.name};
@@ -90,7 +102,7 @@ export function upgradeOfficialPresets(state,world){
   const previous={...state,buildings:[...buildings]};
   const proposed={...previous,buildings:buildings.map((row,j)=>j===i?candidate:row)};
   const furnished=(state.furniture?.items??[]).some(row=>row.placement?.buildingId===house.id);
-  if(furnished&&(Math.abs(y-house.y)>.001||!preservesPlacedFurniture(previous,reconcileFurniture(proposed,previous),house.id))){
+  if(Math.abs(y-house.y)>.001||furnished&&!preservesPlacedFurniture(previous,reconcileFurniture(proposed,previous),house.id)){
    skipped++;continue;
   }
   // Preserve the first pre-upgrade snapshot; never overwrite it on subsequent launches.
