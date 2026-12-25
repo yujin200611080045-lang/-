@@ -9,7 +9,9 @@ import {createHistoryIndex} from './phone-history-index.mjs?v=2';
 import {createImageValidator} from './phone-image-cache.mjs?v=1';
 import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,replyJournalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=2';
 import {patchChatRows,createChatRowMemo,createChatImageSources} from './chat-row-patch.mjs?v=3';
-import {backupLimit,createBackup,readBackup,readArchives,restoreArchives,portableMain} from './phone-backup.mjs?v=2';
+// Backup code is only needed for explicit backup/restore operations.
+let backupModuleJob;
+function loadBackupModule(){return backupModuleJob??=import('./phone-backup.mjs?v=2').catch(error=>{backupModuleJob=undefined;throw error})}
 import {createSnapshotPacker} from './phone-save-pack.mjs?v=4';
 import * as chatRepeat from './chat-repeat-guard.mjs?v=3';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=4';
@@ -259,6 +261,7 @@ try {
    report('正在读取本机档案…');
    const parsed=JSON.parse(row.raw),primary=parsed.format==='be-pool-v1'?parsed.data:parsed;
    const secrets=[getToken(),imageService.getConfig().key,videoService.getConfig().key,...primary.presets.map(p=>p.savedKey)].filter(Boolean);
+   const {readArchives,createBackup}=await loadBackupModule();
    const archives=await readArchives(auxName);
    const raw=await createBackup({accountId:backupIdentity,main:row.raw,archives,secrets});
    if(await shareBackup(raw,'小手机-本机档案备份-'+new Date().toISOString().slice(0,10)+'.json'))
@@ -266,10 +269,12 @@ try {
   });
  }
  async function exportMainBackup(){
-  await backupOperation(async()=>{if(!row.raw)throw Error("当前还没有可导出的存档");if(await shareBackup(await createBackup({accountId:backupIdentity,main:row.raw}),"小手机-主存档备份.json"))report("已发起主存档导出（不含独立档案及凭证）")});
+  await backupOperation(async()=>{if(!row.raw)throw Error("当前还没有可导出的存档");const {createBackup}=await loadBackupModule();if(await shareBackup(await createBackup({accountId:backupIdentity,main:row.raw}),"小手机-主存档备份.json"))report("已发起主存档导出（不含独立档案及凭证）")});
  }
  async function restoreLocalBackup(file){
-  if(!file||file.size>backupLimit)throw Error('请选择不超过128MB的备份 JSON 文件');
+  if(!file)throw Error('请选择不超过128MB的备份 JSON 文件');
+  const {backupLimit,readBackup,portableMain,restoreArchives}=await loadBackupModule();
+  if(file.size>backupLimit)throw Error('请选择不超过128MB的备份 JSON 文件');
   await backupOperation(async()=>{
    const data=await readBackup(await file.text(),backupIdentity);
    if(!confirm('恢复'+(data.legacy?'旧版主存档（未记载账号归属，请确认是自己的存档）':'当前账号备份')+'？将替换本机主存档，原存档保留一份本机恢复副本；独立档案只补充缺失记录，不覆盖现有记录。'+(!localOnly?'恢复后旧账号可能同步本机修改。':'')+' 不会恢复登录凭证。'))return;
@@ -287,6 +292,7 @@ try {
     req.onsuccess=()=>resolve(req.result?.value?.raw??null);req.onerror=()=>reject(req.error);
    });
    if(!previous)throw Error('暂无被替换的本机主存档');
+   const {createBackup}=await loadBackupModule();
    if(await shareBackup(await createBackup({accountId:backupIdentity,main:previous}),'小手机-上次主存档恢复副本.json'))report('已发起恢复副本导出，可从备份文件恢复');
   });
  }
@@ -487,7 +493,7 @@ try {
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=743',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=744',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
