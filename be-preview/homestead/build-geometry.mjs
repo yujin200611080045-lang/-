@@ -379,6 +379,18 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(wall.type!=='door')across(2,'pine',edge,y+.048,wallLength+.018,.070,.154,0,trim);
    }
   }
+  // Jiangnan stepped gable parapets on the solid entry wings, never above a door.
+  if(jiangnan&&index===0){
+   for(const edge of ['h:3,7','h:5,7']){
+    if(walls.get(edge)?.type!=='wall')continue;
+    const L=edgeAt(metric,edge).length,sign=edge==='h:3,7'?-1:1;
+    for(let i=0;i<3;i++){
+     const w=L*(1-i*.24),base=y+wallHeight+i*.18,shift=sign*(L-w)/2;
+     across(4,'limestone',edge,base+.09,w,.18,.15,shift,'#e5dfd1');
+     across(4,'pine',edge,base+.19,w+.045,.045,.21,shift,'#41494c');
+    }
+   }
+  }
   if(description.grade===1&&index===1){for(const edge of new Set([...rails,...courtGuards]))modernGuard(edge,y);}
   else for(const edge of rails){if(modernVilla&&index>(description.grade??0))modernGuard(edge,y);else rail(edge,y);}
   // Lightweight cantilever canopy: entirely above the existing entrance landing.

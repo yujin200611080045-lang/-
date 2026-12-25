@@ -16,3 +16,5 @@ test('ground plaza stays visible above basement in cutaway and rebuilt house rec
 test('Jiangnan facade keeps dedicated courtyard eaves and lattice details',()=>{assert.match(source,/jiangnan&&side\.every\(k=>level\.decks\[k\]\)/);assert.match(source,/jiangnan&&spec\.type==='hip'/);assert.match(source,/jiangnan-courtyard-floor-'\)&&frame==='lattice'/);});
 
 test('Jiangnan roof uses a shared curved mesh with explicit disposal',()=>{assert.match(source,/const jiangnanRoof=/);assert.match(source,/cornerLift=\.075\*\(1-t\)\*\*3/);assert.match(source,/jiangnanRoof\.dispose\(\)/);assert.match(source,/jiangnan\?'jiangnanRoof':'hipRoof'/);});
+
+test('Jiangnan stepped entry parapets only occupy solid wing walls and share roof visibility',()=>{assert.match(source,/for\(const edge of \['h:3,7','h:5,7'\]\)/);assert.match(source,/if\(walls\.get\(edge\)\?\.type!=='wall'\)continue/);assert.match(source,/across\(4,'limestone',edge,base\+\.09/);});
