@@ -40,6 +40,22 @@ test('canopy villa stair opens directly into public living spaces and upper priv
 
 import {listPreviewPresets} from './build-presets.mjs';
 import {preservesPlacedFurniture,upgradeOfficialPresets,restoreHouseUpgrade} from './preset-upgrade.mjs';
+test('older integrated villa compact entry upgrades in place and keeps basement, stairs and inventory',()=>{
+ const p=listPreviewPresets()[0],plan=structuredClone(p.plan);
+ for(let x=-2;x<10;x++){const k=x+',7';plan.levels[1].cells[k]='limestone';plan.levels[1].decks[k]='terrace'}
+ const house={id:'legacy-villa',plan,x:2,y:10,z:4,angle:0};
+ const state={blueprints:[],buildings:[house],inventory:{stone:10},furniture:{items:[]}};
+ const result=upgradeOfficialPresets(state,{});
+ assert.equal(result.upgraded,1);
+ const updated=result.state.buildings[0];
+ assert.deepEqual(updated.plan.levels[0],plan.levels[0]);
+ assert.deepEqual(updated.plan.levels.map(l=>l.stairs),plan.levels.map(l=>l.stairs));
+ assert.equal(updated.id,house.id);assert.equal(updated.y,house.y);
+ assert.equal(Object.keys(updated.plan.levels[1].decks).length,3);
+ assert.equal(result.state.inventory,state.inventory);
+ assert.deepEqual(result.state.houseUpgradeBackups[house.id].house,house);
+ assert.equal(upgradeOfficialPresets(result.state,{}).changed,false);
+});
 test('restoring a house keeps current inventory and prevents immediate repeat migration',()=>{
  const p=listPreviewPresets()[0],house={id:'restore-home',plan:structuredClone(p.plan),x:0,y:10,z:0,angle:0};
  const backup={house:structuredClone(house),furniture:[]};
