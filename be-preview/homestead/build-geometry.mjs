@@ -127,7 +127,7 @@ export function createBuildAssets(){
    const entry=islandSurfaces[id]??islandSurfaces.pine;
    const kind=entry.kind;
    if(!textures.has(kind))textures.set(kind,createTexture(kind));
-   surfaces.set(key,new THREE.MeshStandardMaterial({color:color??entry.color,map:textures.get(kind),roughness:.96,metalness:0,side:THREE.DoubleSide}));
+   surfaces.set(key,new THREE.MeshStandardMaterial({color:color??entry.color,map:textures.get(kind),roughness:.96,metalness:0,side:THREE.FrontSide}));
   }
   return surfaces.get(key);
  }
@@ -347,12 +347,12 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const gardenWalk=jiangnan&&index===0&&material==='walnut'&&(modernJiangnan?[2,8]:[2,6]).includes(x)&&z>=3&&z<=6;
     if(gardenCourt&&(modernJiangnan&&[3,4].includes(x)&&[6,7].includes(z))){
      block(1,'walnut',cx,floorY-.055,cz,w,.13,d,{color:'#92745c'});
-     for(let i=1;i<5;i++)block(1,'walnut',cx-w/2+i*w/5,floorY+.011,cz,.014,.004,d,{color:'#67584a'});
+     for(let i=1;i<5;i++)block(1,'walnut',cx-w/2+i*w/5,floorY+.016,cz,.014,.004,d,{color:'#67584a'});
     }else if(gardenCourt){
      const border=grandCourt?x===7:modernJiangnan?x===5:x===3||x===5;
      block(1,'fieldstone',cx,floorY-.055,cz,w,.13,d,{color:border?'#818781':'#959b96'});
      // Flush rectangular paving joints: no raised edges or extra collision.
-     for(const dx of [-1,1])for(const dz of [-1,1])block(1,'limestone',cx+dx*w/4,floorY+.008,cz+dz*d/4,w/2-.025,.004,d/2-.025,{color:border?'#90978f':'#a5aaa4'});
+     for(const dx of [-1,1])for(const dz of [-1,1])block(1,'limestone',cx+dx*w/4,floorY+.013,cz+dz*d/4,w/2-.025,.004,d/2-.025,{color:border?'#90978f':'#a5aaa4'});
     }else if(gardenWalk){
      block(1,'walnut',cx,floorY-.055,cz,w,.13,d,{color:'#917965'});
     }else
