@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {acknowledgementCue,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,finalizeReplyLayout,selectiveExpressionRule,subjectiveContinuityRule,independentAttention,finalizeLiveCognitionBudget} from './cognitive-core.mjs';
+import {roleClock,roleClockInstruction,acknowledgementCue,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,finalizeReplyLayout,selectiveExpressionRule,subjectiveContinuityRule,independentAttention,finalizeLiveCognitionBudget} from './cognitive-core.mjs';
 
 const t=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString();
 const reply=(id,n,extra={})=>({id,role:'assistant',time:t(n),content:'sent '+id,innerVoice:'voice '+id,unspokenWords:'unsent '+id,...extra});
@@ -108,3 +108,5 @@ test('short confirmations are contextual cues, not agreement expansion or a forc
  assert.match(selectiveExpressionRule,/不把同一期待反复扩写为更强烈的幻想/);
  assert.match(selectiveExpressionRule,/好感不证明了解、信任、照料责任、占有欲、控制欲或承诺/);
 });
+
+test('historical persona contact date is not the present clock or a new contact event',()=>{const clock=roleClock({when:'2026-12-25T10:00:00Z',roleZone:'Europe/Paris',deviceZone:'Asia/Shanghai',history:[]});assert.equal(clock.roleLocal.date,'2026-12-25');const rule=roleClockInstruction(clock);assert.match(rule,/历史背景，不是本轮正在发生的剧情/);assert.match(rule,/若历史事件年份不明，不擅自补年份/);for(const layout of ['single-v1','layered-v1']){const out=finalizeReplyLayout([{role:'system',content:'11月8日生日当天加好友'},{role:'user',content:'你好'}],{layout,baseVariant:'N2-cn-v1'});const system=out.filter(x=>x.role==='system').map(x=>x.content).join('\n');assert.match(system,/11月8日生日当天加好友/);assert.match(system,/首次线上消息、空聊天记录、重置、重新打开会话不等于刚认识或刚加好友/);assert.match(system,/当前日期以本轮 roleLocal.date 为准/);assert.match(system,/未启用时钟时不猜当前日期/)}assert.match(selectiveExpressionRule,/不把图中形象变成第三方话题/)});
