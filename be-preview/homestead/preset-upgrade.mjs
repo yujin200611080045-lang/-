@@ -38,8 +38,11 @@ export function upgradeOfficialPresets(state,world){
  const blueprints=state.blueprints.map(p=>replacement(p)??p);
  let upgraded=0,skipped=0;
  const buildings=[...state.buildings];
+ const backups={...state.houseUpgradeBackups};
  for(let i=0;i<buildings.length;i++){
-  const house=buildings[i],plan=replacement(house.plan);
+  const house=buildings[i];
+  if(backups[house.id]?.restored)continue;
+  const plan=replacement(house.plan);
   if(!plan)continue;
   const old=describePlan(house.plan),next=describePlan(plan);
   const shape=d=>JSON.stringify(d.levels.map(s=>Object.keys(s.level.cells).sort()));
@@ -65,8 +68,10 @@ export function upgradeOfficialPresets(state,world){
   if(furnished&&(Math.abs(y-house.y)>.001||!preservesPlacedFurniture(previous,reconcileFurniture(proposed,previous),house.id))){
    skipped++;continue;
   }
+  // Preserve the first pre-upgrade snapshot; never overwrite it on subsequent launches.
+  if(!backups[house.id])backups[house.id]={house:structuredClone(house),furniture:structuredClone((state.furniture?.items??[]).filter(row=>row.placement?.buildingId===house.id))};
   buildings[i]=candidate;upgraded++;
  }
  const changed=upgraded>0||blueprints.some((p,i)=>p!==state.blueprints[i]);
- return {state:changed?{...state,blueprints,buildings}:state,upgraded,skipped,changed};
+ return {state:changed?{...state,blueprints,buildings,houseUpgradeBackups:backups}:state,upgraded,skipped,changed};
 }
