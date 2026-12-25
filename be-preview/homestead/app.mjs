@@ -5,7 +5,7 @@ import {createLiveSample} from './live-performance-sample.mjs?v=1';
 import {showIslandAtlas} from './island-atlas.mjs?v=3';
 import {poseChanged} from './power-policy.mjs?v=1';
 import {actionLabel} from './pair-catalog.mjs?v=5';
-import {installHomeHUD} from './home-hud.mjs?v=19';
+import {installHomeHUD} from './home-hud.mjs?v=20';
 import {replayAnimalPositions,writeAnimalPositions} from './animal-position-journal.mjs?v=1';
 import {attachIslandOrientation,localPoint,requestIslandMotion} from './island-orientation.mjs?v=3';
 import {readActorPose} from './avatar-navigation.mjs';
@@ -36,7 +36,7 @@ import {attachBuildingInteractions} from './build-interactions.mjs?v=14';
 // The island releases parsed geometry on exit; the separate device vault is optional.
 let sessionMochiFile=null;
 
-export async function startHomestead(stage,{home,save,signal,restart=()=>location.reload(),identity=null,entryPoint=null,returnToAtlas=()=>{},diagnosticMode='',recoveryMode=false}){
+export async function startHomestead(stage,{home,save,signal,restart=()=>location.reload(),identity=null,entryPoint=null,returnToAtlas=()=>{},openInspection=null,exitInspection=returnToAtlas,diagnosticMode='',recoveryMode=false}){
  if(signal.aborted)return;
  const avatarTest=avatarDiagnostic(diagnosticMode);
  const inspecting=diagnosticMode==='house-inspection';
@@ -422,7 +422,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   markHome('mount-scene-done');
   if(identity&&!inspecting&&diagnosticMode!=='no-life'&&!avatarTest.single)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>localSelected,asset:()=>sessionMochiFile,mode:()=> 'mochi',signal,offer:(...args)=>hud?.offer(...args),
    freePhoto:()=>stage.classList.contains('bePhotoTravel'),onExpired:expireVisits,canRun:()=>!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!document.getElementById('beWardrobeOverlay')&&(!stage.classList.contains('beIslandPhotoMode')||stage.classList.contains('bePhotoTravel'))});
-  hud=installHomeHUD({stage,identity,primary:()=>primaryKey,world:()=>world,party:()=>party,roster:()=>readHousehold(island.household).members,notice:m=>announce(stage,m),closePanels:()=>{closeTerrain();harvest?.clear();furniture?.close();interactions?.close();outdoor?.close();roleActions.hidden=true},viewMode:()=>viewMode,chooseView,settings,reset,decorate,pace:runButton,openAtlas:()=>{world.stopWalking();world.setPaused(true);showIslandAtlas(stage,{state:island,world:world.world,current:currentPose(),storageKey:primaryKey,signal,initial:'detail',onExit:()=>world.setPaused(false),onSeaExit:returnToAtlas,onTravel:p=>{party?.interrupt();if(!world.travelPoint(p))return false;persistPose(true);return true},onEnter:()=>true})},photoBar,signal,
+  hud=installHomeHUD({stage,identity,primary:()=>primaryKey,world:()=>world,party:()=>party,roster:()=>readHousehold(island.household).members,notice:m=>announce(stage,m),closePanels:()=>{closeTerrain();harvest?.clear();furniture?.close();interactions?.close();outdoor?.close();roleActions.hidden=true},viewMode:()=>viewMode,chooseView,settings,reset,decorate,pace:runButton,openAtlas:()=>{world.stopWalking();world.setPaused(true);showIslandAtlas(stage,{state:island,world:world.world,current:currentPose(),storageKey:primaryKey,signal,initial:'detail',onExit:()=>world.setPaused(false),onSeaExit:returnToAtlas,onTravel:p=>{party?.interrupt();if(!world.travelPoint(p))return false;persistPose(true);return true},onEnter:()=>true})},openInspection:inspecting?null:()=>{if(!saving)openInspection?.()},photoBar,signal,
    invite:updateResidence,asset:()=>sessionMochiFile,look:()=>characterLook});
   renderHousehold();syncCharacter();showStatus('正在恢复上次的位置与人物…',true);
   // An opaque wardrobe iframe should not run a second 3D engine behind it.
@@ -571,7 +571,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
      note.textContent='当前：'+p.plan.name+' · 免材料 · 仅此房屋参与碰撞';
     }catch(e){note.textContent=e.message}
    }
-   place.onclick=()=>buildAt(true);select.onchange=()=>{if(anchor)buildAt()};close.onclick=()=>returnToAtlas();
+   place.onclick=()=>buildAt(true);select.onchange=()=>{if(anchor)buildAt()};close.onclick=()=>exitInspection();
    chooseView('overview');return;
   }
   markHome('preset-check');const migration=upgradeOfficialPresets(island,world.world);markHome('preset-check-done',{changed:!!migration.changed});
