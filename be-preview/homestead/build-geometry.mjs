@@ -266,6 +266,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  const grandCourt=description.levels[0]?.level.id==='jiangnan-grand-court-floor-0';
  const jiangnan=description.levels.some(s=>s.level.id.startsWith('jiangnan-courtyard-floor-'));
  const modernJiangnan=jiangnan&&description.levels.length===2;
+ function grandCourtGuard(edge,y){
+  const length=edgeAt(metric,edge).length;
+  across(2,'walnut',edge,y+.75,length,.09,.11,0,'#51443a',false);
+  across(2,'walnut',edge,y+.09,length,.065,.085,0,'#51443a',false);
+  const count=Math.max(3,Math.ceil(length/.25));
+  for(let i=0;i<count;i++)across(2,'walnut',edge,y+.42,.042,.66,.055,-length/2+.08+i*(length-.16)/(count-1),'#695546',false);
+ }
  function modernGuard(edge,y){
   const length=edgeAt(metric,edge).length;
   across(2,'metal',edge,y+courtRailHeight-.018,length+.012,modernVilla?.032:.05,.045,0,'#514943',false);
@@ -582,7 +589,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    for(const sign of [-1,1])block(3,'walnut',e.x+sign*(e.length/2-.035),y+1.43,e.z,.10,2.86,.18,{color:'#54443a'});
   }
   if(description.grade===1&&index===1){for(const edge of new Set([...rails,...courtGuards]))modernGuard(edge,y);}
-  else for(const edge of rails){if(modernVilla&&index>(description.grade??0))modernGuard(edge,y);else rail(edge,y);}
+  else for(const edge of rails){if(grandCourt&&index===1)grandCourtGuard(edge,y);else if(modernVilla&&index>(description.grade??0))modernGuard(edge,y);else rail(edge,y);}
   // Lightweight cantilever canopy: entirely above the existing entrance landing.
   if(modernVilla&&index===(description.grade??0)&&level.walls['h:4,7']?.type==='door'&&['3,7','4,7','5,7'].every(k=>level.decks[k]==='terrace')){
    const e=edgeAt(metric,'h:4,7');
@@ -593,6 +600,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const steps=stair.steps,{x:sx,z:sz,run}=stairAt(metric,stair);
    const rise=(wallHeight+floorSlab)/steps;
    const openVillaStair=index<(description.grade??0)||level.id.startsWith('modern-canopy-villa-floor-');
+   if(grandCourt&&!openVillaStair){
+    const total=wallHeight+floorSlab,offset=treadWidth/2-.04;
+    block(2,'walnut',sx+stair.dx*run/2+stair.dz*offset,y+total/2+rise/2+.70,sz+stair.dz*run/2-stair.dx*offset,Math.hypot(run,total),.075,.09,{color:'#51443a',ry:Math.atan2(-stair.dz,stair.dx),rz:Math.atan2(total,run)});
+   }
    if(openVillaStair){
     const total=wallHeight+floorSlab,angle=Math.atan2(total,run),heading=Math.atan2(-stair.dz,stair.dx),length=Math.hypot(run,total);
     // Instanced central steel spine and continuous slim rails; no new textures or renderer.
@@ -611,10 +622,12 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      if(n===0||n%3===0||n===steps-1)for(const sign of [-1,1])block(2,'metal',cx+stair.dz*sign*(treadWidth/2-.035),top+.42,cz-stair.dx*sign*(treadWidth/2-.035),.035,.84,.035,{color:'#514943'});
      continue;
     }
-    block(2,'pine',cx,top-.064,cz,stair.dx?run/steps+.016:treadWidth,.126,stair.dz?run/steps+.016:treadWidth);
+    block(2,grandCourt?'walnut':'pine',cx,top-.064,cz,stair.dx?run/steps+.016:treadWidth,.126,stair.dz?run/steps+.016:treadWidth,grandCourt?{color:'#92765d'}:{});
     // Thin risers and side posts keep the stair readable in the cutaway.
     block(2,'pine',cx,top-.16,cz,stair.dx?.084:treadWidth-.04,.17,stair.dz?.084:treadWidth-.04,{color:trim});
-    if(n%4===0)block(2,'pine',cx+stair.dz*(treadWidth/2-.04),top+.30,cz-stair.dx*(treadWidth/2-.04),.075,.62,.075,{color:trim});
+    if(grandCourt){
+     if(n%3===0||n===steps-1)block(2,'walnut',cx+stair.dz*(treadWidth/2-.04),top+.35,cz-stair.dx*(treadWidth/2-.04),.055,.70,.055,{color:'#51443a'});
+    }else if(n%4===0)block(2,'pine',cx+stair.dz*(treadWidth/2-.04),top+.30,cz-stair.dx*(treadWidth/2-.04),.075,.62,.075,{color:trim});
    }
   }
   const gradeRoof=description.grade===1&&index===0;
