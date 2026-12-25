@@ -2,9 +2,9 @@ import {isCanopyVilla,villaCourtyardCost,planVillaCourtyard} from './villa-court
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=4';
 import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalog.mjs?v=1';
 import {items,planConstructionMaterials} from './harvest.mjs?v=13';
-import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=20';
+import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=21';
 import {openBuildingEditor} from './build-editor.mjs?v=29';
-import {copyBuildingPreset,listBuildingPresets,listPreviewPresets} from './build-presets.mjs?v=17';
+import {copyBuildingPreset,listBuildingPresets,listPreviewPresets} from './build-presets.mjs?v=18';
 import {renderBuildingThumbnails} from './build-preview.mjs?v=21';
 import {areaText,floorArea,metricFloorArea,metricAreaText} from './build-measure.mjs?v=6';
 

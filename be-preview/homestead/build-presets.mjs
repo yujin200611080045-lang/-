@@ -1,5 +1,5 @@
 import {integratedVillaCandidate} from './villa-integrated-plan.mjs?v=2';
-import {cellKey,cellPoint,cellEdges,edgeCells,cellSize,floorStair,floorSlab,newLevel,makeId,describePlan,constructionCost} from './build-plan.mjs?v=11';
+import {cellKey,cellPoint,cellEdges,edgeCells,cellSize,floorStair,floorSlab,newLevel,makeId,describePlan,constructionCost} from './build-plan.mjs?v=21';
 
 const area=(name,x,z,w,d)=>({name,x,z,w,d});
 const cottage=['pine','pine','#916149',32];

@@ -263,7 +263,11 @@ export function describePlan(plan){
      const other=edgeCells(edge).find(k=>k!==key);
      const exposed=level.decks[key]&&!Object.hasOwn(level.cells,other);
      const atrium=holes.has(key)&&Object.hasOwn(level.cells,other)&&!holes.has(other);
-     if(exposed||atrium){const surfaceExit=grade===1&&i===grade&&level.decks[key]&&exposed&&!Object.hasOwn(below.cells,other);if(!surfaceExit)slot.rails.add(edge);}
+     if(exposed||atrium){
+      const basementExit=grade===1&&i===grade&&level.decks[key]&&exposed&&!Object.hasOwn(below.cells,other);
+      const gardenExit=i===0&&grade===0&&levels.length===2&&level.id==='jiangnan-courtyard-floor-0'&&level.height===4.2&&level.decks[key]==='terrace'&&exposed&&!atrium;
+      if(!basementExit&&!gardenExit)slot.rails.add(edge);
+     }
     }
    }
   }
