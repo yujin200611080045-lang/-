@@ -265,10 +265,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  const jiangnan=description.levels.some(s=>s.level.id.startsWith('jiangnan-courtyard-floor-'));
  function modernGuard(edge,y){
   const length=edgeAt(metric,edge).length;
-  across(2,'metal',edge,y+courtRailHeight-.025,length,.05,.055,0,'#514943',false);
-  across(2,'limestone',edge,y+.08,length,.16,.12,0,'#e5dfd1',false);
+  across(2,'metal',edge,y+courtRailHeight-.018,length+.012,modernVilla?.032:.05,.045,0,'#514943',false);
+  across(2,'limestone',edge,y+.06,length+.012,.12,.12,0,'#d9d9d4',false);
   if(modernVilla){
-   across(2,'guard-glass',edge,y+.60,length-.09,.86,.018,0,undefined,false);
+   across(2,'guard-glass',edge,y+.60,length-.025,.94,.018,0,undefined,false);
    for(const offset of [-length/2+.035,length/2-.035])across(2,'metal',edge,y+.59,.045,.98,.045,offset,'#514943',false);
   }else{
    const count=Math.max(2,Math.ceil(length/.12));
@@ -348,11 +348,23 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    block(2,material,cx,y+level.height-.09,cz,.34,.16,.34);
   }
   const wallHeight=level.height;
+  // Exterior slab fascia is visual only: never extend the walkable floor.
+  if(modernVilla&&index>=(description.grade??0)){
+   for(const key of Object.keys(level.cells)){
+    if(holes.has(key))continue;
+    for(const edge of cellEdges(...cellPoint(key))){
+     const other=edgeCells(edge).find(k=>k!==key);
+     if(Object.hasOwn(level.cells,other))continue;
+     const length=edgeAt(metric,edge).length;
+     across(1,'limestone',edge,y-.16,length+.10,.32,.23,0,'#bfc3bf',false);
+    }
+   }
+  }
   for(const [edge,wall] of walls){
    const mat=wall.material||level.wall,style=wall.frame||level.frame,wallLength=edgeAt(metric,edge).length;
    if(style==='slatted'&&wall.type==='wall'){
-    const count=Math.max(2,Math.floor(wallLength/.24));
-    for(let i=0;i<count;i++)across(3,'walnut',edge,y+wallHeight/2,.075,wallHeight,.21,(i+.5)*wallLength/count-wallLength/2,'#654b3d');
+    const count=Math.max(2,Math.floor(wallLength/(modernVilla?.18:.24)));
+    for(let i=0;i<count;i++)across(3,'walnut',edge,y+wallHeight/2,modernVilla?.09:.075,wallHeight,.21,(i+.5)*wallLength/count-wallLength/2,modernVilla?'#493e35':'#654b3d');
    }
    if(style==='timber'&&wall.type==='wall'){
     for(const i of [-1,1])across(3,'pine',edge,y+wallHeight/2,.10,wallHeight,.19,i*(wallLength/2-.12),trim);
@@ -507,7 +519,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
    // Small eaves stay on the exterior edges; neighboring roof zones meet at their base edges.
    const exterior=(side)=>side.every(key=>!Object.hasOwn(level.cells,key));
-   const eave=(side,normal)=>exterior(side)?(jiangnan?.36:normal):jiangnan&&side.every(k=>level.decks[k])?.30:0;
+   const eave=(side,normal)=>exterior(side)?(jiangnan?.36:modernVilla&&index>=(description.grade??0)?.64:normal):jiangnan&&side.every(k=>level.decks[k])?.30:0;
    const west=eave(Array.from({length:d},(_,i)=>cellKey(x-1,z+i)),.19);
    const east=eave(Array.from({length:d},(_,i)=>cellKey(x+w,z+i)),.19);
    const north=eave(Array.from({length:w},(_,i)=>cellKey(x+i,z-1)),.20);
@@ -515,8 +527,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const ez=cz+(south-north)/2,ed=depth+north+south;
    if(spec.type==='flat'){
     if(gradeRoof){block(4,spec.material,cx,top,cz,length,.16,depth,{color:spec.color});continue;}
-    block(4,spec.material,cx+(east-west)/2,top,ez,length+west+east,.16,ed,{color:spec.color});
-    block(4,modernVilla?'limestone':'pine',cx+(east-west)/2,top-.087,ez,length+west+east,modernVilla?.035:.055,ed,{color:modernVilla?'#d6cfc1':trim});
+    block(4,spec.material,cx+(east-west)/2,top+(modernVilla?.07:0),ez,length+west+east,modernVilla?.30:.16,ed,{color:modernVilla?'#c5c8c4':spec.color});
+    block(4,modernVilla?'limestone':'pine',cx+(east-west)/2,top-.087,ez,length+west+east,modernVilla?.035:.055,ed,{color:modernVilla?'#e2dfd7':trim});
     continue;
    }
    const slope=spec.pitch*Math.PI/180;
