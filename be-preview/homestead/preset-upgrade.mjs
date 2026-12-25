@@ -1,4 +1,4 @@
-import {listBuildingPresets,upgradeVillaTerrace} from './build-presets.mjs?v=13';
+import {listBuildingPresets,upgradeVillaTerrace} from './build-presets.mjs?v=14';
 import {describePlan,readPlan} from './build-plan.mjs?v=5';
 import {placementReport} from './build-site.mjs?v=8';
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
