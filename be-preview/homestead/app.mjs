@@ -1,3 +1,5 @@
+import {inspectionPresets,inspectionState} from './house-inspection.mjs?v=1';
+import {placementReport} from './build-site.mjs?v=8';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {createLiveSample} from './live-performance-sample.mjs?v=1';
 import {showIslandAtlas} from './island-atlas.mjs?v=3';
@@ -37,7 +39,8 @@ let sessionMochiFile=null;
 export async function startHomestead(stage,{home,save,signal,restart=()=>location.reload(),identity=null,entryPoint=null,returnToAtlas=()=>{},diagnosticMode='',recoveryMode=false}){
  if(signal.aborted)return;
  const avatarTest=avatarDiagnostic(diagnosticMode);
- const diagnostic=Boolean(diagnosticMode),journal=diagnostic?{getItem:key=>localStorage.getItem(key),setItem:()=>{}}:localStorage;
+ const inspecting=diagnosticMode==='house-inspection';
+ const diagnostic=Boolean(diagnosticMode),journal=diagnostic?{getItem:key=>inspecting?null:localStorage.getItem(key),setItem:()=>{}}:localStorage;
  if(!diagnostic)try{localStorage.removeItem('be-home-startup-v1')}catch{}
  markHome('app-start');
  const dialog=stage.querySelector('dialog'),form=dialog.querySelector('form');
@@ -59,6 +62,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  home=migrationResult.home;
  markHome('read-island');
  let island=readIsland(home,defaultQuality),world,party,harvest,building,interactions,outdoor,furniture,saving=false,firstPerson=false,viewMode='overview';
+ if(inspecting)island=inspectionState(island,null);
  const primaryKey=identity?.list()[0]?.key??'primary';
  const poseKey='be-home-pose-v1:'+primaryKey+':'+island.seed+':'+(island.map??'legacy');
  // Position-only exit journal: never overwrite changes made to an animal
@@ -416,7 +420,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   markHome('mount-scene',{buildings:island.buildings.length,blueprints:island.blueprints.length,furniture:island.furniture.items.length});
   world=mountIsland(stage,island,signal,showStatus,{playerControl:true,deferFirstFrame:true,diagnosticMode,recoveryMode,beforeDispose:()=>beforeSceneDispose(),onManualMove:()=>party?.interrupt()});
   markHome('mount-scene-done');
-  if(identity&&diagnosticMode!=='no-life'&&!avatarTest.single)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>localSelected,asset:()=>sessionMochiFile,mode:()=> 'mochi',signal,offer:(...args)=>hud?.offer(...args),
+  if(identity&&!inspecting&&diagnosticMode!=='no-life'&&!avatarTest.single)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>localSelected,asset:()=>sessionMochiFile,mode:()=> 'mochi',signal,offer:(...args)=>hud?.offer(...args),
    freePhoto:()=>stage.classList.contains('bePhotoTravel'),onExpired:expireVisits,canRun:()=>!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!document.getElementById('beWardrobeOverlay')&&(!stage.classList.contains('beIslandPhotoMode')||stage.classList.contains('bePhotoTravel'))});
   hud=installHomeHUD({stage,identity,primary:()=>primaryKey,world:()=>world,party:()=>party,roster:()=>readHousehold(island.household).members,notice:m=>announce(stage,m),closePanels:()=>{closeTerrain();harvest?.clear();furniture?.close();interactions?.close();outdoor?.close();roleActions.hidden=true},viewMode:()=>viewMode,chooseView,settings,reset,decorate,pace:runButton,openAtlas:()=>{world.stopWalking();world.setPaused(true);showIslandAtlas(stage,{state:island,world:world.world,current:currentPose(),storageKey:primaryKey,signal,initial:'detail',onExit:()=>world.setPaused(false),onSeaExit:returnToAtlas,onTravel:p=>{party?.interrupt();if(!world.travelPoint(p))return false;persistPose(true);return true},onEnter:()=>true})},photoBar,signal,
    invite:updateResidence,asset:()=>sessionMochiFile,look:()=>characterLook});
@@ -491,7 +495,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
     }
    }catch(e){console.warn('生活调度',e.message)}finally{lifeBusy=false}
   }
-  const lifeTimer=diagnosticMode==='no-life'||avatarTest.single?0:setInterval(tickLife,1000);signal.addEventListener('abort',()=>clearInterval(lifeTimer),{once:true});
+  const lifeTimer=inspecting||diagnosticMode==='no-life'||avatarTest.single?0:setInterval(tickLife,1000);signal.addEventListener('abort',()=>clearInterval(lifeTimer),{once:true});
   building=createBuildingApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,
    openOutdoor:(category,kind)=>outdoor.open(category,kind),openFurniture:()=>furniture.open()});
   decorate.onclick=()=>{
@@ -541,6 +545,35 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   if(localSelected){const deadline=performance.now()+8000;while(!signal.aborted&&!world.characterSnapshot().ready&&!world.characterSnapshot().error&&performance.now()<deadline)await new Promise(r=>setTimeout(r,80))}
   if(signal.aborted)return;markHome('third-person');chooseView(diagnosticMode==='no-avatar'?'overview':'third');markHome('first-frame-start');world.readyFrame();markHome('first-frame-return');canvas.style.visibility='visible';showStatus('');if(recoveryMode)announce(stage,'上次家园异常中断，本次以低负载模式运行；存档及画质设置不变。');if(entryPoint){if(world.travelPoint(entryPoint))persistPose(true);else announce(stage,'目的地附近没有安全落点，已进入上次位置。')}void party?.sync();
   if(migrationResult.migrated)announce(stage,'新版原创岛已启用；旧岛完整备份可在设置 → 岛屿与存档恢复');
+  if(inspecting){
+   const presets=inspectionPresets(),panel=document.createElement('div');panel.className='beHouseInspection';
+   const label=document.createElement('strong');label.textContent='建筑检查 · 临时存档';
+   const select=document.createElement('select');select.setAttribute('aria-label','检查房型');
+   for(const preset of presets){const option=document.createElement('option');option.value=preset.id;option.textContent=preset.plan.name;select.append(option)}
+   const place=document.createElement('button');place.type='button';place.textContent='在镜头位置试建';
+   const close=document.createElement('button');close.type='button';close.textContent='退出检查';
+   const note=document.createElement('p');note.textContent='俯视移动到宽阔干地，选择房型试建。切换房型沿用同一位置。';
+   panel.append(label,select,place,close,note);stage.append(panel);
+   let anchor=null;
+   function buildAt(replaceAnchor=false){
+    if(saving)return;
+    try{
+     const p=presets.find(row=>row.id===select.value);
+     const point=replaceAnchor||!anchor?world.cameraLocation():anchor;
+     if(!Number.isFinite(point?.x)||!Number.isFinite(point?.z))throw Error('请先选择有效的镜头位置');
+     const pose={x:point.x,z:point.z,angle:0};
+     const report=placementReport(world.world,p.layout,pose,[],undefined);
+     if(report.errors.length)throw Error(report.errors[0]+'，请换一处宽阔干地');
+     const house={...pose,y:report.y,id:'inspection-house',plan:structuredClone(p.plan),doors:{},windows:{}};
+     const next=inspectionState(island,house);
+     world.stopWalking();chooseView('overview');world.apply(next,[],{landClear:true});island=next;anchor=pose;
+     world.focusConstruction(pose.x+4,pose.z+5,30);
+     note.textContent='当前：'+p.plan.name+' · 免材料 · 仅此房屋参与碰撞';
+    }catch(e){note.textContent=e.message}
+   }
+   place.onclick=()=>buildAt(true);select.onchange=()=>{if(anchor)buildAt()};close.onclick=()=>returnToAtlas();
+   chooseView('overview');return;
+  }
   markHome('preset-check');const migration=upgradeOfficialPresets(island,world.world);markHome('preset-check-done',{changed:!!migration.changed});
   if(migration.changed&&island.map!==legacyMap)void commitIsland(migration.state,[],{landClear:true}).then(()=>{if(!signal.aborted)announce(stage,'已自动升级 '+migration.upgraded+' 栋旧住宅及官方图纸'+(migration.skipped?'，'+migration.skipped+' 栋为保护原有选址或家具布置暂保留原样':''))}).catch(error=>{if(!signal.aborted)announce(stage,'住宅升级失败：'+error.message)});
   else if(migration.skipped&&island.map!==legacyMap)announce(stage,migration.skipped+' 栋旧住宅为保护原有选址或家具布置暂保留原样');
