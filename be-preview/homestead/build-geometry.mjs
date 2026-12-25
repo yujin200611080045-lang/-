@@ -523,6 +523,18 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
   }
   if(grandCourt&&index===0){
+   // Court-facing timber beam bands sit entirely above existing openings.
+   // Follow only the three sides of the U-shaped indoor wings, not the pool.
+   const courtEdges=[...Array.from({length:7},(_,i)=>'h:'+(4+i)+',6'),...Array.from({length:6},(_,i)=>'v:4,'+(6+i)),...Array.from({length:6},(_,i)=>'v:11,'+(6+i))];
+   for(const edge of courtEdges){
+    const wall=walls.get(edge);
+    if(!wall)continue;
+    const length=edgeAt(metric,edge).length;
+    // Keep full-height glazing and door openings unobstructed.
+    const openingTop=wall.type==='wall'?0:openingDimensions(wall,wallHeight,length).top;
+    const beamHeight=Math.min(.14,Math.max(0,wallHeight-openingTop-.015));
+    if(beamHeight>.025)across(3,'walnut',edge,y+wallHeight-beamHeight/2,length+.012,beamHeight,.22,0,'#51443a');
+   }
    const g=grandCourtLandscape(description);
    if(g){
     const {x,z,rx,rz}=g;
