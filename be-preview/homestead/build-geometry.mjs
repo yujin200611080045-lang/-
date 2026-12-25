@@ -386,8 +386,9 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   for(const [edge,wall] of walls){
    const style=wall.frame||level.frame,wallLength=edgeAt(metric,edge).length;
-   // Existing villa saves keep their layout; replace heavy walnut cladding visually.
-   const mat=modernVilla&&(style==='slatted'||wall.type==='door'&&wall.material==='walnut')?'limestone':wall.material||level.wall;
+   // Opening materials describe the movable sash, not the surrounding masonry.
+   // Keep existing plans and saves intact; intentional solid-wall finishes remain.
+   const mat=wall.type==='door'||wall.type==='window'?level.wall:modernVilla&&style==='slatted'?'limestone':wall.material||level.wall;
    if(modernMoonPortal(level,edge,wall)){
     // Flat-bottom circular portal, with the same profile used by walking collision.
     const grandMoon=grandMoonPortal(level,edge,wall),archTop=grandMoon?2.18:1.84,step=archTop/40;
