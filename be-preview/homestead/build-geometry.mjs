@@ -302,6 +302,17 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const courtPaving=modernVilla&&index===0&&description.grade===1&&level.decks[key]==='terrace';
     const exteriorPaving=modernVilla&&level.decks[key];
     const woodInterior=modernVilla&&index>=(description.grade??0)&&!exteriorPaving&&!material&&level.floor==='pine';
+    // Jiangnan court paving stays at the existing slab height.
+    const gardenCourt=jiangnan&&index===0&&level.decks[key]==='terrace'&&material==='fieldstone';
+    const gardenWalk=jiangnan&&index===0&&material==='walnut'&&[2,6].includes(x)&&z>=3&&z<=6;
+    if(gardenCourt){
+     const border=x===3||x===5;
+     block(1,'fieldstone',cx,floorY-.055,cz,w+.016,.13,d+.016,{color:border?'#818781':'#959b96'});
+     // Flush rectangular paving joints: no raised edges or extra collision.
+     for(const dx of [-1,1])for(const dz of [-1,1])block(1,'limestone',cx+dx*w/4,floorY+.008,cz+dz*d/4,w/2-.025,.004,d/2-.025,{color:border?'#90978f':'#a5aaa4'});
+    }else if(gardenWalk){
+     block(1,'walnut',cx,floorY-.055,cz,w+.016,.13,d+.016,{color:'#917965'});
+    }else
     // Same floor volume and cached surface types; no new texture or raised trim.
     block(1,courtPaving||exteriorPaving?'limestone':woodInterior?'walnut':material||level.floor,cx,floorY-.055,cz,w+.016,.13,d+.016,courtPaving?{color:'#d6cfc1'}:exteriorPaving?{color:'#e5dfd1'}:woodInterior?{color:'#a98b72'}:{});
    }
