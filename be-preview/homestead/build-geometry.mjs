@@ -127,7 +127,7 @@ export function createBuildAssets(){
    const entry=islandSurfaces[id]??islandSurfaces.pine;
    const kind=entry.kind;
    if(!textures.has(kind))textures.set(kind,createTexture(kind));
-   surfaces.set(key,new THREE.MeshStandardMaterial({color:color??entry.color,map:textures.get(kind),roughness:.96,metalness:0,side:THREE.FrontSide}));
+   surfaces.set(key,new THREE.MeshStandardMaterial({color:color??entry.color,map:textures.get(kind),roughness:.96,metalness:0,side:THREE.DoubleSide}));
   }
   return surfaces.get(key);
  }
@@ -227,7 +227,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const mesh=new THREE.InstancedMesh(assets.box,surface,matrices.length);
    for(let i=0;i<matrices.length;i++)mesh.setMatrixAt(i,matrices[i]);
    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
-   mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.opening=key;
+   mesh.castShadow=true;mesh.receiveShadow=false;mesh.userData.opening=key;
    pivot.add(mesh);meshes.push(mesh);
   }
   const state=isDoor?pose?.doors:pose?.windows,target=state?.[key]?(isDoor?doorTarget(level.walls[edge]):doorOpenAngle):0;
@@ -723,7 +723,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   const {stage,levelIndex,shape,surface,occluding,side,items}=batch;
   const mesh=new THREE.InstancedMesh(assets[shape],surface,items.length);
   for(let i=0;i<items.length;i++)mesh.setMatrixAt(i,items[i]);
-  mesh.castShadow=!ghost&&surface!==assets.clearGlass&&surface!==assets.floorGlass;mesh.receiveShadow=!ghost&&surface!==assets.clearGlass&&surface!==assets.floorGlass;
+  mesh.castShadow=!ghost&&surface!==assets.clearGlass&&surface!==assets.floorGlass;
+  // Stabilization: thin, adjacent architectural solids must not sample the coarse island shadow map.
+  // Buildings still cast shadows onto the island; opaque walls/floors use direct and ambient light.
+  mesh.receiveShadow=false;
   mesh.computeBoundingSphere();
   root.add(cacheLocal(mesh));sections.push({stage,levelIndex,occluding,mesh,side});meshes.push(mesh);
  }
