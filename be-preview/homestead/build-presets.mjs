@@ -16,7 +16,7 @@ const specifications=[
    glazing:['h:4,6','h:5,6','h:6,6','h:8,6','h:9,6','h:10,6',...Array.from({length:6},(_,i)=>'v:4,'+(6+i)),...Array.from({length:6},(_,i)=>'v:11,'+(6+i))].filter(e=>!['v:4,8','v:11,8'].includes(e)),
    glassDoors:['h:7,6','v:4,8','v:11,8']},
   {style:['limestone','limestone','#535957',28],roof:'gable',frame:'plain',height:4.2,
-   rooms:[area('上层起居厅',0,4,15,2),area('上层起居厅',12,0,1,4),area('上层起居厅',4,0,4,4),
+   rooms:[area('上层起居厅',0,4,15,2),area('上层起居厅',12,1,1,3),area('上层起居厅',4,0,4,4),
     area('主卧套间',0,0,4,2),area('衣帽间',0,2,2,2),area('主卫',2,2,2,2),
     area('次卧',8,0,4,2),area('第三卧室',8,2,4,2),area('卫浴',13,0,2,4)],
    voids:[[5,1],[6,1],[7,1],[5,2],[6,2],[7,2]],

@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=21';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=30';
+import {grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=31';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -380,6 +380,18 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     }
     across(2,'limestone',edge,y+1.94,wallLength+.016,.20,width,0,'#e9e5dc');
     across(2,'limestone',edge,y+2.065,wallLength+.04,.05,width+.09,0,'#454a49');
+    continue;
+   }
+   if(grandCourtFront(level,edge)&&wall.type==='door'){
+    const e=edgeAt(metric,edge),dims=openingDimensions(wall,3,e.length),span=dims.width,pier=(e.length-span)/2;
+    for(const sign of [-1,1]){
+     across(2,'limestone',edge,y+1.5,pier+.012,3,width,sign*(span/2+pier/2),'#eeeae1');
+     across(3,'walnut',edge,y+1.32,.09,2.64,width+.08,sign*(span/2+.04),'#51443a');
+    }
+    if(!ghost)makeOpening(edge,level,y,0,dims.top,true);
+    across(2,'walnut',edge,y+2.84,e.length+.12,.30,.24,0,'#54463a');
+    block(3,'limestone',e.x,y+3.06,e.z,e.length+.72,.13,1.16,{color:'#434947'});
+    block(3,'walnut',e.x,y+2.96,e.z,e.length+.60,.07,1.06,{color:'#6d5947'});
     continue;
    }
    const gardenHeight=modernGardenWallHeight({level},edge,wall);
