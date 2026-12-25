@@ -227,7 +227,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const mesh=new THREE.InstancedMesh(assets.box,surface,matrices.length);
    for(let i=0;i<matrices.length;i++)mesh.setMatrixAt(i,matrices[i]);
    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
-   mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.opening=key;
+   mesh.castShadow=true;mesh.receiveShadow=false;mesh.userData.opening=key;
    pivot.add(mesh);meshes.push(mesh);
   }
   const state=isDoor?pose?.doors:pose?.windows,target=state?.[key]?(isDoor?doorTarget(level.walls[edge]):doorOpenAngle):0;
@@ -347,12 +347,12 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const gardenWalk=jiangnan&&index===0&&material==='walnut'&&(modernJiangnan?[2,8]:[2,6]).includes(x)&&z>=3&&z<=6;
     if(gardenCourt&&(modernJiangnan&&[3,4].includes(x)&&[6,7].includes(z))){
      block(1,'walnut',cx,floorY-.055,cz,w,.13,d,{color:'#92745c'});
-     for(let i=1;i<5;i++)block(1,'walnut',cx-w/2+i*w/5,floorY+.011,cz,.014,.004,d,{color:'#67584a'});
+     for(let i=1;i<5;i++)block(1,'walnut',cx-w/2+i*w/5,floorY+.016,cz,.014,.004,d,{color:'#67584a'});
     }else if(gardenCourt){
      const border=grandCourt?x===7:modernJiangnan?x===5:x===3||x===5;
      block(1,'fieldstone',cx,floorY-.055,cz,w,.13,d,{color:border?'#818781':'#959b96'});
      // Flush rectangular paving joints: no raised edges or extra collision.
-     for(const dx of [-1,1])for(const dz of [-1,1])block(1,'limestone',cx+dx*w/4,floorY+.008,cz+dz*d/4,w/2-.025,.004,d/2-.025,{color:border?'#90978f':'#a5aaa4'});
+     for(const dx of [-1,1])for(const dz of [-1,1])block(1,'limestone',cx+dx*w/4,floorY+.013,cz+dz*d/4,w/2-.025,.004,d/2-.025,{color:border?'#90978f':'#a5aaa4'});
     }else if(gardenWalk){
      block(1,'walnut',cx,floorY-.055,cz,w,.13,d,{color:'#917965'});
     }else
@@ -723,7 +723,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   const {stage,levelIndex,shape,surface,occluding,side,items}=batch;
   const mesh=new THREE.InstancedMesh(assets[shape],surface,items.length);
   for(let i=0;i<items.length;i++)mesh.setMatrixAt(i,items[i]);
-  mesh.castShadow=!ghost&&surface!==assets.clearGlass&&surface!==assets.floorGlass;mesh.receiveShadow=!ghost&&surface!==assets.clearGlass&&surface!==assets.floorGlass;
+  mesh.castShadow=!ghost&&surface!==assets.clearGlass&&surface!==assets.floorGlass;
+  // Stabilization: thin, adjacent architectural solids must not sample the coarse island shadow map.
+  // Buildings still cast shadows onto the island; opaque walls/floors use direct and ambient light.
+  mesh.receiveShadow=false;
   mesh.computeBoundingSphere();
   root.add(cacheLocal(mesh));sections.push({stage,levelIndex,occluding,mesh,side});meshes.push(mesh);
  }
