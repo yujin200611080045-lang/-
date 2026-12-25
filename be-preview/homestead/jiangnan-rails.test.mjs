@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {listBuildingPresets} from './build-presets.mjs';import {describePlan} from './build-plan.mjs';
+test('ground garden has no unwanted rail on open perimeter, upper atrium retains rails',()=>{const p=listBuildingPresets().find(p=>p.id==='jiangnan-courtyard'),plan=structuredClone(p.plan);delete plan.levels[0].walls['h:3,8'];const d=describePlan(plan);assert.equal(d.levels[0].rails.has('h:3,8'),false);assert.equal(d.levels[1].rails.has('h:5,2'),true);});
