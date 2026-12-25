@@ -616,7 +616,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
    // Small eaves stay on the exterior edges; neighboring roof zones meet at their base edges.
    const exterior=(side)=>side.every(key=>!Object.hasOwn(level.cells,key));
-   const eave=(side,normal)=>exterior(side)?(grandCourt?.78:modernJiangnan?.56:jiangnan?.36:modernVilla&&index>=(description.grade??0)?.64:normal):(jiangnan||grandCourt)&&side.every(k=>level.decks[k])?(grandCourt?.65:modernJiangnan?.48:.30):0;
+   const eave=(side,normal)=>exterior(side)?(grandCourt?.78:modernJiangnan?.56:jiangnan?.36:modernVilla&&index>=(description.grade??0)?.64:normal):(jiangnan&&side.every(k=>level.decks[k])||grandCourt&&side.every(k=>level.decks[k]))?(grandCourt?.65:modernJiangnan?.48:.30):0;
    const west=eave(Array.from({length:d},(_,i)=>cellKey(x-1,z+i)),.19);
    const east=eave(Array.from({length:d},(_,i)=>cellKey(x+w,z+i)),.19);
    const north=eave(Array.from({length:w},(_,i)=>cellKey(x+i,z-1)),.20);
