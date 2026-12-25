@@ -157,6 +157,7 @@ export function doorHinge(edge,height,wall={},metric){
  return {x:x+(reverse&&horizontal?span:0),z:z+(reverse&&!horizontal?span:0),base:(horizontal?0:-Math.PI/2)+(reverse?Math.PI:0),span,height:size.top-.066};
 }
 // The inner garden portal is an open arch; the outer wooden gate remains operable.
+export const modernGardenWallHeight=(slot,edge,wall)=>slot.level.id==='jiangnan-courtyard-floor-0'&&slot.level.height===4.2&&/^h:[3467],8$/.test(edge)&&wall?.type==='wall'?1.55:slot.level.height;
 export const jiangnanPortal=(level,edge,wall)=>level.id.startsWith('jiangnan-courtyard-floor-')&&edge==='h:4,3'&&wall?.type==='door'&&wall.width===1.35&&wall.openingHeight===2.5;
 export function gardenArchHalfWidth(opening,height){
  const spring=opening.top-opening.width/2;
@@ -285,6 +286,7 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
   for(const edge of edges){
    const wall=slot.walls.get(edge);
    if(!wall)continue;
+   if(y>=base+modernGardenWallHeight(slot,edge,wall))continue;
    const {x:cx,z:cz,h:horizontal,length}=edgeAt(metric,edge);
    const dx=x-cx,dz=z-cz;
    const along=horizontal?dx:dz,across=horizontal?dz:dx;
