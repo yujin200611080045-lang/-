@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=11';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=26';
+import {modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=27';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -363,6 +363,22 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   for(const [edge,wall] of walls){
    const mat=wall.material||level.wall,style=wall.frame||level.frame,wallLength=edgeAt(metric,edge).length;
+   if(modernMoonPortal(level,edge,wall)){
+    // Flat-bottom circular portal, with the same profile used by walking collision.
+    const step=1.84/28;
+    for(let i=0;i<28;i++){
+     const lo=i*step,hi=(i+1)*step;
+     const half=Math.min(moonPortalHalfWidth(Math.max(.46,lo)),moonPortalHalfWidth(Math.max(.46,hi)));
+     const fill=Math.max(.01,wallLength/2-half);
+     for(const sign of [-1,1]){
+      across(2,'limestone',edge,y+(lo+hi)/2,fill+.008,step+.004,width,sign*(half+fill/2),'#e9e5dc');
+      if(half>.02)across(3,'limestone',edge,y+(lo+hi)/2,.055,step+.004,width+.055,sign*(half+.027),'#555b59');
+     }
+    }
+    across(2,'limestone',edge,y+1.94,wallLength+.016,.20,width,0,'#e9e5dc');
+    across(2,'limestone',edge,y+2.065,wallLength+.04,.05,width+.09,0,'#454a49');
+    continue;
+   }
    const gardenHeight=modernGardenWallHeight({level},edge,wall);
    if(gardenHeight<wallHeight){
     across(2,'limestone',edge,y+gardenHeight/2,wallLength+.016,gardenHeight,width,0,'#e9e5dc');

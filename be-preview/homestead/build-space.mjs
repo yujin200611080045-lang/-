@@ -158,6 +158,8 @@ export function doorHinge(edge,height,wall={},metric){
 }
 // The inner garden portal is an open arch; the outer wooden gate remains operable.
 export const modernGardenWallHeight=(slot,edge,wall)=>slot.level.id==='jiangnan-courtyard-floor-0'&&slot.level.height===4.2&&/^h:[3467],8$/.test(edge)&&wall?.type==='wall'?1.55:slot.level.height;
+export const modernMoonPortal=(level,edge,wall)=>level.id==='jiangnan-courtyard-floor-0'&&level.height===4.2&&edge==='h:7,8'&&wall?.type==='door';
+export const moonPortalHalfWidth=(height)=>Math.sqrt(Math.max(0,.72**2-(height-1.12)**2));
 export const jiangnanPortal=(level,edge,wall)=>level.id.startsWith('jiangnan-courtyard-floor-')&&edge==='h:4,3'&&wall?.type==='door'&&wall.width===1.35&&wall.openingHeight===2.5;
 export function gardenArchHalfWidth(opening,height){
  const spring=opening.top-opening.width/2;
@@ -292,13 +294,14 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
    const along=horizontal?dx:dz,across=horizontal?dz:dx;
    const opening=openingDimensions(wall,slot.level.height,length);
    const portal=jiangnanPortal(slot.level,edge,wall);
-   const clearHalf=portal?gardenArchHalfWidth(opening,top-base):opening.width/2;
+   const moon=modernMoonPortal(slot.level,edge,wall);
+   const clearHalf=moon?Math.min(moonPortalHalfWidth(Math.max(.46,y-base+.46)),moonPortalHalfWidth(top-base)):portal?gardenArchHalfWidth(opening,top-base):opening.width/2;
    const inOpening=wall.type==='door'&&Math.abs(along)<clearHalf-frameInset-radius&&top<=base+opening.top+.025;
    if(Math.abs(along)<length/2+radius&&Math.abs(across)<wallDepth/2+radius&&!inOpening)return true;
 
   }
   if(top>base)for(const [edge,wall] of slot.walls){
-   if(wall.type==='door'&&!jiangnanPortal(slot.level,edge,wall)&&y<base+openingDimensions(wall,slot.level.height,edgeAt(metric,edge).length).top&&blocksDoor(edge,slot.level.height,doorAngle(doorKey(slot.level,edge)),x,z,radius,wall,metric))return true;
+   if(wall.type==='door'&&!jiangnanPortal(slot.level,edge,wall)&&!modernMoonPortal(slot.level,edge,wall)&&y<base+openingDimensions(wall,slot.level.height,edgeAt(metric,edge).length).top&&blocksDoor(edge,slot.level.height,doorAngle(doorKey(slot.level,edge)),x,z,radius,wall,metric))return true;
   }
   for(const edge of edges){
    if(!slot.rails.has(edge))continue;
