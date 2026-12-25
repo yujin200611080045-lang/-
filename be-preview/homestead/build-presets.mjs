@@ -149,6 +149,10 @@ function makeLevel(spec,index,id,opened){
   if(index===0){
    for(let z=6;z<12;z++)for(let x=4;x<11;x++){const k=cellKey(x,z);level.cells[k]='fieldstone';level.decks[k]='terrace';}
    for(let x=4;x<11;x++)level.walls['h:'+x+',12']=x===7?{type:'door',mode:'slide',material:'walnut',width:1.7,openingHeight:2.65}:{type:'wall',material:'limestone',frame:''};
+   // The moon gate sits across the right-hand garden path, behind the front wall.
+   level.walls['h:10,10']={type:'door',mode:'slide',material:'limestone',width:1.86,openingHeight:2.18};
+   level.walls['v:10,10']={type:'wall',material:'limestone',frame:''};
+   level.walls['v:10,11']={type:'wall',material:'limestone',frame:''};
   }
   for(const [k,name] of roomByCell){
    level.cells[k]=/卫|厨房/.test(name)?'fieldstone':'walnut';
@@ -157,7 +161,7 @@ function makeLevel(spec,index,id,opened){
   }
   for(const w of Object.values(level.walls)){
    if(w.frame==='panoramic')Object.assign(w,{material:'limestone',width:1.88,openingHeight:level.height-.16});
-   else if(w.type==='door')Object.assign(w,{material:'walnut',mode:'slide',width:1.55,openingHeight:2.65});
+   else if(w.type==='door'&&w.material!=='limestone')Object.assign(w,{material:'walnut',mode:'slide',width:w.width??1.55,openingHeight:w.openingHeight??2.65});
   }
  }
  if(id==='jiangnan-courtyard'){
