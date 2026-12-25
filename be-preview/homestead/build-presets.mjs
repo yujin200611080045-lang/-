@@ -133,7 +133,8 @@ function makeLevel(spec,index,id,opened){
   if(index===0){
    for(let z=3;z<=7;z++)for(let x=3;x<=7;x++){const k=cellKey(x,z);level.cells[k]='fieldstone';level.decks[k]='terrace';}
    level.walls['h:5,8']={type:'door',mode:'slide',material:'walnut',width:1.35,openingHeight:2.65};
-   for(const x of [3,4,6,7])level.walls['h:'+x+',8']={type:'wall',material:'limestone',frame:''};
+   for(const x of [3,4,6])level.walls['h:'+x+',8']={type:'wall',material:'limestone',frame:''};
+   level.walls['h:7,8']={type:'door',mode:'slide',material:'limestone',width:1.44,openingHeight:1.85};
    // Remove the rear service entrance from the visual axis only after the front
    // gate is connected; retain it as a second accessible exit in this phase.
   }
