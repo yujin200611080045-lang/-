@@ -39,7 +39,16 @@ test('villa courtyard contains three independently placed tall trees',()=>{const
 test('canopy villa stair opens directly into public living spaces and upper private rooms',()=>{const p=presets.find(p=>p.id==='modern-canopy-villa'),plan=readPlan(p.plan),layout=describePlan(plan);assert.deepEqual(layout.errors,[]);assert.deepEqual(auditPresetAccess(layout),[]);const [a,b]=plan.levels;assert.ok(!Object.values(a.rooms).includes('楼梯厅'));assert.ok(!Object.values(a.rooms).includes('门厅'));assert.ok(Object.values(a.rooms).includes('开放客餐厨'));for(const name of ['家庭厅','主卧','次卧','书房','卫浴'])assert.ok(Object.values(b.rooms).includes(name),name);assert.equal(a.stairs.length,1);assert.ok(!layout.levels[0].walls.has('h:2,2'));assert.ok(!layout.levels[0].walls.has('h:4,5'));assert.deepEqual(auditPresetAccess(describePlan(readPlan(copyBuildingPreset(p)))),[])});
 
 import {listPreviewPresets} from './build-presets.mjs';
-import {preservesPlacedFurniture} from './preset-upgrade.mjs';
+import {preservesPlacedFurniture,upgradeOfficialPresets} from './preset-upgrade.mjs';
+test('automatic migration preserves an existing first-upgrade backup across no-op launches',()=>{
+ const p=listPreviewPresets()[0],house={id:'old-home',plan:structuredClone(p.plan),x:0,y:10,z:0,angle:0};
+ const backup={house:structuredClone(house),furniture:[],restored:true};
+ const state={blueprints:[],buildings:[house],furniture:{items:[]},houseUpgradeBackups:{'old-home':backup}};
+ const result=upgradeOfficialPresets(state,{});
+ assert.equal(result.changed,false);
+ assert.deepEqual(result.state.houseUpgradeBackups,state.houseUpgradeBackups);
+ assert.deepEqual(result.state.buildings,state.buildings);
+});
 test('official house upgrade rejects returned or moved furniture, including surface decorations',()=>{
  const placement={buildingId:'home',levelId:'b1',x:2,y:-3.76,z:4,angle:0};
  const parent={id:'table',placement},child={id:'vase',placement:{...placement,parentId:'table'}};

@@ -15,7 +15,7 @@ import {lifeContext,activityPlan} from '../role-life.mjs?v=3';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
-import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=9';
+import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=10';
 import {mountIsland} from './scene.mjs?v=143';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
@@ -256,6 +256,13 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  mapPanel.querySelector('[data-map-backup]').onclick=()=>{
   const payload={...home,island:world?.snapshotAnimals(island)??island},url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='家园全岛备份-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+ };
+ const houseBackupButton=document.createElement('button');houseBackupButton.type='button';houseBackupButton.textContent='导出住宅升级前备份';mapPanel.append(houseBackupButton);
+ houseBackupButton.onclick=()=>{
+  const backups=island.houseUpgradeBackups??{};
+  if(!Object.keys(backups).length){announce(stage,'暂无住宅升级备份');return}
+  const url=URL.createObjectURL(new Blob([JSON.stringify(backups,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='住宅升级前备份-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
  };
  const terrainPanel=document.createElement('button');terrainPanel.type='button';terrainPanel.textContent='地形建设';formStatus.before(terrainPanel);terrainPanel.hidden=island.map!==originalMap;
  let terrainTool=null,terrainCenter=null,terrainTap=null;
