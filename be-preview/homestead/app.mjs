@@ -15,7 +15,7 @@ import {lifeContext,activityPlan} from '../role-life.mjs?v=3';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
-import {upgradeOfficialPresets} from './preset-upgrade.mjs?v=10';
+import {upgradeOfficialPresets,restoreHouseUpgrade} from './preset-upgrade.mjs?v=11';
 import {mountIsland} from './scene.mjs?v=143';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
@@ -263,6 +263,18 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   if(!Object.keys(backups).length){announce(stage,'暂无住宅升级备份');return}
   const url=URL.createObjectURL(new Blob([JSON.stringify(backups,null,2)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='住宅升级前备份-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+ };
+ const restoreHouseButton=document.createElement('button');restoreHouseButton.type='button';restoreHouseButton.textContent='恢复住宅升级前结构';mapPanel.append(restoreHouseButton);
+ restoreHouseButton.onclick=async()=>{
+  if(saving||!world)return;
+  const available=island.buildings.filter(h=>island.houseUpgradeBackups?.[h.id]&&!island.houseUpgradeBackups[h.id].restored);
+  if(!available.length){announce(stage,'暂无可恢复的住宅');return}
+  const choices=available.map((h,i)=>(i+1)+' · '+(h.plan.name??h.id)).join('\n');
+  const value=available.length===1?'1':prompt('选择需要恢复的住宅编号：\n'+choices);
+  if(value===null)return;
+  const house=available[Number(value)-1];if(!house)return;
+  if(!confirm('恢复「'+(house.plan.name??'住宅')+'」升级前的结构？现有家具必须通过兼容性检查，恢复后该住宅暂停自动图纸升级。'))return;
+  try{await commitIsland(restoreHouseUpgrade(island,world.world,house.id),[],{landClear:true});announce(stage,'已恢复住宅原有结构，保留当前家具')}catch(e){announce(stage,e.message)}
  };
  const terrainPanel=document.createElement('button');terrainPanel.type='button';terrainPanel.textContent='地形建设';formStatus.before(terrainPanel);terrainPanel.hidden=island.map!==originalMap;
  let terrainTool=null,terrainCenter=null,terrainTap=null;

@@ -13,6 +13,31 @@ const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof v
 export const layoutSignature=plan=>JSON.stringify(canonical(readPlan(plan).levels));
 import {legacyLayouts} from './preset-legacy.mjs?v=1';
 
+// Restore the building plan, not the entire island or inventory. Current furnishings
+// remain untouched, and an incompatible restoration is rejected before saving.
+export function restoreHouseUpgrade(state,world,id){
+ const backup=state.houseUpgradeBackups?.[id];
+ const house=state.buildings.find(row=>row.id===id);
+ if(!house||!backup?.house?.plan||backup.restored)throw Error('没有可恢复的住宅备份');
+ const plan=structuredClone(backup.house.plan),description=describePlan(plan);
+ if(description.errors.length)throw Error('旧图纸结构无法安全恢复');
+ const candidate={...house,plan};
+ const shape=d=>JSON.stringify(d.levels.map(s=>Object.keys(s.level.cells).sort()));
+ if(shape(describePlan(house.plan))!==shape(description)){
+  const report=placementReport(world,description,house,state.buildings,id);
+  if(report.errors.length||Math.abs(report.y-house.y)>.07)throw Error('原结构与当前选址不兼容，已保留当前住宅');
+ }
+ const doors={},windows={};
+ for(const slot of description.levels)for(const [edge,wall] of slot.walls){
+  const key=slot.level.id+'/'+edge;
+  if(wall.type==='door'&&house.doors?.[key])doors[key]=true;
+  if(wall.type==='window'&&house.windows?.[key])windows[key]=true;
+ }
+ const proposed={...state,buildings:state.buildings.map(row=>row.id===id?{...candidate,doors,windows}:row)};
+ if(!preservesPlacedFurniture(state,reconcileFurniture(proposed,state),id))throw Error('恢复会影响现有家具，已保留当前住宅');
+ return {...proposed,houseUpgradeBackups:{...state.houseUpgradeBackups,[id]:{...backup,restored:true}}};
+}
+
 export function upgradeOfficialPresets(state,world){
  const latest=listBuildingPresets(),bySignature=new Map();
  for(const p of latest)for(const signature of legacyLayouts[p.id]??[])bySignature.set(signature,p);
