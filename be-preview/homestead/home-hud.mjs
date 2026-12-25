@@ -38,10 +38,10 @@ export function installHomeHUD({stage,identity,primary,world,party,roster,invite
   if(!open('environment','天色与天气'))return;
   const current=world()?.environmentState?.()??{hour:null,weather:'auto'};
   drawer.append(el('p','仅调整家园画面，不改变角色时间与生活记录。'));
-  const time=select([['auto','跟随现实时间'],['5.5','黎明'],['9','上午'],['12','正午'],['16','下午'],['18','黄昏'],['21','夜晚'],['0','午夜'],['custom','自定义']],v=>{if(v==='custom'){world()?.setEnvironmentPreview({hour:Number(hour.value)});hour.disabled=false}else{world()?.setEnvironmentPreview({hour:v==='auto'?null:Number(v)});hour.disabled=v==='auto';if(v!=='auto')hour.value=v}},current.hour===null?'auto':[5.5,9,12,16,18,21,0].includes(current.hour)?String(current.hour):'custom');
+  const time=select([['auto','跟随现实时间'],['5.5','黎明'],['9','上午'],['12','正午'],['16','下午'],['18','黄昏'],['21','夜晚'],['0','午夜'],['custom','自定义']],v=>{if(v==='custom'){world()?.setEnvironmentPreview({hour:Number(hour.value)});hour.disabled=false}else{world()?.setEnvironmentPreview({hour:v==='auto'?null:Number(v)});hour.disabled=v==='auto';if(v!=='auto')hour.value=v}updateClock()},current.hour===null?'auto':[5.5,9,12,16,18,21,0].includes(current.hour)?String(current.hour):'custom');
   label('天色',time);
   const hour=el('input');hour.type='range';hour.min='0';hour.max='23.75';hour.step='.25';hour.value=current.hour??12;hour.disabled=current.hour===null;
-  const clock=el('span','');const updateClock=()=>{const h=Number(hour.value);clock.textContent=String(Math.floor(h)).padStart(2,'0')+':'+String(Math.round(h%1*60)).padStart(2,'0')};updateClock();
+  const clock=el('span','');const updateClock=()=>{const h=Number(hour.value);clock.textContent=time.value==='auto'?'跟随现实时间':String(Math.floor(h)).padStart(2,'0')+':'+String(Math.round(h%1*60)).padStart(2,'0')};updateClock();
   hour.oninput=()=>{time.value='custom';updateClock();world()?.setEnvironmentPreview({hour:Number(hour.value)})};label('自定义时刻',hour);drawer.append(clock);
   label('天气',select([['auto','自然天气'],['clear','晴天'],['cloudy','阴天'],['rain','下雨'],['snow','下雪'],['mist','薄雾']],v=>world()?.setEnvironmentPreview({weather:v}),current.weather));
   const g=grid();g.append(button('晴朗白昼',()=>{world()?.setEnvironmentPreview({hour:12,weather:'clear'});kind='';openEnvironment()}),button('恢复自然环境',()=>{world()?.setEnvironmentPreview({hour:null,weather:'auto'});kind='';openEnvironment()}));
