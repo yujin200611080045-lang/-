@@ -12,6 +12,7 @@ import {photoJournal} from './photo-diagnostics.mjs?v=2';
 import {photoBudget,captureFrame,snapshotFrame} from './photo-budget.mjs?v=2';
 import {trialTime,trialFormation,flatTrialOrigin,trialWeight} from './rehearsal.mjs?v=11';
 import {seasonPreview} from './ecology.mjs?v=4';
+import {environmentPreview,readEnvironmentPreview} from './environment-preview.mjs?v=1';
 import {localPoint as screenPoint} from './island-orientation.mjs?v=3';
 import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
@@ -40,9 +41,9 @@ import {createWorld} from './world.mjs?v=16';
 import {qualityProfiles} from './state.mjs?v=36';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=53';
+import {createSiteBuildings} from './build-geometry.mjs?v=59';
 import {coveredPlants} from './build-site.mjs?v=13';
-import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=30';
+import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=36';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=21';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
@@ -51,7 +52,7 @@ import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './fu
 import {createAnimals} from './animals-view.mjs?v=7';
 import {createOutdoorView} from './outdoor-view.mjs?v=11';
 import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=10';
-import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=30';
+import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=33';
 
 export function mountIsland(stage,state,parentSignal,onStatus,options={}){
  if(parentSignal.aborted)throw new DOMException('Island startup aborted','AbortError');
@@ -206,7 +207,8 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   let captureInFlight=false,photoEncoding=false,photoPressure=photoJournal.pressure(),initialReady=false,rehearsal=null,trialRequest=0,photo=null,photoClock=0,bedPair=null,hands=null,handBlend=0;const photoFill=new THREE.HemisphereLight(0xfff5e7,0xcbdadd,0);scene.add(photoFill);const photoRim=new THREE.DirectionalLight(0xffe9cf,0);photoRim.position.set(-4,6,-3);scene.add(photoRim);
   let camera=orbit,viewMode='overview',shadowX=Infinity,shadowZ=Infinity;
   let powerSaving=state.powerSaving??mobile,profile=qualityProfiles[state.quality],quality=state.quality,firstSize=true,dirty=true,lost=false,paused=false,last=0;
-  let lastEcology=-10000,previewClimate=null;
+  let lastEcology=-10000,previewClimate=null,previewSeason=null,visualOverride=readEnvironmentPreview(); 
+  function refreshEnvironmentPreview(){previewClimate=environmentPreview(world.seed,previewSeason,visualOverride);return previewClimate??world.climate();}
   let frames=0,activeFrames=0,windowStart=0,measuredFps=0,adaptation=createAdaptation(),autoIndex=1;const autoTiers=['low','medium','high'];
   let currentWidth=0,currentHeight=0,currentRatio=0,renderScale=1,active=false,lastPlants;
  const petCadence=createCadence(),wildCadence=createCadence(),environmentCadence=createCadence();let lastShadow=-Infinity;
@@ -320,7 +322,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    const ecologyPosition=camera===walk?{...position,firstPerson:true}:position;
    const effectsMoved=measure("harvest",()=>effects.update(dt));
    const growing=flags.skipEcology?false:measure("farm",()=>outdoor.grow());
-   if(!flags.skipEcology&&now-lastEcology>10000){lastEcology=now;for(const id of world.regrowth()){plants.restore(id);dirty=true}const climate=previewClimate??world.climate();if(plants.setClimate?.(climate))dirty=true;groundSnow.value=climate.snow;groundWet.value=climate.moisture}
+   if(!flags.skipEcology&&now-lastEcology>10000){lastEcology=now;for(const id of world.regrowth()){plants.restore(id);dirty=true}const climate=refreshEnvironmentPreview();if(plants.setClimate?.(climate))dirty=true;groundSnow.value=climate.snow;groundWet.value=climate.moisture}
    if(growing&&profile.shadow)renderer.shadowMap.needsUpdate=true;
    const petStep=petCadence(dt,economy()?.10:0,dirty),wildStep=wildCadence(dt,economy()?.10:0,dirty);
    const animalMoved=flags.skipAnimals||petStep===null?false:measure("pets",()=>animals.update(position));
@@ -528,8 +530,10 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     for(const elevation of [.28,.62,1.02])for(let i=0;i<8;i++){const angle=a.yaw+i*Math.PI/4,direction={x:Math.sin(angle)*Math.cos(elevation),y:Math.sin(elevation),z:Math.cos(angle)*Math.cos(elevation)},distance=cameraArm(world,target,direction,3.4);if(distance>best.distance)best={distance,angle,elevation};if(distance>3.2)break}
     orbit.focusActor(target.x,target.y,target.z,best.distance,best.angle,best.elevation);dirty=true;return true},
    setRunning(value){walk.setRunning(value);dirty=true},
-   seasonState(){return {current:world.climate().season,preview:previewClimate?.season??null}},
-   setSeasonPreview(season){previewClimate=seasonPreview(world.seed,season);const c=previewClimate??world.climate();plants.setClimate?.(c);groundSnow.value=c.snow;groundWet.value=c.moisture;dirty=true;lastPlants=undefined;return c.season},
+   seasonState(){return {current:world.climate().season,preview:previewSeason}},
+   setSeasonPreview(season){previewSeason=seasonPreview(world.seed,season)?season:null;const c=refreshEnvironmentPreview();plants.setClimate?.(c);groundSnow.value=c.snow;groundWet.value=c.moisture;dirty=true;lastPlants=undefined;return c.season},
+   environmentState(){return {...visualOverride}},
+   setEnvironmentPreview(value){visualOverride=readEnvironmentPreview({...visualOverride,...value});const c=refreshEnvironmentPreview();plants.setClimate?.(c);groundSnow.value=c.snow;groundWet.value=c.moisture;dirty=true;lastPlants=undefined;loop.wake();return {...visualOverride}},
    getViewMode(){return viewMode},
 
    characterGo(x,y,options){if(pair.includes(primaryKey))pair.cancel();return character.go(ground(x,y),options)},

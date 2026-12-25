@@ -1,4 +1,4 @@
-import {poolBlocks} from './villa-fixed-infrastructure.mjs?v=2';
+import {poolBlocks,jiangnanGardenPool} from './villa-fixed-infrastructure.mjs?v=4';
 import {basementGuards,courtRailHeight,glassCourtCell} from './basement-guards.mjs?v=2';
 import {cellSize,cellKey,cellPoint,cellEdges,edgePoint,edgeCells,floorSlab,openingDimensions} from './build-plan.mjs?v=21';
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
@@ -21,6 +21,33 @@ export function roofRectangles(entries){
   rects.push({x,z,w,d,spec});
  }
  return rects;
+}
+// Use a deliberate rectangle order for the grand court: main ridge first, then
+// the two wing roofs. A small stair corner receives a flush connector cap.
+export function grandCourtRoofRectangles(slot){
+ if(!slot.level.id.startsWith('jiangnan-grand-court-floor-'))return roofRectangles(slot.roof);
+ const remaining=new Map(slot.roof),out=[];
+ const upper=slot.level.id.endsWith('-1');
+ const take=(x,z,w,d,override={})=>{
+  const keys=Array.from({length:d},(_,j)=>Array.from({length:w},(_,i)=>cellKey(x+i,z+j))).flat();
+  if(!keys.every(k=>remaining.has(k)))return;
+  const spec={...remaining.get(keys[0]),...override};
+  for(const k of keys)remaining.delete(k);
+  out.push({x,z,w,d,spec});
+ };
+ // The upper footprint has a single omitted stair corner at 12,0.
+ // Cover the entire main body in one gable; the short rear recess shares
+ // that roof's slope, without adding a perpendicular ridge.
+ if(upper){
+  take(0,0,12,6);
+  take(12,1,3,5,{type:'flat',pitch:10});
+  take(13,0,2,1,{type:'flat',pitch:10});
+ }else{
+  take(0,6,4,6);
+  take(11,6,4,6);
+  take(12,0,1,1,{type:'flat',pitch:10});
+ }
+ return [...out,...roofRectangles(remaining)];
 }
 export const halfCell=cellSize/2;
 export const wallDepth=.132;
@@ -157,16 +184,29 @@ export function doorHinge(edge,height,wall={},metric){
  return {x:x+(reverse&&horizontal?span:0),z:z+(reverse&&!horizontal?span:0),base:(horizontal?0:-Math.PI/2)+(reverse?Math.PI:0),span,height:size.top-.066};
 }
 // The inner garden portal is an open arch; the outer wooden gate remains operable.
-export const modernGardenWallHeight=(slot,edge,wall)=>slot.level.id==='jiangnan-courtyard-floor-0'&&slot.level.height===4.2&&/^h:[3467],8$/.test(edge)&&wall?.type==='wall'?1.55:slot.level.height;
+export function grandCourtLandscape(description){
+ const l=description.levels[0]?.level;
+ if(l?.id!=='jiangnan-grand-court-floor-0'||!['8,7','9,7','8,8','9,8'].every(k=>l.decks[k]==='terrace'))return null;
+ const [x,z]=pointAt(description.metric,9,8);
+ return {x,z,rx:1.72,rz:1.38};
+}
+export const grandCourtFront=(level,edge)=>level.id==='jiangnan-grand-court-floor-0'&&/^h:(4|5|6|7|8|9|10),12$/.test(edge);
+export const modernGardenWallHeight=(slot,edge,wall)=>wall?.type==='wall'&&((slot.level.id==='jiangnan-courtyard-floor-0'&&slot.level.height===4.2&&/^h:[3467],8$/.test(edge))||grandCourtFront(slot.level,edge)||slot.level.id==='jiangnan-grand-court-floor-0'&&/^v:10,1[01]$/.test(edge))?1.55:slot.level.height;
 export function jiangnanTeaPavilion(description){
  const level=description.levels[0]?.level;
+ if(level?.id==='jiangnan-grand-court-floor-0'){
+  const p=jiangnanGardenPool(description);if(!p?.deck)return null;
+  const x0=p.deck.x0+.25,x1=p.deck.x1-.25,z0=p.deck.z0+.25,z1=p.deck.z1-.25;
+  return {x0,z0,x1,z1,height:2.8,posts:[[x0+.12,z0+.12],[x1-.12,z0+.12],[x0+.12,z1-.12],[x1-.12,z1-.12]]};
+ }
  if(level?.id!=='jiangnan-courtyard-floor-0'||level.height!==4.2||description.levels.length!==2)return null;
  if(!['3,6','4,6','3,7','4,7'].every(k=>level.decks[k]==='terrace'))return null;
  const [x0,z0]=pointAt(description.metric,3.10,6.10),[x1,z1]=pointAt(description.metric,4.90,7.90);
  return {x0,z0,x1,z1,height:2.8,posts:[[x0+.12,z0+.12],[x1-.12,z0+.12],[x0+.12,z1-.12],[x1-.12,z1-.12]]};
 }
-export const modernMoonPortal=(level,edge,wall)=>level.id==='jiangnan-courtyard-floor-0'&&level.height===4.2&&edge==='h:7,8'&&wall?.type==='door';
-export const moonPortalHalfWidth=(height)=>Math.sqrt(Math.max(0,.72**2-(height-1.12)**2));
+export const grandMoonPortal=(level,edge,wall)=>level.id==='jiangnan-grand-court-floor-0'&&edge==='h:10,10'&&wall?.type==='door';
+export const modernMoonPortal=(level,edge,wall)=>grandMoonPortal(level,edge,wall)||level.id==='jiangnan-courtyard-floor-0'&&level.height===4.2&&edge==='h:7,8'&&wall?.type==='door';
+export const moonPortalHalfWidth=(height,grand=false)=>Math.sqrt(Math.max(0,(grand?.93:.72)**2-(height-(grand?1.25:1.12))**2));
 export const jiangnanPortal=(level,edge,wall)=>level.id.startsWith('jiangnan-courtyard-floor-')&&edge==='h:4,3'&&wall?.type==='door'&&wall.width===1.35&&wall.openingHeight===2.5;
 export function gardenArchHalfWidth(opening,height){
  const spring=opening.top-opening.width/2;
@@ -268,6 +308,8 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
  if(!nearStructure(description,x,z,2+radius))return false;
  if(poolBlocks(description,pose,px,pz,feet,head,radius))return true;
  const y=feet-pose.y,top=head-pose.y;
+ const garden=grandCourtLandscape(description);
+ if(garden&&top>0&&y<2.9&&((x-garden.x)/(garden.rx+radius))**2+((z-garden.z)/(garden.rz+radius))**2<1)return true;
  const pavilion=jiangnanTeaPavilion(description);
  if(pavilion&&top>0&&y<pavilion.height&&pavilion.posts.some(([cx,cz])=>Math.abs(x-cx)<.07+radius&&Math.abs(z-cz)<.07+radius))return true;
  const metric=description.metric,a=Math.floor(axisIndex(metric,'x',x)),b=Math.floor(axisIndex(metric,'z',z)),key=cellKey(a,b);
@@ -297,14 +339,15 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
   for(const edge of edges){
    const wall=slot.walls.get(edge);
    if(!wall)continue;
-   if(y>=base+modernGardenWallHeight(slot,edge,wall))continue;
+   if(y>=base+(grandMoonPortal(slot.level,edge,wall)?2.45:grandCourtFront(slot.level,edge)&&wall.type==='door'?3:modernGardenWallHeight(slot,edge,wall)))continue;
    const {x:cx,z:cz,h:horizontal,length}=edgeAt(metric,edge);
    const dx=x-cx,dz=z-cz;
    const along=horizontal?dx:dz,across=horizontal?dz:dx;
    const opening=openingDimensions(wall,slot.level.height,length);
    const portal=jiangnanPortal(slot.level,edge,wall);
    const moon=modernMoonPortal(slot.level,edge,wall);
-   const clearHalf=moon?Math.min(moonPortalHalfWidth(Math.max(.46,y-base+.46)),moonPortalHalfWidth(top-base)):portal?gardenArchHalfWidth(opening,top-base):opening.width/2;
+   const grandMoon=grandMoonPortal(slot.level,edge,wall);
+   const clearHalf=moon?Math.min(moonPortalHalfWidth(Math.max(grandMoon?.32:.46,y-base+(grandMoon?.32:.46)),grandMoon),moonPortalHalfWidth(top-base,grandMoon)):portal?gardenArchHalfWidth(opening,top-base):opening.width/2;
    const inOpening=wall.type==='door'&&Math.abs(along)<clearHalf-frameInset-radius&&top<=base+opening.top+.025;
    if(Math.abs(along)<length/2+radius&&Math.abs(across)<wallDepth/2+radius&&!inOpening)return true;
 

@@ -1,11 +1,11 @@
-import {inspectionPresets,inspectionState} from './house-inspection.mjs?v=6';
+import {inspectionPresets,inspectionState} from './house-inspection.mjs?v=7';
 import {placementReport} from './build-site.mjs?v=8';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {createLiveSample} from './live-performance-sample.mjs?v=1';
 import {showIslandAtlas} from './island-atlas.mjs?v=3';
 import {poseChanged} from './power-policy.mjs?v=1';
 import {actionLabel} from './pair-catalog.mjs?v=5';
-import {installHomeHUD} from './home-hud.mjs?v=20';
+import {installHomeHUD} from './home-hud.mjs?v=21';
 import {replayAnimalPositions,writeAnimalPositions} from './animal-position-journal.mjs?v=1';
 import {attachIslandOrientation,localPoint,requestIslandMotion} from './island-orientation.mjs?v=3';
 import {readActorPose} from './avatar-navigation.mjs';
@@ -18,7 +18,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets,restoreHouseUpgrade} from './preset-upgrade.mjs?v=12';
-import {mountIsland} from './scene.mjs?v=151';
+import {mountIsland} from './scene.mjs?v=158';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
 import {attachOutdoor} from './outdoor-ui.mjs?v=15';
@@ -29,7 +29,7 @@ import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
 import {createFurnitureApp} from './furniture-app.mjs?v=18';
 import {reconcileFurniture} from './furniture-state.mjs?v=33';
-import {announce,createBuildingApp} from './build-app.mjs?v=106';
+import {announce,createBuildingApp} from './build-app.mjs?v=107';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=14';
 
 // Only retain the user-selected File reference in the current phone tab.

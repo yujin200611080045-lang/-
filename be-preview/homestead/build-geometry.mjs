@@ -1,4 +1,4 @@
-import {villaPool,jiangnanGardenPool} from './villa-fixed-infrastructure.mjs?v=2';
+import {villaPool,jiangnanGardenPool} from './villa-fixed-infrastructure.mjs?v=4';
 import {basementGuards,courtRailHeight,glassCourtCell} from './basement-guards.mjs?v=2';
 import {roomDaylight} from './window-daylight.mjs?v=2';
 import {markHome} from './startup-diagnostics.mjs?v=1';
@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=21';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=30';
+import {grandCourtRoofRectangles,grandCourtLandscape,grandMoonPortal,grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=36';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -74,6 +74,7 @@ function createTexture(kind){
 export function createBuildAssets(){
  const textures=new Map(),surfaces=new Map();
  const box=new THREE.BoxGeometry(1,1,1);
+ const gardenStone=new THREE.IcosahedronGeometry(.5,1),gardenFoliage=new THREE.IcosahedronGeometry(.5,1),gardenBed=new THREE.CylinderGeometry(.5,.5,1,40),gardenBranch=new THREE.CylinderGeometry(.34,.5,1,7);
  // A tapered prism closes each sloped roof at its ends.
  const wedge=new THREE.BufferGeometry();
  const a=[-.5,0,-.5],b=[.5,0,-.5],c=[.5,1,-.5],d=[-.5,0,.5],e=[.5,0,.5],f=[.5,1,.5];
@@ -131,12 +132,12 @@ export function createBuildAssets(){
   return surfaces.get(key);
  }
  function dispose(){
-  box.dispose();hipRoof.dispose();mansardRoof.dispose();jiangnanRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();clearGlass.dispose();floorGlass.dispose();privacyGlass.dispose();
+  box.dispose();gardenStone.dispose();gardenFoliage.dispose();gardenBed.dispose();gardenBranch.dispose();hipRoof.dispose();mansardRoof.dispose();jiangnanRoof.dispose();for(const p of gothic)p.geometry.dispose();wedge.dispose();oppositeWedge.dispose();good.dispose();bad.dispose();sashHit.dispose();clearGlass.dispose();floorGlass.dispose();privacyGlass.dispose();
   for(const item of surfaces.values())item.dispose();
   for(const item of textures.values()){item.dispose();const canvas=item.image;if(canvas){canvas.width=canvas.height=1}}
   textures.clear();surfaces.clear();
  }
- return {box,wedge,oppositeWedge,hipRoof,mansardRoof,jiangnanRoof,gothic,good,bad,sashHit,clearGlass,floorGlass,privacyGlass,surface,dispose};
+ return {box,gardenStone,gardenFoliage,gardenBed,gardenBranch,wedge,oppositeWedge,hipRoof,mansardRoof,jiangnanRoof,gothic,good,bad,sashHit,clearGlass,floorGlass,privacyGlass,surface,dispose};
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
@@ -262,6 +263,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  }
  const courtGuards=basementGuards(description);
  const modernVilla=description.levels.some(s=>s.level.id.startsWith('modern-canopy-villa-floor-'));
+ const grandCourt=description.levels[0]?.level.id==='jiangnan-grand-court-floor-0';
  const jiangnan=description.levels.some(s=>s.level.id.startsWith('jiangnan-courtyard-floor-'));
  const modernJiangnan=jiangnan&&description.levels.length===2;
  function modernGuard(edge,y){
@@ -281,7 +283,16 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   const {level,y,walls,holes,walks,roof,rails}=slot;
   const floorY=y;
   const pool=index===0?(villaPool(description)??jiangnanGardenPool(description)):null;
-  if(pool){const {x0,x1,z0,z1,depth}=pool,cx=(x0+x1)/2,cz=(z0+z1)/2,w=x1-x0,d=z1-z0;
+  if(pool?.deck){
+   const p=pool,deck=p.deck,depth=p.depth;
+   for(const r of p.water)block(2,'limestone',(r.x0+r.x1)/2,y+.035,(r.z0+r.z1)/2,r.x1-r.x0,.025,r.z1-r.z0,{color:'#476968'});
+   // Flush deck avoids a step at the open east approach. No coping across the dry entrance.
+   block(1,'walnut',(deck.x0+deck.x1)/2,y+.017,(deck.z0+deck.z1)/2,deck.x1-deck.x0,.04,deck.z1-deck.z0,{color:'#94765b'});
+   const rim=(x,z,w,d)=>block(2,'limestone',x,y+.065,z,w,.10,d,{color:'#b5b6ac'});
+   rim(p.x0+.055,(p.z0+p.z1)/2,.11,p.z1-p.z0);
+   for(const z of [p.z0+.055,p.z1-.055])rim((p.x0+p.x1)/2,z,p.x1-p.x0,.11);
+   for(const [a,b] of [[p.z0,deck.z0],[deck.z1,p.z1]])rim(p.x1-.055,(a+b)/2,.11,b-a);
+  }else if(pool){const {x0,x1,z0,z1,depth}=pool,cx=(x0+x1)/2,cz=(z0+z1)/2,w=x1-x0,d=z1-z0;
    // The coping stays entirely within the existing pool collision rectangle.
    for(const z of [z0+.06,z1-.06]){
     block(2,'limestone',cx,y+depth/2-.025,z,w,depth-.05,.12,{color:'#d6cfc1'});
@@ -324,13 +335,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const exteriorPaving=modernVilla&&level.decks[key];
     const woodInterior=modernVilla&&index>=(description.grade??0)&&!exteriorPaving&&!material&&level.floor==='pine';
     // Jiangnan court paving stays at the existing slab height.
-    const gardenCourt=jiangnan&&index===0&&level.decks[key]==='terrace'&&material==='fieldstone';
+    const gardenCourt=(jiangnan||grandCourt)&&index===0&&level.decks[key]==='terrace'&&material==='fieldstone';
     const gardenWalk=jiangnan&&index===0&&material==='walnut'&&(modernJiangnan?[2,8]:[2,6]).includes(x)&&z>=3&&z<=6;
-    if(gardenCourt&&modernJiangnan&&[3,4].includes(x)&&[6,7].includes(z)){
+    if(gardenCourt&&(modernJiangnan&&[3,4].includes(x)&&[6,7].includes(z))){
      block(1,'walnut',cx,floorY-.055,cz,w+.016,.13,d+.016,{color:'#92745c'});
      for(let i=1;i<5;i++)block(1,'walnut',cx-w/2+i*w/5,floorY+.011,cz,.014,.004,d,{color:'#67584a'});
     }else if(gardenCourt){
-     const border=modernJiangnan?x===5:x===3||x===5;
+     const border=grandCourt?x===7:modernJiangnan?x===5:x===3||x===5;
      block(1,'fieldstone',cx,floorY-.055,cz,w+.016,.13,d+.016,{color:border?'#818781':'#959b96'});
      // Flush rectangular paving joints: no raised edges or extra collision.
      for(const dx of [-1,1])for(const dz of [-1,1])block(1,'limestone',cx+dx*w/4,floorY+.008,cz+dz*d/4,w/2-.025,.004,d/2-.025,{color:border?'#90978f':'#a5aaa4'});
@@ -368,18 +379,30 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const mat=wall.material||level.wall,style=wall.frame||level.frame,wallLength=edgeAt(metric,edge).length;
    if(modernMoonPortal(level,edge,wall)){
     // Flat-bottom circular portal, with the same profile used by walking collision.
-    const step=1.84/28;
-    for(let i=0;i<28;i++){
+    const grandMoon=grandMoonPortal(level,edge,wall),archTop=grandMoon?2.18:1.84,step=archTop/40;
+    for(let i=0;i<40;i++){
      const lo=i*step,hi=(i+1)*step;
-     const half=Math.min(moonPortalHalfWidth(Math.max(.46,lo)),moonPortalHalfWidth(Math.max(.46,hi)));
+     const low=grandMoon?.32:.46,half=Math.min(moonPortalHalfWidth(Math.max(low,lo),grandMoon),moonPortalHalfWidth(Math.max(low,hi),grandMoon));
      const fill=Math.max(.01,wallLength/2-half);
      for(const sign of [-1,1]){
       across(2,'limestone',edge,y+(lo+hi)/2,fill+.008,step+.004,width,sign*(half+fill/2),'#e9e5dc');
       if(half>.02)across(3,'limestone',edge,y+(lo+hi)/2,.055,step+.004,width+.055,sign*(half+.027),'#555b59');
      }
     }
-    across(2,'limestone',edge,y+1.94,wallLength+.016,.20,width,0,'#e9e5dc');
-    across(2,'limestone',edge,y+2.065,wallLength+.04,.05,width+.09,0,'#454a49');
+    across(2,'limestone',edge,y+archTop+.10,wallLength+.016,.20,width,0,'#e9e5dc');
+    across(2,'limestone',edge,y+archTop+.225,wallLength+.04,.05,width+.09,0,'#454a49');
+    continue;
+   }
+   if(grandCourtFront(level,edge)&&wall.type==='door'){
+    const e=edgeAt(metric,edge),dims=openingDimensions(wall,3,e.length),span=dims.width,pier=(e.length-span)/2;
+    for(const sign of [-1,1]){
+     across(2,'limestone',edge,y+1.5,pier+.012,3,width,sign*(span/2+pier/2),'#eeeae1');
+     across(3,'walnut',edge,y+1.32,.09,2.64,width+.08,sign*(span/2+.04),'#51443a');
+    }
+    if(!ghost)makeOpening(edge,level,y,0,dims.top,true);
+    across(2,'walnut',edge,y+2.84,e.length+.12,.30,.24,0,'#54463a');
+    block(3,'limestone',e.x,y+3.06,e.z,e.length+.72,.13,1.16,{color:'#434947'});
+    block(3,'walnut',e.x,y+2.96,e.z,e.length+.60,.07,1.06,{color:'#6d5947'});
     continue;
    }
    const gardenHeight=modernGardenWallHeight({level},edge,wall);
@@ -420,15 +443,15 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const remainder=(wallLength-span)/2;
     for(const side of [-1,1]){
      across(2,mat,edge,y+wallHeight/2,remainder+.014,wallHeight,width,side*(span/2+remainder/2));
-     if(modernVilla)across(3,'metal',edge,y+(openingHigh+openingLow)/2,.04,openingHigh-openingLow+.025,.146,side*(span/2-.020),'#514943');
+     if(modernVilla||grandCourt&&style==='panoramic')across(3,'metal',edge,y+(openingHigh+openingLow)/2,.04,openingHigh-openingLow+.025,.146,side*(span/2-.020),'#514943');
      else across(3,'pine',edge,y+(openingHigh+openingLow)/2,style==='trim'?.11:.077,openingHigh-openingLow+.04,.182,side*(span/2-.038),trim);
     }
     if(openingLow>0)across(2,mat,edge,y+openingLow/2,span+.014,openingLow,width);
     // Continuous narrow sill for modern glazing, inside the existing wall envelope.
-    if(modernVilla&&!door&&style==='panoramic')across(3,'metal',edge,y+openingLow+.012,span+.04,.024,.132,0,'#514943');
+    if((modernVilla||grandCourt)&&!door&&style==='panoramic')across(3,'metal',edge,y+openingLow+.012,span+.04,.024,.132,0,'#514943');
     const crown=wallHeight-openingHigh;
     across(2,mat,edge,y+openingHigh+crown/2,span+.014,crown,width);
-    if(modernVilla)across(3,'metal',edge,y+openingHigh-.018,span+.04,.038,.146,0,'#514943');
+    if(modernVilla||grandCourt&&style==='panoramic')across(3,'metal',edge,y+openingHigh-.018,span+.04,.038,.146,0,'#514943');
     else across(3,'pine',edge,y+openingHigh-.025,span+.09,style==='trim'?.115:.078,.194,0,trim);
     if(door&&index===(description.grade??0)){
      const outward=doorOutward(level,edge);
@@ -493,7 +516,34 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     }
    }
   }
-  if(modernJiangnan&&index===0){
+  if(grandCourt&&index===0){
+   const g=grandCourtLandscape(description);
+   if(g){
+    const {x,z,rx,rz}=g;
+    block(2,'limestone',x,y+.07,z,2*rx,.14,2*rz,{shape:'gardenBed',color:'#9d9b8b'});
+    block(2,'limestone',x,y+.15,z,2*rx-.10,.08,2*rz-.10,{shape:'gardenBed',color:'#687853'});
+    const twig=(a,b,r)=>{const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],len=Math.hypot(dx,dy,dz),horizontal=Math.hypot(dx,dz);
+     block(3,'walnut',x+(a[0]+b[0])/2,y+(a[1]+b[1])/2,z+(a[2]+b[2])/2,r,len,r,{shape:'gardenBranch',rz:-Math.atan2(horizontal,dy),ry:-Math.atan2(dz,dx),color:'#655043'});
+    };
+    twig([.12,.15,.04],[.05,1.65,.02],.22);
+    const crowns=[[-.80,2.13,-.15],[.62,2.48,-.30],[.20,2.72,.18],[-.30,2.38,.57],[.75,1.99,.48]];
+    for(const [i,c] of crowns.entries()){
+     twig([.05,1.18+i*.08,.02],c,.095);
+     for(let j=0;j<5;j++){
+      const a=j*Math.PI*2/5+i*.8;
+      block(3,'limestone',x+c[0]+Math.cos(a)*.31,y+c[1]+Math.sin(j*2.2)*.12,z+c[2]+Math.sin(a)*.28,.75,.39,.68,{shape:'gardenFoliage',color:['#a74638','#bc5340','#943d35'][ (i+j)%3]});
+     }
+    }
+    for(const [dx,dz,w,h,d] of [[-1.05,.15,.73,1.10,.62],[-.70,.59,.56,.36,.53],[.87,.60,.72,.52,.62],[.96,-.45,.44,.40,.51]]){
+     block(2,'fieldstone',x+dx,y+.17+h/2,z+dz,w,h,d,{shape:'gardenStone',color:'#93948a',ry:dx});
+    }
+    for(let i=0;i<12;i++){
+     const a=i*Math.PI/6,r=.68+(i%3)*.1;
+     block(2,'limestone',x+Math.cos(a)*rx*r,y+.31,z+Math.sin(a)*rz*r,.51+(i%2)*.13,.35,.46,{shape:'gardenFoliage',color:['#74835b','#526c45','#879264'][i%3]});
+    }
+   }
+  }
+  if((modernJiangnan||grandCourt)&&index===0){
    const p=jiangnanTeaPavilion(description);
    if(p){
     const cx=(p.x0+p.x1)/2,cz=(p.z0+p.z1)/2,w=p.x1-p.x0,d=p.z1-p.z0;
@@ -504,7 +554,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     for(const z of [p.z0+.12,p.z1-.12])block(3,'walnut',cx,y+p.height-.12,z,w,.22,.16,{color:'#514338'});
     for(const x of [p.x0+.12,p.x1-.12])block(3,'walnut',x,y+p.height-.12,cz,.16,.22,d,{color:'#514338'});
     block(4,'walnut',cx,y+p.height+.025,cz,w+.30,.09,d+.30,{color:'#78634f'});
-    block(4,'limestone',cx,y+p.height+.12,cz,w+.44,.12,d+.44,{color:'#414745'});
+    block(4,'limestone',cx,y+p.height+.12,cz,w+(grandCourt?.70:.44),grandCourt?.09:.12,d+(grandCourt?.70:.44),{color:'#414745'});
    }
   }
   if(modernJiangnan&&index===0&&level.walls['h:5,8']?.type==='door'){
@@ -551,7 +601,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   const gradeRoof=description.grade===1&&index===0;
   const top=gradeRoof?description.levels[1].y-.08:y+wallHeight+floorSlab*.35;
-  for(const {x,z,w,d,spec} of roofRectangles(roof)){
+  for(const {x,z,w,d,spec} of (grandCourt?grandCourtRoofRectangles(slot):roofRectangles(roof))){
    const [x0,z0]=pointAt(metric,x,z),[x1,z1]=pointAt(metric,x+w,z+d),length=x1-x0,depth=z1-z0;
    const cx=x0+length/2,cz=z0+depth/2;
    if(spec.type==='terrace'){
@@ -566,7 +616,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
    // Small eaves stay on the exterior edges; neighboring roof zones meet at their base edges.
    const exterior=(side)=>side.every(key=>!Object.hasOwn(level.cells,key));
-   const eave=(side,normal)=>exterior(side)?(modernJiangnan?.56:jiangnan?.36:modernVilla&&index>=(description.grade??0)?.64:normal):jiangnan&&side.every(k=>level.decks[k])?(modernJiangnan?.48:.30):0;
+   const eave=(side,normal)=>exterior(side)?(grandCourt?.78:modernJiangnan?.56:jiangnan?.36:modernVilla&&index>=(description.grade??0)?.64:normal):(jiangnan&&side.every(k=>level.decks[k])||grandCourt&&side.every(k=>level.decks[k]))?(grandCourt?.65:modernJiangnan?.48:.30):0;
    const west=eave(Array.from({length:d},(_,i)=>cellKey(x-1,z+i)),.19);
    const east=eave(Array.from({length:d},(_,i)=>cellKey(x+w,z+i)),.19);
    const north=eave(Array.from({length:w},(_,i)=>cellKey(x+i,z-1)),.20);
@@ -603,10 +653,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const run=spec.type==='gable'?short/2:short,rise=run*Math.tan(slope);
    function pane(a,b,yA,yB){
     const u=(a+b)/2,dy=yB-yA,angle=Math.atan2(dy,b-a),span=Math.hypot(b-a,dy);
-    roofBlock(u,alongCenter,top+(yA+yB)/2,span,modernJiangnan?.16:.107,alongLength,{color:spec.color,rz:angle});
-    if(modernJiangnan){
-     const count=Math.max(1,Math.ceil(alongLength/.32));
-     for(let i=0;i<count;i++)roofBlock(u,alongCenter-alongLength/2+(i+.5)*alongLength/count,top+(yA+yB)/2+.078,span,.035,.045,{color:'#434947',rz:angle});
+    roofBlock(u,alongCenter,top+(yA+yB)/2,span,grandCourt?.13:modernJiangnan?.16:.107,alongLength,{color:spec.color,rz:angle});
+    if(modernJiangnan||grandCourt){
+     const count=Math.max(1,Math.ceil(alongLength/(grandCourt?.23:.32)));
+     for(let i=0;i<count;i++)roofBlock(u,alongCenter-alongLength/2+(i+.5)*alongLength/count,top+(yA+yB)/2+.078,span,grandCourt?.045:.035,grandCourt?.065:.045,{color:'#434947',rz:angle});
     }
     for(const v of [alongStart-alongEave[0],alongStart+long+alongEave[1]])
      roofBlock(u,v,top+(yA+yB)/2-.072,span+.025,.095,.095,{mat:'pine',color:trim,rz:angle});

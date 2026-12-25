@@ -7,6 +7,22 @@ const stone=['fieldstone','pine','#826654',31];
 const green=['pine','thatch','#788050',34];
 const slate=['pine','fieldstone','#647778',25];
 const specifications=[
+ {id:'jiangnan-grand-court',rank:5,source:'原创游戏图纸',name:'听雨 · 新中式大宅',metric:{x:Object.fromEntries(Array.from({length:15},(_,i)=>[i,2])),z:Object.fromEntries(Array.from({length:12},(_,i)=>[i,2]))},levels:[
+  {style:['limestone','limestone','#535957',28],roof:'gable',frame:'plain',height:4.2,entry:'h:7,6',stair:{x:12,z:1,dir:1},
+   rooms:[area('正厅',4,0,7,6),area('正厅',3,0,1,12),area('正厅',11,0,1,12),
+    area('厨房',0,0,3,2),area('餐厅',0,2,3,3),area('书房',0,5,3,2),area('客房套间',0,7,3,3),area('客卫',0,10,3,2),
+    area('楼梯厅',12,0,3,5),area('家庭起居室',12,5,3,3),area('影音室',12,8,3,2),area('公共卫浴',12,10,3,1),area('储物间',12,11,3,1)],
+   doors:[['厨房','餐厅'],['餐厅','正厅'],['书房','正厅'],['客房套间','正厅'],['客房套间','客卫'],['楼梯厅','正厅'],['家庭起居室','正厅'],['影音室','正厅'],['公共卫浴','正厅'],['正厅','储物间']],
+   glazing:['h:4,6','h:5,6','h:6,6','h:8,6','h:9,6','h:10,6',...Array.from({length:6},(_,i)=>'v:4,'+(6+i)),...Array.from({length:6},(_,i)=>'v:11,'+(6+i))].filter(e=>!['v:4,8','v:11,8'].includes(e)),
+   glassDoors:['h:7,6','v:4,8','v:11,8']},
+  {style:['limestone','limestone','#535957',28],roof:'gable',frame:'plain',height:4.2,
+   rooms:[area('上层起居厅',0,4,15,2),area('上层起居厅',12,1,1,3),area('上层起居厅',4,0,4,4),
+    area('主卧套间',0,0,4,2),area('衣帽间',0,2,2,2),area('主卫',2,2,2,2),
+    area('次卧',8,0,4,2),area('第三卧室',8,2,4,2),area('卫浴',13,0,2,4)],
+   voids:[[5,1],[6,1],[7,1],[5,2],[6,2],[7,2]],
+   doors:[['上层起居厅','主卧套间'],['主卧套间','衣帽间'],['主卧套间','主卫'],['上层起居厅','次卧'],['上层起居厅','第三卧室'],['上层起居厅','卫浴']],
+   glazing:['h:4,6','h:5,6','h:6,6','h:7,6','h:8,6','h:9,6','h:10,6']}
+ ]},
  {id:'jiangnan-courtyard',rank:4,source:'原创游戏图纸',name:'听雨 · 新中式庭院',levels:[
   {style:['limestone','limestone','#535957',26],roof:'gable',frame:'plain',height:4.2,entry:'h:5,0',stair:{x:1,z:0,dir:0},
    rooms:[area('正厅',0,0,11,3),area('正厅',2,3,1,5),area('正厅',8,3,1,5),
@@ -129,6 +145,25 @@ function makeLevel(spec,index,id,opened){
   if(w.type==='door'&&!w.frame)level.walls[edge]={...w,mode:'slide',material:'walnut',width:1.55,openingHeight:2.65};
  }
  for(const edge of spec.slats??[])level.walls[edge]={...wall(),frame:'slatted',material:'walnut'};
+ if(id==='jiangnan-grand-court'){
+  if(index===0){
+   for(let z=6;z<12;z++)for(let x=4;x<11;x++){const k=cellKey(x,z);level.cells[k]='fieldstone';level.decks[k]='terrace';}
+   for(let x=4;x<11;x++)level.walls['h:'+x+',12']=x===7?{type:'door',mode:'slide',material:'walnut',width:1.7,openingHeight:2.65}:{type:'wall',material:'limestone',frame:''};
+   // The moon gate sits across the right-hand garden path, behind the front wall.
+   level.walls['h:10,10']={type:'door',mode:'slide',material:'limestone',width:1.86,openingHeight:2.18};
+   level.walls['v:10,10']={type:'wall',material:'limestone',frame:''};
+   level.walls['v:10,11']={type:'wall',material:'limestone',frame:''};
+  }
+  for(const [k,name] of roomByCell){
+   level.cells[k]=/卫|厨房/.test(name)?'fieldstone':'walnut';
+   const [x,z]=cellPoint(k);
+   level.zones[k]={...level.roof,pitch:index===1?22:26,color:'#535957'};
+  }
+  for(const w of Object.values(level.walls)){
+   if(w.frame==='panoramic')Object.assign(w,{material:'limestone',width:1.88,openingHeight:level.height-.16});
+   else if(w.type==='door'&&w.material!=='limestone')Object.assign(w,{material:'walnut',mode:'slide',width:w.width??1.55,openingHeight:w.openingHeight??2.65});
+  }
+ }
  if(id==='jiangnan-courtyard'){
   if(index===0){
    for(let z=3;z<=7;z++)for(let x=3;x<=7;x++){const k=cellKey(x,z);level.cells[k]='fieldstone';level.decks[k]='terrace';}
@@ -160,7 +195,7 @@ function makeLevel(spec,index,id,opened){
  }
  return level;
 }
-const isPrivate=name=>/卧室|主卧|次卧|客房|卫浴|书房|储物间/.test(name);
+const isPrivate=name=>!/套间$/.test(name)&&/卧室|主卧|次卧|客房|卫浴|书房|储物间/.test(name);
 export function auditRoomLogic(spec){
  const problems=[];
  for(const [i,level] of spec.levels.entries()){
