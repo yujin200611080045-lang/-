@@ -668,7 +668,19 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(spec.type==='gable')roofBlock(acrossStart+run*1.5,v,top,run,rise,.080,{mat:level.wall,shape:'oppositeWedge'});
    }
    if(spec.type==='shed')roofBlock(acrossStart+short-.041,alongStart+long/2,top+rise/2,.082,rise,long,{mat:level.wall});
-   if(spec.type==='gable')roofBlock(acrossStart+run,alongCenter,top+rise+.009,.103,.11,alongLength,{color:spec.color});
+   if(spec.type==='gable')roofBlock(acrossStart+run,alongCenter,top+rise+.009,grandCourt?.18:.103,grandCourt?.16:.11,alongLength,{color:grandCourt?'#353e3d':spec.color});
+   // Grand court: continuous dark drip edge and recessed timber fascia only
+   // at genuine projecting eaves. No collision or floor-plan changes.
+   if(grandCourt&&spec.type==='gable'){
+    for(const side of [0,1]){
+     const overhang=acrossEave[side];
+     if(overhang<=0)continue;
+     const u=side===0?acrossStart-overhang:acrossStart+short+overhang;
+     const y0=top-overhang*Math.tan(slope);
+     roofBlock(u,alongCenter,y0-.035,.14,.12,alongLength,{color:'#39413f'});
+     roofBlock(u+(side===0?.12:-.12),alongCenter,y0-.16,.12,.14,alongLength,{mat:'walnut',color:'#57483d'});
+    }
+   }
 
   }
  }
