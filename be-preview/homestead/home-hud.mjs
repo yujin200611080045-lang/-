@@ -9,7 +9,7 @@ import {savePhoto,listPhotos,deletePhoto,downloadPhoto,chatPhoto} from './photo-
 import {willingness,guestActions} from './household.mjs?v=8';
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-export function installHomeHUD({stage,identity,primary,world,party,roster,invite,asset,look,notice,closePanels,viewMode,chooseView,settings,reset,decorate,pace,openAtlas,photoBar,signal}){
+export function installHomeHUD({stage,identity,primary,world,party,roster,invite,asset,look,notice,closePanels,viewMode,chooseView,settings,reset,decorate,pace,openAtlas,openInspection,photoBar,signal}){
  const nav=stage.querySelector('nav > div'),view=stage.querySelector('[data-island-view-switch]');
  const menu=el('button','更多 ···'),inviteButton=el('button','邀请角色'),restore=el('button','显示界面','beHomeRestore');
  for(const b of [menu,inviteButton,restore])b.type='button';
@@ -26,7 +26,7 @@ export function installHomeHUD({stage,identity,primary,world,party,roster,invite
  function label(name,control){const l=el('label',name);l.append(control);(kind==='photo'&&photoControls?photoControls:drawer).append(l);return control}
  function range(name,min,max,step,value,change){const r=el('input');r.type='range';r.min=min;r.max=max;r.step=step;r.value=value;r.oninput=()=>change(+r.value);label(name,r);}
  function menuOpen(){if(!open('menu','家园操作'))return;world()?.stopWalking();menu.setAttribute('aria-expanded','true');const g=grid();
-  g.append(view,inviteButton,pace,button('岛屿地图',()=>{close();openAtlas()}),settings,reset,decorate);g.append(button('摄影',()=>startPhoto()),button('家园相册',album),button('沉浸模式',()=>{close();stage.classList.add('beHomeImmersive');restore.hidden=false}));
+  g.append(view,inviteButton,pace,button('岛屿地图',()=>{close();openAtlas()}),settings,reset,decorate);g.append(button('摄影',()=>startPhoto()),button('家园相册',album),button('沉浸模式',()=>{close();stage.classList.add('beHomeImmersive');restore.hidden=false}));if(openInspection)g.append(button('建筑检查',()=>{close();openInspection()}));
   // Existing buttons are in the drawer and close it after use.
   
  }
