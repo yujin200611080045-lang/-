@@ -52,7 +52,9 @@ for(const replyLanguageMode of ['natural','legacy']){
    assert.equal(c.personaMode,'original');
    const res=build(c,{},'近况如何',new Date(),history,null);
    const n2=renderPreset(c,{});
-   assert.ok(res.messages[0].content.startsWith(n2+'\n\n'));
+   assert.ok(res.messages[0].content.startsWith('【当前回复身份】'));
+   assert.ok(res.messages[0].content.indexOf(persona)<res.messages[0].content.indexOf(n2));
+   assert.ok(res.messages[0].content.includes('【辅助演绎规则 · 不替代原始人设】'));
    assert.ok(res.messages[0].content.includes('【完整角色人设】\n'+persona));
    assert.equal(res.replyCoverage.baseVariant,'N2-cn-v1');
    assert.ok(!res.messages[0].content.includes(C.naturalBubblePrompt));
@@ -217,4 +219,18 @@ assert.doesNotMatch(C.naturalBubblePrompt,/只允许存在没有标点连接的�
  assert.match(on,/保持人设支持的情绪浓度/);
  assert.equal(renderPreset({id:'r',name:'角色'},{id:'m2',name:'用户',chatStrongPersonaFidelity:{other:true}}),base);
  assert.match(lab,/beSaveUserValue\(m,'chatStrongPersonaFidelity'/);
+}
+
+// Stage-conditioned persona must precede auxiliary instructions in the real transport.
+const stagePersona='情感发展阶段：\n初识：刚加好友，礼貌，称呼姓名。\n好感期：害羞，期待回复但不自知。\n热恋期：主动亲密，称呼宝宝。';
+for(const promptLayout of ['layered-v1','single-v1']){
+ const role=formal({id:'stage',name:'阶段角色',prompt:stagePersona,timeEnabled:false,promptLayout}).c;
+ const parts=prepareRole(role),metrics={};
+ await guarded({model:'mock'},cogFor(role,parts),1,null,metrics,history,'你好');
+ const outgoing=sent.pop(),systems=outgoing.filter(r=>r.role==='system').map(r=>r.content).join('\n');
+ assert.equal(systems.split(stagePersona).length,2);
+ assert.ok(systems.indexOf(stagePersona)<systems.indexOf('【辅助演绎规则 · 不替代原始人设】'));
+ assert.match(systems,/尚未成立的阶段不得借专项强化提前激活/);
+ assert.match(systems,/不以系统阶段名、数值或历史错误输出替代/);
+ assert.equal(metrics.promptLayout.roleSource.personaFirst,true);
 }
