@@ -364,14 +364,15 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   const wallHeight=level.height;
   // Exterior slab fascia is visual only: never extend the walkable floor.
-  if(modernVilla&&index>=(description.grade??0)){
+  if((modernVilla||grandCourt&&index===1)&&index>=(description.grade??0)){
    for(const key of Object.keys(level.cells)){
     if(holes.has(key))continue;
     for(const edge of cellEdges(...cellPoint(key))){
      const other=edgeCells(edge).find(k=>k!==key);
      if(Object.hasOwn(level.cells,other))continue;
      const length=edgeAt(metric,edge).length;
-     across(1,'limestone',edge,y-.16,length+.10,.32,.23,0,'#bfc3bf',false);
+     across(1,'limestone',edge,y-.16,length+.10,.32,.23,0,grandCourt?'#d8d4ca':'#bfc3bf',false);
+     if(grandCourt)across(1,'walnut',edge,y-.035,length+.10,.07,.25,0,'#51443a',false);
     }
    }
   }
@@ -472,6 +473,11 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      }
     }
     if(!door){
+     if(grandCourt&&index===1&&style==='panoramic'){
+      // Thin glazing dividers are decorative and do not change the opening.
+      across(3,'walnut',edge,y+(openingLow+openingHigh)/2,.065,openingHigh-openingLow,.15,0,'#51443a');
+      across(3,'walnut',edge,y+openingHigh-.36,span,.055,.15,0,'#51443a');
+     }
      if(style!=='panoramic')across(3,'pine',edge,y+openingLow+.035,span+.15,.073,.226,0,cutWood);
      if(style==='lattice'){
       across(3,'pine',edge,y+(openingLow+openingHigh)/2,span,.046,.077,0,trim);
@@ -517,6 +523,18 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
   }
   if(grandCourt&&index===0){
+   // Court-facing timber beam bands sit entirely above existing openings.
+   // Follow only the three sides of the U-shaped indoor wings, not the pool.
+   const courtEdges=[...Array.from({length:7},(_,i)=>'h:'+(4+i)+',6'),...Array.from({length:6},(_,i)=>'v:4,'+(6+i)),...Array.from({length:6},(_,i)=>'v:11,'+(6+i))];
+   for(const edge of courtEdges){
+    const wall=walls.get(edge);
+    if(!wall)continue;
+    const length=edgeAt(metric,edge).length;
+    // Keep full-height glazing and door openings unobstructed.
+    const openingTop=wall.type==='wall'?0:openingDimensions(wall,wallHeight,length).top;
+    const beamHeight=Math.min(.14,Math.max(0,wallHeight-openingTop-.015));
+    if(beamHeight>.025)across(3,'walnut',edge,y+wallHeight-beamHeight/2,length+.012,beamHeight,.22,0,'#51443a');
+   }
    const g=grandCourtLandscape(description);
    if(g){
     const {x,z,rx,rz}=g;
