@@ -2,6 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const html=readFileSync(new URL('./lab.html',import.meta.url),'utf8');
+test('homestead atlas, building and furniture styles survive core extraction',()=>{
+ const head=html.slice(0,html.indexOf('</head>'));
+ const links=[...head.matchAll(/<link rel="stylesheet" href="\.\/([^"?]+)(?:\?[^"]*)?">/g)].map(m=>m[1]);
+ const paths=['homestead/island.css','homestead/build.css','homestead/furniture.css'];
+ for(const p of paths){assert.ok(links.includes(p),p+' missing from document head');assert.ok(readFileSync(new URL('./'+p,import.meta.url),'utf8').trim().length>0)}
+ assert.ok(paths.every((p,i)=>i===0||links.indexOf(p)>links.indexOf(paths[i-1])));
+});
 test('legacy stylesheet layers retain cascade order and resolve locally',()=>{
  const head=html.slice(0,html.indexOf('</head>'));
  const links=[...head.matchAll(/<link rel="stylesheet" href="\.\/([^"?]+)(?:\?[^"]*)?">/g)].map(m=>m[1]);
