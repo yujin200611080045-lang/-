@@ -158,12 +158,12 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   anchor.rotation.y=hinge.base;
   if(isDoor&&level.walls[edge]?.mode==='slide')anchor.translateZ(.105);
   anchor.add(pivot);root.add(anchor);
+  // Batch opaque pieces per moving sash, never across independently moving doors.
+  const pieces=new Map();
   function piece(cx,cy,cz,w,height,d,color=trim){
-   const mesh=new THREE.Mesh(assets.box,assets.surface('pine',color));
-   mesh.position.set(cx,cy,cz);mesh.scale.set(w,height,d);
-   mesh.castShadow=true;mesh.receiveShadow=true;
-   mesh.userData.opening=key;
-   pivot.add(mesh);
+   const surface=assets.surface('pine',color);
+   if(!pieces.has(surface))pieces.set(surface,[]);
+   pieces.get(surface).push(new THREE.Matrix4().makeScale(w,height,d).setPosition(cx,cy,cz));
   }
   const key=doorKey(level,edge);
   let pane=null;
@@ -219,6 +219,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const hit=new THREE.Mesh(assets.box,assets.sashHit);
    hit.position.set(span/2,openingHeight/2,0);hit.scale.set(span,openingHeight,.015);
    hit.userData.opening=key;pivot.add(hit);
+  }
+  for(const [surface,matrices] of pieces){
+   const mesh=new THREE.InstancedMesh(assets.box,surface,matrices.length);
+   for(let i=0;i<matrices.length;i++)mesh.setMatrixAt(i,matrices[i]);
+   mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
+   mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.opening=key;
+   pivot.add(mesh);meshes.push(mesh);
   }
   const state=isDoor?pose?.doors:pose?.windows,target=state?.[key]?(isDoor?doorTarget(level.walls[edge]):doorOpenAngle):0;
   pivot.userData.progress=target;
