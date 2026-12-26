@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {court,suites,planAudit,contains,stairPoint,stairSurfaceAt} from './tingyu-watercourt-plan.mjs';
+import {court,suites,planAudit,contains,stairPoint,stairSurfaceAt,doorSchedule} from './tingyu-watercourt-plan.mjs';
 import {createTingyu} from './tingyu-watercourt-model.mjs';
 
 test('central pond, north-facing short bridge, balanced footprints',()=>{
@@ -77,4 +77,21 @@ test('estate expansion preserves each previous room, larger public spaces and sh
  assert.ok(area(court.pool)>=130&&area(court.tea)>=35&&area(court.porch)>=78);
  assert.equal(court.bridge[3]-court.bridge[1],2.25);
  assert.ok(court.site[2]-court.site[0]>=38&&court.site[3]-court.site[1]>=35);
+});
+
+test('private bedrooms and bathrooms remain opaque; closet and public doors have distinct treatments',()=>{
+ const doors=doorSchedule();assert.equal(doors.filter(d=>d.style==='closet').length,5);
+ assert.equal(doors.filter(d=>d.style==='private').length,11);
+ assert.equal(doors.filter(d=>d.style==='public').length,7);
+ assert.equal(court.partitions[0].filter(w=>w[4]==='glass').length,2);
+ for(const d of doors)assert.ok(d.width>1&&Number.isFinite(d.x1+d.z1+d.x2+d.z2));
+ const m=createTingyu(),batches=[];m.root.traverse(o=>{if(o.isInstancedMesh&&o.name.startsWith('door-detail-'))batches.push(o)});
+ assert.ok(batches.some(o=>o.name==='door-detail-reed'));
+ const before=batches.map(o=>Array.from(o.instanceMatrix.array));
+ m.setDoorsOpen(true);
+ assert.ok(batches.some((o,i)=>o.instanceMatrix.array.some((v,j)=>v!==before[i][j])));
+ for(const o of batches)for(const v of o.instanceMatrix.array)assert.ok(Number.isFinite(v));
+ m.setDoorsOpen(false);
+ for(const [i,o] of batches.entries())assert.deepEqual(Array.from(o.instanceMatrix.array),before[i]);
+ m.dispose();
 });
