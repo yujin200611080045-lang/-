@@ -234,5 +234,18 @@ export function auditFurnishedEstate(items=sampleEstateFurniture(),{step=.24,rad
  const up=estateRoute(world,starts.lower,starts.upper,{step:.12,maxNodes:16000}),down=estateRoute(world,starts.upper,starts.lower,{step:.12,maxNodes:16000});
  const stairOK=!!up&&!!down&&walkEstateRoute(world,starts.lower,up).ok&&walkEstateRoute(world,starts.upper,down).ok;
  if(!stairOK)issues.push('curved stair traversal');
- return {issues,checks,routes,visited:graph.map(g=>g.count),furniture:bounds,stairOK,stairs:{up:up??[],down:down??[]}};
+ // Join the lower flood route, stair flight, and upper flood routes, then
+ // validate a complete entry-to-upstairs journey without teleporting.
+ let fullRoute=null,fullReplay=null;
+ const target=routes.find(r=>r.name==='主卧衣帽间'&&r.floor===1);
+ if(lowerLink&&up&&target){
+  const join1=estateRoute(world,lowerLink.at(-1),starts.lower,{step:.08,maxNodes:2000});
+  const join2=estateRoute(world,starts.upper,target.path[0],{step:.08,maxNodes:2000});
+  if(join1&&join2){
+   fullRoute=[...lowerLink,...join1,...up,...join2,...target.path];
+   fullReplay=walkEstateRoute(createEstateWorld({items}),fullRoute[0],fullRoute.slice(1),{radius,height});
+  }
+ }
+ if(!fullReplay?.ok||Math.abs(fullReplay.at.feet-court.floorY[1])>.02)issues.push('entry to upper dressing room');
+ return {issues,checks,routes,visited:graph.map(g=>g.count),furniture:bounds,stairOK,stairs:{up:up??[],down:down??[]},fullRoute:fullRoute??[],fullReplay};
 }
