@@ -1,3 +1,4 @@
+import {strollTarget} from './residential-route.mjs?v=1';
 import {inspectionPresets,inspectionState} from './house-inspection.mjs?v=9';
 import {placementReport} from './build-site.mjs?v=8';
 import {markHome} from './startup-diagnostics.mjs?v=3';
@@ -10,7 +11,7 @@ import {replayAnimalPositions,writeAnimalPositions} from './animal-position-jour
 import {attachIslandOrientation,localPoint,requestIslandMotion} from './island-orientation.mjs?v=3';
 import {readActorPose} from './avatar-navigation.mjs';
 import {readHousehold,invite,leave,guestActions,planFromChat,enteredHousehold,residenceEvent} from './household.mjs?v=8';
-import {createPartyRuntime} from './party-runtime.mjs?v=21';
+import {createPartyRuntime} from './party-runtime.mjs?v=22';
 import {useAnimal,species} from './animals-state.mjs?v=35';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
 import {lifeContext,activityPlan} from '../role-life.mjs?v=3';
@@ -511,7 +512,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
     if(ctx.phase==='outside'&&!ctx.raining){
      const nearby=world.snapshotAnimals(island).outdoor.animals.filter(a=>species[a.kind]?.pet&&Math.hypot(a.x-snap.at.x,a.z-snap.at.z)<6).sort((a,b)=>Math.hypot(a.x-snap.at.x,a.z-snap.at.z)-Math.hypot(b.x-snap.at.x,b.z-snap.at.z))[0];
      if(nearby&&!petTarget){const a=Math.atan2(snap.at.z-nearby.z,snap.at.x-nearby.x);if(world.characterGoPoint({x:nearby.x+Math.cos(a)*.8,z:nearby.z+Math.sin(a)*.8})){petTarget={id:nearby.id,key:p.key};return}}
-     for(let i=0;i<4;i++){const a=(Date.now()/1000+i*2.399),x=snap.at.x+Math.cos(a)*3,z=snap.at.z+Math.sin(a)*3;if(world.characterGoPoint({x,z})){await identity.recordActivity(p.key,'散步',ctx,snap.at);break}}
+     for(let i=0;i<4;i++){const a=(Date.now()/1000+i*2.399),x=snap.at.x+Math.cos(a)*3,z=snap.at.z+Math.sin(a)*3;const target=strollTarget(world,p.key,snap.at,x,z);if(target&&world.characterGoPoint(target)){await identity.recordActivity(p.key,'散步',ctx,snap.at);break}}
     }
    }catch(e){console.warn('生活调度',e.message)}finally{lifeBusy=false}
   }
