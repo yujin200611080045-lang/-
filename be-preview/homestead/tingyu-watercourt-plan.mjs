@@ -4,11 +4,11 @@
 // Each suite has a bedroom, a bathroom and an independent walk-in closet.
 // Adjacent rooms share walls, never floor area.
 export const suites=[
- {name:'西客卧',floor:0,bed:[-10.2,0,-5,6],bath:[-13,0,-10.2,2.8],closet:[-13,2.8,-10.2,6],entry:[-8.2,6,-6.7,6]},
- {name:'东客卧',floor:0,bed:[5,0,10.2,4.5],bath:[10.2,0,13,2.3],closet:[10.2,2.3,13,4.5],entry:[6,4.5,7.5,4.5]},
- {name:'西卧',floor:1,bed:[-9.2,0,-5,5],bath:[-12,0,-9.2,2.5],closet:[-12,2.5,-9.2,5],entry:[-7.5,5,-6,5]},
- {name:'主卧',floor:1,bed:[-9.2,7,-5,12],bath:[-12,7,-9.2,9.6],closet:[-12,9.6,-9.2,12],entry:[-8.2,7,-6.7,7]},
- {name:'东卧',floor:1,bed:[5,0,9.2,5],bath:[9.2,0,12,2.5],closet:[9.2,2.5,12,5],entry:[6,5,7.5,5]}
+ {name:'西客卧',floor:0,bed:[-11.8,-1,-5,6],bath:[-15,-1,-11.8,2.5],closet:[-15,2.5,-11.8,6],entry:[-8.2,6,-6.7,6]},
+ {name:'东客卧',floor:0,bed:[5,-1,11.8,4.5],bath:[11.8,-1,15,1.75],closet:[11.8,1.75,15,4.5],entry:[6,4.5,7.5,4.5]},
+ {name:'西卧',floor:1,bed:[-11.2,-1,-5,5],bath:[-14,-1,-11.2,2],closet:[-14,2,-11.2,5],entry:[-7.5,5,-6,5]},
+ {name:'主卧',floor:1,bed:[-11.2,7,-5,13.5],bath:[-14,7,-11.2,10.25],closet:[-14,10.25,-11.2,13.5],entry:[-8.2,7,-6.7,7]},
+ {name:'东卧',floor:1,bed:[5,-1,11.2,5],bath:[11.2,-1,14,2],closet:[11.2,2,14,5],entry:[6,5,7.5,5]}
 ];
 function suiteRooms(floor){return suites.filter(s=>s.floor===floor).flatMap(s=>[[s.name,...s.bed],[s.name+'私卫',...s.bath],[s.name+'衣帽间',...s.closet]])}
 function suiteWalls(floor){
@@ -21,16 +21,16 @@ function suiteWalls(floor){
 }
 export const court = Object.freeze({
  id:'tingyu-watercourt-v2', floorY:[.32,4.52], heights:[4.2,3.6],
- site:[-14,-1,14,25], pool:[-5,14,5,22], tea:[-2.5,16.25,2.5,19.75],
+ site:[-16,-2,16,25], pool:[-5,14,5,22], tea:[-2.5,16.25,2.5,19.75],
  bridge:[-.9,14,.9,16.25], porch:[-5,10,5,14],
  // Floor slabs: rectangular union, no floor across either atrium.
  floors:[
- [[-13,0,-5,14],[-5,0,5,10],[5,0,13,14]],
- [[-12,0,-5,5],[-12,5,-5,7],[-12,7,-5,12],[-5,0,5,5],[-5,5,5,7],[5,0,12,5],[5,5,12,7],[8.2,7,10.3,9]]
+ [[-15,-1,-5,14],[-5,-1,5,10],[5,-1,15,14]],
+ [[-14,-1,-5,5],[-14,5,-5,7],[-14,7,-5,13.5],[-5,-1,5,5],[-5,5,5,7],[5,-1,14,5],[5,5,14,7],[8.2,7,10.3,9]]
  ],
  rooms:[
- [...suiteRooms(0),['阅读厅',-13,6,-5,14],['开放厨房',-5,0,0,4.5],['餐厅',0,0,5,4.5],['挑高客厅',-5,4.5,5,10],['公卫',10,4.5,13,7],['休闲厅',5,4.5,10,14],['休闲厅东部',10,7,13,14]],
- [...suiteRooms(1),['家庭厅',-5,0,5,5],['观景平台',-12,5,12,7]]
+ [...suiteRooms(0),['阅读厅',-15,6,-5,14],['开放厨房',-5,-1,0,4.5],['餐厅',0,-1,5,4.5],['挑高客厅',-5,4.5,5,10],['公卫',12,4.5,15,7],['休闲厅',5,4.5,12,14],['休闲厅东部',12,7,15,14]],
+ [...suiteRooms(1),['家庭厅',-5,-1,5,5],['观景平台',-14,5,14,7]]
  ],
  // Wall format: x1,z1,x2,z2, type, optional clear opening intervals along segment.
  // Doors are true gaps, not painted on walls. Openings in shared room boundaries
@@ -38,23 +38,23 @@ export const court = Object.freeze({
  partitions:[
  [
  ...suiteWalls(0),
- [-5,0,-5,6,'solid'],[-5,6,-5,10,'solid',[[.45,3.55]]],
- [5,0,5,4.5,'solid'],[5,4.5,5,10,'solid',[[.5,5]]],
- [-13,6,-5,6,'solid',[[4.8,6.3]]],
- [5,4.5,13,4.5,'solid',[[1,2.5]]],
- [10,4.5,10,7,'solid'],[10,7,13,7,'solid',[[.8,1.85]]]
+ [-5,-1,-5,6,'solid'],[-5,6,-5,10,'solid',[[.45,3.55]]],
+ [5,-1,5,4.5,'solid'],[5,4.5,5,10,'solid',[[.5,5]]],
+ [-15,6,-5,6,'solid',[[6.8,8.3]]],
+ [5,4.5,15,4.5,'solid',[[1,2.5]]],
+ [12,4.5,12,7,'solid'],[12,7,15,7,'solid',[[.8,1.85]]]
  ],
  [
  ...suiteWalls(1),
- [-5,0,-5,5,'solid'],[5,0,5,5,'solid'],
- [-12,5,-5,5,'solid',[[4.5,6]]],[5,5,12,5,'solid',[[1,2.5]]],
- [-12,7,-5,7,'solid',[[3.8,5.3]]],[-5,7,-5,12,'solid']
+ [-5,-1,-5,5,'solid'],[5,-1,5,5,'solid'],
+ [-14,5,-5,5,'solid',[[6.5,8]]],[5,5,14,5,'solid',[[1,2.5]]],
+ [-14,7,-5,7,'solid',[[5.8,7.3]]],[-5,7,-5,13.5,'solid']
  ]
  ],
  // North-facing private rooms have window bands; courtyard facades are glass.
  facades:[
- [[-13,0,-10.2,0,'solid'],[-10.2,0,10.2,0,'band'],[10.2,0,13,0,'solid'],[-13,0,-13,6,'solid'],[-13,6,-13,14,'glass'],[-13,14,-5,14,'glass',[[5.5,7.2]]],[-5,10,-5,14,'glass',[[.8,2.6]]],[-5,10,5,10,'glass',[[4,6]]],[5,10,5,14,'glass',[[.8,2.6]]],[5,14,13,14,'glass',[[.8,2.5]]],[13,0,13,7,'solid'],[13,7,13,14,'glass']],
- [[-12,0,-9.2,0,'solid'],[-9.2,0,9.2,0,'band'],[9.2,0,12,0,'solid'],[-12,0,-12,7,'solid'],[-12,7,-12,12,'solid'],[-12,12,-9.2,12,'solid'],[-9.2,12,-5,12,'glass'],[-5,10,-5,12,'glass'],[-5,10,5,10,'glass'],[5,10,5,12,'glass'],[5,12,12,12,'glass'],[12,0,12,5,'solid'],[12,5,12,12,'glass']]
+ [[-15,-1,-11.8,-1,'solid'],[-11.8,-1,11.8,-1,'band'],[11.8,-1,15,-1,'solid'],[-15,-1,-15,6,'solid'],[-15,6,-15,14,'glass'],[-15,14,-5,14,'glass',[[7.5,9.2]]],[-5,10,-5,14,'glass',[[.8,2.6]]],[-5,10,5,10,'glass',[[4,6]]],[5,10,5,14,'glass',[[.8,2.6]]],[5,14,15,14,'glass',[[.8,2.5]]],[15,-1,15,7,'solid'],[15,7,15,14,'glass']],
+ [[-14,-1,-11.2,-1,'solid'],[-11.2,-1,11.2,-1,'band'],[11.2,-1,14,-1,'solid'],[-14,-1,-14,13.5,'solid'],[-14,13.5,-11.2,13.5,'solid'],[-11.2,13.5,-5,13.5,'glass'],[-5,10,-5,13.5,'glass'],[-5,10,5,10,'glass'],[5,10,5,13.5,'glass'],[5,13.5,14,13.5,'glass'],[14,-1,14,5,'solid'],[14,5,14,13.5,'glass']]
  ],
  stair:{cx:8.2,cz:10.4,inner:1.45,outer:2.85,start:65,end:270,steps:24,landing:[8.2,7,10.3,9]}
 });
@@ -92,7 +92,7 @@ export function planAudit(){
  const overlap=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
  for(const s of suites){
   const {bed,bath,closet,entry,floor}=s;
-  if(bed[2]-bed[0]<4.1||bed[3]-bed[1]<4.4||area(bath)<6||area(closet)<6)issues.push(s.name+' insufficient space');
+  if(bed[2]-bed[0]<6.1||bed[3]-bed[1]<5.4||area(bed)<37||s.name==='主卧'&&area(bed)<40||area(bath)<8||area(closet)<8)issues.push(s.name+' insufficient space');
   if(overlap(bed,bath)||overlap(bed,closet)||overlap(bath,closet))issues.push(s.name+' overlapping rooms');
   for(const r of [bed,bath,closet]){
    if(!court.floors[floor].some(f=>contains(f,r[0],r[1])&&contains(f,r[2],r[3])))issues.push(s.name+' outside slab');
