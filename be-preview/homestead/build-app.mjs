@@ -1,4 +1,4 @@
-import {estateCost,planEstateConstruction,planEstateRemoval} from './tingyu-estate-lifecycle.mjs';
+import {estateCost,planEstateConstruction,planEstateRemoval} from './tingyu-estate-lifecycle.mjs?v=2';
 import {isCanopyVilla,villaCourtyardCost,planVillaCourtyard} from './villa-courtyard.mjs?v=2';
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=4';
 import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalog.mjs?v=1';
@@ -251,7 +251,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   root.querySelector('[data-estate-back]').onclick=board;
   const status=root.querySelector('[data-site-reasons]');
   try{
-   const {estateCenter,estateSite,surveyEstateSite,findEstateSite}=await import('./tingyu-estate-site.mjs?v=3');
+   const {estateCenter,estateSite,surveyEstateSite,findEstateSite}=await import('./tingyu-estate-site.mjs?v=4');
    if(!root.isConnected||signal.aborted)return;
    const start=enterOverview();
    scene.setPaused(false);scene.setHarvestMode(true);
