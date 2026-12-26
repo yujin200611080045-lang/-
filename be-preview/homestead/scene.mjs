@@ -180,6 +180,22 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   const environment=createEnvironment(scene,state.seed,world.terrain.experimental===true);resources.push(environment.dispose);labelAdded(beforeEnvironment,'environment');
   landChunks.root.visible=false;scene.add(landDisplay,landChunks.root,water.root,plants.root);
   markHome('buildings-create');const built=createSiteBuildings(scene,world);resources.push(built.dispose);
+  let estateGhost=null,estateGhostRequest=0,estateModule=null;
+  function clearEstateGhost(){estateGhostRequest++;estateGhost?.dispose();estateGhost=null;dirty=true;}
+  resources.push(clearEstateGhost);
+  async function previewEstateSite(pose,valid){
+   if(!pose){clearEstateGhost();return;}
+   const request=++estateGhostRequest;
+   if(!estateGhost){
+    estateModule??=import('./tingyu-watercourt-model.mjs?v=9');
+    let module;try{module=await estateModule;}catch(error){estateModule=null;throw error;}
+    if(disposed||request!==estateGhostRequest)return;
+    estateGhost=module.createTingyu();scene.add(estateGhost.root);
+    estateGhost.root.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
+   }
+   estateGhost.root.position.set(pose.x,pose.y,pose.z);estateGhost.root.rotation.y=pose.angle;
+   estateGhost.root.userData.siteValid=valid;dirty=true;
+  }
   const beforeBuildings=new Set(scene.children);built.sync(state.buildings);labelAdded(beforeBuildings,'buildings');markHome('buildings-done');
   markHome('furniture-view-create');const beforeFurniture=new Set(scene.children);const furnishing=createFurnitureView(scene,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(furnishing.dispose);labelAdded(beforeFurniture,'furniture');
   const beforeOutdoor=new Set(scene.children);const outdoor=createOutdoorView(scene,world,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(outdoor.dispose);labelAdded(beforeOutdoor,'outdoor');
@@ -725,6 +741,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    setHarvestMode(enabled){harvesting=enabled},
    setOverlay(callback){overlay=callback;dirty=true},
    select(id){plants.select(id);dirty=true},
+   previewEstateSite,
    previewHouse(plan,layout,pose,valid){
     if(disposed)return;
     built.preview(plan,layout,pose,valid);dirty=true;
