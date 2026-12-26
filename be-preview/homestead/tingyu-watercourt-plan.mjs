@@ -140,13 +140,15 @@ export function stairPoint(t,r=(court.stair.inner+court.stair.outer)/2){
  const s=court.stair,a=(s.start+(s.end-s.start)*t)*Math.PI/180;
  return {x:s.cx+r*Math.cos(a),y:court.floorY[0]+(court.floorY[1]-court.floorY[0])*t,z:s.cz+r*Math.sin(a)};
 }
-export function stairSurfaceAt(x,z){
+export function stairProgressAt(x,z){
  const s=court.stair,r=Math.hypot(x-s.cx,z-s.cz);
  if(r<s.inner||r>s.outer)return null;
  let a=Math.atan2(z-s.cz,x-s.cx)*180/Math.PI;if(a<0)a+=360;
  if(a<s.start||a>s.end)return null;
- const t=(a-s.start)/(s.end-s.start);
- return court.floorY[0]+(court.floorY[1]-court.floorY[0])*Math.min(s.steps,Math.floor(t*s.steps)+1)/s.steps;
+ return (a-s.start)/(s.end-s.start);
+}
+export function stairSurfaceAt(x,z){const t=stairProgressAt(x,z);if(t===null)return null;return stairPoint(Math.min(court.stair.steps,Math.floor(t*court.stair.steps)+1)/court.stair.steps).y;}
+export function stairVisualHeightAt(x,z){const t=stairProgressAt(x,z);if(t===null)return null;return stairPoint(Math.min(1,t+.5/court.stair.steps)).y;
 }
 export function planAudit(){
  const issues=[],s=court.stair,p=court.pool,t=court.tea,b=court.bridge;
