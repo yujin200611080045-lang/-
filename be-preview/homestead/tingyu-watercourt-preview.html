@@ -15,19 +15,53 @@ main{flex:1;position:relative;min-height:0}canvas{display:block;width:100%;heigh
 nav{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px 8px max(13px,env(safe-area-inset-bottom));background:#f3f2ec}
 button{font:inherit;font-size:12px;border:0;border-radius:20px;background:#e5e5de;color:#4f554d;padding:10px 13px;cursor:pointer;min-height:40px}
 button[aria-pressed=true]{background:#525e55;color:white}button:focus-visible{outline:2px solid #6d8a75;outline-offset:2px}
+#suite-plans{position:absolute;inset:0;background:#f3f2ec;overflow:auto;padding:16px 18px;z-index:2}
+#suite-plans[hidden]{display:none}.suite-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:16px}
+.suite-grid article{padding:10px 12px;background:#e8e6dd;border-radius:10px}.suite-grid h2{font-size:15px;margin:0 0 5px;font-weight:500}.suite-grid svg{width:100%;max-height:240px;display:block}
+#suite-plans p{font-size:12px;color:#697169;margin:0 0 12px}
 </style>
 </head>
 <body>
 <header><h1>听雨 · 水院</h1><small>独立建筑原型 / 不读写存档</small></header>
-<main id="stage"><div id="notice" role="status">加载模型…</div><div id="stats"></div></main>
+<main id="stage"><div id="notice" role="status">加载模型…</div><div id="stats"></div><section id="suite-plans" hidden aria-label="卧室套房布局"><p>虚线表示双人床及活动空间示例；仅供布置参考，不固定任何家具。</p><div class="suite-grid"></div></section></main>
 <nav aria-label="建筑视角">
 <button data-mode="all" aria-pressed="true">完整建筑</button><button data-mode="second" aria-pressed="false">二楼剖视</button><button data-mode="first" aria-pressed="false">一楼剖视</button>
-<button data-camera="front">正面</button><button data-camera="orbit">斜俯视</button><button data-camera="top">俯视</button><button data-zoom=".84" aria-label="放大">＋</button><button data-zoom="1.19" aria-label="缩小">－</button>
+<button data-suites aria-pressed="false">套房平面</button><button data-camera="front">正面</button><button data-camera="orbit">斜俯视</button><button data-camera="top">俯视</button><button data-zoom=".84" aria-label="放大">＋</button><button data-zoom="1.19" aria-label="缩小">－</button>
 </nav>
 <script type="module">
 import * as THREE from '../park-vendor/three.module.js';
-import {createTingyu} from './tingyu-watercourt-model.mjs';
+import {createTingyu} from './tingyu-watercourt-model.mjs?v=2';
+import {suites} from './tingyu-watercourt-plan.mjs?v=2';
 const stage=document.querySelector('#stage'),notice=document.querySelector('#notice'),stats=document.querySelector('#stats');
+const suitePanel=document.querySelector('#suite-plans'),suiteButton=document.querySelector('[data-suites]');
+const ns='http://www.w3.org/2000/svg';
+function svgNode(name,attrs,text){
+ const n=document.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text)n.textContent=text;return n;
+}
+for(const s of suites){
+ const article=document.createElement('article'),title=document.createElement('h2'),[x,z,X,Z]=s.bed;
+ title.textContent=(s.floor+1)+'F · '+s.name+' / 卧室 '+((X-x)*(Z-z)).toFixed(1)+' m²';article.append(title);
+ const all=[s.bed,s.bath,s.closet],left=Math.min(...all.map(r=>r[0])),top=Math.min(...all.map(r=>r[1])),right=Math.max(...all.map(r=>r[2])),bottom=Math.max(...all.map(r=>r[3]));
+ const svg=svgNode('svg',{viewBox:[left-.3,top-.5,right-left+.6,bottom-top+1].join(' '),role:'img','aria-label':s.name+'矩形卧室与相邻私卫、衣帽间'});
+ for(const [i,r] of all.entries()){
+  const [a,b,c,d]=r;
+  svg.append(svgNode('rect',{x:a,y:b,width:c-a,height:d-b,fill:['#e9d8be','#c9d9d1','#d6c7b2'][i],stroke:'#70685c','stroke-width':.075}));
+  if(i)svg.append(svgNode('text',{x:(a+c)/2,y:(b+d)/2+.08,'font-size':.26,'text-anchor':'middle',fill:'#514b40'},i===1?'私卫':'衣帽间'));
+ }
+ // Draw the same service and entry openings as the actual model.
+ const wallX=s.bed[2]===s.bath[0]?s.bed[2]:s.bed[0];
+ for(const r of [s.bath,s.closet]){
+  const mid=(r[1]+r[3])/2;
+  svg.append(svgNode('line',{x1:wallX,x2:wallX,y1:mid-.52,y2:mid+.52,stroke:'#f3f2ec','stroke-width':.15}));
+ }
+ svg.append(svgNode('line',{x1:s.entry[0],y1:s.entry[1],x2:s.entry[2],y2:s.entry[3],stroke:'#f3f2ec','stroke-width':.15}));
+ const cx=(x+X)/2;
+ svg.append(svgNode('rect',{x:cx-1.75,y:z+.4,width:3.5,height:3.2,fill:'none',stroke:'#928c7b','stroke-width':.035,'stroke-dasharray':'.12 .09'}));
+ svg.append(svgNode('rect',{x:cx-1,y:z+.4,width:2,height:2.2,rx:.08,fill:'#f5efe5',stroke:'#a99a86','stroke-width':.04}));
+ for(const dx of [-.83,.08])svg.append(svgNode('rect',{x:cx+dx,y:z+.54,width:.75,height:.42,rx:.05,fill:'#e3d6c5'}));
+ svg.append(svgNode('text',{x:cx,y:Z-.28,'font-size':.27,'text-anchor':'middle',fill:'#514b40'},(X-x).toFixed(1)+' × '+(Z-z).toFixed(1)+' m'));
+ article.append(svg);suitePanel.querySelector('.suite-grid').append(article);
+}
 try{
  const model=createTingyu(),scene=new THREE.Scene();
  scene.background=new THREE.Color(0xe6e9e3);scene.add(model.root);
@@ -64,6 +98,8 @@ try{
  canvas.addEventListener('wheel',e=>{e.preventDefault();distance=clamp(distance*Math.exp(e.deltaY*.001),16,95);draw()},{passive:false});
  document.querySelector('nav').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b===suiteButton){suitePanel.hidden=!suitePanel.hidden;suiteButton.setAttribute('aria-pressed',String(!suitePanel.hidden));return;}
+  suitePanel.hidden=true;suiteButton.setAttribute('aria-pressed','false');
   if(b.dataset.mode){model.setView(b.dataset.mode);renderer.shadowMap.needsUpdate=true;for(const other of document.querySelectorAll('[data-mode]'))other.setAttribute('aria-pressed',String(other===b));if(b.dataset.mode!=='all')el=1.13}
   if(b.dataset.camera){({front:()=>{az=0;el=.13;distance=44},orbit:()=>{az=.31;el=.48;distance=52},top:()=>{az=0;el=1.55;distance=51}}[b.dataset.camera])()}
   if(b.dataset.zoom)distance=clamp(distance*Number(b.dataset.zoom),16,95);

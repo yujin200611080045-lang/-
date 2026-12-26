@@ -89,7 +89,7 @@ test('official house upgrade rejects returned or moved furniture, including surf
  assert.equal(preservesPlacedFurniture(before,state([parent]),'home'),false);
 });
 test('all six legacy house blueprints and the Jiangnan and integrated villa candidates retain accessible layouts after save roundtrip',()=>{
- const houses=[...listBuildingPresets().filter(p=>p.legacy||p.id==='jiangnan-courtyard'),...listPreviewPresets()];
+ const houses=[...listBuildingPresets({includeRetired:true}).filter(p=>p.legacy||p.id==='jiangnan-courtyard'),...listPreviewPresets()];
  assert.equal(houses.filter(p=>p.legacy).length,6);
  for(const p of houses){
   const plan=readPlan(JSON.parse(JSON.stringify(copyBuildingPreset(p))));
