@@ -133,3 +133,16 @@ test('autonomous grand court navigation uses production A star to reach represen
   assert.ok(Math.hypot(end.x-target.x,end.z-target.z)<.01&&Math.abs(end.feet-target.feet)<.04,name+' wrong destination');
  }
 });
+
+test('closed doors remain physical obstacles but autonomous planning may plan a route through an openable gate',()=>{
+ const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan);
+ const pose={x:0,y:1,z:0,angle:0,foundation:'solid'},terrain={experimental:true,sample:()=>({y:.985,shore:5,wet:5,slope:0,waterLevel:null})};
+ const world={terrain,blocksWalking:()=>false,structureFloors:(x,z)=>surfaceCandidates(d,pose,terrain,x,z,true),blocksStructure:(x,z,feet,head,options)=>blocksHouse(d,pose,x,z,feet,head,()=>options.routeDoors?-Math.PI/2:0,options.radius)};
+ const start={x:15,z:24.75,feet:1},target={x:15,z:23,feet:1},dimensions={height:1.7,radius:.24};
+ assert.equal(walkingContact(world,15,24,1,dimensions),null);
+ assert.ok(walkingContact(world,15,24,1,{...dimensions,routeDoors:true}));
+ const path=characterPath(world,start,target,{...dimensions,routeDoors:true,maxNodes:8000,step:.20});
+ assert.ok(path?.length);
+ assert.ok(Math.hypot(path.at(-1).x-target.x,path.at(-1).z-target.z)<.01);
+ assert.equal(walkingContact(world,15,24,1,dimensions),null,'planning alone must not mutate physical door state');
+});
