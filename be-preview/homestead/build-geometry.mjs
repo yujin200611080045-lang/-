@@ -451,7 +451,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const [cx,cz]=edgeCenter(edge,metric),h=edge.startsWith('h:'),height=wallHeight*.87,run=wallLength*.82;
     block(3,'pine',cx,y+wallHeight/2,cz,Math.hypot(height,run),.095,.195,{rz:Math.atan2(height,run),ry:h?0:-Math.PI/2,color:trim,occluding:true,side:wallSide(edge)});
    }
-   if(wall.type==='wall')across(2,mat,edge,y+wallHeight/2,wallLength,wallHeight,width);
+   if(wall.type==='wall')across(2,mat,edge,y+wallHeight/2,wallLength,wallHeight,width,0,grandCourt&&mat==='limestone'?'#e9e5dc':undefined);
    else{
     const door=wall.type==='door';
     const dimensions=openingDimensions(wall,wallHeight,wallLength),span=dimensions.width;
@@ -472,15 +472,15 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(!ghost)makeOpening(edge,level,y,openingLow,openingHigh,door);
     const remainder=(wallLength-span)/2;
     for(const side of [-1,1]){
-     across(2,mat,edge,y+wallHeight/2,remainder,wallHeight,width,side*(span/2+remainder/2));
+     across(2,mat,edge,y+wallHeight/2,remainder,wallHeight,width,side*(span/2+remainder/2),grandCourt&&mat==='limestone'?'#e9e5dc':undefined);
      if(modernVilla||grandCourt&&style==='panoramic')across(3,'metal',edge,y+(openingHigh+openingLow)/2,grandCourt?.024:.04,openingHigh-openingLow,.146,side*(span/2-(grandCourt?.012:.020)),'#514943');
      else across(3,'pine',edge,y+(openingHigh+openingLow)/2,style==='trim'?.11:.077,openingHigh-openingLow+.04,.182,side*(span/2-.038),trim);
     }
-    if(openingLow>0)across(2,mat,edge,y+openingLow/2,span,openingLow,width);
+    if(openingLow>0)across(2,mat,edge,y+openingLow/2,span,openingLow,width,0,grandCourt&&mat==='limestone'?'#e9e5dc':undefined);
     // Continuous narrow sill for modern glazing, inside the existing wall envelope.
     if((modernVilla||grandCourt)&&!door&&style==='panoramic')across(3,'metal',edge,y+openingLow+.012,span+.04,.024,.132,0,'#514943');
     const crown=wallHeight-openingHigh;
-    across(2,mat,edge,y+openingHigh+crown/2,span,crown,width);
+    across(2,mat,edge,y+openingHigh+crown/2,span,crown,width,0,grandCourt&&mat==='limestone'?'#e9e5dc':undefined);
     if(modernVilla||grandCourt&&style==='panoramic')across(3,'metal',edge,y+openingHigh-.018,span+.04,.038,.146,0,'#514943');
     else across(3,'pine',edge,y+openingHigh-.025,span+.09,style==='trim'?.115:.078,.194,0,trim);
     if(door&&index===(description.grade??0)){
