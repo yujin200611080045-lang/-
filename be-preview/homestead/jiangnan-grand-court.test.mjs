@@ -92,3 +92,22 @@ test('grand court outdoor route reaches the entrance hall, tea deck and moon gat
   assert.ok(walk(21,z),'moon gate contact blocked at '+z+' direction '+dir);
  }
 });
+
+import {legacyGrandCourtPlan} from './build-presets.mjs';
+import {layoutSignature,upgradeOfficialPresets} from './preset-upgrade.mjs';
+test('grand court upgrades only exact old official plans and leaves furnished houses intact',()=>{
+ const old=legacyGrandCourtPlan(),latest=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court').plan;
+ const draft={...structuredClone(old),id:'draft',name:'我的住宅'},edited={...structuredClone(old),id:'edited'};
+ edited.levels[0].cells['0,0']='marble';
+ const house={id:'existing',plan:{...structuredClone(old),id:'existing-plan'},x:0,y:1,z:0,angle:0,doors:{},windows:{}};
+ const furniture={items:[{id:'chair',placement:{buildingId:'existing',x:1,z:1,y:1}}]};
+ const state={blueprints:[draft,edited],buildings:[house],furniture,houseUpgradeBackups:{}};
+ // A furnished house must be excluded before the site or furniture solver is called.
+ const result=upgradeOfficialPresets(state,null);
+ assert.equal(result.skipped,1);assert.equal(result.upgraded,0);
+ assert.equal(result.state.buildings[0],house);assert.equal(result.state.furniture,furniture);
+ assert.equal(layoutSignature(result.state.blueprints[0]),layoutSignature(latest));
+ assert.equal(result.state.blueprints[0].id,'draft');assert.equal(result.state.blueprints[0].name,'我的住宅');
+ assert.equal(result.state.blueprints[1],edited);
+ assert.equal(layoutSignature(state.blueprints[0]),layoutSignature(old));
+});
