@@ -1,6 +1,6 @@
-import {isEstate,estateGradingSite} from './tingyu-estate-foundation.mjs';
+import {isEstate,estateGradingSite} from './tingyu-estate-foundation.mjs?v=2';
 import {localPoint} from './build-transform.mjs';
-import {excavationCells} from './basement-excavation.mjs';
+import {excavationCells} from './basement-excavation.mjs?v=3';
 import {rectAt,cleanMetric} from './build-metric.mjs';
 export const gradeApron=10;
 export function gradingSites(buildings){
