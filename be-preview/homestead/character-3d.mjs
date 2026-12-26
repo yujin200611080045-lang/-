@@ -122,7 +122,7 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
   }
   const stair=world.structureFloors?.(at.x,at.z)?.find(s=>s.mode==='stairs'&&Number.isFinite(s.visualFeet)&&Math.abs(s.feet-at.feet)<.02);
   if(stair){stairBlend=true;visualY=stair.visualFeet;}else if(stairBlend&&Number.isFinite(visualY)&&Math.abs(at.feet-visualY)<.25){visualY+=(at.feet-visualY)*(1-Math.exp(-dt*18));if(Math.abs(at.feet-visualY)<.005){visualY=at.feet;stairBlend=false;}}else{visualY=at.feet;stairBlend=false;}
-  group.position.set(at.x,visualY,at.z);group.rotation.x=0;shadow.visible=true;
+  group.position.set(at.x,visualY,at.z);group.rotation.x=0;shadow.visible=true;shadow.position.y=.015+at.feet-visualY;
   const range=camera?camera.position.distanceTo(group.position):0;
   const projection=camera?group.position.clone().add(new T.Vector3(0,.5,0)).project(camera):null;
   group.visible=range<78&&(!projection||Math.abs(projection.x)<1.3&&Math.abs(projection.y)<1.4&&projection.z>-1&&projection.z<1);
