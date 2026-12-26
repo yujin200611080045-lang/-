@@ -215,6 +215,18 @@ export function gardenArchHalfWidth(opening,height){
  const band=Math.ceil(t*12)/12;
  return opening.width/2*Math.sqrt(Math.max(0,1-band*band));
 }
+// Gate leaves swing inward together around their respective jambs.
+export function blocksGrandCourtGate(edge,height,angle,x,z,radius,wall={},metric){
+ const hinge=doorHinge(edge,height,wall,metric),half=hinge.span/2,a=Math.abs(angle);
+ const [u,v]=localPoint({...hinge,angle:hinge.base},x,z);
+ const c=Math.cos(a),s=Math.sin(a);
+ // The right leaf uses a mirrored local frame.
+ for(const d of [u,hinge.span-u]){
+  const along=d*c-v*s,across=d*s+v*c;
+  if(along>-radius&&along<half+radius&&Math.abs(across)<radius+.055)return true;
+ }
+ return false;
+}
 export function blocksDoor(edge,height,angle,x,z,radius,wall={},metric){
  const hinge=doorHinge(edge,height,wall,metric);
  const sliding=wall.mode==='slide';
@@ -364,7 +376,7 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
 
   }
   if(top>base)for(const [edge,wall] of slot.walls){
-   if(wall.type==='door'&&!jiangnanPortal(slot.level,edge,wall)&&!modernMoonPortal(slot.level,edge,wall)&&y<base+openingDimensions(wall,slot.level.height,edgeAt(metric,edge).length).top&&blocksDoor(edge,slot.level.height,doorAngle(doorKey(slot.level,edge)),x,z,radius,wall,metric))return true;
+   if(wall.type==='door'&&!jiangnanPortal(slot.level,edge,wall)&&!modernMoonPortal(slot.level,edge,wall)&&y<base+openingDimensions(wall,slot.level.height,edgeAt(metric,edge).length).top&&(grandCourtFront(slot.level,edge)?blocksGrandCourtGate:blocksDoor)(edge,slot.level.height,doorAngle(doorKey(slot.level,edge)),x,z,radius,wall,metric))return true;
   }
   for(const edge of edges){
    if(!slot.rails.has(edge))continue;
