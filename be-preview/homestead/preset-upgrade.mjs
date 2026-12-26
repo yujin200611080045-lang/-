@@ -1,4 +1,4 @@
-import {listBuildingPresets,listPreviewPresets,auditPresetAccess,upgradeVillaTerrace} from './build-presets.mjs?v=22';
+import {listBuildingPresets,listPreviewPresets,auditPresetAccess,upgradeVillaTerrace} from './build-presets.mjs?v=23';
 import {describePlan,readPlan} from './build-plan.mjs?v=5';
 import {placementReport} from './build-site.mjs?v=8';
 import {reconcileFurniture} from './furniture-state.mjs?v=33';
