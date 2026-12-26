@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {listBuildingPresets,auditPresetAccess} from './build-presets.mjs';import {describePlan,readPlan,edgeCells} from './build-plan.mjs';
-test('grand courtyard is two levels with continuous indoor wings and accessible private suites',()=>{const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(readPlan(JSON.parse(JSON.stringify(p.plan)))),s=d.levels[0],u=d.levels[1];assert.equal(d.levels.length,2);assert.ok(d.levels.every(v=>v.level.height===4.2));assert.equal(Object.keys(s.level.decks).length,42);assert.ok(s.level.rooms);assert.ok(u.holes.has('6,2'));assert.ok(!Object.hasOwn(u.level.cells,'3,8'));for(const edge of ['v:4,1','v:11,1'])assert.ok(!s.walls.has(edge));assert.deepEqual(d.errors,[]);assert.deepEqual(auditPresetAccess(d),[]);});
+test('grand courtyard is two levels with continuous indoor wings and accessible private suites',()=>{const p=listBuildingPresets({includeRetired:true}).find(p=>p.id==='jiangnan-grand-court'),d=describePlan(readPlan(JSON.parse(JSON.stringify(p.plan)))),s=d.levels[0],u=d.levels[1];assert.equal(d.levels.length,2);assert.ok(d.levels.every(v=>v.level.height===4.2));assert.equal(Object.keys(s.level.decks).length,42);assert.ok(s.level.rooms);assert.ok(u.holes.has('6,2'));assert.ok(!Object.hasOwn(u.level.cells,'3,8'));for(const edge of ['v:4,1','v:11,1'])assert.ok(!s.walls.has(edge));assert.deepEqual(d.errors,[]);assert.deepEqual(auditPresetAccess(d),[]);});
 
 import {stairAt} from './build-metric.mjs';
 import {blocksHouse,surfaceCandidates} from './build-space.mjs';
 import {walkingContact} from './walk-contact.mjs';
 test('grand court stair can be walked continuously in both directions with full body collision',()=>{
- const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan),slot=d.levels[0],stair=slot.walks[0],q=stairAt(d.metric,stair);
+ const p=listBuildingPresets({includeRetired:true}).find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan),slot=d.levels[0],stair=slot.walks[0],q=stairAt(d.metric,stair);
  const pose={x:0,y:1,z:0,angle:0},terrain={sample:()=>({y:0,shore:1,slope:0,waterLevel:null})};
  const world={terrain,blocksWalking:()=>false,structureFloors:(x,z)=>surfaceCandidates(d,pose,terrain,x,z,true),blocksStructure:(x,z,feet,head,options)=>blocksHouse(d,pose,x,z,feet,head,()=>-Math.PI/2,options.radius)};
  for(const dir of [1,-1]){
@@ -23,7 +23,7 @@ test('grand court stair can be walked continuously in both directions with full 
 
 import {blocksGrandCourtGate,doorHinge} from './build-space.mjs';
 test('paired courtyard gate blocks the centre when closed and clears it when opened inward',()=>{
- const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan),slot=d.levels[0],edge='h:7,12',wall=slot.walls.get(edge),h=doorHinge(edge,slot.level.height,wall,d.metric),cx=h.x+h.span/2;
+ const p=listBuildingPresets({includeRetired:true}).find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan),slot=d.levels[0],edge='h:7,12',wall=slot.walls.get(edge),h=doorHinge(edge,slot.level.height,wall,d.metric),cx=h.x+h.span/2;
  assert.ok(blocksGrandCourtGate(edge,slot.level.height,0,cx,h.z,.24,wall,d.metric));
  for(let z=h.z-1.1;z<=h.z+1.1;z+=.025)assert.equal(blocksGrandCourtGate(edge,slot.level.height,-Math.PI/2,cx,z,.24,wall,d.metric),false);
  assert.ok(blocksGrandCourtGate(edge,slot.level.height,-Math.PI/2,h.x,h.z-h.span/4,.24,wall,d.metric));
@@ -32,7 +32,7 @@ test('paired courtyard gate blocks the centre when closed and clears it when ope
 
 import {rectAt} from './build-metric.mjs';
 test('replanned grand court has a recessed upper footprint and walkable atrium gallery on all four sides',()=>{
- const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan),u=d.levels[1];
+ const p=listBuildingPresets({includeRetired:true}).find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan),u=d.levels[1];
  assert.equal(Object.keys(u.level.cells).length,55);
  for(const key of ['5,2','5,3','9,2','9,3','6,1','7,1','8,1','6,4','7,4','8,4']){
   assert.ok(Object.hasOwn(u.level.cells,key)&&!u.holes.has(key),'missing gallery floor '+key);
@@ -44,7 +44,7 @@ test('replanned grand court has a recessed upper footprint and walkable atrium g
  assert.equal(d.levels[0].walks[0].exit,'10,0');
 });
 test('replanned indoor room labels are reachable through actual walking contact from both floor landings',()=>{
- const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan);
+ const p=listBuildingPresets({includeRetired:true}).find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan);
  const pose={x:0,y:1,z:0,angle:0},terrain={sample:()=>({y:0,shore:1,slope:0,waterLevel:null})};
  const world={terrain,blocksWalking:()=>false,structureFloors:(x,z)=>surfaceCandidates(d,pose,terrain,x,z,true),blocksStructure:(x,z,feet,head,options)=>blocksHouse(d,pose,x,z,feet,head,()=>-Math.PI/2,options.radius)};
  for(const [i,slot] of d.levels.entries()){
@@ -69,7 +69,7 @@ test('replanned indoor room labels are reachable through actual walking contact 
 });
 
 test('grand court outdoor route reaches the entrance hall, tea deck and moon gate without crossing water or garden obstacles',()=>{
- const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan);
+ const p=listBuildingPresets({includeRetired:true}).find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan);
  const pose={x:0,y:1,z:0,angle:0,foundation:'solid'},terrain={experimental:true,sample:()=>({y:.985,shore:5,wet:5,slope:0,waterLevel:null})};
  const world={terrain,blocksWalking:()=>false,structureFloors:(x,z)=>surfaceCandidates(d,pose,terrain,x,z,true),blocksStructure:(x,z,feet,head,options)=>blocksHouse(d,pose,x,z,feet,head,()=>-Math.PI/2,options.radius)};
  // Restrict search to the actual courtyard and a narrow exterior entry strip.
@@ -95,8 +95,8 @@ test('grand court outdoor route reaches the entrance hall, tea deck and moon gat
 
 import {legacyGrandCourtPlan} from './build-presets.mjs';
 import {layoutSignature,upgradeOfficialPresets} from './preset-upgrade.mjs';
-test('grand court upgrades only exact old official plans and leaves furnished houses intact',()=>{
- const old=legacyGrandCourtPlan(),latest=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court').plan;
+test('retired grand court is not offered for new builds and existing plans remain unchanged',()=>{
+ const old=legacyGrandCourtPlan(),latest=listBuildingPresets({includeRetired:true}).find(p=>p.id==='jiangnan-grand-court').plan;
  const draft={...structuredClone(old),id:'draft',name:'我的住宅'},edited={...structuredClone(old),id:'edited'};
  edited.levels[0].cells['0,0']='marble';
  const house={id:'existing',plan:{...structuredClone(old),id:'existing-plan'},x:0,y:1,z:0,angle:0,doors:{},windows:{}};
@@ -104,9 +104,9 @@ test('grand court upgrades only exact old official plans and leaves furnished ho
  const state={blueprints:[draft,edited],buildings:[house],furniture,houseUpgradeBackups:{}};
  // A furnished house must be excluded before the site or furniture solver is called.
  const result=upgradeOfficialPresets(state,null);
- assert.equal(result.skipped,1);assert.equal(result.upgraded,0);
+ assert.ok(!listBuildingPresets().some(p=>p.id==='jiangnan-grand-court'||p.id==='jiangnan-courtyard'));assert.equal(result.skipped,0);assert.equal(result.upgraded,0);assert.equal(result.changed,false);
  assert.equal(result.state.buildings[0],house);assert.equal(result.state.furniture,furniture);
- assert.equal(layoutSignature(result.state.blueprints[0]),layoutSignature(latest));
+ assert.equal(layoutSignature(result.state.blueprints[0]),layoutSignature(old));
  assert.equal(result.state.blueprints[0].id,'draft');assert.equal(result.state.blueprints[0].name,'我的住宅');
  assert.equal(result.state.blueprints[1],edited);
  assert.equal(layoutSignature(state.blueprints[0]),layoutSignature(old));
@@ -114,7 +114,7 @@ test('grand court upgrades only exact old official plans and leaves furnished ho
 
 import {characterPath} from './character-path.mjs';
 test('autonomous grand court navigation uses production A star to reach representative rooms and change floors',()=>{
- const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan);
+ const p=listBuildingPresets({includeRetired:true}).find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan);
  const pose={x:0,y:1,z:0,angle:0,foundation:'solid'},terrain={experimental:true,sample:()=>({y:.985,shore:5,wet:5,slope:0,waterLevel:null})};
  const world={terrain,blocksWalking:()=>false,structureFloors:(x,z)=>surfaceCandidates(d,pose,terrain,x,z,true),blocksStructure:(x,z,feet,head,options)=>blocksHouse(d,pose,x,z,feet,head,()=>-Math.PI/2,options.radius)};
  const point=(i,key)=>{const [x,z]=key.split(',').map(Number),r=rectAt(d.metric,x,z);return {x:r.x,z:r.z,feet:pose.y+d.levels[i].y}};
@@ -135,7 +135,7 @@ test('autonomous grand court navigation uses production A star to reach represen
 });
 
 test('closed doors remain physical obstacles but autonomous planning may plan a route through an openable gate',()=>{
- const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan);
+ const p=listBuildingPresets({includeRetired:true}).find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan);
  const pose={x:0,y:1,z:0,angle:0,foundation:'solid'},terrain={experimental:true,sample:()=>({y:.985,shore:5,wet:5,slope:0,waterLevel:null})};
  const world={terrain,blocksWalking:()=>false,structureFloors:(x,z)=>surfaceCandidates(d,pose,terrain,x,z,true),blocksStructure:(x,z,feet,head,options)=>blocksHouse(d,pose,x,z,feet,head,()=>options.routeDoors?-Math.PI/2:0,options.radius)};
  const start={x:15,z:24.75,feet:1},target={x:15,z:23,feet:1},dimensions={height:1.7,radius:.24};
