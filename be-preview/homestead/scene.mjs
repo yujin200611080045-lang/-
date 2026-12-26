@@ -43,7 +43,7 @@ import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=68';
 import {coveredPlants} from './build-site.mjs?v=13';
-import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=39';
+import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=40';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=21';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
@@ -52,7 +52,7 @@ import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './fu
 import {createAnimals} from './animals-view.mjs?v=7';
 import {createOutdoorView} from './outdoor-view.mjs?v=11';
 import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=10';
-import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=39';
+import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=40';
 
 export function mountIsland(stage,state,parentSignal,onStatus,options={}){
  if(parentSignal.aborted)throw new DOMException('Island startup aborted','AbortError');
