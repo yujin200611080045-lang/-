@@ -67,3 +67,23 @@ test('replanned indoor room labels are reachable through actual walking contact 
   for(const [key,name] of Object.entries(slot.level.rooms))assert.ok(seen.has(key),'unreachable '+i+' '+name+' '+key);
  }
 });
+
+test('grand court outdoor route reaches the entrance hall, tea deck and moon gate without crossing water or garden obstacles',()=>{
+ const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan);
+ const pose={x:0,y:1,z:0,angle:0,foundation:'solid'},terrain={experimental:true,sample:()=>({y:.985,shore:5,wet:5,slope:0,waterLevel:null})};
+ const world={terrain,blocksWalking:()=>false,structureFloors:(x,z)=>surfaceCandidates(d,pose,terrain,x,z,true),blocksStructure:(x,z,feet,head,options)=>blocksHouse(d,pose,x,z,feet,head,()=>-Math.PI/2,options.radius)};
+ // Restrict search to the actual courtyard and a narrow exterior entry strip.
+ const allowed=(x,z)=>x>=8&&x<=22&&z>=10&&z<=25&&(z<=24||Math.abs(x-15)<=.5);
+ const start=[60,99],queue=[start],seen=new Set([start.join(',')]);
+ const walk=(x,z)=>{const c=walkingContact(world,x,z,1,{height:1.7,radius:.24});return !!c&&Math.abs(c.feet-1)<.05};
+ assert.ok(walk(start[0]/4,start[1]/4),'outside entry blocked');
+ for(let j=0;j<queue.length;j++){
+  const [a,b]=queue[j];
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const i=a+dx,k=b+dz,key=i+','+k,x=i/4,z=k/4;
+   if(seen.has(key)||!allowed(x,z)||!walk(x,z)||!walk((a+i)/8,(b+k)/8))continue;
+   seen.add(key);queue.push([i,k]);
+  }
+ }
+ for(const [name,x,z] of [['main entrance',15,11],['tea deck',12.5,20],['moon gate south landing',21,21]])assert.ok(seen.has([x*4,z*4].join(',')),'unreachable '+name);
+});
