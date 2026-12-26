@@ -91,6 +91,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Render independent watercourt preview
         shell: bash
         run: |
@@ -107,6 +110,34 @@ jobs:
           grep -E '<div id="stats">三角面 [1-9][0-9,]* · 绘制 [1-9]' /tmp/tingyu-render/dom.html
           "$chrome" "${flags[@]}" --screenshot=/tmp/tingyu-render/overview.png "$url"
           test -s /tmp/tingyu-render/overview.png
+          "$chrome" --headless --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --remote-debugging-port=9223 --remote-allow-origins='*' --user-data-dir=/tmp/tingyu-audit-profile "$url?audit=1" >/tmp/tingyu-audit-chrome.log 2>&1 &
+          browser=$!
+          trap 'kill "$browser" "$server" 2>/dev/null || true' EXIT
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          let tab;
+          for(let i=0;i<100;i++){
+            try{tab=(await (await fetch('http://127.0.0.1:9223/json/list')).json()).find(t=>t.type==='page'&&t.url.includes('audit=1'));}catch{}
+            if(tab)break;await sleep(250);
+          }
+          assert.ok(tab,'audit page did not launch');
+          const ws=new WebSocket(tab.webSocketDebuggerUrl);
+          await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+          let id=0;const pending=new Map();
+          ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id);}};
+          const evaluate=expression=>new Promise(resolve=>{const n=++id;pending.set(n,resolve);ws.send(JSON.stringify({id:n,method:'Runtime.evaluate',params:{expression,returnByValue:true}}));}).then(r=>r.result?.result?.value);
+          let status='';
+          for(let i=0;i<100;i++){
+            status=await evaluate("document.querySelector('#walk-status')?.textContent||''");
+            if(/91 件示例家具/.test(status))break;
+            if(/失败|检查发现/.test(status))break;
+            await sleep(250);
+          }
+          console.log(status);assert.match(status,/91 件示例家具 · 27 个区域可达 · 弧梯双向可走/);
+          assert.ok(await evaluate("document.querySelectorAll('#walk-map svg').length===2&&document.querySelector('#walk-target').options.length===29"));
+          ws.close();
+          JS
       - uses: actions/upload-artifact@v4
         with:
           name: tingyu-render
