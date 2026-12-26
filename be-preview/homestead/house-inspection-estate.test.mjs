@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {inspectionPresets,inspectionState,inspectionEstateAt} from './house-inspection.mjs';
+import {estateType,estateCenter,readEstatePlacement} from './tingyu-estate-site.mjs?v=2';
+const terrain={exploreRadius:150,sample:()=>({y:5,shore:2,wet:1})};
+test('fixed estate appears exactly once in inspection presets without a legacy grid plan',()=>{
+ const list=inspectionPresets(),fixed=list.filter(p=>p.id===estateType);
+ assert.equal(fixed.length,1);assert.equal(fixed[0].fixedEstate,true);assert.match(fixed[0].name,/听雨/);
+ assert.ok(list.some(p=>p.plan&&!p.fixedEstate));
+});
+test('temporary fixed estate uses surveyed site, centers the view, preserves real save',()=>{
+ const source={buildings:[{id:'saved'}],estates:[{id:'saved-estate'}],inventory:{stone:3},furniture:{items:[{id:'saved-chair'}]},outdoor:{farm:{plants:{a:1}}}};
+ const {estate,focus}=inspectionEstateAt(terrain,{x:0,z:0});
+ assert.ok(readEstatePlacement(estate));assert.equal(estate.x+estateCenter[0],0);assert.equal(estate.z+estateCenter[1],0);assert.ok(focus.distance>=70);
+ const temp=inspectionState(source,null,estate);assert.deepEqual(temp.estates,[estate]);assert.deepEqual(temp.buildings,[]);assert.deepEqual(temp.furniture.items,[]);assert.equal(temp.inventory.stone,3);
+ assert.equal(source.estates[0].id,'saved-estate');assert.equal(source.furniture.items.length,1);
+ const old=inspectionState(temp,{id:'old'});assert.deepEqual(old.estates,[]);assert.equal(old.buildings[0].id,'old');
+});
+test('estate inspection rejects natural water and unsafe coordinates',()=>{
+ assert.throws(()=>inspectionEstateAt({ ...terrain,sample:()=>({y:0,shore:0,wet:0})},{x:0,z:0}),/水系/);
+ assert.throws(()=>inspectionEstateAt(terrain,{x:NaN,z:0}),/镜头位置/);
+});
