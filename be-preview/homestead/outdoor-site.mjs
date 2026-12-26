@@ -1,6 +1,7 @@
 import {channelAt,pondDistance,clamp} from './terrain.mjs?v=6';
 import {localPoint,worldPoint,normalizeAngle} from './build-transform.mjs?v=1';
 import {describePlan,makeId} from './build-plan.mjs?v=5';
+import {estateVolumes} from './tingyu-estate-lifecycle.mjs';
 import {canClearPlant,intersectVolumes,objectsInVolumes,siteVolumes} from './build-space.mjs?v=9';
 import {planSiteClear,spendMaterials,toolAvailable} from './harvest.mjs?v=12';
 import {readAnimals} from './animals-state.mjs?v=26';
@@ -93,8 +94,8 @@ export function outdoorReport(world,state,row,skipId){
  const boxes=outdoorBoxes(row);
  const profile=category==='bridge'?bridgeProfile(world.terrain,row):null;
  const exact=boxes.map(shape=>({...shape,top:groundHeight(world.terrain,shape.x,shape.z)+(entry.size?2:1)}));
- if(entry.canopyRadius){const p=row.points[0],ground=groundHeight(world.terrain,p.x,p.z),canopy={x:p.x,z:p.z,hw:entry.canopyRadius,hd:entry.canopyRadius,angle:row.angle,bottom:ground+entry.height*.48,top:ground+entry.height};if((state.buildings??[]).some(h=>bakedHouse(h).some(b=>intersectVolumes(canopy,b))))return {error:'树冠与建筑重叠，请远离外墙',clear:[]};}
- const house=(state.buildings??[]).some(h=>bakedHouse(h).some(b=>boxes.some(a=>intersectVolumes(a,b))));
+ if(entry.canopyRadius){const p=row.points[0],ground=groundHeight(world.terrain,p.x,p.z),canopy={x:p.x,z:p.z,hw:entry.canopyRadius,hd:entry.canopyRadius,angle:row.angle,bottom:ground+entry.height*.48,top:ground+entry.height};if(estateVolumes(state).some(b=>intersectVolumes(canopy,b))||(state.buildings??[]).some(h=>bakedHouse(h).some(b=>intersectVolumes(canopy,b))))return {error:'树冠与建筑重叠，请远离外墙',clear:[]};}
+ const house=estateVolumes(state).some(b=>boxes.some(a=>intersectVolumes(a,b)))||(state.buildings??[]).some(h=>bakedHouse(h).some(b=>boxes.some(a=>intersectVolumes(a,b))));
  if(house)return {error:'这里与房屋或入口台阶重叠',clear:[]};
  for(const other of outdoorOf(state).objects){
   if(other.id===skipId)continue;
