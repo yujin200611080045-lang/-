@@ -5,7 +5,7 @@ function style(){
  const link=document.createElement('link');link.id='beCoupleRoomCSS';link.rel='stylesheet';
  link.href=new URL('./phone-couple-room.css?v=1',import.meta.url);document.head.append(link);
 }
-export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,appearance,days,enter,manage,close,toneOf}){
+export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,appearance,days,enter,manage,close,toneOf,loadPreviewAvatar}){
  style();
  root.innerHTML='<div class="roomWallpaper"></div><div class="roomWash"></div><header class="roomHeader"><button type="button" class="roomIcon" data-room-close aria-label="返回桌面">'+svg('M15 5l-7 7 7 7')+'</button><div class="roomTitle"><small>OUR LITTLE WORLD</small><h1>情侣空间</h1></div><button type="button" class="roomIcon" data-room-options aria-label="房间美化" aria-expanded="false">'+svg('M12 3v18 M3 12h18 M5.6 5.6l12.8 12.8 M18.4 5.6L5.6 18.4')+'</button></header><div class="roomOptions" hidden><label>房间装饰 <select data-room-theme><option value="neutral">日常</option><option value="spring">春节</option><option value="birthday">生日</option></select></label><label>界面色调 <select data-room-tone><option value="auto">随壁纸</option><option value="light">浅色</option><option value="dark">深色</option></select></label></div><div class="roomStage" aria-label="双人悬浮小屋">'+[0,1].map(i=>'<div class="roomPortrait" data-portrait="'+i+'" hidden></div><span class="roomName" data-name="'+i+'"></span><button type="button" class="roomTarget" data-side="'+i+'" aria-label="'+(i?'上下滑动切换面具':'上下滑动切换已绑定角色')+'"></button>').join('')+'</div><div class="roomMeta"><span data-role-index></span><span data-mask-index></span></div><p class="roomHint">上下滑动小人，切换角色与面具</p><div class="roomFoot"><p class="roomDays" aria-live="polite"></p><button type="button" class="roomEnter" data-room-enter>进入空间　↗</button><button type="button" class="roomManage" data-room-manage>管理绑定角色　›</button><p class="roomStatus" role="status"></p></div>';
  const q=s=>root.querySelector(s),stage=q('.roomStage'),status=q('.roomStatus');
@@ -57,6 +57,6 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
  position(0,32,42);position(1,68,42);update();
  import('./phone-couple-room-render.mjs?v=1').then(module=>{
   if(!root.isConnected)return;
-  scene=module.mountCoupleRoom(stage,{onAvatar:avatarState,onError:msg=>{status.textContent=msg;for(let i=0;i<2;i++)avatarState(i,false,msg)},onPosition:position});scene.setTheme(theme);update();
+  scene=module.mountCoupleRoom(stage,{onAvatar:avatarState,onError:msg=>{status.textContent=msg;for(let i=0;i<2;i++)avatarState(i,false,msg)},onPosition:position,loadPreviewAvatar});scene.setTheme(theme);update();
  }).catch(e=>{if(root.isConnected)status.textContent='3D 暂不可用，仍可选择角色和面具'});
 }
