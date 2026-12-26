@@ -1,4 +1,4 @@
-import {gradingSites,gradeElevation} from './basement-grading.mjs';
+import {gradingSites,gradeElevation} from './basement-grading.mjs?v=2';
 import {excavationCells,clipTerrainTriangle} from './basement-excavation.mjs';
 // Spatial bins bound clipping work to terrain faces close to a basement.
 export function excavationIndex(cells,size=8){
@@ -14,8 +14,8 @@ export function excavationIndex(cells,size=8){
 // Keep original indexed vertices; append only vertices for clipped faces.
 // Source attributes and indices are never mutated.
 export function cutTerrainGeometry(THREE,source,buildings,terrain){
- const cuts=excavationCells(buildings);if(!cuts.length)return source;
- const query=excavationIndex(cuts),attrs=Object.entries(source.attributes),pos=source.attributes.position,extra=attrs.filter(([k])=>k!=='position'),sites=gradingSites(buildings);
+ const cuts=excavationCells(buildings),sites=gradingSites(buildings);if(!cuts.length&&!sites.length)return source;
+ const query=excavationIndex(cuts),attrs=Object.entries(source.attributes),pos=source.attributes.position,extra=attrs.filter(([k])=>k!=='position');
  const graded=new Float32Array(pos.array);for(let i=0;i<pos.count;i++)graded[i*3+1]=gradeElevation(sites,pos.getX(i),pos.getZ(i),pos.getY(i),terrain);
  const additions=Object.fromEntries(attrs.map(([k])=>[k,[]])),indices=[];
  const read=i=>[pos.getX(i),pos.getZ(i),graded[i*3+1],...extra.flatMap(([,a])=>Array.from(a.array.subarray(i*a.itemSize,(i+1)*a.itemSize)))];
