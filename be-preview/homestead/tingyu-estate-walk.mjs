@@ -59,6 +59,8 @@ export function createEstateWorld({items=[],opened=[]}={}){
  function blocks(x,z,feet,head,options={}){
   const radius=options.radius??.18;
   if(furniture(x,z,feet,head,radius))return true;
+  // Reject capsule overhang on water, voids and stair sides, while allowing normal tread transitions.
+  for(let k=0;k<8;k++){const a=k*Math.PI/4;if(!surface(x+radius*Math.cos(a),z+radius*Math.sin(a)).some(v=>v.feet>=feet-.246&&v.feet<=feet+.206))return true;}
   if(feet<y1-.22&&head>y1-.21&&has(slabs[1],x,z))return true;
   const floor=feet>=y1-.20?1:0;
   // Low floor supports, full-height walls, upper glass guardrails.
@@ -114,17 +116,34 @@ export function sampleEstateFurniture(){
  function addRoom(name,r,floor,kind){
   for(const [index,id] of schemes[kind].entries()){
    const spec=furnitureCatalog[id];if(!spec)throw Error('missing furniture '+id);
-   const W=spec.width,D=spec.depth,angle=0;
+   const W=spec.width,D=spec.depth;
    const candidates=[];
-   for(const v of [.20,.80,.35,.65,.5])for(const u of [.22,.78,.35,.65,.5])candidates.push([r[0]+(r[2]-r[0])*u,r[1]+(r[3]-r[1])*v]);
-   const p=candidates.find(([x,z])=>{
-    if(!fits(r,x,z,W,D))return false;
-    // An intentionally conservative radial buffer reserves door leaves and approaches.
-    if(doors.some(d=>d.floor===floor&&dist(x,z,[d.x1,d.z1,d.x2,d.z2])<Math.hypot(W,D)/2+(d.style==='private'?d.width:.7)))return false;
+   for(const v of [.20,.80,.35,.65,.5,.12,.88,.27,.73,.42,.58])for(const u of [.22,.78,.35,.65,.5,.12,.88,.27,.73,.42,.58])for(const angle of [0,Math.PI/2])candidates.push([r[0]+(r[2]-r[0])*u,r[1]+(r[3]-r[1])*v,angle]);
+   const p=candidates.find(([x,z,angle])=>{
+    const w=angle?D:W,h=angle?W:D;
+    if(!fits(r,x,z,w,h))return false;
+    // Reserve the real swing arc / stacked leaf and the approach at the opening.
+    const boxDist=(px,pz)=>Math.hypot(Math.max(0,Math.abs(px-x)-w/2),Math.max(0,Math.abs(pz-z)-h/2));
+    if(doors.some(d=>{
+     if(d.floor!==floor)return false;
+     const segs=[...leafSegments(d,false),...leafSegments(d,true)];
+     for(const [a,b,c,e] of segs)for(let i=0;i<=8;i++)if(boxDist(a+(c-a)*i/8,b+(e-b)*i/8)<.46)return true;
+     if(d.style==='private'){
+      const ux=(d.x2-d.x1)/d.width,uz=(d.z2-d.z1)/d.width,rot=doorMotion(d).leaves[0].rotation;
+      for(let j=1;j<8;j++)for(let i=1;i<=6;i++){
+       const a=rot*j/8,t=d.width*i/6;
+       if(boxDist(d.x1+t*(ux*Math.cos(a)+uz*Math.sin(a)),d.z1+t*(uz*Math.cos(a)-ux*Math.sin(a)))<.12)return true;
+      }
+     }
+     return false;
+    }))return false;
     if(name==='休闲厅'&&Math.hypot(x-court.stair.cx,z-court.stair.cz)<court.stair.outer+Math.hypot(W,D)/2+.85)return false;
-    return !items.some(o=>o.placement.levelId===String(floor)&&Math.abs(o.placement.x-x)<(furnitureCatalog[o.modelId].width+W)/2+.65&&Math.abs(o.placement.z-z)<(furnitureCatalog[o.modelId].depth+D)/2+.65);
+    return !items.some(o=>{
+     const q=o.placement,sp=furnitureCatalog[o.modelId],ow=q.angle?sp.depth:sp.width,od=q.angle?sp.width:sp.depth;
+     return q.levelId===String(floor)&&Math.abs(q.x-x)<(ow+w)/2+.55&&Math.abs(q.z-z)<(od+h)/2+.55;
+    });
    });
-   if(p)items.push({id:name+':'+index,modelId:id,room:name,floor,placement:{buildingId:house.id,levelId:String(floor),x:p[0],z:p[1],y:court.floorY[floor],angle}});
+   if(p)items.push({id:name+':'+index,modelId:id,room:name,floor,placement:{buildingId:house.id,levelId:String(floor),x:p[0],z:p[1],y:court.floorY[floor],angle:p[2]}});
   }
  }
  for(const [floor,rooms] of court.rooms.entries())for(const [name,...r] of rooms){
@@ -136,5 +155,73 @@ export function sampleEstateFurniture(){
  return items;
 }
 export function furnitureBounds(items){
- return items.map(o=>{const spec=furnitureCatalog[o.modelId],p=o.placement;return {id:o.id,name:spec.name,room:o.room,floor:o.floor,x:p.x,z:p.z,y:p.y,width:spec.width,depth:spec.depth,height:spec.height};});
+ return items.map(o=>{const spec=furnitureCatalog[o.modelId],p=o.placement;return {id:o.id,name:spec.name,room:o.room,floor:o.floor,x:p.x,z:p.z,y:p.y,width:p.angle?spec.depth:spec.width,depth:p.angle?spec.width:spec.depth,height:spec.height,angle:p.angle};});
+}
+
+// Flood each furnished floor with the actual contact/collision functions.
+// Store parents so every reported route can also be replayed with doors shut.
+export function auditFurnishedEstate(items=sampleEstateFurniture(),{step=.24,radius=.18,height=1.2}={}){
+ const world=createEstateWorld({items}),starts=stairApproaches(),gate={x:0,z:court.site[3]-.55,feet:.035};
+ const opts={radius,height,routeDoors:true},bounds=furnitureBounds(items),issues=[],routes=[],checks=[];
+ const nx=Math.ceil((court.site[2]-court.site[0])/step)+1,nz=Math.ceil((court.site[3]-court.site[1])/step)+1,N=nx*nz;
+ const at=k=>({x:court.site[0]+(k%nx)*step,z:court.site[1]+Math.floor(k/nx)*step});
+ function flood(floor,seed){
+  const heights=new Float32Array(N).fill(NaN),parent=new Int32Array(N).fill(-1),queue=new Int32Array(N);
+  const permitted=y=>floor?Math.abs(y-court.floorY[1])<.021:y<=court.floorY[0]+.01;
+  for(let k=0;k<N;k++){
+   const {x,z}=at(k),surface=world.structureFloors(x,z).filter(s=>permitted(s.feet)).sort((a,b)=>b.feet-a.feet)[0];
+   if(!surface)continue;
+   const hit=walkingContact(world,x,z,surface.feet,opts);
+   if(hit&&permitted(hit.feet))heights[k]=hit.feet;
+  }
+  let start=-1,min=.6;
+  for(let k=0;k<N;k++){if(!Number.isFinite(heights[k]))continue;const p=at(k),d=Math.hypot(p.x-seed.x,p.z-seed.z);if(d<min){min=d;start=k;}}
+  let head=0,tail=0;if(start>=0){parent[start]=start;queue[tail++]=start;}
+  while(head<tail){
+   const k=queue[head++],x=k%nx,z=Math.floor(k/nx),p=at(k);
+   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const i=x+dx,j=z+dz;if(i<0||i>=nx||j<0||j>=nz)continue;
+    const v=j*nx+i;if(parent[v]>=0||!Number.isFinite(heights[v]))continue;
+    const q=at(v);let y=heights[k],ok=true;
+    for(const t of [1/3,2/3,1]){
+     const h=walkingContact(world,p.x+(q.x-p.x)*t,p.z+(q.z-p.z)*t,y,opts);
+     if(!h||!permitted(h.feet)){ok=false;break;}y=h.feet;
+    }
+    if(!ok)continue;
+    parent[v]=k;queue[tail++]=v;
+   }
+  }
+  function nearest(predicate,target){
+   let best=-1,min=Infinity;
+   for(let i=0;i<tail;i++){const k=queue[i],p=at(k);if(!predicate(p))continue;
+    const d=Math.hypot(p.x-target[0],p.z-target[1]);if(d<min){best=k;min=d;}
+   }return best;
+  }
+  function route(k){
+   if(k<0)return null;const path=[];while(parent[k]!==k){path.push({...at(k),feet:heights[k]});k=parent[k];}path.push({...at(k),feet:heights[k]});return path.reverse();
+  }
+  return {nearest,route,count:tail};
+ }
+ const graph=[flood(0,gate),flood(1,starts.upper)];
+ const rectCenter=r=>[(r[0]+r[2])/2,(r[1]+r[3])/2];
+ function room(name,r,floor){
+  const g=graph[floor],k=g.nearest(p=>contains(r,p.x,p.z,-.35),rectCenter(r)),route=g.route(k);
+  checks.push({name,floor,ok:!!route});if(!route)issues.push(name+' inaccessible');
+  else routes.push({name,floor,path:route});
+ }
+ for(const [floor,rooms] of court.rooms.entries())for(const [name,...r] of rooms)room(name,r,floor);
+ room('水中央茶室',court.tea,0);room('西回廊',circulation.sidePaths[0],0);room('东回廊',circulation.sidePaths[1],0);
+ // A usable standing position by each furniture item, not an intersection
+ // with the item itself. Interaction animations remain a separate integration.
+ for(const b of bounds){
+  const k=graph[b.floor].nearest(p=>{
+   const dx=Math.max(0,Math.abs(p.x-b.x)-b.width/2),dz=Math.max(0,Math.abs(p.z-b.z)-b.depth/2),d=Math.hypot(dx,dz);
+   return d>=radius&&d<=.75;
+  },[b.x,b.z]);
+  if(k<0)issues.push(b.id+' no standing approach');
+ }
+ const up=estateRoute(world,starts.lower,starts.upper,{step:.12,maxNodes:16000}),down=estateRoute(world,starts.upper,starts.lower,{step:.12,maxNodes:16000});
+ const stairOK=!!up&&!!down&&walkEstateRoute(world,starts.lower,up).ok&&walkEstateRoute(world,starts.upper,down).ok;
+ if(!stairOK)issues.push('curved stair traversal');
+ return {issues,checks,routes,visited:graph.map(g=>g.count),furniture:bounds,stairOK,stairs:{up:up??[],down:down??[]}};
 }
