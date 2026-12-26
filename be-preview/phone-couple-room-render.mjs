@@ -6,7 +6,7 @@ import {createSharedAvatar} from './homestead/shared-avatar.mjs?v=12';
 
 // A small orthographic stage, not a second island. No terrain, shadow map,
 // postprocess, vegetation, physics or generated images.
-export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=()=>{}}={}){
+export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=()=>{},loadPreviewAvatar}={}){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-2,2,2,-2,.1,40);
  camera.position.set(4.8,3.5,4.8);camera.lookAt(0,.9,0);
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
@@ -97,6 +97,11 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   queue=queue.catch(()=>{}).then(async()=>{
    if(closed||token!==s.token)return;
    if(!entry){releaseSlot(s);dirty=true;return}
+   // Standalone review only: inject a public demo avatar, never the user's private local assets.
+   if(loadPreviewAvatar){
+    releaseSlot(s);s.id=key;s.lookKey=lookKey;
+    try{const local=await loadPreviewAvatar(entry,i);if(closed||token!==s.token){local.dispose();return} s.local=local;local.group.position.copy(s.position);local.group.rotation.y=i===0?.55:.12;scene.add(local.group);onAvatar(i,true,'');dirty=true;}catch(e){if(!closed&&token===s.token)onAvatar(i,false,String(e.message??e))}return;
+   }
    if(!baseTask)baseTask=restoreMochi().catch(()=>null);
    base=await baseTask;if(closed||token!==s.token)return;
    if(!base){onAvatar(i,false,'本机尚未导入家园素体');return}
