@@ -1,4 +1,4 @@
-import {listBuildingPresets,listPreviewPresets,auditPresetAccess,upgradeVillaTerrace,legacyGrandCourtPlan} from './build-presets.mjs?v=21';
+import {listBuildingPresets,listPreviewPresets,auditPresetAccess,upgradeVillaTerrace} from './build-presets.mjs?v=22';
 import {describePlan,readPlan} from './build-plan.mjs?v=5';
 import {placementReport} from './build-site.mjs?v=8';
 import {reconcileFurniture} from './furniture-state.mjs?v=33';
@@ -41,9 +41,6 @@ export function restoreHouseUpgrade(state,world,id){
 export function upgradeOfficialPresets(state,world){
  const latest=listBuildingPresets(),bySignature=new Map();
  for(const p of latest)for(const signature of legacyLayouts[p.id]??[])bySignature.set(signature,p);
- const grandLegacy=legacyGrandCourtPlan(),grandSignature=layoutSignature(grandLegacy),grandMetric=JSON.stringify(canonical(readPlan(grandLegacy).metric));
- const grandLatest=latest.find(p=>p.id==='jiangnan-grand-court');
- const isLegacyGrand=plan=>layoutSignature(plan)===grandSignature&&JSON.stringify(canonical(readPlan(plan).metric))===grandMetric;
  function replacement(plan){
   // Apply compatible official changes together, retaining basement and edited rooms.
   if(plan.basement&&plan.levels?.length===3&&plan.levels[0].id==='modern-canopy-villa-floor-b1'){
@@ -71,7 +68,7 @@ export function upgradeOfficialPresets(state,world){
    return null;
   }
   const terrace=structuredClone(plan);if(upgradeVillaTerrace(terrace)&&!describePlan(terrace).errors.length)return terrace;
-  const preset=isLegacyGrand(plan)?grandLatest:bySignature.get(layoutSignature(plan));
+  const preset=bySignature.get(layoutSignature(plan));
   if(!preset||layoutSignature(plan)===layoutSignature(preset.plan))return null;
   return {...structuredClone(preset.plan),id:plan.id,name:plan.name};
  }
@@ -84,9 +81,6 @@ export function upgradeOfficialPresets(state,world){
   if(backups[house.id]?.restored)continue;
   const plan=replacement(house.plan);
   if(!plan)continue;
-  // Grand court changes the room layout and stair position. Never auto-migrate
-  // a furnished old house; keep it intact until the owner clears furnishings.
-  if(isLegacyGrand(house.plan)&&(state.furniture?.items??[]).some(row=>row.placement?.buildingId===house.id)){skipped++;continue;}
   const old=describePlan(house.plan),next=describePlan(plan);
   const shape=d=>JSON.stringify(d.levels.map(s=>Object.keys(s.level.cells).sort()));
   let y=house.y;
