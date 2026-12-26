@@ -577,7 +577,9 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    const note=document.createElement('p');note.textContent='俯视移动到宽阔干地，选择房型试建。听雨水院可自动适配临时地基；切换房型沿用同一位置。';
    const toggle=document.createElement('button');toggle.type='button';toggle.textContent='收起检查面板';toggle.className='beInspectionToggle';toggle.setAttribute('aria-expanded','true');
    toggle.onclick=()=>{panel.hidden=!panel.hidden;toggle.textContent=panel.hidden?'展开建筑检查':'收起检查面板';toggle.setAttribute('aria-expanded',String(!panel.hidden))};
-   panel.append(label,select,place,close,note);stage.append(panel,toggle);
+   const outsideButton=document.createElement('button');outsideButton.type='button';outsideButton.textContent='前往院外';outsideButton.hidden=true;
+   outsideButton.onclick=()=>{const point=world.estateOutsideEntry('inspection-estate');if(point){chooseView('third');world.walkTo(point);}};
+   panel.append(label,select,place,close,outsideButton,note);stage.append(panel,toggle);
    let anchor=null;
    function buildAt(replaceAnchor=false){
     if(saving)return;
@@ -598,7 +600,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
       const house={...pose,y:report.y,id:'inspection-house',plan:structuredClone(p.plan),doors:{},windows:{}};
       next=inspectionState(island,house);focus={x:pose.x+4,z:pose.z+5,distance:30};
      }
-     world.stopWalking();chooseView('overview');world.apply(next,[],{landClear:true});island=next;anchor={x:point.x,z:point.z};
+     world.stopWalking();chooseView('overview');world.apply(next,[],{landClear:true});island=next;anchor={x:point.x,z:point.z};outsideButton.hidden=!p.fixedEstate;
      if(p.fixedEstate){const entry=world.entry('inspection-estate');if(entry)world.travelPoint(entry);}
      world.focusConstruction(focus.x,focus.z,focus.distance);
      note.textContent='当前：'+(p.name??p.plan.name)+' · 免材料 · '+(temporaryPlatform?'已自动生成临时平整地基，不改变正式岛屿':'仅此房屋参与碰撞');
