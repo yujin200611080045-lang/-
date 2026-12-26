@@ -18,7 +18,7 @@ import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=4';
 import {safeActorPose,readActorPose,cameraArm,peerBlocksStep} from './avatar-navigation.mjs?v=5';
-import {createCharacter3D} from './character-3d.mjs?v=133';
+import {createCharacter3D} from './character-3d.mjs?v=134';
 import {createPairAnimator} from './pair-animation.mjs?v=15';
 import {applyPairPose,patReaction} from './pair-pose.mjs?v=14';
 import {pairSpec} from './pair-catalog.mjs?v=5';
@@ -41,7 +41,7 @@ import {createWorld} from './world.mjs?v=16';
 import {qualityProfiles} from './state.mjs?v=36';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=68';
+import {createSiteBuildings} from './build-geometry.mjs?v=69';
 import {coveredPlants} from './build-site.mjs?v=13';
 import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=40';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=21';
@@ -186,8 +186,13 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   let outside=outdoorOf(state).objects;
   outdoor.sync(outside);outdoor.farm(outdoorOf(state).farm);
   world.structureFloors=(x,z)=>[...built.floors(x,z),...outdoorContact(world,outside,x,z)];
-  world.blocksStructure=(x,z,feet,head,options)=>built.collision(x,z,feet,head,options?.radius)||outdoorCollision(world,outside,x,z,feet,options?.radius,options?.ignoreFurniture)||
+  world.blocksStructure=(x,z,feet,head,options)=>built.collision(x,z,feet,head,options?.radius,options?.routeDoors===true&&Boolean(options&&world.requestRouteDoor))||outdoorCollision(world,outside,x,z,feet,options?.radius,options?.ignoreFurniture)||
    furnitureBlocks(x,z,feet,head,options?.radius,options?.ignoreFurniture);
+  // Opening requests are emitted only by an actor blocked at the next route step.
+  if(options.onRouteDoor)world.requestRouteDoor=(x,z,feet,head,radius)=>{
+   const door=built.routeDoor(x,z,feet,head,radius);
+   return !!door&&(door.opening||options.onRouteDoor(door.id,door.key));
+  };
   world.petBeds=furnishing.petBeds;
   world.homeEntrances=()=>buildings.map(house=>built.entry(house.id)).filter(Boolean);
   world.outdoorObstacles=boxes=>outside.some(row=>outdoorBoxes(row).some(b=>boxes.some(a=>intersectVolumes(a,b))));

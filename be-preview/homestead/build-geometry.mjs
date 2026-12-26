@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=21';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {grandCourtRoofRectangles,grandCourtLandscape,grandMoonPortal,grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=40';
+import {blocksDoor,blocksGrandCourtGate,grandCourtRoofRectangles,grandCourtLandscape,grandMoonPortal,grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=40';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -884,9 +884,26 @@ export function createSiteBuildings(scene,world){
  function floors(x,z){
   return [...models.values()].flatMap(({building,house})=>surfaceCandidates(house.description,building,world.terrain,x,z,true,world.gradedElevation));
  }
- function collision(x,z,feet,head,radius){
+ function collision(x,z,feet,head,radius,routeDoors=false){
   return [...models.values()].some(({building,house})=>blocksHouse(house.description,building,x,z,feet,head,
-   key=>house.openings.get(key)?.pivot.userData.progress??0,radius));
+   key=>{const opening=house.openings.get(key);return routeDoors&&opening?.kind==='door'?doorTarget(opening.wall):opening?.pivot.userData.progress??0},radius));
+ }
+ // Find only the nearby leaf that obstructs the actor's next contact.
+ function routeDoor(x,z,feet,head,radius){
+  for(const {building,house} of models.values()){
+   const [lx,lz]=localPoint(building,x,z);
+   for(const [key,o] of house.openings){
+    if(o.kind!=='door')continue;
+    const slot=house.description.levels[o.levelIndex],base=building.y+slot.y;
+    if(head<=base||feet>=base+openingDimensions(o.wall,slot.level.height,edgeAt(house.description.metric,o.edge).length).top)continue;
+    const [cx,cz]=edgeCenter(o.edge,house.description.metric);
+    if(Math.hypot(lx-cx,lz-cz)>2.6)continue;
+    const blocks=grandCourtFront(slot.level,o.edge)?blocksGrandCourtGate:blocksDoor;
+    const args=[lx,lz,radius,o.wall,house.description.metric],target=doorTarget(o.wall);
+    if(blocks(o.edge,slot.level.height,o.pivot.userData.progress??0,...args)&&!blocks(o.edge,slot.level.height,target,...args))return {id:building.id,key,opening:Math.abs(o.target-target)<.001};
+   }
+  }
+  return null;
  }
  function pick(raycaster){
   const targets=[];
@@ -972,6 +989,6 @@ export function createSiteBuildings(scene,world){
   ghost?.house.dispose();ghost=undefined;for(const value of models.values())value.house.dispose();
   models.clear();assets.dispose();
  }
- return {sync,preview,advance,floors,collision,pick,cutaway,entry,opening,setMoving,windowLighting,daylightAt,dispose};
+ return {sync,preview,advance,floors,collision,routeDoor,pick,cutaway,entry,opening,setMoving,windowLighting,daylightAt,dispose};
 }
 

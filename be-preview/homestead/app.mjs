@@ -18,7 +18,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets,restoreHouseUpgrade} from './preset-upgrade.mjs?v=13';
-import {mountIsland} from './scene.mjs?v=168';
+import {mountIsland} from './scene.mjs?v=169';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
 import {attachOutdoor} from './outdoor-ui.mjs?v=15';
@@ -418,7 +418,17 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
  let beforeSceneDispose=()=>{};
  try{
   markHome('mount-scene',{buildings:island.buildings.length,blueprints:island.blueprints.length,furniture:island.furniture.items.length});
-  world=mountIsland(stage,island,signal,showStatus,{playerControl:true,deferFirstFrame:true,diagnosticMode,recoveryMode,beforeDispose:()=>beforeSceneDispose(),onManualMove:()=>party?.interrupt()});
+  const pendingRouteDoors=new Set();
+  function openRouteDoor(id,key){
+   const house=island.buildings.find(b=>b.id===id),level=house?.plan.levels.find(l=>key.startsWith(l.id+'/'));
+   if(!house||level?.walls[key.slice(level.id.length+1)]?.type!=='door'||signal.aborted)return false;
+   const token=id+'/'+key;
+   if(pendingRouteDoors.has(token)||house.doors?.[key]||saving)return true;
+   pendingRouteDoors.add(token);
+   void commitIsland({...island,buildings:island.buildings.map(b=>b.id===id?{...b,doors:{...b.doors,[key]:true}}:b)},[]).catch(e=>console.warn('角色开门失败',e.message)).finally(()=>pendingRouteDoors.delete(token));
+   return true;
+  }
+  world=mountIsland(stage,island,signal,showStatus,{onRouteDoor:inspecting?undefined:openRouteDoor,playerControl:true,deferFirstFrame:true,diagnosticMode,recoveryMode,beforeDispose:()=>beforeSceneDispose(),onManualMove:()=>party?.interrupt()});
   markHome('mount-scene-done');
   if(identity&&!inspecting&&diagnosticMode!=='no-life'&&!avatarTest.single)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>localSelected,asset:()=>sessionMochiFile,mode:()=> 'mochi',signal,offer:(...args)=>hud?.offer(...args),
    freePhoto:()=>stage.classList.contains('bePhotoTravel'),onExpired:expireVisits,canRun:()=>!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!document.getElementById('beWardrobeOverlay')&&(!stage.classList.contains('beIslandPhotoMode')||stage.classList.contains('bePhotoTravel'))});

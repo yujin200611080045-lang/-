@@ -6,7 +6,7 @@ import {createHandProp,propKind} from './hand-props.mjs';
 import {ease} from './motion-rig.mjs?v=10';
 import * as T from '../park-vendor/three.module.js';
 import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '../avatar-model.mjs?v=04';
-import {characterPath} from './character-path.mjs?v=6';
+import {characterPath} from './character-path.mjs?v=7';
 import {safeActorPose} from './avatar-navigation.mjs?v=4';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {loadLocalMochi} from './local-vrm.mjs?v=51';
@@ -15,7 +15,7 @@ const seatedPoint=(spot,mochi)=>{const front=mochi?Math.min(.25,Math.max(0,(spot
 export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,player=false,diagnosticMode='',textureBudget=false}={}){
  const group=new T.Group();group.visible=false;group.rotation.order='YXZ';scene.add(group);
  let local,shared,action=null,actionResult=null,afterExit=null,rig,rigRest=new Map(),request=0,mode='mochi';
- let paceFactor=1;
+ let paceFactor=1,doorWait=0;
  let animatedFrames=0,tickFrames=0,simSeconds=0,travelled=0;let animationDebt=0,animationDistance=0,blockedTime=0,gesture=null,prop=null,propName='',yaw=0,run=false,external=null,mental=null,gaze=null,pairAction=null,weatherRain=false,walkGaze=null;
  function clearProp(){if(prop){prop.userData.dispose();prop.removeFromParent();prop=null;propName=''}}
  let model,disposed=false,enabled=false,at=null,route=[],look,phase=0,tracks=[],clip,load,loadError='',manual=false;
@@ -59,9 +59,9 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
   if(action?.phase==='active'||action?.phase==='exit'){afterExit={point,options};stopActivity();return true}
   stopActivity(true);
   if(!at){const c=walkingContact(world,point.x,point.z,undefined,dimensions());if(!c)return false;at={...point,feet:c.feet};changed();return true}
-  const next=characterPath(world,at,point,{...dimensions(),blocked:options.avoidPeers?peerBlocked:undefined});if(!next)return false;route=next;run=options.run===true;paceFactor=Math.max(.45,Math.min(1.4,options.pace??1));changed();return true;
+  const next=characterPath(world,at,point,{...dimensions(),blocked:options.avoidPeers?peerBlocked:undefined,routeDoors:!!world.requestRouteDoor});if(!next)return false;route=next;run=options.run===true;paceFactor=Math.max(.45,Math.min(1.4,options.pace??1));changed();return true;
  }
- function stopActivity(immediate=false){local?.setPairReaction(0);clearProp();gesture=null;pairAction=null;external=null;run=false;if(!action){route=[];afterExit=null;return}if(action){
+ function stopActivity(immediate=false){doorWait=0;local?.setPairReaction(0);clearProp();gesture=null;pairAction=null;external=null;run=false;if(!action){route=[];afterExit=null;return}if(action){
   if(!immediate&&action.phase==='active'){action.phase='exit';action.elapsed=0;action.fromPosition=group.position.clone();action.fromTilt=group.rotation.x;action.fromPose=local?.rig.capture();route=[];changed();return}
   if(!immediate&&action.phase==='exit')return;
   actionResult={name:action.name,phase:'ended',id:action.id};action=null;route=[];group.rotation.x=0;shadow.visible=true;if(immediate)afterExit=null;changed()
@@ -81,7 +81,7 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
     const points=spot.mode==='lie'?[-.36,0,.36].map(k=>[spot.x+Math.sin(spot.facing)*dimensions().height*k,spot.z+Math.cos(spot.facing)*dimensions().height*k]):[[seatedPoint(spot,Boolean(local)).x,seatedPoint(spot,Boolean(local)).z]];
     if(points.some(([x,z])=>world.blocksStructure?.(x,z,spot.y+.025,spot.y+(spot.mode==='lie'?.42:dimensions().height*.65),{radius:dimensions().radius,ignoreFurniture:details.seatId??id})))continue;
    }
-   const path=characterPath(world,at,spot.entry,{...dimensions(),step:.20,maxNodes:8000});if(!path)continue;
+   const path=characterPath(world,at,spot.entry,{...dimensions(),step:.20,maxNodes:8000,routeDoors:!!world.requestRouteDoor});if(!path)continue;
    route=path;action={id,name,spot,seatId:details.seatId??id,phase:'approach',elapsed:0,duration:Math.min(details.durationSeconds??60,480)};actionResult=null;changed();return true;
   }}return false;
  }
@@ -101,7 +101,12 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
    const p=route[0],dx=p.x-at.x,dz=p.z-at.z,d=Math.hypot(dx,dz);
    if(d<.001){at=p;route.shift();continue}
    const advance=Math.min(d,budget),x=at.x+dx*advance/d,z=at.z+dz*advance/d,c=walkingContact(world,x,z,at.feet,dimensions());
-   if(!c){route=[];break}
+   if(!c){
+    const possible=world.requestRouteDoor&&walkingContact(world,x,z,at.feet,{...dimensions(),routeDoors:true});
+    if(possible&&doorWait<5&&world.requestRouteDoor(x,z,possible.feet,possible.feet+dimensions().height,dimensions().radius)){doorWait+=dt;break}
+    doorWait=0;route=[];break
+   }
+   doorWait=0;
    if(peerBlocked(x,z,c.feet)){blockedTime+=dt;if(blockedTime>1.3){route=[];blockedTime=0}break}blockedTime=0;
    yaw=Math.atan2(dx,dz);at={x,z,feet:c.feet};distance+=advance;moving=true;budget-=advance;if(advance>=d-.001)route.shift();
   }
