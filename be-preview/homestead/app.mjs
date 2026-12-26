@@ -18,18 +18,19 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets,restoreHouseUpgrade} from './preset-upgrade.mjs?v=14';
-import {mountIsland} from './scene.mjs?v=170';
+import {mountIsland} from './scene.mjs?v=171';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
 import {attachOutdoor} from './outdoor-ui.mjs?v=15';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=36';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=37';
+import {planEstateDoor} from './tingyu-estate-lifecycle.mjs';
 import {prepareIslandHome,swapIsland,enterExpandedIsland,originalMap,legacyMap,expandedMap} from './island-migration.mjs?v=7';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=2';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
 import {createFurnitureApp} from './furniture-app.mjs?v=18';
 import {reconcileFurniture} from './furniture-state.mjs?v=33';
-import {announce,createBuildingApp} from './build-app.mjs?v=110';
+import {announce,createBuildingApp} from './build-app.mjs?v=111';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=14';
 
 // Only retain the user-selected File reference in the current phone tab.
@@ -420,6 +421,15 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   markHome('mount-scene',{buildings:island.buildings.length,blueprints:island.blueprints.length,furniture:island.furniture.items.length});
   const pendingRouteDoors=new Set();
   function openRouteDoor(id,key){
+   const estate=island.estates?.find(e=>e.id===id);
+   if(estate){
+    if(signal.aborted)return false;
+    const token=id+'/'+key;if(pendingRouteDoors.has(token)||estate.doors?.[key]||saving)return true;
+    let next;try{next=planEstateDoor(island,id,key,true);}catch{return false;}
+    pendingRouteDoors.add(token);
+    void commitIsland(next,[]).catch(e=>console.warn('听雨门扇保存失败',e.message)).finally(()=>pendingRouteDoors.delete(token));
+    return true;
+   }
    const house=island.buildings.find(b=>b.id===id),level=house?.plan.levels.find(l=>key.startsWith(l.id+'/'));
    if(!house||level?.walls[key.slice(level.id.length+1)]?.type!=='door'||signal.aborted)return false;
    const token=id+'/'+key;
