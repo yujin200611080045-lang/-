@@ -145,3 +145,35 @@ jobs:
           name: tingyu-render
           path: /tmp/tingyu-render/
           retention-days: 7
+
+  couple-room-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render actual couple room at mobile size
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/couple-room-render
+          python3 -m http.server 8766 --bind 127.0.0.1 >/tmp/couple-room-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          url=http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html
+          for i in {1..20}; do curl -fsS "$url" >/dev/null && break; sleep 1; done
+          chrome="$(command -v google-chrome || command -v chromium)"
+          flags=(--headless --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --hide-scrollbars --window-size=430,932 --force-device-scale-factor=1 --virtual-time-budget=18000)
+          for theme in neutral spring birthday; do
+            "$chrome" "${flags[@]}" --screenshot="/tmp/couple-room-render/$theme.png" "$url?theme=$theme"
+            test -s "/tmp/couple-room-render/$theme.png"
+          done
+          "$chrome" "${flags[@]}" --dump-dom "$url" >/tmp/couple-room-render/dom.html
+          grep -q '<canvas' /tmp/couple-room-render/dom.html
+          grep -q 'data-portrait="0" hidden' /tmp/couple-room-render/dom.html
+          grep -q 'data-portrait="1" hidden' /tmp/couple-room-render/dom.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: couple-room-render
+          path: /tmp/couple-room-render/
+          retention-days: 7
