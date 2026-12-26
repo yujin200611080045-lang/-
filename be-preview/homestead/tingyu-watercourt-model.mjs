@@ -1,9 +1,9 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {court,stairPoint,planAudit,doorSchedule,doorMotion,circulation,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=7';
+import {court,stairPoint,planAudit,doorSchedule,doorMotion,circulation,gateDoor,doorBase,doorHeight,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=9';
 
 // The prototype owns its entire scene graph, with no game state or save writes.
 // All straight building elements are instanced by material and cutaway layer.
-export function createTingyu(){
+export function createTingyu({inspectionLanding=false}={}){
  const root=new THREE.Group(),layers={ground:new THREE.Group(),lower:new THREE.Group(),upper:new THREE.Group(),roof:new THREE.Group(),garden:new THREE.Group()};
  for(const group of Object.values(layers))root.add(group);
  const colors={wall:0xe4dfd3,stone:0xded9cc,wood:0xd8bd98,darkWood:0x80654d,metal:0x464640,roof:0x414b50,roofEdge:0x303a3d,deck:0x9e9b8e,base:0x8b8e83,grass:0x9aa88b,water:0x507e80,rock:0x868980,pine:0x58745d,leaf:0x829269,maple:0xb66f54,trunk:0x71604d};
@@ -27,15 +27,14 @@ export function createTingyu(){
   const [x1,z1,x2,z2,type,open=[]]=w,L=Math.hypot(x2-x1,z2-z1),ux=(x2-x1)/L,uz=(z2-z1)/L;
   const run=(mat,a,b,lo,hi,depth)=>{if(b-a>.0001&&hi-lo>.0001)bar(layer,mat,x1+ux*a,z1+uz*a,x1+ux*b,z1+uz*b,base+(lo+hi)/2,hi-lo,depth)};
   const solid=type==='solid', band=type==='band';
-  const head=solid?Math.min(2.65,h-.2):h-.16;
+  const head=solid?Math.min(2.70,h-.2):h-.10;
   const sill=band?1.15:.08,top=band?h-.55:h-.14;
   let last=0;
   const panels=[];
   for(const [a,b] of [...open].sort((a,b)=>a[0]-b[0])){
    if(a>last)panels.push([last,a]);
    run(solid?'wall':'darkWood',a,b,head,h,solid?.16:.15);
-   run('darkWood',Math.max(0,a-.045),a,0,head,.15);
-   run('darkWood',b,Math.min(L,b+.045),0,head,.15);
+   // Opening trim is owned by dressDoor, not duplicated on the wall face.
    last=b;
   }
   if(last<L)panels.push([last,L]);
@@ -120,13 +119,27 @@ export function createTingyu(){
  // No reflection render target, no particle mist, no animated light.
  const ripple=[];for(let i=0;i<55;i++){let x=p[0]+.3+((i*79)%89)/89*(p[2]-p[0]-.6),z=p[1]+.3+((i*47)%83)/83*(p[3]-p[1]-.6);if(x>court.tea[0]-.2&&x<court.tea[2]+.2&&z>court.tea[1]-.2&&z<court.tea[3]+.2)continue;ripple.push(x,-.105,z,x+.14+(i%5)*.08,-.105,z+.025);}
  const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(ripple,3));layers.ground.add(new THREE.LineSegments(rg,new THREE.LineBasicMaterial({color:0x99b6ad,transparent:true,opacity:.35})));
+ // Partition the slab union into non-overlapping rectangles; bathroom
+ // finish replaces the upper slab material instead of floating over it.
+ function floorUnion(rects,baths,layer,y,thickness,defaultMat){
+  const all=[...rects,...baths],xs=[...new Set(all.flatMap(r=>[r[0],r[2]]))].sort((a,b)=>a-b),zs=[...new Set(all.flatMap(r=>[r[1],r[3]]))].sort((a,b)=>a-b);
+  const inRect=(r,x,z)=>x>r[0]&&x<r[2]&&z>r[1]&&z<r[3];
+  for(let j=0;j<zs.length-1;j++){
+   const z=(zs[j]+zs[j+1])/2;let run=null;
+   for(let i=0;i<xs.length-1;i++){
+    const x=(xs[i]+xs[i+1])/2,mat=rects.some(r=>inRect(r,x,z))?(baths.some(r=>inRect(r,x,z))?'stone':defaultMat):null;
+    if(run&&run.mat!==mat){slab(layer,run.mat,[run.x,zs[j],xs[i],zs[j+1]],y,thickness);run=null;}
+    if(mat&&!run)run={mat,x:xs[i]};
+   }
+   if(run)slab(layer,run.mat,[run.x,zs[j],xs.at(-1),zs[j+1]],y,thickness);
+  }
+ }
  for(let i=0;i<2;i++){
   const layer=i?'upper':'lower',y=court.floorY[i],h=court.heights[i];
-  for(const r of court.floors[i])slab(layer,i?'wood':'stone',r,y,i?.21:.32);
+  floorUnion(court.floors[i],court.rooms[i].filter(r=>r[0].includes('卫')).map(r=>r.slice(1)),layer,y,i?.21:.32,i?'wood':'stone');
   for(const w of [...court.partitions[i],...court.facades[i]])wall(layer,w,y,h);
  }
- // Room floors over the light slab; bathrooms are pale stone, not dark wood.
- for(let i=0;i<2;i++)for(const r of court.rooms[i])if(r[0].includes('卫'))slab(i?'upper':'lower','stone',r.slice(1),court.floorY[i]+.003,.015);
+
  const y=court.floorY[1];
  function rail(x1,z1,x2,z2){
   bar('upper','glass',x1,z1,x2,z2,y+.53,1.06,.035);
@@ -139,26 +152,31 @@ export function createTingyu(){
  // while the preview can open the leaves without changing any room footprint.
  const doorParts=[];
  function dressDoor(d){
-  const {floor,style,x1,z1,x2,z2,width}=d,base=court.floorY[floor],h=style==='public'?(d.group==='tea'?2.61:court.heights[floor]-.19):2.63;
-  const parent=layers[d.group==='tea'?'garden':floor?'upper':'lower'],g=new THREE.Group();parent.add(g);g.userData.doorId=d.id;
+  const {floor,style,x1,z1,x2,z2,width}=d,base=doorBase(d),h=doorHeight(d);
+  const parent=layers[d.group==='tea'||d.group==='gate'?'garden':floor?'upper':'lower'],g=new THREE.Group();parent.add(g);g.userData.doorId=d.id;
   g.position.set(x1,base,z1);g.rotation.y=-Math.atan2(z2-z1,x2-x1);
   const part=(mat,x,y,z,w,H,depth)=>{if(w>0&&H>0){doorParts.push({g,mat,x,y,z,w,H,depth});}};
   const motion=doorMotion(d),{n,span}=motion;
   // A continuous overhead track belongs to the opening, not to its leaf.
-  part('darkWood',width/2,h+.025,style==='closet'?motion.leaves[0].z:0,style==='closet'?width+2*span+.07:width,.07,.12);
+  if(style!=='gate'){
+   const side=style==='closet'?motion.leaves[0].z:0;
+   part('darkWood',width/2,h+.035,side,style==='closet'?width+2*span+.07:width,.06,.11);
+   for(const u of [.018,width-.018])part('darkWood',u,h/2,0,.036,h,.19);
+  }
   for(let i=0;i<n;i++){
    const leaf=new THREE.Group();g.add(leaf);
-   const x=i*span,inner=span-.025;
-   leaf.position.set(x,0,0);
+   const pose=motion.leaves[i],x=pose.closedX,inner=span-.025;
+   leaf.position.set(x,0,pose.closedZ);leaf.rotation.y=pose.closedRotation;
    const add=(mat,x,y,z,w,H,depth)=>doorParts.push({g:leaf,mat,x,y,z,w,H,depth});
-   const frame=style==='private'?.075:.043;
+   const opaque=style==='private'||style==='gate',frame=opaque?.075:.043;
    add('darkWood',inner/2,.045,0,inner,.09,.055);
    add('darkWood',inner/2,h-.045,0,inner,.09,.055);
-   for(const u of [frame/2,inner-frame/2])add('darkWood',u,h/2,0,frame,h,.055);
-   if(style==='private'){
-    add('wood',inner/2,h/2,0,inner-frame*2,h-.18,.045);
+   for(const u of [frame/2,inner-frame/2])add('darkWood',u,h/2,0,frame,h-.18,.055);
+   if(opaque){
+    add(style==='gate'?'darkWood':'wood',inner/2,h/2,0,inner-frame*2,h-.18,.045);
     // Recessed elongated panels and a small bronze pull.
-    add('darkWood',inner*.24,h/2,.028,.018,h-.42,.012);
+    add(style==='gate'?'wood':'darkWood',inner*.24,h/2,.034,.018,h-.42,.012);
+    if(style==='gate')for(let j=1;j<7;j++)add('wood',inner*j/7,h/2,.034,.025,h-.23,.016);
    }else{
     add(style==='closet'?'reed':'glass',inner/2,h/2,0,inner-frame*2,h-.18,.018);
     // Restrained oriental lattice at the lower edge, otherwise clear glass.
@@ -169,7 +187,7 @@ export function createTingyu(){
    add('metal',inner-.13,h*.42,.065,.028,.31,.045);
    // Leaves stack to the jamb, leaving the centre visibly open in preview.
    leaf.userData.doorId=d.id;
-   leaf.userData.closedX=x;
+   leaf.userData.closedX=x;leaf.userData.closedZ=pose.closedZ;leaf.userData.closedRotation=pose.closedRotation;
    leaf.userData.openX=motion.leaves[i].x;
    leaf.userData.style=style;leaf.userData.openZ=motion.leaves[i].z;leaf.userData.openRotation=motion.leaves[i].rotation;
    doorLeaves.push(leaf);
@@ -177,6 +195,7 @@ export function createTingyu(){
  }
  const doorLeaves=[];
  for(const d of doorSchedule())dressDoor(d);
+ dressDoor(gateDoor);
  dressDoor({id:'tea:0',group:'tea',floor:0,style:'public',x1:court.bridge[0],x2:court.bridge[2],z1:court.tea[1],z2:court.tea[1],width:court.bridge[2]-court.bridge[0]});
  // Pavilion entrance is the same public glazed treatment, located on north face.
  // The open curved stair is a true set of wedge-shaped meshes.
@@ -229,7 +248,8 @@ export function createTingyu(){
  for(const x of [-mainHalf+.1,mainHalf-.1])box('lower','darkWood',x,2.35,Z(11.65),.15,4.06,.15);
  // Symmetric wider paths and two light roofed galleries along the pond.
  const pathOuter=mainHalf+2.55,pathEnd=p[3]+1.8,gateZ=s[3];
- for(const r of [...circulation.sidePaths,circulation.frontPath,circulation.entryPath])slab('ground','deck',r,.035,.15);
+ floorUnion([...circulation.sidePaths,circulation.frontPath,circulation.entryPath],[],'ground',.035,.15,'deck');
+ if(inspectionLanding)slab('ground','deck',[-2.15,gateZ,2.15,gateZ+3],.035,.15);
  // A raised, dry transverse apron meets both wings and the main porch.
  // Avoid a duplicate coplanar slab in the middle of the porch.
  const ar=circulation.apron;
@@ -321,8 +341,8 @@ export function createTingyu(){
   for(const leaf of doorLeaves){
    const d=leaf.userData,open=openedDoors.has(d.doorId);
    leaf.position.x=open?d.openX:d.closedX;
-   leaf.position.z=open?d.openZ:0;
-   leaf.rotation.y=open?d.openRotation:0;
+   leaf.position.z=open?d.openZ:d.closedZ;
+   leaf.rotation.y=open?d.openRotation:d.closedRotation;
   }
   root.updateMatrixWorld(true);
   for(const batch of doorBatches.values()){
