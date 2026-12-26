@@ -181,7 +181,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   landChunks.root.visible=false;scene.add(landDisplay,landChunks.root,water.root,plants.root);
   markHome('buildings-create');const built=createSiteBuildings(scene,world);resources.push(built.dispose);
   let estateGhost=null,estateGhostRequest=0,estateModule=null;
-  function clearEstateGhost(){estateGhostRequest++;estateGhost?.dispose();estateGhost=null;dirty=true;}
+  function clearEstateGhost(){estateGhostRequest++;if(estateGhost){estateGhost.dispose();estateGhost=null;if(!disposed)dirty=true;}}
   resources.push(clearEstateGhost);
   async function previewEstateSite(pose,valid){
    if(!pose){clearEstateGhost();return;}
