@@ -45,7 +45,7 @@ function svgNode(name,attrs,text){
  const n=document.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text)n.textContent=text;return n;
 }
 const walkPanel=document.querySelector('#walk-plans'),walkButton=document.querySelector('[data-walk]'),walkTarget=document.querySelector('#walk-target'),walkStatus=document.querySelector('#walk-status'),walkMap=document.querySelector('#walk-map');
-let walkResult=null,walkLoading=false;
+let walkResult=null,walkLoading=false,walkWorker=null;
 function drawWalk(){
  if(!walkResult)return;
  const a=walkResult,full=walkTarget.value==='full',chosen=full?null:a.routes[Number(walkTarget.value)],floors=full?[0,1]:[chosen?.floor??0];
@@ -76,9 +76,13 @@ async function openWalk(){
  if(walkResult){drawWalk();return;}if(walkLoading)return;
  walkLoading=true;walkStatus.textContent='计算家具碰撞和通行路线…';
  try{
-  const {auditFurnishedEstate}=await import('./tingyu-estate-walk.mjs?v=1');
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  walkResult=auditFurnishedEstate();
+  walkResult=await new Promise((resolve,reject)=>{
+   walkWorker=new Worker(new URL('./tingyu-estate-walk-worker.mjs?v=1',import.meta.url),{type:'module'});
+   const finish=(fn,value)=>{walkWorker?.terminate();walkWorker=null;fn(value);};
+   walkWorker.onmessage=e=>e.data?.ok?finish(resolve,e.data.result):finish(reject,new Error(e.data?.error||'计算失败'));
+   walkWorker.onerror=e=>finish(reject,new Error(e.message||'计算线程无法启动'));
+   walkWorker.postMessage('audit');
+  });
   walkStatus.textContent=walkResult.issues.length?'检查发现：'+walkResult.issues.join(' / '):walkResult.furniture.length+' 件示例家具 · '+walkResult.checks.length+' 个区域可达 · 弧梯双向可走';
   const opts=[['full','正门 → 二楼主卧衣帽间'],...walkResult.routes.map((r,i)=>[String(i),(r.floor+1)+'F · '+r.name])];
   for(const [value,label] of opts){const o=document.createElement('option');o.value=value;o.textContent=label;walkTarget.append(o);}
@@ -86,6 +90,7 @@ async function openWalk(){
  }catch(e){walkStatus.textContent='动线检查失败：'+(e?.message||String(e));}finally{walkLoading=false;}
 }
 walkTarget.addEventListener('change',drawWalk);
+window.addEventListener('pagehide',e=>{if(!e.persisted){walkWorker?.terminate();walkWorker=null;}});
 for(const s of suites){
  const article=document.createElement('article'),title=document.createElement('h2'),[x,z,X,Z]=s.bed;
  title.textContent=(s.floor+1)+'F · '+s.name+' / 卧室 '+((X-x)*(Z-z)).toFixed(1)+' m²';article.append(title);
@@ -162,6 +167,7 @@ try{
  window.addEventListener('pagehide',e=>{if(e.persisted)return;disposed=true;observer.disconnect();model.dispose();sun.shadow.dispose();renderer.dispose()});
  notice.textContent=model.audit.issues.length?'几何校验：'+model.audit.issues.join(' / '):'拖动旋转 · 双指缩放 · 可隐藏屋顶';
  resize();
+ if(new URLSearchParams(location.search).get('audit')==='1')void openWalk();
 }catch(e){notice.textContent='模型无法显示：'+(e?.message||String(e));console.error(e)}
 </script>
 </body>
