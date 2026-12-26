@@ -1,8 +1,8 @@
 import {walkingContact} from './walk-contact.mjs?v=5';
 // A small, bounded A* search in world metres, with vertical contact carried in each node.
-export function characterPath(world,start,target,{step=.16,maxNodes=18000,height=1.2,radius=.18,blocked=()=>false}={}){
+export function characterPath(world,start,target,{step=.16,maxNodes=18000,height=1.2,radius=.18,blocked=()=>false,routeDoors=false}={}){
  const key=(i,j,feet)=>i+','+j+','+Math.round(feet*20);
- const options={height,radius};
+ const options={height,radius,routeDoors};
  // Validate short swept contacts as well as endpoints, so a narrow obstacle cannot be skipped.
  const advance=(from,x,z)=>{const span=Math.hypot(x-from.x,z-from.z),count=Math.max(1,Math.ceil(span/.08));let feet=from.feet;for(let i=1;i<=count;i++){const t=i/count,px=from.x+(x-from.x)*t,pz=from.z+(z-from.z)*t,c=walkingContact(world,px,pz,feet,options);if(!c||blocked(px,pz,c.feet))return null;feet=c.feet;}return {feet};};
  const goal=(n)=>Math.hypot(n.x-target.x,n.z-target.z)<step*1.5&&(!Number.isFinite(target.feet)||Math.abs(n.feet-target.feet)<.26);
