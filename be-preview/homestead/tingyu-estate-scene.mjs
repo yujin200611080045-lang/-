@@ -1,10 +1,10 @@
 // Live fixed-estate scene manager. Legacy grid buildings keep their own
 // renderer/editor. The scene owns these resources exactly once.
-import {createTingyu} from './tingyu-watercourt-model.mjs?v=10';
-import {createPlacedEstate} from './tingyu-estate-site.mjs?v=2';
-import {estateDoors} from './tingyu-estate-walk.mjs?v=2';
+import {createTingyu} from './tingyu-watercourt-model.mjs?v=11';
+import {createPlacedEstate} from './tingyu-estate-site.mjs?v=4';
+import {estateDoors} from './tingyu-estate-walk.mjs?v=3';
 import {readEstates} from './tingyu-estate-lifecycle.mjs';
-import {doorMotion,court,contains} from './tingyu-watercourt-plan.mjs?v=8';
+import {doorMotion,doorBase,doorHeight,court,contains} from './tingyu-watercourt-plan.mjs?v=9';
 import {localPoint} from './build-transform.mjs?v=1';
 export function createEstateScene(scene,{onAdd=()=>{}}={}){
  const models=new Map();
@@ -16,19 +16,21 @@ export function createEstateScene(scene,{onAdd=()=>{}}={}){
    const same=old&&['x','y','z','angle','revision'].every(k=>old.record[k]===e[k]);
    if(same){
     if(JSON.stringify(old.record.doors)!==JSON.stringify(e.doors)){
-     for(const d of estateDoors())old.contact.setDoor(d.id,!!e.doors[d.id]);
-     old.model.setDoorStates(e.doors);
+     // Closing blocks immediately; opening keeps the leaf solid until the motion completes.
+     old.model.setDoorStates(e.doors,{animate:true});
+     for(const d of estateDoors())if(!e.doors[d.id]||!old.model.doorMoving(d.id))old.contact.setDoor(d.id,!!e.doors[d.id]);
     }
     old.record=e;continue;
    }
-   const model=createTingyu(),contact=createPlacedEstate(e);
+   const model=createTingyu({inspectionLanding:e.id==='inspection-estate',liveTerrain:true}),contact=createPlacedEstate(e);
    model.root.position.set(e.x,e.y,e.z);model.root.rotation.y=e.angle;model.setDoorStates(e.doors);
    old?.model.dispose();scene.add(model.root);onAdd(model.root);models.set(e.id,{record:e,model,contact});
   }
  }
  function floors(x,z){return [...models.values()].flatMap(m=>m.contact.floors(x,z));}
  function collision(x,z,feet,head,radius,routeDoors){return [...models.values()].some(m=>m.contact.collision(x,z,feet,head,radius,routeDoors));}
- function routeDoor(...args){for(const m of models.values()){const hit=m.contact.routeDoor(...args);if(hit)return hit;}return null;}
+ function routeDoor(...args){for(const m of models.values()){const hit=m.contact.routeDoor(...args);if(hit)return {...hit,opening:m.model.doorMoving(hit.key)&&!!m.record.doors[hit.key]};}return null;}
+ function advance(dt){let moved=false;for(const m of models.values())if(m.model.advance(dt)){moved=true;for(const d of estateDoors())if(!m.model.doorMoving(d.id))m.contact.setDoor(d.id,!!m.record.doors[d.id]);}return moved;}
  function entry(id){return models.get(id)?.contact.entry()??null;}
  function daylightAt(p){for(const m of models.values()){const [x,z]=localPoint(m.record,p.x,p.z);if(court.floors.some(rs=>rs.some(r=>contains(r,x,z))))return {exposure:.8,villa:true};}return null;}
  function pick(raycaster){
@@ -39,15 +41,15 @@ export function createEstateScene(scene,{onAdd=()=>{}}={}){
   return match?{estate:match.record,key:hit.object.userData.estateDoorIds?.[hit.instanceId],distance:hit.distance,point:hit.point}:null;
  }
  function canToggle(id,key,actors=[]){
-  const m=models.get(id),d=estateDoors().find(d=>d.id===key);if(!m||!d)return false;
-  const motion=doorMotion(d),ux=(d.x2-d.x1)/d.width,uz=(d.z2-d.z1)/d.width,y=m.record.y+court.floorY[d.floor];
+  const m=models.get(id),d=estateDoors().find(d=>d.id===key);if(!m||!d||m.model.doorMoving(key))return false;
+  const motion=doorMotion(d),ux=(d.x2-d.x1)/d.width,uz=(d.z2-d.z1)/d.width,y=m.record.y+doorBase(d);
   for(const actor of actors){
-   if(!actor||actor.feet>=y+(d.style==='public'?court.heights[d.floor]-.19:2.63)||actor.feet+(actor.height??1.65)<=y)continue;
+   if(!actor||actor.feet>=y+doorHeight(d)||actor.feet+(actor.height??1.65)<=y)continue;
    const [u,v]=localPoint(m.record,actor.x,actor.z),x=(u-d.x1)*ux+(v-d.z1)*uz,z=-(u-d.x1)*uz+(v-d.z1)*ux;
    for(let i=0;i<motion.leaves.length;i++){
     const leaf=motion.leaves[i],len=motion.span-.025;
     for(let n=0;n<=12;n++){
-     const a=n/12,x0=i*motion.span+(leaf.x-i*motion.span)*a,z0=leaf.z*a,rot=leaf.rotation*a;
+     const a=n/12,x0=leaf.closedX+(leaf.x-leaf.closedX)*a,z0=leaf.closedZ+(leaf.z-leaf.closedZ)*a,rot=leaf.closedRotation+(leaf.rotation-leaf.closedRotation)*a;
      const dx=Math.cos(rot)*len,dz=-Math.sin(rot)*len,along=Math.max(0,Math.min(1,((x-x0)*dx+(z-z0)*dz)/(len*len)));
      if(Math.hypot(x-x0-dx*along,z-z0-dz*along)<(actor.radius??.18)+.06)return false;
     }
@@ -57,5 +59,5 @@ export function createEstateScene(scene,{onAdd=()=>{}}={}){
  }
  function setView(id,floor){for(const [key,m] of models)m.model.setView(key===id?(floor===0?'first':'second'):'all');}
  function dispose(){for(const m of models.values())m.model.dispose();models.clear();}
- return {sync,floors,collision,routeDoor,entry,daylightAt,pick,canToggle,setView,dispose};
+ return {sync,advance,floors,collision,routeDoor,entry,daylightAt,pick,canToggle,setView,dispose};
 }
