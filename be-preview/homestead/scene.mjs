@@ -1,7 +1,9 @@
+import {createEstateScene} from './tingyu-estate-scene.mjs';
+import {estateVolumes,readEstates} from './tingyu-estate-lifecycle.mjs';
 import {recoveryProfile} from './home-recovery.mjs';
-import {gradingSites,gradeElevation} from './basement-grading.mjs?v=2';
-import {excavationCells,excavationAt} from './basement-excavation.mjs';
-import {cutTerrainGeometry} from './basement-terrain-mesh.mjs?v=2';
+import {gradingSites,gradeElevation} from './basement-grading.mjs?v=3';
+import {excavationCells,excavationAt} from './basement-excavation.mjs?v=2';
+import {cutTerrainGeometry} from './basement-terrain-mesh.mjs?v=3';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {morphTextureBytes} from './morph-resource-estimate.mjs?v=1';
@@ -37,8 +39,8 @@ import {createWildlife} from './wildlife.mjs?v=9';
 import {createAmbience} from './ambience.mjs?v=3';
 import {createWater} from './water.mjs?v=13';
 import {createWaterside} from './waterside.mjs?v=2';
-import {createWorld} from './world.mjs?v=16';
-import {qualityProfiles} from './state.mjs?v=36';
+import {createWorld} from './world.mjs?v=17';
+import {qualityProfiles} from './state.mjs?v=37';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=69';
@@ -51,7 +53,7 @@ import {createFurnitureView} from './furniture-view.mjs?v=22';
 import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=33';
 import {createAnimals} from './animals-view.mjs?v=7';
 import {createOutdoorView} from './outdoor-view.mjs?v=11';
-import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=10';
+import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=11';
 import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=40';
 
 export function mountIsland(stage,state,parentSignal,onStatus,options={}){
@@ -94,7 +96,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
  }
  parentSignal.addEventListener('abort',dispose,{once:true});
  try{
-  if(options.experimental&&(state.buildings.length||Object.keys(state.objects??{}).length||outdoorOf(state).objects.length||outdoorOf(state).animals.length||Object.keys(outdoorOf(state).farm.plants??{}).length||furnitureOf(state).items.some(f=>f.placement)))throw Error('原创测试岛不可载入已有建设存档');
+  if(options.experimental&&(state.estates?.length||state.buildings.length||Object.keys(state.objects??{}).length||outdoorOf(state).objects.length||outdoorOf(state).animals.length||Object.keys(outdoorOf(state).farm.plants??{}).length||furnitureOf(state).items.some(f=>f.placement)))throw Error('原创测试岛不可载入已有建设存档');
   markHome('world-create');const world=createWorld(state,{experimental:options.experimental===true}),scene=new THREE.Scene();
   const extent=world.terrain.extent??118,segments=world.terrain.segments??166;
   markHome('terrain-geometry',{segments});const {mesh,elevations}=terrainGeometry(THREE,world.terrain,world.shade);
@@ -128,13 +130,15 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    resources.push(()=>baseDisplayGeometry.dispose());
   }
   const baseDisplayGeometry=displayGeometry;
-  let excavation=excavationCells(state.buildings),grading=gradingSites(state.buildings);
+  let estates=readEstates(state.estates);
+  const terrainStructures=houses=>[...houses,...estates];
+  let excavation=excavationCells(terrainStructures(state.buildings)),grading=gradingSites(terrainStructures(state.buildings));
   world.gradedElevation=(x,z,natural)=>gradeElevation(grading,x,z,natural,world.terrain);
   const excavationSignature=cells=>JSON.stringify(cells.map(c=>[c.buildingId,c.pose.x,c.pose.z,c.pose.y,poseAngle(c.pose),c.key,c.x0,c.x1,c.z0,c.z1,c.bottom]));
   const gradingSignature=houses=>JSON.stringify(gradingSites(houses).filter(g=>g.flush).map(g=>[g.pose.id,g.pose.x,g.pose.y,g.pose.z,poseAngle(g.pose),g.cells]));
-  let cutSignature=excavationSignature(excavation)+gradingSignature(state.buildings);
+  let cutSignature=excavationSignature(excavation)+gradingSignature(terrainStructures(state.buildings));
   world.excavationAt=(x,z)=>excavation.length?excavationAt(excavation,x,z):null;
-  let cutGeometry=cutTerrainGeometry(THREE,mesh,state.buildings,world.terrain);
+  let cutGeometry=cutTerrainGeometry(THREE,mesh,terrainStructures(state.buildings),world.terrain);
   land.geometry=cutGeometry;
   displayGeometry=cutGeometry===mesh?baseDisplayGeometry:cutGeometry;
   const landDisplay=world.terrain.experimental?new THREE.Mesh(displayGeometry,landMaterial):land;landDisplay.receiveShadow=true;
@@ -142,7 +146,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   for(const part of landChunks.root.children)part.receiveShadow=true;
   resources.push(()=>{landChunks.dispose();if(cutGeometry!==mesh)cutGeometry.dispose();mesh.dispose();landMaterial.dispose();groundTexture.dispose()});
   let buildings=state.buildings,furniture=furnitureOf(state),furnitureBlocks=furnitureCollider(furniture,buildings);
-  const coverFor=(houses,facilities)=>new Set([...coveredPlants(world,houses),...objectsInVolumes(world,facilities.flatMap(outdoorBoxes),{covered:true}).map(o=>o.id)]);
+  const coverFor=(houses,facilities)=>new Set([...coveredPlants(world,houses),...objectsInVolumes(world,estateVolumes({estates}),{covered:true}).map(o=>o.id),...objectsInVolumes(world,facilities.flatMap(outdoorBoxes),{covered:true}).map(o=>o.id)]);
   markHome('cover-build');world.setCover(coverFor(buildings,outdoorOf(state).objects));markHome('cover-done');
   const resourceOwners=new WeakMap();
   const labelRoot=(root,name)=>{if(root)resourceOwners.set(root,name)};
@@ -170,7 +174,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   function rebuildShores(houses,facilities){
    if(!world.terrain.experimental)return;
    if(shores){shores.dispose();shores.root.removeFromParent()}
-   const volumes=[...houses.flatMap(h=>siteVolumes(describePlan(h.plan),h,localVolumes(describePlan(h.plan),h,world.terrain))),...facilities.flatMap(outdoorBoxes)];
+   const volumes=[...estateVolumes({estates}),...houses.flatMap(h=>siteVolumes(describePlan(h.plan),h,localVolumes(describePlan(h.plan),h,world.terrain))),...facilities.flatMap(outdoorBoxes)];
    const covered=p=>volumes.some(v=>{const [x,z]=localPoint(v,p.x,p.z);return Math.abs(x)<v.hw+.35&&Math.abs(z)<v.hd+.35});
    shores=createWaterside(world,covered);labelRoot(shores.root,'vegetation');scene.add(shores.root);
   }
@@ -187,7 +191,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    if(!pose){clearEstateGhost();return;}
    const request=++estateGhostRequest;
    if(!estateGhost){
-    estateModule??=import('./tingyu-watercourt-model.mjs?v=9');
+    estateModule??=import('./tingyu-watercourt-model.mjs?v=10');
     let module;try{module=await estateModule;}catch(error){estateModule=null;throw error;}
     if(disposed||request!==estateGhostRequest)return;
     estateGhost=module.createTingyu();scene.add(estateGhost.root);
@@ -197,21 +201,23 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    estateGhost.root.userData.siteValid=valid;dirty=true;
   }
   const beforeBuildings=new Set(scene.children);built.sync(state.buildings);labelAdded(beforeBuildings,'buildings');markHome('buildings-done');
+  const estateScene=createEstateScene(scene,{onAdd:root=>labelRoot(root,'buildings')});resources.push(estateScene.dispose);estateScene.sync(estates);
+  function pickStructure(ray){const legacy=built.pick(ray),fixed=estateScene.pick(ray);return fixed&&(!legacy||fixed.distance<legacy.distance)?fixed:legacy;}
   markHome('furniture-view-create');const beforeFurniture=new Set(scene.children);const furnishing=createFurnitureView(scene,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(furnishing.dispose);labelAdded(beforeFurniture,'furniture');
   const beforeOutdoor=new Set(scene.children);const outdoor=createOutdoorView(scene,world,()=>{dirty=true;renderer.shadowMap.needsUpdate=true});resources.push(outdoor.dispose);labelAdded(beforeOutdoor,'outdoor');
   let outside=outdoorOf(state).objects;
   outdoor.sync(outside);outdoor.farm(outdoorOf(state).farm);
-  world.structureFloors=(x,z)=>[...built.floors(x,z),...outdoorContact(world,outside,x,z)];
-  world.blocksStructure=(x,z,feet,head,options)=>built.collision(x,z,feet,head,options?.radius,options?.routeDoors===true&&Boolean(options&&world.requestRouteDoor))||outdoorCollision(world,outside,x,z,feet,options?.radius,options?.ignoreFurniture)||
+  world.structureFloors=(x,z)=>[...built.floors(x,z),...estateScene.floors(x,z),...outdoorContact(world,outside,x,z)];
+  world.blocksStructure=(x,z,feet,head,options)=>estateScene.collision(x,z,feet,head,options?.radius,options?.routeDoors===true&&Boolean(world.requestRouteDoor))||built.collision(x,z,feet,head,options?.radius,options?.routeDoors===true&&Boolean(options&&world.requestRouteDoor))||outdoorCollision(world,outside,x,z,feet,options?.radius,options?.ignoreFurniture)||
    furnitureBlocks(x,z,feet,head,options?.radius,options?.ignoreFurniture);
   // Opening requests are emitted only by an actor blocked at the next route step.
   if(options.onRouteDoor)world.requestRouteDoor=(x,z,feet,head,radius)=>{
-   const door=built.routeDoor(x,z,feet,head,radius);
+   const door=estateScene.routeDoor(x,z,feet,head,radius)??built.routeDoor(x,z,feet,head,radius);
    return !!door&&(door.opening||options.onRouteDoor(door.id,door.key));
   };
   world.petBeds=furnishing.petBeds;
-  world.homeEntrances=()=>buildings.map(house=>built.entry(house.id)).filter(Boolean);
-  world.outdoorObstacles=boxes=>outside.some(row=>outdoorBoxes(row).some(b=>boxes.some(a=>intersectVolumes(a,b))));
+  world.homeEntrances=()=>[...buildings.map(house=>built.entry(house.id)),...estates.map(e=>estateScene.entry(e.id))].filter(Boolean);
+  world.outdoorObstacles=boxes=>estateVolumes({estates}).some(b=>boxes.some(a=>intersectVolumes(a,b)))||outside.some(row=>outdoorBoxes(row).some(b=>boxes.some(a=>intersectVolumes(a,b))));
   markHome('animals-create');const beforeAnimals=new Set(scene.children);const animals=createAnimals(scene,world);resources.push(animals.dispose);labelAdded(beforeAnimals,'animals');
   animals.sync(outdoorOf(state));
   const wildlife=createWildlife(scene,world,()=>{dirty=true});resources.push(wildlife.dispose);labelRoot(wildlife.root,'wildlife');
@@ -373,7 +379,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
      shadowX=position.x;shadowZ=position.z;
      renderer.shadowMap.needsUpdate=true;
     }
-    if(environmentCadence(dt,economy()?.08:0,dirty)!==null){const room=camera===walk?built.daylightAt(position):null;measure("environment",()=>environment.update(time.value,world.terrain,profile,reduced,{...ecologyPosition,climate:previewClimate,inside:!!room,windowExposure:room?.exposure,villaInterior:room?.villa,photoTarget:fixedPhoto()?(rehearsal?.origin??character.snapshot().at):null}));
+    if(environmentCadence(dt,economy()?.08:0,dirty)!==null){const room=camera===walk?(built.daylightAt(position)??estateScene.daylightAt(position)):null;measure("environment",()=>environment.update(time.value,world.terrain,profile,reduced,{...ecologyPosition,climate:previewClimate,inside:!!room,windowExposure:room?.exposure,villaInterior:room?.villa,photoTarget:fixedPhoto()?(rehearsal?.origin??character.snapshot().at):null}));
     measure('water',()=>water.update?.(ecologyPosition,profile,reduced,previewClimate));}
     if(shores){measure('waterside',()=>shores.update(ecologyPosition,profile));shores.root.visible=!flags.hidePlants&&!flags.hideWaterside}
     plants.root.visible=!flags.hidePlants;water.root.visible=!flags.hideWater;landDisplay.visible=!flags.hideLand&&camera!==walk;landChunks.root.visible=!flags.hideLand&&camera===walk;
@@ -459,7 +465,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    if(!hit)return null;
    const {surface,bounds}=hit;
    if(surface)raycaster.far=Math.min(raycaster.far,surface.distance+.06);
-   const house=built.pick(raycaster);
+   const house=pickStructure(raycaster);
    if(house)raycaster.far=Math.min(raycaster.far,house.distance);
    const facility=outdoor.pick(raycaster);
    if(facility)raycaster.far=Math.min(raycaster.far,facility.distance);
@@ -641,7 +647,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     if(!hit)return null;
     if(hit.surface)raycaster.far=Math.min(raycaster.far,hit.surface.distance+.07);
     if(camera===walk)raycaster.far=Math.min(raycaster.far,4.4+walk.arm());
-    const house=built.pick(raycaster),facility=outdoor.pick(raycaster);
+    const house=pickStructure(raycaster),facility=outdoor.pick(raycaster);
     if(house)raycaster.far=Math.min(raycaster.far,house.distance);
     if(facility)raycaster.far=Math.min(raycaster.far,facility.distance);
     return animals.pick(raycaster);
@@ -652,7 +658,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     if(!hit)return null;
     if(hit.surface)raycaster.far=Math.min(raycaster.far,hit.surface.distance+.15);
     if(camera===walk)raycaster.far=Math.min(raycaster.far,4.4+walk.arm());
-    const house=built.pick(raycaster);
+    const house=pickStructure(raycaster);
     if(house)raycaster.far=Math.min(raycaster.far,house.distance);
     const picked=outdoor.pick(raycaster);
     return picked?{...picked,point:hit.surface?.point}:null;
@@ -664,12 +670,12 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     if(!hit)return null;
     if(hit.surface)raycaster.far=Math.min(raycaster.far,hit.surface.distance+.06);
     if(camera===walk)raycaster.far=Math.min(raycaster.far,4.4+walk.arm());
-    return built.pick(raycaster);
+    return pickStructure(raycaster);
    },
    pickFurniture(x,y,options={}){
     if(!terrainRay(x,y))return null;
     if(camera===walk)raycaster.far=Math.min(raycaster.far,4.2+walk.arm());
-    const house=built.pick(raycaster);
+    const house=pickStructure(raycaster);
     if(house)raycaster.far=Math.min(raycaster.far,house.distance+.025);
     return furnishing.pick(raycaster,options);
    },
@@ -723,8 +729,18 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     if(!interior)return;
     interior=null;built.cutaway(null,0,'full',orbit.camera.position);orbit.exitInterior();furnishing.cutaway(null);dirty=true;
    },
-   entry(id){return built.entry(id)},
+   entry(id){return built.entry(id)??estateScene.entry(id)},
    walkTo(target){if(options.playerControl&&character.snapshot().ready){const p=safeActorPose(world,[{...target,yaw:character.snapshot().yaw},spawnPoint],character.dimensions(),(x,z,feet)=>blocked(primaryKey,x,z,feet));if(p)character.place(p,true)}walk.reset(target);walk.update(1);dirty=true},
+   estateInteraction(id,key){
+    const actors=allActors().map(([,a])=>{const p=a.snapshot();return p.ready&&p.at?{...p.at,...a.dimensions()}:null;}).filter(Boolean);
+    if(camera===walk)actors.push({...walk.placement(),height:1.65,radius:.18});
+    return estateScene.canToggle(id,key,actors);
+   },
+   observeEstate(id,floor){
+    const record=estates.find(e=>e.id===id);if(!record)return;
+    estateScene.setView(id,floor);dirty=true;
+   },
+   restoreEstateView(){estateScene.setView(null,0);dirty=true;},
    interaction(building,key){
     const opening=built.opening(building.id,key);
     if(!opening)return null;
@@ -754,6 +770,9 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    apply(state,events,options={}){
     world.setEdits(state.objects);
     built.sync(state.buildings,options.builtId);
+    const nextEstates=readEstates(state.estates),estateGeometryChanged=JSON.stringify(estates.map(({doors,...e})=>e))!==JSON.stringify(nextEstates.map(({doors,...e})=>e));
+    const estateStateChanged=JSON.stringify(estates)!==JSON.stringify(nextEstates);
+    estates=nextEstates;if(estateStateChanged){if(estateGeometryChanged)clearEstateGhost();estateScene.sync(estates);renderer.shadowMap.needsUpdate=true;}
     const changed=state.buildings!==buildings&&(
      state.buildings.length!==buildings.length||state.buildings.some(next=>{
       const old=buildings.find(item=>item.id===next.id);
@@ -766,20 +785,20 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
       const before=furniture.items.find(item=>item.id===row.id);
       return !before||before.modelId!==row.modelId||JSON.stringify(before.placement)!==JSON.stringify(row.placement);
      }));
-    if(changed)refreshExcavation(state.buildings);
+    if(changed||estateGeometryChanged)refreshExcavation(terrainStructures(state.buildings));
     buildings=state.buildings;furniture=nextFurniture;
-    if(changed||furnitureGeometryChanged){character.stopActivity(true);for(const a of guests.values())a.stopActivity(true);furnitureBlocks=furnitureCollider(furniture,buildings);}
+    if(changed||estateGeometryChanged||furnitureGeometryChanged){character.stopActivity(true);for(const a of guests.values())a.stopActivity(true);furnitureBlocks=furnitureCollider(furniture,buildings);}
     furnishing.sync(furniture,buildings);
     const outsideChanged=outdoorOf(state).objects!==outside;
     outdoor.farm(outdoorOf(state).farm);
     animals.sync(outdoorOf(state));
     if(outsideChanged){outside=outdoorOf(state).objects;outdoor.sync(outside);renderer.shadowMap.needsUpdate=true}
-    const updates=changed||outsideChanged?world.setCover(coverFor(buildings,outside)):new Set();
+    const updates=changed||estateGeometryChanged||outsideChanged?world.setCover(coverFor(buildings,outside)):new Set();
     for(const {object} of events)updates.add(object.id);
     for(const id of updates)plants.restore(id);
     if([...updates].some(id=>world.objects.get(id)?.parent)||events.some(({object,finished})=>finished&&object.kind==='tree'))plants.updateDrops();
-    if(changed||outsideChanged){rebuildShores(buildings,outside);lastPlants=undefined}
-    if(changed||outsideChanged||furnitureGeometryChanged){walk.revalidate();const st=character.snapshot();if(st.ready&&!walkingContact(world,st.at.x,st.at.z,st.at.feet,character.dimensions())){const p=safeActorPose(world,[{...st.at,yaw:st.yaw},spawnPoint],character.dimensions());if(p)character.place(p,true)}}
+    if(changed||estateGeometryChanged||outsideChanged){rebuildShores(buildings,outside);lastPlants=undefined}
+    if(changed||estateGeometryChanged||outsideChanged||furnitureGeometryChanged){walk.revalidate();const st=character.snapshot();if(st.ready&&!walkingContact(world,st.at.x,st.at.z,st.at.feet,character.dimensions())){const p=safeActorPose(world,[{...st.at,yaw:st.yaw},spawnPoint],character.dimensions());if(p)character.place(p,true)}}
     if(!options.landClear)effects.play(events,world);
     dirty=true;
    },
@@ -787,6 +806,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     const next=['overview','first','third'].includes(value)?value:'overview';
     const before=viewMode,walking=next!=='overview',wasWalking=before!=='overview';
     if(options.playerControl)walk.bindActor(playerBinding);if(next===before)return;
+    if(walking)estateScene.setView(null,0);
     if(interior&&walking){interior=null;built.cutaway(null,0,'full',orbit.camera.position);orbit.exitInterior();furnishing.cutaway(null)}
     const pose=character.snapshot();
     if(walking){orbit.exitActorFocus();if(!wasWalking&&pose.ready)walk.setMode(next,{...pose.at,yaw:Math.PI-pose.yaw});else walk.setMode(next)}

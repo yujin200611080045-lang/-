@@ -1,3 +1,4 @@
+import {planEstateDoor} from './tingyu-estate-lifecycle.mjs';
 import {announce} from './build-app.mjs?v=93';
 
 export function attachBuildingInteractions(stage,{scene,state,commit,building,signal,firstPerson,approach,decorate}){
@@ -14,7 +15,17 @@ export function attachBuildingInteractions(stage,{scene,state,commit,building,si
  function close(){
   press=null;subject=null;mode='';panel.hidden=true;cameraControl.open=false;
   delete stage.dataset.inHouse;
-  if(!signal.aborted)scene.exitInterior();
+  if(!signal.aborted){scene.exitInterior();scene.restoreEstateView?.();}
+ }
+ function showEstate(estate){
+  subject=estate;mode='estate';panel.hidden=false;
+  panel.innerHTML='<strong>听雨 · 水院</strong><div><button type="button" data-estate-first>一楼剖视</button><button type="button" data-estate-second>二楼剖视</button><button type="button" data-estate-entry>前往院门</button></div><button type="button" aria-label="关闭" data-house-close>×</button>';
+ }
+ async function toggleEstate(hit){
+  if(busy||!hit.key)return;
+  const current=state(),e=current.estates?.find(r=>r.id===hit.estate.id);if(!e)return;
+  if(!scene.estateInteraction(e.id,hit.key)){announce(stage,'先让开门扇再操作');return;}
+  busy=true;try{await commit(planEstateDoor(current,e.id,hit.key,!e.doors?.[hit.key]),[]);}catch(error){if(!signal.aborted)announce(stage,error.message);}finally{busy=false;}
  }
  function showHouse(house){
   subject=house;mode='menu';panel.hidden=false;
@@ -56,6 +67,9 @@ export function attachBuildingInteractions(stage,{scene,state,commit,building,si
   const target=event.target.closest('button'),house=subject;
   if(!target||!house)return;
   if(target.hasAttribute('data-house-close'))close();
+  else if(target.hasAttribute('data-estate-first'))scene.observeEstate(house.id,0);
+  else if(target.hasAttribute('data-estate-second'))scene.observeEstate(house.id,1);
+  else if(target.hasAttribute('data-estate-entry')){const entry=scene.entry(house.id);if(entry){close();approach(entry);}}
   else if(target.hasAttribute('data-house-inside'))interior();
   else if(target.hasAttribute('data-house-decorate')){const selected=mode==='inside'?floor:0;close();decorate(house,selected)}
   else if(target.hasAttribute('data-house-entry')){
@@ -84,6 +98,7 @@ export function attachBuildingInteractions(stage,{scene,state,commit,building,si
   press=null;
   if(stage.dataset.buildMode||scene.isHarvesting||stage.classList.contains('beIslandPhotoMode'))return;
   const hit=scene.pickBuilding(event.clientX,event.clientY);
+  if(hit?.estate){if(hit.key)void toggleEstate(hit);else if(!firstPerson())showEstate(hit.estate);return;}
   if(hit?.key)void toggle(hit);
   else if(!firstPerson()&&mode!=='inside'){
    if(hit)showHouse(hit.building);

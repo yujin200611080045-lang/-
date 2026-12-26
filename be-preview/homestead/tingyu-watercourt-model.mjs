@@ -140,7 +140,7 @@ export function createTingyu(){
  const doorParts=[];
  function dressDoor(d){
   const {floor,style,x1,z1,x2,z2,width}=d,base=court.floorY[floor],h=style==='public'?(d.group==='tea'?2.61:court.heights[floor]-.19):2.63;
-  const parent=layers[d.group==='tea'?'garden':floor?'upper':'lower'],g=new THREE.Group();parent.add(g);
+  const parent=layers[d.group==='tea'?'garden':floor?'upper':'lower'],g=new THREE.Group();parent.add(g);g.userData.doorId=d.id;
   g.position.set(x1,base,z1);g.rotation.y=-Math.atan2(z2-z1,x2-x1);
   const part=(mat,x,y,z,w,H,depth)=>{if(w>0&&H>0){doorParts.push({g,mat,x,y,z,w,H,depth});}};
   const motion=doorMotion(d),{n,span}=motion;
@@ -310,6 +310,10 @@ export function createTingyu(){
   m.name='door-detail-'+batch.mat;m.castShadow=!['glass','reed'].includes(batch.mat);m.receiveShadow=m.castShadow;
   m.frustumCulled=false;layers[batch.layer].add(m);batch.mesh=m;
  }
+ for(const batch of doorBatches.values()){
+  const ids={};for(const [i,p] of batch.parts.entries())ids[batch.offset+i]=p.g.userData.doorId??p.g.parent?.userData.doorId;
+  batch.mesh.userData.estateDoorIds=ids;
+ }
  const local=new THREE.Matrix4(),inv=new THREE.Matrix4();
  const openedDoors=new Set();
  function setDoorStates(states){
@@ -327,7 +331,7 @@ export function createTingyu(){
     const p=batch.parts[i];dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.w,p.H,p.depth);dummy.rotation.set(0,0,0);dummy.updateMatrix();
     local.multiplyMatrices(inv,p.g.matrixWorld).multiply(dummy.matrix);batch.mesh.setMatrixAt(batch.offset+i,local);
    }
-   batch.mesh.instanceMatrix.needsUpdate=true;
+   batch.mesh.instanceMatrix.needsUpdate=true;batch.mesh.computeBoundingSphere();
   }
  }
  function setDoorsOpen(open){setDoorStates(Object.fromEntries(doorLeaves.map(l=>[l.userData.doorId,Boolean(open)])))}

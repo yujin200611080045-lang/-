@@ -1,6 +1,8 @@
 // Versioned fixed-architecture contract. Never convert this into editable grid
 // cells: the continuous roof, curved stair and pool are authoritative geometry.
 // Used for read-only site surveys until the saved-house lifecycle is integrated.
+import {gradingSites} from './basement-grading.mjs?v=3';
+import {surveyFoundation,estateInfluence} from './tingyu-estate-foundation.mjs';
 import {court,contains} from './tingyu-watercourt-plan.mjs?v=8';
 import {createEstateWorld,estateDoors,leafSegments} from './tingyu-estate-walk.mjs?v=2';
 import {localPoint,worldPoint,normalizeAngle} from './build-transform.mjs?v=1';
@@ -22,34 +24,19 @@ export function estateSiteVolume(pose){
 export function surveyEstateSite(world,pose,buildings=[]){
  const errors=[];
  if(!pose||![pose.x,pose.z,pose.angle].every(Number.isFinite))return {errors:['请选择有效选址'],y:0,clear:[]};
- let high=-Infinity,low=Infinity,wet=false,edge=false;
- const [a,b,c,d]=estateSite,nx=Math.ceil(c-a),nz=Math.ceil(d-b);
- const terrain=world.terrain,limit=terrain.exploreRadius??150;
- // Sample full plot (including pond), not merely the four building corners.
- for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
-  const [x,z]=worldPoint(pose,a+(c-a)*i/nx,b+(d-b)*j/nz),t=terrain.sample(x,z);
-  high=Math.max(high,t.y);low=Math.min(low,t.y);
-  if(t.shore<1||t.y<.18||(terrain.experimental?t.waterLevel!=null:t.wet<.3))wet=true;
-  if(Math.hypot(x,z)>limit-.8)edge=true;
- }
- const y=high+.02;
- if(wet)errors.push('完整水院用地必须位于干地，不能覆盖自然水系');
- if(edge)errors.push('院落超出可探索范围');
- // Flat preview foundation only; no terrain mutations or automatic filling.
- // A separate grading/earthwork contract is needed for steep sites.
- if(high-low>.24)errors.push('院落地面高差超过0.24米，需要专用整体地基和平整方案');
- const gate=worldPoint(pose,0,d+.5),gateGround=terrain.sample(...gate);
- if(Math.abs(y+.035-gateGround.y)>.18||gateGround.shore<1||(terrain.experimental?gateGround.waterLevel!=null:gateGround.wet<.3))errors.push('正门外缺少可连续步行的干地落脚点');
- const footprint=estateSiteVolume({...pose,y});
+ const {y,high,low,maxChange,foundationRise,footprint,errors:foundationErrors}=surveyFoundation(world.terrain,pose);
+ errors.push(...foundationErrors);
+ const terrain=world.terrain,[a,b,c,d]=estateSite;
  if(buildings.some(h=>{
-  if(h.architecture===estateType)return intersectVolumes(footprint,estateSiteVolume(h));
+  if(h.architecture===estateType)return intersectVolumes(footprint,estateInfluence(h));
   if(!h.plan)return false;
-  const desc=describePlan(h.plan);return siteVolumes(desc,h,localVolumes(desc,h,terrain)).some(v=>intersectVolumes(footprint,v));
+  const desc=describePlan(h.plan);if(siteVolumes(desc,h,localVolumes(desc,h,terrain)).some(v=>intersectVolumes(footprint,v)))return true;
+  return gradingSites([h]).some(g=>{const [x,z]=worldPoint(h,(g.x0+g.x1)/2,(g.z0+g.z1)/2),apron=g.apron??10;return intersectVolumes(footprint,{x,z,angle:h.angle??0,hw:(g.x1-g.x0)/2+apron+1.5,hd:(g.z1-g.z0)/2+apron+1.5,bottom:-Infinity,top:Infinity});});
  }))errors.push('院落与已有建筑重叠');
  if(world.outdoorObstacles?.([footprint]))errors.push('院落与户外设施重叠');
  const occupants=objectsInVolumes(world,[footprint]),clear=occupants.filter(canClearPlant),blockers=occupants.filter(o=>!canClearPlant(o));
  if(blockers.length)errors.push('用地仍有树木、岩石或大型杂物，请先清理');
- return {errors,y,clear,blockers,high,low,foundationRise:high-low,footprint,area:(c-a)*(d-b)};
+ return {errors,y,clear,blockers,high,low,maxChange,foundationRise,footprint,area:(c-a)*(d-b)};
 }
 const distance=(x,z,[a,b,c,d])=>{
  const dx=c-a,dz=d-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
@@ -70,6 +57,7 @@ export function createPlacedEstate(raw,{items=[]}={}){
   return all;
  }
  function floors(x,z){
+  if(!near(x,z))return [];
   const [u,v]=localPoint(placement,x,z);
   return localSurfaces(u,v).map(s=>({...s,feet:placement.y+s.feet}));
  }

@@ -1,5 +1,5 @@
-import {gradingSites,gradeElevation} from './basement-grading.mjs?v=2';
-import {excavationCells,clipTerrainTriangle} from './basement-excavation.mjs';
+import {gradingSites,gradeElevation} from './basement-grading.mjs?v=3';
+import {excavationCells,clipTerrainTriangle} from './basement-excavation.mjs?v=2';
 // Spatial bins bound clipping work to terrain faces close to a basement.
 export function excavationIndex(cells,size=8){
  const bins=new Map();

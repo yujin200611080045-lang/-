@@ -1,11 +1,13 @@
+import {estateVolumes} from './tingyu-estate-lifecycle.mjs';
 import {readTerrainEdits,maxTerrainEdits} from './terrain-edit.mjs?v=3';
 import {createOriginalTerrain} from './original-terrain.mjs?v=3';
 import {describePlan} from './build-plan.mjs?v=5';
 import {siteVolumes,localVolumes,intersectVolumes,canClearPlant} from './build-space.mjs?v=9';
-import {outdoorBoxes} from './outdoor-site.mjs?v=9';
+import {outdoorBoxes} from './outdoor-site.mjs?v=11';
 const footprint=p=>({x:p.x,z:p.z,hw:p.radius+1.4,hd:p.radius+1.4,angle:0,bottom:-Infinity,top:Infinity});
 function obstruction(state,world,p,checkPlants){
  const zone=footprint(p);
+ if(estateVolumes(state).some(v=>intersectVolumes(v,zone)))return '地形编辑不能影响听雨水院及地基缓坡';
  if(state.buildings.some(h=>siteVolumes(describePlan(h.plan),h,localVolumes(describePlan(h.plan),h,world.terrain)).some(v=>intersectVolumes(v,zone))))return '地形编辑不能影响已有建筑及入口';
  if(state.outdoor.objects.some(o=>outdoorBoxes(o).some(v=>intersectVolumes(v,zone))))return '地形编辑不能影响道路、农田或户外设施';
  if(state.outdoor.animals.some(a=>Math.hypot(a.x-p.x,a.z-p.z)<p.radius+2))return '附近有玩家动物，请先移开';

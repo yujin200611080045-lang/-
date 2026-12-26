@@ -1,7 +1,7 @@
 // Two independently restorable islands. Never reinterpret legacy world IDs,
 // buildings, pens or positions against the new height map.
-import {readIsland,defaultSeed} from './state.mjs?v=33';
-import {createWorld} from './world.mjs?v=15';
+import {readIsland,defaultSeed} from './state.mjs?v=37';
+import {createWorld} from './world.mjs?v=17';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {species} from './animals-state.mjs?v=26';
 import {readOutdoor} from './outdoor-site.mjs?v=9';
@@ -11,7 +11,7 @@ const clone=value=>JSON.parse(JSON.stringify(value));
 const mapOf=s=>islandMaps.includes(s?.map)?s.map:legacyMap;
 const fresh=(home,quality)=>{
  const s=readIsland(home,quality);
- const next={...s,seed:defaultSeed,map:originalMap,terrainEdits:[],objects:{},buildings:[],outdoor:readOutdoor(),
+ const next={...s,seed:defaultSeed,map:originalMap,terrainEdits:[],objects:{},buildings:[],estates:[],outdoor:readOutdoor(),
   furniture:{...s.furniture,items:s.furniture.items.map(item=>({...item,placement:null,interaction:{...item.interaction,on:false}}))}};
  const pets=s.outdoor.animals.filter(a=>species[a.kind]?.pet);
  if(pets.length){
