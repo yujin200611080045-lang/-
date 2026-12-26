@@ -154,25 +154,29 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  function makeOpening(edge,level,y,low,high,isDoor){
   const hinge=doorHinge(edge,level.height,isDoor?level.walls[edge]:{},metric),span=isDoor?hinge.span:openingDimensions({...level.walls[edge],type:'window'},level.height,edgeAt(metric,edge).length).width-.10;
   const [cx,cz]=edgeCenter(edge,metric),h=edge.startsWith('h:');
-  const anchor=new THREE.Group(),pivot=new THREE.Group();
+  const anchor=new THREE.Group(),pivot=new THREE.Group(),doubleGate=isDoor&&grandCourtFront(level,edge),leaves=doubleGate?[new THREE.Group(),new THREE.Group()]:null;
+  if(leaves){pivot.add(...leaves);leaves[1].position.x=span;}
   const bottom=y+low+.019,openingHeight=isDoor?hinge.height:high-low-.045;
   anchor.position.set(isDoor?hinge.x:cx-(h?span/2:0),bottom,isDoor?hinge.z:cz-(h?0:span/2));
   anchor.rotation.y=hinge.base;
-  if(isDoor&&level.walls[edge]?.mode==='slide')anchor.translateZ(.105);
+  if(isDoor&&!doubleGate&&level.walls[edge]?.mode==='slide')anchor.translateZ(.105);
   anchor.add(pivot);root.add(anchor);
   // Batch opaque pieces per moving sash, never across independently moving doors.
-  const pieces=new Map();
+  const pieces=new Map();let leafIndex=0;
   function piece(cx,cy,cz,w,height,d,color=trim){
    const surface=assets.surface('pine',color);
-   if(!pieces.has(surface))pieces.set(surface,[]);
-   pieces.get(surface).push(new THREE.Matrix4().makeScale(w,height,d).setPosition(cx,cy,cz));
+   const group=leaves?leaves[leafIndex]:pivot;
+   if(!pieces.has(group))pieces.set(group,new Map());const batch=pieces.get(group);
+   if(!batch.has(surface))batch.set(surface,[]);
+   batch.get(surface).push(new THREE.Matrix4().makeScale(w,height,d).setPosition(cx-(leaves&&leafIndex===1?span:0),cy,cz));
   }
   const key=doorKey(level,edge);
   let pane=null;
   if(isDoor&&grandCourtFront(level,edge)){
-   // Two vertically ribbed leaves with a fine centre seam; same sliding collision envelope.
+   // Two vertically ribbed leaves hinged at opposite jambs.
    const half=span/2,gap=.025;
    for(const side of [0,1]){
+    leafIndex=side;
     const start=side*half+gap/2,w=half-gap;
     piece(start+w/2,openingHeight/2,0,w,openingHeight-.025,.045,'#514238');
     const count=Math.max(4,Math.floor(w/.085));
@@ -234,21 +238,22 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    hit.position.set(span/2,openingHeight/2,0);hit.scale.set(span,openingHeight,.015);
    hit.userData.opening=key;pivot.add(hit);
   }
-  for(const [surface,matrices] of pieces){
+  for(const [group,batch] of pieces)for(const [surface,matrices] of batch){
    const mesh=new THREE.InstancedMesh(assets.box,surface,matrices.length);
    for(let i=0;i<matrices.length;i++)mesh.setMatrixAt(i,matrices[i]);
    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
    mesh.castShadow=true;mesh.receiveShadow=false;mesh.userData.opening=key;
-   pivot.add(mesh);meshes.push(mesh);
+   group.add(mesh);meshes.push(mesh);
   }
   const state=isDoor?pose?.doors:pose?.windows,target=state?.[key]?(isDoor?doorTarget(level.walls[edge]):doorOpenAngle):0;
   pivot.userData.progress=target;
-  pivot.rotation.y=isDoor&&level.walls[edge]?.mode==='slide'?0:target;
-  if(isDoor&&level.walls[edge]?.mode==='slide')pivot.position.x=span*Math.min(1,Math.abs(target)*2/Math.PI);
+  if(leaves){leaves[0].rotation.y=Math.abs(target);leaves[1].rotation.y=-Math.abs(target);}
+  else{pivot.rotation.y=isDoor&&level.walls[edge]?.mode==='slide'?0:target;
+  if(isDoor&&level.walls[edge]?.mode==='slide')pivot.position.x=span*Math.min(1,Math.abs(target)*2/Math.PI);}
   // The pivot remains live for opening animation; its children are fixed.
-  pivot.traverse(node=>{if(node!==pivot)cacheLocal(node)});
+  pivot.traverse(node=>{if(node!==pivot&&!leaves?.includes(node))cacheLocal(node)});
   cacheLocal(anchor);
-  openings.set(key,{anchor,pivot,target,kind:isDoor?'door':'window',wall:isDoor?level.walls[edge]:null,edge,levelIndex,side:wallSide(edge),floor:y,base:bottom,pane});
+  openings.set(key,{anchor,pivot,leaves,target,kind:isDoor?'door':'window',wall:isDoor?level.walls[edge]:null,edge,levelIndex,side:wallSide(edge),floor:y,base:bottom,pane});
  }
 
  const dummy=new THREE.Object3D();
@@ -803,13 +808,14 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  }
  function animateOpenings(dt){
   let changed=false;
-  for(const {pivot,target,wall,edge,levelIndex} of openings.values()){
+  for(const {pivot,leaves,target,wall,edge,levelIndex} of openings.values()){
    const current=pivot.userData.progress??pivot.rotation.y;
    const error=target-current;
    if(!error)continue;
    const progress=Math.abs(error)<.004?target:current+error*(1-Math.exp(-dt*15));
    pivot.userData.progress=progress;
-   if(wall?.mode==='slide'){pivot.rotation.y=0;pivot.position.x=doorHinge(edge,plan.levels[levelIndex].height,wall,metric).span*Math.min(1,Math.abs(progress)*2/Math.PI)}else pivot.rotation.y=progress;
+   if(leaves){leaves[0].rotation.y=Math.abs(progress);leaves[1].rotation.y=-Math.abs(progress);}
+   else if(wall?.mode==='slide'){pivot.rotation.y=0;pivot.position.x=doorHinge(edge,plan.levels[levelIndex].height,wall,metric).span*Math.min(1,Math.abs(progress)*2/Math.PI)}else pivot.rotation.y=progress;
    changed=true;
   }
   return changed;
