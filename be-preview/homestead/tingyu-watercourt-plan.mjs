@@ -16,7 +16,7 @@ function suiteWalls(floor){
   const [a,b,c,d]=s.bed, [e,f,g,h]=s.bath, [i,j,k,l]=s.closet;
   const x=c===e?c:a,split=h;
   const opening=(lo,hi)=>{const mid=(lo+hi)/2;return [mid-.52-b,mid+.52-b]};
-  return [[x,b,x,d,'solid',[opening(f,h),opening(j,l)]],[e,split,g,split,'solid']];
+  return [[x,b,x,d,'solid',[opening(f,h),opening(j,l)],['private','closet']],[e,split,g,split,'solid']];
  });
 }
 const baseCourt = {
@@ -38,8 +38,8 @@ const baseCourt = {
  partitions:[
  [
  ...suiteWalls(0),
- [-5,-1,-5,6,'solid'],[-5,6,-5,10,'solid',[[.45,3.55]]],
- [5,-1,5,4.5,'solid'],[5,4.5,5,10,'solid',[[.5,5]]],
+ [-5,-1,-5,6,'solid'],[-5,6,-5,10,'glass',[[.45,3.55]],['public']],
+ [5,-1,5,4.5,'solid'],[5,4.5,5,10,'glass',[[.5,5]],['public']],
  [-15,6,-5,6,'solid',[[6.8,8.3]]],
  [5,4.5,15,4.5,'solid',[[1,2.5]]],
  [12,4.5,12,7,'solid'],[12,7,15,7,'solid',[[.8,1.85]]]
@@ -69,10 +69,10 @@ export function estateZ(z){
 }
 const rect=r=>[estateX(r[0]),estateZ(r[1]),estateX(r[2]),estateZ(r[3])];
 const transformedWall=w=>{
- const [x1,z1,x2,z2,type,open]=w;
+ const [x1,z1,x2,z2,type,open,styles]=w;
  const ax=estateX(x1),az=estateZ(z1),bx=estateX(x2),bz=estateZ(z2),L=Math.hypot(x2-x1,z2-z1);
  const along=t=>Math.hypot(estateX(x1+(x2-x1)*t/L)-ax,estateZ(z1+(z2-z1)*t/L)-az);
- return [ax,az,bx,bz,type,...(open?[open.map(([a,b])=>[along(a),along(b)])]:[])];
+ return [ax,az,bx,bz,type,...(open?[open.map(([a,b])=>[along(a),along(b)]),styles??open.map(()=>type==='solid'?'private':'public')]:[])];
 };
 export const suites=baseSuites.map(s=>({...s,bed:rect(s.bed),bath:rect(s.bath),closet:rect(s.closet),entry:rect(s.entry)}));
 const pool=[-6.5,18,6.5,28],tea=[-3.25,20.25,3.25,25.75];
@@ -84,6 +84,15 @@ export const court=Object.freeze({
  facades:baseCourt.facades.map(f=>f.map(transformedWall)),
  stair:{...baseCourt.stair,cx:estateX(baseCourt.stair.cx),cz:estateZ(baseCourt.stair.cz),landing:rect(baseCourt.stair.landing)}
 });
+// One door schedule is shared by geometry and future interaction/collision integration.
+export function doorSchedule(){
+ return ['partitions','facades'].flatMap(group=>court[group].flatMap((walls,floor)=>walls.flatMap((w,index)=>(w[5]??[]).map(([a,b],j)=>{
+  const [x1,z1,x2,z2]=w,L=Math.hypot(x2-x1,z2-z1);
+  const style=w[6]?.[j]??(w[4]==='solid'?'private':'public');
+  return {id:group+':'+floor+':'+index+':'+j,group,floor,style,width:b-a,
+   x1:x1+(x2-x1)*a/L,z1:z1+(z2-z1)*a/L,x2:x1+(x2-x1)*b/L,z2:z1+(z2-z1)*b/L};
+ }))));
+}
 export const contains=(r,x,z,epsilon=0)=>x>=r[0]-epsilon&&x<=r[2]+epsilon&&z>=r[1]-epsilon&&z<=r[3]+epsilon;
 export function stairPoint(t,r=(court.stair.inner+court.stair.outer)/2){
  const s=court.stair,a=(s.start+(s.end-s.start)*t)*Math.PI/180;
@@ -139,5 +148,13 @@ export function planAudit(){
   if(!next||area(next.slice(1))+1e-7<old)issues.push(name+' lost area');
  }
  if(area(court.pool)<130||area(court.tea)<35||area(court.porch)<40)issues.push('outdoor proportions');
+ const doors=doorSchedule();
+ if(doors.filter(d=>d.style==='closet').length!==5)issues.push('closet door count');
+ for(const suite of suites){
+  const x=suite.bed[2]===suite.bath[0]?suite.bed[2]:suite.bed[0];
+  for(const [room,style] of [[suite.bath,'private'],[suite.closet,'closet']]){
+   if(!doors.some(d=>d.floor===suite.floor&&d.style===style&&Math.abs(d.x1-x)<1e-6&&Math.abs(d.x2-x)<1e-6&&d.z1>room[1]&&d.z2<room[3]))issues.push(suite.name+' door privacy');
+  }
+ }
  return {issues:[...new Set(issues)],rise,run,width:s.outer-s.inner,bridge:b[3]-b[1]};
 }
