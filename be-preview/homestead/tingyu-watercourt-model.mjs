@@ -96,7 +96,7 @@ export function createTingyu(){
  slab('ground','base',p,-.42,.2);slab('ground','water',p,-.12,.025);
  for(const [x1,z1,x2,z2] of [[p[0],p[1],p[2],p[1]],[p[0],p[3],p[2],p[3]],[p[0],p[1],p[0],p[3]],[p[2],p[1],p[2],p[3]]])bar('ground','deck',x1,z1,x2,z2,-.07,.24,.24);
  // No reflection render target, no particle mist, no animated light.
- const ripple=[];for(let i=0;i<55;i++){let x=-4.7+((i*79)%89)/89*9.4,z=12.3+((i*47)%83)/83*7.4;if(x>-2.7&&x<2.7&&z>14&&z<18)continue;ripple.push(x,-.105,z,x+.14+(i%5)*.08,-.105,z+.025);}
+ const ripple=[];for(let i=0;i<55;i++){let x=-4.7+((i*79)%89)/89*9.4,z=14.3+((i*47)%83)/83*7.4;if(x>-2.7&&x<2.7&&z>16&&z<20)continue;ripple.push(x,-.105,z,x+.14+(i%5)*.08,-.105,z+.025);}
  const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(ripple,3));layers.ground.add(new THREE.LineSegments(rg,new THREE.LineBasicMaterial({color:0x99b6ad,transparent:true,opacity:.35})));
  for(let i=0;i<2;i++){
   const layer=i?'upper':'lower',y=court.floorY[i],h=court.heights[i];
@@ -148,7 +148,7 @@ export function createTingyu(){
  slab('ground','deck',court.porch,.32,.32);
  for(const x of [-4.9,4.9])box('lower','darkWood',x,2.35,11.65,.15,4.06,.15);
  // Symmetric walkways with continuous route around the pond and a centre gate.
- for(const r of [[-6.8,12,-5.1,22],[5.1,12,6.8,22],[-6.8,20.5,6.8,22],[-1.5,22,1.5,25]])slab('ground','deck',r,.035,.15);
+ for(const r of [[-6.8,14,-5,23.5],[5,14,6.8,23.5],[-6.8,22,6.8,23.5],[-1.5,23.5,1.5,25]])slab('ground','deck',r,.035,.15);
  // Connect raised interior floor to exterior via low broad steps.
  for(const sign of [-1,1])for(let i=0;i<2;i++)slab('ground','stone',sign<0?[-6.8,14+i*.45,-5,14.45+i*.45]:[5,14+i*.45,6.8,14.45+i*.45],.22-i*.10,.2);
  slab('ground','stone',court.bridge,.32,.20);
@@ -173,7 +173,7 @@ export function createTingyu(){
  tree(-9.5,16.5,4.7,true);tree(9.4,16.5,4.4);
  tree(-11,21,3.5);tree(11,21,3.9);tree(-11.9,23.1,2.9);tree(12.1,23.2,3.1);
  for(const sign of [-1,1])for(let i=0;i<16;i++){
-  const x=sign*(7.1+(i*17%21)/10),z=15+(i*13%77)/10;
+  const x=sign*(7.1+(i*17%21)/10),z=15.5+(i*13%77)/10;
   ball('garden',i%3?'leaf':'pine',x,.27,z,.8+(i%4)*.18,.48,.7+(i%3)*.18,i);
   if(i%3===0)ball('garden','rock',x+.35,.26,z+.4,1.05,.74,.83,i*.8);
  }
