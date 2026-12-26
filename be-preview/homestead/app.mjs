@@ -23,16 +23,16 @@ import {mountIsland} from './scene.mjs?v=173';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
 import {attachOutdoor} from './outdoor-ui.mjs?v=16';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=37';
-import {planEstateDoor} from './tingyu-estate-lifecycle.mjs';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=38';
+import {planEstateDoor} from './tingyu-estate-lifecycle.mjs?v=2';
 import {prepareIslandHome,swapIsland,enterExpandedIsland,originalMap,legacyMap,expandedMap} from './island-migration.mjs?v=8';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=3';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
 import {createFurnitureApp} from './furniture-app.mjs?v=18';
 import {reconcileFurniture} from './furniture-state.mjs?v=33';
-import {announce,createBuildingApp} from './build-app.mjs?v=112';
-import {attachBuildingInteractions} from './build-interactions.mjs?v=15';
+import {announce,createBuildingApp} from './build-app.mjs?v=113';
+import {attachBuildingInteractions} from './build-interactions.mjs?v=16';
 
 // Only retain the user-selected File reference in the current phone tab.
 // The island releases parsed geometry on exit; the separate device vault is optional.
