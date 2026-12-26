@@ -169,7 +169,18 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   const key=doorKey(level,edge);
   let pane=null;
-  if(isDoor&&level.walls[edge]?.frame==='panoramic'){
+  if(isDoor&&grandCourtFront(level,edge)){
+   // Two vertically ribbed leaves with a fine centre seam; same sliding collision envelope.
+   const half=span/2,gap=.025;
+   for(const side of [0,1]){
+    const start=side*half+gap/2,w=half-gap;
+    piece(start+w/2,openingHeight/2,0,w,openingHeight-.025,.045,'#514238');
+    const count=Math.max(4,Math.floor(w/.085));
+    for(let i=0;i<count;i++)for(const z of [-.032,.032])
+     piece(start+(i+.5)*w/count,openingHeight/2,z,.035,openingHeight-.04,.018,'#77604c');
+    for(const z of [-.052,.052])piece(side?start+.075:start+w-.075,openingHeight*.48,z,.024,.23,.035,'#383a36');
+   }
+  }else if(isDoor&&level.walls[edge]?.frame==='panoramic'){
    for(const x of [.028,span-.028])piece(x,openingHeight/2,0,.056,openingHeight,.065,'#424846');
    for(const y of [.028,openingHeight-.028])piece(span/2,y,0,span,.056,.065,'#424846');
    const glass=new THREE.Mesh(assets.box,assets.clearGlass);glass.position.set(span/2,openingHeight/2,0);glass.scale.set(span-.058,openingHeight-.058,.008);glass.raycast=()=>{};pivot.add(glass);
@@ -336,7 +347,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(terrain?.experimental&&pose?.foundation==='stilts'){
      block(0,'pine',cx,floorY-height/2-.09,cz,.31,height,.31);
      block(0,'fieldstone',cx,floorY-height+.06,cz,.47,.26,.47);
-    }else block(0,modernVilla?'limestone':'fieldstone',cx,floorY-height/2-.09,cz,w,height,d,modernVilla?{color:'#d6cfc1'}:{});
+    }else block(0,modernVilla||grandCourt?'limestone':'fieldstone',cx,floorY-height/2-.09,cz,w,height,d,grandCourt?{color:'#e9e5dc'}:modernVilla?{color:'#d6cfc1'}:{});
    }
    if(!holes.has(key)){
     const courtPaving=modernVilla&&index===0&&description.grade===1&&level.decks[key]==='terrace';
@@ -408,19 +419,17 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    if(grandCourtFront(level,edge)&&wall.type==='door'){
     const e=edgeAt(metric,edge),dims=openingDimensions(wall,3,e.length),span=dims.width,pier=(e.length-span)/2;
     for(const sign of [-1,1]){
-     across(2,'limestone',edge,y+1.5,pier+.012,3,width,sign*(span/2+pier/2),'#eeeae1');
-     across(3,'walnut',edge,y+1.32,.09,2.64,width+.08,sign*(span/2+.04),'#51443a');
+     across(2,'limestone',edge,y+1.5,pier,3,width+.12,sign*(span/2+pier/2),'#eeeae1');
     }
     if(!ghost)makeOpening(edge,level,y,0,dims.top,true);
-    across(2,'walnut',edge,y+2.84,e.length+.12,.30,.24,0,'#54463a');
-    block(3,'limestone',e.x,y+3.06,e.z,e.length+.72,.13,1.16,{color:'#434947'});
-    block(3,'walnut',e.x,y+2.96,e.z,e.length+.60,.07,1.06,{color:'#6d5947'});
+    across(2,'limestone',edge,y+2.84,e.length,.30,width+.12,0,'#eeeae1');
+    block(3,'limestone',e.x,y+3.04,e.z,e.length+.96,.19,1.20,{color:'#434947'});
     continue;
    }
    const gardenHeight=modernGardenWallHeight({level},edge,wall);
    if(gardenHeight<wallHeight){
-    across(2,'limestone',edge,y+gardenHeight/2,wallLength+.016,gardenHeight,width,0,'#e9e5dc');
-    across(2,'limestone',edge,y+.12,wallLength+.016,.24,width+.035,0,'#a3a6a1');
+    across(2,'limestone',edge,y+gardenHeight/2,wallLength,gardenHeight,width,0,'#e9e5dc');
+    if(!grandCourt)across(2,'limestone',edge,y+.12,wallLength,.24,width+.035,0,'#a3a6a1');
     across(2,'limestone',edge,y+gardenHeight-.045,wallLength+.04,.09,width+.09,0,'#454a49');
     continue;
    }
