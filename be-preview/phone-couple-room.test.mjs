@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {chooseEntry,activeRoles,cycle,roomSlots,roomThemes} from './phone-couple-room-state.mjs';
+const a={id:'a'},b={id:'b'},c={id:'c'},m={id:'m'},n={id:'n'},z={id:'z'};
+const cards=[a,b,c],masks=[m,n,z],data={'a:m':{status:'active'},'b:m':{status:'pending'},'c:m':{status:'active'},'b:n':{status:'active'}};
+const read=(c,m)=>data[c.id+':'+m.id];
+test('room preview contains only bound characters for the selected mask and never mutates source identities',()=>{
+ assert.deepEqual(activeRoles(cards,m,read),[a,c]);assert.equal(chooseEntry(cards,masks,'m','b',read).role,a);
+ assert.equal(chooseEntry(cards,masks,'m','c',read).role,c);
+ assert.equal(chooseEntry(cards,masks,'n','c',read).role,b);
+ assert.equal(chooseEntry(cards,masks,'z','a',read).role,null);
+ assert.deepEqual(cards,[a,b,c]);assert.deepEqual(masks,[m,n,z]);assert.equal(cycle([a,c],'a',-1),c);assert.equal(cycle([a,c],'c',1),a);assert.equal(cycle([],'a',1),null);
+});
+test('season themes share the same permanent decoration mount points',()=>{
+ assert.deepEqual(Object.keys(roomSlots),['hanging','leftWall','rightWall','shelf','floor','corner']);
+ for(const v of Object.values(roomSlots))assert.equal(v.length,3);
+ for(const t of Object.values(roomThemes))for(const k of ['wall','floor','trim','accent','ink'])assert.match(t[k],/^#[a-f0-9]{6}$/i);
+});
+test('entry uses pointer swipes, local avatar pipeline, independent scene and cleanup',()=>{
+ const entry=readFileSync(new URL('./phone-couple-room-entry.mjs',import.meta.url),'utf8'),render=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8'),css=readFileSync(new URL('./phone-couple-room.css',import.meta.url),'utf8');
+ assert.match(entry,/pointerdown/);assert.match(entry,/pointerup/);assert.match(entry,/Math.abs\(d\)>=22/);assert.match(css,/writing-mode:vertical-rl/);
+ assert.match(render,/OrthographicCamera/);assert.match(render,/MeshToonMaterial/);assert.match(render,/loadLocalMochi\(base,\{textureBudget:true/);assert.match(render,/createSharedAvatar/);
+ assert.match(render,/cancelAnimationFrame\(frame\)/);assert.match(render,/renderer.dispose\(\)/);assert.match(render,/document.hidden/);assert.doesNotMatch(render,/mountIsland\(/);
+});

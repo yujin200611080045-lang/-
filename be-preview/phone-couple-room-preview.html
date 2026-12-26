@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f6f5"><title>情侣空间 · 实际渲染检查</title><style>html,body{margin:0;width:100%;height:100%;background:#f6f6f5}#shell{width:100%;max-width:430px;height:100dvh;margin:auto}#shell>section{height:100%;box-sizing:border-box}#audit{position:fixed;top:0;left:0;font:9px sans-serif;color:#737373;pointer-events:none}</style></head><body><main id="shell"><section class="beCoupleRoomEntry"></section></main><span id="audit">独立渲染检查 · 公开示例模型</span><script type="module">
+import {mountRoomEntry} from './phone-couple-room-entry.mjs';
+import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from './avatar-model.mjs?v=04';
+import * as T from './park-vendor/three.module.js';
+const cards=[{id:'r1',name:'陈允生'},{id:'r2',name:'示例角色'}],masks=[{id:'m1',name:'我的面具'},{id:'m2',name:'另一面具'}];
+const root=document.querySelector('.beCoupleRoomEntry');
+const loadPreviewAvatar=async(entry,i)=>{
+ const source=await loadAvatarModel(),model=instantiateAvatar(source),group=new T.Group();
+ applyAvatarLook(model,{outfit:'long',topColor:i?'#dedbd8':'#f0eeeb',bottomColor:i?'#a9a5a4':'#555555',shoes:'#f0eeeb'});
+ const bounds=new T.Box3().setFromObject(model);const h=bounds.max.y-bounds.min.y;model.scale.setScalar(1.06/Math.max(.1,h));model.position.y=-bounds.min.y*1.06/Math.max(.1,h);group.add(model);
+ // Keep the public model in a relaxed standing pose for the geometry review.
+ const bones=[];model.traverse(n=>{if(n.isBone&&/upper_arm/i.test(n.name))bones.push(n)});for(const bone of bones){const sign=/(\.L|_L|left)/i.test(bone.name)?1:-1;bone.rotation.z+=sign*.85}
+ return {group,tick(){},dispose(){disposeAvatar(model);group.removeFromParent()}};
+};
+mountRoomEntry(root,{cards:()=>cards,masks:()=>masks,currentMask:'m1',read:()=>({status:'active',startDate:'2026-12-26'}),look:()=>({}),avatar:o=>o.name.slice(0,1),appearance:()=>({}),days:()=>1,enter:()=>{},manage:()=>{},close:()=>{},toneOf:()=>'',loadPreviewAvatar});
+const params=new URLSearchParams(location.search);if(params.has('theme')){const s=root.querySelector('[data-room-theme]');s.value=params.get('theme');s.dispatchEvent(new Event('change'))}
+</script></body></html>
