@@ -75,14 +75,14 @@ const transformedWall=w=>{
  return [ax,az,bx,bz,type,...(open?[open.map(([a,b])=>[along(a),along(b)]),styles??open.map(()=>type==='solid'?'private':'public')]:[])];
 };
 export const suites=baseSuites.map(s=>({...s,bed:rect(s.bed),bath:rect(s.bath),closet:rect(s.closet),entry:rect(s.entry)}));
-const pool=[-6.5,18,6.5,28],tea=[-3.25,20.25,3.25,25.75];
+const pool=[-6.5,19.5,6.5,29.5],tea=[-3.25,21.75,3.25,27.25];
 export const court=Object.freeze({
- ...baseCourt,site:[-19.15,-3,19.15,32],pool,tea,bridge:[-1.15,18,1.15,20.25],
- porch:rect(baseCourt.porch),floors:baseCourt.floors.map(f=>f.map(rect)),
+ ...baseCourt,site:[-19.15,-3,19.15,33.5],pool,tea,bridge:[-1.15,19.5,1.15,21.75],
+ porch:[-6.5,estateZ(10),6.5,19.5],floors:baseCourt.floors.map((f,i)=>f.map((r,j)=>i===1&&j===7?[estateX(8.2),estateZ(7),estateX(8.2)+2.5,estateZ(10.4)-.95]:rect(r))),
  rooms:baseCourt.rooms.map(f=>f.map(([name,...r])=>[name,...rect(r)])),
  partitions:baseCourt.partitions.map(f=>f.map(transformedWall)),
  facades:baseCourt.facades.map(f=>f.map(transformedWall)),
- stair:{...baseCourt.stair,cx:estateX(baseCourt.stair.cx),cz:estateZ(baseCourt.stair.cz),landing:rect(baseCourt.stair.landing)}
+ stair:{...baseCourt.stair,cx:estateX(baseCourt.stair.cx),cz:estateZ(baseCourt.stair.cz),landing:[estateX(8.2),estateZ(7),estateX(8.2)+2.5,estateZ(10.4)-.95]}
 });
 // One door schedule is shared by geometry and future interaction/collision integration.
 export function doorSchedule(){
@@ -93,6 +93,18 @@ export function doorSchedule(){
    x1:x1+(x2-x1)*a/L,z1:z1+(z2-z1)*a/L,x2:x1+(x2-x1)*b/L,z2:z1+(z2-z1)*b/L};
  }))));
 }
+// Shared physical circulation data. Entry apron joins the two dry side paths
+// to the central porch without walking through private or recreation rooms.
+export const circulation=Object.freeze({
+ apron:[-18,18,18,19.5],sidePaths:[[-9.05,19.5,-6.5,31.3],[6.5,19.5,9.05,31.3]],
+ frontPath:[-9.05,29.5,9.05,31.3],entryPath:[-1.8,31.3,1.8,33.5],
+ rails:(()=>{
+  const [a,b,c,d]=court.stair.landing,lo=court.stair.cz-court.stair.outer-.08,hi=court.stair.cz-court.stair.inner+.08;
+  return [[-6.5,9,6.5,9],[6.5,9,a,9],[c,9,estateX(14),9],[c,b,c,d],[a,d,c,d],[a,b,a,lo],[a,hi,a,d]];
+ })(),
+ // The gap in the left rail aligns with the whole radial last tread.
+ stairExit:{x:court.stair.cx,z1:court.stair.cz-court.stair.outer-.08,z2:court.stair.cz-court.stair.inner+.08}
+});
 export const contains=(r,x,z,epsilon=0)=>x>=r[0]-epsilon&&x<=r[2]+epsilon&&z>=r[1]-epsilon&&z<=r[3]+epsilon;
 export function stairPoint(t,r=(court.stair.inner+court.stair.outer)/2){
  const s=court.stair,a=(s.start+(s.end-s.start)*t)*Math.PI/180;
@@ -118,10 +130,10 @@ export function planAudit(){
  if(!contains(s.landing,end.x,end.z,.0001))issues.push('upper stair landing');
  // Upper slab must not cover the flight below head clearance.
  for(let i=0;i<120;i++){const t=i/120;for(const r of [s.inner+.05,(s.inner+s.outer)/2,s.outer-.05]){
-  const q=stairPoint(t,r);if(q.y+2.15>court.floorY[1])continue;
+  const q=stairPoint(t,r);if(q.y+2.15<=court.floorY[1]||q.y>=court.floorY[1]-.01)continue;
   if(court.floors[1].some(rect=>contains(rect,q.x,q.z,-.01)))issues.push('stair headroom');
  }}
- for(const [i,floor] of court.partitions.entries())for(const w of floor){const length=Math.hypot(w[2]-w[0],w[3]-w[1]);for(const [a,b] of w[5]??[])if(a<0||b>length+.00001||a>=b)issues.push('door range '+i)}
+ for(const [i,floor] of [...court.partitions,...court.facades].entries())for(const w of floor){const length=Math.hypot(w[2]-w[0],w[3]-w[1]);for(const [a,b] of w[5]??[])if(a<0||b>length+.00001||a>=b)issues.push('door range '+i)}
  // Audit actual room footprints and openings, not just labels.
  const area=r=>(r[2]-r[0])*(r[3]-r[1]);
  const overlap=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
