@@ -559,6 +559,23 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const beamHeight=Math.min(.14,Math.max(0,wallHeight-openingTop-.015));
     if(beamHeight>.025)across(3,'walnut',edge,y+wallHeight-beamHeight/2,length+.012,beamHeight,.22,0,'#51443a');
    }
+   // Keep the external detailing within the already levelled 1.5m dry-land apron.
+   // Low planting only, with a clear central entrance corridor and no new obstacles.
+   if(pose?.foundation!=='stilts'&&level.walls['h:7,12']?.type==='door'){
+    const gate=edgeAt(metric,'h:7,12');
+    const dry=(x,z)=>{if(!terrain||!pose)return true;const [wx,wz]=worldPoint(pose,x,z),q=terrain.sample(wx,wz);return q.waterLevel==null&&q.shore>=.5&&q.y>=.18&&(q.wet??1)>=.27};
+    for(let i=0;i<3;i++){
+     const z=gate.z+.24+i*.45;
+     if(dry(gate.x,z)&&dry(gate.x-.78,z)&&dry(gate.x+.78,z))
+      block(1,'limestone',gate.x,y-.002,z,1.58,.024,.42,{color:'#b8bab4'});
+    }
+    for(const side of [-1,1])for(let i=0;i<4;i++){
+     const x=gate.x+side*(2.2+i*.78),z=gate.z+.48+(i%2)*.28;
+     if(!dry(x,z))continue;
+     block(2,'limestone',x,y+.065,z,.65,.15+(i%2)*.06,.48,{shape:'gardenFoliage',ry:side*i*.7,color:['#65764c','#798663','#526947'][i%3]});
+     if(i===1||i===3)block(2,'limestone',x+side*.22,y+.07,z+.28,.36,.16,.27,{shape:'gardenStone',ry:i*.8,color:'#999b90'});
+    }
+   }
    const g=grandCourtLandscape(description);
    if(g){
     const {x,z,rx,rz}=g;
