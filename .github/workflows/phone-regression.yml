@@ -148,29 +148,62 @@ jobs:
 
   couple-room-browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - name: Render actual couple room at mobile size
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chinese preview font
+        run: |
+          if ! fc-list :lang=zh | grep -q .; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq fonts-noto-cjk
+          fi
+      - name: Capture actual WebGL room after model load
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p /tmp/couple-room-render
           python3 -m http.server 8766 --bind 127.0.0.1 >/tmp/couple-room-server.log 2>&1 &
           server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
           url=http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html
-          for i in {1..20}; do curl -fsS "$url" >/dev/null && break; sleep 1; done
           chrome="$(command -v google-chrome || command -v chromium)"
-          flags=(--headless --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --hide-scrollbars --window-size=430,932 --force-device-scale-factor=1 --virtual-time-budget=18000)
-          for theme in neutral spring birthday; do
-            "$chrome" "${flags[@]}" --screenshot="/tmp/couple-room-render/$theme.png" "$url?theme=$theme"
-            test -s "/tmp/couple-room-render/$theme.png"
-          done
-          "$chrome" "${flags[@]}" --dump-dom "$url" >/tmp/couple-room-render/dom.html
-          grep -q '<canvas' /tmp/couple-room-render/dom.html
-          grep -q 'data-portrait="0" hidden' /tmp/couple-room-render/dom.html
-          grep -q 'data-portrait="1" hidden' /tmp/couple-room-render/dom.html
+          "$chrome" --headless --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --hide-scrollbars --remote-debugging-port=9224 --remote-allow-origins='*' --user-data-dir=/tmp/couple-room-review-profile "$url" >/tmp/couple-chrome.log 2>&1 &
+          browser=$!
+          trap 'kill "$browser" "$server" 2>/dev/null || true' EXIT
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {writeFileSync} from 'node:fs';
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          let tab;
+          for(let i=0;i<120;i++){
+            try{tab=(await (await fetch('http://127.0.0.1:9224/json/list')).json()).find(t=>t.type==='page'&&t.url.includes('phone-couple-room-preview'));}catch{}
+            if(tab)break;await sleep(250);
+          }
+          assert.ok(tab,'preview browser did not launch');
+          const ws=new WebSocket(tab.webSocketDebuggerUrl);
+          await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject});
+          let id=0;const pending=new Map();
+          ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id)}};
+          const call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,m=>m.error?reject(Error(m.error.message)):resolve(m.result));ws.send(JSON.stringify({id:n,method,params}))});
+          const ev=async expression=>(await call('Runtime.evaluate',{expression,returnByValue:true})).result.value;
+          await call('Emulation.setDeviceMetricsOverride',{width:430,height:932,deviceScaleFactor:1,mobile:true});
+          for(const theme of ['neutral','spring','birthday']){
+            await call('Page.navigate',{url:'http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html?theme='+theme});
+            let ready=false;
+            for(let i=0;i<180;i++){
+              ready=await ev("document.querySelector('canvas') && document.querySelectorAll('.roomPortrait[hidden]').length===2 && document.querySelector('.roomStatus')?.textContent==='' && document.fonts.status==='loaded'");
+              if(ready)break;await sleep(250);
+            }
+            console.log(theme,'ready',ready,await ev("document.querySelector('.roomStatus')?.textContent||''"));
+            await sleep(500);
+            const capture=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+            writeFileSync('/tmp/couple-room-render/'+theme+'.png',Buffer.from(capture.data,'base64'));
+            assert.ok(ready,'model or scene not ready: '+theme);
+          }
+          ws.close();
+          JS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
