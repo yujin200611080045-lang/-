@@ -660,7 +660,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    }
    // Small eaves stay on the exterior edges; neighboring roof zones meet at their base edges.
    const exterior=(side)=>side.every(key=>!Object.hasOwn(level.cells,key));
-   const eave=(side,normal)=>exterior(side)?(grandCourt?.78:modernJiangnan?.56:jiangnan?.36:modernVilla&&index>=(description.grade??0)?.64:normal):(jiangnan&&side.every(k=>level.decks[k])||grandCourt&&side.every(k=>level.decks[k]))?(grandCourt?.65:modernJiangnan?.48:.30):0;
+   const eave=(side,normal)=>exterior(side)?(grandCourt?.62:modernJiangnan?.56:jiangnan?.36:modernVilla&&index>=(description.grade??0)?.64:normal):(jiangnan&&side.every(k=>level.decks[k])||grandCourt&&side.every(k=>level.decks[k]))?(grandCourt?.58:modernJiangnan?.48:.30):0;
    const west=eave(Array.from({length:d},(_,i)=>cellKey(x-1,z+i)),.19);
    const east=eave(Array.from({length:d},(_,i)=>cellKey(x+w,z+i)),.19);
    const north=eave(Array.from({length:w},(_,i)=>cellKey(x+i,z-1)),.20);
@@ -697,13 +697,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const run=spec.type==='gable'?short/2:short,rise=run*Math.tan(slope);
    function pane(a,b,yA,yB){
     const u=(a+b)/2,dy=yB-yA,angle=Math.atan2(dy,b-a),span=Math.hypot(b-a,dy);
-    roofBlock(u,alongCenter,top+(yA+yB)/2,span,grandCourt?.13:modernJiangnan?.16:.107,alongLength,{color:spec.color,rz:angle});
+    roofBlock(u,alongCenter,top+(yA+yB)/2,span,grandCourt?.095:modernJiangnan?.16:.107,alongLength,{color:grandCourt?'#484d4e':spec.color,rz:angle});
     if(modernJiangnan||grandCourt){
      const count=Math.max(1,Math.ceil(alongLength/(grandCourt?.23:.32)));
-     for(let i=0;i<count;i++)roofBlock(u,alongCenter-alongLength/2+(i+.5)*alongLength/count,top+(yA+yB)/2+.078,span,grandCourt?.045:.035,grandCourt?.065:.045,{color:'#434947',rz:angle});
+     for(let i=0;i<count;i++)roofBlock(u,alongCenter-alongLength/2+(i+.5)*alongLength/count,top+(yA+yB)/2+(grandCourt?.062:.078),span,grandCourt?.035:.035,grandCourt?.075:.045,{color:grandCourt?'#373d3e':'#434947',rz:angle});
     }
     for(const v of [alongStart-alongEave[0],alongStart+long+alongEave[1]])
-     roofBlock(u,v,top+(yA+yB)/2-.072,span+.025,.095,.095,{mat:'pine',color:trim,rz:angle});
+     roofBlock(u,v,top+(yA+yB)/2-.072,span+.025,grandCourt?.065:.095,grandCourt?.075:.095,{mat:'pine',color:grandCourt?'#50483f':trim,rz:angle});
    }
    pane(acrossStart-acrossEave[0],acrossStart+run+(spec.type==='shed'?acrossEave[1]:0),-acrossEave[0]*Math.tan(slope),rise+(spec.type==='shed'?acrossEave[1]*Math.tan(slope):0));
    if(spec.type==='gable')pane(acrossStart+run,acrossStart+short+acrossEave[1],rise,-acrossEave[1]*Math.tan(slope));
@@ -712,7 +712,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(spec.type==='gable')roofBlock(acrossStart+run*1.5,v,top,run,rise,.080,{mat:level.wall,shape:'oppositeWedge'});
    }
    if(spec.type==='shed')roofBlock(acrossStart+short-.041,alongStart+long/2,top+rise/2,.082,rise,long,{mat:level.wall});
-   if(spec.type==='gable')roofBlock(acrossStart+run,alongCenter,top+rise+.009,grandCourt?.18:.103,grandCourt?.16:.11,alongLength,{color:grandCourt?'#353e3d':spec.color});
+   if(spec.type==='gable')roofBlock(acrossStart+run,alongCenter,top+rise+.009,grandCourt?.145:.103,grandCourt?.115:.11,alongLength,{color:grandCourt?'#353e3d':spec.color});
    // Grand court: continuous dark drip edge and recessed timber fascia only
    // at genuine projecting eaves. No collision or floor-plan changes.
    if(grandCourt&&spec.type==='gable'){
@@ -721,8 +721,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      if(overhang<=0)continue;
      const u=side===0?acrossStart-overhang:acrossStart+short+overhang;
      const y0=top-overhang*Math.tan(slope);
-     roofBlock(u,alongCenter,y0-.035,.14,.12,alongLength,{color:'#39413f'});
-     roofBlock(u+(side===0?.12:-.12),alongCenter,y0-.16,.12,.14,alongLength,{mat:'walnut',color:'#57483d'});
+     roofBlock(u,alongCenter,y0-.035,.10,.085,alongLength,{color:'#39413f'});
+     roofBlock(u+(side===0?.12:-.12),alongCenter,y0-.115,.10,.09,alongLength,{mat:'walnut',color:'#57483d'});
     }
    }
 
