@@ -61,7 +61,7 @@ export function createPlacedEstate(raw,{items=[]}={}){
  function floors(x,z){
   if(!near(x,z))return [];
   const [u,v]=localPoint(placement,x,z);
-  return localSurfaces(u,v).map(s=>({...s,feet:placement.y+s.feet}));
+  return localSurfaces(u,v).map(s=>({...s,feet:placement.y+s.feet,...(Number.isFinite(s.visualFeet)?{visualFeet:placement.y+s.visualFeet}:{})}));
  }
  function collision(x,z,feet,head,radius=.18,routeDoors=false){
   if(!near(x,z))return false;
