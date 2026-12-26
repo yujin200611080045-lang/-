@@ -1,6 +1,7 @@
 // Versioned fixed-architecture contract. Never convert this into editable grid
 // cells: the continuous roof, curved stair and pool are authoritative geometry.
 // Used for read-only site surveys until the saved-house lifecycle is integrated.
+import {gradingSites} from './basement-grading.mjs?v=3';
 import {surveyFoundation,estateInfluence} from './tingyu-estate-foundation.mjs';
 import {court,contains} from './tingyu-watercourt-plan.mjs?v=8';
 import {createEstateWorld,estateDoors,leafSegments} from './tingyu-estate-walk.mjs?v=2';
@@ -29,7 +30,8 @@ export function surveyEstateSite(world,pose,buildings=[]){
  if(buildings.some(h=>{
   if(h.architecture===estateType)return intersectVolumes(footprint,estateInfluence(h));
   if(!h.plan)return false;
-  const desc=describePlan(h.plan);return siteVolumes(desc,h,localVolumes(desc,h,terrain)).some(v=>intersectVolumes(footprint,v));
+  const desc=describePlan(h.plan);if(siteVolumes(desc,h,localVolumes(desc,h,terrain)).some(v=>intersectVolumes(footprint,v)))return true;
+  return gradingSites([h]).some(g=>{const [x,z]=worldPoint(h,(g.x0+g.x1)/2,(g.z0+g.z1)/2),apron=g.apron??10;return intersectVolumes(footprint,{x,z,angle:h.angle??0,hw:(g.x1-g.x0)/2+apron+1.5,hd:(g.z1-g.z0)/2+apron+1.5,bottom:-Infinity,top:Infinity});});
  }))errors.push('院落与已有建筑重叠');
  if(world.outdoorObstacles?.([footprint]))errors.push('院落与户外设施重叠');
  const occupants=objectsInVolumes(world,[footprint]),clear=occupants.filter(canClearPlant),blockers=occupants.filter(o=>!canClearPlant(o));
