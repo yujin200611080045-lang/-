@@ -1,4 +1,4 @@
-import {createEstateScene} from './tingyu-estate-scene.mjs?v=1';
+import {createEstateScene} from './tingyu-estate-scene.mjs?v=2';
 import {estateVolumes,readEstates} from './tingyu-estate-lifecycle.mjs';
 import {recoveryProfile} from './home-recovery.mjs';
 import {gradingSites,gradeElevation} from './basement-grading.mjs?v=3';
@@ -730,6 +730,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     interior=null;built.cutaway(null,0,'full',orbit.camera.position);orbit.exitInterior();furnishing.cutaway(null);dirty=true;
    },
    entry(id){return built.entry(id)??estateScene.entry(id)},
+   estateOutsideEntry(id){return estateScene.outsideEntry(id)},
    walkTo(target){if(options.playerControl&&character.snapshot().ready){const p=safeActorPose(world,[{...target,yaw:character.snapshot().yaw},spawnPoint],character.dimensions(),(x,z,feet)=>blocked(primaryKey,x,z,feet));if(p)character.place(p,true)}walk.reset(target);walk.update(1);dirty=true},
    estateInteraction(id,key){
     const actors=allActors().map(([,a])=>{const p=a.snapshot();return p.ready&&p.at?{...p.at,...a.dimensions()}:null;}).filter(Boolean);
