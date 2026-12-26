@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=21';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {grandCourtRoofRectangles,grandCourtLandscape,grandMoonPortal,grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=39';
+import {grandCourtRoofRectangles,grandCourtLandscape,grandMoonPortal,grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=40';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -417,7 +417,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const grandMoon=grandMoonPortal(level,edge,wall),archTop=grandMoon?2.18:1.84,bands=grandMoon?64:40,step=archTop/bands;
     for(let i=0;i<bands;i++){
      const lo=i*step,hi=(i+1)*step;
-     const low=grandMoon?.32:.46,half=Math.min(moonPortalHalfWidth(Math.max(low,lo),grandMoon),moonPortalHalfWidth(Math.max(low,hi),grandMoon));
+     const low=grandMoon?0:.46,half=Math.min(moonPortalHalfWidth(Math.max(low,lo),grandMoon),moonPortalHalfWidth(Math.max(low,hi),grandMoon));
      const fill=Math.max(.01,wallLength/2-half);
      for(const sign of [-1,1]){
       across(2,'limestone',edge,y+(lo+hi)/2,grandMoon?fill:fill+.008,grandMoon?step:step+.004,width,sign*(half+fill/2),'#e9e5dc');
