@@ -111,3 +111,25 @@ test('grand court upgrades only exact old official plans and leaves furnished ho
  assert.equal(result.state.blueprints[1],edited);
  assert.equal(layoutSignature(state.blueprints[0]),layoutSignature(old));
 });
+
+import {characterPath} from './character-path.mjs';
+test('autonomous grand court navigation uses production A star to reach representative rooms and change floors',()=>{
+ const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan);
+ const pose={x:0,y:1,z:0,angle:0,foundation:'solid'},terrain={experimental:true,sample:()=>({y:.985,shore:5,wet:5,slope:0,waterLevel:null})};
+ const world={terrain,blocksWalking:()=>false,structureFloors:(x,z)=>surfaceCandidates(d,pose,terrain,x,z,true),blocksStructure:(x,z,feet,head,options)=>blocksHouse(d,pose,x,z,feet,head,()=>-Math.PI/2,options.radius)};
+ const point=(i,key)=>{const [x,z]=key.split(',').map(Number),r=rectAt(d.metric,x,z);return {x:r.x,z:r.z,feet:pose.y+d.levels[i].y}};
+ const options={step:.20,maxNodes:8000,height:1.7,radius:.24};
+ for(const [name,start,target] of [
+  ['entrance to living room',point(0,'7,5'),point(0,'7,3')],
+  ['living room to east hall',point(0,'7,3'),point(0,'11,5')],
+  ['stair up',point(0,d.levels[0].walks[0].enter),point(1,d.levels[0].walks[0].exit)],
+  ['stair down',point(1,d.levels[0].walks[0].exit),point(0,d.levels[0].walks[0].enter)],
+  ['gallery to shared bathroom',point(1,'10,4'),point(1,'11,4')],
+  ['outside gate to entrance',{x:15,z:24.75,feet:1},point(0,'7,5')]
+ ]){
+  const path=characterPath(world,start,target,options);
+  assert.ok(path?.length,name+' path missing within actual furniture-action search budget');
+  const end=path.at(-1);
+  assert.ok(Math.hypot(end.x-target.x,end.z-target.z)<.01&&Math.abs(end.feet-target.feet)<.04,name+' wrong destination');
+ }
+});
