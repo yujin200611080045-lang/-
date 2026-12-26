@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {court,stairPoint,planAudit} from './tingyu-watercourt-plan.mjs?v=2';
+import {court,stairPoint,planAudit} from './tingyu-watercourt-plan.mjs?v=3';
 
 // The prototype owns its entire scene graph, with no game state or save writes.
 // All straight building elements are instanced by material and cutaway layer.
@@ -133,7 +133,7 @@ export function createTingyu(){
   const length=Math.hypot(x2-x1,z2-z1),n=Math.ceil(length/1.6);
   for(let i=0;i<=n;i++)box('upper','metal',x1+(x2-x1)*i/n,y+.54,z1+(z2-z1)*i/n,.045,1.08,.045);
  }
- rail(-5,7,5,7);rail(5,7,8.2,7);rail(10.3,7,12,7);
+ rail(-5,7,5,7);rail(5,7,8.2,7);rail(10.3,7,14,7);
  rail(10.3,7,10.3,9);rail(8.2,9,10.3,9);rail(8.2,7,8.2,7.55);
  // The open curved stair is a true set of wedge-shaped meshes.
  const st=court.stair,sv=[],si=[],segments=5;
@@ -161,13 +161,13 @@ export function createTingyu(){
  // Roof silhouette: dominant high central ridge, lower matching side roofs.
  // Central roof is vertically separated from the wing eaves; narrow
  // overlaps are weather laps, not colliding ridge volumes.
- hipRoof(0,5,11.15,11.4,8.56,1.65,.62);
- for(const z of [0,10])bar('upper','darkWood',-5,z,5,z,8.29,.34,.22);
- for(const x of [-5,5])bar('upper','darkWood',x,0,x,10,8.29,.34,.22);
+ hipRoof(0,4.5,11.15,12.4,8.56,1.65,.62);
+ for(const z of [-1,10])bar('upper','darkWood',-5,z,5,z,8.29,.34,.22);
+ for(const x of [-5,5])bar('upper','darkWood',x,-1,x,10,8.29,.34,.22);
  for(const sign of [-1,1]){
-  hipRoof(sign*9.0,6,7.85,13.2,8.16,1.0,.36);
-  shed(sign<0?-13.55:5,12,sign<0?-5:13.55,14.85,4.94,4.45);
-  shed(sign<0?-13.55:12,0,sign<0?-12:13.55,12,4.94,4.45,'x',sign<0);
+  hipRoof(sign*9.75,6.25,9.35,15.7,8.16,1.0,.36);
+  shed(sign<0?-15.55:5,13.5,sign<0?-5:15.55,14.85,4.94,4.45);
+  shed(sign<0?-15.55:14,-1,sign<0?-14:15.55,13.5,4.94,4.45,'x',sign<0);
  }
  shed(-5.15,10,5.15,12,4.85,4.43);
  // Strong but slender timber corner posts and recessed screen panels.
@@ -177,9 +177,9 @@ export function createTingyu(){
   for(let i=0;i<6;i++){const xx=x-Math.sign(x)*(.12+i*.105);box('lower','darkWood',xx,2.41,10.09,.041,4.18,.075);box('upper','darkWood',xx,6.32,10.09,.041,3.6,.075)}
  }
  for(const sign of [-1,1]){
-  for(const x of [sign*5.05,sign*12.95])box('lower','darkWood',x,2.42,14,.19,4.2,.19);
-  for(const x of [sign*5.05,sign*11.95])box('upper','darkWood',x,6.32,12,.18,3.6,.18);
-  bar('upper','darkWood',sign*5,12,sign*12,12,4.66,.22,.18);
+  for(const x of [sign*5.05,sign*14.95])box('lower','darkWood',x,2.42,14,.19,4.2,.19);
+  for(const x of [sign*5.05,sign*13.95])box('upper','darkWood',x,6.32,13.5,.18,3.6,.18);
+  bar('upper','darkWood',sign*5,13.5,sign*14,13.5,4.66,.22,.18);
  }
  slab('ground','deck',court.porch,.32,.32);
  for(const x of [-4.9,4.9])box('lower','darkWood',x,2.35,11.65,.15,4.06,.15);
@@ -194,10 +194,10 @@ export function createTingyu(){
  for(const x of [a,c])for(const z of [b,d])box('garden','darkWood',x,ty+th/2,z,.15,th,.15);
  hipRoof(0,(b+d)/2,5.9,4.4,3.25,.66,.46);
  // Outer courtyard wall: centred opening, no connection to tea rear facade.
- for(const r of [[-14,-.8,-13.8,25],[13.8,-.8,14,25],[-14,24.8,-1.7,25],[1.7,24.8,14,25]])box('garden','wall',(r[0]+r[2])/2,.8,(r[1]+r[3])/2,r[2]-r[0],1.6,r[3]-r[1]);
+ for(const r of [[-16,-1.8,-15.8,25],[15.8,-1.8,16,25],[-16,24.8,-1.7,25],[1.7,24.8,16,25]])box('garden','wall',(r[0]+r[2])/2,.8,(r[1]+r[3])/2,r[2]-r[0],1.6,r[3]-r[1]);
  for(const x of [-1.8,1.8])box('garden','darkWood',x,1.3,24.8,.24,2.6,.25);
  hipRoof(0,24.8,4.4,1.5,2.61,.37,.67);
- for(const [x1,z1,x2,z2] of [[-14,-.8,-14,25],[14,-.8,14,25],[-14,24.9,-1.8,24.9],[1.8,24.9,14,24.9]])bar('garden','roofEdge',x1,z1,x2,z2,1.62,.085,.25);
+ for(const [x1,z1,x2,z2] of [[-16,-1.8,-16,25],[16,-1.8,16,25],[-16,24.9,-1.8,24.9],[1.8,24.9,16,24.9]])bar('garden','roofEdge',x1,z1,x2,z2,1.62,.085,.25);
  function tree(x,z,h,maple=false){
   item('garden','trunk','cylinder',x,h*.32,z,h*.045,h*.64,h*.045);
   for(let i=0;i<5;i++){
@@ -209,8 +209,8 @@ export function createTingyu(){
   }
   ball('garden',maple?'maple':'pine',x,h*.87,z,h*.42,h*.23,h*.40);
  }
- tree(-9.5,16.5,4.7,true);tree(9.4,16.5,4.4);
- tree(-11,21,3.5);tree(11,21,3.9);tree(-11.9,23.1,2.9);tree(12.1,23.2,3.1);
+ tree(-10.5,16.5,4.7,true);tree(10.4,16.5,4.4);
+ tree(-12,21,3.5);tree(12,21,3.9);tree(-13.9,23.1,2.9);tree(14.1,23.2,3.1);
  for(const sign of [-1,1])for(let i=0;i<16;i++){
   const x=sign*(7.1+(i*17%21)/10),z=15.5+(i*13%77)/10;
   ball('garden',i%3?'leaf':'pine',x,.27,z,.8+(i%4)*.18,.48,.7+(i%3)*.18,i);
