@@ -4,7 +4,7 @@ import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalo
 import {items,planConstructionMaterials} from './harvest.mjs?v=13';
 import {constructionCost,describePlan,makeId,newPlan} from './build-plan.mjs?v=21';
 import {openBuildingEditor} from './build-editor.mjs?v=29';
-import {copyBuildingPreset,listBuildingPresets,listPreviewPresets} from './build-presets.mjs?v=21';
+import {copyBuildingPreset,listBuildingPresets,listPreviewPresets} from './build-presets.mjs?v=22';
 import {renderBuildingThumbnails} from './build-preview.mjs?v=21';
 import {areaText,floorArea,metricFloorArea,metricAreaText} from './build-measure.mjs?v=6';
 
@@ -79,6 +79,13 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
    if(gallery.children.length)return;
    presets??=[...listBuildingPresets(),...listPreviewPresets()];
    const visible=presets.filter(item=>item.id!=='modern-canopy-villa'&&(activeRank==='legacy'?item.legacy:item.rank===Number(activeRank)));
+   if(activeRank==='5'){
+    const link=document.createElement('a');link.className='beBuildPresetCard';
+    link.href=new URL('./tingyu-watercourt-preview.html',import.meta.url).href;
+    link.target='_blank';link.rel='noopener';
+    link.append(line('Lv.5 · 听雨水院','strong'),line('新版新中式 · 五间卧室均带独立卫浴和衣帽间','small'),line('三维设计预览 · 暂不可建造','small'));
+    gallery.append(link);
+   }
    for(const item of visible){
     const card=button('','preset',item.id);
     card.className='beBuildPresetCard';
