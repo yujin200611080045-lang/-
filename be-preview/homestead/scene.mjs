@@ -1,7 +1,7 @@
 import {recoveryProfile} from './home-recovery.mjs';
-import {gradingSites,gradeElevation} from './basement-grading.mjs';
+import {gradingSites,gradeElevation} from './basement-grading.mjs?v=2';
 import {excavationCells,excavationAt} from './basement-excavation.mjs';
-import {cutTerrainGeometry} from './basement-terrain-mesh.mjs';
+import {cutTerrainGeometry} from './basement-terrain-mesh.mjs?v=2';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {morphTextureBytes} from './morph-resource-estimate.mjs?v=1';
@@ -131,7 +131,8 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   let excavation=excavationCells(state.buildings),grading=gradingSites(state.buildings);
   world.gradedElevation=(x,z,natural)=>gradeElevation(grading,x,z,natural,world.terrain);
   const excavationSignature=cells=>JSON.stringify(cells.map(c=>[c.buildingId,c.pose.x,c.pose.z,c.pose.y,poseAngle(c.pose),c.key,c.x0,c.x1,c.z0,c.z1,c.bottom]));
-  let cutSignature=excavationSignature(excavation);
+  const gradingSignature=houses=>JSON.stringify(gradingSites(houses).filter(g=>g.flush).map(g=>[g.pose.id,g.pose.x,g.pose.y,g.pose.z,poseAngle(g.pose),g.cells]));
+  let cutSignature=excavationSignature(excavation)+gradingSignature(state.buildings);
   world.excavationAt=(x,z)=>excavation.length?excavationAt(excavation,x,z):null;
   let cutGeometry=cutTerrainGeometry(THREE,mesh,state.buildings,world.terrain);
   land.geometry=cutGeometry;
@@ -148,7 +149,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   const labelAdded=(before,name)=>{for(const root of scene.children)if(!before.has(root))labelRoot(root,name)};
   labelRoot(landDisplay,'terrain');labelRoot(landChunks.root,'terrain');
   function refreshExcavation(houses){
-   const nextCells=excavationCells(houses),signature=excavationSignature(nextCells);
+   const nextCells=excavationCells(houses),signature=excavationSignature(nextCells)+gradingSignature(houses);
    if(signature===cutSignature)return;
    const next=cutTerrainGeometry(THREE,mesh,houses,world.terrain);
    excavation=nextCells;grading=gradingSites(houses);cutSignature=signature;
