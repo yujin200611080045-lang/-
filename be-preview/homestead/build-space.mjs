@@ -218,7 +218,8 @@ export function jiangnanTeaPavilion(description){
 }
 export const grandMoonPortal=(level,edge,wall)=>level.id==='jiangnan-grand-court-floor-0'&&edge==='h:10,10'&&wall?.type==='door';
 export const modernMoonPortal=(level,edge,wall)=>grandMoonPortal(level,edge,wall)||level.id==='jiangnan-courtyard-floor-0'&&level.height===4.2&&edge==='h:7,8'&&wall?.type==='door';
-export const moonPortalHalfWidth=(height,grand=false)=>Math.sqrt(Math.max(0,(grand?.93:.72)**2-(height-(grand?1.25:1.12))**2));
+// A walkable moon gate has a flat threshold, with the lower arc clipped at the jambs.
+export const moonPortalHalfWidth=(height,grand=false)=>Math.sqrt(Math.max(0,(grand?.93:.72)**2-((grand?Math.max(.72,height):height)-(grand?1.25:1.12))**2));
 export const jiangnanPortal=(level,edge,wall)=>level.id.startsWith('jiangnan-courtyard-floor-')&&edge==='h:4,3'&&wall?.type==='door'&&wall.width===1.35&&wall.openingHeight===2.5;
 export function gardenArchHalfWidth(opening,height){
  const spring=opening.top-opening.width/2;
@@ -382,7 +383,7 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
    const portal=jiangnanPortal(slot.level,edge,wall);
    const moon=modernMoonPortal(slot.level,edge,wall);
    const grandMoon=grandMoonPortal(slot.level,edge,wall);
-   const clearHalf=moon?Math.min(moonPortalHalfWidth(Math.max(grandMoon?.32:.46,y-base+(grandMoon?.32:.46)),grandMoon),moonPortalHalfWidth(top-base,grandMoon)):portal?gardenArchHalfWidth(opening,top-base):opening.width/2;
+   const clearHalf=moon?Math.min(moonPortalHalfWidth(Math.max(grandMoon?0:.46,y-base+(grandMoon?0:.46)),grandMoon),moonPortalHalfWidth(top-base,grandMoon)):portal?gardenArchHalfWidth(opening,top-base):opening.width/2;
    const inOpening=wall.type==='door'&&Math.abs(along)<clearHalf-frameInset-radius&&top<=base+opening.top+.025;
    if(Math.abs(along)<length/2+radius&&Math.abs(across)<wallDepth/2+radius&&!inOpening)return true;
 
