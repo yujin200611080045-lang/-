@@ -23,7 +23,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  const joystick=stage.querySelector('[data-island-walk]');
  const stick=joystick.querySelector('[data-walk-stick]'),knob=stick.querySelector('span');
  let stickOrigin=null,stickRadius=1;
- const camera=new THREE.PerspectiveCamera(walkDefaults.fov,1,.075,154);
+ const camera=new THREE.PerspectiveCamera(walkDefaults.fov,1,.12,154);
  const keys=new Set(),look=new THREE.Vector3(),lookPointers=new Map();
  let active=false,movePointer,axisX=0,axisY=0,dirty=true,third=false,actor=null,running=false,paceMode='walk',distance=3.4,arm=3.4,manualMoving=false;
  const target=new THREE.Vector3(),direction=new THREE.Vector3(),lifted=new THREE.Vector3();let boomCache=null;
@@ -91,7 +91,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  }
  function step(px,pz){
   const next=actor?.snapshot().ready?actor.drive(px,pz,running||keys.has('run')):walkingContact(world,px,pz,feet);
-  if(!next)return false;
+  if(!next){if(!actor?.snapshot().ready&&world.requestRouteDoor){const possible=walkingContact(world,px,pz,feet,{routeDoors:true});if(possible)world.requestRouteDoor(px,pz,possible.feet,possible.feet+1.65,.18);}return false;}
   x=px;z=pz;feet=next.feet;mode=next.mode;
   return true;
  }
@@ -129,10 +129,11 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
     if(right||forward||vx||vz)travelled+=advance(slice,right,forward);
    }
   }
-  const rise=feet+settings.eyeHeight-y;
+  const stair=world.structureFloors?.(x,z)?.find(s=>s.mode==='stairs'&&Number.isFinite(s.visualFeet)&&Math.abs(s.feet-feet)<.02);
+  const rise=(stair?.visualFeet??feet)+settings.eyeHeight-y;
   y+=rise*(1-Math.exp(-dt*13));
   gait+=travelled*9;
-  const sway=settings.bob&&dt?Math.sin(gait)*Math.min(.016,travelled/dt*.014):0;
+  const sway=settings.bob&&dt&&mode!=='stairs'?Math.sin(gait)*Math.min(.016,travelled/dt*.014):0;
   const nextBob=bob+(sway-bob)*(1-Math.exp(-dt*16));
   const eye=y+nextBob;
   const c=Math.cos(pitch);
