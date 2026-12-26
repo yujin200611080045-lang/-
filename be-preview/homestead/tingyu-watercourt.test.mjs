@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {court,suites,planAudit,contains,stairPoint,stairSurfaceAt,doorSchedule} from './tingyu-watercourt-plan.mjs';
+import {court,suites,planAudit,contains,stairPoint,stairSurfaceAt,doorSchedule,doorMotion,auditCirculation,circulation} from './tingyu-watercourt-plan.mjs';
 import {createTingyu} from './tingyu-watercourt-model.mjs';
 
 test('central pond, north-facing short bridge, balanced footprints',()=>{
@@ -12,7 +12,7 @@ test('central pond, north-facing short bridge, balanced footprints',()=>{
  assert.deepEqual(west,[-east[2],east[1],-east[0],east[3]]);
  assert.equal(main[0],-main[2]);
  assert.equal(east[2]-west[0],36);
- assert.deepEqual(court.pool,[-6.5,18,6.5,28]);
+ assert.deepEqual(court.pool,[-6.5,19.5,6.5,29.5]);
  assert.equal(court.rooms.flat().filter(r=>r[0].includes('卫')).length,6);
  assert.equal(court.rooms.flat().filter(r=>r[0]==='公卫').length,1);
 });
@@ -94,4 +94,12 @@ test('private bedrooms and bathrooms remain opaque; closet and public doors have
  m.setDoorsOpen(false);
  for(const [i,o] of batches.entries())assert.deepEqual(Array.from(o.instanceMatrix.array),before[i]);
  m.dispose();
+});
+
+test('all interior and outdoor destinations are reachable with a 60cm body clearance and no public route through bedrooms',()=>{
+ const a=auditCirculation();assert.deepEqual(a.issues,[]);
+ assert.ok(a.routes.length>=54);
+ assert.ok(a.visited.every(n=>n>8000));
+ assert.ok(circulation.stairExit.z2-circulation.stairExit.z1>=1.5);
+ for(const d of doorSchedule())assert.ok(doorMotion(d).clear>=.85,d.id);
 });
