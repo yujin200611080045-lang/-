@@ -1,3 +1,4 @@
+import {isEstate,estatePoolCut} from './tingyu-estate-foundation.mjs';
 import {gradeIndex,levelBase} from './basement-contract.mjs';
 import {localPoint,worldPoint} from './build-transform.mjs';
 import {rectAt,cleanMetric} from './build-metric.mjs';
@@ -5,6 +6,7 @@ import {rectAt,cleanMetric} from './build-metric.mjs';
 export function excavationCells(buildings){
  const out=[];
  for(const b of buildings??[]){
+  if(isEstate(b)){out.push(estatePoolCut(b));continue;}
   if(!gradeIndex(b.plan)||![b.x,b.y,b.z].every(Number.isFinite)||b.foundation==='stilts')continue;
   const metric=cleanMetric(b.plan.metric),bottom=b.y+levelBase(b.plan);
   for(const key of Object.keys(b.plan.levels[0].cells??{})){
