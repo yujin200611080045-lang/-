@@ -60,7 +60,7 @@ export function createEstateWorld({items=[],opened=[]}={}){
   const radius=options.radius??.18;
   if(furniture(x,z,feet,head,radius))return true;
   // Reject capsule overhang on water, voids and stair sides, while allowing normal tread transitions.
-  for(let k=0;k<8;k++){const a=k*Math.PI/4;if(!surface(x+radius*Math.cos(a),z+radius*Math.sin(a)).some(v=>v.feet>=feet-.246&&v.feet<=feet+.206))return true;}
+  if(options.requireSupport!==false)for(let k=0;k<8;k++){const a=k*Math.PI/4;if(!surface(x+radius*Math.cos(a),z+radius*Math.sin(a)).some(v=>v.feet>=feet-.246&&v.feet<=feet+.206))return true;}
   if(feet<y1-.22&&head>y1-.21&&has(slabs[1],x,z))return true;
   const floor=feet>=y1-.20?1:0;
   // Low floor supports, full-height walls, upper glass guardrails.
@@ -75,7 +75,7 @@ export function createEstateWorld({items=[],opened=[]}={}){
    if((options.routeDoors||open.has(door.id)?openedLeaves:closed).some(w=>dist(x,z,w)<radius+.045))return true;
   }
   // Stair-side barriers are only active while standing on the flight.
-  if(feet>y0+.21&&feet<y1-.21){
+  if(!options.camera&&feet>y0+.21&&feet<y1-.21){
    const r=Math.hypot(x-s.cx,z-s.cz);
    if(r<s.inner+radius||r>s.outer-radius)return true;
   }

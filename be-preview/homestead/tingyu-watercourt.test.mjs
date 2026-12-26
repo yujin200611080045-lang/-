@@ -4,6 +4,8 @@ import {court,suites,planAudit,contains,stairPoint,stairSurfaceAt,doorSchedule,d
 import {createTingyu} from './tingyu-watercourt-model.mjs';
 import {sampleEstateFurniture,auditFurnishedEstate,createEstateWorld,estateDoors} from './tingyu-estate-walk.mjs';
 import {walkingContact} from './walk-contact.mjs?v=5';
+import {estateType,estateRevision,estateSite,readEstatePlacement,surveyEstateSite,createPlacedEstate} from './tingyu-estate-site.mjs';
+import {worldPoint} from './build-transform.mjs?v=1';
 
 test('central pond, north-facing short bridge, balanced footprints',()=>{
  assert.deepEqual(planAudit().issues,[]);
@@ -126,4 +128,44 @@ test('actual contact rejects closed glazed leaves and occupied furniture footpri
  assert.ok(walkingContact(world,x,z,court.floorY[0],{radius:.18,height:1.2}));
  const bed=items.find(o=>o.modelId==='double-bed'),p=bed.placement;
  assert.equal(walkingContact(world,p.x,p.z,p.y,{radius:.18,height:1.2}),null);
+});
+
+test('fixed estate site survey preserves terrain and objects, checks full rotated site',()=>{
+ const pose={x:12,z:-10,angle:Math.PI/3,y:3};
+ const world={terrain:{exploreRadius:150,experimental:true,sample:()=>({y:3,shore:9,waterLevel:null,wet:9})},nearby:()=>[]};
+ const good=surveyEstateSite(world,pose,[]);
+ assert.deepEqual(good.errors,[]);assert.ok(good.area>1390);assert.equal(good.y,3.02);
+ const raw={id:'estate-test',architecture:estateType,revision:estateRevision,...pose,doors:{'tea:0':true,bad:true}};
+ assert.deepEqual(readEstatePlacement(raw).doors,{'tea:0':true});
+ assert.equal(readEstatePlacement({...raw,revision:99}),null);
+ assert.ok(surveyEstateSite(world,pose,[raw]).errors.some(e=>e.includes('重叠')));
+ const wet={...world,terrain:{...world.terrain,sample:(x,z)=>({y:3,shore:9,waterLevel:x>10?3.2:null})}};
+ assert.ok(surveyEstateSite(wet,pose).errors.some(e=>e.includes('干地')));
+ const slope={...world,terrain:{...world.terrain,sample:(x,z)=>({y:3+x*.06,shore:9,waterLevel:null})}};
+ assert.ok(surveyEstateSite(slope,pose).errors.some(e=>e.includes('高差')));
+ const occupied={...world,nearby:()=>[{id:'tree1',kind:'tree',x:good.footprint.x,z:good.footprint.z,y:3,scale:1}]};
+ assert.ok(surveyEstateSite(occupied,pose).errors.some(e=>e.includes('树木')));
+ assert.ok(surveyEstateSite({...world,outdoorObstacles:()=>true},pose).errors.some(e=>e.includes('户外设施')));
+});
+test('rotated estate adapter shares floor heights, pond exclusion and individual door state',()=>{
+ const raw={id:'estate-test',architecture:estateType,revision:estateRevision,x:15,z:-8,y:3,angle:Math.PI/3};
+ const estate=createPlacedEstate(raw),model=createTingyu();
+ const [x,z]=worldPoint(raw,0,0);
+ assert.ok(estate.floors(x,z).some(s=>Math.abs(s.feet-3.32)<1e-9));
+ const [px,pz]=worldPoint(raw,-5,24);
+ assert.deepEqual(estate.floors(px,pz),[]);
+ assert.equal(estate.collision(px,pz,3,4.2),true);
+ const [ox,oz]=worldPoint(raw,60,60);
+ assert.equal(estate.collision(ox,oz,3,4.2),false);
+ const door=estateDoors().find(d=>d.id==='tea:0'),[dx,dz]=worldPoint(raw,door.x1+door.width*.75,door.z1);
+ assert.equal(estate.collision(dx,dz,3.32,4.52),true);
+ assert.equal(estate.routeDoor(dx,dz,3.32,4.52)?.key,'tea:0');
+ assert.ok(estate.setDoor('tea:0',true));assert.ok(model.setDoorOpen('tea:0',true));
+ assert.equal(estate.collision(dx,dz,3.32,4.52),false);
+ assert.equal(model.doorIsOpen('tea:0'),true);
+ assert.equal(model.doorIsOpen(estateDoors()[0].id),false);
+ assert.equal(estate.setDoor('bad',true),false);
+ assert.equal(model.setDoorOpen('bad',true),false);
+ assert.deepEqual(readEstatePlacement(JSON.parse(JSON.stringify(estate.placement))).doors,{'tea:0':true});
+ model.setDoorStates({});assert.equal(model.doorIsOpen('tea:0'),false);model.dispose();
 });

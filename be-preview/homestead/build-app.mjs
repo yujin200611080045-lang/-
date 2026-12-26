@@ -24,18 +24,18 @@ export function announce(stage,text){
 
 export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOutdoor,openFurniture,signal}){
  let overlay,editor,placement,pointer,pendingFrame=0,paintFrame=0,savePending=false,stopThumbnails,activeTab='presets',activeRank='1',activeOutdoor='';
- let presets;
+ let presets,estateSurveyTimer=0;
  const thumbnails=new Map();
  const canvas=stage.querySelector('.beIslandCanvas')??stage.querySelector('canvas');
  function setMode(mode){stage.dataset.buildMode=mode}
  function release(){
   cancelAnimationFrame(pendingFrame);pendingFrame=0;
-  cancelAnimationFrame(paintFrame);paintFrame=0;
+  cancelAnimationFrame(paintFrame);paintFrame=0;clearTimeout(estateSurveyTimer);estateSurveyTimer=0;
   pointer=undefined;contacts.clear();
   editor?.dispose();editor=undefined;
   stopThumbnails?.();stopThumbnails=undefined;
   overlay?.remove();overlay=undefined;
-  if(!signal.aborted){scene.setSiteTwist(null);scene.setMovingBuilding();scene.previewHouse(null);scene.setHarvestMode(false)}
+  if(!signal.aborted){scene.setSiteTwist(null);scene.setMovingBuilding();scene.previewHouse(null);scene.previewEstateSite?.(null);scene.setHarvestMode(false)}
   if(placement)placement=null;
   delete stage.dataset.buildMode;
  }
@@ -83,8 +83,9 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
     const link=document.createElement('a');link.className='beBuildPresetCard';
     link.href=new URL('./tingyu-watercourt-preview.html',import.meta.url).href;
     link.target='_blank';link.rel='noopener';
-    link.append(line('Lv.5 · 听雨水院','strong'),line('新版新中式 · 五间卧室均带独立卫浴和衣帽间','small'),line('三维设计预览 · 暂不可建造','small'));
-    gallery.append(link);
+    link.append(line('Lv.5 · 听雨水院','strong'),line('新版新中式 · 五间卧室均带独立卫浴和衣帽间','small'),line('三维设计预览','small'));
+    const survey=button('在岛上预览选址','estate-survey');survey.className='beBuildPresetCard';survey.append(line('实际尺寸与用地检查 · 暂不施工','small'));
+    gallery.append(link,survey);
    }
    for(const item of visible){
     const card=button('','preset',item.id);
@@ -161,6 +162,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
    if(dom.dataset.outdoorKind){const kind=dom.dataset.outdoorKind,entry=outdoorCatalog[kind];if(entry){release();openOutdoor(entry.category,kind)}return}
    if(dom.dataset.outdoorCategory){release();openOutdoor(dom.dataset.outdoorCategory);return}
    if(dom.hasAttribute('data-furniture-craft')){release();scene.setPaused(false);openFurniture();return}
+   if(dom.hasAttribute('data-estate-survey')){void surveyEstate();return}
    if(dom.hasAttribute('data-new-plan')){activeTab='drafts';edit(newPlan());return}
    if(dom.dataset.preset){
     const preset=presets.find(item=>item.id===dom.dataset.preset);
@@ -231,6 +233,42 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   materials.append(materialList(preset.cost));
   root.querySelector('.beBuildFooter').before(materials);
   if(preset.plan.basement)materials.before(line('地下住宅试用施工 · 仅支持官方图纸，自动局部平整地基。','small'));
+ }
+ async function surveyEstate(){
+  release();setMode('site');
+  const root=makeRoot('beBuildPlacement');root.setAttribute('aria-label','听雨水院选址预览');
+  root.innerHTML='<div class="beBuildSiteTop"><strong>听雨 · 实地选址</strong><button type="button" data-estate-back>返回</button></div><div data-site-reasons role="status">加载实际建筑…</div><p>拖动岛屿地面调整院落位置。仅预览，不清理植被、不扣材料、不保存建筑。</p><div class="beBuildRotation"><label>朝向 <input data-estate-angle type="range" min="0" max="360" step="1" value="0"></label><span data-estate-degree>0°</span></div>';
+  root.querySelector('[data-estate-back]').onclick=board;
+  const status=root.querySelector('[data-site-reasons]');
+  try{
+   const {estateCenter,estateSite,surveyEstateSite}=await import('./tingyu-estate-site.mjs?v=1');
+   if(!root.isConnected||signal.aborted)return;
+   const start=enterOverview();
+   scene.setPaused(false);scene.setHarvestMode(true);
+   scene.focusConstruction(start.x,start.z,Math.max(70,Math.hypot(estateSite[2]-estateSite[0],estateSite[3]-estateSite[1])*1.45));
+   placement={root,center:estateCenter,pose:{x:start.x-estateCenter[0],z:start.z-estateCenter[1],angle:0},adjustable:true};
+   function repaint(){
+    if(placement?.root!==root)return;
+    const pose=placement.pose;
+    const report=surveyEstateSite(scene.world,pose,state().buildings);
+    status.dataset.valid=String(!report.errors.length);
+    status.textContent='用地 '+report.area.toFixed(1)+'㎡ · 地面高差 '+report.foundationRise.toFixed(2)+'m · '+(report.errors.length?report.errors.join(' · '):'通过初步选址检查')+(report.clear.length?' · 小型植被 '+report.clear.length+' 株':'')+' · 尚未开放施工';
+    void scene.previewEstateSite({...pose,y:report.y},!report.errors.length).catch(e=>{if(root.isConnected)status.textContent='预览加载失败：'+e.message});
+   }
+   // Full-plot terrain sampling is bounded and deferred while dragging.
+   // A single pending survey always uses the latest pose.
+   placement.repaint=()=>{if(estateSurveyTimer)return;estateSurveyTimer=setTimeout(()=>{estateSurveyTimer=0;repaint()},140);};
+   function rotate(angle){
+    if(placement?.root!==root)return;
+    const pose=placement.pose,old=rotateXZ(...estateCenter,pose.angle),next=rotateXZ(...estateCenter,angle);
+    placement.pose={x:pose.x+old[0]-next[0],z:pose.z+old[1]-next[1],angle};
+    root.querySelector('[data-estate-degree]').textContent=Math.round(angle/radians)+'°';
+    placement.repaint();
+   }
+   root.querySelector('[data-estate-angle]').oninput=e=>rotate(e.target.valueAsNumber*radians);
+   scene.setSiteTwist(delta=>{if(placement?.root!==root)return false;const angle=normalizeAngle(placement.pose.angle+delta);root.querySelector('[data-estate-angle]').value=String(angle/radians);rotate(angle);return true;});
+   repaint();
+  }catch(e){if(root.isConnected)status.textContent='选址预览无法启动：'+e.message;}
  }
  function move(building){place(building.plan,building,board,true)}
  function place(plan,existing,back=()=>edit(plan,existing),moving=false){

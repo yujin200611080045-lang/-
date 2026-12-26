@@ -168,6 +168,7 @@ export function createTingyu(){
    }
    add('metal',inner-.13,h*.42,.065,.028,.31,.045);
    // Leaves stack to the jamb, leaving the centre visibly open in preview.
+   leaf.userData.doorId=d.id;
    leaf.userData.closedX=x;
    leaf.userData.openX=motion.leaves[i].x;
    leaf.userData.style=style;leaf.userData.openZ=motion.leaves[i].z;leaf.userData.openRotation=motion.leaves[i].rotation;
@@ -176,7 +177,7 @@ export function createTingyu(){
  }
  const doorLeaves=[];
  for(const d of doorSchedule())dressDoor(d);
- dressDoor({group:'tea',floor:0,style:'public',x1:court.bridge[0],x2:court.bridge[2],z1:court.tea[1],z2:court.tea[1],width:court.bridge[2]-court.bridge[0]});
+ dressDoor({id:'tea:0',group:'tea',floor:0,style:'public',x1:court.bridge[0],x2:court.bridge[2],z1:court.tea[1],z2:court.tea[1],width:court.bridge[2]-court.bridge[0]});
  // Pavilion entrance is the same public glazed treatment, located on north face.
  // The open curved stair is a true set of wedge-shaped meshes.
  const st=court.stair,sv=[],si=[],segments=5;
@@ -310,9 +311,11 @@ export function createTingyu(){
   m.frustumCulled=false;layers[batch.layer].add(m);batch.mesh=m;
  }
  const local=new THREE.Matrix4(),inv=new THREE.Matrix4();
- function setDoorsOpen(open){
+ const openedDoors=new Set();
+ function setDoorStates(states){
+  openedDoors.clear();for(const leaf of doorLeaves)if(states?.[leaf.userData.doorId]===true)openedDoors.add(leaf.userData.doorId);
   for(const leaf of doorLeaves){
-   const d=leaf.userData;
+   const d=leaf.userData,open=openedDoors.has(d.doorId);
    leaf.position.x=open?d.openX:d.closedX;
    leaf.position.z=open?d.openZ:0;
    leaf.rotation.y=open?d.openRotation:0;
@@ -327,8 +330,10 @@ export function createTingyu(){
    batch.mesh.instanceMatrix.needsUpdate=true;
   }
  }
+ function setDoorsOpen(open){setDoorStates(Object.fromEntries(doorLeaves.map(l=>[l.userData.doorId,Boolean(open)])))}
+ function setDoorOpen(id,open){if(!doorLeaves.some(l=>l.userData.doorId===id))return false;const states=Object.fromEntries([...openedDoors].map(id=>[id,true]));states[id]=Boolean(open);setDoorStates(states);return true;}
  setDoorsOpen(false);
  function setView(mode){layers.roof.visible=mode==='all';layers.upper.visible=mode!=='first';}
- function dispose(){const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});for(const g of gs)g.dispose();for(const m of ms)m.dispose();}
- return {root,layers,setView,setDoorsOpen,dispose,audit:planAudit()};
+ function dispose(){root.removeFromParent();const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});for(const g of gs)g.dispose();for(const m of ms)m.dispose();}
+ return {root,layers,setView,setDoorsOpen,setDoorOpen,setDoorStates,doorIsOpen:id=>openedDoors.has(id),dispose,audit:planAudit()};
 }
