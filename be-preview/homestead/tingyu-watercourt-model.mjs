@@ -141,8 +141,8 @@ export function createTingyu(){
  // while the preview can open the leaves without changing any room footprint.
  const doorParts=[];
  function dressDoor(d){
-  const {floor,style,x1,z1,x2,z2,width}=d,base=court.floorY[floor],h=style==='public'?court.heights[floor]-.19:2.63;
-  const parent=layers[floor?'upper':'lower'],g=new THREE.Group();parent.add(g);
+  const {floor,style,x1,z1,x2,z2,width}=d,base=court.floorY[floor],h=style==='public'?(d.group==='tea'?2.61:court.heights[floor]-.19):2.63;
+  const parent=layers[d.group==='tea'?'garden':floor?'upper':'lower'],g=new THREE.Group();parent.add(g);
   g.position.set(x1,base,z1);g.rotation.y=-Math.atan2(z2-z1,x2-x1);
   const part=(mat,x,y,z,w,H,depth)=>{if(w>0&&H>0){doorParts.push({g,mat,x,y,z,w,H,depth});}};
   const n=style==='public'?Math.max(2,Math.ceil(width/1.45)):style==='closet'?2:1;
@@ -179,6 +179,7 @@ export function createTingyu(){
  }
  const doorLeaves=[];
  for(const d of doorSchedule())dressDoor(d);
+ dressDoor({group:'tea',floor:0,style:'public',x1:court.bridge[0],x2:court.bridge[2],z1:court.tea[1],z2:court.tea[1],width:court.bridge[2]-court.bridge[0]});
  // Pavilion entrance is the same public glazed treatment, located on north face.
  // The open curved stair is a true set of wedge-shaped meshes.
  const st=court.stair,sv=[],si=[],segments=5;
@@ -287,13 +288,13 @@ export function createTingyu(){
   for(let i=0;i<values.length;i++){
    const [x,y,z,w,h,d,angle,tilt]=values[i];dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,angle,tilt);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);
   }
-  m.instanceMatrix.needsUpdate=true;if(mat!=='glass'){m.castShadow=layer!=='ground';m.receiveShadow=true;}layers[layer].add(m);
+  m.instanceMatrix.needsUpdate=true;if(!['glass','reed'].includes(mat)){m.castShadow=layer!=='ground';m.receiveShadow=true;}layers[layer].add(m);
  }
  // Keep a handful of instanced batches rather than one draw call per slat.
  const doorBatches=new Map();
  for(const p of doorParts){
-  let parent=p.g;while(parent.parent&&parent.parent!==layers.lower&&parent.parent!==layers.upper)parent=parent.parent;
-  const layer=parent.parent===layers.upper?'upper':'lower',key=layer+'|'+p.mat;
+  let parent=p.g;while(parent.parent&&parent.parent!==layers.lower&&parent.parent!==layers.upper&&parent.parent!==layers.garden)parent=parent.parent;
+  const layer=parent.parent===layers.garden?'garden':parent.parent===layers.upper?'upper':'lower',key=layer+'|'+p.mat;
   if(!doorBatches.has(key))doorBatches.set(key,{layer,mat:p.mat,parts:[]});
   doorBatches.get(key).parts.push(p);
  }
