@@ -1,3 +1,4 @@
+import {estateCost,planEstateConstruction,planEstateRemoval} from './tingyu-estate-lifecycle.mjs';
 import {isCanopyVilla,villaCourtyardCost,planVillaCourtyard} from './villa-courtyard.mjs?v=2';
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=4';
 import {outdoorBuildCategories,outdoorBuildEntries} from './build-outdoor-catalog.mjs?v=1';
@@ -84,7 +85,7 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
     link.href=new URL('./tingyu-watercourt-preview.html',import.meta.url).href;
     link.target='_blank';link.rel='noopener';
     link.append(line('Lv.5 · 听雨水院','strong'),line('新版新中式 · 五间卧室均带独立卫浴和衣帽间','small'),line('三维设计预览','small'));
-    const survey=button('在岛上预览选址','estate-survey');survey.className='beBuildPresetCard';survey.append(line('实际尺寸与用地检查 · 暂不施工','small'));
+    const survey=button('在岛上预览选址','estate-survey');survey.className='beBuildPresetCard';survey.append(line('实际尺寸 · 地基与施工选址','small'));
     gallery.append(link,survey);
    }
    for(const item of visible){
@@ -150,8 +151,13 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
      ['查看图纸','inspect-plan'],['室内观察','look-house'],['修改或扩建','expand-house'],['移动','move-house'],...(isCanopyVilla(building.plan)?[['建造配套庭院','villa-yard']]:[]),[confirm==='house:'+building.id?'确认拆除':'拆除','delete-house'],
     ],building.id));
    }
+   for(const estate of current.estates??[]){
+    existing.append(row('听雨 · 水院','专属双层住宅 · 已建成',[
+     [confirm==='estate:'+estate.id?'确认拆除':'拆除','delete-estate']
+    ],estate.id));
+   }
    if(!current.blueprints.length)drafts.append(line('还没有图纸'));
-   if(!current.buildings.length)existing.append(line('还没有建筑'));
+   if(!current.buildings.length&&!current.estates?.length)existing.append(line('还没有建筑'));
   }
   root.addEventListener('click',async event=>{
    const dom=event.target.closest('button');
@@ -168,6 +174,10 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
     const preset=presets.find(item=>item.id===dom.dataset.preset);
     if(preset)detail(preset);
     return;
+   }
+   if(dom.dataset.deleteEstate){
+    const id=dom.dataset.deleteEstate;if(confirm!=='estate:'+id){confirm='estate:'+id;render();return;}
+    savePending=true;try{await commit(planEstateRemoval(state(),id),[],{landClear:true});confirm='';render();status.textContent='水院已拆除，地貌已恢复';}catch(e){status.textContent=e.message;}finally{savePending=false;}return;
    }
    const {openPlan,copyPlan,deletePlan,inspectPlan,lookHouse,expandHouse,deleteHouse,moveHouse,villaYard}=dom.dataset;
    const current=state();
@@ -237,22 +247,27 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
  async function surveyEstate(){
   release();setMode('site');
   const root=makeRoot('beBuildPlacement');root.setAttribute('aria-label','听雨水院选址预览');
-  root.innerHTML='<div class="beBuildSiteTop"><strong>听雨 · 实地选址</strong><button type="button" data-estate-back>返回</button></div><div data-site-reasons role="status">加载实际建筑…</div><p>拖动岛屿地面调整院落位置。仅预览，不清理植被、不扣材料、不保存建筑。</p><div class="beBuildRotation"><label>朝向 <input data-estate-angle type="range" min="0" max="360" step="1" value="0"></label><span data-estate-degree>0°</span></div>';
+  root.innerHTML='<div class="beBuildSiteTop"><strong>听雨 · 实地选址</strong><button type="button" data-estate-back>返回</button></div><div data-site-reasons role="status">加载实际建筑…</div><p>拖动岛屿地面调整院落位置。施工后自动生成整体地基；当前为固定结构，家具装修尚未开放。</p><div class="beBuildRotation"><label>朝向 <input data-estate-angle type="range" min="0" max="360" step="1" value="0"></label><span data-estate-degree>0°</span></div><ul data-estate-cost></ul><button type="button" data-estate-build disabled>确认施工</button>';
   root.querySelector('[data-estate-back]').onclick=board;
   const status=root.querySelector('[data-site-reasons]');
   try{
-   const {estateCenter,estateSite,surveyEstateSite}=await import('./tingyu-estate-site.mjs?v=1');
+   const {estateCenter,estateSite,surveyEstateSite}=await import('./tingyu-estate-site.mjs?v=2');
    if(!root.isConnected||signal.aborted)return;
    const start=enterOverview();
    scene.setPaused(false);scene.setHarvestMode(true);
    scene.focusConstruction(start.x,start.z,Math.max(70,Math.hypot(estateSite[2]-estateSite[0],estateSite[3]-estateSite[1])*1.45));
    placement={root,center:estateCenter,pose:{x:start.x-estateCenter[0],z:start.z-estateCenter[1],angle:0},adjustable:true};
+   const submit=root.querySelector('[data-estate-build]'),costs=root.querySelector('[data-estate-cost]');
+   let lastError='';
    function repaint(){
     if(placement?.root!==root)return;
-    const pose=placement.pose;
-    const report=surveyEstateSite(scene.world,pose,state().buildings);
+    const pose=placement.pose,current=state();
+    const report=surveyEstateSite(scene.world,pose,[...current.buildings,...(current.estates??[])]);
     status.dataset.valid=String(!report.errors.length);
-    status.textContent='用地 '+report.area.toFixed(1)+'㎡ · 地面高差 '+report.foundationRise.toFixed(2)+'m · '+(report.errors.length?report.errors.join(' · '):'通过初步选址检查')+(report.clear.length?' · 小型植被 '+report.clear.length+' 株':'')+' · 尚未开放施工';
+    status.textContent='用地 '+report.area.toFixed(1)+'㎡ · 地面高差 '+report.foundationRise.toFixed(2)+'m · '+(report.errors.length?report.errors.join(' · '):'通过初步选址检查')+(report.clear.length?' · 小型植被 '+report.clear.length+' 株':'')+(current.estates?.length?' · 每座岛暂限一座水院':'')+(lastError?' · '+lastError:'');
+    costs.replaceChildren(...Object.entries(estateCost).map(([id,n])=>line(items[id].name+' '+(current.inventory[id]??0)+' / '+n,'li')));
+    submit.disabled=savePending||!scene.constructionReady()||!!report.errors.length||!!current.estates?.length||!hasMaterials(estateCost);
+    submit.textContent=report.clear.length?'清理小型植被并施工':'确认施工';
     void scene.previewEstateSite({...pose,y:report.y},!report.errors.length).catch(e=>{if(root.isConnected)status.textContent='预览加载失败：'+e.message});
    }
    // Full-plot terrain sampling is bounded and deferred while dragging.
@@ -265,6 +280,16 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
     root.querySelector('[data-estate-degree]').textContent=Math.round(angle/radians)+'°';
     placement.repaint();
    }
+   submit.onclick=async()=>{
+    if(savePending||placement?.root!==root)return;
+    savePending=true;submit.disabled=true;lastError='';
+    try{
+     const next=planEstateConstruction(state(),scene.world,placement.pose,{clearPlants:true});
+     await commit(next.state,next.events,{landClear:true});
+     if(!signal.aborted){release();scene.setPaused(false);announce(stage,'听雨水院已建成');}
+    }catch(e){lastError=e.message;}
+    finally{savePending=false;if(root.isConnected)repaint();}
+   };
    root.querySelector('[data-estate-angle]').oninput=e=>rotate(e.target.valueAsNumber*radians);
    scene.setSiteTwist(delta=>{if(placement?.root!==root)return false;const angle=normalizeAngle(placement.pose.angle+delta);root.querySelector('[data-estate-angle]').value=String(angle/radians);rotate(angle);return true;});
    repaint();
