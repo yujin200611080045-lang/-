@@ -562,26 +562,31 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const g=grandCourtLandscape(description);
    if(g){
     const {x,z,rx,rz}=g;
-    block(2,'limestone',x,y+.07,z,2*rx,.14,2*rz,{shape:'gardenBed',color:'#9d9b8b'});
-    block(2,'limestone',x,y+.15,z,2*rx-.10,.08,2*rz-.10,{shape:'gardenBed',color:'#687853'});
+    // Low, softly edged planting bed; no prominent raised circular stone planter.
+    block(2,'limestone',x,y+.025,z,2*rx,.05,2*rz,{shape:'gardenBed',color:'#8a8d78'});
+    block(2,'limestone',x,y+.073,z,2*rx-.09,.08,2*rz-.09,{shape:'gardenBed',color:'#6d7952'});
     const twig=(a,b,r)=>{const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],len=Math.hypot(dx,dy,dz),horizontal=Math.hypot(dx,dz);
      block(3,'walnut',x+(a[0]+b[0])/2,y+(a[1]+b[1])/2,z+(a[2]+b[2])/2,r,len,r,{shape:'gardenBranch',rz:-Math.atan2(horizontal,dy),ry:-Math.atan2(dz,dx),color:'#655043'});
     };
-    twig([.12,.15,.04],[.05,1.65,.02],.22);
-    const crowns=[[-.80,2.13,-.15],[.62,2.48,-.30],[.20,2.72,.18],[-.30,2.38,.57],[.75,1.99,.48]];
+    twig([.12,.10,.04],[-.10,1.13,.02],.19);
+    twig([-.10,1.13,.02],[.13,2.04,.14],.13);
+    const crowns=[[-1.00,2.00,-.14],[.80,2.35,-.32],[.15,2.71,.18],[-.53,2.46,.57],[.98,1.87,.48]];
     for(const [i,c] of crowns.entries()){
-     twig([.05,1.18+i*.08,.02],c,.095);
+     const fork=[c[0]*.64,c[1]-.35,c[2]*.56];
+     twig([-.08,1.06+i*.12,.06],fork,.085);
+     twig(fork,c,.045);
+     // Unequal flattened sprays with open gaps, rather than round red balls.
      for(let j=0;j<5;j++){
-      const a=j*Math.PI*2/5+i*.8;
-      block(3,'limestone',x+c[0]+Math.cos(a)*.31,y+c[1]+Math.sin(j*2.2)*.12,z+c[2]+Math.sin(a)*.28,.75,.39,.68,{shape:'gardenFoliage',color:['#a74638','#bc5340','#943d35'][ (i+j)%3]});
+      const a=j*2.399963+i*.8,k=.21+(j%3)*.09;
+      block(3,'limestone',x+c[0]+Math.cos(a)*k,y+c[1]+Math.sin(j*2.2)*.13,z+c[2]+Math.sin(a)*k,.62+(j%3)*.16,.20+(j%2)*.07,.48+(j%2)*.15,{shape:'gardenFoliage',ry:a,color:['#98433a','#b35343','#a84a3d'][ (i+j)%3]});
      }
     }
-    for(const [dx,dz,w,h,d] of [[-1.05,.15,.73,1.10,.62],[-.70,.59,.56,.36,.53],[.87,.60,.72,.52,.62],[.96,-.45,.44,.40,.51]]){
-     block(2,'fieldstone',x+dx,y+.17+h/2,z+dz,w,h,d,{shape:'gardenStone',color:'#93948a',ry:dx});
+    for(const [dx,dz,w,h,d] of [[-1.05,.15,.79,1.10,.64],[-.70,.59,.56,.36,.53],[.87,.60,.72,.52,.62],[.96,-.45,.44,.40,.51]]){
+     block(2,'fieldstone',x+dx,y+.09+h/2,z+dz,w,h,d,{shape:'gardenStone',color:'#93948a',ry:dx});
     }
     for(let i=0;i<12;i++){
-     const a=i*Math.PI/6,r=.68+(i%3)*.1;
-     block(2,'limestone',x+Math.cos(a)*rx*r,y+.31,z+Math.sin(a)*rz*r,.51+(i%2)*.13,.35,.46,{shape:'gardenFoliage',color:['#74835b','#526c45','#879264'][i%3]});
+     const a=i*2.399963,r=.42+(i%4)*.14;
+     block(2,'limestone',x+Math.cos(a)*rx*r,y+.15,z+Math.sin(a)*rz*r,.52+(i%3)*.13,.16+(i%2)*.10,.43,{shape:'gardenFoliage',ry:a,color:['#74835b','#526c45','#879264'][i%3]});
     }
    }
   }
