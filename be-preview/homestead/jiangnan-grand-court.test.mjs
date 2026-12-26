@@ -86,4 +86,9 @@ test('grand court outdoor route reaches the entrance hall, tea deck and moon gat
   }
  }
  for(const [name,x,z] of [['main entrance',15,11],['tea deck',12.5,20],['moon gate south landing',21,21]])assert.ok(seen.has([x*4,z*4].join(',')),'unreachable '+name);
+ // Traverse the real portal threshold in both directions, not merely reach its vicinity.
+ for(const dir of [-1,1])for(let i=0;i<=80;i++){
+  const z=20+dir*(-1+i*.025);
+  assert.ok(walk(21,z),'moon gate contact blocked at '+z+' direction '+dir);
+ }
 });
