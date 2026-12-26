@@ -1,3 +1,4 @@
+import {startHomeRoute} from './residential-route.mjs?v=1';
 import {spontaneousIntent} from './interaction-intent.mjs?v=4';
 import {pairError} from './pair-errors.mjs';
 import {createCompanion} from './companion.mjs?v=2';
@@ -24,7 +25,7 @@ export function createPartyRuntime({world,identity,state,commit,record,notice,pr
   if(!keys().includes(key)||!world.actorSnapshot(key)?.ready){notice('请等待角色加载完成');return false}
   cancelMeeting();companion.end();jobs.delete(key);
   if(name==='坐在一起休息')return request(key,'共同坐在沙发上');
-  if(name==='一起回家'){const nearest=state().buildings.map(b=>world.entry(b.id)).filter(Boolean).sort((a,b)=>d(a,world.actorSnapshot(primary()).at)-d(b,world.actorSnapshot(primary()).at))[0];if(!nearest){notice('岛上还没有可进入的住宅');return false}if(!world.actorGo(primary(),nearest)){notice('暂时无法到达住宅');return false}return companion.set(key,'跟随玩家')}
+  if(name==='一起回家'){const result=startHomeRoute(world,primary());if(result!=='started'){notice(result==='no-home'?'岛上还没有可进入的住宅':result==='not-ready'?'请等待角色加载完成':'暂时无法到达住宅');return false}return companion.set(key,'跟随玩家')}
   return companion.set(key,name);
  }
  function stopJob(key){jobs.delete(key);world.actorStop(key)}
