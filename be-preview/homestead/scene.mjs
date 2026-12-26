@@ -806,6 +806,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     const next=['overview','first','third'].includes(value)?value:'overview';
     const before=viewMode,walking=next!=='overview',wasWalking=before!=='overview';
     if(options.playerControl)walk.bindActor(playerBinding);if(next===before)return;
+    if(walking)estateScene.setView(null,0);
     if(interior&&walking){interior=null;built.cutaway(null,0,'full',orbit.camera.position);orbit.exitInterior();furnishing.cutaway(null)}
     const pose=character.snapshot();
     if(walking){orbit.exitActorFocus();if(!wasWalking&&pose.ready)walk.setMode(next,{...pose.at,yaw:Math.PI-pose.yaw});else walk.setMode(next)}
