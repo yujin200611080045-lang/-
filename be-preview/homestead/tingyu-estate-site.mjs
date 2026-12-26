@@ -90,7 +90,7 @@ export function createPlacedEstate(raw,{items=[]}={}){
   }
   return null;
  }
- return {placement,floors,collision,routeDoor,setDoor(id,open){if(!doorIds.has(id))return false;inner.setDoor(id,open);if(open)placement.doors[id]=true;else delete placement.doors[id];return true;},entry(){const [x,z]=worldPoint(placement,0,estateSite[3]-.55);return {x,z,feet:placement.y+.035,yaw:placement.angle};}};
+ return {placement,floors,collision,routeDoor,setDoor(id,open){if(!doorIds.has(id))return false;inner.setDoor(id,open);if(open)placement.doors[id]=true;else delete placement.doors[id];return true;},entry(){const [x,z]=worldPoint(placement,0,estateSite[3]-.55);return {x,z,feet:placement.y+.035,yaw:placement.angle};},outsideEntry(){if(!testLanding)return null;const [x,z]=worldPoint(placement,0,front+1.5);return {x,z,feet:placement.y+.035,yaw:placement.angle+Math.PI};}};
 }
 
 // Coarse terrain screening before exact construction checks. Keep expensive
