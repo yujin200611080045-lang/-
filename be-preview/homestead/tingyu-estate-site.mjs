@@ -90,3 +90,38 @@ export function createPlacedEstate(raw,{items=[]}={}){
  }
  return {placement,floors,collision,routeDoor,setDoor(id,open){if(!doorIds.has(id))return false;inner.setDoor(id,open);if(open)placement.doors[id]=true;else delete placement.doors[id];return true;},entry(){const [x,z]=worldPoint(placement,0,estateSite[3]-.55);return {x,z,feet:placement.y+.035,yaw:placement.angle};}};
 }
+
+// Coarse terrain screening before exact construction checks. Keep expensive
+// surveys bounded and yield to the mobile render loop between candidates.
+export async function findEstateSite(world,center,buildings=[],{cancel=()=>false,yieldFrame=()=>new Promise(r=>setTimeout(r,0))}={}){
+ const terrain=world.terrain,[a,b,c,d]=estateSite,limit=(terrain.exploreRadius??150)-Math.hypot((c-a)/2,(d-b)/2)-6;
+ const candidates=[],seen=new Set();
+ const consider=(x,z)=>{
+  if(Math.hypot(x,z)>limit)return;
+  const key=Math.round(x)+','+Math.round(z);if(seen.has(key))return;seen.add(key);
+  for(const angle of [0,Math.PI/2]){
+   const offset=worldPoint({x:0,z:0,angle},...estateCenter),pose={x:x-offset[0],z:z-offset[1],angle};
+   let low=Infinity,high=-Infinity,valid=true;
+   for(let i=0;i<=5&&valid;i++)for(let j=0;j<=5;j++){
+    const q=worldPoint(pose,a+(c-a)*i/5,b+(d-b)*j/5),t=terrain.sample(...q);
+    if(t.shore<1||t.y<.18||(terrain.experimental?t.waterLevel!=null:t.wet<.3)){valid=false;break}
+    low=Math.min(low,t.y);high=Math.max(high,t.y);
+   }
+   if(valid&&high-low<=6)candidates.push({pose,x,z,score:Math.hypot(x-center.x,z-center.z)+4*(high-low)});
+  }
+ };
+ consider(center.x,center.z);
+ for(let z=-limit;z<=limit;z+=16){
+  if(cancel())return null;
+  for(let x=-limit;x<=limit;x+=16)consider(x,z);
+  await yieldFrame();
+ }
+ candidates.sort((a,b)=>a.score-b.score);
+ for(const candidate of candidates.slice(0,24)){
+  if(cancel())return null;
+  const report=surveyEstateSite(world,candidate.pose,buildings);
+  if(!report.errors.length)return {...candidate,report};
+  await yieldFrame();
+ }
+ return null;
+}
