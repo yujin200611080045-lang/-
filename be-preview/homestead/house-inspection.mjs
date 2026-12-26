@@ -1,4 +1,4 @@
-import {listBuildingPresets,listPreviewPresets} from './build-presets.mjs?v=23';
+import {listBuildingPresets,listPreviewPresets} from './build-presets.mjs?v=24';
 import {estateType,estateRevision,estateCenter,estateSite} from './tingyu-estate-site.mjs?v=2';
 import {surveyFoundation} from './tingyu-estate-foundation.mjs';
 export function inspectionPresets(){return [...listBuildingPresets().filter(p=>p.id!=='modern-canopy-villa'&&p.id!=='jiangnan-courtyard'),...listPreviewPresets(),{id:estateType,name:'听雨 · 水院（新中式别墅）',fixedEstate:true}]}
