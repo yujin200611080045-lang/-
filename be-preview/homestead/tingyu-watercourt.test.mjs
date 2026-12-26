@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {court,suites,planAudit,contains,stairPoint,stairSurfaceAt,doorSchedule,doorMotion,auditCirculation,circulation} from './tingyu-watercourt-plan.mjs';
 import {createTingyu} from './tingyu-watercourt-model.mjs';
+import {sampleEstateFurniture,auditFurnishedEstate,createEstateWorld,estateDoors} from './tingyu-estate-walk.mjs';
+import {walkingContact} from './walk-contact.mjs?v=5';
 
 test('central pond, north-facing short bridge, balanced footprints',()=>{
  assert.deepEqual(planAudit().issues,[]);
@@ -102,4 +104,26 @@ test('all interior and outdoor destinations are reachable with a 60cm body clear
  assert.ok(a.visited.every(n=>n>8000));
  assert.ok(circulation.stairExit.z2-circulation.stairExit.z1>=1.5);
  for(const d of doorSchedule())assert.ok(doorMotion(d).clear>=.85,d.id);
+});
+
+test('real furniture catalog, production contact and A* allow complete furnished cross-floor journey',()=>{
+ const items=sampleEstateFurniture(),result=auditFurnishedEstate(items);
+ assert.ok(items.length>=91);assert.deepEqual(result.issues,[]);
+ assert.equal(result.checks.length,27);assert.equal(result.routes.length,28);
+ assert.ok(result.stairOK&&result.stairs.up.length>20&&result.stairs.down.length>20);
+ assert.ok(result.fullReplay.ok&&result.fullReplay.opened.length>=3);
+ assert.equal(result.fullReplay.at.feet,court.floorY[1]);
+ for(const s of suites)for(const id of ['shower-unit','washbasin','toilet'])
+  assert.ok(items.some(o=>o.room===s.name+'私卫'&&o.modelId===id),s.name+' '+id);
+});
+test('actual contact rejects closed glazed leaves and occupied furniture footprints',()=>{
+ const items=sampleEstateFurniture(),world=createEstateWorld({items});
+ const door=estateDoors().find(d=>d.group==='facades'&&d.floor===0&&Math.abs(d.z1-12)<.01&&Math.abs(d.z2-12)<.01);
+ assert.ok(door);
+ const x=door.x1+(door.x2-door.x1)*.75,z=door.z1+(door.z2-door.z1)*.75;
+ assert.equal(walkingContact(world,x,z,court.floorY[0],{radius:.18,height:1.2}),null);
+ world.setDoor(door.id,true);
+ assert.ok(walkingContact(world,x,z,court.floorY[0],{radius:.18,height:1.2}));
+ const bed=items.find(o=>o.modelId==='double-bed'),p=bed.placement;
+ assert.equal(walkingContact(world,p.x,p.z,p.y,{radius:.18,height:1.2}),null);
 });
