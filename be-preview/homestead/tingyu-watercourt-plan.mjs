@@ -170,3 +170,84 @@ export function planAudit(){
  }
  return {issues:[...new Set(issues)],rise,run,width:s.outer-s.inner,bridge:b[3]-b[1]};
 }
+
+// Independent plan-space walking audit, using the actual slabs, wall gaps and
+// guardrail segments shared by the rendered geometry. Not the production NPC AI.
+export function auditCirculation({radius=.30,step=.20}={}){
+ const issues=[],routes=[],p=court.pool,t=court.tea,b=court.bridge;
+ const allLower=[...court.floors[0],court.porch,circulation.apron,...circulation.sidePaths,circulation.frontPath,circulation.entryPath,b,t];
+ const teaWalls=[[t[0],t[1],t[2],t[1],'glass',[[b[0]-t[0],b[2]-t[0]]],['public']],
+ [t[0],t[1],t[0],t[3],'glass'],[t[2],t[1],t[2],t[3],'glass'],[t[0],t[3],t[2],t[3],'glass']];
+ const center=r=>[(r[0]+r[2])/2,(r[1]+r[3])/2];
+ function segments(w,publicOnly){
+  const [x,z,X,Z,,opens=[],styles=[]]=w,L=Math.hypot(X-x,Z-z);
+  if(L<1e-6)return [];
+  const out=[],at=a=>[x+(X-x)*a/L,z+(Z-z)*a/L];
+  let last=0;
+  for(const [i,[a,c]] of opens.entries()){
+   if(publicOnly&&styles[i]!=='public')continue;
+   if(a>last)out.push([...at(last),...at(a)]);
+   last=c;
+  }
+  if(last<L)out.push([...at(last),...at(L)]);
+  return out;
+ }
+ function distance(x,z,w){
+  const [a,b,c,d]=w,dx=c-a,dz=d-b;
+  const q=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+  return Math.hypot(x-a-q*dx,z-b-q*dz);
+ }
+ function flood(floor,seed,publicOnly){
+  const slabs=floor?court.floors[1]:allLower;
+  const walls=[...court.partitions[floor],...court.facades[floor],...(floor?[]:teaWalls)].flatMap(w=>segments(w,publicOnly));
+  if(floor)walls.push(...circulation.rails);
+  const minX=court.site[0],minZ=court.site[1],nx=Math.ceil((court.site[2]-minX)/step)+1,nz=Math.ceil((court.site[3]-minZ)/step)+1;
+  const mask=new Uint8Array(nx*nz),seen=new Uint8Array(nx*nz),queue=new Int32Array(nx*nz);
+  const point=(i,j)=>[minX+i*step,minZ+j*step];
+  const inside=(x,z)=>slabs.some(r=>contains(r,x,z));
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+   const [x,z]=point(i,j);
+   if(!inside(x,z))continue;
+   let good=true;
+   for(let k=0;k<8;k++)if(!inside(x+radius*Math.cos(k*Math.PI/4),z+radius*Math.sin(k*Math.PI/4))){good=false;break;}
+   if(good&&!walls.some(w=>distance(x,z,w)<radius+.08))mask[j*nx+i]=1;
+  }
+  function nearest(q,max=.65){
+   let best=-1,dist=max;
+   const i0=Math.round((q[0]-minX)/step),j0=Math.round((q[1]-minZ)/step),n=Math.ceil(max/step);
+   for(let j=Math.max(0,j0-n);j<=Math.min(nz-1,j0+n);j++)for(let i=Math.max(0,i0-n);i<=Math.min(nx-1,i0+n);i++){
+    const k=j*nx+i;if(!mask[k])continue;
+    const [x,z]=point(i,j),d=Math.hypot(x-q[0],z-q[1]);if(d<dist){best=k;dist=d;}
+   }return best;
+  }
+  const start=nearest(seed);let head=0,tail=0;
+  if(start>=0){seen[start]=1;queue[tail++]=start;}
+  while(head<tail){
+   const k=queue[head++],i=k%nx,j=Math.floor(k/nx);
+   for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const x=i+di,z=j+dj;if(x<0||x>=nx||z<0||z>=nz)continue;
+    const v=z*nx+x;if(!mask[v]||seen[v])continue;seen[v]=1;queue[tail++]=v;
+   }
+  }
+  return {reachable(q){const k=nearest(q);return k>=0&&!!seen[k]},count:tail};
+ }
+ const st=court.stair,theta=st.start*Math.PI/180,start=stairPoint(0),end=stairPoint(1);
+ const lowerApproach=[start.x+.55*Math.sin(theta),start.z-.55*Math.cos(theta)];
+ const upperApproach=[end.x+.65,end.z],gate=[0,court.site[3]-.55];
+ const lower=flood(0,gate,false),upper=flood(1,upperApproach,false);
+ const publicLower=flood(0,gate,true),publicUpper=flood(1,upperApproach,true);
+ function check(name,ok){routes.push({name,ok});if(!ok)issues.push(name);}
+ check('正门至弧梯下口',publicLower.reachable(lowerApproach));
+ check('弧梯上口至二楼平台',publicUpper.reachable(center(court.rooms[1].find(r=>r[0]==='观景平台').slice(1))));
+ check('梯口净宽',circulation.stairExit.z2-circulation.stairExit.z1>=st.outer-st.inner+.10);
+ check('梯口无横向护栏',!circulation.rails.some(r=>distance(end.x,end.z,r)<radius+.08));
+ for(const [i,rooms] of court.rooms.entries())for(const [name,...r] of rooms){
+  const priv=suites.some(s=>s.floor===i&&[s.name,s.name+'私卫',s.name+'衣帽间'].includes(name));
+  const q=center(r),graph=i?upper:lower,publicGraph=i?publicUpper:publicLower;
+  check((i+1)+'F '+name,graph.reachable(q));
+  if(!priv&&name!=='公卫')check(name+'无需穿越卧室',publicGraph.reachable(q));
+  if(priv)check(name+'私密分区',!publicGraph.reachable(q));
+ }
+ for(const [name,r] of [['西回廊',circulation.sidePaths[0]],['东回廊',circulation.sidePaths[1]],['主厅露台',court.porch],['短连桥',b],['水中央茶室',t]])check(name,publicLower.reachable(center(r)));
+ return {issues,routes,visited:[lower.count,upper.count]};
+}
