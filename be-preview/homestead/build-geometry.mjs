@@ -402,14 +402,14 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const mat=wall.type==='door'||wall.type==='window'?level.wall:modernVilla&&style==='slatted'?'limestone':wall.material||level.wall;
    if(modernMoonPortal(level,edge,wall)){
     // Flat-bottom circular portal, with the same profile used by walking collision.
-    const grandMoon=grandMoonPortal(level,edge,wall),archTop=grandMoon?2.18:1.84,step=archTop/40;
-    for(let i=0;i<40;i++){
+    const grandMoon=grandMoonPortal(level,edge,wall),archTop=grandMoon?2.18:1.84,bands=grandMoon?64:40,step=archTop/bands;
+    for(let i=0;i<bands;i++){
      const lo=i*step,hi=(i+1)*step;
      const low=grandMoon?.32:.46,half=Math.min(moonPortalHalfWidth(Math.max(low,lo),grandMoon),moonPortalHalfWidth(Math.max(low,hi),grandMoon));
      const fill=Math.max(.01,wallLength/2-half);
      for(const sign of [-1,1]){
-      across(2,'limestone',edge,y+(lo+hi)/2,fill+.008,step+.004,width,sign*(half+fill/2),'#e9e5dc');
-      if(half>.02)across(3,'limestone',edge,y+(lo+hi)/2,.055,step+.004,width+.055,sign*(half+.027),'#555b59');
+      across(2,'limestone',edge,y+(lo+hi)/2,grandMoon?fill:fill+.008,grandMoon?step:step+.004,width,sign*(half+fill/2),'#e9e5dc');
+      if(half>.02)across(3,'limestone',edge,y+(lo+hi)/2,grandMoon?.042:.055,grandMoon?step:step+.004,width+.055,sign*(half+(grandMoon?.021:.027)),grandMoon?'#454b48':'#555b59');
      }
     }
     across(2,'limestone',edge,y+archTop+.10,wallLength+.016,.20,width,0,'#e9e5dc');
@@ -464,7 +464,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const remainder=(wallLength-span)/2;
     for(const side of [-1,1]){
      across(2,mat,edge,y+wallHeight/2,remainder,wallHeight,width,side*(span/2+remainder/2));
-     if(modernVilla||grandCourt&&style==='panoramic')across(3,'metal',edge,y+(openingHigh+openingLow)/2,.04,openingHigh-openingLow+.025,.146,side*(span/2-.020),'#514943');
+     if(modernVilla||grandCourt&&style==='panoramic')across(3,'metal',edge,y+(openingHigh+openingLow)/2,grandCourt?.024:.04,openingHigh-openingLow,.146,side*(span/2-(grandCourt?.012:.020)),'#514943');
      else across(3,'pine',edge,y+(openingHigh+openingLow)/2,style==='trim'?.11:.077,openingHigh-openingLow+.04,.182,side*(span/2-.038),trim);
     }
     if(openingLow>0)across(2,mat,edge,y+openingLow/2,span,openingLow,width);
@@ -495,8 +495,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(!door){
      if(grandCourt&&index===1&&style==='panoramic'){
       // Thin glazing dividers are decorative and do not change the opening.
-      across(3,'walnut',edge,y+(openingLow+openingHigh)/2,.065,openingHigh-openingLow,.15,0,'#51443a');
-      across(3,'walnut',edge,y+openingHigh-.36,span,.055,.15,0,'#51443a');
+      across(3,'walnut',edge,y+(openingLow+openingHigh)/2,.035,openingHigh-openingLow,.15,0,'#51443a');
+      across(3,'walnut',edge,y+openingHigh-.36,span,.032,.15,0,'#51443a');
      }
      if(style!=='panoramic')across(3,'pine',edge,y+openingLow+.035,span+.15,.073,.226,0,cutWood);
      if(style==='lattice'){
