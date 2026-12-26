@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {court,planAudit,contains,stairPoint,stairSurfaceAt} from './tingyu-watercourt-plan.mjs';
+import {court,suites,planAudit,contains,stairPoint,stairSurfaceAt} from './tingyu-watercourt-plan.mjs';
 import {createTingyu} from './tingyu-watercourt-model.mjs';
 
 test('central pond, north-facing short bridge, balanced footprints',()=>{
@@ -41,4 +41,24 @@ test('real Three.js model has finite geometry, independent cutaway, bounded reso
  m.setView('first');assert.equal(m.layers.roof.visible,false);assert.equal(m.layers.upper.visible,false);
  m.setView('second');assert.equal(m.layers.upper.visible,true);assert.equal(m.layers.roof.visible,false);
  m.setView('all');assert.equal(m.layers.roof.visible,true);m.dispose();
+});
+
+test('all five bedrooms have independent rectangular furnishing cores and two private service rooms',()=>{
+ assert.equal(suites.length,5);
+ assert.equal(court.rooms.flat().filter(r=>r[0].endsWith('衣帽间')).length,5);
+ const area=r=>(r[2]-r[0])*(r[3]-r[1]);
+ const overlap=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
+ for(const s of suites){
+  assert.ok(area(s.bed)>=20.99,s.name);
+  assert.ok(area(s.bath)>=6&&area(s.closet)>=6,s.name);
+  assert.equal(overlap(s.bed,s.bath)+overlap(s.bed,s.closet)+overlap(s.bath,s.closet),0);
+  // A 2m x 2.2m bed, 0.75m circulation on each side and 1m at the
+  // foot fit within the bedroom, without requiring any service-room area.
+  const [x,z,X,Z]=s.bed;
+  const clear=[x+(X-x-3.5)/2,z+.4,x+(X-x+3.5)/2,z+3.6];
+  assert.ok(contains(s.bed,clear[0],clear[1])&&contains(s.bed,clear[2],clear[3]));
+  assert.ok(!overlap(clear,s.bath)&&!overlap(clear,s.closet));
+ }
+ for(const rooms of court.rooms)for(let i=0;i<rooms.length;i++)for(let j=i+1;j<rooms.length;j++)
+  assert.ok(overlap(rooms[i].slice(1),rooms[j].slice(1))<1e-8,rooms[i][0]+' overlaps '+rooms[j][0]);
 });
