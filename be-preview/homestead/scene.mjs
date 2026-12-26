@@ -135,7 +135,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   let excavation=excavationCells(terrainStructures(state.buildings)),grading=gradingSites(terrainStructures(state.buildings));
   world.gradedElevation=(x,z,natural)=>gradeElevation(grading,x,z,natural,world.terrain);
   const excavationSignature=cells=>JSON.stringify(cells.map(c=>[c.buildingId,c.pose.x,c.pose.z,c.pose.y,poseAngle(c.pose),c.key,c.x0,c.x1,c.z0,c.z1,c.bottom]));
-  const gradingSignature=houses=>JSON.stringify(gradingSites(houses).filter(g=>g.flush).map(g=>[g.pose.id,g.pose.x,g.pose.y,g.pose.z,poseAngle(g.pose),g.cells]));
+  const gradingSignature=houses=>JSON.stringify(gradingSites(houses).filter(g=>g.flush).map(g=>[g.pose.id,g.pose.x,g.pose.y,g.pose.z,poseAngle(g.pose),g.apron,g.cells]));
   let cutSignature=excavationSignature(excavation)+gradingSignature(terrainStructures(state.buildings));
   world.excavationAt=(x,z)=>excavation.length?excavationAt(excavation,x,z):null;
   let cutGeometry=cutTerrainGeometry(THREE,mesh,terrainStructures(state.buildings),world.terrain);
