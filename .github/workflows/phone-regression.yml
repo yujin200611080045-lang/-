@@ -85,3 +85,30 @@ jobs:
           node-version: '22'
       - name: Run unchanged base regression suite
         run: node --test be-preview/*.test.mjs
+
+  tingyu-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render independent watercourt preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tingyu-render
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/tingyu-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          url=http://127.0.0.1:8765/be-preview/homestead/tingyu-watercourt-preview.html
+          for i in {1..20}; do curl -fsS "$url" >/dev/null && break; sleep 1; done
+          chrome="$(command -v google-chrome || command -v chromium)"
+          flags=(--headless --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --hide-scrollbars --window-size=1280,900 --virtual-time-budget=5000)
+          "$chrome" "${flags[@]}" --dump-dom "$url" >/tmp/tingyu-render/dom.html
+          grep -E '<div id="stats">三角面 [1-9][0-9,]* · 绘制 [1-9]' /tmp/tingyu-render/dom.html
+          "$chrome" "${flags[@]}" --screenshot=/tmp/tingyu-render/overview.png "$url"
+          test -s /tmp/tingyu-render/overview.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tingyu-render
+          path: /tmp/tingyu-render/
+          retention-days: 7
