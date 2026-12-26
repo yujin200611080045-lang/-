@@ -10,7 +10,7 @@ const cellSize=15;
 export function createWorld(state,options={}){
  const {seed}=state;
  // Opt-in diagnostic world only: never reinterpret a saved V137 map.
- if(options.scaledCandidate&&(Object.keys(state.objects??{}).length||state.terrainEdits?.length||state.buildings?.length||state.outdoor?.objects?.length||state.outdoor?.animals?.length||state.furniture?.items?.some(row=>row.placement)))throw new Error('Expanded candidate requires an isolated empty island');
+ if(options.scaledCandidate&&(Object.keys(state.objects??{}).length||state.terrainEdits?.length||state.buildings?.length||state.estates?.length||state.outdoor?.objects?.length||state.outdoor?.animals?.length||state.furniture?.items?.some(row=>row.placement)))throw new Error('Expanded candidate requires an isolated empty island');
  const terrain=state.map===expandedMap?createScaledTerrainCandidate(seed,undefined,expandedGridTier):options.scaledCandidate?createScaledTerrainCandidate(seed,options.scale,options.gridTier):options.experimental||state.map==='original-v137'?createOriginalTerrain(seed,state.terrainEdits??[]):createTerrain(seed);
  const ecologyBudget=islandEcologyPolicy(terrain.horizontal??1);
  const experimental=terrain.experimental===true,mapExtent=terrain.extent??extent;
