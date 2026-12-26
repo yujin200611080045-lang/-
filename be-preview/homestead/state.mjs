@@ -1,3 +1,4 @@
+import {readEstates} from './tingyu-estate-lifecycle.mjs';
 import {readHousehold} from './household.mjs?v=8';
 import {readTerrainEdits} from './terrain-edit.mjs?v=3';
 import {normalizeLook} from '../avatar-look.mjs';
@@ -18,7 +19,7 @@ export const qualityProfiles={
 };
 export function readIsland(home,defaultQuality='medium'){
  const save=home?.island;
- if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,powerSaving:defaultQuality==='low',ambience:readAmbience(),objects:{},inventory:{},tools:readTools(),walk:readWalkSettings(),haptics:true,blueprints:[],buildings:[],outdoor:readOutdoor(),furniture:readFurniture()};
+ if(save?.version!==1)return {version:1,seed:defaultSeed,quality:defaultQuality,powerSaving:defaultQuality==='low',ambience:readAmbience(),objects:{},inventory:{},tools:readTools(),walk:readWalkSettings(),haptics:true,blueprints:[],buildings:[],estates:[],outdoor:readOutdoor(),furniture:readFurniture()};
  const {characterExperiment,...preserved}=save;
  return {
   ...preserved,
@@ -27,6 +28,7 @@ export function readIsland(home,defaultQuality='medium'){
   characterLook:normalizeLook(save.characterLook),
   ambience:readAmbience(save.ambience),
   ...readBuildingData(save),
+  estates:readEstates(save.estates),
   outdoor:readOutdoor(save.outdoor),
   furniture:readFurniture(save.furniture),
   seed:Number.isSafeInteger(save.seed)&&save.seed>0?save.seed:defaultSeed,
@@ -45,5 +47,5 @@ export function readIsland(home,defaultQuality='medium'){
 // Clear placed content only: terrain, harvested vegetation, inventory, and blueprints survive.
 export function clearPlacedIsland(state){
  const outdoor=state.outdoor??readOutdoor();
- return {...state,buildings:[],outdoor:{...outdoor,objects:[],animals:[],regions:{},troughs:{},farm:{...outdoor.farm,plants:{}}},furniture:{...state.furniture,items:(state.furniture?.items??[]).map(row=>({...row,placement:null,interaction:{...row.interaction,on:false}}))}};
+ return {...state,buildings:[],estates:[],outdoor:{...outdoor,objects:[],animals:[],regions:{},troughs:{},farm:{...outdoor.farm,plants:{}}},furniture:{...state.furniture,items:(state.furniture?.items??[]).map(row=>({...row,placement:null,interaction:{...row.interaction,on:false}}))}};
 }
