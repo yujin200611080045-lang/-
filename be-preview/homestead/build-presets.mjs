@@ -167,6 +167,9 @@ function makeLevel(spec,index,id,opened){
    if(w.frame==='panoramic')Object.assign(w,{material:'limestone',width:1.88,openingHeight:level.height-.16});
    else if(w.type==='door'&&w.material!=='limestone')Object.assign(w,{material:'walnut',mode:'slide',width:w.width??1.55,openingHeight:w.openingHeight??2.65});
   }
+  // The closet and ensuite doors occupy adjacent bays. Park the closet leaf
+  // toward the left bay rather than across the bathroom entrance.
+  if(index===1&&level.walls['h:3,2']?.type==='door')level.walls['h:3,2'].hinge='right';
  }
  if(id==='jiangnan-courtyard'){
   if(index===0){
