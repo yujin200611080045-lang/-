@@ -191,7 +191,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    if(!pose){clearEstateGhost();return;}
    const request=++estateGhostRequest;
    if(!estateGhost){
-    estateModule??=import('./tingyu-watercourt-model.mjs?v=9');
+    estateModule??=import('./tingyu-watercourt-model.mjs?v=10');
     let module;try{module=await estateModule;}catch(error){estateModule=null;throw error;}
     if(disposed||request!==estateGhostRequest)return;
     estateGhost=module.createTingyu();scene.add(estateGhost.root);
@@ -670,7 +670,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     if(!hit)return null;
     if(hit.surface)raycaster.far=Math.min(raycaster.far,hit.surface.distance+.06);
     if(camera===walk)raycaster.far=Math.min(raycaster.far,4.4+walk.arm());
-    const hit=pickStructure(raycaster);return hit?.building?hit:null;
+    return pickStructure(raycaster);
    },
    pickFurniture(x,y,options={}){
     if(!terrainRay(x,y))return null;
@@ -731,6 +731,16 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    },
    entry(id){return built.entry(id)??estateScene.entry(id)},
    walkTo(target){if(options.playerControl&&character.snapshot().ready){const p=safeActorPose(world,[{...target,yaw:character.snapshot().yaw},spawnPoint],character.dimensions(),(x,z,feet)=>blocked(primaryKey,x,z,feet));if(p)character.place(p,true)}walk.reset(target);walk.update(1);dirty=true},
+   estateInteraction(id,key){
+    const actors=allActors().map(([,a])=>{const p=a.snapshot();return p.ready&&p.at?{...p.at,...a.dimensions()}:null;}).filter(Boolean);
+    if(camera===walk)actors.push({...walk.placement(),height:1.65,radius:.18});
+    return estateScene.canToggle(id,key,actors);
+   },
+   observeEstate(id,floor){
+    const record=estates.find(e=>e.id===id);if(!record)return;
+    estateScene.setView(id,floor);dirty=true;
+   },
+   restoreEstateView(){estateScene.setView(null,0);dirty=true;},
    interaction(building,key){
     const opening=built.opening(building.id,key);
     if(!opening)return null;
