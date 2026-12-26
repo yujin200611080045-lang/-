@@ -11,8 +11,8 @@ test('central pond, north-facing short bridge, balanced footprints',()=>{
  const [west,main,east]=court.floors[0];
  assert.deepEqual(west,[-east[2],east[1],-east[0],east[3]]);
  assert.equal(main[0],-main[2]);
- assert.equal(east[2]-west[0],30);
- assert.deepEqual(court.pool,[-5,14,5,22]);
+ assert.equal(east[2]-west[0],36);
+ assert.deepEqual(court.pool,[-6.5,18,6.5,28]);
  assert.equal(court.rooms.flat().filter(r=>r[0].includes('卫')).length,6);
  assert.equal(court.rooms.flat().filter(r=>r[0]==='公卫').length,1);
 });
@@ -25,8 +25,8 @@ test('stair 24 physical treads and clear landing; both atria preserved',()=>{
   const q=stairPoint((i+.5)/s.steps);
   assert.ok(Math.abs(stairSurfaceAt(q.x,q.z)-(court.floorY[0]+(i+1)*planAudit().rise))<1e-8);
  }
- assert.ok(!court.floors[1].some(r=>contains(r,0,8.5)));
- assert.ok(!court.floors[1].some(r=>contains(r,8,11)));
+ assert.ok(!court.floors[1].some(r=>contains(r,0,10.5)));
+ assert.ok(!court.floors[1].some(r=>contains(r,10,13)));
 });
 
 test('real Three.js model has finite geometry, independent cutaway, bounded resources',()=>{
@@ -51,8 +51,8 @@ test('all five bedrooms have independent rectangular furnishing cores and two pr
  const area=r=>(r[2]-r[0])*(r[3]-r[1]);
  const overlap=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
  for(const s of suites){
-  assert.ok(area(s.bed)>=37,s.name);
-  if(s.name==='主卧')assert.ok(area(s.bed)>=40,s.name);
+  assert.ok(area(s.bed)>=50,s.name);
+  if(s.name==='主卧')assert.ok(area(s.bed)>=60,s.name);
   assert.ok(s.bed[2]-s.bed[0]>=6.1&&s.bed[3]-s.bed[1]>=5.4,s.name);
   assert.ok(area(s.bath)>=8&&area(s.closet)>=8,s.name);
   assert.equal(overlap(s.bed,s.bath)+overlap(s.bed,s.closet)+overlap(s.bath,s.closet),0);
@@ -65,4 +65,16 @@ test('all five bedrooms have independent rectangular furnishing cores and two pr
  }
  for(const rooms of court.rooms)for(let i=0;i<rooms.length;i++)for(let j=i+1;j<rooms.length;j++)
   assert.ok(overlap(rooms[i].slice(1),rooms[j].slice(1))<1e-8,rooms[i][0]+' overlaps '+rooms[j][0]);
+});
+
+test('estate expansion preserves each previous room, larger public spaces and short tea access',()=>{
+ const area=r=>(r[2]-r[0])*(r[3]-r[1]);
+ const previous=[{'西客卧':47.6,'西客卧私卫':11.2,'西客卧衣帽间':11.2,'东客卧':37.4,'东客卧私卫':8.8,'东客卧衣帽间':8.8,'阅读厅':80,'开放厨房':27.5,'餐厅':27.5,'挑高客厅':55,'公卫':7.5,'休闲厅':66.5,'休闲厅东部':21},{'西卧':37.2,'西卧私卫':8.4,'西卧衣帽间':8.4,'主卧':40.3,'主卧私卫':9.1,'主卧衣帽间':9.1,'东卧':37.2,'东卧私卫':8.4,'东卧衣帽间':8.4,'家庭厅':60,'观景平台':56}];
+ for(const [i,rooms] of previous.entries())for(const [name,old] of Object.entries(rooms)){
+  const row=court.rooms[i].find(r=>r[0]===name);
+  assert.ok(row&&area(row.slice(1))>=old-1e-7,name+' lost area');
+ }
+ assert.ok(area(court.pool)>=130&&area(court.tea)>=35&&area(court.porch)>=78);
+ assert.equal(court.bridge[3]-court.bridge[1],2.25);
+ assert.ok(court.site[2]-court.site[0]>=38&&court.site[3]-court.site[1]>=35);
 });

@@ -3,23 +3,23 @@
 // Five rectangular bedroom cores and compact private service strips.
 // Each suite has a bedroom, a bathroom and an independent walk-in closet.
 // Adjacent rooms share walls, never floor area.
-export const suites=[
+const baseSuites=[
  {name:'西客卧',floor:0,bed:[-11.8,-1,-5,6],bath:[-15,-1,-11.8,2.5],closet:[-15,2.5,-11.8,6],entry:[-8.2,6,-6.7,6]},
  {name:'东客卧',floor:0,bed:[5,-1,11.8,4.5],bath:[11.8,-1,15,1.75],closet:[11.8,1.75,15,4.5],entry:[6,4.5,7.5,4.5]},
  {name:'西卧',floor:1,bed:[-11.2,-1,-5,5],bath:[-14,-1,-11.2,2],closet:[-14,2,-11.2,5],entry:[-7.5,5,-6,5]},
- {name:'主卧',floor:1,bed:[-11.2,7,-5,13.5],bath:[-14,7,-11.2,10.25],closet:[-14,10.25,-11.2,13.5],entry:[-8.2,7,-6.7,7]},
+ {name:'主卧',floor:1,bed:[-11.55,7,-5,13.5],bath:[-14,7,-11.55,10.25],closet:[-14,10.25,-11.55,13.5],entry:[-8.2,7,-6.7,7]},
  {name:'东卧',floor:1,bed:[5,-1,11.2,5],bath:[11.2,-1,14,2],closet:[11.2,2,14,5],entry:[6,5,7.5,5]}
 ];
-function suiteRooms(floor){return suites.filter(s=>s.floor===floor).flatMap(s=>[[s.name,...s.bed],[s.name+'私卫',...s.bath],[s.name+'衣帽间',...s.closet]])}
+function suiteRooms(floor){return baseSuites.filter(s=>s.floor===floor).flatMap(s=>[[s.name,...s.bed],[s.name+'私卫',...s.bath],[s.name+'衣帽间',...s.closet]])}
 function suiteWalls(floor){
- return suites.filter(s=>s.floor===floor).flatMap(s=>{
+ return baseSuites.filter(s=>s.floor===floor).flatMap(s=>{
   const [a,b,c,d]=s.bed, [e,f,g,h]=s.bath, [i,j,k,l]=s.closet;
   const x=c===e?c:a,split=h;
   const opening=(lo,hi)=>{const mid=(lo+hi)/2;return [mid-.52-b,mid+.52-b]};
   return [[x,b,x,d,'solid',[opening(f,h),opening(j,l)]],[e,split,g,split,'solid']];
  });
 }
-export const court = Object.freeze({
+const baseCourt = {
  id:'tingyu-watercourt-v2', floorY:[.32,4.52], heights:[4.2,3.6],
  site:[-16,-2,16,25], pool:[-5,14,5,22], tea:[-2.5,16.25,2.5,19.75],
  bridge:[-.9,14,.9,16.25], porch:[-5,10,5,14],
@@ -48,15 +48,41 @@ export const court = Object.freeze({
  ...suiteWalls(1),
  [-5,-1,-5,5,'solid'],[5,-1,5,5,'solid'],
  [-14,5,-5,5,'solid',[[6.5,8]]],[5,5,14,5,'solid',[[1,2.5]]],
- [-14,7,-5,7,'solid',[[5.8,7.3]]],[-5,7,-5,13.5,'solid']
+ [-14,7,-5,7,'solid',[[5.8,7.3]]],[-5,7,-5,10,'solid']
  ]
  ],
  // North-facing private rooms have window bands; courtyard facades are glass.
  facades:[
  [[-15,-1,-11.8,-1,'solid'],[-11.8,-1,11.8,-1,'band'],[11.8,-1,15,-1,'solid'],[-15,-1,-15,6,'solid'],[-15,6,-15,14,'glass'],[-15,14,-5,14,'glass',[[7.5,9.2]]],[-5,10,-5,14,'glass',[[.8,2.6]]],[-5,10,5,10,'glass',[[4,6]]],[5,10,5,14,'glass',[[.8,2.6]]],[5,14,15,14,'glass',[[.8,2.5]]],[15,-1,15,7,'solid'],[15,7,15,14,'glass']],
- [[-14,-1,-11.2,-1,'solid'],[-11.2,-1,11.2,-1,'band'],[11.2,-1,14,-1,'solid'],[-14,-1,-14,13.5,'solid'],[-14,13.5,-11.2,13.5,'solid'],[-11.2,13.5,-5,13.5,'glass'],[-5,10,-5,13.5,'glass'],[-5,10,5,10,'glass'],[5,10,5,13.5,'glass'],[5,13.5,14,13.5,'glass'],[14,-1,14,5,'solid'],[14,5,14,13.5,'glass']]
+ [[-14,-1,-11.2,-1,'solid'],[-11.2,-1,11.2,-1,'band'],[11.2,-1,14,-1,'solid'],[-14,-1,-14,13.5,'solid'],[-14,13.5,-11.2,13.5,'solid'],[-11.2,13.5,-5,13.5,'glass'],[-5,10,-5,13.5,'solid'],[-5,10,5,10,'glass'],[5,10,5,13.5,'glass'],[5,13.5,14,13.5,'glass'],[14,-1,14,5,'solid'],[14,5,14,13.5,'glass']]
  ],
  stair:{cx:8.2,cz:10.4,inner:1.45,outer:2.85,start:65,end:270,steps:24,landing:[8.2,7,10.3,9]}
+};
+// Expand the entire estate in plan, preserving the character-scale stair,
+// ceiling heights and short bridge. Monotone mappings never compress any
+// horizontal public room. The rear, wings, courtyard and approach grow together.
+export const estateX=x=>Math.sign(x)*(Math.abs(x)<=5?Math.abs(x)*1.3:6.5+(Math.abs(x)-5)*1.15);
+const zKnots=[[-2,-3],[-1,-2],[4.5,5.5],[5,6],[6,7.5],[7,9],[12,14],[14,18],[22,28],[25,32]];
+export function estateZ(z){
+ let i=0;while(i<zKnots.length-2&&z>zKnots[i+1][0])i++;
+ const [a,b]=zKnots[i],[c,d]=zKnots[i+1];return b+(z-a)*(d-b)/(c-a);
+}
+const rect=r=>[estateX(r[0]),estateZ(r[1]),estateX(r[2]),estateZ(r[3])];
+const transformedWall=w=>{
+ const [x1,z1,x2,z2,type,open]=w;
+ const ax=estateX(x1),az=estateZ(z1),bx=estateX(x2),bz=estateZ(z2),L=Math.hypot(x2-x1,z2-z1);
+ const along=t=>Math.hypot(estateX(x1+(x2-x1)*t/L)-ax,estateZ(z1+(z2-z1)*t/L)-az);
+ return [ax,az,bx,bz,type,...(open?[open.map(([a,b])=>[along(a),along(b)])]:[])];
+};
+export const suites=baseSuites.map(s=>({...s,bed:rect(s.bed),bath:rect(s.bath),closet:rect(s.closet),entry:rect(s.entry)}));
+const pool=[-6.5,18,6.5,28],tea=[-3.25,20.25,3.25,25.75];
+export const court=Object.freeze({
+ ...baseCourt,site:[-19.15,-3,19.15,32],pool,tea,bridge:[-1.15,18,1.15,20.25],
+ porch:rect(baseCourt.porch),floors:baseCourt.floors.map(f=>f.map(rect)),
+ rooms:baseCourt.rooms.map(f=>f.map(([name,...r])=>[name,...rect(r)])),
+ partitions:baseCourt.partitions.map(f=>f.map(transformedWall)),
+ facades:baseCourt.facades.map(f=>f.map(transformedWall)),
+ stair:{...baseCourt.stair,cx:estateX(baseCourt.stair.cx),cz:estateZ(baseCourt.stair.cz),landing:rect(baseCourt.stair.landing)}
 });
 export const contains=(r,x,z,epsilon=0)=>x>=r[0]-epsilon&&x<=r[2]+epsilon&&z>=r[1]-epsilon&&z<=r[3]+epsilon;
 export function stairPoint(t,r=(court.stair.inner+court.stair.outer)/2){
@@ -92,7 +118,7 @@ export function planAudit(){
  const overlap=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
  for(const s of suites){
   const {bed,bath,closet,entry,floor}=s;
-  if(bed[2]-bed[0]<6.1||bed[3]-bed[1]<5.4||area(bed)<37||s.name==='主卧'&&area(bed)<40||area(bath)<8||area(closet)<8)issues.push(s.name+' insufficient space');
+  if(bed[2]-bed[0]<6.1||bed[3]-bed[1]<5.4||area(bed)<50||s.name==='主卧'&&area(bed)<60||area(bath)<8||area(closet)<8)issues.push(s.name+' insufficient space');
   if(overlap(bed,bath)||overlap(bed,closet)||overlap(bath,closet))issues.push(s.name+' overlapping rooms');
   for(const r of [bed,bath,closet]){
    if(!court.floors[floor].some(f=>contains(f,r[0],r[1])&&contains(f,r[2],r[3])))issues.push(s.name+' outside slab');
@@ -105,5 +131,13 @@ export function planAudit(){
   if(!boundary)issues.push(s.name+' private doors');
   else for(const [a,b] of boundary[5]){const z=boundary[1]+(a+b)/2;if(![bath,closet].some(r=>z>r[1]&&z<r[3]))issues.push(s.name+' invalid service door')}
  }
+ // Regression contract: every named public space and each individual private
+ // room stays at least as large as in the last design; no area borrowing.
+ const previousMain={主卧:40.3,主卧私卫:9.1,主卧衣帽间:9.1};
+ for(let i=0;i<2;i++)for(const [name,...r] of baseCourt.rooms[i]){
+  const old=previousMain[name]??area(r),next=court.rooms[i].find(row=>row[0]===name);
+  if(!next||area(next.slice(1))+1e-7<old)issues.push(name+' lost area');
+ }
+ if(area(court.pool)<130||area(court.tea)<35||area(court.porch)<40)issues.push('outdoor proportions');
  return {issues:[...new Set(issues)],rise,run,width:s.outer-s.inner,bridge:b[3]-b[1]};
 }

@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {court,stairPoint,planAudit} from './tingyu-watercourt-plan.mjs?v=3';
+import {court,stairPoint,planAudit,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=4';
 
 // The prototype owns its entire scene graph, with no game state or save writes.
 // All straight building elements are instanced by material and cutaway layer.
@@ -117,7 +117,7 @@ export function createTingyu(){
  slab('ground','base',p,-.42,.2);slab('ground','water',p,-.12,.025);
  for(const [x1,z1,x2,z2] of [[p[0],p[1],p[2],p[1]],[p[0],p[3],p[2],p[3]],[p[0],p[1],p[0],p[3]],[p[2],p[1],p[2],p[3]]])bar('ground','deck',x1,z1,x2,z2,-.07,.24,.24);
  // No reflection render target, no particle mist, no animated light.
- const ripple=[];for(let i=0;i<55;i++){let x=-4.7+((i*79)%89)/89*9.4,z=14.3+((i*47)%83)/83*7.4;if(x>-2.7&&x<2.7&&z>16&&z<20)continue;ripple.push(x,-.105,z,x+.14+(i%5)*.08,-.105,z+.025);}
+ const ripple=[];for(let i=0;i<55;i++){let x=p[0]+.3+((i*79)%89)/89*(p[2]-p[0]-.6),z=p[1]+.3+((i*47)%83)/83*(p[3]-p[1]-.6);if(x>court.tea[0]-.2&&x<court.tea[2]+.2&&z>court.tea[1]-.2&&z<court.tea[3]+.2)continue;ripple.push(x,-.105,z,x+.14+(i%5)*.08,-.105,z+.025);}
  const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(ripple,3));layers.ground.add(new THREE.LineSegments(rg,new THREE.LineBasicMaterial({color:0x99b6ad,transparent:true,opacity:.35})));
  for(let i=0;i<2;i++){
   const layer=i?'upper':'lower',y=court.floorY[i],h=court.heights[i];
@@ -133,8 +133,9 @@ export function createTingyu(){
   const length=Math.hypot(x2-x1,z2-z1),n=Math.ceil(length/1.6);
   for(let i=0;i<=n;i++)box('upper','metal',x1+(x2-x1)*i/n,y+.54,z1+(z2-z1)*i/n,.045,1.08,.045);
  }
- rail(-5,7,5,7);rail(5,7,8.2,7);rail(10.3,7,14,7);
- rail(10.3,7,10.3,9);rail(8.2,9,10.3,9);rail(8.2,7,8.2,7.55);
+ const mappedRail=(x1,z1,x2,z2)=>rail(X(x1),Z(z1),X(x2),Z(z2));
+ mappedRail(-5,7,5,7);mappedRail(5,7,8.2,7);mappedRail(10.3,7,14,7);
+ mappedRail(10.3,7,10.3,9);mappedRail(8.2,9,10.3,9);mappedRail(8.2,7,8.2,7.55);
  // The open curved stair is a true set of wedge-shaped meshes.
  const st=court.stair,sv=[],si=[],segments=5;
  for(let i=0;i<st.steps;i++){
@@ -161,43 +162,54 @@ export function createTingyu(){
  // Roof silhouette: dominant high central ridge, lower matching side roofs.
  // Central roof is vertically separated from the wing eaves; narrow
  // overlaps are weather laps, not colliding ridge volumes.
- hipRoof(0,4.5,11.15,12.4,8.56,1.65,.62);
- for(const z of [-1,10])bar('upper','darkWood',-5,z,5,z,8.29,.34,.22);
- for(const x of [-5,5])bar('upper','darkWood',x,-1,x,10,8.29,.34,.22);
+ const mainHalf=X(5),wingOuter=X(14),groundOuter=X(15),back=Z(-1),mainFront=Z(10),upperFront=Z(13.5),wingFront=Z(14);
+ hipRoof(0,(back+mainFront)/2,2*mainHalf+1.15,mainFront-back+1.4,8.56,1.75,.62);
+ for(const z of [back,mainFront])bar('upper','darkWood',-mainHalf,z,mainHalf,z,8.29,.34,.22);
+ for(const x of [-mainHalf,mainHalf])bar('upper','darkWood',x,back,x,mainFront,8.29,.34,.22);
  for(const sign of [-1,1]){
-  hipRoof(sign*9.75,6.25,9.35,15.7,8.16,1.0,.36);
-  shed(sign<0?-15.55:5,13.5,sign<0?-5:15.55,14.85,4.94,4.45);
-  shed(sign<0?-15.55:14,-1,sign<0?-14:15.55,13.5,4.94,4.45,'x',sign<0);
+  hipRoof(sign*(mainHalf+wingOuter)/2,(back+upperFront)/2,wingOuter-mainHalf+1.05,upperFront-back+1.2,8.16,1.1,.36);
+  shed(sign<0?-groundOuter-.55:mainHalf,upperFront,sign<0?-mainHalf:groundOuter+.55,wingFront+.85,4.94,4.45);
+  shed(sign<0?-groundOuter-.55:wingOuter,back,sign<0?-wingOuter:groundOuter+.55,upperFront,4.94,4.45,'x',sign<0);
  }
- shed(-5.15,10,5.15,12,4.85,4.43);
- // Strong but slender timber corner posts and recessed screen panels.
- for(const x of [-4.94,4.94]){
-  box('lower','darkWood',x,2.41,10,.22,4.18,.22);
-  box('upper','darkWood',x,6.32,10,.22,3.6,.22);
-  for(let i=0;i<6;i++){const xx=x-Math.sign(x)*(.12+i*.105);box('lower','darkWood',xx,2.41,10.09,.041,4.18,.075);box('upper','darkWood',xx,6.32,10.09,.041,3.6,.075)}
- }
+ shed(-mainHalf-.15,mainFront,mainHalf+.15,Z(12),4.85,4.43);
+ // Main hall retains its axial timber frame and tall glazing.
  for(const sign of [-1,1]){
-  for(const x of [sign*5.05,sign*14.95])box('lower','darkWood',x,2.42,14,.19,4.2,.19);
-  for(const x of [sign*5.05,sign*13.95])box('upper','darkWood',x,6.32,13.5,.18,3.6,.18);
-  bar('upper','darkWood',sign*5,13.5,sign*14,13.5,4.66,.22,.18);
+  const x=sign*(mainHalf-.06);
+  box('lower','darkWood',x,2.41,mainFront,.22,4.18,.22);
+  box('upper','darkWood',x,6.32,mainFront,.22,3.6,.22);
+  for(let i=0;i<6;i++){const xx=x-sign*(.12+i*.105);box('lower','darkWood',xx,2.41,mainFront+.09,.041,4.18,.075);box('upper','darkWood',xx,6.32,mainFront+.09,.041,3.6,.075)}
+  for(const xx of [sign*(mainHalf+.05),sign*(groundOuter-.05)])box('lower','darkWood',xx,2.42,wingFront,.19,4.2,.19);
+  for(const xx of [sign*(mainHalf+.05),sign*(wingOuter-.05)])box('upper','darkWood',xx,6.32,upperFront,.18,3.6,.18);
+  bar('upper','darkWood',sign*mainHalf,upperFront,sign*wingOuter,upperFront,4.66,.22,.18);
  }
  slab('ground','deck',court.porch,.32,.32);
- for(const x of [-4.9,4.9])box('lower','darkWood',x,2.35,11.65,.15,4.06,.15);
- // Symmetric walkways with continuous route around the pond and a centre gate.
- for(const r of [[-6.8,14,-5,23.5],[5,14,6.8,23.5],[-6.8,22,6.8,23.5],[-1.5,23.5,1.5,25]])slab('ground','deck',r,.035,.15);
- // Connect raised interior floor to exterior via low broad steps.
- for(const sign of [-1,1])for(let i=0;i<2;i++)slab('ground','stone',sign<0?[-6.8,14+i*.45,-5,14.45+i*.45]:[5,14+i*.45,6.8,14.45+i*.45],.22-i*.10,.2);
+ for(const x of [-mainHalf+.1,mainHalf-.1])box('lower','darkWood',x,2.35,Z(11.65),.15,4.06,.15);
+ // Symmetric wider paths and two light roofed galleries along the pond.
+ const pathOuter=mainHalf+2.55,pathEnd=p[3]+1.8,gateZ=s[3];
+ for(const r of [[-pathOuter,p[1],p[0],pathEnd],[p[2],p[1],pathOuter,pathEnd],[-pathOuter,p[3],pathOuter,pathEnd],[-1.8,pathEnd,1.8,gateZ]])slab('ground','deck',r,.035,.15);
+ for(const sign of [-1,1]){
+  const xa=sign<0?-pathOuter:p[2],xb=sign<0?p[0]:pathOuter;
+  for(let i=0;i<2;i++)slab('ground','stone',[xa,p[1]+i*.45,xb,p[1]+.45+i*.45],.22-i*.1,.2);
+  // Shallow continuous wooden soffit and slim perimeter posts; no solid walls.
+  canopy(xa-.12,p[1]+.85,xb+.12,pathEnd,3.05);
+  for(const z of [p[1]+1.05,p[1]+4.1,p[1]+7.15,pathEnd-.2]){
+   box('garden','darkWood',sign*(pathOuter-.12),1.47,z,.14,2.88,.14);
+   box('garden','darkWood',sign*(mainHalf+.12),1.47,z,.12,2.88,.12);
+  }
+ }
  slab('ground','stone',court.bridge,.32,.20);
  slab('ground','stone',court.tea,.32,.27);
  const [a,b,c,d]=court.tea,ty=.32,th=2.8;
- for(const w of [[a,b,c,b,'glass',[[1.6,3.4]]],[a,b,a,d,'glass'],[c,b,c,d,'glass'],[a,d,c,d,'glass']])wall('garden',w,ty,th);
+ const opening=(c-a-(court.bridge[2]-court.bridge[0]))/2;
+ for(const w of [[a,b,c,b,'glass',[[opening,c-a-opening]]],[a,b,a,d,'glass'],[c,b,c,d,'glass'],[a,d,c,d,'glass']])wall('garden',w,ty,th);
  for(const x of [a,c])for(const z of [b,d])box('garden','darkWood',x,ty+th/2,z,.15,th,.15);
- hipRoof(0,(b+d)/2,5.9,4.4,3.25,.66,.46);
- // Outer courtyard wall: centred opening, no connection to tea rear facade.
- for(const r of [[-16,-1.8,-15.8,25],[15.8,-1.8,16,25],[-16,24.8,-1.7,25],[1.7,24.8,16,25]])box('garden','wall',(r[0]+r[2])/2,.8,(r[1]+r[3])/2,r[2]-r[0],1.6,r[3]-r[1]);
- for(const x of [-1.8,1.8])box('garden','darkWood',x,1.3,24.8,.24,2.6,.25);
- hipRoof(0,24.8,4.4,1.5,2.61,.37,.67);
- for(const [x1,z1,x2,z2] of [[-16,-1.8,-16,25],[16,-1.8,16,25],[-16,24.9,-1.8,24.9],[1.8,24.9,16,24.9]])bar('garden','roofEdge',x1,z1,x2,z2,1.62,.085,.25);
+ hipRoof(0,(b+d)/2,c-a+.9,d-b+.9,3.25,.72,.46);
+ // Outer courtyard wall and a centred entry pavilion. No rear tea access.
+ const edgeX=s[2],gateHalf=2.15;
+ for(const r of [[-edgeX,s[1]+.2,-edgeX+.2,gateZ],[edgeX-.2,s[1]+.2,edgeX,gateZ],[-edgeX,gateZ-.2,-gateHalf,gateZ],[gateHalf,gateZ-.2,edgeX,gateZ]])box('garden','wall',(r[0]+r[2])/2,.8,(r[1]+r[3])/2,r[2]-r[0],1.6,r[3]-r[1]);
+ for(const x of [-gateHalf,gateHalf])box('garden','darkWood',x,1.3,gateZ-.2,.24,2.6,.25);
+ hipRoof(0,gateZ-.2,5.1,1.7,2.61,.4,.67);
+ for(const [x1,z1,x2,z2] of [[-edgeX,s[1]+.2,-edgeX,gateZ],[edgeX,s[1]+.2,edgeX,gateZ],[-edgeX,gateZ-.1,-gateHalf,gateZ-.1],[gateHalf,gateZ-.1,edgeX,gateZ-.1]])bar('garden','roofEdge',x1,z1,x2,z2,1.62,.085,.25);
  function tree(x,z,h,maple=false){
   item('garden','trunk','cylinder',x,h*.32,z,h*.045,h*.64,h*.045);
   for(let i=0;i<5;i++){
@@ -209,17 +221,17 @@ export function createTingyu(){
   }
   ball('garden',maple?'maple':'pine',x,h*.87,z,h*.42,h*.23,h*.40);
  }
- tree(-10.5,16.5,4.7,true);tree(10.4,16.5,4.4);
- tree(-12,21,3.5);tree(12,21,3.9);tree(-13.9,23.1,2.9);tree(14.1,23.2,3.1);
+ tree(-13.2,21,4.7,true);tree(13.1,21,4.4);
+ tree(-15,26.5,3.5);tree(15,26.5,3.9);tree(-16.8,29.8,2.9);tree(17,29.8,3.1);
  for(const sign of [-1,1])for(let i=0;i<16;i++){
-  const x=sign*(7.1+(i*17%21)/10),z=15.5+(i*13%77)/10;
+  const x=sign*(pathOuter+.7+(i*17%45)/10),z=p[1]+1.5+(i*13%100)/10;
   ball('garden',i%3?'leaf':'pine',x,.27,z,.8+(i%4)*.18,.48,.7+(i%3)*.18,i);
   if(i%3===0)ball('garden','rock',x+.35,.26,z+.4,1.05,.74,.83,i*.8);
  }
  // Natural clusters along the pool corners, kept outside the dry paths
  // and clear of the entrance bridge and pavilion.
  for(const sign of [-1,1])for(let i=0;i<6;i++){
-  const x=sign*(4.32+(i%2)*.16),z=(i<3?14.25:21.0)+(i%3)*.27;
+  const x=sign*(p[2]-.68+(i%2)*.16),z=(i<3?p[1]+.25:p[3]-1)+(i%3)*.27;
   ball('garden','rock',x,-.03+(i%3)*.045,z,.68+(i%3)*.17,.35+(i%2)*.18,.62,i*.91);
   if(i%2===0)ball('garden','pine',x,.15,z,.45,.28,.48);
  }
