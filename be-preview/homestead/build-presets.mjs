@@ -279,7 +279,12 @@ export function upgradeVillaTerrace(plan){
  return true;
 }
 export function legacyGrandCourtPlan(){return buildPreset(legacyGrandCourt).plan}
-export function listBuildingPresets(){return specifications.map(buildPreset)}
+// Retired Jiangnan designs remain available only as compatibility fixtures,
+// not as new construction templates or inspection choices.
+export const retiredPresetIds=Object.freeze(['jiangnan-grand-court','jiangnan-courtyard']);
+export function listBuildingPresets({includeRetired=false}={}){
+ return specifications.filter(spec=>includeRetired||!retiredPresetIds.includes(spec.id)).map(buildPreset);
+}
 export function listPreviewPresets(){const original=buildPreset(specifications.find(s=>s.id==='modern-canopy-villa'));const candidate=integratedVillaCandidate(original.plan);return [{...candidate,id:'modern-canopy-villa-b1',rank:5,source:'三层住宅 · 试用施工',previewOnly:false,legacy:false}];}
 export function copyBuildingPreset(preset){
  return {...structuredClone(preset.plan),id:makeId()};
