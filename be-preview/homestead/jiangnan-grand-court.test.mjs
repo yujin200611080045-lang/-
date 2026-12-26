@@ -20,3 +20,12 @@ test('grand court stair can be walked continuously in both directions with full 
   assert.ok(Math.abs(feet-(pose.y+(dir===1?d.levels[1].y:slot.y)))<.04);
  }
 });
+
+import {blocksGrandCourtGate,doorHinge} from './build-space.mjs';
+test('paired courtyard gate blocks the centre when closed and clears it when opened inward',()=>{
+ const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan),slot=d.levels[0],edge='h:7,12',wall=slot.walls.get(edge),h=doorHinge(edge,slot.level.height,wall,d.metric),cx=h.x+h.span/2;
+ assert.ok(blocksGrandCourtGate(edge,slot.level.height,0,cx,h.z,.24,wall,d.metric));
+ for(let z=h.z-1.1;z<=h.z+1.1;z+=.025)assert.equal(blocksGrandCourtGate(edge,slot.level.height,-Math.PI/2,cx,z,.24,wall,d.metric),false);
+ assert.ok(blocksGrandCourtGate(edge,slot.level.height,-Math.PI/2,h.x,h.z-h.span/4,.24,wall,d.metric));
+ assert.ok(blocksGrandCourtGate(edge,slot.level.height,-Math.PI/2,h.x+h.span,h.z-h.span/4,.24,wall,d.metric));
+});
