@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {court,suites,planAudit,contains,stairPoint,stairSurfaceAt,doorSchedule,doorMotion,auditCirculation,circulation} from './tingyu-watercourt-plan.mjs';
+import {court,suites,planAudit,contains,stairPoint,stairSurfaceAt,stairVisualHeightAt,gateDoor,doorSchedule,doorMotion,auditCirculation,circulation} from './tingyu-watercourt-plan.mjs';
 import {createTingyu} from './tingyu-watercourt-model.mjs';
-import {sampleEstateFurniture,auditFurnishedEstate,createEstateWorld,estateDoors} from './tingyu-estate-walk.mjs';
+import {sampleEstateFurniture,auditFurnishedEstate,createEstateWorld,estateDoors,leafSegments} from './tingyu-estate-walk.mjs';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {estateType,estateRevision,estateSite,readEstatePlacement,surveyEstateSite,createPlacedEstate,findEstateSite} from './tingyu-estate-site.mjs';
 import {worldPoint} from './build-transform.mjs?v=1';
@@ -240,4 +240,42 @@ test('automatic real site search selects a dry valid candidate and can be cancel
  const found=await findEstateSite(world,{x:0,z:0},[],{yieldFrame:async()=>{}});
  assert.ok(found);assert.deepEqual(found.report.errors,[]);assert.equal(found.x,0);assert.equal(found.z,0);
  assert.equal(await findEstateSite(world,{x:0,z:0},[],{cancel:()=>true,yieldFrame:async()=>{}}),null);
+});
+
+test('gate leaves have shared closed/open hinges; inspection supports continuous physical exit',()=>{
+ const raw={id:'inspection-estate',architecture:estateType,revision:estateRevision,x:10,y:12,z:-4,angle:Math.PI/2,doors:{}};
+ const e=createPlacedEstate(raw),gate=estateDoors().find(d=>d.id==='gate:0');
+ assert.equal(gate,gateDoor);
+ const [x,z]=worldPoint(raw,0,gate.z1);
+ assert.ok(e.collision(x,z,raw.y+.035,raw.y+1.235,.18));
+ assert.equal(e.routeDoor(x,z,raw.y+.035,raw.y+1.235,.18)?.key,'gate:0');
+ assert.equal(e.setDoor('gate:0',true),true);
+ for(let v=gate.z1-.35;v<=court.site[3]+2.6;v+=.08){
+  const [px,pz]=worldPoint(raw,0,v);
+  assert.ok(e.floors(px,pz).some(s=>Math.abs(s.feet-raw.y-.035)<.001));
+  assert.equal(e.collision(px,pz,raw.y+.035,raw.y+1.235,.18),false,'gate exit '+v);
+ }
+ const outside=e.outsideEntry();assert.ok(outside&&Math.abs(outside.feet-raw.y-.035)<.001);
+ const closed=leafSegments(gate,false),open=leafSegments(gate,true);
+ assert.ok(Math.abs(closed[0][0]+2.03)<.001&&Math.abs(closed[1][0]-2.03)<.001);
+ assert.ok(open.every(seg=>Math.abs(seg[0]-seg[2])<.001&&seg[3]<seg[1]));
+ const scene=new THREE.Scene(),runtime=createEstateScene(scene);
+ runtime.sync([raw]);runtime.sync([{...raw,doors:{'gate:0':true}}]);
+ assert.equal(runtime.collision(x,z,raw.y+.035,raw.y+1.235,.18),true);
+ assert.equal(runtime.routeDoor(x,z,raw.y+.035,raw.y+1.235,.18)?.opening,true);
+ assert.equal(runtime.advance(.4),true);
+ assert.equal(runtime.collision(x,z,raw.y+.035,raw.y+1.235,.18),false);
+ assert.equal(runtime.advance(.1),false);runtime.dispose();
+});
+test('curved stair visual elevation is continuous while collision remains stepped',()=>{
+ let last=-Infinity;
+ for(let i=0;i<=240;i++){
+  const p=stairPoint((i+.01)/241),v=stairVisualHeightAt(p.x,p.z);
+  assert.ok(Number.isFinite(v)&&v>=last);
+  if(i)assert.ok(v-last<.02);last=v;
+  assert.ok(Math.abs(stairSurfaceAt(p.x,p.z)-v)<.10);
+ }
+ const e=createPlacedEstate({id:'stairs',architecture:estateType,revision:estateRevision,x:0,y:7,z:0,angle:0,doors:{}});
+ const p=stairPoint(.5),s=e.floors(p.x,p.z).find(s=>s.mode==='stairs'&&Number.isFinite(s.visualFeet));
+ assert.ok(s&&Math.abs(s.visualFeet-7-stairVisualHeightAt(p.x,p.z))<.0001);
 });
