@@ -1,6 +1,6 @@
 import {listBuildingPresets,listPreviewPresets} from './build-presets.mjs?v=22';
 import {estateType,estateRevision,estateCenter,estateSite} from './tingyu-estate-site.mjs?v=4';
-import {surveyFoundation} from './tingyu-estate-foundation.mjs';
+import {surveyFoundation} from './tingyu-estate-foundation.mjs?v=2';
 export function inspectionPresets(){return [...listBuildingPresets().filter(p=>p.id!=='modern-canopy-villa'&&p.id!=='jiangnan-courtyard'),...listPreviewPresets(),{id:estateType,name:'听雨 · 水院（新中式别墅）',fixedEstate:true}]}
 // Inspection is an isolated temporary save. If the site cannot be graded
 // safely for real construction, raise a temporary test plot above the terrain
