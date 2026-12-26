@@ -2,7 +2,7 @@
 // cells: the continuous roof, curved stair and pool are authoritative geometry.
 // Used for read-only site surveys until the saved-house lifecycle is integrated.
 import {gradingSites} from './basement-grading.mjs?v=3';
-import {surveyFoundation,estateInfluence} from './tingyu-estate-foundation.mjs';
+import {surveyFoundation,estateInfluence,estateApronFor} from './tingyu-estate-foundation.mjs';
 import {court,contains} from './tingyu-watercourt-plan.mjs?v=8';
 import {createEstateWorld,estateDoors,leafSegments} from './tingyu-estate-walk.mjs?v=2';
 import {localPoint,worldPoint,normalizeAngle} from './build-transform.mjs?v=1';
@@ -14,7 +14,7 @@ export const estateSite=Object.freeze([...court.site]);
 const doorIds=new Set(estateDoors().map(d=>d.id));
 export function readEstatePlacement(raw){
  if(raw?.architecture!==estateType||raw.revision!==estateRevision||typeof raw.id!=='string'||!raw.id.trim()||raw.id.length>100||![raw.x,raw.y,raw.z,raw.angle].every(Number.isFinite))return null;
- return {id:raw.id,architecture:estateType,revision:estateRevision,x:raw.x,y:raw.y,z:raw.z,angle:normalizeAngle(raw.angle),doors:Object.fromEntries(Object.entries(raw.doors??{}).filter(([key,value])=>doorIds.has(key)&&value===true))};
+ return {id:raw.id,architecture:estateType,revision:estateRevision,x:raw.x,y:raw.y,z:raw.z,angle:normalizeAngle(raw.angle),...(estateApronFor(raw)!==6?{apron:estateApronFor(raw)}:{}),doors:Object.fromEntries(Object.entries(raw.doors??{}).filter(([key,value])=>doorIds.has(key)&&value===true))};
 }
 export const estateCenter=[(estateSite[0]+estateSite[2])/2,(estateSite[1]+estateSite[3])/2];
 export function estateSiteVolume(pose){
@@ -24,7 +24,7 @@ export function estateSiteVolume(pose){
 export function surveyEstateSite(world,pose,buildings=[]){
  const errors=[];
  if(!pose||![pose.x,pose.z,pose.angle].every(Number.isFinite))return {errors:['请选择有效选址'],y:0,clear:[]};
- const {y,high,low,maxChange,foundationRise,footprint,errors:foundationErrors}=surveyFoundation(world.terrain,pose);
+ const {y,apron,high,low,maxChange,foundationRise,footprint,errors:foundationErrors}=surveyFoundation(world.terrain,pose);
  errors.push(...foundationErrors);
  const terrain=world.terrain,[a,b,c,d]=estateSite;
  if(buildings.some(h=>{
@@ -36,7 +36,7 @@ export function surveyEstateSite(world,pose,buildings=[]){
  if(world.outdoorObstacles?.([footprint]))errors.push('院落与户外设施重叠');
  const occupants=objectsInVolumes(world,[footprint]),clear=occupants.filter(canClearPlant),blockers=occupants.filter(o=>!canClearPlant(o));
  if(blockers.length)errors.push('用地仍有树木、岩石或大型杂物，请先清理');
- return {errors,y,clear,blockers,high,low,maxChange,foundationRise,footprint,area:(c-a)*(d-b)};
+ return {errors,y,apron,clear,blockers,high,low,maxChange,foundationRise,footprint,area:(c-a)*(d-b)};
 }
 const distance=(x,z,[a,b,c,d])=>{
  const dx=c-a,dz=d-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
@@ -89,4 +89,39 @@ export function createPlacedEstate(raw,{items=[]}={}){
   return null;
  }
  return {placement,floors,collision,routeDoor,setDoor(id,open){if(!doorIds.has(id))return false;inner.setDoor(id,open);if(open)placement.doors[id]=true;else delete placement.doors[id];return true;},entry(){const [x,z]=worldPoint(placement,0,estateSite[3]-.55);return {x,z,feet:placement.y+.035,yaw:placement.angle};}};
+}
+
+// Coarse terrain screening before exact construction checks. Keep expensive
+// surveys bounded and yield to the mobile render loop between candidates.
+export async function findEstateSite(world,center,buildings=[],{cancel=()=>false,yieldFrame=()=>new Promise(r=>setTimeout(r,0))}={}){
+ const terrain=world.terrain,[a,b,c,d]=estateSite,limit=(terrain.exploreRadius??150)-Math.hypot((c-a)/2,(d-b)/2)-6;
+ const candidates=[],seen=new Set();
+ const consider=(x,z)=>{
+  if(Math.hypot(x,z)>limit)return;
+  const key=Math.round(x)+','+Math.round(z);if(seen.has(key))return;seen.add(key);
+  for(const angle of [0,Math.PI/2]){
+   const offset=worldPoint({x:0,z:0,angle},...estateCenter),pose={x:x-offset[0],z:z-offset[1],angle};
+   let low=Infinity,high=-Infinity,valid=true;
+   for(let i=0;i<=5&&valid;i++)for(let j=0;j<=5;j++){
+    const q=worldPoint(pose,a+(c-a)*i/5,b+(d-b)*j/5),t=terrain.sample(...q);
+    if(t.shore<1||t.y<.18||(terrain.experimental?t.waterLevel!=null:t.wet<.3)){valid=false;break}
+    low=Math.min(low,t.y);high=Math.max(high,t.y);
+   }
+   if(valid&&high-low<=6)candidates.push({pose,x,z,score:Math.hypot(x-center.x,z-center.z)+4*(high-low)});
+  }
+ };
+ consider(center.x,center.z);
+ for(let z=-limit;z<=limit;z+=16){
+  if(cancel())return null;
+  for(let x=-limit;x<=limit;x+=16)consider(x,z);
+  await yieldFrame();
+ }
+ candidates.sort((a,b)=>a.score-b.score);
+ for(const candidate of candidates.slice(0,24)){
+  if(cancel())return null;
+  const report=surveyEstateSite(world,candidate.pose,buildings);
+  if(!report.errors.length)return {...candidate,report};
+  await yieldFrame();
+ }
+ return null;
 }

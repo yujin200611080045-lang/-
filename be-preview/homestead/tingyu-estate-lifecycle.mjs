@@ -25,7 +25,7 @@ export function planEstateConstruction(state,world,pose,{id=makeId(),clearPlants
  if(report.clear.length&&!clearPlants)throw Error('请确认地基范围内的小型植被清理');
  const inventory=spendMaterials(state.inventory,estateCost);
  const clear=report.clear.length?planSiteClear({...state,inventory},world,report.clear):{state:{...state,inventory},events:[],gain:{}};
- const estate=readEstatePlacement({id,architecture:estateType,revision:estateRevision,x:pose.x,z:pose.z,y:report.y,angle:pose.angle,doors:{}});
+ const estate=readEstatePlacement({id,architecture:estateType,revision:estateRevision,x:pose.x,z:pose.z,y:report.y,angle:pose.angle,apron:report.apron,doors:{}});
  if(!estate)throw Error('建筑存档无效');
  return {...clear,estate,state:{...clear.state,estates:[...existing,estate]}};
 }

@@ -16,7 +16,11 @@ test('temporary fixed estate uses surveyed site, centers the view, preserves rea
  assert.equal(source.estates[0].id,'saved-estate');assert.equal(source.furniture.items.length,1);
  const old=inspectionState(temp,{id:'old'});assert.deepEqual(old.estates,[]);assert.equal(old.buildings[0].id,'old');
 });
-test('estate inspection rejects natural water and unsafe coordinates',()=>{
- assert.throws(()=>inspectionEstateAt({ ...terrain,sample:()=>({y:0,shore:0,wet:0})},{x:0,z:0}),/水系/);
+test('temporary inspection adapts to water and steep terrain, rejecting only invalid coordinates',()=>{
+ const wet=inspectionEstateAt({...terrain,sample:()=>({y:0,shore:0,wet:0,waterLevel:4})},{x:0,z:0});
+ assert.equal(wet.temporaryPlatform,true);assert.ok(wet.estate.y>4.65);
+ const steep=inspectionEstateAt({...terrain,sample:(x,z)=>({y:10+x*.4,shore:5,wet:5})},{x:0,z:0});
+ assert.equal(steep.temporaryPlatform,true);assert.ok(steep.estate.y>10);
+ const edge=inspectionEstateAt(terrain,{x:999,z:999});assert.ok(Math.hypot(edge.focus.x,edge.focus.z)<150);
  assert.throws(()=>inspectionEstateAt(terrain,{x:NaN,z:0}),/镜头位置/);
 });

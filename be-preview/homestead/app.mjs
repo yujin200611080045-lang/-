@@ -1,5 +1,5 @@
 import {strollTarget} from './residential-route.mjs?v=1';
-import {inspectionPresets,inspectionState,inspectionEstateAt} from './house-inspection.mjs?v=10';
+import {inspectionPresets,inspectionState,inspectionEstateAt} from './house-inspection.mjs?v=11';
 import {placementReport} from './build-site.mjs?v=8';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {createLiveSample} from './live-performance-sample.mjs?v=1';
@@ -19,7 +19,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets,restoreHouseUpgrade} from './preset-upgrade.mjs?v=14';
-import {mountIsland} from './scene.mjs?v=171';
+import {mountIsland} from './scene.mjs?v=172';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
 import {attachOutdoor} from './outdoor-ui.mjs?v=16';
@@ -31,7 +31,7 @@ import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
 import {createFurnitureApp} from './furniture-app.mjs?v=18';
 import {reconcileFurniture} from './furniture-state.mjs?v=33';
-import {announce,createBuildingApp} from './build-app.mjs?v=111';
+import {announce,createBuildingApp} from './build-app.mjs?v=112';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=15';
 
 // Only retain the user-selected File reference in the current phone tab.
@@ -573,7 +573,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    for(const preset of presets){const option=document.createElement('option');option.value=preset.id;option.textContent=preset.name??preset.plan.name;select.append(option)}
    const place=document.createElement('button');place.type='button';place.textContent='在镜头位置试建';
    const close=document.createElement('button');close.type='button';close.textContent='退出检查';
-   const note=document.createElement('p');note.textContent='俯视移动到宽阔干地，选择房型试建。听雨水院需要更大的平整用地；切换房型沿用同一位置。';
+   const note=document.createElement('p');note.textContent='俯视移动到宽阔干地，选择房型试建。听雨水院可自动适配临时地基；切换房型沿用同一位置。';
    const toggle=document.createElement('button');toggle.type='button';toggle.textContent='收起检查面板';toggle.className='beInspectionToggle';toggle.setAttribute('aria-expanded','true');
    toggle.onclick=()=>{panel.hidden=!panel.hidden;toggle.textContent=panel.hidden?'展开建筑检查':'收起检查面板';toggle.setAttribute('aria-expanded',String(!panel.hidden))};
    panel.append(label,select,place,close,note);stage.append(panel,toggle);
@@ -584,9 +584,9 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
      const p=presets.find(row=>row.id===select.value);
      const point=replaceAnchor||!anchor?world.cameraLocation():anchor;
      if(!Number.isFinite(point?.x)||!Number.isFinite(point?.z))throw Error('请先选择有效的镜头位置');
-     let next,focus;
+     let next,focus,temporaryPlatform=false;
      if(p.fixedEstate){
-      const {estate,focus:cameraFocus}=inspectionEstateAt(world.world.terrain,point);
+      const {estate,focus:cameraFocus,temporaryPlatform:raised}=inspectionEstateAt(world.world.terrain,point);temporaryPlatform=raised;
       next=inspectionState(island,null,estate);focus=cameraFocus;
      }else{
       const pose={x:point.x,z:point.z,angle:0};
@@ -598,8 +598,9 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
       next=inspectionState(island,house);focus={x:pose.x+4,z:pose.z+5,distance:30};
      }
      world.stopWalking();chooseView('overview');world.apply(next,[],{landClear:true});island=next;anchor={x:point.x,z:point.z};
+     if(p.fixedEstate){const entry=world.entry('inspection-estate');if(entry)world.travelPoint(entry);}
      world.focusConstruction(focus.x,focus.z,focus.distance);
-     note.textContent='当前：'+(p.name??p.plan.name)+' · 免材料 · 仅此房屋参与碰撞';
+     note.textContent='当前：'+(p.name??p.plan.name)+' · 免材料 · '+(temporaryPlatform?'已自动生成临时平整地基，不改变正式岛屿':'仅此房屋参与碰撞');
     }catch(e){note.textContent=e.message}
    }
    place.onclick=()=>buildAt(true);select.onchange=()=>{if(anchor)buildAt()};close.onclick=()=>exitInspection();

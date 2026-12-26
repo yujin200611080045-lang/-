@@ -4,7 +4,7 @@ import {court,suites,planAudit,contains,stairPoint,stairSurfaceAt,doorSchedule,d
 import {createTingyu} from './tingyu-watercourt-model.mjs';
 import {sampleEstateFurniture,auditFurnishedEstate,createEstateWorld,estateDoors} from './tingyu-estate-walk.mjs';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {estateType,estateRevision,estateSite,readEstatePlacement,surveyEstateSite,createPlacedEstate} from './tingyu-estate-site.mjs';
+import {estateType,estateRevision,estateSite,readEstatePlacement,surveyEstateSite,createPlacedEstate,findEstateSite} from './tingyu-estate-site.mjs';
 import {worldPoint} from './build-transform.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {surveyFoundation,estateGradeAt,estateApron} from './tingyu-estate-foundation.mjs';
@@ -222,4 +222,22 @@ test('construction transaction, save reload, grade and pool mesh cut, individual
  assert.equal(cutTerrainGeometry(THREE,plane,removed.estates,terrain),plane);
  assert.deepEqual(clearPlacedIsland(restored).estates,[]);
  runtime.dispose();mesh.dispose();plane.dispose();
+});
+
+test('moderate dry slopes adapt without shrinking the estate or changing natural terrain',()=>{
+ const terrain={exploreRadius:150,experimental:true,sample:(x,z)=>({y:12+x*.10,shore:9,waterLevel:null,wet:9})};
+ const world={terrain,nearby:()=>[]},pose={x:0,z:0,angle:0};
+ const report=surveyEstateSite(world,pose);assert.deepEqual(report.errors,[]);assert.ok(report.foundationRise>3&&report.foundationRise<=6);
+ const source={buildings:[],objects:{},inventory:{...estateCost},terrainEdits:[]};
+ const built=planEstateConstruction(source,world,pose,{id:'adapted-estate'});
+ assert.equal(built.estate.apron??6,report.apron);assert.equal(built.state.terrainEdits,source.terrainEdits);
+ const widened=readEstatePlacement({...built.estate,apron:14});assert.equal(widened.apron,14);
+ assert.equal(gradingSites([widened])[0].apron,14);
+ assert.equal(readEstatePlacement({...widened,apron:1000}).apron,undefined);
+});
+test('automatic real site search selects a dry valid candidate and can be cancelled',async()=>{
+ const world={terrain:{exploreRadius:75,experimental:true,sample:(x,z)=>({y:5,shore:9,waterLevel:null,wet:9})},nearby:()=>[]};
+ const found=await findEstateSite(world,{x:0,z:0},[],{yieldFrame:async()=>{}});
+ assert.ok(found);assert.deepEqual(found.report.errors,[]);assert.equal(found.x,0);assert.equal(found.z,0);
+ assert.equal(await findEstateSite(world,{x:0,z:0},[],{cancel:()=>true,yieldFrame:async()=>{}}),null);
 });
