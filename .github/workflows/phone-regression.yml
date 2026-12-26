@@ -57,6 +57,8 @@ jobs:
           be-preview/homestead/modern-facade.test.mjs
           be-preview/homestead/jiangnan-grand-court.test.mjs
           be-preview/homestead/tingyu-watercourt.test.mjs
+          be-preview/homestead/house-inspection-estate.test.mjs
+          be-preview/homestead/residential-route.test.mjs
           be-preview/homestead/window-daylight.test.mjs
           be-preview/homestead/expanded-island-save.test.mjs
           be-preview/homestead/island-view-scale.test.mjs
