@@ -24,3 +24,27 @@ test('temporary inspection adapts to water and steep terrain, rejecting only inv
  const edge=inspectionEstateAt(terrain,{x:999,z:999});assert.ok(Math.hypot(edge.focus.x,edge.focus.z)<150);
  assert.throws(()=>inspectionEstateAt(terrain,{x:NaN,z:0}),/镜头位置/);
 });
+
+import {listBuildingPresets,auditPresetAccess,copyBuildingPreset} from './build-presets.mjs';
+import {describePlan,readPlan,constructionCost} from './build-plan.mjs';
+test('garden residences are distinct editable and inspectable plans with valid geometry and access after serialization',()=>{
+ const ids=['engawa-garden-house','orangery-garden-house'];
+ const available=listBuildingPresets(),inspection=inspectionPresets();
+ for(const id of ids){
+  const p=available.find(row=>row.id===id);
+  assert.ok(p,id);assert.equal(p.rank,4);
+  assert.ok(inspection.some(row=>row.id===id),id);
+  assert.ok(p.area>=180&&p.area<=350,id+' area');
+  const saved=readPlan(JSON.parse(JSON.stringify(copyBuildingPreset(p))));
+  const layout=describePlan(saved);
+  assert.deepEqual(layout.errors,[],id+' geometry');
+  assert.deepEqual(auditPresetAccess(layout),[],id+' accessibility');
+  assert.deepEqual(constructionCost(saved,null,layout),p.cost,id+' cost');
+  assert.ok(Object.values(saved.levels[0].walls).filter(w=>w?.frame==='panoramic').length>=10);
+ }
+ const garden=available.find(row=>row.id===ids[0]).plan.levels[0];
+ assert.ok(!Object.hasOwn(garden.cells,'4,5'),'courtyard must remain open ground');
+ const orangery=available.find(row=>row.id===ids[1]).plan.levels[0];
+ assert.equal(orangery.roof.type,'shed');
+ assert.ok(Object.values(orangery.rooms).includes('观景花厅'));
+});
