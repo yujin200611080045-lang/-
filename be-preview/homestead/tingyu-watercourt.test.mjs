@@ -245,7 +245,7 @@ test('automatic real site search selects a dry valid candidate and can be cancel
 test('gate leaves have shared closed/open hinges; inspection supports continuous physical exit',()=>{
  const raw={id:'inspection-estate',architecture:estateType,revision:estateRevision,x:10,y:12,z:-4,angle:Math.PI/2,doors:{}};
  const e=createPlacedEstate(raw),gate=estateDoors().find(d=>d.id==='gate:0');
- assert.equal(gate,gateDoor);
+ assert.deepEqual(gate,gateDoor);
  const [x,z]=worldPoint(raw,0,gate.z1);
  assert.ok(e.collision(x,z,raw.y+.035,raw.y+1.235,.18));
  assert.equal(e.routeDoor(x,z,raw.y+.035,raw.y+1.235,.18)?.key,'gate:0');
