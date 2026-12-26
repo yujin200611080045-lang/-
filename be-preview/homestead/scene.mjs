@@ -186,8 +186,13 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   let outside=outdoorOf(state).objects;
   outdoor.sync(outside);outdoor.farm(outdoorOf(state).farm);
   world.structureFloors=(x,z)=>[...built.floors(x,z),...outdoorContact(world,outside,x,z)];
-  world.blocksStructure=(x,z,feet,head,options)=>built.collision(x,z,feet,head,options?.radius)||outdoorCollision(world,outside,x,z,feet,options?.radius,options?.ignoreFurniture)||
+  world.blocksStructure=(x,z,feet,head,options)=>built.collision(x,z,feet,head,options?.radius,options?.routeDoors===true&&Boolean(options&&world.requestRouteDoor))||outdoorCollision(world,outside,x,z,feet,options?.radius,options?.ignoreFurniture)||
    furnitureBlocks(x,z,feet,head,options?.radius,options?.ignoreFurniture);
+  // Opening requests are emitted only by an actor blocked at the next route step.
+  if(options.onRouteDoor)world.requestRouteDoor=(x,z,feet,head,radius)=>{
+   const door=built.routeDoor(x,z,feet,head,radius);
+   return !!door&&(door.opening||options.onRouteDoor(door.id,door.key));
+  };
   world.petBeds=furnishing.petBeds;
   world.homeEntrances=()=>buildings.map(house=>built.entry(house.id)).filter(Boolean);
   world.outdoorObstacles=boxes=>outside.some(row=>outdoorBoxes(row).some(b=>boxes.some(a=>intersectVolumes(a,b))));
