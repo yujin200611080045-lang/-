@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {court,stairPoint,planAudit,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=4';
+import {court,stairPoint,planAudit,doorSchedule,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=5';
 
 // The prototype owns its entire scene graph, with no game state or save writes.
 // All straight building elements are instanced by material and cutaway layer.
@@ -9,6 +9,7 @@ export function createTingyu(){
  const colors={wall:0xe4dfd3,stone:0xded9cc,wood:0xd8bd98,darkWood:0x80654d,metal:0x464640,roof:0x414b50,roofEdge:0x303a3d,deck:0x9e9b8e,base:0x8b8e83,grass:0x9aa88b,water:0x507e80,rock:0x868980,pine:0x58745d,leaf:0x829269,maple:0xb66f54,trunk:0x71604d};
  const mats={};for(const [k,v] of Object.entries(colors))mats[k]=new THREE.MeshStandardMaterial({color:v,roughness:k==='water'?.35:.85,metalness:k==='metal'?.18:0,side:THREE.DoubleSide});
  mats.glass=new THREE.MeshStandardMaterial({color:0xa4c3c2,transparent:true,opacity:.16,depthWrite:false,roughness:.23,side:THREE.DoubleSide});
+ mats.reed=new THREE.MeshStandardMaterial({color:0xc1c7b9,transparent:true,opacity:.64,depthWrite:false,roughness:.68,side:THREE.DoubleSide});
  const batches=new Map(),dummy=new THREE.Object3D();
  function item(layer,mat,shape,x,y,z,w,h,d,angle=0,tilt=0){
   if(w<=0||h<=0||d<=0)return;
@@ -136,6 +137,49 @@ export function createTingyu(){
  const mappedRail=(x1,z1,x2,z2)=>rail(X(x1),Z(z1),X(x2),Z(z2));
  mappedRail(-5,7,5,7);mappedRail(5,7,8.2,7);mappedRail(10.3,7,14,7);
  mappedRail(10.3,7,10.3,9);mappedRail(8.2,9,10.3,9);mappedRail(8.2,7,8.2,7.55);
+ // Door leaves are separately instanced, so cutaways retain frame detail
+ // while the preview can open the leaves without changing any room footprint.
+ const doorParts=[];
+ function dressDoor(d){
+  const {floor,style,x1,z1,x2,z2,width}=d,base=court.floorY[floor],h=style==='public'?court.heights[floor]-.19:2.63;
+  const parent=layers[floor?'upper':'lower'],g=new THREE.Group();parent.add(g);
+  g.position.set(x1,base,z1);g.rotation.y=-Math.atan2(z2-z1,x2-x1);
+  const part=(mat,x,y,z,w,H,depth)=>{if(w>0&&H>0){doorParts.push({g,mat,x,y,z,w,H,depth});}};
+  const n=style==='public'?Math.max(2,Math.ceil(width/1.45)):style==='closet'?2:1;
+  const span=width/n;
+  // A continuous overhead track belongs to the opening, not to its leaf.
+  part('darkWood',width/2,h+.025,0,width,.07,.12);
+  for(let i=0;i<n;i++){
+   const leaf=new THREE.Group();g.add(leaf);
+   const x=i*span,inner=span-.025;
+   leaf.position.set(x,0,0);
+   const add=(mat,x,y,z,w,H,depth)=>doorParts.push({g:leaf,mat,x,y,z,w,H,depth});
+   const frame=style==='private'?.075:.043;
+   add('darkWood',inner/2,.045,0,inner,.09,.055);
+   add('darkWood',inner/2,h-.045,0,inner,.09,.055);
+   for(const u of [frame/2,inner-frame/2])add('darkWood',u,h/2,0,frame,h,.055);
+   if(style==='private'){
+    add('wood',inner/2,h/2,0,inner-frame*2,h-.18,.045);
+    // Recessed elongated panels and a small bronze pull.
+    for(const u of [inner*.24,inner*.76])add('darkWood',u,h/2,.028,.018,h-.42,.012);
+   }else{
+    add(style==='closet'?'reed':'glass',inner/2,h/2,0,inner-frame*2,h-.18,.018);
+    // Restrained oriental lattice at the lower edge, otherwise clear glass.
+    const count=style==='closet'?3:1;
+    for(let j=1;j<=count;j++)add('darkWood',inner*j/(count+1),style==='closet'?h/2:.27,.014,.018,style==='closet'?h-.18:.42,.025);
+    if(style==='public')add('darkWood',inner/2,.48,0,inner,.026,.04);
+   }
+   add('metal',inner-.13,h*.42,.065,.028,.31,.045);
+   // Leaves stack to the jamb, leaving the centre visibly open in preview.
+   leaf.userData.closedX=x;
+   leaf.userData.openX=style==='private'?x:(i<n/2?-.82*span:width-.18*span);
+   leaf.userData.style=style;leaf.userData.openZ=(i%2)*.065;
+   doorLeaves.push(leaf);
+  }
+ }
+ const doorLeaves=[];
+ for(const d of doorSchedule())dressDoor(d);
+ // Pavilion entrance is the same public glazed treatment, located on north face.
  // The open curved stair is a true set of wedge-shaped meshes.
  const st=court.stair,sv=[],si=[],segments=5;
  for(let i=0;i<st.steps;i++){
@@ -245,7 +289,39 @@ export function createTingyu(){
   }
   m.instanceMatrix.needsUpdate=true;if(mat!=='glass'){m.castShadow=layer!=='ground';m.receiveShadow=true;}layers[layer].add(m);
  }
+ // Keep a handful of instanced batches rather than one draw call per slat.
+ const doorBatches=new Map();
+ for(const p of doorParts){
+  let parent=p.g;while(parent.parent&&parent.parent!==layers.lower&&parent.parent!==layers.upper)parent=parent.parent;
+  const layer=parent.parent===layers.upper?'upper':'lower',key=layer+'|'+p.mat;
+  if(!doorBatches.has(key))doorBatches.set(key,{layer,mat:p.mat,parts:[]});
+  doorBatches.get(key).parts.push(p);
+ }
+ for(const batch of doorBatches.values()){
+  const m=new THREE.InstancedMesh(geometries.box,mats[batch.mat],batch.parts.length);
+  m.name='door-detail-'+batch.mat;m.castShadow=!['glass','reed'].includes(batch.mat);m.receiveShadow=m.castShadow;
+  m.frustumCulled=false;layers[batch.layer].add(m);batch.mesh=m;
+ }
+ const local=new THREE.Matrix4(),inv=new THREE.Matrix4();
+ function setDoorsOpen(open){
+  for(const leaf of doorLeaves){
+   const d=leaf.userData;
+   leaf.position.x=open?d.openX:d.closedX;
+   leaf.position.z=open?d.openZ:0;
+   leaf.rotation.y=open&&d.style==='private'?-Math.PI*.48:0;
+  }
+  root.updateMatrixWorld(true);
+  for(const batch of doorBatches.values()){
+   inv.copy(layers[batch.layer].matrixWorld).invert();
+   for(let i=0;i<batch.parts.length;i++){
+    const p=batch.parts[i];dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.w,p.H,p.depth);dummy.rotation.set(0,0,0);dummy.updateMatrix();
+    local.multiplyMatrices(inv,p.g.matrixWorld).multiply(dummy.matrix);batch.mesh.setMatrixAt(i,local);
+   }
+   batch.mesh.instanceMatrix.needsUpdate=true;
+  }
+ }
+ setDoorsOpen(false);
  function setView(mode){layers.roof.visible=mode==='all';layers.upper.visible=mode!=='first';}
  function dispose(){const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});for(const g of gs)g.dispose();for(const m of ms)m.dispose();}
- return {root,layers,setView,dispose,audit:planAudit()};
+ return {root,layers,setView,setDoorsOpen,dispose,audit:planAudit()};
 }
