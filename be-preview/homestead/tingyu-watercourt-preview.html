@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>听雨 · 水院三维原型</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;color:#383c36;background:#e8e9e1}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{padding:max(14px,env(safe-area-inset-top)) 18px 8px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font-size:19px;font-weight:500;letter-spacing:.13em;margin:0}small{color:#777c70;font-size:11px}
+main{flex:1;position:relative;min-height:0}canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#notice{position:absolute;top:12px;left:18px;pointer-events:none;font-size:12px;color:#6e746b;max-width:calc(100% - 36px)}
+#stats{position:absolute;bottom:12px;left:18px;font-size:11px;color:#697169;pointer-events:none}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px 8px max(13px,env(safe-area-inset-bottom));background:#f3f2ec}
+button{font:inherit;font-size:12px;border:0;border-radius:20px;background:#e5e5de;color:#4f554d;padding:10px 13px;cursor:pointer;min-height:40px}
+button[aria-pressed=true]{background:#525e55;color:white}button:focus-visible{outline:2px solid #6d8a75;outline-offset:2px}
+</style>
+</head>
+<body>
+<header><h1>听雨 · 水院</h1><small>独立建筑原型 / 不读写存档</small></header>
+<main id="stage"><div id="notice" role="status">加载模型…</div><div id="stats"></div></main>
+<nav aria-label="建筑视角">
+<button data-mode="all" aria-pressed="true">完整建筑</button><button data-mode="second" aria-pressed="false">二楼剖视</button><button data-mode="first" aria-pressed="false">一楼剖视</button>
+<button data-camera="front">正面</button><button data-camera="orbit">斜俯视</button><button data-camera="top">俯视</button><button data-zoom=".84" aria-label="放大">＋</button><button data-zoom="1.19" aria-label="缩小">－</button>
+</nav>
+<script type="module">
+import * as THREE from '../park-vendor/three.module.js';
+import {createTingyu} from './tingyu-watercourt-model.mjs';
+const stage=document.querySelector('#stage'),notice=document.querySelector('#notice'),stats=document.querySelector('#stats');
+try{
+ const model=createTingyu(),scene=new THREE.Scene();
+ scene.background=new THREE.Color(0xe6e9e3);scene.add(model.root);
+ const light=new THREE.HemisphereLight(0xf7fbff,0xbab09a,2.05);scene.add(light);
+ const sun=new THREE.DirectionalLight(0xffead0,2.6);sun.position.set(-20,35,26);scene.add(sun);
+ const fill=new THREE.DirectionalLight(0xd9e8ff,.6);fill.position.set(16,12,-22);scene.add(fill);
+ const camera=new THREE.PerspectiveCamera(39,1,.1,180);
+ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'low-power',alpha:false});
+ renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));renderer.outputColorSpace=THREE.SRGBColorSpace;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+ renderer.domElement.setAttribute('aria-label','可旋转的听雨三维建筑');stage.prepend(renderer.domElement);
+ let az=.31,el=.48,distance=52,stopped=false,disposed=false;
+ const target=new THREE.Vector3(0,2.8,11.5),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+ function draw(){
+  if(stopped||disposed)return;
+  const d=distance*Math.max(1,1/camera.aspect);
+  camera.position.set(target.x+Math.sin(az)*Math.cos(el)*d,target.y+Math.sin(el)*d,target.z+Math.cos(az)*Math.cos(el)*d);
+  camera.lookAt(target);renderer.render(scene,camera);
+  stats.textContent='三角面 '+renderer.info.render.triangles.toLocaleString()+' · 绘制 '+renderer.info.render.calls;
+ }
+ function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);draw()}
+ const observer=new ResizeObserver(resize);observer.observe(stage);
+ const canvas=renderer.domElement,pointers=new Map();
+ let prevDistance=0;
+ const pinch=()=>{const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2)prevDistance=pinch()});
+ canvas.addEventListener('pointermove',e=>{
+  if(!pointers.has(e.pointerId))return;const old=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===1){az-=(e.clientX-old.x)*.008;el=clamp(el+(e.clientY-old.y)*.006,.07,1.55)}
+  if(pointers.size===2){const d=pinch();if(d>0&&prevDistance>0)distance=clamp(distance*prevDistance/d,16,95);prevDistance=d}draw();
+ });
+ const release=e=>{pointers.delete(e.pointerId);prevDistance=0};
+ canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);
+ canvas.addEventListener('wheel',e=>{e.preventDefault();distance=clamp(distance*Math.exp(e.deltaY*.001),16,95);draw()},{passive:false});
+ document.querySelector('nav').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.mode){model.setView(b.dataset.mode);for(const other of document.querySelectorAll('[data-mode]'))other.setAttribute('aria-pressed',String(other===b));if(b.dataset.mode!=='all')el=1.13}
+  if(b.dataset.camera){({front:()=>{az=0;el=.13;distance=44},orbit:()=>{az=.31;el=.48;distance=52},top:()=>{az=0;el=1.55;distance=51}}[b.dataset.camera])()}
+  if(b.dataset.zoom)distance=clamp(distance*Number(b.dataset.zoom),16,95);
+  draw();
+ });
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();stopped=true;notice.textContent='图形上下文已暂停，未写入任何存档。'});
+ canvas.addEventListener('webglcontextrestored',()=>{stopped=false;notice.textContent='拖动旋转 · 双指缩放';draw()});
+ window.addEventListener('pagehide',e=>{if(e.persisted)return;disposed=true;observer.disconnect();model.dispose();renderer.dispose()});
+ notice.textContent=model.audit.issues.length?'几何校验：'+model.audit.issues.join(' / '):'拖动旋转 · 双指缩放 · 可隐藏屋顶';
+ resize();
+}catch(e){notice.textContent='模型无法显示：'+(e?.message||String(e));console.error(e)}
+</script>
+</body>
+</html>
