@@ -39,8 +39,8 @@ import {createWildlife} from './wildlife.mjs?v=9';
 import {createAmbience} from './ambience.mjs?v=3';
 import {createWater} from './water.mjs?v=13';
 import {createWaterside} from './waterside.mjs?v=2';
-import {createWorld} from './world.mjs?v=16';
-import {qualityProfiles} from './state.mjs?v=36';
+import {createWorld} from './world.mjs?v=17';
+import {qualityProfiles} from './state.mjs?v=37';
 import {createWalkingCamera} from './walk.mjs?v=103';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=69';
@@ -53,7 +53,7 @@ import {createFurnitureView} from './furniture-view.mjs?v=22';
 import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=33';
 import {createAnimals} from './animals-view.mjs?v=7';
 import {createOutdoorView} from './outdoor-view.mjs?v=11';
-import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=10';
+import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=11';
 import {intersectVolumes,objectsInVolumes} from './build-space.mjs?v=40';
 
 export function mountIsland(stage,state,parentSignal,onStatus,options={}){
@@ -762,7 +762,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     built.sync(state.buildings,options.builtId);
     const nextEstates=readEstates(state.estates),estateGeometryChanged=JSON.stringify(estates.map(({doors,...e})=>e))!==JSON.stringify(nextEstates.map(({doors,...e})=>e));
     const estateStateChanged=JSON.stringify(estates)!==JSON.stringify(nextEstates);
-    estates=nextEstates;if(estateStateChanged){estateScene.sync(estates);renderer.shadowMap.needsUpdate=true;}
+    estates=nextEstates;if(estateStateChanged){if(estateGeometryChanged)clearEstateGhost();estateScene.sync(estates);renderer.shadowMap.needsUpdate=true;}
     const changed=state.buildings!==buildings&&(
      state.buildings.length!==buildings.length||state.buildings.some(next=>{
       const old=buildings.find(item=>item.id===next.id);
