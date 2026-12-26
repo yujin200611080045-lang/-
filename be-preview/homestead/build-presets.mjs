@@ -7,6 +7,26 @@ const stone=['fieldstone','pine','#826654',31];
 const green=['pine','thatch','#788050',34];
 const slate=['pine','fieldstone','#647778',25];
 const specifications=[
+ // New residences use the existing editable room-cell, collision and cost contracts.
+ // The central garden is open ground, not a roofed room or a fictitious floor.
+ {id:'engawa-garden-house',rank:4,source:'原创游戏图纸',name:'栖庭 · 日式庭居',metric:{x:Object.fromEntries(Array.from({length:9},(_,i)=>[i,2])),z:Object.fromEntries(Array.from({length:8},(_,i)=>[i,2]))},levels:[
+  {style:['walnut','pine','#454c46',22],roof:'gable',frame:'lattice',height:3.5,entry:'h:4,0',
+   rooms:[area('餐厨',0,0,3,3),area('起居厅',3,0,3,3),area('茶厅',6,0,3,3),
+    area('西缘廊',2,3,1,5),area('主卧',0,3,2,3),area('卫浴',0,6,2,2),
+    area('东缘廊',6,3,1,5),area('书房',7,3,2,3),area('次卧',7,6,2,2)],
+   doors:[['餐厨','起居厅'],['起居厅','茶厅'],['餐厨','西缘廊'],['西缘廊','主卧'],['西缘廊','卫浴'],['茶厅','东缘廊'],['东缘廊','书房'],['东缘廊','次卧']],
+   glazing:['h:3,3','h:5,3','v:3,3','v:3,4','v:3,6','v:3,7','v:6,3','v:6,4','v:6,6','v:6,7'],
+   glassDoors:['h:4,3','v:3,5','v:6,5']}
+ ]},
+ // Glazed flower hall: no unsupported glass roof or locked material is assumed.
+ {id:'orangery-garden-house',rank:4,source:'原创游戏图纸',name:'晴屿 · 玻璃花厅住宅',metric:{x:Object.fromEntries(Array.from({length:10},(_,i)=>[i,2])),z:Object.fromEntries(Array.from({length:7},(_,i)=>[i,2]))},levels:[
+  {style:['limestone','pine','#a5a69a',15],roof:'shed',frame:'plain',height:3.8,entry:'h:5,0',
+   rooms:[area('厨房',0,0,3,2),area('卫浴',0,2,3,2),area('开放客餐厅',3,0,4,4),
+    area('主卧',7,0,3,2),area('次卧',7,2,3,2),area('观景花厅',2,4,6,3)],
+   doors:[['厨房','开放客餐厅'],['卫浴','开放客餐厅'],['开放客餐厅','主卧'],['开放客餐厅','次卧'],['开放客餐厅','观景花厅']],
+   glazing:['v:2,4','v:2,5','v:2,6','v:8,4','v:8,5','v:8,6','h:2,7','h:3,7','h:4,7','h:6,7','h:7,7'],
+   glassDoors:['h:5,7']}
+ ]},
  {id:'jiangnan-grand-court',rank:5,source:'原创游戏图纸',name:'听雨 · 新中式大宅',metric:{x:Object.fromEntries(Array.from({length:15},(_,i)=>[i,2])),z:Object.fromEntries(Array.from({length:12},(_,i)=>[i,2]))},levels:[
   {style:['limestone','limestone','#535957',20],roof:'gable',frame:'plain',height:4.2,entry:'h:7,6',stair:{x:6,z:0,dir:0},
    rooms:[area('西廊',3,0,1,12),area('西廊',4,0,1,6),
