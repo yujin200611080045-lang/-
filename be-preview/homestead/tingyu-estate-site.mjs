@@ -55,6 +55,7 @@ export function createPlacedEstate(raw,{items=[]}={}){
   return all;
  }
  function floors(x,z){
+  if(!near(x,z))return [];
   const [u,v]=localPoint(placement,x,z);
   return localSurfaces(u,v).map(s=>({...s,feet:placement.y+s.feet}));
  }
