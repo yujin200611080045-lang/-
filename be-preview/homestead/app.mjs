@@ -1,5 +1,5 @@
 import {strollTarget} from './residential-route.mjs?v=1';
-import {inspectionPresets,inspectionState,inspectionEstateAt} from './house-inspection.mjs?v=11';
+import {inspectionPresets,inspectionState,inspectionEstateAt} from './house-inspection.mjs?v=12';
 import {placementReport} from './build-site.mjs?v=8';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {createLiveSample} from './live-performance-sample.mjs?v=1';
@@ -19,7 +19,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets,restoreHouseUpgrade} from './preset-upgrade.mjs?v=14';
-import {mountIsland} from './scene.mjs?v=172';
+import {mountIsland} from './scene.mjs?v=173';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
 import {attachOutdoor} from './outdoor-ui.mjs?v=16';
@@ -372,6 +372,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   }
  };
  async function commitIsland(next,events,options){
+  if(inspecting){if(!signal.aborted){world.apply(next,events,options);island=next;}return;}
   if(saving)throw new Error('正在保存，请稍候');
   saving=true;
   try{
@@ -439,7 +440,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    void commitIsland({...island,buildings:island.buildings.map(b=>b.id===id?{...b,doors:{...b.doors,[key]:true}}:b)},[]).catch(e=>console.warn('角色开门失败',e.message)).finally(()=>pendingRouteDoors.delete(token));
    return true;
   }
-  world=mountIsland(stage,island,signal,showStatus,{onRouteDoor:inspecting?undefined:openRouteDoor,playerControl:true,deferFirstFrame:true,diagnosticMode,recoveryMode,beforeDispose:()=>beforeSceneDispose(),onManualMove:()=>party?.interrupt()});
+  world=mountIsland(stage,island,signal,showStatus,{onRouteDoor:openRouteDoor,playerControl:true,deferFirstFrame:true,diagnosticMode,recoveryMode,beforeDispose:()=>beforeSceneDispose(),onManualMove:()=>party?.interrupt()});
   markHome('mount-scene-done');
   if(identity&&!inspecting&&diagnosticMode!=='no-life'&&!avatarTest.single)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>localSelected,asset:()=>sessionMochiFile,mode:()=> 'mochi',signal,offer:(...args)=>hud?.offer(...args),
    freePhoto:()=>stage.classList.contains('bePhotoTravel'),onExpired:expireVisits,canRun:()=>!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!document.getElementById('beWardrobeOverlay')&&(!stage.classList.contains('beIslandPhotoMode')||stage.classList.contains('bePhotoTravel'))});
