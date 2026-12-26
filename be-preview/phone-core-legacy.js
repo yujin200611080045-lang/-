@@ -5824,9 +5824,30 @@ function beApplyCouplePalette(page,image=''){
  const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=tone==='black'?'#16131f':'#F9EDEB';
 }
 function beCoupleChooser(){
+ const root=document.createElement('section');root.className='beCoupleRoomEntry';
+ root.innerHTML='<p role="status">正在搭起小屋…</p><button type="button" data-room-fallback>管理绑定角色</button>';
+ shell.replaceChildren(root);
+ root.querySelector('[data-room-fallback]').onclick=beCoupleManageChooser;
+ const enterMask=async m=>{
+  if(m.id!==mask().id)await chatSwitchIdentity(m.id);
+  if(m.id!==mask().id)throw Error('面具未切换，已保留原身份');
+  if(view!=='couplespace'||!root.isConnected)throw Error('已离开情侣空间');
+ };
+ import('./phone-couple-room-entry.mjs?v=1').then(({mountRoomEntry})=>{
+  if(view!=='couplespace'||!root.isConnected)return;
+  mountRoomEntry(root,{
+   cards:()=>db.cards,masks:()=>db.masks,currentMask:mask().id,
+   read:coupleState,look:beAvatarLook,avatar:avatarMarkup,
+   appearance:(c,m)=>(db.coupleAppearance||{})[pair(c,m)],toneOf:beSolidTone,days:coupleDays,
+   enter:async(c,m)=>{await enterMask(m);if(coupleState(c,m)?.status!=='active')throw Error('情侣空间尚未开通');coupleChooseRole(c.id)},
+   manage:async m=>{await enterMask(m);beCoupleManageChooser()},close:()=>openApp('home')
+  });
+ }).catch(e=>{if(root.isConnected){console.warn('情侣小屋加载失败',e);beCoupleManageChooser()}});
+}
+function beCoupleManageChooser(){
  const m=mask();
  const sorted=[...db.cards].sort((a,b)=>{const rank=c=>({active:0,pending:1}[coupleState(c,m)?.status]??2);return rank(a)-rank(b)});
- shell.innerHTML='<section class="beCouplePage beCoupleChooser"><div class="beCoupleBackdrop"></div><button class="beCoupleSnow" aria-label="返回桌面" onclick="openApp(\'home\')">'+coupleSnowMarkup()+'</button><div class="beCoupleHeading"><small>OUR LITTLE WORLD</small><h1>情侣空间</h1></div><p class="beCoupleChooserIntro">今天，想进入谁的空间？</p><div class="beCoupleRoleList">'+sorted.map(c=>{const s=coupleState(c,m);return '<button type="button" class="beCoupleRole" data-couple-role="'+esc(c.id)+'">'+avatarMarkup(c)+'<span><strong>'+esc(c.name)+'</strong><small>'+esc(s?.status==='active'?'在一起的第 '+coupleDays(s.startDate)+' 天'+(typeof window!=='undefined'&&window.__beCoupleSpace?.unread(s)?' · '+window.__beCoupleSpace.unread(s)+' 条新动态':''):s?coupleLabels[s.status]:'尚未开通 · 可以发送邀请')+'</small></span><span class="beCoupleRoleArrow">›</span></button>'}).join('')+'</div></section>';
+ shell.innerHTML='<section class="beCouplePage beCoupleChooser"><div class="beCoupleBackdrop"></div><button class="beCoupleSnow" aria-label="返回小屋" onclick="beCoupleChooser()">'+coupleSnowMarkup()+'</button><div class="beCoupleHeading"><small>OUR LITTLE WORLD</small><h1>情侣空间</h1></div><p class="beCoupleChooserIntro">管理绑定与邀请</p><div class="beCoupleRoleList">'+sorted.map(c=>{const s=coupleState(c,m);return '<button type="button" class="beCoupleRole" data-couple-role="'+esc(c.id)+'">'+avatarMarkup(c)+'<span><strong>'+esc(c.name)+'</strong><small>'+esc(s?.status==='active'?'在一起的第 '+coupleDays(s.startDate)+' 天'+(typeof window!=='undefined'&&window.__beCoupleSpace?.unread(s)?' · '+window.__beCoupleSpace.unread(s)+' 条新动态':''):s?coupleLabels[s.status]:'尚未开通 · 可以发送邀请')+'</small></span><span class="beCoupleRoleArrow">›</span></button>'}).join('')+'</div></section>';
  beApplyCouplePalette(shell.querySelector('.beCouplePage'));
  for(const button of shell.querySelectorAll('[data-couple-role]'))button.onclick=()=>coupleChooseRole(button.dataset.coupleRole);
 }
