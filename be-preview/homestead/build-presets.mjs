@@ -169,7 +169,9 @@ function makeLevel(spec,index,id,opened){
   }
   // The closet and ensuite doors occupy adjacent bays. Park the closet leaf
   // toward the left bay rather than across the bathroom entrance.
-  if(index===1&&level.walls['h:3,2']?.type==='door')level.walls['h:3,2'].hinge='right';
+  if(index===1){
+   for(const edge of ['h:3,2','v:11,3'])if(level.walls[edge]?.type==='door')level.walls[edge].hinge='right';
+  }
  }
  if(id==='jiangnan-courtyard'){
   if(index===0){
