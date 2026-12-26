@@ -247,32 +247,32 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
  async function surveyEstate(){
   release();setMode('site');
   const root=makeRoot('beBuildPlacement');root.setAttribute('aria-label','听雨水院选址预览');
-  root.innerHTML='<div class="beBuildSiteTop"><strong>听雨 · 实地选址</strong><button type="button" data-estate-back>返回</button></div><div data-site-reasons role="status">加载实际建筑…</div><p>拖动岛屿地面调整院落位置。施工后自动生成整体地基；当前为固定结构，家具装修尚未开放。</p><div class="beBuildRotation"><label>朝向 <input data-estate-angle type="range" min="0" max="360" step="1" value="0"></label><span data-estate-degree>0°</span></div><ul data-estate-cost></ul><button type="button" data-estate-build disabled>确认施工</button>';
+  root.innerHTML='<div class="beBuildSiteTop"><strong>听雨 · 实地选址</strong><button type="button" data-estate-back>返回</button></div><div data-site-reasons role="status">加载实际建筑…</div><p>拖动岛屿地面调整院落位置。施工后自动生成整体地基；当前为固定结构，家具装修尚未开放。</p><div class="beBuildRotation"><label>朝向 <input data-estate-angle type="range" min="0" max="360" step="1" value="0"></label><span data-estate-degree>0°</span></div><button type="button" data-estate-auto>自动寻找合适地形</button><ul data-estate-cost></ul><button type="button" data-estate-build disabled>确认施工</button>';
   root.querySelector('[data-estate-back]').onclick=board;
   const status=root.querySelector('[data-site-reasons]');
   try{
-   const {estateCenter,estateSite,surveyEstateSite}=await import('./tingyu-estate-site.mjs?v=2');
+   const {estateCenter,estateSite,surveyEstateSite,findEstateSite}=await import('./tingyu-estate-site.mjs?v=3');
    if(!root.isConnected||signal.aborted)return;
    const start=enterOverview();
    scene.setPaused(false);scene.setHarvestMode(true);
    scene.focusConstruction(start.x,start.z,Math.max(70,Math.hypot(estateSite[2]-estateSite[0],estateSite[3]-estateSite[1])*1.45));
    placement={root,center:estateCenter,pose:{x:start.x-estateCenter[0],z:start.z-estateCenter[1],angle:0},adjustable:true};
    const submit=root.querySelector('[data-estate-build]'),costs=root.querySelector('[data-estate-cost]');
-   let lastError='';
+   let lastError='',searching=false,searchToken=0;
    function repaint(){
     if(placement?.root!==root)return;
     const pose=placement.pose,current=state();
     const report=surveyEstateSite(scene.world,pose,[...current.buildings,...(current.estates??[])]);
     status.dataset.valid=String(!report.errors.length);
-    status.textContent='用地 '+report.area.toFixed(1)+'㎡ · 地面高差 '+report.foundationRise.toFixed(2)+'m · '+(report.errors.length?report.errors.join(' · '):'通过初步选址检查')+(report.clear.length?' · 小型植被 '+report.clear.length+' 株':'')+(current.estates?.length?' · 每座岛暂限一座水院':'')+(lastError?' · '+lastError:'');
+    status.textContent='用地 '+report.area.toFixed(1)+'㎡ · 地面高差 '+report.foundationRise.toFixed(2)+'m · 缓坡 '+report.apron+'m · '+(report.errors.length?report.errors.join(' · '):'通过初步选址检查')+(report.clear.length?' · 小型植被 '+report.clear.length+' 株':'')+(current.estates?.length?' · 每座岛暂限一座水院':'')+(lastError?' · '+lastError:'');
     costs.replaceChildren(...Object.entries(estateCost).map(([id,n])=>line(items[id].name+' '+(current.inventory[id]??0)+' / '+n,'li')));
-    submit.disabled=savePending||!scene.constructionReady()||!!report.errors.length||!!current.estates?.length||!hasMaterials(estateCost);
+    submit.disabled=searching||savePending||!scene.constructionReady()||!!report.errors.length||!!current.estates?.length||!hasMaterials(estateCost);
     submit.textContent=report.clear.length?'清理小型植被并施工':'确认施工';
     void scene.previewEstateSite({...pose,y:report.y},!report.errors.length).catch(e=>{if(root.isConnected)status.textContent='预览加载失败：'+e.message});
    }
    // Full-plot terrain sampling is bounded and deferred while dragging.
    // A single pending survey always uses the latest pose.
-   placement.repaint=()=>{if(estateSurveyTimer)return;estateSurveyTimer=setTimeout(()=>{estateSurveyTimer=0;repaint()},140);};
+   placement.repaint=()=>{if(searching){searchToken++;searching=false;root.querySelector('[data-estate-auto]').disabled=false;}if(estateSurveyTimer)return;estateSurveyTimer=setTimeout(()=>{estateSurveyTimer=0;repaint()},140);};
    function rotate(angle){
     if(placement?.root!==root)return;
     const pose=placement.pose,old=rotateXZ(...estateCenter,pose.angle),next=rotateXZ(...estateCenter,angle);
@@ -280,8 +280,20 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
     root.querySelector('[data-estate-degree]').textContent=Math.round(angle/radians)+'°';
     placement.repaint();
    }
+   root.querySelector('[data-estate-auto]').onclick=async()=>{
+    if(searching||savePending||placement?.root!==root)return;
+    const token=++searchToken,button=root.querySelector('[data-estate-auto]');searching=true;button.disabled=true;submit.disabled=true;lastError='';status.textContent='正在分批勘测岛屿地形…';
+    try{
+     const current=state(),pose=placement.pose,offset=rotateXZ(...estateCenter,pose.angle);
+     const found=await findEstateSite(scene.world,{x:pose.x+offset[0],z:pose.z+offset[1]},[...current.buildings,...(current.estates??[])],{cancel:()=>signal.aborted||placement?.root!==root||token!==searchToken});
+     if(token!==searchToken||placement?.root!==root)return;
+     if(found){placement.pose=found.pose;const degree=Math.round(found.pose.angle/radians);root.querySelector('[data-estate-angle]').value=String(degree);root.querySelector('[data-estate-degree]').textContent=degree+'°';scene.focusConstruction(found.x,found.z,Math.max(70,Math.hypot(estateSite[2]-estateSite[0],estateSite[3]-estateSite[1])*1.45));}
+     else lastError='自动勘测未找到可安全施工的候选地块；可清理障碍后重试';
+    }catch(e){lastError=e.message;}
+    finally{if(token===searchToken&&placement?.root===root){searching=false;button.disabled=false;repaint();}}
+   };
    submit.onclick=async()=>{
-    if(savePending||placement?.root!==root)return;
+    if(searching||savePending||placement?.root!==root)return;
     savePending=true;submit.disabled=true;lastError='';
     try{
      const next=planEstateConstruction(state(),scene.world,placement.pose,{clearPlants:true});
