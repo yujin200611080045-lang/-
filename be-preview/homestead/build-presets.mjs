@@ -8,20 +8,24 @@ const green=['pine','thatch','#788050',34];
 const slate=['pine','fieldstone','#647778',25];
 const specifications=[
  {id:'jiangnan-grand-court',rank:5,source:'原创游戏图纸',name:'听雨 · 新中式大宅',metric:{x:Object.fromEntries(Array.from({length:15},(_,i)=>[i,2])),z:Object.fromEntries(Array.from({length:12},(_,i)=>[i,2]))},levels:[
-  {style:['limestone','limestone','#535957',28],roof:'gable',frame:'plain',height:4.2,entry:'h:7,6',stair:{x:12,z:1,dir:1},
-   rooms:[area('正厅',4,0,7,6),area('正厅',3,0,1,12),area('正厅',11,0,1,12),
-    area('厨房',0,0,3,2),area('餐厅',0,2,3,3),area('书房',0,5,3,2),area('客房套间',0,7,3,3),area('客卫',0,10,3,2),
-    area('楼梯厅',12,0,3,5),area('家庭起居室',12,5,3,3),area('影音室',12,8,3,2),area('公共卫浴',12,10,3,1),area('储物间',12,11,3,1)],
-   doors:[['厨房','餐厅'],['餐厅','正厅'],['书房','正厅'],['客房套间','正厅'],['客房套间','客卫'],['楼梯厅','正厅'],['家庭起居室','正厅'],['影音室','正厅'],['公共卫浴','正厅'],['正厅','储物间']],
+  {style:['limestone','limestone','#535957',20],roof:'gable',frame:'plain',height:4.2,entry:'h:7,6',stair:{x:6,z:0,dir:0},
+   rooms:[area('西廊',3,0,1,12),area('西廊',4,0,1,6),
+    area('楼梯厅',5,0,5,1),area('挑高客厅',5,1,5,4),area('玄关',5,5,5,1),
+    area('东廊',11,0,1,12),area('东廊',10,0,1,6),
+    area('厨房',0,0,3,2),area('餐厅',0,2,3,2),area('书房',0,4,3,2),area('客房套间',0,6,3,3),area('客卫',0,9,3,1),area('公共卫浴',0,10,3,2),
+    area('家庭起居室',12,0,3,3),area('影音室',12,3,3,3),area('客卧',12,6,3,3),area('储物间',12,9,3,3)],
+   doors:[['西廊','楼梯厅'],['西廊','挑高客厅'],['挑高客厅','玄关'],['玄关','东廊'],
+    ['厨房','餐厅'],['餐厅','西廊'],['书房','西廊'],['客房套间','西廊'],['客房套间','客卫'],['公共卫浴','西廊'],
+    ['家庭起居室','东廊'],['影音室','东廊'],['客卧','东廊'],['储物间','东廊']],
    glazing:['h:4,6','h:5,6','h:6,6','h:8,6','h:9,6','h:10,6',...Array.from({length:6},(_,i)=>'v:4,'+(6+i)),...Array.from({length:6},(_,i)=>'v:11,'+(6+i))].filter(e=>!['v:4,8','v:11,8'].includes(e)),
    glassDoors:['h:7,6','v:4,8','v:11,8']},
-  {style:['limestone','limestone','#535957',28],roof:'gable',frame:'plain',height:4.2,
-   rooms:[area('上层起居厅',0,4,15,2),area('上层起居厅',12,1,1,3),area('上层起居厅',4,0,4,4),
-    area('主卧套间',0,0,4,2),area('衣帽间',0,2,2,2),area('主卫',2,2,2,2),
-    area('次卧',8,0,4,2),area('第三卧室',8,2,4,2),area('卫浴',13,0,2,4)],
-   voids:[[5,1],[6,1],[7,1],[5,2],[6,2],[7,2]],
-   doors:[['上层起居厅','主卧套间'],['主卧套间','衣帽间'],['主卧套间','主卫'],['上层起居厅','次卧'],['上层起居厅','第三卧室'],['上层起居厅','卫浴']],
-   glazing:['h:4,6','h:5,6','h:6,6','h:7,6','h:8,6','h:9,6','h:10,6']}
+  {style:['limestone','limestone','#535957',20],roof:'gable',frame:'plain',height:4.2,
+   rooms:[area('观景回廊',5,0,6,5),
+    area('主卧套间',2,0,3,2),area('衣帽间',2,2,2,2),area('主卫',4,2,1,2),area('家庭书房',2,4,3,1),
+    area('次卧',11,0,2,2),area('第三卧室',11,2,2,2),area('卫浴',11,4,2,1)],
+   voids:[[6,2],[7,2],[8,2],[6,3],[7,3],[8,3]],
+   doors:[['观景回廊','主卧套间'],['主卧套间','衣帽间'],['主卧套间','主卫'],['观景回廊','家庭书房'],['观景回廊','次卧'],['观景回廊','第三卧室'],['观景回廊','卫浴']],
+   glazing:['h:5,5','h:6,5','h:7,5','h:8,5','h:9,5','h:10,5']}
  ]},
  {id:'jiangnan-courtyard',rank:4,source:'原创游戏图纸',name:'听雨 · 新中式庭院',levels:[
   {style:['limestone','limestone','#535957',26],roof:'gable',frame:'plain',height:4.2,entry:'h:5,0',stair:{x:1,z:0,dir:0},
@@ -86,6 +90,24 @@ const specifications=[
   {style:['masonry','pine','#ac7862',24],roof:'hip',rooms:[area('中央楼梯廊',3,0,3,7),area('次卧',0,0,3,2),area('衣帽与卫浴',0,2,3,2),area('主卧',0,4,3,3),area('家庭起居室',6,0,3,2),area('卧室三',6,2,3,2),area('卧室四',6,4,3,3)],doors:[['中央楼梯廊','次卧'],['中央楼梯廊','衣帽与卫浴'],['中央楼梯廊','主卧'],['中央楼梯廊','家庭起居室'],['中央楼梯廊','卧室三'],['中央楼梯廊','卧室四']]}
  ]},
 ];
+
+// Frozen V767 plan for exact-match safe upgrades. Not shown in the catalog.
+const legacyGrandCourt={id:'jiangnan-grand-court',rank:5,source:'原创游戏图纸',name:'听雨 · 新中式大宅',metric:{x:Object.fromEntries(Array.from({length:15},(_,i)=>[i,2])),z:Object.fromEntries(Array.from({length:12},(_,i)=>[i,2]))},levels:[
+  {style:['limestone','limestone','#535957',28],roof:'gable',frame:'plain',height:4.2,entry:'h:7,6',stair:{x:12,z:1,dir:1},
+   rooms:[area('正厅',4,0,7,6),area('正厅',3,0,1,12),area('正厅',11,0,1,12),
+    area('厨房',0,0,3,2),area('餐厅',0,2,3,3),area('书房',0,5,3,2),area('客房套间',0,7,3,3),area('客卫',0,10,3,2),
+    area('楼梯厅',12,0,3,5),area('家庭起居室',12,5,3,3),area('影音室',12,8,3,2),area('公共卫浴',12,10,3,1),area('储物间',12,11,3,1)],
+   doors:[['厨房','餐厅'],['餐厅','正厅'],['书房','正厅'],['客房套间','正厅'],['客房套间','客卫'],['楼梯厅','正厅'],['家庭起居室','正厅'],['影音室','正厅'],['公共卫浴','正厅'],['正厅','储物间']],
+   glazing:['h:4,6','h:5,6','h:6,6','h:8,6','h:9,6','h:10,6',...Array.from({length:6},(_,i)=>'v:4,'+(6+i)),...Array.from({length:6},(_,i)=>'v:11,'+(6+i))].filter(e=>!['v:4,8','v:11,8'].includes(e)),
+   glassDoors:['h:7,6','v:4,8','v:11,8']},
+  {style:['limestone','limestone','#535957',28],roof:'gable',frame:'plain',height:4.2,
+   rooms:[area('上层起居厅',0,4,15,2),area('上层起居厅',12,1,1,3),area('上层起居厅',4,0,4,4),
+    area('主卧套间',0,0,4,2),area('衣帽间',0,2,2,2),area('主卫',2,2,2,2),
+    area('次卧',8,0,4,2),area('第三卧室',8,2,4,2),area('卫浴',13,0,2,4)],
+   voids:[[5,1],[6,1],[7,1],[5,2],[6,2],[7,2]],
+   doors:[['上层起居厅','主卧套间'],['主卧套间','衣帽间'],['主卧套间','主卫'],['上层起居厅','次卧'],['上层起居厅','第三卧室'],['上层起居厅','卫浴']],
+   glazing:['h:4,6','h:5,6','h:6,6','h:7,6','h:8,6','h:9,6','h:10,6']}
+ ]};
 
 const wall=(type='wall')=>({type,material:'',frame:''});
 function makeLevel(spec,index,id,opened){
@@ -155,13 +177,18 @@ function makeLevel(spec,index,id,opened){
    level.walls['v:10,11']={type:'wall',material:'limestone',frame:''};
   }
   for(const [k,name] of roomByCell){
-   level.cells[k]=/卫|厨房/.test(name)?'fieldstone':'walnut';
+   level.cells[k]=spec.legacyGrandCourt?(/卫|厨房/.test(name)?'fieldstone':'walnut'):index===0||/卫/.test(name)?'limestone':'pine';
    const [x,z]=cellPoint(k);
-   level.zones[k]={...level.roof,pitch:index===1?22:26,color:'#535957'};
+   level.zones[k]={...level.roof,pitch:spec.legacyGrandCourt?(index===1?22:26):index===1?(x>=5&&x<=10?20:16):18,color:'#535957'};
   }
   for(const w of Object.values(level.walls)){
    if(w.frame==='panoramic')Object.assign(w,{material:'limestone',width:1.88,openingHeight:level.height-.16});
    else if(w.type==='door'&&w.material!=='limestone')Object.assign(w,{material:'walnut',mode:'slide',width:w.width??1.55,openingHeight:w.openingHeight??2.65});
+  }
+  // The closet and ensuite doors occupy adjacent bays. Park the closet leaf
+  // toward the left bay rather than across the bathroom entrance.
+  if(index===1&&!spec.legacyGrandCourt){
+   for(const edge of ['h:3,2','v:11,3'])if(level.walls[edge]?.type==='door')level.walls[edge].hinge='right';
   }
  }
  if(id==='jiangnan-courtyard'){
@@ -222,7 +249,7 @@ function buildPreset(spec){
  }
  let opened=new Set();
  const levels=spec.levels.map((level,index)=>{
-  const next=makeLevel(level,index,spec.id,opened);
+  const next=makeLevel(spec===legacyGrandCourt?{...level,legacyGrandCourt:true}:level,index,spec.id,opened);
   // Seed the next level's labels and doors clear of the stair run.
   opened=new Set(next.stairs.flatMap(stair=>floorStair(stair,next.height+floorSlab).cells));
   return next;
@@ -251,6 +278,7 @@ export function upgradeVillaTerrace(plan){
  upper.walls[edge]={type:'door',mode:'slide',frame:'panoramic',material:'limestone',width:1.8,openingHeight:upper.height-.18};
  return true;
 }
+export function legacyGrandCourtPlan(){return buildPreset(legacyGrandCourt).plan}
 export function listBuildingPresets(){return specifications.map(buildPreset)}
 export function listPreviewPresets(){const original=buildPreset(specifications.find(s=>s.id==='modern-canopy-villa'));const candidate=integratedVillaCandidate(original.plan);return [{...candidate,id:'modern-canopy-villa-b1',rank:5,source:'三层住宅 · 试用施工',previewOnly:false,legacy:false}];}
 export function copyBuildingPreset(preset){

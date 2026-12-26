@@ -11,7 +11,7 @@ import {materials} from './build-materials.mjs?v=2';
 import {cellSize,cellKey,cellPoint,edgePoint,edgeCells,cellEdges,floorSlab,describePlan,openingDimensions} from './build-plan.mjs?v=21';
 
 import {localPoint,poseAngle,worldPoint} from './build-transform.mjs?v=1';
-import {grandCourtRoofRectangles,grandCourtLandscape,grandMoonPortal,grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=38';
+import {grandCourtRoofRectangles,grandCourtLandscape,grandMoonPortal,grandCourtFront,jiangnanTeaPavilion,modernMoonPortal,moonPortalHalfWidth,modernGardenWallHeight,jiangnanPortal,gardenArchHalfWidth,roofRectangles,blocksHouse,doorHinge,doorKey,doorOpenAngle,doorTarget,doorOutward,doorSpan,doorTop,edgeCenter,entryDepth,entrySteps,entryTread,entryProfile,entryWidth,houseCenter,surfaceCandidates,treadWidth,wallDepth} from './build-space.mjs?v=40';
 
 import {axisAt,bay,pointAt,rectAt,edgeAt,stairAt,cellAt} from './build-metric.mjs?v=2';
 import {roofProfile} from './build-roof-profile.mjs?v=1';
@@ -311,7 +311,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const p=pool,deck=p.deck,depth=p.depth;
    for(const r of p.water)block(2,'limestone',(r.x0+r.x1)/2,y+.035,(r.z0+r.z1)/2,r.x1-r.x0,.025,r.z1-r.z0,{color:'#344f50'});
    // Flush deck avoids a step at the open east approach. No coping across the dry entrance.
-   block(1,'walnut',(deck.x0+deck.x1)/2,y+.017,(deck.z0+deck.z1)/2,deck.x1-deck.x0,.04,deck.z1-deck.z0,{color:'#88705b'});
+   block(1,'walnut',(deck.x0+deck.x1)/2,y+.017,(deck.z0+deck.z1)/2,deck.x1-deck.x0,.04,deck.z1-deck.z0,{color:'#c8b194'});
    const rim=(x,z,w,d)=>block(2,'limestone',x,y+.052,z,w,.074,d,{color:'#7e8580'});
    rim(p.x0+.055,(p.z0+p.z1)/2,.11,p.z1-p.z0);
    for(const z of [p.z0+.055,p.z1-.055])rim((p.x0+p.x1)/2,z,p.x1-p.x0,.11);
@@ -373,6 +373,9 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
      block(1,'fieldstone',cx,floorY-.055,cz,w,.13,d,{color:border?'#818781':'#959b96'});
      // Flush rectangular paving joints: no raised edges or extra collision.
      for(const dx of [-1,1])for(const dz of [-1,1])block(1,'limestone',cx+dx*w/4,floorY+.013,cz+dz*d/4,w/2-.025,.004,d/2-.025,{color:border?'#90978f':'#a5aaa4'});
+    }else if(grandCourt&&!level.decks[key]&&['walnut','pine','limestone','fieldstone',''].includes(material)){
+     const wood=index>0&&(material==='walnut'||material==='pine');
+     block(1,wood?'pine':'limestone',cx,floorY-.055,cz,w,.13,d,{color:wood?'#e0cdb1':'#e2ded3'});
     }else if(gardenWalk){
      block(1,'walnut',cx,floorY-.055,cz,w,.13,d,{color:'#917965'});
     }else
@@ -414,7 +417,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const grandMoon=grandMoonPortal(level,edge,wall),archTop=grandMoon?2.18:1.84,bands=grandMoon?64:40,step=archTop/bands;
     for(let i=0;i<bands;i++){
      const lo=i*step,hi=(i+1)*step;
-     const low=grandMoon?.32:.46,half=Math.min(moonPortalHalfWidth(Math.max(low,lo),grandMoon),moonPortalHalfWidth(Math.max(low,hi),grandMoon));
+     const low=grandMoon?0:.46,half=Math.min(moonPortalHalfWidth(Math.max(low,lo),grandMoon),moonPortalHalfWidth(Math.max(low,hi),grandMoon));
      const fill=Math.max(.01,wallLength/2-half);
      for(const sign of [-1,1]){
       across(2,'limestone',edge,y+(lo+hi)/2,grandMoon?fill:fill+.008,grandMoon?step:step+.004,width,sign*(half+fill/2),'#e9e5dc');
@@ -730,8 +733,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     const u=(a+b)/2,dy=yB-yA,angle=Math.atan2(dy,b-a),span=Math.hypot(b-a,dy);
     roofBlock(u,alongCenter,top+(yA+yB)/2,span,grandCourt?.095:modernJiangnan?.16:.107,alongLength,{color:grandCourt?'#484d4e':spec.color,rz:angle});
     if(modernJiangnan||grandCourt){
-     const count=Math.max(1,Math.ceil(alongLength/(grandCourt?.23:.32)));
-     for(let i=0;i<count;i++)roofBlock(u,alongCenter-alongLength/2+(i+.5)*alongLength/count,top+(yA+yB)/2+(grandCourt?.062:.078),span,grandCourt?.035:.035,grandCourt?.075:.045,{color:grandCourt?'#373d3e':'#434947',rz:angle});
+     const count=Math.max(1,Math.ceil(alongLength/(grandCourt?.34:.32)));
+     for(let i=0;i<count;i++)roofBlock(u,alongCenter-alongLength/2+(i+.5)*alongLength/count,top+(yA+yB)/2+(grandCourt?.062:.078),span,grandCourt?.025:.035,grandCourt?.10:.045,{color:grandCourt?'#414747':'#434947',rz:angle});
     }
     for(const v of [alongStart-alongEave[0],alongStart+long+alongEave[1]])
      roofBlock(u,v,top+(yA+yB)/2-.072,span+.025,grandCourt?.065:.095,grandCourt?.075:.095,{mat:'pine',color:grandCourt?'#50483f':trim,rz:angle});
