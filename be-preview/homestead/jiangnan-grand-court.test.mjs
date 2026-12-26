@@ -29,3 +29,41 @@ test('paired courtyard gate blocks the centre when closed and clears it when ope
  assert.ok(blocksGrandCourtGate(edge,slot.level.height,-Math.PI/2,h.x,h.z-h.span/4,.24,wall,d.metric));
  assert.ok(blocksGrandCourtGate(edge,slot.level.height,-Math.PI/2,h.x+h.span,h.z-h.span/4,.24,wall,d.metric));
 });
+
+import {rectAt} from './build-metric.mjs';
+test('replanned grand court has a recessed upper footprint and walkable atrium gallery on all four sides',()=>{
+ const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan),u=d.levels[1];
+ assert.equal(Object.keys(u.level.cells).length,55);
+ for(const key of ['5,2','5,3','9,2','9,3','6,1','7,1','8,1','6,4','7,4','8,4']){
+  assert.ok(Object.hasOwn(u.level.cells,key)&&!u.holes.has(key),'missing gallery floor '+key);
+ }
+ for(const key of ['6,2','7,2','8,2','6,3','7,3','8,3'])for(const edge of [
+  'h:'+key,'v:'+key,'h:'+key.split(',').map((v,i)=>Number(v)+(i===1?1:0)).join(','),'v:'+key.split(',').map((v,i)=>Number(v)+(i===0?1:0)).join(',')
+ ])assert.ok(!u.walls.has(edge),'wall adjacent to atrium '+edge);
+ assert.equal(d.levels[0].walks[0].enter,'5,0');
+ assert.equal(d.levels[0].walks[0].exit,'10,0');
+});
+test('replanned indoor room labels are reachable through actual walking contact from both floor landings',()=>{
+ const p=listBuildingPresets().find(p=>p.id==='jiangnan-grand-court'),d=describePlan(p.plan);
+ const pose={x:0,y:1,z:0,angle:0},terrain={sample:()=>({y:0,shore:1,slope:0,waterLevel:null})};
+ const world={terrain,blocksWalking:()=>false,structureFloors:(x,z)=>surfaceCandidates(d,pose,terrain,x,z,true),blocksStructure:(x,z,feet,head,options)=>blocksHouse(d,pose,x,z,feet,head,()=>-Math.PI/2,options.radius)};
+ for(const [i,slot] of d.levels.entries()){
+  const start=i===0?'7,5':'10,0',feet=pose.y+slot.y;
+  const blocked=new Set([...slot.holes,...slot.walks.flatMap(w=>w.cells)]);
+  const allowed=k=>Object.hasOwn(slot.level.cells,k)&&!slot.level.decks[k]&&!blocked.has(k);
+  const seen=new Set([start]),queue=[start];
+  for(let j=0;j<queue.length;j++){
+   const [x,z]=queue[j].split(',').map(Number),a=rectAt(d.metric,x,z);
+   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const k=(x+dx)+','+(z+dz);if(seen.has(k)||!allowed(k))continue;
+    const b=rectAt(d.metric,x+dx,z+dz);let pass=true;
+    for(let t=0;t<=10;t++){
+     const c=walkingContact(world,a.x+(b.x-a.x)*t/10,a.z+(b.z-a.z)*t/10,feet,{height:1.7,radius:.24});
+     if(!c||Math.abs(c.feet-feet)>.04){pass=false;break}
+    }
+    if(pass){seen.add(k);queue.push(k)}
+   }
+  }
+  for(const [key,name] of Object.entries(slot.level.rooms))assert.ok(seen.has(key),'unreachable '+i+' '+name+' '+key);
+ }
+});
