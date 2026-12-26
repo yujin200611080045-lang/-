@@ -30,8 +30,8 @@ button[aria-pressed=true]{background:#525e55;color:white}button:focus-visible{ou
 </nav>
 <script type="module">
 import * as THREE from '../park-vendor/three.module.js';
-import {createTingyu} from './tingyu-watercourt-model.mjs?v=2';
-import {suites} from './tingyu-watercourt-plan.mjs?v=2';
+import {createTingyu} from './tingyu-watercourt-model.mjs?v=3';
+import {suites} from './tingyu-watercourt-plan.mjs?v=3';
 const stage=document.querySelector('#stage'),notice=document.querySelector('#notice'),stats=document.querySelector('#stats');
 const suitePanel=document.querySelector('#suite-plans'),suiteButton=document.querySelector('[data-suites]');
 const ns='http://www.w3.org/2000/svg';
@@ -66,15 +66,15 @@ try{
  const model=createTingyu(),scene=new THREE.Scene();
  scene.background=new THREE.Color(0xe6e9e3);scene.add(model.root);
  const light=new THREE.HemisphereLight(0xf7fbff,0xbab09a,2.05);scene.add(light);
- const sun=new THREE.DirectionalLight(0xffead0,2.6);sun.position.set(-20,35,26);sun.target.position.set(0,0,10);scene.add(sun.target);scene.add(sun);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:85});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;
+ const sun=new THREE.DirectionalLight(0xffead0,2.6);sun.position.set(-20,35,26);sun.target.position.set(0,0,10);scene.add(sun.target);scene.add(sun);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:85});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;
  const fill=new THREE.DirectionalLight(0xd9e8ff,.6);fill.position.set(16,12,-22);scene.add(fill);
  const camera=new THREE.PerspectiveCamera(39,1,.1,180);
  const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'low-power',alpha:false});
  renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
  renderer.domElement.setAttribute('aria-label','可旋转的听雨三维建筑');stage.prepend(renderer.domElement);
- let az=.31,el=.48,distance=52,stopped=false,disposed=false;
- const target=new THREE.Vector3(0,2.8,11.5),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+ let az=.31,el=.48,distance=57,stopped=false,disposed=false;
+ const target=new THREE.Vector3(0,2.8,11),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  function draw(){
   if(stopped||disposed)return;
   const d=distance*Math.max(1,1/camera.aspect);
@@ -101,7 +101,7 @@ try{
   if(b===suiteButton){suitePanel.hidden=!suitePanel.hidden;suiteButton.setAttribute('aria-pressed',String(!suitePanel.hidden));return;}
   suitePanel.hidden=true;suiteButton.setAttribute('aria-pressed','false');
   if(b.dataset.mode){model.setView(b.dataset.mode);renderer.shadowMap.needsUpdate=true;for(const other of document.querySelectorAll('[data-mode]'))other.setAttribute('aria-pressed',String(other===b));if(b.dataset.mode!=='all')el=1.13}
-  if(b.dataset.camera){({front:()=>{az=0;el=.13;distance=44},orbit:()=>{az=.31;el=.48;distance=52},top:()=>{az=0;el=1.55;distance=51}}[b.dataset.camera])()}
+  if(b.dataset.camera){({front:()=>{az=0;el=.13;distance=49},orbit:()=>{az=.31;el=.48;distance=57},top:()=>{az=0;el=1.55;distance=56}}[b.dataset.camera])()}
   if(b.dataset.zoom)distance=clamp(distance*Number(b.dataset.zoom),16,95);
   draw();
  });
