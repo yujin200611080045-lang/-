@@ -304,10 +304,10 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   const pool=index===0?(villaPool(description)??jiangnanGardenPool(description)):null;
   if(pool?.deck){
    const p=pool,deck=p.deck,depth=p.depth;
-   for(const r of p.water)block(2,'limestone',(r.x0+r.x1)/2,y+.035,(r.z0+r.z1)/2,r.x1-r.x0,.025,r.z1-r.z0,{color:'#476968'});
+   for(const r of p.water)block(2,'limestone',(r.x0+r.x1)/2,y+.035,(r.z0+r.z1)/2,r.x1-r.x0,.025,r.z1-r.z0,{color:'#344f50'});
    // Flush deck avoids a step at the open east approach. No coping across the dry entrance.
-   block(1,'walnut',(deck.x0+deck.x1)/2,y+.017,(deck.z0+deck.z1)/2,deck.x1-deck.x0,.04,deck.z1-deck.z0,{color:'#94765b'});
-   const rim=(x,z,w,d)=>block(2,'limestone',x,y+.065,z,w,.10,d,{color:'#b5b6ac'});
+   block(1,'walnut',(deck.x0+deck.x1)/2,y+.017,(deck.z0+deck.z1)/2,deck.x1-deck.x0,.04,deck.z1-deck.z0,{color:'#88705b'});
+   const rim=(x,z,w,d)=>block(2,'limestone',x,y+.052,z,w,.074,d,{color:'#7e8580'});
    rim(p.x0+.055,(p.z0+p.z1)/2,.11,p.z1-p.z0);
    for(const z of [p.z0+.055,p.z1-.055])rim((p.x0+p.x1)/2,z,p.x1-p.x0,.11);
    for(const [a,b] of [[p.z0,deck.z0],[deck.z1,p.z1]])rim(p.x1-.055,(a+b)/2,.11,b-a);
@@ -359,8 +359,12 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     if(gardenCourt&&(modernJiangnan&&[3,4].includes(x)&&[6,7].includes(z))){
      block(1,'walnut',cx,floorY-.055,cz,w,.13,d,{color:'#92745c'});
      for(let i=1;i<5;i++)block(1,'walnut',cx-w/2+i*w/5,floorY+.016,cz,.014,.004,d,{color:'#67584a'});
+    }else if(gardenCourt&&grandCourt){
+     // Single large slab per bay, with a fine recessed joint, no coplanar overlay.
+     block(1,'limestone',cx,floorY-.064,cz,w,.112,d,{color:'#777b77'});
+     block(1,'limestone',cx,floorY+.001,cz,w-.018,.018,d-.018,{color:['#b8bab4','#b4b7b1','#bcbeb8'][(x+z*2)%3]});
     }else if(gardenCourt){
-     const border=grandCourt?x===7:modernJiangnan?x===5:x===3||x===5;
+     const border=modernJiangnan?x===5:x===3||x===5;
      block(1,'fieldstone',cx,floorY-.055,cz,w,.13,d,{color:border?'#818781':'#959b96'});
      // Flush rectangular paving joints: no raised edges or extra collision.
      for(const dx of [-1,1])for(const dz of [-1,1])block(1,'limestone',cx+dx*w/4,floorY+.013,cz+dz*d/4,w/2-.025,.004,d/2-.025,{color:border?'#90978f':'#a5aaa4'});
@@ -586,13 +590,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    if(p){
     const cx=(p.x0+p.x1)/2,cz=(p.z0+p.z1)/2,w=p.x1-p.x0,d=p.z1-p.z0;
     for(const [px,pz] of p.posts){
-     block(3,'walnut',px,y+p.height/2,pz,.14,p.height,.14,{color:'#4e4035'});
-     block(3,'limestone',px,y+.06,pz,.19,.12,.19,{color:'#9da39e'});
+     block(3,'walnut',px,y+p.height/2,pz,grandCourt?.12:.14,p.height,grandCourt?.12:.14,{color:'#51463e'});
+     block(3,'limestone',px,y+.04,pz,grandCourt?.16:.19,.08,grandCourt?.16:.19,{color:'#9da39e'});
     }
-    for(const z of [p.z0+.12,p.z1-.12])block(3,'walnut',cx,y+p.height-.12,z,w,.22,.16,{color:'#514338'});
-    for(const x of [p.x0+.12,p.x1-.12])block(3,'walnut',x,y+p.height-.12,cz,.16,.22,d,{color:'#514338'});
-    block(4,'walnut',cx,y+p.height+.025,cz,w+.30,.09,d+.30,{color:'#78634f'});
-    block(4,'limestone',cx,y+p.height+.12,cz,w+(grandCourt?.70:.44),grandCourt?.09:.12,d+(grandCourt?.70:.44),{color:'#414745'});
+    for(const z of [p.z0+.12,p.z1-.12])block(3,'walnut',cx,y+p.height-.12,z,w,grandCourt?.14:.22,.16,{color:'#514338'});
+    for(const x of [p.x0+.12,p.x1-.12])block(3,'walnut',x,y+p.height-.12,cz,.16,grandCourt?.14:.22,d,{color:'#514338'});
+    block(4,'walnut',cx,y+p.height+.025,cz,w+.30,grandCourt?.065:.09,d+.30,{color:'#78634f'});
+    block(4,'limestone',cx,y+p.height+.12,cz,w+(grandCourt?.56:.44),grandCourt?.075:.12,d+(grandCourt?.56:.44),{color:'#414745'});
    }
   }
   if(modernJiangnan&&index===0&&level.walls['h:5,8']?.type==='door'){
