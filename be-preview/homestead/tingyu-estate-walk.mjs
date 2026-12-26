@@ -111,7 +111,7 @@ export function walkEstateRoute(world,start,route,{radius=.18,height=1.2}={}){
 // Objects are distributed at the room perimeter and kept out of every door sweep.
 export function sampleEstateFurniture(){
  const items=[],doors=estateDoors();
- const schemes={bed:['double-bed','nightstand','nightstand','desk','desk-chair','sofa'],bath:['washbasin','toilet','shower-unit'],wc:['washbasin','toilet'],closet:['wardrobe','wardrobe','vanity'],kitchen:['kitchen-cabinet','stove','sink','retro-fridge'],dining:['dining-table','dining-chair','dining-chair'],study:['bookcase','desk','desk-chair','sofa'],living:['sofa','sofa','coffee-table','armchair'],tea:['sofa','coffee-table']};
+ const schemes={bed:['double-bed','nightstand','nightstand','desk','desk-chair','sofa'],bath:['shower-unit','washbasin','toilet'],wc:['washbasin','toilet'],closet:['wardrobe','wardrobe','vanity'],kitchen:['kitchen-cabinet','stove','sink','retro-fridge'],dining:['dining-table','dining-chair','dining-chair'],study:['bookcase','desk','desk-chair','sofa'],living:['sofa','sofa','coffee-table','armchair'],tea:['sofa','coffee-table']};
  const fits=(r,x,z,w,h)=>x-w/2>=r[0]+.16&&x+w/2<=r[2]-.16&&z-h/2>=r[1]+.16&&z+h/2<=r[3]-.16;
  function addRoom(name,r,floor,kind){
   for(const [index,id] of schemes[kind].entries()){
