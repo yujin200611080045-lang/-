@@ -17,7 +17,7 @@ export function createTingyu(){
   if(!batches.has(key))batches.set(key,[]);batches.get(key).push([x,y,z,w,h,d,angle,tilt]);
  }
  const box=(layer,mat,x,y,z,w,h,d,angle=0)=>item(layer,mat,'box',x,y,z,w,h,d,angle);
- const ball=(layer,mat,x,y,z,w,h,d,angle=0)=>item(layer,mat,'sphere',x,y,z,w,h,d,angle);
+ const ball=(layer,mat,x,y,z,w,h,d,angle=0)=>item(layer,mat,Math.max(w,h,d)<1.25?'shrub':'sphere',x,y,z,w,h,d,angle);
  const slab=(layer,mat,r,y,t=.18)=>box(layer,mat,(r[0]+r[2])/2,y-t/2,(r[1]+r[3])/2,r[2]-r[0],t,r[3]-r[1]);
  function bar(layer,mat,x1,z1,x2,z2,y,h,depth=.12){
   const dx=x2-x1,dz=z2-z1;
@@ -161,7 +161,7 @@ export function createTingyu(){
    if(style==='private'){
     add('wood',inner/2,h/2,0,inner-frame*2,h-.18,.045);
     // Recessed elongated panels and a small bronze pull.
-    for(const u of [inner*.24,inner*.76])add('darkWood',u,h/2,.028,.018,h-.42,.012);
+    add('darkWood',inner*.24,h/2,.028,.018,h-.42,.012);
    }else{
     add(style==='closet'?'reed':'glass',inner/2,h/2,0,inner-frame*2,h-.18,.018);
     // Restrained oriental lattice at the lower edge, otherwise clear glass.
@@ -282,7 +282,7 @@ export function createTingyu(){
  }
  // Fine warm-wood perimeter details on the platform; no permanent furniture.
  for(const [x1,z1,x2,z2] of [[a,b,a,d],[c,b,c,d],[a,d,c,d]])bar('garden','darkWood',x1,z1,x2,z2,.34,.07,.10);
- const geometries={box:new THREE.BoxGeometry(1,1,1),sphere:new THREE.IcosahedronGeometry(.5,1),cylinder:new THREE.CylinderGeometry(.5,.65,1,7)};
+ const geometries={box:new THREE.BoxGeometry(1,1,1),sphere:new THREE.IcosahedronGeometry(.5,1),shrub:new THREE.IcosahedronGeometry(.5,0),cylinder:new THREE.CylinderGeometry(.5,.65,1,7)};
  for(const [key,values] of batches){
   const [layer,mat,shape]=key.split('|'),m=new THREE.InstancedMesh(geometries[shape],mats[mat],values.length);
   for(let i=0;i<values.length;i++){
@@ -291,6 +291,7 @@ export function createTingyu(){
   m.instanceMatrix.needsUpdate=true;if(!['glass','reed'].includes(mat)){m.castShadow=layer!=='ground';m.receiveShadow=true;}layers[layer].add(m);
  }
  // Keep a handful of instanced batches rather than one draw call per slat.
+ const doorPane=new THREE.PlaneGeometry(1,1);
  const doorBatches=new Map();
  for(const p of doorParts){
   let parent=p.g;while(parent.parent&&parent.parent!==layers.lower&&parent.parent!==layers.upper&&parent.parent!==layers.garden)parent=parent.parent;
@@ -299,7 +300,7 @@ export function createTingyu(){
   doorBatches.get(key).parts.push(p);
  }
  for(const batch of doorBatches.values()){
-  const m=new THREE.InstancedMesh(geometries.box,mats[batch.mat],batch.parts.length);
+  const m=new THREE.InstancedMesh(['glass','reed'].includes(batch.mat)?doorPane:geometries.box,mats[batch.mat],batch.parts.length);
   m.name='door-detail-'+batch.mat;m.castShadow=!['glass','reed'].includes(batch.mat);m.receiveShadow=m.castShadow;
   m.frustumCulled=false;layers[batch.layer].add(m);batch.mesh=m;
  }
