@@ -343,6 +343,17 @@ export function blocksHouse(description,pose,px,pz,feet,head,doorAngle,radius=.1
    const {x:cx,z:cz,h:horizontal,length}=edgeAt(metric,edge);
    const dx=x-cx,dz=z-cz;
    const along=horizontal?dx:dz,across=horizontal?dz:dx;
+   // At the top of a valid stair the lower partition lies underneath the landing.
+   // The actor's capsule can reach that partition before its centre reaches the landing.
+   // Permit only the final approach along this stair, not arbitrary wall stepping.
+   if(y>=base+slot.level.height-.205&&slot.walks.some(stair=>{
+    const cells=edgeCells(edge);
+    if(!cells.includes(stair.cells.at(-1))||!cells.includes(stair.exit))return false;
+    const p=stairAt(slot.metric,stair),along=(x-p.x)*stair.dx+(z-p.z)*stair.dz;
+    const lateral=Math.abs((x-p.x)*stair.dz-(z-p.z)*stair.dx);
+    const ramp=stairSurface(slot,stair,x,z);
+    return along>=p.run-radius-wallDepth&&along<=p.run&&lateral<=treadWidth/2-radius&&ramp!==null&&Math.abs(y-ramp)<.035;
+   }))continue;
    const opening=openingDimensions(wall,slot.level.height,length);
    const portal=jiangnanPortal(slot.level,edge,wall);
    const moon=modernMoonPortal(slot.level,edge,wall);
