@@ -1,4 +1,5 @@
 import {readEstatePlacement,surveyEstateSite,estateType,estateRevision} from './tingyu-estate-site.mjs?v=2';
+import {localPoint} from './build-transform.mjs?v=1';
 import {estateInfluence} from './tingyu-estate-foundation.mjs';
 import {estateDoors} from './tingyu-estate-walk.mjs?v=2';
 import {spendMaterials,planSiteClear} from './harvest.mjs?v=12';
@@ -20,6 +21,7 @@ export function planEstateConstruction(state,world,pose,{id=makeId(),clearPlants
  if(state.buildings.some(h=>h.id===id)||typeof id!=='string'||!id.trim()||id.length>100)throw Error('建筑编号冲突');
  const report=surveyEstateSite(world,pose,[...state.buildings,...existing]);
  if(report.errors.length)throw Error(report.errors[0]);
+ if((state.outdoor?.animals??[]).some(a=>{const [x,z]=localPoint(report.footprint,a.x,a.z);return Math.abs(x)<=report.footprint.hw+1&&Math.abs(z)<=report.footprint.hd+1;}))throw Error('先移开院落地基范围内的动物');
  if(report.clear.length&&!clearPlants)throw Error('请确认地基范围内的小型植被清理');
  const inventory=spendMaterials(state.inventory,estateCost);
  const clear=report.clear.length?planSiteClear({...state,inventory},world,report.clear):{state:{...state,inventory},events:[],gain:{}};
