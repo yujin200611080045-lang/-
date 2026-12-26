@@ -1,4 +1,4 @@
-import {isEstate,estatePoolCut} from './tingyu-estate-foundation.mjs';
+import {isEstate,estatePoolCut} from './tingyu-estate-foundation.mjs?v=2';
 import {gradeIndex,levelBase} from './basement-contract.mjs';
 import {localPoint,worldPoint} from './build-transform.mjs';
 import {rectAt,cleanMetric} from './build-metric.mjs';

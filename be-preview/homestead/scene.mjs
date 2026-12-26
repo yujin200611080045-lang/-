@@ -1,9 +1,9 @@
-import {createEstateScene} from './tingyu-estate-scene.mjs';
-import {estateVolumes,readEstates} from './tingyu-estate-lifecycle.mjs';
+import {createEstateScene} from './tingyu-estate-scene.mjs?v=2';
+import {estateVolumes,readEstates} from './tingyu-estate-lifecycle.mjs?v=2';
 import {recoveryProfile} from './home-recovery.mjs';
-import {gradingSites,gradeElevation} from './basement-grading.mjs?v=3';
-import {excavationCells,excavationAt} from './basement-excavation.mjs?v=2';
-import {cutTerrainGeometry} from './basement-terrain-mesh.mjs?v=3';
+import {gradingSites,gradeElevation} from './basement-grading.mjs?v=4';
+import {excavationCells,excavationAt} from './basement-excavation.mjs?v=3';
+import {cutTerrainGeometry} from './basement-terrain-mesh.mjs?v=4';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {morphTextureBytes} from './morph-resource-estimate.mjs?v=1';
@@ -20,7 +20,7 @@ import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=4';
 import {safeActorPose,readActorPose,cameraArm,peerBlocksStep} from './avatar-navigation.mjs?v=5';
-import {createCharacter3D} from './character-3d.mjs?v=134';
+import {createCharacter3D} from './character-3d.mjs?v=135';
 import {createPairAnimator} from './pair-animation.mjs?v=15';
 import {applyPairPose,patReaction} from './pair-pose.mjs?v=14';
 import {pairSpec} from './pair-catalog.mjs?v=5';
@@ -40,8 +40,8 @@ import {createAmbience} from './ambience.mjs?v=3';
 import {createWater} from './water.mjs?v=13';
 import {createWaterside} from './waterside.mjs?v=2';
 import {createWorld} from './world.mjs?v=17';
-import {qualityProfiles} from './state.mjs?v=37';
-import {createWalkingCamera} from './walk.mjs?v=103';
+import {qualityProfiles} from './state.mjs?v=38';
+import {createWalkingCamera} from './walk.mjs?v=104';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=69';
 import {coveredPlants} from './build-site.mjs?v=13';
@@ -191,7 +191,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    if(!pose){clearEstateGhost();return;}
    const request=++estateGhostRequest;
    if(!estateGhost){
-    estateModule??=import('./tingyu-watercourt-model.mjs?v=10');
+    estateModule??=import('./tingyu-watercourt-model.mjs?v=11');
     let module;try{module=await estateModule;}catch(error){estateModule=null;throw error;}
     if(disposed||request!==estateGhostRequest)return;
     estateGhost=module.createTingyu();scene.add(estateGhost.root);
@@ -358,7 +358,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    wildlife.root.visible=!flags.hideWildlife;
    measure('ambience',()=>ambience.update(position));
    const viewChanged=interior&&measure('cutaway',()=>built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position));
-   const builtMoved=measure("construction",()=>built.advance(reduced?1:dt));
+   const builtMoved=measure("construction",()=>{const legacy=built.advance(reduced?1:dt),fixed=estateScene.advance(reduced?1:dt);return legacy||fixed;});
    const daylight=(previewClimate??world.climate()).daylight;
    if(measure('windowLighting',()=>built.windowLighting(furniture,daylight)))dirty=true;
    const characterMoved=flags.skipAnimals?false:measure("character",()=>{if(rehearsal){if(rehearsal.ready&&(!rehearsal.config.paused||dirty||!rehearsal.hasPose)){for(const [,a] of allActors())a.group.visible=false;tickTrial(dt);rehearsal.hasPose=true}return !rehearsal.config.paused}pair.step(dt);const animationBudget={economy:economy(),forcePose:fixedPhoto()||Boolean(hands||bedPair)};let moved=character.tick(dt,camera.camera,animationBudget);for(const guest of guests.values())moved=guest.tick(dt,camera.camera,animationBudget)||moved;pair.pose(camera.camera);if(bedPair){const aa=bedPair.map(actorFor);if(aa.every(a=>a?.snapshot().activity?.phase==='active'&&a.rig())){for(const a of aa){const spot=a.snapshot().activity.spot;const progress=Math.min(1,Math.abs(a.group.rotation.x)/(Math.PI/2));a.group.rotation.set(Math.PI/2*progress,spot.facing+Math.PI,0,'YXZ');a.group.position.y+=a.dimensions().height*.10*progress;a.group.updateMatrixWorld(true)}applyPairPose(aa,pairSpec('两人一起趴在床上'),photoClock,1)}else if(aa.some(a=>!a?.snapshot().activity||a.snapshot().activity.phase==='ended'))bedPair=null}
@@ -730,6 +730,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     interior=null;built.cutaway(null,0,'full',orbit.camera.position);orbit.exitInterior();furnishing.cutaway(null);dirty=true;
    },
    entry(id){return built.entry(id)??estateScene.entry(id)},
+   estateOutsideEntry(id){return estateScene.outsideEntry(id)},
    walkTo(target){if(options.playerControl&&character.snapshot().ready){const p=safeActorPose(world,[{...target,yaw:character.snapshot().yaw},spawnPoint],character.dimensions(),(x,z,feet)=>blocked(primaryKey,x,z,feet));if(p)character.place(p,true)}walk.reset(target);walk.update(1);dirty=true},
    estateInteraction(id,key){
     const actors=allActors().map(([,a])=>{const p=a.snapshot();return p.ready&&p.at?{...p.at,...a.dimensions()}:null;}).filter(Boolean);

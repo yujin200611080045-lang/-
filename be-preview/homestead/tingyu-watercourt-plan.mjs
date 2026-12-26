@@ -108,7 +108,14 @@ export const circulation=Object.freeze({
 // Shared door travel and clear-width contract: narrow public sliders stack
 // to one side; broad multi-panel sliders stack at both edges of the opening.
 // Dressing room leaves slide outside their opening, on the bedroom face.
+export const gateDoor=Object.freeze({id:'gate:0',group:'gate',floor:0,style:'gate',x1:-2.03,x2:2.03,z1:court.site[3]-.2,z2:court.site[3]-.2,width:4.06});
+export const doorBase=d=>d.group==='gate'?.035:court.floorY[d.floor];
+export const doorHeight=d=>d.group==='gate'?2.40:d.group==='tea'?2.61:d.style==='public'?court.heights[d.floor]-.19:2.63;
 export function doorMotion(d){
+ if(d.style==='gate'){
+  const span=d.width/2;
+  return {n:2,span,clear:d.width-.20,leaves:[{closedX:0,closedZ:0,closedRotation:0,x:0,z:0,rotation:Math.PI/2},{closedX:d.width,closedZ:0,closedRotation:Math.PI,x:d.width,z:0,rotation:Math.PI/2}]};
+ }
  const n=d.style==='public'?Math.max(2,Math.ceil(d.width/1.45)):d.style==='closet'?2:1,span=d.width/n;
  const dx=d.x2-d.x1,dz=d.z2-d.z1,nx=-dz/d.width,nz=dx/d.width,mx=(d.x1+d.x2)/2,mz=(d.z1+d.z2)/2;
  const touch=r=>mx>=r[0]-.001&&mx<=r[2]+.001&&mz>=r[1]-.001&&mz<=r[3]+.001;
@@ -122,7 +129,8 @@ export function doorMotion(d){
  const leaves=Array.from({length:n},(_,i)=>{
   const left=i<n/2,stack=d.style==='public'&&n===2;
   const x=d.style==='private'?0:d.style==='closet'?(left?-span-.035:d.width+.035):stack?0:left?0:d.width-span;
-  return {x, z:d.style==='private'?0:sign*(d.style==='closet'?.12+i*.065:.045+i*.065),rotation:d.style==='private'?-sign*Math.PI/2:0};
+  const z=d.style==='private'?0:sign*(d.style==='closet'?.16+i*.075:.055+i*.075);
+  return {x,z,rotation:d.style==='private'?-sign*Math.PI/2:0,closedX:i*span,closedZ:z,closedRotation:0};
  });
  const clear=d.style==='public'?d.width-span*(n===2?1:2)-.06:d.width-.10;
  return {n,span,leaves,clear};
@@ -132,13 +140,15 @@ export function stairPoint(t,r=(court.stair.inner+court.stair.outer)/2){
  const s=court.stair,a=(s.start+(s.end-s.start)*t)*Math.PI/180;
  return {x:s.cx+r*Math.cos(a),y:court.floorY[0]+(court.floorY[1]-court.floorY[0])*t,z:s.cz+r*Math.sin(a)};
 }
-export function stairSurfaceAt(x,z){
+export function stairProgressAt(x,z){
  const s=court.stair,r=Math.hypot(x-s.cx,z-s.cz);
  if(r<s.inner||r>s.outer)return null;
  let a=Math.atan2(z-s.cz,x-s.cx)*180/Math.PI;if(a<0)a+=360;
  if(a<s.start||a>s.end)return null;
- const t=(a-s.start)/(s.end-s.start);
- return court.floorY[0]+(court.floorY[1]-court.floorY[0])*Math.min(s.steps,Math.floor(t*s.steps)+1)/s.steps;
+ return (a-s.start)/(s.end-s.start);
+}
+export function stairSurfaceAt(x,z){const t=stairProgressAt(x,z);if(t===null)return null;return stairPoint(Math.min(court.stair.steps,Math.floor(t*court.stair.steps)+1)/court.stair.steps).y;}
+export function stairVisualHeightAt(x,z){const t=stairProgressAt(x,z);if(t===null)return null;return stairPoint(Math.min(1,t+.5/court.stair.steps)).y;
 }
 export function planAudit(){
  const issues=[],s=court.stair,p=court.pool,t=court.tea,b=court.bridge;

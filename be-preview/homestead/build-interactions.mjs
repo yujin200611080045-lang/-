@@ -1,4 +1,4 @@
-import {planEstateDoor} from './tingyu-estate-lifecycle.mjs';
+import {planEstateDoor} from './tingyu-estate-lifecycle.mjs?v=2';
 import {announce} from './build-app.mjs?v=93';
 
 export function attachBuildingInteractions(stage,{scene,state,commit,building,signal,firstPerson,approach,decorate}){

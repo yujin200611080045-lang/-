@@ -1,7 +1,7 @@
-import {readEstatePlacement,surveyEstateSite,estateType,estateRevision} from './tingyu-estate-site.mjs?v=2';
+import {readEstatePlacement,surveyEstateSite,estateType,estateRevision} from './tingyu-estate-site.mjs?v=4';
 import {localPoint} from './build-transform.mjs?v=1';
-import {estateInfluence} from './tingyu-estate-foundation.mjs';
-import {estateDoors} from './tingyu-estate-walk.mjs?v=2';
+import {estateInfluence} from './tingyu-estate-foundation.mjs?v=2';
+import {estateDoors} from './tingyu-estate-walk.mjs?v=3';
 import {spendMaterials,planSiteClear} from './harvest.mjs?v=12';
 import {makeId} from './build-plan.mjs?v=21';
 // One fixed estate per island in the first release to bound model and grade

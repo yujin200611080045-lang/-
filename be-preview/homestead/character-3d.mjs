@@ -15,7 +15,7 @@ const seatedPoint=(spot,mochi)=>{const front=mochi?Math.min(.25,Math.max(0,(spot
 export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,player=false,diagnosticMode='',textureBudget=false}={}){
  const group=new T.Group();group.visible=false;group.rotation.order='YXZ';scene.add(group);
  let local,shared,action=null,actionResult=null,afterExit=null,rig,rigRest=new Map(),request=0,mode='mochi';
- let paceFactor=1,doorWait=0;
+ let paceFactor=1,doorWait=0,visualY=null,stairBlend=false;
  let animatedFrames=0,tickFrames=0,simSeconds=0,travelled=0;let animationDebt=0,animationDistance=0,blockedTime=0,gesture=null,prop=null,propName='',yaw=0,run=false,external=null,mental=null,gaze=null,pairAction=null,weatherRain=false,walkGaze=null;
  function clearProp(){if(prop){prop.userData.dispose();prop.removeFromParent();prop=null;propName=''}}
  let model,disposed=false,enabled=false,at=null,route=[],look,phase=0,tracks=[],clip,load,loadError='',manual=false;
@@ -40,7 +40,7 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
   const p=safeActorPose(world,[force?null:at,position],dimensions(),peerBlocked);
   if(!p)return false;
   if(!at||force){yaw=Number.isFinite(position?.yaw)?position.yaw:p.yaw;group.rotation.y=yaw}
-  at={x:p.x,z:p.z,feet:p.feet};group.position.set(at.x,at.feet,at.z);changed();return true;
+  at={x:p.x,z:p.z,feet:p.feet};visualY=p.feet;stairBlend=false;group.position.set(at.x,at.feet,at.z);changed();return true;
  }
  function enable(value,position){enabled=value;if(value){if(mode==='original')initialize();if(!at||!walkingContact(world,at.x,at.z,at.feet,dimensions()))place(position)}else {route=[];stopActivity(true)}changed()}
  // Direct control shares the same position, collision contact and animation as navigation.
@@ -48,7 +48,8 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
   if(!enabled||!active()||!at)return null;
   if(action?.phase==='active'||action?.phase==='exit'){if(action.phase==='active')stopActivity();return null}
   const contact=walkingContact(world,x,z,at.feet,dimensions());
-  if(!contact||peerBlocked(x,z,contact.feet,at))return null;
+  if(!contact){const possible=world.requestRouteDoor&&walkingContact(world,x,z,at.feet,{...dimensions(),routeDoors:true});if(possible)world.requestRouteDoor(x,z,possible.feet,possible.feet+dimensions().height,dimensions().radius);return null;}
+  if(peerBlocked(x,z,contact.feet,at))return null;
   if(!manual){stopActivity(true);manual=true}
   const dx=x-at.x,dz=z-at.z,d=Math.hypot(dx,dz);if(d>.000001)yaw=Math.atan2(dx,dz);
   const travelled=(external?.distance??0)+d;at={x,z,feet:contact.feet};run=running;external={distance:travelled,yaw};changed();return contact;
@@ -119,7 +120,9 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
    if(t>=1){const target=afterExit;stopActivity(true);if(target)go(target.point,target.options)}
    return true;
   }
-  group.position.set(at.x,at.feet,at.z);group.rotation.x=0;shadow.visible=true;
+  const stair=world.structureFloors?.(at.x,at.z)?.find(s=>s.mode==='stairs'&&Number.isFinite(s.visualFeet)&&Math.abs(s.feet-at.feet)<.02);
+  if(stair){stairBlend=true;visualY=stair.visualFeet;}else if(stairBlend&&Number.isFinite(visualY)&&Math.abs(at.feet-visualY)<.25){visualY+=(at.feet-visualY)*(1-Math.exp(-dt*18));if(Math.abs(at.feet-visualY)<.005){visualY=at.feet;stairBlend=false;}}else{visualY=at.feet;stairBlend=false;}
+  group.position.set(at.x,visualY,at.z);group.rotation.x=0;shadow.visible=true;shadow.position.y=.015+at.feet-visualY;
   const range=camera?camera.position.distanceTo(group.position):0;
   const projection=camera?group.position.clone().add(new T.Vector3(0,.5,0)).project(camera):null;
   group.visible=range<78&&(!projection||Math.abs(projection.x)<1.3&&Math.abs(projection.y)<1.4&&projection.z>-1&&projection.z<1);

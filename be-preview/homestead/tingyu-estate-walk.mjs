@@ -1,6 +1,6 @@
 // Bridge the independent estate to the same walkingContact / characterPath
 // contract used by the homestead. This is an isolated world, not a saved house.
-import {court,circulation,contains,stairPoint,stairSurfaceAt,doorSchedule,doorMotion} from './tingyu-watercourt-plan.mjs?v=8';
+import {court,circulation,contains,stairPoint,stairSurfaceAt,stairVisualHeightAt,doorSchedule,doorMotion,gateDoor,doorBase,doorHeight} from './tingyu-watercourt-plan.mjs?v=9';
 import {characterPath} from './character-path.mjs';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {furnitureCatalog} from './furniture-catalog.mjs?v=8';
@@ -8,7 +8,7 @@ import {furnitureCollider} from './furniture-state.mjs';
 
 const house={id:'tingyu-preview',x:0,z:0,y:0,angle:0};
 const teaDoor={id:'tea:0',group:'tea',floor:0,style:'public',x1:court.bridge[0],x2:court.bridge[2],z1:court.tea[1],z2:court.tea[1],width:court.bridge[2]-court.bridge[0]};
-export const estateDoors=()=>[...doorSchedule(),teaDoor];
+export const estateDoors=()=>[...doorSchedule(),teaDoor,gateDoor];
 const dist=(x,z,w)=>{
  const [a,b,c,d]=w,dx=c-a,dz=d-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
  return Math.hypot(x-a-t*dx,z-b-t*dz);
@@ -31,7 +31,7 @@ export function leafSegments(door,open){
  const m=doorMotion(door),ux=(door.x2-door.x1)/door.width,uz=(door.z2-door.z1)/door.width;
  const point=(x,z)=>[door.x1+ux*x-uz*z,door.z1+uz*x+ux*z];
  return m.leaves.map((p,i)=>{
-  const x=open?p.x:i*m.span,z=open?p.z:0,angle=open?p.rotation:0,len=m.span-.025;
+  const x=open?p.x:p.closedX,z=open?p.z:p.closedZ,angle=open?p.rotation:p.closedRotation,len=m.span-.025;
   return [...point(x,z),...point(x+Math.cos(angle)*len,z-Math.sin(angle)*len)];
  });
 }
@@ -53,7 +53,7 @@ export function createEstateWorld({items=[],opened=[]}={}){
    out.push({feet:dz>=0&&dz<.45?.22:dz>=.45&&dz<.9?.12:.035,mode:'stairs'});
   }
   const tread=stairSurfaceAt(x,z);
-  if(tread!==null)out.push({feet:tread,mode:'stairs'});
+  if(tread!==null)out.push({feet:tread,visualFeet:stairVisualHeightAt(x,z),mode:'stairs'});
   return out;
  }
  function blocks(x,z,feet,head,options={}){
@@ -70,8 +70,8 @@ export function createEstateWorld({items=[],opened=[]}={}){
   }
   if(floor&&circulation.rails.some(w=>dist(x,z,w)<radius+.04))return true;
   for(const {door,closed,open:openedLeaves} of leaves){
-   const base=court.floorY[door.floor];
-   if(head<=base||feet>=base+(door.style==='public'?court.heights[door.floor]-.19:2.63))continue;
+   const base=doorBase(door);
+   if(head<=base||feet>=base+doorHeight(door))continue;
    if((options.routeDoors||open.has(door.id)?openedLeaves:closed).some(w=>dist(x,z,w)<radius+.045))return true;
   }
   // Stair-side barriers are only active while standing on the flight.
@@ -86,7 +86,7 @@ export function createEstateWorld({items=[],opened=[]}={}){
   structureFloors:surface,blocksWalking:()=>false,blocksStructure:blocks,
   setDoor(id,value){if(value)open.add(id);else open.delete(id);},
   doorIsOpen:id=>open.has(id),
-  doorsNear(x,z,feet,radius=.65){return doors.filter(d=>Math.abs(court.floorY[d.floor]-feet)<.3&&dist(x,z,[d.x1,d.z1,d.x2,d.z2])<radius).map(d=>d.id);}
+  doorsNear(x,z,feet,radius=.65){return doors.filter(d=>Math.abs(doorBase(d)-feet)<.3&&dist(x,z,[d.x1,d.z1,d.x2,d.z2])<radius).map(d=>d.id);}
  };
  return world;
 }

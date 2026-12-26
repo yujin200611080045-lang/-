@@ -9,7 +9,8 @@ export const estateApronFor=pose=>[6,10,14].includes(pose?.apron)?pose.apron:est
 export const isEstate=record=>record?.architecture==='tingyu-watercourt'&&record.revision===1;
 export function estateGradingSite(pose){
  const [x0,z0,x1,z1]=court.site;
- return {pose,cells:[{x0,z0,x1,z1}],x0,z0,x1,z1,flush:true,apron:estateApronFor(pose),padding:0,target:pose.y-.015,estate:true};
+ const landing=pose.id==='inspection-estate'?{x0:-2.15,z0:z1,x1:2.15,z1:z1+3}:null;
+ return {pose,cells:[{x0,z0,x1,z1},...(landing?[landing]:[])],x0,z0,x1,z1:landing?landing.z1:z1,flush:true,apron:estateApronFor(pose),padding:0,target:pose.y-.015,estate:true};
 }
 export function estatePoolCut(pose){
  const [x0,z0,x1,z1]=court.pool;

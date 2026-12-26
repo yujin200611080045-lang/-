@@ -1,5 +1,5 @@
 import {strollTarget} from './residential-route.mjs?v=1';
-import {inspectionPresets,inspectionState,inspectionEstateAt} from './house-inspection.mjs?v=12';
+import {inspectionPresets,inspectionState,inspectionEstateAt} from './house-inspection.mjs?v=13';
 import {placementReport} from './build-site.mjs?v=8';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {createLiveSample} from './live-performance-sample.mjs?v=1';
@@ -19,20 +19,20 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets,restoreHouseUpgrade} from './preset-upgrade.mjs?v=15';
-import {mountIsland} from './scene.mjs?v=172';
+import {mountIsland} from './scene.mjs?v=173';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
 import {attachOutdoor} from './outdoor-ui.mjs?v=16';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=37';
-import {planEstateDoor} from './tingyu-estate-lifecycle.mjs';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=38';
+import {planEstateDoor} from './tingyu-estate-lifecycle.mjs?v=2';
 import {prepareIslandHome,swapIsland,enterExpandedIsland,originalMap,legacyMap,expandedMap} from './island-migration.mjs?v=8';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=3';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
 import {createFurnitureApp} from './furniture-app.mjs?v=18';
 import {reconcileFurniture} from './furniture-state.mjs?v=33';
-import {announce,createBuildingApp} from './build-app.mjs?v=113';
-import {attachBuildingInteractions} from './build-interactions.mjs?v=15';
+import {announce,createBuildingApp} from './build-app.mjs?v=114';
+import {attachBuildingInteractions} from './build-interactions.mjs?v=16';
 
 // Only retain the user-selected File reference in the current phone tab.
 // The island releases parsed geometry on exit; the separate device vault is optional.
@@ -372,6 +372,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
   }
  };
  async function commitIsland(next,events,options){
+  if(inspecting){if(!signal.aborted){world.apply(next,events,options);island=next;}return;}
   if(saving)throw new Error('正在保存，请稍候');
   saving=true;
   try{
@@ -439,7 +440,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    void commitIsland({...island,buildings:island.buildings.map(b=>b.id===id?{...b,doors:{...b.doors,[key]:true}}:b)},[]).catch(e=>console.warn('角色开门失败',e.message)).finally(()=>pendingRouteDoors.delete(token));
    return true;
   }
-  world=mountIsland(stage,island,signal,showStatus,{onRouteDoor:inspecting?undefined:openRouteDoor,playerControl:true,deferFirstFrame:true,diagnosticMode,recoveryMode,beforeDispose:()=>beforeSceneDispose(),onManualMove:()=>party?.interrupt()});
+  world=mountIsland(stage,island,signal,showStatus,{onRouteDoor:openRouteDoor,playerControl:true,deferFirstFrame:true,diagnosticMode,recoveryMode,beforeDispose:()=>beforeSceneDispose(),onManualMove:()=>party?.interrupt()});
   markHome('mount-scene-done');
   if(identity&&!inspecting&&diagnosticMode!=='no-life'&&!avatarTest.single)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>localSelected,asset:()=>sessionMochiFile,mode:()=> 'mochi',signal,offer:(...args)=>hud?.offer(...args),
    freePhoto:()=>stage.classList.contains('bePhotoTravel'),onExpired:expireVisits,canRun:()=>!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!document.getElementById('beWardrobeOverlay')&&(!stage.classList.contains('beIslandPhotoMode')||stage.classList.contains('bePhotoTravel'))});
@@ -576,7 +577,9 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
    const note=document.createElement('p');note.textContent='俯视移动到宽阔干地，选择房型试建。听雨水院可自动适配临时地基；切换房型沿用同一位置。';
    const toggle=document.createElement('button');toggle.type='button';toggle.textContent='收起检查面板';toggle.className='beInspectionToggle';toggle.setAttribute('aria-expanded','true');
    toggle.onclick=()=>{panel.hidden=!panel.hidden;toggle.textContent=panel.hidden?'展开建筑检查':'收起检查面板';toggle.setAttribute('aria-expanded',String(!panel.hidden))};
-   panel.append(label,select,place,close,note);stage.append(panel,toggle);
+   const outsideButton=document.createElement('button');outsideButton.type='button';outsideButton.textContent='前往院外';outsideButton.hidden=true;
+   outsideButton.onclick=()=>{const point=world.estateOutsideEntry('inspection-estate');if(point){chooseView('third');world.walkTo(point);}};
+   panel.append(label,select,place,close,outsideButton,note);stage.append(panel,toggle);
    let anchor=null;
    function buildAt(replaceAnchor=false){
     if(saving)return;
@@ -597,7 +600,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
       const house={...pose,y:report.y,id:'inspection-house',plan:structuredClone(p.plan),doors:{},windows:{}};
       next=inspectionState(island,house);focus={x:pose.x+4,z:pose.z+5,distance:30};
      }
-     world.stopWalking();chooseView('overview');world.apply(next,[],{landClear:true});island=next;anchor={x:point.x,z:point.z};
+     world.stopWalking();chooseView('overview');world.apply(next,[],{landClear:true});island=next;anchor={x:point.x,z:point.z};outsideButton.hidden=!p.fixedEstate;
      if(p.fixedEstate){const entry=world.entry('inspection-estate');if(entry)world.travelPoint(entry);}
      world.focusConstruction(focus.x,focus.z,focus.distance);
      note.textContent='当前：'+(p.name??p.plan.name)+' · 免材料 · '+(temporaryPlatform?'已自动生成临时平整地基，不改变正式岛屿':'仅此房屋参与碰撞');

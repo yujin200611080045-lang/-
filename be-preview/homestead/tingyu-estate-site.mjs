@@ -1,10 +1,10 @@
 // Versioned fixed-architecture contract. Never convert this into editable grid
 // cells: the continuous roof, curved stair and pool are authoritative geometry.
 // Used for read-only site surveys until the saved-house lifecycle is integrated.
-import {gradingSites} from './basement-grading.mjs?v=3';
-import {surveyFoundation,estateInfluence,estateApronFor} from './tingyu-estate-foundation.mjs';
-import {court,contains} from './tingyu-watercourt-plan.mjs?v=8';
-import {createEstateWorld,estateDoors,leafSegments} from './tingyu-estate-walk.mjs?v=2';
+import {gradingSites} from './basement-grading.mjs?v=4';
+import {surveyFoundation,estateInfluence,estateApronFor} from './tingyu-estate-foundation.mjs?v=2';
+import {court,contains,doorBase,doorHeight} from './tingyu-watercourt-plan.mjs?v=9';
+import {createEstateWorld,estateDoors,leafSegments} from './tingyu-estate-walk.mjs?v=3';
 import {localPoint,worldPoint,normalizeAngle} from './build-transform.mjs?v=1';
 import {describePlan} from './build-plan.mjs?v=21';
 import {localVolumes,siteVolumes,intersectVolumes,objectsInVolumes,canClearPlant} from './build-space.mjs?v=20';
@@ -50,16 +50,18 @@ export function createPlacedEstate(raw,{items=[]}={}){
  const inner=createEstateWorld({items:rows,opened:Object.keys(placement.doors)});
  const [west,back,east,front]=estateSite;
  const boundary=[[west,back+.2,west,front],[east,back+.2,east,front],[west,front-.1,-2.15,front-.1],[2.15,front-.1,east,front-.1]];
- const near=(x,z)=>{const [u,v]=localPoint(placement,x,z);return contains(estateSite,u,v,.01);};
+ const testLanding=placement.id==='inspection-estate';
+ const onLanding=(u,v)=>testLanding&&Math.abs(u)<=2.15&&v>=front&&v<=front+3;
+ const near=(x,z)=>{const [u,v]=localPoint(placement,x,z);return contains(estateSite,u,v,.01)||onLanding(u,v);};
  function localSurfaces(u,v){
-  const all=inner.structureFloors(u,v);
+  const all=inner.structureFloors(u,v);if(onLanding(u,v))all.push({feet:.035,mode:'outside'});
   if(contains(estateSite,u,v)&&!contains(court.pool,u,v)&&!all.some(s=>s.feet<1))all.push({feet:0,mode:'outside'});
   return all;
  }
  function floors(x,z){
   if(!near(x,z))return [];
   const [u,v]=localPoint(placement,x,z);
-  return localSurfaces(u,v).map(s=>({...s,feet:placement.y+s.feet}));
+  return localSurfaces(u,v).map(s=>({...s,feet:placement.y+s.feet,...(Number.isFinite(s.visualFeet)?{visualFeet:placement.y+s.visualFeet}:{})}));
  }
  function collision(x,z,feet,head,radius=.18,routeDoors=false){
   if(!near(x,z))return false;
@@ -73,7 +75,7 @@ export function createPlacedEstate(raw,{items=[]}={}){
   for(let k=0;k<8;k++){
    const angle=k*Math.PI/4,px=u+radius*Math.cos(angle),pz=v+radius*Math.sin(angle);
    // Only the central gate may connect to the outside island ground.
-   if(pz>front&&Math.abs(px)<2.15-radius&&lo<.21)continue;
+   if(!testLanding&&pz>front&&Math.abs(px)<2.15-radius&&lo<.21)continue;
    if(!localSurfaces(px,pz).some(s=>s.feet>=lo-.246&&s.feet<=lo+.206))return true;
   }
   return inner.blocksStructure(u,v,lo,hi,{radius,routeDoors,requireSupport:false});
@@ -82,13 +84,13 @@ export function createPlacedEstate(raw,{items=[]}={}){
   if(!near(x,z))return null;
   const [u,v]=localPoint(placement,x,z);
   for(const door of estateDoors()){
-   const y=placement.y+court.floorY[door.floor];
-   if(inner.doorIsOpen(door.id)||head<=y||feet>=y+(door.style==='public'?court.heights[door.floor]-.19:2.63))continue;
+   const y=placement.y+doorBase(door);
+   if(inner.doorIsOpen(door.id)||head<=y||feet>=y+doorHeight(door))continue;
    if(leafSegments(door,false).some(w=>distance(u,v,w)<radius+.045)&&!leafSegments(door,true).some(w=>distance(u,v,w)<radius+.045))return {id:placement.id,key:door.id,opening:false};
   }
   return null;
  }
- return {placement,floors,collision,routeDoor,setDoor(id,open){if(!doorIds.has(id))return false;inner.setDoor(id,open);if(open)placement.doors[id]=true;else delete placement.doors[id];return true;},entry(){const [x,z]=worldPoint(placement,0,estateSite[3]-.55);return {x,z,feet:placement.y+.035,yaw:placement.angle};}};
+ return {placement,floors,collision,routeDoor,setDoor(id,open){if(!doorIds.has(id))return false;inner.setDoor(id,open);if(open)placement.doors[id]=true;else delete placement.doors[id];return true;},entry(){const [x,z]=worldPoint(placement,0,estateSite[3]-.55);return {x,z,feet:placement.y+.035,yaw:placement.angle};},outsideEntry(){if(!testLanding)return null;const [x,z]=worldPoint(placement,0,front+1.5);return {x,z,feet:placement.y+.035,yaw:placement.angle+Math.PI};}};
 }
 
 // Coarse terrain screening before exact construction checks. Keep expensive
