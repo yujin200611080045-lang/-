@@ -11,6 +11,8 @@ test('central pond, north-facing short bridge, balanced footprints',()=>{
  const [west,main,east]=court.floors[0];
  assert.deepEqual(west,[-east[2],east[1],-east[0],east[3]]);
  assert.equal(main[0],-main[2]);
+ assert.equal(east[2]-west[0],30);
+ assert.deepEqual(court.pool,[-5,14,5,22]);
  assert.equal(court.rooms.flat().filter(r=>r[0].includes('卫')).length,6);
  assert.equal(court.rooms.flat().filter(r=>r[0]==='公卫').length,1);
 });
@@ -49,8 +51,10 @@ test('all five bedrooms have independent rectangular furnishing cores and two pr
  const area=r=>(r[2]-r[0])*(r[3]-r[1]);
  const overlap=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
  for(const s of suites){
-  assert.ok(area(s.bed)>=20.99,s.name);
-  assert.ok(area(s.bath)>=6&&area(s.closet)>=6,s.name);
+  assert.ok(area(s.bed)>=37,s.name);
+  if(s.name==='主卧')assert.ok(area(s.bed)>=40,s.name);
+  assert.ok(s.bed[2]-s.bed[0]>=6.1&&s.bed[3]-s.bed[1]>=5.4,s.name);
+  assert.ok(area(s.bath)>=8&&area(s.closet)>=8,s.name);
   assert.equal(overlap(s.bed,s.bath)+overlap(s.bed,s.closet)+overlap(s.bath,s.closet),0);
   // A 2m x 2.2m bed, 0.75m circulation on each side and 1m at the
   // foot fit within the bedroom, without requiring any service-room area.
