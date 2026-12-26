@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {court,stairPoint,planAudit,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=4';
+import {court,stairPoint,planAudit,doorSchedule,doorMotion,circulation,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=7';
 
 // The prototype owns its entire scene graph, with no game state or save writes.
 // All straight building elements are instanced by material and cutaway layer.
@@ -9,6 +9,7 @@ export function createTingyu(){
  const colors={wall:0xe4dfd3,stone:0xded9cc,wood:0xd8bd98,darkWood:0x80654d,metal:0x464640,roof:0x414b50,roofEdge:0x303a3d,deck:0x9e9b8e,base:0x8b8e83,grass:0x9aa88b,water:0x507e80,rock:0x868980,pine:0x58745d,leaf:0x829269,maple:0xb66f54,trunk:0x71604d};
  const mats={};for(const [k,v] of Object.entries(colors))mats[k]=new THREE.MeshStandardMaterial({color:v,roughness:k==='water'?.35:.85,metalness:k==='metal'?.18:0,side:THREE.DoubleSide});
  mats.glass=new THREE.MeshStandardMaterial({color:0xa4c3c2,transparent:true,opacity:.16,depthWrite:false,roughness:.23,side:THREE.DoubleSide});
+ mats.reed=new THREE.MeshStandardMaterial({color:0xc1c7b9,transparent:true,opacity:.64,depthWrite:false,roughness:.68,side:THREE.DoubleSide});
  const batches=new Map(),dummy=new THREE.Object3D();
  function item(layer,mat,shape,x,y,z,w,h,d,angle=0,tilt=0){
   if(w<=0||h<=0||d<=0)return;
@@ -16,7 +17,7 @@ export function createTingyu(){
   if(!batches.has(key))batches.set(key,[]);batches.get(key).push([x,y,z,w,h,d,angle,tilt]);
  }
  const box=(layer,mat,x,y,z,w,h,d,angle=0)=>item(layer,mat,'box',x,y,z,w,h,d,angle);
- const ball=(layer,mat,x,y,z,w,h,d,angle=0)=>item(layer,mat,'sphere',x,y,z,w,h,d,angle);
+ const ball=(layer,mat,x,y,z,w,h,d,angle=0)=>item(layer,mat,Math.max(w,h,d)<1.25?'shrub':'sphere',x,y,z,w,h,d,angle);
  const slab=(layer,mat,r,y,t=.18)=>box(layer,mat,(r[0]+r[2])/2,y-t/2,(r[1]+r[3])/2,r[2]-r[0],t,r[3]-r[1]);
  function bar(layer,mat,x1,z1,x2,z2,y,h,depth=.12){
   const dx=x2-x1,dz=z2-z1;
@@ -133,9 +134,50 @@ export function createTingyu(){
   const length=Math.hypot(x2-x1,z2-z1),n=Math.ceil(length/1.6);
   for(let i=0;i<=n;i++)box('upper','metal',x1+(x2-x1)*i/n,y+.54,z1+(z2-z1)*i/n,.045,1.08,.045);
  }
- const mappedRail=(x1,z1,x2,z2)=>rail(X(x1),Z(z1),X(x2),Z(z2));
- mappedRail(-5,7,5,7);mappedRail(5,7,8.2,7);mappedRail(10.3,7,14,7);
- mappedRail(10.3,7,10.3,9);mappedRail(8.2,9,10.3,9);mappedRail(8.2,7,8.2,7.55);
+ for(const r of circulation.rails)if(Math.hypot(r[2]-r[0],r[3]-r[1])>.04)rail(...r);
+ // Door leaves are separately instanced, so cutaways retain frame detail
+ // while the preview can open the leaves without changing any room footprint.
+ const doorParts=[];
+ function dressDoor(d){
+  const {floor,style,x1,z1,x2,z2,width}=d,base=court.floorY[floor],h=style==='public'?(d.group==='tea'?2.61:court.heights[floor]-.19):2.63;
+  const parent=layers[d.group==='tea'?'garden':floor?'upper':'lower'],g=new THREE.Group();parent.add(g);
+  g.position.set(x1,base,z1);g.rotation.y=-Math.atan2(z2-z1,x2-x1);
+  const part=(mat,x,y,z,w,H,depth)=>{if(w>0&&H>0){doorParts.push({g,mat,x,y,z,w,H,depth});}};
+  const motion=doorMotion(d),{n,span}=motion;
+  // A continuous overhead track belongs to the opening, not to its leaf.
+  part('darkWood',width/2,h+.025,style==='closet'?motion.leaves[0].z:0,style==='closet'?width+2*span+.07:width,.07,.12);
+  for(let i=0;i<n;i++){
+   const leaf=new THREE.Group();g.add(leaf);
+   const x=i*span,inner=span-.025;
+   leaf.position.set(x,0,0);
+   const add=(mat,x,y,z,w,H,depth)=>doorParts.push({g:leaf,mat,x,y,z,w,H,depth});
+   const frame=style==='private'?.075:.043;
+   add('darkWood',inner/2,.045,0,inner,.09,.055);
+   add('darkWood',inner/2,h-.045,0,inner,.09,.055);
+   for(const u of [frame/2,inner-frame/2])add('darkWood',u,h/2,0,frame,h,.055);
+   if(style==='private'){
+    add('wood',inner/2,h/2,0,inner-frame*2,h-.18,.045);
+    // Recessed elongated panels and a small bronze pull.
+    add('darkWood',inner*.24,h/2,.028,.018,h-.42,.012);
+   }else{
+    add(style==='closet'?'reed':'glass',inner/2,h/2,0,inner-frame*2,h-.18,.018);
+    // Restrained oriental lattice at the lower edge, otherwise clear glass.
+    const count=style==='closet'?3:1;
+    for(let j=1;j<=count;j++)add('darkWood',inner*j/(count+1),style==='closet'?h/2:.27,.014,.018,style==='closet'?h-.18:.42,.025);
+    if(style==='public')add('darkWood',inner/2,.48,0,inner,.026,.04);
+   }
+   add('metal',inner-.13,h*.42,.065,.028,.31,.045);
+   // Leaves stack to the jamb, leaving the centre visibly open in preview.
+   leaf.userData.closedX=x;
+   leaf.userData.openX=motion.leaves[i].x;
+   leaf.userData.style=style;leaf.userData.openZ=motion.leaves[i].z;leaf.userData.openRotation=motion.leaves[i].rotation;
+   doorLeaves.push(leaf);
+  }
+ }
+ const doorLeaves=[];
+ for(const d of doorSchedule())dressDoor(d);
+ dressDoor({group:'tea',floor:0,style:'public',x1:court.bridge[0],x2:court.bridge[2],z1:court.tea[1],z2:court.tea[1],width:court.bridge[2]-court.bridge[0]});
+ // Pavilion entrance is the same public glazed treatment, located on north face.
  // The open curved stair is a true set of wedge-shaped meshes.
  const st=court.stair,sv=[],si=[],segments=5;
  for(let i=0;i<st.steps;i++){
@@ -186,7 +228,12 @@ export function createTingyu(){
  for(const x of [-mainHalf+.1,mainHalf-.1])box('lower','darkWood',x,2.35,Z(11.65),.15,4.06,.15);
  // Symmetric wider paths and two light roofed galleries along the pond.
  const pathOuter=mainHalf+2.55,pathEnd=p[3]+1.8,gateZ=s[3];
- for(const r of [[-pathOuter,p[1],p[0],pathEnd],[p[2],p[1],pathOuter,pathEnd],[-pathOuter,p[3],pathOuter,pathEnd],[-1.8,pathEnd,1.8,gateZ]])slab('ground','deck',r,.035,.15);
+ for(const r of [...circulation.sidePaths,circulation.frontPath,circulation.entryPath])slab('ground','deck',r,.035,.15);
+ // A raised, dry transverse apron meets both wings and the main porch.
+ // Avoid a duplicate coplanar slab in the middle of the porch.
+ const ar=circulation.apron;
+ slab('ground','stone',[ar[0],ar[1],-mainHalf,ar[3]],.32,.32);
+ slab('ground','stone',[mainHalf,ar[1],ar[2],ar[3]],.32,.32);
  for(const sign of [-1,1]){
   const xa=sign<0?-pathOuter:p[2],xb=sign<0?p[0]:pathOuter;
   for(let i=0;i<2;i++)slab('ground','stone',[xa,p[1]+i*.45,xb,p[1]+.45+i*.45],.22-i*.1,.2);
@@ -221,8 +268,8 @@ export function createTingyu(){
   }
   ball('garden',maple?'maple':'pine',x,h*.87,z,h*.42,h*.23,h*.40);
  }
- tree(-13.2,21,4.7,true);tree(13.1,21,4.4);
- tree(-15,26.5,3.5);tree(15,26.5,3.9);tree(-16.8,29.8,2.9);tree(17,29.8,3.1);
+ tree(-13.2,22.5,4.7,true);tree(13.1,22.5,4.4);
+ tree(-15,28,3.5);tree(15,28,3.9);tree(-16.8,31.3,2.9);tree(17,31.3,3.1);
  for(const sign of [-1,1])for(let i=0;i<16;i++){
   const x=sign*(pathOuter+.7+(i*17%45)/10),z=p[1]+1.5+(i*13%100)/10;
   ball('garden',i%3?'leaf':'pine',x,.27,z,.8+(i%4)*.18,.48,.7+(i%3)*.18,i);
@@ -237,15 +284,51 @@ export function createTingyu(){
  }
  // Fine warm-wood perimeter details on the platform; no permanent furniture.
  for(const [x1,z1,x2,z2] of [[a,b,a,d],[c,b,c,d],[a,d,c,d]])bar('garden','darkWood',x1,z1,x2,z2,.34,.07,.10);
- const geometries={box:new THREE.BoxGeometry(1,1,1),sphere:new THREE.IcosahedronGeometry(.5,1),cylinder:new THREE.CylinderGeometry(.5,.65,1,7)};
+ const geometries={box:new THREE.BoxGeometry(1,1,1),sphere:new THREE.IcosahedronGeometry(.5,1),shrub:new THREE.IcosahedronGeometry(.5,0),cylinder:new THREE.CylinderGeometry(.5,.65,1,7)};
+ // Use a shared instance allocation for static trim and moving door trim.
+ // The moving matrices occupy a reserved tail; static geometry stays untouched.
+ const doorPane=new THREE.PlaneGeometry(1,1),doorBatches=new Map();
+ for(const p of doorParts){
+  let parent=p.g;while(parent.parent&&parent.parent!==layers.lower&&parent.parent!==layers.upper&&parent.parent!==layers.garden)parent=parent.parent;
+  const layer=parent.parent===layers.garden?'garden':parent.parent===layers.upper?'upper':'lower',key=layer+'|'+p.mat;
+  if(!doorBatches.has(key))doorBatches.set(key,{layer,mat:p.mat,parts:[],offset:0});
+  doorBatches.get(key).parts.push(p);
+ }
  for(const [key,values] of batches){
-  const [layer,mat,shape]=key.split('|'),m=new THREE.InstancedMesh(geometries[shape],mats[mat],values.length);
+  const [layer,mat,shape]=key.split('|'),extra=shape==='box'&&!['glass','reed'].includes(mat)?doorBatches.get(layer+'|'+mat):null;
+  const m=new THREE.InstancedMesh(geometries[shape],mats[mat],values.length+(extra?.parts.length??0));
   for(let i=0;i<values.length;i++){
    const [x,y,z,w,h,d,angle,tilt]=values[i];dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,angle,tilt);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);
   }
-  m.instanceMatrix.needsUpdate=true;if(mat!=='glass'){m.castShadow=layer!=='ground';m.receiveShadow=true;}layers[layer].add(m);
+  if(extra){extra.mesh=m;extra.offset=values.length;m.name='door-detail-'+mat;m.frustumCulled=false;}
+  m.instanceMatrix.needsUpdate=true;if(!['glass','reed'].includes(mat)){m.castShadow=layer!=='ground';m.receiveShadow=true;}layers[layer].add(m);
  }
+ for(const batch of doorBatches.values()){
+  if(batch.mesh)continue;
+  const m=new THREE.InstancedMesh(['glass','reed'].includes(batch.mat)?doorPane:geometries.box,mats[batch.mat],batch.parts.length);
+  m.name='door-detail-'+batch.mat;m.castShadow=!['glass','reed'].includes(batch.mat);m.receiveShadow=m.castShadow;
+  m.frustumCulled=false;layers[batch.layer].add(m);batch.mesh=m;
+ }
+ const local=new THREE.Matrix4(),inv=new THREE.Matrix4();
+ function setDoorsOpen(open){
+  for(const leaf of doorLeaves){
+   const d=leaf.userData;
+   leaf.position.x=open?d.openX:d.closedX;
+   leaf.position.z=open?d.openZ:0;
+   leaf.rotation.y=open?d.openRotation:0;
+  }
+  root.updateMatrixWorld(true);
+  for(const batch of doorBatches.values()){
+   inv.copy(layers[batch.layer].matrixWorld).invert();
+   for(let i=0;i<batch.parts.length;i++){
+    const p=batch.parts[i];dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.w,p.H,p.depth);dummy.rotation.set(0,0,0);dummy.updateMatrix();
+    local.multiplyMatrices(inv,p.g.matrixWorld).multiply(dummy.matrix);batch.mesh.setMatrixAt(batch.offset+i,local);
+   }
+   batch.mesh.instanceMatrix.needsUpdate=true;
+  }
+ }
+ setDoorsOpen(false);
  function setView(mode){layers.roof.visible=mode==='all';layers.upper.visible=mode!=='first';}
  function dispose(){const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});for(const g of gs)g.dispose();for(const m of ms)m.dispose();}
- return {root,layers,setView,dispose,audit:planAudit()};
+ return {root,layers,setView,setDoorsOpen,dispose,audit:planAudit()};
 }

@@ -26,12 +26,12 @@ button[aria-pressed=true]{background:#525e55;color:white}button:focus-visible{ou
 <main id="stage"><div id="notice" role="status">加载模型…</div><div id="stats"></div><section id="suite-plans" hidden aria-label="卧室套房布局"><p>虚线表示双人床及活动空间示例；仅供布置参考，不固定任何家具。</p><div class="suite-grid"></div></section></main>
 <nav aria-label="建筑视角">
 <button data-mode="all" aria-pressed="true">完整建筑</button><button data-mode="second" aria-pressed="false">二楼剖视</button><button data-mode="first" aria-pressed="false">一楼剖视</button>
-<button data-suites aria-pressed="false">套房平面</button><button data-camera="front">正面</button><button data-camera="orbit">斜俯视</button><button data-camera="top">俯视</button><button data-zoom=".84" aria-label="放大">＋</button><button data-zoom="1.19" aria-label="缩小">－</button>
+<button data-doors aria-pressed="false">打开门扇</button><button data-suites aria-pressed="false">套房平面</button><button data-camera="front">正面</button><button data-camera="orbit">斜俯视</button><button data-camera="top">俯视</button><button data-zoom=".84" aria-label="放大">＋</button><button data-zoom="1.19" aria-label="缩小">－</button>
 </nav>
 <script type="module">
 import * as THREE from '../park-vendor/three.module.js';
-import {createTingyu} from './tingyu-watercourt-model.mjs?v=4';
-import {suites,court} from './tingyu-watercourt-plan.mjs?v=4';
+import {createTingyu} from './tingyu-watercourt-model.mjs?v=7';
+import {suites,court,doorSchedule} from './tingyu-watercourt-plan.mjs?v=7';
 const stage=document.querySelector('#stage'),notice=document.querySelector('#notice'),stats=document.querySelector('#stats');
 const suitePanel=document.querySelector('#suite-plans'),suiteButton=document.querySelector('[data-suites]');
 const ns='http://www.w3.org/2000/svg';
@@ -51,8 +51,9 @@ for(const s of suites){
  // Draw the same service and entry openings as the actual model.
  const wallX=s.bed[2]===s.bath[0]?s.bed[2]:s.bed[0];
  for(const r of [s.bath,s.closet]){
-  const mid=(r[1]+r[3])/2;
-  svg.append(svgNode('line',{x1:wallX,x2:wallX,y1:mid-.52,y2:mid+.52,stroke:'#f3f2ec','stroke-width':.15}));
+  const d=doorSchedule().find(d=>d.floor===s.floor&&Math.abs(d.x1-wallX)<1e-6&&Math.abs(d.x2-wallX)<1e-6&&d.z1>r[1]&&d.z2<r[3]);
+  if(!d)continue;
+  svg.append(svgNode('line',{x1:wallX,x2:wallX,y1:d.z1,y2:d.z2,stroke:'#f3f2ec','stroke-width':.15}));
  }
  svg.append(svgNode('line',{x1:s.entry[0],y1:s.entry[1],x2:s.entry[2],y2:s.entry[3],stroke:'#f3f2ec','stroke-width':.15}));
  const cx=(x+X)/2;
@@ -98,6 +99,7 @@ try{
  canvas.addEventListener('wheel',e=>{e.preventDefault();distance=clamp(distance*Math.exp(e.deltaY*.001),16,120);draw()},{passive:false});
  document.querySelector('nav').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-doors')){const open=b.getAttribute('aria-pressed')!=='true';model.setDoorsOpen(open);b.setAttribute('aria-pressed',String(open));b.textContent=open?'关闭门扇':'打开门扇';renderer.shadowMap.needsUpdate=true;draw();return;}
   if(b===suiteButton){suitePanel.hidden=!suitePanel.hidden;suiteButton.setAttribute('aria-pressed',String(!suitePanel.hidden));return;}
   suitePanel.hidden=true;suiteButton.setAttribute('aria-pressed','false');
   if(b.dataset.mode){model.setView(b.dataset.mode);renderer.shadowMap.needsUpdate=true;for(const other of document.querySelectorAll('[data-mode]'))other.setAttribute('aria-pressed',String(other===b));if(b.dataset.mode!=='all')el=1.13}
