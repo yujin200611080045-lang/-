@@ -331,7 +331,7 @@ export function createTingyu(){
     const p=batch.parts[i];dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.w,p.H,p.depth);dummy.rotation.set(0,0,0);dummy.updateMatrix();
     local.multiplyMatrices(inv,p.g.matrixWorld).multiply(dummy.matrix);batch.mesh.setMatrixAt(batch.offset+i,local);
    }
-   batch.mesh.instanceMatrix.needsUpdate=true;
+   batch.mesh.instanceMatrix.needsUpdate=true;batch.mesh.computeBoundingSphere();
   }
  }
  function setDoorsOpen(open){setDoorStates(Object.fromEntries(doorLeaves.map(l=>[l.userData.doorId,Boolean(open)])))}
