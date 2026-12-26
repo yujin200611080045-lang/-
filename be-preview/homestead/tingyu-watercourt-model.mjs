@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {court,stairPoint,planAudit} from './tingyu-watercourt-plan.mjs';
+import {court,stairPoint,planAudit} from './tingyu-watercourt-plan.mjs?v=2';
 
 // The prototype owns its entire scene graph, with no game state or save writes.
 // All straight building elements are instanced by material and cutaway layer.
