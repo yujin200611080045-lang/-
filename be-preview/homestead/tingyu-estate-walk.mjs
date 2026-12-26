@@ -111,7 +111,7 @@ export function walkEstateRoute(world,start,route,{radius=.18,height=1.2}={}){
 // Objects are distributed at the room perimeter and kept out of every door sweep.
 export function sampleEstateFurniture(){
  const items=[],doors=estateDoors();
- const schemes={bed:['double-bed','nightstand','nightstand','desk','desk-chair','sofa'],bath:['bathtub','washbasin','toilet'],closet:['wardrobe','wardrobe','vanity'],kitchen:['kitchen-cabinet','stove','sink','retro-fridge'],dining:['dining-table','dining-chair','dining-chair'],study:['bookcase','desk','desk-chair','sofa'],living:['sofa','sofa','coffee-table','armchair'],tea:['sofa','coffee-table']};
+ const schemes={bed:['double-bed','nightstand','nightstand','desk','desk-chair','sofa'],bath:['washbasin','toilet','shower-unit'],wc:['washbasin','toilet'],closet:['wardrobe','wardrobe','vanity'],kitchen:['kitchen-cabinet','stove','sink','retro-fridge'],dining:['dining-table','dining-chair','dining-chair'],study:['bookcase','desk','desk-chair','sofa'],living:['sofa','sofa','coffee-table','armchair'],tea:['sofa','coffee-table']};
  const fits=(r,x,z,w,h)=>x-w/2>=r[0]+.16&&x+w/2<=r[2]-.16&&z-h/2>=r[1]+.16&&z+h/2<=r[3]-.16;
  function addRoom(name,r,floor,kind){
   for(const [index,id] of schemes[kind].entries()){
@@ -148,14 +148,14 @@ export function sampleEstateFurniture(){
  }
  for(const [floor,rooms] of court.rooms.entries())for(const [name,...r] of rooms){
   if(name==='观景平台')continue;
-  const kind=name.includes('衣帽间')?'closet':name.includes('卫')?'bath':name.includes('卧')?'bed':name.includes('厨房')?'kitchen':name==='餐厅'?'dining':name==='阅读厅'?'study':'living';
+  const kind=name.includes('衣帽间')?'closet':name==='公卫'?'wc':name.includes('卫')?'bath':name.includes('卧')?'bed':name.includes('厨房')?'kitchen':name==='餐厅'?'dining':name==='阅读厅'?'study':'living';
   addRoom(name,r,floor,kind);
  }
  addRoom('水中央茶室',court.tea,0,'tea');
  return items;
 }
 export function furnitureBounds(items){
- return items.map(o=>{const spec=furnitureCatalog[o.modelId],p=o.placement;return {id:o.id,name:spec.name,room:o.room,floor:o.floor,x:p.x,z:p.z,y:p.y,width:p.angle?spec.depth:spec.width,depth:p.angle?spec.width:spec.depth,height:spec.height,angle:p.angle};});
+ return items.map(o=>{const spec=furnitureCatalog[o.modelId],p=o.placement;return {id:o.id,name:spec.name,modelId:o.modelId,room:o.room,floor:o.floor,x:p.x,z:p.z,y:p.y,width:p.angle?spec.depth:spec.width,depth:p.angle?spec.width:spec.depth,height:spec.height,angle:p.angle};});
 }
 
 // Flood each furnished floor with the actual contact/collision functions.
@@ -214,11 +214,22 @@ export function auditFurnishedEstate(items=sampleEstateFurniture(),{step=.24,rad
  // A usable standing position by each furniture item, not an intersection
  // with the item itself. Interaction animations remain a separate integration.
  for(const b of bounds){
+  const roomRect=b.room==='水中央茶室'?court.tea:court.rooms[b.floor].find(r=>r[0]===b.room)?.slice(1);
   const k=graph[b.floor].nearest(p=>{
+   if(!roomRect||!contains(roomRect,p.x,p.z,-radius))return false;
    const dx=Math.max(0,Math.abs(p.x-b.x)-b.width/2),dz=Math.max(0,Math.abs(p.z-b.z)-b.depth/2),d=Math.hypot(dx,dz);
    return d>=radius&&d<=.75;
   },[b.x,b.z]);
   if(k<0)issues.push(b.id+' no standing approach');
+ }
+ const lowerLink=graph[0].route(graph[0].nearest(p=>Math.hypot(p.x-starts.lower.x,p.z-starts.lower.z)<.35,[starts.lower.x,starts.lower.z]));
+ if(!lowerLink)issues.push('gate to curved stair');
+ else routes.push({name:'弧梯下口',floor:0,path:lowerLink});
+ // Replay each route against physically closed leaves. The route executor
+ // opens only doors close to the walking capsule, as an isolated integration.
+ for(const r of routes){
+  const replay=walkEstateRoute(createEstateWorld({items}),r.path[0],r.path.slice(1),{radius,height});
+  if(!replay.ok&&r.path.length>1)issues.push(r.name+' door replay blocked');
  }
  const up=estateRoute(world,starts.lower,starts.upper,{step:.12,maxNodes:16000}),down=estateRoute(world,starts.upper,starts.lower,{step:.12,maxNodes:16000});
  const stairOK=!!up&&!!down&&walkEstateRoute(world,starts.lower,up).ok&&walkEstateRoute(world,starts.upper,down).ok;
