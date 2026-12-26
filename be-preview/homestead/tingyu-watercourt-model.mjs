@@ -3,7 +3,7 @@ import {court,stairPoint,planAudit,doorSchedule,doorMotion,circulation,gateDoor,
 
 // The prototype owns its entire scene graph, with no game state or save writes.
 // All straight building elements are instanced by material and cutaway layer.
-export function createTingyu({inspectionLanding=false}={}){
+export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  const root=new THREE.Group(),layers={ground:new THREE.Group(),lower:new THREE.Group(),upper:new THREE.Group(),roof:new THREE.Group(),garden:new THREE.Group()};
  for(const group of Object.values(layers))root.add(group);
  const colors={wall:0xe4dfd3,stone:0xded9cc,wood:0xd8bd98,darkWood:0x80654d,metal:0x464640,roof:0x414b50,roofEdge:0x303a3d,deck:0x9e9b8e,base:0x8b8e83,grass:0x9aa88b,water:0x507e80,rock:0x868980,pine:0x58745d,leaf:0x829269,maple:0xb66f54,trunk:0x71604d};
@@ -113,7 +113,7 @@ export function createTingyu({inspectionLanding=false}={}){
  }
  // Site and water, with a recessed pool inside the dry ground union.
  const p=court.pool,s=court.site;
- for(const r of [[s[0],s[1],s[2],p[1]],[s[0],p[1],p[0],p[3]],[p[2],p[1],s[2],p[3]],[s[0],p[3],s[2],s[3]]])slab('ground','grass',r,0,.26);
+ if(!liveTerrain)for(const r of [[s[0],s[1],s[2],p[1]],[s[0],p[1],p[0],p[3]],[p[2],p[1],s[2],p[3]],[s[0],p[3],s[2],s[3]]])slab('ground','grass',r,0,.26);
  slab('ground','base',p,-.42,.2);slab('ground','water',p,-.12,.025);
  for(const [x1,z1,x2,z2] of [[p[0],p[1],p[2],p[1]],[p[0],p[3],p[2],p[3]],[p[0],p[1],p[0],p[3]],[p[2],p[1],p[2],p[3]]])bar('ground','deck',x1,z1,x2,z2,-.07,.24,.24);
  // No reflection render target, no particle mist, no animated light.
@@ -206,7 +206,9 @@ export function createTingyu({inspectionLanding=false}={}){
    const a=(i+j/segments)/st.steps,b=(i+(j+1)/segments)/st.steps;
    const q=[stairPoint(a,st.inner),stairPoint(a,st.outer),stairPoint(b,st.outer),stairPoint(b,st.inner)];
    const n=sv.length/3;for(const yy of [base,top])for(const p of q)sv.push(p.x,yy,p.z);
-   for(const tri of [[4,5,6],[4,6,7],[0,2,1],[0,3,2],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]])si.push(...tri.map(v=>v+n));
+   const faces=[[4,5,6],[4,6,7],[0,2,1],[0,3,2],[1,2,6],[1,6,5],[3,0,4],[3,4,7]];
+   if(j===0)faces.push([0,1,5],[0,5,4]);if(j===segments-1)faces.push([2,3,7],[2,7,6]);
+   for(const tri of faces)si.push(...tri.map(v=>v+n));
   }
  }
  mesh('lower','wood',sv,si);
@@ -336,14 +338,8 @@ export function createTingyu({inspectionLanding=false}={}){
  }
  const local=new THREE.Matrix4(),inv=new THREE.Matrix4();
  const openedDoors=new Set();
- function setDoorStates(states){
-  openedDoors.clear();for(const leaf of doorLeaves)if(states?.[leaf.userData.doorId]===true)openedDoors.add(leaf.userData.doorId);
-  for(const leaf of doorLeaves){
-   const d=leaf.userData,open=openedDoors.has(d.doorId);
-   leaf.position.x=open?d.openX:d.closedX;
-   leaf.position.z=open?d.openZ:d.closedZ;
-   leaf.rotation.y=open?d.openRotation:d.closedRotation;
-  }
+ const transitions=new Map();
+ function updateDoorMatrices(){
   root.updateMatrixWorld(true);
   for(const batch of doorBatches.values()){
    inv.copy(layers[batch.layer].matrixWorld).invert();
@@ -354,10 +350,30 @@ export function createTingyu({inspectionLanding=false}={}){
    batch.mesh.instanceMatrix.needsUpdate=true;batch.mesh.computeBoundingSphere();
   }
  }
+ function setDoorStates(states,{animate=false}={}){
+  openedDoors.clear();for(const leaf of doorLeaves)if(states?.[leaf.userData.doorId]===true)openedDoors.add(leaf.userData.doorId);
+  for(const leaf of doorLeaves){
+   const d=leaf.userData,open=openedDoors.has(d.doorId),x=open?d.openX:d.closedX,z=open?d.openZ:d.closedZ,r=open?d.openRotation:d.closedRotation;
+   if(animate&&(Math.abs(x-leaf.position.x)+Math.abs(z-leaf.position.z)+Math.abs(r-leaf.rotation.y)>.001)){
+    transitions.set(leaf,{x0:leaf.position.x,z0:leaf.position.z,r0:leaf.rotation.y,x,z,r,elapsed:0});
+   }else{transitions.delete(leaf);leaf.position.x=x;leaf.position.z=z;leaf.rotation.y=r;}
+  }
+  updateDoorMatrices();
+ }
+ function advance(dt){
+  if(!transitions.size)return false;
+  for(const [leaf,m] of transitions){
+   m.elapsed+=dt;const t=Math.min(1,m.elapsed/.32),s=t*t*(3-2*t);
+   leaf.position.x=m.x0+(m.x-m.x0)*s;leaf.position.z=m.z0+(m.z-m.z0)*s;leaf.rotation.y=m.r0+(m.r-m.r0)*s;
+   if(t===1)transitions.delete(leaf);
+  }
+  updateDoorMatrices();return true;
+ }
+ function doorMoving(id){return [...transitions.keys()].some(l=>l.userData.doorId===id);}
  function setDoorsOpen(open){setDoorStates(Object.fromEntries(doorLeaves.map(l=>[l.userData.doorId,Boolean(open)])))}
  function setDoorOpen(id,open){if(!doorLeaves.some(l=>l.userData.doorId===id))return false;const states=Object.fromEntries([...openedDoors].map(id=>[id,true]));states[id]=Boolean(open);setDoorStates(states);return true;}
  setDoorsOpen(false);
  function setView(mode){layers.roof.visible=mode==='all';layers.upper.visible=mode!=='first';}
  function dispose(){root.removeFromParent();const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});for(const g of gs)g.dispose();for(const m of ms)m.dispose();}
- return {root,layers,setView,setDoorsOpen,setDoorOpen,setDoorStates,doorIsOpen:id=>openedDoors.has(id),dispose,audit:planAudit()};
+ return {root,layers,setView,setDoorsOpen,setDoorOpen,setDoorStates,advance,doorMoving,doorIsOpen:id=>openedDoors.has(id),dispose,audit:planAudit()};
 }
