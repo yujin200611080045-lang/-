@@ -50,7 +50,7 @@ export function createTingyu(){
  function mesh(layer,mat,vertices,indices){
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();
-  const m=new THREE.Mesh(g,mats[mat]);layers[layer].add(m);return m;
+  const m=new THREE.Mesh(g,mats[mat]);m.castShadow=mat!=='glass';m.receiveShadow=mat!=='glass';layers[layer].add(m);return m;
  }
  // Continuous hip/gable hybrid. Nested perimeter rings give a concave
  // slope, raised corners, a continuous ridge, and a thin structural fascia.
@@ -89,6 +89,27 @@ export function createTingyu(){
   box('roof','roof',x,y+.06,z,w+.18,.12,d+.18);
   for(const zz of [z1,z2])bar('roof','roofEdge',x1,zz,x2,zz,y+.04,.18,.12);
   for(const xx of [x1,x2])bar('roof','roofEdge',xx,z1,xx,z2,y+.04,.18,.12);
+ }
+ // Shallow sloped lower eaves. Each strip is a continuous curved profile,
+ // rather than a second flat plate; the outer edge has a thin raised lip.
+ function shed(x1,z1,x2,z2,backY,frontY,axis='z',flip=false){
+  const v=[],ix=[],N=12;
+  const point=(t,u,offset=0)=>{
+   const f=flip?1-t:t;
+   const x=axis==='z'?x1+(x2-x1)*u:x1+(x2-x1)*f;
+   const z=axis==='z'?z1+(z2-z1)*f:z1+(z2-z1)*u;
+   const y=backY+(frontY-backY)*(2*t-t*t)+.065*Math.pow(t,7)+offset;
+   return [x,y,z];
+  };
+  for(let i=0;i<=N;i++)for(const u of [0,1])v.push(...point(i/N,u));
+  for(let i=0;i<N;i++){const a=i*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}
+  mesh('roof','roof',v,ix);
+  mesh('roof','darkWood',v.map((n,i)=>i%3===1?n-.095:n),ix);
+  const a=point(1,0),b=point(1,1);
+  bar('roof','roofEdge',a[0],a[2],b[0],b[2],a[1]-.025,.145,.12);
+  const lines=[];for(let i=1;i<N;i++)lines.push(...point(i/N,0,.012),...point(i/N,1,.012));
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(lines,3));
+  layers.roof.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x717a7a,transparent:true,opacity:.28})));
  }
  // Site and water, with a recessed pool inside the dry ground union.
  const p=court.pool,s=court.site;
@@ -138,13 +159,28 @@ export function createTingyu(){
   for(let i=0;i<=12;i++){const p=stairPoint(i/12,r);box('lower','metal',p.x,p.y+.54,p.z,.045,1.08,.045);}
  }
  // Roof silhouette: dominant high central ridge, lower matching side roofs.
- hipRoof(0,5,11.8,11.5,8.3,1.65,.56);
+ // Central roof is vertically separated from the wing eaves; narrow
+ // overlaps are weather laps, not colliding ridge volumes.
+ hipRoof(0,5,11.15,11.4,8.56,1.65,.62);
+ for(const z of [0,10])bar('upper','darkWood',-5,z,5,z,8.29,.34,.22);
+ for(const x of [-5,5])bar('upper','darkWood',x,0,x,10,8.29,.34,.22);
  for(const sign of [-1,1]){
-  hipRoof(sign*8.9,6,8.6,13.2,8.16,1.05,.25);
-  canopy(sign<0?-13.5:5,12,sign<0?-5:13.5,14.75,4.53);
-  canopy(sign<0?-13.55:12,0,sign<0?-12:13.55,12,4.53);
+  hipRoof(sign*9.0,6,7.85,13.2,8.16,1.0,.36);
+  shed(sign<0?-13.55:5,12,sign<0?-5:13.55,14.85,4.94,4.45);
+  shed(sign<0?-13.55:12,0,sign<0?-12:13.55,12,4.94,4.45,'x',sign<0);
  }
- canopy(-5.15,10,5.15,12,4.53);
+ shed(-5.15,10,5.15,12,4.85,4.43);
+ // Strong but slender timber corner posts and recessed screen panels.
+ for(const x of [-4.94,4.94]){
+  box('lower','darkWood',x,2.41,10,.22,4.18,.22);
+  box('upper','darkWood',x,6.32,10,.22,3.6,.22);
+  for(let i=0;i<6;i++){const xx=x-Math.sign(x)*(.12+i*.105);box('lower','darkWood',xx,2.41,10.09,.041,4.18,.075);box('upper','darkWood',xx,6.32,10.09,.041,3.6,.075)}
+ }
+ for(const sign of [-1,1]){
+  for(const x of [sign*5.05,sign*12.95])box('lower','darkWood',x,2.42,14,.19,4.2,.19);
+  for(const x of [sign*5.05,sign*11.95])box('upper','darkWood',x,6.32,12,.18,3.6,.18);
+  bar('upper','darkWood',sign*5,12,sign*12,12,4.66,.22,.18);
+ }
  slab('ground','deck',court.porch,.32,.32);
  for(const x of [-4.9,4.9])box('lower','darkWood',x,2.35,11.65,.15,4.06,.15);
  // Symmetric walkways with continuous route around the pond and a centre gate.
@@ -160,11 +196,14 @@ export function createTingyu(){
  // Outer courtyard wall: centred opening, no connection to tea rear facade.
  for(const r of [[-14,-.8,-13.8,25],[13.8,-.8,14,25],[-14,24.8,-1.7,25],[1.7,24.8,14,25]])box('garden','wall',(r[0]+r[2])/2,.8,(r[1]+r[3])/2,r[2]-r[0],1.6,r[3]-r[1]);
  for(const x of [-1.8,1.8])box('garden','darkWood',x,1.3,24.8,.24,2.6,.25);
- canopy(-2.15,24.25,2.15,25.4,2.6);
+ hipRoof(0,24.8,4.4,1.5,2.61,.37,.67);
+ for(const [x1,z1,x2,z2] of [[-14,-.8,-14,25],[14,-.8,14,25],[-14,24.9,-1.8,24.9],[1.8,24.9,14,24.9]])bar('garden','roofEdge',x1,z1,x2,z2,1.62,.085,.25);
  function tree(x,z,h,maple=false){
   item('garden','trunk','cylinder',x,h*.32,z,h*.045,h*.64,h*.045);
   for(let i=0;i<5;i++){
    const a=i*2.399,x1=x+Math.cos(a)*h*.23,z1=z+Math.sin(a)*h*.23,yy=h*(.46+i*.08);
+   const dx=x1-x,dz=z1-z,dy=yy-h*.38;
+   item('garden','trunk','cylinder',x+dx/2,h*.38+dy/2,z+dz/2,h*.026,Math.hypot(dx,dy,dz),h*.026,-Math.atan2(dz,dx),-Math.atan2(Math.hypot(dx,dz),dy));
    ball('garden',maple?'maple':'pine',x1,yy,z1,h*.48,h*(maple?.28:.19),h*.42,a);
    ball('garden',maple?'maple':'leaf',x1-.15,yy+.19,z1+.12,h*.33,h*.19,h*.32,a);
   }
@@ -177,13 +216,22 @@ export function createTingyu(){
   ball('garden',i%3?'leaf':'pine',x,.27,z,.8+(i%4)*.18,.48,.7+(i%3)*.18,i);
   if(i%3===0)ball('garden','rock',x+.35,.26,z+.4,1.05,.74,.83,i*.8);
  }
+ // Natural clusters along the pool corners, kept outside the dry paths
+ // and clear of the entrance bridge and pavilion.
+ for(const sign of [-1,1])for(let i=0;i<6;i++){
+  const x=sign*(4.32+(i%2)*.16),z=(i<3?14.25:21.0)+(i%3)*.27;
+  ball('garden','rock',x,-.03+(i%3)*.045,z,.68+(i%3)*.17,.35+(i%2)*.18,.62,i*.91);
+  if(i%2===0)ball('garden','pine',x,.15,z,.45,.28,.48);
+ }
+ // Fine warm-wood perimeter details on the platform; no permanent furniture.
+ for(const [x1,z1,x2,z2] of [[a,b,a,d],[c,b,c,d],[a,d,c,d]])bar('garden','darkWood',x1,z1,x2,z2,.34,.07,.10);
  const geometries={box:new THREE.BoxGeometry(1,1,1),sphere:new THREE.IcosahedronGeometry(.5,1),cylinder:new THREE.CylinderGeometry(.5,.65,1,7)};
  for(const [key,values] of batches){
   const [layer,mat,shape]=key.split('|'),m=new THREE.InstancedMesh(geometries[shape],mats[mat],values.length);
   for(let i=0;i<values.length;i++){
    const [x,y,z,w,h,d,angle,tilt]=values[i];dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,angle,tilt);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);
   }
-  m.instanceMatrix.needsUpdate=true;layers[layer].add(m);
+  m.instanceMatrix.needsUpdate=true;if(mat!=='glass'){m.castShadow=layer!=='ground';m.receiveShadow=true;}layers[layer].add(m);
  }
  function setView(mode){layers.roof.visible=mode==='all';layers.upper.visible=mode!=='first';}
  function dispose(){const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});for(const g of gs)g.dispose();for(const m of ms)m.dispose();}
