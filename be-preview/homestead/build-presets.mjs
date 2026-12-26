@@ -10,8 +10,8 @@ const specifications=[
  {id:'jiangnan-grand-court',rank:5,source:'原创游戏图纸',name:'听雨 · 新中式大宅',metric:{x:Object.fromEntries(Array.from({length:15},(_,i)=>[i,2])),z:Object.fromEntries(Array.from({length:12},(_,i)=>[i,2]))},levels:[
   {style:['limestone','limestone','#535957',20],roof:'gable',frame:'plain',height:4.2,entry:'h:7,6',stair:{x:6,z:0,dir:0},
    rooms:[area('西廊',3,0,1,12),area('西廊',4,0,1,6),
-    area('楼梯厅',5,0,6,1),area('挑高客厅',5,1,5,4),area('玄关',5,5,5,1),
-    area('东廊',11,0,1,12),area('东廊',10,1,1,5),
+    area('楼梯厅',5,0,5,1),area('挑高客厅',5,1,5,4),area('玄关',5,5,5,1),
+    area('东廊',11,0,1,12),area('东廊',10,0,1,6),
     area('厨房',0,0,3,2),area('餐厅',0,2,3,2),area('书房',0,4,3,2),area('客房套间',0,6,3,3),area('客卫',0,9,3,1),area('公共卫浴',0,10,3,2),
     area('家庭起居室',12,0,3,3),area('影音室',12,3,3,3),area('客卧',12,6,3,3),area('储物间',12,9,3,3)],
    doors:[['西廊','楼梯厅'],['西廊','挑高客厅'],['挑高客厅','玄关'],['玄关','东廊'],
