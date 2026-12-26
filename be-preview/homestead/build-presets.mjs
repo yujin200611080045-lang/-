@@ -7,6 +7,30 @@ const stone=['fieldstone','pine','#826654',31];
 const green=['pine','thatch','#788050',34];
 const slate=['pine','fieldstone','#647778',25];
 const specifications=[
+ // Coastal residence: the upper terrace is a real walkable deck above the lower wing.
+ {id:'coastal-terrace-villa',rank:5,source:'原创游戏图纸',name:'澜岸 · 海岸露台别墅',metric:{x:Object.fromEntries(Array.from({length:10},(_,i)=>[i,2])),z:Object.fromEntries(Array.from({length:8},(_,i)=>[i,2]))},levels:[
+  {style:['limestone','pine','#ad7255',24],roof:'hip',frame:'plain',height:3.8,entry:'h:3,0',stair:{x:1,z:1,dir:0},
+   rooms:[area('入户起居厅',0,0,7,3),area('海景客厅',0,3,4,3),area('餐厅',4,3,3,3),area('厨房',7,0,3,3),area('客卧',7,3,3,3),area('公共卫浴',0,6,2,2),area('储物间',2,6,2,2)],
+   doors:[['入户起居厅','海景客厅'],['入户起居厅','厨房'],['海景客厅','餐厅'],['餐厅','客卧'],['海景客厅','公共卫浴'],['海景客厅','储物间']],
+   glazing:['v:0,3','v:0,4','v:0,5','h:4,6','h:6,6','v:10,3','v:10,4'],glassDoors:['h:5,6']},
+  {style:['limestone','pine','#ad7255',24],roof:'hip',frame:'plain',height:3.5,
+   rooms:[area('海景家庭厅',0,0,7,3),area('主卧套间',0,3,4,3),area('衣帽间',0,6,2,2),area('主卫',2,6,2,2),area('次卧',7,0,3,2),area('公共卫浴',7,2,3,1)],
+   doors:[['海景家庭厅','主卧套间'],['主卧套间','衣帽间'],['主卧套间','主卫'],['海景家庭厅','次卧'],['海景家庭厅','公共卫浴']],
+   decks:[[4,3,6,3]],glazing:['h:4,3','h:6,3','v:0,3','v:0,4','v:0,5','v:4,3','v:4,4','v:4,5'],glassDoors:['h:5,3']}
+ ]},
+ // The French manor is a larger symmetrical masonry volume with private suites.
+ {id:'french-garden-manor',rank:5,source:'原创游戏图纸',name:'白榆 · 法式庄园',metric:{x:Object.fromEntries(Array.from({length:12},(_,i)=>[i,2])),z:Object.fromEntries(Array.from({length:8},(_,i)=>[i,2]))},levels:[
+  {style:['limestone','pine','#58616c',35],roof:'mansard',frame:'trim',height:4,entry:'h:6,0',stair:{x:4,z:1,dir:0},
+   rooms:[area('中央门厅',3,0,6,3),area('大客厅',3,3,6,5),area('厨房',0,0,3,3),area('正式餐厅',0,3,3,3),area('公共卫浴',0,6,3,2),area('图书室',9,0,3,3),area('客卧套间',9,3,3,3),area('客卫',9,6,3,2)],
+   doors:[['中央门厅','大客厅'],['中央门厅','厨房'],['中央门厅','图书室'],['大客厅','正式餐厅'],['大客厅','公共卫浴'],['大客厅','客卧套间'],['客卧套间','客卫']],
+   glazing:['h:3,8','h:4,8','h:5,8','h:6,8','h:7,8','h:8,8','v:0,3','v:0,4','v:12,3','v:12,4'],glassDoors:['h:6,8']},
+  {style:['limestone','pine','#58616c',35],roof:'mansard',frame:'trim',height:3.7,
+   rooms:[area('中央楼梯厅',3,0,6,3),area('家庭画廊',3,3,6,3),area('家庭画廊',5,6,4,2),area('公共卫浴',3,6,2,2),
+    area('主卧套间',0,0,3,3),area('主衣帽间',0,3,1,5),area('主卫',1,3,2,5),
+    area('次卧套间',9,0,3,3),area('次衣帽间',9,3,1,2),area('次卫',10,3,2,2),area('第三卧室',9,5,3,3)],
+   doors:[['中央楼梯厅','家庭画廊'],['家庭画廊','公共卫浴'],['中央楼梯厅','主卧套间'],['主卧套间','主衣帽间'],['主卧套间','主卫'],['中央楼梯厅','次卧套间'],['次卧套间','次衣帽间'],['次卧套间','次卫'],['家庭画廊','第三卧室']],
+   glazing:['h:0,0','h:1,0','h:2,0','h:9,0','h:10,0','h:11,0','h:5,8','h:6,8','h:7,8','h:8,8','v:12,5','v:12,6']}
+ ]},
  // New residences use the existing editable room-cell, collision and cost contracts.
  // The central garden is open ground, not a roofed room or a fictitious floor.
  {id:'engawa-garden-house',rank:4,source:'原创游戏图纸',name:'栖庭 · 日式庭居',metric:{x:Object.fromEntries(Array.from({length:9},(_,i)=>[i,2])),z:Object.fromEntries(Array.from({length:8},(_,i)=>[i,2]))},levels:[
@@ -234,6 +258,11 @@ function makeLevel(spec,index,id,opened){
    if(x===0&&z===0)level.zones[k]={...level.roof,type:'flat',pitch:10};
    else if(z>=6)level.zones[k]={...level.roof,type:'gable',pitch:20};
   }
+ }
+ // Optional supported open decks are never counted as enclosed rooms.
+ for(const [x,z,w,d] of spec.decks??[])for(let j=z;j<z+d;j++)for(let i=x;i<x+w;i++){
+  const k=cellKey(i,j);if(Object.hasOwn(level.cells,k))throw Error(id+'：露台与房间重叠');
+  level.cells[k]='limestone';level.decks[k]='terrace';
  }
  if(spec.stair)level.stairs=[spec.stair];
  if(spec.terrace){
