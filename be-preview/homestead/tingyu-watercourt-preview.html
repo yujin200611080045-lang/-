@@ -30,8 +30,8 @@ button[aria-pressed=true]{background:#525e55;color:white}button:focus-visible{ou
 </nav>
 <script type="module">
 import * as THREE from '../park-vendor/three.module.js';
-import {createTingyu} from './tingyu-watercourt-model.mjs?v=5';
-import {suites,court} from './tingyu-watercourt-plan.mjs?v=5';
+import {createTingyu} from './tingyu-watercourt-model.mjs?v=7';
+import {suites,court,doorSchedule} from './tingyu-watercourt-plan.mjs?v=7';
 const stage=document.querySelector('#stage'),notice=document.querySelector('#notice'),stats=document.querySelector('#stats');
 const suitePanel=document.querySelector('#suite-plans'),suiteButton=document.querySelector('[data-suites]');
 const ns='http://www.w3.org/2000/svg';
@@ -51,8 +51,9 @@ for(const s of suites){
  // Draw the same service and entry openings as the actual model.
  const wallX=s.bed[2]===s.bath[0]?s.bed[2]:s.bed[0];
  for(const r of [s.bath,s.closet]){
-  const mid=(r[1]+r[3])/2;
-  svg.append(svgNode('line',{x1:wallX,x2:wallX,y1:mid-.52,y2:mid+.52,stroke:'#f3f2ec','stroke-width':.15}));
+  const d=doorSchedule().find(d=>d.floor===s.floor&&Math.abs(d.x1-wallX)<1e-6&&Math.abs(d.x2-wallX)<1e-6&&d.z1>r[1]&&d.z2<r[3]);
+  if(!d)continue;
+  svg.append(svgNode('line',{x1:wallX,x2:wallX,y1:d.z1,y2:d.z2,stroke:'#f3f2ec','stroke-width':.15}));
  }
  svg.append(svgNode('line',{x1:s.entry[0],y1:s.entry[1],x2:s.entry[2],y2:s.entry[3],stroke:'#f3f2ec','stroke-width':.15}));
  const cx=(x+X)/2;
