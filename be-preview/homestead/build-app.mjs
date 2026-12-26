@@ -24,13 +24,13 @@ export function announce(stage,text){
 
 export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOutdoor,openFurniture,signal}){
  let overlay,editor,placement,pointer,pendingFrame=0,paintFrame=0,savePending=false,stopThumbnails,activeTab='presets',activeRank='1',activeOutdoor='';
- let presets;
+ let presets,estateSurveyTimer=0;
  const thumbnails=new Map();
  const canvas=stage.querySelector('.beIslandCanvas')??stage.querySelector('canvas');
  function setMode(mode){stage.dataset.buildMode=mode}
  function release(){
   cancelAnimationFrame(pendingFrame);pendingFrame=0;
-  cancelAnimationFrame(paintFrame);paintFrame=0;
+  cancelAnimationFrame(paintFrame);paintFrame=0;clearTimeout(estateSurveyTimer);estateSurveyTimer=0;
   pointer=undefined;contacts.clear();
   editor?.dispose();editor=undefined;
   stopThumbnails?.();stopThumbnails=undefined;
@@ -255,13 +255,15 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
     status.textContent='用地 '+report.area.toFixed(1)+'㎡ · 地面高差 '+report.foundationRise.toFixed(2)+'m · '+(report.errors.length?report.errors.join(' · '):'通过初步选址检查')+(report.clear.length?' · 小型植被 '+report.clear.length+' 株':'')+' · 尚未开放施工';
     void scene.previewEstateSite({...pose,y:report.y},!report.errors.length).catch(e=>{if(root.isConnected)status.textContent='预览加载失败：'+e.message});
    }
-   placement.repaint=repaint;
+   // Full-plot terrain sampling is bounded and deferred while dragging.
+   // A single pending survey always uses the latest pose.
+   placement.repaint=()=>{if(estateSurveyTimer)return;estateSurveyTimer=setTimeout(()=>{estateSurveyTimer=0;repaint()},140);};
    function rotate(angle){
     if(placement?.root!==root)return;
     const pose=placement.pose,old=rotateXZ(...estateCenter,pose.angle),next=rotateXZ(...estateCenter,angle);
     placement.pose={x:pose.x+old[0]-next[0],z:pose.z+old[1]-next[1],angle};
     root.querySelector('[data-estate-degree]').textContent=Math.round(angle/radians)+'°';
-    if(paintFrame)cancelAnimationFrame(paintFrame);paintFrame=requestAnimationFrame(()=>{paintFrame=0;repaint()});
+    placement.repaint();
    }
    root.querySelector('[data-estate-angle]').oninput=e=>rotate(e.target.valueAsNumber*radians);
    scene.setSiteTwist(delta=>{if(placement?.root!==root)return false;const angle=normalizeAngle(placement.pose.angle+delta);root.querySelector('[data-estate-angle]').value=String(angle/radians);rotate(angle);return true;});
