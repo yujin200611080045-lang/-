@@ -1,8 +1,8 @@
 // Versioned fixed-architecture contract. Never convert this into editable grid
 // cells: the continuous roof, curved stair and pool are authoritative geometry.
 // Used for read-only site surveys until the saved-house lifecycle is integrated.
-import {gradingSites} from './basement-grading.mjs?v=3';
-import {surveyFoundation,estateInfluence,estateApronFor} from './tingyu-estate-foundation.mjs';
+import {gradingSites} from './basement-grading.mjs?v=4';
+import {surveyFoundation,estateInfluence,estateApronFor} from './tingyu-estate-foundation.mjs?v=2';
 import {court,contains,doorBase,doorHeight} from './tingyu-watercourt-plan.mjs?v=9';
 import {createEstateWorld,estateDoors,leafSegments} from './tingyu-estate-walk.mjs?v=3';
 import {localPoint,worldPoint,normalizeAngle} from './build-transform.mjs?v=1';
