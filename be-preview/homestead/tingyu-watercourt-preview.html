@@ -19,25 +19,73 @@ button[aria-pressed=true]{background:#525e55;color:white}button:focus-visible{ou
 #suite-plans[hidden]{display:none}.suite-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:16px}
 .suite-grid article{padding:10px 12px;background:#e8e6dd;border-radius:10px}.suite-grid h2{font-size:15px;margin:0 0 5px;font-weight:500}.suite-grid svg{width:100%;max-height:240px;display:block}
 #suite-plans p{font-size:12px;color:#697169;margin:0 0 12px}
+#walk-plans{position:absolute;inset:0;background:#f3f2ec;overflow:auto;padding:12px 16px;z-index:3}
+#walk-plans[hidden]{display:none}
+#walk-plans p{font-size:12px;color:#697169;margin:0 0 9px}
+.walk-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.walk-controls select{font:inherit;font-size:12px;padding:8px;border:1px solid #bcbeb4;border-radius:7px;background:#f8f7f2;max-width:100%}
+#walk-map svg{width:100%;height:auto;max-height:65vh;display:block}
 </style>
 </head>
 <body>
 <header><h1>听雨 · 水院</h1><small>独立建筑原型 / 不读写存档</small></header>
-<main id="stage"><div id="notice" role="status">加载模型…</div><div id="stats"></div><section id="suite-plans" hidden aria-label="卧室套房布局"><p>虚线表示双人床及活动空间示例；仅供布置参考，不固定任何家具。</p><div class="suite-grid"></div></section></main>
+<main id="stage"><div id="notice" role="status">加载模型…</div><div id="stats"></div><section id="suite-plans" hidden aria-label="卧室套房布局"><p>虚线表示双人床及活动空间示例；仅供布置参考，不固定任何家具。</p><div class="suite-grid"></div></section><section id="walk-plans" hidden aria-label="家具动线检查"><p id="walk-status" role="status">按需计算家具与门扇通行路线。</p><div class="walk-controls"><label for="walk-target">路线</label><select id="walk-target" disabled></select></div><div id="walk-map"></div><p>褐色为家具实际尺寸的占地轮廓，绿色为已验证路线；跨层路线分色，非固定家具。</p></section></main>
 <nav aria-label="建筑视角">
 <button data-mode="all" aria-pressed="true">完整建筑</button><button data-mode="second" aria-pressed="false">二楼剖视</button><button data-mode="first" aria-pressed="false">一楼剖视</button>
-<button data-doors aria-pressed="false">打开门扇</button><button data-suites aria-pressed="false">套房平面</button><button data-camera="front">正面</button><button data-camera="orbit">斜俯视</button><button data-camera="top">俯视</button><button data-zoom=".84" aria-label="放大">＋</button><button data-zoom="1.19" aria-label="缩小">－</button>
+<button data-doors aria-pressed="false">打开门扇</button><button data-walk aria-pressed="false">家具动线</button><button data-suites aria-pressed="false">套房平面</button><button data-camera="front">正面</button><button data-camera="orbit">斜俯视</button><button data-camera="top">俯视</button><button data-zoom=".84" aria-label="放大">＋</button><button data-zoom="1.19" aria-label="缩小">－</button>
 </nav>
 <script type="module">
 import * as THREE from '../park-vendor/three.module.js';
 import {createTingyu} from './tingyu-watercourt-model.mjs?v=7';
-import {suites,court,doorSchedule} from './tingyu-watercourt-plan.mjs?v=7';
+import {suites,court,doorSchedule,circulation} from './tingyu-watercourt-plan.mjs?v=7';
 const stage=document.querySelector('#stage'),notice=document.querySelector('#notice'),stats=document.querySelector('#stats');
 const suitePanel=document.querySelector('#suite-plans'),suiteButton=document.querySelector('[data-suites]');
 const ns='http://www.w3.org/2000/svg';
 function svgNode(name,attrs,text){
  const n=document.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text)n.textContent=text;return n;
 }
+const walkPanel=document.querySelector('#walk-plans'),walkButton=document.querySelector('[data-walk]'),walkTarget=document.querySelector('#walk-target'),walkStatus=document.querySelector('#walk-status'),walkMap=document.querySelector('#walk-map');
+let walkResult=null,walkLoading=false;
+function drawWalk(){
+ if(!walkResult)return;
+ const a=walkResult,full=walkTarget.value==='full',chosen=full?null:a.routes[Number(walkTarget.value)],floors=full?[0,1]:[chosen?.floor??0];
+ const wrap=document.createElement('div');
+ for(const floor of floors){
+  const title=document.createElement('p');title.textContent=floor===0?'一楼 / 水院':'二楼 / 私密区域';wrap.append(title);
+  const site=court.site,svg=svgNode('svg',{viewBox:[site[0]-.5,site[1]-.5,site[2]-site[0]+1,site[3]-site[1]+1].join(' '),role:'img','aria-label':title.textContent+'家具布置和路径'});
+  const rect=(r,fill,stroke='#a9a497')=>svg.append(svgNode('rect',{x:r[0],y:r[1],width:r[2]-r[0],height:r[3]-r[1],fill,stroke,'stroke-width':.07}));
+  if(!floor){rect(site,'#e3e8da');rect(court.pool,'#93b6b2');for(const r of [court.porch,circulation.apron,...circulation.sidePaths,circulation.frontPath,circulation.entryPath,court.bridge,court.tea])rect(r,'#d7c8ae');}
+  for(const r of court.floors[floor])rect(r,'#eee4d4');
+  for(const [name,x,z,X,Z] of court.rooms[floor]){rect([x,z,X,Z],name.includes('卫')?'#dce4de':'#efe6d6');svg.append(svgNode('text',{x:(x+X)/2,y:(z+Z)/2,'font-size':.40,'text-anchor':'middle',fill:'#5e594f'},name));}
+  const lines=[...court.partitions[floor],...court.facades[floor]];
+  for(const [x,z,X,Z,type] of lines)svg.append(svgNode('line',{x1:x,y1:z,x2:X,y2:Z,stroke:type==='glass'?'#79a3a0':'#817467','stroke-width':.11}));
+  for(const d of doorSchedule().filter(d=>d.floor===floor))svg.append(svgNode('line',{x1:d.x1,y1:d.z1,x2:d.x2,y2:d.z2,stroke:'#f6f3e9','stroke-width':.19}));
+  for(const f of a.furniture.filter(f=>f.floor===floor)){
+   const node=svgNode('rect',{x:f.x-f.width/2,y:f.z-f.depth/2,width:f.width,height:f.depth,rx:.06,fill:'#bba58a',stroke:'#967f65','stroke-width':.045});
+   node.append(svgNode('title',{},f.name));svg.append(node);
+  }
+  const path=full?a.fullRoute.filter(q=>floor?q.feet>court.floorY[0]+.23:q.feet<=court.floorY[0]+.23):chosen?.path??[];
+  if(path.length){svg.append(svgNode('polyline',{points:path.map(q=>q.x+','+q.z).join(' '),fill:'none',stroke:floor?'#5a7d92':'#527d62','stroke-width':.19,'stroke-linecap':'round','stroke-linejoin':'round'}));
+   for(const [i,q] of [path[0],path.at(-1)].entries())svg.append(svgNode('circle',{cx:q.x,cy:q.z,r:.24,fill:i?'#547c63':'#f9f7ef',stroke:'#547c63','stroke-width':.12}));}
+  wrap.append(svg);
+ }
+ walkMap.replaceChildren(wrap);
+}
+async function openWalk(){
+ walkPanel.hidden=false;walkButton.setAttribute('aria-pressed','true');suitePanel.hidden=true;suiteButton.setAttribute('aria-pressed','false');
+ if(walkResult){drawWalk();return;}if(walkLoading)return;
+ walkLoading=true;walkStatus.textContent='计算家具碰撞和通行路线…';
+ try{
+  const {auditFurnishedEstate}=await import('./tingyu-estate-walk.mjs?v=1');
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  walkResult=auditFurnishedEstate();
+  walkStatus.textContent=walkResult.issues.length?'检查发现：'+walkResult.issues.join(' / '):walkResult.furniture.length+' 件示例家具 · '+walkResult.checks.length+' 个区域可达 · 弧梯双向可走';
+  const opts=[['full','正门 → 二楼主卧衣帽间'],...walkResult.routes.map((r,i)=>[String(i),(r.floor+1)+'F · '+r.name])];
+  for(const [value,label] of opts){const o=document.createElement('option');o.value=value;o.textContent=label;walkTarget.append(o);}
+  walkTarget.disabled=false;drawWalk();
+ }catch(e){walkStatus.textContent='动线检查失败：'+(e?.message||String(e));}finally{walkLoading=false;}
+}
+walkTarget.addEventListener('change',drawWalk);
 for(const s of suites){
  const article=document.createElement('article'),title=document.createElement('h2'),[x,z,X,Z]=s.bed;
  title.textContent=(s.floor+1)+'F · '+s.name+' / 卧室 '+((X-x)*(Z-z)).toFixed(1)+' m²';article.append(title);
@@ -99,6 +147,8 @@ try{
  canvas.addEventListener('wheel',e=>{e.preventDefault();distance=clamp(distance*Math.exp(e.deltaY*.001),16,120);draw()},{passive:false});
  document.querySelector('nav').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b===walkButton){if(walkPanel.hidden)void openWalk();else{walkPanel.hidden=true;walkButton.setAttribute('aria-pressed','false');}return;}
+  walkPanel.hidden=true;walkButton.setAttribute('aria-pressed','false');
   if(b.hasAttribute('data-doors')){const open=b.getAttribute('aria-pressed')!=='true';model.setDoorsOpen(open);b.setAttribute('aria-pressed',String(open));b.textContent=open?'关闭门扇':'打开门扇';renderer.shadowMap.needsUpdate=true;draw();return;}
   if(b===suiteButton){suitePanel.hidden=!suitePanel.hidden;suiteButton.setAttribute('aria-pressed',String(!suitePanel.hidden));return;}
   suitePanel.hidden=true;suiteButton.setAttribute('aria-pressed','false');
