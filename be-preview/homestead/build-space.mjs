@@ -38,7 +38,19 @@ export function grandCourtRoofRectangles(slot){
  // The upper footprint has a single omitted stair corner at 12,0.
  // Cover the entire main body in one gable; the short rear recess shares
  // that roof's slope, without adding a perpendicular ridge.
- if(upper){
+ // Replanned upper floor is set back one bay from the courtyard and two
+ // bays from either side. Separate the main roof from the two lower ridges.
+ if(upper&&!Object.hasOwn(slot.level.cells,'0,0')){
+  take(5,0,6,5,{pitch:20});
+  take(2,0,3,5,{pitch:16});
+  take(11,0,2,5,{pitch:16});
+ }else if(!upper&&remaining.has('0,0')){
+  take(0,0,2,6,{pitch:18});
+  take(13,0,2,6,{pitch:18});
+  take(0,6,4,6,{pitch:18});
+  take(11,6,4,6,{pitch:18});
+  take(2,5,11,1,{type:'flat',pitch:10});
+ }else if(upper){
   take(0,0,12,6);
   take(12,1,3,5,{type:'flat',pitch:10});
   take(13,0,2,1,{type:'flat',pitch:10});
