@@ -105,6 +105,28 @@ export const circulation=Object.freeze({
  // The gap in the left rail aligns with the whole radial last tread.
  stairExit:{x:court.stair.cx,z1:court.stair.cz-court.stair.outer-.08,z2:court.stair.cz-court.stair.inner+.08}
 });
+// Shared door travel and clear-width contract: narrow public sliders stack
+// to one side; broad multi-panel sliders stack at both edges of the opening.
+// Dressing room leaves slide outside their opening, on the bedroom face.
+export function doorMotion(d){
+ const n=d.style==='public'?Math.max(2,Math.ceil(d.width/1.45)):d.style==='closet'?2:1,span=d.width/n;
+ const dx=d.x2-d.x1,dz=d.z2-d.z1,nx=-dz/d.width,nz=dx/d.width,mx=(d.x1+d.x2)/2,mz=(d.z1+d.z2)/2;
+ const touch=r=>mx>=r[0]-.001&&mx<=r[2]+.001&&mz>=r[1]-.001&&mz<=r[3]+.001;
+ let target=null;
+ if(d.style==='closet')target=suites.find(s=>s.floor===d.floor&&touch(s.closet))?.bed;
+ if(d.style==='private'){
+  const suite=suites.find(s=>s.floor===d.floor&&touch(s.bath)&&touch(s.bed));
+  target=suite?.bath??suites.find(s=>s.floor===d.floor&&touch(s.bed))?.bed??court.rooms[d.floor].find(r=>r[0]==='公卫')?.slice(1);
+ }
+ const sign=target&&((target[0]+target[2])/2-mx)*nx+((target[1]+target[3])/2-mz)*nz<0?-1:1;
+ const leaves=Array.from({length:n},(_,i)=>{
+  const left=i<n/2,stack=d.style==='public'&&n===2;
+  const x=d.style==='private'?0:d.style==='closet'?(left?-span-.035:d.width+.035):stack?0:left?0:d.width-span;
+  return {x, z:d.style==='private'?0:sign*(d.style==='closet'?.12+i*.065:.045+i*.065),rotation:d.style==='private'?-sign*Math.PI/2:0};
+ });
+ const clear=d.style==='public'?d.width-span*(n===2?1:2)-.06:d.width-.10;
+ return {n,span,leaves,clear};
+}
 export const contains=(r,x,z,epsilon=0)=>x>=r[0]-epsilon&&x<=r[2]+epsilon&&z>=r[1]-epsilon&&z<=r[3]+epsilon;
 export function stairPoint(t,r=(court.stair.inner+court.stair.outer)/2){
  const s=court.stair,a=(s.start+(s.end-s.start)*t)*Math.PI/180;
@@ -161,6 +183,7 @@ export function planAudit(){
  }
  if(area(court.pool)<130||area(court.tea)<35||area(court.porch)<40)issues.push('outdoor proportions');
  const doors=doorSchedule();
+ if(doors.some(d=>doorMotion(d).clear<.85))issues.push('door clear width');
  if(doors.filter(d=>d.style==='closet').length!==5)issues.push('closet door count');
  for(const suite of suites){
   const x=suite.bed[2]===suite.bath[0]?suite.bed[2]:suite.bed[0];
@@ -241,6 +264,8 @@ export function auditCirculation({radius=.30,step=.20}={}){
  check('弧梯上口至二楼平台',publicUpper.reachable(center(court.rooms[1].find(r=>r[0]==='观景平台').slice(1))));
  check('梯口净宽',circulation.stairExit.z2-circulation.stairExit.z1>=st.outer-st.inner+.10);
  check('梯口无横向护栏',!circulation.rails.some(r=>distance(end.x,end.z,r)<radius+.08));
+ const wc=court.rooms[0].find(r=>r[0]==='公卫');
+ check('公卫门外公共路线',publicLower.reachable([(wc[1]+wc[3])/2,wc[4]+.55]));
  for(const [i,rooms] of court.rooms.entries())for(const [name,...r] of rooms){
   const priv=suites.some(s=>s.floor===i&&[s.name,s.name+'私卫',s.name+'衣帽间'].includes(name));
   const q=center(r),graph=i?upper:lower,publicGraph=i?publicUpper:publicLower;
