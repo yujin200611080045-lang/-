@@ -48,3 +48,26 @@ test('garden residences are distinct editable and inspectable plans with valid g
  assert.equal(orangery.roof.type,'shed');
  assert.ok(Object.values(orangery.rooms).includes('观景花厅'));
 });
+
+test('coastal and French villas have distinct two-storey plans, accessible stairs and supported upper decks',()=>{
+ const ids=['coastal-terrace-villa','french-garden-manor'];
+ const list=listBuildingPresets(),inspection=inspectionPresets();
+ for(const id of ids){
+  const p=list.find(row=>row.id===id);assert.ok(p,id);assert.equal(p.rank,5);
+  assert.equal(p.plan.levels.length,2);assert.ok(p.area>400);assert.ok(inspection.some(row=>row.id===id));
+  const plan=readPlan(JSON.parse(JSON.stringify(copyBuildingPreset(p)))),layout=describePlan(plan);
+  assert.deepEqual(layout.errors,[],id+' structure');assert.deepEqual(auditPresetAccess(layout),[],id+' accessibility');
+  assert.deepEqual(constructionCost(plan,null,layout),p.cost,id+' costs');
+  assert.equal(layout.levels[0].walks.length,1);assert.equal(layout.levels[1].holes.size,layout.levels[0].walks[0].cells.length);
+  assert.ok(plan.levels[0].height>=3.8);assert.ok(plan.levels[1].height>=3.5);
+ }
+ const coastal=list.find(row=>row.id===ids[0]),[base,upper]=coastal.plan.levels;
+ assert.equal(Object.keys(upper.decks).length,18);
+ assert.ok(Object.keys(upper.decks).every(k=>Object.hasOwn(base.cells,k)));
+ assert.equal(upper.walls['h:5,3'].type,'door');
+ assert.ok(coastal.layout.levels[1].rails.size>0);
+ assert.ok(Object.keys(upper.decks).every(k=>!coastal.layout.levels[1].roof.has(k)));
+ const manor=list.find(row=>row.id===ids[1]);
+ assert.equal(manor.plan.levels[1].roof.type,'mansard');
+ for(const name of ['主卧套间','主衣帽间','主卫','次卧套间','次衣帽间','次卫','第三卧室'])assert.ok(Object.values(manor.plan.levels[1].rooms).includes(name),name);
+});
