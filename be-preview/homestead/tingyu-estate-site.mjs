@@ -2,7 +2,7 @@
 // cells: the continuous roof, curved stair and pool are authoritative geometry.
 // Used for read-only site surveys until the saved-house lifecycle is integrated.
 import {court,contains} from './tingyu-watercourt-plan.mjs?v=8';
-import {createEstateWorld,estateDoors,leafSegments} from './tingyu-estate-walk.mjs?v=1';
+import {createEstateWorld,estateDoors,leafSegments} from './tingyu-estate-walk.mjs?v=2';
 import {localPoint,worldPoint,normalizeAngle} from './build-transform.mjs?v=1';
 import {describePlan} from './build-plan.mjs?v=21';
 import {localVolumes,siteVolumes,intersectVolumes,objectsInVolumes,canClearPlant} from './build-space.mjs?v=20';
@@ -61,23 +61,34 @@ export function createPlacedEstate(raw,{items=[]}={}){
  const placement=readEstatePlacement(raw);if(!placement)throw Error('无效的听雨水院版本或位置');
  const rows=items.filter(r=>r.placement?.buildingId===placement.id).map(r=>({...r,placement:{...r.placement,buildingId:'tingyu-preview'}}));
  const inner=createEstateWorld({items:rows,opened:Object.keys(placement.doors)});
+ const [west,back,east,front]=estateSite;
+ const boundary=[[west,back+.2,west,front],[east,back+.2,east,front],[west,front-.1,-2.15,front-.1],[2.15,front-.1,east,front-.1]];
  const near=(x,z)=>{const [u,v]=localPoint(placement,x,z);return contains(estateSite,u,v,.01);};
+ function localSurfaces(u,v){
+  const all=inner.structureFloors(u,v);
+  if(contains(estateSite,u,v)&&!contains(court.pool,u,v)&&!all.some(s=>s.feet<1))all.push({feet:0,mode:'outside'});
+  return all;
+ }
  function floors(x,z){
   const [u,v]=localPoint(placement,x,z);
-  return inner.structureFloors(u,v).map(s=>({...s,feet:placement.y+s.feet}));
+  return localSurfaces(u,v).map(s=>({...s,feet:placement.y+s.feet}));
  }
  function collision(x,z,feet,head,radius=.18,routeDoors=false){
   if(!near(x,z))return false;
-  const [u,v]=localPoint(placement,x,z),lo=feet-placement.y,hi=head-placement.y;
-  const surfaces=inner.structureFloors(u,v);
-  // Suppress the underlying island terrain beneath water or the raised floor.
+  const [u,v]=localPoint(placement,x,z),lo=feet-placement.y,hi=head-placement.y,camera=head-feet<.3;
+  if(lo<1.6&&hi>0&&boundary.some(w=>distance(u,v,w)<radius+.10))return true;
+  if(camera)return inner.blocksStructure(u,v,lo,hi,{radius,routeDoors,requireSupport:false,camera:true});
+  // Underlying terrain may never become a bridge across the decorative pool.
   if(lo<-.04&&hi>-.26)return true;
-  if(!surfaces.some(s=>Math.abs(s.feet-lo)<.04)){
-   // Garden ground is dry, except for the pond; do not invent an upper floor.
-   if(lo>.06||contains(court.pool,u,v,radius)||surfaces.some(s=>s.feet<1&&s.feet>lo+.04))return true;
-   return false;
+  const surfaces=localSurfaces(u,v);
+  if(!surfaces.some(s=>Math.abs(s.feet-lo)<.04))return true;
+  for(let k=0;k<8;k++){
+   const angle=k*Math.PI/4,px=u+radius*Math.cos(angle),pz=v+radius*Math.sin(angle);
+   // Only the central gate may connect to the outside island ground.
+   if(pz>front&&Math.abs(px)<2.15-radius&&lo<.21)continue;
+   if(!localSurfaces(px,pz).some(s=>s.feet>=lo-.246&&s.feet<=lo+.206))return true;
   }
-  return inner.blocksStructure(u,v,lo,hi,{radius,routeDoors});
+  return inner.blocksStructure(u,v,lo,hi,{radius,routeDoors,requireSupport:false});
  }
  function routeDoor(x,z,feet,head,radius=.18){
   if(!near(x,z))return null;
