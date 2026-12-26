@@ -32,6 +32,7 @@ export function createEstateScene(scene,{onAdd=()=>{}}={}){
  function routeDoor(...args){for(const m of models.values()){const hit=m.contact.routeDoor(...args);if(hit)return {...hit,opening:m.model.doorMoving(hit.key)&&!!m.record.doors[hit.key]};}return null;}
  function advance(dt){let moved=false;for(const m of models.values())if(m.model.advance(dt)){moved=true;for(const d of estateDoors())if(!m.model.doorMoving(d.id))m.contact.setDoor(d.id,!!m.record.doors[d.id]);}return moved;}
  function entry(id){return models.get(id)?.contact.entry()??null;}
+ function outsideEntry(id){return models.get(id)?.contact.outsideEntry()??null;}
  function daylightAt(p){for(const m of models.values()){const [x,z]=localPoint(m.record,p.x,p.z);if(court.floors.some(rs=>rs.some(r=>contains(r,x,z))))return {exposure:.8,villa:true};}return null;}
  function pick(raycaster){
   const targets=[];for(const m of models.values()){m.model.root.updateMatrixWorld(true);m.model.root.traverseVisible(o=>{if(o.isMesh)targets.push(o)});}
@@ -59,5 +60,5 @@ export function createEstateScene(scene,{onAdd=()=>{}}={}){
  }
  function setView(id,floor){for(const [key,m] of models)m.model.setView(key===id?(floor===0?'first':'second'):'all');}
  function dispose(){for(const m of models.values())m.model.dispose();models.clear();}
- return {sync,advance,floors,collision,routeDoor,entry,daylightAt,pick,canToggle,setView,dispose};
+ return {sync,advance,floors,collision,routeDoor,entry,outsideEntry,daylightAt,pick,canToggle,setView,dispose};
 }
