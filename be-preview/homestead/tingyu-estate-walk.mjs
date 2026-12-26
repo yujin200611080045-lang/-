@@ -1,6 +1,6 @@
 // Bridge the independent estate to the same walkingContact / characterPath
 // contract used by the homestead. This is an isolated world, not a saved house.
-import {court,circulation,contains,stairPoint,stairSurfaceAt,doorSchedule,doorMotion,gateDoor,doorBase,doorHeight} from './tingyu-watercourt-plan.mjs?v=9';
+import {court,circulation,contains,stairPoint,stairSurfaceAt,stairVisualHeightAt,doorSchedule,doorMotion,gateDoor,doorBase,doorHeight} from './tingyu-watercourt-plan.mjs?v=9';
 import {characterPath} from './character-path.mjs';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {furnitureCatalog} from './furniture-catalog.mjs?v=8';
@@ -53,7 +53,7 @@ export function createEstateWorld({items=[],opened=[]}={}){
    out.push({feet:dz>=0&&dz<.45?.22:dz>=.45&&dz<.9?.12:.035,mode:'stairs'});
   }
   const tread=stairSurfaceAt(x,z);
-  if(tread!==null)out.push({feet:tread,mode:'stairs'});
+  if(tread!==null)out.push({feet:tread,visualFeet:stairVisualHeightAt(x,z),mode:'stairs'});
   return out;
  }
  function blocks(x,z,feet,head,options={}){
