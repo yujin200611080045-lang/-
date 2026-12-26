@@ -2,8 +2,8 @@
 // No legacy save migration or build-plan registration.
 export const court = Object.freeze({
  id:'tingyu-watercourt-v2', floorY:[.32,4.52], heights:[4.2,3.6],
- site:[-14,-1,14,25], pool:[-5,12,5,20], tea:[-2.5,14.25,2.5,17.75],
- bridge:[-.9,12,.9,14.25], porch:[-5,10,5,12],
+ site:[-14,-1,14,25], pool:[-5,14,5,22], tea:[-2.5,16.25,2.5,19.75],
+ bridge:[-.9,14,.9,16.25], porch:[-5,10,5,14],
  // Floor slabs: rectangular union, no floor across either atrium.
  floors:[
  [[-13,0,-5,14],[-5,0,5,10],[5,0,13,14]],
@@ -37,8 +37,8 @@ export const court = Object.freeze({
  ],
  // North-facing private rooms have window bands; courtyard facades are glass.
  facades:[
- [[-13,0,13,0,'band'],[-13,0,-13,6,'solid'],[-13,6,-13,14,'glass'],[-13,14,-5,14,'glass'],[-5,10,-5,14,'glass',[[.8,2.6]]],[-5,10,5,10,'glass',[[4,6]]],[5,10,5,14,'glass',[[.8,2.6]]],[5,14,13,14,'glass'],[13,0,13,7,'solid'],[13,7,13,14,'glass']],
- [[-12,0,12,0,'band'],[-12,0,-12,7,'solid'],[-12,7,-12,12,'glass'],[-12,12,-5,12,'glass'],[-5,10,-5,12,'glass'],[-5,10,5,10,'glass'],[5,10,5,12,'glass'],[5,12,12,12,'glass'],[12,0,12,5,'solid'],[12,5,12,12,'glass']]
+ [[-13,0,-10,0,'solid'],[-10,0,10,0,'band'],[10,0,13,0,'solid'],[-13,0,-13,6,'solid'],[-13,6,-13,14,'glass'],[-13,14,-5,14,'glass',[[5.5,7.2]]],[-5,10,-5,14,'glass',[[.8,2.6]]],[-5,10,5,10,'glass',[[4,6]]],[5,10,5,14,'glass',[[.8,2.6]]],[5,14,13,14,'glass',[[.8,2.5]]],[13,0,13,7,'solid'],[13,7,13,14,'glass']],
+ [[-12,0,-9.3,0,'solid'],[-9.3,0,9.3,0,'band'],[9.3,0,12,0,'solid'],[-12,0,-12,7,'solid'],[-12,7,-12,12,'glass'],[-12,12,-5,12,'glass'],[-5,10,-5,12,'glass'],[-5,10,5,10,'glass'],[5,10,5,12,'glass'],[5,12,12,12,'glass'],[12,0,12,5,'solid'],[12,5,12,12,'glass']]
  ],
  stair:{cx:8.2,cz:10.4,inner:1.45,outer:2.85,start:65,end:270,steps:24,landing:[8.2,7,10.3,9]}
 });
