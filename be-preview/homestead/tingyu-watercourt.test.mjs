@@ -6,6 +6,14 @@ import {sampleEstateFurniture,auditFurnishedEstate,createEstateWorld,estateDoors
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {estateType,estateRevision,estateSite,readEstatePlacement,surveyEstateSite,createPlacedEstate} from './tingyu-estate-site.mjs';
 import {worldPoint} from './build-transform.mjs?v=1';
+import * as THREE from '../park-vendor/three.module.js';
+import {surveyFoundation,estateGradeAt,estateApron} from './tingyu-estate-foundation.mjs';
+import {estateCost,readEstates,planEstateConstruction,planEstateRemoval,planEstateDoor} from './tingyu-estate-lifecycle.mjs';
+import {gradingSites,gradeElevation} from './basement-grading.mjs';
+import {excavationCells,excavationAt} from './basement-excavation.mjs';
+import {cutTerrainGeometry} from './basement-terrain-mesh.mjs';
+import {createEstateScene} from './tingyu-estate-scene.mjs';
+import {readIsland,clearPlacedIsland} from './state.mjs';
 
 test('central pond, north-facing short bridge, balanced footprints',()=>{
  assert.deepEqual(planAudit().issues,[]);
@@ -134,14 +142,14 @@ test('fixed estate site survey preserves terrain and objects, checks full rotate
  const pose={x:12,z:-10,angle:Math.PI/3,y:3};
  const world={terrain:{exploreRadius:150,experimental:true,sample:()=>({y:3,shore:9,waterLevel:null,wet:9})},nearby:()=>[]};
  const good=surveyEstateSite(world,pose,[]);
- assert.deepEqual(good.errors,[]);assert.ok(good.area>1390);assert.equal(good.y,3.02);
+ assert.deepEqual(good.errors,[]);assert.ok(good.area>1390);assert.equal(good.y,3.015);
  const raw={id:'estate-test',architecture:estateType,revision:estateRevision,...pose,doors:{'tea:0':true,bad:true}};
  assert.deepEqual(readEstatePlacement(raw).doors,{'tea:0':true});
  assert.equal(readEstatePlacement({...raw,revision:99}),null);
  assert.ok(surveyEstateSite(world,pose,[raw]).errors.some(e=>e.includes('重叠')));
  const wet={...world,terrain:{...world.terrain,sample:(x,z)=>({y:3,shore:9,waterLevel:x>10?3.2:null})}};
- assert.ok(surveyEstateSite(wet,pose).errors.some(e=>e.includes('干地')));
- const slope={...world,terrain:{...world.terrain,sample:(x,z)=>({y:3+x*.06,shore:9,waterLevel:null})}};
+ assert.ok(surveyEstateSite(wet,pose).errors.some(e=>e.includes('自然水系')));
+ const slope={...world,terrain:{...world.terrain,sample:(x,z)=>({y:9+x*.16,shore:9,waterLevel:null})}};
  assert.ok(surveyEstateSite(slope,pose).errors.some(e=>e.includes('高差')));
  const occupied={...world,nearby:()=>[{id:'tree1',kind:'tree',x:good.footprint.x,z:good.footprint.z,y:3,scale:1}]};
  assert.ok(surveyEstateSite(occupied,pose).errors.some(e=>e.includes('树木')));
@@ -168,4 +176,50 @@ test('rotated estate adapter shares floor heights, pond exclusion and individual
  assert.equal(model.setDoorOpen('bad',true),false);
  assert.deepEqual(readEstatePlacement(JSON.parse(JSON.stringify(estate.placement))).doors,{'tea:0':true});
  model.setDoorStates({});assert.equal(model.doorIsOpen('tea:0'),false);model.dispose();
+});
+
+test('construction transaction, save reload, grade and pool mesh cut, individual opening and removal',()=>{
+ const terrain={exploreRadius:150,experimental:false,sample:(x,z)=>({y:5+x*.035,shore:9,wet:9,slope:.035,waterLevel:null})};
+ const world={terrain,nearby:()=>[],outdoorObstacles:()=>false};
+ const pose={x:0,z:-15,angle:0},report=surveyFoundation(terrain,pose);
+ assert.deepEqual(report.errors,[]);assert.ok(report.foundationRise>1&&report.foundationRise<3);
+ const original={version:1,seed:2751832,buildings:[],blueprints:[],objects:{},inventory:{...estateCost},terrainEdits:[],furniture:{items:[]}};
+ assert.throws(()=>planEstateConstruction({...original,inventory:{}},world,pose,{id:'estate-test'}));
+ const built=planEstateConstruction(original,world,pose,{id:'estate-test'});
+ assert.equal(original.estates,undefined);assert.deepEqual(original.inventory,estateCost);
+ assert.equal(built.state.estates.length,1);
+ assert.ok(Object.keys(estateCost).every(k=>!built.state.inventory[k]));
+ assert.equal(built.state.terrainEdits,original.terrainEdits);
+ assert.throws(()=>planEstateConstruction(built.state,world,pose));
+ const opened=planEstateDoor(built.state,'estate-test','tea:0',true);
+ const restored=readIsland({island:JSON.parse(JSON.stringify(opened))});
+ assert.equal(restored.estates.length,1);assert.equal(restored.estates[0].doors['tea:0'],true);
+ const e=restored.estates[0],sites=gradingSites(restored.estates),cuts=excavationCells(restored.estates);
+ const [px,pz]=worldPoint(e,0,24),[gx,gz]=worldPoint(e,0,0);
+ assert.equal(cuts.length,1);assert.ok(excavationAt(cuts,px,pz));assert.equal(excavationAt(cuts,gx,gz),null);
+ assert.ok(Math.abs(gradeElevation(sites,gx,gz,terrain.sample(gx,gz).y,terrain)-(e.y-.015))<1e-8);
+ const [ax,az]=worldPoint(e,court.site[2]+estateApron/2,0);
+ assert.ok(Math.abs(gradeElevation(sites,ax,az,terrain.sample(ax,az).y,terrain)-estateGradeAt(e,ax,az,terrain.sample(ax,az).y))<1e-8);
+ const plane=new THREE.PlaneGeometry(70,70,70,70);plane.rotateX(-Math.PI/2);
+ const pos=plane.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,terrain.sample(pos.getX(i),pos.getZ(i)).y);
+ const before=Array.from(pos.array),mesh=cutTerrainGeometry(THREE,plane,restored.estates,terrain);
+ assert.notEqual(mesh,plane);assert.deepEqual(Array.from(pos.array),before);
+ const p=mesh.attributes.position,idx=mesh.index;
+ for(let i=0;i<idx.count;i+=3){
+  const ids=[idx.getX(i),idx.getX(i+1),idx.getX(i+2)],x=ids.reduce((n,k)=>n+p.getX(k),0)/3,z=ids.reduce((n,k)=>n+p.getZ(k),0)/3;
+  assert.ok(!excavationAt(cuts,x,z),'terrain triangle must not cover pool');
+ }
+ const scene=new THREE.Scene(),runtime=createEstateScene(scene);
+ runtime.sync(restored.estates);assert.equal(scene.children.length,1);
+ const root=scene.children[0],door=estateDoors().find(d=>d.id==='tea:0'),[dx,dz]=worldPoint(e,door.x1+door.width*.75,door.z1);
+ assert.equal(runtime.collision(dx,dz,e.y+.32,e.y+1.52),false);
+ const closed=planEstateDoor(restored,e.id,'tea:0',false);runtime.sync(closed.estates);
+ assert.equal(scene.children[0],root);assert.equal(runtime.collision(dx,dz,e.y+.32,e.y+1.52),true);
+ assert.equal(runtime.routeDoor(dx,dz,e.y+.32,e.y+1.52)?.key,'tea:0');
+ assert.ok(runtime.floors(gx,gz).some(s=>Math.abs(s.feet-e.y-.32)<1e-8));
+ const removed=planEstateRemoval(closed,e.id);runtime.sync(removed.estates);assert.equal(scene.children.length,0);
+ assert.deepEqual(gradingSites(removed.estates),[]);assert.deepEqual(excavationCells(removed.estates),[]);
+ assert.equal(cutTerrainGeometry(THREE,plane,removed.estates,terrain),plane);
+ assert.deepEqual(clearPlacedIsland(restored).estates,[]);
+ runtime.dispose();mesh.dispose();plane.dispose();
 });
