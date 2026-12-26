@@ -1,5 +1,5 @@
 import * as THREE from '../park-vendor/three.module.js';
-import {court,stairPoint,planAudit,doorSchedule,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=5';
+import {court,stairPoint,planAudit,doorSchedule,circulation,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=6';
 
 // The prototype owns its entire scene graph, with no game state or save writes.
 // All straight building elements are instanced by material and cutaway layer.
@@ -134,9 +134,7 @@ export function createTingyu(){
   const length=Math.hypot(x2-x1,z2-z1),n=Math.ceil(length/1.6);
   for(let i=0;i<=n;i++)box('upper','metal',x1+(x2-x1)*i/n,y+.54,z1+(z2-z1)*i/n,.045,1.08,.045);
  }
- const mappedRail=(x1,z1,x2,z2)=>rail(X(x1),Z(z1),X(x2),Z(z2));
- mappedRail(-5,7,5,7);mappedRail(5,7,8.2,7);mappedRail(10.3,7,14,7);
- mappedRail(10.3,7,10.3,9);mappedRail(8.2,9,10.3,9);mappedRail(8.2,7,8.2,7.55);
+ for(const r of circulation.rails)if(Math.hypot(r[2]-r[0],r[3]-r[1])>.04)rail(...r);
  // Door leaves are separately instanced, so cutaways retain frame detail
  // while the preview can open the leaves without changing any room footprint.
  const doorParts=[];
@@ -172,8 +170,8 @@ export function createTingyu(){
    add('metal',inner-.13,h*.42,.065,.028,.31,.045);
    // Leaves stack to the jamb, leaving the centre visibly open in preview.
    leaf.userData.closedX=x;
-   leaf.userData.openX=style==='private'?x:(i<n/2?-.82*span:width-.18*span);
-   leaf.userData.style=style;leaf.userData.openZ=(i%2)*.065;
+   leaf.userData.openX=style==='private'?x:(i<n/2?-span-.035:width+.035);
+   leaf.userData.style=style;leaf.userData.openZ=style==='private'?0:.12+(i<n/2?i:n-1-i)*.065;
    doorLeaves.push(leaf);
   }
  }
@@ -231,7 +229,12 @@ export function createTingyu(){
  for(const x of [-mainHalf+.1,mainHalf-.1])box('lower','darkWood',x,2.35,Z(11.65),.15,4.06,.15);
  // Symmetric wider paths and two light roofed galleries along the pond.
  const pathOuter=mainHalf+2.55,pathEnd=p[3]+1.8,gateZ=s[3];
- for(const r of [[-pathOuter,p[1],p[0],pathEnd],[p[2],p[1],pathOuter,pathEnd],[-pathOuter,p[3],pathOuter,pathEnd],[-1.8,pathEnd,1.8,gateZ]])slab('ground','deck',r,.035,.15);
+ for(const r of [...circulation.sidePaths,circulation.frontPath,circulation.entryPath])slab('ground','deck',r,.035,.15);
+ // A raised, dry transverse apron meets both wings and the main porch.
+ // Avoid a duplicate coplanar slab in the middle of the porch.
+ const ar=circulation.apron;
+ slab('ground','stone',[ar[0],ar[1],-mainHalf,ar[3]],.32,.32);
+ slab('ground','stone',[mainHalf,ar[1],ar[2],ar[3]],.32,.32);
  for(const sign of [-1,1]){
   const xa=sign<0?-pathOuter:p[2],xb=sign<0?p[0]:pathOuter;
   for(let i=0;i<2;i++)slab('ground','stone',[xa,p[1]+i*.45,xb,p[1]+.45+i*.45],.22-i*.1,.2);
@@ -266,8 +269,8 @@ export function createTingyu(){
   }
   ball('garden',maple?'maple':'pine',x,h*.87,z,h*.42,h*.23,h*.40);
  }
- tree(-13.2,21,4.7,true);tree(13.1,21,4.4);
- tree(-15,26.5,3.5);tree(15,26.5,3.9);tree(-16.8,29.8,2.9);tree(17,29.8,3.1);
+ tree(-13.2,22.5,4.7,true);tree(13.1,22.5,4.4);
+ tree(-15,28,3.5);tree(15,28,3.9);tree(-16.8,31.3,2.9);tree(17,31.3,3.1);
  for(const sign of [-1,1])for(let i=0;i<16;i++){
   const x=sign*(pathOuter+.7+(i*17%45)/10),z=p[1]+1.5+(i*13%100)/10;
   ball('garden',i%3?'leaf':'pine',x,.27,z,.8+(i%4)*.18,.48,.7+(i%3)*.18,i);
@@ -310,7 +313,7 @@ export function createTingyu(){
    const d=leaf.userData;
    leaf.position.x=open?d.openX:d.closedX;
    leaf.position.z=open?d.openZ:0;
-   leaf.rotation.y=open&&d.style==='private'?-Math.PI*.48:0;
+   leaf.rotation.y=open&&d.style==='private'?-Math.PI/2:0;
   }
   root.updateMatrixWorld(true);
   for(const batch of doorBatches.values()){
