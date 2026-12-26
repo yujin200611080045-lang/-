@@ -68,14 +68,14 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   cylinder(room,.024,.17,theme.accent,.1,.79,-1.16);
   const shade=sphere(room,.17,theme.floor,.1,.92,-1.16);shade.scale.y=.65;
   box(room,2.08,.018,1.33,theme.wall,.10,.057,.42,false);
-  heart(room,.10,.36,.40,theme.floor,.19);
+  heart(room,roomSlots.floor[0]+.10,.36,roomSlots.floor[2]+.15,theme.floor,.19);
   // Decoration layer owns its resources; seasonal swaps never touch avatars.
   if(theme===roomThemes.spring){
    for(const x of [-.72,.72]){const lantern=sphere(decor,.13,theme.accent,x,1.99,-1.32);lantern.scale.y=1.2;cylinder(decor,.018,.14,theme.accent,x,1.80,-1.32)}
    for(const x of [-.53,.01])box(decor,.10,.46,.03,theme.accent,x,1.61,-1.39,false);
   }else if(theme===roomThemes.birthday){
    for(let i=0;i<5;i++){const b=sphere(decor,.105,i%2?theme.accent:theme.trim,-.65+i*.30,1.92,-1.29);b.scale.y=1.25}
-   cylinder(decor,.14,.13,theme.floor,.83,.74,-1.19);
+   cylinder(decor,.14,.13,theme.floor,roomSlots.shelf[0]-.12,.74,roomSlots.shelf[2]+.05);
    cylinder(decor,.013,.12,theme.accent,.83,.86,-1.19);
   }else{
    for(let i=0;i<3;i++)box(decor,.07,.22+i*.035,.13, i===1?theme.accent:theme.floor,.55+i*.09,1.45+i*.017,-1.31);
@@ -93,7 +93,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   const s=slots[i];if(closed||!s)return;
   const key=entry?.id??null,lookKey=entry?JSON.stringify(entry.look):'';
   if(s.id===key&&s.lookKey===lookKey)return;
-  const token=++s.token;s.id=key;s.lookKey=lookKey;onAvatar(i,false,key?'正在加载形象':'');
+  const token=++s.token;s.id=key;s.lookKey=lookKey;if(s.local)s.local.group.visible=false;dirty=true;onAvatar(i,false,key?'正在加载形象':'');
   queue=queue.catch(()=>{}).then(async()=>{
    if(closed||token!==s.token)return;
    if(!entry){releaseSlot(s);dirty=true;return}
