@@ -102,22 +102,36 @@
 #shell .beCoupleRoomEntry[data-memory-direct] .beMemoryFailure button{background:var(--room-surface);padding:10px 14px;border-radius:20px;min-height:40px}
 #shell .beCoupleRoomEntry[data-memory-direct] .beMemoryFailure>div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 
-/* Front-facing cel-style physical pinboard. Existing posts are the sole source. */
-.bePhotoWallHeading{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:6px 2px 22px}
-.bePhotoWallHeading h2{font-size:20px;font-weight:500;margin:0}
-.bePhotoWallHeading details{position:relative}.bePhotoWallHeading summary{cursor:pointer;list-style:none;font-size:13px}
-.bePhotoWallHeading details[open]{flex:1}.bePhotoWallHeading form{display:grid;gap:10px;margin-top:10px}
-.bePhotoWallHeading textarea{min-height:58px;width:100%;box-sizing:border-box}
-.bePhotoWallBoard{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:23px 13px;align-items:start;min-height:clamp(350px,113vw,650px);padding:28px 16px;border:9px solid #cbb7ab;border-radius:8px;background:#e8dacb;box-shadow:0 9px 0 #b2a094,5px 13px 0 #a79488,0 19px 24px #66554a22;transform-origin:center;animation:beBoardFront .45s ease-out both;box-sizing:border-box}
-#shell .bePhotoWallBoard .beCoupleDailyPost{position:relative;min-width:0;padding:9px 8px 11px!important;background:#fffcf6!important;color:#433a35!important;border:0!important;border-radius:2px!important;box-shadow:2px 4px 0 #8c70652b;transform:rotate(-3deg);overflow:visible}
-#shell .bePhotoWallBoard .beCoupleDailyPost:nth-child(2n){transform:rotate(3deg)}
-#shell .bePhotoWallBoard .beCoupleDailyPost:before{content:"";position:absolute;top:-5px;left:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:#bb888e;box-shadow:1px 2px 0 #83545c;z-index:2}
-#shell .bePhotoWallBoard .beCoupleDailyPost[data-photo-owner="user"]:before{background:#819eb4;box-shadow:1px 2px 0 #516b81}
-.bePhotoWallPrint{display:block;width:100%;border:0!important;background:none!important;padding:0!important}
-.bePhotoWallPrint img{display:block;width:100%;height:auto;max-height:230px;object-fit:contain;border-radius:0!important}
-.bePhotoWallBoard .beCoupleDailyPost p{font-size:12px;overflow-wrap:anywhere;white-space:pre-wrap}.bePhotoWallBoard .beCoupleDailyPost small{font-size:10px;color:#685b50}
-.bePhotoWallEmpty{grid-column:1/-1;text-align:center;align-self:center;color:#827163;font-size:13px}
-.bePhotoWallDialog{max-width:min(92vw,520px);max-height:85vh;background:#fff;color:#333;border:0;padding:16px;border-radius:8px}
-.bePhotoWallDialog img{width:100%;max-height:65vh;object-fit:contain}.bePhotoWallDialog::backdrop{background:#0008}
-@keyframes beBoardFront{from{transform:perspective(850px) rotateY(-36deg) scale(.72);opacity:.5}to{transform:perspective(850px) rotateY(0) scale(1);opacity:1}}
-@media(prefers-reduced-motion:reduce){.bePhotoWallBoard{animation:none}}
+
+/* Content only. The surface beneath these cards is the original WebGL wall/table mesh. */
+#shell .beCouplePage:has(#coupleDashboardRoom[data-furniture-route]) .beCoupleClock{display:none}
+#shell .beCoupleRoomEntry[data-furniture-route="daily"] .roomStage{inset:104px 0 72px}
+#shell .beCoupleRoomEntry[data-furniture-route="meals"] .roomStage{inset:185px 0 72px}
+#shell .beFurnitureTools{position:absolute;z-index:7;top:calc(max(44px,var(--be-safe-top,0px)) + 18px);left:22px;right:22px;color:var(--room-ink);pointer-events:auto}
+#shell .beFurnitureTools[hidden]{display:none!important}
+#shell .beFurnitureTools button{background:none;color:inherit;border:0;min-height:32px;padding:4px 8px;font-size:13px}
+#shell .beFurnitureTools button:disabled{opacity:.3}
+.beFurnitureWallToolbar,.beFurniturePager{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.beFurnitureWallToolbar strong{font-size:18px;font-weight:400}
+.beFurniturePager{justify-content:center;font-size:11px}
+#shell .beFurniturePlane{position:absolute;top:0;left:0;width:320px;height:184px;transform-origin:0 0;z-index:6;pointer-events:none;box-sizing:border-box;background:none!important;border:0!important;box-shadow:none!important;visibility:hidden;padding:0}
+#shell .beFurniturePlane[data-furniture="meals"]{height:292px}
+#shell .beFurniturePlane :is(button,summary,details,a){pointer-events:auto}
+.beWallCards{display:grid;width:100%;height:100%;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px 12px;box-sizing:border-box;padding:4px 8px}
+#shell button.beWallCard{position:relative;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:2px;min-width:0;min-height:0;padding:5px 7px 4px;background:#fffaf6;color:#574b50;border:0;border-radius:1px;box-shadow:1px 2px 0 #52465336;transform:rotate(-2deg);text-align:center;font-size:9px;line-height:1.2}
+#shell button.beWallCard:nth-child(even){transform:rotate(2deg)}
+#shell button.beWallCard:before{content:"";position:absolute;top:-3px;left:calc(50% - 3px);width:6px;height:6px;background:#dba6b9;border-radius:50%;box-shadow:1px 1px 0 #916b7a}
+#shell button.beWallCard[data-owner="user"]:before{background:#85b0d5;box-shadow:1px 1px 0 #557c9d}
+.beWallCard img{height:42px;max-width:100%;object-fit:contain;display:block;border-radius:0!important}
+.beWallText,.beWallAnnotation{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;max-width:100%;overflow-wrap:anywhere}
+.beWallCard:not(:has(img)) .beWallText{-webkit-line-clamp:3;font-size:11px}
+.beWallStamp{white-space:nowrap;font-size:8px;opacity:.8;font-variant-numeric:tabular-nums}
+.beWallAnnotation{font-size:8px;color:#816d77}
+#shell .beFurnitureDialog{max-width:min(90vw,480px);max-height:82vh;overflow:auto;padding:20px;background:#fff;color:#333;border:0;border-radius:12px}
+.beFurnitureDialog form{display:grid;gap:10px}.beFurnitureDialog label{display:grid;gap:4px;font-size:13px}
+.beFurnitureDialog textarea{min-height:65px}.beFurnitureDialog img{display:block;width:100%;max-height:44vh;object-fit:contain}
+.beFurnitureDialog::backdrop{background:#0007}.beFurnitureError{font-size:12px}
+.bePhotoWallHeading{display:flex;justify-content:space-between;align-items:center}.bePhotoWallHeading form{display:grid;gap:8px}
+.bePhotoWallRecords{display:grid;gap:12px}.bePhotoWallPrint{padding:0;border:0;background:none;width:100%}.bePhotoWallPrint img{display:block;max-width:100%;height:auto}
+.bePhotoWallDialog{max-width:90vw;max-height:85vh;background:#fff;color:#333;border:0;padding:16px}.bePhotoWallDialog img{width:100%;max-height:65vh;object-fit:contain}
+@media(max-height:700px){#shell .beCoupleRoomEntry[data-furniture-route="meals"] .roomStage{top:175px;bottom:60px}#shell .beCoupleRoomEntry[data-furniture-route="daily"] .roomStage{top:95px;bottom:60px}}

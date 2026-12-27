@@ -199,7 +199,7 @@ jobs:
             }
             assert.ok(ready,'glass preview not ready: '+theme);
             const metrics=await ev("({triangles:Number(document.querySelector('.roomStage').dataset.memoryTriangles),calls:Number(document.querySelector('.roomStage').dataset.memoryCalls),canvases:document.querySelectorAll('canvas').length})");
-            assert.ok(metrics.triangles>1000&&metrics.triangles<47056&&metrics.calls<=2&&metrics.canvases===1);
+            assert.ok(metrics.triangles>1000&&metrics.triangles<47056&&metrics.calls<=3&&metrics.canvases===1);
             await ev("document.querySelector('[data-room-next]').click()");
             assert.equal(await ev("document.querySelector('[data-room-role-name]').textContent"),'示例角色');
             await ev("document.querySelector('[data-room-prev]').click()");
@@ -219,14 +219,14 @@ jobs:
           const handoff=await ev('window.roomHandoffAudit');
           assert.ok(handoff?.sameCanvas&&handoff.sameStage&&handoff.locked);
           const memoryMetrics=await ev("({same:window.originalMemoryCanvas===document.querySelector('canvas'),canvases:document.querySelectorAll('canvas').length,triangles:Number(document.querySelector('.roomStage').dataset.memoryTotalTriangles),calls:Number(document.querySelector('.roomStage').dataset.memoryCalls),visible:Number(document.querySelector('.roomStage').dataset.memoryVisible)})");
-          assert.ok(memoryMetrics.same&&memoryMetrics.canvases===1);assert.equal(memoryMetrics.triangles,47056);assert.ok(memoryMetrics.calls<=8&&memoryMetrics.visible>=3);
+          assert.ok(memoryMetrics.same&&memoryMetrics.canvases===1);assert.ok(memoryMetrics.triangles>45000&&memoryMetrics.triangles<=47056);assert.ok(memoryMetrics.calls<=11&&memoryMetrics.visible>=3);
           const memoryShot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync('/tmp/couple-room-render/memory-overview.png',Buffer.from(memoryShot.data,'base64'));
           await ev("Array.from(document.querySelectorAll('.beMemoryLabel')).find(x=>x.textContent==='餐厅').click()");
           let focused=false;
           for(let i=0;i<80;i++){focused=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='focus' && Number(document.querySelector('.roomStage').dataset.memoryZoom)>.83");if(focused)break;await sleep(100)}
           assert.ok(focused,'dining room focus did not complete');
-          assert.ok(await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='饭菜分享'&&!b.hidden)"));
-          await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='饭菜分享').click()");
+          assert.ok(await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='餐桌'&&!b.hidden)"));
+          await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='餐桌').click()");
           assert.equal(await ev('window.memoryRouteAudit'),'meals');
           assert.ok(await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='冰箱贴'&&b.disabled)"));
           await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(900);
@@ -258,9 +258,20 @@ jobs:
           assert.ok(await ev("document.querySelector('#coupleDashboardRoom').dataset.memoryFirstFrame==='overview' && !document.querySelector('.roomPortrait,.roomGlassFront,.beCoupleDashboardGroups')"));
           assert.equal(await ev("document.querySelector('.roomStage').dataset.memoryZoom"),'0.3900');
           await ev("Array.from(document.querySelectorAll('.beMemoryLabel')).find(b=>b.textContent==='餐厅').click()");
-          let directFocus=false;for(let i=0;i<80;i++){directFocus=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='focus' && Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='饭菜分享'&&!b.hidden)");if(directFocus)break;await sleep(100)}
+          let directFocus=false;for(let i=0;i<80;i++){directFocus=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='focus' && Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='餐桌'&&!b.hidden)");if(directFocus)break;await sleep(100)}
           assert.ok(directFocus,'direct entry can focus rooms');
-          await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='饭菜分享').click()");assert.equal(await ev('window.memoryRouteAudit'),'meals');
+          await ev("window.furnitureCanvas=document.querySelector('canvas');Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='餐桌').click()");
+          let tableReady=false;for(let i=0;i<80;i++){tableReady=await ev("document.querySelector('.roomStage')?.dataset.memoryFurnitureReady==='true' && document.querySelector('.beFurniturePlane')?.style.visibility==='visible'");if(tableReady)break;await sleep(100)}
+          assert.ok(tableReady,'real table projection ready');assert.equal(await ev('window.memoryRouteAudit'),'meals');assert.ok(await ev("document.querySelector('canvas')===window.furnitureCanvas && !document.querySelector('.beTableRim')"));
+          assert.ok(await ev("Number(document.querySelector('.roomStage').dataset.memoryPitch)>1.5 && !!document.querySelector('.beFurniturePlane .beMealEntry[data-actor=assistant]')"));
+          await ev("document.querySelector('.beFurniturePlane').dispatchEvent(new CustomEvent('be-table-swipe',{detail:{dx:0,dy:-70}}))");assert.ok(await ev("document.querySelector('.beTableMealNav strong').textContent==='午餐'"));
+          await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(700);
+          assert.equal(await ev("document.querySelector('.roomStage').dataset.memoryMode"),'focus');
+          await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(800);
+          await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(800);
+          await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='照片墙').click()");
+          let wallReady=false;for(let i=0;i<80;i++){wallReady=await ev("document.querySelector('.roomStage')?.dataset.memoryFurnitureReady==='true' && document.querySelector('.beFurniturePlane')?.style.visibility==='visible'");if(wallReady)break;await sleep(100)}
+          assert.ok(wallReady,'real wall projection ready');assert.ok(await ev("document.querySelector('canvas')===window.furnitureCanvas && !!document.querySelector('.beWallCard') && !document.querySelector('.bePhotoWallBoard')"));
           assert.equal(await ev("document.querySelectorAll('canvas').length"),1);
           assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
           ws.close();

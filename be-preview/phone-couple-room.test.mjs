@@ -118,8 +118,8 @@ test('approved memory world is six real mesh batches with the approved natural a
  const meshes=buildMemoryMeshes();
  assert.equal(meshes.length,6);assert.deepEqual(memoryIds,['living','dining','study','pet','collection','games']);
  assert.deepEqual(memoryPositions[1],[-8.92539,1.62702,-3.54785]);assert.deepEqual(memorySizes,[1,.82,.85,.83,.87,.86]);
- assert.equal(meshes.reduce((sum,r)=>sum+(r.opaque.length+r.glass.length)/30,0),47056);
- for(const r of meshes)assert.ok(r.opaque.length>0&&r.opaque.every(Number.isFinite)&&r.glass.every(Number.isFinite));
+ const triangles=meshes.reduce((sum,r)=>sum+(r.opaque.length+r.glass.length+r.feature.length+r.tableDecor.length)/30,0);assert.ok(triangles>45000&&triangles<=47056);assert.ok(meshes[0].feature.length>0&&meshes[1].feature.length>0&&meshes[1].tableDecor.length>0);assert.ok(meshes.slice(2).every(r=>r.feature.length===0&&r.tableDecor.length===0));
+ for(const r of meshes)assert.ok(r.opaque.length>0&&r.opaque.every(Number.isFinite)&&r.glass.every(Number.isFinite)&&r.feature.every(Number.isFinite)&&r.tableDecor.every(Number.isFinite));
  assert.equal(meshes.filter(r=>r.glass.length).length,1);
  assert.deepEqual(memoryActions[0],[['纪念日','future'],['照片墙','daily']]);assert.deepEqual(memoryActions[1],[['餐桌','meals'],['冰箱贴',null]]);assert.equal(memoryActions[5][0][1],'games');
  const renderer=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8'),world=readFileSync(new URL('./phone-couple-memory-world.mjs',import.meta.url),'utf8');

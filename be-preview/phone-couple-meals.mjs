@@ -409,7 +409,7 @@ export function mealToolbarMarkup(job=false,manageOnly=false){
  const inviteButton='<button type="button" data-role-meal class="beMealJournalControl" aria-label="邀请对方分享" '+(job?'disabled':'')+'>'+inviteIcon+'<span>'+(job?'等待中':'邀请')+'</span></button>';
  return '<header class="beMealTimelineToolbar"><h2>'+(manageOnly?'餐桌记录管理':'餐桌')+'</h2><div class="beMealJournalTools">'+(manageOnly?'':shareButton+inviteButton)+'<button type="button" data-meal-search class="beMealJournalControl" aria-label="日期检索">'+searchIcon+'</button></div></header>';
 }
-export function mealJournalMarkup({book={},day,today,days,moreBefore=false,moreAfter=false,roleName,maskName,job=false,status='',photoBusy=()=>false,includeToolbar=true,management=true,manageOnly=false,mealFilter=null}){
+export function mealJournalMarkup({book={},day,today,days,moreBefore=false,moreAfter=false,roleName,maskName,job=false,status='',photoBusy=()=>false,includeToolbar=true,management=true,manageOnly=false,mealFilter=null,surfacePage=null}){
  const dates=days||[day||today];
  const card=({id,r,actor,row,paired})=>{
   const k=id.split('|')[2],role=actor==='assistant',busy=photoBusy(id),name=role?roleName:maskName;
@@ -422,16 +422,18 @@ export function mealJournalMarkup({book={},day,today,days,moreBefore=false,moreA
   return '<article class="beMealEntry shared" data-actor="'+actor+'"'+(paired?' data-paired="true"':'')+' style="grid-row:'+row+'"'+(!r.photo?' data-text-only="true"':'')+'><div class="beMealPhotoNote">'+photo+caption+'</div>'+food+meta+retry+'</article>';
  };
  const sections=dates.map(d=>{
-  const entries=mealDayEntries(book,d).filter(([id])=>!mealFilter||id.split('|')[2]===mealFilter),week=['日','一','二','三','四','五','六'][new Date(d+'T12:00:00Z').getUTCDay()];
+  const allEntries=mealDayEntries(book,d).filter(([id])=>!mealFilter||id.split('|')[2]===mealFilter),entries=surfacePage===null?allEntries:['assistant','user'].map(actor=>allEntries.filter(([id])=>id.split('|')[1]===actor)[surfacePage]).filter(Boolean),week=['日','一','二','三','四','五','六'][new Date(d+'T12:00:00Z').getUTCDay()];
   return '<section class="beMealDaySection" data-meal-date="'+esc(d)+'"><div class="beMealJournalDate"><span class="beMealDateLabel"><span class="beMealDateNumerals">'+esc(d.slice(5).replace('-','.'))+'</span><span class="beMealDateAside"><small>'+esc(d.slice(0,4))+'</small><small>星期'+week+'</small></span></span></div><div class="beMealScrapbook" data-entries="'+(entries.length===0?'empty':entries.length===1?'single':'many')+'">'+(entries.length?mealEntryPositions(entries).map(card).join(''):'<span class="beMealQuietDay">—</span>')+'</div></section>';
  }).join('');
  return (includeToolbar?mealToolbarMarkup(job,manageOnly):'')+'<p class="beMealStatus" role="status">'+esc(status)+'</p><div class="beMealTimeline">'+(moreBefore?'<button type="button" class="beMealMore" data-meal-more="before">更早的记录 ↑</button>':'')+sections+(moreAfter?'<button type="button" class="beMealMore" data-meal-more="after">后续记录 ↓</button>':'')+'</div>';
 }
-export function mountMealWall({host,toolbarHost,scopeKey,roleName,maskName,read,write,remove,requestRole,requestPhoto,readPhoto,dayNow,allPoints,onBack,management=true,manageOnly=false,tableMode=false}){
- let status='',range=null,observer=null;const today=()=>dayNow(),active=()=>host.isConnected;const table=tableMode&&!manageOnly;let tableDay=today(),tableMeal='breakfast',tableFirst=true;
+export function mountMealWall({host,toolbarHost,scopeKey,roleName,maskName,read,write,remove,requestRole,requestPhoto,readPhoto,dayNow,allPoints,onBack,management=true,manageOnly=false,tableMode=false,projected=false,navHost=null}){
+ let status='',range=null,observer=null;const today=()=>dayNow(),active=()=>host.isConnected;const table=tableMode&&!manageOnly;let tableDay=today(),tableMeal='breakfast',tablePage=0;
  const tableKeys=()=>['breakfast','lunch','dinner',...(mealDayEntries(read(),tableDay).some(([id])=>id.split('|')[2]==='other')||tableMeal==='other'?['other']:[])];
- const moveDay=step=>{const next=dateOffset(tableDay,step);if(next<=today()&&next>='0001-01-01'){tableDay=next;if(!tableKeys().includes(tableMeal))tableMeal='breakfast';render()}};
- const moveMeal=step=>{const keys=tableKeys(),next=keys.indexOf(tableMeal)+step;if(next>=0&&next<keys.length){tableMeal=keys[next];render()}};
+ const moveDay=step=>{const next=dateOffset(tableDay,step);if(next<=today()&&next>='0001-01-01'){tableDay=next;tablePage=0;if(!tableKeys().includes(tableMeal))tableMeal='breakfast';render()}};
+ const moveMeal=step=>{const keys=tableKeys(),next=keys.indexOf(tableMeal)+step;if(next>=0&&next<keys.length){tableMeal=keys[next];tablePage=0;render()}};
+ const swipe=(dx,dy)=>{if(Math.max(Math.abs(dx),Math.abs(dy))<38)return;if(Math.abs(dx)>Math.abs(dy)*1.12)moveDay(dx<0?1:-1);else if(Math.abs(dy)>Math.abs(dx)*1.12)moveMeal(dy<0?1:-1)};
+ const handleSwipe=e=>swipe(e.detail.dx,e.detail.dy);if(projected)host.addEventListener('be-table-swipe',handleSwipe);
  const mealLabel=k=>meals.find(x=>x[0]===k)?.[1]||'餐食分享',jobId=d=>scopeKey+'|'+d;
  const scroller=()=>host.closest?.('.beCoupleScroll')||host;
  const schedule=fn=>typeof requestAnimationFrame==='function'?requestAnimationFrame(fn):fn();
@@ -443,7 +445,7 @@ export function mountMealWall({host,toolbarHost,scopeKey,roleName,maskName,read,
  }
  function scrollToDate(date,delta=0){schedule(()=>{if(!active())return;const root=scroller(),target=[...host.querySelectorAll('[data-meal-date]')].find(n=>n.dataset.mealDate===date);if(target&&root.getBoundingClientRect)root.scrollTop+=target.getBoundingClientRect().top-root.getBoundingClientRect().top-offset()-delta})}
  function windowAround(all,date){const i=Math.max(0,all.indexOf(date));return {from:all[Math.max(0,i-6)],to:all[Math.min(all.length-1,i+6)]}}
- function jump(date){if(table){if(validDate(date)&&date<=today()){tableDay=date;render()}return}const book=read()||{},all=mealTimelineDays(book,today());if(!all.includes(date))return;range=windowAround(all,date);render({date,delta:0})}
+ function jump(date){if(table){if(validDate(date)&&date<=today()){tableDay=date;tablePage=0;render()}return}const book=read()||{},all=mealTimelineDays(book,today());if(!all.includes(date))return;range=windowAround(all,date);render({date,delta:0})}
  function more(direction){const all=mealTimelineDays(read()||{},today());let i=all.indexOf(range.from),j=all.indexOf(range.to);if(direction==='before'&&i>0)range.from=all[Math.max(0,i-8)];else if(direction==='after'&&j>=0&&j<all.length-1)range.to=all[Math.min(all.length-1,j+8)];else return;render()}
  function announce(message){status=message;if(active())render()}
  function render(anchor){
@@ -456,7 +458,16 @@ export function mountMealWall({host,toolbarHost,scopeKey,roleName,maskName,read,
   const visible=all.filter(d=>d>=range.from&&d<=range.to);if(!visible.length){range=windowAround(all,yesterday);return render({date:yesterday,delta:0})}
   range.from=visible[0];range.to=visible.at(-1);
   host.innerHTML=mealJournalMarkup({book,days:visible,today:today(),moreBefore:all[0]<range.from,moreAfter:all.at(-1)>range.to,roleName,maskName,job:roleJobs.has(jobId(today())),status,photoBusy:id=>isMealPhotoBusy(scopeKey,id),includeToolbar:!toolbarHost,management,manageOnly});
-  }else{const keys=tableKeys(),i=keys.indexOf(tableMeal),markup=mealJournalMarkup({book,days:[tableDay],today:today(),roleName,maskName,status,photoBusy:id=>isMealPhotoBusy(scopeKey,id),includeToolbar:false,management:true,mealFilter:tableMeal});host.innerHTML='<div class="beTableDate"><button type="button" data-table-day="-1" aria-label="前一天">‹</button><time datetime="'+esc(tableDay)+'">'+esc(tableDay.replace(/-/g,'.'))+'</time><button type="button" data-table-day="1" aria-label="后一天" '+(tableDay>=today()?'disabled':'')+'>›</button></div><div class="beTableMealNav"><button type="button" data-table-meal="-1" '+(i===0?'disabled':'')+' aria-label="上一餐">↑</button><strong>'+esc(mealLabel(tableMeal))+'</strong><button type="button" data-table-meal="1" '+(i===keys.length-1?'disabled':'')+' aria-label="下一餐">↓</button></div><div class="beTableFurniture"'+(tableFirst?' data-enter="true"':'')+'><div class="beTableRim" aria-hidden="true"></div><div class="beTableSides"><span>'+esc(roleName)+'</span><span>'+esc(maskName)+'</span></div><div class="beTableContents">'+markup+'</div></div><p class="beTableHint">左右切换日期 · 上下切换餐次</p>';tableFirst=false;for(const b of host.querySelectorAll('[data-table-day]'))b.onclick=()=>moveDay(Number(b.dataset.tableDay));for(const b of host.querySelectorAll('[data-table-meal]'))b.onclick=()=>moveMeal(Number(b.dataset.tableMeal));const surface=host.querySelector('.beTableFurniture');let start=null;surface.onpointerdown=e=>{if(e.target.closest('button,summary,input,textarea,select')||e.button!==0)return;start={id:e.pointerId,x:e.clientX,y:e.clientY};surface.setPointerCapture?.(e.pointerId)};surface.onpointerup=e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(Math.max(Math.abs(dx),Math.abs(dy))<38)return;if(Math.abs(dx)>Math.abs(dy)*1.12)moveDay(dx<0?1:-1);else if(Math.abs(dy)>Math.abs(dx)*1.12)moveMeal(dy<0?1:-1)};surface.onpointercancel=()=>{start=null};}
+  }else{
+   const keys=tableKeys(),i=keys.indexOf(tableMeal),entries=mealDayEntries(book,tableDay).filter(([id])=>id.split('|')[2]===tableMeal),pages=Math.max(1,...['assistant','user'].map(actor=>entries.filter(([id])=>id.split('|')[1]===actor).length));tablePage=Math.min(tablePage,pages-1);
+   const markup=mealJournalMarkup({book,days:[tableDay],today:today(),roleName,maskName,status:projected?'':status,photoBusy:id=>isMealPhotoBusy(scopeKey,id),includeToolbar:false,management:true,mealFilter:tableMeal,surfacePage:projected?tablePage:null});
+   const nav='<div class="beTableDate"><button type="button" data-table-day="-1" aria-label="前一天">‹</button><time datetime="'+esc(tableDay)+'">'+esc(tableDay.replace(/-/g,'.'))+'</time><button type="button" data-table-day="1" aria-label="后一天" '+(tableDay>=today()?'disabled':'')+'>›</button></div><div class="beTableMealNav"><button type="button" data-table-meal="-1" '+(i===0?'disabled':'')+' aria-label="上一餐">↑</button><strong>'+esc(mealLabel(tableMeal))+'</strong><button type="button" data-table-meal="1" '+(i===keys.length-1?'disabled':'')+' aria-label="下一餐">↓</button></div>'+(projected&&pages>1?'<div class="beTableRecordNav"><button data-table-page="-1" '+(tablePage===0?'disabled':'')+'>‹</button><span>'+(tablePage+1)+' / '+pages+'</span><button data-table-page="1" '+(tablePage===pages-1?'disabled':'')+'>›</button></div>':'')+(projected&&status?'<p class="beTableStatus" role="status">'+esc(status)+'</p>':'');
+   const content='<div class="beTableSides"><span>'+esc(roleName)+'</span><span>'+esc(maskName)+'</span></div><div class="beTableContents">'+markup+'</div>';
+   host.innerHTML=projected?content:nav+content;if(navHost)navHost.innerHTML=nav;
+   const navRoot=navHost||host;for(const b of navRoot.querySelectorAll('[data-table-day]'))b.onclick=()=>moveDay(Number(b.dataset.tableDay));for(const b of navRoot.querySelectorAll('[data-table-meal]'))b.onclick=()=>moveMeal(Number(b.dataset.tableMeal));for(const b of navRoot.querySelectorAll('[data-table-page]'))b.onclick=()=>{tablePage+=Number(b.dataset.tablePage);render()};
+   host.onpointerdown=null;host.onpointerup=null;
+   if(!projected){let start=null;host.onpointerdown=e=>{if(e.target.closest('button,summary,input,textarea,select')||e.button!==0)return;start={id:e.pointerId,x:e.clientX,y:e.clientY};host.setPointerCapture?.(e.pointerId)};host.onpointerup=e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;swipe(dx,dy)};host.onpointercancel=()=>{start=null}}
+  }
   if(toolbarHost)toolbarHost.innerHTML=mealToolbarMarkup(roleJobs.has(jobId(today())),manageOnly);
   const controls=toolbarHost||host,share=controls.querySelector('[data-user-meal]'),invite=controls.querySelector('[data-role-meal]'),search=controls.querySelector('[data-meal-search]');
   if(share)share.onclick=()=>openEditor(table?tableDay:today(),table?tableMeal:'other');if(invite){if(table&&tableDay!==today())invite.disabled=true;invite.onclick=()=>generateRole(table?tableDay:today(),table?tableMeal:'other')};if(search)search.onclick=openSearch;
@@ -504,6 +515,7 @@ export function mountMealWall({host,toolbarHost,scopeKey,roleName,maskName,read,
 
  }
  for(const [key,current] of wallRefreshes)if(!current.host.isConnected){current.dispose?.();wallRefreshes.delete(key)}
- wallRefreshes.set(scopeKey,{host,render,dispose:()=>observer?.disconnect()});render();
- return {render,jump};
+ const dispose=()=>{observer?.disconnect();if(projected)host.removeEventListener('be-table-swipe',handleSwipe);if(wallRefreshes.get(scopeKey)?.host===host)wallRefreshes.delete(scopeKey)};
+ wallRefreshes.set(scopeKey,{host,render,dispose});render();
+ return {render,jump,dispose};
 }
