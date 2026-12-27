@@ -53,8 +53,15 @@ test('daily pink blue room uses reference swatches and real static shadow lighti
 
 test('daily room key lights the open side and the heart avoids a long cast shadow',()=>{
  const source=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8');
- assert.match(source,/sun\.position\.set\(2\.2,8\.0,3\.6\)/);
+ assert.match(source,/sun\.position\.set\(-2\.4,8\.0,4\.2\)/);
  assert.match(source,/mesh\.castShadow=!isShell/);
  assert.match(source,/love\.traverse\(n=>\{if\(n\.isMesh\)n\.castShadow=false\}\)/);
  assert.match(source,/shadowMap\.type=T\.PCFShadowMap/);
+});
+
+test('form shading and cast shadow strength are independent; heart is inflated',()=>{
+ const source=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8');
+ assert.match(source,/mix\(0\.82,1\.0,getShadowMask\(\)\)/);
+ assert.match(source,/0\.69 \+ 0\.22\*band/);
+ assert.match(source,/s\.getSpacedPoints\(80\)/);
 });

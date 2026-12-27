@@ -17,7 +17,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
  scene.add(new T.HemisphereLight(0xffffff,0xe7e2ef,1.26));
  // Place the key over the open side so the cutaway walls do not block daylight.
- const sun=new T.DirectionalLight(0xffffff,1.13);sun.position.set(2.2,8.0,3.6);sun.castShadow=true;
+ const sun=new T.DirectionalLight(0xffffff,1.13);sun.position.set(-2.4,8.0,4.2);sun.castShadow=true;
  sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-3.4,right:3.4,top:3.4,bottom:-3.4,near:.2,far:15});
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00025;sun.shadow.normalBias=.018;sun.shadow.radius=3.4;
  scene.add(sun);scene.add(sun.target);
@@ -32,17 +32,23 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   const gs=new Set(),ms=new Set();group.traverse(n=>{if(n.geometry)gs.add(n.geometry);if(n.material)for(const m of [].concat(n.material))ms.add(m)});
   group.clear();gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());
  }
+ // Independent form shading and cast shadow strength.
  function material(color){
   const m=new T.MeshToonMaterial({color,gradientMap:ramp,toneMapped:false});
-  // Keep real direct lighting, normal variation and shadow attenuation.
-  // A modest diffuse floor lifts the dark side without flattening the object.
   m.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <shadowmap_pars_fragment>','#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>');
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    outgoingLight = diffuseColor.rgb * 0.26 + outgoingLight * 0.74;
+    vec3 roomKey = normalize(mat3(viewMatrix) * vec3(-0.36,0.76,0.62));
+    float ndl = dot(normal,roomKey);
+    float band = smoothstep(-0.20,0.42,ndl);
+    float formLight = 0.69 + 0.22*band + 0.13*smoothstep(-0.65,1.0,ndl);
+    vec3 tint = mix(vec3(0.99,0.98,1.0),vec3(1.0),band);
+    float occlusion = mix(0.82,1.0,getShadowMask());
+    outgoingLight = diffuseColor.rgb * formLight * tint * occlusion;
     #include <opaque_fragment>
    `);
   };
-  m.customProgramCacheKey=()=> 'couple-pink-blue-shadow-cel-v2';
+  m.customProgramCacheKey=()=> 'couple-pink-blue-volume-shadow-v3';
   return m;
  }
  function shape(group,geometry,color,x,y,z,edge=true){
@@ -50,12 +56,12 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   // Exclude tiny trim, floor seams and thin cloth from the shadow caster list.
   geometry.computeBoundingBox();const extent=geometry.boundingBox.getSize(new T.Vector3());const isShell=extent.y>1.8&&Math.max(extent.x,extent.z)>2.8;
   mesh.castShadow=!isShell&&extent.x>.065&&extent.y>.085&&extent.z>.065;
-  if(edge){const ink=new T.LineSegments(new T.EdgesGeometry(geometry,26),new T.LineBasicMaterial({color:theme.ink,transparent:true,opacity:.43}));mesh.add(ink)}
+  if(edge){const ink=new T.LineSegments(new T.EdgesGeometry(geometry,26),new T.LineBasicMaterial({color:theme.ink,transparent:true,opacity:.48}));mesh.add(ink)}
   return mesh;
  }
  // Thin, material-matched silhouette on larger rounded objects only.
  function softInk(mesh,color,width=.008){
-  const inkColor=new T.Color(color).lerp(new T.Color(theme.ink),.74);
+  const inkColor=new T.Color(color).lerp(new T.Color(theme.ink),.82);
   const m=new T.MeshBasicMaterial({color:inkColor,side:T.BackSide,transparent:true,opacity:.76,depthWrite:false,toneMapped:false});
   m.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed += normal * '+width.toFixed(4)+';')};
   m.customProgramCacheKey=()=> 'room-soft-ink-'+width;
@@ -79,8 +85,24 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  function sphere(group,r,color,x,y,z){const mesh=shape(group,new T.SphereGeometry(r,20,14),color,x,y,z,false);return r>=.08?softInk(mesh,color,.006):mesh}
  function heart(group,x,y,z,color,size=.25){
   const s=new T.Shape();s.moveTo(0,-.78);s.bezierCurveTo(-.3,-.45,-1,.02,-1,.48);s.bezierCurveTo(-1,1,-.36,1.18,0,.64);s.bezierCurveTo(.36,1.18,1,1,1,.48);s.bezierCurveTo(1,.02,.3,-.45,0,-.78);
-  const mesh=shape(group,new T.ExtrudeGeometry(s,{depth:.23,bevelEnabled:true,bevelThickness:.10,bevelSize:.10,bevelSegments:2,steps:1,curveSegments:12}),color,x,y,z,false);
-  mesh.geometry.translate(0,0,-.115);mesh.scale.setScalar(size);mesh.rotation.y=Math.PI/4;return softInk(mesh,color,.018);
+  // Rounded double-sided heart, with smoothly varying normals across both faces.
+  const points=s.getSpacedPoints(80);points.pop();
+  if(T.ShapeUtils.isClockWise(points))points.reverse();
+  const verts=[],ids=[],rings=12,n=points.length,cy=.17;
+  for(const side of [1,-1]){
+   const offset=verts.length/3;
+   for(let j=0;j<=rings;j++){
+    const r=Math.max(.0001,j/rings),z=side*.43*Math.sqrt(Math.max(0,1-r*r));
+    for(const p of points)verts.push(p.x*r,cy+(p.y-cy)*r,z);
+   }
+   for(let j=0;j<rings;j++)for(let i=0;i<n;i++){
+    const a=offset+j*n+i,b=offset+j*n+(i+1)%n,c=a+n,d=b+n;
+    if(side===1)ids.push(a,c,d,a,d,b);else ids.push(a,d,c,a,b,d);
+   }
+  }
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(ids);geo.computeVertexNormals();
+  const mesh=shape(group,geo,color,x,y,z,false);
+  mesh.scale.setScalar(size);mesh.rotation.y=Math.PI/4;return softInk(mesh,color,.018);
  }
  function buildRoom(){
   clear(room);clear(decor);
@@ -221,7 +243,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   const love=heart(room,...centerHeart,theme.heart,.24);
   love.name='couple-heart-center';
   // Tiny soft highlight on the inflated heart, not a specular plastic glare.
-  const glint=sphere(love,.12,'#fff1fa',-.48,.53,.205);glint.scale.set(1.1,.45,.12);glint.rotation.z=.42;
+  const glint=sphere(love,.105,'#fff1fa',-.48,.53,.37);glint.scale.set(1.1,.45,.12);glint.rotation.z=.42;
   // The floating heart uses only its compact, soft contact shadow, not a long sun silhouette.
   love.traverse(n=>{if(n.isMesh)n.castShadow=false});
   contact(room,centerHeart[0],.081,centerHeart[2],.22,.17);
