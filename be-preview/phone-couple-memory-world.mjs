@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions} from './phone-couple-memory-models.mjs?v=1';
+import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions} from './phone-couple-memory-models.mjs?v=2';
 import {roomThemes} from './phone-couple-room-state.mjs?v=7';
 const vertex='attribute vec3 memoryColor; attribute float memoryAlpha; varying vec3 vN,vC; varying float vA; void main(){vN=normal;vC=memoryColor;vA=memoryAlpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
 const fragment='uniform float memoryFog;uniform vec3 memoryBackground; varying vec3 vN,vC; varying float vA; void main(){vec3 n=normalize(vN);float d=max(dot(n,normalize(vec3(-.65,1.6,1.))),0.);float f=max(dot(n,normalize(vec3(1.,.5,-.6))),0.);float k=.78+.22*d+.07*f;gl_FragColor=vec4(mix(clamp(vC*k+vec3(.018),0.,1.),memoryBackground,memoryFog),vA);}';
@@ -9,12 +9,12 @@ const overviewCenter=vec([-2,-.8,-2]);
 const roomCenter=i=>vec(memoryPositions[i]).add(new T.Vector3(0,.9,0));
 export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,preview=false,instantOverview=false,onMode=()=>{},onNavigate=()=>{},onReturn=()=>{}}={}){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.28,200);
- let closed=false,mode=preview?'preview':'overview',selected=0,zoom=preview?.72:instantOverview?.39:.86,targetZoom=preview?.72:.39,yaw=Math.PI/4,pitch=.49,center=instantOverview&&!preview?overviewCenter.clone():roomCenter(0),targetCenter=preview?roomCenter(0):overviewCenter.clone(),last=0,returning=false,themeKey=palette,rooms=[];
+ let closed=false,mode=preview?'preview':'overview',selected=0,zoom=preview?.72:instantOverview?.39:.86,targetZoom=preview?.72:.39,yaw=Math.PI/4,pitch=.49,center=instantOverview&&!preview?overviewCenter.clone():roomCenter(0),targetCenter=preview?roomCenter(0):overviewCenter.clone(),last=0,returning=false,themeKey=palette,rooms=[],furniture=null;
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
  const layer=document.createElement('div');layer.className='beMemoryLabels';host.append(layer);
  const shadows=document.createElement('div');shadows.className='beMemoryShadows';host.prepend(shadows);
  const hotspotLayer=document.createElement('div');hotspotLayer.className='beMemoryHotspots';host.append(hotspotLayer);
- const anchors=[[[.32,.64,.32],[-1.38,1.4,.87],[.01,1.62,-1.35]],[[.26,.95,.29],[.33,.84,-1.08],[-.91,1.06,-.49]],[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
+ const anchors=[[[.32,.64,.32],[-1.38,1.4,.87],[.01,1.62,-1.35]],[[.26,.95,.29],[-.91,1.06,-.49]],[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
  const right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3(),vertical=new T.Vector3(0,1,0);
  function basis(){forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));right.crossVectors(vertical,forward).normalize();up.crossVectors(forward,right).normalize()}
  function mesh(a,glass=false){
@@ -39,17 +39,18 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
    return {group,label,shadow,count:(r.opaque.length+r.glass.length)/30,hit:null};
   });
  }
- function notify(){hotspotLayer.replaceChildren();if(mode==='focus')memoryActions[selected].forEach(([label,route],i)=>{const b=document.createElement('button');b.type='button';b.className='beMemoryHotspot';b.textContent=label;b.disabled=!route;b.setAttribute('aria-label',label+(route?'':'，待开放'));b.onclick=()=>{if(route)onNavigate(route)};b.dataset.anchor=String(i);hotspotLayer.append(b)});onMode({mode,selected,name:memoryNames[selected],actions:mode==='focus'?memoryActions[selected]:[]})}
- function overview(){returning=false;mode='overview';targetZoom=.39;targetCenter.copy(overviewCenter);notify()}
+ function notify(){hotspotLayer.replaceChildren();if(mode==='focus')memoryActions[selected].forEach(([label,route],i)=>{const b=document.createElement('button');b.type='button';b.className='beMemoryHotspot';b.textContent=label;b.disabled=!route;b.setAttribute('aria-label',label+(route?'':'，待开放'));b.onclick=()=>{if(route){if(['daily','meals'].includes(route)&&!preview)approach(route);else onNavigate(route)}};b.dataset.anchor=String(i);hotspotLayer.append(b)});onMode({mode,selected,name:memoryNames[selected],actions:mode==='focus'?memoryActions[selected]:[]})}
+ function approach(route){if(furniture)return;const a=route==='daily'?[-1.34,1.4,.88]:[.26,.82,.29],angle=selected===1?-.19:0,ca=Math.cos(angle),sa=Math.sin(angle);targetCenter.copy(new T.Vector3(a[0]*ca+a[2]*sa,a[1],-a[0]*sa+a[2]*ca).multiplyScalar(memorySizes[selected]).add(rooms[selected].group.position));targetZoom=2.25;furniture={route,start:null,fromYaw:yaw,fromPitch:pitch};hotspotLayer.replaceChildren()}
+ function overview(){if(furniture){yaw=Math.PI/4;pitch=.49}furniture=null;returning=false;mode='overview';targetZoom=.39;targetCenter.copy(overviewCenter);notify()}
  function focus(i){
   if(closed||!Number.isInteger(i)||i<0||i>=rooms.length)return;
-  selected=i;targetZoom=.86;targetCenter.copy(roomCenter(i));
+  furniture=null;selected=i;targetZoom=.86;targetCenter.copy(roomCenter(i));
   returning=false;mode='focus';notify()
  }
- function zoomBy(factor){if(closed||!Number.isFinite(factor)||factor<=0)return;returning=false;targetZoom=clamp(targetZoom*factor,.24,1.45);if(targetZoom<.77&&mode==='focus')overview()}
+ function zoomBy(factor){if(furniture)return;if(closed||!Number.isFinite(factor)||factor<=0)return;returning=false;targetZoom=clamp(targetZoom*factor,.24,1.45);if(targetZoom<.77&&mode==='focus')overview()}
  function panBy(dx,dy){basis();const k=2*tanHalf*focal/(Math.max(1,host.clientWidth)*targetZoom);targetCenter.addScaledVector(right,-dx*k).addScaledVector(up,dy*k);targetCenter.clampScalar(-35,35)}
  function orbitBy(dx,dy){yaw=clamp(yaw-dx*.006,.12,1.44);pitch=clamp(pitch+dy*.004,.19,.82)}
- function dragBy(dx,dy){if(mode==='overview')panBy(dx,dy);else orbitBy(dx,dy)}
+ function dragBy(dx,dy){if(furniture)return;if(mode==='overview')panBy(dx,dy);else orbitBy(dx,dy)}
  function tap(x,y){if(mode!=='overview')return;const hits=rooms.map((r,i)=>({r,i})).filter(({r})=>r.hit&&x>=r.hit.b[0]&&x<=r.hit.b[2]&&y>=r.hit.b[1]&&y<=r.hit.b[3]).sort((a,b)=>a.r.hit.d-b.r.hit.d);if(hits.length)focus(hits[0].i)}
  function render(t){
   if(closed)return;
@@ -57,6 +58,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
   const dt=last?Math.min(80,t-last):50;last=t;
   const ease=reduced?1:1-Math.pow(.84,dt/33);zoom+=(targetZoom-zoom)*ease;center.lerp(targetCenter,ease);
   if(returning&&Math.abs(zoom-targetZoom)<.008&&center.distanceTo(targetCenter)<.06){onReturn();return}
+  if(furniture){furniture.start??=t;const f=clamp((t-furniture.start)/460,0,1),q=f*f*(3-2*f);yaw=furniture.fromYaw+((furniture.route==='daily'?Math.PI/2:0)-furniture.fromYaw)*q;pitch=furniture.fromPitch+((furniture.route==='daily'?0:Math.PI/2-.015)-furniture.fromPitch)*q;if(f>=1||reduced){const route=furniture.route;furniture=null;onNavigate(route);return}}
   basis();const distance=focal/zoom;
   camera.aspect=w/h;camera.fov=2*Math.atan(tanHalf*h/w)*180/Math.PI;camera.position.copy(center).addScaledVector(forward,distance);camera.up.copy(up);camera.lookAt(center);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
   function project(p){const q=p.clone().sub(center),d=distance-q.dot(forward);if(d<=.28)return null;const k=w/(2*tanHalf*d);return [w/2+q.dot(right)*k,h/2-q.dot(up)*k,d]}

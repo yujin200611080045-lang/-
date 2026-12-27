@@ -101,3 +101,23 @@
 #shell .beCoupleRoomEntry[data-memory-direct] .beMemoryLoading,#shell .beCoupleRoomEntry[data-memory-direct] .beMemoryFailure{position:absolute;inset:145px 20px 82px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;color:var(--room-muted);font-size:12px;letter-spacing:.08em}
 #shell .beCoupleRoomEntry[data-memory-direct] .beMemoryFailure button{background:var(--room-surface);padding:10px 14px;border-radius:20px;min-height:40px}
 #shell .beCoupleRoomEntry[data-memory-direct] .beMemoryFailure>div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+
+/* Front-facing cel-style physical pinboard. Existing posts are the sole source. */
+.bePhotoWallHeading{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:6px 2px 22px}
+.bePhotoWallHeading h2{font-size:20px;font-weight:500;margin:0}
+.bePhotoWallHeading details{position:relative}.bePhotoWallHeading summary{cursor:pointer;list-style:none;font-size:13px}
+.bePhotoWallHeading details[open]{flex:1}.bePhotoWallHeading form{display:grid;gap:10px;margin-top:10px}
+.bePhotoWallHeading textarea{min-height:58px;width:100%;box-sizing:border-box}
+.bePhotoWallBoard{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:23px 13px;align-items:start;min-height:clamp(350px,113vw,650px);padding:28px 16px;border:9px solid #cbb7ab;border-radius:8px;background:#e8dacb;box-shadow:0 9px 0 #b2a094,5px 13px 0 #a79488,0 19px 24px #66554a22;transform-origin:center;animation:beBoardFront .45s ease-out both;box-sizing:border-box}
+#shell .bePhotoWallBoard .beCoupleDailyPost{position:relative;min-width:0;padding:9px 8px 11px!important;background:#fffcf6!important;color:#433a35!important;border:0!important;border-radius:2px!important;box-shadow:2px 4px 0 #8c70652b;transform:rotate(-3deg);overflow:visible}
+#shell .bePhotoWallBoard .beCoupleDailyPost:nth-child(2n){transform:rotate(3deg)}
+#shell .bePhotoWallBoard .beCoupleDailyPost:before{content:"";position:absolute;top:-5px;left:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:#bb888e;box-shadow:1px 2px 0 #83545c;z-index:2}
+#shell .bePhotoWallBoard .beCoupleDailyPost[data-photo-owner="user"]:before{background:#819eb4;box-shadow:1px 2px 0 #516b81}
+.bePhotoWallPrint{display:block;width:100%;border:0!important;background:none!important;padding:0!important}
+.bePhotoWallPrint img{display:block;width:100%;height:auto;max-height:230px;object-fit:contain;border-radius:0!important}
+.bePhotoWallBoard .beCoupleDailyPost p{font-size:12px;overflow-wrap:anywhere;white-space:pre-wrap}.bePhotoWallBoard .beCoupleDailyPost small{font-size:10px;color:#685b50}
+.bePhotoWallEmpty{grid-column:1/-1;text-align:center;align-self:center;color:#827163;font-size:13px}
+.bePhotoWallDialog{max-width:min(92vw,520px);max-height:85vh;background:#fff;color:#333;border:0;padding:16px;border-radius:8px}
+.bePhotoWallDialog img{width:100%;max-height:65vh;object-fit:contain}.bePhotoWallDialog::backdrop{background:#0008}
+@keyframes beBoardFront{from{transform:perspective(850px) rotateY(-36deg) scale(.72);opacity:.5}to{transform:perspective(850px) rotateY(0) scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.bePhotoWallBoard{animation:none}}

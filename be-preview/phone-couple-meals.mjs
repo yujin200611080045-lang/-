@@ -409,7 +409,7 @@ export function mealToolbarMarkup(job=false,manageOnly=false){
  const inviteButton='<button type="button" data-role-meal class="beMealJournalControl" aria-label="邀请对方分享" '+(job?'disabled':'')+'>'+inviteIcon+'<span>'+(job?'等待中':'邀请')+'</span></button>';
  return '<header class="beMealTimelineToolbar"><h2>'+(manageOnly?'餐桌记录管理':'餐桌')+'</h2><div class="beMealJournalTools">'+(manageOnly?'':shareButton+inviteButton)+'<button type="button" data-meal-search class="beMealJournalControl" aria-label="日期检索">'+searchIcon+'</button></div></header>';
 }
-export function mealJournalMarkup({book={},day,today,days,moreBefore=false,moreAfter=false,roleName,maskName,job=false,status='',photoBusy=()=>false,includeToolbar=true,management=true,manageOnly=false}){
+export function mealJournalMarkup({book={},day,today,days,moreBefore=false,moreAfter=false,roleName,maskName,job=false,status='',photoBusy=()=>false,includeToolbar=true,management=true,manageOnly=false,mealFilter=null}){
  const dates=days||[day||today];
  const card=({id,r,actor,row,paired})=>{
   const k=id.split('|')[2],role=actor==='assistant',busy=photoBusy(id),name=role?roleName:maskName;
@@ -422,13 +422,16 @@ export function mealJournalMarkup({book={},day,today,days,moreBefore=false,moreA
   return '<article class="beMealEntry shared" data-actor="'+actor+'"'+(paired?' data-paired="true"':'')+' style="grid-row:'+row+'"'+(!r.photo?' data-text-only="true"':'')+'><div class="beMealPhotoNote">'+photo+caption+'</div>'+food+meta+retry+'</article>';
  };
  const sections=dates.map(d=>{
-  const entries=mealDayEntries(book,d),week=['日','一','二','三','四','五','六'][new Date(d+'T12:00:00Z').getUTCDay()];
+  const entries=mealDayEntries(book,d).filter(([id])=>!mealFilter||id.split('|')[2]===mealFilter),week=['日','一','二','三','四','五','六'][new Date(d+'T12:00:00Z').getUTCDay()];
   return '<section class="beMealDaySection" data-meal-date="'+esc(d)+'"><div class="beMealJournalDate"><span class="beMealDateLabel"><span class="beMealDateNumerals">'+esc(d.slice(5).replace('-','.'))+'</span><span class="beMealDateAside"><small>'+esc(d.slice(0,4))+'</small><small>星期'+week+'</small></span></span></div><div class="beMealScrapbook" data-entries="'+(entries.length===0?'empty':entries.length===1?'single':'many')+'">'+(entries.length?mealEntryPositions(entries).map(card).join(''):'<span class="beMealQuietDay">—</span>')+'</div></section>';
  }).join('');
  return (includeToolbar?mealToolbarMarkup(job,manageOnly):'')+'<p class="beMealStatus" role="status">'+esc(status)+'</p><div class="beMealTimeline">'+(moreBefore?'<button type="button" class="beMealMore" data-meal-more="before">更早的记录 ↑</button>':'')+sections+(moreAfter?'<button type="button" class="beMealMore" data-meal-more="after">后续记录 ↓</button>':'')+'</div>';
 }
-export function mountMealWall({host,toolbarHost,scopeKey,roleName,maskName,read,write,remove,requestRole,requestPhoto,readPhoto,dayNow,allPoints,onBack,management=true,manageOnly=false}){
- let status='',range=null,observer=null;const today=()=>dayNow(),active=()=>host.isConnected;
+export function mountMealWall({host,toolbarHost,scopeKey,roleName,maskName,read,write,remove,requestRole,requestPhoto,readPhoto,dayNow,allPoints,onBack,management=true,manageOnly=false,tableMode=false}){
+ let status='',range=null,observer=null;const today=()=>dayNow(),active=()=>host.isConnected;const table=tableMode&&!manageOnly;let tableDay=today(),tableMeal='breakfast',tableFirst=true;
+ const tableKeys=()=>['breakfast','lunch','dinner',...(mealDayEntries(read(),tableDay).some(([id])=>id.split('|')[2]==='other')||tableMeal==='other'?['other']:[])];
+ const moveDay=step=>{const next=dateOffset(tableDay,step);if(next<=today()&&next>='0001-01-01'){tableDay=next;if(!tableKeys().includes(tableMeal))tableMeal='breakfast';render()}};
+ const moveMeal=step=>{const keys=tableKeys(),next=keys.indexOf(tableMeal)+step;if(next>=0&&next<keys.length){tableMeal=keys[next];render()}};
  const mealLabel=k=>meals.find(x=>x[0]===k)?.[1]||'餐食分享',jobId=d=>scopeKey+'|'+d;
  const scroller=()=>host.closest?.('.beCoupleScroll')||host;
  const schedule=fn=>typeof requestAnimationFrame==='function'?requestAnimationFrame(fn):fn();
@@ -440,34 +443,35 @@ export function mountMealWall({host,toolbarHost,scopeKey,roleName,maskName,read,
  }
  function scrollToDate(date,delta=0){schedule(()=>{if(!active())return;const root=scroller(),target=[...host.querySelectorAll('[data-meal-date]')].find(n=>n.dataset.mealDate===date);if(target&&root.getBoundingClientRect)root.scrollTop+=target.getBoundingClientRect().top-root.getBoundingClientRect().top-offset()-delta})}
  function windowAround(all,date){const i=Math.max(0,all.indexOf(date));return {from:all[Math.max(0,i-6)],to:all[Math.min(all.length-1,i+6)]}}
- function jump(date){const book=read()||{},all=mealTimelineDays(book,today());if(!all.includes(date))return;range=windowAround(all,date);render({date,delta:0})}
+ function jump(date){if(table){if(validDate(date)&&date<=today()){tableDay=date;render()}return}const book=read()||{},all=mealTimelineDays(book,today());if(!all.includes(date))return;range=windowAround(all,date);render({date,delta:0})}
  function more(direction){const all=mealTimelineDays(read()||{},today());let i=all.indexOf(range.from),j=all.indexOf(range.to);if(direction==='before'&&i>0)range.from=all[Math.max(0,i-8)];else if(direction==='after'&&j>=0&&j<all.length-1)range.to=all[Math.min(all.length-1,j+8)];else return;render()}
  function announce(message){status=message;if(active())render()}
  function render(anchor){
   if(!active())return;observer?.disconnect();observer=null;
   const book=read()||{},all=mealTimelineDays(book,today()),yesterday=dateOffset(today(),-1);
-  if(!range){const previous=mealDayEntries(book,yesterday).length?yesterday:all.filter(d=>d<yesterday).at(-1)||yesterday;range=windowAround(all,previous);anchor={date:previous,delta:0}}
+  if(!table){if(!range){const previous=mealDayEntries(book,yesterday).length?yesterday:all.filter(d=>d<yesterday).at(-1)||yesterday;range=windowAround(all,previous);anchor={date:previous,delta:0}}
   else if(!anchor)anchor=currentAnchor();
   // Extend the newest visible end when a real new share arrives; never jump away from reading history.
   if(range.to>=yesterday)range.to=all.at(-1);
   const visible=all.filter(d=>d>=range.from&&d<=range.to);if(!visible.length){range=windowAround(all,yesterday);return render({date:yesterday,delta:0})}
   range.from=visible[0];range.to=visible.at(-1);
   host.innerHTML=mealJournalMarkup({book,days:visible,today:today(),moreBefore:all[0]<range.from,moreAfter:all.at(-1)>range.to,roleName,maskName,job:roleJobs.has(jobId(today())),status,photoBusy:id=>isMealPhotoBusy(scopeKey,id),includeToolbar:!toolbarHost,management,manageOnly});
+  }else{const keys=tableKeys(),i=keys.indexOf(tableMeal),markup=mealJournalMarkup({book,days:[tableDay],today:today(),roleName,maskName,status,photoBusy:id=>isMealPhotoBusy(scopeKey,id),includeToolbar:false,management:true,mealFilter:tableMeal});host.innerHTML='<div class="beTableDate"><button type="button" data-table-day="-1" aria-label="前一天">‹</button><time datetime="'+esc(tableDay)+'">'+esc(tableDay.replace(/-/g,'.'))+'</time><button type="button" data-table-day="1" aria-label="后一天" '+(tableDay>=today()?'disabled':'')+'>›</button></div><div class="beTableMealNav"><button type="button" data-table-meal="-1" '+(i===0?'disabled':'')+' aria-label="上一餐">↑</button><strong>'+esc(mealLabel(tableMeal))+'</strong><button type="button" data-table-meal="1" '+(i===keys.length-1?'disabled':'')+' aria-label="下一餐">↓</button></div><div class="beTableFurniture"'+(tableFirst?' data-enter="true"':'')+'><div class="beTableRim" aria-hidden="true"></div><div class="beTableSides"><span>'+esc(roleName)+'</span><span>'+esc(maskName)+'</span></div><div class="beTableContents">'+markup+'</div></div><p class="beTableHint">左右切换日期 · 上下切换餐次</p>';tableFirst=false;for(const b of host.querySelectorAll('[data-table-day]'))b.onclick=()=>moveDay(Number(b.dataset.tableDay));for(const b of host.querySelectorAll('[data-table-meal]'))b.onclick=()=>moveMeal(Number(b.dataset.tableMeal));const surface=host.querySelector('.beTableFurniture');let start=null;surface.onpointerdown=e=>{if(e.target.closest('button,summary,input,textarea,select')||e.button!==0)return;start={id:e.pointerId,x:e.clientX,y:e.clientY};surface.setPointerCapture?.(e.pointerId)};surface.onpointerup=e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(Math.max(Math.abs(dx),Math.abs(dy))<38)return;if(Math.abs(dx)>Math.abs(dy)*1.12)moveDay(dx<0?1:-1);else if(Math.abs(dy)>Math.abs(dx)*1.12)moveMeal(dy<0?1:-1)};surface.onpointercancel=()=>{start=null};}
   if(toolbarHost)toolbarHost.innerHTML=mealToolbarMarkup(roleJobs.has(jobId(today())),manageOnly);
   const controls=toolbarHost||host,share=controls.querySelector('[data-user-meal]'),invite=controls.querySelector('[data-role-meal]'),search=controls.querySelector('[data-meal-search]');
-  if(share)share.onclick=()=>openEditor(today(),'other');if(invite)invite.onclick=()=>generateRole(today());if(search)search.onclick=openSearch;
+  if(share)share.onclick=()=>openEditor(table?tableDay:today(),table?tableMeal:'other');if(invite){if(table&&tableDay!==today())invite.disabled=true;invite.onclick=()=>generateRole(table?tableDay:today(),table?tableMeal:'other')};if(search)search.onclick=openSearch;
   for(const btn of host.querySelectorAll('[data-meal-more]'))btn.onclick=()=>more(btn.dataset.mealMore);
   for(const btn of host.querySelectorAll('[data-edit-meal]'))btn.onclick=()=>{const id=btn.dataset.editMeal;openEditor(id.slice(0,10),id.split('|')[2],book.records[id],id)};
   for(const btn of host.querySelectorAll('[data-remove-meal]'))btn.onclick=async()=>{const id=btn.dataset.removeMeal,[target,actor,k]=id.split('|');if(!confirm('移除这条餐桌分享？已获得积分和成就不会被扣除。'))return;try{await remove(target,actor,k,id);announce('已移除分享')}catch(e){announce(e.message)}};
   for(const btn of host.querySelectorAll('[data-retry-photo]'))btn.onclick=async()=>{const id=btn.dataset.retryPhoto;try{const result=await requestPhoto(id);if(result?.imageError)announce(result.imageError);else if(result?.photo)announce('照片已补充到原分享')}catch(e){announce('照片未保存，请重试')}};
-  if(anchor)scrollToDate(anchor.date,anchor.delta);
+  if(table)return;if(anchor)scrollToDate(anchor.date,anchor.delta);
   if(typeof IntersectionObserver==='function')schedule(()=>{if(!active())return;observer?.disconnect();observer=new IntersectionObserver(entries=>{if(!active()){observer?.disconnect();return}const hit=entries.find(e=>e.isIntersecting);if(hit){observer?.disconnect();more(hit.target.dataset.mealMore)}},{root:scroller()===host?null:scroller(),threshold:.6});for(const n of host.querySelectorAll('[data-meal-more]'))observer.observe(n)});
  }
  function openSearch(){
   if(typeof document==='undefined'||document.querySelector('dialog.beMealSearch')?.open)return;
   const d=document.createElement('dialog');d.className='phone-panel beMealSearch bePortraitEditor';d.setAttribute('tabindex','-1');
   d.innerHTML='<header><h2>日期检索</h2><button type="button" class="beMealCalendarClose" data-close aria-label="关闭">'+journalIcon('M6 6l12 12M18 6 6 18')+'</button></header><div class="beMealCalendar"></div>';
-  const calendar=d.querySelector('.beMealCalendar');let month=(currentAnchor()?.date||range?.to||today()).slice(0,7);
+  const calendar=d.querySelector('.beMealCalendar');let month=(table?tableDay:currentAnchor()?.date||range?.to||today()).slice(0,7);
   function draw(){
    calendar.innerHTML=mealCalendarMarkup(read(),month,today());
    for(const b of calendar.querySelectorAll('[data-jump-date]'))b.onclick=()=>{const date=b.dataset.jumpDate;d.close();jump(date)};
@@ -475,8 +479,8 @@ export function mountMealWall({host,toolbarHost,scopeKey,roleName,maskName,read,
   }
   d.querySelector('[data-close]').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});(host.closest('#shell')||document.body).append(d);draw();d.showModal();d.focus({preventScroll:true});
  }
- async function generateRole(target){
-  const k='other',key=jobId(target);if(roleJobs.has(key))return;roleJobs.add(key);announce('正在邀请'+roleName+'分享餐食…');
+ async function generateRole(target,k='other'){
+  const key=jobId(target);if(roleJobs.has(key))return;roleJobs.add(key);announce('正在邀请'+roleName+'分享餐食…');
   try{const entry=await requestRole(target,k,mealLabel(k));if(!entry.share){announce(entry.reason||'角色暂时没有准备分享。');return}
    const result=await write(target,'assistant',k,{caption:entry.caption,imagePrompt:mealImageScene(entry),impression:entry.impression,food:entry.food,source:'role-text'});announce(roleName+'分享了餐食'+(result.points?' · 获得 '+result.points+' 积分':'')+(result.unlocked.length?' · 解锁成就':''));
    const image=await requestPhoto(result.recordKey);if(image?.imageError)announce(image.imageError);
