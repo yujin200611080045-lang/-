@@ -20,7 +20,7 @@ test('season themes share the same permanent decoration mount points',()=>{
 test('entry uses pointer swipes, local avatar pipeline, independent scene and cleanup',()=>{
  const entry=readFileSync(new URL('./phone-couple-room-entry.mjs',import.meta.url),'utf8'),render=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8'),css=readFileSync(new URL('./phone-couple-room.css',import.meta.url),'utf8');
  assert.match(entry,/pointerdown/);assert.match(entry,/pointerup/);assert.match(entry,/Math.abs\(d\)>=22/);assert.match(css,/writing-mode:vertical-rl/);
- assert.match(render,/OrthographicCamera/);assert.match(render,/MeshToonMaterial/);assert.match(render,/loadLocalMochi\(base,\{textureBudget:true/);assert.match(render,/createSharedAvatar/);
+ assert.match(render,/OrthographicCamera/);assert.match(render,/makeRoomMaterial/);assert.match(render,/loadLocalMochi\(base,\{textureBudget:true/);assert.match(render,/createSharedAvatar/);
  assert.match(render,/cancelAnimationFrame\(frame\)/);assert.match(render,/renderer.dispose\(\)/);assert.match(render,/document.hidden/);assert.doesNotMatch(render,/mountIsland\(/);
 });
 
@@ -59,9 +59,18 @@ test('daily room key lights the open side and the heart avoids a long cast shado
  assert.match(source,/shadowMap\.type=T\.PCFShadowMap/);
 });
 
-test('form shading and cast shadow strength are independent; heart is inflated',()=>{
+test('soft curved solids and localized AO are independent of weak cast shadows',async()=>{
  const source=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8');
- assert.match(source,/mix\(0\.82,1\.0,getShadowMask\(\)\)/);
- assert.match(source,/0\.69 \+ 0\.22\*band/);
- assert.match(source,/s\.getSpacedPoints\(80\)/);
+ const surface=readFileSync(new URL('./phone-couple-room-surface.mjs',import.meta.url),'utf8');
+ assert.match(surface,/mix\(0\.90,1\.0,getShadowMask\(\)\)/);
+ assert.match(surface,/floorMask/);assert.match(surface,/topAO/);
+ assert.match(source,/s\.getSpacedPoints\(80\)/);assert.match(source,/cushion\(chair/);
+ const {roundedSolid,paddedSolid,contactTexture}=await import('./phone-couple-room-surface.mjs');
+ for(const [g,w,h,d] of [[roundedSolid(1,.5,.3,.12),1,.5,.3],[paddedSolid(.5,.2,.4),.5,.2,.4]]){
+  g.computeBoundingBox();const b=g.boundingBox;
+  for(const [axis,expected] of [['x',w],['y',h],['z',d]])assert.ok(Math.abs(b.max[axis]-b.min[axis]-expected)<.005);
+  const n=g.attributes.normal;for(let i=0;i<n.count;i++)assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<.001);
+  assert.ok(g.index.count/3<3000);g.dispose();
+ }
+ const t=contactTexture();assert.equal(t.image.width,64);assert.equal(t.image.data[3],0);assert.ok(t.image.data[(32*64+32)*4+3]>250);t.dispose();
 });

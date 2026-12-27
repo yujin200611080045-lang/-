@@ -184,10 +184,11 @@ jobs:
           assert.ok(tab,'preview browser did not launch');
           const ws=new WebSocket(tab.webSocketDebuggerUrl);
           await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject});
-          let id=0;const pending=new Map();
-          ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id)}};
+          let id=0;const pending=new Map(),errors=[];
+          ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id)}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')errors.push(m.params.args.map(a=>a.value??a.description??'').join(' '));};
           const call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,m=>m.error?reject(Error(m.error.message)):resolve(m.result));ws.send(JSON.stringify({id:n,method,params}))});
           const ev=async expression=>(await call('Runtime.evaluate',{expression,returnByValue:true})).result.value;
+          await call('Runtime.enable');
           await call('Emulation.setDeviceMetricsOverride',{width:430,height:932,deviceScaleFactor:1,mobile:true});
           for(const theme of ['neutral']){
             await call('Page.navigate',{url:'http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html?roomOnly=1&theme='+theme});
@@ -201,6 +202,12 @@ jobs:
             const capture=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
             writeFileSync('/tmp/couple-room-render/'+theme+'.png',Buffer.from(capture.data,'base64'));
             assert.ok(ready,'scene or explicit missing-local-model state not ready: '+theme);
+            const metrics=await ev("({triangles:Number(document.querySelector('.roomStage')?.dataset.roomTriangles),calls:Number(document.querySelector('.roomStage')?.dataset.roomCalls)})");
+            console.log('render metrics',JSON.stringify(metrics));
+            assert.ok(metrics.triangles>1000&&metrics.triangles<160000,'invalid geometry budget');
+            assert.ok(metrics.calls>0&&metrics.calls<450,'draw call budget');
+            assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
+            writeFileSync('/tmp/couple-room-render/metrics.json',JSON.stringify({metrics,errors},null,2));
           }
           ws.close();
           JS

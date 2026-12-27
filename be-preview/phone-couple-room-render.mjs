@@ -1,4 +1,5 @@
 import * as T from './park-vendor/three.module.js';
+import {roundedSolid,paddedSolid,contactTexture,makeRoomMaterial} from './phone-couple-room-surface.mjs?v=1';
 import {roomSlots,roomThemes,avatarStage,centerHeart} from './phone-couple-room-state.mjs?v=5';
 import {restoreMochi} from './homestead/mochi-device.mjs?v=8';
 import {loadLocalMochi} from './homestead/local-vrm.mjs?v=51';
@@ -32,54 +33,36 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   const gs=new Set(),ms=new Set();group.traverse(n=>{if(n.geometry)gs.add(n.geometry);if(n.material)for(const m of [].concat(n.material))ms.add(m)});
   group.clear();gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());
  }
- // Independent form shading and cast shadow strength.
- function material(color){
-  const m=new T.MeshToonMaterial({color,gradientMap:ramp,toneMapped:false});
-  m.onBeforeCompile=shader=>{
-   shader.fragmentShader=shader.fragmentShader.replace('#include <shadowmap_pars_fragment>','#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>');
-   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    vec3 roomKey = normalize(mat3(viewMatrix) * vec3(-0.36,0.76,0.62));
-    float ndl = dot(normal,roomKey);
-    float band = smoothstep(-0.20,0.42,ndl);
-    float formLight = 0.69 + 0.22*band + 0.13*smoothstep(-0.65,1.0,ndl);
-    vec3 tint = mix(vec3(0.99,0.98,1.0),vec3(1.0),band);
-    float occlusion = mix(0.82,1.0,getShadowMask());
-    outgoingLight = diffuseColor.rgb * formLight * tint * occlusion;
-    #include <opaque_fragment>
-   `);
-  };
-  m.customProgramCacheKey=()=> 'couple-pink-blue-volume-shadow-v3';
-  return m;
- }
+ const softContact=contactTexture();
+ function material(color){return makeRoomMaterial(color,ramp)}
  function shape(group,geometry,color,x,y,z,edge=true){
   const mesh=new T.Mesh(geometry,material(color));mesh.position.set(x,y,z);group.add(mesh);mesh.receiveShadow=true;
   // Exclude tiny trim, floor seams and thin cloth from the shadow caster list.
   geometry.computeBoundingBox();const extent=geometry.boundingBox.getSize(new T.Vector3());const isShell=extent.y>1.8&&Math.max(extent.x,extent.z)>2.8;
   mesh.castShadow=!isShell&&extent.x>.065&&extent.y>.085&&extent.z>.065;
-  if(edge){const ink=new T.LineSegments(new T.EdgesGeometry(geometry,26),new T.LineBasicMaterial({color:theme.ink,transparent:true,opacity:.48}));mesh.add(ink)}
+  if(edge){const ink=new T.LineSegments(new T.EdgesGeometry(geometry,26),new T.LineBasicMaterial({color:theme.ink,transparent:true,opacity:.64}));mesh.add(ink)}
   return mesh;
  }
  // Thin, material-matched silhouette on larger rounded objects only.
  function softInk(mesh,color,width=.008){
-  const inkColor=new T.Color(color).lerp(new T.Color(theme.ink),.82);
-  const m=new T.MeshBasicMaterial({color:inkColor,side:T.BackSide,transparent:true,opacity:.76,depthWrite:false,toneMapped:false});
+  const inkColor=new T.Color(color).lerp(new T.Color(theme.ink),.60).multiplyScalar(.87);
+  const m=new T.MeshBasicMaterial({color:inkColor,side:T.BackSide,transparent:true,opacity:.86,depthWrite:false,toneMapped:false});
   m.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed += normal * '+width.toFixed(4)+';')};
   m.customProgramCacheKey=()=> 'room-soft-ink-'+width;
   const outline=new T.Mesh(mesh.geometry,m);outline.castShadow=false;outline.receiveShadow=false;mesh.add(outline);return mesh;
  }
  function box(group,w,h,d,color,x,y,z,edge=true){return shape(group,new T.BoxGeometry(w,h,d),color,x,y,z,edge)}
  function roundedBox(group,w,h,d,color,x,y,z,r=.045){
-  const b=Math.min(r,w*.43,h*.43,d*.43),a=w/2-b,k=h/2-b;
-  const path=new T.Shape();path.moveTo(-a,-k);path.lineTo(a,-k);path.lineTo(a,k);path.lineTo(-a,k);path.closePath();
-  const g=new T.ExtrudeGeometry(path,{depth:d-2*b,steps:1,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:5,curveSegments:5});
-  g.translate(0,0,-(d-2*b)/2);
-  const mesh=shape(group,g,color,x,y,z,false);return h>.075&&w>.12&&d>.075?softInk(mesh,color):mesh;
+  const mesh=shape(group,roundedSolid(w,h,d,r),color,x,y,z,false);
+  return h>.075&&w>.12&&d>.075?softInk(mesh,color,.005):mesh;
  }
- function contact(group,x,y,z,rx,rz){
-  for(let i=0;i<5;i++){
-   const g=new T.CircleGeometry(1,32),m=new T.MeshBasicMaterial({color:0xaaa0b8,transparent:true,opacity:.040,depthWrite:false});
-   const o=new T.Mesh(g,m);o.rotation.x=-Math.PI/2;o.scale.set(rx*(1-i*.12),rz*(1-i*.12),1);o.position.set(x,y+i*.0004,z);group.add(o);
-  }
+ function cushion(group,w,h,d,color,x,y,z,power=3.3){
+  return softInk(shape(group,paddedSolid(w,h,d,power),color,x,y,z,false),color,.005);
+ }
+ function contact(group,x,y,z,rx,rz,opacity=.17){
+  const m=new T.MeshBasicMaterial({color:0x988ba8,map:softContact,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,toneMapped:false});
+  const o=new T.Mesh(new T.PlaneGeometry(rx*2,rz*2),m);
+  o.rotation.x=-Math.PI/2;o.position.set(x,y,z);o.renderOrder=2;group.add(o);
  }
  function cylinder(group,r,h,color,x,y,z){return shape(group,new T.CylinderGeometry(r,r,h,24),color,x,y,z,false)}
  function sphere(group,r,color,x,y,z){const mesh=shape(group,new T.SphereGeometry(r,20,14),color,x,y,z,false);return r>=.08?softInk(mesh,color,.006):mesh}
@@ -160,8 +143,8 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   for(const x of [.08,1.14])for(const z of [-1.36,-1.04])cylinder(room,.035,.10,theme.accent,x,.10,z);
   for(let i=0;i<3;i++){
    const x=.18+i*.43;
-   roundedBox(room,.409,.385,.044,theme.curtain,x,.35,-.957,.010);
-   sphere(room,.026,theme.yellow,x,.43,-.918);
+   roundedBox(room,.409,.385,.062,theme.curtain,x,.35,-.947,.023);
+   sphere(room,.028,theme.yellow,x,.43,-.908);
   }
   roundedBox(room,1.05,.06,.28,theme.trim,.81,1.29,-1.32,.014);
   // Frame sits flush against the wall, with a tiny abstract print.
@@ -172,7 +155,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   // Mushroom lamp: base, stem, curved shade and inset underside.
   cylinder(room,.105,.035,theme.trim,.28,.665,-1.16);
   cylinder(room,.022,.19,theme.accent,.28,.775,-1.16);
-  const shade=shape(room,new T.SphereGeometry(.17,24,14,0,Math.PI*2,0,Math.PI/2),theme.curtain,.28,.88,-1.16,false);shade.scale.y=.82;softInk(shade,theme.curtain,.005);
+  const shade=shape(room,new T.SphereGeometry(.17,32,20,0,Math.PI*2,0,Math.PI/2),theme.curtain,.28,.88,-1.16,false);shade.scale.y=.82;softInk(shade,theme.curtain,.005);
   cylinder(room,.158,.018,theme.trim,.28,.875,-1.16);
   // Small sculpted cloud and flower accents, not flat image decals.
   function flower(group,x,y,z,r=.065){
@@ -207,16 +190,16 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   // Mini upholstered reading chair against the left wall, outside both avatar zones.
   const chair=new T.Group();chair.position.set(-1.06,.042,-.42);chair.rotation.y=Math.PI/2;room.add(chair);
   roundedBox(chair,.52,.12,.51,theme.trim,0,.15,0,.045);
-  roundedBox(chair,.47,.13,.45,theme.blue,0,.26,.025,.07);
-  roundedBox(chair,.52,.46,.19,theme.blue,0,.43,-.215,.080);
+  cushion(chair,.49,.16,.45,theme.blue,0,.27,.025,3.6);
+  const back=cushion(chair,.54,.49,.21,theme.blue,0,.44,-.215,3.2);back.rotation.x=-.10;
   for(const x of [-.255,.255]){
-   roundedBox(chair,.115,.18,.47,theme.blue,x,.35,.015,.045);
+   cushion(chair,.15,.23,.49,theme.blue,x,.35,.015,3.0);
    for(const z of [-.15,.15])cylinder(chair,.025,.10,theme.trim,x*.78,.055,z);
   }
-  const pillow=roundedBox(chair,.25,.25,.12,theme.rug,.05,.43,-.115,.054);pillow.rotation.z=-.16;
+  const pillow=cushion(chair,.27,.27,.13,theme.rug,.05,.43,-.095,3.1);pillow.rotation.z=-.16;
   const pHeart=heart(chair,.05,.44,-.042,theme.heart,.053);pHeart.rotation.y=0;
   // A little oval pouf and the plant leave the central floor clear.
-  const pouf=sphere(room,.16,theme.curtain,-.54,.12,-1.0);pouf.scale.set(1.12,.50,.88);
+  const pouf=cushion(room,.38,.21,.34,theme.curtain,-.54,.145,-1.0,2.8);
   contact(room,-1.06,.048,-.42,.37,.36);
 
   // Small neutral plant and a few books, all clear of the standing area.
@@ -243,10 +226,10 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   const love=heart(room,...centerHeart,theme.heart,.24);
   love.name='couple-heart-center';
   // Tiny soft highlight on the inflated heart, not a specular plastic glare.
-  const glint=sphere(love,.105,'#fff1fa',-.48,.53,.37);glint.scale.set(1.1,.45,.12);glint.rotation.z=.42;
+  // Highlight comes from the curved material itself, avoiding a floating patch.
   // The floating heart uses only its compact, soft contact shadow, not a long sun silhouette.
   love.traverse(n=>{if(n.isMesh)n.castShadow=false});
-  contact(room,centerHeart[0],.081,centerHeart[2],.22,.17);
+  contact(room,centerHeart[0],.081,centerHeart[2],.27,.20,.18);
   // Decoration layer owns its resources; seasonal swaps never touch avatars.
   if(theme===roomThemes.spring){
    for(const x of [-.72,.72]){const lantern=sphere(decor,.13,theme.accent,x,1.77,-1.32);lantern.scale.y=1.2;cylinder(decor,.018,.14,theme.accent,x,1.58,-1.32)}
@@ -295,9 +278,9 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  function loop(t){if(closed)return;frame=requestAnimationFrame(loop);if(document.hidden||!visible||t-last<50)return;
   const dt=Math.min(.1,(t-last)/1000||.05);last=t;
   let animated=false;for(const s of slots)if(s.local?.group.visible){s.local.tick(dt,false);animated=true}
-  if(dirty||animated){renderer.render(scene,camera);dirty=false}
+  if(dirty||animated){renderer.render(scene,camera);host.dataset.roomTriangles=String(renderer.info.render.triangles);host.dataset.roomCalls=String(renderer.info.render.calls);dirty=false}
  }
- function dispose(){if(closed)return;closed=true;cancelAnimationFrame(frame);resizeObserver.disconnect();observer.disconnect();intersection.disconnect();for(const s of slots){s.token++;releaseSlot(s)}clear(room);clear(decor);ramp.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();base=baseTask=null}
+ function dispose(){if(closed)return;closed=true;cancelAnimationFrame(frame);resizeObserver.disconnect();observer.disconnect();intersection.disconnect();for(const s of slots){s.token++;releaseSlot(s)}clear(room);clear(decor);ramp.dispose();softContact.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();base=baseTask=null}
  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(host);
  const observer=new MutationObserver(()=>{if(!host.isConnected)dispose()});observer.observe(document.body,{childList:true,subtree:true});
  const intersection=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting!==false;if(visible)dirty=true});intersection.observe(host);
