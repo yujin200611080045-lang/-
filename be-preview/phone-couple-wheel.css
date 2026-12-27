@@ -1,0 +1,30 @@
+/* V785: quiet portrait wheel, independent of desktop and room palettes. */
+html:has(#shell>.beCoupleRoleWheel) :is(body,#shell){background:#fff}
+#shell>.beCoupleRoleWheel{background:#fff;color:#303030;color-scheme:light;min-height:100%;height:100%;height:100dvh;box-sizing:border-box;padding:calc(env(safe-area-inset-top,0px) + 16px) 24px calc(env(safe-area-inset-bottom,0px) + 16px);display:flex;flex-direction:column;overflow:hidden;isolation:isolate;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+#shell .beCoupleRoleWheel button{font:inherit;color:inherit;background:transparent;border:0;box-shadow:none;padding:0;-webkit-tap-highlight-color:transparent}
+#shell .beCoupleRoleWheel [hidden]{display:none!important}
+#shell .beCoupleRoleWheel .wheelHeader{flex:none;display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
+#shell .beCoupleRoleWheel .wheelHeader h1{margin:0;text-align:center;font-size:17px;font-weight:450;letter-spacing:.13em;color:#303030}
+#shell .beCoupleRoleWheel .wheelHeader button{width:44px;height:44px;display:grid;place-items:center}
+#shell .beCoupleRoleWheel .wheelHeader svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
+#shell .beCoupleRoleWheel .wheelBody{flex:1;min-height:0;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+#shell .beCoupleRoleWheel .wheelTrack{position:relative;width:min(100%,300px);height:min(100%,520px);display:grid;place-items:center;transform:translateY(var(--wheel-drag,0px));transition:transform .19s ease-out}
+#shell .beCoupleRoleWheel .wheelCenter{--portrait:min(38vw,20vh,148px);position:relative;width:var(--portrait);height:var(--portrait);margin-top:-20px}
+#shell .beCoupleRoleWheel .wheelCurrent{width:100%;display:flex;flex-direction:column;align-items:center;gap:19px;cursor:pointer}
+#shell .beCoupleRoleWheel .wheelPortrait{width:var(--portrait);height:var(--portrait);display:grid;place-items:center}
+#shell .beCoupleRoleWheel :is(.wheelPortrait,.wheelNeighbor,.wheelMask) .socialavatar{width:100%;height:100%;min-width:0;min-height:0;display:grid;place-items:center;overflow:hidden;background:#f2f2f2;border:0;border-radius:50%;box-shadow:none;color:#aaa;font-weight:400}
+#shell .beCoupleRoleWheel :is(.wheelPortrait,.wheelNeighbor,.wheelMask) img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;pointer-events:none}
+#shell .beCoupleRoleWheel .wheelCurrent [data-wheel-role-name]{color:#333;font-size:18px;font-weight:450;letter-spacing:.12em;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shell .beCoupleRoleWheel .wheelMask{position:absolute;right:-6px;top:calc(var(--portrait) - 43px);width:43px;height:43px;border-radius:50%;outline:2px solid #fff;display:grid;place-items:center}
+#shell .beCoupleRoleWheel .wheelMask:disabled{opacity:1}
+#shell .beCoupleRoleWheel .wheelNeighbor{position:absolute;left:50%;width:min(17vw,9vh,64px);height:min(17vw,9vh,64px);transform:translate(-50%,-50%);opacity:.27;filter:saturate(.65);transition:opacity .2s}
+#shell .beCoupleRoleWheel .wheelPrev{top:12%}
+#shell .beCoupleRoleWheel .wheelNext{top:88%}
+#shell .beCoupleRoleWheel .wheelNeighbor:focus-visible{opacity:.75}
+#shell .beCoupleRoleWheel .wheelFoot{min-height:60px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;color:#999;font-size:11px;letter-spacing:.12em}
+#shell .beCoupleRoleWheel .wheelFoot p{margin:0;font-size:11px;letter-spacing:0;color:#777}
+#shell .beCoupleRoleWheel .wheelFoot p:empty{display:none}
+#shell .beCoupleRoleWheel .wheelEmpty{text-align:center;color:#999;font-size:13px}
+#shell .beCoupleRoleWheel .wheelEmpty button{font-size:13px;color:#555;padding:12px}
+@media(max-height:650px){#shell .beCoupleRoleWheel .wheelFoot{min-height:36px}#shell .beCoupleRoleWheel .wheelCenter{--portrait:min(35vw,21vh,130px);margin-top:-13px}#shell .beCoupleRoleWheel .wheelCurrent{gap:10px}#shell .beCoupleRoleWheel .wheelMask{width:35px;height:35px;top:calc(var(--portrait) - 35px)}}
+@media(prefers-reduced-motion:reduce){#shell .beCoupleRoleWheel .wheelTrack{transition:none}}
