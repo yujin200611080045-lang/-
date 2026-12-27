@@ -289,3 +289,40 @@
 #shell .beCouplePage button.beCoupleSettingsBack{width:max-content;min-height:44px;align-self:flex-start;justify-self:start;padding:6px 12px 6px 0;background:transparent;border:0;color:#ffffffbd;box-shadow:none;font-size:14px}
 #shell .beCouplePage .beCoupleSettingsAutonomy{background:radial-gradient(ellipse at 32% 42%,#ffffff15,transparent 86%);box-shadow:none;padding:14px 10px}
 #shell .beCouplePage[data-couple-section="settings-meals"] .beMealTimelineToolbar{position:relative;top:auto}
+
+/* V781: persistent top navigation and a scrollable dashboard, no floating bottom bar. */
+#shell>.beCouplePage[data-couple-dashboard]{--cp-paper:#fff;--cp-ink:#303030;--cp-muted:#777;--cp-surface:#f5f5f5;--cp-wash:#fff;--cp-active:#e8e8e8;--cp-accent:#303030;background:var(--cp-paper);color:var(--cp-ink)}
+#shell>.beCouplePage[data-couple-dashboard][data-couple-dashboard-tone=dark],#shell>.beCouplePage[data-couple-dashboard][data-couple-palette=night]:not([data-couple-dashboard-tone=light]){--cp-paper:#171717;--cp-ink:#f3f3f3;--cp-muted:#b4b4b4;--cp-surface:#262626;--cp-wash:#202020;--cp-active:#343434;--cp-accent:#eee;color-scheme:dark}
+#shell .beCouplePage[data-couple-dashboard] .beCoupleBackdrop{background:var(--cp-paper)}
+#shell .beCoupleDashboardHeader{position:absolute;top:0;left:0;right:0;z-index:8;display:flex;align-items:center;justify-content:space-between;padding:calc(max(44px,var(--be-safe-top,0px)) + 6px) 18px 12px;background:var(--cp-paper);color:var(--cp-ink);box-sizing:border-box}
+#shell .beCoupleDashboardHeader>div{display:grid;text-align:center;gap:4px}
+#shell .beCoupleDashboardHeader small{font:9px Georgia,serif;letter-spacing:.22em;color:var(--cp-muted)}
+#shell .beCoupleDashboardHeader strong{font-size:17px;letter-spacing:.1em;font-weight:500}
+#shell .beCoupleDashboardHeader .beCoupleTopIcon{display:grid;place-items:center;width:44px;height:44px;padding:9px;background:transparent;color:var(--cp-ink);border:0;box-shadow:none}
+#shell .beCoupleTopIcon svg{width:23px;height:23px}
+#shell .beCouplePage[data-couple-dashboard] .beCoupleScroll{padding:calc(max(44px,var(--be-safe-top,0px)) + 72px) 20px calc(max(24px,var(--be-safe-bottom,0px)) + 18px);gap:22px;box-sizing:border-box}
+#shell .beCouplePage[data-couple-dashboard][data-couple-section=meals] #coupleMealToolbar{top:calc(max(44px,var(--be-safe-top,0px)) + 67px);left:18px;right:18px}
+#shell .beCouplePage[data-couple-dashboard][data-couple-section=meals] .beCoupleScroll{position:absolute;inset:calc(max(44px,var(--be-safe-top,0px)) + 117px) 0 0;height:auto;padding:8px 18px 32px}
+#shell .beCoupleClock{display:grid;gap:13px;text-align:center;padding:10px 0 0}
+#shell .beCoupleClock>small{font-size:12px;letter-spacing:.12em}
+#shell .beCoupleClockDigits{display:flex;justify-content:center;align-items:baseline;gap:12px;font-variant-numeric:tabular-nums}
+#shell .beCoupleClockDigits span{display:flex;align-items:baseline;gap:3px}
+#shell .beCoupleClockDigits strong{font:400 clamp(22px,7vw,35px) Georgia,serif;color:var(--cp-ink)}
+#shell .beCoupleClockDigits small{font-size:10px}
+#shell #coupleDashboardRoom{flex:none;margin:-12px -10px -8px;width:calc(100% + 20px)}
+#shell .beCoupleDashboardGroups{display:grid;gap:24px}
+#shell .beCoupleDashboardGroups section>small{font:9px Georgia,serif;letter-spacing:.12em;color:var(--cp-muted)}
+#shell .beCoupleDashboardGroups h2{font-size:18px;font-weight:500;letter-spacing:.07em;margin:7px 0 12px}
+#shell .beCoupleDashboardGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#shell .beCoupleDashboardGrid button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:14px 6px;text-align:left;min-height:91px;padding:14px;border-radius:16px;background:var(--cp-surface);color:var(--cp-ink);border:0;box-shadow:none}
+#shell .beCoupleDashboardGrid button svg{grid-column:1/-1;width:23px;height:23px}
+#shell .beCoupleDashboardGrid button strong{font-size:12px;font-weight:450}
+#shell .beCoupleDashboardGrid button span{color:var(--cp-muted)}
+#shell .beCouplePage .beCoupleDrawer[hidden],#shell .beCouplePage .beCoupleDrawerShade[hidden]{display:none!important}
+#shell .beCoupleDrawerShade{position:absolute;inset:0;z-index:19;background:#0003}
+#shell .beCoupleDrawer{position:absolute;z-index:20;right:0;top:0;bottom:0;width:min(88%,350px);overflow:auto;overscroll-behavior:contain;background:var(--cp-paper);color:var(--cp-ink);padding:calc(max(44px,var(--be-safe-top,0px)) + 12px) 20px 30px;box-sizing:border-box}
+#shell .beCoupleDrawer>header{display:flex;align-items:center;justify-content:space-between}
+#shell .beCoupleDrawer>header button{width:44px;height:44px;background:transparent;font-size:25px;padding:0}
+#shell .beCoupleDrawer .beCoupleCategoryTitle{font-size:21px;padding:0}
+#shell .beCoupleDrawer .beCoupleFeature{background:var(--cp-surface);min-height:60px}
+#shell .beCouplePage[data-couple-dashboard] button.beCoupleSettingsBack{color:var(--cp-ink)}

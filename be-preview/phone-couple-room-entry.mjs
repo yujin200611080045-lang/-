@@ -3,23 +3,25 @@ const svg=(path)=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'
 function style(){
  if(document.getElementById('beCoupleRoomCSS'))return;
  const link=document.createElement('link');link.id='beCoupleRoomCSS';link.rel='stylesheet';
- link.href=new URL('./phone-couple-room.css?v=4',import.meta.url);document.head.append(link);
+ link.href=new URL('./phone-couple-room.css?v=5',import.meta.url);document.head.append(link);
 }
-export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,appearance,days,enter,manage,close,toneOf,initialPalette}){
+export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,appearance,days,enter,manage,close,toneOf,initialPalette,fixedRole=null,settingsHost=null}){
  style();
- root.innerHTML='<div class="roomWallpaper"></div><div class="roomWash"></div><header class="roomHeader"><button type="button" class="roomIcon" data-room-close aria-label="返回桌面">'+svg('M15 5l-7 7 7 7')+'</button><div class="roomTitle"><small>OUR LITTLE WORLD</small><h1>情侣空间</h1></div><button type="button" class="roomIcon" data-room-options aria-label="房间美化" aria-expanded="false">'+svg('M12 3v18 M3 12h18 M5.6 5.6l12.8 12.8 M18.4 5.6L5.6 18.4')+'</button></header><div class="roomOptions" hidden><label>小屋配色 <select data-room-palette>'+roomPaletteOptions.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')+'</select></label><label>界面色调 <select data-room-tone><option value="auto">随壁纸</option><option value="light">浅色</option><option value="dark">深色</option></select></label></div><div class="roomStage" aria-label="双人悬浮小屋">'+[0,1].map(i=>'<div class="roomPortrait" data-portrait="'+i+'" hidden></div><span class="roomName" data-name="'+i+'"></span><button type="button" class="roomTarget" data-side="'+i+'" aria-label="'+(i?'上下滑动切换面具':'上下滑动切换已绑定角色')+'"></button>').join('')+'</div><div class="roomViewTools"><button type="button" data-room-reset aria-label="恢复初始视角" title="恢复初始视角">↺</button><button type="button" data-room-zoom="-1" aria-label="缩小">−</button><button type="button" data-room-zoom="1" aria-label="放大">＋</button></div><div class="roomFoot"><p class="roomDays" aria-live="polite"></p><button type="button" class="roomEnter" data-room-enter>进入空间　↗</button><button type="button" class="roomManage" data-room-manage>管理绑定角色　›</button><p class="roomStatus" role="status"></p></div>';
- const q=s=>root.querySelector(s),stage=q('.roomStage'),status=q('.roomStatus');
- let mid=currentMask,cid=null,scene=null,busy=false,theme='neutral',tone='light',entries=[],messages=['',''],ready=[false,false];
- const state=()=>chooseEntry(cards(),masks(),mid,cid,read);
+ root.innerHTML='<div class="roomWallpaper"></div><div class="roomWash"></div><header class="roomHeader"><button type="button" class="roomIcon" data-room-close aria-label="返回桌面">'+svg('M15 5l-7 7 7 7')+'</button><div class="roomTitle"><small>OUR LITTLE WORLD</small><h1>情侣空间</h1></div><button type="button" class="roomIcon" data-room-options aria-label="房间美化" aria-expanded="false">'+svg('M12 3v18 M3 12h18 M5.6 5.6l12.8 12.8 M18.4 5.6L5.6 18.4')+'</button></header><div class="roomOptions" hidden><label>小屋配色 <select data-room-palette>'+roomPaletteOptions.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')+'</select></label><label>界面色调 <select data-room-tone><option value="auto">随壁纸</option><option value="light">浅色</option><option value="dark">深色</option></select></label></div><div class="roomStage" aria-label="双人悬浮小屋">'+[0,1].map(i=>'<div class="roomPortrait" data-portrait="'+i+'" hidden></div><span class="roomName" data-name="'+i+'"></span><button type="button" class="roomTarget" data-side="'+i+'" aria-label="'+(i?'上下滑动切换面具':'上下滑动切换已绑定角色')+'"></button>').join('')+'</div><div class="roomFoot"><p class="roomDays" aria-live="polite"></p><button type="button" class="roomEnter" data-room-enter>进入空间　↗</button><button type="button" class="roomManage" data-room-manage>管理绑定角色　›</button><p class="roomStatus" role="status"></p></div>';
+ const q=s=>root.querySelector(s)||settingsHost?.querySelector(s),stage=q('.roomStage'),status=q('.roomStatus');
+ if(fixedRole){root.dataset.roomEmbedded='true';const options=q('.roomOptions');if(settingsHost){settingsHost.append(options);options.hidden=false}q('.roomHeader').remove();q('.roomDays').remove();q('[data-room-enter]').remove();q('[data-room-manage]').remove();}
+ let mid=currentMask,cid=fixedRole?.id??null,scene=null,busy=false,theme='neutral',tone='light',entries=[],messages=['',''],ready=[false,false];
+ const state=()=>chooseEntry(fixedRole?[fixedRole]:cards(),masks(),mid,cid,read);
  try{const saved=localStorage.getItem('be.couple.room.palette');if(isDailyPalette(saved))theme=saved}catch{}
  if(isDailyPalette(initialPalette))theme=initialPalette;
  q('[data-room-palette]').value=theme;
  try{const t=localStorage.getItem('be.couple.room.tone');if(['light','dark','auto'].includes(t))tone=t}catch{}
  q('[data-room-tone]').value=tone;
+ if(fixedRole){for(const target of root.querySelectorAll('[data-side]')){target.tabIndex=-1;target.setAttribute('aria-hidden','true')}}
  q('[data-room-palette]').onchange=e=>{const next=e.target.value;if(!isDailyPalette(next))return;theme=next;scene?.setTheme(theme);try{if(initialPalette===undefined)localStorage.setItem('be.couple.room.palette',theme)}catch{}};
  function palette(c,m){
   const value=c&&m?appearance(c,m)||{}:{},image=value.image||'',solid=toneOf(image),dark=tone==='dark'||tone==='auto'&&solid==='black';
-  root.dataset.roomTone=dark?'dark':'light';const wallpaper=q('.roomWallpaper');
+  root.dataset.roomTone=dark?'dark':'light';if(fixedRole){const page=root.closest('.beCouplePage');if(page)page.dataset.coupleDashboardTone=dark?'dark':'light';}const wallpaper=q('.roomWallpaper');
   wallpaper.style.backgroundImage=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(image)&&!solid?'url("'+image+'")':'none';
   wallpaper.style.opacity=String(Math.max(0,Math.min(100,Number(value.alpha??100)))/100);
   wallpaper.style.filter='blur('+Math.max(0,Math.min(30,Number(value.blur)||0))+'px)';
@@ -40,10 +42,10 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
    q('[data-side="'+i+'"]').setAttribute('aria-disabled',String(i?masks().length<2:roles.length<2));
    if(scene)scene.setAvatar(i,item?{id:item.id,look:look(item,i?'mask':'card')}:null);
   }
-  q('.roomDays').textContent=role?'在一起的第 '+days(read(role,mask).startDate)+' 天':'还没有绑定的情侣空间';
-  status.textContent=messages.filter(Boolean).join(' · ');q('[data-room-enter]').disabled=!role||busy;q('[data-room-manage]').disabled=!mask||busy;
+  if(!fixedRole)q('.roomDays').textContent=role?'在一起的第 '+days(read(role,mask).startDate)+' 天':'还没有绑定的情侣空间';
+  status.textContent=messages.filter(Boolean).join(' · ');if(!fixedRole){q('[data-room-enter]').disabled=!role||busy;q('[data-room-manage]').disabled=!mask||busy;}
  }
- function change(i,d){if(busy)return;const {mask,role,roles}=state();if(i){const next=cycle(masks(),mask?.id,d);mid=next?.id; }else{const next=cycle(roles,role?.id,d);cid=next?.id}update()}
+ function change(i,d){if(busy||fixedRole)return;const {mask,role,roles}=state();if(i){const next=cycle(masks(),mask?.id,d);mid=next?.id; }else{const next=cycle(roles,role?.id,d);cid=next?.id}update()}
  // One gesture router: vertical avatar swipes switch identities; horizontal
  // drags (including over an avatar) orbit; two pointers always pinch.
  const pointers=new Map();let gesture=null;
@@ -53,7 +55,7 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
   const target=e.target.closest('[data-side]');
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   stage.setPointerCapture(e.pointerId);
-  if(pointers.size===1)gesture={kind:'pending',side:target?Number(target.dataset.side):null,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY};
+  if(pointers.size===1)gesture={kind:'pending',side:target&&!fixedRole?Number(target.dataset.side):null,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY};
   else gesture={kind:'pinch',distance:distance()};
   scene?.setInteracting(true);
  });
@@ -85,14 +87,12 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
   const i=Number(button.dataset.side);
   button.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();change(i,e.key==='ArrowUp'?1:-1)}});
  }
- q('[data-room-reset]').onclick=()=>scene?.resetView();
- for(const button of root.querySelectorAll('[data-room-zoom]'))button.onclick=()=>scene?.zoomBy(Number(button.dataset.roomZoom)>0?1.18:1/1.18);
- q('[data-room-close]').onclick=close;
- q('[data-room-options]').onclick=()=>{const options=q('.roomOptions');options.hidden=!options.hidden;q('[data-room-options]').setAttribute('aria-expanded',String(!options.hidden))};
+ if(!fixedRole){q('[data-room-close]').onclick=close;
+ q('[data-room-options]').onclick=()=>{const options=q('.roomOptions');options.hidden=!options.hidden;q('[data-room-options]').setAttribute('aria-expanded',String(!options.hidden))};}
  q('[data-room-tone]').onchange=e=>{tone=e.target.value;try{if(initialPalette===undefined)localStorage.setItem('be.couple.room.tone',tone)}catch{}const {role,mask}=state();palette(role,mask)};
  async function act(fn){if(busy)return;busy=true;update();try{await fn(state())}catch(e){messages[0]=String(e.message??e)}finally{busy=false;if(root.isConnected)update()}}
- q('[data-room-enter]').onclick=()=>act(({role,mask})=>role&&enter(role,mask));
- q('[data-room-manage]').onclick=()=>act(({mask})=>mask&&manage(mask));
+ if(!fixedRole){q('[data-room-enter]').onclick=()=>act(({role,mask})=>role&&enter(role,mask));
+ q('[data-room-manage]').onclick=()=>act(({mask})=>mask&&manage(mask));}
  position(0,32,42);position(1,68,42);update();
  import('./phone-couple-room-render.mjs?v=15').then(module=>{
   if(!root.isConnected)return;

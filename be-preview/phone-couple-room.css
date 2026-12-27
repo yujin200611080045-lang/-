@@ -27,6 +27,13 @@
 #shell .beCoupleRoomEntry .roomOptions select{background:transparent;max-width:150px}
 @media(max-height:650px){#shell .beCoupleRoomEntry .roomStage{margin-top:8px;max-height:45vh}#shell .beCoupleRoomEntry .roomFoot{padding-top:8px;gap:8px}}
 
-#shell .beCoupleRoomEntry .roomViewTools{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:0}
-#shell .beCoupleRoomEntry .roomViewTools button{width:34px;height:34px;display:grid;place-items:center;padding:0;border-radius:50%;background:transparent;color:var(--room-muted);font-size:19px}
 #shell .beCoupleRoomEntry .roomStage:active{cursor:grabbing}
+
+#shell .beCoupleRoomEntry[data-room-embedded]{min-height:0;padding:0;margin:0;background:transparent;overflow:hidden;isolation:isolate}
+#shell .beCoupleRoomEntry[data-room-embedded] :is(.roomWallpaper,.roomWash){display:none}
+#shell .beCoupleRoomEntry[data-room-embedded] .roomStage{width:100%;margin:0;aspect-ratio:1/1.04;max-height:52vh}
+#shell .beCoupleRoomEntry[data-room-embedded] .roomFoot{margin:0;padding:0;gap:0}
+#shell .beCoupleRoomEntry[data-room-embedded] .roomStatus:empty{display:none}
+#shell .beCoupleRoomEntry[data-room-embedded] .roomTarget{pointer-events:none}
+#shell .beCouplePage .beCoupleDrawer .roomOptions{display:grid;gap:14px;padding:8px 0 18px}
+#shell .beCouplePage .beCoupleDrawer .roomOptions label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
