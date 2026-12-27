@@ -910,7 +910,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.778',
+      '导航栏位置检测 · V0.10.1.779',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5833,7 +5833,7 @@ function beCoupleChooser(){
   if(m.id!==mask().id)throw Error('面具未切换，已保留原身份');
   if(view!=='couplespace'||!root.isConnected)throw Error('已离开情侣空间');
  };
- import('./phone-couple-room-entry.mjs?v=13').then(({mountRoomEntry})=>{
+ import('./phone-couple-room-entry.mjs?v=14').then(({mountRoomEntry})=>{
   if(view!=='couplespace'||!root.isConnected)return;
   mountRoomEntry(root,{
    cards:()=>db.cards,masks:()=>db.masks,currentMask:mask().id,
