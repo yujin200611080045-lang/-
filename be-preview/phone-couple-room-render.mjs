@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {roomSlots,roomThemes} from './phone-couple-room-state.mjs?v=2';
+import {roomSlots,roomThemes} from './phone-couple-room-state.mjs?v=3';
 import {restoreMochi} from './homestead/mochi-device.mjs?v=8';
 import {loadLocalMochi} from './homestead/local-vrm.mjs?v=51';
 import {createSharedAvatar} from './homestead/shared-avatar.mjs?v=12';
@@ -12,8 +12,8 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
  renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));renderer.setClearColor(0,0);
  renderer.outputColorSpace=T.SRGBColorSpace;renderer.domElement.setAttribute('aria-hidden','true');host.prepend(renderer.domElement);
- scene.add(new T.HemisphereLight(0xfffaf4,0xd8b4ac,1.12));
- const sun=new T.DirectionalLight(0xfff7e9,1.35);sun.position.set(-3,6,4);scene.add(sun);
+ scene.add(new T.HemisphereLight(0xffffff,0xe1e4f0,1.0));
+ const sun=new T.DirectionalLight(0xffffff,1.15);sun.position.set(-3,6,4);scene.add(sun);
  const room=new T.Group(),decor=new T.Group();scene.add(room,decor);
  const ramp=new T.DataTexture(new Uint8Array([112,151,181,205,223,236,248,255]),8,1,T.RedFormat);
  ramp.minFilter=ramp.magFilter=T.LinearFilter;ramp.needsUpdate=true;
@@ -24,10 +24,27 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   const gs=new Set(),ms=new Set();group.traverse(n=>{if(n.geometry)gs.add(n.geometry);if(n.material)for(const m of [].concat(n.material))ms.add(m)});
   group.clear();gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());
  }
- function material(color){return new T.MeshToonMaterial({color,gradientMap:ramp,toneMapped:false})}
+ function material(color){
+  const m=new T.MeshToonMaterial({color,gradientMap:ramp,toneMapped:false});
+  // Direct artist-controlled diffuse response: preserve chosen sRGB swatches
+  // instead of multiplying warm ambient and key lights into the room palette.
+  m.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    vec3 roomKey = normalize(mat3(viewMatrix) * vec3(-0.42,0.84,0.53));
+    float roomN = dot(normal, roomKey);
+    float roomBand = smoothstep(-0.12,0.44,roomN);
+    float roomFill = smoothstep(-0.75,0.95,roomN);
+    float roomLight = 0.76 + 0.13*roomBand + 0.11*roomFill;
+    outgoingLight = diffuseColor.rgb * roomLight * mix(vec3(0.965,0.978,1.0),vec3(1.0),roomBand);
+    #include <opaque_fragment>
+   `);
+  };
+  m.customProgramCacheKey=()=> 'couple-porcelain-cel-v1';
+  return m;
+ }
  function shape(group,geometry,color,x,y,z,edge=true){
   const mesh=new T.Mesh(geometry,material(color));mesh.position.set(x,y,z);group.add(mesh);
-  if(edge){const ink=new T.LineSegments(new T.EdgesGeometry(geometry,26),new T.LineBasicMaterial({color:theme.ink,transparent:true,opacity:.52}));mesh.add(ink)}
+  if(edge){const ink=new T.LineSegments(new T.EdgesGeometry(geometry,26),new T.LineBasicMaterial({color:theme.ink,transparent:true,opacity:.29}));mesh.add(ink)}
   return mesh;
  }
  function box(group,w,h,d,color,x,y,z,edge=true){return shape(group,new T.BoxGeometry(w,h,d),color,x,y,z,edge)}
@@ -40,7 +57,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  }
  function contact(group,x,y,z,rx,rz){
   for(let i=0;i<5;i++){
-   const g=new T.CircleGeometry(1,32),m=new T.MeshBasicMaterial({color:0x77716e,transparent:true,opacity:.035,depthWrite:false});
+   const g=new T.CircleGeometry(1,32),m=new T.MeshBasicMaterial({color:0x9293a9,transparent:true,opacity:.035,depthWrite:false});
    const o=new T.Mesh(g,m);o.rotation.x=-Math.PI/2;o.scale.set(rx*(1-i*.12),rz*(1-i*.12),1);o.position.set(x,y+i*.0004,z);group.add(o);
   }
  }
@@ -55,8 +72,8 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   clear(room);clear(decor);
   roundedBox(room,3.18,.19,3.18,theme.trim,0,-.095,0,.045);
   roundedBox(room,3.08,.055,3.08,theme.floor,0,.012,0,.012);
-  for(let i=-1.4;i<1.5;i+=.28)box(room,.009,.003,3.04,theme.trim,i,.041,0,false);
-  for(let i=0;i<10;i++)for(let j=0;j<3;j++)box(room,.27,.003,.008,theme.trim,-1.26+i*.28,.043,-1.17+j*.99+(i%2)*.42,false);
+  for(let i=-1.4;i<1.5;i+=.28)box(room,.006,.003,3.04,theme.trim,i,.041,0,false);
+  for(let i=0;i<10;i++)for(let j=0;j<3;j++)box(room,.27,.003,.005,theme.trim,-1.26+i*.28,.043,-1.17+j*.99+(i%2)*.42,false);
   box(room,.10,1.94,3.18,theme.wall,-1.54,.97,0);
   box(room,3.18,1.94,.10,theme.wall,0,.97,-1.54);
   box(room,.17,.065,3.22,theme.trim,-1.54,1.94,0);
@@ -79,9 +96,9 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   box(room,3.02,.055,.045,theme.trim,0,.66,-1.46,false);
   // Window artwork stays entirely behind the curtain folds.
   box(room,.028,1.09,1.32,theme.trim,-1.475,1.25,.13);
-  box(room,.032,.96,1.19,'#dce3e6',-1.451,1.25,.13,false);
+  box(room,.032,.96,1.19,'#e1e9f4',-1.451,1.25,.13,false);
   box(room,.037,.91,.55,'#f5f6f6',-1.428,1.25,.43,false);
-  box(room,.037,.91,.55,'#e9eff0',-1.428,1.25,-.16,false);
+  box(room,.037,.91,.55,'#e7edf7',-1.428,1.25,-.16,false);
   box(room,.043,.96,.027,theme.trim,-1.397,1.25,.13,false);
   box(room,.043,.029,1.19,theme.trim,-1.397,1.25,.13,false);
   roundedBox(room,.18,.055,1.42,theme.floor,-1.39,.69,.13,.012);
@@ -154,7 +171,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   cylinder(room,.107,.015,theme.accent,-1.14,.257,-1.12);
   for(let i=0;i<5;i++){
    const a=i*2.4,x=-1.14+Math.cos(a)*.11,z=-1.12+Math.sin(a)*.11;
-   const leaf=sphere(room,.10,i%2?'#b0b9a9':'#a1ad9d',x,.34+(i%3)*.075,z);leaf.scale.set(.48,1.12,.23);leaf.rotation.set(.45, a,.45);
+   const leaf=sphere(room,.10,i%2?'#bcd5cb':'#a9c8bd',x,.34+(i%3)*.075,z);leaf.scale.set(.48,1.12,.23);leaf.rotation.set(.45, a,.45);
   }
   roundedBox(room,2.25,.035,1.46,theme.rug,.10,.057,.42,.008);
   // Fine inset rug stitching avoids texture uploads.
