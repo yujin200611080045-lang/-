@@ -74,3 +74,13 @@ test('soft curved solids and localized AO are independent of weak cast shadows',
  }
  const t=contactTexture();assert.equal(t.image.width,64);assert.equal(t.image.data[3],0);assert.ok(t.image.data[(32*64+32)*4+3]>250);t.dispose();
 });
+
+test('front couple row and five daily palettes share the same geometry',async()=>{
+ const {roomPaletteOptions,isDailyPalette,roomThemes,avatarStage,centerHeart}=await import('./phone-couple-room-state.mjs');
+ assert.equal(roomPaletteOptions.length,5);assert.ok(centerHeart[0]>.3&&centerHeart[2]>.3);
+ assert.equal(avatarStage[0][0]+avatarStage[0][2],avatarStage[1][0]+avatarStage[1][2]);
+ assert.ok(centerHeart[1]<.46);
+ for(const p of roomPaletteOptions){assert.ok(isDailyPalette(p.id));const t=roomThemes[p.id];for(const key of ['wall','wallOther','floor','trim','ink','curtain','cabinet','rug','heart','blue','mint','window','windowLight','plant','contact'])assert.match(t[key],/^#[0-9a-f]{6}$/i)}
+ assert.equal(roomThemes.frost.heart,'#6B86AA');assert.equal(roomThemes.moss.heart,'#7D956D');assert.equal(roomThemes.midnight.trim,'#020202');assert.equal(roomThemes.cafe.heart,'#B9210C');
+ assert.equal(isDailyPalette('spring'),false);
+});

@@ -1,16 +1,20 @@
-import {chooseEntry,cycle,roomThemes} from './phone-couple-room-state.mjs?v=5';
+import {chooseEntry,cycle,roomPaletteOptions,isDailyPalette} from './phone-couple-room-state.mjs?v=6';
 const svg=(path)=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
 function style(){
  if(document.getElementById('beCoupleRoomCSS'))return;
  const link=document.createElement('link');link.id='beCoupleRoomCSS';link.rel='stylesheet';
  link.href=new URL('./phone-couple-room.css?v=2',import.meta.url);document.head.append(link);
 }
-export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,appearance,days,enter,manage,close,toneOf}){
+export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,appearance,days,enter,manage,close,toneOf,initialPalette}){
  style();
- root.innerHTML='<div class="roomWallpaper"></div><div class="roomWash"></div><header class="roomHeader"><button type="button" class="roomIcon" data-room-close aria-label="返回桌面">'+svg('M15 5l-7 7 7 7')+'</button><div class="roomTitle"><small>OUR LITTLE WORLD</small><h1>情侣空间</h1></div><button type="button" class="roomIcon" data-room-options aria-label="房间美化" aria-expanded="false">'+svg('M12 3v18 M3 12h18 M5.6 5.6l12.8 12.8 M18.4 5.6L5.6 18.4')+'</button></header><div class="roomOptions" hidden><label>界面色调 <select data-room-tone><option value="auto">随壁纸</option><option value="light">浅色</option><option value="dark">深色</option></select></label></div><div class="roomStage" aria-label="双人悬浮小屋">'+[0,1].map(i=>'<div class="roomPortrait" data-portrait="'+i+'" hidden></div><span class="roomName" data-name="'+i+'"></span><button type="button" class="roomTarget" data-side="'+i+'" aria-label="'+(i?'上下滑动切换面具':'上下滑动切换已绑定角色')+'"></button>').join('')+'</div><p class="roomHint">上下滑动小人，切换角色与面具</p><div class="roomFoot"><p class="roomDays" aria-live="polite"></p><button type="button" class="roomEnter" data-room-enter>进入空间　↗</button><button type="button" class="roomManage" data-room-manage>管理绑定角色　›</button><p class="roomStatus" role="status"></p></div>';
+ root.innerHTML='<div class="roomWallpaper"></div><div class="roomWash"></div><header class="roomHeader"><button type="button" class="roomIcon" data-room-close aria-label="返回桌面">'+svg('M15 5l-7 7 7 7')+'</button><div class="roomTitle"><small>OUR LITTLE WORLD</small><h1>情侣空间</h1></div><button type="button" class="roomIcon" data-room-options aria-label="房间美化" aria-expanded="false">'+svg('M12 3v18 M3 12h18 M5.6 5.6l12.8 12.8 M18.4 5.6L5.6 18.4')+'</button></header><div class="roomOptions" hidden><label>小屋配色 <select data-room-palette>'+roomPaletteOptions.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')+'</select></label><label>界面色调 <select data-room-tone><option value="auto">随壁纸</option><option value="light">浅色</option><option value="dark">深色</option></select></label></div><div class="roomStage" aria-label="双人悬浮小屋">'+[0,1].map(i=>'<div class="roomPortrait" data-portrait="'+i+'" hidden></div><span class="roomName" data-name="'+i+'"></span><button type="button" class="roomTarget" data-side="'+i+'" aria-label="'+(i?'上下滑动切换面具':'上下滑动切换已绑定角色')+'"></button>').join('')+'</div><p class="roomHint">上下滑动小人，切换角色与面具</p><div class="roomFoot"><p class="roomDays" aria-live="polite"></p><button type="button" class="roomEnter" data-room-enter>进入空间　↗</button><button type="button" class="roomManage" data-room-manage>管理绑定角色　›</button><p class="roomStatus" role="status"></p></div>';
  const q=s=>root.querySelector(s),stage=q('.roomStage'),status=q('.roomStatus');
  let mid=currentMask,cid=null,scene=null,busy=false,theme='neutral',tone='auto',entries=[],messages=['',''],ready=[false,false];
  const state=()=>chooseEntry(cards(),masks(),mid,cid,read);
+ try{const saved=localStorage.getItem('be.couple.room.palette');if(isDailyPalette(saved))theme=saved}catch{}
+ if(isDailyPalette(initialPalette))theme=initialPalette;
+ q('[data-room-palette]').value=theme;
+ q('[data-room-palette]').onchange=e=>{const next=e.target.value;if(!isDailyPalette(next))return;theme=next;scene?.setTheme(theme);try{if(initialPalette===undefined)localStorage.setItem('be.couple.room.palette',theme)}catch{}};
  function palette(c,m){
   const value=c&&m?appearance(c,m)||{}:{},image=value.image||'',solid=toneOf(image),dark=tone==='dark'||tone==='auto'&&solid==='black';
   root.dataset.roomTone=dark?'dark':'light';const wallpaper=q('.roomWallpaper');
@@ -52,7 +56,7 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
  q('[data-room-enter]').onclick=()=>act(({role,mask})=>role&&enter(role,mask));
  q('[data-room-manage]').onclick=()=>act(({mask})=>mask&&manage(mask));
  position(0,32,42);position(1,68,42);update();
- import('./phone-couple-room-render.mjs?v=11').then(module=>{
+ import('./phone-couple-room-render.mjs?v=12').then(module=>{
   if(!root.isConnected)return;
   scene=module.mountCoupleRoom(stage,{onAvatar:avatarState,onError:msg=>{status.textContent=msg;for(let i=0;i<2;i++)avatarState(i,false,msg)},onPosition:position});scene.setTheme(theme);update();
  }).catch(e=>{if(root.isConnected)status.textContent='3D 暂不可用，仍可选择角色和面具'});

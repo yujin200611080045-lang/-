@@ -1,6 +1,6 @@
 import * as T from './park-vendor/three.module.js';
 import {roundedSolid,paddedSolid,contactTexture,makeRoomMaterial} from './phone-couple-room-surface.mjs?v=1';
-import {roomSlots,roomThemes,avatarStage,centerHeart} from './phone-couple-room-state.mjs?v=5';
+import {roomSlots,roomThemes,avatarStage,centerHeart} from './phone-couple-room-state.mjs?v=6';
 import {restoreMochi} from './homestead/mochi-device.mjs?v=8';
 import {loadLocalMochi} from './homestead/local-vrm.mjs?v=51';
 import {createSharedAvatar} from './homestead/shared-avatar.mjs?v=12';
@@ -26,7 +26,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  const room=new T.Group(),decor=new T.Group();scene.add(room,decor);
  const ramp=new T.DataTexture(new Uint8Array([85,112,148,182,211,231,247,255]),8,1,T.RedFormat);
  ramp.minFilter=ramp.magFilter=T.LinearFilter;ramp.needsUpdate=true;
- let theme=roomThemes.neutral,closed=false,frame=0,last=0,dirty=true,visible=true;
+ let theme=roomThemes.neutral,themeKey='neutral',closed=false,frame=0,last=0,dirty=true,visible=true;
  const slots=avatarStage.map(p=>({id:null,local:null,shared:null,token:0,position:new T.Vector3(...p)}));
  let base=null,baseTask=null,queue=Promise.resolve();
  function clear(group){
@@ -60,7 +60,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   return softInk(shape(group,paddedSolid(w,h,d,power),color,x,y,z,false),color,.005);
  }
  function contact(group,x,y,z,rx,rz,opacity=.17){
-  const m=new T.MeshBasicMaterial({color:0x988ba8,map:softContact,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,toneMapped:false});
+  const m=new T.MeshBasicMaterial({color:theme.contact??'#988BA8',map:softContact,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,toneMapped:false});
   const o=new T.Mesh(new T.PlaneGeometry(rx*2,rz*2),m);
   o.rotation.x=-Math.PI/2;o.position.set(x,y,z);o.renderOrder=2;group.add(o);
  }
@@ -115,9 +115,9 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   box(room,3.02,.055,.045,theme.trim,0,.66,-1.46,false);
   // Window artwork stays entirely behind the curtain folds.
   box(room,.028,1.09,1.32,theme.trim,-1.475,1.25,.13);
-  box(room,.032,.96,1.19,'#d0e1f1',-1.451,1.25,.13,false);
-  box(room,.037,.91,.55,'#f5f6f6',-1.428,1.25,.43,false);
-  box(room,.037,.91,.55,'#e1ebf6',-1.428,1.25,-.16,false);
+  box(room,.032,.96,1.19,(theme.window??'#D0E1F1'),-1.451,1.25,.13,false);
+  box(room,.037,.91,.55,(theme.windowLight??'#F5F6F6'),-1.428,1.25,.43,false);
+  box(room,.037,.91,.55,(theme.windowLight??'#E1EBF6'),-1.428,1.25,-.16,false);
   box(room,.043,.96,.027,theme.trim,-1.397,1.25,.13,false);
   box(room,.043,.029,1.19,theme.trim,-1.397,1.25,.13,false);
   roundedBox(room,.18,.055,1.42,theme.floor,-1.39,.69,.13,.012);
@@ -207,7 +207,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   cylinder(room,.107,.015,theme.accent,-1.14,.257,-1.12);
   for(let i=0;i<5;i++){
    const a=i*2.4,x=-1.14+Math.cos(a)*.11,z=-1.12+Math.sin(a)*.11;
-   const leaf=sphere(room,.10,i%2?theme.mint:'#b4d2c6',x,.34+(i%3)*.075,z);leaf.scale.set(.48,1.12,.23);leaf.rotation.set(.45, a,.45);
+   const leaf=sphere(room,.10,i%2?theme.mint:(theme.plant??'#B4D2C6'),x,.34+(i%3)*.075,z);leaf.scale.set(.48,1.12,.23);leaf.rotation.set(.45, a,.45);
   }
   // Fabric rug with genuinely rounded corners in plan, not a rectangular slab.
   const rugPath=new T.Shape(),rw=2.42,rh=1.72,rr=.22;
@@ -215,10 +215,10 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   rugPath.lineTo(rw/2,rh/2-rr);rugPath.quadraticCurveTo(rw/2,rh/2,rw/2-rr,rh/2);
   rugPath.lineTo(-rw/2+rr,rh/2);rugPath.quadraticCurveTo(-rw/2,rh/2,-rw/2,rh/2-rr);
   rugPath.lineTo(-rw/2,-rh/2+rr);rugPath.quadraticCurveTo(-rw/2,-rh/2,-rw/2+rr,-rh/2);
-  const rug=shape(room,new T.ExtrudeGeometry(rugPath,{depth:.018,bevelEnabled:true,bevelSize:.012,bevelThickness:.008,bevelSegments:3,curveSegments:8}),theme.rug,0,.050,0,false);rug.rotation.x=-Math.PI/2;
+  const rug=shape(room,new T.ExtrudeGeometry(rugPath,{depth:.018,bevelEnabled:true,bevelSize:.012,bevelThickness:.008,bevelSegments:3,curveSegments:8}),theme.rug,.22,.050,.22,false);rug.rotation.x=-Math.PI/2;
   // Fine inset rug stitching avoids texture uploads.
-  for(const z of [-.75,.75])for(let i=0;i<17;i++)box(room,.065,.002,.007,theme.cabinet,-.96+i*.12,.081,z,false);
-  for(const x of [-1.10,1.10])for(let i=0;i<11;i++)box(room,.007,.002,.065,theme.cabinet,x,.081,-.60+i*.12,false);
+  for(const z of [-.75,.75])for(let i=0;i<17;i++)box(room,.065,.002,.007,theme.cabinet,-.74+i*.12,.081,z+.22,false);
+  for(const x of [-1.10,1.10])for(let i=0;i<11;i++)box(room,.007,.002,.065,theme.cabinet,x+.22,.081,-.38+i*.12,false);
   contact(room,.61,.048,-1.10,.70,.29);
   contact(room,-1.14,.048,-1.12,.20,.19);
   contact(room,0,-.20,0,1.55,1.55);
@@ -243,7 +243,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   }
   renderer.shadowMap.needsUpdate=true;dirty=true;
  }
- function setTheme(key){const next=roomThemes[key]??roomThemes.neutral;if(theme!==next){theme=next;buildRoom()}}
+ function setTheme(key){const safe=Object.hasOwn(roomThemes,key)?key:'neutral',next=roomThemes[safe];if(theme!==next){themeKey=safe;theme=next;buildRoom()}}
  function resize(){if(closed)return;const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
   renderer.setSize(w,h,false);const a=w/h,half=Math.max(2.02,2.38/a);camera.left=-half*a;camera.right=half*a;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();dirty=true;positions()}
  function positions(){for(const [i,s] of slots.entries()){
@@ -278,7 +278,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  function loop(t){if(closed)return;frame=requestAnimationFrame(loop);if(document.hidden||!visible||t-last<50)return;
   const dt=Math.min(.1,(t-last)/1000||.05);last=t;
   let animated=false;for(const s of slots)if(s.local?.group.visible){s.local.tick(dt,false);animated=true}
-  if(dirty||animated){renderer.render(scene,camera);host.dataset.roomTriangles=String(renderer.info.render.triangles);host.dataset.roomCalls=String(renderer.info.render.calls);dirty=false}
+  if(dirty||animated){renderer.render(scene,camera);host.dataset.renderedPalette=themeKey;host.dataset.roomTriangles=String(renderer.info.render.triangles);host.dataset.roomCalls=String(renderer.info.render.calls);dirty=false}
  }
  function dispose(){if(closed)return;closed=true;cancelAnimationFrame(frame);resizeObserver.disconnect();observer.disconnect();intersection.disconnect();for(const s of slots){s.token++;releaseSlot(s)}clear(room);clear(decor);ramp.dispose();softContact.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();base=baseTask=null}
  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(host);

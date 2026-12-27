@@ -190,11 +190,11 @@ jobs:
           const ev=async expression=>(await call('Runtime.evaluate',{expression,returnByValue:true})).result.value;
           await call('Runtime.enable');
           await call('Emulation.setDeviceMetricsOverride',{width:430,height:932,deviceScaleFactor:1,mobile:true});
-          for(const theme of ['neutral']){
+          for(const theme of ['neutral','frost','moss','midnight','cafe']){
             await call('Page.navigate',{url:'http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html?roomOnly=1&theme='+theme});
             let ready=false;
             for(let i=0;i<180;i++){
-              ready=await ev("document.querySelector('canvas') && document.querySelector('.roomStatus')?.textContent.includes('本机尚未导入新版家园素体') && document.fonts.status==='loaded'");
+              ready=await ev("document.querySelector('canvas') && document.querySelector('.roomStage')?.dataset.renderedPalette==='" + theme + "' && document.querySelector('.roomStatus')?.textContent.includes('本机尚未导入新版家园素体') && document.fonts.status==='loaded'");
               if(ready)break;await sleep(250);
             }
             console.log(theme,'ready',ready,await ev("document.querySelector('.roomStatus')?.textContent||''"));
@@ -207,7 +207,7 @@ jobs:
             assert.ok(metrics.triangles>1000&&metrics.triangles<160000,'invalid geometry budget');
             assert.ok(metrics.calls>0&&metrics.calls<450,'draw call budget');
             assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
-            writeFileSync('/tmp/couple-room-render/metrics.json',JSON.stringify({metrics,errors},null,2));
+            writeFileSync('/tmp/couple-room-render/'+theme+'-metrics.json',JSON.stringify({metrics,errors},null,2));
           }
           ws.close();
           JS
