@@ -15,7 +15,7 @@ export function normalizeAlbumItem(x){
  return o;
 }
 export function normalizeAlbumLayout(raw){const pages={};for(const [key,value] of Object.entries(raw?.pages||{})){if(!/^(?:front|back|p(?:0|[1-9][0-9]{0,5}))$/.test(key)||!value||!Array.isArray(value.items))continue;pages[key]={items:value.items.slice(0,100).map(normalizeAlbumItem).filter(Boolean),known:Array.isArray(value.known)?value.known.filter(x=>typeof x==='string').slice(0,500):[]}}return {pages}}
-export function pageCount(layout,posts){const keys=Object.keys(layout?.pages||{}).filter(k=>/^p\d+$/.test(k)).map(k=>Number(k.slice(1)));return Math.max(1,Math.ceil(posts.length/4),Math.ceil((Math.max(-1,...keys)+1)/2))}
+export function pageCount(layout,posts){const keys=Object.keys(layout?.pages||{}).filter(k=>/^p\d+$/.test(k)).map(k=>Number(k.slice(1)));return Math.max(8,Math.ceil(posts.length/4),Math.ceil((Math.max(-1,...keys)+1)/2))}
 export function pageItems(layout,posts,key){const saved=layout?.pages?.[key];if(key==='front'||key==='back'){if(saved)return {items:saved.items.map(x=>({...x})),known:[]};return {items:key==='front'?[{id:'cover-title',kind:'text',text:'OUR DAYS',x:210,y:250,scale:1.4,angle:0,color:'#946577'},{id:'cover-heart',kind:'sticker',shape:'heart',x:210,y:365,scale:1.6,angle:0,color:'#946577'}]:[],known:[]}}
  const i=Number(key.slice(1)),rows=posts.slice(i*2,i*2+2),known=new Set(saved?.known||[]),items=(saved?.items||[]).filter(x=>x.kind!=='post'||posts.some(p=>p.id===x.postId)).map(x=>({...x}));
  const reserved=new Set(Object.entries(layout?.pages||{}).filter(([k])=>k!==key).flatMap(([,v])=>[...(v.known||[]),...(v.items||[]).filter(x=>x.kind==='post').map(x=>x.postId)]));

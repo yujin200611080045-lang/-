@@ -152,3 +152,8 @@
 #shell .beScrapbookCanvas{display:block;width:min(100%,29vh,280px);height:auto;aspect-ratio:420/680;margin:9px auto;background:#fffaf6;border:1px solid #e0d8d9;touch-action:none}
 #shell .beAlbumHint,#shell .beScrapbookStatus{display:block;text-align:center;font-size:10px;color:inherit;opacity:.68}
 #shell .beCoupleRoomEntry[data-furniture-route="daily"] .roomStage{top:210px}
+
+#shell .beCoupleRoomEntry[data-furniture-route="daily"] .roomStage{top:85px;bottom:120px}
+#shell .beCoupleRoomEntry[data-furniture-route="daily"] .beFurnitureTools{top:auto;bottom:76px;left:24px;right:24px}
+#shell .beAlbumQuietTools{display:flex;align-items:center;justify-content:center;gap:12px}
+#shell .beAlbumQuietTools button{font-size:22px;min-width:32px;min-height:38px;padding:0 5px}

@@ -36,7 +36,7 @@ test('album has physical pages and hinge; dining never hides its original shell'
 
 test('scrapbook migrates old posts by reference and supports several objects per page',()=>{
  const rows=Array.from({length:5},(_,i)=>({id:'p'+i,actor:i%2?'assistant':'user',caption:'记忆'+i}));
- const empty=normalizeAlbumLayout({});assert.equal(pageCount(empty,rows),2);
+ const empty=normalizeAlbumLayout({});assert.equal(pageCount(empty,rows),8);
  const first=pageItems(empty,rows,'p0');assert.equal(first.items.length,2);assert.deepEqual(first.known,['p0','p1']);
  const sticker={id:'sticker',kind:'sticker',shape:'heart',x:100,y:100,angle:25,scale:1,color:'#b98c99'};
  const saved=normalizeAlbumLayout({pages:{p0:{items:[...first.items,sticker],known:first.known},front:{items:[sticker]}}});
@@ -44,7 +44,7 @@ test('scrapbook migrates old posts by reference and supports several objects per
  const moved=normalizeAlbumLayout({pages:{p0:{items:[first.items[0]],known:first.known}}});
  assert.deepEqual(pageItems(moved,rows.slice(1),'p0').items.map(x=>x.postId),['p2']);
  assert.ok(!pageItems(moved,rows.slice(1),'p1').items.some(x=>x.postId==='p1'));
- assert.equal(pageCount(normalizeAlbumLayout({pages:{p6:{items:[],known:[]}}}),rows),4);
+ assert.equal(pageCount(normalizeAlbumLayout({pages:{p6:{items:[],known:[]}}}),rows),8);
  assert.equal(normalizeAlbumLayout({pages:{p0:{items:[{id:'x',kind:'photo',src:'javascript:bad'}]}}}).pages.p0.items.length,0);
 });
 test('album has full-axis rotation, independent page-edge gestures and scoped persistence',()=>{

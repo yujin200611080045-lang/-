@@ -1,6 +1,7 @@
 import * as T from './park-vendor/three.module.js';
 export const albumDimensions=Object.freeze({half:1.10,height:1.66,face:.108});
 const H=1.66,W=1.04,G=.055,N=12;
+export const ALBUM_OPEN_ANGLE=24*Math.PI/180;
 const ringY=i=>-.735+i*1.47/(N-1);
 export function createAlbumModel(palette){
  const group=new T.Group(),body=new T.Group(),left=new T.Group(),right=new T.Group(),hinge=new T.Group();group.add(body);body.add(left,right,hinge);
@@ -15,7 +16,7 @@ export function createAlbumModel(palette){
  for(const [wing,side,key] of [[left,-1,'left'],[right,1,'right']]){
   sheet(wing,side,-.118,true,.044);
   for(let i=0;i<7;i++)sheet(wing,side,-.062+i*.022,false,.014);
-  const w=.91,h=1.51,g=new T.PlaneGeometry(w,h),p=mesh(wing,g,mat('#ffffff',{transparent:true,depthWrite:false,side:T.FrontSide}));p.position.set(side*.615,0,.087);fronts[key]=p;
+  const w=.91,h=1.51,g=new T.PlaneGeometry(w,h),p=mesh(wing,g,mat('#ffffff',{transparent:true,depthWrite:false,side:T.FrontSide}));p.position.set(side*.615,0,.103);fronts[key]=p;
   const c=mesh(wing,new T.PlaneGeometry(.95,1.55),mat('#ffffff',{transparent:true,depthWrite:false,side:T.FrontSide}));c.rotation.y=Math.PI;c.position.set(side*.615,0,-.132);fronts[side<0?'front':'back']=c;
  }
  const ringGeo=new T.TorusGeometry(.139,.012,8,32);geometries.push(ringGeo);const ringMat=shaded(ringGeo,palette.edge);for(let i=0;i<N;i++){const m=new T.Mesh(ringGeo,ringMat);m.rotation.x=Math.PI/2;m.position.set(0,ringY(i),.014);body.add(m)}
@@ -28,13 +29,17 @@ export function createAlbumModel(palette){
  function trim(keep){for(const [canvas,pair] of textures)if(!keep.includes(canvas)){for(const t of pair)t?.dispose();textures.delete(canvas)}}
  function setSpread(view){for(const k of ['left','right','front','back'])assign(fronts[k],view?.[k]);if(!hinge.visible)trim(Object.values(view||{}))}
  function beginTurn(direction,old,next){const forward=direction>0;assign(leafFront,forward?old.right:old.left,!forward);assign(leafBack,forward?next.left:next.right,forward);assign(fronts[forward?'right':'left'],forward?next.right:next.left);hinge.visible=true}
- function turn(direction,progress){hinge.visible=true;hinge.rotation.y=-Math.PI*progress*direction;hinge.position.z=.099;const side=direction>0?1:-1,bend=Math.sin(Math.PI*progress)*.13;
+ function turn(direction,progress){hinge.visible=true;hinge.rotation.y=direction*(-ALBUM_OPEN_ANGLE-(Math.PI-2*ALBUM_OPEN_ANGLE)*progress);hinge.position.z=.114;const side=direction>0?1:-1,bend=Math.sin(Math.PI*progress)*.13;
   for(let j=0;j<3;j++){const o=[leaf,leafFront,leafBack][j],a=o.geometry.attributes.position,uv=o.geometry.attributes.uv,original=originals[j];for(let i=0;i<a.count;i++){const x=original[i*3],u=(x-G)/W;a.setXYZ(i,x*side,original[i*3+1],bend*u*u+(j===1?.002:j===2?-.002:0));uv.setXY(i,u,uv.getY(i))}a.needsUpdate=true;uv.needsUpdate=true;o.geometry.computeVertexNormals()}
   // A backward turn reverses winding. Front/back materials follow the paper side.
   leafFront.material.side=side>0?T.FrontSide:T.BackSide;leafBack.material.side=side>0?T.BackSide:T.FrontSide;
  }
  function stop(){hinge.visible=false;hinge.rotation.y=0;assign(leafFront,null);assign(leafBack,null)}
- function setClosed(value){left.rotation.y=Math.PI*value;left.position.z=.22*value;body.position.x=-.56*value}
+ function setClosed(value){const open=1-value;left.rotation.y=ALBUM_OPEN_ANGLE*open+Math.PI*value;right.rotation.y=-ALBUM_OPEN_ANGLE*open;left.position.z=.22*value;body.position.x=-.56*value;}
+ function edgeWorld(side,x,y,z=.11){return (side<0?left:right).localToWorld(new T.Vector3(x,y,z))}
+ function coverHit(ray,closed){const wing=left;wing.updateWorldMatrix(true,false);const inverse=wing.matrixWorld.clone().invert(),local=ray.clone().applyMatrix4(inverse);const t=(-.133-local.origin.z)/local.direction.z;if(!Number.isFinite(t)||t<0)return false;const p=local.at(t,new T.Vector3());return p.x<-.04&&p.x>-1.18&&Math.abs(p.y)<.88&&local.direction.z>0}
+ function pageHit(ray){const hits=[];for(const [side,wing] of [[-1,left],[1,right]]){wing.updateWorldMatrix(true,false);const local=ray.clone().applyMatrix4(wing.matrixWorld.clone().invert()),t=(.105-local.origin.z)/local.direction.z;if(!Number.isFinite(t)||t<0||local.direction.z>=0)continue;const p=local.at(t,new T.Vector3());if(p.x*side>.055&&p.x*side<1.12&&Math.abs(p.y)<.83)hits.push({side,t,p})}return hits.sort((a,b)=>a.t-b.t)[0]||null}
  function dispose(){for(const g of geometries)g.dispose();for(const m of materials)m.dispose();trim([])}
- return {group,hinge,turn,beginTurn,stop,setSpread,setClosed,dispose};
+ setClosed(1);
+ return {group,hinge,turn,beginTurn,stop,setSpread,setClosed,edgeWorld,coverHit,pageHit,dispose};
 }

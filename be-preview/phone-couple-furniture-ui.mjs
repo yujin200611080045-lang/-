@@ -1,9 +1,9 @@
-import {PAGE_W,PAGE_H,STICKERS,normalizeAlbumLayout,normalizeAlbumItem,pageCount,pageItems,hitItem,paintAlbum} from './phone-couple-album-layout.mjs?v=1';
+import {PAGE_W,PAGE_H,STICKERS,normalizeAlbumLayout,normalizeAlbumItem,pageCount,pageItems,hitItem,paintAlbum} from './phone-couple-album-layout.mjs?v=2';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 const button=(text,fn,label)=>{const b=el('button','',text);b.type='button';if(label)b.setAttribute('aria-label',label);b.onclick=fn;return b};
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 export function mountPhotoAlbum(plane,tools,{read,readLayout=()=>({}),writeLayout=async()=>{},readPhoto,annotate,save,roleName,maskName}){
- let page=0,closed=false,shut=false,busy=false,dialog=null,editorPaint=null,pending=false,view=null;
+ let page=0,closed=false,shut=true,busy=false,dialog=null,editorPaint=null,pending=false,view=null;
  const images=new Map();
  function refreshSoon(){if(closed||pending)return;pending=true;requestAnimationFrame(()=>{pending=false;if(closed)return;if(busy)return;refresh();editorPaint?.()})}
  function getImage(src){if(typeof src!=='string'||!/^data:image\/(?:jpeg|png|webp);base64,/.test(src))return null;let im=images.get(src);if(!im){im=new Image();images.set(src,im);im.onload=refreshSoon;im.src=src}return im.complete&&im.naturalWidth?im:null}
@@ -13,10 +13,13 @@ export function mountPhotoAlbum(plane,tools,{read,readLayout=()=>({}),writeLayou
  function turn(direction){if(closed||busy||shut)return;const next=page+direction;if(next<0||next>=pageCount(state(),posts()))return;const upcoming=spread(next);const commit=()=>{if(closed)return;page=next;busy=false;refresh()};busy=true;const accepted=!plane.dispatchEvent(new CustomEvent('be-album-turn',{bubbles:true,cancelable:true,detail:{direction,next:upcoming,commit}}));if(!accepted)busy=false;else renderTools()}
  function toggle(){if(busy)return;busy=true;const value=!shut,commit=()=>{if(closed)return;shut=value;busy=false;refresh()};const accepted=!plane.dispatchEvent(new CustomEvent('be-album-close',{bubbles:true,cancelable:true,detail:{closed:value,commit}}));if(!accepted)busy=false;renderTools()}
  function dismiss(){editorPaint=null;if(dialog?.open)dialog.close();dialog?.remove();dialog=null}
- function renderTools(){tools.replaceChildren();const bar=el('div','beFurnitureWallToolbar'),editButton=button('编辑手账',()=>edit(shut?'front':'p'+page*2));editButton.disabled=busy;bar.append(el('strong','','照片册'),editButton);tools.append(bar);
-  const pager=el('div','beFurniturePager'),prev=button('‹',()=>turn(-1),'上一页'),next=button('›',()=>turn(1),'下一页'),count=pageCount(state(),posts());prev.disabled=busy||shut||page===0;next.disabled=busy||shut||page>=count-1;pager.append(prev,el('span','',(page+1)+' / '+count),next);tools.append(pager);
-  const actions=el('div','beAlbumActions'),fold=button(shut?'打开相册':'合上相册',toggle);fold.disabled=busy;const add=button('＋ 新增跨页',async()=>{if(busy)return;busy=true;renderTools();try{const n=pageCount(state(),posts());await writeLayout('p'+(n*2),{items:[],known:[]});page=n}catch(e){alert(e.message)}finally{busy=false;refresh()}});add.disabled=busy||shut;actions.append(fold,add,button('复位视角',()=>plane.dispatchEvent(new CustomEvent('be-album-reset',{bubbles:true}))));tools.append(actions);
-  const hint=el('small','beAlbumHint','拖动旋转 · 双指缩放 · 页角或箭头翻页');tools.append(hint);
+ function renderTools(){tools.replaceChildren();const bar=el('div','beAlbumQuietTools');
+ const editButton=button('✎',()=>edit(shut?'front':'p'+page*2),'编辑手账');editButton.disabled=busy;
+ const prev=button('‹',()=>turn(-1),'上一页'),next=button('›',()=>turn(1),'下一页');prev.disabled=busy||shut||page===0;next.disabled=busy||shut||page>=pageCount(state(),posts())-1;
+ const fold=button(shut?'▱':'▰',toggle,shut?'打开相册':'合上相册');fold.disabled=busy;
+ const add=button('＋',async()=>{if(busy)return;busy=true;try{const n=pageCount(state(),posts());await writeLayout('p'+(n*2),{items:[],known:[]});page=n}catch(e){alert(e.message)}finally{busy=false;refresh()}},'新增跨页');add.disabled=busy||shut;
+ const reset=button('↺',()=>plane.dispatchEvent(new CustomEvent('be-album-reset',{bubbles:true})),'复位视角');
+ bar.append(prev,editButton,fold,add,reset,next);tools.append(bar);tools.dataset.albumPage=String(page+1);
  }
  function refresh(){if(closed||!plane.isConnected||busy)return;page=Math.min(page,pageCount(state(),posts())-1);view=spread(page);plane.__albumView=view;renderTools()}
  function edit(initial){if(busy)return;dismiss();const d=el('dialog','beFurnitureDialog beScrapbookEditor phone-panel');dialog=d;const header=el('div','beScrapbookBar'),title=el('strong','','自由排版'),pick=el('select');pick.setAttribute('aria-label','编辑页');for(const [k,t] of [['p'+page*2,'左页'],['p'+(page*2+1),'右页'],['front','正封面'],['back','背封面']]){const o=el('option','',t);o.value=k;pick.append(o)}pick.value=initial;header.append(title,pick);d.append(header);
@@ -41,7 +44,7 @@ export function mountPhotoAlbum(plane,tools,{read,readLayout=()=>({}),writeLayou
   const cancel=button('取消',()=>{if(!saving&&(!changed||confirm('放弃本页未保存的修改？'))){dismiss();refresh()}});
   d.addEventListener('cancel',e=>{e.preventDefault();cancel.click()});d.append(toolbar,stickers,canvas,adjust,status,el('p','beAlbumHint','拖动素材自由排版，选择后调整大小、角度及图层。'),done,cancel);(plane.closest('#shell')||document.body).append(d);editorPaint=paint;paint();d.showModal();
  }
- const swipe=e=>turn(e.detail.direction);plane.addEventListener('be-album-swipe',swipe);
+ const swipe=e=>turn(e.detail.direction);plane.addEventListener('be-album-swipe',swipe);plane.addEventListener('be-album-toggle',toggle);
  // Page-edge gestures are dispatched by the stage; the body of the book always rotates.
- refresh();return {refresh,dispose(){closed=true;plane.removeEventListener('be-album-swipe',swipe);delete plane.__albumView;images.clear();dismiss()}};
+ refresh();return {refresh,dispose(){closed=true;plane.removeEventListener('be-album-swipe',swipe);plane.removeEventListener('be-album-toggle',toggle);delete plane.__albumView;images.clear();dismiss()}};
 }

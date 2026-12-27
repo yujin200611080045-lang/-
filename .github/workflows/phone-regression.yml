@@ -273,14 +273,18 @@ jobs:
           let wallReady=false;for(let i=0;i<80;i++){wallReady=await ev("document.querySelector('.roomStage')?.dataset.memoryFurnitureReady==='true' && !!document.querySelector('.beFurniturePlane')?.__albumView?.left");if(wallReady)break;await sleep(100)}
           assert.ok(wallReady,'real album projection ready');
           assert.ok(await ev("document.querySelector('.beFurniturePlane').__albumView.left.width===420 && document.querySelector('.beFurniturePlane').__albumView.right.height===680"));
+          assert.ok(await ev("document.querySelector('.roomStage').dataset.memoryAlbumClosed==='1.000'"));
+          await ev("document.querySelector('.beFurnitureTools [aria-label=打开相册]').click()");
+          let opened=false;for(let i=0;i<60;i++){opened=await ev("document.querySelector('.roomStage').dataset.memoryAlbumClosed==='0.000' && !document.querySelector('.beFurnitureTools [aria-label=下一页]').disabled");if(opened)break;await sleep(100)}
+          assert.ok(opened,'album opens');
           await ev("document.querySelector('[aria-label=下一页]').click()");
-          let pageTurned=false;for(let i=0;i<50;i++){pageTurned=await ev("document.querySelector('.roomStage').dataset.memoryAlbumTurning==='false' && document.querySelector('.beFurniturePager').textContent.includes('2 / 2')");if(pageTurned)break;await sleep(100)}
+          let pageTurned=false;for(let i=0;i<50;i++){pageTurned=await ev("document.querySelector('.roomStage').dataset.memoryAlbumTurning==='false' && document.querySelector('.beFurnitureTools').dataset.albumPage==='2'");if(pageTurned)break;await sleep(100)}
           assert.ok(pageTurned,'album hinge page turn completed');
           assert.ok(await ev("document.querySelector('canvas')===window.furnitureCanvas && !document.querySelector('.bePhotoWallBoard')"));
-          await ev("[...document.querySelectorAll('.beAlbumActions button')].find(b=>b.textContent==='合上相册').click()");
+          await ev("document.querySelector('.beFurnitureTools [aria-label=合上相册]').click()");
           let folded=false;for(let i=0;i<60;i++){folded=await ev("document.querySelector('.roomStage')?.dataset.memoryAlbumClosed==='1.000'");if(folded)break;await sleep(100)}
           assert.ok(folded,'album closes');
-          await ev("[...document.querySelectorAll('.beFurnitureWallToolbar button')].find(b=>b.textContent==='编辑手账').click()");
+          await ev("document.querySelector('.beFurnitureTools [aria-label=编辑手账]').click()");
           assert.ok(await ev("document.querySelector('.beScrapbookEditor')?.open && document.querySelector('.beScrapbookEditor select').value==='front'"));
           await ev("document.querySelector('.beScrapbookEditor button[aria-label=heart]').click();[...document.querySelectorAll('.beScrapbookEditor button')].find(b=>b.textContent==='保存并返回').click()");
           let savedCover=false;for(let i=0;i<30;i++){savedCover=await ev("window.previewAlbumLayout().pages.front?.items.some(x=>x.kind==='sticker'&&x.id!=='cover-heart')");if(savedCover)break;await sleep(100)}
