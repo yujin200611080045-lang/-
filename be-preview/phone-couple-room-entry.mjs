@@ -1,4 +1,4 @@
-import {chooseEntry,cycle,roomThemes} from './phone-couple-room-state.mjs';
+import {chooseEntry,cycle,roomThemes} from './phone-couple-room-state.mjs?v=2';
 const svg=(path)=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
 function style(){
  if(document.getElementById('beCoupleRoomCSS'))return;
@@ -53,7 +53,7 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
  q('[data-room-enter]').onclick=()=>act(({role,mask})=>role&&enter(role,mask));
  q('[data-room-manage]').onclick=()=>act(({mask})=>mask&&manage(mask));
  position(0,32,42);position(1,68,42);update();
- import('./phone-couple-room-render.mjs?v=3').then(module=>{
+ import('./phone-couple-room-render.mjs?v=4').then(module=>{
   if(!root.isConnected)return;
   scene=module.mountCoupleRoom(stage,{onAvatar:avatarState,onError:msg=>{status.textContent=msg;for(let i=0;i<2;i++)avatarState(i,false,msg)},onPosition:position});scene.setTheme(theme);update();
  }).catch(e=>{if(root.isConnected)status.textContent='3D 暂不可用，仍可选择角色和面具'});
