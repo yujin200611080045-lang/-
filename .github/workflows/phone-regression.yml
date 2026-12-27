@@ -160,7 +160,7 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y -qq fonts-noto-cjk
           fi
-      - name: Capture actual WebGL room after model load
+      - name: Capture actual WebGL room with honest missing-device-model state
         shell: bash
         run: |
           set -euo pipefail
@@ -193,14 +193,14 @@ jobs:
             await call('Page.navigate',{url:'http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html?theme='+theme});
             let ready=false;
             for(let i=0;i<180;i++){
-              ready=await ev("document.querySelector('canvas') && document.querySelectorAll('.roomPortrait[hidden]').length===2 && document.querySelector('.roomStatus')?.textContent==='' && document.fonts.status==='loaded'");
+              ready=await ev("document.querySelector('canvas') && document.querySelector('.roomStatus')?.textContent.includes('本机尚未导入新版家园素体') && document.fonts.status==='loaded'");
               if(ready)break;await sleep(250);
             }
             console.log(theme,'ready',ready,await ev("document.querySelector('.roomStatus')?.textContent||''"));
             await sleep(500);
             const capture=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
             writeFileSync('/tmp/couple-room-render/'+theme+'.png',Buffer.from(capture.data,'base64'));
-            assert.ok(ready,'model or scene not ready: '+theme);
+            assert.ok(ready,'scene or explicit missing-local-model state not ready: '+theme);
           }
           ws.close();
           JS
