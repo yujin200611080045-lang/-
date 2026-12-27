@@ -50,7 +50,7 @@
 #shell .beCoupleRoomEntry .beMemoryControls{display:flex;flex-direction:column;gap:5px;padding:2px 12px 0;color:var(--room-muted)}
 #shell .beCoupleRoomEntry .beMemoryTools{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:2px}
 #shell .beCoupleRoomEntry .beMemoryTools button{min-height:44px;padding:5px 0;background:transparent;font-size:11px;font-weight:400;letter-spacing:.08em;color:var(--room-muted);white-space:nowrap}
-#shell .beCoupleRoomEntry .beMemoryTools [data-memory-open]{grid-column:2}
+#shell .beCoupleRoomEntry .beMemoryTools [data-memory-toggle]{grid-column:2}
 #shell .beCoupleRoomEntry .beMemoryTools [data-memory-mall]{grid-column:3;justify-self:end}
 #shell .beCoupleRoomEntry .beMemoryActions{display:flex;justify-content:center;gap:8px;overflow:auto;scrollbar-width:none}
 #shell .beCoupleRoomEntry .beMemoryActions:empty{display:none}

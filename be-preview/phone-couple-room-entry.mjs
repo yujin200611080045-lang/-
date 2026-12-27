@@ -16,9 +16,9 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
   for(const target of root.querySelectorAll('[data-side]')){target.tabIndex=-1;target.setAttribute('aria-hidden','true')}
   if(!root.querySelector('.beMemoryControls')){
    const el=document.createElement('div');el.className='beMemoryControls';
-   el.innerHTML='<div class="beMemoryActions"></div><div class="beMemoryTools"><button type="button" data-memory-open>探索空间　↗</button><button type="button" data-memory-mall>积分商城 ↗</button></div>';
+   el.innerHTML='<div class="beMemoryActions"></div><div class="beMemoryTools"><button type="button" data-memory-toggle>探索空间　↗</button><button type="button" data-memory-mall>积分商城 ↗</button></div>';
    root.append(el);
-   el.querySelector('[data-memory-open]').onclick=()=>scene?.toggleMemory();
+   el.querySelector('[data-memory-toggle]').onclick=()=>scene?.toggleMemory();
    el.querySelector('[data-memory-mall]').onclick=()=>memoryNavigate('rewards');
   }
  }
@@ -30,7 +30,7 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
   memoryMode=value;const page=root.closest('.beCouplePage'),el=root.querySelector('.beMemoryControls');if(!page||!el)return;
   if(value){root.dataset.memoryOpen='true';page.dataset.memoryOpen='true';page.querySelector('.beCoupleScroll').scrollTop=0}else{delete root.dataset.memoryOpen;delete page.dataset.memoryOpen}
   const actions=el.querySelector('.beMemoryActions');actions.replaceChildren();if(value?.mode==='focus')for(const [label,route] of value.actions){const btn=document.createElement('button');btn.type='button';btn.textContent=label+(route?'　›':' · 待开放');btn.disabled=!route;btn.onclick=()=>memoryNavigate(route);actions.append(btn)}
-  el.querySelector('[data-memory-open]').textContent=value?.mode==='overview'?'回到客厅':value?'探索空间　↗':'探索空间　↗';
+  el.querySelector('[data-memory-toggle]').textContent=value?.mode==='overview'?'回到客厅':value?'探索空间　↗':'探索空间　↗';
  }
  function configureMemory(){if(!fixedRole||!scene)return;const page=root.closest('.beCouplePage');if(page)page.dataset.memoryReady='true';root.__memoryBack=()=>scene.memoryBack()}
  const state=()=>chooseEntry(fixedRole?[fixedRole]:cards(),fixedRole?masks().filter(m=>m.id===mid):masks(),mid,cid,read);
