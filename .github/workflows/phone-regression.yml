@@ -191,58 +191,51 @@ jobs:
           await call('Runtime.enable');
           await call('Emulation.setDeviceMetricsOverride',{width:430,height:932,deviceScaleFactor:1,mobile:true});
           for(const theme of ['neutral','frost','moss','midnight','cafe']){
-            await call('Page.navigate',{url:'http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html?roomOnly=1&theme='+theme});
+            await call('Page.navigate',{url:'http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html?theme='+theme});
             let ready=false;
-            for(let i=0;i<180;i++){
-              ready=await ev("document.querySelector('canvas') && document.querySelector('.roomStage')?.dataset.renderedPalette==='" + theme + "' && document.querySelector('.roomStatus')?.textContent.includes('本机尚未导入新版家园素体') && document.fonts.status==='loaded'");
-              if(ready)break;await sleep(250);
+            for(let i=0;i<120;i++){
+              ready=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='preview' && document.querySelector('.roomGlassFront') && document.querySelector('.roomStage')?.dataset.memoryVisible==='1'");
+              if(ready)break;await sleep(100);
             }
-            console.log(theme,'ready',ready,await ev("document.querySelector('.roomStatus')?.textContent||''"));
-            await sleep(500);
+            assert.ok(ready,'glass preview not ready: '+theme);
+            const metrics=await ev("({triangles:Number(document.querySelector('.roomStage').dataset.memoryTriangles),calls:Number(document.querySelector('.roomStage').dataset.memoryCalls),canvases:document.querySelectorAll('canvas').length})");
+            assert.ok(metrics.triangles>1000&&metrics.triangles<47056&&metrics.calls<=2&&metrics.canvases===1);
+            await ev("document.querySelector('[data-room-next]').click()");
+            assert.equal(await ev("document.querySelector('[data-room-role-name]').textContent"),'示例角色');
+            await ev("document.querySelector('[data-room-prev]').click()");
+            assert.equal(await ev("document.querySelector('[data-room-role-name]').textContent"),'陈允生');
             const capture=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
             writeFileSync('/tmp/couple-room-render/'+theme+'.png',Buffer.from(capture.data,'base64'));
-            assert.ok(ready,'scene or explicit missing-local-model state not ready: '+theme);
-            const metrics=await ev("({triangles:Number(document.querySelector('.roomStage')?.dataset.roomTriangles),calls:Number(document.querySelector('.roomStage')?.dataset.roomCalls)})");
-            console.log('render metrics',JSON.stringify(metrics));
-            assert.ok(metrics.triangles>1000&&metrics.triangles<160000,'invalid geometry budget');
-            assert.ok(metrics.calls>0&&metrics.calls<450,'draw call budget');
-            assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
             writeFileSync('/tmp/couple-room-render/'+theme+'-metrics.json',JSON.stringify({metrics,errors},null,2));
           }
           await call('Page.navigate',{url:'http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html?handoff=1'});
-          let stageReady=false;
-          for(let i=0;i<120;i++){stageReady=await ev("!!document.querySelector('.roomStage')?.dataset.roomYaw");if(stageReady)break;await sleep(250)}
-          assert.ok(stageReady,'handoff room not ready');
-          await ev("document.querySelector('.roomStage').dispatchEvent(new WheelEvent('wheel',{deltaY:-100,cancelable:true}))");
-          await sleep(400);
-          await ev("document.querySelector('[data-room-enter]').click()");
-          let handoff;
-          for(let i=0;i<60;i++){handoff=await ev('window.roomHandoffAudit');if(handoff)break;await sleep(100)}
-          assert.ok(handoff?.sameCanvas&&handoff.sameStage&&handoff.locked,'live canvas must be adopted');
-          for(const k of ['x','y','width','height'])assert.ok(Math.abs(handoff.before[k]-handoff.after[k])<=1.5,'room rectangle changed: '+k+' '+JSON.stringify(handoff));
-          assert.equal(handoff.yaw,handoff.afterYaw);assert.equal(handoff.zoom,handoff.afterZoom);assert.ok(Number(handoff.zoom)>1);
-          console.log('room handoff',JSON.stringify(handoff));
-          const transferred=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync('/tmp/couple-room-render/handoff.png',Buffer.from(transferred.data,'base64'));
-          await ev("window.originalMemoryCanvas=document.querySelector('canvas');document.querySelector('.roomStage').dispatchEvent(new WheelEvent('wheel',{deltaY:500,cancelable:true}))");
-          let memoryReady=false;
-          for(let i=0;i<100;i++){memoryReady=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='overview' && Number(document.querySelector('.roomStage')?.dataset.memoryZoom)<.405");if(memoryReady)break;await sleep(100)}
-          assert.ok(memoryReady,'memory overview not ready');
+          let ready=false;
+          for(let i=0;i<120;i++){ready=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='preview'");if(ready)break;await sleep(100)}
+          assert.ok(ready,'glass chooser not ready');
+          await ev("window.originalMemoryCanvas=document.querySelector('canvas');document.querySelector('[data-room-enter]').click()");
+          let overview=false;
+          for(let i=0;i<100;i++){overview=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='overview' && Number(document.querySelector('.roomStage').dataset.memoryZoom)<.405");if(overview)break;await sleep(100)}
+          assert.ok(overview,'overview should be the first screen after entering');
+          const handoff=await ev('window.roomHandoffAudit');
+          assert.ok(handoff?.sameCanvas&&handoff.sameStage&&handoff.locked);
           const memoryMetrics=await ev("({same:window.originalMemoryCanvas===document.querySelector('canvas'),canvases:document.querySelectorAll('canvas').length,triangles:Number(document.querySelector('.roomStage').dataset.memoryTotalTriangles),calls:Number(document.querySelector('.roomStage').dataset.memoryCalls),visible:Number(document.querySelector('.roomStage').dataset.memoryVisible)})");
-          console.log('memory world metrics',JSON.stringify(memoryMetrics));
           assert.ok(memoryMetrics.same&&memoryMetrics.canvases===1);assert.equal(memoryMetrics.triangles,47056);assert.ok(memoryMetrics.calls<=8&&memoryMetrics.visible>=3);
           const memoryShot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync('/tmp/couple-room-render/memory-overview.png',Buffer.from(memoryShot.data,'base64'));
           await ev("Array.from(document.querySelectorAll('.beMemoryLabel')).find(x=>x.textContent==='餐厅').click()");
           let focused=false;
-          for(let i=0;i<80;i++){focused=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='focus' && Number(document.querySelector('.roomStage')?.dataset.memoryZoom)>.83");if(focused)break;await sleep(100)}
+          for(let i=0;i<80;i++){focused=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='focus' && Number(document.querySelector('.roomStage').dataset.memoryZoom)>.83");if(focused)break;await sleep(100)}
           assert.ok(focused,'dining room focus did not complete');
-          assert.ok(await ev("Array.from(document.querySelectorAll('.beMemoryActions button')).some(b=>b.textContent.includes('饭菜分享'))"));
-          await ev("Array.from(document.querySelectorAll('.beMemoryActions button')).find(b=>b.textContent.includes('饭菜分享')).click()");
+          assert.ok(await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='饭菜分享'&&!b.hidden)"));
+          await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='饭菜分享').click()");
           assert.equal(await ev('window.memoryRouteAudit'),'meals');
-          assert.ok(await ev("Array.from(document.querySelectorAll('.beMemoryActions button')).some(b=>b.textContent.includes('冰箱贴')&&b.disabled)"));
+          assert.ok(await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='冰箱贴'&&b.disabled)"));
           await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(900);
           await ev("document.querySelector('button[data-memory-toggle]').click()");
-          let returned=false;for(let i=0;i<100;i++){returned=await ev("!document.querySelector('.roomStage')?.dataset.memoryMode && document.querySelector('canvas')===window.originalMemoryCanvas");if(returned)break;await sleep(100)}
-          assert.ok(returned,'living room was not restored '+JSON.stringify(await ev("({mode:document.querySelector('.roomStage')?.dataset.memoryMode,zoom:document.querySelector('.roomStage')?.dataset.memoryZoom,button:document.querySelector('button[data-memory-toggle]')?.textContent})"))+' '+errors.join(';'));
+          let living=false;for(let i=0;i<100;i++){living=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='focus' && Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='照片墙'&&!b.hidden)");if(living)break;await sleep(100)}
+          assert.ok(living,'living room should focus without destroying overview');
+          await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='照片墙').click()");
+          assert.equal(await ev('window.memoryRouteAudit'),'daily');
+          assert.ok(await ev("document.querySelector('canvas')===window.originalMemoryCanvas"));
           assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
           ws.close();
           JS
