@@ -105,3 +105,10 @@ test('embedded room locks the selected couple and retains orbit and pinch withou
  const entry=readFileSync(new URL('./phone-couple-room-entry.mjs',import.meta.url),'utf8');
  assert.match(entry,/fixedRole=null/);assert.match(entry,/if\(busy\|\|fixedRole\)return/);assert.match(entry,/target&&!fixedRole/);assert.match(entry,/scene\?\.zoomBy/);assert.match(entry,/settingsHost.append\(options\)/);
 });
+
+test('chooser handoff adopts the live canvas before the observer can dispose it',()=>{
+ const entry=readFileSync(new URL('./phone-couple-room-entry.mjs',import.meta.url),'utf8'),css=readFileSync(new URL('./phone-couple-room.css',import.meta.url),'utf8');
+ assert.match(entry,/enter\(role,mask,handoff\(\)\)/);
+ assert.match(entry,/slot.replaceWith\(root\);embedChrome\(\);update\(\)/);
+ assert.match(entry,/--room-handoff-height/);assert.match(css,/aspect-ratio:1\/1.12/);
+});

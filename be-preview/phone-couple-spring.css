@@ -70,3 +70,5 @@ html:has(#shell>.beCouplePage[data-couple-dashboard][data-couple-dashboard-tone=
 #shell .beCouplePage[data-couple-dashboard][data-couple-palette] .beCoupleDashboardHeader button.beCoupleTopIcon{background:transparent}
 #shell .beCouplePage[data-couple-dashboard][data-couple-palette] .beCoupleDrawer .beCoupleFeature{border-radius:14px}
 #shell .beCouplePage[data-couple-dashboard][data-couple-palette] .beCoupleDisplayGroup{background:transparent;padding:0}
+
+#shell .beCouplePage[data-couple-dashboard][data-couple-palette] .beCoupleDashboardHeader{background:transparent}

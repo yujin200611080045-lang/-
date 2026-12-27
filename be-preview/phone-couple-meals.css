@@ -326,3 +326,20 @@
 #shell .beCoupleDrawer .beCoupleCategoryTitle{font-size:21px;padding:0}
 #shell .beCoupleDrawer .beCoupleFeature{background:var(--cp-surface);min-height:60px}
 #shell .beCouplePage[data-couple-dashboard] button.beCoupleSettingsBack{color:var(--cp-ink)}
+
+/* V782: top chrome floats over the full-bleed page; keep the room's entry anchor. */
+#shell .beCouplePage[data-couple-dashboard] .beCoupleDashboardHeader{background:transparent;pointer-events:none}
+#shell .beCouplePage[data-couple-dashboard] .beCoupleDashboardHeader button{pointer-events:auto}
+#shell .beCouplePage[data-couple-dashboard][data-couple-section=home] .beCoupleScroll{padding-top:0;gap:18px}
+#shell .beCouplePage[data-couple-dashboard][data-couple-section=home] .beCoupleClock{position:absolute;top:calc(env(safe-area-inset-top,0px) + 48px);left:20px;right:20px;padding:0;gap:6px;pointer-events:none}
+#shell .beCouplePage[data-couple-dashboard][data-couple-section=home] .beCoupleClockDigits strong{font-size:clamp(20px,6.3vw,32px)}
+#shell .beCouplePage[data-couple-dashboard][data-couple-section=home] #coupleDashboardRoom{flex:none;width:min(var(--room-handoff-width,calc(100% + 32px)),calc(100% + 32px));max-width:none;align-self:center;margin:var(--room-handoff-top,var(--room-stage-start,158px)) 0 0}
+#shell .beCouplePage[data-couple-dashboard] .beCoupleDateRail{display:flex;flex:none;gap:10px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none;padding:0 0 4px}
+#shell .beCoupleDateRail::-webkit-scrollbar{display:none}
+#shell .beCouplePage[data-couple-dashboard] .beCoupleDateStrip{box-sizing:border-box;flex:0 0 88%;min-width:0;scroll-snap-align:start;display:flex;align-items:center;gap:12px;padding:16px;border:0;border-radius:16px;background:var(--cp-surface);color:var(--cp-ink);min-height:76px}
+#shell .beCoupleDateGlyph{display:grid;place-items:center;flex:none;width:26px;height:26px;color:var(--cp-muted)}
+#shell .beCoupleDateGlyph svg{width:24px;height:24px}
+#shell .beCoupleDateStripText{flex:1;min-width:0;display:grid;gap:5px}
+#shell .beCoupleDateStripText strong{font-size:14px;font-weight:450;overflow-wrap:anywhere}
+#shell .beCoupleDateStripText small{font-size:11px;color:var(--cp-muted)}
+#shell .beCoupleDateStrip time{font:400 26px Georgia,serif;white-space:nowrap;font-variant-numeric:tabular-nums}

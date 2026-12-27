@@ -125,3 +125,12 @@ test('couple scope reads current chat mask, stale scope cannot access another pa
  ctx.coupleOpenActivity(c,m2);assert.equal(routed,1);assert.equal(ctx.coupleScope().s.name,'second');assert.equal(db.mid,'m2');
  assert.doesNotMatch(html,/coupleMaskId/);
 });
+
+test('date rail immediately follows the room and contains every birthday and anniversary only once',()=>{
+ const f=fixture();f.state.birthdays={role:'2000-01-01',mask:'2000-02-02'};f.state.dates=Array.from({length:7},(_,i)=>({id:String(i),title:'纪念'+i,date:'2026-12-01',yearly:true}));
+ const markup=f.open('home'),rail=markup.indexOf('id="coupleDateRail"'),room=markup.indexOf('id="coupleDashboardRoom"'),groups=markup.indexOf('class="beCoupleDashboardGroups"');
+ assert.ok(room<rail&&rail<groups);assert.equal((markup.match(/class="beCoupleDateStrip"/g)||[]).length,10);
+ assert.doesNotMatch(markup,/class="beCoupleDisplayDates"|<strong>情侣空间<\/strong>|OUR LITTLE WORLD/);
+ assert.match(markup,/角色的生日/);assert.match(markup,/面具的生日/);
+ assert.match(css,/scroll-snap-type:x mandatory/);
+});
