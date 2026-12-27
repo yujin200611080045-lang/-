@@ -1,21 +1,28 @@
 import * as T from './park-vendor/three.module.js';
-import {roomSlots,roomThemes,avatarStage,centerHeart} from './phone-couple-room-state.mjs?v=4';
+import {roomSlots,roomThemes,avatarStage,centerHeart} from './phone-couple-room-state.mjs?v=5';
 import {restoreMochi} from './homestead/mochi-device.mjs?v=8';
 import {loadLocalMochi} from './homestead/local-vrm.mjs?v=51';
 import {createSharedAvatar} from './homestead/shared-avatar.mjs?v=12';
 
-// A small orthographic stage, not a second island. No terrain, shadow map,
-// postprocess, vegetation, physics or generated images.
+// A small orthographic stage, not a second island. One static shadow map;
+// no terrain, postprocess, vegetation, physics or generated images.
 export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=()=>{}}={}){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-2,2,2,-2,.1,40);
- camera.position.set(5.2,3.8,5.2);camera.lookAt(0,.80,0);camera.updateMatrixWorld(true);
+ camera.position.set(5.2,4.45,5.2);camera.lookAt(0,.78,0);camera.updateMatrixWorld(true);
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
  renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));renderer.setClearColor(0,0);
  renderer.outputColorSpace=T.SRGBColorSpace;renderer.domElement.setAttribute('aria-hidden','true');host.prepend(renderer.domElement);
- scene.add(new T.HemisphereLight(0xffffff,0xe1e4f0,1.0));
- const sun=new T.DirectionalLight(0xffffff,1.15);sun.position.set(-3,6,4);scene.add(sun);
+ // Neutral key + cool fill, without a yellow cast. Real geometry occlusion is
+ // baked into a small reusable static shadow map, never a full-screen AO pass.
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+ scene.add(new T.HemisphereLight(0xffffff,0xd9dfef,.94));
+ const sun=new T.DirectionalLight(0xffffff,1.85);sun.position.set(-3.8,6,4.6);sun.castShadow=true;
+ sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-3.4,right:3.4,top:3.4,bottom:-3.4,near:.2,far:15});
+ sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00025;sun.shadow.normalBias=.018;sun.shadow.radius=3;
+ scene.add(sun);scene.add(sun.target);
+ const fill=new T.DirectionalLight(0xe6efff,.28);fill.position.set(5,2,-3);scene.add(fill);
  const room=new T.Group(),decor=new T.Group();scene.add(room,decor);
- const ramp=new T.DataTexture(new Uint8Array([112,151,181,205,223,236,248,255]),8,1,T.RedFormat);
+ const ramp=new T.DataTexture(new Uint8Array([48,80,118,164,202,229,246,255]),8,1,T.RedFormat);
  ramp.minFilter=ramp.magFilter=T.LinearFilter;ramp.needsUpdate=true;
  let theme=roomThemes.neutral,closed=false,frame=0,last=0,dirty=true,visible=true;
  const slots=avatarStage.map(p=>({id:null,local:null,shared:null,token:0,position:new T.Vector3(...p)}));
@@ -26,24 +33,21 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  }
  function material(color){
   const m=new T.MeshToonMaterial({color,gradientMap:ramp,toneMapped:false});
-  // Direct artist-controlled diffuse response: preserve chosen sRGB swatches
-  // instead of multiplying warm ambient and key lights into the room palette.
+  // Keep real direct lighting, normal variation and shadow attenuation.
+  // A modest diffuse floor lifts the dark side without flattening the object.
   m.onBeforeCompile=shader=>{
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    vec3 roomKey = normalize(mat3(viewMatrix) * vec3(0.48,0.80,0.48));
-    float roomN = dot(normal, roomKey);
-    float roomBand = smoothstep(-0.12,0.44,roomN);
-    float roomFill = smoothstep(-0.75,0.95,roomN);
-    float roomLight = 0.68 + 0.20*roomBand + 0.12*roomFill;
-    outgoingLight = diffuseColor.rgb * roomLight * mix(vec3(0.982,0.965,1.0),vec3(1.0),roomBand);
+    outgoingLight = diffuseColor.rgb * 0.15 + outgoingLight * 0.86;
     #include <opaque_fragment>
    `);
   };
-  m.customProgramCacheKey=()=> 'couple-porcelain-cel-v3';
+  m.customProgramCacheKey=()=> 'couple-pink-blue-shadow-cel-v1';
   return m;
  }
  function shape(group,geometry,color,x,y,z,edge=true){
-  const mesh=new T.Mesh(geometry,material(color));mesh.position.set(x,y,z);group.add(mesh);
+  const mesh=new T.Mesh(geometry,material(color));mesh.position.set(x,y,z);group.add(mesh);mesh.receiveShadow=true;
+  // Exclude tiny trim, floor seams and thin cloth from the shadow caster list.
+  geometry.computeBoundingBox();const extent=geometry.boundingBox.getSize(new T.Vector3());mesh.castShadow=extent.x>.065&&extent.y>.085&&extent.z>.065;
   if(edge){const ink=new T.LineSegments(new T.EdgesGeometry(geometry,26),new T.LineBasicMaterial({color:theme.ink,transparent:true,opacity:.43}));mesh.add(ink)}
   return mesh;
  }
@@ -53,7 +57,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   const m=new T.MeshBasicMaterial({color:inkColor,side:T.BackSide,transparent:true,opacity:.76,depthWrite:false,toneMapped:false});
   m.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed += normal * '+width.toFixed(4)+';')};
   m.customProgramCacheKey=()=> 'room-soft-ink-'+width;
-  mesh.add(new T.Mesh(mesh.geometry,m));return mesh;
+  const outline=new T.Mesh(mesh.geometry,m);outline.castShadow=false;outline.receiveShadow=false;mesh.add(outline);return mesh;
  }
  function box(group,w,h,d,color,x,y,z,edge=true){return shape(group,new T.BoxGeometry(w,h,d),color,x,y,z,edge)}
  function roundedBox(group,w,h,d,color,x,y,z,r=.045){
@@ -65,7 +69,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  }
  function contact(group,x,y,z,rx,rz){
   for(let i=0;i<5;i++){
-   const g=new T.CircleGeometry(1,32),m=new T.MeshBasicMaterial({color:0x9293a9,transparent:true,opacity:.050,depthWrite:false});
+   const g=new T.CircleGeometry(1,32),m=new T.MeshBasicMaterial({color:0x9891ac,transparent:true,opacity:.062,depthWrite:false});
    const o=new T.Mesh(g,m);o.rotation.x=-Math.PI/2;o.scale.set(rx*(1-i*.12),rz*(1-i*.12),1);o.position.set(x,y+i*.0004,z);group.add(o);
   }
  }
@@ -83,7 +87,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   for(let i=-1.4;i<1.5;i+=.28)box(room,.006,.003,3.04,theme.trim,i,.041,0,false);
   for(let i=0;i<10;i++)for(let j=0;j<3;j++)box(room,.27,.003,.005,theme.trim,-1.26+i*.28,.043,-1.17+j*.99+(i%2)*.42,false);
   box(room,.10,1.94,3.18,theme.wall,-1.54,.97,0);
-  box(room,3.18,1.94,.10,theme.wall,0,.97,-1.54);
+  box(room,3.18,1.94,.10,theme.wallOther,0,.97,-1.54);
   box(room,.17,.065,3.22,theme.trim,-1.54,1.94,0);
   box(room,3.22,.065,.17,theme.trim,0,1.94,-1.54);
   box(room,.035,.09,3,theme.trim,-1.46,.09,0,false);
@@ -92,21 +96,21 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   // architectural panelling, low furniture and a clear central stage.
   for(let i=0;i<6;i++){
    const z=-1.18+i*.46;
-   box(room,.018,.48,.39,theme.floor,-1.478,.37,z,false);
+   box(room,.018,.48,.39,theme.petal??theme.wall,-1.478,.37,z,false);
    box(room,.022,.012,.39,theme.trim,-1.461,.61,z,false);
   }
   for(let i=0;i<6;i++){
    const x=-1.18+i*.46;
-   box(room,.39,.48,.018,theme.floor,x,.37,-1.478,false);
+   box(room,.39,.48,.018,theme.mint,x,.37,-1.478,false);
    box(room,.39,.012,.022,theme.trim,x,.61,-1.461,false);
   }
   box(room,.045,.055,3.02,theme.trim,-1.46,.66,0,false);
   box(room,3.02,.055,.045,theme.trim,0,.66,-1.46,false);
   // Window artwork stays entirely behind the curtain folds.
   box(room,.028,1.09,1.32,theme.trim,-1.475,1.25,.13);
-  box(room,.032,.96,1.19,'#e1e9f4',-1.451,1.25,.13,false);
+  box(room,.032,.96,1.19,'#d0e1f1',-1.451,1.25,.13,false);
   box(room,.037,.91,.55,'#f5f6f6',-1.428,1.25,.43,false);
-  box(room,.037,.91,.55,'#e7edf7',-1.428,1.25,-.16,false);
+  box(room,.037,.91,.55,'#e1ebf6',-1.428,1.25,-.16,false);
   box(room,.043,.96,.027,theme.trim,-1.397,1.25,.13,false);
   box(room,.043,.029,1.19,theme.trim,-1.397,1.25,.13,false);
   roundedBox(room,.18,.055,1.42,theme.floor,-1.39,.69,.13,.012);
@@ -196,7 +200,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   cylinder(room,.107,.015,theme.accent,-1.14,.257,-1.12);
   for(let i=0;i<5;i++){
    const a=i*2.4,x=-1.14+Math.cos(a)*.11,z=-1.12+Math.sin(a)*.11;
-   const leaf=sphere(room,.10,i%2?'#bcd5cb':'#a9c8bd',x,.34+(i%3)*.075,z);leaf.scale.set(.48,1.12,.23);leaf.rotation.set(.45, a,.45);
+   const leaf=sphere(room,.10,i%2?theme.mint:'#b4d2c6',x,.34+(i%3)*.075,z);leaf.scale.set(.48,1.12,.23);leaf.rotation.set(.45, a,.45);
   }
   // Fabric rug with genuinely rounded corners in plan, not a rectangular slab.
   const rugPath=new T.Shape(),rw=2.42,rh=1.72,rr=.22;
@@ -228,7 +232,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   }else{
    for(let i=0;i<3;i++)box(decor,.07,.22+i*.035,.13, i===1?theme.accent:theme.floor,.55+i*.09,1.45+i*.017,-1.31);
   }
-  dirty=true;
+  renderer.shadowMap.needsUpdate=true;dirty=true;
  }
  function setTheme(key){const next=roomThemes[key]??roomThemes.neutral;if(theme!==next){theme=next;buildRoom()}}
  function resize(){if(closed)return;const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
@@ -267,7 +271,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   let animated=false;for(const s of slots)if(s.local?.group.visible){s.local.tick(dt,false);animated=true}
   if(dirty||animated){renderer.render(scene,camera);dirty=false}
  }
- function dispose(){if(closed)return;closed=true;cancelAnimationFrame(frame);resizeObserver.disconnect();observer.disconnect();intersection.disconnect();for(const s of slots){s.token++;releaseSlot(s)}clear(room);clear(decor);ramp.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();base=baseTask=null}
+ function dispose(){if(closed)return;closed=true;cancelAnimationFrame(frame);resizeObserver.disconnect();observer.disconnect();intersection.disconnect();for(const s of slots){s.token++;releaseSlot(s)}clear(room);clear(decor);ramp.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();base=baseTask=null}
  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(host);
  const observer=new MutationObserver(()=>{if(!host.isConnected)dispose()});observer.observe(document.body,{childList:true,subtree:true});
  const intersection=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting!==false;if(visible)dirty=true});intersection.observe(host);

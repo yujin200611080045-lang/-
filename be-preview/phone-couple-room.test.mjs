@@ -42,3 +42,11 @@ test('daily room heart is at the exact midpoint of symmetric avatar slots',()=>{
  assert.equal(avatarStage[0][0]-avatarStage[0][2],-(avatarStage[1][0]-avatarStage[1][2]));
  const entry=readFileSync(new URL('./phone-couple-room-entry.mjs',import.meta.url),'utf8');assert.doesNotMatch(entry,/data-room-theme/);
 });
+
+test('daily pink blue room uses reference swatches and real static shadow lighting',async()=>{
+ const {dailyPalette}=await import('./phone-couple-room-state.mjs');
+ assert.equal(dailyPalette.sky,'#88B9E6');assert.equal(dailyPalette.pink,'#F5AFBB');assert.equal(dailyPalette.mist,'#D0E1F1');
+ const source=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8');
+ assert.match(source,/shadowMap\.enabled=true/);assert.match(source,/shadowMap\.autoUpdate=false/);assert.match(source,/shadow\.mapSize\.set\(1024,1024\)/);assert.match(source,/receiveShadow=true/);assert.match(source,/shadowMap\.needsUpdate=true/);
+ assert.doesNotMatch(source,/outgoingLight = diffuseColor\.rgb \* roomLight/);
+});
