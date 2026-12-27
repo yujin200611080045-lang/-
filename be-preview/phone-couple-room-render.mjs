@@ -63,25 +63,76 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   box(room,3.22,.065,.17,theme.trim,0,1.94,-1.54);
   box(room,.035,.09,3,theme.trim,-1.46,.09,0,false);
   box(room,3,.09,.035,theme.trim,0,.09,-1.46,false);
-  // Recessed-looking window with a simple rail and alternating curtain folds.
-  box(room,.04,1.04,1.24,theme.trim,-1.463,1.23,.03);
-  box(room,.045,.93,1.12,'#f7f7f6',-1.246,1.23,.03,false);
-  box(room,.05,.92,.025,theme.trim,-1.407,1.23,.03,false);
-  box(room,.05,.025,1.12,theme.trim,-1.407,1.23,.03,false);
-  for(let i=0;i<5;i++)box(room,.07,.99,.12,i%2?'#e0dfde':'#f3f2f1',-1.375,1.24,-.50+i*.105,false);
-  box(room,.09,.035,1.3,theme.accent,-1.36,1.77,.03,false);
-  // Neutral low cabinet, shelf, frame and replaceable rug.
-  roundedBox(room,1.40,.57,.44,theme.trim,.37,.32,-1.20);
-  roundedBox(room,1.45,.07,.49,theme.floor,.37,.64,-1.20,.018);
-  for(let i=0;i<3;i++)roundedBox(room,.43,.43,.035,theme.wall,-.09+i*.46,.32,-.958,.009);
-  box(room,1.04,.055,.25,theme.trim,.78,1.31,-1.32);
-  box(room,.45,.59,.045,theme.trim,-.27,1.39,-1.455);
-  box(room,.37,.51,.048,theme.floor,-.27,1.39,-1.233,false);
-  box(room,.18,.026,.18,theme.trim,.1,.69,-1.16,false);
-  cylinder(room,.024,.17,theme.accent,.1,.79,-1.16);
-  const shade=sphere(room,.17,theme.floor,.1,.92,-1.16);shade.scale.y=.65;
-  roundedBox(room,2.25,.026,1.46,theme.wall,.10,.058,.42,.006);
-  for(const s of slots)contact(room,s.position.x,.073,s.position.z,.29,.20);
+  // Permanent room shell: a proper recessed window, soft folded curtain,
+  // architectural panelling, low furniture and a clear central stage.
+  for(let i=0;i<6;i++){
+   const z=-1.18+i*.46;
+   box(room,.018,.48,.39,theme.wall,-1.478,.37,z,false);
+   box(room,.022,.012,.39,theme.trim,-1.461,.61,z,false);
+  }
+  for(let i=0;i<6;i++){
+   const x=-1.18+i*.46;
+   box(room,.39,.48,.018,theme.wall,x,.37,-1.478,false);
+   box(room,.39,.012,.022,theme.trim,x,.61,-1.461,false);
+  }
+  box(room,.045,.055,3.02,theme.trim,-1.46,.66,0,false);
+  box(room,3.02,.055,.045,theme.trim,0,.66,-1.46,false);
+  // Window artwork stays entirely behind the curtain folds.
+  box(room,.028,1.09,1.32,theme.trim,-1.475,1.25,.13);
+  box(room,.032,.96,1.19,'#dce3e6',-1.451,1.25,.13,false);
+  box(room,.037,.91,.55,'#f5f6f6',-1.428,1.25,.43,false);
+  box(room,.037,.91,.55,'#e9eff0',-1.428,1.25,-.16,false);
+  box(room,.043,.96,.027,theme.trim,-1.397,1.25,.13,false);
+  box(room,.043,.029,1.19,theme.trim,-1.397,1.25,.13,false);
+  roundedBox(room,.18,.055,1.42,theme.floor,-1.39,.69,.13,.012);
+  const rail=cylinder(room,.018,1.49,theme.trim,-1.28,1.86,.13);rail.rotation.x=Math.PI/2;
+  for(const z of [-.615,.875])sphere(room,.028,theme.accent,-1.28,1.86,z);
+  // Single continuous pleated curtain per side; no floating slab or z-fighting.
+  for(const center of [-.36,.62]){
+   const vertices=[],indices=[],cols=28,rows=12,width=.43;
+   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    const u=i/cols,v=j/rows,fold=Math.cos(u*Math.PI*8);
+    vertices.push(-1.31+.035*fold+.012*Math.sin(v*Math.PI),1.81-v*(1.12+.025*fold),center+(u-.5)*width*(.90+.10*v));
+   }
+   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+    const a=j*(cols+1)+i,b=a+cols+1;indices.push(a,b,a+1,b,b+1,a+1);
+   }
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();
+   const cloth=shape(room,g,'#efeeed',0,0,0,false);cloth.material.side=T.DoubleSide;
+   for(let i=0;i<5;i++)sphere(room,.012,theme.trim,-1.28,1.84,center-.19+i*.095);
+  }
+  // Rounded cabinet with recessed doors, subtle handles and four small feet.
+  roundedBox(room,1.32,.48,.44,theme.trim,.61,.35,-1.20,.055);
+  roundedBox(room,1.38,.065,.49,theme.floor,.61,.61,-1.20,.021);
+  for(const x of [.08,1.14])for(const z of [-1.36,-1.04])cylinder(room,.035,.10,theme.accent,x,.10,z);
+  for(let i=0;i<3;i++){
+   const x=.18+i*.43;
+   roundedBox(room,.409,.385,.044,theme.wall,x,.35,-.957,.010);
+   roundedBox(room,.075,.017,.024,theme.accent,x,.43,-.922,.004);
+  }
+  roundedBox(room,1.05,.06,.28,theme.trim,.81,1.29,-1.32,.014);
+  // Frame sits flush against the wall, with a tiny abstract print.
+  box(room,.47,.57,.035,theme.trim,-.30,1.43,-1.472);
+  box(room,.39,.49,.012,theme.floor,-.30,1.43,-1.449,false);
+  const print=sphere(room,.088,theme.accent,-.30,1.47,-1.438);print.scale.set(1,1,.045);
+  box(room,.16,.012,.009,theme.trim,-.30,1.30,-1.436,false);
+  // Mushroom lamp: base, stem, curved shade and inset underside.
+  cylinder(room,.105,.035,theme.trim,.28,.665,-1.16);
+  cylinder(room,.022,.19,theme.accent,.28,.775,-1.16);
+  const shade=shape(room,new T.SphereGeometry(.16,24,14,0,Math.PI*2,0,Math.PI/2),theme.floor,.28,.88,-1.16,false);shade.scale.y=.78;
+  cylinder(room,.158,.018,theme.trim,.28,.875,-1.16);
+  // Small neutral plant and a few books, all clear of the standing area.
+  const pot=shape(room,new T.CylinderGeometry(.125,.095,.20,24),theme.floor,-1.14,.15,-1.12,false);
+  cylinder(room,.107,.015,theme.accent,-1.14,.257,-1.12);
+  for(let i=0;i<5;i++){
+   const a=i*2.4,x=-1.14+Math.cos(a)*.11,z=-1.12+Math.sin(a)*.11;
+   const leaf=sphere(room,.10,i%2?'#b0b9a9':'#a1ad9d',x,.34+(i%3)*.075,z);leaf.scale.set(.48,1.12,.23);leaf.rotation.set(.45, a,.45);
+  }
+  roundedBox(room,2.25,.035,1.46,theme.wall,.10,.057,.42,.008);
+  // Fine inset rug stitching avoids texture uploads.
+  for(const z of [-.25,1.09])for(let i=0;i<18;i++)box(room,.070,.002,.008,theme.trim,-.92+i*.12,.077,z,false);
+  for(const x of [-.96,1.16])for(let i=0;i<11;i++)box(room,.008,.002,.07,theme.trim,x,.077,-.20+i*.12,false);
+  contact(room,.61,.048,-1.10,.70,.29);
   contact(room,0,-.20,0,1.55,1.55);
   heart(room,roomSlots.floor[0]+.10,.36,roomSlots.floor[2]+.15,theme.floor,.19);
   // Decoration layer owns its resources; seasonal swaps never touch avatars.
