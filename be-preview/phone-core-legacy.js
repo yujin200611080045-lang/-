@@ -5833,7 +5833,7 @@ function beCoupleChooser(){
   if(m.id!==mask().id)throw Error('面具未切换，已保留原身份');
   if(view!=='couplespace'||!root.isConnected)throw Error('已离开情侣空间');
  };
- import('./phone-couple-room-entry.mjs?v=5').then(({mountRoomEntry})=>{
+ import('./phone-couple-room-entry.mjs?v=6').then(({mountRoomEntry})=>{
   if(view!=='couplespace'||!root.isConnected)return;
   mountRoomEntry(root,{
    cards:()=>db.cards,masks:()=>db.masks,currentMask:mask().id,
