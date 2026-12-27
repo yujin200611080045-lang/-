@@ -343,3 +343,11 @@
 #shell .beCoupleDateStripText strong{font-size:14px;font-weight:450;overflow-wrap:anywhere}
 #shell .beCoupleDateStripText small{font-size:11px;color:var(--cp-muted)}
 #shell .beCoupleDateStrip time{font:400 26px Georgia,serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+#shell .beCouplePage[data-memory-ready] .beCoupleDashboardGroups,#shell .beCouplePage[data-memory-ready] [data-memory-showcase="collection"]{display:none}
+#shell .beCouplePage .beCoupleLivingLinks{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+#shell .beCouplePage .beCoupleLivingLinks button{background:transparent;color:var(--cp-muted);border:0;box-shadow:none;font-size:13px;min-height:44px;padding:4px 6px}
+#shell .beCouplePage[data-memory-open] .beCoupleScroll{position:absolute;inset:0;height:100%;overflow:hidden;padding:0!important;display:block}
+#shell .beCouplePage[data-memory-open] .beCoupleScroll>:not(.beCoupleClock):not(#coupleDashboardRoom){display:none!important}
+#shell .beCouplePage[data-memory-open][data-couple-section=home] #coupleDashboardRoom{position:absolute;inset:0;width:100%;height:100%;max-height:none;margin:0;overflow:hidden}
+#shell .beCouplePage[data-memory-open][data-couple-section=home] .beCoupleClock{z-index:5;top:calc(max(44px,var(--be-safe-top,0px)) + 26px)}

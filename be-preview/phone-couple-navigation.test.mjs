@@ -134,3 +134,8 @@ test('date rail immediately follows the room and contains every birthday and ann
  assert.match(markup,/角色的生日/);assert.match(markup,/面具的生日/);
  assert.match(css,/scroll-snap-type:x mandatory/);
 });
+
+test('memory navigation preserves living photo and date routes and separates achieved medals from wallet',()=>{
+ const f=fixture(),home=f.open('home');assert.match(home,/class="beCoupleLivingLinks"/);assert.match(home,/data-memory-showcase="collection"/);
+ const achievements=f.open('achievements');assert.match(achievements,/共同成就/);assert.match(achievements,/初次同桌/);assert.doesNotMatch(achievements,/实际成就/);
+});

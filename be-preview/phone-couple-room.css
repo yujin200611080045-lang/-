@@ -45,3 +45,23 @@
 #shell .beCoupleRoomEntry .roomStage{flex:none}
 #shell .beCoupleRoomEntry[data-room-embedded] .roomStage{width:100%;margin:0;aspect-ratio:1/1.12;max-height:59vh;height:var(--room-handoff-height,auto)}
 @media(max-height:650px){#shell{--room-stage-start:calc(env(safe-area-inset-top,0px) + 90px)}#shell .beCoupleRoomEntry[data-room-embedded] .roomStage{margin:0;max-height:45vh}}
+
+/* V783: the existing canvas expands into the memory world, never a second context. */
+#shell .beCoupleRoomEntry .beMemoryControls{display:flex;flex-direction:column;gap:5px;padding:2px 12px 0;color:var(--room-muted)}
+#shell .beCoupleRoomEntry .beMemoryTools{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:2px}
+#shell .beCoupleRoomEntry .beMemoryTools button{min-height:44px;padding:5px 0;background:transparent;font-size:11px;font-weight:400;letter-spacing:.08em;color:var(--room-muted);white-space:nowrap}
+#shell .beCoupleRoomEntry .beMemoryTools [data-memory-toggle]{grid-column:2}
+#shell .beCoupleRoomEntry .beMemoryTools [data-memory-mall]{grid-column:3;justify-self:end}
+#shell .beCoupleRoomEntry .beMemoryActions{display:flex;justify-content:center;gap:8px;overflow:auto;scrollbar-width:none}
+#shell .beCoupleRoomEntry .beMemoryActions:empty{display:none}
+#shell .beCoupleRoomEntry .beMemoryActions button{font-size:12px;white-space:nowrap;padding:9px 12px;min-height:42px;border-radius:100px;background:var(--room-surface)}
+#shell .beCoupleRoomEntry .beMemoryActions button:disabled{opacity:.42}
+#shell .beMemoryLabels,#shell .beMemoryShadows{position:absolute;inset:0;pointer-events:none}
+#shell .beMemoryLabels{z-index:4}
+#shell .beMemoryShadows{z-index:-1}
+#shell .beMemoryShadow{position:absolute;border-radius:50%;transform:translate(-50%,-50%);filter:blur(2px);background:radial-gradient(ellipse,#9c8b9e28 0%,#b7aabb13 40%,transparent 70%);pointer-events:none}
+#shell .beCoupleRoomEntry button.beMemoryLabel{position:absolute;transform:translate(-50%,-50%);font-size:11px;letter-spacing:.15em;white-space:nowrap;padding:10px 8px;background:transparent;color:var(--room-muted);text-shadow:0 1px 3px var(--room-bg),0 0 6px var(--room-bg);pointer-events:auto}
+#shell .beCoupleRoomEntry[data-memory-open] :is(.roomPortrait,.roomName,.roomTarget,.roomFoot){display:none!important}
+#shell .beCoupleRoomEntry[data-memory-open] .roomStage{position:absolute;inset:145px 0 82px;width:100%;height:auto;max-height:none;aspect-ratio:auto;margin:0;overflow:hidden}
+#shell .beCoupleRoomEntry[data-memory-open] .beMemoryControls{position:absolute;bottom:max(14px,env(safe-area-inset-bottom,0px));left:10px;right:10px;padding:0 8px}
+@media(max-height:700px){#shell .beCoupleRoomEntry[data-memory-open] .roomStage{top:125px;bottom:65px}}

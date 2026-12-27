@@ -223,6 +223,27 @@ jobs:
           assert.equal(handoff.yaw,handoff.afterYaw);assert.equal(handoff.zoom,handoff.afterZoom);assert.ok(Number(handoff.zoom)>1);
           console.log('room handoff',JSON.stringify(handoff));
           const transferred=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync('/tmp/couple-room-render/handoff.png',Buffer.from(transferred.data,'base64'));
+          await ev("window.originalMemoryCanvas=document.querySelector('canvas');document.querySelector('.roomStage').dispatchEvent(new WheelEvent('wheel',{deltaY:500,cancelable:true}))");
+          let memoryReady=false;
+          for(let i=0;i<100;i++){memoryReady=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='overview' && Number(document.querySelector('.roomStage')?.dataset.memoryZoom)<.405");if(memoryReady)break;await sleep(100)}
+          assert.ok(memoryReady,'memory overview not ready');
+          const memoryMetrics=await ev("({same:window.originalMemoryCanvas===document.querySelector('canvas'),canvases:document.querySelectorAll('canvas').length,triangles:Number(document.querySelector('.roomStage').dataset.memoryTotalTriangles),calls:Number(document.querySelector('.roomStage').dataset.memoryCalls),visible:Number(document.querySelector('.roomStage').dataset.memoryVisible)})");
+          console.log('memory world metrics',JSON.stringify(memoryMetrics));
+          assert.ok(memoryMetrics.same&&memoryMetrics.canvases===1);assert.equal(memoryMetrics.triangles,47056);assert.ok(memoryMetrics.calls<=8&&memoryMetrics.visible>=3);
+          const memoryShot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync('/tmp/couple-room-render/memory-overview.png',Buffer.from(memoryShot.data,'base64'));
+          await ev("Array.from(document.querySelectorAll('.beMemoryLabel')).find(x=>x.textContent==='餐厅').click()");
+          let focused=false;
+          for(let i=0;i<80;i++){focused=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='focus' && Number(document.querySelector('.roomStage')?.dataset.memoryZoom)>.83");if(focused)break;await sleep(100)}
+          assert.ok(focused,'dining room focus did not complete');
+          assert.ok(await ev("Array.from(document.querySelectorAll('.beMemoryActions button')).some(b=>b.textContent.includes('饭菜分享'))"));
+          await ev("Array.from(document.querySelectorAll('.beMemoryActions button')).find(b=>b.textContent.includes('饭菜分享')).click()");
+          assert.equal(await ev('window.memoryRouteAudit'),'meals');
+          assert.ok(await ev("Array.from(document.querySelectorAll('.beMemoryActions button')).some(b=>b.textContent.includes('冰箱贴')&&b.disabled)"));
+          await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(900);
+          await ev("document.querySelector('button[data-memory-toggle]').click()");
+          let returned=false;for(let i=0;i<100;i++){returned=await ev("!document.querySelector('.roomStage')?.dataset.memoryMode && document.querySelector('canvas')===window.originalMemoryCanvas");if(returned)break;await sleep(100)}
+          assert.ok(returned,'living room was not restored '+JSON.stringify(await ev("({mode:document.querySelector('.roomStage')?.dataset.memoryMode,zoom:document.querySelector('.roomStage')?.dataset.memoryZoom,button:document.querySelector('button[data-memory-toggle]')?.textContent})"))+' '+errors.join(';'));
+          assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
           ws.close();
           JS
       - uses: actions/upload-artifact@v4
