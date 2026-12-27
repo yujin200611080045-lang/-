@@ -5834,7 +5834,7 @@ function beCoupleChooser(){
   if(m.id!==mask().id)throw Error('面具未切换，已保留原身份');
   if(view!=='couplespace'||!root.isConnected)throw Error('已离开情侣空间');
  };
- import('./phone-couple-room-entry.mjs?v=18').then(({mountRoomEntry})=>{
+ import('./phone-couple-room-entry.mjs?v=19').then(({mountRoomEntry})=>{
   if(view!=='couplespace'||!root.isConnected)return;
   mountRoomEntry(root,{
    cards:()=>db.cards,masks:()=>db.masks,currentMask:mask().id,
@@ -6152,7 +6152,7 @@ function coupleMountDashboard(page,c,m,s,handoff){
  paint();const timer=setInterval(()=>{if(!clock.isConnected){clearInterval(timer);return}if(!document.hidden)paint()},1000);
  const navigate=route=>{if(view!=='couplespace'||!page.isConnected||coupleSelection?.cid!==c.id||coupleSelection?.mid!==m.id||coupleState(c,m)?.status!=='active')return;if(route==='games'){beOpenGomoku(c);return}if(['future','daily','meals','pets','gifts','achievements','rewards'].includes(route))coupleShowSection(route)};
  if(handoff?.root&&typeof handoff.attach==='function'){handoff.attach(c,m,page.querySelector('#coupleRoomSettings'),root,navigate);return}
- import('./phone-couple-room-entry.mjs?v=18').then(({mountRoomEntry})=>{if(!root.isConnected)return;
+ import('./phone-couple-room-entry.mjs?v=19').then(({mountRoomEntry})=>{if(!root.isConnected)return;
   mountRoomEntry(root,{cards:()=>[c],masks:()=>[m],currentMask:m.id,fixedRole:c,settingsHost:page.querySelector('#coupleRoomSettings'),navigate,read:coupleState,look:beAvatarLook,avatar:avatarMarkup,appearance:(a,b)=>(db.coupleAppearance||{})[pair(a,b)],toneOf:beSolidTone,days:coupleDays});
  }).catch(()=>{if(root.isConnected)root.textContent='小屋暂不可用'});
 }
