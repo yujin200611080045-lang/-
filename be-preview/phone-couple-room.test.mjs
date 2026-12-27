@@ -134,3 +134,12 @@ test('glass chooser enters memory overview directly and room hotspots follow the
  assert.ok(css.includes('roomGlassFront')&&css.includes('roomGlassBack'));
  assert.ok(world.includes('beMemoryHotspot')&&world.includes('onNavigate(route)')&&world.includes('room.group.position'));
 });
+
+
+test('portrait wheel loads no renderer before entering and keeps identity scope',()=>{
+ const wheel=readFileSync(new URL('./phone-couple-wheel.mjs',import.meta.url),'utf8'),css=readFileSync(new URL('./phone-couple-wheel.css',import.meta.url),'utf8'),core=readFileSync(new URL('./phone-core-legacy.js',import.meta.url),'utf8');
+ assert.ok(wheel.includes('chooseEntry(cards(),masks(),mid,cid,read)')&&wheel.includes('enter(role,mask)')&&wheel.includes('data-wheel-mask'));
+ assert.ok(wheel.includes('pointerdown')&&wheel.includes('pointerup')&&wheel.includes('data-wheel-next'));
+ assert.doesNotMatch(wheel,/WebGLRenderer|mountCoupleRoom|openPreview\(/);assert.ok(css.includes('background:#fff')&&css.includes('opacity:.27'));
+ assert.ok(core.includes("import('./phone-couple-wheel.mjs?v=1')"));
+});
