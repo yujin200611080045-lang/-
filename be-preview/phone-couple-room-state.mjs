@@ -24,11 +24,11 @@ export const dailyPalette=Object.freeze({pink:'#F5AFBB',blush:'#F7C9CD',petal:'#
 const porcelain={wall:dailyPalette.porcelain,wallOther:dailyPalette.mist,floor:'#faf7f8',trim:'#e5d5dc',ink:'#aa8b9d',curtain:dailyPalette.petal,cabinet:dailyPalette.blush,rug:'#fff9fa',heart:dailyPalette.pink,blue:dailyPalette.sky,mint:dailyPalette.mint,yellow:dailyPalette.porcelain,accent:dailyPalette.pink};
 // Every daily palette recolors the same room geometry and leaves the avatar assets untouched.
 export const roomPaletteOptions=Object.freeze([
- {id:'neutral',name:'粉蓝日常',colors:['#F5AFBB','#F9EDEB','#88B9E6','#D0E1F1']},
- {id:'frost',name:'霜白瓷青',colors:['#F4F5F0','#E2EAEB','#C2DAE8','#6B86AA']},
- {id:'moss',name:'苔色入帘',colors:['#F4F5F0','#E7EACB','#B5C38E','#7D956D']},
- {id:'midnight',name:'黑曜糖蓝',colors:['#020202','#B2D5E5','#1F2634']},
- {id:'cafe',name:'红蓝咖啡馆',colors:['#B9210C','#F2EFE0','#F9D991','#C9DDF5']}
+ {id:'neutral',name:'粉云来信',colors:['#F5AFBB','#F9EDEB','#88B9E6','#D0E1F1']},
+ {id:'frost',name:'蓝屿清晨',colors:['#F4F5F0','#E2EAEB','#C2DAE8','#6B86AA']},
+ {id:'moss',name:'苔间小憩',colors:['#F4F5F0','#E7EACB','#B5C38E','#7D956D']},
+ {id:'midnight',name:'午夜蓝调',colors:['#020202','#B2D5E5','#1F2634']},
+ {id:'cafe',name:'红莓小馆',colors:['#B9210C','#F2EFE0','#F9D991','#C9DDF5']}
 ]);
 export const isDailyPalette=id=>roomPaletteOptions.some(p=>p.id===id);
 const daily=(overrides)=>Object.freeze({...porcelain,...overrides});

@@ -1,6 +1,6 @@
 import * as T from './park-vendor/three.module.js';
 import {roundedSolid,paddedSolid,contactTexture,makeRoomMaterial} from './phone-couple-room-surface.mjs?v=1';
-import {roomSlots,roomThemes,avatarStage,centerHeart} from './phone-couple-room-state.mjs?v=6';
+import {roomSlots,roomThemes,avatarStage,centerHeart} from './phone-couple-room-state.mjs?v=7';
 import {restoreMochi} from './homestead/mochi-device.mjs?v=8';
 import {loadLocalMochi} from './homestead/local-vrm.mjs?v=51';
 import {createSharedAvatar} from './homestead/shared-avatar.mjs?v=12';
