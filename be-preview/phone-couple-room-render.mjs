@@ -34,18 +34,26 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
     float roomN = dot(normal, roomKey);
     float roomBand = smoothstep(-0.12,0.44,roomN);
     float roomFill = smoothstep(-0.75,0.95,roomN);
-    float roomLight = 0.76 + 0.13*roomBand + 0.11*roomFill;
-    outgoingLight = diffuseColor.rgb * roomLight * mix(vec3(0.965,0.978,1.0),vec3(1.0),roomBand);
+    float roomLight = 0.59 + 0.24*roomBand + 0.17*roomFill;
+    outgoingLight = diffuseColor.rgb * roomLight * mix(vec3(0.95,0.965,1.0),vec3(1.0),roomBand);
     #include <opaque_fragment>
    `);
   };
-  m.customProgramCacheKey=()=> 'couple-porcelain-cel-v1';
+  m.customProgramCacheKey=()=> 'couple-porcelain-cel-v2';
   return m;
  }
  function shape(group,geometry,color,x,y,z,edge=true){
   const mesh=new T.Mesh(geometry,material(color));mesh.position.set(x,y,z);group.add(mesh);
-  if(edge){const ink=new T.LineSegments(new T.EdgesGeometry(geometry,26),new T.LineBasicMaterial({color:theme.ink,transparent:true,opacity:.29}));mesh.add(ink)}
+  if(edge){const ink=new T.LineSegments(new T.EdgesGeometry(geometry,26),new T.LineBasicMaterial({color:theme.ink,transparent:true,opacity:.43}));mesh.add(ink)}
   return mesh;
+ }
+ // Thin, material-matched silhouette on larger rounded objects only.
+ function softInk(mesh,color,width=.008){
+  const inkColor=new T.Color(color).lerp(new T.Color(theme.ink),.74);
+  const m=new T.MeshBasicMaterial({color:inkColor,side:T.BackSide,transparent:true,opacity:.76,depthWrite:false,toneMapped:false});
+  m.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed += normal * '+width.toFixed(4)+';')};
+  m.customProgramCacheKey=()=> 'room-soft-ink-'+width;
+  mesh.add(new T.Mesh(mesh.geometry,m));return mesh;
  }
  function box(group,w,h,d,color,x,y,z,edge=true){return shape(group,new T.BoxGeometry(w,h,d),color,x,y,z,edge)}
  function roundedBox(group,w,h,d,color,x,y,z,r=.045){
@@ -53,20 +61,20 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   const path=new T.Shape();path.moveTo(-a,-k);path.lineTo(a,-k);path.lineTo(a,k);path.lineTo(-a,k);path.closePath();
   const g=new T.ExtrudeGeometry(path,{depth:d-2*b,steps:1,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:3,curveSegments:3});
   g.translate(0,0,-(d-2*b)/2);
-  return shape(group,g,color,x,y,z,false);
+  const mesh=shape(group,g,color,x,y,z,false);return h>.075&&w>.12&&d>.075?softInk(mesh,color):mesh;
  }
  function contact(group,x,y,z,rx,rz){
   for(let i=0;i<5;i++){
-   const g=new T.CircleGeometry(1,32),m=new T.MeshBasicMaterial({color:0x9293a9,transparent:true,opacity:.035,depthWrite:false});
+   const g=new T.CircleGeometry(1,32),m=new T.MeshBasicMaterial({color:0x9293a9,transparent:true,opacity:.050,depthWrite:false});
    const o=new T.Mesh(g,m);o.rotation.x=-Math.PI/2;o.scale.set(rx*(1-i*.12),rz*(1-i*.12),1);o.position.set(x,y+i*.0004,z);group.add(o);
   }
  }
  function cylinder(group,r,h,color,x,y,z){return shape(group,new T.CylinderGeometry(r,r,h,24),color,x,y,z,false)}
- function sphere(group,r,color,x,y,z){return shape(group,new T.SphereGeometry(r,18,12),color,x,y,z,false)}
+ function sphere(group,r,color,x,y,z){const mesh=shape(group,new T.SphereGeometry(r,20,14),color,x,y,z,false);return r>=.08?softInk(mesh,color,.006):mesh}
  function heart(group,x,y,z,color,size=.25){
   const s=new T.Shape();s.moveTo(0,-.78);s.bezierCurveTo(-.3,-.45,-1,.02,-1,.48);s.bezierCurveTo(-1,1,-.36,1.18,0,.64);s.bezierCurveTo(.36,1.18,1,1,1,.48);s.bezierCurveTo(1,.02,.3,-.45,0,-.78);
   const mesh=shape(group,new T.ExtrudeGeometry(s,{depth:.23,bevelEnabled:true,bevelThickness:.10,bevelSize:.10,bevelSegments:2,steps:1,curveSegments:12}),color,x,y,z,false);
-  mesh.scale.setScalar(size);mesh.rotation.y=Math.PI/4;return mesh;
+  mesh.scale.setScalar(size);mesh.rotation.y=Math.PI/4;return softInk(mesh,color,.027);
  }
  function buildRoom(){
   clear(room);clear(decor);
@@ -84,12 +92,12 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   // architectural panelling, low furniture and a clear central stage.
   for(let i=0;i<6;i++){
    const z=-1.18+i*.46;
-   box(room,.018,.48,.39,theme.cabinet,-1.478,.37,z,false);
+   box(room,.018,.48,.39,theme.floor,-1.478,.37,z,false);
    box(room,.022,.012,.39,theme.trim,-1.461,.61,z,false);
   }
   for(let i=0;i<6;i++){
    const x=-1.18+i*.46;
-   box(room,.39,.48,.018,theme.cabinet,x,.37,-1.478,false);
+   box(room,.39,.48,.018,theme.floor,x,.37,-1.478,false);
    box(room,.39,.012,.022,theme.trim,x,.61,-1.461,false);
   }
   box(room,.045,.055,3.02,theme.trim,-1.46,.66,0,false);
@@ -108,8 +116,8 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   for(const center of [-.36,.62]){
    const vertices=[],indices=[],cols=28,rows=12,width=.43;
    for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-    const u=i/cols,v=j/rows,fold=Math.cos(u*Math.PI*8);
-    vertices.push(-1.31+.035*fold+.012*Math.sin(v*Math.PI),1.81-v*(1.12+.025*fold),center+(u-.5)*width*(.90+.10*v));
+    const u=i/cols,v=j/rows,fold=Math.cos(u*Math.PI*6);
+    vertices.push(-1.29+.048*fold+.018*Math.sin(v*Math.PI),1.81-v*(1.12+.025*fold),center+(u-.5)*width*(.90+.10*v));
    }
    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
     const a=j*(cols+1)+i,b=a+cols+1;indices.push(a,b,a+1,b,b+1,a+1);
@@ -162,10 +170,21 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
    const foot=sphere(rabbit,.047,theme.rug,x,.045,.061);foot.scale.y=.65;
   }
   sphere(rabbit,.009,theme.accent,0,.225,.092);
-  // Low pastel cushions at the back edges keep the middle free for the couple.
-  for(const [x,z,col] of [[-1.03,-.55,theme.blue],[-.70,-.91,theme.curtain]]){
-   const cushion=sphere(room,.19,col,x,.115,z);cushion.scale.set(1.12,.40,.83);
+  // Mini upholstered reading chair against the left wall, outside both avatar zones.
+  const chair=new T.Group();chair.position.set(-1.06,.042,-.42);chair.rotation.y=Math.PI/2;room.add(chair);
+  roundedBox(chair,.52,.12,.51,theme.trim,0,.15,0,.045);
+  roundedBox(chair,.47,.13,.45,theme.blue,0,.26,.025,.07);
+  roundedBox(chair,.52,.46,.16,theme.blue,0,.43,-.215,.075);
+  for(const x of [-.255,.255]){
+   roundedBox(chair,.115,.18,.47,theme.blue,x,.35,.015,.045);
+   for(const z of [-.15,.15])cylinder(chair,.025,.10,theme.trim,x*.78,.055,z);
   }
+  const pillow=roundedBox(chair,.24,.24,.085,theme.rug,.05,.43,-.115,.035);pillow.rotation.z=-.16;
+  const pHeart=heart(chair,.05,.44,-.066,theme.heart,.053);pHeart.rotation.y=0;
+  // A little oval pouf and the plant leave the central floor clear.
+  const pouf=sphere(room,.16,theme.curtain,-.54,.12,-1.0);pouf.scale.set(1.12,.50,.88);
+  contact(room,-1.06,.048,-.42,.37,.36);
+
   // Small neutral plant and a few books, all clear of the standing area.
   const pot=shape(room,new T.CylinderGeometry(.125,.095,.20,24),theme.floor,-1.14,.15,-1.12,false);
   cylinder(room,.107,.015,theme.accent,-1.14,.257,-1.12);
@@ -178,6 +197,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   for(const z of [-.25,1.09])for(let i=0;i<18;i++)box(room,.070,.002,.008,theme.trim,-.92+i*.12,.077,z,false);
   for(const x of [-.96,1.16])for(let i=0;i<11;i++)box(room,.008,.002,.07,theme.trim,x,.077,-.20+i*.12,false);
   contact(room,.61,.048,-1.10,.70,.29);
+  contact(room,-1.14,.048,-1.12,.20,.19);
   contact(room,0,-.20,0,1.55,1.55);
   heart(room,roomSlots.floor[0]+.10,.36,roomSlots.floor[2]+.15,theme.heart,.23);
   // Decoration layer owns its resources; seasonal swaps never touch avatars.
