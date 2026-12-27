@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {chooseEntry,activeRoles,cycle,roomSlots,roomThemes,avatarStage,centerHeart} from './phone-couple-room-state.mjs';
+const a={id:'a'},b={id:'b'},c={id:'c'},m={id:'m'},n={id:'n'},z={id:'z'};
+const cards=[a,b,c],masks=[m,n,z],data={'a:m':{status:'active'},'b:m':{status:'pending'},'c:m':{status:'active'},'b:n':{status:'active'}};
+const read=(c,m)=>data[c.id+':'+m.id];
+test('room preview contains only bound characters for the selected mask and never mutates source identities',()=>{
+ assert.deepEqual(activeRoles(cards,m,read),[a,c]);assert.equal(chooseEntry(cards,masks,'m','b',read).role,a);
+ assert.equal(chooseEntry(cards,masks,'m','c',read).role,c);
+ assert.equal(chooseEntry(cards,masks,'n','c',read).role,b);
+ assert.equal(chooseEntry(cards,masks,'z','a',read).role,null);
+ assert.deepEqual(cards,[a,b,c]);assert.deepEqual(masks,[m,n,z]);assert.equal(cycle([a,c],'a',-1),c);assert.equal(cycle([a,c],'c',1),a);assert.equal(cycle([],'a',1),null);
+});
+test('season themes share the same permanent decoration mount points',()=>{
+ assert.deepEqual(Object.keys(roomSlots),['hanging','leftWall','rightWall','shelf','floor','corner']);
+ for(const v of Object.values(roomSlots))assert.equal(v.length,3);
+ for(const t of Object.values(roomThemes))for(const k of ['wall','floor','trim','accent','ink'])assert.match(t[k],/^#[a-f0-9]{6}$/i);
+});
+test('entry uses pointer swipes, local avatar pipeline, independent scene and cleanup',()=>{
+ const entry=readFileSync(new URL('./phone-couple-room-entry.mjs',import.meta.url),'utf8'),render=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8'),css=readFileSync(new URL('./phone-couple-room.css',import.meta.url),'utf8');
+ assert.match(entry,/pointerdown/);assert.match(entry,/pointerup/);assert.match(entry,/Math.abs\(d\)>=22/);assert.match(css,/writing-mode:vertical-rl/);
+ assert.match(render,/OrthographicCamera/);assert.match(render,/makeRoomMaterial/);assert.match(render,/loadLocalMochi\(base,\{textureBudget:true/);assert.match(render,/createSharedAvatar/);
+ assert.match(render,/cancelAnimationFrame\(frame\)/);assert.match(render,/renderer.dispose\(\)/);assert.match(render,/document.hidden/);assert.doesNotMatch(render,/mountIsland\(/);
+});
+
+test('room and preview use the exact current homestead private avatar pipeline, never legacy public figures',()=>{
+ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+ const render=read('./phone-couple-room-render.mjs'),preview=read('./phone-couple-room-preview.html'),home=read('./homestead/character-3d.mjs'),app=read('./homestead/app.mjs');
+ for(const [name,source] of [['local-vrm',home],['shared-avatar',home],['mochi-device',app]]){
+  const version=source.match(new RegExp(name+'\\.mjs\\?v=(\\d+)'))?.[1];
+  assert.ok(version,name);assert.ok(render.includes(name+'.mjs?v='+version),name+' version mismatch');
+ }
+ assert.doesNotMatch(render+preview,/loadAvatarModel|instantiateAvatar|loadPreviewAvatar|hand-painted\.glb/);
+ assert.match(render,/本机尚未导入新版家园素体/);
+ assert.match(render,/local\.group\.scale\.setScalar\(1\.18\)/);
+ assert.match(render,/roundedBox/);
+});
+
+test('daily room heart is at the exact midpoint of symmetric avatar slots',()=>{
+ for(const axis of [0,2])assert.equal(centerHeart[axis],(avatarStage[0][axis]+avatarStage[1][axis])/2);
+ assert.equal(avatarStage[0][0]-avatarStage[0][2],-(avatarStage[1][0]-avatarStage[1][2]));
+ const entry=readFileSync(new URL('./phone-couple-room-entry.mjs',import.meta.url),'utf8');assert.doesNotMatch(entry,/data-room-theme/);
+});
+
+test('daily pink blue room uses reference swatches and real static shadow lighting',async()=>{
+ const {dailyPalette}=await import('./phone-couple-room-state.mjs');
+ assert.equal(dailyPalette.sky,'#88B9E6');assert.equal(dailyPalette.pink,'#F5AFBB');assert.equal(dailyPalette.mist,'#D0E1F1');
+ const source=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8');
+ assert.match(source,/shadowMap\.enabled=true/);assert.match(source,/shadowMap\.autoUpdate=false/);assert.match(source,/shadow\.mapSize\.set\(1024,1024\)/);assert.match(source,/receiveShadow=true/);assert.match(source,/shadowMap\.needsUpdate=true/);
+ assert.doesNotMatch(source,/outgoingLight = diffuseColor\.rgb \* roomLight/);
+});
+
+test('daily room key lights the open side and the heart avoids a long cast shadow',()=>{
+ const source=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8');
+ assert.match(source,/sun\.position\.set\(-2\.4,8\.0,4\.2\)/);
+ assert.match(source,/mesh\.castShadow=!isShell/);
+ assert.match(source,/love\.traverse\(n=>\{if\(n\.isMesh\)n\.castShadow=false\}\)/);
+ assert.match(source,/shadowMap\.type=T\.PCFShadowMap/);
+});
+
+test('soft curved solids and localized AO are independent of weak cast shadows',async()=>{
+ const source=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8');
+ const surface=readFileSync(new URL('./phone-couple-room-surface.mjs',import.meta.url),'utf8');
+ assert.match(surface,/mix\(0\.90,1\.0,getShadowMask\(\)\)/);
+ assert.match(surface,/floorMask/);assert.match(surface,/topAO/);
+ assert.match(source,/s\.getSpacedPoints\(80\)/);assert.match(source,/cushion\(chair/);
+ const {roundedSolid,paddedSolid,contactTexture}=await import('./phone-couple-room-surface.mjs');
+ for(const [g,w,h,d] of [[roundedSolid(1,.5,.3,.12),1,.5,.3],[paddedSolid(.5,.2,.4),.5,.2,.4]]){
+  g.computeBoundingBox();const b=g.boundingBox;
+  for(const [axis,expected] of [['x',w],['y',h],['z',d]])assert.ok(Math.abs(b.max[axis]-b.min[axis]-expected)<.005);
+  const n=g.attributes.normal;for(let i=0;i<n.count;i++)assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<.001);
+  assert.ok(g.index.count/3<3000);g.dispose();
+ }
+ const t=contactTexture();assert.equal(t.image.width,64);assert.equal(t.image.data[3],0);assert.ok(t.image.data[(32*64+32)*4+3]>250);t.dispose();
+});
+
+test('front couple row and five daily palettes share the same geometry',async()=>{
+ const {roomPaletteOptions,isDailyPalette,roomThemes,avatarStage,centerHeart}=await import('./phone-couple-room-state.mjs');
+ assert.equal(roomPaletteOptions.length,5);assert.ok(centerHeart[0]>.3&&centerHeart[2]>.3);
+ assert.equal(avatarStage[0][0]+avatarStage[0][2],avatarStage[1][0]+avatarStage[1][2]);
+ assert.ok(centerHeart[1]<.46);
+ for(const p of roomPaletteOptions){assert.ok(isDailyPalette(p.id));const t=roomThemes[p.id];for(const key of ['wall','wallOther','floor','trim','ink','curtain','cabinet','rug','heart','blue','mint','window','windowLight','plant','contact'])assert.match(t[key],/^#[0-9a-f]{6}$/i)}
+ assert.equal(roomThemes.frost.heart,'#6B86AA');assert.equal(roomThemes.moss.heart,'#7D956D');assert.equal(roomThemes.midnight.trim,'#020202');assert.equal(roomThemes.cafe.heart,'#B9210C');
+ assert.equal(isDailyPalette('spring'),false);
+});
