@@ -23,3 +23,16 @@ test('entry uses pointer swipes, local avatar pipeline, independent scene and cl
  assert.match(render,/OrthographicCamera/);assert.match(render,/MeshToonMaterial/);assert.match(render,/loadLocalMochi\(base,\{textureBudget:true/);assert.match(render,/createSharedAvatar/);
  assert.match(render,/cancelAnimationFrame\(frame\)/);assert.match(render,/renderer.dispose\(\)/);assert.match(render,/document.hidden/);assert.doesNotMatch(render,/mountIsland\(/);
 });
+
+test('room and preview use the exact current homestead private avatar pipeline, never legacy public figures',()=>{
+ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+ const render=read('./phone-couple-room-render.mjs'),preview=read('./phone-couple-room-preview.html'),home=read('./homestead/character-3d.mjs'),app=read('./homestead/app.mjs');
+ for(const [name,source] of [['local-vrm',home],['shared-avatar',home],['mochi-device',app]]){
+  const version=source.match(new RegExp(name+'\\.mjs\\?v=(\\d+)'))?.[1];
+  assert.ok(version,name);assert.ok(render.includes(name+'.mjs?v='+version),name+' version mismatch');
+ }
+ assert.doesNotMatch(render+preview,/loadAvatarModel|instantiateAvatar|loadPreviewAvatar|hand-painted\.glb/);
+ assert.match(render,/本机尚未导入新版家园素体/);
+ assert.match(render,/local\.group\.scale\.setScalar\(1\.18\)/);
+ assert.match(render,/roundedBox/);
+});
