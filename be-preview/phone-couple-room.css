@@ -65,3 +65,34 @@
 #shell .beCoupleRoomEntry[data-memory-open] .roomStage{position:absolute;inset:145px 0 82px;width:100%;height:auto;max-height:none;aspect-ratio:auto;margin:0;overflow:hidden}
 #shell .beCoupleRoomEntry[data-memory-open] .beMemoryControls{position:absolute;bottom:max(14px,env(safe-area-inset-bottom,0px));left:10px;right:10px;padding:0 8px}
 @media(max-height:700px){#shell .beCoupleRoomEntry[data-memory-open] .roomStage{top:125px;bottom:65px}}
+
+/* Glass memory chooser: real room canvas, clear optical rim, no extra WebGL context. */
+#shell>.beCoupleRoomEntry[data-room-glass]{min-height:100%;justify-content:flex-start}
+#shell .beCoupleRoomEntry [class^=roomGlass]{display:none}
+#shell .beCoupleRoomEntry[data-room-glass] .roomStage{width:min(100%,420px);margin:clamp(12px,4vh,36px) auto 0;aspect-ratio:1;max-height:46vh;cursor:pointer}
+#shell .beCoupleRoomEntry[data-room-glass] :is(.roomGlassBack,.roomGlassFront){display:block;position:absolute;inset:3%;border-radius:50%;pointer-events:none}
+#shell .beCoupleRoomEntry[data-room-glass] .roomGlassBack{z-index:-1;background:radial-gradient(circle at 44% 41%,transparent 58%,#e4dce019 72%,#aebac92b 96%);box-shadow:inset 0 0 1px 1px #a2aab43c,inset 0 -8px 14px #d8c7d526,0 17px 24px -20px #99869f70}
+#shell .beCoupleRoomEntry[data-room-glass] .roomGlassFront{z-index:3;background:radial-gradient(ellipse at 30% 14%,#fff9 0%,transparent 16%),radial-gradient(ellipse at 87% 66%,#fff8,transparent 17%);box-shadow:inset 1px 2px 2px #fff,inset -2px -2px 4px #b8bdcc30,inset 4px 6px 8px #fff7}
+#shell .beCoupleRoomEntry[data-room-glass] .roomGlassFront:before{content:'';position:absolute;left:9%;top:7%;width:32%;height:17%;border-radius:50%;border-top:3px solid #fffd;transform:rotate(-42deg)}
+#shell .beCoupleRoomEntry[data-room-glass] :is(.roomPortrait,.roomName,.roomTarget,.beMemoryLabels,.beMemoryShadows){display:none!important}
+#shell .beCoupleRoomEntry[data-room-glass] .roomFoot{margin-top:-12px;position:relative;z-index:4;gap:12px;padding:0}
+#shell .beCoupleRoomEntry .roomPair{display:flex;justify-content:center;gap:0;align-items:center}
+#shell .beCoupleRoomEntry .roomPair [data-room-face]{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;overflow:hidden;background:var(--room-surface);box-shadow:0 0 0 2px var(--room-bg)}
+#shell .beCoupleRoomEntry .roomPair [data-room-face] :is(img,.socialavatar){width:100%;height:100%;object-fit:cover;border:0;border-radius:50%}
+#shell .beCoupleRoomEntry .roomPair button{background:none;padding:0;min-height:0;min-width:0}
+#shell .beCoupleRoomEntry .roomPicker{display:flex;align-items:center;justify-content:space-between;width:min(78%,300px)}
+#shell .beCoupleRoomEntry .roomPicker strong{font-size:23px;font-weight:450;letter-spacing:.13em;color:var(--room-ink)}
+#shell .beCoupleRoomEntry .roomPicker button{background:transparent;width:44px;min-height:44px;font-size:26px;font-weight:300;color:var(--room-muted);padding:0}
+#shell .beCoupleRoomEntry .roomPicker button:disabled{opacity:.22}
+#shell .beCoupleRoomEntry[data-room-glass] .roomEnter{background:#ead9df55;color:var(--room-ink);width:55%;font-size:13px;min-height:45px}
+#shell .beCoupleRoomEntry .roomDots{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+#shell .beCoupleRoomEntry .roomDots button{width:22px;height:22px;min-height:0;padding:0;display:grid;place-items:center;background:transparent}
+#shell .beCoupleRoomEntry .roomDots button:before{content:'';width:6px;height:6px;border-radius:50%;background:#b3a9b04f}
+#shell .beCoupleRoomEntry .roomDots button[aria-current=true]:before{background:#b990a3}
+#shell .beCoupleRoomEntry[data-room-glass] .roomTitle small{display:none}
+#shell .beCoupleRoomEntry[data-room-glass] .roomTitle h1{margin:0;font-size:25px;letter-spacing:.2em}
+#shell .beCoupleRoomEntry .beMemoryHotspots{position:absolute;inset:0;pointer-events:none;z-index:5}
+#shell .beCoupleRoomEntry .beMemoryHotspot{position:absolute;transform:translate(-50%,-50%);border-radius:20px;min-height:38px;min-width:38px;padding:6px 10px;background:var(--room-surface);color:var(--room-ink);font-size:10px;letter-spacing:.06em;white-space:nowrap;pointer-events:auto;box-shadow:0 1px 5px #78687912}
+#shell .beCoupleRoomEntry .beMemoryHotspot:disabled{opacity:.48;pointer-events:none}
+#shell .beCoupleRoomEntry[data-memory-open] .beMemoryActions{display:none}
+@media(max-height:700px){#shell .beCoupleRoomEntry[data-room-glass] .roomStage{max-height:40vh;margin-top:8px}#shell .beCoupleRoomEntry[data-room-glass] .roomFoot{gap:6px}#shell .beCoupleRoomEntry .roomPair [data-room-face]{width:44px;height:44px}}
