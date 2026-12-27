@@ -125,3 +125,12 @@ test('approved memory world is six real mesh batches with the approved natural a
  const renderer=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8'),world=readFileSync(new URL('./phone-couple-memory-world.mjs',import.meta.url),'utf8');
  assert.match(renderer,/createMemoryWorld\(renderer,host/);assert.match(renderer,/if\(memory\)\{memory.render\(t\);return\}/);assert.doesNotMatch(world,/new T\.WebGLRenderer/);assert.match(world,/PerspectiveCamera/);assert.match(world,/memoryPositions/);
 });
+
+
+test('glass chooser enters memory overview directly and room hotspots follow the room projection',()=>{
+ const entry=readFileSync(new URL('./phone-couple-room-entry.mjs',import.meta.url),'utf8'),world=readFileSync(new URL('./phone-couple-memory-world.mjs',import.meta.url),'utf8'),css=readFileSync(new URL('./phone-couple-room.css',import.meta.url),'utf8');
+ assert.ok(entry.includes('scene.openPreview()')&&entry.includes('scene.openOverview()'));
+ assert.ok(entry.includes('data-room-prev')&&entry.includes('data-room-next')&&entry.includes('data-room-face'));
+ assert.ok(css.includes('roomGlassFront')&&css.includes('roomGlassBack'));
+ assert.ok(world.includes('beMemoryHotspot')&&world.includes('onNavigate(route)')&&world.includes('room.group.position'));
+});
