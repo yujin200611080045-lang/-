@@ -17,7 +17,7 @@ export const roomSlots=Object.freeze({
  shelf:[.95,.91,-1.24],floor:[0,.045,.25],corner:[-1.12,.05,-1.12]
 });
 export const roomThemes=Object.freeze({
- neutral:{wall:'#e9e8e6',floor:'#f7f6f3',trim:'#d1cfcb',accent:'#8a8987',ink:'#8b8784'},
- spring:{wall:'#f1eae5',floor:'#f5eee5',trim:'#d9c4b8',accent:'#bd554a',ink:'#9b7770'},
- birthday:{wall:'#eeebef',floor:'#f7f4f3',trim:'#d6cbd8',accent:'#a78da7',ink:'#928494'}
+ neutral:{wall:'#f8eee5',floor:'#f9e6cf',trim:'#e4cbb7',accent:'#ca8e99',ink:'#a37c77',curtain:'#f9e1e5',cabinet:'#eac2c8',rug:'#fff5df',heart:'#e8a0af',blue:'#c5dce5',yellow:'#f3d38f'},
+ spring:{wall:'#fff0e4',floor:'#f9e5cb',trim:'#dfbda5',accent:'#d16d65',ink:'#a77771',curtain:'#f7d8ca',cabinet:'#efbcae',rug:'#fff3d8',heart:'#e28e81',blue:'#c5dce5',yellow:'#f3cf82'},
+ birthday:{wall:'#f5eaf5',floor:'#fae9d8',trim:'#e2c9d9',accent:'#bc90c5',ink:'#a284a0',curtain:'#efd8ed',cabinet:'#ddc3e7',rug:'#fff3dd',heart:'#e8a5c6',blue:'#c5dce5',yellow:'#f3d38f'}
 });
