@@ -299,7 +299,8 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   // Keep the cutaway's open faces toward the viewer. Looking through its
   // opaque rear walls would hide the couple.
   yaw=T.MathUtils.clamp(yaw-dx*.008,.10,Math.PI/2-.10);
-  pitch=T.MathUtils.clamp(pitch+dy*.006,.57,1.30);
+  // Invert vertical orbit relative to the previous gesture convention.
+  pitch=T.MathUtils.clamp(pitch-dy*.006,.57,1.30);
   cameraPose();positions();dirty=true;
  }
  function zoomBy(factor){if(!Number.isFinite(factor)||factor<=0)return;zoom=T.MathUtils.clamp(zoom*factor,.75,2.4);cameraPose();positions();dirty=true}

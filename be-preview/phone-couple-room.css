@@ -17,7 +17,6 @@
 #shell .beCoupleRoomEntry .roomPortrait img{width:100%;height:100%;object-fit:cover}
 #shell .beCoupleRoomEntry [hidden]{display:none!important}
 #shell .beCoupleRoomEntry .roomMeta{display:flex;justify-content:space-between;padding:0 22px;color:var(--room-muted);font-size:10px;letter-spacing:.10em;align-items:center}
-#shell .beCoupleRoomEntry .roomHint{font-size:11px;color:var(--room-muted);text-align:center;margin:8px 0 0;line-height:1.75}
 #shell .beCoupleRoomEntry .roomFoot{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:clamp(16px,5vh,44px);padding-top:0;text-align:center}
 #shell .beCoupleRoomEntry .roomDays{font-size:14px;letter-spacing:.12em;margin:0;color:var(--room-ink)}
 #shell .beCoupleRoomEntry .roomEnter{border-radius:32px;min-height:48px;padding:12px 30px;background:var(--room-ink);color:var(--room-bg);width:70%;font-size:14px;letter-spacing:.18em}

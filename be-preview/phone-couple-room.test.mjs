@@ -93,3 +93,10 @@ test('white default and independent orbit, pinch and floating stage preserve ide
  assert.match(render,/prefers-reduced-motion/);assert.match(render,/Math.sin\(phase\)\*\.055/);
  assert.match(render,/clamp\(zoom\*factor,\.75,2\.4\)/);
 });
+
+test('vertical room orbit follows revised swipe convention and visible gesture copy is removed',()=>{
+ const entry=readFileSync(new URL('./phone-couple-room-entry.mjs',import.meta.url),'utf8'),render=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8');
+ assert.match(render,/pitch=T\.MathUtils\.clamp\(pitch-dy\*\.006,\.57,1\.30\)/);
+ assert.doesNotMatch(entry,/class="roomHint"|拖动小屋旋转|双指缩放/);
+ assert.match(entry,/data-room-reset/);assert.match(entry,/data-room-zoom/);assert.match(entry,/gesture\?\.kind==='switch'/);
+});
