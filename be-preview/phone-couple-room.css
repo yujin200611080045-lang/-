@@ -69,7 +69,7 @@
 /* Glass memory chooser: real room canvas, clear optical rim, no extra WebGL context. */
 #shell>.beCoupleRoomEntry[data-room-glass]{min-height:100%;justify-content:flex-start}
 #shell .beCoupleRoomEntry [class^=roomGlass]{display:none}
-#shell .beCoupleRoomEntry[data-room-glass] .roomStage{width:min(100%,420px);margin:clamp(12px,4vh,36px) auto 0;aspect-ratio:1;max-height:46vh;cursor:pointer}
+#shell .beCoupleRoomEntry[data-room-glass] .roomStage{width:min(100%,46vh,420px);margin:clamp(12px,4vh,36px) auto 0;aspect-ratio:1;max-height:46vh;cursor:pointer}
 #shell .beCoupleRoomEntry[data-room-glass] :is(.roomGlassBack,.roomGlassFront){display:block;position:absolute;inset:3%;border-radius:50%;pointer-events:none}
 #shell .beCoupleRoomEntry[data-room-glass] .roomGlassBack{z-index:-1;background:radial-gradient(circle at 44% 41%,transparent 58%,#e4dce019 72%,#aebac92b 96%);box-shadow:inset 0 0 1px 1px #a2aab43c,inset 0 -8px 14px #d8c7d526,0 17px 24px -20px #99869f70}
 #shell .beCoupleRoomEntry[data-room-glass] .roomGlassFront{z-index:3;background:radial-gradient(ellipse at 30% 14%,#fff9 0%,transparent 16%),radial-gradient(ellipse at 87% 66%,#fff8,transparent 17%);box-shadow:inset 1px 2px 2px #fff,inset -2px -2px 4px #b8bdcc30,inset 4px 6px 8px #fff7}
@@ -95,4 +95,4 @@
 #shell .beCoupleRoomEntry .beMemoryHotspot{position:absolute;transform:translate(-50%,-50%);border-radius:20px;min-height:38px;min-width:38px;padding:6px 10px;background:var(--room-surface);color:var(--room-ink);font-size:10px;letter-spacing:.06em;white-space:nowrap;pointer-events:auto;box-shadow:0 1px 5px #78687912}
 #shell .beCoupleRoomEntry .beMemoryHotspot:disabled{opacity:.48;pointer-events:none}
 #shell .beCoupleRoomEntry[data-memory-open] .beMemoryActions{display:none}
-@media(max-height:700px){#shell .beCoupleRoomEntry[data-room-glass] .roomStage{max-height:40vh;margin-top:8px}#shell .beCoupleRoomEntry[data-room-glass] .roomFoot{gap:6px}#shell .beCoupleRoomEntry .roomPair [data-room-face]{width:44px;height:44px}}
+@media(max-height:700px){#shell .beCoupleRoomEntry[data-room-glass] .roomStage{width:min(100%,40vh,420px);max-height:40vh;margin-top:8px}#shell .beCoupleRoomEntry[data-room-glass] .roomFoot{gap:6px}#shell .beCoupleRoomEntry .roomPair [data-room-face]{width:44px;height:44px}}
