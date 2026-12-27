@@ -14,15 +14,16 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  renderer.outputColorSpace=T.SRGBColorSpace;renderer.domElement.setAttribute('aria-hidden','true');host.prepend(renderer.domElement);
  // Neutral key + cool fill, without a yellow cast. Real geometry occlusion is
  // baked into a small reusable static shadow map, never a full-screen AO pass.
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
- scene.add(new T.HemisphereLight(0xffffff,0xd9dfef,.94));
- const sun=new T.DirectionalLight(0xffffff,1.85);sun.position.set(-3.8,6,4.6);sun.castShadow=true;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
+ scene.add(new T.HemisphereLight(0xffffff,0xe7e2ef,1.26));
+ // Place the key over the open side so the cutaway walls do not block daylight.
+ const sun=new T.DirectionalLight(0xffffff,1.13);sun.position.set(2.2,8.0,3.6);sun.castShadow=true;
  sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-3.4,right:3.4,top:3.4,bottom:-3.4,near:.2,far:15});
- sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00025;sun.shadow.normalBias=.018;sun.shadow.radius=3;
+ sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00025;sun.shadow.normalBias=.018;sun.shadow.radius=3.4;
  scene.add(sun);scene.add(sun.target);
- const fill=new T.DirectionalLight(0xe6efff,.28);fill.position.set(5,2,-3);scene.add(fill);
+ const fill=new T.DirectionalLight(0xf2efff,.36);fill.position.set(-3,3,4);scene.add(fill);
  const room=new T.Group(),decor=new T.Group();scene.add(room,decor);
- const ramp=new T.DataTexture(new Uint8Array([48,80,118,164,202,229,246,255]),8,1,T.RedFormat);
+ const ramp=new T.DataTexture(new Uint8Array([85,112,148,182,211,231,247,255]),8,1,T.RedFormat);
  ramp.minFilter=ramp.magFilter=T.LinearFilter;ramp.needsUpdate=true;
  let theme=roomThemes.neutral,closed=false,frame=0,last=0,dirty=true,visible=true;
  const slots=avatarStage.map(p=>({id:null,local:null,shared:null,token:0,position:new T.Vector3(...p)}));
@@ -37,17 +38,18 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   // A modest diffuse floor lifts the dark side without flattening the object.
   m.onBeforeCompile=shader=>{
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    outgoingLight = diffuseColor.rgb * 0.15 + outgoingLight * 0.86;
+    outgoingLight = diffuseColor.rgb * 0.26 + outgoingLight * 0.74;
     #include <opaque_fragment>
    `);
   };
-  m.customProgramCacheKey=()=> 'couple-pink-blue-shadow-cel-v1';
+  m.customProgramCacheKey=()=> 'couple-pink-blue-shadow-cel-v2';
   return m;
  }
  function shape(group,geometry,color,x,y,z,edge=true){
   const mesh=new T.Mesh(geometry,material(color));mesh.position.set(x,y,z);group.add(mesh);mesh.receiveShadow=true;
   // Exclude tiny trim, floor seams and thin cloth from the shadow caster list.
-  geometry.computeBoundingBox();const extent=geometry.boundingBox.getSize(new T.Vector3());mesh.castShadow=extent.x>.065&&extent.y>.085&&extent.z>.065;
+  geometry.computeBoundingBox();const extent=geometry.boundingBox.getSize(new T.Vector3());const isShell=extent.y>1.8&&Math.max(extent.x,extent.z)>2.8;
+  mesh.castShadow=!isShell&&extent.x>.065&&extent.y>.085&&extent.z>.065;
   if(edge){const ink=new T.LineSegments(new T.EdgesGeometry(geometry,26),new T.LineBasicMaterial({color:theme.ink,transparent:true,opacity:.43}));mesh.add(ink)}
   return mesh;
  }
@@ -69,7 +71,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  }
  function contact(group,x,y,z,rx,rz){
   for(let i=0;i<5;i++){
-   const g=new T.CircleGeometry(1,32),m=new T.MeshBasicMaterial({color:0x9891ac,transparent:true,opacity:.062,depthWrite:false});
+   const g=new T.CircleGeometry(1,32),m=new T.MeshBasicMaterial({color:0xaaa0b8,transparent:true,opacity:.040,depthWrite:false});
    const o=new T.Mesh(g,m);o.rotation.x=-Math.PI/2;o.scale.set(rx*(1-i*.12),rz*(1-i*.12),1);o.position.set(x,y+i*.0004,z);group.add(o);
   }
  }
@@ -220,7 +222,9 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   love.name='couple-heart-center';
   // Tiny soft highlight on the inflated heart, not a specular plastic glare.
   const glint=sphere(love,.12,'#fff1fa',-.48,.53,.205);glint.scale.set(1.1,.45,.12);glint.rotation.z=.42;
-  contact(room,centerHeart[0],.081,centerHeart[2],.19,.14);
+  // The floating heart uses only its compact, soft contact shadow, not a long sun silhouette.
+  love.traverse(n=>{if(n.isMesh)n.castShadow=false});
+  contact(room,centerHeart[0],.081,centerHeart[2],.22,.17);
   // Decoration layer owns its resources; seasonal swaps never touch avatars.
   if(theme===roomThemes.spring){
    for(const x of [-.72,.72]){const lantern=sphere(decor,.13,theme.accent,x,1.77,-1.32);lantern.scale.y=1.2;cylinder(decor,.018,.14,theme.accent,x,1.58,-1.32)}

@@ -50,3 +50,11 @@ test('daily pink blue room uses reference swatches and real static shadow lighti
  assert.match(source,/shadowMap\.enabled=true/);assert.match(source,/shadowMap\.autoUpdate=false/);assert.match(source,/shadow\.mapSize\.set\(1024,1024\)/);assert.match(source,/receiveShadow=true/);assert.match(source,/shadowMap\.needsUpdate=true/);
  assert.doesNotMatch(source,/outgoingLight = diffuseColor\.rgb \* roomLight/);
 });
+
+test('daily room key lights the open side and the heart avoids a long cast shadow',()=>{
+ const source=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8');
+ assert.match(source,/sun\.position\.set\(2\.2,8\.0,3\.6\)/);
+ assert.match(source,/mesh\.castShadow=!isShell/);
+ assert.match(source,/love\.traverse\(n=>\{if\(n\.isMesh\)n\.castShadow=false\}\)/);
+ assert.match(source,/shadowMap\.type=T\.PCFShadowMap/);
+});
