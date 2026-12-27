@@ -105,9 +105,9 @@
 
 /* Content only. The surface beneath these cards is the original WebGL wall/table mesh. */
 #shell .beCouplePage:has(#coupleDashboardRoom[data-furniture-route]) .beCoupleClock{display:none}
-#shell .beCoupleRoomEntry[data-furniture-route="daily"] .roomStage{inset:104px 0 72px}
-#shell .beCoupleRoomEntry[data-furniture-route="meals"] .roomStage{inset:185px 0 72px}
-#shell .beFurnitureTools{position:absolute;z-index:7;top:calc(max(44px,var(--be-safe-top,0px)) + 18px);left:22px;right:22px;color:var(--room-ink);pointer-events:auto}
+#shell .beCoupleRoomEntry[data-furniture-route="daily"] .roomStage{inset:142px 0 72px}
+#shell .beCoupleRoomEntry[data-furniture-route="meals"] .roomStage{inset:228px 0 72px}
+#shell .beFurnitureTools{position:absolute;z-index:7;top:calc(max(44px,var(--be-safe-top,0px)) + 66px);left:22px;right:22px;color:var(--room-ink);pointer-events:auto}
 #shell .beFurnitureTools[hidden]{display:none!important}
 #shell .beFurnitureTools button{background:none;color:inherit;border:0;min-height:32px;padding:4px 8px;font-size:13px}
 #shell .beFurnitureTools button:disabled{opacity:.3}
@@ -117,16 +117,19 @@
 #shell .beFurniturePlane{position:absolute;top:0;left:0;width:320px;height:184px;transform-origin:0 0;z-index:6;pointer-events:none;box-sizing:border-box;background:none!important;border:0!important;box-shadow:none!important;visibility:hidden;padding:0}
 #shell .beFurniturePlane[data-furniture="meals"]{height:292px}
 #shell .beFurniturePlane :is(button,summary,details,a){pointer-events:auto}
-.beWallCards{display:grid;width:100%;height:100%;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px 12px;box-sizing:border-box;padding:4px 8px}
-#shell button.beWallCard{position:relative;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:2px;min-width:0;min-height:0;padding:5px 7px 4px;background:#fffaf6;color:#574b50;border:0;border-radius:1px;box-shadow:1px 2px 0 #52465336;transform:rotate(-2deg);text-align:center;font-size:9px;line-height:1.2}
-#shell button.beWallCard:nth-child(even){transform:rotate(2deg)}
-#shell button.beWallCard:before{content:"";position:absolute;top:-3px;left:calc(50% - 3px);width:6px;height:6px;background:#dba6b9;border-radius:50%;box-shadow:1px 1px 0 #916b7a}
-#shell button.beWallCard[data-owner="user"]:before{background:#85b0d5;box-shadow:1px 1px 0 #557c9d}
-.beWallCard img{height:42px;max-width:100%;object-fit:contain;display:block;border-radius:0!important}
-.beWallText,.beWallAnnotation{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;max-width:100%;overflow-wrap:anywhere}
-.beWallCard:not(:has(img)) .beWallText{-webkit-line-clamp:3;font-size:11px}
-.beWallStamp{white-space:nowrap;font-size:8px;opacity:.8;font-variant-numeric:tabular-nums}
-.beWallAnnotation{font-size:8px;color:#816d77}
+
+#shell .beFurniturePlane[data-furniture="daily"]{inset:0;width:100%;height:100%;transform:none;pointer-events:none}
+#shell .beAlbumPage{position:absolute;top:0;left:0;width:150px;height:220px;transform-origin:0 0;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;padding:11px 9px 19px;color:#463c43;pointer-events:none;visibility:hidden}
+#shell .beAlbumPage.beAlbumTurning{z-index:3;pointer-events:none}
+#shell .beAlbumTurning *{pointer-events:none!important}
+#shell button.beAlbumRecord{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:5px;min-width:0;width:100%;min-height:0;padding:0;color:inherit;background:none;border:0;border-radius:0;text-align:center;box-shadow:none;font-size:10px;line-height:1.45}
+.beAlbumRecord img{width:100%;height:105px;object-fit:contain;display:block;border-radius:0!important;filter:drop-shadow(1px 2px 1px #58475125)}
+.beAlbumText,.beAlbumAnnotation{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;overflow-wrap:anywhere}
+.beAlbumRecord:not(:has(img)) .beAlbumText{-webkit-line-clamp:8;font-size:13px}
+.beAlbumAnnotation{font-size:9px;color:#665a60;-webkit-line-clamp:2}
+.beAlbumStamp{font-size:9px;opacity:.75;white-space:nowrap;font-variant-numeric:tabular-nums}
+.beAlbumNumber{position:absolute;bottom:5px;font-size:8px;opacity:.55}
+.beAlbumEmpty{font-size:12px;letter-spacing:.09em;color:#84757b}
 #shell .beFurnitureDialog{max-width:min(90vw,480px);max-height:82vh;overflow:auto;padding:20px;background:#fff;color:#333;border:0;border-radius:12px}
 .beFurnitureDialog form{display:grid;gap:10px}.beFurnitureDialog label{display:grid;gap:4px;font-size:13px}
 .beFurnitureDialog textarea{min-height:65px}.beFurnitureDialog img{display:block;width:100%;max-height:44vh;object-fit:contain}
@@ -134,4 +137,6 @@
 .bePhotoWallHeading{display:flex;justify-content:space-between;align-items:center}.bePhotoWallHeading form{display:grid;gap:8px}
 .bePhotoWallRecords{display:grid;gap:12px}.bePhotoWallPrint{padding:0;border:0;background:none;width:100%}.bePhotoWallPrint img{display:block;max-width:100%;height:auto}
 .bePhotoWallDialog{max-width:90vw;max-height:85vh;background:#fff;color:#333;border:0;padding:16px}.bePhotoWallDialog img{width:100%;max-height:65vh;object-fit:contain}
-@media(max-height:700px){#shell .beCoupleRoomEntry[data-furniture-route="meals"] .roomStage{top:175px;bottom:60px}#shell .beCoupleRoomEntry[data-furniture-route="daily"] .roomStage{top:95px;bottom:60px}}
+@media(max-height:700px){#shell .beCoupleRoomEntry[data-furniture-route="meals"] .roomStage{top:218px;bottom:60px}#shell .beCoupleRoomEntry[data-furniture-route="daily"] .roomStage{top:135px;bottom:60px}}
+
+#shell .beCoupleRoomEntry[data-furniture-route] [data-memory-mall]{visibility:hidden;pointer-events:none}

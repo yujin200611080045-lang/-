@@ -1,5 +1,6 @@
 import * as T from './park-vendor/three.module.js';
-import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions} from './phone-couple-memory-models.mjs?v=3';
+import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions} from './phone-couple-memory-models.mjs?v=4';
+import {createAlbumModel,albumDimensions} from './phone-couple-album-model.mjs?v=1';
 import {surfaceMatrix} from './phone-couple-furniture-projection.mjs?v=1';
 import {roomThemes} from './phone-couple-room-state.mjs?v=7';
 const vertex='attribute vec3 memoryColor; attribute float memoryAlpha; varying vec3 vN,vC; varying float vA; void main(){vN=normal;vC=memoryColor;vA=memoryAlpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -10,12 +11,12 @@ const overviewCenter=vec([-2,-.8,-2]);
 const roomCenter=i=>vec(memoryPositions[i]).add(new T.Vector3(0,.9,0));
 export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,preview=false,instantOverview=false,interactiveFurniture=false,onMode=()=>{},onNavigate=()=>{},onReturn=()=>{}}={}){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.28,200);
- let closed=false,mode=preview?'preview':'overview',selected=0,zoom=preview?.72:instantOverview?.39:.86,targetZoom=preview?.72:.39,yaw=Math.PI/4,pitch=.49,center=instantOverview&&!preview?overviewCenter.clone():roomCenter(0),targetCenter=preview?roomCenter(0):overviewCenter.clone(),last=0,returning=false,themeKey=palette,rooms=[],furniture=null,roomYaw=null,roomPitch=null;
+ let closed=false,mode=preview?'preview':'overview',selected=0,zoom=preview?.72:instantOverview?.39:.86,targetZoom=preview?.72:.39,yaw=Math.PI/4,pitch=.49,center=instantOverview&&!preview?overviewCenter.clone():roomCenter(0),targetCenter=preview?roomCenter(0):overviewCenter.clone(),last=0,returning=false,themeKey=palette,rooms=[],furniture=null,roomYaw=null,roomPitch=null,album=null,turning=null;
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
  const layer=document.createElement('div');layer.className='beMemoryLabels';host.append(layer);
  const shadows=document.createElement('div');shadows.className='beMemoryShadows';host.prepend(shadows);
  const hotspotLayer=document.createElement('div');hotspotLayer.className='beMemoryHotspots';host.append(hotspotLayer);
- const anchors=[[[.32,.64,.32],[.32,1.43,-1.46]],[[.26,.95,.29],[-.91,1.06,-.49]],[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
+ const anchors=[[[.32,.64,.32],[.83,1.54,-1.20]],[[.26,.95,.29],[-.91,1.06,-.49]],[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
  const right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3(),vertical=new T.Vector3(0,1,0);
  function basis(){forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));right.crossVectors(vertical,forward).normalize();up.crossVectors(forward,right).normalize()}
  function mesh(a,glass=false){
@@ -28,6 +29,8 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
   m.forceSinglePass=true;
   const out=new T.Mesh(g,m);out.frustumCulled=false;return out;
  }
+ function clearAlbum(){if(album){scene.remove(album.group);album.dispose();album=null}turning=null}
+ function buildAlbum(){clearAlbum();const theme=roomThemes[themeKey]||roomThemes.neutral,neutral=themeKey==='neutral';album=createAlbumModel({cover:neutral?'#edc4d0':theme.cabinet,edge:neutral?'#e1c9d4':theme.trim,paper:neutral?'#fff9f7':themeKey==='midnight'?'#e6f0f5':theme.rug});album.group.position.copy(vec(memoryPositions[0])).add(new T.Vector3(.30,1.12,.65));album.group.visible=false;scene.add(album.group)}
  function clearModels(){for(const r of rooms){for(const o of r.group.children){o.geometry.dispose();o.material.dispose()}scene.remove(r.group);r.label.remove();r.shadow.remove()}rooms=[]}
  function build(){
   clearModels();
@@ -42,18 +45,18 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
  }
  function notify(){hotspotLayer.replaceChildren();if(mode==='focus')memoryActions[selected].forEach(([label,route],i)=>{const b=document.createElement('button');b.type='button';b.className='beMemoryHotspot';b.textContent=label;b.disabled=!route;b.setAttribute('aria-label',label+(route?'':'，待开放'));b.onclick=()=>{if(route){if(['daily','meals'].includes(route)&&interactiveFurniture)approach(route);else onNavigate(route)}};b.dataset.anchor=String(i);hotspotLayer.append(b)});onMode({mode,selected,name:memoryNames[selected],route:furniture?.route,actions:mode==='focus'?memoryActions[selected]:[]})}
  function local(i,a){const angle=[0,-.19,.13,.20,-.25,.07][i],ca=Math.cos(angle),sa=Math.sin(angle);return new T.Vector3(a[0]*ca+a[2]*sa,a[1],-a[0]*sa+a[2]*ca).multiplyScalar(memorySizes[i]).add(rooms[i].group.position)}
- function approach(route){if(furniture||!['daily','meals'].includes(route))return;selected=route==='daily'?0:1;const a=route==='daily'?[.33,1.04,-1.47]:[.26,.81,.29];rooms[selected].group.position.copy(vec(memoryPositions[selected]));targetCenter.copy(local(selected,a));targetZoom=route==='daily'?2.05:3.42;furniture={route,start:null,fromYaw:yaw,fromPitch:pitch,ready:false};roomYaw=null;roomPitch=null;mode='furniture';notify()}
- function overview(){furniture=null;roomYaw=Math.PI/4;roomPitch=.49;returning=false;mode='overview';targetZoom=.39;targetCenter.copy(overviewCenter);notify()}
+ function approach(route){if(furniture||!['daily','meals'].includes(route))return;selected=route==='daily'?0:1;const a=route==='daily'?[.30,1.12,.65]:[.15,.54,.04];rooms[selected].group.position.copy(vec(memoryPositions[selected]));if(route==='daily'){if(!album)buildAlbum();targetCenter.copy(album.group.position)}else targetCenter.copy(local(selected,a));targetZoom=route==='daily'?1.78:1.92;furniture={route,start:null,fromYaw:yaw,fromPitch:pitch,ready:false};roomYaw=null;roomPitch=null;mode='furniture';notify()}
+ function overview(){clearAlbum();furniture=null;roomYaw=Math.PI/4;roomPitch=.49;returning=false;mode='overview';targetZoom=.39;targetCenter.copy(overviewCenter);notify()}
  function focus(i){
   if(closed||!Number.isInteger(i)||i<0||i>=rooms.length)return;
-  furniture=null;selected=i;targetZoom=.86;targetCenter.copy(roomCenter(i));
+  clearAlbum();furniture=null;selected=i;targetZoom=.86;targetCenter.copy(roomCenter(i));
   roomYaw=i===1?-.19:Math.PI/4;roomPitch=.49;returning=false;mode='focus';notify()
  }
  function back(){if(mode==='furniture'){focus(selected);return true}if(mode==='focus'){overview();return true}return false}
- function zoomBy(factor){if(furniture){if(furniture.ready&&furniture.route==='daily')targetZoom=clamp(targetZoom*factor,1.55,2.45);return}if(closed||!Number.isFinite(factor)||factor<=0)return;returning=false;targetZoom=clamp(targetZoom*factor,.24,1.45);if(targetZoom<.77&&mode==='focus')overview()}
+ function zoomBy(factor){if(furniture){if(furniture.ready&&furniture.route==='daily')targetZoom=clamp(targetZoom*factor,1.30,2.05);return}if(closed||!Number.isFinite(factor)||factor<=0)return;returning=false;targetZoom=clamp(targetZoom*factor,.24,1.45);if(targetZoom<.77&&mode==='focus')overview()}
  function panBy(dx,dy){basis();const k=2*tanHalf*focal/(Math.max(1,host.clientWidth)*targetZoom);targetCenter.addScaledVector(right,-dx*k).addScaledVector(up,dy*k);targetCenter.clampScalar(-35,35)}
  function orbitBy(dx,dy){roomYaw=null;roomPitch=null;yaw=clamp(yaw-dx*.006,-.85,1.44);pitch=clamp(pitch+dy*.004,.19,.82)}
- function dragBy(dx,dy){if(furniture){if(furniture.ready&&furniture.route==='daily'){yaw=clamp(yaw-dx*.006,-.7,.7);pitch=clamp(pitch+dy*.004,-.24,.30)}return}if(mode==='overview')panBy(dx,dy);else orbitBy(dx,dy)}
+ function dragBy(dx,dy){if(furniture){if(furniture.ready&&furniture.route==='daily'&&!turning&&Math.abs(dy)>Math.abs(dx)){pitch=clamp(pitch+dy*.003,-.16,.30)}return}if(mode==='overview')panBy(dx,dy);else orbitBy(dx,dy)}
  function tap(x,y){if(mode!=='overview')return;const hits=rooms.map((r,i)=>({r,i})).filter(({r})=>r.hit&&x>=r.hit.b[0]&&x<=r.hit.b[2]&&y>=r.hit.b[1]&&y<=r.hit.b[3]).sort((a,b)=>a.r.hit.d-b.r.hit.d);if(hits.length)focus(hits[0].i)}
  function render(t){
   if(closed)return;
@@ -61,7 +64,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
   const dt=last?Math.min(80,t-last):50;last=t;
   const ease=reduced?1:1-Math.pow(.84,dt/33);zoom+=(targetZoom-zoom)*ease;center.lerp(targetCenter,ease);
   if(returning&&Math.abs(zoom-targetZoom)<.008&&center.distanceTo(targetCenter)<.06){onReturn();return}
-  if(furniture&&!furniture.ready){furniture.start??=t;const f=reduced?1:clamp((t-furniture.start)/630,0,1),q=f*f*(3-2*f);yaw=furniture.fromYaw+((furniture.route==='daily'?0:-.19)-furniture.fromYaw)*q;pitch=furniture.fromPitch+((furniture.route==='daily'?0:Math.PI/2-.015)-furniture.fromPitch)*q;if(f>=1){center.copy(targetCenter);zoom=targetZoom;furniture.ready=true}}
+  if(furniture&&!furniture.ready){furniture.start??=t;const f=reduced?1:clamp((t-furniture.start)/630,0,1),q=f*f*(3-2*f);yaw=furniture.fromYaw+((furniture.route==='daily'?-.12:-.19)-furniture.fromYaw)*q;pitch=furniture.fromPitch+((furniture.route==='daily'?.13:1.06)-furniture.fromPitch)*q;if(f>=1){center.copy(targetCenter);zoom=targetZoom;furniture.ready=true}}
   else if(!furniture&&roomYaw!==null){yaw+=(roomYaw-yaw)*ease;pitch+=(roomPitch-pitch)*ease;if(Math.abs(yaw-roomYaw)+Math.abs(pitch-roomPitch)<.002){yaw=roomYaw;pitch=roomPitch;roomYaw=null;roomPitch=null}}
   basis();const distance=focal/zoom;
   camera.aspect=w/h;camera.fov=2*Math.atan(tanHalf*h/w)*180/Math.PI;camera.position.copy(center).addScaledVector(forward,distance);camera.up.copy(up);camera.lookAt(center);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
@@ -73,11 +76,12 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
    r.group.position.copy(offset);
    const p=project(offset.clone().add(new T.Vector3(0,1.05*scale,0)));
    let b=null,show=false;if(p){const points=[];for(const x of [-2.15,2.15])for(const y of [-.23,2.66])for(const z of [-2.15,2.15]){const q=project(offset.clone().add(new T.Vector3(x,y,z).multiplyScalar(scale)));if(q)points.push(q)}if(points.length===8){b=[Math.min(...points.map(q=>q[0])),Math.min(...points.map(q=>q[1])),Math.max(...points.map(q=>q[0])),Math.max(...points.map(q=>q[1]))];show=b[2]>0&&b[0]<w&&b[3]>0&&b[1]<h&&p[2]<95}}
-   if(mode==='preview'&&i!==0||mode==='focus'&&zoom>.79&&i!==selected||mode==='furniture'&&i!==selected)show=false;if(mode==='furniture'&&i===selected)show=true;
+   if(mode==='preview'&&i!==0||mode==='focus'&&zoom>.79&&i!==selected||mode==='furniture'&&i!==selected)show=false;if(mode==='furniture'&&i===selected)show=furniture.route==='meals'||!furniture.ready;
    const reveal=i===5&&i!==selected?clamp((.58-zoom)/.15,0,1):1;if(reveal<.025)show=false;
    const fog=p?1-(1-clamp((p[2]-11)*.010,0,.30))*reveal:0;
    r.group.visible=show;
-   const close=mode==='furniture'&&i===selected&&furniture?.ready;if(r.opaque)r.opaque.visible=!close;if(r.glass)r.glass.visible=!close;if(r.decor)r.decor.visible=!(mode==='furniture'&&i===selected);if(r.feature)r.feature.visible=true;
+   // Dining remains a complete original room. Only the sample food props are cleared for actual shares.
+   if(r.opaque)r.opaque.visible=true;if(r.glass)r.glass.visible=true;if(r.decor)r.decor.visible=!(mode==='furniture'&&i===selected&&furniture.route==='meals');if(r.feature)r.feature.visible=true;
    if(show){visible++;triangles+=r.count;for(const o of r.group.children)o.material.uniforms.memoryFog.value=fog}
    r.hit=show&&b&&p&&reveal>.45?{b,d:p[2]}:null;
    const label=show&&b&&p&&reveal>.55&&mode==='overview'&&b[0]>-10&&b[2]<w+10&&b[3]<h-12&&b[1]>-15;
@@ -85,14 +89,44 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
    r.shadow.style.opacity=show&&b&&mode!=='furniture'?String((1-fog)*.85):'0';if(show&&b){r.shadow.style.left=((b[0]+b[2])/2)+'px';r.shadow.style.top=(b[3]+7)+'px';r.shadow.style.width=((b[2]-b[0])*.80)+'px';r.shadow.style.height=((b[2]-b[0])*.19)+'px'}
   });
   if(mode==='focus'){const room=rooms[selected];if(room){const angle=[0,-.19,.13,.20,-.25,.07][selected],ca=Math.cos(angle),sa=Math.sin(angle);for(const b of hotspotLayer.children){const a=anchors[selected]?.[Number(b.dataset.anchor)];const p=a&&project(new T.Vector3(a[0]*ca+a[2]*sa,a[1],-a[0]*sa+a[2]*ca).multiplyScalar(memorySizes[selected]).add(room.group.position));const visible=p&&zoom>.65&&p[0]>18&&p[0]<w-18&&p[1]>10&&p[1]<h-20;b.hidden=!visible;if(visible){b.style.left=p[0]+'px';b.style.top=p[1]+'px'}}}}
-  const plane=host.querySelector('.beFurniturePlane');if(plane){const ready=furniture?.ready;let matrix=null;if(ready){const corners=furniture.route==='daily'?[[-.62,1.85,-1.453],[1.28,1.85,-1.453],[1.28,.76,-1.453],[-.62,.76,-1.453]]:[[-.21,.814,-.14],[.73,.814,-.14],[.73,.814,.72],[-.21,.814,.72]];const points=corners.map(a=>project(local(selected,a)));if(points.every(Boolean))matrix=surfaceMatrix(points,320,furniture.route==='daily'?184:292)}plane.style.visibility=matrix?'visible':'hidden';if(matrix)plane.style.transform=matrix;}
+  const plane=host.querySelector('.beFurniturePlane');
+  if(album){album.group.visible=furniture?.route==='daily';const progress=furniture?.ready?1:clamp((t-(furniture?.start??t))/630,0,1),ease=progress*progress*(3-2*progress);album.group.position.copy(vec(memoryPositions[0])).add(new T.Vector3(.98,1.65,-1.10).lerp(new T.Vector3(.30,1.12,.65),ease));album.group.scale.setScalar(.12+.88*ease);album.group.updateMatrixWorld(true)}
+  if(plane){
+   const ready=furniture?.ready;
+   if(furniture?.route==='daily'){
+    plane.style.visibility=ready&&album?'visible':'hidden';plane.style.transform='none';
+    if(ready&&album){
+     const {half,height,face}=albumDimensions,top=height/2-.025,bottom=-top;
+     const place=(node,corners,object=album.group)=>{if(!node)return;const points=corners.map(a=>project(object.localToWorld(vec(a))));const matrix=points.every(Boolean)&&surfaceMatrix(points,150,220);node.style.visibility=matrix?'visible':'hidden';if(matrix)node.style.transform=matrix};
+     const staticPage=side=>plane.querySelector('[data-album-page="'+side+'"]');
+     const pageCorners=side=>{const x0=side==='left'?-half+.035:.035,x1=side==='left'?-.035:half-.035;return [[x0,top,face],[x1,top,face],[x1,bottom,face],[x0,bottom,face]]};
+     if(turning){
+      const turn=turning;turn.start??=t;const progress=reduced?1:clamp((t-turn.start)/650,0,1),q=progress*progress*(3-2*progress);
+      if(q>=.5&&!turn.committed){turn.committed=true;turn.snapshot?.remove();turn.commit();turn.snapshot=staticPage(turn.direction>0?'left':'right')?.cloneNode(true);if(turn.snapshot){turn.snapshot.removeAttribute('data-album-page');turn.snapshot.classList.add('beAlbumTurning');turn.snapshot.setAttribute('aria-hidden','true');plane.append(turn.snapshot)}}
+      album.turn(turn.direction,q);album.group.updateMatrixWorld(true);
+      for(const side of ['left','right']){const n=staticPage(side);if(n)n.style.visibility='hidden'}
+      const leaf=turn.snapshot;
+      if(leaf){const flipped=q>=.5,sign=turn.direction>0?1:-1,near=.035,far=half-.035;
+       const x0=sign>0?(flipped?far:near):(flipped?-near:-far),x1=sign>0?(flipped?near:far):(flipped?-far:-near);
+       const z=flipped?-.009:.009;place(leaf,[[x0,top,z],[x1,top,z],[x1,bottom,z],[x0,bottom,z]],album.hinge)}
+      if(progress>=1){album.stop();turn.snapshot?.remove();turning=null}
+     }
+     if(!turning){for(const side of ['left','right'])place(staticPage(side),pageCorners(side))}
+    }
+   }else{
+    const corners=[[-.21,.831,-.14],[.73,.831,-.14],[.73,.831,.72],[-.21,.831,.72]],points=ready?corners.map(a=>project(local(selected,a))):[];
+    const matrix=points.length===4&&points.every(Boolean)&&surfaceMatrix(points,320,292);plane.style.visibility=matrix?'visible':'hidden';if(matrix)plane.style.transform=matrix;
+   }
+  }
   const shadowEnabled=renderer.shadowMap.enabled;renderer.shadowMap.enabled=false;
   try{renderer.render(scene,camera)}finally{renderer.shadowMap.enabled=shadowEnabled}
-  host.dataset.memoryTriangles=String(triangles);host.dataset.memoryTotalTriangles=String(rooms.reduce((s,r)=>s+r.count,0));host.dataset.memoryCalls=String(renderer.info.render.calls);host.dataset.memoryVisible=String(visible);host.dataset.memoryZoom=zoom.toFixed(4);host.dataset.memoryMode=mode;host.dataset.memoryYaw=yaw.toFixed(4);host.dataset.memoryPitch=pitch.toFixed(4);host.dataset.memoryFurniture=furniture?.route||'';host.dataset.memoryFurnitureReady=String(!!furniture?.ready);
+  host.dataset.memoryTriangles=String(triangles);host.dataset.memoryTotalTriangles=String(rooms.reduce((s,r)=>s+r.count,0));host.dataset.memoryCalls=String(renderer.info.render.calls);host.dataset.memoryVisible=String(visible);host.dataset.memoryZoom=zoom.toFixed(4);host.dataset.memoryMode=mode;host.dataset.memoryYaw=yaw.toFixed(4);host.dataset.memoryPitch=pitch.toFixed(4);host.dataset.memoryFurniture=furniture?.route||'';host.dataset.memoryFurnitureReady=String(!!furniture?.ready);host.dataset.memoryDiningIntact=String(furniture?.route==='meals'&&rooms[1]?.opaque?.visible===true&&rooms[1]?.feature?.visible===true);host.dataset.memoryAlbumTurning=String(!!turning);
  }
- function setTheme(key){if(key!==themeKey){themeKey=key;build()}}
+ function albumTurn(e){if(furniture?.route!=='daily'||!furniture.ready||turning||!album)return;const {direction,commit}=e.detail||{};if(typeof commit!=='function'||![-1,1].includes(direction))return;e.preventDefault();const plane=host.querySelector('.beFurniturePlane');const snapshot=plane?.querySelector('[data-album-page="'+(direction>0?'right':'left')+'"]')?.cloneNode(true);if(snapshot){snapshot.removeAttribute('data-album-page');snapshot.classList.add('beAlbumTurning');snapshot.setAttribute('aria-hidden','true');plane.append(snapshot)}turning={direction,commit,snapshot,start:null,committed:false}}
+ host.addEventListener('be-album-turn',albumTurn);
+ function setTheme(key){if(key!==themeKey){if(turning&&!turning.committed)turning.commit();themeKey=key;build();if(album)buildAlbum()}}
  function setTone(value){dark=!!value;for(const r of rooms)for(const o of r.group.children)o.material.uniforms.memoryBackground.value.setScalar(dark?.09:1)}
- function dispose(){if(closed)return;closed=true;clearModels();layer.remove();shadows.remove();hotspotLayer.remove();for(const key of ['memoryTriangles','memoryTotalTriangles','memoryCalls','memoryVisible','memoryZoom','memoryMode','memoryYaw','memoryPitch','memoryFurniture','memoryFurnitureReady'])delete host.dataset[key]}
+ function dispose(){if(closed)return;closed=true;host.removeEventListener('be-album-turn',albumTurn);clearAlbum();clearModels();layer.remove();shadows.remove();hotspotLayer.remove();for(const key of ['memoryTriangles','memoryTotalTriangles','memoryCalls','memoryVisible','memoryZoom','memoryMode','memoryYaw','memoryPitch','memoryFurniture','memoryFurnitureReady'])delete host.dataset[key]}
  build();notify();
  return {render,zoomBy,dragBy,orbitBy,panBy,tap,overview,focus,approach,back,setTheme,setTone,dispose,get mode(){return mode},get furnitureRoute(){return furniture?.route}};
 }

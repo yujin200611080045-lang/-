@@ -12,7 +12,7 @@ test('table filters selected meal while preserving both actor columns and old re
 });
 test('photo wall reads existing posts and furniture routes retain scene approach',()=>{
  const core=read('./phone-core-legacy.js'),world=read('./phone-couple-memory-world.mjs'),meals=read('./phone-couple-meals.mjs');
- assert.match(core,/mountPhotoWall/);assert.doesNotMatch(core,/bePhotoWallBoard/);assert.match(core,/api\.posts\(s\)/);assert.match(world,/approach\(route\)/);assert.match(meals,/moveDay\(dx<0\?1:-1\)/);assert.match(meals,/moveMeal\(dy<0\?1:-1\)/);
+ assert.match(core,/mountPhotoAlbum/);assert.doesNotMatch(core,/bePhotoWallBoard/);assert.match(core,/api\.posts\(s\)/);assert.match(world,/approach\(route\)/);assert.match(meals,/moveDay\(dx<0\?1:-1\)/);assert.match(meals,/moveMeal\(dy<0\?1:-1\)/);
 });
 
 test('projected wall/table surface matches all four vertices including perspective',()=>{
@@ -25,4 +25,10 @@ test('projected wall/table surface matches all four vertices including perspecti
 test('real furniture stage keeps original renderer and no CSS substitute surfaces',()=>{
  const world=read('./phone-couple-memory-world.mjs'),entry=read('./phone-couple-memory-entry.mjs'),css=read('./phone-couple-room.css')+read('./phone-couple-meals.css'),ui=read('./phone-couple-furniture-ui.mjs');
  assert.match(world,/r\.feature\.visible=true/);assert.match(world,/surfaceMatrix\(points/);assert.match(entry,/world\?\.back\(\)/);assert.doesNotMatch(css,/\.beTableRim|\.bePhotoWallBoard/);assert.match(ui,/wallDate/);assert.match(ui,/wallTime/);assert.match(ui,/wallNote/);
+});
+
+test('album has physical pages and hinge; dining never hides its original shell',()=>{
+ const model=read('./phone-couple-album-model.mjs'),world=read('./phone-couple-memory-world.mjs'),ui=read('./phone-couple-furniture-ui.mjs');
+ assert.match(model,/new T\.BoxGeometry/);assert.match(model,/hinge\.rotation\.y/);
+ assert.match(world,/r\.opaque\.visible=true/);assert.match(world,/r\.glass\.visible=true/);assert.match(world,/album\.turn\(turn\.direction,q\)/);assert.match(ui,/be-album-turn/);
 });

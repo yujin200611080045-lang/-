@@ -231,9 +231,9 @@ jobs:
           assert.ok(await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='冰箱贴'&&b.disabled)"));
           await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(900);
           await ev("document.querySelector('button[data-memory-toggle]').click()");
-          let living=false;for(let i=0;i<100;i++){living=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='focus' && Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='照片墙'&&!b.hidden)");if(living)break;await sleep(100)}
+          let living=false;for(let i=0;i<100;i++){living=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='focus' && Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='照片册'&&!b.hidden)");if(living)break;await sleep(100)}
           assert.ok(living,'living room should focus without destroying overview');
-          await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='照片墙').click()");
+          await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='照片册').click()");
           assert.equal(await ev('window.memoryRouteAudit'),'daily');
           assert.ok(await ev("document.querySelector('canvas')===window.originalMemoryCanvas"));
           assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
@@ -263,15 +263,20 @@ jobs:
           await ev("window.furnitureCanvas=document.querySelector('canvas');Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='餐桌').click()");
           let tableReady=false;for(let i=0;i<80;i++){tableReady=await ev("document.querySelector('.roomStage')?.dataset.memoryFurnitureReady==='true' && document.querySelector('.beFurniturePlane')?.style.visibility==='visible'");if(tableReady)break;await sleep(100)}
           assert.ok(tableReady,'real table projection ready');assert.equal(await ev('window.memoryRouteAudit'),'meals');assert.ok(await ev("document.querySelector('canvas')===window.furnitureCanvas && !document.querySelector('.beTableRim')"));
-          assert.ok(await ev("Number(document.querySelector('.roomStage').dataset.memoryPitch)>1.5 && !!document.querySelector('.beFurniturePlane .beMealEntry[data-actor=assistant]')"));
+          assert.ok(await ev("Number(document.querySelector('.roomStage').dataset.memoryPitch)>1.0 && document.querySelector('.roomStage').dataset.memoryDiningIntact==='true' && !!document.querySelector('.beFurniturePlane .beMealEntry[data-actor=assistant]')"));
           await ev("document.querySelector('.beFurniturePlane').dispatchEvent(new CustomEvent('be-table-swipe',{detail:{dx:0,dy:-70}}))");assert.ok(await ev("document.querySelector('.beTableMealNav strong').textContent==='午餐'"));
           await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(700);
           assert.equal(await ev("document.querySelector('.roomStage').dataset.memoryMode"),'focus');
           await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(800);
           await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(800);
-          await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='照片墙').click()");
+          await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='照片册').click()");
           let wallReady=false;for(let i=0;i<80;i++){wallReady=await ev("document.querySelector('.roomStage')?.dataset.memoryFurnitureReady==='true' && document.querySelector('.beFurniturePlane')?.style.visibility==='visible'");if(wallReady)break;await sleep(100)}
-          assert.ok(wallReady,'real wall projection ready');assert.ok(await ev("document.querySelector('canvas')===window.furnitureCanvas && !!document.querySelector('.beWallCard') && !document.querySelector('.bePhotoWallBoard')"));
+          assert.ok(wallReady,'real album projection ready');
+          assert.ok(await ev("document.querySelectorAll('[data-album-page]').length===2 && !!document.querySelector('.beAlbumRecord')"));
+          await ev("document.querySelector('[aria-label=下一页]').click()");
+          let pageTurned=false;for(let i=0;i<50;i++){pageTurned=await ev("document.querySelector('.roomStage').dataset.memoryAlbumTurning==='false' && document.querySelector('.beFurniturePager').textContent.includes('2 / 2')");if(pageTurned)break;await sleep(100)}
+          assert.ok(pageTurned,'album hinge page turn completed');
+assert.ok(await ev("document.querySelector('canvas')===window.furnitureCanvas && !!document.querySelector('.beAlbumRecord') && !document.querySelector('.bePhotoWallBoard')"));
           assert.equal(await ev("document.querySelectorAll('canvas').length"),1);
           assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
           ws.close();

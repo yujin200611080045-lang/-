@@ -45,8 +45,8 @@ test('each active feature is owned by exactly one category; no redundant chat sh
  assert.deepEqual(featureRoutes.sort(),['daily','gifts','meals','pets','rewards','settings-linked']);
  assert.equal(new Set(featureRoutes).size,featureRoutes.length);
  assert.doesNotMatch(markup.join(''),/coupleGoChat\(\)|两个人的聊天|去找对方说说话|餐食照片墙|心事角落|关系修复|恋爱档案|专属纪念物<\/strong>|积分兑换<\/strong>/);
- assert.match(f.open('life'),/饭菜分享 · 食物手账与照片墙/);
- assert.match(f.open('memories'),/照片墙/);
+ assert.match(f.open('life'),/饭菜分享 · 餐食手账/);
+ assert.match(f.open('memories'),/照片册/);
  assert.match(f.open('future'),/共享日历、旅行与约会安排/);
  assert.match(f.open('intimacy'),/互写信件、悄悄话与心事/);
  assert.match(f.open('collection'),/礼物收藏/);

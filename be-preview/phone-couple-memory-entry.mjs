@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {createMemoryWorld} from './phone-couple-memory-world.mjs?v=5';
+import {createMemoryWorld} from './phone-couple-memory-world.mjs?v=6';
 import {roomPaletteOptions,isDailyPalette} from './phone-couple-room-state.mjs?v=7';
 
 // Production memory entry: no legacy room scene, avatar meshes, or dashboard cards.
@@ -66,7 +66,7 @@ export function mountMemoryEntry(root,{settingsHost,navigate,mountFurniture,init
    if(gesture.kind==='drag'&&world?.furnitureRoute!=='meals')world?.dragBy(e.clientX-gesture.lastX,e.clientY-gesture.lastY);
    gesture.lastX=e.clientX;gesture.lastY=e.clientY;
   });
-  function finish(e,cancel=false){if(!pointers.has(e.pointerId))return;if(!cancel&&pointers.size===1&&gesture?.kind==='drag'&&world?.furnitureRoute==='meals'){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;if(Math.max(Math.abs(dx),Math.abs(dy))>=38)plane?.dispatchEvent(new CustomEvent('be-table-swipe',{detail:{dx,dy}}))}if(!cancel&&pointers.size===1&&gesture?.kind==='pending'&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<8){const r=stage.getBoundingClientRect();world?.tap(e.clientX-r.left,e.clientY-r.top)}pointers.delete(e.pointerId);gesture=pointers.size?{kind:'pinch',distance:distance()}:null}
+  function finish(e,cancel=false){if(!pointers.has(e.pointerId))return;if(!cancel&&pointers.size===1&&gesture?.kind==='drag'&&world?.furnitureRoute==='daily'){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.15)plane?.dispatchEvent(new CustomEvent('be-album-swipe',{detail:{direction:dx<0?1:-1}}))}if(!cancel&&pointers.size===1&&gesture?.kind==='drag'&&world?.furnitureRoute==='meals'){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;if(Math.max(Math.abs(dx),Math.abs(dy))>=38)plane?.dispatchEvent(new CustomEvent('be-table-swipe',{detail:{dx,dy}}))}if(!cancel&&pointers.size===1&&gesture?.kind==='pending'&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<8){const r=stage.getBoundingClientRect();world?.tap(e.clientX-r.left,e.clientY-r.top)}pointers.delete(e.pointerId);gesture=pointers.size?{kind:'pinch',distance:distance()}:null}
   stage.addEventListener('pointerup',e=>finish(e));stage.addEventListener('pointercancel',e=>finish(e,true));stage.addEventListener('lostpointercapture',e=>finish(e,true));
   stage.addEventListener('wheel',e=>{e.preventDefault();world?.zoomBy(Math.exp(-e.deltaY*.0015))},{passive:false});
   observer=new MutationObserver(()=>{if(!root.isConnected)dispose()});observer.observe(document.body,{childList:true,subtree:true});
