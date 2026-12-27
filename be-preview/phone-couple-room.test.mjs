@@ -88,7 +88,7 @@ test('front couple row and five daily palettes share the same geometry',async()=
 test('white default and independent orbit, pinch and floating stage preserve identity gesture',()=>{
  const entry=readFileSync(new URL('./phone-couple-room-entry.mjs',import.meta.url),'utf8'),render=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8'),css=readFileSync(new URL('./phone-couple-room.css',import.meta.url),'utf8');
  assert.match(entry,/tone='light'/);assert.match(css,/--room-bg:#ffffff/);
- assert.match(entry,/pointers.size>1/);assert.match(entry,/gesture.kind==='switch'/);assert.match(entry,/scene\?\.orbitBy/);
+ assert.match(entry,/pointers.size>1/);assert.match(entry,/gesture\?\.kind==='switch'/);assert.match(entry,/scene\?\.orbitBy/);
  assert.match(render,/floating.add\(local.group\)/);assert.match(render,/floating.localToWorld\(p\)/);
  assert.match(render,/prefers-reduced-motion/);assert.match(render,/Math.sin\(phase\)\*\.055/);
  assert.match(render,/clamp\(zoom\*factor,\.75,2\.4\)/);
