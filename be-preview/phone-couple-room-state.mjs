@@ -12,12 +12,14 @@ export function chooseEntry(cards,masks,mid,cid,read){
  const roles=activeRoles(cards,mask,read);
  return {mask,roles,role:roles.find(c=>c.id===cid)??roles[0]??null};
 }
+export const avatarStage=Object.freeze([Object.freeze([-.56,.077,.56]),Object.freeze([.56,.077,-.56])]);
+export const centerHeart=Object.freeze([(avatarStage[0][0]+avatarStage[1][0])/2,.46,(avatarStage[0][2]+avatarStage[1][2])/2]);
 export const roomSlots=Object.freeze({
  hanging:[0,2.05,-1.36],leftWall:[-1.49,1.52,-.62],rightWall:[.62,1.52,-1.49],
  shelf:[.95,.91,-1.24],floor:[0,.045,.25],corner:[-1.12,.05,-1.12]
 });
 // Cool, near-white base across every season. Only removable accents carry color.
-const porcelain={wall:'#faf9fc',floor:'#f0eff2',trim:'#d9d6df',ink:'#a49da9',curtain:'#f2e5ed',cabinet:'#e9d8e3',rug:'#fdfbfe',heart:'#e4b1cb',blue:'#d9e7f3',yellow:'#f2edf5',accent:'#bf9bb0'};
+const porcelain={wall:'#fcf9fd',floor:'#f5f3f7',trim:'#e0dbe6',ink:'#a49aad',curtain:'#f2dce9',cabinet:'#eddce8',rug:'#fffaff',heart:'#e6a4c5',blue:'#cce0f3',yellow:'#f3edf9',accent:'#be91ad'};
 export const roomThemes=Object.freeze({
  neutral:{...porcelain},
  spring:{...porcelain,accent:'#c87989',heart:'#e8a5b6'},

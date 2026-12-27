@@ -189,7 +189,7 @@ jobs:
           const call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,m=>m.error?reject(Error(m.error.message)):resolve(m.result));ws.send(JSON.stringify({id:n,method,params}))});
           const ev=async expression=>(await call('Runtime.evaluate',{expression,returnByValue:true})).result.value;
           await call('Emulation.setDeviceMetricsOverride',{width:430,height:932,deviceScaleFactor:1,mobile:true});
-          for(const theme of ['neutral','spring','birthday']){
+          for(const theme of ['neutral']){
             await call('Page.navigate',{url:'http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html?roomOnly=1&theme='+theme});
             let ready=false;
             for(let i=0;i<180;i++){

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {chooseEntry,activeRoles,cycle,roomSlots,roomThemes} from './phone-couple-room-state.mjs';
+import {chooseEntry,activeRoles,cycle,roomSlots,roomThemes,avatarStage,centerHeart} from './phone-couple-room-state.mjs';
 const a={id:'a'},b={id:'b'},c={id:'c'},m={id:'m'},n={id:'n'},z={id:'z'};
 const cards=[a,b,c],masks=[m,n,z],data={'a:m':{status:'active'},'b:m':{status:'pending'},'c:m':{status:'active'},'b:n':{status:'active'}};
 const read=(c,m)=>data[c.id+':'+m.id];
@@ -35,4 +35,10 @@ test('room and preview use the exact current homestead private avatar pipeline, 
  assert.match(render,/本机尚未导入新版家园素体/);
  assert.match(render,/local\.group\.scale\.setScalar\(1\.18\)/);
  assert.match(render,/roundedBox/);
+});
+
+test('daily room heart is at the exact midpoint of symmetric avatar slots',()=>{
+ for(const axis of [0,2])assert.equal(centerHeart[axis],(avatarStage[0][axis]+avatarStage[1][axis])/2);
+ assert.equal(avatarStage[0][0]-avatarStage[0][2],-(avatarStage[1][0]-avatarStage[1][2]));
+ const entry=readFileSync(new URL('./phone-couple-room-entry.mjs',import.meta.url),'utf8');assert.doesNotMatch(entry,/data-room-theme/);
 });
