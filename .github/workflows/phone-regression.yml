@@ -237,6 +237,26 @@ jobs:
           assert.equal(await ev('window.memoryRouteAudit'),'daily');
           assert.ok(await ev("document.querySelector('canvas')===window.originalMemoryCanvas"));
           assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
+          await call('Page.navigate',{url:'http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html?wheel=1'});
+          let wheel=false;
+          for(let i=0;i<100;i++){wheel=await ev("document.querySelector('[data-wheel-role-name]')?.textContent==='陈允生' && !!document.getElementById('beCoupleWheelCSS')");if(wheel)break;await sleep(100)}
+          assert.ok(wheel,'vertical wheel not ready');
+          assert.equal(await ev("document.querySelectorAll('canvas').length"),0);
+          await ev("document.querySelector('[data-wheel-next]').click()");
+          assert.equal(await ev("document.querySelector('[data-wheel-role-name]').textContent"),'示例角色');
+          await ev("document.querySelector('[data-wheel-prev]').click()");
+          assert.equal(await ev("document.querySelector('[data-wheel-role-name]').textContent"),'陈允生');
+          await ev("document.querySelector('.wheelBody').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:1,isPrimary:true,clientX:200,clientY:350}));document.querySelector('.wheelBody').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,isPrimary:true,clientX:200,clientY:250}))");
+          assert.equal(await ev("document.querySelector('[data-wheel-role-name]').textContent"),'示例角色');
+          await sleep(400);
+          await ev("document.querySelector('[data-wheel-prev]').click()");
+          const wheelShot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync('/tmp/couple-room-render/portrait-wheel.png',Buffer.from(wheelShot.data,'base64'));
+          await ev("document.querySelector('[data-wheel-enter]').click()");
+          let wheelOverview=false;
+          for(let i=0;i<120;i++){wheelOverview=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='overview' && Number(document.querySelector('.roomStage').dataset.memoryZoom)<.405");if(wheelOverview)break;await sleep(100)}
+          assert.ok(wheelOverview,'wheel should enter overview directly');
+          assert.equal(await ev("document.querySelectorAll('canvas').length"),1);
+          assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
           ws.close();
           JS
       - uses: actions/upload-artifact@v4
