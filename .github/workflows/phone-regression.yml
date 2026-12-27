@@ -276,7 +276,7 @@ jobs:
           await ev("document.querySelector('[aria-label=下一页]').click()");
           let pageTurned=false;for(let i=0;i<50;i++){pageTurned=await ev("document.querySelector('.roomStage').dataset.memoryAlbumTurning==='false' && document.querySelector('.beFurniturePager').textContent.includes('2 / 2')");if(pageTurned)break;await sleep(100)}
           assert.ok(pageTurned,'album hinge page turn completed');
-assert.ok(await ev("document.querySelector('canvas')===window.furnitureCanvas && !!document.querySelector('.beAlbumRecord') && !document.querySelector('.bePhotoWallBoard')"));
+          assert.ok(await ev("document.querySelector('canvas')===window.furnitureCanvas && !!document.querySelector('.beAlbumRecord') && !document.querySelector('.bePhotoWallBoard')"));
           assert.equal(await ev("document.querySelectorAll('canvas').length"),1);
           assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
           ws.close();
