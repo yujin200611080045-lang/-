@@ -7,9 +7,9 @@ const vec=a=>new T.Vector3(...a),clamp=T.MathUtils.clamp;
 const focal=7.8,tanHalf=2.42/focal;
 const overviewCenter=vec([-2,-.8,-2]);
 const roomCenter=i=>vec(memoryPositions[i]).add(new T.Vector3(0,.9,0));
-export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,preview=false,onMode=()=>{},onNavigate=()=>{},onReturn=()=>{}}={}){
+export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,preview=false,instantOverview=false,onMode=()=>{},onNavigate=()=>{},onReturn=()=>{}}={}){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.28,200);
- let closed=false,mode=preview?'preview':'overview',selected=0,zoom=preview?.72:.86,targetZoom=preview?.72:.39,yaw=Math.PI/4,pitch=.49,center=roomCenter(0),targetCenter=preview?roomCenter(0):overviewCenter.clone(),last=0,returning=false,themeKey=palette,rooms=[];
+ let closed=false,mode=preview?'preview':'overview',selected=0,zoom=preview?.72:instantOverview?.39:.86,targetZoom=preview?.72:.39,yaw=Math.PI/4,pitch=.49,center=instantOverview&&!preview?overviewCenter.clone():roomCenter(0),targetCenter=preview?roomCenter(0):overviewCenter.clone(),last=0,returning=false,themeKey=palette,rooms=[];
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
  const layer=document.createElement('div');layer.className='beMemoryLabels';host.append(layer);
  const shadows=document.createElement('div');shadows.className='beMemoryShadows';host.prepend(shadows);

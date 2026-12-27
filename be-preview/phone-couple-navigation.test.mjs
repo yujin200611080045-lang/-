@@ -21,12 +21,12 @@ function fixture(active=true){
  ctx.coupleMountDashboard=()=>{};
  return {ctx,shell,node,state,open:section=>{ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx);return shell.innerHTML},rendered:()=>rendered};
 }
-test('dashboard shows live clock, one embedded room, six features, and a hidden settings drawer',()=>{
+test('dashboard starts in memory-only layout, with a live clock and settings drawer',()=>{
  const f=fixture(),markup=f.open('home');
  assert.match(markup,/id="coupleDashboardRoom"/);assert.match(markup,/data-clock-unit="3"/);
  assert.match(markup,/id="coupleDrawer"[^>]*hidden/);assert.match(markup,/data-couple-drawer-toggle/);
  assert.doesNotMatch(markup,/beCoupleHeartNav|data-couple-tab=/);
- for(const section of ['meals','pets','daily','future','gifts','rewards'])assert.match(markup,new RegExp('data-couple-link="'+section+'"'));
+ assert.match(markup,/data-memory-open="true"/);assert.match(markup,/data-memory-direct="true"/);assert.doesNotMatch(markup,/beCoupleDashboardGroups|coupleDateRail|coupleHomeDisplay|beCoupleLivingLinks|roomGlass/);
  assert.deepEqual(Array.from(f.ctx.coupleElapsed('2026-12-01',new Date(2026,11,2,3,4,5).getTime())),[1,3,4,5]);
 });
 test('feature subpages retain their routes without bottom navigation',()=>{
@@ -54,9 +54,10 @@ test('each active feature is owned by exactly one category; no redundant chat sh
  assert.match(fixture(false).open('home'),/coupleGoChat\(\)/);
 });
 
-test('home displays existing dates, gifts, unlocked achievements and photos but no editing controls',()=>{
+test('memory home never renders legacy showcases; existing data and editing routes remain',()=>{
  const f=fixture(),markup=f.open('home');
- for(const label of ['值得纪念的日子','相遇','礼物展示','手工围巾','初次同桌','第一次约会'])assert.ok(markup.includes(label),label);
+ for(const label of ['值得纪念的日子','相遇','礼物展示','手工围巾','初次同桌','第一次约会'])assert.ok(!markup.includes(label),label);
+ assert.match(f.open('future'),/相遇/);assert.match(f.open('gifts'),/手工围巾/);assert.match(f.open('achievements'),/初次同桌/);
  assert.doesNotMatch(markup,/<form|data-gift-form|data-gift-remove|data-remove=|未解锁的成就|beCoupleHeartNav/);
  assert.match(markup,/data-couple-drawer-toggle/);
  assert.doesNotMatch(f.open('future'),/id="coupleDetails"|id="coupleDateForm"|data-remove=/);
@@ -126,16 +127,13 @@ test('couple scope reads current chat mask, stale scope cannot access another pa
  assert.doesNotMatch(html,/coupleMaskId/);
 });
 
-test('date rail immediately follows the room and contains every birthday and anniversary only once',()=>{
+test('all dates remain available in their own route without old dashboard markup',()=>{
  const f=fixture();f.state.birthdays={role:'2000-01-01',mask:'2000-02-02'};f.state.dates=Array.from({length:7},(_,i)=>({id:String(i),title:'纪念'+i,date:'2026-12-01',yearly:true}));
- const markup=f.open('home'),rail=markup.indexOf('id="coupleDateRail"'),room=markup.indexOf('id="coupleDashboardRoom"'),groups=markup.indexOf('class="beCoupleDashboardGroups"');
- assert.ok(room<rail&&rail<groups);assert.equal((markup.match(/class="beCoupleDateStrip"/g)||[]).length,10);
- assert.doesNotMatch(markup,/class="beCoupleDisplayDates"|<strong>情侣空间<\/strong>|OUR LITTLE WORLD/);
- assert.match(markup,/角色的生日/);assert.match(markup,/面具的生日/);
- assert.match(css,/scroll-snap-type:x mandatory/);
+ assert.doesNotMatch(f.open('home'),/coupleDateRail|beCoupleDateStrip|beCoupleDashboardGroups/);
+ const dates=f.open('future');for(let i=0;i<7;i++)assert.ok(dates.includes('纪念'+i));assert.match(dates,/角色的生日/);assert.match(dates,/面具的生日/);
 });
 
 test('memory navigation preserves living photo and date routes and separates achieved medals from wallet',()=>{
- const f=fixture(),home=f.open('home');assert.match(home,/class="beCoupleLivingLinks"/);assert.match(home,/data-memory-showcase="collection"/);
+ const f=fixture(),home=f.open('home');assert.doesNotMatch(home,/beCoupleLivingLinks|data-memory-showcase/);assert.match(home,/data-memory-direct/);
  const achievements=f.open('achievements');assert.match(achievements,/共同成就/);assert.match(achievements,/初次同桌/);assert.doesNotMatch(achievements,/实际成就/);
 });

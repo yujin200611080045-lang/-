@@ -255,6 +255,12 @@ jobs:
           let wheelOverview=false;
           for(let i=0;i<120;i++){wheelOverview=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='overview' && Number(document.querySelector('.roomStage').dataset.memoryZoom)<.405");if(wheelOverview)break;await sleep(100)}
           assert.ok(wheelOverview,'wheel should enter overview directly');
+          assert.ok(await ev("document.querySelector('#coupleDashboardRoom').dataset.memoryFirstFrame==='overview' && !document.querySelector('.roomPortrait,.roomGlassFront,.beCoupleDashboardGroups')"));
+          assert.equal(await ev("document.querySelector('.roomStage').dataset.memoryZoom"),'0.3900');
+          await ev("Array.from(document.querySelectorAll('.beMemoryLabel')).find(b=>b.textContent==='餐厅').click()");
+          let directFocus=false;for(let i=0;i<80;i++){directFocus=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='focus' && Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='饭菜分享'&&!b.hidden)");if(directFocus)break;await sleep(100)}
+          assert.ok(directFocus,'direct entry can focus rooms');
+          await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='饭菜分享').click()");assert.equal(await ev('window.memoryRouteAudit'),'meals');
           assert.equal(await ev("document.querySelectorAll('canvas').length"),1);
           assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
           ws.close();

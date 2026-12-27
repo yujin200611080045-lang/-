@@ -96,3 +96,8 @@
 #shell .beCoupleRoomEntry .beMemoryHotspot:disabled{opacity:.48;pointer-events:none}
 #shell .beCoupleRoomEntry[data-memory-open] .beMemoryActions{display:none}
 @media(max-height:700px){#shell .beCoupleRoomEntry[data-room-glass] .roomStage{width:min(100%,40vh,420px);max-height:40vh;margin-top:8px}#shell .beCoupleRoomEntry[data-room-glass] .roomFoot{gap:6px}#shell .beCoupleRoomEntry .roomPair [data-room-face]{width:44px;height:44px}}
+
+/* V786 direct entry has its final layout from the first paint. */
+#shell .beCoupleRoomEntry[data-memory-direct] .beMemoryLoading,#shell .beCoupleRoomEntry[data-memory-direct] .beMemoryFailure{position:absolute;inset:145px 20px 82px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;color:var(--room-muted);font-size:12px;letter-spacing:.08em}
+#shell .beCoupleRoomEntry[data-memory-direct] .beMemoryFailure button{background:var(--room-surface);padding:10px 14px;border-radius:20px;min-height:40px}
+#shell .beCoupleRoomEntry[data-memory-direct] .beMemoryFailure>div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
