@@ -6243,6 +6243,7 @@ function beCouplePage(){
  const appearance=(db.coupleAppearance||{})[pair(c,m)]||{},page=shell.querySelector('.beCouplePage');
  const layer=document.createElement('div');layer.className='beCoupleBackdrop';page.prepend(layer);
  beApplyCouplePalette(page,appearance.image);
+ if(active){let tone='light';try{const saved=localStorage.getItem('be.couple.room.tone');if(['light','dark','auto'].includes(saved))tone=saved}catch{}const dark=tone==='dark'||tone==='auto'&&beSolidTone(appearance.image)==='black';page.dataset.coupleDashboardTone=dark?'dark':'light';const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=dark?'#171717':'#ffffff'}
  layer.style.opacity=String((appearance.alpha??100)/100);layer.style.filter='blur('+(appearance.blur||0)+'px)';
  for(const [id,key,def] of [['coupleAlpha','alpha',100],['coupleBlur','blur',0]]){const el=shell.querySelector('#'+id);if(!el)continue;el.value=appearance[key]??def;el.oninput=()=>{if(key==='alpha')layer.style.opacity=String(el.value/100);else layer.style.filter='blur('+el.value+'px)'};el.onchange=()=>coupleAppearanceSave({[key]:Number(el.value)})}
  for(const btn of page.querySelectorAll('[data-couple-tone]'))btn.onclick=()=>coupleAppearanceSave({image:beSolidWallpapers[btn.dataset.coupleTone],alpha:100,blur:0});
