@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {createMemoryWorld} from './phone-couple-memory-world.mjs?v=9';
+import {createMemoryWorld} from './phone-couple-memory-world.mjs?v=10';
 import {roomPaletteOptions,isDailyPalette} from './phone-couple-room-state.mjs?v=7';
 
 // Production memory entry: no legacy room scene, avatar meshes, or dashboard cards.
@@ -25,7 +25,7 @@ export function mountMemoryEntry(root,{settingsHost,navigate,mountFurniture,init
  function draw(t){
   if(closed)return;if(!root.isConnected){dispose();return}
   frame=requestAnimationFrame(draw);
-  if(document.hidden||t-last<(world?.furnitureRoute==='daily'?15:50))return;last=t;
+  if(document.hidden||t-last<(world?.furnitureRoute?15:50))return;last=t;
   const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
   try{
    if(w!==width||h!==height){renderer.setSize(w,h,false);width=w;height=h}

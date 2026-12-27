@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {mealJournalMarkup} from './phone-couple-meals.mjs';
+import {mealJournalMarkup,diningPlaceSettings,diningNotesMarkup} from './phone-couple-meals.mjs';
 import {surfaceMatrix} from './phone-couple-furniture-projection.mjs';
 import {normalizeAlbumLayout,pageCount,pageItems,hitItem} from './phone-couple-album-layout.mjs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
@@ -25,7 +25,7 @@ test('projected wall/table surface matches all four vertices including perspecti
 });
 test('real furniture stage keeps original renderer and no CSS substitute surfaces',()=>{
  const world=read('./phone-couple-memory-world.mjs'),entry=read('./phone-couple-memory-entry.mjs'),css=read('./phone-couple-room.css')+read('./phone-couple-meals.css'),ui=read('./phone-couple-furniture-ui.mjs');
- assert.match(world,/r\.feature\.visible=true/);assert.match(world,/surfaceMatrix\(points/);assert.match(entry,/world\?\.back\(\)/);assert.doesNotMatch(css,/\.beTableRim|\.bePhotoWallBoard/);const layout=read('./phone-couple-album-layout.mjs');assert.match(layout,/wallDate/);assert.match(layout,/wallTime/);assert.match(layout,/wallNote/);assert.match(world,/album\.setSpread/);
+ assert.match(world,/r\.feature\.visible=true/);assert.match(world,/createDiningSettings\(roomThemes/);assert.match(world,/dining\.update\(diningView\)/);assert.match(entry,/world\?\.back\(\)/);assert.doesNotMatch(css,/\.beTableRim|\.bePhotoWallBoard/);const layout=read('./phone-couple-album-layout.mjs');assert.match(layout,/wallDate/);assert.match(layout,/wallTime/);assert.match(layout,/wallNote/);assert.match(world,/album\.setSpread/);
 });
 
 test('album has physical pages and hinge; dining never hides its original shell',()=>{
@@ -51,4 +51,13 @@ test('album has full-axis rotation, independent page-edge gestures and scoped pe
  const world=read('./phone-couple-memory-world.mjs'),entry=read('./phone-couple-memory-entry.mjs'),core=read('./phone-core-legacy.js');
  assert.match(world,/albumRotation\.premultiply\(qX\)\.premultiply\(qY\)/);
  assert.match(world,/album\.setClosed\(foldValue\)/);assert.match(entry,/world\.albumEdgeAt/);assert.match(entry,/!gesture\.edge/);assert.match(core,/albumLayout:\{\.\.\.layout,pages:/);
+});
+
+test('dining preserves fixed left and right seats including empty plates and multiple shares',()=>{
+ const d='2026-12-27',user=[d+'|user|breakfast|1',{caption:'用户留言'}],role=[d+'|assistant|breakfast|2',{caption:'角色留言'}],extra=[d+'|user|breakfast|3',{caption:'另一份'}];
+ const empty=diningPlaceSettings([],0);assert.deepEqual(empty.map(x=>x.actor),['assistant','user']);assert.ok(empty.every(x=>!x.record));
+ const single=diningPlaceSettings([user]);assert.equal(single[0].record,null);assert.equal(single[1].record,user[1]);
+ const both=diningPlaceSettings([user,role,extra]);assert.equal(both[0].record,role[1]);assert.equal(both[1].record,user[1]);assert.equal(diningPlaceSettings([user,role,extra],1)[1].record,extra[1]);
+ assert.match(diningNotesMarkup(both),/角色留言/);assert.match(diningNotesMarkup(both),/用户留言/);assert.doesNotMatch(diningNotesMarkup(both),/beMealPhoto|beMealComic/);
+ const model=read('./phone-couple-dining-model.mjs');assert.match(model,/new T\.CylinderGeometry/);assert.match(model,/new T\.CanvasTexture/);assert.match(model,/record\.contour/);
 });

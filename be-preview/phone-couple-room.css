@@ -165,3 +165,7 @@
 #shell .beCoupleRoomEntry[data-furniture-route] .beMemoryControls{z-index:8;pointer-events:none}
 #shell .beCoupleRoomEntry[data-furniture-route] .beMemoryControls button{pointer-events:auto}
 #shell .beCoupleRoomEntry .beMemoryHotspot{background:var(--room-bg);box-shadow:0 1px 5px #78687912}
+
+/* Dining controls have their own clear header; the original room stays intact. */
+#shell .beCoupleRoomEntry[data-memory-open][data-furniture-route="meals"] .roomStage{inset:160px 0 90px;width:100%;height:auto}
+#shell .beCoupleRoomEntry[data-furniture-route="meals"] .beFurnitureTools{top:calc(max(44px,var(--be-safe-top,0px)) + 48px);left:24px;right:24px}

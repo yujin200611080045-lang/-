@@ -382,3 +382,9 @@
 
 #shell dialog.beMealEditor{color-scheme:light}#shell dialog.beMealEditor :is(input:not([type=file]),select,textarea){background:#fff8f8!important;color:#45383e!important;border:1px solid #d8c6cc!important;box-sizing:border-box;max-width:100%;color-scheme:light}
 #shell dialog.beMealCorrection{width:min(92vw,480px);max-height:85dvh;overflow:auto;padding:18px;box-sizing:border-box;background:#fff8f8;color:#45383e;border:0;border-radius:16px;color-scheme:light}
+
+#shell .beFurniturePlane[data-furniture="meals"]{inset:0;width:100%;height:100%;transform:none;background:transparent;pointer-events:none}
+#shell .beDiningNote{position:absolute;transform:translate(-50%,0);width:min(38vw,155px);color:#514047;pointer-events:none;text-align:center}
+#shell .beDiningNotePaper{display:grid;gap:3px;padding:6px 8px;border-radius:4px;background:#fffaf3;box-shadow:0 2px 4px #654e4520;pointer-events:auto;max-height:118px;overflow:auto}
+#shell .beDiningNote strong{font-size:12px;font-weight:500}#shell .beDiningNote p{font-size:12px;line-height:1.4;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}#shell .beDiningOptions summary{font-size:14px;list-style:none;cursor:pointer}#shell .beDiningOptions button{font-size:12px;background:none;color:inherit;padding:5px}
+#shell .beFurnitureMealToolbar h2{display:none}#shell .beFurnitureMealToolbar .beMealTimelineToolbar{justify-content:flex-end}#shell .beFurnitureMealNav .beTableDate time{font-size:21px}#shell .beFurnitureMealNav .beTableMealNav{margin:0}
