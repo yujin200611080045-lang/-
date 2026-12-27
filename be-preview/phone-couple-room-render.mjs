@@ -9,7 +9,15 @@ import {createSharedAvatar} from './homestead/shared-avatar.mjs?v=12';
 // no terrain, postprocess, vegetation, physics or generated images.
 export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=()=>{}}={}){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-2,2,2,-2,.1,40);
- camera.position.set(5.2,4.45,5.2);camera.lookAt(0,.78,0);camera.updateMatrixWorld(true);
+ const target=new T.Vector3(0,.78,0),initial=new T.Spherical().setFromVector3(new T.Vector3(5.2,4.45,5.2).sub(target));
+ let yaw=initial.theta,pitch=initial.phi,zoom=1,interacting=false,phase=0,offset=0;
+ const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
+ function cameraPose(){
+  camera.position.setFromSpherical(new T.Spherical(initial.radius,pitch,yaw)).add(target);
+  camera.lookAt(target);camera.updateMatrixWorld(true);
+  camera.zoom=zoom;camera.updateProjectionMatrix();
+ }
+ cameraPose();
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
  renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));renderer.setClearColor(0,0);
  renderer.outputColorSpace=T.SRGBColorSpace;renderer.domElement.setAttribute('aria-hidden','true');host.prepend(renderer.domElement);
@@ -23,7 +31,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00025;sun.shadow.normalBias=.018;sun.shadow.radius=3.4;
  scene.add(sun);scene.add(sun.target);
  const fill=new T.DirectionalLight(0xf2efff,.36);fill.position.set(-3,3,4);scene.add(fill);
- const room=new T.Group(),decor=new T.Group();scene.add(room,decor);
+ const floating=new T.Group(),room=new T.Group(),decor=new T.Group();floating.add(room,decor);scene.add(floating);
  const ramp=new T.DataTexture(new Uint8Array([85,112,148,182,211,231,247,255]),8,1,T.RedFormat);
  ramp.minFilter=ramp.magFilter=T.LinearFilter;ramp.needsUpdate=true;
  let theme=roomThemes.neutral,themeKey='neutral',closed=false,frame=0,last=0,dirty=true,visible=true;
@@ -247,7 +255,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  function resize(){if(closed)return;const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
   renderer.setSize(w,h,false);const a=w/h,half=Math.max(2.02,2.38/a);camera.left=-half*a;camera.right=half*a;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();dirty=true;positions()}
  function positions(){for(const [i,s] of slots.entries()){
-  const p=s.position.clone();p.y+=1.16;p.project(camera);onPosition(i,(p.x+1)*50,(1-p.y)*50);
+  const p=s.position.clone();p.y+=1.16;floating.localToWorld(p);p.project(camera);onPosition(i,(p.x+1)*50,(1-p.y)*50);
  }}
  function releaseSlot(s){s.shared?.dispose();s.local?.dispose();s.shared=s.local=null;s.id=null}
  async function setAvatar(i,entry){
@@ -265,7 +273,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
     if(!s.local){
      const local=await loadLocalMochi(base,{textureBudget:true,cancelled:()=>closed||token!==s.token});
      if(closed||token!==s.token){local.dispose();return}
-     s.local=local;local.group.position.copy(s.position);local.group.position.y=.077;local.group.rotation.y=i===0?.95:-.15;local.group.scale.setScalar(1.18);scene.add(local.group);
+     s.local=local;local.group.position.copy(s.position);local.group.position.y=.077;local.group.rotation.y=i===0?.95:-.15;local.group.scale.setScalar(1.18);floating.add(local.group);
      s.shared=createSharedAvatar(local,base,()=>{dirty=true});
     }
     s.local.group.visible=false;
@@ -277,8 +285,9 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  }
  function loop(t){if(closed)return;frame=requestAnimationFrame(loop);if(document.hidden||!visible||t-last<50)return;
   const dt=Math.min(.1,(t-last)/1000||.05);last=t;
-  let animated=false;for(const s of slots)if(s.local?.group.visible){s.local.tick(dt,false);animated=true}
-  if(dirty||animated){renderer.render(scene,camera);host.dataset.renderedPalette=themeKey;host.dataset.roomTriangles=String(renderer.info.render.triangles);host.dataset.roomCalls=String(renderer.info.render.calls);dirty=false}
+  if(!reducedMotion){phase=(phase+dt*1.12)%(Math.PI*2);const goal=interacting?offset:Math.sin(phase)*.055;offset+=(goal-offset)*Math.min(1,dt*3);floating.position.y=offset;floating.updateMatrixWorld(true);positions();}
+  let animated=!reducedMotion;for(const s of slots)if(s.local?.group.visible){s.local.tick(dt,false);animated=true}
+  if(dirty||animated){renderer.render(scene,camera);host.dataset.roomYaw=yaw.toFixed(4);host.dataset.roomZoom=zoom.toFixed(4);host.dataset.roomFloat=offset.toFixed(4);host.dataset.renderedPalette=themeKey;host.dataset.roomTriangles=String(renderer.info.render.triangles);host.dataset.roomCalls=String(renderer.info.render.calls);dirty=false}
  }
  function dispose(){if(closed)return;closed=true;cancelAnimationFrame(frame);resizeObserver.disconnect();observer.disconnect();intersection.disconnect();for(const s of slots){s.token++;releaseSlot(s)}clear(room);clear(decor);ramp.dispose();softContact.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();base=baseTask=null}
  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(host);
@@ -286,5 +295,15 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  const intersection=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting!==false;if(visible)dirty=true});intersection.observe(host);
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();onError('3D 暂不可用，可继续选择角色');dispose()});
  buildRoom();resize();frame=requestAnimationFrame(loop);
- return {setAvatar,setTheme,dispose};
+ function orbitBy(dx,dy){
+  // Keep the cutaway's open faces toward the viewer. Looking through its
+  // opaque rear walls would hide the couple.
+  yaw=T.MathUtils.clamp(yaw-dx*.008,.10,Math.PI/2-.10);
+  pitch=T.MathUtils.clamp(pitch+dy*.006,.57,1.30);
+  cameraPose();positions();dirty=true;
+ }
+ function zoomBy(factor){if(!Number.isFinite(factor)||factor<=0)return;zoom=T.MathUtils.clamp(zoom*factor,.75,2.4);cameraPose();positions();dirty=true}
+ function resetView(){yaw=initial.theta;pitch=initial.phi;zoom=1;cameraPose();positions();dirty=true}
+ function setInteracting(value){interacting=!!value}
+ return {setAvatar,setTheme,orbitBy,zoomBy,resetView,setInteracting,dispose};
 }
