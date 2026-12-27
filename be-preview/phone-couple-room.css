@@ -37,3 +37,11 @@
 #shell .beCoupleRoomEntry[data-room-embedded] .roomTarget{pointer-events:none}
 #shell .beCouplePage .beCoupleDrawer .roomOptions{display:grid;gap:14px;padding:8px 0 18px}
 #shell .beCouplePage .beCoupleDrawer .roomOptions label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+
+/* Identical stage framing on the chooser and inside the space. The handoff
+   additionally preserves the actual measured canvas rectangle on this device. */
+#shell{--room-stage-start:calc(env(safe-area-inset-top,0px) + 114px)}
+#shell>.beCoupleRoomEntry:not([data-room-embedded]) .roomHeader{flex:0 0 60px}
+#shell .beCoupleRoomEntry .roomStage{flex:none}
+#shell .beCoupleRoomEntry[data-room-embedded] .roomStage{width:100%;margin:0;aspect-ratio:1/1.12;max-height:59vh;height:var(--room-handoff-height,auto)}
+@media(max-height:650px){#shell{--room-stage-start:calc(env(safe-area-inset-top,0px) + 90px)}#shell .beCoupleRoomEntry[data-room-embedded] .roomStage{margin:0;max-height:45vh}}

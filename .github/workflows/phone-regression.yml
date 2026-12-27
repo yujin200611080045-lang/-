@@ -209,6 +209,20 @@ jobs:
             assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
             writeFileSync('/tmp/couple-room-render/'+theme+'-metrics.json',JSON.stringify({metrics,errors},null,2));
           }
+          await call('Page.navigate',{url:'http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html?handoff=1'});
+          let stageReady=false;
+          for(let i=0;i<120;i++){stageReady=await ev("!!document.querySelector('.roomStage')?.dataset.roomYaw");if(stageReady)break;await sleep(250)}
+          assert.ok(stageReady,'handoff room not ready');
+          await ev("document.querySelector('.roomStage').dispatchEvent(new WheelEvent('wheel',{deltaY:-100,cancelable:true}))");
+          await sleep(400);
+          await ev("document.querySelector('[data-room-enter]').click()");
+          let handoff;
+          for(let i=0;i<60;i++){handoff=await ev('window.roomHandoffAudit');if(handoff)break;await sleep(100)}
+          assert.ok(handoff?.sameCanvas&&handoff.sameStage&&handoff.locked,'live canvas must be adopted');
+          for(const k of ['x','y','width','height'])assert.ok(Math.abs(handoff.before[k]-handoff.after[k])<=1.5,'room rectangle changed: '+k+' '+JSON.stringify(handoff));
+          assert.equal(handoff.yaw,handoff.afterYaw);assert.equal(handoff.zoom,handoff.afterZoom);assert.ok(Number(handoff.zoom)>1);
+          console.log('room handoff',JSON.stringify(handoff));
+          const transferred=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync('/tmp/couple-room-render/handoff.png',Buffer.from(transferred.data,'base64'));
           ws.close();
           JS
       - uses: actions/upload-artifact@v4

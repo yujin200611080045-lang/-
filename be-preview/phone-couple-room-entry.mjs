@@ -3,21 +3,26 @@ const svg=(path)=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'
 function style(){
  if(document.getElementById('beCoupleRoomCSS'))return;
  const link=document.createElement('link');link.id='beCoupleRoomCSS';link.rel='stylesheet';
- link.href=new URL('./phone-couple-room.css?v=5',import.meta.url);document.head.append(link);
+ link.href=new URL('./phone-couple-room.css?v=6',import.meta.url);document.head.append(link);
 }
 export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,appearance,days,enter,manage,close,toneOf,initialPalette,fixedRole=null,settingsHost=null}){
  style();
  root.innerHTML='<div class="roomWallpaper"></div><div class="roomWash"></div><header class="roomHeader"><button type="button" class="roomIcon" data-room-close aria-label="返回桌面">'+svg('M15 5l-7 7 7 7')+'</button><div class="roomTitle"><small>OUR LITTLE WORLD</small><h1>情侣空间</h1></div><button type="button" class="roomIcon" data-room-options aria-label="房间美化" aria-expanded="false">'+svg('M12 3v18 M3 12h18 M5.6 5.6l12.8 12.8 M18.4 5.6L5.6 18.4')+'</button></header><div class="roomOptions" hidden><label>小屋配色 <select data-room-palette>'+roomPaletteOptions.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')+'</select></label><label>界面色调 <select data-room-tone><option value="auto">随壁纸</option><option value="light">浅色</option><option value="dark">深色</option></select></label></div><div class="roomStage" aria-label="双人悬浮小屋">'+[0,1].map(i=>'<div class="roomPortrait" data-portrait="'+i+'" hidden></div><span class="roomName" data-name="'+i+'"></span><button type="button" class="roomTarget" data-side="'+i+'" aria-label="'+(i?'上下滑动切换面具':'上下滑动切换已绑定角色')+'"></button>').join('')+'</div><div class="roomFoot"><p class="roomDays" aria-live="polite"></p><button type="button" class="roomEnter" data-room-enter>进入空间　↗</button><button type="button" class="roomManage" data-room-manage>管理绑定角色　›</button><p class="roomStatus" role="status"></p></div>';
  const q=s=>root.querySelector(s)||settingsHost?.querySelector(s),stage=q('.roomStage'),status=q('.roomStatus');
- if(fixedRole){root.dataset.roomEmbedded='true';const options=q('.roomOptions');if(settingsHost){settingsHost.append(options);options.hidden=false}q('.roomHeader').remove();q('.roomDays').remove();q('[data-room-enter]').remove();q('[data-room-manage]').remove();}
+ function embedChrome(){
+  root.dataset.roomEmbedded='true';const options=q('.roomOptions');
+  if(settingsHost&&options){settingsHost.append(options);options.hidden=false}
+  for(const selector of ['.roomHeader','.roomDays','[data-room-enter]','[data-room-manage]'])q(selector)?.remove();
+  for(const target of root.querySelectorAll('[data-side]')){target.tabIndex=-1;target.setAttribute('aria-hidden','true')}
+ }
+ if(fixedRole)embedChrome();
  let mid=currentMask,cid=fixedRole?.id??null,scene=null,busy=false,theme='neutral',tone='light',entries=[],messages=['',''],ready=[false,false];
- const state=()=>chooseEntry(fixedRole?[fixedRole]:cards(),masks(),mid,cid,read);
+ const state=()=>chooseEntry(fixedRole?[fixedRole]:cards(),fixedRole?masks().filter(m=>m.id===mid):masks(),mid,cid,read);
  try{const saved=localStorage.getItem('be.couple.room.palette');if(isDailyPalette(saved))theme=saved}catch{}
  if(isDailyPalette(initialPalette))theme=initialPalette;
  q('[data-room-palette]').value=theme;
  try{const t=localStorage.getItem('be.couple.room.tone');if(['light','dark','auto'].includes(t))tone=t}catch{}
  q('[data-room-tone]').value=tone;
- if(fixedRole){for(const target of root.querySelectorAll('[data-side]')){target.tabIndex=-1;target.setAttribute('aria-hidden','true')}}
  q('[data-room-palette]').onchange=e=>{const next=e.target.value;if(!isDailyPalette(next))return;theme=next;scene?.setTheme(theme);try{if(initialPalette===undefined)localStorage.setItem('be.couple.room.palette',theme)}catch{}};
  function palette(c,m){
   const value=c&&m?appearance(c,m)||{}:{},image=value.image||'',solid=toneOf(image),dark=tone==='dark'||tone==='auto'&&solid==='black';
@@ -91,7 +96,20 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
  q('[data-room-options]').onclick=()=>{const options=q('.roomOptions');options.hidden=!options.hidden;q('[data-room-options]').setAttribute('aria-expanded',String(!options.hidden))};}
  q('[data-room-tone]').onchange=e=>{tone=e.target.value;try{if(initialPalette===undefined)localStorage.setItem('be.couple.room.tone',tone)}catch{}const {role,mask}=state();palette(role,mask)};
  async function act(fn){if(busy)return;busy=true;update();try{await fn(state())}catch(e){messages[0]=String(e.message??e)}finally{busy=false;if(root.isConnected)update()}}
- if(!fixedRole){q('[data-room-enter]').onclick=()=>act(({role,mask})=>role&&enter(role,mask));
+ function handoff(){
+  // Keep this exact canvas, renderer, avatar queue and floating phase alive.
+  // The destination must adopt the existing DOM synchronously.
+  const rect=stage.getBoundingClientRect();
+  return {root,attach(role,mask,host,slot){
+   const scrollRect=slot.parentElement.getBoundingClientRect();
+   root.style.setProperty('--room-handoff-top',Math.max(0,rect.top-scrollRect.top)+'px');
+   root.style.setProperty('--room-handoff-height',rect.height+'px');
+   root.style.setProperty('--room-handoff-width',rect.width+'px');
+   fixedRole=role;mid=mask.id;cid=role.id;settingsHost=host;
+   root.id=slot.id;slot.replaceWith(root);embedChrome();update();
+  }};
+ }
+ if(!fixedRole){q('[data-room-enter]').onclick=()=>act(({role,mask})=>role&&enter(role,mask,handoff()));
  q('[data-room-manage]').onclick=()=>act(({mask})=>mask&&manage(mask));}
  position(0,32,42);position(1,68,42);update();
  import('./phone-couple-room-render.mjs?v=15').then(module=>{
