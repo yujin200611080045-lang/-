@@ -112,3 +112,16 @@ test('chooser handoff adopts the live canvas before the observer can dispose it'
  assert.match(entry,/slot.replaceWith\(root\);embedChrome\(\);update\(\)/);
  assert.match(entry,/--room-handoff-height/);assert.match(css,/aspect-ratio:1\/1.12/);
 });
+
+test('approved memory world is six real mesh batches with the approved natural arrangement',async()=>{
+ const {buildMemoryMeshes,memoryPositions,memorySizes,memoryIds,memoryActions}=await import('./phone-couple-memory-models.mjs');
+ const meshes=buildMemoryMeshes();
+ assert.equal(meshes.length,6);assert.deepEqual(memoryIds,['living','dining','study','pet','collection','games']);
+ assert.deepEqual(memoryPositions[1],[-8.92539,1.62702,-3.54785]);assert.deepEqual(memorySizes,[1,.82,.85,.83,.87,.86]);
+ assert.equal(meshes.reduce((sum,r)=>sum+(r.opaque.length+r.glass.length)/30,0),47056);
+ for(const r of meshes)assert.ok(r.opaque.length>0&&r.opaque.every(Number.isFinite)&&r.glass.every(Number.isFinite));
+ assert.equal(meshes.filter(r=>r.glass.length).length,1);
+ assert.equal(memoryActions[1][2][1],null);assert.equal(memoryActions[5][0][1],'games');
+ const renderer=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8'),world=readFileSync(new URL('./phone-couple-memory-world.mjs',import.meta.url),'utf8');
+ assert.match(renderer,/createMemoryWorld\(renderer,host/);assert.match(renderer,/if\(memory\)\{memory.render\(t\);return\}/);assert.doesNotMatch(world,/new T\.WebGLRenderer/);assert.match(world,/PerspectiveCamera/);assert.match(world,/memoryPositions/);
+});

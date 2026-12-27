@@ -7,7 +7,7 @@ import {createSharedAvatar} from './homestead/shared-avatar.mjs?v=12';
 
 // A small orthographic stage, not a second island. One static shadow map;
 // no terrain, postprocess, vegetation, physics or generated images.
-export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=()=>{}}={}){
+export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=()=>{},canExplore=()=>false,onMemoryMode=()=>{},onMemoryError=()=>{}}={}){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-2,2,2,-2,.1,40);
  const target=new T.Vector3(0,.78,0),initial=new T.Spherical().setFromVector3(new T.Vector3(5.2,4.45,5.2).sub(target));
  let yaw=initial.theta,pitch=initial.phi,zoom=1,interacting=false,phase=0,offset=0;
@@ -36,7 +36,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  ramp.minFilter=ramp.magFilter=T.LinearFilter;ramp.needsUpdate=true;
  let theme=roomThemes.neutral,themeKey='neutral',closed=false,frame=0,last=0,dirty=true,visible=true;
  const slots=avatarStage.map(p=>({id:null,local:null,shared:null,token:0,position:new T.Vector3(...p)}));
- let base=null,baseTask=null,queue=Promise.resolve();
+ let base=null,baseTask=null,queue=Promise.resolve(),memory=null,memoryTask=null,dark=false;
  function clear(group){
   const gs=new Set(),ms=new Set();group.traverse(n=>{if(n.geometry)gs.add(n.geometry);if(n.material)for(const m of [].concat(n.material))ms.add(m)});
   group.clear();gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());
@@ -251,7 +251,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   }
   renderer.shadowMap.needsUpdate=true;dirty=true;
  }
- function setTheme(key){const safe=Object.hasOwn(roomThemes,key)?key:'neutral',next=roomThemes[safe];if(theme!==next){themeKey=safe;theme=next;buildRoom()}}
+ function setTheme(key){const safe=Object.hasOwn(roomThemes,key)?key:'neutral',next=roomThemes[safe];if(theme!==next){themeKey=safe;theme=next;buildRoom();memory?.setTheme(safe)}}
  function resize(){if(closed)return;const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
   renderer.setSize(w,h,false);const a=w/h,half=Math.max(2.02,2.38/a);camera.left=-half*a;camera.right=half*a;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();dirty=true;positions()}
  function positions(){for(const [i,s] of slots.entries()){
@@ -285,17 +285,19 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  }
  function loop(t){if(closed)return;frame=requestAnimationFrame(loop);if(document.hidden||!visible||t-last<50)return;
   const dt=Math.min(.1,(t-last)/1000||.05);last=t;
+  if(memory){memory.render(t);return}
   if(!reducedMotion){phase=(phase+dt*1.12)%(Math.PI*2);const goal=interacting?offset:Math.sin(phase)*.055;offset+=(goal-offset)*Math.min(1,dt*3);floating.position.y=offset;floating.updateMatrixWorld(true);positions();}
   let animated=!reducedMotion;for(const s of slots)if(s.local?.group.visible){s.local.tick(dt,false);animated=true}
   if(dirty||animated){renderer.render(scene,camera);host.dataset.roomYaw=yaw.toFixed(4);host.dataset.roomZoom=zoom.toFixed(4);host.dataset.roomFloat=offset.toFixed(4);host.dataset.renderedPalette=themeKey;host.dataset.roomTriangles=String(renderer.info.render.triangles);host.dataset.roomCalls=String(renderer.info.render.calls);dirty=false}
  }
- function dispose(){if(closed)return;closed=true;cancelAnimationFrame(frame);resizeObserver.disconnect();observer.disconnect();intersection.disconnect();for(const s of slots){s.token++;releaseSlot(s)}clear(room);clear(decor);ramp.dispose();softContact.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();base=baseTask=null}
+ function dispose(){if(closed)return;closed=true;memory?.dispose();memory=null;cancelAnimationFrame(frame);resizeObserver.disconnect();observer.disconnect();intersection.disconnect();for(const s of slots){s.token++;releaseSlot(s)}clear(room);clear(decor);ramp.dispose();softContact.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();base=baseTask=null}
  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(host);
  const observer=new MutationObserver(()=>{if(!host.isConnected)dispose()});observer.observe(document.body,{childList:true,subtree:true});
  const intersection=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting!==false;if(visible)dirty=true});intersection.observe(host);
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();onError('3D 暂不可用，可继续选择角色');dispose()});
  buildRoom();resize();frame=requestAnimationFrame(loop);
  function orbitBy(dx,dy){
+  if(memory){memory.dragBy(dx,dy);return}
   // Keep the cutaway's open faces toward the viewer. Looking through its
   // opaque rear walls would hide the couple.
   yaw=T.MathUtils.clamp(yaw-dx*.008,.10,Math.PI/2-.10);
@@ -303,8 +305,24 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   pitch=T.MathUtils.clamp(pitch-dy*.006,.57,1.30);
   cameraPose();positions();dirty=true;
  }
- function zoomBy(factor){if(!Number.isFinite(factor)||factor<=0)return;zoom=T.MathUtils.clamp(zoom*factor,.75,2.4);cameraPose();positions();dirty=true}
+ function zoomBy(factor){if(!Number.isFinite(factor)||factor<=0)return;if(memory){memory.zoomBy(factor);return}if(canExplore()&&zoom*factor<.77){void openMemory();return}zoom=T.MathUtils.clamp(zoom*factor,.75,2.4);cameraPose();positions();dirty=true}
  function resetView(){yaw=initial.theta;pitch=initial.phi;zoom=1;cameraPose();positions();dirty=true}
  function setInteracting(value){interacting=!!value}
- return {setAvatar,setTheme,orbitBy,zoomBy,resetView,setInteracting,dispose};
+ function closeMemory(){
+  memory?.dispose();memory=null;onMemoryMode(null);zoom=1;cameraPose();resize();dirty=true;
+ }
+ function openMemory(){
+  if(closed||memory||memoryTask||!canExplore())return memoryTask;
+  memoryTask=import('./phone-couple-memory-world.mjs?v=1').then(({createMemoryWorld})=>{
+   if(closed||!host.isConnected||!canExplore())return;
+   memory=createMemoryWorld(renderer,host,{palette:themeKey,dark,onMode:onMemoryMode,onReturn:closeMemory});
+   resize();dirty=true;
+  }).catch(e=>{console.warn('记忆空间暂不可用',e);memory?.dispose();memory=null;onMemoryError('记忆空间暂不可用，可从原入口继续使用');resize()}).finally(()=>{memoryTask=null});
+  return memoryTask;
+ }
+ function toggleMemory(){if(memory){if(memory.mode==='overview')memory.focus(0);else memory.overview()}else void openMemory()}
+ function memoryBack(){if(!memory)return false;if(memory.mode==='focus')memory.overview();else memory.focus(0);return true}
+ function tapAt(x,y){memory?.tap(x,y)}
+ function setTone(value){dark=!!value;memory?.setTone(dark)}
+ return {setAvatar,setTheme,orbitBy,zoomBy,resetView,setInteracting,dispose,toggleMemory,memoryBack,tapAt,setTone};
 }

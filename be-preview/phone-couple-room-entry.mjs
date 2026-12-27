@@ -3,9 +3,9 @@ const svg=(path)=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'
 function style(){
  if(document.getElementById('beCoupleRoomCSS'))return;
  const link=document.createElement('link');link.id='beCoupleRoomCSS';link.rel='stylesheet';
- link.href=new URL('./phone-couple-room.css?v=6',import.meta.url);document.head.append(link);
+ link.href=new URL('./phone-couple-room.css?v=7',import.meta.url);document.head.append(link);
 }
-export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,appearance,days,enter,manage,close,toneOf,initialPalette,fixedRole=null,settingsHost=null}){
+export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,appearance,days,enter,manage,close,toneOf,initialPalette,fixedRole=null,settingsHost=null,navigate=null}){
  style();
  root.innerHTML='<div class="roomWallpaper"></div><div class="roomWash"></div><header class="roomHeader"><button type="button" class="roomIcon" data-room-close aria-label="返回桌面">'+svg('M15 5l-7 7 7 7')+'</button><div class="roomTitle"><small>OUR LITTLE WORLD</small><h1>情侣空间</h1></div><button type="button" class="roomIcon" data-room-options aria-label="房间美化" aria-expanded="false">'+svg('M12 3v18 M3 12h18 M5.6 5.6l12.8 12.8 M18.4 5.6L5.6 18.4')+'</button></header><div class="roomOptions" hidden><label>小屋配色 <select data-room-palette>'+roomPaletteOptions.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')+'</select></label><label>界面色调 <select data-room-tone><option value="auto">随壁纸</option><option value="light">浅色</option><option value="dark">深色</option></select></label></div><div class="roomStage" aria-label="双人悬浮小屋">'+[0,1].map(i=>'<div class="roomPortrait" data-portrait="'+i+'" hidden></div><span class="roomName" data-name="'+i+'"></span><button type="button" class="roomTarget" data-side="'+i+'" aria-label="'+(i?'上下滑动切换面具':'上下滑动切换已绑定角色')+'"></button>').join('')+'</div><div class="roomFoot"><p class="roomDays" aria-live="polite"></p><button type="button" class="roomEnter" data-room-enter>进入空间　↗</button><button type="button" class="roomManage" data-room-manage>管理绑定角色　›</button><p class="roomStatus" role="status"></p></div>';
  const q=s=>root.querySelector(s)||settingsHost?.querySelector(s),stage=q('.roomStage'),status=q('.roomStatus');
@@ -14,9 +14,25 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
   if(settingsHost&&options){settingsHost.append(options);options.hidden=false}
   for(const selector of ['.roomHeader','.roomDays','[data-room-enter]','[data-room-manage]'])q(selector)?.remove();
   for(const target of root.querySelectorAll('[data-side]')){target.tabIndex=-1;target.setAttribute('aria-hidden','true')}
+  if(!root.querySelector('.beMemoryControls')){
+   const el=document.createElement('div');el.className='beMemoryControls';
+   el.innerHTML='<div class="beMemoryActions"></div><div class="beMemoryTools"><button type="button" data-memory-open>探索空间　↗</button><button type="button" data-memory-mall>积分商城 ↗</button></div>';
+   root.append(el);
+   el.querySelector('[data-memory-open]').onclick=()=>scene?.toggleMemory();
+   el.querySelector('[data-memory-mall]').onclick=()=>memoryNavigate('rewards');
+  }
  }
  if(fixedRole)embedChrome();
  let mid=currentMask,cid=fixedRole?.id??null,scene=null,busy=false,theme='neutral',tone='light',entries=[],messages=['',''],ready=[false,false];
+ let memoryMode=null;
+ const memoryNavigate=route=>{if(route&&typeof navigate==='function')navigate(route)};
+ function memoryUI(value){
+  memoryMode=value;const page=root.closest('.beCouplePage'),el=root.querySelector('.beMemoryControls');if(!page||!el)return;
+  if(value){root.dataset.memoryOpen='true';page.dataset.memoryOpen='true';page.querySelector('.beCoupleScroll').scrollTop=0}else{delete root.dataset.memoryOpen;delete page.dataset.memoryOpen}
+  const actions=el.querySelector('.beMemoryActions');actions.replaceChildren();if(value?.mode==='focus')for(const [label,route] of value.actions){const btn=document.createElement('button');btn.type='button';btn.textContent=label+(route?'　›':' · 待开放');btn.disabled=!route;btn.onclick=()=>memoryNavigate(route);actions.append(btn)}
+  el.querySelector('[data-memory-open]').textContent=value?.mode==='overview'?'回到客厅':value?'探索空间　↗':'探索空间　↗';
+ }
+ function configureMemory(){if(!fixedRole||!scene)return;const page=root.closest('.beCouplePage');if(page)page.dataset.memoryReady='true';root.__memoryBack=()=>scene.memoryBack()}
  const state=()=>chooseEntry(fixedRole?[fixedRole]:cards(),fixedRole?masks().filter(m=>m.id===mid):masks(),mid,cid,read);
  try{const saved=localStorage.getItem('be.couple.room.palette');if(isDailyPalette(saved))theme=saved}catch{}
  if(isDailyPalette(initialPalette))theme=initialPalette;
@@ -26,7 +42,7 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
  q('[data-room-palette]').onchange=e=>{const next=e.target.value;if(!isDailyPalette(next))return;theme=next;scene?.setTheme(theme);try{if(initialPalette===undefined)localStorage.setItem('be.couple.room.palette',theme)}catch{}};
  function palette(c,m){
   const value=c&&m?appearance(c,m)||{}:{},image=value.image||'',solid=toneOf(image),dark=tone==='dark'||tone==='auto'&&solid==='black';
-  root.dataset.roomTone=dark?'dark':'light';if(fixedRole){const page=root.closest('.beCouplePage');if(page)page.dataset.coupleDashboardTone=dark?'dark':'light';}const wallpaper=q('.roomWallpaper');
+  root.dataset.roomTone=dark?'dark':'light';scene?.setTone(dark);if(fixedRole){const page=root.closest('.beCouplePage');if(page)page.dataset.coupleDashboardTone=dark?'dark':'light';}const wallpaper=q('.roomWallpaper');
   wallpaper.style.backgroundImage=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(image)&&!solid?'url("'+image+'")':'none';
   wallpaper.style.opacity=String(Math.max(0,Math.min(100,Number(value.alpha??100)))/100);
   wallpaper.style.filter='blur('+Math.max(0,Math.min(30,Number(value.blur)||0))+'px)';
@@ -56,7 +72,7 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
  const pointers=new Map();let gesture=null;
  const distance=()=>{const [a,b]=pointers.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0};
  stage.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='mouse'&&e.button!==0)return;
+  if(e.pointerType==='mouse'&&e.button!==0||e.target.closest('.beMemoryLabel'))return;
   const target=e.target.closest('[data-side]');
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   stage.setPointerCapture(e.pointerId);
@@ -81,6 +97,7 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
   if(!cancel&&pointers.size===1&&gesture?.kind==='switch'){
    const d=e.clientY-gesture.y;if(Math.abs(d)>=22)change(gesture.side,d<0?1:-1);
   }
+  if(!cancel&&pointers.size===1&&gesture?.kind==='pending'&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<8){const r=stage.getBoundingClientRect();scene?.tapAt(e.clientX-r.left,e.clientY-r.top)}
   pointers.delete(e.pointerId);
   if(pointers.size===0){gesture=null;scene?.setInteracting(false)}else gesture={kind:'pinch',distance:distance()};
  }
@@ -100,20 +117,21 @@ export function mountRoomEntry(root,{cards,masks,currentMask,read,look,avatar,ap
   // Keep this exact canvas, renderer, avatar queue and floating phase alive.
   // The destination must adopt the existing DOM synchronously.
   const rect=stage.getBoundingClientRect();
-  return {root,attach(role,mask,host,slot){
+  return {root,attach(role,mask,host,slot,routeHandler){
+   navigate=routeHandler??navigate;
    const scrollRect=slot.parentElement.getBoundingClientRect();
    root.style.setProperty('--room-handoff-top',Math.max(0,rect.top-scrollRect.top)+'px');
    root.style.setProperty('--room-handoff-height',rect.height+'px');
    root.style.setProperty('--room-handoff-width',rect.width+'px');
    fixedRole=role;mid=mask.id;cid=role.id;settingsHost=host;
-   root.id=slot.id;slot.replaceWith(root);embedChrome();update();
+   root.id=slot.id;slot.replaceWith(root);embedChrome();update();configureMemory();
   }};
  }
  if(!fixedRole){q('[data-room-enter]').onclick=()=>act(({role,mask})=>role&&enter(role,mask,handoff()));
  q('[data-room-manage]').onclick=()=>act(({mask})=>mask&&manage(mask));}
  position(0,32,42);position(1,68,42);update();
- import('./phone-couple-room-render.mjs?v=15').then(module=>{
+ import('./phone-couple-room-render.mjs?v=16').then(module=>{
   if(!root.isConnected)return;
-  scene=module.mountCoupleRoom(stage,{onAvatar:avatarState,onError:msg=>{status.textContent=msg;for(let i=0;i<2;i++)avatarState(i,false,msg)},onPosition:position});scene.setTheme(theme);update();
+  scene=module.mountCoupleRoom(stage,{onAvatar:avatarState,onError:msg=>{status.textContent=msg;for(let i=0;i<2;i++)avatarState(i,false,msg)},onPosition:position,canExplore:()=>!!fixedRole,onMemoryMode:memoryUI,onMemoryError:msg=>{const page=root.closest('.beCouplePage');if(page)delete page.dataset.memoryReady;status.textContent=msg;memoryUI(null)}});scene.setTheme(theme);update();configureMemory();
  }).catch(e=>{if(root.isConnected)status.textContent='3D 暂不可用，仍可选择角色和面具'});
 }
