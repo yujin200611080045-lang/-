@@ -190,7 +190,7 @@ jobs:
           const ev=async expression=>(await call('Runtime.evaluate',{expression,returnByValue:true})).result.value;
           await call('Emulation.setDeviceMetricsOverride',{width:430,height:932,deviceScaleFactor:1,mobile:true});
           for(const theme of ['neutral','spring','birthday']){
-            await call('Page.navigate',{url:'http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html?theme='+theme});
+            await call('Page.navigate',{url:'http://127.0.0.1:8766/be-preview/phone-couple-room-preview.html?roomOnly=1&theme='+theme});
             let ready=false;
             for(let i=0;i<180;i++){
               ready=await ev("document.querySelector('canvas') && document.querySelector('.roomStatus')?.textContent.includes('本机尚未导入新版家园素体') && document.fonts.status==='loaded'");
