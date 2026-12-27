@@ -39,7 +39,8 @@ test('pending spaces keep invitation actions and cannot access category menu',()
 
 test('each active feature is owned by exactly one category; no redundant chat shortcut',()=>{
  const f=fixture(),categories=['intimacy','memories','life','future','collection'];
- const markup=categories.map(k=>f.open(k));
+ // Scope ownership to page content, not the global management drawer.
+ const markup=categories.map(k=>f.open(k).split('<div class="beCoupleDrawerShade"')[0]);
  const featureRoutes=markup.flatMap(m=>[...m.matchAll(/class="beCoupleFeature" data-couple-link="([^"]+)"/g)].map(x=>x[1]));
  assert.deepEqual(featureRoutes.sort(),['daily','gifts','meals','pets','rewards','settings-linked']);
  assert.equal(new Set(featureRoutes).size,featureRoutes.length);
