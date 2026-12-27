@@ -7,12 +7,14 @@ const vec=a=>new T.Vector3(...a),clamp=T.MathUtils.clamp;
 const focal=7.8,tanHalf=2.42/focal;
 const overviewCenter=vec([-2,-.8,-2]);
 const roomCenter=i=>vec(memoryPositions[i]).add(new T.Vector3(0,.9,0));
-export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,onMode=()=>{},onReturn=()=>{}}={}){
+export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,preview=false,onMode=()=>{},onNavigate=()=>{},onReturn=()=>{}}={}){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.28,200);
- let closed=false,mode='overview',selected=0,zoom=.86,targetZoom=.39,yaw=Math.PI/4,pitch=.49,center=roomCenter(0),targetCenter=overviewCenter.clone(),last=0,returning=false,themeKey=palette,rooms=[];
+ let closed=false,mode=preview?'preview':'overview',selected=0,zoom=preview?.72:.86,targetZoom=preview?.72:.39,yaw=Math.PI/4,pitch=.49,center=roomCenter(0),targetCenter=preview?roomCenter(0):overviewCenter.clone(),last=0,returning=false,themeKey=palette,rooms=[];
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
  const layer=document.createElement('div');layer.className='beMemoryLabels';host.append(layer);
  const shadows=document.createElement('div');shadows.className='beMemoryShadows';host.prepend(shadows);
+ const hotspotLayer=document.createElement('div');hotspotLayer.className='beMemoryHotspots';host.append(hotspotLayer);
+ const anchors=[[[.32,.64,.32],[-1.38,1.4,.87],[.01,1.62,-1.35]],[[.26,.95,.29],[.33,.84,-1.08],[-.91,1.06,-.49]],[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
  const right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3(),vertical=new T.Vector3(0,1,0);
  function basis(){forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));right.crossVectors(vertical,forward).normalize();up.crossVectors(forward,right).normalize()}
  function mesh(a,glass=false){
@@ -37,15 +39,14 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,on
    return {group,label,shadow,count:(r.opaque.length+r.glass.length)/30,hit:null};
   });
  }
- function notify(){onMode({mode,selected,name:memoryNames[selected],actions:mode==='focus'?memoryActions[selected]:[]})}
+ function notify(){hotspotLayer.replaceChildren();if(mode==='focus')memoryActions[selected].forEach(([label,route],i)=>{const b=document.createElement('button');b.type='button';b.className='beMemoryHotspot';b.textContent=label;b.disabled=!route;b.setAttribute('aria-label',label+(route?'':'，待开放'));b.onclick=()=>{if(route)onNavigate(route)};b.dataset.anchor=String(i);hotspotLayer.append(b)});onMode({mode,selected,name:memoryNames[selected],actions:mode==='focus'?memoryActions[selected]:[]})}
  function overview(){returning=false;mode='overview';targetZoom=.39;targetCenter.copy(overviewCenter);notify()}
  function focus(i){
   if(closed||!Number.isInteger(i)||i<0||i>=rooms.length)return;
   selected=i;targetZoom=.86;targetCenter.copy(roomCenter(i));
-  if(i===0){returning=true;mode='focus';notify();if(reduced){onReturn();return}}
-  else{returning=false;mode='focus';notify()}
+  returning=false;mode='focus';notify()
  }
- function zoomBy(factor){if(closed||!Number.isFinite(factor)||factor<=0)return;returning=false;targetZoom=clamp(targetZoom*factor,.24,1.45);if(targetZoom<.77&&mode!=='overview'){mode='overview';notify()}}
+ function zoomBy(factor){if(closed||!Number.isFinite(factor)||factor<=0)return;returning=false;targetZoom=clamp(targetZoom*factor,.24,1.45);if(targetZoom<.77&&mode==='focus')overview()}
  function panBy(dx,dy){basis();const k=2*tanHalf*focal/(Math.max(1,host.clientWidth)*targetZoom);targetCenter.addScaledVector(right,-dx*k).addScaledVector(up,dy*k);targetCenter.clampScalar(-35,35)}
  function orbitBy(dx,dy){yaw=clamp(yaw-dx*.006,.12,1.44);pitch=clamp(pitch+dy*.004,.19,.82)}
  function dragBy(dx,dy){if(mode==='overview')panBy(dx,dy);else orbitBy(dx,dy)}
@@ -66,7 +67,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,on
    r.group.position.copy(offset);
    const p=project(offset.clone().add(new T.Vector3(0,1.05*scale,0)));
    let b=null,show=false;if(p){const points=[];for(const x of [-2.15,2.15])for(const y of [-.23,2.66])for(const z of [-2.15,2.15]){const q=project(offset.clone().add(new T.Vector3(x,y,z).multiplyScalar(scale)));if(q)points.push(q)}if(points.length===8){b=[Math.min(...points.map(q=>q[0])),Math.min(...points.map(q=>q[1])),Math.max(...points.map(q=>q[0])),Math.max(...points.map(q=>q[1]))];show=b[2]>0&&b[0]<w&&b[3]>0&&b[1]<h&&p[2]<95}}
-   if(mode==='focus'&&zoom>.79&&i!==selected)show=false;
+   if(mode==='preview'&&i!==0||mode==='focus'&&zoom>.79&&i!==selected)show=false;
    const reveal=i===5&&i!==selected?clamp((.58-zoom)/.15,0,1):1;if(reveal<.025)show=false;
    const fog=p?1-(1-clamp((p[2]-11)*.010,0,.30))*reveal:0;
    r.group.visible=show;
@@ -76,13 +77,14 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,on
    r.label.style.left=(show?p[0]:-100)+'px';r.label.style.top=(show?b[3]+10:-100)+'px';r.label.style.opacity=label?String(1-fog):'0';r.label.style.pointerEvents=label?'auto':'none';r.label.tabIndex=label?0:-1;
    r.shadow.style.opacity=show?String((1-fog)*.85):'0';if(show){r.shadow.style.left=((b[0]+b[2])/2)+'px';r.shadow.style.top=(b[3]+7)+'px';r.shadow.style.width=((b[2]-b[0])*.80)+'px';r.shadow.style.height=((b[2]-b[0])*.19)+'px'}
   });
+  if(mode==='focus'){const room=rooms[selected];if(room){const angle=[0,-.19,.13,.20,-.25,.07][selected],ca=Math.cos(angle),sa=Math.sin(angle);for(const b of hotspotLayer.children){const a=anchors[selected]?.[Number(b.dataset.anchor)];const p=a&&project(new T.Vector3(a[0]*ca+a[2]*sa,a[1],-a[0]*sa+a[2]*ca).multiplyScalar(memorySizes[selected]).add(room.group.position));const visible=p&&zoom>.65&&p[0]>18&&p[0]<w-18&&p[1]>10&&p[1]<h-20;b.hidden=!visible;if(visible){b.style.left=p[0]+'px';b.style.top=p[1]+'px'}}}}
   const shadowEnabled=renderer.shadowMap.enabled;renderer.shadowMap.enabled=false;
   try{renderer.render(scene,camera)}finally{renderer.shadowMap.enabled=shadowEnabled}
   host.dataset.memoryTriangles=String(triangles);host.dataset.memoryTotalTriangles=String(rooms.reduce((s,r)=>s+r.count,0));host.dataset.memoryCalls=String(renderer.info.render.calls);host.dataset.memoryVisible=String(visible);host.dataset.memoryZoom=zoom.toFixed(4);host.dataset.memoryMode=mode;
  }
  function setTheme(key){if(key!==themeKey){themeKey=key;build()}}
  function setTone(value){dark=!!value;for(const r of rooms)for(const o of r.group.children)o.material.uniforms.memoryBackground.value.setScalar(dark?.09:1)}
- function dispose(){if(closed)return;closed=true;clearModels();layer.remove();shadows.remove();for(const key of ['memoryTriangles','memoryTotalTriangles','memoryCalls','memoryVisible','memoryZoom','memoryMode'])delete host.dataset[key]}
+ function dispose(){if(closed)return;closed=true;clearModels();layer.remove();shadows.remove();hotspotLayer.remove();for(const key of ['memoryTriangles','memoryTotalTriangles','memoryCalls','memoryVisible','memoryZoom','memoryMode'])delete host.dataset[key]}
  build();notify();
  return {render,zoomBy,dragBy,orbitBy,panBy,tap,overview,focus,setTheme,setTone,dispose,get mode(){return mode}};
 }

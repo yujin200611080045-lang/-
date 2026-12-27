@@ -7,7 +7,7 @@ import {createSharedAvatar} from './homestead/shared-avatar.mjs?v=12';
 
 // A small orthographic stage, not a second island. One static shadow map;
 // no terrain, postprocess, vegetation, physics or generated images.
-export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=()=>{},canExplore=()=>false,onMemoryMode=()=>{},onMemoryError=()=>{}}={}){
+export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=()=>{},canExplore=()=>false,onMemoryMode=()=>{},onMemoryNavigate=()=>{},onMemoryError=()=>{}}={}){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-2,2,2,-2,.1,40);
  const target=new T.Vector3(0,.78,0),initial=new T.Spherical().setFromVector3(new T.Vector3(5.2,4.45,5.2).sub(target));
  let yaw=initial.theta,pitch=initial.phi,zoom=1,interacting=false,phase=0,offset=0;
@@ -311,18 +311,20 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  function closeMemory(){
   memory?.dispose();memory=null;onMemoryMode(null);zoom=1;cameraPose();resize();dirty=true;
  }
- function openMemory(){
-  if(closed||memory||memoryTask||!canExplore())return memoryTask;
-  memoryTask=import('./phone-couple-memory-world.mjs?v=1').then(({createMemoryWorld})=>{
-   if(closed||!host.isConnected||!canExplore())return;
-   memory=createMemoryWorld(renderer,host,{palette:themeKey,dark,onMode:onMemoryMode,onReturn:closeMemory});
+ function openMemory(preview=false){
+  if(closed||(!preview&&!canExplore()))return;
+  if(memory){if(!preview)memory.overview();return}
+  if(memoryTask)return memoryTask;
+  memoryTask=import('./phone-couple-memory-world.mjs?v=2').then(({createMemoryWorld})=>{
+   if(closed||!host.isConnected)return;
+   memory=createMemoryWorld(renderer,host,{palette:themeKey,dark,preview:preview&&!canExplore(),onMode:onMemoryMode,onNavigate:onMemoryNavigate,onReturn:closeMemory});
    resize();dirty=true;
   }).catch(e=>{console.warn('记忆空间暂不可用',e);memory?.dispose();memory=null;onMemoryError('记忆空间暂不可用，可从原入口继续使用');resize()}).finally(()=>{memoryTask=null});
   return memoryTask;
  }
  function toggleMemory(){if(memory){if(memory.mode==='overview')memory.focus(0);else memory.overview()}else void openMemory()}
- function memoryBack(){if(!memory)return false;if(memory.mode==='focus')memory.overview();else memory.focus(0);return true}
+ function memoryBack(){if(!memory||memory.mode!=='focus')return false;memory.overview();return true}
  function tapAt(x,y){memory?.tap(x,y)}
  function setTone(value){dark=!!value;memory?.setTone(dark)}
- return {setAvatar,setTheme,orbitBy,zoomBy,resetView,setInteracting,dispose,toggleMemory,memoryBack,tapAt,setTone};
+ return {setAvatar,setTheme,orbitBy,zoomBy,resetView,setInteracting,dispose,toggleMemory,memoryBack,tapAt,setTone,openPreview:()=>openMemory(true),openOverview:()=>openMemory(false)};
 }
