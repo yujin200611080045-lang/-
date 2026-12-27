@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {roomSlots,roomThemes} from './phone-couple-room-state.mjs';
+import {roomSlots,roomThemes} from './phone-couple-room-state.mjs?v=2';
 import {restoreMochi} from './homestead/mochi-device.mjs?v=8';
 import {loadLocalMochi} from './homestead/local-vrm.mjs?v=51';
 import {createSharedAvatar} from './homestead/shared-avatar.mjs?v=12';
