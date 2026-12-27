@@ -270,13 +270,21 @@ jobs:
           await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(800);
           await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(800);
           await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='照片册').click()");
-          let wallReady=false;for(let i=0;i<80;i++){wallReady=await ev("document.querySelector('.roomStage')?.dataset.memoryFurnitureReady==='true' && document.querySelector('.beFurniturePlane')?.style.visibility==='visible'");if(wallReady)break;await sleep(100)}
+          let wallReady=false;for(let i=0;i<80;i++){wallReady=await ev("document.querySelector('.roomStage')?.dataset.memoryFurnitureReady==='true' && !!document.querySelector('.beFurniturePlane')?.__albumView?.left");if(wallReady)break;await sleep(100)}
           assert.ok(wallReady,'real album projection ready');
-          assert.ok(await ev("document.querySelectorAll('[data-album-page]').length===2 && !!document.querySelector('.beAlbumRecord')"));
+          assert.ok(await ev("document.querySelector('.beFurniturePlane').__albumView.left.width===420 && document.querySelector('.beFurniturePlane').__albumView.right.height===680"));
           await ev("document.querySelector('[aria-label=下一页]').click()");
           let pageTurned=false;for(let i=0;i<50;i++){pageTurned=await ev("document.querySelector('.roomStage').dataset.memoryAlbumTurning==='false' && document.querySelector('.beFurniturePager').textContent.includes('2 / 2')");if(pageTurned)break;await sleep(100)}
           assert.ok(pageTurned,'album hinge page turn completed');
-          assert.ok(await ev("document.querySelector('canvas')===window.furnitureCanvas && !!document.querySelector('.beAlbumRecord') && !document.querySelector('.bePhotoWallBoard')"));
+          assert.ok(await ev("document.querySelector('canvas')===window.furnitureCanvas && !document.querySelector('.bePhotoWallBoard')"));
+          await ev("[...document.querySelectorAll('.beAlbumActions button')].find(b=>b.textContent==='合上相册').click()");
+          let folded=false;for(let i=0;i<60;i++){folded=await ev("document.querySelector('.roomStage')?.dataset.memoryAlbumClosed==='1.000'");if(folded)break;await sleep(100)}
+          assert.ok(folded,'album closes');
+          await ev("[...document.querySelectorAll('.beFurnitureWallToolbar button')].find(b=>b.textContent==='编辑手账').click()");
+          assert.ok(await ev("document.querySelector('.beScrapbookEditor')?.open && document.querySelector('.beScrapbookEditor select').value==='front'"));
+          await ev("document.querySelector('.beScrapbookEditor button[aria-label=heart]').click();[...document.querySelectorAll('.beScrapbookEditor button')].find(b=>b.textContent==='保存并返回').click()");
+          let savedCover=false;for(let i=0;i<30;i++){savedCover=await ev("window.previewAlbumLayout().pages.front?.items.some(x=>x.kind==='sticker'&&x.id!=='cover-heart')");if(savedCover)break;await sleep(100)}
+          assert.ok(savedCover,'cover sticker is persisted');
           assert.equal(await ev("document.querySelectorAll('canvas').length"),1);
           assert.ok(!errors.some(e=>/shader|gl_invalid|program not valid|uncaught/i.test(e)),errors.join('\n'));
           ws.close();

@@ -140,3 +140,15 @@
 @media(max-height:700px){#shell .beCoupleRoomEntry[data-furniture-route="meals"] .roomStage{top:218px;bottom:60px}#shell .beCoupleRoomEntry[data-furniture-route="daily"] .roomStage{top:135px;bottom:60px}}
 
 #shell .beCoupleRoomEntry[data-furniture-route] [data-memory-mall]{visibility:hidden;pointer-events:none}
+
+/* Scrapbook editor uses the same layout canvas as the real book textures. */
+#shell .beScrapbookEditor{width:min(94vw,560px);max-height:88dvh;padding:12px;overflow:auto;box-sizing:border-box}
+#shell .beScrapbookBar,#shell .beAlbumActions{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:6px 0}
+#shell .beScrapbookBar button,#shell .beScrapbookEditor>button{font-size:12px;min-height:32px;padding:4px 8px;background:none;border:1px solid #ddd;border-radius:6px;color:inherit}
+#shell .beScrapbookBar label{display:flex;align-items:center;font-size:11px;gap:4px}
+#shell .beScrapbookBar input[type=range]{width:75px}
+#shell .beScrapbookBar input[type=text]{width:115px;min-width:0;font-size:12px}
+#shell .beScrapbookBar input[type=color]{width:30px;height:30px;padding:0}
+#shell .beScrapbookCanvas{display:block;width:min(100%,29vh,280px);height:auto;aspect-ratio:420/680;margin:9px auto;background:#fffaf6;border:1px solid #e0d8d9;touch-action:none}
+#shell .beAlbumHint,#shell .beScrapbookStatus{display:block;text-align:center;font-size:10px;color:inherit;opacity:.68}
+#shell .beCoupleRoomEntry[data-furniture-route="daily"] .roomStage{top:210px}

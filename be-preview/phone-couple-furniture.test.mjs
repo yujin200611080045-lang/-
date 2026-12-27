@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {mealJournalMarkup} from './phone-couple-meals.mjs';
 import {surfaceMatrix} from './phone-couple-furniture-projection.mjs';
+import {normalizeAlbumLayout,pageCount,pageItems,hitItem} from './phone-couple-album-layout.mjs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 test('table filters selected meal while preserving both actor columns and old records',()=>{
  const day='2026-12-27',book={records:{[day+'|assistant|breakfast']:{caption:'ROLE_BREAKFAST',time:day+'T08:00:00Z'},[day+'|user|breakfast']:{caption:'USER_BREAKFAST',time:day+'T08:30:00Z'},[day+'|assistant|dinner']:{caption:'ROLE_DINNER',time:day+'T18:00:00Z'},[day+'|user|other']:{caption:'OLD_OTHER',time:day+'T12:00:00Z'}}};
@@ -24,11 +25,30 @@ test('projected wall/table surface matches all four vertices including perspecti
 });
 test('real furniture stage keeps original renderer and no CSS substitute surfaces',()=>{
  const world=read('./phone-couple-memory-world.mjs'),entry=read('./phone-couple-memory-entry.mjs'),css=read('./phone-couple-room.css')+read('./phone-couple-meals.css'),ui=read('./phone-couple-furniture-ui.mjs');
- assert.match(world,/r\.feature\.visible=true/);assert.match(world,/surfaceMatrix\(points/);assert.match(entry,/world\?\.back\(\)/);assert.doesNotMatch(css,/\.beTableRim|\.bePhotoWallBoard/);assert.match(ui,/wallDate/);assert.match(ui,/wallTime/);assert.match(ui,/wallNote/);
+ assert.match(world,/r\.feature\.visible=true/);assert.match(world,/surfaceMatrix\(points/);assert.match(entry,/world\?\.back\(\)/);assert.doesNotMatch(css,/\.beTableRim|\.bePhotoWallBoard/);const layout=read('./phone-couple-album-layout.mjs');assert.match(layout,/wallDate/);assert.match(layout,/wallTime/);assert.match(layout,/wallNote/);assert.match(world,/album\.setSpread/);
 });
 
 test('album has physical pages and hinge; dining never hides its original shell',()=>{
  const model=read('./phone-couple-album-model.mjs'),world=read('./phone-couple-memory-world.mjs'),ui=read('./phone-couple-furniture-ui.mjs');
- assert.match(model,/new T\.BoxGeometry/);assert.match(model,/hinge\.rotation\.y/);
+ assert.match(model,/new T\.ExtrudeGeometry/);assert.match(model,/new T\.TorusGeometry/);assert.match(model,/hinge\.rotation\.y/);assert.match(model,/new T\.CanvasTexture/);
  assert.match(world,/r\.opaque\.visible=true/);assert.match(world,/r\.glass\.visible=true/);assert.match(world,/album\.turn\(turn\.direction,q\)/);assert.match(ui,/be-album-turn/);
+});
+
+test('scrapbook migrates old posts by reference and supports several objects per page',()=>{
+ const rows=Array.from({length:5},(_,i)=>({id:'p'+i,actor:i%2?'assistant':'user',caption:'记忆'+i}));
+ const empty=normalizeAlbumLayout({});assert.equal(pageCount(empty,rows),2);
+ const first=pageItems(empty,rows,'p0');assert.equal(first.items.length,2);assert.deepEqual(first.known,['p0','p1']);
+ const sticker={id:'sticker',kind:'sticker',shape:'heart',x:100,y:100,angle:25,scale:1,color:'#b98c99'};
+ const saved=normalizeAlbumLayout({pages:{p0:{items:[...first.items,sticker],known:first.known},front:{items:[sticker]}}});
+ assert.equal(pageItems(saved,rows,'p0').items.length,3);assert.equal(pageItems(saved,rows,'front').items.length,1);assert.equal(hitItem([sticker],100,100).id,'sticker');
+ const moved=normalizeAlbumLayout({pages:{p0:{items:[first.items[0]],known:first.known}}});
+ assert.deepEqual(pageItems(moved,rows.slice(1),'p0').items.map(x=>x.postId),['p2']);
+ assert.ok(!pageItems(moved,rows.slice(1),'p1').items.some(x=>x.postId==='p1'));
+ assert.equal(pageCount(normalizeAlbumLayout({pages:{p6:{items:[],known:[]}}}),rows),4);
+ assert.equal(normalizeAlbumLayout({pages:{p0:{items:[{id:'x',kind:'photo',src:'javascript:bad'}]}}}).pages.p0.items.length,0);
+});
+test('album has full-axis rotation, independent page-edge gestures and scoped persistence',()=>{
+ const world=read('./phone-couple-memory-world.mjs'),entry=read('./phone-couple-memory-entry.mjs'),core=read('./phone-core-legacy.js');
+ assert.match(world,/albumRotation\.premultiply\(qX\)\.premultiply\(qY\)/);
+ assert.match(world,/album\.setClosed\(foldValue\)/);assert.match(entry,/world\.albumEdgeAt/);assert.match(entry,/!gesture\.edge/);assert.match(core,/albumLayout:\{\.\.\.layout,pages:/);
 });

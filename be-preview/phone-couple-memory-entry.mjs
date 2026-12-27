@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {createMemoryWorld} from './phone-couple-memory-world.mjs?v=6';
+import {createMemoryWorld} from './phone-couple-memory-world.mjs?v=7';
 import {roomPaletteOptions,isDailyPalette} from './phone-couple-room-state.mjs?v=7';
 
 // Production memory entry: no legacy room scene, avatar meshes, or dashboard cards.
@@ -24,7 +24,7 @@ export function mountMemoryEntry(root,{settingsHost,navigate,mountFurniture,init
  function draw(t){
   if(closed)return;if(!root.isConnected){dispose();return}
   frame=requestAnimationFrame(draw);
-  if(document.hidden||t-last<50)return;last=t;
+  if(document.hidden||t-last<(world?.furnitureRoute==='daily'?15:50))return;last=t;
   const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
   try{
    if(w!==width||h!==height){renderer.setSize(w,h,false);width=w;height=h}
@@ -56,17 +56,17 @@ export function mountMemoryEntry(root,{settingsHost,navigate,mountFurniture,init
   stage.addEventListener('pointerdown',e=>{
    if((e.pointerType==='mouse'&&e.button!==0)||e.target.closest('.beMemoryLabel,.beMemoryHotspot,button,input,select,textarea,summary,a'))return;
    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});stage.setPointerCapture(e.pointerId);
-   gesture=pointers.size===1?{kind:'pending',x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY}:{kind:'pinch',distance:distance()};
+   const rect=stage.getBoundingClientRect(),edge=world?.furnitureRoute==='daily'?world.albumEdgeAt(e.clientX-rect.left,e.clientY-rect.top):null;gesture=pointers.size===1?{kind:'pending',x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,edge}:{kind:'pinch',distance:distance()};
   });
   stage.addEventListener('pointermove',e=>{
    if(!pointers.has(e.pointerId)||!gesture)return;
    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
    if(pointers.size>1){const d=distance();if(gesture.distance>0&&d>0)world?.zoomBy(d/gesture.distance);gesture={kind:'pinch',distance:d};return}
    if(gesture.kind==='pending'&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8)gesture.kind='drag';
-   if(gesture.kind==='drag'&&world?.furnitureRoute!=='meals')world?.dragBy(e.clientX-gesture.lastX,e.clientY-gesture.lastY);
+   if(gesture.kind==='drag'&&!gesture.edge&&world?.furnitureRoute!=='meals')world?.dragBy(e.clientX-gesture.lastX,e.clientY-gesture.lastY);
    gesture.lastX=e.clientX;gesture.lastY=e.clientY;
   });
-  function finish(e,cancel=false){if(!pointers.has(e.pointerId))return;if(!cancel&&pointers.size===1&&gesture?.kind==='drag'&&world?.furnitureRoute==='daily'){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.15)plane?.dispatchEvent(new CustomEvent('be-album-swipe',{detail:{direction:dx<0?1:-1}}))}if(!cancel&&pointers.size===1&&gesture?.kind==='drag'&&world?.furnitureRoute==='meals'){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;if(Math.max(Math.abs(dx),Math.abs(dy))>=38)plane?.dispatchEvent(new CustomEvent('be-table-swipe',{detail:{dx,dy}}))}if(!cancel&&pointers.size===1&&gesture?.kind==='pending'&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<8){const r=stage.getBoundingClientRect();world?.tap(e.clientX-r.left,e.clientY-r.top)}pointers.delete(e.pointerId);gesture=pointers.size?{kind:'pinch',distance:distance()}:null}
+  function finish(e,cancel=false){if(!pointers.has(e.pointerId))return;if(!cancel&&pointers.size===1&&gesture?.kind==='drag'&&world?.furnitureRoute==='daily'&&gesture.edge){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y,edge=gesture.edge,len=Math.hypot(edge.dx,edge.dy);if(len&&(dx*edge.dx+dy*edge.dy)/len>30)plane?.dispatchEvent(new CustomEvent('be-album-swipe',{detail:{direction:edge.direction}}))}if(!cancel&&pointers.size===1&&gesture?.kind==='drag'&&world?.furnitureRoute==='meals'){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;if(Math.max(Math.abs(dx),Math.abs(dy))>=38)plane?.dispatchEvent(new CustomEvent('be-table-swipe',{detail:{dx,dy}}))}if(!cancel&&pointers.size===1&&gesture?.kind==='pending'&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<8){const r=stage.getBoundingClientRect();world?.tap(e.clientX-r.left,e.clientY-r.top)}pointers.delete(e.pointerId);gesture=pointers.size?{kind:'pinch',distance:distance()}:null}
   stage.addEventListener('pointerup',e=>finish(e));stage.addEventListener('pointercancel',e=>finish(e,true));stage.addEventListener('lostpointercapture',e=>finish(e,true));
   stage.addEventListener('wheel',e=>{e.preventDefault();world?.zoomBy(Math.exp(-e.deltaY*.0015))},{passive:false});
   observer=new MutationObserver(()=>{if(!root.isConnected)dispose()});observer.observe(document.body,{childList:true,subtree:true});

@@ -1,6 +1,6 @@
 import * as T from './park-vendor/three.module.js';
 import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions} from './phone-couple-memory-models.mjs?v=4';
-import {createAlbumModel,albumDimensions} from './phone-couple-album-model.mjs?v=1';
+import {createAlbumModel} from './phone-couple-album-model.mjs?v=2';
 import {surfaceMatrix} from './phone-couple-furniture-projection.mjs?v=1';
 import {roomThemes} from './phone-couple-room-state.mjs?v=7';
 const vertex='attribute vec3 memoryColor; attribute float memoryAlpha; varying vec3 vN,vC; varying float vA; void main(){vN=normal;vC=memoryColor;vA=memoryAlpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -11,7 +11,8 @@ const overviewCenter=vec([-2,-.8,-2]);
 const roomCenter=i=>vec(memoryPositions[i]).add(new T.Vector3(0,.9,0));
 export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,preview=false,instantOverview=false,interactiveFurniture=false,onMode=()=>{},onNavigate=()=>{},onReturn=()=>{}}={}){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.28,200);
- let closed=false,mode=preview?'preview':'overview',selected=0,zoom=preview?.72:instantOverview?.39:.86,targetZoom=preview?.72:.39,yaw=Math.PI/4,pitch=.49,center=instantOverview&&!preview?overviewCenter.clone():roomCenter(0),targetCenter=preview?roomCenter(0):overviewCenter.clone(),last=0,returning=false,themeKey=palette,rooms=[],furniture=null,roomYaw=null,roomPitch=null,album=null,turning=null;
+ let closed=false,mode=preview?'preview':'overview',selected=0,zoom=preview?.72:instantOverview?.39:.86,targetZoom=preview?.72:.39,yaw=Math.PI/4,pitch=.49,center=instantOverview&&!preview?overviewCenter.clone():roomCenter(0),targetCenter=preview?roomCenter(0):overviewCenter.clone(),last=0,returning=false,themeKey=palette,rooms=[],furniture=null,roomYaw=null,roomPitch=null,album=null,turning=null,folding=null,foldValue=0,albumView=null,albumEdges=[];
+ const albumRotation=new T.Quaternion(),qX=new T.Quaternion(),qY=new T.Quaternion();
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
  const layer=document.createElement('div');layer.className='beMemoryLabels';host.append(layer);
  const shadows=document.createElement('div');shadows.className='beMemoryShadows';host.prepend(shadows);
@@ -29,7 +30,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
   m.forceSinglePass=true;
   const out=new T.Mesh(g,m);out.frustumCulled=false;return out;
  }
- function clearAlbum(){if(album){scene.remove(album.group);album.dispose();album=null}turning=null}
+ function clearAlbum(){if(album){scene.remove(album.group);album.dispose();album=null}turning=null;folding=null;foldValue=0;albumView=null;albumEdges=[];albumRotation.identity()}
  function buildAlbum(){clearAlbum();const theme=roomThemes[themeKey]||roomThemes.neutral,neutral=themeKey==='neutral';album=createAlbumModel({cover:neutral?'#edc4d0':theme.cabinet,edge:neutral?'#e1c9d4':theme.trim,paper:neutral?'#fff9f7':themeKey==='midnight'?'#e6f0f5':theme.rug});album.group.position.copy(vec(memoryPositions[0])).add(new T.Vector3(.30,1.12,.65));album.group.visible=false;scene.add(album.group)}
  function clearModels(){for(const r of rooms){for(const o of r.group.children){o.geometry.dispose();o.material.dispose()}scene.remove(r.group);r.label.remove();r.shadow.remove()}rooms=[]}
  function build(){
@@ -53,10 +54,10 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
   roomYaw=i===1?-.19:Math.PI/4;roomPitch=.49;returning=false;mode='focus';notify()
  }
  function back(){if(mode==='furniture'){focus(selected);return true}if(mode==='focus'){overview();return true}return false}
- function zoomBy(factor){if(furniture){if(furniture.ready&&furniture.route==='daily')targetZoom=clamp(targetZoom*factor,1.30,2.05);return}if(closed||!Number.isFinite(factor)||factor<=0)return;returning=false;targetZoom=clamp(targetZoom*factor,.24,1.45);if(targetZoom<.77&&mode==='focus')overview()}
+ function zoomBy(factor){if(furniture){if(furniture.ready&&furniture.route==='daily')targetZoom=clamp(targetZoom*factor,.75,2.2);return}if(closed||!Number.isFinite(factor)||factor<=0)return;returning=false;targetZoom=clamp(targetZoom*factor,.24,1.45);if(targetZoom<.77&&mode==='focus')overview()}
  function panBy(dx,dy){basis();const k=2*tanHalf*focal/(Math.max(1,host.clientWidth)*targetZoom);targetCenter.addScaledVector(right,-dx*k).addScaledVector(up,dy*k);targetCenter.clampScalar(-35,35)}
  function orbitBy(dx,dy){roomYaw=null;roomPitch=null;yaw=clamp(yaw-dx*.006,-.85,1.44);pitch=clamp(pitch+dy*.004,.19,.82)}
- function dragBy(dx,dy){if(furniture){if(furniture.ready&&furniture.route==='daily'&&!turning&&Math.abs(dy)>Math.abs(dx)){pitch=clamp(pitch+dy*.003,-.16,.30)}return}if(mode==='overview')panBy(dx,dy);else orbitBy(dx,dy)}
+ function dragBy(dx,dy){if(furniture){if(furniture.ready&&furniture.route==='daily'&&album){basis();qX.setFromAxisAngle(right,dy*.008);qY.setFromAxisAngle(up,dx*.008);albumRotation.premultiply(qX).premultiply(qY).normalize()}return}if(mode==='overview')panBy(dx,dy);else orbitBy(dx,dy)}
  function tap(x,y){if(mode!=='overview')return;const hits=rooms.map((r,i)=>({r,i})).filter(({r})=>r.hit&&x>=r.hit.b[0]&&x<=r.hit.b[2]&&y>=r.hit.b[1]&&y<=r.hit.b[3]).sort((a,b)=>a.r.hit.d-b.r.hit.d);if(hits.length)focus(hits[0].i)}
  function render(t){
   if(closed)return;
@@ -90,28 +91,30 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
   });
   if(mode==='focus'){const room=rooms[selected];if(room){const angle=[0,-.19,.13,.20,-.25,.07][selected],ca=Math.cos(angle),sa=Math.sin(angle);for(const b of hotspotLayer.children){const a=anchors[selected]?.[Number(b.dataset.anchor)];const p=a&&project(new T.Vector3(a[0]*ca+a[2]*sa,a[1],-a[0]*sa+a[2]*ca).multiplyScalar(memorySizes[selected]).add(room.group.position));const visible=p&&zoom>.65&&p[0]>18&&p[0]<w-18&&p[1]>10&&p[1]<h-20;b.hidden=!visible;if(visible){b.style.left=p[0]+'px';b.style.top=p[1]+'px'}}}}
   const plane=host.querySelector('.beFurniturePlane');
-  if(album){album.group.visible=furniture?.route==='daily';const progress=furniture?.ready?1:clamp((t-(furniture?.start??t))/630,0,1),ease=progress*progress*(3-2*progress);album.group.position.copy(vec(memoryPositions[0])).add(new T.Vector3(.98,1.65,-1.10).lerp(new T.Vector3(.30,1.12,.65),ease));album.group.scale.setScalar(.12+.88*ease);album.group.updateMatrixWorld(true)}
+  if(album){
+   album.group.visible=furniture?.route==='daily';const progress=furniture?.ready?1:clamp((t-(furniture?.start??t))/630,0,1),q=progress*progress*(3-2*progress);
+   album.group.position.copy(vec(memoryPositions[0])).add(new T.Vector3(.98,1.65,-1.10).lerp(new T.Vector3(.30,1.12,.65),q));album.group.scale.setScalar(.12+.88*q);
+   album.group.quaternion.slerp(albumRotation,reduced?1:1-Math.exp(-dt/42));album.group.updateMatrixWorld(true);
+  }
   if(plane){
    const ready=furniture?.ready;
    if(furniture?.route==='daily'){
-    plane.style.visibility=ready&&album?'visible':'hidden';plane.style.transform='none';
+    // All album content is a real GPU texture on the paper or cover, never a projected DOM panel.
+    plane.style.visibility='hidden';plane.style.transform='none';
     if(ready&&album){
-     const {half,height,face}=albumDimensions,top=height/2-.025,bottom=-top;
-     const place=(node,corners,object=album.group)=>{if(!node)return;const points=corners.map(a=>project(object.localToWorld(vec(a))));const matrix=points.every(Boolean)&&surfaceMatrix(points,150,220);node.style.visibility=matrix?'visible':'hidden';if(matrix)node.style.transform=matrix};
-     const staticPage=side=>plane.querySelector('[data-album-page="'+side+'"]');
-     const pageCorners=side=>{const x0=side==='left'?-half+.035:.035,x1=side==='left'?-.035:half-.035;return [[x0,top,face],[x1,top,face],[x1,bottom,face],[x0,bottom,face]]};
-     if(turning){
-      const turn=turning;turn.start??=t;const progress=reduced?1:clamp((t-turn.start)/650,0,1),q=progress*progress*(3-2*progress);
-      if(q>=.5&&!turn.committed){turn.committed=true;turn.snapshot?.remove();turn.commit();turn.snapshot=staticPage(turn.direction>0?'left':'right')?.cloneNode(true);if(turn.snapshot){turn.snapshot.removeAttribute('data-album-page');turn.snapshot.classList.add('beAlbumTurning');turn.snapshot.setAttribute('aria-hidden','true');plane.append(turn.snapshot)}}
-      album.turn(turn.direction,q);album.group.updateMatrixWorld(true);
-      for(const side of ['left','right']){const n=staticPage(side);if(n)n.style.visibility='hidden'}
-      const leaf=turn.snapshot;
-      if(leaf){const flipped=q>=.5,sign=turn.direction>0?1:-1,near=.035,far=half-.035;
-       const x0=sign>0?(flipped?far:near):(flipped?-near:-far),x1=sign>0?(flipped?near:far):(flipped?-far:-near);
-       const z=flipped?-.009:.009;place(leaf,[[x0,top,z],[x1,top,z],[x1,bottom,z],[x0,bottom,z]],album.hinge)}
-      if(progress>=1){album.stop();turn.snapshot?.remove();turning=null}
+     if(turning){const turn=turning;turn.start??=t;const f=reduced?1:clamp((t-turn.start)/680,0,1),q=f*f*(3-2*f);
+      album.turn(turn.direction,q);
+      if(f>=1){album.stop();album.setSpread(turn.next);albumView=turn.next;turning=null;turn.commit()}
+     }else if(plane.__albumView&&plane.__albumView!==albumView){albumView=plane.__albumView;album.setSpread(albumView)}
+     if(folding){const fold=folding;fold.start??=t;const f=reduced?1:clamp((t-fold.start)/720,0,1),q=f*f*(3-2*f);foldValue=fold.from+(fold.to-fold.from)*q;album.setClosed(foldValue);if(f>=1){folding=null;fold.commit()}}
+     albumEdges=[];
+     const normal=new T.Vector3(0,0,1).applyQuaternion(album.group.quaternion);
+     if(!turning&&!folding&&foldValue<.01&&normal.dot(forward)>.45){
+      for(const direction of [-1,1]){const outer=direction*1.10,inner=direction*.58;
+       const top=project(album.group.localToWorld(new T.Vector3(outer,.80,.09))),bottom=project(album.group.localToWorld(new T.Vector3(outer,-.80,.09))),inside=project(album.group.localToWorld(new T.Vector3(inner,0,.09)));
+       if(top&&bottom&&inside){const x=(top[0]+bottom[0])/2,y=(top[1]+bottom[1])/2;albumEdges.push({direction,top,bottom,dx:inside[0]-x,dy:inside[1]-y})}
+      }
      }
-     if(!turning){for(const side of ['left','right'])place(staticPage(side),pageCorners(side))}
     }
    }else{
     const corners=[[-.21,.831,-.14],[.73,.831,-.14],[.73,.831,.72],[-.21,.831,.72]],points=ready?corners.map(a=>project(local(selected,a))):[];
@@ -120,13 +123,16 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
   }
   const shadowEnabled=renderer.shadowMap.enabled;renderer.shadowMap.enabled=false;
   try{renderer.render(scene,camera)}finally{renderer.shadowMap.enabled=shadowEnabled}
-  host.dataset.memoryTriangles=String(triangles);host.dataset.memoryTotalTriangles=String(rooms.reduce((s,r)=>s+r.count,0));host.dataset.memoryCalls=String(renderer.info.render.calls);host.dataset.memoryVisible=String(visible);host.dataset.memoryZoom=zoom.toFixed(4);host.dataset.memoryMode=mode;host.dataset.memoryYaw=yaw.toFixed(4);host.dataset.memoryPitch=pitch.toFixed(4);host.dataset.memoryFurniture=furniture?.route||'';host.dataset.memoryFurnitureReady=String(!!furniture?.ready);host.dataset.memoryDiningIntact=String(furniture?.route==='meals'&&rooms[1]?.opaque?.visible===true&&rooms[1]?.feature?.visible===true);host.dataset.memoryAlbumTurning=String(!!turning);
+  host.dataset.memoryTriangles=String(triangles);host.dataset.memoryTotalTriangles=String(rooms.reduce((s,r)=>s+r.count,0));host.dataset.memoryCalls=String(renderer.info.render.calls);host.dataset.memoryVisible=String(visible);host.dataset.memoryZoom=zoom.toFixed(4);host.dataset.memoryMode=mode;host.dataset.memoryYaw=yaw.toFixed(4);host.dataset.memoryPitch=pitch.toFixed(4);host.dataset.memoryFurniture=furniture?.route||'';host.dataset.memoryFurnitureReady=String(!!furniture?.ready);host.dataset.memoryDiningIntact=String(furniture?.route==='meals'&&rooms[1]?.opaque?.visible===true&&rooms[1]?.feature?.visible===true);host.dataset.memoryAlbumTurning=String(!!turning);host.dataset.memoryAlbumClosed=foldValue.toFixed(3);host.dataset.memoryAlbumRotation=album?.group.quaternion.toArray().map(x=>x.toFixed(3)).join(',')||'';
  }
- function albumTurn(e){if(furniture?.route!=='daily'||!furniture.ready||turning||!album)return;const {direction,commit}=e.detail||{};if(typeof commit!=='function'||![-1,1].includes(direction))return;e.preventDefault();const plane=host.querySelector('.beFurniturePlane');const snapshot=plane?.querySelector('[data-album-page="'+(direction>0?'right':'left')+'"]')?.cloneNode(true);if(snapshot){snapshot.removeAttribute('data-album-page');snapshot.classList.add('beAlbumTurning');snapshot.setAttribute('aria-hidden','true');plane.append(snapshot)}turning={direction,commit,snapshot,start:null,committed:false}}
- host.addEventListener('be-album-turn',albumTurn);
- function setTheme(key){if(key!==themeKey){if(turning&&!turning.committed)turning.commit();themeKey=key;build();if(album)buildAlbum()}}
+ function albumTurn(e){if(furniture?.route!=='daily'||!furniture.ready||turning||folding||foldValue>.01||!album||!albumView)return;const {direction,commit,next}=e.detail||{};if(typeof commit!=='function'||![-1,1].includes(direction)||!next)return;e.preventDefault();album.beginTurn(direction,albumView,next);turning={direction,commit,next,start:null}}
+ function albumClose(e){if(furniture?.route!=='daily'||!furniture.ready||turning||folding||!album)return;const {closed,commit}=e.detail||{};if(typeof commit!=='function')return;e.preventDefault();folding={from:foldValue,to:closed?1:0,commit,start:null}}
+ function albumReset(){if(furniture?.route!=='daily')return;albumRotation.identity();targetZoom=1.78}
+ function albumEdgeAt(x,y){for(const edge of albumEdges){const [ax,ay]=edge.top,[bx,by]=edge.bottom,dx=bx-ax,dy=by-ay,len=dx*dx+dy*dy;if(!len)continue;const u=((x-ax)*dx+(y-ay)*dy)/len;if(u<0||u>1)continue;if(Math.hypot(x-ax-u*dx,y-ay-u*dy)<22)return edge}return null}
+ host.addEventListener('be-album-turn',albumTurn);host.addEventListener('be-album-close',albumClose);host.addEventListener('be-album-reset',albumReset);
+ function setTheme(key){if(key!==themeKey){const active=!!album,rotation=albumRotation.clone(),value=folding?folding.to:foldValue;if(turning)turning.commit();if(folding)folding.commit();themeKey=key;build();if(active){buildAlbum();foldValue=value;albumRotation.copy(rotation);album.setClosed(value)}}}
  function setTone(value){dark=!!value;for(const r of rooms)for(const o of r.group.children)o.material.uniforms.memoryBackground.value.setScalar(dark?.09:1)}
- function dispose(){if(closed)return;closed=true;host.removeEventListener('be-album-turn',albumTurn);clearAlbum();clearModels();layer.remove();shadows.remove();hotspotLayer.remove();for(const key of ['memoryTriangles','memoryTotalTriangles','memoryCalls','memoryVisible','memoryZoom','memoryMode','memoryYaw','memoryPitch','memoryFurniture','memoryFurnitureReady'])delete host.dataset[key]}
+ function dispose(){if(closed)return;closed=true;host.removeEventListener('be-album-turn',albumTurn);host.removeEventListener('be-album-close',albumClose);host.removeEventListener('be-album-reset',albumReset);clearAlbum();clearModels();layer.remove();shadows.remove();hotspotLayer.remove();for(const key of ['memoryTriangles','memoryTotalTriangles','memoryCalls','memoryVisible','memoryZoom','memoryMode','memoryYaw','memoryPitch','memoryFurniture','memoryFurnitureReady'])delete host.dataset[key]}
  build();notify();
- return {render,zoomBy,dragBy,orbitBy,panBy,tap,overview,focus,approach,back,setTheme,setTone,dispose,get mode(){return mode},get furnitureRoute(){return furniture?.route}};
+ return {render,zoomBy,dragBy,orbitBy,panBy,tap,overview,focus,approach,back,albumEdgeAt,setTheme,setTone,dispose,get mode(){return mode},get furnitureRoute(){return furniture?.route}};
 }
