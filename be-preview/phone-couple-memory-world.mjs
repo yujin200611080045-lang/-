@@ -19,7 +19,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
  const hotspotLayer=document.createElement('div');hotspotLayer.className='beMemoryHotspots';host.append(hotspotLayer);
  const anchors=[[[.32,.64,.32],[.83,1.54,-1.20]],[[.26,.95,.29],[-.91,1.06,-.49]],[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
  const right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3(),vertical=new T.Vector3(0,1,0);
- function basis(){forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));right.crossVectors(vertical,forward).normalize();up.crossVectors(forward,right).normalize()}
+ function basis(){forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));right.set(Math.cos(yaw),0,-Math.sin(yaw));up.crossVectors(forward,right).normalize()}
  function mesh(a,glass=false){
   if(!a.length)return null;
   const g=new T.BufferGeometry(),data=new T.InterleavedBuffer(a,10);
@@ -46,7 +46,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
  }
  function notify(){hotspotLayer.replaceChildren();if(mode==='focus')memoryActions[selected].forEach(([label,route],i)=>{const b=document.createElement('button');b.type='button';b.className='beMemoryHotspot';b.textContent=label;b.disabled=!route;b.setAttribute('aria-label',label+(route?'':'，待开放'));b.onclick=()=>{if(route){if(['daily','meals'].includes(route)&&interactiveFurniture)approach(route);else onNavigate(route)}};b.dataset.anchor=String(i);hotspotLayer.append(b)});onMode({mode,selected,name:memoryNames[selected],route:furniture?.route,actions:mode==='focus'?memoryActions[selected]:[]})}
  function local(i,a){const angle=[0,-.19,.13,.20,-.25,.07][i],ca=Math.cos(angle),sa=Math.sin(angle);return new T.Vector3(a[0]*ca+a[2]*sa,a[1],-a[0]*sa+a[2]*ca).multiplyScalar(memorySizes[i]).add(rooms[i].group.position)}
- function approach(route){if(furniture||!['daily','meals'].includes(route))return;selected=route==='daily'?0:1;const a=route==='daily'?[.30,1.12,.65]:[.15,.54,.04];rooms[selected].group.position.copy(vec(memoryPositions[selected]));if(route==='daily'){if(!album)buildAlbum();targetCenter.copy(album.group.position)}else targetCenter.copy(local(selected,a));targetZoom=route==='daily'?2.05:1.92;furniture={route,start:null,fromYaw:yaw,fromPitch:pitch,ready:false};roomYaw=null;roomPitch=null;mode='furniture';notify()}
+ function approach(route){if(furniture||!['daily','meals'].includes(route))return;selected=route==='daily'?0:1;const a=route==='daily'?[.30,1.12,.65]:[.26,.831,.29];rooms[selected].group.position.copy(vec(memoryPositions[selected]));if(route==='daily'){if(!album)buildAlbum();targetCenter.copy(album.group.position)}else targetCenter.copy(local(selected,a));targetZoom=route==='daily'?2.05:2.65;furniture={route,start:null,fromYaw:yaw,fromPitch:pitch,ready:false};roomYaw=null;roomPitch=null;mode='furniture';notify()}
  function overview(){clearAlbum();furniture=null;roomYaw=Math.PI/4;roomPitch=.49;returning=false;mode='overview';targetZoom=.39;targetCenter.copy(overviewCenter);notify()}
  function focus(i){
   if(closed||!Number.isInteger(i)||i<0||i>=rooms.length)return;
@@ -65,7 +65,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
   const dt=last?Math.min(80,t-last):50;last=t;
   const ease=reduced?1:1-Math.pow(.84,dt/33);zoom+=(targetZoom-zoom)*ease;center.lerp(targetCenter,ease);
   if(returning&&Math.abs(zoom-targetZoom)<.008&&center.distanceTo(targetCenter)<.06){onReturn();return}
-  if(furniture&&!furniture.ready){furniture.start??=t;const f=reduced?1:clamp((t-furniture.start)/630,0,1),q=f*f*(3-2*f);yaw=furniture.fromYaw+((furniture.route==='daily'?-.29:-.19)-furniture.fromYaw)*q;pitch=furniture.fromPitch+((furniture.route==='daily'?.25:1.06)-furniture.fromPitch)*q;if(f>=1){center.copy(targetCenter);zoom=targetZoom;furniture.ready=true}}
+  if(furniture&&!furniture.ready){furniture.start??=t;const f=reduced?1:clamp((t-furniture.start)/630,0,1),q=f*f*(3-2*f);yaw=furniture.fromYaw+((furniture.route==='daily'?-.29:-.19)-furniture.fromYaw)*q;pitch=furniture.fromPitch+((furniture.route==='daily'?.25:Math.PI/2-0.00001)-furniture.fromPitch)*q;if(f>=1){center.copy(targetCenter);zoom=targetZoom;furniture.ready=true}}
   else if(!furniture&&roomYaw!==null){yaw+=(roomYaw-yaw)*ease;pitch+=(roomPitch-pitch)*ease;if(Math.abs(yaw-roomYaw)+Math.abs(pitch-roomPitch)<.002){yaw=roomYaw;pitch=roomPitch;roomYaw=null;roomPitch=null}}
   basis();const distance=focal/zoom;
   camera.aspect=w/h;camera.fov=2*Math.atan(tanHalf*h/w)*180/Math.PI;camera.position.copy(center).addScaledVector(forward,distance);camera.up.copy(up);camera.lookAt(center);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
@@ -89,7 +89,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
    r.label.style.left=(show&&p?p[0]:-100)+'px';r.label.style.top=(show&&b?b[3]+10:-100)+'px';r.label.style.opacity=label?String(1-fog):'0';r.label.style.pointerEvents=label?'auto':'none';r.label.tabIndex=label?0:-1;
    r.shadow.style.opacity=show&&b&&mode!=='furniture'?String((1-fog)*.85):'0';if(show&&b){r.shadow.style.left=((b[0]+b[2])/2)+'px';r.shadow.style.top=(b[3]+7)+'px';r.shadow.style.width=((b[2]-b[0])*.80)+'px';r.shadow.style.height=((b[2]-b[0])*.19)+'px'}
   });
-  if(mode==='focus'){const room=rooms[selected];if(room){const angle=[0,-.19,.13,.20,-.25,.07][selected],ca=Math.cos(angle),sa=Math.sin(angle);for(const b of hotspotLayer.children){const a=anchors[selected]?.[Number(b.dataset.anchor)];const p=a&&project(new T.Vector3(a[0]*ca+a[2]*sa,a[1],-a[0]*sa+a[2]*ca).multiplyScalar(memorySizes[selected]).add(room.group.position));const visible=p&&zoom>.65&&p[0]>18&&p[0]<w-18&&p[1]>10&&p[1]<h-20;b.hidden=!visible;if(visible){b.style.left=p[0]+'px';b.style.top=p[1]+'px'}}}}
+  if(mode==='focus'){const room=rooms[selected];if(room){const placed=[];for(const b of hotspotLayer.children){const a=anchors[selected]?.[Number(b.dataset.anchor)],p=a&&project(local(selected,a));b.hidden=!(p&&zoom>.65);if(b.hidden)continue;const bw=b.offsetWidth||64,bh=b.offsetHeight||38,x=clamp(p[0],bw/2+5,w-bw/2-5),y=clamp(p[1],bh/2+5,h-bh/2-5);let chosen=null;for(const dy of [0,-48,48,-96,96,-144,144]){const cy=clamp(y+dy,bh/2+5,h-bh/2-5);if(!placed.some(r=>Math.abs(r.x-x)<(r.w+bw)/2+8&&Math.abs(r.y-cy)<(r.h+bh)/2+8)){chosen=cy;break}}if(chosen===null){b.hidden=true;continue}placed.push({x,y:chosen,w:bw,h:bh});b.style.left=x+'px';b.style.top=chosen+'px'}}}
   const plane=host.querySelector('.beFurniturePlane');
   if(album){
    album.group.visible=furniture?.route==='daily';const progress=furniture?.ready?1:clamp((t-(furniture?.start??t))/630,0,1),q=progress*progress*(3-2*progress);

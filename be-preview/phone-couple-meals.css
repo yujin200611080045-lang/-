@@ -377,3 +377,5 @@
 .beFurniturePlane .beMealJournalMeta,.beFurniturePlane .beMealPerson strong,.beFurniturePlane .beMealPerson small,.beFurniturePlane .beMealFood,.beFurniturePlane .beMealEntryMenu summary{color:#45383e!important;font-size:10px}
 .beFurniturePlane .beMealEntryMenu summary{width:28px;height:24px}
 .beFurniturePlane .beMealQuietDay{display:none}
+
+#shell .beFurniturePlane .beMealPerson,#shell .beFurniturePlane .beTableSides{display:none!important}

@@ -157,3 +157,11 @@
 #shell .beCoupleRoomEntry[data-furniture-route="daily"] .beFurnitureTools{top:auto;bottom:76px;left:24px;right:24px}
 #shell .beAlbumQuietTools{display:flex;align-items:center;justify-content:center;gap:12px}
 #shell .beAlbumQuietTools button{font-size:22px;min-width:32px;min-height:38px;padding:0 5px}
+
+/* Full-size scene viewport; controls remain at safe screen edges. */
+#shell .beCoupleRoomEntry[data-memory-open][data-furniture-route] .roomStage{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;margin:0;overflow:hidden}
+#shell .beCoupleRoomEntry[data-furniture-route="daily"] .beFurnitureTools{top:auto;bottom:76px}
+#shell .beCoupleRoomEntry[data-furniture-route="meals"] .beFurnitureTools{top:calc(max(44px,var(--be-safe-top,0px)) + 66px);bottom:auto}
+#shell .beCoupleRoomEntry[data-furniture-route] .beMemoryControls{z-index:8;pointer-events:none}
+#shell .beCoupleRoomEntry[data-furniture-route] .beMemoryControls button{pointer-events:auto}
+#shell .beCoupleRoomEntry .beMemoryHotspot{background:var(--room-bg);box-shadow:0 1px 5px #78687912}
