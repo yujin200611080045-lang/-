@@ -98,5 +98,10 @@ test('vertical room orbit follows revised swipe convention and visible gesture c
  const entry=readFileSync(new URL('./phone-couple-room-entry.mjs',import.meta.url),'utf8'),render=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8');
  assert.match(render,/pitch=T\.MathUtils\.clamp\(pitch-dy\*\.006,\.57,1\.30\)/);
  assert.doesNotMatch(entry,/class="roomHint"|拖动小屋旋转|双指缩放/);
- assert.match(entry,/data-room-reset/);assert.match(entry,/data-room-zoom/);assert.match(entry,/gesture\?\.kind==='switch'/);
+ assert.doesNotMatch(entry,/data-room-reset|data-room-zoom|roomViewTools/);assert.match(entry,/gesture\?\.kind==='switch'/);
+});
+
+test('embedded room locks the selected couple and retains orbit and pinch without visual controls',()=>{
+ const entry=readFileSync(new URL('./phone-couple-room-entry.mjs',import.meta.url),'utf8');
+ assert.match(entry,/fixedRole=null/);assert.match(entry,/if\(busy\|\|fixedRole\)return/);assert.match(entry,/target&&!fixedRole/);assert.match(entry,/scene\?\.zoomBy/);assert.match(entry,/settingsHost.append\(options\)/);
 });

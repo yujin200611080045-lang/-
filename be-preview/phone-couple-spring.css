@@ -59,3 +59,14 @@ html:has(#shell>.beCouplePage[data-couple-palette="night"]) body,html:has(#shell
 #shell:has(.beCouplePage[data-couple-palette]) dialog.beMealEditor .beMealEditorButtons button{background:#F3D7DA;color:#514B58}
 #shell:has(.beCouplePage[data-couple-palette]) dialog.beMealEditor .beMealEditorButtons button[aria-pressed=true]{background:#D0E1F1}
 #shell .beCouplePage[data-couple-palette] .bePetPage .bePetMediaFrame>.bePetZoomReset,#shell .beCouplePage[data-couple-palette] .bePetPage .bePetMediaFrame>.bePetZoomPlayback{background:#514B58b8;color:#fff}
+
+/* Dashboard is independently monochrome; keep the legacy pastel theme on the unbound chooser only. */
+#shell>.beCouplePage[data-couple-dashboard][data-couple-palette]{--cp-paper:#fff;--cp-ink:#303030;--cp-muted:#777;--cp-surface:#f5f5f5;--cp-wash:#fff;--cp-active:#e8e8e8;--cp-accent:#303030;--cp-blue:#888;color-scheme:light;background:var(--cp-paper)}
+#shell>.beCouplePage[data-couple-dashboard][data-couple-palette][data-couple-dashboard-tone=dark]{--cp-paper:#171717;--cp-ink:#f3f3f3;--cp-muted:#b4b4b4;--cp-surface:#262626;--cp-wash:#202020;--cp-active:#343434;--cp-accent:#eee;--cp-blue:#aaa;color-scheme:dark}
+html[data-be-tone] #shell .beCouplePage[data-couple-dashboard][data-couple-palette] .beCoupleBackdrop{background:var(--cp-paper);background-size:cover;background-position:center}
+html:has(#shell>.beCouplePage[data-couple-dashboard]) :is(body,#shell){background:#fff}
+html:has(#shell>.beCouplePage[data-couple-dashboard][data-couple-dashboard-tone=dark]) :is(body,#shell){background:#171717}
+#shell .beCouplePage[data-couple-dashboard][data-couple-palette] :is(button.beCoupleFeature,div.beCoupleFeature){background:var(--cp-surface)}
+#shell .beCouplePage[data-couple-dashboard][data-couple-palette] .beCoupleDashboardHeader button.beCoupleTopIcon{background:transparent}
+#shell .beCouplePage[data-couple-dashboard][data-couple-palette] .beCoupleDrawer .beCoupleFeature{border-radius:14px}
+#shell .beCouplePage[data-couple-dashboard][data-couple-palette] .beCoupleDisplayGroup{background:transparent;padding:0}

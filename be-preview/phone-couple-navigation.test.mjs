@@ -18,40 +18,20 @@ function fixture(active=true){
  let rendered='';
  const ctx=vm.createContext({shell,coupleSelection:{cid:c.id,mid:m.id},coupleSection:'home',db:{cards:[c],masks:[m],mid:m.id,coupleSpaces:{}},mask:()=>m,coupleScope:()=>({c,m,s:state}),pair:()=> 'c-m',esc:String,coupleDays:()=>14,coupleNextDate:x=>x,coupleValidDate:x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!isNaN(Date.parse(x)),coupleDay:()=> '2026-12-14',coupleLabels:{pending:'待确认'},avatarMarkup:()=>'',coupleSnowMarkup:()=>'',coupleSaveDetails(){},coupleAddDate(){},coupleRemoveDate(){},document:{documentElement:{dataset:{}},querySelector:()=>null,createElement:()=>({style:{}})},window:{__beLinkedAccounts:linked,__beCoupleSpace:{unread:()=>2,posts:s=>s.posts||[]},__beCoupleMeals:{mealRewardsMarkup:()=> '实际成就',mealWallet:()=>5,mealAchievements:[['first','初次同桌'],['seven','未解锁的成就']]}},beMountCoupleMealWall(){rendered=ctx.coupleSection},coupleBindPets(){rendered=ctx.coupleSection},coupleRenderExtra(){rendered=ctx.coupleSection},coupleShowSection(section){ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx)}});
  vm.runInContext(source,ctx);
+ ctx.coupleMountDashboard=()=>{};
  return {ctx,shell,node,state,open:section=>{ctx.coupleSection=section;vm.runInContext('beCouplePage()',ctx);return shell.innerHTML},rendered:()=>rendered};
 }
-test('heart is the single collapsed navigation and five equal areas put shared life in the middle',()=>{
+test('dashboard shows live clock, one embedded room, six features, and a hidden settings drawer',()=>{
  const f=fixture(),markup=f.open('home');
- const keys=[...markup.matchAll(/data-couple-tab="(.*?)"/g)].map(x=>x[1]);
- assert.deepEqual(keys,['intimacy','memories','life','future','collection']);
- assert.match(markup,/id="coupleCategoryMenu" hidden/);assert.match(markup,/class="beCoupleHeart"[^>]*aria-expanded="false"/);
- assert.doesNotMatch(markup,/beCoupleTabs/);assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
- const heart=f.node('.beCoupleHeart'),menu=f.node('.beCoupleCategoryMenu'),outside=f.node('.beCoupleMenuOutside');
- assert.equal(menu.hidden,true);assert.equal(outside.hidden,true);
- // Both the grid and click shield must be truly hidden (rather than merely flagged)
- // because an authored display:grid overrides the browser's default hidden style.
- assert.match(css,/\.beCoupleCategoryMenu\[hidden\],#shell \.beCouplePage \.beCoupleMenuOutside\[hidden\]\{display:none!important;pointer-events:none!important\}/);
- assert.match(css,/\.beCoupleCategoryMenu:not\(\[hidden\]\)\{display:grid/);
- heart.onclick();assert.equal(menu.hidden,false);assert.equal(outside.hidden,false);assert.equal(heart.getAttribute('aria-expanded'),'true');
- heart.onclick();assert.equal(menu.hidden,true);assert.equal(outside.hidden,true);assert.equal(heart.getAttribute('aria-expanded'),'false');
- heart.onclick();assert.equal(menu.hidden,false);assert.equal(outside.hidden,false);
- outside.onclick();assert.equal(menu.hidden,true);assert.equal(heart.getAttribute('aria-expanded'),'false');
- heart.onclick();f.node('.beCouplePage').onkeydown({key:'Escape',preventDefault(){}});assert.equal(menu.hidden,true);
+ assert.match(markup,/id="coupleDashboardRoom"/);assert.match(markup,/data-clock-unit="3"/);
+ assert.match(markup,/id="coupleDrawer"[^>]*hidden/);assert.match(markup,/data-couple-drawer-toggle/);
+ assert.doesNotMatch(markup,/beCoupleHeartNav|data-couple-tab=/);
+ for(const section of ['meals','pets','daily','future','gifts','rewards'])assert.match(markup,new RegExp('data-couple-link="'+section+'"'));
+ assert.deepEqual(Array.from(f.ctx.coupleElapsed('2026-12-01',new Date(2026,11,2,3,4,5).getTime())),[1,3,4,5]);
 });
-test('all five independently rendered pages retain real feature links and selected category',()=>{
- const f=fixture();
- const expected={intimacy:'双向信箱',memories:'旅行冰箱贴',life:'领养宠物',future:'纪念日',collection:'积分与成就'};
- for(const [section,title] of Object.entries(expected)){
-  const markup=f.open(section);assert.match(markup,new RegExp('data-couple-section="'+section+'"'));assert.ok(markup.includes(title));assert.match(markup,new RegExp('data-couple-tab="'+section+'" aria-current="page"'));
- }
- assert.match(f.open('life'),/data-couple-link="meals"/);
- assert.match(f.open('memories'),/data-couple-link="daily"/);
- assert.doesNotMatch(f.open('future'),/id="coupleDetails"|data-remove=/);assert.match(f.shell.innerHTML,/相遇/);
- assert.match(f.open('collection'),/data-couple-link="rewards"/);
- assert.doesNotMatch(f.open('meals'),/beCoupleBackLink/);assert.equal(f.rendered(),'meals');
- assert.doesNotMatch(f.open('daily'),/beCoupleBackLink/);assert.equal(f.rendered(),'daily');
- assert.match(f.open('rewards'),/实际成就/);assert.match(f.shell.innerHTML,/data-couple-tab="collection" aria-current="page"/);
- assert.doesNotMatch(f.open('activity'),/data-couple-notice-count/);assert.equal(f.rendered(),'activity');
+test('feature subpages retain their routes without bottom navigation',()=>{
+ const f=fixture();for(const [section,title] of Object.entries({intimacy:'双向信箱',memories:'旅行冰箱贴',life:'领养宠物',future:'纪念日',collection:'积分与成就'})){const markup=f.open(section);assert.ok(markup.includes(title));assert.match(markup,/data-couple-link="home"/);assert.doesNotMatch(markup,/beCoupleHeartNav/)}
+ f.open('meals');assert.equal(f.rendered(),'meals');f.open('daily');assert.equal(f.rendered(),'daily');assert.match(f.open('rewards'),/实际成就/);f.open('activity');assert.equal(f.rendered(),'activity');
 });
 test('pending spaces keep invitation actions and cannot access category menu',()=>{
  const f=fixture(false),markup=f.open('home');assert.match(markup,/接受邀请/);assert.doesNotMatch(markup,/beCoupleHeartNav|data-couple-tab=/);
@@ -59,7 +39,8 @@ test('pending spaces keep invitation actions and cannot access category menu',()
 
 test('each active feature is owned by exactly one category; no redundant chat shortcut',()=>{
  const f=fixture(),categories=['intimacy','memories','life','future','collection'];
- const markup=categories.map(k=>f.open(k));
+ // Scope ownership to page content, not the global management drawer.
+ const markup=categories.map(k=>f.open(k).split('<div class="beCoupleDrawerShade"')[0]);
  const featureRoutes=markup.flatMap(m=>[...m.matchAll(/class="beCoupleFeature" data-couple-link="([^"]+)"/g)].map(x=>x[1]));
  assert.deepEqual(featureRoutes.sort(),['daily','gifts','meals','pets','rewards','settings-linked']);
  assert.equal(new Set(featureRoutes).size,featureRoutes.length);
@@ -76,8 +57,8 @@ test('each active feature is owned by exactly one category; no redundant chat sh
 test('home displays existing dates, gifts, unlocked achievements and photos but no editing controls',()=>{
  const f=fixture(),markup=f.open('home');
  for(const label of ['值得纪念的日子','相遇','礼物展示','手工围巾','初次同桌','第一次约会'])assert.ok(markup.includes(label),label);
- assert.doesNotMatch(markup,/<form|data-gift-form|data-gift-remove|data-remove=|未解锁的成就|beCoupleHeading|beCoupleBackLink|beCoupleNoticeLink|beCoupleAppearance/);
- assert.match(markup,/data-couple-link="home" aria-current="page"/);
+ assert.doesNotMatch(markup,/<form|data-gift-form|data-gift-remove|data-remove=|未解锁的成就|beCoupleHeartNav/);
+ assert.match(markup,/data-couple-drawer-toggle/);
  assert.doesNotMatch(f.open('future'),/id="coupleDetails"|id="coupleDateForm"|data-remove=/);
  assert.doesNotMatch(f.open('gifts'),/data-gift-form|data-gift-remove/);
  assert.match(f.open('settings-dates'),/id="coupleDetails"/);
@@ -105,15 +86,15 @@ test('gift edit preserves other scope data, keeps original image unless removed,
 
 test('settings is one utility and owns all existing management routes',()=>{
  const f=fixture(),home=f.open('home');
- assert.match(home,/data-couple-link="settings"[^>]*>设置<\/button>/);
- assert.doesNotMatch(home,/data-couple-link="appearance"|>空间美化<\/button>/);
+ assert.match(home,/id="coupleDrawer"[^>]*hidden/);
+ assert.match(home,/data-couple-link="appearance"/);
  const settings=f.open('settings');
  for(const section of ['appearance','settings-linked','settings-dates','settings-gifts','settings-daily','settings-meals','settings-pets'])assert.match(settings,new RegExp('data-couple-link="'+section+'"'));
  assert.match(settings,/data-couple-autonomy/);
  assert.match(f.open('settings-linked'),/仅互通该角色绑定面具的聊天 APP 账号/);
  assert.doesNotMatch(fixture(false).open('settings-linked'),/登录对方账号/);
- assert.match(settings,/data-couple-link="settings" aria-current="page"/);
- assert.doesNotMatch(f.open('activity'),/data-couple-autonomy/);
+ assert.match(settings,/data-couple-link="home"/);
+ assert.match(f.open('activity'),/id="coupleDrawer"[^>]*hidden/);
  assert.match(f.open('appearance'),/data-couple-link="settings"/);
  assert.match(f.shell.innerHTML,/id="coupleAlpha"/);
  for(const section of ['settings-daily','settings-meals','settings-pets']){
