@@ -2,6 +2,7 @@ import * as ort from './vendor/meal-ai/ort.wasm.min.mjs';
 // Single-threaded WASM supports browsers without cross-origin isolation.
 ort.env.wasm.numThreads=1;
 ort.env.wasm.proxy=false;
+ort.env.wasm.simd=true;
 ort.env.wasm.wasmPaths=new URL('./vendor/meal-ai/',import.meta.url).href;
 self.onmessage=async({data})=>{
  let session;
@@ -11,5 +12,5 @@ self.onmessage=async({data})=>{
   const result=await session.run(feeds,[session.outputNames[0]]);
   const mask=Float32Array.from(result[session.outputNames[0]].data);
   self.postMessage({mask},[mask.buffer]);
- }catch(e){self.postMessage({error:'自动抠图未完成：'+String(e.message||e)})}finally{await session?.release()}
+ }catch(e){self.postMessage({error:'自动抠图未完成：'+String(e.message||e)})}finally{try{await session?.release()}catch{}}
 };

@@ -379,3 +379,6 @@
 .beFurniturePlane .beMealQuietDay{display:none}
 
 #shell .beFurniturePlane .beMealPerson,#shell .beFurniturePlane .beTableSides{display:none!important}
+
+#shell dialog.beMealEditor{color-scheme:light}#shell dialog.beMealEditor :is(input:not([type=file]),select,textarea){background:#fff8f8!important;color:#45383e!important;border:1px solid #d8c6cc!important;box-sizing:border-box;max-width:100%;color-scheme:light}
+#shell dialog.beMealCorrection{width:min(92vw,480px);max-height:85dvh;overflow:auto;padding:18px;box-sizing:border-box;background:#fff8f8;color:#45383e;border:0;border-radius:16px;color-scheme:light}

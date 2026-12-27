@@ -8,7 +8,8 @@ export function mountMemoryEntry(root,{settingsHost,navigate,mountFurniture,init
  const page=root.closest('.beCouplePage');
  root.dataset.roomEmbedded='true';root.dataset.memoryOpen='true';root.dataset.memoryDirect='true';
  if(page)page.dataset.memoryOpen='true';
- root.innerHTML='<div class="roomStage" aria-label="三维记忆空间总览"></div><div class="beFurnitureTools" hidden></div><div class="beMemoryLoading" role="status">正在打开空间…</div><div class="beMemoryControls" hidden><div class="beMemoryTools"><button type="button" data-memory-toggle>客厅</button><button type="button" data-memory-mall>积分商城 ↗</button></div></div>';
+ root.innerHTML='<div class="roomStage" aria-label="三维记忆空间总览"></div><div class="beFurnitureTools" hidden></div><div class="beMemoryLoading" role="status">正在打开空间…</div><div class="beMemoryControls" hidden><div class="beMemoryTools"><button type="button" data-memory-toggle>客厅</button></div></div>';
+ root.querySelector('[data-memory-toggle]').hidden=true;
  const stage=root.querySelector('.roomStage'),loading=root.querySelector('.beMemoryLoading'),controls=root.querySelector('.beMemoryControls'),toggle=root.querySelector('[data-memory-toggle]'),furnitureTools=root.querySelector('.beFurnitureTools');let plane=null,disposeFurniture=null;
  stage.style.visibility='hidden';
  let theme='neutral',tone='light';
@@ -20,7 +21,7 @@ export function mountMemoryEntry(root,{settingsHost,navigate,mountFurniture,init
  function clearFurniture(){disposeFurniture?.();disposeFurniture=null;plane?.remove();plane=null;furnitureTools.replaceChildren();furnitureTools.hidden=true;delete root.dataset.furnitureRoute}
  function dispose(){if(closed)return;closed=true;clearFurniture();cancelAnimationFrame(frame);observer?.disconnect();options?.remove();delete root.__memoryBack;delete root.__memoryOpen;world?.dispose();world=null;if(renderer){renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();renderer=null}}
  function fail(error){if(closed)return;console.warn('记忆空间加载失败',error);dispose();if(root.isConnected){if(page)delete page.dataset.memoryReady;onError(error)}}
- function onMode(value){clearFurniture();toggle.textContent=value.mode==='furniture'?'返回'+value.name:value.mode==='focus'?'空间总览 ↗':'回到客厅';if(value.mode!=='furniture')return;root.dataset.furnitureRoute=value.route;plane=document.createElement('div');plane.className='beFurniturePlane';plane.dataset.furniture=value.route;plane.style.visibility='hidden';stage.append(plane);furnitureTools.hidden=false;disposeFurniture=mountFurniture?.(value.route,plane,furnitureTools)||null;}
+ function onMode(value){clearFurniture();toggle.hidden=value.mode==='overview';toggle.textContent=value.mode==='furniture'?'返回'+value.name:value.mode==='focus'?'空间总览 ↗':'回到客厅';if(value.mode!=='furniture')return;root.dataset.furnitureRoute=value.route;plane=document.createElement('div');plane.className='beFurniturePlane';plane.dataset.furniture=value.route;plane.style.visibility='hidden';stage.append(plane);furnitureTools.hidden=false;disposeFurniture=mountFurniture?.(value.route,plane,furnitureTools)||null;}
  function draw(t){
   if(closed)return;if(!root.isConnected){dispose();return}
   frame=requestAnimationFrame(draw);
@@ -41,7 +42,7 @@ export function mountMemoryEntry(root,{settingsHost,navigate,mountFurniture,init
   applyTone();
   root.__memoryBack=()=>world?.back()||false;root.__memoryOpen=route=>world?.approach(route);
   toggle.onclick=()=>{if(world?.mode==='overview')world.focus(0);else world?.back()};if(['daily','meals'].includes(initialRoute))world.approach(initialRoute);
-  root.querySelector('[data-memory-mall]').onclick=()=>navigate?.('rewards');
+  
   if(settingsHost){
    options=document.createElement('div');options.className='roomOptions';
    options.innerHTML='<label>小屋配色 <select data-room-palette>'+roomPaletteOptions.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')+'</select></label><label>界面色调 <select data-room-tone><option value="auto">随壁纸</option><option value="light">浅色</option><option value="dark">深色</option></select></label>';
