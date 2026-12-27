@@ -46,7 +46,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
   selected=i;targetZoom=.86;targetCenter.copy(roomCenter(i));
   returning=false;mode='focus';notify()
  }
- function zoomBy(factor){if(closed||!Number.isFinite(factor)||factor<=0)return;returning=false;targetZoom=clamp(targetZoom*factor,.24,1.45);if(targetZoom<.77&&mode!=='overview'){mode='overview';notify()}}
+ function zoomBy(factor){if(closed||!Number.isFinite(factor)||factor<=0)return;returning=false;targetZoom=clamp(targetZoom*factor,.24,1.45);if(targetZoom<.77&&mode==='focus')overview()}
  function panBy(dx,dy){basis();const k=2*tanHalf*focal/(Math.max(1,host.clientWidth)*targetZoom);targetCenter.addScaledVector(right,-dx*k).addScaledVector(up,dy*k);targetCenter.clampScalar(-35,35)}
  function orbitBy(dx,dy){yaw=clamp(yaw-dx*.006,.12,1.44);pitch=clamp(pitch+dy*.004,.19,.82)}
  function dragBy(dx,dy){if(mode==='overview')panBy(dx,dy);else orbitBy(dx,dy)}
