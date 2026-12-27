@@ -12,11 +12,11 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
  renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));renderer.setClearColor(0,0);
  renderer.outputColorSpace=T.SRGBColorSpace;renderer.domElement.setAttribute('aria-hidden','true');host.prepend(renderer.domElement);
- scene.add(new T.HemisphereLight(0xffffff,0xd4cfcc,1.50));
- const sun=new T.DirectionalLight(0xfffaf6,1.05);sun.position.set(2,5,3);scene.add(sun);
+ scene.add(new T.HemisphereLight(0xfffaf4,0xd8b4ac,1.12));
+ const sun=new T.DirectionalLight(0xfff7e9,1.35);sun.position.set(-3,6,4);scene.add(sun);
  const room=new T.Group(),decor=new T.Group();scene.add(room,decor);
- const ramp=new T.DataTexture(new Uint8Array([155,198,231,255]),4,1,T.RedFormat);
- ramp.minFilter=ramp.magFilter=T.NearestFilter;ramp.needsUpdate=true;
+ const ramp=new T.DataTexture(new Uint8Array([112,151,181,205,223,236,248,255]),8,1,T.RedFormat);
+ ramp.minFilter=ramp.magFilter=T.LinearFilter;ramp.needsUpdate=true;
  let theme=roomThemes.neutral,closed=false,frame=0,last=0,dirty=true,visible=true;
  const slots=[{id:null,local:null,shared:null,token:0,position:new T.Vector3(-.62,.055,.55)},{id:null,local:null,shared:null,token:0,position:new T.Vector3(.60,.055,-.05)}];
  let base=null,baseTask=null,queue=Promise.resolve();
@@ -24,10 +24,10 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   const gs=new Set(),ms=new Set();group.traverse(n=>{if(n.geometry)gs.add(n.geometry);if(n.material)for(const m of [].concat(n.material))ms.add(m)});
   group.clear();gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());
  }
- function material(color){return new T.MeshToonMaterial({color,gradientMap:ramp})}
+ function material(color){return new T.MeshToonMaterial({color,gradientMap:ramp,toneMapped:false})}
  function shape(group,geometry,color,x,y,z,edge=true){
   const mesh=new T.Mesh(geometry,material(color));mesh.position.set(x,y,z);group.add(mesh);
-  if(edge){const ink=new T.LineSegments(new T.EdgesGeometry(geometry,26),new T.LineBasicMaterial({color:theme.ink,transparent:true,opacity:.36}));mesh.add(ink)}
+  if(edge){const ink=new T.LineSegments(new T.EdgesGeometry(geometry,26),new T.LineBasicMaterial({color:theme.ink,transparent:true,opacity:.52}));mesh.add(ink)}
   return mesh;
  }
  function box(group,w,h,d,color,x,y,z,edge=true){return shape(group,new T.BoxGeometry(w,h,d),color,x,y,z,edge)}
@@ -53,8 +53,8 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
  }
  function buildRoom(){
   clear(room);clear(decor);
-  box(room,3.18,.15,3.18,theme.trim,0,-.075,0);
-  box(room,3.08,.055,3.08,theme.floor,0,.012,0,false);
+  roundedBox(room,3.18,.19,3.18,theme.trim,0,-.095,0,.045);
+  roundedBox(room,3.08,.055,3.08,theme.floor,0,.012,0,.012);
   for(let i=-1.4;i<1.5;i+=.28)box(room,.009,.003,3.04,theme.trim,i,.041,0,false);
   for(let i=0;i<10;i++)for(let j=0;j<3;j++)box(room,.27,.003,.008,theme.trim,-1.26+i*.28,.043,-1.17+j*.99+(i%2)*.42,false);
   box(room,.10,1.94,3.18,theme.wall,-1.54,.97,0);
@@ -67,12 +67,12 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   // architectural panelling, low furniture and a clear central stage.
   for(let i=0;i<6;i++){
    const z=-1.18+i*.46;
-   box(room,.018,.48,.39,theme.wall,-1.478,.37,z,false);
+   box(room,.018,.48,.39,theme.cabinet,-1.478,.37,z,false);
    box(room,.022,.012,.39,theme.trim,-1.461,.61,z,false);
   }
   for(let i=0;i<6;i++){
    const x=-1.18+i*.46;
-   box(room,.39,.48,.018,theme.wall,x,.37,-1.478,false);
+   box(room,.39,.48,.018,theme.cabinet,x,.37,-1.478,false);
    box(room,.39,.012,.022,theme.trim,x,.61,-1.461,false);
   }
   box(room,.045,.055,3.02,theme.trim,-1.46,.66,0,false);
@@ -98,17 +98,17 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
     const a=j*(cols+1)+i,b=a+cols+1;indices.push(a,b,a+1,b,b+1,a+1);
    }
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();
-   const cloth=shape(room,g,'#efeeed',0,0,0,false);cloth.material.side=T.DoubleSide;
+   const cloth=shape(room,g,theme.curtain,0,0,0,false);cloth.material.side=T.DoubleSide;
    for(let i=0;i<5;i++)sphere(room,.012,theme.trim,-1.28,1.84,center-.19+i*.095);
   }
   // Rounded cabinet with recessed doors, subtle handles and four small feet.
-  roundedBox(room,1.32,.48,.44,theme.trim,.61,.35,-1.20,.055);
+  roundedBox(room,1.32,.48,.44,theme.cabinet,.61,.35,-1.20,.055);
   roundedBox(room,1.38,.065,.49,theme.floor,.61,.61,-1.20,.021);
   for(const x of [.08,1.14])for(const z of [-1.36,-1.04])cylinder(room,.035,.10,theme.accent,x,.10,z);
   for(let i=0;i<3;i++){
    const x=.18+i*.43;
-   roundedBox(room,.409,.385,.044,theme.wall,x,.35,-.957,.010);
-   roundedBox(room,.075,.017,.024,theme.accent,x,.43,-.922,.004);
+   roundedBox(room,.409,.385,.044,theme.curtain,x,.35,-.957,.010);
+   sphere(room,.026,theme.yellow,x,.43,-.918);
   }
   roundedBox(room,1.05,.06,.28,theme.trim,.81,1.29,-1.32,.014);
   // Frame sits flush against the wall, with a tiny abstract print.
@@ -119,8 +119,36 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   // Mushroom lamp: base, stem, curved shade and inset underside.
   cylinder(room,.105,.035,theme.trim,.28,.665,-1.16);
   cylinder(room,.022,.19,theme.accent,.28,.775,-1.16);
-  const shade=shape(room,new T.SphereGeometry(.16,24,14,0,Math.PI*2,0,Math.PI/2),theme.floor,.28,.88,-1.16,false);shade.scale.y=.78;
+  const shade=shape(room,new T.SphereGeometry(.16,24,14,0,Math.PI*2,0,Math.PI/2),theme.curtain,.28,.88,-1.16,false);shade.scale.y=.78;
   cylinder(room,.158,.018,theme.trim,.28,.875,-1.16);
+  // Small sculpted cloud and flower accents, not flat image decals.
+  function flower(group,x,y,z,r=.065){
+   for(let i=0;i<6;i++){const a=i*Math.PI/3;const p=sphere(group,r,theme.rug,x+Math.cos(a)*r*1.24,y+Math.sin(a)*r*1.24,z);p.scale.z=.42}
+   const center=sphere(group,r*.78,theme.yellow,x,y,z+.022);center.scale.z=.52;
+  }
+  function cloud(group,x,y,z){
+   for(const [dx,dy,r] of [[-.13,0,.085],[-.03,.045,.11],[.09,.025,.095],[.16,-.015,.065]]){
+    const p=sphere(group,r,theme.rug,x+dx,y+dy,z);p.scale.z=.40;
+   }
+  }
+  cloud(room,-.98,1.55,-1.43);
+  flower(room,-.89,1.10,-1.435,.053);
+  flower(room,.96,.35,-.912,.035);
+  // Tiny rabbit ornament on cabinet, using a rounded sculpted silhouette.
+  const rabbit=new T.Group();rabbit.position.set(.91,.65,-1.14);room.add(rabbit);
+  const body=sphere(rabbit,.095,theme.rug,0,.10,0);body.scale.set(.9,1.05,.78);
+  sphere(rabbit,.092,theme.rug,0,.24,.005);
+  for(const x of [-.046,.046]){
+   const ear=sphere(rabbit,.045,theme.rug,x,.365,-.003);ear.scale.set(.66,1.9,.58);
+   const inner=sphere(rabbit,.028,theme.curtain,x,.365,.019);inner.scale.set(.62,1.8,.25);
+   const eye=sphere(rabbit,.010,theme.ink,x*.75,.25,.084);eye.scale.z=.45;
+   const foot=sphere(rabbit,.047,theme.rug,x,.045,.061);foot.scale.y=.65;
+  }
+  sphere(rabbit,.009,theme.accent,0,.225,.092);
+  // Low pastel cushions at the back edges keep the middle free for the couple.
+  for(const [x,z,col] of [[-1.03,-.55,theme.blue],[-.70,-.91,theme.curtain]]){
+   const cushion=sphere(room,.19,col,x,.115,z);cushion.scale.set(1.12,.40,.83);
+  }
   // Small neutral plant and a few books, all clear of the standing area.
   const pot=shape(room,new T.CylinderGeometry(.125,.095,.20,24),theme.floor,-1.14,.15,-1.12,false);
   cylinder(room,.107,.015,theme.accent,-1.14,.257,-1.12);
@@ -128,13 +156,13 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
    const a=i*2.4,x=-1.14+Math.cos(a)*.11,z=-1.12+Math.sin(a)*.11;
    const leaf=sphere(room,.10,i%2?'#b0b9a9':'#a1ad9d',x,.34+(i%3)*.075,z);leaf.scale.set(.48,1.12,.23);leaf.rotation.set(.45, a,.45);
   }
-  roundedBox(room,2.25,.035,1.46,theme.wall,.10,.057,.42,.008);
+  roundedBox(room,2.25,.035,1.46,theme.rug,.10,.057,.42,.008);
   // Fine inset rug stitching avoids texture uploads.
   for(const z of [-.25,1.09])for(let i=0;i<18;i++)box(room,.070,.002,.008,theme.trim,-.92+i*.12,.077,z,false);
   for(const x of [-.96,1.16])for(let i=0;i<11;i++)box(room,.008,.002,.07,theme.trim,x,.077,-.20+i*.12,false);
   contact(room,.61,.048,-1.10,.70,.29);
   contact(room,0,-.20,0,1.55,1.55);
-  heart(room,roomSlots.floor[0]+.10,.36,roomSlots.floor[2]+.15,theme.floor,.19);
+  heart(room,roomSlots.floor[0]+.10,.36,roomSlots.floor[2]+.15,theme.heart,.23);
   // Decoration layer owns its resources; seasonal swaps never touch avatars.
   if(theme===roomThemes.spring){
    for(const x of [-.72,.72]){const lantern=sphere(decor,.13,theme.accent,x,1.77,-1.32);lantern.scale.y=1.2;cylinder(decor,.018,.14,theme.accent,x,1.58,-1.32)}
