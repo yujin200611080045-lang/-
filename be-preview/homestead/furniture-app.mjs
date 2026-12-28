@@ -1,3 +1,5 @@
+import {furnishingTarget} from './estate-furniture.mjs?v=1';
+import {villaRooms,roomBill,arrangeVillaRoom} from './villa-rooms.mjs?v=1';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {lampSettings} from './light-budget.mjs?v=1';
 import {cellPoint,cellSize} from './build-plan.mjs?v=8';
@@ -6,7 +8,7 @@ import {items as resourceItems} from './harvest.mjs?v=12';
 import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=8';
 import {canUseFurniture} from './furniture-view.mjs?v=13';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
- resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=33';
+ resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=34';
 
 const rad=Math.PI/180;
 const round=value=>Math.round(value*10000)/10000;
@@ -32,6 +34,7 @@ function plane(ray,height){
  return t>0?{x:ray.x+ray.dx*t,z:ray.z+ray.dz*t,t}:null;
 }
 function defaultAnchor(house,slot){
+ if(slot.anchor)return slot.anchor;
  const cells=Object.keys(slot.level.cells).filter(key=>!slot.holes.has(key)&&!slot.level.decks[key]).map(cellPoint);
  if(!cells.length)return {x:0,z:0};
  const [a,b]=[0,1].map(axis=>cells.reduce((sum,cell)=>sum+axisAt(slot.metric,axis?'z':'x',cell[axis]+.5),0)/cells.length);
@@ -56,7 +59,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  function closeActions(){activeFurniture=null;actionPanel.hidden=true;actionPanel.replaceChildren()}
  const nearFurniture=id=>{const snap=scene.characterSnapshot(),details=scene.furnitureInteractionPoints(id);return !stage.classList.contains('beHarvFirstPerson')||!!(snap?.at&&details?.spots.some(s=>Math.hypot(s.entry.x-snap.at.x,s.entry.z-snap.at.z)<2.2&&Math.abs(s.entry.feet-snap.at.feet)<.7))};
  const proximityTimer=setInterval(()=>{if(activeFurniture&&!nearFurniture(activeFurniture))closeActions()},250);signal.addEventListener('abort',()=>clearInterval(proximityTimer),{once:true});
- const house=()=>state().buildings.find(item=>item.id===houseId);
+ const house=()=>furnishingTarget(state(),houseId);
  const currentSlot=()=>furnitureLayout(house())?.levels[floor];
  const getFurniture=()=>furnitureOf(state());
  const buttons=()=>[...root.querySelectorAll('button')];
@@ -78,6 +81,8 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   close();enterOverview();
   floor=index;houseId=target?.id??null;mode=target?'decorate':'craft';tab=target?'warehouse':'craft';selection='';query='';category='';
   undo=[];redo=[];repeatPlacement=false;selected.clear();multi=false;drawer.open=true;root.hidden=false;stage.dataset.buildMode='furniture';
+  if(target&&!house()){close();return}
+  if(target&&villaRooms(house(),floor).length)tab='presets';
   if(target){stage.dataset.inHouse='true';scene.enterInterior(house(),floor,'cut')}
   updateStatus();render();
  }
@@ -192,7 +197,8 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const row=make('div',null,{class:'beFurnishRow'});
   row.append(make('strong',mode==='decorate'?'室内装修':'家具制作'),button('关闭','close'));
   if(mode==='decorate'){
-   row.append(select('楼层',house().plan.levels.map((level,i)=>[i,(i+1)+' 楼'+(level.attic?' · 阁楼':'')]),floor),button('第一人称参观','walk'));
+   const basement=house().plan.levels[0]?.id==='modern-canopy-villa-floor-b1';
+   row.append(select('楼层',house().plan.levels.map((level,i)=>[i,basement&&!i?'地下 1 楼':(i+(basement?0:1))+' 楼'+(level.attic?' · 阁楼':'')]),floor),button('第一人称参观','walk'));
   }
   toolbar.replaceChildren(row);
   tools.replaceChildren();tools.hidden=!draft;
@@ -255,6 +261,24 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const storage=getFurniture(),inventory=state().inventory;
   list.replaceChildren();
   if(tab==='presets'){
+   const current=house();
+   for(const [index,[name,items]] of villaRooms(current,floor).entries()){
+    const {cost,missing}=roomBill(storage,items);
+    const needs=Object.entries(cost);
+    const enough=needs.every(([key,n])=>(inventory[key]??0)>=n);
+    const card=make('article',null,{class:'beFurnishPreset'});
+    const counts=new Map();
+    for(const [id] of items)counts.set(id,(counts.get(id)??0)+1);
+    card.append(make('strong',name),make('small',[...counts].map(([id,n])=>furnitureCatalog[id].name+(n>1?' × '+n:'')).join(' · ')));
+    if(needs.length){
+     const total=Object.values(missing).reduce((a,b)=>a+b,0);
+     card.append(make('small','补做 '+total+' 件 · '+needs.map(([k,n])=>resourceItems[k].name+' '+n+'（有 '+(inventory[k]??0)+'）').join(' · ')));
+    }
+    const apply=button(!enough?'材料不足':needs.length?'制作并布置':'从仓库布置','suite:'+index);
+    apply.disabled=!enough||!!draft;
+    card.append(button('定位房间','locate:'+index),apply);list.append(card);
+   }
+   if(current.fixedLayout)return;
    for(const scheme of furniturePresets){
     const owned=scheme.items.every(([model],i)=>inWarehouse(storage,model).length>=scheme.items.slice(0,i+1).filter(entry=>entry[0]===model).length);
     const card=make('article',null,{class:'beFurnishPreset'});
@@ -317,7 +341,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const next={...furniture,items:furniture.items.map(row=>byId.get(row.id)??row)};
   const check=next.items.filter(row=>byId.has(row.id)&&row.placement);
   for(const row of check){
-   const target=state().buildings.find(item=>item.id===row.placement.buildingId);
+   const target=furnishingTarget(state(),row.placement.buildingId);
    const warning=placementWithChildrenError(row,target,next.items);
    if(warning)throw Error(warning);
   }
@@ -373,6 +397,10 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const [action,id]=trigger.dataset.furnishAction.split(':');
   if(action==='close'){close();return}
   if(action==='multi'){multi=!multi;selected.clear();if(multi){tab='placed';drawer.open=true}render();return}
+  if(action==='locate'){
+   const [name,items]=villaRooms(house(),floor)[Number(id)];
+   scene.focusFurnishing(house(),floor,items);drawer.open=false;updateStatus(name);return;
+  }
   if(action==='walk'){
    const start=scene.indoorWalkPoint(house(),floor);
    if(!start){updateStatus('这一层没有可进入的空地');return}
@@ -428,6 +456,18 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
     clearDraft();updateStatus('已收回仓库，附属物也已收回');
    }else if(action==='undo'||action==='redo'){
     await history(action);updateStatus(action==='undo'?'已撤销':'已重做');
+   }else if(action==='suite'&&!draft){
+    const current=house(),index=Number(id),source=state();
+    const [name,items]=villaRooms(current,floor)[index];
+    const {cost}=roomBill(source.furniture,items);
+    const {stocked,next}=arrangeVillaRoom(source,current,floor,index);
+    const bill=Object.entries(cost).map(([k,n])=>resourceItems[k].name+' × '+n).join('、');
+    if(bill&&!window.confirm('布置「'+name+'」需要消耗'+bill+'。撤销时家具会回到仓库，材料不会退回。继续吗？'))return;
+    const edits=patch(stocked.furniture,next.furniture);
+    await commit(next,[]);
+    undo.push(edits);if(undo.length>30)undo.shift();redo=[];
+    scene.focusFurnishing(current,floor,items);
+    multi=false;selected.clear();drawer.open=false;updateStatus(name+' · 已布置 '+items.length+' 件，可逐件调整或撤销');
    }else if(action==='preset'){
     const next=planRoomFurnishing(getFurniture(),house(),currentSlot().level.id,furniturePresets.find(item=>item.id===id));
     await persist(next);

@@ -416,3 +416,84 @@ test('integrated villa pick planes remain raycastable when omitted from renderin
   if(previous===undefined)delete globalThis.document;else globalThis.document=previous;
  }
 });
+
+import {estateFurnitureHouse,furnitureSites,furnishingTarget} from './estate-furniture.mjs';
+import {villaRooms,arrangeVillaRoom,roomBill} from './villa-rooms.mjs';
+import {furnitureLayout,placementError,furnitureCollider,furnitureSpots,reconcileFurniture,readFurniture,wallFaces,wallPlacement,ceilingHeight} from './furniture-state.mjs?v=34';
+import {furnitureCatalog} from './furniture-catalog.mjs?v=8';
+import {blocksHouse} from './build-space.mjs?v=40';
+const decorEstate={architecture:estateType,revision:estateRevision,id:'live-court',x:0,y:0,z:0,angle:0,doors:{}};
+function decorState(){
+ return {version:1,buildings:[],estates:[decorEstate],inventory:{log:999,plank:999,fiber:999,stone:999,flower:999},furniture:{version:1,items:[]}};
+}
+test('both furnished plans fit, leave interaction points clear and preserve watercourt routes',()=>{
+ for(const h of [estateFurnitureHouse(decorEstate),{id:'modern',x:0,y:0,z:0,angle:0,plan:listPreviewPresets()[0].plan}]){
+  let s=decorState();
+  for(let floor=0;floor<h.plan.levels.length;floor++){
+   const rooms=villaRooms(h,floor);assert.ok(rooms.length);
+   for(const [index] of rooms.entries())s=arrangeVillaRoom(s,h,floor,index).next;
+  }
+  const hit=furnitureCollider(s.furniture,[h]),world=createEstateWorld();
+  assert.equal(s.furniture.items.length,h.fixedLayout?77:63);
+  for(const r of s.furniture.items){
+   assert.equal(placementError(r,h,s.furniture.items),'',r.modelId);
+   for(const spot of furnitureSpots(s.furniture,[h],r.id)?.spots??[]){
+    const {x,z,feet}=spot.entry;
+    assert.ok(!hit(x,z,feet,feet+1.2,.18,r.id),r.modelId);
+    const blocked=h.fixedLayout?world.blocksStructure(x,z,feet,feet+1.2,{radius:.18}):blocksHouse(furnitureLayout(h),h,x,z,feet,feet+1.2,()=>0,.18);
+    assert.ok(!blocked,r.modelId);
+   }
+  }
+  if(h.fixedLayout){
+   const items=s.furniture.items.map(r=>{
+    const {x,z,levelId}=r.placement;
+    const room=court.rooms[+levelId].find(([name,...rect])=>contains(rect,x,z))?.[0]??'水中央茶室';
+    return {...r,room,floor:+levelId,placement:{...r.placement,buildingId:'tingyu-preview'}};
+   });
+   assert.deepEqual(auditFurnishedEstate(items).issues,[]);
+  }
+ }
+});
+test('warehouse stock, material shortages and occupied placements are transactional',()=>{
+ const state=decorState(),house=furnishingTarget(state,decorEstate.id);
+ const chair={id:'favorite',modelId:'armchair',placement:null,materials:{fabric:{color:'#202020'}},interaction:{on:false}};
+ state.furniture.items.push(chair);
+ const items=villaRooms(house,0)[0][1];
+ const {cost,missing}=roomBill(state.furniture,items);
+ assert.equal(missing.armchair,1);
+ assert.throws(()=>arrangeVillaRoom({...state,inventory:{}},house,0,0),/材料不足/);
+ const {stocked,next}=arrangeVillaRoom(state,house,0,0);
+ assert.ok(stocked.furniture.items.every(r=>!r.placement));
+ assert.ok(next.furniture.items[0].placement);assert.equal(next.furniture.items[0].materials,chair.materials);
+ assert.equal(chair.placement,null);
+ for(const [key,n] of Object.entries(cost))assert.equal(next.inventory[key],state.inventory[key]-n);
+ const saved=JSON.stringify(next);
+ assert.throws(()=>arrangeVillaRoom(next,house,0,0),/已有一件家具/);
+ assert.equal(JSON.stringify(next),saved);
+});
+test('saved estate furniture rotates with its house and survives ordinary building edits',()=>{
+ const state=decorState();state.estates=[{...decorEstate,x:16,z:-30,y:4,angle:Math.PI/2}];
+ const h=furnishingTarget(state,decorEstate.id);
+ const {next}=arrangeVillaRoom(state,h,1,0);
+ const loaded=readIsland({island:JSON.parse(JSON.stringify(next))});
+ const sites=furnitureSites(loaded.buildings,loaded.estates);
+ const bed=loaded.furniture.items[0],p=bed.placement,[x,z]=worldPoint(h,p.x,p.z);
+ assert.equal(loaded.buildings.length,0);assert.equal(sites.length,1);
+ assert.ok(furnitureCollider(loaded.furniture,sites)(x,z,h.y+p.y,h.y+p.y+1.2));
+ const details=furnitureSpots(loaded.furniture,sites,bed.id);
+ assert.equal(details.spots[0].entry.feet,h.y+court.floorY[1]);
+ assert.equal(reconcileFurniture({...loaded,buildings:[]},loaded).furniture,loaded.furniture);
+ assert.ok(planEstateRemoval(loaded,h.id).furniture.items.every(r=>!r.placement));
+});
+test('watercourt walls, windows, atrium, pool and curved stair have independent placement rules',()=>{
+ const h=estateFurnitureHouse(decorEstate),layout=furnitureLayout(h),slot=layout.levels[0];
+ const check=(modelId,p)=>placementError({id:'new',modelId,placement:{buildingId:h.id,levelId:'0',angle:0,y:slot.y,...p}},h,[]);
+ assert.match(check('armchair',{x:5,z:24}),/楼板/);
+ assert.match(check('armchair',{x:court.stair.cx,z:court.stair.cz}),/楼梯/);
+ assert.match(check('armchair',{x:0,z:12}),/楼板|门口/);
+ assert.equal(ceilingHeight(layout,slot,furnitureCatalog['ceiling-lamp'],{x:0,z:10,angle:0}),null);
+ for(const model of ['frame','curtains']){
+  const spec=furnitureCatalog[model];
+  assert.ok(wallFaces(slot,{windows:spec.placement==='window'}).some(f=>!check(model,wallPlacement(f,spec,slot,0,1.2))));
+ }
+});

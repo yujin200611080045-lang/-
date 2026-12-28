@@ -1,4 +1,5 @@
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
+import {villaPool} from './villa-fixed-infrastructure.mjs?v=4';
 import {lampSettings} from './light-budget.mjs?v=1';
 import {cellKey,cellPoint,cellSize,describePlan,edgeCells,edgeKey,floorSlab,makeId,openingDimensions} from './build-plan.mjs?v=8';
 import {doorSpan,doorHinge,doorTarget,edgeCenter,halfCell,intersectVolumes,roofRectangles,wallDepth} from './build-space.mjs?v=12';
@@ -11,7 +12,7 @@ export const furnitureOf=state=>state.furniture??empty();
 const catalog=id=>furnitureCatalog[id];
 const scope=(a,b)=>a?.buildingId===b?.buildingId&&a?.levelId===b?.levelId;
 const inside=(slot,x,z)=>Object.hasOwn(slot.level.cells,cellAt(slot.metric,x,z));
-const surface=(slot,x,z)=>inside(slot,x,z)&&!slot.holes.has(cellAt(slot.metric,x,z));
+const surface=(slot,x,z)=>slot.supports?slot.supports(x,z):inside(slot,x,z)&&!slot.holes.has(cellAt(slot.metric,x,z));
 const round=value=>Math.round(value*10000)/10000;
 export const itemsFor=(furniture,id,levelId)=>furniture.items.filter(row=>row.placement?.buildingId===id&&(!levelId||row.placement.levelId===levelId));
 export const inWarehouse=(furniture,id)=>furniture.items.filter(row=>row.modelId===id&&!row.placement);
@@ -102,14 +103,19 @@ function collisionFeatures(slot,lower){
 const layoutCache=new WeakMap();
 export function furnitureLayout(building){
  if(!building)return null;
+ if(building.fixedLayout)return building.fixedLayout;
  if(!layoutCache.has(building.plan)){
   const layout=describePlan(building.plan);
   layout.levels.forEach((slot,i)=>{slot.furniture={...collisionFeatures(slot,layout.levels[i-1]),roofRects:roofRectangles(slot.roof)}});
+  const pool=villaPool(layout);
+  if(pool)layout.levels[0].furniture.columns.push({...box((pool.x0+pool.x1)/2,(pool.z0+pool.z1)/2,
+   (pool.x1-pool.x0)/2,(pool.z1-pool.z0)/2,pool.y,pool.y+pool.depth),pool:true});
   layoutCache.set(building.plan,layout);
  }
  return layoutCache.get(building.plan);
 }
 export function wallFaces(slot,{windows=false}={}){
+ if(slot.faces)return slot.faces.filter(f=>f.window===windows);
  const choices=[];
  for(const [edge,wall] of slot.walls){
   if(windows?wall.type!=='window':wall.type==='door')continue;
@@ -128,7 +134,7 @@ export function wallPlacement(face,spec,slot,along,height){
  const h=face.edge.startsWith('h:');
  const margin=Math.max(0,(face.length??cellSize)/2-.035-spec.width/2);
  const offset=Math.max(-margin,Math.min(margin,along));
- const depth=spec.depth/2+wallDepth/2+.006;
+ const depth=spec.depth/2+(slot.faces ? .08 : wallDepth/2)+.006;
  const y=spec.placement==='window'?slot.y+.88:Math.max(slot.y+.24,Math.min(slot.y+slot.level.height-spec.height-.035,height));
  return {x:round(face.x+(h?offset:0)+face.dx*depth),z:round(face.z+(h?0:offset)+face.dz*depth),
   y:round(y),angle:normalizeAngle(face.angle),edge:face.edge,side:face.side};
@@ -148,6 +154,7 @@ import {roofProfile} from './build-roof-profile.mjs?v=1';
 export function ceilingHeight(layout,slot,spec,placement){
  const upstairs=layout.levels[layout.levels.indexOf(slot)+1];
  const heights=pointCloud(spec,placement).map(([x,z])=>{
+  if(slot.ceiling)return slot.ceiling(x,z);
   const key=cellAt(slot.metric,x,z);
   if(upstairs&&Object.hasOwn(upstairs.level.cells,key)&&!upstairs.holes.has(key))return upstairs.y-.12;
   const rect=slot.furniture.roofRects.find(r=>x>=axisAt(slot.metric,'x',r.x)&&x<axisAt(slot.metric,'x',r.x+r.w)&&z>=axisAt(slot.metric,'z',r.z)&&z<axisAt(slot.metric,'z',r.z+r.d));
@@ -195,8 +202,9 @@ export function placementError(row,building,rows){
  if(local.y<slot.y-.02||kind!=='ceiling'&&bound.top>slot.y+slot.level.height+.014)return '家具超出了这一层的高度';
  const wallHit=slot.furniture.walls.find(obstacle=>obstacle.edge!==candidate.edge&&touching(bound,obstacle));
  if(wallHit)return '家具与墙体相交 · '+wallHit.edge;
- if(slot.furniture.columns.some(obstacle=>touching(bound,obstacle)))return '家具与立柱相交';
- if(kind!=='rug'&&slot.furniture.access.some(obstacle=>touching(bound,obstacle)))return '请留出门口与楼梯的通道';
+ const obstacle=slot.furniture.columns.find(o=>touching(bound,o));
+ if(obstacle)return obstacle.pool?'请避开下沉庭院水池':'家具与立柱或栏杆相交';
+ if((kind!=='rug'||slot.supports)&&slot.furniture.access.some(obstacle=>touching(bound,obstacle)))return '请留出门口与楼梯的通道';
  for(const other of rows){
   if(other.id===row.id||other.id===candidate.parentId||other.placement?.parentId===row.id||!scope(other.placement,candidate))continue;
   const second=catalog(other.modelId),actual=resolvedPlacement(other,rows);
@@ -217,10 +225,12 @@ export function returnFurniture(furniture,id){
 }
 export function reconcileFurniture(next,previous){
  let furniture=furnitureOf(next);
- if(next.buildings===previous.buildings)return next;
+ if(next.buildings===previous.buildings&&next.estates===previous.estates)return next;
+ const estateIds=new Set((next.estates??[]).map(e=>e.id));
  const previousHouses=new Map(previous.buildings.map(row=>[row.id,row]));
  const byId=new Map(next.buildings.map(row=>[row.id,row]));
  for(const row of furniture.items.filter(item=>item.placement&&!item.placement.parentId)){
+  if(estateIds.has(row.placement.buildingId))continue;
   const house=byId.get(row.placement.buildingId);
   if(!house)furniture=returnFurniture(furniture,row.id);
   else if(previousHouses.get(house.id)?.plan!==house.plan&&catalog(row.modelId)){
@@ -301,6 +311,7 @@ function fitRoom(furniture,house,slot,scheme,coordinates,available){
 export function planRoomFurnishing(furniture,house,levelId,scheme){
  const slot=furnitureLayout(house)?.levels.find(item=>item.level.id===levelId);
  if(!slot||!scheme)throw Error('请选择有效的楼层与预设');
+ if(slot.supports)throw Error('请选择水院专属布置');
  const rooms=roomCells(slot);
  if(!rooms.length)throw Error('该楼层没有可用的室内地板');
  const used=new Set();

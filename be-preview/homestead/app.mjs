@@ -19,7 +19,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets,restoreHouseUpgrade} from './preset-upgrade.mjs?v=15';
-import {mountIsland} from './scene.mjs?v=177';
+import {mountIsland} from './scene.mjs?v=178';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
 import {attachOutdoor} from './outdoor-ui.mjs?v=16';
@@ -29,10 +29,10 @@ import {prepareIslandHome,swapIsland,enterExpandedIsland,originalMap,legacyMap,e
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=3';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
-import {createFurnitureApp} from './furniture-app.mjs?v=18';
-import {reconcileFurniture} from './furniture-state.mjs?v=33';
+import {createFurnitureApp} from './furniture-app.mjs?v=19';
+import {reconcileFurniture} from './furniture-state.mjs?v=34';
 import {announce,createBuildingApp} from './build-app.mjs?v=114';
-import {attachBuildingInteractions} from './build-interactions.mjs?v=16';
+import {attachBuildingInteractions} from './build-interactions.mjs?v=17';
 
 // Only retain the user-selected File reference in the current phone tab.
 // The island releases parsed geometry on exit; the separate device vault is optional.

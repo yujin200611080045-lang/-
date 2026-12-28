@@ -18,8 +18,8 @@ export function attachBuildingInteractions(stage,{scene,state,commit,building,si
   if(!signal.aborted){scene.exitInterior();scene.restoreEstateView?.();}
  }
  function showEstate(estate){
-  subject=estate;mode='estate';panel.hidden=false;
-  panel.innerHTML='<strong>听雨 · 水院</strong><div><button type="button" data-estate-first>一楼剖视</button><button type="button" data-estate-second>二楼剖视</button><button type="button" data-estate-entry>前往院门</button></div><button type="button" aria-label="关闭" data-house-close>×</button>';
+  subject=estate;floor=0;mode='estate';panel.hidden=false;
+  panel.innerHTML='<strong>听雨 · 水院</strong><div><button type="button" data-estate-first>一楼剖视</button><button type="button" data-estate-second>二楼剖视</button><button type="button" data-house-decorate>装修</button><button type="button" data-estate-entry>前往院门</button></div><button type="button" aria-label="关闭" data-house-close>×</button>';
  }
  async function toggleEstate(hit){
   if(busy||!hit.key)return;
@@ -40,7 +40,8 @@ export function attachBuildingInteractions(stage,{scene,state,commit,building,si
    '<label>墙体 <select data-house-cut><option value="cut">隐藏遮挡墙</option><option value="half">半高墙</option><option value="full">完整墙</option></select></label></div>'+
    '<button type="button" data-house-decorate>装修</button><button type="button" data-house-close>退出室内</button>';
   const levels=panel.querySelector('[data-house-floor]');
-  subject.plan.levels.forEach((level,i)=>levels.add(new Option((i+1)+' 楼'+(level.attic?' · 阁楼':''),i)));
+  const basement=subject.plan.levels[0]?.id==='modern-canopy-villa-floor-b1';
+  subject.plan.levels.forEach((level,i)=>levels.add(new Option(basement&&!i?'地下 1 楼':(i+(basement?0:1))+' 楼'+(level.attic?' · 阁楼':''),i)));
   scene.enterInterior(subject,floor,cut);
  }
  async function toggle(hit){
@@ -67,11 +68,11 @@ export function attachBuildingInteractions(stage,{scene,state,commit,building,si
   const target=event.target.closest('button'),house=subject;
   if(!target||!house)return;
   if(target.hasAttribute('data-house-close'))close();
-  else if(target.hasAttribute('data-estate-first'))scene.observeEstate(house.id,0);
-  else if(target.hasAttribute('data-estate-second'))scene.observeEstate(house.id,1);
+  else if(target.hasAttribute('data-estate-first'))scene.observeEstate(house.id,floor=0);
+  else if(target.hasAttribute('data-estate-second'))scene.observeEstate(house.id,floor=1);
   else if(target.hasAttribute('data-estate-entry')){const entry=scene.entry(house.id);if(entry){close();approach(entry);}}
   else if(target.hasAttribute('data-house-inside'))interior();
-  else if(target.hasAttribute('data-house-decorate')){const selected=mode==='inside'?floor:0;close();decorate(house,selected)}
+  else if(target.hasAttribute('data-house-decorate')){const selected=mode==='inside'||mode==='estate'?floor:0;close();decorate(house,selected)}
   else if(target.hasAttribute('data-house-entry')){
    const entry=scene.entry(house.id);
    if(entry){close();approach(entry)}
