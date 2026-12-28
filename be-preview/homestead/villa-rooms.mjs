@@ -1,7 +1,8 @@
+import {moonParts} from './moon-style.mjs?v=1';
 // All positions are metres in house-local coordinates, turns are quarter turns.
 // Presets never replace an occupied slot or move a placed warehouse instance.
 import {furnitureCatalog as catalog} from './furniture-catalog.mjs?v=8';
-import {craftFurniture,furnitureLayout,placementError} from './furniture-state.mjs?v=34';
+import {craftFurniture,furnitureLayout,placementError} from './furniture-state.mjs?v=35';
 
 const bedroom=(x,z)=>[['double-bed',x,z],['nightstand',x-1.32,z],['nightstand',x+1.32,z]];
 const lounge=(x,z)=>[['sofa',x,z],['rug',x,z+1.48],['coffee-table',x,z+1.48],['floor-lamp',x-1.28,z]];
@@ -75,7 +76,7 @@ export function arrangeVillaRoom(state,house,floor,index){
  for(const [modelId,x,z,turn=0] of items){
   const i=rows.findIndex(r=>!r.placement&&r.modelId===modelId);
   const placement={x,y:slot.y,z,angle:turn*Math.PI/2,levelId:slot.level.id,buildingId:house.id};
-  const row={...rows[i],placement};
+  const row={...rows[i],placement,...(house.fixedLayout&&moonParts[modelId]?{moon:rows[i].moon??{enabled:true}}:{})};
   const issue=placementError(row,house,rows);
   if(issue)throw Error(name+' · '+catalog[modelId].name+' · '+issue+'，未更改家具或材料');
   rows[i]=row;

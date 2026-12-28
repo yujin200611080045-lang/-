@@ -1,15 +1,16 @@
+import {moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=1';
 import {furnitureLinks} from '../phone-shared-furniture.mjs?v=1';
 import {furnishingTarget} from './estate-furniture.mjs?v=1';
-import {villaRooms,roomBill,arrangeVillaRoom} from './villa-rooms.mjs?v=1';
+import {villaRooms,roomBill,arrangeVillaRoom} from './villa-rooms.mjs?v=2';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {lampSettings} from './light-budget.mjs?v=1';
 import {cellPoint,cellSize} from './build-plan.mjs?v=8';
 import {localPoint} from './build-transform.mjs?v=1';
 import {items as resourceItems} from './harvest.mjs?v=12';
 import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=8';
-import {canUseFurniture} from './furniture-view.mjs?v=13';
+import {canUseFurniture} from './furniture-view.mjs?v=23';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
- resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=34';
+ resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=35';
 
 const rad=Math.PI/180;
 const round=value=>Math.round(value*10000)/10000;
@@ -106,6 +107,15 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   for(const row of rows){
    const model=furnitureCatalog[row.modelId],p=row.placement;
    if(!model?.surface||row.id===draft.id)continue;
+   if(roundTable(row)){
+    for(const top of moonTops){
+     const hit=plane(ray,p.y+model.height+top[3]+.004);
+     if(!hit)continue;
+     const [x,z]=localPoint(p,hit.x,hit.z);
+     if(topAt(x,z)===top)candidates.push({x,z,p,id:row.id,t:hit.t});
+    }
+    continue;
+   }
    const hit=plane(ray,p.y+(model.surfaceHeight??model.height)+.004);
    if(!hit)continue;
    const [x,z]=localPoint(p,hit.x,hit.z);
@@ -230,7 +240,18 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   if(['floor','ceiling','surface'].includes(spec.placement)){tools.append(select('移动步长',[[.01,'1 cm'],[.05,'5 cm'],[.1,'10 cm']],positionStep));for(const [id,label] of [['x-','←'],['x+','→'],['z-','↑'],['z+','↓']])tools.append(button(label,'nudge:'+id));}
   if(canUseFurniture(spec))tools.append(button(draft.interaction.on?'关闭':'开启','switch'));
   if(getFurniture().items.find(item=>item.id===draft.id)?.placement)tools.append(button('收回仓库','return'));
-  if(spec.channels.length){
+  const parts=moonParts[spec.id];
+  if(parts)tools.append(select('家具款式',[['base','原款'],['moon','月白']],draft.moon?.enabled?'moon':'base'));
+  if(parts&&draft.moon?.enabled){
+   const group=make('details',null,{class:'beFurnishMaterials'});group.open=true;
+   group.append(make('summary','月白配色'));
+   for(const key of parts){
+    const [label,color]=palette[key],name=make('label',label);
+    const input=make('input',null,{type:'color','data-moon-color':key,'aria-label':label+'颜色'});
+    input.value=draft.moon[key]??color;name.append(input);group.append(name);
+   }
+   group.append(button('还原月白配色','reset-moon'));tools.append(group);
+  }else if(spec.channels.length){
    const group=make('details',null,{class:'beFurnishMaterials'});
    group.append(make('summary','材质'));
    for(const channel of spec.channels){
@@ -305,8 +326,8 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    action.append(make('span',placed&&multi?(selected.has(id)?'已选中':'点击选中'):caption));element.append(action);
    if(tab==='warehouse'&&mode==='decorate'){
     const variants=inWarehouse(storage,spec.id);
-    if(variants.length>1&&variants.some(row=>Object.keys(row.materials).length)){
-     const list=select('实例',variants.map((row,index)=>[row.id,'第 '+(index+1)+' 件'+(Object.keys(row.materials).length?' · 已改色':'')]),selection);
+    if(variants.length>1&&variants.some(row=>(row.moon||Object.keys(row.materials).length))){
+     const list=select('实例',variants.map((row,index)=>[row.id,'第 '+(index+1)+' 件'+((row.moon||Object.keys(row.materials).length)?' · 已改色':'')]),selection);
      list.querySelector('select').dataset.variantModel=spec.id;element.append(list);
     }
    }
@@ -359,6 +380,10 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const field=event.target;
   if(field.dataset.furnishField==='search'){query=field.value.trim();renderCards();return}
   if(!draft)return;
+  if(field.dataset.moonColor){
+   draft={...draft,moon:{...draft.moon,[field.dataset.moonColor]:field.value}};
+   if(draft.placement)draftCandidate(draft.placement);return;
+  }
   if(field.dataset.furnishColor)settingsMaterial(field.dataset.furnishColor,{color:field.value});
   if(['angle','angleExact'].includes(field.dataset.furnishField)&&field.value!==''&&Number.isFinite(Number(field.value))){
    const angle=((Number(field.value)%360+360)%360)*rad;
@@ -380,6 +405,10 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   if(field==='连续摆放同款'){repeatPlacement=element.checked;return}
   if(field==='移动步长'){positionStep=Number(element.value);return}
   if(field==='角度步长'){angleStep=Number(element.value);return}
+  if(field==='家具款式'&&draft){
+   draft={...draft,moon:{...draft.moon,enabled:element.value==='moon'}};
+   renderControls();if(draft.placement)draftCandidate(draft.placement);return;
+  }
   if(field==='分类'){category=element.value;renderCards();return}
   if(field==='楼层'){
    clearDraft();selected.clear();floor=Number(element.value);scene.enterInterior(house(),floor,'cut');updateStatus();render();return;
@@ -425,6 +454,9 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    if(action==='nudge'){const axis=id[0];next[axis]=round(next[axis]+(id[1]==='+'?1:-1)*positionStep)}else next.angle=((action==='cardinal'?Number(id)*rad:next.angle+Number(id)*angleStep*rad)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
    if(spec.placement==='ceiling'){const h=ceilingHeight(furnitureLayout(house()),currentSlot(),spec,next);if(h!==null)next.y=round(h-spec.height)}
    lastScreen=null;draftCandidate(next);renderControls();return;
+  }
+  if(action==='reset-moon'&&draft){
+   draft={...draft,moon:{enabled:true}};renderControls();if(draft.placement)draftCandidate(draft.placement);return;
   }
   if(action==='reset-materials'&&draft){
    draft={...draft,materials:{}};renderControls();if(draft.placement)draftCandidate(draft.placement);return;

@@ -435,6 +435,7 @@ test('both furnished plans fit, leave interaction points clear and preserve wate
   }
   const hit=furnitureCollider(s.furniture,[h]),world=createEstateWorld();
   assert.equal(s.furniture.items.length,h.fixedLayout?77:63);
+  assert.ok(s.furniture.items.every(r=>!!r.moon?.enabled===!!(h.fixedLayout&&moonParts[r.modelId])));
   for(const r of s.furniture.items){
    assert.equal(placementError(r,h,s.furniture.items),'',r.modelId);
    for(const spot of furnitureSpots(s.furniture,[h],r.id)?.spots??[]){
@@ -496,4 +497,28 @@ test('watercourt walls, windows, atrium, pool and curved stair have independent 
   const spec=furnitureCatalog[model];
   assert.ok(wallFaces(slot,{windows:spec.placement==='window'}).some(f=>!check(model,wallPlacement(f,spec,slot,0,1.2))));
  }
+});
+
+import {createMoon} from './moon-model.mjs';
+import {moonParts} from './moon-style.mjs';
+test('Moon furniture uses finite geometry and independent finish channels',()=>{
+ for(const [id,parts] of Object.entries(moonParts)){
+  const model=createMoon(furnitureCatalog[id]),seen=new Set();
+  model.traverse(o=>{
+   if(!o.isMesh)return;
+   seen.add(o.material.name);
+   for(const a of Object.values(o.geometry.attributes))assert.ok(a.array.every(Number.isFinite),id);
+   o.geometry.dispose();o.material.dispose();
+  });
+  assert.deepEqual(seen,new Set(parts),id);
+ }
+});
+test('Moon palette survives save and ignores unknown or malformed finishes',()=>{
+ const s=decorState(),h=estateFurnitureHouse(decorEstate);
+ const {next}=arrangeVillaRoom(s,h,0,0);
+ const row=next.furniture.items.find(r=>r.moon?.enabled);
+ assert.ok(row);
+ Object.assign(row.moon,{wood:'#ade0ef',fabric:'oops',other:'#123456'});
+ const saved=readIsland({island:JSON.parse(JSON.stringify(next))}).furniture.items.find(r=>r.id===row.id);
+ assert.deepEqual(saved.moon,{enabled:true,wood:'#ade0ef'});
 });

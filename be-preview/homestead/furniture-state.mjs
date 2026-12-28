@@ -1,3 +1,4 @@
+import {readMoon,roundTable,topAt} from './moon-style.mjs?v=1';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {villaPool} from './villa-fixed-infrastructure.mjs?v=4';
 import {lampSettings} from './light-budget.mjs?v=1';
@@ -34,7 +35,7 @@ export function readFurniture(raw){
    return [[name,{...(/^#[0-9a-f]{6}$/i.test(value.color)?{color:value.color}:{}),
     ...(channel.textures.includes(value.texture)?{texture:value.texture}:{})}]];
   }));
-  return [{id:row.id,modelId:row.modelId,placement,materials,interaction:{on:row.interaction?.on===true,...(spec?.switch==='lamp'?lampSettings(row.interaction):{}),...(spec?.profile?.actions.includes('向后摊倒')?{blanket:row.interaction?.blanket==='open'?'open':'closed'}:{})}}];
+  return [{...readMoon(row),id:row.id,modelId:row.modelId,placement,materials,interaction:{on:row.interaction?.on===true,...(spec?.switch==='lamp'?lampSettings(row.interaction):{}),...(spec?.profile?.actions.includes('向后摊倒')?{blanket:row.interaction?.blanket==='open'?'open':'closed'}:{})}}];
  });
  return {version:1,items};
 }
@@ -55,7 +56,7 @@ export function resolvedPlacement(row,rows){
  const h=host?.placement,spec=catalog(host?.modelId);
  if(!h||h.parentId||!scope(h,p)||!spec?.surface)return null;
  const [x,z]=worldPoint(h,p.x,p.z);
- return {...p,x,z,angle:normalizeAngle(p.angle+h.angle),y:h.y+(spec.surfaceHeight??spec.height)+.004};
+ return {...p,x,z,angle:normalizeAngle(p.angle+h.angle),y:h.y+(roundTable(host)?spec.height+(topAt(p.x,p.z)?.[3]??0):(spec.surfaceHeight??spec.height))+.004};
 }
 function volume(spec,p){
  return {...p,hw:spec.width/2,hd:spec.depth/2,bottom:p.y,top:p.y+spec.height};
@@ -182,6 +183,10 @@ export function placementError(row,building,rows){
   const area=shape&&host.placement;
   if(!area||!points.every(([x,z])=>{
    const [u,v]=localPoint(area,x,z);
+   if(roundTable(host)){
+    const top=topAt(candidate.x,candidate.z);
+    return top&&Math.hypot(u-top[0],v-top[1])<=top[2]-.008;
+   }
    return Math.abs(u)<=shape.width/2-.018&&Math.abs(v)<=shape.depth/2-.018;
   }))return '装饰超出支撑表面';
  }else if(kind==='wall'||kind==='window'){

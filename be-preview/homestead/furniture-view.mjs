@@ -1,3 +1,7 @@
+import {moonParts} from './moon-style.mjs?v=1';
+import {createMoon} from './moon-model.mjs?v=1';
+const isMoon=row=>!!(row.moon?.enabled&&moonParts[row.modelId]);
+const cacheKey=row=>isMoon(row)?'moon/'+row.modelId:row.modelId;
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {disposeModelTemplate} from './model-template-disposal.mjs?v=1';
@@ -6,7 +10,7 @@ import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {furnitureCatalog,materialChannel,modelUrl} from './furniture-catalog.mjs?v=8';
 import {localPoint,poseAngle,rotateXZ,worldPoint} from './build-transform.mjs?v=1';
-import {resolvedPlacement} from './furniture-state.mjs?v=33';
+import {resolvedPlacement} from './furniture-state.mjs?v=35';
 
 const loader=new GLTFLoader(),now=()=>performance.now();
 function pattern(kind){
@@ -63,16 +67,21 @@ export function createFurnitureView(scene,changed){
  const materialVariant=new THREE.Color();
  // Local transforms of fixed furniture nodes never change between placement edits.
  function freezeLocal(node){node.updateMatrix();node.matrixAutoUpdate=false;return node}
- function cached(id){
-  if(packages.has(id))return packages.get(id);
+ function cached(row){
+  const id=row.modelId,key=cacheKey(row);
+  if(packages.has(key))return packages.get(key);
   const record={asset:null,error:null,last:now()};
+  if(isMoon(row)){
+   record.asset=createMoon(furnitureCatalog[id]);record.promise=Promise.resolve(record.asset);
+   packages.set(key,record);return record;
+  }
   pendingLoads++;markHome('furniture-model-request',{pending:pendingLoads,cached:packages.size});record.promise=modelDecodeQueue.run(()=>loader.loadAsync(modelUrl(id)),{cancelled:()=>disposed}).then(gltf=>{
    if(disposed){disposeModelTemplate(gltf.scene);return null}
    markHome('furniture-model-loaded',{pending:pendingLoads-1,cached:packages.size});
    record.asset=gltf.scene;
    return record.asset;
-  }).catch(error=>{record.error=error;if(!disposed){markHome('furniture-model-error',{pending:pendingLoads-1});if(packages.get(id)===record)packages.delete(id)}return null}).finally(()=>{pendingLoads--});
-  packages.set(id,record);return record;
+  }).catch(error=>{record.error=error;if(!disposed){markHome('furniture-model-error',{pending:pendingLoads-1});if(packages.get(key)===record)packages.delete(key)}return null}).finally(()=>{pendingLoads--});
+  packages.set(key,record);return record;
  }
  function texture(name){
   if(!patterns.has(name))patterns.set(name,pattern(name));
@@ -93,19 +102,20 @@ export function createFurnitureView(scene,changed){
   const anchor=new THREE.Group();
   group.add(anchor);
   const model={root:anchor,row,house,local,spec,materials:[],doors:[],flames:[],curtains:[],covers:[],blanket:row.interaction.blanket==='open'?1:0,drape:0,amount:row.interaction.on?1:0,ready:false};
-  const source=cached(row.modelId);source.last=now();
+  const moon=isMoon(row),source=cached(row);source.last=now();
   void source.promise.then(template=>{
    if(model.destroyed||!anchor.parent||disposed)return;
    if(!template){model.failed=true;changed();return}
    const shape=template.clone(true);const asset=furnitureCatalog[row.modelId].asset;
    const [x,y,z,X,,Z]=asset.bounds;
    const normalized=new THREE.Group();
-   normalized.scale.setScalar(spec.scale);
-   shape.position.set(-(x+X)/2,-y,-(z+Z)/2);
+   normalized.scale.setScalar(moon?1:spec.scale);
+   if(!moon)shape.position.set(-(x+X)/2,-y,-(z+Z)/2);
    normalized.add(shape);anchor.add(normalized);
    shape.traverse(part=>{
+    if(moon&&part.name==='moonQuilt')model.quilt=part;
     if(ownsDoors(spec)&&(doorName.test(part.name)||/^drawer/i.test(part.name))){
-     model.doors.push({part,yaw:part.rotation.y,z:part.position.z,drawer:/^drawer/i.test(part.name),direction:/right/i.test(part.name)?-1:1});
+     model.doors.push({part,yaw:part.rotation.y,z:part.position.z,drawer:/^drawer/i.test(part.name),direction:(moon?-1:1)*(/right/i.test(part.name)?-1:1)});
     }
     if(!part.isMesh)return;
     if(spec.profile?.actions.includes('向后摊倒')){
@@ -120,15 +130,15 @@ export function createFurnitureView(scene,changed){
     part.userData.furniture=row.id;
     const copy=old=>{
      const out=old.clone();model.materials.push(out);
-     const name=old.name.toLowerCase(),channel=materialChannel(name,spec),saved=row.materials[channel];
+     const name=old.name.toLowerCase(),channel=moon?name:materialChannel(name,spec),saved=moon?{color:row.moon[channel]}:row.materials[channel];
      if(saved?.color){
-      const strength=Math.max(.33,Math.min(1.15,Math.max(old.color.r,old.color.g,old.color.b)**.45));
+      const strength=moon?1:Math.max(.33,Math.min(1.15,Math.max(old.color.r,old.color.g,old.color.b)**.45));
       out.color.copy(materialVariant.set(saved.color)).multiplyScalar(strength);
      }
      const detail=saved?.texture&&saved.texture!=='原材质'?texture(saved.texture):null;
      const overlay=detail&&out.map?detail:null;
      if(detail&&!out.map&&part.geometry.hasAttribute('uv'))out.map=detail;
-     if(spec.switch==='lamp'&&/lamp|light|bulb|glass|emissive/.test(name)&&out.emissive&&!out.map){
+     if(spec.switch==='lamp'&&/lamp|light|bulb|glass|emissive|paper/.test(name)&&out.emissive&&!out.map){
       out.emissive.set('#ffc478');out.userData.furnitureLamp=true;out.emissiveIntensity=row.interaction.on?.47:0;
      }
      let curtain;
@@ -175,6 +185,7 @@ export function createFurnitureView(scene,changed){
    // Door/drawer transforms remain animated; blanket geometry and curtain uniforms
    // are independent of the fixed nodes' local matrices.
    const movingParts=new Set(model.doors.map(({part})=>part));
+   if(model.quilt)movingParts.add(model.quilt);
    normalized.traverse(part=>{if(!movingParts.has(part)&&!part.isSkinnedMesh&&!part.isBone)freezeLocal(part)});
    model.ready=true;appearance(model,true);blanketAppearance(model);if(isGhost)previewAppearance(model);changed();
   });
@@ -200,6 +211,7 @@ export function createFurnitureView(scene,changed){
   for(const material of model.materials)if(material.userData.furnitureLamp){material.emissive.set(lampColor(row.interaction));material.emissiveIntensity=row.interaction.on?.65*lampSettings(row.interaction).brightness:0;}
  }
  function blanketAppearance(model){
+  if(model.quilt){model.quilt.scale.z=1-.72*model.blanket;model.quilt.position.y=model.spec.height*.64+model.drape*.07*(1-model.blanket)}
   for(const {part,original} of model.covers){
    const pos=part.geometry.getAttribute('position');
    const open=model.blanket,raise=model.drape*(1-open);
@@ -242,7 +254,7 @@ export function createFurnitureView(scene,changed){
    if(!house||!furnitureCatalog[row.modelId])continue;
    active.add(row.id);
    let model=objects.get(row.id);
-   if(!model||model.row.modelId!==row.modelId||model.row.materials!==row.materials){
+   if(!model||model.row.modelId!==row.modelId||model.row.materials!==row.materials||model.row.moon!==row.moon){
     destroy(model);model=mount(root,row,house,local);objects.set(row.id,model);
    }else{model.row=row;model.local=local;model.house=house;pose(model);appearance(model)}
   }
@@ -251,7 +263,7 @@ export function createFurnitureView(scene,changed){
  }
  function preview(row,house,local,valid){
   if(!row||!local){destroy(ghost);ghost=null;visibility();changed();return}
-  if(!ghost||ghost.failed||ghost.row.id!==row.id||ghost.row.materials!==row.materials){
+  if(!ghost||ghost.failed||ghost.row.id!==row.id||ghost.row.materials!==row.materials||ghost.row.moon!==row.moon){
    destroy(ghost);ghost=mount(ghostRoot,row,house,local,true);
   }else{ghost.row=row;ghost.house=house;ghost.local=local;pose(ghost)}
   ghost.root.userData.valid=valid;
@@ -270,7 +282,7 @@ export function createFurnitureView(scene,changed){
     activeMotion=true;model.amount+=Math.sign(target-model.amount)*Math.min(Math.abs(target-model.amount),dt*4.2);
     appearance(model);dirty=true;
    }
-   if(model.covers.length){
+   if(model.covers.length||model.quilt){
     const targetOpen=model.row.interaction.blanket==='open'?1:0,targetDrape=occupiedBeds.has(model.row.id)?1:0;
     const move=(value,target)=>value+Math.sign(target-value)*Math.min(Math.abs(target-value),dt*1.85);
     if(Math.abs(targetOpen-model.blanket)>.001||Math.abs(targetDrape-model.drape)>.001){
@@ -308,7 +320,7 @@ export function createFurnitureView(scene,changed){
    light.position.set(item.x,item.y,item.z);
   }
   if(++frame%240===0&&packages.size){
-   const used=new Set([...objects.values()].map(model=>model.row.modelId));if(ghost)used.add(ghost.row.modelId);
+   const used=new Set([...objects.values()].map(model=>cacheKey(model.row)));if(ghost)used.add(cacheKey(ghost.row));
    for(const [id,record] of packages)if(record.asset){
     if(used.has(id)){record.last=now();continue}
     if(now()-record.last>30000){disposeModelTemplate(record.asset);record.asset=null;packages.delete(id)}
