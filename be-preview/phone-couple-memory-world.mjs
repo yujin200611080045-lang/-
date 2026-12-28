@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions,diningAnchors,diningBounds} from './phone-couple-memory-models.mjs?v=13';
+import {buildMemoryMeshes,memoryIds,memoryPositions,memorySizes,memoryNames,memoryActions,diningAnchors,diningBounds} from './phone-couple-memory-models.mjs?v=14';
 import {createAlbumModel} from './phone-couple-album-model.mjs?v=3';
 import {roomThemes} from './phone-couple-room-state.mjs?v=7';
 const vertex='attribute vec3 memoryColor; attribute float memoryAlpha; varying vec3 vN,vC; varying float vA; void main(){vN=normal;vC=memoryColor;vA=memoryAlpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -16,7 +16,9 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,fl
  const layer=document.createElement('div');layer.className='beMemoryLabels';host.append(layer);
  const shadows=document.createElement('div');shadows.className='beMemoryShadows';host.prepend(shadows);
  const hotspotLayer=document.createElement('div');hotspotLayer.className='beMemoryHotspots';const leaders=document.createElementNS('http://www.w3.org/2000/svg','svg');leaders.setAttribute('class','beMemoryLeaders');leaders.setAttribute('aria-hidden','true');host.append(leaders,hotspotLayer);
- const anchors=[[[-.66,1.62,-1.30],[.24,.70,.51],[.20,1.20,-1.06],[1.32,.50,.66],[-.16,.76,1.34],[1.33,.82,-.42]],diningAnchors,[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
+ // Keep captions clear of the open diary, bowls and game board.
+ const captionOffsets={study:[-29,27,-29],pet:[-29,27],collection:[-29,-29],games:[27,-29]};
+ const anchors=[[[-.66,1.62,-1.30],[.24,.70,.51],[.20,1.20,-1.06],[1.32,.50,.66],[-.16,.76,1.34],[1.33,.82,-.42]],diningAnchors,[[.13,.91,-.83],[-.30,.65,.72],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.46,1.14,-.49],[-.75,.94,.46]],[[-.26,.48,1.06],[-.94,.98,-.38]]];
  const right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3(),vertical=new T.Vector3(0,1,0);
  function basis(){forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));right.set(Math.cos(yaw),0,-Math.sin(yaw));up.crossVectors(forward,right).normalize()}
  function mesh(a,glass=false){
@@ -97,7 +99,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,fl
    for(const b of hotspotLayer.children){
     const idx=Number(b.dataset.anchor),a=anchors[selected]?.[idx],p=a&&project(local(selected,a)),line=leaders.children[idx];if(line)line.style.display='none';
     b.hidden=!(p&&zoom>.65);if(b.hidden)continue;
-    const bw=b.offsetWidth||64,bh=b.offsetHeight||38,x=clamp(p[0],bw/2+7,w-bw/2-7),y=clamp(p[1],bh/2+7,h-bh/2-7);
+    const bw=b.offsetWidth||64,bh=b.offsetHeight||38,x=clamp(p[0],bw/2+7,w-bw/2-7),y=clamp(p[1]+(captionOffsets[memoryIds[selected]]?.[idx]??0),bh/2+7,h-bh/2-7);
     const shifts=dining?[0,-32,32,-64,64,-96,96,-128,128]:[0,-48,48,-96,96,-144,144,-192,192];
     const offsets=shifts.flatMap(dy=>shifts.map(dx=>({dx,dy}))).sort((a,b)=>Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy));
     const fits=(cx,cy)=>!placed.some(r=>Math.abs(r.x-cx)<(r.w+bw)/2+7&&Math.abs(r.y-cy)<(r.h+bh)/2+7);
@@ -106,7 +108,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,fl
     if(!chosen&&dining){const candidates=[];for(let cy=bh/2+7;cy<=h-bh/2-7;cy+=12)for(let cx=bw/2+7;cx<=w-bw/2-7;cx+=12)if(fits(cx,cy))candidates.push({x:cx,y:cy});chosen=candidates.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]}
     if(!chosen){b.hidden=true;continue}
     placed.push({...chosen,w:bw,h:bh});b.style.left=chosen.x+'px';b.style.top=chosen.y+'px';
-    if((dining||selected===0)&&line&&Math.hypot(chosen.x-p[0],chosen.y-p[1])>18){line.setAttribute('x1',p[0]);line.setAttribute('y1',p[1]);line.setAttribute('x2',chosen.x);line.setAttribute('y2',chosen.y);line.style.display=''}
+    if(line&&Math.hypot(chosen.x-p[0],chosen.y-p[1])>18){line.setAttribute('x1',p[0]);line.setAttribute('y1',p[1]);line.setAttribute('x2',chosen.x);line.setAttribute('y2',chosen.y);line.style.display=''}
    }
   }
   const plane=host.querySelector('.beFurniturePlane');
