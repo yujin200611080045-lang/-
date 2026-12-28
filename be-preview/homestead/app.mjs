@@ -29,9 +29,9 @@ import {prepareIslandHome,swapIsland,enterExpandedIsland,originalMap,legacyMap,e
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=3';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
-import {createFurnitureApp} from './furniture-app.mjs?v=29';
+import {createFurnitureApp} from './furniture-app.mjs?v=30';
 import {reconcileFurniture} from './furniture-state.mjs?v=40';
-import {announce,createBuildingApp} from './build-app.mjs?v=115';
+import {announce,createBuildingApp} from './build-app.mjs?v=116';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=17';
 
 // Only retain the user-selected File reference in the current phone tab.
@@ -477,7 +477,7 @@ export async function startHomestead(stage,{home,save,signal,onSharedFurniture=n
    }
    return true;
   }
-  furniture=createFurnitureApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,approach,onLifeAction:lifeAction,
+  furniture=createFurnitureApp(stage,{inspecting,scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,approach,onLifeAction:lifeAction,
    onShared:!onSharedFurniture||diagnostic?null:async route=>{
     if(sharedOpen||signal.aborted||saving||dialog.open)return;
     sharedOpen=true;world.setPaused(true);
@@ -528,7 +528,7 @@ export async function startHomestead(stage,{home,save,signal,onSharedFurniture=n
   }
   const lifeTimer=inspecting||diagnosticMode==='no-life'||avatarTest.single?0:setInterval(tickLife,1000);signal.addEventListener('abort',()=>clearInterval(lifeTimer),{once:true});
   building=createBuildingApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,
-   openOutdoor:(category,kind)=>outdoor.open(category,kind),openFurniture:target=>furniture.open(target)});
+   openOutdoor:(category,kind)=>outdoor.open(category,kind),openFurniture:(target,apply)=>furniture.open(target,0,apply)});
   decorate.onclick=()=>{
    const target=world.indoorLocation();
    if(target){interactions?.close();harvest?.clear();furniture.open(target.house,target.floor)}

@@ -339,3 +339,4 @@ html:has(#shell[data-island-layout="landscape"]),body:has(#shell[data-island-lay
 #shell .beIsland[data-island-landscape="true"] .beAtlasMapTools{grid-template-columns:repeat(2,44px);right:calc(var(--hud-right,10px) + 10px)}
 #shell .beIsland[data-island-landscape="true"] .beAtlasDock{max-width:420px;padding:8px 12px}
 #shell .beIsland[data-island-landscape="true"] .beAtlasScale{bottom:calc(var(--hud-bottom,12px) + 16px)}
+#shell .beIsland[data-build-mode] :is(nav:has([data-island-back]),.beHouseInspection,.beInspectionToggle,.beHomeRestore){display:none!important}

@@ -2,7 +2,7 @@ import {moonParts} from './moon-style.mjs?v=6';
 // All positions are metres in house-local coordinates, turns are quarter turns.
 // Presets never replace an occupied slot or move a placed warehouse instance.
 import {furnitureCatalog as catalog} from './furniture-catalog.mjs?v=8';
-import {wallPlacement,wallFaces,placementWithChildrenError,ceilingHeight,craftFurniture,furnitureLayout,placementError} from './furniture-state.mjs?v=40';
+import {wallPlacement,wallFaces,placementWithChildrenError,ceilingHeight,craftFurniture,furnitureLayout,placementError} from './furniture-state.mjs?v=41';
 
 const bedroom=(x,z)=>[['double-bed',x,z],['nightstand',x-1.32,z],['nightstand',x+1.32,z]];
 const lounge=(x,z)=>[['sofa',x,z],['rug',x,z+1.48],['coffee-table',x,z+1.48],['floor-lamp',x-1.28,z]];
@@ -90,14 +90,14 @@ export function roomBill(furniture,items){
  }
  return {missing,cost};
 }
-export function arrangeVillaRoom(state,house,floor,index){
+export function arrangeVillaRoom(state,house,floor,index,inspecting=false){
  const scheme=villaRooms(house,floor)[index];
  if(!scheme)throw Error('请选择当前楼层的房间');
  const [name,items]=scheme,slot=furnitureLayout(house).levels[floor];
  const {missing,cost}=roomBill(state.furniture,items);
- if(Object.entries(cost).some(([key,n])=>(state.inventory[key]??0)<n))throw Error('材料不足，尚未制作或摆放');
+ if(!inspecting&&Object.entries(cost).some(([key,n])=>(state.inventory[key]??0)<n))throw Error('材料不足，尚未制作或摆放');
  let stocked=state;
- for(const [model,count] of Object.entries(missing))stocked=craftFurniture(stocked,model,count);
+ for(const [model,count] of Object.entries(missing))stocked=craftFurniture(stocked,model,count,inspecting);
  const rows=stocked.furniture.items.slice();
  for(const [modelId,x,z,turn=0] of items){
   const i=rows.findIndex(r=>!r.placement&&r.modelId===modelId);
@@ -156,25 +156,28 @@ function moonPlan(house){
  return plan;
 }
 export function moonSuite(furniture,house){
- const plan=moonPlan(house),used=new Set(),pending=[];
+ const layout=furnitureLayout(house),used=new Set(),pending=[];
+ const plan=house.fixedLayout?moonPlan(house):layout.levels.flatMap((_,floor)=>
+  villaRooms(house,floor).flatMap(([room,items])=>items.map(([model,x,z,turn=0])=>({floor,room,model,x,z,turn}))));
+ if(!plan.length)throw Error('当前住宅没有全屋预设');
  for(const step of plan){
   const existing=furniture.items.find(row=>{
    const p=row.placement;
-   return p&&p.buildingId===house.id&&p.levelId===String(step.floor)&&row.modelId===step.model&&!used.has(row.id)&&
+   return p&&p.buildingId===house.id&&p.levelId===layout.levels[step.floor].level.id&&row.modelId===step.model&&!used.has(row.id)&&
     (step.host?step.host.row&&p.parentId===step.host.row.id:!p.parentId)&&
-    ((Math.abs(p.x-step.x)<.001&&Math.abs(p.z-step.z)<.001)||(!step.floor&&onOldAnchor(p,step.model)));
+    ((Math.abs(p.x-step.x)<.001&&Math.abs(p.z-step.z)<.001)||(house.fixedLayout&&!step.floor&&onOldAnchor(p,step.model)));
   });
   if(existing){step.row=existing;used.add(existing.id)}
   else pending.push(step);
  }
  return {total:plan.length,pending,...roomBill(furniture,pending.map(s=>[s.model]))};
 }
-export function arrangeMoonSuite(state,house){
+export function arrangeMoonSuite(state,house,inspecting=false){
  const {pending,missing,cost}=moonSuite(state.furniture,house);
  if(!pending.length)throw Error('全屋已布置完成');
- if(Object.entries(cost).some(([key,n])=>(state.inventory[key]??0)<n))throw Error('材料不足，尚未制作或摆放');
+ if(!inspecting&&Object.entries(cost).some(([key,n])=>(state.inventory[key]??0)<n))throw Error('材料不足，尚未制作或摆放');
  let stocked=state;
- for(const [model,n] of Object.entries(missing))stocked=craftFurniture(stocked,model,n);
+ for(const [model,n] of Object.entries(missing))stocked=craftFurniture(stocked,model,n,inspecting);
  const rows=stocked.furniture.items.slice(),layout=furnitureLayout(house);
  for(const step of pending){
   const {model,x,z,floor,turn,host,room}=step,slot=layout.levels[floor],spec=catalog[model];
@@ -183,7 +186,7 @@ export function arrangeMoonSuite(state,house){
   if(step.anchor)Object.assign(placement,step.anchor);
   if(host)placement.parentId=host.row.id;
   if(spec.placement==='ceiling')placement.y=ceilingHeight(layout,slot,spec,placement)-spec.height;
-  const row={...original,placement,moon:suiteFinish(original,floor)};
+  const row={...original,placement};if(house.fixedLayout)row.moon=suiteFinish(original,floor);
   const issue=placementError(row,house,rows);
   if(issue)throw Error(room+' · '+spec.name+' · '+issue+'，未更改家具或材料');
   rows[i]=step.row=row;

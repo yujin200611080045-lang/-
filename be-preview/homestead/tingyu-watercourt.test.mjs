@@ -753,3 +753,19 @@ test('rain audio follows the visual forecast, independent volume, shelter and ba
   for(const [key,value] of Object.entries(previous))if(value===undefined)delete globalThis[key];else globalThis[key]=value;
  }
 });
+
+import {craftFurniture} from './furniture-state.mjs';
+test('inspection with empty inventory supports crafting, rooms and both whole villas without spending',()=>{
+ const state={...decorState(),inventory:{}};
+ assert.throws(()=>craftFurniture(state,'desk',1));
+ assert.equal(craftFurniture(state,'desk',1,true).furniture.items.length,1);
+ for(const house of [estateFurnitureHouse(decorEstate),{id:'modern',x:0,y:0,z:0,angle:0,plan:listPreviewPresets()[0].plan}]){
+  assert.throws(()=>arrangeMoonSuite(state,house),/材料不足/);
+  const room=arrangeVillaRoom(state,house,0,0,true).next;
+  const {next}=arrangeMoonSuite(room,house,true);
+  assert.equal(next.inventory,state.inventory);
+  assert.equal(moonSuite(next.furniture,house).pending.length,0);
+  assert.equal(state.furniture.items.length,0);
+  if(!house.fixedLayout)assert.equal(next.furniture.items.length,63);
+ }
+});

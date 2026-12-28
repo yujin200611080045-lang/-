@@ -46,10 +46,10 @@ export function readFurniture(raw){
 export function canCraftFurniture(inventory,spec){
  return Math.max(0,Math.min(99,...Object.entries(spec.cost).map(([id,need])=>Math.floor((inventory[id]??0)/need))));
 }
-export function craftFurniture(state,modelId,quantity){
+export function craftFurniture(state,modelId,quantity,inspecting=false){
  const spec=catalog(modelId);
- if(!spec||!Number.isInteger(quantity)||quantity<1||quantity>canCraftFurniture(state.inventory,spec))throw Error('制作数量无效或材料不足');
- const inventory=spendMaterials(state.inventory,Object.fromEntries(Object.entries(spec.cost).map(([id,need])=>[id,quantity*need])));
+ if(!spec||!Number.isInteger(quantity)||quantity<1||quantity>(inspecting?99:canCraftFurniture(state.inventory,spec)))throw Error('制作数量无效或材料不足');
+ const inventory=inspecting?state.inventory:spendMaterials(state.inventory,Object.fromEntries(Object.entries(spec.cost).map(([id,need])=>[id,quantity*need])));
  const rows=Array.from({length:quantity},()=>({id:makeId(),modelId,placement:null,materials:{},interaction:{on:false}}));
  return {...state,inventory,furniture:{version:1,items:[...furnitureOf(state).items,...rows]}};
 }
