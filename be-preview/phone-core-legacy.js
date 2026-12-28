@@ -916,7 +916,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.808',
+      '导航栏位置检测 · V0.10.1.809',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -3913,8 +3913,8 @@ function beHomesteadIdentity(owner){
  const resolve=(key,counterpart='mask:'+owner.id)=>{const item=items().find(x=>x.key===key)??items()[0],o=item.owner,look=item.kind==='mask'&&!o.appearance3d&&!db.sharedAppearance3d&&owner.homestead?.island?.characterLook?window.__beNormalizeAvatarLook(owner.homestead.island.characterLook,'mask'):beAvatarLook(o,item.kind);
   const branch=item.kind==='card'&&counterpart==='mask:'+owner.id?window.__beCognitive.CognitiveCore.view(db.cognitiveHub,beCognitiveScope(o,owner)):null;
   const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-'),couple=item.kind==='card'?db.coupleSpaces?.[pair(o,owner)]:null;
-  const special=couple?.status==='accepted'&&[...(couple.dates??[]),{date:couple.startDate,yearly:true},{date:couple.birthdays?.role,yearly:true},{date:couple.birthdays?.mask,yearly:true}].some(d=>typeof d.date==='string'&&(d.yearly?d.date.slice(5)===today.slice(5):d.date===today));
-  return {...item,look,special,together:counterpart==='mask:'+owner.id&&couple?.status==='accepted',state:branch?{...branch.state,personality:[{text:o.prompt??''},...branch.state.personality]}:item.kind==='card'?{personality:[{text:o.prompt??''}]}:null,mode:item.kind==='card'?life.readLife(db.cognitiveHub,o.id,look).mode:'manual'};
+  const special=['active','accepted'].includes(couple?.status)&&[...(couple.dates??[]),{date:couple.startDate,yearly:true},{date:couple.birthdays?.role,yearly:true},{date:couple.birthdays?.mask,yearly:true}].some(d=>typeof d.date==='string'&&(d.yearly?d.date.slice(5)===today.slice(5):d.date===today));
+  return {...item,look,special,together:counterpart==='mask:'+owner.id&&['active','accepted'].includes(couple?.status),state:branch?{...branch.state,personality:[{text:o.prompt??''},...branch.state.personality]}:item.kind==='card'?{personality:[{text:o.prompt??''}]}:null,mode:item.kind==='card'?life.readLife(db.cognitiveHub,o.id,look).mode:'manual'};
  };
  return {list:items,resolve,async sharePhoto(key,src){const p=resolve(key);if(p.key!==key||p.kind!=='card'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src)||src.length>2000000)throw Error('无效照片或角色');if(experimentBusy())throw Error('正在保存其他消息，请稍候');const entry={cid:p.owner.id,mid:owner.id,role:'user',content:'[家园照片]',time:new Date().toISOString(),id:uid(),sticker:{src,name:'家园照片',kind:'photo'}};db.history.push(entry);try{await save()}catch(error){const i=db.history.indexOf(entry);if(i>=0)db.history.splice(i,1);window.__beHistoryIndex.invalidate();throw error}},chatMessages(key){const p=resolve(key);return p.key===key&&p.kind==='card'?historyFor(p.owner,owner).slice(-24):[]},async recordShared(event){
   if(event?.result!=='completed'||experimentBusy())throw Error('认知中枢正在处理其他事件，请稍后');
@@ -3983,6 +3983,27 @@ function beHomeIsolationSettings(){
  }
  const close=document.createElement('button');close.textContent='取消';close.onclick=()=>dialog.close();dialog.append(close);dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
 }
+async function beOpenSharedFurniture(parent,owner,route,{role,signal}={}){
+ const live=()=>parent.isConnected&&!signal?.aborted&&mask().id===owner.id&&
+  (role?view==='couplespace'&&coupleSelection?.cid===role.id&&coupleSelection?.mid===owner.id:view==='homestead');
+ if(!live())return;
+ const read=c=>live()&&db.cards.some(x=>x.id===c.id)&&coupleState(c,owner)?.status==='active'?coupleState(c,owner):null;
+ const roles=(role?[role]:db.cards).filter(read);
+ if(!roles.length){alert('请先用当前面具开通情侣空间');return}
+ try{
+  const {openSharedFurniture}=await import('./phone-shared-furniture-ui.mjs?v=1');
+  if(!live())return;
+  await openSharedFurniture(parent,{route,roles,owner,read,uid,day:coupleDay,signal,
+   mealEvidence:s=>window.__beCoupleMeals.diningMealEvidence(s?.mealBook),
+   onKitchen:c=>{if(!read(c))return;beDiningHomeTarget={cid:c.id,mid:owner.id};parent.querySelector('.beDiningHomeReturn')?.remove();beDiningHomeBackButton(parent,owner)},
+   onChat:c=>{if(read(c))socialOpenChat(c.id,owner.id)},
+   commit:(c,change)=>coupleMealMutation(async()=>{
+    const s=read(c);if(!s)throw Error('空间已切换或已解除');
+    const next=change(s);if(!next)throw Error('记录已变化，请重新打开');
+    await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[pair(c,owner)]:next});
+   })});
+ }catch(e){if(live())alert('共享家具打开失败：'+e.message)}
+}
 function beDiningOpenHome(c,m){if(m.id!==mask().id||coupleState(c,m)?.status!=='active')return;beDiningHomeTarget={cid:c.id,mid:m.id};openApp('homestead')}
 function beDiningReturnFromHome(){const t=beDiningHomeTarget;if(!t||mask().id!==t.mid)return;const c=db.cards.find(x=>x.id===t.cid);if(c&&coupleState(c,mask())?.status==='active')coupleOpenActivity(c,mask(),'kitchen')}
 function beDiningHomeBackButton(stage,owner){if(beDiningHomeTarget?.mid!==owner.id)return;const b=document.createElement('button');b.type='button';b.className='beDiningHomeReturn';b.textContent='返回共同厨房';b.onclick=beDiningReturnFromHome;stage.append(b)}
@@ -4030,12 +4051,12 @@ function beHomesteadPage(entryPoint=null,enterScene=false,diagnosticMode=''){
   if(controller.signal.aborted)return;
   const {recoveryDecision}=await import('./homestead/home-recovery.mjs');let recoveryMode=false;try{recoveryMode=!diagnosticMode&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)&&recoveryDecision(JSON.parse(localStorage.getItem('be-home-diagnostics-v1')||'null')?.sessions,JSON.parse(localStorage.getItem('be-page-lifecycle-v1')||'[]'))}catch{}if(controller.signal.aborted)return;
   const id=trace.beginHomeTrace(document.title,diagnosticMode);if(recoveryMode)trace.markHome('recovery-mode',{enabled:true});stage.dataset.homeRecovery=recoveryMode?'1':'0';controller.signal.addEventListener('abort',()=>queueMicrotask(()=>trace.endHomeTrace(id)),{once:true});
-  trace.markHome('module-import');return diagnosticMode==='legacy-567'?import('./homestead-baseline-567/app.mjs?v=2'):import('./homestead/app.mjs?v=196');
+  trace.markHome('module-import');return diagnosticMode==='legacy-567'?import('./homestead-baseline-567/app.mjs?v=2'):import('./homestead/app.mjs?v=197');
  }).then(module=>{if(!module)return;const {startHomestead}=module;
   if(controller.signal.aborted)return;
   const originalIdentity=beHomesteadIdentity(owner);
   const identity=diagnosticMode?{...originalIdentity,recordShared:async()=>{},recordActivity:async()=>{},decide:async()=>false,sharePhoto:async()=>{},open:()=>{}}:originalIdentity;
-  return startHomestead(stage,{onMealPrepared:diagnosticMode?null:person=>beDiningHomePrepared(owner,person),home:diagnosticMode?structuredClone(home):home,identity,signal:controller.signal,entryPoint,diagnosticMode,recoveryMode:stage.dataset.homeRecovery==='1',returnToAtlas:()=>{controller.abort();beHomesteadPage()},openInspection:()=>{controller.abort();beHomesteadPage(null,true,'house-inspection')},exitInspection:()=>{controller.abort();beHomesteadPage(null,true)},save:diagnosticMode?async()=>{}:next=>beSaveAppValue(owner,'homestead',{...owner.homestead,...next}),restart:()=>{if(view==='homestead'){if(diagnosticMode)beHomesteadPage(entryPoint,true,diagnosticMode);else renderApp()}}});
+  return startHomestead(stage,{onSharedFurniture:diagnosticMode?null:route=>beOpenSharedFurniture(stage,owner,route,{signal:controller.signal}),onMealPrepared:diagnosticMode?null:person=>beDiningHomePrepared(owner,person),home:diagnosticMode?structuredClone(home):home,identity,signal:controller.signal,entryPoint,diagnosticMode,recoveryMode:stage.dataset.homeRecovery==='1',returnToAtlas:()=>{controller.abort();beHomesteadPage()},openInspection:()=>{controller.abort();beHomesteadPage(null,true,'house-inspection')},exitInspection:()=>{controller.abort();beHomesteadPage(null,true)},save:diagnosticMode?async()=>{}:next=>beSaveAppValue(owner,'homestead',{...owner.homestead,...next}),restart:()=>{if(view==='homestead'){if(diagnosticMode)beHomesteadPage(entryPoint,true,diagnosticMode);else renderApp()}}});
 
  }));
  }).catch(error=>{
@@ -5901,7 +5922,10 @@ async function coupleVisitActivity(c,m,id){
  const key=pair(c,m),api=window.__beCoupleSpace,event=api.activities(db.coupleSpaces?.[key]).find(x=>x.id===id);
  if(!event)return;
  try{await coupleMealMutation(async()=>{const s=db.coupleSpaces?.[key];if(s?.status!=='active'||!api.activities(s).some(x=>x.id===id&&!x.readAt))return;await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[key]:api.readActivities(s,new Date().toISOString(),id)})});couplePaintBadge()}catch(e){console.warn('情侣空间动态已读保存失败',e)}
- if(db.coupleSpaces?.[key]?.status==='active')coupleOpenActivity(c,m,event.section);
+ if(db.coupleSpaces?.[key]?.status==='active'){
+  coupleOpenActivity(c,m,event.section);
+  if(['film-add','plant-water'].includes(event.kind))void beOpenSharedFurniture(shell,m,event.kind==='film-add'?'films':'plant',{role:c});
+ }
 }
 function coupleNotify(scopeKey,eventId){
  const api=window.__beCoupleSpace,s=db.coupleSpaces?.[scopeKey],event=api.activities(s).find(x=>x.id===eventId);if(!event)return;
@@ -6191,13 +6215,13 @@ function coupleMountDashboard(page,c,m,s,handoff){
  if(!root||!clock)return;
  const paint=()=>{const current=coupleState(c,m);if(!current||current.status!=='active')return;const values=coupleElapsed(current.startDate);for(const el of clock.querySelectorAll('[data-clock-unit]'))el.textContent=String(values[Number(el.dataset.clockUnit)]).padStart(2,'0')};
  paint();const timer=setInterval(()=>{if(!clock.isConnected){clearInterval(timer);return}if(!document.hidden)paint()},1000);
- const navigate=route=>{if(view!=='couplespace'||!page.isConnected||coupleSelection?.cid!==c.id||coupleSelection?.mid!==m.id||coupleState(c,m)?.status!=='active')return;if(route==='games'){beOpenGomoku(c);return}if(['future','daily','meals','pets','gifts','achievements','rewards','love-notes','recipes','tastes','fridge','food-favorites','kitchen'].includes(route))coupleShowSection(route)};
- const showError=()=>{if(!root.isConnected)return;delete root.__memoryRefresh;root.innerHTML='<div class="beMemoryFailure"><p>三维空间暂不可用</p><button type="button" data-memory-retry>重试</button><div>'+[['future','纪念日'],['daily','照片册'],['meals','餐桌'],['pets','宠物'],['gifts','收藏'],['achievements','成就'],['games','游戏'],['rewards','积分商城']].map(([route,label])=>'<button type="button" data-memory-recover="'+route+'">'+label+'</button>').join('')+'</div></div>';root.querySelector('[data-memory-retry]').onclick=()=>beCouplePage();for(const b of root.querySelectorAll('[data-memory-recover]'))b.onclick=()=>{const route=b.dataset.memoryRecover;if(['daily','meals'].includes(route)){coupleSection=route;beCouplePage()}else navigate(route)}};
+ const navigate=route=>{if(view!=='couplespace'||!page.isConnected||coupleSelection?.cid!==c.id||coupleSelection?.mid!==m.id||coupleState(c,m)?.status!=='active')return;if(route==='films'||route==='plant'){void beOpenSharedFurniture(shell,m,route,{role:c});return}if(route==='games'){beOpenGomoku(c);return}if(['future','daily','meals','pets','gifts','achievements','rewards','love-notes','recipes','tastes','fridge','food-favorites','kitchen'].includes(route))coupleShowSection(route)};
+ const showError=()=>{if(!root.isConnected)return;delete root.__memoryRefresh;root.innerHTML='<div class="beMemoryFailure"><p>三维空间暂不可用</p><button type="button" data-memory-retry>重试</button><div>'+[['future','纪念日'],['daily','照片册'],['films','共同片单'],['plant','一起养花'],['meals','餐桌'],['pets','宠物'],['gifts','收藏'],['achievements','成就'],['games','游戏'],['rewards','积分商城']].map(([route,label])=>'<button type="button" data-memory-recover="'+route+'">'+label+'</button>').join('')+'</div></div>';root.querySelector('[data-memory-retry]').onclick=()=>beCouplePage();for(const b of root.querySelectorAll('[data-memory-recover]'))b.onclick=()=>{const route=b.dataset.memoryRecover;if(['daily','meals'].includes(route)){coupleSection=route;beCouplePage()}else navigate(route)}};
  const initialRoute=handoff?.memoryRoute||coupleSelection?.memoryRoute;if(coupleSelection)delete coupleSelection.memoryRoute;
  const key=pair(c,m),api=window.__beCoupleSpace;
  const current=()=>{if(!page.isConnected||mask().id!==m.id||coupleSelection?.cid!==c.id||coupleSelection?.mid!==m.id)throw Error('情侣空间已切换');const state=db.coupleSpaces?.[key];if(state?.status!=='active')throw Error('该空间尚未开通');return state};
  const annotation=meta=>({wallDate:coupleValidDate(meta.wallDate)?meta.wallDate:'',wallTime:/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(meta.wallTime||'')?meta.wallTime:'',wallNote:String(meta.wallNote||'').trim().slice(0,500)});
- Promise.all([import('./phone-couple-memory-entry.mjs?v=13'),import('./phone-couple-furniture-ui.mjs?v=4')]).then(([{mountMemoryEntry},{mountPhotoAlbum}])=>{if(!root.isConnected)return;
+ Promise.all([import('./phone-couple-memory-entry.mjs?v=14'),import('./phone-couple-furniture-ui.mjs?v=4')]).then(([{mountMemoryEntry},{mountPhotoAlbum}])=>{if(!root.isConnected)return;
   const mountFurniture=(route,plane,tools)=>{
    if(route==='daily'){
     const wall=mountPhotoAlbum(plane,tools,{roleName:c.name,maskName:m.name,read:()=>api.posts(current()),readLayout:()=>current().albumLayout||{},writeLayout:(page,value)=>coupleMealMutation(async()=>{const state=current(),layout=state.albumLayout||{},next={...state,albumLayout:{...layout,pages:{...(layout.pages||{}),[page]:value}}};await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[key]:next})}),readPhoto:f=>readMomentPhoto(f,{maxSide:760,quality:.78,maxLength:120000}),
@@ -6406,7 +6430,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.808'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.809'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}

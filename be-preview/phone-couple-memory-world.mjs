@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions,diningAnchors,diningBounds} from './phone-couple-memory-models.mjs?v=9';
+import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions,diningAnchors,diningBounds} from './phone-couple-memory-models.mjs?v=10';
 import {createAlbumModel} from './phone-couple-album-model.mjs?v=3';
 import {roomThemes} from './phone-couple-room-state.mjs?v=7';
 const vertex='attribute vec3 memoryColor; attribute float memoryAlpha; varying vec3 vN,vC; varying float vA; void main(){vN=normal;vC=memoryColor;vA=memoryAlpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -16,7 +16,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
  const layer=document.createElement('div');layer.className='beMemoryLabels';host.append(layer);
  const shadows=document.createElement('div');shadows.className='beMemoryShadows';host.prepend(shadows);
  const hotspotLayer=document.createElement('div');hotspotLayer.className='beMemoryHotspots';const leaders=document.createElementNS('http://www.w3.org/2000/svg','svg');leaders.setAttribute('class','beMemoryLeaders');leaders.setAttribute('aria-hidden','true');host.append(leaders,hotspotLayer);
- const anchors=[[[.32,.64,.32],[.83,1.54,-1.20]],diningAnchors,[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
+ const anchors=[[[.32,.64,.32],[.83,1.54,-1.20],[-.79,.5,-.22],[.97,1.04,-1.03]],diningAnchors,[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
  const right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3(),vertical=new T.Vector3(0,1,0);
  function basis(){forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));right.set(Math.cos(yaw),0,-Math.sin(yaw));up.crossVectors(forward,right).normalize()}
  function mesh(a,glass=false){

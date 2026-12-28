@@ -1,0 +1,25 @@
+#shell dialog.beSharedPanel{width:min(400px,92vw);max-width:96vw;max-height:80dvh;margin:auto;padding:0;border:0;border-radius:24px;background:#fffaf6;color:#443d38;box-shadow:0 12px 60px #46332b20;overflow:hidden;touch-action:auto;font:15px/1.55 system-ui;text-align:left}
+#shell dialog.beSharedPanel[open]{display:flex;flex-direction:column}
+#shell .beSharedPanel::backdrop{background:#342e293d;backdrop-filter:blur(5px)}
+#shell .beSharedPanel .beSharedTop{display:flex;justify-content:space-between;align-items:center;padding:12px 15px 5px 23px;gap:12px}
+#shell .beSharedTop strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px;font-weight:500;color:#76675e}
+#shell .beSharedPanel button{background:#f3ebe5;color:#53443e;box-shadow:none;border:0;border-radius:16px;font:inherit;padding:8px 14px;min-height:38px;margin:0 5px 5px 0;cursor:pointer}
+#shell .beSharedPanel .beSharedTop button{font-size:22px;line-height:1;padding:0;width:38px;flex:none}
+#shell .beSharedScroll{overflow:auto;overscroll-behavior:contain;padding:12px 22px 24px;touch-action:pan-y;overflow-wrap:anywhere}
+#shell .beSharedScroll small{color:#8a756c;font-size:11px;letter-spacing:.08em}
+#shell .beSharedScroll h2{font:500 24px/1.45 serif;margin:4px 0 16px}
+#shell .beSharedScroll p{white-space:pre-wrap;font-size:14px}
+#shell .beSharedPanel .beSharedMain{background:#556b55;color:white;margin:0}
+#shell .beSharedPanel button:disabled{opacity:.65}
+#shell .beSharedPanel .beSharedChoice{width:100%;text-align:left;padding:14px}
+#shell .beSharedPot{text-align:center}
+#shell .beSharedFlower{display:block;width:155px;height:162px;margin:auto}
+#shell .beSharedVisit{color:#786b62;text-align:center}
+#shell .beSharedFilm{display:grid;gap:9px}
+#shell .beSharedPanel .beSharedFilm :is(input,textarea){background:white;color:#413b37;font:16px/1.45 system-ui;box-sizing:border-box;width:100%;margin:0;padding:12px;border:0;border-radius:12px;resize:vertical}
+#shell .beSharedTicket{margin-top:15px;background:white;border-radius:16px;padding:16px}
+#shell .beSharedTicket h3{font:500 20px/1.4 serif;margin:7px 0}
+#shell .beSharedTicket button{font-size:13px}
+#shell .beSharedPanel>[role=status]:not(:empty){margin:0;padding:8px 20px 14px;color:#973b34}
+#shell .beSharedPanel>[role=status]:empty{display:none}
+#shell .beSharedPanel .beDiningLife{padding:0}

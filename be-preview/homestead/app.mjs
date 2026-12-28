@@ -29,7 +29,7 @@ import {prepareIslandHome,swapIsland,enterExpandedIsland,originalMap,legacyMap,e
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=3';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
-import {createFurnitureApp} from './furniture-app.mjs?v=19';
+import {createFurnitureApp} from './furniture-app.mjs?v=20';
 import {reconcileFurniture} from './furniture-state.mjs?v=34';
 import {announce,createBuildingApp} from './build-app.mjs?v=114';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=17';
@@ -38,7 +38,7 @@ import {attachBuildingInteractions} from './build-interactions.mjs?v=17';
 // The island releases parsed geometry on exit; the separate device vault is optional.
 let sessionMochiFile=null;
 
-export async function startHomestead(stage,{home,save,signal,onMealPrepared=null,restart=()=>location.reload(),identity=null,entryPoint=null,returnToAtlas=()=>{},openInspection=null,exitInspection=returnToAtlas,diagnosticMode='',recoveryMode=false}){
+export async function startHomestead(stage,{home,save,signal,onSharedFurniture=null,onMealPrepared=null,restart=()=>location.reload(),identity=null,entryPoint=null,returnToAtlas=()=>{},openInspection=null,exitInspection=returnToAtlas,diagnosticMode='',recoveryMode=false}){
  if(signal.aborted)return;
  const avatarTest=avatarDiagnostic(diagnosticMode);
  const inspecting=diagnosticMode==='house-inspection';
@@ -63,6 +63,7 @@ export async function startHomestead(stage,{home,save,signal,onMealPrepared=null
  }
  home=migrationResult.home;
  markHome('read-island');
+ let sharedOpen=false;
  let island=readIsland(home,defaultQuality),world,party,harvest,building,interactions,outdoor,furniture,saving=false,firstPerson=false,viewMode='overview';
  if(inspecting)island=inspectionState(island,null);
  const primaryKey=identity?.list()[0]?.key??'primary';
@@ -443,12 +444,12 @@ export async function startHomestead(stage,{home,save,signal,onMealPrepared=null
   world=mountIsland(stage,island,signal,showStatus,{onRouteDoor:openRouteDoor,playerControl:true,deferFirstFrame:true,diagnosticMode,recoveryMode,beforeDispose:()=>beforeSceneDispose(),onManualMove:()=>party?.interrupt()});
   markHome('mount-scene-done');
   if(identity&&!inspecting&&diagnosticMode!=='no-life'&&!avatarTest.single)party=createPartyRuntime({world,identity,state:()=>island,commit:commitIsland,record:async event=>{await identity.recordShared(event);if(event.planId)await commitIsland({...island,household:{...island.household,plans:(island.household?.plans??[]).filter(p=>p.id!==event.planId)}},[])},notice:m=>announce(stage,m),primary:()=>currentIdentity().key,enabled:()=>localSelected,asset:()=>sessionMochiFile,mode:()=> 'mochi',signal,offer:(...args)=>hud?.offer(...args),
-   freePhoto:()=>stage.classList.contains('bePhotoTravel'),onExpired:expireVisits,canRun:()=>!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!document.getElementById('beWardrobeOverlay')&&(!stage.classList.contains('beIslandPhotoMode')||stage.classList.contains('bePhotoTravel'))});
+   freePhoto:()=>stage.classList.contains('bePhotoTravel'),onExpired:expireVisits,canRun:()=>!sharedOpen&&!document.hidden&&!dialog.open&&!saving&&!stage.dataset.buildMode&&!document.getElementById('beWardrobeOverlay')&&(!stage.classList.contains('beIslandPhotoMode')||stage.classList.contains('bePhotoTravel'))});
   hud=installHomeHUD({stage,identity,primary:()=>primaryKey,world:()=>world,party:()=>party,roster:()=>readHousehold(island.household).members,notice:m=>announce(stage,m),closePanels:()=>{closeTerrain();harvest?.clear();furniture?.close();interactions?.close();outdoor?.close();roleActions.hidden=true},viewMode:()=>viewMode,chooseView,settings,reset,decorate,pace:runButton,openAtlas:()=>{world.stopWalking();world.setPaused(true);showIslandAtlas(stage,{state:island,world:world.world,current:currentPose(),storageKey:primaryKey,signal,initial:'detail',onExit:()=>world.setPaused(false),onSeaExit:returnToAtlas,onTravel:p=>{party?.interrupt();if(!world.travelPoint(p))return false;persistPose(true);return true},onEnter:()=>true})},openInspection:inspecting?null:()=>{if(!saving)openInspection?.()},photoBar,signal,
    invite:updateResidence,asset:()=>sessionMochiFile,look:()=>characterLook});
   renderHousehold();syncCharacter();showStatus('正在恢复上次的位置与人物…',true);
   // An opaque wardrobe iframe should not run a second 3D engine behind it.
-  let wardrobeOpen=false;const overlayObserver=new MutationObserver(()=>{const open=Boolean(document.getElementById('beWardrobeOverlay'));if(open!==wardrobeOpen){wardrobeOpen=open;world.setPaused(open||dialog.open);if(!open&&!localSelected)void restoreDeviceAvatar()}});overlayObserver.observe(document.body,{childList:true});signal.addEventListener('abort',()=>overlayObserver.disconnect(),{once:true});
+  let wardrobeOpen=false;const overlayObserver=new MutationObserver(()=>{const open=Boolean(document.getElementById('beWardrobeOverlay'));if(open!==wardrobeOpen){wardrobeOpen=open;world.setPaused(sharedOpen||open||dialog.open);if(!open&&!localSelected)void restoreDeviceAvatar()}});overlayObserver.observe(document.body,{childList:true});signal.addEventListener('abort',()=>overlayObserver.disconnect(),{once:true});
   const poseTimer=setInterval(()=>{if(canvas.style.visibility!=='visible'||document.hidden||wardrobeOpen)return;void flushResidence();decorate.hidden=!firstPerson||!world.indoorLocation();persistPose();const p=world?.characterSnapshot();if(p?.error)avatarMessage('人物加载失败：'+p.error+'；请在设置中重试。');},2000);
   for(const {key,member} of entry.departed)if(!pendingResidence.some(e=>e.action==='结束访问或居住'&&e.participants.includes(key)))queueResidence(key,'leave',member.until??Date.now(),member.position??island.characterPosition);
   let closedEntry=false;function closeEntry(){if(closedEntry)return;closedEntry=true;persistPose(true);for(const [key,m] of Object.entries(island.household?.members??{}))if(m.kind==='visit')queueResidence(key,'leave',Date.now(),world?.standingPose(key)??m.position);try{journal.setItem(poseKey+':residents',JSON.stringify(party?.snapshot()?.members??{}))}catch{}}
@@ -477,9 +478,17 @@ export async function startHomestead(stage,{home,save,signal,onMealPrepared=null
    return true;
   }
   furniture=createFurnitureApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,approach,onLifeAction:lifeAction,
+   onShared:!onSharedFurniture||diagnostic?null:async route=>{
+    if(sharedOpen||signal.aborted||saving||dialog.open)return;
+    sharedOpen=true;world.setPaused(true);
+    try{await onSharedFurniture(route)}finally{
+     sharedOpen=false;
+     if(!signal.aborted)world.setPaused(wardrobeOpen||dialog.open);
+    }
+   },
    onNotice:message=>announce(stage,message)});
   async function tickLife(){
-   if(canvas.style.visibility!=='visible'||signal.aborted||document.hidden||dialog.open||saving||document.getElementById('beWardrobeOverlay')||stage.dataset.buildMode||stage.classList.contains('beIslandPhotoMode')&&!stage.classList.contains('bePhotoTravel')||lifeBusy)return;
+   if(canvas.style.visibility!=='visible'||sharedOpen||signal.aborted||document.hidden||dialog.open||saving||document.getElementById('beWardrobeOverlay')||stage.dataset.buildMode||stage.classList.contains('beIslandPhotoMode')&&!stage.classList.contains('bePhotoTravel')||lifeBusy)return;
    lifeBusy=true;try{
    await party?.tick();if(stage.classList.contains('beIslandPhotoMode')||party?.hasMeeting())return;
    const snap=world.characterSnapshot(),p=currentIdentity();
@@ -549,7 +558,7 @@ export async function startHomestead(stage,{home,save,signal,onMealPrepared=null
    return null;
   }
   const rememberAnimals=setInterval(()=>{
-   if(document.hidden||wardrobeOpen||dialog.open||stage.dataset.buildMode||stage.querySelector('.beOutdoorPanel:not([hidden])'))return;
+   if(document.hidden||sharedOpen||wardrobeOpen||dialog.open||stage.dataset.buildMode||stage.querySelector('.beOutdoorPanel:not([hidden])'))return;
    saveAnimalPositions()?.catch(()=>{});
   },30000);
   const back=stage.querySelector('[data-island-back]'),exit=back.onclick;

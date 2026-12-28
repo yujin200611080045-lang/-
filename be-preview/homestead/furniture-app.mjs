@@ -1,3 +1,4 @@
+import {furnitureLinks} from '../phone-shared-furniture.mjs?v=1';
 import {furnishingTarget} from './estate-furniture.mjs?v=1';
 import {villaRooms,roomBill,arrangeVillaRoom} from './villa-rooms.mjs?v=1';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
@@ -41,7 +42,7 @@ function defaultAnchor(house,slot){
  return {x:a,z:b};
 }
 
-export function createFurnitureApp(stage,{scene,state,commit,signal,approach,enterOverview,onNotice,onLifeAction=()=>false}){
+export function createFurnitureApp(stage,{scene,state,commit,signal,approach,enterOverview,onNotice,onShared=null,onLifeAction=()=>false}){
  const canvas=stage.querySelector('canvas');
  const root=make('section',null,{class:'beFurnish',hidden:'','aria-label':'家具与装修'});
  const toolbar=make('div',null,{class:'beFurnishTools'}),drawer=make('details',null,{class:'beFurnishDrawer'});
@@ -55,9 +56,9 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  const contacts=new Set();
  const selected=new Set();let multi=false;
  const actionPanel=make('section',null,{class:'beHouseActions',hidden:'','aria-label':'家具生活交互'});stage.append(actionPanel);
- let activeFurniture=null;
- function closeActions(){activeFurniture=null;actionPanel.hidden=true;actionPanel.replaceChildren()}
- const nearFurniture=id=>{const snap=scene.characterSnapshot(),details=scene.furnitureInteractionPoints(id);return !stage.classList.contains('beHarvFirstPerson')||!!(snap?.at&&details?.spots.some(s=>Math.hypot(s.entry.x-snap.at.x,s.entry.z-snap.at.z)<2.2&&Math.abs(s.entry.feet-snap.at.feet)<.7))};
+ let activeFurniture=null,sharedPoint=null;
+ function closeActions(){activeFurniture=null;sharedPoint=null;actionPanel.hidden=true;actionPanel.replaceChildren()}
+ const nearFurniture=(id,point=sharedPoint)=>{const snap=scene.characterSnapshot(),details=scene.furnitureInteractionPoints(id);return !stage.classList.contains('beHarvFirstPerson')||!!(snap?.at&&((!details&&point&&Math.hypot(point.x-snap.at.x,point.z-snap.at.z)<2.2&&Math.abs(point.y-snap.at.feet)<2.4)||details?.spots.some(s=>Math.hypot(s.entry.x-snap.at.x,s.entry.z-snap.at.z)<2.2&&Math.abs(s.entry.feet-snap.at.feet)<.7)))};
  const proximityTimer=setInterval(()=>{if(activeFurniture&&!nearFurniture(activeFurniture))closeActions()},250);signal.addEventListener('abort',()=>clearInterval(proximityTimer),{once:true});
  const house=()=>furnishingTarget(state(),houseId);
  const currentSlot=()=>furnitureLayout(house())?.levels[floor];
@@ -491,15 +492,17 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   if(busy)return;
   const row=getFurniture().items.find(item=>item.id===hit.row.id);
   if(!row?.placement)return;
-  if(!nearFurniture(row.id)){onNotice('请靠近家具后互动');return}
+  const links=onShared&&Object.hasOwn(furnitureLinks,row.modelId)?furnitureLinks[row.modelId]:[];
+  if(!nearFurniture(row.id,links.length?hit.point:null)){onNotice('请靠近家具后互动');return}
   const spec=furnitureCatalog[row.modelId],details=scene.furnitureInteractionPoints(row.id);
-  if(!details){if(canUseFurniture(spec))await toggleFurniture(row,spec);return}
-  closeActions();activeFurniture=row.id;actionPanel.hidden=false;
+  if(!details&&!links.length){if(canUseFurniture(spec))await toggleFurniture(row,spec);return}
+  closeActions();activeFurniture=row.id;sharedPoint=hit.point;actionPanel.hidden=false;
   actionPanel.append(make('strong',spec.name));
   const list=make('div');
   function add(title,fn){const b=make('button',title,{type:'button'});b.onclick=()=>{closeActions();fn()};list.append(b)}
-  for(const name of details.actions)add(name,()=>onLifeAction(row.id,name,details));
-  if(details.spots.some(spot=>spot.bed))add(details.blanket==='open'?'盖上被子':'掀开被子',async()=>{
+  for(const [label,route] of links)add(label,()=>onShared(route));
+  for(const name of details?.actions??[])add(name,()=>onLifeAction(row.id,name,details));
+  if(details?.spots.some(spot=>spot.bed))add(details.blanket==='open'?'盖上被子':'掀开被子',async()=>{
    if(busy)return;busy=true;
    try{const saved=getFurniture(),blanket=details.blanket==='open'?'closed':'open';
     await commit({...state(),furniture:{...saved,items:saved.items.map(item=>item.id===row.id?{...item,interaction:{...item.interaction,blanket}}:item)}},[]);
@@ -519,7 +522,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
     await commit({...state(),furniture:{...saved,items:saved.items.map(item=>item.id===row.id?{...item,interaction}:item)}},[]);onNotice('灯光已保存');
    }catch(error){onNotice(error.message)}finally{busy=false}});
   }else if(canUseFurniture(spec))add(row.interaction.on?'关闭柜门':'打开柜门',()=>toggleFurniture(row,spec));
-  add('结束／起身',()=>{scene.characterStopActivity();onNotice('已结束当前活动')});
+  if(details?.actions.length)add('结束／起身',()=>{scene.characterStopActivity();onNotice('已结束当前活动')});
   add('关闭',closeActions);actionPanel.append(list);
  }
  canvas.addEventListener('pointerdown',event=>{
