@@ -1,8 +1,14 @@
 import * as T from '../park-vendor/three.module.js';
-import {createMoon} from './moon-model.mjs?v=4';
-import {moonParts,moonSize,palette} from './moon-style.mjs?v=4';
+import {createMoon} from './moon-model.mjs?v=5';
+import {moonAlternates,moonNames,moonParts,moonSize,palette} from './moon-style.mjs?v=5';
 import {furnitureCatalog as catalog} from './furniture-catalog.mjs?v=8';
 const suites=[
+ ['松石餐厨',[['retro-fridge',-1.43],['sink',-.459],['kitchen-cabinet',.395],['stove',1.27],['plant',.32,.05,.91]]],
+ ['水墨浴室',[['shower-unit',-1.03],['washbasin',.04,-.34],['mirror',.04,-.52,1],['toilet',.84,-.16]]],
+ ['青瓷与松',[['monstera',-.56],['snake-plant',.42],['shelf',1.15],['plant',1.16,0,.73]]],
+ ['琴室',[['piano'],['bookcase',-1.31,-.35,0,.39,true],['monstera',1.33]]],
+ ['听弦 · 古琴与琴案',[['piano',0,0,0,0,true],['bookcase',-1.28,-.35,0,.47,true],['tapestry',.14,-.52,.92],['snake-plant',1.13]]],
+ ['窗下博古',[['curtains',-.82,-.37,.66],['study-cabinet',.5],['vase',.76,0,.5],['plant',.23,0,1.39]]],
  ['临窗小坐',[['sofa'],['floor-lamp',-1.39,-.1],['rug',0,.89],['coffee-table',0,.93,.024],['portable-lantern',-.18,.96,.389],['armchair',1.53,.74,0,-1.04],['tapestry',-.22,-.49,1.01]]],
  ['妆台晨光',[['vanity'],['desk-chair',.26,.68,0,-2.48],['vase',-.36,.03,.78],['shelf',-.99,0],['plant',-1,0,.73],['books',-1.1,0,.301]]],
  ['书房一角',[['study-cabinet',-.88,-.56],['desk',.52,.47],['desk-chair',.84,-.16,0,-.23],['books',-.91,-.56,.797],['books',-.7,-.56,1.094],['table-lamp',1,.43,.73],['plant',.06,.48,.73],['frame',.69,-.72,.99]]],
@@ -11,7 +17,7 @@ const suites=[
  ['盥洗区',[['washbasin'],['mirror',0,-.2,1],['shelf',.72,0],['plant',.76,0,.73]]],
  ['围桌晚餐',[['dining-table'],['dining-chair',-1.02,0,0,1.57],['dining-chair',1.02,0,0,-1.57],['ceiling-lamp',0,0,1.35],['vase',0,0,.75]]]
 ];
-const ids=Object.keys(moonParts),items=[...suites,...ids.map(id=>[catalog[id].name,[[id]]])];
+const ids=Object.keys(moonParts),items=[...suites,...ids.map(id=>[moonNames[id]??catalog[id].name,[[id]]]),...Object.entries(moonAlternates).map(([id,label])=>[label,[[id,0,0,0,0,true]]])];
 const $=selector=>document.querySelector(selector),menu=$('#menu'),canvas=$('canvas'),hint=$('#hint');
 for(const [i,[name]] of items.entries())menu.add(new Option((i<suites.length?'搭配 · ':'单件 · ')+name,i));
 let renderer;
@@ -38,7 +44,7 @@ function draw(){
 }
 function refresh(){if(!frame)frame=requestAnimationFrame(draw)}
 function resize(){renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);refresh()}
-function tint(){stage.traverse(o=>{const k=o.material?.name;if(k&&palette[k])o.material.color.set(colors[k]??palette[k][1])});refresh()}
+function tint(){stage.traverse(o=>{const k=o.material?.name;if(k&&palette[k])o.material.color.set(colors[k]??o.material.userData.moonDefault??palette[k][1])});refresh()}
 function show(i){
  index=(i+items.length)%items.length;menu.value=String(index);
  const [name,layout]=items[index],group=index<suites.length;
@@ -51,10 +57,10 @@ function show(i){
   const b=document.createElement('button');b.textContent=tea?'收起茶具':'摆上茶具';
   b.onclick=()=>{const pose=[yaw,pitch,zoom];tea=!tea;show(index);[yaw,pitch,zoom]=pose;refresh()};parts.append(b);
  }
- for(const [id,x=0,z=0,y=0,angle=0] of layout){
-  const spec=moonSize(catalog[id]),model=createMoon(spec,!group&&tea);
+ for(const [id,x=0,z=0,y=0,angle=0,alternate=false] of layout){
+  const spec=moonSize(catalog[id]),model=createMoon(spec,!group&&tea,alternate);
   model.position.set(x,y,z);model.rotation.y=angle;stage.add(model);bounds.expandByObject(model);model.traverse(o=>{if(o.isMesh)finishes.add(o.material.name)});
-  if(group&&!keys.has(id))button(spec.name,suites.length+ids.indexOf(id));keys.add(id);
+  if(group&&!keys.has(id))button(alternate?moonAlternates[id]:moonNames[id]??spec.name,suites.length+(alternate?ids.length+Object.keys(moonAlternates).indexOf(id):ids.indexOf(id)));keys.add(id);
   if(['floor','surface'].includes(spec.placement)){
    const shadow=new T.Mesh(new T.PlaneGeometry(spec.width*1.64,spec.depth*1.58),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
    shadow.rotation.order='YXZ';shadow.rotation.set(-Math.PI/2,angle,0);shadow.position.set(x,y+.001,z);stage.add(shadow);

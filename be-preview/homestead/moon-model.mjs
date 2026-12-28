@@ -1,10 +1,10 @@
 import {createRefinedMoon} from './moon-refined.mjs?v=1';
 import * as T from '../park-vendor/three.module.js';
-import {palette,moonSize} from './moon-style.mjs?v=4';
+import {palette,moonSize} from './moon-style.mjs?v=5';
 
 // Dimensions are in metres. Merge static parts by finish and moving parent.
 // The view shares the immutable template; each item owns its own materials.
-export function createMoon(spec,tea=true){
+export function createMoon(spec,tea=true,alternate=false){
  if(['sofa','armchair','double-bed','coffee-table'].includes(spec.id))return createRefinedMoon(spec,tea);
  spec=moonSize(spec);
  const {id,width:w,height:h,depth:d}=spec,root=new T.Group(),groups=new Map();
@@ -38,7 +38,156 @@ export function createMoon(spec,tea=true){
    block('wood',side*r*f,base+b/2,z,.014,b,.016);
   }
  }
- if(['desk-chair','dining-chair'].includes(id)){
+ // Keep the catalogue footprint and the existing switch / door pivots.
+ function rod(k,a,b,r,tip=r){
+  const p=new T.Vector3(...a),q=new T.Vector3(...b),v=q.clone().sub(p),mid=p.lerp(q,.5);
+  const g=new T.CylinderGeometry(tip,r,v.length(),6).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.normalize()));
+  add(k,g,mid.x,mid.y,mid.z);
+ }
+ function oval(k,x,y,z,a,b,c){
+  add(k,new T.SphereGeometry(1,12,7).scale(a,b,c),x,y,z);
+ }
+ function vessel(k,x,y,z,a,b,c,profile){
+  const g=new T.LatheGeometry(profile.map(([u,v])=>new T.Vector2(u,v)),20).scale(a,b,c);
+  add(k,g,x,y,z);
+ }
+ if(id==='retro-fridge'){
+  block('wood',0,h/2,-.033,w,h,d-.066,.018);
+  for(const [y,H] of [[.208,.324],[.679,.615]]){
+   block('stone',0,h*y,d/2-.034,w-.039,h*H,.063,.016);
+   block('metal',-w*.315,h*y,d/2-.001,.013,H*h*.49,.009);
+  }
+  for(let i=-4;i<=4;i++)block('metal',i*.063,.038,d/2-.065,.041,.007,.004);
+ }else if(id==='stove'||id==='sink'){
+  const basin=id==='sink',top=.91;
+  block('wood',0,.047,0,w*.91,.094,d*.87);
+  block('wood',0,.465,-d*.46,w,.75,.045);
+  for(const side of [-1,1]){
+   block('wood',side*(w/2-.019),.465,0,.038,.75,d-.085);
+   const door=moving(side<0?'doorLeft':'doorRight',side*(w/2-.012),.465,d/2-.037);
+   block('wood',-side*(w*.25-.008),0,0,w*.5-.016,.746,.038,.009,door);
+   block('metal',-side*(w*.5-.068),.218,.025,.012,.19,.012,0,door);
+  }
+  block('wood',0,.105,0,w,.03,d-.055);
+  if(basin){
+   for(const side of [-1,1]){
+    block('stone',side*w*.415,top-.035,0,w*.17,.07,d);
+    block('stone',0,top-.035,side*d*.392,w*.66,.07,d*.216);
+    block('metal',side*w*.32,.806,0,.018,.19,d*.57);
+    block('metal',0,.806,side*d*.275,w*.64,.19,.018);
+   }
+   block('metal',0,.712,0,w*.66,.02,d*.58);
+   disk('wood',0,.725,0,.036,.005);
+   // Low deck-mounted mixer stays below the rear window sightline.
+   block('metal',0,.923,-d*.263,.052,.032,.243,.01);
+  }else{
+   block('stone',0,top-.04,0,w,.06,d,.012);
+   block('glass',0,top-.013,0,w*.86,.01,d*.73);
+   for(const side of [-1,1]){
+    add('metal',new T.TorusGeometry(.132,.004,4,20).rotateX(pi/2),side*.187,.906,-.04);
+    disk('metal',side*.065,.906,.205,.021,.008);
+   }
+  }
+ }else if(id==='shower-unit'){
+  block('stone',0,.035,0,w,.07,d,.02);
+  block('stone',0,h/2,-d/2+.027,w,h,.052);
+  for(const side of [-1,1]){
+   const x=side*(w/2-.018);
+   block('glass',x,.985,0,.009,1.83,d-.046);
+   for(const z of [-d/2+.048,d/2-.02])block('metal',x,.986,z,.025,1.84,.026);
+   block('metal',x,1.91,0,.024,.022,d);
+  }
+  block('glass',-w*.267,.985,d/2-.022,w*.425,1.83,.01);
+  block('metal',-w*.049,.985,d/2-.022,.016,1.84,.025);
+  block('metal',0,1.91,d/2-.02,w,.022,.03);
+  disk('metal',0,1.448,-.48,.014,.985);
+  block('metal',0,1.94,-.301,.028,.026,.387);
+  disk('metal',0,1.912,-.12,.136,.037);
+  block('metal',0,.965,-.48,.27,.055,.068,.012);
+  block('metal',0,.073,-.38,.62,.006,.046);
+ }else if(id==='toilet'){
+  block('china',0,h*.5,-d*.37,w*.94,h,d*.26,.085);
+  block('metal',0,h-.09,-d*.237,.13,.043,.009,.004);
+  vessel('china',0,0,.076,w*.49,.425,d*.39,[[0,0],[.65,0],[.68,.35],[.99,.74],[1,.94],[.9,1],[0,1]]);
+  oval('stone',0,.438,.077,w*.478,.027,d*.37);
+ }else if(id==='bathtub'){
+  vessel('china',0,0,0,w*.47,h*.82,d*.475,[[0,0],[.65,0],[.78,.09],[.92,.42],[1,.97],[.985,1],[.922,1],[.83,.5],[.72,.22],[.57,.17],[0,.17]]);
+  disk('metal',w*.19,.176,0,.048,.012);
+  disk('metal',-w*.477,h*.485,0,.028,h*.97);
+  block('metal',-w*.408,h*.971,0,w*.157,.053,.054,.012);
+ }else if(id==='piano'){
+  if(alternate){
+   // Seven silk strings over a tapered soundboard and a separate trestle.
+   for(const side of [-1,1]){
+    const x=side*.553;
+    block('wood',x,.347,0,.084,.694,.39,.016);
+    block('wood',x,.04,0,.12,.08,.59,.018);
+    block('metal',x,.608,0,.091,.015,.406);
+   }
+   block('wood',0,.675,0,w,.07,.61,.021);
+   block('wood',0,.74,0,1.31,.066,.224,.03);
+   for(const x of [-.586,.586])block('metal',x,.781,0,.015,.021,.177);
+   for(let i=-3;i<=3;i++)block('paper',0,.793,i*.019,1.224,.002,.002);
+   for(let i=0;i<13;i++)disk('paper',-.52+i*.086,.774,-.083,.005,.003);
+  }else{
+   block('wood',0,h*.5,-d*.285,w*.98,h,d*.4,.024);
+   block('wood',0,h-.023,-d*.285,w,.046,d*.43,.015);
+   block('wood',0,.68,.029,w,.102,.51,.022);
+   block('metal',0,.977,-.093,w*.87,.009,.018);
+   for(const side of [-1,1]){
+    block('wood',side*w*.461,.338,.177,.088,.676,.112,.018);
+    block('wood',side*w*.461,.054,.01,.117,.108,.61,.02);
+   }
+   for(let i=0;i<36;i++){
+    const x=(i-17.5)*.037;
+    block('paper',x,.752,.167,.035,.044,.22);
+    if(i<35&&![2,6].includes(i%7))block('wood',x+.0185,.785,.126,.021,.023,.134);
+   }
+   for(const x of [-.076,0,.076])block('metal',x,.08,-.037,.037,.018,.15);
+  }
+ }else if(id==='monstera'||id==='snake-plant'){
+  const pine=id==='monstera',r=w*(pine?.32:.4),base=pine?.207:.335;
+  vessel('china',0,0,0,r,base,r*.87,[[0,0],[.59,0],[.62,.15],[.83,.31],[1,.91],[.98,1],[.88,1],[.85,.84],[0,.84]]);
+  oval('leaf',0,base*.88,0,r*.87,.039,r*.71);
+  if(pine){
+   const stem=[[0,.17,0],[-.09,.34,0],[.025,.526,0],[.061,.648,0],[-.055,.83,0]];
+   for(let i=1;i<stem.length;i++)rod('wood',stem[i-1],stem[i],.042-i*.006,.038-i*.006);
+   for(const [n,x,y,z,R] of [[1,.24,.422,-.02,.195],[2,-.258,.58,.02,.193],[3,.223,.68,.044,.16],[3,-.13,.70,-.14,.13],[4,-.055,.839,0,.191]]){
+    const knot=[x*.75,y-.058,z];
+    rod('wood',stem[n],knot,.016,.01);rod('wood',knot,[x,y,z],.011,.007);
+    oval('leaf',x,y,z,R,.058,R*.76);
+    oval('leaf',x*.92,y+.026,z+.021,R*.73,.051,R*.59);
+   }
+  }else for(let i=0;i<5;i++){
+   const a=i*2.4,x=.147*Math.cos(a),z=.161*Math.sin(a),y=h-.074-i*.09;
+   rod('wood',[0,.29,0],[x,y,z],.009,.004);
+   for(let j=0;j<8;j++){
+    const b=j*2.4;
+    add('leaf',new T.OctahedronGeometry(1).scale(.028,.067,.014).rotateZ(-.97).translate(.047,.032,0).rotateY(b),x,y-j*.036,z);
+   }
+  }
+ }else if(id==='curtains'){
+  rod('metal',[-w/2,h-.018,0],[w/2,h-.018,0],.012);
+  for(const side of [-1,1]){
+   const pos=[],index=[];
+   for(let i=0;i<=36;i++){
+    const x=side*(.012+(w*.48-.012)*i/36),z=.041*Math.cos(i*pi/3);
+    pos.push(x,.013+.006*Math.sin(i*pi/3),z,x,h-.023,z*.77);
+    const n=2*i;if(i)index.push(n-2,n-1,n,n,n-1,n+1);
+   }
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(index);g.computeVertexNormals();add('fabric',g,0,0,0);
+  }
+ }else if(id==='bookcase'&&alternate){
+  for(const side of [-1,1]){
+   block('wood',side*(w/2-.021),h/2,0,.042,h,.045);
+   block('wood',side*(w/2-.061),.041,0,.11,.082,d,.014);
+   block('wood',0,h/2+side*(h/2-.097),0,w,.039,.048);
+  }
+  block('metal',0,h*.49,0,.012,h*.84,.018);
+  for(let i=-5;i<=5;i++)if(i)block('wood',i*w*.077,h*.49,0,.016,h*.84,.021);
+  add('metal',new T.TorusGeometry(.267,.013,5,36),0,h*.57,.026);
+ }else if(['desk-chair','dining-chair'].includes(id)){
   const r=w*.5,t=Math.min(.046,w*.078),seat=spec.profile.spots[0][1]*h;
   const s=new T.Shape();
   s.moveTo(-r,d*.34);s.lineTo(-r,0);s.absellipse(0,0,r,d*.5,pi,2*pi,false,0);
@@ -52,7 +201,8 @@ export function createMoon(spec,tea=true){
   add('fabric',new T.CylinderGeometry(1,1,seat*.32,28).scale(r-t-.006,1,d*.39),0,seat*.84,d*.102);
   block('accent',0,seat+(h-seat)*.42,-d*.278,w*.62,(h-seat)*.83,d*.17,.05);
  }else if(['wardrobe','nightstand','kitchen-cabinet'].includes(id)){
-  const foot=h*.1,body=h-foot;
+  const foot=h*.1,body=h-foot-(id==='kitchen-cabinet'?.065:0);
+  if(id==='kitchen-cabinet')block('stone',0,h-.0325,0,w,.065,d,.011);
   block('wood',0,foot/2,0,w*.83,foot,d*.81,.012);
   block('wood',0,foot+body/2,-d*.46,w,body,d*.08,.025);
   for(const side of [-1,1]){
@@ -129,8 +279,8 @@ export function createMoon(spec,tea=true){
    if(i<3)block('metal',w*(i===1?.18:-.18),y+(h-.021-lift)/6,0,.014,(h-.021-lift)/3,d*.86);
   }
  }else if(id==='washbasin'){
-  block('wood',0,.37,0,w*.91,.6,d*.86,.02);
-  for(let i=-6;i<=6;i++)block('wood',i*w*.064,.37,d*.44,.018,.58,.02,.006);
+  block('wood',0,.465,0,w*.91,.4,d*.86,.02);
+  for(let i=-6;i<=6;i++)block('wood',i*w*.064,.465,d*.44,.018,.386,.02,.004);
   block('stone',0,.69,0,w,.052,d,.013);
   add('china',new T.LatheGeometry([[0,0],[.108,0],[.17,.096],[.17,.108],[.158,.108],[.098,.018],[0,.018]].map(a=>new T.Vector2(...a)),32),0,.716,.043);
   disk('metal',0,.796,-.17,.012,.168);
@@ -146,9 +296,13 @@ export function createMoon(spec,tea=true){
   const path=pot?[[0,0],[.72,0],[1,1],[.89,1],[.85,.8],[0,.8]]:[[0,0],[.55,0],[.94,.24],[1,.45],[.88,.63],[.36,.79],[.28,.95],[.35,1],[.24,1],[.18,.82],[0,.76]];
   add('china',new T.LatheGeometry(path.map(([a,b])=>new T.Vector2(a*r,b*y)),32),0,0,0);
   add('metal',new T.TorusGeometry(r*(pot?.984:.31),.004,5,32).rotateX(pi/2),0,y-.004,0);
-  if(pot)for(let i=0;i<13;i++){
-   const a=i*2.4,b=.19+i*.086,l=.113-i*.003;
-   add('leaf',new T.SphereGeometry(1,10,6).scale(.031,l,.011).rotateZ(-b).translate(l*Math.sin(b),l*Math.cos(b),0).rotateY(a),0,y*.81,0);
+  if(pot)for(let i=0;i<5;i++){
+   const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a),l=.092+.023*(i%3),top=.342-i*.031;
+   rod('leaf',[0,y*.84,0],[l*dx,top,l*dz],.003,.0015);
+   for(let j=1;j<=5;j++){
+    const t=.42+j*.11;
+    for(const sign of [-1,1])add('leaf',new T.OctahedronGeometry(1).scale(.033,.004,.011).rotateY(-a+sign*1.09),l*t*dx-sign*.023*dz,y*.84+(top-y*.84)*t,l*t*dz+sign*.023*dx);
+   }
   }
  }else if(id==='tapestry'||id==='frame'){
   block('wood',0,h/2,0,w,h,d*.6);
@@ -195,6 +349,11 @@ export function createMoon(spec,tea=true){
   }
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
   const material=new T.MeshStandardMaterial({color:palette[k][1],roughness:k==='fabric'?.89:k==='stone'?.38:.58,metalness:k==='metal'?.46:0});
+  if(k==='glass'&&id==='shower-unit'||k==='fabric'&&id==='curtains'){
+   material.transparent=true;material.opacity=id==='curtains'?.62:.19;material.depthWrite=false;material.side=T.DoubleSide;
+  }
+  if(id==='stove'&&k==='glass')material.color.set('#393c3a');
+  material.userData.moonDefault=material.color.getHex();
   material.name=k;parent.add(new T.Mesh(geo,material));
  }
  return root;

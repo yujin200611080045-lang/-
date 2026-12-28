@@ -1,7 +1,7 @@
-import {moonParts} from './moon-style.mjs?v=4';
-import {createMoon} from './moon-model.mjs?v=4';
+import {moonParts} from './moon-style.mjs?v=5';
+import {createMoon} from './moon-model.mjs?v=5';
 const isMoon=row=>!!(row.moon?.enabled&&moonParts[row.modelId]);
-const cacheKey=row=>isMoon(row)?'moon/'+row.modelId:row.modelId;
+const cacheKey=row=>isMoon(row)?'moon/'+row.modelId+(row.moon.alternate?'/alt':''):row.modelId;
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
 import {markHome} from './startup-diagnostics.mjs?v=3';
 import {disposeModelTemplate} from './model-template-disposal.mjs?v=1';
@@ -10,7 +10,7 @@ import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {furnitureCatalog,materialChannel,modelUrl} from './furniture-catalog.mjs?v=8';
 import {localPoint,poseAngle,rotateXZ,worldPoint} from './build-transform.mjs?v=1';
-import {itemSpec,resolvedPlacement} from './furniture-state.mjs?v=38';
+import {itemSpec,resolvedPlacement} from './furniture-state.mjs?v=39';
 
 const loader=new GLTFLoader(),now=()=>performance.now();
 function pattern(kind){
@@ -72,7 +72,7 @@ export function createFurnitureView(scene,changed){
   if(packages.has(key))return packages.get(key);
   const record={asset:null,error:null,last:now()};
   if(isMoon(row)){
-   record.asset=createMoon(furnitureCatalog[id]);record.promise=Promise.resolve(record.asset);
+   record.asset=createMoon(furnitureCatalog[id],true,row.moon.alternate);record.promise=Promise.resolve(record.asset);
    packages.set(key,record);return record;
   }
   pendingLoads++;markHome('furniture-model-request',{pending:pendingLoads,cached:packages.size});record.promise=modelDecodeQueue.run(()=>loader.loadAsync(modelUrl(id)),{cancelled:()=>disposed}).then(gltf=>{

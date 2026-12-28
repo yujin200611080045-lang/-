@@ -1,16 +1,16 @@
-import {moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=4';
+import {moonNames,moonAlternates,moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=5';
 import {furnitureLinks} from '../phone-shared-furniture.mjs?v=1';
 import {furnishingTarget} from './estate-furniture.mjs?v=1';
-import {villaRooms,roomBill,arrangeVillaRoom,moonSuite,arrangeMoonSuite} from './villa-rooms.mjs?v=6';
+import {villaRooms,roomBill,arrangeVillaRoom,moonSuite,arrangeMoonSuite,refreshMoonSuite} from './villa-rooms.mjs?v=7';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {lampSettings} from './light-budget.mjs?v=1';
 import {cellPoint,cellSize} from './build-plan.mjs?v=8';
 import {localPoint} from './build-transform.mjs?v=1';
 import {items as resourceItems} from './harvest.mjs?v=12';
 import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=8';
-import {canUseFurniture} from './furniture-view.mjs?v=26';
+import {canUseFurniture} from './furniture-view.mjs?v=27';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
- itemSpec,resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=38';
+ itemSpec,resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=39';
 
 const rad=Math.PI/180;
 const round=value=>Math.round(value*10000)/10000;
@@ -241,7 +241,11 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   if(canUseFurniture(spec))tools.append(button(draft.interaction.on?'关闭':'开启','switch'));
   if(getFurniture().items.find(item=>item.id===draft.id)?.placement)tools.append(button('收回仓库','return'));
   const parts=moonParts[spec.id];
-  if(parts)tools.append(select('家具款式',[['base','原款'],['moon','月白']],draft.moon?.enabled?'moon':'base'));
+  if(parts){
+   const choices=[['base','原款'],['moon','月白 · '+(moonNames[spec.id]??spec.name)]];
+   if(moonAlternates[spec.id])choices.push(['alternate','月白 · '+moonAlternates[spec.id]]);
+   tools.append(select('家具款式',choices,draft.moon?.enabled?(draft.moon.alternate?'alternate':'moon'):'base'));
+  }
   if(parts&&draft.moon?.enabled){
    if(spec.id==='coffee-table')tools.append(checkbox('摆放茶具',!!draft.moon.tea));
    const group=make('details',null,{class:'beFurnishMaterials'});group.open=true;
@@ -270,7 +274,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const tabs=make('div',null,{class:'beFurnishRow beFurnishTabs'});
   const views=mode==='decorate'?[['warehouse','家具仓库'],['craft','制作'],['placed','已摆放'],['presets','预设布置']]:[['craft','制作'],['warehouse','家具仓库']];
   for(const [id,label] of views)tabs.append(button(label,'tab:'+id,{'aria-pressed':String(tab===id)}));
-  const gallery=make('a','月白展厅',{href:new URL('./moon.html?v=2',import.meta.url).href,target:'_blank',rel:'noopener'});
+  const gallery=make('a','月白展厅',{href:new URL('./moon.html?v=3',import.meta.url).href,target:'_blank',rel:'noopener'});
   gallery.style.cssText='color:inherit;white-space:nowrap;padding:8px';tabs.append(gallery);
   const controls=make('div',null,{class:'beFurnishRow beFurnishFilter'});
   if(tab!=='presets'){
@@ -298,7 +302,10 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
     if(count)card.append(make('small',needs.map(([k,n])=>resourceItems[k].name+' '+n+'（有 '+(inventory[k]??0)+'）').join(' · ')));
     const apply=button(!pending.length?'已布置完成':short?'材料不足':count?'制作并布置全屋':'一键布置全屋','whole');
     apply.disabled=short||!pending.length||!!draft;
-    card.append(apply);list.append(card);
+    card.append(apply);
+    const {count:outdated}=refreshMoonSuite(storage,current);
+    if(outdated)card.append(button('旧版精装换月白 · '+outdated+' 件','refresh-moon'));
+    list.append(card);
    }
    for(const [index,[name,items]] of villaRooms(current,floor).entries()){
     const {cost,missing}=roomBill(storage,items);
@@ -307,7 +314,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
     const card=make('article',null,{class:'beFurnishPreset'});
     const counts=new Map();
     for(const [id] of items)counts.set(id,(counts.get(id)??0)+1);
-    card.append(make('strong',name),make('small',[...counts].map(([id,n])=>furnitureCatalog[id].name+(n>1?' × '+n:'')).join(' · ')));
+    card.append(make('strong',name),make('small',[...counts].map(([id,n])=>(current.fixedLayout?moonNames[id]??furnitureCatalog[id].name:furnitureCatalog[id].name)+(n>1?' × '+n:'')).join(' · ')));
     if(needs.length){
      const total=Object.values(missing).reduce((a,b)=>a+b,0);
      card.append(make('small','补做 '+total+' 件 · '+needs.map(([k,n])=>resourceItems[k].name+' '+n+'（有 '+(inventory[k]??0)+'）').join(' · ')));
@@ -322,20 +329,23 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
     const card=make('article',null,{class:'beFurnishPreset'});
     card.append(make('strong',scheme.name),make('small',scheme.items.map(([id])=>furnitureCatalog[id]?.name??id).join(' · ')));
     const apply=button(owned?'应用布置':'仓库缺少家具','preset:'+scheme.id);apply.disabled=!owned;
-    card.append(apply);list.append(card);
+    card.append(apply);
+    list.append(card);
    }
    return;
   }
   const placed=tab==='placed'?itemsFor(storage,houseId,currentSlot()?.level.id):null;
   const catalog=placed?placed.flatMap(row=>furnitureCatalog[row.modelId]?[[row.id,itemSpec(row)]]:[]):Object.entries(furnitureCatalog);
-  const visible=catalog.filter(([,spec])=>(!category||spec.category===category)&&(!query||spec.name.includes(query)||spec.id.includes(query.toLowerCase()))&&
+  const visible=catalog.filter(([,spec])=>(!category||spec.category===category)&&(!query||spec.name.includes(query)||moonNames[spec.id]?.includes(query)||moonAlternates[spec.id]?.includes(query)||spec.id.includes(query.toLowerCase()))&&
    (tab!=='warehouse'||inWarehouse(storage,spec.id).length));
   if(!visible.length){list.append(make('p',tab==='warehouse'?'仓库暂无匹配家具。可以到「制作」里制作。':'没有匹配的家具'));return}
   for(const [id,spec] of visible){
    const image=make('img',null,{src:thumbUrl(spec.id),loading:'lazy',decoding:'async',alt:''});
    const element=make('article',null,{class:'beFurnishCard'});
    const action=button('','item:'+id);
-   action.append(image,make('strong',spec.name));
+   const finish=placed?.find(r=>r.id===id)?.moon;
+   const title=finish?.enabled?(finish.alternate?moonAlternates[spec.id]:moonNames[spec.id])??spec.name:spec.name;
+   action.append(image,make('strong',finish?.enabled?'月白 · '+title:title));
    const stocked=inWarehouse(storage,spec.id).length;
    const caption=tab==='craft'?'可制作 '+canCraftFurniture(inventory,spec)+' 件':tab==='warehouse'?'库存 '+stocked:'移动或改色';
    if(placed&&multi)action.setAttribute('aria-pressed',String(selected.has(id)));
@@ -426,7 +436,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    renderControls();if(draft.placement)draftCandidate(draft.placement);return;
   }
   if(field==='家具款式'&&draft){
-   draft={...draft,moon:{...(draft.modelId==='coffee-table'&&!draft.moon?{tea:true}:{}),...draft.moon,enabled:element.value==='moon'}};
+   draft={...draft,moon:{...(draft.modelId==='coffee-table'&&!draft.moon?{tea:true}:{}),...draft.moon,enabled:element.value!=='base',alternate:element.value==='alternate'}};
    renderControls();if(draft.placement)draftCandidate(draft.placement);return;
   }
   if(field==='分类'){category=element.value;renderCards();return}
@@ -476,7 +486,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    lastScreen=null;draftCandidate(next);renderControls();return;
   }
   if(action==='reset-moon'&&draft){
-   draft={...draft,moon:{enabled:true,...(draft.modelId==='coffee-table'?{tea:!!draft.moon.tea}:{})}};renderControls();if(draft.placement)draftCandidate(draft.placement);return;
+   draft={...draft,moon:{enabled:true,...(draft.moon.alternate?{alternate:true}:{}),...(draft.modelId==='coffee-table'?{tea:!!draft.moon.tea}:{})}};renderControls();if(draft.placement)draftCandidate(draft.placement);return;
   }
   if(action==='reset-materials'&&draft){
    draft={...draft,materials:{}};renderControls();if(draft.placement)draftCandidate(draft.placement);return;
@@ -509,6 +519,10 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
     clearDraft();updateStatus('已收回仓库，附属物也已收回');
    }else if(action==='undo'||action==='redo'){
     await history(action);updateStatus(action==='undo'?'已撤销':'已重做');
+   }else if(action==='refresh-moon'&&!draft){
+    const {count,next}=refreshMoonSuite(getFurniture(),house());
+    if(!count||!window.confirm('将预设位置的 '+count+' 件原款换为月白，二楼钢琴换成古琴与琴案。保留已改色和自选款式，不消耗材料。继续吗？'))return;
+    await persist(next);updateStatus('已换款 '+count+' 件，可整组撤销');
    }else if(action==='whole'&&!draft){
     const current=house(),source=state();
     const {pending,cost}=moonSuite(source.furniture,current);

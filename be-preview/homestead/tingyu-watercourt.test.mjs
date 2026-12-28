@@ -617,3 +617,30 @@ test('whole Moon suite reuses placed sets, preserves inventory on conflicts and 
  const warehouse={...initial,furniture:{version:1,items:next.furniture.items.map(r=>({...r,placement:null}))}};
  assert.deepEqual(arrangeMoonSuite(warehouse,h).next.inventory,initial.inventory);
 });
+
+import {refreshMoonSuite} from './villa-rooms.mjs';
+test('Moon companion set covers the entire court and upgrades only unchanged legacy placements',()=>{
+ const h=estateFurnitureHouse(decorEstate),{next}=arrangeMoonSuite(decorState(),h);
+ const f=readIsland({island:JSON.parse(JSON.stringify(next))}).furniture;
+ assert.equal(f.items.length,98);
+ assert.ok(f.items.every(r=>r.moon?.enabled&&moonParts[r.modelId]));
+ assert.ok(f.items.some(r=>r.modelId==='piano'&&r.moon.alternate));
+ const legacy=structuredClone(f);
+ for(const row of legacy.items)if(['stove','sink','retro-fridge','piano','monstera','shower-unit','toilet'].includes(row.modelId))delete row.moon;
+ const {count,next:updated}=refreshMoonSuite(legacy,h);
+ assert.equal(count,19);
+ assert.equal(refreshMoonSuite(updated,h).count,0);
+ assert.deepEqual(updated.items.map(r=>r.placement),f.items.map(r=>r.placement));
+ assert.ok(updated.items.every(r=>r.moon?.enabled));
+ legacy.items.find(r=>r.modelId==='stove').materials={metal:{color:'#123456'}};
+ legacy.items.find(r=>r.modelId==='sink').moon={enabled:false};
+ legacy.items.find(r=>r.modelId==='piano').placement.x-=.5;
+ assert.equal(refreshMoonSuite(legacy,h).count,16);
+});
+test('Moon instruments and screen variants keep independent geometry within the reserved footprint',()=>{
+ for(const id of ['piano','bookcase']){
+  const spec=furnitureCatalog[id],m=createMoon(spec,true,true),b=new THREE.Box3().setFromObject(m);
+  assert.ok(b.min.x>=-spec.width/2-.001&&b.max.x<=spec.width/2+.001&&b.min.z>=-spec.depth/2-.001&&b.max.z<=spec.depth/2+.001);
+  m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
+ }
+});

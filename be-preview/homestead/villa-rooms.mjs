@@ -1,8 +1,8 @@
-import {moonParts} from './moon-style.mjs?v=4';
+import {moonParts} from './moon-style.mjs?v=5';
 // All positions are metres in house-local coordinates, turns are quarter turns.
 // Presets never replace an occupied slot or move a placed warehouse instance.
 import {furnitureCatalog as catalog} from './furniture-catalog.mjs?v=8';
-import {ceilingHeight,craftFurniture,furnitureLayout,placementError} from './furniture-state.mjs?v=38';
+import {ceilingHeight,craftFurniture,furnitureLayout,placementError} from './furniture-state.mjs?v=39';
 
 const bedroom=(x,z)=>[['double-bed',x,z],['nightstand',x-1.32,z],['nightstand',x+1.32,z]];
 const lounge=(x,z)=>[['sofa',x,z],['rug',x,z+1.48],['coffee-table',x,z+1.48],['floor-lamp',x-1.28,z]];
@@ -137,13 +137,34 @@ export function arrangeMoonSuite(state,house){
   const placement={buildingId:house.id,levelId:slot.level.id,x,z,y:slot.y,angle:turn*Math.PI/2};
   if(host)placement.parentId=host.row.id;
   if(spec.placement==='ceiling')placement.y=ceilingHeight(layout,slot,spec,placement)-spec.height;
-  const parts=moonParts[model];
-  const tones={wood:'#45332D',fabric:'#E6DFD2',accent:floor?'#84968F':'#9BABA0',china:'#A2B8AA',paper:'#F5EAD6',stone:'#D8D0C2'};
-  const moon=parts?{...Object.fromEntries(parts.filter(k=>tones[k]).map(k=>[k,tones[k]])),...(model==='coffee-table'?{tea:true}:{}),...original.moon,enabled:true}:null;
-  const row={...original,placement,...(moon?{moon}:{})};
+  const row={...original,placement,moon:suiteFinish(original,floor)};
   const issue=placementError(row,house,rows);
   if(issue)throw Error(room+' · '+spec.name+' · '+issue+'，未更改家具或材料');
   rows[i]=step.row=row;
  }
  return {stocked,next:{...stocked,furniture:{...stocked.furniture,items:rows}}};
+}
+
+function suiteFinish(row,floor){
+ const tones={wood:'#45332D',fabric:'#E6DFD2',accent:floor?'#84968F':'#9BABA0',china:'#A2B8AA',paper:'#F5EAD6',stone:'#D8D0C2'};
+ const model=row.modelId;
+ if(model==='stove')tones.glass='#393C3A';
+ if(model==='shower-unit')tones.metal='#524339';
+ if(model==='toilet')tones.china='#EEEAE1';
+ const colors=Object.fromEntries(moonParts[model].filter(k=>tones[k]).map(k=>[k,tones[k]]));
+ return {...colors,...(model==='coffee-table'?{tea:true}:{}),...(model==='piano'&&floor===1?{alternate:true}:{}),...row.moon,enabled:true};
+}
+// The original suite had no Moon overrides for these seven models.
+// Match only its anchors. Leave manually picked styles and materials untouched.
+export function refreshMoonSuite(furniture,house){
+ const eligible=new Set(['retro-fridge','sink','stove','monstera','shower-unit','toilet','piano']);
+ const changes=new Map();
+ const plan=moonPlan(house);
+ for(const row of furniture.items){
+  const p=row.placement;
+  if(p?.buildingId!==house.id||p.parentId||row.moon||Object.keys(row.materials??{}).length||!eligible.has(row.modelId))continue;
+  if(!plan.some(s=>s.model===row.modelId&&String(s.floor)===p.levelId&&Math.abs(s.x-p.x)<.001&&Math.abs(s.z-p.z)<.001))continue;
+  changes.set(row.id,{...row,moon:suiteFinish(row,Number(p.levelId))});
+ }
+ return {count:changes.size,next:{...furniture,items:furniture.items.map(r=>changes.get(r.id)??r)}};
 }
