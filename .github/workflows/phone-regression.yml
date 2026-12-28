@@ -219,7 +219,7 @@ jobs:
           const handoff=await ev('window.roomHandoffAudit');
           assert.ok(handoff?.sameCanvas&&handoff.sameStage&&handoff.locked);
           const memoryMetrics=await ev("({same:window.originalMemoryCanvas===document.querySelector('canvas'),canvases:document.querySelectorAll('canvas').length,triangles:Number(document.querySelector('.roomStage').dataset.memoryTotalTriangles),calls:Number(document.querySelector('.roomStage').dataset.memoryCalls),visible:Number(document.querySelector('.roomStage').dataset.memoryVisible)})");
-          assert.ok(memoryMetrics.same&&memoryMetrics.canvases===1);assert.ok(memoryMetrics.triangles>45000&&memoryMetrics.triangles<=47056);assert.ok(memoryMetrics.calls<=11&&memoryMetrics.visible>=3);
+          assert.ok(memoryMetrics.same&&memoryMetrics.canvases===1);assert.ok(memoryMetrics.triangles>45000&&memoryMetrics.triangles<=53000);assert.ok(memoryMetrics.calls<=11&&memoryMetrics.visible>=3);
           const memoryShot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync('/tmp/couple-room-render/memory-overview.png',Buffer.from(memoryShot.data,'base64'));
           await ev("Array.from(document.querySelectorAll('.beMemoryLabel')).find(x=>x.textContent==='餐厅').click()");
           let focused=false;
@@ -228,7 +228,10 @@ jobs:
           assert.ok(await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='餐桌'&&!b.hidden)"));
           await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='餐桌').click()");
           assert.equal(await ev('window.memoryRouteAudit'),'meals');
-          assert.ok(await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='冰箱贴'&&b.disabled)"));
+          assert.ok(await ev("Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='冰箱留言'&&!b.disabled)"));
+          await sleep(800);
+          assert.ok(await ev("(()=>{const buttons=[...document.querySelectorAll('.beMemoryHotspot')];return buttons.length===6&&buttons.every(b=>!b.hidden&&!b.disabled)&&buttons.every((b,i)=>buttons.slice(i+1).every(c=>{const a=b.getBoundingClientRect(),d=c.getBoundingClientRect();return a.right<=d.left||d.right<=a.left||a.bottom<=d.top||d.bottom<=a.top}))})()"),'six dining furniture buttons visible and non-overlapping');
+          const diningShot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync('/tmp/couple-room-render/expanded-dining.png',Buffer.from(diningShot.data,'base64'));
           await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(900);
           await ev("document.querySelector('button[data-memory-toggle]').click()");
           let living=false;for(let i=0;i<100;i++){living=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='focus' && Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='照片册'&&!b.hidden)");if(living)break;await sleep(100)}

@@ -114,11 +114,11 @@ test('chooser handoff adopts the live canvas before the observer can dispose it'
 });
 
 test('approved memory world is six real mesh batches with the approved natural arrangement',async()=>{
- const {buildMemoryMeshes,memoryPositions,memorySizes,memoryIds,memoryActions}=await import('./phone-couple-memory-models.mjs');
+ const {buildMemoryMeshes,memoryPositions,memorySizes,memoryIds,memoryActions,diningAnchors,diningBounds}=await import('./phone-couple-memory-models.mjs');
  const meshes=buildMemoryMeshes();
  assert.equal(meshes.length,6);assert.deepEqual(memoryIds,['living','dining','study','pet','collection','games']);
  assert.deepEqual(memoryPositions[1],[-8.92539,1.62702,-3.54785]);assert.deepEqual(memorySizes,[1,.82,.85,.83,.87,.86]);
- const triangles=meshes.reduce((sum,r)=>sum+(r.opaque.length+r.glass.length+r.feature.length+r.tableDecor.length)/30,0);assert.ok(triangles>45000&&triangles<=47056);assert.ok(meshes[0].feature.length===0&&meshes[1].feature.length>0&&meshes[1].tableDecor.length>0);assert.ok(meshes.slice(2).every(r=>r.feature.length===0&&r.tableDecor.length===0));
+ const triangles=meshes.reduce((sum,r)=>sum+(r.opaque.length+r.glass.length+r.feature.length+r.tableDecor.length)/30,0);assert.ok(triangles>45000&&triangles<=53000);assert.ok(meshes[0].feature.length===0&&meshes[1].feature.length>0&&meshes[1].tableDecor.length>0);assert.ok(meshes.slice(2).every(r=>r.feature.length===0&&r.tableDecor.length===0));
  for(const r of meshes)assert.ok(r.opaque.length>0&&r.opaque.every(Number.isFinite)&&r.glass.every(Number.isFinite)&&r.feature.every(Number.isFinite)&&r.tableDecor.every(Number.isFinite));
  assert.equal(meshes.filter(r=>r.glass.length).length,1);
  assert.deepEqual(memoryActions[0],[['纪念日','future'],['照片册','daily']]);assert.deepEqual(memoryActions[1],[['餐桌','meals'],['冰箱留言','fridge'],['食谱','recipes'],['口味备忘录','tastes'],['美食收藏','food-favorites'],['共同厨房','kitchen']]);assert.equal(memoryActions[5][0][1],'games');assert.ok(memoryActions[2].some(([label,route])=>label==='恋爱手记'&&route==='love-notes'));
@@ -142,4 +142,14 @@ test('portrait wheel loads no renderer before entering and keeps identity scope'
  assert.ok(wheel.includes('pointerdown')&&wheel.includes('pointerup')&&wheel.includes('data-wheel-next'));
  assert.doesNotMatch(wheel,/WebGLRenderer|mountCoupleRoom|openPreview\(/);assert.ok(css.includes('background:#fff')&&css.includes('opacity:.27'));
  assert.ok(core.includes("import('./phone-couple-wheel.mjs?v=1')"));
+});
+
+test('expanded dining room has six distinct real furniture anchors and room-specific fitting bounds',async()=>{
+ const {buildMemoryMeshes,diningAnchors,diningBounds,memoryActions}=await import('./phone-couple-memory-models.mjs');
+ const r=buildMemoryMeshes()[1];assert.equal(diningAnchors.length,memoryActions[1].length);
+ assert.ok(diningBounds.x>=2.6&&diningBounds.z>=2.2);
+ for(let i=0;i<diningAnchors.length;i++){const a=diningAnchors[i];assert.ok(a.every(Number.isFinite));assert.ok(Math.abs(a[0])<diningBounds.x&&Math.abs(a[2])<diningBounds.z);for(let j=i+1;j<diningAnchors.length;j++)assert.ok(Math.hypot(...a.map((n,k)=>n-diningAnchors[j][k]))>.5);}
+ const angle=-.19,ca=Math.cos(angle),sa=Math.sin(angle);
+ // Each projected attachment must be close to a mesh vertex, not a floating UI-only position.
+ const vertices=[r.opaque,r.feature,r.tableDecor];for(const [x,y,z] of diningAnchors){const p=[x*ca+z*sa,y,-x*sa+z*ca];assert.ok(vertices.some(v=>{for(let i=0;i<v.length;i+=10)if(Math.hypot(v[i]-p[0],v[i+1]-p[1],v[i+2]-p[2])<.34)return true;return false}),JSON.stringify(p));}
 });

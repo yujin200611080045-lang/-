@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions} from './phone-couple-memory-models.mjs?v=8';
+import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions,diningAnchors,diningBounds} from './phone-couple-memory-models.mjs?v=9';
 import {createAlbumModel} from './phone-couple-album-model.mjs?v=3';
 import {roomThemes} from './phone-couple-room-state.mjs?v=7';
 const vertex='attribute vec3 memoryColor; attribute float memoryAlpha; varying vec3 vN,vC; varying float vA; void main(){vN=normal;vC=memoryColor;vA=memoryAlpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -15,8 +15,8 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
  const layer=document.createElement('div');layer.className='beMemoryLabels';host.append(layer);
  const shadows=document.createElement('div');shadows.className='beMemoryShadows';host.prepend(shadows);
- const hotspotLayer=document.createElement('div');hotspotLayer.className='beMemoryHotspots';host.append(hotspotLayer);
- const anchors=[[[.32,.64,.32],[.83,1.54,-1.20]],[[.26,.95,.29],[-.91,1.06,-.49],[.12,.88,-.88],[.45,1.7,-1.40],[.92,.64,-.73],[.95,.99,-1.03]],[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
+ const hotspotLayer=document.createElement('div');hotspotLayer.className='beMemoryHotspots';const leaders=document.createElementNS('http://www.w3.org/2000/svg','svg');leaders.setAttribute('class','beMemoryLeaders');leaders.setAttribute('aria-hidden','true');host.append(leaders,hotspotLayer);
+ const anchors=[[[.32,.64,.32],[.83,1.54,-1.20]],diningAnchors,[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
  const right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3(),vertical=new T.Vector3(0,1,0);
  function basis(){forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));right.set(Math.cos(yaw),0,-Math.sin(yaw));up.crossVectors(forward,right).normalize()}
  function mesh(a,glass=false){
@@ -43,14 +43,14 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
    return {group,label,shadow,opaque,glass,feature,decor,count:(r.opaque.length+r.glass.length+r.feature.length+r.tableDecor.length)/30,hit:null};
   });
  }
- function notify(){hotspotLayer.replaceChildren();if(mode==='focus')memoryActions[selected].forEach(([label,route],i)=>{const b=document.createElement('button');b.type='button';b.className='beMemoryHotspot';b.textContent=label;b.disabled=!route;b.setAttribute('aria-label',label+(route?'':'，待开放'));b.onclick=()=>{if(route){if(route==='daily'&&interactiveFurniture)approach(route);else onNavigate(route)}};b.dataset.anchor=String(i);hotspotLayer.append(b)});onMode({mode,selected,name:memoryNames[selected],route:furniture?.route,actions:mode==='focus'?memoryActions[selected]:[]})}
+ function notify(){hotspotLayer.replaceChildren();leaders.replaceChildren();host.dataset.memoryRoom=memoryNames[selected];if(mode==='focus')memoryActions[selected].forEach(([label,route],i)=>{const b=document.createElement('button');b.type='button';b.className='beMemoryHotspot';b.textContent=label;b.disabled=!route;b.setAttribute('aria-label',label+(route?'':'，待开放'));b.onclick=()=>{if(route){if(route==='daily'&&interactiveFurniture)approach(route);else onNavigate(route)}};b.dataset.anchor=String(i);b.dataset.route=route||'';hotspotLayer.append(b);const line=document.createElementNS('http://www.w3.org/2000/svg','line');line.style.display='none';leaders.append(line)});onMode({mode,selected,name:memoryNames[selected],route:furniture?.route,actions:mode==='focus'?memoryActions[selected]:[]})}
  function local(i,a){const angle=[0,-.19,.13,.20,-.25,.07][i],ca=Math.cos(angle),sa=Math.sin(angle);return new T.Vector3(a[0]*ca+a[2]*sa,a[1],-a[0]*sa+a[2]*ca).multiplyScalar(memorySizes[i]).add(rooms[i].group.position)}
  function approach(route){if(furniture)return;if(route==='meals'){onNavigate(route);return}if(route!=='daily')return;selected=0;rooms[selected].group.position.copy(vec(memoryPositions[selected]));if(!album)buildAlbum();targetCenter.copy(album.group.position);targetZoom=2.05;furniture={route,start:null,fromYaw:yaw,fromPitch:pitch,ready:false};roomYaw=null;roomPitch=null;mode='furniture';notify()}
  function overview(){clearAlbum();furniture=null;roomYaw=Math.PI/4;roomPitch=.49;returning=false;mode='overview';targetZoom=.39;targetCenter.copy(overviewCenter);notify()}
  function focus(i){
   if(closed||!Number.isInteger(i)||i<0||i>=rooms.length)return;
-  clearAlbum();furniture=null;selected=i;targetZoom=.86;targetCenter.copy(roomCenter(i));
-  roomYaw=i===1?-.19:Math.PI/4;roomPitch=.49;returning=false;mode='focus';notify()
+  clearAlbum();furniture=null;selected=i;targetZoom=i===1?1.00:.86;targetCenter.copy(roomCenter(i));
+  roomYaw=i===1?-.19:Math.PI/4;roomPitch=i===1?.60:.49;returning=false;mode='focus';notify()
  }
  function back(){if(mode==='furniture'){focus(selected);return true}if(mode==='focus'){overview();return true}return false}
  function zoomBy(factor){if(furniture){if(furniture.ready&&furniture.route==='daily')targetZoom=clamp(targetZoom*factor,.75,2.2);return}if(closed||!Number.isFinite(factor)||factor<=0)return;returning=false;targetZoom=clamp(targetZoom*factor,.24,1.45);if(targetZoom<.77&&mode==='focus')overview()}
@@ -75,7 +75,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
    if(!reduced&&!(furniture&&i===selected))offset.add(new T.Vector3(Math.sin(t/4500+i*1.7)*.06,Math.sin(t/(2100+i*170)+i*1.3)*.09,0));
    r.group.position.copy(offset);
    const p=project(offset.clone().add(new T.Vector3(0,1.05*scale,0)));
-   let b=null,show=false;if(p){const points=[];for(const x of [-2.15,2.15])for(const y of [-.23,2.66])for(const z of [-2.15,2.15]){const q=project(offset.clone().add(new T.Vector3(x,y,z).multiplyScalar(scale)));if(q)points.push(q)}if(points.length===8){b=[Math.min(...points.map(q=>q[0])),Math.min(...points.map(q=>q[1])),Math.max(...points.map(q=>q[0])),Math.max(...points.map(q=>q[1]))];show=b[2]>0&&b[0]<w&&b[3]>0&&b[1]<h&&p[2]<95}}
+   let b=null,show=false;if(p){const points=[];for(const x of (i===1?[-diningBounds.x,diningBounds.x]:[-2.15,2.15]))for(const y of [-.23,2.66])for(const z of (i===1?[-diningBounds.z,diningBounds.z]:[-2.15,2.15])){const q=project(offset.clone().add(new T.Vector3(x,y,z).multiplyScalar(scale)));if(q)points.push(q)}if(points.length===8){b=[Math.min(...points.map(q=>q[0])),Math.min(...points.map(q=>q[1])),Math.max(...points.map(q=>q[0])),Math.max(...points.map(q=>q[1]))];show=b[2]>0&&b[0]<w&&b[3]>0&&b[1]<h&&p[2]<95}}
    if(mode==='preview'&&i!==0||mode==='focus'&&zoom>.79&&i!==selected||mode==='furniture'&&i!==selected)show=false;if(mode==='furniture'&&i===selected)show=furniture.route==='meals'||!furniture.ready;
    const reveal=i===5&&i!==selected?clamp((.58-zoom)/.15,0,1):1;if(reveal<.025)show=false;
    const fog=p?1-(1-clamp((p[2]-11)*.010,0,.30))*reveal:0;
@@ -88,7 +88,23 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
    r.label.style.left=(show&&p?p[0]:-100)+'px';r.label.style.top=(show&&b?b[3]+10:-100)+'px';r.label.style.opacity=label?String(1-fog):'0';r.label.style.pointerEvents=label?'auto':'none';r.label.tabIndex=label?0:-1;
    r.shadow.style.opacity=show&&b&&mode!=='furniture'?String((1-fog)*.85):'0';if(show&&b){r.shadow.style.left=((b[0]+b[2])/2)+'px';r.shadow.style.top=(b[3]+7)+'px';r.shadow.style.width=((b[2]-b[0])*.80)+'px';r.shadow.style.height=((b[2]-b[0])*.19)+'px'}
   });
-  if(mode==='focus'){const room=rooms[selected];if(room){const placed=[];for(const b of hotspotLayer.children){const a=anchors[selected]?.[Number(b.dataset.anchor)],p=a&&project(local(selected,a));b.hidden=!(p&&zoom>.65);if(b.hidden)continue;const bw=b.offsetWidth||64,bh=b.offsetHeight||38,x=clamp(p[0],bw/2+5,w-bw/2-5),y=clamp(p[1],bh/2+5,h-bh/2-5);let chosen=null;const offsets=[0,-48,48,-96,96,-144,144,-192,192].flatMap(dy=>[0,-92,92,-160,160].map(dx=>({dx,dy}))).sort((a,b)=>Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy));for(const {dx,dy} of offsets){const cx=clamp(x+dx,bw/2+5,w-bw/2-5),cy=clamp(y+dy,bh/2+5,h-bh/2-5);if(!placed.some(r=>Math.abs(r.x-cx)<(r.w+bw)/2+8&&Math.abs(r.y-cy)<(r.h+bh)/2+8)){chosen={x:cx,y:cy};break}}if(chosen===null){b.hidden=true;continue}placed.push({...chosen,w:bw,h:bh});b.style.left=chosen.x+'px';b.style.top=chosen.y+'px'}}}
+  if(mode==='focus'&&rooms[selected]){
+   const placed=[],dining=selected===1;
+   for(const b of hotspotLayer.children){
+    const idx=Number(b.dataset.anchor),a=anchors[selected]?.[idx],p=a&&project(local(selected,a)),line=leaders.children[idx];if(line)line.style.display='none';
+    b.hidden=!(p&&zoom>.65);if(b.hidden)continue;
+    const bw=b.offsetWidth||64,bh=b.offsetHeight||38,x=clamp(p[0],bw/2+7,w-bw/2-7),y=clamp(p[1],bh/2+7,h-bh/2-7);
+    const shifts=dining?[0,-32,32,-64,64,-96,96,-128,128]:[0,-48,48,-96,96,-144,144,-192,192];
+    const offsets=shifts.flatMap(dy=>shifts.map(dx=>({dx,dy}))).sort((a,b)=>Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy));
+    const fits=(cx,cy)=>!placed.some(r=>Math.abs(r.x-cx)<(r.w+bw)/2+7&&Math.abs(r.y-cy)<(r.h+bh)/2+7);
+    let chosen=null;
+    for(const {dx,dy} of offsets){const cx=clamp(x+dx,bw/2+7,w-bw/2-7),cy=clamp(y+dy,bh/2+7,h-bh/2-7);if(fits(cx,cy)){chosen={x:cx,y:cy};break}}
+    if(!chosen&&dining){const candidates=[];for(let cy=bh/2+7;cy<=h-bh/2-7;cy+=12)for(let cx=bw/2+7;cx<=w-bw/2-7;cx+=12)if(fits(cx,cy))candidates.push({x:cx,y:cy});chosen=candidates.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]}
+    if(!chosen){b.hidden=true;continue}
+    placed.push({...chosen,w:bw,h:bh});b.style.left=chosen.x+'px';b.style.top=chosen.y+'px';
+    if(dining&&line&&Math.hypot(chosen.x-p[0],chosen.y-p[1])>18){line.setAttribute('x1',p[0]);line.setAttribute('y1',p[1]);line.setAttribute('x2',chosen.x);line.setAttribute('y2',chosen.y);line.style.display=''}
+   }
+  }
   const plane=host.querySelector('.beFurniturePlane');
   if(album){
    album.group.visible=furniture?.route==='daily';const progress=furniture?.ready?1:clamp((t-(furniture?.start??t))/630,0,1),q=progress*progress*(3-2*progress);
@@ -130,7 +146,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
  host.addEventListener('be-album-turn',albumTurn);host.addEventListener('be-album-close',albumClose);host.addEventListener('be-album-reset',albumReset);
  function setTheme(key){if(key!==themeKey){const active=!!album,rotation=albumRotation.clone(),value=folding?folding.to:foldValue;if(turning)turning.commit();if(folding)folding.commit();themeKey=key;build();if(active){buildAlbum();foldValue=value;albumRotation.copy(rotation);album.setClosed(value)}}}
  function setTone(value){dark=!!value;for(const r of rooms)for(const o of r.group.children)o.material.uniforms.memoryBackground.value.setScalar(dark?.09:1)}
- function dispose(){if(closed)return;closed=true;host.removeEventListener('be-album-turn',albumTurn);host.removeEventListener('be-album-close',albumClose);host.removeEventListener('be-album-reset',albumReset);clearAlbum();clearModels();layer.remove();shadows.remove();hotspotLayer.remove();for(const key of ['memoryTriangles','memoryTotalTriangles','memoryCalls','memoryVisible','memoryZoom','memoryMode','memoryYaw','memoryPitch','memoryFurniture','memoryFurnitureReady'])delete host.dataset[key]}
+ function dispose(){if(closed)return;closed=true;host.removeEventListener('be-album-turn',albumTurn);host.removeEventListener('be-album-close',albumClose);host.removeEventListener('be-album-reset',albumReset);clearAlbum();clearModels();layer.remove();shadows.remove();hotspotLayer.remove();leaders.remove();for(const key of ['memoryTriangles','memoryTotalTriangles','memoryCalls','memoryVisible','memoryZoom','memoryMode','memoryYaw','memoryPitch','memoryFurniture','memoryFurnitureReady'])delete host.dataset[key]}
  build();notify();
  return {render,zoomBy,dragBy,orbitBy,panBy,tap,overview,focus,approach,back,albumEdgeAt,setTheme,setTone,dispose,get mode(){return mode},get furnitureRoute(){return furniture?.route}};
 }
