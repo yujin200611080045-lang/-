@@ -1,6 +1,6 @@
-import {furnitureSites} from './estate-furniture.mjs?v=1';
-import {createEstateScene} from './tingyu-estate-scene.mjs?v=10';
-import {estateVolumes,readEstates} from './tingyu-estate-lifecycle.mjs?v=2';
+import {furnitureSites} from './estate-furniture.mjs?v=2';
+import {createEstateScene} from './tingyu-estate-scene.mjs?v=11';
+import {estateVolumes,readEstates} from './tingyu-estate-lifecycle.mjs?v=3';
 import {recoveryProfile} from './home-recovery.mjs';
 import {gradingSites,gradeElevation} from './basement-grading.mjs?v=4';
 import {excavationCells,excavationAt} from './basement-excavation.mjs?v=3';
@@ -41,7 +41,7 @@ import {createAmbience} from './ambience.mjs?v=3';
 import {createWater} from './water.mjs?v=13';
 import {createWaterside} from './waterside.mjs?v=2';
 import {createWorld} from './world.mjs?v=17';
-import {qualityProfiles} from './state.mjs?v=43';
+import {qualityProfiles} from './state.mjs?v=44';
 import {createWalkingCamera} from './walk.mjs?v=105';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=73';
@@ -192,7 +192,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    if(!pose){clearEstateGhost();return;}
    const request=++estateGhostRequest;
    if(!estateGhost){
-    estateModule??=import('./tingyu-watercourt-model.mjs?v=19');
+    estateModule??=import('./tingyu-watercourt-model.mjs?v=20');
     let module;try{module=await estateModule;}catch(error){estateModule=null;throw error;}
     if(disposed||request!==estateGhostRequest)return;
     estateGhost=module.createTingyu();scene.add(estateGhost.root);
@@ -209,7 +209,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
   let outside=outdoorOf(state).objects;
   outdoor.sync(outside);outdoor.farm(outdoorOf(state).farm);
   world.structureFloors=(x,z)=>[...built.floors(x,z),...estateScene.floors(x,z),...outdoorContact(world,outside,x,z)];
-  world.blocksStructure=(x,z,feet,head,options)=>estateScene.collision(x,z,feet,head,options?.radius,options?.routeDoors===true&&Boolean(world.requestRouteDoor))||built.collision(x,z,feet,head,options?.radius,options?.routeDoors===true&&Boolean(options&&world.requestRouteDoor))||outdoorCollision(world,outside,x,z,feet,options?.radius,options?.ignoreFurniture)||
+  world.blocksStructure=(x,z,feet,head,options)=>estateScene.collision(x,z,feet,head,options?.radius,options?.routeDoors===true&&Boolean(world.requestRouteDoor),options?.ignoreFurniture)||built.collision(x,z,feet,head,options?.radius,options?.routeDoors===true&&Boolean(options&&world.requestRouteDoor))||outdoorCollision(world,outside,x,z,feet,options?.radius,options?.ignoreFurniture)||
    furnitureBlocks(x,z,feet,head,options?.radius,options?.ignoreFurniture);
   // Opening requests are emitted only by an actor blocked at the next route step.
   if(options.onRouteDoor)world.requestRouteDoor=(x,z,feet,head,radius)=>{
@@ -258,7 +258,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
  const freeSpots=(key,id,details)=>{const others=allActors().filter(([k])=>k!==key).map(([,a])=>a.snapshot().activity).filter(a=>a&&['approach','active','exit'].includes(a.phase));
    return details.spots.filter(p=>!others.some(a=>a.spot&&(a.id===id&&a.name==='躺下'&&details.modelId==='sofa'||Math.abs(a.spot.y-p.y)<.65&&Math.hypot(a.spot.x-p.x,a.spot.z-p.z)<.38||a.seatId===id&&p.mode==='stand')));
  };
- const activityDetails=id=>id?furnitureSpots(furniture,sites,id,furnitureBlocks)??outdoorActivityPoints(outside.find(row=>row.id===id),world.terrain):null;
+ const activityDetails=id=>id?estateScene.benchActivity(id)??furnitureSpots(furniture,sites,id,furnitureBlocks)??outdoorActivityPoints(outside.find(row=>row.id===id),world.terrain):null;
  function actFor(key,id,name){
    const actor=actorFor(key);let details=activityDetails(id);if(!details||!actor)return false;
    if(name==='躺下'&&details.modelId==='sofa'){
@@ -674,14 +674,17 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     if(!hit)return null;
     if(hit.surface)raycaster.far=Math.min(raycaster.far,hit.surface.distance+.06);
     if(camera===walk)raycaster.far=Math.min(raycaster.far,4.4+walk.arm());
-    return pickStructure(raycaster);
+    const structure=pickStructure(raycaster);
+    return structure?.benchId?null:structure;
    },
    pickFurniture(x,y,options={}){
     if(!terrainRay(x,y))return null;
     if(camera===walk)raycaster.far=Math.min(raycaster.far,4.2+walk.arm());
     const house=pickStructure(raycaster);
     if(house)raycaster.far=Math.min(raycaster.far,house.distance+.025);
-    return furnishing.pick(raycaster,options);
+    const item=furnishing.pick(raycaster,options);
+    if(!item&&!options.buildingId&&house?.benchId)return {...house,row:{id:house.benchId,modelId:'bench'}};
+    return item;
    },
    furnitureRay(x,y,house){
     if(!terrainRay(x,y))return null;

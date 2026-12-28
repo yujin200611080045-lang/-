@@ -1,4 +1,4 @@
-import {readEstates} from './tingyu-estate-lifecycle.mjs?v=2';
+import {readEstates} from './tingyu-estate-lifecycle.mjs?v=3';
 import {readHousehold} from './household.mjs?v=8';
 import {readTerrainEdits} from './terrain-edit.mjs?v=3';
 import {normalizeLook} from '../avatar-look.mjs';

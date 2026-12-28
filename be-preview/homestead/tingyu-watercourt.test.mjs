@@ -143,8 +143,8 @@ test('fixed estate site survey preserves terrain and objects, checks full rotate
  const world={terrain:{exploreRadius:150,experimental:true,sample:()=>({y:3,shore:9,waterLevel:null,wet:9})},nearby:()=>[]};
  const good=surveyEstateSite(world,pose,[]);
  assert.deepEqual(good.errors,[]);assert.ok(good.area>1390);assert.equal(good.y,3.015);
- const raw={id:'estate-test',architecture:estateType,revision:estateRevision,...pose,doors:{'tea:0':true,bad:true}};
- assert.deepEqual(readEstatePlacement(raw).doors,{'tea:0':true});
+ const raw={id:'estate-test',architecture:estateType,revision:estateRevision,...pose,doors:{'tea:0':true,'gate:0':true,bad:true}};
+ assert.deepEqual(readEstatePlacement(raw).doors,{'gate:0':true});
  assert.equal(readEstatePlacement({...raw,revision:99}),null);
  assert.ok(surveyEstateSite(world,pose,[raw]).errors.some(e=>e.includes('重叠')));
  const wet={...world,terrain:{...world.terrain,sample:(x,z)=>({y:3,shore:9,waterLevel:x>10?3.2:null})}};
@@ -165,17 +165,17 @@ test('rotated estate adapter shares floor heights, pond exclusion and individual
  assert.equal(estate.collision(px,pz,3,4.2),true);
  const [ox,oz]=worldPoint(raw,60,60);
  assert.equal(estate.collision(ox,oz,3,4.2),false);
- const door=estateDoors().find(d=>d.id==='tea:0'),[dx,dz]=worldPoint(raw,door.x1+door.width*.75,door.z1);
- assert.equal(estate.collision(dx,dz,3.32,4.52),true);
- assert.equal(estate.routeDoor(dx,dz,3.32,4.52)?.key,'tea:0');
- assert.ok(estate.setDoor('tea:0',true));assert.ok(model.setDoorOpen('tea:0',true));
- assert.equal(estate.collision(dx,dz,3.32,4.52),false);
- assert.equal(model.doorIsOpen('tea:0'),true);
+ const door=gateDoor,[dx,dz]=worldPoint(raw,door.x1+door.width*.75,door.z1);
+ assert.equal(estate.collision(dx,dz,3.035,4.235),true);
+ assert.equal(estate.routeDoor(dx,dz,3.035,4.235)?.key,'gate:0');
+ assert.ok(estate.setDoor('gate:0',true));assert.ok(model.setDoorOpen('gate:0',true));
+ assert.equal(estate.collision(dx,dz,3.035,4.235),false);
+ assert.equal(model.doorIsOpen('gate:0'),true);
  assert.equal(model.doorIsOpen(estateDoors()[0].id),false);
  assert.equal(estate.setDoor('bad',true),false);
  assert.equal(model.setDoorOpen('bad',true),false);
- assert.deepEqual(readEstatePlacement(JSON.parse(JSON.stringify(estate.placement))).doors,{'tea:0':true});
- model.setDoorStates({});assert.equal(model.doorIsOpen('tea:0'),false);model.dispose();
+ assert.deepEqual(readEstatePlacement(JSON.parse(JSON.stringify(estate.placement))).doors,{'gate:0':true});
+ model.setDoorStates({});assert.equal(model.doorIsOpen('gate:0'),false);model.dispose();
 });
 
 test('construction transaction, save reload, grade and pool mesh cut, individual opening and removal',()=>{
@@ -191,9 +191,9 @@ test('construction transaction, save reload, grade and pool mesh cut, individual
  assert.ok(Object.keys(estateCost).every(k=>!built.state.inventory[k]));
  assert.equal(built.state.terrainEdits,original.terrainEdits);
  assert.throws(()=>planEstateConstruction(built.state,world,pose));
- const opened=planEstateDoor(built.state,'estate-test','tea:0',true);
+ const opened=planEstateDoor(built.state,'estate-test','gate:0',true);
  const restored=readIsland({island:JSON.parse(JSON.stringify(opened))});
- assert.equal(restored.estates.length,1);assert.equal(restored.estates[0].doors['tea:0'],true);
+ assert.equal(restored.estates.length,1);assert.equal(restored.estates[0].doors['gate:0'],true);
  const e=restored.estates[0],sites=gradingSites(restored.estates),cuts=excavationCells(restored.estates);
  const [px,pz]=worldPoint(e,0,24),[gx,gz]=worldPoint(e,0,0);
  assert.equal(cuts.length,1);assert.ok(excavationAt(cuts,px,pz));assert.equal(excavationAt(cuts,gx,gz),null);
@@ -211,11 +211,11 @@ test('construction transaction, save reload, grade and pool mesh cut, individual
  }
  const scene=new THREE.Scene(),runtime=createEstateScene(scene);
  runtime.sync(restored.estates);assert.equal(scene.children.length,1);
- const root=scene.children[0],door=estateDoors().find(d=>d.id==='tea:0'),[dx,dz]=worldPoint(e,door.x1+door.width*.75,door.z1);
- assert.equal(runtime.collision(dx,dz,e.y+.32,e.y+1.52),false);
- const closed=planEstateDoor(restored,e.id,'tea:0',false);runtime.sync(closed.estates);
- assert.equal(scene.children[0],root);assert.equal(runtime.collision(dx,dz,e.y+.32,e.y+1.52),true);
- assert.equal(runtime.routeDoor(dx,dz,e.y+.32,e.y+1.52)?.key,'tea:0');
+ const root=scene.children[0],door=estateDoors().find(d=>d.id==='gate:0'),[dx,dz]=worldPoint(e,door.x1+door.width*.75,door.z1);
+ assert.equal(runtime.collision(dx,dz,e.y+.035,e.y+1.235),false);
+ const closed=planEstateDoor(restored,e.id,'gate:0',false);runtime.sync(closed.estates);
+ assert.equal(scene.children[0],root);assert.equal(runtime.collision(dx,dz,e.y+.035,e.y+1.235),true);
+ assert.equal(runtime.routeDoor(dx,dz,e.y+.035,e.y+1.235)?.key,'gate:0');
  assert.ok(runtime.floors(gx,gz).some(s=>Math.abs(s.feet-e.y-.32)<1e-8));
  const removed=planEstateRemoval(closed,e.id);runtime.sync(removed.estates);assert.equal(scene.children.length,0);
  assert.deepEqual(gradingSites(removed.estates),[]);assert.deepEqual(excavationCells(removed.estates),[]);
@@ -643,4 +643,32 @@ test('Moon instruments and screen variants keep independent geometry within the 
   assert.ok(b.min.x>=-spec.width/2-.001&&b.max.x<=spec.width/2+.001&&b.min.z>=-spec.depth/2-.001&&b.max.z<=spec.depth/2+.001);
   m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
  }
+});
+
+import {teaBenches} from './tingyu-watercourt-plan.mjs';
+test('open tea pavilion permits bridge access, protects the pond and exposes usable fixed seats',()=>{
+ const e={...decorEstate,angle:Math.PI/3,y:3,x:13,z:-9,doors:{'tea:0':true}};
+ const scene=new THREE.Scene(),runtime=createEstateScene(scene);
+ runtime.sync([e]);runtime.setView(e.id,0);
+ assert.equal(estateDoors().some(d=>d.id==='tea:0'),false);
+ const feet=e.y+.32;
+ for(const u of [-.85,0,.85])for(let v=19.75;v<=24;v+=.1){
+  const p=worldPoint(e,u,v);
+  assert.equal(runtime.collision(...p,feet,feet+1.2,.18),false);
+  assert.equal(runtime.routeDoor(...p,feet,feet+1.2),null);
+ }
+ for(const r of teaBenches){
+  const [x,z]=worldPoint(e,r.x,r.z);
+  const hit=runtime.pick(new THREE.Raycaster(new THREE.Vector3(x,feet+1.8,z),new THREE.Vector3(0,-1,0)));
+  assert.ok(hit?.benchId);
+  assert.ok(runtime.collision(x,z,feet,feet+1.2,.18));
+  assert.equal(runtime.collision(x,z,feet+1.45,feet+1.55,.09),false);
+  const details=runtime.benchActivity(hit.benchId);
+  for(const s of details.spots){
+   assert.equal(runtime.collision(s.entry.x,s.entry.z,feet,feet+1.2,.18),false);
+   assert.equal(runtime.collision(s.x,s.z,s.y+.025,s.y+.82,.18,false,hit.benchId),false);
+   assert.ok(runtime.collision(s.x,s.z,feet,feet+1.2,.18,false,hit.benchId));
+  }
+ }
+ runtime.dispose();
 });

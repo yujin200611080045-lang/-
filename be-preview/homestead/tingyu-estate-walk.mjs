@@ -2,15 +2,14 @@ import {galleryBlocks} from './tingyu-moon-gallery.mjs?v=1';
 import {moonSize} from './moon-style.mjs?v=2';
 // Bridge the independent estate to the same walkingContact / characterPath
 // contract used by the homestead. This is an isolated world, not a saved house.
-import {court,circulation,contains,stairPoint,stairSurfaceAt,stairVisualHeightAt,doorSchedule,doorMotion,gateDoor,doorBase,doorHeight} from './tingyu-watercourt-plan.mjs?v=9';
+import {teaEdges,court,circulation,contains,stairPoint,stairSurfaceAt,stairVisualHeightAt,doorSchedule,doorMotion,gateDoor,doorBase,doorHeight} from './tingyu-watercourt-plan.mjs?v=10';
 import {characterPath} from './character-path.mjs';
 import {walkingContact} from './walk-contact.mjs?v=5';
 import {furnitureCatalog} from './furniture-catalog.mjs?v=8';
 import {furnitureCollider} from './furniture-state.mjs';
 
 const house={id:'tingyu-preview',x:0,z:0,y:0,angle:0};
-const teaDoor={id:'tea:0',group:'tea',floor:0,style:'public',x1:court.bridge[0],x2:court.bridge[2],z1:court.tea[1],z2:court.tea[1],width:court.bridge[2]-court.bridge[0]};
-export const estateDoors=()=>[...doorSchedule(),teaDoor,gateDoor];
+export const estateDoors=()=>[...doorSchedule(),gateDoor];
 const dist=(x,z,w)=>{
  const [a,b,c,d]=w,dx=c-a,dz=d-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
  return Math.hypot(x-a-t*dx,z-b-t*dz);
@@ -19,7 +18,6 @@ const slabs=[court.floors[0],court.floors[1]];
 const outdoor=[court.porch,circulation.apron,court.bridge,court.tea];
 const paths=[...circulation.sidePaths,circulation.frontPath,circulation.entryPath];
 const [a,b,c,d]=court.tea;
-const teaWalls=[[a,b,c,b,'glass',[[teaDoor.x1-a,teaDoor.x2-a]]],[a,b,a,d,'glass'],[c,b,c,d,'glass'],[a,d,c,d,'glass']];
 function solidSegments(w){
  const [x,z,X,Z,,opens=[]]=w,L=Math.hypot(X-x,Z-z),out=[];
  const at=t=>[x+(X-x)*t/L,z+(Z-z)*t/L];
@@ -28,7 +26,7 @@ function solidSegments(w){
  if(last<L)out.push([...at(last),...at(L)]);
  return out;
 }
-const walls=court.partitions.map((w,i)=>[...w,...court.facades[i],...(i?[]:teaWalls)].flatMap(solidSegments));
+const walls=court.partitions.map((w,i)=>[...w,...court.facades[i]].flatMap(solidSegments));
 export function leafSegments(door,open){
  const m=doorMotion(door),ux=(door.x2-door.x1)/door.width,uz=(door.z2-door.z1)/door.width;
  const point=(x,z)=>[door.x1+ux*x-uz*z,door.z1+uz*x+ux*z];
@@ -65,6 +63,12 @@ export function createEstateWorld({items=[],opened=[]}={}){
   if(options.requireSupport!==false)for(let k=0;k<8;k++){const a=k*Math.PI/4;if(!surface(x+radius*Math.cos(a),z+radius*Math.sin(a)).some(v=>v.feet>=feet-.246&&v.feet<=feet+.206))return true;}
   if(feet<y1-.22&&head>y1-.21&&has(slabs[1],x,z))return true;
   const floor=feet>=y1-.20?1:0;
+  // Low seats stop feet, not eye-level cameras. Four posts support the roof.
+  if(head>y0&&feet<3.16&&x>=a-radius-.5&&x<=c+radius+.5&&z>=b-radius&&z<=d+radius+.5){
+   if(feet<y0+.87&&teaEdges.some(edge=>dist(x,z,edge)<radius+.085))return true;
+   if(Math.min(Math.abs(x-a),Math.abs(x-c))<radius+.06&&Math.min(Math.abs(z-b),Math.abs(z-d))<radius+.06)return true;
+   if(x>c-1.02-radius&&Math.abs(z-d)<radius+.05)return true;
+  }
   // Low floor supports, full-height walls, upper glass guardrails.
   for(let i=0;i<2;i++){
    if(head<=court.floorY[i]||feet>=court.floorY[i]+court.heights[i]-.005)continue;

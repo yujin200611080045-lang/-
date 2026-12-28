@@ -1,6 +1,6 @@
 import {moonNames,moonAlternates,moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=5';
 import {furnitureLinks} from '../phone-shared-furniture.mjs?v=1';
-import {furnishingTarget} from './estate-furniture.mjs?v=1';
+import {furnishingTarget} from './estate-furniture.mjs?v=2';
 import {villaRooms,roomBill,arrangeVillaRoom,moonSuite,arrangeMoonSuite,refreshMoonSuite} from './villa-rooms.mjs?v=7';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {lampSettings} from './light-budget.mjs?v=1';
@@ -566,14 +566,14 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  }
  async function interact(hit){
   if(busy)return;
-  const row=getFurniture().items.find(item=>item.id===hit.row.id);
-  if(!row?.placement)return;
-  const links=onShared&&Object.hasOwn(furnitureLinks,row.modelId)?furnitureLinks[row.modelId]:[];
+  const row=hit.benchId?hit.row:getFurniture().items.find(item=>item.id===hit.row.id);
+  if(!hit.benchId&&!row?.placement)return;
+  const links=!hit.benchId&&onShared&&Object.hasOwn(furnitureLinks,row.modelId)?furnitureLinks[row.modelId]:[];
   if(!nearFurniture(row.id,links.length?hit.point:null)){onNotice('请靠近家具后互动');return}
   const spec=itemSpec(row),details=scene.furnitureInteractionPoints(row.id);
   if(!details&&!links.length){if(canUseFurniture(spec))await toggleFurniture(row,spec);return}
   closeActions();activeFurniture=row.id;sharedPoint=hit.point;actionPanel.hidden=false;
-  actionPanel.append(make('strong',spec.name));
+  actionPanel.append(make('strong',hit.benchId?'水榭 · 美人靠':spec.name));
   const list=make('div');
   function add(title,fn){const b=make('button',title,{type:'button'});b.onclick=()=>{closeActions();fn()};list.append(b)}
   for(const [label,route] of links)add(label,()=>onShared(route));

@@ -1,11 +1,11 @@
 // Live fixed-estate scene manager. Legacy grid buildings keep their own
 // renderer/editor. The scene owns these resources exactly once.
-import {createTingyu} from './tingyu-watercourt-model.mjs?v=19';
-import {createPlacedEstate} from './tingyu-estate-site.mjs?v=6';
-import {estateDoors} from './tingyu-estate-walk.mjs?v=4';
-import {readEstates} from './tingyu-estate-lifecycle.mjs?v=2';
-import {doorMotion,doorBase,doorHeight,court,contains} from './tingyu-watercourt-plan.mjs?v=9';
-import {localPoint} from './build-transform.mjs?v=1';
+import {createTingyu} from './tingyu-watercourt-model.mjs?v=20';
+import {createPlacedEstate} from './tingyu-estate-site.mjs?v=7';
+import {estateDoors} from './tingyu-estate-walk.mjs?v=5';
+import {readEstates} from './tingyu-estate-lifecycle.mjs?v=3';
+import {teaBenches,doorMotion,doorBase,doorHeight,court,contains} from './tingyu-watercourt-plan.mjs?v=10';
+import {localPoint,worldPoint} from './build-transform.mjs?v=1';
 export function createEstateScene(scene,{onAdd=()=>{}}={}){
  const models=new Map();
  function sync(records){
@@ -28,7 +28,40 @@ export function createEstateScene(scene,{onAdd=()=>{}}={}){
   }
  }
  function floors(x,z){return [...models.values()].flatMap(m=>m.contact.floors(x,z));}
- function collision(x,z,feet,head,radius,routeDoors){return [...models.values()].some(m=>m.contact.collision(x,z,feet,head,radius,routeDoors));}
+ // These seats are part of the estate, never inventory rows. Positions and
+ // hit tests use the same local axes as the cantilevered boards.
+ const benchKey=(e,i)=>'water-seat:'+i+':'+e.id;
+ function benchAt(e,p){
+  const y=p.y-e.y-court.floorY[0];
+  if(y<.34||y>.86)return null;
+  const [x,z]=localPoint(e,p.x,p.z);
+  for(const [i,r] of teaBenches.entries()){
+   const dx=x-r.x,dz=z-r.z,s=Math.sin(r.yaw),c=Math.cos(r.yaw);
+   if(Math.abs(dx*c-dz*s)<=r.length/2+.045&&Math.abs(dx*s+dz*c)<.29)return benchKey(e,i);
+  }
+  return null;
+ }
+ function benchActivity(id){
+  if(!id?.startsWith?.('water-seat:'))return null;
+  for(const {record:e} of models.values())for(const [i,r] of teaBenches.entries()){
+   if(id!==benchKey(e,i))continue;
+   const feet=e.y+court.floorY[0],facing=r.yaw+e.angle;
+   const spots=(i===2?[-.48,.48,-1.44,1.44]:[1.34,.65,-1.4].map(v=>i===0?v:-v)).map(u=>{
+    const [x,z]=worldPoint(e,r.x+u*Math.cos(r.yaw),r.z-u*Math.sin(r.yaw));
+    const entry={x:x+.67*Math.sin(facing),z:z+.67*Math.cos(facing),feet};
+    return {x,z,y:feet+.45,facing,entry,exit:entry,mode:'sit',width:.68,depth:.42};
+   });
+   return {actions:['坐下','休息'],durationSeconds:90,modelId:'bench',buildingId:e.id,levelId:'0',spots,capacity:spots.length};
+  }
+  return null;
+ }
+ function collision(x,z,feet,head,radius,routeDoors,seatId){
+  // Character activity probes the seated hip above the board. Walking never
+  // gets this exception, even for the actor approaching or leaving the seat.
+  const seat=benchActivity(seatId);
+  if(seat?.spots.some(p=>Math.abs(feet-p.y-.025)<.01&&Math.hypot(x-p.x,z-p.z)<.17))return false;
+  return [...models.values()].some(m=>m.contact.collision(x,z,feet,head,radius,routeDoors));
+ }
  function routeDoor(...args){for(const m of models.values()){const hit=m.contact.routeDoor(...args);if(hit)return {...hit,opening:m.model.doorMoving(hit.key)&&!!m.record.doors[hit.key]};}return null;}
  function advance(dt){let moved=false;for(const m of models.values())if(m.model.advance(dt)){moved=true;for(const d of estateDoors())if(!m.model.doorMoving(d.id))m.contact.setDoor(d.id,!!m.record.doors[d.id]);}return moved;}
  function entry(id){return models.get(id)?.contact.entry()??null;}
@@ -59,7 +92,7 @@ export function createEstateScene(scene,{onAdd=()=>{}}={}){
   const hit=raycaster.intersectObjects(targets,false)[0];if(!hit)return null;
   let node=hit.object;while(node&&node.parent!==scene)node=node.parent;
   const match=[...models.values()].find(m=>m.model.root===node);
-  return match?{estate:match.record,key:hit.object.userData.estateDoorIds?.[hit.instanceId],distance:hit.distance,point:hit.point}:null;
+  return match?{estate:match.record,benchId:benchAt(match.record,hit.point),key:hit.object.userData.estateDoorIds?.[hit.instanceId],distance:hit.distance,point:hit.point}:null;
  }
  function canToggle(id,key,actors=[]){
   const m=models.get(id),d=estateDoors().find(d=>d.id===key);if(!m||!d||m.model.doorMoving(key))return false;
@@ -80,5 +113,5 @@ export function createEstateScene(scene,{onAdd=()=>{}}={}){
  }
  function setView(id,floor){for(const [key,m] of models)m.model.setView(key===id?(floor===0?'first':'second'):'all');}
  function dispose(){for(const m of models.values())m.model.dispose();models.clear();}
- return {sync,updateDetail,advance,floors,collision,routeDoor,entry,outsideEntry,daylightAt,setDaylight,pick,canToggle,setView,dispose};
+ return {benchActivity,sync,updateDetail,advance,floors,collision,routeDoor,entry,outsideEntry,daylightAt,setDaylight,pick,canToggle,setView,dispose};
 }

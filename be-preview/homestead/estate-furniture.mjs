@@ -1,8 +1,8 @@
 // Furniture-only projection of the continuous estate. Never put this adapter
 // into the editable building list or serialize its derived collision shapes.
-import {court,circulation,contains,doorMotion} from './tingyu-watercourt-plan.mjs?v=9';
-import {estateDoors} from './tingyu-estate-walk.mjs?v=3';
-import {readEstatePlacement} from './tingyu-estate-site.mjs?v=4';
+import {teaEdges,court,circulation,contains,doorMotion} from './tingyu-watercourt-plan.mjs?v=10';
+import {estateDoors} from './tingyu-estate-walk.mjs?v=5';
+import {readEstatePlacement} from './tingyu-estate-site.mjs?v=7';
 let fixed;
 function makeFloor(index){
  const y=court.floorY[index],height=court.heights[index];
@@ -32,8 +32,9 @@ function makeFloor(index){
   }
  }
  if(!index){
-  const [a,b,c,d]=court.tea;
-  for(const line of [[a,b,court.bridge[0],b],[court.bridge[2],b,c,b],[a,b,a,d],[c,b,c,d],[a,d,c,d]])segment(...line,'glass');
+  // Fixed rails are neither glass nor valid supports for wall decorations.
+  for(const [x,z,u,v] of teaEdges)furniture.columns.push(rect((x+u)/2,(z+v)/2,Math.abs(u-x)/2+.085,Math.abs(v-z)/2+.085));
+  furniture.access.push(rect(0,court.tea[1],court.bridge[2],.65));
   const s=court.stair;
   furniture.access.push(rect(s.cx,s.cz,s.outer+.48,s.outer+.48));
  }else{

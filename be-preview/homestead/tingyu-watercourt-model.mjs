@@ -2,7 +2,7 @@ import {gallery} from './tingyu-moon-gallery.mjs?v=1';
 import {villaDetail} from './villa-detail.mjs?v=1';
 import {contactMap,finishSurface,finishGlass,finishLeaves} from './villa-finish.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
-import {court,stairPoint,planAudit,doorSchedule,doorMotion,circulation,gateDoor,doorBase,doorHeight,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=9';
+import {teaBenches,court,stairPoint,planAudit,doorSchedule,doorMotion,circulation,gateDoor,doorBase,doorHeight,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=10';
 
 // The prototype owns its entire scene graph, with no game state or save writes.
 // All straight building elements are instanced by material and cutaway layer.
@@ -104,12 +104,10 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
    run(band?'wall':'darkWood',a,b,0,sill,.16);
    run(band?'wall':'darkWood',a,b,top,h,.16);
    run('glass',a,b,sill,top,.035);
-   // The tea pavilion has continuous glazing between its four corner posts.
    // Frame only the entrance jambs there. Keep wide bays on the main facade.
-   const tea=layer==='garden',n=tea?1:Math.ceil((b-a)/(band?3.8:5.6));
+   const n=Math.ceil((b-a)/(band?3.8:5.6));
    for(let i=0;i<=n;i++){
     const p=a+(b-a)*i/n;
-    if(tea&&(p<.001||p>L-.001))continue;
     const half=i===0||i===n?.033:.028;
     run('darkWood',Math.max(a,p-half),Math.min(b,p+half),sill,top,.075);
    }
@@ -131,8 +129,8 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  }
  // Continuous hip/gable hybrid. Nested perimeter rings give a concave
  // slope, raised corners, a continuous ridge, and a thin structural fascia.
- function hipRoof(x,z,w,d,y,rise,ridgeRatio=.48){
-  const vertices=[],indices=[],steps=14,sideSteps=12,N=sideSteps*4;
+ function hipRoof(x,z,w,d,y,rise,ridgeRatio=.48,steps=14){
+  const vertices=[],indices=[],sideSteps=12,N=sideSteps*4;
   const ring=(t,i,offset=0)=>{
    const a=i/sideSteps,side=Math.floor(a)%4,u=(a%1)*2-1;
    const rx=w/2*(1-t)+w/2*ridgeRatio*t,rz=Math.max(.025,d/2*(1-t));
@@ -227,7 +225,7 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  const doorParts=[];
  function dressDoor(d){
   const {floor,style,x1,z1,x2,z2,width}=d,base=doorBase(d),h=doorHeight(d);
-  const parent=layers[d.group==='tea'||d.group==='gate'?'garden':floor?'upper':'lower'],g=new THREE.Group();parent.add(g);g.userData.doorId=d.id;
+  const parent=layers[d.group==='gate'?'garden':floor?'upper':'lower'],g=new THREE.Group();parent.add(g);g.userData.doorId=d.id;
   g.position.set(x1,base,z1);g.rotation.y=-Math.atan2(z2-z1,x2-x1);
   const part=(mat,x,y,z,w,H,depth)=>{if(w>0&&H>0){doorParts.push({g,mat,x,y,z,w,H,depth});}};
   const motion=doorMotion(d),{n,span}=motion;
@@ -270,8 +268,6 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  const doorLeaves=[];
  for(const d of doorSchedule())dressDoor(d);
  dressDoor(gateDoor);
- dressDoor({id:'tea:0',group:'tea',floor:0,style:'public',x1:court.bridge[0],x2:court.bridge[2],z1:court.tea[1],z2:court.tea[1],width:court.bridge[2]-court.bridge[0]});
- // Pavilion entrance is the same public glazed treatment, located on north face.
  // The open curved stair is a true set of wedge-shaped meshes.
  const st=court.stair,sv=[],si=[],segments=3;
  for(let i=0;i<st.steps;i++){
@@ -420,10 +416,38 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  slab('ground','stone',court.bridge,.32,.20);
  slab('ground','stone',court.tea,.32,.27);
  const [a,b,c,d]=court.tea,ty=.32,th=2.8;
- const opening=(c-a-(court.bridge[2]-court.bridge[0]))/2;
- for(const w of [[a,b,c,b,'glass',[[opening,c-a-opening]]],[a,b,a,d,'glass'],[c,b,c,d,'glass'],[a,d,c,d,'glass']])wall('garden',w,ty,th);
- for(const x of [a,c])for(const z of [b,d])box('garden','darkWood',x,ty+th/2,z,.105,th,.105);
- hipRoof(0,(b+d)/2,c-a+.9,d-b+.9,3.25,.72,.46);
+ // Open pavilion: the seat boards project over the pond, leaving the tea set clear.
+ for(const x of [a,c])for(const z of [b,d])box('garden','darkWood',x,ty+th/2,z,.115,th,.115);
+ for(const z of [b,d])box('garden','darkWood',0,3.04,z,c-a+.36,.16,.16);
+ for(const x of [a,c])box('garden','darkWood',x,2.94,(b+d)/2,.14,.14,d-b+.35);
+ for(const {x,z,yaw,length} of teaBenches){
+  const part=(u,v,y,w,h,depth,mat='darkWood')=>box('garden',mat,x+u*Math.cos(yaw)+v*Math.sin(yaw),ty+y,z-u*Math.sin(yaw)+v*Math.cos(yaw),w,h,depth,yaw);
+  part(0,0,.412,length,.076,.42,'wood');
+  part(0,-.235,.812,length+.08,.067,.092);
+  part(0,-.20,.584,length,.048,.046);
+  for(const f of [-.46,0,.46]){
+   part(length*f,-.028,.201,.102,.398,.355);
+   part(length*f,-.211,.61,.057,.367,.065);
+  }
+ }
+ // Two short rails flank the bridge. A partial screen frames the eastern corner.
+ for(const sign of [-1,1]){
+  const x=sign*(court.bridge[2]+.07);
+  box('garden','darkWood',x,ty+.4,b,.094,.8,.094);
+  bar('garden','darkWood',x,b,sign*c,b,ty+.785,.075,.086);
+ }
+ for(let j=0;j<7;j++)box('garden','darkWood',c-.16-j*.134,1.64,d,.045,2.64,.066);
+ // Pleated silk gathers at the entry posts. One double-sided mesh, no animation.
+ const folds=[],faces=[];
+ for(const side of [-1,1])for(let i=0;i<=8;i++){
+  const t=i/8,k=folds.length/3;
+  for(const [y,width] of [[.48,.32],[1.34,.095],[2.93,.51]])
+   folds.push(side*(c-.065-width*t),y,b-.086+(i%2?.022:-.022));
+  if(i)for(const j of [k,k+1])faces.push(j-3,j-2,j,j,j-2,j+1);
+ }
+ const silk=mesh('garden','reed',folds,faces);
+ silk.material=mats.silk=mats.reed.clone();mats.silk.color.setHex(0xf7f3e8);mats.silk.opacity=.56;silk.castShadow=false;
+ hipRoof(0,(b+d)/2,c-a+.9,d-b+.9,3.25,.72,.46,10);
  // Outer courtyard wall and a centred entry pavilion. No rear tea access.
  const edgeX=s[2],gateHalf=2.15;
  for(const r of [[-edgeX,s[1]+.2,-edgeX+.2,gateZ],[edgeX-.2,s[1]+.2,edgeX,gateZ],[-edgeX,gateZ-.2,-gateHalf,gateZ],[gateHalf,gateZ-.2,edgeX,gateZ]])box('garden','wall',(r[0]+r[2])/2,.8,(r[1]+r[3])/2,r[2]-r[0],1.6,r[3]-r[1]);

@@ -84,6 +84,14 @@ export const court=Object.freeze({
  facades:baseCourt.facades.map(f=>f.map(transformedWall)),
  stair:{...baseCourt.stair,cx:estateX(baseCourt.stair.cx),cz:estateZ(baseCourt.stair.cz),landing:[estateX(8.2),estateZ(7),estateX(8.2)+2.5,estateZ(10.4)-.95]}
 });
+// Along each bench u runs parallel to the water, v points back onto the deck.
+export const teaBenches=[
+ {x:tea[0]-.13,z:(tea[1]+tea[3])/2,yaw:Math.PI/2,length:4.78},
+ {x:tea[2]+.13,z:(tea[1]+tea[3])/2,yaw:-Math.PI/2,length:4.78},
+ {x:0,z:tea[3]+.13,yaw:Math.PI,length:5.90}
+];
+export const teaEdges=[[tea[0],tea[1],court.bridge[0],tea[1]],[court.bridge[2],tea[1],tea[2],tea[1]],
+ [tea[0],tea[1],tea[0],tea[3]],[tea[2],tea[1],tea[2],tea[3]],[tea[0],tea[3],tea[2],tea[3]]];
 // One door schedule is shared by geometry and future interaction/collision integration.
 export function doorSchedule(){
  return ['partitions','facades'].flatMap(group=>court[group].flatMap((walls,floor)=>walls.flatMap((w,index)=>(w[5]??[]).map(([a,b],j)=>{
@@ -110,7 +118,7 @@ export const circulation=Object.freeze({
 // Dressing room leaves slide outside their opening, on the bedroom face.
 export const gateDoor=Object.freeze({id:'gate:0',group:'gate',floor:0,style:'gate',x1:-2.03,x2:2.03,z1:court.site[3]-.2,z2:court.site[3]-.2,width:4.06});
 export const doorBase=d=>d.group==='gate'?.035:court.floorY[d.floor];
-export const doorHeight=d=>d.group==='gate'?2.40:d.group==='tea'?2.61:d.style==='public'?court.heights[d.floor]-.19:2.63;
+export const doorHeight=d=>d.group==='gate'?2.40:d.style==='public'?court.heights[d.floor]-.19:2.63;
 export function doorMotion(d){
  if(d.style==='gate'){
   const span=d.width/2;
@@ -209,8 +217,7 @@ export function planAudit(){
 export function auditCirculation({radius=.30,step=.20}={}){
  const issues=[],routes=[],p=court.pool,t=court.tea,b=court.bridge;
  const allLower=[...court.floors[0],court.porch,circulation.apron,...circulation.sidePaths,circulation.frontPath,circulation.entryPath,b,t];
- const teaWalls=[[t[0],t[1],t[2],t[1],'glass',[[b[0]-t[0],b[2]-t[0]]],['public']],
- [t[0],t[1],t[0],t[3],'glass'],[t[2],t[1],t[2],t[3],'glass'],[t[0],t[3],t[2],t[3],'glass']];
+ const teaWalls=teaEdges;
  const center=r=>[(r[0]+r[2])/2,(r[1]+r[3])/2];
  function segments(w,publicOnly){
   const [x,z,X,Z,,opens=[],styles=[]]=w,L=Math.hypot(X-x,Z-z);
