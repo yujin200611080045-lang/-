@@ -45,8 +45,47 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
   const dx=x2-x1,dz=z2-z1;
   box(layer,mat,(x1+x2)/2,y,(z1+z2)/2,Math.hypot(dx,dz),h,depth,-Math.atan2(dz,dx));
  }
+ // Fixed glazing keeps the original unbroken facade collision segment.
+ function gardenWindow(base,h,z){
+  const top=base+h-.56;
+  box('lower','wall',0,top+.28,z,13,.56,.16);
+  for(const y of [base+.05,top-.05])box('lower','darkWood',0,y,z,13,.10,.19);
+  box('lower','glass',0,(base+top)/2,z,13,top-base-.20,.035);
+  for(const x of [-6.44,-2,2.49,6.44])box('lower','darkWood',x,(base+top)/2,z,.064,top-base-.2,.12);
+  for(const side of [-1,1])for(let i=0;i<(side<0?11:6);i++)
+   box('lower','darkWood',side*(6.32-i*.135),(base+top)/2,z+.15,.062,top-base,.134);
+
+  // One metre between the facade and the plot edge. Keep the crowns shallow.
+  box('garden','wall',0,1.84,z-.94,13,3.68,.10);
+  box('garden','roofEdge',0,3.71,z-.92,13,.06,.16);
+  box('garden','wall',0,.125,z-.49,13,.25,.81);
+  function pine(cx,size,sign){
+   const point=(x,y)=>[cx+sign*x*size,.25+y*size];
+   function limb([x,y],[a,b],width){
+    item('garden','trunk','cylinder',(x+a)/2,(y+b)/2,z-.49,width,Math.hypot(a-x,b-y)+.04,width,0,-Math.atan2(a-x,b-y));
+   }
+   const stem=[[0,0],[.05,.34],[.126,.52],[.08,.67],[.204,.94]].map(([x,y])=>point(x,y));
+   for(let i=1;i<stem.length;i++)limb(stem[i-1],stem[i],size*(.055-i*.008));
+   for(const [level,x,y,w] of [[1,-.49,.45,.31],[2,.54,.58,.27],[3,-.22,.715,.27],[3,.417,.806,.205],[4,.204,.94,.255]]){
+    const tip=point(x,y);
+    if(level!==4)limb(stem[level],tip,.023*size);
+    item('garden','pine','shrub',tip[0],tip[1],z-.49,w*size*2,.155*size,.59);
+   }
+  }
+  pine(.14,3.16,-1);pine(4.93,2.28,1);pine(-4.96,2.62,-1);
+  for(const [x,w,h] of [[-3.55,1.1,.71],[-2.91,.71,.37],[-.81,.85,.46],[.13,1.2,.41],[1.02,1.04,.70],[1.5,.73,.37],[4.28,.71,.27],[5.08,1.1,.47]]){
+   ball('garden','rock',x,.24+h*.44,z-.53,w,h*1.24,.54);
+   ball('garden','leaf',x-.22,.27,z-.26,w*.74,.23,.29);
+  }
+ }
  function wall(layer,w,base,h){
   const [x1,z1,x2,z2,type,open=[]]=w,L=Math.hypot(x2-x1,z2-z1),ux=(x2-x1)/L,uz=(z2-z1)/L;
+  if(layer==='lower'&&type==='band'&&z1===-2&&x1< -6.5&&x2>6.5){
+   wall(layer,[x1,z1,-6.5,z2,type],base,h);
+   gardenWindow(base,h,z1);
+   wall(layer,[6.5,z1,x2,z2,type],base,h);
+   return;
+  }
   const run=(mat,a,b,lo,hi,depth)=>{if(b-a>.0001&&hi-lo>.0001)bar(layer,mat,x1+ux*a,z1+uz*a,x1+ux*b,z1+uz*b,base+(lo+hi)/2,hi-lo,depth)};
   const solid=type==='solid', band=type==='band';
   const head=solid?Math.min(2.70,h-.2):h-.10;
@@ -420,7 +459,7 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  for(const [x1,z1,x2,z2] of [[a,b,a,d],[c,b,c,d],[a,d,c,d]])bar('garden','darkWood',x1,z1,x2,z2,.34,.07,.10);
  for(const [mat,{positions,faces}] of roofBatches)emitMesh('roof',mat,positions,faces);
  roofBatches.clear();
- const geometries={box:new THREE.BoxGeometry(1,1,1),sphere:new THREE.IcosahedronGeometry(.5,1),shrub:new THREE.IcosahedronGeometry(.5,0),cylinder:new THREE.CylinderGeometry(.5,.65,1,7)};
+ const geometries={box:new THREE.BoxGeometry(1,1,1),sphere:new THREE.IcosahedronGeometry(.5,1),shrub:new THREE.IcosahedronGeometry(.5,0),cylinder:new THREE.CylinderGeometry(.5,.65,1,5,1,true)};
  // Use a shared instance allocation for static trim and moving door trim.
  // The moving matrices occupy a reserved tail; static geometry stays untouched.
  const doorPane=new THREE.PlaneGeometry(1,1),doorBatches=new Map();

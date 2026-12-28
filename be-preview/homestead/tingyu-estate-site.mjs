@@ -64,8 +64,10 @@ export function createPlacedEstate(raw,{items=[]}={}){
   return localSurfaces(u,v).map(s=>({...s,feet:placement.y+s.feet,...(Number.isFinite(s.visualFeet)?{visualFeet:placement.y+s.visualFeet}:{})}));
  }
  function collision(x,z,feet,head,radius=.18,routeDoors=false){
-  if(!near(x,z))return false;
   const [u,v]=localPoint(placement,x,z),lo=feet-placement.y,hi=head-placement.y,camera=head-feet<.3;
+  // Rear viewing garden and its plaster backdrop, elevated above the planter.
+  if(hi>0&&lo<3.74&&Math.abs(u)<6.5+radius&&v>=back-radius&&v<back+(lo<.25?.9:.14)+radius)return true;
+  if(!near(x,z))return false;
   if(lo<1.6&&hi>0&&boundary.some(w=>distance(u,v,w)<radius+.10))return true;
   if(camera)return inner.blocksStructure(u,v,lo,hi,{radius,routeDoors,requireSupport:false,camera:true});
   // Underlying terrain may never become a bridge across the decorative pool.

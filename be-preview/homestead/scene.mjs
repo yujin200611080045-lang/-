@@ -1,5 +1,5 @@
 import {furnitureSites} from './estate-furniture.mjs?v=1';
-import {createEstateScene} from './tingyu-estate-scene.mjs?v=9';
+import {createEstateScene} from './tingyu-estate-scene.mjs?v=10';
 import {estateVolumes,readEstates} from './tingyu-estate-lifecycle.mjs?v=2';
 import {recoveryProfile} from './home-recovery.mjs';
 import {gradingSites,gradeElevation} from './basement-grading.mjs?v=4';
@@ -192,7 +192,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    if(!pose){clearEstateGhost();return;}
    const request=++estateGhostRequest;
    if(!estateGhost){
-    estateModule??=import('./tingyu-watercourt-model.mjs?v=18');
+    estateModule??=import('./tingyu-watercourt-model.mjs?v=19');
     let module;try{module=await estateModule;}catch(error){estateModule=null;throw error;}
     if(disposed||request!==estateGhostRequest)return;
     estateGhost=module.createTingyu();scene.add(estateGhost.root);
