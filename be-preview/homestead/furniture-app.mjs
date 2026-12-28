@@ -1,7 +1,7 @@
 import {moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=4';
 import {furnitureLinks} from '../phone-shared-furniture.mjs?v=1';
 import {furnishingTarget} from './estate-furniture.mjs?v=1';
-import {villaRooms,roomBill,arrangeVillaRoom} from './villa-rooms.mjs?v=5';
+import {villaRooms,roomBill,arrangeVillaRoom,moonSuite,arrangeMoonSuite} from './villa-rooms.mjs?v=6';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {lampSettings} from './light-budget.mjs?v=1';
 import {cellPoint,cellSize} from './build-plan.mjs?v=8';
@@ -288,6 +288,18 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   list.replaceChildren();
   if(tab==='presets'){
    const current=house();
+   if(current.fixedLayout){
+    const {total,pending,cost,missing}=moonSuite(storage,current);
+    const needs=Object.entries(cost),short=needs.some(([k,n])=>(inventory[k]??0)<n);
+    const count=Object.values(missing).reduce((a,b)=>a+b,0);
+    const card=make('article',null,{class:'beFurnishPreset'});
+    card.append(make('strong','听雨 · 月白全屋精装'),make('small','两层与水榭 · '+total+' 件 · 胡桃木、米白和青瓷绿'),
+     make('small','已就位 '+(total-pending.length)+' 件 · 仓库取用 '+(pending.length-count)+' 件 · 补做 '+count+' 件'));
+    if(count)card.append(make('small',needs.map(([k,n])=>resourceItems[k].name+' '+n+'（有 '+(inventory[k]??0)+'）').join(' · ')));
+    const apply=button(!pending.length?'已布置完成':short?'材料不足':count?'制作并布置全屋':'一键布置全屋','whole');
+    apply.disabled=short||!pending.length||!!draft;
+    card.append(apply);list.append(card);
+   }
    for(const [index,[name,items]] of villaRooms(current,floor).entries()){
     const {cost,missing}=roomBill(storage,items);
     const needs=Object.entries(cost);
@@ -497,6 +509,16 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
     clearDraft();updateStatus('已收回仓库，附属物也已收回');
    }else if(action==='undo'||action==='redo'){
     await history(action);updateStatus(action==='undo'?'已撤销':'已重做');
+   }else if(action==='whole'&&!draft){
+    const current=house(),source=state();
+    const {pending,cost}=moonSuite(source.furniture,current);
+    const {stocked,next}=arrangeMoonSuite(source,current);
+    const bill=Object.entries(cost).map(([k,n])=>resourceItems[k].name+' × '+n).join('、');
+    if(!window.confirm('为听雨两层和水榭布置 '+pending.length+' 件，保留原有摆放。'+(bill?'补做消耗'+bill+'。撤销时家具退回仓库，材料不退回。':'全部取自仓库。')+'继续吗？'))return;
+    const edits=patch(stocked.furniture,next.furniture);
+    await commit(next,[]);
+    undo.push(edits);if(undo.length>30)undo.shift();redo=[];
+    multi=false;selected.clear();drawer.open=false;updateStatus('月白全屋精装 · 新增 '+edits.length+' 件，可逐件调整或整套撤销');
    }else if(action==='suite'&&!draft){
     const current=house(),index=Number(id),source=state();
     const [name,items]=villaRooms(current,floor)[index];

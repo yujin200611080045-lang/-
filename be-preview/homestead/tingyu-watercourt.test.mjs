@@ -579,3 +579,41 @@ test('pond galleries share four arches and keep the water side open',()=>{
  }
  model.dispose();
 });
+
+import {moonSuite,arrangeMoonSuite} from './villa-rooms.mjs';
+import {resolvedPlacement} from './furniture-state.mjs?v=38';
+test('whole Moon suite reuses placed sets, preserves inventory on conflicts and survives reload',()=>{
+ const h=estateFurnitureHouse(decorEstate),initial=decorState();
+ const partial=arrangeVillaRoom(initial,h,0,0).next;
+ const {pending,total}=moonSuite(partial.furniture,h);
+ assert.equal(total,98);
+ assert.equal(pending.length,total-partial.furniture.items.length);
+ const before=JSON.stringify(partial);
+ assert.throws(()=>arrangeMoonSuite({...partial,inventory:{}},h),/材料不足/);
+ const {stocked,next}=arrangeMoonSuite(partial,h);
+ assert.equal(JSON.stringify(partial),before);
+ assert.equal(stocked.furniture.items.filter(r=>!r.placement).length,pending.length);
+ assert.deepEqual(next.furniture.items.slice(0,partial.furniture.items.length),partial.furniture.items);
+ const f=readFurniture(JSON.parse(JSON.stringify(next.furniture)));
+ assert.equal(moonSuite(f,h).pending.length,0);
+ assert.throws(()=>arrangeMoonSuite(next,h),/已布置完成/);
+ const hit=furnitureCollider(f,[h]),world=createEstateWorld();
+ const items=f.items.map(r=>{
+  assert.equal(placementError(r,h,f.items),'',r.modelId);
+  for(const {entry:{x,z,feet}} of furnitureSpots(f,[h],r.id)?.spots??[]){
+   assert.ok(!hit(x,z,feet,feet+1.2,.18,r.id),r.modelId);
+   assert.ok(!world.blocksStructure(x,z,feet,feet+1.2,{radius:.18}),r.modelId);
+  }
+  const p=resolvedPlacement(r,f.items),floor=+p.levelId;
+  const room=court.rooms[floor].find(([name,...rect])=>contains(rect,p.x,p.z))?.[0]??'水中央茶室';
+  return {...r,room,floor,placement:{...p,buildingId:'tingyu-preview'}};
+ });
+ assert.deepEqual(auditFurnishedEstate(items).issues,[]);
+ const clash=structuredClone(partial);
+ clash.furniture.items[0].placement.x+=.06;
+ const saved=JSON.stringify(clash);
+ assert.throws(()=>arrangeMoonSuite(clash,h),/未更改家具或材料/);
+ assert.equal(JSON.stringify(clash),saved);
+ const warehouse={...initial,furniture:{version:1,items:next.furniture.items.map(r=>({...r,placement:null}))}};
+ assert.deepEqual(arrangeMoonSuite(warehouse,h).next.inventory,initial.inventory);
+});

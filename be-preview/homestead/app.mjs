@@ -29,7 +29,7 @@ import {prepareIslandHome,swapIsland,enterExpandedIsland,originalMap,legacyMap,e
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=3';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
-import {createFurnitureApp} from './furniture-app.mjs?v=24';
+import {createFurnitureApp} from './furniture-app.mjs?v=25';
 import {reconcileFurniture} from './furniture-state.mjs?v=38';
 import {announce,createBuildingApp} from './build-app.mjs?v=114';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=17';

@@ -2,7 +2,7 @@ import {moonParts} from './moon-style.mjs?v=4';
 // All positions are metres in house-local coordinates, turns are quarter turns.
 // Presets never replace an occupied slot or move a placed warehouse instance.
 import {furnitureCatalog as catalog} from './furniture-catalog.mjs?v=8';
-import {craftFurniture,furnitureLayout,placementError} from './furniture-state.mjs?v=38';
+import {ceilingHeight,craftFurniture,furnitureLayout,placementError} from './furniture-state.mjs?v=38';
 
 const bedroom=(x,z)=>[['double-bed',x,z],['nightstand',x-1.32,z],['nightstand',x+1.32,z]];
 const lounge=(x,z)=>[['sofa',x,z],['rug',x,z+1.48],['coffee-table',x,z+1.48],['floor-lamp',x-1.28,z]];
@@ -81,6 +81,69 @@ export function arrangeVillaRoom(state,house,floor,index){
   const issue=placementError(row,house,rows);
   if(issue)throw Error(name+' · '+catalog[modelId].name+' · '+issue+'，未更改家具或材料');
   rows[i]=row;
+ }
+ return {stocked,next:{...stocked,furniture:{...stocked.furniture,items:rows}}};
+}
+
+// A single inventory reservation covers both floors. Object references link
+// accessories to their hosts until real warehouse IDs have been allocated.
+function moonPlan(house){
+ if(!house?.fixedLayout)throw Error('请选择听雨水院');
+ const plan=[];
+ for(const [floor,rooms] of court.entries()){
+  for(const [room,items] of rooms){
+   let bedside=0;
+   for(const [model,x,z,turn=0] of items){
+    const host={floor,room,model,x,z,turn};
+    plan.push(host);
+    const add=(model,x=0,z=0)=>plan.push({floor,room,model,x,z,turn:0,host});
+    if(model==='nightstand')add(bedside++%2?'books':'table-lamp');
+    if(model==='desk'){add('books',-.33,-.10);add('table-lamp',.49,.14)}
+    if(model==='dining-table')add('vase',0,-.12);
+    if(model==='kitchen-cabinet')add('plant');
+   }
+  }
+ }
+ for(const sign of [-1,1])plan.push({floor:0,room:'开放餐厨',model:'dining-chair',x:3.22+sign*.49,z:2.35+sign*.91,turn:sign>0?2:0});
+ for(const [floor,room,x,z] of [[0,'水榭茶座',0,24.8],[0,'开放餐厨',3.22,2.35],[0,'临窗阅读',-14,14.48],[1,'家庭厅',-1.8,.86],[1,'主卧',-10.45,14.45]]){
+  plan.push({floor,room,model:'ceiling-lamp',x,z,turn:0});
+ }
+ return plan;
+}
+export function moonSuite(furniture,house){
+ const plan=moonPlan(house),used=new Set(),pending=[];
+ for(const step of plan){
+  const existing=furniture.items.find(row=>{
+   const p=row.placement;
+   return p&&p.buildingId===house.id&&p.levelId===String(step.floor)&&row.modelId===step.model&&!used.has(row.id)&&
+    (step.host?step.host.row&&p.parentId===step.host.row.id:!p.parentId)&&
+    Math.abs(p.x-step.x)<.001&&Math.abs(p.z-step.z)<.001;
+  });
+  if(existing){step.row=existing;used.add(existing.id)}
+  else pending.push(step);
+ }
+ return {total:plan.length,pending,...roomBill(furniture,pending.map(s=>[s.model]))};
+}
+export function arrangeMoonSuite(state,house){
+ const {pending,missing,cost}=moonSuite(state.furniture,house);
+ if(!pending.length)throw Error('全屋已布置完成');
+ if(Object.entries(cost).some(([key,n])=>(state.inventory[key]??0)<n))throw Error('材料不足，尚未制作或摆放');
+ let stocked=state;
+ for(const [model,n] of Object.entries(missing))stocked=craftFurniture(stocked,model,n);
+ const rows=stocked.furniture.items.slice(),layout=furnitureLayout(house);
+ for(const step of pending){
+  const {model,x,z,floor,turn,host,room}=step,slot=layout.levels[floor],spec=catalog[model];
+  const i=rows.findIndex(r=>!r.placement&&r.modelId===model),original=rows[i];
+  const placement={buildingId:house.id,levelId:slot.level.id,x,z,y:slot.y,angle:turn*Math.PI/2};
+  if(host)placement.parentId=host.row.id;
+  if(spec.placement==='ceiling')placement.y=ceilingHeight(layout,slot,spec,placement)-spec.height;
+  const parts=moonParts[model];
+  const tones={wood:'#45332D',fabric:'#E6DFD2',accent:floor?'#84968F':'#9BABA0',china:'#A2B8AA',paper:'#F5EAD6',stone:'#D8D0C2'};
+  const moon=parts?{...Object.fromEntries(parts.filter(k=>tones[k]).map(k=>[k,tones[k]])),...(model==='coffee-table'?{tea:true}:{}),...original.moon,enabled:true}:null;
+  const row={...original,placement,...(moon?{moon}:{})};
+  const issue=placementError(row,house,rows);
+  if(issue)throw Error(room+' · '+spec.name+' · '+issue+'，未更改家具或材料');
+  rows[i]=step.row=row;
  }
  return {stocked,next:{...stocked,furniture:{...stocked.furniture,items:rows}}};
 }
