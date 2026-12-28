@@ -1,4 +1,4 @@
-import {contactMap,finishSurface,finishGlass} from './villa-finish.mjs?v=2';
+import {contactMap,finishSurface,finishGlass} from './villa-finish.mjs?v=3';
 import {villaPool,jiangnanGardenPool} from './villa-fixed-infrastructure.mjs?v=4';
 import {basementGuards,courtRailHeight,glassCourtCell} from './basement-guards.mjs?v=2';
 import {roomDaylight} from './window-daylight.mjs?v=2';
@@ -146,6 +146,9 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  const clearGlass=finish?finishGlass(assets.clearGlass.clone()):assets.clearGlass;
  const floorGlass=finish?finishGlass(assets.floorGlass.clone()):assets.floorGlass;
  const finishes=new Map();
+ const waterBounds=finish?villaPool(description):null;
+ const poolWater=waterBounds?finishSurface(new THREE.MeshStandardMaterial({color:0xffffff}),'coveredPool',finish,
+  [waterBounds.x0,waterBounds.z0,waterBounds.x1,waterBounds.z1]):null;
  function surfaceFor(id,color){
   const shared=assets.surface(id,color);
   if(!finish)return shared;
@@ -287,7 +290,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  let levelIndex=0;
  function block(stage,material,cx,y,cz,w,h,d,{color,rz=0,ry=0,shape='box',occluding=false,side=''}={}){
   if(![cx,y,cz,w,h,d].every(Number.isFinite)||w===0||h===0||d===0)return;
-  const surface=ghost??(material==='guard-glass'?clearGlass:material==='floor-glass'?floorGlass:surfaceFor(material,color));
+  const surface=ghost??(material==='coveredPool'?poolWater:material==='guard-glass'?clearGlass:material==='floor-glass'?floorGlass:surfaceFor(material,color));
   if(finish&&stage===2&&shape==='box'&&!rz&&!ry&&material!=='guard-glass')finish.stamp(cx,y,cz,w,h,d);
   const tag=[levelIndex,stage,shape,surface.id,occluding,side].join(':');
   if(!batches.has(tag))batches.set(tag,{levelIndex,stage,shape,surface,occluding,side,items:[]});
@@ -354,7 +357,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     block(2,'limestone',x,y+depth/2-.025,cz,.12,depth-.05,d-.24,{color:'#d6cfc1'});
     block(2,'limestone',x,y+depth-.025,cz,.12,.05,d-.24,{color:'#e5dfd1'});
    }
-   block(2,'limestone',cx,y+depth-.14,cz,w-.24,.025,d-.24,{color:'#89b4bb'});
+   block(2,poolWater?'coveredPool':'limestone',cx,y+depth-.14,cz,w-.24,.025,d-.24,{color:'#89b4bb'});
   }
   if(index===1&&description.grade===1){
    for(const key of Object.keys(description.levels[0].level.decks)){
@@ -385,6 +388,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    if(!holes.has(key)){
     const courtPaving=modernVilla&&index===0&&description.grade===1&&level.decks[key]==='terrace';
     const exteriorPaving=modernVilla&&level.decks[key];
+    if(finish&&index>=grade&&exteriorPaving&&!Object.hasOwn(description.levels[index+1]?.level.cells??{},key))
+     finish.expose([cx-w/2,cz-d/2,cx+w/2,cz+d/2],floorY+.01);
     const woodInterior=modernVilla&&index>=(description.grade??0)&&!exteriorPaving&&!material&&level.floor==='pine';
     // Jiangnan court paving stays at the existing slab height.
     const gardenCourt=(jiangnan||grandCourt)&&index===0&&level.decks[key]==='terrace'&&material==='fieldstone';
@@ -729,7 +734,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const south=eave(Array.from({length:w},(_,i)=>cellKey(x+i,z+d)),.20);
    const ez=cz+(south-north)/2,ed=depth+north+south;
    if(spec.type==='flat'){
-    if(gradeRoof){block(4,spec.material,cx,top,cz,length,.16,depth,{color:spec.color});continue;}
+    if(gradeRoof){finish?.expose([cx-length/2,cz-depth/2,cx+length/2,cz+depth/2],top+.08);block(4,spec.material,cx,top,cz,length,.16,depth,{color:spec.color});continue;}
     block(4,spec.material,cx+(east-west)/2,top+(modernVilla?.07:0),ez,length+west+east,modernVilla?.30:.16,ed,{color:modernVilla?'#c5c8c4':spec.color});
     block(4,modernVilla?'limestone':'pine',cx+(east-west)/2,top-.087,ez,length+west+east,modernVilla?.035:.055,ed,{color:modernVilla?'#e2dfd7':trim});
     continue;
@@ -853,13 +858,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  }
  function dispose(){
   if(finish){
-   finish.dispose();clearGlass.dispose();floorGlass.dispose();
+   finish.dispose();poolWater?.dispose();clearGlass.dispose();floorGlass.dispose();
    for(const mat of finishes.values())mat.dispose();
   }
   for(const mesh of meshes)mesh.dispose();windowMaterial.dispose();root.removeFromParent()}
  if(pose)setPose(pose);
  return {
-  root,description,openings,roomMaps,setDaylight:finish?.setDaylight,setPose,dispose,setOpeningStates,animateOpenings,
+  root,description,openings,roomMaps,setWeather:finish?.setWeather,setDaylight:finish?.setDaylight,setPose,dispose,setOpeningStates,animateOpenings,
   setStage(value){maxStage=value;visibility()},
   setView(value){view={...view,...value};visibility()},
   setGhost(valid){for(const mesh of meshes)mesh.material=valid?assets.good:assets.bad},
@@ -1000,9 +1005,12 @@ export function createSiteBuildings(scene,world){
   needsShadow=true;
  }
  let lastFurniture=null,lastNight=null,lastModelCount=-1;
- function windowLighting(furniture,daylight){
+ function windowLighting(furniture,daylight,climate,time){
   let changed=false;
-  for(const {house} of models.values())if(house.setDaylight?.(daylight))changed=true;
+  for(const {house} of models.values()){
+   if(house.setDaylight?.(daylight))changed=true;
+   if(house.setWeather?.(climate,time))changed=true;
+  }
   const night=duskIntensity(daylight)>.05;
   if(lastFurniture===furniture&&lastNight===night&&lastModelCount===models.size)return changed;
   lastFurniture=furniture;lastNight=night;lastModelCount=models.size;

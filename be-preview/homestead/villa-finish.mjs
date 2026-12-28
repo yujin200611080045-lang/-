@@ -33,6 +33,24 @@ export function contactMap(levels,rect){
  const n=128,light=new Uint8Array(n*n*4),dx=(x1-x0)/n,dz=(z1-z0)/n;
  const windows=new T.DataTexture(light,n,n);
  windows.minFilter=windows.magFilter=T.LinearFilter;windows.needsUpdate=true;
+ // Alpha stores the height of the exposed paving, so the same x/z
+ // below a balcony remains dry. Zero means sheltered.
+ function expose(rect,y){
+  const [a,b,c,d]=rect;
+  const l=Math.max(0,Math.ceil((a-x0)/dx-.5)),r=Math.min(n,Math.ceil((c-x0)/dx-.5));
+  const t=Math.max(0,Math.ceil((b-z0)/dz-.5)),u=Math.min(n,Math.ceil((d-z0)/dz-.5));
+  for(let j=t;j<u;j++)for(let i=l;i<r;i++)light[(j*n+i)*4+3]=Math.round(32+y*20);
+  windows.needsUpdate=true;
+ }
+ const weather={value:new T.Vector4()};
+ function setWeather(climate,time){
+  const w=weather.value,rain=climate?.raining?1:0;
+  const wet=climate?.snowing?0:rain|| (climate?.recentRain ? .32 : 0);
+  const autumn=climate?.autumn??0;
+  const changed=w.y!==rain||w.z!==wet||w.w!==autumn;
+  w.set(Number.isFinite(time)?time:0,rain,wet,autumn);
+  return changed;
+ }
  const day={value:1};
  function setDaylight(value){
   if(!Number.isFinite(value))return false;
@@ -73,40 +91,60 @@ export function contactMap(levels,rect){
   return light[(j*n+i)*4+floor]/255;
  }
  function dispose(){windows.dispose();map.dispose()}
- return {stamp,map,windows,bake,day,setDaylight,exposure,dispose,bounds:new T.Vector4(x0,z0,sx/size,sz/size),floors:new T.Vector3(levels[0],levels[1],levels[2]??1000)};
+ return {stamp,map,windows,bake,expose,weather,setWeather,day,setDaylight,exposure,dispose,bounds:new T.Vector4(x0,z0,sx/size,sz/size),floors:new T.Vector3(levels[0],levels[1],levels[2]??1000)};
 }
 
 const wood=new Set(['wood','darkWood','deck','walnut','hardwood','pine']);
 const roughness={stone:.72,limestone:.69,marble:.36,metal:.38,water:.31,wall:.94,roof:.79};
 export function finishSurface(mat,id,atlas,pool){
- const timber=wood.has(id),water=id==='water';
+ const timber=wood.has(id),water=id==='water'||id==='coveredPool';
  mat.roughness=timber?.52:roughness[id]??.83;
  if(id==='metal')mat.metalness=.32;
  if(water){
   const [x,z,endX,endZ]=pool;
+  mat.roughness=.31;
   const center=new T.Vector4((x+endX)/2,(z+endZ)/2,2/(endX-x),2/(endZ-z));
-  mat.customProgramCacheKey=()=> 'villa-pond-v1';
+  mat.customProgramCacheKey=()=> 'villa-pond-v2';
   mat.onBeforeCompile=s=>{
+   s.uniforms.pondWeather=atlas.weather;
+   s.uniforms.sheltered={value:id==='coveredPool'?1:0};
    s.uniforms.pondNoise={value:atlas.map};
    s.uniforms.pondBounds={value:center};
    s.vertexShader='varying vec2 pondP;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     pondP=(instanceMatrix*vec4(position,1.)).xz;`);
-   s.fragmentShader='varying vec2 pondP; uniform sampler2D pondNoise; uniform vec4 pondBounds;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+   s.fragmentShader='varying vec2 pondP; uniform vec4 pondWeather; uniform float sheltered; uniform sampler2D pondNoise; uniform vec4 pondBounds;\n'+s.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
     vec2 q=abs((pondP-pondBounds.xy)*pondBounds.zw);
     float edge=max(q.x,q.y);
     float bank=smoothstep(.55,1.,edge);
     float pavilion=1.-smoothstep(.46,.68,edge);
-    float drift=texture2D(pondNoise,pondP*.005).a;
-    float glint=texture2D(pondNoise,pondP*vec2(.009,.082)+drift*.015).a;
-    diffuseColor.rgb=mix(vec3(.045,.155,.163),vec3(.21,.39,.33),bank)*(.78+.25*glint+.18*drift-.38*pavilion);`);
+    float t=pondWeather.x;
+    float drift=texture2D(pondNoise,pondP*.005+vec2(.0011,.00043)*t).a;
+    float glint=texture2D(pondNoise,pondP*vec2(.009,.082)+drift*.015+vec2(-.0015,.002)*t).a;
+    vec3 deep=mix(vec3(.045,.155,.163),vec3(.10,.28,.31),sheltered);
+    diffuseColor.rgb=mix(deep,vec3(.21,.39,.33),bank)*(.76+.31*glint+.18*drift-.38*pavilion*(1.-sheltered));
+    // One staggered ring per cell. No particle buffer or reflection pass.
+    if(pondWeather.y>.5&&sheltered<.5){
+     vec2 cell=pondP*1.65;
+     vec2 key=floor(cell);
+     float tick=t*.71+fract(dot(key,vec2(.357,.713)));
+     vec3 seed=fract(vec3(key,floor(tick))*vec3(.1031,.11369,.13787));
+     seed+=dot(seed,seed.yzx+19.19);
+     vec2 offset=fract((seed.xx+seed.yz)*seed.zy);
+     float phase=fract(tick)*1.52;
+     float radius=length(fract(cell)-.28-.44*offset);
+     float width=min(.065,fwidth(radius));
+     float ring=1.-smoothstep(.0,.014+width,abs(radius-(.17+.08*offset.x)*phase));
+     float fade=(1.-smoothstep(.32,1.,phase))*smoothstep(.0,.12,phase);
+     diffuseColor.rgb+=vec3(.105,.14,.13)*ring*fade;
+    }`);
   };
   return mat;
  }
- mat.customProgramCacheKey=()=> 'villa-surface-v2';
+ mat.customProgramCacheKey=()=> 'villa-surface-v3';
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{vWindows:{value:atlas.windows},vDay:atlas.day,vDetail:{value:atlas.map},vBounds:{value:atlas.bounds},vFloors:{value:atlas.floors},
+  Object.assign(s.uniforms,{vWeather:atlas.weather,vWindows:{value:atlas.windows},vDay:atlas.day,vDetail:{value:atlas.map},vBounds:{value:atlas.bounds},vFloors:{value:atlas.floors},
    vFinish:{value:new T.Vector2(+timber,+(id==='stone'||id==='limestone'))}});
   s.vertexShader='varying vec3 villaP; varying vec4 villaFace; varying vec2 villaGrain; varying float villaTrim;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
@@ -129,7 +167,7 @@ export function finishSurface(mat,id,atlas,pool){
   s.fragmentShader=`
    varying vec3 villaP; varying vec4 villaFace; varying vec2 villaGrain; varying float villaTrim;
    uniform sampler2D vDetail,vWindows; uniform float vDay;
-   uniform vec4 vBounds;
+   uniform vec4 vBounds,vWeather;
    uniform vec3 vFloors; uniform vec2 vFinish;
   `+s.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
@@ -142,12 +180,16 @@ export function finishSurface(mat,id,atlas,pool){
    float pixel=max(.001,fwidth(villaFace.y));
    float lip=(1.-smoothstep(.005,.024+pixel,villaFace.y))*(1.-smoothstep(.02,.09,pixel))*villaFace.z;
    shade+=.31*lip;
-   float wash=0.;
+   float wash=0.,wetPaving=0.;
    if(villaFace.w>.5){
     vec2 mapUV=(villaP.xz-vBounds.xy)*vBounds.zw;
     vec3 ao=texture2D(vDetail,clamp(mapUV,.005,.995)).rgb;
     vec3 nearFloor=1.-smoothstep(vec3(.04),vec3(.2),abs(villaP.y-vFloors));
-    wash=dot(nearFloor,texture2D(vWindows,clamp(mapUV,.005,.995)).rgb);
+    vec4 lightMap=texture2D(vWindows,clamp(mapUV,.005,.995));
+    wash=dot(nearFloor,lightMap.rgb);
+    float surfaceY=(lightMap.a*255.-32.)*.05;
+    wetPaving=vWeather.z*step(.1,lightMap.a)*(1.-smoothstep(.04,.12,abs(surfaceY-villaP.y)));
+    shade-=wetPaving*(.21+.08*grain);
     shade+=vDay*(.34*wash-.07*dot(nearFloor,vec3(1.)))-.41*dot(nearFloor,ao);
     vec2 grid=villaP.xz*mix(vec2(1.),vec2(.5,4.),vFinish.x);
     vec2 gap=abs(fract(grid+.5)-.5);
@@ -158,7 +200,9 @@ export function finishSurface(mat,id,atlas,pool){
    float dusk=1.-smoothstep(.08,.28,vDay);
    totalEmissiveRadiance+=dusk*vec3(1.,.55,.24)*(.20*wash*wash+.046*lip+.46*villaTrim+.042*joint.y*villaFace.z*vFinish.x);
    totalEmissiveRadiance+=vDay*vec3(.072,.062,.047)*wash;
-`);
+`).replace('#include <roughnessmap_fragment>',`
+   #include <roughnessmap_fragment>
+   roughnessFactor=mix(roughnessFactor,.34,wetPaving*.82);`);
  };
  return mat;
 }
@@ -184,4 +228,23 @@ export function finishGlass(mat){
    diffuseColor.a+=.21*rim*rim;`);
  };
  return mat;
+}
+
+// Existing canopy geometry keeps its silhouette. Shade per vertex, including
+// the lower facets, so distant shrubs need no alpha cutout or extra textures.
+export function finishLeaves(material,atlas,deciduous=false){
+ material.customProgramCacheKey=()=> 'villa-leaves-v1';
+ material.onBeforeCompile=s=>{
+  s.uniforms.leafWeather=atlas.weather;
+  s.uniforms.deciduous={value:+deciduous};
+  s.vertexShader='varying vec3 leafTone; uniform vec4 leafWeather; uniform float deciduous;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   float variation=fract(dot(instanceMatrix[3].xz,vec2(.733,.367)));
+   float tip=smoothstep(-.43,.46,position.y);
+   leafTone=mix(vec3(.52,.65,.61),vec3(1.23,1.16,.90),tip)*(.91+.16*variation);
+   leafTone*=mix(vec3(1.),vec3(1.38,.74,.48),deciduous*leafWeather.w);
+   leafTone*=1.-.13*leafWeather.z;`);
+  s.fragmentShader='varying vec3 leafTone;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=leafTone;');
+ };
+ return material;
 }

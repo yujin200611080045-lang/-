@@ -1,4 +1,4 @@
-import {contactMap,finishSurface,finishGlass} from './villa-finish.mjs?v=2';
+import {contactMap,finishSurface,finishGlass,finishLeaves} from './villa-finish.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
 import {court,stairPoint,planAudit,doorSchedule,doorMotion,circulation,gateDoor,doorBase,doorHeight,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=9';
 
@@ -14,6 +14,11 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  const finish=contactMap(court.floorY,court.site);
  for(const id of ['wall','stone','wood','darkWood','deck','metal','water'])finishSurface(mats[id],id,finish,court.pool);
  finishGlass(mats.glass);
+ for(const id of ['pine','leaf','maple'])finishLeaves(mats[id],finish,id==='maple');
+ finish.expose(court.bridge,.32);
+ finish.expose(circulation.apron,.32);
+ finish.expose(circulation.frontPath,.035);
+ finish.expose(circulation.entryPath,.035);
  const [tx,tz,ex,ez]=court.tea;
  for(let floor=0;floor<2;floor++){
   const spans=court.facades[floor].map(([x,z,u,v,type])=>[x,z,u,v,type==='glass'?1:type==='band'?.55:0]);
@@ -131,9 +136,6 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  if(!liveTerrain)for(const r of [[s[0],s[1],s[2],p[1]],[s[0],p[1],p[0],p[3]],[p[2],p[1],s[2],p[3]],[s[0],p[3],s[2],s[3]]])slab('ground','grass',r,0,.26);
  slab('ground','base',p,-.42,.2);slab('ground','water',p,-.12,.025);
  for(const [x1,z1,x2,z2] of [[p[0],p[1],p[2],p[1]],[p[0],p[3],p[2],p[3]],[p[0],p[1],p[0],p[3]],[p[2],p[1],p[2],p[3]]])bar('ground','deck',x1,z1,x2,z2,-.07,.24,.24);
- // No reflection render target, no particle mist, no animated light.
- const ripple=[];for(let i=0;i<55;i++){let x=p[0]+.3+((i*79)%89)/89*(p[2]-p[0]-.6),z=p[1]+.3+((i*47)%83)/83*(p[3]-p[1]-.6);if(x>court.tea[0]-.2&&x<court.tea[2]+.2&&z>court.tea[1]-.2&&z<court.tea[3]+.2)continue;ripple.push(x,-.105,z,x+.14+(i%5)*.08,-.105,z+.025);}
- const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(ripple,3));layers.ground.add(new THREE.LineSegments(rg,new THREE.LineBasicMaterial({color:0x99b6ad,transparent:true,opacity:.35})));
  // Partition the slab union into non-overlapping rectangles; bathroom
  // finish replaces the upper slab material instead of floating over it.
  function floorUnion(rects,baths,layer,y,thickness,defaultMat){
@@ -390,5 +392,5 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  setDoorsOpen(false);
  function setView(mode){layers.roof.visible=mode==='all';layers.upper.visible=mode!=='first';}
  function dispose(){finish.dispose();root.removeFromParent();const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});for(const g of gs)g.dispose();for(const m of ms)m.dispose();}
- return {root,layers,setDaylight:finish.setDaylight,exposure:finish.exposure,setView,setDoorsOpen,setDoorOpen,setDoorStates,advance,doorMoving,doorIsOpen:id=>openedDoors.has(id),dispose,audit:planAudit()};
+ return {root,layers,setWeather:finish.setWeather,setDaylight:finish.setDaylight,exposure:finish.exposure,setView,setDoorsOpen,setDoorOpen,setDoorStates,advance,doorMoving,doorIsOpen:id=>openedDoors.has(id),dispose,audit:planAudit()};
 }

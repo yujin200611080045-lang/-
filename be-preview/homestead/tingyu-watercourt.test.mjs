@@ -327,3 +327,22 @@ test('daylight is clipped by walls, independent by floor and stable at dusk',()=
  assert.ok(m.exposure(0,0,22)>.6);
  m.dispose();
 });
+
+test('rain uses existing texture channels, leaves indoor lighting intact and does not request animation frames',()=>{
+ const a=contactMap([0,4],[-8,-8,8,8]);
+ a.bake(0,[[-3,0,3,0,1]]);
+ const before=a.exposure(0,0,.2);
+ a.expose([-1,-1,1,1],.32);
+ assert.equal(a.exposure(0,0,.2),before);
+ const data=a.windows.image.data;
+ assert.equal(data[(64*128+64)*4+3],38);
+ assert.equal(data[(64*128+100)*4+3],0);
+ assert.equal(a.setWeather({raining:true},2),true);
+ assert.equal(a.setWeather({raining:true},3),false);
+ assert.deepEqual(a.weather.value.toArray(),[3,1,1,0]);
+ a.setWeather({recentRain:true},4);
+ assert.deepEqual(a.weather.value.toArray(),[4,0,.32,0]);
+ a.setWeather({snowing:true,recentRain:true},0);
+ assert.deepEqual(a.weather.value.toArray(),[0,0,0,0]);
+ a.dispose();
+});

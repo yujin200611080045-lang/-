@@ -1,4 +1,4 @@
-import {createEstateScene} from './tingyu-estate-scene.mjs?v=4';
+import {createEstateScene} from './tingyu-estate-scene.mjs?v=5';
 import {estateVolumes,readEstates} from './tingyu-estate-lifecycle.mjs?v=2';
 import {recoveryProfile} from './home-recovery.mjs';
 import {gradingSites,gradeElevation} from './basement-grading.mjs?v=4';
@@ -43,7 +43,7 @@ import {createWorld} from './world.mjs?v=17';
 import {qualityProfiles} from './state.mjs?v=38';
 import {createWalkingCamera} from './walk.mjs?v=104';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=71';
+import {createSiteBuildings} from './build-geometry.mjs?v=72';
 import {coveredPlants} from './build-site.mjs?v=13';
 import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=40';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=21';
@@ -191,7 +191,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    if(!pose){clearEstateGhost();return;}
    const request=++estateGhostRequest;
    if(!estateGhost){
-    estateModule??=import('./tingyu-watercourt-model.mjs?v=13');
+    estateModule??=import('./tingyu-watercourt-model.mjs?v=14');
     let module;try{module=await estateModule;}catch(error){estateModule=null;throw error;}
     if(disposed||request!==estateGhostRequest)return;
     estateGhost=module.createTingyu();scene.add(estateGhost.root);
@@ -359,9 +359,9 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    measure('ambience',()=>ambience.update(position));
    const viewChanged=interior&&measure('cutaway',()=>built.cutaway(interior.id,interior.floor,interior.cut,orbit.camera.position));
    const builtMoved=measure("construction",()=>{const legacy=built.advance(reduced?1:dt),fixed=estateScene.advance(reduced?1:dt);return legacy||fixed;});
-   const daylight=(previewClimate??world.climate()).daylight;
-   if(estateScene.setDaylight(daylight))dirty=true;
-   if(measure('windowLighting',()=>built.windowLighting(furniture,daylight)))dirty=true;
+   const villaClimate=previewClimate??world.climate(),daylight=villaClimate.daylight;
+   if(estateScene.setDaylight(daylight,villaClimate,time.value))dirty=true;
+   if(measure('windowLighting',()=>built.windowLighting(furniture,daylight,villaClimate,time.value)))dirty=true;
    const characterMoved=flags.skipAnimals?false:measure("character",()=>{if(rehearsal){if(rehearsal.ready&&(!rehearsal.config.paused||dirty||!rehearsal.hasPose)){for(const [,a] of allActors())a.group.visible=false;tickTrial(dt);rehearsal.hasPose=true}return !rehearsal.config.paused}pair.step(dt);const animationBudget={economy:economy(),forcePose:fixedPhoto()||Boolean(hands||bedPair)};let moved=character.tick(dt,camera.camera,animationBudget);for(const guest of guests.values())moved=guest.tick(dt,camera.camera,animationBudget)||moved;pair.pose(camera.camera);if(bedPair){const aa=bedPair.map(actorFor);if(aa.every(a=>a?.snapshot().activity?.phase==='active'&&a.rig())){for(const a of aa){const spot=a.snapshot().activity.spot;const progress=Math.min(1,Math.abs(a.group.rotation.x)/(Math.PI/2));a.group.rotation.set(Math.PI/2*progress,spot.facing+Math.PI,0,'YXZ');a.group.position.y+=a.dimensions().height*.10*progress;a.group.updateMatrixWorld(true)}applyPairPose(aa,pairSpec('两人一起趴在床上'),photoClock,1)}else if(aa.some(a=>!a?.snapshot().activity||a.snapshot().activity.phase==='ended'))bedPair=null}
     if(hands){if(photo?.travel||!photo)photoClock+=dt;const aa=hands.map(actorFor);if(aa.every(a=>a?.rig()&&a.group.visible)){const near=Math.abs(aa[0].group.position.y-aa[1].group.position.y)<.22&&aa[0].group.position.distanceTo(aa[1].group.position)<1.0;handBlend+=(Number(near)-handBlend)*Math.min(1,dt*5);if(handBlend>.02)applyPairPose(aa,pairSpec('牵手看镜头'),photoClock,handBlend,true)}}
     

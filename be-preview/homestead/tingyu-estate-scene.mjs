@@ -1,6 +1,6 @@
 // Live fixed-estate scene manager. Legacy grid buildings keep their own
 // renderer/editor. The scene owns these resources exactly once.
-import {createTingyu} from './tingyu-watercourt-model.mjs?v=13';
+import {createTingyu} from './tingyu-watercourt-model.mjs?v=14';
 import {createPlacedEstate} from './tingyu-estate-site.mjs?v=4';
 import {estateDoors} from './tingyu-estate-walk.mjs?v=3';
 import {readEstates} from './tingyu-estate-lifecycle.mjs?v=2';
@@ -33,9 +33,12 @@ export function createEstateScene(scene,{onAdd=()=>{}}={}){
  function advance(dt){let moved=false;for(const m of models.values())if(m.model.advance(dt)){moved=true;for(const d of estateDoors())if(!m.model.doorMoving(d.id))m.contact.setDoor(d.id,!!m.record.doors[d.id]);}return moved;}
  function entry(id){return models.get(id)?.contact.entry()??null;}
  function outsideEntry(id){return models.get(id)?.contact.outsideEntry()??null;}
- function setDaylight(value){
+ function setDaylight(value,climate,time){
   let changed=false;
-  for(const {model} of models.values())if(model.setDaylight(value))changed=true;
+  for(const {model} of models.values()){
+   if(model.setDaylight(value))changed=true;
+   if(model.setWeather(climate,time))changed=true;
+  }
   return changed;
  }
  function daylightAt(p){
