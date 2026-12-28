@@ -194,18 +194,19 @@ function collection(){crystalShell();ovalRug(.24,.39,1.10,.92);const cabinetStar
   ball(.65+.235*Math.cos(t),.42,.49+.145*Math.sin(t),.042,.042,.042,P.white,6,4);
  }
 }
-function games(){gameShell();ovalRug(.25,.36,1.10,.88);cabinet(.66,-1.10,1.35);box(.58,1.12,-1.30,1.13,.68,.095,'#6f7688',.035);box(.58,1.12,-1.242,1.02,.57,.017,'#bccdde',.014);box(.58,.91,-1.22,.55,.032,.012,P.white,.004);for(let i=0;i<5;i++)box(.29+i*.14,1.03,-1.22,.08,.13+(i%2)*.08,.014,[P.rose,P.white,P.gold,P.leaf,P.pink][i],.005);box(.58,.77,-1.13,.33,.09,.25,P.cream,.015);for(let a of [-.47,.47]){box(.38+a,.26,.25,.64,.29,.64,a<0?P.blue:P.pink,.14);box(.38+a,.47,.40,.64,.45,.25,a<0?P.blue:P.pink,.11);box(.38+a,.43,.10,.25,.07,.15,P.cream,.03);for(let i=0;i<3;i++)ball(.38+a+.07+(i%2)*.045,.48,.1+(i%2)*.045,.024,.016,.024,P.rose,8,5)}box(-.94,.69,-.65,.60,1.24,.48,P.lav,.035);box(-.94,.98,-.40,.46,.37,.03,P.ink,.012);box(-.94,.98,-.38,.37,.28,.01,P.blue,.004);box(-.94,.65,-.32,.53,.09,.18,P.pink,.025);tube(-.99,.72,-.29,.018,.11,P.ink,8);ball(-.99,.79,-.29,.055,.055,.055,P.rose,10,6);frame(.8,1.94,-1.40,.33,.34,P.blue);plant(-1.1,.05,.85,.65)
- // Low board table and a miniature five-in-a-row position.
- for(const x of [-.63,.11])for(const z of [.80,1.32])tube(x,.21,z,.042,.30,P.sand,8);
- box(-.26,.392,1.06,.91,.075,.71,P.trim,.03);
- box(-.26,.44,1.06,.65,.035,.65,'#e6bd89',.009);
- for(let i=-3;i<=3;i++){
-  box(-.26+i*.09,.46,1.06,.008,.006,.55,P.ink,.001);
-  box(-.26,.46,1.06+i*.09,.55,.006,.008,P.ink,.001);
+function games(){gameShell();ovalRug(.25,.36,1.10,.88);cabinet(.66,-1.10,1.35);box(.58,1.12,-1.30,1.13,.68,.095,'#6f7688',.035);box(.58,1.12,-1.242,1.02,.57,.017,'#bccdde',.014);
+ // Pixel heart on the TV and a low console with two controller docks.
+ for(const [i,row] of ['0110110','1111111','1111111','0111110','0011100','0001000'].entries()){
+  for(let j=0;j<7;j++)if(row[j]==='1')box(.58+(j-3)*.061,1.28-i*.061,-1.226,.061,.061,.009,i===1&&j===1?P.white:'#ee91ac',0);
  }
- for(const [i,j,a] of [[0,0,1],[1,0,0],[-1,1,1],[0,1,0],[1,-1,1],[-1,0,0],[2,-2,1]]){
-  tube(-.26+i*.09,.478,1.06+j*.09,.039,.028,a?P.ink:P.white,10);
+ for(const x of [.25,.91]){
+  box(x,1.15,-1.225,.12,.029,.01,P.white,0);
+  box(x,1.15,-1.225,.029,.12,.01,P.white,0);
  }
+ box(.58,.766,-1.01,.61,.12,.27,P.cream,.03);
+ box(.58,.77,-.871,.32,.023,.009,P.ink,.004);
+ for(const x of [.22,.94])box(x,.79,-1.01,.105,.165,.265,x<.5?P.blue:P.rose,.035);
+ for(let a of [-.47,.47]){box(.38+a,.26,.25,.64,.29,.64,a<0?P.blue:P.pink,.14);box(.38+a,.47,.40,.64,.45,.25,a<0?P.blue:P.pink,.11);box(.38+a,.43,.10,.25,.07,.15,P.cream,.03);for(let i=0;i<3;i++)ball(.38+a+.07+(i%2)*.045,.48,.1+(i%2)*.045,.024,.016,.024,P.rose,8,5)}box(-.94,.69,-.65,.60,1.24,.48,P.lav,.035);box(-.94,.98,-.40,.46,.37,.03,P.ink,.012);box(-.94,.98,-.38,.37,.28,.01,P.blue,.004);box(-.94,.65,-.32,.53,.09,.18,P.pink,.025);tube(-.99,.72,-.29,.018,.11,P.ink,8);ball(-.99,.79,-.29,.055,.055,.055,P.rose,10,6);frame(.8,1.94,-1.40,.33,.34,P.blue);plant(-1.1,.05,.85,.65)
  for(let i=0;i<3;i++)tube(-.87+i*.06,.714,-.29,.022,.035,[P.rose,P.gold,P.blue][i],8);
 }
 return [living,dining,study,pet,collection,games].map((build,i)=>{V=[];glass=[];feature=[];tableDecor=[];build();const angle=[0,-.19,.13,.20,-.25,.07][i],ca=Math.cos(angle),sa=Math.sin(angle);for(const list of [V,glass,feature,tableDecor])for(let j=0;j<list.length;j+=10){let x=list[j],z=list[j+2],nx=list[j+3],nz=list[j+5];list[j]=x*ca+z*sa;list[j+2]=-x*sa+z*ca;list[j+3]=nx*ca+nz*sa;list[j+5]=-nx*sa+nz*ca;}return {id:memoryIds[i],...(i===0?{livingCuts}:{}),opaque:new Float32Array(V),glass:new Float32Array(glass),feature:new Float32Array(feature),tableDecor:new Float32Array(tableDecor)}});

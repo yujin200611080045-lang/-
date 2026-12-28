@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {buildMemoryMeshes,memoryIds,memoryPositions,memorySizes,memoryNames,memoryActions,diningAnchors,diningBounds} from './phone-couple-memory-models.mjs?v=15';
+import {buildMemoryMeshes,memoryIds,memoryPositions,memorySizes,memoryNames,memoryActions,diningAnchors,diningBounds} from './phone-couple-memory-models.mjs?v=16';
 import {createAlbumModel} from './phone-couple-album-model.mjs?v=3';
 import {roomThemes} from './phone-couple-room-state.mjs?v=7';
 const vertex='attribute vec3 memoryColor; attribute float memoryAlpha; varying vec3 vN,vC; varying float vA; void main(){vN=normal;vC=memoryColor;vA=memoryAlpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -17,8 +17,8 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,fl
  const shadows=document.createElement('div');shadows.className='beMemoryShadows';host.prepend(shadows);
  const hotspotLayer=document.createElement('div');hotspotLayer.className='beMemoryHotspots';const leaders=document.createElementNS('http://www.w3.org/2000/svg','svg');leaders.setAttribute('class','beMemoryLeaders');leaders.setAttribute('aria-hidden','true');host.append(leaders,hotspotLayer);
  // Keep captions clear of the open diary, bowls and game board.
- const captionOffsets={study:[0,27,-35,-34,20],pet:[-29,18,-29,28],collection:[-29,25,-32,24],games:[27,-29]};
- const anchors=[[[-.66,1.62,-1.30],[.24,.70,.51],[.20,1.20,-1.06],[1.32,.50,.66],[-.16,.76,1.34],[1.33,.82,-.42]],diningAnchors,[[.13,.91,-.83],[-.30,.65,.72],[.51,1.07,-1.027],[-.98,1.25,-.84],[1.05,1.05,-.95]],[[-.75,.58,-.34],[-.95,.42,.22],[1.02,1.31,-.89],[0,.21,.76]],[[.46,1.14,-.49],[-.75,.94,.46],[-.62,1.06,-1.02],[.65,.51,.48]],[[-.26,.48,1.06],[-.94,.98,-.38]]];
+ const captionOffsets={study:[0,27,-35,-34,20],pet:[-29,18,-29,28],collection:[-29,25,-32,24],games:[-22,-29]};
+ const anchors=[[[-.66,1.62,-1.30],[.24,.70,.51],[.20,1.20,-1.06],[1.32,.50,.66],[-.16,.76,1.34],[1.33,.82,-.42]],diningAnchors,[[.13,.91,-.83],[-.30,.65,.72],[.51,1.07,-1.027],[-.98,1.25,-.84],[1.05,1.05,-.95]],[[-.75,.58,-.34],[-.95,.42,.22],[1.02,1.31,-.89],[0,.21,.76]],[[.46,1.14,-.49],[-.75,.94,.46],[-.62,1.06,-1.02],[.65,.51,.48]],[[.58,1.46,-1.24],[-.94,.98,-.38]]];
  const right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3(),vertical=new T.Vector3(0,1,0);
  function basis(){forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));right.set(Math.cos(yaw),0,-Math.sin(yaw));up.crossVectors(forward,right).normalize()}
  function mesh(a,glass=false){
