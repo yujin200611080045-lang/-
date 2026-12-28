@@ -5,7 +5,7 @@ export const memorySizes=Object.freeze([1,.82,.85,.83,.87,.86]);
 export const memoryIds=Object.freeze(['living','dining','study','pet','collection','games']);
 export const memoryNames=Object.freeze(['客厅','餐厅','书房','宠物房','收藏室','游戏室']);
 export const memoryActions=Object.freeze([
- [['纪念日','future'],['照片册','daily'],['共同片单','films'],['一起养花','plant']],
+ [['纪念日','future'],['照片册','daily'],['共同片单','films'],['一起养花','plant'],['打电话','call'],['听音乐','music']],
  [['餐桌','meals'],['冰箱留言','fridge'],['食谱','recipes'],['口味备忘录','tastes'],['美食收藏','food-favorites'],['共同厨房','kitchen']],
  [['信件',null],['恋爱手记','love-notes'],['共同计划',null]],
  [['宠物互动','pets'],['领养与照顾','pets']],

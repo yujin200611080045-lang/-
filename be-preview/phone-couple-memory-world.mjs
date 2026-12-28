@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions,diningAnchors,diningBounds} from './phone-couple-memory-models.mjs?v=11';
+import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions,diningAnchors,diningBounds} from './phone-couple-memory-models.mjs?v=12';
 import {createAlbumModel} from './phone-couple-album-model.mjs?v=3';
 import {roomThemes} from './phone-couple-room-state.mjs?v=7';
 const vertex='attribute vec3 memoryColor; attribute float memoryAlpha; varying vec3 vN,vC; varying float vA; void main(){vN=normal;vC=memoryColor;vA=memoryAlpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -16,7 +16,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,fl
  const layer=document.createElement('div');layer.className='beMemoryLabels';host.append(layer);
  const shadows=document.createElement('div');shadows.className='beMemoryShadows';host.prepend(shadows);
  const hotspotLayer=document.createElement('div');hotspotLayer.className='beMemoryHotspots';const leaders=document.createElementNS('http://www.w3.org/2000/svg','svg');leaders.setAttribute('class','beMemoryLeaders');leaders.setAttribute('aria-hidden','true');host.append(leaders,hotspotLayer);
- const anchors=[[[-.66,1.62,-1.30],[.24,.70,.51],[.20,1.20,-1.06],[1.32,1.03,.66]],diningAnchors,[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
+ const anchors=[[[-.66,1.62,-1.30],[.24,.70,.51],[.20,1.20,-1.06],[1.32,.50,.66],[-.16,.76,1.34],[1.33,.82,-.42]],diningAnchors,[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
  const right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3(),vertical=new T.Vector3(0,1,0);
  function basis(){forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));right.set(Math.cos(yaw),0,-Math.sin(yaw));up.crossVectors(forward,right).normalize()}
  function mesh(a,glass=false){
@@ -106,7 +106,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,fl
     if(!chosen&&dining){const candidates=[];for(let cy=bh/2+7;cy<=h-bh/2-7;cy+=12)for(let cx=bw/2+7;cx<=w-bw/2-7;cx+=12)if(fits(cx,cy))candidates.push({x:cx,y:cy});chosen=candidates.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]}
     if(!chosen){b.hidden=true;continue}
     placed.push({...chosen,w:bw,h:bh});b.style.left=chosen.x+'px';b.style.top=chosen.y+'px';
-    if(dining&&line&&Math.hypot(chosen.x-p[0],chosen.y-p[1])>18){line.setAttribute('x1',p[0]);line.setAttribute('y1',p[1]);line.setAttribute('x2',chosen.x);line.setAttribute('y2',chosen.y);line.style.display=''}
+    if((dining||selected===0)&&line&&Math.hypot(chosen.x-p[0],chosen.y-p[1])>18){line.setAttribute('x1',p[0]);line.setAttribute('y1',p[1]);line.setAttribute('x2',chosen.x);line.setAttribute('y2',chosen.y);line.style.display=''}
    }
   }
   const plane=host.querySelector('.beFurniturePlane');

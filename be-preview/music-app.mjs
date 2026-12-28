@@ -269,8 +269,8 @@ export function createMusicApp({shell,accountId,getToken,read,save,close}){
  }
 
  return {
-  mount(){
-   active=true;syncFloat();root=el('section',undefined,'beMusicPage');const top=el('div',undefined,'beMusicTop');pageTitle=el('h2','音乐');top.append(button('‹ 桌面',close),pageTitle);
+  mount(backLabel="桌面"){
+   active=true;syncFloat();root=el('section',undefined,'beMusicPage');const top=el('div',undefined,'beMusicTop');pageTitle=el('h2','音乐');top.append(button('‹ '+backLabel,close),pageTitle);
    const form=formBox=el('form',undefined,'beMusicSearch'),input=el('input');input.type='search';input.placeholder='搜索歌曲或歌手';input.value=query;input.setAttribute('aria-label','搜索歌曲或歌手');input.oninput=()=>query=input.value;
    const filter=el('select');for(const [v,label] of [['all','全部'],['audius','Audius'],['netease','网易云']]){const o=el('option',label);o.value=v;if(v==='netease'&&!apiBase)o.disabled=true;filter.append(o)}filter.value=source;filter.onchange=()=>{source=filter.value;if(query.trim())search()};
    const submit=el('button','搜索');submit.type='submit';form.onsubmit=e=>{e.preventDefault();search()};form.append(input,filter,submit);
