@@ -1,3 +1,4 @@
+import {villaDetail} from './villa-detail.mjs?v=1';
 import {contactMap,finishSurface,finishGlass} from './villa-finish.mjs?v=3';
 import {villaPool,jiangnanGardenPool} from './villa-fixed-infrastructure.mjs?v=4';
 import {basementGuards,courtRailHeight,glassCourtCell} from './basement-guards.mjs?v=2';
@@ -145,6 +146,11 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  const finish=integrated?contactMap(description.levels.map(s=>s.y),[-6,-4,22,26]):null;
  const clearGlass=finish?finishGlass(assets.clearGlass.clone()):assets.clearGlass;
  const floorGlass=finish?finishGlass(assets.floorGlass.clone()):assets.floorGlass;
+ // Keep pick proxies in the scene for raycasting. A hidden material
+ // suppresses render submission without hiding the pickable object.
+ const hitMaterial=integrated?assets.sashHit.clone():assets.sashHit;
+ if(integrated)hitMaterial.visible=false;
+ const hardware=[];
  const finishes=new Map();
  const waterBounds=finish?villaPool(description):null;
  const poolWater=waterBounds?finishSurface(new THREE.MeshStandardMaterial({color:0xffffff}),'coveredPool',finish,
@@ -218,7 +224,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    for(const x of [.028,span-.028])piece(x,openingHeight/2,0,.056,openingHeight,.065,'#424846');
    for(const y of [.028,openingHeight-.028])piece(span/2,y,0,span,.056,.065,'#424846');
    const glass=new THREE.Mesh(assets.box,clearGlass);glass.position.set(span/2,openingHeight/2,0);glass.scale.set(span-.058,openingHeight-.058,.008);glass.raycast=()=>{};pivot.add(glass);
-   const hit=new THREE.Mesh(assets.box,assets.sashHit);hit.position.copy(glass.position);hit.scale.set(span,openingHeight,.015);hit.userData.opening=key;pivot.add(hit);
+   const hit=new THREE.Mesh(assets.box,hitMaterial);hit.position.copy(glass.position);hit.scale.set(span,openingHeight,.015);hit.userData.opening=key;pivot.add(hit);
    for(const z of [-.047,.047])piece(span-.12,Math.min(1.05,openingHeight*.5),z,.035,.20,.045,'#857968');
   }else if(isDoor&&level.walls[edge]?.material==='walnut'){
    const chinese=level.id.startsWith('jiangnan-courtyard-floor-');
@@ -264,7 +270,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     else{const glow=new THREE.Mesh(assets.box,windowMaterial);glow.position.set(span/2,openingHeight/2,0);glow.scale.set(span-.09,openingHeight-.1,.01);pane.add(glow)}
     pane.visible=false;pane.traverse(mesh=>{if(mesh.isMesh){mesh.userData.opening=key;mesh.raycast=()=>{}}});pivot.add(pane);
    }
-   const hit=new THREE.Mesh(assets.box,assets.sashHit);
+   const hit=new THREE.Mesh(assets.box,hitMaterial);
    hit.position.set(span/2,openingHeight/2,0);hit.scale.set(span,openingHeight,.015);
    hit.userData.opening=key;pivot.add(hit);
   }
@@ -272,6 +278,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
    const mesh=new THREE.InstancedMesh(assets.box,surface,matrices.length);
    for(let i=0;i<matrices.length;i++)mesh.setMatrixAt(i,matrices[i]);
    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
+   if(integrated&&isDoor&&matrices.every(({elements:e})=>e[0]<.10&&e[5]<.35&&e[10]<.10))hardware.push(mesh);
    mesh.castShadow=true;mesh.receiveShadow=false;mesh.userData.opening=key;
    group.add(mesh);meshes.push(mesh);
   }
@@ -858,13 +865,16 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  }
  function dispose(){
   if(finish){
-   finish.dispose();poolWater?.dispose();clearGlass.dispose();floorGlass.dispose();
+   hitMaterial.dispose();finish.dispose();poolWater?.dispose();clearGlass.dispose();floorGlass.dispose();
    for(const mat of finishes.values())mat.dispose();
   }
   for(const mesh of meshes)mesh.dispose();windowMaterial.dispose();root.removeFromParent()}
+ const updateDetail=integrated?villaDetail(root,center[0],1,center[1],far=>{
+  for(const mesh of hardware)mesh.visible=!far;
+ }):null;
  if(pose)setPose(pose);
  return {
-  root,description,openings,roomMaps,setWeather:finish?.setWeather,setDaylight:finish?.setDaylight,setPose,dispose,setOpeningStates,animateOpenings,
+  root,description,openings,roomMaps,updateDetail,setWeather:finish?.setWeather,setDaylight:finish?.setDaylight,setPose,dispose,setOpeningStates,animateOpenings,
   setStage(value){maxStage=value;visibility()},
   setView(value){view={...view,...value};visibility()},
   setGhost(valid){for(const mesh of meshes)mesh.material=valid?assets.good:assets.bad},
@@ -1005,6 +1015,9 @@ export function createSiteBuildings(scene,world){
   needsShadow=true;
  }
  let lastFurniture=null,lastNight=null,lastModelCount=-1;
+ function updateDetail(camera,full){
+  for(const {house} of models.values())house.updateDetail?.(camera,full);
+ }
  function windowLighting(furniture,daylight,climate,time){
   let changed=false;
   for(const {house} of models.values()){
@@ -1031,6 +1044,6 @@ export function createSiteBuildings(scene,world){
   ghost?.house.dispose();ghost=undefined;for(const value of models.values())value.house.dispose();
   models.clear();assets.dispose();
  }
- return {sync,preview,advance,floors,collision,routeDoor,pick,cutaway,entry,opening,setMoving,windowLighting,daylightAt,dispose};
+ return {sync,updateDetail,preview,advance,floors,collision,routeDoor,pick,cutaway,entry,opening,setMoving,windowLighting,daylightAt,dispose};
 }
 

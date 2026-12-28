@@ -1,6 +1,6 @@
 // Live fixed-estate scene manager. Legacy grid buildings keep their own
 // renderer/editor. The scene owns these resources exactly once.
-import {createTingyu} from './tingyu-watercourt-model.mjs?v=14';
+import {createTingyu} from './tingyu-watercourt-model.mjs?v=15';
 import {createPlacedEstate} from './tingyu-estate-site.mjs?v=4';
 import {estateDoors} from './tingyu-estate-walk.mjs?v=3';
 import {readEstates} from './tingyu-estate-lifecycle.mjs?v=2';
@@ -33,6 +33,9 @@ export function createEstateScene(scene,{onAdd=()=>{}}={}){
  function advance(dt){let moved=false;for(const m of models.values())if(m.model.advance(dt)){moved=true;for(const d of estateDoors())if(!m.model.doorMoving(d.id))m.contact.setDoor(d.id,!!m.record.doors[d.id]);}return moved;}
  function entry(id){return models.get(id)?.contact.entry()??null;}
  function outsideEntry(id){return models.get(id)?.contact.outsideEntry()??null;}
+ function updateDetail(camera,full){
+  for(const {model} of models.values())model.updateDetail(camera,full);
+ }
  function setDaylight(value,climate,time){
   let changed=false;
   for(const {model} of models.values()){
@@ -77,5 +80,5 @@ export function createEstateScene(scene,{onAdd=()=>{}}={}){
  }
  function setView(id,floor){for(const [key,m] of models)m.model.setView(key===id?(floor===0?'first':'second'):'all');}
  function dispose(){for(const m of models.values())m.model.dispose();models.clear();}
- return {sync,advance,floors,collision,routeDoor,entry,outsideEntry,daylightAt,setDaylight,pick,canToggle,setView,dispose};
+ return {sync,updateDetail,advance,floors,collision,routeDoor,entry,outsideEntry,daylightAt,setDaylight,pick,canToggle,setView,dispose};
 }

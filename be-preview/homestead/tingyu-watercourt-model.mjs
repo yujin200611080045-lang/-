@@ -1,3 +1,4 @@
+import {villaDetail} from './villa-detail.mjs?v=1';
 import {contactMap,finishSurface,finishGlass,finishLeaves} from './villa-finish.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
 import {court,stairPoint,planAudit,doorSchedule,doorMotion,circulation,gateDoor,doorBase,doorHeight,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=9';
@@ -340,19 +341,28 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
   for(let i=0;i<values.length;i++){
    const [x,y,z,w,h,d,angle,tilt]=values[i];dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,angle,tilt);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);
   }
-  if(extra){extra.mesh=m;extra.offset=values.length;m.name='door-detail-'+mat;m.frustumCulled=false;}
+  if(extra){extra.mesh=m;extra.offset=values.length;m.name='door-detail-'+mat;}
   m.instanceMatrix.needsUpdate=true;if(!['glass','reed'].includes(mat)){m.castShadow=layer!=='ground';m.receiveShadow=true;}layers[layer].add(m);
  }
  for(const batch of doorBatches.values()){
   if(batch.mesh)continue;
   const m=new THREE.InstancedMesh(['glass','reed'].includes(batch.mat)?doorPane:geometries.box,mats[batch.mat],batch.parts.length);
   m.name='door-detail-'+batch.mat;m.castShadow=!['glass','reed'].includes(batch.mat);m.receiveShadow=m.castShadow;
-  m.frustumCulled=false;layers[batch.layer].add(m);batch.mesh=m;
+  layers[batch.layer].add(m);batch.mesh=m;
  }
  for(const batch of doorBatches.values()){
   const ids={};for(const [i,p] of batch.parts.entries())ids[batch.offset+i]=p.g.userData.doorId??p.g.parent?.userData.doorId;
   batch.mesh.userData.estateDoorIds=ids;
  }
+ // Door batches refresh their bounds in updateDoorMatrices, including
+ // the static trim and the moving tail, so normal frustum checks are safe.
+ const roofLines=layers.roof.children.filter(o=>o.isLineSegments);
+ const crowns=layers.garden.children.filter(o=>o.geometry===geometries.sphere&&
+  (o.material===mats.pine||o.material===mats.leaf||o.material===mats.maple));
+ const updateDetail=villaDetail(root,(s[0]+s[2])/2,4,(s[1]+s[3])/2,far=>{
+  for(const line of roofLines)line.visible=!far;
+  for(const crown of crowns)crown.geometry=far?geometries.shrub:geometries.sphere;
+ });
  const local=new THREE.Matrix4(),inv=new THREE.Matrix4();
  const openedDoors=new Set();
  const transitions=new Map();
@@ -391,6 +401,6 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  function setDoorOpen(id,open){if(!doorLeaves.some(l=>l.userData.doorId===id))return false;const states=Object.fromEntries([...openedDoors].map(id=>[id,true]));states[id]=Boolean(open);setDoorStates(states);return true;}
  setDoorsOpen(false);
  function setView(mode){layers.roof.visible=mode==='all';layers.upper.visible=mode!=='first';}
- function dispose(){finish.dispose();root.removeFromParent();const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});for(const g of gs)g.dispose();for(const m of ms)m.dispose();}
- return {root,layers,setWeather:finish.setWeather,setDaylight:finish.setDaylight,exposure:finish.exposure,setView,setDoorsOpen,setDoorOpen,setDoorStates,advance,doorMoving,doorIsOpen:id=>openedDoors.has(id),dispose,audit:planAudit()};
+ function dispose(){finish.dispose();root.removeFromParent();const gs=new Set(Object.values(geometries)),ms=new Set();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});for(const g of gs)g.dispose();for(const m of ms)m.dispose();}
+ return {root,layers,updateDetail,setWeather:finish.setWeather,setDaylight:finish.setDaylight,exposure:finish.exposure,setView,setDoorsOpen,setDoorOpen,setDoorStates,advance,doorMoving,doorIsOpen:id=>openedDoors.has(id),dispose,audit:planAudit()};
 }

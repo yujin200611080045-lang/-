@@ -1,4 +1,4 @@
-import {createEstateScene} from './tingyu-estate-scene.mjs?v=5';
+import {createEstateScene} from './tingyu-estate-scene.mjs?v=6';
 import {estateVolumes,readEstates} from './tingyu-estate-lifecycle.mjs?v=2';
 import {recoveryProfile} from './home-recovery.mjs';
 import {gradingSites,gradeElevation} from './basement-grading.mjs?v=4';
@@ -43,7 +43,7 @@ import {createWorld} from './world.mjs?v=17';
 import {qualityProfiles} from './state.mjs?v=38';
 import {createWalkingCamera} from './walk.mjs?v=104';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
-import {createSiteBuildings} from './build-geometry.mjs?v=72';
+import {createSiteBuildings} from './build-geometry.mjs?v=73';
 import {coveredPlants} from './build-site.mjs?v=13';
 import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes} from './build-space.mjs?v=40';
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=21';
@@ -191,7 +191,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    if(!pose){clearEstateGhost();return;}
    const request=++estateGhostRequest;
    if(!estateGhost){
-    estateModule??=import('./tingyu-watercourt-model.mjs?v=14');
+    estateModule??=import('./tingyu-watercourt-model.mjs?v=15');
     let module;try{module=await estateModule;}catch(error){estateModule=null;throw error;}
     if(disposed||request!==estateGhostRequest)return;
     estateGhost=module.createTingyu();scene.add(estateGhost.root);
@@ -390,6 +390,8 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
     const traceSample=traceFrame<3||now-traceLast>=(options.diagnosticMode?1000:3000);
     const traceStart=traceSample?performance.now():0;
     if(traceSample)measure('traceStorage',()=>markHome('frame-submit',{frame:traceFrame,width:canvas.width,height:canvas.height,viewMode,overview:camera!==walk}));
+    built.updateDetail(camera.camera,Boolean(photo));
+    estateScene.updateDetail(camera.camera,Boolean(photo));
     const shadowRefresh=renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate;
     profiler?.record("shadowRefresh",Number(shadowRefresh));
     // GPU timer encloses rendering only, not diagnostic storage or resource traversal.

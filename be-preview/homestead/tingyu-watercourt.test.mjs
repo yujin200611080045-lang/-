@@ -346,3 +346,73 @@ test('rain uses existing texture channels, leaves indoor lighting intact and doe
  assert.deepEqual(a.weather.value.toArray(),[0,0,0,0]);
  a.dispose();
 });
+
+import {createBuildAssets,createHouse} from './build-geometry.mjs';
+import {listPreviewPresets} from './build-presets.mjs';
+
+test('watercourt detail restores after zoom, cutaway and photography, and moving door bounds remain valid',()=>{
+ const m=createTingyu({liveTerrain:true}),camera=new THREE.PerspectiveCamera(55,.5,.05,400);
+ const lines=m.layers.roof.children.filter(o=>o.isLineSegments);
+ const trees=m.layers.garden.children.filter(o=>o.geometry?.attributes.position.count===240);
+ const high=trees.map(o=>o.geometry);
+ assert.ok(lines.length&&trees.length);
+ camera.position.set(0,4,120);
+ for(let i=0;i<3;i++){
+  assert.ok(m.updateDetail(camera));
+  assert.ok(lines.every(l=>!l.visible));
+  assert.ok(trees.some((o,j)=>o.geometry!==high[j]));
+  m.setView('first');assert.ok(m.updateDetail(camera,true));
+  assert.equal(m.layers.roof.visible,false);
+  assert.ok(trees.every((o,j)=>o.geometry===high[j]));
+  m.setView('all');assert.ok(lines.every(l=>l.visible));
+ }
+ m.updateDetail(camera);
+ camera.position.z=78;assert.equal(m.updateDetail(camera),false);
+ camera.zoom=3;camera.updateProjectionMatrix();assert.ok(m.updateDetail(camera));
+ assert.ok(lines.every(l=>l.visible));
+ const batch=[];m.root.traverse(o=>{if(o.name.startsWith('door-detail-'))batch.push(o)});
+ assert.ok(batch.length);
+ const matrix=new THREE.Matrix4(),sphere=new THREE.Sphere();
+ m.setDoorStates(Object.fromEntries(estateDoors().map(d=>[d.id,true])),{animate:true});
+ for(const dt of [.08,.08,.16]){
+  m.advance(dt);
+  for(const o of batch){
+   assert.ok(o.frustumCulled);
+   for(let i=0;i<o.count;i++){
+    o.getMatrixAt(i,matrix);sphere.copy(o.geometry.boundingSphere).applyMatrix4(matrix);
+    assert.ok(sphere.center.distanceTo(o.boundingSphere.center)+sphere.radius<=o.boundingSphere.radius+1e-4);
+   }
+  }
+ }
+ m.dispose();
+});
+
+test('integrated villa pick planes remain raycastable when omitted from rendering',()=>{
+ const previous=globalThis.document;
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ let assets,house;
+ try{
+  globalThis.document={createElement:()=>({getContext:()=>ctx})};
+  assets=createBuildAssets();house=createHouse(assets,listPreviewPresets()[0].plan);
+  const camera=new THREE.PerspectiveCamera(55,.5,.05,400);
+  const hits=[],visible=()=>{let count=0;house.root.traverseVisible(o=>{if(o.isMesh)count++});return count};
+  house.root.updateMatrixWorld(true);
+  house.root.traverseVisible(o=>{if(o.isMesh&&!o.material.colorWrite&&o.userData.opening)hits.push(o)});
+  assert.ok(hits.length);assert.ok(assets.sashHit.visible);
+  const near=visible();camera.position.set(8,20,130);house.updateDetail(camera);
+  assert.ok(visible()<near);
+  for(const mesh of hits){
+   assert.equal(mesh.material.visible,false);
+   const origin=mesh.localToWorld(new THREE.Vector3(0,0,4));
+   const direction=mesh.getWorldPosition(new THREE.Vector3()).sub(origin).normalize();
+   assert.ok(new THREE.Raycaster(origin,direction).intersectObject(mesh,false).length);
+  }
+  house.updateDetail(camera,true);assert.equal(visible(),near);
+  house.setView({floor:0,roof:false});const cut=visible();
+  house.updateDetail(camera);camera.position.set(8,2,10);house.updateDetail(camera);
+  assert.equal(visible(),cut);
+ }finally{
+  house?.dispose();assets?.dispose();
+  if(previous===undefined)delete globalThis.document;else globalThis.document=previous;
+ }
+});
