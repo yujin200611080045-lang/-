@@ -1,6 +1,6 @@
 // Live fixed-estate scene manager. Legacy grid buildings keep their own
 // renderer/editor. The scene owns these resources exactly once.
-import {createTingyu} from './tingyu-watercourt-model.mjs?v=11';
+import {createTingyu} from './tingyu-watercourt-model.mjs?v=12';
 import {createPlacedEstate} from './tingyu-estate-site.mjs?v=4';
 import {estateDoors} from './tingyu-estate-walk.mjs?v=3';
 import {readEstates} from './tingyu-estate-lifecycle.mjs?v=2';

@@ -1,3 +1,4 @@
+import {contactMap,finishSurface,finishGlass} from './villa-finish.mjs?v=1';
 import {villaPool,jiangnanGardenPool} from './villa-fixed-infrastructure.mjs?v=4';
 import {basementGuards,courtRailHeight,glassCourtCell} from './basement-guards.mjs?v=2';
 import {roomDaylight} from './window-daylight.mjs?v=2';
@@ -140,6 +141,17 @@ export function createBuildAssets(){
  return {box,gardenStone,gardenFoliage,gardenBed,gardenBranch,wedge,oppositeWedge,hipRoof,mansardRoof,jiangnanRoof,gothic,good,bad,sashHit,clearGlass,floorGlass,privacyGlass,surface,dispose};
 }
 export function createHouse(assets,plan,{description=describePlan(plan),terrain,pose,ghost}={}){
+ const integrated=!ghost&&description.levels[0]?.level.id==='modern-canopy-villa-floor-b1';
+ const finish=integrated?contactMap(description.levels.map(s=>s.y),[-6,-4,22,26]):null;
+ const clearGlass=finish?finishGlass(assets.clearGlass.clone()):assets.clearGlass;
+ const floorGlass=finish?finishGlass(assets.floorGlass.clone()):assets.floorGlass;
+ const finishes=new Map();
+ function surfaceFor(id,color){
+  const shared=assets.surface(id,color);
+  if(!finish)return shared;
+  if(!finishes.has(shared))finishes.set(shared,finishSurface(shared.clone(),id,finish));
+  return finishes.get(shared);
+ }
  const root=new THREE.Group(),sections=[],meshes=[],batches=new Map(),openings=new Map();
  // Cache local transforms; explicitly refresh nodes whenever their pose changes.
  function cacheLocal(node){node.updateMatrix();node.matrixAutoUpdate=false;return node}
@@ -187,7 +199,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }else if(isDoor&&level.walls[edge]?.frame==='panoramic'){
    for(const x of [.028,span-.028])piece(x,openingHeight/2,0,.056,openingHeight,.065,'#424846');
    for(const y of [.028,openingHeight-.028])piece(span/2,y,0,span,.056,.065,'#424846');
-   const glass=new THREE.Mesh(assets.box,assets.clearGlass);glass.position.set(span/2,openingHeight/2,0);glass.scale.set(span-.058,openingHeight-.058,.008);glass.raycast=()=>{};pivot.add(glass);
+   const glass=new THREE.Mesh(assets.box,clearGlass);glass.position.set(span/2,openingHeight/2,0);glass.scale.set(span-.058,openingHeight-.058,.008);glass.raycast=()=>{};pivot.add(glass);
    const hit=new THREE.Mesh(assets.box,assets.sashHit);hit.position.copy(glass.position);hit.scale.set(span,openingHeight,.015);hit.userData.opening=key;pivot.add(hit);
    for(const z of [-.047,.047])piece(span-.12,Math.min(1.05,openingHeight*.5),z,.035,.20,.045,'#857968');
   }else if(isDoor&&level.walls[edge]?.material==='walnut'){
@@ -214,7 +226,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
     for(const x of [.022,span-.022])piece(x,openingHeight/2,0,.044,openingHeight,.055,'#424846');
     for(const y of [.022,openingHeight-.022])piece(span/2,y,0,span,.044,.055,'#424846');
     const privateWindow=level.id.startsWith('modern-canopy-villa-floor-')&&span<.9;
-    const glass=new THREE.Mesh(assets.box,privateWindow?assets.privacyGlass:assets.clearGlass);glass.position.set(span/2,openingHeight/2,0);glass.scale.set(span-.048,openingHeight-.048,.008);glass.raycast=()=>{};pivot.add(glass);
+    const glass=new THREE.Mesh(assets.box,privateWindow?assets.privacyGlass:clearGlass);glass.position.set(span/2,openingHeight/2,0);glass.scale.set(span-.048,openingHeight-.048,.008);glass.raycast=()=>{};pivot.add(glass);
    }else{
    for(const x of [.029,span-.029])piece(x,openingHeight/2,0,.058,openingHeight,.068);
    for(const y of [.035,openingHeight-.035])piece(span/2,y,0,span,.07,.066);
@@ -260,7 +272,8 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  let levelIndex=0;
  function block(stage,material,cx,y,cz,w,h,d,{color,rz=0,ry=0,shape='box',occluding=false,side=''}={}){
   if(![cx,y,cz,w,h,d].every(Number.isFinite)||w===0||h===0||d===0)return;
-  const surface=ghost??(material==='guard-glass'?assets.clearGlass:material==='floor-glass'?assets.floorGlass:assets.surface(material,color));
+  const surface=ghost??(material==='guard-glass'?clearGlass:material==='floor-glass'?floorGlass:surfaceFor(material,color));
+  if(finish&&stage===2&&shape==='box'&&!rz&&!ry&&material!=='guard-glass')finish.stamp(cx,y,cz,w,h,d);
   const tag=[levelIndex,stage,shape,surface.id,occluding,side].join(':');
   if(!batches.has(tag))batches.set(tag,{levelIndex,stage,shape,surface,occluding,side,items:[]});
   dummy.position.set(cx,y,cz);dummy.rotation.set(0,ry,rz,'YXZ');dummy.scale.set(w,h,d);
@@ -766,7 +779,7 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   const {stage,levelIndex,shape,surface,occluding,side,items}=batch;
   const mesh=new THREE.InstancedMesh(assets[shape],surface,items.length);
   for(let i=0;i<items.length;i++)mesh.setMatrixAt(i,items[i]);
-  mesh.castShadow=!ghost&&surface!==assets.clearGlass&&surface!==assets.floorGlass;
+  mesh.castShadow=!ghost&&surface!==clearGlass&&surface!==floorGlass;
   // Stabilization: thin, adjacent architectural solids must not sample the coarse island shadow map.
   // Buildings still cast shadows onto the island; opaque walls/floors use direct and ambient light.
   mesh.receiveShadow=false;
@@ -823,7 +836,12 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
   }
   return changed;
  }
- function dispose(){for(const mesh of meshes)mesh.dispose();windowMaterial.dispose();root.removeFromParent()}
+ function dispose(){
+  if(finish){
+   finish.map.dispose();clearGlass.dispose();floorGlass.dispose();
+   for(const mat of finishes.values())mat.dispose();
+  }
+  for(const mesh of meshes)mesh.dispose();windowMaterial.dispose();root.removeFromParent()}
  if(pose)setPose(pose);
  return {
   root,description,openings,roomMaps,setPose,dispose,setOpeningStates,animateOpenings,

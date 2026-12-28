@@ -19,7 +19,7 @@ import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=3';
 import {planReforest} from './harvest.mjs?v=13';
 import {upgradeOfficialPresets,restoreHouseUpgrade} from './preset-upgrade.mjs?v=15';
-import {mountIsland} from './scene.mjs?v=173';
+import {mountIsland} from './scene.mjs?v=174';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
 import {attachOutdoor} from './outdoor-ui.mjs?v=16';

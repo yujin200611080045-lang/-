@@ -1,3 +1,4 @@
+import {contactMap,finishSurface,finishGlass} from './villa-finish.mjs?v=1';
 import * as THREE from '../park-vendor/three.module.js';
 import {court,stairPoint,planAudit,doorSchedule,doorMotion,circulation,gateDoor,doorBase,doorHeight,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=9';
 
@@ -10,9 +11,16 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  const mats={};for(const [k,v] of Object.entries(colors))mats[k]=new THREE.MeshStandardMaterial({color:v,roughness:k==='water'?.35:.85,metalness:k==='metal'?.18:0,side:THREE.DoubleSide});
  mats.glass=new THREE.MeshStandardMaterial({color:0xa4c3c2,transparent:true,opacity:.16,depthWrite:false,roughness:.23,side:THREE.DoubleSide});
  mats.reed=new THREE.MeshStandardMaterial({color:0xc1c7b9,transparent:true,opacity:.64,depthWrite:false,roughness:.68,side:THREE.DoubleSide});
+ const finish=contactMap(court.floorY,court.site);
+ for(const id of ['wall','stone','wood','darkWood','deck','metal','water'])finishSurface(mats[id],id,finish,court.pool);
+ finishGlass(mats.glass);
  const batches=new Map(),dummy=new THREE.Object3D();
  function item(layer,mat,shape,x,y,z,w,h,d,angle=0,tilt=0){
   if(w<=0||h<=0||d<=0)return;
+  if(shape==='box'&&!tilt&&mat!=='glass'&&mat!=='reed'){
+   const a=Math.abs(Math.cos(angle)),b=Math.abs(Math.sin(angle));
+   finish.stamp(x,y,z,w*a+d*b,h,d*a+w*b);
+  }
   const key=layer+'|'+mat+'|'+shape;
   if(!batches.has(key))batches.set(key,[]);batches.get(key).push([x,y,z,w,h,d,angle,tilt]);
  }
@@ -374,6 +382,6 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  function setDoorOpen(id,open){if(!doorLeaves.some(l=>l.userData.doorId===id))return false;const states=Object.fromEntries([...openedDoors].map(id=>[id,true]));states[id]=Boolean(open);setDoorStates(states);return true;}
  setDoorsOpen(false);
  function setView(mode){layers.roof.visible=mode==='all';layers.upper.visible=mode!=='first';}
- function dispose(){root.removeFromParent();const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});for(const g of gs)g.dispose();for(const m of ms)m.dispose();}
+ function dispose(){finish.map.dispose();root.removeFromParent();const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});for(const g of gs)g.dispose();for(const m of ms)m.dispose();}
  return {root,layers,setView,setDoorsOpen,setDoorOpen,setDoorStates,advance,doorMoving,doorIsOpen:id=>openedDoors.has(id),dispose,audit:planAudit()};
 }

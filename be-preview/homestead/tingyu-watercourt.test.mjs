@@ -279,3 +279,34 @@ test('curved stair visual elevation is continuous while collision remains steppe
  const p=stairPoint(.5),s=e.floors(p.x,p.z).find(s=>s.mode==='stairs'&&Number.isFinite(s.visualFeet));
  assert.ok(s&&Math.abs(s.visualFeet-7-stairVisualHeightAt(p.x,p.z))<.0001);
 });
+
+import {contactMap} from './villa-finish.mjs';
+
+test('contact shadows stay on their own floor and leave openings clear',()=>{
+ const {map,stamp}=contactMap([-3.6,0,3.8],[-8,-8,8,8]);
+ const pixels=map.image.data;
+ assert.equal(pixels.byteLength,262144);
+ const at=(i,j)=>Array.from(pixels.slice((j*256+i)*4,(j*256+i)*4+3));
+ stamp(0,1.5,0,3,3,.14);
+ stamp(0,2.8,2,3,.4,.14);
+ assert.deepEqual(at(128,128),[0,255,0]);
+ assert.deepEqual(at(128,160),[0,0,0]);
+ assert.ok(at(128,133)[1]>0&&at(128,133)[1]<255);
+ stamp(0,-2.1,0,.18,3,2);
+ stamp(0,5.3,0,.18,3,2);
+ assert.deepEqual(at(128,128),[255,255,255]);
+ map.dispose();
+});
+test('one shared detail texture per watercourt is released with the model',()=>{
+ const model=createTingyu({liveTerrain:true}),textures=new Set();
+ model.root.traverse(node=>{
+  if(!node.isMesh)return;
+  const shader={...THREE.ShaderLib.standard,uniforms:{}};
+  node.material.onBeforeCompile(shader);
+  for(const u of Object.values(shader.uniforms))if(u.value?.isTexture)textures.add(u.value);
+ });
+ assert.equal(textures.size,1);
+ let released=0;
+ for(const texture of textures)texture.addEventListener('dispose',()=>released++);
+ model.dispose();assert.equal(released,1);
+});
