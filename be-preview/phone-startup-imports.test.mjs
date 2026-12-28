@@ -12,8 +12,28 @@ test('hub and offstage share boot module URLs for cognition and offline',()=>{
 });
 test('optional UI entry points stay outside static boot imports',()=>{
  const boot=read('phone-boot.mjs');
- for(const page of ['phone-games-page','phone-video-settings','phone-image-settings','phone-couple-pet-ui','cognitive-hub']){
+ for(const page of ['phone-profile-page','phone-chat-settings-page','phone-settings-page','phone-games-page','phone-video-settings','phone-image-settings','phone-couple-pet-ui','cognitive-hub']){
   assert.ok(boot.includes("import('./"+page+".mjs?"),page);
   assert.ok(!boot.includes("from './"+page+".mjs"),page);
  }
+});
+
+import vm from 'node:vm';
+test('chat settings loading screen preserves draft on back and ignores stale completion after re-entry',async()=>{
+ const core=read('phone-core-legacy.js');
+ const fn=name=>core.slice(core.indexOf('function '+name+'('),core.indexOf('\n}',core.indexOf('function '+name+'('))+2);
+ let mounted=0,resolve;
+ const job=new Promise(r=>resolve=r);
+ const input={value:'草稿'};
+ const shell={replaceChildren(root){if(this.root)this.root.isConnected=false;this.root=root;root.isConnected=true}};
+ const ctx=vm.createContext({shell,document:{createElement:()=>({})},view:'chat',socialSwitchSaving:false,db:{cid:'c',mid:'m'},$:()=>input});
+ ctx.openApp=v=>{ctx.view=v;input.value='';shell.replaceChildren({})};
+ vm.runInContext([fn('openChatSettings'),fn('closeChatSettings'),fn('beLoadOptionalPage')].join('\n'),ctx);
+ ctx.load=()=>job;ctx.render=()=>mounted++;
+ const enter=()=>vm.runInContext("openChatSettings();beLoadOptionalPage('chatsettings','聊天设置',load,render)",ctx);
+ enter();assert.match(shell.root.innerHTML,/closeChatSettings\(\)/);
+ ctx.closeChatSettings();assert.equal(input.value,'草稿');
+ enter();resolve();await new Promise(r=>setImmediate(r));
+ assert.equal(mounted,1);
+ ctx.db.mid='other';ctx.closeChatSettings();assert.equal(input.value,'');
 });

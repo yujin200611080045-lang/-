@@ -5,11 +5,13 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const html=readPhoneSource();
 const css=readFileSync(new URL('./phone-profile-editor.css',import.meta.url),'utf8');
-const code=html.slice(html.indexOf('function beProfileIcon('),html.indexOf('function renderApp(){'));
+import {mountProfilePage} from './phone-profile-page.mjs';
+const code=html.slice(html.indexOf('function beProfileSelect('),html.indexOf('function beModelParallelismSettings(){'));
 function setup(){
  const db={cid:'c1',mid:'m1',cards:[{id:'c1',name:'陈允生',prompt:'\n原始角色\n</textarea><script>危险</script>'},{id:'c2',name:'陈允生',prompt:'另一个实验'},{id:'c3',name:'Bibi'}],masks:[{id:'m1',name:'觎烬',signature:'原签名',prompt:'完整用户人设',public:true},{id:'m2',name:'另一个面具',public:false}]};
  const selected=[],editor={value:''},output={textContent:''},shell={innerHTML:'',querySelector(selector){return selector==='#beProfilePromptCount'?output:selector==='#cp'||selector==='#mp'?editor:{removeAttribute(){selected.push('closed')}}}};
  const ctx=vm.createContext({db,shell,beRoleZoneOptions:()=>['Asia/Shanghai','UTC'],beRoleZonePreview:()=>{},languageOriginal:c=>c.languageExamples??'',view:'cards',maskEditorId:'m1',esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),avatarMarkup:()=>'<span class="socialavatar">A</span>',card:()=>db.cards.find(c=>c.id===db.cid),maskEditor:()=>db.masks.find(m=>m.id===ctx.maskEditorId),chenDisplayLabel:(_,item)=>item.name+' · '+item.id,chenCleanupEntry:()=>'<button onclick="cleanupOtherChenCards()">保留当前陈允生</button>',switchExperiment:id=>selected.push(id),renderApp:()=>selected.push('render')});
+ ctx.window={__beMountProfilePage:mountProfilePage};
  vm.runInContext(code,ctx);
  return {db,ctx,shell,selected,editor,output,run:js=>vm.runInContext(js,ctx)};
 }

@@ -145,3 +145,11 @@ test('love notes have a distinct readable page and a return to study',()=>{
 });
 
 test('all dining furniture features lead to individual scoped pages',()=>{const f=fixture();for(const route of ['recipes','tastes','fridge','food-favorites','kitchen']){assert.match(f.open('life'),new RegExp('data-couple-link="'+route+'"'));assert.match(f.open(route),/id="coupleExtra"/);assert.match(f.shell.innerHTML,/返回餐厅/);assert.equal(f.rendered(),route);assert.doesNotMatch(fixture(false).open(route),/id="coupleExtra"/)}});
+test('only anniversary screens build the full date list',()=>{
+ const f=fixture();
+ let reads=0;
+ Object.defineProperty(f.state.dates[0],'title',{get(){reads++;return '纪念日专用标题'}});
+ f.open('home');f.open('settings');f.open('gifts');
+ assert.equal(reads,0);
+ for(const section of ['future','settings-dates'])assert.match(f.open(section),/纪念日专用标题/);
+});
