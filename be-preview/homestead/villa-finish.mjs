@@ -28,7 +28,52 @@ export function contactMap(levels,rect){
  const map=new T.DataTexture(pixels,size,size);
  map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;
  map.generateMipmaps=true;map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true;
- return {stamp,map,bounds:new T.Vector4(x0,z0,sx/size,sz/size),floors:new T.Vector3(levels[0],levels[1],levels[2]??1000)};
+ // Bake perpendicular window falloff once. The nearest parallel partition
+ // clips each strip. The packed channels use the same local bounds as AO.
+ const n=128,light=new Uint8Array(n*n*4),dx=(x1-x0)/n,dz=(z1-z0)/n;
+ const windows=new T.DataTexture(light,n,n);
+ windows.minFilter=windows.magFilter=T.LinearFilter;windows.needsUpdate=true;
+ const day={value:1};
+ function setDaylight(value){
+  if(!Number.isFinite(value))return false;
+  const next=Math.round(Math.max(0,Math.min(1,value))*100)/100;
+  if(next===day.value)return false;
+  day.value=next;return true;
+ }
+ function bake(floor,segments){
+  if(floor<0||floor>2)return;
+  for(const [a,b,c,d,strength] of segments){
+   if(!(strength>0))continue;
+   const horizontal=b===d,origin=horizontal?b:a;
+   const lo=horizontal?Math.min(a,c):Math.min(b,d),hi=horizontal?Math.max(a,c):Math.max(b,d);
+   const step=horizontal?dx:dz,across=horizontal?dz:dx,base=horizontal?x0:z0,side=horizontal?z0:x0;
+   for(let i=Math.max(0,Math.ceil((lo-base)/step-.5));i<n;i++){
+    const t=base+(i+.5)*step;if(t>=hi)break;
+    let start=origin-4.8,end=origin+4.8;
+    for(const [u,v,w,h] of segments){
+     if(horizontal!==(v===h))continue;
+     const m=horizontal?u:v,k=horizontal?w:h,wall=horizontal?v:u;
+     if(t<Math.min(m,k)||t>Math.max(m,k))continue;
+     if(wall<origin)start=Math.max(start,wall);
+     if(wall>origin)end=Math.min(end,wall);
+    }
+    for(let j=Math.max(0,Math.ceil((start-side)/across-.5));j<n;j++){
+     const p=side+(j+.5)*across;if(p>=end)break;
+     const q=1-Math.abs(p-origin)/4.8;
+     const index=4*(horizontal?j*n+i:i*n+j)+floor;
+     light[index]=Math.max(light[index],Math.round(255*strength*q*q));
+    }
+   }
+  }
+  windows.needsUpdate=true;
+ }
+ function exposure(floor,x,z){
+  const i=Math.floor((x-x0)/dx),j=Math.floor((z-z0)/dz);
+  if(i<0||j<0||i>=n||j>=n||floor<0||floor>2)return 0;
+  return light[(j*n+i)*4+floor]/255;
+ }
+ function dispose(){windows.dispose();map.dispose()}
+ return {stamp,map,windows,bake,day,setDaylight,exposure,dispose,bounds:new T.Vector4(x0,z0,sx/size,sz/size),floors:new T.Vector3(levels[0],levels[1],levels[2]??1000)};
 }
 
 const wood=new Set(['wood','darkWood','deck','walnut','hardwood','pine']);
@@ -59,19 +104,22 @@ export function finishSurface(mat,id,atlas,pool){
   };
   return mat;
  }
- mat.customProgramCacheKey=()=> 'villa-surface-v1';
+ mat.customProgramCacheKey=()=> 'villa-surface-v2';
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{vDetail:{value:atlas.map},vBounds:{value:atlas.bounds},vFloors:{value:atlas.floors},
+  Object.assign(s.uniforms,{vWindows:{value:atlas.windows},vDay:atlas.day,vDetail:{value:atlas.map},vBounds:{value:atlas.bounds},vFloors:{value:atlas.floors},
    vFinish:{value:new T.Vector2(+timber,+(id==='stone'||id==='limestone'))}});
-  s.vertexShader='varying vec3 villaP; varying vec4 villaFace; varying vec2 villaGrain;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+  s.vertexShader='varying vec3 villaP; varying vec4 villaFace; varying vec2 villaGrain; varying float villaTrim;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    villaP=position;
    villaFace=vec4(0.);
-   villaGrain=uv;
+   villaGrain=uv;villaTrim=0.;
    #ifdef USE_INSTANCING
     villaP=(instanceMatrix*vec4(position,1.)).xyz;
     vec3 dims=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
     vec3 local=position*dims;
+    // Only slim overhead beams receive an indirect amber cove light.
+    float overhead=step(2.45,villaP.y)*step(dims.y,.24)*step(.9,max(dims.x,dims.z));
+    villaTrim=overhead*step(min(dims.x,dims.z),.24)*max(0.,-normal.y);
     float up=step(.95,normal.y);
     float vertical=(1.-abs(normal.y))*step(.65,dims.y);
     villaFace=vec4(local.y+dims.y*.5,dims.y*.5-local.y,vertical,up);
@@ -79,8 +127,8 @@ export function finishSurface(mat,id,atlas,pool){
     villaGrain=abs(normal.y)>.5?villaP.xz:(dims.y>max(dims.x,dims.z)?plane.yx:plane);
    #endif`);
   s.fragmentShader=`
-   varying vec3 villaP; varying vec4 villaFace; varying vec2 villaGrain;
-   uniform sampler2D vDetail;
+   varying vec3 villaP; varying vec4 villaFace; varying vec2 villaGrain; varying float villaTrim;
+   uniform sampler2D vDetail,vWindows; uniform float vDay;
    uniform vec4 vBounds;
    uniform vec3 vFloors; uniform vec2 vFinish;
   `+s.fragmentShader.replace('#include <color_fragment>',`
@@ -90,17 +138,26 @@ export function finishSurface(mat,id,atlas,pool){
    float shade=1.+grain*(.105+.15*vFinish.x);
    vec2 joint=1.-smoothstep(vec2(0.),vec2(.32,.58),villaFace.xy);
    shade-=villaFace.z*dot(joint,vec2(.24,.18));
+   // Thin highlight just below the upper arris. Fade before it aliases.
+   float pixel=max(.001,fwidth(villaFace.y));
+   float lip=(1.-smoothstep(.005,.024+pixel,villaFace.y))*(1.-smoothstep(.02,.09,pixel))*villaFace.z;
+   shade+=.31*lip;
+   float wash=0.;
    if(villaFace.w>.5){
     vec2 mapUV=(villaP.xz-vBounds.xy)*vBounds.zw;
     vec3 ao=texture2D(vDetail,clamp(mapUV,.005,.995)).rgb;
     vec3 nearFloor=1.-smoothstep(vec3(.04),vec3(.2),abs(villaP.y-vFloors));
-    shade-=.41*dot(nearFloor,ao);
+    wash=dot(nearFloor,texture2D(vWindows,clamp(mapUV,.005,.995)).rgb);
+    shade+=vDay*(.34*wash-.07*dot(nearFloor,vec3(1.)))-.41*dot(nearFloor,ao);
     vec2 grid=villaP.xz*mix(vec2(1.),vec2(.5,4.),vFinish.x);
     vec2 gap=abs(fract(grid+.5)-.5);
     vec2 line=1.-smoothstep(vec2(0.),max(fwidth(grid),vec2(.005)),gap);
     shade-=max(line.y,line.x*vFinish.y)*.105*max(vFinish.x,vFinish.y)*(1.-smoothstep(.04,.17,fwidth(grid.y)));
    }
    diffuseColor.rgb*=shade;
+   float dusk=1.-smoothstep(.08,.28,vDay);
+   totalEmissiveRadiance+=dusk*vec3(1.,.55,.24)*(.20*wash*wash+.046*lip+.46*villaTrim+.042*joint.y*villaFace.z*vFinish.x);
+   totalEmissiveRadiance+=vDay*vec3(.072,.062,.047)*wash;
 `);
  };
  return mat;

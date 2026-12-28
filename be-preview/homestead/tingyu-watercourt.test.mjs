@@ -297,7 +297,7 @@ test('contact shadows stay on their own floor and leave openings clear',()=>{
  assert.deepEqual(at(128,128),[255,255,255]);
  map.dispose();
 });
-test('one shared detail texture per watercourt is released with the model',()=>{
+test('shared detail and window textures are released with the model',()=>{
  const model=createTingyu({liveTerrain:true}),textures=new Set();
  model.root.traverse(node=>{
   if(!node.isMesh)return;
@@ -305,8 +305,25 @@ test('one shared detail texture per watercourt is released with the model',()=>{
   node.material.onBeforeCompile(shader);
   for(const u of Object.values(shader.uniforms))if(u.value?.isTexture)textures.add(u.value);
  });
- assert.equal(textures.size,1);
+ assert.equal(textures.size,2);
  let released=0;
  for(const texture of textures)texture.addEventListener('dispose',()=>released++);
- model.dispose();assert.equal(released,1);
+ model.dispose();assert.equal(released,2);
+});
+
+test('daylight is clipped by walls, independent by floor and stable at dusk',()=>{
+ const a=contactMap([0,4],[-8,-8,8,8]);
+ a.bake(0,[[-3,0,3,0,1],[-3,2,3,2,0]]);
+ assert.ok(a.exposure(0,0,.2)>a.exposure(0,0,1.5));
+ assert.equal(a.exposure(0,0,2.5),0);
+ assert.equal(a.exposure(1,0,.2),0);
+ assert.equal(a.setDaylight(.16),true);
+ assert.equal(a.setDaylight(.161),false);
+ assert.equal(a.setDaylight(0),true);
+ assert.equal(a.day.value,0);
+ a.dispose();
+ const m=createTingyu();
+ assert.ok(m.exposure(0,0,11.6)>m.exposure(0,0,5));
+ assert.ok(m.exposure(0,0,22)>.6);
+ m.dispose();
 });

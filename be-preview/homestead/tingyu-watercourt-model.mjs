@@ -1,4 +1,4 @@
-import {contactMap,finishSurface,finishGlass} from './villa-finish.mjs?v=1';
+import {contactMap,finishSurface,finishGlass} from './villa-finish.mjs?v=2';
 import * as THREE from '../park-vendor/three.module.js';
 import {court,stairPoint,planAudit,doorSchedule,doorMotion,circulation,gateDoor,doorBase,doorHeight,estateX as X,estateZ as Z} from './tingyu-watercourt-plan.mjs?v=9';
 
@@ -14,6 +14,13 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  const finish=contactMap(court.floorY,court.site);
  for(const id of ['wall','stone','wood','darkWood','deck','metal','water'])finishSurface(mats[id],id,finish,court.pool);
  finishGlass(mats.glass);
+ const [tx,tz,ex,ez]=court.tea;
+ for(let floor=0;floor<2;floor++){
+  const spans=court.facades[floor].map(([x,z,u,v,type])=>[x,z,u,v,type==='glass'?1:type==='band'?.55:0]);
+  for(const [x,z,u,v,type] of court.partitions[floor])if(type==='solid')spans.push([x,z,u,v,0]);
+  if(!floor)spans.push([tx,tz,ex,tz,1],[tx,ez,ex,ez,1],[tx,tz,tx,ez,1],[ex,tz,ex,ez,1]);
+  finish.bake(floor,spans);
+ }
  const batches=new Map(),dummy=new THREE.Object3D();
  function item(layer,mat,shape,x,y,z,w,h,d,angle=0,tilt=0){
   if(w<=0||h<=0||d<=0)return;
@@ -382,6 +389,6 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  function setDoorOpen(id,open){if(!doorLeaves.some(l=>l.userData.doorId===id))return false;const states=Object.fromEntries([...openedDoors].map(id=>[id,true]));states[id]=Boolean(open);setDoorStates(states);return true;}
  setDoorsOpen(false);
  function setView(mode){layers.roof.visible=mode==='all';layers.upper.visible=mode!=='first';}
- function dispose(){finish.map.dispose();root.removeFromParent();const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});for(const g of gs)g.dispose();for(const m of ms)m.dispose();}
- return {root,layers,setView,setDoorsOpen,setDoorOpen,setDoorStates,advance,doorMoving,doorIsOpen:id=>openedDoors.has(id),dispose,audit:planAudit()};
+ function dispose(){finish.dispose();root.removeFromParent();const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});for(const g of gs)g.dispose();for(const m of ms)m.dispose();}
+ return {root,layers,setDaylight:finish.setDaylight,exposure:finish.exposure,setView,setDoorsOpen,setDoorOpen,setDoorStates,advance,doorMoving,doorIsOpen:id=>openedDoors.has(id),dispose,audit:planAudit()};
 }

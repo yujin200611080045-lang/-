@@ -1,6 +1,6 @@
 // Live fixed-estate scene manager. Legacy grid buildings keep their own
 // renderer/editor. The scene owns these resources exactly once.
-import {createTingyu} from './tingyu-watercourt-model.mjs?v=12';
+import {createTingyu} from './tingyu-watercourt-model.mjs?v=13';
 import {createPlacedEstate} from './tingyu-estate-site.mjs?v=4';
 import {estateDoors} from './tingyu-estate-walk.mjs?v=3';
 import {readEstates} from './tingyu-estate-lifecycle.mjs?v=2';
@@ -33,7 +33,21 @@ export function createEstateScene(scene,{onAdd=()=>{}}={}){
  function advance(dt){let moved=false;for(const m of models.values())if(m.model.advance(dt)){moved=true;for(const d of estateDoors())if(!m.model.doorMoving(d.id))m.contact.setDoor(d.id,!!m.record.doors[d.id]);}return moved;}
  function entry(id){return models.get(id)?.contact.entry()??null;}
  function outsideEntry(id){return models.get(id)?.contact.outsideEntry()??null;}
- function daylightAt(p){for(const m of models.values()){const [x,z]=localPoint(m.record,p.x,p.z);if(court.floors.some(rs=>rs.some(r=>contains(r,x,z))))return {exposure:.8,villa:true};}return null;}
+ function setDaylight(value){
+  let changed=false;
+  for(const {model} of models.values())if(model.setDaylight(value))changed=true;
+  return changed;
+ }
+ function daylightAt(p){
+  for(const {record,model} of models.values()){
+   const [x,z]=localPoint(record,p.x,p.z);
+   const floor=Number.isFinite(p.feet)&&p.feet-record.y>=court.floorY[1]-.24?1:0;
+   if(court.floors[floor].some(r=>contains(r,x,z))||(!floor&&contains(court.tea,x,z))){
+    return {exposure:.18+.82*model.exposure(floor,x,z),villa:true};
+   }
+  }
+  return null;
+ }
  function pick(raycaster){
   const targets=[];for(const m of models.values()){m.model.root.updateMatrixWorld(true);m.model.root.traverseVisible(o=>{if(o.isMesh)targets.push(o)});}
   const hit=raycaster.intersectObjects(targets,false)[0];if(!hit)return null;
@@ -60,5 +74,5 @@ export function createEstateScene(scene,{onAdd=()=>{}}={}){
  }
  function setView(id,floor){for(const [key,m] of models)m.model.setView(key===id?(floor===0?'first':'second'):'all');}
  function dispose(){for(const m of models.values())m.model.dispose();models.clear();}
- return {sync,advance,floors,collision,routeDoor,entry,outsideEntry,daylightAt,pick,canToggle,setView,dispose};
+ return {sync,advance,floors,collision,routeDoor,entry,outsideEntry,daylightAt,setDaylight,pick,canToggle,setView,dispose};
 }

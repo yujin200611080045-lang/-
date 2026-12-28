@@ -1,4 +1,4 @@
-import {contactMap,finishSurface,finishGlass} from './villa-finish.mjs?v=1';
+import {contactMap,finishSurface,finishGlass} from './villa-finish.mjs?v=2';
 import {villaPool,jiangnanGardenPool} from './villa-fixed-infrastructure.mjs?v=4';
 import {basementGuards,courtRailHeight,glassCourtCell} from './basement-guards.mjs?v=2';
 import {roomDaylight} from './window-daylight.mjs?v=2';
@@ -157,6 +157,21 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  function cacheLocal(node){node.updateMatrix();node.matrixAutoUpdate=false;return node}
  cacheLocal(root);
  const roomMaps=description.levels.map(slot=>roomComponents(slot.level.cells,slot.walls));
+ if(finish)for(const [index,slot] of description.levels.entries()){
+  const spans=[];
+  for(const [edge,wall] of slot.walls){
+   const {x,z,length,h}=edgeAt(slot.metric,edge);
+   const cells=edgeCells(edge),inside=cells.filter(k=>Object.hasOwn(slot.level.cells,k)&&!slot.level.decks[k]);
+   const outside=cells.find(k=>k!==inside[0]);
+   const glazed=wall.type==='window'||(wall.type==='door'&&wall.frame==='panoramic');
+   const openSky=index!==0||(slot.level.decks[outside]&&!Object.hasOwn(description.levels[1].level.cells,outside));
+   const lit=glazed&&inside.length===1&&openSky;
+   const width=lit?openingDimensions(wall,slot.level.height,length).width:length;
+   const a=h?width/2:0,b=h?0:width/2;
+   spans.push([x-a,z-b,x+a,z+b,lit?(width<1?.4:1):0]);
+  }
+  finish.bake(index,spans);
+ }
  const windowMaterial=new THREE.MeshBasicMaterial({color:"#ffc98b",transparent:true,opacity:.68,depthWrite:false});
  const center=houseCenter(description),metric=description.metric;
  function wallSide(edge){
@@ -838,13 +853,13 @@ export function createHouse(assets,plan,{description=describePlan(plan),terrain,
  }
  function dispose(){
   if(finish){
-   finish.map.dispose();clearGlass.dispose();floorGlass.dispose();
+   finish.dispose();clearGlass.dispose();floorGlass.dispose();
    for(const mat of finishes.values())mat.dispose();
   }
   for(const mesh of meshes)mesh.dispose();windowMaterial.dispose();root.removeFromParent()}
  if(pose)setPose(pose);
  return {
-  root,description,openings,roomMaps,setPose,dispose,setOpeningStates,animateOpenings,
+  root,description,openings,roomMaps,setDaylight:finish?.setDaylight,setPose,dispose,setOpeningStates,animateOpenings,
   setStage(value){maxStage=value;visibility()},
   setView(value){view={...view,...value};visibility()},
   setGhost(valid){for(const mesh of meshes)mesh.material=valid?assets.good:assets.bad},
@@ -986,8 +1001,10 @@ export function createSiteBuildings(scene,world){
  }
  let lastFurniture=null,lastNight=null,lastModelCount=-1;
  function windowLighting(furniture,daylight){
+  let changed=false;
+  for(const {house} of models.values())if(house.setDaylight?.(daylight))changed=true;
   const night=duskIntensity(daylight)>.05;
-  if(lastFurniture===furniture&&lastNight===night&&lastModelCount===models.size)return false;
+  if(lastFurniture===furniture&&lastNight===night&&lastModelCount===models.size)return changed;
   lastFurniture=furniture;lastNight=night;lastModelCount=models.size;
   const lampRooms=new Set();if(night)for(const row of furniture.items){
    if(!row.interaction.on||furnitureCatalog[row.modelId]?.switch!=='lamp'||lampSettings(row.interaction).brightness<=0)continue;
@@ -995,7 +1012,6 @@ export function createSiteBuildings(scene,world){
    const index=model.building.plan.levels.findIndex(l=>l.id===p.levelId);if(index<0)continue;
    const room=model.house.roomMaps[index].get(cellAt(model.house.description.metric,p.x,p.z));if(room!==undefined)lampRooms.add(p.buildingId+':'+index+':'+room);
   }
-  let changed=false;
   for(const {building,house} of models.values())for(const {pane,edge,levelIndex} of house.openings.values()){
    if(!pane)continue;const rooms=house.roomMaps[levelIndex],visible=night&&edgeCells(edge).some(key=>lampRooms.has(building.id+':'+levelIndex+':'+rooms.get(key)));
    if(pane.visible!==visible){pane.visible=visible;changed=true}
