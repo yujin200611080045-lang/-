@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>月白 · 家具展厅</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:920px;background:#f6f5f1;color:#302e2a;font:14px system-ui;padding: max(env(safe-area-inset-top),16px) 18px 38px}header,section,nav,footer,label{display:flex;align-items:center;gap:10px}header,section,footer{justify-content:space-between}h1,h2{font:normal 25px 'Songti SC',serif;letter-spacing:.1em;margin:0}h2{font-size:21px}small,p,footer{font-size:12px;color:#706d65}button,select{background:none;color:inherit;border:1px solid #d7d5cd;border-radius:20px;padding:9px 13px;font:inherit;cursor:pointer}select{max-width:55%;font-size:16px}canvas{width:100%;height:clamp(265px,47svh,580px);display:block;touch-action:none;cursor:grab}section{padding:14px 0;border-block:1px solid #dedcd4}nav{flex-wrap:wrap;margin:14px 0}button.active{background:#373632;color:white}input{width:28px;height:28px;padding:0;border:none;background:none;cursor:pointer}input::-webkit-color-swatch{border-radius:50%;border:none}label{gap:4px}footer{margin-top:14px}#colors{gap:12px 18px}#hint{text-align:center;margin:0 0 14px}
+</style>
+<header><h1>月白</h1><select aria-label="选择搭配或单品" id="menu"></select></header>
+<canvas aria-label="家具三维预览"></canvas><p id="hint">正在准备家具…</p>
+<section><button id="prev" aria-label="上一款">←</button><div style="text-align:center"><h2></h2><small></small></div><button id="next" aria-label="下一款">→</button></section>
+<nav id="parts"></nav><nav id="colors"></nav>
+<footer><span>展厅试色不会修改家园存档</span><button id="reset">恢复默认</button></footer>
+<script type="module" src="./moon-gallery.mjs?v=1"></script></html>

@@ -1,4 +1,4 @@
-import {moonSize,readMoon,roundTable,topAt} from './moon-style.mjs?v=2';
+import {moonSize,readMoon,roundTable,topAt} from './moon-style.mjs?v=3';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {villaPool} from './villa-fixed-infrastructure.mjs?v=4';
 import {lampSettings} from './light-budget.mjs?v=1';

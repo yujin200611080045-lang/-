@@ -1,16 +1,16 @@
-import {moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=2';
+import {moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=3';
 import {furnitureLinks} from '../phone-shared-furniture.mjs?v=1';
 import {furnishingTarget} from './estate-furniture.mjs?v=1';
-import {villaRooms,roomBill,arrangeVillaRoom} from './villa-rooms.mjs?v=3';
+import {villaRooms,roomBill,arrangeVillaRoom} from './villa-rooms.mjs?v=4';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {lampSettings} from './light-budget.mjs?v=1';
 import {cellPoint,cellSize} from './build-plan.mjs?v=8';
 import {localPoint} from './build-transform.mjs?v=1';
 import {items as resourceItems} from './harvest.mjs?v=12';
 import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=8';
-import {canUseFurniture} from './furniture-view.mjs?v=24';
+import {canUseFurniture} from './furniture-view.mjs?v=25';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
- itemSpec,resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=36';
+ itemSpec,resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=37';
 
 const rad=Math.PI/180;
 const round=value=>Math.round(value*10000)/10000;
@@ -268,6 +268,8 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const tabs=make('div',null,{class:'beFurnishRow beFurnishTabs'});
   const views=mode==='decorate'?[['warehouse','家具仓库'],['craft','制作'],['placed','已摆放'],['presets','预设布置']]:[['craft','制作'],['warehouse','家具仓库']];
   for(const [id,label] of views)tabs.append(button(label,'tab:'+id,{'aria-pressed':String(tab===id)}));
+  const gallery=make('a','月白展厅',{href:new URL('./moon.html',import.meta.url).href,target:'_blank',rel:'noopener'});
+  gallery.style.cssText='color:inherit;white-space:nowrap;padding:8px';tabs.append(gallery);
   const controls=make('div',null,{class:'beFurnishRow beFurnishFilter'});
   if(tab!=='presets'){
    controls.append(select('分类',[['','全部'],...furnitureCategories.map(label=>[label,label])],category));

@@ -525,7 +525,7 @@ test('Moon palette survives save and ignores unknown or malformed finishes',()=>
 
 import {itemSpec} from './furniture-state.mjs';
 test('Moon sizes match rendered bounds without resizing the imported collection',()=>{
- for(const [modelId,axis,expected] of [['sofa','x',2.2],['dining-chair','x',.48],['dining-table','y',.75],['desk','y',.73]]){
+ for(const [modelId,axis,expected] of [['bench','y',.95],['sofa','x',2.2],['dining-chair','x',.48],['dining-table','y',.75],['desk','y',.73]]){
   const base=furnitureCatalog[modelId],spec=itemSpec({modelId,moon:{enabled:true}});
   assert.equal(spec[axis==='x'?'width':'height'],expected);
   assert.equal(itemSpec({modelId,moon:{enabled:false}}),base);

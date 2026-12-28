@@ -1,9 +1,16 @@
 // Separate finish overrides allow switching back to the original imported piece.
 export const palette={
+ glass:['镜面','#adbfbd'],china:['瓷釉','#a5bcb1'],leaf:['青绿','#526e61'],
  wood:['木框','#342b29'],fabric:['软包','#eadfcf'],accent:['靠枕','#c4ae98'],
  stone:['石面','#d9cabb'],moon:['月纹','#f1dfbb'],metal:['金属','#a88860'],paper:['灯罩','#fff0d1']
 };
 const groups=[
+ [['vanity'],'wood metal glass stone'],[['mirror'],'wood metal glass'],
+ [['shelf','study-cabinet'],'wood metal'],[['bench'],'wood fabric accent'],
+ [['washbasin'],'wood metal stone china'],[['books','ceiling-lamp','portable-lantern'],'wood paper metal'],
+ [['vase'],'china metal'],[['plant'],'china metal leaf'],
+ [['frame','tapestry'],'wood paper metal stone leaf'],
+ [['rug','pet-bed','cushion'],'fabric accent'],
  [['sofa','double-bed','single-bed'],'wood fabric accent'],
  [['armchair','desk-chair','dining-chair'],'wood fabric accent'],
  [['coffee-table','dining-table','desk'],'wood stone'],
@@ -23,7 +30,7 @@ export const topAt=(x,z)=>moonTops.find(([u,v,r])=>Math.hypot(x-u,z-v)<=r);
 
 // Keep the original catalogue immutable. The same dimensions drive mesh,
 // surface anchors, editor snapping, seat coordinates and walking collisions.
-const sizes={sofa:{width:2.2},'dining-chair':{width:.48,depth:.46},'dining-table':{height:.75},desk:{height:.73}};
+const sizes={bench:{height:.95},sofa:{width:2.2},'dining-chair':{width:.48,depth:.46},'dining-table':{height:.75},desk:{height:.73}};
 export function moonSize(spec){
  const size=sizes[spec?.id];
  return size?{...spec,...size}:spec;
