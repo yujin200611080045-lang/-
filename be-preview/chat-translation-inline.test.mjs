@@ -26,3 +26,17 @@ test('same-turn translations tolerate punctuation and width differences without 
  assert.match(html,/本轮未提供译文/);
  assert.match(html,/每个含外语的气泡/);
 });
+
+test('translation expansion is temporary, scoped, and does not transfer to a reroll with the same ID',()=>{
+ const [flip,visible]=Function(take('function beTranslationSaved(','function beTranslationMarkup(')+'\nreturn [beFlipTranslation,beTranslationVisible];')();
+ const c={id:'c'},m={id:'m'},entry={id:'1',cid:'c',mid:'m'};
+ flip(c,m,entry,'Hello');
+ assert.equal(visible(c,m,entry,'Hello'),false);
+ assert.ok(visible(c,m,entry,'Hey'));
+ assert.ok(visible(c,m,{...entry},'Hello'));
+ assert.ok(visible(c,{id:'other'},entry,'Hello'));
+ assert.ok(visible({id:'other'},m,entry,'Hello'));
+ flip(c,m,entry,'Hello');assert.ok(visible(c,m,entry,'Hello'));
+ m.chatAutoTranslation={c:false};assert.equal(visible(c,m,entry,'Hello'),false);
+ flip(c,m,entry,'Hello');assert.ok(visible(c,m,entry,'Hello'));
+});

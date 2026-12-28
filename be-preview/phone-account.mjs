@@ -3,7 +3,7 @@ const authorizedEndpoint='https://be-account-service-test.yujinai.workers.dev';
 const legacyKey='be-phone-session-v1',authorizedKey='be-phone-authorized-session-v1',modeKey='be-phone-account-mode-v1';
 const unpackRoot=value=>value?.format==='be-pool-v1'?value.data:value;
 
-export async function startPhoneAccount(shell) {
+export async function startPhoneAccount(shell,prepareApp) {
  const sharedCode=location.hash.match(/^#activate=([A-HJ-NP-Z2-9]{8})$/i)?.[1];
  const selected=localStorage.getItem(modeKey);
  let mode=sharedCode?'authorized':selected==='legacy'||selected==='authorized'?selected:localStorage.getItem(authorizedKey)?'authorized':localStorage.getItem(legacyKey)?'legacy':'authorized';
@@ -31,6 +31,7 @@ export async function startPhoneAccount(shell) {
  function setToken(value){token=value;if(value)localStorage.setItem(key(),value);else localStorage.removeItem(key())}
  function finish(user){if(mode==='authorized'&&!/^\d{8}$/.test(user.uid||''))throw Error('购买授权服务尚未完成 UID 升级');localStorage.setItem(modeKey,mode);return {user,api,setToken,mode,localOnly:mode==='authorized',getToken:()=>token}}
  if(token&&!sharedCode){
+  prepareApp?.();
   while(token){
    try{return finish(await api('/session'))}
    catch(e){

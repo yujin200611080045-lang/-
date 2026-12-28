@@ -46,15 +46,16 @@ import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-wi
 import { openCourseEditor } from './phone-course-editor.mjs?v=3';
 import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=3';
 import { createPhoneWeather } from './phone-weather.mjs?v=04';
-import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=12';
+import { cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=13';
 
 import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=724';
 
 import * as offstage from './phone-offstage.mjs?v=22';
 import * as rolePhone from './phone-role-device.mjs?v=9';
-window.__beRolePhone=rolePhone;
 import * as loveCommission from './phone-love-commission.mjs?v=6';
 import * as linkedAccounts from './phone-linked-accounts.mjs?v=3';
+export async function startPhone(session){
+window.__beRolePhone=rolePhone;
 window.__beLinkedAccounts=linkedAccounts;
 window.__beLoveCommission=loveCommission;
 window.__beOffstage=offstage;
@@ -108,15 +109,8 @@ const reloadPage=reason=>{
  return ok;
 };
 const main=document.querySelector('main'),shell=document.getElementById('shell');
-main.hidden=true;
-shell.style.display='block';
-shell.textContent='正在检查登录…';
-
-try {
- pageTrace.mark('account-begin');
- const {user,api,setToken,localOnly,mode,getToken}=await startPhoneAccount(shell);
+const {user,api,setToken,localOnly,mode,getToken}=session;
  document.documentElement.removeAttribute("data-be-login");
- pageTrace.mark('account-ready');
  const preservedOwner=localOnly&&typeof user.legacyStorageId==='string'&&!!user.legacyStorageId;
  const deviceIdentity=preservedOwner?user.legacyStorageId:user.id;
  let refreshImageBridge=()=>{};
@@ -495,7 +489,7 @@ try {
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=807',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=808',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
@@ -523,15 +517,4 @@ try {
  pageTrace.mark('app-ready');
  lastSyncAt=Date.now();
  if(!localOnly&&!bothEdited&&row.dirty)sync();
-}catch(e){
- pageTrace.mark('startup-error');
- main.hidden=true;
- shell.textContent='';
- const message=document.createElement('p');
- message.textContent=e.message||'暂时无法打开小手机';
- const retry=document.createElement('button');
- retry.textContent='重试';
- retry.onclick=()=>reloadPage('startup-retry');
- shell.append(message,retry);
 }
-

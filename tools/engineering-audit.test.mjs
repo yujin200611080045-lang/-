@@ -8,7 +8,10 @@ test('engineering audit inventories main entry, dependency edges and globals',()
  const boot=out.modules.find(x=>x.path==='be-preview/phone-boot.mjs');
  const core=out.modules.find(x=>x.path==='be-preview/phone-core-legacy.js');
  assert.ok(main&&boot&&core);
- assert.ok(main.relativeDependencies.includes('be-preview/phone-boot.mjs'));
+ const entry=out.modules.find(x=>x.path==='be-preview/phone-entry.mjs');
+ assert.ok(main.relativeDependencies.includes(entry.path));
+ assert.ok(entry.relativeDependencies.includes(boot.path));
+ assert.ok(entry.relativeDependencies.includes('be-preview/phone-account.mjs'));
  assert.ok(boot.relativeDependencies.includes('be-preview/phone-role-messages.mjs'));
  assert.ok(boot.relativeDependencies.includes(core.path));
  assert.ok(boot.relativeDependencies.includes('be-preview/phone-version-check.js'));
