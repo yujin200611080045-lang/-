@@ -1,8 +1,8 @@
-import {moonParts} from './moon-style.mjs?v=5';
+import {moonParts} from './moon-style.mjs?v=6';
 // All positions are metres in house-local coordinates, turns are quarter turns.
 // Presets never replace an occupied slot or move a placed warehouse instance.
 import {furnitureCatalog as catalog} from './furniture-catalog.mjs?v=8';
-import {ceilingHeight,craftFurniture,furnitureLayout,placementError} from './furniture-state.mjs?v=39';
+import {wallPlacement,wallFaces,placementWithChildrenError,ceilingHeight,craftFurniture,furnitureLayout,placementError} from './furniture-state.mjs?v=40';
 
 const bedroom=(x,z)=>[['double-bed',x,z],['nightstand',x-1.32,z],['nightstand',x+1.32,z]];
 const lounge=(x,z)=>[['sofa',x,z],['rug',x,z+1.48],['coffee-table',x,z+1.48],['floor-lamp',x-1.28,z]];
@@ -10,12 +10,37 @@ const dining=(x,z)=>[['dining-table',x,z],['dining-chair',x-1.60,z+.38,1],['dini
 const kitchen=(x,z)=>[['retro-fridge',x,z],['sink',x+1.12,z],['kitchen-cabinet',x+2.08,z],['stove',x+3.04,z]];
 const study=(x,z,gap=1.43)=>[['desk',x,z],['desk-chair',x,z+gap,2],['bookcase',x+1.23,z]];
 const moonDining=(x,z)=>[['dining-table',x,z],['dining-chair',x-1.02,z,1],['dining-chair',x+1.02,z,3]];
+// Leave a narrow joint between modules, with a common front edge.
+const oldKitchen=kitchen(-5.62,-1.17);
+let right=oldKitchen[0][1]-catalog['retro-fridge'].width/2;
+const fittedKitchen=oldKitchen.map(([id])=>{
+ const {width,depth}=catalog[id],x=right+width/2;
+ right+=width+.002;
+ return [id,x,-.72-depth/2];
+});
+const onOldAnchor=(p,id)=>oldKitchen.some(([k,x,z])=>k===id&&Math.abs(x-p.x)<.001&&Math.abs(z-p.z)<.001);
+export function refitKitchen(furniture,house){
+ if(!house.fixedLayout)return null;
+ const moved=new Set();
+ const items=furniture.items.map(row=>{
+  const p=row.placement;
+  if(p?.buildingId!==house.id||p.levelId!=='0'||p.parentId||Math.abs(Math.sin(p.angle/2))>.001||!onOldAnchor(p,row.modelId))return row;
+  const [,x,z]=fittedKitchen.find(([id])=>id===row.modelId);
+  moved.add(row.id);return {...row,placement:{...p,x,z}};
+ });
+ if(moved.size!==4)return null;
+ for(const row of items)if(moved.has(row.id)){
+  const issue=placementWithChildrenError(row,house,items);
+  if(issue)throw Error('厨房无法对齐 · '+issue);
+ }
+ return {...furniture,items};
+}
 const court=[
  [
   ['水榭茶座',[['armchair',-2,24.8,1],['armchair',2,24.8,3],['coffee-table',0,24.8],['monstera',-2.38,26.43,2]]],
   ['挑高客厅',[...lounge(-3.25,6.65),['armchair',-5.08,8.45,1],['monstera',-5.55,6.48]]],
   ['临窗阅读',[...study(-12,8.48,.68),...lounge(-14,13),['armchair',-11.9,14.55,3]]],
-  ['开放餐厨',[...kitchen(-5.62,-1.17),...moonDining(3.22,2.35)]],
+  ['开放餐厨',[...fittedKitchen,...moonDining(3.22,2.35)]],
   ['东西客卧',[...bedroom(-10.55,-.4),...bedroom(10.5,-.4)]],
   ['客卧衣帽间',[['wardrobe',-17.34,4.1,1],['vanity',-17.34,6.23,1],['wardrobe',17.33,2.65,3],['vanity',17.33,4.5,3]]],
   ['客卧私卫',[['shower-unit',-17.15,-1.1],['washbasin',-17.4,.32,1],['toilet',-17.28,1.96,1],['shower-unit',17.15,-1.1],['washbasin',17.4,.16,3],['toilet',17.28,1.04,3]]],
@@ -90,6 +115,16 @@ export function arrangeVillaRoom(state,house,floor,index){
 function moonPlan(house){
  if(!house?.fixedLayout)throw Error('请选择听雨水院');
  const plan=[];
+ function hang(floor,room,model,x,z,turn,height){
+  const slot=furnitureLayout(house).levels[floor],spec=catalog[model];
+  const face=wallFaces(slot,{windows:spec.placement==='window'}).find(f=>{
+   const dx=x-f.x,dz=z-f.z,depth=dx*f.dx+dz*f.dz;
+   return Math.cos(f.angle-turn*Math.PI/2)>.99&&depth>=-.001&&depth<.85&&Math.abs(f.dx?dz:dx)+spec.width/2<f.length/2;
+  });
+  if(!face)throw Error(room+' · 未找到'+spec.name+'的墙面');
+  const anchor=wallPlacement(face,spec,slot,face.dx?z-face.z:x-face.x,slot.y+height);
+  plan.push({floor,room,model,x:anchor.x,z:anchor.z,anchor});
+ }
  for(const [floor,rooms] of court.entries()){
   for(const [room,items] of rooms){
    let bedside=0;
@@ -99,7 +134,8 @@ function moonPlan(house){
     const add=(model,x=0,z=0)=>plan.push({floor,room,model,x,z,turn:0,host});
     if(model==='nightstand')add(bedside++%2?'books':'table-lamp');
     if(model==='desk'){add('books',-.33,-.10);add('table-lamp',.49,.14)}
-    if(model==='dining-table')add('vase',0,-.12);
+    if(model==='dining-table'){add('vase',0,-.12);for(const side of [-1,1])add('plate',side*.47,0)}
+    if(model==='washbasin')hang(floor,room,'mirror',x,z,turn,1.04);
     if(model==='kitchen-cabinet')add('plant');
    }
   }
@@ -108,6 +144,15 @@ function moonPlan(house){
  for(const [floor,room,x,z] of [[0,'水榭茶座',0,24.8],[0,'开放餐厨',3.22,2.35],[0,'临窗阅读',-14,14.48],[1,'家庭厅',-1.8,.86],[1,'主卧',-10.45,14.45]]){
   plan.push({floor,room,model:'ceiling-lamp',x,z,turn:0});
  }
+ for(const floor of [0,1])for(const side of [-1,1])hang(floor,'卧室','curtains',side*8.2,-2,0,0);
+ hang(0,'挑高客厅','tapestry',-6.5,6.62,1,1.03);
+ hang(0,'临窗阅读','frame',-12,7.5,0,1.35);
+ hang(1,'主卧','tapestry',-11.2,9,0,1.12);
+ hang(1,'家庭厅','frame',6.5,2,3,1.37);
+ const shelf={floor:0,room:'西客卧私卫',model:'shelf',x:-15.36,z:-1.53,turn:0};
+ plan.push(shelf,{floor:0,room:shelf.room,model:'folded-towels',x:0,z:0,turn:0,host:shelf});
+ const consoleTable={floor:0,room:'休闲厅',model:'shelf',x:12,z:5.94,turn:0};
+ plan.push(consoleTable,{floor:0,room:'休闲厅',model:'vase',x:0,z:0,turn:0,host:consoleTable});
  return plan;
 }
 export function moonSuite(furniture,house){
@@ -117,7 +162,7 @@ export function moonSuite(furniture,house){
    const p=row.placement;
    return p&&p.buildingId===house.id&&p.levelId===String(step.floor)&&row.modelId===step.model&&!used.has(row.id)&&
     (step.host?step.host.row&&p.parentId===step.host.row.id:!p.parentId)&&
-    Math.abs(p.x-step.x)<.001&&Math.abs(p.z-step.z)<.001;
+    ((Math.abs(p.x-step.x)<.001&&Math.abs(p.z-step.z)<.001)||(!step.floor&&onOldAnchor(p,step.model)));
   });
   if(existing){step.row=existing;used.add(existing.id)}
   else pending.push(step);
@@ -135,6 +180,7 @@ export function arrangeMoonSuite(state,house){
   const {model,x,z,floor,turn,host,room}=step,slot=layout.levels[floor],spec=catalog[model];
   const i=rows.findIndex(r=>!r.placement&&r.modelId===model),original=rows[i];
   const placement={buildingId:house.id,levelId:slot.level.id,x,z,y:slot.y,angle:turn*Math.PI/2};
+  if(step.anchor)Object.assign(placement,step.anchor);
   if(host)placement.parentId=host.row.id;
   if(spec.placement==='ceiling')placement.y=ceilingHeight(layout,slot,spec,placement)-spec.height;
   const row={...original,placement,moon:suiteFinish(original,floor)};
@@ -163,7 +209,7 @@ export function refreshMoonSuite(furniture,house){
  for(const row of furniture.items){
   const p=row.placement;
   if(p?.buildingId!==house.id||p.parentId||row.moon||Object.keys(row.materials??{}).length||!eligible.has(row.modelId))continue;
-  if(!plan.some(s=>s.model===row.modelId&&String(s.floor)===p.levelId&&Math.abs(s.x-p.x)<.001&&Math.abs(s.z-p.z)<.001))continue;
+  if(!(p.levelId==='0'&&onOldAnchor(p,row.modelId))&&!plan.some(s=>s.model===row.modelId&&String(s.floor)===p.levelId&&Math.abs(s.x-p.x)<.001&&Math.abs(s.z-p.z)<.001))continue;
   changes.set(row.id,{...row,moon:suiteFinish(row,Number(p.levelId))});
  }
  return {count:changes.size,next:{...furniture,items:furniture.items.map(r=>changes.get(r.id)??r)}};

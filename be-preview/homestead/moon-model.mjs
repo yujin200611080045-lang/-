@@ -1,6 +1,6 @@
-import {createRefinedMoon} from './moon-refined.mjs?v=1';
+import {createRefinedMoon} from './moon-refined.mjs?v=2';
 import * as T from '../park-vendor/three.module.js';
-import {palette,moonSize} from './moon-style.mjs?v=5';
+import {palette,moonSize} from './moon-style.mjs?v=6';
 
 // Dimensions are in metres. Merge static parts by finish and moving parent.
 // The view shares the immutable template; each item owns its own materials.
@@ -166,6 +166,11 @@ export function createMoon(spec,tea=true,alternate=false){
     add('leaf',new T.OctahedronGeometry(1).scale(.028,.067,.014).rotateZ(-.97).translate(.047,.032,0).rotateY(b),x,y-j*.036,z);
    }
   }
+ }else if(id==='plate'){
+  vessel('china',0,0,0,w/2,h,d/2,[[0,0],[.68,0],[1,.83],[.99,1],[.68,.27],[0,.27]]);
+  add('metal',new T.TorusGeometry(w*.489,.0016,3,24).rotateX(pi/2),0,h*.93,0);
+ }else if(id==='folded-towels'){
+  for(let i=0;i<3;i++)block(i===1?'accent':'fabric',0,h*(i+.5)/3,0,w-i*.013,h/3,d-i*.012,.018);
  }else if(id==='curtains'){
   rod('metal',[-w/2,h-.018,0],[w/2,h-.018,0],.012);
   for(const side of [-1,1]){
@@ -230,8 +235,8 @@ export function createMoon(spec,tea=true,alternate=false){
   disk('wood',0,.026,0,w*.42,.052);
   disk('metal',0,cy/2,0,.012,cy);
   disk('wood',0,cy-r,.0,w*.22,.037);
-  add('paper',new T.SphereGeometry(r,24,16),0,cy,0);
-  for(let j=-3;j<=3;j++)add('metal',new T.TorusGeometry(Math.sqrt(1-j*j/16)*r,.0018,4,24).rotateX(pi/2),0,cy+j*r/4,0);
+  add('paper',new T.SphereGeometry(r,16,10),0,cy,0);
+  for(let j=-3;j<=3;j++)add('metal',new T.TorusGeometry(Math.sqrt(1-j*j/16)*r,.0018,3,16).rotateX(pi/2),0,cy+j*r/4,0);
  }else if(id==='bookcase'){
   for(const sign of [-1,1])block('wood',sign*(w/2-.024),h/2,0,.048,h,d,.015);
   for(let i=0;i<5;i++)block('wood',0,.07+i*(h-.093)/4,0,w-.08,.045,d);
@@ -251,9 +256,9 @@ export function createMoon(spec,tea=true,alternate=false){
    block('stone',0,.757,0,w,.046,d,.016);
    block('wood',0,.824,z,.072,.1,.032);
   }else block('wood',0,cy,-.043,w*.24,h,.046,.018);
-  add('wood',new T.CylinderGeometry(r,r,.037,48).rotateX(pi/2),0,cy,z);
-  add('glass',new T.CircleGeometry(r-.019,48),0,cy,z+.019);
-  add('metal',new T.TorusGeometry(r-.018,.005,6,48),0,cy,z+.02);
+  add('wood',new T.CylinderGeometry(r,r,.037,28).rotateX(pi/2),0,cy,z);
+  add('glass',new T.CircleGeometry(r-.019,28),0,cy,z+.019);
+  add('metal',new T.TorusGeometry(r-.018,.005,4,28),0,cy,z+.02);
  }else if(id==='bench'){
   const y=h*.46;
   for(const side of [-1,1]){
@@ -280,7 +285,7 @@ export function createMoon(spec,tea=true,alternate=false){
   }
  }else if(id==='washbasin'){
   block('wood',0,.465,0,w*.91,.4,d*.86,.02);
-  for(let i=-6;i<=6;i++)block('wood',i*w*.064,.465,d*.44,.018,.386,.02,.004);
+  for(let i=-6;i<=6;i++)block('wood',i*w*.064,.465,d*.44,.018,.386,.02);
   block('stone',0,.69,0,w,.052,d,.013);
   add('china',new T.LatheGeometry([[0,0],[.108,0],[.17,.096],[.17,.108],[.158,.108],[.098,.018],[0,.018]].map(a=>new T.Vector2(...a)),32),0,.716,.043);
   disk('metal',0,.796,-.17,.012,.168);
@@ -320,17 +325,17 @@ export function createMoon(spec,tea=true,alternate=false){
   const pet=id==='pet-bed';
   add('fabric',new T.CylinderGeometry(1,1,pet?.045:.016,56).scale(w/2,1,d/2),0,pet?.0225:.008,0);
   for(const f of pet?[.415]:[.43,.46]){
-   add('accent',new T.TorusGeometry(f,pet?.082:.004,8,56).rotateX(pi/2).scale(w,pet?w:1,d),0,pet?.096:.017,0);
+   add('accent',new T.TorusGeometry(f,pet?.082:.004,pet?8:3,pet?56:36).rotateX(pi/2).scale(w,pet?w:1,d),0,pet?.096:.017,0);
   }
-  if(!pet)for(const sign of [-1,1])add('accent',new T.TorusGeometry(.155,.004,5,48).rotateX(pi/2),sign*.08,.017,0);
+  if(!pet)for(const sign of [-1,1])add('accent',new T.TorusGeometry(.155,.004,3,24).rotateX(pi/2),sign*.08,.017,0);
  }else if(id==='cushion'){
   block('fabric',0,h/2,0,w,h,d,.083);
   add('accent',new T.TorusGeometry(.089,.005,5,32),0,h/2,d/2);
  }else if(id==='portable-lantern'||id==='ceiling-lamp'){
   const portable=id==='portable-lantern',r=w*.47,cy=portable?h*.38:r*.78,b=r*.64;
-  add('paper',new T.SphereGeometry(1,32,16).scale(r,b,r),0,cy,0);
+  add('paper',new T.SphereGeometry(1,18,10).scale(r,b,r),0,cy,0);
   for(const sign of [-1,1])disk('wood',0,cy+sign*b*.91,0,r*.58,b*.24);
-  for(let i=-2;i<=2;i++)add('metal',new T.TorusGeometry(r*Math.sqrt(1-i*i/9),.002,5,32).rotateX(pi/2),0,cy+i*b/3,0);
+  for(let i=-2;i<=2;i++)add('metal',new T.TorusGeometry(r*Math.sqrt(1-i*i/9),.002,3,18).rotateX(pi/2),0,cy+i*b/3,0);
   if(portable){
    disk('wood',0,(cy-b)/2,0,r*.67,cy-b);
    add('metal',new T.TorusGeometry(.094,.006,6,32,pi),0,h-.1,0);

@@ -10,7 +10,7 @@ const groups=[
  [['retro-fridge','sink'],'wood stone metal'],[['stove'],'wood stone glass metal'],
  [['piano'],'wood paper metal'],[['monstera','snake-plant'],'wood leaf china'],
  [['shower-unit'],'stone glass metal'],[['toilet'],'china stone metal'],[['bathtub'],'china metal'],
- [['curtains'],'metal fabric'],
+ [['curtains'],'metal fabric'],[['plate'],'china metal'],[['folded-towels'],'fabric accent'],
  [['vanity'],'wood metal glass stone'],[['mirror'],'wood metal glass'],
  [['shelf','study-cabinet'],'wood metal'],[['bench'],'wood fabric accent'],
  [['washbasin'],'wood metal stone china'],[['books','ceiling-lamp','portable-lantern'],'wood paper metal'],

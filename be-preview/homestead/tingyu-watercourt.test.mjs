@@ -586,7 +586,7 @@ test('whole Moon suite reuses placed sets, preserves inventory on conflicts and 
  const h=estateFurnitureHouse(decorEstate),initial=decorState();
  const partial=arrangeVillaRoom(initial,h,0,0).next;
  const {pending,total}=moonSuite(partial.furniture,h);
- assert.equal(total,98);
+ assert.equal(total,118);
  assert.equal(pending.length,total-partial.furniture.items.length);
  const before=JSON.stringify(partial);
  assert.throws(()=>arrangeMoonSuite({...partial,inventory:{}},h),/材料不足/);
@@ -622,7 +622,7 @@ import {refreshMoonSuite} from './villa-rooms.mjs';
 test('Moon companion set covers the entire court and upgrades only unchanged legacy placements',()=>{
  const h=estateFurnitureHouse(decorEstate),{next}=arrangeMoonSuite(decorState(),h);
  const f=readIsland({island:JSON.parse(JSON.stringify(next))}).furniture;
- assert.equal(f.items.length,98);
+ assert.equal(f.items.length,118);
  assert.ok(f.items.every(r=>r.moon?.enabled&&moonParts[r.modelId]));
  assert.ok(f.items.some(r=>r.modelId==='piano'&&r.moon.alternate));
  const legacy=structuredClone(f);
@@ -671,4 +671,85 @@ test('open tea pavilion permits bridge access, protects the pond and exposes usa
   }
  }
  runtime.dispose();
+});
+
+import {refitKitchen} from './villa-rooms.mjs';
+import {createFurnitureView} from './furniture-view.mjs';
+test('Moon kitchen refits only untouched legacy anchors and preserves child surfaces',()=>{
+ const h=estateFurnitureHouse(decorEstate),{next}=arrangeMoonSuite(decorState(),h);
+ const f=structuredClone(next.furniture);
+ const ids=['retro-fridge','sink','kitchen-cabinet','stove'];
+ const row=(f,id)=>f.items.find(r=>r.modelId===id);
+ for(const [i,id] of ids.entries())Object.assign(row(f,id).placement,{x:-5.62+[0,1.12,2.08,3.04][i],z:-1.17});
+ assert.equal(moonSuite(f,h).pending.length,0);
+ const fitted=refitKitchen(f,h);
+ assert.deepEqual(fitted,next.furniture);
+ for(let i=1;i<4;i++){
+  const a=row(fitted,ids[i-1]),b=row(fitted,ids[i]);
+  const gap=b.placement.x-a.placement.x-(itemSpec(a).width+itemSpec(b).width)/2;
+  assert.ok(gap>=0&&gap<.003);
+  assert.ok(Math.abs(a.placement.z+itemSpec(a).depth/2-b.placement.z-itemSpec(b).depth/2)<.001);
+ }
+ row(f,'sink').placement.x+=.04;assert.equal(refitKitchen(f,h),null);
+});
+test('Moon repeated parts stay pickable across cutaway, recoloring and disposal',async()=>{
+ const h=estateFurnitureHouse(decorEstate),{next}=arrangeMoonSuite(decorState(),h);
+ const s=new THREE.Scene(),view=createFurnitureView(s,()=>{});
+ const settle=async()=>{await new Promise(r=>setTimeout(r,0));s.updateMatrixWorld(true)};
+ const f=next.furniture;view.sync(f,[h]);await settle();
+ let tris=0,count=0;
+ s.traverseVisible(o=>{if(o.isMesh){count++;tris+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.count??1)}});
+ assert.ok(tris<135000&&count<371);
+ const target=f.items.find(r=>r.modelId==='dining-chair'),p=target.placement;
+ const pick=()=>view.pick(new THREE.Raycaster(new THREE.Vector3(p.x,2,p.z),new THREE.Vector3(0,-1,0)),{buildingId:h.id,levelId:'0'});
+ assert.equal(pick()?.row.id,target.id);
+ view.cutaway({id:h.id,floor:0});await settle();assert.equal(pick()?.row.id,target.id);
+ const updated={...target,moon:{...target.moon,wood:'#123456'}};
+ view.sync({...f,items:f.items.map(r=>r===target?updated:r)},[h]);await settle();
+ assert.equal(pick()?.row.moon.wood,'#123456');
+ view.dispose();assert.equal(s.children.length,0);
+});
+
+import {createAmbience,readAmbience} from './ambience.mjs';
+test('rain audio follows the visual forecast, independent volume, shelter and background state',async()=>{
+ const previous={AudioContext:globalThis.AudioContext,document:globalThis.document,fetch:globalThis.fetch};
+ const hits=[],sources=[],filters=[],levels=[];
+ const param=()=>({value:0,setTargetAtTime(v){this.value=v}});
+ const node=()=>({connect(other){return other},disconnect(){}});
+ class Audio{
+  currentTime=0;
+  async resume(){}async suspend(){}async close(){}
+  async decodeAudioData(){return {duration:10}}
+  createBufferSource(){const s={...node(),start(){},stop(){this.stopped=true}};sources.push(s);return s}
+  createBiquadFilter(){const f={...node(),frequency:param(),Q:param()};filters.push(f);return f}
+  createGain(){const g={...node(),gain:param()};levels.push(g);return g}
+ }
+ const settle=()=>new Promise(r=>setTimeout(r,0));
+ let a;
+ try{
+  globalThis.document={hidden:false,addEventListener(){}};
+  globalThis.AudioContext=Audio;
+  globalThis.fetch=async url=>{hits.push(url.pathname);return {ok:true,arrayBuffer:async()=>new ArrayBuffer(8)}};
+  assert.equal(readAmbience({enabled:true}).volumes.rain,.38);
+  const cfg={enabled:true,volumes:{rain:.5}};
+  a=createAmbience({climate:()=>({raining:false}),terrain:{sample:()=>({shore:9})}},cfg);
+  await a.start();assert.equal(hits.filter(x=>x.endsWith('/rain.mp3')).length,0);
+  const p={x:0,z:0};a.update(p,{raining:true});await settle();
+  const rain=sources.at(-1),gain=levels.at(-1).gain;
+  assert.equal(rain.loop,true);assert.equal(gain.value,.5);
+  for(let i=0;i<20;i++)a.update(p,{raining:true},()=>true);
+  assert.equal(gain.value,.27);assert.equal(filters.at(-1).frequency.value,2700);
+  a.update(p,{raining:false,recentRain:true});assert.equal(gain.value,0);
+  a.update(p,{raining:true,snowing:true});assert.equal(gain.value,0);
+  a.update(p,{raining:true});assert.equal(gain.value,.5);
+  assert.equal(hits.filter(x=>x.endsWith('/rain.mp3')).length,1);
+  a.apply({enabled:true,volumes:{rain:0}});assert.equal(gain.value,0);
+  a.sleep(true);assert.equal(rain.stopped,true);
+  a.sleep(false);a.apply(cfg);await settle();
+  a.apply({enabled:false});assert.equal(levels.at(-1).gain.value,0);
+  a.dispose();assert.ok(sources.every(s=>s.stopped));
+ }finally{
+  a?.dispose();
+  for(const [key,value] of Object.entries(previous))if(value===undefined)delete globalThis[key];else globalThis[key]=value;
+ }
 });

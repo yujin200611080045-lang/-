@@ -1,4 +1,4 @@
-import {moonTops,moonSize,readMoon,roundTable,topAt} from './moon-style.mjs?v=5';
+import {moonTops,moonSize,readMoon,roundTable,topAt} from './moon-style.mjs?v=6';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {villaPool} from './villa-fixed-infrastructure.mjs?v=4';
 import {lampSettings} from './light-budget.mjs?v=1';
@@ -350,6 +350,10 @@ export function furnitureSpots(furniture,buildings,id,collider){
  const spots=profile.spots.map(([u,v,w])=>{
   const chair=spec.id==='dining-chair'||spec.id==='desk-chair';
   let [entryX,entryZ]=worldPoint(root,Math.max(-spec.width*.3,Math.min(spec.width*.3,u*spec.width)),spec.depth/2+.42);
+  if(spec.id==='mirror'&&house.fixedLayout){
+   const blocked=collider??furnitureCollider(furniture,buildings);
+   if(blocked(entryX,entryZ,base,base+1.2,.18,id))[entryX,entryZ]=worldPoint(root,0,1.02);
+  }
   if(chair||spec.id==='desk'){
    const blocked=collider??furnitureCollider(furniture,buildings);
    if(blocked(entryX,entryZ,base,base+1.2,.18,id)){

@@ -1,6 +1,6 @@
 import * as T from '../park-vendor/three.module.js';
-import {createMoon} from './moon-model.mjs?v=5';
-import {moonAlternates,moonNames,moonParts,moonSize,palette} from './moon-style.mjs?v=5';
+import {createMoon} from './moon-model.mjs?v=6';
+import {moonAlternates,moonNames,moonParts,moonSize,palette} from './moon-style.mjs?v=6';
 import {furnitureCatalog as catalog} from './furniture-catalog.mjs?v=8';
 const suites=[
  ['松石餐厨',[['retro-fridge',-1.43],['sink',-.459],['kitchen-cabinet',.395],['stove',1.27],['plant',.32,.05,.91]]],

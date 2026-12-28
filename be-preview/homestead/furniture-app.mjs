@@ -1,16 +1,16 @@
-import {moonNames,moonAlternates,moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=5';
+import {moonNames,moonAlternates,moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=6';
 import {furnitureLinks} from '../phone-shared-furniture.mjs?v=1';
 import {furnishingTarget} from './estate-furniture.mjs?v=2';
-import {villaRooms,roomBill,arrangeVillaRoom,moonSuite,arrangeMoonSuite,refreshMoonSuite} from './villa-rooms.mjs?v=7';
+import {villaRooms,roomBill,arrangeVillaRoom,moonSuite,arrangeMoonSuite,refreshMoonSuite,refitKitchen} from './villa-rooms.mjs?v=8';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {lampSettings} from './light-budget.mjs?v=1';
 import {cellPoint,cellSize} from './build-plan.mjs?v=8';
 import {localPoint} from './build-transform.mjs?v=1';
 import {items as resourceItems} from './harvest.mjs?v=12';
 import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=8';
-import {canUseFurniture} from './furniture-view.mjs?v=27';
+import {canUseFurniture} from './furniture-view.mjs?v=28';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
- itemSpec,resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=39';
+ itemSpec,resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=40';
 
 const rad=Math.PI/180;
 const round=value=>Math.round(value*10000)/10000;
@@ -274,7 +274,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const tabs=make('div',null,{class:'beFurnishRow beFurnishTabs'});
   const views=mode==='decorate'?[['warehouse','家具仓库'],['craft','制作'],['placed','已摆放'],['presets','预设布置']]:[['craft','制作'],['warehouse','家具仓库']];
   for(const [id,label] of views)tabs.append(button(label,'tab:'+id,{'aria-pressed':String(tab===id)}));
-  const gallery=make('a','月白展厅',{href:new URL('./moon.html?v=3',import.meta.url).href,target:'_blank',rel:'noopener'});
+  const gallery=make('a','月白展厅',{href:new URL('./moon.html?v=4',import.meta.url).href,target:'_blank',rel:'noopener'});
   gallery.style.cssText='color:inherit;white-space:nowrap;padding:8px';tabs.append(gallery);
   const controls=make('div',null,{class:'beFurnishRow beFurnishFilter'});
   if(tab!=='presets'){
@@ -303,6 +303,11 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
     const apply=button(!pending.length?'已布置完成':short?'材料不足':count?'制作并布置全屋':'一键布置全屋','whole');
     apply.disabled=short||!pending.length||!!draft;
     card.append(apply);
+    try{
+     if(refitKitchen(storage,current)){
+      const align=button('对齐旧版厨房 · 免费','refit-kitchen');align.disabled=!!draft;card.append(align);
+     }
+    }catch(error){card.append(make('small',error.message))}
     const {count:outdated}=refreshMoonSuite(storage,current);
     if(outdated)card.append(button('旧版精装换月白 · '+outdated+' 件','refresh-moon'));
     list.append(card);
@@ -519,6 +524,10 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
     clearDraft();updateStatus('已收回仓库，附属物也已收回');
    }else if(action==='undo'||action==='redo'){
     await history(action);updateStatus(action==='undo'?'已撤销':'已重做');
+   }else if(action==='refit-kitchen'&&!draft){
+    const next=refitKitchen(getFurniture(),house());
+    if(!next)throw Error('厨房已经调整过，保留当前布置');
+    await persist(next);updateStatus('厨房已对齐，可撤销');
    }else if(action==='refresh-moon'&&!draft){
     const {count,next}=refreshMoonSuite(getFurniture(),house());
     if(!count||!window.confirm('将预设位置的 '+count+' 件原款换为月白，二楼钢琴换成古琴与琴案。保留已改色和自选款式，不消耗材料。继续吗？'))return;

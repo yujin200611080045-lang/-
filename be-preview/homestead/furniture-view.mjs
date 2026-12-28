@@ -1,5 +1,5 @@
-import {moonParts} from './moon-style.mjs?v=5';
-import {createMoon} from './moon-model.mjs?v=5';
+import {moonParts} from './moon-style.mjs?v=6';
+import {createMoon} from './moon-model.mjs?v=6';
 const isMoon=row=>!!(row.moon?.enabled&&moonParts[row.modelId]);
 const cacheKey=row=>isMoon(row)?'moon/'+row.modelId+(row.moon.alternate?'/alt':''):row.modelId;
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
@@ -10,7 +10,7 @@ import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {furnitureCatalog,materialChannel,modelUrl} from './furniture-catalog.mjs?v=8';
 import {localPoint,poseAngle,rotateXZ,worldPoint} from './build-transform.mjs?v=1';
-import {itemSpec,resolvedPlacement} from './furniture-state.mjs?v=39';
+import {itemSpec,resolvedPlacement} from './furniture-state.mjs?v=40';
 
 const loader=new GLTFLoader(),now=()=>performance.now();
 function pattern(kind){
@@ -21,8 +21,59 @@ function pattern(kind){
   data.set([shade,shade,shade,255],i);
  }
  const map=new THREE.DataTexture(data,size,size);map.wrapS=map.wrapT=THREE.RepeatWrapping;
- map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearFilter;map.colorSpace=THREE.SRGBColorSpace;map.needsUpdate=true;
+ map.magFilter=THREE.LinearFilter;map.generateMipmaps=true;map.minFilter=THREE.LinearMipmapLinearFilter;map.colorSpace=THREE.SRGBColorSpace;map.needsUpdate=true;
  return map;
+}
+// Project in local metres once per shared geometry; no per-frame texture work.
+function moonFinish(root){
+ root.traverse(part=>{
+  if(!part.isMesh)return;
+  const {material:m,geometry:g}=part;
+  if(m.name==='china'){m.roughness=.26;return}
+  const wood=m.name==='wood';
+  if(!wood&&m.name!=='fabric'&&m.name!=='accent')return;
+  const p=g.attributes.position,n=g.attributes.normal,uv=new Float32Array(p.count*2);
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),side=Math.abs(n.getX(i))>.68;
+   uv[2*i]=(side?z:x)*(wood?1.25:3.2);
+   uv[2*i+1]=(Math.abs(n.getY(i))>.68?z:y)*(wood?3:3.2);
+  }
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));m.roughness=wood?.62:.93;
+ });
+}
+// One instanced soft contact patch per visible floor object. These are
+// decorative only: no picking, no depth writes, no shadow-map pass.
+function floorShades(root){
+ let batch;
+ const geometry=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
+ const pixels=new Uint8Array(32*32*4);
+ for(let i=0;i<1024;i++){
+  const x=(i%32-15.5)/15.5,z=((i>>5)-15.5)/15.5;
+  pixels[i*4+3]=Math.round(255*Math.max(0,1-x**4-z**4)**2);
+ }
+ const map=new THREE.DataTexture(pixels,32,32);
+ map.magFilter=map.minFilter=THREE.LinearFilter;map.needsUpdate=true;
+ const material=new THREE.MeshBasicMaterial({map,transparent:true,opacity:.145,depthWrite:false});
+ const dummy=new THREE.Object3D();
+ function clear(){if(batch){batch.removeFromParent();batch.dispose();batch=null}}
+ function update(objects){
+  if(!batch&&!objects.size)return;
+  if(!batch||batch.instanceMatrix.count<objects.size){
+   clear();batch=new THREE.InstancedMesh(geometry,material,Math.max(32,objects.size*2));
+   batch.name='floor-contacts';root.add(batch);
+  }
+  let i=0;
+  for(const m of objects.values()){
+   if(!m.root.visible||!isMoon(m.row)||m.spec.placement!=='floor')continue;
+   dummy.position.copy(m.root.position);dummy.position.y+=.004;
+   dummy.rotation.y=m.root.rotation.y;
+   dummy.scale.set(m.spec.width+.28,1,m.spec.depth+.28);
+   dummy.updateMatrix();batch.setMatrixAt(i++,dummy.matrix);
+  }
+  batch.count=i;batch.visible=i>0;batch.instanceMatrix.needsUpdate=true;
+  if(i)batch.computeBoundingSphere();
+ }
+ return {update,dispose(){clear();material.dispose();map.dispose();geometry.dispose()}};
 }
 function flameTexture(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
@@ -57,6 +108,7 @@ export function canUseFurniture(spec){return !!spec&&(!!spec.switch||ownsDoors(s
 
 export function createFurnitureView(scene,changed){
  const root=new THREE.Group(),ghostRoot=new THREE.Group();scene.add(root,ghostRoot);
+ const shades=floorShades(root);
  const packages=new Map(),objects=new Map(),patterns=new Map(),lightPool=[];
  let furniture={items:[]},buildings=[],interior=null,movingId=null,disposed=false,ghost=null,lastModels=null,lastBuildings=null;
  let frame=0,lastClock,pendingLoads=0;
@@ -72,7 +124,7 @@ export function createFurnitureView(scene,changed){
   if(packages.has(key))return packages.get(key);
   const record={asset:null,error:null,last:now()};
   if(isMoon(row)){
-   record.asset=createMoon(furnitureCatalog[id],true,row.moon.alternate);record.promise=Promise.resolve(record.asset);
+   record.asset=createMoon(furnitureCatalog[id],true,row.moon.alternate);moonFinish(record.asset);record.promise=Promise.resolve(record.asset);
    packages.set(key,record);return record;
   }
   pendingLoads++;markHome('furniture-model-request',{pending:pendingLoads,cached:packages.size});record.promise=modelDecodeQueue.run(()=>loader.loadAsync(modelUrl(id)),{cancelled:()=>disposed}).then(gltf=>{
@@ -137,7 +189,8 @@ export function createFurnitureView(scene,changed){
       const strength=moon?1:Math.max(.33,Math.min(1.15,Math.max(old.color.r,old.color.g,old.color.b)**.45));
       out.color.copy(materialVariant.set(saved.color)).multiplyScalar(strength);
      }
-     const detail=saved?.texture&&saved.texture!=='原材质'?texture(saved.texture):null;
+     const grain=moon&&(channel==='wood'?'细木纹':['fabric','accent'].includes(channel)?'细织纹':null);
+     const detail=grain?texture(grain):saved?.texture&&saved.texture!=='原材质'?texture(saved.texture):null;
      const overlay=detail&&out.map?detail:null;
      if(detail&&!out.map&&part.geometry.hasAttribute('uv'))out.map=detail;
      if(spec.switch==='lamp'&&/lamp|light|bulb|glass|emissive|paper/.test(name)&&out.emissive&&!out.map){
@@ -189,7 +242,7 @@ export function createFurnitureView(scene,changed){
    const movingParts=new Set(model.doors.map(({part})=>part));
    if(model.quilt)movingParts.add(model.quilt);
    normalized.traverse(part=>{if(!movingParts.has(part)&&!part.isSkinnedMesh&&!part.isBone)freezeLocal(part)});
-   model.ready=true;appearance(model,true);blanketAppearance(model);if(isGhost)previewAppearance(model);changed();
+   model.ready=true;appearance(model,true);blanketAppearance(model);if(isGhost)previewAppearance(model);else if(moon)batchSoon();changed();
   });
   pose(model);return model;
  }
@@ -230,7 +283,48 @@ export function createFurnitureView(scene,changed){
    pos.needsUpdate=true;part.geometry.computeVertexNormals();part.geometry.computeBoundingSphere();
   }
  }
+ // Static Moon pieces share a draw within a floor and wing. Keep originals
+ // for exact per-item picking and unbatch while a drag preview is active.
+ const batches=[],hiddenParts=[];
+ let queued=false;
+ function unbatch(){
+  for(const b of batches){b.removeFromParent();b.dispose()}
+  for(const part of hiddenParts)part.visible=true;
+  batches.length=hiddenParts.length=0;
+ }
+ function batchSoon(){
+  if(disposed||queued||ghost)return;
+  queued=true;
+  queueMicrotask(()=>{
+   queued=false;
+   if(disposed||ghost)return;
+   unbatch();
+   const sets=new Map();
+   for(const m of objects.values()){
+    if(!m.ready||!m.root.visible||!m.house.fixedLayout||!isMoon(m.row))continue;
+    const {buildingId,levelId,x}=m.local;
+    const key=buildingId+'/'+levelId+'/'+(x< -6.5?'W':x>6.5?'E':'C');
+    m.root.updateMatrixWorld(true);
+    m.root.traverseVisible(part=>{
+     if(!part.isMesh||part.material.transparent||part.material.userData.furnitureLamp)return;
+     for(let p=part.parent;p&&p!==m.root;p=p.parent)if(p===m.quilt||m.doors.some(d=>d.part===p))return;
+     const id=key+'/'+part.geometry.uuid+'/'+part.material.color.getHexString();
+     if(!sets.has(id))sets.set(id,[]);
+     sets.get(id).push(part);
+    });
+   }
+   for(const parts of sets.values()){
+    if(parts.length<2)continue;
+    const source=parts[0],b=new THREE.InstancedMesh(source.geometry,source.material,parts.length);
+    b.castShadow=source.castShadow;b.receiveShadow=source.receiveShadow;b.name='moon-repeat';
+    for(const [i,part] of parts.entries()){b.setMatrixAt(i,part.matrixWorld);part.visible=false;hiddenParts.push(part)}
+    root.add(b);batches.push(b);
+   }
+   if(batches.length)changed();
+  });
+ }
  function visibility(){
+  unbatch();
   for(const model of objects.values()){
    const {buildingId,levelId}=model.local;
    const floor=model.house.plan.levels.findIndex(level=>level.id===levelId);
@@ -240,6 +334,7 @@ export function createFurnitureView(scene,changed){
    model.root.visible=buildingId!==movingId&&
     (interior?.id!==buildingId||floor<=interior.floor)&&model.row.id!==ghost?.row.id;
   }
+  shades.update(objects);batchSoon();
  }
  function previewAppearance(model){
   for(const material of model.materials)material.opacity=model.root.userData.valid?.73:.48;
@@ -273,7 +368,7 @@ export function createFurnitureView(scene,changed){
   visibility();changed();
  }
  let activeMotion=false;
- function tick(dt,position,clock,occupiedBeds=new Set(),outdoorCandidates=[],inside=null){
+ function tick(dt,position,clock,occupiedBeds=new Set(),outdoorCandidates=[],inside=null,daylight=0){
   let dirty=false;activeMotion=false;
   const motion=lastClock!==clock;lastClock=clock;
   const candidates=[...outdoorCandidates];
@@ -300,6 +395,7 @@ export function createFurnitureView(scene,changed){
     const [dx,dz]=rotateXZ(0,kind==='fire'?depth*.41:model.spec.placement==='wall'?depth*.6:0,model.root.rotation.y);
     const altitude=model.spec.placement==='ceiling'?-.08:height*(kind==='fire'?.29:.87);
     const light=kind==='lamp'?fixtureLight(model.spec,model.row.interaction):{strength:kind==='fire'?12:4,range:kind==='fire'?5:3,color:'#ff9f60'};
+    if(kind==='lamp'&&isMoon(model.row))light.strength*=1-.32*Math.max(0,Math.min(1,daylight));
     candidates.push({...light,x:x+dx,y:y+altitude,z:z+dz,id:model.row.id,priority:inside&&inside.id!==model.local.buildingId?8:0});
    }
    for(const [i,m] of model.flames.entries()){
@@ -337,7 +433,8 @@ export function createFurnitureView(scene,changed){
    const local=model.local;
    if(!model.root.visible||model.row.id===exclude||buildingId&&local.buildingId!==buildingId||levelId&&local.levelId!==levelId)continue;
    byId.set(model.row.id,model);
-   model.root.traverseVisible(part=>{if(part.isMesh)targets.push(part)});
+   if(isMoon(model.row))model.root.traverse(part=>{if(part.isMesh)targets.push(part)});
+   else model.root.traverseVisible(part=>{if(part.isMesh)targets.push(part)});
   }
   const closest=ray.intersectObjects(targets,false)[0];
   if(!closest)return null;
@@ -360,7 +457,7 @@ export function createFurnitureView(scene,changed){
   moving(id){movingId=id;visibility();changed()},
   dispose(){
    if(disposed)return;
-   disposed=true;
+   disposed=true;unbatch();shades.dispose();
    for(const model of objects.values())destroy(model);
    destroy(ghost);
    for(const record of packages.values())if(record.asset){disposeModelTemplate(record.asset);record.asset=null}

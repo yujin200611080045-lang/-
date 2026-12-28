@@ -1,5 +1,5 @@
 import * as T from '../park-vendor/three.module.js';
-import {palette,moonTops,moonSize} from './moon-style.mjs?v=4';
+import {palette,moonTops,moonSize} from './moon-style.mjs?v=6';
 const {PI:P,sin,cos,abs,pow}=Math;
 const V=(...a)=>new T.Vector3(...a),sp=(x,p)=>Math.sign(x)*pow(abs(x),p);
 export function createRefinedMoon(source,tea=true){
@@ -39,8 +39,8 @@ export function createRefinedMoon(source,tea=true){
    const Y=sp(sin(b),plump?.78:.44)*(1-pinch+(plump?.028*sin(14*X+Z)*Z*Z:.0));
    return V(W*.5*X,H*.5*Y,D*.5*Z).applyEuler(rot).add(V(x,y,z)).toArray();
   };
-  grid(k,20,10,point,grp);
-  if(plump)line(k,Array.from({length:32},(_,i)=>point(i/32,.5)),.004,24,true,grp);
+  grid(k,id==='armchair'?20:16,id==='armchair'?10:8,point,grp);
+  if(plump)line(k,Array.from({length:32},(_,i)=>point(i/32,.5)), .004,id==='armchair'?24:18,true,grp);
  }
  function legs(W,D,H){
   for(const i of [-1,1])for(const j of [-1,1]){
@@ -97,12 +97,12 @@ export function createRefinedMoon(source,tea=true){
     const y=.095+raise-.072*(1-cos(q))-drop*t*t+.01*cos(10*a+2*phase)+.009*cos(16*a-4*phase)+.006*sin(27*a+4*phase)+.013*sin(phase*P)+fold*.023*cos(v*P);
     return [Math.sign(a)*(x+t*.008*sin(phase*13)+(k==='accent'?.006*t:0)),y,front+len*v+.018*sin(a*5+v)+.009*cos(a*10)];
    };
-   grid(k,32,8,point,quilt);
+   grid(k,24,6,point,quilt);
    for(const end of [0,1]){
-    grid(k,32,3,(u,v)=>{const [x,y,z]=point(u,end);const thick=k==='accent'?.014:fold?.046:.081;
+    grid(k,24,2,(u,v)=>{const [x,y,z]=point(u,end);const thick=k==='accent'?.014:fold?.046:.081;
      return [x,y-v*thick,z+(end?1:-1)*thick*.22*sin(P*v)]},quilt,!end);
    }
-   for(const side of [0,1])grid(k,8,2,(u,v)=>{const [x,y,z]=point(side,u);return [x+(side?-1:1)*v*.023,y-.009*sin(v*P),z]},quilt,!side);
+   for(const side of [0,1])grid(k,6,1,(u,v)=>{const [x,y,z]=point(side,u);return [x+(side?-1:1)*v*.023,y-.009*sin(v*P),z]},quilt,!side);
   }
   drape('fabric',-1.522,1.47,.195,0,0);
   drape('fabric',-1.527,.22,.199,.047,1);
