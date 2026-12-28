@@ -1,6 +1,6 @@
 // Opt-in asynchronous fictional serial; no forced daily article or shared chat request.
 import {offstageCategories,offstageTags,offstageLabels,offstagePrimary,offstageQualities,validOffstageKind,offstageSchedule,directorModes} from './offstage-data.mjs?v=3';
-import {DEFAULT_OFFLINE_RANGE,validateOfflineRange,offlineWordCount,offlineBuiltinPresets,selectOfflineExamples} from './phone-offline.mjs?v=37';
+import {DEFAULT_OFFLINE_RANGE,validateOfflineRange,offlineWordCount,offlineBuiltinPresets,selectOfflineExamples} from './phone-offline.mjs?v=48';
 export {offstageSchedule};
 export function hereWritingRange(input){
  try{return validateOfflineRange(input?.min,input?.max)}catch{return {...DEFAULT_OFFLINE_RANGE}}

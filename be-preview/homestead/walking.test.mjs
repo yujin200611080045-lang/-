@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {listBuildingPresets} from './build-presets.mjs';
-import {cellSize,cellKey,cellPoint,edgeCells} from './build-plan.mjs';
+import {cellKey,cellPoint,edgeCells} from './build-plan.mjs';
 import {surfaceCandidates,blocksHouse,doorTarget,doorKey} from './build-space.mjs';
 import {walkingContact} from './walk-contact.mjs';
-const spacing=cellSize/11;
+import {pointAt,stairAt} from './build-metric.mjs';
 for(const p of listBuildingPresets()){
  const d=p.layout,pose={x:0,z:0,y:1,angle:0},terrain={sample:()=>({y:.8,shore:1})};
  const angles=new Map(d.levels.flatMap(s=>[...s.walls].filter(([k,w])=>w.type==='door').map(([k,w])=>[doorKey(s.level,k),doorTarget(w)])));
@@ -14,12 +14,12 @@ for(const p of listBuildingPresets()){
  for(let n=0;n<queue.length;n++){
   const [i,j,feet]=queue[n],key=i+','+j+','+feet.toFixed(3);
   if(seen.has(key))continue;seen.add(key);
-  const x=(i+.5)*spacing,z=(j+.5)*spacing,cell=cellKey(Math.floor(x/cellSize),Math.floor(z/cellSize));
+  const cell=cellKey(Math.floor(i/11),Math.floor(j/11));
   const slot=d.levels.find(s=>Math.abs(feet-pose.y-s.y)<.01);
   if(slot)reached.add(slot.level.id+'/'+cell);
   for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
-   const u=i+di,v=j+dj,X=(u+.5)*spacing,Z=(v+.5)*spacing;
-   if(!d.levels.some(s=>Object.hasOwn(s.level.cells,cellKey(Math.floor(X/cellSize),Math.floor(Z/cellSize)))))continue;
+   const u=i+di,v=j+dj,[X,Z]=pointAt(first.metric,(u+.5)/11,(v+.5)/11);
+   if(!d.levels.some(s=>Object.hasOwn(s.level.cells,cellKey(Math.floor(u/11),Math.floor(v/11)))))continue;
    const contact=walkingContact(world,X,Z,feet);
    if(contact&&contact.mode!=='outside'&&!seen.has(u+','+v+','+contact.feet.toFixed(3)))queue.push([u,v,contact.feet]);
   }
@@ -28,8 +28,8 @@ for(const p of listBuildingPresets()){
   assert(reached.has(slot.level.id+'/'+cell),p.id+' inaccessible '+name+' '+cell);
  }
  for(const slot of d.levels)for(const stair of slot.walks){
-  const sx=(stair.x+.5-stair.dx*.5)*cellSize,sz=(stair.z+.5-stair.dz*.5)*cellSize;
-  const run=stair.length*cellSize,upper=pose.y+slot.y+slot.level.height+.16,lower=pose.y+slot.y;
+  const {x:sx,z:sz,run}=stairAt(slot.metric,stair);
+  const upper=pose.y+slot.y+slot.level.height+.16,lower=pose.y+slot.y;
   for(const direction of [1,-1]){
    let feet=direction===1?lower:upper;
    for(let k=0;k<=Math.ceil((run+1.2)/.04);k++){

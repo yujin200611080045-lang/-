@@ -4,14 +4,14 @@ import {snapshotFrame,captureFrame} from './photo-budget.mjs';
 const bare={mochiHairFront:'none',mochiHairMiddle:'none',mochiHairBack:'none'};
 test('guest saved sailor is fitted before the appearance is confirmed; saved parts/color are used',async()=>{
  const calls=[],local={undress(){calls.push('undress')},async wearSailor(file,parts,color){calls.push([file,parts.hat,color]);return true},customizeAppearance(){calls.push('customize')},setHairParts(){},setSailorParts(){},setSailorColor(){},setMufflerLook(){}};
- const file={name:'sailor.glb'},avatar=createSharedAvatar(local,{},()=>calls.push('confirmed'),{loadOutfits:async()=>({base:true,sailor:file})});
+ const file={name:'sailor.glb'},avatar=createSharedAvatar(local,{},()=>calls.push('confirmed'),{prepare:async()=>true,loadSelectedOutfit:async(_,key)=>key==='sailor'?file:null});
  assert.equal(await avatar.apply({...bare,mochiOutfit:'sailor',mochiSailorColor:'pink',mochiSailorParts:{hat:false}}),true);
  assert.deepEqual(calls.slice(0,3),['undress',[file,false,'pink'],'customize']);assert.equal(avatar.snapshot().outfit,'sailor');assert.equal(avatar.snapshot().error,'');
 });
 test('missing guest outfit never reports synchronized and can retry after resource becomes available',async()=>{
  let available=false,undressed=0;
  const local={undress(){undressed++},wear:async()=>true,customizeAppearance(){},setHairParts(){},setMufflerLook(){}};
- const avatar=createSharedAvatar(local,{},()=>{}, {loadOutfits:async()=>({base:true,pig:available?{}:null})});const look={...bare,mochiOutfit:'pig'};
+ const avatar=createSharedAvatar(local,{},()=>{}, {prepare:async()=>true,loadSelectedOutfit:async(_,key)=>key==='pig'&&available?{}:null});const look={...bare,mochiOutfit:'pig'};
  await assert.rejects(avatar.apply(look),/服装/);assert.equal(undressed,0);assert.equal(avatar.snapshot().requested,'pig');assert.notEqual(avatar.snapshot().error,'');
  available=true;assert.equal(await avatar.apply(look),true);assert.equal(avatar.snapshot().outfit,'pig');
 });
@@ -28,4 +28,4 @@ test('guest registration waits for clothing and photo finally frees pose; pagehi
  assert.doesNotMatch(scene,/event.persisted\)stop\(\);\s*else dispose/);
 });
 
-test('photo controls explicitly release pair, reset manual drive and resume; desktop exit uses small position journal',()=>{const scene=fs.readFileSync(new URL('./scene.mjs',import.meta.url),'utf8'),hud=fs.readFileSync(new URL('./home-hud.mjs',import.meta.url),'utf8'),app=fs.readFileSync(new URL('./app.mjs',import.meta.url),'utf8');assert.match(scene,/releasePhotoMovement\(\)\{pair.cancel\(\);[^\n]*walk.stop\(\);[^\n]*character.endDrive\(\);[^\n]*resume\(\)/);assert.match(hud,/chooseView\('third'\);world\(\).releasePhotoMovement\(\)/);const back=app.slice(app.indexOf('back.onclick=()=>'),app.indexOf('signal.addEventListener',app.indexOf('back.onclick=()=>')));assert.match(back,/closeEntry\(\)/);assert.match(back,/localStorage.setItem/);assert.doesNotMatch(back,/saveAnimalPositions\(true\)/);assert.match(back,/exit\(\)/)});
+test('photo controls explicitly release pair, reset manual drive and resume; desktop exit uses small position journal',()=>{const scene=fs.readFileSync(new URL('./scene.mjs',import.meta.url),'utf8'),hud=fs.readFileSync(new URL('./home-hud.mjs',import.meta.url),'utf8'),app=fs.readFileSync(new URL('./app.mjs',import.meta.url),'utf8');assert.match(scene,/releasePhotoMovement\(\)\{pair.cancel\(\);[^\n]*walk.stop\(\);[^\n]*character.endDrive\(\);[^\n]*resume\(\)/);assert.match(hud,/chooseView\('third'\);world\(\).releasePhotoMovement\(\)/);const back=app.slice(app.indexOf('back.onclick=()=>'),app.indexOf('signal.addEventListener',app.indexOf('back.onclick=()=>')));assert.match(back,/closeEntry\(\)/);assert.match(back,/journalAnimals\(\)/);assert.doesNotMatch(back,/saveAnimalPositions\(true\)/);assert.match(back,/exit\(\)/)});

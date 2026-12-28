@@ -39,7 +39,7 @@ import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCogni
 import * as memorySummary from './memory-summary.mjs?v=11';
 import {initializationMessages} from './cognitive-initialization.mjs?v=9';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=134';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=87';
+import {mountCognitiveHub} from './cognitive-hub.mjs?v=88';
 import * as chatContrast from './chat-contrast.mjs?v=17';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
@@ -53,7 +53,7 @@ import { startPhoneAccount, cloudCopy, copyDeviceKeys, mountAccountPanel, reques
 
 import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=724';
 
-import * as offstage from './phone-offstage.mjs?v=21';
+import * as offstage from './phone-offstage.mjs?v=22';
 import * as rolePhone from './phone-role-device.mjs?v=9';
 window.__beRolePhone=rolePhone;
 import * as loveCommission from './phone-love-commission.mjs?v=6';
@@ -108,6 +108,7 @@ shell.textContent='正在检查登录…';
 try {
  pageTrace.mark('account-begin');
  const {user,api,setToken,localOnly,mode,getToken}=await startPhoneAccount(shell);
+ document.documentElement.removeAttribute("data-be-login");
  pageTrace.mark('account-ready');
  const preservedOwner=localOnly&&typeof user.legacyStorageId==='string'&&!!user.legacyStorageId;
  const deviceIdentity=preservedOwner?user.legacyStorageId:user.id;
@@ -487,7 +488,7 @@ try {
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=803',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=804',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
