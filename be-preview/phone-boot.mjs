@@ -9,17 +9,14 @@ import {createHistoryIndex} from './phone-history-index.mjs?v=2';
 import {createImageValidator} from './phone-image-cache.mjs?v=1';
 import {loadPhoneRow,readPhoneRow,checkpointPhoneRow,appendPhoneRow,journalEntry,replyJournalEntry,JOURNAL_MAX,JOURNAL_BYTES} from './phone-store.mjs?v=2';
 import {patchChatRows,createChatRowMemo,createChatImageSources} from './chat-row-patch.mjs?v=3';
-import {backupLimit,createBackup,readBackup,readArchives,restoreArchives,portableMain} from './phone-backup.mjs?v=2';
+import {backupLimit,createBackup,readBackup,readArchives,restoreArchives,portableMain} from './phone-backup.mjs?v=3';
 import {createSnapshotPacker} from './phone-save-pack.mjs?v=4';
 import * as chatRepeat from './chat-repeat-guard.mjs?v=3';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=4';
-import {mountImageSettings} from './phone-image-settings.mjs?v=3';
 import {createVideoService,downloadPetVideoInApp} from './phone-video-api.mjs?v=18';
-import {mountVideoSettings} from './phone-video-settings.mjs?v=12';
 import * as coupleMeals from './phone-couple-meals.mjs?v=23';
 import * as couplePets from './phone-couple-pets.mjs?v=7';
 import * as petFrameFit from './phone-pet-frame-fit.mjs?v=1';
-import {mountPets} from './phone-couple-pet-ui.mjs?v=26';
 import * as coupleSpace from './phone-couple-space.mjs?v=13';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as floatingProfile from './phone-floating-profile.mjs?v=2';
@@ -39,7 +36,6 @@ import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCogni
 import * as memorySummary from './memory-summary.mjs?v=11';
 import {initializationMessages} from './cognitive-initialization.mjs?v=9';
 import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=134';
-import {mountCognitiveHub} from './cognitive-hub.mjs?v=88';
 import * as chatContrast from './chat-contrast.mjs?v=17';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
@@ -72,7 +68,7 @@ window.__beChatImageSources=createChatImageSources();
 window.__beStickerLibrary=stickerLibrary;
 window.__beCoupleMeals=coupleMeals;
 window.__beCoupleSpace=coupleSpace;
-window.__beCouplePets={...couplePets,...petFrameFit,mountPets};
+window.__beCouplePets={...couplePets,...petFrameFit};
 window.__bePeaceApple=peaceApple;
 window.__beSnowflake=snowflake;
 window.__beTerrarium=terrarium;
@@ -84,6 +80,11 @@ window.__beApplyPageLayout=applyPageLayout;
 window.__beRequestIslandMotion=requestIslandMotion;
 // Load optional apps only on first open; failed imports may be retried.
 function lazyApp(load,install){let job;return ()=>job??=(load().then(install).catch(error=>{job=null;throw error}))}
+window.__beLoadImageSettings=lazyApp(()=>import('./phone-image-settings.mjs?v=3'),m=>window.__beMountImageSettings=m.mountImageSettings);
+window.__beLoadVideoSettings=lazyApp(()=>import('./phone-video-settings.mjs?v=12'),m=>window.__beMountVideoSettings=m.mountVideoSettings);
+window.__beLoadPetUI=lazyApp(()=>import('./phone-couple-pet-ui.mjs?v=26'),m=>window.__beCouplePets.mountPets=m.mountPets);
+window.__beLoadCognitiveHub=lazyApp(()=>import('./cognitive-hub.mjs?v=88'),m=>window.__beCognitive.mountCognitiveHub=m.mountCognitiveHub);
+window.__beLoadGames=lazyApp(()=>import('./phone-games-page.mjs?v=1'),m=>window.__beMountGames=m.mountGames);
 window.__beLoadReading=lazyApp(()=>import('./reading-app.mjs?v=3'),m=>window.__beCreateReadingApp=m.createReadingApp);
 window.__beLoadMusic=lazyApp(()=>import('./music-app.mjs?v=15'),m=>window.__beCreateMusicApp=m.createMusicApp);
 
@@ -116,10 +117,8 @@ try {
  const imageService=createImageService({accountId:deviceIdentity,onChange:()=>refreshImageBridge()});
  refreshImageBridge=installMealImageBridge(window,imageService);
  window.__beImageService=imageService;
- window.__beMountImageSettings=mountImageSettings;
  const videoService=createVideoService({accountId:deviceIdentity,downloadProxy:(url,options)=>downloadPetVideoInApp(url,{getToken,mode,...options})});
  window.__beVideoService=videoService;
- window.__beMountVideoSettings=mountVideoSettings;
  shell.textContent='正在读取存档…';
  const id='account:'+user.id;
  const conn=await new Promise((resolve,reject)=>{
@@ -276,7 +275,9 @@ try {
    if(!confirm('恢复'+(data.legacy?'旧版主存档（未记载账号归属，请确认是自己的存档）':'当前账号备份')+'？将替换本机主存档，原存档保留一份本机恢复副本；独立档案只补充缺失记录，不覆盖现有记录。'+(!localOnly?'恢复后旧账号可能同步本机修改。':'')+' 不会恢复登录凭证。'))return;
    const raw=portableMain(data.main,row.raw);
    const counts=await restoreArchives(data.archives,auxName);
-   await enqueue(current=>({...current,raw,dirty:true}),{backup:true});
+   await enqueue(current=>({...current,raw,dirty:true}),{backup:true}).catch(error=>{
+    throw Error('主存档恢复失败，已补充 '+counts.added+' 条独立档案。请保留备份文件。'+error.message,{cause:error});
+   });
    alert('恢复成功。原主存档已保留；独立档案新增 '+counts.added+' 条，已有 '+counts.retained+' 条保留。即将重新加载。');
    reloadPage('account-operation-3');
   });
@@ -414,7 +415,7 @@ try {
  }:undefined;
  window.__beLoadMultiplayer=lazyApp(()=>import('./phone-multiplayer.mjs?v=11'),m=>window.__beCreateMultiplayer=options=>m.createMultiplayer({...options,api,uidMode:localOnly,onUnauthorized:localOnly?revokeLocalSession:undefined,onInboxChange:socialNotices?.update,onConsentChange:socialNotices?.setConsent,connectOwnerTest}));
  window.__beLife=roleLife;
- window.__beCognitive={archiveVoice,cognitivePerspective,behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages,initializationMessages,mountCognitiveHub};
+ window.__beCognitive={archiveVoice,cognitivePerspective,behaviorMessages,parseBehaviorDecision,behaviorInstruction,CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages,initializationMessages};
  window.__beExperimentExport={buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport};
  window.__beMemorySummary=memorySummary;
  window.__bePromptRegistry=promptRegistry;
@@ -488,7 +489,7 @@ try {
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=804',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=805',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);

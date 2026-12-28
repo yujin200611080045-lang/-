@@ -910,7 +910,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.804',
+      '导航栏位置检测 · V0.10.1.805',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -2030,15 +2030,8 @@ function beOpenWardrobe(kind,explicitOwner=null,changed=()=>{},intent=""){
 }
 
 function beGamesPage(){
- const maze='<svg viewBox="80 -12 200 190" aria-hidden="true"><defs><linearGradient id="beMazeMetal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d8e4e5"/><stop offset=".5" stop-color="#8b9a9f"/><stop offset="1" stop-color="#536269"/></linearGradient><radialGradient id="beMazeBall" cx=".3" cy=".25"><stop stop-color="#fff"/><stop offset=".36" stop-color="#c8d4d9"/><stop offset="1" stop-color="#37454c"/></radialGradient></defs><g transform="translate(85 -15) rotate(-12 110 85)"><rect x="8" y="8" width="260" height="160" rx="18" fill="#29383d" stroke="#b5c2c4" stroke-opacity=".48"/><rect x="17" y="17" width="242" height="142" rx="12" fill="#172429" stroke="#87999d" stroke-opacity=".3"/><path d="M28 42h184v30H73v55h145V97h24M28 85h28V58h125M98 142V95h91M228 33h-88v-9M33 142h43M126 70V45M242 125v20h-21" fill="none" stroke="url(#beMazeMetal)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="110" cy="113" r="12" fill="#000" opacity=".5"/><circle cx="108" cy="109" r="10" fill="url(#beMazeBall)"/><circle cx="234" cy="48" r="8" fill="#0a1418" stroke="#5b6667"/></g></svg>';
- const board='<svg viewBox="80 -12 200 190" aria-hidden="true"><defs><linearGradient id="beGoBoard" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c8b9a1"/><stop offset="1" stop-color="#84735f"/></linearGradient><radialGradient id="beGoBlack" cx=".3" cy=".25"><stop stop-color="#686565"/><stop offset="1" stop-color="#101010"/></radialGradient><radialGradient id="beGoWhite" cx=".3" cy=".25"><stop stop-color="#fffdf5"/><stop offset="1" stop-color="#b8b4a8"/></radialGradient></defs><g transform="translate(108 -33) rotate(12 112 110)"><rect x="3" y="3" width="228" height="228" rx="12" fill="url(#beGoBoard)" stroke="#ddcfb7" stroke-opacity=".6"/><g stroke="#423a30" stroke-opacity=".64" stroke-width=".75">'+Array.from({length:12},(_,n)=>'<path d="M'+(17+n*18)+' 17v198M17 '+(17+n*18)+'h198"/>').join('')+'</g>'+[[4,4,0],[5,4,1],[6,4,0],[5,5,0],[6,5,1],[7,5,1],[4,6,1],[5,6,0],[6,6,0],[7,7,1],[3,7,0],[8,3,1]].map(([x,y,c])=>'<circle cx="'+(17+x*18+1)+'" cy="'+(17+y*18+2)+'" r="8.5" fill="#000" opacity=".22"/><circle cx="'+(17+x*18)+'" cy="'+(17+y*18)+'" r="8" fill="url(#'+(c?'beGoWhite':'beGoBlack')+')"/>').join('')+'</g></svg>';
- shell.innerHTML='<header class="beArcadeNav"><button type="button" aria-label="返回桌面" onclick="openApp(\'home\')">‹</button><span>游戏</span><span>PLAY</span></header><section class="beArcade"><div class="beArcadeIntro"><span class="beArcadeKicker">THE PLAY COLLECTION / 01</span><h1>片刻游乐</h1></div><div class="beGameList">'+
-  '<button type="button" data-game="maze" class="beArcadeCard beArcadeMaze"><span class="beArcadeArtwork">'+maze+'<span class="beArcadeIndex">01 / MOTION</span><span class="beArcadeArtName">MAZE</span></span><span class="beArcadeInfo"><span><strong>滚珠迷宫</strong><small>倾斜手机 · 拖动屏幕</small></span><span class="beArcadePlay" aria-hidden="true">↗</span></span></button>'+
-  '<button type="button" data-game="gomoku" class="beArcadeCard beArcadeGomoku"><span class="beArcadeArtwork">'+board+'<span class="beArcadeIndex">02 / STRATEGY</span><span class="beArcadeArtName">GOMOKU</span></span><span class="beArcadeInfo"><span><strong>五子棋</strong><small>与角色对弈</small></span><span class="beArcadePlay" aria-hidden="true">↗</span></span></button></div><p class="beArcadeFooter">BE / GAME ROOM</p></section>';
-
- const entry=document.createElement('button');entry.type='button';entry.className='beArcadeCard beArcadeCreation';entry.innerHTML='<span class="beArcadeInfo"><span><strong>造物</strong><small>角色制作的游戏 · 系列与存档</small></span><span class="beArcadePlay" aria-hidden="true">›</span></span>';entry.onclick=()=>openApp('creation');shell.querySelector('.beGameList').append(entry);
- shell.querySelector('[data-game="maze"]').onclick=beOpenMaze;
- shell.querySelector('[data-game="gomoku"]').onclick=beOpenGomoku;
+ if(!window.__beMountGames)return beLoadOptionalPage('game','游戏',window.__beLoadGames,beGamesPage);
+ window.__beMountGames({shell,openApp,beOpenMaze,beOpenGomoku});
 }
 
 
@@ -5442,6 +5435,7 @@ async function beToggleChatCognition(trigger){
  try{await beUserEditMutation(async()=>{await beSaveScopedValue(db,'cognitiveHub',core.enable(db.cognitiveHub,scope,on))});if(view==='chatsettings')renderApp()}catch(error){alert('保存失败：'+error.message)}finally{trigger.disabled=false}
 }
 function beCognitivePage(){
+ if(!window.__beCognitive.mountCognitiveHub)return beLoadOptionalPage('cognitivehub','认知中枢',window.__beLoadCognitiveHub,beCognitivePage);
  beCognitiveSelection??={roleId:null,maskId:db.mid,module:'self',layer:'display'};
  shell.innerHTML='<div class="beCogPage"><div class="bar"><button id="beCogBack">‹ 桌面</button><span>认知中枢</span><span></span></div><section class="beCognitiveHub"></section></div>';
  const page=shell.querySelector('.beCogPage'),root=page.querySelector('.beCognitiveHub');
@@ -5925,6 +5919,16 @@ function coupleNotify(scopeKey,eventId){
 }
 function coupleBindPets(page,c,m){
  const root=page.querySelector('#couplePets'),key=pair(c,m),api=window.__beCouplePets;
+ if(!api.mountPets){
+  const section=coupleSection,active=()=>root.isConnected&&view==='couplespace'&&coupleSection===section&&coupleSelection?.cid===c.id&&coupleSelection?.mid===m.id;
+  root.textContent='正在加载…';
+  window.__beLoadPetUI().then(()=>{if(active())coupleBindPets(page,c,m)}).catch(error=>{
+   if(!active())return;
+   const retry=document.createElement('button');retry.type='button';retry.textContent='重试';
+   retry.onclick=()=>coupleBindPets(page,c,m);root.replaceChildren('加载失败：'+error.message,retry);
+  });
+  return;
+ }
  const read=()=>db.coupleSpaces?.[key];
  const commit=change=>coupleMealMutation(async()=>{
   const next=change(read());
@@ -6405,13 +6409,13 @@ function renderBeSettings(){
  const service=window.__beImageService,c=service?.getConfig()||{},p=preset();
  const icons={text:'<path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-6 5 7"/>',account:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',storage:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18m-13 3h1"/>',update:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>'};
  const row=(icon,title,detail,action)=>'<button class="beSettingsRow" onclick="'+action+'"><span class="beSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[icon]+'</svg></span><span class="beSettingsText"><strong>'+title+'</strong><small>'+esc(detail)+'</small></span><span class="beSettingsArrow">›</span></button>';
- shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>外观</h2><div class="beSettingsGroup">'+row('image','默认背景',beDefaultBackground()==='white'?'纯白':'纯黑','beDefaultBackgroundSettings()')+'</div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('text','模型并行任务','自动并行 · 无应用数量上限','beModelParallelismSettings()')+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+row('image','视频生成接口',window.__beVideoService?.ready()?'已启用 · '+window.__beVideoService.getConfig().model:'未启用',"openApp('video-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+(window.__beRoleMessages?row('account','后台消息','静音循环、个人后端与系统通知','beRoleMessageSettings()'):'')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+row('storage','家园诊断报告','复制文本或保存最近三次启动记录','beExportHomeDiagnostics()')+row('storage','家园性能报告','最近一次帧率采样','beExportHomeDiagnostics(true)')+row('storage','家园故障隔离测试','仅诊断 · 不修改正式岛屿存档','beHomeIsolationSettings()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.804</p></section>';
+ shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>外观</h2><div class="beSettingsGroup">'+row('image','默认背景',beDefaultBackground()==='white'?'纯白':'纯黑','beDefaultBackgroundSettings()')+'</div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('text','模型并行任务','自动并行 · 无应用数量上限','beModelParallelismSettings()')+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+row('image','视频生成接口',window.__beVideoService?.ready()?'已启用 · '+window.__beVideoService.getConfig().model:'未启用',"openApp('video-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+(window.__beRoleMessages?row('account','后台消息','静音循环、个人后端与系统通知','beRoleMessageSettings()'):'')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+row('storage','家园诊断报告','复制文本或保存最近三次启动记录','beExportHomeDiagnostics()')+row('storage','家园性能报告','最近一次帧率采样','beExportHomeDiagnostics(true)')+row('storage','家园故障隔离测试','仅诊断 · 不修改正式岛屿存档','beHomeIsolationSettings()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.805</p></section>';
  window.checkBeUpdate?.();
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
-if(view==='image-settings'){window.__beMountImageSettings(shell,window.__beImageService,{back:()=>openApp('settings')});return}
-if(view==='video-settings'){window.__beMountVideoSettings(shell,window.__beVideoService,{back:()=>openApp('settings')});return}
+if(view==='image-settings'){if(!window.__beMountImageSettings)return beLoadOptionalPage('image-settings','图片设置',window.__beLoadImageSettings,renderApp);window.__beMountImageSettings(shell,window.__beImageService,{back:()=>openApp('settings')});return}
+if(view==='video-settings'){if(!window.__beMountVideoSettings)return beLoadOptionalPage('video-settings','视频设置',window.__beLoadVideoSettings,renderApp);window.__beMountVideoSettings(shell,window.__beVideoService,{back:()=>openApp('settings')});return}
 if(view==='presets'){if(presetBackToSettings)beApiPresetPage();else beOnlinePresetPage();return}
 if(view==='onlinepresets'){beOnlinePresetPage();return}
 if(view==='masks'){beProfilePage('mask');return}

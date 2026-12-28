@@ -10,3 +10,10 @@ test('hub and offstage share boot module URLs for cognition and offline',()=>{
   assert.equal(spec(read(parent+'.mjs')),spec(boot));
  }
 });
+test('optional UI entry points stay outside static boot imports',()=>{
+ const boot=read('phone-boot.mjs');
+ for(const page of ['phone-games-page','phone-video-settings','phone-image-settings','phone-couple-pet-ui','cognitive-hub']){
+  assert.ok(boot.includes("import('./"+page+".mjs?"),page);
+  assert.ok(!boot.includes("from './"+page+".mjs"),page);
+ }
+});

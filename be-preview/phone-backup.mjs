@@ -107,14 +107,40 @@ export async function readArchives(auxName){
 // Append missing records only, never replace current records or clear any archive.
 // If any store fails, the caller must not replace the main save.
 export async function restoreArchives(archives,auxName){
- const result={added:0,retained:0};
+ const result={added:0,retained:0},pending=[];
+ // Check all destination schemas before committing the first independent database.
  for(const [name,rows] of Object.entries(archives)){
-  const spec=own(archiveStores,name)?archiveStores[name]:null;if(!spec)fail('未知档案库');
-  const counts=await transaction(auxName(name),spec,'readwrite',(store,done)=>{
-   const counts={added:0,retained:0};done(counts);
-   for(const row of rows){const req=store.get(row[spec.key]);req.onsuccess=()=>{if(req.result!==undefined)counts.retained++;else{store.add(row);counts.added++}}}
+  if(!own(archiveStores,name)||!Array.isArray(rows))fail('未知档案库或档案列表无效');
+  if(!rows.length)continue;
+  const spec=archiveStores[name],dbName=auxName(name);
+  await transaction(dbName,spec,'readonly',store=>{
+   if(store.keyPath!==spec.key)fail('本机档案库结构不兼容：'+name);
   });
-  result.added+=counts.added;result.retained+=counts.retained;
+  pending.push({dbName,spec,rows});
+ }
+ try{
+  for(const {dbName,spec,rows} of pending){
+   const counts=await transaction(dbName,spec,'readwrite',(store,done)=>{
+    const counts={added:0,retained:0};done(counts);
+    let i=0;
+    // Bound outstanding requests without leaving the active transaction.
+    function next(){
+     if(i>=rows.length)return;
+     const row=rows[i++],req=store.getKey(row[spec.key]);
+     req.onsuccess=()=>{
+      try{
+       if(req.result!==undefined)counts.retained++;
+       else{store.add(row);counts.added++}
+       next();
+      }catch{store.transaction.abort()}
+     };
+    }
+    for(let k=0;k<Math.min(rows.length,64);k++)next();
+   });
+   result.added+=counts.added;result.retained+=counts.retained;
+  }
+ }catch(error){
+  throw Error('主存档未替换，已补充 '+result.added+' 条独立档案。可重试，已有记录会保留。'+error.message,{cause:error});
  }
  return result;
 }
