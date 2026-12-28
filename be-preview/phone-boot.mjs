@@ -1,3 +1,4 @@
+import * as chatRows from './phone-chat-rows.mjs?v=1';
 import * as stickerLibrary from './phone-sticker-library.mjs?v=1';
 import {installPageTrace} from './phone-page-lifecycle.mjs?v=2';
 import * as promptRegistry from './phone-prompt-registry.mjs?v=1';
@@ -14,7 +15,7 @@ import {createSnapshotPacker} from './phone-save-pack.mjs?v=4';
 import * as chatRepeat from './chat-repeat-guard.mjs?v=3';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=4';
 import {createVideoService,downloadPetVideoInApp} from './phone-video-api.mjs?v=18';
-import * as coupleMeals from './phone-couple-meals.mjs?v=23';
+import * as coupleMeals from './phone-couple-meals.mjs?v=24';
 import * as couplePets from './phone-couple-pets.mjs?v=7';
 import * as petFrameFit from './phone-pet-frame-fit.mjs?v=1';
 import * as coupleSpace from './phone-couple-space.mjs?v=13';
@@ -62,6 +63,7 @@ window.__beHistoryIndex=createHistoryIndex();
 window.__beModelTasks=createModelTasks({visible:()=>!document.hidden,backgroundReady:(allowHidden,scoped)=>window.__beModelBackgroundReady?.(allowHidden,scoped)??true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__beModelTasks.cancelAutomatic('页面已进入后台',true,{legacyOnly:true});else window.__beModelTasks.wake()});
 window.__beImageValid=createImageValidator();
+window.__beChatRows=chatRows;
 window.__bePatchChatRows=patchChatRows;
 window.__beCreateChatRowMemo=createChatRowMemo;
 window.__beChatImageSources=createChatImageSources();
@@ -87,6 +89,7 @@ window.__beLoadCognitiveHub=lazyApp(()=>import('./cognitive-hub.mjs?v=88'),m=>wi
 window.__beLoadProfilePage=lazyApp(()=>import('./phone-profile-page.mjs?v=1'),m=>window.__beMountProfilePage=m.mountProfilePage);
 window.__beLoadChatSettings=lazyApp(()=>import('./phone-chat-settings-page.mjs?v=1'),m=>window.__beMountChatSettings=m.mountChatSettings);
 window.__beLoadSettingsPage=lazyApp(()=>import('./phone-settings-page.mjs?v=1'),m=>window.__beMountSettingsPage=m.mountSettingsPage);
+window.__beLoadMealWall=lazyApp(()=>import('./phone-meal-wall.mjs?v=1'),m=>window.__beMountMealWall=m.mountMealWall.bind(null,coupleMeals.mealWallServices()));
 window.__beLoadGames=lazyApp(()=>import('./phone-games-page.mjs?v=1'),m=>window.__beMountGames=m.mountGames);
 window.__beLoadReading=lazyApp(()=>import('./reading-app.mjs?v=3'),m=>window.__beCreateReadingApp=m.createReadingApp);
 window.__beLoadMusic=lazyApp(()=>import('./music-app.mjs?v=15'),m=>window.__beCreateMusicApp=m.createMusicApp);
@@ -492,7 +495,7 @@ try {
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=806',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=807',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);

@@ -55,9 +55,22 @@ test('role meal generated in background waits for active chat, saves to the orig
  const order=[];let mounted,busy=true;
  const shell={querySelector:()=>({})};
  const api={mountMealWall:x=>mounted=x,putMeal:(book,{entry})=>({book:{records:[...book.records,entry]},recordKey:'meal-1'}),mealWallet:()=>0};
- const ctx=vm.createContext({db,shell,pair:(c,m)=>c.id+'/'+m.id,coupleDay:()=> '2026-12-16',window:{__beCoupleMeals:api,__beCoupleSpace:{notice:s=>s}},coupleSection:'meals',coupleMealMutation:fn=>fn(),experimentBusy:()=>busy?'聊天生成':'',setTimeout:fn=>{order.push('wait');db.cid='c2';db.mid='m2';busy=false;fn()},beSaveAppValue:async(owner,k,v)=>{assert.equal(busy,false);order.push('save');owner[k]=v},coupleNotify:(scope,id)=>{assert.equal(scope,key);assert.equal(id,'meal-share:meal-1');order.push('notice')}});
+ const ctx=vm.createContext({db,shell,pair:(c,m)=>c.id+'/'+m.id,coupleDay:()=> '2026-12-16',window:{__beMountMealWall:api.mountMealWall,__beCoupleMeals:api,__beCoupleSpace:{notice:s=>s}},coupleSection:'meals',coupleMealMutation:fn=>fn(),experimentBusy:()=>busy?'聊天生成':'',setTimeout:fn=>{order.push('wait');db.cid='c2';db.mid='m2';busy=false;fn()},beSaveAppValue:async(owner,k,v)=>{assert.equal(busy,false);order.push('save');owner[k]=v},coupleNotify:(scope,id)=>{assert.equal(scope,key);assert.equal(id,'meal-share:meal-1');order.push('notice')}});
  vm.runInContext(source,ctx);ctx.beMountCoupleMealWall({c,m});
  await mounted.write('2026-12-16','assistant','other',{caption:'番茄汤'});
  assert.deepEqual(order,['wait','save','notice']);
  assert.equal(db.coupleSpaces[key].mealBook.records[0].caption,'番茄汤');assert.deepEqual(db.coupleSpaces['c2/m2'].mealBook.records,[]);
+});
+
+test('late meal wall import cannot mount after switching to another couple',async()=>{
+ const source=html.slice(html.indexOf('function beMountCoupleMealWall('),html.indexOf('const coupleCategories='));
+ let resolve,mounts=0;
+ const pending=new Promise(r=>resolve=r),host={isConnected:true};
+ const ctx=vm.createContext({view:'couplespace',coupleSection:'meals',coupleSelection:{cid:'a',mid:'m'},pair:()=> 'a/m',shell:{querySelector:()=>host},window:{__beLoadMealWall:()=>pending}});
+ vm.runInContext(source,ctx);
+ ctx.beMountCoupleMealWall({c:{id:'a'},m:{id:'m'}});
+ assert.equal(host.textContent,'正在加载…');
+ ctx.coupleSelection.cid='b';ctx.window.__beMountMealWall=()=>mounts++;ctx.coupleDay=()=>'';resolve();
+ await new Promise(r=>setImmediate(r));
+ assert.equal(mounts,0);
 });

@@ -12,7 +12,7 @@ test('table filters selected meal while preserving both actor columns and old re
  assert.match(mealJournalMarkup({book,day,today:day,mealFilter:'other'}),/OLD_OTHER/);
 });
 test('photo wall reads existing posts and furniture routes retain scene approach',()=>{
- const core=read('./phone-core-legacy.js'),world=read('./phone-couple-memory-world.mjs'),meals=read('./phone-couple-meals.mjs');
+ const core=read('./phone-core-legacy.js'),world=read('./phone-couple-memory-world.mjs'),meals=read('./phone-meal-wall.mjs');
  assert.match(core,/mountPhotoAlbum/);assert.doesNotMatch(core,/bePhotoWallBoard/);assert.match(core,/api\.posts\(s\)/);assert.match(world,/approach\(route\)/);assert.match(meals,/moveDay\(dx<0\?1:-1\)/);assert.match(meals,/moveMeal\(dy<0\?1:-1\)/);
 });
 
@@ -63,7 +63,7 @@ test('dining preserves fixed left and right seats including empty plates and mul
 });
 
 test('meal scrapbook uses the standalone page and offers original photos',()=>{
- const core=read('./phone-core-legacy.js'),world=read('./phone-couple-memory-world.mjs'),css=read('./phone-couple-meals.css'),meals=read('./phone-couple-meals.mjs');
+ const core=read('./phone-core-legacy.js'),world=read('./phone-couple-memory-world.mjs'),css=read('./phone-couple-meals.css'),meals=read('./phone-meal-wall.mjs');
  assert.match(core,/initialRoom=coupleSection==='love-notes'\?2:1/);assert.match(core,/beCouplePage\(\{initialRoom\}\)/);assert.match(core,/tableMode:coupleSection==='meals'/);
  assert.doesNotMatch(world,/import \{createDiningSettings\}/);
  assert.match(css,/data-couple-section="meals"\]\{background:#fff!important/);

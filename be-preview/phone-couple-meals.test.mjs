@@ -1,9 +1,11 @@
+import {mountMealWall as mountView} from './phone-meal-wall.mjs';
+const mountMealWall=options=>mountView(mealWallServices(),options);
 import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages,selectMealHabitEvidence,MEAL_HABIT_QUERY,mealMemoryMaterials,mealCognitiveContext,fallbackContour,mealDailyProgress,mealDayEntries,mealChatContext,parseMealShareAction,mealJournalMarkup,mountMealWall,mealTimelineDays,mealSearchDays,mealEntryPositions,putMealImpression,mealImpressionMaterials,mealImpressionContext,mealPartnerReferences,mealPhotoObservation,markMealObserved,mealComicMarkup,mealCalendarDays,mealCalendarMarkup,mealMonthOffset,mealToolbarMarkup} from './phone-couple-meals.mjs';
+import {normalizeMealBook,putMeal,removeMeal,mealKey,earnedMealPoints,mealWallet,parseRoleMeal,normalizeContour,mealPhotoMarkup,suggestMealContour,mealLines,mealRewardsMarkup,buildRoleMealMessages,selectMealHabitEvidence,MEAL_HABIT_QUERY,mealMemoryMaterials,mealCognitiveContext,fallbackContour,mealDailyProgress,mealDayEntries,mealChatContext,parseMealShareAction,mealJournalMarkup,mealWallServices,releaseClosedMealWalls,mealTimelineDays,mealSearchDays,mealEntryPositions,putMealImpression,mealImpressionMaterials,mealImpressionContext,mealPartnerReferences,mealPhotoObservation,markMealObserved,mealComicMarkup,mealCalendarDays,mealCalendarMarkup,mealMonthOffset,mealToolbarMarkup} from './phone-couple-meals.mjs';
 const today='2026-12-11',now=today+'T12:00:00Z',photo='data:image/jpeg;base64,YQ==';
 const add=(book,meal='breakfast',actor='user',day=today,entry={photo,caption:'餐桌日常'})=>putMeal(book,{day,actor,meal,entry,today,now});
 test('unlimited shares append, mutual reward once per day, edits and deletion cannot farm points',()=>{
@@ -161,7 +163,7 @@ test('AI probability maps preserve frame-touching bowl perimeter and reject unif
  assert.deepEqual(mealAiContour(new Float32Array(w*h).fill(1),w,h),[]);
 });
 test('photo editor only exposes photo selection, outline style and save/cancel; inference starts automatically',()=>{
- const src=readFileSync(new URL('./phone-couple-meals.mjs',import.meta.url),'utf8'),editor=src.slice(src.indexOf(' function openEditor('));
+ const src=readFileSync(new URL('./phone-meal-wall.mjs',import.meta.url),'utf8'),editor=src.slice(src.indexOf(' function openEditor('));
  assert.match(editor,/data-pick/);assert.match(editor,/name="line"/);assert.match(editor,/file.onchange=.*await auto\(\)/);assert.match(editor,/name="cutout"/);assert.doesNotMatch(editor,/data-trace|data-seed|data-auto|name="lineColor"/);
 });
 
@@ -227,7 +229,7 @@ test('mount resolves yesterday, maintains historical range, supports indexed dat
  assert.match(host.innerHTML,/data-meal-more="before"/);assert.doesNotMatch(host.innerHTML,/data-meal-date="2026-12-01"/);
  album.jump('2026-12-01');assert.match(host.innerHTML,/data-meal-date="2026-12-01"/);assert.match(host.innerHTML,/data-meal-more="after"/);
  assert.equal(typeof node('[data-user-meal]').onclick,'function');assert.equal(typeof node('[data-meal-search]').onclick,'function');
- host.isConnected=false;
+ host.isConnected=false;releaseClosedMealWalls();assert.equal(mealWallServices().wallRefreshes.has("album-test"),false);
 });
 test('role food impressions have scoped evidence, distinguish own strong evaluation and partner wishes, survive photo updates',()=>{
  const entry=parseRoleMeal(JSON.stringify({share:true,caption:'这碗汤真的太好吃了',imagePrompt:'番茄汤',impression:{kind:'loved',food:'番茄汤',detail:'酸甜清爽'}}));
