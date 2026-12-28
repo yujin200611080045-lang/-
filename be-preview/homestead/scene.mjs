@@ -1,5 +1,5 @@
 import {furnitureSites} from './estate-furniture.mjs?v=1';
-import {createEstateScene} from './tingyu-estate-scene.mjs?v=8';
+import {createEstateScene} from './tingyu-estate-scene.mjs?v=9';
 import {estateVolumes,readEstates} from './tingyu-estate-lifecycle.mjs?v=2';
 import {recoveryProfile} from './home-recovery.mjs';
 import {gradingSites,gradeElevation} from './basement-grading.mjs?v=4';
@@ -21,7 +21,7 @@ import {createAdaptation,adaptResolution} from './quality-adaptation.mjs?v=1';
 import {chunkSurface} from './surface-chunks.mjs';
 import {createRenderProfiler} from './render-profiler.mjs?v=4';
 import {safeActorPose,readActorPose,cameraArm,peerBlocksStep} from './avatar-navigation.mjs?v=5';
-import {createCharacter3D} from './character-3d.mjs?v=135';
+import {createCharacter3D} from './character-3d.mjs?v=136';
 import {createPairAnimator} from './pair-animation.mjs?v=15';
 import {applyPairPose,patReaction} from './pair-pose.mjs?v=14';
 import {pairSpec} from './pair-catalog.mjs?v=5';
@@ -42,7 +42,7 @@ import {createWater} from './water.mjs?v=13';
 import {createWaterside} from './waterside.mjs?v=2';
 import {createWorld} from './world.mjs?v=17';
 import {qualityProfiles} from './state.mjs?v=42';
-import {createWalkingCamera} from './walk.mjs?v=104';
+import {createWalkingCamera} from './walk.mjs?v=105';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=73';
 import {coveredPlants} from './build-site.mjs?v=13';
@@ -192,7 +192,7 @@ export function mountIsland(stage,state,parentSignal,onStatus,options={}){
    if(!pose){clearEstateGhost();return;}
    const request=++estateGhostRequest;
    if(!estateGhost){
-    estateModule??=import('./tingyu-watercourt-model.mjs?v=17');
+    estateModule??=import('./tingyu-watercourt-model.mjs?v=18');
     let module;try{module=await estateModule;}catch(error){estateModule=null;throw error;}
     if(disposed||request!==estateGhostRequest)return;
     estateGhost=module.createTingyu();scene.add(estateGhost.root);

@@ -1,3 +1,4 @@
+import {stairAt,followStair,footSurface} from './stair-motion.mjs?v=1';
 import {bedMotion} from './bed-motion.mjs';
 import {gaitAdvance} from './locomotion.mjs?v=3';
 import {createSharedAvatar} from './shared-avatar.mjs?v=12';
@@ -9,7 +10,7 @@ import {loadAvatarModel,instantiateAvatar,applyAvatarLook,disposeAvatar} from '.
 import {characterPath} from './character-path.mjs?v=7';
 import {safeActorPose} from './avatar-navigation.mjs?v=4';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {loadLocalMochi} from './local-vrm.mjs?v=51';
+import {loadLocalMochi} from './local-vrm.mjs?v=52';
 const originalDimensions={height:1.70,radius:.24};
 const seatedPoint=(spot,mochi)=>{const front=mochi?Math.min(.25,Math.max(0,(spot.depth??.5)*.31)):0;return {x:spot.x+Math.sin(spot.facing)*front,z:spot.z+Math.cos(spot.facing)*front}};
 export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,player=false,diagnosticMode='',textureBudget=false}={}){
@@ -120,16 +121,19 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
    if(t>=1){const target=afterExit;stopActivity(true);if(target)go(target.point,target.options)}
    return true;
   }
-  const stair=world.structureFloors?.(at.x,at.z)?.find(s=>s.mode==='stairs'&&Number.isFinite(s.visualFeet)&&Math.abs(s.feet-at.feet)<.02);
-  if(stair){stairBlend=true;visualY=stair.visualFeet;}else if(stairBlend&&Number.isFinite(visualY)&&Math.abs(at.feet-visualY)<.25){visualY+=(at.feet-visualY)*(1-Math.exp(-dt*18));if(Math.abs(at.feet-visualY)<.005){visualY=at.feet;stairBlend=false;}}else{visualY=at.feet;stairBlend=false;}
-  group.position.set(at.x,visualY,at.z);group.rotation.x=0;shadow.visible=true;shadow.position.y=.015+at.feet-visualY;
+  const stair=stairAt(world,at.x,at.z,at.feet);
+  const targetY=stair?.visualFeet??at.feet;
+  visualY=stair||stairBlend?followStair(visualY,targetY,dt):targetY;
+  stairBlend=!!stair||visualY!==targetY;
+  group.position.set(at.x,visualY,at.z);group.rotation.x=0;
+  shadow.visible=!stair;shadow.position.y=.015;
   const range=camera?camera.position.distanceTo(group.position):0;
   const projection=camera?group.position.clone().add(new T.Vector3(0,.5,0)).project(camera):null;
   group.visible=range<78&&(!projection||Math.abs(projection.x)<1.3&&Math.abs(projection.y)<1.4&&projection.z>-1&&projection.z<1);
   if(!group.visible&&!player&&!pairAction){animationDebt=0;animationDistance=0;clearProp();if(action?.phase==='active'){action.elapsed+=dt;if(action.elapsed>=action.duration)stopActivity(true)}return moving||before>0}
   animationDebt+=dt;animationDistance+=distance;const interactive=Boolean(moving||before||pairAction||gesture||forcePose||action?.phase==='active'&&action.elapsed<1.8);const animate=interactive&&(player||range<14||forcePose||pairAction)||(!economy&&(player||range<14))||animationDebt>=(range<14?.075:range<30?.12:.32);
 
-  if(animate&&local)local.tick(animationDebt,moving,animationDistance,{running:run,gaitPhase:player?0:.29,gaitStrideScale:player?1:1.035,walkGaze,activity:action?.phase==='active'?action.name:pairAction,gesture:gesture?.name,gaze,state:mental,ground:(x,z)=>walkingContact(world,x,z,at.feet,{height:.1,radius:.015})?.feet});
+  if(animate&&local)local.tick(animationDebt,moving,animationDistance,{running:run,gaitPhase:player?0:.29,gaitStrideScale:player?1:1.035,walkGaze,activity:action?.phase==='active'?action.name:pairAction,gesture:gesture?.name,gaze,state:mental,onStairs:!!stair,ground:(x,z)=>footSurface(world,x,z,at.feet,walkingContact(world,x,z,at.feet,{height:.1,radius:.015}),!!stair)});
   else if(animate&&!local){
    if(moving)phase+=gaitAdvance(animationDebt,animationDistance,clip?.duration??1.2,run);
   for(const {bone,rest,keys} of tracks){
@@ -166,7 +170,7 @@ export function createCharacter3D(scene,world,changed,{peerBlocked=()=>false,pla
   if(!gesture&&!pairAction&&moving&&weatherRain&&!world.structureFloors(at.x,at.z).length){if(animate)mountProp('撑伞',phase,1);return true}
   if(propName==='撑伞'&&!gesture)clearProp();
   if(gesture){gesture.elapsed+=dt;if(gesture.elapsed>=gesture.duration){gesture=null;clearProp()}else if(animate&&(!moving||gesture.name==='撑伞')){const w=ease(Math.min(gesture.elapsed/.25,(gesture.duration-gesture.elapsed)/.28));if(local){local.gesture(gesture.name,gesture.elapsed,w);mountProp(gesture.name,gesture.elapsed,w)}else activityArms(model,rig?.arms,gesture.name,gesture.elapsed);return true}}
-  return Boolean(before||moving||pairAction||Math.abs(turnError)>.02);
+  return Boolean(visualY!==targetY||before||moving||pairAction||Math.abs(turnError)>.02);
  }
  async function useLocal(file,position,{deferLook=false}={}){
   if(disposed)return null;

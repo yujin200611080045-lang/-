@@ -221,7 +221,9 @@ export async function loadLocalMochi(file,{diagnosticMode='',textureBudget=false
    if(current==='walk')oldClock+=dt;blend=Math.min(1,blend+dt/.25);
    const A=frames(current,oldClock),B=frames(target,clock),mix=ease(blend);
    for(const [name,bone] of bones)bone.quaternion.copy(rest.get(name)).multiply(delta(A,name,a).slerp(delta(B,name,b),mix));
-   hip.position.copy(hipRest).add(translation(A,old).lerp(translation(B,next),mix));
+   const offset=translation(A,old).lerp(translation(B,next),mix);
+   if(options.onStairs)offset.y*=.16;
+   hip.position.copy(hipRest).add(offset);
    if(running){motionRig.rotate('spine',.1,0,0);motionRig.rotate('leftUpperArm',-.12,0,0);motionRig.rotate('rightUpperArm',-.12,0,0)}
    gestureClock+=dt;
    const free=!moving&&!options.activity&&!options.gesture&&!options.poseLocked;

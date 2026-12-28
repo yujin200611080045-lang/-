@@ -234,12 +234,12 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  dressDoor({id:'tea:0',group:'tea',floor:0,style:'public',x1:court.bridge[0],x2:court.bridge[2],z1:court.tea[1],z2:court.tea[1],width:court.bridge[2]-court.bridge[0]});
  // Pavilion entrance is the same public glazed treatment, located on north face.
  // The open curved stair is a true set of wedge-shaped meshes.
- const st=court.stair,sv=[],si=[],segments=5;
+ const st=court.stair,sv=[],si=[],segments=3;
  for(let i=0;i<st.steps;i++){
   const top=stairPoint((i+1)/st.steps).y,base=top-.115;
   for(let j=0;j<segments;j++){
    const a=(i+j/segments)/st.steps,b=(i+(j+1)/segments)/st.steps;
-   const q=[stairPoint(a,st.inner),stairPoint(a,st.outer),stairPoint(b,st.outer),stairPoint(b,st.inner)];
+   const q=[stairPoint(a,st.inner+.056),stairPoint(a,st.outer-.056),stairPoint(b,st.outer-.056),stairPoint(b,st.inner+.056)];
    const n=sv.length/3;for(const yy of [base,top])for(const p of q)sv.push(p.x,yy,p.z);
    const faces=[[4,5,6],[4,6,7],[0,2,1],[0,3,2],[1,2,6],[1,6,5],[3,0,4],[3,4,7]];
    if(j===0)faces.push([0,1,5],[0,5,4]);if(j===segments-1)faces.push([2,3,7],[2,7,6]);
@@ -247,17 +247,55 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
   }
  }
  mesh('lower','wood',sv,si);
- // Two curved stringers and continuous handrails follow the stair path.
- function ribbon(radius,height,depth,mat){
-  const v=[],ix=[],n=72;
-  for(let i=0;i<=n;i++){const p=stairPoint(i/n,radius);v.push(p.x,p.y+height,p.z,p.x,p.y+height-depth,p.z);}
-  for(let i=0;i<n;i++){const a=i*2;ix.push(a,a+2,a+1,a+1,a+2,a+3);}
-  mesh('lower',mat,v,ix);
+ // A continuous white stringer, round walnut cap and bronze moon inserts.
+ // Sample the same helix as the treads, batching all pieces by finish.
+ const bands=new Map();
+ function batch(mat){
+  if(!bands.has(mat))bands.set(mat,{v:[],ix:[]});
+  return bands.get(mat);
  }
- for(const r of [st.inner+.02,st.outer-.02]){
-  ribbon(r,-.03,.24,'darkWood');ribbon(r,1.12,1.03,'glass');ribbon(r,1.15,.085,'darkWood');
-  for(let i=0;i<=12;i++){const p=stairPoint(i/12,r);box('lower','metal',p.x,p.y+.54,p.z,.045,1.08,.045);}
+ function sweep(mat,r,profile,n=32){
+  const {v,ix}=batch(mat),base=v.length/3,k=profile.length;
+  for(let i=0;i<=n;i++){
+   for(const [offset,dy] of profile){
+    const p=stairPoint(i/n,r+offset);v.push(p.x,p.y+dy,p.z);
+   }
+   if(i===n)continue;
+   for(let j=0;j<k;j++){
+    const a=base+i*k+j,b=base+i*k+(j+1)%k;
+    ix.push(a,b,a+k,b,b+k,a+k);
+   }
+  }
+  for(let j=1;j<k-1;j++){
+   const end=base+n*k;ix.push(base,base+j+1,base+j,end,end+j,end+j+1);
+  }
  }
+ const turn=(st.end-st.start)*Math.PI/180;
+ for(const r of [st.inner+.044,st.outer-.044]){
+  sweep('wall',r,[[-.043,-.21],[.043,-.21],[.043,.49],[-.043,.49]]);
+  sweep('darkWood',r,Array.from({length:8},(_,i)=>[.055*Math.cos(i*Math.PI/4),1.096+.048*Math.sin(i*Math.PI/4)]));
+  sweep('darkWood',r,[[-.05,.477],[.05,.477],[.05,.527],[-.05,.527]]);
+  const count=r<2?8:12;
+  for(let i=0;i<=count;i++){
+   const p=stairPoint(i/count,r);
+   box('lower','darkWood',p.x,p.y+.786,p.z,.036,.556,.036);
+   box('lower','deck',p.x,p.y+1.036,p.z,.056,.042,.056);
+   if(i===count)continue;
+   const {v,ix}=batch('bronze'),base=v.length/3;
+   const grade=(court.floorY[1]-court.floorY[0])/(turn*r),radius=.275/Math.hypot(1,grade);
+   for(let j=0;j<16;j++){
+    const angle=j*Math.PI/8;
+    for(const size of [radius-.021,radius]){
+     const dx=Math.cos(angle)*size,t=(i+.5)/count+dx/(r*turn);
+     const p=stairPoint(t,r);
+     v.push(p.x,p.y+.786+Math.sin(angle)*size-dx*grade,p.z);
+    }
+    const a=base+j*2,b=base+((j+1)%16)*2;ix.push(a,a+1,b,b,a+1,b+1);
+   }
+  }
+ }
+ mats.bronze=new THREE.MeshStandardMaterial({color:0xb58a55,metalness:.25,roughness:.46,side:THREE.DoubleSide});
+ for(const [mat,{v,ix}] of bands)mesh('lower',mat,v,ix);
  // Roof silhouette: dominant high central ridge, lower matching side roofs.
  // Central roof is vertically separated from the wing eaves; narrow
  // overlaps are weather laps, not colliding ridge volumes.

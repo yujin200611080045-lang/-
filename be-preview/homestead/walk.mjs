@@ -1,3 +1,4 @@
+import {stairAt,followStair} from './stair-motion.mjs?v=1';
 import {localPoint} from './island-orientation.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
 import {clamp,pond} from './terrain.mjs?v=6';
@@ -26,7 +27,7 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  const camera=new THREE.PerspectiveCamera(walkDefaults.fov,1,.12,154);
  const keys=new Set(),look=new THREE.Vector3(),lookPointers=new Map();
  let active=false,movePointer,axisX=0,axisY=0,dirty=true,third=false,actor=null,running=false,paceMode='walk',distance=3.4,arm=3.4,manualMoving=false;
- const target=new THREE.Vector3(),direction=new THREE.Vector3(),lifted=new THREE.Vector3();let boomCache=null;
+ const target=new THREE.Vector3(),direction=new THREE.Vector3(),lifted=new THREE.Vector3();let boomCache=null,stairLift=null;
  let x,y,z,feet,yaw=.12,pitch=-.065,mode='outside';
  let settings=readWalkSettings(initialSettings),requestedFov=settings.fov;
  let pendingX=0,pendingY=0;
@@ -60,12 +61,12 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  }
  const spawn=initialPosition();
  function reset(target=spawn){
-  boomCache=null;
+  boomCache=null;stairLift=null;
   ({x,z}=target);yaw=Number.isFinite(target.yaw)?target.yaw:.12;
   const land=world.terrain.sample(x,z).y;
   const contact=walkingContact(world,x,z,target.feet??land);
   feet=contact?.feet??land;mode=contact?.mode??'outside';
-  y=feet+settings.eyeHeight;
+  y=(contact?.visualFeet??feet)+settings.eyeHeight;
   pace=actorPace(settings.speed,mode,Boolean(actor?.snapshot().ready));gait=0;bob=0;
   pitch=third?.25:-.10;arm=distance;requestedFov=settings.fov;updateFov();
   stop();
@@ -129,9 +130,10 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
     if(right||forward||vx||vz)travelled+=advance(slice,right,forward);
    }
   }
-  const stair=world.structureFloors?.(x,z)?.find(s=>s.mode==='stairs'&&Number.isFinite(s.visualFeet)&&Math.abs(s.feet-feet)<.02);
+  const stair=stairAt(world,x,z,feet);
   const rise=(stair?.visualFeet??feet)+settings.eyeHeight-y;
-  y+=rise*(1-Math.exp(-dt*13));
+  if(stair)y=followStair(y,stair.visualFeet+settings.eyeHeight,dt);
+  else y+=rise*(1-Math.exp(-dt*13));
   gait+=travelled*9;
   const sway=settings.bob&&dt&&mode!=='stairs'?Math.sin(gait)*Math.min(.016,travelled/dt*.014):0;
   const nextBob=bob+(sway-bob)*(1-Math.exp(-dt*16));
@@ -142,16 +144,34 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
    target.set(x,y-settings.eyeHeight+Math.max(.55,height*.76),z);
    direction.set(-Math.sin(yaw)*c,Math.sin(pitch),Math.cos(yaw)*c).normalize();
    const preferred=mode==='outside'?distance:Math.min(distance,2.25);
-   const cacheKey=[x,feet,z,yaw,pitch,preferred,height];let safe;
+   const cacheKey=[x,target.y,z,yaw,pitch,preferred,height];let safe;
    if(boomCache&&cacheKey.every((v,i)=>Math.abs(v-boomCache.key[i])<.002)){safe=boomCache.safe;direction.copy(boomCache.direction)}
-   else{const probe=cameraProbe(world,target,preferred);safe=probe(direction,preferred);if(safe<Math.min(1.5,preferred*.58)){
+   else{const probe=cameraProbe(world,target,preferred);safe=probe(direction,preferred);if(!stair&&safe<Math.min(1.5,preferred*.58)){
     for(const [offset,a] of [[0,Math.max(pitch,.68)],[.35,pitch],[-.35,pitch],[.7,Math.max(pitch,.40)],[-.7,Math.max(pitch,.40)]]){
      lifted.set(-Math.sin(yaw+offset)*Math.cos(a),Math.sin(a),Math.cos(yaw+offset)*Math.cos(a));const candidate=probe(lifted,preferred);
      if(candidate>safe+.15){safe=candidate;direction.copy(lifted)}if(safe>Math.min(preferred-.1,2.6))break;
     }}boomCache={key:cacheKey,safe,direction:direction.clone()}}
 
    if(safe<arm)arm=safe;else arm+=Math.min(1,dt*9)*(safe-arm);
-   camera.position.copy(target).addScaledVector(direction,arm);camera.lookAt(target);
+   // Keep the user's azimuth on stairs. When a landing shortens the boom,
+   // ease its vertical offset independently and check the adjusted ray.
+   const lift=direction.y*arm;
+   if((stair||stairLift!==null)&&dt>0){
+    const from=stairLift??lift;
+    const next=lift+(from-lift)*Math.exp(-dt*10);
+    camera.position.copy(direction).multiplyScalar(arm);
+    if(Math.abs(next-lift)>.003){
+     camera.position.y=next;
+     const length=camera.position.length();
+     camera.position.normalize();
+     const clearance=cameraProbe(world,target,length+.20)(camera.position,length+.20);
+     camera.position.multiplyScalar(Math.min(length,clearance));
+     if(Math.abs(camera.position.y-from)>.0001)dirty=true;
+    }
+    stairLift=stair||Math.abs(next-lift)>.003?camera.position.y:null;
+    camera.position.add(target);
+   }else camera.position.copy(target).addScaledVector(direction,arm);
+   camera.lookAt(target);
   }else{
    camera.position.set(x,eye,z);
    look.set(x+Math.sin(yaw)*c,eye+Math.sin(pitch),z-Math.cos(yaw)*c);camera.lookAt(look);
@@ -244,4 +264,3 @@ export function createWalkingCamera(stage,world,signal,allowSingle,initialSettin
  reset();
  return {camera,resize,update,placement,reset,setActive,stop,revalidate,setSettings,setMode,bindActor,setRunning,arm:()=>third?arm:0};
 }
-
