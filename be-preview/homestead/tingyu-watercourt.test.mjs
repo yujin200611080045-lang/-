@@ -553,7 +553,7 @@ test('Moon tea service saves independently and reserves only the higher surface'
  assert.ok(quilt.children.length>=2);
 });
 
-test('pond galleries keep supports on the outer edges and a clear water view',()=>{
+test('pond galleries share four arches and keep the water side open',()=>{
  const model=createTingyu(),posts=[],matrix=new THREE.Matrix4(),scale=new THREE.Vector3();
  model.layers.garden.traverse(mesh=>{
   if(!mesh.isInstancedMesh||mesh.geometry.type!=='BoxGeometry')return;
@@ -563,7 +563,19 @@ test('pond galleries keep supports on the outer edges and a clear water view',()
    if(z>court.pool[1]&&z<court.pool[3]+1.8&&Math.abs(x)>=court.pool[2]&&scale.y>2&&scale.x<.3&&scale.z<.3)posts.push(x);
   }
  });
+ assert.equal(posts.length,0);
+ const walls=model.layers.garden.getObjectByName('pond-moon-walls');
+ assert.equal(walls.count,4);
+ const pose={id:'moon',architecture:estateType,revision:estateRevision,x:8,y:3,z:-2,angle:Math.PI/3};
+ const estate=createPlacedEstate(pose);
+ for(let i=0;i<walls.count;i++){
+  walls.getMatrixAt(i,matrix);
+  const x=matrix.elements[12],z=matrix.elements[14];
+  const blocked=(dx,dz,head=1.65)=>estate.collision(...worldPoint(pose,x+dx,z+dz),3.035,3+head);
+  for(const dx of [-.5,0,.5])assert.equal(blocked(dx,0),false);
+  for(const dz of [-2.6,2.6])assert.equal(blocked(0,dz),true);
+  assert.equal(blocked(0,1.55,2.7),true);
+  assert.equal(blocked(0,1.55),false);
+ }
  model.dispose();
- for(const side of [-1,1])assert.equal(posts.filter(x=>side*x>court.pool[2]+2).length,3);
- assert.equal(posts.length,6);
 });

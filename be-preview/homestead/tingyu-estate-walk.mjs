@@ -1,3 +1,4 @@
+import {galleryBlocks} from './tingyu-moon-gallery.mjs?v=1';
 import {moonSize} from './moon-style.mjs?v=2';
 // Bridge the independent estate to the same walkingContact / characterPath
 // contract used by the homestead. This is an isolated world, not a saved house.
@@ -59,7 +60,7 @@ export function createEstateWorld({items=[],opened=[]}={}){
  }
  function blocks(x,z,feet,head,options={}){
   const radius=options.radius??.18;
-  if(furniture(x,z,feet,head,radius))return true;
+  if(galleryBlocks(x,z,feet,head,radius)||furniture(x,z,feet,head,radius))return true;
   // Reject capsule overhang on water, voids and stair sides, while allowing normal tread transitions.
   if(options.requireSupport!==false)for(let k=0;k<8;k++){const a=k*Math.PI/4;if(!surface(x+radius*Math.cos(a),z+radius*Math.sin(a)).some(v=>v.feet>=feet-.246&&v.feet<=feet+.206))return true;}
   if(feet<y1-.22&&head>y1-.21&&has(slabs[1],x,z))return true;

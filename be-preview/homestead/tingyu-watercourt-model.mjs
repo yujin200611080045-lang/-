@@ -1,3 +1,4 @@
+import {gallery} from './tingyu-moon-gallery.mjs?v=1';
 import {villaDetail} from './villa-detail.mjs?v=1';
 import {contactMap,finishSurface,finishGlass,finishLeaves} from './villa-finish.mjs?v=3';
 import * as THREE from '../park-vendor/three.module.js';
@@ -75,7 +76,16 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
    }
   }
  }
+ // All roof surfaces share visibility and static transforms. Batch by finish.
+ const roofBatches=new Map();
  function mesh(layer,mat,vertices,indices){
+  if(layer!=='roof')return emitMesh(layer,mat,vertices,indices);
+  if(!roofBatches.has(mat))roofBatches.set(mat,{positions:[],faces:[]});
+  const {positions,faces}=roofBatches.get(mat),offset=positions.length/3;
+  positions.push(...vertices);
+  for(const i of indices)faces.push(i+offset);
+ }
+ function emitMesh(layer,mat,vertices,indices){
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();
   const m=new THREE.Mesh(g,mats[mat]);m.castShadow=mat!=='glass';m.receiveShadow=mat!=='glass';layers[layer].add(m);return m;
@@ -272,6 +282,45 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  }
  slab('ground','deck',court.porch,.32,.32);
 
+ // A single instanced profile includes both plaster and the dark inset reveal.
+ function moonWalls(){
+  const {x,start,span,floor,top,half,cy,rx,ry,rim}=gallery;
+  const a=Math.asin((floor-cy)/ry),outline=new THREE.Shape(),positions=[],shades=[];
+  const arc=Array.from({length:41},(_,i)=>{
+   const angle=a+(Math.PI-2*a)*i/40;
+   return [rx*Math.cos(angle),cy+ry*Math.sin(angle)];
+  });
+  outline.moveTo(-span/2,floor);outline.lineTo(-span/2,top);
+  outline.lineTo(span/2,top);outline.lineTo(span/2,floor);
+  for(const [u,v] of arc)outline.lineTo(u,v);
+  outline.closePath();
+  const plaster=new THREE.ExtrudeGeometry(outline,{depth:2*half,bevelEnabled:false});
+  plaster.rotateY(-Math.PI/2).translate(half,0,0);
+  const points=plaster.attributes.position,white=mats.wall.color.toArray(),ink=mats.roofEdge.color.toArray();
+  for(let i=0;i<points.count;i++){
+   positions.push(points.getX(i),points.getY(i),points.getZ(i));shades.push(...white);
+  }
+  plaster.dispose();
+  for(const side of [-1,1]){
+   const edge=arc.map(([u,v])=>[[side*(half+.002),v,u],[side*(half+.002),Math.max(floor,v+(v-cy)*rim/ry),u*(1+rim/rx)]]);
+   for(let i=1;i<edge.length;i++){
+    const [a,b]=edge[i-1],[c,d]=edge[i];
+    for(const p of [a,b,c,c,b,d]){positions.push(...p);shades.push(...ink)}
+   }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));g.computeVertexNormals();
+  const mat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide});
+  finishSurface(mat,'wall',finish,court.pool);
+  const walls=new THREE.InstancedMesh(g,mat,4);walls.name='pond-moon-walls';
+  let i=0;
+  for(const side of [-1,1])for(const offset of [.5,1.5]){
+   walls.setMatrixAt(i++,new THREE.Matrix4().makeTranslation(side*x,0,start+offset*span));
+  }
+  walls.castShadow=walls.receiveShadow=true;layers.garden.add(walls);
+ }
+ moonWalls();
  // Symmetric wider paths and two light roofed galleries along the pond.
  const pathOuter=mainHalf+2.55,pathEnd=p[3]+1.8,gateZ=s[3];
  floorUnion([...circulation.sidePaths,circulation.frontPath,circulation.entryPath],[],'ground',.035,.15,'deck');
@@ -284,11 +333,10 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  for(const sign of [-1,1]){
   const xa=sign<0?-pathOuter:p[2],xb=sign<0?p[0]:pathOuter;
   for(let i=0;i<2;i++)slab('ground','stone',[xa,p[1]+i*.45,xb,p[1]+.45+i*.45],.22-i*.1,.2);
-  // Three outer supports carry short cantilever beams. Keep the pond side open.
+  // Keep all support on the garden side.
   canopy(xa-.12,p[1]+.85,xb+.12,pathEnd,3.05);
-  const start=p[1]+1.05,end=pathEnd-.2;
+  const {start,end}=gallery;
   for(const z of [start,(start+end)/2,end]){
-   box('garden','darkWood',sign*(pathOuter-.12),1.415,z,.135,2.77,.135);
    bar('roof','darkWood',xa,z,xb,z,2.835,.12,.135);
   }
  }
@@ -332,6 +380,8 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  }
  // Fine warm-wood perimeter details on the platform; no permanent furniture.
  for(const [x1,z1,x2,z2] of [[a,b,a,d],[c,b,c,d],[a,d,c,d]])bar('garden','darkWood',x1,z1,x2,z2,.34,.07,.10);
+ for(const [mat,{positions,faces}] of roofBatches)emitMesh('roof',mat,positions,faces);
+ roofBatches.clear();
  const geometries={box:new THREE.BoxGeometry(1,1,1),sphere:new THREE.IcosahedronGeometry(.5,1),shrub:new THREE.IcosahedronGeometry(.5,0),cylinder:new THREE.CylinderGeometry(.5,.65,1,7)};
  // Use a shared instance allocation for static trim and moving door trim.
  // The moving matrices occupy a reserved tail; static geometry stays untouched.
