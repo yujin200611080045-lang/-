@@ -225,3 +225,5 @@
 #shell .beMemoryLeaders line{stroke:#95878e;stroke-opacity:.65;stroke-width:.8;vector-effect:non-scaling-stroke}
 #shell .roomStage[data-memory-room="餐厅"] .beMemoryHotspot{font-size:11px;letter-spacing:0;min-height:30px;padding:5px 9px;border-radius:12px;background:var(--room-bg,#fff);box-shadow:0 1px 4px #78687924;border:1px solid #b7a8b52a}
 #shell .roomStage[data-memory-room="餐厅"] .beMemoryHotspot[hidden]{display:none!important}
+#shell .roomStage[data-memory-room="客厅"] .beMemoryHotspot{padding:0 7px;min-height:42px;background:transparent!important;box-shadow:none}
+#shell .roomStage[data-memory-room="客厅"] .beMemoryHotspot::before{content:"";position:absolute;inset:10px 0;border-radius:12px;background:var(--room-surface);z-index:-1}

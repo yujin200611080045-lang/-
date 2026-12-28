@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions,diningAnchors,diningBounds} from './phone-couple-memory-models.mjs?v=10';
+import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions,diningAnchors,diningBounds} from './phone-couple-memory-models.mjs?v=11';
 import {createAlbumModel} from './phone-couple-album-model.mjs?v=3';
 import {roomThemes} from './phone-couple-room-state.mjs?v=7';
 const vertex='attribute vec3 memoryColor; attribute float memoryAlpha; varying vec3 vN,vC; varying float vA; void main(){vN=normal;vC=memoryColor;vA=memoryAlpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -8,7 +8,7 @@ const vec=a=>new T.Vector3(...a),clamp=T.MathUtils.clamp;
 const focal=7.8,tanHalf=2.42/focal;
 const overviewCenter=vec([-2,-.8,-2]);
 const roomCenter=i=>vec(memoryPositions[i]).add(new T.Vector3(0,.9,0));
-export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,preview=false,instantOverview=false,interactiveFurniture=false,onMode=()=>{},onNavigate=()=>{},onReturn=()=>{}}={}){
+export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,flowerCount=()=>0,preview=false,instantOverview=false,interactiveFurniture=false,onMode=()=>{},onNavigate=()=>{},onReturn=()=>{}}={}){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.28,200);
  let closed=false,mode=preview?'preview':'overview',selected=0,zoom=preview?.72:instantOverview?.39:.86,targetZoom=preview?.72:.39,yaw=Math.PI/4,pitch=.49,center=instantOverview&&!preview?overviewCenter.clone():roomCenter(0),targetCenter=preview?roomCenter(0):overviewCenter.clone(),last=0,returning=false,themeKey=palette,rooms=[],furniture=null,roomYaw=null,roomPitch=null,album=null,turning=null,folding=null,foldValue=0,albumView=null,albumEdges=[];
  const albumRotation=new T.Quaternion(),qX=new T.Quaternion(),qY=new T.Quaternion();
@@ -16,7 +16,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
  const layer=document.createElement('div');layer.className='beMemoryLabels';host.append(layer);
  const shadows=document.createElement('div');shadows.className='beMemoryShadows';host.prepend(shadows);
  const hotspotLayer=document.createElement('div');hotspotLayer.className='beMemoryHotspots';const leaders=document.createElementNS('http://www.w3.org/2000/svg','svg');leaders.setAttribute('class','beMemoryLeaders');leaders.setAttribute('aria-hidden','true');host.append(leaders,hotspotLayer);
- const anchors=[[[.32,.64,.32],[.83,1.54,-1.20],[-.79,.5,-.22],[.97,1.04,-1.03]],diningAnchors,[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
+ const anchors=[[[-.66,1.62,-1.30],[.24,.70,.51],[.20,1.20,-1.06],[1.32,1.03,.66]],diningAnchors,[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
  const right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3(),vertical=new T.Vector3(0,1,0);
  function basis(){forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));right.set(Math.cos(yaw),0,-Math.sin(yaw));up.crossVectors(forward,right).normalize()}
  function mesh(a,glass=false){
@@ -40,7 +40,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
    group.position.copy(vec(memoryPositions[i]));group.scale.setScalar(memorySizes[i]);scene.add(group);
    const label=document.createElement('button');label.className='beMemoryLabel';label.type='button';label.textContent=memoryNames[i];label.onclick=()=>focus(i);layer.append(label);
    const shadow=document.createElement('div');shadow.className='beMemoryShadow';shadows.append(shadow);
-   return {group,label,shadow,opaque,glass,feature,decor,count:(r.opaque.length+r.glass.length+r.feature.length+r.tableDecor.length)/30,hit:null};
+   return {livingCuts:r.livingCuts,group,label,shadow,opaque,glass,feature,decor,count:(r.opaque.length+r.glass.length+r.feature.length+r.tableDecor.length)/30,hit:null};
   });
  }
  function notify(){hotspotLayer.replaceChildren();leaders.replaceChildren();host.dataset.memoryRoom=memoryNames[selected];if(mode==='focus')memoryActions[selected].forEach(([label,route],i)=>{const b=document.createElement('button');b.type='button';b.className='beMemoryHotspot';b.textContent=label;b.disabled=!route;b.setAttribute('aria-label',label+(route?'':'，待开放'));b.onclick=()=>{if(route){if(route==='daily'&&interactiveFurniture)approach(route);else onNavigate(route)}};b.dataset.anchor=String(i);b.dataset.route=route||'';hotspotLayer.append(b);const line=document.createElementNS('http://www.w3.org/2000/svg','line');line.style.display='none';leaders.append(line)});onMode({mode,selected,name:memoryNames[selected],route:furniture?.route,actions:mode==='focus'?memoryActions[selected]:[]})}
@@ -81,6 +81,10 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
    const fog=p?1-(1-clamp((p[2]-11)*.010,0,.30))*reveal:0;
    r.group.visible=show;
    // Dining remains a complete original room. Only the sample food props are cleared for actual shares.
+   if(i===0&&show){
+    const n=flowerCount(),limit=n>=6?Infinity:r.livingCuts[n>=4?1:0];
+    if(r.opaque.geometry.drawRange.count!==limit)r.opaque.geometry.setDrawRange(0,limit);
+   }
    if(r.opaque)r.opaque.visible=true;if(r.glass)r.glass.visible=true;if(r.decor)r.decor.visible=true;if(r.feature)r.feature.visible=true;
    if(show){visible++;triangles+=r.count;for(const o of r.group.children)o.material.uniforms.memoryFog.value=fog}
    r.hit=show&&b&&p&&reveal>.45?{b,d:p[2]}:null;
@@ -108,7 +112,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
   const plane=host.querySelector('.beFurniturePlane');
   if(album){
    album.group.visible=furniture?.route==='daily';const progress=furniture?.ready?1:clamp((t-(furniture?.start??t))/630,0,1),q=progress*progress*(3-2*progress);
-   album.group.position.copy(vec(memoryPositions[0])).add(new T.Vector3(.98,1.65,-1.10).lerp(new T.Vector3(.30,1.12,.65),q));album.group.scale.setScalar(.12+.88*q);
+   album.group.position.copy(vec(memoryPositions[0])).add(new T.Vector3(.24,.70,.51).lerp(new T.Vector3(.30,1.12,.65),q));album.group.scale.setScalar(.12+.88*q);
    album.group.quaternion.slerp(albumRotation,reduced?1:1-Math.exp(-dt/42));album.group.updateMatrixWorld(true);
   }
   if(plane){

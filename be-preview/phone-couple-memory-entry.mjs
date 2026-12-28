@@ -1,9 +1,9 @@
 import * as T from './park-vendor/three.module.js';
-import {createMemoryWorld} from './phone-couple-memory-world.mjs?v=15';
+import {createMemoryWorld} from './phone-couple-memory-world.mjs?v=16';
 import {roomPaletteOptions,isDailyPalette} from './phone-couple-room-state.mjs?v=7';
 
 // Production memory entry: no legacy room scene, avatar meshes, or dashboard cards.
-export function mountMemoryEntry(root,{settingsHost,navigate,mountFurniture,initialRoute,initialRoom,onError=()=>{},initialPalette,appearance={},toneOf=()=>''}={}){
+export function mountMemoryEntry(root,{settingsHost,navigate,flowerCount,mountFurniture,initialRoute,initialRoom,onError=()=>{},initialPalette,appearance={},toneOf=()=>''}={}){
  if(!root.isConnected)return;
  const page=root.closest('.beCouplePage');
  root.dataset.roomEmbedded='true';root.dataset.memoryOpen='true';root.dataset.memoryDirect='true';
@@ -38,7 +38,7 @@ export function mountMemoryEntry(root,{settingsHost,navigate,mountFurniture,init
   renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));renderer.setClearColor(0,0);renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.domElement.setAttribute('aria-hidden','true');stage.prepend(renderer.domElement);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(Error('3D 渲染上下文已丢失'))});
-  world=createMemoryWorld(renderer,stage,{palette:theme,dark:isDark(),instantOverview:true,interactiveFurniture:true,onMode,onNavigate:navigate});
+  world=createMemoryWorld(renderer,stage,{flowerCount,palette:theme,dark:isDark(),instantOverview:true,interactiveFurniture:true,onMode,onNavigate:navigate});
   applyTone();
   root.__memoryBack=()=>world?.back()||false;root.__memoryOpen=route=>world?.approach(route);
   toggle.onclick=()=>{if(world?.mode==='overview')world.focus(0);else world?.back()};if(initialRoute==='daily')world.approach(initialRoute);else if(Number.isInteger(initialRoom))world.focus(initialRoom);
