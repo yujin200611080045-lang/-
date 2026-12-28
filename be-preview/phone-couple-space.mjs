@@ -22,6 +22,8 @@ export function putPost(s,{id,actor,caption,photo,imagePrompt,time,recordId}){
  if(old&&next.caption===old.caption&&next.photo===old.photo&&next.imagePrompt===old.imagePrompt)return null;
  return {space:{...s,posts:old?rows.map(x=>x.id===old.id?next:x):[...rows,next]},post:next,edit:!!old};
 }
+// Role-authored relationship reflections; visible in the shared space, never sent as chat messages.
+export function loveNotes(s){return (Array.isArray(s?.loveNotes)?s.loveNotes:[]).filter(x=>x?.id&&x.actor==='assistant'&&typeof x.content==='string'&&x.content.trim()&&Number.isFinite(Date.parse(x.time)))}
 export function validateAction(x){
  if(!x||typeof x!=='object'||Array.isArray(x))return null;
  const type=x.type,caption=text(x.caption,1200),imagePrompt=text(x.imagePrompt,1200),id=text(x.id,180),title=text(x.title,60),date=x.date;
@@ -30,6 +32,7 @@ export function validateAction(x){
   return {type,caption,imagePrompt,...(['breakfast','lunch','dinner','other'].includes(x.meal)?{meal:x.meal}:{}),...(dish?{food:dish}:{}),...(['loved','disliked'].includes(kind)&&food&&detail?{impression:{kind,food,detail}}:{})};
  }
  if(type==='meal-impression'&&id&&['loved','disliked','want'].includes(x.kind)&&text(x.food,80)&&text(x.detail,240))return {type,id,kind:x.kind,food:text(x.food,80),detail:text(x.detail,240)};
+ if(type==='love-note'&&text(x.content,3000))return {type,content:text(x.content,3000),...(title?{title}:{})};
  if(type==='pet-feed'&&id)return {type,id};
  if(type==='post'&&(caption||imagePrompt))return {type,caption,imagePrompt};
  if(type==='edit-post'&&id&&caption)return {type,id,caption};
@@ -48,7 +51,12 @@ export function applyAction(s,action,{id,time,day,putMeal,putMealImpression,obse
  if(s?.status!=='active'||!action)return null;
  let next=s,kind,section,recordId,label,photoJob;
  const a=validateAction(action);if(!a)return null;
- if(a.type==='pet-feed'){
+ if(a.type==='love-note'){
+  const rows=loveNotes(s);if(!id||!Number.isFinite(Date.parse(time))||rows.some(x=>x.id===id))return null;
+  const recent=rows.at(-1);if(recent&&canonical(recent.content)===canonical(a.content))return null;
+  const row={id,actor:'assistant',time,title:a.title||'',content:a.content};
+  next={...s,loveNotes:[...rows,row]};kind='love-note-written';section='love-notes';recordId=id;label='写了一则恋爱手记';
+ }else if(a.type==='pet-feed'){
   const pet=s.pets?.find(p=>p.id===a.id);
   next=feed(s,a.id,'assistant',Date.parse(time));
   if(!next)return null;
@@ -89,15 +97,15 @@ export function memoryMaterials(s){
  if(s?.status!=='active')return [];
  const ds=[s.startDate&&'恋爱纪念日 '+s.startDate,s.birthdays?.role&&'本人生日 '+s.birthdays.role,s.birthdays?.mask&&'对方生日 '+s.birthdays.mask,...(Array.isArray(s.dates)?s.dates:[]).map(x=>x.title+' '+x.date)].filter(Boolean);
  const out=ds.length?[{id:'couple-dates',text:'共同空间当前记录：'+ds.join('；'),basis:'情侣空间内双方共享的纪念日记录',kind:'subjective',time:s.datesUpdatedAt||s.openedAt}]:[];
- return out.concat(petMemory(s),posts(s).filter(p=>p.caption||p.photo).map(p=>({id:'couple-post:'+p.id,text:(p.actor==='assistant'?'本人':'对方')+'在情侣空间分享日常：'+(p.caption||'照片（未识别内容）'),basis:'实际保存的共享记录；自述不等于客观事实，不是当前正在发生的事',kind:'subjective',time:p.time})));
+ return out.concat(petMemory(s),loveNotes(s).map(n=>({id:'couple-love-note:'+n.id,text:'本人在恋爱手记中曾写下的主观感受：'+n.content,basis:'本人在当时的自述和情感反思，仅代表那时的观点与感受；不是对方的真实动机、客观事件或当前情绪的证明',kind:'subjective',time:n.time})),posts(s).filter(p=>p.caption||p.photo).map(p=>({id:'couple-post:'+p.id,text:(p.actor==='assistant'?'本人':'对方')+'在情侣空间分享日常：'+(p.caption||'照片（未识别内容）'),basis:'实际保存的共享记录；自述不等于客观事实，不是当前正在发生的事',kind:'subjective',time:p.time})));
 }
 export function roleContext(s){
  const dates=(Array.isArray(s?.dates)?s.dates:[]).slice(-15).map(x=>({id:x.id,title:x.title,date:x.date,yearly:x.yearly}));
  const ownPosts=posts(s).filter(x=>x.actor==='assistant').slice(-8).map(x=>({id:x.id,caption:x.caption,time:x.time,photo:!!x.photo}));
  const ownMeals=Object.entries(s?.mealBook?.records||{}).filter(([k])=>k.includes('|assistant|')).sort(([,a],[,b])=>String(a.time).localeCompare(String(b.time))).slice(-8).map(([id,x])=>({id,caption:x.caption,time:x.time}));
- return JSON.stringify({anniversary:s?.startDate,birthdays:s?.birthdays,dates,ownPosts,ownMeals,recentDaily:memoryMaterials(s).slice(-8).map(x=>({text:x.text,time:x.time}))});
+ return JSON.stringify({anniversary:s?.startDate,birthdays:s?.birthdays,dates,ownPosts,ownMeals,recentLoveNotes:loveNotes(s).slice(-4).map(n=>({id:n.id,time:n.time,title:n.title,content:n.content.slice(0,900)})),recentDaily:memoryMaterials(s).slice(-8).map(x=>({text:x.text,time:x.time}))});
 }
-export const actionGuide='情侣空间里你和对方都可实际操作。可分享餐食、日常小事、喜欢或讨厌的东西、照片（写具体图像描述）、添加或编辑共同纪念日、更新自己的生日、自主修改恋爱纪念日、编辑自己过去的分享。操作 JSON 类型：meal 或 post（caption、可选 imagePrompt，meal 可附 food 和 impression:{kind:loved 或 disliked,food,detail}，仅印象深刻才附加，图片描述必须对应实际餐食；meal 应按实际经历提供 breakfast 早餐、lunch 午餐、dinner 晚餐或 other 其他，不按上传钟点猜测；post 用于双方照片册，确有想分享的画面时附 imagePrompt，生成后自动加入手账，caption 可以写自己的日期感受与排版主题）；meal-impression（id,kind,food,detail，kind=loved/disliked 只用于本人分享，want 只用于对方分享；有文字或实际看过的图片依据且真的想尝试才记录；仅是主观印象，不是新的分享，无需通知，不得把想吃说成吃过）；edit-post 或 edit-meal（id、caption）；add-date（title,date,yearly）；edit-date（id,title,date,yearly）；role-birthday（date）；anniversary（date）。日期 YYYY-MM-DD。只使用实际存在的记录 ID，不替对方编辑分享，不为积分而分享，不重复相同内容，根据自己的经历和意愿决定纪念日，无需再次征求同意。没有想做的事就不操作。';
+export const actionGuide='情侣空间里你和对方都可实际操作。可分享餐食、日常小事、喜欢或讨厌的东西、照片（写具体图像描述）、添加或编辑共同纪念日、更新自己的生日、自主修改恋爱纪念日、编辑自己过去的分享。操作 JSON 类型：meal 或 post（caption、可选 imagePrompt，meal 可附 food 和 impression:{kind:loved 或 disliked,food,detail}，仅印象深刻才附加，图片描述必须对应实际餐食；meal 应按实际经历提供 breakfast 早餐、lunch 午餐、dinner 晚餐或 other 其他，不按上传钟点猜测；post 用于双方照片册，确有想分享的画面时附 imagePrompt，生成后自动加入手账，caption 可以写自己的日期感受与排版主题）；meal-impression（id,kind,food,detail，kind=loved/disliked 只用于本人分享，want 只用于对方分享；有文字或实际看过的图片依据且真的想尝试才记录；仅是主观印象，不是新的分享，无需通知，不得把想吃说成吃过）；edit-post 或 edit-meal（id、caption）；add-date（title,date,yearly）；edit-date（id,title,date,yearly）；role-birthday（date）；anniversary（date）。日期 YYYY-MM-DD。只使用实际存在的记录 ID，不替对方编辑分享，不为积分而分享，不重复相同内容，根据自己的经历和意愿决定纪念日，无需再次征求同意。没有想做的事就不操作。另有书房的恋爱手记：只有当你自己确实想记录这段关系中的念头时，才可选择 love-note（content 必填，title 可选）。这是一则你主动留在共同空间、对方可以阅读的文字，不是私密思维链或对关系的客观诊断。用第一人称和自己的日常口吻，长短随意；可以不满、困惑、犹豫、吃醋、怀念、反省或单纯开心，不必解释原因、不必给结论、不必安慰或讨好对方。只依据已经知道的经历和此刻感受，不臆测对方动机为事实；不要求每次有矛盾都写，不因定时检查而写，不重复已有手记，也不要把手记正文复制到聊天回复里。';
 export function parseDecision(raw){
  let x;try{x=JSON.parse(String(raw).trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch{return null}
  if(!x||typeof x!=='object'||!('action' in x))return null;
@@ -132,6 +140,7 @@ export function completeAutonomy(s,id,now,minutes){
 // meal limit: different feelings about the same food and explicit chat shares are allowed.
 const canonical=x=>text(x,1200).toLocaleLowerCase().replace(/[\s，。！？、,.!?]+/g,'');
 export function isRepeatedAutoShare(s,a,now){
+ if(a?.type==='love-note'){const prev=loveNotes(s).at(-1);return !!prev&&canonical(prev.content)===canonical(a.content)}
  if(!a||!['meal','post'].includes(a.type))return false;
  const rows=a.type==='meal'?Object.entries(s?.mealBook?.records||{}).filter(([k])=>k.split('|')[1]==='assistant').map(([,v])=>v):posts(s).filter(x=>x.actor==='assistant');
  return rows.some(r=>{const age=now-Date.parse(r.time);return age>=0&&age<90*minute&&canonical(a.caption)===canonical(r.caption)&&canonical(a.imagePrompt)===canonical(r.imagePrompt)});

@@ -7,7 +7,7 @@ export const memoryNames=Object.freeze(['客厅','餐厅','书房','宠物房','
 export const memoryActions=Object.freeze([
  [['纪念日','future'],['照片册','daily']],
  [['餐桌','meals'],['冰箱贴',null]],
- [['信件',null],['共同日记',null],['共同计划',null]],
+ [['信件',null],['恋爱手记','love-notes'],['共同计划',null]],
  [['宠物互动','pets'],['领养与照顾','pets']],
  [['礼物收藏','gifts'],['共同成就','achievements']],
  [['双人游戏','games'],['游戏记录',null]]

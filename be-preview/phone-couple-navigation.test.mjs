@@ -42,7 +42,7 @@ test('each active feature is owned by exactly one category; no redundant chat sh
  // Scope ownership to page content, not the global management drawer.
  const markup=categories.map(k=>f.open(k).split('<div class="beCoupleDrawerShade"')[0]);
  const featureRoutes=markup.flatMap(m=>[...m.matchAll(/class="beCoupleFeature" data-couple-link="([^"]+)"/g)].map(x=>x[1]));
- assert.deepEqual(featureRoutes.sort(),['daily','gifts','meals','pets','rewards','settings-linked']);
+ assert.deepEqual(featureRoutes.sort(),['daily','gifts','love-notes','meals','pets','rewards','settings-linked']);
  assert.equal(new Set(featureRoutes).size,featureRoutes.length);
  assert.doesNotMatch(markup.join(''),/coupleGoChat\(\)|两个人的聊天|去找对方说说话|餐食照片墙|心事角落|关系修复|恋爱档案|专属纪念物<\/strong>|积分兑换<\/strong>/);
  assert.match(f.open('life'),/饭菜分享 · 餐食手账/);
@@ -136,4 +136,10 @@ test('all dates remain available in their own route without old dashboard markup
 test('memory navigation preserves living photo and date routes and separates achieved medals from wallet',()=>{
  const f=fixture(),home=f.open('home');assert.doesNotMatch(home,/beCoupleLivingLinks|data-memory-showcase/);assert.match(home,/data-memory-direct/);
  const achievements=f.open('achievements');assert.match(achievements,/共同成就/);assert.match(achievements,/初次同桌/);assert.doesNotMatch(achievements,/实际成就/);
+});
+
+test('love notes have a distinct readable page and a return to study',()=>{
+ const f=fixture();assert.match(f.open('intimacy'),/恋爱手记/);
+ assert.match(f.open('love-notes'),/id="coupleExtra"/);assert.match(f.shell.innerHTML,/返回书房/);assert.equal(f.rendered(),'love-notes');
+ assert.doesNotMatch(fixture(false).open('love-notes'),/id="coupleExtra"/);
 });

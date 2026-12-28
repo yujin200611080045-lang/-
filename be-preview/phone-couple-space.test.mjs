@@ -173,3 +173,21 @@ test('private meal impression is role-authored and creates no share, notice or p
  assert.match(meal.mealImpressionContext(result.space.mealBook),/烤饼/);
  assert.equal(apply(state,{type:'meal-impression',id:shared.recordKey,kind:'disliked',food:'烤饼',detail:'难吃'}),null);
 });
+
+test('role love notes are scoped, optional, durable and subjective without a photo job',()=>{
+ const a={type:'love-note',title:'一点烦恼',content:'我还是不太知道怎么开口。\n今天想先自己待一会。'};
+ assert.equal(space.validateAction({type:'love-note',content:'  '}),null);
+ assert.equal(apply({...base,status:'pending'},a),null);
+ const first=apply(base,a,'love-1');assert.equal(first.photoJob,undefined);assert.equal(base.loveNotes,undefined);
+ assert.deepEqual(space.loveNotes(first.space),[{id:'love-1',actor:'assistant',time,title:a.title,content:a.content}]);
+ assert.equal(space.activities(first.space)[0].section,'love-notes');assert.equal(space.activities(first.space)[0].label,'写了一则恋爱手记');
+ assert.ok(!JSON.stringify(space.activities(first.space)).includes(a.content));
+ assert.equal(apply(first.space,a,'love-2'),null);assert.equal(space.isRepeatedAutoShare(first.space,a,Date.parse(time)+1000),true);
+ const later=apply(first.space,{type:'love-note',content:'现在我想主动和他谈谈。'},'love-2');
+ assert.equal(space.loveNotes(later.space).length,2);assert.equal(space.loveNotes(base).length,0);
+ const materials=space.memoryMaterials(later.space).filter(n=>n.id.startsWith('couple-love-note:'));assert.equal(materials.length,2);assert.ok(materials.every(n=>n.kind==='subjective'&&n.basis.includes('不是对方的真实动机')));
+ assert.match(space.roleContext(later.space),/一点烦恼/);assert.doesNotMatch(space.roleContext(base),/一点烦恼/);
+ const tag='[[COUPLE_ACTION:'+JSON.stringify(a)+']]';const parsed=space.parseSpaceAction('我在呢 '+tag);assert.equal(parsed.content,'我在呢');assert.equal(parsed.action.content,a.content);
+ assert.equal(space.parseDecision(JSON.stringify({action:a,nextCheckMinutes:120})).action.type,'love-note');
+ assert.equal(space.parseDecision('{"action":null,"nextCheckMinutes":120}').action,null);
+});

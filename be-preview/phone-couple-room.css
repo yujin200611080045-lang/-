@@ -169,3 +169,24 @@
 /* Dining controls have their own clear header; the original room stays intact. */
 #shell .beCoupleRoomEntry[data-memory-open][data-furniture-route="meals"] .roomStage{inset:160px 0 90px;width:100%;height:auto}
 #shell .beCoupleRoomEntry[data-furniture-route="meals"] .beFurnitureTools{top:calc(max(44px,var(--be-safe-top,0px)) + 48px);left:24px;right:24px}
+
+/* Love notes: quiet role-authored entries, no analytics or composer. */
+#shell .beCouplePage[data-couple-section="love-notes"]{background:#fff!important;color:#282828!important;color-scheme:light}
+#shell .beCouplePage[data-couple-section="love-notes"]>.beCoupleBackdrop{display:none!important}
+#shell .beCouplePage[data-couple-section="love-notes"] .beCoupleDashboardHeader{background:#fff;color:#282828!important}
+#shell .beCouplePage[data-couple-section="love-notes"] .beCoupleScroll{background:#fff;padding-inline:25px}
+#shell .beLoveNotes{max-width:580px;margin:0 auto;padding:25px 0 65px;color:#292929}
+#shell .beLoveNotes>header{padding:20px 0 30px}
+#shell .beLoveNotes>header small{font-size:10px;letter-spacing:.22em;color:#888}
+#shell .beLoveNotes h1{font-size:27px;font-weight:400;margin:9px 0 8px}
+#shell .beLoveNotes>header p{font-size:12px;color:#777;margin:0}
+#shell .beLoveNote{border:0;border-top:1px solid #e8e8e8;border-radius:0;background:none;box-shadow:none;padding:18px 0;margin:0}
+#shell .beLoveNote summary{list-style:none;display:grid;gap:10px;cursor:pointer;padding-right:22px;position:relative}
+#shell .beLoveNote summary::-webkit-details-marker{display:none}
+#shell .beLoveNote summary::after{content:'+';position:absolute;right:3px;top:0;font-size:17px;color:#888}
+#shell .beLoveNote[open] summary::after{content:'−'}
+#shell .beLoveNote summary time{font-size:11px;color:#888;letter-spacing:.03em}
+#shell .beLoveNote summary span{font-size:15px;font-weight:400;line-height:1.6;overflow-wrap:anywhere}
+#shell .beLoveNoteContent{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.95;padding:18px 0 8px;color:#333}
+#shell .beLoveNotesEmpty{text-align:center;padding:70px 0;color:#999;font-size:13px}
+#shell .beLoveNotesEmpty small{font-size:11px}

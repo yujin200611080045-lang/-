@@ -64,7 +64,7 @@ test('dining preserves fixed left and right seats including empty plates and mul
 
 test('meal scrapbook uses the standalone page and offers original photos',()=>{
  const core=read('./phone-core-legacy.js'),world=read('./phone-couple-memory-world.mjs'),css=read('./phone-couple-meals.css'),meals=read('./phone-couple-meals.mjs');
- assert.match(core,/beCouplePage\(\{initialRoom:1\}\)/);assert.match(core,/tableMode:coupleSection==='meals'/);
+ assert.match(core,/initialRoom=coupleSection==='meals'\?1:2/);assert.match(core,/beCouplePage\(\{initialRoom\}\)/);assert.match(core,/tableMode:coupleSection==='meals'/);
  assert.doesNotMatch(world,/import \{createDiningSettings\}/);
  assert.match(css,/data-couple-section="meals"\]\{background:#fff!important/);
  assert.match(meals,/data-original-meal/);assert.match(meals,/name="cutout"/);
