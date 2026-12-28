@@ -7,10 +7,10 @@ export const memoryNames=Object.freeze(['客厅','餐厅','书房','宠物房','
 export const memoryActions=Object.freeze([
  [['纪念日','future'],['照片册','daily'],['共同片单','films'],['一起养花','plant'],['语音留言','voicemail'],['听音乐','music']],
  [['餐桌','meals'],['冰箱留言','fridge'],['食谱','recipes'],['口味备忘录','tastes'],['美食收藏','food-favorites'],['共同厨房','kitchen']],
- [['信件',null],['恋爱手记','love-notes'],['共同计划',null]],
- [['宠物互动','pets'],['领养与照顾','pets']],
- [['礼物收藏','gifts'],['共同成就','achievements']],
- [['双人游戏','games'],['游戏记录',null]]
+ [['信箱','letters'],['恋爱手记','love-notes'],['共同计划','plans'],['共同书架','books'],['专属创作','works']],
+ [['宠物','pets'],['成长记录','growth'],['外出探索','explore'],['用品商店','shop']],
+ [['收藏柜','gifts'],['成就柜','achievements'],['旅行墙','travel'],['纪念册','album']],
+ [['游戏机','games'],['惊喜扭蛋','capsules']]
 ]);
 // Local attachment points are shared by the model layout and projected buttons.
 export const diningAnchors=Object.freeze([[-.27,.87,.72],[-1.63,.94,-.63],[-.78,1.12,-1.34],[.17,1.70,-1.63],[1.68,.78,.22],[1.30,.83,-1.12]].map(Object.freeze));

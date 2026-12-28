@@ -18,7 +18,7 @@ import {createVideoService,downloadPetVideoInApp} from './phone-video-api.mjs?v=
 import * as coupleMeals from './phone-couple-meals.mjs?v=24';
 import * as couplePets from './phone-couple-pets.mjs?v=7';
 import * as petFrameFit from './phone-pet-frame-fit.mjs?v=1';
-import * as coupleSpace from './phone-couple-space.mjs?v=15';
+import * as coupleSpace from './phone-couple-space.mjs?v=16';
 import * as peaceApple from './phone-peace-apple.mjs?v=2';
 import * as floatingProfile from './phone-floating-profile.mjs?v=2';
 import * as terrarium from './phone-terrarium.mjs?v=1';
@@ -489,7 +489,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=821',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=822',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
