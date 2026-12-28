@@ -1,9 +1,11 @@
+import {createRefinedMoon} from './moon-refined.mjs?v=1';
 import * as T from '../park-vendor/three.module.js';
-import {palette,moonTops,moonSize} from './moon-style.mjs?v=3';
+import {palette,moonSize} from './moon-style.mjs?v=4';
 
 // Dimensions are in metres. Merge static parts by finish and moving parent.
 // The view shares the immutable template; each item owns its own materials.
-export function createMoon(spec){
+export function createMoon(spec,tea=true){
+ if(['sofa','armchair','double-bed','coffee-table'].includes(spec.id))return createRefinedMoon(spec,tea);
  spec=moonSize(spec);
  const {id,width:w,height:h,depth:d}=spec,root=new T.Group(),groups=new Map();
  const pi=Math.PI;
@@ -36,18 +38,7 @@ export function createMoon(spec){
    block('wood',side*r*f,base+b/2,z,.014,b,.016);
   }
  }
- if(id==='sofa'){
-  const seat=h*.46;
-  block('wood',0,.068,0,w*.87,.136,d*.79,.025);
-  block('wood',0,.163,0,w,.076,d,.025);
-  block('fabric',0,(seat+.2)/2,.014,w*.99,seat-.2,d-.04,.054);
-  arch(.193,h,-d/2+.04);
-  for(const side of [-1,1]){
-   add('fabric',new T.CylinderGeometry(.105,.105,d-.12,24).rotateX(pi/2),side*(w/2-.13),seat+.095,.025);
-   const p=moving('pillow',side*w*.152,seat+.157,-d*.245);
-   block('accent',0,0,0,w*.28,.335,.15,.065,p);p.rotation.x=-.16;p.rotation.z=side*.05;
-  }
- }else if(['armchair','desk-chair','dining-chair'].includes(id)){
+ if(['desk-chair','dining-chair'].includes(id)){
   const r=w*.5,t=Math.min(.046,w*.078),seat=spec.profile.spots[0][1]*h;
   const s=new T.Shape();
   s.moveTo(-r,d*.34);s.lineTo(-r,0);s.absellipse(0,0,r,d*.5,pi,2*pi,false,0);
@@ -60,12 +51,6 @@ export function createMoon(spec){
   disk('wood',0,seat*.35,.02,w*.36,seat*.7);
   add('fabric',new T.CylinderGeometry(1,1,seat*.32,28).scale(r-t-.006,1,d*.39),0,seat*.84,d*.102);
   block('accent',0,seat+(h-seat)*.42,-d*.278,w*.62,(h-seat)*.83,d*.17,.05);
- }else if(id==='coffee-table'){
-  for(const [x,z,r,delta] of moonTops){
-   const top=h+delta;
-   disk('wood',x,(top-.068)/2,z,r*.76,top-.068);
-   disk('stone',x,top-.034,z,r,.068);
-  }
  }else if(['wardrobe','nightstand','kitchen-cabinet'].includes(id)){
   const foot=h*.1,body=h-foot;
   block('wood',0,foot/2,0,w*.83,foot,d*.81,.012);
@@ -80,13 +65,13 @@ export function createMoon(spec){
    add('moon',disc,-side*a,0,.0225,p);
   }
   block('wood',0,foot+body*.5,-.02,w-.08,.025,d-.08);
- }else if(id==='single-bed'||id==='double-bed'){
+ }else if(id==='single-bed'){
   const top=h*.64;
   block('wood',0,.105,0,w*.85,.21,d*.87,.04);
   block('wood',0,.229,0,w,.072,d,.027);
   block('fabric',0,(top+.265)/2,.045,w*.974,top-.265,d-.096,.05);
   arch(.23,h,-d/2+.035);
-  const count=id==='double-bed'?2:1;
+  const count=1;
   for(let i=0;i<count;i++)block('accent',w*((i+.5)/count-.5),top+.062,-d*.327,w/count*.77,.135,.42,.061);
   const p=moving('moonQuilt',0,top,d/2-.035);
   block('fabric',0,.034,-d*.344,w*.99,.076,d*.688,.032,p);

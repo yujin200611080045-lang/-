@@ -41,7 +41,7 @@ import {createAmbience} from './ambience.mjs?v=3';
 import {createWater} from './water.mjs?v=13';
 import {createWaterside} from './waterside.mjs?v=2';
 import {createWorld} from './world.mjs?v=17';
-import {qualityProfiles} from './state.mjs?v=41';
+import {qualityProfiles} from './state.mjs?v=42';
 import {createWalkingCamera} from './walk.mjs?v=104';
 import {createHarvestEffects} from './harvest-fx.mjs?v=7';
 import {createSiteBuildings} from './build-geometry.mjs?v=73';
@@ -50,8 +50,8 @@ import {blocksDoor,doorOpenAngle,doorTarget,houseBounds,siteVolumes,localVolumes
 import {cellKey,cellPoint,cellSize,describePlan} from './build-plan.mjs?v=21';
 import {localPoint,rotateXZ,poseAngle,worldPoint} from './build-transform.mjs?v=1';
 
-import {createFurnitureView} from './furniture-view.mjs?v=25';
-import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=37';
+import {createFurnitureView} from './furniture-view.mjs?v=26';
+import {furnitureCollider,furnitureLayout,furnitureOf,furnitureSpots} from './furniture-state.mjs?v=38';
 import {createAnimals} from './animals-view.mjs?v=7';
 import {createOutdoorView} from './outdoor-view.mjs?v=11';
 import {outdoorBoxes,outdoorCollision,outdoorContact,outdoorOf} from './outdoor-site.mjs?v=11';

@@ -1,16 +1,16 @@
-import {moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=3';
+import {moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=4';
 import {furnitureLinks} from '../phone-shared-furniture.mjs?v=1';
 import {furnishingTarget} from './estate-furniture.mjs?v=1';
-import {villaRooms,roomBill,arrangeVillaRoom} from './villa-rooms.mjs?v=4';
+import {villaRooms,roomBill,arrangeVillaRoom} from './villa-rooms.mjs?v=5';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {lampSettings} from './light-budget.mjs?v=1';
 import {cellPoint,cellSize} from './build-plan.mjs?v=8';
 import {localPoint} from './build-transform.mjs?v=1';
 import {items as resourceItems} from './harvest.mjs?v=12';
 import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=8';
-import {canUseFurniture} from './furniture-view.mjs?v=25';
+import {canUseFurniture} from './furniture-view.mjs?v=26';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
- itemSpec,resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=37';
+ itemSpec,resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=38';
 
 const rad=Math.PI/180;
 const round=value=>Math.round(value*10000)/10000;
@@ -243,9 +243,11 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const parts=moonParts[spec.id];
   if(parts)tools.append(select('家具款式',[['base','原款'],['moon','月白']],draft.moon?.enabled?'moon':'base'));
   if(parts&&draft.moon?.enabled){
+   if(spec.id==='coffee-table')tools.append(checkbox('摆放茶具',!!draft.moon.tea));
    const group=make('details',null,{class:'beFurnishMaterials'});group.open=true;
    group.append(make('summary','月白配色'));
    for(const key of parts){
+    if(key==='china'&&spec.id==='coffee-table'&&!draft.moon.tea)continue;
     const [label,color]=palette[key],name=make('label',label);
     const input=make('input',null,{type:'color','data-moon-color':key,'aria-label':label+'颜色'});
     input.value=draft.moon[key]??color;name.append(input);group.append(name);
@@ -268,7 +270,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const tabs=make('div',null,{class:'beFurnishRow beFurnishTabs'});
   const views=mode==='decorate'?[['warehouse','家具仓库'],['craft','制作'],['placed','已摆放'],['presets','预设布置']]:[['craft','制作'],['warehouse','家具仓库']];
   for(const [id,label] of views)tabs.append(button(label,'tab:'+id,{'aria-pressed':String(tab===id)}));
-  const gallery=make('a','月白展厅',{href:new URL('./moon.html',import.meta.url).href,target:'_blank',rel:'noopener'});
+  const gallery=make('a','月白展厅',{href:new URL('./moon.html?v=2',import.meta.url).href,target:'_blank',rel:'noopener'});
   gallery.style.cssText='color:inherit;white-space:nowrap;padding:8px';tabs.append(gallery);
   const controls=make('div',null,{class:'beFurnishRow beFurnishFilter'});
   if(tab!=='presets'){
@@ -407,8 +409,12 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   if(field==='连续摆放同款'){repeatPlacement=element.checked;return}
   if(field==='移动步长'){positionStep=Number(element.value);return}
   if(field==='角度步长'){angleStep=Number(element.value);return}
+  if(field==='摆放茶具'&&draft){
+   draft={...draft,moon:{...draft.moon,tea:element.checked}};
+   renderControls();if(draft.placement)draftCandidate(draft.placement);return;
+  }
   if(field==='家具款式'&&draft){
-   draft={...draft,moon:{...draft.moon,enabled:element.value==='moon'}};
+   draft={...draft,moon:{...(draft.modelId==='coffee-table'&&!draft.moon?{tea:true}:{}),...draft.moon,enabled:element.value==='moon'}};
    renderControls();if(draft.placement)draftCandidate(draft.placement);return;
   }
   if(field==='分类'){category=element.value;renderCards();return}
@@ -458,7 +464,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    lastScreen=null;draftCandidate(next);renderControls();return;
   }
   if(action==='reset-moon'&&draft){
-   draft={...draft,moon:{enabled:true}};renderControls();if(draft.placement)draftCandidate(draft.placement);return;
+   draft={...draft,moon:{enabled:true,...(draft.modelId==='coffee-table'?{tea:!!draft.moon.tea}:{})}};renderControls();if(draft.placement)draftCandidate(draft.placement);return;
   }
   if(action==='reset-materials'&&draft){
    draft={...draft,materials:{}};renderControls();if(draft.placement)draftCandidate(draft.placement);return;

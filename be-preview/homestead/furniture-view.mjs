@@ -1,5 +1,5 @@
-import {moonParts} from './moon-style.mjs?v=3';
-import {createMoon} from './moon-model.mjs?v=3';
+import {moonParts} from './moon-style.mjs?v=4';
+import {createMoon} from './moon-model.mjs?v=4';
 const isMoon=row=>!!(row.moon?.enabled&&moonParts[row.modelId]);
 const cacheKey=row=>isMoon(row)?'moon/'+row.modelId:row.modelId;
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
@@ -10,7 +10,7 @@ import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {furnitureCatalog,materialChannel,modelUrl} from './furniture-catalog.mjs?v=8';
 import {localPoint,poseAngle,rotateXZ,worldPoint} from './build-transform.mjs?v=1';
-import {itemSpec,resolvedPlacement} from './furniture-state.mjs?v=37';
+import {itemSpec,resolvedPlacement} from './furniture-state.mjs?v=38';
 
 const loader=new GLTFLoader(),now=()=>performance.now();
 function pattern(kind){
@@ -106,7 +106,9 @@ export function createFurnitureView(scene,changed){
   void source.promise.then(template=>{
    if(model.destroyed||!anchor.parent||disposed)return;
    if(!template){model.failed=true;changed();return}
-   const shape=template.clone(true);const asset=furnitureCatalog[row.modelId].asset;
+   const shape=template.clone(true);
+   if(moon&&spec.id==='coffee-table'&&!row.moon.tea)shape.getObjectByName('tea')?.removeFromParent();
+   const asset=furnitureCatalog[row.modelId].asset;
    const [x,y,z,X,,Z]=asset.bounds;
    const normalized=new THREE.Group();
    normalized.scale.setScalar(moon?1:spec.scale);

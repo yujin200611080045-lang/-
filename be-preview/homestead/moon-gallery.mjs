@@ -1,6 +1,6 @@
 import * as T from '../park-vendor/three.module.js';
-import {createMoon} from './moon-model.mjs?v=3';
-import {moonParts,moonSize,palette} from './moon-style.mjs?v=3';
+import {createMoon} from './moon-model.mjs?v=4';
+import {moonParts,moonSize,palette} from './moon-style.mjs?v=4';
 import {furnitureCatalog as catalog} from './furniture-catalog.mjs?v=8';
 const suites=[
  ['临窗小坐',[['sofa'],['floor-lamp',-1.39,-.1],['rug',0,.89],['coffee-table',0,.93,.024],['portable-lantern',-.18,.96,.389],['armchair',1.53,.74,0,-1.04],['tapestry',-.22,-.49,1.01]]],
@@ -27,6 +27,7 @@ gradient.addColorStop(0,'#34282052');gradient.addColorStop(.55,'#34282024');grad
 const map=new T.CanvasTexture(shade);
 let index=0,yaw,pitch,size,zoom=1,lastSuite=0,drag,frame=0;
 const colors={};
+let tea=true;
 function draw(){
  frame=0;
  const w=canvas.clientWidth,h=canvas.clientHeight,a=w/h;
@@ -43,12 +44,16 @@ function show(i){
  const [name,layout]=items[index],group=index<suites.length;
  if(group)lastSuite=index;
  stage.traverse(o=>{if(o.isMesh){o.material.dispose();o.geometry.dispose()}});stage.clear();stage.position.set(0,0,0);
- const keys=new Set(),bounds=new T.Box3(),parts=$('#parts');parts.replaceChildren();
+ const finishes=new Set(),keys=new Set(),bounds=new T.Box3(),parts=$('#parts');parts.replaceChildren();
  function button(text,to){const b=document.createElement('button');b.textContent=text;b.onclick=()=>show(to);parts.append(b)}
  if(!group)button('回到搭配',lastSuite);
+ if(!group&&layout[0][0]==='coffee-table'){
+  const b=document.createElement('button');b.textContent=tea?'收起茶具':'摆上茶具';
+  b.onclick=()=>{const pose=[yaw,pitch,zoom];tea=!tea;show(index);[yaw,pitch,zoom]=pose;refresh()};parts.append(b);
+ }
  for(const [id,x=0,z=0,y=0,angle=0] of layout){
-  const spec=moonSize(catalog[id]),model=createMoon(spec);
-  model.position.set(x,y,z);model.rotation.y=angle;stage.add(model);bounds.expandByObject(model);
+  const spec=moonSize(catalog[id]),model=createMoon(spec,!group&&tea);
+  model.position.set(x,y,z);model.rotation.y=angle;stage.add(model);bounds.expandByObject(model);model.traverse(o=>{if(o.isMesh)finishes.add(o.material.name)});
   if(group&&!keys.has(id))button(spec.name,suites.length+ids.indexOf(id));keys.add(id);
   if(['floor','surface'].includes(spec.placement)){
    const shadow=new T.Mesh(new T.PlaneGeometry(spec.width*1.64,spec.depth*1.58),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
@@ -58,9 +63,9 @@ function show(i){
  size=bounds.getSize(new T.Vector3());stage.position.copy(bounds.getCenter(new T.Vector3())).negate();
  yaw=.35;pitch=.24;zoom=1;
  $('h2').textContent=name;
- $('small').textContent=group?keys.size+' 件不同款式 · 点下方单件细看':'宽 × 深 × 高  '+[size.x,size.z,size.y].map(v=>Math.round(v*100)).join(' × ')+' cm';
+ $('small').textContent=group?keys.size+' 件不同款式 · 点下方单件细看':'宽 × 深 × 高  '+[size.x,size.z,layout[0][0]==='coffee-table'?catalog['coffee-table'].height:size.y].map(v=>Math.round(v*100)).join(' × ')+' cm';
  const panel=$('#colors');panel.replaceChildren();
- for(const k of new Set([...keys].flatMap(id=>moonParts[id]))){
+ for(const k of finishes){
   const label=document.createElement('label'),input=document.createElement('input');input.type='color';input.value=colors[k]??palette[k][1];
   input.oninput=()=>{colors[k]=input.value;tint()};label.append(input,({paper:'纸面',accent:'配色',fabric:'织物'})[k]??palette[k][0]);panel.append(label);
  }

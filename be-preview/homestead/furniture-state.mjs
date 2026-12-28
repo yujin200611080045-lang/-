@@ -1,4 +1,4 @@
-import {moonSize,readMoon,roundTable,topAt} from './moon-style.mjs?v=3';
+import {moonTops,moonSize,readMoon,roundTable,topAt} from './moon-style.mjs?v=4';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {villaPool} from './villa-fixed-infrastructure.mjs?v=4';
 import {lampSettings} from './light-budget.mjs?v=1';
@@ -185,6 +185,7 @@ export function placementError(row,building,rows){
   const host=rows.find(item=>item.id===candidate.parentId);
   const shape=itemSpec(host);
   const area=shape&&host.placement;
+  if(roundTable(host)&&host.moon.tea&&topAt(candidate.x,candidate.z)===moonTops[0])return '请先收起茶具，或将摆件放到低桌上';
   if(!area||!points.every(([x,z])=>{
    const [u,v]=localPoint(area,x,z);
    if(roundTable(host)){

@@ -534,3 +534,21 @@ test('Moon sizes match rendered bounds without resizing the imported collection'
   mesh.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
  }
 });
+
+test('Moon tea service saves independently and reserves only the higher surface',()=>{
+ const h=estateFurnitureHouse(decorEstate),{next}=arrangeVillaRoom(decorState(),h,0,0);
+ const table=next.furniture.items.find(r=>r.modelId==='coffee-table');
+ assert.equal(table.moon.tea,true);
+ const clear={...table,id:'clear',moon:{enabled:true,tea:false,china:'#aedebe'}};
+ const saved=readFurniture({version:1,items:[table,clear]});
+ assert.deepEqual(saved.items.map(r=>r.moon.tea),[true,false]);
+ assert.equal(saved.items[1].moon.china,'#aedebe');
+ const check=(host,x,z)=>placementError({id:'new',modelId:'portable-lantern',placement:{...host.placement,x,z,parentId:host.id}},h,[host]);
+ assert.match(check(table,-.181,.027),/茶具/);
+ assert.equal(check(table,.312,-.092),'');
+ assert.equal(check(clear,-.181,.027),'');
+ assert.ok(createMoon(furnitureCatalog['coffee-table']).getObjectByName('tea'));
+ assert.equal(createMoon(furnitureCatalog['coffee-table'],false).getObjectByName('tea'),undefined);
+ const quilt=createMoon(furnitureCatalog['double-bed']).getObjectByName('moonQuilt');
+ assert.ok(quilt.children.length>=2);
+});
