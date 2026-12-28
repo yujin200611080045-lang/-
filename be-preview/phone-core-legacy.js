@@ -916,7 +916,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.811',
+      '导航栏位置检测 · V0.10.1.812',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -4051,7 +4051,7 @@ function beHomesteadPage(entryPoint=null,enterScene=false,diagnosticMode=''){
   if(controller.signal.aborted)return;
   const {recoveryDecision}=await import('./homestead/home-recovery.mjs');let recoveryMode=false;try{recoveryMode=!diagnosticMode&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)&&recoveryDecision(JSON.parse(localStorage.getItem('be-home-diagnostics-v1')||'null')?.sessions,JSON.parse(localStorage.getItem('be-page-lifecycle-v1')||'[]'))}catch{}if(controller.signal.aborted)return;
   const id=trace.beginHomeTrace(document.title,diagnosticMode);if(recoveryMode)trace.markHome('recovery-mode',{enabled:true});stage.dataset.homeRecovery=recoveryMode?'1':'0';controller.signal.addEventListener('abort',()=>queueMicrotask(()=>trace.endHomeTrace(id)),{once:true});
-  trace.markHome('module-import');return diagnosticMode==='legacy-567'?import('./homestead-baseline-567/app.mjs?v=2'):import('./homestead/app.mjs?v=198');
+  trace.markHome('module-import');return diagnosticMode==='legacy-567'?import('./homestead-baseline-567/app.mjs?v=2'):import('./homestead/app.mjs?v=199');
  }).then(module=>{if(!module)return;const {startHomestead}=module;
   if(controller.signal.aborted)return;
   const originalIdentity=beHomesteadIdentity(owner);
@@ -6430,7 +6430,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.811'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.812'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}

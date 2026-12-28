@@ -1,3 +1,4 @@
+import {moonSize} from './moon-style.mjs?v=2';
 // Bridge the independent estate to the same walkingContact / characterPath
 // contract used by the homestead. This is an isolated world, not a saved house.
 import {court,circulation,contains,stairPoint,stairSurfaceAt,stairVisualHeightAt,doorSchedule,doorMotion,gateDoor,doorBase,doorHeight} from './tingyu-watercourt-plan.mjs?v=9';
@@ -155,7 +156,7 @@ export function sampleEstateFurniture(){
  return items;
 }
 export function furnitureBounds(items){
- return items.map(o=>{const spec=furnitureCatalog[o.modelId],p=o.placement;return {id:o.id,name:spec.name,modelId:o.modelId,room:o.room,floor:o.floor,x:p.x,z:p.z,y:p.y,width:p.angle?spec.depth:spec.width,depth:p.angle?spec.width:spec.depth,height:spec.height,angle:p.angle};});
+ return items.map(o=>{const spec=o.moon?.enabled?moonSize(furnitureCatalog[o.modelId]):furnitureCatalog[o.modelId],p=o.placement;return {id:o.id,name:spec.name,modelId:o.modelId,room:o.room,floor:o.floor,x:p.x,z:p.z,y:p.y,width:p.angle?spec.depth:spec.width,depth:p.angle?spec.width:spec.depth,height:spec.height,angle:p.angle};});
 }
 
 // Flood each furnished floor with the actual contact/collision functions.

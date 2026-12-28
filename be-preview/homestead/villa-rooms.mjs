@@ -1,20 +1,21 @@
-import {moonParts} from './moon-style.mjs?v=1';
+import {moonParts} from './moon-style.mjs?v=2';
 // All positions are metres in house-local coordinates, turns are quarter turns.
 // Presets never replace an occupied slot or move a placed warehouse instance.
 import {furnitureCatalog as catalog} from './furniture-catalog.mjs?v=8';
-import {craftFurniture,furnitureLayout,placementError} from './furniture-state.mjs?v=35';
+import {craftFurniture,furnitureLayout,placementError} from './furniture-state.mjs?v=36';
 
 const bedroom=(x,z)=>[['double-bed',x,z],['nightstand',x-1.32,z],['nightstand',x+1.32,z]];
 const lounge=(x,z)=>[['sofa',x,z],['rug',x,z+1.48],['coffee-table',x,z+1.48],['floor-lamp',x-1.28,z]];
 const dining=(x,z)=>[['dining-table',x,z],['dining-chair',x-1.60,z+.38,1],['dining-chair',x+1.60,z+.38,3]];
 const kitchen=(x,z)=>[['retro-fridge',x,z],['sink',x+1.12,z],['kitchen-cabinet',x+2.08,z],['stove',x+3.04,z]];
-const study=(x,z)=>[['desk',x,z],['desk-chair',x,z+1.43,2],['bookcase',x+1.23,z]];
+const study=(x,z,gap=1.43)=>[['desk',x,z],['desk-chair',x,z+gap,2],['bookcase',x+1.23,z]];
+const moonDining=(x,z)=>[['dining-table',x,z],['dining-chair',x-1.02,z,1],['dining-chair',x+1.02,z,3]];
 const court=[
  [
   ['水榭茶座',[['armchair',-2,24.8,1],['armchair',2,24.8,3],['coffee-table',0,24.8],['monstera',-2.38,26.43,2]]],
   ['挑高客厅',[...lounge(-3.25,6.65),['armchair',-5.08,8.45,1],['monstera',-5.55,6.48]]],
-  ['临窗阅读',[...study(-12,8.48),...lounge(-14,13),['armchair',-11.9,14.55,3]]],
-  ['开放餐厨',[...kitchen(-5.62,-1.17),...dining(3.22,2.35)]],
+  ['临窗阅读',[...study(-12,8.48,.68),...lounge(-14,13),['armchair',-11.9,14.55,3]]],
+  ['开放餐厨',[...kitchen(-5.62,-1.17),...moonDining(3.22,2.35)]],
   ['东西客卧',[...bedroom(-10.55,-.4),...bedroom(10.5,-.4)]],
   ['客卧衣帽间',[['wardrobe',-17.34,4.1,1],['vanity',-17.34,6.23,1],['wardrobe',17.33,2.65,3],['vanity',17.33,4.5,3]]],
   ['客卧私卫',[['shower-unit',-17.15,-1.1],['washbasin',-17.4,.32,1],['toilet',-17.28,1.96,1],['shower-unit',17.15,-1.1],['washbasin',17.4,.16,3],['toilet',17.28,1.04,3]]],

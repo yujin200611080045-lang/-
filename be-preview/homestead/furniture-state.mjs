@@ -1,4 +1,4 @@
-import {readMoon,roundTable,topAt} from './moon-style.mjs?v=1';
+import {moonSize,readMoon,roundTable,topAt} from './moon-style.mjs?v=2';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {villaPool} from './villa-fixed-infrastructure.mjs?v=4';
 import {lampSettings} from './light-budget.mjs?v=1';
@@ -11,6 +11,10 @@ import {furnitureCatalog,furnitureMaterials} from './furniture-catalog.mjs?v=8';
 const empty=()=>({version:1,items:[]});
 export const furnitureOf=state=>state.furniture??empty();
 const catalog=id=>furnitureCatalog[id];
+export function itemSpec(row){
+ const spec=catalog(row?.modelId);
+ return row?.moon?.enabled?moonSize(spec):spec;
+}
 const scope=(a,b)=>a?.buildingId===b?.buildingId&&a?.levelId===b?.levelId;
 const inside=(slot,x,z)=>Object.hasOwn(slot.level.cells,cellAt(slot.metric,x,z));
 const surface=(slot,x,z)=>slot.supports?slot.supports(x,z):inside(slot,x,z)&&!slot.holes.has(cellAt(slot.metric,x,z));
@@ -23,7 +27,7 @@ export function readFurniture(raw){
  const items=raw.items.flatMap(row=>{
   if(!row||typeof row.id!=='string'||!row.id||seen.has(row.id)||typeof row.modelId!=='string')return [];
   seen.add(row.id);
-  const spec=catalog(row.modelId);
+  const spec=itemSpec(row);
   const p=row.placement;
   const placement=p&&typeof p.buildingId==='string'&&typeof p.levelId==='string'&&[p.x,p.y,p.z,p.angle].every(Number.isFinite)?
    {buildingId:p.buildingId,levelId:p.levelId,x:p.x,y:p.y,z:p.z,angle:normalizeAngle(p.angle),
@@ -53,7 +57,7 @@ export function resolvedPlacement(row,rows){
  const p=row?.placement;
  if(!p?.parentId)return p;
  const host=rows.find(item=>item.id===p.parentId);
- const h=host?.placement,spec=catalog(host?.modelId);
+ const h=host?.placement,spec=itemSpec(host);
  if(!h||h.parentId||!scope(h,p)||!spec?.surface)return null;
  const [x,z]=worldPoint(h,p.x,p.z);
  return {...p,x,z,angle:normalizeAngle(p.angle+h.angle),y:h.y+(roundTable(host)?spec.height+(topAt(p.x,p.z)?.[3]??0):(spec.surfaceHeight??spec.height))+.004};
@@ -168,7 +172,7 @@ export function ceilingHeight(layout,slot,spec,placement){
  return heights.every(Number.isFinite)?Math.min(...heights):null;
 }
 export function placementError(row,building,rows){
- const spec=catalog(row.modelId),candidate=row.placement;
+ const spec=itemSpec(row),candidate=row.placement;
  const layout=furnitureLayout(building);
  const slot=layout?.levels.find(item=>item.level.id===candidate?.levelId);
  if(!spec||!candidate||!slot||building.id!==candidate.buildingId)return '该模型或楼层不可用';
@@ -179,7 +183,7 @@ export function placementError(row,building,rows){
  const kind=spec.placement;
  if(kind==='surface'){
   const host=rows.find(item=>item.id===candidate.parentId);
-  const shape=catalog(host?.modelId);
+  const shape=itemSpec(host);
   const area=shape&&host.placement;
   if(!area||!points.every(([x,z])=>{
    const [u,v]=localPoint(area,x,z);
@@ -212,7 +216,7 @@ export function placementError(row,building,rows){
  if((kind!=='rug'||slot.supports)&&slot.furniture.access.some(obstacle=>touching(bound,obstacle)))return '请留出门口与楼梯的通道';
  for(const other of rows){
   if(other.id===row.id||other.id===candidate.parentId||other.placement?.parentId===row.id||!scope(other.placement,candidate))continue;
-  const second=catalog(other.modelId),actual=resolvedPlacement(other,rows);
+  const second=itemSpec(other),actual=resolvedPlacement(other,rows);
   if(!second||!actual)continue;
   if((kind==='rug'||second.placement==='rug')&&kind!==second.placement)continue;
   const inset=b=>({...b,hw:Math.max(.001,b.hw-.003),hd:Math.max(.001,b.hd-.003)});
@@ -238,9 +242,9 @@ export function reconcileFurniture(next,previous){
   if(estateIds.has(row.placement.buildingId))continue;
   const house=byId.get(row.placement.buildingId);
   if(!house)furniture=returnFurniture(furniture,row.id);
-  else if(previousHouses.get(house.id)?.plan!==house.plan&&catalog(row.modelId)){
+  else if(previousHouses.get(house.id)?.plan!==house.plan&&itemSpec(row)){
    const slot=furnitureLayout(house).levels.find(item=>item.level.id===row.placement.levelId);
-   const spec=catalog(row.modelId);
+   const spec=itemSpec(row);
    if(!slot){furniture=returnFurniture(furniture,row.id);continue}
    const old=previousHouses.get(house.id);
    const previousSlot=furnitureLayout(old)?.levels.find(item=>item.level.id===slot.level.id);
@@ -261,7 +265,7 @@ export function reconcileFurniture(next,previous){
 export function furnitureCollider(furniture,buildings){
  const poses=new Map(buildings.map(building=>[building.id,building]));
  const boxes=furniture.items.flatMap(row=>{
-  const p=resolvedPlacement(row,furniture.items),spec=catalog(row.modelId);
+  const p=resolvedPlacement(row,furniture.items),spec=itemSpec(row);
   const house=poses.get(p?.buildingId);
   if(!house||!spec||spec.placement==='rug')return [];
   const [x,z]=worldPoint(house,p.x,p.z);
@@ -297,7 +301,7 @@ function fitRoom(furniture,house,slot,scheme,coordinates,available){
  const points=coordinates.flatMap(([x,z])=>[.19,.5,.81].flatMap(u=>[.19,.5,.81].map(v=>pointAt(slot.metric,x+u,z+v))));
  let rows=furniture.items;
  for(const [index,[modelId,u,v,angle,hostIndex]] of scheme.items.entries()){
-  const spec=catalog(modelId),row=available[index];
+  const row=available[index],spec=itemSpec(row);
   const basis={buildingId:house.id,levelId:slot.level.id,y:slot.y,angle};
   const x=lx+(hx-lx)*u,z=lz+(hz-lz)*v;
   const host=selected[hostIndex];
@@ -331,9 +335,9 @@ export function planRoomFurnishing(furniture,house,levelId,scheme){
  }
  throw Error('当前楼层没有能容纳整套家具的房间');
 }
-export function furnitureSpots(furniture,buildings,id){
+export function furnitureSpots(furniture,buildings,id,collider){
  const row=furniture.items.find(item=>item.id===id),p=resolvedPlacement(row,furniture.items);
- const spec=catalog(row?.modelId),house=buildings.find(building=>building.id===p?.buildingId);
+ const spec=itemSpec(row),house=buildings.find(building=>building.id===p?.buildingId);
  if(!house||!spec||(!spec.profile&&spec.switch!=='lamp'))return null;
  const root={...p,angle:p.angle+house.angle};
  [root.x,root.z]=worldPoint(house,p.x,p.z);
@@ -343,7 +347,17 @@ export function furnitureSpots(furniture,buildings,id){
  const mode=bed?'lie':seat?'sit':'stand';
  const profile=spec.profile??{actions:[],spots:[[0,0,0]],durationSeconds:0,capacity:1};
  const spots=profile.spots.map(([u,v,w])=>{
-  const [entryX,entryZ]=worldPoint(root,Math.max(-spec.width*.3,Math.min(spec.width*.3,u*spec.width)),spec.depth/2+.42);
+  const chair=spec.id==='dining-chair'||spec.id==='desk-chair';
+  let [entryX,entryZ]=worldPoint(root,Math.max(-spec.width*.3,Math.min(spec.width*.3,u*spec.width)),spec.depth/2+.42);
+  if(chair||spec.id==='desk'){
+   const blocked=collider??furnitureCollider(furniture,buildings);
+   if(blocked(entryX,entryZ,base,base+1.2,.18,id)){
+    for(const side of [-1,1]){
+     const [sx,sz]=worldPoint(root,side*(chair?spec.width/2+.32:spec.width*.42),chair?0:spec.depth/2+.36);
+     if(!blocked(sx,sz,base,base+1.2,.18,id)){entryX=sx;entryZ=sz;break}
+    }
+   }
+  }
   const [x,z]=mode==='stand'?[entryX,entryZ]:worldPoint(root,u*spec.width,w*spec.depth);
   const entry={x:entryX,feet:base,z:entryZ};
   const entries=bed?[entry,...[-1,1].sort((a,b)=>Math.abs(a-u)-Math.abs(b-u)).flatMap(side=>[.3,0,-.25].map(offset=>{

@@ -20,3 +20,11 @@ export function readMoon(row){
 export const moonTops=[[-.181,.027,.29,0],[.312,-.092,.211,-.092]];
 export const roundTable=row=>row?.modelId==='coffee-table'&&row.moon?.enabled;
 export const topAt=(x,z)=>moonTops.find(([u,v,r])=>Math.hypot(x-u,z-v)<=r);
+
+// Keep the original catalogue immutable. The same dimensions drive mesh,
+// surface anchors, editor snapping, seat coordinates and walking collisions.
+const sizes={sofa:{width:2.2},'dining-chair':{width:.48,depth:.46},'dining-table':{height:.75},desk:{height:.73}};
+export function moonSize(spec){
+ const size=sizes[spec?.id];
+ return size?{...spec,...size}:spec;
+}

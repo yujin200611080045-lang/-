@@ -1,9 +1,10 @@
 import * as T from '../park-vendor/three.module.js';
-import {palette,moonTops} from './moon-style.mjs?v=1';
+import {palette,moonTops,moonSize} from './moon-style.mjs?v=2';
 
 // Dimensions are in metres. Merge static parts by finish and moving parent.
 // The view shares the immutable template; each item owns its own materials.
 export function createMoon(spec){
+ spec=moonSize(spec);
  const {id,width:w,height:h,depth:d}=spec,root=new T.Group(),groups=new Map();
  const pi=Math.PI;
  function add(k,g,x,y,z,parent=root){

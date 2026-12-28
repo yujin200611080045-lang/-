@@ -1,16 +1,16 @@
-import {moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=1';
+import {moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=2';
 import {furnitureLinks} from '../phone-shared-furniture.mjs?v=1';
 import {furnishingTarget} from './estate-furniture.mjs?v=1';
-import {villaRooms,roomBill,arrangeVillaRoom} from './villa-rooms.mjs?v=2';
+import {villaRooms,roomBill,arrangeVillaRoom} from './villa-rooms.mjs?v=3';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {lampSettings} from './light-budget.mjs?v=1';
 import {cellPoint,cellSize} from './build-plan.mjs?v=8';
 import {localPoint} from './build-transform.mjs?v=1';
 import {items as resourceItems} from './harvest.mjs?v=12';
 import {furnitureCatalog,furnitureCategories,furnitureMaterials,furniturePresets,thumbUrl} from './furniture-catalog.mjs?v=8';
-import {canUseFurniture} from './furniture-view.mjs?v=23';
+import {canUseFurniture} from './furniture-view.mjs?v=24';
 import {canCraftFurniture,ceilingHeight,craftFurniture,furnitureLayout,furnitureOf,inWarehouse,itemsFor,placementWithChildrenError,planRoomFurnishing,
- resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=35';
+ itemSpec,resolvedPlacement,returnFurniture,snappedFloor,wallFaces,wallPlacement} from './furniture-state.mjs?v=36';
 
 const rad=Math.PI/180;
 const round=value=>Math.round(value*10000)/10000;
@@ -105,7 +105,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const rows=itemsFor(getFurniture(),houseId,base.levelId);
   const candidates=[];
   for(const row of rows){
-   const model=furnitureCatalog[row.modelId],p=row.placement;
+   const model=itemSpec(row),p=row.placement;
    if(!model?.surface||row.id===draft.id)continue;
    if(roundTable(row)){
     for(const top of moonTops){
@@ -148,7 +148,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   const current=house(),slot=currentSlot(),ray=scene.furnitureRay(screenX,screenY,current);
   if(!slot||!ray)return false;
   lastScreen=[screenX,screenY];
-  const spec=furnitureCatalog[draft.modelId];
+  const spec=itemSpec(draft);
   const base={buildingId:current.id,levelId:slot.level.id,angle:draft.placement?.angle??0,y:slot.y};
   let place;
   if(spec.placement==='surface')place=atSurface(ray,spec,base);
@@ -165,7 +165,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
     for(const axis of ['x','z']){
      let best=place[axis],distance=.12;
      for(const row of itemsFor(getFurniture(),houseId,slot.level.id)){
-      const model=furnitureCatalog[row.modelId],p=row.placement;if(row.id===draft.id||model?.placement!=='floor')continue;
+      const model=itemSpec(row),p=row.placement;if(row.id===draft.id||model?.placement!=='floor')continue;
       const other=axis==='x'?'z':'x';if(Math.abs(p[other]-place[other])>extent(model,p.angle,other)+extent(spec,place.angle,other)+.5)continue;
       const a=extent(spec,place.angle,axis),b=extent(model,p.angle,axis);
       const targets=[...(centerSnap?[p[axis]]:[]),...(edgeSnap?[p[axis]-b-a,p[axis]+b+a,p[axis]-b+a,p[axis]+b-a]:[])];
@@ -195,7 +195,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   drawer.open=false;
   renderControls();
   if(row.placement){draftCandidate(row.placement);return}
-  const spec=furnitureCatalog[row.modelId],slot=currentSlot();
+  const spec=itemSpec(row),slot=currentSlot();
   if(['surface','wall','window'].includes(spec.placement)){
    placementReady(false,{surface:'点选桌面或柜面',wall:'点选墙面',window:'点选窗户'}[spec.placement]);return;
   }
@@ -226,7 +226,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    toolbar.append(actions);
   }
   if(!draft)return;
-  const spec=furnitureCatalog[draft.modelId];
+  const spec=itemSpec(draft);
   tools.append(make('strong',spec.name),checkbox('连续摆放同款',repeatPlacement));
   if(!['wall','window'].includes(spec.placement)){
    const label=make('label','旋转'),angle=make('input',null,{type:'range',min:0,max:360,step:.1,'data-furnish-field':'angle','aria-label':'家具旋转角度'});
@@ -311,7 +311,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    return;
   }
   const placed=tab==='placed'?itemsFor(storage,houseId,currentSlot()?.level.id):null;
-  const catalog=placed?placed.flatMap(row=>furnitureCatalog[row.modelId]?[[row.id,furnitureCatalog[row.modelId]]]:[]):Object.entries(furnitureCatalog);
+  const catalog=placed?placed.flatMap(row=>furnitureCatalog[row.modelId]?[[row.id,itemSpec(row)]]:[]):Object.entries(furnitureCatalog);
   const visible=catalog.filter(([,spec])=>(!category||spec.category===category)&&(!query||spec.name.includes(query)||spec.id.includes(query.toLowerCase()))&&
    (tab!=='warehouse'||inWarehouse(storage,spec.id).length));
   if(!visible.length){list.append(make('p',tab==='warehouse'?'仓库暂无匹配家具。可以到「制作」里制作。':'没有匹配的家具'));return}
@@ -390,7 +390,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    for(const el of tools.querySelectorAll('[data-furnish-field="angle"],[data-furnish-field="angleExact"]'))if(el!==field)el.value=round(angle/rad);
    tools.querySelector('output').value=Math.round(angle/rad)+'°';
    if(draft.placement){
-    const next={...draft.placement,angle},spec=furnitureCatalog[draft.modelId];
+    const next={...draft.placement,angle},spec=itemSpec(draft);
     if(spec.placement==='ceiling'){
      const ceiling=ceilingHeight(furnitureLayout(house()),currentSlot(),spec,next);
      if(ceiling!==null)next.y=round(ceiling-spec.height);
@@ -450,7 +450,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
    selection=id;renderCards();return;
   }
   if(['rotate','cardinal','nudge'].includes(action)&&draft?.placement){
-   const next={...draft.placement},spec=furnitureCatalog[draft.modelId];
+   const next={...draft.placement},spec=itemSpec(draft);
    if(action==='nudge'){const axis=id[0];next[axis]=round(next[axis]+(id[1]==='+'?1:-1)*positionStep)}else next.angle=((action==='cardinal'?Number(id)*rad:next.angle+Number(id)*angleStep*rad)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
    if(spec.placement==='ceiling'){const h=ceilingHeight(furnitureLayout(house()),currentSlot(),spec,next);if(h!==null)next.y=round(h-spec.height)}
    lastScreen=null;draftCandidate(next);renderControls();return;
@@ -526,7 +526,7 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
   if(!row?.placement)return;
   const links=onShared&&Object.hasOwn(furnitureLinks,row.modelId)?furnitureLinks[row.modelId]:[];
   if(!nearFurniture(row.id,links.length?hit.point:null)){onNotice('请靠近家具后互动');return}
-  const spec=furnitureCatalog[row.modelId],details=scene.furnitureInteractionPoints(row.id);
+  const spec=itemSpec(row),details=scene.furnitureInteractionPoints(row.id);
   if(!details&&!links.length){if(canUseFurniture(spec))await toggleFurniture(row,spec);return}
   closeActions();activeFurniture=row.id;sharedPoint=hit.point;actionPanel.hidden=false;
   actionPanel.append(make('strong',spec.name));

@@ -1,5 +1,5 @@
-import {moonParts} from './moon-style.mjs?v=1';
-import {createMoon} from './moon-model.mjs?v=1';
+import {moonParts} from './moon-style.mjs?v=2';
+import {createMoon} from './moon-model.mjs?v=2';
 const isMoon=row=>!!(row.moon?.enabled&&moonParts[row.modelId]);
 const cacheKey=row=>isMoon(row)?'moon/'+row.modelId:row.modelId;
 import {modelDecodeQueue} from './model-decode-queue.mjs?v=1';
@@ -10,7 +10,7 @@ import * as THREE from '../park-vendor/three.module.js';
 import {GLTFLoader} from '../park-vendor/GLTFLoader.js';
 import {furnitureCatalog,materialChannel,modelUrl} from './furniture-catalog.mjs?v=8';
 import {localPoint,poseAngle,rotateXZ,worldPoint} from './build-transform.mjs?v=1';
-import {resolvedPlacement} from './furniture-state.mjs?v=35';
+import {itemSpec,resolvedPlacement} from './furniture-state.mjs?v=36';
 
 const loader=new GLTFLoader(),now=()=>performance.now();
 function pattern(kind){
@@ -98,7 +98,7 @@ export function createFurnitureView(scene,changed){
   for(const list of [model.materials,model.covers,model.flames,model.doors,model.curtains])list.length=0;
  }
  function mount(group,row,house,local,isGhost=false){
-  const spec=furnitureCatalog[row.modelId];
+  const spec=itemSpec(row);
   const anchor=new THREE.Group();
   group.add(anchor);
   const model={root:anchor,row,house,local,spec,materials:[],doors:[],flames:[],curtains:[],covers:[],blanket:row.interaction.blanket==='open'?1:0,drape:0,amount:row.interaction.on?1:0,ready:false};
@@ -344,7 +344,7 @@ export function createFurnitureView(scene,changed){
  }
  function petBeds(){
   return furniture.items.flatMap(row=>{
-   const spec=furnitureCatalog[row.modelId],p=row.placement;
+   const spec=itemSpec(row),p=row.placement;
    if(!p||!spec?.petBed)return [];
    const house=buildings.find(item=>item.id===p.buildingId);
    if(!house)return [];

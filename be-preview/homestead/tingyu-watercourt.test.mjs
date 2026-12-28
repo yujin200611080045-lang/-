@@ -522,3 +522,15 @@ test('Moon palette survives save and ignores unknown or malformed finishes',()=>
  const saved=readIsland({island:JSON.parse(JSON.stringify(next))}).furniture.items.find(r=>r.id===row.id);
  assert.deepEqual(saved.moon,{enabled:true,wood:'#ade0ef'});
 });
+
+import {itemSpec} from './furniture-state.mjs';
+test('Moon sizes match rendered bounds without resizing the imported collection',()=>{
+ for(const [modelId,axis,expected] of [['sofa','x',2.2],['dining-chair','x',.48],['dining-table','y',.75],['desk','y',.73]]){
+  const base=furnitureCatalog[modelId],spec=itemSpec({modelId,moon:{enabled:true}});
+  assert.equal(spec[axis==='x'?'width':'height'],expected);
+  assert.equal(itemSpec({modelId,moon:{enabled:false}}),base);
+  const mesh=createMoon(base),size=new THREE.Box3().setFromObject(mesh).getSize(new THREE.Vector3());
+  assert.ok(Math.abs(size[axis]-expected)<.001,modelId);
+  mesh.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
+ }
+});
