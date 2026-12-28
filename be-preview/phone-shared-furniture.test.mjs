@@ -55,3 +55,16 @@ test('only the selected active role and mask can write through the home panel',a
  mask={id:'other'};
  await assert.rejects(bridge.commit(b,s=>s),/切换/);
 });
+
+test('living room voicemail stores only distinct messages for the active pair',()=>{
+ const a=parseDecision('{"action":{"type":"voice-note","content":" 给你留句话 "}}').action;
+ const result=applyAction(space,a,stamp);
+ assert.equal(result.space.voiceNotes[0].content,'给你留句话');
+ assert.equal(result.space.activities.at(-1).recordId,stamp.id);
+ assert.equal(applyAction(result.space,a,{...stamp,id:'b'}),null);
+ assert.equal(applyAction({...space,status:'inactive'},a,stamp),null);
+ assert.equal(applyAction(space,{type:'voice-note',content:' '},stamp),null);
+ assert.equal(space.voiceNotes,undefined);
+ assert.ok(memoryActions[0].some(([,route])=>route==='voicemail'));
+ assert.ok(!memoryActions[0].some(([,route])=>route==='call'));
+});

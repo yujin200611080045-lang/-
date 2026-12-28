@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions,diningAnchors,diningBounds} from './phone-couple-memory-models.mjs?v=12';
+import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions,diningAnchors,diningBounds} from './phone-couple-memory-models.mjs?v=13';
 import {createAlbumModel} from './phone-couple-album-model.mjs?v=3';
 import {roomThemes} from './phone-couple-room-state.mjs?v=7';
 const vertex='attribute vec3 memoryColor; attribute float memoryAlpha; varying vec3 vN,vC; varying float vA; void main(){vN=normal;vC=memoryColor;vA=memoryAlpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';

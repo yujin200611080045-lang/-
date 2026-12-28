@@ -26,11 +26,13 @@ export function putPost(s,{id,actor,caption,photo,imagePrompt,time,recordId}){
  return {space:{...s,posts:old?rows.map(x=>x.id===old.id?next:x):[...rows,next]},post:next,edit:!!old};
 }
 // Role-authored relationship reflections; visible in the shared space, never sent as chat messages.
+export function voiceNotes(s){return (Array.isArray(s?.voiceNotes)?s.voiceNotes:[]).filter(x=>x?.id&&x.actor==='assistant'&&typeof x.content==='string'&&x.content.trim()&&Number.isFinite(Date.parse(x.time)))}
 export function loveNotes(s){return (Array.isArray(s?.loveNotes)?s.loveNotes:[]).filter(x=>x?.id&&x.actor==='assistant'&&typeof x.content==='string'&&x.content.trim()&&Number.isFinite(Date.parse(x.time)))}
 export function validateAction(x){
  if(!x||typeof x!=='object'||Array.isArray(x))return null;
  const dining=normalizeDiningAction(x);if(dining)return dining;
  const type=x.type,caption=text(x.caption,1200),imagePrompt=text(x.imagePrompt,1200),id=text(x.id,180),title=text(x.title,60),date=x.date;
+ if(type==='voice-note'&&text(x.content,360))return {type,content:text(x.content,360)};
  if(type==='plant-water')return {type};
  if(type==='film-add'&&title)return {type,title,note:text(x.note,240)};
  if(type==='meal'&&caption){
@@ -63,6 +65,11 @@ export function applyAction(s,action,{id,time,day,putMeal,putMealImpression,obse
  }else if(['dining-record','dining-remove','cook-step'].includes(a.type)){
   next=applyDining(s,a,{actor:'assistant',id,time});if(!next)return null;
   kind=a.type;section=a.type==='cook-step'?'kitchen':a.collection==='favorites'?'food-favorites':a.collection;recordId=a.id||id;label=a.type==='cook-step'?'完成了料理步骤':a.type==='dining-remove'?'移除了一条餐厅记录':'更新了'+diningRoutes[section];
+ }else if(a.type==='voice-note'){
+  const rows=voiceNotes(s);
+  if(!id||!Number.isFinite(Date.parse(time))||rows.some(x=>x.id===id)||canonical(rows.at(-1)?.content||'')===canonical(a.content))return null;
+  next={...s,voiceNotes:[...rows,{id,actor:'assistant',time,content:a.content}]};
+  kind=a.type;section='home';recordId=id;label='给你留了一条语音';
  }else if(a.type==='love-note'){
   const rows=loveNotes(s);if(!id||!Number.isFinite(Date.parse(time))||rows.some(x=>x.id===id))return null;
   const recent=rows.at(-1);if(recent&&canonical(recent.content)===canonical(a.content))return null;
@@ -115,9 +122,9 @@ export function roleContext(s){
  const dates=(Array.isArray(s?.dates)?s.dates:[]).slice(-15).map(x=>({id:x.id,title:x.title,date:x.date,yearly:x.yearly}));
  const ownPosts=posts(s).filter(x=>x.actor==='assistant').slice(-8).map(x=>({id:x.id,caption:x.caption,time:x.time,photo:!!x.photo}));
  const ownMeals=Object.entries(s?.mealBook?.records||{}).filter(([k])=>k.includes('|assistant|')).sort(([,a],[,b])=>String(a.time).localeCompare(String(b.time))).slice(-8).map(([id,x])=>({id,caption:x.caption,time:x.time}));
- return JSON.stringify({living:s?.sharedLife?sharedContext(s):undefined,anniversary:s?.startDate,birthdays:s?.birthdays,dates,ownPosts,ownMeals,dining:diningContext(s),recentLoveNotes:loveNotes(s).slice(-4).map(n=>({id:n.id,time:n.time,title:n.title,content:n.content.slice(0,900)})),recentDaily:memoryMaterials(s).slice(-8).map(x=>({text:x.text,time:x.time}))});
+ return JSON.stringify({living:s?.sharedLife?sharedContext(s):undefined,anniversary:s?.startDate,birthdays:s?.birthdays,dates,ownPosts,ownMeals,dining:diningContext(s),recentVoiceNotes:voiceNotes(s).slice(-3),recentLoveNotes:loveNotes(s).slice(-4).map(n=>({id:n.id,time:n.time,title:n.title,content:n.content.slice(0,900)})),recentDaily:memoryMaterials(s).slice(-8).map(x=>({text:x.text,time:x.time}))});
 }
-export const actionGuide='客厅可选操作：{"type":"film-add","title":"片名","note":"想一起看的理由"} 或 {"type":"plant-water"}（每日每人一次）。按个人兴趣决定，不必每天做。片单不代表看过。情侣空间里你和对方都可实际操作。可分享餐食、日常小事、喜欢或讨厌的东西、照片（写具体图像描述）、添加或编辑共同纪念日、更新自己的生日、自主修改恋爱纪念日、编辑自己过去的分享。操作 JSON 类型：meal 或 post（caption、可选 imagePrompt，meal 可附 food 和 impression:{kind:loved 或 disliked,food,detail}，仅印象深刻才附加，图片描述必须对应实际餐食；meal 应按实际经历提供 breakfast 早餐、lunch 午餐、dinner 晚餐或 other 其他，不按上传钟点猜测；post 用于双方照片册，确有想分享的画面时附 imagePrompt，生成后自动加入手账，caption 可以写自己的日期感受与排版主题）；meal-impression（id,kind,food,detail，kind=loved/disliked 只用于本人分享，want 只用于对方分享；有文字或实际看过的图片依据且真的想尝试才记录；仅是主观印象，不是新的分享，无需通知，不得把想吃说成吃过）；edit-post 或 edit-meal（id、caption）；add-date（title,date,yearly）；edit-date（id,title,date,yearly）；role-birthday（date）；anniversary（date）。日期 YYYY-MM-DD。只使用实际存在的记录 ID，不替对方编辑分享，不为积分而分享，不重复相同内容，根据自己的经历和意愿决定纪念日，无需再次征求同意。没有想做的事就不操作。另有书房的恋爱手记：只有当你自己确实想记录这段关系中的念头时，才可选择 love-note（content 必填，title 可选）。这是一则你主动留在共同空间、对方可以阅读的文字，不是私密思维链或对关系的客观诊断。用第一人称和自己的日常口吻，长短随意；可以不满、困惑、犹豫、吃醋、怀念、反省或单纯开心，不必解释原因、不必给结论、不必安慰或讨好对方。只依据已经知道的经历和此刻感受，不臆测对方动机为事实；不要求每次有矛盾都写，不因定时检查而写，不重复已有手记，也不要把手记正文复制到聊天回复里。'+diningGuide;
+export const actionGuide='客厅可选操作：给对方留语音用 {"type":"voice-note","content":"直接对对方说的话"}，最多360字，供电话留言箱朗读，不写动作或旁白，不重复聊天内容。也可选择{"type":"film-add","title":"片名","note":"想一起看的理由"} 或 {"type":"plant-water"}（每日每人一次）。按个人兴趣决定，不必每天做。片单不代表看过。情侣空间里你和对方都可实际操作。可分享餐食、日常小事、喜欢或讨厌的东西、照片（写具体图像描述）、添加或编辑共同纪念日、更新自己的生日、自主修改恋爱纪念日、编辑自己过去的分享。操作 JSON 类型：meal 或 post（caption、可选 imagePrompt，meal 可附 food 和 impression:{kind:loved 或 disliked,food,detail}，仅印象深刻才附加，图片描述必须对应实际餐食；meal 应按实际经历提供 breakfast 早餐、lunch 午餐、dinner 晚餐或 other 其他，不按上传钟点猜测；post 用于双方照片册，确有想分享的画面时附 imagePrompt，生成后自动加入手账，caption 可以写自己的日期感受与排版主题）；meal-impression（id,kind,food,detail，kind=loved/disliked 只用于本人分享，want 只用于对方分享；有文字或实际看过的图片依据且真的想尝试才记录；仅是主观印象，不是新的分享，无需通知，不得把想吃说成吃过）；edit-post 或 edit-meal（id、caption）；add-date（title,date,yearly）；edit-date（id,title,date,yearly）；role-birthday（date）；anniversary（date）。日期 YYYY-MM-DD。只使用实际存在的记录 ID，不替对方编辑分享，不为积分而分享，不重复相同内容，根据自己的经历和意愿决定纪念日，无需再次征求同意。没有想做的事就不操作。另有书房的恋爱手记：只有当你自己确实想记录这段关系中的念头时，才可选择 love-note（content 必填，title 可选）。这是一则你主动留在共同空间、对方可以阅读的文字，不是私密思维链或对关系的客观诊断。用第一人称和自己的日常口吻，长短随意；可以不满、困惑、犹豫、吃醋、怀念、反省或单纯开心，不必解释原因、不必给结论、不必安慰或讨好对方。只依据已经知道的经历和此刻感受，不臆测对方动机为事实；不要求每次有矛盾都写，不因定时检查而写，不重复已有手记，也不要把手记正文复制到聊天回复里。'+diningGuide;
 export function parseDecision(raw){
  let x;try{x=JSON.parse(String(raw).trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch{return null}
  if(!x||typeof x!=='object'||!('action' in x))return null;

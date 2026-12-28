@@ -916,7 +916,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.819',
+      '导航栏位置检测 · V0.10.1.820',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5917,6 +5917,46 @@ function coupleOpenActivity(c,m,section='activity'){
  coupleSelection={cid:c.id,mid:m.id,...(section==='daily'?{memoryRoute:section}:{})};coupleSection=coupleSelection.memoryRoute?'home':section;coupleDirectEntry=true;
  try{if(view==='couplespace')beCouplePage();else openApp('couplespace')}finally{coupleDirectEntry=false}shell.scrollTop=0;
 }
+function beOpenVoiceMail(c,m,recordId){
+ const space=coupleState(c,m);
+ if(space?.status!=='active'||m.id!==mask().id||shell.querySelector('.beVoiceMail'))return;
+ const rows=window.__beCoupleSpace.voiceNotes(space).reverse();
+ const dlg=document.createElement('dialog');
+ dlg.className='beSharedPanel beVoiceMail';dlg.setAttribute('aria-label','语音留言');
+ dlg.innerHTML='<div class="beSharedTop"><strong>'+esc(c.name)+' · 语音留言</strong><button aria-label="关闭">×</button></div><div class="beSharedScroll"></div><p role="status"></p>';
+ const list=dlg.querySelector('.beSharedScroll'),status=dlg.querySelector('[role=status]'),synth=window.speechSynthesis;
+ let active=null;
+ function stop(){
+  if(!active)return;
+  active.button.textContent='播放';active=null;synth.cancel();
+ }
+ dlg.querySelector('button').onclick=()=>dlg.close();
+ dlg.onclose=()=>{stop();dlg.remove()};
+ if(!rows.length)list.textContent='还没有语音留言。可以在聊天里请对方给你留一条。';
+ let target;
+ for(const row of rows){
+  const item=document.createElement('article');item.className='beSharedTicket';
+  item.innerHTML='<small>'+esc(new Date(row.time).toLocaleString())+'</small><button class="beSharedMain">播放</button><details><summary>查看文字</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere"></p></details>';
+  item.querySelector('p').textContent=row.content;
+  const button=item.querySelector('button');
+  button.onclick=()=>{
+   const same=active?.button===button;stop();if(same)return;
+   const failed=()=>{status.textContent='设备暂时无法朗读，请查看文字。'};
+   if(!synth||!window.SpeechSynthesisUtterance)return failed();
+   if(synth.speaking||synth.pending){status.textContent='请等待其他朗读结束。';return}
+   const speech=new SpeechSynthesisUtterance(row.content);
+   speech.lang=/[ぁ-ヿ]/.test(row.content)?'ja-JP':/[가-힣]/.test(row.content)?'ko-KR':/[一-鿿]/.test(row.content)?'zh-CN':navigator.language;
+   const finish=error=>{if(active?.speech!==speech)return;active=null;button.textContent='播放';if(error)failed()};
+   speech.onend=()=>finish(false);speech.onerror=()=>finish(true);
+   active={button,speech};button.textContent='停止';status.textContent='';
+   try{synth.speak(speech)}catch{finish(true)}
+  };
+  list.append(item);if(row.id===recordId)target=item;
+ }
+ shell.append(dlg);dlg.showModal();target?.scrollIntoView({block:'nearest'});
+ const observer=new MutationObserver(()=>{if(!dlg.isConnected){stop();observer.disconnect()}});
+ observer.observe(shell,{childList:true});
+}
 async function coupleVisitActivity(c,m,id){
  if(m.id!==mask().id)return;
  const key=pair(c,m),api=window.__beCoupleSpace,event=api.activities(db.coupleSpaces?.[key]).find(x=>x.id===id);
@@ -5924,6 +5964,7 @@ async function coupleVisitActivity(c,m,id){
  try{await coupleMealMutation(async()=>{const s=db.coupleSpaces?.[key];if(s?.status!=='active'||!api.activities(s).some(x=>x.id===id&&!x.readAt))return;await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[key]:api.readActivities(s,new Date().toISOString(),id)})});couplePaintBadge()}catch(e){console.warn('情侣空间动态已读保存失败',e)}
  if(db.coupleSpaces?.[key]?.status==='active'){
   coupleOpenActivity(c,m,event.section);
+  if(event.kind==='voice-note')beOpenVoiceMail(c,m,event.recordId);
   if(['film-add','plant-water'].includes(event.kind))void beOpenSharedFurniture(shell,m,event.kind==='film-add'?'films':'plant',{role:c});
  }
 }
@@ -6215,7 +6256,7 @@ function coupleMountDashboard(page,c,m,s,handoff){
  if(!root||!clock)return;
  const paint=()=>{const current=coupleState(c,m);if(!current||current.status!=='active')return;const values=coupleElapsed(current.startDate);for(const el of clock.querySelectorAll('[data-clock-unit]'))el.textContent=String(values[Number(el.dataset.clockUnit)]).padStart(2,'0')};
  paint();const timer=setInterval(()=>{if(!clock.isConnected){clearInterval(timer);return}if(!document.hidden)paint()},1000);
- const navigate=route=>{if(view!=='couplespace'||!page.isConnected||coupleSelection?.cid!==c.id||coupleSelection?.mid!==m.id||coupleState(c,m)?.status!=='active')return;if(route==='call'){if(confirm('给'+(c.name||'对方')+'打语音电话？'))void beDialCall(c,m);return}
+ const navigate=route=>{if(view!=='couplespace'||!page.isConnected||coupleSelection?.cid!==c.id||coupleSelection?.mid!==m.id||coupleState(c,m)?.status!=='active')return;if(route==='voicemail'){beOpenVoiceMail(c,m);return}
  if(route==='music'){beMusicReturnRoom={cid:c.id,mid:m.id};openApp('music');return}
  if(route==='films'||route==='plant'){void beOpenSharedFurniture(shell,m,route,{role:c});return}if(route==='games'){beOpenGomoku(c);return}if(['future','daily','meals','pets','gifts','achievements','rewards','love-notes','recipes','tastes','fridge','food-favorites','kitchen'].includes(route))coupleShowSection(route)};
  const showError=()=>{if(!root.isConnected)return;delete root.__memoryRefresh;root.innerHTML='<div class="beMemoryFailure"><p>三维空间暂不可用</p><button type="button" data-memory-retry>重试</button><div>'+[['future','纪念日'],['daily','照片册'],['films','共同片单'],['plant','一起养花'],['meals','餐桌'],['pets','宠物'],['gifts','收藏'],['achievements','成就'],['games','游戏'],['rewards','积分商城']].map(([route,label])=>'<button type="button" data-memory-recover="'+route+'">'+label+'</button>').join('')+'</div></div>';root.querySelector('[data-memory-retry]').onclick=()=>beCouplePage();for(const b of root.querySelectorAll('[data-memory-recover]'))b.onclick=()=>{const route=b.dataset.memoryRecover;if(['daily','meals'].includes(route)){coupleSection=route;beCouplePage()}else navigate(route)}};
@@ -6224,7 +6265,7 @@ function coupleMountDashboard(page,c,m,s,handoff){
  const key=pair(c,m),api=window.__beCoupleSpace;
  const current=()=>{if(!page.isConnected||mask().id!==m.id||coupleSelection?.cid!==c.id||coupleSelection?.mid!==m.id)throw Error('情侣空间已切换');const state=db.coupleSpaces?.[key];if(state?.status!=='active')throw Error('该空间尚未开通');return state};
  const annotation=meta=>({wallDate:coupleValidDate(meta.wallDate)?meta.wallDate:'',wallTime:/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(meta.wallTime||'')?meta.wallTime:'',wallNote:String(meta.wallNote||'').trim().slice(0,500)});
- Promise.all([import('./phone-couple-memory-entry.mjs?v=16'),import('./phone-couple-furniture-ui.mjs?v=4')]).then(([{mountMemoryEntry},{mountPhotoAlbum}])=>{if(!root.isConnected)return;
+ Promise.all([import('./phone-couple-memory-entry.mjs?v=17'),import('./phone-couple-furniture-ui.mjs?v=4')]).then(([{mountMemoryEntry},{mountPhotoAlbum}])=>{if(!root.isConnected)return;
   const mountFurniture=(route,plane,tools)=>{
    if(route==='daily'){
     const wall=mountPhotoAlbum(plane,tools,{roleName:c.name,maskName:m.name,read:()=>api.posts(current()),readLayout:()=>current().albumLayout||{},writeLayout:(page,value)=>coupleMealMutation(async()=>{const state=current(),layout=state.albumLayout||{},next={...state,albumLayout:{...layout,pages:{...(layout.pages||{}),[page]:value}}};await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[key]:next})}),readPhoto:f=>readMomentPhoto(f,{maxSide:760,quality:.78,maxLength:120000}),
@@ -6440,7 +6481,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.819'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.820'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
