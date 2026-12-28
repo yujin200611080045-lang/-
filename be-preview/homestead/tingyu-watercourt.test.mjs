@@ -769,3 +769,29 @@ test('inspection with empty inventory supports crafting, rooms and both whole vi
   if(!house.fixedLayout)assert.equal(next.furniture.items.length,63);
  }
 });
+
+import {refitCourt} from './villa-rooms.mjs';
+test('old preset anchors can be tidied without moving a custom placement or duplicating stock',()=>{
+ const h=estateFurnitureHouse(decorEstate),{next:{furniture:f}}=arrangeMoonSuite(decorState(),h);
+ const chairs=f.items.filter(r=>r.modelId==='armchair'&&r.placement.z===24.8);
+ assert.equal(chairs.length,2);
+ chairs[0].placement.x=-2;
+ chairs[1].placement.x=1.8;
+ const next=refitCourt(f,h);
+ assert.equal(next.items.find(r=>r.id===chairs[0].id).placement.x,-1.56);
+ assert.equal(next.items.find(r=>r.id===chairs[1].id).placement.x,1.8);
+ assert.equal(chairs[0].placement.x,-2);
+ assert.equal(refitCourt(next,h),null);
+ assert.equal(moonSuite(f,h).pending.length,1);
+});
+test('lower wall caps never coincide with upper floor finish',()=>{
+ const m=createTingyu(),mat=new THREE.Matrix4();
+ try{
+  for(const mesh of m.layers.lower.children)if(mesh.isInstancedMesh&&mesh.geometry.type==='BoxGeometry'){
+   for(let i=0;i<mesh.count;i++){
+    mesh.getMatrixAt(i,mat);
+    assert.ok(Math.abs(mat.elements[13]+mat.elements[5]/2-court.floorY[1])>.001);
+   }
+  }
+ }finally{m.dispose()}
+});

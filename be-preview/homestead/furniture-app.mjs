@@ -2,7 +2,7 @@ import {openHomePreview} from './home-preview.mjs?v=1';
 import {moonNames,moonAlternates,moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=6';
 import {furnitureLinks} from '../phone-shared-furniture.mjs?v=1';
 import {furnishingTarget} from './estate-furniture.mjs?v=2';
-import {villaRooms,roomBill,arrangeVillaRoom,moonSuite,arrangeMoonSuite,refreshMoonSuite,refitKitchen} from './villa-rooms.mjs?v=9';
+import {villaRooms,roomBill,arrangeVillaRoom,moonSuite,arrangeMoonSuite,refreshMoonSuite,refitCourt,refitKitchen} from './villa-rooms.mjs?v=10';
 import {axisAt,axisIndex,bay,pointAt,cellAt,rectAt,edgeAt} from './build-metric.mjs?v=1';
 import {lampSettings} from './light-budget.mjs?v=1';
 import {cellPoint,cellSize} from './build-plan.mjs?v=8';
@@ -316,6 +316,11 @@ export function createFurnitureApp(stage,{inspecting=false,scene,state,commit,si
       const align=button('对齐旧版厨房 · 免费','refit-kitchen');align.disabled=!!draft;card.append(align);
      }
     }catch(error){card.append(make('small',error.message))}
+    try{
+     if(refitCourt(storage,current)){
+      const tidy=button('整理旧版家具 · 免费','refit-court');tidy.disabled=!!draft;card.append(tidy);
+     }
+    }catch(error){card.append(make('small',error.message))}
     const {count:outdated}=refreshMoonSuite(storage,current);
     if(outdated)card.append(button('旧版精装换月白 · '+outdated+' 件','refresh-moon'));
     }
@@ -533,6 +538,9 @@ export function createFurnitureApp(stage,{inspecting=false,scene,state,commit,si
     clearDraft();updateStatus('已收回仓库，附属物也已收回');
    }else if(action==='undo'||action==='redo'){
     await history(action);updateStatus(action==='undo'?'已撤销':'已重做');
+   }else if(action==='refit-court'&&!draft){
+    const next=refitCourt(getFurniture(),house());
+    if(next){await persist(next);updateStatus('已整理旧预设位置的家具，可撤销')}
    }else if(action==='refit-kitchen'&&!draft){
     const next=refitKitchen(getFurniture(),house());
     if(!next)throw Error('厨房已经调整过，保留当前布置');

@@ -30,6 +30,10 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  }
  const batches=new Map(),dummy=new THREE.Object3D();
  function item(layer,mat,shape,x,y,z,w,h,d,angle=0,tilt=0){
+  // Bury lower wall caps inside the slab, keeping the wall foot and walk surface fixed.
+  if(layer==='lower'&&shape==='box'&&!tilt&&Math.abs(y+h/2-court.floorY[1])<.0001){
+   h-=.065;y-=.0325;
+  }
   if(w<=0||h<=0||d<=0)return;
   if(shape==='box'&&!tilt&&mat!=='glass'&&mat!=='reed'){
    const a=Math.abs(Math.cos(angle)),b=Math.abs(Math.sin(angle));

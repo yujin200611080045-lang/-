@@ -35,7 +35,7 @@ export function refitKitchen(furniture,house){
  }
  return {...furniture,items};
 }
-const court=[
+const originalCourt=[
  [
   ['水榭茶座',[['armchair',-2,24.8,1],['armchair',2,24.8,3],['coffee-table',0,24.8],['monstera',-2.38,26.43,2]]],
   ['挑高客厅',[...lounge(-3.25,6.65),['armchair',-5.08,8.45,1],['monstera',-5.55,6.48]]],
@@ -55,6 +55,45 @@ const court=[
   ['东西卧室',[...bedroom(-10,-.43),...bedroom(10,-.43)]]
  ]
 ];
+// Keep previous anchors for occupied homes. Child props stay in host coordinates.
+const adjustments=[{model:'ceiling-lamp',floor:1,x:-10.45,z:14.45,turn:0,nx:-10.45,nz:12.72,nt:0}];
+const court=originalCourt.map((rooms,floor)=>rooms.map(([name,items])=>[name,items.map(([model,x,z,turn=0],i)=>{
+ let nx=x,nz=z,nt=turn;
+ if(model==='double-bed')nz=name==='主卧与衣帽间'?15.35:-.55;
+ if(model==='nightstand'){
+  const bed=items[i-(items[i-1][0]==='double-bed'?1:2)];
+  nx=bed[1]+Math.sign(x-bed[1])*1.22;
+  nz=(name==='主卧与衣帽间'?15.35:-.55)+(name==='主卧与衣帽间'?.825:-.825);
+ }
+ if(name==='主卧与衣帽间'&&['double-bed','nightstand'].includes(model))nt=2;
+ if(name==='水榭茶座'&&model==='armchair')nx=Math.sign(x)*1.56;
+ if(name==='挑高客厅'&&model==='armchair'){nx=-4.85;nz=8.13}
+ if(name==='临窗阅读'&&model==='armchair'){nx=-12.42;nz=14.48}
+ if(name==='家庭厅'&&model==='piano'){nz=-.97;nt=0}
+ if(nx!==x||nz!==z||nt!==turn)adjustments.push({floor,model,x,z,turn,nx,nz,nt});
+ return [model,nx,nz,nt];
+})]));
+function priorAnchor(p,a){
+ return p.levelId===String(a.floor)&&Math.abs(p.x-a.x)<.001&&Math.abs(p.z-a.z)<.001;
+}
+export function refitCourt(furniture,house){
+ if(!house.fixedLayout)return null;
+ const moved=new Set();
+ const items=furniture.items.map(row=>{
+  const p=row.placement;
+  if(p?.buildingId!==house.id||p.parentId)return row;
+  const a=adjustments.find(a=>a.model===row.modelId&&priorAnchor(p,a)&&Math.cos(p.angle-a.turn*Math.PI/2)>.999999);
+  if(!a)return row;
+  moved.add(row.id);
+  return {...row,placement:{...p,x:a.nx,z:a.nz,angle:a.nt*Math.PI/2}};
+ });
+ if(!moved.size)return null;
+ for(const row of items)if(moved.has(row.id)){
+  const issue=placementWithChildrenError(row,house,items);
+  if(issue)throw Error('保留原布局 · '+issue);
+ }
+ return {...furniture,items};
+}
 const modern=[
  [
   ['下沉庭院会客厅',[...lounge(4,11.45),['armchair',6.1,12.86,3],['monstera',.89,14.83]]],
@@ -141,7 +180,7 @@ function moonPlan(house){
   }
  }
  for(const sign of [-1,1])plan.push({floor:0,room:'开放餐厨',model:'dining-chair',x:3.22+sign*.49,z:2.35+sign*.91,turn:sign>0?2:0});
- for(const [floor,room,x,z] of [[0,'水榭茶座',0,24.8],[0,'开放餐厨',3.22,2.35],[0,'临窗阅读',-14,14.48],[1,'家庭厅',-1.8,.86],[1,'主卧',-10.45,14.45]]){
+ for(const [floor,room,x,z] of [[0,'水榭茶座',0,24.8],[0,'开放餐厨',3.22,2.35],[0,'临窗阅读',-14,14.48],[1,'家庭厅',-1.8,.86],[1,'主卧',-10.45,12.72]]){
   plan.push({floor,room,model:'ceiling-lamp',x,z,turn:0});
  }
  for(const floor of [0,1])for(const side of [-1,1])hang(floor,'卧室','curtains',side*8.2,-2,0,0);
@@ -165,7 +204,7 @@ export function moonSuite(furniture,house){
    const p=row.placement;
    return p&&p.buildingId===house.id&&p.levelId===layout.levels[step.floor].level.id&&row.modelId===step.model&&!used.has(row.id)&&
     (step.host?step.host.row&&p.parentId===step.host.row.id:!p.parentId)&&
-    ((Math.abs(p.x-step.x)<.001&&Math.abs(p.z-step.z)<.001)||(house.fixedLayout&&!step.floor&&onOldAnchor(p,step.model)));
+    ((Math.abs(p.x-step.x)<.001&&Math.abs(p.z-step.z)<.001)||(house.fixedLayout&&adjustments.some(a=>a.model===step.model&&a.floor===step.floor&&a.nx===step.x&&a.nz===step.z&&priorAnchor(p,a)))||(house.fixedLayout&&!step.floor&&onOldAnchor(p,step.model)));
   });
   if(existing){step.row=existing;used.add(existing.id)}
   else pending.push(step);

@@ -1,6 +1,6 @@
 import {openHomePreview} from './home-preview.mjs?v=1';
 import {furnishingTarget} from './estate-furniture.mjs?v=2';
-import {villaRooms} from './villa-rooms.mjs?v=9';
+import {villaRooms} from './villa-rooms.mjs?v=10';
 import {estateCost,planEstateConstruction,planEstateRemoval} from './tingyu-estate-lifecycle.mjs?v=2';
 import {isCanopyVilla,villaCourtyardCost,planVillaCourtyard} from './villa-courtyard.mjs?v=2';
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=4';
