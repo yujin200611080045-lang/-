@@ -552,3 +552,18 @@ test('Moon tea service saves independently and reserves only the higher surface'
  const quilt=createMoon(furnitureCatalog['double-bed']).getObjectByName('moonQuilt');
  assert.ok(quilt.children.length>=2);
 });
+
+test('pond galleries keep supports on the outer edges and a clear water view',()=>{
+ const model=createTingyu(),posts=[],matrix=new THREE.Matrix4(),scale=new THREE.Vector3();
+ model.layers.garden.traverse(mesh=>{
+  if(!mesh.isInstancedMesh||mesh.geometry.type!=='BoxGeometry')return;
+  for(let i=0;i<mesh.count;i++){
+   mesh.getMatrixAt(i,matrix);scale.setFromMatrixScale(matrix);
+   const x=matrix.elements[12],z=matrix.elements[14];
+   if(z>court.pool[1]&&z<court.pool[3]+1.8&&Math.abs(x)>=court.pool[2]&&scale.y>2&&scale.x<.3&&scale.z<.3)posts.push(x);
+  }
+ });
+ model.dispose();
+ for(const side of [-1,1])assert.equal(posts.filter(x=>side*x>court.pool[2]+2).length,3);
+ assert.equal(posts.length,6);
+});

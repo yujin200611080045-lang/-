@@ -64,8 +64,15 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
    run(band?'wall':'darkWood',a,b,0,sill,.16);
    run(band?'wall':'darkWood',a,b,top,h,.16);
    run('glass',a,b,sill,top,.035);
-   const n=Math.max(1,Math.ceil((b-a)/2.8));
-   for(let i=0;i<=n;i++){const p=a+(b-a)*i/n;run('darkWood',Math.max(a,p-.055),Math.min(b,p+.055),sill,top,.12);}
+   // The tea pavilion has continuous glazing between its four corner posts.
+   // Frame only the entrance jambs there. Keep wide bays on the main facade.
+   const tea=layer==='garden',n=tea?1:Math.ceil((b-a)/(band?3.8:5.6));
+   for(let i=0;i<=n;i++){
+    const p=a+(b-a)*i/n;
+    if(tea&&(p<.001||p>L-.001))continue;
+    const half=i===0||i===n?.033:.028;
+    run('darkWood',Math.max(a,p-half),Math.min(b,p+half),sill,top,.075);
+   }
   }
  }
  function mesh(layer,mat,vertices,indices){
@@ -257,15 +264,14 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  // Main hall retains its axial timber frame and tall glazing.
  for(const sign of [-1,1]){
   const x=sign*(mainHalf-.06);
-  box('lower','darkWood',x,2.41,mainFront,.22,4.18,.22);
-  box('upper','darkWood',x,6.32,mainFront,.22,3.6,.22);
-  for(let i=0;i<6;i++){const xx=x-sign*(.12+i*.105);box('lower','darkWood',xx,2.41,mainFront+.09,.041,4.18,.075);box('upper','darkWood',xx,6.32,mainFront+.09,.041,3.6,.075)}
-  for(const xx of [sign*(mainHalf+.05),sign*(groundOuter-.05)])box('lower','darkWood',xx,2.42,wingFront,.19,4.2,.19);
-  for(const xx of [sign*(mainHalf+.05),sign*(wingOuter-.05)])box('upper','darkWood',xx,6.32,upperFront,.18,3.6,.18);
+  box('lower','darkWood',x,2.41,mainFront,.15,4.18,.15);
+  box('upper','darkWood',x,6.32,mainFront,.15,3.6,.15);
+  box('lower','darkWood',sign*(groundOuter-.05),2.42,wingFront,.135,4.2,.135);
+  box('upper','darkWood',sign*(wingOuter-.05),6.32,upperFront,.135,3.6,.135);
   bar('upper','darkWood',sign*mainHalf,upperFront,sign*wingOuter,upperFront,4.66,.22,.18);
  }
  slab('ground','deck',court.porch,.32,.32);
- for(const x of [-mainHalf+.1,mainHalf-.1])box('lower','darkWood',x,2.35,Z(11.65),.15,4.06,.15);
+
  // Symmetric wider paths and two light roofed galleries along the pond.
  const pathOuter=mainHalf+2.55,pathEnd=p[3]+1.8,gateZ=s[3];
  floorUnion([...circulation.sidePaths,circulation.frontPath,circulation.entryPath],[],'ground',.035,.15,'deck');
@@ -278,11 +284,12 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  for(const sign of [-1,1]){
   const xa=sign<0?-pathOuter:p[2],xb=sign<0?p[0]:pathOuter;
   for(let i=0;i<2;i++)slab('ground','stone',[xa,p[1]+i*.45,xb,p[1]+.45+i*.45],.22-i*.1,.2);
-  // Shallow continuous wooden soffit and slim perimeter posts; no solid walls.
+  // Three outer supports carry short cantilever beams. Keep the pond side open.
   canopy(xa-.12,p[1]+.85,xb+.12,pathEnd,3.05);
-  for(const z of [p[1]+1.05,p[1]+4.1,p[1]+7.15,pathEnd-.2]){
-   box('garden','darkWood',sign*(pathOuter-.12),1.47,z,.14,2.88,.14);
-   box('garden','darkWood',sign*(mainHalf+.12),1.47,z,.12,2.88,.12);
+  const start=p[1]+1.05,end=pathEnd-.2;
+  for(const z of [start,(start+end)/2,end]){
+   box('garden','darkWood',sign*(pathOuter-.12),1.415,z,.135,2.77,.135);
+   bar('roof','darkWood',xa,z,xb,z,2.835,.12,.135);
   }
  }
  slab('ground','stone',court.bridge,.32,.20);
@@ -290,7 +297,7 @@ export function createTingyu({inspectionLanding=false,liveTerrain=false}={}){
  const [a,b,c,d]=court.tea,ty=.32,th=2.8;
  const opening=(c-a-(court.bridge[2]-court.bridge[0]))/2;
  for(const w of [[a,b,c,b,'glass',[[opening,c-a-opening]]],[a,b,a,d,'glass'],[c,b,c,d,'glass'],[a,d,c,d,'glass']])wall('garden',w,ty,th);
- for(const x of [a,c])for(const z of [b,d])box('garden','darkWood',x,ty+th/2,z,.15,th,.15);
+ for(const x of [a,c])for(const z of [b,d])box('garden','darkWood',x,ty+th/2,z,.105,th,.105);
  hipRoof(0,(b+d)/2,c-a+.9,d-b+.9,3.25,.72,.46);
  // Outer courtyard wall and a centred entry pavilion. No rear tea access.
  const edgeX=s[2],gateHalf=2.15;
