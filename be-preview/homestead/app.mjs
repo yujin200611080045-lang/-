@@ -29,9 +29,9 @@ import {prepareIslandHome,swapIsland,enterExpandedIsland,originalMap,legacyMap,e
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=3';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
 import {startHarvestUI} from './harvest-ui.mjs?v=16';
-import {createFurnitureApp} from './furniture-app.mjs?v=28';
+import {createFurnitureApp} from './furniture-app.mjs?v=29';
 import {reconcileFurniture} from './furniture-state.mjs?v=40';
-import {announce,createBuildingApp} from './build-app.mjs?v=114';
+import {announce,createBuildingApp} from './build-app.mjs?v=115';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=17';
 
 // Only retain the user-selected File reference in the current phone tab.
@@ -528,7 +528,7 @@ export async function startHomestead(stage,{home,save,signal,onSharedFurniture=n
   }
   const lifeTimer=inspecting||diagnosticMode==='no-life'||avatarTest.single?0:setInterval(tickLife,1000);signal.addEventListener('abort',()=>clearInterval(lifeTimer),{once:true});
   building=createBuildingApp(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,
-   openOutdoor:(category,kind)=>outdoor.open(category,kind),openFurniture:()=>furniture.open()});
+   openOutdoor:(category,kind)=>outdoor.open(category,kind),openFurniture:target=>furniture.open(target)});
   decorate.onclick=()=>{
    const target=world.indoorLocation();
    if(target){interactions?.close();harvest?.clear();furniture.open(target.house,target.floor)}

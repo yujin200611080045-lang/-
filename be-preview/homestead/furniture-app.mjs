@@ -1,3 +1,4 @@
+import {openHomePreview} from './home-preview.mjs?v=1';
 import {moonNames,moonAlternates,moonParts,palette,moonTops,roundTable,topAt} from './moon-style.mjs?v=6';
 import {furnitureLinks} from '../phone-shared-furniture.mjs?v=1';
 import {furnishingTarget} from './estate-furniture.mjs?v=2';
@@ -272,9 +273,10 @@ export function createFurnitureApp(stage,{scene,state,commit,signal,approach,ent
  }
  function renderCatalog(){
   const tabs=make('div',null,{class:'beFurnishRow beFurnishTabs'});
-  const views=mode==='decorate'?[['warehouse','家具仓库'],['craft','制作'],['placed','已摆放'],['presets','预设布置']]:[['craft','制作'],['warehouse','家具仓库']];
+  const views=mode==='decorate'?[['warehouse','家具仓库'],['craft','制作'],['placed','已摆放'],['presets','预设装修']]:[['craft','制作'],['warehouse','家具仓库']];
   for(const [id,label] of views)tabs.append(button(label,'tab:'+id,{'aria-pressed':String(tab===id)}));
-  const gallery=make('a','月白展厅',{href:new URL('./moon.html?v=4',import.meta.url).href,target:'_blank',rel:'noopener'});
+  const gallery=make('button','月白展厅',{type:'button'});
+  gallery.onclick=()=>openHomePreview('./moon.html?v=5','月白展厅',signal);
   gallery.style.cssText='color:inherit;white-space:nowrap;padding:8px';tabs.append(gallery);
   const controls=make('div',null,{class:'beFurnishRow beFurnishFilter'});
   if(tab!=='presets'){

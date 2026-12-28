@@ -1,3 +1,6 @@
+import {openHomePreview} from './home-preview.mjs?v=1';
+import {furnishingTarget} from './estate-furniture.mjs?v=2';
+import {villaRooms} from './villa-rooms.mjs?v=8';
 import {estateCost,planEstateConstruction,planEstateRemoval} from './tingyu-estate-lifecycle.mjs?v=2';
 import {isCanopyVilla,villaCourtyardCost,planVillaCourtyard} from './villa-courtyard.mjs?v=2';
 import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=4';
@@ -24,7 +27,7 @@ export function announce(stage,text){
 }
 
 export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOutdoor,openFurniture,signal}){
- let overlay,editor,placement,pointer,pendingFrame=0,paintFrame=0,savePending=false,stopThumbnails,activeTab='presets',activeRank='1',activeOutdoor='';
+ let overlay,editor,placement,pointer,pendingFrame=0,paintFrame=0,savePending=false,stopThumbnails,activeTab=state().estates?.length||state().buildings.some(b=>villaRooms(b,0).length)?'decor':'presets',activeRank='1',activeOutdoor='';
  let presets,estateSurveyTimer=0;
  const thumbnails=new Map();
  const canvas=stage.querySelector('.beIslandCanvas')??stage.querySelector('canvas');
@@ -61,9 +64,9 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
   scene.setPaused(true);setMode('editor');
   const root=makeRoot('beBuildBoard');
   root.setAttribute('aria-label','建造管理');
-  root.innerHTML='<header class="beBuildHead"><button type="button" data-build-back>返回岛屿</button><button type="button" data-furniture-craft>家具制作</button><strong>建造</strong><span></span></header>'+
-   '<div class="beBuildTabs beBuildMainTabs" role="navigation" aria-label="建造分类"><button type="button" data-build-tab="presets">预设图纸</button><button type="button" data-build-tab="drafts">我的图纸</button><button type="button" data-build-tab="outdoor">户外设施</button><button type="button" data-new-plan>自由设计</button></div>'+
-   '<div class="beBuildLists"><section data-outdoor-page hidden aria-label="户外设施"><div class="beOutdoorCategories" aria-label="设施分类">'+Object.entries(outdoorBuildCategories).map(([key,label])=>'<button type="button" data-outdoor-filter="'+key+'">'+label+'</button>').join('')+'</div><div class="beOutdoorManage" data-outdoor-manage></div><p class="beOutdoorGuide">选择设施即可在岛上预览、旋转并建造。</p><div class="beOutdoorCards" data-outdoor-grid></div></section><label data-preset-filter>建筑等级 <select aria-label="建筑等级" data-preset-rank><option value="1">Lv.1 原始住所</option><option value="2">Lv.2 田园住宅</option><option value="3">Lv.3 童话住宅</option><option value="4">Lv.4 花园别墅</option><option value="5">Lv.5 高级住宅</option><option value="legacy">全部原有图纸</option></select></label><div data-preset-grid aria-label="预设图纸"></div><div data-saved-plans hidden><h2>我的图纸</h2><div data-blueprints></div><h2>已有建筑</h2><div data-buildings></div></div><p role="status"></p></div>';
+  root.innerHTML='<header class="beBuildHead"><button type="button" data-build-back>返回岛屿</button><strong>建造</strong><button type="button" data-furniture-craft>家具仓库与制作</button></header>'+
+   '<div class="beBuildTabs beBuildMainTabs" role="navigation" aria-label="建造分类"><button type="button" data-build-tab="presets">建房图纸</button><button type="button" data-build-tab="decor">预设装修</button><button type="button" data-build-tab="drafts">我的建筑</button><button type="button" data-build-tab="outdoor">户外设施</button></div>'+
+   '<div class="beBuildLists"><section data-decor hidden><h2>选择已建住宅</h2><div data-homes></div><h2>家具看样</h2><button type="button" data-moon>月白展厅 · 仅预览试色</button></section><section data-outdoor-page hidden aria-label="户外设施"><div class="beOutdoorCategories" aria-label="设施分类">'+Object.entries(outdoorBuildCategories).map(([key,label])=>'<button type="button" data-outdoor-filter="'+key+'">'+label+'</button>').join('')+'</div><div class="beOutdoorManage" data-outdoor-manage></div><p class="beOutdoorGuide">选择设施即可在岛上预览、旋转并建造。</p><div class="beOutdoorCards" data-outdoor-grid></div></section><label data-preset-filter>建筑等级 <select aria-label="建筑等级" data-preset-rank><option value="1">Lv.1 原始住所</option><option value="2">Lv.2 田园住宅</option><option value="3">Lv.3 童话住宅</option><option value="4">Lv.4 花园别墅</option><option value="5">Lv.5 高级住宅</option><option value="legacy">全部原有图纸</option></select></label><div data-preset-grid aria-label="预设图纸"></div><div data-saved-plans hidden><button type="button" data-new-plan>＋ 自由设计图纸</button><h2>我的图纸</h2><div data-blueprints></div><h2>已有建筑</h2><div data-buildings></div></div><p role="status"></p></div>';
   const drafts=root.querySelector('[data-blueprints]'),existing=root.querySelector('[data-buildings]'),status=root.querySelector('[role=status]');
   const gallery=root.querySelector('[data-preset-grid]'),saved=root.querySelector('[data-saved-plans]');
   const outdoorPage=root.querySelector('[data-outdoor-page]'),outdoorGrid=root.querySelector('[data-outdoor-grid]'),outdoorManage=root.querySelector('[data-outdoor-manage]');
@@ -81,9 +84,8 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
    presets??=[...listBuildingPresets(),...listPreviewPresets()];
    const visible=presets.filter(item=>item.id!=='modern-canopy-villa'&&(activeRank==='legacy'?item.legacy:item.rank===Number(activeRank)));
    if(activeRank==='5'){
-    const link=document.createElement('a');link.className='beBuildPresetCard';
-    link.href=new URL('./tingyu-watercourt-preview.html',import.meta.url).href;
-    link.target='_blank';link.rel='noopener';
+    const link=button('','tour');link.className='beBuildPresetCard';
+    link.onclick=()=>openHomePreview('./tingyu-watercourt-preview.html','听雨水院',signal);
     link.append(line('Lv.5 · 听雨水院','strong'),line('新版新中式 · 五间卧室均带独立卫浴和衣帽间','small'),line('三维设计预览','small'));
     const survey=button('在岛上预览选址','estate-survey');survey.className='beBuildPresetCard';survey.append(line('实际尺寸 · 地基与施工选址','small'));
     gallery.append(link,survey);
@@ -125,6 +127,9 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
    }
   }
   function selectTab(){
+   root.querySelector('.beBuildLists').scrollTop=0;
+   root.querySelector('[data-decor]').hidden=activeTab!=='decor';
+   status.textContent='';
    for(const tab of root.querySelectorAll('[data-build-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.buildTab===activeTab));
    gallery.hidden=activeTab!=='presets';filter.hidden=gallery.hidden;saved.hidden=activeTab!=='drafts';outdoorPage.hidden=activeTab!=='outdoor';
    if(!gallery.hidden)renderPresets();
@@ -140,7 +145,18 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
    card.append(left,right);return card;
   }
   function render(){
-   const current=state();drafts.replaceChildren();existing.replaceChildren();
+   const current=state(),homes=root.querySelector('[data-homes]');
+   homes.replaceChildren();
+   for(const item of [...(current.estates??[]),...current.buildings]){
+    const house=furnishingTarget(current,item.id);
+    if(!house)continue;
+    const suite=villaRooms(house,0).length;
+    homes.append(row(house.fixedLayout?'听雨 · 水院':house.plan.name,
+     house.fixedLayout?'月白全屋精装 · 含水榭':suite?'按楼层选择房间套装':'此户型支持手动摆放',
+     [[suite?'查看预设装修':'手动装修','decorate-house']],item.id));
+   }
+   if(!homes.children.length)homes.append(line('还没有建成的住宅。先建好听雨水院，再选月白全屋精装。'),button('查看听雨水院图纸','find-court'));
+   drafts.replaceChildren();existing.replaceChildren();
    for(const plan of current.blueprints){
     drafts.append(row(plan.name,plan.levels.length+' 层',[
      ['打开','open-plan'],['复制','copy-plan'],[confirm==='plan:'+plan.id?'确认删除':'删除','delete-plan'],
@@ -163,6 +179,16 @@ export function createBuildingApp(stage,{scene,state,commit,enterOverview,openOu
    const dom=event.target.closest('button');
    if(!dom||savePending)return;
    if(dom.hasAttribute('data-build-back')){release();scene.setPaused(false);return}
+   if(dom.hasAttribute('data-moon')){openHomePreview('./moon.html?v=5','月白展厅',signal);return}
+   if(dom.hasAttribute('data-find-court')){
+    activeRank=rankSelect.value='5';activeTab='presets';
+    stopThumbnails?.();stopThumbnails=undefined;gallery.replaceChildren();pictures.clear();selectTab();return;
+   }
+   if(dom.dataset.decorateHouse){
+    const target=furnishingTarget(state(),dom.dataset.decorateHouse);
+    if(target){release();scene.setPaused(false);openFurniture(target)}
+    return;
+   }
    if(dom.dataset.buildTab){activeTab=dom.dataset.buildTab;selectTab();return}
    if(dom.hasAttribute('data-outdoor-filter')){activeOutdoor=dom.dataset.outdoorFilter;renderOutdoor();return}
    if(dom.dataset.outdoorKind){const kind=dom.dataset.outdoorKind,entry=outdoorCatalog[kind];if(entry){release();openOutdoor(entry.category,kind)}return}
