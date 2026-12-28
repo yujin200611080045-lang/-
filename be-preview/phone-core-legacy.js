@@ -916,7 +916,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.831',
+      '导航栏位置检测 · V0.10.1.832',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -3131,6 +3131,56 @@ function beBeautifyPage(){
 }
 
 let beDesktopPageIndex=0,beDesktopPageAnchor,beDesktopDrag;
+// Start imports on contact. Keep the desktop alive until the selected module is ready.
+function beDesktopLaunch(root){
+ const loaders=new Map([
+  ['cards',window.__beLoadProfilePage],['masks',window.__beLoadProfilePage],
+  ['settings',window.__beLoadSettingsPage],['game',window.__beLoadGames],
+  ['music',window.__beLoadMusic],['reading',window.__beLoadReading],
+  ['multiplayer',window.__beLoadMultiplayer],['cognitivehub',window.__beLoadCognitiveHub],
+  ['creation',()=>import('./phone-creative.mjs?v=28')],
+  ['homestead',()=>import('./homestead/island-atlas.mjs?v=2')]
+ ]);
+ let pending;
+ const warm=key=>loaders.get(key)?.().catch(()=>{});
+ root.addEventListener('pointerdown',e=>{
+  const btn=e.target.closest('[data-be-app]');
+  if(btn&&e.isPrimary!==false)warm(btn.dataset.beApp);
+ },{passive:true});
+ // Warm only small, frequently used forms, one per idle slot.
+ if(window.requestIdleCallback&&!navigator.connection?.saveData){
+  const queue=['settings','cards','chatsettings'];
+  loaders.set('chatsettings',window.__beLoadChatSettings);
+  const next=()=>window.requestIdleCallback(()=>{
+   if(!root.isConnected||document.hidden||pending)return;
+   Promise.resolve(warm(queue.shift())).then(()=>{if(queue.length)next()});
+  });
+  next();
+ }
+ return (btn,open)=>{
+  pending?.cancel();
+  const key=btn.dataset.beApp,load=loaders.get(key);
+  // Motion permission must be requested inside the original click.
+  if(!load||key==='homestead')return open();
+  const opacity=btn.style.opacity;btn.style.opacity='.62';
+  const launch={cancel(){
+   clearTimeout(timer);
+   btn.removeAttribute('aria-busy');
+   btn.style.opacity=opacity;
+   pending=null;
+  }};
+  pending=launch;
+  btn.setAttribute('aria-busy','true');
+  function finish(){
+   if(pending!==launch)return;
+   launch.cancel();
+   if(root.isConnected&&view==='home')open();
+  }
+  // On a slow network hand off to the existing cancellable loading page.
+  const timer=setTimeout(finish,900);
+  load().then(finish,finish);
+ };
+}
 function beHomePage(){
  beDesktopDrag?.dispose();beDesktopDrag=undefined;
  beLyricWidgetController?.dispose();beLyricWidgetController=undefined;
@@ -3153,7 +3203,7 @@ function beHomePage(){
  function appTile(key,name,inDock=false){
   if(key==='research')return '';
   const glyph=state.style==='paper'&&icons[key]?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[key]+'</svg>':tablerSvg(key,state.style);
-  return '<button type="button" class="beApp" data-be-app="'+key+'"'+(inDock?'':' data-desktop-item="'+key+'"')+
+  return '<button type="button" class="beApp" style="touch-action:manipulation" data-be-app="'+key+'"'+(inDock?'':' data-desktop-item="'+key+'"')+
    ' aria-label="'+name+(live.has(key)?'':'（占位）')+'"'+(inDock?' title="'+name+'"':'')+
    '><span class="beTile bePaper">'+glyph+'</span>'+(inDock?'':'<span class="beAppName">'+name+'</span>')+'</button>';
  }
@@ -3224,7 +3274,8 @@ function beHomePage(){
   await beSaveDesktop({...normalizeDesktop(db.desktop),note:text,noteFont:font});
   if(view==='home')beHomePage();
  },state.noteFont);
- for(const btn of shell.querySelectorAll('[data-be-app]'))btn.addEventListener('click',()=>{const key=btn.dataset.beApp;if(key==='outing'){beOpenPark();return}if(!live.has(key)){beHomePlaceholder(entries.find(e=>e[0]===key)[1]);return}if(key==='social'){socialTab='messages';socialQuery=''}openApp(key)});
+ const launchApp=beDesktopLaunch(root);
+ for(const btn of shell.querySelectorAll('[data-be-app]'))btn.addEventListener('click',()=>launchApp(btn,()=>{const key=btn.dataset.beApp;if(key==='outing'){beOpenPark();return}if(!live.has(key)){beHomePlaceholder(entries.find(e=>e[0]===key)[1]);return}if(key==='social'){socialTab='messages';socialQuery=''}openApp(key)}));
  const weatherArt=state.pages.flat().find(id=>['atmosphere','weatherorb'].includes(id)&&state.weatherEffects[id].wallpaper);
  if(weatherArt){const a=state.weatherEffects[weatherArt],fx=document.createElement('div');fx.className='beWeatherWallpaperFx';fx.setAttribute('aria-hidden','true');fx.style.cssText='--wx-color:'+a.color+';--wx-opacity:'+a.opacity+';--wx-speed:'+a.speed;fx.innerHTML='<span class="beWeatherCloud"></span><span class="beWeatherSun"></span><span class="beWeatherParticles">'+beWeatherParticles(Math.round(a.density*48))+'</span>';root.prepend(fx)}
  for(const btn of shell.querySelectorAll('.beWeatherButton,.beDesktop .beWeatherArtButton'))window.__beWeather.mount(btn);
@@ -6505,7 +6556,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.831'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.832'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
