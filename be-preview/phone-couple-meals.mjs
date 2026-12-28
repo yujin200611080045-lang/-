@@ -85,6 +85,10 @@ export function mealImpressionMaterials(value){
  }
  return real.sort((a,b)=>String(b.time).localeCompare(String(a.time)));
 }
+export function diningMealEvidence(value){
+ const explicit=Object.values(mealImpressions(value)),seen=new Set(explicit.map(x=>x.recordId));
+ return [...explicit,...mealImpressionMaterials(value).filter(x=>!seen.has(x.recordId)&&x.id.includes(':legacy:'))].sort((a,b)=>String(b.time).localeCompare(String(a.time)));
+}
 export function mealImpressionContext(value){
  const rows=mealImpressionMaterials(value).slice(0,10);
  return rows.length?'个人餐食记忆（只在相关时自然想起，不必逐条复述）：'+rows.map(r=>r.text+'（'+r.time.slice(0,10)+'）').join('；'):'';

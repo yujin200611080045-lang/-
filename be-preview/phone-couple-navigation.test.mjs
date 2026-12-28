@@ -42,7 +42,7 @@ test('each active feature is owned by exactly one category; no redundant chat sh
  // Scope ownership to page content, not the global management drawer.
  const markup=categories.map(k=>f.open(k).split('<div class="beCoupleDrawerShade"')[0]);
  const featureRoutes=markup.flatMap(m=>[...m.matchAll(/class="beCoupleFeature" data-couple-link="([^"]+)"/g)].map(x=>x[1]));
- assert.deepEqual(featureRoutes.sort(),['daily','gifts','love-notes','meals','pets','rewards','settings-linked']);
+ assert.deepEqual(featureRoutes.sort(),['daily','food-favorites','fridge','gifts','kitchen','love-notes','meals','pets','recipes','rewards','settings-linked','tastes']);
  assert.equal(new Set(featureRoutes).size,featureRoutes.length);
  assert.doesNotMatch(markup.join(''),/coupleGoChat\(\)|两个人的聊天|去找对方说说话|餐食照片墙|心事角落|关系修复|恋爱档案|专属纪念物<\/strong>|积分兑换<\/strong>/);
  assert.match(f.open('life'),/饭菜分享 · 餐食手账/);
@@ -143,3 +143,5 @@ test('love notes have a distinct readable page and a return to study',()=>{
  assert.match(f.open('love-notes'),/id="coupleExtra"/);assert.match(f.shell.innerHTML,/返回书房/);assert.equal(f.rendered(),'love-notes');
  assert.doesNotMatch(fixture(false).open('love-notes'),/id="coupleExtra"/);
 });
+
+test('all dining furniture features lead to individual scoped pages',()=>{const f=fixture();for(const route of ['recipes','tastes','fridge','food-favorites','kitchen']){assert.match(f.open('life'),new RegExp('data-couple-link="'+route+'"'));assert.match(f.open(route),/id="coupleExtra"/);assert.match(f.shell.innerHTML,/返回餐厅/);assert.equal(f.rendered(),route);assert.doesNotMatch(fixture(false).open(route),/id="coupleExtra"/)}});

@@ -190,3 +190,32 @@
 #shell .beLoveNoteContent{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.95;padding:18px 0 8px;color:#333}
 #shell .beLoveNotesEmpty{text-align:center;padding:70px 0;color:#999;font-size:13px}
 #shell .beLoveNotesEmpty small{font-size:11px}
+
+/* Five independent dining pages. Pure white paper and restrained controls. */
+#shell .beCouplePage:is([data-couple-section="recipes"],[data-couple-section="tastes"],[data-couple-section="fridge"],[data-couple-section="food-favorites"],[data-couple-section="kitchen"]){background:#fff!important;color:#292929!important;color-scheme:light}
+#shell .beCouplePage:is([data-couple-section="recipes"],[data-couple-section="tastes"],[data-couple-section="fridge"],[data-couple-section="food-favorites"],[data-couple-section="kitchen"])>.beCoupleBackdrop{display:none!important}
+#shell .beDiningLife{max-width:600px;margin:auto;padding:20px 4px 65px;color:#292929}
+#shell .beDiningLife>header{padding:16px 0 22px}#shell .beDiningLife>header small{font-size:10px;letter-spacing:.23em;color:#929292}#shell .beDiningLife h1{font-size:26px;font-weight:400;margin:10px 0}#shell .beDiningLife>header p{color:#767676;font-size:13px;line-height:1.6;margin:0}
+#shell .beDiningLife h2{font-size:16px;font-weight:500;margin:8px 0}#shell .beDiningLife p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:13px;margin:6px 0}#shell .beDiningLife small{font-size:11px;color:#777}#shell .beDiningLifeStatus{color:#a04848}#shell .beDiningLifeStatus:empty{display:none}
+#shell .beDiningLife button{background:none!important;color:#333!important;border:1px solid #dedede!important;border-radius:5px;padding:8px 11px;min-height:34px;font-size:12px;box-shadow:none}
+#shell .beDiningLife .beDiningAdd{margin:8px 0 18px}#shell .beDiningLifeEntry,#shell .beDiningEvidenceItem{border-top:1px solid #e7e7e7;padding:17px 0 19px}#shell .beDiningLifeMeta{display:flex;justify-content:space-between;gap:8px;color:#888;font-size:11px}
+#shell .beDiningLifeActions,#shell .beDiningIngredientChoices{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}#shell .beDiningLifeActions button{border:0!important;padding:5px 6px;color:#666!important}
+#shell .beDiningLifeForm{padding:17px 0 22px;border-top:1px solid #e7e7e7;display:grid;gap:12px}#shell .beDiningLifeForm label{display:grid;gap:6px;font-size:12px;color:#555}
+#shell .beDiningLifeForm :is(input:not([type=checkbox]),textarea,select){width:100%;box-sizing:border-box;background:#fff!important;color:#292929!important;border:1px solid #ddd;border-radius:5px;padding:9px;font:inherit;min-width:0}
+#shell .beDiningLifeForm .beDiningCheck{display:flex;align-items:center;gap:8px}#shell .beDiningCheck input{width:auto}#shell .beDiningLifeForm button[type=submit]{background:#333!important;color:#fff!important}
+#shell .beDiningEmpty{color:#999;text-align:center;padding:45px 0}#shell .beDiningEvidenceList{padding:8px 0 20px}#shell .beDiningEvidence{color:#777;font-size:12px}#shell .beDiningReply{display:block;border-left:2px solid #ddd;padding-left:8px;margin-top:8px}
+#shell [data-dining-page="fridge"] .beDiningLifeEntry{padding:17px;margin:14px 0;background:#fffaf8;border:1px solid #eadfdb;box-shadow:0 2px 3px #00000008;transform:rotate(-.7deg)}#shell [data-dining-page="fridge"] .beDiningLifeEntry[data-actor="user"]{background:#f8f9fb;border-color:#e3e4e8;transform:rotate(.6deg)}
+#shell .beDiningCooking{padding:12px 0 24px}#shell .beDiningCookStep{display:grid;gap:6px;border-top:1px solid #ddd;padding:14px 0}#shell .beDiningCookStep[data-done="true"]{opacity:.65}#shell .beDiningCookStep>span{font-size:15px}#shell .beDiningCookStep button{justify-self:start}#shell .beDiningHomeLink{border-top:1px solid #ddd;padding:20px 0}#shell .beDiningHistoryTitle{margin-top:24px}
+#shell .beDiningHomeReturn{position:absolute;z-index:105;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);background:#fff!important;color:#333!important;border:1px solid #ddd;border-radius:8px;padding:9px 12px;font-size:12px}
+
+#shell .beDiningWork{display:grid;gap:10px;padding:12px 0}
+#shell .beDiningWorkOptions{display:flex;flex-wrap:wrap;gap:6px}
+#shell .beDiningWorkOptions button[aria-pressed="true"]{background:#e8eee9!important;border-color:#bccfc0!important}
+#shell .beDiningWork button:disabled{opacity:.35}
+#shell .beDiningWorkIllustration{position:relative;height:102px;background:#faf9f7;border:1px solid #efede9;border-radius:8px;display:grid;place-items:center;overflow:hidden}
+#shell .beDiningWorkIllustration span{display:block;width:100px;height:68px;background:#dbc3ad;border-radius:9px;box-shadow:inset 0 0 0 4px #cbb199}
+#shell .beDiningWorkIllustration i,#shell .beDiningWorkIllustration b{position:absolute;display:block;background:#c9a597;width:20px;height:17px;border-radius:50%;transform:translate(-16px,-5px)}
+#shell .beDiningWorkIllustration b{background:#a6b89d;transform:translate(15px,7px)}
+#shell .beDiningWorkIllustration[data-work-icon="1"] span{background:#777;border:4px solid #555;width:78px;height:78px;border-radius:50%;box-shadow:inset 0 0 0 4px #a9a9a9}
+#shell .beDiningWorkIllustration[data-work-icon="1"]::after{content:'';position:absolute;left:calc(50% + 40px);width:47px;height:11px;border-radius:6px;background:#777}
+#shell .beDiningWorkIllustration[data-work-icon="2"] span{background:#fff;border:4px solid #e2dfdc;width:80px;height:80px;border-radius:50%;box-shadow:inset 0 0 0 2px #f3f1ee}

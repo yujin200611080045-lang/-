@@ -38,7 +38,7 @@ import {attachBuildingInteractions} from './build-interactions.mjs?v=16';
 // The island releases parsed geometry on exit; the separate device vault is optional.
 let sessionMochiFile=null;
 
-export async function startHomestead(stage,{home,save,signal,restart=()=>location.reload(),identity=null,entryPoint=null,returnToAtlas=()=>{},openInspection=null,exitInspection=returnToAtlas,diagnosticMode='',recoveryMode=false}){
+export async function startHomestead(stage,{home,save,signal,onMealPrepared=null,restart=()=>location.reload(),identity=null,entryPoint=null,returnToAtlas=()=>{},openInspection=null,exitInspection=returnToAtlas,diagnosticMode='',recoveryMode=false}){
  if(signal.aborted)return;
  const avatarTest=avatarDiagnostic(diagnosticMode);
  const inspecting=diagnosticMode==='house-inspection';
@@ -489,7 +489,7 @@ export async function startHomestead(stage,{home,save,signal,restart=()=>locatio
      if(!a.automatic)announce(stage,a.name+' · 已到达');
      if(a.person?.kind==='card')try{await identity.recordActivity(a.person.key,a.name,lifeContext(island.seed,Date.now(),a.person.state??{}),snap.at)}catch(e){console.warn('生活记录',e.message)}
 
-     if(!a.automatic&&['烹饪','用餐'].includes(a.name))try{await commitIsland(a.name==='烹饪'?prepareMeal(island):eatMeal(island),[]);announce(stage,a.name==='烹饪'?'已制作一份家常料理':'已享用一份家常料理')}catch(e){announce(stage,e.message)}
+     if(!a.automatic&&['烹饪','用餐'].includes(a.name))try{await commitIsland(a.name==='烹饪'?prepareMeal(island):eatMeal(island),[]);announce(stage,a.name==='烹饪'?'已制作一份家常料理':'已享用一份家常料理');if(a.name==='烹饪'&&onMealPrepared)try{await onMealPrepared(a.person)}catch(e){announce(stage,'料理已制作，共同厨房同步失败：'+e.message)}}catch(e){announce(stage,e.message)}
 
      if(['换装','保存穿搭','整理发型与饰品','查看外观','调整姿势'].includes(a.name)&&a.person&&!a.automatic){identity.open(a.person.key,refreshLook,a.name);}
     }else if(snap.activity.phase==='ended')pendingAction=null;

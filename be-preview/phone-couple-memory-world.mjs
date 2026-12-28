@@ -1,5 +1,5 @@
 import * as T from './park-vendor/three.module.js';
-import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions} from './phone-couple-memory-models.mjs?v=7';
+import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions} from './phone-couple-memory-models.mjs?v=8';
 import {createAlbumModel} from './phone-couple-album-model.mjs?v=3';
 import {roomThemes} from './phone-couple-room-state.mjs?v=7';
 const vertex='attribute vec3 memoryColor; attribute float memoryAlpha; varying vec3 vN,vC; varying float vA; void main(){vN=normal;vC=memoryColor;vA=memoryAlpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -16,7 +16,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
  const layer=document.createElement('div');layer.className='beMemoryLabels';host.append(layer);
  const shadows=document.createElement('div');shadows.className='beMemoryShadows';host.prepend(shadows);
  const hotspotLayer=document.createElement('div');hotspotLayer.className='beMemoryHotspots';host.append(hotspotLayer);
- const anchors=[[[.32,.64,.32],[.83,1.54,-1.20]],[[.26,.95,.29],[-.91,1.06,-.49]],[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
+ const anchors=[[[.32,.64,.32],[.83,1.54,-1.20]],[[.26,.95,.29],[-.91,1.06,-.49],[.12,.88,-.88],[.45,1.7,-1.40],[.92,.64,-.73],[.95,.99,-1.03]],[[.13,.91,-.83],[-.98,1.2,-.84],[.51,1.07,-1.027]],[[-.75,.58,-.34],[0,.21,.76]],[[.69,1.14,-.81],[-.75,.65,.46]],[[.58,1.12,-1.24],[-.94,.98,-.38]]];
  const right=new T.Vector3(),up=new T.Vector3(),forward=new T.Vector3(),vertical=new T.Vector3(0,1,0);
  function basis(){forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));right.set(Math.cos(yaw),0,-Math.sin(yaw));up.crossVectors(forward,right).normalize()}
  function mesh(a,glass=false){
@@ -88,7 +88,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
    r.label.style.left=(show&&p?p[0]:-100)+'px';r.label.style.top=(show&&b?b[3]+10:-100)+'px';r.label.style.opacity=label?String(1-fog):'0';r.label.style.pointerEvents=label?'auto':'none';r.label.tabIndex=label?0:-1;
    r.shadow.style.opacity=show&&b&&mode!=='furniture'?String((1-fog)*.85):'0';if(show&&b){r.shadow.style.left=((b[0]+b[2])/2)+'px';r.shadow.style.top=(b[3]+7)+'px';r.shadow.style.width=((b[2]-b[0])*.80)+'px';r.shadow.style.height=((b[2]-b[0])*.19)+'px'}
   });
-  if(mode==='focus'){const room=rooms[selected];if(room){const placed=[];for(const b of hotspotLayer.children){const a=anchors[selected]?.[Number(b.dataset.anchor)],p=a&&project(local(selected,a));b.hidden=!(p&&zoom>.65);if(b.hidden)continue;const bw=b.offsetWidth||64,bh=b.offsetHeight||38,x=clamp(p[0],bw/2+5,w-bw/2-5),y=clamp(p[1],bh/2+5,h-bh/2-5);let chosen=null;for(const dy of [0,-48,48,-96,96,-144,144]){const cy=clamp(y+dy,bh/2+5,h-bh/2-5);if(!placed.some(r=>Math.abs(r.x-x)<(r.w+bw)/2+8&&Math.abs(r.y-cy)<(r.h+bh)/2+8)){chosen=cy;break}}if(chosen===null){b.hidden=true;continue}placed.push({x,y:chosen,w:bw,h:bh});b.style.left=x+'px';b.style.top=chosen+'px'}}}
+  if(mode==='focus'){const room=rooms[selected];if(room){const placed=[];for(const b of hotspotLayer.children){const a=anchors[selected]?.[Number(b.dataset.anchor)],p=a&&project(local(selected,a));b.hidden=!(p&&zoom>.65);if(b.hidden)continue;const bw=b.offsetWidth||64,bh=b.offsetHeight||38,x=clamp(p[0],bw/2+5,w-bw/2-5),y=clamp(p[1],bh/2+5,h-bh/2-5);let chosen=null;const offsets=[0,-48,48,-96,96,-144,144,-192,192].flatMap(dy=>[0,-92,92,-160,160].map(dx=>({dx,dy}))).sort((a,b)=>Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy));for(const {dx,dy} of offsets){const cx=clamp(x+dx,bw/2+5,w-bw/2-5),cy=clamp(y+dy,bh/2+5,h-bh/2-5);if(!placed.some(r=>Math.abs(r.x-cx)<(r.w+bw)/2+8&&Math.abs(r.y-cy)<(r.h+bh)/2+8)){chosen={x:cx,y:cy};break}}if(chosen===null){b.hidden=true;continue}placed.push({...chosen,w:bw,h:bh});b.style.left=chosen.x+'px';b.style.top=chosen.y+'px'}}}
   const plane=host.querySelector('.beFurniturePlane');
   if(album){
    album.group.visible=furniture?.route==='daily';const progress=furniture?.ready?1:clamp((t-(furniture?.start??t))/630,0,1),q=progress*progress*(3-2*progress);

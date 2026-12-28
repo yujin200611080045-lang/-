@@ -315,7 +315,7 @@ export function mountCoupleRoom(host,{onAvatar=()=>{},onError=()=>{},onPosition=
   if(closed||(!preview&&!canExplore()))return;
   if(memory){if(!preview)memory.overview();return}
   if(memoryTask)return memoryTask;
-  memoryTask=import('./phone-couple-memory-world.mjs?v=12').then(({createMemoryWorld})=>{
+  memoryTask=import('./phone-couple-memory-world.mjs?v=13').then(({createMemoryWorld})=>{
    if(closed||!host.isConnected)return;
    memory=createMemoryWorld(renderer,host,{palette:themeKey,dark,preview:preview&&!canExplore(),onMode:onMemoryMode,onNavigate:onMemoryNavigate,onReturn:closeMemory});
    resize();dirty=true;

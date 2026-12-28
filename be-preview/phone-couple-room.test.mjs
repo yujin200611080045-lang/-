@@ -121,7 +121,7 @@ test('approved memory world is six real mesh batches with the approved natural a
  const triangles=meshes.reduce((sum,r)=>sum+(r.opaque.length+r.glass.length+r.feature.length+r.tableDecor.length)/30,0);assert.ok(triangles>45000&&triangles<=47056);assert.ok(meshes[0].feature.length===0&&meshes[1].feature.length>0&&meshes[1].tableDecor.length>0);assert.ok(meshes.slice(2).every(r=>r.feature.length===0&&r.tableDecor.length===0));
  for(const r of meshes)assert.ok(r.opaque.length>0&&r.opaque.every(Number.isFinite)&&r.glass.every(Number.isFinite)&&r.feature.every(Number.isFinite)&&r.tableDecor.every(Number.isFinite));
  assert.equal(meshes.filter(r=>r.glass.length).length,1);
- assert.deepEqual(memoryActions[0],[['纪念日','future'],['照片册','daily']]);assert.deepEqual(memoryActions[1],[['餐桌','meals'],['冰箱贴',null]]);assert.equal(memoryActions[5][0][1],'games');assert.ok(memoryActions[2].some(([label,route])=>label==='恋爱手记'&&route==='love-notes'));
+ assert.deepEqual(memoryActions[0],[['纪念日','future'],['照片册','daily']]);assert.deepEqual(memoryActions[1],[['餐桌','meals'],['冰箱留言','fridge'],['食谱','recipes'],['口味备忘录','tastes'],['美食收藏','food-favorites'],['共同厨房','kitchen']]);assert.equal(memoryActions[5][0][1],'games');assert.ok(memoryActions[2].some(([label,route])=>label==='恋爱手记'&&route==='love-notes'));
  const renderer=readFileSync(new URL('./phone-couple-room-render.mjs',import.meta.url),'utf8'),world=readFileSync(new URL('./phone-couple-memory-world.mjs',import.meta.url),'utf8');
  assert.match(renderer,/createMemoryWorld\(renderer,host/);assert.match(renderer,/if\(memory\)\{memory.render\(t\);return\}/);assert.doesNotMatch(world,/new T\.WebGLRenderer/);assert.match(world,/PerspectiveCamera/);assert.match(world,/memoryPositions/);
 });
@@ -132,7 +132,7 @@ test('glass chooser enters memory overview directly and room hotspots follow the
  assert.ok(entry.includes('scene.openPreview()')&&entry.includes('scene.openOverview()'));
  assert.ok(entry.includes('data-room-prev')&&entry.includes('data-room-next')&&entry.includes('data-room-face'));
  assert.ok(css.includes('roomGlassFront')&&css.includes('roomGlassBack'));
- assert.ok(world.includes('beMemoryHotspot')&&world.includes('onNavigate(route)')&&world.includes('room.group.position'));
+ assert.ok(world.includes('beMemoryHotspot')&&world.includes('onNavigate(route)')&&world.includes('rooms[i].group.position')&&world.includes('project(local(selected,a))'));
 });
 
 
