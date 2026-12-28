@@ -1,7 +1,6 @@
 import * as T from './park-vendor/three.module.js';
 import {buildMemoryMeshes,memoryPositions,memorySizes,memoryNames,memoryActions} from './phone-couple-memory-models.mjs?v=6';
 import {createAlbumModel} from './phone-couple-album-model.mjs?v=3';
-import {createDiningSettings} from './phone-couple-dining-model.mjs?v=1';
 import {roomThemes} from './phone-couple-room-state.mjs?v=7';
 const vertex='attribute vec3 memoryColor; attribute float memoryAlpha; varying vec3 vN,vC; varying float vA; void main(){vN=normal;vC=memoryColor;vA=memoryAlpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
 const fragment='uniform float memoryFog;uniform vec3 memoryBackground; varying vec3 vN,vC; varying float vA; void main(){vec3 n=normalize(vN);float d=max(dot(n,normalize(vec3(-.65,1.6,1.))),0.);float f=max(dot(n,normalize(vec3(1.,.5,-.6))),0.);float k=.78+.22*d+.07*f;gl_FragColor=vec4(mix(clamp(vC*k+vec3(.018),0.,1.),memoryBackground,memoryFog),vA);}';
@@ -11,7 +10,7 @@ const overviewCenter=vec([-2,-.8,-2]);
 const roomCenter=i=>vec(memoryPositions[i]).add(new T.Vector3(0,.9,0));
 export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,preview=false,instantOverview=false,interactiveFurniture=false,onMode=()=>{},onNavigate=()=>{},onReturn=()=>{}}={}){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.28,200);
- let closed=false,mode=preview?'preview':'overview',selected=0,zoom=preview?.72:instantOverview?.39:.86,targetZoom=preview?.72:.39,yaw=Math.PI/4,pitch=.49,center=instantOverview&&!preview?overviewCenter.clone():roomCenter(0),targetCenter=preview?roomCenter(0):overviewCenter.clone(),last=0,returning=false,themeKey=palette,rooms=[],furniture=null,roomYaw=null,roomPitch=null,album=null,turning=null,folding=null,foldValue=0,albumView=null,albumEdges=[],dining=null,diningView=null;
+ let closed=false,mode=preview?'preview':'overview',selected=0,zoom=preview?.72:instantOverview?.39:.86,targetZoom=preview?.72:.39,yaw=Math.PI/4,pitch=.49,center=instantOverview&&!preview?overviewCenter.clone():roomCenter(0),targetCenter=preview?roomCenter(0):overviewCenter.clone(),last=0,returning=false,themeKey=palette,rooms=[],furniture=null,roomYaw=null,roomPitch=null,album=null,turning=null,folding=null,foldValue=0,albumView=null,albumEdges=[];
  const albumRotation=new T.Quaternion(),qX=new T.Quaternion(),qY=new T.Quaternion();
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
  const layer=document.createElement('div');layer.className='beMemoryLabels';host.append(layer);
@@ -32,8 +31,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
  }
  function clearAlbum(){if(album){scene.remove(album.group);album.dispose();album=null}turning=null;folding=null;foldValue=0;albumView=null;albumEdges=[];albumRotation.identity()}
  function buildAlbum(){clearAlbum();const theme=roomThemes[themeKey]||roomThemes.neutral,neutral=themeKey==='neutral';album=createAlbumModel({cover:neutral?'#edc4d0':theme.cabinet,edge:neutral?'#e1c9d4':theme.trim,paper:neutral?'#fff9f7':themeKey==='midnight'?'#e6f0f5':theme.rug});album.group.position.copy(vec(memoryPositions[0])).add(new T.Vector3(.30,1.12,.65));album.group.visible=false;foldValue=1;album.setClosed(1);scene.add(album.group)}
- function clearDining(){if(dining){scene.remove(dining.group);dining.dispose();dining=null}diningView=null}
- function clearModels(){clearDining();for(const r of rooms){for(const o of r.group.children){o.geometry.dispose();o.material.dispose()}scene.remove(r.group);r.label.remove();r.shadow.remove()}rooms=[]}
+ function clearModels(){for(const r of rooms){for(const o of r.group.children){o.geometry.dispose();o.material.dispose()}scene.remove(r.group);r.label.remove();r.shadow.remove()}rooms=[]}
  function build(){
   clearModels();
   rooms=buildMemoryMeshes(themeKey==='neutral'?null:roomThemes[themeKey]||null).map((r,i)=>{
@@ -45,13 +43,13 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
    return {group,label,shadow,opaque,glass,feature,decor,count:(r.opaque.length+r.glass.length+r.feature.length+r.tableDecor.length)/30,hit:null};
   });
  }
- function notify(){hotspotLayer.replaceChildren();if(mode==='focus')memoryActions[selected].forEach(([label,route],i)=>{const b=document.createElement('button');b.type='button';b.className='beMemoryHotspot';b.textContent=label;b.disabled=!route;b.setAttribute('aria-label',label+(route?'':'，待开放'));b.onclick=()=>{if(route){if(['daily','meals'].includes(route)&&interactiveFurniture)approach(route);else onNavigate(route)}};b.dataset.anchor=String(i);hotspotLayer.append(b)});onMode({mode,selected,name:memoryNames[selected],route:furniture?.route,actions:mode==='focus'?memoryActions[selected]:[]})}
+ function notify(){hotspotLayer.replaceChildren();if(mode==='focus')memoryActions[selected].forEach(([label,route],i)=>{const b=document.createElement('button');b.type='button';b.className='beMemoryHotspot';b.textContent=label;b.disabled=!route;b.setAttribute('aria-label',label+(route?'':'，待开放'));b.onclick=()=>{if(route){if(route==='daily'&&interactiveFurniture)approach(route);else onNavigate(route)}};b.dataset.anchor=String(i);hotspotLayer.append(b)});onMode({mode,selected,name:memoryNames[selected],route:furniture?.route,actions:mode==='focus'?memoryActions[selected]:[]})}
  function local(i,a){const angle=[0,-.19,.13,.20,-.25,.07][i],ca=Math.cos(angle),sa=Math.sin(angle);return new T.Vector3(a[0]*ca+a[2]*sa,a[1],-a[0]*sa+a[2]*ca).multiplyScalar(memorySizes[i]).add(rooms[i].group.position)}
- function approach(route){if(furniture||!['daily','meals'].includes(route))return;selected=route==='daily'?0:1;const a=route==='daily'?[.30,1.12,.65]:[.26,.831,.29];rooms[selected].group.position.copy(vec(memoryPositions[selected]));if(route==='daily'){if(!album)buildAlbum();targetCenter.copy(album.group.position)}else targetCenter.copy(local(selected,a));targetZoom=route==='daily'?2.05:2.18;furniture={route,start:null,fromYaw:yaw,fromPitch:pitch,ready:false};roomYaw=null;roomPitch=null;mode='furniture';notify()}
- function overview(){clearDining();clearAlbum();furniture=null;roomYaw=Math.PI/4;roomPitch=.49;returning=false;mode='overview';targetZoom=.39;targetCenter.copy(overviewCenter);notify()}
+ function approach(route){if(furniture)return;if(route==='meals'){onNavigate(route);return}if(route!=='daily')return;selected=0;rooms[selected].group.position.copy(vec(memoryPositions[selected]));if(!album)buildAlbum();targetCenter.copy(album.group.position);targetZoom=2.05;furniture={route,start:null,fromYaw:yaw,fromPitch:pitch,ready:false};roomYaw=null;roomPitch=null;mode='furniture';notify()}
+ function overview(){clearAlbum();furniture=null;roomYaw=Math.PI/4;roomPitch=.49;returning=false;mode='overview';targetZoom=.39;targetCenter.copy(overviewCenter);notify()}
  function focus(i){
   if(closed||!Number.isInteger(i)||i<0||i>=rooms.length)return;
-  clearDining();clearAlbum();furniture=null;selected=i;targetZoom=.86;targetCenter.copy(roomCenter(i));
+  clearAlbum();furniture=null;selected=i;targetZoom=.86;targetCenter.copy(roomCenter(i));
   roomYaw=i===1?-.19:Math.PI/4;roomPitch=.49;returning=false;mode='focus';notify()
  }
  function back(){if(mode==='furniture'){focus(selected);return true}if(mode==='focus'){overview();return true}return false}
@@ -83,7 +81,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
    const fog=p?1-(1-clamp((p[2]-11)*.010,0,.30))*reveal:0;
    r.group.visible=show;
    // Dining remains a complete original room. Only the sample food props are cleared for actual shares.
-   if(r.opaque)r.opaque.visible=true;if(r.glass)r.glass.visible=true;if(r.decor)r.decor.visible=!(mode==='furniture'&&i===selected&&furniture.route==='meals');if(r.feature)r.feature.visible=true;
+   if(r.opaque)r.opaque.visible=true;if(r.glass)r.glass.visible=true;if(r.decor)r.decor.visible=true;if(r.feature)r.feature.visible=true;
    if(show){visible++;triangles+=r.count;for(const o of r.group.children)o.material.uniforms.memoryFog.value=fog}
    r.hit=show&&b&&p&&reveal>.45?{b,d:p[2]}:null;
    const label=show&&b&&p&&reveal>.55&&mode==='overview'&&b[0]>-10&&b[2]<w+10&&b[3]<h-12&&b[1]>-15;
@@ -118,12 +116,7 @@ export function createMemoryWorld(renderer,host,{palette='neutral',dark=false,pr
      }
     }
    }else{
-    if(!dining){dining=createDiningSettings(roomThemes[themeKey]);dining.group.position.copy(rooms[1].group.position);dining.group.rotation.y=-.19;dining.group.scale.setScalar(memorySizes[1]);scene.add(dining.group)}
-    dining.group.visible=true;
-    if(plane.__diningView&&plane.__diningView!==diningView){diningView=plane.__diningView;dining.update(diningView)}
-    plane.style.transform='none';plane.style.visibility=ready?'visible':'hidden';
-    for(const [i,n] of [...plane.querySelectorAll('.beDiningNote')].entries()){const p=project(local(1,[.26+(i===0?-.35:.35),.842,.69]));if(p){n.style.left=p[0]+'px';n.style.top=p[1]+'px'}}
-
+    plane.style.visibility='hidden';
    }
   }
   const shadowEnabled=renderer.shadowMap.enabled;renderer.shadowMap.enabled=false;

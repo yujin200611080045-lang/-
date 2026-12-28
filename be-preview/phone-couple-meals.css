@@ -388,3 +388,36 @@
 #shell .beDiningNotePaper{display:grid;gap:3px;padding:6px 8px;border-radius:4px;background:#fffaf3;box-shadow:0 2px 4px #654e4520;pointer-events:auto;max-height:118px;overflow:auto}
 #shell .beDiningNote strong{font-size:12px;font-weight:500}#shell .beDiningNote p{font-size:12px;line-height:1.4;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}#shell .beDiningOptions summary{font-size:14px;list-style:none;cursor:pointer}#shell .beDiningOptions button{font-size:12px;background:none;color:inherit;padding:5px}
 #shell .beFurnitureMealToolbar h2{display:none}#shell .beFurnitureMealToolbar .beMealTimelineToolbar{justify-content:flex-end}#shell .beFurnitureMealNav .beTableDate time{font-size:21px}#shell .beFurnitureMealNav .beTableMealNav{margin:0}
+
+/* Standalone white meal scrapbook. Keep the original sticker and comic styles. */
+#shell .beCouplePage[data-couple-section="meals"]{background:#fff!important;color:#282828!important;color-scheme:light}
+#shell .beCouplePage[data-couple-section="meals"]>.beCoupleBackdrop{display:none!important}
+#shell .beCouplePage[data-couple-section="meals"] .beCoupleDashboardHeader{color:#282828!important;background:#fff}
+#shell .beCouplePage[data-couple-section="meals"] #coupleMealToolbar{top:calc(max(44px,var(--be-safe-top,0px)) + 60px);left:22px;right:22px;background:#fff}
+#shell .beCouplePage[data-couple-section="meals"] .beMealTimelineToolbar{color:#282828;min-height:40px}
+#shell .beCouplePage[data-couple-section="meals"] .beMealTimelineToolbar h2{font-size:17px;color:#282828;letter-spacing:.04em}
+#shell .beCouplePage[data-couple-section="meals"] :is(.beMealJournalControl,.beTableDate button,.beTableMealNav button){color:#282828!important;background:none!important;border:0!important;box-shadow:none;min-height:36px}
+#shell .beCouplePage[data-couple-section="meals"] :is(.beTableDate button,.beTableMealNav button):disabled{opacity:.25}
+#shell .beCouplePage[data-couple-section="meals"] .beCoupleScroll{inset:calc(max(44px,var(--be-safe-top,0px)) + 108px) 0 0;padding:6px 20px max(24px,var(--be-safe-bottom,0px));background:#fff;overflow-y:auto;overscroll-behavior:contain}
+#shell .beCouplePage[data-couple-section="meals"] .beMealWall{min-height:100%;align-content:start;gap:9px;touch-action:pan-y}
+#shell .beCouplePage[data-couple-section="meals"] .beTableDate{color:#282828;margin:5px 0}
+#shell .beCouplePage[data-couple-section="meals"] .beTableDate time{font-size:27px;font-weight:400;letter-spacing:.08em}
+#shell .beCouplePage[data-couple-section="meals"] .beTableMealNav{color:#282828;margin:0 0 10px;font-size:14px;gap:17px}
+#shell .beCouplePage[data-couple-section="meals"] .beMealJournalSpread{min-height:56dvh;background:none}
+#shell .beCouplePage[data-couple-section="meals"] .beMealJournalSpread .beMealJournalDate{display:none}
+#shell .beCouplePage[data-couple-section="meals"] .beMealScrapbook{padding:16px 0 24px;gap:22px 14px}
+#shell .beCouplePage[data-couple-section="meals"] .beMealScrapbook[data-entries="empty"]{display:grid;min-height:42dvh;place-items:center}
+#shell .beCouplePage[data-couple-section="meals"] :is(.beMealStatus,.beMealQuietDay,.beMealFood,.beMealPerson small,.beMealPhotoState){color:#777!important}
+#shell .beCouplePage[data-couple-section="meals"] .beMealStatus:empty{display:none}
+#shell .beCouplePage[data-couple-section="meals"] :is(.beMealPerson strong,.beMealEntryMenu summary){color:#333!important}
+#shell .beCouplePage[data-couple-section="meals"] .beMealPerson strong{display:none}
+#shell .beCouplePage[data-couple-section="meals"] .beMealEntryMenu .beMealEntryActions{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 1px 10px #0001;border:1px solid #eee}
+#shell .beCouplePage[data-couple-section="meals"] .beMealEntryMenu button{color:#333}
+#shell .beMealOriginalButton{display:block;width:100%;min-width:0;padding:0!important;background:none!important;border:0!important;box-shadow:none!important}
+#shell .beMealOriginalButton .beMealPhoto{display:block;width:100%;height:auto;max-height:240px;overflow:visible}
+#shell .beMealPicture[data-flat="true"] .beMealOriginalButton .beMealPhoto{overflow:hidden;border-radius:2px}
+#shell dialog.beMealOriginalDialog{width:min(94vw,560px);max-height:90dvh;overflow:auto;box-sizing:border-box;padding:12px;border:0;border-radius:8px;background:#fff;color:#333;text-align:center}
+#shell dialog.beMealOriginalDialog img{display:block;width:100%;max-height:75dvh;object-fit:contain}
+#shell dialog.beMealOriginalDialog button{margin-top:8px;background:none;color:#333;border:0;padding:10px}
+#shell .beMealCutoutToggle{display:flex;align-items:center;gap:8px}
+#shell .beMealCutoutToggle input[type=checkbox]{width:auto}

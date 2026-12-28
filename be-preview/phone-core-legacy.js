@@ -910,7 +910,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.794',
+      '导航栏位置检测 · V0.10.1.795',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5813,7 +5813,7 @@ async function coupleAppearanceSave(patch,scope=coupleScope()){
 function coupleWallpaper(input){const f=input.files[0],scope=coupleScope();if(!f)return;if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>2000000)return alert('请选择 2 MB 以内的图片');const reader=new FileReader();reader.onload=()=>coupleAppearanceSave({image:reader.result},scope);reader.readAsDataURL(f)}
 function coupleSnowMarkup(){return '<svg viewBox="0 0 48 78" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 0v22" stroke-width=".8" stroke-dasharray="1 2"/><circle cx="24" cy="24" r="2.6" stroke-width="1"/><g stroke-width="1.6" transform="translate(24 49)">'+Array.from({length:6},(_,i)=>'<g transform="rotate('+i*60+')"><path d="M0 0V-21M0-15l-6 5M0-15l6 5M0-8l-5 4M0-8l5 4"/><circle cx="0" cy="-21" r="1.5" fill="currentColor" stroke="none"/></g>').join('')+'<circle r="3" fill="currentColor" stroke="none"/></g></svg>'}
 function coupleReturnChooser(){coupleSelection=null;coupleSection='home';beCouplePage();shell.scrollTop=0}
-function coupleShowSection(section){if(['daily','meals'].includes(section)&&coupleSelection&&coupleScope().s?.status==='active'){const room=shell.querySelector('#coupleDashboardRoom');if(coupleSection==='home'&&room?.__memoryOpen){room.__memoryOpen(section);return}coupleSection='home';beCouplePage({memoryRoute:section});shell.scrollTop=0;return}coupleSection=section;beCouplePage();shell.scrollTop=0}
+function coupleShowSection(section){if(section==='home'&&coupleSection==='meals'){coupleSection='home';beCouplePage({initialRoom:1});shell.scrollTop=0;return}if(section==='daily'&&coupleSelection&&coupleScope().s?.status==='active'){const room=shell.querySelector('#coupleDashboardRoom');if(coupleSection==='home'&&room?.__memoryOpen){room.__memoryOpen(section);return}coupleSection='home';beCouplePage({memoryRoute:section});shell.scrollTop=0;return}coupleSection=section;beCouplePage();shell.scrollTop=0}
 function coupleChooseRole(id,handoff=null){const m=mask(),c=db.cards.find(x=>x.id===id);if(!c||!m)return;coupleSelection={cid:c.id,mid:m.id};coupleSection='home';beCouplePage(handoff);shell.scrollTop=0}
 function beApplyCouplePalette(page,image=''){
  if(!page)return;
@@ -5889,7 +5889,7 @@ function couplePaintBadge(){
 }
 function coupleOpenActivity(c,m,section='activity'){
  if(m.id!==mask().id)return;
- coupleSelection={cid:c.id,mid:m.id,...(['daily','meals'].includes(section)?{memoryRoute:section}:{})};coupleSection=coupleSelection.memoryRoute?'home':section;coupleDirectEntry=true;
+ coupleSelection={cid:c.id,mid:m.id,...(section==='daily'?{memoryRoute:section}:{})};coupleSection=coupleSelection.memoryRoute?'home':section;coupleDirectEntry=true;
  try{if(view==='couplespace')beCouplePage();else openApp('couplespace')}finally{coupleDirectEntry=false}shell.scrollTop=0;
 }
 async function coupleVisitActivity(c,m,id){
@@ -6093,7 +6093,7 @@ function beMountCoupleMealWall(scope,embedded=null){
   const messages=api.buildRoleMealMessages({persona:resolveChatPlaceholders(String(c.prompt||''),c,m,chatMaskProfile(c,m)),world,clock:timeContext(c,m,now,history),memory,sharedExperience,cognition,role:c.name,partner:m.name,day,meal:label,recent,previousShares,habitEvidence:api.selectMealHabitEvidence(history),impressions:api.mealImpressionContext(current().mealBook)});
   const raw=await request(p,messages,'couple-meal',num,null,{silent:true,taskScope:'couple-meal:'+key});return {...api.parseRoleMeal(raw),roleId:c.id};
  }
- return api.mountMealWall({host,toolbarHost:embedded?.toolbarHost||shell.querySelector('#coupleMealToolbar'),navHost:embedded?.navHost,projected:!!embedded,scopeKey:key,roleName:c.name,maskName:m.name,read:()=>db.coupleSpaces?.[key]?.mealBook,write,remove,requestRole,requestPhoto:recordKey=>coupleFinishChatMealPhoto({scopeKey:key,roleId:c.id,recordKey}),readPhoto:f=>readMomentPhoto(f,{maxSide:760,quality:.78,maxLength:120000}),dayNow:coupleDay,allPoints:()=>api.mealWallet(db.coupleSpaces),management:coupleSection==='settings-meals',manageOnly:coupleSection==='settings-meals',tableMode:!!embedded});
+ return api.mountMealWall({host,toolbarHost:embedded?.toolbarHost||shell.querySelector('#coupleMealToolbar'),navHost:embedded?.navHost,projected:!!embedded,scopeKey:key,roleName:c.name,maskName:m.name,read:()=>db.coupleSpaces?.[key]?.mealBook,write,remove,requestRole,requestPhoto:recordKey=>coupleFinishChatMealPhoto({scopeKey:key,roleId:c.id,recordKey}),readPhoto:f=>readMomentPhoto(f,{maxSide:760,quality:.78,maxLength:120000}),dayNow:coupleDay,allPoints:()=>api.mealWallet(db.coupleSpaces),management:['meals','settings-meals'].includes(coupleSection),manageOnly:coupleSection==='settings-meals',tableMode:coupleSection==='meals'||!!embedded});
 }
 const coupleCategories=[
  ['intimacy','亲密互动','M4 7l4-2 4 3 4-3 4 2v7l-8 6-8-6z'],
@@ -6119,7 +6119,7 @@ function coupleCategory(section){return coupleCategories.find(x=>x[0]===section)
 function coupleNavIcon(path){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'}
 function coupleDashboardBack(){if(shell.querySelector('#coupleDashboardRoom')?.__memoryBack?.())return;coupleReturnChooser()}
 function coupleDashboardHeader(section){
- const home=section==='home',back=home?'返回角色选择':'返回空间首页';
+ const home=section==='home',back=home?'返回角色选择':section==='meals'?'返回餐厅':'返回空间首页';
  return '<header class="beCoupleDashboardHeader"><button type="button" class="beCoupleTopIcon" aria-label="'+back+'" '+(home?'onclick="coupleDashboardBack()"':'data-couple-link="home"')+'>'+coupleNavIcon('M15 5l-7 7 7 7')+'</button><button type="button" class="beCoupleTopIcon" data-couple-drawer-toggle aria-label="空间设置" aria-expanded="false" aria-controls="coupleDrawer">'+coupleNavIcon('M4 7h16M4 12h16M4 17h16')+'</button></header>';
 }
 function coupleDrawerMarkup(s){
@@ -6158,7 +6158,7 @@ function coupleMountDashboard(page,c,m,s,handoff){
  const key=pair(c,m),api=window.__beCoupleSpace;
  const current=()=>{if(!page.isConnected||mask().id!==m.id||coupleSelection?.cid!==c.id||coupleSelection?.mid!==m.id)throw Error('情侣空间已切换');const state=db.coupleSpaces?.[key];if(state?.status!=='active')throw Error('该空间尚未开通');return state};
  const annotation=meta=>({wallDate:coupleValidDate(meta.wallDate)?meta.wallDate:'',wallTime:/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(meta.wallTime||'')?meta.wallTime:'',wallNote:String(meta.wallNote||'').trim().slice(0,500)});
- Promise.all([import('./phone-couple-memory-entry.mjs?v=9'),import('./phone-couple-furniture-ui.mjs?v=4')]).then(([{mountMemoryEntry},{mountPhotoAlbum}])=>{if(!root.isConnected)return;
+ Promise.all([import('./phone-couple-memory-entry.mjs?v=10'),import('./phone-couple-furniture-ui.mjs?v=4')]).then(([{mountMemoryEntry},{mountPhotoAlbum}])=>{if(!root.isConnected)return;
   const mountFurniture=(route,plane,tools)=>{
    if(route==='daily'){
     const wall=mountPhotoAlbum(plane,tools,{roleName:c.name,maskName:m.name,read:()=>api.posts(current()),readLayout:()=>current().albumLayout||{},writeLayout:(page,value)=>coupleMealMutation(async()=>{const state=current(),layout=state.albumLayout||{},next={...state,albumLayout:{...layout,pages:{...(layout.pages||{}),[page]:value}}};await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[key]:next})}),readPhoto:f=>readMomentPhoto(f,{maxSide:760,quality:.78,maxLength:120000}),
@@ -6166,9 +6166,9 @@ function coupleMountDashboard(page,c,m,s,handoff){
      annotate:(id,meta)=>coupleMealMutation(async()=>{const state=current(),rows=api.posts(state);if(!rows.some(x=>x.id===id))throw Error('原照片已不存在');const next={...state,posts:rows.map(x=>x.id===id?{...x,...annotation(meta)}:x)};await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[key]:next})})});
     root.__memoryRefresh=()=>{if(plane.isConnected)wall.refresh()};return ()=>{delete root.__memoryRefresh;wall.dispose()};
    }
-   const toolbarHost=document.createElement('div'),navHost=document.createElement('div');toolbarHost.className='beFurnitureMealToolbar';navHost.className='beFurnitureMealNav';tools.append(toolbarHost,navHost);plane.classList.add('beMealWall');const table=beMountCoupleMealWall({c,m,s:current()},{host:plane,toolbarHost,navHost});return ()=>table?.dispose?.();
+   return null;
   };
-  mountMemoryEntry(root,{settingsHost:page.querySelector('#coupleRoomSettings'),navigate,mountFurniture,initialRoute,onError:showError,appearance:(db.coupleAppearance||{})[pair(c,m)]||{},toneOf:beSolidTone})
+  mountMemoryEntry(root,{settingsHost:page.querySelector('#coupleRoomSettings'),navigate,mountFurniture,initialRoute,initialRoom:handoff?.initialRoom,onError:showError,appearance:(db.coupleAppearance||{})[pair(c,m)]||{},toneOf:beSolidTone})
  }).catch(showError);
 }
 function coupleFeatureRows(rows){
@@ -6279,7 +6279,7 @@ function beCouplePage(){
  for(const autonomy of page.querySelectorAll('[data-couple-autonomy]'))autonomy.onchange=e=>coupleSetAutonomy(e.target.checked);
  if(active&&['pets','settings-pets'].includes(coupleSection))coupleBindPets(page,c,m);
  if(active&&coupleSection==='settings-gifts')coupleBindGifts(page,c,m);
- if(active&&['meals','settings-meals'].includes(coupleSection)){page.dataset.mealWall='true';beMountCoupleMealWall({c,m,s})}
+ if(active&&['meals','settings-meals'].includes(coupleSection)){page.dataset.mealWall='true';if(coupleSection==='meals'){page.dataset.coupleDashboardTone='light';const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content='#ffffff'}beMountCoupleMealWall({c,m,s})}
  if(active&&['daily','settings-daily','activity'].includes(coupleSection))coupleRenderExtra({c,m,s});
 }
 
@@ -6391,7 +6391,7 @@ function renderBeSettings(){
  const service=window.__beImageService,c=service?.getConfig()||{},p=preset();
  const icons={text:'<path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-6 5 7"/>',account:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',storage:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18m-13 3h1"/>',update:'<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>'};
  const row=(icon,title,detail,action)=>'<button class="beSettingsRow" onclick="'+action+'"><span class="beSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[icon]+'</svg></span><span class="beSettingsText"><strong>'+title+'</strong><small>'+esc(detail)+'</small></span><span class="beSettingsArrow">›</span></button>';
- shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>外观</h2><div class="beSettingsGroup">'+row('image','默认背景',beDefaultBackground()==='white'?'纯白':'纯黑','beDefaultBackgroundSettings()')+'</div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('text','模型并行任务','自动并行 · 无应用数量上限','beModelParallelismSettings()')+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+row('image','视频生成接口',window.__beVideoService?.ready()?'已启用 · '+window.__beVideoService.getConfig().model:'未启用',"openApp('video-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+(window.__beRoleMessages?row('account','后台消息','静音循环、个人后端与系统通知','beRoleMessageSettings()'):'')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+row('storage','家园诊断报告','复制文本或保存最近三次启动记录','beExportHomeDiagnostics()')+row('storage','家园性能报告','最近一次帧率采样','beExportHomeDiagnostics(true)')+row('storage','家园故障隔离测试','仅诊断 · 不修改正式岛屿存档','beHomeIsolationSettings()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.794</p></section>';
+ shell.innerHTML='<section class="beSettingsPage"><header class="beSettingsNav"><button onclick="openApp(\'home\')" aria-label="返回桌面">‹ 桌面</button><span>YOUR LITTLE PHONE</span></header><div class="beSettingsIntro"><div class="beSettingsKicker">PREFERENCES</div><h1>设置</h1><p>管理模型、账户和你的本地数据。</p></div><h2>外观</h2><div class="beSettingsGroup">'+row('image','默认背景',beDefaultBackground()==='white'?'纯白':'纯黑','beDefaultBackgroundSettings()')+'</div><h2>模型与接口</h2><div class="beSettingsGroup">'+row('text','文字模型 · API 预设',p.model||p.name||'未配置模型',"openApp('presets')")+row('text','模型并行任务','自动并行 · 无应用数量上限','beModelParallelismSettings()')+row('image','生图模型',service?.ready()?'已启用 · '+c.model:c.model?'已配置 · 未启用':'未配置',"openApp('image-settings')")+row('image','视频生成接口',window.__beVideoService?.ready()?'已启用 · '+window.__beVideoService.getConfig().model:'未启用',"openApp('video-settings')")+'</div><h2>账户与数据</h2><div class="beSettingsGroup">'+row('account','账号与同步','账号管理、云端存档','openPhoneAccount()')+(window.__beRoleMessages?row('account','后台消息','静音循环、个人后端与系统通知','beRoleMessageSettings()'):'')+row('storage','本地储存用量','查看设备上的数据占用','storageInfo()')+row('storage','家园诊断报告','复制文本或保存最近三次启动记录','beExportHomeDiagnostics()')+row('storage','家园性能报告','最近一次帧率采样','beExportHomeDiagnostics(true)')+row('storage','家园故障隔离测试','仅诊断 · 不修改正式岛屿存档','beHomeIsolationSettings()')+'</div><h2>版本与更新</h2><div class="beSettingsGroup">'+row('update','检查更新','获取最新版本','checkBeUpdate(true)')+'</div><p id="updateInfo" class="beSettingsFoot">当前版本 V0.10.1.795</p></section>';
  window.checkBeUpdate?.();
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}

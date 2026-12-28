@@ -1,9 +1,9 @@
 import * as T from './park-vendor/three.module.js';
-import {createMemoryWorld} from './phone-couple-memory-world.mjs?v=10';
+import {createMemoryWorld} from './phone-couple-memory-world.mjs?v=11';
 import {roomPaletteOptions,isDailyPalette} from './phone-couple-room-state.mjs?v=7';
 
 // Production memory entry: no legacy room scene, avatar meshes, or dashboard cards.
-export function mountMemoryEntry(root,{settingsHost,navigate,mountFurniture,initialRoute,onError=()=>{},initialPalette,appearance={},toneOf=()=>''}={}){
+export function mountMemoryEntry(root,{settingsHost,navigate,mountFurniture,initialRoute,initialRoom,onError=()=>{},initialPalette,appearance={},toneOf=()=>''}={}){
  if(!root.isConnected)return;
  const page=root.closest('.beCouplePage');
  root.dataset.roomEmbedded='true';root.dataset.memoryOpen='true';root.dataset.memoryDirect='true';
@@ -30,7 +30,7 @@ export function mountMemoryEntry(root,{settingsHost,navigate,mountFurniture,init
   try{
    if(w!==width||h!==height){renderer.setSize(w,h,false);width=w;height=h}
    world.render(t);
-   if(first){first=false;stage.style.visibility='';loading.hidden=true;controls.hidden=false;if(page)page.dataset.memoryReady='true';root.dataset.memoryFirstFrame='overview'}
+   if(first){first=false;stage.style.visibility='';loading.hidden=true;controls.hidden=false;if(page)page.dataset.memoryReady='true';root.dataset.memoryFirstFrame=Number.isInteger(initialRoom)?'focus':'overview'}
   }catch(e){fail(e)}
  }
  try{
@@ -41,7 +41,7 @@ export function mountMemoryEntry(root,{settingsHost,navigate,mountFurniture,init
   world=createMemoryWorld(renderer,stage,{palette:theme,dark:isDark(),instantOverview:true,interactiveFurniture:true,onMode,onNavigate:navigate});
   applyTone();
   root.__memoryBack=()=>world?.back()||false;root.__memoryOpen=route=>world?.approach(route);
-  toggle.onclick=()=>{if(world?.mode==='overview')world.focus(0);else world?.back()};if(['daily','meals'].includes(initialRoute))world.approach(initialRoute);
+  toggle.onclick=()=>{if(world?.mode==='overview')world.focus(0);else world?.back()};if(initialRoute==='daily')world.approach(initialRoute);else if(Number.isInteger(initialRoom))world.focus(initialRoom);
   
   if(settingsHost){
    options=document.createElement('div');options.className='roomOptions';

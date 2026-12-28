@@ -25,7 +25,7 @@ test('projected wall/table surface matches all four vertices including perspecti
 });
 test('real furniture stage keeps original renderer and no CSS substitute surfaces',()=>{
  const world=read('./phone-couple-memory-world.mjs'),entry=read('./phone-couple-memory-entry.mjs'),css=read('./phone-couple-room.css')+read('./phone-couple-meals.css'),ui=read('./phone-couple-furniture-ui.mjs');
- assert.match(world,/r\.feature\.visible=true/);assert.match(world,/createDiningSettings\(roomThemes/);assert.match(world,/dining\.update\(diningView\)/);assert.match(entry,/world\?\.back\(\)/);assert.doesNotMatch(css,/\.beTableRim|\.bePhotoWallBoard/);const layout=read('./phone-couple-album-layout.mjs');assert.match(layout,/wallDate/);assert.match(layout,/wallTime/);assert.match(layout,/wallNote/);assert.match(world,/album\.setSpread/);
+ assert.match(world,/r\.feature\.visible=true/);assert.doesNotMatch(world,/createDiningSettings/);assert.match(world,/if\(route==='meals'\)\{onNavigate\(route\);return\}/);assert.match(entry,/world\?\.back\(\)/);assert.doesNotMatch(css,/\.beTableRim|\.bePhotoWallBoard/);const layout=read('./phone-couple-album-layout.mjs');assert.match(layout,/wallDate/);assert.match(layout,/wallTime/);assert.match(layout,/wallNote/);assert.match(world,/album\.setSpread/);
 });
 
 test('album has physical pages and hinge; dining never hides its original shell',()=>{
@@ -60,4 +60,12 @@ test('dining preserves fixed left and right seats including empty plates and mul
  const both=diningPlaceSettings([user,role,extra]);assert.equal(both[0].record,role[1]);assert.equal(both[1].record,user[1]);assert.equal(diningPlaceSettings([user,role,extra],1)[1].record,extra[1]);
  assert.match(diningNotesMarkup(both),/角色留言/);assert.match(diningNotesMarkup(both),/用户留言/);assert.doesNotMatch(diningNotesMarkup(both),/beMealPhoto|beMealComic/);
  const model=read('./phone-couple-dining-model.mjs');assert.match(model,/new T\.CylinderGeometry/);assert.match(model,/new T\.CanvasTexture/);assert.match(model,/record\.contour/);
+});
+
+test('meal scrapbook uses the standalone page and offers original photos',()=>{
+ const core=read('./phone-core-legacy.js'),world=read('./phone-couple-memory-world.mjs'),css=read('./phone-couple-meals.css'),meals=read('./phone-couple-meals.mjs');
+ assert.match(core,/beCouplePage\(\{initialRoom:1\}\)/);assert.match(core,/tableMode:coupleSection==='meals'/);
+ assert.doesNotMatch(world,/import \{createDiningSettings\}/);
+ assert.match(css,/data-couple-section="meals"\]\{background:#fff!important/);
+ assert.match(meals,/data-original-meal/);assert.match(meals,/name="cutout"/);
 });

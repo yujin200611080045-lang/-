@@ -162,7 +162,7 @@ test('AI probability maps preserve frame-touching bowl perimeter and reject unif
 });
 test('photo editor only exposes photo selection, outline style and save/cancel; inference starts automatically',()=>{
  const src=readFileSync(new URL('./phone-couple-meals.mjs',import.meta.url),'utf8'),editor=src.slice(src.indexOf(' function openEditor('));
- assert.match(editor,/data-pick/);assert.match(editor,/name="line"/);assert.match(editor,/file.onchange=.*await auto\(\)/);assert.doesNotMatch(editor,/data-trace|data-seed|data-auto|name="cutout"|name="lineColor"/);
+ assert.match(editor,/data-pick/);assert.match(editor,/name="line"/);assert.match(editor,/file.onchange=.*await auto\(\)/);assert.match(editor,/name="cutout"/);assert.doesNotMatch(editor,/data-trace|data-seed|data-auto|name="lineColor"/);
 });
 
 test('chat prompts expose only current pair real meal records and real share control; invalid or rerolled actions are stripped',async()=>{

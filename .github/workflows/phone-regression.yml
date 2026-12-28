@@ -261,11 +261,11 @@ jobs:
           let directFocus=false;for(let i=0;i<80;i++){directFocus=await ev("document.querySelector('.roomStage')?.dataset.memoryMode==='focus' && Array.from(document.querySelectorAll('.beMemoryHotspot')).some(b=>b.textContent==='餐桌'&&!b.hidden)");if(directFocus)break;await sleep(100)}
           assert.ok(directFocus,'direct entry can focus rooms');
           await ev("window.furnitureCanvas=document.querySelector('canvas');Array.from(document.querySelectorAll('.beMemoryHotspot')).find(b=>b.textContent==='餐桌').click()");
-          let tableReady=false;for(let i=0;i<80;i++){tableReady=await ev("document.querySelector('.roomStage')?.dataset.memoryFurnitureReady==='true' && document.querySelector('.beFurniturePlane')?.style.visibility==='visible'");if(tableReady)break;await sleep(100)}
-          assert.ok(tableReady,'real dining scene ready');assert.equal(await ev('window.memoryRouteAudit'),'meals');assert.ok(await ev("document.querySelector('canvas')===window.furnitureCanvas && !document.querySelector('.beTableRim')"));
-          assert.ok(await ev("Number(document.querySelector('.roomStage').dataset.memoryPitch)>1.0 && document.querySelector('.roomStage').dataset.memoryDiningIntact==='true' && document.querySelectorAll('.beFurniturePlane .beDiningNote').length===2 && document.querySelector('.beFurniturePlane').__diningView.settings[0].actor==='assistant' && document.querySelector('.beFurniturePlane').__diningView.settings[1].actor==='user'"));
-          await ev("document.querySelector('.beFurniturePlane').dispatchEvent(new CustomEvent('be-table-swipe',{detail:{dx:0,dy:-70}}))");assert.ok(await ev("document.querySelector('.beTableMealNav strong').textContent==='午餐'"));
-          await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(700);
+          let tableReady=false;for(let i=0;i<80;i++){tableReady=await ev("!!document.querySelector('[data-couple-section=meals] .beMealJournalSpread')");if(tableReady)break;await sleep(100)}
+          assert.ok(tableReady,'standalone meal scrapbook ready');assert.equal(await ev('window.memoryRouteAudit'),'meals');
+          assert.ok(await ev("getComputedStyle(document.querySelector('[data-couple-section=meals]')).backgroundColor==='rgb(255, 255, 255)' && !!document.querySelector('[data-couple-section=meals] .beMealEntry[data-actor=assistant]') && !document.querySelector('[data-couple-section=meals] canvas')"));
+          await ev("Array.from(document.querySelectorAll('[data-table-meal]')).find(b=>b.dataset.tableMeal==='1').click()");assert.ok(await ev("document.querySelector('.beTableMealNav strong').textContent==='午餐'"));
+          await ev("document.querySelector('[data-preview-return]').click()");await sleep(700);
           assert.equal(await ev("document.querySelector('.roomStage').dataset.memoryMode"),'focus');
           await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(800);
           await ev("document.querySelector('button[data-memory-toggle]').click()");await sleep(800);
