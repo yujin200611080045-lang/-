@@ -43,10 +43,14 @@ export function normalizeTurnConfirmation(value){
  const maskQuote=clean(value.maskQuote,200),roleQuote=clean(value.roleQuote,200);
  return maskQuote&&roleQuote?{stage:value.stage,maskQuote,roleQuote}:null;
 }
+// Match quotes against participant speech, excluding app operation labels.
+function hasAgreementQuote(value,quote){
+ return String(value??'').split(/\[\[COUPLE_(?:INVITE|ACCEPT|DECLINE|CANCEL)\]\]|\[情侣空间操作[：:][^\]]*\]|(?:发送|接受|拒绝|撤回)情侣空间邀请|已接受情侣空间邀请|情侣空间已开通/gu).some(part=>part.includes(quote));
+}
 export function turnRelationshipSnapshot(value,event){
  const c=normalizeTurnConfirmation(value);if(!c)return null;
  const evidence=['mask','role'].map(actor=>{
-  const quote=c[actor+'Quote'];return event.observed?.some(o=>o.actor===actor&&o.text.includes(quote))?{actor,eventId:event.id,quote}:null;
+  const quote=c[actor+'Quote'];return event.observed?.some(o=>o.actor===actor&&hasAgreementQuote(o.text,quote))?{actor,eventId:event.id,quote}:null;
  });
  return evidence.every(Boolean)?{sourceIds:[event.id],time:event.time,confirmed:{stage:c.stage,evidence,origin:'turn'}}:null;
 }
@@ -64,7 +68,7 @@ export function parseRelationshipSnapshot(value,plan){
  if(confirmed&&confirmable(confirmed.stage)){
   const proofs=['mask','role'].map(actor=>{
    const p=Array.isArray(confirmed.evidence)?confirmed.evidence.find(r=>r?.actor===actor):null,quote=clean(p?.quote,200);
-   return quote&&identityEvents.some(e=>e.id===p.eventId&&(sourceIds.includes(e.id)||historical.some(h=>h.id===e.id))&&e.observed?.some(o=>o.actor===actor&&o.text.includes(quote)))?{actor,eventId:p.eventId,quote}:null;
+   return quote&&identityEvents.some(e=>e.id===p.eventId&&(sourceIds.includes(e.id)||historical.some(h=>h.id===e.id))&&e.observed?.some(o=>o.actor===actor&&hasAgreementQuote(o.text,quote)))?{actor,eventId:p.eventId,quote}:null;
   });
   if(proofs.every(Boolean)){confirmedTime=identityEvents.filter(e=>proofs.some(p=>p.eventId===e.id)).map(e=>e.time).sort().at(-1);const previous=plan.prior?.relationshipSnapshot?.confirmed;if(!previous?.time||Date.parse(confirmedTime)>=Date.parse(previous.time))accepted={stage:confirmed.stage,evidence:proofs,origin:'reflection',time:confirmedTime};}
  }

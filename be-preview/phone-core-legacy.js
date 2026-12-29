@@ -1056,7 +1056,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.851',
+      '导航栏位置检测 · V0.10.1.852',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5925,7 +5925,7 @@ function beChatFunctionPrompt(c,m){
  const spaceCommission=beCommissionDelivery(c,m,'space'),out=[clue,spaceCommission].filter(Boolean);
   if(spaceCommission)out.push('若选择在情侣空间实现上述安排，可用现有 COUPLE_ACTION post 操作直接提交完整 caption，或通过 phoneAction 申请 space；不要把私人安排复制到聊天回复。');
  if(space?.status==='active')out.push('情侣空间已开通：可分享餐食、日常、照片，编辑自己的分享，自主设置或修改纪念日，照顾宠物。简单餐食分享可直接在 reply 末尾另起一行 [[MEAL_SHARE:{"share":true,"caption":"自然感受","imagePrompt":"餐食照片描述","food":"餐食名称"}]]；需要空间记录、宠物或其他操作时选择 space。');
- else if(space?.status==='pending')out.push(space.inviter==='user'?'对方的情侣空间邀请待回应：实际接受或拒绝时可在 reply 末尾另起一行 [[COUPLE_ACCEPT]] 或 [[COUPLE_DECLINE]]。':'自己的情侣空间邀请待回应：确实想撤回可在 reply 末尾另起一行 [[COUPLE_CANCEL]]。');
+ else if(space?.status==='pending')out.push(space.inviter==='user'?'对方的情侣空间邀请待回应。先独立判断是否愿意开放空间及账号互通，可暂不操作。实际接受或拒绝时可在 reply 末尾另起一行 [[COUPLE_ACCEPT]] 或 [[COUPLE_DECLINE]]。':'自己的情侣空间邀请待回应：确实想撤回可在 reply 末尾另起一行 [[COUPLE_CANCEL]]。');
  else out.push('确实想邀请对方开通情侣空间，可在 reply 末尾另起一行 [[COUPLE_INVITE]]。');
  if(availableLinked)out.push('情侣空间自动授权绑定面具的聊天 APP 账号互通，可选择 linked 自主查看消息、联系人、群聊、朋友圈和聊天个人资料，切换或退出对方账号，无需再次确认；不涉及其他手机 APP。');
  const pendingQA=beRoleProfileQuestions(c,m).filter(q=>!q.answer).length;
@@ -6048,7 +6048,7 @@ async function beChatResolvePhoneAction(p,c,m,cog,number,metrics,history,latest,
 function couplePrompt(c,m,{includeLinked=true}={}){
  const s=coupleState(c,m);
  const state=!s?'尚未开通':s.status==='active'?'双方已确认开通，纪念日 '+s.startDate:s.status==='pending'?(s.inviter==='user'?'对方发送了待你决定的邀请':'你已发出邀请，等待对方确认'):coupleLabels[s.status];
- const core='\n【情侣空间操作】当前聊天双方的空间状态：'+state+'。这是双方的共享收藏空间，不代表必须发展恋爱关系。开通即获得该空间的纪念日编辑和虚构手机账号互通权限，无需额外授权。根据自身意愿和实际关系主动决定是否邀请、回应或暂不操作。仅在真实想发出邀请时，在 reply 末尾单独一行写 [[COUPLE_INVITE]]；若对方的邀请仍待回应，明确同意写 [[COUPLE_ACCEPT]]，明确拒绝写 [[COUPLE_DECLINE]]，不确定则不写。若你自己发出的邀请想撤回可写 [[COUPLE_CANCEL]]。每轮最多一个操作标记，不要把标记当聊天文字，不要模仿历史标记；已开通时不要再邀请。正常回复仍遵循原有 JSON 格式。';
+ const core='\n【情侣空间操作】当前聊天双方的空间状态：'+state+'。邀请和接受只针对共享空间，不能据此认定互相表白或确立恋爱关系。开通即获得该空间的纪念日编辑和虚构手机账号互通权限，无需额外授权。根据自身意愿和实际关系主动决定是否邀请、回应或暂不操作。仅在真实想发出邀请时，在 reply 末尾单独一行写 [[COUPLE_INVITE]]；若对方的邀请仍待回应，明确同意写 [[COUPLE_ACCEPT]]，明确拒绝写 [[COUPLE_DECLINE]]，不确定则不写。若你自己发出的邀请想撤回可写 [[COUPLE_CANCEL]]。每轮最多一个操作标记，不要把标记当聊天文字，不要模仿历史标记；已开通时不要再邀请。正常回复仍遵循原有 JSON 格式。';
  if(s?.status!=='active')return core;
  const extra=window.__beCoupleSpace;
  return core+(includeLinked?beLinkedRolePrompt(c,m):'')+'\n【我们空间的餐桌】'+window.__beCoupleMeals.mealChatContext(s.mealBook,coupleDay())+' 当对方让你去情侣空间分享饭菜，理解是实际使用这个功能，而不是只口头答应。你也可以因自己想分享而主动使用。如果确实愿意现在分享，在正常 reply 末尾单独加一行 [[MEAL_SHARE:{"share":true,"caption":"你对这道餐食的自然感受","imagePrompt":"具体餐食及随手拍环境","food":"餐食名称","impression":{"kind":"loved 或 disliked","food":"实际印象深刻的餐食","detail":"自然的感受或原因"}}]]，系统会将留言保存到你们的餐桌并尝试生成照片。food 与 impression 为可选；只有自己确实特别好吃或难吃的经历才附 impression，普通分享省略。餐食应与自己的已知经历、口味和当下情境相符，不虚报已经发出的照片；没吃、没有想分享的东西、不愿意时可以自然回应而不加标记。不要为积分分享；同一道食物可以再次分享不同感受，不要把过去的记录当成现在正在发生的事；共享记录是曾经实际发布的内容，能在聊天里自然回忆，并不等于此刻仍在吃饭或做同一件事。其他情况下不要输出该标记。'+(extra?'\n【空间其他操作】'+extra.actionGuide+' 如果想实际操作，在 reply 末尾单独一行写 [[COUPLE_ACTION:{"type":"post","caption":"实际想分享的话","imagePrompt":"可选的具体照片描述"}]]（根据操作类型替换字段）。与 MEAL_SHARE 互斥，每轮只允许一个操作，不要仅口头承诺已编辑或上传。当前共享记录与可用 ID：'+extra.roleContext(s)+extra.petActionGuide(s):'');
@@ -6790,7 +6790,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.851'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.852'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
