@@ -557,6 +557,18 @@ export function affectSelfRecallCue(rows=[],events=new Map()){
 }
 export const lifeTimeContinuityRule='【生活的时间连续性】两次交流之间本人生活并未因聊天停止。先核对已记录的活动、计划、身体状态、角色当地时间和实际经过的时间；elapsedSinceUpdateMinutes 是距活动上次记录的时长，不是实际连续做了多久，minutesPastExpectedEnd 与 minutesUntilDue 只表示时间节点，不证明完成或失约。已有活动自然完成、暂停、继续或变更时，按人设、作息、已知经历和可用时间确定本人当前在故事情境中的个人生活，并用 life_update 复用原 ID 更新，不能让过时活动永久停留在 active，也不能仅凭时钟自动完成。优先承接真实已记录的自主生活及共同经历，不覆盖已经发生的事情；允许平常而安静的间隔，不必每次编造新事件，不把玩家未知行为当事实，不假定等待了整段时间。若确实确定了新的自身经历，保存有意义的变化；没有新变化可省略。回复和心声立足此刻，不必向对方逐项汇报。';
 export const affectRegulationRule='【自身的情绪调节】在相关时依据人格、价值观、实际经历与已有习惯理解本人的期待、需要及原则；习惯不是必须重复的行为。直接表达、暂时回避、独自消化、转移注意、反复在意或自然放下均可，不按标签分配，不要求每次成功调节。区分实际感受、外在表达、真心接受、暂时搁置及需求满足；不以礼貌回复推断本人已释怀。不把用户满意作为调节成功的标准，不故意制造冲突，不要求展示分析步骤。';
+// Keep chronological precedence. A topical match only recalls evidence, never grants permission.
+export function liveSignalWindow(rows,query){
+ const recent=rows.slice(-6).reverse();
+ if(rows.length<=6||!query)return recent;
+ const hits=rankCognitiveRecords(rows,query,r=>r.quote).filter(r=>r.lexical>=2||r.lexical&&r.topics.length);
+ const keep=new Set([...recent.slice(0,4),...recent.filter(r=>r.kind==='boundary'||r.kind==='uncertainty')]);
+ const relevant=new Set(hits.map(h=>h.row));
+ for(const r of recent)if(relevant.has(r))keep.add(r);
+ for(let i=rows.length-7;i>=0&&keep.size<6;i--)if(relevant.has(rows[i]))keep.add(rows[i]);
+ for(const r of recent)if(keep.size<6)keep.add(r);
+ return rows.filter(r=>keep.has(r)).slice(-6).reverse();
+}
 export function selectRoleRecords(rows,query,max,contextQuery='',baseline=0){
  const fixed=rows.slice(0,baseline),rest=rows.slice(baseline);
  return [...fixed,...new Set([...relevant(rest,query,max,contextQuery),...(baseline?rest:rest.slice().reverse())])].slice(0,max).map(compact);
@@ -628,7 +640,7 @@ export const CognitiveContextBuilder={
     ...(development.length?{selfDevelopment:development}:{}),
     ...(Object.keys(life).length?{personalLife:life}:{}),
    recentSituations:situations,
-   explicitSignals:(state.explicitSignals??[]).slice(-6).reverse(),
+   explicitSignals:liveReply?liveSignalWindow(state.explicitSignals??[],query):(state.explicitSignals??[]).slice(-6).reverse(),
    selfReviews:recallReviews(state.selfReviews??[],query,selfCue,liveReply),
    otherProfile:recallOtherProfile(state.otherProfile??[],query,5,roleCue,{liveReply}),
    behaviorFeedback:recallBehaviorFeedback(state.behaviorFeedback??[],query,roleCue,liveReply),
@@ -1310,13 +1322,24 @@ export function reciprocalConversationCue(messages){
  if(!patterns.length)return '';
  return '【跨轮交流结构自检】'+patterns.join('、')+'。这些只是措辞线索。结合上下文区分玩笑、倾诉和具体求助。先分清玩笑、转述、反问和真正的追问。若对方已回答，别为维持聊天再出一道题。若仍在替对方归因、安抚或安排下一步，回到你自己的实际反应。旧话题可以结束，有别的想法也可以直接换题。明确求助、双方约好的问答或确实影响答案的澄清照常继续。';
 }
+function relationshipChoiceCue(context){
+ const current=context?.relationships?.current;
+ const cues=[];
+ if(context?.explicitSignals?.length)cues.push('explicitSignals 是有时间和对象的原话。只在同一事项内参考，优先当前明确表态和较新的修正；尊重拒绝，旧偏好不等于本次许可。');
+ const facets=current?.development?.facets??[];
+ const choices={'彼此了解':'彼此了解影响哪些话可以省略','情感开放':'按自己的信任和意愿决定透露多少','信任与可靠':'守约经历影响是否再托付','互动与回应':'过去谁主动、如何回应会影响这次是否想先开口','共同经历':'有共同记忆时可以沿用彼此懂的说法','承诺与投入':'已有约定按实际履行情况接续，不扩展到其他责任','恋爱倾向':'有吸引也可以对交往有所保留'};
+ const relevant=facets.map(f=>choices[f.label]).filter(v=>typeof v==='string');
+ if(relevant.length)cues.push(relevant.join('；')+'。仅在相关时参考，不按阶段套语气。');
+ if(current?.feeling||current?.perceivedStage||current?.confirmedIdentity)cues.push('称呼和双方身份看实际约定与有效设定。自己的心动、疏远感或期待只影响自己的态度，不能替对方答应，也不抹去已有关系。');
+ return cues.length?'【相处中的选择】'+cues.join('')+'让选择本身体现变化，无需复述档案。':'';
+}
 export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior='',context=null){
  // The player-authored bubble rules belong to the final output protocol, not identity material.
  const traitPriority=coverage?.traitPriority?'【已启用专项人格规则 · 表达校准】'+coverage.traitPriority+'。原始人设与明确专属语言要求优先；专项补充相关特质的演绎，不覆盖当前语境、话题参与、心声与正文分离及信息量规则。若专项标签、案例和原文不一致，舍弃冲突部分。没有触发条件时按人物平常的方式交流；示例不提供身份、称谓、往事或关系事实，不复演情境。专项只在原始人设当前阶段确实适用时生效，禁止提前激活后期表现。':'';
  const renewed=renewedContactCue(coverage?.clock);
  const sharing=coverage?.sharingEnabled!==false;
  const opening=renewed?'':acknowledgementCue(messages,context,sharing)||(sharing&&coverage?.baseVariant==='N2-cn-v1'?topicalLifeCue(messages,context):'');
- const timePriority= [opening,personaStageCheck,'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。',renewed,coverage?.live?.includes(bePersonaTimeRule)?'':bePersonaTimeRule].filter(Boolean).join('\n');
+ const timePriority= [opening,personaStageCheck,relationshipChoiceCue(context),'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。',renewed,coverage?.live?.includes(bePersonaTimeRule)?'':bePersonaTimeRule].filter(Boolean).join('\n');
  const personaIntegration=String(coverage?.traitPriority||'').split('、').filter(Boolean).length>=2?'[Unified Persona Integration Protocol] Integrate relevant traits into one appraisal, not alternating modes. Traits may modify or restrain one another; overlapping emotions count once. Preserve meaningful contradictions and allow experience to change their interaction. Express one individual in the established voice.':'';
  const format=coverage?.baseVariant==='N2-cn-v1'?[selectiveExpressionRule,traitPriority,personaIntegration,timePriority,reciprocalConversationCue(messages),chatReplyFormatInstruction()].filter(Boolean).join('\n\n'):'';
  if(coverage?.layout!=='layered-v1'){

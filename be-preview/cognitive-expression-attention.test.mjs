@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CognitiveCore,reciprocalConversationCue,roleClock,roleClockInstruction,acknowledgementCue,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,finalizeReplyLayout,selectiveExpressionRule,subjectiveContinuityRule,independentAttention,finalizeLiveCognitionBudget} from './cognitive-core.mjs';
+import {liveSignalWindow,CognitiveCore,reciprocalConversationCue,roleClock,roleClockInstruction,acknowledgementCue,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,finalizeReplyLayout,selectiveExpressionRule,subjectiveContinuityRule,independentAttention,finalizeLiveCognitionBudget} from './cognitive-core.mjs';
 
 import {readPhoneSource} from './phone-core-source-fixture.mjs';
 const html=readPhoneSource();
@@ -149,5 +149,34 @@ test('ordinary turns can recall one related personal thread without prompting re
   assert.equal(run(q,ctx).split('【可能的联想】').length,2);
   assert.match(run('摄影展挺有意思',ctx),/independentAttention.interests\[1\]/);
   for(const out of [run(q,ctx,'我也喜欢钢琴'),run(q,ctx,'早',false),run('帮我挑钢琴',ctx),run('不想聊钢琴了',ctx),run('床好舒服啊',ctx),run(q,{}),run(q,{...ctx,personalLife:{shares:[{status:'sent',topic:'钢琴',signal:'stop'}]}}),run(q,{personalLife:{activity:{name:'钢琴',status:'active',timing:'awaiting-confirmation'}}})])assert.doesNotMatch(out,/【可能的联想】/);
+ }
+});
+test('relevant earlier limits return without displacing recent limits or a newer correction',()=>{
+ const old={kind:'boundary',quote:'我不喜欢被叫小朋友'};
+ const correction={kind:'preference',quote:'小朋友这个称呼只在家里用'};
+ const other={kind:'uncertainty',quote:'周末的事还没想好'};
+ const filler=Array.from({length:6},(_,i)=>({kind:'preference',quote:'今天想喝牛奶'+i}));
+ const rows=[old,...filler.slice(0,2),other,...filler.slice(2),correction];
+ const result=liveSignalWindow(rows,'小朋友这个称呼');
+ assert.equal(result.length,6);
+ assert.equal(result[0],correction);
+ assert.ok(result.includes(other)&&result.includes(old));
+ assert.deepEqual(liveSignalWindow(rows,'练习钢琴'),rows.slice(-6).reverse());
+ assert.deepEqual(liveSignalWindow([], '小朋友'),[]);
+});
+test('relationship cues depend on evidence and do not label attraction as a confirmed relationship',()=>{
+ for(const layout of ['single-v1','layered-v1']){
+  const render=context=>finalizeReplyLayout([{role:'system',content:'persona'},{role:'user',content:'你喜欢我吗'}],{layout,baseVariant:'N2-cn-v1'},'','',context).map(r=>r.content).join('\n');
+  assert.doesNotMatch(render({}),/【相处中的选择】/);
+  const ctx={relationships:{current:{feeling:'心动'}}};
+  assert.match(render(ctx),/不能替对方答应/);
+  assert.doesNotMatch(render(ctx),/守约经历影响/);
+  ctx.relationships.current.development={facets:[{label:'信任与可靠'}]};
+  ctx.explicitSignals=[{kind:'boundary',quote:'私人原话'}];
+  const prompt=render(ctx);
+  assert.match(prompt,/守约经历影响/);
+  assert.match(prompt,/旧偏好不等于本次许可/);
+  assert.doesNotMatch(prompt,/私人原话/);
+  assert.equal(prompt.split('【相处中的选择】').length,2);
  }
 });
