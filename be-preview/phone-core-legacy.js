@@ -662,7 +662,7 @@ function beInspectRequest(owner,kind,messages){
   Object.assign(d,{chars:stats,rows:rows.length,persona:grade(src.persona),world:[src.worldBookCount||0,world.filter(hit).length,world.length],
    mem:[(cov.memory??[]).filter(x=>hit(x.text)).length,cov.memory?.length||0],timeline:grade(cov.sharedOffline),appSources:[...new Set(Array.from((cov.sharedOffline||'').matchAll(/【此前(情侣空间分享|餐桌分享|宠物照料|共同片单|共同盆栽|共同厨房|五子棋|造物|家园|已揭晓委托) · /g),r=>r[1]))],
    clock:grade(clock?.instant),gap:Number.isFinite(gap)&&gap>=0?Math.floor(gap/60000):null,
-   ctx:ctx?1:at>=0?2:0,life:ctx?[ctx.personalLife?.activity?1:0,ctx.personalLife?.events?.length||0,shares.filter(x=>['pending','deferred'].includes(x.status)).length,ctx.memory?.length||0]:null,
+   ctx:ctx?1:at>=0?2:0,shareSignals:shares.filter(x=>x.status==='sent'&&x.feedback).length,life:ctx?[ctx.personalLife?.activity?1:0,ctx.personalLife?.events?.length||0,shares.filter(x=>['pending','deferred'].includes(x.status)).length,ctx.memory?.length||0]:null,
    presets:cov.presetStats,modules:(cov.inspectNames||[]).filter(name=>hit('【'+name+'】')),layer:cov.layout==='layered-v1'});
   let left=150000;
   state.preview=rows.map(([role,t])=>{
@@ -682,7 +682,7 @@ function beInspectFinish(metrics,message,result){
  d.parse=!state.active?'off':result?.parse==='ok'?'ok':result?.parse==='invalid'?'invalid':'missing';
  const delta=result?.delta;
  d.changes=['appraisal','emotion_delta','mood_delta','relationship_feeling','relationship_confirmation','motivation_delta','life_update','experience_candidates','social_edges','event_update'].filter(k=>delta?.[k]&&(!Array.isArray(delta[k])||delta[k].length));
- d.share=!!delta?.life_update?.share;d.search=metrics.webSearch?.status==='success'?1:metrics.webSearch?.status==='failed'?2:0;
+ d.share=!!delta?.life_update?.share;d.feedback=!!delta?.life_update?.shareFeedback;d.search=metrics.webSearch?.status==='success'?1:metrics.webSearch?.status==='failed'?2:0;
  message.turnInspection=d;
  if(state.preview){beTurnPreviews.set(d,state.preview);while(beTurnPreviews.size>3)beTurnPreviews.delete(beTurnPreviews.keys().next().value)}
 }
@@ -703,11 +703,11 @@ function beInspectMarkup(message,record){
  line('历史摘要原文',(d.mem||[]).join('/')+' 条匹配')+line('共同经历',grade(d.timeline))+(d.appSources?.length?line('时间线来源',d.appSources.join('、')):'')+
  line('时钟',grade(d.clock)+(d.gap!=null?' · 间隔 '+d.gap+' 分钟':''))+
  line('认知上下文',['未检出','已注入','格式未识别'][d.ctx]||'未知')+
- (d.life?line('活动 / 经历 / 待分享',d.life.slice(0,3).join(' / '))+line('召回记忆条目',d.life[3]):'')+
+ (d.life?line('活动 / 经历 / 待分享',d.life.slice(0,3).join(' / '))+line('已带入的分享反馈',d.shareSignals??'—')+line('召回记忆条目',d.life[3]):'')+
  line('认知返回',({ok:'解析成功',invalid:'解析失败',missing:'未完整返回',off:'未启用'})[d.parse])+
  line('认知存档',({applied:'已记录',partial:'部分记录',failed:'未成功提交',missing:'未找到'})[record.status]||'未找到')+
  line('返回字段',d.changes.map(k=>change[k]).filter(Boolean).join('、')||'未检出更新字段')+
- (d.share?line('分享意图','已返回操作'):'')+
+ (d.share?line('分享意图','已返回操作'):'')+(d.feedback?line('分享反馈','已返回，需核对原话'):'')+
  (d.presets?line('预设正文字符（替换前）',d.presets.full+' → '+d.presets.sent)+line('专项案例',d.presets.samples.join('、')||'未选取'):'')+
  '<p>检出的预设标题 · '+esc((d.modules||[]).join('、')||'无')+'</p><p class="chatvoice-note">按发出的模型请求计数，独立后台任务除外。文本匹配只证明内容出现在请求中，未检出更新字段也可能是本轮没有变化。</p>'+
  (beTurnPreviews.has(d)?'<details data-turn-preview><summary style="cursor:pointer">查看本轮提示词与历史原文（含私人内容）</summary></details>':'<p class="chatvoice-note">原文仅在当前页面暂留最近三轮，刷新或重新载入后不可用。</p>')+'</details>';
@@ -1048,7 +1048,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.839',
+      '导航栏位置检测 · V0.10.1.840',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -6698,7 +6698,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.839'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.840'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -6843,9 +6843,9 @@ window.__beInitiative={
   const clock=beRoleClock(c,when,history,false,m),desktop=window.__beDesktop;
   const world=desktop.worldBookContext(desktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),query,{raw:true});
   const context=window.__beCognitive.CognitiveCore.prepareApp(db.cognitiveHub,scope,query,when.toISOString(),undefined,{...beCognitiveMaterials(c,m),clock,initiative:true}).context;
-  const cognition={...window.__beCoupleMeals.mealCognitiveContext(context),personalLife:context.personalLife,unresolved:context.unresolved,otherProfile:context.otherProfile,explicitSignals:context.explicitSignals,subconscious:context.subconscious};
+  const cognition={...window.__beCoupleMeals.mealCognitiveContext(context),personalLife:context.personalLife,emotion:context.emotion,mood:context.mood,motivation:context.motivation,unresolved:context.unresolved,otherProfile:context.otherProfile,explicitSignals:context.explicitSignals,subconscious:context.subconscious};
   const timeline=beOnlineExperienceContext(c,m,query,when,recent,history,history);
-  const messages=[{role:'system',content:'你是'+c.name+'。此刻没有收到新消息。根据自己的人格、情绪、动机、与对方的实际关系、未完的事和生活安排，自主决定此刻是否想发起私聊，以及过多久才想再次考虑。按角色所在地时间生活，区分真实经历、自己的推测与尚未确认的印象，睡觉或忙碌可以等到有空，尊重对方的休息和不愿被打扰的表达。没有想说的可以沉默很久。历史仅作背景，不重复回复，不催促，不把猜想当事实，不虚构共同经历，不重复定时提醒。若想联系，用自己平常的口吻直接发一条具体自然的聊天消息，不写动作、分析或系统说明。仅输出 JSON，action 为 send 或 wait，message 仅 send 时填写，nextMinutes 是距离下次考虑的分钟数，15 到 10080，结合你下一件事结束的时间自己选择。下次考虑不等于一定发消息。留意自己的具体见闻、兴趣和想法，尤其 personalLife.shares 中 pending 或 deferred 的话题。结合关系和反馈判断是否还想说，可以直接分享细节，不靠问候和提醒打开话题。sent 已分享，不重复讲述；不泄露内部字段。若 send 的正文实际分享了待说条目，JSON 同时填 shareId 和 shareQuote（从 message 逐字摘录体现该条目的至少四个字符）。'+'\n\n'+window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name??'',persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after,purpose:'online-chat'})},
+  const messages=[{role:'system',content:'你是'+c.name+'。此刻没有收到新消息。根据自己的人格、情绪、动机、与对方的实际关系、未完的事和生活安排，自主决定此刻是否想发起私聊，以及过多久才想再次考虑。按角色所在地时间生活，区分真实经历、自己的推测与尚未确认的印象，睡觉或忙碌可以等到有空，尊重对方的休息和不愿被打扰的表达。没有想说的可以沉默很久。历史仅作背景，不重复回复，不催促，不把猜想当事实，不虚构共同经历，不重复定时提醒。若想联系，用自己平常的口吻直接发一条具体自然的聊天消息，不写动作、分析或系统说明。仅输出 JSON，action 为 send 或 wait，message 仅 send 时填写，nextMinutes 是距离下次考虑的分钟数，15 到 10080，结合你下一件事结束的时间自己选择。下次考虑不等于一定发消息。留意自己的具体见闻、兴趣和想法，尤其 personalLife.shares 中 pending 或 deferred 的话题。结合此刻情绪、动机、关系、自己的兴趣与分享初衷判断是否想说。invite 可承接新进展，later 先看现在是否方便，stop 不主动重提。回应只针对那件事，沉默或简短确认不等于不喜欢你。可以直接分享细节，不靠问候和生活提醒打开话题。sent 已分享，不重复讲述；不泄露内部字段。若 send 的正文实际分享了待说条目，JSON 同时填 shareId 和 shareQuote（从 message 逐字摘录体现该条目的至少四个字符）。若即兴分享了值得继续聊的新见闻，用 shareTopic 简述具体话题并同样填写 shareQuote，不填 shareId。'+'\n\n'+window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name??'',persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after,purpose:'online-chat'})},
    {role:'user',content:JSON.stringify({other:publicChatIdentity(c,m),clock:timeContext(c,m,when,history,clock),timeline,cognition,recent,linkedAccount:beLinkedRolePrompt(c,m,false)||undefined})}];
   const commission=beCommissionDelivery(c,m,'chat');if(commission)messages[0]={...messages[0],content:messages[0].content+'\n\n'+commission};
    const fingerprint=()=>JSON.stringify([historyFor(c,m).slice(-12).map(x=>[x.id,x.time,x.content]),window.__beLinkedAccounts.linkedState(coupleState(c,m)),beLinkedRolePrompt(c,m,false),beCommissionDelivery(c,m,'chat')]);

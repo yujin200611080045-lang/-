@@ -28,12 +28,16 @@ export function normalizeLifeUpdate(raw){
  const wish=raw.share;
  if(obj(wish)){
   const topic=str(wish.topic,130),why=str(wish.why,90),id=str(wish.id,180),quote=str(wish.quote,120);
-  if(wish.action==='keep'&&topic&&why)out.share={action:'keep',topic,why};
+  if(wish.action==='keep'&&topic&&why){
+   const parentId=str(wish.parentId,180);
+   out.share={action:'keep',topic,why,...(parentId?{parentId}:{})};
+  }
+  if(!id&&wish.action==='sent'&&quote.length>=4&&topic)out.share={action:'sent',topic,quote};
   if(id&&['defer','drop'].includes(wish.action))out.share={action:wish.action,id};
   if(id&&wish.action==='sent'&&quote.length>=4)out.share={action:'sent',id,quote};
  }
  const feedback=raw.shareFeedback;
- if(obj(feedback)&&str(feedback.id,180)&&str(feedback.quote,120).length>=2)out.shareFeedback={id:str(feedback.id,180),quote:str(feedback.quote,120)};
+ if(obj(feedback)&&str(feedback.id,180)&&str(feedback.quote,120).length>=2)out.shareFeedback={id:str(feedback.id,180),quote:str(feedback.quote,120),signal:['invite','later','stop'].includes(feedback.signal)?feedback.signal:'neutral'};
  if(Array.isArray(raw.social)){
   const social=raw.social.slice(0,3).flatMap(r=>{
    if(!obj(r))return [];
@@ -50,27 +54,61 @@ export function normalizeLifeUpdate(raw){
 }
 const key=v=>v.trim().toLocaleLowerCase().replace(/\s+/g,' ');
 const shareDay=86400000;
+// A preference belongs to one conversation thread, not a global personality score.
+function shareReaction(event,feedback){
+ if(event.source!=='chat'||!feedback)return null;
+ const bubbles=event.observed?.filter(r=>r.actor==='mask'&&typeof r.text==='string')??[];
+ const message=bubbles.find(r=>r.text.trim()===feedback.quote)??bubbles.find(r=>r.text.includes(feedback.quote));
+ if(!message)return null;
+ const q=feedback.quote.trim();
+ if(/^(?:嗯+|哦+|噢+|好[的啊呀]?|行|知道了|收到|哈哈+|ok|okay|yes|[.。…]+)[\s。！!，,~～]*$/iu.test(q))return null;
+ const full=message.text.trim()===q;
+ const signal=full&&['invite','later','stop'].includes(feedback.signal)?feedback.signal:'neutral';
+ return {feedback:q,signal,feedbackAt:event.time};
+}
 function evolveShares(life,event,update,source){
  const now=Date.parse(event.time),op=update.share,feedback=update.shareFeedback;
  const said=(actor,q)=>event.source==='chat'&&event.observed?.some(r=>r.actor===actor&&typeof r.text==='string'&&r.text.includes(q));
  const rows=(life.shares??[]).filter(r=>now-Date.parse(r.updatedAt)<14*shareDay).map(r=>{
   if(Date.parse(r.updatedAt)>now)return r;
-  if(r.status==='sent'&&feedback?.id===r.id&&!r.feedback&&said('mask',feedback.quote))return {...r,feedback:feedback.quote};
+  if(r.status==='sent'&&feedback?.id===r.id){
+   const response=shareReaction(event,feedback);
+   if(!response||response.signal==='neutral'&&r.signal&&r.signal!=='neutral')return r;
+   if(r.signal==='stop'&&response.signal!=='invite')return r;
+   const history=r.feedback?[...(r.feedbackHistory??[]),{feedback:r.feedback,signal:r.signal||'neutral',feedbackAt:r.feedbackAt||r.updatedAt}].slice(-4):[];
+   return {...r,...response,...(history.length?{feedbackHistory:history}:{})};
+  }
   if(!op||op.id!==r.id||r.status==='sent'||r.status==='dropped')return r;
   if(op.action==='sent'&&said('role',op.quote))return {...r,status:'sent',quote:op.quote,updatedAt:event.time};
   if(op.action==='drop'||op.action==='defer')return {...r,status:op.action==='drop'?'dropped':'deferred',updatedAt:event.time};
   return r;
  });
  if(op?.action==='keep'&&!rows.some(r=>key(r.topic)===key(op.topic)||r.id===source+':share')&&!said('role',op.topic)){
-  rows.push({id:source+':share',topic:op.topic,why:op.why,status:'pending',time:event.time,updatedAt:event.time});
+  const parent=op.parentId&&rows.find(r=>r.status==='sent'&&r.id===op.parentId&&Date.parse(r.updatedAt)<=now);
+  if(!op.parentId||parent)rows.push({id:source+':share',topic:op.topic,why:op.why,...(parent?{parentId:parent.id}:{}),status:'pending',time:event.time,updatedAt:event.time});
+ }
+ if(op?.action==='sent'&&!op.id&&op.topic&&said('role',op.quote)&&!rows.some(r=>key(r.topic)===key(op.topic)||r.id===source+':share')){
+  rows.push({id:source+':share',topic:op.topic,status:'sent',quote:op.quote,time:event.time,updatedAt:event.time});
  }
  return rows.slice(-10);
 }
 function shareContext(life,now){
  const rows=(life.shares??[]).filter(r=>Date.parse(r.updatedAt)<=now&&now-Date.parse(r.updatedAt)<14*shareDay);
- const pending=rows.filter(r=>r.status==='pending'||(r.status==='deferred'&&now-Date.parse(r.updatedAt)>=6*3600000)).slice(-3);
- const sent=rows.filter(r=>r.status==='sent').slice(-2);
- return [...pending,...sent];
+ const sent=rows.filter(r=>r.status==='sent').map(r=>{
+  const {feedbackHistory=[],...current}=r;
+  if(!r.feedbackAt||Date.parse(r.feedbackAt)<=now)return current;
+  const {feedback,feedbackAt,signal,...prior}=current;
+  return {...prior,...feedbackHistory.findLast(x=>Date.parse(x.feedbackAt)<=now)};
+ });
+ const parent=r=>sent.find(p=>p.id===r.parentId);
+ const pending=rows.filter(r=>{
+  if(r.status!=='pending'&&!(r.status==='deferred'&&now-Date.parse(r.updatedAt)>=6*3600000))return false;
+  if(!r.parentId)return true;
+  const p=parent(r);
+  return !!p&&p.signal!=='stop'&&(p.signal!=='later'||now-Date.parse(p.feedbackAt)>=6*3600000);
+ }).sort((a,b)=>Number(parent(b)?.signal==='invite')-Number(parent(a)?.signal==='invite')||Date.parse(b.updatedAt)-Date.parse(a.updatedAt)).slice(0,3);
+ const recent=sent.sort((a,b)=>Date.parse(b.feedbackAt||b.updatedAt)-Date.parse(a.feedbackAt||a.updatedAt)).slice(0,2);
+ return [...pending.map(r=>{const p=parent(r);return p?{...r,previousTopic:p.topic,previousSignal:p.signal||'neutral'}:r}),...recent];
 }
 export function evolveLife(previous,event){
  const update=event.lifeUpdate;
@@ -196,4 +234,4 @@ export function lifeContext(life,when,{full=false,query=''}={}){
   ...(life.body&&visible(life.body.time)?{body:life.body}:{}),
  };
 }
-export const lifePrompt='【想告诉对方的事】personalLife.shares 只属于你与当前对象。pending 是还想说的，deferred 是曾搁置的，sent 已说过；feedback 是对方原话，只影响相关话题，别从简短回应推断厌烦。核对近期对话，已讲过的只在有进展或对方接话时延续。认知 JSON 的 life_update 可含 share（每轮至多一项）：确有想留到以后说的个人见闻或念头用 {action:"keep",topic:"我想说的具体细节",why:"我为什么想告诉这个人"}；本轮说出了已有条目用 {action:"sent",id,quote:"逐字摘录本轮正文中体现此事的至少四个字符"}；暂缓用 {action:"defer",id}，已说过或失去兴趣用 {action:"drop",id}。对方明确回应已分享内容时可另记 life_update.shareFeedback:{id,quote:"对方本轮相关原话"}。禁止把未说的话、照料任务、用户隐私或猜想记为经历。无需为了记录推迟此刻想说的话。【个人生活记录】personalLife 是已保存的个人生活信息，供按 N2 自主交流时调用，不是行为指令或活动清单。此前活动与计划的记录只代表此前状态；有预计结束时间或长时间未更新的活动需要依据本轮实际确定的生活内容核对，而不是默认永久继续。若本轮人物自主确定新的个人生活变化，在认知 JSON 中记录 life_update：activity:{action:"start",name,expectedMinutes?} 或 {action:"continue|pause|resume|complete|cancel",id,expectedMinutes?}（复用当前ID；切换活动时 start 同时带旧 id 和 previousOutcome:"complete" 或 "cancel"）；plans:[{action:"create",text,dueInMinutes?} 或 {action:"reschedule|complete|cancel",id,dueInMinutes?}]最多两项；personalEvent 为本轮实际确定的个人经历；body 为新的身体感受。日期由当地时间决定，分钟为相对时长。有自然时长的活动可记录预计时长，预计结束不是实际完成证据。本人新形成的个人经历可记录，不能把对方未发生的行为、共同经历或未经确认的现实操作当成事实。不重复旧记录，不为填字段编造变化；若个人生活确实无变化才省略 life_update。生活变化可独立于本轮聊天发生并记录，不要求写入 reply 或心声；不得为形成记录而额外构造生活事件、行动或社交。可选 social:[{action:"meet",name,context,encounter,impression?} 或 {action:"interact",id,encounter,impression?}]，最多三项。只记录角色在故事情境内已经发生的具体交往；context 是持续身份线索，encounter 是交往经过，impression 是本次交往形成的具体主观认识，可以补充、质疑或修正以往认识，不必概括整个人。impressionHistory 是带时间及交往依据的历史印象，允许并存或矛盾，不把最新一条自动视为全部认识，也不把暂时感受当作稳定事实。已认识的人复用 personalLife.social.people 的 id，即使交往场景变化也不要新建；只有明确是另一个人时才使用 meet 和不同的持续身份线索；可以联系旧友，也可以没有社交。不要强制认识新人，不把计划或想象当作相遇，不把玩家、面具或真实联机对象加入故事人物网络，不编造玩家行为或共同经历，不因一次相遇自动产生亲密关系。';
+export const lifePrompt='【想告诉对方的事】personalLife.shares 只属于你与当前对象。pending 是还想说的，deferred 是曾搁置的，sent 已说过；feedback 是对方原话，只影响相关话题，别从简短回应推断厌烦。核对近期对话，已讲过的只在有进展或对方接话时延续。认知 JSON 的 life_update 可含 share（每轮至多一项）：确有想留到以后说的个人见闻或念头用 {action:"keep",topic:"我想说的具体细节",why:"我为什么想告诉这个人"}；已有话题出现确实想说的新细节时，keep 另填 parentId 指向相应 sent，不把旧事换词重存。本轮说出了已有条目用 {action:"sent",id,quote:"逐字摘录本轮正文中体现此事的至少四个字符"}；即兴分享了值得延续的新见闻时用 {action:"sent",topic,quote} 不填 id，quote 同样须逐字取自正文。暂缓用 {action:"defer",id}，已说过或失去兴趣用 {action:"drop",id}。对方明确回应已分享内容时可另记 life_update.shareFeedback:{id,quote:"对方本轮一条完整原话",signal}。仅针对对应 sent，明确想继续听用 invite，暂时没空用 later，明确拒绝再谈用 stop，其余用 neutral；允许对方后来改口。简短应答、沉默和时间间隔不作反馈。结合自己分享的初衷、情绪和动机理解回应，确有感受时沿用 emotion_delta、motivation_delta，不按反馈自动加减好感。优先考虑对方想了解的新进展，也可以有自己的顾虑；暂缓尊重对方时间，拒绝后不主动重提。禁止把未说的话、照料任务、用户隐私或猜想记为经历。无需为了记录推迟此刻想说的话。【个人生活记录】personalLife 是已保存的个人生活信息，供按 N2 自主交流时调用，不是行为指令或活动清单。此前活动与计划的记录只代表此前状态；有预计结束时间或长时间未更新的活动需要依据本轮实际确定的生活内容核对，而不是默认永久继续。若本轮人物自主确定新的个人生活变化，在认知 JSON 中记录 life_update：activity:{action:"start",name,expectedMinutes?} 或 {action:"continue|pause|resume|complete|cancel",id,expectedMinutes?}（复用当前ID；切换活动时 start 同时带旧 id 和 previousOutcome:"complete" 或 "cancel"）；plans:[{action:"create",text,dueInMinutes?} 或 {action:"reschedule|complete|cancel",id,dueInMinutes?}]最多两项；personalEvent 为本轮实际确定的个人经历；body 为新的身体感受。日期由当地时间决定，分钟为相对时长。有自然时长的活动可记录预计时长，预计结束不是实际完成证据。本人新形成的个人经历可记录，不能把对方未发生的行为、共同经历或未经确认的现实操作当成事实。不重复旧记录，不为填字段编造变化；若个人生活确实无变化才省略 life_update。生活变化可独立于本轮聊天发生并记录，不要求写入 reply 或心声；不得为形成记录而额外构造生活事件、行动或社交。可选 social:[{action:"meet",name,context,encounter,impression?} 或 {action:"interact",id,encounter,impression?}]，最多三项。只记录角色在故事情境内已经发生的具体交往；context 是持续身份线索，encounter 是交往经过，impression 是本次交往形成的具体主观认识，可以补充、质疑或修正以往认识，不必概括整个人。impressionHistory 是带时间及交往依据的历史印象，允许并存或矛盾，不把最新一条自动视为全部认识，也不把暂时感受当作稳定事实。已认识的人复用 personalLife.social.people 的 id，即使交往场景变化也不要新建；只有明确是另一个人时才使用 meet 和不同的持续身份线索；可以联系旧友，也可以没有社交。不要强制认识新人，不把计划或想象当作相遇，不把玩家、面具或真实联机对象加入故事人物网络，不编造玩家行为或共同经历，不因一次相遇自动产生亲密关系。';

@@ -1,4 +1,4 @@
-import {createInitiative} from './phone-initiative.mjs?v=2';
+import {createInitiative} from './phone-initiative.mjs?v=3';
 import {createBackgroundAudio} from './phone-background-audio.mjs?v=5';
 import {createLockPlayer} from './phone-lock-player.mjs?v=2';
 const deploySource='https://github.com/yujin200611080045-lang/be-role-messages-worker';

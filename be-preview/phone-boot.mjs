@@ -36,7 +36,7 @@ import * as roleLife from './role-life.mjs?v=3';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=9';
 import * as memorySummary from './memory-summary.mjs?v=11';
 import {initializationMessages} from './cognitive-initialization.mjs?v=9';
-import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=138';
+import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=139';
 import * as chatContrast from './chat-contrast.mjs?v=17';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
@@ -48,7 +48,7 @@ import {mountSchedule,mountScheduleTodos} from './phone-schedule.mjs?v=3';
 import { createPhoneWeather } from './phone-weather.mjs?v=04';
 import { cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } from './phone-account.mjs?v=13';
 
-import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=725';
+import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=726';
 
 import * as offstage from './phone-offstage.mjs?v=23';
 import * as rolePhone from './phone-role-device.mjs?v=9';
@@ -489,7 +489,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=839',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=840',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);

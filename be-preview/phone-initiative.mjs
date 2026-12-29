@@ -13,7 +13,10 @@ export function parseInitiative(raw,recent){
  if(!text||text.length>800||/^(?:[{[]|<think>|\x60\x60\x60)/i.test(text))throw Error('invalid message');
  const clean=x=>String(x).replace(/[\s\p{P}]/gu,'');
  if(recent.some(x=>x.role==='assistant'&&clean(x.content)===clean(text)))return {minutes};
- const deliveredShare=typeof obj.shareId==='string'&&obj.shareId.length<=180&&typeof obj.shareQuote==='string'&&obj.shareQuote.trim().length>=4&&text.includes(obj.shareQuote.trim())?{action:'sent',id:obj.shareId,quote:obj.shareQuote.trim().slice(0,120)}:null;
+ const quote=typeof obj.shareQuote==='string'?obj.shareQuote.trim().slice(0,120):'';
+ const id=typeof obj.shareId==='string'&&obj.shareId.length<=180?obj.shareId.trim():'';
+ const topic=typeof obj.shareTopic==='string'?obj.shareTopic.trim().slice(0,130):'';
+ const deliveredShare=quote.length>=4&&text.includes(quote)&&(id||topic)?{action:'sent',...(id?{id}:{topic}),quote}:null;
  return {minutes,text,...(deliveredShare?{deliveredShare}:{})};
 }
 export function createInitiative({prefix,api,canRun,accept,notify}){
