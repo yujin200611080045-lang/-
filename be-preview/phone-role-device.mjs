@@ -45,6 +45,34 @@ export function normalizeRolePhoneApps(raw){
 export function visibleRolePhoneApps(raw,together){return [...normalizeRolePhoneApps(raw).filter(a=>a.kind!=='groups'),...(together?[{...commissionApp}]:[])]}
 export function rolePhoneRecordIds(app){return [...new Set([app?.id,...(app?.legacyIds??[])].filter(Boolean))]}
 export function rolePhoneDesktopLayout(raw,together){const apps=visibleRolePhoneApps(raw,together),dockIds=['app-phone','app-sms','messages','app-browser'];return {dock:dockIds.map(id=>apps.find(a=>a.id===id)).filter(Boolean),apps:apps.filter(a=>!dockIds.includes(a.id))}}
+function roleTile(app){
+ const tile=el('span',null,'rpGlyph');
+ const paths={
+ phone:['39cb71','M7 3l4 5-3 3q2 4 5 5l3-3 5 4q-1 6-7 3Q4 16 3 7q0-4 4-4'],
+ sms:['49ce65','M3 11a9 7.5 0 1 1 6 7l-5 2 1.6-4Q3 14 3 11'],
+ messages:['0bbe73','M2 10a7 6 0 1 1 7 6l-5 2 1-3Q2 13 2 10M10 15a6 5 0 1 1 9 4l1 2-4-1a6 5 0 0 1-6-5'],
+ music:['fa4964','M9 5l11-2v13a3.5 3 0 1 1-2-3V8l-7 1v9a3.5 3 0 1 1-2-3Z'],
+ files:['459ef5','M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z'],
+ reading:['ed9250','M2 5q4-2 9 1v14q-5-3-9-1ZM22 5q-4-2-9 1v14q5-3 9-1Z'],
+ mail:['4188df','M2 6h20L12 13ZM2 8l10 7 10-7v11H2Z'],
+ travel:['537cd0','M11 3h2l1 7 8 5v2l-8-3-1 5 3 2H8l3-2-1-5-8 3v-2l8-5Z'],
+ commission:['e78da3','M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5Z']
+ };
+ const special={
+ notes:['fffdf9','<path fill="#f5bf41" d="M0 0h24v7H0z"/><path stroke="#bbb" d="M4 11h16M4 15h16M4 19h12"/>'],
+ calendar:['ffffff','<path fill="#ec5450" d="M0 0h24v6H0z"/><text x="12" y="20" text-anchor="middle" font-size="14" fill="#242426">'+new Date().getDate()+'</text>'],
+ collection:['ffffff',Array.from({length:8},(_,i)=>'<ellipse cx="12" cy="6.8" rx="2.7" ry="4.6" opacity=".81" transform="rotate('+i*45+' 12 12)" fill="hsl('+i*45+',80%,56%)"/>').join('')],
+ browser:['f8fcff','<circle cx="12" cy="12" r="10" fill="#329ae8"/><path d="m5 19 5-9 4 4" fill="white"/><path d="m19 5-5 9-4-4" fill="#fb5250"/>'],
+ wallet:['27282d','<path fill="#ffbd60" d="M3 5h18v9H3z"/><path fill="#55bfb1" d="M3 8h18v8H3z"/><path fill="#e87065" d="M3 11h18v8H3z"/><path fill="#53555c" d="M2 14h20v6H2z"/>'],
+ maps:['a9dba3','<path d="M1 1l21 22M18 0 6 24" stroke="white" stroke-width="4"/><path fill="#387dea" d="M12 3l7 17-7-4-7 4Z"/>']
+ };
+ const key=Object.hasOwn(paths,app.kind)||Object.hasOwn(special,app.kind)?app.kind:'other';
+ const [color,shape]=special[key]||paths[key]||['686c87',''];
+ tile.style.backgroundColor='#'+color;
+ if(shape)tile.innerHTML='<svg viewBox="0 0 24 24" fill="white" aria-hidden="true">'+(special[key]?shape:'<path d="'+shape+'"/>')+'</svg>';
+ else tile.textContent=Array.from(app.name||'A')[0];
+ return tile;
+}
 export function rolePhoneIconKey(app){return app.kind==='messages'?'social':app.kind==='commission'?'couplespace':definitions[app.kind]?.[2]??'appstore'}
 // Accept exactly one complete matching JSON object, even with prose or Markdown around it.
 export function readRolePhoneJSON(raw,key){
@@ -243,16 +271,19 @@ export function mountRolePhoneShell(screen,{appearance,saveAppearance,readImage,
  for(let i=0;i<3;i++)camera.append(el('i'));camera.append(el('b'),el('em'));rear.append(camera);const island=el('div',null,'rp3Island');screen.append(island);
  const mark=el('div','♡','rp3RearMark');rear.append(mark);
  for(const side of ['left','right','top','bottom']){const edge=el('div',null,'rp3Edge rp3Edge-'+side);if(side==='left'||side==='right'){edge.append(el('i'),el('b'));if(side==='right')edge.append(el('em'))}device.append(edge)}
- for(let i=0;i<9;i++){const layer=el('div',null,'rp3BodyLayer');layer.style.transform='translateZ('+(-12+i*3)+'px)';device.prepend(layer)}
+ for(let i=0;i<17;i++){const layer=el('div',null,'rp3BodyLayer');layer.style.transform='translateZ('+(-16+i*2)+'px)';device.prepend(layer)}
  const anchor=el('div',null,'rp3Anchor');anchor.append(el('i'),el('i'));device.append(anchor);
  const charm=el('div',null,'rp3Charm'),cord=el('div',null,'rp3Cord'),ring=el('div',null,'rp3Ring'),pendant=el('div',null,'rp3Pendant');charm.append(cord,ring,pendant);for(let i=0;i<6;i++){const face=el('span');face.style.transform='translateZ('+((i-2.5)*1.8)+'px)';pendant.append(face)}device.append(charm);
  screen.classList.add('rp3Screen');stage.append(controls);
+ for(const type of ['selectstart','contextmenu','dragstart'])stage.addEventListener(type,e=>{
+  if(!e.target.closest?.('input,textarea,[contenteditable=true],.rpNativeApp .beRolePhoneBody'))e.preventDefault();
+ },true);
  let yaw=0,drag=null,locked=false;
  function paint(next){
   const p=normalizeRolePhoneAppearance(next),c=rolePhoneCases[p.caseId],w=rolePhoneWallpapers[p.wallpaperId];
   stage.style.setProperty('--rp3-case',c[1]);stage.style.setProperty('--rp3-edge',c[2]);stage.style.setProperty('--rp3-wall',w[1]);stage.dataset.charm=p.charmId;stage.dataset.case=p.caseId;
   pendant.querySelectorAll('span').forEach(face=>{face.textContent=''});
-  if(screen.classList.contains('beRolePhoneHome')){screen.dataset.iconStyle=p.iconStyle;screen.style.backgroundColor=w[1];screen.style.backgroundImage=p.wallpaperImage?'url("'+p.wallpaperImage+'")':'';screen.style.color=p.wallpaperId==='ink'&&!p.wallpaperImage?'#fff':'#514941'}
+  if(screen.classList.contains('beRolePhoneHome')){screen.dataset.iconStyle="native";screen.dataset.photo=String(!!p.wallpaperImage);screen.style.backgroundColor=w[1];screen.style.backgroundImage=p.wallpaperImage?'url("'+p.wallpaperImage+'")':'';screen.style.setProperty('--rp-label',p.wallpaperId==='ink'?'white':'#302e2d');screen.style.color=p.wallpaperId==='ink'&&!p.wallpaperImage?'#fff':'#514941'}
  }
  function turn(value,instant=false){
   const delta=value-yaw;yaw=value;device.classList.toggle('rp3Dragging',instant);device.style.transform='rotateY('+yaw+'deg)';charm.style.setProperty('--rp3-swing',instant?Math.max(-18,Math.min(18,-delta*1.6))+'deg':'0deg');
@@ -303,7 +334,7 @@ export function mountRolePhone(root,{roles,selected,apps,app,entries=[],busy=fal
   rolePhoneMenu(root,[['添加应用',addApp,busy],['刷新应用目录',initialize,busy]]);const home=button('',back,'rpHomeIndicator');home.setAttribute('aria-label','退出角色手机');root.append(home);
   body.className='beDesktopPages beRolePhoneHomePages';
   const {apps:tiles,dock}=rolePhoneDesktopLayout(apps,together);
-  const tile=(a,inDock=false)=>{const b=button(null,()=>open(a.id),'beApp');b.setAttribute('aria-label',a.name);if(!inDock)b.dataset.desktopItem=a.id;const glyph=el('span',null,'beTile bePaper');glyph.innerHTML=desktop?.tablerSvg(rolePhoneIconKey(a),desktopStyle)??'';b.append(glyph);if(!inDock)b.append(el('span',a.name,'beAppName'));return b};
+  const tile=(a,inDock=false)=>{const b=button(null,()=>open(a.id),'beApp');b.setAttribute('aria-label',a.name);if(!inDock)b.dataset.desktopItem=a.id;const glyph=roleTile(a);b.append(glyph);if(!inDock)b.append(el('span',a.name,'beAppName'));return b};
   const pageSize=16;
   for(let i=0;i<Math.max(1,Math.ceil(tiles.length/pageSize));i++){const page=el('section',null,'beDesktopPage'),grid=el('div',null,'beApps');page.setAttribute('aria-label','桌面第 '+(i+1)+' 页');for(const a of tiles.slice(i*pageSize,(i+1)*pageSize))grid.append(tile(a));page.append(grid);body.append(page)}
   const nav=el('nav',null,'beDock');nav.setAttribute('aria-label','常用 APP');for(const a of dock)nav.append(tile(a,true));root.append(nav);

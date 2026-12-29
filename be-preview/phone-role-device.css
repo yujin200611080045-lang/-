@@ -193,3 +193,31 @@
 #shell .rp3Tool[aria-pressed=true]{background:#cbb9a5;color:#fff}
 #shell .rp3Stage[data-locked] .rp3Handle{pointer-events:none}
 #shell .rp3Stage[data-front=false] .rp3Handle{width:32%}
+
+/* Handset finish and independent launcher */
+#shell .rp3Stage,#shell .rp3Stage *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-user-drag:none}
+#shell .rp3Stage :is(input,textarea,[contenteditable=true],.rpNativeApp .beRolePhoneBody,.rpNativeApp .beRolePhoneBody *){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+#shell .rp3Stage{background:radial-gradient(ellipse at 50% 87%,#b7aa9c77,transparent 43%),linear-gradient(145deg,#f8f6f3,#ded9d4)}
+#shell .rp3Device{--rp3-half:17px;width:min(72vw,34dvh,320px);height:min(148vw,70dvh,660px);max-height:calc(100% - 130px);top:-10px}
+#shell .rp3Stage[data-front=true] .rp3Handle{width:max(24px,calc(50% - min(36vw,17dvh,160px)))}
+#shell .rp3BodyLayer{background:linear-gradient(150deg,#fff9,transparent 12%,#382e2426 63%,#fff6),var(--rp3-edge);border-color:#746c6355}
+#shell .rp3Edge{width:34px;background:linear-gradient(90deg,#302c2955,#fff9 9%,transparent 21%,#27232124 65%,#fff9 90%,#27242166),linear-gradient(175deg,var(--rp3-edge),var(--rp3-case) 32%,var(--rp3-edge) 68%,var(--rp3-case))}
+#shell .rp3Edge-left{left:-17px}#shell .rp3Edge-right{right:-17px}
+#shell .rp3Edge-top,#shell .rp3Edge-bottom{width:auto;height:34px;top:-17px}
+#shell .rp3Edge-bottom{top:auto;bottom:-17px}
+#shell .rp3Edge :is(i,b,em){left:12px;transform:translateZ(1px);box-shadow:inset 1px 0 1px #fff9,1px 1px 2px #28201c88}
+#shell .rp3Rear{background:linear-gradient(124deg,#fff7,transparent 34%,#3529210d 74%,#fff4),var(--rp3-case);box-shadow:inset 0 0 0 2px var(--rp3-edge),inset 3px 3px 3px #fffc,inset -4px -5px 6px #39261830}
+#shell .rp3Camera{background:linear-gradient(155deg,#fffa,transparent 32%,#5140311c),var(--rp3-case);box-shadow:inset 1px 1px 2px white,0 4px var(--rp3-edge),0 9px 12px #44342636;transform-style:preserve-3d}
+#shell .rp3Camera i{box-sizing:border-box;transform:translateZ(4px);border:2px solid #898684;background:radial-gradient(circle at 34% 28%,#d4edff 0 3%,transparent 9%),radial-gradient(circle at 59% 68%,#465783,transparent 23%),radial-gradient(circle,#070912 16%,#203046 28%,#090b12 43%,#20212a 59%,#060608 61%,#484747 69%,#dedcda 71%);box-shadow:0 0 0 1px #fff9,0 3px #605d59,0 5px 5px #362f2980}
+#shell .rp3Device>.beRolePhone.rp3Screen{border:5px solid #141418;outline:2px solid var(--rp3-case);box-shadow:0 0 0 3px var(--rp3-edge),0 14px 23px #463b312e}
+#shell .rp3Island{background:#09090c}
+#shell .rp3Device>.beRolePhoneHome{padding:44px 0 21px;gap:6px;container-type:inline-size}
+#shell .rp3Device .rpMenu{top:1px;right:12px;height:30px;width:32px;padding:0}
+#shell .rp3Screen .beDesktopPage .beApps,#shell .rp3Screen .beDock{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-auto-rows:auto!important;gap:12px 2px!important;align-content:start;height:auto!important}
+#shell .rp3Screen .beDock{padding:9px 0!important;min-height:0!important;background:#524a461a!important;border-radius:19px;flex:none}
+#shell .rp3Screen .beApp{position:relative!important;inset:auto!important;display:flex!important;align-items:center;flex-direction:column;gap:4px;min-width:0;width:100%!important;height:auto!important;padding:0!important;transform:none!important;background:none;border:0}
+#shell .rp3Screen .rpGlyph{display:grid;place-items:center;width:clamp(32px,16cqw,48px);aspect-ratio:1;border-radius:24%;overflow:hidden;color:white;font:600 17px system-ui;background-image:linear-gradient(#fff2,#0001);box-shadow:0 2px 4px #19151818}
+#shell .rp3Screen .rpGlyph svg{display:block;width:100%;height:100%}
+#shell .rp3Screen .beAppName{font:11px/1.3 system-ui;color:var(--rp-label,#302e2d)!important;text-shadow:none!important;white-space:nowrap;max-width:100%}
+#shell .rp3Screen[data-photo=true] .beAppName{color:white!important;text-shadow:0 1px 3px #000,0 0 5px #000a!important}
+#shell .rp3Controls{bottom:max(14px,var(--be-safe-bottom,0px));gap:8px}
