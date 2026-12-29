@@ -285,7 +285,7 @@ jobs:
           assert.ok(pageTurned,'album hinge page turn completed');
           assert.ok(await ev("document.querySelector('canvas')===window.furnitureCanvas && !document.querySelector('.bePhotoWallBoard')"));
           await ev("document.querySelector('.beFurnitureTools [aria-label=合上相册]').click()");
-          let folded=false;for(let i=0;i<60;i++){folded=await ev("document.querySelector('.roomStage')?.dataset.memoryAlbumClosed==='1.000'");if(folded)break;await sleep(100)}
+          let folded=false;for(let i=0;i<60;i++){folded=await ev("document.querySelector('.roomStage')?.dataset.memoryAlbumClosed==='1.000' && document.querySelector('.beFurnitureTools [aria-label=编辑手账]')?.disabled===false");if(folded)break;await sleep(100)}
           assert.ok(folded,'album closes');
           await ev("document.querySelector('.beFurnitureTools [aria-label=编辑手账]').click()");
           assert.ok(await ev("document.querySelector('.beScrapbookEditor')?.open && document.querySelector('.beScrapbookEditor select').value==='front'"));
