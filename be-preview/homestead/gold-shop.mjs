@@ -1,3 +1,6 @@
+import {badgeArt} from './enamel.mjs?v=1';
+import {stockArt} from './shop-art.mjs?v=1';
+import {magnets} from './island-rewards.mjs?v=1';
 import {rewardNotice} from './island-rewards.mjs?v=1';
 import {offers,wallet,owned,trade,parts} from './gold.mjs?v=2';
 import {items} from './harvest.mjs?v=14';
@@ -20,40 +23,59 @@ export function showGoldShop({read,earned,commit,signal,section='材料'}){
  const dialog=document.createElement('dialog');
  dialog.id='beGoldShop';
  dialog.innerHTML=`<style>
- #beGoldShop{padding:0;margin:auto;border:0;color:#242426;background:#fff;width:min(100%,500px);max-width:100%;height:100dvh;max-height:100%;font:14px/1.5 system-ui;box-sizing:border-box;padding:env(safe-area-inset-top) 18px env(safe-area-inset-bottom)}
+ #beGoldShop{padding:max(env(safe-area-inset-top),8px) 18px max(env(safe-area-inset-bottom),8px);margin:auto;border:none;color:#252526;background:#fff;width:min(100%,520px);max-width:100%;height:100dvh;max-height:100%;font:14px/1.45 system-ui;box-sizing:border-box;overflow:hidden}
  #beGoldShop[open]{display:flex;flex-direction:column}
  #beGoldShop *{box-sizing:border-box}
- #beGoldShop button,#beGoldShop input,#beGoldShop select{appearance:auto;border:0;background:none;color:inherit;font:inherit;padding:9px 0;min-width:0;box-shadow:none;width:auto;height:auto}
- #beGoldShop button:disabled{opacity:.38}
- #beGoldShop .goldHead,#beGoldShop .goldTabs,#beGoldShop .goldOrder{display:flex;align-items:center;justify-content:space-between;gap:6px}
- #beGoldShop .goldHead{padding:12px 0;font-weight:600}
- #beGoldShop .goldHead button{font-size:26px;width:32px;text-align:left;line-height:1}
- #beGoldShop .goldHead b{font-size:19px;font-variant-numeric:tabular-nums}
- #beGoldShop .goldHead b:before{content:'♦';display:inline-grid;place-items:center;font-size:11px;vertical-align:2px;color:#fff;background:#b58a4b;border:2px solid #dfc397;border-radius:50%;width:16px;height:16px;margin-right:6px}
- #beGoldShop .goldTabs button{border-bottom:2px solid transparent;white-space:nowrap;font-size:13px}
- #beGoldShop .goldTabs [aria-pressed=true]{font-weight:650;border-color:currentColor}
- #beGoldShop .goldNote,#beGoldShop small{display:block;color:#67676a;font-size:12px;font-weight:400}
- #beGoldShop .goldNote{padding:12px 0}
- #beGoldShop .goldRows{overflow:auto;flex:1;overscroll-behavior:contain;touch-action:pan-y}
- #beGoldShop .goldRows>button,#beGoldShop .goldRows>div{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border-top:1px solid #eee;padding:14px 4px}
- #beGoldShop .goldRows>button[aria-pressed=true]{background:#f4f4f4}
- #beGoldShop .goldRows span{flex:1}
- #beGoldShop img{width:52px;height:52px;object-fit:contain}
- #beGoldShop .goldBottom{border-top:1px solid #eee;padding:10px 0}
+ #beGoldShop button,#beGoldShop input,#beGoldShop select{appearance:none;border:0;background:none;color:inherit;font:inherit;padding:0;min-width:0;box-shadow:none;width:auto;height:auto;border-radius:0;cursor:pointer}
+ #beGoldShop button:disabled{opacity:.47}
+ #beGoldShop .goldHead{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;min-height:54px;flex:none;white-space:nowrap}
+ #beGoldShop .goldHead button{width:42px;height:44px;display:flex;align-items:center}
+ #beGoldShop .goldHead span{font-size:17px;font-weight:600;letter-spacing:1px}
+ #beGoldShop .goldHead b{font:600 14px system-ui;display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums;max-width:42vw;overflow:auto}
+ #beGoldShop .goldHead b:before,#beGoldShop .goldRows strong.coin:before{content:'';display:inline-block;width:14px;height:14px;border-radius:50%;background:#d4af73;box-shadow:inset 0 0 0 2px #eed8af,inset 0 0 0 3px #b78a52;flex:none}
+ #beGoldShop button[data-shelf]{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f2f3f0;border-radius:17px;padding:0 16px;height:84px;width:100%;margin:5px 0 8px;overflow:hidden;white-space:nowrap;flex:none;text-align:left}
+ #beGoldShop [data-shelf] span{font-size:15px;font-weight:600;flex:none}
+ #beGoldShop [data-shelf] small{display:block;margin-top:6px;font:12px system-ui;color:#666}
+ #beGoldShop [data-shelf] i{display:flex;align-items:center;justify-content:flex-end;min-width:0;max-width:53%}
+ #beGoldShop [data-shelf] svg{width:min(16vw,72px);height:auto;margin-left:-7px;filter:drop-shadow(0px 3px 2px #40332922);transform:rotate(-12deg)}
+ #beGoldShop [data-shelf] svg:nth-child(2){transform:rotate(9deg) translateY(4px)}
+ #beGoldShop [data-shelf] svg:last-child{transform:rotate(12deg) translateY(-4px)}
+ #beGoldShop .goldTabs{display:flex;align-items:center;justify-content:space-between;margin:2px 0 12px;flex:none}
+ #beGoldShop .goldTabs button{position:relative;min-height:42px;min-width:32px;font-size:14px;white-space:nowrap;color:#747474}
+ #beGoldShop .goldTabs [aria-pressed=true]{color:#171717;font-weight:600}
+ #beGoldShop .goldTabs [aria-pressed=true]:after{content:'';position:absolute;left:20%;right:20%;bottom:1px;height:2px;background:currentColor}
+ #beGoldShop .goldRows{overflow:auto;flex:1;min-height:0;overscroll-behavior:contain;touch-action:pan-y;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 12px;align-content:start;padding-bottom:14px}
+ #beGoldShop .goldRows>select{appearance:auto;grid-column:1/-1;justify-self:start;padding:7px 10px;background:#f6f6f5;border-radius:8px}
+ #beGoldShop .goldRows>button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;align-content:start;gap:8px 4px;text-align:left;font-size:14px;font-weight:500;scroll-margin:6px}
+ #beGoldShop .goldRows .art{grid-column:1/-1;display:grid;place-items:center;background:#f6f6f5;border-radius:15px;aspect-ratio:1.42;overflow:hidden;width:100%}
+ #beGoldShop .goldRows .merch,#beGoldShop .goldRows img{height:auto;width:55%;max-height:100%;object-fit:contain;display:block}
+ #beGoldShop .goldRows img{width:65%}
+ #beGoldShop .goldRows button[aria-pressed=true] .art{box-shadow:inset 0 0 0 1.5px #242424;background:#efefed}
+ #beGoldShop .goldRows small{font-size:11px;font-weight:400;color:#757575;display:block;margin-top:3px}
+ #beGoldShop .goldRows strong{font-size:13px;font-weight:600;display:flex;align-items:center;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+ #beGoldShop .goldRows strong.coin:before{width:11px;height:11px}
+ #beGoldShop .goldRows>div{grid-column:1/-1;font-size:13px;border-bottom:1px solid #eee;padding:5px 0 14px}
+ #beGoldShop .goldRows .goldNote{grid-column:1/-1;color:#767676;font-size:12px;line-height:1.6;border:0;padding:4px 0}
+ #beGoldShop .goldBottom{flex:none;max-height:38dvh;overflow:auto}
+ #beGoldShop .goldBottom [role=status]:not(:empty){padding:12px 0 10px;border-top:1px solid #eee;font-size:13px;line-height:1.6}
+ #beGoldShop .goldOrder{display:flex;align-items:center;gap:6px;padding-bottom:6px}
  #beGoldShop .goldOrder[hidden]{display:none}
- #beGoldShop .goldOrder button{padding:10px}
- #beGoldShop .goldOrder button:last-child{border-radius:12px;background:#242426;color:white;flex:1}
- #beGoldShop input{width:45px;text-align:center;font-size:16px;background:#f5f5f5;border-radius:8px}
- </style><div class="goldHead"><button aria-label="返回">‹</button><button data-shelf>冰箱贴 ›</button><b></b></div>
- <div class="goldTabs"></div><div class="goldNote"></div><div class="goldRows"></div>
+ #beGoldShop .goldOrder button{width:36px;height:44px;text-align:center;font-size:18px}
+ #beGoldShop .goldOrder button:last-child{border-radius:14px;background:#242426;color:#fff;flex:1;font-size:14px;font-weight:500}
+ #beGoldShop input{width:46px;height:40px;text-align:center;font-size:16px;background:#f6f6f5;border-radius:10px}
+ @media(max-height:550px){#beGoldShop button[data-shelf]{height:40px;margin:0}#beGoldShop [data-shelf] small{display:inline;margin-left:10px}#beGoldShop [data-shelf] svg{width:40px}#beGoldShop .goldRows{grid-template-columns:repeat(3,minmax(0,1fr))}#beGoldShop .goldTabs{margin:0 0 5px}}
+ </style><div class="goldHead"><button aria-label="返回"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 4l-8 8 8 8"/></svg></button><span>岛屿商店</span><b></b></div>
+ <button data-shelf><span>冰箱贴收藏　›<small></small></span><i aria-hidden="true"></i></button>
+ <div class="goldTabs"></div><div class="goldRows"></div>
  <div class="goldBottom"><div role="status"></div><div class="goldOrder" hidden><button>−</button><input type="number" inputmode="numeric" min="1" max="99" value="1" aria-label="数量"><button>＋</button><button></button></div></div>`;
  const q=s=>dialog.querySelector(s),rows=q('.goldRows'),nav=q('.goldTabs'),order=q('.goldOrder'),notice=q('[role=status]'),field=q('input');
  const [minus,plus,buy]=order.querySelectorAll('button');
  let chosen,busy=false,category='';
  q('[data-shelf]').onclick=async()=>{
-  try{const {showShelf}=await import('./magnet-shelf.mjs?v=1');if(dialog.open)await showShelf(dialog,read().gold)}
+  try{const {showShelf}=await import('./magnet-shelf.mjs?v=2');if(dialog.open)await showShelf(dialog,read().gold)}
   catch{notice.textContent='收藏加载失败，请重试'}
  };
+ q('[data-shelf] i').innerHTML=['book','sheep','berry'].map(badgeArt).join('');
  const stock=()=>read().island;
  const money=()=>wallet(read(),earned());
  const describe=(p,n)=>Object.entries(p.kit).map(([id,v])=>{
@@ -74,7 +96,8 @@ export function showGoldShop({read,earned,commit,signal,section='材料'}){
   chosen=null;order.hidden=true;
   notice.textContent=message||'';
   q('b').textContent=money().balance+' 金币';
-  q('.goldNote').textContent=tabs[section];
+  q('[data-shelf] small').textContent='已收藏 '+Object.keys(magnets).filter(k=>read().gold?.magnets?.[k]).length+' / '+Object.keys(magnets).length;
+  const guide=document.createElement('div');guide.className='goldNote';guide.textContent=tabs[section];
   nav.replaceChildren();rows.replaceChildren();
   for(const title of Object.keys(tabs)){
    const btn=document.createElement('button');
@@ -83,7 +106,7 @@ export function showGoldShop({read,earned,commit,signal,section='材料'}){
    nav.append(btn);
   }
   if(section==='明细'){
-   const w=money();
+   rows.append(guide);const w=money();
    for(const text of ['餐桌累计奖励　+'+w.credited+' 金币',...w.history.map(h=>new Date(h.at).toLocaleDateString()+'　'+h.action+' '+h.name+' × '+h.n+'　'+(h.delta>0?'+':'')+h.delta)]){
     const line=document.createElement('div');line.textContent=text;rows.append(line);
    }
@@ -101,12 +124,16 @@ export function showGoldShop({read,earned,commit,signal,section='材料'}){
   for(const p of list){
    if(category&&p.category!==category)continue;
    const btn=document.createElement('button'),label=document.createElement('span'),hint=document.createElement('small'),price=document.createElement('strong');
+   const art=document.createElement('div');art.className='art';
    if(p.category||p.kit){
-    const img=new Image();img.loading='lazy';img.alt='';img.src=thumbUrl(p.id);btn.append(img);
-   }
-   label.textContent=p.name+(p.lot>1?' · '+p.lot+' 份/组':'');
+    const img=new Image();img.loading='lazy';img.alt='';img.src=thumbUrl(p.id);art.append(img);
+   }else art.innerHTML=stockArt(p);
+   btn.append(art);
+   label.textContent=p.name;
    hint.textContent=p.kit?describe(p,1):p.kind==='animal'?'待放养 '+owned(stock(),p)+' · 占 '+p.capacity+' 格':(p.category?'仓库 · '+p.category:'背包')+'　'+owned(stock(),p);
-   label.append(hint);price.textContent=p.kit?'组装':(p.kind==='sell'?'+':'')+p.price+' 金币';
+   if(p.lot>1)hint.textContent+=' · '+p.lot+' 份/组';
+   if(!p.kit)price.className='coin';
+   label.append(hint);price.textContent=p.kit?'组装':(p.kind==='sell'?'+':'')+p.price;
    btn.append(label,price);rows.append(btn);
    btn.onclick=()=>{
     if(busy)return;
@@ -115,7 +142,7 @@ export function showGoldShop({read,earned,commit,signal,section='材料'}){
     btn.scrollIntoView?.({block:'nearest'});
    };
   }
-  rows.scrollTop=top;
+  rows.append(guide);rows.scrollTop=top;
  }
  minus.onclick=()=>{field.stepDown();quote()};
  plus.onclick=()=>{field.stepUp();quote()};

@@ -109,7 +109,9 @@ test('every magnet is a distinct finite 3D model with a backing',()=>{
  for(const [,,kind] of Object.values(magnets)){
   const root=buildMagnet(THREE,kind),box=new THREE.Box3().setFromObject(root);
   assert.ok(root.children.length>=5&&box.max.z>box.min.z&&box.min.z<0);
-  signatures.add(JSON.stringify(root.children.map(x=>[x.geometry.type,x.position,x.scale])));
+  const body=root.children[0].geometry;
+  assert.ok(body.attributes.position.array.every(Number.isFinite));
+  signatures.add(JSON.stringify([body.type,body.parameters.shapes.getPoints(12)]));
  }
  assert.equal(signatures.size,8);
 });

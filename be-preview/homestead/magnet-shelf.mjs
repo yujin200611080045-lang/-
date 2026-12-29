@@ -1,112 +1,148 @@
 import {magnets} from './island-rewards.mjs?v=1';
+import {enamel,badgeArt} from './enamel.mjs?v=1';
 
-// Enamel pieces are built in local coordinates on a magnetic backing.
+function outline(T,path){
+ const commands=path.match(/[MLCQZ]|-?[\d.]+/g);
+ const s=new T.Shape();
+ let op,i=0;
+ const x=()=>(Number(commands[i++])-60)/55,y=()=>(60-Number(commands[i++]))/55;
+ while(i<commands.length){
+  if(/^[MLCQZ]$/.test(commands[i]))op=commands[i++];
+  switch(op){
+   case 'M':s.moveTo(x(),y());op='L';break;
+   case 'L':s.lineTo(x(),y());break;
+   case 'Q':s.quadraticCurveTo(x(),y(),x(),y());break;
+   case 'C':s.bezierCurveTo(x(),y(),x(),y(),x(),y());break;
+   case 'Z':s.closePath();op=null;break;
+   default:throw Error('轮廓无效');
+  }
+ }
+ return s;
+}
+function faceMaterial(T,layers){
+ if(typeof document==='undefined')return new T.MeshStandardMaterial({color:layers[0].color});
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+ const ctx=canvas.getContext('2d');
+ ctx.scale(512/120,512/120);ctx.lineJoin=ctx.lineCap='round';
+ ctx.fillStyle=layers[0].color;ctx.fillRect(0,0,120,120);
+ for(const l of layers){
+  const p=new Path2D(l.path);
+  if(l.color){ctx.fillStyle=l.color;ctx.fill(p)}
+  if(l.width){ctx.strokeStyle=l.stroke;ctx.lineWidth=l.width;ctx.stroke(p)}
+ }
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+ return new T.MeshStandardMaterial({map,roughness:.39,metalness:.035,bumpMap:map,bumpScale:.009});
+}
 export function buildMagnet(T,kind){
- const root=new T.Group(),ink=0x373232,cream=0xfff5dc,red=0xe56655,mint=0x67a992,blue=0x5882ac,amber=0xf2b567;
- function piece(geo,c,x,y,z,rot=0){
-  const obj=new T.Mesh(geo,new T.MeshStandardMaterial({color:c,roughness:.34,metalness:.06}));
-  obj.position.set(x,y,z);obj.rotation.z=rot;root.add(obj);return obj;
+ const layers=enamel(kind),shape=outline(T,layers[0].path),group=new T.Group();
+ const metal=(color,metalness=.35)=>new T.MeshStandardMaterial({color,metalness,roughness:.43});
+ function add(geo,material,z){
+  const m=new T.Mesh(geo,material);m.position.z=z;group.add(m);return m;
  }
- function ball(x,y,w,h,c,z=.15,depth=.16){
-  const m=piece(new T.SphereGeometry(1,24,16),c,x,y,z);m.scale.set(w,h,depth);return m;
+ function slab(z,depth,size,color){
+  const geo=new T.ExtrudeGeometry(shape,{depth,bevelSegments:4,curveSegments:16,bevelThickness:.014,bevelSize:size});
+  return add(geo,metal(color),z);
  }
- function block(x,y,w,h,c,z=.12,r=0){return piece(new T.BoxGeometry(w,h,.15),c,x,y,z,r)}
- function face(y,z=.38){
-  for(const i of [-1,1]){
-   ball(.16*i,y,.043,.058,ink,z,.038);
-   ball(.16*i-.012,y+.02,.013,.014,0xffffff,z+.035,.01);
-   ball(.31*i,y-.1,.06,.032,0xf2a08d,z-.04,.02);
-  }
+ slab(-.085,.095,.048,0xb9a68d);
+ slab(.012,.036,.045,0xfff9ec);
+ slab(.051,.023,.009,0x423f38);
+ const geo=new T.ShapeGeometry(shape,24),pos=geo.attributes.position,uv=geo.attributes.uv;
+ for(let i=0;i<pos.count;i++)uv.setXY(i,(60+pos.getX(i)*55)/120,(60+pos.getY(i)*55)/120);
+ add(geo,faceMaterial(T,layers),.089);
+ for(const [radius,z,color] of [[.365,-.115,0x837e75],[.318,-.155,0x353535]]){
+  const m=add(new T.CylinderGeometry(radius,radius,.05,48),metal(color),z);m.rotation.x=Math.PI/2;
  }
- const disc=piece(new T.CylinderGeometry(.39,.39,.13,32),0x474546,0,0,-.12);
- disc.rotation.x=Math.PI/2;
- if(kind==='book'){
-  for(const i of [-1,1]){
-   block(i*.41,0,.83,1.13,mint,.02,i*.12);
-   block(i*.39,.05,.73,.98,cream,.16,i*.12);
-   for(let j=0;j<4;j++)block(i*.39,.32-j*.14,.45,.018,0x947c61,.247,i*.12);
-  }
-  block(.22,-.28,.1,.62,red,.27);
- }else if(kind==='board'){
-  block(0,0,1.42,1.42,0xd7af81);
-  for(let i=-2;i<=2;i++){
-   block(i*.28,0,.015,1.14,ink,.13);block(0,i*.28,1.14,.015,ink,.13);
-   ball(i*.28,i*.28,.124,.124,ink,.23,.08);
-   if(i<2)ball(i*.28,(i+1)*.28,.124,.124,cream,.23,.08);
-  }
- }else if(kind==='fish'){
-  for(const i of [-1,1])ball(-.68,i*.16,.18,.31,blue).rotation.z=i*.55;
-  ball(.09,0,.63,.46,0x81c7ce,.08,.28);
-  ball(.42,.07,.095,.11,ink,.3,.05);ball(.4,.1,.025,.03,cream,.35,.01);
-  ball(-.15,-.09,.22,.13,blue,.35,.08);ball(.76,.37,.08,.08,0xa6d9ec);
- }else if(kind==='house'){
-  block(0,-.1,1.14,1.03,cream);block(.4,.52,.19,.46,ink,.04);
-  for(const i of [-1,1])block(i*.35,.5,.96,.19,red,.26,-i*.55);
-  block(-.19,-.31,.35,.61,mint,.25);block(.28,-.02,.3,.32,blue,.26);
-  ball(-.09,-.31,.03,.03,amber,.34);
- }else if(kind==='tree'){
-  block(0,-.45,.2,.75,0x85553f);
-  for(let i=0;i<3;i++)piece(new T.ConeGeometry(.68-i*.13,.86,10),[0x367260,0x559878,mint][i],0,-.04+i*.32,.16+i*.03).scale.z=.45;
-  for(const [x,y] of [[-.31,-.2],[.19,.17],[-.09,.5]])ball(x,y,.08,.08,red,.47,.065);
- }else if(kind==='berry'){
-  ball(0,0,.62,.7,red,.06,.31);
-  for(let i=-2;i<=2;i++)ball(i*.16,.62,.1,.24,mint,.31,.08).rotation.z=-i*.6;
-  for(const y of [-.42,-.2,.02,.24])for(let i=-1;i<=1;i++)ball(i*.27+(y===-.2?.06:0),y,.028,.055,cream,.38,.02);
- }else if(kind==='owl'){
-  ball(0,0,.66,.75,0xa57d62,.08,.29);
-  for(const i of [-1,1]){
-   ball(i*.42,.55,.18,.32,0xa57d62).rotation.z=-i*.48;
-   ball(i*.25,.16,.28,.28,cream,.36,.09);
-   ball(i*.25,.16,.105,.13,ink,.45,.05);
-   ball(i*.25,-.68,.14,.08,amber);
-  }
-  piece(new T.ConeGeometry(.11,.21,5),amber,0,-.08,.5,Math.PI);
- }else{
-  for(let i=0;i<10;i++)ball(.55*Math.cos(i*.628),.52*Math.sin(i*.628),.25,.25,cream,.09,.23);
-  for(const i of [-1,1])ball(i*.53,.1,.2,.13,0x91695a,.26);
-  ball(0,0,.48,.49,0xd8b090,.2,.19);face(.02,.4);
-  for(let i=-1;i<=1;i++)ball(i*.24,.39,.22,.2,cream,.36);
- }
- return root;
+ return group;
 }
 export async function showShelf(parent,gold){
- const d=document.createElement('dialog');
- d.style.cssText='width:min(360px,90vw);max-height:84dvh;margin:auto;border:0;border-radius:22px;padding:20px;background:#faf9f6;color:#272727;box-sizing:border-box;text-align:center;font:14px/1.6 system-ui';
- d.innerHTML='<button style="float:right;border:0;background:none;color:inherit;font-size:20px" aria-label="关闭">×</button><b>冰箱贴收藏</b><div style="height:200px;display:grid;place-items:center"></div><strong></strong><p></p><section style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></section><small>每项成就 +10 金币，首次获得冰箱贴再 +5</small>';
- const box=d.querySelector('div'),list=d.querySelector('section');
- let T,renderer,camera,scene,model,id=Object.keys(magnets).find(k=>gold?.magnets?.[k])||'study';
- const dispose=()=>{if(model){scene.remove(model);model.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});model=null}};
- const draw=()=>renderer.render(scene,camera);
- function select(k){
-  id=k;dispose();
-  const [name,task,kind]=magnets[k],unlocked=!!gold?.magnets?.[k];
-  d.querySelector('strong').textContent=name+(unlocked?' · 已收藏':' · 预览');
-  d.querySelector('p').textContent=task;
-  for(const btn of list.children)btn.style.borderColor=btn.value===k?'#555':'transparent';
-  if(!renderer)return;
-  model=buildMagnet(T,kind);scene.add(model);
-  model.rotation.set(-.16,-.26,.06);draw();
+ if(document.getElementById('bePinAlbum'))return;
+ const d=document.createElement('dialog');d.id='bePinAlbum';d.setAttribute('aria-label','冰箱贴收藏');
+ const entries=Object.entries(magnets),has=k=>!!gold?.magnets?.[k];
+ d.innerHTML=`<style>
+ #bePinAlbum{inset:0;margin:auto;padding:max(env(safe-area-inset-top),12px) 20px max(env(safe-area-inset-bottom),18px);box-sizing:border-box;width:min(100%,520px);height:100dvh;max-width:100%;max-height:100%;border:none;background:#fff;color:#242424;font:14px/1.5 system-ui;overflow:auto;overscroll-behavior:contain}
+ #bePinAlbum *{box-sizing:border-box}
+ #bePinAlbum button{font:inherit;background:none;color:inherit;border:none;padding:0;appearance:none}
+ #bePinAlbum .pinHead{display:flex;align-items:center;justify-content:space-between;height:54px}
+ #bePinAlbum .pinHead button{width:44px;height:44px;text-align:left;display:grid;align-items:center}
+ #bePinAlbum .pinHead b{font-size:16px;font-weight:600}
+ #bePinAlbum .pinHead span{min-width:44px;text-align:right;font-size:12px;color:#646464;font-variant-numeric:tabular-nums}
+ #bePinAlbum .pinLead{color:#777;font-size:12px;margin:8px 0 18px}
+ #bePinAlbum .pinGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:19px 12px}
+ #bePinAlbum .pinGrid button{display:grid;gap:4px;text-align:left}
+ #bePinAlbum .pinPic{aspect-ratio:1.18;display:grid;place-items:center;position:relative;border-radius:18px;background:#f5f5f3;margin-bottom:4px}
+ #bePinAlbum .pinPic svg{width:68%;height:auto;filter:drop-shadow(0 4px 3px #34281a20);transform:rotate(-6deg)}
+ #bePinAlbum .pinGrid button:nth-child(even) svg{transform:rotate(6deg)}
+ #bePinAlbum .pinGrid button[data-locked] svg{opacity:.78;filter:saturate(.62) drop-shadow(0 3px 2px #34281a18)}
+ #bePinAlbum .pinPic i{position:absolute;top:10px;left:12px;color:#777;font:italic 12px Georgia}
+ #bePinAlbum .pinPic em{position:absolute;bottom:7px;right:10px;font:10px system-ui;color:#626262}
+ #bePinAlbum small{font-size:11px;color:#777}
+ #bePinAlbum .pinDetail{text-align:center;padding:12px 0}
+ #bePinAlbum .pinStage{width:100%;aspect-ratio:1;display:grid;place-items:center;background:#f6f6f4;border-radius:24px}
+ #bePinAlbum .pinStage canvas,#bePinAlbum .pinStage svg{width:90%;height:auto;aspect-ratio:1;touch-action:none;filter:drop-shadow(0 12px 9px #392d1924)}
+ #bePinAlbum .pinDetail strong{display:block;font-size:20px;margin:24px 0 6px}
+ #bePinAlbum .pinDetail p{margin:8px 0 16px}
+ #bePinAlbum .pinRail{display:flex;justify-content:center;margin-top:26px;gap:4px}
+ #bePinAlbum .pinRail button{width:12%;padding:2px 0;border-bottom:2px solid transparent}
+ #bePinAlbum .pinRail button[aria-current=true]{border-color:#222}
+ #bePinAlbum .pinRail svg{width:100%;display:block}
+ </style><div class="pinHead"><button aria-label="返回"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 4l-8 8 8 8"/></svg></button><b>冰箱贴收藏</b><span></span></div><div class="pinContent"></div>`;
+ const content=d.querySelector('.pinContent'),counter=d.querySelector('.pinHead span');
+ let detail=false,token=0,T,renderer,scene,camera,model,scroll=0;
+ function release(){
+  if(!model)return;
+  scene.remove(model);
+  model.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});
+  model=null;
  }
- for(const [k,[name]] of Object.entries(magnets)){
-  const btn=document.createElement('button');btn.value=k;btn.textContent=(gold?.magnets?.[k]?'✓ ':'')+name;
-  btn.style.cssText='font:inherit;border:1px solid transparent;border-radius:10px;padding:8px;background:white;color:inherit';
-  btn.onclick=()=>select(k);list.append(btn);
+ function destroy(){
+  token++;release();
+  if(renderer){renderer.dispose();renderer.forceContextLoss();renderer=null}
  }
- const close=()=>d.close();
- d.querySelector('button').onclick=close;parent.addEventListener('close',close,{once:true});
- d.onclose=()=>{parent.removeEventListener('close',close);dispose();renderer?.dispose();renderer?.forceContextLoss();d.remove()};
- document.body.append(d);d.showModal();select(id);
- try{
-  T=await import('../park-vendor/three.module.js');
-  if(!d.open)return;
-  renderer=new T.WebGLRenderer({alpha:true,antialias:true});
-  renderer.setSize(400,400,false);
-  const canvas=renderer.domElement;canvas.style.cssText='width:200px;height:200px;touch-action:none';box.append(canvas);
-  scene=new T.Scene();camera=new T.OrthographicCamera(-1.25,1.25,1.25,-1.25,.1,12);camera.position.z=5;
-  const sun=new T.DirectionalLight(0xfffaf0,2.3);sun.position.set(-3,5,5);
-  scene.add(sun,new T.HemisphereLight(0xffffff,0xccd8ed,1.8));
-  canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
-  canvas.onpointermove=e=>{if(model&&canvas.hasPointerCapture(e.pointerId)){model.rotation.y+=e.movementX*.018;model.rotation.x+=e.movementY*.018;draw()}};
-  select(id);
- }catch{renderer?.dispose();renderer=null;box.textContent='此设备暂时无法显示立体模型，收藏仍保留'}
+ function grid(){
+  detail=false;destroy();
+  counter.textContent=entries.filter(([k])=>has(k)).length+' / '+entries.length;
+  content.innerHTML='<div class="pinLead">完成成就得 10 金币，首次收藏再得 5 金币。</div><div class="pinGrid"></div>';
+  for(const [i,[k,[name,task,kind]]] of entries.entries()){
+   const btn=document.createElement('button');
+   btn.toggleAttribute('data-locked',!has(k));
+   btn.innerHTML='<div class="pinPic"><i>0'+(i+1)+'</i>'+badgeArt(kind)+'<em>'+(has(k)?'已收藏':'未解锁')+'</em></div><b>'+name+'</b><small>'+task+'</small>';
+   btn.onclick=()=>{scroll=d.scrollTop;show(i)};content.lastChild.append(btn);
+  }
+  d.scrollTop=scroll;
+ }
+ async function show(i){
+  const current=++token;detail=true;release();
+  const [k,[name,task,kind]]=entries[i];
+  counter.textContent='0'+(i+1)+' / 08';
+  content.innerHTML='<div class="pinDetail"><div class="pinStage">'+badgeArt(kind)+'</div><strong>'+name+'</strong><small></small><p>'+task+'</p><small class="pinRotate">拖动查看正反面</small><div class="pinRail"></div></div>';
+  content.querySelector('small').textContent=has(k)?new Date(gold.magnets[k]).toLocaleDateString('zh-CN')+' 收藏':'未解锁 · 预览';
+  entries.forEach(([,row],j)=>{
+   const btn=document.createElement('button');btn.setAttribute('aria-label',row[0]);btn.setAttribute('aria-current',String(j===i));
+   btn.innerHTML=badgeArt(row[2]);btn.onclick=()=>show(j);content.querySelector('.pinRail').append(btn);
+  });
+  d.scrollTop=0;
+  try{
+   T??=await import('../park-vendor/three.module.js');
+   if(!d.open||token!==current)return;
+   if(!renderer){
+    renderer=new T.WebGLRenderer({alpha:true,antialias:true});renderer.setSize(720,720,false);
+    scene=new T.Scene();camera=new T.OrthographicCamera(-1.19,1.19,1.19,-1.19,.1,10);camera.position.z=4;
+    const sun=new T.DirectionalLight(0xfffafa,1.85);sun.position.set(-3,4,6);
+    scene.add(sun,new T.HemisphereLight(0xffffff,0xe4d7c6,1.85));
+   }
+   model=buildMagnet(T,kind);scene.add(model);model.rotation.set(-.12,-.2,.06);
+   const canvas=renderer.domElement,draw=()=>renderer.render(scene,camera);let x,y;
+   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);x=e.clientX;y=e.clientY};
+   canvas.onpointermove=e=>{
+    if(!model||!canvas.hasPointerCapture(e.pointerId))return;
+    model.rotation.y+=(e.clientX-x)*.018;model.rotation.x+=(e.clientY-y)*.018;x=e.clientX;y=e.clientY;draw();
+   };
+   draw();content.querySelector('.pinStage').replaceChildren(canvas);
+  }catch{if(token===current){content.querySelector('.pinRotate').textContent='当前设备仅展示正面图案';destroy()}}
+ }
+ d.querySelector('button').onclick=()=>detail?grid():d.close();
+ d.oncancel=e=>{if(detail){e.preventDefault();grid()}};
+ const close=()=>d.close();parent.addEventListener('close',close,{once:true});
+ d.onclose=()=>{parent.removeEventListener('close',close);destroy();d.remove()};
+ document.body.append(d);d.showModal();grid();
 }

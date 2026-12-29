@@ -377,7 +377,7 @@ export async function startHomestead(stage,{home,save,mealGold=()=>0,signal,onSh
  async function openMarket(section='材料',after=()=>{}){
   if(diagnostic||signal.aborted||saving)return;
   try{
-   const {showGoldShop}=await import('./gold-shop.mjs?v=2');
+   const {showGoldShop}=await import('./gold-shop.mjs?v=3');
    showGoldShop({section,signal,read:()=>({...home,island}),earned:mealGold,commit:async(next,before)=>{
     if(signal.aborted||island!==before.island||home.gold!==before.gold)throw Error('家园状态已变化，请重试');
     await commitIsland(next.island,[],{persistOnly:true},next.gold);
