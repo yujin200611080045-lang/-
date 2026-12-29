@@ -1056,7 +1056,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.845',
+      '导航栏位置检测 · V0.10.1.846',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -3792,7 +3792,7 @@ function beMomentsLayoutPage(){
 
 function beSocialAppearancePage(){
  const owner=mask(),selected=beSocialAppearance(owner);
- meSubpage('聊天美化预设','<div class="beSocialPresetList"><p>应用于当前面具的消息、联系人、朋友圈、我、角色主页、个人子页和群聊。私聊默认跟随，单独设置过的对话保持原样。头像、壁纸和封面不变。</p>'+[['minimal','简约','黑白气泡、圆形按钮与留白 · Monochrome'],['glass','冬日','雪花挂件、飘散头像与半透明玻璃 · my dearest']].map(([id,name,desc])=>'<button type="button" data-social-preset="'+id+'" aria-pressed="'+(selected===id)+'"><span class="beSocialPresetPreview" data-preview="'+id+'"><i></i><i></i><i></i><i></i></span><span><strong>'+name+'</strong><small>'+desc+'</small></span><span class="bePresetCheck">'+(selected===id?'✓':'')+'</span></button>').join('')+'<p role="status"></p></div>');
+ meSubpage('聊天美化预设','<div class="beSocialPresetList"><p>应用于当前面具的消息、联系人、朋友圈、我、角色主页、个人子页和群聊。私聊默认跟随，单独设置过的对话保持原样。切换不修改壁纸、封面、头像。</p>'+[['minimal','简约','黑白气泡、圆形按钮与留白 · Monochrome'],['glass','冬日','雪花挂件、飘散头像与半透明玻璃 · my dearest']].map(([id,name,desc])=>'<button type="button" data-social-preset="'+id+'" aria-pressed="'+(selected===id)+'"><span class="beSocialPresetPreview" data-preview="'+id+'"><i></i><i></i><i></i><i></i></span><span><strong>'+name+'</strong><small>'+desc+'</small></span><span class="bePresetCheck">'+(selected===id?'✓':'')+'</span></button>').join('')+'<p role="status"></p></div>');
  const panel=shell.querySelector('.beSocialPresetList'),buttons=[...panel.querySelectorAll('[data-social-preset]')];let busy=false;
  for(const b of buttons)b.onclick=async()=>{if(busy||mask()!==owner)return;busy=true;buttons.forEach(x=>x.disabled=true);try{await beSaveUserValue(owner,'socialAppearance',b.dataset.socialPreset);if(view==='socialappearance'&&mask()===owner)beSocialAppearancePage()}catch(e){panel.querySelector('[role=status]').textContent='保存失败：'+e.message}finally{busy=false;buttons.forEach(x=>x.disabled=false)}};
 }
@@ -6790,7 +6790,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.845'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.846'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}

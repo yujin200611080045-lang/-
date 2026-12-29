@@ -40,3 +40,12 @@ test('personal tab does not derive a backdrop from avatars or inherit glass card
  assert.match(css,/\.socialpage\[data-tab="me"\]\[data-social-appearance\] :is\(\.mepage,\.meidentityviewport,\.meidentitycard,\.beAnonymousEntry,\.beAnonymousTitle,[^}]*background:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none/);
  assert.ok(html.includes("beApplyFullWallpaper(shell.querySelector('.socialpage'),image,'me')"));
 });
+
+test('private chat inherits the mask preset unless a role has an explicit theme',()=>{
+ const source=['beSocialAppearance','beChatTheme'].map(name=>html.split('\n').find(line=>line.startsWith('function '+name+'('))).join('\n');
+ const theme=Function(source+'\nreturn beChatTheme')(),role={id:'r'};
+ assert.equal(theme(role,{}),'monochrome');
+ assert.equal(theme(role,{socialAppearance:'glass'}),'my-dearest');
+ assert.equal(theme(role,{socialAppearance:'glass',chatThemes:{r:'monochrome'}}),'monochrome');
+ assert.equal(theme(role,{socialAppearance:'minimal',chatThemes:{r:'my-dearest'}}),'my-dearest');
+});
