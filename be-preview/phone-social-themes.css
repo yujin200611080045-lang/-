@@ -1,0 +1,83 @@
+/* Keep the scroll viewport above the four-tab dock, including the iOS inset. */
+#shell .socialpage[data-social-appearance].social-under-dock>.socialbody{
+ bottom:calc(var(--dock-height) + var(--dock-inset));padding-bottom:12px
+}
+#shell .socialpage[data-social-appearance].social-under-dock>.socialbody::after{display:none}
+#shell .socialpage[data-tab="messages"][data-social-appearance]>.socialbody{
+ margin-bottom:calc(var(--dock-height) + var(--dock-inset));padding-bottom:12px
+}
+#shell [data-social-appearance="minimal"]{--soft-control:#303030}
+html[data-be-tone="white"] #shell [data-social-appearance="minimal"]{--soft-control:#f1f1f1}
+#shell .socialpage[data-social-appearance="minimal"][data-tab] .socialhead{
+ display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;
+ height:58px;min-height:58px;padding:0 18px;background:none;border:0;box-shadow:none
+}
+#shell .socialpage[data-social-appearance="minimal"][data-tab] .socialhead strong{
+ display:block;visibility:visible;opacity:1;text-align:center;font-size:15px;font-weight:500;letter-spacing:.04em;color:var(--social-ink)
+}
+#shell [data-social-appearance="minimal"] :is(.socialhead button,button.beMeSnow,.mesubhead button:first-child,.beRolePage .chathead button:first-child){
+ display:grid!important;place-items:center;width:44px!important;height:44px!important;min-height:44px!important;
+ padding:5px!important;background:none!important;color:var(--social-ink)!important;animation:none!important;
+ filter:none!important;transform:none!important;border:0;box-shadow:none!important
+}
+#shell [data-social-appearance="minimal"] :is(.socialhead button,button.beMeSnow) svg{
+ display:block;width:34px!important;height:34px!important;box-sizing:border-box;padding:7px;
+ background:var(--soft-control);border-radius:50%;filter:none!important
+}
+#shell .socialpage[data-social-appearance="minimal"][data-tab] .socialsearch{padding:6px 18px 12px;background:none}
+#shell .socialpage[data-social-appearance="minimal"][data-tab] .socialsearch input{
+ height:40px;min-height:40px;width:100%;border-radius:22px!important;
+ padding:0 16px!important;background:var(--soft-control)!important;border:none!important;
+ box-shadow:none!important;color:var(--social-ink)!important;font:inherit;font-size:16px;appearance:none
+}
+#shell .socialpage[data-social-appearance="minimal"][data-tab] .socialsearch input::placeholder{
+ color:var(--social-muted)!important;opacity:1;text-shadow:none!important;filter:none!important;font-size:14px
+}
+#shell [data-social-appearance="minimal"] :is(.socialsearch input,.socialhead *,.socialrow *,.momentscoverprofile *,.mepage *,.beRoleEntry *,.momentmore,.momentauthor,.momenttext,.socialnav *){
+ text-shadow:none!important
+}
+#shell [data-social-appearance="minimal"] :is(.beContactFolder>div>button,.momentmore,.beRoleEntry,.beAnonymousTitle,.beSocialPresetEntry>button,.meidentitycard,.momentscoverprofile,.beRoleChat,.socialsearch input,.socialhead,.beAnonymousEntry){
+ box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:none!important
+}
+#shell [data-social-appearance="minimal"] .beContactFolder>div>button{font-size:14px;min-height:44px;color:var(--social-muted);background:none!important}
+#shell [data-social-appearance="minimal"] .beContactFolder .socialrow{min-height:68px;gap:13px;border:0;background:none}
+#shell [data-social-appearance="minimal"] .beContactFolder .socialrow .avatar{width:42px;height:42px;border-radius:50%}
+#shell [data-social-appearance="minimal"] .momentmore{background:none!important;color:var(--social-muted)!important;min-width:40px}
+#shell [data-social-appearance="minimal"] .momentscoverprofile{background:none!important}
+#shell [data-social-appearance="minimal"] button.beMeSnow{top:6px;right:18px}
+#shell .beRoleMain[data-social-appearance="minimal"] button.beRoleBackSnow{top:calc(max(44px,var(--be-safe-top)) + 6px);left:18px;right:auto}
+#shell [data-social-appearance="minimal"] .mepage{padding:58px 22px 24px;gap:0;color:var(--social-ink)}
+#shell [data-social-appearance="minimal"] .mepage.beRoleHome{padding:60px 2px 24px}
+#shell [data-social-appearance="minimal"] .mepage .meidentityviewport{margin:0 0 22px;padding:0}
+#shell [data-social-appearance="minimal"] .mepage .meidentitycard{
+ grid-template-columns:68px minmax(0,1fr);grid-template-rows:auto;gap:18px;
+ min-height:96px;padding:12px 0;background:none!important;border:0!important
+}
+#shell [data-social-appearance="minimal"] .meidentitycard .meavatar{
+ width:68px;height:68px;min-width:68px;grid-row:1;border-radius:50%;overflow:hidden;
+ opacity:1;mask:none;-webkit-mask:none;filter:none
+}
+#shell [data-social-appearance="minimal"] .meidentitycard .meidentitytext{align-self:center;grid-row:1;grid-column:2;padding:0}
+#shell [data-social-appearance="minimal"] .meidentitytext strong{font-size:20px!important;font-weight:500;letter-spacing:.02em}
+#shell [data-social-appearance="minimal"] .meidentitytext small{font-size:13px;line-height:1.55;margin-top:5px;color:var(--social-muted)}
+#shell [data-social-appearance="minimal"] .mepage :is(.beAnonymousEntry,.beSocialPresetEntry,.beRoleLinks){
+ margin:0!important;padding:0!important;background:none!important;border:0;gap:0
+}
+#shell [data-social-appearance="minimal"] .mepage :is(.beAnonymousTitle,.beRoleEntry,.beSocialPresetEntry>button){
+ display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 2px!important;
+ min-height:56px;margin:0;background:none!important;color:var(--social-ink);font-size:15px;
+ border:0;border-bottom:1px solid var(--social-line);border-radius:0
+}
+#shell [data-social-appearance="minimal"] .mepage :is(.beAnonymousTitle,.beRoleEntry) small{display:none}
+#shell [data-social-appearance="minimal"] .mepage :is(.beAnonymousTitle h2,.beRoleEntry strong){font-size:15px!important;letter-spacing:0;font-weight:400;margin:0}
+#shell [data-social-appearance="minimal"] .mepage :is(.beAnonymousTitle,.beRoleEntry,.beSocialPresetEntry>button)>span{color:var(--social-muted);font-size:13px}
+#shell .beRoleMain[data-social-appearance="minimal"] .mepage button.beRoleChat{
+ background:var(--social-ink)!important;color:var(--soft-control)!important;border-radius:24px;
+ margin:0 0 26px;padding:0;height:44px;font-size:15px
+}
+#shell .beRoleMain[data-social-appearance="minimal"] button.beRoleChat *{color:inherit!important}
+#shell .beGroupPage[data-chat-theme="monochrome"] form.composer{display:grid;grid-template-columns:minmax(0,1fr) 36px;align-items:center;padding-inline:16px}
+#shell .beGroupPage[data-chat-theme="monochrome"] form.composer button.chatComposerAction{background:#252525!important;border-radius:50%;width:36px;height:36px;padding:6px}
+#shell .beGroupPage[data-chat-theme="monochrome"] form.composer button.chatComposerAction svg{color:white!important}
+.beContactDialog[data-social-appearance="minimal"]{background:#222;color:white;box-shadow:none;border:0;border-radius:20px;backdrop-filter:none}
+html[data-be-tone="white"] .beContactDialog[data-social-appearance="minimal"]{background:white;color:#222}
