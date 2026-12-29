@@ -221,3 +221,22 @@
 #shell .rp3Screen .beAppName{font:11px/1.3 system-ui;color:var(--rp-label,#302e2d)!important;text-shadow:none!important;white-space:nowrap;max-width:100%}
 #shell .rp3Screen[data-photo=true] .beAppName{color:white!important;text-shadow:0 1px 3px #000,0 0 5px #000a!important}
 #shell .rp3Controls{bottom:max(14px,var(--be-safe-bottom,0px));gap:8px}
+
+/* The rotating preview and the interactive screen have separate hit targets. */
+#shell .rpPreviewDrag{position:absolute;inset:0;z-index:25;touch-action:none;cursor:grab}
+#shell .rpPreviewDrag:active{cursor:grabbing}
+#shell .rp3Stage .rp3Tool:is(.rpPreviewBack,.rpPreviewEdit){position:absolute;top:calc(max(env(safe-area-inset-top,0px),var(--be-safe-top,0px)) + 6px);z-index:31;width:44px;height:44px;background:none;border:0;box-shadow:none;color:#403c38;font:26px/1 system-ui}
+#shell .rpPreviewBack{left:12px}
+#shell .rpPreviewEdit{right:12px}
+#shell .rp3Stage .rp3Controls{bottom:calc(max(env(safe-area-inset-bottom,0px),var(--be-safe-bottom,0px)) + 10px)}
+#shell .rp3Controls .rpEnter{border:0;background:#252423;color:#fff;border-radius:24px;height:44px;width:150px;padding:0;font:500 15px system-ui;letter-spacing:1px}
+#shell .rp3Stage .rp3Device{max-height:calc(100% - 140px - var(--be-safe-top,0px) - var(--be-safe-bottom,0px))}
+#shell .rp3Stage .rpMenu{display:none}
+#shell:has(>.rpFullscreen){padding:0;overflow:hidden}
+#shell>.beRolePhone.rpFullscreen{position:fixed;inset:0;width:100%;height:100%;max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;transform:none}
+#shell>.rpFullscreen.beRolePhoneHome{container-type:inline-size;background-size:cover;background-position:center;padding-top:calc(max(env(safe-area-inset-top,0px),var(--be-safe-top,0px)) + 52px);padding-bottom:calc(max(env(safe-area-inset-bottom,0px),var(--be-safe-bottom,0px)) + 32px)}
+#shell>.rpFullscreen .beDock{margin:0 14px}
+#shell>.rpFullscreen .beDesktopPage{padding:0 12px}
+#shell>.rpFullscreen .rpHomeIndicator{bottom:max(env(safe-area-inset-bottom,0px),var(--be-safe-bottom,0px));height:32px}
+#shell>.rpFullscreen .beRolePhoneBody{padding-bottom:calc(max(env(safe-area-inset-bottom,0px),var(--be-safe-bottom,0px)) + 38px)}
+#shell>.rpFullscreen .rpMenu{top:calc(max(env(safe-area-inset-top,0px),var(--be-safe-top,0px)) + 4px)}

@@ -90,3 +90,40 @@ test('role phone appearance has safe independent defaults and preserves selected
 });
 
 test('fixed face angles preserve continuous rotation and select nearest equivalent face',async()=>{const {rolePhoneFaceAngle}=await import('./phone-role-device.mjs');assert.equal(rolePhoneFaceAngle(725,'front'),720);assert.equal(rolePhoneFaceAngle(-175,'rear'),-180);assert.equal(rolePhoneFaceAngle(250,'rear'),180)});
+
+import {readFileSync as readDeviceFile,existsSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {execFileSync} from 'node:child_process';
+const chrome=['/usr/bin/google-chrome','/usr/lib/chromium/chromium'].find(existsSync);
+test('preview is inert, full desktop opens browser records and returns without a frame',{skip:!chrome},()=>{
+ const dir=mkdtempSync(tmpdir()+'/device-');
+ try{
+ const source=readDeviceFile(new URL('./phone-role-device.mjs',import.meta.url),'utf8').replaceAll('export ','');
+ const css=readDeviceFile(new URL('./phone-role-device.css',import.meta.url),'utf8');
+ writeFileSync(dir+'/index.html',`<!doctype html><meta charset="utf-8"><style>#shell{position:fixed;inset:0}${css}</style><div id="shell"></div><script>
+ ${source}
+ {
+ const shell=document.getElementById('shell'),q=s=>shell.querySelector(s);
+ const browser={id:'app-browser',kind:'browser',name:'浏览器',description:'搜索与网页浏览历史'};
+ function check(x){if(!x)throw Error('device layout')}
+ function render(full=false,app=null){
+  const root=document.createElement('section');root.className='beRolePhone';shell.replaceChildren(root);
+  mountRolePhone(root,{selected:{id:'r'},apps:[browser],full,app,entries:[{title:'查看记录',body:'测试内容',time:new Date().toISOString()}],
+   enter:()=>render(true),open:()=>render(true,browser),back:()=>render(!!app)});
+ }
+ render();
+ check(q('.rp3Controls').children.length===1&&q('.rp3Screen').inert);
+ q('.rpEnter').click();
+ check(q('.rpFullscreen')&&!q('.rp3Stage'));
+ q('[aria-label="浏览器"]').click();
+ check(q('.rpNativeApp').offsetWidth===innerWidth&&!q('.rp3Device'));
+ q('.rpRow').click();check(q('.rpFullText').textContent==='测试内容');
+ q('.rpHomeIndicator').click();check(q('.rpFullscreen.beRolePhoneHome'));
+ q('.rpHomeIndicator').click();check(q('.rpEnter'));
+ document.title='passed';
+ }
+ </script>`);
+ const result=execFileSync(chrome,['--headless','--no-sandbox','--disable-gpu','--window-size=390,844','--user-data-dir='+dir+'/profile','--dump-dom','file://'+dir+'/index.html'],{encoding:'utf8',timeout:20000,stdio:['ignore','pipe','pipe']});
+ assert.ok(result.includes('<title>passed</title>'));
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
