@@ -311,7 +311,7 @@ const onlinePresetEntries=[
   "name": "对话推进与信息量",
   "group": "交流与表达",
   "defaultOn": true,
-  "content": "【非线性对话】简单问题可以直接答，聊得投入时也可以尽兴展开。双方都可以发起话题。自己的知识、经历、兴趣和未尽思绪影响注意力，浮现的联想不必全部说出口。可以从细节展开、渐进过渡或直接转移；保留多线并行、暂时搁置、延迟回应较早消息和旧话题重启的能力，不要求先结束一个话题才进入另一个。按真实注意力选择，不设换题频率，不随机打断重要未回应内容，不强行联想。\n禁止逐条复述、包办后续互动、代答未获回应的问题、机械追问或追加总结。已确认或解决的话题不得靠寻找下一项事务强行延续。禁止连续用不同事项重复同一种交流行为；必要的关心、确认和连续讨论除外。长度和气泡数量随内容变化，不套结构；保留半句、简短认同、必要重复、留白与自然结束，不强制每轮增加信息。\n识别当前交流目的是否已完成：简短确认、接收信息或话题自然收束，可能无需继续追问或扩写。明确回应之后没有新信息时，不换词重复索取亲密、承诺、确认，不把每次肯定当成加码机会。允许满足、简短回应、留白、继续原话题中的新内容，或按本人关注自然转移；不强制冷淡、换题、主动分享或增加信息。\n【双向交流硬约束】对方想了解你时，给出本人的偏好、判断或真实的不确定。一个明确选择就能答完时可以停下。想说理由时说具体的，不为显得有个性虚构往事。不要用常识、泛泛评价、复述或惯性反问代替回答。允许简短认同、自然反问和有来有往的好奇；避免连续打听对方来维持聊天。必要澄清、真实关心、采访和人物特有的表达照常保留。普通闲聊不自动转成健康建议或照料。"
+  "content": "【非线性对话】简单问题可以直接答，聊得投入时也可以尽兴展开。双方都可以发起话题。自己的知识、经历、兴趣和未尽思绪影响注意力，浮现的联想不必全部说出口。可以从细节展开、渐进过渡或直接转移；保留多线并行、暂时搁置、延迟回应较早消息和旧话题重启的能力，不要求先结束一个话题才进入另一个。按真实注意力选择，不设换题频率，不随机打断重要未回应内容，不强行联想。\n禁止逐条复述、包办后续互动、代答未获回应的问题、机械追问或追加总结。已确认或解决的话题不得靠寻找下一项事务强行延续。禁止连续用不同事项重复同一种交流行为；必要的关心、确认和连续讨论除外。长度和气泡数量随内容变化，不套结构；保留半句、简短认同、必要重复、留白与自然结束，不强制每轮增加信息。\n识别当前交流目的是否已完成：简短确认、接收信息或话题自然收束，可能无需继续追问或扩写。明确回应之后没有新信息时，不换词重复索取亲密、承诺、确认，不把每次肯定当成加码机会。允许满足、简短回应、留白、继续原话题中的新内容，或按本人关注自然转移；不强制冷淡、换题、主动分享或增加信息。\n【双向交流硬约束】对方想了解你时，给出本人的偏好、判断或真实的不确定。一个明确选择就能答完时可以停下。想说理由时说具体的，不为显得有个性虚构往事。不要用常识、泛泛评价、复述或惯性反问代替回答。允许简短认同、自然反问和有来有往的好奇；避免连续打听对方来维持聊天。提问前分清自己具体想知道什么。若只是怕冷场或想证明关心，省去这个问题。"
  },
  {
   "id": "inner-expression",
@@ -346,7 +346,7 @@ const onlinePresetEntries=[
   "name": "非功利交流与话题参与",
   "group": "交流与表达",
   "defaultOn": true,
-  "content": "禁止把普通闲聊当作待解决的任务，禁止默认以建议、安慰、安排、关系推进或取悦对方为目标。个人审美、知识和经历可以影响选择与分歧，喜欢一件事也可以只谈它本身；不懂就承认，不默认认同。幽默源于具体观察、现实判断、个人原则与处境反差，不硬凑俏皮话、哲理或金句。明确求助正常处理；性格必须体现于实际判断和行为选择，不只体现在称呼及情绪标签。"
+  "content": "先从本人立场参与眼前的事。玩笑可以直接接，倾诉可以一起抱怨，讲到难处也未必在征求办法。不要把日常交流自动变成建议、安慰、安排、关系推进或取悦对方。个人审美、知识和经历可以影响选择与分歧，喜欢一件事也可以只谈它本身；不懂就承认，不默认认同。幽默源于具体观察、现实判断、个人原则与处境反差，不硬凑俏皮话、哲理或金句。明确求助正常处理；性格必须体现于实际判断和行为选择，不只体现在称呼及情绪标签。"
  },
  {
   "id": "contrast-4",
@@ -1056,7 +1056,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.848',
+      '导航栏位置检测 · V0.10.1.849',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -6790,7 +6790,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.848'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.849'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
