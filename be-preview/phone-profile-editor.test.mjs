@@ -59,9 +59,9 @@ test('saving an edited role with history uses same identity and preserves chat, 
  const db={cards:[role],history:[{cid:'c1',content:'过去的聊天'}],memorySummaries:{pair:['记忆']},cognitiveHub:{branches:{pair:{state:{personalLife:{activity:'练琴'}}}}}};
  const oldRecords=JSON.stringify([db.history,db.memorySummaries,db.cognitiveHub]),network=role.network;
  const fields={cn:{value:'角色'},cp:{value:'修改后的人设'},roleLanguageExamples:{value:'新语言示例'},roleLanguageMode:{value:'natural'},rolePromptLayout:{value:'layered-v1'},roleTimeZone:{value:'Asia/Shanghai'},status:{textContent:''}};
- let saves=0,fail=false,alerts=[],renders=0,busy='',networkReady=true,foundationCalls=0;
+ let saves=0,fail=false,alerts=[],renders=0,busy='',networkReady=true,selfExtracted=true,foundationCalls=0;
  const m={id:'m1'},scope={roleId:'c1',maskId:m.id,branchId:JSON.stringify(['c1',m.id])};db.cid=role.id;db.mid=m.id;db.masks=[m];
- const c=vm.createContext({db,view:'cards',mask:()=>m,beCognitiveScope:()=>scope,beInitializeRoleFoundation:async(s,opts)=>{foundationCalls++;assert.equal(s,scope);assert.equal(opts.networkOnly,true);throw Error('network failed')},card:()=>role,$:id=>fields[id],experimentBusy:()=>busy,beUserEditBusy:()=>'',beUserEditMutation:async task=>task(),languageOriginal:r=>r.languageExamples??'',window:{__beCognitive:{CognitiveCore:{validRoleZone:z=>z==='Asia/Shanghai'?z:null,hasBranch:()=>true,view:()=>({enabled:true,events:[{id:'old'}],history:[{applied:true}],roleFoundation:networkReady?{socialNetwork:{}}:{}})}}},alert:v=>alerts.push(v),save:async()=>{saves++;if(fail)throw Error('write failed')},renderApp:()=>renders++});
+ const c=vm.createContext({db,view:'cards',mask:()=>m,beCognitiveScope:()=>scope,beInitializeRoleFoundation:async(s,opts)=>{foundationCalls++;assert.equal(s,scope);assert.equal(opts?.networkOnly??false,false);throw Error('network failed')},card:()=>role,$:id=>fields[id],experimentBusy:()=>busy,beUserEditBusy:()=>'',beUserEditMutation:async task=>task(),languageOriginal:r=>r.languageExamples??'',window:{__beCognitive:{CognitiveCore:{validRoleZone:z=>z==='Asia/Shanghai'?z:null,hasBranch:()=>true,view:()=>({enabled:true,events:[{id:'old'}],history:[{applied:true}],roleFoundation:networkReady?{socialNetwork:{},selfExtracted}:{}})}}},alert:v=>alerts.push(v),save:async()=>{saves++;if(fail)throw Error('write failed')},renderApp:()=>renders++});
  vm.runInContext(html.slice(html.indexOf('function beCanInitializeFromSettings('),html.indexOf('function beCognitiveSources('))+'\n'+html.slice(html.indexOf('async function saveCard(){'),html.indexOf('async function newCard(){')),c);
  assert.equal(await vm.runInContext('saveCard()',c),true);
  assert.equal(role.id,'c1');assert.equal(role.prompt,'修改后的人设');assert.equal(role.personaMode,'original');assert.equal(role.network,network);
@@ -80,6 +80,13 @@ test('saving an edited role with history uses same identity and preserves chat, 
  assert.equal(foundationCalls,1);assert.equal(saves,4);assert.equal(role.prompt,fields.cp.value);assert.equal(role.id,'c1');
  assert.equal(JSON.stringify([db.history,db.memorySummaries,db.cognitiveHub]),oldRecords);
  assert.match(fields.status.textContent,/角色卡已保存.*network failed/);
+ networkReady=true;selfExtracted=false;
+ assert.equal(await vm.runInContext('saveCard()',c),true);
+ assert.equal(foundationCalls,2);
+ selfExtracted=true;
+ assert.equal(await vm.runInContext('saveCard()',c),true);
+ assert.equal(foundationCalls,2);
+ assert.equal(JSON.stringify([db.history,db.memorySummaries,db.cognitiveHub]),oldRecords);
 });
 
 test('initial cognition is eligible for a missing branch but not an explicitly disabled or established branch',()=>{const fn=vm.runInNewContext(html.slice(html.indexOf('function beCanInitializeFromSettings('),html.indexOf('function beCognitiveSources('))+'\nbeCanInitializeFromSettings');assert.equal(fn({enabled:false,events:[],history:[]},false),true);assert.equal(fn({enabled:false,events:[],history:[]},true),false);assert.equal(fn({enabled:true,events:[],history:[]},true),true);assert.equal(fn({enabled:true,events:[{}],history:[]},true),false);assert.equal(fn({enabled:true,initialization:{},events:[],history:[]},true),false);assert.match(html,/initialize\(api\.CognitiveCore\.enableForChat\(next,scope\),scope/)});
