@@ -420,11 +420,11 @@ test('integrated villa pick planes remain raycastable when omitted from renderin
 import {estateFurnitureHouse,furnitureSites,furnishingTarget} from './estate-furniture.mjs';
 import {villaRooms,arrangeVillaRoom,roomBill} from './villa-rooms.mjs';
 import {furnitureLayout,placementError,furnitureCollider,furnitureSpots,reconcileFurniture,readFurniture,wallFaces,wallPlacement,ceilingHeight} from './furniture-state.mjs?v=34';
-import {furnitureCatalog} from './furniture-catalog.mjs?v=8';
+import {furnitureCatalog} from './furniture-catalog.mjs?v=9';
 import {blocksHouse} from './build-space.mjs?v=40';
 const decorEstate={architecture:estateType,revision:estateRevision,id:'live-court',x:0,y:0,z:0,angle:0,doors:{}};
 function decorState(){
- return {version:1,buildings:[],estates:[decorEstate],inventory:{log:999,plank:999,fiber:999,stone:999,flower:999},furniture:{version:1,items:[]}};
+ return {version:1,buildings:[],estates:[decorEstate],inventory:{log:999,plank:999,fiber:999,stone:999,flower:999,brick:999,metal:999,glass:999,motor:999,cloth:999,china:999},furniture:{version:1,items:[]}};
 }
 test('both furnished plans fit, leave interaction points clear and preserve watercourt routes',()=>{
  for(const h of [estateFurnitureHouse(decorEstate),{id:'modern',x:0,y:0,z:0,angle:0,plan:listPreviewPresets()[0].plan}]){
