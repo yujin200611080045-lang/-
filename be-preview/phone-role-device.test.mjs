@@ -118,12 +118,24 @@ test('preview is inert, full desktop opens browser records and returns without a
  q('[aria-label="浏览器"]').click();
  check(q('.rpNativeApp').offsetWidth===innerWidth&&!q('.rp3Device'));
  q('.rpRow').click();check(q('.rpFullText').textContent==='测试内容');
- q('.rpHomeIndicator').click();check(q('.rpFullscreen.beRolePhoneHome'));
- q('.rpHomeIndicator').click();check(q('.rpEnter'));
+ check(!q('.rpHomeIndicator')&&q('.rpRefresh'));
+ q('.rpBack').click();check(!q('.rpRows').hidden);
+ q('.rpBack').click();check(q('.rpFullscreen.beRolePhoneHome'));
+ q('.rpBack').click();check(q('.rpEnter'));
+ const phone=document.createElement('section');shell.replaceChildren(phone);
+ mountRolePhone(phone,{selected:{},app:{kind:'messages',name:'微信'},full:true,renderSpecial:body=>mountDeviceChats(body,{owner:'甲',threads:[{name:'乙',personId:'peer',messages:[{text:'你好呀。怎么突然学猫叫了',sender:'role',time:Date.now()}]}],groups:[],active:'peer'})});
+ check(shell.querySelectorAll('.wxMine').length===2&&q('.rpNavTitle').textContent==='乙'&&!q('.wxText time'));
  document.title='passed';
  }
  </script>`);
  const result=execFileSync(chrome,['--headless','--no-sandbox','--disable-gpu','--window-size=390,844','--user-data-dir='+dir+'/profile','--dump-dom','file://'+dir+'/index.html'],{encoding:'utf8',timeout:20000,stdio:['ignore','pipe','pipe']});
  assert.ok(result.includes('<title>passed</title>'));
  }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+import {deviceSentences} from './phone-role-device.mjs';
+test('device bubbles preserve punctuation and explicit breaks',()=>{
+ assert.deepEqual(deviceSentences('你好呀\n怎么突然学猫叫了'),['你好呀','怎么突然学猫叫了']);
+ assert.deepEqual(deviceSentences('真的吗？！好吧。下次见（？）'),['真的吗？！','好吧。','下次见（？）']);
+ assert.deepEqual(deviceSentences('3.14\nhttps://example.com/?x=2'),['3.14','https://example.com/?x=2']);
 });

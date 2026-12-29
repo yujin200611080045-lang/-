@@ -47,6 +47,8 @@ export function rolePhoneRecordIds(app){return [...new Set([app?.id,...(app?.leg
 export function rolePhoneDesktopLayout(raw,together){const apps=visibleRolePhoneApps(raw,together),dockIds=['app-phone','app-sms','messages','app-browser'];return {dock:dockIds.map(id=>apps.find(a=>a.id===id)).filter(Boolean),apps:apps.filter(a=>!dockIds.includes(a.id))}}
 function roleTile(app){
  const tile=el('span',null,'rpGlyph');
+ const brand=({spotify:['#191919','≋','#36db70'],notion:['#fff','N','#171717'],pinterest:['#d92036','P','#fff'],'小红书':['#ec284d','小红书','#fff']})[String(app.name).toLowerCase()];
+ if(Array.isArray(brand)){tile.style.backgroundColor=brand[0];tile.style.color=brand[2];tile.style.font=brand[1]==='小红书'?'700 12px system-ui':'bold 31px Georgia';tile.textContent=brand[1];return tile}
  const paths={
  phone:['39cb71','M7 3l4 5-3 3q2 4 5 5l3-3 5 4q-1 6-7 3Q4 16 3 7q0-4 4-4'],
  sms:['49ce65','M3 11a9 7.5 0 1 1 6 7l-5 2 1.6-4Q3 14 3 11'],
@@ -220,6 +222,7 @@ export function rolePhoneVisibleRecords(entries,kind,tab='',query=''){
 const symbols={message:'◌',phone:'☎',globe:'◎',note:'≡',calendar:'▦',music:'♫',bag:'◇',image:'▧',wallet:'▤',pin:'⌖',plane:'✈',book:'▥',mail:'✉',folder:'▱'};
 function stamp(value){const n=new Date(value);return Number.isFinite(n.getTime())?n.toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'}):''}
 function mountRecordApp(body,app,entries){
+ const back=body.parentElement.querySelector('.rpBack'),exit=back.onclick;let offset=0;
  const view=rolePhoneView(app),kind=app.kind;
  let tab=view.tabs[0],query='';
  const header=el('div',null,'rpAppHeading');header.append(el('h1',view.title));
@@ -227,9 +230,9 @@ function mountRecordApp(body,app,entries){
  const tabs=el('nav',null,'rpTabs'),list=el('div',null,'rpRows'),detail=el('section',null,'rpDetail');detail.hidden=true;
  body.append(header,search,tabs,list,detail);
  function showDetail(item,group){
-  header.hidden=search.hidden=tabs.hidden=list.hidden=true;detail.hidden=false;detail.replaceChildren();
-  const nav=el('div',null,'rpDetailNav');nav.append(button('‹ '+view.title,()=>{detail.hidden=true;header.hidden=search.hidden=tabs.hidden=list.hidden=false;},'rpTextButton'));detail.append(nav,el('h2',item.title),el('small',stamp(item.time),'rpMuted'));
-  if(kind==='sms'){const chat=el('div',null,'rpSmsThread');for(const row of [...group].reverse()){const bubble=el('div',null,'rpSmsBubble');bubble.append(el('small',stamp(row.time),'rpMuted'),el('p',row.body));chat.append(bubble)}detail.append(chat)}
+  offset=body.scrollTop;header.hidden=search.hidden=tabs.hidden=list.hidden=true;detail.hidden=false;detail.replaceChildren();
+  back.onclick=()=>{detail.hidden=true;header.hidden=search.hidden=list.hidden=false;tabs.hidden=view.tabs.length<2;back.onclick=exit;body.scrollTop=offset};body.scrollTop=0;detail.append(el('h2',item.title),el('small',stamp(item.time),'rpMuted'));
+  if(kind==='sms'){const chat=el('div',null,'rpSmsThread');for(const row of [...group].reverse())for(const part of deviceSentences(row.body)){const bubble=el('div',null,'rpSmsBubble');bubble.append(el('small',stamp(row.time),'rpMuted'),el('p',part));chat.append(bubble)}detail.append(chat)}
   else detail.append(el('p',item.body,'rpFullText'));
  }
  function render(){
@@ -239,7 +242,7 @@ function mountRecordApp(body,app,entries){
   if(view.group){for(const r of rows){if(!groups.has(r.title))groups.set(r.title,[]);groups.get(r.title).push(r)}rows=[...groups.values()].map(g=>g[0])}
   if(!rows.length){const empty=el('div',null,'rpEmpty');empty.append(el('span',symbols[view.icon]??'◇'),el('p',query?'没有匹配结果':view.empty));list.append(empty);return}
   for(const item of rows){
-   const row=button(null,()=>showDetail(item,groups.get(item.title)??[item]),'rpRow');
+   const row=button(null,()=>showDetail(item,groups.get(item.title)??[item]),'rpRow');row.setAttribute('aria-label',item.title);
    const glyph=el('span',kind==='sms'?String(item.title??'').slice(0,1):symbols[view.icon]??'◇','rpRowGlyph');
    const text=el('span',null,'rpRowText');text.append(el('strong',item.title),el('small',item.body));
    if(kind==='collection')glyph.setAttribute('aria-label','仅有文字描述，未生成照片');
@@ -336,7 +339,7 @@ export function mountRolePhone(root,{roles,selected,apps,app,full=false,enter,en
    form.append(name,type,desc,save,button('取消',()=>dialog.close(),'beRolePhoneBack'),note);dialog.append(form);root.append(dialog);dialog.onclose=()=>dialog.remove();
    form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{await add({name:name.value,kind:type.value,description:desc.value});if(dialog.isConnected)dialog.close()}catch(err){save.disabled=false;note.textContent=err.message}};dialog.showModal();
   };
-  rolePhoneMenu(root,[['添加应用',addApp,busy],['刷新应用目录',initialize,busy]]);const home=button('',back,'rpHomeIndicator');home.setAttribute('aria-label','返回外观预览');root.append(home);
+  rolePhoneMenu(root,[['添加应用',addApp,busy],['刷新应用目录',initialize,busy]]);if(full){const home=button('‹',back,'rpBack');home.setAttribute('aria-label','返回外观预览');root.append(home)}
   body.className='beDesktopPages beRolePhoneHomePages';
   const {apps:tiles,dock}=rolePhoneDesktopLayout(apps,together);
   const tile=(a,inDock=false)=>{const b=button(null,()=>open(a.id),'beApp');b.setAttribute('aria-label',a.name);if(!inDock)b.dataset.desktopItem=a.id;const glyph=roleTile(a);b.append(glyph);if(!inDock)b.append(el('span',a.name,'beAppName'));return b};
@@ -353,12 +356,87 @@ export function mountRolePhone(root,{roles,selected,apps,app,full=false,enter,en
  }else{
   root.dataset.roleApp=app.kind;root.classList.add('rpNativeApp');
   top.replaceChildren(el('span',app.kind==='messages'?'微信':app.name,'rpNavTitle'));
-  const home=button('',back,'rpHomeIndicator');home.setAttribute('aria-label','返回上一级');root.append(home);
-  rolePhoneMenu(root,[[busy?'正在同步…':'更新记录',generate,busy],...(app.custom?[['移除此应用',remove,busy]]:[])]);
+  const home=button('‹',back,'rpBack');home.setAttribute('aria-label','返回上一级');root.append(home);
+  if(app.custom)rolePhoneMenu(root,[['刷新内容',generate,busy],['移除此应用',remove,busy]]);
+  else{
+   const refresh=button(busy?'…':'•••',generate,'rpRefresh');
+   refresh.disabled=busy;refresh.setAttribute('aria-label',busy?'正在刷新':'刷新内容');root.append(refresh);
+  }
+  if(busy)top.append(el('small','正在刷新…','rpLoading'));
   if(app.kind==='messages')renderSpecial(body,app);
   else mountRecordApp(body,app,entries);
  }
  const note=el('p',status,'rpStatus');note.setAttribute('role','status');if(status.startsWith('生成未完成'))body.append(note);
  if(diagnostics&&status.startsWith('生成未完成')){const detail=el('details',null,'beRolePhoneMeta');detail.append(el('summary','查看本次模型返回原文'),el('pre',diagnostics));detail.lastChild.style.whiteSpace='pre-wrap';detail.lastChild.style.overflowWrap='anywhere';body.append(detail)}
 
+}
+
+export function deviceSentences(value){
+ return String(value??'').split(/\r?\n/).flatMap(line=>/https?:\/\//i.test(line)?[line]:line.replace(/([。！？!?]+[”’」』）)]*|[.]+(?=\s|$))(?=\s*[^。！？!?）)”’」』\s])/gu,'$1\n').split('\n')).map(x=>x.trim()).filter(Boolean);
+}
+export function mountDeviceChats(body,{owner,ownerPhoto,threads,groups,active,select}){
+ const title=body.parentElement.querySelector('.rpNavTitle');
+ const grouped=new Map();
+ const ms=t=>new Date(t).getTime()||0;
+ const fmt=t=>{
+  const d=new Date(t);if(!ms(t))return '';
+  return (d.toDateString()===new Date().toDateString()?'':(d.getMonth()+1)+'月'+d.getDate()+'日 ')+d.toTimeString().slice(0,5);
+ };
+ for(const row of [...groups].sort((a,b)=>ms(a.time)-ms(b.time))){
+  const name=row.title.trim(),personId='group:'+name;
+  if(!grouped.has(personId))grouped.set(personId,{name,personId,group:true,messages:[]});
+  let who='';
+  for(const line of row.body.split(/\r?\n/)){
+   const m=line.match(/^([^:：\n]{1,24})[：:]\s*(.+)$/);
+   if(m)who=m[1].trim();
+   grouped.get(personId).messages.push({name:who,sender:who===owner||who==='我'?'role':'contact',text:m?m[2]:line,time:row.time});
+  }
+ }
+ const all=[...threads,...grouped.values()].sort((a,b)=>ms(b.messages.at(-1)?.time)-ms(a.messages.at(-1)?.time));
+ const current=all.find(x=>x.personId===active);
+ function avatar(name,src){
+  const n=el('span',null,'wxPic');
+  n.textContent=Array.from(name||'群')[0];
+  if(src){const img=el('img');img.alt='';img.src=src;img.onerror=()=>img.remove();n.append(img)}
+  return n;
+ }
+ body.classList.add('wxBody');
+ if(current){
+  title.textContent=current.name;body.classList.add('wxThread');
+  let last=0;
+  for(const x of current.messages.slice(-150)){
+   const out=x.sender==='role',t=ms(x.time),name=out?owner:x.name||current.name;
+   if(t&&(!last||t-last>=300000||new Date(t).toDateString()!==new Date(last).toDateString()))body.append(el('time',fmt(x.time),'wxStamp'));
+   last=t;
+   for(const part of deviceSentences(x.text)){
+    const row=el('div',null,'wxLine'+(out?' wxMine':''));
+    const stack=el('div',null,'wxStack');
+    if(!out&&current.group&&x.name)stack.append(el('small',x.name));
+    stack.append(el('div',part,'wxText'));
+    row.append(avatar(name,out?ownerPhoto:current.photo),stack);body.append(row);
+   }
+  }
+  if(!body.childElementCount)body.append(el('p','暂无消息','wxEmpty'));
+  requestAnimationFrame(()=>{body.scrollTop=body.scrollHeight});
+  return;
+ }
+ const search=el('input',null,'rpSearch');search.type='search';search.placeholder='搜索联系人、群聊或消息';
+ const nav=el('nav',null,'wxFilter'),list=el('div',null,'wxList');
+ body.append(search,nav,list);
+ for(const [id,name] of [[null,'全部'],['__groups','群聊']]){
+  const b=button(name,()=>select(id),'wxFilterItem');b.setAttribute('aria-pressed',String(active===id));nav.append(b);
+ }
+ function draw(){
+  const keyword=search.value.trim().toLowerCase();list.replaceChildren();
+  for(const x of all){
+   if(active==='__groups'&&!x.group)continue;
+   const hit=x.name.toLowerCase().includes(keyword)?x.messages.at(-1):[...x.messages].reverse().find(m=>String(m.text).toLowerCase().includes(keyword));
+   if(keyword&&!hit&&!x.name.toLowerCase().includes(keyword))continue;
+   const row=button(null,()=>select(x.personId),'wxContact'),summary=el('span',null,'wxSummary');
+   summary.append(el('strong',x.name),el('small',(x.group&&hit?.name?hit.name+'：':'')+(deviceSentences(hit?.text).at(-1)||'暂无消息')));
+   row.append(avatar(x.name,x.photo),summary,el('time',fmt(hit?.time)));list.append(row);
+  }
+  if(!list.childElementCount)list.append(el('p',keyword?'没有匹配的会话':'暂无群聊，点右上角刷新','wxEmpty'));
+ }
+ search.oninput=draw;draw();
 }

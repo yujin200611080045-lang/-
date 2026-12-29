@@ -1148,7 +1148,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.865',
+      '导航栏位置检测 · V0.10.1.866',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -4099,7 +4099,7 @@ async function beRolePhoneGenerate(t,app=null){
    messages=core.phoneSocialMessages({roleName:c.name,persona:context.persona,graph:core.phoneSocialGraph(db.cognitiveHub,scope,c.prompt??'',m.name),life:context.personalLife,previous:threads,clock:context.clock,cognition:context.cognition});
   }else messages=app?api.rolePhoneContentMessages(app,context,previous):api.rolePhoneCatalogMessages(context);
   const key=!app?'apps':app.kind==='messages'?'threads':'entries',kind=!app?'inspect-phone-catalog':app.kind==='messages'?'inspect-phone-social':'inspect-phone-app';
-  const protocol=api.rolePhoneOutputRule(key)+(app&&app.kind!=='messages'?'\n'+api.rolePhoneContentProtocol(app):''),payload=[...messages,{role:'user',content:protocol}];
+  const protocol=api.rolePhoneOutputRule(key)+(app?.kind==='messages'?'\n每条消息只写一句口语或独立短消息。同一个人连续发言也逐条分开，正文不写时间和姓名。':'')+(app&&app.kind!=='messages'?'\n'+api.rolePhoneContentProtocol(app):''),payload=[...messages,{role:'user',content:protocol}];
   let raw,parsed,formatError='';
   for(let attempt=0;attempt<2;attempt++){
    if(!valid())throw Error('角色设定或绑定已变化，请重新生成');
@@ -4146,18 +4146,23 @@ function beRolePhonePage(){
    beRolePhoneFull=true;beRolePhonePage();
    if(!beRolePhoneCatalogReady(t.c)&&!beRolePhoneJobs.has(t.p.id))void beRolePhoneGenerate(t);
   },
-  back:()=>{if(beRolePhoneThread){beRolePhoneThread=null;beRolePhonePage()}else if(beRolePhoneApp){beRolePhoneApp=null;beRolePhonePage()}else if(beRolePhoneFull){beRolePhoneFull=false;beRolePhonePage()}else if(beRolePhoneSelection){beRolePhoneSelection=null;beRolePhonePage()}else openApp('home')},
+  back:()=>{if(beRolePhoneThread){beRolePhoneThread=String(beRolePhoneThread).startsWith('group:')?'__groups':null;beRolePhonePage()}else if(beRolePhoneApp){beRolePhoneApp=null;beRolePhonePage()}else if(beRolePhoneFull){beRolePhoneFull=false;beRolePhonePage()}else if(beRolePhoneSelection){beRolePhoneSelection=null;beRolePhonePage()}else openApp('home')},
   open:id=>{beRolePhoneApp=id;beRolePhoneThread=null;beRolePhoneStatus.delete(t.p.id);beRolePhonePage()},
-  initialize:()=>void beRolePhoneGenerate(t),generate:()=>void beRolePhoneGenerate(t,app?.kind==='messages'&&beRolePhoneThread==='__groups'?group:app),
+  initialize:()=>void beRolePhoneGenerate(t),generate:()=>{
+   if(app?.kind==='messages'&&beRolePhoneThread==='peer'){beRolePhonePage();return}
+   const inGroup=beRolePhoneThread==='__groups'||String(beRolePhoneThread).startsWith('group:');
+   void beRolePhoneGenerate(t,app?.kind==='messages'&&inGroup?(group||api.groupApp):app)
+  },
   add:async input=>{const id='app-custom-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);await beRolePhoneSaveCatalog(t,list=>{const next=api.normalizeRolePhoneApps([...(list??[]),{...input,id,custom:true}]);if(!next.some(a=>a.id===id))throw Error('名称重复、无效或为系统保留 APP');return next});if(beRolePhoneCurrent(t))beRolePhonePage()},
   remove:async()=>{if(!confirm('移除此 APP？历史记录仍保留在认知中枢。'))return;try{await beRolePhoneSaveCatalog(t,list=>(list??[]).filter(a=>a.id!==app.id));beRolePhoneApp=null;if(beRolePhoneCurrent(t))beRolePhonePage()}catch(e){alert(e.message)}},
   renderSpecial:(root,app)=>{
-   const nav=document.createElement('div');nav.className='beRolePhoneGroupNav';for(const [id,label] of [[null,'私聊'],['__groups','群聊']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed',String(id===null?beRolePhoneThread!=='__groups':beRolePhoneThread==='__groups'));b.onclick=()=>{beRolePhoneThread=id;beRolePhonePage()};nav.append(b)}root.append(nav);
-   if(beRolePhoneThread==='__groups'){const records=beRolePhoneAppRecords(t,group),list=document.createElement('div');list.className='beRolePhoneRecords';for(const row of records){const article=document.createElement('article');article.className='beRolePhoneRecord';const title=document.createElement('h2'),body=document.createElement('p'),meta=document.createElement('small');title.textContent=row.title;body.textContent=row.body;meta.className='beRolePhoneMeta';meta.textContent=(row.appId!==group.id?'旧应用归档 · ':'群聊 · ')+localTime(row.time);article.append(meta,title,body);list.append(article)}if(!records.length){const note=document.createElement('p');note.className='beRolePhoneMeta';note.textContent='暂无群聊消息。可以生成与角色生活有关的群聊记录。';list.append(note)}root.append(list);return}
    const threads=core.phoneSocialThreads(db.cognitiveHub,t.scope),own=historyFor(t.c,t.m).filter(x=>['assistant','user'].includes(x.role)&&x.action!=='silent'&&x.content).slice(-100).map(x=>({sender:x.role==='assistant'?'role':'contact',text:chatMessageParts(x).join('\n')||x.content,time:x.time}));
-   const all=[{personId:'peer',name:t.m.name,messages:own},...threads],current=all.find(x=>x.personId===beRolePhoneThread);
-   if(current){const section=document.createElement('div');section.className='beInspectMessages';section.innerHTML='<h2>'+esc(current.name)+'</h2>'+current.messages.slice(-100).map(x=>'<article class="beInspectBubble '+(x.sender==='role'?'out':'in')+'"><time>'+esc(localTime(x.time))+'</time><p>'+esc(x.text)+'</p></article>').join('');root.append(section);return}
-   const list=document.createElement('div');list.className='beInspectContacts';list.innerHTML=all.map(x=>'<button class="beInspectContact" data-role-phone-person="'+esc(x.personId)+'"><span class="beInspectAvatar">'+esc(x.name.slice(0,1))+'</span><span class="beInspectContactText"><strong>'+esc(x.name)+'</strong><small>'+esc(x.messages.at(-1)?.text??'暂无消息')+'</small></span></button>').join('');root.append(list);list.querySelectorAll('[data-role-phone-person]').forEach(b=>b.onclick=()=>{beRolePhoneThread=b.dataset.rolePhonePerson;beRolePhonePage()});
+   api.mountDeviceChats(root,{
+    owner:t.c.name,ownerPhoto:momentImageValid(t.c.avatar)?t.c.avatar:'',
+    threads:[{personId:'peer',name:t.m.name,photo:momentImageValid(t.m.avatar)?t.m.avatar:'',messages:own},...threads],
+    groups:group?beRolePhoneAppRecords(t,group):[],active:beRolePhoneThread,
+    select:id=>{beRolePhoneThread=id;beRolePhonePage()}
+   });
   }
  });
 }
@@ -6897,7 +6902,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.865'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.866'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
