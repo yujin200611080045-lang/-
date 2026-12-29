@@ -7,7 +7,7 @@ import {eventMemoryCandidates} from './cognitive-memory.mjs?v=18';
 import {lifeContext} from './cognitive-life.mjs?v=11';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=149';
+import {CognitiveCore} from './cognitive-core.mjs?v=150';
 import {developmentLabels,developmentStages,developmentNeedsReview,developmentVerificationSummary} from './cognitive-self-development.mjs?v=4';
 
 const modules=[
@@ -379,10 +379,18 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    }
    if(selected.module==='life'){
     const life=sections('life');
-    const recent=liveEvents().filter(e=>e.source==='chat').slice(-20);
+    const recent=liveEvents().filter(e=>e.source==='chat'&&e.audit?.capture!=='role-message').slice(-20);
     const updates=recent.filter(e=>e.lifeUpdate);
     const note=node('details',null,'beCogWaiting');
-    note.append(node('summary','生活记录来源'),node('p',recent.length?'最近 '+recent.length+' 条有效聊天事件中，'+updates.length+' 条保存了生活更新。'+(updates.length?'最近一次 · '+format.full(updates.at(-1).time):'仅在聊天正文中提及活动，不会自动写入生活记录。'):'暂无有效聊天事件。'),node('p','生活更新也可能只涉及身体感受或分享意愿。历史补算不会新增活动。'));
+    const changed=updates.filter(e=>e.audit?.changes?.some(c=>c.key==='personalLife'));
+    const unknown=updates.filter(e=>!Array.isArray(e.audit?.changes)).length;
+    const unchanged=updates.length-changed.length-unknown;
+    note.append(node('summary',recent.length?'近期生活变化 · '+changed.length+' / '+recent.length+' 轮有记录':'生活记录来源'),
+     node('p',recent.length?'最近 '+recent.length+' 条有效聊天事件中，'+updates.length+' 条带有通过校验的生活更新，'+changed.length+' 条有状态变化记录。':'暂无有效聊天事件。'));
+    if(unchanged)note.append(node('p',unchanged+' 条更新没有改变状态，可能涉及重复计划或活动编号不匹配。'));
+    if(unknown)note.append(node('p',unknown+' 条缺少变更明细，无法核实。'));
+    if(changed.length)note.append(node('p','最近变化 · '+format.full(changed.at(-1).time)));
+    note.append(node('p','生活变化也包括身体感受和分享意愿。只有聊天文字、没有有效的结构化更新时，不会据此推断活动。'));
     show(...life,note);return;
    }
    if(selected.module==='inner'){

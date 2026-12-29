@@ -203,7 +203,17 @@ export function splitCognitiveReply(raw){
  if(start<0)return {reply:end<0?raw:raw.slice(0,end).trimEnd(),delta:null,parse:'missing',error:'模型未返回认知数据块'};
  const reply=raw.slice(0,start).trimEnd(),payload=raw.slice(start+open.length,end<start?undefined:end);
  if(end<start||raw.slice(end+close.length).trim())return {reply,delta:null,raw:payload.slice(0,16000),parse:'invalid',error:'认知数据块的边界不完整'};
- return {reply,...parseCognitivePayload(payload)};
+ const parsed=parseCognitivePayload(payload);
+ if(parsed.parse==='ok'&&!parsed.delta.life_update&&reply.includes('"life_update"')){
+  try{
+   const first=JSON.parse(reply);
+   if(typeof first?.reply==='string'&&first.reply.trim()&&!Object.hasOwn(JSON.parse(payload),'life_update')){
+    const life=normalizeLifeUpdate(first.life_update);
+    if(life)parsed.delta.life_update=life;
+   }
+  }catch{/* No prose inference or repair of malformed envelopes. */}
+ }
+ return {reply,...parsed};
 }
 export async function recoverFastCognition(result,context,observed,innerVoice,generate){
  if(!context||result?.parse==='ok'||!['missing','invalid'].includes(result?.parse)||!observed.some(r=>r.actor==='role'&&text(r.text)))return result;
@@ -674,6 +684,7 @@ const protocol=`先按正式聊天协议输出 N2 回复 JSON，保留心声等�
 ${lifePrompt}
 ${networkRule}
 ${cognitivePerspective}
+在第二个 JSON 根层核对 life_update。本人已明确开始的活动用 activity，确定要做的个人安排用 plans，亲历过的新事用 personalEvent。对照 personalLife，仅记录新增或变更，沿用已有编号。不要把泛谈兴趣、玩笑、假设或对方的事写成自己的经历，也不必为记录在正文报备。
 输出结束前静默核对第二个 JSON 对象已包含 event_update.importance（数字0–100），即使无其他变化也保留该字段；不得增加额外调用或伪造情绪变化。`;
 export function replayMessages(context,observed,innerVoice){
  return [{role:'system',content:'根据重新计算后的认知上下文整理这条已发生的旧对话。旧正文及自然语言心声已经确定，不生成新的回复、心声或个人生活记录。明确区分实际原文、角色此前判断与当前澄清；玩笑的澄清只修订相关情境，不自动证明所有拒绝都是玩笑。只输出认知 JSON 对象；只处理本轮即时变化，不重算或重复累计长期认识。'+networkRule.replace('；若是同轮已填写 life_update.social 的具体 encounter，可用 actor=life，quote 必须逐字来自该 encounter，标为自主生活记录。','。历史补算只使用已保存对话原文，不输出新的生活交往。')+' 若有 clock，角色日期与作息使用 roleLocal，玩家设备时间不是角色时间；绝对时间差不受时区影响。'+fastSchema+'\n'+cognitivePerspective},

@@ -53,3 +53,17 @@ assert.doesNotMatch(replayMessages(ctx(30),[],'')[0].content,/life_update/);
 const repaired=await recoverFastCognition(splitCognitiveReply('你好'),ctx(30),[{actor:'role',text:'你好'}],'',async()=>JSON.stringify(delta(fake)));
 assert.equal(repaired.delta.life_update,undefined);
 console.log('PASS: optional life protocol, plans and activity continuity, no time-based completion, export, invalid data, replay and scope isolation');
+
+const misplaced={plans:[{action:'create',text:'整理画稿'}]};
+const envelope=(life,second)=>splitCognitiveReply(JSON.stringify({reply:'明天整理画稿',life_update:life})+'\n<be_cognitive_v1>'+JSON.stringify(second)+'</be_cognitive_v1>');
+const recoveredPlan=envelope(misplaced,delta());
+assert.deepEqual(recoveredPlan.delta.life_update,misplaced);
+assert.equal(envelope({plans:['画稿']},delta()).delta.life_update,undefined);
+assert.equal(envelope(misplaced,{...delta(),life_update:{}}).delta.life_update,undefined);
+assert.deepEqual(envelope(misplaced,delta({body:'困了'})).delta.life_update,{body:'困了'});
+assert.equal(splitCognitiveReply(JSON.stringify({reply:'整理画稿',life_update:misplaced})).delta,null);
+commit('structured-life',31,recoveredPlan.delta.life_update);
+assert.ok(ctx(32).personalLife.plans.some(p=>p.text==='整理画稿'));
+commit('duplicate-life',33,misplaced);
+assert.equal(ctx(34).personalLife.plans.filter(p=>p.text==='整理画稿').length,1);
+assert.equal(core.prepare(h,other,'画稿',t(34),0).context.personalLife,undefined);
