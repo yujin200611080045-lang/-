@@ -149,12 +149,27 @@ export function sharedExperienceTimeline(thread,onlineMessages=[],{cutoff=Infini
 // Reserve recent events from the other medium even if the current medium has
 // many more turns. Known original context is represented by a chronological
 // marker, not by duplicating the same prose/chat messages in the system prompt.
-export function timelineContextWindow(snapshot,query,{mode='online',anchorIds=[],max=8,budget=3000}={}){
+function freshSharedApp(snapshot,after){
+ if(!Number.isFinite(after)||!Number.isFinite(snapshot.cutoff))return null;
+ const end=Math.min(snapshot.cutoff,Date.now()),start=Math.max(after,end-3*86400000);
+ let best=null;
+ for(const row of snapshot.apps??[]){
+  const t=experienceStamp(row);
+  if(!(t>start&&t<=end)||!row.knownText?.trim()||!experienceLabel(row.source))continue;
+  if(row.source==='commission'||row.source==='creative'&&!row.id.startsWith('creative-feedback:')||row.knownText==='双方在情侣空间领养了宠物。')continue;
+  if(!best||t>experienceStamp(best))best=row;
+ }
+ return best;
+}
+export function timelineContextWindow(snapshot,query,{openingAfter=NaN,mode='online',anchorIds=[],max=8,budget=3000}={}){
  const rows=snapshot.rows.filter(r=>r.source==='online'||r.knownText);
  const anchors=new Set(anchorIds),cross=mode==='online'?'offline':'online';
  const online=mode==='online',recentRows=rows.slice(-8);
  const priority=(online?recentRows:rows).filter(r=>r.source===cross).slice(-4).map(r=>r.id);
+ const opening=online?freshSharedApp(snapshot,openingAfter):null;
+ if(opening)priority.unshift(opening.id);
  const queryTerms=online?recallTerms(query):memoryTokens(query),recentIds=new Set([...priority,...recentRows.map(r=>r.id)]);
+ if(opening)recentIds.add(opening.id);
  const visible=rows.filter(r=>recentIds.has(r.id)||(online?recallScore((r.projection??'')+'\n'+(r.knownText??r.text),queryTerms)>=2:[...memoryTokens((r.projection??'')+'\n'+(r.knownText??r.text))].some(t=>queryTerms.has(t)))).map(r=>{
   if(anchors.has(r.id))return {...r,text:'（原文已包含在本轮历史中）',knownText:r.source==='offline'?'（原文已包含在本轮历史中）':undefined,projection:undefined};
   return r;
@@ -162,7 +177,9 @@ export function timelineContextWindow(snapshot,query,{mode='online',anchorIds=[]
  const picked=selectSharedExperiences(visible.map(r=>r.source==='offline'?{...r,text:r.knownText}:r),query,{max,budget,recentCount:6,priorityIds:priority,reserveSources:!online,relevantOnly:online,eligibleRecentIds:online?[...recentIds]:undefined});
  // Selection is bounded but ordering is always shared. No author-only
  // material or unfinished input becomes dialogue memory.
- const text=picked.length?'【统一经历时间线】\n以下是同一角色与对方已完成的经历，按记录顺序排列；记录时间仅标记先后，不代表场景内经过的时长。历史场景中的动作、当时的情绪与所在房间不代表此刻正在发生；只在当前话题相关时使用。已包含在本轮历史中的原文仅作时间锚点，不重复视为新消息。线上与线下只是交流方式，切换不重置人物、地点或关系。\n'+picked.map(r=>'【'+(r.source==='online'?'此前线上交流':experienceLabel(r.source)?'此前'+experienceLabel(r.source):'此前线下相处')+' · '+recordedTime(r,snapshot.cutoff)+'】\n'+r.text).join('\n\n'):'';
+ const topic=opening&&picked.find(r=>r.id===opening.id&&r.source===opening.source);
+ const use=topic?'若原话题已结束且适合聊天，可从最近的「'+experienceLabel(topic.source)+'」想起自己的感受、偏好或想继续做的事，直接聊新想法。对方已知的事不复述，不把一次活动当长期兴趣，不虚构后续进展。没兴趣、已聊过或对方想休息就放下。其余记录只在相关时使用。':'只在当前话题相关时使用。';
+ const text=picked.length?'【统一经历时间线】\n以下是同一角色与对方已完成的经历，按记录顺序排列；记录时间仅标记先后，不代表场景内经过的时长。历史场景中的动作、当时的情绪与所在房间不代表此刻正在发生；'+use+'已包含在本轮历史中的原文仅作时间锚点，不重复视为新消息。线上与线下只是交流方式，切换不重置人物、地点或关系。\n'+picked.map(r=>'【'+(r.source==='online'?'此前线上交流':experienceLabel(r.source)?'此前'+experienceLabel(r.source):'此前线下相处')+' · '+recordedTime(r,snapshot.cutoff)+'】\n'+r.text).join('\n\n'):'';
  return {text,ids:picked.map(r=>r.id)};
 }
 // Spatial continuity is independent of the current interaction medium and
