@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import * as api from './phone-offline.mjs';
+const legacy=readFileSync(new URL('./phone-core-legacy.js',import.meta.url),'utf8');
+const time='2025-02-01T12:00:00Z',cutoff=Date.parse(time),scope={roleId:'a',maskId:'b',active:true,cutoff,historical:true};
+const row=(id,text=id,props={})=>({id,text,time,...props});
+const home={id:'1',action:'钓鱼',ended:cutoff,participants:['card:a','mask:b'],result:'completed'};
+test('shared timeline has visible, dated, deduplicated app events only',()=>{
+ const data={...scope,space:[row('couple-meal:1'),row('couple-meal:1'),row('couple-love-note:1','心事'),row('couple-dates'),row('shared-film:1','明天',{editedAt:'2025-02-02'}),row('couple-post:1','未知',{time:''}),row('pet:1','成年',{basis:'情侣空间宠物档案'})],
+ games:[row('gomoku:1','我和对方下了五子棋')],home:[home,home,{...home,id:'2',result:'failed'},{...home,id:'3',ended:cutoff+1}],
+ works:[row('creative-draft:1','草稿'),row('creative-shared:1','私密创作内容')],commissions:[row('commission-memory-1','委托内心')]};
+ const v=api.appExperienceView(data);
+ assert.equal(v.shared.length,6);assert.doesNotMatch(JSON.stringify(v.shared),/心事|明天|未知|成年|草稿|私密创作内容|委托内心/);
+ assert(v.memory.some(r=>r.text==='心事'));
+ const snap=api.experienceTimelineSnapshot({},[],{cutoff,sharedRecords:v.shared});
+ assert.equal(snap.apps.length,6);assert.equal(snap.couple.length,2);
+ for(const mode of ['online','offline']){
+ const out=api.timelineContextWindow(snap,'钓鱼 五子棋',{mode}).text;
+ assert.match(out,/此前家园/);assert.match(out,/此前五子棋/);assert.doesNotMatch(out,/此前线下相处/);
+ }
+ assert.equal(api.appExperienceView({...data,cutoff:cutoff-1}).shared.length,0);
+ assert.equal(api.appExperienceView({...data,active:false}).memory.filter(r=>r.id.startsWith('couple')).length,0);
+ for(const diff of [{maskId:'z'},{roleId:'z'}])assert.equal(api.appExperienceView({...scope,...diff,home:[home]}).shared.length,0);
+});
+test('scoped read reflects deleted games, other roles and disabled spaces',()=>{
+ const pick=(a,b)=>legacy.slice(legacy.indexOf('function '+a+'('),legacy.indexOf('\n}',legacy.indexOf('function '+a+'('))+2);
+ const game=legacy.split('\n').find(l=>l.startsWith('function beGomokuMemory('));
+ const db={coupleSpaces:{ab:{status:'active',mealBook:[row('couple-meal:x')]}},cognitiveHub:{lifeProfiles:{a:{sharedExperiences:[home]}}}};
+ const read=new Function('window','db','pair','beCreativeMemory',game+'\n'+pick('beAppExperienceView')+'\nreturn beAppExperienceView')({__beOffline:api,__beCoupleMeals:{mealMemoryMaterials:b=>b}},db,(c,m)=>c.id+m.id,()=>[]);
+ const c={id:'a'},m={id:'b',gomokuGames:[{id:1,cid:'a',time},{id:2,cid:'x',time}]};
+ assert.equal(read(c,m).shared.length,3);m.gomokuGames=[];db.coupleSpaces.ab.status='closed';
+ assert.deepEqual(read(c,m).shared.map(r=>r.source),['homestead']);assert.equal(read(c,{id:'x'}).shared.length,0);
+});

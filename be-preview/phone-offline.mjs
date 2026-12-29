@@ -33,7 +33,7 @@ const memoryExcerpt=(value,max)=>{
  return text.slice(0,first)+'\n…（中间略）…\n'+text.slice(-last);
 };
 function normalizeOfflineMemory(rows){
- return (Array.isArray(rows)?rows:[]).filter(row=>row&&typeof row.id==='string'&&typeof row.text==='string'&&row.text.trim()).map(row=>({id:row.id,time:typeof row.time==='string'?row.time:'',text:row.text,source:['online','couple'].includes(row.source)?row.source:'offline',...(Array.isArray(row.sourceIds)?{sourceIds:row.sourceIds.filter(id=>typeof id==='string')}:{}),...(typeof row.startTime==='string'?{startTime:row.startTime}:{}),...(typeof row.knownText==='string'?{knownText:row.knownText}:{}),...(typeof row.projection==='string'&&row.projection.length<=260?{projection:row.projection}:{}),...(normalizePresence(row.presence)?{presence:normalizePresence(row.presence)}:{}),...(typeof row.recap==='string'?{recap:row.recap.slice(0,360)}:{}),...(typeof row.recapEvidence==='string'?{recapEvidence:row.recapEvidence.slice(0,600)}:{})}));
+ return (Array.isArray(rows)?rows:[]).filter(row=>row&&typeof row.id==='string'&&typeof row.text==='string'&&row.text.trim()).map(row=>({id:row.id,time:typeof row.time==='string'?row.time:'',text:row.text,source:(row.source==='online'||experienceLabel(row.source))?row.source:'offline',...(Array.isArray(row.sourceIds)?{sourceIds:row.sourceIds.filter(id=>typeof id==='string')}:{}),...(typeof row.startTime==='string'?{startTime:row.startTime}:{}),...(typeof row.knownText==='string'?{knownText:row.knownText}:{}),...(typeof row.projection==='string'&&row.projection.length<=260?{projection:row.projection}:{}),...(normalizePresence(row.presence)?{presence:normalizePresence(row.presence)}:{}),...(typeof row.recap==='string'?{recap:row.recap.slice(0,360)}:{}),...(typeof row.recapEvidence==='string'?{recapEvidence:row.recapEvidence.slice(0,600)}:{})}));
 }
 export function completedExperienceRows(messages,source='offline',{full=false,sceneEnds=[]}={}){
  const rows=[];let queued=[];
@@ -84,13 +84,63 @@ function recordedTime(row,cutoff){
  if(!Number.isFinite(stamp))return '原记录时间未知';
  return '原记录于 '+row.time+'（非剧情时间）';
 }
+// Materialize a scoped view of existing app records. Never persist copies in chat history.
+const appNames={couple:'情侣空间分享',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托'};
+export function experienceLabel(source){return Object.hasOwn(appNames,source)?appNames[source]:''}
+function sharedKind(id){
+ if(id.startsWith('couple-meal:'))return 'meal';
+ if(id.startsWith('pet:'))return 'pet';
+ if(id.startsWith('shared-film:'))return 'film';
+ if(id.startsWith('shared-plant:'))return 'plant';
+ if(/^couple-(cook|home-meal|dining):/.test(id))return 'kitchen';
+ if(id.startsWith('couple-post:'))return 'couple';
+ return '';
+}
+export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=false,active=false,space=[],games=[],works=[],commissions=[],home=[]}={}){
+ const memory=[],shared=[],seen=new Set();
+ if(!roleId||!maskId)return {memory,shared};
+ const end=Math.min(cutoff,Date.now());
+ function add(row,source,publicText=row?.text){
+  if(!row||typeof row.id!=='string'||!row.id||typeof row.text!=='string'||!row.text.trim()||seen.has(row.id))return;
+  const at=Date.parse(row.occurredAt??row.time),written=Date.parse(row.editedAt??row.time);
+  if(!Number.isFinite(at)?historical:at>end)return;
+  if(Number.isFinite(written)&&written>end||historical&&row.editedAt&&!Number.isFinite(written))return;
+  seen.add(row.id);memory.push(row);
+  if(!source||!publicText||!Number.isFinite(at))return;
+  shared.push({id:row.id,source,time:new Date(at).toISOString(),text:publicText,knownText:publicText});
+ }
+ if(active)for(const r of space){
+  const id=String(r?.id??''),source=sharedKind(id);
+  // A current pet profile has an adoption date, not a history of its growth.
+  if(source==='pet'&&r.basis==='情侣空间宠物档案'){
+   const text='双方在情侣空间领养了宠物。';
+   add(historical?{...r,text}:r,source,text);
+  }else add(r,source);
+ }
+ for(const r of games)if(r?.id?.startsWith('gomoku:'))add(r,'game');
+ for(const r of works){
+  // Shared facts only. Never surface the work payload, sealed content, motive or a private draft.
+  if(r?.id?.startsWith('creative-shared:'))add(r,'creative','我向对方分享了一份作品。');
+  else if(r?.id?.startsWith('creative-feedback:'))add(r,'creative');
+  else if(r?.id?.startsWith('creative-draft:'))add(r,'');
+ }
+ for(const r of commissions)if(r?.id?.startsWith('commission-memory-'))add(r,'commission','我为对方准备的一次委托已经揭晓。');
+ for(const e of home){
+  if(e?.result!=='completed'||!e.id||typeof e.action!=='string'||!e.action.trim()||!Array.isArray(e.participants)||!e.participants.includes('card:'+roleId)||!e.participants.includes('mask:'+maskId)||!Number.isFinite(e.ended)||e.ended>end||!Number.isFinite(new Date(e.ended).getTime()))continue;
+  const time=new Date(e.ended).toISOString();
+  add({id:'home-completed:'+e.id,text:'我和对方在家园一起完成了'+e.action.trim().slice(0,80)+'。',time,occurredAt:time,basis:'双方实际参与的家园活动，不推断现实行动或情绪',kind:'experience'},'homestead');
+ }
+ shared.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+ return {memory,shared};
+}
 export function experienceTimelineSnapshot(thread,onlineMessages=[],{cutoff=Infinity,strictCutoff=false,sharedRecords=[]}={}){
  const inRange=r=>experienceStamp(r)<=cutoff&&(!strictCutoff||Number.isFinite(experienceStamp(r)));
  const offline=offlineExperienceArchive(thread).filter(inRange);
  const online=completedExperienceRows(onlineMessages,'online').filter(inRange);
- const couple=normalizeOfflineMemory(sharedRecords).filter(r=>r.source==='couple'&&Number.isFinite(experienceStamp(r))&&inRange(r));
- const rows=[...new Map([...offline,...online,...couple].map(r=>[r.id,r])).values()].sort((a,b)=>experienceStamp(a)-experienceStamp(b));
- return {rows,offline,online,couple,cutoff,strictCutoff};
+ const apps=sharedRecords.filter(r=>experienceLabel(r?.source)&&typeof r.id==='string'&&typeof r.text==='string'&&r.text.trim()&&Number.isFinite(experienceStamp(r))&&inRange(r)).map(({id,source,time,text,knownText})=>({id,source,time,text,knownText:typeof knownText==='string'?knownText:text}));
+ const couple=apps.filter(r=>['couple','meal','pet','film','plant','kitchen'].includes(r.source));
+ const rows=[...new Map([...offline,...online,...apps].map(r=>[r.id,r])).values()].sort((a,b)=>experienceStamp(a)-experienceStamp(b));
+ return {rows,offline,online,couple,apps,cutoff,strictCutoff};
 }
 export function sharedExperienceTimeline(thread,onlineMessages=[],{cutoff=Infinity,excludeIds=[],strictCutoff=false,includeUnclassified=false}={}){
  const excluded=new Set(excludeIds);
@@ -112,7 +162,7 @@ export function timelineContextWindow(snapshot,query,{mode='online',anchorIds=[]
  const picked=selectSharedExperiences(visible.map(r=>r.source==='offline'?{...r,text:r.knownText}:r),query,{max,budget,recentCount:6,priorityIds:priority,reserveSources:!online,relevantOnly:online,eligibleRecentIds:online?[...recentIds]:undefined});
  // Selection is bounded but ordering is always shared. No author-only
  // material or unfinished input becomes dialogue memory.
- const text=picked.length?'【统一经历时间线】\n以下是同一角色与对方已完成的经历，按记录顺序排列；记录时间仅标记先后，不代表场景内经过的时长。历史场景中的动作、当时的情绪与所在房间不代表此刻正在发生；只在当前话题相关时使用。已包含在本轮历史中的原文仅作时间锚点，不重复视为新消息。线上与线下只是交流方式，切换不重置人物、地点或关系。\n'+picked.map(r=>'【'+(r.source==='online'?'此前线上交流':r.source==='couple'?'此前情侣空间分享':'此前线下相处')+' · '+recordedTime(r,snapshot.cutoff)+'】\n'+r.text).join('\n\n'):'';
+ const text=picked.length?'【统一经历时间线】\n以下是同一角色与对方已完成的经历，按记录顺序排列；记录时间仅标记先后，不代表场景内经过的时长。历史场景中的动作、当时的情绪与所在房间不代表此刻正在发生；只在当前话题相关时使用。已包含在本轮历史中的原文仅作时间锚点，不重复视为新消息。线上与线下只是交流方式，切换不重置人物、地点或关系。\n'+picked.map(r=>'【'+(r.source==='online'?'此前线上交流':experienceLabel(r.source)?'此前'+experienceLabel(r.source):'此前线下相处')+' · '+recordedTime(r,snapshot.cutoff)+'】\n'+r.text).join('\n\n'):'';
  return {text,ids:picked.map(r=>r.id)};
 }
 // Spatial continuity is independent of the current interaction medium and
@@ -561,7 +611,7 @@ export function selectSharedExperiences(raw,query,{max=5,budget=5200,recentCount
 }
 export function sharedExperienceBlock(rows,query,options){
  const selected=selectSharedExperiences(rows.filter(r=>r.source==='online'||r.knownText).map(r=>r.source==='offline'?{...r,text:r.knownText}:r),query,options);
- return selected.length?'【相关共同经历｜线上与线下】\n以下是同一段人生时间线内以前已完成的交流及人物确实感知的相处证据（含尚未长期总结的近期事件），不是本轮新消息。记录时间不一定是场景内时间；区分明确发生的行动、对方的说法和主观判断。仅在当前情境相关时自然使用；不把缺失或省略的内容当作事实。\n'+selected.map(row=>'【'+(row.source==='online'?'此前线上交流':row.source==='couple'?'此前情侣空间分享':'此前线下相处')+' · '+recordedTime(row,options?.cutoff)+'】\n'+row.text).join('\n\n'):'';
+ return selected.length?'【相关共同经历｜线上与线下】\n以下是同一段人生时间线内以前已完成的交流及人物确实感知的相处证据（含尚未长期总结的近期事件），不是本轮新消息。记录时间不一定是场景内时间；区分明确发生的行动、对方的说法和主观判断。仅在当前情境相关时自然使用；不把缺失或省略的内容当作事实。\n'+selected.map(row=>'【'+(row.source==='online'?'此前线上交流':experienceLabel(row.source)?'此前'+experienceLabel(row.source):'此前线下相处')+' · '+recordedTime(row,options?.cutoff)+'】\n'+row.text).join('\n\n'):'';
 }
 // Author-side memory uses bounded chronological stages and relevant original passages.
 // Chapter-level projection is optional, separate from the author-side recap.
