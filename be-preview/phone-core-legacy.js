@@ -1148,7 +1148,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.856',
+      '导航栏位置检测 · V0.10.1.857',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5881,6 +5881,7 @@ async function beCognitiveChat(c,m,messages,msg,when,index,p,number,replyCoverag
  const chatHub=core.enableForChat(db.cognitiveHub,scope);
  const history=historyFor(c,m).slice(0,Number.isInteger(index)?index:undefined);
  const initialAffection=beInitialRelationshipPrompt(c,m);if(initialAffection)messages=styleLabAppend(messages,initialAffection);
+ messages=styleLabAppend(messages,'【初识与称呼】分别判断你从哪里知道对方的称呼、对方从哪里知道你的名字。角色卡、面具名、绑定和消息标签本身不代表互相介绍过，心声也不算说出口。按人设里的初始知情范围和后来实际发生的交流更新，不能仅因记录不全就当作初识。明确尚未互通姓名时，在初识的第一个合适时机主动交换称呼，不必等对方先问。对方问你叫什么，若愿意透露就直接介绍自己，还不知道怎么称呼对方就顺势问一句。这是自然的好奇，不算机械追问。没告诉过对方就别怪对方忘记，也别编造缘由。只补未知的一边，已有合适称呼、刚问过还没得到回答或对方不愿说就不追问，尊重隐瞒身份的设定。');
  const initialBranch=core.view(chatHub,scope);if(!initialBranch.initialization&&!initialBranch.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded))messages=styleLabAppend(messages,'【认知基线尚未提取】空的情绪、动机与关系数组表示尚未记录，不代表零好感或陌生。依据原始人设和有效世界书中明确属于当前对象的既有经历、主观情感和动机理解此刻；不要把首次线上消息当作首次相识。');
  const priorVoices=core.recentSubjectiveExperiences(history,when.toISOString());
  if(!core.view(chatHub,scope).enabled){const voices=priorVoices;return {scope,messages:voices.length?styleLabAppend(messages,core.subjectiveContinuityRule+'\n【近期主观经历】\n'+JSON.stringify(voices)):messages,replyCoverage,unpack:raw=>({reply:raw,delta:null})};}
@@ -6884,7 +6885,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.856'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.857'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
