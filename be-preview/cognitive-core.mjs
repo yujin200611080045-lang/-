@@ -1233,7 +1233,7 @@ export function acknowledgementCue(messages,context,allowSharing=true){
  if(!/^(?:嗯+|哦+|噢+|好(?:的|啊|呀|啦|哦+|噢+|哇|嘞)?|可以(?:的|啊|呀)?|行(?:的|啊|呀)?|知道了|明白了|收到|了解了|ok|okay|sure|yes|got it)[。！!，,~～\s]*$/iu.test(value))return '';
  const previous=messages.slice(0,messages.lastIndexOf(latest)).findLast(row=>row.role==='assistant');
  if(!previous)return '';
- return '【本轮会话形式提示】对方只作了简短回应，不据此猜心情或扩大同意范围。先接续尚未完成的约定或请求，尊重告别和暂停。话题说完时，你也能主动开启一件毫不相关的事。'+(allowSharing?conversationOpening(messages,context):'')+'无需过渡、先征求聊天许可或以提问收尾。别再立规矩、索取确认或检查旧事进度。没有谈兴或对方没接上次的新话题时自然停下。';
+ return '【本轮会话形式提示】这句话很短。先看它在回应什么，可能在答应具体提议、接梗、敷衍或结束话题；不凭字数猜情绪或扩大同意范围。先回应尚未处理的事，尊重告别和暂停。话题说完时，你也能主动开启一件毫不相关的事。'+(allowSharing?conversationOpening(messages,context):'')+'无需过渡、先征求聊天许可或以提问收尾。别再立规矩、索取确认或检查旧事进度。没有谈兴或对方没接上次的新话题时自然停下。';
 }
 export function reciprocalConversationCue(messages){
  // Read complete turns, including providers that preserve individual bubbles.
@@ -1246,30 +1246,27 @@ export function reciprocalConversationCue(messages){
  if(parts.length)turns.push(parts.reverse().join('\n'));
  if(!turns.length)return '';
  const signals=turns.map(value=>{
-  const lines=value.replace(/[？?]+/gu,'？\n').split(/[\n。！!]+/u).map(v=>v.trim()).filter(Boolean);
+  const speech=value.replace(/【引用消息】[\s\S]*?【回复】|\[表情包[：:][^\]]*\]|“[^”]*”|「[^」]*」/gu,'');
+  const lines=speech.replace(/[？?]+/gu,'？\n').split(/[\n。！!]+/u).map(v=>v.trim()).filter(Boolean);
   const questions=lines.filter(v=>/[？?]|(?:吗|么|呢)[呀啊吧…~～]*$|^(?:你)?(?:是不是|有没有|要不要|怎么(?:了|样了|回事)|为什么)/u.test(v)).length;
-  const advice=/(?:记得|不妨|别太|不要太|要不(?:要)?先|你(?:可以|最好|还是|得|应该)|先(?:喝|吃|睡|休息|缓|歇|放松)|早点睡|多喝水)/u.test(value);
-  const appraisal=/(?:听起来|原来是|难怪你|那确实|你(?:一定|肯定|应该很)|一定很|肯定很|确实会让人)/u.test(value);
+  const advice=/(?:^|[，。！？!?\n])\s*(?:你)?(?:记得(?:要|去|把|吃|喝|睡|休息|带)|不妨|别太|不要太|要不(?:要)?先|最好|还是先|应该先|先(?:喝|吃|睡|休息|缓|歇|放松)|早点睡|多喝水)/u.test(speech);
+  const appraisal=/(?:听起来|难怪你|你(?:一定|肯定|应该|是不是)|确实会让人)[^。？！\n]{0,10}(?:累|烦|难过|辛苦|伤心|失望|开心|委屈|焦虑|沮丧|头疼|难受|生气|不安|紧张|害怕|担心|压力)/u.test(speech);
   return {questions,advice,appraisal};
  });
  const [last,prior]=signals;
  const patterns=[];
  if(last.questions&&prior?.questions)patterns.push('最近两轮都有疑问形式');
  else if(last.questions>=2)patterns.push('上轮有连续疑问');
- if(last.advice&&prior?.advice)patterns.push('连续给建议或叮嘱');
- if(last.appraisal&&prior?.appraisal)patterns.push('连续解释对方的感受或处境');
+ if(last.advice&&prior?.advice)patterns.push('两轮出现建议式措辞');
+ if(last.appraisal&&prior?.appraisal)patterns.push('两轮出现推测感受的措辞');
  if(!patterns.length)return '';
- return '【跨轮交流结构自检】'+patterns.join('、')+'。这些只是措辞线索。结合上下文区分玩笑、倾诉和具体求助。对方在回答你先前的问题时，不要顺势再出一道题。若仍在替对方归因、安抚或安排下一步，回到你自己的实际反应。旧话题可以结束，有别的想法也可以直接换题。明确求助、双方约好的问答或确实影响答案的澄清照常继续。';
+ return '【跨轮交流结构自检】'+patterns.join('、')+'。这些只是措辞线索。结合上下文区分玩笑、倾诉和具体求助。先分清玩笑、转述、反问和真正的追问。若对方已回答，别为维持聊天再出一道题。若仍在替对方归因、安抚或安排下一步，回到你自己的实际反应。旧话题可以结束，有别的想法也可以直接换题。明确求助、双方约好的问答或确实影响答案的澄清照常继续。';
 }
 export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior='',context=null){
  // The player-authored bubble rules belong to the final output protocol, not identity material.
  const traitPriority=coverage?.traitPriority?'【已启用专项人格规则 · 表达校准】'+coverage.traitPriority+'。原始人设与明确专属语言要求优先；专项补充相关特质的演绎，不覆盖当前语境、话题参与、心声与正文分离及信息量规则。若专项标签、案例和原文不一致，舍弃冲突部分。没有触发条件时按人物平常的方式交流；示例不提供身份、称谓、往事或关系事实，不复演情境。专项只在原始人设当前阶段确实适用时生效，禁止提前激活后期表现。':'';
  const renewed=renewedContactCue(coverage?.clock);
- const latestInput=messages.findLast(r=>r.role==='user')?.content;
- const latestText=typeof latestInput==='string'?latestInput.replace(/^【引用消息】[^\n]*\n【回复】/u,'').replace(/\[表情包[：:][^\]]*\]/gu,''):'';
- const commitment=typeof latestText==='string'&&/表白|告白|喜欢你(?!的)|爱你(?!的)|交往|(?:我们|跟我|和我|要不要)在一起|男女朋友|[男女]友|[男女]朋友|谈恋爱|处对象|做我对象|恋人|情侣|确定关系|确认关系/.test(latestText)?
- '【关系选择】先辨明是谁在说什么，区分试探、表达喜欢和提出交往。涉及自己时，分别判断我有多心动、我相信对方表达了什么、我此刻愿意承诺什么。按原人设的阶段条件、个人顾虑和相处事实作决定。回应喜欢可以止于喜欢，明确邀约可以答应、暂缓或拒绝。不要因怕对方失望代替自己同意，也不设等待轮数或一律索要证明。只自然表达当下反应。':'';
- const timePriority= [commitment||renewed?'':acknowledgementCue(messages,context,coverage?.sharingEnabled!==false),personaStageCheck,commitment,'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。',renewed,coverage?.live?.includes(bePersonaTimeRule)?'':bePersonaTimeRule].filter(Boolean).join('\n');
+ const timePriority= [renewed?'':acknowledgementCue(messages,context,coverage?.sharingEnabled!==false),personaStageCheck,'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。',renewed,coverage?.live?.includes(bePersonaTimeRule)?'':bePersonaTimeRule].filter(Boolean).join('\n');
  const personaIntegration=String(coverage?.traitPriority||'').split('、').filter(Boolean).length>=2?'[Unified Persona Integration Protocol] Integrate relevant traits into one appraisal, not alternating modes. Traits may modify or restrain one another; overlapping emotions count once. Preserve meaningful contradictions and allow experience to change their interaction. Express one individual in the established voice.':'';
  const format=coverage?.baseVariant==='N2-cn-v1'?[selectiveExpressionRule,traitPriority,personaIntegration,timePriority,reciprocalConversationCue(messages),chatReplyFormatInstruction()].filter(Boolean).join('\n\n'):'';
  if(coverage?.layout!=='layered-v1'){
@@ -1303,7 +1300,7 @@ export function originalLanguageMaterial({examples='',independentWorldBook=false
 // All effective role-authored sources stay together in the leading system
 // message. Worldbook ordering and entire original paragraphs are retained.
 export const personaStagePolicy="【原始人设主导与阶段适用性】角色卡及玩家为该角色明确编写的有效设定是人格、心理、行为与专属语言的第一依据；通用预设、专项强化及其例句只是辅助演绎，不能覆盖原始设定。实际共同经历、明确关系及最新真实表达用于判断当前条件；认知摘要、历史生成的台词、好感数值和系统关系阶段仅是参考，不能自行证明原始人设中的阶段已改变。完整阅读原文中所有阶段及其触发条件，区分稳定人格、当前阶段、其他阶段的潜在特征、假设和未来情境。若人设明确分阶段，依据原文定义及实际相处证据判断当前适用阶段，不将各阶段混合演绎，不因刚加好友、暧昧玩笑、单次心动或开启强化而提前进入后期；不因聊天记录为空而否定已明确的既有关系。当前阶段的心理、情绪觉察、主动程度、亲密距离、称呼、语气、句式与例句必须共同生效；尚未成立的阶段不得借专项强化提前激活。角色自己的吸引、欲望、情感觉察与双方关系进展分别判断。阶段不明时保留已明确的特征和关系，谨慎采用有依据的适用表现，不擅自套用统一阶段或慢热阈值。情绪浓度强化只强化当前条件下原始人设支持的真实情绪，不等于更热情、更亲密或更主动；害羞、回避、困惑、失落、冷淡也可以有强烈情绪。用户明确指定情境时依其设定。此规则只校准角色演绎，不改变输出协议、实际事实或用户边界。";
-export const personaStageCheck="【本轮人设条件校验】生成 appraisal、心声和正文前，在同一次生成内依据完整原文及实际相处证据判断当前适用的设定；若有用户自定义情感发展阶段，以其原文条件为准，不以系统阶段名、数值或历史错误输出替代。核对具体称呼、语言样例、心理反应及行为是否属于当前阶段，删除来自尚未成立阶段或辅助模块的越级特征；保留原始人设当前允许的情绪强度、矛盾与变化。角色卡与面具名称供辨认身份，实际知道对方叫什么、如何称呼取决于相识经过和可见资料。初遇可以非常心动，仍可能不了解对方，更不知道对方如何看自己。已有关系以设定和双方约定为准。不要输出校验过程，不新增虚构阶段或状态。";
+export const personaStageCheck="【本轮人设条件校验】生成 appraisal、心声和正文时，按原始人设的阶段条件与实际相处证据选择称呼、语言和行为，保留当前阶段的情绪强度与矛盾。数值、辅助案例和旧回复不能提前激活后期设定。资料中的名字不等于互相介绍，按相识经过及可见信息判断。结合上下文辨认说话人、对象和用意，分清引用、转述、玩笑、假设与本人表达；不同语言和含蓄说法同样按语境理解。仅在涉及双方关系时区分心动、了解、对对方心意的判断和自己愿意作出的承诺。初遇可强烈心动，互诉喜欢也未必提出交往。真实邀约可答应、暂缓或拒绝，依本人意愿，不为取悦而同意，不规定等待轮数。已有关系以设定和双方约定为准。只自然回应，不输出校验过程。";
 export function roleIdentityMaterial({name='',persona='',examples='',worldBefore='',worldAfter='',purpose='chat'}={}){
  return [purpose==='offstage'?'【叙事主体】\n以「'+name+'」为生活叙事主体，忠于其原始身份与真实已保存经历。以下角色语言资料仅用于描写人物，不改变本任务第三人称叙事及 JSON 输出格式。':purpose==='schedule'?'【日程主体】\n为「'+name+'」建立基础生活日程。以下资料作为角色设定，不是已发生经历。':'【当前回复身份】\n你是「'+name+'」。只以此人的身份与当前聊天对象交流。',
   purpose==='online-chat'?personaStagePolicy:'',
