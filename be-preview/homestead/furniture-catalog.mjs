@@ -1,3 +1,4 @@
+import {kits} from './gold.mjs?v=2';
 import {furnitureAssets} from './furniture-assets.mjs?v=2';
 
 export const furnitureCategories=['卧室','客厅','厨房与餐厅','浴室','书房','装饰','庭院','休闲','照明'];
@@ -97,7 +98,7 @@ export const furnitureCatalog=Object.fromEntries(Object.entries(specs).flatMap((
  if(!asset)return [];
  const [x,y,z,X,Y,Z]=asset.bounds,raw=[X-x,Y-y,Z-z],scale=measure/raw[['width','height','depth'].indexOf(axis)];
  const [width,height,depth]=raw.map(value=>value*scale);
- const data={id,name,category:furnitureCategories[category],placement,asset,palette,cost,scale,width,height,depth,...options};
+ const data={id,name,category:furnitureCategories[category],placement,asset,palette,cost:kits[id]??cost,scale,width,height,depth,...options};
  return [[id,{...data,channels:[...new Set(asset.materials.map(material=>materialChannel(material.toLowerCase(),data)).filter(Boolean))]}]];
 }));
 export const furniturePresets=[

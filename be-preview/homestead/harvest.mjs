@@ -4,6 +4,7 @@ import {farmItems} from './farm-catalog.mjs?v=2';
 
 export const items={
  ...farmItems,
+ cloth:{name:'家具布料',icon:'fiber'},metal:{name:'五金配件',icon:'stone'},glass:{name:'玻璃板',icon:'brick'},china:{name:'陶瓷件',icon:'brick'},motor:{name:'电机',icon:'stone'},
  homeMeal:{name:"家常料理",icon:"root"},
  log:{name:'原木',icon:'log'},
  root:{name:'根木',icon:'root'},
@@ -31,6 +32,8 @@ export const recipes={
  brick:{material:'stone',cost:2,yield:1},
  rope:{material:'fiber',cost:3,yield:1},
  firewood:{material:'root',cost:1,yield:2},
+ cloth:{costs:{fiber:32,rope:2},yield:1},
+ animalFeed:{costs:{wheat:1,fiber:8},yield:3},
 };
 const rules={
  grass:{tool:'sickle'},
@@ -160,6 +163,7 @@ export function toolAvailable(state,id){return state.tools.includes(id)}
 function applyHarvest(state,world,group,{collectFallen=false,naturalRegrow=false,now=Date.now()}={}){
  const objects={...state.objects},inventory={...state.inventory},gain={},events=[];
  function addReward(object){
+  if(object.kind==='fallen'&&immature(state,object.parent,now))return;
   for(const [id,count] of Object.entries(reward(object)))gain[id]=(gain[id]??0)+count;
   if(naturalRegrow&&world.terrain.experimental)for(const [id,count] of Object.entries(wildYield(object,ecologyClimate(world.seed,now).season)))gain[id]=(gain[id]??0)+count;
  }
@@ -183,9 +187,14 @@ function applyHarvest(state,world,group,{collectFallen=false,naturalRegrow=false
  credit(inventory,gain);
  return {state:{...state,objects,inventory},events,gain};
 }
+function immature(state,id,now){
+ const start=state.objects?.[id]?.plantedAt;
+ return Number.isFinite(start)&&now-start<21*86400000;
+}
 export function planHarvest(state,world,{id,tool,collectFallen=false}){
  const target=world.objects.get(id),info=harvestInfo(target,state);
  if(!info||!world.isActive(target))throw new Error('这里已经采集过了');
+ if((target.kind==='tree'||target.parent)&&immature(state,target.parent??id,Date.now()))throw Error('恢复的树木需要生长 21 天才能采集');
  if(tool!==info.tool||!toolAvailable(state,tool))throw new Error('需要'+tools[info.tool].name);
  return applyHarvest(state,world,[target],{collectFallen,naturalRegrow:true});
 }
@@ -198,7 +207,7 @@ export function planGrassSweep(state,world,ids){
   const target=world.objects.get(id);
   if(isBrushPlant(target?.kind)&&world.isActive(target))group.push(target);
  }
- return group.length?applyHarvest(state,world,group):null;
+ return group.length?applyHarvest(state,world,group,{naturalRegrow:true}):null;
 }
 
 
@@ -228,6 +237,7 @@ export function planAreaClear(state,world,polygon){
   const info=harvestInfo(object,state);
   if(!toolAvailable(state,info.tool))throw new Error('需要'+tools[info.tool].name);
   objects[object.id]={...objects[object.id],hits:info.total,removed:true,regrowAt:null};
+  if(immature(state,object.parent??object.id,Date.now()))continue;
   for(const [key,qty] of Object.entries(reward(object)))gain[key]=(gain[key]??0)+qty;
   events.push({object,finished:true});
  }

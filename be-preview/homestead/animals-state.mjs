@@ -1,6 +1,6 @@
 import {petAppearance,petBreeds} from './pet-breeds.mjs?v=2';
 import {makeId} from './build-plan.mjs?v=5';
-import {receiveMaterials,spendMaterials} from './harvest.mjs?v=12';
+import {receiveMaterials,spendMaterials} from './harvest.mjs?v=14';
 import {fenceRegions,insideRegion} from './outdoor-regions.mjs?v=6';
 
 export const species={
@@ -47,13 +47,13 @@ export function animalMood(animal,now=Date.now()){
  const comfort=Math.max(35,100-Math.max(0,now-animal.pet)/DAY*24);
  const mood=Math.round(hunger*.48+water*.32+comfort*.20);
  const interval=(species[animal.kind].minutes??0)*60000*(1+Math.max(0,75-mood)/60);
- return {hunger:Math.round(hunger),water:Math.round(water),mood,young:age<DAY/2,
-  ready:interval>0&&now-animal.gathered>=interval};
+ return {hunger:Math.round(hunger),water:Math.round(water),mood,young:age<(type.product?type.minutes*60000:DAY/2),
+  ready:interval>0&&age>=interval&&hunger>=45&&water>=45&&now-animal.gathered>=interval};
 }
 export function giveAnimal(state,kind,pen,position,now=Date.now(),look=null){
  const outdoor=state.outdoor,type=species[kind];
  if(!Object.hasOwn(species,kind))throw Error('请选择动物');
- if(outdoor.animals.length>=30)throw Error('岛上已达到测试动物数量上限');
+ if(outdoor.animals.length>=30)throw Error('岛上已达到动物数量上限');
  if(!type.pet){
   const used=outdoor.animals.filter(a=>a.pen===pen?.id).reduce((sum,row)=>sum+species[row.kind].capacity,0);
   if(!pen||outdoor.regions[pen.id]!=='pasture'||used+type.capacity>pen.capacity)throw Error('请选择容量足够的封闭牧场');

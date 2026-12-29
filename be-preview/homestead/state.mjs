@@ -3,12 +3,12 @@ import {readHousehold} from './household.mjs?v=8';
 import {readTerrainEdits} from './terrain-edit.mjs?v=3';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience} from './ambience.mjs?v=4';
-import {readOutdoor} from './outdoor-site.mjs?v=11';
-import {readInventory,readTools} from './harvest.mjs?v=12';
+import {readOutdoor} from './outdoor-site.mjs?v=12';
+import {readInventory,readTools} from './harvest.mjs?v=14';
 import {readBuildingData} from './build-plan.mjs?v=8';
 import {readWalkSettings} from './walk-settings.mjs?v=2';
 
-import {readFurniture} from './furniture-state.mjs?v=40';
+import {readFurniture} from './furniture-state.mjs?v=42';
 
 export const defaultSeed=2751832;
 export const qualityProfiles={

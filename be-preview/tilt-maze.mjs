@@ -9,6 +9,7 @@ const orientation = matchMedia('(orientation: portrait)');
 const inset = .19;
 const keys = new Set();
 const directions = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+let round,reported=false;
 let level = 0, maze, ball, frame, previous, fallStart;
 let mode = 'touch', pointer, tilt = center, sample, neutral, waiting=false;
 let background;
@@ -130,7 +131,7 @@ function draw(progress=ball.won||ball.fell?1:0) {
 function launch(index,keep=false) {
   if(!keep)collected=new Set();level=index;
   maze=makeMaze(boards[level]);
-  ball=newGame(maze);updateLetters();
+  round=crypto.randomUUID?.()??String(Date.now())+Math.random();reported=false;ball=newGame(maze);updateLetters();
   previous=fallStart=undefined;
   get('level').value=String(level);
   get('next').hidden=true;
@@ -177,6 +178,7 @@ function tick(now) {
       launch(level,true);
       say('掉进陷阱，已回到起点。');
     } else {
+      if(!reported&&parent!==window){reported=true;parent.postMessage({type:'be-maze-win',round},location.origin)}
       get('next').hidden=level===boards.length-1;
       say(level===boards.length-1?'全部迷宫已通过。':'钢珠进洞了！');
     }

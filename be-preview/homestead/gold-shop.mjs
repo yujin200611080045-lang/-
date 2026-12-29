@@ -1,18 +1,19 @@
-import {offers,wallet,owned,trade,parts} from './gold.mjs?v=1';
-import {items} from './harvest.mjs?v=13';
+import {rewardNotice} from './island-rewards.mjs?v=1';
+import {offers,wallet,owned,trade,parts} from './gold.mjs?v=2';
+import {items} from './harvest.mjs?v=14';
 import {crops} from './farm-catalog.mjs?v=2';
-import {species} from './animals-state.mjs?v=35';
-import {furnitureCatalog,thumbUrl} from './furniture-catalog.mjs?v=8';
-import {craftFurniture} from './furniture-state.mjs?v=40';
+import {species} from './animals-state.mjs?v=36';
+import {furnitureCatalog,thumbUrl} from './furniture-catalog.mjs?v=9';
+import {craftFurniture} from './furniture-state.mjs?v=42';
 
 const goods=offers({items,crops,species,furnitureCatalog});
 const tabs={
- 材料:'木板等存入背包。布料、五金等存入工坊，可在「组装」使用。',
+ 材料:'木板等存入背包。配件也在背包中。可在家园制作布料和饲料。',
  家具:'成品直接存入家具仓库，在家园建造模式中摆放。',
- 组装:'使用工坊配件和背包材料组装，不另收金币。成品存入家具仓库。',
+ 组装:'使用配件和背包材料组装，不另收金币。成品存入家具仓库。',
  农牧:'种子和饲料存入背包。动物购买后，在建造 → 牧场 → 放养动物选择封闭牧场。',
- 出售:'出售当前岛屿背包中的采集物、作物和畜产品。点击物品选择数量。',
- 明细:'当前面具的各个岛屿共用金币。每天同一情侣空间双方分享餐食可获得 5 金币。'
+ 出售:'出售当前岛屿背包中的采集物、作物和畜产品。采集物按组出售，数量为组数。',
+ 明细:'自习每分钟 1 金币，每日最多 120。五子棋完局或迷宫通关每次 8 金币，每日共 5 次。每天同一情侣空间双方分享餐食可获得 5 金币。'
 };
 export function showGoldShop({read,earned,commit,signal,section='材料'}){
  if(signal?.aborted||document.getElementById('beGoldShop'))return;
@@ -43,24 +44,28 @@ export function showGoldShop({read,earned,commit,signal,section='材料'}){
  #beGoldShop .goldOrder button{padding:10px}
  #beGoldShop .goldOrder button:last-child{border-radius:12px;background:#242426;color:white;flex:1}
  #beGoldShop input{width:45px;text-align:center;font-size:16px;background:#f5f5f5;border-radius:8px}
- </style><div class="goldHead"><button aria-label="返回">‹</button><span>金币商店</span><b></b></div>
+ </style><div class="goldHead"><button aria-label="返回">‹</button><button data-shelf>冰箱贴 ›</button><b></b></div>
  <div class="goldTabs"></div><div class="goldNote"></div><div class="goldRows"></div>
  <div class="goldBottom"><div role="status"></div><div class="goldOrder" hidden><button>−</button><input type="number" inputmode="numeric" min="1" max="99" value="1" aria-label="数量"><button>＋</button><button></button></div></div>`;
  const q=s=>dialog.querySelector(s),rows=q('.goldRows'),nav=q('.goldTabs'),order=q('.goldOrder'),notice=q('[role=status]'),field=q('input');
  const [minus,plus,buy]=order.querySelectorAll('button');
  let chosen,busy=false,category='';
+ q('[data-shelf]').onclick=async()=>{
+  try{const {showShelf}=await import('./magnet-shelf.mjs?v=1');if(dialog.open)await showShelf(dialog,read().gold)}
+  catch{notice.textContent='收藏加载失败，请重试'}
+ };
  const stock=()=>read().island;
  const money=()=>wallet(read(),earned());
  const describe=(p,n)=>Object.entries(p.kit).map(([id,v])=>{
-  const have=parts[id]?stock().workshop?.[id]:stock().inventory?.[id];
+  const have=stock().inventory?.[id];
   return (parts[id]?.[0]??items[id].name)+' '+(have||0)+'/'+v*n;
  }).join(' · ');
  function quote(){
   const p=chosen,n=field.valueAsNumber,valid=Number.isInteger(n)&&n>=1&&n<=99;
   const selling=p.kind==='sell',total=n*p.price;
-  const short=p.kit&&Object.entries(p.kit).some(([id,v])=>(parts[id]?stock().workshop?.[id]??0:stock().inventory?.[id]??0)<v*n);
-  notice.textContent=p.name+(p.kit?' · 已有 / 需要　'+describe(p,valid?n:1):' × '+(valid?n:'—'));
-  const reason=!valid?'请输入 1–99':selling&&n>owned(stock(),p)?'库存不足':short?'材料不足':!selling&&money().balance<total?'金币不足':'';
+  const short=p.kit&&Object.entries(p.kit).some(([id,v])=>(stock().inventory?.[id]??0)<v*n);
+  notice.textContent=p.name+(p.kit?' · 已有 / 需要　'+describe(p,valid?n:1) :p.lot>1?' · '+(valid?n:'—')+' 组，共 '+(valid?n*p.lot:'—')+' 份':' × '+(valid?n:'—'));
+  const reason=!valid?'请输入 1–99':selling&&n*(p.lot??1)>owned(stock(),p)?'库存不足':short?'材料不足':!selling&&money().balance<total?'金币不足':'';
   buy.disabled=busy||!!reason;
   buy.textContent=reason||(selling?'出售 +'+total:p.kit?'确认组装':'购买 −'+total);
  }
@@ -99,8 +104,8 @@ export function showGoldShop({read,earned,commit,signal,section='材料'}){
    if(p.category||p.kit){
     const img=new Image();img.loading='lazy';img.alt='';img.src=thumbUrl(p.id);btn.append(img);
    }
-   label.textContent=p.name;
-   hint.textContent=p.kit?describe(p,1):p.kind==='animal'?'待放养 '+owned(stock(),p)+' · 占 '+p.capacity+' 格':(p.category?'仓库 · '+p.category:p.kind==='part'?'工坊':'背包')+'　'+owned(stock(),p);
+   label.textContent=p.name+(p.lot>1?' · '+p.lot+' 份/组':'');
+   hint.textContent=p.kit?describe(p,1):p.kind==='animal'?'待放养 '+owned(stock(),p)+' · 占 '+p.capacity+' 格':(p.category?'仓库 · '+p.category:'背包')+'　'+owned(stock(),p);
    label.append(hint);price.textContent=p.kit?'组装':(p.kind==='sell'?'+':'')+p.price+' 金币';
    btn.append(label,price);rows.append(btn);
    btn.onclick=()=>{
@@ -123,7 +128,7 @@ export function showGoldShop({read,earned,commit,signal,section='材料'}){
    const before=read();
    const next=trade(before,earned(),goods,p.key,n,(s,id,qty)=>craftFurniture(s,id,qty,true));
    await commit(next,before);
-   paint(p.name+' × '+n+(p.kind==='animal'?' 已购入，请到牧场放养':p.kind==='sell'?' 已出售':p.category||p.kit?' 已入家具仓库':p.kind==='part'?' 已入工坊':' 已入背包'));
+   paint((rewardNotice(before.gold,next.gold)||'')+' '+p.name+' × '+n*(p.lot??1)+(p.kind==='animal'?' 已购入，请到牧场放养':p.kind==='sell'?' 已出售':p.category||p.kit?' 已入家具仓库':' 已入背包'));
   }catch(e){paint(e.message)}
   finally{busy=false;field.disabled=minus.disabled=plus.disabled=false}
  };

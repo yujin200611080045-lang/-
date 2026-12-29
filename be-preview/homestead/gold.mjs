@@ -1,7 +1,8 @@
+import {stamp} from './island-rewards.mjs?v=1';
 // One wallet per mask, stock stays on the island where the order was made.
 const count=n=>Number.isSafeInteger(n)&&n>0?n:0;
 export const parts={cloth:['家具布料',6],metal:['五金配件',8],glass:['玻璃板',7],china:['陶瓷件',6],motor:['电机',15]};
-const kits={
+export const kits={
  'double-bed':{plank:7,cloth:3,metal:1},sofa:{plank:5,cloth:4},
  piano:{plank:8,metal:4,cloth:2},bathtub:{china:6,metal:1},
  'retro-fridge':{metal:3,glass:2,motor:1},'coffee-machine':{metal:1,glass:1,motor:1},
@@ -9,8 +10,9 @@ const kits={
  'bread-oven':{metal:2,glass:1,brick:3},stove:{brick:5,metal:2},
  'table-lamp':{glass:1,metal:1},'kitchen-cabinet':{plank:6,glass:2,metal:1}
 };
-const prices={plank:2,brick:5,rope:4,firewood:2,animalFeed:2};
-const produce={log:3,root:2,stone:2,fiber:1,branch:1,flower:2,mushroom:3,pinecone:1,
+const prices={stone:3,plank:2,brick:5,rope:4,firewood:2,animalFeed:2};
+const lots={log:2,root:4,stone:2,fiber:7,branch:4,flower:4,mushroom:2,pinecone:2};
+const produce={log:1,root:1,stone:1,fiber:1,branch:1,flower:1,mushroom:1,pinecone:1,
  milk:14,wool:18,egg:6,duckEgg:8,truffle:22};
 const livestock={cow:85,sheep:70,pig:80,chicken:25,duck:35,horse:120,whiteHorse:140,alpaca:95,deer:100,donkey:65,fox:90};
 export function offers({items,crops,furnitureCatalog,species}){
@@ -23,9 +25,10 @@ export function offers({items,crops,furnitureCatalog,species}){
  for(const [id,s] of Object.entries(species))if(!s.pet)add('animal',id,s.name,livestock[id]??80,'农牧',{capacity:s.capacity});
  for(const [id,s] of Object.entries(crops)){
   add('stock','seed:'+id,s.name+'种子',2+Math.floor(s.minutes/5),'农牧');
-  add('sell',id,s.name,2+Math.floor(s.minutes/4),'出售');
+  const seed=2+Math.floor(s.minutes/5);
+  add('sell',id,s.name,Math.round((s.minutes+seed)/s.harvest),'出售',{crop:true});
  }
- for(const [id,price] of Object.entries(produce))add('sell',id,items[id].name,price,'出售');
+ for(const [id,price] of Object.entries(produce))add('sell',id,items[id].name,price,'出售',{lot:lots[id]??1});
  for(const [id,s] of Object.entries(furnitureCatalog)){
   const kit=kits[id];
   const price=kit?Math.ceil(1.35*Object.entries(kit).reduce((sum,[k,n])=>sum+n*(prices[k]??parts[k][1]),0)):10+Object.values(s.cost).reduce((a,b)=>a+b,0)*4;
@@ -38,11 +41,11 @@ export function wallet(home,earned){
  const w=home.gold??{},credited=Math.max(count(w.credited),count(earned));
  const balance=count(w.balance)+credited-count(w.credited);
  if(!Number.isSafeInteger(balance))throw Error('金币余额异常');
- return {balance,credited,history:Array.isArray(w.history)?w.history.slice(0,50):[]};
+ return {...w,balance,credited,history:Array.isArray(w.history)?w.history.slice(0,50):[]};
 }
 export function owned(s,{kind,id}){
  if(kind==='animal')return count(s.reservedAnimals?.[id]);
- if(kind==='part')return count(s.workshop?.[id]);
+ if(kind==='part')return count(s.inventory?.[id]);
  if(kind==='furniture'||kind==='assemble')return s.furniture?.items?.filter(x=>x.modelId===id&&!x.placement).length??0;
  return count(s.inventory?.[id]);
 }
@@ -66,14 +69,15 @@ export function trade(home,earned,goods,key,n,makeFurniture){
  if(balance<0||!Number.isSafeInteger(balance))throw Error('金币不足，可以出售背包里的物品');
  let s={...home.island};
  if(kind==='animal')s.reservedAnimals=change(s.reservedAnimals,id,n);
- else if(kind==='part')s.workshop=change(s.workshop,id,n);
+ else if(kind==='part')s.inventory=change(s.inventory,id,n);
  else if(kind==='furniture'||kind==='assemble'){
   for(const [k,qty] of Object.entries(kit??{})){
-   const field=Object.hasOwn(parts,k)?'workshop':'inventory';
+   const field='inventory';
    s[field]=change(s[field],k,-qty*n);
   }
   s=makeFurniture(s,id,n);
- }else s.inventory=change(s.inventory,id,selling?-n:n);
- const entry={at:Date.now(),name,n,delta,action:selling?'出售':kit?'组装':'购买'};
- return {...home,island:s,gold:{balance,credited:w.credited,history:[entry,...w.history].slice(0,50)}};
+ }else s.inventory=change(s.inventory,id,selling?-n*(product.lot??1):n);
+ const entry={at:Date.now(),name,n:n*(product.lot??1),delta,action:selling?'出售':kit?'组装':'购买'};
+ const gold={...w,balance,history:[entry,...w.history].slice(0,50)};
+ return {...home,island:s,gold:product.crop&&selling&&s.map==='expanded-v1'?stamp(gold,'crop'):gold};
 }

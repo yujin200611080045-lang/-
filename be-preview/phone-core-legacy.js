@@ -1048,7 +1048,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.842',
+      '导航栏位置检测 · V0.10.1.843',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -2441,7 +2441,7 @@ function beOpenGomoku(onlyRole=null){
  const dialog=document.createElement('dialog'),m=mask();dialog.id='beGomokuDialog';dialog.setAttribute('aria-label','五子棋');
  const header=document.createElement('header'),back=document.createElement('button'),heading=document.createElement('span'),body=document.createElement('section');back.type='button';back.className='beGomokuBack';back.setAttribute('aria-label','返回游戏列表');back.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5-7 7 7 7"/></svg>';header.append(back);body.className='beGomokuPicker';dialog.append(header,body);
  let frame=null,role=null,active=true;const status=document.createElement('p');status.className='beGomokuNote';
- const receive=async e=>{if(!active||!frame||e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.type!=='be-gomoku-result'||!beGomokuResultValid(e.data))return;const data=e.data,c=role;if(!c)return;try{await beChatMutation(async()=>{if(!db.cards.includes(c)||!db.masks.includes(m))return;const old=m.gomokuGames,rows=Array.isArray(old)?old:[];if(rows.some(x=>x.id===data.gameId))return;m.gomokuGames=[{id:data.gameId,cid:c.id,time:new Date().toISOString(),result:data.result,moves:data.moves.length},...rows].slice(0,100);try{await save()}catch(err){if(old===undefined)delete m.gomokuGames;else m.gomokuGames=old;throw err}})}catch(err){status.textContent='对局记录未保存：'+err.message;status.hidden=false}};
+ const receive=async e=>{if(!active||!frame||e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.type!=='be-gomoku-result'||!beGomokuResultValid(e.data))return;const data=e.data,c=role;if(!c)return;try{await beChatMutation(async()=>{if(!db.cards.includes(c)||!db.masks.includes(m))return;const old=m.gomokuGames,rows=Array.isArray(old)?old:[];if(rows.some(x=>x.id===data.gameId))return;m.gomokuGames=[{id:data.gameId,cid:c.id,time:new Date().toISOString(),result:data.result,moves:data.moves.length},...rows].slice(0,100);try{await beGameCoins(m,'gomoku',data.gameId,dialog,true)}catch(err){if(old===undefined)delete m.gomokuGames;else m.gomokuGames=old;throw err}})}catch(err){status.textContent='对局记录未保存：'+err.message;status.hidden=false}};
  const start=c=>{role=c;body.hidden=true;dialog.dataset.playing='true';back.setAttribute('aria-label','返回角色选择');frame=document.createElement('iframe');frame.title='五子棋';frame.src='../games/gomoku.html?v=05';frame.setAttribute('data-be-safe-frame','bottom');frame.onload=()=>{if(!active||!frame)return;const profile=x=>({name:String(x.name||'我').slice(0,60),avatar:momentImageValid(x.avatar)?x.avatar:'',look:beAvatarLook(x,x===m?'mask':'card')});frame.contentWindow?.postMessage({type:'be-gomoku-init',role:profile(c),self:profile(m)},location.origin)};dialog.insertBefore(frame,status)};
  const title=document.createElement('h1');title.textContent='和谁下一局？';body.append(title);const subtitle=document.createElement('p');subtitle.textContent='选择角色';body.append(subtitle);const list=document.createElement('div');list.className='beGomokuRoles';for(const c of bound?[bound]:db.cards){const button=document.createElement('button');button.type='button';button.innerHTML=avatarMarkup(c)+'<span>'+esc(c.name)+'</span><i>↗</i>';button.onclick=()=>start(c);list.append(button)}if(!db.cards.length){const empty=document.createElement('p');empty.textContent='还没有角色，请先创建角色。';list.append(empty)}body.append(list);status.hidden=true;dialog.append(status);
  back.onclick=()=>{if(frame){frame.remove();frame=null;role=null;body.hidden=false;delete dialog.dataset.playing;back.setAttribute('aria-label','返回游戏列表');status.hidden=true}else dialog.close()};
@@ -2451,10 +2451,10 @@ function beOpenGomoku(onlyRole=null){
 function beOpenMaze(){
  if(document.getElementById('beMazeOverlay'))return;
  const host=document.createElement('div');
- host.id='beMazeOverlay';
+ host.id='beMazeOverlay';const mazeOwner=mask();
  const frame=document.createElement('iframe');
  frame.title='滚珠迷宫';frame.setAttribute('data-be-safe-frame','');frame.style.cssText='width:100%;height:100%;border:0;display:block;';
- frame.src='./tilt-maze.html?v=09';
+ frame.src='./tilt-maze.html?v=10';
  let permissionDialog,wantsTilt=false;
  const send=(type,data)=>frame.contentWindow?.postMessage({type,...data},location.origin);
  const status=(message,pending=false)=>send('be-maze-motion-status',{message,pending});
@@ -2484,6 +2484,7 @@ function beOpenMaze(){
  }
  async function receive(e){
   if(e.origin!==location.origin||e.source!==frame.contentWindow)return;
+  if(e.data?.type==='be-maze-win'){beChatMutation(()=>beGameCoins(mazeOwner,'maze',e.data.round,host)).catch(e=>alert('奖励未保存：'+e.message));return}
   if(e.data?.type==='be-maze-close'){
    stop();window.removeEventListener('message',receive);frame.remove();host.remove();return
   }
@@ -3354,7 +3355,7 @@ function beHomePage(){
  game:'<path d="M4 7h16l2 10q0 4-3 3l-4-4H9l-4 4q-3 1-3-3Z"/><path d="M6 11h6m-3-3v6M16 11h.01M19 14h.01" stroke-width="2.2"/>',
  album:'<rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="8" cy="9" r="2"/><path d="m3 17 6-5 4 4 3-3 5 5"/>'
  };
- const live=new Set(dockApps.map(([id])=>id).filter(id=>!['studyroom','shopping','appstore'].includes(id)));
+ const live=new Set(dockApps.map(([id])=>id).filter(id=>!['shopping','appstore'].includes(id)));
  function appTile(key,name,inDock=false){
   if(key==='research')return '';
   const glyph=state.style==='paper'&&icons[key]?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[key]+'</svg>':tablerSvg(key,state.style);
@@ -3430,7 +3431,7 @@ function beHomePage(){
   if(view==='home')beHomePage();
  },state.noteFont);
  const launchApp=beDesktopLaunch(root);
- for(const btn of shell.querySelectorAll('[data-be-app]'))btn.addEventListener('click',()=>launchApp(btn,()=>{const key=btn.dataset.beApp;if(key==='pointshop'){beOpenGoldShop();return}if(key==='outing'){beOpenPark();return}if(!live.has(key)){beHomePlaceholder(entries.find(e=>e[0]===key)[1]);return}if(key==='social'){socialTab='messages';socialQuery=''}openApp(key)}));
+ for(const btn of shell.querySelectorAll('[data-be-app]'))btn.addEventListener('click',()=>launchApp(btn,()=>{const key=btn.dataset.beApp;if(key==='studyroom'){beStudyRoom();return}if(key==='pointshop'){beOpenGoldShop();return}if(key==='outing'){beOpenPark();return}if(!live.has(key)){beHomePlaceholder(entries.find(e=>e[0]===key)[1]);return}if(key==='social'){socialTab='messages';socialQuery=''}openApp(key)}));
  const weatherArt=state.pages.flat().find(id=>['atmosphere','weatherorb'].includes(id)&&state.weatherEffects[id].wallpaper);
  if(weatherArt){const a=state.weatherEffects[weatherArt],fx=document.createElement('div');fx.className='beWeatherWallpaperFx';fx.setAttribute('aria-hidden','true');fx.style.cssText='--wx-color:'+a.color+';--wx-opacity:'+a.opacity+';--wx-speed:'+a.speed;fx.innerHTML='<span class="beWeatherCloud"></span><span class="beWeatherSun"></span><span class="beWeatherParticles">'+beWeatherParticles(Math.round(a.density*48))+'</span>';root.prepend(fx)}
  for(const btn of shell.querySelectorAll('.beWeatherButton,.beDesktop .beWeatherArtButton'))window.__beWeather.mount(btn);
@@ -4214,6 +4215,36 @@ function beDiningOpenHome(c,m){if(m.id!==mask().id||coupleState(c,m)?.status!=='
 function beDiningReturnFromHome(){const t=beDiningHomeTarget;if(!t||mask().id!==t.mid)return;const c=db.cards.find(x=>x.id===t.cid);if(c&&coupleState(c,mask())?.status==='active')coupleOpenActivity(c,mask(),'kitchen')}
 function beDiningHomeBackButton(stage,owner){if(beDiningHomeTarget?.mid!==owner.id)return;const b=document.createElement('button');b.type='button';b.className='beDiningHomeReturn';b.textContent='返回共同厨房';b.onclick=beDiningReturnFromHome;stage.append(b)}
 async function beDiningHomePrepared(owner,person){const t=beDiningHomeTarget;if(!t||t.mid!==owner.id||mask().id!==owner.id)return;const c=db.cards.find(x=>x.id===t.cid),actor=person?.key==='mask:'+owner.id?'user':person?.key==='card:'+t.cid?'assistant':null;if(!c||!actor)return;const key=pair(c,owner);await coupleMealMutation(async()=>{if(beDiningHomeTarget!==t)return;const s=db.coupleSpaces?.[key],next=window.__beCoupleSpace.recordHomeMeal(s,{id:uid(),actor,time:new Date().toISOString()});if(next)await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[key]:next})})}
+async function beStudyRoom(){
+ const owner=mask();
+ try{
+  const {focusRoom}=await import('./homestead/focus-room.mjs?v=1');
+  if(mask()!==owner||view!=='home')return;
+  focusRoom(()=>owner.homestead?.gold??{},fn=>beChatMutation(async()=>{
+   if(mask()!==owner)throw Error('当前面具已变更');
+   const previous=owner.homestead,gold=fn(previous?.gold??{});
+   owner.homestead={...previous,gold};
+   try{await save();return gold}catch(error){owner.homestead=previous;throw error}
+  }));
+ }catch(e){alert(e.message)}
+}
+async function beGameCoins(owner,kind,id,host,persist=false){
+ const previous=owner.homestead;
+ try{
+  const {settle,rewardNotice}=await import('./homestead/island-rewards.mjs?v=1');
+  const before=previous?.gold??{},gold=settle(before,kind,id);
+  if(!db.masks.includes(owner)||owner.homestead!==previous)throw Error('家园状态有变，请重新进入');
+  if(gold===before&&!persist)return;
+  owner.homestead={...previous,gold};
+  try{await save()}catch(e){owner.homestead=previous;throw e}
+  const amount=(gold.balance??0)-(before.balance??0);
+  if(!amount||!host.isConnected)return;
+  const tip=document.createElement('div');tip.setAttribute('role','status');
+  tip.textContent='本局共 +'+amount+' 金币　'+rewardNotice(before,gold);
+  tip.style.cssText='position:absolute;z-index:9999;left:6%;right:6%;bottom:12%;border-radius:14px;padding:12px;background:#222;color:white;text-align:center;pointer-events:none;font:14px system-ui';
+  host.append(tip);setTimeout(()=>tip.remove(),3600);
+ }catch(error){throw error}
+}
 function beMealGold(owner){
  let total=0;
  for(const [key,space] of Object.entries(db.coupleSpaces||{})){
@@ -4225,7 +4256,7 @@ function beMealGold(owner){
 async function beOpenGoldShop(){
  const owner=mask(),origin=view;
  try{
-  const [{showGoldShop},{prepareIslandHome}]=await Promise.all([import('./homestead/gold-shop.mjs?v=1'),import('./homestead/island-migration.mjs?v=8')]);
+  const [{showGoldShop},{primaryIslandHome:prepareIslandHome}]=await Promise.all([import('./homestead/gold-shop.mjs?v=2'),import('./homestead/island-migration.mjs?v=9')]);
   if(view!==origin||mask()!==owner)return;
   let source=owner.homestead;
   let current=prepareIslandHome(source,matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4?'low':'medium').home;
@@ -4244,12 +4275,13 @@ function beHomesteadPage(entryPoint=null,enterScene=false,diagnosticMode=''){
   const controller=new AbortController();activeHomestead=controller;
   shell.innerHTML='<section class="beIsland" aria-label="岛屿选择"><p role="status">正在展开海图…</p></section>';
   const stage=shell.querySelector('.beIsland');
-  Promise.all([import('./homestead/island-atlas.mjs?v=2'),import('./homestead/island-orientation.mjs?v=3')]).then(([atlas,orientation])=>{
+  Promise.all([import('./homestead/island-atlas.mjs?v=2'),import('./homestead/island-orientation.mjs?v=3')]).then(async([atlas,orientation])=>{
+   const migration=await import('./homestead/island-migration.mjs?v=9');
    if(controller.signal.aborted)return;
    orientation.attachIslandOrientation(stage,controller.signal);
    stage.replaceChildren();
    const enter=p=>{controller.abort();beHomesteadPage(p,true);return true};
-   atlas.showIslandAtlas(stage,{state:atlas.atlasState(home),storageKey:beHomesteadIdentity(owner).list()[0]?.key??'primary',signal:controller.signal,onSeaExit:()=>openApp('home'),onTravel:enter,onEnter:()=>enter(null)});
+   atlas.showIslandAtlas(stage,{state:atlas.atlasState(migration.primaryIslandHome(home,'low').home),storageKey:beHomesteadIdentity(owner).list()[0]?.key??'primary',signal:controller.signal,onSeaExit:()=>openApp('home'),onTravel:enter,onEnter:()=>enter(null)});
    const inspect=document.createElement('button');inspect.type='button';inspect.textContent='建筑检查';inspect.style.cssText='position:absolute;z-index:100;right:16px;top:calc(env(safe-area-inset-top,0px) + 64px);padding:10px 15px;border:0;border-radius:18px;background:#edf8ef;color:#28483f';inspect.onclick=()=>{controller.abort();beHomesteadPage(null,true,'house-inspection')};stage.append(inspect);beDiningHomeBackButton(stage,owner);
   }).catch(error=>{if(controller.signal.aborted)return;stage.textContent='地图加载失败，点击进入家园重试。';const b=document.createElement('button');b.textContent='进入家园';b.onclick=()=>{controller.abort();beHomesteadPage(null,true)};stage.append(b);console.error(error)});
   return;
@@ -4279,7 +4311,7 @@ function beHomesteadPage(entryPoint=null,enterScene=false,diagnosticMode=''){
   if(controller.signal.aborted)return;
   const {recoveryDecision}=await import('./homestead/home-recovery.mjs');let recoveryMode=false;try{recoveryMode=!diagnosticMode&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)&&recoveryDecision(JSON.parse(localStorage.getItem('be-home-diagnostics-v1')||'null')?.sessions,JSON.parse(localStorage.getItem('be-page-lifecycle-v1')||'[]'))}catch{}if(controller.signal.aborted)return;
   const id=trace.beginHomeTrace(document.title,diagnosticMode);if(recoveryMode)trace.markHome('recovery-mode',{enabled:true});stage.dataset.homeRecovery=recoveryMode?'1':'0';controller.signal.addEventListener('abort',()=>queueMicrotask(()=>trace.endHomeTrace(id)),{once:true});
-  trace.markHome('module-import');return diagnosticMode==='legacy-567'?import('./homestead-baseline-567/app.mjs?v=2'):import('./homestead/app.mjs?v=213');
+  trace.markHome('module-import');return diagnosticMode==='legacy-567'?import('./homestead-baseline-567/app.mjs?v=2'):import('./homestead/app.mjs?v=214');
  }).then(module=>{if(!module)return;const {startHomestead}=module;
   if(controller.signal.aborted)return;
   const originalIdentity=beHomesteadIdentity(owner);
@@ -6743,7 +6775,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.842'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.843'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}

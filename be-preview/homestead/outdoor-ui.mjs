@@ -1,17 +1,17 @@
-import {redeem} from './gold.mjs?v=1';
+import {redeem} from './gold.mjs?v=2';
 import {petBreeds} from './pet-breeds.mjs?v=2';
 import {openPetPreview} from './pet-preview.mjs?v=6';
 import {outdoorOffers} from './outdoor-market.mjs?v=2';
-import {animalMood,giveAnimal,species,supplyTrough,useAnimal} from './animals-state.mjs?v=26';
+import {animalMood,giveAnimal,species,supplyTrough,useAnimal} from './animals-state.mjs?v=36';
 import {walkingContact} from './walk-contact.mjs?v=2';
 import {crops} from './farm-catalog.mjs?v=2';
 import {cropStage,rekeyFarm,testSupplies,tileKey,workFarm} from './farm-state.mjs?v=26';
-import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=3';
-import {commitOutdoor,landUse,outdoorCost,outdoorCollision,outdoorOf,outdoorReport,sampleLine,separation,tilledSize,transformOutdoor} from './outdoor-site.mjs?v=11';
+import {outdoorCatalog,outdoorCategories} from './outdoor-catalog.mjs?v=5';
+import {commitOutdoor,landUse,outdoorCost,outdoorCollision,outdoorOf,outdoorReport,sampleLine,separation,tilledSize,transformOutdoor} from './outdoor-site.mjs?v=12';
 import {fenceRegions,insideRegion} from './outdoor-regions.mjs?v=6';
-import {items,spendMaterials} from './harvest.mjs?v=12';
+import {items,spendMaterials} from './harvest.mjs?v=14';
 import {makeId} from './build-plan.mjs?v=5';
-import {announce} from './build-app.mjs?v=18';
+import {announce} from './build-app.mjs?v=118';
 
 const pathKinds=new Set(['road','fence','farm']);
 const at=(p,size)=>({x:Math.floor(p.x/size)*size+size/2,z:Math.floor(p.z/size)*size+size/2});
@@ -170,13 +170,13 @@ export function attachOutdoor(stage,{scene,state,commit,signal,openMarket,return
   panel.innerHTML='<div class="beBuildSiteTop"><strong></strong><button type="button" data-inspect-back>关闭</button></div>'+
    '<p data-message role="status"></p><label>名字 <input data-animal-name maxlength="18"></label>'+
    '<div class="beOutdoorActions"><button type="button" data-animal="name">改名</button>'+
-   '<button type="button" data-animal="pet">抚摸</button><button type="button" data-animal="feed">喂食</button>'+
+   '<button type="button" data-animal="pet">抚摸</button><button type="button" data-animal="feed">喂食</button><button type="button" data-animal="water">补水</button>'+
    (type.product?'<button type="button" data-animal="collect">收集'+items[type.product].name+'</button>':'')+
    '<button type="button" data-appearance>外观</button>'+
    (type.pet?'<button type="button" data-animal="call">呼唤</button><button type="button" data-animal="follow">'+(animal.follow?'停止跟随':'跟随')+'</button>':'')+'</div>';
   panel.querySelector('strong').textContent=animal.name;
   q('animal-name').value=animal.name;
-  q('message').textContent=animal.breed+' · '+(care.young?'幼年':'成年')+' · 心情 '+care.mood+' · 饱食 '+care.hunger+' · 水分 '+care.water;
+  q('message').textContent=animal.breed+' · '+(care.young?'幼年':'成年')+' · 心情 '+care.mood+' · 饱食 '+Math.round(care.hunger)+' · 水分 '+Math.round(care.water)+(type.product?(care.hunger<45?' · 需要喂食':care.water<45?' · 需要补水':care.young?' · 成年后可收集':''):'');
   const gain=panel.querySelector('[data-animal="collect"]');
   if(gain)gain.disabled=!care.ready;
  }

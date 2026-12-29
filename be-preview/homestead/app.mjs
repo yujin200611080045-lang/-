@@ -1,4 +1,5 @@
-import {wallet} from './gold.mjs?v=1';
+import {islandBadges,rewardNotice} from './island-rewards.mjs?v=1';
+import {wallet} from './gold.mjs?v=2';
 import {strollTarget} from './residential-route.mjs?v=1';
 import {inspectionPresets,inspectionState,inspectionEstateAt} from './house-inspection.mjs?v=13';
 import {placementReport} from './build-site.mjs?v=8';
@@ -13,26 +14,26 @@ import {attachIslandOrientation,localPoint,requestIslandMotion} from './island-o
 import {readActorPose} from './avatar-navigation.mjs';
 import {readHousehold,invite,leave,guestActions,planFromChat,enteredHousehold,residenceEvent} from './household.mjs?v=8';
 import {createPartyRuntime} from './party-runtime.mjs?v=22';
-import {useAnimal,species} from './animals-state.mjs?v=35';
+import {useAnimal,species} from './animals-state.mjs?v=36';
 import {prepareMeal,eatMeal} from './life-food.mjs?v=2';
 import {lifeContext,activityPlan} from '../role-life.mjs?v=3';
 import {normalizeLook} from '../avatar-look.mjs';
 import {readAmbience,soundChannels} from './ambience.mjs?v=4';
-import {planReforest} from './harvest.mjs?v=13';
+import {planReforest} from './harvest.mjs?v=14';
 import {upgradeOfficialPresets,restoreHouseUpgrade} from './preset-upgrade.mjs?v=15';
 import {mountIsland} from './scene.mjs?v=190';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
-import {attachOutdoor} from './outdoor-ui.mjs?v=17';
-import {readIsland,clearPlacedIsland} from './state.mjs?v=45';
+import {attachOutdoor} from './outdoor-ui.mjs?v=18';
+import {readIsland,clearPlacedIsland} from './state.mjs?v=46';
 import {planEstateDoor} from './tingyu-estate-lifecycle.mjs?v=3';
-import {prepareIslandHome,swapIsland,enterExpandedIsland,originalMap,legacyMap,expandedMap} from './island-migration.mjs?v=8';
+import {primaryIslandHome as prepareIslandHome,swapIsland,enterExpandedIsland,originalMap,legacyMap,expandedMap} from './island-migration.mjs?v=9';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=3';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
-import {startHarvestUI} from './harvest-ui.mjs?v=17';
-import {createFurnitureApp} from './furniture-app.mjs?v=31';
-import {reconcileFurniture} from './furniture-state.mjs?v=40';
-import {announce,createBuildingApp} from './build-app.mjs?v=117';
+import {startHarvestUI} from './harvest-ui.mjs?v=18';
+import {createFurnitureApp} from './furniture-app.mjs?v=32';
+import {reconcileFurniture} from './furniture-state.mjs?v=42';
+import {announce,createBuildingApp} from './build-app.mjs?v=118';
 import {attachBuildingInteractions} from './build-interactions.mjs?v=17';
 
 // Only retain the user-selected File reference in the current phone tab.
@@ -58,8 +59,8 @@ export async function startHomestead(stage,{home,save,mealGold=()=>0,signal,onSh
  const defaultQuality=matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4?'low':'medium';
  markHome('prepare-save');const migrationResult=prepareIslandHome(home,defaultQuality);markHome('prepare-save-done');
  if(migrationResult.needsSave){
-  status.textContent='正在安全备份旧岛并启用原创地图…';
-  try{await save(migrationResult.home)}catch(error){status.textContent='旧岛备份未保存，未执行迁移：'+error.message;stage.removeAttribute('aria-busy');return}
+  status.textContent='正在保存岛屿与物品…';
+  try{await save(migrationResult.home)}catch(error){status.textContent='岛屿存档未更新：'+error.message;stage.removeAttribute('aria-busy');return}
   if(signal.aborted)return;
  }
  home=migrationResult.home;
@@ -245,10 +246,10 @@ export async function startHomestead(stage,{home,save,mealGold=()=>0,signal,onSh
  travel.querySelector('[data-home]').onclick=()=>{const p=currentPose();if(!p||!world)return;const entries=world.world.homeEntrances().slice().sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));if(entries.length)jumpTo(entries[0]);else travelStatus.textContent='尚未建造住宅'};
  const mapPanel=document.createElement('details');mapPanel.innerHTML='<summary>岛屿与存档</summary><p data-map-status></p><button type="button" data-map-swap></button><button type="button" data-map-backup>导出完整岛屿备份 JSON</button>';formStatus.before(mapPanel);
  const swap=mapPanel.querySelector('[data-map-swap]'),targetMap=island.map===originalMap?legacyMap:originalMap;
- const names={[originalMap]:'原创岛',[legacyMap]:'旧岛',[expandedMap]:'扩展岛（测试版）'};
+ const names={[originalMap]:'原创岛',[legacyMap]:'旧岛',[expandedMap]:'大岛'};
  mapPanel.querySelector('[data-map-status]').textContent='当前：'+(names[island.map]??'岛屿')+'。各岛建设与物品独立保存。扩展岛暂不支持地形编辑。';
  swap.textContent='返回'+names[targetMap];swap.hidden=!home.islandArchive?.[targetMap];
- const expandedButton=document.createElement('button');expandedButton.type='button';expandedButton.textContent=home.islandArchive?.[expandedMap]?'返回扩展岛（测试版）':'进入扩展岛（测试版）';expandedButton.hidden=island.map===expandedMap;mapPanel.insertBefore(expandedButton,mapPanel.querySelector('[data-map-backup]'));
+ const expandedButton=document.createElement('button');expandedButton.type='button';expandedButton.textContent=home.islandArchive?.[expandedMap]?'返回大岛':'进入大岛';expandedButton.hidden=island.map===expandedMap;mapPanel.insertBefore(expandedButton,mapPanel.querySelector('[data-map-backup]'));
  const legacyReturn=document.createElement('button');legacyReturn.type='button';legacyReturn.textContent='返回旧岛';legacyReturn.hidden=island.map!==expandedMap||!home.islandArchive?.[legacyMap];mapPanel.insertBefore(legacyReturn,mapPanel.querySelector('[data-map-backup]'));
  async function saveAndRestart(nextHome){
   if(saving)return;
@@ -376,7 +377,7 @@ export async function startHomestead(stage,{home,save,mealGold=()=>0,signal,onSh
  async function openMarket(section='材料',after=()=>{}){
   if(diagnostic||signal.aborted||saving)return;
   try{
-   const {showGoldShop}=await import('./gold-shop.mjs?v=1');
+   const {showGoldShop}=await import('./gold-shop.mjs?v=2');
    showGoldShop({section,signal,read:()=>({...home,island}),earned:mealGold,commit:async(next,before)=>{
     if(signal.aborted||island!==before.island||home.gold!==before.gold)throw Error('家园状态已变化，请重试');
     await commitIsland(next.island,[],{persistOnly:true},next.gold);
@@ -391,9 +392,10 @@ export async function startHomestead(stage,{home,save,mealGold=()=>0,signal,onSh
   try{
    next=world.snapshotAnimals(reconcileFurniture(next,island));
    next={...next,playerControlVersion:1,characterIdentity:primaryKey,characterPosition:currentPose()??next.characterPosition,characterPositionAt:Date.now(),characterPositions:positionMap(next)};
-   const updated={...home,island:next,gold};
+   const updated={...home,island:next,gold:islandBadges(gold,island,next,events)};
+   const badge=rewardNotice(home.gold,updated.gold);
    await save(updated);
-   const oldRoster=island.household;home=updated;island=next;queueTransitions(oldRoster,island.household);
+   const oldRoster=island.household;home=updated;island=next;if(badge&&!signal.aborted)announce(stage,badge);queueTransitions(oldRoster,island.household);
    if(!signal.aborted&&!options?.persistOnly)world.apply(next,events,options);
   }finally{saving=false;void flushResidence()}
  }
@@ -587,7 +589,7 @@ export async function startHomestead(stage,{home,save,mealGold=()=>0,signal,onSh
   // Restore camera only after the real body dimensions and saved floor are resolved.
   if(localSelected){const deadline=performance.now()+8000;while(!signal.aborted&&!world.characterSnapshot().ready&&!world.characterSnapshot().error&&performance.now()<deadline)await new Promise(r=>setTimeout(r,80))}
   if(signal.aborted)return;markHome('third-person');chooseView(diagnosticMode==='no-avatar'?'overview':'third');markHome('first-frame-start');world.readyFrame();markHome('first-frame-return');canvas.style.visibility='visible';showStatus('');if(recoveryMode)announce(stage,'上次家园异常中断，本次以低负载模式运行；存档及画质设置不变。');if(entryPoint){if(world.travelPoint(entryPoint))persistPose(true);else announce(stage,'目的地附近没有安全落点，已进入上次位置。')}void party?.sync();
-  if(migrationResult.migrated)announce(stage,'新版原创岛已启用；旧岛完整备份可在设置 → 岛屿与存档恢复');
+  if(migrationResult.migrated)announce(stage,'大岛已启用；旧岛完整备份可在设置 → 岛屿与存档恢复');
   if(inspecting){
    const presets=inspectionPresets(),panel=document.createElement('div');panel.className='beHouseInspection';
    const label=document.createElement('strong');label.textContent='建筑检查 · 临时存档';

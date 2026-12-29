@@ -1,10 +1,10 @@
 // Two independently restorable islands. Never reinterpret legacy world IDs,
 // buildings, pens or positions against the new height map.
-import {readIsland,defaultSeed} from './state.mjs?v=37';
+import {readIsland,defaultSeed} from './state.mjs?v=46';
 import {createWorld} from './world.mjs?v=17';
 import {walkingContact} from './walk-contact.mjs?v=5';
-import {species} from './animals-state.mjs?v=26';
-import {readOutdoor} from './outdoor-site.mjs?v=9';
+import {species} from './animals-state.mjs?v=36';
+import {readOutdoor} from './outdoor-site.mjs?v=12';
 import {originalMap,legacyMap,expandedMap,islandMaps} from './island-map-ids.mjs';
 export {originalMap,legacyMap,expandedMap};
 const clone=value=>JSON.parse(JSON.stringify(value));
@@ -35,6 +35,24 @@ export function prepareIslandHome(home,quality='medium'){
  // Transfer portable supplies and blueprints, not coordinate-dependent records.
  const backup=clone(old);
  return {home:{...h,island:fresh(h,quality),islandArchive:{...h.islandArchive,[legacyMap]:backup}},needsSave:true,migrated:true};
+}
+// Select the large island once. Later explicit map switches remain authoritative.
+export function primaryIslandHome(home,quality='medium'){
+ const prepared=prepareIslandHome(home,quality);
+ let h=prepared.home;
+ if(!h.largeIslandSelected){
+  if(h.island.map!==expandedMap)h=enterExpandedIsland(h);
+  h={...h,largeIslandSelected:true};
+ }
+ if(h.island.workshop){
+  const inventory={...h.island.inventory};
+  for(const id of ['cloth','metal','china','glass','motor']){
+   const n=h.island.workshop[id];if(Number.isSafeInteger(n)&&n>0)inventory[id]=(inventory[id]??0)+n;
+  }
+  const {workshop,...rest}=h.island;
+  h={...h,island:{...rest,inventory}};
+ }
+ return {...prepared,home:h,needsSave:prepared.needsSave||h!==prepared.home};
 }
 export function swapIsland(home,target){
  if(!islandMaps.includes(target)||!home?.island||mapOf(home.island)===target)throw Error('无效的岛屿切换');

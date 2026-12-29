@@ -3,10 +3,10 @@ import {localPoint,worldPoint,normalizeAngle} from './build-transform.mjs?v=1';
 import {describePlan,makeId} from './build-plan.mjs?v=5';
 import {estateVolumes} from './tingyu-estate-lifecycle.mjs';
 import {canClearPlant,intersectVolumes,objectsInVolumes,siteVolumes} from './build-space.mjs?v=9';
-import {planSiteClear,spendMaterials,toolAvailable} from './harvest.mjs?v=12';
-import {readAnimals} from './animals-state.mjs?v=26';
+import {planSiteClear,spendMaterials,toolAvailable} from './harvest.mjs?v=14';
+import {readAnimals} from './animals-state.mjs?v=36';
 import {readFarm,rekeyFarm} from './farm-state.mjs?v=26';
-import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=4';
+import {outdoorCatalog,shelterKinds} from './outdoor-catalog.mjs?v=5';
 
 export const landUse={pasture:'牧场',farm:'农田',flower:'花园',yard:'庭院'};
 export const tilledSize=.8;

@@ -1,5 +1,5 @@
 import {worldPoint} from './build-transform.mjs';
-import {outdoorCost,commitOutdoor} from './outdoor-site.mjs';
+import {outdoorCost,commitOutdoor} from './outdoor-site.mjs?v=12';
 export const isCanopyVilla=plan=>plan?.id==='official:modern-canopy-villa';
 // Local metres: house envelope 0..16 by 0..14, garden -4..20 by -5..23.
 export function villaCourtyardRows(building){
