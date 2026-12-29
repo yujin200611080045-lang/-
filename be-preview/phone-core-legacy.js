@@ -1148,7 +1148,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.860',
+      '导航栏位置检测 · V0.10.1.861',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -4540,6 +4540,12 @@ function beSchedulePage(){
 }
 
 function beLifeRecordPage(kind){
+ if(kind==='health'&&window.__beHealthApp){
+  const owner=mask(),app=window.__beHealthApp;
+  return app.mountHealth({shell,header,owner,account:app.account,esc,save:beSaveAppValue,uid,
+   roles:db.cards.filter(c=>beRolePhoneTargets().some(p=>p.cid===c.id)),
+   current:()=>view===kind&&mask()===owner});
+ }
  const health=kind==='health',owner=mask(),key=health?'healthRecords':'offlineRecords',title=health?'健康':'线下';
  const items=Array.isArray(owner[key])?owner[key]:[];
  const today=new Date(),date=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
@@ -6017,7 +6023,7 @@ function beChatFunctionPrompt(c,m){
  const clue=beCommissionDelivery(c,m,'chat');
  const space=coupleState(c,m),linked=window.__beLinkedAccounts?.linkedState(space);
  const availableLinked=space?.status==='active'&&linked?.status==='active'&&beOffstagePairs().some(p=>p.cid===c.id&&p.mid===m.id);
- const spaceCommission=beCommissionDelivery(c,m,'space'),out=[clue,spaceCommission].filter(Boolean);
+ const spaceCommission=beCommissionDelivery(c,m,'space'),out=[clue,spaceCommission,window.__beHealthApp?.periodContext(window.__beHealthApp.account,m.id,c.id)].filter(Boolean);
   if(spaceCommission)out.push('若选择在情侣空间实现上述安排，可用现有 COUPLE_ACTION post 操作直接提交完整 caption，或通过 phoneAction 申请 space；不要把私人安排复制到聊天回复。');
  if(space?.status==='active')out.push('情侣空间已开通：可分享餐食、日常、照片，编辑自己的分享，自主设置或修改纪念日，照顾宠物。简单餐食分享可直接在 reply 末尾另起一行 [[MEAL_SHARE:{"share":true,"caption":"自然感受","imagePrompt":"餐食照片描述","food":"餐食名称"}]]；需要空间记录、宠物或其他操作时选择 space。');
  else if(space?.status==='pending')out.push(space.inviter==='user'?'对方的情侣空间邀请待回应。先独立判断是否愿意开放空间及账号互通，可暂不操作。实际接受或拒绝时可在 reply 末尾另起一行 [[COUPLE_ACCEPT]] 或 [[COUPLE_DECLINE]]。':'自己的情侣空间邀请待回应：确实想撤回可在 reply 末尾另起一行 [[COUPLE_CANCEL]]。');
@@ -6885,7 +6891,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.860'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.861'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}

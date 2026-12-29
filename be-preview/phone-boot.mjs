@@ -1,3 +1,4 @@
+import * as healthApp from './phone-health.mjs?v=1';
 import * as chatRows from './phone-chat-rows.mjs?v=1';
 import * as stickerLibrary from './phone-sticker-library.mjs?v=1';
 import {installPageTrace} from './phone-page-lifecycle.mjs?v=2';
@@ -398,6 +399,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  }
  }
  window.__beDesktop=desktop;
+ window.__beHealthApp={...healthApp,account:deviceIdentity};
  window.__beMusicAccount={accountId:deviceIdentity,getToken:()=>localOnly?null:localStorage.getItem('be-phone-session-v1')};
  const revokeLocalSession=()=>{void waitAll().then(()=>{setToken(null);reloadPage('session-revoked')})};
  const socialNotices=localOnly?startSocialNotices({shell,api,onUnauthorized:revokeLocalSession}):null;
@@ -489,7 +491,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=860',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=861',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
