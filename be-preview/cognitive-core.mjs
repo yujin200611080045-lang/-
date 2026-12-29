@@ -265,7 +265,9 @@ export function roleClock({when,roleZone,deviceZone=deviceRoleZone(),history=[],
  // Scan backward until both completed anchors are known, ignoring invalid/future rows.
  const recent=[];let firstQueued,lastQueued,last,lastRole;
  for(let i=history.length-1;i>=0;i--){
-  const row=history[i],at=Date.parse(row.time);
+  const row=history[i];
+  if(!row||row.chatHidden||row.action==='silent'||!['user','assistant'].includes(row.role))continue;
+  const at=Date.parse(row.time);
   if(!row.time||!Number.isFinite(at)||at>now.getTime())continue;
   if(recent.length<6)recent.push(row);
   if(!last&&row.role==='user'){lastQueued??=row;firstQueued=row}
@@ -1193,6 +1195,15 @@ export const selectiveExpressionRule='【此刻的表达】专属人设与语言
 // Natural expression remains independent of state evolution.
 // Move complete prompt blocks, never rewrite their contents or the user/assistant history.
 // A short acknowledgement is an observable form, not a diagnosis of intent.
+export function renewedContactCue(clock){
+ const interval=contactInterval(clock);
+ if(!interval)return '';
+ const minutes=interval.sinceRoleReplyMinutes,usual=clock.contactRhythm?.longGapMinutes;
+ const unusual=Number.isFinite(usual)&&minutes>=180&&minutes>usual*2;
+ if(minutes<1440&&!unusual)return '';
+ const duration=Math.floor(minutes/60)+'小时'+(minutes%60?minutes%60+'分钟':'');
+ return '【本轮重新联系】从你上次可见回复到对方这批消息的第一条，线上相隔'+duration+'。'+(unusual?'比近期多数回复间隔长。':'')+'先核对期间线下相处、其他联系、已知安排和自己现在的生活。即便只收到简短确认，也要同时理解它接续的旧话题和此时重新联系的意义，不能当作刚才的连续对话。结合原始人设、当前关系阶段、联系习惯、上轮心声与未完约定，在本轮心声里用自己的口吻体现此刻的具体感受或关注，平静也可以。若在意，让这份感受自然影响措辞、主动性或话题选择，克制的人可以藏住。优先回应对方当下的需要。不要照报时长、编造期间经历、推断冷落或例行追问去向。';
+}
 export function acknowledgementCue(messages){
  const latest=messages.findLast(row=>row.role==='user');
  if(typeof latest?.content!=='string')return '';
@@ -1212,7 +1223,8 @@ export function reciprocalConversationCue(messages){
 export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior=''){
  // The player-authored bubble rules belong to the final output protocol, not identity material.
  const traitPriority=coverage?.traitPriority?'【已启用专项人格规则 · 表达校准】'+coverage.traitPriority+'。原始人设与明确专属语言要求优先；专项补充相关特质的演绎，不覆盖当前语境、话题参与、心声与正文分离及信息量规则。遵循专项中适用的具体语言要求。学习相关示例的措辞、节奏、留白、接话和行为机制，落实为当前语境中的原创表达，不复用原句、近义改写或情境顺序；不为展示特质而添加内容。专项只在原始人设当前阶段确实适用时生效，禁止提前激活后期表现。':'';
- const timePriority= [acknowledgementCue(messages),reciprocalConversationCue(messages),personaStageCheck,'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。','【人设经历与当前时间】区分人物设定、已发生的相识及共同经历、未来计划和此刻实际情境。人设或世界书中的生日、见面、加好友等过去事件是历史背景，不是本轮正在发生的剧情；首次线上消息、空聊天记录、重置、重新打开会话不等于刚认识或刚加好友。当前日期以本轮 roleLocal.date 为准；日期不同不得把历史事件复演为今天，同月同日也只说明日期重合，不证明事件重新发生。若历史事件年份不明，不擅自补年份、计算相识天数或断定刚发生；未启用时钟时不猜当前日期。已有设定支持的关系和感情照常继承，只有明确新事实或用户指定的历史情境才能改变当前时间锚点。'].filter(Boolean).join('\n');
+ const renewed=renewedContactCue(coverage?.clock);
+ const timePriority= [renewed?'':acknowledgementCue(messages),reciprocalConversationCue(messages),personaStageCheck,'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。',renewed,'【人设经历与当前时间】区分人物设定、已发生的相识及共同经历、未来计划和此刻实际情境。人设或世界书中的生日、见面、加好友等过去事件是历史背景，不是本轮正在发生的剧情；首次线上消息、空聊天记录、重置、重新打开会话不等于刚认识或刚加好友。当前日期以本轮 roleLocal.date 为准；日期不同不得把历史事件复演为今天，同月同日也只说明日期重合，不证明事件重新发生。若历史事件年份不明，不擅自补年份、计算相识天数或断定刚发生；未启用时钟时不猜当前日期。已有设定支持的关系和感情照常继承，只有明确新事实或用户指定的历史情境才能改变当前时间锚点。'].filter(Boolean).join('\n');
  const personaIntegration=String(coverage?.traitPriority||'').split('、').filter(Boolean).length>=2?'[Unified Persona Integration Protocol] Integrate relevant traits into one appraisal, not alternating modes. Traits may modify or restrain one another; overlapping emotions count once. Preserve meaningful contradictions and allow experience to change their interaction. Express one individual in the established voice.':'';
  const format=coverage?.baseVariant==='N2-cn-v1'?[selectiveExpressionRule,traitPriority,personaIntegration,timePriority,chatReplyFormatInstruction()].filter(Boolean).join('\n\n'):'';
  if(coverage?.layout!=='layered-v1'){
