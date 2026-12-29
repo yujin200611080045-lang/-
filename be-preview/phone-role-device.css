@@ -296,3 +296,12 @@
 #shell>.rpFullscreen.beRolePhoneHome .beApp{gap:5px;min-height:0;max-height:none}
 #shell>.rpFullscreen.beRolePhoneHome .beDock{padding:clamp(9px,1.55dvh,14px) 0!important;max-height:none;border-radius:24px}
 #shell>.rpFullscreen .rpNoNew{font:12px system-ui;text-align:center;color:inherit;opacity:.75;margin:6px}
+
+#shell .rpFullscreen .rpQuery{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--rp-bg);font:15px/1.45 system-ui;border-radius:14px;overflow-wrap:anywhere}
+#shell .rpQuery:before{content:'搜索';flex:none;font-size:12px;opacity:.7}
+#shell .rpReadPage{margin:22px 2px 0}
+#shell .rpFullscreen .rpReadPage h2{font:600 20px/1.45 system-ui;margin:7px 0 14px;overflow-wrap:anywhere}
+#shell .rpFullscreen .rpReadPage .rpFullText{font:16px/1.85 system-ui;margin:0;white-space:pre-wrap}
+#shell .rpReaction{border-top:1px solid var(--rp-line);margin:24px 2px 8px;padding-top:16px}
+#shell .rpReaction small{font:12px system-ui;letter-spacing:1px;opacity:.68}
+#shell .rpReaction p{font:16px/1.65 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0}

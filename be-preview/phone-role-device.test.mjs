@@ -108,7 +108,7 @@ test('preview is inert, full desktop opens browser records and returns without a
  let step=0;function check(x){step++;if(!x){document.title='failed step '+step+' viewport '+innerWidth+'x'+innerHeight;throw Error('device layout')}}
  function render(full=false,app=null){
   const root=document.createElement('section');root.className='beRolePhone';shell.replaceChildren(root);
-  mountRolePhone(root,{selected:{id:'r'},apps:[browser,{name:'备忘录',kind:'notes',id:'app-notes'}],full,app,entries:[{title:'查看记录',body:'测试内容',time:new Date().toISOString()}],
+  mountRolePhone(root,{selected:{id:'r'},apps:[browser,{name:'备忘录',kind:'notes',id:'app-notes'}],full,app,entries:[{title:'查看记录',result:'打开的标题',reaction:'原来在这儿',body:'测试内容',time:new Date().toISOString()}],
    enter:()=>render(true),open:()=>render(true,browser),back:()=>render(!!app)});
  }
  render();
@@ -122,7 +122,7 @@ test('preview is inert, full desktop opens browser records and returns without a
  check(q('.rpFullscreen')&&!q('.rp3Stage'));
  q('[aria-label="浏览器"]').click();
  check(q('.rpNativeApp').offsetWidth===innerWidth&&!q('.rp3Device'));
- q('.rpRow').click();check(q('.rpFullText').textContent==='测试内容');
+ q('.rpRow').click();check(q('.rpFullText').textContent==='测试内容'&&q('.rpQuery').textContent==='查看记录'&&q('.rpReadPage h2').textContent==='打开的标题'&&q('.rpReaction p').textContent==='原来在这儿');
  check(!q('.rpHomeIndicator')&&q('.rpRefresh'));
  q('.rpBack').click();check(!q('.rpRows').hidden);
  q('.rpBack').click();check(q('.rpFullscreen.beRolePhoneHome'));
@@ -152,4 +152,19 @@ test('device apps use distinct context guidance and retain a longer batch',()=>{
  assert.match(prompts[4],/退款/);
  const entries=Array.from({length:12},(_,i)=>({title:'记录'+i,text:'内容'+i}));
  assert.equal(parseRolePhoneContent(JSON.stringify({entries}),[],{kind:'notes'}).length,12);
+});
+
+import {parseDeviceBatch,isDiscoveryApp} from './phone-role-device.mjs';
+test('discovery refresh requires six unique complete pages without changing existing records',()=>{
+ const rows=Array.from({length:6},(_,i)=>({query:'搜索'+i,result:'页面'+i,content:'第'+i+'节讲解旋律和伴奏的分层练习。先把右手的旋律单独弹出来，再逐渐加上左手低音，录一遍听听内声部有没有盖住旋律。',reaction:'这句我得再听一遍'}));
+ const raw=entries=>JSON.stringify({entries}),app={kind:'browser',name:'浏览器'};
+ for(const kind of ['browser','shopping','maps','reading','music','travel']){
+  const items=parseDeviceBatch(raw(rows),[],{kind});
+  assert.equal(items.length,6);assert.equal(items[0].result,'页面0');assert.equal(items[0].reaction,rows[0].reaction);
+  assert.throws(()=>parseDeviceBatch(raw(rows),items,{kind}),/完整新记录/);
+  assert.doesNotMatch(rolePhoneContentMessages({kind},{})[0].content,/无新内容返回空数组/);
+ }
+ assert.ok(isDiscoveryApp({name:'Pinterest',kind:'collection'}));
+ for(const last of [rows[0],{...rows[5],reaction:''},{...rows[5],content:'只有标题'}])assert.throws(()=>parseDeviceBatch(raw([...rows.slice(0,5),last]),[],app),/只有5条/);
+ assert.deepEqual(parseDeviceBatch(raw([]),[],{kind:'sms'}),[]);
 });
