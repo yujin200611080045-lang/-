@@ -138,7 +138,7 @@ function selfArchive(view,role,records){
  const rows=[...(state.selfDevelopment??[]).map(r=>({text:r.current,title:r.topic,meta:[developmentLabels[r.category],developmentStages[r.stage],developmentNeedsReview(r,state)?'当前倾向待重新评估':''].filter(Boolean).join(' · '),details:[r.before?'此前倾向（角色整理）：'+r.before:'',r.reason?'变化的意义：'+r.reason:'',...(r.evidence??[]).map(p=>'经历依据：'+formatter.full(p.time)+' · '+p.quote),...(r.counterEvidence??[]).map(p=>'反向依据：'+formatter.full(p.time)+' · '+p.quote),...((r.verification??[]).length?[(()=>{const s=developmentVerificationSummary(r);return '后续行为：'+s.consistent+' 次一致、'+s.inconsistent+' 次相反、'+s.mixed+' 次混合；另有 '+s.expressions+' 条自述（按独立情境统计）'})()]:[]),...(r.verification??[]).slice(-12).map(v=>'后续检验 · '+formatter.full(v.time)+' · '+({consistent:'一致',inconsistent:'相反',mixed:'混合'})[v.result]+' · '+(v.kind==='behavior'?'实际表现':'自述')+'：'+v.quote+'（'+v.reason+'）'+(v.presented?' · 当轮认知资料中已提供此倾向':'')),...(r.revisions??[]).map(v=>'曾经：'+v.current+' · '+(developmentStages[v.stage]??v.stage))].filter(Boolean),...timing(r)})),...readingRows(growth,view).map((r,i)=>({...r,meta:[({personality:'人格演化',habits:'认知与习惯变化',self:'自我认识',beliefs:'经验信念'})[growth[i].collection],r.meta].filter(Boolean).join(' · ')})),
   ...(state.selfReviews??[]).filter(r=>['learning','conflict'].includes(r.assessment)&&r.insight).map(r=>({text:voiceText(view,'review',r.eventId,r.insight),original:voiceOriginal(view,'review',r.eventId,r.insight),meta:'自我反思',details:r.nextAction?['接下来：'+r.nextAction]:[],...timing(r)})),
   ...(state.behaviorHabits??[]).filter(r=>r.episodes>=3&&r.trigger).map(r=>({text:r.trigger,meta:'行为习惯演化 · 多次经历形成',details:[...(r.strategies??[]).map(s=>'已记录的应对方式：'+s.label),r.nextAdjustment?'后续调整：'+r.nextAdjustment:'',...(r.attempts??[]).slice(-3).flatMap(a=>[a.userQuote?'交流原话：'+a.userQuote:'',a.roleQuote?'角色原话：'+a.roleQuote:''])].filter(Boolean),...timing(r)}))];
- return archiveList('我的成长与变化',rows,formatter,{searchable:true,emptyText:'尚未形成有经历依据的自我成长记录。日常经历请查看全部记忆；原始人格设定保留在角色卡。'});
+ return archiveList('我的成长与变化',rows,formatter,{searchable:true,emptyText:'有经历支持的新想法、习惯和信念会留在这里。'});
 }
 function relationshipOverview(view,role,mask){
  const r=CognitiveCore.relationshipSummary(view.state),initialSetting=role.initialRelationships?.[mask.id]?.trim(),confirmed=r.confirmed?.origin==='seed'?null:r.confirmed,formatter=archiveFormatter(role.timeZone),wrap=block('我与 '+mask.name+' · 现在',[]);
@@ -243,11 +243,6 @@ function displaySections(module,view,role,mask,records,summaries,lifeArchive=[])
    return [e.understanding?entry(e,e.understanding,source):null,...eventMemoryCandidates(e).map(r=>entry({...r,eventId:e.id,time:e.time},r.text,'经历记忆 · '+source,{experience:true})),e.selfReview?.insight?entry(e,e.selfReview.insight,'自我反思'):null,...(e.otherOps??[]).filter(r=>['create','revise'].includes(r.action)&&r.text).map(r=>entry(e,r.text,'他人认知 · '+(r.topic??''))),...(e.beliefOps??[]).filter(r=>['create','revise'].includes(r.action)&&r.text).map(r=>entry(e,r.text,'经验信念'))].filter(Boolean);
   });
   return [show('全部认知记录',rows,{searchable:true})];
- }
- if(module==='personality'){
-  const foundation=view.roleFoundation?.status==='ready'?view.roleFoundation.data:{};
-  const labels={personality:'人格',values:'价值观',interests:'兴趣',personalNeeds:'需求',personalGoals:'目标',self:'自我认知'};
-  return [show('核心人格',from('personality')),show('深层认知与行为习惯',from('habits')),...Object.entries(foundation).map(([key,rows])=>show(labels[key]??key,rows.map(r=>entry({...r,time:view.roleFoundation.time},r.text,'原始设定整理')))),block('原始角色设定',view.personality||empty)];
  }
  if(module==='memory')return [show('记忆档案',allMemoryRows(records,summaries,view,lifeArchive),{searchable:true,emptyText:'尚未保存有效经历记忆。'})];
  if(module==='emotion')return [numbers('即时情绪',state.emotion),numbers('持续心境',state.mood),block('身体状态',typeof state.body==='string'?state.body:state.body?.text??empty)];
@@ -384,7 +379,11 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    }
    if(selected.module==='life'){
     const life=sections('life');
-    show(...(life.some(c=>c.emptyCategory)?[block('生活记录','活动、计划和亲身经历随角色的生活更新写入。聊天中提到的愿望不会自动算作计划，时间过去也不会自动完成。')]:[]),...life);return;
+    const recent=liveEvents().filter(e=>e.source==='chat').slice(-20);
+    const updates=recent.filter(e=>e.lifeUpdate);
+    const note=node('details',null,'beCogWaiting');
+    note.append(node('summary','生活记录来源'),node('p',recent.length?'最近 '+recent.length+' 条有效聊天事件中，'+updates.length+' 条保存了生活更新。'+(updates.length?'最近一次 · '+format.full(updates.at(-1).time):'仅在聊天正文中提及活动，不会自动写入生活记录。'):'暂无有效聊天事件。'),node('p','生活更新也可能只涉及身体感受或分享意愿。历史补算不会新增活动。'));
+    show(...life,note);return;
    }
    if(selected.module==='inner'){
     const labels={pending:'想说',deferred:'暂搁',sent:'已分享'},now=Date.now();
@@ -402,14 +401,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
     show(archiveList('反思记录',rows,format,{searchable:true}),archiveList('自我回顾',insights,format),button('进入编辑与整理',()=>navigate('edit')));return;
    }
    if(selected.module==='self'){
-    const f=view.roleFoundation,ready=f?.status==='ready'&&f.selfExtracted!==false;
-    const count=ready?Object.values(f.data??{}).reduce((n,rows)=>n+rows.length,0):0;
-    const info=node('div',null,'beCogSource'),status=statusLine();
-    info.append(node('h3',ready?'角色档案 · '+count+' 条':f?.status==='stale'?'角色卡已修改':f?.selfExtracted===false?'仅提取了人设关系':'角色档案待整理'),
-     node('p',!role.prompt?.trim()?'请先填写角色卡。':ready?'兴趣、需求和目标只收录原始角色卡有依据的内容。未收录的项目不会靠聊天补齐。':'兴趣、需求和目标从原始角色卡整理。聊天积累的变化单独记录。'));
-    if(initializeRoleFoundation&&role.prompt?.trim())info.append(button((ready?'重新整理':'整理角色档案')+' · 一次 API',()=>action(()=>initializeRoleFoundation(scope),status)));
-    info.append(status);
-    show(...(locked?[]:[hero]),info,selfArchive(view,role,records),...sections('personality'),...sections('self'));return;
+    show(...(locked?[]:[hero]),selfArchive(view,role,records));return;
    }
    if(selected.module==='growth'){
     root.replaceChildren(head,tabs,mountRelationshipGrowth(peerArchiveRows(view,role,records,summaries),{roleName:role.name,peerName:mask.name,formatTime:archiveFormatter(role.timeZone).full}),relationshipOverview(view,role,mask));return;
@@ -456,7 +448,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    for(const p of graph.nodes.filter(n=>n.id!=='self'&&n.id!=='peer')){const e=graph.edges.find(e=>e.status!=='ended'&&((e.from==='self'&&e.to===p.id)||(e.to==='self'&&e.from===p.id)));const thread=phoneThreads.find(t=>t.personId===p.id);addPeer(p.name,[e?.label??p.context??'人物档案',thread?'查手机 · '+thread.messages.length+' 条消息':p.lifeId?'自主生活':p.archive?'聊天经历':p.kind==='linked'?'联机':'原始关系'].filter(Boolean).join(' · '),()=>{selected.peer={type:'graph',id:p.id};paint()})}
    const network=mountRelationshipNetwork(graph,{avatarFor:n=>n.id==='self'?avatarFor(role):n.id==='peer'?avatarFor(mask):null,onPerson:n=>{if(n.kind==='mask'){selected.peer={type:'mask',id:mask.id};paint()}else {selected.peer={type:'graph',id:n.id};paint()}}});
    const seedStatus=statusLine(),seedTools=node('div',null,'beCogMaskLine');const ready=!!view.roleFoundation?.socialNetwork;
-   if(ready)seedTools.append(node('span','人设关系 · '+view.roleFoundation.socialNetwork.edges.length+' 条联系'));else if(initializeRoleFoundation&&role.prompt?.trim()){seedTools.className='beCogDetailHead';seedTools.append(button('提取人设关系',()=>action(()=>initializeRoleFoundation(scope,{networkOnly:true}),seedStatus)))}
+   if(ready)seedTools.append(node('span','人设关系 · '+view.roleFoundation.socialNetwork.edges.length+' 条联系'));
    root.replaceChildren(head,tabs,...(locked?[]:[hero]),...(seedTools.children.length?[seedTools,seedStatus]:[]),network,block('人物档案', [list]),...(openSocial&&linkedPeers.length?[button('管理联机认知',()=>openSocial(role.id))]:[]));return;
   }
   if(selected.module){
@@ -615,7 +607,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
  }
  function sections(module,view,role,mask,scope){
   const {state}=view;
-  if(module==='personality')return [block('角色基础设定',view.personality||empty),block('角色自身档案（仅原始角色卡）',view.roleFoundation?.status==='ready'?Object.entries(view.roleFoundation.data).flatMap(([key,rows])=>rows.map(row=>rawDetails(({personality:'人格',values:'价值观',interests:'兴趣',personalNeeds:'需求',personalGoals:'目标',self:'自我认知'})[key]+' · '+row.text,row))):empty),block('当前分支核心人格与价值观',entries(state.personality,row=>detail(row))),
+  if(module==='personality')return [block('当前分支核心人格与价值观',entries(state.personality,row=>detail(row))),
    block('深层认知与行为习惯',entries(state.habits,row=>detail(row)))];
   if(module==='memory')return [block('事件关联记忆（经历与主观感受分开）',entries(state.memory,row=>rawDetails(row.text+' · 重要性 '+(row.memoryMeta?.importance??'未知'),row))),block('近期记忆调用（模型选择，不等于因果已证实）',entries(view.events.filter(e=>e.memorySelection?.length&&view.history.some(r=>r.eventId===e.id&&!r.invalidated)).slice(-12),e=>rawDetails(date(e.time)+' · '+e.memorySelection.length+' 项',e.memorySelection))),
    block('既有长期记忆',entries(legacy(scope),row=>node('p',row.text)))];

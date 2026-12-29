@@ -1148,7 +1148,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.873',
+      '导航栏位置检测 · V0.10.1.874',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5566,17 +5566,20 @@ async function beSaveCognitiveHub(next){
  db.cognitiveHub=next;
  try{await save()}catch(error){if(old===undefined)delete db.cognitiveHub;else db.cognitiveHub=old;throw error}
 }
-async function beInitializeRoleFoundation(scope,{networkOnly=false}={}){
+async function beInitializeRoleFoundation(scope){
  const busy=experimentBusy();if(busy)throw Error('请等待：'+busy);
  const {c,m}=beCognitiveTarget(scope),api=window.__beCognitive,persona=c.prompt??'',peerName=m.name,time=new Date().toISOString(),metrics={};
  pending=true;
  try{
   const sources=beInitialSettingSources(c,m),eligible=beCanInitializeFromSettings(api.CognitiveCore.view(db.cognitiveHub,scope),api.CognitiveCore.hasBranch(db.cognitiveHub,scope));
-  const messages=api.CognitiveCore.roleFoundationMessages(persona,{networkOnly,peerName});
+  const messages=api.CognitiveCore.roleFoundationMessages(persona,{peerName});
+  messages[0].content+='\n六个自身档案数组和 social_edges 均须返回，无明确依据的数组留空。即使同时生成 initial_cognition，也不要把面具、私聊或初始关系写进这些数组。';
   if(eligible){const initial=api.initializationMessages(sources,time);messages[0]={...messages[0],content:messages[0].content+'\n同一 JSON 根对象另外返回 initial_cognition 对象，独立用于当前面具分支，不放进共享角色档案。以下仅约束 initial_cognition：\n'+initial[0].content};messages.push(initial[1]);}
   const raw=await request(beCognitivePreset(c),messages,'cognitive-role-foundation',beCognitiveExperiment(scope),null,{metrics});
   if(metrics.finishReason==='length')throw Error('角色自身档案输出被截断');
   if(db.cards.find(row=>row.id===c.id)?.prompt!==persona||db.masks.find(row=>row.id===m.id)?.name!==peerName)throw Error('角色卡或面具已改变，请重新整理');
+  const parsed=JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));
+  if(!['personality','values','interests','personalNeeds','personalGoals','self','social_edges'].every(k=>Array.isArray(parsed?.[k])))throw Error('档案或关系网返回不完整，请重新保存角色卡');
   let next=api.CognitiveCore.initializeRoleFoundation(db.cognitiveHub,c.id,{persona,raw,time,id:uid(),peerName});
   if(!api.CognitiveCore.view(next,scope,persona).roleFoundation?.socialNetwork)throw Error('模型没有返回人设关系网，请重试');
   let initializationError=null;
@@ -5584,7 +5587,7 @@ async function beInitializeRoleFoundation(scope,{networkOnly=false}={}){
    try{
     const currentCard=db.cards.find(row=>row.id===c.id),currentMask=db.masks.find(row=>row.id===m.id);
     if(!currentCard||!currentMask||JSON.stringify(beInitialSettingSources(currentCard,currentMask))!==JSON.stringify(sources))throw Error('初始情感资料已变化，请重新保存');
-    const body=JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));
+    const body=parsed;
     if(!body.initial_cognition||typeof body.initial_cognition!=='object'||Array.isArray(body.initial_cognition))throw Error('模型未返回初始情感资料');
     next=api.CognitiveCore.initialize(api.CognitiveCore.enableForChat(next,scope),scope,{id:uid(),time,sources,raw:JSON.stringify(body.initial_cognition)});
    }catch(error){initializationError=error;}
@@ -5599,6 +5602,10 @@ async function beInitializeCognition(scope){
  const {c,m}=beCognitiveTarget(scope),api=window.__beCognitive;
  const branch=api.CognitiveCore.view(db.cognitiveHub,scope);if(branch.initialization)return;
  if(branch.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded))throw Error('已有有效认知记录，请使用反思或整理角色自身档案，不覆盖已有状态。');
+ if(c.prompt?.trim()&&beCanInitializeFromSettings(branch,api.CognitiveCore.hasBranch(db.cognitiveHub,scope))){
+  const foundation=api.CognitiveCore.view(db.cognitiveHub,scope,c.prompt).roleFoundation;
+  if(!foundation?.socialNetwork||foundation.selfExtracted===false)return beInitializeRoleFoundation(scope);
+ }
  const sources=beCognitiveSources(c,m,scope);
  if(!sources.length)throw Error('还没有可引用的角色设定、记忆或聊天记录');
  const time=new Date().toISOString(),metrics={};
@@ -6903,7 +6910,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.873'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.874'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -7662,11 +7669,13 @@ async function saveCard(){
  });}catch(e){status('保存失败：'+e.message);return false}
  if(view==='cards'&&db.cid===c.id){renderApp();status(staleNetwork?'已保存 · 旧人格网络已暂停，后续使用修改后的人设':changed?'已保存 · 修改将用于后续对话，历史记录保留':'已保存');}
  const core=window.__beCognitive.CognitiveCore,scope=m?beCognitiveScope(c,m):null;
- if(scope&&prompt.trim()&&(!core.view(db.cognitiveHub,scope,prompt).roleFoundation?.socialNetwork||beCanInitializeFromSettings(core.view(db.cognitiveHub,scope,prompt),core.hasBranch(db.cognitiveHub,scope)))){
+ const savedBranch=scope&&prompt.trim()?core.view(db.cognitiveHub,scope,prompt):null;
+ const profile=savedBranch?.roleFoundation;
+ if(savedBranch&&(!profile?.socialNetwork||profile.selfExtracted===false||beCanInitializeFromSettings(savedBranch,core.hasBranch(db.cognitiveHub,scope)))){
   const status=message=>{if(view==='cards'&&db.cid===c.id&&$('status'))$('status').textContent=message};
-  if(experimentBusy()){status('已保存 · 人设关系整理暂缓，可在认知中枢重试');return true}
-  status('角色卡已保存 · 正在整理人设关系与初始情感…');
-  try{await beInitializeRoleFoundation(scope,{networkOnly:true});status('已保存 · 人设关系与可用初始情感已整理')}catch(error){status('角色卡已保存 · 人设关系提取未完成：'+error.message+'。再次保存或前往认知中枢重试。')}
+  if(experimentBusy()){status('已保存 · 档案整理暂缓，请稍后重新保存');return true}
+  status('角色卡已保存 · 正在整理角色档案、关系网与初始认知…');
+  try{await beInitializeRoleFoundation(scope);status('已保存 · 角色档案与关系网已整理')}catch(error){status('角色卡已保存 · 认知整理未完成：'+error.message+'。请再次保存。')}
  }
  return true
 }
