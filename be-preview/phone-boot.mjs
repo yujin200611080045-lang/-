@@ -15,7 +15,7 @@ import {createSnapshotPacker} from './phone-save-pack.mjs?v=4';
 import * as chatRepeat from './chat-repeat-guard.mjs?v=3';
 import {createImageService,installMealImageBridge} from './phone-image-api.mjs?v=4';
 import {createVideoService,downloadPetVideoInApp} from './phone-video-api.mjs?v=18';
-import * as coupleMeals from './phone-couple-meals.mjs?v=24';
+import * as coupleMeals from './phone-couple-meals.mjs?v=25';
 import * as couplePets from './phone-couple-pets.mjs?v=7';
 import * as petFrameFit from './phone-pet-frame-fit.mjs?v=1';
 import * as coupleSpace from './phone-couple-space.mjs?v=16';
@@ -40,7 +40,7 @@ import {CognitiveCore,splitCognitiveReply,parseCognitivePayload,recoverFastCogni
 import * as chatContrast from './chat-contrast.mjs?v=17';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=76';
+import * as desktop from './phone-desktop.mjs?v=77';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=5';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=4';
 import { openCourseEditor } from './phone-course-editor.mjs?v=3';
@@ -489,7 +489,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=841',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=842',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);

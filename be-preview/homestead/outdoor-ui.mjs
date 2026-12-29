@@ -1,3 +1,4 @@
+import {redeem} from './gold.mjs?v=1';
 import {petBreeds} from './pet-breeds.mjs?v=2';
 import {openPetPreview} from './pet-preview.mjs?v=6';
 import {outdoorOffers} from './outdoor-market.mjs?v=2';
@@ -14,7 +15,7 @@ import {announce} from './build-app.mjs?v=18';
 
 const pathKinds=new Set(['road','fence','farm']);
 const at=(p,size)=>({x:Math.floor(p.x/size)*size+size/2,z:Math.floor(p.z/size)*size+size/2});
-export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,onOutdoorActivity=()=>false,enterOverview}){
+export function attachOutdoor(stage,{scene,state,commit,signal,openMarket,returnToBuild,onOutdoorActivity=()=>false,enterOverview}){
  const canvas=stage.querySelector('canvas');
  const panel=document.createElement('section');
  panel.className='beBuildPlacement beOutdoorPanel';panel.hidden=true;
@@ -41,8 +42,8 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,onO
    '<label>设施 <select data-facility></select></label><div class="beOutdoorActions">'+
    '<button type="button" data-design>开始放置</button><button type="button" data-select>选择已有设施</button>'+
    '<button type="button" data-regions>圈地</button>'+
-   (['farm','ranch'].includes(next)?'<button type="button" data-test-kit>领取测试种子与饲料</button>':'')+
-   (next==='ranch'?'<button type="button" data-adoption>测试领养</button>':'')+'</div><div data-outdoor-extra></div><p data-message role="status"></p>';
+   (['farm','ranch'].includes(next)?'<button type="button" data-test-kit>' +(openMarket?'金币商店':'领取测试种子与饲料')+'</button>':'')+
+   (next==='ranch'?'<button type="button" data-adoption>放养动物</button>':'')+'</div><div data-outdoor-extra></div><p data-message role="status"></p>';
   panel.querySelector('strong').textContent=outdoorCategories[next];
   const options=Object.entries(outdoorCatalog).filter(([,entry])=>entry.category===category);
   for(const [id,entry] of options)q('facility').add(new Option(entry.name,id));
@@ -182,9 +183,9 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,onO
  function adoption(){
   adoptionLook=null;
   const root=q('outdoor-extra');
-  root.innerHTML='<p>开发测试领养</p><label>动物 <select data-species></select></label>'+
+  root.innerHTML='<p>'+(openMarket?'牲畜需先购买，猫狗可直接领养':'预览领养')+'</p><label>动物 <select data-species></select></label>'+
    '<label>牧场 <select data-pen></select></label><button type="button" data-preview-adoption>预览外观</button><button type="button" data-adopt>领养到岛上</button>';
-  for(const {id} of outdoorOffers.filter(offer=>offer.kind==='animal'))q('species').add(new Option(species[id].name,id));
+  for(const {id} of outdoorOffers.filter(offer=>offer.kind==='animal'))q('species').add(new Option(species[id].name+(openMarket&&!species[id].pet?' · 待放养 '+(state().reservedAnimals?.[id]??0):''),id));
   const marked=outdoorOf(state()).regions;
   q('pen').add(new Option('请选择封闭牧场',''));
   for(const pen of fenceRegions(rows()).filter(p=>marked[p.id]==='pasture'))q('pen').add(new Option(pen.area.toFixed(1)+' 平方米牧场',pen.id));
@@ -273,7 +274,10 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,onO
     const kind=q('species').value;
     const pen=species[kind].pet?null:fenceRegions(rows()).find(p=>p.id===q('pen').value);
     const look=adoptionLook?.kind===kind?adoptionLook.look:null;
-    await commit(giveAnimal(state(),kind,pen,spawnNear(pen),Date.now(),look),[]);
+    const s=state();
+    const next=giveAnimal(openMarket&&!species[kind].pet?redeem(s,kind):s,kind,pen,spawnNear(pen),Date.now(),look);
+    await commit(next,[]);
+    adoption();
     q('message').textContent=species[kind].name+' 已来到岛上';
    }else if(button.dataset.animal){
     const action=button.dataset.animal;
@@ -288,6 +292,7 @@ export function attachOutdoor(stage,{scene,state,commit,signal,returnToBuild,onO
     await commit(supplyTrough(state(),menuRow),[]);
     q('message').textContent='附近动物已补充'+(menuRow.kind==='feeder'?'饲料':'饮水');
    }else if(button.hasAttribute('data-test-kit')){
+    if(openMarket){openMarket('农牧',()=>{if(q('species'))adoption()});return}
     await commit(testSupplies(state()),[]);
     q('message').textContent='已领取测试种子和饲料。它们单独存放。';
    }else if(button.dataset.crop){

@@ -1,3 +1,4 @@
+import {wallet} from './gold.mjs?v=1';
 import {strollTarget} from './residential-route.mjs?v=1';
 import {inspectionPresets,inspectionState,inspectionEstateAt} from './house-inspection.mjs?v=13';
 import {placementReport} from './build-site.mjs?v=8';
@@ -22,13 +23,13 @@ import {upgradeOfficialPresets,restoreHouseUpgrade} from './preset-upgrade.mjs?v
 import {mountIsland} from './scene.mjs?v=190';
 import {avatarDiagnostic} from './avatar-diagnostic-policy.mjs?v=1';
 import {restoreMochi} from './mochi-device.mjs?v=8';
-import {attachOutdoor} from './outdoor-ui.mjs?v=16';
+import {attachOutdoor} from './outdoor-ui.mjs?v=17';
 import {readIsland,clearPlacedIsland} from './state.mjs?v=45';
 import {planEstateDoor} from './tingyu-estate-lifecycle.mjs?v=3';
 import {prepareIslandHome,swapIsland,enterExpandedIsland,originalMap,legacyMap,expandedMap} from './island-migration.mjs?v=8';
 import {planTerrainEdit,undoTerrainEdit} from './terrain-construction.mjs?v=3';
 import {readWalkSettings,walkDefaults,walkSliders} from './walk-settings.mjs?v=2';
-import {startHarvestUI} from './harvest-ui.mjs?v=16';
+import {startHarvestUI} from './harvest-ui.mjs?v=17';
 import {createFurnitureApp} from './furniture-app.mjs?v=31';
 import {reconcileFurniture} from './furniture-state.mjs?v=40';
 import {announce,createBuildingApp} from './build-app.mjs?v=117';
@@ -38,7 +39,7 @@ import {attachBuildingInteractions} from './build-interactions.mjs?v=17';
 // The island releases parsed geometry on exit; the separate device vault is optional.
 let sessionMochiFile=null;
 
-export async function startHomestead(stage,{home,save,signal,onSharedFurniture=null,onMealPrepared=null,restart=()=>location.reload(),identity=null,entryPoint=null,returnToAtlas=()=>{},openInspection=null,exitInspection=returnToAtlas,diagnosticMode='',recoveryMode=false}){
+export async function startHomestead(stage,{home,save,mealGold=()=>0,signal,onSharedFurniture=null,onMealPrepared=null,restart=()=>location.reload(),identity=null,entryPoint=null,returnToAtlas=()=>{},openInspection=null,exitInspection=returnToAtlas,diagnosticMode='',recoveryMode=false}){
  if(signal.aborted)return;
  const avatarTest=avatarDiagnostic(diagnosticMode);
  const inspecting=diagnosticMode==='house-inspection';
@@ -372,14 +373,25 @@ export async function startHomestead(stage,{home,save,signal,onSharedFurniture=n
    clearButton.disabled=!confirmClear.checked;
   }
  };
- async function commitIsland(next,events,options){
+ async function openMarket(section='材料',after=()=>{}){
+  if(diagnostic||signal.aborted||saving)return;
+  try{
+   const {showGoldShop}=await import('./gold-shop.mjs?v=1');
+   showGoldShop({section,signal,read:()=>({...home,island}),earned:mealGold,commit:async(next,before)=>{
+    if(signal.aborted||island!==before.island||home.gold!==before.gold)throw Error('家园状态已变化，请重试');
+    await commitIsland(next.island,[],{persistOnly:true},next.gold);
+    if(!signal.aborted)after();
+   }});
+  }catch(error){announce(stage,error.message)}
+ }
+ async function commitIsland(next,events,options,gold=home.gold){
   if(inspecting){if(!signal.aborted){world.apply(next,events,options);island=next;}return;}
   if(saving)throw new Error('正在保存，请稍候');
   saving=true;
   try{
    next=world.snapshotAnimals(reconcileFurniture(next,island));
    next={...next,playerControlVersion:1,characterIdentity:primaryKey,characterPosition:currentPose()??next.characterPosition,characterPositionAt:Date.now(),characterPositions:positionMap(next)};
-   const updated={...home,island:next};
+   const updated={...home,island:next,gold};
    await save(updated);
    const oldRoster=island.household;home=updated;island=next;queueTransitions(oldRoster,island.household);
    if(!signal.aborted&&!options?.persistOnly)world.apply(next,events,options);
@@ -461,7 +473,7 @@ export async function startHomestead(stage,{home,save,signal,onSharedFurniture=n
    if(firstPerson)chooseView('overview');
    return location;
   };
-  outdoor=attachOutdoor(stage,{scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,returnToBuild:()=>building.open(),onOutdoorActivity:(id,name,details)=>lifeAction(id,name,details)});
+  outdoor=attachOutdoor(stage,{openMarket:diagnostic?null:openMarket,scene:world,state:()=>island,commit:commitIsland,signal,enterOverview,returnToBuild:()=>building.open(),onOutdoorActivity:(id,name,details)=>lifeAction(id,name,details)});
   const approach=target=>{if(!firstPerson)chooseView('first');world.walkTo(target)};
   let pendingAction=null,petTarget=null,lifeBusy=false,lastPlan='',lastWalk=0;
   async function lifeAction(id,name,details,automatic=false){
@@ -537,7 +549,7 @@ export async function startHomestead(stage,{home,save,signal,onSharedFurniture=n
   interactions=attachBuildingInteractions(stage,{scene:world,building,state:()=>island,commit:commitIsland,signal,firstPerson:()=>firstPerson,
    approach,decorate:(house,floor)=>furniture.open(house,floor),
   });
-  harvest=startHarvestUI(stage,{scene:world,state:()=>island,commit:commitIsland,signal,openBuild:()=>{closeTerrain();outdoor.close();building.open()}});
+  harvest=startHarvestUI(stage,{openMarket:diagnostic?null:openMarket,coins:()=>wallet(home,mealGold()).balance,scene:world,state:()=>island,commit:commitIsland,signal,openBuild:()=>{closeTerrain();outdoor.close();building.open()}});
   function journalAnimals(){
    const current=world.snapshotAnimals(island).outdoor.animals;
    // Compare against the last full save, not the replayed in-memory positions.

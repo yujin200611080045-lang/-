@@ -25,7 +25,7 @@ const svg=id=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const heights={tree:8.4,stone:1.6,stump:.78,shrub:1.35,grass:.86,fallen:.8,log:.65,flower:.65,mushroom:.72};
 const gainText=gain=>Object.entries(gain).map(([id,quantity])=>items[id].name+' +'+quantity).join(' · ');
 
-export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
+export function startHarvestUI(stage,{scene,state,commit,openBuild,openMarket,coins,signal}){
  const hud=document.createElement('div');
  hud.className='beHarvestHUD';
  const modes={browse:'浏览',harvest:'开拓',area:'区域开荒',inventory:'背包',craft:'制作',build:'建造'};
@@ -238,7 +238,7 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
   if(!open){panel.replaceChildren();return}
   if(open==='inventory'){
    const stock=state().inventory;
-   panel.innerHTML=title('背包')+'<ul class="beHarvestStock">'+Object.entries(items)
+   panel.innerHTML=title('背包')+(openMarket?'<button type="button" data-gold-shop style="width:100%;padding:10px">金币商店　'+coins()+' 金币　›</button>':'')+'<ul class="beHarvestStock">'+Object.entries(items)
     .map(([id,item])=>'<li>'+svg(item.icon)+'<span>'+item.name+'</span><strong>'+String(stock[id]??0)+'</strong></li>').join('')+'</ul>';
   }else{
    panel.innerHTML=title('制作')+'<div class="beHarvestCraft">'+
@@ -274,6 +274,7 @@ export function startHarvestUI(stage,{scene,state,commit,openBuild,signal}){
  hud.addEventListener('click',event=>{
   const button=event.target.closest('button');
   if(!button||crafting)return;
+  if(button.hasAttribute('data-gold-shop')){openMarket('材料',render);return}
   if(button.hasAttribute('data-close')){close();return}
   const tab=button.dataset.tab;
   if(tab==='build'){

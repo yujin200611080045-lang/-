@@ -1048,7 +1048,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.841',
+      '导航栏位置检测 · V0.10.1.842',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -3354,7 +3354,7 @@ function beHomePage(){
  game:'<path d="M4 7h16l2 10q0 4-3 3l-4-4H9l-4 4q-3 1-3-3Z"/><path d="M6 11h6m-3-3v6M16 11h.01M19 14h.01" stroke-width="2.2"/>',
  album:'<rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="8" cy="9" r="2"/><path d="m3 17 6-5 4 4 3-3 5 5"/>'
  };
- const live=new Set(dockApps.map(([id])=>id).filter(id=>!['studyroom','pointshop','shopping','appstore'].includes(id)));
+ const live=new Set(dockApps.map(([id])=>id).filter(id=>!['studyroom','shopping','appstore'].includes(id)));
  function appTile(key,name,inDock=false){
   if(key==='research')return '';
   const glyph=state.style==='paper'&&icons[key]?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[key]+'</svg>':tablerSvg(key,state.style);
@@ -3430,7 +3430,7 @@ function beHomePage(){
   if(view==='home')beHomePage();
  },state.noteFont);
  const launchApp=beDesktopLaunch(root);
- for(const btn of shell.querySelectorAll('[data-be-app]'))btn.addEventListener('click',()=>launchApp(btn,()=>{const key=btn.dataset.beApp;if(key==='outing'){beOpenPark();return}if(!live.has(key)){beHomePlaceholder(entries.find(e=>e[0]===key)[1]);return}if(key==='social'){socialTab='messages';socialQuery=''}openApp(key)}));
+ for(const btn of shell.querySelectorAll('[data-be-app]'))btn.addEventListener('click',()=>launchApp(btn,()=>{const key=btn.dataset.beApp;if(key==='pointshop'){beOpenGoldShop();return}if(key==='outing'){beOpenPark();return}if(!live.has(key)){beHomePlaceholder(entries.find(e=>e[0]===key)[1]);return}if(key==='social'){socialTab='messages';socialQuery=''}openApp(key)}));
  const weatherArt=state.pages.flat().find(id=>['atmosphere','weatherorb'].includes(id)&&state.weatherEffects[id].wallpaper);
  if(weatherArt){const a=state.weatherEffects[weatherArt],fx=document.createElement('div');fx.className='beWeatherWallpaperFx';fx.setAttribute('aria-hidden','true');fx.style.cssText='--wx-color:'+a.color+';--wx-opacity:'+a.opacity+';--wx-speed:'+a.speed;fx.innerHTML='<span class="beWeatherCloud"></span><span class="beWeatherSun"></span><span class="beWeatherParticles">'+beWeatherParticles(Math.round(a.density*48))+'</span>';root.prepend(fx)}
  for(const btn of shell.querySelectorAll('.beWeatherButton,.beDesktop .beWeatherArtButton'))window.__beWeather.mount(btn);
@@ -4214,6 +4214,28 @@ function beDiningOpenHome(c,m){if(m.id!==mask().id||coupleState(c,m)?.status!=='
 function beDiningReturnFromHome(){const t=beDiningHomeTarget;if(!t||mask().id!==t.mid)return;const c=db.cards.find(x=>x.id===t.cid);if(c&&coupleState(c,mask())?.status==='active')coupleOpenActivity(c,mask(),'kitchen')}
 function beDiningHomeBackButton(stage,owner){if(beDiningHomeTarget?.mid!==owner.id)return;const b=document.createElement('button');b.type='button';b.className='beDiningHomeReturn';b.textContent='返回共同厨房';b.onclick=beDiningReturnFromHome;stage.append(b)}
 async function beDiningHomePrepared(owner,person){const t=beDiningHomeTarget;if(!t||t.mid!==owner.id||mask().id!==owner.id)return;const c=db.cards.find(x=>x.id===t.cid),actor=person?.key==='mask:'+owner.id?'user':person?.key==='card:'+t.cid?'assistant':null;if(!c||!actor)return;const key=pair(c,owner);await coupleMealMutation(async()=>{if(beDiningHomeTarget!==t)return;const s=db.coupleSpaces?.[key],next=window.__beCoupleSpace.recordHomeMeal(s,{id:uid(),actor,time:new Date().toISOString()});if(next)await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[key]:next})})}
+function beMealGold(owner){
+ let total=0;
+ for(const [key,space] of Object.entries(db.coupleSpaces||{})){
+  let ids;try{ids=JSON.parse(key)}catch{continue}
+  if(Array.isArray(ids)&&ids[1]===owner.id)total+=window.__beCoupleMeals.earnedMealPoints(space?.mealBook);
+ }
+ return total;
+}
+async function beOpenGoldShop(){
+ const owner=mask(),origin=view;
+ try{
+  const [{showGoldShop},{prepareIslandHome}]=await Promise.all([import('./homestead/gold-shop.mjs?v=1'),import('./homestead/island-migration.mjs?v=8')]);
+  if(view!==origin||mask()!==owner)return;
+  let source=owner.homestead;
+  let current=prepareIslandHome(source,matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4?'low':'medium').home;
+  showGoldShop({read:()=>current,earned:()=>beMealGold(owner),commit:async(next,before)=>{
+   if(source!==owner.homestead||before!==current||mask()!==owner||view!==origin)throw Error('家园已更新，请重新打开商店');
+   await beSaveAppValue(owner,'homestead',next);
+   source=current=next;
+  }});
+ }catch(error){alert('金币商店加载失败：'+error.message)}
+}
 function beHomesteadPage(entryPoint=null,enterScene=false,diagnosticMode=''){
  window.__bePageTrace?.mark('home-entry',enterScene?'scene-request':'atlas-request');
  const owner=mask(),home=owner.homestead;
@@ -4257,12 +4279,12 @@ function beHomesteadPage(entryPoint=null,enterScene=false,diagnosticMode=''){
   if(controller.signal.aborted)return;
   const {recoveryDecision}=await import('./homestead/home-recovery.mjs');let recoveryMode=false;try{recoveryMode=!diagnosticMode&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)&&recoveryDecision(JSON.parse(localStorage.getItem('be-home-diagnostics-v1')||'null')?.sessions,JSON.parse(localStorage.getItem('be-page-lifecycle-v1')||'[]'))}catch{}if(controller.signal.aborted)return;
   const id=trace.beginHomeTrace(document.title,diagnosticMode);if(recoveryMode)trace.markHome('recovery-mode',{enabled:true});stage.dataset.homeRecovery=recoveryMode?'1':'0';controller.signal.addEventListener('abort',()=>queueMicrotask(()=>trace.endHomeTrace(id)),{once:true});
-  trace.markHome('module-import');return diagnosticMode==='legacy-567'?import('./homestead-baseline-567/app.mjs?v=2'):import('./homestead/app.mjs?v=212');
+  trace.markHome('module-import');return diagnosticMode==='legacy-567'?import('./homestead-baseline-567/app.mjs?v=2'):import('./homestead/app.mjs?v=213');
  }).then(module=>{if(!module)return;const {startHomestead}=module;
   if(controller.signal.aborted)return;
   const originalIdentity=beHomesteadIdentity(owner);
   const identity=diagnosticMode?{...originalIdentity,recordShared:async()=>{},recordActivity:async()=>{},decide:async()=>false,sharePhoto:async()=>{},open:()=>{}}:originalIdentity;
-  return startHomestead(stage,{onSharedFurniture:diagnosticMode?null:route=>beOpenSharedFurniture(stage,owner,route,{signal:controller.signal}),onMealPrepared:diagnosticMode?null:person=>beDiningHomePrepared(owner,person),home:diagnosticMode?structuredClone(home):home,identity,signal:controller.signal,entryPoint,diagnosticMode,recoveryMode:stage.dataset.homeRecovery==='1',returnToAtlas:()=>{controller.abort();beHomesteadPage()},openInspection:()=>{controller.abort();beHomesteadPage(null,true,'house-inspection')},exitInspection:()=>{controller.abort();beHomesteadPage(null,true)},save:diagnosticMode?async()=>{}:next=>beSaveAppValue(owner,'homestead',{...owner.homestead,...next}),restart:()=>{if(view==='homestead'){if(diagnosticMode)beHomesteadPage(entryPoint,true,diagnosticMode);else renderApp()}}});
+  return startHomestead(stage,{mealGold:()=>beMealGold(owner),onSharedFurniture:diagnosticMode?null:route=>beOpenSharedFurniture(stage,owner,route,{signal:controller.signal}),onMealPrepared:diagnosticMode?null:person=>beDiningHomePrepared(owner,person),home:diagnosticMode?structuredClone(home):home,identity,signal:controller.signal,entryPoint,diagnosticMode,recoveryMode:stage.dataset.homeRecovery==='1',returnToAtlas:()=>{controller.abort();beHomesteadPage()},openInspection:()=>{controller.abort();beHomesteadPage(null,true,'house-inspection')},exitInspection:()=>{controller.abort();beHomesteadPage(null,true)},save:diagnosticMode?async()=>{}:next=>beSaveAppValue(owner,'homestead',{...owner.homestead,...next}),restart:()=>{if(view==='homestead'){if(diagnosticMode)beHomesteadPage(entryPoint,true,diagnosticMode);else renderApp()}}});
 
  }));
  }).catch(error=>{
@@ -6488,7 +6510,7 @@ function coupleClockMarkup(s){
  return '<div class="beCoupleClock"><small>我们已经在一起</small><div class="beCoupleClockDigits">'+coupleElapsed(s.startDate).map((n,i)=>'<span><strong data-clock-unit="'+i+'">'+String(n).padStart(2,'0')+'</strong><small>'+['天','时','分','秒'][i]+'</small></span>').join('')+'</div></div>';
 }
 function coupleDashboardFeatures(){
- const groups=[['01 / SHARED LIFE','共同生活',[['meals','两个人的餐桌','M5 3v8m4-8v8M5 7h4m-2 4v10M17 3v18m0-18c-4 2-4 8 0 9'],['pets','领养宠物','M12 11c-4 0-8 4-7 7 1 3 5 2 7 1 2 1 6 2 7-1 1-3-3-7-7-7M5 5v3m5-5v4m4-4v4m5-2v3']]],['02 / MEMORIES','回忆与纪念',[['daily','照片册','M3 5h18v14H3z M3 15l5-5 4 4 3-3 6 6'],['future','纪念日','M6 3v4m12-4v4M4 5h16v16H4zM4 10h16']]],['03 / COLLECTION','专属收藏',[['gifts','礼物收藏','M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8c-8 0-7-7-3-5l3 5c8 0 7-7 3-5z'],['rewards','积分与成就','M12 3l3 5 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1z']]]];
+ const groups=[['01 / SHARED LIFE','共同生活',[['meals','两个人的餐桌','M5 3v8m4-8v8M5 7h4m-2 4v10M17 3v18m0-18c-4 2-4 8 0 9'],['pets','领养宠物','M12 11c-4 0-8 4-7 7 1 3 5 2 7 1 2 1 6 2 7-1 1-3-3-7-7-7M5 5v3m5-5v4m4-4v4m5-2v3']]],['02 / MEMORIES','回忆与纪念',[['daily','照片册','M3 5h18v14H3z M3 15l5-5 4 4 3-3 6 6'],['future','纪念日','M6 3v4m12-4v4M4 5h16v16H4zM4 10h16']]],['03 / COLLECTION','专属收藏',[['gifts','礼物收藏','M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8c-8 0-7-7-3-5l3 5c8 0 7-7 3-5z'],['rewards','金币与成就','M12 3l3 5 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1z']]]];
  return '<div class="beCoupleLivingLinks"><button data-couple-link="daily">照片册　›</button><button data-couple-link="future">纪念日　›</button></div><div class="beCoupleDashboardGroups">'+groups.map(([label,title,items])=>'<section><small>'+label+'</small><h2>'+title+'</h2><div class="beCoupleDashboardGrid">'+items.map(([key,name,path])=>'<button type="button" data-couple-link="'+key+'">'+coupleNavIcon(path)+'<strong>'+name+'</strong><span aria-hidden="true">›</span></button>').join('')+'</div></section>').join('')+'</div>';
 }
 function coupleMountDashboard(page,c,m,s,handoff){
@@ -6499,7 +6521,7 @@ function coupleMountDashboard(page,c,m,s,handoff){
  const navigate=route=>{if(view!=='couplespace'||!page.isConnected||coupleSelection?.cid!==c.id||coupleSelection?.mid!==m.id||coupleState(c,m)?.status!=='active')return;if(route==='voicemail'){beOpenVoiceMail(c,m);return}
  if(route==='music'){beMusicReturnRoom={cid:c.id,mid:m.id};openApp('music');return}
  if(route==='films'||route==='plant'){void beOpenSharedFurniture(shell,m,route,{role:c});return}if(Object.hasOwn(window.__beCoupleSpace.roomTitles,route)){void beRoomLife(route,c,m);return}if(['future','daily','meals','pets','gifts','achievements','rewards','love-notes','recipes','tastes','fridge','food-favorites','kitchen'].includes(route))coupleShowSection(route)};
- const showError=()=>{if(!root.isConnected)return;delete root.__memoryRefresh;root.innerHTML='<div class="beMemoryFailure"><p>三维空间暂不可用</p><button type="button" data-memory-retry>重试</button><div>'+[['future','纪念日'],['daily','照片册'],['films','共同片单'],['plant','一起养花'],['meals','餐桌'],['pets','宠物'],['gifts','收藏'],['achievements','成就'],...Object.entries(window.__beCoupleSpace.roomTitles),['love-notes','恋爱手记'],['rewards','积分商城']].map(([route,label])=>'<button type="button" data-memory-recover="'+route+'">'+label+'</button>').join('')+'</div></div>';root.querySelector('[data-memory-retry]').onclick=()=>beCouplePage();for(const b of root.querySelectorAll('[data-memory-recover]'))b.onclick=()=>{const route=b.dataset.memoryRecover;if(['daily','meals'].includes(route)){coupleSection=route;beCouplePage()}else navigate(route)}};
+ const showError=()=>{if(!root.isConnected)return;delete root.__memoryRefresh;root.innerHTML='<div class="beMemoryFailure"><p>三维空间暂不可用</p><button type="button" data-memory-retry>重试</button><div>'+[['future','纪念日'],['daily','照片册'],['films','共同片单'],['plant','一起养花'],['meals','餐桌'],['pets','宠物'],['gifts','收藏'],['achievements','成就'],...Object.entries(window.__beCoupleSpace.roomTitles),['love-notes','恋爱手记'],['rewards','金币与成就']].map(([route,label])=>'<button type="button" data-memory-recover="'+route+'">'+label+'</button>').join('')+'</div></div>';root.querySelector('[data-memory-retry]').onclick=()=>beCouplePage();for(const b of root.querySelectorAll('[data-memory-recover]'))b.onclick=()=>{const route=b.dataset.memoryRecover;if(['daily','meals'].includes(route)){coupleSection=route;beCouplePage()}else navigate(route)}};
  const initialRoom=handoff?.initialRoom??coupleSelection?.initialRoom;if(coupleSelection)delete coupleSelection.initialRoom;
  const initialRoute=handoff?.memoryRoute||coupleSelection?.memoryRoute;if(coupleSelection)delete coupleSelection.memoryRoute;
  const key=pair(c,m),api=window.__beCoupleSpace;
@@ -6527,7 +6549,7 @@ function coupleCategoryBody(section,dates){
  if(section==='intimacy')return coupleFeatureRows([['情侣账号互通','互相查看小手机消息，接收关联提醒','settings-linked'],['双向信箱','互写信件、悄悄话与心事'],['恋爱手记','角色对这段关系的自主记录','love-notes'],['情侣问答','通过问答与默契测试了解彼此'],['情侣小游戏','一起玩有互动性的游戏']]);
  if(section==='memories')return coupleFeatureRows([['照片册','保存共同片段、文字和照片','daily'],['旅行冰箱贴','收藏一起去过的地方与旅行票根']]);
  if(section==='future')return dates+coupleFeatureRows([['愿望清单','记录想一起实现的愿望'],['共同计划','共享日历、旅行与约会安排']]);
- if(section==='collection')return coupleFeatureRows([['积分与成就','累计积分与解锁记录','rewards'],['礼物收藏','彼此赠送的礼物与专属纪念物','gifts']]);
+ if(section==='collection')return coupleFeatureRows([['金币与成就','累计金币与解锁记录','rewards'],['礼物收藏','彼此赠送的礼物与专属纪念物','gifts']]);
  return '';
 }
 function coupleDisplayPhoto(photo){
@@ -6602,7 +6624,7 @@ function beCouplePage(){
  const hero=active||coupleIsSettings(coupleSection)?'':'<div class="beCoupleHero"><small>OUR PRIVATE SPACE</small><div class="beCoupleAvatars">'+avatarMarkup(c)+'<span>♡</span>'+avatarMarkup(m)+'</div><h2>'+esc(c.name)+' & '+esc(m.name)+'</h2>'+(active?'<p>在一起的第</p><strong class="beCoupleDays">'+coupleDays(s.startDate)+'</strong><p>天</p>':'<p>'+esc(s?coupleLabels[s.status]:'尚未开通情侣空间')+'</p>')+'</div>';
  const settingsRoute=coupleIsSettings(coupleSection);
  const dashboard=active&&coupleSection==='home';
- const body=coupleSection==='settings'?coupleSettingsBody(active,s):active&&coupleSection==='settings-linked'?beLinkedSettingsMarkup(c,m,s):coupleSection==='appearance'?'<h2 class="beCoupleCategoryTitle">空间美化</h2>':active&&editDates?'<h2 class="beCoupleCategoryTitle">纪念日设置</h2>'+dates:active&&coupleSection==='settings-gifts'?coupleGiftPage(s,c,m,true):active&&coupleSection==='settings-daily'?'<div id="coupleExtra"></div>':active&&coupleSection==='settings-meals'?'<div id="coupleMealWall" class="beMealWall"></div>':active&&coupleSection==='settings-pets'?'<article class="bePetPage" id="couplePets"></article>':!active?'<div class="beCouplePanel"><h2>属于两个人的空间</h2><p>从聊天发送邀请，双方确认后即可建立共同纪念册，并自动互通双方在本面具下的虚构手机消息。</p>'+(s?.status==='pending'?(s.inviter==='assistant'?'<div class="beCoupleInviteActions"><button onclick="couplePageAction(\'accept\')">接受邀请</button><button onclick="couplePageAction(\'decline\')">拒绝邀请</button></div>':'<button onclick="couplePageAction(\'cancel\')">撤回邀请</button>'):'')+'<button onclick="coupleGoChat()">去聊天 '+(s?.status==='pending'?'查看邀请':'发送邀请')+' ›</button></div>':active&&coupleSection==='pets'?'<article class="bePetPage" id="couplePets"></article>':active&&coupleSection==='gifts'?coupleGiftPage(s,c,m):active&&coupleSection==='meals'?'<div id="coupleMealWall" class="beMealWall"></div>' :active&&coupleSection==='achievements'?coupleMemoryAchievements(s):active&&coupleSection==='rewards'?'<div class="beMealWall beMealRewardsPage">'+window.__beCoupleMeals.mealRewardsMarkup(s.mealBook,window.__beCoupleMeals.mealWallet(db.coupleSpaces),coupleDay())+'</div>':active&&['daily','activity','love-notes','recipes','tastes','fridge','food-favorites','kitchen'].includes(coupleSection)?'<div id="coupleExtra"></div>':isCategory?'<h2 class="beCoupleCategoryTitle">'+category[1]+'</h2>'+coupleCategoryBody(coupleSection,dates) :coupleClockMarkup(s)+'<div class="beCoupleRoomEntry" id="coupleDashboardRoom" data-room-embedded="true" data-memory-open="true" data-memory-direct="true"><div class="beMemoryLoading" role="status">正在打开空间…</div></div>';
+ const body=coupleSection==='settings'?coupleSettingsBody(active,s):active&&coupleSection==='settings-linked'?beLinkedSettingsMarkup(c,m,s):coupleSection==='appearance'?'<h2 class="beCoupleCategoryTitle">空间美化</h2>':active&&editDates?'<h2 class="beCoupleCategoryTitle">纪念日设置</h2>'+dates:active&&coupleSection==='settings-gifts'?coupleGiftPage(s,c,m,true):active&&coupleSection==='settings-daily'?'<div id="coupleExtra"></div>':active&&coupleSection==='settings-meals'?'<div id="coupleMealWall" class="beMealWall"></div>':active&&coupleSection==='settings-pets'?'<article class="bePetPage" id="couplePets"></article>':!active?'<div class="beCouplePanel"><h2>属于两个人的空间</h2><p>从聊天发送邀请，双方确认后即可建立共同纪念册，并自动互通双方在本面具下的虚构手机消息。</p>'+(s?.status==='pending'?(s.inviter==='assistant'?'<div class="beCoupleInviteActions"><button onclick="couplePageAction(\'accept\')">接受邀请</button><button onclick="couplePageAction(\'decline\')">拒绝邀请</button></div>':'<button onclick="couplePageAction(\'cancel\')">撤回邀请</button>'):'')+'<button onclick="coupleGoChat()">去聊天 '+(s?.status==='pending'?'查看邀请':'发送邀请')+' ›</button></div>':active&&coupleSection==='pets'?'<article class="bePetPage" id="couplePets"></article>':active&&coupleSection==='gifts'?coupleGiftPage(s,c,m):active&&coupleSection==='meals'?'<div id="coupleMealWall" class="beMealWall"></div>' :active&&coupleSection==='achievements'?coupleMemoryAchievements(s):active&&coupleSection==='rewards'?'<div class="beMealWall beMealRewardsPage"><button type="button" onclick="beOpenGoldShop()">金币商店 ›</button>'+window.__beCoupleMeals.mealRewardsMarkup(s.mealBook,window.__beCoupleMeals.mealWallet(db.coupleSpaces),coupleDay())+'</div>':active&&['daily','activity','love-notes','recipes','tastes','fridge','food-favorites','kitchen'].includes(coupleSection)?'<div id="coupleExtra"></div>':isCategory?'<h2 class="beCoupleCategoryTitle">'+category[1]+'</h2>'+coupleCategoryBody(coupleSection,dates) :coupleClockMarkup(s)+'<div class="beCoupleRoomEntry" id="coupleDashboardRoom" data-room-embedded="true" data-memory-open="true" data-memory-direct="true"><div class="beMemoryLoading" role="status">正在打开空间…</div></div>';
  const appearanceUI=coupleSection==='appearance'?'<details class="beCoupleAppearance" open><summary>背景设置</summary>'+beBackgroundChoices('data-couple-tone',beSolidTone((db.coupleAppearance||{})[pair(c,m)]?.image)||(!(db.coupleAppearance||{})[pair(c,m)]?.image?beDefaultBackground():''))+'<label>更换背景<input type="file" accept="image/png,image/jpeg,image/webp" onchange="coupleWallpaper(this)" hidden></label><label>背景透明度<input type="range" min="0" max="100" id="coupleAlpha"></label><label>背景模糊<input type="range" min="0" max="20" id="coupleBlur"></label><button id="coupleReset">恢复默认背景</button></details>':'';
  const settingsBack=settingsRoute?'<button type="button" class="beCoupleSettingsBack" data-couple-link="'+(coupleSection==='settings'?'home':'settings')+'">‹ '+(coupleSection==='settings'?'空间首页':'设置')+'</button>':'';
  const pendingSettings=!active&&!settingsRoute?'<button type="button" data-couple-link="settings" class="beCoupleSettingsBack">设置 ›</button>':'';
@@ -6721,7 +6743,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.841'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.842'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
