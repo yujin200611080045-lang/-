@@ -80,7 +80,7 @@ test('all outline styles are safe, independently selectable and leave image clip
 });
 test('rewards page uses actual scoped claims, wallet and unlock progress',()=>{
  const book=add(add().book,'other','assistant',today,{caption:'好吃'}).book,markup=mealRewardsMarkup(book,15,today);
- assert.match(markup,/<strong>5<\/strong>/);assert.match(markup,/全部空间累计 15/);assert.match(markup,/2 \/ 4/);assert.match(markup,/1 \/ 7 天/);
+ assert.match(markup,/<strong>5<\/strong>/);assert.match(markup,/所有空间累计金币 15/);assert.match(markup,/2 \/ 4/);assert.match(markup,/1 \/ 7 天/);
  const html=readPhoneSource();
  assert.match(html,/data-couple-tab/);assert.match(html,/active&&coupleSection==='rewards'/);
 });

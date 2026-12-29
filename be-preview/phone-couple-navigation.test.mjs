@@ -30,8 +30,8 @@ test('dashboard starts in memory-only layout, with a live clock and settings dra
  assert.deepEqual(Array.from(f.ctx.coupleElapsed('2026-12-01',new Date(2026,11,2,3,4,5).getTime())),[1,3,4,5]);
 });
 test('feature subpages retain their routes without bottom navigation',()=>{
- const f=fixture();for(const [section,title] of Object.entries({intimacy:'双向信箱',memories:'旅行冰箱贴',life:'领养宠物',future:'纪念日',collection:'积分与成就'})){const markup=f.open(section);assert.ok(markup.includes(title));assert.match(markup,/data-couple-link="home"/);assert.doesNotMatch(markup,/beCoupleHeartNav/)}
- f.open('meals');assert.equal(f.rendered(),'meals');f.open('daily');assert.equal(f.rendered(),'daily');assert.match(f.open('rewards'),/实际成就/);f.open('activity');assert.equal(f.rendered(),'activity');
+ const f=fixture();for(const [section,title] of Object.entries({intimacy:'双向信箱',memories:'旅行冰箱贴',life:'领养宠物',future:'纪念日',collection:'金币与成就'})){const markup=f.open(section);assert.ok(markup.includes(title));assert.match(markup,/data-couple-link="home"/);assert.doesNotMatch(markup,/beCoupleHeartNav/)}
+ f.open('meals');assert.equal(f.rendered(),'meals');f.open('daily');assert.equal(f.rendered(),'daily');assert.match(f.open('rewards'),/实际成就/);assert.match(f.open('rewards'),/金币商店/);f.open('activity');assert.equal(f.rendered(),'activity');
 });
 test('pending spaces keep invitation actions and cannot access category menu',()=>{
  const f=fixture(false),markup=f.open('home');assert.match(markup,/接受邀请/);assert.doesNotMatch(markup,/beCoupleHeartNav|data-couple-tab=/);
