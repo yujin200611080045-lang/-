@@ -1,11 +1,11 @@
-import {readPhoneSource} from './phone-core-source-fixture.mjs';
+import {readPhoneSource,inspectorSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {createModelTasks} from './phone-model-tasks.mjs';
 const html=readPhoneSource();
-const source=html.slice(html.indexOf("let pending=false,view='home'"),html.indexOf('window.__beDesktop.migrateSharedWorldBook(db);'))+
+const source=inspectorSource(html)+html.slice(html.indexOf("let pending=false,view='home'"),html.indexOf('window.__beDesktop.migrateSharedWorldBook(db);'))+
  html.slice(html.indexOf('function restoreRoleSession('),html.indexOf('function storeExperiment('))+
  html.slice(html.indexOf('function experimentBusy('),html.indexOf('function clearChat('))+
  html.slice(html.indexOf('let socialOpenSerial='),html.indexOf('async function socialChangeIdentity('))+

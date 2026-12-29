@@ -1,4 +1,4 @@
-import {readPhoneSource} from './phone-core-source-fixture.mjs';
+import {readPhoneSource,inspectorSource} from './phone-core-source-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -15,11 +15,11 @@ const conversation=renderPreset({name:'甲'},{name:'乙'});
 assert.match(conversation,/你是 甲，正在与 乙 进行线上交流/);
 assert.match(conversation,/长度和气泡数量随内容变化/);
 assert.match(conversation,/不理解为实际发生的行为/);
-assert.match(conversation,/按自身关注点参与交流/);
+assert.match(conversation,/自己的知识、经历、兴趣和未尽思绪影响注意力/);
 assert.doesNotMatch(conversation,/\{\{(?:char|user)\}\}/);
 assert.doesNotMatch(conversation,/你必须结合自己的身份资料，适当分享|尽可能多地表达自己的感受/);
 assert.doesNotMatch(conversation,/No two bubbles|count must vary/);
-const body=lab.slice(lab.indexOf('function beHistoryBeforePending('),lab.indexOf('function chatModelHistory('))+lab.split('\n').find(l=>l.startsWith('function buildChatInput('));
+const body=lab.slice(lab.indexOf('function beVoiceEndingCue('),lab.indexOf('function chatVoiceInstructions('))+lab.slice(lab.indexOf('function beHistoryBeforePending('),lab.indexOf('function chatModelHistory('))+lab.split('\n').find(l=>l.startsWith('function buildChatInput('));
 let cognition=false;
 const engine={...C,view:()=>({enabled:cognition}),contextBudget:()=>({summaryCount:4,summaryChars:1000}),budgetChatHistory:rows=>({recent:rows,older:[],stats:{}})};
 const world={__beCognitive:{CognitiveCore:engine},__beDesktop:desktop,__beMemorySummary:{hybridHistory:()=>({recent:history,older:[],summaries:[],recentStart:0,stats:{}})}};
@@ -37,7 +37,7 @@ assert.ok(persona.length>30000&&language.length>3000);
 const guardedSource=lab.slice(lab.indexOf('function beFormalReplyPayload('),lab.indexOf('async function beLogCognitiveFailure('));
 const requestBodySource=lab.slice(lab.indexOf('function styleLabRequestBody('),lab.indexOf('function styleLabUsage('));
 const sent=[];
-const guarded=vm.runInNewContext(guardedSource+'\n'+requestBodySource+'\nbeGuardedChatRequest',{
+const guarded=vm.runInNewContext(inspectorSource(lab)+guardedSource+'\n'+requestBodySource+'\nbeGuardedChatRequest',{
  ...box,
  window:{...world,__beChatRepeat:{generateSingleChatReply:async({generate})=>generate('避免重复回复')}},
  beSearchRoleRule:empty,beChatVisionEvidence:async()=>'',beAttachStickerImages:messages=>messages,beSearchAvailable:no,beCreativeFactsPrompt:empty,beSearchQuery:empty,beFreshSearchClaim:no,
@@ -51,7 +51,7 @@ for(const replyLanguageMode of ['natural','legacy']){
    const c=formal({id:'long-role',name:'长人设角色',prompt:persona,languageExamples:language,timeEnabled:false,replyLanguageMode,promptLayout,personaMode:'network'}).c;
    assert.equal(c.personaMode,'original');
    const res=build(c,{},'近况如何',new Date(),history,null);
-   const n2=renderPreset(c,{});
+   const n2=box.renderOnlinePreset(c,{},{formalN2:true,current:'近况如何'});
    assert.ok(res.messages[0].content.startsWith('【当前回复身份】'));
    assert.ok(res.messages[0].content.indexOf(persona)<res.messages[0].content.indexOf(n2));
    assert.ok(res.messages[0].content.includes('【辅助演绎规则 · 不替代原始人设】'));

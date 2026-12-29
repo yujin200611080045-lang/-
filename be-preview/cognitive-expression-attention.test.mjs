@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {reciprocalConversationCue,roleClock,roleClockInstruction,acknowledgementCue,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,finalizeReplyLayout,selectiveExpressionRule,subjectiveContinuityRule,independentAttention,finalizeLiveCognitionBudget} from './cognitive-core.mjs';
 
+import {readPhoneSource} from './phone-core-source-fixture.mjs';
+const html=readPhoneSource();
+const preset=Function('window',html.slice(html.indexOf('const onlinePresetEntries='),html.indexOf('function formalChatConfig('))+';return renderOnlinePreset({id:"r"}, {})')({});
 const t=n=>new Date(Date.UTC(2026,0,1,0,n)).toISOString();
 const reply=(id,n,extra={})=>({id,role:'assistant',time:t(n),content:'sent '+id,innerVoice:'voice '+id,unspokenWords:'unsent '+id,...extra});
 
@@ -44,12 +47,12 @@ test('both formal N2 layouts apply one expression rule, preserve identity, actua
   assert.equal(system.split(selectiveExpressionRule).length,2);
   assert.ok(system.includes(base[0].content));
   assert.match(system,/最终聊天正文格式/);
-  assert.match(system,/专属人设与语言要求优先/);
-  assert.match(system,/认知摘要与后天倾向不能无证据替换人格/);
-  assert.match(system,/不得把人物原有的不满、私心、情绪强度或不成熟的表达润色成通用的体贴话术/);
-  assert.match(system,/不为证明个性添加负面情绪/);
-  assert.match(system,/检查当前情境是否触及原始人设中的具体反应条件/);
-  assert.match(system,/心声遵循正式聊天的心声规则/);
+  assert.match(system,/按专属人设与语言表达/);
+  assert.match(system,/认知摘要.*不能代替本人判断/);
+  assert.match(system,/不满、私心、矛盾和真实情绪，不为体贴抹平它们/);
+  assert.match(system,/也不刻意添戏/);
+  assert.match(system,/核对具体称呼、语言样例、心理反应及行为是否属于当前阶段/);
+  assert.match(system,/心声停在当下的感受或念头，不写回复策略/);
   assert.match(system,/心声、认知数据及手机操作字段仍遵循各自的输出协议/);
  }
  assert.deepEqual(finalizeReplyLayout(base,{}),base);
@@ -83,9 +86,9 @@ test('both chat layouts check repeated communicative purpose without forcing top
  for(const layout of ['single-v1','layered-v1']){
   const out=finalizeReplyLayout([{role:'system',content:'persona'},{role:'user',content:'嗯嗯'}],{layout,baseVariant:'N2-cn-v1'});
   const system=out.filter(r=>r.role==='system').map(r=>r.content).join('\n');
-  assert.match(system,/交流行为及语义目的的重复/);
-  assert.match(system,/已有确认且无新需要时，不再寻找下一项事务/);
-  assert.match(system,/保留真正必要的关心、确认和连续讨论，不硬换话题/);
+  assert.match(system,/是否只换了说法，仍在反复分析对方、照料、叮嘱、顺从、盘问或索取确认/);
+  assert.match(system,/没有新需要时，不另找一件事重复同一种关心/);
+  assert.match(system,/保留真实好奇、必要澄清、实际求助/);
  }
 });
 
@@ -93,24 +96,24 @@ test('short confirmations are contextual cues, not agreement expansion or a forc
  const base=[{role:'system',content:'persona'},{role:'assistant',content:'见面时能抱一下吗'}];
  for(const content of ['嗯','知道了！','可以的','OK']){
   const messages=[...base,{role:'user',content}];
-  assert.match(acknowledgementCue(messages),/不预判真实情绪、同意范围或话题是否结束/);
+  assert.match(acknowledgementCue(messages),/不据此猜心情或扩大同意范围.*尊重告别和暂停/);
   for(const layout of ['single-v1','layered-v1']){
    const out=finalizeReplyLayout(messages,{layout,baseVariant:'N2-cn-v1'});
    const system=out.filter(x=>x.role==='system').map(x=>x.content).join('\n');
    assert.match(system,/本轮会话形式提示/);
-   assert.match(system,/不扩大亲密许可/);
+   assert.match(system,/不能扩大许可/);
    assert.deepEqual(out.filter(x=>x.role!=='system'),messages.filter(x=>x.role!=='system'));
   }
  }
  for(const content of ['嗯，我很想你','可以，但是不要太久','嗯？','[表情包：嗯]','知道了！\n还有一件事'])assert.equal(acknowledgementCue([...base,{role:'user',content}]),'');
  assert.equal(acknowledgementCue([{role:'user',content:'嗯'}]),'');
- assert.match(selectiveExpressionRule,/不把每次肯定当成加码机会/);
- assert.match(selectiveExpressionRule,/不把同一期待反复扩写为更强烈的幻想/);
- assert.match(selectiveExpressionRule,/好感不证明了解、信任、照料责任、占有欲、控制欲或承诺/);
+ assert.match(selectiveExpressionRule,/短确认只在共同语境中有效/);
+ assert.match(selectiveExpressionRule,/不把同一期待逐轮升级为幻想/);
+ assert.match(preset,/好感不证明了解、信任、照料责任、占有欲、控制欲或承诺/);
 });
 
-test('historical persona contact date is not the present clock or a new contact event',()=>{const clock=roleClock({when:'2026-12-25T10:00:00Z',roleZone:'Europe/Paris',deviceZone:'Asia/Shanghai',history:[]});assert.equal(clock.roleLocal.date,'2026-12-25');const rule=roleClockInstruction(clock);assert.match(rule,/历史背景，不是本轮正在发生的剧情/);assert.match(rule,/若历史事件年份不明，不擅自补年份/);for(const layout of ['single-v1','layered-v1']){const out=finalizeReplyLayout([{role:'system',content:'11月8日生日当天加好友'},{role:'user',content:'你好'}],{layout,baseVariant:'N2-cn-v1'});const system=out.filter(x=>x.role==='system').map(x=>x.content).join('\n');assert.match(system,/11月8日生日当天加好友/);assert.match(system,/首次线上消息、空聊天记录、重置、重新打开会话不等于刚认识或刚加好友/);assert.match(system,/当前日期以本轮 roleLocal.date 为准/);assert.match(system,/未启用时钟时不猜当前日期/)}assert.match(selectiveExpressionRule,/不把图中形象变成第三方话题/)});
+test('historical persona contact date is not the present clock or a new contact event',()=>{const clock=roleClock({when:'2026-12-25T10:00:00Z',roleZone:'Europe/Paris',deviceZone:'Asia/Shanghai',history:[]});assert.equal(clock.roleLocal.date,'2026-12-25');const rule=roleClockInstruction(clock);assert.match(rule,/历史背景，不是本轮正在发生的剧情/);assert.match(rule,/若历史事件年份不明，不擅自补年份/);for(const layout of ['single-v1','layered-v1']){const out=finalizeReplyLayout([{role:'system',content:'11月8日生日当天加好友'},{role:'user',content:'你好'}],{layout,baseVariant:'N2-cn-v1'});const system=out.filter(x=>x.role==='system').map(x=>x.content).join('\n');assert.match(system,/11月8日生日当天加好友/);assert.match(system,/首次线上消息、空聊天记录、重置、重新打开会话不等于刚认识或刚加好友/);assert.match(system,/当前日期以本轮 roleLocal.date 为准/);assert.match(system,/未启用时钟时不猜当前日期/)}assert.match(preset,/不把图中形象变成第三方话题/)});
 
-test('reciprocal conversation cue checks consecutive question-form turns without imposing a question limit',()=>{const messages=[{role:'system',content:'persona'},{role:'assistant',content:'今天过得开心吗？'},{role:'user',content:'还好'},{role:'assistant',content:'晚上打算做什么呢'},{role:'user',content:'你不熬夜吗'}];assert.match(reciprocalConversationCue(messages),/单向采访/);for(const layout of ['single-v1','layered-v1']){const out=finalizeReplyLayout(messages,{layout,baseVariant:'N2-cn-v1'});const system=out.filter(x=>x.role==='system').map(x=>x.content).join('\n');assert.match(system,/跨轮交流结构自检/);assert.match(system,/禁止主体性退让/);assert.match(system,/不规定分享频率或提问数量/);assert.deepEqual(out.filter(x=>x.role!=='system'),messages.filter(x=>x.role!=='system'))}assert.equal(reciprocalConversationCue(messages.slice(0,3)),'');assert.equal(reciprocalConversationCue([...messages,{role:'assistant',content:'我一般十二点睡'},{role:'user',content:'嗯'}]),'');assert.match(selectiveExpressionRule,/禁止无实质内容的回应/);assert.match(selectiveExpressionRule,/真正有交流动机的好奇/)});
+test('reciprocal conversation cue checks consecutive question-form turns without imposing a question limit',()=>{const messages=[{role:'system',content:'persona'},{role:'assistant',content:'今天过得开心吗？'},{role:'user',content:'还好'},{role:'assistant',content:'晚上打算做什么呢'},{role:'user',content:'你不熬夜吗'}];assert.match(reciprocalConversationCue(messages),/最近两轮都有疑问形式/);for(const layout of ['single-v1','layered-v1']){const out=finalizeReplyLayout(messages,{layout,baseVariant:'N2-cn-v1'});const system=out.filter(x=>x.role==='system').map(x=>x.content).join('\n');assert.match(system,/跨轮交流结构自检/);assert.match(system,/回到你自己的实际反应/);assert.match(system,/双方约好的问答或确实影响答案的澄清照常继续/);assert.deepEqual(out.filter(x=>x.role!=='system'),messages.filter(x=>x.role!=='system'))}assert.equal(reciprocalConversationCue(messages.slice(0,3)),'');assert.equal(reciprocalConversationCue([...messages,{role:'assistant',content:'我一般十二点睡'},{role:'user',content:'嗯'}]),'');assert.match(preset,/不要用常识、泛泛评价、复述或惯性反问代替回答/);assert.match(selectiveExpressionRule,/保留真实好奇/)});
 
 test('persona stage policy keeps original custom stages and conditions above generic intensity',()=>{const persona='初识：礼貌。好感期：尚不自知。热恋期：称呼宝宝。';for(const layout of ['single-v1','layered-v1']){const out=finalizeReplyLayout([{role:'system',content:persona},{role:'user',content:'你好'}],{layout,baseVariant:'N2-cn-v1',traitPriority:'情绪浓度强化'});const system=out.filter(r=>r.role==='system').map(r=>r.content).join('\n');assert.equal(system.split(persona).length,2);assert.match(system,/以其原文条件为准/);assert.match(system,/禁止提前激活后期表现/);assert.match(system,/删除来自尚未成立阶段或辅助模块的越级特征/);assert.match(system,/保留原始人设当前允许的情绪强度/);}});

@@ -3,7 +3,7 @@ import test from 'node:test';
 import {roleClock,localRoleTime,validRoleZone,contactRhythm} from './cognitive-core.mjs';
 function legacy(history,when,roleZone,deviceZone){
  const now=new Date(when),configured=validRoleZone(roleZone),device=validRoleZone(deviceZone)||'UTC',zone=configured||device;
- const valid=history.filter(r=>r.time&&Number.isFinite(Date.parse(r.time))&&Date.parse(r.time)<=now.getTime());
+ const valid=history.filter(r=>['user','assistant'].includes(r.role)&&!r.chatHidden&&r.action!=='silent'&&r.time&&Number.isFinite(Date.parse(r.time))&&Date.parse(r.time)<=now.getTime());
  let tail=valid.length;while(tail>0&&valid[tail-1].role==='user')tail--;
  const queued=valid.slice(tail),prior=valid.slice(0,tail),last=prior.at(-1),lastRole=prior.findLast(r=>r.role==='assistant');
  const point=r=>r?{actor:r.role==='assistant'?'role':'player',instant:new Date(r.time).toISOString(),roleLocal:localRoleTime(r.time,zone),elapsedMinutes:Math.floor((now.getTime()-Date.parse(r.time))/60000)}:null;
@@ -19,4 +19,13 @@ test('backward time scan matches full-history computation for queued, future, in
  }
  assert.equal(localRoleTime('2026-03-08T09:59:00Z',roleZone).time,'01:59');
  assert.equal(localRoleTime('2026-03-08T10:01:00Z',roleZone).time,'03:01');
+});
+
+test('non-dialogue events cannot complete pending input or replace the last reply',()=>{
+ const when='2026-03-08T10:02:00Z',time='2026-03-08T10:00:00Z';
+ const rows=[{role:'assistant',time},{role:'user',time:when}];
+ const clock=history=>roleClock({history,when,roleZone:'UTC',deviceZone:'UTC'});
+ for(const extra of [{role:'system'},{role:'assistant',chatHidden:true},{role:'assistant',action:'silent'}]){
+  assert.deepEqual(clock([...rows,{...extra,time:when}]),clock(rows));
+ }
 });

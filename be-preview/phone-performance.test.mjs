@@ -1,4 +1,4 @@
-import {readPhoneSource} from './phone-core-source-fixture.mjs';
+import {readPhoneSource,inspectorSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -68,7 +68,7 @@ test('automatic reflection timer cancels on background and resumes without repla
 // Ordinary chat commits request logs together with the accepted reply; unrelated
 // calls still retain their previous durable start/end saves.
 test('scoped normal chat defers only its usage log snapshots',async()=>{
- const source=slice(html,'async function requestDirect(','async function sendMessage(');
+ const source=inspectorSource(html)+slice(html,'async function requestDirect(','async function sendMessage(');
  for(const [kind,defer,fail,expected] of [['chat',true,false,0],['cognitive-decision',true,false,0],['chat',false,false,2],['reflection',true,false,2],['chat',true,true,0]]){
   let saves=0,calls=0;const logs=[];
   const ctx=vm.createContext({URL,AbortController,DOMException,Date,JSON,setTimeout:()=>0,clearTimeout(){},keys:{},view:'home',pair:()=> 'p',beChatMutation:fn=>fn(),usageFor:()=>logs,save:async()=>{saves++},fetch:async()=>{calls++;if(fail)throw Error('network');return {ok:true,json:async()=>({choices:[{message:{content:'reply'},finish_reason:'stop'}],usage:{prompt_tokens:11,completion_tokens:3}})}},styleLabRequestBody:()=>({}),styleLabUsage:()=>({}),showGeneration(){},finishGeneration(){},requestLabel:()=>'',diaTracePut:async()=>{}});

@@ -118,7 +118,8 @@ test('couple shares are searchable cognitive materials with scoped ownership, ti
  assert.equal(context.personalLife.activity.name,'刚买菜');assert.equal(context.experienceCandidates,undefined);
  assert.match(buildRoleMealMessages({cognition:context})[0].content,/认知中枢当前资料.*[\s\S]*刚买菜/);
  const html=readPhoneSource();
- assert.match(html,/mealMemoryMaterials\(db.coupleSpaces\?\.\[scope.branchId\]\?\.mealBook\)/);
+ assert.ok(html.includes("space=db.coupleSpaces?.[pair(c,m)],active=space?.status==='active'"));
+ assert.ok(html.includes("space:active?[...(window.__beCoupleMeals?.mealMemoryMaterials(space.mealBook)"));
  assert.match(html,/core.prepareApp\(db.cognitiveHub,scope,query,now.toISOString\(\),undefined/);
 });
 

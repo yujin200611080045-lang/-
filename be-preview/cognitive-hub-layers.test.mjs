@@ -27,7 +27,7 @@ test('default archive is read only; edit saves then displays correction, logs ar
   hub=StateStore.write(hub,scope,{...b,state:{...b.state,personality:[{eventId:'init',text:'安静',kind:'subjective'}]}});
   mountCognitiveHub(root,{roles:[{id:'r',name:'角色',prompt:'设定'}],masks:[{id:'m',name:'面具'}],selected,scopeFor:()=>scope,read:()=>hub,legacy:()=>[],pending:()=>0,reviseRecord:async(s,k,e,v)=>{hub=core.reviseRecord(hub,s,k,e,v)},editMemory:()=>{},reflectionStatus:()=>null});
   const click=label=>{const item=flatten(root).find(e=>e.tag==='button'&&content(e)===label);assert.ok(item,label);return item.onclick()};
-  assert.equal(selected.layer,'display');assert.ok(content(root).includes('自我'));assert.ok(content(root).includes('社交'));assert.ok(!content(root).includes('核心人格'));assert.ok(!content(root).includes('认知日志'));assert.ok(!content(root).includes('立即反思'));
+  assert.equal(selected.layer,'display');assert.ok(content(root).includes('自我'));assert.ok(content(root).includes('关系'));assert.ok(!content(root).includes('核心人格'));assert.ok(!content(root).includes('认知日志'));assert.ok(!content(root).includes('立即反思'));
   click('自我');assert.ok(content(root).includes('安静'));assert.equal(flatten(root).filter(e=>e.tag==='textarea').length,0);
   click('编辑');assert.ok(content(root).includes('认知日志'));
   click('人格1 项›');const input=flatten(root).find(e=>e.tag==='textarea');input.value='活泼';await click('保存修订');
@@ -68,7 +68,7 @@ test('role chooser follows only the live chat mask and renders relationship grap
   assert.equal(shown,null);assert.equal(selected.roleId,null);assert.equal(selected.maskId,'m');assert.ok(content(root).includes('选择角色'));assert.ok(content(root).includes('角色乙'));
   flatten(root).find(e=>e.attrs['aria-label']==='查看 角色甲 的认知').onclick();
   assert.equal(shown,'r');assert.equal(selected.maskId,'m');assert.equal(flatten(root).filter(e=>e.tag==='select').length,0);
-  flatten(root).find(e=>e.tag==='button'&&content(e)==='社交').onclick();
+  flatten(root).find(e=>e.tag==='button'&&content(e)==='关系').onclick();
   assert.ok(flatten(root).some(e=>e.attrs['aria-label']==='角色社会关系图'));
   assert.ok(!content(root).includes('其他面具'));assert.ok(!content(root).includes('恋人'));
   activeMask='m2';tick();assert.equal(selected.maskId,'m2');assert.ok(content(root).includes('其他面具'));
@@ -95,7 +95,7 @@ test('reader separates growth and memories, restores older life events and keeps
   const click=label=>{const item=flatten(root).find(e=>e.tag==='button'&&content(e)===label);assert.ok(item,label);return item.onclick()};
   assert.ok(content(root).includes('我的成长与变化'));assert.ok(content(root).includes('新的自我认识'));
   assert.ok(!content(root).includes('自身主题的普通记忆'));assert.ok(!content(root).includes('生活经历编号'));assert.ok(!content(root).includes('尚未实现的计划'));
-  click('全部记忆');assert.ok(content(root).includes('记忆档案'));assert.ok(!content(root).includes('近期记忆调用反馈'));assert.ok(!content(root).includes('无效经历'));assert.ok(!content(root).includes('尚未实现的计划'));
+  click('经历与记忆');assert.ok(content(root).includes('记忆档案'));assert.ok(!content(root).includes('近期记忆调用反馈'));assert.ok(!content(root).includes('无效经历'));assert.ok(!content(root).includes('尚未实现的计划'));
   const search=flatten(root).find(e=>e.attrs['aria-label']==='搜索记忆档案');
   search.value='生活经历编号0';search.oninput();assert.ok(content(root).includes('生活经历编号0'));
   search.value='钢琴课亲历';search.oninput();assert.equal(flatten(root).filter(e=>e.tag==='p'&&e.textContent==='钢琴课亲历').length,1);

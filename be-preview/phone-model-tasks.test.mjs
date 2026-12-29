@@ -1,4 +1,4 @@
-import {readPhoneSource} from './phone-core-source-fixture.mjs';
+import {readPhoneSource,inspectorSource} from './phone-core-source-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createModelTasks} from './phone-model-tasks.mjs';
@@ -115,7 +115,7 @@ test('role network requests keep a five-minute fetch deadline and report local t
  const html=readPhoneSource();
  const start=html.indexOf('async function requestDirect('),end=html.indexOf('\nasync function sendMessage(',start);
  assert.ok(start>=0&&end>start);
- const code=html.slice(start,end),logs=[],messages=[],order=[];let wait,fire,count=0,mode='timeout';
+ const code=inspectorSource(html)+html.slice(start,end),logs=[],messages=[],order=[];let wait,fire,count=0,mode='timeout';
  const deps={
   keys:{},usageFor:()=>logs,save:async()=>{order.push('save')},showGeneration:()=>{},requestLabel:x=>x,
   finishGeneration:(_state,detail)=>messages.push(detail),styleLabRequestBody:()=>({}),styleLabUsage:()=>({}),setTimeout:(fn,ms)=>{order.push('timer');wait=ms;fire=fn;return 1},clearTimeout:()=>{},

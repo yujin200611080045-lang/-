@@ -2,7 +2,16 @@ import {readPhoneSource} from './phone-core-source-fixture.mjs';
 import vm from 'node:vm';import fs from 'node:fs';import assert from 'node:assert/strict';
 import * as api from './phone-offline.mjs';
 import {offlineWorldBookContext} from './phone-desktop.mjs';
-const html=readPhoneSource(),source=html.slice(html.indexOf('let beOfflineSelection='),html.indexOf('let beCognitiveSelection;'));
+const html=readPhoneSource();
+const source=[
+ ['function beGomokuMemory(', 'function beOpenGomoku('],
+ ['function beCreativeMemory(', 'function beCreativeChatGate('],
+ ['let beOfflineSelection=', 'let beCognitiveSelection;']
+].map(([from,to])=>{
+ const start=html.indexOf(from),end=html.indexOf(to,start);
+ assert.ok(start>=0&&end>start,from);
+ return html.slice(start,end);
+}).join('\n');
 let n=0,fail=false,malformed=false,prompts=[],writes=[],alerts=[],online=[],fullOnline=null,nextResponse=null,recoveryResponses=[];
 const db={cards:[{id:'r1',name:'角色甲'},{id:'r2',name:'角色乙'}],masks:[{id:'m1',name:'面具甲',offlineRecords:[{id:'old'}]}],sharedWorldBook:[],cognitiveHub:null};
 const context=vm.createContext({db,view:'offlinechat',pending:false,shell:{querySelector:()=>null},window:{__beOffline:api,__beDesktop:{offlineWorldBookContext,orderedWorldBookEntries:()=>[],worldBookContext:()=>({before:'',after:''})},__beCognitive:{CognitiveCore:{view:()=>({enabled:false})}}},uid:()=>String(++n),

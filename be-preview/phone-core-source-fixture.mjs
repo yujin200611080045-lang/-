@@ -7,3 +7,10 @@ export function readPhoneSource(){
  if(!core.trim()||html.includes('id="beCoreScript"')||!html.includes('</body>'))throw Error('unexpected core layout');
  return html.replace('</body>',()=>'<script type="text/plain" id="beCoreScript">'+core+'</script></body>');
 }
+
+// Use the real inactive inspector path in isolated request and reply tests.
+export function inspectorSource(html){
+ const start=html.indexOf('function beInspectStart('),end=html.indexOf('function beInspectMarkup(',start);
+ if(start<0||end<=start)throw Error('missing turn inspection functions');
+ return 'const beTurnInspectors=new WeakMap();\n'+html.slice(start,end);
+}

@@ -416,7 +416,7 @@ function beTraitExampleCandidates(entry,context){
   const quote=direct&&raw.length<=720?raw:'';
   const example=[note&&'表达要点：'+note,quote&&'原例：'+quote].filter(Boolean).join('\n');
   if(!example)return [];
-  return [{id:entry.id,n,example,direct,source:direct?'当轮':'承接',score:direct?direct*4+Math.min(2,keys.filter(k=>recent.includes(k)).length):1}];
+  return [{id:entry.id,n,example,direct,specificity:Math.max(0,...match.map(k=>k.length)),source:direct?'当轮':'承接',score:direct?direct*4+Math.min(2,keys.filter(k=>recent.includes(k)).length):1}];
  });
 }
 // Only omit complete built-in paragraphs repeated verbatim by N2's final system block.
@@ -428,7 +428,7 @@ function beOnlinePresetPlan(c,m,context){
  const rows=beOnlinePresetEntries().filter(e=>beOnlinePresetEnabled(e,c,m));
  const fullChars=rows.reduce((n,e)=>n+e.content.length,0);
  if(context==null)return {rows,mode:'full',selected:[],chars:fullChars,fullChars};
- const ranked=rows.flatMap(e=>beTraitExampleCandidates(e,context)).sort((a,b)=>b.score-a.score||a.n-b.n);
+ const ranked=rows.flatMap(e=>beTraitExampleCandidates(e,context)).sort((a,b)=>b.score-a.score||b.specificity-a.specificity||a.n-b.n);
  const selected=[];let used=0;
  for(const x of ranked){
   if(selected.length===2)break;
