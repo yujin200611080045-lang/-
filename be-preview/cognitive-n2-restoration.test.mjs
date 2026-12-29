@@ -167,6 +167,7 @@ const initiativeWindow={
  __beCoupleMeals:{mealCognitiveContext:()=>({})},__beLinkedAccounts:{linkedState:()=>null},
 };
 vm.runInNewContext(initiativeSource,{
+ onlinePresetEntries:[{id:'natural-life-sharing'}],beOnlinePresetEnabled:(e,c,m)=>{assert.equal(e.id,'natural-life-sharing');assert.equal(c.id,'r');assert.equal(m.id,'m');return true;},
  window:initiativeWindow,db:{cards:[initiativeCard],masks:[initiativeMask],sharedWorldBook:box.db.sharedWorldBook},beCognitiveScope:()=>initiativeScope,beCognitivePreset:()=>({url:'https://example.invalid',model:'mock'}),
  historyFor:()=>[],view:'home',beChatJobs:new Map(),beChatSending:new Set(),beHasUnansweredBubble:no,chatModelHistory:r=>r,beRoleClock:()=>null,beCognitiveMaterials:()=>({}),beOnlineExperienceContext:empty,
  chatPersonaContext:c=>{assert.equal(c.personaMode,'original');return c.prompt;},languageOriginal:c=>c.languageExamples,publicChatIdentity:empty,timeContext:empty,
