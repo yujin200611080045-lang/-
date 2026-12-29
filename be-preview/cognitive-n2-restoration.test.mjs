@@ -232,6 +232,7 @@ for(const promptLayout of ['layered-v1','single-v1']){
  assert.equal(systems.split(stagePersona).length,2);
  assert.ok(systems.indexOf(stagePersona)<systems.indexOf('【辅助演绎规则 · 不替代原始人设】'));
  assert.match(systems,/尚未成立的阶段不得借专项强化提前激活/);
- assert.match(systems,/不以系统阶段名、数值或历史错误输出替代/);
+ assert.match(systems,/依据原文定义及实际相处证据判断当前适用阶段/);
+ assert.match(systems,/数值、辅助案例和旧回复不能提前激活后期设定/);
  assert.equal(metrics.promptLayout.roleSource.personaFirst,true);
 }
