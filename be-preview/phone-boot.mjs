@@ -51,7 +51,7 @@ import { cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } fro
 
 import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=726';
 
-import * as offstage from './phone-offstage.mjs?v=24';
+import * as offstage from './phone-offstage.mjs?v=25';
 import * as rolePhone from './phone-role-device.mjs?v=14';
 import * as loveCommission from './phone-love-commission.mjs?v=6';
 import * as linkedAccounts from './phone-linked-accounts.mjs?v=3';
@@ -491,7 +491,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=871',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=872',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
