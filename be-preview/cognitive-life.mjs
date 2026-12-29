@@ -92,7 +92,7 @@ function evolveShares(life,event,update,source){
  }
  return rows.slice(-10);
 }
-function shareContext(life,now){
+function shareContext(life,now,query){
  const rows=(life.shares??[]).filter(r=>Date.parse(r.updatedAt)<=now&&now-Date.parse(r.updatedAt)<14*shareDay);
  const sent=rows.filter(r=>r.status==='sent').map(r=>{
   const {feedbackHistory=[],...current}=r;
@@ -106,9 +106,24 @@ function shareContext(life,now){
   if(!r.parentId)return true;
   const p=parent(r);
   return !!p&&p.signal!=='stop'&&(p.signal!=='later'||now-Date.parse(p.feedbackAt)>=6*3600000);
- }).sort((a,b)=>Number(parent(b)?.signal==='invite')-Number(parent(a)?.signal==='invite')||Date.parse(b.updatedAt)-Date.parse(a.updatedAt)).slice(0,3);
- const recent=sent.sort((a,b)=>Date.parse(b.feedbackAt||b.updatedAt)-Date.parse(a.feedbackAt||a.updatedAt)).slice(0,2);
- return [...pending.map(r=>{const p=parent(r);return p?{...r,previousTopic:p.topic,previousSignal:p.signal||'neutral'}:r}),...recent];
+ }).sort((a,b)=>Number(parent(b)?.signal==='invite')-Number(parent(a)?.signal==='invite')||Date.parse(b.updatedAt)-Date.parse(a.updatedAt)); 
+ // Reserve at most one place per list for topical recall. Keep eligibility and tie order.
+ const tokens=recallTokens(query);
+ function select(ranked,limit){
+  if(!tokens.size||ranked.length<=limit)return ranked.slice(0,limit);
+  let best=-1,high=0;
+  ranked.forEach((row,i)=>{
+   const terms=recallTokens([row.topic,parent(row)?.topic].filter(Boolean).join(' '));
+   let score=0;
+   for(const term of terms)if(tokens.has(term))score++;
+   if(score>high){high=score;best=i}
+  });
+  const result=ranked.slice(0,limit);
+  if(best>=limit)result[limit-1]=ranked[best];
+  return result;
+ }
+ const recent=sent.sort((a,b)=>Date.parse(b.feedbackAt||b.updatedAt)-Date.parse(a.feedbackAt||a.updatedAt)); 
+ return [...select(pending,3).map(r=>{const p=parent(r);return p?{...r,previousTopic:p.topic,previousSignal:p.signal||'neutral'}:r}),...select(recent,2)];
 }
 export function evolveLife(previous,event){
  const update=event.lifeUpdate;
@@ -222,7 +237,7 @@ export function lifeContext(life,when,{full=false,query=''}={}){
  const now=Date.parse(when),visible=t=>Date.parse(t)<=now,overdue=t=>t&&Date.parse(t)<=now;
  const activity=life.activity&&visible(life.activity.updatedAt)?life.activity:null;
  const plans=life.plans.filter(p=>visible(p.updatedAt)&&(full||p.status==='planned'));
- const shares=shareContext(life,now);
+ const shares=shareContext(life,now,query);
  const events=life.events.filter(e=>visible(e.time)).slice(full?-24:-3);
  const social=lifeSocialContext(life.social,when,{full,query,activity:activity?.status==='active'?activity.name:'',plans:plans.filter(p=>p.status==='planned').map(p=>p.text)});
  return {
@@ -234,4 +249,4 @@ export function lifeContext(life,when,{full=false,query=''}={}){
   ...(life.body&&visible(life.body.time)?{body:life.body}:{}),
  };
 }
-export const lifePrompt='【想告诉对方的事】personalLife.shares 只属于你与当前对象。pending 是还想说的，deferred 是曾搁置的，sent 已说过；feedback 是对方原话，只影响相关话题，别从简短回应推断厌烦。核对近期对话，已讲过的只在有进展或对方接话时延续。认知 JSON 的 life_update 可含 share（每轮至多一项）：确有想留到以后说的个人见闻或念头用 {action:"keep",topic:"我想说的具体细节",why:"我为什么想告诉这个人"}；已有话题出现确实想说的新细节时，keep 另填 parentId 指向相应 sent，不把旧事换词重存。本轮说出了已有条目用 {action:"sent",id,quote:"逐字摘录本轮正文中体现此事的至少四个字符"}；即兴分享了值得延续的新见闻时用 {action:"sent",topic,quote} 不填 id，quote 同样须逐字取自正文。暂缓用 {action:"defer",id}，已说过或失去兴趣用 {action:"drop",id}。对方明确回应已分享内容时可另记 life_update.shareFeedback:{id,quote:"对方本轮一条完整原话",signal}。仅针对对应 sent，明确想继续听用 invite，暂时没空用 later，明确拒绝再谈用 stop，其余用 neutral；允许对方后来改口。简短应答、沉默和时间间隔不作反馈。结合自己分享的初衷、情绪和动机理解回应，确有感受时沿用 emotion_delta、motivation_delta，不按反馈自动加减好感。优先考虑对方想了解的新进展，也可以有自己的顾虑；暂缓尊重对方时间，拒绝后不主动重提。禁止把未说的话、照料任务、用户隐私或猜想记为经历。无需为了记录推迟此刻想说的话。【个人生活记录】personalLife 是已保存的个人生活信息，供按 N2 自主交流时调用，不是行为指令或活动清单。此前活动与计划的记录只代表此前状态；有预计结束时间或长时间未更新的活动需要依据本轮实际确定的生活内容核对，而不是默认永久继续。若本轮人物自主确定新的个人生活变化，在认知 JSON 中记录 life_update：activity:{action:"start",name,expectedMinutes?} 或 {action:"continue|pause|resume|complete|cancel",id,expectedMinutes?}（复用当前ID；切换活动时 start 同时带旧 id 和 previousOutcome:"complete" 或 "cancel"）；plans:[{action:"create",text,dueInMinutes?} 或 {action:"reschedule|complete|cancel",id,dueInMinutes?}]最多两项；personalEvent 为本轮实际确定的个人经历；body 为新的身体感受。日期由当地时间决定，分钟为相对时长。有自然时长的活动可记录预计时长，预计结束不是实际完成证据。本人新形成的个人经历可记录，不能把对方未发生的行为、共同经历或未经确认的现实操作当成事实。不重复旧记录，不为填字段编造变化；若个人生活确实无变化才省略 life_update。生活变化可独立于本轮聊天发生并记录，不要求写入 reply 或心声；不得为形成记录而额外构造生活事件、行动或社交。可选 social:[{action:"meet",name,context,encounter,impression?} 或 {action:"interact",id,encounter,impression?}]，最多三项。只记录角色在故事情境内已经发生的具体交往；context 是持续身份线索，encounter 是交往经过，impression 是本次交往形成的具体主观认识，可以补充、质疑或修正以往认识，不必概括整个人。impressionHistory 是带时间及交往依据的历史印象，允许并存或矛盾，不把最新一条自动视为全部认识，也不把暂时感受当作稳定事实。已认识的人复用 personalLife.social.people 的 id，即使交往场景变化也不要新建；只有明确是另一个人时才使用 meet 和不同的持续身份线索；可以联系旧友，也可以没有社交。不要强制认识新人，不把计划或想象当作相遇，不把玩家、面具或真实联机对象加入故事人物网络，不编造玩家行为或共同经历，不因一次相遇自动产生亲密关系。';
+export const lifePrompt='【想告诉对方的事】personalLife.shares 只属于你与当前对象。话题被选入只说明可供回忆。若对方的话勾起你自己的经历，顺着那一点说自己的感受或见闻就可以，不必再转回提醒、劝告或提问。对方明确求助时先回应所求。pending 是还想说的，deferred 是曾搁置的，sent 已说过；feedback 是对方原话，只影响相关话题，别从简短回应推断厌烦。核对近期对话，已讲过的只在有进展或对方接话时延续。认知 JSON 的 life_update 可含 share（每轮至多一项）：确有想留到以后说的个人见闻或念头用 {action:"keep",topic:"我想说的具体细节",why:"我为什么想告诉这个人"}；已有话题出现确实想说的新细节时，keep 另填 parentId 指向相应 sent，不把旧事换词重存。本轮说出了已有条目用 {action:"sent",id,quote:"逐字摘录本轮正文中体现此事的至少四个字符"}；即兴分享了值得延续的新见闻时用 {action:"sent",topic,quote} 不填 id，quote 同样须逐字取自正文。暂缓用 {action:"defer",id}，已说过或失去兴趣用 {action:"drop",id}。对方明确回应已分享内容时可另记 life_update.shareFeedback:{id,quote:"对方本轮一条完整原话",signal}。仅针对对应 sent，明确想继续听用 invite，暂时没空用 later，明确拒绝再谈用 stop，其余用 neutral；允许对方后来改口。简短应答、沉默和时间间隔不作反馈。结合自己分享的初衷、情绪和动机理解回应，确有感受时沿用 emotion_delta、motivation_delta，不按反馈自动加减好感。优先考虑对方想了解的新进展，也可以有自己的顾虑；暂缓尊重对方时间，拒绝后不主动重提。禁止把未说的话、照料任务、用户隐私或猜想记为经历。无需为了记录推迟此刻想说的话。【个人生活记录】personalLife 是已保存的个人生活信息，供按 N2 自主交流时调用，不是行为指令或活动清单。此前活动与计划的记录只代表此前状态；有预计结束时间或长时间未更新的活动需要依据本轮实际确定的生活内容核对，而不是默认永久继续。若本轮人物自主确定新的个人生活变化，在认知 JSON 中记录 life_update：activity:{action:"start",name,expectedMinutes?} 或 {action:"continue|pause|resume|complete|cancel",id,expectedMinutes?}（复用当前ID；切换活动时 start 同时带旧 id 和 previousOutcome:"complete" 或 "cancel"）；plans:[{action:"create",text,dueInMinutes?} 或 {action:"reschedule|complete|cancel",id,dueInMinutes?}]最多两项；personalEvent 为本轮实际确定的个人经历；body 为新的身体感受。日期由当地时间决定，分钟为相对时长。有自然时长的活动可记录预计时长，预计结束不是实际完成证据。本人新形成的个人经历可记录，不能把对方未发生的行为、共同经历或未经确认的现实操作当成事实。不重复旧记录，不为填字段编造变化；若个人生活确实无变化才省略 life_update。生活变化可独立于本轮聊天发生并记录，不要求写入 reply 或心声；不得为形成记录而额外构造生活事件、行动或社交。可选 social:[{action:"meet",name,context,encounter,impression?} 或 {action:"interact",id,encounter,impression?}]，最多三项。只记录角色在故事情境内已经发生的具体交往；context 是持续身份线索，encounter 是交往经过，impression 是本次交往形成的具体主观认识，可以补充、质疑或修正以往认识，不必概括整个人。impressionHistory 是带时间及交往依据的历史印象，允许并存或矛盾，不把最新一条自动视为全部认识，也不把暂时感受当作稳定事实。已认识的人复用 personalLife.social.people 的 id，即使交往场景变化也不要新建；只有明确是另一个人时才使用 meet 和不同的持续身份线索；可以联系旧友，也可以没有社交。不要强制认识新人，不把计划或想象当作相遇，不把玩家、面具或真实联机对象加入故事人物网络，不编造玩家行为或共同经历，不因一次相遇自动产生亲密关系。';
