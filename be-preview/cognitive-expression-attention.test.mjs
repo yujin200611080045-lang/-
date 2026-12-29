@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reciprocalConversationCue,roleClock,roleClockInstruction,acknowledgementCue,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,finalizeReplyLayout,selectiveExpressionRule,subjectiveContinuityRule,independentAttention,finalizeLiveCognitionBudget} from './cognitive-core.mjs';
+import {CognitiveCore,reciprocalConversationCue,roleClock,roleClockInstruction,acknowledgementCue,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,finalizeReplyLayout,selectiveExpressionRule,subjectiveContinuityRule,independentAttention,finalizeLiveCognitionBudget} from './cognitive-core.mjs';
 
 import {readPhoneSource} from './phone-core-source-fixture.mjs';
 const html=readPhoneSource();
@@ -117,3 +117,25 @@ test('historical persona contact date is not the present clock or a new contact 
 test('reciprocal conversation cue checks consecutive question-form turns without imposing a question limit',()=>{const messages=[{role:'system',content:'persona'},{role:'assistant',content:'今天过得开心吗？'},{role:'user',content:'还好'},{role:'assistant',content:'晚上打算做什么呢'},{role:'user',content:'你不熬夜吗'}];assert.match(reciprocalConversationCue(messages),/最近两轮都有疑问形式/);for(const layout of ['single-v1','layered-v1']){const out=finalizeReplyLayout(messages,{layout,baseVariant:'N2-cn-v1'});const system=out.filter(x=>x.role==='system').map(x=>x.content).join('\n');assert.match(system,/跨轮交流结构自检/);assert.match(system,/回到你自己的实际反应/);assert.match(system,/双方约好的问答或确实影响答案的澄清照常继续/);assert.deepEqual(out.filter(x=>x.role!=='system'),messages.filter(x=>x.role!=='system'))}assert.equal(reciprocalConversationCue(messages.slice(0,3)),'');assert.equal(reciprocalConversationCue([...messages,{role:'assistant',content:'我一般十二点睡'},{role:'user',content:'嗯'}]),'');assert.match(preset,/不要用常识、泛泛评价、复述或惯性反问代替回答/);assert.match(selectiveExpressionRule,/保留真实好奇/)});
 
 test('persona stage policy keeps original custom stages and conditions above generic intensity',()=>{const persona='初识：礼貌。好感期：尚不自知。热恋期：称呼宝宝。';for(const layout of ['single-v1','layered-v1']){const out=finalizeReplyLayout([{role:'system',content:persona},{role:'user',content:'你好'}],{layout,baseVariant:'N2-cn-v1',traitPriority:'情绪浓度强化'});const system=out.filter(r=>r.role==='system').map(r=>r.content).join('\n');assert.equal(system.split(persona).length,2);assert.match(system,/按原始人设的阶段条件与实际相处证据/);assert.match(system,/不能提前激活后期设定/);assert.match(system,/数值、辅助案例和旧回复不能提前激活后期设定/);assert.match(system,/保留当前阶段的情绪强度与矛盾/);}});
+
+test('formal chat keeps one subjective appraisal and separates private voice from the public reply',()=>{
+ const scope={roleId:'r',maskId:'m',branchId:'a'},hub=CognitiveCore.enable(null,scope,true);
+ const voice=Function(html.slice(html.indexOf('function chatVoiceInstructions(){'),html.indexOf('\n}',html.indexOf('function chatVoiceInstructions(){'))+2)+';return chatVoiceInstructions()')();
+ assert.match(voice,/若本轮认知协议要求 appraisal，将它放在最前/);
+ assert.match(voice,/innerVoice 必须是非空字符串/);
+ assert.match(voice,/zhTranslations/);
+ for(const layout of ['single-v1','layered-v1'])for(const content of ['喵喵喵','床好舒服啊','你想弹什么给我听','帮我整理复习计划']){
+  const coverage={layout,baseVariant:'N2-cn-v1'};
+  const prepared=CognitiveCore.prepare(hub,scope,content,t(1),1,{liveReply:true});
+  const prompt=CognitiveCore.replyPrompt(prepared,coverage);
+  const user={role:'user',content};
+  const rows=finalizeReplyLayout([{role:'system',content:voice+'\n'+(layout==='single-v1'?prompt.instruction:prompt.protocolBlock)},user],coverage,layout==='single-v1'?'':prompt.stateBlock);
+  const system=rows.filter(r=>r.role==='system').map(r=>r.content).join('\n');
+  assert.equal(system.split('正式 N2 JSON 首字段 appraisal').length,2);
+  assert.doesNotMatch(system,/appraisal 为回复后记录/);
+  assert.match(system,/不推演对方心理，不写回复计划/);
+  assert.match(system,/自己的选择或真实犹豫/);
+  assert.match(system,/明确求助先处理所求/);
+  assert.deepEqual(rows.filter(r=>r.role!=='system'),[user]);
+ }
+});
