@@ -1216,6 +1216,43 @@ export function renewedContactCue(clock){
  const duration=Math.floor(minutes/60)+'小时'+(minutes%60?minutes%60+'分钟':'');
  return '【本轮重新联系】从你上次可见回复到对方这批消息的第一条，线上相隔'+duration+'。'+(unusual?'比近期多数回复间隔长。':'')+'先核对期间线下相处、其他联系、已知安排和自己现在的生活。即便只收到简短确认，也要同时理解它接续的旧话题和此时重新联系的意义，不能当作刚才的连续对话。结合原始人设、当前关系阶段、联系习惯、上轮心声与未完约定，在本轮心声里用自己的口吻体现此刻的具体感受或关注，平静也可以。若在意，让这份感受自然影响措辞、主动性或话题选择，克制的人可以藏住。优先回应对方当下的需要。不要照报时长、编造期间经历、推断冷落或例行追问去向。';
 }
+// Use only material already selected for this role, branch and point in time.
+function topicalLifeCue(messages,context){
+ const latest=messages.findLast(r=>r.role==='user')?.content;
+ if(!context||typeof latest!=='string')return '';
+ const query=latest.replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim().slice(-600);
+ if(!query||/别说了|不想聊|先不聊|别再提|晚安|再见|暂停|救命|帮我|怎么办|求助|压力好大|不舒服|难受|好难过/u.test(query))return '';
+ const terms=v=>{
+  const s=String(v??'').toLowerCase().slice(0,600);
+  const out=new Set(s.match(/[a-z]{4,}/g)??[]);
+  for(const run of s.match(/\p{Script=Han}+/gu)??[])for(let i=0;i+1<run.length;i++)out.add(run.slice(i,i+2));
+  return out;
+ };
+ const keys=terms(query);
+ for(const word of '今天 明天 昨天 刚才 最近 现在 一直 好像 感觉 这个 那个 真的 有点 什么 怎么 喜欢 我想 我也 我在 你在 想要 觉得 一个 还是 可以 时候 一下 一起 没有 我的 你的 了吧 的话 但是 因为 with this that have from like want'.split(' '))keys.delete(word);
+ if(!keys.size)return '';
+ const life=context.personalLife??{},own=context.independentAttention??{};
+ const history=messages.filter(r=>r.role==='assistant'&&typeof r.content==='string').slice(-5).map(r=>r.content).join(' ').toLowerCase();
+ const shares=life.shares??[];
+ const excluded=new Set(shares.filter(r=>r.status==='sent'||['later','stop'].includes(r.previousSignal)).flatMap(r=>[...terms(r.topic)]));
+ let best='',score=0;
+ function consider(path,value,priority){
+  if(typeof value!=='string'||!value||history.includes(value.toLowerCase()))return;
+  const words=[...terms(value)];
+  const hits=words.filter(k=>keys.has(k)&&!excluded.has(k)&&!history.includes(k));
+  if(!hits.length)return;
+  const rank=hits.length*10+priority;
+  if(rank>score){best=path;score=rank}
+ }
+ shares.forEach((r,i)=>{if(['pending','deferred'].includes(r.status)&&!['stop','later'].includes(r.previousSignal))consider('personalLife.shares['+i+']',r.topic,r.previousSignal==='invite'?6:5)});
+ if(life.activity?.status==='active'&&!life.activity.timing)consider('personalLife.activity',life.activity.name,3);
+ (life.plans??[]).forEach((r,i)=>{if(r.status==='planned'&&!r.timing)consider('personalLife.plans['+i+']',r.text,2)});
+ for(const key of ['experiences','interests','goals']){
+  const rows=own[key]??[];
+  for(let i=rows.length-1;i>=0;i--)consider('independentAttention.'+key+'['+i+']',rows[i]?.text??rows[i],key==='experiences'?4:1);
+ }
+ return best?'【可能的联想】'+best+' 或许有关。确实想聊时，顺着自己的感受或看法说一点就好。先顾及对方此刻的用意，不合适就略过。按记录时间和状态理解，计划与兴趣不代表已发生。':'';
+}
 function conversationOpening(messages,context){
  const recent=messages.filter(r=>r.role==='assistant'||r.role==='user').slice(-10);
  const clean=v=>String(v??'').toLowerCase().replace(/[\p{P}\p{S}\s]/gu,'');
@@ -1277,7 +1314,9 @@ export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior
  // The player-authored bubble rules belong to the final output protocol, not identity material.
  const traitPriority=coverage?.traitPriority?'【已启用专项人格规则 · 表达校准】'+coverage.traitPriority+'。原始人设与明确专属语言要求优先；专项补充相关特质的演绎，不覆盖当前语境、话题参与、心声与正文分离及信息量规则。若专项标签、案例和原文不一致，舍弃冲突部分。没有触发条件时按人物平常的方式交流；示例不提供身份、称谓、往事或关系事实，不复演情境。专项只在原始人设当前阶段确实适用时生效，禁止提前激活后期表现。':'';
  const renewed=renewedContactCue(coverage?.clock);
- const timePriority= [renewed?'':acknowledgementCue(messages,context,coverage?.sharingEnabled!==false),personaStageCheck,'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。',renewed,coverage?.live?.includes(bePersonaTimeRule)?'':bePersonaTimeRule].filter(Boolean).join('\n');
+ const sharing=coverage?.sharingEnabled!==false;
+ const opening=renewed?'':acknowledgementCue(messages,context,sharing)||(sharing&&coverage?.baseVariant==='N2-cn-v1'?topicalLifeCue(messages,context):'');
+ const timePriority= [opening,personaStageCheck,'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。',renewed,coverage?.live?.includes(bePersonaTimeRule)?'':bePersonaTimeRule].filter(Boolean).join('\n');
  const personaIntegration=String(coverage?.traitPriority||'').split('、').filter(Boolean).length>=2?'[Unified Persona Integration Protocol] Integrate relevant traits into one appraisal, not alternating modes. Traits may modify or restrain one another; overlapping emotions count once. Preserve meaningful contradictions and allow experience to change their interaction. Express one individual in the established voice.':'';
  const format=coverage?.baseVariant==='N2-cn-v1'?[selectiveExpressionRule,traitPriority,personaIntegration,timePriority,reciprocalConversationCue(messages),chatReplyFormatInstruction()].filter(Boolean).join('\n\n'):'';
  if(coverage?.layout!=='layered-v1'){

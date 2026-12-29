@@ -139,3 +139,15 @@ test('formal chat keeps one subjective appraisal and separates private voice fro
   assert.deepEqual(rows.filter(r=>r.role!=='system'),[user]);
  }
 });
+
+test('ordinary turns can recall one related personal thread without prompting repeats or treating plans as facts',()=>{
+ for(const layout of ['single-v1','layered-v1']){
+  const run=(content,context,prior='早',sharingEnabled=true)=>finalizeReplyLayout([{role:'system',content:'persona'},{role:'assistant',content:prior},{role:'user',content}],{layout,sharingEnabled,baseVariant:'N2-cn-v1'},'','',context).filter(r=>r.role==='system').map(r=>r.content).join('\n');
+  const ctx={independentAttention:{interests:['钢琴','摄影']},personalLife:{plans:[{status:'planned',text:'整理钢琴谱'}]}};
+  const q='路过一家卖钢琴的店';
+  assert.match(run(q,ctx),/【可能的联想】personalLife.plans\[0\]/);
+  assert.equal(run(q,ctx).split('【可能的联想】').length,2);
+  assert.match(run('摄影展挺有意思',ctx),/independentAttention.interests\[1\]/);
+  for(const out of [run(q,ctx,'我也喜欢钢琴'),run(q,ctx,'早',false),run('帮我挑钢琴',ctx),run('不想聊钢琴了',ctx),run('床好舒服啊',ctx),run(q,{}),run(q,{...ctx,personalLife:{shares:[{status:'sent',topic:'钢琴',signal:'stop'}]}}),run(q,{personalLife:{activity:{name:'钢琴',status:'active',timing:'awaiting-confirmation'}}})])assert.doesNotMatch(out,/【可能的联想】/);
+ }
+});
