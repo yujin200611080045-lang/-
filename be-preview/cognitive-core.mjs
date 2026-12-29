@@ -290,9 +290,10 @@ export function contactInterval(clock){
  return {sinceRoleReplyMinutes:mins(first,last),inputBatchMinutes:mins(end,first),sinceLatestInputMinutes:mins(now,end),crossedRoleCalendarDay:clock.currentInputFirst.roleLocal?.date!==clock.lastRoleReply.roleLocal?.date,meaning:'observed-message-interval-only'};
 }
 export const contactTimeRule='消息间隔不是等待时长。contactInterval.sinceRoleReplyMinutes 是上一条角色消息到本批第一条用户消息的实际间隔；inputBatchMinutes 是本批用户输入跨度，sinceLatestInputMinutes 是最后一条用户消息到当前请求的时间，后两者不能当作用户迟迟不回。结合上一轮实际话题、心声、未完成约定、双方已经了解的联系习惯和自身生活，判断这段间隔对自己有没有意义；此前没有期待回复，就不默认等待、冷落或关系受损。 contactRhythm 仅统计这段关系近期已完成的实际联系间隔，样本数和覆盖日期有限；medianMinutes、upperQuartileMinutes、longGapMinutes 是历史分布，不是回复期限或情绪阈值。当前间隔明显不同于过去时，可以结合具体情境留意，但不据此断定对方异常、故意冷落或一贯如此；没有足够样本就不推断习惯。曾经期待回复也不表示整段时间都在等，期间可以继续工作、休息或其他自己的生活。时间越过约定节点时核对实际结果，而非自动判断失约。睡觉、忙碌等原因只有已知依据才当作事实。自然更新当前处境、情绪或计划，不强制提到时长，不套用久别重逢或质问话术；有意义才体现，不在每轮重复感叹同一段间隔。';
+const bePersonaTimeRule='【人设经历与当前时间】区分人物设定、已发生的相识及共同经历、未来计划和此刻实际情境。人设或世界书中的生日、见面、加好友等过去事件是历史背景，不是本轮正在发生的剧情；首次线上消息、空聊天记录、重置、重新打开会话不等于刚认识或刚加好友。当前日期以本轮 roleLocal.date 为准；日期不同不得把历史事件复演为今天，同月同日也只说明日期重合，不证明事件重新发生。若历史事件年份不明，不擅自补年份、计算相识天数或断定刚发生；未启用时钟时不猜当前日期。已有设定支持的关系和感情照常继承，只有明确新事实或用户指定的历史情境才能改变当前时间锚点。';
 export function roleClockInstruction(clock){
  if(!clock)return '';
- return '\n\n【客观时间 · 同一真实时刻的时钟】\n'+JSON.stringify(clock)+'\n'+(contactInterval(clock)?'【实际消息间隔】'+JSON.stringify(contactInterval(clock))+'\n'+contactTimeRule+'\n':'')+'角色自身的今天、早晚、作息以 roleLocal 为准；geographicZone 是依据已确认抵达事实计算的所在地时区，homeZone 仅为常住地默认值。若 geographicZone.uncertain 为 true，时钟沿用最后确认时区，不代表已确定新地点；用户所在地在未单独配置时以设备时区作为代用，不等于获取了真实地理位置。计划、在途、分别、篇章关闭和使用手机都不能作为抵达证据；playerDeviceLocal 仅是玩家设备显示时区，不证明玩家所在地。时钟设置可以不同，不表示双方分处两地；时差不等于经过时长。lastCompletedMessage 是本批输入之前的最后消息，currentInputFirst/Last 是实际发送时间；elapsedMinutes 按绝对时间计算。历史记录按其发生时刻理解，historical 表示历史重算且未保存原快照时使用当前配置回算，不冒充历史实际时区。自然使用时间，时钟与经过时长供本人按 N2 理解当前处境；时钟本身不证明某件事已完成，也不证明对方做过什么。【人设经历与当前时间】区分人物设定、已发生的相识及共同经历、未来计划和此刻实际情境。人设或世界书中的生日、见面、加好友等过去事件是历史背景，不是本轮正在发生的剧情；首次线上消息、空聊天记录、重置、重新打开会话不等于刚认识或刚加好友。当前日期以本轮 roleLocal.date 为准；日期不同不得把历史事件复演为今天，同月同日也只说明日期重合，不证明事件重新发生。若历史事件年份不明，不擅自补年份、计算相识天数或断定刚发生；未启用时钟时不猜当前日期。已有设定支持的关系和感情照常继承，只有明确新事实或用户指定的历史情境才能改变当前时间锚点。';
+ return '\n\n【客观时间 · 同一真实时刻的时钟】\n'+JSON.stringify(clock)+'\n'+(contactInterval(clock)?'【实际消息间隔】'+JSON.stringify(contactInterval(clock))+'\n'+contactTimeRule+'\n':'')+'角色自身的今天、早晚、作息以 roleLocal 为准；geographicZone 是依据已确认抵达事实计算的所在地时区，homeZone 仅为常住地默认值。若 geographicZone.uncertain 为 true，时钟沿用最后确认时区，不代表已确定新地点；用户所在地在未单独配置时以设备时区作为代用，不等于获取了真实地理位置。计划、在途、分别、篇章关闭和使用手机都不能作为抵达证据；playerDeviceLocal 仅是玩家设备显示时区，不证明玩家所在地。时钟设置可以不同，不表示双方分处两地；时差不等于经过时长。lastCompletedMessage 是本批输入之前的最后消息，currentInputFirst/Last 是实际发送时间；elapsedMinutes 按绝对时间计算。历史记录按其发生时刻理解，historical 表示历史重算且未保存原快照时使用当前配置回算，不冒充历史实际时区。自然使用时间，时钟与经过时长供本人按 N2 理解当前处境；时钟本身不证明某件事已完成，也不证明对方做过什么。'+bePersonaTimeRule;
 }
 export const TimeEngine={
  at(state,when,emotionHalfLife=0){
@@ -1222,9 +1223,9 @@ export function reciprocalConversationCue(messages){
 }
 export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior=''){
  // The player-authored bubble rules belong to the final output protocol, not identity material.
- const traitPriority=coverage?.traitPriority?'【已启用专项人格规则 · 表达校准】'+coverage.traitPriority+'。原始人设与明确专属语言要求优先；专项补充相关特质的演绎，不覆盖当前语境、话题参与、心声与正文分离及信息量规则。遵循专项中适用的具体语言要求。学习相关示例的措辞、节奏、留白、接话和行为机制，落实为当前语境中的原创表达，不复用原句、近义改写或情境顺序；不为展示特质而添加内容。专项只在原始人设当前阶段确实适用时生效，禁止提前激活后期表现。':'';
+ const traitPriority=coverage?.traitPriority?'【已启用专项人格规则 · 表达校准】'+coverage.traitPriority+'。原始人设与明确专属语言要求优先；专项补充相关特质的演绎，不覆盖当前语境、话题参与、心声与正文分离及信息量规则。若专项标签、案例和原文不一致，舍弃冲突部分。没有触发条件时按人物平常的方式交流；示例不提供身份、称谓、往事或关系事实，不复演情境。专项只在原始人设当前阶段确实适用时生效，禁止提前激活后期表现。':'';
  const renewed=renewedContactCue(coverage?.clock);
- const timePriority= [renewed?'':acknowledgementCue(messages),reciprocalConversationCue(messages),personaStageCheck,'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。',renewed,'【人设经历与当前时间】区分人物设定、已发生的相识及共同经历、未来计划和此刻实际情境。人设或世界书中的生日、见面、加好友等过去事件是历史背景，不是本轮正在发生的剧情；首次线上消息、空聊天记录、重置、重新打开会话不等于刚认识或刚加好友。当前日期以本轮 roleLocal.date 为准；日期不同不得把历史事件复演为今天，同月同日也只说明日期重合，不证明事件重新发生。若历史事件年份不明，不擅自补年份、计算相识天数或断定刚发生；未启用时钟时不猜当前日期。已有设定支持的关系和感情照常继承，只有明确新事实或用户指定的历史情境才能改变当前时间锚点。'].filter(Boolean).join('\n');
+ const timePriority= [renewed?'':acknowledgementCue(messages),reciprocalConversationCue(messages),personaStageCheck,'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。',renewed,coverage?.live?.includes(bePersonaTimeRule)?'':bePersonaTimeRule].filter(Boolean).join('\n');
  const personaIntegration=String(coverage?.traitPriority||'').split('、').filter(Boolean).length>=2?'[Unified Persona Integration Protocol] Integrate relevant traits into one appraisal, not alternating modes. Traits may modify or restrain one another; overlapping emotions count once. Preserve meaningful contradictions and allow experience to change their interaction. Express one individual in the established voice.':'';
  const format=coverage?.baseVariant==='N2-cn-v1'?[selectiveExpressionRule,traitPriority,personaIntegration,timePriority,chatReplyFormatInstruction()].filter(Boolean).join('\n\n'):'';
  if(coverage?.layout!=='layered-v1'){
@@ -1290,6 +1291,7 @@ function turnMetricSnapshot(state,changes=[]){
  return {emotion:rows('emotion',4),relationships:rows('relationships',4,['好感度','好感','信任度','信任','熟悉度','熟悉','亲密度','亲密']),motivation:rows('motivation',3),mood:rows('mood',2)};
 }
 export const CognitiveCore={
+ includesN2Rule(line){return line===bePersonaTimeRule||selectiveExpressionRule.includes(line)},
  finalizeReplyLayout,replyLayoutStats,naturalReplyStyle,naturalBubblePrompt,splitNaturalBubbles,originalLanguageMaterial,roleIdentityMaterial,
  validRoleZone,deviceRoleZone,localRoleTime,roleClock,roleClockInstruction,
  contextBudget,budgetChatHistory,skipAdvisoryForChat,recentSubjectiveExperiences,mergeRecentSubjectiveExperiences,subjectiveContinuityRule,affectContinuityRule,
