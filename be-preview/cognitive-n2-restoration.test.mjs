@@ -236,3 +236,32 @@ for(const promptLayout of ['layered-v1','single-v1']){
  assert.match(systems,/数值、辅助案例和旧回复不能提前激活后期设定/);
  assert.equal(metrics.promptLayout.roleSource.personaFirst,true);
 }
+
+// Same utterances across three distinct identities and the two production layouts.
+{
+ const roles=['钢琴学生，刚认识对方，表达拘谨。','摄影师，和对方是多年朋友，喜欢开玩笑。','陶艺师，话少，有不同意见会直接说。'];
+ const previous=history.slice();
+ const scope={roleId:'r',maskId:'m',branchId:'pair'},hub=C.enable(null,scope,true);
+ cognition=true;
+ for(const promptLayout of ['single-v1','layered-v1'])for(const prompt of roles)for(const msg of ['喵喵喵','你想选哪个','我先去忙了']){
+  history.splice(0,history.length,{role:'user',content:msg});
+  const c=formal({id:'r',name:'甲',prompt,timeEnabled:false,promptLayout,personaMode:'original'}).c;
+  const now=new Date(),res=build(c,{},msg,now,history,null),cov=res.replyCoverage;
+  const prepared=C.prepare(hub,scope,msg,now.toISOString(),1,{liveReply:true});
+  const projected=C.replyPrompt(prepared,cov);
+  const layered=promptLayout==='layered-v1';
+  const joined=box.styleLabAppend(res.messages,layered?projected.protocolBlock:projected.instruction);
+  const rows=C.finalizeReplyLayout(joined,cov,layered?projected.stateBlock:'','',prepared.context);
+  const sys=rows.filter(r=>r.role==='system').map(r=>r.content).join('\n');
+  assert.equal(sys.split('区分感情强度、实际了解、探索意愿与关系投入。').length,2);
+  assert.equal(sys.split(prompt).length,2);
+  for(const other of roles)if(other!==prompt)assert.ok(!sys.includes(other));
+  assert.ok(rows.some(r=>r.role==='user'&&r.content===msg));
+  assert.match(sys,/正式 N2 JSON 首字段 appraisal/);
+  assert.doesNotMatch(sys,/selfDevelopment 中萌芽/);
+  prepared.context.selfDevelopment=[{topic:'测试倾向'}];
+  assert.match(C.replyPrompt(prepared,cov).protocolBlock,/selfDevelopment 中萌芽/);
+  assert.match(C.replyPrompt(prepared,{...cov,relationshipScopeIncluded:false}).protocolBlock,/区分感情强度、实际了解/);
+ }
+ history.splice(0,history.length,...previous);
+}
