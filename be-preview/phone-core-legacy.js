@@ -1056,7 +1056,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.846',
+      '导航栏位置检测 · V0.10.1.847',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5747,14 +5747,14 @@ async function beToggleChatCognition(trigger){
 }
 function beCognitivePage(){
  if(!window.__beCognitive.mountCognitiveHub)return beLoadOptionalPage('cognitivehub','认知中枢',window.__beLoadCognitiveHub,beCognitivePage);
- beCognitiveSelection??={roleId:null,maskId:db.mid,module:'self',layer:'display'};
+ beCognitiveSelection??={roleId:null,maskId:db.mid,module:'now',layer:'display'};
  shell.innerHTML='<div class="beCogPage"><div class="bar"><button id="beCogBack">‹ 桌面</button><span>认知中枢</span><span></span></div><section class="beCognitiveHub"></section></div>';
  const page=shell.querySelector('.beCogPage'),root=page.querySelector('.beCognitiveHub');
  beApplyWallpaper(page,beWallpaperImage(beWallpaperTarget('desktop')),'cognitive');
- const back=page.querySelector('#beCogBack');back.onclick=()=>{if(beCognitiveSelection.roleId!=null){Object.assign(beCognitiveSelection,{roleId:null,peer:null,module:'self',layer:'display'});beCognitivePage()}else openApp('home')};
+ const back=page.querySelector('#beCogBack');back.onclick=()=>{if(beCognitiveSelection.roleId!=null){Object.assign(beCognitiveSelection,{roleId:null,peer:null,module:'now',layer:'display'});beCognitivePage()}else openApp('home')};
  window.__beCognitive.mountCognitiveHub(root,{
   roles:db.cards,masks:db.masks,selected:beCognitiveSelection,scopeFor:beCognitiveScope,read:()=>db.cognitiveHub,
-  readMaskId:()=>db.mid,avatarFor:o=>momentImageValid(o?.avatar)?o.avatar:null,onRoleView:role=>{back.textContent=role?'‹ 角色':'‹ 桌面'},
+  readClock:(c,m)=>beRoleClock(c,new Date(),historyFor(c,m),false,m)?.roleLocal,readMaskId:()=>db.mid,avatarFor:o=>momentImageValid(o?.avatar)?o.avatar:null,onRoleView:role=>{back.textContent=role?'‹ 角色':'‹ 桌面'},
   previewArchiveVoice:bePreviewArchiveVoice,saveArchiveVoice:beApplyArchiveVoice,clearArchiveVoice:beClearArchiveVoice,
   openSocial:beOpenSocialCognition,readSocial:()=>db.socialCognition,readMemoryVersion:scope=>db.memorySummaries?.[scope.branchId],
   reviseRecord:async(scope,key,expected,replacement)=>{
@@ -6790,7 +6790,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.846'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.847'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
