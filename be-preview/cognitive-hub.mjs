@@ -79,7 +79,7 @@ function humanEntry(value,meta='',original=''){
 }
 function archiveList(label,rows,formatter,{searchable=false,emptyText=empty}={}){
  const list=node('div',null,'beCogArchiveList'),wrap=block(label,[]),count=node('small'),more=button('加载更多',()=>{limit+=30;render()});
- wrap.classList.add('beCogArchivePanel');more.className='beCogArchiveMore';let limit=30;
+ wrap.classList.add('beCogArchivePanel');more.className='beCogArchiveMore';let limit=30; if(!rows.length&&emptyText===empty)wrap.emptyCategory=label;
  const search=node('input');search.type='search';search.placeholder='搜索记录';search.setAttribute('aria-label','搜索'+label);
  function render(){
   const q=(search.value??'').trim().toLowerCase(),matching=rows.filter(r=>!q||[r.text,r.title,r.meta,r.original,formatter.full(r.time)].join(' ').toLowerCase().includes(q));
@@ -306,7 +306,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   selected.layer=selected.layer==='edit'?'edit':'display';
   const navigate=(layer,module='')=>{selected.layer=layer;selected.module=module;selected.peer=null;paint();root.scrollTo?.({top:0,behavior:'instant'})};
   const head=node('div',null,'beCogPickers');
-  if(locked){head.className='beCogProfile';const identity=node('div',null,'beCogIdentity');identity.append(node('h1',role.name),node('small',view.state.updatedAt?'更新于 '+archiveFormatter(role.timeZone).full(view.state.updatedAt):'尚未形成新的认知'));const row=node('div',null,'beCogProfileRow');row.append(avatar(role),identity);const maskLine=node('div',null,'beCogMaskLine');maskLine.append(avatar(mask),node('span','当前聊天面具 · '+mask.name));head.append(row,maskLine)}else head.append(picker('角色',roles,role.id,id=>{selected.roleId=id;selected.module='';selected.peer=null;paint()}),picker('私密经历分支',masks,mask.id,id=>{selected.maskId=id;selected.peer=null;paint()}));
+  if(locked){head.className='beCogProfile';const identity=node('div',null,'beCogIdentity');identity.append(node('h1',role.name),node('small',view.state.updatedAt?'当地更新 · '+archiveFormatter(role.timeZone).full(view.state.updatedAt):'尚未形成新的认知'));const row=node('div',null,'beCogProfileRow');row.append(avatar(role),identity);const maskLine=node('div',null,'beCogMaskLine');maskLine.append(avatar(mask),node('span','当前聊天面具 · '+mask.name));head.append(row,maskLine)}else head.append(picker('角色',roles,role.id,id=>{selected.roleId=id;selected.module='';selected.peer=null;paint()}),picker('私密经历分支',masks,mask.id,id=>{selected.maskId=id;selected.peer=null;paint()}));
   const tabs=node('nav',null,'beCogTabs');tabs.setAttribute('aria-label','认知中枢视图');
   if(selected.layer==='display'){
    const pages={now:'此刻',self:'自我',inner:'内心',life:'生活',social:'关系',memory:'经历与记忆',reflect:'反思'};
@@ -331,7 +331,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    }
   }
   const defaultChatOn=!CognitiveCore.hasBranch(hub,scope),currentRow=view.history.findLast(r=>r.replyId&&!r.invalidated&&!r.discarded),currentEvent=currentRow&&view.events.find(e=>e.id===currentRow.eventId),rstatus=reflectionStatus?.(scope);
-  const runningStatus=node('div',null,'beCogRunStatus'),runText=node('small',defaultChatOn?'尚未建立认知 · 可先初始化':!view.enabled?'认知已关闭':currentRow?.applied===false?'最近一轮认知未更新':view.state.updatedAt?'最近更新 · '+date(view.state.updatedAt):'认知已开启 · 等待新消息');
+  const runningStatus=node('div',null,'beCogRunStatus'),runText=node('small',defaultChatOn?'尚未建立认知 · 可先初始化':!view.enabled?'认知已关闭':currentRow?.applied===false?'最近一轮认知未更新':view.state.updatedAt?(locked?'认知已开启':'最近更新 · '+date(view.state.updatedAt)):'认知已开启 · 等待新消息');
   const toggleStatus=statusLine();runningStatus.append(runText,button(defaultChatOn||view.enabled?'关闭':'开启',()=>action(()=>toggle(scope,!(defaultChatOn||view.enabled)),toggleStatus)));
   if(rstatus?.pending)runningStatus.append(node('small','待整理 '+rstatus.pending+' 个事件'));
   if(currentRow?.applied===false)runningStatus.append(node('small',currentEvent?.audit?.error||'本轮未返回有效认知数据'));
@@ -342,7 +342,16 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    const hero=node('section',null,'beCogOverview');
    hero.append(node('h1',role.name),node('small',view.state.updatedAt?'最近更新 · '+archiveFormatter(role.timeZone).full(view.state.updatedAt):'尚未形成新的认知'));
    const sections=id=>displaySections(id,view,role,mask,records,summaries);
-   const show=(...cards)=>root.replaceChildren(head,tabs,...cards);
+   const show=(...cards)=>{
+    const absent=cards.filter(c=>c.emptyCategory).map(c=>c.emptyCategory);
+    const visible=cards.filter(c=>!c.emptyCategory);
+    if(absent.length){
+     const folded=node('details',null,'beCogWaiting');
+     folded.append(node('summary','暂无记录 · '+absent.length+' 项'),node('p',absent.join('　/　')));
+     visible.push(folded);
+    }
+    root.replaceChildren(head,tabs,...visible);
+   };
    const state=view.state,format=archiveFormatter(role.timeZone);
    const liveEvents=()=>{
     const ids=new Set(view.history.filter(r=>!r.invalidated&&!r.discarded&&!r.needsRecompute&&r.applied!==false).map(r=>r.eventId));
@@ -360,11 +369,23 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
     const life=lifeContext(state.personalLife,new Date().toISOString(),{full:true});
     const current=life.activity?.status==='active'&&!life.activity.timing?life.activity.name:null;
     const snapshot=[clock,...[current,life.body?.text].filter(Boolean).map(t=>node('p',t))];
-    const stats=rows=>rows.map(r=>r.label+' '+r.value).join('　')||empty;
-    show(block('角色当地时间',snapshot),block('最近一次心声',last?[node('p',last.audit.innerVoice),node('small',format.full(last.time))]:empty),
-     block('即时情绪',stats(state.emotion)),block('持续心境',stats(state.mood)),block('需求与动机',stats(state.motivation)));return;
+    const metrics=node('section',null,'beCogPulse');
+    for(const [label,rows] of [['即时情绪',state.emotion],['持续心境',state.mood],['需求与动机',state.motivation]]){
+     const line=node('div');line.append(node('h3',label));
+     for(const r of rows){const item=node('span',r.label);item.append(node('strong',String(r.value)));line.append(item)}
+     if(!rows.length)line.append(node('small','暂无记录'));metrics.append(line);
+    }
+    const voice=block('最近一次心声',last?[node('p',last.audit.innerVoice),node('small',format.full(last.time))]:'还没有保存过心声');
+    voice.classList.add('beCogVoice');
+    const local=block('角色当地时间',snapshot);local.classList.add('beCogLocal');
+    show(local,voice,metrics);return;
+
+
    }
-   if(selected.module==='life'){show(...sections('life'));return}
+   if(selected.module==='life'){
+    const life=sections('life');
+    show(...(life.some(c=>c.emptyCategory)?[block('生活记录','活动、计划和亲身经历随角色的生活更新写入。聊天中提到的愿望不会自动算作计划，时间过去也不会自动完成。')]:[]),...life);return;
+   }
    if(selected.module==='inner'){
     const labels={pending:'想说',deferred:'暂搁',sent:'已分享'},now=Date.now();
     const shares=(state.personalLife?.shares??[]).filter(r=>{
@@ -380,7 +401,16 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
     const insights=(state.selfReviews??[]).filter(r=>r.insight&&(!r.eventId||index.has(r.eventId))).map(r=>({text:r.insight,time:r.time}));
     show(archiveList('反思记录',rows,format,{searchable:true}),archiveList('自我回顾',insights,format),button('进入编辑与整理',()=>navigate('edit')));return;
    }
-   if(selected.module==='self'){root.replaceChildren(head,tabs,...(locked?[]:[hero]),selfArchive(view,role,records),...sections('personality'),...sections('self'));return}
+   if(selected.module==='self'){
+    const f=view.roleFoundation,ready=f?.status==='ready'&&f.selfExtracted!==false;
+    const count=ready?Object.values(f.data??{}).reduce((n,rows)=>n+rows.length,0):0;
+    const info=node('div',null,'beCogSource'),status=statusLine();
+    info.append(node('h3',ready?'角色档案 · '+count+' 条':f?.status==='stale'?'角色卡已修改':f?.selfExtracted===false?'仅提取了人设关系':'角色档案待整理'),
+     node('p',!role.prompt?.trim()?'请先填写角色卡。':ready?'兴趣、需求和目标只收录原始角色卡有依据的内容。未收录的项目不会靠聊天补齐。':'兴趣、需求和目标从原始角色卡整理。聊天积累的变化单独记录。'));
+    if(initializeRoleFoundation&&role.prompt?.trim())info.append(button((ready?'重新整理':'整理角色档案')+' · 一次 API',()=>action(()=>initializeRoleFoundation(scope),status)));
+    info.append(status);
+    show(...(locked?[]:[hero]),info,selfArchive(view,role,records),...sections('personality'),...sections('self'));return;
+   }
    if(selected.module==='growth'){
     root.replaceChildren(head,tabs,mountRelationshipGrowth(peerArchiveRows(view,role,records,summaries),{roleName:role.name,peerName:mask.name,formatTime:archiveFormatter(role.timeZone).full}),relationshipOverview(view,role,mask));return;
    }
