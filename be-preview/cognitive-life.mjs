@@ -25,6 +25,15 @@ export function normalizeLifeUpdate(raw){
  const experience=str(raw.personalEvent,220),body=str(raw.body,100);
  if(experience)out.personalEvent=experience;
  if(body)out.body=body;
+ const wish=raw.share;
+ if(obj(wish)){
+  const topic=str(wish.topic,130),why=str(wish.why,90),id=str(wish.id,180),quote=str(wish.quote,120);
+  if(wish.action==='keep'&&topic&&why)out.share={action:'keep',topic,why};
+  if(id&&['defer','drop'].includes(wish.action))out.share={action:wish.action,id};
+  if(id&&wish.action==='sent'&&quote.length>=4)out.share={action:'sent',id,quote};
+ }
+ const feedback=raw.shareFeedback;
+ if(obj(feedback)&&str(feedback.id,180)&&str(feedback.quote,120).length>=2)out.shareFeedback={id:str(feedback.id,180),quote:str(feedback.quote,120)};
  if(Array.isArray(raw.social)){
   const social=raw.social.slice(0,3).flatMap(r=>{
    if(!obj(r))return [];
@@ -40,6 +49,29 @@ export function normalizeLifeUpdate(raw){
  return Object.keys(out).length?out:undefined;
 }
 const key=v=>v.trim().toLocaleLowerCase().replace(/\s+/g,' ');
+const shareDay=86400000;
+function evolveShares(life,event,update,source){
+ const now=Date.parse(event.time),op=update.share,feedback=update.shareFeedback;
+ const said=(actor,q)=>event.source==='chat'&&event.observed?.some(r=>r.actor===actor&&typeof r.text==='string'&&r.text.includes(q));
+ const rows=(life.shares??[]).filter(r=>now-Date.parse(r.updatedAt)<14*shareDay).map(r=>{
+  if(Date.parse(r.updatedAt)>now)return r;
+  if(r.status==='sent'&&feedback?.id===r.id&&!r.feedback&&said('mask',feedback.quote))return {...r,feedback:feedback.quote};
+  if(!op||op.id!==r.id||r.status==='sent'||r.status==='dropped')return r;
+  if(op.action==='sent'&&said('role',op.quote))return {...r,status:'sent',quote:op.quote,updatedAt:event.time};
+  if(op.action==='drop'||op.action==='defer')return {...r,status:op.action==='drop'?'dropped':'deferred',updatedAt:event.time};
+  return r;
+ });
+ if(op?.action==='keep'&&!rows.some(r=>key(r.topic)===key(op.topic)||r.id===source+':share')&&!said('role',op.topic)){
+  rows.push({id:source+':share',topic:op.topic,why:op.why,status:'pending',time:event.time,updatedAt:event.time});
+ }
+ return rows.slice(-10);
+}
+function shareContext(life,now){
+ const rows=(life.shares??[]).filter(r=>Date.parse(r.updatedAt)<=now&&now-Date.parse(r.updatedAt)<14*shareDay);
+ const pending=rows.filter(r=>r.status==='pending'||(r.status==='deferred'&&now-Date.parse(r.updatedAt)>=6*3600000)).slice(-3);
+ const sent=rows.filter(r=>r.status==='sent').slice(-2);
+ return [...pending,...sent];
+}
 export function evolveLife(previous,event){
  const update=event.lifeUpdate;
  if(!update)return previous??emptyLife();
@@ -76,7 +108,8 @@ export function evolveLife(previous,event){
   record(source+':personal',update.personalEvent,'personal');
  if(update.body)body={text:update.body,time,sourceEventId:source,provenance:'role-fiction'};
  const social=evolveLifeSocial(life.social,update.social,source,time);
- return {activity,plans:[...plans.filter(r=>r.status==='planned'),...plans.filter(r=>r.status!=='planned').slice(-8)],events:events.slice(-24),body,...(social?{social}:{})};
+ const shares=evolveShares(life,event,update,source);
+ return {...(shares.length?{shares}:{}),activity,plans:[...plans.filter(r=>r.status==='planned'),...plans.filter(r=>r.status!=='planned').slice(-8)],events:events.slice(-24),body,...(social?{social}:{})};
 }
 // Role-fiction acquaintances remain within their own continuity branch.
 export function evolveLifeSocial(previous,operations,source,time){
@@ -151,14 +184,16 @@ export function lifeContext(life,when,{full=false,query=''}={}){
  const now=Date.parse(when),visible=t=>Date.parse(t)<=now,overdue=t=>t&&Date.parse(t)<=now;
  const activity=life.activity&&visible(life.activity.updatedAt)?life.activity:null;
  const plans=life.plans.filter(p=>visible(p.updatedAt)&&(full||p.status==='planned'));
+ const shares=shareContext(life,now);
  const events=life.events.filter(e=>visible(e.time)).slice(full?-24:-3);
  const social=lifeSocialContext(life.social,when,{full,query,activity:activity?.status==='active'?activity.name:'',plans:plans.filter(p=>p.status==='planned').map(p=>p.text)});
  return {
   ...(social?{social}:{}),
   ...(activity?{activity:{...activity,...(activity.status==='active'&&overdue(activity.expectedEnd)?{timing:'awaiting-confirmation'}:{})}}:{}),
   ...(plans.length?{plans:plans.map(p=>({...p,...(p.status==='planned'&&overdue(p.dueAt)?{timing:'awaiting-confirmation'}:{})}))}:{}),
+  ...(shares.length?{shares}:{}),
   ...(events.length?{events}:{}),
   ...(life.body&&visible(life.body.time)?{body:life.body}:{}),
  };
 }
-export const lifePrompt='【个人生活记录】personalLife 是已保存的个人生活信息，供按 N2 自主交流时调用，不是行为指令或活动清单。此前活动与计划的记录只代表此前状态；有预计结束时间或长时间未更新的活动需要依据本轮实际确定的生活内容核对，而不是默认永久继续。若本轮人物自主确定新的个人生活变化，在认知 JSON 中记录 life_update：activity:{action:"start",name,expectedMinutes?} 或 {action:"continue|pause|resume|complete|cancel",id,expectedMinutes?}（复用当前ID；切换活动时 start 同时带旧 id 和 previousOutcome:"complete" 或 "cancel"）；plans:[{action:"create",text,dueInMinutes?} 或 {action:"reschedule|complete|cancel",id,dueInMinutes?}]最多两项；personalEvent 为本轮实际确定的个人经历；body 为新的身体感受。日期由当地时间决定，分钟为相对时长。有自然时长的活动可记录预计时长，预计结束不是实际完成证据。本人新形成的个人经历可记录，不能把对方未发生的行为、共同经历或未经确认的现实操作当成事实。不重复旧记录，不为填字段编造变化；若个人生活确实无变化才省略 life_update。生活变化可独立于本轮聊天发生并记录，不要求写入 reply 或心声；不得为形成记录而额外构造生活事件、行动或社交。可选 social:[{action:"meet",name,context,encounter,impression?} 或 {action:"interact",id,encounter,impression?}]，最多三项。只记录角色在故事情境内已经发生的具体交往；context 是持续身份线索，encounter 是交往经过，impression 是本次交往形成的具体主观认识，可以补充、质疑或修正以往认识，不必概括整个人。impressionHistory 是带时间及交往依据的历史印象，允许并存或矛盾，不把最新一条自动视为全部认识，也不把暂时感受当作稳定事实。已认识的人复用 personalLife.social.people 的 id，即使交往场景变化也不要新建；只有明确是另一个人时才使用 meet 和不同的持续身份线索；可以联系旧友，也可以没有社交。不要强制认识新人，不把计划或想象当作相遇，不把玩家、面具或真实联机对象加入故事人物网络，不编造玩家行为或共同经历，不因一次相遇自动产生亲密关系。';
+export const lifePrompt='【想告诉对方的事】personalLife.shares 只属于你与当前对象。pending 是还想说的，deferred 是曾搁置的，sent 已说过；feedback 是对方原话，只影响相关话题，别从简短回应推断厌烦。核对近期对话，已讲过的只在有进展或对方接话时延续。认知 JSON 的 life_update 可含 share（每轮至多一项）：确有想留到以后说的个人见闻或念头用 {action:"keep",topic:"我想说的具体细节",why:"我为什么想告诉这个人"}；本轮说出了已有条目用 {action:"sent",id,quote:"逐字摘录本轮正文中体现此事的至少四个字符"}；暂缓用 {action:"defer",id}，已说过或失去兴趣用 {action:"drop",id}。对方明确回应已分享内容时可另记 life_update.shareFeedback:{id,quote:"对方本轮相关原话"}。禁止把未说的话、照料任务、用户隐私或猜想记为经历。无需为了记录推迟此刻想说的话。【个人生活记录】personalLife 是已保存的个人生活信息，供按 N2 自主交流时调用，不是行为指令或活动清单。此前活动与计划的记录只代表此前状态；有预计结束时间或长时间未更新的活动需要依据本轮实际确定的生活内容核对，而不是默认永久继续。若本轮人物自主确定新的个人生活变化，在认知 JSON 中记录 life_update：activity:{action:"start",name,expectedMinutes?} 或 {action:"continue|pause|resume|complete|cancel",id,expectedMinutes?}（复用当前ID；切换活动时 start 同时带旧 id 和 previousOutcome:"complete" 或 "cancel"）；plans:[{action:"create",text,dueInMinutes?} 或 {action:"reschedule|complete|cancel",id,dueInMinutes?}]最多两项；personalEvent 为本轮实际确定的个人经历；body 为新的身体感受。日期由当地时间决定，分钟为相对时长。有自然时长的活动可记录预计时长，预计结束不是实际完成证据。本人新形成的个人经历可记录，不能把对方未发生的行为、共同经历或未经确认的现实操作当成事实。不重复旧记录，不为填字段编造变化；若个人生活确实无变化才省略 life_update。生活变化可独立于本轮聊天发生并记录，不要求写入 reply 或心声；不得为形成记录而额外构造生活事件、行动或社交。可选 social:[{action:"meet",name,context,encounter,impression?} 或 {action:"interact",id,encounter,impression?}]，最多三项。只记录角色在故事情境内已经发生的具体交往；context 是持续身份线索，encounter 是交往经过，impression 是本次交往形成的具体主观认识，可以补充、质疑或修正以往认识，不必概括整个人。impressionHistory 是带时间及交往依据的历史印象，允许并存或矛盾，不把最新一条自动视为全部认识，也不把暂时感受当作稳定事实。已认识的人复用 personalLife.social.people 的 id，即使交往场景变化也不要新建；只有明确是另一个人时才使用 meet 和不同的持续身份线索；可以联系旧友，也可以没有社交。不要强制认识新人，不把计划或想象当作相遇，不把玩家、面具或真实联机对象加入故事人物网络，不编造玩家行为或共同经历，不因一次相遇自动产生亲密关系。';

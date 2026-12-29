@@ -13,7 +13,8 @@ export function parseInitiative(raw,recent){
  if(!text||text.length>800||/^(?:[{[]|<think>|\x60\x60\x60)/i.test(text))throw Error('invalid message');
  const clean=x=>String(x).replace(/[\s\p{P}]/gu,'');
  if(recent.some(x=>x.role==='assistant'&&clean(x.content)===clean(text)))return {minutes};
- return {minutes,text};
+ const deliveredShare=typeof obj.shareId==='string'&&obj.shareId.length<=180&&typeof obj.shareQuote==='string'&&obj.shareQuote.trim().length>=4&&text.includes(obj.shareQuote.trim())?{action:'sent',id:obj.shareId,quote:obj.shareQuote.trim().slice(0,120)}:null;
+ return {minutes,text,...(deliveredShare?{deliveredShare}:{})};
 }
 export function createInitiative({prefix,api,canRun,accept,notify}){
  const key=prefix+'initiative-v1';
@@ -54,7 +55,7 @@ export function createInitiative({prefix,api,canRun,accept,notify}){
    if(controller.signal.aborted||!canRun()||!ctx.fresh()||Date.now()-now>3*minute)return finish('情境已变，稍后再判断',15);
    const plan=parseInitiative(raw,ctx.recent);
    if(!plan.text)return finish('这次没有发消息',plan.minutes);
-   const entry={id:'role-message-'+token,cid:s.cid,mid:s.mid,role:'assistant',content:plan.text,time:new Date().toISOString(),proactive:true};
+   const entry={id:'role-message-'+token,cid:s.cid,mid:s.mid,role:'assistant',content:plan.text,time:new Date().toISOString(),proactive:true,...(plan.deliveredShare?{deliveredShare:plan.deliveredShare}:{})};
    if(await accept(entry)===false)return finish('忙碌中，稍后再判断',15);
    finish('已主动发消息',plan.minutes);
    await notify(entry,token).catch(()=>{});
