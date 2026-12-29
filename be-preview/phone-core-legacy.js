@@ -1148,7 +1148,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.866',
+      '导航栏位置检测 · V0.10.1.867',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -4096,7 +4096,7 @@ async function beRolePhoneGenerate(t,app=null){
   let messages;
   if(app?.kind==='messages'){
    const threads=core.phoneSocialThreads(db.cognitiveHub,scope).slice(0,8).map(x=>({...x,messages:x.messages.slice(-6)}));
-   messages=core.phoneSocialMessages({roleName:c.name,persona:context.persona,graph:core.phoneSocialGraph(db.cognitiveHub,scope,c.prompt??'',m.name),life:context.personalLife,previous:threads,clock:context.clock,cognition:context.cognition});
+   messages=core.phoneSocialMessages({roleName:c.name,persona:context.persona,graph:core.phoneSocialGraph(db.cognitiveHub,scope,c.prompt??'',m.name),life:context.personalLife,previous:threads,clock:context.clock,cognition:context.cognition,roleSchedule:context.roleSchedule,recentPhoneRecords:context.recentPhoneRecords});
   }else messages=app?api.rolePhoneContentMessages(app,context,previous):api.rolePhoneCatalogMessages(context);
   const key=!app?'apps':app.kind==='messages'?'threads':'entries',kind=!app?'inspect-phone-catalog':app.kind==='messages'?'inspect-phone-social':'inspect-phone-app';
   const protocol=api.rolePhoneOutputRule(key)+(app?.kind==='messages'?'\n每条消息只写一句口语或独立短消息。同一个人连续发言也逐条分开，正文不写时间和姓名。':'')+(app&&app.kind!=='messages'?'\n'+api.rolePhoneContentProtocol(app):''),payload=[...messages,{role:'user',content:protocol}];
@@ -4106,7 +4106,7 @@ async function beRolePhoneGenerate(t,app=null){
    raw=await request(preset,attempt?[...payload,{role:'user',content:'上次输出未通过校验：'+formatError+'。请重新生成完整合法 JSON。'+(!app?'apps 必须包含实际名称，最简可直接返回字符串名称数组，不要返回空数组。':'')+protocol}]:payload,kind,beCognitiveExperiment(scope),null,{metrics,silent:true,taskScope:'role-phone:'+t.p.id});
    if(!valid())throw Error('角色设定或绑定已变化，请重新生成');
    beRolePhoneDiagnostics.set(t.p.id,String(raw??'').slice(0,12000));
-   try{if(metrics.finishReason==='length')throw Object.assign(Error('生成结果被截断'),{code:'ROLE_PHONE_FORMAT'});if(!app||app.kind==='messages'){const obj=api.readRolePhoneJSON(raw,key);raw=JSON.stringify(obj);parsed=!app?api.parseRolePhoneCatalog(raw):null}else parsed=api.parseRolePhoneContent(raw,previous,app);break}catch(e){formatError=e.message;if(e.code!=='ROLE_PHONE_FORMAT'||attempt)throw e;beRolePhoneStatus.set(t.p.id,'模型输出格式不符，正在自动修正一次…');if(beRolePhoneCurrent(t))beRolePhonePage()}
+   try{if(metrics.finishReason==='length')throw Object.assign(Error('生成结果被截断'),{code:'ROLE_PHONE_FORMAT'});if(!app||app.kind==='messages'){const obj=api.readRolePhoneJSON(raw,key);raw=JSON.stringify(obj);parsed=!app?api.parseRolePhoneCatalog(raw):obj.threads.length?null:[]}else parsed=api.parseRolePhoneContent(raw,previous,app);break}catch(e){formatError=e.message;if(e.code!=='ROLE_PHONE_FORMAT'||attempt)throw e;beRolePhoneStatus.set(t.p.id,'模型输出格式不符，正在自动修正一次…');if(beRolePhoneCurrent(t))beRolePhonePage()}
   }
   if(!app){await beRolePhoneSaveCatalog(t,existing=>beRolePhoneCatalogReady(c)?null:api.mergeRolePhoneCatalog(existing,parsed),{generated:true});beRolePhoneDiagnostics.delete(t.p.id);beRolePhoneStatus.set(t.p.id,'专属桌面已生成');return}
   if(app.kind!=='messages'&&!api.normalizeRolePhoneApps(beRolePhoneCatalog(c)).some(a=>a.id===app.id))throw Error('APP 已移除');
@@ -6902,7 +6902,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.866'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.867'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}

@@ -1,6 +1,6 @@
 import {normalizeRoleSchedule} from './role-schedule.mjs?v=2';
 import {offstageTags,offstageQualities,validOffstageKind,offstageLifeUpdate,directorEntry,directorRecords,dueDirector,directorResolution} from './offstage-data.mjs?v=3';
-import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=4';
+import {phoneSocialThreads,phoneSocialContext,livePhoneSocialContext,phoneSocialMessages,parsePhoneSocial} from './cognitive-phone-social.mjs?v=5';
 import {emptyNetwork,networkContext,mergeRoleSocialNetwork,networkRule,networkSeedRule,normalizeNetworkOps,parseNetworkOps,evolveNetwork,networkWithLife} from './cognitive-social-network.mjs?v=6';
 import {relationshipPhases,relationshipDirections,relationshipDevelopmentRule,parseRelationshipDevelopment,developmentContext} from './cognitive-relationship-development.mjs?v=1';
 import {relationshipStages,relationshipAxes,normalizeRelationshipSeed,seedRelationshipState,parseRelationshipFeeling,parseRelationshipStage,parseRelationshipSnapshot,evolveRelationshipSnapshot,relationshipSummary,normalizeTurnConfirmation,turnRelationshipSnapshot} from './cognitive-relationship.mjs?v=4';
@@ -1462,7 +1462,7 @@ export const CognitiveCore={
   const appId=text(app?.id,80),name=text(app?.name,18),kind=text(app?.kind,30);
   if(!/^app-[a-z0-9-]+$/.test(appId)||!name)throw Error('角色手机 APP 无效');
   const existing=new Set(this.rolePhoneRecords(hub,scope,appId).map(e=>e.title+'\n'+e.body)),records=[];
-  for(const item of Array.isArray(entries)?entries.slice(0,6):[]){const title=text(item?.title,100),body=text(item?.body,1800),key=title+'\n'+body;if(!title||!body||existing.has(key))continue;existing.add(key);records.push({title,body})}
+  for(const item of Array.isArray(entries)?entries.slice(0,12):[]){const title=text(item?.title,100),body=text(item?.body,1800),key=title+'\n'+body;if(!title||!body||existing.has(key))continue;existing.add(key);records.push({title,body})}
   if(!records.length)return hub;
   const observed=records.map(e=>({actor:'phone',text:'【角色手机 · '+name+'】'+e.title+'：'+e.body}));
   const memoryCandidates=records.map(e=>({text:('我手机的'+name+'里保存的记录：'+e.title+'；'+e.body).slice(0,650),kind:'reported',focus:'experience',basis:'已保存的虚构手机记录；内容不等于现实事件已经完成，不是用户发言',sourceIds:[id],source:'inspectphone'}));

@@ -287,3 +287,12 @@
 #shell .rpFullscreen .rpDetail .rpFullText{overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.7}
 #shell .rpFullscreen :is(.rpRow,.rpTextButton,.rpSearch,.rpTab){font-family:inherit}
 #shell .rpFullscreen .rpSearch{font-size:16px}
+
+/* Full desktop sizing is independent of the rotating miniature. */
+#shell>.rpFullscreen.beRolePhoneHome{--rp-icon:clamp(44px,min(15.5vw,8.4dvh),60px)}
+#shell>.rpFullscreen.beRolePhoneHome .rpGlyph{width:var(--rp-icon);height:var(--rp-icon);flex:none}
+#shell>.rpFullscreen.beRolePhoneHome .beAppName{font-size:12px;line-height:16px}
+#shell>.rpFullscreen.beRolePhoneHome .beDesktopPage .beApps{row-gap:clamp(10px,2.15dvh,20px)!important;grid-auto-rows:max-content!important;align-content:start!important}
+#shell>.rpFullscreen.beRolePhoneHome .beApp{gap:5px;min-height:0;max-height:none}
+#shell>.rpFullscreen.beRolePhoneHome .beDock{padding:clamp(9px,1.55dvh,14px) 0!important;max-height:none;border-radius:24px}
+#shell>.rpFullscreen .rpNoNew{font:12px system-ui;text-align:center;color:inherit;opacity:.75;margin:6px}

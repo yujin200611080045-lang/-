@@ -113,7 +113,10 @@ test('preview is inert, full desktop opens browser records and returns without a
  }
  render();
  check(q('.rp3Controls').children.length===1&&q('.rp3Screen').inert);
+ check(q('.rpGlyph').getBoundingClientRect().width<=48);
  q('.rpEnter').click();
+ const size=q('.beDock .rpGlyph').getBoundingClientRect().width;
+ check(size>=59&&size<=60&&getComputedStyle(q('.beAppName')).fontSize==='12px');
  check(q('.rpFullscreen')&&!q('.rp3Stage'));
  q('[aria-label="浏览器"]').click();
  check(q('.rpNativeApp').offsetWidth===innerWidth&&!q('.rp3Device'));
@@ -138,4 +141,13 @@ test('device bubbles preserve punctuation and explicit breaks',()=>{
  assert.deepEqual(deviceSentences('你好呀\n怎么突然学猫叫了'),['你好呀','怎么突然学猫叫了']);
  assert.deepEqual(deviceSentences('真的吗？！好吧。下次见（？）'),['真的吗？！','好吧。','下次见（？）']);
  assert.deepEqual(deviceSentences('3.14\nhttps://example.com/?x=2'),['3.14','https://example.com/?x=2']);
+});
+
+test('device apps use distinct context guidance and retain a longer batch',()=>{
+ const prompts=['notes','browser','mail','music','wallet','calendar'].map(kind=>rolePhoneContentMessages({kind},{})[0].content.split('【该APP的输出格式】')[0]);
+ assert.equal(new Set(prompts).size,6);
+ assert.match(prompts[1],/关键词/);
+ assert.match(prompts[4],/退款/);
+ const entries=Array.from({length:12},(_,i)=>({title:'记录'+i,text:'内容'+i}));
+ assert.equal(parseRolePhoneContent(JSON.stringify({entries}),[],{kind:'notes'}).length,12);
 });
