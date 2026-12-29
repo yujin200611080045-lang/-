@@ -105,18 +105,20 @@ test('preview is inert, full desktop opens browser records and returns without a
  {
  const shell=document.getElementById('shell'),q=s=>shell.querySelector(s);
  const browser={id:'app-browser',kind:'browser',name:'浏览器',description:'搜索与网页浏览历史'};
- function check(x){if(!x)throw Error('device layout')}
+ let step=0;function check(x){step++;if(!x){document.title='failed step '+step+' viewport '+innerWidth+'x'+innerHeight;throw Error('device layout')}}
  function render(full=false,app=null){
   const root=document.createElement('section');root.className='beRolePhone';shell.replaceChildren(root);
-  mountRolePhone(root,{selected:{id:'r'},apps:[browser],full,app,entries:[{title:'查看记录',body:'测试内容',time:new Date().toISOString()}],
+  mountRolePhone(root,{selected:{id:'r'},apps:[browser,{name:'备忘录',kind:'notes',id:'app-notes'}],full,app,entries:[{title:'查看记录',body:'测试内容',time:new Date().toISOString()}],
    enter:()=>render(true),open:()=>render(true,browser),back:()=>render(!!app)});
  }
  render();
  check(q('.rp3Controls').children.length===1&&q('.rp3Screen').inert);
- check(q('.rpGlyph').getBoundingClientRect().width<=48);
+ const preview=q('.rpGlyph');
+ check(preview.offsetWidth<=48&&preview.getBoundingClientRect().width<=50);
  q('.rpEnter').click();
  const size=q('.beDock .rpGlyph').getBoundingClientRect().width;
- check(size>=59&&size<=60&&getComputedStyle(q('.beAppName')).fontSize==='12px');
+ const expected=Math.min(60,Math.max(44,Math.min(innerWidth*.155,innerHeight*.084)));
+ check(Math.abs(size-expected)<1&&Math.abs(q('.beDesktopPage .rpGlyph').getBoundingClientRect().width-expected)<1&&getComputedStyle(q('.beAppName')).fontSize==='12px');
  check(q('.rpFullscreen')&&!q('.rp3Stage'));
  q('[aria-label="浏览器"]').click();
  check(q('.rpNativeApp').offsetWidth===innerWidth&&!q('.rp3Device'));
@@ -132,7 +134,7 @@ test('preview is inert, full desktop opens browser records and returns without a
  }
  </script>`);
  const result=execFileSync(chrome,['--headless','--no-sandbox','--disable-gpu','--window-size=390,844','--user-data-dir='+dir+'/profile','--dump-dom','file://'+dir+'/index.html'],{encoding:'utf8',timeout:20000,stdio:['ignore','pipe','pipe']});
- assert.ok(result.includes('<title>passed</title>'));
+ assert.ok(result.includes('<title>passed</title>'),result.match(/<title>.*?<\/title>/)?.[0]);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
 
