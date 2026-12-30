@@ -15,7 +15,7 @@ test('production exposes archive engine and real creative operation only when av
  assert.match(html,/function beCreativeCapabilityGuide\(\)/);
  assert.match(html,/Type Help 式/);
  assert.match(html,/if\(canCreate\)out\.push\(beCreativeCapabilityGuide\(\)/);
- assert.match(html,/phoneAction:\{app:"creative",intent:/);
+ assert.match(html,/phoneAction:\{app:"creative",action:"create",intent:/);
  assert.match(html,/【可选创作能力】'\+beCreativeCapabilityGuide\(\)/);
  assert.match(html,/系统|作品另行生成，真实保存后才发送可点击卡片/);
 });
@@ -109,3 +109,54 @@ test('committed creative requests keep the author decision and distinguish decli
 
 
 test('creative generation recovers from transport errors and retains truncated concept',async()=>{const {generateCreativeWork}=await import('./phone-creative.mjs');let calls=0,outcome;const work=await generateCreativeWork({messages:[],committed:true,onOutcome:v=>outcome=v,run:async()=>{if(++calls===1)throw Error('network timeout');return {raw:'{"title":"Recovered","html":"<p>ok</p>"}'}}});assert.equal(work.title,'Recovered');assert.equal(calls,2);assert.equal(outcome,'completed');calls=0;await generateCreativeWork({messages:[],committed:true,run:async payload=>{if(++calls===1)return {raw:'{"title":"档案","archive":',finishReason:'length'};assert.ok(payload.some(x=>x.content.includes('档案')));return {raw:'{"title":"档案","html":"<p>ok</p>"}'}}});assert.equal(calls,2);});
+
+
+test('explicit creative choice and in-chat performance use a new audio draft; another request cannot replay the last file',async()=>{
+ const vm=await import('node:vm'),html=readPhoneSource();
+ const c={id:'c'},m={id:'m',creativeWorks:[{id:'demo',cid:'c'}]},context=vm.createContext({
+  db:{masks:[m]},beCreativeBusy:false,beRoleCreativeEnabled:()=>true,beStripSimulatedAttachment:()=>({removed:false}),beHereCreativeDrafts:()=>[],
+  beCreativeFacts:()=>null,beCreativeChatGate:()=>({open:true}),request:()=>{throw Error('no decision call expected')}
+ });
+ vm.runInContext(html.slice(html.indexOf('function beCreativeShareHint('),html.indexOf('async function beShareExistingCreative('))+'\n'+html.slice(html.indexOf('function bePhoneActionIntent('),html.indexOf('function bePhoneActionDetail(')),context);
+ const history=[{role:'assistant',creativeWorkId:'demo'},{role:'assistant',content:'没写完的半成品我也给你唱'}];
+ const reply='让我决定啊\n行\n那你等我一下\n我拿一下吉他\n咳咳\n一段表演文字';
+ const performance=await context.bePlanCreativeShare(null,c,m,{},0,{},history,'你决定就好',{reply});
+ assert.equal(performance.action,'create');
+ assert.equal(performance.format,'music');
+ assert.equal(performance.reply,'让我决定啊\n行\n那你等我一下\n我拿一下吉他');
+ assert.equal(context.beCreativePerformance('改天给你唱一段',history,'好'),null);
+ assert.equal(context.beCreativePerformance('我拿一下吉他',[],'今天天气不错'),null);
+ const direct=context.bePhoneActionIntent({phoneAction:{app:'creative',action:'create',intent:'自己写段新曲',format:'music'}});
+ assert.equal((await context.bePlanCreativeShare(null,c,m,{},0,{},history,'好',{reply:'我来录一段'},direct)).format,'music');
+ const share=context.bePhoneActionIntent({phoneAction:{app:'creative',action:'share',workId:'demo'}});
+ assert.equal(await context.bePlanCreativeShare(null,c,m,{},0,{},history,'还有别的吗',{reply:'找找看'},share),null);
+ assert.equal((await context.bePlanCreativeShare(null,c,m,{},0,{},history,'把刚才的再发一次',{reply:'行'},share)).id,'demo');
+});
+
+test('role reset removes that author’s works and drafts across masks and keeps the creative preference',async()=>{
+ const vm=await import('node:vm'),html=readPhoneSource();
+ const reset=vm.runInNewContext(html.slice(html.indexOf('function resetRoleData('),html.indexOf('function beRoleTaskOwner('))+'resetRoleData',{purgeExperimentData:()=>[]});
+ const mask={creativeWorks:[{id:'w',cid:'c',favorite:true,progress:{}},{id:'x',cid:'other'}],creativeDrafts:[{id:'d',cid:'c'}]};
+ const second={creativeWorks:[{id:'y',cid:'c'}],creativeDrafts:[{id:'z',cid:'other'}]};
+ const data={cards:[{id:'c',creativeEnabled:true}],masks:[mask,second]};
+ reset(data,'c');
+ assert.deepEqual(mask.creativeWorks.map(work=>work.id),['x']);
+ assert.equal(mask.creativeDrafts.length,0);
+ assert.equal(second.creativeWorks.length,0);
+ assert.equal(second.creativeDrafts[0].id,'z');
+ assert.equal(data.cards[0].creativeEnabled,true);
+});
+
+test('a promised audio draft rejects an HTML substitute and saves only playable music',async()=>{
+ const {generateCreativeWork,creativeMessages}=await import('./phone-creative.mjs');
+ const messages=creativeMessages({},'写一段小样',{committed:true,requiredMedia:'music'});
+ assert.match(messages[0].content,/必须提供可播放的原创音乐小样/);
+ let runs=0;
+ const work=await generateCreativeWork({messages,requiredMedia:'music',run:async payload=>{
+  if(++runs===1)return {raw:'{"title":"网页","html":"<p>文字</p>"}'};
+  assert.match(payload.at(-1).content,/可播放的 music/);
+  return {raw:JSON.stringify({title:'试听',music:{tempo:100,tracks:[{name:'琴',instrument:'piano',notes:[{pitch:60,start:0,duration:1,velocity:.7}]}]}})};
+ }});
+ assert.equal(work.media.kind,'music');
+ assert.equal(runs,2);
+});

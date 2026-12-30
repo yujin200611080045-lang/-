@@ -17,7 +17,8 @@ export function parseInitiative(raw,recent){
  const id=typeof obj.shareId==='string'&&obj.shareId.length<=180?obj.shareId.trim():'';
  const topic=typeof obj.shareTopic==='string'?obj.shareTopic.trim().slice(0,130):'';
  const deliveredShare=quote.length>=4&&text.includes(quote)&&(id||topic)?{action:'sent',...(id?{id}:{topic}),quote}:null;
- return {minutes,text,...(deliveredShare?{deliveredShare}:{})};
+ const creative=obj.phoneAction?.app==='creative'&&obj.phoneAction.action==='create'?obj.phoneAction:null;
+ return {minutes,text,...(deliveredShare?{deliveredShare}:{}),...(creative&&{creative})};
 }
 export function initiativeDelay(plan){return plan.reason?plan.minutes:Math.min(180,plan.minutes)}
 const offline=()=>globalThis.navigator?.onLine===false;
@@ -65,7 +66,7 @@ export function createInitiative({prefix,api,canRun,accept,notify}){
     return finish(({rest:'休息中',busy:'有安排',dnd:'暂不打扰'})[plan.reason]||'这次没有发消息',initiativeDelay(plan));
    }
    const entry={id:'role-message-'+token,cid:s.cid,mid:s.mid,role:'assistant',content:plan.text,time:new Date().toISOString(),proactive:true,...(plan.deliveredShare?{deliveredShare:plan.deliveredShare}:{})};
-   if(await accept(entry)===false)return finish('忙碌中，稍后再判断',15);
+   if(await accept(entry,plan.creative)===false)return finish('忙碌中，稍后再判断',15);
    finish('已主动发消息',initiativeDelay(plan));
    await notify(entry,token).catch(()=>{});
   }catch(e){

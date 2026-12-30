@@ -39,3 +39,12 @@ test('ordinary pauses are bounded and explicit breaks protected',async()=>{
   assert.equal(initiativeDelay(plan),reason==='other'?180:720);
  }
 });
+
+
+test('initiative carries a creative action only with a real proactive send decision',()=>{
+ const phoneAction={app:'creative',action:'create',format:'music',intent:'想录一段新写的原创小样'};
+ const plan={action:'send',message:'我录一小段给你听',nextMinutes:90,phoneAction};
+ assert.deepEqual(parseInitiative(JSON.stringify(plan),[]).creative,phoneAction);
+ assert.equal(parseInitiative(JSON.stringify({...plan,action:'wait'}),[]).creative,undefined);
+ assert.equal(parseInitiative(JSON.stringify(plan),[{role:'assistant',content:plan.message}]).creative,undefined);
+});

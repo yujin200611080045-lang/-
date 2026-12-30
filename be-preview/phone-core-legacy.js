@@ -898,7 +898,7 @@ function beReceivedFilesEntry(){
 }
 async function beReceivedFilesPage(){
  const m=mask();meSubpage('接收文件','<div class="beReceivedFiles"><p class="meta">读取文件…</p></div>');
- const api=await import('./phone-creative.mjs?v=28');
+ const api=await import('./phone-creative.mjs?v=29');
  if(view!=='receivedfiles'||mask()!==m)return;
  const panel=shell.querySelector('.beReceivedFiles'),rows=()=>api.receivedCreativeFiles(m.creativeWorks,db.history,m.id);
  panel.innerHTML='<div class="beReceivedTools"><input type="search" placeholder="搜索文件或发送者" aria-label="搜索文件"><select aria-label="发送者"><option value="">所有发送者</option></select></div><nav class="beReceivedTabs" aria-label="文件类型"></nav><div class="beReceivedList"></div>';
@@ -1159,7 +1159,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.899',
+      '导航栏位置检测 · V0.10.1.900',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -1790,7 +1790,7 @@ async function rerollChatReply(source,m,entry){
   const raw=result.reply;
   if(metrics.finishReason==='length')throw Error('回复被截断');
   let envelope=parsePlainChatVoice(raw);
-  if(latestEligible&&!alreadyShared){const candidate=envelope??{reply:raw};if(bePhoneActionIntent(candidate)?.app==='creative'||!bePhoneActionIntent(candidate)&&beCreativeShareHint(candidate.reply))envelope=await beChatResolvePhoneAction(p,c,m,cog,number,metrics,before,queued.map(chatMessageModelContent).join('\n'),candidate);}
+  if(latestEligible&&!alreadyShared){const candidate=envelope??{reply:raw};if(bePhoneActionIntent(candidate)?.app==='creative'||!bePhoneActionIntent(candidate)&&(beCreativeShareHint(candidate.reply)||beCreativePerformance(candidate.reply,before,queued.map(chatMessageModelContent).join('\n'))))envelope=await beChatResolvePhoneAction(p,c,m,cog,number,metrics,before,queued.map(chatMessageModelContent).join('\n'),candidate);}
  const parsedContent=coupleParseReply(envelope?envelope.reply:raw,c,m,new Date().toISOString(),false).content,content=beSafeAttachmentReply(parsedContent);
   if(typeof content!=='string'||!content.trim()||!splitBubbles(content).length)throw Error('角色这轮仅生成了模拟附件或没有可替换的文字，原回复保留');
   if(!db.history.includes(entry))throw Error('原消息已变更');
@@ -2388,7 +2388,7 @@ async function beRunHereCreative(c,m,action,sourceId,signal){
  beCreativeBusy=true;
  try{
   let work;
-  const api=await import('./phone-creative.mjs?v=28');
+  const api=await import('./phone-creative.mjs?v=29');
   if(action.action!=='share'){
    const preset=beCognitivePreset(c),target=beOffstagePairs().find(p=>p.id===key);
    if(!preset?.url||!preset.model||!target)return;
@@ -2427,7 +2427,9 @@ async function beCreativeFromChat(cid,mid,intent,sourceId){
  if(!key||!beRoleCreativeEnabled(c))return;
  if(beCreativeBusy||beCreativeAutoJobs.has(key)){beSetPrivateChatStatus(key,'作品暂未开始：已有创作任务，完成后可重 roll 再试');return}
  if(intent?.action==='share'){try{if(!await beShareExistingCreative(c,m,intent,sourceId))beSetPrivateChatStatus(key,'作品未分享：原作品不可用')}catch(e){beSetPrivateChatStatus(key,'作品未分享：'+String(e.message||e).slice(0,100))}return}
+ const musicSelected=intent?.format==='music';
  intent=typeof intent==='string'?intent:intent?.action==='create'?intent.intent:'';
+ const requiredMedia=musicSelected||/(?:原创音乐|音乐小样|录(?:一|个|段|制).{0,12}(?:demo|小样)|弹唱小样|可播放.{0,6}(?:音频|音乐))/i.test(intent)?'music':undefined;
  if(!intent)return;if((m.creativeWorks||[]).length>=30){beSetPrivateChatStatus(key,'作品未完成：作品库已满');return}
  const valid=()=>beRoleCreativeEnabled(c)&&db.cards.includes(c)&&db.masks.includes(m)&&db.history.some(x=>x.id===sourceId&&x.cid===cid&&x.mid===mid);
  if(!valid())return;
@@ -2435,11 +2437,11 @@ async function beCreativeFromChat(cid,mid,intent,sourceId){
  const p=beCognitivePreset(c);if(!p?.url||!p.model){beSetPrivateChatStatus(key,'作品未完成：请先配置角色文字模型');return}
  beCreativeAutoJobs.add(key);beCreativeBusy=true;beSetPrivateChatStatus(key,'正在制作作品，可继续聊天');
  try{
-  const api=await import('./phone-creative.mjs?v=28'),scope=beCognitiveScope(c,m),target=beOffstagePairs().find(x=>x.cid===cid&&x.mid===mid);
+  const api=await import('./phone-creative.mjs?v=29'),scope=beCognitiveScope(c,m),target=beOffstagePairs().find(x=>x.cid===cid&&x.mid===mid);
   const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),intent,{raw:true});
   const context=target?beRolePhoneContext({p:target,c,m,scope},intent):{persona:window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after})};
-  const messages=api.creativeMessages({persona:context.persona,relationship:context.relationship,personalLife:context.personalLife,clock:context.clock,creativeHistory:api.creativeProfile(m.creativeWorks,m.creativeDrafts,c.id),recent:historyFor(c,m).slice(-6).map(x=>({role:x.role,content:String(x.content??'').slice(0,500)}))},intent,{committed:true});
-  let outcome='';const metrics={};const work=await api.generateCreativeWork({messages,valid,committed:true,onOutcome:v=>outcome=v,run:async payload=>{const raw=await request(p,payload,'creative-work',beCognitiveExperiment(scope),null,{metrics,silent:true,background:true,beforeStart:()=>beRequireRoleCreative(c),taskScope:'creative:'+key});return {raw,finishReason:metrics.finishReason}}});
+  const messages=api.creativeMessages({persona:context.persona,relationship:context.relationship,personalLife:context.personalLife,clock:context.clock,creativeHistory:api.creativeProfile(m.creativeWorks,m.creativeDrafts,c.id),recent:historyFor(c,m).slice(-6).map(x=>({role:x.role,content:String(x.content??'').slice(0,500)}))},intent,{committed:true,requiredMedia});
+  let outcome='';const metrics={};const work=await api.generateCreativeWork({messages,valid,committed:true,requiredMedia,onOutcome:v=>outcome=v,run:async payload=>{const raw=await request(p,payload,'creative-work',beCognitiveExperiment(scope),null,{metrics,silent:true,background:true,beforeStart:()=>beRequireRoleCreative(c),taskScope:'creative:'+key});return {raw,finishReason:metrics.finishReason}}});
   if(!work){if(valid())beSetPrivateChatStatus(key,outcome==='declined'?'角色取消了本次创作，未发送附件':'作品未完成，未发送附件');return}
   let entry;
   await beChatMutation(async()=>{
@@ -2482,7 +2484,7 @@ async function beRepairCreativeWork(m,id,report){
  const preset=beCognitivePreset(c);if(!preset?.url||!preset.model)throw Error('请先配置角色文字模型');
  beCreativeBusy=true;
  try{
-  const api=await import('./phone-creative.mjs?v=28'),scope=beCognitiveScope(c,m),target=beOffstagePairs().find(x=>x.cid===c.id&&x.mid===m.id),brief=api.creativeRepairBrief(report),metrics={};
+  const api=await import('./phone-creative.mjs?v=29'),scope=beCognitiveScope(c,m),target=beOffstagePairs().find(x=>x.cid===c.id&&x.mid===m.id),brief=api.creativeRepairBrief(report),metrics={};
   const world=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),brief,{raw:true});
   const context=target?beRolePhoneContext({p:target,c,m,scope},brief):{persona:window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name,persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after})};
   const messages=api.creativeMessages({persona:context.persona,creativeHistory:api.creativeProfile(m.creativeWorks,m.creativeDrafts,c.id),previousWork:{title:source.title,description:source.description,...(source.media?{media:source.media}:{html:source.html})}},brief);
@@ -2500,7 +2502,7 @@ async function beRepairCreativeWork(m,id,report){
 async function bePlayCreativeMessage(index){
  const m=mask(),c=card(),entry=socialVisibleHistory(c,m)[index],w=(m.creativeWorks||[]).find(x=>x.id===entry?.creativeWorkId&&x.cid===c.id);
  if(!w)return alert('此作品已删除或不属于当前会话');
- const api=await import('./phone-creative.mjs?v=28');
+ const api=await import('./phone-creative.mjs?v=29');
  if(mask()!==m||card()!==c)return;
  const current=(m.creativeWorks||[]).find(x=>x.id===w.id&&x.cid===c.id);if(!current)return alert('作品已删除');const gate=api.creativeGate(current,m.creativeWorks||[]);if(!gate.open)return alert(gate.reason);
  await api.playCreativeWork(current,{load:()=>{if(mask()!==m)throw Error('面具已切换');return (m.creativeWorks||[]).find(x=>x.id===w.id)?.progress??null},save:value=>beCreativeChange(m,w.id,{progress:value}),feedback:value=>beCreativeFeedback(m,w.id,value),repair:report=>beRepairCreativeWork(m,w.id,report)});
@@ -6130,8 +6132,9 @@ function beChatFunctionPrompt(c,m){
  const pendingQA=beRoleProfileQuestions(c,m).filter(q=>!q.answer).length;
  out.push('个人主页：可发朋友圈、改签名、访问问答；简单更新可填 profileUpdate:{signature:"签名",moment:"动态"}；不公开私人聊天、心声或隐私。需要记录或详细操作时选 profile。'+(pendingQA?'有 '+pendingQA+' 个待回答匿名问题，可自行选择是否查看。':''));
  out.push('对方个人空间：可直接用 anonymousQuestion 留下自己的匿名问题，或选 anonymous 查阅公开问答及自己已经问过的问题；不在聊天中透露匿名身份。');
- const canCreate=beRoleCreativeEnabled(c)&&((m.creativeWorks||[]).length<30||beCreativeShareCatalog(c,m).length>0)&&!beCreativeBusy;
- if(canCreate)out.push(beCreativeCapabilityGuide()+' 如果你此刻想创作、想让对方听自己写的 Demo、看自己的手稿或收到真实文件，或愿意响应对方制作独立作品的邀请，请在最终 JSON 顶层实际输出 phoneAction:{app:"creative",intent:"自己的具体创作构思"}，若选档案推理，可在 intent 明写使用内置档案推理引擎及故事构思。reply 保持你自然的聊天语气，只表达意愿或筹备，不在气泡中直接冒充成品、不粘贴代码或谜底。作品另行生成，真实保存后才发送可点击卡片。生成尚未完成时不可说“发给你了”“已经做好了”等完成性陈述；只有实际附件记录证明发送成功。若你主动提议发自己的歌、Demo、文稿或文件，且确实愿意现在分享，应实际申请创作操作，不要只口头承诺或编造已发送。可以拒绝，不强制每轮创作。已有作品优先分享原作，不能虚构已发送；目录仅供本人参考，私人草稿不主动泄露。当前真实作品目录：'+JSON.stringify(beCreativeShareCatalog(c,m)));
+ const catalog=beRoleCreativeEnabled(c)&&!beCreativeBusy?beCreativeShareCatalog(c,m):null;
+ const canCreate=!!catalog&&((m.creativeWorks||[]).length<30||catalog.length>0);
+ if(canCreate)out.push(beCreativeCapabilityGuide()+' 自由创作已开启。你可以主动把自己此刻想完成的构思做出来发给对方，不必等对方提到创作，也不必每轮创作。决定现在动手，就在最终 JSON 顶层填 phoneAction:{app:"creative",action:"create",intent:"具体原创构思"}；要让对方听自己的旋律、弹唱小样或 Demo 时，另外填 format:"music"，生成可播放音频。对方把选择交给你且你已经决定现在做时，直接选一个构思并执行。reply 只保留真实会发的短消息，不把唱歌、录音、歌词演出或文件内容演成一串气泡。作品另行生成，真实保存后才发送可点击卡片。只有确实要重发或分享自己以前做的那一件，才用 phoneAction:{app:"creative",action:"share",workId:"目录里的实际ID"}，并如实说明是以前做的。新作、另一首或刚想出的版本使用 create。目录中的私人草稿仅在你明确愿意分享这件草稿时才选。未生成、未保存时不要说已经发出。确实没意愿可以省略操作。当前已存在的作品目录：'+JSON.stringify(catalog));
  else out.push('造物当前不可调用（创作开关关闭、已有任务或作品库已满）；不要承诺已制作或发送独立作品。');
  out.push(beCall?'已有通话，不重复发起。':'想打电话时，在 reply 末尾另起一行 [VOICE_CALL]。');
  return '\n【可选手机操作】你有下列能力，但不必使用或考虑每项。是否想操作只由你自己的处境、意愿决定，与对方是否提到关键词无关。需要某个 APP 的详细资料或操作方法时，可在正式 JSON 顶层加 phoneAction:{app:"space|linked|profile|anonymous'+(canCreate?'|creative':'')+'",intent:"自己现在具体想做什么"}，app 只选一个真实可用的名称。该字段只申请打开功能，尚未执行；不要声称已完成。无意愿则省略。已直接输出操作时不重复申请同一功能。\n'+out.join('\n');
@@ -6144,6 +6147,17 @@ function beCreativeShareHint(reply){
   return /(?:发|传|分享|放|给).{0,24}(?:demo|小样|手稿|文稿|文件|乐谱|歌词|曲子|旋律|歌|小说|诗|作品|网页|html|游戏)|(?:demo|小样|手稿|文稿|文件|乐谱|歌词|曲子|旋律|歌|小说|诗|作品|网页|html|游戏).{0,20}(?:发给你|给你听|给你看|给你玩|传给你|分享给你)|(?:给你|让你).{0,8}(?:听听|看看|读读|试玩).{0,22}(?:我写|我做|我录|我编|我的|刚写|刚做|刚录)/i.test(s);
  });
 }
+function beCreativePerformance(reply,history,latest){
+ const text=String(reply??''),permission=/^(?:你(?:来)?决定(?:就好|吧)?|你(?:随便)?选(?:吧|就好)?|都(?:行|可以)|随你|听你的|好[啊呀吧]?|可以|嗯+)[。！!？?\s]*$/.test(String(latest??'').trim());
+ const prior=history.slice(-4).filter(row=>row.role==='assistant'&&!row.creativeWorkId).map(row=>String(row.content??'')).join('\n');
+ const own=/原创|我(?:自己)?(?:写|编|录|做)(?:的|了|过|个|一段)|我的(?:曲子|旋律|歌|小样|demo)|(?:半成品|小样|demo|草稿).{0,16}(?:我也|我就)?给你(?:唱|弹|听)/i;
+ const cue=/(?:我(?:来|先|现在|就)?(?:拿|去拿|拿一下)(?:一下|把)?(?:吉他|贝斯)|(?:我|给你)(?:来|就|先|现在|直接)?(?:唱|弹|哼|录)(?:一|个|段|首|给你)|给你(?:唱|弹|哼|录)(?:听|点|一段|一首))/;
+ const lines=text.split('\n'),intro=lines.slice(0,5).join('\n');
+ if(!cue.test(intro)||!(own.test(intro)||own.test(String(latest??''))||permission&&own.test(prior)))return null;
+ if(/(?:不想|不能|不会|不敢|不方便|改天|明天|下次|有空|以后|等.{1,12}(?:再|之后))[^\n。]{0,16}(?:唱|弹|哼|录)|(?:唱|弹|哼|录)[^\n。]{0,12}(?:别人的|翻唱|原唱)/.test(intro))return null;
+ const performanceStart=lines.findIndex((line,index)=>index>0&&index<6&&/^\s*(?:咳咳|清了清嗓子)[。.…！!\s]*$/.test(line)&&cue.test(lines.slice(0,index).join('\n')));
+ return {action:'create',format:'music',intent:'按自己的音乐审美创作一段新的原创音乐小样，用可播放音频分享，保留这次聊天里的简短即兴感。',...(performanceStart>0&&{reply:lines.slice(0,performanceStart).join('\n').trim()})};
+}
 function beCreativeShareCatalog(c,m){
  const row=(w,kind)=>({id:w.id,kind,title:String(w.title||'').slice(0,40),description:String(w.description||'').slice(0,160),form:w.creative?.form||w.media?.kind||'',facts:beCreativeFacts(w)});
  return [...beHereCreativeDrafts(c,m).slice(0,8).map(w=>row(w,'draft')),...(m.creativeWorks||[]).filter(w=>w.cid===c.id&&beCreativeChatGate(w,m.creativeWorks||[]).open).slice(0,12).map(w=>row(w,'published'))];
@@ -6151,13 +6165,21 @@ function beCreativeShareCatalog(c,m){
 function beParseCreativePlan(raw,catalog,allowCreate){
  try{const x=JSON.parse(String(raw||'').trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));if(x?.action==='share'&&typeof x.id==='string'&&catalog.some(w=>w.id===x.id))return {action:'share',id:x.id};if(allowCreate&&x?.action==='create'&&typeof x.intent==='string'&&x.intent.trim()&&x.intent.trim().length<=300)return {action:'create',intent:x.intent.trim()}}catch{}return null;
 }
-async function bePlanCreativeShare(p,c,m,cog,number,metrics,history,latest,envelope,explicit){
+async function bePlanCreativeShare(p,c,m,cog,number,metrics,history,latest,envelope,choice){
  if(!beRoleCreativeEnabled(c)||beCreativeBusy||!db.masks.some(x=>x.id===m.id))return null;
- const owner=db.masks.find(x=>x.id===m.id),catalog=beCreativeShareCatalog(c,owner),allowCreate=(owner.creativeWorks||[]).length<30,reply=String(envelope?.reply||'');
+ const owner=db.masks.find(x=>x.id===m.id),reply=String(envelope?.reply||''),explicit=choice?.intent;
+ const requestsAnother=/(?:还有(?:没)?(?:别的|其他)|换一(?:首|个|份)|再(?:写|做|来|唱)一(?:首|个|段|份)|另一(?:首|个|份))/.test(String(latest??''));
+ const recentIds=new Set(history.slice(-12).map(row=>row.creativeWorkId).filter(Boolean));
+ const catalog=beCreativeShareCatalog(c,owner).filter(work=>!requestsAnother||!recentIds.has(work.id));
+ const allowCreate=(owner.creativeWorks||[]).length<30;
+ if(choice?.action==='share')return catalog.some(w=>w.id===choice.workId)?{action:'share',id:choice.workId}:null;
+ const performance=allowCreate&&beCreativePerformance(reply,history,latest);
+ if(choice?.action==='create')return allowCreate?{action:'create',intent:explicit,format:choice.format??performance?.format,reply:performance?.reply}:null;
+ if(performance)return performance;
  if(!explicit&&!beCreativeShareHint(reply))return null;
  if(!catalog.length&&explicit&&allowCreate)return {action:'create',intent:explicit};
  const am={};try{
- const raw=await request(p,[{role:'system',content:'你是当前角色的作品操作判断器。只执行角色本人本轮已经明确表达的立即创作或分享意愿，不替角色答应邀请，不根据玩家单方面请求强行创作。模拟附件占位符只是角色可能想执行发送的线索，不是真实文件；结合对话判断是否愿意现在分享自己的作品。仅提到兴趣、谈论作品、未来约定、犹豫、询问许可、拒绝、引用他人、分享他人的音乐或作品，都返回 {"action":"none"}。若角色想立即发送自己已有的作品，优先从真实目录选择确切对应的 ID，输出 {"action":"share","id":"目录ID"}；未匹配且本人确实愿意现在创作并分享，输出 {"action":"create","intent":"具体创作构思"}。若声称已经制作但没有对应记录，只能在本人明确愿意分享时创建新作品，不得捏造已有文件。禁止泄露私人草稿内容，只有明确愿意分享才选择草稿。只输出 JSON。'},{role:'user',content:JSON.stringify({role:c.name,reply,explicit:explicit||null,latest:String(latest||'').slice(0,600),recent:history.slice(-4).map(x=>({role:x.role,content:String(x.content||'').slice(0,400)})),catalog,allowCreate})}],'chat-phone-action',number,null,{turnOwner:metrics,metrics:am,chatScope:cog.scope?.branchId,silent:true,deferUsageSave:true});
+ const raw=await request(p,[{role:'system',content:'你是当前角色的作品操作判断器。只执行角色本人本轮已经明确表达的立即创作或分享意愿，不替角色答应邀请，不根据玩家单方面请求强行创作。模拟附件占位符只是角色可能想执行发送的线索，不是真实文件；结合对话判断是否愿意现在分享自己的作品。仅提到兴趣、谈论作品、未来约定、犹豫、询问许可、拒绝、引用他人、分享他人的音乐或作品，都返回 {"action":"none"}。若角色想立即发送自己已有的作品，优先从真实目录选择确切对应的 ID，输出 {"action":"share","id":"目录ID"}；本轮表达要做一件新的作品、另一首或现场即兴时，不能选择已经存在的文件。未匹配且本人确实愿意现在创作并分享，输出 {"action":"create","intent":"具体创作构思"}。若声称已经制作但没有对应记录，只能在本人明确愿意分享时创建新作品，不得捏造已有文件。禁止泄露私人草稿内容，只有明确愿意分享才选择草稿。只输出 JSON。'},{role:'user',content:JSON.stringify({role:c.name,reply,explicit:explicit||null,latest:String(latest||'').slice(0,600),recent:history.slice(-4).map(x=>({role:x.role,content:String(x.content||'').slice(0,400)})),catalog,allowCreate})}],'chat-phone-action',number,null,{turnOwner:metrics,metrics:am,chatScope:cog.scope?.branchId,silent:true,deferUsageSave:true});
  if(am.finishReason==='length'){metrics.creativePlanStatus='truncated';return null}const plan=beParseCreativePlan(raw,catalog,allowCreate);metrics.creativePlanStatus=plan?'selected':'no-action';return plan;
  }catch(e){metrics.creativePlanStatus='failed';return null}finally{metrics.apiCalls=(metrics.apiCalls??0)+(am.apiCalls??0)}
 }
@@ -6175,8 +6197,10 @@ async function beShareExistingCreative(c,m,plan,sourceId){
 }
 function bePhoneActionIntent(envelope){
  const x=envelope?.phoneAction;
- if(!x||typeof x!=='object'||Array.isArray(x)||!['space','linked','profile','anonymous','creative'].includes(x.app)||typeof x.intent!=='string'||!x.intent.trim()||x.intent.trim().length>300)return null;
- return {app:x.app,intent:x.intent.trim()};
+ if(!x||typeof x!=='object'||Array.isArray(x)||!['space','linked','profile','anonymous','creative'].includes(x.app))return null;
+ if(x.app==='creative'&&x.action==='share')return typeof x.workId==='string'&&x.workId.length<=100?{app:x.app,action:'share',workId:x.workId}:null;
+ if(typeof x.intent!=='string'||!x.intent.trim()||x.intent.trim().length>300)return null;
+ return {app:x.app,intent:x.intent.trim(),...(x.app==='creative'&&x.action==='create'&&{action:'create',format:x.format==='music'?'music':undefined})};
 }
 function bePhoneActionDetail(c,m,app){
  const space=coupleState(c,m);
@@ -6211,8 +6235,8 @@ function bePhoneActionOutput(raw,app){
 async function beChatResolvePhoneAction(p,c,m,cog,number,metrics,history,latest,envelope){
  const choice=bePhoneActionIntent(envelope);
  if(!choice||choice.app==='creative'){
-  const plan=await bePlanCreativeShare(p,c,m,cog,number,metrics,history,latest,envelope,choice?.intent);
-  if(plan){metrics.phoneAction={app:'creative',status:'creative-intent',apiCalls:0};return {...envelope,creativeIntent:plan}}
+  const plan=await bePlanCreativeShare(p,c,m,cog,number,metrics,history,latest,envelope,choice);
+  if(plan){const {reply,...creativeIntent}=plan;metrics.phoneAction={app:'creative',status:'creative-intent',apiCalls:0};return {...envelope,...(reply&&{reply}),creativeIntent}}
   return envelope;
  }
  const {app,intent}=choice,rawReply=String(envelope.reply??'');
@@ -6220,13 +6244,6 @@ async function beChatResolvePhoneAction(p,c,m,cog,number,metrics,history,latest,
  if((app==='space'||app==='linked')&&/\[\[(?:COUPLE_|MEAL_SHARE|LINK_)/.test(rawReply)||app==='profile'&&envelope.profileUpdate||app==='anonymous'&&envelope.anonymousQuestion)return envelope;
  const actionMetrics={};metrics.phoneAction={app,status:'requested',apiCalls:0};
  try{
-  if(app==='creative'){
-   const owner=db.masks.find(x=>x.id===m.id);
-   if(!beRoleCreativeEnabled(c)||!owner||(owner.creativeWorks||[]).length>=30||beCreativeBusy){metrics.phoneAction.status='unavailable';return envelope}
-   // A separate, optional job is launched only after the ordinary reply commits.
-   metrics.phoneAction.status='creative-intent';
-   return {...envelope,creativeIntent:intent};
-  }
   const baseDetail=bePhoneActionDetail(c,m,app),spaceCommission=app==='space'?beCommissionDelivery(c,m,'space'):'',detail=baseDetail&&[baseDetail,spaceCommission].filter(Boolean).join('\n');
   if(!detail){metrics.phoneAction.status='unavailable';return envelope}
   const snapshot=bePhoneActionSnapshot(c,m,app),scope=cog.scope??beCognitiveScope(c,m);
@@ -6416,7 +6433,7 @@ async function beRoomLife(k,c,m,focus){
    await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[key]:next});
   });
   const play=async id=>{
-   const creative=await import('./phone-creative.mjs?v=28'),w=works().find(x=>x.id===id);
+   const creative=await import('./phone-creative.mjs?v=29'),w=works().find(x=>x.id===id);
    if(!read()||!w)throw Error('作品已不可用');
    const gate=creative.creativeGate(w,m.creativeWorks);if(!gate.open)throw Error(gate.reason);
    await creative.playCreativeWork(w,{load:()=>works().find(x=>x.id===id)?.progress??null,save:value=>beCreativeChange(m,id,{progress:value}),feedback:value=>beCreativeFeedback(m,id,value),repair:report=>beRepairCreativeWork(m,id,report)});
@@ -6998,7 +7015,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.899'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.900'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -7149,6 +7166,9 @@ window.__beInitiative={
   const messages=[{role:'system',content:'你是'+c.name+'。此刻没有收到新消息。根据自己的人格、情绪、动机、与对方的实际关系、未完的事和生活安排，自主决定此刻是否想发起私聊，以及过多久才想再次考虑。按角色所在地时间生活，区分真实经历、自己的推测与尚未确认的印象，睡觉或忙碌可以等到有空，尊重对方的休息和不愿被打扰的表达。没有想说的就 wait，普通情况在15到180分钟后重新考虑。睡眠、明确的忙碌安排或对方要求免打扰时，wait 额外填写 reason 为 rest、busy 或 dnd，按实际结束时间延后。历史仅作背景，不重复回复，不催促，不把猜想当事实，不虚构共同经历，不重复定时提醒。若想联系，用自己平常的口吻直接发一条具体自然的聊天消息，不写动作、分析或系统说明。仅输出 JSON，action 为 send 或 wait，message 仅 send 时填写，nextMinutes 是距离下次考虑的分钟数，15 到 10080，结合你下一件事结束的时间自己选择。下次考虑不等于一定发消息。留意自己的具体见闻、兴趣和想法，尤其 personalLife.shares 中 pending 或 deferred 的话题。结合此刻情绪、动机、关系、自己的兴趣与分享初衷判断是否想说。invite 可承接新进展，later 先看现在是否方便，stop 不主动重提。回应只针对那件事，沉默或简短确认不等于不喜欢你。可以直接分享细节，不靠问候和生活提醒打开话题。sent 已分享，不重复讲述；不泄露内部字段。若 send 的正文实际分享了待说条目，JSON 同时填 shareId 和 shareQuote（从 message 逐字摘录体现该条目的至少四个字符）。若即兴分享了值得继续聊的新见闻，用 shareTopic 简述具体话题并同样填写 shareQuote，不填 shareId。'+'\n\n'+window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name??'',persona:chatPersonaContext({...c,personaMode:'original'},m),examples:languageOriginal(c),worldBefore:world.before,worldAfter:world.after,purpose:'online-chat'})},
    {role:'user',content:JSON.stringify({other:publicChatIdentity(c,m),clock:timeContext(c,m,when,history,clock),timeline,cognition,recent,linkedAccount:beLinkedRolePrompt(c,m,false)||undefined})}];
   const commission=beCommissionDelivery(c,m,'chat');if(commission)messages[0]={...messages[0],content:messages[0].content+'\n\n'+commission};
+  if(beRoleCreativeEnabled(c)&&!beCreativeBusy&&(m.creativeWorks||[]).length<30){
+   messages[0].content+='\n自由创作已开启。如果此刻自己有一个具体原创构思并想主动做出来分享，可选 send，并在同一 JSON 加 phoneAction:{app:"creative",action:"create",intent:"具体原创构思"}。音乐小样另填 format:"music"。message 只写自然的预告，成品实际完成后由系统发送；不打字表演、不提前说已发。没有这个意愿时省略该字段。';
+  }
    const fingerprint=()=>JSON.stringify([historyFor(c,m).slice(-12).map(x=>[x.id,x.time,x.content]),window.__beLinkedAccounts.linkedState(coupleState(c,m)),beLinkedRolePrompt(c,m,false),beCommissionDelivery(c,m,'chat')]);
   const saved=fingerprint(),metrics={};
   return {recent,request:async signal=>{
@@ -7543,7 +7563,13 @@ function beRoleMessageSettings(){
  window.__beRoleMessages?.openSettings(id=>db.cards.find(c=>c.id===id)?.name,()=>({cid:card()?.id,mid:mask()?.id}),()=>card());
 }
 window.__beRoleNoticeDetails=entry=>{const c=db.cards.find(x=>x.id===entry.cid);return c?{name:c.name,avatar:momentImageValid(c.avatar)?c.avatar:'',bubbles:chatMessageParts(entry),active:view==='chat'&&pair()===JSON.stringify([entry.cid,entry.mid])}:null};
-window.__beAcceptRoleMessage=async entry=>{
+window.__beAcceptRoleMessage=async(entry,phoneAction)=>{
+ const choice=entry.proactive?bePhoneActionIntent({phoneAction}):null;
+ if(choice?.app==='creative'&&choice.action==='create'){
+  const content=beSafeAttachmentReply(entry.content);
+  if(!content)return false;
+  entry={...entry,content};
+ }
  let inserted=false;
  const key=JSON.stringify([entry.cid,entry.mid]);
  const accepted=await beChatMutation(async()=>{
@@ -7569,6 +7595,7 @@ window.__beAcceptRoleMessage=async entry=>{
   return true;
  });
  if(accepted){if(view==='chat'&&pair()===key)refreshChatTranscript();else if(view==='social')beContactRefresh();if(inserted&&!document.hidden)window.__beRoleMessages?.showBanner(entry)}
+ if(inserted&&choice?.app==='creative'&&choice.action==='create')void beCreativeFromChat(entry.cid,entry.mid,choice,entry.id);
  return accepted;
 };
 window.__beOpenRoleMessage=async id=>{
@@ -7859,8 +7886,13 @@ function resetRoleData(data,cid){
  const numbers=purgeExperimentData(data,cid,null);
  if(initialHub)data.cognitiveHub=initialHub;
  // Offline experience belongs to the role/mask pair, not the role card.
- for(const m of data.masks??[]){if(m.offlineThreads&&Object.hasOwn(m.offlineThreads,cid)){const threads={...m.offlineThreads};delete threads[cid];m.offlineThreads=threads;}}
- const clean={};for(const key of ['id','name','prompt','avatar','appearance3d','timeZone','timeEnabled','basicTimeEnabled','languageExamples','promptLayout','parentCardId','parentExperiment','worldBook','initialRelationships'])if(Object.hasOwn(c,key))clean[key]=c[key];
+ for(const m of data.masks??[]){
+  if(m.offlineThreads&&Object.hasOwn(m.offlineThreads,cid)){const threads={...m.offlineThreads};delete threads[cid];m.offlineThreads=threads;}
+  for(const key of ['creativeWorks','creativeDrafts']){
+   if(Array.isArray(m[key])&&m[key].some(work=>work?.cid===cid))m[key]=m[key].filter(work=>work?.cid!==cid);
+  }
+ }
+ const clean={};for(const key of ['id','name','prompt','avatar','appearance3d','timeZone','timeEnabled','basicTimeEnabled','languageExamples','promptLayout','parentCardId','parentExperiment','worldBook','initialRelationships','creativeEnabled'])if(Object.hasOwn(c,key))clean[key]=c[key];
  // Preserve explicit identity bindings only; discard dynamic relationship evaluations.
  if(c.relationships?.bindings&&Array.isArray(c.relationships.people)){const bindings={},people=[];for(const [mid,id] of Object.entries(c.relationships.bindings)){const p=c.relationships.people.find(x=>x.id===id);if(!p||typeof p.name!=='string'||!p.name.trim())continue;bindings[mid]=id;if(!people.some(x=>x.id===id))people.push({id,name:p.name});}if(people.length)clean.relationships={enabled:false,people,bindings,changes:[]};}
  if(c.session)clean.session={mid:c.session.mid,pid:c.session.pid,cogEnabled:false,appraisalMode:'off',appraisalEnabled:false,cogInterval:c.session.cogInterval||10};
@@ -7913,7 +7945,7 @@ function beShowRoleResetBusy(cid,reason){
 }
 async function resetCurrentRole(){
  const c=card(),cid=c.id;const busy=beResetRoleBusy(cid);if(busy)return beShowRoleResetBusy(cid,busy);
- if(!confirm('重置「'+c.name+'」？将删除该角色与所有聊天身份的聊天记录、后天记忆、认知变化、经历、关系变化、即时状态和旧测试记录。保留角色名称、头像、原始设定、世界书、时区、基于人设的初始认知与人设关系网。'))return;
+ if(!confirm('重置「'+c.name+'」？将删除该角色与所有聊天身份的聊天记录、后天记忆、认知变化、经历、关系变化、即时状态、已创作的作品与草稿和旧测试记录。保留角色名称、头像、原始设定、世界书、时区、基于人设的初始认知、人设关系网和自由创作开关。'))return;
  if(!confirm('再次确认：该角色将恢复到已有的人设初始认知，后续相处记录将被删除。此操作不可撤销。'))return;
  const busyAfterConfirm=beResetRoleBusy(cid);if(busyAfterConfirm)return beShowRoleResetBusy(cid,busyAfterConfirm);
  const old=clone(db);let numbers=[];pending=true;
@@ -8047,7 +8079,7 @@ function request(p,messages,kind='chat',number=experimentNumber(),traceMeta=null
  return window.__beModelTasks.run(signal=>{if(chatMetrics)chatMetrics.modelQueueMs=Math.round(performance.now()-queuedAt);experimentOptions?.beforeStart?.();return requestDirect(p,messages,kind,number,traceMeta,{...experimentOptions,signal})},{background,automatic,retryOnPreempt:summary||meal,allowHidden:['role-initiative','role-offstage','role-schedule','creative-work'].includes(kind)&&experimentOptions?.allowHidden===true,signal:experimentOptions?.signal,chatScope:experimentOptions?.chatScope,taskScope:experimentOptions?.taskScope});
 }
 async function requestDirect(p,messages,kind='chat',number=experimentNumber(),traceMeta=null,experimentOptions=null){const chatMetrics=kind==='chat'?experimentOptions?.metrics:null,started=chatMetrics?performance.now():0;const url=new URL(p.url);if(url.protocol!=='https:'||!p.model)throw Error('请配置 HTTPS API 和模型');const endpoint=url.href.replace(/\/$/,'').replace(/\/chat\/completions$/,'')+'/chat/completions';const headers={'Content-Type':'application/json'};if(keys[p.id])headers.Authorization='Bearer '+keys[p.id];const ctrl=new AbortController(),timeoutMs=(kind==='cognitive-role-foundation'||kind==='inspect-phone-social'||kind==='inspect-phone-catalog'||kind==='inspect-phone-app')?300000:(kind==='persona'||kind==='language'||kind==='memory-summary'||kind==='offline-longform'||kind==='role-offstage'||kind==='role-schedule'||kind==='creative-work')?240000:(kind==='cognitive-recovery'||kind==='offline-cognitive-immediate'||kind==='chat-phone-action')?25000:90000;let timer=0,timedOut=false,requestStartedAt=0;const externalSignal=experimentOptions?.signal;const abortExternal=()=>ctrl.abort();if(externalSignal?.aborted)ctrl.abort();else externalSignal?.addEventListener('abort',abortExternal,{once:true});const log={kind,time:new Date().toISOString(),model:p.model,status:'pending',input:null,output:null};const promptAudit=typeof window==='undefined'?null:window.__bePromptRegistry?.promptRequestAudit(kind,messages,experimentOptions?.promptRoute);if(promptAudit){log.promptRegistry=promptAudit;if(experimentOptions?.metrics)experimentOptions.metrics.promptRegistry=promptAudit;}const trace=traceMeta?{id:uid(),number,time:log.time,kind,meta:traceMeta,request:{model:p.model,temperature:p.temperature,messages},status:'pending'}:null;if(trace)log.traceId=trace.id;const chatScope=experimentOptions?.chatScope,scopedSave=task=>chatScope||experimentOptions?.taskScope?beChatMutation(task):task();const deferUsageSave=experimentOptions?.deferUsageSave===true&&!!chatScope&&!trace&&(['chat','cognitive-decision','chat-voice-recovery','cognitive-recovery','chat-phone-action'].includes(kind));const showNotice=kind!=='chat'&&!experimentOptions?.silent;if(showNotice)showGeneration(requestLabel(kind));else if(kind==='chat'&&(!chatScope||view==='chat'&&pair()===chatScope)){generationNotice=null;$('generationNotice').hidden=true}try{await scopedSave(async()=>{usageFor(number).push(log);if(!deferUsageSave)await save()});if(ctrl.signal.aborted)throw new DOMException('请求已取消','AbortError');experimentOptions?.beforeStart?.();if(experimentOptions?.metrics)experimentOptions.metrics.apiCalls=(experimentOptions.metrics.apiCalls??0)+1;if(chatMetrics)chatMetrics.requestSetupMs=Math.round(performance.now()-started);const apiStarted=chatMetrics?performance.now():0;requestStartedAt=Date.now();timer=setTimeout(()=>{timedOut=true;ctrl.abort()},timeoutMs);const beBody=styleLabRequestBody(p,messages,experimentOptions),beBodyText=JSON.stringify(beBody),ownerMetrics=experimentOptions?.turnOwner??experimentOptions?.metrics;beInspectRequest(ownerMetrics,kind,beBody.messages);const res=await fetch(endpoint,{method:'POST',headers,signal:ctrl.signal,body:beBodyText});if(!res.ok)throw Object.assign(Error('HTTP '+res.status+' '+(await res.text()).slice(0,200)),{httpStatus:res.status});const data=await res.json(),reply=data.choices?.[0]?.message?.content;beInspectUsage(ownerMetrics,data);if(chatMetrics)chatMetrics.apiMs=Math.round(performance.now()-apiStarted);if(experimentOptions?.metrics){Object.assign(experimentOptions.metrics,styleLabUsage(data));if(experimentOptions.summaryOnly)experimentOptions.metrics.reasoningSummary=requestReasoningSummary(data)}if(trace)trace.response=data;log.input=data.usage?.prompt_tokens??null;log.output=data.usage?.completion_tokens??null;log.finishReason=data.choices?.[0]?.finish_reason??null;if(kind==='persona'&&log.finishReason==='length'){lastPersonaRaw=typeof reply==='string'?reply:null;throw Error('模型达到输出长度限制，原始输出可导出')}if(typeof reply!=='string')throw Error('API 未返回文本');log.status='ok';if(showNotice)finishGeneration('received');return reply}catch(e){const deferred=e?.code==='BE_TASK_DEFERRED'||externalSignal?.reason?.code==='BE_TASK_DEFERRED';if(kind==='cognitive-role-foundation'&&!deferred){if(timedOut)e=Object.assign(Error('角色资料提取超过 5 分钟，已停止等待，角色卡仍已保存'),{code:'BE_REQUEST_TIMEOUT',name:'AbortError'});else if(externalSignal?.aborted)e=Object.assign(Error('角色资料提取已取消，角色卡仍已保存'),{code:'BE_REQUEST_CANCELLED',name:'AbortError'});else if(e?.name==='AbortError'||/abort|failed to fetch|networkerror|load failed/i.test(e?.message??''))e=Object.assign(Error('提取连接被浏览器或接口中断，请保持页面前台后重试'),{code:'BE_REQUEST_INTERRUPTED',name:e.name??'Error'});log.error=e.message;log.failureKind=e.code??'request-error';log.elapsedMs=requestStartedAt?Date.now()-requestStartedAt:null;if(experimentOptions?.metrics){experimentOptions.metrics.failureKind=log.failureKind;experimentOptions.metrics.elapsedMs=log.elapsedMs}}log.status=deferred?'cancelled':'failed';if(showNotice)finishGeneration('failed',deferred?'后台任务已暂缓':kind!=='cognitive-role-foundation'&&e.name==='AbortError'?'请求超时':e.message);throw e}finally{clearTimeout(timer);externalSignal?.removeEventListener('abort',abortExternal);if(trace){trace.status=log.status;trace.usage={input:log.input,output:log.output,finishReason:log.finishReason};try{await diaTracePut(trace)}catch(e){log.traceError=e.message||String(e)}}if(!deferUsageSave)await scopedSave(()=>save())}}
-async function sendMessage({background=false}={}){const busy=experimentBusy({allowPrivateChats:true,ignoreStorage:true});if(background&&busy)return;if(busy)return alert('暂不能发送：'+busy);const p={...preset()},cfg=formalChatConfig(card()),c=cfg.c,m={...mask()},key=pair(c,m),queued=unansweredBubbles(historyFor(c,m));if(bePrivateChatBusy(key))return;if(!queued.length)return;if(background&&$('message')?.value.trim())return;if($('message')?.value.trim())return alert('输入框中还有未发送的文字，请先发送再请求回复。');const msg=queued.map(chatMessageModelContent).join('\n'),sentAt=new Date();const number=beCognitiveExperiment(beCognitiveScope(c,m)),a=archive(key);beChatJobs.set(key,{roleId:c.id,maskId:m.id,status:''});beChatStatuses.delete(key);updateChatControls();let cog,result,committed=false,mealPhotoJob=null,coupleActivity=null,spacePhotoJob=null,creativeJob=null;const metrics={},startedAt=performance.now();let inputsAt,assembledAt,modelAt,parsedAt,saveAt;try{await beChatWriteTail;if(window.__beSavePending())await window.__beWaitForStore();inputsAt=performance.now();const {messages,relSnap,replyCoverage}=buildChatInput(c,m,msg,sentAt);const priorChat=historyFor(c,m);replyCoverage.deferUsageSave=true;cog=await beCognitiveChat(c,m,styleLabAppend(messages,beChatFunctionPrompt(c,m)),msg,sentAt,undefined,p,number,replyCoverage);assembledAt=performance.now();result=await beGuardedChatRequest(p,cog,number,null,metrics,priorChat,msg);modelAt=performance.now();const raw=result.reply;let envelope=parsePlainChatVoice(raw);if(metrics.finishReason!=='length'&&(envelope||beCreativeShareHint(raw)))envelope=await beChatResolvePhoneAction(p,c,m,cog,number,metrics,priorChat,msg,envelope??{reply:raw});const spaceBeforeParse=coupleState(c,m);let coupleResult=coupleParseReply(envelope?.reply??raw,c,m,new Date().toISOString(),metrics.finishReason!=='length');const callWanted=metrics.finishReason!=='length'&&/\[VOICE_CALL\]/.test(coupleResult.content),reply=beSafeAttachmentReply(coupleResult.content.replace(/\[VOICE_CALL\]/g,'')).trim(),innerVoice=await beEnsureChatVoice(p,c,m,number,envelope,result,priorChat,msg,reply,{truncated:metrics.finishReason==='length',deferUsageSave:true}),unspokenWords=typeof envelope?.unspokenWords==='string'?envelope.unspokenWords.trim():'';if(metrics.finishReason!=='length')result=await beRecoverFastCognition(cog,result,p,number,metrics,queued,{id:'current-reply',content:reply,innerVoice},priorChat);if(!reply&&!envelope?.creativeIntent&&!coupleResult.meta&&!coupleResult.mealShare&&!coupleResult.spaceAction&&!coupleResult.linkedAction&&!callWanted)throw Error('模型仅输出了模拟附件，没有真实作品或聊天内容');parsedAt=performance.now();let message;await beChatMutation(async()=>{if(spaceBeforeParse!==coupleState(c,m))coupleResult={content:reply};const now=new Date().toISOString(),ev=eventsFor(number);message={id:uid(),cid:c.id,mid:m.id,role:'assistant',content:reply,bubbleFormat:replyCoverage.languageMode==='natural'?'line-v2':'legacy',replyLanguageMode:replyCoverage.languageMode,promptLayout:metrics.promptLayout?.layout??'single-v1',promptLayoutStats:metrics.promptLayout,...(coupleResult.meta?{coupleAction:coupleResult.meta}:{}),...(innerVoice?{innerVoice}:{innerVoiceMissing:true}),...(unspokenWords?{unspokenWords}:{}),...(metrics.webSearch?.status==='success'?{webSearch:metrics.webSearch}:{}),action:'speak',presetId:p.id,model:p.model,temperature:p.temperature,promptExperiment:'N2',timeEnabled:c.timeEnabled!==false,roleClock:replyCoverage.clock??null,personaMode:'original',relationship:relSnap,time:now};beAttachGeneratedTranslations(message,envelope);beInspectFinish(metrics,message,result);db.history.push(message);const oldHub=db.cognitiveHub,oldCouple=db.coupleSpaces,oldAnonymous=db.anonymousQA,oldRoleProfiles=db.roleProfiles;try{
+async function sendMessage({background=false}={}){const busy=experimentBusy({allowPrivateChats:true,ignoreStorage:true});if(background&&busy)return;if(busy)return alert('暂不能发送：'+busy);const p={...preset()},cfg=formalChatConfig(card()),c=cfg.c,m={...mask()},key=pair(c,m),queued=unansweredBubbles(historyFor(c,m));if(bePrivateChatBusy(key))return;if(!queued.length)return;if(background&&$('message')?.value.trim())return;if($('message')?.value.trim())return alert('输入框中还有未发送的文字，请先发送再请求回复。');const msg=queued.map(chatMessageModelContent).join('\n'),sentAt=new Date();const number=beCognitiveExperiment(beCognitiveScope(c,m)),a=archive(key);beChatJobs.set(key,{roleId:c.id,maskId:m.id,status:''});beChatStatuses.delete(key);updateChatControls();let cog,result,committed=false,mealPhotoJob=null,coupleActivity=null,spacePhotoJob=null,creativeJob=null;const metrics={},startedAt=performance.now();let inputsAt,assembledAt,modelAt,parsedAt,saveAt;try{await beChatWriteTail;if(window.__beSavePending())await window.__beWaitForStore();inputsAt=performance.now();const {messages,relSnap,replyCoverage}=buildChatInput(c,m,msg,sentAt);const priorChat=historyFor(c,m);replyCoverage.deferUsageSave=true;cog=await beCognitiveChat(c,m,styleLabAppend(messages,beChatFunctionPrompt(c,m)),msg,sentAt,undefined,p,number,replyCoverage);assembledAt=performance.now();result=await beGuardedChatRequest(p,cog,number,null,metrics,priorChat,msg);modelAt=performance.now();const raw=result.reply;let envelope=parsePlainChatVoice(raw);if(metrics.finishReason!=='length'&&(envelope||beCreativeShareHint(raw)||beCreativePerformance(raw,priorChat,msg)))envelope=await beChatResolvePhoneAction(p,c,m,cog,number,metrics,priorChat,msg,envelope??{reply:raw});const spaceBeforeParse=coupleState(c,m);let coupleResult=coupleParseReply(envelope?.reply??raw,c,m,new Date().toISOString(),metrics.finishReason!=='length');const callWanted=metrics.finishReason!=='length'&&/\[VOICE_CALL\]/.test(coupleResult.content),reply=beSafeAttachmentReply(coupleResult.content.replace(/\[VOICE_CALL\]/g,'')).trim(),innerVoice=await beEnsureChatVoice(p,c,m,number,envelope,result,priorChat,msg,reply,{truncated:metrics.finishReason==='length',deferUsageSave:true}),unspokenWords=typeof envelope?.unspokenWords==='string'?envelope.unspokenWords.trim():'';if(metrics.finishReason!=='length')result=await beRecoverFastCognition(cog,result,p,number,metrics,queued,{id:'current-reply',content:reply,innerVoice},priorChat);if(!reply&&!envelope?.creativeIntent&&!coupleResult.meta&&!coupleResult.mealShare&&!coupleResult.spaceAction&&!coupleResult.linkedAction&&!callWanted)throw Error('模型仅输出了模拟附件，没有真实作品或聊天内容');parsedAt=performance.now();let message;await beChatMutation(async()=>{if(spaceBeforeParse!==coupleState(c,m))coupleResult={content:reply};const now=new Date().toISOString(),ev=eventsFor(number);message={id:uid(),cid:c.id,mid:m.id,role:'assistant',content:reply,bubbleFormat:replyCoverage.languageMode==='natural'?'line-v2':'legacy',replyLanguageMode:replyCoverage.languageMode,promptLayout:metrics.promptLayout?.layout??'single-v1',promptLayoutStats:metrics.promptLayout,...(coupleResult.meta?{coupleAction:coupleResult.meta}:{}),...(innerVoice?{innerVoice}:{innerVoiceMissing:true}),...(unspokenWords?{unspokenWords}:{}),...(metrics.webSearch?.status==='success'?{webSearch:metrics.webSearch}:{}),action:'speak',presetId:p.id,model:p.model,temperature:p.temperature,promptExperiment:'N2',timeEnabled:c.timeEnabled!==false,roleClock:replyCoverage.clock??null,personaMode:'original',relationship:relSnap,time:now};beAttachGeneratedTranslations(message,envelope);beInspectFinish(metrics,message,result);db.history.push(message);const oldHub=db.cognitiveHub,oldCouple=db.coupleSpaces,oldAnonymous=db.anonymousQA,oldRoleProfiles=db.roleProfiles;try{
  const profile=metrics.finishReason!=='length'?beRoleProfileUpdate(c,m,envelope?.profileUpdate,now):null;
  if(profile)db.roleProfiles={...oldRoleProfiles,[pair(c,m)]:profile};
  const anonymous=metrics.finishReason!=='length'?beAnonymousNew(c,m,envelope?.anonymousQuestion,now,message.id):null;
