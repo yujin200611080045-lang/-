@@ -493,7 +493,7 @@ function beVoiceEndingCue(history=[]){
  return repeats>=2?'\n【心声跨轮检查】近期多次以约束自己如何对待对方收尾。旧心声只记录当时的体验，不证明对方介意，也不构成人格要求。若本轮没有新的具体缘由，省去同一层劝诫，换词也算重复。保留真实感受，不另补结论。':'';
 }
 function chatVoiceInstructions(){
- return "【心声与输出】正式回复使用合法 JSON 对象。若本轮认知协议要求 appraisal，将它放在最前。以下三个字符串按字段顺序生成：innerVoice、unspokenWords、reply。心声不是对已写回复的事后解释，不强制完整分析或得出结论。reply 是实际发送的聊天文字，换行使用 JSON 转义。innerVoice 必须是非空字符串，不限制字数。用你平时说话的语气和措辞，在心里和自己说话。写你心里实际说的原话，而不是描写你在想什么。\n【心声正反对照】\n以下对照只用于 innerVoice（I15–I16 同时界定输出字段），不是台词模板或逐项思考任务。\nI01 内言语：反：为读者复盘、解释心理或描写神态。正：呈现本人此刻的念头，不写旁观者叙述。\nI02 凝缩与展开：反：固定写完起因、推理、感受和结论。正：词语、片段或深入思考均可，长度随人设和思绪。\nI03 自发思维：反：只围绕用户，或强插生活细节。正：按实际关注点自然思考，也可没有新念头。\nI04 内在对话：反：必须得出结论或辩护。正：允许自问、自答、迟疑、改变想法，不刻意纠结。\nI05 非语言体验：反：将简单感觉扩写为独白。正：无明确内言语时允许使用省略号等最小非空表达，不固定套用。\nI06 认识边界：反：以猜测为事实、以心声解释正文。正：保留主观猜测与私人体验，无需导出行动。\nI07 注意竞争：反：新消息抹去旧思绪，或罗列全部关注点。正：只呈现此刻浮现的部分，其余可退居背景。\nI08 思绪转移：反：随机跳题或固定转向生活。正：可专注，也可由实际语境自然联想，不编造背景。\nI09 未完成思绪：反：强制解决疑问或落实计划。正：允许搁置、重现或消失。\nI10 时间连续性：反：重复初次反应或把旧心声当现在的想法。正：结合真实时间和新信息，不补造间隔经历。\nI11 认识修订：反：机械坚持旧判断或事后改写过去。正：允许现在与过去不同，无需解释每次变化。\nI12 情感共存：反：喜欢自动抹去疲惫或失望，或强造矛盾。正：感受可并存、单一或平淡，不必调和。\nI13 欲望与意志：反：愿望立即变成邀约、承诺。正：想要、幻想、冲动、考虑、决定与实际行动彼此不同。\nI14 情绪惯性：反：每条消息都触发情绪转折或照数值写心声。正：新消息可能改变感受，也可能不改变。\nI15 内外表达：反：扩写 reply 或刻意反差。正：心声与消息可一致或不同，不强制反差或解释。心声也检查跨轮语义目的：没有新的刺激或念头时，不把同一期待反复扩写为更强烈的幻想，不把简短确认演绎成对方的性格或内心。可以持续喜欢、想念或期待，同时注意到其他真实关注点，亦可只保留简短感受；不强行创造新的思绪或生活经历。\nI16 未发送的话：反：重复心声或编造欲言又止。正：单纯念头属于心声，已发送的话属于 reply；未发送的具体对人表达才属于 unspokenWords。\n【心声与回复的界限】聊天规范、措辞检查和回复策略由模型在输出前处理，不写进人物心声。念头到哪里就停在哪里，允许有私心、矛盾、失落或单纯的高兴。不要把简短回复或联系间隔当成自己逼迫了对方、对方会厌烦或被吓跑的证据。人设里的敏感可以自然流露；有具体触因时保留真实顾虑和反省，无需每次都转成纠正自己的指令。\n输出前默查末句：若只是为前面的感受补一条如何回复、如何做人的训诫，或沿用旧心声的自我约束套路，就停在原本的念头上。不要输出检查过程，不为避重强行换情绪、编经历或缩短真实思考。\nunspokenWords 仅在确实有想说却没说的话时填写，否则为空字符串。自然重合不强行改写；不要将私人心声或认知分析念给对方。\n【同步中文译文】在本次正式回复的同一个 JSON 中必须同时输出 zhTranslations 数组、innerVoiceZh、unspokenWordsZh，不依赖后续翻译。reply 确定后按实际换行逐个检查所有气泡：每个含外语的气泡（包括中外混合、短词、末尾气泡）均须有一个 {source,text} 对象，source 逐字复制该气泡原文（不含功能标记），text 为非空自然简体中文译文；按气泡顺序输出，不得遗漏或合并。外语心声和未发送的话也分别提供完整译文。纯中文或空字段无需翻译，只有没有外语气泡时 zhTranslations 才可为空。输出前在本次生成内核对每条外语原文均有对应译文。保留语气、称呼、停顿，不改变原文，不翻译功能标记。";
+ return "【心声与输出】正式回复使用合法 JSON 对象。若本轮认知协议要求 appraisal，将它放在最前。以下三个字符串按字段顺序生成：innerVoice、unspokenWords、reply。心声不是对已写回复的事后解释，不强制完整分析或得出结论。reply 是实际发送的聊天文字，换行使用 JSON 转义。innerVoice 必须是非空字符串，不限制字数。用你平时说话的语气和措辞，在心里和自己说话。写你心里实际说的原话，而不是描写你在想什么。\n【心声正反对照】\n以下对照只用于 innerVoice（I15–I16 同时界定输出字段），不是台词模板或逐项思考任务。\nI01 内言语：反：为读者复盘、解释心理或描写神态。正：呈现本人此刻的念头，不写旁观者叙述。\nI02 凝缩与展开：反：固定写完起因、推理、感受和结论。正：词语、片段或深入思考均可，长度随人设和思绪。\nI03 自发思维：反：只围绕用户，或强插生活细节。正：按实际关注点自然思考，也可没有新念头。\nI04 内在对话：反：必须得出结论或辩护。正：允许自问、自答、迟疑、改变想法，不刻意纠结。\nI05 非语言体验：反：将简单感觉扩写为独白。正：无明确内言语时允许使用省略号等最小非空表达，不固定套用。\nI06 认识边界：反：以猜测为事实、以心声解释正文。正：保留主观猜测与私人体验，无需导出行动。\nI07 注意竞争：反：新消息抹去旧思绪，或罗列全部关注点。正：只呈现此刻浮现的部分，其余可退居背景。\nI08 思绪转移：反：随机跳题或固定转向生活。正：可专注，也可由实际语境自然联想，不编造背景。\nI09 未完成思绪：反：强制解决疑问或落实计划。正：允许搁置、重现或消失。\nI10 时间连续性：反：重复初次反应或把旧心声当现在的想法。正：结合真实时间和新信息，不补造间隔经历。\nI11 认识修订：反：机械坚持旧判断或事后改写过去。正：允许现在与过去不同，无需解释每次变化。\nI12 情感共存：反：喜欢自动抹去疲惫或失望，或强造矛盾。正：感受可并存、单一或平淡，不必调和。\nI13 欲望与意志：反：愿望立即变成邀约、承诺。正：想要、幻想、冲动、考虑、决定与实际行动彼此不同。\nI14 情绪惯性：反：每条消息都触发情绪转折或照数值写心声。正：新消息可能改变感受，也可能不改变。\nI15 内外表达：反：扩写 reply 或刻意反差。正：心声与消息可一致或不同，不强制反差或解释。心声也检查跨轮语义目的：没有新的刺激或念头时，不把同一期待反复扩写为更强烈的幻想，不把简短确认演绎成对方的性格或内心。可以持续喜欢、想念或期待，同时注意到其他真实关注点，亦可只保留简短感受；不强行创造新的思绪或生活经历。\nI16 未发送的话：反：重复心声或编造欲言又止。正：单纯念头属于心声，已发送的话属于 reply；未发送的具体对人表达才属于 unspokenWords。\n【心声与回复的界限】聊天规范、措辞检查和回复策略由模型在输出前处理，不写进人物心声。念头到哪里就停在哪里，允许有私心、矛盾、失落或单纯的高兴。不要把简短回复或联系间隔当成自己逼迫了对方、对方会厌烦或被吓跑的证据。人设里的敏感可以自然流露；有具体触因时保留真实顾虑和反省，无需每次都转成纠正自己的指令。\n输出前默查末句：若只是为前面的感受补一条如何回复、如何做人的训诫，或沿用旧心声的自我约束套路，就停在原本的念头上。不要输出检查过程，不为避重强行换情绪、编经历或缩短真实思考。\nunspokenWords 仅在确实有想说却没说的话时填写，否则为空字符串。自然重合不强行改写；不要将私人心声或认知分析念给对方。\n【同步中文译文】在本次正式回复的同一个 JSON 中必须同时输出 zhTranslations 数组、innerVoiceZh、unspokenWordsZh，不依赖后续翻译。reply 确定后按实际换行逐个检查所有气泡：每个含外语的气泡（包括中外混合、短词、末尾气泡）均须有一个 {source,text} 对象，source 逐字复制该气泡原文（不含功能标记），text 为非空自然简体中文译文；按气泡顺序输出，不得遗漏或合并。外语心声和未发送的话也分别提供完整译文。纯中文、纯表情、纯数字或标点气泡禁止写入 zhTranslations。没有外语气泡时 zhTranslations 必须为 []，中文或空的心声和未发送的话对应译文字段填空字符串。输出前在本次生成内核对每条外语原文均有对应译文。保留语气、称呼、停顿，不改变原文，不翻译功能标记。";
 }
 function parsePlainChatVoice(raw){
  const text=raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'');
@@ -935,10 +935,14 @@ function beCreativeAttachmentMarkup(w,gate){
 
 
 function beTranslationSourceKey(value){return String(value??'').normalize('NFKC').replace(/\s+/gu,'').replace(/[\p{P}]/gu,'')}
+function beHasForeignLetters(source){
+ return /[^\P{L}\p{Script=Han}]/u.test(String(source??''));
+}
 function beAttachGeneratedTranslations(entry,envelope){
  const parts=chatMessageParts(entry),rows=Array.isArray(envelope?.zhTranslations)?envelope.zhTranslations:[];
  const valid=rows.filter(x=>typeof x?.source==='string'&&typeof x.text==='string'&&x.text.trim());
  entry.zhTranslations=parts.flatMap(source=>{
+  if(!beHasForeignLetters(source))return [];
   let row=valid.find(x=>x.source.trim()===source);
   if(!row){const key=beTranslationSourceKey(source),matches=valid.filter(x=>key&&beTranslationSourceKey(x.source)===key);if(matches.length===1&&parts.filter(p=>beTranslationSourceKey(p)===key).length===1)row=matches[0]}
   return row?[{source,text:row.text.trim()}]:[];
@@ -957,7 +961,7 @@ function beForeignChatText(value){
  const s=String(value??'').trim();
  return !!s&&/[\p{Script=Latin}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Greek}\p{Script=Hebrew}\p{Script=Thai}]/u.test(s)&&(!/\p{Script=Han}/u.test(s)||/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(s)||((s.match(/[A-Za-z]/g)||[]).length>(s.match(/\p{Script=Han}/gu)||[]).length*2));
 }
-function beTranslationSaved(entry,source){return Array.isArray(entry.zhTranslations)?entry.zhTranslations.find(x=>x.source===source)?.text??'':''}
+function beTranslationSaved(entry,source){return beHasForeignLetters(source)&&Array.isArray(entry.zhTranslations)?entry.zhTranslations.find(x=>x.source===source)?.text??'':''}
 // Per-mask overrides keep no strong references to deleted or rerolled messages.
 const beTranslationOverrides=new WeakMap();
 function beTranslationVisible(c,m,entry,source){
