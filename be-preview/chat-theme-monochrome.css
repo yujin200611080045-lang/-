@@ -52,3 +52,30 @@
 #shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.other+.chatcluster.other>:is(.avatar,.chatvoice-trigger){display:none}
 #shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.self+.chatcluster.self::before,
 #shell .normalchat[data-chat-theme="monochrome"] .chatRows>.chatcluster.other+.chatcluster.other::before{content:none}
+
+/* Keep the legacy tray animation, remove its glass and all shadow layers. */
+#shell .normalchat[data-chat-theme="monochrome"] #chatMorePicker {
+ background:#fff!important;
+ color:#222!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+#shell .normalchat[data-chat-theme="monochrome"] #chatMorePicker::before,
+#shell .normalchat[data-chat-theme="monochrome"] #chatMorePicker::after {content:none!important}
+#shell .normalchat[data-chat-theme="monochrome"] #chatMorePicker .beChatMoreGrid,
+#shell .normalchat[data-chat-theme="monochrome"] #chatMorePicker .beChatMoreGrid :is(button,span,small,svg) {
+ background:none!important;
+ color:#222!important;
+ text-shadow:none!important;
+ box-shadow:none!important;
+ filter:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+#shell .normalchat[data-chat-theme="monochrome"] #chatMorePicker .beChatMoreGrid button {
+ background:#f4f4f4!important;
+ border:0;
+ border-radius:10px;
+}
+#shell .normalchat[data-chat-theme="monochrome"] #chatMorePicker .beChatMoreGrid button:active {background:#e7e7e7!important}

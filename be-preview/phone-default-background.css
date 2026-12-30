@@ -287,3 +287,23 @@ html[data-be-tone] #shell .socialpage[data-tab="me"][data-social-appearance] :is
 html[data-be-tone] #shell .socialpage[data-tab="me"] .beAnonymousEntry{margin-top:0}
 html[data-be-tone] #shell .socialpage[data-tab="me"] .beSocialPresetEntry{padding:0}
 html[data-be-tone] #shell .socialpage[data-tab="me"] .meidentitycard .meavatar{background:none;box-shadow:none;border:0}
+
+/* Shared form pages and navigation follow the selected solid palette. */
+html[data-be-tone="white"] #shell[data-be-page-layout="content"]:not([data-wallpaper]),
+html[data-be-tone="white"] #shell:not([data-wallpaper]) > .bar,
+html[data-be-tone="white"] #shell .beSettingsPage > .beSettingsNav,
+html[data-be-tone="white"] #shell .socialpage:not([data-social-appearance]):not([data-wallpaper]) > :is(.socialhead,.socialnav) {
+ background:#fff;
+ color:#111;
+ opacity:1;
+ text-shadow:none;
+ -webkit-backdrop-filter:none;
+ backdrop-filter:none;
+}
+html[data-be-tone="white"] #shell > .bar > button,
+html[data-be-tone="white"] #shell .beSettingsNav > button {
+ background:#fff;
+ color:#111;
+ box-shadow:none;
+ text-shadow:none;
+}
