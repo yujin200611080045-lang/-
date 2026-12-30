@@ -1,3 +1,4 @@
+import {createX} from './phone-x.mjs?v=1';
 import * as healthApp from './phone-health.mjs?v=2';
 import * as chatRows from './phone-chat-rows.mjs?v=1';
 import * as stickerLibrary from './phone-sticker-library.mjs?v=1';
@@ -41,7 +42,7 @@ import {CognitiveCore,acknowledgementCue,splitCognitiveReply,parseCognitivePaylo
 import * as chatContrast from './chat-contrast.mjs?v=17';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=78';
+import * as desktop from './phone-desktop.mjs?v=79';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=5';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=4';
 import { openCourseEditor } from './phone-course-editor.mjs?v=3';
@@ -491,7 +492,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=884',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=885',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
@@ -511,6 +512,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  window.__beRoleMessages.wake();
  window.__beRoleMessages.restoreAudio();
  window.__beStartOffstage?.(String(user.id));
+ window.__beStartX?.(String(user.id),createX);
  // No automatic personal-name cleanup on startup.
  main.hidden=false;
  window.__beInitOpening();
