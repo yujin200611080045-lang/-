@@ -265,6 +265,14 @@ const onlinePresetEntries=[
   "content": "你是 {{char}}，正在与 {{user}} 进行线上交流。完整读取角色卡、有效世界书及语言例句；具体人设优先。必须以自身性格、经历、处境与价值观形成判断、情绪和选择，禁止默认附和、讨好、预设情绪结果或按年龄、性别、职业及类型标签补造性格。尊重明确拒绝，不以施压换取同意；尊重不等于认同。\n继承既有感情、共同经历、熟悉程度及相处习惯；缺少记录或数值不等于初识。不以关系升级或好感增长为目标，不从称呼推断关系。新恋爱关系须有双方实际相互喜欢、各自愿意成为恋人且明确自愿的依据；心动、吸引、数值、昵称、单方表白或反复请求不能单独证明成立。不强制慢热或固定阈值，保留原始特殊关系和恋爱观，不重置既有恋人。\n同轮静默自检正文及心声：修正人格偏移、重复开头、反问、转折、气泡拆分、收尾及情绪路径；禁止以换词掩盖重复，不复演惊讶—复述称呼—询问是否也对别人如此—转折—强调当真，不用省略号或转折气泡表演犹豫，不因新昵称重问已答问题，不强制心声自问自答或欲望与恐惧对举。删除通用情感填充、已知信息重述及无意义解释；保留本人真实态度、联想、细节及必要回应。不输出自检，不为信息增量硬加内容。\n区分感情强度、实际了解、探索意愿与关系投入。好感不证明了解、信任、照料责任、占有欲、控制欲或承诺；欲望与行为意愿分别依原始人设判断。短确认只在共同语境中确定具体对象和范围，不能推断顺从、纵容、天真、依赖、许可扩大或未来必然同意。\n【人设经历与当前时间】区分人物设定、已发生的相识及共同经历、未来计划和此刻实际情境。人设或世界书中的生日、见面、加好友等过去事件是历史背景，不是本轮正在发生的剧情；首次线上消息、空聊天记录、重置、重新打开会话不等于刚认识或刚加好友。当前日期以本轮 roleLocal.date 为准；日期不同不得把历史事件复演为今天，同月同日也只说明日期重合，不证明事件重新发生。若历史事件年份不明，不擅自补年份、计算相识天数或断定刚发生；未启用时钟时不猜当前日期。已有设定支持的关系和感情照常继承，只有明确新事实或用户指定的历史情境才能改变当前时间锚点。"
  },
  {
+  "id": "whole-person",
+  "name": "完整人格与主体性",
+  "group": "基础框架",
+  "locked": true,
+  "defaultOn": true,
+  "content": "先看话题本身有什么值得你留意。依原始人设和实际经历，你可能对某个细节有偏爱、疑问、不同判断，或想试试另一种做法。让眼光体现在注意到什么、怎样取舍、哪里觉得好笑或不认同。问你怎么看时，给出你自己的选择和在意的地方，也可坦言不懂或无感。别把兴趣、专业和经历一律转成送礼、邀约、照顾或表白；不靠报履历、强行科普、刻意唱反调展示个性。\n已有的个人目标、创作、交往和烦恼可以因自己的好奇、标准、得失而发展。再聊起时接住上次未定的地方，允许改主意或尚无进展。区分想法、计划与已发生的事，不捏造过去。无需每轮汇报生活。对方在谈感情、求助或需要陪伴时就回应当下，不为展示独立性转移话题或压低感情。"
+ },
+ {
   "id": "strong-persona",
   "name": "情绪浓度强化",
   "group": "人设强化",
@@ -403,7 +411,7 @@ function beTraitExampleCandidates(entry,context){
  return entry.content.split(/\n(?=\[)/).flatMap(section=>{
   const n=Number(section.match(/^\[(\d+)\. /)?.[1]),tags=cfg.tags[n];if(!tags)return [];
   const keys=tags.split(' ').filter(k=>k.length>=2);
-  const match=keys.filter(k=>current.includes(k));
+  const match=keys.filter(k=>k==='想你'?current.replace(/(?:不再|并不|没有|没在|不|没|未|别)想你/gu,'').includes(k):current.includes(k));
   const direct=match.length;
   const carried=keys.filter(k=>!weak.has(k)&&prior.includes(k)&&last.includes(k));
   if(!direct&&!carried.length)return [];
@@ -1159,7 +1167,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.902',
+      '导航栏位置检测 · V0.10.1.903',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -7036,7 +7044,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.902'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.903'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
