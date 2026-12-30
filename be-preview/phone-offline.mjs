@@ -1643,19 +1643,55 @@ export function offlineApplyQualityRepair(chapter,check,raw,range,{commitCogniti
  const words=offlineWordCount(content);
  return {...chapter,content,words,outOfRange:words<range.min||words>range.max,sceneState:state,cognitiveDelta:commitCognition&&result.sceneState?.cognition&&typeof result.sceneState.cognition==='object'&&!Array.isArray(result.sceneState.cognition)?result.sceneState.cognition:undefined,qualityStatus:'locally-revised'};
 }
-// Strictly validate the three sections so a malformed answer never appears as a finished chapter.
-// Normalize only unambiguous headings. Never invent missing prose or state.
+// Recover the model’s prose locally while keeping missing headers and truncated output visible.
 export function offlineLocalResult(raw,range,finishReason,options){
  const text=String(raw??'').trim().replace(/^```(?:text|markdown)?\r?\n([\s\S]*)\r?\n```$/u,'$1');
+ const reportedReason=String(finishReason??'').toLowerCase();
+ const reason=['max_tokens','max_output_tokens'].includes(reportedReason)?'length':reportedReason;
+ if(['content_filter','refusal','safety','blocked','error','cancelled','canceled','tool_calls'].includes(reason)){
+  const message=['content_filter','refusal','safety','blocked'].includes(reason)?'接口标记本轮为过滤或拒绝，已保留你的输入。':'接口提前结束，没有返回可保存的篇章。';
+  throw Object.assign(Error(message),{code:'OFFLINE_REPLY'});
+ }
+ if(!text)throw Object.assign(Error(reason==='length'?'已达到接口输出上限，本轮没有返回正文。':'本轮收到空回复，已保留你的输入。'),{code:'OFFLINE_REPLY'});
+ const jsonText=text.replace(/^\x60{3}json[ \t]*\r?\n([\s\S]*)\r?\n\x60{3}$/iu,'$1');
+ let structured;
+ if(jsonText.startsWith('{')){
+  try{structured=JSON.parse(jsonText)}catch{}
+ }
+ const structuredBody=structured?.body??structured?.['正文'];
+ if(typeof structuredBody==='string'&&structuredBody.trim()){
+  const title=structured.title??structured['标题'],epigraph=structured.epigraph??structured['题头'];
+  const state=structured.sceneState??structured['场景状态'];
+  const sections=[typeof title==='string'&&'【标题】\n'+title,typeof epigraph==='string'&&'【题头】\n'+epigraph,'【正文】\n'+structuredBody,state&&'【场景状态】\n'+JSON.stringify(state)];
+  return offlineResult(sections.filter(Boolean).join('\n'),range,reason,{...options,keepLabeledBody:true});
+ }
+ const headings=text.replace(/^([ \t]*(?:#{1,6}[ \t]+)?)(?:\*\*|__)(【(?:标题|题头|正文|场景状态)】|(?:标题|题头|正文|场景状态)[：:]?)(?:\*\*|__)[：:]?(?=[ \t\r\n]|$)/gmu,(_match,prefix,label)=>prefix+label.replace(/[：:]$/u,'')+'：')
+  .replace(/^[ \t]*#{1,6}[ \t]+(标题|题头|正文|场景状态)[ \t]*$/gmu,'【$1】');
  let lastSection=-1;
  const order=['标题','题头','正文','场景状态'];
- const normalized=text.replace(/^[ \t]*(?:#{1,4}[ \t]*)?(?:【(标题|题头|正文|场景状态)】[ \t]*[：:]?|(标题|题头|正文|场景状态)[ \t]*[：:])[ \t]*/gmu,(all,a,b)=>{
+ const normalized=headings.replace(/^[ \t]*(?:#{1,6}[ \t]*)?(?:【(标题|题头|正文|场景状态)】[ \t]*[：:]?|(标题|题头|正文|场景状态)[ \t]*[：:])[ \t]*/gmu,(all,a,b)=>{
   const index=order.indexOf(a||b);
   if(index<=lastSection)return all;
   lastSection=index;
   return '【'+order[index]+'】';
  }).replace(/(\n【场景状态】\s*)```(?:json)?\s*([\s\S]*?)\s*```$/iu,'$1$2');
- return offlineResult(normalized,range,finishReason,{...options,keepLabeledBody:true});
+ try{
+  return offlineResult(normalized,range,reason,{...options,keepLabeledBody:true});
+ }catch(error){
+  if(!error.message.startsWith('本篇缺少标题'))throw error;
+  if(!reason||['stop','end_turn','length'].includes(reason)){
+   const stateAt=normalized.search(/^【场景状态】/mu);
+   const body=(stateAt<0?normalized:normalized.slice(0,stateAt)).trim();
+   const unstructured=!/^(?:[{\[<]|~~|~~~|#|(?:[-*]|\d+[.)])\s|【(?:标题|题头|正文|场景状态)】|(?:抱歉|对不起)[，,。\s]|(?:作为|身为)(?:一个)?(?:AI|人工智能)|我(?:无法|不能|不可以)(?:继续|提供|协助|生成|满足|创作|撰写|完成|回答)|(?:I(?:'m| am) sorry|I (?:can(?:not|'t)|won't)|As an AI)\b)/iu.test(body)&&!/^【(?:标题|题头|正文|场景状态)】/mu.test(body);
+   if(unstructured&&offlineWordCount(body)>=32&&/[。！？.!?]/u.test(body)){
+    // Feed the same parser so the original state trailer is excluded from the visible prose.
+    const result=offlineResult('【正文】\n'+normalized,range,reason,{...options,keepLabeledBody:true});
+    return {...result,formatOmissions:['标题','题头','正文标记']};
+   }
+  }
+  if(reason==='length')throw Object.assign(Error('接口达到输出上限，且本轮没有返回可识别的正文。已保留你的输入。'),{code:'OFFLINE_REPLY'});
+  throw error;
+ }
 }
 export function offlineResult(text,range,finishReason,{commitCognition=false,keepLabeledBody=false}={}){
  const raw=typeof text==='string'?text.trim():'';

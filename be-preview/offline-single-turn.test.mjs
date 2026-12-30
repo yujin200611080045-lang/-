@@ -132,3 +132,16 @@ for(const userTurn of ['shared','reserved']){
   }
  }
 }
+
+const unmarked='他俯身把骰盅扶稳，等桌上的笑声低下去，才把手挪开。门外有人路过，鞋底踩过地毯，响动很轻。';
+const plain=api.offlineLocalResult(unmarked,api.DEFAULT_OFFLINE_RANGE,'stop');
+assert.equal(plain.content,unmarked);
+assert.deepEqual(plain.formatOmissions,['标题','题头','正文标记']);
+assert.equal(api.offlineLocalResult(unmarked,api.DEFAULT_OFFLINE_RANGE,'length').truncated,true);
+assert.equal(api.offlineLocalResult('**正文**\n'+unmarked,api.DEFAULT_OFFLINE_RANGE,'stop').content,unmarked);
+assert.throws(()=>api.offlineLocalResult('抱歉，我不能继续这段内容。'+unmarked,api.DEFAULT_OFFLINE_RANGE,'stop'),/缺少标题/);
+assert.throws(()=>api.offlineLocalResult('',api.DEFAULT_OFFLINE_RANGE,'stop'),/空回复/);
+assert.throws(()=>api.offlineLocalResult(unmarked,api.DEFAULT_OFFLINE_RANGE,'content_filter'),/过滤或拒绝/);
+
+assert.equal(api.offlineLocalResult(JSON.stringify({title:'掷骰',body:unmarked}),api.DEFAULT_OFFLINE_RANGE,'stop').content,unmarked);
+assert.throws(()=>api.offlineLocalResult(JSON.stringify({error:unmarked}),api.DEFAULT_OFFLINE_RANGE,'stop'));
