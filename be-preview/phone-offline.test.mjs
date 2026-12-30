@@ -69,9 +69,13 @@ assert.equal((withExamples[0].content.match(/—— 例文 [1-5] ——/g)||[]).
 assert.match(withExamples[0].content,/独立原文 0/);
 assert.match(withExamples[0].content,/不继承例文中的人物、情节、设定或原句/);
 assert.equal(withExamples.at(-1).content,'继续。');
-assert.doesNotMatch(offlinePrompt({preset:{...writing,examplesEnabled:false}})[0].content,/【文体例文｜仅供表达参考】/);
+const legacy={...writing,techniques:[],examplesEnabled:false,examples:examples.map(e=>({...e,enabled:false}))};
+const automatic=offlinePrompt({preset:legacy,exampleRandom:()=>0})[0].content;
+for(const title of ['具体观察','心理与联想','对白与潜台词','意象与节奏','白描与留白','独立原文 0'])assert.ok(automatic.includes(title));
+assert.equal(legacy.examplesEnabled,false);
+assert.ok(legacy.examples.every(e=>!e.enabled));
 assert.doesNotMatch(offlinePrompt({preset:builtins[0]})[0].content,/【文体例文｜仅供表达参考】/);
-console.log('PASS: optional private excerpts, non-repeating sampling, original whitespace, length budget, preset roundtrip and opt-out');
+console.log('PASS: automatic offline excerpts, non-repeating sampling, original whitespace, length budget, preset roundtrip and legacy defaults');
 
 const originalPreset=resolveOfflinePreset([],'builtin-original');
 assert.equal(originalPreset.name,'原创文风');
@@ -86,8 +90,8 @@ const originalPrompt=offlinePrompt({preset:originalPreset,exampleRandom:()=>0,wo
 assert.equal(originalPreset.examplesEnabled,false);
 assert.equal(originalCopy.examplesEnabled,false);
 assert.match(originalPrompt[0].content,/叙述声音｜[\s\S]*感知与句法｜[\s\S]*联想与修辞｜[\s\S]*写法对照/);
-assert.doesNotMatch(originalPrompt[0].content,/【文体例文|去角犀牛|宋近川/);
-assert.deepEqual(originalPrompt,offlinePrompt({preset:originalPreset,exampleRandom:()=>{throw Error('Unexpected random excerpt')},worldBefore:'原有世界书',messages}));
+assert.match(originalPrompt[0].content,/【文体例文/);
+assert.match(offlinePrompt({preset:originalPreset,exampleRandom:()=>0.999})[0].content,/policewoman/);
 assert.match(originalPrompt[0].content,/原有世界书/);
 assert.match(offlinePrompt({preset:{...originalCopy,examplesEnabled:true},exampleRandom:()=>0})[0].content,/去角犀牛/);
 assert.equal(originalPrompt.at(-1).content,'继续。');

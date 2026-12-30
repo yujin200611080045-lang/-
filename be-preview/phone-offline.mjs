@@ -1367,7 +1367,8 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
  const sceneOngoing=messages.some(row=>row.role==='assistant'),previousScene=offlinePreviousSceneState(messages),elapsed=offlineExplicitElapsed(messages);
  const ledger=offlineEventLedger(messages),progress=offlineNarrativeProgress(messages),pacing=offlinePacingContext(messages);
  const context=offlineCognition(cognition);
- const examples=selected.examplesEnabled===false?[]:selectOfflineExamples(selected.examples,exampleRandom);
+ // Offline always enables every available technique and example. Keep shared Here preferences intact.
+ const examples=selectOfflineExamples(normalizeOfflineExamples(selected.examples).map(row=>({...row,enabled:true})),exampleRandom);
  const system=[
   '【创作职责】人物的判断、语言、行动与心理由人设、世界书、经历及当前认知决定；叙事组织因果，文风负责呈现。写作预设、例文、篇幅与戏剧效果不得改写人物。',
   ...rules('opening'),
@@ -1379,7 +1380,7 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   sharedMemory,
   '【场景连续性】\n'+(sceneOngoing?'承接上篇结束时的时间、地点、行动和人物状态。最新输入补充或推进该状态；不是重新触发上篇。已经完成、缓解、克制或中止的反应不重新上演，除非本轮出现新的具体诱因；可以保留余绪，也可以自然变化。根据情节推进，现实时间流逝不自动推进当前场景。':(newMeeting?'此前篇章已归档，不等于双方已经分别。保留最后明确的所在地点和是否同处；若当前输入明确开启新现场，则以新现场为准。不要自动继续旧姿势、动作或正在进行的反应，也不要擅自让任何人离开或重新见面。保留人物关系、认知和真实经历。':'')+'根据对方给出的场景开篇；若尚有明确的同处或地点信息则承接，只有无既有依据且输入需要时才自然建立新现场，不强行补全未知信息。')+(!sceneOngoing&&sceneClock?'\n开场时间参考（明确的场景设定优先）：'+sceneClock:''),
   ...rules('writing'),
-  offlineTechniquePrompt(selected),
+  offlineTechniquePrompt({techniques:Object.keys(OFFLINE_WRITING_TECHNIQUES)}),
   examples.length&&'【文体例文｜仅供表达参考】\n阅读以下彼此独立的原文片段，体会作者的措辞、节奏、叙述与联想方式，按当前场景自然选择。不继承例文中的人物、情节、设定或原句，不把例文视为已发生的经历。学习细节如何服务人物感知、联想如何有来处、段落如何转折与收束；不机械套用某一种比喻、句型、情绪强度或人物说话习惯。无需解释参考过程。\n'+examples.map((r,i)=>'—— 例文 '+(i+1)+' ——\n'+r.content).join('\n\n')+'\n—— 例文结束 ——',
   '【输入与知情】区分对白、实际行动、私想、作者指令、假设和计划，依据语义而非动作关键词。角色只凭实际见闻、被告知的信息和亲历行动，可以猜错；作者资料与未说出口的想法不是角色知识。叙述层可呈现用户明确提供的信息，不代写其未给出的内心或选择。',
 
