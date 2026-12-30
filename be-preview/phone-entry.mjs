@@ -4,6 +4,12 @@ export async function enterPhone({shell, trace, authenticate, load}) {
  function prepare() {
   // A saved session can be checked in parallel. Do not install the app or
   // touch its storage until authentication succeeds.
+  if(!modules && typeof document!=='undefined' && document.head?.append){
+   const link=document.createElement('link');
+   link.rel='preload';link.as='script';
+   link.href=new URL('./phone-core-legacy.js?v=893',import.meta.url).href;
+   document.head.append(link);
+  }
   modules ??= load().then(app=>({app}),error=>({error}));
  }
  trace.mark('account-begin');
@@ -24,7 +30,7 @@ if(typeof document!=='undefined'){
  shell.textContent='正在检查登录…';
  try{
   const {startPhoneAccount}=await import('./phone-account.mjs?v=13');
-  await enterPhone({shell,trace,authenticate:startPhoneAccount,load:()=>import('./phone-boot.mjs?v=892')});
+  await enterPhone({shell,trace,authenticate:startPhoneAccount,load:()=>import('./phone-boot.mjs?v=893')});
  }catch(error){
   trace.mark('startup-error');
   main.hidden=true;

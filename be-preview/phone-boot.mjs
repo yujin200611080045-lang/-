@@ -93,6 +93,7 @@ window.__beLoadProfilePage=lazyApp(()=>import('./phone-profile-page.mjs?v=1'),m=
 window.__beLoadChatSettings=lazyApp(()=>import('./phone-chat-settings-page.mjs?v=1'),m=>window.__beMountChatSettings=m.mountChatSettings);
 window.__beLoadSettingsPage=lazyApp(()=>import('./phone-settings-page.mjs?v=1'),m=>window.__beMountSettingsPage=m.mountSettingsPage);
 window.__beLoadMealWall=lazyApp(()=>import('./phone-meal-wall.mjs?v=1'),m=>window.__beMountMealWall=m.mountMealWall.bind(null,coupleMeals.mealWallServices()));
+window.__beLoadWorkshop=lazyApp(()=>import('./phone-creative.mjs?v=28'),m=>window.__beWorkshop=m);
 window.__beLoadGames=lazyApp(()=>import('./phone-games-page.mjs?v=1'),m=>window.__beMountGames=m.mountGames);
 window.__beLoadReading=lazyApp(()=>import('./reading-app.mjs?v=3'),m=>window.__beCreateReadingApp=m.createReadingApp);
 window.__beLoadMusic=lazyApp(()=>import('./music-app.mjs?v=16'),m=>window.__beCreateMusicApp=m.createMusicApp);
@@ -492,7 +493,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=892',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=893',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);

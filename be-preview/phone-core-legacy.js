@@ -1159,7 +1159,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.892',
+      '导航栏位置检测 · V0.10.1.893',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -2524,7 +2524,9 @@ async function beOpenCreativeBenchmark(root,m){
  }});
 }
 async function beOpenCreativeWorkshop(){
- const api=await import('./phone-creative.mjs?v=28');if(view!=='creation')return;
+ if(view!=='creation')return;
+ if(!window.__beWorkshop)return beLoadOptionalPage('creation','造物',window.__beLoadWorkshop,beOpenCreativeWorkshop);
+ const api=window.__beWorkshop;
  const m=mask(),root=document.createElement('section');shell.replaceChildren(root);
  const valid=()=>db.masks.includes(m)&&mask()===m;
  const works=()=>Array.isArray(m.creativeWorks)?m.creativeWorks:[];
@@ -3411,13 +3413,14 @@ function beBeautifyPage(){
 
 let beDesktopPageIndex=0,beDesktopPageAnchor,beDesktopDrag;
 // Start imports on contact. Keep the desktop alive until the selected module is ready.
+let beDesktopSlowLaunch=false;
 function beDesktopLaunch(root){
  const loaders=new Map([
   ['cards',window.__beLoadProfilePage],['masks',window.__beLoadProfilePage],
   ['settings',window.__beLoadSettingsPage],['game',window.__beLoadGames],
   ['music',window.__beLoadMusic],['reading',window.__beLoadReading],
   ['multiplayer',window.__beLoadMultiplayer],['cognitivehub',window.__beLoadCognitiveHub],
-  ['creation',()=>import('./phone-creative.mjs?v=28')],
+  ['creation',window.__beLoadWorkshop],
   ['homestead',()=>import('./homestead/island-atlas.mjs?v=2')]
  ]);
  let pending;
@@ -3457,7 +3460,7 @@ function beDesktopLaunch(root){
    if(root.isConnected&&view==='home')open();
   }
   // On a slow network hand off to the existing cancellable loading page.
-  const timer=setTimeout(finish,900);
+  const timer=setTimeout(()=>{beDesktopSlowLaunch=true;try{finish()}finally{beDesktopSlowLaunch=false}},180);
   load().then(finish,finish);
  };
 }
@@ -6862,8 +6865,17 @@ function beCouplePage(){
 function beLoadOptionalPage(kind,label,load,render){
  const root=document.createElement('section');root.className='beOptionalLoading';
  const nav=kind==='chatsettings'?'<div class="bar"><button onclick="closeChatSettings()">‹ 聊天</button><span>聊天设置</span><span></span></div>':header(label);
- root.innerHTML=nav+'<p role="status">正在加载…</p>';shell.replaceChildren(root);
- Promise.resolve().then(load).then(()=>{if(view===kind&&root.isConnected)render()}).catch(error=>{
+ root.setAttribute('aria-busy','true');
+ shell.replaceChildren(root);
+ const reveal=()=>{
+  if(view!==kind||!root.isConnected)return;
+  root.innerHTML=nav+'<p role="status">正在加载…</p>';
+ };
+ const delay=beDesktopSlowLaunch?reveal():setTimeout(reveal,120);
+ return Promise.resolve().then(load).then(()=>{clearTimeout(delay);if(view===kind&&root.isConnected)return render()}).catch(error=>{
+  clearTimeout(delay);
+  if(!root.querySelector('[role=status]'))reveal();
+  root.removeAttribute('aria-busy');
   if(view!==kind||!root.isConnected)return;
   root.querySelector('[role=status]').textContent='加载失败：'+String(error.message??error);
   const retry=document.createElement('button');retry.type='button';retry.textContent='重试';retry.onclick=()=>renderApp();root.append(retry);
@@ -6949,7 +6961,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.892'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.893'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
