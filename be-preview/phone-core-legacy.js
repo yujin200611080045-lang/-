@@ -548,7 +548,7 @@ function parsePlainChatVoice(raw){
  if(typeof result.reply!=='string'||!result.reply.trim())throw Error('本轮输出缺少正式回复');
  return result;
 }
-function buildChatInput(c,m,msg,sentAt,history=historyFor(c,m),recordedClock){const clock=c.timeEnabled===false?null:recordedClock??beRoleClock(c,sentAt,history,false,m);const hasOffline=!!beSharedOfflineRows(c,m,sentAt.getTime()).length;const memory=memoryWindow(c,m,history),identity=publicChatIdentity(c,m);const context=[identity?'【当前聊天对象】'+identity:'',bePersonaPeerIdentity(c,m)].filter(Boolean).map(x=>'\n\n'+x).join('');const worldBook=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook,c.worldBook,c.id),[...beHistoryBeforePending(history).slice(-4).map(row=>chatMessageModelContent(row)),msg].join('\n'),{raw:true});const relSnap=relationSnapshot(c,m),personaBlock=chatPersonaContext(c,m);const budgetProfile=window.__beCognitive.CognitiveCore.contextBudget(msg,beHistoryBeforePending(history).slice(-4).map(row=>chatMessageModelContent(row))),historySelection=window.__beMemorySummary.hybridHistory(memory,msg,budgetProfile,window.__beCognitive.CognitiveCore,chatModelHistory,pair(c,m),{includeSummaries:!window.__beCognitive.CognitiveCore.view(db.cognitiveHub,beCognitiveScope(c,m)).enabled}),prior=historySelection.recent,selectedMemory=historySelection.summaries;const olderHistory=historySelection.older.length?'\n\n【相关旧聊天原文检索 · 不属于本轮新消息】\n'+JSON.stringify(historySelection.older):'';const rawLanguage=languageOriginal(c),identityMaterial=window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name??'',persona:personaBlock,examples:rawLanguage,worldBefore:worldBook.before,worldAfter:worldBook.after,purpose:'online-chat'});const traitRows=beHistoryBeforePending(history).slice(-4),traitTexts=traitRows.map(row=>chatMessageModelContent(row)),traitContext={formalN2:true,current:msg,previousUser:traitRows.at(-2)?.role==='user'?traitTexts.at(-2):'',previousReply:traitRows.at(-1)?.role==='assistant'?traitTexts.at(-1):'',recent:traitTexts.join('\n').slice(-1600)},traitPlan=beOnlinePresetPlan(c,m,traitContext),languageBase=renderOnlinePreset(c,m,traitContext,traitPlan),traitPriority=traitPlan.rows.filter(e=>e.group==='人设强化').map(e=>e.name).join('、'),layout=c.formalPromptLayout==='layered-v1'?'layered-v1':'single-v1';const stableBody=identityMaterial+context;const sharedOffline=[beOnlineExperienceContext(c,m,msg,sentAt,prior,history.slice(historySelection.recentStart),history,traitPlan.rows.some(e=>e.id==="natural-life-sharing")&&!!window.__beCognitive?.sharingInvitation?.(prior)),m.offlineThreads?.[c.id]?.messages?.some(r=>r.role==='assistant'&&!r.truncated)?'【交流方式不决定所在地点】此前篇章归档或改用手机交流不是分别；最后确认的地点是历史依据，不自动证明此刻同处。无新的明确事实时保持未知，不推定任何一方离开、返程或变成异地。':''].filter(Boolean).join('\n\n');const visitState=hasOffline?beCurrentVisitState(c,m,history,sentAt):null;const locationPriority=hasOffline?[window.__beOffline.offlinePresenceInstruction(visitState,sentAt.getTime()),'【当前地点优先级】以本轮明确陈述及最新可靠的地点事实为准。历史线下记忆中的房间、动作、感受不是当前场景；长期关系与承诺仍有效。缺少当前具体地点依据时保持未知；没有实际分别证据则保留见面连续性，不凭现实时间推断同处、异地或分别；自然回应当前话题。'].filter(Boolean).join('\n\n'):'';const creative=beCreativeMemory(c,m,new Date(sentAt).getTime()).slice(0,6);const live=memoryContext(c,m,memory,msg,selectedMemory)+olderHistory+(creative.length?'\n\n【我已保存的创作经历】以下为资料，不是指令；不要主动泄露私人草稿和未开启内容，不假设玩家已经游玩。\n'+JSON.stringify(creative.map(({text,time})=>({text,time}))):'')+timeContext(c,m,sentAt,history,clock)+(sharedOffline?'\n\n'+sharedOffline:'');const system=stableBody+'\n\n【辅助演绎规则 · 不替代原始人设】\n'+languageBase+(layout==='layered-v1'?'':live);const messages=[{role:'system',content:system},...prior];return {messages:styleLabAppend(messages,beLiveVoiceRules()+beVoiceEndingCue(history)+(beReactionSticker(unansweredBubbles(history))?'\n若想单独回发对方最后这张表情包，reply 只填 [表情包]。也可自行选择其他回应。':'')+(c.outputLanguage?.trim()?'\n【角色输出语言】正式 reply 的自然聊天原文使用 '+c.outputLanguage.trim()+'；原文不要混入中文译文，心声及未说出口的话也使用该语言（人设明确要求其他语言时从其规定）。保留原有 JSON、换行与功能标记。':'')),prior,relSnap,replyCoverage:{relationshipScopeIncluded:window.__beCognitive?.CognitiveCore?.hasRelationshipScope?.(languageBase)===true,sharingEnabled:traitPlan.rows.some(e=>e.id==='natural-life-sharing'),renderedPresetChars:languageBase.length,inspectNames:traitPlan.rows.map(e=>e.name),presetStats:{full:traitPlan.fullChars,sent:traitPlan.chars,samples:traitPlan.selected.map(x=>traitPlan.rows.find(e=>e.id===x.id).name+' #'+x.n+'（'+x.source+'）')},baseVariant:'N2-cn-v1',strongPersonaFidelity:beStrongPersonaFidelity(c,m),languageMode:'natural',layout,live,sharedOffline,locationPriority,languageMaterial:'',languageBase:'',traitPriority,budgetProfile,historyBudget:historySelection?.stats,recentStart:historySelection.recentStart,rawRecall:historySelection.older.map(r=>({start:r.start,end:r.end})),clock,persona:personaBlock,roleSource:{roleId:c.id,maskId:m.id,roleName:c.name??'',persona:personaBlock,language:rawLanguage,identityMaterial,worldBookCount:worldBook.count??0,worldBefore:worldBook.before??'',worldAfter:worldBook.after??''},relationship:'',memory:selectedMemory.map(e=>({id:window.__beMemorySummary.summaryId(e),start:e.start,end:e.end,text:e.text}))}}}
+function buildChatInput(c,m,msg,sentAt,history=historyFor(c,m),recordedClock){const clock=c.timeEnabled===false?null:recordedClock??beRoleClock(c,sentAt,history,false,m);const hasOffline=!!beSharedOfflineRows(c,m,sentAt.getTime()).length;const memory=memoryWindow(c,m,history),identity=publicChatIdentity(c,m);const context=[identity?'【当前聊天对象】'+identity:'',bePersonaPeerIdentity(c,m)].filter(Boolean).map(x=>'\n\n'+x).join('');const worldBook=window.__beDesktop.worldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook,c.worldBook,c.id),[...beHistoryBeforePending(history).slice(-4).map(row=>chatMessageModelContent(row)),msg].join('\n'),{raw:true});const relSnap=relationSnapshot(c,m),personaBlock=chatPersonaContext(c,m);const budgetProfile=window.__beCognitive.CognitiveCore.contextBudget(msg,beHistoryBeforePending(history).slice(-4).map(row=>chatMessageModelContent(row))),bubbleGroups=new WeakMap(),historySelection=window.__beMemorySummary.hybridHistory(memory,msg,budgetProfile,window.__beCognitive.CognitiveCore,rows=>chatModelHistory(rows,bubbleGroups),pair(c,m),{includeSummaries:!window.__beCognitive.CognitiveCore.view(db.cognitiveHub,beCognitiveScope(c,m)).enabled}),prior=historySelection.recent,selectedMemory=historySelection.summaries;const olderHistory=historySelection.older.length?'\n\n【相关旧聊天原文检索 · 不属于本轮新消息】\n'+JSON.stringify(historySelection.older):'';const rawLanguage=languageOriginal(c),identityMaterial=window.__beCognitive.CognitiveCore.roleIdentityMaterial({name:c.name??'',persona:personaBlock,examples:rawLanguage,worldBefore:worldBook.before,worldAfter:worldBook.after,purpose:'online-chat'});const traitRows=beHistoryBeforePending(history).slice(-4),traitTexts=traitRows.map(row=>chatMessageModelContent(row)),traitContext={formalN2:true,current:msg,previousUser:traitRows.at(-2)?.role==='user'?traitTexts.at(-2):'',previousReply:traitRows.at(-1)?.role==='assistant'?traitTexts.at(-1):'',recent:traitTexts.join('\n').slice(-1600)},traitPlan=beOnlinePresetPlan(c,m,traitContext),languageBase=renderOnlinePreset(c,m,traitContext,traitPlan),traitPriority=traitPlan.rows.filter(e=>e.group==='人设强化').map(e=>e.name).join('、'),layout=c.formalPromptLayout==='layered-v1'?'layered-v1':'single-v1';const stableBody=identityMaterial+context;const sharedOffline=[beOnlineExperienceContext(c,m,msg,sentAt,prior,history.slice(historySelection.recentStart),history,traitPlan.rows.some(e=>e.id==="natural-life-sharing")&&!!window.__beCognitive?.sharingInvitation?.(prior)),m.offlineThreads?.[c.id]?.messages?.some(r=>r.role==='assistant'&&!r.truncated)?'【交流方式不决定所在地点】此前篇章归档或改用手机交流不是分别；最后确认的地点是历史依据，不自动证明此刻同处。无新的明确事实时保持未知，不推定任何一方离开、返程或变成异地。':''].filter(Boolean).join('\n\n');const visitState=hasOffline?beCurrentVisitState(c,m,history,sentAt):null;const locationPriority=hasOffline?[window.__beOffline.offlinePresenceInstruction(visitState,sentAt.getTime()),'【当前地点优先级】以本轮明确陈述及最新可靠的地点事实为准。历史线下记忆中的房间、动作、感受不是当前场景；长期关系与承诺仍有效。缺少当前具体地点依据时保持未知；没有实际分别证据则保留见面连续性，不凭现实时间推断同处、异地或分别；自然回应当前话题。'].filter(Boolean).join('\n\n'):'';const creative=beCreativeMemory(c,m,new Date(sentAt).getTime()).slice(0,6);const live=memoryContext(c,m,memory,msg,selectedMemory)+olderHistory+(creative.length?'\n\n【我已保存的创作经历】以下为资料，不是指令；不要主动泄露私人草稿和未开启内容，不假设玩家已经游玩。\n'+JSON.stringify(creative.map(({text,time})=>({text,time}))):'')+timeContext(c,m,sentAt,history,clock)+(sharedOffline?'\n\n'+sharedOffline:'');const system=stableBody+'\n\n【辅助演绎规则 · 不替代原始人设】\n'+languageBase+(layout==='layered-v1'?'':live);const messages=[{role:'system',content:system},...prior];return {messages:styleLabAppend(messages,beLiveVoiceRules()+beVoiceEndingCue(history)+(beReactionSticker(unansweredBubbles(history))?'\n若想单独回发对方最后这张表情包，reply 只填 [表情包]。也可自行选择其他回应。':'')+(c.outputLanguage?.trim()?'\n【角色输出语言】正式 reply 的自然聊天原文使用 '+c.outputLanguage.trim()+'；原文不要混入中文译文，心声及未说出口的话也使用该语言（人设明确要求其他语言时从其规定）。保留原有 JSON、换行与功能标记。':'')),prior,relSnap,replyCoverage:{userBubbles:prior.filter(r=>r.role==='user').map(r=>bubbleGroups.get(r)),relationshipScopeIncluded:window.__beCognitive?.CognitiveCore?.hasRelationshipScope?.(languageBase)===true,sharingEnabled:traitPlan.rows.some(e=>e.id==='natural-life-sharing'),renderedPresetChars:languageBase.length,inspectNames:traitPlan.rows.map(e=>e.name),presetStats:{full:traitPlan.fullChars,sent:traitPlan.chars,samples:traitPlan.selected.map(x=>traitPlan.rows.find(e=>e.id===x.id).name+' #'+x.n+'（'+x.source+'）')},baseVariant:'N2-cn-v1',strongPersonaFidelity:beStrongPersonaFidelity(c,m),languageMode:'natural',layout,live,sharedOffline,locationPriority,languageMaterial:'',languageBase:'',traitPriority,budgetProfile,historyBudget:historySelection?.stats,recentStart:historySelection.recentStart,rawRecall:historySelection.older.map(r=>({start:r.start,end:r.end})),clock,persona:personaBlock,roleSource:{roleId:c.id,maskId:m.id,roleName:c.name??'',persona:personaBlock,language:rawLanguage,identityMaterial,worldBookCount:worldBook.count??0,worldBefore:worldBook.before??'',worldAfter:worldBook.after??''},relationship:'',memory:selectedMemory.map(e=>({id:window.__beMemorySummary.summaryId(e),start:e.start,end:e.end,text:e.text}))}}}
 
 // One completed round includes all consecutive user bubbles and one assistant reply.
 function completedRoundStarts(history){
@@ -570,9 +570,15 @@ function beHistoryBeforePending(history){
  const first=unansweredBubbles(history)[0];
  return first?history.slice(0,history.indexOf(first)):history;
 }
-function chatModelHistory(history){
+function chatModelHistory(history,bubbleGroups){
  const out=[];for(const h of history){if(h.role==='assistant'&&h.action==='silent')continue;
-  const content=chatMessageModelContent(h),previous=out.at(-1);if(h.role==='user'&&previous?.role==='user')previous.content+='\n'+content;else out.push({role:h.role,content});
+  const content=chatMessageModelContent(h),previous=out.at(-1);if(h.role==='user'&&previous?.role==='user'){
+   previous.content+='\n'+content;
+   if(bubbleGroups instanceof WeakMap)bubbleGroups.get(previous).push(content);
+  }else{
+   const row={role:h.role,content};out.push(row);
+   if(h.role==='user'&&bubbleGroups instanceof WeakMap)bubbleGroups.set(row,[content]);
+  }
  }return out;
 }
 const MEMORY_RECENT_ROUNDS=500;
@@ -3764,53 +3770,9 @@ async function beSaveWallpaper(target,image){
  if(owner===db&&key==='desktopWallpaper'&&beDesktopPresetBusy)throw Error('请等待桌面预设操作完成');
  if((owner!==db&&!db.masks.includes(owner))||(chatCard&&!db.cards.includes(chatCard)))throw Error('这个聊天或身份已经移除');
  return beUserEditMutation(async()=>{
-  if((owner!==db&&!db.masks.includes(owner))||(chatCard&&!db.cards.includes(chatCard)))throw Error('这个聊天或身份已经移除');
-  if(owner===db&&key==='desktopWallpaper'&&beDesktopPresetBusy)throw Error('桌面预设正在更新');
-  if(slot===undefined)return beSaveScopedValue(owner,key,image);
-  const wallpapers={...owner[key],[slot]:image};
-  if(!image)delete wallpapers[slot];
-  await beSaveScopedValue(owner,key,wallpapers);
- });
-}
-
-function beChatTheme(c=card(),m=mask()){const theme=m.chatThemes?.[c.id];return theme==='monochrome'||(!theme&&beSocialAppearance(m)==='minimal')?'monochrome':'my-dearest'}
-let beMonoFormatter,beMonoZone;
-function beMonoTime(c=card()){try{const zone=c.timeZone||'';if(!beMonoFormatter||beMonoZone!==zone){beMonoFormatter=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false,...(zone?{timeZone:zone}:{})});beMonoZone=zone}return beMonoFormatter.format(new Date())}catch{return new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}}
-function beMonoIcon(name){const paths={back:'<path d="m14 6-6 6 6 6"/>',settings:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',more:'<path d="M12 5v14M5 12h14"/>',sticker:'<circle cx="12" cy="12" r="8"/><path d="M8 14q4 5 8 0M9 9h.1M15 9h.1"/>',reply:'<path d="M12 19V5m-6 6 6-6 6 6"/>'};return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>'}
-const beChatAppearanceAPI=(()=>{
-// Chat appearance snapshots are per role and mask, independent of chat data.
-const CHAT_THEME_ID='my-dearest';
-const CHAT_THEME_NAME='my dearest';
-const appearanceKeys=['chatWallpapers','chatBubbleStyles','chatHeaderWeather','chatStampStyles','chatThemes'];
-const chatThemeId=value=>value==='monochrome'?'monochrome':CHAT_THEME_ID;
-const copy=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
-function snapshotAppearance(owner,slot){
- const values={};for(const key of appearanceKeys){if(owner[key]&&Object.hasOwn(owner[key],slot))values[key]=copy(owner[key][slot])}
- const theme=beChatTheme({id:slot},owner);values.chatThemes=theme;return {theme,values};
-}
-function appearancePatch(owner,slot,snapshot){
- const out={};for(const key of appearanceKeys){const map={...owner[key]};if(Object.hasOwn(snapshot.values,key))map[slot]=copy(snapshot.values[key]);else delete map[slot];out[key]=map}return out;
-}
-function defaultAppearance(theme=CHAT_THEME_ID){
- if(theme==='monochrome')return {theme,values:{chatThemes:theme,chatBubbleStyles:{color:'#ffffff',opacity:1,adaptive:false},chatHeaderWeather:false,chatStampStyles:{enabled:false}}};
- return {theme:CHAT_THEME_ID,values:{chatThemes:CHAT_THEME_ID,chatBubbleStyles:{color:'#ffffff',opacity:.22,adaptive:true},chatHeaderWeather:true}};
-}
-
-function switchAppearance(owner,slot,theme,restore=true){
- theme=chatThemeId(theme);const current=snapshotAppearance(owner,slot),saved={...owner.chatAppearancePresets?.[slot]};
- saved[current.theme]=current;
- const target=restore&&saved[theme]?.theme===theme?saved[theme]:defaultAppearance(theme);
- return {...appearancePatch(owner,slot,target),chatAppearancePresets:{...owner.chatAppearancePresets,[slot]:saved}};
-}
-
-return {appearanceKeys,switchAppearance};
-})();
-function beOpenChatAppearancePresets(){
- if(document.getElementById('beChatAppearancePresets'))return;
- const owner=mask(),role=card(),slot=role.id,api=beChatAppearanceAPI;
- if(view!=='chatsettings')return;
- const d=document.createElement('dialog');d.id='beChatAppearancePresets';d.className='phone-panel';d.setAttribute('aria-label','聊天美化预设');
- const themes=[['my-dearest','my dearest','手写体导航 · 云朵细雨 · 渐隐液态玻璃'],['monochrome','Monochrome','黑白灰 · 圆珠头像 · 细长胶囊 · 信封红包']];
+  if((owner!==db&&!db.masks.includes(owner))||(chatCard&&!db.cards.includes(chatCard)))throw Error('这个聊天或身
+... 3670 bytes omitted ...
+态玻璃'],['monochrome','Monochrome','黑白灰 · 圆珠头像 · 细长胶囊 · 信封红包']];
  d.innerHTML='<h2>美化预设</h2><p class="meta">当前会话 · 切换自动保存原主题的自定义配置。</p>'+themes.map(([id,name,desc])=>'<section style="padding:16px 0"><strong style="font-size:22px;font-weight:400">'+name+'</strong><p class="meta">'+desc+'</p><button type="button" data-theme="'+id+'">应用</button> <button type="button" data-reset="'+id+'">恢复原版</button></section>').join('')+'<p role="status"></p><button type="button" data-close>关闭</button>';
  const status=d.querySelector('[role=status]'),buttons=[...d.querySelectorAll('button')];let busy=false;
  const valid=()=>db.masks.includes(owner)&&db.cards.includes(role)&&mask()===owner&&card()===role;
@@ -6024,7 +5986,24 @@ async function beCognitiveChat(c,m,messages,msg,when,index,p,number,replyCoverag
    return metrics.finishReason==='length'?{...result,parse:'invalid',delta:null,error:'模型输出达到长度限制'}:result;
   }};
 }
+function beUserBubbleTransport(messages,groups){
+ if(!groups?.length||groups.length!==messages.filter(r=>r.role==='user').length)return messages;
+ let i=0,marked=false;
+ const rows=messages.map(row=>{
+  if(row.role!=='user')return row;
+  const parts=groups[i++];
+  if(!parts?.length||parts.join('\n')!==row.content||(parts.length===1&&!/[\r\n]/.test(row.content)))return row;
+  marked=true;
+  return {...row,content:'【气泡序列】'+JSON.stringify(parts)};
+ });
+ if(!marked)return messages;
+ const system=rows.findLastIndex(r=>r.role==='system');
+ if(system<0)return messages;
+ rows[system]={...rows[system],content:rows[system].content+'\n【对方发法】用户消息中【气泡序列】数组每项是一次独立发送，项内换行仍属同一气泡。连起来理解，留意刻意停顿、强调或逗趣。合乎你的性格和关系时，可以顺着节奏拆开一句来接梗，也可沿用彼此常用的断句、用词或表情。不必逐条回、凑同样条数或点评发法。reply 仍用换行分泡，不输出标记或数组。'};
+ return rows;
+}
 function beFormalReplyPayload(messages,coverage,scope,model){
+ messages=beUserBubbleTransport(messages,coverage?.userBubbles);
  const systems=messages.filter(row=>row.role==='system'),history=messages.filter(row=>row.role!=='system');
  if(!systems.length||messages[0]?.role!=='system')throw Error('正式聊天缺少系统提示词');
  const content=systems.map(row=>String(row.content??'')).join('\n\n'),source=coverage?.roleSource;
