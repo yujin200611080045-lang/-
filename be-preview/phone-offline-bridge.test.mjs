@@ -4,6 +4,7 @@ import * as api from './phone-offline.mjs';
 import {offlineWorldBookContext} from './phone-desktop.mjs';
 const html=readPhoneSource();
 const source=[
+ ['const onlinePresetEntries=', 'const beTraitCompactConfig='],
  ['function beGomokuMemory(', 'function beOpenGomoku('],
  ['function beCreativeMemory(', 'function beCreativeChatGate('],
  ['let beOfflineSelection=', 'let beCognitiveSelection;']
@@ -23,7 +24,12 @@ await vm.runInContext('beOfflineGenerate("场景一")',context);
 assert.equal(db.masks[0].offlineThreads.r1.messages.length,2);assert.match(prompts[0][0].content,/400–900 字/);
 assert.equal(db.masks[0].offlineThreads.r1.messages[1].content,'第一段。\n\n第二段。');assert.equal(db.masks[0].offlineThreads.r1.messages[1].title,'雨夜');assert.equal(db.masks[0].offlineThreads.r1.messages[1].epigraph,'窗外有雨。');assert.equal(prompts.length,1);
 fail=true;await vm.runInContext('beOfflineGenerate("场景二")',context);assert.equal(db.masks[0].offlineThreads.r1.messages.length,3);
-fail=false;malformed=true;await vm.runInContext('beOfflineGenerate(null)',context);assert.equal(db.masks[0].offlineThreads.r1.messages.length,4);assert.match(prompts.at(-1).at(-1).content,/补齐【标题】/);
+fail=false;malformed=true;const badStart=prompts.length;
+await vm.runInContext('beOfflineGenerate(null)',context);
+assert.equal(prompts.length-badStart,1);
+assert.equal(db.masks[0].offlineThreads.r1.messages.length,3);
+await vm.runInContext('beOfflineGenerate(null)',context);
+assert.equal(db.masks[0].offlineThreads.r1.messages.length,4);
 // Earlier chapters can be rerolled without sending the old answer or later turns to the model.
 const original=db.masks[0].offlineThreads.r1.messages.slice();
 await vm.runInContext('beOfflineGenerate(null,1,db.masks[0].offlineThreads.r1.messages[1])',context);
@@ -228,7 +234,7 @@ db.masks[0].offlineThreads.r1={range:{min:400,max:900},messages:longRows};
 nextResponse=scene('他走到窗边。',{current:'窗边',recap:[{summary:'走到窗边',source:'body',quote:'他走到窗边。'}],perceptions:[{source:'body',kind:'self',quote:'他走到窗边。'}]});
 const beforeLong=prompts.length;
 await vm.runInContext('beOfflineGenerate("那把蓝色雨伞放在哪里？")',context);
-assert.equal(prompts.length,beforeLong+2);
+assert.equal(prompts.length,beforeLong+1);
 const longPrompt=prompts[beforeLong];
 assert.match(longPrompt[0].content,/分层剧情记忆/);
 assert.match(longPrompt[0].content,/蓝色雨伞/);
@@ -311,11 +317,11 @@ const callsAfterEnd=prompts.length;await vm.runInContext('beOfflineEndMeeting(db
 assert.equal(prompts.length,callsAfterEnd);
 nextResponse=scene('他走进了咖啡馆。',{current:'咖啡馆',perceptions:[]});
 await vm.runInContext('beOfflineGenerate("今天在咖啡馆见面")',context);
-assert.match(prompts.at(-2)[0].content,/此前篇章已归档，不等于双方已经分别/);
-assert.deepEqual(Array.from(prompts.at(-2).slice(1),m=>m.content),['今天在咖啡馆见面']);
-assert.match(prompts.at(-2)[0].content,/一起看兰花/);
-assert.match(prompts.at(-2)[0].content,/〔已归档〕/);
-assert.doesNotMatch(prompts.at(-2)[0].content.split('【场景连续性】').at(-1),/旧场景兰花/);
+assert.match(prompts.at(-1)[0].content,/此前篇章已归档，不等于双方已经分别/);
+assert.deepEqual(Array.from(prompts.at(-1).slice(1),m=>m.content),['今天在咖啡馆见面']);
+assert.match(prompts.at(-1)[0].content,/一起看兰花/);
+assert.match(prompts.at(-1)[0].content,/〔已归档〕/);
+assert.doesNotMatch(prompts.at(-1)[0].content.split('【场景连续性】').at(-1),/旧场景兰花/);
 assert.match(html,/data-offline-end/);
 console.log('PASS: close, failed summary and reflection, retry, successful source-bound tail, new meeting');
 
@@ -380,6 +386,9 @@ const firstRaw=scene(originalBody,{current:'接过花'});
 const quick=JSON.stringify({perceptions:[{source:'input',kind:'seen',quote:'我把兰花递给他'},{source:'body',kind:'self',quote:'他接过花'}],cognition:{appraisal:'收到花',appraisalEvidence:'N2',emotion_delta:[],motivation_delta:[],event_update:{importance:25,closed:true}}});
 const quickStart=prompts.length;recoveryResponses=[firstRaw,quick];
 await vm.runInContext('beOfflineGenerate("我把兰花递给他")',context);
+assert.equal(prompts.length-quickStart,1);
+assert.equal(db.masks[0].offlineThreads.r1.messages.at(-1).cognitionRecovery,'pending');
+assert.equal(await vm.runInContext('beOfflineRecoverCognition(db.cards[0],db.masks[0],true)',context),true);
 const quickThread=db.masks[0].offlineThreads.r1,quickBranch=core.view(db.cognitiveHub,scope);
 assert.equal(prompts.length-quickStart,2);
 assert.equal(quickThread.messages.at(-1).content,originalBody);
@@ -388,7 +397,7 @@ assert.equal(quickBranch.history.filter(r=>!r.invalidated&&!r.discarded).length,
 assert.equal(quickBranch.history.at(-1).applied,true);
 assert.equal(vm.runInContext('beOfflineCognitionPending(db.cards[0],db.masks[0]).length',context),0);
 assert.match(readOnline('我把兰花递给他'),/我把兰花递给他/);
-console.log('PASS: same-turn fallback after durable source capture; no prose regeneration or duplicate state');
+console.log('PASS: explicit recovery after durable source capture; no prose regeneration or duplicate state');
 
 
 await vm.runInContext('beOfflineClearHistory(db.cards[0],db.masks[0],false)',context);

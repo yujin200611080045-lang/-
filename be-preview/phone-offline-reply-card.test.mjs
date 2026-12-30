@@ -50,5 +50,6 @@ test('literary titles are required every generation without changing the strict 
  const article=offlineResult('【标题】\n雨落在窗沿\n【题头】\n屋里慢慢静下来。\n【正文】\n他合上了书。',DEFAULT_OFFLINE_RANGE);
  assert.equal(article.title,'雨落在窗沿');assert.equal(article.content,'他合上了书。');
  assert.throws(()=>offlineResult('【标题】\n \n【题头】\n题记。\n【正文】\n正文。',DEFAULT_OFFLINE_RANGE),/缺少标题/);
- assert.match(html,/标题如缺失，补写一个取自本篇真实细节、简短而有文学性的题目/);
+ assert.match(p,/取自本篇真实细节/);
+ assert.match(html,/本次返回缺少标题、题头或正文，未自动重试/);
 });

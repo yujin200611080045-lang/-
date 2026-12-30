@@ -43,6 +43,6 @@ test('completed chat has no idle cognitive status or retry after close; cognitiv
  assert.match(html,/recompute:beRecomputeCognition,recomputeError:scope=>/);
  assert.match(hub,/recomputeError\?\.\(scope\)/);
  assert.match(hub,/button\('重新计算 '\+count\+' 轮'/);
- assert.match(html,/void beOfflineRecoverCognition\(c,m,false\)/);
+ assert.doesNotMatch(html,/void beOfflineRecover(?:Cognition|Scene)\(c,m,false\)/);
  assert.match(html,/void beOfflineSummarize\(summaryTarget.c,summaryTarget.m\)/);
 });
