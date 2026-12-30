@@ -42,6 +42,7 @@ const css=`
 `;
 const paths={chat:'M20 11a9 8 0 0 1-9 8H9l-5 3 1-5A9 8 0 1 1 20 11Z',heart:'M12 21 3 12C-2 4 7 0 12 6 17 0 26 4 21 12Z',mark:'M5 3h14v18l-7-5-7 5Z',again:'M2 8l4-4 4 4M6 5v11q0 2 2 2h5M22 16l-4 4-4-4M18 19V8q0-2-2-2h-5'};
 Object.assign(paths,{
+mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 12a7 7 0 0 0 14 0M12 19v3',
 phone:'M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4q-1 3-7 1Q3 17 3 5Z',
 video:'M3 6h12v12H3ZM15 10l6-4v12l-6-4Z',
 more:'M4 12h.4m7.4 0h.4m7.4 0h.4',
@@ -57,6 +58,17 @@ share:'M4 14v6h16v-6M12 15V3M7 8l5-5 5 5',stats:'M4 21V11m6 10V3m5 18V8m5 13v-6'
 logo:'M3 3h5l13 18h-5ZM3 21l7.5-8.5M14 9l6-6'
 });
 const skin=`
+.xroom .xdmbar{gap:4px;padding:0 6px}
+.xroom .xdmbar .xdmpeer{flex:1;min-width:0;justify-content:flex-start;text-align:left;font-size:16px}
+.xdmpeer div{min-width:0}.xdmpeer b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xdmpeer small{display:block;font-size:11px;color:#536471}
+.xroom .xdmintro{text-align:center;color:#666;font-size:16px;margin:20px 0 30px}
+.xroom .xdmintro button{background:#f2f2f2;border-radius:25px;color:black;font-weight:600;margin-top:12px;padding:9px 16px}
+.xroom .xdmform{display:flex;gap:8px;align-items:center;padding:8px;position:relative}
+.xroom .xdmform button:first-child{border-radius:50%;background:#f5f5f5;width:44px;height:44px;flex:none}
+.xroom .xdmform input{height:44px;background:#f5f5f5;padding:0 68px 0 16px;border-radius:24px;min-width:0}
+.xroom .xdmform button:not(:first-child){position:absolute;right:13px}
+
 .xroom .xc{text-align:center;padding:0 16px}
 .xroom .xc>.xav{width:96px;height:96px;margin:0 auto 13px;font-size:36px}
 .xroom .xc>b{font-size:21px}
@@ -117,7 +129,7 @@ const initial=()=>[
 export function createX({account,pairs,generate,ready,exit}){
  const key=p=>'be-x:1:'+account+':'+p.id;
  const read=p=>JSON.parse(localStorage.getItem(key(p))||'{"posts":[]}');
- let peer,origin,page='home',pos=0,root,selected,tab=0,detail,settings=false,query='',busy='',draft='',notice='';
+ let peer,origin,restore,page='home',pos=0,root,selected,tab=0,detail,settings=false,query='',busy='',draft='',notice='';
  const revealed=new Set();
  const write=(p,patch)=>localStorage.setItem(key(p),JSON.stringify({...read(p),...patch}));
  const valid=p=>pairs().some(x=>x.id===p.id);
@@ -169,11 +181,12 @@ export function createX({account,pairs,generate,ready,exit}){
   const me=mine(),selfName=me.nickname||p?.maskName||'我',selfId=me.handle||'me'+String(p?.mid||account).replace(/[^a-z0-9]/ig,'').slice(-7);
   const role={name,handle,avatar:p?.avatar,bio:s.bio,cover:s.cover,role:true};
   const author=x=>x.mine?{name:selfName,handle:selfId,avatar:p.selfAvatar}:x.author?{name:x.author,handle:x.handle,face:x.face}:role;
-  function contact(person){
-   if(peer&&peer.handle===person.handle)return go('contact');if(!peer)origin={page,tab,detail,query,pos:scroll.scrollTop,draft};
-   peer=person;go('contact')
+  function contact(person,via=page==='dm'||page==='chat'){
+   if(peer&&peer.handle===person.handle)return;
+   if(!peer)origin={page,tab,detail,query,pos,draft,offset:scroll.scrollTop,via};
+   peer=person;go(via?'contact':'public')
   }
-  function leave(){if(!origin)return back();({page,tab,detail,query,pos,draft}=origin);peer=origin=null;draw()}
+  function leave(){if(!origin)return back();({page,tab,detail,query,pos,draft}=origin);restore=origin.offset;peer=origin=null;draw()}
   const head=(title,back)=>{if(back)ib(bar,'back','返回',back);else avatar(ibAvatar(),selfName,p?.selfAvatar);const h=el(bar,'strong',title);if(!title)icon(h,'logo',28)};
   if(!p){head('X',exit);el(root,'div','先创建角色并选择聊天面具','xempty');return}
   selected=p.id;
@@ -212,7 +225,12 @@ export function createX({account,pairs,generate,ready,exit}){
   else if(page==='home'){head('');tabs(['为你推荐 ﹀','正在关注','添加 ＋'],[0,5,-1])}
   else if(page==='notifications'){head('通知');ib(bar,'gear','设置',()=>go('settings'));tabs(['全部','提及'],[0,1])}
   else if(page==='chat'){head('聊天');btn(bar,'全部 ﹀',choose).style.fontSize='15px'}
-  else if(page==='dm'){head(name,()=>go('chat'));bar.lastChild.onclick=()=>contact(role);const b=btn(bar,'',()=>contact(role));avatar(b,name,p.avatar)}
+  else if(page==='dm'){
+   bar.className='xbar xdmbar';ib(bar,'back','返回',()=>go('chat'));
+   const b=btn(bar,'',()=>contact(role,true),'xdmpeer');b.ariaLabel='聊天资料';avatar(b,name,p.avatar);
+   const label=el(b,'div');el(label,'b',name);el(label,'small','未加密');
+   ib(bar,'video','视频',()=>{}).disabled=true;ib(bar,'phone','通话',()=>{}).disabled=true
+  }
   else head(({search:'搜索',discover:'探索',settings:'设置和隐私',history:'浏览历史',saved:['','转发','喜欢','书签'][tab]})[page],back);
   const scroll=el(root,'div','','xscroll');
   const footer=el(root,'footer');
@@ -272,7 +290,7 @@ export function createX({account,pairs,generate,ready,exit}){
    if(page==='public'){
     const cover=el(scroll,'div','','xcover');cover.style.backgroundColor='#080808';
     if(peer.cover)cover.style.backgroundImage='url("'+peer.cover+'")';
-    ib(cover,'back','返回',()=>go('contact'));ib(cover,'more','更多',more).style.marginLeft='auto';ib(cover,'search','搜索帖子',()=>go('search',4));
+    ib(cover,'back','返回',origin?.via?()=>go('contact'):leave);ib(cover,'more','更多',more).style.marginLeft='auto';ib(cover,'search','搜索帖子',()=>go('search',4));
     const info=el(scroll,'div','','xprofile');avatar(info,peer.face||peer.name,peer.avatar);
     const share=ib(info,'share','分享资料',()=>copy(peer.name+' @'+peer.handle));share.style.cssText='float:right;margin-top:-48px;width:40px';
     el(info,'b',peer.name).style.fontSize='22px';el(info,'div','@'+peer.handle,'xmuted');
@@ -319,16 +337,26 @@ export function createX({account,pairs,generate,ready,exit}){
    input.oninput=()=>rec.hidden=![name,...msgs.filter(x=>!x.sensitive).map(x=>x.text)].join(' ').includes(input.value);return
   }
   if(!current&&page==='dm'){
+   scroll.style.paddingBottom='8px';
+   const intro=el(scroll,'div','','xdmintro');el(intro,'div','@'+handle);
+   el(intro,'div',s.follow.includes(handle)?'正在关注':'未关注');
+   btn(intro,'查看个人资料',()=>contact(role,false));
    for(const m of s.dm||[]){const b=el(scroll,'div',m.sensitive&&!s.adult?'敏感内容':m.text);b.style.cssText='width:fit-content;max-width:78%;padding:10px 15px;border-radius:19px;margin:8px 12px;white-space:pre-wrap;background:'+(m.me?'#1d9bf0;color:white;margin-left:auto':'#eff3f4')}
-   const line=el(scroll,'div','','xpanel xline'),input=el(line,'input');input.placeholder='发一条私信';input.value=draft;input.oninput=()=>draft=input.value;
-   btn(line,'发送',async()=>{
+   const line=el(root,'div','','xdmform');root.insertBefore(line,footer);
+   ib(line,'plus','更多',()=>{const box=overlay(true);btn(box,'查看个人资料',()=>contact(role,false));btn(box,'聊天资料',()=>contact(role,true));btn(box,'取消',()=>box.parentNode.remove())});
+   const input=el(line,'input');input.placeholder='未加密';input.value=draft;
+   const mic=ib(line,'mic','语音暂不可用',()=>{});mic.disabled=true;
+   const send=btn(line,'发送',async()=>{
     const text=clean(input.value);if(!text||busy)return;
     const dm=[...(s.dm||[]),{text,me:true}].slice(-80);write(p,{dm,status:''});busy=p.id;draft='';draw();
     try{const raw=await generate(p,'这是虚构 X 私信，对方是匿名用户，不能当成你现实中的熟人。以角色自己的语气简短回复，不公开私信，不泄露私人资料。只返回 {"action":"reply","text":"回复","sensitive":false}。'+(s.adult?'双方成年时可聊亲密话题。':'不写露骨色情或血腥内容。'),{messages:dm.filter(x=>s.adult||!x.sensitive).slice(-12).map(m=>({sender:m.me?'匿名用户':'角色',text:m.text}))},false);
     const answer=parseX(raw,[],s.adult,true);
     if(valid(p)&&s.adult===read(p).adult)write(p,{dm:[...dm,{text:answer.text,sensitive:answer.sensitive}]})
     }catch{write(p,{status:'未收到回复，请稍后再试'})}finally{busy='';refresh(p)}
-   },'xpill').disabled=!!busy;line.lastChild.style.flex='none';scroll.scrollTop=scroll.scrollHeight;return
+   },'xpill');send.disabled=!!busy;
+   const sync=()=>{draft=input.value;send.style.display=draft.trim()?'inline-flex':'none';mic.style.display=draft.trim()?'none':'inline-flex'};
+   input.oninput=sync;sync();input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)send.click()};
+   scroll.scrollTop=restore??scroll.scrollHeight;restore=null;return
   }
   if(!current&&page==='search'){const input=search();input.oninput=()=>{query=input.value;list()}}
   if(!current&&page==='discover')el(scroll,'b','讨论最多','xpanel').style.display='block';
@@ -383,7 +411,7 @@ export function createX({account,pairs,generate,ready,exit}){
     }
    }
   }
-  list();scroll.scrollTop=current?0:pos;
+  list();scroll.scrollTop=restore??(current?0:pos);restore=null;
  }
  return {mount(host){host.style.cssText='position:fixed!important;inset:0!important;margin:0!important;padding:0!important;height:100%!important;width:100%!important;z-index:9999!important;background:white!important;border-radius:0!important;overflow:hidden!important';const shadow=host.shadowRoot||host.attachShadow({mode:'open'});root=document.createElement('div');root.className='xroom';shadow.replaceChildren(root);page='home';peer=origin=null;pos=0;selected=null;tab=0;detail=null;settings=false;draft=query=notice='';revealed.clear();draw()}};
 }
