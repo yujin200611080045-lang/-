@@ -1155,7 +1155,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.881',
+      '导航栏位置检测 · V0.10.1.882',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -3018,19 +3018,19 @@ function beDesktopWidgetTiles(state,preview=false,mountainId=preview?'beMountain
  const weatherControl=preview?weatherContent:'<button type="button" class="beWeatherButton" aria-label="天气设置">'+weatherContent+'</button>';
  const noteContent='<span class="beNoteHeading">桌面便签'+tablerSvg('note')+'</span><span class="beNoteText" style="font-family:'+window.__beDesktop.widgetFontFamily(state.noteFont)+'">'+esc(state.note||(preview?'今天想做的事，写在这里。':'点这里写便签'))+'</span>';
  return {
-  atmosphere:!needed('atmosphere')?'':beWeatherArt('atmosphere',state.weatherEffects.atmosphere,preview),
-  weatherorb:!needed('weatherorb')?'':beWeatherArt('weatherorb',state.weatherEffects.weatherorb,preview),
+  ...(needed('atmosphere')?{atmosphere:beWeatherArt('atmosphere',state.weatherEffects.atmosphere,preview)}:{}),
+  ...(needed('weatherorb')?{weatherorb:beWeatherArt('weatherorb',state.weatherEffects.weatherorb,preview)}:{}),
   clock:'<div class="beHeaderWrap beWidget"'+(preview?'':' data-desktop-item="clock" tabindex="0"')+'><section class="beHeader bePaper" aria-label="时间和头像"><div class="beClockBlock"><div class="beTime"'+(preview?'':' id="beHomeTime"')+'>'+time+'</div><span class="beDate"'+(preview?'':' id="beHomeDate"')+'>'+date+'</span></div><div class="bePortrait">'+avatar+'</div></section></div>',
   weather:'<div class="beWeatherWrap beWidget"'+(preview?'':' data-desktop-item="weather"')+'><section class="beWeather bePaper" aria-label="天气组件">'+weatherControl+'<svg class="beMountain" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><defs><filter id="'+mountainId+'"><feTurbulence type="fractalNoise" baseFrequency=".25" numOctaves="3" result="noise"/><feComposite in="noise" in2="SourceGraphic" operator="in" result="grain"/><feBlend in="SourceGraphic" in2="grain" mode="multiply"/></filter></defs><g filter="url(#'+mountainId+')"><path data-mountain-layer="far" fill="'+state.mountainColors.far+'" d="M0 22 40 40 70 25 112 51 155 8 200 39 242 21 282 62 329 13 365 35 400 20V120H0Z"/><path data-mountain-layer="middle" fill="'+state.mountainColors.middle+'" d="M0 43 37 65 68 35 104 70 142 39 178 72 224 34 259 49 295 24 334 61 372 42 400 56V120H0Z"/><path data-mountain-layer="near" fill="'+state.mountainColors.near+'" d="M0 72 35 62 68 120 113 65 156 92 196 68 236 113 274 70 313 101 353 65 400 85V120H0Z"/><path data-mountain-layer="tips" fill="'+state.mountainColors.tips+'" d="m68 120-18-39 18 18 16-18Zm168-7-18-29 18 13 14-14Zm77-12-12-24 12 11 11-9Z"/></g></svg></section></div>',
   calendar:'<section class="beWidget beExtraWidget bePaper" aria-label="迷你日历"'+(preview?'':' data-desktop-item="calendar" tabindex="0"')+'>'+(preview?calendarMarkup(now):'')+'</section>',
-  portraitfade:!needed('portraitfade')?'':bePortraitWidget('portraitfade',state.portraitAppearance.portraitfade,preview),
-  floatingtime:!needed('floatingtime')?'':bePortraitWidget('floatingtime',state.portraitAppearance.floatingtime,preview),
-  dualclock:!needed('dualclock')?'':window.__beDesktop.dualClockMarkup(state.dualClock,{roles:db.cards,activeRoleId:db.cid,now,preview}),
-  pagecalendar:!needed('pagecalendar')?'':window.__beDesktop.pageCalendarMarkup(db.todoTasks,{now,preview}),
-  timeslit:!needed('timeslit')?'':window.__beDesktop.timeSlitMarkup(state.timeSlit,{roles:db.cards,activeRoleId:db.cid,now,preview}),
-  foldedletter:!needed('foldedletter')?'':window.__beDesktop.foldedLetterMarkup(state.foldedLetter,{preview}),
-  courses:!needed('courses')?'':window.__beCourses.courseTileMarkup(preview),
-  todo:!needed('todo')?'':window.__beTodo.todoTileMarkup(preview),
+  ...(needed('portraitfade')?{portraitfade:bePortraitWidget('portraitfade',state.portraitAppearance.portraitfade,preview)}:{}),
+  ...(needed('floatingtime')?{floatingtime:bePortraitWidget('floatingtime',state.portraitAppearance.floatingtime,preview)}:{}),
+  ...(needed('dualclock')?{dualclock:window.__beDesktop.dualClockMarkup(state.dualClock,{roles:db.cards,activeRoleId:db.cid,now,preview})}:{}),
+  ...(needed('pagecalendar')?{pagecalendar:window.__beDesktop.pageCalendarMarkup(db.todoTasks,{now,preview})}:{}),
+  ...(needed('timeslit')?{timeslit:window.__beDesktop.timeSlitMarkup(state.timeSlit,{roles:db.cards,activeRoleId:db.cid,now,preview})}:{}),
+  ...(needed('foldedletter')?{foldedletter:window.__beDesktop.foldedLetterMarkup(state.foldedLetter,{preview})}:{}),
+  ...(needed('courses')?{courses:window.__beCourses.courseTileMarkup(preview)}:{}),
+  ...(needed('todo')?{todo:window.__beTodo.todoTileMarkup(preview)}:{}),
   note:preview?'<div class="beWidget bePaper beNoteTile">'+noteContent+'</div>':'<button type="button" class="beWidget bePaper beNoteTile" data-desktop-item="note">'+noteContent+'</button>',
  };
 }
@@ -3420,7 +3420,7 @@ function beDesktopLaunch(root){
   if(btn&&e.isPrimary!==false)warm(btn.dataset.beApp);
  },{passive:true});
  // Warm only small, frequently used forms, one per idle slot.
- if(!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'')){
+ if(typeof navigator!=='undefined'&&!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'')){
   const idle=window.requestIdleCallback?fn=>window.requestIdleCallback(fn):fn=>setTimeout(fn,850);
   const queue=['settings','cards','chatsettings'];
   loaders.set('chatsettings',window.__beLoadChatSettings);
@@ -6923,7 +6923,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.881'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.882'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
