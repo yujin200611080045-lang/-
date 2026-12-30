@@ -28,7 +28,7 @@ import * as snowflake from './phone-snowflake.mjs?v=1';
 
 import * as socialCognition from './phone-social-cognition.mjs?v=3';
 import {startSocialNotices} from './phone-social-notices.mjs?v=4';
-import * as offline from './phone-offline.mjs?v=54';
+import * as offline from './phone-offline.mjs?v=55';
 import {requestIslandMotion} from './homestead/island-orientation.mjs?v=3';
 import {applyPageLayout} from './phone-page-layout.mjs?v=5';
 import {behaviorMessages,parseBehaviorDecision,behaviorInstruction} from './cognitive-behavior.mjs?v=24';
@@ -52,7 +52,7 @@ import { cloudCopy, copyDeviceKeys, mountAccountPanel, requestLegacyImport } fro
 
 import {createRoleMessages,roleMessageRequest} from './phone-role-messages.mjs?v=728';
 
-import * as offstage from './phone-offstage.mjs?v=30';
+import * as offstage from './phone-offstage.mjs?v=31';
 import * as rolePhone from './phone-role-device.mjs?v=14';
 import * as loveCommission from './phone-love-commission.mjs?v=6';
 import * as linkedAccounts from './phone-linked-accounts.mjs?v=3';
@@ -499,7 +499,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=919',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=920',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);

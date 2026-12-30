@@ -827,7 +827,7 @@ const BASE_RULES=[
  {id:'foundation',name:'叙事基础',group:'基础',phase:'opening',enabled:true,content:'以连贯的小说正文承接此刻相处的经历。人物拥有自己的性格、感受与边界；呈现具体行动、自然对白、环境、人物真实的心理活动与情绪，而非解释设定。'},
  {id:'behavior',name:'人物行为',group:'人物与情节',phase:'writing',enabled:true,content:'让人物依据自身性格、需求、关系和现场条件自然作出选择，也可以在共同场景中主动行动、开启话题、犹豫、拒绝或保持沉默。内心活动、实际行为与对白可以相互映照，不机械回应每一句话。'},
  {id:'style',name:'文风控制',group:'表达',phase:'writing',enabled:true,content:''},
- {id:'plot',name:'剧情推进',group:'人物与情节',phase:'writing',enabled:true,content:'承接这一刻已经发生的动作与话语，推进能够自然发生的后续；不必每篇强行制造冲突、暧昧或转折，日常停顿也可以成立。篇章在自然的可回应处收束，不替对方作决定。'}
+ {id:'plot',name:'剧情推进',group:'人物与情节',phase:'writing',enabled:true,content:'承接这一刻已经发生的动作与话语，推进能够自然发生的后续；不必每篇强行制造冲突、暧昧或转折，日常停顿也可以成立。写到自然可回应处即可，不替对方作决定。'}
 ];
 const STYLES=[
  ['natural','自然小说','文字克制、清楚而有层次。选取与情境相关的细节，以具体动作和有个人特点的对白推进，长短句随场景变化。'],
@@ -1389,12 +1389,67 @@ export function assertOfflineWorldBookDelivery(messages,world){
   if(body&&!system.content.includes('【世界书（'+label+'）】\n'+body))throw Error('线下'+label+'世界书注入不完整，已阻止请求');
  }
 }
+// Author-side cues only. Never treat a pattern as a new event or a reason to change a decision.
+const narrativeMoves=[
+ ['停顿',/愣住|怔了|僵住|沉默|一愣|停顿/gu],
+ ['身体反应',/心跳|呼吸|手指.{0,4}颤|指尖.{0,4}抖|喉结|心口/gu],
+ ['靠近',/拥抱|靠近|贴近|握住|抱住|搂住|握手|伸手牵/gu],
+ ['表态',/我爱你|喜欢你|我保证|承诺|表白|发誓|许诺/gu],
+ ['顿悟',/终于(?:明白|懂得|意识到)|才(?:明白|意识到)|原来这就是/gu]
+];
+export function offlineNarrativeEchoes(messages){
+ const counts=new Map();
+ for(const row of messages.filter(r=>r.role==='assistant'&&!r.truncated&&typeof r.content==='string').slice(-5)){
+  const body=row.content,seen=new Set();
+  const record=(type,path)=>{
+   const key=type+'：'+path.join('→');
+   if(!seen.has(key))counts.set(key,(counts.get(key)??0)+1);
+   seen.add(key);
+  };
+  // Require three ordered moves within a short passage. A callback within one chapter counts once.
+  const hits=narrativeMoves.flatMap(([name,re])=>Array.from(body.matchAll(re),m=>({name,at:m.index}))).sort((a,b)=>a.at-b.at);
+  const chain=[];
+  for(const hit of hits){
+   if(chain.at(-1)?.name===hit.name)chain.pop();
+   chain.push(hit);
+   if(chain.length>3)chain.shift();
+   if(chain.length===3&&hit.at-chain[0].at<=360&&new Set(chain.map(h=>h.name)).size===3)record('局部顺序',chain.map(h=>h.name));
+  }
+  const beats=normalizeOfflineSceneState(row.sceneState)?.progress?.beats??[];
+  const ordered=beats.filter(b=>b.quote.length>=2&&body.includes(b.quote)&&body.indexOf(b.quote)===body.lastIndexOf(b.quote))
+   .sort((a,b)=>body.indexOf(a.quote)-body.indexOf(b.quote)).map(b=>b.kind);
+  if(ordered.length>=3&&new Set(ordered).size>=2)record('进展顺序',ordered);
+  const last=hits.at(-1);
+  if(last&&last.at>=Math.max(0,body.length-70)&&['表态','顿悟'].includes(last.name))record('篇尾附近',[last.name]);
+ }
+ return [...counts].filter(([key,n])=>n>=(key.startsWith('局部')?2:3)).sort((a,b)=>b[1]-a[1]).slice(0,4);
+}
+function narrativeHistoryCues(messages){
+ const {patterns,repeated}=offlineExpressionContext(messages);
+ // Raw prose already follows in the history. Avoid presenting old openings and endings twice.
+ const echoes=offlineNarrativeEchoes(messages);
+ const signals={patterns,echoes,整句重复次数:repeated.map(r=>r.chapters)};
+ return '【近期表达线索】\n'+JSON.stringify(signals)+'\n历史正文保留事实、对白、视角人物已知的事及未完动作。文风以本轮预设与例文为准，旧篇措辞和情绪强度不作范文。patterns 记录最近五篇的写法频次，单次命中不代表错误。echoes 表示重复顺序及涉及篇数，属于作者提示，不能写入记忆。若只是换词重演，略过已表达的过程。刻意呼应、实际进展、口癖与仍在持续的感受可以保留，别为避重改变事实或硬造反转。';
+}
+function perspectiveCue(context){
+ const fields=['aesthetic','beliefs','self','memory','personalLife','behaviorHabits'].filter(k=>{
+  const v=context?.[k];return v&&typeof v==='object'?Object.keys(v).length:!!v;
+ });
+ return '【人物眼光】从现场真正引起注意的一点出发，依人物经历、偏好和偏见决定他会留意、误读或忽略什么。'+
+  (fields.length?'本轮认知可参考 '+fields.join('、')+' 中与这一点确有关联的内容。':'')+
+  '联想可以荒唐、琐碎或转瞬即逝，无须说明出处；没有依据就停留在当下，不编造往事，不凭职业安排专业比喻。';
+}
 export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',identity='',worldBefore='',worldAfter='',relationship='',memory='',sharedMemory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,commitCognition=false,historyWindow,resolveRule=v=>v,exampleRandom=Math.random}){
  const {min,max}=validateOfflineRange(range.min,range.max);
  const selected=preset??offlineBuiltinPresets()[0],entries=selected.entries??[];
  const rules=phase=>entries.filter(e=>e.enabled&&e.phase===phase&&e.content.trim()).map(e=>'【'+e.name+'】\n'+resolveRule(e.content));
  const sceneOngoing=messages.some(row=>row.role==='assistant'),previousScene=offlinePreviousSceneState(messages),elapsed=offlineExplicitElapsed(messages);
  const ledger=offlineEventLedger(messages),progress=offlineNarrativeProgress(messages),pacing=offlinePacingContext(messages);
+ const recent=(historyWindow??offlinePromptHistoryWindow(messages,range)).recent;
+ // Only replace a verbatim anchor when the same ending is already visible in full.
+ if(progress.anchor&&recent.findLast(r=>r.role==='assistant')?.content?.trim().endsWith(progress.anchor)){
+  progress.anchor='见历史中最后一篇正文末尾，按该处事实承接';
+ }
  const context=offlineCognition(cognition);
  // Offline always enables every available technique and example. Keep shared Here preferences intact.
  const examples=selectOfflineExamples(normalizeOfflineExamples(selected.examples).map(row=>({...row,enabled:true})),exampleRandom);
@@ -1422,8 +1477,10 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   sceneOngoing&&'【连续续写进度｜作者层】\n'+JSON.stringify(progress)+'\n从实际篇末继续；一轮生成不是一个完整情节。completed 是已表达的进展，不是待办。持续动作、情绪与欲望无需重新演绎；有新诱因、明确回溯或改写要求时例外。segment 可跨轮；恢复暂停事项用 resume 和原 id。缺失或截断不代表事项已完成。',
 
   sceneOngoing&&'【叙事详略】\n'+JSON.stringify(pacing)+'\ncoverage 记录已表达的含义，不是情绪是否消失。possible-repetition 仅为线索；重要新变化细写，重复过程略写，等待用户选择时保留停顿。不强行转场、跳时、制造冲突或凑字数；有新意义的重复、回忆与呼应可以保留。',
-  '【文学表达】按实际内容和所选文风组织句式、段落、修辞与自然收束；不设统一禁词或固定技巧。',
-  sceneOngoing&&'【近期表达线索】\n'+JSON.stringify(offlineExpressionContext(messages))+'\npatterns 是最近五篇内的写法线索，hits 为出现次数，chapters 为涉及篇数；单次命中不代表错误。留意同篇累积和跨篇换词重演。仅调整无新意义的套路，不禁正常用词、人物口癖及有意呼应。摘录不是新增事实。',
+  '【文学表达】按实际内容和所选文风组织句式、段落、修辞；不设统一禁词或固定技巧。笔墨跟随人物注意力：一句话里听岔的半个音可以停留很久，已交代的日常过程可以一句带过。回忆从当下进入，随现场变化自然中断；叙述的长短不改变实际经过的时间，也不跳过对方尚待作出的选择。',
+  '【篇末】标题和题头只是排版，不要求本轮完成起承转合。可停在普通动作、没得到回答的话、尚未想通的地方或仍在继续的交流里。句段写完整，场景可以未完。感情确有变化时照实写，不必制造高潮、总结爱意、突然领悟或刻意悬停。',
+  sceneOngoing&&narrativeHistoryCues(messages),
+  perspectiveCue(context),
   '【人物内心】自然呈现符合视角与人设的感受、联想、回忆、矛盾和独白；可以不转化为行动，也不必解释每种情绪。认知数值、分析过程及作者判断不写入正文。',
   '【人物一致性】当前原始人设与生效世界书优先；世界书可能是人物、地点、社会、世界规则或其他背景，不因角色绑定就视为人格或角色已知事实。实际经历补充人物，不把偶然旧表现固化成性格。稳定价值观、习惯、边界与暂时情绪、欲望须区分；反常选择和成长应有具体依据。对白与内心措辞依人物自身语言和认知水平，不受叙述文风同化，不统一口语化。无需每轮展示人格标签或心理转变。保持共同相处的现场；不按现实作息另写独处生活，分别或换场必须源于实际情节或用户输入。',
   context&&'【认知与行动】根据当前现场及人物能感知的新变化，从人格、关系、情绪、动机与经历中选取相关因素。不把所有输入当成亲密试探，不按最高数值机械行动；动机可冲突、暂缓或改变，过去意愿不代替当前意愿。允许自主行动、谈话、拒绝、休息或安静共处；不把线上计划和现实时间当成已完成事务。',
@@ -1432,10 +1489,10 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   ,'【连续性记录】在同一场景状态 JSON 添加 progress:{"focus":"篇末正在展开的具体事项，未知可空","beats":[{"kind":"action / decision / emotion-expression / plot 四选一","summary":"本篇确实新完成的动作、心理决定或变化、已经通过行动或对白表现的感情、实际剧情进展","quote":"本篇正文中的连续原文字句"}]}。最多4条，只记本篇新增且确实已发生的节拍；情绪仍存在、姿势仍保持不算再次完成，没有新节拍填空数组。不要虚构进展或重复登记前篇。可选 segment:{"transition":"begin / continue / pause / close / resume 五选一","summary":"正在发展的具体情节或实际结束原因","quote":"本篇正文连续原文"}。begin 仅有新事项开始时用；continue 延续同一事项而非重新开始；pause 表示暂时搁置，close 表示实际结束；resume 表示恢复暂停事项，必须提供原 id（如 beat-2），continue/pause/close 有已知 id 时沿用。另允许 events.open 中可选 causeId（已有因果事项 ID）、events.change 中 resolved/cancelled 可选 outcome（正文支持的实际结果），不编造因果。不明确则省略，情绪持续不代表情节重启。另可添加 progress.coverage:[{"topic":"沿用已有主题名称，例如某次谈话或某个持续情绪","aspect":"已表达的具体含义或动作，而不是泛化情绪标签","status":"established / developed / repeated","quote":"本篇正文连续原文"}]，最多4项；established 表示首次建立，developed 表示有具体新含义，repeated 表示同一含义再次出现（即使措辞不同）。只记实际正文，不把未发生的计划记成已表达；无相关内容省略。此字段只用于作者层衔接，不加入角色记忆、不改变认知增量、不属于正文。'
   ,'【篇后质量记录】仅记录最终正文中仍存在的明确冲突或疑点，不记录交付前已经调整的问题。在场景状态 JSON 中附 qualityReview:{"issues":[{"kind":"persona/dialogue/emotion/action/knowledge/continuity/relationship/agency/repetition 九选一","severity":"possible 或 clear","quote":"本篇正文连续原文，8至400字","basis":"前文、人设、用户输入或已注入设定中的连续原文","reason":"具体冲突原因"}]}。无明确问题填空数组，最多4项。不要将有依据的反常行为、人物成长、主观误解、文风差异或持续情绪当成错误。仅报告有证据的问题，不编造依据；自检不属于正文或角色认知。'
   ,commitCognition&&'【本篇即时认知变化】同一场景状态 JSON 中增加 cognition 对象，依据本轮输入与实际正文，仅记录角色在本篇结束后的主观理解与即时变化。格式：{"appraisal":"角色简短主观理解（不得把推测当事实）","appraisalEvidence":"perceptions 中一段原文","emotion_delta":[{"label":"继承已有标签","delta":0,"reason":"perceptions 中一段原文"}],"motivation_delta":[{"label":"已有或必要新标签","delta":0,"reason":"perceptions 中一段原文","horizon":"immediate"}],"event_update":{"importance":0,"closed":true}}。增量以本轮已有认知为基线，范围 -30 至 30；没有变化可将 appraisal、appraisalEvidence 留空，emotion_delta 和 motivation_delta 填空数组，仍须返回 event_update；importance 为 0 至 100。长期心境、关系和信念交给原有反思机制。可选 cognition.experience_candidates:[{text,quote,actor,focus,person}] 最多4项，text 用第一人称，quote 逐字引用 perceptions 内原文，actor 根据引用来源：body 为 role、input 为 mask；focus 为 self/social/experience，第三方 person 必须出现在 quote 中，无则省略。只记有意义的实际经历或明确标注的主观认识。不要重复累计旧篇变化，不把旁白中的猜测当成对方事实，不创造额外情节。该对象只用于状态提交，不属于正文。同一场景状态 JSON 可增加 behavior 对象 {"action":"respond / clarify / wait / decline / repair / share / initiate / continue-scene / other 中实际选择的一项","intention":"当前行动目的","reason":"实际选择的具体人物理由","motives":["确实使用的已有动机标签"],"deferred":["确实暂缓的已有动机标签"],"quote":"perceptions 中属于本篇人物实际行为或话语的原文"}。只记录正文确实表现的选择，可省略；不把计划当作已经完成的行为，不要求每篇都涉及动机，不添加或重复累计任何认知变化。此项仅供诊断，不属于正文。'+'\n'+cognitivePerspective
-  ,'【正文篇幅自检｜常驻】本轮正文必须为 '+min+'–'+max+' 字，按汉字及其他东亚文字逐字、其他语言按单词计数，不计空格、标点、标题、题头和场景状态。构思时为正文预留足够篇幅，按范围中部规划；输出前在本次生成内估算完整正文的实际字数。若不足 '+min+' 字，先充实当前情境中有意义且尚未展开的感知、思考、对白、动作及其因果细节，按人设自然取舍，不靠重复、空泛修辞、擅自推进剧情或代写对方凑字。若超过 '+max+' 字，压缩冗余并保留完整叙事。调整后再次核对范围，再输出最终正文与基于最终正文的场景状态；不输出字数报告、检查过程或草稿，不额外调用模型。'
+  ,'【正文篇幅自检｜常驻】本轮正文必须为 '+min+'–'+max+' 字，按汉字及其他东亚文字逐字、其他语言按单词计数，不计空格、标点、标题、题头和场景状态。构思时为正文预留足够篇幅，按范围中部规划；输出前在本次生成内估算完整正文的实际字数。若不足 '+min+' 字，不在篇末补结论或另起一场，回到人物注意力停留之处，先充实当前情境中有意义且尚未展开的感知、思考、对白、动作及其因果细节，按人设自然取舍，不靠重复、空泛修辞、擅自推进剧情或代写对方凑字。若超过 '+max+' 字，压缩冗余并保留完整叙事。调整后再次核对范围，再输出最终正文与基于最终正文的场景状态；不输出字数报告、检查过程或草稿，不额外调用模型。'
   ,OFFLINE_PRE_OUTPUT_REVIEW
  ].filter(Boolean).join('\n\n');
- return [{role:'system',content:system},...(historyWindow??offlinePromptHistoryWindow(messages,range)).recent.map(({role,content})=>({role,content}))];
+ return [{role:'system',content:system},...recent.map(({role,content})=>({role,content}))];
 }
 // Model self-review is a diagnostic, not independent proof of OOC.
 const qualityKinds=new Set(['persona','dialogue','emotion','action','knowledge','continuity','relationship','agency','repetition']);
