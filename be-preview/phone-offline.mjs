@@ -854,12 +854,22 @@ const ORIGINAL_PROSE_EXAMPLES=[
   "enabled": true
  }
 ];
+const ORIGINAL_PROSE_STYLE=`叙述声音｜沿用所选人称，让叙述沾上视角人物的私心。一个人嫌什么碍事、把什么看得过分贵重、怎样替自己开脱，都能改变一句话的措辞。允许他讲一番很有道理的歪理，过两行又自己改口。也允许坦白直说。叙述者不急着替他裁决。对白和心里冒出的原话仍用这个人自己的口吻。
+感知与句法｜事情按人物发觉它的顺序显形。注意力被绊住时，长句可以跟着一次辨认往深处走，容纳迟疑、插念和修正；认出来了，或忽然不肯再想，句子就可以收得很短。寻常经过几笔带过。把篇幅留给他过不去的那一点，哪怕只是一句话里说坏的一个音。重复时让同一个词第二次有了别的分量。
+联想与修辞｜从眼前事物的形状、力道、声响或用途里借一个动词，让感觉换个去处。一个比喻若值得写长，顺着它自身的物理变化往下写，直至碰到人物的处境。也可以通篇只写实物。熟悉的东西偶然牵出已有的旧事，眼下仍在进行的事情随时能把回忆打断。没有共同经历就不补造往事。
+情绪与收束｜容得下滑稽和难堪同时发生。人物可以很明白自己，也可能只顾一件无关紧要的小事。让读者从前后差别里多看见一点，写到意思已足就停。话还没说完、事情还待对方决定时，保留那个空处。
+写法对照（虚构示范，仅示意，正文不沿用其人物、物件、句式或经历）
+“他很后悔把话说得太重”只给了结论。若他偏要替自己辩护，可以写成：
+“随便你。”三个字，挑得出哪一个不客气？他在厨房里挨个儿审了一遍。坏在那个碗。最后一个字还没说完，他就把碗搁得太响了。
+同样是等人，日常也可以很轻：
+面馆的钟快七分钟。他一直知道。今天倒很乐意信它。
+这些写法按现场取舍，不逐项执行，不把亲近、忧伤、反讽或顿悟预设给人物。`;
 export function offlineBuiltinPresets(){
  const presets=STYLES.map(([id,name,style])=>({schema:OFFLINE_PRESET_SCHEMA,id:'builtin-'+id,name,builtin:true,pov:'third',povText:'',entries:BASE_RULES.map(e=>({...e,content:e.id==='style'?style:e.content}))}));
- presets.push({schema:OFFLINE_PRESET_SCHEMA,id:'builtin-original',name:'原创文风',builtin:true,pov:'third',povText:'',entries:BASE_RULES.map(e=>({...e,enabled:e.id!=='style'&&e.enabled})),examplesEnabled:true,examples:ORIGINAL_PROSE_EXAMPLES.map(r=>({...r}))});
+ presets.push({schema:OFFLINE_PRESET_SCHEMA,id:'builtin-original',name:'原创文风',builtin:true,pov:'third',povText:'',entries:BASE_RULES.map(e=>({...e,content:e.id==='style'?ORIGINAL_PROSE_STYLE:e.content})),examplesEnabled:false,examples:ORIGINAL_PROSE_EXAMPLES.map(r=>({...r}))});
  return presets;
 }
-// Original and custom examples use the same bounded sampling mechanism.
+// Long excerpts are optional. The original preset uses fixed craft notes by default.
 export const OFFLINE_EXAMPLE_LIMIT=40;
 export const OFFLINE_EXAMPLE_COUNT=5;
 export const OFFLINE_EXAMPLE_CHARS=1200;
