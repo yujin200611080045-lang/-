@@ -136,6 +136,10 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  let {row,meta:journal}=await loadPhoneRow(conn,id);
  pageTrace.mark('store-ready');
  async function saveRow(next,options){
+  // Resolve the count inside the write queue, including edits made during upload.
+  if(!options&&next.raw===row.raw&&journal.entries.length===0&&journal.revision===row.localRevision){
+   options={historyCount:journal.historyLength};
+  }
   const result=await checkpointPhoneRow(conn,id,next,options);
   journal=result.meta;
   return result.row;
@@ -171,7 +175,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
   return backupBusy||dataPending>0||pending>0||videoService.busy()||window.__beModelTasks?.active()||window.__beAppBusy?.();
  }
  function schedule(delay=3000){
-  if(upgradeInProgress||syncTooLarge)return;
+  if(localOnly||upgradeInProgress||syncTooLarge)return;
   clearTimeout(syncTimer);
   syncTimer=setTimeout(()=>{syncTimer=undefined;void sync()},delay);
  }
@@ -450,8 +454,10 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
   dataTail=job.catch(()=>{});return job;
  };
  window.__bePersistChatAppend=(data,entry,replyOptions)=>{
-  const raw=replyOptions?replyJournalEntry(entry,replyOptions):journalEntry(entry),base=journalBase;
-  if(!localOnly||backupBusy||!raw||!base||dataPending||pending||syncJob||base.data!==data||base.history!==data.history||base.count!==data.history.length-1||data.history.at(-1)!==entry||journal.historyLength!==base.count||!journal.baseRevision||journal.entries.length>=JOURNAL_MAX||journal.bytes+raw.length>JOURNAL_BYTES)return window.__bePersistData(data);
+  const base=journalBase;
+  if(!localOnly||backupBusy||!base||dataPending||pending||syncJob||base.data!==data||base.history!==data.history||base.count!==data.history.length-1||data.history.at(-1)!==entry||journal.historyLength!==base.count||!journal.baseRevision||journal.entries.length>=JOURNAL_MAX||journal.bytes>=JOURNAL_BYTES)return window.__bePersistData(data);
+  const raw=replyOptions?replyJournalEntry(entry,replyOptions):journalEntry(entry);
+  if(!raw||journal.bytes+raw.length>JOURNAL_BYTES)return window.__bePersistData(data);
   dataPending++;
   const job=dataTail.then(async()=>{
    const next=await appendPhoneRow(conn,id,row.localRevision,base.count,raw);
@@ -493,7 +499,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=896',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=897',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
