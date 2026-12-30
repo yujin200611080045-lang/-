@@ -10,7 +10,7 @@ export function offlineThread(threads,roleId){
  const t=threads&&Object.hasOwn(threads,roleId)?threads[roleId]:null;
  let range;try{range=validateOfflineRange(t?.range?.min,t?.range?.max)}catch{range={...DEFAULT_OFFLINE_RANGE}}
  const messages=Array.isArray(t?.messages)?t.messages.filter(r=>r&&['user','assistant'].includes(r.role)&&typeof r.content==='string'):[];
- return {range,presetId:typeof t?.presetId==='string'?t.presetId:'builtin-natural',messages,sceneEnds:offlineSceneEnds({...t,messages}),sceneStateError:typeof t?.sceneStateError==="string"?t.sceneStateError.slice(0,500):"",cognitionError:typeof t?.cognitionError==="string"?t.cognitionError.slice(0,500):"",summaryAutoPaused:t?.summaryAutoPaused===true,summaryError:typeof t?.summaryError==="string"?t.summaryError.slice(0,500):"",remembered:normalizeOfflineMemory(t?.remembered),summaries:normalizeOfflineSummaries(t?.summaries).filter(r=>!offlineSummaryFailure(r.text)),summaryRetryGroups:offlineSummaryRetryGroups({...t,messages}),summaryManualGroups:offlineSummaryManualGroups({...t,messages})};
+ return {range,outputLimit:offlineOutputLimit(t?.outputLimit),presetId:typeof t?.presetId==='string'?t.presetId:'builtin-natural',messages,sceneEnds:offlineSceneEnds({...t,messages}),sceneStateError:typeof t?.sceneStateError==="string"?t.sceneStateError.slice(0,500):"",cognitionError:typeof t?.cognitionError==="string"?t.cognitionError.slice(0,500):"",summaryAutoPaused:t?.summaryAutoPaused===true,summaryError:typeof t?.summaryError==="string"?t.summaryError.slice(0,500):"",remembered:normalizeOfflineMemory(t?.remembered),summaries:normalizeOfflineSummaries(t?.summaries).filter(r=>!offlineSummaryFailure(r.text)),summaryRetryGroups:offlineSummaryRetryGroups({...t,messages}),summaryManualGroups:offlineSummaryManualGroups({...t,messages})};
 }
 // A meeting boundary is stored separately from manuscript text. End indexes are exclusive.
 export function offlineSceneEnds(thread){
@@ -727,6 +727,35 @@ export function offlineWordCount(text){
  const cjk=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
  const value=String(text??''),chars=value.match(cjk)?.length??0;
  return chars+(value.replace(cjk,' ').match(/[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu)?.length??0);
+}
+// Provider limits are token ceilings, independent of the prose word range.
+export function offlineOutputLimit(value){
+ const key=value?.key,n=Number(value?.tokens);
+ return ['max_tokens','max_completion_tokens'].includes(key)&&Number.isSafeInteger(n)&&n>=1&&n<=1000000?{key,tokens:n}:null;
+}
+export function offlineLengthPlan(range,previous){
+ const {min,max}=range;
+ const last=previous?.content?offlineWordCount(previous.content):null;
+ const short=last!==null&&last<min;
+ const target=Math.round(min+(max-min)*(short?0.72:0.60));
+ const groups=Math.max(1,Math.round(target/350)),per=Math.round(target/groups);
+ const correction=short?'上次正文实测 '+last+' 字，比本次下限少 '+(min-last)+' 字。不要沿用其篇幅。':last>max?'上次正文超过本次上限，优先收紧重复描写。':'';
+ return '【正文篇幅自检｜常驻】正文必须为 '+min+'–'+max+' 字，目标 '+target+' 字。'+correction+
+  (groups>1?'落笔前按约 '+groups+' 组自然段分配篇幅，每组平均 '+per+' 字，可有长短。写到约 '+Math.round(target/2)+' 字才过半。分组只用于估算，不写小标题、编号或进度。':'')+
+  '东亚文字逐字、其余按单词计，标题、题头、标点、空格和状态均不计。若不足 '+min+' 字，先展开尚未写透的动作过程、具体判断和后果，再写场景状态。不要重演旧情绪、另起事件或代写对方。若超过 '+max+' 字，压缩重复，保留完整段落。输出前复核，不报告字数，不额外调用模型。';
+}
+export function offlineLengthNote(row){
+ const range=row.targetRange,words=Number.isSafeInteger(row.words)?row.words:offlineWordCount(row.content);
+ const parts=['正文 '+words+' 字'];
+ if(range&&words<range.min)parts.push('距下限差 '+(range.min-words)+' 字');
+ if(range&&words>range.max)parts.push('超过上限 '+(words-range.max)+' 字');
+ if(row.truncated)parts.push('接口达到输出上限，返回可能不完整');
+ return parts.join(' · ');
+}
+export function offlineExpansionPrompt(prompt,chapter,range){
+ const count=offlineWordCount(chapter.content);
+ return [...prompt,{role:'assistant',content:'【标题】\n'+chapter.title+'\n【题头】\n'+chapter.epigraph+'\n【正文】\n'+chapter.content},
+  {role:'user',content:'【本篇扩写要求，非人物发言】上一条是待修订的草稿，不算发生了第二次。原正文实测 '+count+' 字，至少增加 '+(range.min-count)+' 字。保持标题、题头、人物选择、既有事实和篇末承接点，在原场景内部展开，不接写下一章。重新输出完整标题、题头、正文和场景状态，只依据原始输入与修订后的正文记录一次变化。\n'+offlineLengthPlan(range,chapter)}];
 }
 // A contiguous suffix of complete turns: never discard the initiating user message
 // while including its assistant chapter. Preserve all unresponded input.
@@ -1461,7 +1490,7 @@ export function offlineWorldRows(rows){
  const last=rows.at(-1);
  return [...rows.slice(-7,-1),{...last,content:[last.content,...tail].join('\n')}];
 }
-export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',identity='',worldBefore='',worldAfter='',relationship='',memory='',sharedMemory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,commitCognition=false,historyWindow,resolveRule=v=>v,exampleRandom,traitNotes=''}){
+export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',identity='',worldBefore='',worldAfter='',relationship='',memory='',sharedMemory='',cognition=null,range=DEFAULT_OFFLINE_RANGE,messages=[],preset,sceneClock='',reroll=false,commitCognition=false,historyWindow,resolveRule=v=>v,exampleRandom,traitNotes='',lengthReference}){
  const {min,max}=validateOfflineRange(range.min,range.max);
  const selected=preset??offlineBuiltinPresets()[0],entries=selected.entries??[];
  const rules=phase=>entries.filter(e=>e.enabled&&e.phase===phase&&e.content.trim()).map(e=>'【'+e.name+'】\n'+resolveRule(e.content));
@@ -1513,7 +1542,7 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   ,'【连续性记录】同一 JSON 的 progress:{focus,beats:[{kind,summary,quote}],segment?,coverage?}。focus 写篇末事项，beats 至多4条新增进展，kind 取 action/decision/emotion-expression/plot；持续状态不重复登记。segment:{transition,summary,quote,id?} 取 begin/continue/pause/close/resume，沿用旧 id，恢复必填。coverage:[{topic,aspect,status,quote}] 最多4条，标明同一主题下的具体含义首次出现 established、有新意 developed 或重复 repeated。quote 均为本篇正文连续原文，仅供作者衔接。'
   ,'【篇后质量记录】仅有确切疑点才附 qualityReview:{issues:[{kind,severity,quote,basis,reason}]}，最多4项。kind 取 persona/dialogue/emotion/action/knowledge/continuity/relationship/agency/repetition，severity 取 clear/possible。quote 摘正文8–400字，basis 引设定或前文原句。'
   ,commitCognition&&'【本篇即时认知变化】同一 JSON 必附 cognition:{"appraisal":"","appraisalEvidence":"","emotion_delta":[],"motivation_delta":[],"event_update":{"importance":0,"closed":true}}。只记本篇即时变化，无变化如示例。importance 0–100。增量项 {label,delta,reason}，沿用已有情绪，动机可新增且加 horizon="immediate"，delta 在 -30 到30。appraisalEvidence 与 reason 原样引用 perceptions.quote。长期关系、信念与心境留给反思。可选 cognition.experience_candidates:[{text,quote,actor,focus,person?}] 至多4项，body 对应 role，input 对应 mask；focus 取 self/social/experience，第三人 person 须见于引文。可选同级于 cognition 的 behavior:{action,intention,reason,motives,deferred,quote}，action 取 respond/clarify/wait/decline/repair/share/initiate/continue-scene/other，两个动机数组只列实际采用或暂缓的已有标签。quote 用完整见闻，行为限本人实际言行。认知叙述用角色本人的第一人称，按本人私下记事的口吻区分所见与推测，不能把玩家自述当作我的经历。引文、quote、原文证据、证据ID、数值、枚举、标签均保持原样。'
-  ,'【正文篇幅自检｜常驻】正文必须为 '+min+'–'+max+' 字，东亚文字逐字、其余按单词计，除去标点空白和正文外内容。若不足 '+min+' 字，展开现场尚有意义的选择、细节与后果，不重述感情、另起事件或替对方决定。若超过 '+max+' 字，压缩重复，保留完整段落。输出前复核，不报告字数，不额外调用模型。'
+  ,offlineLengthPlan({min,max},lengthReference??recent.findLast(r=>r.role==='assistant'))
   ,OFFLINE_PRE_OUTPUT_REVIEW
  ].filter(Boolean).join('\n\n');
  return [{role:'system',content:system},...recent.map(({role,content})=>({role,content}))];

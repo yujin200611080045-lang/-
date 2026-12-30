@@ -44,3 +44,41 @@ for(const reroll of [false,true])for(const response of [raw,raw.split('场景状
  assert.equal(errors.size,0);assert.equal(calls,1);assert.equal(m.offlineThreads.x.messages.length,2);
  assert.equal(m.offlineThreads.x.messages[1].content,body);
 }
+
+const range={min:2000,max:3000};
+const old={...assistant,targetRange:{min:100,max:200}};
+const plan=api.offlineLengthPlan(range,old);
+assert.match(plan,/目标 2720 字/);
+assert.match(plan,/比本次下限少 1996 字/);
+assert.match(api.offlineLengthPlan({min:100,max:100}),/目标 100 字/);
+assert.equal(api.offlineLengthNote({...old,targetRange:range}),'正文 4 字 · 距下限差 1996 字');
+assert.match(api.offlineLengthNote({...old,targetRange:range,truncated:true}),/接口达到输出上限/);
+const wire=Function(part('function styleLabRequestBody(','function styleLabUsage(')+';return styleLabRequestBody')();
+assert.deepEqual(wire({model:'a',temperature:1},[]),{model:'a',temperature:1,messages:[]});
+for(const key of ['max_tokens','max_completion_tokens']){
+ const offlineOutputLimit=api.offlineOutputLimit({key,tokens:8192});
+ assert.equal(wire({},[],{offlineOutputLimit})[key],8192);
+}
+assert.equal(api.offlineOutputLimit({key:'messages',tokens:500}),null);
+for(const [expand,n,finish,keep] of [[false,2500,'stop',false],[true,1999,'stop',true],[true,3001,'stop',true],[true,2100,'length',true],[true,2000,'stop',false],[true,3000,'stop',false]]){
+ const c={id:'x'},m={offlineThreads:{x:{range,messages:[user,old],outputLimit:{key:'max_tokens',tokens:8192}}}};
+ const errors=new Map();let calls=0,requestRows,opts;
+ const generate=Function('window','m','c','request','beOfflineErrors',`
+ let beOfflineSending,beOfflineEndRunning,beOfflineRecoveryRunning,beOfflineSceneRunning;
+ const db={cognitiveHub:{}},view='',beOfflineTarget=()=>({c,m,key:'x'}),experimentBusy=()=>false,
+ beOfflineReplyTarget=()=>true,beOfflineActive=()=>false,beCognitiveScope=()=>({}),
+ beOfflineBuildPrompt=(c,m,t,o)=>window.__beOffline.offlinePrompt({...o,range:t.range,messages:t.messages}),
+ beCognitivePreset=()=>({}),beOfflineRememberPrompt=()=>{},beCognitiveExperiment=()=>1,
+ beChatMutation=f=>f(),beOfflineInvalidate=()=>({}),beOfflineSave=(c,m,t)=>{m.offlineThreads.x=t};
+ `+part('async function beOfflineGenerate(','let beCognitiveSelection;')+';return beOfflineGenerate')({__beOffline:api},m,c,async(p,rows,k,x,y,options)=>{
+  calls++;requestRows=rows;opts=options;options.metrics.finishReason=finish;
+  return '【标题】\n测试\n【题头】\n测试\n【正文】\n'+'书'.repeat(n);
+ },errors);
+ await generate(null,1,old,expand);
+ assert.equal(calls,1);assert.match(requestRows[0].content,/2000–3000 字/);
+ assert.equal(opts.offlineOutputLimit.tokens,8192);
+ assert.equal(requestRows.at(-1).content.includes('至少增加 1996 字'),expand);
+ const saved=m.offlineThreads.x.messages[1];
+ if(keep){assert.equal(saved,old);assert.match(errors.get('x'),/未替换原文/)}
+ else{assert.equal(saved.words,n);assert.deepEqual(saved.targetRange,range);assert.equal(errors.size,0)}
+}
