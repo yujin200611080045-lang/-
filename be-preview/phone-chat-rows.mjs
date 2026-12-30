@@ -99,7 +99,7 @@ export function renderChatRows(
       const parts = chatMessageParts(x);
       if (!parts.length) return '';
       const photo=x.selfie?.src && /^data:image\/(jpeg|png|webp);base64,/.test(x.selfie.src) ? '<img alt="自拍" style="display:block;width: min(52vw,240px);max-width:100%;border-radius:12px;margin-bottom:6px" src="'+esc(images.get(x.selfie.src))+'">' : '';
-      const sticker = x.role === 'user' && chatStickerImage(x.sticker, true),
+      const sticker = (x.role === 'user' || (x.role === 'assistant' && x.sticker?.kind === 'sticker')) && chatStickerImage(x.sticker, true),
         gift = chatGiftFor(x);
       const dt = new Date(x.time),
         ms = dt.getTime(),

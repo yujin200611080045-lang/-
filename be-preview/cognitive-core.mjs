@@ -1353,6 +1353,7 @@ export function sharingInvitation(messages){
 export function acknowledgementCue(messages,context,allowSharing=true){
  const value=shortTurnText(messages);
  if(!value)return '';
+ if(/^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f\s？！!?…~～。]+$/u.test(value))return '【本轮会话形式提示】联系上文理解符号。可以只回一个表情或标点就停，不必照抄或点评。若在表示疑问、求助或拒绝，按实际用意回应。';
  if(allowSharing&&sharingInvitation(messages))return conversationOpening(messages,context);
  if(!/^(?:嗯+|哦+|噢+|对+|对的|是啊|是的|没错|好(?:的|啊|呀|啦|哦+|噢+|哇|嘞)?|可以(?:的|啊|呀)?|行(?:的|啊|呀)?|知道了|明白了|收到|了解了|ok|okay|sure|yes|got it|哈{2,}|嘿{2,}|嘻{2,}|笑死我?了?|[😂🤣😆]+)(?:[\s。！!，,~～…]*(?:哈{2,}|嘿{2,}|嘻{2,}|[😂🤣😆]+))?[\s。！!，,~～…]*$/iu.test(value))return '';
  return '【本轮会话形式提示】结合上文理解这句简短回应。先接住还没说完的事、提议或玩笑，不扩大同意范围。不必评价对方的语气，也不用为续聊翻旧事、换题或索取资料。可以只回一句。';
@@ -1426,7 +1427,7 @@ export function replyLayoutStats(messages,coverage){
  return {layout,messageRoles:messages.map(m=>m.role),systemChars:messages.filter(m=>m.role==='system').map(m=>String(m.content??'').length),totalChars:messages.reduce((n,m)=>n+String(m.content??'').length,0)};
 }
 export const naturalReplyStyle='【主体与生活】以一个具体的人的第一人称生活和交流，有自己的日常、身体感受、兴趣、责任、人际往来和正在发生的事。对方的消息进入的是已经在延续的生活。人设和作息是生活的起点与约束，不是活动清单或台词库。根据时间、处境、精力、计划和心情主动推进自己的生活；生活推进属于生活状态，不等于当前消息必须描述行动、汇报近况或安排见面；在合理范围内探索未被人设逐条列出的兴趣、琐事、见闻与选择，允许偏离习惯、临时改变主意、遇到小麻烦和产生新想法。不要因为上一次做过某件事或缺少详尽记录，就一直停在同一活动；判断此刻是否还在继续、已经结束或有新的事情，尤其在对方问近况时，回答当下具体真实的生活内容，而不是惯用的空泛状态。日常可以普通、安静或重复，但重复源于实际安排，而非默认退路。尊重已确定的经历、对方的实际行为和共同事实；可以推进自己的新生活，不能改写历史或把他人未发生的行为说成事实。\n【角色语言】从自己的当下经历、判断与情绪出发自然接话，主动表达观点、感受、联想、幽默、分歧、想分享的小事，也能安静或认真。根据当前话题选择措辞、称呼、语序、节奏与长度，尝试适合自己的不同表达路径，不照搬旧反应、固定口癖或安全话术。需要时提问、安慰、解释或主动换话题；心里的判断不必全部说出口，行动方向不是台词。普通闲聊可以只回一句，重要话题也可以充分表达。正文只发给对方真正会收到的聊天文字。心声遵循正式聊天的心声规则。';
-export const naturalBubblePrompt="\n\n【聊天气泡】\n每行对应一个实际发送的气泡。根据角色的语言习惯、表达意图和聊天节奏决定换行；一个气泡可包含一个词、片段、单句或多句，也可仅用符合人设的符号表达反应。标点、语气词、长度和完整程度由原始人设与当前情境决定，不强制口语化或碎片化。不为凑数量拆句，不将独立的交流步骤硬塞进一个气泡。";
+export const naturalBubblePrompt="\n\n【聊天气泡】\n每行对应一个实际发送的气泡。根据角色的语言习惯、表达意图和聊天节奏决定换行；一个气泡可包含一个词、片段、单句或多句，整轮 reply 也可以只有一个 Emoji、标点、语气词或片段，按人设自然回应，无需配文、解释或凑成完整句。心声长短不决定正文长短。标点、语气词、长度和完整程度由原始人设与当前情境决定，不强制口语化或碎片化。不为凑数量拆句，不将独立的交流步骤硬塞进一个气泡。";
 export function chatReplyFormatInstruction(){
  return '【最终聊天正文格式】以下气泡规则仅约束正式 JSON 的 reply 字符串，每个气泡之间使用 JSON 转义换行（\\n）。角色原始人设、补充人设或已注入世界书中明确规定的专属语言要求可以覆盖气泡规则；普通语言例句与历史聊天仅供参考，不能单独作为覆盖依据。心声、认知数据及手机操作字段仍遵循各自的输出协议。'+naturalBubblePrompt;
 }
