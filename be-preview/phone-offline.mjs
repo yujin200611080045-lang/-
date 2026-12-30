@@ -85,7 +85,7 @@ function recordedTime(row,cutoff){
  return '原记录于 '+row.time+'（非剧情时间）';
 }
 // Materialize a scoped view of existing app records. Never persist copies in chat history.
-const appNames={couple:'情侣空间分享',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托'};
+const appNames={call:'语音通话',couple:'情侣空间分享',meal:'餐桌分享',pet:'宠物照料',film:'共同片单',plant:'共同盆栽',kitchen:'共同厨房',game:'五子棋',creative:'造物',homestead:'家园',commission:'已揭晓委托'};
 export function experienceLabel(source){return Object.hasOwn(appNames,source)?appNames[source]:''}
 function sharedKind(id){
  if(id.startsWith('couple-meal:'))return 'meal';
@@ -96,7 +96,30 @@ function sharedKind(id){
  if(id.startsWith('couple-post:'))return 'couple';
  return '';
 }
-export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=false,active=false,space=[],games=[],works=[],commissions=[],home=[]}={}){
+export function callExperienceRows(history,roleId,maskId,cutoff=Infinity){
+ const rows=[],end=Math.min(Date.now(),cutoff);
+ if(!roleId||!maskId||!Array.isArray(history))return rows;
+ for(const row of history){
+  const ev=row?.callEvent;
+  if(!ev||!row.id||row.chatHidden||row.cid!==roleId||row.mid!==maskId||!ev.duration||!(Date.parse(row.time)<=end))continue;
+  const summary=ev.summaryState==='done'&&typeof ev.summary==='string'?ev.summary.trim():'';
+  const lines=Array.isArray(ev.transcript)?ev.transcript:[];
+  const recent=[];let remaining=summary?460:1400;
+  for(let i=lines.length-1;i>=0&&remaining>20&&recent.length<18;i--){
+   const line=lines[i];
+   if(!['assistant','user'].includes(line?.role)||typeof line.content!=='string'||!line.content.trim())continue;
+   const body=line.content.trim(),limit=Math.min(remaining-8,420);
+   const fragment=body.length>limit?'…'+body.slice(1-limit):body;
+   recent.unshift((line.role==='assistant'?'我':'对方')+'：'+JSON.stringify(fragment));
+   remaining-=recent[0].length+1;
+  }
+  if(!summary&&!recent.length)continue;
+  const text=[summary?'通话摘要（我指角色）：'+(summary.length>940?summary.slice(0,480)+'…'+summary.slice(-450):summary):'',recent.length?'通话原话节选（我指角色）：\n'+recent.join('\n'):''].filter(Boolean).join('\n');
+  rows.push({id:'call:'+row.id,time:row.time,occurredAt:row.time,kind:'experience',basis:'已结束的语音通话，原话优先于摘要，不推断约定已履行',text});
+ }
+ return rows;
+}
+export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=false,active=false,space=[],games=[],works=[],commissions=[],home=[],calls=[]}={}){
  const memory=[],shared=[],seen=new Set();
  if(!roleId||!maskId)return {memory,shared};
  const end=Math.min(cutoff,Date.now());
@@ -124,6 +147,7 @@ export function appExperienceView({roleId,maskId,cutoff=Infinity,historical=fals
   else if(r?.id?.startsWith('creative-feedback:'))add(r,'creative');
   else if(r?.id?.startsWith('creative-draft:'))add(r,'');
  }
+ for(const r of callExperienceRows(calls,roleId,maskId,end))add(r,'call');
  for(const r of commissions)if(r?.id?.startsWith('commission-memory-'))add(r,'commission','我为对方准备的一次委托已经揭晓。');
  for(const e of home){
   if(e?.result!=='completed'||!e.id||typeof e.action!=='string'||!e.action.trim()||!Array.isArray(e.participants)||!e.participants.includes('card:'+roleId)||!e.participants.includes('mask:'+maskId)||!Number.isFinite(e.ended)||e.ended>end||!Number.isFinite(new Date(e.ended).getTime()))continue;
@@ -168,6 +192,8 @@ export function timelineContextWindow(snapshot,query,{openingAfter=NaN,mode='onl
  const priority=(online?recentRows:rows).filter(r=>r.source===cross).slice(-4).map(r=>r.id);
  const opening=online?freshSharedApp(snapshot,openingAfter):null;
  if(opening)priority.unshift(opening.id);
+ const lastCall=recentRows.findLast(r=>r.source==='call');
+ if(lastCall)priority.push(lastCall.id);
  const queryTerms=online?recallTerms(query):memoryTokens(query),recentIds=new Set([...priority,...recentRows.map(r=>r.id)]);
  if(opening)recentIds.add(opening.id);
  const visible=rows.filter(r=>recentIds.has(r.id)||(online?recallScore((r.projection??'')+'\n'+(r.knownText??r.text),queryTerms)>=2:[...memoryTokens((r.projection??'')+'\n'+(r.knownText??r.text))].some(t=>queryTerms.has(t)))).map(r=>{
