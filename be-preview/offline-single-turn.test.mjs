@@ -36,7 +36,15 @@ assert.equal(parsed.content,body);assert.equal(parsed.sceneState.current,state.c
 assert.deepEqual(parsed.cognitiveDelta,state.cognition);
 assert.equal(api.offlineQualityCheck(parsed,[]).repair.length,1);
 assert.throws(()=>api.offlineLocalResult('只有正文',api.DEFAULT_OFFLINE_RANGE,'stop'));
-for(const reroll of [false,true])for(const response of [raw,raw.split('场景状态')[0]]){
+const recovered=api.offlineLocalResult('正文：'+body+'\n场景状态：\n'+JSON.stringify(state),api.DEFAULT_OFFLINE_RANGE,'stop');
+assert.equal(recovered.content,body);
+assert.equal(recovered.sceneState.current,state.current);
+assert.deepEqual(recovered.formatOmissions,['标题','题头']);
+assert.match(api.offlineLengthNote(recovered),/模型漏写标题、题头/);
+assert.throws(()=>api.offlineLocalResult('正文：'+body,api.DEFAULT_OFFLINE_RANGE,'content_filter'));
+assert.throws(()=>api.offlineLocalResult('标题：短篇\n正文：',api.DEFAULT_OFFLINE_RANGE,'stop'));
+
+for(const reroll of [false,true])for(const response of [raw,raw.split('场景状态')[0],'正文：'+body,'【标题】\n短篇\n【正文】\n'+body]){
  let calls=0;
  const m={offlineThreads:{x:{messages:reroll?[user,assistant]:[user]}}},c={id:'x'};
  const errors=new Map();

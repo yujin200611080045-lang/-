@@ -749,6 +749,7 @@ export function offlineLengthNote(row){
  const parts=['正文 '+words+' 字'];
  if(range&&words<range.min)parts.push('距下限差 '+(range.min-words)+' 字');
  if(range&&words>range.max)parts.push('超过上限 '+(words-range.max)+' 字');
+ if(row.formatOmissions?.length)parts.push('模型漏写'+row.formatOmissions.join('、')+'，已保留正文');
  if(row.truncated)parts.push('接口达到输出上限，返回可能不完整');
  return parts.join(' · ');
 }
@@ -1646,25 +1647,33 @@ export function offlineApplyQualityRepair(chapter,check,raw,range,{commitCogniti
 // Normalize only unambiguous headings. Never invent missing prose or state.
 export function offlineLocalResult(raw,range,finishReason,options){
  const text=String(raw??'').trim().replace(/^```(?:text|markdown)?\r?\n([\s\S]*)\r?\n```$/u,'$1');
- let next=0;
+ let lastSection=-1;
  const order=['标题','题头','正文','场景状态'];
  const normalized=text.replace(/^[ \t]*(?:#{1,4}[ \t]*)?(?:【(标题|题头|正文|场景状态)】[ \t]*[：:]?|(标题|题头|正文|场景状态)[ \t]*[：:])[ \t]*/gmu,(all,a,b)=>{
-  if((a||b)!==order[next])return all;
-  return '【'+order[next++]+'】';
+  const index=order.indexOf(a||b);
+  if(index<=lastSection)return all;
+  lastSection=index;
+  return '【'+order[index]+'】';
  }).replace(/(\n【场景状态】\s*)```(?:json)?\s*([\s\S]*?)\s*```$/iu,'$1$2');
- return offlineResult(normalized,range,finishReason,options);
+ return offlineResult(normalized,range,finishReason,{...options,keepLabeledBody:true});
 }
-export function offlineResult(text,range,finishReason,{commitCognition=false}={}){
+export function offlineResult(text,range,finishReason,{commitCognition=false,keepLabeledBody=false}={}){
  const raw=typeof text==='string'?text.trim():'';
  if(!raw)throw Error('没有收到正文，请稍后再试');
  const marker=raw.match(/\r?\n【场景状态】[ \t]*\r?\n?/);
  let sceneState=null,cognitiveDelta,qualityReview,article=raw;
  if(marker){article=raw.slice(0,marker.index).trimEnd();if(finishReason!=='length'){try{const parsed=JSON.parse(raw.slice(marker.index+marker[0].length).trim());sceneState=normalizeOfflineSceneState(commitCognition?parsed:{...parsed,behavior:undefined});qualityReview=normalizeQualityReview(parsed.qualityReview);if(commitCognition&&sceneState&&parsed.cognition&&typeof parsed.cognition==='object'&&!Array.isArray(parsed.cognition))cognitiveDelta=parsed.cognition}catch{}}}
  const match=article.match(/^【标题】[ \t]*\r?\n?([\s\S]+?)\r?\n【题头】[ \t]*\r?\n?([\s\S]+?)\r?\n【正文】[ \t]*\r?\n?([\s\S]+)$/);
- if(!match||!match.slice(1).every(part=>part.trim()))throw Error('本篇缺少标题、题头或正文，请重试');
- const [,title,epigraph,content]=match.map(part=>part.trim());
+ const complete=match?.slice(1).every(part=>part.trim()&&!/^【(?:标题|题头|正文|场景状态)】/mu.test(part.trim()));
+ // A labeled body has an unambiguous boundary even if the model omits the presentation fields.
+ const recoverable=keepLabeledBody&&(!finishReason||['stop','end_turn','length'].includes(finishReason));
+ const labeled=!complete&&recoverable?article.match(/^(?:【标题】([^\r\n]*(?:\r?\n(?!【)[^\r\n]*)*)\r?\n)?(?:【题头】([^\r\n]*(?:\r?\n(?!【)[^\r\n]*)*)\r?\n)?【正文】([\s\S]+)$/u):null;
+ const sections=complete?match:labeled;
+ if(!sections||!sections[3].trim()||/^【(?:标题|题头|正文|场景状态)】/mu.test(sections[3]))throw Error('本篇缺少标题、题头或正文，请重试');
+ const [,title='',epigraph='',content]=sections.map(part=>part?.trim());
+ const formatOmissions=[...(!title?['标题']:[]),...(!epigraph?['题头']:[])];
  const words=offlineWordCount(content);
- return {title,epigraph,content,words,outOfRange:words<range.min||words>range.max,truncated:finishReason==='length',...(sceneState?{sceneState}:{}),...(cognitiveDelta?{cognitiveDelta}:{}),...(qualityReview?{qualityReview}:{})};
+ return {title,epigraph,content,words,...(formatOmissions.length?{formatOmissions}:{}),outOfRange:words<range.min||words>range.max,truncated:finishReason==='length',...(sceneState?{sceneState}:{}),...(cognitiveDelta?{cognitiveDelta}:{}),...(qualityReview?{qualityReview}:{})};
 }
 // Keep punctuation and text intact; only direct dialogue gets a separate font.
 export function offlineProse(text){
