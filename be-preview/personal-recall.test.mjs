@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {independentAttention as pick} from './cognitive-core.mjs';
+const rows=['绘画','旅行','电影','读书','钢琴'].map(text=>({text}));
+const f={status:'ready',data:{interests:rows,personalGoals:rows}};
+const life={events:['样衣面料太硬','画展','看书','散步','样衣未来'].map((text,i)=>({id:String(i),text,time:'2026-01-0'+(i+1),kind:'personal'}))};
+const run=q=>pick(f,life,'2026-01-04',q);
+assert.deepEqual(run('样衣后来怎么样了').experiences.map(x=>x.id),['0','3']);
+assert.deepEqual(run('嗯').experiences.map(x=>x.id),['2','3']);
+assert.deepEqual(run('别再提样衣了'),run('嗯'));
+assert.deepEqual(run('【引用消息】样衣\n【回复】嗯'),run('嗯'));
+assert.equal(run('钢琴').interests[0],'钢琴');
+assert.equal(run('钢琴').goals[0],'钢琴');
+assert.equal(run('钢琴').interests.length,4);
+assert.equal(run('钢琴').goals.length,2);
+assert.deepEqual(pick(null,{},'2026-01-04','样衣'),{});
+assert.equal(life.events[0].id,'0');

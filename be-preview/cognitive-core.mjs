@@ -1142,14 +1142,32 @@ export function selectReflectionDevelopment(rows,events,max=16){
 }
 // A bounded, query-independent view of already recorded personal attention.
 // This is source material, not a claim of current thoughts or a required topic.
-export function independentAttention(foundation,life,when){
+function lifeTerms(v){
+  const s=String(v??'').toLowerCase().slice(0,600);
+  const out=new Set(s.match(/[a-z]{4,}/g)??[]);
+  for(const run of s.match(/\p{Script=Han}+/gu)??[])for(let i=0;i+1<run.length;i++)out.add(run.slice(i,i+2));
+  return out;
+ }
+function lifeKeys(query){
+ const keys=lifeTerms(query);
+ for(const word of '今天 明天 昨天 刚才 最近 现在 一直 好像 感觉 这个 那个 真的 有点 什么 怎么 喜欢 我想 我也 我在 你在 想要 觉得 一个 还是 可以 时候 一下 一起 没有 我的 你的 了吧 的话 但是 因为 with this that have from like want'.split(' '))keys.delete(word);
+ return keys;
+}
+export function independentAttention(foundation,life,when,query=''){
+ const q=typeof query==='string'?query.replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim().slice(-600):'';
+ const keys=lifeKeys(/别说了|不想聊|先不聊|别再提|暂停|晚安|再见/u.test(q)?'':q);
+ for(const word of '上次 后来 那件 那个 怎么 样了 你的 之前 最近 还有 了吗 那次 你说 事情 记得 那天 做了'.split(' '))keys.delete(word);
+ const score=row=>keys.size?[...lifeTerms(row.text)].filter(k=>keys.has(k)).length:0;
+ const choose=(rows,limit)=>keys.size?rows.map(row=>({row,n:score(row)})).sort((a,b)=>b.n-a.n).slice(0,limit).map(x=>x.row):rows.slice(0,limit);
  const now=Date.parse(when);
- const interests=(foundation?.status==='ready'?foundation.data?.interests??[]:[]).slice(0,4)
+ const interests=choose((foundation?.status==='ready'?foundation.data?.interests??[]:[]),4)
   .map(r=>text(r.text,120)).filter(Boolean);
- const goals=(foundation?.status==='ready'?foundation.data?.personalGoals??[]:[]).slice(0,2)
+ const goals=choose((foundation?.status==='ready'?foundation.data?.personalGoals??[]:[]),2)
   .map(r=>text(r.text,120)).filter(Boolean);
  const visible=(life?.events??[]).filter(r=>r.kind==='personal'&&Number.isFinite(now)&&Date.parse(r.time)<=now&&text(r.text));
- const recent=visible.slice(-2);
+ // Keep the strongest relevant record first when the live budget trims the tail.
+ const best=keys.size?choose(visible.slice().reverse(),1)[0]:null;
+ const recent=best&&score(best)>0?[best,...visible.filter(r=>r!==best).slice(-1)]:visible.slice(-2);
  const experiences=recent.map(r=>({id:r.id,time:r.time,text:text(r.text,160)}));
  return { ...(interests.length?{interests}:{}),...(goals.length?{goals}:{}),...(experiences.length?{experiences}:{}) };
 }
@@ -1272,14 +1290,7 @@ function topicalLifeCue(messages,context){
  if(!context||typeof latest!=='string')return '';
  const query=latest.replace(/^【引用消息】[\s\S]*?\n【回复】/u,'').trim().slice(-600);
  if(!query||/别说了|不想聊|先不聊|别再提|晚安|再见|暂停|救命|帮我|怎么办|求助|压力好大|不舒服|难受|好难过/u.test(query))return '';
- const terms=v=>{
-  const s=String(v??'').toLowerCase().slice(0,600);
-  const out=new Set(s.match(/[a-z]{4,}/g)??[]);
-  for(const run of s.match(/\p{Script=Han}+/gu)??[])for(let i=0;i+1<run.length;i++)out.add(run.slice(i,i+2));
-  return out;
- };
- const keys=terms(query);
- for(const word of '今天 明天 昨天 刚才 最近 现在 一直 好像 感觉 这个 那个 真的 有点 什么 怎么 喜欢 我想 我也 我在 你在 想要 觉得 一个 还是 可以 时候 一下 一起 没有 我的 你的 了吧 的话 但是 因为 with this that have from like want'.split(' '))keys.delete(word);
+ const terms=lifeTerms,keys=lifeKeys(query);
  if(!keys.size)return '';
  const life=context.personalLife??{},own=context.independentAttention??{};
  const history=messages.filter(r=>r.role==='assistant'&&typeof r.content==='string').slice(-5).map(r=>r.content).join(' ').toLowerCase();
@@ -1681,7 +1692,7 @@ export const CognitiveCore={
   const context=CognitiveContextBuilder.build(branch,query,when,{...materials,memoryIndexScope:'cognition:'+scopeKey(scope)});
   const foundation=readRoleFoundation(hub,scope.roleId,materials?.rolePersona,when);
   context.socialNetwork=networkContext(networkWithLife(mergeRoleSocialNetwork(foundation.socialNetwork,branch.state.socialNetwork,{peerName:materials?.peerName}),branch.state.personalLife),query);context.phoneSocial=materials?.liveReply?livePhoneSocialContext(branch,query,when,context.liveRecallCue):phoneSocialContext(branch,query,4,when);delete context.liveRecallCue;context.networkSeedAllowed=!(branch.state.socialNetwork?.edges??[]).some(e=>e.kind==='configured');if(foundation.status==='ready')context.roleFoundation=compactRoleFoundation(foundation);
-  if(materials?.liveReply&&!materials?.appAccess){const attention=independentAttention(foundation,branch.state.personalLife,when);if(Object.keys(attention).length)context.independentAttention=attention;}
+  if(materials?.liveReply&&!materials?.appAccess){const attention=independentAttention(foundation,branch.state.personalLife,when,query);if(Object.keys(attention).length)context.independentAttention=attention;}
   const aesthetic=scopedLife(hub,scope,when);if(aesthetic)context.aesthetic=aesthetic;
   if(foundation.status==='ready')context.ownership=scopeDescription(scope);
   if(!materials?.liveReply)context.influencePaths=recallInfluencePaths(branch,context,query,influenceCatalog(context));
