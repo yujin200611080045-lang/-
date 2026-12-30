@@ -15,7 +15,9 @@ for(const history of [[user],messages]){
  const system=api.offlinePrompt({messages:history})[0].content;
  assert.equal(system.split('【亲密场景的节奏】').length,2);
  assert.match(system,/日常相处不主动套用/);
- assert.match(system,/不代写反应/);
+ assert.match(system,/原设写明的偏好、边界和主动方式在亲密情境中照样生效/);
+ assert.match(system,/若换个角色依然原样成立，重写这处反应或决定/);
+ assert.match(system,/需要用户回应就停在这里/);
  assert.doesNotMatch(system,/重复过程略写/);
 }
 const world=api.offlineWorldRows(messages);
