@@ -13,16 +13,16 @@ export const isRelationshipIdentity=label=>!!clip(label,100)&&! /^(?:初识|刚�
 export const socialPersonId=(name,context='')=>'person:'+JSON.stringify([norm(name),norm(context)]);
 export const networkRule='可选 social_edges 数组（没有新关系信息时省略）。每项 {from,to,type,label,note,action,edgeId,kind,actor,quote,eventId}。from/to 用 self（角色本人）、peer（当前聊天对象），已有 socialNetwork 中真实人物 id，或首次出现的明确姓名；姓名必须逐字出现于引文，不把不同同名人自动合并（可填 fromContext/toContext，必须逐字见于引文；已知人物复用 id）。type 选 family/friend/romance/work/study/mentor/rival/acquaintance/shared/other，label 只描述实际身份或社会联系（如姐姐、同事、竞争对手），不要使用初识、逐渐了解、暧昧中、相处深度等发展状态，note 以我的视角写实际认识。action 选 record/challenge/end，后两者必须提供已有 edgeId；明确修正旧认识而不是自动删除。kind 为 observed/reported/subjective/inferred。actor 为 role 或 mask，quote 必须逐字来自本轮 observed 实际发言；若是同轮已填写 life_update.social 的具体 encounter，可用 actor=life，quote 必须逐字来自该 encounter，标为自主生活记录。反思时 eventId 指本批事件。可记录任意两个人之间的联系，允许单向、多重关系；对方的自述、我的猜测、角色的想象与客观事实区分，不能仅凭称呼、情绪或戏言断言关系，不能凭空创造他人关系。角色自己的生活经历只能作为角色自述，不证明他人的私下行为。';
 export const networkSeedRule='初始人物网络尚未建立时，可额外用 kind=configured、actor=setting，quote 逐字引用完整原始人设或有效世界书中的明确现有关系，跳过当前聊天对象及其占位符；不是例句、愿望、未来条件或假定。不要把设定当作聊天中刚发生的事情，不确定则不记录。每次最多8条，后续有新证据才更新。';
-export function normalizeNetworkOps(raw,limit=8){
+export function normalizeNetworkOps(raw,limit=8,maxQuoteLength=300){
  return (Array.isArray(raw)?raw.slice(0,limit):[]).flatMap(r=>{
   if(!r||!Object.hasOwn(networkTypes,r.type)||!['record','challenge','end'].includes(r.action)||!['configured','reported','observed','subjective','inferred'].includes(r.kind))return [];
-  const op={from:clip(r.from,180),to:clip(r.to,180),fromContext:clip(r.fromContext,80),toContext:clip(r.toContext,80),type:r.type,label:clip(r.label,60),note:clip(r.note,300),action:r.action,edgeId:clip(r.edgeId,400),kind:r.kind,actor:clip(r.actor,12),quote:clip(r.quote,300),eventId:clip(r.eventId,120)};
+  const op={from:clip(r.from,180),to:clip(r.to,180),fromContext:clip(r.fromContext,80),toContext:clip(r.toContext,80),type:r.type,label:clip(r.label,60),note:clip(r.note,300),action:r.action,edgeId:clip(r.edgeId,400),kind:r.kind,actor:clip(r.actor,12),quote:clip(r.quote,maxQuoteLength),eventId:clip(r.eventId,120)};
   return op.quote.length>=2&&op.label&&op.note&&op.from&&op.to?[op]:[];
  });
 }
-export function parseNetworkOps(raw,graph,events,{setting='',allowSetting=false,maxOps=8,allowPhone=false,peerName='',worldBook=[]}={}){
+export function parseNetworkOps(raw,graph,events,{setting='',allowSetting=false,maxOps=8,allowPhone=false,peerName='',worldBook=[],maxQuoteLength=300}={}){
  const prior=graph??emptyNetwork(),known=new Map(prior.people.map(p=>[p.id,p])),edges=new Map(prior.edges.map(e=>[e.id,e])),out=[],used=new Set();
- for(const r of normalizeNetworkOps(raw,maxOps)){
+ for(const r of normalizeNetworkOps(raw,maxOps,maxQuoteLength)){
   const configured=r.kind==='configured';
   const event=configured?null:events.find(e=>(r.eventId?e.id===r.eventId:events.length===1)&&e.observed?.some(o=>o.actor===r.actor&&o.text.includes(r.quote)));
   const claim=event?.observed?.find(o=>o.actor===r.actor&&o.text.includes(r.quote));
@@ -71,12 +71,36 @@ export function evolveNetwork(graph,event){
  }
  return {people:[...people.values()],edges:[...edges.values()]};
 }
+// Only explicit named relationships from a single NPC record can be recovered locally.
+const structuredRelationTypes={
+ 挚友:'friend',知己:'friend',好友:'friend',朋友:'friend',普通朋友:'friend',圈内普通朋友:'friend',
+ 游戏搭子:'friend',合作伙伴:'work',同事:'work',同学:'study',邻居:'acquaintance',
+};
+function structuredNpcEdges(source){
+ const edges=[];
+ let inNpcSection=false;
+ for(const line of source.split(/\r?\n/)){
+  if(/^npc_setting:[ \t]*(?:#.*)?$/.test(line)){inNpcSection=true;continue}
+  if(/^\S/.test(line)){inNpcSection=false;continue}
+  if(!inNpcSection||!/^\s+-\s/.test(line))continue;
+  const name=/(?:^\s*-\s*|[，,]\s*)本名\s*[:：]\s*([^，,：:\s]{1,48})(?=\s*[，,])/.exec(line);
+  const relation=/[，,]\s*亲密度\s*[:：]\s*([^，,；;。\s]+)(?=[，,；;。\s]|$)/.exec(line);
+  if(!name||!relation||!Object.hasOwn(structuredRelationTypes,relation[1]))continue;
+  const quote=line.slice(Math.min(name.index,relation.index),Math.max(name.index+name[0].length,relation.index+relation[0].length)).trim();
+  if(quote.length<=1200)edges.push({from:'self',to:name[1],type:structuredRelationTypes[relation[1]],label:relation[1],note:relation[1],quote});
+ }
+ return edges;
+}
+
 // Baseline evidence must appear in one saved role-card or world-book document.
 export function roleNetworkFromSetting(persona,raw,time,id,peerName='',worldBook=[]){
  if(!Array.isArray(raw))throw Error('人设关系提取结果缺少人物关系数组');
- const safe=raw.map(r=>Array.isArray(r)?{from:r[0],to:r[1],type:r[2],label:r[3],quote:r[4],fromContext:r[5],toContext:r[6]}:r).filter(r=>{if(!r||!isRelationshipIdentity(r.label)||/\{\{|<user>|<char>/i.test([r.from,r.to].join(' ')))return false;return !peerPlaceholder.test(r.quote??'')&&!configuredPeer({...r,kind:'configured'},new Map(),peerName)}).map(r=>({...r,note:clip(r.note,300)||clip(r.quote,300),action:'record',kind:'configured',actor:'setting',edgeId:''}));
- const ops=parseNetworkOps(safe,emptyNetwork(),[],{setting:persona,allowSetting:true,maxOps:64,peerName,worldBook});
- if(safe.length&&!ops.length)throw Error('没有人物关系通过角色卡或专属世界书的原文校验');
+ const prepare=rows=>rows.filter(r=>r&&isRelationshipIdentity(r.label)&&!/\{\{|<user>|<char>/i.test([r.from,r.to].join(' '))&&!peerPlaceholder.test(r.quote??'')&&!configuredPeer({...r,kind:'configured'},new Map(),peerName)).map(r=>({...r,note:clip(r.note,300)||clip(r.quote,300),action:'record',kind:'configured',actor:'setting',edgeId:''}));
+ const parse=rows=>parseNetworkOps(rows,emptyNetwork(),[],{setting:persona,allowSetting:true,maxOps:64,peerName,worldBook,maxQuoteLength:1200});
+ const safe=prepare(raw.map(r=>Array.isArray(r)?{from:r[0],to:r[1],type:r[2],label:r[3],quote:r[4],fromContext:r[5],toContext:r[6]}:r));
+ let ops=parse(safe);
+ if(!ops.length)ops=parse(prepare([persona,...worldBook.map(entry=>entry.body)].flatMap(structuredNpcEdges)));
+ if(safe.length&&!ops.length)throw Object.assign(Error('没有人物关系通过角色卡或专属世界书的原文校验'),{code:'ROLE_FOUNDATION_NETWORK_EVIDENCE'});
  return evolveNetwork(emptyNetwork(),{id,time,networkOps:ops.map(op=>({...op,evidence:{...op.evidence,sourceId:id}}))});
 }
 // Branch-specific observations (including ended/challenged edges) take

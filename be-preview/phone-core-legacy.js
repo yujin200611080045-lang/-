@@ -1159,7 +1159,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.898',
+      '导航栏位置检测 · V0.10.1.899',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5642,8 +5642,8 @@ async function beInitializeRoleFoundation(scope){
   if((current.c.prompt??'')!==persona||current.m.name!==peerName||JSON.stringify(beRoleFoundationWorldBook(current.c))!==JSON.stringify(worldBook))throw Error('角色设定、面具或专属世界书已变化，请重新提取');
   const parsed=JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));
   if(!['personality','values','interests','personalNeeds','personalGoals','self','social_edges'].every(k=>Array.isArray(parsed?.[k])))throw Error('档案或关系网返回不完整，请重新提取');
-  let next=api.CognitiveCore.initializeRoleFoundation(db.cognitiveHub,c.id,{persona,raw,time,id:uid(),peerName,worldBook});
-  if(!api.CognitiveCore.view(next,scope,persona).roleFoundation?.socialNetwork)throw Error('模型没有返回人设关系网，请重试');
+  let next=api.CognitiveCore.initializeRoleFoundation(db.cognitiveHub,c.id,{persona,raw,time,id:uid(),peerName,worldBook,allowPartialNetwork:true});
+  const foundation=api.CognitiveCore.view(next,scope,persona).roleFoundation;
   let initializationError=null;
   if(eligible&&beCanInitializeFromSettings(api.CognitiveCore.view(next,scope),api.CognitiveCore.hasBranch(next,scope))){
    try{
@@ -5654,8 +5654,8 @@ async function beInitializeRoleFoundation(scope){
    }catch(error){initializationError=error;}
   }
   await beSaveCognitiveHub(next);
-  if(initializationError)throw initializationError;
-  finishGeneration('ok');
+  if(initializationError)throw Error('已保存角色资料，初始认知未完成：'+initializationError.message);
+  finishGeneration('ok',foundation.networkWarning?'自身档案已保存，人物关系待重新提取':'');
  }catch(error){finishGeneration('failed',error.message);throw error}finally{pending=false}
 }
 async function beInitializeCognition(scope){
@@ -6998,7 +6998,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.898'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.899'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}

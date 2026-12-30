@@ -71,3 +71,31 @@ test('role foundation accepts dedicated world-book evidence and checks each docu
  assert.equal(profile.socialNetwork.edges[0].evidence[0].sourceTitle,'工作与同事');
  assert.throws(()=>buildRoleFoundation('r',longPersona,raw,t,'no-book'),/原文校验/);
 });
+
+test('an NPC list recovers explicit relationships when generated evidence is rewritten',()=>{
+ const rows=[
+  '   - 网名: 苹果汁，本名: 彭果，年龄: 22，身份: 游戏与生活纪实类视频创作者，亲密度: 挚友，小群核心三人之一',
+  '   - 网名: 明扬，本名: 李明扬，年龄: 26，身份: 临床医生，周树生线下知己，亲密度: 挚友',
+  '   - 网名: 韦制，本名: 沈韦，外形: '+'资料'.repeat(160)+'，身份: 职业音乐制作人，亲密度: 合作伙伴',
+  '   - 网名: 盐汽水，本名: 苏漾，年龄: 22，亲密度: 圈内普通朋友，游戏搭子'
+ ];
+ const card=['npc_setting:',' core_friend_npc:',...rows,'example:','   - 本名: 示例人物，亲密度: 挚友'].join('\n');
+ const raw=JSON.stringify({social_edges:[{from:'self',to:'彭果',label:'挚友',type:'friend',quote:'彭果是周树生的挚友。'}]});
+ const {socialNetwork}=buildRoleFoundation('r',card,raw,t,'npc-recovered');
+ assert.deepEqual(socialNetwork.people.map(p=>p.name),['彭果','李明扬','沈韦','苏漾']);
+ assert.ok(socialNetwork.edges.every(edge=>card.includes(edge.evidence[0].quote)));
+ assert.ok(socialNetwork.edges.find(edge=>edge.label==='合作伙伴').evidence[0].quote.length>300);
+});
+
+test('a rejected model relation leaves verified self records and the prior network usable',()=>{
+ const card='我每天练琴。我的挚友叫彭果。';
+ const rows=[{from:'self',to:'彭果',label:'挚友',type:'friend',quote:'我的挚友叫彭果。'}];
+ const prior=C.initializeRoleFoundation(null,'r',{persona:card,raw:JSON.stringify({social_edges:rows}),time:t,id:'old'});
+ const raw=JSON.stringify({interests:[{text:'练琴',quote:'我每天练琴。'}],social_edges:[{...rows[0],quote:'我和彭果是密友。'}]});
+ const hub=C.initializeRoleFoundation(prior,'r',{persona:card,raw,time:later,id:'partial',allowPartialNetwork:true});
+ const foundation=C.view(hub,a,card).roleFoundation;
+ assert.equal(foundation.data.interests[0].text,'练琴');
+ assert.match(foundation.networkWarning,/原文校验/);
+ assert.deepEqual(foundation.socialNetwork,C.view(prior,a,card).roleFoundation.socialNetwork);
+ assert.throws(()=>C.initializeRoleFoundation(null,'r',{persona:card,raw,time:later,id:'strict'}),/原文校验/);
+});

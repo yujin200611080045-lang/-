@@ -7,7 +7,7 @@ import {eventMemoryCandidates} from './cognitive-memory.mjs?v=18';
 import {lifeContext} from './cognitive-life.mjs?v=11';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=156';
+import {CognitiveCore} from './cognitive-core.mjs?v=157';
 import {developmentLabels,developmentStages,developmentNeedsReview,developmentVerificationSummary} from './cognitive-self-development.mjs?v=4';
 
 const modules=[
@@ -342,7 +342,8 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
    extract.disabled=!role.prompt?.trim()&&!worldCount;
    head.append(block('角色资料提取',[
     node('p',extract.disabled?'先保存角色设定或绑定专属世界书，再回来提取。':'将从已保存的角色卡和 '+worldCount+' 条已启用的专属世界书提取自身档案与人物关系。'),
-    ...(ready?[node('small','上次提取 · '+date(foundation.time))]:[]),extract,status
+    ...(ready?[node('small','上次提取 · '+date(foundation.time))]:[]),
+    ...(foundation?.networkWarning?[node('p','自身档案已保存。'+foundation.networkWarning+'，可重新提取。')]:[]),extract,status
    ]));
   }
   const records=CognitiveCore.editableRecords(read(),scope),summaries=legacy(scope);
