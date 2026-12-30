@@ -98,7 +98,9 @@ export function renderChatRows(
         );
       const parts = chatMessageParts(x);
       if (!parts.length) return '';
-      const photo=x.selfie?.src && /^data:image\/(jpeg|png|webp);base64,/.test(x.selfie.src) ? '<img alt="自拍" style="display:block;width: min(52vw,240px);max-width:100%;border-radius:12px;margin-bottom:6px" src="'+esc(images.get(x.selfie.src))+'">' : '';
+      const photo=x.selfie?.src && /^data:image\/(jpeg|png|webp);base64,/.test(x.selfie.src)
+        ? '<div class="beChatPhoto" data-photo-message="'+esc(x.id)+'"><img alt="角色照片" src="'+esc(images.get(x.selfie.src))+'"><div class="beChatPhotoActions"><button type="button" onclick="event.stopPropagation();beChatPhotoAction(this,false)">保存到相册</button>'+'<button type="button" onclick="event.stopPropagation();beChatPhotoAction(this,true)">重新生成</button></div></div>'
+        : '';
       const sticker = (x.role === 'user' || (x.role === 'assistant' && x.sticker?.kind === 'sticker')) && chatStickerImage(x.sticker, true),
         gift = chatGiftFor(x);
       const dt = new Date(x.time),
