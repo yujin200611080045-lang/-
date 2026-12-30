@@ -1,6 +1,6 @@
 import {createX} from './phone-x.mjs?v=4';
 import * as healthApp from './phone-health.mjs?v=2';
-import * as chatRows from './phone-chat-rows.mjs?v=1';
+import * as chatRows from './phone-chat-rows.mjs?v=2';
 import * as stickerLibrary from './phone-sticker-library.mjs?v=1';
 import {installPageTrace} from './phone-page-lifecycle.mjs?v=2';
 import * as promptRegistry from './phone-prompt-registry.mjs?v=1';
@@ -499,7 +499,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=908',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=909',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);

@@ -98,6 +98,7 @@ export function renderChatRows(
         );
       const parts = chatMessageParts(x);
       if (!parts.length) return '';
+      const photo=x.selfie?.src && /^data:image\/(jpeg|png|webp);base64,/.test(x.selfie.src) ? '<img alt="自拍" style="display:block;width: min(52vw,240px);max-width:100%;border-radius:12px;margin-bottom:6px" src="'+esc(images.get(x.selfie.src))+'">' : '';
       const sticker = x.role === 'user' && chatStickerImage(x.sticker, true),
         gift = chatGiftFor(x);
       const dt = new Date(x.time),
@@ -150,7 +151,7 @@ export function renderChatRows(
                     (!mono && x.quote
                       ? '<small class="chatQuotedMessage">' + esc(chatQuoteLine(x.quote)) + '</small>'
                       : '') +
-                    (sticker || '<span class="chatBubbleInk">' + esc(v) + '</span>') +
+                    (bi===0 ? photo : '') + (sticker || '<span class="chatBubbleInk">' + esc(v) + '</span>') +
                     '</div>' +
                     (!sticker ? beTranslationMarkup(c, m, x, v, hi, bi) : ''),
                 )
@@ -169,7 +170,7 @@ export function renderChatRows(
           x.quote?.speaker,
           x.quote?.text,
           x.role === 'assistant' ? beTranslationMemo(c, m, x, parts) : '',
-          sticker,
+          photo, sticker,
           selfAvatar,
           otherAvatar,
           stampText,
