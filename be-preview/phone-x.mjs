@@ -42,6 +42,10 @@ const css=`
 `;
 const paths={chat:'M20 11a9 8 0 0 1-9 8H9l-5 3 1-5A9 8 0 1 1 20 11Z',heart:'M12 21 3 12C-2 4 7 0 12 6 17 0 26 4 21 12Z',mark:'M5 3h14v18l-7-5-7 5Z',again:'M2 8l4-4 4 4M6 5v11q0 2 2 2h5M22 16l-4 4-4-4M18 19V8q0-2-2-2h-5'};
 Object.assign(paths,{
+phone:'M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4q-1 3-7 1Q3 17 3 5Z',
+video:'M3 6h12v12H3ZM15 10l6-4v12l-6-4Z',
+more:'M4 12h.4m7.4 0h.4m7.4 0h.4',
+media:'M3 5h18v14H3ZM10 9l5 3-5 3Z',
 home:'M3 10 12 3l9 7v10q0 1-1 1h-5v-6a3 3 0 0 0-6 0v6H4q-1 0-1-1Z',
 search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
 discover:'M18 9a8 8 0 0 1-11 10M5 15A8 8 0 0 1 16 5M1 23 11 10 23 1 13 14Z',
@@ -53,6 +57,17 @@ share:'M4 14v6h16v-6M12 15V3M7 8l5-5 5 5',stats:'M4 21V11m6 10V3m5 18V8m5 13v-6'
 logo:'M3 3h5l13 18h-5ZM3 21l7.5-8.5M14 9l6-6'
 });
 const skin=`
+.xroom .xc{text-align:center;padding:0 16px}
+.xroom .xc>.xav{width:96px;height:96px;margin:0 auto 13px;font-size:36px}
+.xroom .xc>b{font-size:21px}
+.xacts{display:flex;justify-content:space-around;margin:28px 0 38px}
+.xroom .xacts button{flex-direction:column;font-size:14px;font-weight:600;padding:0}
+.xacts svg{box-sizing:content-box;padding:21px;background:#f1f1f1;border-radius:50%}
+.xopts{background:#f2f2f2;border-radius:24px;padding:0 16px}
+.xroom .xopts button{width:100%;justify-content:space-between;height:59px;font-size:16px}
+.xopts button+button{border-top:1px solid #ddd}
+.xopts span{color:#999}
+
 :host{all:initial;display:block;position:fixed;inset:0;z-index:9999;background:white;isolation:isolate}
 .xroom{--ink:#0f1419;--bg:white;--sub:#536471;--line:#eff3f4;--blue:#1d9bf0;position:relative;height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);box-sizing:border-box;font:15px/1.39 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;letter-spacing:0}
 .xroom button{display:inline-flex;align-items:center;justify-content:center;appearance:none;gap:8px}
@@ -102,7 +117,7 @@ const initial=()=>[
 export function createX({account,pairs,generate,ready,exit}){
  const key=p=>'be-x:1:'+account+':'+p.id;
  const read=p=>JSON.parse(localStorage.getItem(key(p))||'{"posts":[]}');
- let page='home',pos=0,root,selected,tab=0,detail,settings=false,query='',busy='',draft='',notice='';
+ let peer,origin,page='home',pos=0,root,selected,tab=0,detail,settings=false,query='',busy='',draft='',notice='';
  const revealed=new Set();
  const write=(p,patch)=>localStorage.setItem(key(p),JSON.stringify({...read(p),...patch}));
  const valid=p=>pairs().some(x=>x.id===p.id);
@@ -145,13 +160,28 @@ export function createX({account,pairs,generate,ready,exit}){
   const s=p?read(p):{posts:[]},name=s.nickname||p?.label||'访客',handle=p?.handle||'guest';
   const icon=(node,k,size=23,fill=false)=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('width',size);svg.setAttribute('height',size);svg.setAttribute('viewBox','0 0 24 24');svg.innerHTML='<path d="'+paths[k]+'" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(k==='logo'?1.4:1.9)+'" fill="'+(fill?'currentColor':'none')+'"/>';node.append(svg)};
   function ib(parent,k,label,fn,size=23,on=false){const b=btn(parent,'',fn);b.ariaLabel=label;icon(b,k,size,on);return b}
-  const go=(v,t=0)=>{page=v;tab=t;detail=null;draft=query='';pos=0;draw()};
+  const go=(v,t=0)=>{if(!['contact','public','media'].includes(v))peer=null;page=v;tab=t;detail=null;draft=query='';pos=0;draw()};
   const bar=el(root,'div','','xbar');
   function ibAvatar(){const a=btn(bar,'',drawer);a.ariaLabel='打开侧栏';return a}
-  const head=(title,back)=>{if(back)ib(bar,'back','返回',back);else avatar(ibAvatar(),name,p?.avatar);const h=el(bar,'strong',title);if(!title)icon(h,'logo',28)};
+  const selfKey='be-x-self:'+JSON.stringify([account,p?.mid]);
+  const mine=()=>JSON.parse(localStorage.getItem(selfKey)||'{"posts":[]}');
+  const saveMe=patch=>localStorage.setItem(selfKey,JSON.stringify({...mine(),...patch}));
+  const me=mine(),selfName=me.nickname||p?.maskName||'我',selfId=me.handle||'me'+String(p?.mid||account).replace(/[^a-z0-9]/ig,'').slice(-7);
+  const role={name,handle,avatar:p?.avatar,bio:s.bio,cover:s.cover,role:true};
+  const author=x=>x.mine?{name:selfName,handle:selfId,avatar:p.selfAvatar}:x.author?{name:x.author,handle:x.handle,face:x.face}:role;
+  function contact(person){
+   if(peer&&peer.handle===person.handle)return go('contact');if(!peer)origin={page,tab,detail,query,pos:scroll.scrollTop,draft};
+   peer=person;go('contact')
+  }
+  function leave(){if(!origin)return back();({page,tab,detail,query,pos,draft}=origin);peer=origin=null;draw()}
+  const head=(title,back)=>{if(back)ib(bar,'back','返回',back);else avatar(ibAvatar(),selfName,p?.selfAvatar);const h=el(bar,'strong',title);if(!title)icon(h,'logo',28)};
   if(!p){head('X',exit);el(root,'div','先创建角色并选择聊天面具','xempty');return}
   selected=p.id;
   if(!s.welcome){s.posts=[...s.posts,...initial()].slice(0,100);write(p,{posts:s.posts,welcome:true})}
+  s.follow=me.follow||[...new Set(all.flatMap(a=>read(a).follow||[]))];
+  const myFollowing=s.follow;
+  s.posts=[...me.posts,...s.posts].sort((a,b)=>b.time-a.time);
+  const editRows=(x,fn)=>x.mine?saveMe({posts:fn(mine().posts)}):write(p,{posts:fn(read(p).posts)});
   const current=s.posts.find(x=>x.id===detail);
   function overlay(sheet=false){
    const veil=el(root,'div','','xveil'),panel=el(veil,sheet?'div':'aside','',sheet?'xsheet':'');
@@ -164,8 +194,8 @@ export function createX({account,pairs,generate,ready,exit}){
    btn(box,'取消',()=>box.parentNode.remove())
   }
   function drawer(){
-   const box=overlay();const top=el(box,'div','','xline');avatar(top,name,p.avatar);ib(top,'plus','切换账号',choose).style.cssText='margin-left:auto;width:auto';
-   el(box,'b',name);el(box,'div','@'+handle,'xmuted');el(box,'p',(s.follow||[]).length+' 正在关注　'+s.posts.length+' 帖子');
+   const box=overlay();const top=el(box,'div','','xline');avatar(top,selfName,p.selfAvatar);top.lastChild.onclick=()=>go('profile');ib(top,'plus','编辑我的资料',()=>go('profile')).style.cssText='margin-left:auto;width:auto';
+   el(box,'b',selfName);el(box,'div','@'+selfId,'xmuted');el(box,'p',s.follow.length+' 正在关注　0 关注者');
    for(const [k,title,v,t] of [['user','个人资料','profile'],['mark','书签','saved',3],['heart','喜欢','saved',2],['again','转发','saved',1],['stats','浏览历史','history'],['chat','聊天','chat'],['gear','设置和隐私','settings'],['back','返回桌面','exit']]){
     const b=ib(box,k,title,()=>v==='exit'?exit():go(v,t));el(b,'span',title)
    }
@@ -176,19 +206,23 @@ export function createX({account,pairs,generate,ready,exit}){
   }
   const back=()=>go('home');
   if(current)head('帖子',()=>{detail=null;draft='';draw()});
-  else if(page==='profile')bar.remove();
+  else if(page==='profile'||page==='public')bar.remove();
+  else if(page==='contact'){ib(bar,'back','返回',leave);ib(bar,'share','分享',()=>copy(peer.name+' @'+peer.handle))}
+  else if(page==='media')head('媒体、链接、文档',()=>go('contact'));
   else if(page==='home'){head('');tabs(['为你推荐 ﹀','正在关注','添加 ＋'],[0,5,-1])}
   else if(page==='notifications'){head('通知');ib(bar,'gear','设置',()=>go('settings'));tabs(['全部','提及'],[0,1])}
   else if(page==='chat'){head('聊天');btn(bar,'全部 ﹀',choose).style.fontSize='15px'}
-  else if(page==='dm')head(name,()=>go('chat'));
+  else if(page==='dm'){head(name,()=>go('chat'));bar.lastChild.onclick=()=>contact(role);const b=btn(bar,'',()=>contact(role));avatar(b,name,p.avatar)}
   else head(({search:'搜索',discover:'探索',settings:'设置和隐私',history:'浏览历史',saved:['','转发','喜欢','书签'][tab]})[page],back);
   const scroll=el(root,'div','','xscroll');
   const footer=el(root,'footer');
   for(const [k,label,v] of [['home','首页','home'],['search','搜索','search'],['discover','探索','discover'],['bell','通知','notifications'],['chat','聊天','chat']])ib(footer,k,label,()=>go(v,v==='search'?4:0),25,!current&&page===v&&k!=='search');
-  if(!current&&page!=='settings'&&page!=='dm'){
+  if(!current&&page!=='settings'&&page!=='dm'&&page!=='media'){
    const fab=ib(root,'plus',page==='chat'?'新对话':'发布',()=>{
     if(page==='chat')return go('dm');
     const box=overlay(true);
+    const input=el(box,'textarea');input.placeholder='有什么新鲜事？';input.maxLength=600;
+    btn(box,'以 '+selfName+' 发布',()=>{const text=clean(input.value);if(!text)return;saveMe({posts:[{mine:true,id:crypto.randomUUID(),text,time:Date.now(),comments:[]},...mine().posts].slice(0,100)});go('profile')},'xpill');
     btn(box,'生成新帖 · '+name,()=>{go('home');run(p)}).disabled=!!busy;
     btn(box,'切换角色',choose);
     btn(box,'取消',()=>box.parentNode.remove());
@@ -199,7 +233,7 @@ export function createX({account,pairs,generate,ready,exit}){
   const search=()=>{const n=el(scroll,'div','','xpanel'),input=el(n,'input');input.placeholder='⌕  搜索';input.value=query;return input};
   const copy=async text=>{try{await navigator.clipboard.writeText(text);notice='已复制';draw()}catch{prompt('复制内容',text)}};
   const shown=x=>!x.sensitive||s.adult&&revealed.has(x.id);
-  function openPost(x){pos=scroll.scrollTop;detail=x.id;write(p,{posts:read(p).posts.map(y=>y.id===x.id?{...y,views:(y.views||0)+1,seen:Date.now()}:y)});draw()}
+  function openPost(x){pos=scroll.scrollTop;detail=x.id;editRows(x,rows=>rows.map(y=>y.id===x.id?{...y,views:(y.views||0)+1,seen:Date.now()}:y));draw()}
   if(!current&&page==='settings'){
    const panel=el(scroll,'div','','xpanel');
    btn(panel,'切换角色 · '+name,choose);
@@ -209,19 +243,61 @@ export function createX({account,pairs,generate,ready,exit}){
    btn(panel,s.adult?'关闭成人内容':'开启成人内容（18+）',()=>{if(!s.adult&&!confirm('确认你和所选角色均已成年？敏感帖子默认折叠。'))return;write(p,{adult:!s.adult});revealed.clear();draw()});
    return
   }
+  if(!current&&peer){
+   const followed=s.follow.includes(peer.handle);
+   const follow=()=>{saveMe({follow:followed?s.follow.filter(h=>h!==peer.handle):[...s.follow,peer.handle]});draw()};
+   function more(){
+    const box=overlay(true);btn(box,followed?'取消关注':'关注',follow);
+    btn(box,'复制账号',()=>{box.parentNode.remove();copy('@'+peer.handle)});
+    btn(box,'取消',()=>box.parentNode.remove())
+   }
+   if(page==='contact'){
+    const card=el(scroll,'div','','xc');avatar(card,peer.face||peer.name,peer.avatar);el(card,'b',peer.name);el(card,'div','@'+peer.handle,'xmuted');
+    const buttons=el(card,'div','','xacts');
+    for(const [k,title,fn] of [['user','个人资料',()=>go('public')],['phone','通话'],['video','视频'],['more','更多',more]]){
+     const b=ib(buttons,k,title,fn||(()=>{}),22);b.disabled=!fn;el(b,'span',title)
+    }
+    const opts=el(card,'div','','xopts');
+    for(const [title,fn] of [['媒体、链接、文档',()=>go('media')],['消失的私信'],['阻止截屏']]){
+     const b=btn(opts,title,fn||(()=>{}));b.disabled=!fn;el(b,'span',fn?'›':'关闭  ›')
+    }
+    return
+   }
+   if(page==='media'){
+    const links=peer.role?(s.dm||[]).filter(m=>!m.sensitive).flatMap(m=>m.text.match(/https?:\/\/[^\s]+/g)||[]):[];
+    if(!links.length)empty('暂无共享内容','私信中的链接会显示在这里','media');
+    for(const url of links)btn(scroll,url,()=>copy(url));
+    return
+   }
+   if(page==='public'){
+    const cover=el(scroll,'div','','xcover');cover.style.backgroundColor='#080808';
+    if(peer.cover)cover.style.backgroundImage='url("'+peer.cover+'")';
+    ib(cover,'back','返回',()=>go('contact'));ib(cover,'more','更多',more).style.marginLeft='auto';ib(cover,'search','搜索帖子',()=>go('search',4));
+    const info=el(scroll,'div','','xprofile');avatar(info,peer.face||peer.name,peer.avatar);
+    const share=ib(info,'share','分享资料',()=>copy(peer.name+' @'+peer.handle));share.style.cssText='float:right;margin-top:-48px;width:40px';
+    el(info,'b',peer.name).style.fontSize='22px';el(info,'div','@'+peer.handle,'xmuted');
+    if(peer.bio)el(info,'p',peer.bio).style.whiteSpace='pre-wrap';
+    const posts=s.posts.filter(x=>!x.mine&&author(x).handle===peer.handle);
+    el(info,'p',posts.length+' 帖子　'+(followed?'已关注':'未关注'),'xmuted');
+    const actions=el(info,'div','','xline');const dm=btn(actions,'私信',()=>go('dm'));dm.disabled=!peer.role;
+    const fb=btn(actions,followed?'正在关注':'关注',follow);if(!followed)fb.style.cssText='background:#000;color:#fff';
+    const nav=el(scroll,'div','','xnav');for(const [k,t] of [['帖子',0],['chat',6],['again',1],['media',7]]){const b=btn(nav,t?'':'帖子 ﹀',()=>go('public',t),tab===t?'xon':'');if(t)icon(b,k)}
+   }
+  }
   if(!current&&page==='profile'){
+   const s={...me,follow:myFollowing},name=selfName,handle=selfId,p={avatar:all.find(a=>a.id===selected)?.selfAvatar};
    const cover=el(scroll,'div','','xcover');
    if(s.cover||p.avatar)cover.style.backgroundImage='linear-gradient(#0002,#0004),url("'+(s.cover||p.avatar)+'")';
    ib(cover,'back','返回',back);ib(cover,'search','搜索',()=>go('search',4));
    const info=el(scroll,'div','','xprofile');avatar(info,name,p.avatar);el(info,'b',name).style.fontSize='21px';el(info,'div','@'+handle,'xmuted');
-   if(s.bio)el(info,'p',s.bio);el(info,'p',(s.follow||[]).length+' 正在关注　'+s.posts.length+' 帖子','xmuted');
+   if(s.bio)el(info,'p',s.bio);el(info,'p',(s.follow||[]).length+' 正在关注　'+'0 关注者','xmuted');
    const actions=el(info,'div','','xline');btn(actions,'分享个人资料',()=>copy(name+' @'+handle+' '+(s.bio||'')));
    btn(actions,'编辑个人资料',()=>{
     const box=overlay(true),nick=el(box,'input'),bio=el(box,'textarea'),file=el(box,'input');nick.value=name;bio.value=s.bio||'';bio.placeholder='简介';file.type='file';file.accept='image/*';file.ariaLabel='更换封面';
     btn(box,'保存',async()=>{try{
      const patch={nickname:clean(nick.value,24)||name,bio:clean(bio.value,160)};
      if(file.files[0]){const img=await createImageBitmap(file.files[0]),canvas=document.createElement('canvas');canvas.width=840;canvas.height=336;const ratio=Math.max(840/img.width,336/img.height);canvas.getContext('2d').drawImage(img,(840-img.width*ratio)/2,(336-img.height*ratio)/2,img.width*ratio,img.height*ratio);img.close();patch.cover=canvas.toDataURL('image/jpeg',.76)}
-     write(p,patch);draw()
+     saveMe(patch);draw()
     }catch{el(box,'div','保存失败，请检查图片和存储空间')}})
    });
    const nav=el(scroll,'div','','xnav');for(const [k,t] of [['帖子',0],['chat',6],['again',1],['heart',2]]){const b=btn(nav,t?'':'帖子 ﹀',()=>go('profile',t),tab===t?'xon':'');if(t)icon(b,k)}
@@ -229,9 +305,9 @@ export function createX({account,pairs,generate,ready,exit}){
   if(!current&&page==='notifications'){
    let count=0;
    for(const x of s.posts)for(const c of x.comments){
-    if(c.name==='匿名 · 我'&&!c.answer||tab===1&&!c.answer&&!c.text.includes('@'+handle))continue;
+    if(c.name==='匿名 · 我'&&!c.answer||tab===1&&!c.answer&&!c.text.includes('@'+selfId))continue;
     const row=el(scroll,'div','','xrow');row.onclick=()=>openPost(x);el(row,'b','✦').style.cssText='color:#7856cc;font-size:26px;width:42px;text-align:center';
-    const col=el(row,'div','','xcontent');avatar(col,c.answer?name:c.name,c.answer?p.avatar:null);el(col,'b',c.answer?name:c.name);el(col,'div',shown(x)?c.answer||c.text:'敏感内容','xbody xmuted');count++
+    const col=el(row,'div','','xcontent');avatar(col,c.answer?name:c.name,c.answer?p.avatar:null);col.lastChild.onclick=e=>{e.stopPropagation();contact(c.answer?role:{name:c.name,handle:'guest'+Array.from(c.name).map(ch=>ch.codePointAt(0).toString(36)).join('')})};el(col,'b',c.answer?name:c.name);el(col,'div',shown(x)?c.answer||c.text:'敏感内容','xbody xmuted');count++
    }
    if(!count)empty(tab?'还没有提及':'暂时没有通知','新的互动会显示在这里','bell');return
   }
@@ -239,7 +315,7 @@ export function createX({account,pairs,generate,ready,exit}){
    const input=search(),msgs=s.dm||[];
    if(!msgs.length)empty('你的收件箱为空','你的对话会显示在这里');
    const rec=el(scroll,'div','','xpanel');el(rec,'b',msgs.length?'最近对话':'推荐');
-   const row=el(rec,'div','','xrow');avatar(row,name,p.avatar);const col=el(row,'div','','xcontent');el(col,'b',name);el(col,'div',msgs.at(-1)?.sensitive?'敏感内容':msgs.at(-1)?.text.slice(0,50)||'@'+handle,'xmuted');btn(row,'聊天',()=>go('dm'),'xpill');row.onclick=()=>go('dm');
+   const row=el(rec,'div','','xrow');avatar(row,name,p.avatar);row.lastChild.onclick=e=>{e.stopPropagation();contact(role)};const col=el(row,'div','','xcontent');el(col,'b',name);el(col,'div',msgs.at(-1)?.sensitive?'敏感内容':msgs.at(-1)?.text.slice(0,50)||'@'+handle,'xmuted');btn(row,'聊天',()=>go('dm'),'xpill');row.onclick=()=>go('dm');
    input.oninput=()=>rec.hidden=![name,...msgs.filter(x=>!x.sensitive).map(x=>x.text)].join(' ').includes(input.value);return
   }
   if(!current&&page==='dm'){
@@ -262,20 +338,20 @@ export function createX({account,pairs,generate,ready,exit}){
   }
   function list(){
    feed.replaceChildren();
-   const rows=current?[current]:s.posts.filter(x=>page==='history'?x.seen:(page!=='profile'||!x.author)&&[true,x.again,x.heart,x.mark,(!x.sensitive||revealed.has(x.id))&&[x.text,...x.comments.flatMap(c=>[c.text,c.answer])].join(' ').toLowerCase().includes(query.toLowerCase()),(s.follow||[]).includes(x.handle||handle),x.comments.some(c=>c.answer)][tab]);
+   const rows=current?[current]:page==='public'?s.posts.filter(x=>!x.mine&&author(x).handle===peer.handle&&(tab===0||tab===6&&x.comments.some(c=>c.answer))):s.posts.filter(x=>page==='history'?x.seen:(page!=='profile'||x.mine||tab===1||tab===2||tab===6&&x.comments.some(c=>c.mine||c.name==='匿名 · 我'))&&[true,x.again,x.heart,x.mark,(!x.sensitive||revealed.has(x.id))&&[x.text,...x.comments.flatMap(c=>[c.text,c.answer])].join(' ').toLowerCase().includes(query.toLowerCase()),(s.follow||[]).includes(x.handle||handle),x.comments.some(c=>c.mine||c.name==='匿名 · 我')][tab]);
    if(page==='discover')rows.sort((a,b)=>b.comments.length-a.comments.length);
    if(page==='history')rows.sort((a,b)=>b.seen-a.seen);
    if(!rows.length&&tab===5){empty('关注你喜欢的账号','点帖子右上角的 X 即可关注。','user');return}
    if(!rows.length){el(feed,'div',tab?'暂无匹配内容':'还没有帖子','xempty');return}
    for(const x of rows){
-    const row=el(feed,'article','','xrow');avatar(row,x.face||x.author||name,x.author?null:p.avatar);if(!x.author)row.lastChild.onclick=()=>go('profile');
+    const row=el(feed,'article','','xrow');const who=author(x);avatar(row,who.face||who.name,who.avatar);row.lastChild.onclick=()=>x.mine?go('profile'):contact(who);
     const content=el(row,'div','','xcontent');
-    const header=el(content,'div','','xline'),age=Math.max(0,(Date.now()-x.time)/60000),id=x.handle||handle;
-    el(header,'b',x.author||name);el(header,'span','@'+id+' · '+(age<1?'刚刚':age<60?Math.floor(age)+'分钟':age<1440?Math.floor(age/60)+'小时':Math.floor(age/1440)+'天'),'xmuted');
+    const header=el(content,'div','','xline'),age=Math.max(0,(Date.now()-x.time)/60000),id=who.handle;
+    el(header,'b',who.name).onclick=()=>x.mine?go('profile'):contact(who);el(header,'span','@'+id+' · '+(age<1?'刚刚':age<60?Math.floor(age)+'分钟':age<1440?Math.floor(age/60)+'小时':Math.floor(age/1440)+'天'),'xmuted');
     ib(header,'logo','帖子选项',()=>{
      const box=overlay(true),follow=new Set(s.follow||[]);
-     btn(box,(follow.has(id)?'取消关注 ':'关注 ')+'@'+id,()=>{if(follow.has(id))follow.delete(id);else follow.add(id);write(p,{follow:[...follow]});draw()});
-     btn(box,x.author?'不感兴趣':'删除帖子',()=>{if(x.author||confirm('删除这条帖子和所有评论？')){write(p,{posts:read(p).posts.filter(y=>y.id!==x.id)});detail=null;draw()}});
+     if(!x.mine)btn(box,(follow.has(id)?'取消关注 ':'关注 ')+'@'+id,()=>{if(follow.has(id))follow.delete(id);else follow.add(id);saveMe({follow:[...follow]});draw()});
+     btn(box,!x.mine?'不感兴趣':'删除帖子',()=>{if(!x.mine||confirm('删除这条帖子和所有评论？')){editRows(x,rows=>rows.filter(y=>y.id!==x.id));detail=null;draw()}});
      btn(box,'取消',()=>box.parentNode.remove())
     },18);
     if(x.sensitive&&(!s.adult||!revealed.has(x.id))){
@@ -286,7 +362,7 @@ export function createX({account,pairs,generate,ready,exit}){
     const open=()=>openPost(x);
     const body=el(content,'div',x.text,'xbody');if(!current)body.onclick=open;
     const tools=el(content,'div','','xtools');
-    const update=patch=>{write(p,{posts:read(p).posts.map(y=>y.id===x.id?{...y,...patch}:y)});draw()};
+    const update=patch=>{editRows(x,rows=>rows.map(y=>y.id===x.id?{...y,...patch}:y));draw()};
     for(const [k,label,color] of [['chat','评论','#168edc'],['again','转发','#00ad76'],['heart','喜欢','#f91880'],['mark','书签','#168edc']]){
      if(k==='mark'){const stat=el(tools,'span','','xline');icon(stat,'stats',17);if(x.views)el(stat,'span',String(x.views))}
      const b=btn(tools,'',k==='chat'?open:()=>update({[k]:!x[k]}));b.ariaLabel=label;
@@ -300,14 +376,14 @@ export function createX({account,pairs,generate,ready,exit}){
     input.placeholder='以匿名路人的身份回复';input.value=draft;input.maxLength=300;input.oninput=()=>draft=input.value;
     btn(form,'回复',()=>{const text=input.value.trim();if(!text||x.comments.some(y=>y.text===text))return;draft='';update({comments:[...x.comments,{text,name:'匿名 · 我'}]})},'xpill');
     for(const c of x.comments){
-     const line=el(feed,'div','','xrow');avatar(line,c.name);
+     const line=el(feed,'div','','xrow');avatar(line,c.name);line.lastChild.onclick=()=>c.name==='匿名 · 我'||c.mine?go('profile'):contact({name:c.name,handle:'guest'+Array.from(c.name).map(ch=>ch.codePointAt(0).toString(36)).join('')});
      const col=el(line,'div','','xcontent');el(col,'b',c.name);el(col,'div',c.text,'xbody');
      if(c.answer){const nested=el(col,'div','','xnest');el(nested,'b',p.label+' · 作者');el(nested,'div',c.answer,'xbody')}
-     else if(!x.author)btn(col,'生成作者回复',()=>run(p,false,x.id,c.text),'xmuted').disabled=!!busy;
+     else if(!x.author&&!x.mine)btn(col,'生成作者回复',()=>run(p,false,x.id,c.text),'xmuted').disabled=!!busy;
     }
    }
   }
-  list();if(!current)scroll.scrollTop=pos;
+  list();scroll.scrollTop=current?0:pos;
  }
- return {mount(host){host.style.cssText='position:fixed!important;inset:0!important;margin:0!important;padding:0!important;height:100%!important;width:100%!important;z-index:9999!important;background:white!important;border-radius:0!important;overflow:hidden!important';const shadow=host.shadowRoot||host.attachShadow({mode:'open'});root=document.createElement('div');root.className='xroom';shadow.replaceChildren(root);page='home';pos=0;selected=null;tab=0;detail=null;settings=false;draft=query=notice='';revealed.clear();draw()}};
+ return {mount(host){host.style.cssText='position:fixed!important;inset:0!important;margin:0!important;padding:0!important;height:100%!important;width:100%!important;z-index:9999!important;background:white!important;border-radius:0!important;overflow:hidden!important';const shadow=host.shadowRoot||host.attachShadow({mode:'open'});root=document.createElement('div');root.className='xroom';shadow.replaceChildren(root);page='home';peer=origin=null;pos=0;selected=null;tab=0;detail=null;settings=false;draft=query=notice='';revealed.clear();draw()}};
 }
