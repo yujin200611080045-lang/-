@@ -1265,12 +1265,21 @@ function normalizeNarrativeProgress(value){
 }
 // An author-side record of what has already been expressed, distinct from an ongoing feeling or action.
 export function offlinePacingContext(messages){
- const chapters=(messages??[]).filter(r=>r.role==='assistant').slice(-12),covered=new Map(),recent=[];
+ const chapters=(messages??[]).filter(r=>r.role==='assistant').slice(-12),covered=new Map(),recent=[],recentSequences=[];
  const key=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');
  for(const [index,row] of chapters.entries()){
   if(row.truncated){recent.push({metadata:false});continue;}
   const progress=normalizeOfflineSceneState(row.sceneState)?.progress,source=String(row.content??'');
   if(!progress){recent.push({metadata:false});continue;}
+  if(index>=chapters.length-3){
+   const ordered=(progress.beats??[]).flatMap(({summary,quote})=>{
+    const at=source.indexOf(quote);
+    return quote.length>=2&&at>=0&&at===source.lastIndexOf(quote)?[{summary,at}]:[];
+   }).sort((a,b)=>a.at-b.at);
+   if(ordered.length>=2&&new Set(ordered.map(step=>step.at)).size===ordered.length){
+    recentSequences.push(ordered.map(step=>step.summary));
+   }
+  }
   let advances=0,repeats=0;
   const valid=(progress.coverage??[]).filter(c=>c.quote.length>=2&&source.includes(c.quote));
   const seen=new Set();
@@ -1284,7 +1293,7 @@ export function offlinePacingContext(messages){
   recent.push({metadata:valid.length>0,advances,repeats});
  }
  const tail=recent.slice(-3),repeated=tail.reduce((n,r)=>n+(r.repeats??0),0),advances=tail.reduce((n,r)=>n+(r.advances??0),0);
- return {coverage:[...covered.values()].sort((a,b)=>b.lastChapter-a.lastChapter||b.count-a.count).slice(0,10),signal:repeated>=2&&repeated>=advances?'possible-repetition':'no-strong-signal',recentEvidence:{tracked:tail.filter(r=>r.metadata).length,repeated,advances}};
+ return {coverage:[...covered.values()].sort((a,b)=>b.lastChapter-a.lastChapter||b.count-a.count).slice(0,10),signal:repeated>=2&&repeated>=advances?'possible-repetition':'no-strong-signal',...(recentSequences.length?{recentSequences}:{}),recentEvidence:{tracked:tail.filter(r=>r.metadata).length,repeated,advances}};
 }
 export function offlineNarrativeProgress(messages){
  const rows=(messages??[]).filter(r=>r.role==='assistant'),recent=[];
@@ -1529,8 +1538,8 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   sceneOngoing&&(ledger.active.length||ledger.closed.length||ledger.recentResolved.length)&&'【因果记录｜沿用已成立的事件】\n'+JSON.stringify({active:ledger.active,closed:ledger.closed,recentResolved:ledger.recentResolved})+'\n未结事项保持原 ID，直到确有变化或结束；触发条件不是必须发生的剧情，没有触发不必提起。已结事项仅在新的具体诱因下产生新后果，不重演。causeId 连接已经存在的因果事项，outcome 记录实际发生的结果；从当前情境、人物意图、实际选择与后果继续，不预定结果，不强制每轮完成因果链。'+(ledger.hasGap?' 部分旧篇没有状态记录；如与实际正文或最新输入冲突，以正文和输入为准。':''),
   sceneOngoing&&'【连续续写进度｜作者层】\n'+JSON.stringify(progress)+'\n从实际篇末继续；一轮生成不是一个完整情节。completed 是已表达的进展，不是待办。承接持续中的动作和感受，不重演起点；有新诱因、明确回溯或改写要求时例外。segment 可跨轮；恢复暂停事项用 resume 和原 id。缺失或截断不代表事项已完成。',
 
-  sceneOngoing&&'【叙事详略】\n'+JSON.stringify(pacing)+'\ncoverage 记录已表达的含义，不是情绪是否消失。possible-repetition 仅为线索；只略去原样复述。同一动作里，回应、主动方或含义的变化也值得细写，等待用户选择时保留停顿。不强行转场、跳时、制造冲突或凑字数；有新意义的重复、回忆与呼应可以保留。',
-  '【亲密场景的节奏】仅在成年双方有意亲近时适用，日常相处不主动套用。接着上一个真实的来回写，已经有的铺垫不用重来。除非用户明确要求快进，别用一句温存带过前戏或直接写到事后。让角色依自己的脾气主动或迟疑，写出对方刚才那句话或动作怎样改变了他接下来想做的事。整个篇幅可以只写这一个来回，不套固定动作顺序。关系、沉默或先前的同意都不能替代当下意愿。需要用户回应就停在这里，不代写反应；遇到退缩或拒绝立即停下。',
+  sceneOngoing&&'【叙事详略】\n'+JSON.stringify(pacing)+'\ncoverage 记录已表达的含义，不是情绪是否消失。possible-repetition 仅为线索。recentSequences 按正文顺序记录近篇进展；用于留意整段互动是否反复走同一路径，包括开头、回应和结果相同但措辞变了的情况。角色习惯或有意呼应可以自然重复。只略去原样复述。同一动作里，回应、主动方或含义的变化也值得细写，等待用户选择时保留停顿。不强行转场、跳时、制造冲突或凑字数；有新意义的重复、回忆与呼应可以保留。',
+  '【亲密场景的节奏】仅在成年双方有意亲近时适用，日常相处不主动套用。接着上一个真实的来回写，已经有的铺垫不用重来。除非用户明确要求快进，别用一句温存带过前戏或直接写到事后。让角色依自己的脾气主动或迟疑，写出对方刚才那句话或动作怎样改变了他接下来想做的事。把篇幅留给前戏中真正有变化的一刻。角色可以先开口、接对方的话或改变主意，具体怎么接由人设和当下互动决定。继续、放慢或停下都可以，不把不同回应写成通往同一个结果。关系、沉默或先前的同意都不能替代当下意愿。需要用户回应就停在这里，不代写反应；遇到退缩或拒绝立即停下。',
   '【文学表达】按实际内容和所选文风组织句式、段落、修辞；不设统一禁词或固定技巧。笔墨跟随人物注意力：一句话里听岔的半个音可以停留很久，已交代的日常过程可以一句带过。回忆从当下进入，随现场变化自然中断；叙述的长短不改变实际经过的时间，也不跳过对方尚待作出的选择。',
   '【篇末】标题和题头只是排版，不要求本轮完成起承转合。可停在普通动作、没得到回答的话、尚未想通的地方或仍在继续的交流里。句段写完整，场景可以未完。感情确有变化时照实写，不必制造高潮、总结爱意、突然领悟或刻意悬停。',
   sceneOngoing&&narrativeHistoryCues(messages),

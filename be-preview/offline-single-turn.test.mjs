@@ -91,3 +91,17 @@ for(const [expand,n,finish,keep] of [[false,2500,'stop',false],[true,1999,'stop'
  if(keep){assert.equal(saved,old);assert.match(errors.get('x'),/未替换原文/)}
  else{assert.equal(saved.words,n);assert.deepEqual(saved.targetRange,range);assert.equal(errors.size,0)}
 }
+
+const pacedText='他先开了句玩笑。对方认真回答后，他改了口。';
+const pacedScene={current:'谈话中',progress:{beats:[
+ {kind:'decision',summary:'改口',quote:'他改了口'},
+ {kind:'action',summary:'玩笑开场',quote:'先开了句玩笑'},
+ {kind:'plot',summary:'并未发生',quote:'他离开了'}
+]}};
+const pacedChapter={role:'assistant',content:pacedText,sceneState:pacedScene};
+const pacing=api.offlinePacingContext([pacedChapter,{...pacedChapter,truncated:true}]);
+assert.deepEqual(pacing.recentSequences,[['玩笑开场','改口']]);
+assert.equal(api.offlinePacingContext([{...pacedChapter,sceneState:undefined}]).recentSequences,undefined);
+const pacedPrompt=api.offlinePrompt({messages:[user,pacedChapter,user]})[0].content;
+assert.match(pacedPrompt,/"recentSequences":\[\["玩笑开场","改口"\]\]/);
+assert.match(pacedPrompt,/不把不同回应写成通往同一个结果/);
