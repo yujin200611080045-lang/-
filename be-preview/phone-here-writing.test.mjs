@@ -5,7 +5,10 @@ import {hereWritingRange,hereWritingPrompt,offstageMessages,parseOffstage,chapte
 test('Here shares actual offline styles and examples, not scene-specific rules',()=>{
  const presets=offlineBuiltinPresets();
  const prompt=hereWritingPrompt({preset:presets.find(p=>p.id==='builtin-original'),range:{min:100,max:120},exampleRandom:()=>.2});
- assert.match(prompt,/文体例文/);
+ assert.match(prompt,/叙述声音｜[\s\S]*写法对照/);
+ assert.doesNotMatch(prompt,/文体例文|宋近川/);
+ const optional={...presets.find(p=>p.id==='builtin-original'),examplesEnabled:true};
+ assert.match(hereWritingPrompt({preset:optional,exampleRandom:()=>.2}),/文体例文/);
  assert.match(prompt,/正文目标 100–120 字/);
  assert.doesNotMatch(prompt,/共同场景中主动行动/);
  assert.deepEqual(hereWritingRange({min:100,max:12000}),{min:100,max:12000});
