@@ -11,6 +11,13 @@ assert.equal(traits({id:'y'},mask),'');
 const user={role:'user',id:'start',content:'点头。'};
 const assistant={role:'assistant',id:'old',content:'他合上书。',sceneState:{current:'在藏书室',pending:['归还蓝色信封']}};
 const messages=[user,assistant,{...user,id:'second'}];
+for(const history of [[user],messages]){
+ const system=api.offlinePrompt({messages:history})[0].content;
+ assert.equal(system.split('【亲密场景的节奏】').length,2);
+ assert.match(system,/日常相处不主动套用/);
+ assert.match(system,/不代写反应/);
+ assert.doesNotMatch(system,/重复过程略写/);
+}
 const world=api.offlineWorldRows(messages);
 assert.match(world.at(-1).content,/藏书室.*\n归还蓝色信封/);
 assert.equal(messages.at(-1).content,user.content);
@@ -76,6 +83,8 @@ for(const [expand,n,finish,keep] of [[false,2500,'stop',false],[true,1999,'stop'
  },errors);
  await generate(null,1,old,expand);
  assert.equal(calls,1);assert.match(requestRows[0].content,/2000–3000 字/);
+ assert.match(requestRows[0].content,/已经有的铺垫不用重来/);
+ assert.match(requestRows[0].content,/不对应剧情阶段/);
  assert.equal(opts.offlineOutputLimit.tokens,8192);
  assert.equal(requestRows.at(-1).content.includes('至少增加 1996 字'),expand);
  const saved=m.offlineThreads.x.messages[1];

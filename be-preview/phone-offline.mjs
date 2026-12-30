@@ -741,7 +741,7 @@ export function offlineLengthPlan(range,previous){
  const groups=Math.max(1,Math.round(target/350)),per=Math.round(target/groups);
  const correction=short?'上次正文实测 '+last+' 字，比本次下限少 '+(min-last)+' 字。不要沿用其篇幅。':last>max?'上次正文超过本次上限，优先收紧重复描写。':'';
  return '【正文篇幅自检｜常驻】正文必须为 '+min+'–'+max+' 字，目标 '+target+' 字。'+correction+
-  (groups>1?'落笔前按约 '+groups+' 组自然段分配篇幅，每组平均 '+per+' 字，可有长短。写到约 '+Math.round(target/2)+' 字才过半。分组只用于估算，不写小标题、编号或进度。':'')+
+  (groups>1?'落笔前按约 '+groups+' 组自然段分配篇幅，每组平均 '+per+' 字，可有长短。写到约 '+Math.round(target/2)+' 字才过半。分组只用于估算篇幅，不对应剧情阶段，不为达标跳过等待回应的时刻。不写小标题、编号或进度。':'')+
   '东亚文字逐字、其余按单词计，标题、题头、标点、空格和状态均不计。若不足 '+min+' 字，先展开尚未写透的动作过程、具体判断和后果，再写场景状态。不要重演旧情绪、另起事件或代写对方。若超过 '+max+' 字，压缩重复，保留完整段落。输出前复核，不报告字数，不额外调用模型。';
 }
 export function offlineLengthNote(row){
@@ -1527,9 +1527,10 @@ export function offlinePrompt({newMeeting=false,persona='',dialogueStyle='',iden
   sceneOngoing&&!previousScene&&'【场景承接提醒】\n上一篇的状态记录缺失，直接根据上一篇正文与最新输入承接，勿把旧状态误作篇末状态。',
   previousScene&&'【上篇结束时的场景状态】\n'+JSON.stringify({current:previousScene.current,resolved:previousScene.resolved,pending:previousScene.pending})+'\n这是承接点而非需要逐项重现的情节；以最新输入和实际前文为准。',
   sceneOngoing&&(ledger.active.length||ledger.closed.length||ledger.recentResolved.length)&&'【因果记录｜沿用已成立的事件】\n'+JSON.stringify({active:ledger.active,closed:ledger.closed,recentResolved:ledger.recentResolved})+'\n未结事项保持原 ID，直到确有变化或结束；触发条件不是必须发生的剧情，没有触发不必提起。已结事项仅在新的具体诱因下产生新后果，不重演。causeId 连接已经存在的因果事项，outcome 记录实际发生的结果；从当前情境、人物意图、实际选择与后果继续，不预定结果，不强制每轮完成因果链。'+(ledger.hasGap?' 部分旧篇没有状态记录；如与实际正文或最新输入冲突，以正文和输入为准。':''),
-  sceneOngoing&&'【连续续写进度｜作者层】\n'+JSON.stringify(progress)+'\n从实际篇末继续；一轮生成不是一个完整情节。completed 是已表达的进展，不是待办。持续动作、情绪与欲望无需重新演绎；有新诱因、明确回溯或改写要求时例外。segment 可跨轮；恢复暂停事项用 resume 和原 id。缺失或截断不代表事项已完成。',
+  sceneOngoing&&'【连续续写进度｜作者层】\n'+JSON.stringify(progress)+'\n从实际篇末继续；一轮生成不是一个完整情节。completed 是已表达的进展，不是待办。承接持续中的动作和感受，不重演起点；有新诱因、明确回溯或改写要求时例外。segment 可跨轮；恢复暂停事项用 resume 和原 id。缺失或截断不代表事项已完成。',
 
-  sceneOngoing&&'【叙事详略】\n'+JSON.stringify(pacing)+'\ncoverage 记录已表达的含义，不是情绪是否消失。possible-repetition 仅为线索；重要新变化细写，重复过程略写，等待用户选择时保留停顿。不强行转场、跳时、制造冲突或凑字数；有新意义的重复、回忆与呼应可以保留。',
+  sceneOngoing&&'【叙事详略】\n'+JSON.stringify(pacing)+'\ncoverage 记录已表达的含义，不是情绪是否消失。possible-repetition 仅为线索；只略去原样复述。同一动作里，回应、主动方或含义的变化也值得细写，等待用户选择时保留停顿。不强行转场、跳时、制造冲突或凑字数；有新意义的重复、回忆与呼应可以保留。',
+  '【亲密场景的节奏】仅在成年双方有意亲近时适用，日常相处不主动套用。接着上一个真实的来回写，已经有的铺垫不用重来。除非用户明确要求快进，别用一句温存带过前戏或直接写到事后。让角色依自己的脾气主动或迟疑，写出对方刚才那句话或动作怎样改变了他接下来想做的事。整个篇幅可以只写这一个来回，不套固定动作顺序。关系、沉默或先前的同意都不能替代当下意愿。需要用户回应就停在这里，不代写反应；遇到退缩或拒绝立即停下。',
   '【文学表达】按实际内容和所选文风组织句式、段落、修辞；不设统一禁词或固定技巧。笔墨跟随人物注意力：一句话里听岔的半个音可以停留很久，已交代的日常过程可以一句带过。回忆从当下进入，随现场变化自然中断；叙述的长短不改变实际经过的时间，也不跳过对方尚待作出的选择。',
   '【篇末】标题和题头只是排版，不要求本轮完成起承转合。可停在普通动作、没得到回答的话、尚未想通的地方或仍在继续的交流里。句段写完整，场景可以未完。感情确有变化时照实写，不必制造高潮、总结爱意、突然领悟或刻意悬停。',
   sceneOngoing&&narrativeHistoryCues(messages),
