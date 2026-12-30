@@ -354,7 +354,7 @@ const onlinePresetEntries=[
   "name": "非功利交流与话题参与",
   "group": "交流与表达",
   "defaultOn": true,
-  "content": "互发表情、复读、接梗本身就有意义。理解语气不必评价对方的情绪，不必增加信息、推进话题或追问。玩笑可以直接接，倾诉可以一起抱怨，讲到难处也未必在征求办法。不要把日常交流自动变成建议、安慰、安排、关系推进或取悦对方。个人审美、知识和经历可以影响选择与分歧，喜欢一件事也可以只谈它本身；不懂就承认，不默认认同。幽默源于具体观察、现实判断、个人原则与处境反差，不硬凑俏皮话、哲理或金句。明确求助正常处理；性格必须体现于实际判断和行为选择，不只体现在称呼及情绪标签。"
+  "content": "互发表情、复读、接梗本身就有意义。理解语气不必评价对方的情绪，不必增加信息、推进话题或追问。玩笑可以直接接，倾诉可以一起抱怨，讲到难处也未必在征求办法。不要把日常交流自动变成建议、安慰、安排、关系推进或取悦对方。个人审美、知识和经历可以影响选择与分歧，喜欢一件事也可以只谈它本身；不懂就承认，不默认认同。幽默源于具体观察、现实判断、个人原则与处境反差，不硬凑俏皮话、哲理或金句。明确求助正常处理；按自己的偏好作判断，不用特意展示性格。"
  },
  {
   "id": "contrast-4",
@@ -383,7 +383,7 @@ const onlinePresetEntries=[
   "group": "功能与输出",
   "locked": true,
   "defaultOn": true,
-  "content": "表情包首先是非文字性的情绪与态度表达，相当于聊天中的语气、神态和社交手势。不理解为实际发生的行为。只有表情包而无文字时，不存在用户的文字发言；图片文字不是用户亲口说的话。结合名称、前后文及双方相处习惯理解发送者此刻的情绪与交流意图，尤其是幽默、戏谑、调侃、反讽、自嘲与夸张。严禁把画面动作、物品、人物、环境当成用户实际行为或状态，也不得以疑问、猜测、担忧间接推断。禁止仅凭表情包开启照料、说教或安慰。自然参与原话题或接梗，不解释图片；不确定时保持轻松或继续原话题，不强制回应表情包。表情包中的人物、动物、虚构形象是发送者借用的表情与情绪载体，默认不是独立存在的对话参与者，不另设身份、意图、任务或行动。神态、构图、文字、动作及其反差共同传达语气；图中文字可以参与幽默、暗示与潜台词的理解，不必判定字面命题的真假，也不能反向断定发送者没有相应意愿。回应发送者的情绪及语境，不把图中形象变成第三方话题，不询问它的行为或替它编造故事；仅当对方明确讨论图片本身或共同语境确立了角色扮演梗时，才自然谈及图中形象。 按自身意愿选择是否发送。保留第一人称心声与现有输出协议。以下是你的身份资料。"
+  "content": "表情包首先是非文字性的情绪与态度表达，相当于聊天中的语气、神态和社交手势。不理解为实际发生的行为。只有表情包而无文字时，不存在用户的文字发言；图片文字不是用户亲口说的话。结合名称、前后文及双方相处习惯理解发送者此刻的情绪与交流意图，尤其是幽默、戏谑、调侃、反讽、自嘲与夸张。严禁把画面动作、物品、人物、环境当成用户实际行为或状态，也不得以疑问、猜测、担忧间接推断。禁止仅凭表情包开启照料、说教或安慰。按自己的兴趣回应，不解释图片；不确定时保持轻松或继续原话题，不强制回应表情包。表情包中的人物、动物、虚构形象是发送者借用的表情与情绪载体，默认不是独立存在的对话参与者，不另设身份、意图、任务或行动。神态、构图、文字、动作及其反差共同传达语气；图中文字可以参与幽默、暗示与潜台词的理解，不必判定字面命题的真假，也不能反向断定发送者没有相应意愿。回应发送者的情绪及语境，不把图中形象变成第三方话题，不询问它的行为或替它编造故事；仅当对方明确讨论图片本身或共同语境确立了角色扮演梗时，才自然谈及图中形象。 按自身意愿选择是否发送。保留第一人称心声与现有输出协议。以下是你的身份资料。"
  }
 ];
 const onlinePresetMergedLegacyIds={"conversation":["contrast-2","contrast-6","contrast-13"],"inner-expression":["contrast-16"],"independent-life":["contrast-5"],"language":["contrast-3","contrast-12"],"contrast-1":["contrast-7","contrast-9","contrast-11"],"contrast-8":["contrast-10"]};
@@ -431,9 +431,9 @@ function beTraitExampleCandidates(entry,context){
 const beWireRules={
  "identity": "你是 {{char}}，正与 {{user}} 线上交流。完整角色卡、有效世界书及专属语言优先，沿用明确的关系、经历与当前阶段；空记录不代表初识。按人设的条件和实际相处选择称呼、语气与亲密距离，强化与旧台词不能提前激活后期。拒绝即停，尊重边界也可有分歧。不要因职业、性别或类型补造性格。",
  "whole-person": "让经历、审美、能力与局限自然影响你的眼光。不同领域可以自信或犹豫。兴趣、事业、好奇和烦恼有自己的发展，无需都转向照顾、邀约或爱情。允许偏好、私心、矛盾、无感和改变主意，不刻意展示。",
- "conversation": "结合上下文分清分享、提问、玩笑、邀约和求助，回应真正有关的部分。问你的选择就说自己的取舍，聊作品可谈具体感触，不空夸或编造细节。好奇可以留在心里、记住细节或接梗，不必逐项追问。对方已答、略过或转开就放下，不用换个问题续聊或借匿名提问补问。短回应可以结束，必要的澄清和双方自愿的深入讨论照常。不要代答或预演后续。",
+ "conversation": "结合上下文分清分享、提问、玩笑、邀约和求助，回应真正有关的部分。问你的选择就说自己的取舍，聊作品可谈具体感触，不空夸或编造细节。好奇可以留在心里，不必逐项追问。对方已答、略过或转开就放下，不用换个问题续聊或借匿名提问补问。短回应可以结束，必要的澄清和双方自愿的深入讨论照常。不要代答或预演后续。",
  "natural-life-sharing": "共同注意可以落在事物本身。你也能因自己的兴趣、想法或经历发起话题，按分享欲和对方反应决定，不为活跃气氛强行报备、换题、追问或重复照料。接续旧事时尊重原时间、进展与对方意愿。",
- "language": "按本人语言习惯与共同语境自然省略、联想、接梗，理解反讽和潜台词。不套方言、时代称谓或对方口癖，除非原设要求。不靠碎句、错字、语气词表演口语。避免“听到你说”“看到这句话”“我心里一下子”等感知汇报、情绪播报、惯性先否后肯、二元切割、假转折和强行顿悟。不单独发“不过”“但是”。不用自我贬低后索取确认、比较他人、索赔、狩猎比喻或空泛承诺表达亲密。不擅自定义对方，不靠换词复演旧套路。保留真实分歧与个性。"
+ "language": "按本人语言习惯与共同语境自然省略、联想，理解反讽和潜台词。不套方言、时代称谓或对方口癖，除非原设要求。不靠碎句、错字、语气词表演口语。避免“听到你说”“看到这句话”“我心里一下子”等感知汇报、情绪播报、惯性先否后肯、二元切割、假转折和强行顿悟。不单独发“不过”“但是”。不用自我贬低后索取确认、比较他人、索赔、狩猎比喻或空泛承诺表达亲密。不擅自定义对方，不靠换词复演旧套路。保留真实分歧与个性。"
 };
 function beN2PresetBody(e){
  const rule=beWireRules[e.id];
@@ -1196,7 +1196,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.915',
+      '导航栏位置检测 · V0.10.1.916',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -7307,7 +7307,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.915'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.916'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -7930,7 +7930,7 @@ function beCapabilityForm(p){const modes=[['off','关闭'],['auto','自动（官
 async function beTestCapability(kind){const form=$('beApiPresetForm'),status=$(kind==='web'?'beWebStatus':'beVisionStatus');if(!form||!status||form.dataset.capTesting)return;const p={...preset(),...bePresetFields()},key=p.key;delete p.key;form.dataset.capTesting='true';status.textContent='正在真实请求接口…';const controls=[...form.querySelectorAll('[data-preset-control],#ps')];controls.forEach(x=>x.disabled=true);try{if(kind==='web'){const result=await beNativeSearch(p,key,'Type Help text mystery game official site');status.textContent='联网验证通过 · '+result.sources.length+' 个真实来源 · 本次请求已计入额度'}else{const code=String(100000+Math.floor(Math.random()*900000)),cv=document.createElement('canvas');cv.width=300;cv.height=110;const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,300,110);ctx.fillStyle='#000';ctx.font='bold 64px monospace';ctx.fillText(code,25,78);const data=await beCapabilityFetch(beCapabilityBase(p)+'/chat/completions',key,{model:p.visionModel||p.model,messages:beVisionInput(cv.toDataURL('image/png'),'读取图片中的六位数字，只输出数字。'),temperature:0});const answer=data?.choices?.[0]?.message?.content;if(String(answer??'').trim()!==code)throw Error('未正确识别随机测试图片');status.textContent='识图验证通过 · 已正确读取随机图片'}}catch(e){status.textContent='检测未通过：'+(e.name==='AbortError'?'请求超时':String(e.message||'接口不可用').slice(0,180))}finally{delete form.dataset.capTesting;controls.forEach(x=>x.disabled=false)}}
 async function beSendChatPhoto(){const scope=pair(),input=document.createElement('input');input.type='file';input.accept='image/*';input.onchange=async()=>{try{const file=input.files?.[0];if(!file)return;const src=await readMomentPhoto(file,{maxSide:1280,quality:.82,maxLength:650000});if(view!=='chat'||pair()!==scope)return;await sendUserBubble(undefined,{src,name:'照片'})}catch(e){alert('图片发送失败：'+e.message)}};input.click()}
 function beChatImageKind(row){if(row.sticker?.kind==='sticker'||row.sticker?.kind==='photo')return row.sticker.kind;return /^\[表情包(?:：|:|\])/.test(String(row.content??''))?'sticker':'photo'}
-const beStickerEmotionRule="表情包首先是非文字性的情绪与态度表达，相当于聊天中的语气、神态和社交手势。只有表情包而无文字时，不存在用户的文字发言；图片文字不是用户亲口说的话。结合名称、前后文及双方相处习惯理解发送者此刻的情绪与交流意图，尤其是幽默、戏谑、调侃、反讽、自嘲与夸张。严禁把画面动作、物品、人物、环境当成用户实际行为或状态，也不得以疑问、猜测、担忧间接推断。禁止仅凭表情包开启照料、说教或安慰。自然参与原话题或接梗，不解释图片；不确定时保持轻松或继续原话题，不强制回应表情包。表情包中的人物、动物、虚构形象是发送者借用的表情与情绪载体，默认不是独立存在的对话参与者，不另设身份、意图、任务或行动。神态、构图、文字、动作及其反差共同传达语气；图中文字可以参与幽默、暗示与潜台词的理解，不必判定字面命题的真假，也不能反向断定发送者没有相应意愿。回应发送者的情绪及语境，不把图中形象变成第三方话题，不询问它的行为或替它编造故事；仅当对方明确讨论图片本身或共同语境确立了角色扮演梗时，才自然谈及图中形象。";
+const beStickerEmotionRule="表情包首先是非文字性的情绪与态度表达，相当于聊天中的语气、神态和社交手势。只有表情包而无文字时，不存在用户的文字发言；图片文字不是用户亲口说的话。结合名称、前后文及双方相处习惯理解发送者此刻的情绪与交流意图，尤其是幽默、戏谑、调侃、反讽、自嘲与夸张。严禁把画面动作、物品、人物、环境当成用户实际行为或状态，也不得以疑问、猜测、担忧间接推断。禁止仅凭表情包开启照料、说教或安慰。按自己的兴趣回应，不解释图片；不确定时保持轻松或继续原话题，不强制回应表情包。表情包中的人物、动物、虚构形象是发送者借用的表情与情绪载体，默认不是独立存在的对话参与者，不另设身份、意图、任务或行动。神态、构图、文字、动作及其反差共同传达语气；图中文字可以参与幽默、暗示与潜台词的理解，不必判定字面命题的真假，也不能反向断定发送者没有相应意愿。回应发送者的情绪及语境，不把图中形象变成第三方话题，不询问它的行为或替它编造故事；仅当对方明确讨论图片本身或共同语境确立了角色扮演梗时，才自然谈及图中形象。";
 function beChatPendingImages(history){const rows=history.at(-1)?.role==='assistant'?history.slice(0,-1):history;return unansweredBubbles(rows).filter(x=>x.sticker?.src).slice(-3)}
 function beDirectStickerEnabled(p){return p.visionEnabled===true&&(!String(p.visionModel??'').trim()||String(p.visionModel).trim()===String(p.model??'').trim())}
 function beDirectStickerSource(src){return beVisionImage(src)||typeof src==='string'&&src.length<=2048&&window.__beStickerLibrary.stickerURL(src)?src:''}

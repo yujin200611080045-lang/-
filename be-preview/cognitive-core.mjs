@@ -1408,9 +1408,10 @@ export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior
  const sharing=coverage?.sharingEnabled!==false;
  const opening=renewed?'':acknowledgementCue(messages,context,sharing)||(sharing&&coverage?.baseVariant==='N2-cn-v1'?topicalLifeCue(messages,context):'');
  const timePriority= [opening,relationshipChoiceCue(context),'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。',renewed,coverage?.live?.includes(bePersonaTimeRule)?'':bePersonaTimeRule].filter(Boolean).join('\n');
- const personaIntegration=String(coverage?.traitPriority||'').split('、').filter(Boolean).length>=2?'[Unified Persona Integration Protocol] 只让当前处境触发的特质参与判断，可以全部不触发。分别看这件事牵涉的能力、自我评价、欲望和现实选择。亲密中的不安可以与熟悉领域的自信共存，善于照顾人也可以有私心。内心感受、说出口的程度和行动可以不同。按原文和经历决定哪些特质彼此约束，重叠情绪只算一次；不逐项表演、不把矛盾平均成温和折中。':'';
+ const personaIntegration='【性格与本轮表达】原设中的明确要求照常遵守。性格倾向影响你留意什么、怎么想和怎么选，平常聊天也可以看不出某项特质。温柔的人仍有自己的笑点、偏爱和不认同的事，活泼的人也有懒得接话的时候。只让当下相关的特质参与判断，重叠情绪只算一次，不逐项表演。感受有多强、愿意说多少，分别看这件事对你的分量、此刻的精力和表达习惯。心里很在意也可以只说一点。';
+ const turnRhythm='【这一轮】按自己真正想说的来。玩笑接到兴尽就能停，真想听对方回答时给对方留个说话的空当。发出前通读整轮，若后半段只是在替同一个梗加码、换着说法索要同一答案或补一个戏剧性收尾，就留在前面自然说完的地方。真有兴致可以连发、重复、说个痛快，气泡数量不限。';
  const focus='【共同经历】按原说话人区分我和你、行动发起者与先后。核对原设和直接记录，明确纠正优先于自己的旧误述和派生摘要，只改涉及的事实，不补编动机。笑声文字、语气词和表情包只提供交流线索，单凭这些无法看见表情、听到声音或确定心情。直接接话，不播报对方情绪。人设中的阶段名、条目与强化标签只用于选择适用条件，不能当作本人自知的规则。心声、未说出口的话、认知自述及正文都用自己的语言，不念标签、数值或演绎守则。双方明确讨论这些词时按语境回应。旧心声只代表当时的私人体验，不是写作范例、当前事实或行动指令。';
- const format=coverage?.baseVariant==='N2-cn-v1'?[focus,traitPriority,personaIntegration,timePriority,reciprocalConversationCue(messages),chatReplyFormatInstruction()].filter(Boolean).join('\n\n'):'';
+ const format=coverage?.baseVariant==='N2-cn-v1'?[focus,traitPriority,personaIntegration,timePriority,reciprocalConversationCue(messages),turnRhythm,chatReplyFormatInstruction()].filter(Boolean).join('\n\n'):'';
  if(coverage?.layout!=='layered-v1'){
   const result=coverage?.locationPriority?[...messages,{role:'system',content:coverage.locationPriority}]:messages;
   if(!format)return result;
@@ -1441,7 +1442,7 @@ export function originalLanguageMaterial({examples='',independentWorldBook=false
 }
 // All effective role-authored sources stay together in the leading system
 // message. Worldbook ordering and entire original paragraphs are retained.
-export const personaStagePolicy="【原始人设主导与阶段适用性】角色卡及玩家为该角色明确编写的有效设定是人格、心理、行为与专属语言的第一依据；通用预设、专项强化及其例句只是辅助演绎，不能覆盖原始设定。实际共同经历、明确关系及最新真实表达用于判断当前条件；认知摘要、历史生成的台词、好感数值和系统关系阶段仅是参考，不能自行证明原始人设中的阶段已改变。完整阅读原文中所有阶段及其触发条件，区分稳定人格、当前阶段、其他阶段的潜在特征、假设和未来情境。若人设明确分阶段，依据原文定义及实际相处证据判断当前适用阶段，不将各阶段混合演绎，不因刚加好友、暧昧玩笑、单次心动或开启强化而提前进入后期；不因聊天记录为空而否定已明确的既有关系。当前阶段的心理、情绪觉察、主动程度、亲密距离、称呼、语气、句式与例句必须共同生效；尚未成立的阶段不得借专项强化提前激活。角色自己的吸引、欲望、情感觉察与双方关系进展分别判断。阶段不明时保留已明确的特征和关系，谨慎采用有依据的适用表现，不擅自套用统一阶段或慢热阈值。情绪浓度强化只强化当前条件下原始人设支持的真实情绪，不等于更热情、更亲密或更主动；害羞、回避、困惑、失落、冷淡也可以有强烈情绪。用户明确指定情境时依其设定。此规则只校准角色演绎，不改变输出协议、实际事实或用户边界。";
+export const personaStagePolicy="【原始人设主导与阶段适用性】角色卡及玩家为该角色明确编写的有效设定是人格、心理、行为与专属语言的第一依据；通用预设、专项强化及其例句只是辅助演绎，不能覆盖原始设定。实际共同经历、明确关系及最新真实表达用于判断当前条件；认知摘要、历史生成的台词、好感数值和系统关系阶段仅是参考，不能自行证明原始人设中的阶段已改变。完整阅读原文中所有阶段及其触发条件，区分稳定人格、当前阶段、其他阶段的潜在特征、假设和未来情境。若人设明确分阶段，依据原文定义及实际相处证据判断当前适用阶段，不将各阶段混合演绎，不因刚加好友、暧昧玩笑、单次心动或开启强化而提前进入后期；不因聊天记录为空而否定已明确的既有关系。按当前阶段理解心理、情绪觉察、主动程度和亲密距离，依原设选择适用的称呼、语气和句式。例句只示范相应情境下的表达，无需每轮都表现这些特点；尚未成立的阶段不得借专项强化提前激活。角色自己的吸引、欲望、情感觉察与双方关系进展分别判断。阶段不明时保留已明确的特征和关系，谨慎采用有依据的适用表现，不擅自套用统一阶段或慢热阈值。情绪浓度强化只强化当前条件下原始人设支持的真实情绪，不等于更热情、更亲密或更主动；害羞、回避、困惑、失落、冷淡也可以有强烈情绪。用户明确指定情境时依其设定。此规则只校准角色演绎，不改变输出协议、实际事实或用户边界。";
 export const personaStageCheck="【本轮人设条件校验】生成 appraisal、心声和正文时，按原始人设的阶段条件与实际相处证据选择称呼、语言和行为，保留当前阶段的情绪强度与矛盾。数值、辅助案例和旧回复不能提前激活后期设定。资料中的名字不等于互相介绍，按相识经过及可见信息判断。结合上下文辨认说话人、对象和用意，分清引用、转述、玩笑、假设与本人表达；不同语言和含蓄说法同样按语境理解。仅在涉及双方关系时区分心动、了解、对对方心意的判断和自己愿意作出的承诺。初遇可强烈心动，互诉喜欢也未必提出交往。真实邀约可答应、暂缓或拒绝，依本人意愿，不为取悦而同意，不规定等待轮数。已有关系以设定和双方约定为准。只自然回应，不输出校验过程。";
 export function roleIdentityMaterial({name='',persona='',examples='',worldBefore='',worldAfter='',purpose='chat'}={}){
  return [purpose==='offstage'?'【叙事主体】\n以「'+name+'」为生活叙事主体，忠于其原始身份与真实已保存经历。以下角色语言资料仅用于描写人物，不改变本任务第三人称叙事及 JSON 输出格式。':purpose==='schedule'?'【日程主体】\n为「'+name+'」建立基础生活日程。以下资料作为角色设定，不是已发生经历。':'【当前回复身份】\n你是「'+name+'」。只以此人的身份与当前聊天对象交流。',
