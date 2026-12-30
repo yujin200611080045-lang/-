@@ -24,7 +24,7 @@ if(typeof document!=='undefined'){
  shell.textContent='正在检查登录…';
  try{
   const {startPhoneAccount}=await import('./phone-account.mjs?v=13');
-  await enterPhone({shell,trace,authenticate:startPhoneAccount,load:()=>import('./phone-boot.mjs?v=891')});
+  await enterPhone({shell,trace,authenticate:startPhoneAccount,load:()=>import('./phone-boot.mjs?v=892')});
  }catch(error){
   trace.mark('startup-error');
   main.hidden=true;

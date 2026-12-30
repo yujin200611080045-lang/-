@@ -27,7 +27,8 @@ test('exact black and white image values are accepted as existing wallpaper asse
 });
 test('default tone, explicit overrides and genuine photos do not leak between pages',()=>{
  const f=make(),{scope,db,root,page,preview,meta}=f;const call=(expr,args={})=>Object.assign(scope,args)&&vm.runInContext(expr,scope);
- call('beSetBackgroundTone()');assert.equal(root.dataset.beTone,'black');
+ call('beSetBackgroundTone()');assert.equal(root.dataset.beTone,'white');assert.equal(meta.content,'#ffffff');
+ db.defaultBackgroundTone='black';call('beSetBackgroundTone()');assert.equal(root.dataset.beTone,'black');assert.equal(meta.content,'#000000');
  db.defaultBackgroundTone='white';call('beSetBackgroundTone()');assert.equal(root.dataset.beTone,'white');assert.equal(meta.content,'#ffffff');
  call('beApplyFullWallpaper(page,beSolidWallpapers.black,"chat")',{page});assert.equal(root.dataset.beTone,'black');assert.equal(page.dataset.wallpaper,undefined);
  call('beApplyWallpaper(preview,beSolidWallpapers.white,"desktop")',{preview});assert.equal(root.dataset.beTone,'black');assert.equal(preview.dataset.beSolidBackground,'white');
