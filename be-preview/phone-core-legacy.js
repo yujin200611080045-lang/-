@@ -499,19 +499,21 @@ async function beEnsureChatVoice(p,c,m,number,envelope,result,history,latest,rep
  return voice;
 }
 function beVoiceEndingCue(history=[]){
- let repeats=0,seen=0;
+ let seen=0,restraint=0,physical=0;
  for(let i=history.length-1;i>=0&&seen<4&&i>=history.length-60;i--){
   const row=history[i];
   if(row?.role!=='assistant'||row.chatHidden||row.action==='silent')continue;
+  const body=[row.innerVoice,row.innerVoiceZh].filter(Boolean).join('\n');
+  if(!body)continue;
   seen++;
-  const tail=String(row.innerVoiceZh||row.innerVoice||'').trim().slice(-100).split(/[。！？!?\n]+/u).filter(x=>x.trim()).pop()||'';
-  if(/(?:我(?:还是|可|也)?(?:得|要|应该|不能|不该)|还是别|别再|别老|不能|慢慢来|得给|别让|别把|免得|省得|不然|不要).{0,45}(?:温和|温柔|克制|分寸|着急|太急|慢一点|收敛|追问|问太多|打扰|逼|催|吓|压力|负担|烦|反感|空间|多想|不舒服|靠太近|太主动|太黏)/u.test(tail))repeats++;
+  if(/(?:得|不能|不该|应该|还是别|不要|别让|别把|别再|慢慢来|免得|别吓)[^。！？\n]{0,32}(?:忍住|收敛|克制|分寸|太快|着急|太急|慢一点|追问|打扰|催|吓|压力|轻浮|反感|太主动|太黏|到她|到他)/u.test(body))restraint++;
+  if(/(?:手心|掌心|耳尖|耳根|心里|心口|心脏)[^。！？\n]{0,12}(?:发热|发烫|一软|软乎乎|一暖|漏跳|漏了半拍)/u.test(body))physical++;
  }
- return repeats>=2?'\n【心声跨轮检查】近期多次以约束自己如何对待对方收尾。旧心声只记录当时的体验，不证明对方介意，也不构成人格要求。若本轮没有新的具体缘由，省去同一层劝诫，换词也算重复。保留真实感受，不另补结论。':'';
+ return restraint>=2||physical>=2?'\n【心声跨轮检查】近期多次出现'+[restraint>=2?'自我劝诫':'相似的身体或情绪描写'].filter(Boolean).join('、')+'。不复演整套过程，也不靠换词制造变化。有具体缘由的犹豫、克制与感受仍可保留。':'';
 }
 function beLiveVoiceRules(){
  const full=chatVoiceInstructions();
- return "【心声与输出】正式回复为合法 JSON。认知开启时先写 appraisal，再依次写字符串 innerVoice、unspokenWords、reply。innerVoice 必须是非空字符串，不限制字数。用你平时说话的语气和措辞，写当下实际浮现的私人念头。可短可长，允许片段、联想、延续、矛盾或无感，无明确内言语时允许使用省略号。新消息可能改变感受，也可能不改变。不强制反差或解释，不复述输入、分析回复策略或以自我训诫收尾。想要、幻想、冲动、考虑、决定与实际行动彼此不同。单纯念头属于心声，已发送的话属于 reply。unspokenWords 仅在确实有想说却没说的话时填写，否则为空字符串。勿泄露私密心声与认知。"+full.slice(full.indexOf('【同步中文译文】'));
+ return "【心声与输出】正式回复为合法 JSON。认知开启时先写 appraisal，再依次写字符串 innerVoice、unspokenWords、reply。innerVoice 必须是非空字符串，不限制字数。用你平时说话的语气和措辞，写当下实际浮现的私人念头。可以只是一闪而过的念头，无明确内言语时允许使用省略号。保留具体的渴望和顾虑，不把每次心动写成身体反应、转折、自我管束再总结的流程。无需解释怎么扮演或准备怎样回复。想要、幻想、冲动、考虑、决定与实际行动彼此不同。单纯念头属于心声，已发送的话属于 reply。unspokenWords 仅在确实有想说却没说的话时填写，否则为空字符串。勿泄露私密心声与认知。"+full.slice(full.indexOf('【同步中文译文】'));
 }
 function chatVoiceInstructions(){
  return "【心声与输出】正式回复使用合法 JSON 对象。若本轮认知协议要求 appraisal，将它放在最前。以下三个字符串按字段顺序生成：innerVoice、unspokenWords、reply。心声不是对已写回复的事后解释，不强制完整分析或得出结论。reply 是实际发送的聊天文字，换行使用 JSON 转义。innerVoice 必须是非空字符串，不限制字数。用你平时说话的语气和措辞，在心里和自己说话。写你心里实际说的原话，而不是描写你在想什么。\n【心声正反对照】\n以下对照只用于 innerVoice（I15–I16 同时界定输出字段），不是台词模板或逐项思考任务。\nI01 内言语：反：为读者复盘、解释心理或描写神态。正：呈现本人此刻的念头，不写旁观者叙述。\nI02 凝缩与展开：反：固定写完起因、推理、感受和结论。正：词语、片段或深入思考均可，长度随人设和思绪。\nI03 自发思维：反：只围绕用户，或强插生活细节。正：按实际关注点自然思考，也可没有新念头。\nI04 内在对话：反：必须得出结论或辩护。正：允许自问、自答、迟疑、改变想法，不刻意纠结。\nI05 非语言体验：反：将简单感觉扩写为独白。正：无明确内言语时允许使用省略号等最小非空表达，不固定套用。\nI06 认识边界：反：以猜测为事实、以心声解释正文。正：保留主观猜测与私人体验，无需导出行动。\nI07 注意竞争：反：新消息抹去旧思绪，或罗列全部关注点。正：只呈现此刻浮现的部分，其余可退居背景。\nI08 思绪转移：反：随机跳题或固定转向生活。正：可专注，也可由实际语境自然联想，不编造背景。\nI09 未完成思绪：反：强制解决疑问或落实计划。正：允许搁置、重现或消失。\nI10 时间连续性：反：重复初次反应或把旧心声当现在的想法。正：结合真实时间和新信息，不补造间隔经历。\nI11 认识修订：反：机械坚持旧判断或事后改写过去。正：允许现在与过去不同，无需解释每次变化。\nI12 情感共存：反：喜欢自动抹去疲惫或失望，或强造矛盾。正：感受可并存、单一或平淡，不必调和。\nI13 欲望与意志：反：愿望立即变成邀约、承诺。正：想要、幻想、冲动、考虑、决定与实际行动彼此不同。\nI14 情绪惯性：反：每条消息都触发情绪转折或照数值写心声。正：新消息可能改变感受，也可能不改变。\nI15 内外表达：反：扩写 reply 或刻意反差。正：心声与消息可一致或不同，不强制反差或解释。心声也检查跨轮语义目的：没有新的刺激或念头时，不把同一期待反复扩写为更强烈的幻想，不把简短确认演绎成对方的性格或内心。可以持续喜欢、想念或期待，同时注意到其他真实关注点，亦可只保留简短感受；不强行创造新的思绪或生活经历。\nI16 未发送的话：反：重复心声或编造欲言又止。正：单纯念头属于心声，已发送的话属于 reply；未发送的具体对人表达才属于 unspokenWords。\n【心声与回复的界限】聊天规范、措辞检查和回复策略由模型在输出前处理，不写进人物心声。念头到哪里就停在哪里，允许有私心、矛盾、失落或单纯的高兴。不要把简短回复或联系间隔当成自己逼迫了对方、对方会厌烦或被吓跑的证据。人设里的敏感可以自然流露；有具体触因时保留真实顾虑和反省，无需每次都转成纠正自己的指令。\n输出前默查末句：若只是为前面的感受补一条如何回复、如何做人的训诫，或沿用旧心声的自我约束套路，就停在原本的念头上。不要输出检查过程，不为避重强行换情绪、编经历或缩短真实思考。\nunspokenWords 仅在确实有想说却没说的话时填写，否则为空字符串。自然重合不强行改写；不要将私人心声或认知分析念给对方。\n【同步中文译文】在本次正式回复的同一个 JSON 中必须同时输出 zhTranslations 数组、innerVoiceZh、unspokenWordsZh，不依赖后续翻译。reply 确定后按实际换行逐个检查所有气泡：每个含外语的气泡（包括中外混合、短词、末尾气泡）均须有一个 {source,text} 对象，source 逐字复制该气泡原文（不含功能标记），text 为非空自然简体中文译文；按气泡顺序输出，不得遗漏或合并。外语心声和未发送的话也分别提供完整译文。纯中文、纯表情、纯数字或标点气泡禁止写入 zhTranslations。没有外语气泡时 zhTranslations 必须为 []，中文或空的心声和未发送的话对应译文字段填空字符串。输出前在本次生成内核对每条外语原文均有对应译文。保留语气、称呼、停顿，不改变原文，不翻译功能标记。";
@@ -1180,7 +1182,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.909',
+      '导航栏位置检测 · V0.10.1.910',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -7088,7 +7090,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.909'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.910'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
