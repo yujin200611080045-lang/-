@@ -36,3 +36,11 @@ test('desktop, automatic photo capture and existing chat controls are wired',()=
  assert.match(rows,/beChatPhotoAction\(this,false\)/);
  assert.match(rows,/beChatPhotoAction\(this,true\)/);
 });
+
+test('role gallery uses an independent page class and an inset header',()=>{
+ const page=slice('function beAlbumPage()','async function beChatPhotoAction(');
+ assert.match(page,/class="beRoleGallery"/);
+ assert.ok(!page.includes('class="beAlbumPage"'));
+ assert.match(page,/class="beRoleGalleryHeader"/);
+ assert.match(read('lab.html'),/\.beRoleGalleryHeader\{[^}]*padding-top:var\(--be-page-safe-top/);
+});

@@ -1196,7 +1196,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.914',
+      '导航栏位置检测 · V0.10.1.915',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -7201,8 +7201,8 @@ function beAlbumPage(){
  const c=db.cards.find(row=>row.id===beAlbumRoleId)||card(),all=beAlbumRows(c);
  beAlbumRoleId=c.id;
  const visible=beAlbumCategory==='all'?all:all.filter(row=>row.category===beAlbumCategory),limit=120;
- shell.innerHTML=header('相册')+'<section class="beAlbumPage"><div class="beAlbumTop"><label>角色 <select data-role></select></label><button data-upload>上传照片</button><input type="file" accept="image/*" multiple hidden></div><nav aria-label="照片分类"></nav><output aria-live="polite"></output><div class="beAlbumGrid"></div></section>';
- const root=shell.querySelector('.beAlbumPage'),roles=root.querySelector('[data-role]'),file=root.querySelector('input'),upload=root.querySelector('[data-upload]'),out=root.querySelector('output'),grid=root.querySelector('.beAlbumGrid');
+ shell.innerHTML='<section class="beRoleGallery"><header class="beRoleGalleryHeader"><button type="button" onclick="openApp(\'home\')" aria-label="返回桌面">‹</button><h1>相册</h1></header><div class="beAlbumTop"><label>角色 <select data-role></select></label><button data-upload>上传照片</button><input type="file" accept="image/*" multiple hidden></div><nav aria-label="照片分类"></nav><output aria-live="polite"></output><div class="beAlbumGrid"></div></section>';
+ const root=shell.querySelector('.beRoleGallery'),roles=root.querySelector('[data-role]'),file=root.querySelector('input'),upload=root.querySelector('[data-upload]'),out=root.querySelector('output'),grid=root.querySelector('.beAlbumGrid');
  for(const role of db.cards)roles.add(new Option(role.name,role.id,role.id===c.id,role.id===c.id));
  roles.onchange=()=>{beAlbumRoleId=roles.value;beAlbumCategory='all';beAlbumPage()};
  for(const [id,name] of Object.entries({all:'全部',...beAlbumCategories})){
@@ -7230,7 +7230,7 @@ function beAlbumPage(){
   }
   try{
    await beAlbumSave(c,rows);
-   if(view==='album'&&beAlbumRoleId===c.id){beAlbumPage();shell.querySelector('.beAlbumPage output').textContent=failures?'已处理 '+rows.length+' 张，'+failures+' 张无法读取':'已上传 '+rows.length+' 张'}
+   if(view==='album'&&beAlbumRoleId===c.id){beAlbumPage();shell.querySelector('.beRoleGallery output').textContent=failures?'已处理 '+rows.length+' 张，'+failures+' 张无法读取':'已上传 '+rows.length+' 张'}
   }catch(e){out.textContent=e.message}
   finally{file.value='';upload.disabled=false}
  };
@@ -7307,7 +7307,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.914'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.915'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
