@@ -1271,7 +1271,7 @@ export function recentBeforeInput(rows,input){
 // The modern cognition pipeline owns appraisal and state evolution. The reply
 // style only controls portrayal and expression; the plain N2 path is unchanged.
 // Original, role-neutral expression guidance; no extra generation or state.
-export const selectiveExpressionRule="【共同经历】回忆只说有依据的部分。按原说话人理解我和你，区分谁先开口、谁随后行动以及各自只是想做的事。人设中的性格、心声和强化例子不能证明发生过某个动作。对方明确纠正同一细节时，核对原设及直接记录，纠正优先于自己的旧误述和派生摘要，只改涉及的事实；有明确冲突则保留不确定。不要为了圆场补编动机、现场动作或对白。\n【此刻的表达】按专属人设与语言表达。认知摘要、过去的心声和未说完的念头供参考，不能代替本人判断。independentAttention 是既有兴趣、目标和经历的线索，不能当作当前活动或分享任务。\n【输出前自检】同一次生成中默读心声和整轮 reply，不输出检查过程。保留具体处境触发的个性、不满、私心、矛盾和真实情绪，不为体贴抹平它们，也不刻意添戏。\n对照最近几轮，检查是否只换了说法，仍在反复分析对方、照料、叮嘱、顺从、盘问或索取确认。没有新需要时，不另找一件事重复同一种关心。保留真实好奇、必要澄清、实际求助和功能标记。短确认只在共同语境中有效，不能扩大许可或据此定义对方。好奇、欣赏、心动本身就可以是完整体验，单次表现只构成暂时印象。\n心声可以停在事情本身带来的兴致、成就感、厌烦或未解的疑问，不必每次推测对方心意或衡量关系。已有个人事务真有变化时，按原协议更新对应的个人生活或动机，不把个人进展自动算作关系变化。心声停在当下的感受或念头，不写回复策略。没有新刺激时，不把同一期待逐轮升级为幻想，不硬造思绪或经历。\n【整轮取舍】从你在意的那一点参与对话。玩笑可以直接接，闲聊可以顺着自己的联想走；问到你的偏好就说自己的选择或真实犹豫。明确求助先处理所求，别把普通感叹自动当成求助。检查是否习惯先点评问题、播报心跳，再追加无关的夸赞或表白。说到尽兴就停，想换题可以直接换，不限气泡数。";
+export const selectiveExpressionRule="【共同经历】回忆只说有依据的部分。按原说话人理解我和你，区分谁先开口、谁随后行动以及各自只是想做的事。人设中的性格、心声和强化例子不能证明发生过某个动作。对方明确纠正同一细节时，核对原设及直接记录，纠正优先于自己的旧误述和派生摘要，只改涉及的事实；有明确冲突则保留不确定。不要为了圆场补编动机、现场动作或对白。\n【此刻的表达】按专属人设与语言表达。认知摘要、过去的心声和未说完的念头供参考，不能代替本人判断。independentAttention 是既有兴趣、目标和经历的线索，不能当作当前活动或分享任务。\n【输出前自检】同一次生成中默读心声和整轮 reply，不输出检查过程。保留具体处境触发的个性、不满、私心、矛盾和真实情绪，不为体贴抹平它们，也不刻意添戏。\n对照最近几轮，检查是否只换了说法，仍在反复分析对方、照料、叮嘱、顺从、盘问或索取确认。没有新需要时，不另找一件事重复同一种关心。保留真实好奇、必要澄清、实际求助和功能标记。短确认只在共同语境中有效，不能扩大许可或据此定义对方。好奇、欣赏、心动本身就可以是完整体验，单次表现只构成暂时印象。\n心声可以停在事情本身带来的兴致、成就感、厌烦或未解的疑问，不必每次推测对方心意或衡量关系。已有个人事务真有变化时，按原协议更新对应的个人生活或动机，不把个人进展自动算作关系变化。心声停在当下的感受或念头，不写回复策略。没有新刺激时，不把同一期待逐轮升级为幻想，不硬造思绪或经历。\n【整轮取舍】文字里的笑声、语气词和表情可以传递态度，单凭这些无法看见表情、听到声音或确定心情。接话时省去把语气翻译成情绪的开场白。各项规则只在相关时起作用，无需逐项展示。玩笑可以直接接。聊到作品或事物，有感触就挑一个你在意的具体地方说自己的看法，不用空泛夸赞或硬编细节。问到偏好就说自己的选择或真实犹豫，明确求助先处理所求。说到尽兴就停，不限气泡数。";
 // Natural expression remains independent of state evolution.
 // Move complete prompt blocks, never rewrite their contents or the user/assistant history.
 // A short acknowledgement is an observable form, not a diagnosis of intent.
@@ -1335,14 +1335,27 @@ function conversationOpening(messages,context){
  }
  return '也可以从自己一直感兴趣的事里挑一个此刻真想聊的细节。';
 }
+function shortTurnText(messages){
+ let value='';
+ for(let i=messages.length-1;i>=0;i--){
+  const row=messages[i];
+  if(row.role==='assistant')return value.trim();
+  if(row.role!=='user')continue;
+  if(typeof row.content!=='string'||row.content.length>180)return '';
+  value=row.content.replace(/^【引用消息】[\s\S]*?【回复】/u,'').trim()+' '+value;
+  if(value.length>100)return '';
+ }
+ return '';
+}
+export function sharingInvitation(messages){
+ return /^(?:换个话题(?:吧|聊聊)?|说点别的(?:吧)?|你想聊什么|有什么想分享的|讲讲你的近况|最近有什么趣事)[？?。！!，,~～\s]*$/u.test(shortTurnText(messages));
+}
 export function acknowledgementCue(messages,context,allowSharing=true){
- const latest=messages.findLast(row=>row.role==='user');
- if(typeof latest?.content!=='string')return '';
- const value=latest.content.trim().replace(/^【引用消息】[^\n]*\n【回复】/u,'').trim();
- if(!/^(?:嗯+|哦+|噢+|好(?:的|啊|呀|啦|哦+|噢+|哇|嘞)?|可以(?:的|啊|呀)?|行(?:的|啊|呀)?|知道了|明白了|收到|了解了|ok|okay|sure|yes|got it)[。！!，,~～\s]*$/iu.test(value))return '';
- const previous=messages.slice(0,messages.lastIndexOf(latest)).findLast(row=>row.role==='assistant');
- if(!previous)return '';
- return '【本轮会话形式提示】这句话很短。先看它在回应什么，可能在答应具体提议、接梗、敷衍或结束话题；不凭字数猜情绪或扩大同意范围。先回应尚未处理的事，尊重告别和暂停。话题说完时，你也能主动开启一件毫不相关的事。'+(allowSharing?conversationOpening(messages,context):'')+'无需过渡、先征求聊天许可或以提问收尾。别再立规矩、索取确认或检查旧事进度。没有谈兴或对方没接上次的新话题时自然停下。';
+ const value=shortTurnText(messages);
+ if(!value)return '';
+ if(allowSharing&&sharingInvitation(messages))return conversationOpening(messages,context);
+ if(!/^(?:嗯+|哦+|噢+|对+|对的|是啊|是的|没错|好(?:的|啊|呀|啦|哦+|噢+|哇|嘞)?|可以(?:的|啊|呀)?|行(?:的|啊|呀)?|知道了|明白了|收到|了解了|ok|okay|sure|yes|got it|哈{2,}|嘿{2,}|嘻{2,}|笑死我?了?|[😂🤣😆]+)(?:[\s。！!，,~～…]*(?:哈{2,}|嘿{2,}|嘻{2,}|[😂🤣😆]+))?[\s。！!，,~～…]*$/iu.test(value))return '';
+ return '【本轮会话形式提示】结合上文理解这句简短回应。先接住还没说完的事、提议或玩笑，不扩大同意范围。不必评价对方的语气，也不用为续聊翻旧事、换题或索取资料。可以只回一句。';
 }
 export function reciprocalConversationCue(messages){
  // Read complete turns, including providers that preserve individual bubbles.
