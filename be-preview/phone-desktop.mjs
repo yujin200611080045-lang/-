@@ -703,7 +703,20 @@ export function attachDesktopDrag(root,initialPage,onPage,onMove,savedGrid=[],le
  fit(savedGrid);turn(initialPage);
  const observer=new ResizeObserver(()=>{if(!root.isConnected){observer.disconnect();return}if(!press&&!settling&&!rotationPanel)fit(layout)});
  observer.observe(viewport);
- viewport.addEventListener('scroll',()=>{if(press?.ghost||!viewport.clientWidth)return;clearTimeout(scrollTimer);root.dataset.bePaging='true';scrollTimer=setTimeout(()=>{delete root.dataset.bePaging;if(root.isConnected&&viewport.clientWidth)show(Math.round(viewport.scrollLeft/viewport.clientWidth))},140)},{passive:true});
+ function settlePage(){
+  clearTimeout(scrollTimer);scrollTimer=0;
+  if(!root.isConnected||press?.ghost)return;
+  const width=viewport.clientWidth,left=viewport.scrollLeft;
+  delete root.dataset.bePaging;
+  if(width)show(Math.round(left/width));
+ }
+ viewport.addEventListener('scroll',()=>{
+  if(press?.ghost)return;
+  clearTimeout(scrollTimer);
+  if(!scrollTimer)root.dataset.bePaging='true';
+  scrollTimer=setTimeout(settlePage,100);
+ },{passive:true});
+ viewport.addEventListener('scrollend',()=>{if(scrollTimer)settlePage()},{passive:true});
  const tileOf=t=>t?.closest?.('[data-desktop-item]');
  function begin(t,x,y,id,mouse){
   if(!t||press||settling||rotationPanel)return;

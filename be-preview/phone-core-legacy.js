@@ -1035,7 +1035,14 @@ function beGroupPage(){const g=beGroupData().find(x=>x.id===beActiveGroup);if(!g
   page.querySelector('.chatComposerAction').innerHTML=beMonoIcon('reply');
  }
  page.querySelector('form').onsubmit=e=>beSendGroup(e,g.id);input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();page.querySelector('form').requestSubmit()}};const image=beWallpaperImage(beWallpaperTarget('messages'));if(image)beApplyFullWallpaper(page,image,'chat');if(!mono)activeChatContrast=window.__beChatContrast.attachChatContrast(page,image||beSolidWallpapers[beDefaultBackground()],window.__beChatContrast.chatBubbleAppearance());bePaintGroup(g);requestAnimationFrame(()=>{if(page.isConnected){bePositionChatComposer();page.querySelector('#messages').scrollTop=page.querySelector('#messages').scrollHeight}})}
-function bePaintGroup(g){const page=shell.querySelector('.beGroupPage');if(view!=='groupchat'||beActiveGroup!==g.id||!page)return;const el=page.querySelector('#chatRows');window.__beChatImageSources.begin();let last=0;const partsMarkup=g.messages.map(x=>{const self=x.role==='user',c=self?mask():db.cards.find(c=>c.id===x.cid),dt=new Date(x.time),ms=dt.getTime(),stamp=Number.isFinite(ms)&&(!last||ms-last>1800000);if(Number.isFinite(ms))last=ms;const parts=self?[x.content]:splitBubbles(x.content);return (stamp?beStampMarkup(chatDayLabel(x.time)+' '+dt.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})): '')+'<div class="chatcluster '+(self?'self':'other')+'">'+(c?avatarMarkup(c,'avatar'):'')+'<div class="chatstack">'+(!self?'<small class="beGroupSpeaker">'+esc(c?.name||'成员')+'</small>':'')+parts.map(v=>'<div class="bubble"><span class="chatBubbleInk">'+esc(v)+'</span></div>').join('')+'</div></div>'});const changed=window.__bePatchChatRows(el,partsMarkup);window.__beChatImageSources.prune();const messages=page.querySelector('#messages');if(changed)messages.scrollTop=messages.scrollHeight;page.querySelector('[type=submit]').disabled=beGroupBusy.has(g.id);const status=page.querySelector('[data-status]'),label=beGroupErrors.get(g.id)||(beGroupBusy.has(g.id)?'正在输入…':'');if(status.textContent!==label)status.textContent=label;if(changed)activeChatContrast?.refresh()}
+function bePaintGroup(g,older=false){const page=shell.querySelector('.beGroupPage');if(view!=='groupchat'||beActiveGroup!==g.id||!page)return;const el=page.querySelector('#chatRows');window.__beChatImageSources.begin();const messages=page.querySelector('#messages');
+ const oldHeight=older?messages.scrollHeight:0,oldTop=older?messages.scrollTop:0;
+ const start=older?Math.max(0,(page._groupStart??0)-60):page._groupStart??Math.max(0,g.messages.length-60);
+ page._groupStart=start;
+ let more=page.querySelector('[data-group-older]');
+ if(start&&!more){more=document.createElement('button');more.type='button';more.dataset.groupOlder='';more.textContent='查看更早消息';more.style.cssText='display:block;margin:8px auto;padding:10px 16px;background:transparent;color:inherit;font-size:13px';more.onclick=()=>bePaintGroup(g,true);messages.insertBefore(more,el)}
+ if(!start)more?.remove();
+ let last=0;const partsMarkup=g.messages.slice(start).map(x=>{const self=x.role==='user',c=self?mask():db.cards.find(c=>c.id===x.cid),dt=new Date(x.time),ms=dt.getTime(),stamp=Number.isFinite(ms)&&(!last||ms-last>1800000);if(Number.isFinite(ms))last=ms;const parts=self?[x.content]:splitBubbles(x.content);return (stamp?beStampMarkup(chatDayLabel(x.time)+' '+dt.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})): '')+'<div class="chatcluster '+(self?'self':'other')+'">'+(c?avatarMarkup(c,'avatar'):'')+'<div class="chatstack">'+(!self?'<small class="beGroupSpeaker">'+esc(c?.name||'成员')+'</small>':'')+parts.map(v=>'<div class="bubble"><span class="chatBubbleInk">'+esc(v)+'</span></div>').join('')+'</div></div>'});const changed=window.__bePatchChatRows(el,partsMarkup);window.__beChatImageSources.prune();if(changed)messages.scrollTop=older?oldTop+messages.scrollHeight-oldHeight:messages.scrollHeight;page.querySelector('[type=submit]').disabled=beGroupBusy.has(g.id);const status=page.querySelector('[data-status]'),label=beGroupErrors.get(g.id)||(beGroupBusy.has(g.id)?'正在输入…':'');if(status.textContent!==label)status.textContent=label;if(changed)activeChatContrast?.refresh()}
 async function beSendGroup(e,id){const g=beGroupData().find(x=>x.id===id),m=mask();if(!g)return;e.preventDefault();if(beGroupBusy.has(id))return;const taskBusy=experimentBusy();if(taskBusy)return alert('请等待：'+taskBusy);const input=e.currentTarget.elements.message,value=input.value.trim();if(!value)return;beGroupBusy.add(id);beGroupErrors.delete(id);input.value='';const p={...preset()},number=experimentNumber();g.messages.push({role:'user',content:value,time:new Date().toISOString()});bePaintGroup(g);try{await save();for(const cid of g.members){const c=db.cards.find(x=>x.id===cid);if(!c)continue;const raw=await request(p,[{role:'system',content:chatPersonaContext(c,m)+'\n你正在群聊「'+g.name+'」中，以自己身份发言。只根据群聊记录回复，不泄露私人聊天。可以选择不发言，输出 [SILENT]。只输出自己的发言。每个完整句子单独一行。'},{role:'user',content:JSON.stringify(g.messages.slice(-40).map(x=>({speaker:x.role==='user'?'用户':db.cards.find(c=>c.id===x.cid)?.name||'成员',content:x.content})))}],'chat',number,null,{promptRoute:'chat.group'});if(raw.trim()&&raw.trim()!=='[SILENT]'){g.messages.push({role:'assistant',cid,content:raw.trim(),time:new Date().toISOString()});await save();bePaintGroup(g)}}}catch(e){beGroupErrors.set(id,'回复失败：'+e.message)}finally{beGroupBusy.delete(id);bePaintGroup(g);beContactRefresh()}}
 function socialRows(){const list=socialContacts().filter(x=>x.c.name.toLowerCase().includes(socialQuery.toLowerCase()));if(socialTab==='contacts')return beContactRows(list);if(socialTab==='messages')return beGroupData().filter(g=>g.messages.length&&g.name.toLowerCase().includes(socialQuery.toLowerCase())).map(beGroupRow).join('')+ (list.filter(x=>x.last).sort((a,b)=>String(b.last.time||'').localeCompare(String(a.last.time||''))).map(socialRow).join('')||'<div class="socialempty">暂无消息<br><button onclick="socialChoose(\'contacts\')">去联系人聊天</button></div>');return list.sort((a,b)=>a.c.name.localeCompare(b.c.name,'zh-CN')).map(socialRow).join('')+'<p class="socialcount">'+list.length+' 位联系人</p>'}
 
@@ -1148,7 +1155,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.880',
+      '导航栏位置检测 · V0.10.1.881',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -3000,7 +3007,9 @@ function beWeatherArtEditor(id){
 
 function beDesktopWidgetTiles(state,preview=false,mountainId=preview?'beMountainGrainPreview':'beMountainGrain'){
  const {calendarMarkup,tablerSvg}=window.__beDesktop;
- const m=mask(),src=m?.avatar;
+ const placed=preview||!state.pages?null:new Set(state.pages.flat());
+ const needed=id=>!placed||placed.has(id);
+ const m=needed('clock')?mask():null,src=m?.avatar;
  const avatar=typeof src==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src)?'<img alt="当前面具头像" src="'+esc(src)+'">':esc(m?.name?.slice(0,1)||'be');
  const now=new Date();
  const time=preview?beClockTime(now):'';
@@ -3009,19 +3018,19 @@ function beDesktopWidgetTiles(state,preview=false,mountainId=preview?'beMountain
  const weatherControl=preview?weatherContent:'<button type="button" class="beWeatherButton" aria-label="天气设置">'+weatherContent+'</button>';
  const noteContent='<span class="beNoteHeading">桌面便签'+tablerSvg('note')+'</span><span class="beNoteText" style="font-family:'+window.__beDesktop.widgetFontFamily(state.noteFont)+'">'+esc(state.note||(preview?'今天想做的事，写在这里。':'点这里写便签'))+'</span>';
  return {
-  atmosphere:beWeatherArt('atmosphere',state.weatherEffects.atmosphere,preview),
-  weatherorb:beWeatherArt('weatherorb',state.weatherEffects.weatherorb,preview),
+  atmosphere:!needed('atmosphere')?'':beWeatherArt('atmosphere',state.weatherEffects.atmosphere,preview),
+  weatherorb:!needed('weatherorb')?'':beWeatherArt('weatherorb',state.weatherEffects.weatherorb,preview),
   clock:'<div class="beHeaderWrap beWidget"'+(preview?'':' data-desktop-item="clock" tabindex="0"')+'><section class="beHeader bePaper" aria-label="时间和头像"><div class="beClockBlock"><div class="beTime"'+(preview?'':' id="beHomeTime"')+'>'+time+'</div><span class="beDate"'+(preview?'':' id="beHomeDate"')+'>'+date+'</span></div><div class="bePortrait">'+avatar+'</div></section></div>',
   weather:'<div class="beWeatherWrap beWidget"'+(preview?'':' data-desktop-item="weather"')+'><section class="beWeather bePaper" aria-label="天气组件">'+weatherControl+'<svg class="beMountain" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><defs><filter id="'+mountainId+'"><feTurbulence type="fractalNoise" baseFrequency=".25" numOctaves="3" result="noise"/><feComposite in="noise" in2="SourceGraphic" operator="in" result="grain"/><feBlend in="SourceGraphic" in2="grain" mode="multiply"/></filter></defs><g filter="url(#'+mountainId+')"><path data-mountain-layer="far" fill="'+state.mountainColors.far+'" d="M0 22 40 40 70 25 112 51 155 8 200 39 242 21 282 62 329 13 365 35 400 20V120H0Z"/><path data-mountain-layer="middle" fill="'+state.mountainColors.middle+'" d="M0 43 37 65 68 35 104 70 142 39 178 72 224 34 259 49 295 24 334 61 372 42 400 56V120H0Z"/><path data-mountain-layer="near" fill="'+state.mountainColors.near+'" d="M0 72 35 62 68 120 113 65 156 92 196 68 236 113 274 70 313 101 353 65 400 85V120H0Z"/><path data-mountain-layer="tips" fill="'+state.mountainColors.tips+'" d="m68 120-18-39 18 18 16-18Zm168-7-18-29 18 13 14-14Zm77-12-12-24 12 11 11-9Z"/></g></svg></section></div>',
   calendar:'<section class="beWidget beExtraWidget bePaper" aria-label="迷你日历"'+(preview?'':' data-desktop-item="calendar" tabindex="0"')+'>'+(preview?calendarMarkup(now):'')+'</section>',
-  portraitfade:bePortraitWidget('portraitfade',state.portraitAppearance.portraitfade,preview),
-  floatingtime:bePortraitWidget('floatingtime',state.portraitAppearance.floatingtime,preview),
-  dualclock:window.__beDesktop.dualClockMarkup(state.dualClock,{roles:db.cards,activeRoleId:db.cid,now,preview}),
-  pagecalendar:window.__beDesktop.pageCalendarMarkup(db.todoTasks,{now,preview}),
-  timeslit:window.__beDesktop.timeSlitMarkup(state.timeSlit,{roles:db.cards,activeRoleId:db.cid,now,preview}),
-  foldedletter:window.__beDesktop.foldedLetterMarkup(state.foldedLetter,{preview}),
-  courses:window.__beCourses.courseTileMarkup(preview),
-  todo:window.__beTodo.todoTileMarkup(preview),
+  portraitfade:!needed('portraitfade')?'':bePortraitWidget('portraitfade',state.portraitAppearance.portraitfade,preview),
+  floatingtime:!needed('floatingtime')?'':bePortraitWidget('floatingtime',state.portraitAppearance.floatingtime,preview),
+  dualclock:!needed('dualclock')?'':window.__beDesktop.dualClockMarkup(state.dualClock,{roles:db.cards,activeRoleId:db.cid,now,preview}),
+  pagecalendar:!needed('pagecalendar')?'':window.__beDesktop.pageCalendarMarkup(db.todoTasks,{now,preview}),
+  timeslit:!needed('timeslit')?'':window.__beDesktop.timeSlitMarkup(state.timeSlit,{roles:db.cards,activeRoleId:db.cid,now,preview}),
+  foldedletter:!needed('foldedletter')?'':window.__beDesktop.foldedLetterMarkup(state.foldedLetter,{preview}),
+  courses:!needed('courses')?'':window.__beCourses.courseTileMarkup(preview),
+  todo:!needed('todo')?'':window.__beTodo.todoTileMarkup(preview),
   note:preview?'<div class="beWidget bePaper beNoteTile">'+noteContent+'</div>':'<button type="button" class="beWidget bePaper beNoteTile" data-desktop-item="note">'+noteContent+'</button>',
  };
 }
@@ -3411,11 +3420,12 @@ function beDesktopLaunch(root){
   if(btn&&e.isPrimary!==false)warm(btn.dataset.beApp);
  },{passive:true});
  // Warm only small, frequently used forms, one per idle slot.
- if(window.requestIdleCallback&&!navigator.connection?.saveData){
+ if(!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'')){
+  const idle=window.requestIdleCallback?fn=>window.requestIdleCallback(fn):fn=>setTimeout(fn,850);
   const queue=['settings','cards','chatsettings'];
   loaders.set('chatsettings',window.__beLoadChatSettings);
-  const next=()=>window.requestIdleCallback(()=>{
-   if(!root.isConnected||document.hidden||pending)return;
+  const next=()=>idle(()=>{
+   if(!root.isConnected||document.hidden||pending||view!=='home')return;
    Promise.resolve(warm(queue.shift())).then(()=>{if(queue.length)next()});
   });
   next();
@@ -3470,19 +3480,20 @@ function beHomePage(){
    ' aria-label="'+name+(live.has(key)?'':'（占位）')+'"'+(inDock?' title="'+name+'"':'')+
    '><span class="beTile bePaper">'+glyph+'</span>'+(inDock?'':'<span class="beAppName">'+name+'</span>')+'</button>';
  }
- const tiles=Object.fromEntries(entries.map(([key,name])=>[key,appTile(key,name)]));
+ const placed=new Set(state.pages.flat());
+ const tiles=Object.fromEntries(entries.filter(([key])=>placed.has(key)&&!state.dock.includes(key)).map(([key,name])=>[key,appTile(key,name)]));
  const dock='<nav class="beDock" aria-label="常用 App">'+
   state.dock.map(key=>appTile(key,entries.find(([id])=>id===key)[1])).join('')+'</nav>';
  Object.assign(tiles,beDesktopWidgetTiles(state));
- for(const [id,a] of Object.entries(state.foldWidgets))tiles[id]='<div class="beWidget beFoldWidgetTile" data-desktop-item="'+id+'" tabindex="0" role="button" aria-label="折面双影，点击编辑">'+window.__beDesktop.foldWidgetMarkup(a,id.split('-')[1])+'</div>';
- for(const [id,a] of Object.entries(state.lyricWidgets))tiles[id]='<div class="beWidget beLyricWidgetTile" data-desktop-item="'+id+'" tabindex="0" role="button" aria-label="音乐歌词条，点击编辑">'+window.__beDesktop.lyricWidgetMarkup(a,window.__beMusic?.getState())+'</div>';
- for(const [id,a] of Object.entries(state.photos))tiles[id]='<div class="beWidget bePhotoTile" data-desktop-item="'+id+'" tabindex="0" aria-label="'+window.__beDesktop.photoTileFormats[id.split('-')[1]].name+'">'+bePhotoTileMarkup(a,id.split('-')[1])+'</div>';
- for(const [id,a] of Object.entries(state.strips))tiles[id]='<div class="beWidget beStripTile" data-desktop-item="'+id+'" tabindex="0" aria-label="影像切片">'+beStripMarkup(a,false,window.__beDesktop.stripFormat(id))+'</div>';
- for(const [id,c] of Object.entries(state.candies))tiles[id]='<div class="beWidget bcTile" data-desktop-item="'+id+'" tabindex="0" aria-label="双人棒棒糖">'+beCandyMarkup(c)+'</div>';
- for(const [id,a] of Object.entries(state.snowflakes))tiles[id]='<div class="beWidget beSnowTile" data-desktop-item="'+id+'" tabindex="0" role="button" aria-label="雪花照片，拨动旋转，点击编辑">'+window.__beSnowflake.snowflakeMarkup(a)+'</div>';
- for(const [id,a] of Object.entries(state.floatingProfiles))tiles[id]='<div class="beWidget beFloatingProfileTile" data-desktop-item="'+id+'" tabindex="0" role="button" aria-label="悬浮名片，点击编辑">'+window.__beFloatingProfile.floatingProfileMarkup(a,beFloatingProfileContext())+'</div>';
- for(const [id,a] of Object.entries(state.terrariums))tiles[id]='<div class="beWidget beTerrariumTile" data-desktop-item="'+id+'" tabindex="0" role="button" aria-label="微缩生态球，轻点涟漪，双击编辑">'+window.__beTerrarium.terrariumMarkup(a)+'</div>';
- for(const [id,a] of Object.entries(state.peaceApples))tiles[id]='<div class="beWidget beAppleTile" data-desktop-item="'+id+'" tabindex="0" role="button" aria-label="平安果水晶球，轻点飘雪，在美化中编辑">'+window.__bePeaceApple.peaceAppleMarkup(a)+'</div>';
+ for(const [id,a] of Object.entries(state.foldWidgets))if(placed.has(id))tiles[id]='<div class="beWidget beFoldWidgetTile" data-desktop-item="'+id+'" tabindex="0" role="button" aria-label="折面双影，点击编辑">'+window.__beDesktop.foldWidgetMarkup(a,id.split('-')[1])+'</div>';
+ for(const [id,a] of Object.entries(state.lyricWidgets))if(placed.has(id))tiles[id]='<div class="beWidget beLyricWidgetTile" data-desktop-item="'+id+'" tabindex="0" role="button" aria-label="音乐歌词条，点击编辑">'+window.__beDesktop.lyricWidgetMarkup(a,window.__beMusic?.getState())+'</div>';
+ for(const [id,a] of Object.entries(state.photos))if(placed.has(id))tiles[id]='<div class="beWidget bePhotoTile" data-desktop-item="'+id+'" tabindex="0" aria-label="'+window.__beDesktop.photoTileFormats[id.split('-')[1]].name+'">'+bePhotoTileMarkup(a,id.split('-')[1])+'</div>';
+ for(const [id,a] of Object.entries(state.strips))if(placed.has(id))tiles[id]='<div class="beWidget beStripTile" data-desktop-item="'+id+'" tabindex="0" aria-label="影像切片">'+beStripMarkup(a,false,window.__beDesktop.stripFormat(id))+'</div>';
+ for(const [id,c] of Object.entries(state.candies))if(placed.has(id))tiles[id]='<div class="beWidget bcTile" data-desktop-item="'+id+'" tabindex="0" aria-label="双人棒棒糖">'+beCandyMarkup(c)+'</div>';
+ for(const [id,a] of Object.entries(state.snowflakes))if(placed.has(id))tiles[id]='<div class="beWidget beSnowTile" data-desktop-item="'+id+'" tabindex="0" role="button" aria-label="雪花照片，拨动旋转，点击编辑">'+window.__beSnowflake.snowflakeMarkup(a)+'</div>';
+ for(const [id,a] of Object.entries(state.floatingProfiles))if(placed.has(id))tiles[id]='<div class="beWidget beFloatingProfileTile" data-desktop-item="'+id+'" tabindex="0" role="button" aria-label="悬浮名片，点击编辑">'+window.__beFloatingProfile.floatingProfileMarkup(a,beFloatingProfileContext())+'</div>';
+ for(const [id,a] of Object.entries(state.terrariums))if(placed.has(id))tiles[id]='<div class="beWidget beTerrariumTile" data-desktop-item="'+id+'" tabindex="0" role="button" aria-label="微缩生态球，轻点涟漪，双击编辑">'+window.__beTerrarium.terrariumMarkup(a)+'</div>';
+ for(const [id,a] of Object.entries(state.peaceApples))if(placed.has(id))tiles[id]='<div class="beWidget beAppleTile" data-desktop-item="'+id+'" tabindex="0" role="button" aria-label="平安果水晶球，轻点飘雪，在美化中编辑">'+window.__bePeaceApple.peaceAppleMarkup(a)+'</div>';
  const pages=state.pages.map((items,i)=>
   '<section class="beDesktopPage" aria-label="桌面第 '+(i+1)+' 页"><div class="beApps">'+items.filter(key=>!state.dock.includes(key)).map(key=>tiles[key]).join('')+'</div></section>'
  ).join('');
@@ -3584,10 +3595,12 @@ function beSolidTone(image){return image===beSolidWallpapers.white?'white':image
 function beBackgroundTone(image){return beSolidTone(image)||(image?'custom':beDefaultBackground())}
 function beSetBackgroundTone(image=''){
  const root=document.documentElement,tone=beBackgroundTone(image);
- root.dataset.beDefaultTone=beDefaultBackground();
- root.dataset.beTone=tone;
+ const base=beDefaultBackground();
+ if(root.dataset.beDefaultTone!==base)root.dataset.beDefaultTone=base;
+ if(root.dataset.beTone!==tone)root.dataset.beTone=tone;
  const meta=document.querySelector('meta[name="theme-color"]');
- if(meta)meta.content=tone==='white'?'#ffffff':'#000000';
+ const color=tone==='white'?'#ffffff':'#000000';
+ if(meta&&meta.content!==color)meta.content=color;
 }
 function beClearWallpaper(element){
  if(!element)return;
@@ -6910,7 +6923,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.880'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.881'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -6945,7 +6958,7 @@ function updateChatControls(){
  const busy=bePrivateChatBusy();if(stickers&&stickers.disabled!==busy)stickers.disabled=busy;
  const rows=$('chatRows'),composerBar=$('message')?.closest?.('.composer'),settings=$('status')?.closest?.('.chathead')?.querySelector('button:last-child');
  if(rows)rows.inert=socialSwitchSaving;if(composerBar)composerBar.inert=socialSwitchSaving;if(settings)settings.disabled=socialSwitchSaving;
- const composer=$('message');if(composer&&!composer.dataset.submitWatch){composer.dataset.submitWatch='1';composer.addEventListener('input',updateChatControls);composer.addEventListener('compositionend',updateChatControls)}
+ const composer=$('message');if(composer&&!composer.dataset.submitWatch){composer.dataset.submitWatch='1';const syncSend=()=>{if(!reply)return;const disabled=bePrivateChatBusy()||(!composer.value.trim()&&!beHasUnansweredBubble());if(reply.disabled!==disabled)reply.disabled=disabled};composer.addEventListener('input',syncSend);composer.addEventListener('compositionend',syncSend)}
  if(reply){const disabled=busy||(!composer?.value.trim()&&!beHasUnansweredBubble());if(reply.disabled!==disabled)reply.disabled=disabled;}
  if(status){const label=bePrivateChatStatus()||(beChatTheme()==='monochrome'?beMonoTime():'');if(status.textContent!==label)status.textContent=label;}
 }

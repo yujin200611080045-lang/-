@@ -41,7 +41,7 @@ import {CognitiveCore,acknowledgementCue,splitCognitiveReply,parseCognitivePaylo
 import * as chatContrast from './chat-contrast.mjs?v=17';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
-import * as desktop from './phone-desktop.mjs?v=77';
+import * as desktop from './phone-desktop.mjs?v=78';
 import { mountCourseWidget,courseTileMarkup } from './phone-course-widget.mjs?v=5';
 import {mountTodoWidget,todoTileMarkup,openTodoAppearance} from './phone-todo-widget.mjs?v=4';
 import { openCourseEditor } from './phone-course-editor.mjs?v=3';
@@ -491,7 +491,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=880',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=881',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
