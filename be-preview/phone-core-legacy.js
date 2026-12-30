@@ -1155,7 +1155,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.889',
+      '导航栏位置检测 · V0.10.1.890',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -5950,6 +5950,21 @@ async function beCognitiveChat(c,m,messages,msg,when,index,p,number,replyCoverag
    return metrics.finishReason==='length'?{...result,parse:'invalid',delta:null,error:'模型输出达到长度限制'}:result;
   }};
 }
+function beFormalReplyPayload(messages,coverage,scope,model){
+ const systems=messages.filter(row=>row.role==='system'),history=messages.filter(row=>row.role!=='system');
+ if(!systems.length||messages[0]?.role!=='system')throw Error('正式聊天缺少系统提示词');
+ const content=systems.map(row=>String(row.content??'')).join('\n\n'),source=coverage?.roleSource;
+ let audit=null;
+ if(source){
+  if(scope&&(source.roleId!==scope.roleId||source.maskId!==scope.maskId))throw Error('当前会话与角色资料不匹配，已阻止错误请求');
+  if(!source.identityMaterial||!systems[0].content.includes(source.identityMaterial)||!content.includes('【完整角色人设】\n'+source.persona)||source.language.trim()&&!content.includes(source.language)||source.worldBefore&&!content.includes(source.worldBefore)||source.worldAfter&&!content.includes(source.worldAfter))throw Error('角色人设、世界书或补充资料不完整，已阻止错误请求');
+  audit={roleId:source.roleId,maskId:source.maskId,roleName:source.roleName,personaChars:source.persona.length,languageChars:source.language.length,worldBookCount:source.worldBookCount,worldBookChars:source.worldBefore.length+source.worldAfter.length,complete:true,personaFirst:systems[0].content.indexOf(source.identityMaterial)<systems[0].content.indexOf('【辅助演绎规则 · 不替代原始人设】'),model,strongPersonaFidelity:coverage?.strongPersonaFidelity===true&&content.includes('【情绪浓度强化】')};
+ }
+ // Preserve the original positions of system messages without duplicating identity instructions.
+ if(coverage?.layout==='layered-v1')return {messages:messages.slice(),audit,transport:'layered-system'};
+ return {messages:[{...systems[0],content},...history],audit,transport:'single-system'};
+}
+async function beGuardedChatRequest(p,cog,number,traceMeta,metrics,history,latest){
 function beChatTimeAnchor(rows,clock,core){
  const own=clock?.roleLocal,peer=clock?.playerDeviceLocal;
  if(!own?.time||!peer?.time)return rows;
@@ -5968,21 +5983,6 @@ function beChatTimeAnchor(rows,clock,core){
  const i=rows.findLastIndex(r=>r.role==='system');
  return i<0?rows:rows.map((row,j)=>j===i?{...row,content:row.content+'\n\n'+lines.join('\n')}:row);
 }
-function beFormalReplyPayload(messages,coverage,scope,model){
- const systems=messages.filter(row=>row.role==='system'),history=messages.filter(row=>row.role!=='system');
- if(!systems.length||messages[0]?.role!=='system')throw Error('正式聊天缺少系统提示词');
- const content=systems.map(row=>String(row.content??'')).join('\n\n'),source=coverage?.roleSource;
- let audit=null;
- if(source){
-  if(scope&&(source.roleId!==scope.roleId||source.maskId!==scope.maskId))throw Error('当前会话与角色资料不匹配，已阻止错误请求');
-  if(!source.identityMaterial||!systems[0].content.includes(source.identityMaterial)||!content.includes('【完整角色人设】\n'+source.persona)||source.language.trim()&&!content.includes(source.language)||source.worldBefore&&!content.includes(source.worldBefore)||source.worldAfter&&!content.includes(source.worldAfter))throw Error('角色人设、世界书或补充资料不完整，已阻止错误请求');
-  audit={roleId:source.roleId,maskId:source.maskId,roleName:source.roleName,personaChars:source.persona.length,languageChars:source.language.length,worldBookCount:source.worldBookCount,worldBookChars:source.worldBefore.length+source.worldAfter.length,complete:true,personaFirst:systems[0].content.indexOf(source.identityMaterial)<systems[0].content.indexOf('【辅助演绎规则 · 不替代原始人设】'),model,strongPersonaFidelity:coverage?.strongPersonaFidelity===true&&content.includes('【情绪浓度强化】')};
- }
- // Preserve the original positions of system messages without duplicating identity instructions.
- if(coverage?.layout==='layered-v1')return {messages:messages.slice(),audit,transport:'layered-system'};
- return {messages:[{...systems[0],content},...history],audit,transport:'single-system'};
-}
-async function beGuardedChatRequest(p,cog,number,traceMeta,metrics,history,latest){
  beInspectStart(cog,metrics,metrics.isReroll===true);
  let capPrepared=false,capEvidence='',searchFinished=false;const rule=beSearchRoleRule(p,cog);
  return window.__beChatRepeat.generateSingleChatReply({
@@ -6945,7 +6945,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.889'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.890'});
 }
 function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
