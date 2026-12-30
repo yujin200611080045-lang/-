@@ -1202,7 +1202,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.921',
+      '导航栏位置检测 · V0.10.1.924',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -4728,8 +4728,7 @@ function beOfflineSharedMemory(c,m,thread,query,reroll,historyWindow,when){
 }
 const beOfflineSummaryActive=new Set();let beOfflineSummaryRepairRunning=false;
 let beOfflineSummaryRunning=false,beOfflineEndRunning=null,beOfflineRecoveryRunning=null,beOfflineSceneRunning=null;
-const beOfflineSceneAttempts=new Map();
-const beOfflineRecoveryAttempts=new Map();
+
 // A staged historical replay stays private until the entire chronology can be
 // committed. Retain at most one in-memory checkpoint; invalidate on source or
 // cognitive changes instead of allowing stale deltas to overwrite live state.
@@ -4867,7 +4866,7 @@ async function beOfflineRecoverCognition(c,m,manual=true,progress=()=>{}){
  const pendingChat=branch.history.filter(r=>r.needsRecompute&&r.replyId).map(r=>byEvent.get(r.eventId)?.time).filter(t=>Number.isFinite(Date.parse(t)));
  if(!missing.length&&!pendingChat.length){if(beOfflineRecoveryCheckpoint?.key===key)beOfflineRecoveryCheckpoint=null;return true;}
  const from=new Date(Math.min(...missing.map(r=>Date.parse(r.chapter.time)),...pendingChat.map(t=>Date.parse(t)))).toISOString();
- beOfflineRecoveryRunning=key;beOfflineRecoveryAttempts.set(key,Date.now());
+ beOfflineRecoveryRunning=key;
  let ownsPending=false,hub=oldHub,messages=thread.messages.slice(),completed=0,currentTask=null,total=0,lastCompletedTime=null,replayHistory=[],signature=null;
  try{
   const available=new Set(rows.map(r=>r.chapter.id));
@@ -4947,7 +4946,7 @@ async function beOfflineRecoverCognition(c,m,manual=true,progress=()=>{}){
   if(ownsPending){pending=false;ownsPending=false}
   if(m.offlineThreads?.[c.id]!==original||db.cognitiveHub!==oldHub||experimentBusy())throw Error('相处或认知记录已改变，请重新补算');
   await beOfflineSave(c,m,{...thread,messages,cognitionError:''},hub);
-  beOfflineRecoveryCheckpoint=null;beOfflineRecoveryAttempts.delete(key);return true;
+  beOfflineRecoveryCheckpoint=null;return true;
  }catch(error){
   if(ownsPending){pending=false;ownsPending=false}
   if(error?.code!=='BE_TASK_DEFERRED'&&m.offlineThreads?.[c.id]===original&&db.cognitiveHub===oldHub){
@@ -4988,7 +4987,7 @@ async function beOfflineRecoverScene(c,m,manual=true){
  const original=m.offlineThreads?.[c.id],thread=api.offlineThread(m.offlineThreads,c.id),all=api.offlineSceneRecoveryRows(thread);
  if(!all.length||!manual&&!api.offlineNeedsSceneTail(thread))return true;
  const tasks=manual?all:all.slice(-3);
- beOfflineSceneRunning=key;beOfflineSceneAttempts.set(key,Date.now());
+ beOfflineSceneRunning=key;
  let ownsPending=false;
  try{
   const messages=thread.messages.slice();
@@ -5004,7 +5003,7 @@ async function beOfflineRecoverScene(c,m,manual=true){
   if(ownsPending){pending=false;ownsPending=false}
   if(m.offlineThreads?.[c.id]!==original||experimentBusy())throw Error('相处记录已更新，请重试');
   await beOfflineSave(c,m,{...thread,messages,sceneStateError:''});
-  beOfflineSceneAttempts.delete(key);return true;
+  return true;
  }catch(error){
   if(ownsPending){pending=false;ownsPending=false}
   if(error?.code!=='BE_TASK_DEFERRED'&&m.offlineThreads?.[c.id]===original){try{await beOfflineSave(c,m,{...thread,sceneStateError:error?.message??'场景补算失败'})}catch{}}
@@ -5180,38 +5179,7 @@ function beOfflineCommitHub(c,m,hub,chapter,prior,delta,context,{reroll=false,sc
  const offlineBehavior=api.offlineBehaviorReview(chapter,observed,context);
  return core.commit(hub,scope,{id:uid(),source:'offline',time:chapter.time,witnessRoleId:c.id,maskId:m.id,branchId:scope.branchId,access:'participated',offlineChapterId:chapter.id,offlineSceneId:sceneId,messageIds:[...new Set([chapter.id,...inputs.map(r=>r.id),...observed.map(r=>r.messageId)])],observed,audit:{perceptionVersion:1,...(chapter.experienceCaptured?{experienceCaptured:true}:{}),offlineBehavior,parse:noEvidence?'no-evidence':delta?'ok':'missing',raw:delta?JSON.stringify(delta).slice(0,16000):'',context}},delta);
 }
-// Accepted sources are already durable. Repair only the latest failed fast analysis.
-async function beOfflineRecoverLatest(c,m,chapterId,context){
- const api=window.__beOffline,core=window.__beCognitive.CognitiveCore,scope=beCognitiveScope(c,m);
- const original=m.offlineThreads?.[c.id],thread=api.offlineThread(m.offlineThreads,c.id),oldHub=db.cognitiveHub,branch=core.view(oldHub,scope);
- const task=api.offlineRecoveryRows(thread,branch).find(r=>r.chapter.id===chapterId&&r.pending);
- if(!task||!context)return true;
- const byId=new Map(branch.events.map(e=>[e.id,e]));
- if(branch.history.some(r=>!r.invalidated&&!r.discarded&&r.offlineChapterId!==chapterId&&Date.parse(byId.get(r.eventId)?.time)>=Date.parse(task.chapter.time)))return false;
- const same=()=>db.cognitiveHub===oldHub&&m.offlineThreads?.[c.id]===original;
- const {chapter,inputs,index,sceneId}=task,existing=chapter.cognitionPerceptions??chapter.sceneState?.perceptions;
- let ownsPending=false;
- try{
-  pending=true;ownsPending=true;
-  const metrics={},raw=await request(beCognitivePreset(c),api.offlineRecoveryMessages(context,chapter,inputs,existing),'offline-cognitive-immediate',beCognitiveExperiment(scope),null,{metrics,silent:true});
-  if(['length','content_filter','error','refusal'].includes(metrics.finishReason))throw Error('即时认知未完整返回');
-  const result=api.offlineRecoveryResult(raw,chapter,inputs,existing);
-  if(!same())return false;
-  const patched={...chapter,cognitionPerceptions:result.perceptions,cognitionRecovery:result.noEvidence?'noEvidence':'complete'};
-  const base=core.rewindOfflineRecovery(oldHub,scope,chapter.time);
-  const hub=beOfflineCommitHub(c,m,base,patched,inputs,result.delta,context,{sceneId,noEvidence:result.noEvidence===true});
-  const row=core.view(hub,scope).history.findLast(r=>r.offlineChapterId===chapter.id&&!r.invalidated&&!r.discarded);
-  if(!row||!result.noEvidence&&row.applied!==true)throw Error('即时认知未通过校验');
-  const messages=thread.messages.map((r,i)=>i===index?patched:r);
-  pending=false;ownsPending=false;
-  await beOfflineSave(c,m,{...thread,messages,cognitionError:''},hub);
-  return true;
- }catch(error){
-  if(ownsPending){pending=false;ownsPending=false}
-  if(same())try{await beOfflineSave(c,m,{...thread,cognitionError:beOfflineRecoveryError(error)})}catch{}
-  return false;
- }finally{if(ownsPending)pending=false}
-}
+
 function beOfflineActive(key){return view==='offlinechat'&&beOfflineTarget()?.key===key}
 function beOfflineApplyHeadingImage(page,image){
  if(!page)return;
@@ -5354,10 +5322,21 @@ async function beOfflineChangeReply(index,expected,action,fields={}){
   return true;
  }catch(error){console.warn('Offline chapter change failed',error);if(action!=='edit')alert('操作未完成，请稍后重试。');return false}
 }
+function beOfflineTraitNotes(c,m){
+ const notes={
+  'strong-persona':'保留原设中强烈或不讨好的部分。由本人价值排序决定做或不做，不为和谐抹去分歧。',
+  'gentle-daddy':'照顾落在先注意、先承担的小事上，语气可以轻快亲昵，给对方留决定权。人设允许时自称哥哥，不自称哥。不训人或把关怀写成控制。',
+  'husband-like':'从记得的细节和实际分工中自然参与生活，也保留自己的工作、偏好与忙闲。不能由此推定婚姻或亲密权限。',
+  'insecure-self':'被评价或靠近在意的人时可能低估自己，误判、迟疑和想靠近可以同时存在。熟悉的领域仍有主见，不循环道歉、自贬或退让。',
+  'concealed-intensity':'在意的程度和外露的程度可以不同。让未说出口的欲望影响选择，不自动写成监视、威胁或占有。',
+  'emotional-gravity':'一件事对他有多重，可由之后还记得什么、愿付什么代价体现。情绪可延续，不反复宣誓、崩溃或自我牺牲。'
+ };
+ return beOnlinePresetEntries().filter(e=>e.group==='人设强化'&&Object.hasOwn(notes,e.id)&&beOnlinePresetEnabled(e,c,m)).map(e=>notes[e.id]).join('\n');
+}
 function beOfflineBuildPrompt(c,m,thread,{presetOverride,reroll=false,chapterId,chapterTime,captureCognition,captureQualityEvidence}={}){
  const api=window.__beOffline,scope=beCognitiveScope(c,m),sceneMessages=api.offlineActiveMessages(thread),latest=sceneMessages.at(-1)?.content??'';
  const preceding=sceneMessages.slice(-3,-1).map(r=>r.content.slice(-1200)).join('\n'),query=[preceding,latest].filter(Boolean).join('\n');
- const world=window.__beDesktop.offlineWorldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),sceneMessages);
+ const world=window.__beDesktop.offlineWorldBookContext(window.__beDesktop.orderedWorldBookEntries(db.sharedWorldBook??[],c.worldBook,c.id),api.offlineWorldRows(sceneMessages));
  const core=window.__beCognitive.CognitiveCore,enabled=core.view(db.cognitiveHub,scope).enabled;
  const historyWindow=api.offlinePromptHistoryWindow(sceneMessages,thread.range),sceneElapsed=api.offlineElapsedTimeline(sceneMessages);
  const anchor=api.offlineSceneAnchor(sceneMessages,new Date()),ongoing=sceneMessages.some(r=>r.role==='assistant');
@@ -5372,7 +5351,7 @@ function beOfflineBuildPrompt(c,m,thread,{presetOverride,reroll=false,chapterId,
  const persona=chatPersonaContext(c,m),sample=languageOriginal(c).trim();
  const dialogueStyle=sample?resolveChatPlaceholders(sample,c,m,chatMaskProfile(c,m)):'';
  captureQualityEvidence?.([persona,dialogueStyle,world.before,world.after,publicChatIdentity(c,m),beInitialRelationshipPrompt(c,m),beCognitiveRelationship(c,m),...sceneMessages.slice(-12).map(r=>r.content)]);
- const messages=api.offlinePrompt({newMeeting:api.offlineActiveStart(thread)>0,persona,dialogueStyle:dialogueStyle&&!persona.includes(dialogueStyle)?dialogueStyle:'',identity:publicChatIdentity(c,m),worldBefore:world.before,worldAfter:world.after,relationship:[bePersonaPeerIdentity(c,m),beInitialRelationshipPrompt(c,m),beCognitiveRelationship(c,m)].filter(Boolean).join('\n\n'),memory:fallbackMemory,sharedMemory:beOfflineSharedMemory(c,m,thread,query,reroll,historyWindow,when),historyWindow,cognition,commitCognition:enabled,range:thread.range,messages:sceneMessages,preset:selected,sceneClock:offlineClock?.roleLocal?JSON.stringify(offlineClock.roleLocal):'',reroll,resolveRule:value=>typeof resolveChatPlaceholders==='function'?resolveChatPlaceholders(value,c,m,chatMaskProfile(c,m)):value});
+ const messages=api.offlinePrompt({traitNotes:beOfflineTraitNotes(c,m),newMeeting:api.offlineActiveStart(thread)>0,persona,dialogueStyle:dialogueStyle&&!persona.includes(dialogueStyle)?dialogueStyle:'',identity:publicChatIdentity(c,m),worldBefore:world.before,worldAfter:world.after,relationship:[bePersonaPeerIdentity(c,m),beInitialRelationshipPrompt(c,m),beCognitiveRelationship(c,m)].filter(Boolean).join('\n\n'),memory:fallbackMemory,sharedMemory:beOfflineSharedMemory(c,m,thread,query,reroll,historyWindow,when),historyWindow,cognition,commitCognition:enabled,range:thread.range,messages:sceneMessages,preset:selected,sceneClock:offlineClock?.roleLocal?JSON.stringify(offlineClock.roleLocal):'',reroll,resolveRule:value=>typeof resolveChatPlaceholders==='function'?resolveChatPlaceholders(value,c,m,chatMaskProfile(c,m)):value});
  window.__beOffline.assertOfflineWorldBookDelivery(messages,world);
   const commission=!reroll?beCommissionInstruction(c,m,thread):'';
  if(commission){const review=api.OFFLINE_PRE_OUTPUT_REVIEW,body=messages[0].content;messages[0]={...messages[0],content:review&&body.endsWith(review)?body.slice(0,-review.length)+commission+'\n\n'+review:body+'\n\n'+commission};}
@@ -5415,15 +5394,17 @@ function beOfflinePresetPage(){
  const p=draft.preset,locked=p.builtin,ro=locked?'disabled':'';
  const row=(e,i)=>'<details data-entry="'+i+'"><summary><span data-drag aria-label="拖动排序">⠿</span><span style="flex:1">'+esc(e.name)+'</span><small>'+esc(e.enabled?'启用':'关闭')+'</small><span>›</span></summary><div class="bePresetEntry"><label><input data-field="enabled" type="checkbox" '+(e.enabled?'checked':'')+' '+ro+'>启用此条目</label><label>名称<input data-field="name" value="'+esc(e.name)+'" '+ro+'></label><label>分组<input data-field="group" value="'+esc(e.group)+'" '+ro+'></label><label>注入位置<select data-field="phase" '+ro+'><option value="opening" '+(e.phase==='opening'?'selected':'')+'>资料之前</option><option value="writing" '+(e.phase==='writing'?'selected':'')+'>资料之后</option></select></label><label>提示词<textarea data-field="content" '+ro+'>'+esc(e.content)+'</textarea></label>'+(!locked?'<div class="bePresetBtns"><button data-move="-1" type="button">上移</button><button data-move="1" type="button">下移</button><button data-remove type="button">移除条目</button></div>':'')+'</div></details>';
  const renderPhase=phase=>{let group='';return p.entries.map((e,i)=>({e,i})).filter(({e})=>e.phase===phase).map(({e,i})=>{const heading=e.group!==group?'<p class="bePresetGroup">'+esc(e.group)+'</p>':'';group=e.group;return heading+row(e,i)}).join('')};
- const exampleRows=(here?p.examples??[]:[]).map((r,i)=>'<details data-example="'+i+'"><summary><span style="flex:1">'+esc(r.name)+'</span><small>'+r.content.length+' 字 · '+(r.enabled?'启用':'关闭')+'</small><span>›</span></summary><div class="bePresetEntry"><label><input data-example-field="enabled" type="checkbox" '+(r.enabled?'checked':'')+' '+ro+'>参与抽样</label><label>名称<input data-example-field="name" value="'+esc(r.name)+'" '+ro+'></label><label>原文<textarea data-example-field="content" maxlength="24000" '+ro+'>'+esc(r.content)+'</textarea></label>'+(!locked?'<button type="button" data-act="remove-example">移除例文</button>':'')+'</div></details>').join('');
- const exampleSection=!here?'':'<h2>文体例文</h2><p>从启用的不同例文中随机选取最多 5 篇，每篇最多 1200 字，只参考表达，不当作人物经历。预览与实际发送可能抽到不同片段。</p><label><input data-examples-enabled type="checkbox" '+(p.examplesEnabled!==false?'checked':'')+' '+ro+'>启用文体参考</label><p>已收录 '+examples.length+' 篇 · '+(locked?'内置例文':'个人预设例文')+'</p>'+exampleRows+(!locked?'<div class="bePresetBtns"><button data-act="add-example">＋ 新增例文</button></div>':'<p>复制预设后可添加自己的文章。</p>');
+ const examples=p.examples??[],exampleRows=examples.map((r,i)=>'<details data-example="'+i+'"><summary><span style="flex:1">'+esc(r.name)+'</span><small>'+r.content.length+' 字 · '+(r.enabled?'启用':'关闭')+'</small><span>›</span></summary><div class="bePresetEntry"><label><input data-example-field="enabled" type="checkbox" '+(r.enabled?'checked':'')+' '+ro+'>参与抽样</label><label>名称<input data-example-field="name" value="'+esc(r.name)+'" '+ro+'></label><label>原文<textarea data-example-field="content" maxlength="24000" '+ro+'>'+esc(r.content)+'</textarea></label>'+(!locked?'<button type="button" data-act="remove-example">移除例文</button>':'')+'</div></details>').join('');
+ const techniqueSection=here?'':'<h2>线下写作技法</h2>'+Object.entries(api.OFFLINE_WRITING_TECHNIQUES).map(([id,t])=>'<label><input type="checkbox" data-technique="'+id+'" '+(p.techniques?.includes(id)?'checked':'')+' '+ro+'>'+esc(t.name)+'</label>').join('');
+ const exampleSection=techniqueSection+'<h2>文体例文</h2><p>'+(here?'从启用的不同例文中随机选取最多 5 篇，每篇最多 1200 字，只参考表达，不当作人物经历。预览与实际发送可能抽到不同片段。':'同一场景固定选用最多两段，每段最多 1200 字。关闭后只保留文风规则。个人预设的例文设置与此间共享。')+'</p><label><input data-examples-enabled type="checkbox" '+(p.examplesEnabled!==false?'checked':'')+' '+ro+'>启用文体参考</label><p>已收录 '+examples.length+' 篇 · '+(locked?'内置例文':'个人预设例文')+'</p>'+exampleRows+(!locked?'<div class="bePresetBtns"><button data-act="add-example">＋ 新增例文</button></div>':'<p>复制预设后可添加自己的文章。</p>');
  const slot=(name,desc)=>'<div class="bePresetSlot">'+name+' <small>系统注入</small><p>'+desc+'</p></div>';
  shell.innerHTML='<section class="beOfflineSettings"><header class="beOfflineHead"><button data-back aria-label="返回设置">‹</button><strong>'+(here?'此间文风预设':'线下预设')+'</strong><span></span></header><div class="beOfflinePresetPanel"><p class="bePresetActive">当前使用 · '+esc(active.name)+'</p><select data-picker aria-label="选择预设">'+list.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===p.id?'selected':'')+'>'+esc(x.name)+(x.builtin?' · 内置':'')+'</option>').join('')+(!list.some(x=>x.id===p.id)?'<option selected value="'+esc(p.id)+'">'+esc(p.name)+' · 未保存</option>':'')+'</select><div class="bePresetBtns"><button data-act="apply">应用到当前对象</button><button data-act="new">新建</button><button data-act="copy">复制</button><button data-act="import">导入</button><button data-act="export">导出</button></div><p>'+(locked?'内置预设只读，复制后可编辑。':'修改只影响使用此预设的后续篇章。')+'</p>'+(here?'<p>与线下共享预设库；此间只应用文风及例文，始终第三人称有限视角，不继承线下场景规则。</p>':'')+'<label>预设名称<input data-name value="'+esc(p.name)+'" '+ro+'></label><label>叙述人称<select data-pov '+ro+'>'+Object.entries({first:'第一人称',second:'第二人称',third:'第三人称有限',custom:'自定义'}).map(([id,name])=>'<option value="'+id+'" '+(id===p.pov?'selected':'')+'>'+name+'</option>').join('')+'</select></label><textarea data-povtext placeholder="自定义叙述人称" '+(p.pov==='custom'?'':'hidden')+' '+ro+'>'+esc(p.povText)+'</textarea><h2>基础规则</h2>'+renderPhase('opening')+'<h2>人物与场景资料</h2>'+slot('世界书、人物设定、相处对象','原有资料自动注入，无需再次填写。')+slot('关系、认知及记忆','按当前情境读取，保持原有权限。')+slot('场景连续性','承接本篇时间与已发生的行动。')+'<h2>写作规则</h2>' +renderPhase('writing')+exampleSection+(!locked?'<div class="bePresetBtns"><button data-act="add">＋ 新增条目</button><button data-act="save">保存预设</button><button data-act="delete">删除预设</button></div>':'')+slot('叙述视角、篇章格式与字数','格式固定，不影响原有标题、题头与正文排版。')+slot('线下历史与本轮输入','保留原本顺序，最新输入在末尾。')+'<div class="bePresetBtns"><button data-act="preview">'+(here?'预览文风注入':'预览完整提示词')+'</button></div><p data-status role="status"></p></div><input type="file" accept=".json,application/json" data-import hidden></section>';
  beOfflinePaper(shell.querySelector('.beOfflineSettings'),c,m);
  const panel=shell.querySelector('.beOfflinePresetPanel'),picker=panel.querySelector('[data-picker]'),status=panel.querySelector('[data-status]');
  const sync=()=>{if(locked)return p; p.name=panel.querySelector('[data-name]').value;p.pov=panel.querySelector('[data-pov]').value;p.povText=panel.querySelector('[data-povtext]').value;
   for(const el of panel.querySelectorAll('[data-entry]')){const e=p.entries[Number(el.dataset.entry)];for(const field of el.querySelectorAll('[data-field]'))e[field.dataset.field]=field.type==='checkbox'?field.checked:field.value}
-  if(here)p.examplesEnabled=panel.querySelector('[data-examples-enabled]').checked;
+  if(!here)p.techniques=Array.from(panel.querySelectorAll('[data-technique]:checked'),el=>el.dataset.technique);
+  p.examplesEnabled=panel.querySelector('[data-examples-enabled]').checked;
   for(const el of panel.querySelectorAll('[data-example]')){const r=p.examples[Number(el.dataset.example)];for(const field of el.querySelectorAll('[data-example-field]'))r[field.dataset.exampleField]=field.type==='checkbox'?field.checked:field.value}
   return p;
  };
@@ -5482,7 +5463,7 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null){
  const original=thread.messages;
  if(reroll)thread={...thread,range:expected.targetRange??thread.range,messages:original.slice(0,replaceIndex)};
  beOfflineSending=key;beOfflineErrors.delete(key);
- let recovery=null;
+
  try{
   if(text){
    thread={...thread,messages:[...thread.messages,{id:uid(),role:'user',content:text,time:new Date().toISOString()}]};
@@ -5491,34 +5472,18 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null){
   }
   if(beOfflineActive(key))beOfflinePage(reroll?replaceIndex:-1);
   const concurrent=experimentBusy({allowPrivateChats:true,ignoreManualReflection:true,ignoreStorage:true});if(concurrent)throw Error('请稍等，当前还有操作未完成。');
-  const scope=beCognitiveScope(c,m);let cognitiveContext=null,qualityEvidence=[],formatRepaired=false;
+  const scope=beCognitiveScope(c,m);let cognitiveContext=null,qualityEvidence=[];
   const prompt=beOfflineBuildPrompt(c,m,thread,{reroll,chapterId:expected?.id,chapterTime:expected?.time,captureCognition:v=>{cognitiveContext=v},captureQualityEvidence:v=>{qualityEvidence=v}}),commitCognition=!!cognitiveContext;
   const modelPreset=beCognitivePreset(c),writingPreset=api.resolveOfflinePreset(db.offlinePresets,thread.presetId);
-  const traceLabel=[reroll?'重新生成':'篇章回复','V0.10.1.921',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
+  const traceLabel=[reroll?'重新生成':'篇章回复','V0.10.1.924',writingPreset.name,modelPreset.model].filter(Boolean).join(' · ');
   beOfflineRememberPrompt(key,prompt,traceLabel);
   const metrics={},raw=await request(modelPreset,prompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics,silent:true,taskScope:'offline-longform:'+key});
-  let result;
-  try{result=api.offlineResult(raw,thread.range,metrics.finishReason,{commitCognition})}catch(formatError){
-   if(!raw.trim()||metrics.finishReason==='length')throw formatError;
-   const repairMetrics={};
-   const repairPrompt=[...prompt,{role:'assistant',content:raw},{role:'user',content:'请仅整理上一篇的格式，保留完整正文，不改写或缩短；补齐【标题】、【题头】、【正文】三部分，每个标记单独一行。标题如缺失，补写一个取自本篇真实细节、简短而有文学性的题目，不凭空编造情节。最后按要求附上【场景状态】，不得引入新情节。若原文已含 cognition 对象，原样保留，不凭空添加。'}];
-   beOfflineRememberPrompt(key,repairPrompt,'格式补全');
-   const repaired=await request(beCognitivePreset(c),repairPrompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics:repairMetrics,silent:true,taskScope:'offline-longform:'+key});
-   result=api.offlineResult(repaired,thread.range,repairMetrics.finishReason,{commitCognition});formatRepaired=true;
-  }
-  const quality=api.offlineQualityCheck(result,prompt,{evidence:qualityEvidence,styleEvidence:qualityEvidence.slice(0,7)});
-  if(formatRepaired&&quality.repair.length)result={...result,qualityStatus:'review-deferred-after-format-repair'};
-  if(!formatRepaired&&quality.repair.length){
-   try{
-    const qualityMetrics={},qualityPrompt=api.offlineQualityRepairMessages(prompt,result,quality);
-    beOfflineRememberPrompt(key,qualityPrompt,'局部质量复核');
-    const reviewed=await request(modelPreset,qualityPrompt,'offline-longform',beCognitiveExperiment(scope),null,{metrics:qualityMetrics,silent:true,taskScope:'offline-longform:'+key});
-    if(qualityMetrics.finishReason==='length')throw Error('质量复核截断');
-    result=api.offlineApplyQualityRepair(result,quality,reviewed,thread.range,{commitCognition});
-   }catch(error){console.warn('Offline quality review not applied',error);result={...result,qualityStatus:'review-failed-original-kept'};}
-  }
+  const result=api.offlineLocalResult(raw,thread.range,metrics.finishReason,{commitCognition});
+
+  const quality=api.offlineQualityCheck(result,prompt,{evidence:qualityEvidence,styleEvidence:qualityEvidence.slice(0,6)});
+
   const {cognitiveDelta,qualityReview,...chapterResult}=result;
-  chapterResult.qualityStatus=result.qualityStatus??quality.status;
+  chapterResult.qualityStatus=quality.repair.length?'flagged-local':quality.status;
   if(commitCognition&&!chapterResult.truncated){
    const inputs=[],active=api.offlineActiveMessages(thread);for(let i=active.length-1;i>=0&&active[i].role==='user';i--)inputs.unshift(active[i]);
    chapterResult.experienceCaptured=true;chapterResult.cognitionPerceptions=api.offlineCapturePerceptions(chapterResult,inputs);
@@ -5541,11 +5506,11 @@ async function beOfflineGenerate(text,replaceIndex=-1,expected=null){
    const hub=commitCognition?beOfflineCommitHub(c,m,db.cognitiveHub,chapter,api.offlineActiveMessages(current),cognitiveDelta,cognitiveContext):db.cognitiveHub;
    if(commitCognition&&window.__beCognitive.CognitiveCore.view(hub,scope).history.some(r=>r.offlineChapterId===chapter.id&&!r.invalidated&&!r.discarded&&r.applied===true))chapter.cognitionRecovery='complete';
    await beOfflineSave(c,m,{...current,messages:[...current.messages,chapter]},hub,true);
-   if(commitCognition&&!chapter.truncated&&chapter.cognitionRecovery==='pending')recovery=chapter.id;
+
   }
   });
-  if(recovery)await beOfflineRecoverLatest(c,m,recovery,cognitiveContext);
- }catch(error){console.warn('Offline writing failed',error);beOfflineErrors.set(key,'暂时无法续写，已保存的文字不会丢失，可以稍后再试。')}
+
+ }catch(error){console.warn('Offline writing failed',error);beOfflineErrors.set(key,error?.message?.includes('本篇缺少标题')?'本次返回缺少标题、题头或正文，未自动重试。请保留输入并重新生成。':'暂时无法续写，已保存的文字不会丢失，可以稍后再试。')}
  finally{beOfflineSending=null;if(view==='offlinechat')beOfflinePage(beOfflineActive(key)&&reroll?replaceIndex:-1)}
 }
 
@@ -5943,8 +5908,8 @@ function beReflectionTick(){
  // are independent of the scoped reflection lane and never gate its dispatch.
  if(beOfflineRecoveryRunning||beOfflineSceneRunning||beOfflineEndRunning||experimentBusy({allowPrivateChats:true,ignoreManualReflection:true,ignoreStorage:true})||window.__beModelBackgroundReady?.(false,true)===false)return;
  const target=['offlinechat','offlinesettings'].includes(view)?beOfflineTarget():null,c=target?.c??card(),m=target?.m??mask();
- if(target&&window.__beOffline.offlineNeedsSceneTail(target.thread)&&Date.now()-(beOfflineSceneAttempts.get(target.key)??0)>=300000){void beOfflineRecoverScene(c,m,false);return}
- if(c&&m&&beOfflineCognitionPending(c,m).length&&Date.now()-(beOfflineRecoveryAttempts.get(beOfflineKey(c,m))??0)>=300000){void beOfflineRecoverCognition(c,m,false);return}
+
+
  beRunDueOfflineSummaries(c,m,target);
  void coupleAutoTick().catch(error=>console.warn('情侣空间自主任务',error));
 }
@@ -7329,7 +7294,7 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.921'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.924'});
 }
 function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
@@ -8249,7 +8214,7 @@ function beResetRoleBusy(cid=card().id){
 }
 function beResetRoleCaches(cid){
  const matches=key=>{try{const scope=JSON.parse(key);return Array.isArray(scope)&&scope[0]===cid}catch{return false}};
- for(const cache of [beOfflineDrafts,beOfflineErrors,beOfflinePromptTraces,beOnlineMemoryTraces,beOfflineSummaryErrors,beOfflineSummaryAttempts,beOfflineRecoveryAttempts,beOfflineSceneAttempts,beChatStatuses,beChatPerfByScope,beRolePhoneStatus,beRolePhoneDiagnostics,beReflectionLastAttempt,beReflectionRuntime,beReflectionBatchLimit,beCommissionRetry,beLinkedDue])for(const key of cache.keys())if(matches(key))cache.delete(key);
+ for(const cache of [beOfflineDrafts,beOfflineErrors,beOfflinePromptTraces,beOnlineMemoryTraces,beOfflineSummaryErrors,beOfflineSummaryAttempts,beChatStatuses,beChatPerfByScope,beRolePhoneStatus,beRolePhoneDiagnostics,beReflectionLastAttempt,beReflectionRuntime,beReflectionBatchLimit,beCommissionRetry,beLinkedDue])for(const key of cache.keys())if(matches(key))cache.delete(key);
  if(matches(beOfflineRecoveryCheckpoint?.key))beOfflineRecoveryCheckpoint=null;
  beReflectionStatusCache=undefined;
  if(beOfflineSelection?.cid===cid){beOfflineSelection=null;beOfflinePresetDraft=null;}
