@@ -1196,7 +1196,7 @@ function showDockLayout(){
     const viewport=window.visualViewport;
     const pageRect=page.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
     const report=[
-      '导航栏位置检测 · V0.10.1.913',
+      '导航栏位置检测 · V0.10.1.914',
       '主屏幕模式 '+((navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)?'是':'否'),
       '屏幕 '+screen.width+' × '+screen.height,
       '网页 '+innerWidth+' × '+innerHeight,
@@ -3537,7 +3537,7 @@ function beHomePage(){
  game:'<path d="M4 7h16l2 10q0 4-3 3l-4-4H9l-4 4q-3 1-3-3Z"/><path d="M6 11h6m-3-3v6M16 11h.01M19 14h.01" stroke-width="2.2"/>',
  album:'<rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="8" cy="9" r="2"/><path d="m3 17 6-5 4 4 3-3 5 5"/>'
  };
- const live=new Set(dockApps.map(([id])=>id).filter(id=>!['shopping','appstore'].includes(id)));
+ const live=new Set(entries.map(([id])=>id).filter(id=>!['shopping','appstore'].includes(id)));
  function appTile(key,name,inDock=false){
   if(key==='research')return '';
   const glyph=state.style==='paper'&&icons[key]?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[key]+'</svg>':tablerSvg(key,state.style);
@@ -6073,6 +6073,7 @@ function beChatTimeAnchor(rows,clock,core){
     const first=outgoing[0];
     outgoing[0]={...first,content:first.content+'\n可自主发自拍。仅当你想分享或愿意回应索照时，在回复 JSON 顶层与 reply 并列加 "selfie":"具体画面描述"，其余省略。按人设外貌、当下穿着地点与心情，自由选择前置、对镜、侧脸、俯拍、仰拍、局部、全身等任意构图，不重复套用。仅写可见画面，不含隐私资料。reply 保留自然文字，勿模拟附件或声称已发。'};
    }
+   if(role&&owner){const album=beAlbumOffer(role,owner);if(album)outgoing[0]={...outgoing[0],content:outgoing[0].content+album}}
    metrics.promptLayout={...core.replyLayoutStats(outgoing,cog.replyCoverage),...(packed.audit?{roleSource:packed.audit}:{}),transport:packed.transport};
    const offlineMemory=cog.replyCoverage?.sharedOffline??'',scope=cog.scope;
    if(scope?.roleId&&scope?.maskId){const key=JSON.stringify([scope.roleId,scope.maskId]),injected=!!offlineMemory&&outgoing.some(r=>r.role==='system'&&String(r.content).includes(offlineMemory));beOnlineMemoryTraces.delete(key);beOnlineMemoryTraces.set(key,{time:Date.now(),injected,text:injected?offlineMemory:''});if(beOnlineMemoryTraces.size>5)beOnlineMemoryTraces.delete(beOnlineMemoryTraces.keys().next().value)}
@@ -6440,6 +6441,7 @@ async function coupleFinishChatMealPhoto(job){
   const record=db.coupleSpaces?.[job.scopeKey]?.mealBook?.records?.[job.recordKey];if(!record||record.photo)return {photo:!!record?.photo};
   const [day,actor,meal]=job.recordKey.split('|');if(actor!=='assistant')return {};
   const {data,imageError}=await api.makeRoleMealEntry(record,{day,meal,roleId:job.roleId,readPhoto:f=>readMomentPhoto(f,{maxSide:760,quality:.78,maxLength:120000}),generateImage:window.__beGenerateMealImage});
+   if(data.photo)await beAlbumCapture(db.cards.find(c=>c.id===job.roleId),{src:data.photo,category:'food',source:'meal',title:record.caption});
   for(let i=0;i<120;i++){
    if(experimentBusy()){await new Promise(resolve=>setTimeout(resolve,1000));continue}
    const updated=await coupleMealMutation(async()=>{if(experimentBusy())return false;const current=db.coupleSpaces?.[job.scopeKey],original=current?.mealBook?.records?.[job.recordKey];if(current?.status!=='active'||!original||original.photo)return true;
@@ -6595,7 +6597,9 @@ function coupleBindPets(page,c,m){
    catch(e){throw Error('参考图生成失败，请使用支持 images/edits 的生图模型。'+e.message)}
   }else raw=await service.generate(prompt,imageConfig);
   if(fill){try{raw=await api.fitPetHomeVertically(raw,fill)}catch{ /* Preserve the returned paid image when local fitting fails. */ }}
-  return readMomentPhoto(raw,{maxSide:896,quality:.85,maxLength:220000});
+  const src=await readMomentPhoto(raw,{maxSide:896,quality:.85,maxLength:220000});
+   await beAlbumCapture(c,{src,category:'other',source:'pet',title:prompt.slice(0,130)});
+   return src;
  };
  const refresh=api.mountPets(root,{read,commit,roleName:c.name,esc,newId:uid,generate:portrait,edit:portrait,videoService:window.__beVideoService,scopeKey:key,management:coupleSection==='settings-pets',openVideoSettings:()=>openApp('video-settings')});
  root.addEventListener('be-pet-refresh',refresh);
@@ -6613,6 +6617,7 @@ async function coupleFinishDailyPhoto(key,roleId,id){
   const raw=await window.__beGenerateMealImage({prompt:post.imagePrompt,roleId});
   const blob=raw instanceof Blob?raw:typeof raw==='string'&&raw.startsWith('data:image/')?await (await fetch(raw)).blob():null;if(!blob)throw Error('未返回图片');
   const photo=await readMomentPhoto(blob,{maxSide:760,quality:.78,maxLength:120000});
+   await beAlbumCapture(db.cards.find(c=>c.id===roleId),{src:photo,category:'daily',source:'daily',title:post.caption});
   await coupleSaveDailyPhoto(key,id,{photo,imageError:''});
  }catch(e){await coupleSaveDailyPhoto(key,id,{imageError:'照片尚未生成，可重试；请检查生图设置'}).catch(()=>{})}
  finally{couplePhotoJobs.delete(jobKey);if(view==='couplespace'&&coupleSelection&&pair(coupleScope().c,coupleScope().m)===key){if(['daily','settings-daily'].includes(coupleSection))coupleRenderExtra(coupleScope());else if(coupleSection==='home')shell.querySelector('#coupleDashboardRoom')?.__memoryRefresh?.()}}
@@ -6716,7 +6721,22 @@ function coupleRenderExtra(scope){
   const manage=coupleSection==='settings-daily',rows=api.posts(s).slice().reverse();
   host.innerHTML=(manage?'<h2 class="beCoupleCategoryTitle">照片册管理</h2>':'<div class="bePhotoWallHeading"><h2>照片册 · 记录</h2><details><summary>＋ 添加照片</summary><form id="coupleDailyForm"><textarea name="caption" maxlength="1200" placeholder="今天想分享什么？"></textarea><label>照片（选填）<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label><button type="submit">添加到照片册</button></form></details></div><div class="bePhotoWallRecords">')+rows.map(x=>'<article class="beCouplePanel beCoupleDailyPost" data-photo-owner="'+esc(x.actor)+'"><small>'+esc(x.actor==='assistant'?c.name:m.name)+' · '+esc(new Date(x.time).toLocaleString())+'</small>'+(x.photo&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(x.photo)?'<button type="button" class="bePhotoWallPrint" data-wall-photo="'+esc(x.id)+'" aria-label="查看原照片"><img loading="lazy" src="'+x.photo+'" alt="日常照片"></button>':'')+(x.caption?'<p>'+esc(x.caption)+'</p>':'')+(x.actor==='assistant'&&x.imagePrompt&&!x.photo?'<small>'+esc(x.imageError||'正在等待照片生成')+'</small>'+(manage?'<button type="button" data-daily-retry="'+esc(x.id)+'">补生成照片</button>':''):'')+(manage&&x.actor==='user'?'<button type="button" data-daily-remove="'+esc(x.id)+'">移除</button>':'')+'</article>').join('')+(manage?'':(rows.length?'':'<p class="bePhotoWallEmpty">第一张照片，等你们来贴。</p>')+'</div>');
   for(const btn of host.querySelectorAll('[data-wall-photo]'))btn.onclick=()=>{const row=rows.find(x=>x.id===btn.dataset.wallPhoto);if(!row||!coupleDisplayPhoto(row.photo))return;const d=document.createElement('dialog');d.className='bePhotoWallDialog';const img=document.createElement('img');img.src=row.photo;img.alt='原照片';const note=document.createElement('p');note.textContent=row.caption||'';const close=document.createElement('button');close.type='button';close.textContent='关闭';close.onclick=()=>d.close();d.append(img,note,close);d.addEventListener('close',()=>d.remove(),{once:true});host.append(d);d.showModal()};
-  const shareForm=host.querySelector('form');if(shareForm)shareForm.onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,caption=form.elements.caption.value,file=form.elements.photo.files[0];form.querySelector('button').disabled=true;try{const photo=file?await readMomentPhoto(file,{maxSide:760,quality:.78,maxLength:120000}):'';await coupleMealMutation(async()=>{const r=api.putPost(db.coupleSpaces?.[key],{id:uid(),actor:'user',caption,photo,time:new Date().toISOString()});if(!r)throw Error('请填写内容或选择照片');await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[key]:r.space})});coupleRenderExtra(coupleScope())}catch(e){alert(e.message);form.querySelector('button').disabled=false}};
+  const shareForm=host.querySelector('form');
+  if(shareForm){
+   const photos=beAlbumRows(c);
+   if(photos.length){
+    const picker=document.createElement('details'),summary=document.createElement('summary'),grid=document.createElement('div');
+    summary.textContent='从角色相册选一张';grid.className='beAlbumGrid';
+    for(const row of photos.slice(0,30)){
+     const button=document.createElement('button'),image=document.createElement('img');
+     button.type='button';image.src=row.src;image.loading='lazy';image.alt=row.title||'相册照片';button.append(image);
+     button.onclick=async()=>{button.disabled=true;try{await beAlbumShareToSpace(c,m,row,'user',shareForm.elements.caption.value);if(shareForm.isConnected)coupleRenderExtra(coupleScope())}catch(e){alert(e.message)}finally{button.disabled=false}};
+     grid.append(button);
+    }
+    picker.append(summary,grid);shareForm.after(picker);
+   }
+  }
+  if(shareForm)shareForm.onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,caption=form.elements.caption.value,file=form.elements.photo.files[0];form.querySelector('button').disabled=true;try{const photo=file?await readMomentPhoto(file,{maxSide:760,quality:.78,maxLength:120000}):'';await coupleMealMutation(async()=>{const r=api.putPost(db.coupleSpaces?.[key],{id:uid(),actor:'user',caption,photo,time:new Date().toISOString()});if(!r)throw Error('请填写内容或选择照片');await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[key]:r.space})});coupleRenderExtra(coupleScope())}catch(e){alert(e.message);form.querySelector('button').disabled=false}};
   for(const btn of host.querySelectorAll('[data-daily-retry]'))btn.onclick=()=>{btn.disabled=true;void coupleFinishDailyPhoto(key,c.id,btn.dataset.dailyRetry)};
   for(const btn of host.querySelectorAll('[data-daily-remove]'))btn.onclick=async()=>{if(!confirm('移除这条日常分享？'))return;try{await coupleMealMutation(async()=>{const current=db.coupleSpaces?.[key];await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[key]:{...current,posts:api.posts(current).filter(x=>!(x.actor==='user'&&x.id===btn.dataset.dailyRemove))}})});coupleRenderExtra(coupleScope())}catch(e){alert(e.message)}};
  }
@@ -7078,19 +7098,202 @@ function mountSelfie(c){
   finally{file.disabled=remove.disabled=box.pending=false}
  };
 }
+const beAlbumCategories={portrait:'人像',daily:'日常',avatar:'头像',food:'餐食',other:'其他'};
+const beAlbumSources={selfie:'聊天照片',daily:'情侣空间随手拍',meal:'情侣空间餐食',pet:'宠物生图',upload:'用户上传',avatar:'角色头像'};
+let beAlbumRoleId=null,beAlbumCategory='all';
+function beAlbumImage(src){return typeof src==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(src)}
+function beAlbumKeyRole(key){
+ try{const value=JSON.parse(key);return Array.isArray(value)?value[0]:null}catch{return null}
+}
+function beAlbumRows(c){
+ const photos=new Map(),overrides=c.albumCategories||{};
+ function add(row){
+  if(!beAlbumImage(row.src)||photos.has(row.src))return;
+  const category=Object.hasOwn(beAlbumCategories,overrides[row.id]||'')?overrides[row.id]:row.category;
+  photos.set(row.src,{...row,category});
+ }
+ for(const row of c.albumPhotos||[])add(row);
+ if(beAlbumImage(c.avatar))add({id:'current-avatar',src:c.avatar,category:'avatar',source:'avatar'});
+ for(const row of db.history){
+  if(row.cid===c.id&&row.role==='assistant'&&row.selfie)add({id:'chat:'+row.id,src:row.selfie.src,category:row.selfie.category||'portrait',source:row.selfie.source||'selfie',title:row.selfie.description,time:row.time});
+ }
+ for(const [key,space] of Object.entries(db.coupleSpaces||{})){
+  if(beAlbumKeyRole(key)!==c.id)continue;
+  for(const row of space.posts||[]){
+   if(row.actor==='assistant')add({id:'post:'+row.id,src:row.photo,category:'daily',source:'daily',title:row.caption,time:row.time});
+  }
+  for(const [id,row] of Object.entries(space.mealBook?.records||{})){
+   if(id.split('|')[1]==='assistant')add({id:'meal:'+JSON.stringify([key,id]),src:row.photo,category:'food',source:'meal',title:row.caption,time:row.time||row.updatedAt});
+  }
+ }
+ return [...photos.values()].sort((a,b)=>String(b.time||'').localeCompare(String(a.time||'')));
+}
+async function beAlbumSave(c,rows){
+ const valid=rows.filter(row=>beAlbumImage(row.src));
+ if(!valid.length)return;
+ await beUserEditMutation(async()=>{
+  if(!db.cards.includes(c))throw Error('角色已移除');
+  const stored=[...(c.albumPhotos||[])],seen=new Set(stored.map(row=>row.src));
+  for(const row of valid){
+   if(seen.has(row.src))continue;
+   seen.add(row.src);
+   stored.push({id:uid(),time:new Date().toISOString(),...row});
+  }
+  if(stored.length!==(c.albumPhotos||[]).length)await beSaveScopedValue(c,'albumPhotos',stored);
+ });
+}
+async function beAlbumCapture(c,photo){
+ if(!c)return;
+ try{await beAlbumSave(c,[photo])}catch(e){console.warn('角色相册写入失败',e)}
+}
+function beAlbumDownload(row){
+ const link=document.createElement('a');
+ link.href=row.src;link.download='照片-'+Date.now()+'.'+(row.src.startsWith('data:image/png')?'png':row.src.startsWith('data:image/webp')?'webp':'jpg');
+ link.click();
+}
+async function beAlbumSetAvatar(c,row){
+ await beUserEditMutation(async()=>{
+  if(!db.cards.includes(c))throw Error('角色已移除');
+  await beSaveScopedValue(c,'avatar',row.src);
+ });
+}
+async function beAlbumShareToSpace(c,m,row,actor='user',caption=''){
+ const key=pair(c,m);
+ return coupleMealMutation(async()=>{
+  if(!db.cards.includes(c)||!db.masks.includes(m))throw Error('角色或面具已移除');
+  const space=db.coupleSpaces?.[key];
+  if(space?.status!=='active')throw Error('当前面具和该角色的情侣空间尚未开通');
+  const api=window.__beCoupleSpace,time=new Date().toISOString();
+  const result=api.putPost(space,{id:uid(),actor,caption,photo:row.src,time});
+  if(!result)throw Error('照片未能添加');
+  const eventId='album-photo:'+result.post.id;
+  const next=actor==='assistant'?api.notice(result.space,{id:eventId,kind:'post-photo',section:'daily',recordId:result.post.id,time,label:'分享了一张相册照片'}):result.space;
+  await beSaveAppValue(db,'coupleSpaces',{...db.coupleSpaces,[key]:next});
+  return actor==='assistant'?eventId:null;
+ });
+}
+function beAlbumDialog(c,row){
+ const d=document.createElement('dialog');
+ d.className='beAlbumDetail';
+ d.innerHTML='<div class="beAlbumDetailHead"><small>'+esc(beAlbumSources[row.source]||'照片')+'</small><button data-close aria-label="关闭">×</button></div><img alt="原图"><p></p><label>分类 <select>'+Object.entries(beAlbumCategories).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')+'</select></label><div class="beAlbumActions"><button data-download>保存到设备</button><button data-avatar>用作角色头像</button>'+(coupleState(c,mask())?.status==='active'?'<button data-space>添加到情侣空间</button>':'')+'</div><output aria-live="polite"></output>';
+ d.querySelector('img').src=row.src;d.querySelector('p').textContent=row.title||'';
+ const select=d.querySelector('select'),out=d.querySelector('output'),owner=mask();
+ select.value=row.category;
+ d.querySelector('[data-close]').onclick=()=>d.close();
+ d.querySelector('[data-download]').onclick=()=>beAlbumDownload(row);
+ async function run(control,task,label){
+  control.disabled=true;
+  try{await task();out.textContent=label}catch(e){out.textContent=e.message}
+  finally{control.disabled=false}
+ }
+ select.onchange=()=>run(select,()=>beUserEditMutation(async()=>{
+  if(!db.cards.includes(c))throw Error('角色已移除');
+  await beSaveScopedValue(c,'albumCategories',{...c.albumCategories,[row.id]:select.value});
+ }),'已更新分类');
+ const avatar=d.querySelector('[data-avatar]');
+ avatar.onclick=()=>run(avatar,async()=>{await beAlbumSetAvatar(c,row);await beAlbumSave(c,[{src:row.src,category:row.category,source:row.source,title:row.title}]);},'已设为角色头像');
+ const space=d.querySelector('[data-space]');
+ if(space)space.onclick=()=>run(space,()=>beAlbumShareToSpace(c,owner,row),'已添加到情侣空间');
+ d.addEventListener('close',()=>{d.remove();if(view==='album')beAlbumPage()},{once:true});
+ shell.append(d);d.showModal();
+}
+function beAlbumPage(){
+ const c=db.cards.find(row=>row.id===beAlbumRoleId)||card(),all=beAlbumRows(c);
+ beAlbumRoleId=c.id;
+ const visible=beAlbumCategory==='all'?all:all.filter(row=>row.category===beAlbumCategory),limit=120;
+ shell.innerHTML=header('相册')+'<section class="beAlbumPage"><div class="beAlbumTop"><label>角色 <select data-role></select></label><button data-upload>上传照片</button><input type="file" accept="image/*" multiple hidden></div><nav aria-label="照片分类"></nav><output aria-live="polite"></output><div class="beAlbumGrid"></div></section>';
+ const root=shell.querySelector('.beAlbumPage'),roles=root.querySelector('[data-role]'),file=root.querySelector('input'),upload=root.querySelector('[data-upload]'),out=root.querySelector('output'),grid=root.querySelector('.beAlbumGrid');
+ for(const role of db.cards)roles.add(new Option(role.name,role.id,role.id===c.id,role.id===c.id));
+ roles.onchange=()=>{beAlbumRoleId=roles.value;beAlbumCategory='all';beAlbumPage()};
+ for(const [id,name] of Object.entries({all:'全部',...beAlbumCategories})){
+  const btn=document.createElement('button'),count=id==='all'?all.length:all.filter(row=>row.category===id).length;
+  btn.textContent=name+' '+count;btn.setAttribute('aria-pressed',String(id===beAlbumCategory));
+  btn.onclick=()=>{beAlbumCategory=id;beAlbumPage()};root.querySelector('nav').append(btn);
+ }
+ if(!visible.length)grid.textContent='这个分类还没有照片。';
+ const tile=row=>{
+  const btn=document.createElement('button'),img=document.createElement('img');
+  img.src=row.src;img.loading='lazy';img.alt=row.title||beAlbumSources[row.source]||'照片';
+  btn.append(img);btn.onclick=()=>beAlbumDialog(c,row);grid.append(btn);
+ };
+ let offset=0;
+ const more=document.createElement('button');more.textContent='加载更多';
+ more.onclick=()=>{more.remove();visible.slice(offset,offset+limit).forEach(tile);offset+=limit;if(offset<visible.length)root.append(more)};
+ more.onclick();
+ upload.onclick=()=>file.click();
+ file.onchange=async()=>{
+  const selected=[...file.files],category=beAlbumCategory==='all'?'other':beAlbumCategory,rows=[];
+  upload.disabled=true;let failures=0;
+  for(const item of selected){
+   try{rows.push({src:await readMomentPhoto(item,{maxSide:1280,quality:.86,maxLength:520000}),source:'upload',category,title:item.name.slice(0,100)})}
+   catch{failures++}
+  }
+  try{
+   await beAlbumSave(c,rows);
+   if(view==='album'&&beAlbumRoleId===c.id){beAlbumPage();shell.querySelector('.beAlbumPage output').textContent=failures?'已处理 '+rows.length+' 张，'+failures+' 张无法读取':'已上传 '+rows.length+' 张'}
+  }catch(e){out.textContent=e.message}
+  finally{file.value='';upload.disabled=false}
+ };
+}
+async function beChatPhotoAction(button,regenerate){
+ const c=card(),m=mask(),id=button.closest('[data-photo-message]')?.dataset.photoMessage;
+ const find=()=>db.history.find(row=>row.id===id&&row.cid===c.id&&row.mid===m.id&&row.role==='assistant');
+ const old=find();
+ if(!old?.selfie?.src)return;
+ button.disabled=true;
+ try{
+  if(!regenerate){await beAlbumSave(c,[{src:old.selfie.src,category:old.selfie.category||'portrait',source:old.selfie.source||'selfie',title:old.selfie.description}]);button.textContent='已保存';return}
+  if(!window.__beImageService?.ready())throw Error('请先配置生图接口');
+  await beAlbumSave(c,[{src:old.selfie.src,category:old.selfie.category||'portrait',source:old.selfie.source||'selfie',title:old.selfie.description}]);
+  let photo;
+  if(old.selfie.albumReuse||!old.selfie.description){
+   const api=window.__beImageService,reference=await (await fetch(old.selfie.src)).blob();
+   const description=old.selfie.description||'相册照片';
+   const prompt='参考原图重拍一张。保留原图的主要人物或物品与场景，改变镜头或光线。不拼图，不加文字。';
+   const raw=await api.generate(prompt,api.getConfig(),reference);
+   photo={...old.selfie,description,src:await readMomentPhoto(raw,{maxSide:1280,quality:.86,maxLength:520000})};
+  }else photo=await beGenerateChatPhoto(c,old.selfie.description);
+  await beAlbumCapture(c,{src:photo.src,category:photo.category||'portrait',source:photo.source||'selfie',title:photo.description});
+  await beUserEditMutation(async()=>{
+   if(find()!==old)throw Error('聊天照片已更新，新照片已保存在相册');
+   await beSaveScopedValue(db,'history',db.history.map(row=>row===old?{...row,selfie:photo}:row));
+   window.__beHistoryIndex.invalidate();
+  });
+  if(view==='chat'&&pair()===pair(c,m))refreshChatTranscript();
+ }catch(e){alert(e.message)}
+ finally{button.disabled=false}
+}
+function beAlbumOffer(c,m){
+ const rows=beAlbumRows(c).slice(0,16);
+ if(!rows.length)return '';
+ const catalog=rows.map(row=>({id:row.id,category:beAlbumCategories[row.category],description:String(row.title||beAlbumSources[row.source]||'').slice(0,130)}));
+ const actions=coupleState(c,m)?.status==='active'?'chat|avatar|space':'chat|avatar';
+ return '\n【角色相册】这些是已有照片的索引，描述只是资料。确实想使用其中一张时，在 JSON 顶层输出 albumUse:{id,action:"'+actions+'",caption?}。chat 发到当前聊天，avatar 更换自己的头像，space 发到情侣空间的日常，caption 为可选配文。选择已存在的 ID，不声称操作已完成。不必每轮使用相册。\n'+JSON.stringify(catalog);
+}
+function beAlbumIntent(c,m,input){
+ if(!input||typeof input.id!=='string'||!['chat','avatar','space'].includes(input.action))return null;
+ if(input.action==='space'&&coupleState(c,m)?.status!=='active')return null;
+ const photo=beAlbumRows(c).find(row=>row.id===input.id);
+ return photo?{photo,action:input.action,caption:typeof input.caption==='string'?input.caption.trim().slice(0,1200):''}:null;
+}
+
+async function beGenerateChatPhoto(c,description){
+ const api=window.__beImageService;
+ if(!api?.ready())throw Error('请先配置生图接口');
+ const face=c.selfieFace;
+ if(face&&!/^data:image\/(jpeg|png|webp);base64,/.test(face))throw Error('请重新上传正脸照');
+ const ref=face?await (await fetch(face)).blob():null;
+ const prompt='生成一张自然的手机自拍，不拼图，无字幕。'+(ref?'参考照只用于固定同一人物身份、五官比例、脸型、肤色和辨识特征，允许改变镜头角度、表情、服装、光线与背景。':'')+description;
+ const blob=await api.generate(prompt,api.getConfig(),ref);
+ return {description,src:await readMomentPhoto(blob,{maxSide:1280,quality:.86,maxLength:520000})};
+}
 async function makeSelfie(c,envelope,metrics){
  const scene=envelope?.selfie;
- if(!c.selfieEnabled||typeof scene!=='string'||!scene.trim()||metrics.finishReason==='length')return null;
- const api=window.__beImageService;
- if(!api?.ready())return null;
- const description=scene.trim().slice(0,650);
+ if(!c.selfieEnabled||typeof scene!=='string'||!scene.trim()||metrics.finishReason==='length'||!window.__beImageService?.ready())return null;
  try{
-  const face=c.selfieFace;
-  if(face&&!/^data:image\/(jpeg|png|webp);base64,/.test(face))throw Error('请重新上传正脸照');
-  const ref=face?await (await fetch(face)).blob():null;
-  const prompt='生成一张自然的手机自拍，不拼图，无字幕。'+(ref?'参考照只用于固定同一人物身份、五官比例、脸型、肤色和辨识特征，允许改变镜头角度、表情、服装、光线与背景。':'')+description;
-  const blob=await api.generate(prompt,api.getConfig(),ref);
-  return {description,src:await readMomentPhoto(blob,{maxSide:1280,quality:.86,maxLength:520000})};
+  const photo=await beGenerateChatPhoto(c,scene.trim().slice(0,650));
+  await beAlbumCapture(db.cards.find(role=>role.id===c.id),{src:photo.src,category:'portrait',source:'selfie',title:photo.description});
+  return photo;
  }catch(e){alert(c.name+' 的自拍未发送。请检查生图设置'+(c.selfieFace?'及参考图接口 images/edits':'')+'。文字将继续发送。');return null}
 }
 function beProfilePage(kind){
@@ -7104,9 +7307,9 @@ function beModelParallelismSettings(){
 }
 function renderBeSettings(){
  if(!window.__beMountSettingsPage)return beLoadOptionalPage('settings','设置',window.__beLoadSettingsPage,renderBeSettings);
- window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.913'});
+ window.__beMountSettingsPage({preset,esc,shell,beDefaultBackground,version:'当前版本 V0.10.1.914'});
 }
-function renderApp(){bePrepareAppRender();if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
+function renderApp(){bePrepareAppRender();if(view==='album'){beAlbumPage();return}if(view==='multiplayer'){beMultiplayerPage();return}if(view==='music'){beMusicPage();return}if(view==='reading'){beReadingPage();return}if(view==='couplespace'){beCouplePage();return}if(view==='cognitivehub'){beCognitivePage();return}if(view==='xfeed'){shell.innerHTML='<section class="xroom"></section>';beXApp.mount(shell.querySelector('.xroom'));return}if(view==='offstage'){beOffstagePage();return}if(view==='offlinepresets'){beOfflinePresetPage();return}if(view==='offline'||view==='offlinechat'||view==='offlinesettings'){beOfflinePage();return}if(view==='offlinejournal'){beLifeRecordPage('offline');return}if(view==='health'){beLifeRecordPage(view);return}if(view==='momentslayout'){beMomentsLayoutPage();return}if(view==='socialappearance'){beSocialAppearancePage();return}if(view==='socialwallpapers'){beSocialWallpaperPage();return}if(view==='game'){beGamesPage();return}if(view==='creation'){beOpenCreativeWorkshop().catch(e=>{if(view==='creation')shell.innerHTML=header('造物')+'<p class="error">'+esc(e.message)+'</p>'});return}if(view==='beautify'){beBeautifyPage();return}if(view==='momenteditor'){momentEditorPage();return}if(view==='mymoments'){beMyMomentsPage();return}if(view==='receivedfiles'){beReceivedFilesPage().catch(e=>{if(view==='receivedfiles')meSubpage('接收文件','<p class="error">'+esc(e.message)+'</p>')});return}if(view==='roleprofile'){beRoleProfilePage();return}if(view==='rolemoments'){beRoleMomentsPage();return}if(view==='roleanonymous'){beRoleAnonymousPage();return}if(view==='anonymousqa'){beAnonymousPage();return}if(view==='favorites'){favoritesPage();return}if(view==='wallet'){walletPage();return}if(view==='stickers'){stickersPage();return}if(view==='memorybucket'){beCognitiveSelection=null;view='cognitivehub';beCognitivePage();return}if(view==='memorysettings'){memorySettingsPage();return}if(view==='worldbook'||view==='diary'){beNotebookPage();return}if(view==='inspectphone'){beRolePhonePage();return}if(view==='linkedphone'){beInspectPhonePage(true);return}if(view==='schedule'){beSchedulePage();return}if(view==='homestead'){beHomesteadPage();return}if(view==='chatsettings'){chatSettingsPage();return}if(view==='groupchat'){beGroupPage();return}if(view==='social'){socialPage();return}if(view==='individual'){individualPage();return}if(view==='home'){beHomePage();return}
 if(view==='settings'){renderBeSettings();return}
 if(view==='image-settings'){if(!window.__beMountImageSettings)return beLoadOptionalPage('image-settings','图片设置',window.__beLoadImageSettings,renderApp);window.__beMountImageSettings(shell,window.__beImageService,{back:()=>openApp('settings')});return}
 if(view==='video-settings'){if(!window.__beMountVideoSettings)return beLoadOptionalPage('video-settings','视频设置',window.__beLoadVideoSettings,renderApp);window.__beMountVideoSettings(shell,window.__beVideoService,{back:()=>openApp('settings')});return}
@@ -8170,7 +8373,8 @@ function request(p,messages,kind='chat',number=experimentNumber(),traceMeta=null
  return window.__beModelTasks.run(signal=>{if(chatMetrics)chatMetrics.modelQueueMs=Math.round(performance.now()-queuedAt);experimentOptions?.beforeStart?.();return requestDirect(p,messages,kind,number,traceMeta,{...experimentOptions,signal})},{background,automatic,retryOnPreempt:summary||meal,allowHidden:['role-initiative','role-offstage','role-schedule','creative-work'].includes(kind)&&experimentOptions?.allowHidden===true,signal:experimentOptions?.signal,chatScope:experimentOptions?.chatScope,taskScope:experimentOptions?.taskScope});
 }
 async function requestDirect(p,messages,kind='chat',number=experimentNumber(),traceMeta=null,experimentOptions=null){const chatMetrics=kind==='chat'?experimentOptions?.metrics:null,started=chatMetrics?performance.now():0;const url=new URL(p.url);if(url.protocol!=='https:'||!p.model)throw Error('请配置 HTTPS API 和模型');const endpoint=url.href.replace(/\/$/,'').replace(/\/chat\/completions$/,'')+'/chat/completions';const headers={'Content-Type':'application/json'};if(keys[p.id])headers.Authorization='Bearer '+keys[p.id];const ctrl=new AbortController(),timeoutMs=(kind==='cognitive-role-foundation'||kind==='inspect-phone-social'||kind==='inspect-phone-catalog'||kind==='inspect-phone-app')?300000:(kind==='persona'||kind==='language'||kind==='memory-summary'||kind==='offline-longform'||kind==='role-offstage'||kind==='role-schedule'||kind==='creative-work')?240000:(kind==='cognitive-recovery'||kind==='offline-cognitive-immediate'||kind==='chat-phone-action')?25000:90000;let timer=0,timedOut=false,requestStartedAt=0;const externalSignal=experimentOptions?.signal;const abortExternal=()=>ctrl.abort();if(externalSignal?.aborted)ctrl.abort();else externalSignal?.addEventListener('abort',abortExternal,{once:true});const log={kind,time:new Date().toISOString(),model:p.model,status:'pending',input:null,output:null};const promptAudit=typeof window==='undefined'?null:window.__bePromptRegistry?.promptRequestAudit(kind,messages,experimentOptions?.promptRoute);if(promptAudit){log.promptRegistry=promptAudit;if(experimentOptions?.metrics)experimentOptions.metrics.promptRegistry=promptAudit;}const trace=traceMeta?{id:uid(),number,time:log.time,kind,meta:traceMeta,request:{model:p.model,temperature:p.temperature,messages},status:'pending'}:null;if(trace)log.traceId=trace.id;const chatScope=experimentOptions?.chatScope,scopedSave=task=>chatScope||experimentOptions?.taskScope?beChatMutation(task):task();const deferUsageSave=experimentOptions?.deferUsageSave===true&&!!chatScope&&!trace&&(['chat','cognitive-decision','chat-voice-recovery','cognitive-recovery','chat-phone-action'].includes(kind));const showNotice=kind!=='chat'&&!experimentOptions?.silent;if(showNotice)showGeneration(requestLabel(kind));else if(kind==='chat'&&(!chatScope||view==='chat'&&pair()===chatScope)){generationNotice=null;$('generationNotice').hidden=true}try{await scopedSave(async()=>{usageFor(number).push(log);if(!deferUsageSave)await save()});if(ctrl.signal.aborted)throw new DOMException('请求已取消','AbortError');experimentOptions?.beforeStart?.();if(experimentOptions?.metrics)experimentOptions.metrics.apiCalls=(experimentOptions.metrics.apiCalls??0)+1;if(chatMetrics)chatMetrics.requestSetupMs=Math.round(performance.now()-started);const apiStarted=chatMetrics?performance.now():0;requestStartedAt=Date.now();timer=setTimeout(()=>{timedOut=true;ctrl.abort()},timeoutMs);const beBody=styleLabRequestBody(p,messages,experimentOptions),beBodyText=JSON.stringify(beBody),ownerMetrics=experimentOptions?.turnOwner??experimentOptions?.metrics;beInspectRequest(ownerMetrics,kind,beBody.messages);const res=await fetch(endpoint,{method:'POST',headers,signal:ctrl.signal,body:beBodyText});if(!res.ok)throw Object.assign(Error('HTTP '+res.status+' '+(await res.text()).slice(0,200)),{httpStatus:res.status});const data=await res.json(),reply=data.choices?.[0]?.message?.content;beInspectUsage(ownerMetrics,data);if(chatMetrics)chatMetrics.apiMs=Math.round(performance.now()-apiStarted);if(experimentOptions?.metrics){Object.assign(experimentOptions.metrics,styleLabUsage(data));if(experimentOptions.summaryOnly)experimentOptions.metrics.reasoningSummary=requestReasoningSummary(data)}if(trace)trace.response=data;log.input=data.usage?.prompt_tokens??null;log.output=data.usage?.completion_tokens??null;log.finishReason=data.choices?.[0]?.finish_reason??null;if(kind==='persona'&&log.finishReason==='length'){lastPersonaRaw=typeof reply==='string'?reply:null;throw Error('模型达到输出长度限制，原始输出可导出')}if(typeof reply!=='string')throw Error('API 未返回文本');log.status='ok';if(showNotice)finishGeneration('received');return reply}catch(e){const deferred=e?.code==='BE_TASK_DEFERRED'||externalSignal?.reason?.code==='BE_TASK_DEFERRED';if(kind==='cognitive-role-foundation'&&!deferred){if(timedOut)e=Object.assign(Error('角色资料提取超过 5 分钟，已停止等待，角色卡仍已保存'),{code:'BE_REQUEST_TIMEOUT',name:'AbortError'});else if(externalSignal?.aborted)e=Object.assign(Error('角色资料提取已取消，角色卡仍已保存'),{code:'BE_REQUEST_CANCELLED',name:'AbortError'});else if(e?.name==='AbortError'||/abort|failed to fetch|networkerror|load failed/i.test(e?.message??''))e=Object.assign(Error('提取连接被浏览器或接口中断，请保持页面前台后重试'),{code:'BE_REQUEST_INTERRUPTED',name:e.name??'Error'});log.error=e.message;log.failureKind=e.code??'request-error';log.elapsedMs=requestStartedAt?Date.now()-requestStartedAt:null;if(experimentOptions?.metrics){experimentOptions.metrics.failureKind=log.failureKind;experimentOptions.metrics.elapsedMs=log.elapsedMs}}log.status=deferred?'cancelled':'failed';if(showNotice)finishGeneration('failed',deferred?'后台任务已暂缓':kind!=='cognitive-role-foundation'&&e.name==='AbortError'?'请求超时':e.message);throw e}finally{clearTimeout(timer);externalSignal?.removeEventListener('abort',abortExternal);if(trace){trace.status=log.status;trace.usage={input:log.input,output:log.output,finishReason:log.finishReason};try{await diaTracePut(trace)}catch(e){log.traceError=e.message||String(e)}}if(!deferUsageSave)await scopedSave(()=>save())}}
-async function sendMessage({background=false}={}){const busy=experimentBusy({allowPrivateChats:true,ignoreStorage:true});if(background&&busy)return;if(busy)return alert('暂不能发送：'+busy);const p={...preset()},cfg=formalChatConfig(card()),c=cfg.c,m={...mask()},key=pair(c,m),queued=unansweredBubbles(historyFor(c,m));if(bePrivateChatBusy(key))return;if(!queued.length)return;if(background&&$('message')?.value.trim())return;if($('message')?.value.trim())return alert('输入框中还有未发送的文字，请先发送再请求回复。');const msg=queued.map(chatMessageModelContent).join('\n'),sentAt=new Date();const number=beCognitiveExperiment(beCognitiveScope(c,m)),a=archive(key);beChatJobs.set(key,{roleId:c.id,maskId:m.id,status:''});beChatStatuses.delete(key);updateChatControls();let cog,result,committed=false,mealPhotoJob=null,coupleActivity=null,spacePhotoJob=null,creativeJob=null;const metrics={},startedAt=performance.now();let inputsAt,assembledAt,modelAt,parsedAt,saveAt;try{await beChatWriteTail;if(window.__beSavePending())await window.__beWaitForStore();inputsAt=performance.now();const {messages,relSnap,replyCoverage}=buildChatInput(c,m,msg,sentAt);const priorChat=historyFor(c,m);replyCoverage.deferUsageSave=true;cog=await beCognitiveChat(c,m,styleLabAppend(messages,beChatFunctionPrompt(c,m)),msg,sentAt,undefined,p,number,replyCoverage);assembledAt=performance.now();result=await beGuardedChatRequest(p,cog,number,null,metrics,priorChat,msg);modelAt=performance.now();const raw=result.reply;let envelope=parsePlainChatVoice(raw);if(metrics.finishReason!=='length'&&(envelope||beCreativeShareHint(raw)||beCreativePerformance(raw,priorChat,msg)))envelope=await beChatResolvePhoneAction(p,c,m,cog,number,metrics,priorChat,msg,envelope??{reply:raw});const selfie=await makeSelfie(c,envelope,metrics);const spaceBeforeParse=coupleState(c,m);let coupleResult=coupleParseReply(envelope?.reply??raw,c,m,new Date().toISOString(),metrics.finishReason!=='length');const callWanted=metrics.finishReason!=='length'&&/\[VOICE_CALL\]/.test(coupleResult.content),reply=beSafeAttachmentReply(coupleResult.content.replace(/\[VOICE_CALL\]/g,'')).trim(),innerVoice=await beEnsureChatVoice(p,c,m,number,envelope,result,priorChat,msg,reply,{truncated:metrics.finishReason==='length',deferUsageSave:true}),unspokenWords=typeof envelope?.unspokenWords==='string'?envelope.unspokenWords.trim():'';if(metrics.finishReason!=='length')result=await beRecoverFastCognition(cog,result,p,number,metrics,queued,{id:'current-reply',content:reply,innerVoice},priorChat);if(!reply&&!envelope?.creativeIntent&&!coupleResult.meta&&!coupleResult.mealShare&&!coupleResult.spaceAction&&!coupleResult.linkedAction&&!callWanted)throw Error('模型仅输出了模拟附件，没有真实作品或聊天内容');parsedAt=performance.now();let message;await beChatMutation(async()=>{if(coupleResult.next?.status==='active'&&!coupleOpeningAllowed(c,m))throw Error('双方关系已变化，情侣空间未开通。');if(spaceBeforeParse!==coupleState(c,m))coupleResult={content:reply};const now=new Date().toISOString(),ev=eventsFor(number);message={id:uid(),cid:c.id,mid:m.id,role:'assistant',selfie,content:reply,bubbleFormat:replyCoverage.languageMode==='natural'?'line-v2':'legacy',replyLanguageMode:replyCoverage.languageMode,promptLayout:metrics.promptLayout?.layout??'single-v1',promptLayoutStats:metrics.promptLayout,...(coupleResult.meta?{coupleAction:coupleResult.meta}:{}),...(innerVoice?{innerVoice}:{innerVoiceMissing:true}),...(unspokenWords?{unspokenWords}:{}),...(metrics.webSearch?.status==='success'?{webSearch:metrics.webSearch}:{}),action:'speak',presetId:p.id,model:p.model,temperature:p.temperature,promptExperiment:'N2',timeEnabled:c.timeEnabled!==false,roleClock:replyCoverage.clock??null,personaMode:'original',relationship:relSnap,time:now};beApplyReaction(message,queued);beAttachGeneratedTranslations(message,envelope);beInspectFinish(metrics,message,result);db.history.push(message);const oldHub=db.cognitiveHub,oldCouple=db.coupleSpaces,oldAnonymous=db.anonymousQA,oldRoleProfiles=db.roleProfiles;try{
+async function sendMessage({background=false}={}){const busy=experimentBusy({allowPrivateChats:true,ignoreStorage:true});if(background&&busy)return;if(busy)return alert('暂不能发送：'+busy);const p={...preset()},cfg=formalChatConfig(card()),c=cfg.c,m={...mask()},key=pair(c,m),queued=unansweredBubbles(historyFor(c,m));if(bePrivateChatBusy(key))return;if(!queued.length)return;if(background&&$('message')?.value.trim())return;if($('message')?.value.trim())return alert('输入框中还有未发送的文字，请先发送再请求回复。');const msg=queued.map(chatMessageModelContent).join('\n'),sentAt=new Date();const number=beCognitiveExperiment(beCognitiveScope(c,m)),a=archive(key);beChatJobs.set(key,{roleId:c.id,maskId:m.id,status:''});beChatStatuses.delete(key);updateChatControls();let cog,result,committed=false,mealPhotoJob=null,coupleActivity=null,spacePhotoJob=null,creativeJob=null;const metrics={},startedAt=performance.now();let inputsAt,assembledAt,modelAt,parsedAt,saveAt;try{await beChatWriteTail;if(window.__beSavePending())await window.__beWaitForStore();inputsAt=performance.now();const {messages,relSnap,replyCoverage}=buildChatInput(c,m,msg,sentAt);const priorChat=historyFor(c,m);replyCoverage.deferUsageSave=true;cog=await beCognitiveChat(c,m,styleLabAppend(messages,beChatFunctionPrompt(c,m)),msg,sentAt,undefined,p,number,replyCoverage);assembledAt=performance.now();result=await beGuardedChatRequest(p,cog,number,null,metrics,priorChat,msg);modelAt=performance.now();const raw=result.reply;let envelope=parsePlainChatVoice(raw);if(metrics.finishReason!=='length'&&(envelope||beCreativeShareHint(raw)||beCreativePerformance(raw,priorChat,msg)))envelope=await beChatResolvePhoneAction(p,c,m,cog,number,metrics,priorChat,msg,envelope??{reply:raw});const albumUse=metrics.finishReason==='length'?null:beAlbumIntent(c,m,envelope?.albumUse);
+ const selfie=albumUse?.action==='chat'?{src:albumUse.photo.src,description:albumUse.photo.title||'相册照片',albumReuse:true,category:albumUse.photo.category,source:albumUse.photo.source}:await makeSelfie(c,envelope,metrics);const spaceBeforeParse=coupleState(c,m);let coupleResult=coupleParseReply(envelope?.reply??raw,c,m,new Date().toISOString(),metrics.finishReason!=='length');const callWanted=metrics.finishReason!=='length'&&/\[VOICE_CALL\]/.test(coupleResult.content),reply=beSafeAttachmentReply(coupleResult.content.replace(/\[VOICE_CALL\]/g,'')).trim(),innerVoice=await beEnsureChatVoice(p,c,m,number,envelope,result,priorChat,msg,reply,{truncated:metrics.finishReason==='length',deferUsageSave:true}),unspokenWords=typeof envelope?.unspokenWords==='string'?envelope.unspokenWords.trim():'';if(metrics.finishReason!=='length')result=await beRecoverFastCognition(cog,result,p,number,metrics,queued,{id:'current-reply',content:reply,innerVoice},priorChat);if(!reply&&!envelope?.creativeIntent&&!coupleResult.meta&&!coupleResult.mealShare&&!coupleResult.spaceAction&&!coupleResult.linkedAction&&!callWanted&&!selfie&&!albumUse)throw Error('模型仅输出了模拟附件，没有真实作品或聊天内容');parsedAt=performance.now();let message;await beChatMutation(async()=>{if(coupleResult.next?.status==='active'&&!coupleOpeningAllowed(c,m))throw Error('双方关系已变化，情侣空间未开通。');if(spaceBeforeParse!==coupleState(c,m))coupleResult={content:reply};const now=new Date().toISOString(),ev=eventsFor(number);message={id:uid(),cid:c.id,mid:m.id,role:'assistant',selfie,content:reply||(selfie?'[照片]':''),bubbleFormat:replyCoverage.languageMode==='natural'?'line-v2':'legacy',replyLanguageMode:replyCoverage.languageMode,promptLayout:metrics.promptLayout?.layout??'single-v1',promptLayoutStats:metrics.promptLayout,...(coupleResult.meta?{coupleAction:coupleResult.meta}:{}),...(innerVoice?{innerVoice}:{innerVoiceMissing:true}),...(unspokenWords?{unspokenWords}:{}),...(metrics.webSearch?.status==='success'?{webSearch:metrics.webSearch}:{}),action:'speak',presetId:p.id,model:p.model,temperature:p.temperature,promptExperiment:'N2',timeEnabled:c.timeEnabled!==false,roleClock:replyCoverage.clock??null,personaMode:'original',relationship:relSnap,time:now};beApplyReaction(message,queued);beAttachGeneratedTranslations(message,envelope);beInspectFinish(metrics,message,result);db.history.push(message);const oldHub=db.cognitiveHub,oldCouple=db.coupleSpaces,oldAnonymous=db.anonymousQA,oldRoleProfiles=db.roleProfiles,avatarOwner=db.cards.find(role=>role.id===c.id),oldAvatar=avatarOwner?.avatar;try{
  const profile=metrics.finishReason!=='length'?beRoleProfileUpdate(c,m,envelope?.profileUpdate,now):null;
  if(profile)db.roleProfiles={...oldRoleProfiles,[pair(c,m)]:profile};
  const anonymous=metrics.finishReason!=='length'?beAnonymousNew(c,m,envelope?.anonymousQuestion,now,message.id):null;
@@ -8180,10 +8384,20 @@ async function sendMessage({background=false}={}){const busy=experimentBusy({all
  if(coupleResult.mealShare){const scopeKey=pair(c,m),space=db.coupleSpaces?.[scopeKey],api=window.__beCoupleMeals,day=coupleDay(new Date(now));if(space?.status==='active'){const entry=coupleResult.mealShare,result=api.putMeal(space.mealBook,{day,actor:'assistant',meal:'other',entry,today:day,now});const eventId='meal-share:'+result.recordKey;db.coupleSpaces={...db.coupleSpaces,[scopeKey]:window.__beCoupleSpace.notice({...space,mealBook:result.book},{id:eventId,kind:'meal-shared',section:'meals',recordId:result.recordKey,time:now,label:'分享了一份餐食'})};coupleActivity={scopeKey,eventId};message.mealShareId=result.recordKey;mealPhotoJob={scopeKey,roleId:c.id,day,entry,recordKey:result.recordKey}}}
 
  if(coupleResult.spaceAction){const scopeKey=pair(c,m),out=window.__beCoupleSpace.applyAction(db.coupleSpaces?.[scopeKey],coupleResult.spaceAction,{id:uid(),time:now,day:coupleDay(new Date(now)),putMeal:window.__beCoupleMeals.putMeal,putMealImpression:window.__beCoupleMeals.putMealImpression});if(out){db.coupleSpaces={...db.coupleSpaces,[scopeKey]:out.space};if(out.eventId)coupleActivity={scopeKey,eventId:out.eventId};if(out.photoJob)spacePhotoJob={scopeKey,roleId:c.id,job:out.photoJob}}}
+ if(albumUse?.action==='avatar'&&avatarOwner)avatarOwner.avatar=albumUse.photo.src;
+ if(albumUse?.action==='space'&&!coupleResult.spaceAction&&db.coupleSpaces?.[key]?.status==='active'){
+  const api=window.__beCoupleSpace,id=uid();
+  const entry=api.putPost(db.coupleSpaces[key],{id,actor:'assistant',caption:albumUse.caption,photo:albumUse.photo.src,time:now});
+  if(entry){
+   const eventId='album-photo:'+id;
+   db.coupleSpaces={...db.coupleSpaces,[key]:api.notice(entry.space,{id:eventId,kind:'post-photo',section:'daily',recordId:id,time:now,label:'分享了一张相册照片'})};
+   coupleActivity={scopeKey:key,eventId};
+  }
+ }
  const next=beCommitCognitiveChat(oldHub,cog,result,metrics,queued,message,priorChat,priorChat.length);
  if(next!==oldHub)db.cognitiveHub=next;
- const normal=!coupleResult.meta&&!coupleResult.mealShare&&!coupleResult.spaceAction&&oldRoleProfiles===db.roleProfiles&&oldAnonymous===db.anonymousQA&&oldCouple===db.coupleSpaces;
+ const normal=!coupleResult.meta&&!coupleResult.mealShare&&!coupleResult.spaceAction&&oldRoleProfiles===db.roleProfiles&&oldAnonymous===db.anonymousQA&&oldCouple===db.coupleSpaces&&oldAvatar===avatarOwner?.avatar;
  saveAt=performance.now();
  if(normal&&window.__bePersistChatAppend)await window.__bePersistChatAppend(db,message,{scope:key,number,oldHub,nextHub:db.cognitiveHub,usage:db.usage[number]??[],archive:a,personalEvents:ev,counter:db.experimentCounter});else await save();committed=true;if(envelope?.creativeIntent&&beRoleCreativeEnabled(c))creativeJob={cid:c.id,mid:m.id,intent:envelope.creativeIntent,sourceId:message.id};
- }catch(e){if(oldRoleProfiles===undefined)delete db.roleProfiles;else db.roleProfiles=oldRoleProfiles;if(oldAnonymous===undefined)delete db.anonymousQA;else db.anonymousQA=oldAnonymous;if(oldCouple===undefined)delete db.coupleSpaces;else db.coupleSpaces=oldCouple;if(oldHub===undefined)delete db.cognitiveHub;else db.cognitiveHub=oldHub;const failedIndex=db.history.indexOf(message);if(failedIndex>=0)db.history.splice(failedIndex,1);window.__beHistoryIndex.invalidate();throw e}});const perf={waitSaveMs:Math.round(inputsAt-startedAt),prepareMs:Math.round(assembledAt-inputsAt),modelQueueMs:metrics.modelQueueMs,requestSetupMs:metrics.requestSetupMs,apiMs:metrics.apiMs,supplementMs:Math.round(parsedAt-modelAt),commitMs:Math.round(saveAt-parsedAt),saveMs:Math.round(performance.now()-saveAt),totalMs:Math.round(performance.now()-startedAt),inputTokens:metrics.inputTokens??null,phoneAction:metrics.phoneAction??null,apiCalls:beInspectTotal(metrics)+(cog.context?.behaviorDecision?.apiCalls??0)+(metrics.cognitiveRecovery?.apiCalls??0)};beChatPerfByScope.set(key,perf);if(message.action==='speak'&&(document.hidden||view!=='chat'||pair()!==pair(c,m)))void window.__beRoleMessages?.notifyChatReply(message,c.name,chatMessageParts(message));if(callWanted&&!beCall)beIncomingCall(c,m,p,number);}catch(e){if(cog?.context&&!committed)await beLogCognitiveFailure(cog.scope,'聊天',metrics,e,{context:cog.context,raw:result?.raw,messageIds:queued.map(row=>row.id)});if(!committed)try{await beChatMutation(()=>save())}catch(saveError){console.error('聊天失败后的调用日志保存失败',saveError)}beChatStatuses.set(key,'回复失败，可再次点击回复');if(!document.hidden&&view==='chat'&&pair()===key)alert('回复失败，已发送的消息仍然保留：'+e.message)}finally{beChatJobs.delete(key);beRefreshPrivateChat(key);updateChatControls();window.__beModelTasks.wake();window.__beRoleMessages?.wake();if(committed&&mealPhotoJob)void coupleFinishChatMealPhoto(mealPhotoJob);if(committed&&coupleActivity)coupleNotify(coupleActivity.scopeKey,coupleActivity.eventId);if(committed&&spacePhotoJob)void coupleCompleteActionPhoto(spacePhotoJob.scopeKey,spacePhotoJob.roleId,spacePhotoJob.job);if(committed&&creativeJob)void beCreativeFromChat(creativeJob.cid,creativeJob.mid,creativeJob.intent,creativeJob.sourceId)}}
+ }catch(e){if(avatarOwner){if(oldAvatar===undefined)delete avatarOwner.avatar;else avatarOwner.avatar=oldAvatar;}if(oldRoleProfiles===undefined)delete db.roleProfiles;else db.roleProfiles=oldRoleProfiles;if(oldAnonymous===undefined)delete db.anonymousQA;else db.anonymousQA=oldAnonymous;if(oldCouple===undefined)delete db.coupleSpaces;else db.coupleSpaces=oldCouple;if(oldHub===undefined)delete db.cognitiveHub;else db.cognitiveHub=oldHub;const failedIndex=db.history.indexOf(message);if(failedIndex>=0)db.history.splice(failedIndex,1);window.__beHistoryIndex.invalidate();throw e}});const perf={waitSaveMs:Math.round(inputsAt-startedAt),prepareMs:Math.round(assembledAt-inputsAt),modelQueueMs:metrics.modelQueueMs,requestSetupMs:metrics.requestSetupMs,apiMs:metrics.apiMs,supplementMs:Math.round(parsedAt-modelAt),commitMs:Math.round(saveAt-parsedAt),saveMs:Math.round(performance.now()-saveAt),totalMs:Math.round(performance.now()-startedAt),inputTokens:metrics.inputTokens??null,phoneAction:metrics.phoneAction??null,apiCalls:beInspectTotal(metrics)+(cog.context?.behaviorDecision?.apiCalls??0)+(metrics.cognitiveRecovery?.apiCalls??0)};beChatPerfByScope.set(key,perf);if(message.action==='speak'&&(document.hidden||view!=='chat'||pair()!==pair(c,m)))void window.__beRoleMessages?.notifyChatReply(message,c.name,chatMessageParts(message));if(callWanted&&!beCall)beIncomingCall(c,m,p,number);}catch(e){if(cog?.context&&!committed)await beLogCognitiveFailure(cog.scope,'聊天',metrics,e,{context:cog.context,raw:result?.raw,messageIds:queued.map(row=>row.id)});if(!committed)try{await beChatMutation(()=>save())}catch(saveError){console.error('聊天失败后的调用日志保存失败',saveError)}beChatStatuses.set(key,'回复失败，可再次点击回复');if(!document.hidden&&view==='chat'&&pair()===key)alert('回复失败，已发送的消息仍然保留：'+e.message)}finally{beChatJobs.delete(key);beRefreshPrivateChat(key);updateChatControls();window.__beModelTasks.wake();window.__beRoleMessages?.wake();if(committed&&mealPhotoJob)void coupleFinishChatMealPhoto(mealPhotoJob);if(committed&&coupleActivity)coupleNotify(coupleActivity.scopeKey,coupleActivity.eventId);if(committed&&spacePhotoJob)void coupleCompleteActionPhoto(spacePhotoJob.scopeKey,spacePhotoJob.roleId,spacePhotoJob.job);if(committed&&creativeJob)void beCreativeFromChat(creativeJob.cid,creativeJob.mid,creativeJob.intent,creativeJob.sourceId)}}
 document.addEventListener('touchmove',e=>{if(shell.style.display==='block'&&!e.target.closest?.('.beDesktop'))e.stopImmediatePropagation()},{capture:true,passive:true});
