@@ -31,3 +31,11 @@ test('only opted-in work runs behind hidden page, and still yields to typing',as
  await assert.rejects(job,{code:'BE_TASK_DEFERRED'});
  normal.abort();await rejected;
 });
+
+test('ordinary pauses are bounded and explicit breaks protected',async()=>{
+ const {initiativeDelay}=await import('./phone-initiative.mjs');
+ for(const reason of ['rest','busy','dnd','other']){
+  const plan=parseInitiative(JSON.stringify({action:'wait',reason,nextMinutes:720}),[]);
+  assert.equal(initiativeDelay(plan),reason==='other'?180:720);
+ }
+});

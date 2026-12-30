@@ -195,9 +195,9 @@ test('social opportunity context measures recorded contact and not invented firs
 test('quiet checks back off, ordinary schedule does not override, director remains exact',async()=>{
  const {hereNextCheck}=await import('./phone-offstage.mjs'),now=Date.parse(time),min=60000;
  assert.equal(hereNextCheck(now,15),now+90*min);
- assert.equal(hereNextCheck(now,15,{quiet:1}),now+120*min);
- assert.equal(hereNextCheck(now,15,{quiet:2}),now+240*min);
- assert.equal(hereNextCheck(now,15,{quiet:3}),now+360*min);
+ assert.equal(hereNextCheck(now,15,{quiet:1}),now+90*min);
+ assert.equal(hereNextCheck(now,15,{quiet:2}),now+120*min);
+ assert.equal(hereNextCheck(now,15,{quiet:3}),now+150*min);
  assert.equal(hereNextCheck(now,15,{quiet:3,nextDirectorAt:now+10*min}),now+10*min);
  assert.equal(hereNextCheck(now,15,{quiet:3,nextImportantAt:now+15*min}),now+30*min);
 });
@@ -218,4 +218,12 @@ test('Here sends bounded social projection while counting entire local history',
  assert.equal(ctx.socialContext.people[0].name,'人物59');assert.equal(ctx.socialContext.recentNewContacts,60);assert.equal(ctx.socialContext.recordedSocialChaptersLast7Days,30);
  assert.equal(ctx.socialHistory,undefined);assert.equal(ctx.chapterHistory,undefined);assert.equal(ctx.fullSocialGraph,undefined);
  assert.doesNotMatch(JSON.stringify(ctx),/LOCAL_RAW_CHAPTER/);
+});
+
+test('recent daily chapters change the brief without overriding director',async()=>{
+ const {hereFocus,hereNextCheck}=await import('./phone-offstage.mjs');
+ const chapterHistory=['social','daily','daily'].map(kind=>({kind,tags:[kind]}));
+ assert.match(hereFocus({chapterHistory}),/起居只作背景/);
+ assert.equal(hereFocus({chapterHistory,director:{id:'d'}}),'');
+ assert.equal(hereNextCheck(0,10080,{quiet:3}),240*60000);
 });
