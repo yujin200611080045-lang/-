@@ -23,7 +23,7 @@ export function mountRelationshipNetwork(graph,{onPerson=()=>{},avatarFor=()=>nu
    const e=graph.edges.find(e=>e.id===selection.edge);if(!e)return;
    details.append(el('strong',(people.get(e.from)?.name??'?')+' → '+(people.get(e.to)?.name??'?')),el('small',[networkTypes[e.type],kindLabel[e.kind],stateLabel[e.status]].filter(Boolean).join(' · ')),el('p',e.label+' · '+(e.note||'')));
    if(e.updatedAt)details.append(el('small',new Date(e.updatedAt).toLocaleString('zh-CN')));
-   if(e.evidence?.length){const list=el('details');list.append(el('summary','形成依据（'+e.evidence.length+'）'));for(const proof of e.evidence.slice().reverse())list.append(el('p',(proof.kind?kindLabel[proof.kind]+' · ':'')+'“'+proof.quote+'”'),el('small',(proof.time?new Date(proof.time).toLocaleString('zh-CN'):'')+(proof.actor==='setting'?' · 人设原文':'')));details.append(list)}
+   if(e.evidence?.length){const list=el('details');list.append(el('summary','形成依据（'+e.evidence.length+'）'));for(const proof of e.evidence.slice().reverse())list.append(el('p',(proof.kind?kindLabel[proof.kind]+' · ':'')+'“'+proof.quote+'”'),el('small',(proof.time?new Date(proof.time).toLocaleString('zh-CN'):'')+(proof.actor==='setting'?(proof.sourceTitle?' · 世界书 · '+proof.sourceTitle:' · 人设原文'):'')));details.append(list)}
    if(e.revisions?.length){const history=el('details');history.append(el('summary','关系变化历史'));for(const r of e.revisions.slice().reverse())history.append(el('p',(stateLabel[r.status]||r.status)+' · '+r.note));details.append(history)}
   }else{
    const n=people.get(selection.node);if(!n)return;

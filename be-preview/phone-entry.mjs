@@ -7,7 +7,7 @@ export async function enterPhone({shell, trace, authenticate, load}) {
   if(!modules && typeof document!=='undefined' && document.head?.append){
    const link=document.createElement('link');
    link.rel='preload';link.as='script';
-   link.href=new URL('./phone-core-legacy.js?v=897',import.meta.url).href;
+   link.href=new URL('./phone-core-legacy.js?v=898',import.meta.url).href;
    document.head.append(link);
   }
   modules ??= load().then(app=>({app}),error=>({error}));
@@ -30,7 +30,7 @@ if(typeof document!=='undefined'){
  shell.textContent='正在检查登录…';
  try{
   const {startPhoneAccount}=await import('./phone-account.mjs?v=13');
-  await enterPhone({shell,trace,authenticate:startPhoneAccount,load:()=>import('./phone-boot.mjs?v=897')});
+  await enterPhone({shell,trace,authenticate:startPhoneAccount,load:()=>import('./phone-boot.mjs?v=898')});
  }catch(error){
   trace.mark('startup-error');
   main.hidden=true;

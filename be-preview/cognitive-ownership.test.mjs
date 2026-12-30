@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import {CognitiveCore as C,StateStore as S} from './cognitive-core.mjs';
 import {roleFoundationMessages,buildRoleFoundation,scopedLife,readRoleFoundation} from './cognitive-ownership.mjs';
 const persona='喜欢独处，热爱画画，重视独立性。与{{user}}的秘密约定。',t='2026-12-11T00:00:00Z',later='2026-12-11T00:01:00Z',old='2026-12-10T00:00:00Z',a={roleId:'r',maskId:'a',branchId:'a'},b={roleId:'r',maskId:'b',branchId:'b'},fork={roleId:'fork',maskId:'a',branchId:'fork'};
@@ -51,3 +52,22 @@ const compactView=C.view(compactHub,a,compactPersona).roleFoundation;
 assert.equal(compactView.socialNetwork.edges.length,2);assert.equal(compactView.data.interests[0].text,'画画');assert.equal(compactView.selfExtracted,true);
 const graphOnly=C.initializeRoleFoundation(null,'r',{persona:compactPersona,time:t,id:'graph-only',raw:'{"social_edges":[]}'});
 assert.equal(C.view(graphOnly,a,compactPersona).roleFoundation.selfExtracted,false);
+
+test('role foundation accepts dedicated world-book evidence and checks each document separately',()=>{
+ const quote='林岚是我的同事。',worldBook=[{id:'world-role-0',title:'工作与同事',body:quote+'我每天练琴。'},{id:'world-role-1',title:'补充设定',body:'喜欢下雨。'}];
+ const longPersona='甲'.repeat(12001)+'重视诚实。';
+ const doc=JSON.parse(roleFoundationMessages(longPersona,{worldBook})[1].content);
+ assert.deepEqual(doc.worldBook,worldBook);
+ const raw=JSON.stringify({
+  interests:[{text:'每天练琴',quote:'我每天练琴。'},{text:'拼接引文',quote:'我每天练琴。喜欢下雨。'}],
+  values:[{text:'重视诚实',quote:'重视诚实。'}],
+  social_edges:[{from:'self',to:'林岚',type:'work',label:'同事',quote}]
+ });
+ const hub=C.initializeRoleFoundation(null,'r',{persona:longPersona,raw,time:t,id:'with-book',worldBook});
+ const profile=C.view(hub,a,longPersona).roleFoundation;
+ assert.equal(profile.data.interests.length,1);
+ assert.equal(profile.data.interests[0].sourceTitle,'工作与同事');
+ assert.equal(profile.data.values[0].source,'role-card');
+ assert.equal(profile.socialNetwork.edges[0].evidence[0].sourceTitle,'工作与同事');
+ assert.throws(()=>buildRoleFoundation('r',longPersona,raw,t,'no-book'),/原文校验/);
+});

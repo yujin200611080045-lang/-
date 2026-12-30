@@ -55,19 +55,22 @@ test('social peer overview presents current first-person feeling, stage and iden
  }finally{global.document=doc;global.Option=option;global.setInterval=interval}
 });
 
-test('role chooser follows only the live chat mask and renders relationship graph without changing chat selection',()=>{
+test('role chooser follows only the live chat mask and renders relationship graph without changing chat selection',async()=>{
  const doc=global.document,interval=global.setInterval,option=global.Option;
  global.document={createElement:tag=>new Element(tag),createElementNS:(_ns,tag)=>new Element(tag)};
  global.Option=class extends Element{constructor(name,id){super('option');this.value=id;this.textContent=name}};
  let tick;global.setInterval=fn=>{tick=fn;return 0};
  try{
   const root=new Element('section'),selected={roleId:null,maskId:'m2'},roles=[{id:'r',name:'角色甲',prompt:'设定'},{id:'s',name:'角色乙',prompt:'设定'}],masks=[{id:'m',name:'正在聊天的面具'},{id:'m2',name:'其他面具'}];
-  let activeMask='m',shown=null;const scopeFor=(r,m)=>({roleId:r.id,maskId:m.id,branchId:r.id+m.id});
+  let activeMask='m',shown=null,extracted;const scopeFor=(r,m)=>({roleId:r.id,maskId:m.id,branchId:r.id+m.id});
   const hub=core.seedRelationship(null,scopeFor(roles[0],masks[1]),{id:'seed',time:'2026-12-16T00:00:00Z',stage:'恋人',values:{familiarity:25,trust:40,affection:60}});
-  mountCognitiveHub(root,{roles,masks,selected,scopeFor,read:()=>hub,legacy:()=>[],readMaskId:()=>activeMask,onRoleView:r=>{shown=r?.id??null}});
+  mountCognitiveHub(root,{roles,masks,selected,scopeFor,read:()=>hub,legacy:()=>[],readMaskId:()=>activeMask,onRoleView:r=>{shown=r?.id??null},foundationWorldBookCount:()=>2,initializeRoleFoundation:async scope=>{extracted=scope}});
   assert.equal(shown,null);assert.equal(selected.roleId,null);assert.equal(selected.maskId,'m');assert.ok(content(root).includes('选择角色'));assert.ok(content(root).includes('角色乙'));
   flatten(root).find(e=>e.attrs['aria-label']==='查看 角色甲 的认知').onclick();
   assert.equal(shown,'r');assert.equal(selected.maskId,'m');assert.equal(flatten(root).filter(e=>e.tag==='select').length,0);
+  assert.equal(extracted,undefined);assert.match(content(root),/2 条已启用的专属世界书/);
+  await flatten(root).find(e=>e.tag==='button'&&content(e)==='提取角色资料').onclick();
+  assert.deepEqual(extracted,scopeFor(roles[0],masks[0]));
   flatten(root).find(e=>e.tag==='button'&&content(e)==='关系').onclick();
   assert.ok(flatten(root).some(e=>e.attrs['aria-label']==='角色社会关系图'));
   assert.ok(!content(root).includes('其他面具'));assert.ok(!content(root).includes('恋人'));

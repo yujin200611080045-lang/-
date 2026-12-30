@@ -20,13 +20,14 @@ export function normalizeNetworkOps(raw,limit=8){
   return op.quote.length>=2&&op.label&&op.note&&op.from&&op.to?[op]:[];
  });
 }
-export function parseNetworkOps(raw,graph,events,{setting='',allowSetting=false,maxOps=8,allowPhone=false,peerName=''}={}){
+export function parseNetworkOps(raw,graph,events,{setting='',allowSetting=false,maxOps=8,allowPhone=false,peerName='',worldBook=[]}={}){
  const prior=graph??emptyNetwork(),known=new Map(prior.people.map(p=>[p.id,p])),edges=new Map(prior.edges.map(e=>[e.id,e])),out=[],used=new Set();
  for(const r of normalizeNetworkOps(raw,maxOps)){
   const configured=r.kind==='configured';
   const event=configured?null:events.find(e=>(r.eventId?e.id===r.eventId:events.length===1)&&e.observed?.some(o=>o.actor===r.actor&&o.text.includes(r.quote)));
   const claim=event?.observed?.find(o=>o.actor===r.actor&&o.text.includes(r.quote));
-  if(configured?(!allowSetting||r.actor!=='setting'||!setting.includes(r.quote)||peerPlaceholder.test(r.quote)||configuredPeer(r,known,peerName)):(!['role','mask','life','phone'].includes(r.actor)||!claim||r.actor==='phone'&&(!allowPhone||event?.source!=='inspectphone')))continue;
+  const worldSource=configured&&allowSetting&&!setting.includes(r.quote)?worldBook.find(entry=>entry.body.includes(r.quote)):null;
+  if(configured?(!allowSetting||r.actor!=='setting'||(!setting.includes(r.quote)&&!worldSource)||peerPlaceholder.test(r.quote)||configuredPeer(r,known,peerName)):(!['role','mask','life','phone'].includes(r.actor)||!claim||r.actor==='phone'&&(!allowPhone||event?.source!=='inspectphone')))continue;
   if(!isRelationshipIdentity(r.label))continue;
   const mention=r.actor==='phone'?claim?.text??r.quote:r.quote;
   const fresh=[];
@@ -51,7 +52,7 @@ export function parseNetworkOps(raw,graph,events,{setting='',allowSetting=false,
   if(used.has(id))continue;
   const kind=configured?'configured':r.kind==='inferred'?'inferred':r.kind==='subjective'&&r.actor==='role'&&from==='self'?'subjective':r.actor==='mask'?'reported':r.actor==='life'?'simulated':r.actor==='phone'?'phone':'observed';
   used.add(id);for(const p of fresh)known.set(p.id,p);
-  out.push({id,from,to,type:r.type,label:r.label,note:r.note,action:r.action,kind,people:fresh,evidence:{sourceId:event?.id??'setting',actor:r.actor,quote:r.quote,time:event?.time,kind}});
+  out.push({id,from,to,type:r.type,label:r.label,note:r.note,action:r.action,kind,people:fresh,evidence:{sourceId:event?.id??'setting',actor:r.actor,quote:r.quote,time:event?.time,kind,...(worldSource?{sourceTitle:worldSource.title}:{})}});
  }
  return out;
 }
@@ -70,13 +71,12 @@ export function evolveNetwork(graph,event){
  }
  return {people:[...people.values()],edges:[...edges.values()]};
 }
-// The baseline is role-card evidence, not a private experience. A model may
-// only select literal names/identifiers and quotations from the saved persona.
-export function roleNetworkFromSetting(persona,raw,time,id,peerName=''){
+// Baseline evidence must appear in one saved role-card or world-book document.
+export function roleNetworkFromSetting(persona,raw,time,id,peerName='',worldBook=[]){
  if(!Array.isArray(raw))throw Error('人设关系提取结果缺少人物关系数组');
  const safe=raw.map(r=>Array.isArray(r)?{from:r[0],to:r[1],type:r[2],label:r[3],quote:r[4],fromContext:r[5],toContext:r[6]}:r).filter(r=>{if(!r||!isRelationshipIdentity(r.label)||/\{\{|<user>|<char>/i.test([r.from,r.to].join(' ')))return false;return !peerPlaceholder.test(r.quote??'')&&!configuredPeer({...r,kind:'configured'},new Map(),peerName)}).map(r=>({...r,note:clip(r.note,300)||clip(r.quote,300),action:'record',kind:'configured',actor:'setting',edgeId:''}));
- const ops=parseNetworkOps(safe,emptyNetwork(),[],{setting:persona,allowSetting:true,maxOps:64,peerName});
- if(safe.length&&!ops.length)throw Error('没有人物关系通过人设原文校验');
+ const ops=parseNetworkOps(safe,emptyNetwork(),[],{setting:persona,allowSetting:true,maxOps:64,peerName,worldBook});
+ if(safe.length&&!ops.length)throw Error('没有人物关系通过角色卡或专属世界书的原文校验');
  return evolveNetwork(emptyNetwork(),{id,time,networkOps:ops.map(op=>({...op,evidence:{...op.evidence,sourceId:id}}))});
 }
 // Branch-specific observations (including ended/challenged edges) take

@@ -1,5 +1,5 @@
 import {networkView,mergeRoleSocialNetwork} from './cognitive-social-network.mjs?v=5';
-import {mountRelationshipNetwork} from './cognitive-network-view.mjs?v=4';
+import {mountRelationshipNetwork} from './cognitive-network-view.mjs?v=5';
 import {mountRelationshipGrowth} from './relationship-growth.mjs?v=1';
 import {archiveVoiceKey,archiveVoiceText,archiveVoiceEntries} from './cognitive-archive-voice.mjs?v=1';
 import {archiveChronology,archiveFormatter,groupArchiveRows,socialArchiveGroups,growthRecords,peerRecords,linkedSocialPeerGroups,mergeExperienceRows} from './cognitive-archive-view.mjs?v=4';
@@ -7,7 +7,7 @@ import {eventMemoryCandidates} from './cognitive-memory.mjs?v=18';
 import {lifeContext} from './cognitive-life.mjs?v=11';
 import {otherCategories} from './cognitive-other.mjs?v=6';
 import {editableCollections,correctionHistory} from './cognitive-editor.mjs?v=4';
-import {CognitiveCore} from './cognitive-core.mjs?v=155';
+import {CognitiveCore} from './cognitive-core.mjs?v=156';
 import {developmentLabels,developmentStages,developmentNeedsReview,developmentVerificationSummary} from './cognitive-self-development.mjs?v=4';
 
 const modules=[
@@ -258,7 +258,7 @@ function displaySections(module,view,role,mask,records,summaries,lifeArchive=[])
  return [];
 }
 
-export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation,reviseRecord,editMemory,openSocial,readMemoryVersion=()=>null,readSocial=()=>null,previewArchiveVoice,saveArchiveVoice,clearArchiveVoice,readClock,readMaskId,avatarFor=()=>null,onRoleView=()=>{}}){
+export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legacy,toggle,configure,initialize,pending,recompute,recomputeError,exportExperiment,reflect,reflectionPlan,reflectionStatus,initializeRoleFoundation,foundationWorldBookCount=()=>0,reviseRecord,editMemory,openSocial,readMemoryVersion=()=>null,readSocial=()=>null,previewArchiveVoice,saveArchiveVoice,clearArchiveVoice,readClock,readMaskId,avatarFor=()=>null,onRoleView=()=>{}}){
  const locked=typeof readMaskId==='function';
  const avatar=(person,cls='beCogAvatar')=>{const a=node('span',null,cls),src=avatarFor(person);if(src){const img=node('img');img.src=src;img.alt='';img.loading='lazy';a.append(img)}else a.textContent=(person?.name||'？').slice(0,1);return a};
  function chooseRole(id){Object.assign(selected,{roleId:id,module:'now',layer:'display',peer:null});paint();root.scrollTo?.({top:0,behavior:'instant'})}
@@ -332,6 +332,19 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   if(currentRow?.applied===false)runningStatus.append(node('small',currentEvent?.audit?.error||'本轮未返回有效认知数据'));
   if(!view.initialization&&!view.history.some(r=>r.applied!==false&&!r.invalidated&&!r.discarded))runningStatus.append(button('初始化认知',()=>action(()=>initialize(scope),toggleStatus)));
   runningStatus.append(toggleStatus);head.append(runningStatus);
+  if(initializeRoleFoundation&&selected.layer==='display'&&selected.module==='now'){
+   const foundation=view.roleFoundation,worldCount=foundationWorldBookCount(role),status=statusLine();
+   const ready=foundation?.status==='ready'&&foundation.selfExtracted!==false;
+   const extract=button(ready?'重新提取角色资料':'提取角色资料',()=>action(async()=>{
+    status.textContent='正在提取角色资料…';
+    await initializeRoleFoundation(scope);
+   },status));
+   extract.disabled=!role.prompt?.trim()&&!worldCount;
+   head.append(block('角色资料提取',[
+    node('p',extract.disabled?'先保存角色设定或绑定专属世界书，再回来提取。':'将从已保存的角色卡和 '+worldCount+' 条已启用的专属世界书提取自身档案与人物关系。'),
+    ...(ready?[node('small','上次提取 · '+date(foundation.time))]:[]),extract,status
+   ]));
+  }
   const records=CognitiveCore.editableRecords(read(),scope),summaries=legacy(scope);
   if(selected.layer==='display'){
    const hero=node('section',null,'beCogOverview');
@@ -429,7 +442,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
     for(const e of (lifeSocial?.encounters??[]).filter(e=>e.personId===(p.lifeId??(p.kind==='life'?p.detail:null))))rows.push({text:e.text,time:e.time,meta:'自主生活',details:e.impression?['当时的认识：'+e.impression]:[]});
     for(const e of edges)for(const proof of e.evidence??[]){const key=proof.sourceId+'|'+proof.quote;if(!proof.quote||seen.has(key))continue;seen.add(key);
      if(proof.actor==='phone'&&phoneThreads.some(t=>t.personId===p.id&&t.messages.some(m=>m.eventId===proof.sourceId)))continue;
-     rows.push({text:proof.quote,time:proof.time??e.updatedAt,meta:proof.actor==='setting'?'原始人设':proof.actor==='phone'?'查手机 · 关系依据':proof.actor==='life'?'自主生活':proof.actor==='role'?'角色聊天中分享':'聊天中获知',title:e.label,details:e.note&&e.note!==proof.quote?[e.note]:[]});
+     rows.push({text:proof.quote,time:proof.time??e.updatedAt,meta:proof.actor==='setting'?(proof.sourceTitle?'世界书 · '+proof.sourceTitle:'原始人设'):proof.actor==='phone'?'查手机 · 关系依据':proof.actor==='life'?'自主生活':proof.actor==='role'?'角色聊天中分享':'聊天中获知',title:e.label,details:e.note&&e.note!==proof.quote?[e.note]:[]});
     }
     const active=new Set((view.history??[]).filter(h=>!h.invalidated&&!h.discarded&&h.applied!==false).map(h=>h.eventId));
     if(p.name.length>1&&graph.nodes.filter(n=>n.name===p.name).length===1)for(const event of view.events??[]){if(!active.has(event.id)||event.source==='inspectphone')continue;for(const o of event.observed??[]){if(o.actor!=='role'||!o.text?.includes(p.name)||rows.some(r=>r.text===o.text&&r.time===event.time))continue;rows.push({text:o.text,time:event.time,meta:'角色聊天中分享'});}}
@@ -552,8 +565,7 @@ export function mountCognitiveHub(root,{roles,masks,selected,scopeFor,read,legac
   }
   links.append(button('记忆调用诊断',()=>navigate('edit','memory-feedback')));
   const foundation=view.roleFoundation;
-  const foundationStatus=statusLine();
-  const foundationPanel=block('认知归属',[node('p','角色自身档案与当前面具／聊天认知分开；实验复制产生的新角色ID仍为独立连续性。既有私密经历不自动共享。'),node('p',foundation?.status==='ready'?(foundation.selfExtracted===false?'人设关系已建立 · 自身档案尚未整理':'角色自身档案已建立 · '+date(foundation.time)):foundation?.status==='stale'?'角色卡已修改，旧档案暂停参与判断':'尚未整理角色自身档案'),...(initializeRoleFoundation?[button(foundation?.status==='ready'&&foundation.selfExtracted!==false?'重新整理角色自身档案':'建立角色自身档案（一次 API）',()=>action(()=>initializeRoleFoundation(scope),foundationStatus))]:[]),foundationStatus]);
+  const foundationPanel=block('认知归属',[node('p','角色自身档案与当前面具的聊天经历分开保存。可在「此刻」提取角色资料。'),node('p',foundation?.status==='ready'?'角色资料最近整理于 '+date(foundation.time):'待提取角色资料')]);
   const aesthetic=view.aesthetic;
   const fashion=block('生活审美',aesthetic?[node('p','控制方式：'+({auto:'自主',recommend:'推荐',manual:'手动'}[aesthetic.mode]??'手动')),node('p','常用搭配：'+Object.entries(aesthetic.frequency??{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([id,n])=>id+' × '+n).join('、')),...(aesthetic.history??[]).slice(-3).reverse().map(r=>node('p',r.reason)),...(aesthetic.sharedExperiences??[]).slice(-3).reverse().map(e=>node('p','共同经历 · '+e.action+' · '+new Date(e.ended).toLocaleString()))]:[node('p','角色卡展柜中可设置穿搭控制方式；生活偏好不影响面具。')]);
   const maintenance=node('details',null,'beCogMaintenance');maintenance.append(node('summary','认知运行与维护'),foundationPanel,reflection,setting,fashion,download);

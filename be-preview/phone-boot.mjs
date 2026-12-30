@@ -38,7 +38,7 @@ import * as roleLife from './role-life.mjs?v=3';
 import {buildCognitiveExport,savedExperiment,stripExportCredentials,compactCognitiveExport,incrementalCognitiveExport} from './cognitive-export.mjs?v=9';
 import * as memorySummary from './memory-summary.mjs?v=11';
 import {initializationMessages} from './cognitive-initialization.mjs?v=9';
-import {CognitiveCore,acknowledgementCue,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=155';
+import {CognitiveCore,acknowledgementCue,splitCognitiveReply,parseCognitivePayload,recoverFastCognition,replayMessages,reflectionMessages} from './cognitive-core.mjs?v=156';
 import * as chatContrast from './chat-contrast.mjs?v=17';
 import { attachChatHeaderWeather } from './chat-header-weather.mjs?v=3';
 import { normalizeLook } from './avatar-look.mjs?v=8';
@@ -88,7 +88,7 @@ function lazyApp(load,install){let job;return ()=>job??=(load().then(install).ca
 window.__beLoadImageSettings=lazyApp(()=>import('./phone-image-settings.mjs?v=3'),m=>window.__beMountImageSettings=m.mountImageSettings);
 window.__beLoadVideoSettings=lazyApp(()=>import('./phone-video-settings.mjs?v=12'),m=>window.__beMountVideoSettings=m.mountVideoSettings);
 window.__beLoadPetUI=lazyApp(()=>import('./phone-couple-pet-ui.mjs?v=26'),m=>window.__beCouplePets.mountPets=m.mountPets);
-window.__beLoadCognitiveHub=lazyApp(()=>import('./cognitive-hub.mjs?v=107'),m=>window.__beCognitive.mountCognitiveHub=m.mountCognitiveHub);
+window.__beLoadCognitiveHub=lazyApp(()=>import('./cognitive-hub.mjs?v=108'),m=>window.__beCognitive.mountCognitiveHub=m.mountCognitiveHub);
 window.__beLoadProfilePage=lazyApp(()=>import('./phone-profile-page.mjs?v=1'),m=>window.__beMountProfilePage=m.mountProfilePage);
 window.__beLoadChatSettings=lazyApp(()=>import('./phone-chat-settings-page.mjs?v=1'),m=>window.__beMountChatSettings=m.mountChatSettings);
 window.__beLoadSettingsPage=lazyApp(()=>import('./phone-settings-page.mjs?v=1'),m=>window.__beMountSettingsPage=m.mountSettingsPage);
@@ -499,7 +499,7 @@ const {user,api,setToken,localOnly,mode,getToken}=session;
  try{
   await new Promise((resolve,reject)=>{
    const node=document.createElement('script');
-   node.src=new URL('./phone-core-legacy.js?v=897',import.meta.url).href;
+   node.src=new URL('./phone-core-legacy.js?v=898',import.meta.url).href;
    node.onload=()=>scriptError?reject(scriptError):resolve();
    node.onerror=()=>reject(Error('核心业务脚本加载失败'));
    document.body.appendChild(node);
