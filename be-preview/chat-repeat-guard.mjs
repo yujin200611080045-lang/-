@@ -38,12 +38,36 @@ export async function generateDistinctChatReply({generate,history=[],latest='',m
  return result;
 }
 
+// Signals describe past wording, never the person's mood or an obligation to edit.
+export function turnExpressionSignals(value){
+ const lines=String(value??'').slice(0,6000).replace(/【引用消息】[\s\S]*?【回复】|“[^”]*”|「[^」]*」/gu,'').split(/[\n。！？!?]+/u).map(v=>v.trim()).filter(Boolean);
+ const confirmations=lines.filter(v=>/^(?:你)?(?:真(?:的)?假(?:的)?|认真的?(?:假[的]?|吗|嘛)?|真的?吗|确定(?:吗|嘛)?|没(?:骗|逗)我吧)$|(?:别|没在)(?:逗|骗|耍)我|真的?可以吗|给我(?:一)?句准话|(?:要是|不会是|是不是)开玩笑/u.test(v)).length;
+ const scores=lines.filter(v=>/给多少分|给几分|是不是满分|改成绩单/.test(v)).length;
+ return {confirmations,scores};
+}
+function recentExpressionCue(history){
+ const recent=[];
+ for(let i=history.length-1;i>=0&&recent.length<3&&i>=history.length-60;i--){
+  const row=history[i];
+  if(row?.role==='assistant'&&!row.chatHidden&&row.action!=='silent')recent.push(row.content??'');
+ }
+ const cues=[];
+ const signals=turnExpressionSignals(recent[0]);
+ if(signals.confirmations>=2||signals.scores>=2)cues.push('上轮可能已经围绕同一个答案追问过。先看这次对方实际答了什么，分清感叹、求证和仍待商量的细节。');
+ const opener=normalize(recent[0]?.split('\n')[0]);
+ if(opener&&opener.length<=10&&recent.slice(1).some(s=>normalize(s.split('\n')[0])===opener))cues.push('最近有相同起手式。保留本人的口头习惯，别照着上轮的情绪顺序再演一遍。');
+ return cues.join('');
+}
 export async function generateSingleChatReply({generate,history=[],latest='',metrics={}}){
  const check=!intentionalRepeat(latest);
- const result=await generate(check?freshnessInstruction:'');
+ const result=await generate(check?freshnessInstruction+recentExpressionCue(history):'');
  if(check&&metrics.finishReason!=='length'){
   const duplicate=duplicateChatReply(visibleChatReply(result.reply),history);
   if(duplicate)metrics.repeatGuard={attempts:1,originalReplyId:duplicate.id??null,status:'detected-no-retry'};
+  else {
+   const signals=turnExpressionSignals(visibleChatReply(result.reply));
+   if(signals.confirmations>=2||signals.scores>=2)metrics.repeatGuard={attempts:1,status:'possible-repeated-intent',...signals};
+  }
  }
  return result;
 }

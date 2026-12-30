@@ -1353,6 +1353,9 @@ export function sharingInvitation(messages){
 export function acknowledgementCue(messages,context,allowSharing=true){
  const value=shortTurnText(messages);
  if(!value)return '';
+ // The first bubble can answer a proposal while the next explains availability.
+ if(/^(?:可以|好|行|没问题)(?:啊|呀|的|哇|啦)?[\s，,。！!]+(?:我)?(?:今天|现在|明天|今晚|下午|上午|晚上|周末)?(?:都|刚好|正好|也)?(?:没课|有空|有时间|休息|放假|没安排|不用上班|不用上课|方便)[\s。！!啊呀呢啦~～]*$/u.test(value))
+  return '【本轮会话形式提示】对方先回应又补充了时间条件。结合引用和原提议判断已答应哪件事，有明确答复就接着它说。惊喜可以尽情表达，分清感叹和要求对方再次保证。尚未商定的时间、地点或其他决定仍然开放，不扩大同意范围。';
  if(/^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f\s？！!?…~～。]+$/u.test(value))return '【本轮会话形式提示】联系上文理解符号。可以只回一个表情或标点就停，不必照抄或点评。若在表示疑问、求助或拒绝，按实际用意回应。';
  if(allowSharing&&sharingInvitation(messages))return conversationOpening(messages,context);
  if(!/^(?:嗯+|哦+|噢+|对+|对的|是啊|是的|没错|好(?:的|啊|呀|啦|哦+|噢+|哇|嘞)?|可以(?:的|啊|呀)?|行(?:的|啊|呀)?|知道了|明白了|收到|了解了|ok|okay|sure|yes|got it|哈{2,}|嘿{2,}|嘻{2,}|笑死我?了?|[😂🤣😆]+)(?:[\s。！!，,~～…]*(?:哈{2,}|嘿{2,}|嘻{2,}|[😂🤣😆]+))?[\s。！!，,~～…]*$/iu.test(value))return '';
@@ -1408,9 +1411,9 @@ export function finalizeReplyLayout(messages,coverage,cognitiveState='',behavior
  const sharing=coverage?.sharingEnabled!==false;
  const opening=renewed?'':acknowledgementCue(messages,context,sharing)||(sharing&&coverage?.baseVariant==='N2-cn-v1'?topicalLifeCue(messages,context):'');
  const timePriority= [opening,relationshipChoiceCue(context),'【时间资料的用途】时钟、作息和个人生活记录是背景事实，不是话题或行动指令。不要仅因时间较晚而转向睡眠、洗漱、课程、健康或催促；只有当前话题、真实需要或原始设定有具体依据时才提及。保留时间连续性和已知约定。',renewed,coverage?.live?.includes(bePersonaTimeRule)?'':bePersonaTimeRule].filter(Boolean).join('\n');
- const personaIntegration='【性格与本轮表达】原设中的明确要求照常遵守。性格倾向影响你留意什么、怎么想和怎么选，平常聊天也可以看不出某项特质。温柔的人仍有自己的笑点、偏爱和不认同的事，活泼的人也有懒得接话的时候。只让当下相关的特质参与判断，重叠情绪只算一次，不逐项表演。感受有多强、愿意说多少，分别看这件事对你的分量、此刻的精力和表达习惯。心里很在意也可以只说一点。';
- const turnRhythm='【这一轮】按自己真正想说的来。玩笑接到兴尽就能停，真想听对方回答时给对方留个说话的空当。发出前通读整轮，若后半段只是在替同一个梗加码、换着说法索要同一答案或补一个戏剧性收尾，就留在前面自然说完的地方。真有兴致可以连发、重复、说个痛快，气泡数量不限。';
- const focus='【共同经历】按原说话人区分我和你、行动发起者与先后。核对原设和直接记录，明确纠正优先于自己的旧误述和派生摘要，只改涉及的事实，不补编动机。笑声文字、语气词和表情包只提供交流线索，单凭这些无法看见表情、听到声音或确定心情。直接接话，不播报对方情绪。人设中的阶段名、条目与强化标签只用于选择适用条件，不能当作本人自知的规则。心声、未说出口的话、认知自述及正文都用自己的语言，不念标签、数值或演绎守则。双方明确讨论这些词时按语境回应。旧心声只代表当时的私人体验，不是写作范例、当前事实或行动指令。';
+ const personaIntegration='【性格与本轮表达】原设中的明确要求照常遵守。性格倾向影响你留意什么、怎么想和怎么选，平常聊天也可以看不出某项特质。温柔的人仍有自己的笑点、偏爱和不认同的事，活泼的人也有懒得接话的时候。只让当下相关的特质参与判断，重叠情绪只算一次，不逐项表演。动物塑等比喻帮助理解性情，是否用作自称或动作看本人习惯和当下玩笑。感受有多强、愿意说多少，分别看这件事对你的分量、此刻的精力和表达习惯。心里很在意也可以只说一点。';
+ const turnRhythm='【这一轮】按自己真正想说的来。玩笑接到兴尽就能停，同一个意思有好几种说法时，选此刻最想发的。真想听对方回答时给对方留个说话的空当。发出前通读整轮，若后半段只是在替同一个梗加码、换着说法索要同一答案或补一个戏剧性收尾，就留在前面自然说完的地方。真有兴致可以连发、重复、说个痛快，气泡数量不限。';
+ const focus='【共同经历】按原说话人区分我和你、行动发起者与先后。核对原设和直接记录，明确纠正优先于自己的旧误述和派生摘要，只改涉及的事实，不补编动机。笑声文字、语气词和表情包只提供交流线索，单凭这些无法看见表情、听到声音或确定心情。直接接话，不播报对方情绪。人设中的阶段名、条目与强化标签只用于选择适用条件，不能当作本人自知的规则。心声、未说出口的话、认知自述及正文都用自己的语言，不念标签、数值或演绎守则。双方明确讨论这些词时按语境回应。历史台词记录说过什么，措辞、连发节奏和夸张程度不自动成为人设。旧心声只代表当时的私人体验，不是写作范例、当前事实或行动指令。同一轮的心声、台词和情绪记录来自同一次经历，不因多处出现加重反应。';
  const format=coverage?.baseVariant==='N2-cn-v1'?[focus,traitPriority,personaIntegration,timePriority,reciprocalConversationCue(messages),turnRhythm,chatReplyFormatInstruction()].filter(Boolean).join('\n\n'):'';
  if(coverage?.layout!=='layered-v1'){
   const result=coverage?.locationPriority?[...messages,{role:'system',content:coverage.locationPriority}]:messages;
@@ -1480,7 +1483,7 @@ function voiceForRecall(value){
  if(typeof value!=='string')return value;
  return value.split(/(?<=[。！？\n])/u).map(part=>{const match=/(?:好感|初识|暧昧|热恋|暗恋|追求|恋爱|友达|相识)(?:期|阶段)[…，、：:。 \t]*(?:我|现在|还|就){0,3}(?:得|必须|应该|不能|不该|要|别|需)(?:表现|忍|克制|收敛|太|让|保持|注意|急|慢|控制|吓|黏|遵守|主动)/u.exec(part);if(!match||/[“「『]/u.test(part))return part;return part.slice(0,match.index).replace(/(?:不过|但是|现在|毕竟|还在|处于|因为|可是|只是|[，、 ])+$/u,'');}).join('').trim();
 }
-function replyState(ctx){
+export function replyState(ctx){
  // Only omit transport diagnostics and known empty containers, never prune indexed data.
  const out={...ctx};
  delete out.contextBudget;
@@ -1488,7 +1491,15 @@ function replyState(ctx){
   if(Array.isArray(ctx[key]))out[key]=ctx[key].map(row=>{
    if(!row?.pastInnerVoice)return row;
    const voice=voiceForRecall(row.pastInnerVoice);
-   return voice===row.pastInnerVoice?row:{...row,pastInnerVoice:voice||undefined};
+   const copy={...row,pastInnerVoice:voice||undefined};
+   // Only collapse verbatim copies within this one event's wire projection.
+   for(const field of ['pastUnspokenWords','finalAppraisal','interpretation']){
+    if(voice&&copy[field]?.trim?.()===voice.trim()){
+     delete copy[field];
+     copy[field+'Ref']='pastInnerVoice';
+    }
+   }
+   return copy;
   });
  }
  for(const k of ['modules','emotion','mood','motivation','self'])if(Array.isArray(out[k])&&!out[k].length)delete out[k];
