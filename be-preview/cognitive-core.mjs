@@ -1231,7 +1231,7 @@ export function referenceChatHistory(ctx,messages){
 
 const livePerspective='【认知记录视角与口吻】以角色本人的第一人称、私下记事的口吻写 appraisal、reason、text、summary、insight 和简短 topic。具体记录经历、来源、感受及变化，避免评估腔。旧档案不是语言范本。区分自己与他人，推测和潜在认知保持未确认，不编造事实或关系。引文、证据ID、枚举、数值和程序字段保持原格式。';
 const liveLife='【想告诉对方的事】personalLife.shares 仅供当前对象。pending 待说，deferred 暂缓，sent 有新进展或对方接话才延续。自愿分享，不为记录安排谈话。life_update.share 最多一项：留待以后用 {action:"keep",topic,why}，已有 sent 的新细节附 parentId；已说用 {action:"sent",id,quote}，即兴新话题以 topic 替代 id，quote 逐字摘本轮正文至少四字符。暂缓或放弃用 {action:"defer|drop",id}。对方明确回应对应 sent 时可记 shareFeedback:{id,quote,signal}，quote 取本轮完整原话，signal 为 invite/later/stop/neutral。短应答、沉默、间隔不作反馈，尊重暂缓和拒绝，不据此自动加减好感。'+
- '【个人生活记录】personalLife 是此前记录，预计结束不等于完成。仅在确有新变化时填 life_update，不编造、不要求写进正文。activity:{action:"start",name,expectedMinutes?} 或 {action:"continue|pause|resume|complete|cancel",id,expectedMinutes?}，切换时 start 带旧 id 和 previousOutcome:"complete" 或 "cancel"。plans 最多两项 {action:"create",text,dueInMinutes?} 或 {action:"reschedule|complete|cancel",id,dueInMinutes?}。按当地日期、相对分钟记录。personalEvent 记本人新经历，body 记新身体感受。social 最多三项 {action:"meet",name,context,encounter,impression?} 或 {action:"interact",id,encounter,impression?}，只记实际交往，按持续身份复用已有 id。impressionHistory 允许矛盾，单次印象不等于稳定事实或亲密关系。排除玩家、面具和真实联机对象，不编造共同经历。';
+ '【个人生活记录】personalLife 是此前记录，预计结束不等于完成。无需等对方问起。根据本人兴趣、目标、近期经历和实际可用时间，已有打算可以由自己决定继续、改期或放弃，也可以自发决定一件自己想做的小事。确定的新打算写入 plans，沿用已有计划 id 更新进度；只有确实亲历的新变化才记 personalEvent。单纯偏好、设想和时间经过都不能当成已完成的经历。没有变化就省略 life_update，不强行安排任务或写进正文。activity:{action:"start",name,expectedMinutes?} 或 {action:"continue|pause|resume|complete|cancel",id,expectedMinutes?}，切换时 start 带旧 id 和 previousOutcome:"complete" 或 "cancel"。plans 最多两项 {action:"create",text,dueInMinutes?} 或 {action:"reschedule|complete|cancel",id,dueInMinutes?}。按当地日期、相对分钟记录。personalEvent 记本人新经历，body 记新身体感受。social 最多三项 {action:"meet",name,context,encounter,impression?} 或 {action:"interact",id,encounter,impression?}，只记实际交往，按持续身份复用已有 id。impressionHistory 允许矛盾，单次印象不等于稳定事实或亲密关系。排除玩家、面具和真实联机对象，不编造共同经历。';
 
 export function compactReplyContext(context,coverage={}){
  const full={...context,experienceCandidates:undefined,influencePaths:undefined,behaviorDecision:undefined,promptAssembly:undefined,liveReply:undefined,liveRecallCue:undefined};
@@ -1360,12 +1360,17 @@ export function reciprocalConversationCue(messages){
   const questions=lines.filter(v=>/[？?]|(?:吗|么|呢)[呀啊吧…~～]*$|^(?:你)?(?:是不是|有没有|要不要|怎么(?:了|样了|回事)|为什么)/u.test(v)).length;
   const advice=/(?:^|[，。！？!?\n])\s*(?:你)?(?:记得(?:要|去|把|吃|喝|睡|休息|带)|不妨|别太|不要太|要不(?:要)?先|最好|还是先|应该先|先(?:喝|吃|睡|休息|缓|歇|放松)|早点睡|多喝水)/u.test(speech);
   const appraisal=/(?:听起来|难怪你|你(?:一定|肯定|应该|是不是)|确实会让人)[^。？！\n]{0,10}(?:累|烦|难过|辛苦|伤心|失望|开心|委屈|焦虑|沮丧|头疼|难受|生气|不安|紧张|害怕|担心|压力)/u.test(speech);
-  return {questions,advice,appraisal};
+  const prompt=/(?:^|[，,。！？!?\n])\s*(?:那|你|再|给我|跟我|能不能|可以)*(?:展开说说|详细说说|多说点|说来听听|接着说|具体讲讲|然后呢|后来呢|还有呢|为什么呀|你呢|都有哪些|你选哪个|你喜欢哪|你觉得呢)/u.test(speech);
+  const direct=lines.some(v=>/[？?]|(?:吗|么)[呀啊吧…~～]*$|^(?:那)?(?:你)?(?:是不是|有没有|要不要|怎么(?:了|样了|回事)|为什么|看什么|吃什么|去哪|在哪|喜欢什么|选什么|想要什么)/u.test(v));
+  return {questions,advice,appraisal,prompt,direct};
  });
  const [last,prior]=signals;
  const patterns=[];
  if(last.questions&&prior?.questions)patterns.push('最近两轮都有疑问形式');
  else if(last.questions>=2)patterns.push('上轮有连续疑问');
+ if(last.prompt||last.direct||patterns.length){
+  patterns.push('上轮可能已向对方要过信息。普通闲聊若对方已经回答或略过，默认这轮不再索取信息，接住内容或自然收住。别把追问改写成猜测求证、催讲细节或另起一个问题。对方反问你时直接说自己的答案');
+ }
  if(last.advice&&prior?.advice)patterns.push('两轮出现建议式措辞');
  if(last.appraisal&&prior?.appraisal)patterns.push('两轮出现推测感受的措辞');
  if(!patterns.length)return '';
